@@ -23,6 +23,8 @@ const CONTACT_GAP := 0.6
 
 ## Every live planet (server and client), for planets_of / planets_on.
 static var all: Array = []
+## Planets drawn so far, to give the next one the next look.
+static var _made := 0
 
 var owner_unit = null
 var host = null
@@ -34,12 +36,9 @@ var visual_only := false
 var _time := 0.0
 var _angle := 0.0
 var _born := 0.0
-var _body: MeshInstance3D
-var _ring: MeshInstance3D
+var _body: Node3D
 var _col := Color(0.6, 0.69, 1.0)
 var _accent := Color.WHITE
-## Spin contact: enemy instance id -> match time it was last hit.
-var _touched := {}
 
 
 ## Gives `host` `n` of `owner`'s planets for `duration` seconds.
@@ -169,7 +168,7 @@ func _process(delta: float) -> void:
 		_contact()
 
 
-## Spin: hits each enemy the planet passes through, at most every CONTACT_GAP.
+## Each enemy shares one contact timer across all planets of the same owner.
 func _contact() -> void:
 	var spin_a = owner_unit.get_meta("spin_ability") if owner_unit.has_meta("spin_ability") else null
 	if not (spin_a is AbilityData):
@@ -180,10 +179,14 @@ func _contact() -> void:
 			continue
 		if Game.flat_dist(global_position, e.global_position) > CONTACT_R + e.radius:
 			continue
-		var id: int = e.get_instance_id()
-		if now - float(_touched.get(id, -10.0)) < CONTACT_GAP:
+		# Keep the small owner list on the target so it leaves with that unit.
+		if not e.has_meta("spin_contacts"):
+			e.set_meta("spin_contacts", {})
+		var touched: Dictionary = e.get_meta("spin_contacts")
+		var id: int = owner_unit.get_instance_id()
+		if now - float(touched.get(id, -10.0)) < CONTACT_GAP:
 			continue
-		_touched[id] = now
+		touched[id] = now
 		AbilityRunner.hit(owner_unit, e, AbilityRunner.scaled_damage(owner_unit, spin_a), spin_a)
 
 
@@ -201,46 +204,31 @@ func flare() -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "planet")
+	var rec := FxCatalog.recipe(fx_style, "planet", self)
 	_col = rec.color
 	_accent = rec.accent
-	# Each planet gets its own look from a small palette around the recipe:
-	# a blue world, a warm ringed one and a violet one, like Orrery's own.
-	var pick := absi(get_instance_id()) % 3
-	var c := _col
-	if pick == 1:
-		c = Color(1.0, 0.72, 0.45)
-	elif pick == 2:
-		c = _col.lerp(Color(0.78, 0.6, 1.0), 0.6)
-	_body = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.15
-	sm.height = 0.3
-	sm.radial_segments = 14
-	sm.rings = 7
-	_body.mesh = sm
-	_body.material_override = DarkRelay.glow_mat(c, 2.2)
-	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The worlds take turns, so a set of planets shows all three, each with a team-colored
+	# light on its pole so you can tell whose they are.
+	var pick := _made % 3
+	_made += 1
+	var kit := FxKit.for_rec(rec)
+	_body = kit.model("planet", Game.team_color(team), rec) if kit != null else null
+	if _body == null:
+		_body = KitProps.build(KitProps.PLANETS[pick], planet_color(pick, _col), Game.team_color(team))
+	for mi: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_body)
-	if pick == 1:
-		_ring = MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.2
-		tm.outer_radius = 0.25
-		_ring.mesh = tm
-		_ring.material_override = DarkRelay.glow_mat(_accent, 1.5)
-		_ring.rotation_degrees = Vector3(20, 0, 0)
-		_ring.scale = Vector3(1, 0.3, 1)
-		_body.add_child(_ring)
-	# A team-colored glint so you can tell whose planets they are.
-	var glint := MeshInstance3D.new()
-	var gm := SphereMesh.new()
-	gm.radius = 0.05
-	gm.height = 0.1
-	glint.mesh = gm
-	glint.material_override = DarkRelay.glow_mat(Game.team_color(team), 3.0)
-	glint.position = Vector3(0, 0.16, 0)
-	_body.add_child(glint)
 	var spec := AbilityFx.motif_spec(rec, "trail", 0.5)
 	spec["amount"] = 10
 	AbilityFx.particles(self, spec)
+
+
+## The glow of look `pick` (0 to 2) around the recipe color `base`: a blue
+## world, a warm ringed one and a violet one, like Orrery's own.
+static func planet_color(pick: int, base: Color) -> Color:
+	match pick:
+		1:
+			return Color(1.0, 0.72, 0.45)
+		2:
+			return base.lerp(Color(0.78, 0.6, 1.0), 0.6)
+	return base

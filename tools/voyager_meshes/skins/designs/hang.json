@@ -1,0 +1,22 @@
+{
+	"corona_sun_king": {"1": {"_crown": [0, 1], "_cape": [4]}, "2": {"_crown": [0, 1, 2], "_cape": [7]}, "3": {"_ring_a": [1, 2, 3], "_ring_b": [6], "_crown": [4], "_cape": [8]}},
+	"flashpoint_wood_fired": {"_hat": [2], "_peel": [8, 9, 10, 11, 12, 13, 14, 15], "_apron": [16, 17, 18, 19, 20, 21, 22]},
+	"umbra_the_count": {"_collar": [0, 1], "_wing_l|_wing_r": [5, 6, 7, 8, 9], "_cape": [12]},
+	"null_broken_idol": {"1": {"_halo": [0, 1], "_cape": [2]}, "2": {"_halo": [0, 1], "_shards_l|_shards_r": [2, 3, 4, 5], "_cape": [9]}, "3": {"_halo": [0, 1, 2], "_shards_l|_shards_r": [3, 4, 5, 6, 7, 8, 9, 10, 11], "_cape": [13]}},
+	"regolith_dragonworks": {"1": {"_snout": [0, 1, 2, 3, 4, 5]}, "2": {"_snout": [0, 1, 2, 3, 4, 5], "_wing_l|_wing_r": [9, 10, 11, 12, 13]}, "3": {"_snout": [0, 1, 2, 3, 4, 5, 14], "_wing_l|_wing_r": [9, 10, 11, 12, 13, 15], "_tail": [16, 17]}},
+	"vesper_moon_hunter": {"1": {"_moon": [0], "_cape": [5]}, "2": {"_moon": [0, 1], "_cape": [6]}, "3": {"_moon": [0, 1, 2, 3, 4], "_cape": [10]}},
+	"glass_midnight_masquerade": {"_hat": [0, 1, 2, 3, 4, 5, 6, 7, 8], "_mask": [9, 10], "_cape": [12]},
+	"sable_jackal_of_the_dead": {"_mask": [0, 1, 2, 3, 4, 5, 6, 7], "_apron": [10, 11]},
+	"astronaut_last_knight": {"_plume": [2, 3, 4, 5], "_tabard": [8, 9], "_cape": [10], "_shield": [11, 12, 13], "_sword": [14, 15]},
+	"cordon_castle_gate": {"_gate": [6, 7, 8, 9, 10, 11, 12, 13, 14, 15], "_flag": [20, 21]},
+	"rivet_thunderhead": {"_wing_l|_wing_r": [2, 3, 4, 5], "_beard": [6, 7, 8, 9, 10, 11, 12], "_cape": [19]},
+	"strafe_quick_draw": {"_hat": [0, 1, 2], "_poncho": [4, 5, 6]},
+	"zerus_plague_doctor": {"_hat": [3, 4], "_skirt": [7], "_cane": [8, 9, 10], "_bottles": [11, 12, 13]},
+	"quasar_spiral_arm": {"_galaxy": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50], "_crown": [51, 52, 53], "_cape": [54]},
+	"orrery_music_box": {"_skirt": [0, 1, 2, 3], "_crown": [5, 6, 7], "_bow": [8]},
+	"truss_toy_blocks": {"_blocks[0]": [8, 9, 10, 11], "_blocks[1]": [12, 13, 14, 15], "_blocks[2]": [16, 17, 18, 19], "_blocks[3]": [20, 21, 22]},
+	"chorus_main_stage": {"_stack_r": [0, 1, 2, 6, 7, 8, 12, 13, 14], "_stack_l": [3, 4, 5, 9, 10, 11, 15, 16, 17], "_arch": [18, 19, 20, 21, 22, 23, 24], "_star": [25], "_floor": [27, 28]},
+	"cadence_siren_song": {"_fin_l|_fin_r": [0], "_crest": [1], "_tail_fin": [4]},
+	"lumen_lucky_goldfish": {"_tail": [0], "_dorsal": [1], "_side_l|_side_r": [2], "_mouth": [3], "_crown": [4]},
+	"keel_drowned_admiral": {"_hat": [0, 1, 2], "_beard[0]": [3, 4], "_beard[1]": [5, 6], "_beard[2]": [7, 8]}
+}

@@ -185,15 +185,16 @@ func _process(delta: float) -> void:
 				if shared_hits.has(e) and ability != null:
 					dmg *= ability.extra_shot_share
 				shared_hits[e] = int(shared_hits.get(e, 0)) + 1
+			var landed := true
 			if shark_shot and _shark_owner_valid():
 				caster.shark.shot_hit(caster, e, ability, dmg, global_position)
 			elif snag and _snag_owner != null and is_instance_valid(caster) and _snag_owner.get_ref() == caster and caster.hawser.shot_serial == _snag_serial:
 				caster.hawser.snag_hit(caster, e, _traveled, dmg, ability)
 			else:
-				AbilityRunner.hit(caster, e, dmg, ability)
-			if hitch and is_instance_valid(caster) and caster is Champion and caster.coupler != null:
+				landed = AbilityRunner.hit(caster, e, dmg, ability)
+			if landed and hitch and is_instance_valid(caster) and caster is Champion and caster.coupler != null:
 				CouplerKit.hitch(caster, e)
-			var can_proc: bool = e.is_proc_target()
+			var can_proc: bool = landed and e.is_proc_target()
 			if can_proc:
 				if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
 					caster.set("wall_speedup", ability.wall_speedup)

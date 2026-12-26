@@ -4,6 +4,8 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 
 ## Controls
 
+The in-match Controls list shows punctuation keys by their printed symbols. Look for the mark on the key when checking a binding.
+
 | Input | Action |
 | --- | --- |
 | Right-click ground | Move (hold to keep steering) |
@@ -28,7 +30,7 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 | Mouse wheel | Zoom |
 | Left-click / drag on the minimap | Move the camera there (locked: it goes back to your Voyager when you let go; unlocked: it stays) |
 | Right-click on the minimap | Move your Voyager there (hold and drag to steer) |
-| Alt + 1-4 (hold) or hold left-click on an ally portrait | Look at that ally (portraits sit above the minimap or on a screen edge: Settings > Camera > Portrait Position; let go to look back) |
+| Alt + 1-4 (hold) or hold left-click on an ally portrait | Look at that ally (portraits sit above the minimap or on a screen edge: Settings > Gameplay > Camera > Portrait Position; let go to look back) |
 | Backspace (hold) | Look at the newest alert: a team ping or an ally in trouble (Jump To Alert, off by default) |
 | Settings (F10) > Camera | Switch each camera extra on or off: Ally Camera Keys, Ally Portraits, Jump To Alert (off), Smooth Camera Return (off: the camera glides back after a teleport, respawn or look elsewhere), Off-Screen Ally Arrows (edge arrows to allies under 35% health taking damage) and Teleport Landing Preview (the camera shows where your base teleport or Relay Transit lands). Test: `godot --headless --path . res://tests/camera_controls_smoke.tscn` |
 | Enter / Shift + Enter | Open Team / All chat |
@@ -39,13 +41,16 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
-| G / T (5v5) | Interact (ruins, salvage and relay cells) / teleport from your fountain to a Signal Cell beacon your team planted |
-| F5 to F8 (5v5) | Team buffs: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave |
+| G / T (5v5) | Interact (ruins, salvage and your team's stored relay cells) / teleport from your fountain to a Signal Cell beacon your team planted |
+| Left-click the strip on the left (5v5) | [Team Ordnance](../design/maps-and-modes.md#5v5-mode-map-and-team-systems): Recon Satellite, Supply Pod, Rail Strike, Siege Walker (after your team captures the enemy Jammer); no keys by default, bind Ordnance 1 to 4 in Settings > Controls |
+| F9 | Pause the match (online, where the lobby's rules allow it) |
+| Ctrl + F / Ctrl + Shift + F | Vote yes / no on a surrender |
 | 8 (5v5) | Use your relic's active (Gravity Anchor) |
 | F1 | Back to Voyager select (restarts the match) |
 | F10 | Settings: Video (windowed or fullscreen, UI Scale with Auto by default), Audio (volume per bus, mute), Gameplay, and Controls (every binding listed; Edit Key Bindings remaps every key above) |
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
 | F2 | Show or hide the controls reminder (top right). It's open in your first match, then remembers your choice (`user://hud.cfg`) |
+| Shift + F2 | Show or hide the FPS and ping counter, a small faint line in the bottom-left corner (also under Settings > Video). Ping shows only in online matches |
 | (mouse) | During a match the cursor stays inside the game window, windowed or fullscreen, so edge panning and clicks near the edge never land on another window. Alt+Tab (or the game losing focus) frees it; coming back confines it again; leaving the match frees it |
 | F3 | Playtest note: type a line about what just happened and press Enter; it's sent with a screenshot (see [Playtest notes](#playtest-notes-f3)) |
 
@@ -59,6 +64,9 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 
 Every Voyager has a thin mana bar under its health bar (Voyagers without mana have none); online, other Voyagers' mana arrives as a share of their maximum in each snapshot.
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
+
+**N** opens the full Death Recap while you are dead: everyone who hurt you, with which abilities, and for how much.
+
 Enemy cooldowns don't show over their heads. In 1v1 single player you can turn on **Show enemy cooldowns** on Voyager select (off by default) to practice cooldown trading: an enemy's ability and spell cooldowns then appear under its health bar once you've seen them used. Test: `godot --headless --path . res://tests/enemy_cooldowns_smoke.tscn`.
 
 ### Casting and minimap controls
@@ -73,7 +81,7 @@ Choose a mode for each ability under **Settings > Controls > Casting**. Abilitie
 
 Right-click or press Esc to cancel either preview. Aim over the minimap to send a skillshot in that direction or place a ground effect within reach. A left-click on the minimap confirms Normal Cast or a pending attack-move. Turn on **Attack-Move On Key Press** under **Settings > Controls** to skip the confirmation click for attack-move.
 
-Under **Settings > Gameplay**, open **Minimap** to change its size, move it to either bottom corner or switch between portraits and letter markers. Open **Camera** to adjust Edge Pan Speed. Rebind panning under **Key Bindings > Camera**.
+Under **Settings > Gameplay**, open **Minimap** to change its size, move it to either bottom corner or switch between portraits and letter markers. Open **Camera** to adjust Edge Pan Speed. Rebind panning under **Settings > Controls > Edit Key Bindings > Camera**.
 
 ### Cursor cues
 
@@ -83,7 +91,7 @@ Under **Settings > Video**, adjust **Cursor Size** or turn off **Custom Cursor**
 
 ### Match chat
 
-Press **Enter** for Team or **Shift + Enter** for All. All reaches every player, including all three teams on The Delta. With chat open, press **Tab** to switch channels, **Enter** to send or **Esc** to cancel. Quick chat buttons send preset lines. Rebind Team Chat and All Chat under **Settings > Key Bindings**.
+Press **Enter** for Team or **Shift + Enter** for All. All reaches every player, including all three teams on The Delta. With chat open, press **Tab** to switch channels, **Enter** to send or **Esc** to cancel. Quick chat buttons send preset lines. Rebind Team Chat and All Chat under **Settings > Controls > Edit Key Bindings**.
 
 Click a name in chat to toggle mute, or use `/mute Name`, `/unmute Name` or `/mute all`. Mutes last until you close the game. You can still chat while dead and on the results screen. Spectators and replays do not receive match chat.
 
@@ -97,7 +105,7 @@ For **base teleport**, press T in the fountain and click a lit beacon on the map
 
 ## Practice Range
 
-Open **Play > Practice Range**. Change the defaults in **Settings > Key Bindings > Practice Range**. Close Settings or the Voyager picker before using practice shortcuts. Opening the Shop hides the Practice Tool until you close the Shop.
+Open **Play > Practice Range**. Change the defaults in **Settings > Controls > Edit Key Bindings > Practice Range**. Close Settings or the Voyager picker before using practice shortcuts. Opening the Shop hides the Practice Tool until you close the Shop.
 
 | Input | Action |
 | --- | --- |
@@ -120,7 +128,7 @@ Each note is `<date>_<time>_<player>.txt` (details, then the note) plus `<same n
 
 ## Feedback and bug reports
 
-The main menu's **Feedback / Report bug** button opens a form: Bug or Feedback, a message (up to 1,500 characters), an optional name, and an "Attach system info and recent log" box (on by default: game version, OS, CPU, graphics card, screen and window size, and the last 50 lines of the game's log, with the player's home folder replaced by `~`). "See what's attached" shows exactly what will be sent. Send posts it to a Discord channel through a webhook, as an embed with the log attached as `log.txt`. Mentions are switched off, so `@everyone` in a report can't ping anyone. One report every 30 seconds; a failed send keeps the text.
+The main menu's **Feedback** button opens a form: Bug or Feedback, a message (up to 1,500 characters), an optional name, and an "Attach system info and recent log" box (on by default: game version, OS, CPU, graphics card, screen and window size, and the last 50 lines of the game's log, with the player's home folder replaced by `~`). "See what's attached" shows exactly what will be sent. Send posts it to a Discord channel through a webhook, as an embed with the log attached as `log.txt`. Mentions are switched off, so `@everyone` in a report can't ping anyone. One report every 30 seconds; a failed send keeps the text.
 
 **Set up (once):**
 

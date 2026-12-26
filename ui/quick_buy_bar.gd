@@ -44,6 +44,7 @@ func _ready() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(PIN_SIZE, PIN_SIZE)
+		b.theme_type_variation = DarkRelay.ICON_BUTTON
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)

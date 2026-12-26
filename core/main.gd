@@ -51,13 +51,28 @@ var _surrender: SurrenderVote = null
 func _ready() -> void:
 	Game.reset()
 	LeavePrompt.preload_menu()
+	if FirstMatches.current > 0:
+		FirstMatches.current = FirstMatches.stage()
 	if Game.picked_champion == null:
-		var select := ChampionSelect.new()
-		select.setup = SETUP
-		select.confirmed.connect(_on_champion_confirmed.bind(select))
-		add_child(select)
+		_open_select()
 		return
 	_start_match()
+
+
+## Voyager select: the short one for a new player's first match, else the full
+## one. `marked` is the Voyager picked when it opens.
+func _open_select(marked := FirstMatches.take_mark()) -> void:
+	var short := FirstMatches.hides("voyagers")
+	var select: Node = FirstMatchSelect.new() if short else ChampionSelect.new()
+	select.marked = marked
+	if not short:
+		select.setup = SETUP
+	select.confirmed.connect(_on_champion_confirmed.bind(select))
+	select.all_options_pressed.connect(func(voyager: String) -> void:
+		FirstMatches.skip()
+		select.queue_free()
+		_open_select(voyager))
+	add_child(select)
 
 
 func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
@@ -74,11 +89,12 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	Game.picked_map = picked_map if picked_map is String else ""
 	Game.picked_bot_champions = select.bot_champions.duplicate(true)
 	Game.picked_random_bots = select.get("random_bots") == true
-	Game.picked_bot_lanes = select.bot_lanes.duplicate(true)
+	var prime := SETUP.team_count() == 2 and MatchSetup.two_team_map(team_size, Game.picked_map) == MatchSetup.MAP_PRIME
+	Game.picked_bot_lanes = select.bot_lanes.duplicate(true) if prime else [[], [], []]
 	var ids = select.get("relic_ids")
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
 	var spell_ids = select.get("spell_ids")
-	Game.picked_spells = spell_ids.duplicate() if spell_ids is Array else []
+	Game.picked_spells = spell_ids.duplicate() if spell_ids is Array and select.get("_spells_custom") == true else []
 	var reactor = select.get("reactor_page")
 	Game.picked_reactor_page = reactor.duplicate(true) if reactor is Dictionary else {}
 	Game.picked_enemy_cooldowns = select.get("show_enemy_cooldowns") == true
@@ -134,6 +150,7 @@ func _start_match() -> void:
 	var player: Champion = blue[0]
 	player.is_player = true
 	player.player_name = PlayerProfile.player_name()
+	player.set_meta("ward_look", AccountProgress.worn_style("ward"))
 	Game.player = player
 	# Relay gate relic loadouts: yours from champion select, bots by class.
 	for team_list in rosters:
@@ -176,6 +193,7 @@ func _start_match() -> void:
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud
+	add_child(PerfCounter.new())
 	# The HUD receives squad formation callouts during the initial rebuild.
 	add_child(Synergies.new())
 	if Game.practice == null:
@@ -192,7 +210,14 @@ func _start_match() -> void:
 	add_to_group(AudioSettings.LEAVE_GROUP)
 
 
+## This scene's loading screen is up and holds the clock.
+var _loading := false
+
+
 func _show_loading(caption: String) -> MatchLoading:
+	_loading = true
+	Game.match_time = 0.0
+	Game.offline_loading = true
 	var screen := MatchLoading.new()
 	add_child(screen)
 	screen.title.text = caption
@@ -202,6 +227,8 @@ func _show_loading(caption: String) -> MatchLoading:
 
 
 func _finish_loading(screen: MatchLoading) -> void:
+	_loading = false
+	Game.offline_loading = false
 	process_mode = int(screen.get_meta("previous_mode"))
 	screen.hide()
 	screen.queue_free()
@@ -242,6 +269,10 @@ func change_voyager() -> void:
 ## The post-game Play Again button and the restart key: the same match again
 ## with the same pick.
 func play_again() -> void:
+	# The plan's later matches open new choices on Voyager select.
+	if FirstMatches.current > 0 and FirstMatches.stage() > maxi(2, FirstMatches.current):
+		change_voyager()
+		return
 	_reload_match()
 
 
@@ -374,6 +405,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 	# on a headless server).
 	MapAtmosphere.attach(self, Game.map_id, map_info,
 		THREE_LANE.river_width * 0.5 if Game.map_id == MatchSetup.MAP_PRIME else 0.0)
+	MapSkin.apply(self, AccountProgress.worn_style("map"))
 
 
 func _team_size() -> int:
@@ -455,12 +487,18 @@ func _spawn_team(team: int, list: Array) -> Array:
 	var out := []
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
-		out.append(_spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z)))
+		var skin := AccountProgress.worn_skin(list[i]) if team == Game.TEAM_BLUE and i == 0 else ""
+		out.append(_spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z), skin))
 	return out
 
 
-func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Champion:
+## `skin` is the look it wears ("" for the default); its model is built in it.
+func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO, skin := "") -> Champion:
 	var c := Champion.new()
+	# Left unset for the default look: the match server gives a player's
+	# Voyager its skin later, once (DedicatedServer._assign_champion).
+	if skin != "":
+		c.set_meta("skin", skin)
 	c.apply_data(d, team)
 	ReactorPage.assign(c, {})
 	c.hp = c.max_hp
@@ -609,6 +647,9 @@ func _on_post_quality_changed(level: int) -> void:
 ## Leaving the match: stop following the Display settings at once, so a
 ## change in the frame before this node is freed doesn't reach it.
 func _exit_tree() -> void:
+	if _loading:  # left while it was still loading
+		_loading = false
+		Game.offline_loading = false
 	if Display.post_quality_changed.is_connected(_on_post_quality_changed):
 		Display.post_quality_changed.disconnect(_on_post_quality_changed)
 	if Display.brightness_changed.is_connected(_on_brightness_changed):

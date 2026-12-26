@@ -24,10 +24,22 @@ func _check_mark(effects: Array) -> void:
 			_marked = true
 			_check(event.k == "ev" and event.s == _net.my_champ_id and event.u > 0 and event.u != event.s, "server identified Hush and the marked enemy")
 			_check(event.st == "hush:W_mark" and is_equal_approx(event.dur, 1.0), "client received Dead Air's one-second visual")
-			# ClientWorld connects its replay handler during deferred boot.
-			await get_tree().process_frame
-			var target = _world._units.get(event.u)
-			_check(is_instance_valid(target) and target.has_node("DeadSignalRing"), "client draws the ring on the marked enemy")
-			await _wait(1.1)
-			_check(not is_instance_valid(target) or not target.has_node("DeadSignalRing"), "the client ring expires")
+			# The mark comes with a private state, a few ticks after the effect
+			# and later still on a slow machine, so wait for it to come and go.
+			_check(await _until(event.u, true), "client shows the mark on the marked enemy")
+			_check(await _until(event.u, false), "the client's mark expires")
 			_finish()
+
+
+## Waits up to 6 s for the mark on unit `id` to show, or to be gone.
+func _until(id: int, on: bool) -> bool:
+	for i in 120:
+		var u = _world._units.get(id)
+		if (is_instance_valid(u) and _dead_air(u)) == on:
+			return true
+		await _wait(0.05)
+	return false
+
+
+func _dead_air(u) -> bool:
+	return MarkFx.shown(u).any(func(r: Array) -> bool: return r[0] == "dead_air")

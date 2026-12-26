@@ -29,15 +29,13 @@ const TEAM_NEUTRAL := 3
 ## Every player team, in id order. Per-team arrays are sized to this, so they
 ## work in either mode; loops over the teams in play use teams() instead.
 const TEAMS := [TEAM_BLUE, TEAM_RED, TEAM_GREEN]
+## The names every machine agrees on; what this player reads is side_name().
 const TEAM_NAMES := ["Blue", "Red", "Green"]
-## Team colors by id. Neutral uses NEUTRAL_COLOR.
-const TEAM_COLORS := [Color(0.3, 0.55, 1.0), Color(1.0, 0.32, 0.28), Color(0.45, 0.9, 0.5)]
 
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
 const MAP_HALF_X := 65.6  # The Spire: end walls behind the walled bases and fountain pads (map/lane_map.gd)
 const MAP_HALF_Z := 17.5  # The Spire: 35 m between the clamp lines (was 22), room beside the lane
-const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
 
 ## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set
 ## by the match setup before anything spawns.
@@ -54,6 +52,11 @@ var _mode_rules_key := ""
 const XP_SHARE_RADIUS := 12.0
 
 var units: Array = []
+## The Voyagers in `units`, in the same order. Checks that run every frame for
+## every Voyager loop over these ten instead of every minion and tower.
+var voyagers: Array = []
+## Towers in `units`, in the same order (enemy_towers_of).
+var towers: Array = []
 ## False on the dedicated server (set by DedicatedServer.start_server), which
 ## has no screen: units skip health bars, name plates and model animation,
 ## and idle particles never start. Only presentation reads it; the
@@ -75,6 +78,7 @@ var paused := false
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
+var offline_loading := false
 ## Highlights minions your next auto-attack would kill. Off by default (H toggles).
 var last_hit_helper := false
 var game_over := false
@@ -252,18 +256,22 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not game_over and not paused:
+	if not game_over and not paused and not offline_loading:
 		match_time += delta
 		_tick_passive_gold(delta)
 
 
 ## Release scene-owned objects before the next scene starts using the autoload.
 func clear_world_references() -> void:
+	SkinKit.clear_match()
+	offline_loading = false
 	CouplerFx.release_world()
 	Minion.release_world()
 	FogOverlay.tinted.clear()
 	jammers.clear()
 	units.clear()
+	voyagers.clear()
+	towers.clear()
 	player = null
 	camera = null
 	world = null
@@ -288,6 +296,8 @@ func use_recommended_reactor_page() -> void:
 
 func reset() -> void:
 	clear_world_references()
+	# The next world is built in the color set picked in Settings.
+	Display.apply_team_colors()
 	spectating = false
 	spectate_team = -1
 	match_time = 0.0
@@ -318,6 +328,10 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
+		if u is Champion:
+			voyagers.append(u)
+		elif u is Tower:
+			towers.append(u)
 		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
@@ -325,9 +339,26 @@ func register(u) -> void:
 
 func unregister(u) -> void:
 	units.erase(u)
+	voyagers.erase(u)
+	towers.erase(u)
+	# Clear Practice Range attackers before their object keys become invalid.
+	if u.is_champion:
+		for other in units:
+			if is_instance_valid(other):
+				other.assist_marks.erase(u)
+				other.stat_hitters.erase(u)
 	if is_walk_structure(u):
 		invalidate_walk_obstacles()
 	_visible_key = [-1, -1, -1]
+
+
+## The towers among enemies_of(team), without walking every unit.
+func enemy_towers_of(team: int) -> Array:
+	var out := []
+	for t in towers:
+		if is_instance_valid(t) and t.alive and t.targetable and t.team != team:
+			out.append(t)
+	return out
 
 
 ## Living, targetable units that are not on `team`.
@@ -586,6 +617,83 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 	return push_out_of_rocks(p, radius, from)
 
 
+func _ensure_rock_grid() -> void:
+	if _rock_grid == null:
+		var boxes: Array[Rect2] = []
+		for o in _walk_circles:
+			var r := o.z + ROCK_GRID_REACH + 0.01
+			boxes.append(Rect2(o.x - r, o.y - r, r * 2.0, r * 2.0))
+		_rock_grid = ShapeGrid.new(boxes)
+
+
+const STEER_MARGIN := 0.08
+
+
+## Keep the extra clearance from closing a physically passable gate.
+func steer_radius(c: Vector3, radius: float) -> float:
+	var size := c.z + radius
+	if is_equal_approx(c.z, LaneGate.PYLON_WALK_RADIUS) and size < LaneGate.PYLON_OFFSET:
+		return size + minf(STEER_MARGIN, (LaneGate.PYLON_OFFSET - size) * 0.8)
+	return size + STEER_MARGIN
+
+
+func near_structure(p: Vector3, radius: float) -> bool:
+	_refresh_walk_circles()
+	var i := _first_rock_inside(p, radius)
+	return i >= obstacles.size() and i < _walk_circles.size()
+
+
+## Local steering considers structures, not terrain rocks. The midpoint
+## query covers the next few metres within the existing grid padding.
+func structure_ahead(a: Vector2, dir: Vector2, distance: float, radius: float, skip := -1) -> int:
+	_refresh_walk_circles()
+	if _walk_circles.size() == obstacles.size():
+		return -1
+	_ensure_rock_grid()
+	var reach := minf(distance, 2.0 * maxf(0.0, ROCK_GRID_REACH - radius - STEER_MARGIN))
+	var nearest := INF
+	var hit := -1
+	# The grid returns indices in order, terrain before structures.
+	var candidates := _rock_grid.candidates(a + dir * (0.5 * reach))
+	var first := obstacles.size()
+	if candidates.is_empty() or candidates[-1] < first:
+		return -1
+	for i in candidates:
+		if i < first or i == skip:
+			continue
+		var c := _walk_circles[i]
+		var v := Vector2(c.x, c.y) - a
+		var along := v.dot(dir)
+		if along <= 0.0 or along - c.z - radius - STEER_MARGIN >= minf(nearest, reach):
+			continue
+		var size := steer_radius(c, radius) - 0.001
+		if (v - dir * minf(along, reach)).length_squared() >= size * size:
+			continue
+		# The destination itself may be on the rim. Accept an approach
+		# from this side, but still route to a goal on the far side.
+		if along >= distance:
+			continue
+		nearest = along - size
+		hit = i
+	return hit
+
+
+## Connected footprints act as one barrier for a walker of this size.
+func structure_group(hit: int, radius: float) -> PackedInt32Array:
+	var group := PackedInt32Array([hit])
+	var k := 0
+	while k < group.size():
+		var c := _walk_circles[group[k]]
+		k += 1
+		for i in _rock_grid.candidates(Vector2(c.x, c.y)):
+			if i < obstacles.size() or group.has(i):
+				continue
+			var other := _walk_circles[i]
+			if Vector2(c.x - other.x, c.y - other.y).length() <= c.z + other.z + 2.0 * radius:
+				group.append(i)
+	return group
+
+
 ## Index of the first rock (in `obstacles` order) that `p` is inside, for a
 ## unit of `radius`, or _walk_circles.size() if none. The push loops above start
 ## there: rocks before it leave `p` alone, so skipping them changes nothing,
@@ -597,12 +705,7 @@ func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
 		return 0
 	if radius > ROCK_GRID_REACH:
 		return 0
-	if _rock_grid == null:
-		var boxes: Array[Rect2] = []
-		for o in _walk_circles:
-			var r := o.z + ROCK_GRID_REACH + 0.01
-			boxes.append(Rect2(o.x - r, o.y - r, r * 2.0, r * 2.0))
-		_rock_grid = ShapeGrid.new(boxes)
+	_ensure_rock_grid()
 	for i in _rock_grid.candidates(Vector2(p.x, p.z)):
 		var o := _walk_circles[i]
 		var d := (Vector2(p.x, p.z) - Vector2(o.x, o.y)) if sliding else Vector2(p.x - o.x, p.z - o.y)
@@ -672,14 +775,14 @@ func _assisters(victim, killer_champ) -> Array:
 	var fighters := []
 	if killer_champ != null:
 		fighters.append(killer_champ)
-	for c in victim.assist_marks:
+	for c in victim.assist_marks.keys():
 		if is_instance_valid(c) and c.team != victim.team and victim.assist_marks[c] >= since and not fighters.has(c):
 			fighters.append(c)
 	var out := []
 	for c in fighters:
 		if c != killer_champ and not out.has(c):
 			out.append(c)
-		for h in c.assist_marks:
+		for h in c.assist_marks.keys():
 			if is_instance_valid(h) and h.team == c.team and h != killer_champ \
 					and c.assist_marks[h] >= since and not out.has(h):
 				out.append(h)
@@ -723,18 +826,28 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Color for a team (blue, red, green, or neutral gold for monsters).
+## Color for a team, or for neutral monsters, in the player's color set
+## (core/team_colors.gd; Classic is blue, red, green and gold).
 func team_color(t: int) -> Color:
-	if t >= 0 and t < TEAM_COLORS.size():
-		return TEAM_COLORS[t]
-	return NEUTRAL_COLOR
+	return TeamColors.color(t)
 
 
-## "Blue", "Red" or "Green" ("Neutral" for anything else).
+func neutral_color() -> Color:
+	return TeamColors.color(TEAM_NEUTRAL)
+
+
+## The team's color name in the player's color set ("Blue", "Red", "Green" in
+## Classic), whatever a tournament calls the team.
+func side_name(t: int) -> String:
+	return TeamColors.name_of(t)
+
+
+## A tournament's name for the team, or its color name ("Neutral" for anything
+## that isn't a team).
 func team_name(t: int) -> String:
 	if t >= 0 and t < team_labels.size() and str(team_labels[t]) != "":
 		return team_labels[t]
-	return TEAM_NAMES[t] if t >= 0 and t < TEAM_NAMES.size() else "Neutral"
+	return side_name(t)
 
 
 ## The name of the map this match plays (The Delta, Relay Prime or The Spire).
@@ -807,7 +920,8 @@ func eliminate_team(t: int, by_team: int) -> void:
 			continue
 		# Its buildings, minions and wards go; so do other teams' minions in the
 		# lanes that lead to it, which have nothing left to push.
-		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy)
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy \
+			or u is TrussBuild or u is Pet or u is Decoy or u is ShelterDome)
 		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:
@@ -1070,6 +1184,7 @@ func _setup_input() -> void:
 	_add_key("toggle_range", KEY_C)
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
+	_add_key("death_recap", KEY_N)
 	_add_key("toggle_shop", KEY_P)
 	# Item slots 1-6 (drink a consumable or fire an item's active). Each slot
 	# is its own action so a keybind menu can remap them later.
@@ -1093,6 +1208,7 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("toggle_perf_counter", KEY_F2, false, false, true)
 	_add_key("pause_match", KEY_F9)
 	_add_key("surrender", KEY_F, true)
 	_add_key("surrender_no", KEY_F, true, false, true)
@@ -1127,6 +1243,12 @@ func _setup_input() -> void:
 	_add_key("spectate_director", KEY_O)
 	_add_key("spectate_vision", KEY_V)
 	_add_key("spectate_gold_graph", KEY_I)
+	for i in Keybinds.SPECTATE_CAMERAS.size():
+		_add_key(Keybinds.SPECTATE_CAMERAS[i], [KEY_F1, KEY_F2, KEY_F3, KEY_F4][i])
+	_add_key("spectate_replay_recent", KEY_Z)
+	_add_key("spectate_replay_kill", KEY_X)
+	_add_key("spectate_live", KEY_Q)
+	_add_key("spectate_control", KEY_C)
 	_add_key("spectate_scoreboard", KEY_TAB)
 	_add_key("spectate_hide_hud", KEY_U)
 	_add_key("spectate_broadcast", KEY_B)

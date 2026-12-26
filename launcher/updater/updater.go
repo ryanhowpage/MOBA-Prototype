@@ -6,6 +6,7 @@
 //	channels/<channel>/manifest.json  what the channel's build is made of
 //	objects/<ab>/<sha256>             every file, stored once by its hash
 //	launcher/latest.json              the newest launcher (self-update)
+//	spectator/latest.json             the newest Spectator app (self-update)
 //
 // tools/launcher_publish.py uploads the objects first and the manifest last,
 // so a launcher never sees a manifest whose files are missing.
@@ -29,6 +30,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -57,6 +59,33 @@ type Note struct {
 	Title string   `json:"title"`
 	Date  string   `json:"date"`
 	Notes []string `json:"notes"`
+	Patch string   `json:"patch,omitempty"`
+}
+
+// News is the build's news page, made from its patch notes when it is
+// published (tools/launcher_news.py). Builds published without one still
+// have Notes.
+type News struct {
+	Headline string        `json:"headline"`
+	Patch    string        `json:"patch"`
+	Date     string        `json:"date"`
+	Features []NewsFeature `json:"features"`
+	Voyagers []NewsVoyager `json:"voyagers"` // newest Voyagers, newest first
+	Hero     []NewsVoyager `json:"hero"`     // Voyagers in the art strip
+}
+
+// NewsFeature is one line of the "What's New" column.
+type NewsFeature struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// NewsVoyager is a Voyager with splash art. Image is the SHA-256 of a
+// picture stored under objects/ like any other file.
+type NewsVoyager struct {
+	Name  string `json:"name"`
+	Title string `json:"title,omitempty"`
+	Image string `json:"image"`
 }
 
 // Manifest describes one published build of a channel.
@@ -67,7 +96,9 @@ type Manifest struct {
 	Published string   `json:"published"`
 	Exe       string   `json:"exe"`
 	Args      []string `json:"args"`
+	Features  []string `json:"features,omitempty"` // what this build can do that older ones can't
 	Notes     []Note   `json:"notes"`
+	News      *News    `json:"news,omitempty"`
 	Files     []File   `json:"files"`
 }
 
@@ -95,7 +126,12 @@ type Channel struct {
 	Path       string // folder under channels/ on the server; "" means ID. BETA lives at beta-<tester code>.
 	BaseURL    string // server address, ending in "/"
 	InstallDir string
+	ExtraArgs  []string // passed to the game after its own arguments
 	Client     *http.Client
+	// Started and Exited, when set, are told about every game Launch starts:
+	// just before it can end, and with its exit code once it has.
+	Started func(c *Channel)
+	Exited  func(c *Channel, code int)
 
 	Manifest    *Manifest // set by Check
 	Needed      []File    // files Check found missing or changed
@@ -328,13 +364,26 @@ func (c *Channel) Update(progress Progress) error {
 	return c.apply(staging)
 }
 
+// launchArgs puts extra behind the build's own arguments, after the "--" that
+// Godot needs before anything meant for the game.
+func launchArgs(own, extra []string) []string {
+	args := slices.Clone(own)
+	if len(extra) == 0 {
+		return args
+	}
+	if !slices.Contains(args, "--") {
+		args = append(args, "--")
+	}
+	return append(args, extra...)
+}
+
 // Launch starts the installed game.
 func (c *Channel) Launch(env ...string) error {
 	exe := c.InstalledExe()
 	if exe == "" {
 		return fmt.Errorf("the %s game is not installed", Label(c.ID))
 	}
-	cmd := exec.Command(exe, c.State().Args...)
+	cmd := exec.Command(exe, launchArgs(c.State().Args, c.ExtraArgs)...)
 	cmd.Dir = filepath.Dir(exe)
 	cmd.Env = append(os.Environ(), env...)
 	if err := cmd.Start(); err != nil {
@@ -343,8 +392,14 @@ func (c *Channel) Launch(env ...string) error {
 	c.mu.Lock()
 	c.proc = cmd.Process
 	c.mu.Unlock()
+	if c.Started != nil {
+		c.Started(c)
+	}
 	go func() {
 		_ = cmd.Wait()
+		if c.Exited != nil {
+			c.Exited(c, cmd.ProcessState.ExitCode())
+		}
 		c.mu.Lock()
 		c.proc = nil
 		c.mu.Unlock()

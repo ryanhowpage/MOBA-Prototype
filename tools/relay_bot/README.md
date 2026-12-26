@@ -1,6 +1,6 @@
 # Relay Keeper (Discord manager bot)
 
-The always-on bot for the Ryan's Relay Discord. It runs on its own small Vultr
+The always-on bot for The Relay's Discord. It runs on its own small Vultr
 server (not the game servers) and is redeployed by GitHub Actions
 (`.github/workflows/relay-bot-deploy.yml`) whenever this folder changes on
 main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
@@ -20,7 +20,7 @@ main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
 | Voyager guides | One message with Voyager menus; each player gets a private guide with a looping clip per ability and Passive, Q, W, E and R buttons. Put `index.json`, the clips (animated WebP) and the banner on the mailbox repo's `guides` branch, in a clone of its own (`git clone --depth 1 -b guides`). The bot fetches it every minute. Other mailbox clones should use `git pull origin main`, since a plain `git pull` also downloads the clips. Then `{"op": "guide_board", "channel": "voyager-guides"}` in `ops/` posts the board, or updates it after Voyagers are added. List only Voyagers that players can already use. File format: `relay_bot/guides.py`. |
 | Routed text | Commit an outbox text file and its `<name>.txt.channel` sidecar together. Use `updates` or `beta_builds` from `status/channels.json` to post the text on the next poll without a digest or mention notifications. Invalid purposes move both files to `failed/` with an error. |
 | Away mode | While Ryan is away, the newest `outbox/*-status.txt` posts to **updates** within a minute, pinging Ryan (the bot adds the ping; files stay mention-free), instead of waiting for the digest. Older status files are superseded; `LIVE:`/`BETA:` item files still wait for the digest. On: `{"op": "away", "hours": 4}` (or `"until": "<ISO time>"`, max 24 h, default 4 h) in `ops/`; off: `{"op": "away", "until": ""}`. It turns itself off at the end time. `/bot health` shows it. |
-| Go-live holds | A held item's version post waits until its go-live time, then posts on the next 3-minute check: `main` (LIVE build post; while held, outbox files with `LIVE:` lines also stay in `outbox/`), `beta`, `launcher`. `main` is held until 12 AM ET Monday 12-07 (`2026-12-07T05:00:00Z`, `DEFAULT_HOLDS` in `relay_bot/holds.py`). Threads change it without a deploy: `{"op": "hold", "item": "main", "until": "2026-12-07T05:00:00Z"}` in `ops/` (empty `until` lifts it now). `/bot health` lists active holds. |
+| Go-live holds | A held item's version post waits until its go-live time, then posts on the next 3-minute check: `main` (LIVE build post; while held, outbox files with `LIVE:` lines also stay in `outbox/`), `beta`, `launcher`. The built-in hold on `main` (`DEFAULT_HOLDS` in `relay_bot/holds.py`) ran out on 2026-12-07, so nothing is held by default. Threads set a hold without a deploy: `{"op": "hold", "item": "main", "until": "2027-01-04T05:00:00Z"}` in `ops/` (empty `until` lifts it now). `/bot health` lists active holds. |
 | Bot avatar | `{"op": "set_avatar", "file": "config/avatar.png"}` sets the bot's profile picture from a PNG in the mailbox. |
 | Heartbeat | `status/heartbeat.json` and `status/channels.json` in the mailbox, every 30 minutes. |
 | `/download` | Launcher link and the SmartScreen tip. |

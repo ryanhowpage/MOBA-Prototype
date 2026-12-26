@@ -102,9 +102,10 @@ func cast(c, a: AbilityData, point: Vector3) -> bool:
 					if hits.has(u) or Game.flat_dist(u.global_position, f.pos) > f.a.radius:
 						continue
 					hits[u] = true
-					u.knock_to(u.global_position.move_toward(f.pos, a.pull_distance), a.pull_speed)
-					AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-					add_mark(c, u, a.residue_gain)
+					if not u.can_parry_hit(c):
+						u.knock_to(u.global_position.move_toward(f.pos, a.pull_distance), a.pull_speed)
+					if AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a):
+						add_mark(c, u, a.residue_gain)
 				fields.erase(f)
 		"wick":
 			var t = nearest(c, point, a.cast_range)
@@ -340,6 +341,7 @@ func tick(c, delta: float) -> void:
 		if not parried and u.alive and u.targetable and u.is_champion and shell.n >= shell.a.execute_stacks and u.hp <= u.max_hp * c.abilities.R.execute_threshold \
 				and not u._on_lethal(c):
 			Game.emit_fx("passive", c, u.global_position, {"effect": "execute", "target": u})
+			u.recap.executed = true
 			u.die(c)
 	for u in assists.keys():
 		if not is_instance_valid(u) or Game.match_time > assists[u]:
@@ -493,23 +495,18 @@ func present(c) -> void:
 			continue
 		var id := Vector3(f.pos.x, f.end, f.pos.z)
 		active[id] = true
-		if not _rings.has(id):
-			var mesh := TorusMesh.new()
-			mesh.inner_radius = maxf(0.01, f.a.radius - 0.12)
-			mesh.outer_radius = f.a.radius
-			var ring := MeshInstance3D.new()
-			ring.mesh = mesh
-			ring.set_meta("field_radius", f.a.radius)
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = c.data.color_tint
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			ring.material_override = mat
+		# A jump in a replay clears the map, rings included.
+		if not is_instance_valid(_rings.get(id)):
+			var ring := ZerusFx.DustField.new()
+			ring.name = "ZerusField"
 			Game.world.add_child(ring)
-			ring.global_position = f.pos + Vector3.UP * 0.06
+			ring.global_position = f.pos
+			ring.build(c, f.a, f.end)
 			_rings[id] = ring
 	for id in _rings.keys():
 		if not active.has(id):
-			_rings[id].queue_free()
+			if is_instance_valid(_rings[id]):
+				_rings[id].queue_free()
 			_rings.erase(id)
 
 	var target = tether.get("target")
