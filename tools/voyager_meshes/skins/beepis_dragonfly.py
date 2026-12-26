@@ -35,7 +35,7 @@ def wings(s):
         p.add(tip, "0E6A5A", m)
         p.add(mark, "team", m, flat=True)
         # The root: a lacquered knuckle and the muscle that beats it.
-        p.add(vm.ellipsoid(.052, .040, .036, 8, 5), lacquer(y0=-.04, y1=.04), m @ tr(.035 * q, 0, 0))
+        p.add(vm.ellipsoid(.052, .040, .036, 7, 4), lacquer(y0=-.04, y1=.04), m @ tr(.035 * q, 0, 0))
         p.add(vm.torus(.030, .009, 10, 3), LIME, m @ tr(.075 * q, .0, .004) @ rot(z=90))
 
 
@@ -48,7 +48,7 @@ def eye(p, q):
         c = w.ramp(("3A1A6A", "B02A7A", "F25A8A", "FFC08A"), t)
         n = math.sin(co[0] * 160) * math.sin(co[1] * 150) * math.sin(co[2] * 160)
         return w.blend(c, w.rgb("FFE8F0"), .30 * max(0, n * 2))
-    p.add(vm.ellipsoid(.108, .132, .122, 13, 9), color, m, flat=True)
+    p.add(vm.ellipsoid(.108, .132, .122, 11, 7), color, m, flat=True)
     p.add(vm.moved(vm.torus(.112, .013, 18, 4), vm.scl(1, 1, 1.18)), lacquer(y0=-.02, y1=.02), m @ rot(z=90) @ tr(0, -.030 * q, -.018))
     # Bright hexagons where the light catches it.
     for a, b, r in ((22, 18, .018), (4, 30, .013), (38, 34, .012), (14, 2, .009)):
@@ -62,12 +62,12 @@ def head(s):
     for q in (-1, 1):
         eye(g, q)
         # Short feelers over the brow.
-        g.add(w.rope([(.026 * q, .125, .098), (.050 * q, .175, .150), (.085 * q, .200, .215)], .0085, .003, 5), NIGHT)
-        g.add(vm.ellipsoid(.0085, .0085, .0085, 6, 4), "B8FFE8g", tr(.085 * q, .200, .215))
+        g.add(w.rope([(.026 * q, .125, .098), (.050 * q, .175, .150), (.085 * q, .200, .215)], .0085, .003, 3), NIGHT)
+        g.add(vm.ellipsoid(.0085, .0085, .0085, 5, 3), "B8FFE8g", tr(.085 * q, .200, .215))
     # The bridge between the eyes, with three small eyes of its own.
     g.add(k.shard([(x * q, y, z) for q in (-1, 1) for x, y, z in ((.034, .150, .02), (.026, .125, .122), (.018, .035, .150), (.020, .020, .120), (.030, .165, -.06))], .006), lacquer(y0=.02, y1=.16), flat=True)
     for x, y, z in ((0, .118, .134), (-.017, .143, .096), (.017, .143, .096)):
-        g.add(vm.ellipsoid(.0115, .0115, .009, 8, 5), "FFF0C0g", tr(x, y, z))
+        g.add(vm.ellipsoid(.0115, .0115, .009, 6, 3), "FFF0C0g", tr(x, y, z))
     g.add(vm.band(-.012, .024, .168, .200, 2.1, .014, 20, 0, -.060), NIGHT, rot(x=-6))
     # Mandible plates either side of the breather.
     t = s.on("_torso")
@@ -145,12 +145,12 @@ def tail(s):
     d = Vector(END) - Vector(TAIL[4])
     for q in (-1, 1):
         f = tr(*d)
-        p.add(w.rope([(0, 0, .02), (.028 * q, .005, -.03), (.034 * q, .012, -.085), (.012 * q, .020, -.125)], .017, .005, 6), NIGHT, f)
+        p.add(w.rope([(0, 0, .02), (.028 * q, .005, -.03), (.034 * q, .012, -.085), (.012 * q, .020, -.125)], .017, .005, 4), NIGHT, f)
 
 
 def build(b):
     s = Skin(b, __file__)
-    s.body(drop=[65, 66, 90, 91, "@_antenna", 271, 272, 273, 274, 275, 280, 281, 292, 293, 294, 295, 9, 26, 28, 38, 46, 48, 53, 55, 57, 62, 64, 69] + list(range(75, 89)))
+    s.body(drop=[65, 66, 90, 91, "@_antenna", 7, 36, 5, 34, 270, 271, 272, 273, 274, 275, 280, 281, 292, 293, 294, 295, 9, 26, 28, 38, 46, 48, 53, 55, 57, 62, 64, 69] + list(range(75, 89)))
     wings(s)
     head(s)
     shell(s)

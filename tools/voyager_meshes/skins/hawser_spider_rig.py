@@ -55,7 +55,7 @@ def legs(s):
 
 
 def joint(p, r):
-    p.add(vm.ellipsoid(r, r, r, 7, 5), INK + "m")
+    p.add(vm.ellipsoid(r, r, r, 6, 5), INK + "m")
     p.add(vm.moved(vm.torus(r * .98, r * .17, 9, 3), rot(x=90)), SILVER + "m")
     for z in (-1, 1):
         p.add(vm.ellipsoid(r * .44, r * .44, r * .30, 5, 3), RED + "g", tr(0, 0, r * .92 * z))
@@ -113,10 +113,10 @@ def head(s):
             p, d = k.on_field(mask_field, (0, .05, .02), yaw * q, pitch, -.004)
             f = k.place(p, d)
             h.add(vm.moved(vm.torus(r * 1.04, r * .22, 10, 3), rot(x=90)), SILVER + "m", f)
-            h.add(vm.ellipsoid(r, r, r * .78, 10, 7), RED + "g", f)
-            h.add(vm.ellipsoid(r * .30, r * .30, r * .16, 6, 4), "FFE8ECg", f @ tr(-r * .30, r * .34, r * .66))
+            h.add(vm.ellipsoid(r, r, r * .78, 8, 5), RED + "g", f)
+            h.add(vm.ellipsoid(r * .30, r * .30, r * .16, 5, 3), "FFE8ECg", f @ tr(-r * .30, r * .34, r * .66))
     # A strap round the helmet.
-    h.add(vm.band(.020, .060, .176, .188, 2.1, .014, 26, 0, -.004), WINE)
+    h.add(vm.band(.020, .060, .176, .188, 2.1, .014, 20, 0, -.004), WINE)
     # The jaws: a thick wine red base and a silver fang, one pivot each.
     for node, q in (("_fang_l", 1), ("_fang_r", -1)):
         p = s.on(node)

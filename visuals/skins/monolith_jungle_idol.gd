@@ -3,7 +3,7 @@ extends SkinKit
 
 
 func _init() -> void:
-	glow = "8AFFB8"
+	glow = "7AFFD0"
 	tones = ["5AD8B8", "D8C88A"]
 	moments = ["stack", "sink", "crater"]
 	stuff = ["rock", "leaf"]
