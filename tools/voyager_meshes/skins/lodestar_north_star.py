@@ -152,7 +152,6 @@ def saint(s):
         c.add(vm.lathe([(.0, .034), (.0195, .034), (.0185, tall - .010), (.021, tall - .004), (.013, tall), (.0, tall - .004)], 10), sky.fade("F3DDB0", "FFFBEF", .04, .12), m)
         c.add(vm.tube([(.012, tall - .006, .016), (.015, tall - .030, .021), (.014, tall - .050, .020)], .006, 5, [.004, .006, .008]), "FFF6E0", m @ rot(y=70 * i))
         w = s.on("_wicks[%d]" % i)
-        w.add(vm.moved(vm.lathe([(.0, -.018), (.0125, -.004), (.0135, .010), (.008, .030), (.0, .056)], 8), tr()), "FFC45Eg", ao=False)
         w.add(vm.tube([(0, -.020, 0), (0, -.004, 0)], .003, 4), "3A2418")
     # The halo: a thin gold plate with a cut rim, see-through inside, on her shoulders.
     t = s.on("torso")
