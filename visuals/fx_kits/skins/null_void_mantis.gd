@@ -205,20 +205,25 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 			_flecks(root, 6, Vector3.ZERO, sc, -0.95 * sc)
 
 
-## The slit is shut. A thread of light runs up out of it, and that is all.
+## The slit it stepped through has just closed, high on one side. A last thread
+## of its light runs up from that spot and a few flakes of shell drop out.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	RayFx.light(root, PATH, [[Vector3(0, 0.6 * sc, 0), Vector3(0, 9.0 * sc, 0), 0.16 * sc, 0.0]], 0.55, {"flow": 12.0, "tip": 0.9, "taper": 0.5})
-	StrandFx.up(root, StrandFx.hoop(), PATH, [[Transform3D(Basis.from_scale(Vector3(1.1, 1, 1.1) * sc), Vector3(0, 0.15, 0)), 0.0, 0.10]], 0.45, {"swell": Vector2(1.0, 0.05), "taper": 0.0})
-	_flecks(root, 5, Vector3(0, 1.2 * sc, 0), 0.8 * sc)
+	var slit := Vector3(0.64, 1.87, 0) * sc
+	RayFx.light(root, PATH, [[slit, slit + Vector3(0, 6.5 * sc, 0), 0.14 * sc, 0.0]], 0.45, {"flow": 12.0, "tip": 0.9, "taper": 0.5})
+	Night.motes(root, PATH[1], 12, slit, 0.35 * sc, -1.1, 0.06, 1.1)
+	_flecks(root, 5, slit, 0.6 * sc)
 	return true
 
 
-## The shell cracks and falls in halves, and there is nothing inside.
+## The shell splits at 0.6 s and there is nothing inside. Flakes jump where the
+## halves land, at 1.26 and 1.35 s.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	MomentKit.later(root, 0.45, func() -> void:
-		_flecks(root, 12, Vector3(0, 1.4 * sc, 0), sc)
-		RiftFx.open(root, SLIT, [[Vector3(0, 0.3, -0.15) * sc, 0.30 * sc, Vector3(0, 1.8, 0) * sc, 0.0]], 0.7, CLEAN))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		_flecks(root, 7, Vector3(0, 0.25, 0), 0.8 * sc)
-		Night.motes(root, "B98CFF", 9, Vector3(0, 0.3, 0), 0.6 * sc, 1.4, 0.05, 1.1))
+	MomentKit.later(root, 0.6, func() -> void:
+		_flecks(root, 10, Vector3(0, 1.4 * sc, 0), sc)
+		RiftFx.open(root, SLIT, [[Vector3(0, 0.3, -0.15) * sc, 0.30 * sc, Vector3(0, 1.8, 0) * sc, 0.0]], 0.6, CLEAN))
+	MomentKit.later(root, 1.26, func() -> void: _flecks(root, 4, Vector3(-0.6 * sc, 0.2, 0), 0.6 * sc))
+	MomentKit.later(root, 1.35, func() -> void: _flecks(root, 4, Vector3(0.6 * sc, 0.2, 0), 0.6 * sc))
+	MomentKit.later(root, Night.REST, func() -> void:
+		_flecks(root, 9, Vector3(0, 0.25, 0), 0.9 * sc)
+		Night.motes(root, PATH[1], 24, Vector3(0, 0.3, 0), 1.0 * sc, 1.5, 0.095, 1.2))
 	return true

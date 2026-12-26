@@ -10,6 +10,8 @@ const RAVEN := ["10131F", "39476E", "A8CCFF"]
 const LANTERN := ["2F55A8", "8FBCFF", "F2F8FF"]
 const DUSK := [Color("0B0E18"), Color("3A4666")]
 const SILVER := "C6D2EA"
+## The few pale birds of the court, so a black flock still shows on a dark deck.
+const PALE_RAVEN := ["7488B8", "E2ECFF", "F2F8FF"]
 
 
 func _init() -> void:
@@ -27,6 +29,16 @@ func _smoke(root: Node3D, puffs: Array, life: float, thick := 0.6) -> void:
 
 func _feathers(root: Node3D, count: int, at: Vector3, out: float, up := 2.4) -> void:
 	Night.drift(root, black(), count, at, out * 0.55, up * 0.3, 0.46, 1.5)
+
+
+## The court on its way out over `runs`: every third bird is a pale one.
+func _depart(root: Node3D, runs: Array, size: float) -> void:
+	for r: Array in runs:
+		r[3] *= 0.25
+	var pale := runs.filter(func(r: Array) -> bool: return runs.find(r) % 3 == 1)
+	var dark := runs.filter(func(r: Array) -> bool: return runs.find(r) % 3 != 1)
+	FlockFx.fly(root, Night.raven(), RAVEN, dark, size, {"flap": 0.9, "tail": 0.10})
+	FlockFx.fly(root, Night.raven(), PALE_RAVEN, pale, size, {"flap": 0.9, "tail": 0.12})
 
 
 func _burst(root: Node3D, count: int, at: Vector3, far: float, up: float, size: float, secs: float) -> void:
@@ -158,22 +170,22 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 	return true
 
 
-## The flock is already in the air, crown and cage among it: it climbs away in a
-## spiral and leaves a few feathers behind.
+## The court already carries her crown over her head: it goes on up from there.
+## A few feathers and glints of lantern light are left behind.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	FlockFx.fly(root, Night.raven(), RAVEN, Night.climb(22, 0.85 * sc, 0.5 * sc, 2.0 * sc, 9.0 * sc, 1.0), 0.55 * sc, {"flap": 0.9, "tail": 0.10})
-	Night.drift(root, black(), 14, Vector3(0, 1.5 * sc, 0), 0.9 * sc, 0.5, 0.42 * sc, 2.0)
-	StrandFx.up(root, StrandFx.helix(1.6, 0.4), LANTERN, [[Transform3D(Basis.from_scale(Vector3(0.9, 5.5, 0.9) * sc), Vector3(0, 0.6, 0)), 0.0, 0.10]], 0.8, {"draw_time": 0.35, "spin": 4.0})
+	_depart(root, Night.climb(18, 0.75 * sc, 2.0 * sc, 3.4 * sc, 8.0 * sc, 1.1), 0.55 * sc)
+	Night.drift(root, black(), 6, Vector3(0, 2.3 * sc, 0), 0.8 * sc, 0.2, 0.42 * sc, 2.2)
+	Night.drift(root, Night.feather("8FA4D0", "F2F6FF"), 4, Vector3(0, 2.5 * sc, 0), 0.9 * sc, 0.2, 0.36 * sc, 2.3)
+	Night.motes(root, LANTERN[1], 22, Vector3(0, 2.3 * sc, 0), 0.9 * sc, -1.0, 0.085, 1.8)
 	return true
 
 
-## She comes apart into feathers as she falls. At the end the last of the court
-## lifts off without her.
+## Her model comes apart into its own feathers, so only glints fall with them.
+## Once the crown lies still, the last of the court lifts off without her.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	for i in 4:
-		Night.drift(root, black(), 6, Vector3(0, 1.35 - 0.28 * i, 0) * sc, 1.0 * sc, 0.25, 0.42 * sc, 1.9, 0.22 * i)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		FlockFx.fly(root, Night.raven(), RAVEN, Night.climb(7, 0.6 * sc, 0.1, 0.4, 6.5 * sc, 1.1), 0.55 * sc, {"flap": 0.9, "tail": 0.10})
+	MomentKit.later(root, 0.4, func() -> void: Night.motes(root, LANTERN[1], 16, Vector3(0, 1.3, 0) * sc, 1.0 * sc, -0.9, 0.075, 1.3))
+	MomentKit.later(root, Night.REST, func() -> void:
+		_depart(root, Night.climb(7, 0.6 * sc, 0.1, 0.4, 6.5 * sc, 1.05), 0.55 * sc)
 		_smoke(root, PuffFx.ring(8, 0.6 * sc, 0.8 * sc, 0.8, 0.4), 0.9, 0.45)
 		Night.motes(root, LANTERN[1], 10, Vector3(0, 0.3, 0), 0.8 * sc, 1.2, 0.06, 1.2))
 	return true
