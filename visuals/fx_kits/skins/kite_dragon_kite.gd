@@ -255,22 +255,13 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The kite lies over her in folds. When she is gone the paper goes flat, its
-## hoops tip over one after another and the scales blow away.
+## The kite lies over her in folds. Once its head is down the wind lifts the
+## scales off the paper, and one lantern floats away with them.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	scales(root, 8, 0.4 * sc, 1.8 * sc, 0.2 * sc, 1.2, 0.8 * sc, 0.1 * sc, 0.2)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, DanceFx.SETTLED, func() -> void:
 		SkinKit.painting = null
-		for kind in 2:
-			PropFx.play(root, DanceFx.dragon_hoop(kind), 4, 1.35, 3.0 * sc, func(i: int, t: float) -> Transform3D:
-				var n := i * 2 + kind
-				var at := t - 0.05 * n
-				var fall := clampf(at / 0.35, 0.0, 1.0)
-				var s := clampf((1.35 - t) / 0.35, 0.02, 1.0) * (0.75 - 0.04 * n) * sc
-				var a := 0.75 * n
-				return Transform3D(Basis(Vector3.UP, a + PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0 * fall * fall) * Basis.from_scale(Vector3.ONE * s),
-					Vector3(sin(a) * 0.62, 0.30 * (1.0 - fall * fall) + 0.05, cos(a) * 0.5) * sc), LOOK)
-		scales(root, 26, 0.5 * sc, 0.4 * sc, 0.24 * sc, 1.4, 1.6 * sc, 0.9 * sc)
-		_lanterns(root, 1, 0.1 * sc, 1.8 * sc, 0.4 * sc, 1.35))
+		scales(root, 30, 0.6 * sc, 0.4 * sc, 0.24 * sc, 1.3, 1.5 * sc, 1.0 * sc)
+		_lanterns(root, 1, 0.3 * sc, 2.0 * sc, 0.34 * sc, 1.0, 0.12))
 	return true

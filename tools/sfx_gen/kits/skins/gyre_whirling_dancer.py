@@ -66,8 +66,8 @@ def passive(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # The turning runs down, one, two; she sinks at 0.95 s and the skirt settles. The flute lets its last note go.
+    # Two turns run down and stop at 1.09 s; she sinks, the skirt is on the floor at 1.3 s, and the flute lets its last note go as her hat bows.
     d = 1.25
-    steps = mix(at(dum(r, 92), 0.0), at(tek(r), 0.30) * 0.6, at(dum(r, 88), 0.62) * 0.8)
+    steps = mix(at(dum(r, 92), 0.0), at(tek(r), 0.32) * 0.6, at(dum(r, 88), 1.09) * 0.8)
     down = mix(thud(0.35, 125, 58, 0.09), silk(r, 0.6, 300, 2600, 0.25) * 1.2)
-    return room(r, mix(twirl(r, d, 6, 1.2, amp=[(0, 1), (0.7, 0.6), (d, 0)]) * 0.9, steps * 0.7, at(down, 0.95), flute(r, 1.7, line_of((0, "A2"), (0.35, "G"), (0.62, "Fs"), (0.85, "Eb"), (1.1, "D")), 0.6) * 0.55, at(cymbals(r, 1700, 0.7), 1.02) * 0.3), "cave", 0.16)
+    return room(r, mix(twirl(r, d, 6, 1.2, amp=[(0, 1), (0.7, 0.6), (1.09, 0.1), (d, 0)]) * 0.9, steps * 0.7, at(down, 1.28), flute(r, 1.8, line_of((0, "A2"), (0.32, "G"), (0.68, "Fs"), (1.09, "Eb"), (1.4, "D")), 0.6) * 0.55, at(cymbals(r, 1700, 0.7), 1.34) * 0.3), "cave", 0.16)

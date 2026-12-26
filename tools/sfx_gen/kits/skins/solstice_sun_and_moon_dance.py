@@ -113,6 +113,6 @@ def passive_dual(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # She folds at 0.55 s, the fans drop open on the floor, and one bell keeps rolling.
-    rolls = mix(*[at(jingle(r, 2500 - 25 * i, 0.22, 0.10), 0.75 + 0.92 * (1 - 0.86 ** i)) * 0.88 ** i for i in range(13)])
-    return room(r, mix(run(r, (5, 3, 2, 1), 0.15, 1.0, 0.7) * 0.55, at(mix(dum(r, 84, 0.4), cloth(r, 0.4, 0.8)), 0.55), at(fan(r, True, 8, 0.07), 0.62) * 0.7, at(fan(r, True, 8, 0.08), 0.74) * 0.6, rolls * 0.7, at(pluck(r, SCALE[0] * 0.5, 0.9), 0.8) * 0.5), "cave", 0.16)
+    # She turns once and trips at 0.56 s; the bell drops at 1.17, the sun's fan at 1.2, she is down at 1.3 with the moon's fan, and the bell rolls to a stop.
+    rolls = mix(*[at(jingle(r, 2500 - 25 * i, 0.22, 0.10), 1.17 + 0.5 * (1 - 0.86 ** i)) * 0.88 ** i for i in range(13)])
+    return room(r, mix(run(r, (5, 3, 2, 1), 0.15, 1.0, 0.7) * 0.55, at(cloth(r, 0.3, 0.6), 0.56) * 0.6, at(mix(dum(r, 84, 0.4), cloth(r, 0.4, 0.8)), 1.3), at(fan(r, True, 8, 0.07), 1.2) * 0.7, at(fan(r, True, 8, 0.08), 1.33) * 0.6, rolls * 0.7, at(pluck(r, SCALE[0] * 0.5, 0.9), 1.32) * 0.5), "cave", 0.16)

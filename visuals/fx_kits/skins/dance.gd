@@ -5,6 +5,9 @@ extends RefCounted
 ## gold rings, silk, fans, paper dragons, a moon, a mallet, a mane, black glass.
 ## All of them are PropFx meshes, so their paint is their own. Presentation only.
 
+## Seconds after a death when these six have settled. Their bodies stay in view
+## until about 1.75, later than VoyagerMoments.BODY_GONE.
+const SETTLED := 1.6
 const GOLD := "FFC24A"
 const PALE := "FFE9B0"
 

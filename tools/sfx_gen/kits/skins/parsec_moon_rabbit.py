@@ -95,10 +95,10 @@ def loop(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # The tune slows and goes down, he sits at 1.1 s, and the mallet falls over after him.
+    # The mallet slips and lands at 0.7 s, he sits down at 0.85, the mallet bounces once, and the tune goes down with the moon.
     t, notes = 0.0, []
-    for n, gap in zip((5, 4, 3, 2, 0), (0.14, 0.17, 0.22, 0.30, 0)):
+    for n, gap in zip((5, 4, 3, 2, 0), (0.2, 0.27, 0.38, 0.5, 0)):
         notes.append(at(bar_of(r, P[n], 0.6), t))
         t += gap
     down = mix(thud(0.35, 125, 56, 0.09), cloth(r, 0.3, 0.7) * 0.8)
-    return room(r, mix(mix(*notes) * 0.7, at(down, 1.08), at(mallet(r, 260, 0.9), 1.3) * 0.7, at(mallet(r, 310, 0.6), 1.43) * 0.3, at(swell(r, 0.9, [P[0] * 0.5, P[2] * 0.5], [(0, 0.6), (0.9, 0)], 1500), 0.9) * 0.5), "cave", 0.16)
+    return room(r, mix(mix(*notes) * 0.7, at(down, 0.85), at(mallet(r, 260, 0.9), 0.7) * 0.6, at(mallet(r, 310, 0.6), 0.97) * 0.3, at(swell(r, 0.9, [P[0] * 0.5, P[2] * 0.5], [(0, 0.6), (0.9, 0)], 1500), 0.9) * 0.5), "cave", 0.16)

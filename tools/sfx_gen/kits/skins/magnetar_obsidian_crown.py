@@ -97,7 +97,7 @@ def pop(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # She breaks from the feet up, the pieces drop, and at 1.35 s the crown comes down last and spins out.
+    # She breaks from the feet up, the heap is down by 1.1 s, and at 1.47 s the crown drops into it, hops and rings out.
     break_ = scatter(r, 1.0, [(0, 9), (0.5, 34), (1.0, 14)], lambda q: mix(blade(q, q.uniform(500, 1300), 0.2) * 0.7, splinter(q, 0.06, 60, 2300) * 0.3), None, 0.5)
-    spin = mix(*[at(strike(r, "glass", 930 * r.uniform(0.98, 1.02), 0.16, 0.85, 0.10), 1.35 + 0.5 * (1 - 0.85 ** i)) * 0.85 ** i for i in range(12)])
-    return room(r, mix(shatter(r, 0.4, 1600) * 0.8, at(break_, 0.05) * 0.7, hum(r, 1.4, glide(1.4, 120, 44), [(0, 0.9), (1.4, 0)]) * 0.6, at(thud(0.35, 125, 54, 0.09), 0.6) * 0.7, at(ring(r, 0.8, 294), 1.35) * 0.8, spin * 0.5), "cave", 0.16)
+    spin = mix(*[at(strike(r, "glass", 930 * r.uniform(0.98, 1.02), 0.16, 0.85, 0.10), 1.58 + 0.3 * (1 - 0.85 ** i)) * 0.85 ** i for i in range(8)])
+    return room(r, mix(shatter(r, 0.4, 1600) * 0.8, at(break_, 0.05) * 0.7, hum(r, 1.4, glide(1.4, 120, 44), [(0, 0.9), (1.4, 0)]) * 0.6, at(thud(0.35, 125, 54, 0.09), 0.95) * 0.7, at(ring(r, 0.8, 294), 1.47) * 0.8, spin * 0.5), "cave", 0.16)
