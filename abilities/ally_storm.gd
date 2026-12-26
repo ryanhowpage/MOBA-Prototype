@@ -162,6 +162,10 @@ func _build_visual() -> void:
 	_mat.set_shader_parameter("edge_width", 0.12 / radius)
 	_tones = Gyre.AMBER if spot else Gyre.CREAM
 	_mat.set_shader_parameter("color", Color(_tones[1]))
+	# A skin may put something else round them (FxKit.dress).
+	var kit := FxKit.for_rec(rec)
+	if kit != null and kit.dress(self, _root, rec):
+		return
 	if spot:
 		VeilFx.raise(_root, Gyre.AMBER, radius * 0.93, 2.5, duration, {"spin": 1.3, "climb": 0.9, "cover": 0.78, "thick": 0.95, "flare": 0.10})
 		VeilFx.raise(_root, Gyre.CREAM, radius * 0.84, 1.7, duration, {"spin": 2.0, "climb": 1.2, "cover": 0.30, "thick": 0.6, "flare": 0.06, "seed": 4.0})

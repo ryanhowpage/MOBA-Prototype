@@ -6,7 +6,7 @@ const Wild := preload("res://visuals/wild_shapes.gd")
 ## trap: half_l and half_r are shut at rotation 0; rotation.z opens them (left
 ## negative, right positive), 1.0 is wide open. shoot: l and r, the same way.
 const PARTS := {"trap": ["half_l", "half_r"], "shoot": ["l", "r"]}
-const GREEN := Color("2C5A22", 0)
+const GREEN := Color("3A5A22", 0)
 const LIME := Color("8CD050", 0)
 
 

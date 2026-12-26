@@ -1002,7 +1002,7 @@ func play_truss(kind: String, unit, pos: Vector3, team := -1) -> void:
 func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
 		if _heard_at(info.get("target"), pos):
-			_play_epoch_clock(pe, pos, info)
+			_play_epoch_clock(unit, pe, pos, info)
 		return
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
@@ -1031,11 +1031,14 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 			p.pitch_scale = pow(2.0, 5.0 / 12.0 * maxi(int(unit.get("passive_stacks")) - 1, 0))
 
 
-func _play_epoch_clock(pe: String, pos: Vector3, info: Dictionary) -> void:
+## Her Strike the Hour clock ticking or chiming, in the sounds of the skin
+## `unit` wears. Online `unit` can be null (she is out of sight): the default.
+func _play_epoch_clock(unit, pe: String, pos: Vector3, info: Dictionary) -> void:
 	var slot := "passive_clock"
 	if pe == "strike":
 		slot = "r_strike" if float(info.get("mult", 1.0)) > 1.0 else "passive_strike_%d" % int(info.get("n", 1))
-	play_at("champions/epoch_" + slot, pos, 0.0, "passive_proc")
+	var own := champion_sound(unit, slot)
+	play_at(own if own != "" else "champions/epoch_" + slot, pos, 0.0, "passive_proc")
 
 
 ## A pickup (abilities/pickup.gd) taken by `unit`: the dropping Voyager's own
@@ -1338,7 +1341,7 @@ func play_net_event(ev: Dictionary) -> void:
 	var event_pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
 	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 		if _heard_at(ev.get("tgt"), event_pos):
-			_play_epoch_clock(ev.pe, event_pos, ev)
+			_play_epoch_clock(ev.get("unit"), ev.pe, event_pos, ev)
 		return
 	if ev.get("e") == "shelter_end":
 		if _heard_at(ev.get("unit"), event_pos):
@@ -1473,14 +1476,12 @@ func play_duel_event(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
 	if kind == "parried":
-		play_at("champions/equinox_parry", pos)
+		var clash := champion_sound(unit, "parry")
+		play_at(clash if clash != "" else "champions/equinox_parry", pos)
 		return
-	# Each jumper's own landing ("champions/<id>_land"), Parsec's otherwise.
-	var id := ""
-	if unit != null and is_instance_valid(unit) and unit.get("data") != null:
-		id = unit.data.resource_path.get_file().get_basename()
-	var own := "champions/%s_land" % id
-	play_at(own if id != "" and _sfx(own) != null else "champions/parsec_land", pos)
+	# Each jumper's own landing ("champions/<id>_land", or its skin's), Parsec's otherwise.
+	var own := champion_sound(unit, "land") if unit != null and is_instance_valid(unit) and unit.get("data") != null else ""
+	play_at(own if own != "" else "champions/parsec_land", pos)
 
 
 ## A hold-to-charge ability (Reel In) starts charging: the Voyager's own
