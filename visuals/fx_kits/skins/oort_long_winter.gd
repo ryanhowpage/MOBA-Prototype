@@ -259,23 +259,33 @@ func model(thing: String, team_col: Color, rec: Dictionary) -> Node3D:
 
 # --------------------------------------------------------- leaving and dying
 
-## The drift is gone and the snow it was made of settles.
+## The drift she went under drops back to the deck and slumps, with nobody in it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
+	Winter.one(root, Ice.heap(), 1.3, 3.0, func(t: float) -> Transform3D:
+		var land := clampf(t / 0.22, 0.0, 1.0)
+		var slump := smoothstep(0.22, 0.6, t)
+		var melt := 1.0 - smoothstep(0.75, 1.3, t)
+		var wide := (1.85 + 0.45 * slump) * maxf(melt, 0.01)
+		return Transform3D(Basis.from_scale(Vector3(wide, lerpf(2.6, 0.6, slump) * maxf(melt, 0.01), wide) * sc), Vector3(0, 0.82 * (1.0 - land * land), 0) * sc), 0.4)
 	Ice.fall(root, 1.3 * sc, 2.4 * sc, 18 + 8 * Winter.form(rec), 1.5, 0.15 * sc)
-	Ice.puffs(root, PuffFx.ring(10, 0.7 * sc, 0.8 * sc, 1.4, 0.4), 1.0, 0.5)
-	Ice.heaps(root, RiseFx.ring(6, 0.8 * sc, Vector3(0.6, 0.5, 0.6) * sc, 0.0), 1.2, 3.0)
+	Ice.puffs(root, PuffFx.ring(10, 0.7 * sc, 0.8 * sc, 1.4, 0.4, 0.2), 1.0, 0.5)
 	return true
 
 
-## The thaw: the ice on her breaks, runs, and the first green is there.
+## Frost closes on her as she freezes (0.42 s) and breaks when she lands
+## (1.14 s). The first shoot is the model's; when her body goes (1.6 s) more
+## come up in a wide ring, where the snow was.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Winter.form(rec)
-	Ice.grow(root, RiseFx.ring(8 + 2 * f, 0.7 * sc, Vector3(0.24, 0.7, 0.24) * sc, 0.2), 1.2)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.1, func() -> void:
+	Ice.grow(root, RiseFx.ring(8 + 2 * f, 0.7 * sc, Vector3(0.24, 0.5, 0.24) * sc, 0.2), 0.75)
+	MomentKit.later(root, 1.14, func() -> void:
 		SkinKit.painting = null
-		Ice.shatter(root, Vector3(0, 0.5, 0) * sc, 10 + 5 * f, 2.2, 2.2, 0.2 * sc, 0.8)
-		GrowFx.up(root, GrowFx.leaf(), Color("5A7A1E"), Color("C4E45A"), GrowFx.ring(5, 0.12 * sc, Vector3.ONE * 0.34 * sc, 0.8), 1.2, {"soft": true, "glow": 0.5})
+		Ice.shatter(root, Vector3(0, 0.3, 0) * sc, 10 + 5 * f, 2.4, 1.8, 0.2 * sc, 0.7)
+		Ice.puffs(root, PuffFx.ring(8, 0.7 * sc, 0.5 * sc, 1.2, 0.2), 0.7, 0.4))
+	MomentKit.later(root, 1.6, func() -> void:
+		SkinKit.painting = null
+		GrowFx.up(root, GrowFx.leaf(), Color("5A7A1E"), Color("C4E45A"), GrowFx.ring(7 + f, 1.05 * sc, Vector3.ONE * 0.26 * sc, 0.6), 1.1, {"soft": true, "glow": 0.5})
 		Winter.sparks(root, Color("FFF0A8"), Vector3(0, 0.3, 0), 10, 1.0))
 	return true

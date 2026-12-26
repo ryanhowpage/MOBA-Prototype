@@ -154,24 +154,29 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 # --------------------------------------------------------- leaving and dying
 
-## The egg of ice is gone: its shell lies in pieces and the last breath hangs.
+## The ice his wings closed into, up in the air, breaks and rains down.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Winter.form(rec)
-	Winter.dragon_wings(root, (1.0 + 0.3 * f) * sc, 1.0, 1.4 * sc, 0.9, 0.2)
-	Ice.shatter(root, Vector3(0, 0.4, 0) * sc, 10 + 4 * f, 1.8, 2.0, 0.2 * sc, 0.8, 0.1)
-	Ice.puffs(root, PuffFx.ring(9, 0.6 * sc, 0.6 * sc, 1.0, 0.3), 1.0, 0.4)
+	Ice.shatter(root, Vector3(0, 1.9, 0) * sc, 14 + 5 * f, 2.2, 1.6, 0.34 * sc, 0.9)
+	Winter.toss(root, Winter.ice_scale(), 6 + 4 * f, Vector3(0, 1.7, 0) * sc, 1.8, 0.8, 0.32 * sc, 1.2)
+	Winter.sparks(root, Color("C8ECFF"), Vector3(0, 1.8, 0) * sc, 12 + 6 * f, 2.6)
+	Ice.puffs(root, PuffFx.ring(9, 0.6 * sc, 0.6 * sc, 1.0, 0.3, 0.2), 1.0, 0.4)
 	return true
 
 
-## The ice comes off him in plates. Then the pod's alarm: three slow rings.
+## The ice bursts off him and he goes down. Three amber rings: two with the
+## alarm's blinks on the model, the last after his body is gone.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Ice.shatter(root, Vector3(0, 1.2, 0) * sc, 12 + 4 * f, 2.6, 2.6, 0.24 * sc, 0.9)
 	Winter.toss(root, Winter.ice_scale(), 5 + 5 * f, Vector3(0, 1.1, 0) * sc, 2.2, 2.0, 0.26 * sc, 0.9)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.1, func() -> void:
+	MomentKit.later(root, 1.18, func() -> void:
 		SkinKit.painting = null
-		Winter.hoops(root, ["B8761E", "FFC868", "FFF6DC"], [[0.4, 0.9 * sc, 0.12, 0.0], [0.4, 0.9 * sc, 0.12, 0.28], [0.4, 0.9 * sc, 0.12, 0.56]], 0.45, {"swell": Vector2(0.3, 1.0)})
-		_ice(root, RiseFx.ring(7, 0.5 * sc, Vector3(0.18, 0.35, 0.18) * sc, 0.5), 1.0))
+		Ice.puffs(root, PuffFx.ring(8, 0.6 * sc, 0.5 * sc, 1.1, 0.2), 0.7, 0.4)
+		Winter.hoops(root, ["B8761E", "FFC868", "FFF6DC"], [[0.12, 1.0 * sc, 0.12, 0.06], [0.12, 1.0 * sc, 0.12, 0.28], [0.12, 1.2 * sc, 0.12, 0.6]], 0.45, {"swell": Vector2(0.3, 1.0)}))
+	MomentKit.later(root, 1.6, func() -> void:
+		SkinKit.painting = null
+		_ice(root, RiseFx.ring(7, 0.6 * sc, Vector3(0.18, 0.35, 0.18) * sc, 0.5), 1.0))
 	return true

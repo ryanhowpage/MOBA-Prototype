@@ -183,12 +183,13 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## It is paper now. Its halo lies down round it and goes out.
+## The wings close and it folds down to a paper angel, all on the model. When
+## that goes (1.55 s) its halo lies on the floor and goes out.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Winter.toss(root, Winter.feather(f), 5 + 3 * f, Vector3(0, 1.3, 0) * sc, 1.3, 0.9, 0.34 * sc, 1.2)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.1, func() -> void:
+	MomentKit.later(root, 1.55, func() -> void:
 		SkinKit.painting = null
 		_rings(root, f, 0.75 * sc, 0.12, 1.0)
 		Winter.sparks(root, Color(HALO[1]), Vector3(0, 0.2, 0), 10 + 5 * f, 1.4))

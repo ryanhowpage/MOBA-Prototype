@@ -82,15 +82,17 @@ def belt_lend(r, form):
     return room(r, mix(*[at(strike(r, "ice", f, 0.25, 0.4, 0.9), 0.08 * i) for i, f in enumerate((880, 740, 587))], whoosh(r, 0.3, 300, 900, 0.4) * 0.6), "tight")
 
 
-@each("fall", 1.55, "land", 1, (1,))
+@each("fall", 1.65, "land", 1, (1,))
 def fall(r, form):
-    # She stiffens, goes over like a statue (0.8 s), the icicles break off, and water runs.
-    drip = mix(*[at(petal(r, f, 0.16), t) for f, t in ((980, 1.2), (1240, 1.36), (830, 1.5))])
-    return room(r, mix(creak(r, 0.75, 60, 170), at(mix(slab(r, 180, 1.6), thud(0.45, 110, 38, 0.12), at(shards(r, 0.7, [(0, 90), (0.7, 5)], 2300), 0.03) * 0.8), 0.8) * 1.1, drip * 0.6), "cave", 0.2)
+    # She freezes up to 0.42 s and goes over whole, on the floor at 1.14 s. The icicles break off her
+    # from 1.07 to 1.5 s, and a shoot is up by the end.
+    icicles = mix(*[at(strike(r, "ice", 1500 * 1.13 ** i, 0.16, 0.9, 0.5) * 0.5, 1.09 + 0.08 * i) for i in range(6)])
+    tip = mix(creak(r, 0.5, 60, 170) * 0.7, whoosh(r, 0.52, 120, 620, 0.85) * 0.7)
+    return room(r, mix(creak(r, 0.4, 90, 210), at(tip, 0.6), at(mix(slab(r, 180, 1.6), thud(0.42, 110, 38, 0.12)), 1.14) * 1.1, icicles, at(petal(r, 830, 0.16), 1.44) * 0.6), "cave", 0.2)
 
 
-@each("death", 1.10, "land", 1, (1,))
+@each("death", 1.00, "land", 1, (1,))
 def death(r, form):
-    # The voice in the wind goes down and out.
-    d = 1.1
-    return room(r, mix(wind_voice(r, d, 185.0, [(0, 0), (0.2, 1), (d, 0)], 1.2), thud(0.4, 100, 36, 0.12) * 0.7, at(ice_crack(r, 0.2, 900, 1.0, 8), 0.05) * 0.5), "cave", 0.24)
+    # The cracks run over her until 0.42 s, and the voice in the wind goes down and out.
+    d = 1.0
+    return room(r, mix(wind_voice(r, d, 185.0, [(0, 0), (0.2, 1), (d, 0)], 1.2), at(ice_crack(r, 0.36, 900, 1.0, 12), 0.03) * 0.6), "cave", 0.24)

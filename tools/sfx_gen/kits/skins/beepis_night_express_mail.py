@@ -78,14 +78,19 @@ def second_letter(r, form):
     return room(r, mix(shot(r, form, 0.6), at(bells(r, form, 1, 2900), 0.02) * 0.4), "tight")
 
 
-@each("fall", 1.55, "land", 1, (1,))
+@each("fall", 1.75, "land", 1, (1,))
 def fall(r, form):
-    # He slides in on his belly (0.5 s), the bag tips over (0.8 s), and the letters go up one by one.
-    slide = mix(thud(0.4, 120, 46, 0.1), strike(r, "plate", 230, 0.4, 0.6, 0.4) * 0.6, cut(bp(pink(r, 0.4), 300, 2200), 0.4) * line(0.4, (0, 1), (0.4, 0)) * 0.9)
-    return room(r, mix(whoosh(r, 0.5, 900, 160, 0.6) * 0.8, at(slide, 0.5), at(mix(cloth(r, 0.2, 0.9), jingle(r, 5, 0.05) * 0.5), 0.8), at(letters(r, 8, 0.08), 0.85) * 0.9), "deck")
+    # The engine coughs twice and quits at 0.38 s. Belly down at 0.69 s, a bounce at 0.93 s, a skid to
+    # 1.14 s. Three letters go up at 0.72, 0.88 and 1.06 s and come down at 1.23, 1.39 and 1.57 s.
+    cough = mix(*[at(mix(thud(0.12, 150 - 18 * i, 70, 0.03), cut(bp(pink(r, 0.12), 250, 1600), 0.1) * 0.8), t) * (1.0 - 0.15 * i) for i, t in enumerate((0.0, 0.07, 0.19, 0.27))])
+    belly = mix(thud(0.4, 120, 46, 0.1), strike(r, "plate", 230, 0.4, 0.6, 0.4) * 0.6)
+    skid = cut(bp(pink(r, 0.24), 300, 2200), 0.24) * line(0.24, (0, 0.9), (0.24, 0))
+    up = mix(*[at(paper(r, 0.12, 1.2), t) for t in (0.72, 0.88, 1.06)])
+    down = mix(*[at(mix(paper(r, 0.07, 0.8), thud(0.08, 260, 150, 0.02) * 0.25), t) for t in (1.23, 1.39, 1.57)])
+    return room(r, mix(cough * 0.7, at(whoosh(r, 0.36, 900, 160, 0.7) * 0.8, 0.33), at(belly, 0.69), at(mix(thud(0.2, 140, 60, 0.05) * 0.6, skid, jingle(r, 5, 0.04) * 0.5), 0.93), up * 0.9, down * 0.8), "deck")
 
 
 @each("death", 0.95, "land", 1, (1,))
 def death(r, form):
-    # The harness is shaken slower and slower, and the last bell is alone.
-    return room(r, mix(*[at(jingle(r, 5 - i, 0.05, 2300 * 0.93 ** i), t) * (0.9 - 0.15 * i) for i, t in enumerate((0.0, 0.18, 0.4, 0.68))], thud(0.4, 110, 40, 0.12) * 0.8), "hangar", 0.2)
+    # The harness is shaken with each cough of the engine, and the last bell rings alone as he drops.
+    return room(r, mix(*[at(jingle(r, 5 - i, 0.05, 2300 * 0.93 ** i), t) * (0.9 - 0.15 * i) for i, t in enumerate((0.0, 0.19, 0.38, 0.69))]), "hangar", 0.2)
