@@ -31,7 +31,9 @@ func _ready() -> void:
 		if parts[-1].begins_with("v") and parts[-1].substr(1).is_valid_int():
 			_check(ResourceLoader.exists(DIR + "_".join(name.split("_").slice(0, -1)) + ".wav"), name + " has a first take")
 			parts.resize(parts.size() - 1)
-		if parts.size() > 1 and parts[-1].is_valid_int():
+		# A number is a form, unless the Voyager's own sound ends in one (Monolith's horizon_tick_1).
+		var own := "res://audio/sfx/champions/%s_%s.wav" % [VoyagerSkins.catalog()[skin].voyager, "_".join(parts)]
+		if parts.size() > 1 and parts[-1].is_valid_int() and not ResourceLoader.exists(own):
 			_check(parts[-1].to_int() in range(2, SkinKit.of(skin).forms + 1), name + " is for a form it has")
 			parts.resize(parts.size() - 1)
 		var slot := "_".join(parts)
@@ -66,7 +68,7 @@ func _plays(skin: String, slots: Array) -> void:
 			_check(Audio._ability_part("%s:%s" % [id, slot], "", c) == want, "form %d's builds and marks play %s" % [form, want])
 			_check(not Audio.champion_sound(foe, slot).begins_with("skins/"), "the foe in no skin keeps its own " + slot)
 			var part := slot.get_slice("_", 1)
-			if part in ["land", "impact", "stun", "heal", "trail"]:
+			if slot.get_slice_count("_") == 2 and part in ["land", "impact", "stun", "heal", "trail"]:
 				var st := "%s:%s" % [id, slot.get_slice("_", 0).to_upper()]
 				_check(Audio._ability_part(st, part, c) == want and Audio._ability_part(st, part, null, c.team) == want, "form %d's %s lands with %s" % [form, st, want])
 				_check(not Audio._ability_part(st, part, foe).begins_with("skins/") and not Audio._ability_part(st, part, null, foe.team).begins_with("skins/"), "and the foe's doesn't")
