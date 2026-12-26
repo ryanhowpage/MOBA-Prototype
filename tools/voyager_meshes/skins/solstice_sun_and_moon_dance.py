@@ -90,7 +90,7 @@ def hair(s):
     def paint(co):
         g = math.atan2(co[1] - .02, co[0])
         return si.blend(lo, hi, max(0, math.cos(g * 22)) ** 3 * .55 + .25 * smoothstep(.12, .26, co[1]))
-    bm = k.sculpt(field, (0, .05, -.04), [i * 15 for i in range(24)], [-60, -36, -14, 6, 24, 40, 56, 72, 84], reach=.45)
+    bm = k.sculpt(field, (0, .05, -.04), [i * 18 for i in range(20)], [-60, -36, -14, 6, 24, 40, 56, 72, 84], reach=.45)
     # Off the face: open in front, below the hairline.
     import bmesh
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z > .075 and f.calc_center_median().y < .145], context="FACES")
@@ -150,7 +150,7 @@ def fan(s, name, side):
     the middle of the open fan."""
     day = side < 0
     metal, wire = (GOLD, THREAD) if day else (SILVER, WIRE)
-    mid, hi = ("FFB732", "FFE28C") if day else ("8FA6F5", "E6EDFF")
+    mid, hi = ("FFB732b", "E8951Eg") if day else ("8FA6F5b", "8FA8F0g")
     half = 15.5
     for i in range(5):
         p = s.on("%s[%d]" % (name, i))
@@ -164,8 +164,8 @@ def fan(s, name, side):
         # Deep silk below, a pale border above.
         for rows, paint in (([g[:2] for g in grid], mid), ([g[1:] for g in grid], hi)):
             out, back = k.shell(rows, .006)
-            p.add(out, paint + "b", flat=True)
-            p.add(back, paint + "b", flat=True)
+            p.add(out, paint, flat=True)
+            p.add(back, paint, flat=True)
         p.add(vm.tube([(g[-1][0], g[-1][1], g[-1][2]) for g in grid], .0075, 5), wire)
         # Three ribs from the rivet, both sides.
         for a in (-half * .9, 0) if i < 4 else (-half * .9, 0, half * .9):
@@ -228,6 +228,8 @@ def skirts(s):
 def obi(s):
     """A broad stiff sash with a cord, a bow behind and a bell in front."""
     t = s.on("torso", s.b.bone("hips"))
+    for y, c in ((.735, CREAM), (.715, RED)):
+        s.on("torso").add(vm.moved(vm.torus(1, .16, 16, 5), vm.scl(.112, .12, .104)), c, tr(0, y, 0))
     for q, cols in ((-1, ["C98A2A", "F6CE6E"]), (1, ["8C9FE4", "E4EBFF"])):
         out, _ = so.BODY.sheet(0, 180 * q, [.245, .19, .13, .07, .02], .022, .014, 13)
         t.add(out, si.fade(cols, .02, .24))
@@ -248,7 +250,7 @@ def obi(s):
 
 def build(b):
     s = Skin(b, __file__)
-    drop = ["head", "veil", "orbs", "dial", "robe", "seam", 11, 26, 43, 44, 113, 117, 125]
+    drop = ["head", "veil", "orbs", "dial", "robe", "seam", 12, 13, 14, 27, 28, 29, 11, 26, 43, 44, 113, 117, 125]
     s.body(drop=drop)
     mask(s)
     hair(s)

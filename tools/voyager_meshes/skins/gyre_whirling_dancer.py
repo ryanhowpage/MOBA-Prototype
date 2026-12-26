@@ -37,7 +37,7 @@ def hat(s):
     # A drop of turquoise in a gold sunburst.
     j = m @ tr(0, .058, .238)
     for i in range(10):
-        h.add(si.ray(.052 if i % 2 else .040, .010, .014), THREAD, j @ rot(z=36 * i) @ tr(0, .026, 0), flat=True)
+        h.add(si.ray(.052 if i % 2 else .040, .010, .014), "F6D27Cn", j @ rot(z=36 * i) @ tr(0, .026, 0), flat=True)
     h.add(vm.ellipsoid(.030, .036, .018, 10, 6), "57E0DCb", j @ tr(0, 0, .010))
     # The loose end of the band, down her back.
     tail = s.on("_hat_tail", like="head")

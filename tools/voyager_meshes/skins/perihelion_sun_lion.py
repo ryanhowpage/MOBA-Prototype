@@ -16,7 +16,7 @@ from skins import _silk as si
 from voyagers import o6kit as k
 from voyagers import perihelion as pe
 
-GOLD, PALE, THREAD = "F0B63Am", "FFD978m", "F6C552mn"
+GOLD, PALE, THREAD = "F2A92A", "FFD15C", "FFC94An"
 FUR, LIGHT, BROWN = "E9A03A", "FFE2A0", "7A3A14"
 RED, WINE, EMBER = "C8322A", "7C1620", "F0662A"
 C = np.array((0.0, .02, .03))
@@ -71,7 +71,7 @@ def head(s):
     b = k.place(*on(0, 40, .004))
     h.add(vm.cylinder(.028, .026, .012, 14), "var:_hot", b @ rot(x=90))
     for i in range(9):
-        h.add(si.ray(.056 if i % 2 == 0 else .036, .010, .014, w=0), PALE, b @ rot(z=40 * i) @ tr(0, .026, .004), flat=True)
+        h.add(si.ray(.056 if i % 2 == 0 else .036, .010, .014, w=0), PALE + "n", b @ rot(z=40 * i) @ tr(0, .026, .004), flat=True)
     h.add(vm.loft([(-.215, .080, .076, 2), (-.10, .094, .090, 2)], 14), "3A2418")
     h.add(k.block(.16, .032, .022, .005), "team", tr(0, .02, -.196), flat=True)
     # The jaw, with a beard of short plates.
@@ -132,17 +132,12 @@ def armor(s):
     # Three-step pauldrons, a sunburst standing on each.
     o = s.on("torso")
     for q in (-1, 1):
-        for n, (r, y, x, c) in enumerate(((.232, .690, .365, "D0902C"), (.200, .755, .350, "F0B63A"), (.150, .815, .335, "FFDD80"))):
-            o.add(vm.lathe([(r, -.030), (r * 1.02, .0), (r * .93, .050), (r * .62, .088), (0, .102)], 16), si.fade([c, si_mix(c)], -.03, .09), tr(x * q, y, 0) @ rot(z=-14 * q))
+        for n, (r, y, x, c) in enumerate(((.232, .690, .365, "C97A1C"), (.200, .755, .350, "EFA22A"), (.150, .815, .335, "FFC94A"))):
+            o.add(vm.lathe([(r, -.030), (r * 1.02, .0), (r * .93, .050), (r * .62, .088), (0, .102)], 16), c, tr(x * q, y, 0) @ rot(z=-14 * q))
             o.add(vm.torus(r * 1.01, .011, 16, 4), THREAD, tr(x * q, y, 0) @ rot(z=-14 * q) @ tr(0, -.014, 0))
         for i in range(5):
             a = -56 + 28 * i
             o.add(si.ray(.180 - .018 * abs(i - 2), .030, .030, w=0), RED if i % 2 else EMBER, tr(.385 * q, .850, 0) @ rot(x=a) @ rot(z=-24 * q) @ tr(0, .015, 0), flat=True)
-
-
-def si_mix(c):
-    r = si.blend(si.rgb(c), (1, .95, .75), .45)
-    return "%02X%02X%02X" % tuple(int(255 * v) for v in r)
 
 
 def shield(s):
@@ -189,8 +184,7 @@ def cape(s):
         pen.add(back, WINE)
     hem = [g[-1] for g in b_]
     low.add(vm.tube(hem, .013, 5), THREAD)
-    band = [[g[-1] + Vector((0, d, -.010)) for d in (.110, .075)] for g in b_]
-    low.add(k.shell(band[::-1], .008)[0], "team")
+    low.add(k.sweep([g[-1] + Vector((0, .095, -.004)) for g in b_], (0, 1, 0), k.chamfered(.042, .030, .006)), "team")
     top.add(vm.tube([g[0] for g in a], .022, 6), GOLD)
     # A great sun sewn on the back.
     m = tr(0, -.30, -.092) @ rot(y=180) @ rot(x=5)
@@ -200,7 +194,7 @@ def cape(s):
 
 
 def tail(s):
-    pts = [(.05, -.02, -.16), (.09, -.15, -.24), (.15, -.26, -.26), (.24, -.36, -.27), (.31, -.40, -.24), (.38, -.36, -.22)]
+    pts = [(.05, -.02, -.16), (.09, -.15, -.24), (.15, -.26, -.26), (.24, -.36, -.27), (.42, -.42, -.20), (.56, -.36, -.17)]
     for j in range(3):
         p = s.on("_tail[%d]" % j, like="hips")
         seg = si.smooth(pts[2 * j if j < 2 else 4:2 * j + 3 if j < 2 else 6], 2)
@@ -222,6 +216,12 @@ def build(b):
             p["role"], p["color"] = "rgb:FFFFFF+metal+ink", si.flat("D8982E")
         elif role.startswith("hull"):
             p["role"], p["color"] = "rgb:FFFFFF+ink", si.flat("5A2A1C")
+        elif i in (254, 298, 328, 338) or (203 < i < 244 and role == "rgb:FFFFFF"):
+            p["role"], p["color"] = "rgb:FFFFFF", si.flat(RED)
+        elif role.startswith("rgb:EADFCB"):
+            p["role"], p["color"] = "rgb:FFFFFF+ink", si.flat("F2A92A")
+        elif role == "rgb:FFFFFF":
+            p["role"], p["color"] = "rgb:FFFFFF", si.flat("E8602A")
         elif i in (55, 61, 67):
             p["role"], p["color"] = "rgb:FFFFFF+ink", si.fade([WINE, RED], -.35, .10)
     drop = ["head", "faceplate", "plates", "@_halo", "pauldrons"] + list(range(2, 42)) + [44, 45, 46, 47] + list(range(48, 55)) + list(range(359, 440))

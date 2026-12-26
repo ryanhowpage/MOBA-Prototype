@@ -33,7 +33,8 @@ func _pose(delta: float) -> void:
 	if dying:
 		return
 	var busy := maxf(maxf(windup_blend, ease01(attack_kick)), cast_env() if cast_pulse > 0.0 else 0.0)
-	arm_r.rotation.x -= 0.42 * (1.0 - minf(busy, 1.0))
+	var ready := 1.0 - minf(busy, 1.0)
+	arm_r.rotation += Vector3(-0.2, -0.75, -0.12) * ready
 	if time <= 0.0:
 		return
 	var run := minf(stride_scale, 1.0)

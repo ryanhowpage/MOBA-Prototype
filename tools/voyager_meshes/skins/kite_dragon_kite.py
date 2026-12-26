@@ -176,7 +176,7 @@ def clothes(s):
         return kt.BODY.on(x, y, lift)[0]
     cx, top, low, wide, mid = 0, .640, .270, .135, .520
     for q in (-1, 1):
-        for y0, y1, c in ((top, mid, AMBER), (low, mid, "FFD97A")):
+        for y0, y1, c in ((top, mid, "FFE9BE"), (low, mid, "2FB4C8")):
             grid = [[cloth_point(q * wide * (i / 4) * (j / 4), lerp(y0, y1, j / 4), .040) for j in range(5)] for i in range(5)]
             t.add(k.shell(grid if (q > 0) == (y0 < y1) else grid[::-1], .010)[0], c, flat=True)
         edge = [cloth_point(q * wide * f, lerp(top, mid, f), .044) for f in (0, .5, 1)] + [cloth_point(q * wide * (1 - f), lerp(mid, low, f), .044) for f in (.33, .66, 1)]

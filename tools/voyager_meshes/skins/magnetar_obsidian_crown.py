@@ -16,8 +16,8 @@ from skins import _silk as si
 from voyagers import magnetar as mg
 from voyagers import o6kit as k
 
-GLASS, EDGE, SHEEN = "1B1626m", "3A2E54m", "2A2140m"
-IRON, WORN = "4C465Em", "8A82A6mn"
+GLASS, EDGE, SHEEN = "2A2338", "6C5C98", "453A64"
+IRON, WORN = "5E5878", "A69EC4n"
 SEAM, HOT = "A650FFg", "E6C2FFg"
 
 
@@ -53,7 +53,7 @@ def head(s):
     # The star shows through every crack.
     f.add(vm.ellipsoid(.112, .150, .118, 12, 9), "7A2EE0g", tr(0, .005, 0))
     for q in (-1, 1):
-        f.add(k.shard([Vector(p) for p in ((.022 * q, .008, .158), (.040 * q, .036, .166), (.098 * q, .058, .128), (.052 * q, .012, .152), (.050 * q, .028, .176))], 0), HOT, flat=True)
+        f.add(k.shard([Vector(p) for p in ((.018 * q, .000, .170), (.034 * q, .040, .182), (.122 * q, .078, .138), (.074 * q, .010, .164), (.056 * q, .032, .196))], 0), HOT, flat=True)
     f.add(vm.tube([(.012, .150, .118), (-.006, .085, .150), (.014, .030, .172), (-.004, -.050, .152), (.012, -.115, .122)], .0055, 4), HOT)
 
 
@@ -138,7 +138,8 @@ def fields(s):
         r = (.34, .40, .46)[i]
         for j in range(2):
             a0 = 180 * j + 40 * i
-            p.add(vm.tube([(r * math.cos(math.radians(a)), 0, r * math.sin(math.radians(a))) for a in range(a0, a0 + 91, 13)], .005, 4, [.001, .003, .005, .006, .006, .005, .003, .001]), SEAM)
+            if i:
+                p.add(vm.tube([(r * math.cos(math.radians(a)), 0, r * math.sin(math.radians(a))) for a in range(a0, a0 + 91, 13)], .005, 4, [.001, .003, .005, .006, .006, .005, .003, .001]), SEAM)
             a = math.radians(a0 + 98)
             m = tr(r * math.cos(a), 0, r * math.sin(a)) @ rot(y=-math.degrees(a), z=20) @ tr(0, -.05, 0)
             p.add(sliver(.13 - .02 * i, .026, .018), (GLASS, EDGE)[j], m, flat=True)
@@ -158,7 +159,7 @@ def limbs(s):
 
 def build(b):
     s = Skin(b, __file__)
-    paint = {"C6CCDA": "241D34", "D6A02A": "6A6088", "939BAD": "5C5672", "3A2C2A": "241D34", "F2EBD8": "8A82A6", "241F2C": "14101C"}
+    paint = {"C6CCDA": "3A3054", "D6A02A": "6A6088", "939BAD": "5C5672", "3A2C2A": "241D34", "F2EBD8": "8A82A6", "241F2C": "14101C"}
 
     def change(p):
         role = p["role"]
@@ -166,10 +167,9 @@ def build(b):
             if role.startswith("rgb:" + old):
                 p["role"] = role.replace(old, new)
         if role.startswith("hull") or role.startswith("trim"):
-            p["role"] = role.replace("hull", "rgb:1E182B").replace("trim", "rgb:2E2640")
-    drop = list(range(1, 16)) + ["bottle", "magnet", "skirt", "rings", "drift", "hip", "star@head"] + [69, 81, 129, 130, 131, 132, 149, 150, 151, 152, 167, 168, 169, 134, 135, 154, 155]
-    drop += list(range(170, 212)) + list(range(212, 300))
-    drop = [d for d in drop if d not in (211,)]
+            p["role"] = role.replace("hull", "rgb:2A2338").replace("trim", "rgb:453A64")
+    drop = list(range(1, 16)) + ["bottle", "magnet", "skirt", "rings", "drift", "hip", "star"] + [69, 81, 129, 130, 131, 132, 149, 150, 151, 152, 167, 168, 169, 134, 135, 154, 155]
+    drop += list(range(170, 300))
     s.body(drop=drop, change=change)
     head(s)
     crown(s)

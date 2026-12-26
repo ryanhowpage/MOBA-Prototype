@@ -77,12 +77,12 @@ def head(s):
         ring.append(p)
     for t, c in ((0, WAVE), (math.pi, RED)):
         pts = [p + Vector((0, .013 * math.sin(i * 1.57 + t), 0)) + Vector((p.x, 0, p.z)).normalized() * .013 * math.cos(i * 1.57 + t) for i, p in enumerate(ring)]
-        h.add(k.sweep(pts, (0, 1, 0), k.ring_pts(.017, .017, 5), close=True), c)
+        h.add(k.sweep(pts, (0, 1, 0), k.ring_pts(.017, .017, 5), close=True), c + "n")
     p, n = on(-34, 34, .024)
     m = k.place(p, n)
     h.add(vm.ellipsoid(.030, .026, .022, 8, 5), RED, m)
     for a in (-50, 40):
-        h.add(si.blade([(-.012, 0), (.012, 0), (.026, .075), (-.020, .085)], .008, -.008, (0, .04, .012), w=0), RED if a < 0 else WAVE, m @ rot(z=a), flat=True)
+        h.add(si.blade([(-.012, 0), (.012, 0), (.026, .075), (-.020, .085)], .008, -.008, (0, .04, .012), w=0), (RED if a < 0 else WAVE) + "n", m @ rot(z=a), flat=True)
     h.add(vm.loft([(-.215, .080, .076, 2), (-.12, .096, .092, 2)], 14), NAVY)
     h.add(k.block(.15, .030, .022, .005), "team", tr(0, .020, -.200), flat=True)
     # The ears: broad and soft, on two joints each.
@@ -128,11 +128,11 @@ def moon(s):
             p.add(vm.torus(cr * .92, .011, 14, 4), DIM + "n", m @ tr(cx, y, cz))
     for y in (-.034, .034):
         p.add(vm.torus(r + .004, .017, 32, 5), GOLD, m @ tr(0, y, 0))
-    p.add(vm.band(-.022, .022, r + .010, r + .010, 2.0, .012, 32), "team", m)
+    p.add(vm.band(-.019, .019, r + .020, r + .020, 2.0, .012, 32), "team", m)
     # It lights up from behind with his jumps: a ring where the jets were.
     p.add(vm.torus(.385, .010, 28, 4), "var:_jet_mat", m @ tr(0, -.052, 0))
     # The rabbit everybody sees in it, pounding, on the far side.
-    b = m @ tr(0, -.090, 0) @ rot(x=90)
+    b = tr(0, .13, -.205) @ rot(y=180)
     hare = [(.02, -.17), (.14, -.17), (.17, -.08), (.13, .02), (.12, .07), (.19, .19), (.155, .205), (.075, .09), (.09, .22), (.055, .225), (.03, .09), (-.005, .055), (-.01, .015), (.03, -.01), (-.06, .0), (-.06, -.03), (.03, -.05)]
     p.add(si.badge(hare, .018), "A8742En", b, flat=True)
     p.add(si.badge([(-.17, -.17), (-.03, -.17), (-.015, -.09), (-.185, -.09)], .018), "A8742En", b, flat=True)
