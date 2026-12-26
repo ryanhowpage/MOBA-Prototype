@@ -3,6 +3,8 @@ extends "res://visuals/fx_kits/cordon.gd"
 ## edge. Form 1 holds one row, form 2 two, and in form 3 the ghosts of the line
 ## stand behind them. Every reach, width and time is Cordon's own.
 
+## Seconds into a death when its last effects start: the body stays until 1.75.
+const LAST := 1.55
 const Shapes := preload("res://visuals/fx_kits/skins/oaths_crowds.gd")
 ## Halo, body and heart of the line's light: silver, with a little gold.
 const SILVER := ["6E7A92", "DCE6F2", "FFFFFF"]
@@ -187,27 +189,27 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 ## The line salutes, turns and marches away, and fades as it goes.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_grown(rec)
-	var n := 3 + 2 * (_form - 1)
-	Shapes.ghosts(root, Shapes.bearer(), _ghost(), n, 1.7, 5.0, func(i: int, t: float) -> Transform3D:
-		var side := (i - (n - 1) / 2.0) * 0.44 * sc
-		var turn := PI * smoothstep(0.1, 0.4, t)
-		var gone := maxf(t - 0.35, 0.0) * 1.5
-		var step := absf(sin(t * 9.0)) * 0.05 * smoothstep(0.35, 0.5, t)
-		return Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * sc * smoothstep(1.7, 1.1, t)), Vector3(side, step, -gone)))
+	# They marched off with the line at their side; the shields go up after them.
+	var n := 4 + 2 * _form
+	Shapes.ghosts(root, Shapes.shield(), _ghost(), n, 1.1, 6.0, func(i: int, t: float) -> Transform3D:
+		var a := TAU * i / n
+		t -= 0.02 * i
+		var up := smoothstep(0.0, 0.12, t) * smoothstep(0.95, 0.5, t)
+		return Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3.ONE * 0.7 * sc * maxf(up, 0.001)), Vector3(sin(a) * 0.85, 0.7 + 3.2 * maxf(t, 0.0) * maxf(t, 0.0), cos(a) * 0.85) * sc))
+	RayFx.light(root, SILVER, [RayFx.column(Vector3.ZERO, 0.7 * sc, 6.0)], 0.7, {"flow": 6.0, "floor": 1.1 * sc})
 	_hoop(root, 1.3 * sc, 0.16, 0.6)
-	PaneFx.pool(root, Color(SILVER[1]), 1.3 * sc, 1.0, 0.4)
 	return true
 
 
 ## The ghosts close ranks over the one who fell, hold, and go out together.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_grown(rec)
-	var life := VoyagerMoments.BODY_GONE + 0.5
-	Shapes.wall(root, Shapes.rank(6, 1.0 * sc, 0.45 * sc, 0.8 * sc, 0.35, 0.5, 0.05)
-		+ (Shapes.rank(5, 0.55 * sc, 0.85 * sc, 0.7 * sc, 0.6, 1.1, 0.04) if _form > 1 else []), life - 0.35, _ghost(), 0.7)
-	if _form > 2:
-		_soldiers(root, 5, 1.35 * sc, 0.9 * sc, life, 0.2, 0.5)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		_hoop(root, 1.5 * sc, 0.2, 0.6)
-		RayFx.light(root, SILVER, [RayFx.column(Vector3.ZERO, 0.8 * sc, 4.0)], 0.6, {"floor": 1.1 * sc}))
+	# The model's own two ghosts close the roof over them (1.06 to 1.57 s), so
+	# nothing else stands round them until the body goes.
+	MomentKit.later(root, LAST, func() -> void:
+		_hoop(root, 1.3 * sc, 0.16, 0.7)
+		RayFx.light(root, SILVER, [RayFx.column(Vector3.ZERO, 0.4 * sc, 3.0 + _form)], 0.8, {"floor": 1.1 * sc}))
+	if _form > 1:
+		# Those who stand in the line now, once the body is gone.
+		_soldiers(root, 1 + 2 * (_form - 1), 0.95 * sc, 0.85 * sc, 0.95, 1.72)
 	return true

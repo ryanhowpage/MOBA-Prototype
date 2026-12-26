@@ -165,6 +165,12 @@ func _recall_pose(w: float) -> void:
 		_sound[i].scale = _sound[i].scale.lerp(Vector3.ONE * (1.0 + 0.53 * pulse), w)
 
 
+func on_death() -> void:
+	if not dying:
+		set_meta(&"_fall_from", hips.position)
+	super()
+
+
 func _death_extra(d: float) -> void:
 	position.y = 0.0
 	rotation = Vector3.ZERO
@@ -175,6 +181,9 @@ func _death_extra(d: float) -> void:
 	var tip := smoothstep(0.58, 0.85, d)
 	var shake := sin(99.0 * d) * sin(PI * smoothstep(0.82, 1.0, d))
 	hips.position = Vector3(0.42 * tip, hip_height - 0.53 * sit + 0.22 * tip, 0)
+	if form == 3 and d * DEATH_TIME < 0.15:
+		var start: Vector3 = get_meta(&"_fall_from", hips.position)
+		hips.position = start.lerp(hips.position, ease01(d * DEATH_TIME / 0.15))
 	hips.rotation = Vector3(0, 0, 1.51 * tip)
 	torso.rotation = Vector3(-0.17 * try_again + 0.39 * fail, 0, 0.06 * quaver)
 	torso.scale = Vector3.ONE * (1.0 + 0.093 * (try_again - fail))

@@ -152,12 +152,16 @@ func _death_extra(d: float) -> void:
 	var hit := sin(PI * ease01((d - 0.19) / 0.18))
 	var spin := ease01((d - 0.23) / 0.36)
 	var fall := ease01((d - 0.32) / 0.31)
-	var crush := 0.76 * duck
+	# Release the idle duck as the scripted crouch takes its weight.
+	var turn := (time - d * DEATH_TIME) * 2.1
+	var dip := pow(maxf(cos(turn - 1.0), 0.0), 9.0) if form == 2 else 0.0
+	var carry := dip * (1.0 - ease01(d * DEATH_TIME / 0.1))
+	var crush := 0.76 * duck + 0.58 * carry
 	hips.rotation = Vector3(0, TAU * spin, 1.49 * fall)
 	hips.position = Vector3(-0.12 * fall, hip_height * cos(crush) - 0.69 * fall + 0.13 * hit, 0)
 	leg_l.rotation = Vector3(-0.28 * fall, 0, crush + 0.11 * fall)
 	leg_r.rotation = Vector3(0.37 * fall, 0, -crush - 0.12 * fall)
-	torso.rotation = Vector3(0.69 * duck - 0.36 * hit, -0.21 * spin, 0.16 * hit)
+	torso.rotation = Vector3(0.69 * duck - 0.36 * hit + 0.47 * carry, -0.21 * spin, 0.16 * hit - 0.28 * carry)
 	head.rotation = Vector3(0.24 * duck, -0.64 * hit, 0.23 * fall)
 	arm_l.rotation = Vector3(-1.71 * duck - 1.18 * fall, 0, 0.32 + 0.81 * hit)
 	arm_r.rotation = Vector3(-0.46 - 1.42 * duck - 1.14 * fall, 0, -0.24 - 0.87 * hit)

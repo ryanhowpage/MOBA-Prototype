@@ -3,6 +3,8 @@ extends "res://visuals/fx_kits/corvid.gd"
 ## more of them with each form, until there are forty. Some sit down and look
 ## at you. Every reach, width and time is Corvid's own.
 
+## Seconds into a death when its last effects start: the body stays until 1.75.
+const LAST := 1.55
 const Shapes := preload("res://visuals/fx_kits/skins/oaths_crowds.gd")
 const Night := preload("res://visuals/fx_kits/skins/night.gd")
 ## Halo, body and heart of the cold edge.
@@ -224,14 +226,10 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 ## All of them leave, and the last few look back first.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_grown(rec)
-	FlockFx.fly(root, Night.raven(), COAT, Night.climb(_many(15), 0.5 * sc, 0.2, 1.7 * sc, 6.0, 1.05), 0.7 * sc, {"flap": 0.8, "tail": 0.1, "strength": 0.6})
+	# The birds burst upward at the end of the recall: these are the last of them.
+	FlockFx.fly(root, Night.raven(), COAT, Night.climb(_many(9), 0.5 * sc, 0.9, 2.2 * sc, 6.0, 1.05), 0.6 * sc, {"flap": 0.8, "tail": 0.1, "strength": 0.6})
 	_smoke(root, PuffFx.ring(9, 0.35 * sc, 0.8 * sc, 1.4, 1.2), 0.8, 0.5)
-	_feathers(root, 5, Vector3(0, 1.3, 0) * sc, 1.6)
-	var seats := []
-	for i in _form:
-		var a := TAU * i / _form + 0.5
-		seats.append([Vector3(sin(a), 0, cos(a)) * 0.6 * sc, 0.6 * sc, 0.05 * i])
-	Shapes.perch(root, seats, 1.7)
+	_feathers(root, 5, Vector3(0, 1.6, 0) * sc, 1.6)
 	return true
 
 
@@ -239,13 +237,15 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## and sit round it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_grown(rec)
-	_burst(root, 12, Vector3(0, 0.9, 0) * sc, 2.4 * sc, 2.6, 0.68 * sc, 1.0)
-	_feathers(root, 6, Vector3(0, 0.9, 0) * sc, 2.0, 2.6)
-	_smoke(root, PuffFx.ring(9, 0.4 * sc, 0.8 * sc, 1.6, 0.8), 0.8, 0.5)
-	var seats := []
-	var n := 2 + 2 * _form
-	for i in n:
-		var a := TAU * i / n + 0.3
-		seats.append([Vector3(sin(a), 0, cos(a)) * (0.95 + 0.3 * RiseFx.odd(i * 5)) * sc, 0.62 * sc, 0.75 + 0.05 * i])
-	Shapes.perch(root, seats, VoyagerMoments.BODY_GONE + 0.1, Vector3.ZERO)
+	# Her own crows burst out from 0.21 s to 0.99 s: a few more behind them.
+	MomentKit.later(root, 0.24, func() -> void:
+		_burst(root, 4, Vector3(0, 0.9, 0) * sc, 2.4 * sc, 2.6, 0.6 * sc, 0.8)
+		_feathers(root, 5, Vector3(0, 0.9, 0) * sc, 2.0, 2.6))
+	# The hood lands.
+	MomentKit.later(root, 1.12, func() -> void: _smoke(root, PuffFx.ring(7, 0.3 * sc, 0.6 * sc, 1.2, 0.4), 0.6, 0.35))
+	# The one that came to look flies off with the last of the coat.
+	MomentKit.later(root, LAST + 0.1, func() -> void:
+		FlockFx.fly(root, Night.raven(), COAT, Night.climb(1 + _form, 0.25 * sc, 0.3, 0.6 * sc, 4.5, 1.1), 0.6 * sc, {"flap": 0.8, "tail": 0.1, "strength": 0.6})
+		_feathers(root, 4, Vector3(0, 0.4, 0) * sc, 1.2, 1.6)
+		_smoke(root, PuffFx.ring(9, 0.35 * sc, 0.75 * sc, 1.2, 0.7), 0.8, 0.5))
 	return true

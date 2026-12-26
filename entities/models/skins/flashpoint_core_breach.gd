@@ -154,6 +154,11 @@ func _death_extra(d: float) -> void:
 	var bounce := sin(PI * smoothstep(0.71, 0.83, d))
 	hips.position = Vector3(-0.37 * side, 0.82 - 0.43 * side + 0.06 * bounce, 0)
 	hips.rotation = Vector3(0, 0, -1.53 * side)
+	if form == 3:
+		var start := time - d * DEATH_TIME
+		var hover := 1.0 - ease01(d * DEATH_TIME / 0.15)
+		hips.position.y = lerpf(hips.position.y, 1.08 + 0.09 * sin(start * 2.4), hover)
+		hips.rotation.z += 0.11 * sin(start * 1.8) * hover
 	torso.rotation = Vector3(0.86 * fold, 0, 0.13 * fold)
 	head.rotation = Vector3(-0.16 * wait + 0.72 * fold, 0, 0.16 * wait)
 	leg_l.rotation = Vector3(-0.88 * fold, 0, 0.09 * fold)
