@@ -29,7 +29,7 @@ func _sides(id: String, form: int) -> void:
 	var tall := clampf(_height(pair[0]), 2.0, 3.6)
 	var sheet := Image.create(SMALL.x * (VIEWS.size() + 1), SMALL.y, false, Image.FORMAT_RGB8)
 	for m in [old] + pair:
-		m.get_child(m.get_child_count() - 1).visible = false
+		m.get_node("TeamRing").visible = false
 	var seen := {}
 	for v in VIEWS:
 		var shots: Array[Image] = []
