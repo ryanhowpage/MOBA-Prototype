@@ -94,8 +94,7 @@ func verify(ticket: String, now: int) -> Dictionary:
 	if used.has(claims.jti):
 		return invalid
 	used[claims.jti] = expires + 60
-	return {"account": claims.sub, "name": claims.name, "issued": issued, "progress": _progress(claims),
-		"caster": is_same(claims.get("caster"), true)}
+	return {"account": claims.sub, "name": claims.name, "issued": issued, "progress": _progress(claims)}
 
 
 ## The player's level, unlocked Voyagers and badge (tools/accounts/progression.go).
