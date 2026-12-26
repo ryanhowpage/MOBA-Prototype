@@ -5129,11 +5129,12 @@ func _watch_state() -> Dictionary:
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
-	if _tick % WatchFeed.EVERY == 0:
-		out["cooldowns"] = WatchFeed.cooldowns(voyagers)
-		out["objectives"] = WatchFeed.objectives()
+	# In turns, not together: this message is already a large one.
 	if _tick % WatchFeed.STATS_EVERY == 0:
 		out["stats"] = WatchFeed.stats(voyagers, _tick / WatchFeed.STATS_EVERY, _cores_credited(), _reactor_captures)
+	elif _tick % WatchFeed.EVERY == 0:
+		out["cooldowns"] = WatchFeed.cooldowns(voyagers)
+		out["objectives"] = WatchFeed.objectives()
 	return out
 
 
