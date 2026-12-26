@@ -255,7 +255,7 @@ class Gown:
         return p + n * lift
 
     def cloth(self, a0=0, a1=360, t0=0.0, t1=1.0, cols=None, rows=6, lift=0.0, thick=.012, hem=None):
-        cols = cols or max(6, int(self.folds * 4 * abs(a1 - a0) / 360))
+        cols = cols or max(4, int(max(self.folds * 4, 28) * abs(a1 - a0) / 360))
         g = []
         for i in range(cols + 1):
             d = lerp(a0, a1, i / cols)
@@ -265,7 +265,7 @@ class Gown:
 
     def strip(self, t0, t1, a0=0, a1=360, lift=.008, thick=.010, n=None):
         """A band lying on the cloth."""
-        n = n or max(6, int(self.folds * 4 * abs(a1 - a0) / 360))
+        n = n or max(4, int(max(self.folds * 4, 28) * abs(a1 - a0) / 360))
         full = abs(a1 - a0) >= 360
         pts = [(self.at(lerp(a0, a1, i / n), t0, lift), self.at(lerp(a0, a1, i / n), t1, lift)) for i in range(n if full else n + 1)]
         bm = bmesh.new()

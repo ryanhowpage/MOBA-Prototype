@@ -19,7 +19,7 @@ from voyagers import o6kit as k
 from skins import _looking_glass as g
 
 LOOKS = {
-    1: dict(main="AEB6CC", second="7E88A4", dark="3C4358", metal="D3DBE8", top="8C96B4", hem="C6CCDC", trim="F1F3FA", frame="CBD4E2m", back="6F7A94", briar=None),
+    1: dict(main="C2CADF", second="7E88A4", dark="3C4358", metal="D3DBE8", top="A3ADCB", hem="E6EAF6", trim="F1F3FA", frame="CBD4E2m", back="6F7A94", briar=None),
     2: dict(main="4B3460", second="33233F", dark="1A1422", metal="9AA2B6", top="2A1C38", hem="7A5790", trim="A9AFC2", frame="8D95A8m", back="2B2036", briar="15111C"),
     3: dict(main="26367E", second="18224F", dark="0E1330", metal="EDBB4A", top="141C4C", hem="4A3CA6", trim="F2C862", frame="EDBB4Am", back="1B2558", briar="EDBB4Am"),
 }
@@ -54,7 +54,7 @@ def gown(s, c, form):
     pen = s.on("hips", g.gown_rule(s.b, .02, -.6))
     wide = {1: 1.0, 2: 1.04, 3: 1.10}[form]
     skirt = g.Gown([(.05, .31, .25), (-.08, .345, .285), (-.26, .37 * wide, .32 * wide), (-.52, .395 * wide, .36 * wide), (-.80, .425 * wide, .40 * wide)], folds=9, deep=.055, train=.10)
-    out, lining = skirt.cloth(rows=7)
+    out, lining = skirt.cloth(rows=6)
     g.put(pen, out, g.fade(c["hem"], c["top"], -.80, .0), "rgb:FFFFFF+ink")
     g.put(pen, lining, c["dark"])
     g.put(pen, skirt.strip(.90, .985), c["trim"], "rgb:FFFFFF+metal" if form == 3 else "rgb:FFFFFF")
@@ -74,7 +74,7 @@ def gown(s, c, form):
         tail = s.on("_sail", like="hips")
         train = g.Gown([(.05, .27, .27), (-.12, .33, .33), (-.34, .41, .40), (-.60, .45, .47), (-.86, .47, .56)], folds=9, deep=.05)
         hem = (lambda u: 1 - .10 * abs(math.sin(u * math.pi * 5))) if form == 2 else (lambda u: .86 + .14 * math.sin(u * math.pi))
-        out, lining = train.cloth(118, 242, 0, 1, cols=20, rows=7, hem=hem)
+        out, lining = train.cloth(118, 242, 0, 1, cols=18, rows=6, hem=hem)
         g.put(tail, out, g.fade("9A74AE" if form == 2 else "6A4FD0", c["top"], -.86, .0), "rgb:FFFFFF+ink")
         g.put(tail, lining, c["dark"])
         tail.add(train.strip(.52, .57, 124, 236, .012), "team")
@@ -87,7 +87,7 @@ def gown(s, c, form):
 
 def mirror(pen, m, outline, name, y0, y1, c, w, d=.018, seed=0.0, back=True):
     """One framed mirror, face to +Z, with the sky `name` in it."""
-    face = g.pane(outline, 10 if w > .035 else 6, .010)
+    face = g.pane(outline, 8 if w > .035 else 5, .010)
     g.put(pen, vm.moved(face, m), (lambda inv, fn: lambda co: fn(inv @ co))(m.inverted(), g.sky(name, y0, y1, seed)), "rgb:FFFFFF+bright")
     pen.add(vm.moved(g.rim(outline, w, d), m), c["frame"])
     if back:
@@ -193,7 +193,7 @@ def crown(s, c, form):
     if form == 2:
         for q in range(2):
             pts = [(math.sin(t) * (.180 + .012 * math.sin(3 * t + q * 3)), base + .02 + .022 * math.sin(4 * t + q * math.pi), math.cos(t) * (.205 + .012 * math.sin(3 * t + q * 3))) for t in [2 * math.pi * i / 14 for i in range(15)]]
-            pen.add(g.briar(pts, .012, .045, 3, 5 + q, 2, 5, lambda p: (p.x, .1, p.z)), c["briar"])
+            pen.add(g.briar(pts, .012, .045, 3, 5 + q, 2, 4, lambda p: (p.x, .1, p.z)), c["briar"])
     else:
         pen.add(ring(1.02, base), c["frame"])
         pen.add(ring(1.05, base + .055), c["frame"])
@@ -232,7 +232,7 @@ def court(s, c):
         pen = s.on(node)
         for j, (x, y, z, rx, ry, name) in enumerate(((.02, .10, .0, .075, .105, "dawn" if side > 0 else "dusk"), (.10, -.20, -.06, .055, .078, "noon" if side > 0 else "night"))):
             m = tr(x * side, y, z) @ rot(0, 20 * side, -8 * side)
-            mirror(pen, m, g.oval(rx, ry, 18), name, -ry, ry, c, .015, .011, j + 7 * side)
+            mirror(pen, m, g.oval(rx, ry, 14), name, -ry, ry, c, .015, .011, j + 7 * side)
             pen.add(vm.moved(k.crystal(.05, .013, 5), m @ tr(0, ry + .012, 0) @ rot(-90, 0, 0)), c["frame"])
 
 
@@ -245,12 +245,12 @@ def briars(s, c, form):
     if gold:
         for q in (1, -1):
             pts = [(q * .06, -.58, .05), (q * .24, -.56, .06), (q * .345, -.42, .05), (q * .315, -.22, .06), (q * .365, -.02, .05), (q * .325, .16, .06), (q * .30, .32, .05)]
-            pen.add(g.briar(pts, .013, .055, 3, 3 + q, 3, 5, lambda p: (p.x, 0, .4)), col)
+            pen.add(g.briar(pts, .013, .055, 3, 3 + q, 3, 4, lambda p: (p.x, 0, .4)), col)
     else:
         for q, top in ((1, 8), (-1, 6)):
             pts = [(q * -.03, -.68, .04), (q * .04, -.58, .055), (q * -.04, -.46, .06), (q * .05, -.36, .06)]
             pts += [((.325 + .02 * (-1) ** i) * q * math.cos(a), .13 + (.44 + .02 * (-1) ** i) * math.sin(a), .055) for i, a in enumerate([-1.15 + .27 * j for j in range(top)])]
-            pen.add(g.briar(pts, .019, .075, 3, 7 + q, 3, 5, lambda p: (p.x, p.y - .1, .1)), col)
+            pen.add(g.briar(pts, .019, .075, 3, 7 + q, 3, 4, lambda p: (p.x, p.y - .1, .1)), col)
         pen.add(g.briar([(.30, -.10, .05), (.16, -.12, .06), (.05, -.02, .055), (-.04, -.04, .055), (-.08, .05, .05)], .012, .05, 3, 12, 3, 5), col)
     # Round the skirt, from the hem up.
     pen = s.on("hips", g.gown_rule(s.b, .02, -.6))
@@ -259,11 +259,11 @@ def briars(s, c, form):
     runs = ((20, 150, .96, .34, 1), (-30, -165, .97, .40, 2), (50, -40, .97, .52, 3)) if form == 2 else ((34, 130, .97, .60, 1), (-34, -130, .97, .60, 2))
     for a0, a1, t0, t1, seed in runs:
         pts = g.coil(lambda a, t: skirt.at(a, t, .030 + .010 * math.sin(a * .2)), a0, a1, t0, t1, 9)
-        pen.add(g.briar(pts, .017 if form == 2 else .012, .07 if form == 2 else .05, 3, seed, 3, 5, lambda p: (p.x, .2, p.z)), col)
+        pen.add(g.briar(pts, .017 if form == 2 else .012, .07 if form == 2 else .05, 3, seed, 3, 4, lambda p: (p.x, .2, p.z)), col)
     if form == 2:
         # Up over the right shoulder.
         pen = s.on("torso")
-        pen.add(g.briar([(-.20, .06, .24), (-.05, .18, .26), (-.15, .34, .28), (-.24, .50, .27), (-.20, .66, .23), (-.12, .74, .16)], .016, .06, 3, 21, 3, 5, lambda p: (p.x, 0, .5)), col)
+        pen.add(g.briar([(-.20, .06, .24), (-.05, .18, .26), (-.15, .34, .28), (-.24, .50, .27), (-.20, .66, .23), (-.12, .74, .16)], .016, .06, 3, 21, 3, 4, lambda p: (p.x, 0, .5)), col)
         arm = s.on("arm_r")
         pts = [(math.sin(t * 2.4) * .16 - .03, .12 - t * .10, math.cos(t * 2.4) * .20) for t in [i * .5 for i in range(10)]]
-        arm.add(g.briar(pts, .013, .055, 3, 31, 2, 5, lambda p: (p.x, 0, p.z)), col)
+        arm.add(g.briar(pts, .013, .055, 3, 31, 2, 4, lambda p: (p.x, 0, p.z)), col)
