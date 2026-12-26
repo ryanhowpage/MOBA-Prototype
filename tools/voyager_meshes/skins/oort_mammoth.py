@@ -116,6 +116,9 @@ def mask(s):
         spots = [(Vector(((.03 + .036 * i) * q, .03 - .02 * i, -.012)), Vector((0, .1, 1)), Vector((.45 * q, -1, 0)), .14, .062, .004) for i in range(4)]
         bm, paint = fur.locks(spots, COAT, 80 + q, rings=3)
         put(s, node, bm, paint, ink=False)
+    # Team light on a cord round the brow.
+    brow = [Vector(k.on_field(skull, (0, .06, 0), yaw, pitch, .008, .75)[0]) for yaw, pitch in ((-62, 36), (-42, 41), (-20, 45), (0, 47), (20, 45), (42, 41), (62, 36))]
+    s.on("head").add(vm.tube(fur.smooth(brow, 3), .017, 6), "team")
     # The topknot, then hair falling in two rows round the sides and back.
     at = fur.round_body([(.40, .06, .06), (.35, .135, .130), (.24, .195, .190), (.10, .235, .235), (-.05, .240, .240), (-.20, .220, .220)], 2, cz=-.035)
     open_ = lambda deg, y: min(deg, 360 - deg) < (62 if y < .15 else 40)
@@ -173,6 +176,8 @@ def coat(s):
         put(s, name, bm, paint, ink=False)
     snow(s, "torso", (.02, .865, -.215), (0, 1, -.35), (.215, .050, .130), 5)
     s.light("torso", (0, .500, -.440), .30, high=.055)
+    for name in ("arm_l", "arm_r"):
+        s.band(name, (0, -.120, 0), .205, thick=.022)
     # A strap of beads across the front, with the ocher horn she paints from.
     for i in range(9):
         a = math.radians(-60 + 15 * i)
@@ -214,6 +219,8 @@ def shield(s):
             bm.faces.new((a[i], c[i], c[j], a[j]))
     vm.bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     pen(bm, paint)
+    # A ring of team light just inside the frame.
+    s.on("_shield").add(vm.torus(R * .86, .014, 32, 6), "team", local=face @ tr(0, 0, dish(R * .86, 0) + .008) @ rot(x=90))
     # The frame: two mammoth ribs bound together, laced to the hide.
     ring = [Vector((R * 1.035 * wob(a) * math.sin(a), R * 1.035 * wob(a) * math.cos(a), -.004)) for a in (2 * math.pi * i / n for i in range(n))]
     pen(k.sweep(ring, (0, 0, 1), k.ring_pts(.030, .024, 7), close=True), BONE)

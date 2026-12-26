@@ -71,10 +71,12 @@ def shoulders(s):
         pts = [big.on(d, .002)[0] for d in ((-.5 * q, .5, .8), (-.2 * q, .25, .9), (.15 * q, .35, .85), (.4 * q, .0, .8), (.55 * q, -.2, .6))]
         p.add(vm.tube(pts, .008, 5, [.004, .010, .008, .009, .003]), iron.SEAM)
         # His marker light stays, set into the rock where the game looks down on it.
-        n = big.on((-.12 * q, .8, .55))
-        f = k.place(n[0], n[1])
-        p.add(k.block(.150, .085, .05, .010), "17131C", f, flat=True)
-        p.add(k.block(.115, .050, .05, .006), "team", f @ tr(0, 0, .008), flat=True)
+        # A second one looks out to the side.
+        for d in ((-.12 * q, .8, .55), (q, .10, -.12)):
+            n = big.on(d)
+            f = k.place(n[0], n[1])
+            p.add(k.block(.150, .085, .05, .010), "17131C", f, flat=True)
+            p.add(k.block(.115, .050, .05, .006), "team", f @ tr(0, 0, .008), flat=True)
 
 
 def core(s):

@@ -147,6 +147,8 @@ def rope(s):
         t.add(vm.tube(pts + pts[:1], .018, 5), ("4FB4EC", "E8F8FF", "4FB4EC")[j])
     # An ice screw and a carabiner on it, and her team's light between the shoulder blades.
     s.light("torso", (0, .425, -.232), .24, high=.055)
+    # A cord of it lies on the mantle, for the view from above.
+    s.band("torso", (0, .735, 0), .300, (1, .87), thick=.020)
 
 
 def claws(s):
