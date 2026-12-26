@@ -1449,6 +1449,7 @@ func _lane():
 	if g != null:
 		return g
 	if lane != null:
+		lane = Game.live_lane(lane)
 		return lane
 	return Game.nearest_lane(champ.global_position)
 
@@ -2009,12 +2010,18 @@ func _can_prep(m: Minion, hits: Array, landing: float, damage: float) -> bool:
 ## 3v3v3, late on: the lane its whole team groups on, toward the enemy team
 ## with the fewest structures left (on that lane, if the teams are level;
 ## its outgoing lane if that is level too). Null before group_after_seconds
-## and in two-team matches.
+## and in two-team matches. Once a team is knocked out, one bot plays the long
+## side lane (BotTeamPlan.side_laner) and the rest group on the shared one.
 func _group_lane():
-	# Once a team is knocked out, the lane toward it is empty: group at once.
+	# Once a team is knocked out: group at once.
 	if Game.team_count < 3 or (Game.match_time < group_after_seconds and Game.eliminated.is_empty()):
 		return null
 	var own: Array = Game.map_info[champ.team]["lanes"]
+	var side := Game.side_lane()
+	if side != null:
+		if BotTeamPlan.for_team(champ.team).side_laner == champ:
+			return side
+		return Game.lanes[own[0]] if Game.lanes[own[0]] != side else Game.lanes[own[1]]
 	var weak := _weaker_enemy_team()
 	var best = Game.lanes[own[0]]
 	var best_n := INF
@@ -5488,8 +5495,9 @@ func _try_objective(hp_ratio: float) -> bool:
 func _try_answer_split(hp_ratio: float) -> bool:
 	if not tune.split_answer or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
 		return false
-	# 3v3v3's late group phase plays one lane together (_group_lane).
-	if _group_lane() != null:
+	# 3v3v3's late group phase plays one lane together (_group_lane), but
+	# with a side lane open someone goes back for an attacked structure.
+	if Game.side_lane() == null and _group_lane() != null:
 		return false
 	var plan := BotTeamPlan.for_team(champ.team)
 	plan.update(_team_bots())

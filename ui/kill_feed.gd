@@ -138,6 +138,8 @@ func _on_team_eliminated(t: int, by_team: int) -> void:
 	if Game.is_team(by_team):
 		text += title_case(", core destroyed by %s") % Game.team_name(by_team)
 	add_line(text, _team_col(by_team), true)
+	if Game.side_lane() != null and not Game.game_over:
+		add_line(title_case("The side lane runs through %s's base") % Game.team_name(t), _team_col(-1), true)
 
 
 ## Empties the feed (a replay jumped to another moment).

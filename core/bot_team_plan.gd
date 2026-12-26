@@ -64,6 +64,13 @@ var _seen_economy := {} # Enemy Voyager id -> last visible level and earned gold
 var split_structure = null
 var minion_siege := false
 var split_answerers: Array = []
+## Last team standing on The Delta: the bot that farms and holds the long side
+## lane (Game.side_lane) while the others play the shared one, or null.
+var side_laner = null
+## The side laner keeps the job while it is back within this many seconds.
+const SIDE_LANER_WAIT := 15.0
+## A teammate this far up the side lane from home counts as playing it.
+const SIDE_LANE_OUT := 20.0
 
 
 ## The plan for `team` in the current match (a new match makes new plans).
@@ -130,6 +137,7 @@ func update(bots: Array) -> void:
 			_call_help(bots, tune)
 		if _up_since == INF and _is_up() and members_near(16.0) > 0:
 			_up_since = now
+	_pick_side_laner(bots)
 	_pick_split_answer(bots, tune)
 	for c in split_answerers:
 		wave_covers.erase(c)
@@ -297,6 +305,38 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 		if squad.has(x[1]):
 			squad.erase(x[1])
 			squad_alive -= 1
+
+
+## One bot plays the side lane: the one whose lane led to the fallen team, or
+## the nearest. It keeps the job through a short death. Nobody goes while the
+## team has only one Voyager up or a teammate who isn't a bot is out there.
+func _pick_side_laner(bots: Array) -> void:
+	var side := Game.side_lane()
+	if side == null or Game.is_eliminated(team):
+		side_laner = null
+		return
+	if is_instance_valid(side_laner) and (side_laner.alive or side_laner.respawn_left <= SIDE_LANER_WAIT):
+		return
+	side_laner = null
+	var living := Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == team and u.alive)
+	if living.size() < 2:
+		return
+	var lane_of := {}
+	for b in bots:
+		if is_instance_valid(b.champ):
+			lane_of[b.champ] = null if b is JungleAI else Game.live_lane(b.lane)
+	var spot := side.team_point(team, side.length() * 0.25)
+	var best_d := INF
+	for c in living:
+		if not lane_of.has(c):
+			if side.distance_to(c.global_position) <= side.width and side.team_progress(team, c.global_position) > SIDE_LANE_OUT:
+				side_laner = null
+				return
+			continue
+		var d := Game.flat_dist(c.global_position, spot) - (1000.0 if lane_of[c] == side else 0.0)
+		if d < best_d:
+			best_d = d
+			side_laner = c
 
 
 func _pick_objective(tune: BotTuning) -> void:

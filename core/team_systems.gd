@@ -457,7 +457,11 @@ func teleport_available() -> bool:
 func teleport_destinations(team: int) -> Array:
 	var out := []
 	var fountain: Vector3 = Game.map_info[team]["fountain"]
+	var seen := []
 	for l in (Game.lanes if rules.teleport_to_towers else []):
+		if l in seen:
+			continue  # The Delta's side lane fills two slots.
+		seen.append(l)
 		var best = null
 		var best_s := -INF
 		for u in l.structures[team]:
