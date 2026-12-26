@@ -478,17 +478,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	_bits(root, f, 4 + f, Vector3.ZERO, 2.2, 2.4, 0.17, 0.65)
 
 
-## Basic attack: two ruled strokes crossed on the target, and what they cut.
-func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	SkinKit.painting = null
-	var f := _f(rec)
-	var reach := clampf(gap - 0.1, 0.9, 1.9)
-	SlashFx.cut(pivot, INK, 1.6, [[SlashFx.at(0.0, reach, 0.0, 0.35), 0.0, 1.0]], 0.26, {"swell": Vector2(0.85, 1.0), "body": 0.4})
-	StrandFx.up(pivot, StrandFx.line(), INK, [_line(Vector3(-0.5, -0.4, reach), Vector3(0.5, 0.4, reach), 0.04, 0.09), _line(Vector3(-0.5, 0.4, reach), Vector3(0.5, -0.4, reach), 0.08, 0.09)], 0.32, {"draw_time": 0.06, "taper": 0.0})
-	_bits(pivot, f, 3 + f, Vector3(0, 0, reach), 1.7, 1.9, 0.14, 0.6, 0.06)
-	return true
-
-
 # ----------------------------------------------------- recall and death
 
 ## The rolled drawing has flown off: the last few lines on the floor rub
