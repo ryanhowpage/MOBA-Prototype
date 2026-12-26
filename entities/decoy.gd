@@ -254,8 +254,7 @@ func vanish() -> void:
 	if seen:
 		var root := AbilityFx.spawn_root(global_position, 0.7)
 		if root != null:
-			FxKit.script_for(FxCatalog.recipe("mirage:W", "", self)).vanish(root)
-			SkinKit.painting = null
+			FxKit.of("mirage").vanish(root)
 	queue_free()
 
 

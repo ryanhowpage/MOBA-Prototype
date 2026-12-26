@@ -138,7 +138,9 @@ func dress(thing, _root: Node3D, _rec: Dictionary) -> bool:
 		if ride == null:
 			continue
 		# Goes with the braid, when that ends early.
-		tie.tree_exiting.connect(ride.queue_free)
+		tie.tree_exiting.connect(func() -> void:
+			if is_instance_valid(ride):
+				ride.queue_free())
 		for i in 2:
 			StrandFx.up(ride, StrandFx.hoop(), VIOLET if i == 0 else ROSE,
 				[[Transform3D(Basis(Vector3.BACK, 0.42 - 0.84 * i) * Basis.from_scale(Vector3(0.95, 1.0, 0.95) * sc), Vector3(0, 1.0 * sc, 0)), 0.0, 0.16 * sc]], life,

@@ -477,7 +477,7 @@ static func impact(ev: Dictionary) -> void:
 		summit_snow_crust(u, rec, ev.dur)
 	if ev.get("st", "") == "bivouac:Q":
 		# Burst Seal: the foam sets on the slowed enemy's feet.
-		BivouacFx.foam_crust(u, float(ev.get("dur", BivouacFx.Q_SLOW)), rec)
+		BivouacFx.foam_crust(u, float(ev.get("dur", BivouacFx.Q_SLOW)))
 	if ev.get("st", "") == "monolith:E" and ev.get("ak", "") == "hook" and u.get("is_champion") == true:
 		# Gravity Hook caught a Voyager: the pull and Monolith's lunge.
 		gravity_hook_pull(ev.get("src"), u)
@@ -820,8 +820,7 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			if viewer_sees(t):
 				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.8)
 				if g != null:
-					FxKit.script_for(rec).feedback(g, _scale(t))
-					SkinKit.painting = null
+					FxKit.of("mirage").feedback(g, _scale(t))
 			return true
 		"route_toll":
 			# Meridian's Toll ticks on the enemy, not on the Voyager (who may be
@@ -990,8 +989,7 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			if _ok(t) and Game.viewer_sees_landing(u.team, t.global_position):
 				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 1.4)
 				if g != null:
-					FxKit.script_for(rec).save(g, _scale(t))
-					SkinKit.painting = null
+					FxKit.of("mirage").save(g, _scale(t))
 			return true
 		"charged_on":
 			# Polarity reaches 5 charges: the coils flare and a spark ring
@@ -1518,20 +1516,6 @@ static func summit_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			summit_peak_rise(u, rec, dl if dl > 0.0 else 1.5)
 
 
-## What draws the solid parts of recipe `rec`: the skin's own kit when it has
-## one (visuals/fx_kits/skins/), else Summit's.
-static func _summit_kit(rec: Dictionary) -> FxKit:
-	var kit := FxKit.for_rec(rec)
-	if kit is ToneKit:
-		kit = kit.kit
-	return kit if kit is SummitKit else FxKit.of("summit")
-
-
-## The rope's red, or a skin's own second color.
-static func _summit_rope(rec: Dictionary) -> Color:
-	return rec.accent if rec.has("skin") and _summit_kit(rec) != FxKit.of("summit") else SUMMIT_ROPE
-
-
 ## Rockfall's throw: a glowing charge arcs from Summit's hand to `dest` in
 ## `secs`, fizzing sparks behind it.
 static func summit_lob(u, dest: Vector3, rec: Dictionary, secs: float) -> void:
@@ -1543,7 +1527,7 @@ static func summit_lob(u, dest: Vector3, rec: Dictionary, secs: float) -> void:
 	if not spawn_into_world(f, from):
 		return
 	f.add_child(sprite(rec.color, 0.55, "dot", Vector3.ZERO))
-	f.add_child(sprite(_summit_rope(rec), 0.3, "star", Vector3.ZERO))
+	f.add_child(sprite(SUMMIT_ROPE, 0.3, "star", Vector3.ZERO))
 	particles(f, {"tex": "spark", "col": rec.accent, "amount": 16, "life": 0.3, "speed": 0.8,
 		"spread": 180.0, "size": 0.07, "world": true})
 	var peak := maxf(1.6, from.distance_to(to) * 0.35)
@@ -1590,7 +1574,7 @@ static func summit_rockfall_mark(area) -> void:
 	tree.create_timer(maxf(area.delay - fall, 0.0), false).timeout.connect(func() -> void:
 		var zone = area_ref.get_ref()
 		if zone != null and zone.is_inside_tree() and Game.viewer_sees_landing(zone.team, zone.global_position):
-			_summit_boulders(rec, zone.global_position, core, minf(fall, zone.delay)))
+			_summit_boulders(zone.global_position, core, minf(fall, zone.delay)))
 
 
 ## Rockfall landing: boulders smash into the core and stand there a moment,
@@ -1603,7 +1587,7 @@ static func summit_rockfall_land(area) -> void:
 	var root := spawn_root(area.global_position, 2.2)
 	if root == null:
 		return
-	_summit_kit(rec).rockfall(root, r, core)
+	SummitKit.rockfall(root, r, core)
 	var gm := ground_flash(root, rec, r, SLOW_EDGE)
 	_summit_rim(gm, area.team, SLOW_EDGE, 2)
 	flash(root, Vector3(0, 0.4, 0), rec.accent, core * 2.2, 0.22)
@@ -1632,11 +1616,11 @@ static func summit_rockfall_land(area) -> void:
 
 ## Rocks dropping from the sky into a `core`-wide circle at `pos`, landing
 ## `secs` later (Rockfall's core).
-static func _summit_boulders(rec: Dictionary, pos: Vector3, core: float, secs: float) -> void:
+static func _summit_boulders(pos: Vector3, core: float, secs: float) -> void:
 	var root := spawn_root(pos, secs + 0.4)
 	if root == null:
 		return
-	_summit_kit(rec).falling(root, core, secs)
+	SummitKit.falling(root, core, secs)
 
 
 ## The wind-up glint follows the axe head. Only the strike event draws the crack.
@@ -1702,7 +1686,7 @@ static func _summit_crack(root: Node3D, rec: Dictionary, length: float, width: f
 				var tip := p + Vector3(side * width * rng.randf_range(0.35, 0.5), 0.0, rng.randf_range(0.2, 0.6))
 				_crack_seg(root, p, tip, rec.color, 0.06, 0.025 * float(i) + 0.04)
 		prev = p
-	_summit_kit(rec).ridge(root, length, width)
+	SummitKit.ridge(root, length, width)
 	flash(root, Vector3(0, 0.3, -0.5), rec.accent, 1.4 * sc, 0.2)
 	var shards := {"tex": "shard", "col": SUMMIT_SNOW, "pos": Vector3(0, 0.15, -length * 0.5), "amount": 26,
 		"life": 0.7, "speed": 4.0, "dir": Vector3.UP, "spread": 25.0, "size": 0.16, "gravity": Vector3(0, -9, 0),
@@ -1743,7 +1727,7 @@ static func summit_bound_takeoff(u, dest: Vector3, rec: Dictionary, air := 0.4) 
 	var viewer := Game.viewer_team()
 	var root := spawn_root(feet, 1.2) if viewer < 0 or Game.can_see(viewer, u) else null
 	if root != null:
-		_summit_kit(rec).kick_off(root, sc)
+		SummitKit.kick_off(root, sc)
 	var r := _ability_radius(u, "E", 1.8)
 	if r <= 0.0:
 		r = 1.8
@@ -1771,7 +1755,7 @@ static func summit_bound_land(area) -> void:
 	var root := spawn_root(area.global_position, 1.6)
 	if root == null:
 		return
-	_summit_kit(rec).snow_crest(root, r)
+	SummitKit.snow_crest(root, r)
 	var gm := ground_flash(root, rec, r, STUN_EDGE)
 	_summit_rim(gm, area.team, STUN_EDGE, 1)
 	for side in [-1.0, 1.0]:
@@ -1796,11 +1780,11 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	var sc := _scale(u)
 	var feet := Vector3(u.global_position.x, 0.0, u.global_position.z)
 	var hand: Vector3 = u.global_position + Vector3(0, 1.4 * sc, 0)
-	beam(hand, hand + Vector3(0, 16.0, 0), _summit_rope(rec), 0.45, 0.05)
+	beam(hand, hand + Vector3(0, 16.0, 0), SUMMIT_ROPE, 0.45, 0.05)
 	var root := spawn_root(feet, secs + 0.8)
 	if root == null:
 		return
-	_summit_kit(rec).ride_up(root, sc, secs)
+	SummitKit.ride_up(root, sc, secs)
 	# The beacon off her pack on its tripod, its lamp pulsing until Summit lands.
 	var beacon := Node3D.new()
 	beacon.name = "SummitBeacon"
@@ -1860,7 +1844,7 @@ static func summit_peak_land(area) -> void:
 	var root := spawn_root(area.global_position, 2.2)
 	if root == null:
 		return
-	_summit_kit(rec).summits(root, r)
+	SummitKit.summits(root, r)
 	var gm := ground_flash(root, rec, r, STUN_EDGE)
 	_summit_rim(gm, area.team, STUN_EDGE, 1)
 	flash(root, Vector3(0, 0.6, 0), rec.color, r * 1.4, 0.25)
@@ -1886,7 +1870,7 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 	if root == null:
 		return
 	root.name = "SummitSecondWind"
-	_summit_kit(rec).second_wind(root, sc)
+	SummitKit.second_wind(root, sc)
 	# Shield shell.
 	var shell := MeshInstance3D.new()
 	var sph := SphereMesh.new()
@@ -1933,12 +1917,12 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 
 
 ## Rockfall's snow crust on the feet of a slowed enemy for `secs`.
-static func summit_snow_crust(u, rec: Dictionary, secs := 1.5) -> void:
+static func summit_snow_crust(u, _rec: Dictionary, secs := 1.5) -> void:
 	var sc := _scale(u)
 	var root := attach_root(u, secs + 0.5)
 	if root == null:
 		return
-	_summit_kit(rec).packed(root, sc, secs)
+	SummitKit.packed(root, sc, secs)
 	var flakes := {"tex": "flake", "col": SUMMIT_SNOW, "pos": Vector3(0, 0.2, 0), "amount": 6, "life": 0.8,
 		"speed": 0.3, "spread": 180.0, "size": 0.12 * sc, "ring": [0.3 * sc, 0.55 * sc], "gravity": Vector3(0, -0.3, 0)}
 	particles(root, flakes)
@@ -2170,8 +2154,7 @@ static func shell_burst(ev: Dictionary) -> void:
 	var root := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.9)
 	if root == null:
 		return
-	FxKit.script_for(rec).shell_burst(u, root, sc, 3.0)
-	SkinKit.painting = null
+	MONOLITH.shell_burst(u, root, sc, 3.0)
 	burst(root, Vector3(0, 1.0 * sc, 0), rec, sc)
 
 
@@ -2299,8 +2282,7 @@ static func grav_well(pos: Vector3, team: int, ability, radius: float, duration 
 		var p := particles(w, s)
 		p.tangential_accel_min = -6.0 if accent else -4.0
 		p.tangential_accel_max = -6.0 if accent else -4.0
-	FxKit.script_for(rec).well(w, radius, w.duration)
-	SkinKit.painting = null
+	MONOLITH.well(w, radius, w.duration)
 	return w
 
 

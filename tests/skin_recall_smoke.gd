@@ -44,9 +44,8 @@ func _ready() -> void:
 
 func _wanted(id: String) -> int:
 	var n := 0
-	var parts := SkinProps.parts_of(id)
-	for p in parts:
-		n += 1 + parts[p].size()
+	for p in SkinProps.PARTS.get(id, {}):
+		n += 1 + SkinProps.PARTS[id][p].size()
 	return n
 
 
