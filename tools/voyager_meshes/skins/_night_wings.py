@@ -50,6 +50,8 @@ def closed(front, back):
 # ------------------------------------------------------------------ feathers
 
 ROUND = ((0, .22), (.10, .62), (.30, .92), (.55, 1.0), (.78, .92), (.92, .62), (.985, .25))
+BROAD = ((0, .24), (.16, .74), (.50, 1.0), (.84, .84), (.97, .34))
+SHORT = ((0, .30), (.30, 1.0), (.70, .84), (.94, .26))
 POINT = ((0, .24), (.12, .66), (.36, 1.0), (.62, .94), (.82, .62), (.94, .28), (.985, .10))
 
 
@@ -117,6 +119,17 @@ def barred(length, base, bar, n=4, first=.30, last=.95, wide=.36, back=None, tip
     return rows, fn
 
 
+def soft(pen, bm, paint, m=None, back=(0, 0, -1)):
+    """Adds a small feather or tuft that lies close to others: no outline, and
+    no faces toward `back`, the side that is pressed against the body."""
+    back = Vector(back)
+    bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.dot(back) > .35], context="FACES")
+    if pen.place is not None:
+        m = pen.place @ m if m is not None else pen.place
+    pen.b.add(bm, "rgb:FFFFFF", pen.w, at=pen.at, local=m, color=paint)
+
+
 def hang(at, out, flare=8.0, spin=0.0):
     """Where a feather goes: rooted at `at`, facing the way `out` points
     (degrees round Y from +Z), its tip lifted `flare` degrees off the body."""
@@ -154,7 +167,7 @@ def ruff(pen, rings, colors, seed=1, segs=4):
             s = .84 + .32 * w
             low, high = colors[(i + q) % len(colors)]
             m = tr(math.sin(g) * rx, y, cz + math.cos(g) * rz) @ rot(y=a) @ rot(x=pitch + (w - .5) * 16) @ rot(z=(w - .5) * 50)
-            pen.add(tuft(length * s, r * s, segs=segs), fur(length * s, low, high), m)
+            soft(pen, tuft(length * s, r * s, segs=segs), fur(length * s, low, high), m, (0, -1, 0))
 
 
 # ------------------------------------------------------------------ feelers
@@ -225,17 +238,21 @@ class Wing:
 
     def build(self, pen, side, m, paint, vs, nu=28, under=None):
         """Adds the wing at `m` (left side; mirrored for side -1). `vs` are the
-        rows; `under(u, v)` paints the back, or the same paint."""
+        rows; `under(u, v)` paints the back, or the same paint. `paint` may
+        be a plain color as well (clear glass)."""
         under = under or paint
         us = [i / (nu - 1) for i in range(nu)]
         front = [[self.at(u, v, self.thick / 2) for v in vs] for u in us]
         back = [[self.at(u, v, -self.thick / 2) for v in vs] for u in us]
         self.place = vm.scl(side, 1, 1) @ m
+        self.pen = pen
+        if isinstance(paint, str):
+            pen.add(vm.moved(closed(front, back), self.place), paint)
+            return
         go = lambda p: self.place @ p
         pts = [go(p) for g in (front, back) for col in g for p in col]
         cols = [hexes(f(u, v)) if isinstance(f(u, v), str) else f(u, v) for f in (paint, under) for u in us for v in vs]
         pen.add(vm.moved(closed(front, back), self.place), spots(pts, cols))
-        self.pen = pen
 
     def disc(self, u, v, r0, r1, color, lift=.004, squash=1.0, n=16, both=True, shift=(0, 0), turn=0.0):
         """A flat ring (or disc, r0 = 0) painted on the wing, on both sides."""

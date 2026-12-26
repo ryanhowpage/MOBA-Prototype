@@ -18,8 +18,8 @@ from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import corvid as cv
 from voyagers import o6kit as k
 
-INK, NIGHT, BLUE = "12131F", "262B47", "5566A8"
-SHEEN, PALE = "7F93D6", "B9C8F2"
+INK, NIGHT = "171929", "2C3357"
+SHEEN, PALE = "93A6E4", "C6D3F6"
 SILVER, DULL = "DDE4F2", "8791AC"
 MOON = "B8D8FFg"
 
@@ -66,7 +66,7 @@ def mask(s):
             h.add(nw.tuft(.078, .013, .25), nw.fur(.078, INK, "4A5890"), tr(*p) @ rot(y=(16 - 5 * i) * side) @ rot(x=8 - 5 * i))
         # The eye: a lit almond in a silver setting.
         c = Vector((.094 * side, .038, .104))
-        eye = [near(x * side, y, z, -.001) for x, y, z in ((.064, .026, .128), (.076, .046, .122), (.098, .054, .104), (.120, .050, .074), (.106, .032, .096), (.086, .024, .118))]
+        eye = [near(x * side, y, z, -.001) for x, y, z in ((.058, .020, .130), (.072, .048, .124), (.098, .062, .104), (.126, .058, .068), (.112, .030, .094), (.086, .016, .118))]
         bm = bmesh.new()
         mid = bm.verts.new(sum(eye, Vector()) / 6 + (c - CENTER).normalized() * .008)
         v = [bm.verts.new(q) for q in eye]
@@ -82,7 +82,7 @@ def mask(s):
             a = lerp(a0, a1, i / (n - 1))
             g = math.radians(a)
             p = near(math.sin(g) * .13, y, math.cos(g) * .13 - .02, -.012)
-            h.add(nw.feather(l, .072, nw.POINT, .012), nw.plume(l, INK, "4C5A98", SHEEN), nw.hang(p, a, up_))
+            h.add(nw.feather(l, .072, nw.SHORT, .012), nw.plume(l, INK, "6474BC", SHEEN), nw.hang(p, a, up_))
     # A silver gorget, the seal of the helmet under the mask.
     h.add(vm.band(-.146, -.112, .108, .112, 2, .020, 22, 0, .002), SILVER + "m")
 
@@ -110,21 +110,32 @@ def crown(s):
 
 # ------------------------------------------------------------------ the mantle
 
+def follows(b, pivot, arms):
+    """A mantle pivot's feathers swing with it, and their sides with the arms."""
+    here = b.mat("torso").inverted() @ b.mat(pivot)
+    rule = nw.ringed(b.bone(pivot), arms, .16, .27, .40)
+    return lambda co: rule(here @ Vector(co))
+
+
 def mantle(s):
     b = s.b
     torso = b.bone("torso")
     arms = (b.arm("arm_l", -.28)[0], b.arm("arm_r", -.28)[0])
+    pens = {}
+    for n in ("_mantle_l", "_mantle_r", "_mantle_b"):
+        pens[n] = s.on(n, follows(b, n, arms), like="torso")
+    side = lambda a: pens["_mantle_b" if 125 < a < 235 else "_mantle_l" if a < 180 else "_mantle_r"]
     t = s.on("torso", nw.ringed(torso, arms, .16, .27, .40))
     # An underlayer, so nothing shows between the feathers.
     cols = [[Vector((math.sin(g) * lerp(.120, .262, v ** .8), lerp(.735, .575, v ** 1.5), math.cos(g) * lerp(.108, .185, v ** .8) - .004)) for v in (0, .35, .7, 1)] for g in (math.radians(lerp(24, 336, i / 26)) for i in range(27))]
     out, lin = k.shell(cols, .010)
     t.add(vm.merge(out, lin), INK + "n")
-    tiers = ((.592, .262, .190, 17, .300, .112, 9, 30, NIGHT, "5F70B8"), (.650, .222, .166, 16, .215, .098, 20, 27, INK, "46548E"), (.700, .168, .136, 13, .150, .086, 34, 24, NIGHT, "7284C8"))
+    tiers = ((.592, .262, .190, 17, .300, .112, 9, 30, NIGHT, "7E90DA"), (.650, .222, .166, 16, .215, .098, 20, 27, INK, "5E6EB4"), (.700, .168, .136, 13, .150, .086, 34, 24, NIGHT, "93A5E8"))
     for q, (y, rx, rz, n, l, w, flare, gap, low, high) in enumerate(tiers):
         for i in range(n):
             a = lerp(gap, 360 - gap, i / (n - 1))
             g = math.radians(a)
-            t.add(nw.feather(l, w, nw.POINT, -.02), nw.plume(l, low, high, PALE if q != 1 else SHEEN, .25), nw.hang((math.sin(g) * rx, y, math.cos(g) * rz), a, flare, 4 * (-1) ** i))
+            side(a).add(nw.feather(l, w, nw.POINT if q == 0 else nw.SHORT, -.02), nw.plume(l, low, high, PALE if q != 1 else SHEEN, .25), nw.hang((math.sin(g) * rx, y, math.cos(g) * rz), a, flare, 4 * (-1) ** i))
     # Her team's light, set between the tiers.
     for y, rx, rz, r in ((.664, .240, .180, .0085),):
         cord = [Vector((math.sin(g) * rx, y, math.cos(g) * rz)) for g in (math.radians(lerp(27, 333, i / 40)) for i in range(41))]
@@ -136,7 +147,7 @@ def mantle(s):
         g = math.radians(a)
         l = .300 - .110 * abs(u) ** 1.6
         f = tr(math.sin(g) * .118, .705, math.cos(g) * .112 - .004) @ rot(y=a) @ rot(x=180 + 30 + 8 * abs(u)) @ rot(z=0)
-        t.add(nw.feather(l, .100, nw.POINT, .03), nw.plume(l, INK, "4A58A0", None, .2), f)
+        t.add(nw.feather(l, .100, nw.POINT, .03), nw.plume(l, INK, "6576C2", None, .2), f)
         t.add(vm.tube([f @ Vector((0, -l * v, .011 + .03 * v * v)) for v in (.05, .35, .65, .93)], .0045, 4, [.0050, .0045, .0032, .001]), SILVER + "mn")
     # The clasp: a moonstone in silver between two small wings.
     f = tr(0, .600, .176) @ rot(x=-10)
@@ -145,7 +156,7 @@ def mantle(s):
     for side in (-1, 1):
         for i in range(4):
             l = .135 - .018 * i
-            t.add(vm.moved(nw.feather(l, .032, nw.POINT, -.02), vm.scl(side, 1, 1)), SILVER + "m", f @ tr(.032 * side, .022 - .018 * i, -.004) @ rot(y=22 * side) @ rot(z=(112 - 17 * i) * side))
+            t.add(vm.moved(nw.feather(l, .032, nw.SHORT, -.02), vm.scl(side, 1, 1)), SILVER + "m", f @ tr(.032 * side, .022 - .018 * i, -.004) @ rot(y=22 * side) @ rot(z=(112 - 17 * i) * side))
 
 
 # ------------------------------------------------------------------ the wings
@@ -157,12 +168,12 @@ def wing(s, name, side):
     wrist, root = Vector((.165, .115, -.035)), Vector((-.045, .035, -.010))
 
     def lay(p, l, w, tilt, fan, yaw, paint, lean=.03):
-        pen.add(vm.moved(nw.feather(l, w, nw.POINT, .045 * l, lean=-lean), flip @ tr(*p) @ rot(y=180 - yaw) @ rot(x=-tilt) @ rot(z=-fan) @ vm.scl(-1, 1, 1)), painted(paint, flip @ tr(*p) @ rot(y=180 - yaw) @ rot(x=-tilt) @ rot(z=-fan) @ vm.scl(-1, 1, 1)))
+        pen.add(vm.moved(nw.feather(l, w, nw.POINT if l > .4 else nw.SHORT, .045 * l, lean=-lean), flip @ tr(*p) @ rot(y=180 - yaw) @ rot(x=-tilt) @ rot(z=-fan) @ vm.scl(-1, 1, 1)), painted(paint, flip @ tr(*p) @ rot(y=180 - yaw) @ rot(x=-tilt) @ rot(z=-fan) @ vm.scl(-1, 1, 1)))
     for i in range(7):
         t = i / 6
         l = lerp(1.12, .72, t)
-        lay(wrist.lerp(root, t) + Vector((0, -.02, .012 - .008 * i)), l, .135, lerp(9, 12, t), lerp(9, -7, t), lerp(40, 14, t), nw.plume(l, INK, "5263B0", PALE, .45))
-    for r, (n, l, z, low, high, w) in enumerate(((6, .52, -.050, INK, "4A5AA2", .125), (5, .32, -.066, NIGHT, "7587CE", .115), (4, .19, -.078, NIGHT, "98A8E4", .100))):
+        lay(wrist.lerp(root, t) + Vector((0, -.02, .012 - .008 * i)), l, .135, lerp(9, 12, t), lerp(9, -7, t), lerp(40, 14, t), nw.plume(l, INK, "7084D4", PALE, .45))
+    for r, (n, l, z, low, high, w) in enumerate(((6, .52, -.050, INK, "6677C4", .125), (5, .32, -.066, NIGHT, "8FA2EA", .115), (4, .19, -.078, NIGHT, "B2C1F6", .100))):
         for i in range(n):
             t = i / (n - 1)
             m = l * lerp(1, .85, t)
@@ -186,15 +197,15 @@ def painted(paint, m):
 def train(s):
     t = s.on("_train")
     for i, (a, l) in enumerate(((-34, .46), (34, .46), (-22, .60), (22, .60), (-11, .70), (11, .70), (0, .78))):
-        t.add(nw.feather(l, .120, nw.POINT, -.05), nw.plume(l, INK, "5263B0", PALE, .35), tr(.0024 * a, 0, -.012 - .007 * i) @ rot(y=180) @ rot(x=-15 + abs(a) * .1) @ rot(z=a))
+        t.add(nw.feather(l, .120, nw.POINT, -.05), nw.plume(l, INK, "7084D4", PALE, .35), tr(.0024 * a, 0, -.012 - .007 * i) @ rot(y=180) @ rot(x=-15 + abs(a) * .1) @ rot(z=a))
     # Shorter feathers round her hips, over the belt pouches.
     h = s.on("hips")
-    for q, (y, l, high, off) in enumerate(((-.030, .30, "46548E", 0), (.000, .20, "6A7CC4", 9))):
+    for q, (y, l, high, off) in enumerate(((-.030, .30, "5E6EB4", 0), (.000, .20, "8396E0", 9))):
         for i in range(8 - q):
             a = 58 + off + 18 * i
             for sg in (1, -1):
                 g = math.radians(a * sg)
-                h.add(nw.feather(l, .088, nw.POINT, -.02), nw.plume(l, INK, high, SHEEN, .2), nw.hang((math.sin(g) * .196, y, math.cos(g) * .140), a * sg, 13 + 5 * q))
+                h.add(nw.feather(l, .088, nw.SHORT, -.02), nw.plume(l, INK, high, SHEEN, .2), nw.hang((math.sin(g) * .196, y, math.cos(g) * .140), a * sg, 13 + 5 * q))
 
 
 # ------------------------------------------------------------------ the birdcage
@@ -252,8 +263,8 @@ def shells(s):
         n = "_shells[%d]" % i
         p = s.on(n)
         m = rot(y=a)
-        for dx, z, l, w, low, high in ((-.022, -.012, .130, .060, INK, "46548E"), (.022, -.012, .130, .060, INK, "46548E"), (0, .000, .165, .078, NIGHT, "6F81C8")):
-            p.add(nw.feather(l, w, nw.POINT, -.006), nw.plume(l, low, high, PALE, .1), m @ tr(dx, .060, z) @ rot(z=dx * 900) @ rot(x=-3))
+        for dx, z, l, w, low, high in ((-.022, -.012, .130, .060, INK, "5E6EB4"), (.022, -.012, .130, .060, INK, "5E6EB4"), (0, .000, .165, .078, NIGHT, "8B9DE4")):
+            p.add(nw.feather(l, w, nw.SHORT, -.006), nw.plume(l, low, high, PALE, .1), m @ tr(dx, .060, z) @ rot(z=dx * 900) @ rot(x=-3))
         p.add(vm.ellipsoid(.016, .016, .010, 10, 5), cv.EYE, m @ tr(0, .030, .016))
         p.add(vm.torus(.0185, .0050, 12, 4), SILVER + "mn", m @ tr(0, .030, .014) @ rot(x=90))
 
@@ -262,16 +273,18 @@ def build(b):
     s = Skin(b, __file__)
     steel = k.fade("56648C", "C3CEE6", -.09, .05, 1)
     cloth = tuple(k.srgb("20243A"))
-    silver = lambda i: i in (154, 155, 156, 159, 174, 175, 176, 179, 192, 196, 197, 198, 211, 215, 216, 217)
+    silver = lambda i: i in (147, 154, 155, 156, 159, 167, 174, 175, 176, 179, 192, 196, 197, 198, 211, 215, 216, 217)
 
     def change(p):
         if p["color"] is None:
             return
-        if silver(p["i"]):
+        if p["i"] in (147, 167):
+            p["color"] = k.fade("20243A", "4A5684", -.90, -.62, 1)
+        elif silver(p["i"]):
             p["color"] = steel
         elif p["role"].startswith("rgb:FFFFFF") and ("leg" in p["by"] or "arm" in p["by"]) and len(p["bm"].faces) < 60:
             l = .25
-            p["color"] = nw.plume(l, INK, "4C5A98", SHEEN, .15)
+            p["color"] = nw.plume(l, INK, "6474BC", SHEEN, .15)
     s.body(drop=["head", "drone", "wing", "scout", "@_tail"] + list(range(2, 16)) + list(range(20, 33)) + [81, 82, 83, 96, 95, 97, 118, 139, 202] + [92, 94, 93], change=change)
     # A quilted doublet between the feathers: silver seams down the front.
     t = s.on("torso", vm.split(b.bone("torso"), b.bone("hips"), .10, .14))
