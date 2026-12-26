@@ -65,7 +65,7 @@ func _door(root: Node3D, sc: float) -> void:
 
 ## A full moon comes up behind her, and wings wide enough to cover it.
 func _nightfall(root: Node3D, sc: float) -> void:
-	var moon := _moon(root, Vector3.ZERO, 1.25 * sc, 1.6, 0.0, {"dusk": 0.4}, true)
+	var moon := _moon(root, Vector3.ZERO, 1.25 * sc, 1.6, 0.0, {"dusk": 0.4, "power": 0.5, "reach": 1.5}, true)
 	moon.position = Vector3(0, 1.4 * sc, -1.3)
 	moon.create_tween().tween_property(moon, "position:y", 2.5 * sc, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	Night.wings(root, wing_mesh(), Vector3(0, 1.7 * sc, -0.6), 2.3 * sc, 1.25, 1.35, 0.12, 0.28)
@@ -87,7 +87,7 @@ func warn(area, tel: Node3D, _rec: Dictionary) -> void:
 	fall.position = Vector3(2.2, 9.5, -4.2)
 	var way := fall.position.normalized()
 	var big: float = clampf(r * 0.34, 0.5, 0.95)
-	_moon(fall, Vector3.ZERO, big, 60.0, 0.0, {}, true)
+	_moon(fall, Vector3.ZERO, big, 60.0, 0.0, {"power": 0.6}, true)
 	RayFx.light(fall, MINT, [[-way * 0.1, way * 4.4, big * 1.3, 0.0]], 60.0, {"flow": -7.0, "tip": 0.85, "taper": 0.8, "foot": 0.03}).power = 0.8
 	fall.create_tween().tween_property(fall, "position", Vector3(0, 0.4, 0), wait).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	_lunas(tel, 6, r * 0.72, 0.5, 0.3, 0.45, 1.6, wait + 0.1)
