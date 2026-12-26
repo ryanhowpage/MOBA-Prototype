@@ -106,6 +106,7 @@ func _recall_pose(w: float) -> void:
 	var duration := maxf(0.25, recall_t + left - 3.55)
 	var end := roundf((start - duration * 1.62) / TAU) * TAU
 	var u := minf(recall_t / duration, 1.0)
+	# The sound of her tipping over comes at 1.0 s.
 	var ticks := 0.23 * smoothstep(0.0, 0.17, 3.65 - left) + 0.16 * smoothstep(0.0, 0.13, 3.32 - left)
 	var angle := lerpf(start, end + 0.39, u * (2.0 - u)) - ticks
 	_box.rotation.y = lerp_angle(_box.rotation.y, angle, w)
@@ -147,8 +148,8 @@ func _death_extra(d: float) -> void:
 	rotation.x = 0.0
 	rotation.z = 0.0
 	scale = Vector3.ONE
-	var ticks := 0.55 * smoothstep(0.0, 0.21, d) + 0.34 * smoothstep(0.29, 0.49, d)
-	var tilt := 0.68 * smoothstep(0.53, 0.87, d) - 0.06 * smoothstep(0.87, 0.98, d)
+	var ticks := 0.55 * smoothstep(0.0, 0.21, d) + 0.34 * smoothstep(0.26, 0.42, d)
+	var tilt := 0.68 * smoothstep(0.44, 0.67, d) - 0.06 * smoothstep(0.67, 0.78, d)
 	var yaw := _turn(_phase[0]) - ticks
 	_box.rotation.y = yaw - gait_phase
 	_crank.rotation.x = 2.5 * _phase[0] + gait_phase + 2.0 * ticks

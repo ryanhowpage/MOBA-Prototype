@@ -8,6 +8,9 @@ uniform vec4 mid : source_color = vec4(0.30, 0.85, 0.95, 1.0);
 uniform vec4 foam : source_color = vec4(0.95, 1.0, 1.0, 1.0);
 uniform float age = 0.0;
 uniform float life = 60.0;
+// A wave that stands on its own runs on the clock and keeps its height.
+uniform float clock = 0.0;
+uniform float bob = 0.05;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -21,16 +24,18 @@ float noise(vec2 p) {
 }
 
 void vertex() {
-	float grown = 1.0 - pow(1.0 - clamp(age / 0.14, 0.0, 1.0), 2.0);
-	VERTEX.y *= (0.3 + 0.7 * grown) * (1.0 + 0.05 * sin(age * 11.0 + UV.x * 5.0));
+	float now = age + TIME * clock;
+	float grown = 1.0 - pow(1.0 - clamp(now / 0.14, 0.0, 1.0), 2.0);
+	VERTEX.y *= (0.3 + 0.7 * grown) * (1.0 + bob * sin(now * 11.0 + UV.x * 5.0));
 }
 
 void fragment() {
+	float now = age + TIME * clock;
 	float v = UV.y;
 	float side = 1.0 - smoothstep(0.86, 1.0, abs(UV.x * 2.0 - 1.0));
 	// Water climbs the face and falls off the lip.
-	float streak = noise(vec2(UV.x * 16.0, v * 2.5 - age * 5.0));
-	float fine = noise(vec2(UV.x * 42.0, v * 9.0 - age * 9.0));
+	float streak = noise(vec2(UV.x * 16.0, v * 2.5 - now * 5.0));
+	float fine = noise(vec2(UV.x * 42.0, v * 9.0 - now * 9.0));
 	vec3 n = NORMAL;
 	float lit = clamp(dot(n, normalize(vec3(-0.3, 0.8, 0.5))), 0.0, 1.0);
 	vec3 col = mix(deep.rgb, mid.rgb, clamp(v * 0.9 + 0.4 * lit, 0.0, 1.0)) * (0.75 + 0.5 * lit);
