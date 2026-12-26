@@ -95,4 +95,4 @@ def fall(r):
     knee = mix(thud(0.24, 150, 55, 0.06), stone(r, 210, 0.9), strike(r, "plate", 260, 0.3, 0.7, 0.4) * 0.5)
     down = mix(burst(r, 0.7, 112, 38, 0.17) * 1.1, gate(r, 0.7, 132) * 0.6, tumble(r, 0.3, 9, 230) * 0.8)
     towers = mix(*[at(mix(stone(r, f), strike(r, "wood", f * 0.6, 0.15, 0.7, 1.4) * 0.5), t) * k for f, t, k in ((230, 1.34, 0.8), (260, 1.40, 0.7), (330, 1.53, 0.4), (350, 1.57, 0.35))])
-    return room(r, mix(snort(r, 0.28, 0.85) * 0.5, at(knee, 0.3) * 0.8, at(snort(r, 0.45, 0.75), 0.5) * 0.55, at(down, 1.18) * 1.4, towers), "deck")
+    return room(r, mix(snort(r, 0.28, 0.85) * 0.5, at(knee, 0.3) * 0.45, at(snort(r, 0.45, 0.75), 0.5) * 0.55, at(down, 1.18) * 1.6, towers), "deck")
