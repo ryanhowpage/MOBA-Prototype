@@ -256,7 +256,7 @@ func _process(delta: float) -> void:
 		if splash_radius > 0.0:
 			_splash_fx()
 		if _look == "epoch":
-			EpochFx.attack_hit(target)
+			EpochFx.attack_hit(target, source if is_instance_valid(source) else null)
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
 		elif _look == "voyager":
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
