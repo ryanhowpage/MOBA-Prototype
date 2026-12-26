@@ -4,7 +4,13 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FF8A2A"
-	tones = ["FF9A3A", "B8A890"]
+	colors = {
+		"Q": ["FFAA48", "F4DEB4"],
+		"W": ["E8BE80", "FFB040"],
+		"E": ["F0B468", "F6E8CC"],
+		"R": ["FFA032", "FFE6B0"],
+		"passive": ["E8B878", "FFB040"],
+	}
 	moments = ["vortex", "sink", "freeze"]
 	stuff = ["rock", "spike"]
 	# Hot breath from the nostrils and a glow of sparks in the throat.

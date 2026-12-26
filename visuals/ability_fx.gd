@@ -477,7 +477,7 @@ static func impact(ev: Dictionary) -> void:
 		summit_snow_crust(u, rec, ev.dur)
 	if ev.get("st", "") == "bivouac:Q":
 		# Burst Seal: the foam sets on the slowed enemy's feet.
-		BivouacFx.foam_crust(u, float(ev.get("dur", BivouacFx.Q_SLOW)))
+		BivouacFx.foam_crust(u, float(ev.get("dur", BivouacFx.Q_SLOW)), rec)
 	if ev.get("st", "") == "monolith:E" and ev.get("ak", "") == "hook" and u.get("is_champion") == true:
 		# Gravity Hook caught a Voyager: the pull and Monolith's lunge.
 		gravity_hook_pull(ev.get("src"), u)
@@ -2168,7 +2168,8 @@ static func shell_burst(ev: Dictionary) -> void:
 	var root := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.9)
 	if root == null:
 		return
-	MONOLITH.shell_burst(u, root, sc, 3.0)
+	FxKit.script_for(rec).shell_burst(u, root, sc, 3.0)
+	SkinKit.painting = null
 	burst(root, Vector3(0, 1.0 * sc, 0), rec, sc)
 
 
@@ -2296,7 +2297,8 @@ static func grav_well(pos: Vector3, team: int, ability, radius: float, duration 
 		var p := particles(w, s)
 		p.tangential_accel_min = -6.0 if accent else -4.0
 		p.tangential_accel_max = -6.0 if accent else -4.0
-	MONOLITH.well(w, radius, w.duration)
+	FxKit.script_for(rec).well(w, radius, w.duration)
+	SkinKit.painting = null
 	return w
 
 
