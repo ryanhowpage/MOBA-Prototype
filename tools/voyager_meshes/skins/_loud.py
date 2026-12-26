@@ -343,6 +343,28 @@ def checks(at, nu, nv, a="FFFFFF", b="14141A", thick=.010, fray=0.0, sub=1):
     return out, look
 
 
+def cloth(pen, top, bottom, w0, w1, z0, z1, paint, trim="DDA42E", curve=.0, n=12, rows=8, wave=.012, fringe=True, side=1, folds=3, lining_c="2F1766", two=None):
+    """A panel hanging in front (side 1) or behind (-1), with a gold border."""
+    def at(u, t):
+        w = lerp(w0, w1, t)
+        return Vector((u * w, lerp(top, bottom, t) + .02 * u * u * t, side * (lerp(z0, z1, t ** 1.3) - curve * u * u + wave * math.cos(u * math.pi * folds) * t)))
+    g = [[at(i / n * 2 - 1, j / rows) for j in range(rows + 1)] for i in range(n + 1)]
+    if side < 0:
+        g = g[::-1]
+    out, lining = k.shell(g, .014)
+    put(pen, out, paint)
+    put(pen, lining, lining_c, kind="")
+    if two:
+        bm, look = checks(lambda u, v: at(u * 2 - 1, v) + Vector((0, 0, .013 * side)), 2, 2, two[0], two[1], .004, sub=5)
+        put(pen, bm, look, flat=True)
+    line = [at(-1, j / rows) for j in range(rows + 1)] + [at(i / n * 2 - 1, 1) for i in range(1, n)] + [at(1, j / rows) for j in range(rows, -1, -1)]
+    put(pen, vm.tube(line, .013, 5), trim, kind="+metal+ink")
+    if fringe:
+        for i in range(9):
+            silk.tassel(pen, at(lerp(-.92, .92, i / 8), 1) + Vector((0, -.006, 0)), .060, .012, "FFE9A8", trim + "m", 5)
+    return at
+
+
 def legs_rule(b, upper, lo=-.05, hi=-.45, most=.72, knee=-.49, foot=-.90, wide=.10):
     """Cloth below the waist (hips coordinates): the farther down, the more it
     goes with the legs."""

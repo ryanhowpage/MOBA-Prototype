@@ -11,8 +11,8 @@ var _bells: Array[Node3D] = []  ## The front half of each horn, from its middle 
 var _wing_l: Node3D  ## Form 3: the left golden wing. Opens on rotation.y and rotation.z.
 var _wing_r: Node3D  ## The right one.
 var _sound: Array[Node3D] = []  ## Form 3: the rings of sound behind the head, small to big. They pulse on scale and turn on rotation.z.
-var _robe_f: Node3D  ## The cloth that hangs in front, from the belt: tie ends, tabard, robe.
-var _robe_b: Node3D  ## The cloth down the back, from the shoulders.
+var _robe_f: Node3D  ## Form 2 and 3: the tabard or robe in front, from the belt. Swings on rotation.x.
+var _robe_b: Node3D  ## Form 2 and 3: the cape down the back, from the shoulders. Trails on rotation.x (plus is up and back).
 
 
 func _build() -> void:

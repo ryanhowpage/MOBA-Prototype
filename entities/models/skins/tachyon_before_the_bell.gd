@@ -3,12 +3,12 @@ extends "res://entities/models/tachyon.gd"
 ## runs ahead of her, a figure made of finish lines.
 ## The pivots hold parts of the skin's mesh (tools/voyager_meshes/skins). The
 ## tails of the coat are on Tachyon's own _coat, the stopwatch hand on _dial,
-## the whistle on _fob.
+## the whistle on _fob. The coat tails are empty in form 3.
 
-var _flag: Node3D  ## The checkered flag on its pole, held on her back. Leans on rotation.z.
-var _flag_cloth: Node3D  ## The cloth, at the pole. Waves on rotation.y.
-var _ahead: Node3D  ## Form 2 and 3: the ghost of the next second, one step in front of her. It is see-through.
-var _tape_l: Array[Node3D] = []  ## The left ribbon of finish tape, three joints from her waist down, each a child of the one before. Plus on rotation.x trails up and back.
+var _flag: Node3D  ## Form 1: the checkered flag on its pole, held on her back. Leans on rotation.z.
+var _flag_cloth: Node3D  ## Form 1: the cloth, at the top of the pole. Waves on rotation.y.
+var _ahead: Node3D  ## Form 2: the ghost of the next second, one step in front of her. It is see-through.
+var _tape_l: Array[Node3D] = []  ## Form 2 and 3: the left ribbon of finish tape, three joints from her waist down, each a child of the one before. Plus on rotation.x trails up and back.
 var _tape_r: Array[Node3D] = []  ## The right one.
 var _trail_l: Node3D  ## Form 3: the light trails behind the left shoulder. They stream on rotation.x (plus is up and back).
 var _trail_r: Node3D  ## The right ones.

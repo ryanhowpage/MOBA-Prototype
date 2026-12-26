@@ -4,14 +4,14 @@ extends "res://entities/models/chorus.gd"
 ## The pivots hold parts of the skin's mesh (tools/voyager_meshes/skins). The
 ## three clusters round the light at the top are Chorus's own _petals.
 
-var _wing_l: Node3D  ## Form 2 and 3: the left stained glass wing, hinged at the case. Opens on rotation.y.
+var _wing_l: Node3D  ## Form 2: the left stained glass wing. Form 3: the aisle windows behind the left tower. Hinged at the case, empty in form 1. Opens on rotation.y.
 var _wing_r: Node3D  ## The right one.
-var _rose: Node3D  ## The round window over the heart. Turns on rotation.z.
+var _rose: Node3D  ## Form 2 and 3: the round window over the heart (empty in form 1). Turns on rotation.z.
 var _pipes: Array[Node3D] = []  ## Five groups of pipes, the biggest (lowest note) in the middle first, then left, right, far left, far right. They hop on position.y and can sink 0.3.
-var _bellows: Node3D  ## The bellows under the case. They breathe on scale.y (from the top down).
+var _bellows: Node3D  ## The bellows under the case (form 3: the rock under the church). They breathe on scale.y (from the top down).
 var _door_l: Node3D  ## Form 3: the left leaf of the door. Opens on rotation.y (minus is out).
 var _door_r: Node3D  ## The right leaf (plus is out).
-var _pedals: Array[Node3D] = []  ## The foot pedals, left to right. They press on rotation.x.
+var _pedals: Array[Node3D] = []  ## Form 1 and 2: the foot pedals, left to right. They press on rotation.x.
 
 
 func _build() -> void:
