@@ -68,7 +68,7 @@ func _run() -> void:
 	for b in menu._main_box.find_children("*", "Button", true, false):
 		if not b.text.is_empty():
 			top_labels.append(b.text)
-	_check(top_labels == PackedStringArray(["Play", "Collection", "Shop", "Patch Notes", "Settings", "Feedback", "Quit"]), "main menu has seven labeled actions in order")
+	_check(top_labels == PackedStringArray(["Play", "Collection", "Patch Notes", "Settings", "Feedback", "Quit"]), "main menu has six labeled actions in order")
 	menu._play_button.pressed.emit()
 	var tutorial_label := "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"
 	_check(menu._play_box.get_children().filter(func(b): return b.visible).map(func(b): return b.text) == ["Play Vs Bots", "Online", "Practice Range", tutorial_label, "Back"], "Play offers bot matches, online play, practice, the tutorial and Back while ranked is off")
