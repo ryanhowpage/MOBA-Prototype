@@ -69,6 +69,9 @@ def fixation_hit(r, k):
 
 @voiced(ID, "fall", "land", (1,), 1, 1.8)
 def fall(r, k):
-    # Page after page goes out; she is down at 1.0 s and the last note is one voice.
-    pages = mix(*[at(page(r, 0.2) * (0.6 - 0.1 * i), 0.1 + 0.2 * i) for i in range(4)])
-    return room(r, mix(pages, at(mix(thud(0.4, 130, 46, 0.1) * 1.3, strike(r, "plate", 200, 0.4, 0.7, 0.4), strike(r, "steel", 520, 0.5, 0.7, 0.4) * 0.5), 1.0), at(choir(r, 0.75, [220.0], "oo", [(0, 0), (0.15, 1), (0.75, 0)], 1) * 0.5, 1.02)), "cave", 0.16)
+    # One knee at 0.5 s; plate strains as she tries to stand (0.86 s) and gives by 1.22 s; her head sinks on the last voice.
+    pages = mix(*[at(page(r, 0.2) * (0.5 - 0.1 * i), 0.15 + 0.36 * i) for i in range(4)])
+    knee = mix(thud(0.35, 135, 48, 0.09) * 1.1, strike(r, "plate", 210, 0.35, 0.7, 0.4), strike(r, "steel", 520, 0.4, 0.7, 0.4) * 0.5)
+    rise = mix(at(strike(r, "plate", 330, 0.2, 0.5, 0.3) * 0.45, 0.68), at(strike(r, "plate", 390, 0.2, 0.5, 0.3) * 0.5, 0.84))
+    down = mix(thud(0.4, 130, 46, 0.1) * 1.3, strike(r, "plate", 190, 0.4, 0.7, 0.4) * 0.9)
+    return room(r, mix(pages, at(knee, 0.48), rise, at(down, 1.18), at(choir(r, 0.75, [220.0], "oo", [(0, 0), (0.15, 1), (0.75, 0)], 1) * 0.5, 1.1)), "cave", 0.16)

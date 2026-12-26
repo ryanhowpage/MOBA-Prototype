@@ -24,8 +24,16 @@ static func build(id: String, r: Node3D, m: ChampionModel) -> void:
 			var at := SkinProps._pivot(r, "card", Vector3(0.06, 0.012, 0.13))
 			at.rotation = Vector3(-PI / 2.0, 0, 0.35)
 			_ace(at, m, paint, 2, Vector3.ZERO)
-			for mesh: Array in [[Shapes.hat(), paint], [Shapes.hat_band(), m.mat_team]]:
-				SkinProps._part(r, mesh[0], mesh[1], Vector3(-0.02, 0.03, -0.06), Vector3(7, 20, -4), Vector3.ONE * 0.45)
+			var lie := func(mesh: Mesh, mat: Material) -> MeshInstance3D:
+				return SkinProps._part(r, mesh, mat, Vector3(-0.02, 0.03, -0.06), Vector3(7, 20, -4), Vector3.ONE * 0.45)
+			lie.call(Shapes.hat_band(), m.mat_team)
+			# Gray felt that shows on the deck, and white like the one she wears in form 3.
+			var gray: MeshInstance3D = lie.call(Shapes.hat(), paint)
+			var white: MeshInstance3D = lie.call(Shapes.hat("FBF4E2"), paint)
+			white.visible = false
+			r.visibility_changed.connect(func() -> void:
+				white.visible = m.form == 3
+				gray.visible = not white.visible)
 
 
 static func _ace(at: Node3D, m: ChampionModel, paint: Material, kind: int, pos: Vector3) -> void:

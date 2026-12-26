@@ -4,6 +4,8 @@ extends "res://visuals/fx_kits/drone_druid.gd"
 ## Bramble, harvest gold for the Hornet, moon silver for the Carapace. The
 ## pack grows with the form. Every reach, width and time is his own.
 
+## Seconds into a death when its last effects start: the body stays until 1.75.
+const LAST := 1.55
 const Shapes := preload("res://visuals/fx_kits/skins/oaths_crowds.gd")
 ## [shade, body, rim] of each brood's wolves.
 const PACKS := [["2C7F92", "9FE9E2", "F2FFFB"], ["8A5E1A", "FFDD94", "FFF9E6"], ["565E6E", "DCE3EC", "FFFFFF"]]
@@ -131,28 +133,29 @@ func landed(root: Node3D, _rec: Dictionary, u) -> void:
 ## The hunt rides past, and he leaves with it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_grown(rec)
-	var n := 2 + 2 * _form
-	Shapes.hunt(root, n, 1.3, func(i: int, t: float) -> Vector4:
-		var row := i / 2
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var x := -3.4 * sc - 0.75 * row + 7.5 * t * sc
-		return Vector4(x, 0.05 + 0.08 * absf(sin(t * 8.0 + i)), (0.45 + 0.12 * row) * side * sc, 0.8 * sc))
+	# He leapt after his two wolves: the rest of the pack circles up behind them.
+	var n := 1 + 2 * _form
+	Shapes.hunt(root, n, 1.2, func(i: int, t: float) -> Vector4:
+		var a := TAU * i / n + 4.2 * t
+		var far := (0.75 + 1.1 * t) * sc
+		return Vector4(sin(a) * far, (0.1 + 2.0 * t * t) * sc, cos(a) * far, 0.62 * sc))
 	PuffFx.burst(root, MIST[0], MIST[1], PuffFx.ring(8, 0.4 * sc, 0.8 * sc, 1.8, 0.5), 0.8, 0.35)
-	Shapes.leaves(root, Vector3(0, 0.9, 0) * sc, 10 * _form, 1.4, 2.0, 0.26, 1.4, Vector3(3.4, 0.4, 0) * sc)
+	Shapes.leaves(root, Vector3(0, 0.9, 0) * sc, 8 * _form, 1.4, 2.6, 0.26, 1.4)
 	return true
 
 
 ## The wolves come and sit down round the mask, and fade with it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_grown(rec)
-	var n := 2 + _form
-	var life := VoyagerMoments.BODY_GONE + 0.9
-	Shapes.hunt(root, n, life, func(i: int, t: float) -> Vector4:
-		var a := TAU * i / n + 0.5
-		var u := 1.0 - pow(1.0 - clampf(t / 0.9, 0.0, 1.0), 2.0)
-		# In from outside, then only a last slow step so that they keep facing him.
-		var far := lerpf(4.2, 1.45, u) - 0.05 * maxf(t - 0.9, 0.0)
-		return Vector4(sin(a) * far * sc, 0.0, cos(a) * far * sc, 0.72 * sc))
-	Shapes.leaves(root, Vector3(0, 1.0, 0) * sc, 6 * _form, 1.3, 1.2, 0.24, 1.7)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void: _hoop(root, 0, 1.3 * sc, 0.18, 0.7))
+	# His own two wolves run in and sit by him, so no others come while he lies
+	# there: leaves as the mask lands, and the pack runs on when he is gone.
+	MomentKit.later(root, 0.5, func() -> void: Shapes.leaves(root, Vector3(0, 0.9, 0) * sc, 4 * _form, 1.3, 1.2, 0.24, 1.4))
+	MomentKit.later(root, LAST, func() -> void: _hoop(root, 0, 1.3 * sc, 0.18, 0.7))
+	MomentKit.later(root, 1.74, func() -> void:
+		var n := 1 + _form
+		Shapes.hunt(root, n, 1.0, func(i: int, t: float) -> Vector4:
+			var a := TAU * i / n + 0.6 + 0.9 * t
+			var far := (0.7 + 3.2 * t * t + 0.6 * t) * sc
+			return Vector4(sin(a) * far, 0.05, cos(a) * far, 0.62 * sc))
+		PuffFx.burst(root, MIST[0], MIST[1], PuffFx.ring(7, 0.4 * sc, 0.7 * sc, 1.4, 0.4), 0.8, 0.3))
 	return true

@@ -60,5 +60,6 @@ def tending(r, k):
 
 @voiced(ID, "fall", "land", (1,), 1, 1.9)
 def fall(r, k):
-    # He kneels at 0.6 s and is down at 1.27 s; the mask knocks on the deck, and one wolf howls for him.
-    return room(r, mix(rustle(r, 0.7) * 0.6, at(thud(0.2, 150, 60, 0.05), 0.6), at(mix(thud(0.35, 130, 46, 0.09) * 1.2, rustle(r, 0.35) * 0.9), 1.25), at(strike(r, "wood", 520, 0.2, 0.8, 1.2) * 0.7, 1.32), at(paws(r, 0.5, 2) * 0.35, 0.7), at(howl(r, 0.95, 390) * 0.7, 0.9)), "cave", 0.2)
+    # He kneels at 0.55 s, the mask knocks on the deck at 0.99 s and he bows over it by 1.06 s; two wolves run in (0.54 to 1.3 s), sit, and one howls.
+    return room(r, mix(rustle(r, 0.6) * 0.6, at(thud(0.25, 145, 56, 0.07) * 0.9, 0.52), at(paws(r, 0.75, 2) * 0.45, 0.54), at(strike(r, "wood", 520, 0.2, 0.8, 1.2) * 0.75, 0.98),
+        at(mix(thud(0.35, 130, 46, 0.09) * 1.2, rustle(r, 0.35) * 0.9), 1.03), at(howl(r, 0.85, 390) * 0.7, 1.24)), "cave", 0.2)

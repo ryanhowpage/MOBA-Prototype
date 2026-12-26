@@ -3,6 +3,8 @@ extends "res://visuals/fx_kits/strafe.gd"
 ## muzzle lines. Form 1 has two guns and an ace, form 2 shuffles, and form 3
 ## fires the whole wheel. Every reach, width and time is Strafe's own.
 
+## Seconds into a death when its last effects start: the body stays until 1.75.
+const LAST := 1.55
 const Shapes := preload("res://visuals/fx_kits/skins/oaths_crowds.gd")
 ## Halo, body and heart of her fire: lamp gold.
 const LAMP := ["B0740E", "FFCB5E", "FFF6D6"]
@@ -175,23 +177,23 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_grown(rec)
 	_steam(root, PuffFx.ring(11, 0.4 * sc, 0.95 * sc, 1.6, 1.4), 1.1, 0.6)
-	Shapes.deal(root, Vector3(0, 1.0, 0) * sc, 5 * _form, 2.0, 3.0, 0.38, 1.4)
 	_brass(root, 4 * _form, Vector3(0, 1.0, 0) * sc, 4.0)
 	_hoop(root, 1.2 * sc, 0.25, 0.18, 0.5)
-	for i in 5:
-		PropFx.play(root, Shapes.card([2, 1, 3, 0, 2][i]), 1, 1.8, 3.0, func(_n: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.UP, -0.22 * (i - 2)) * Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3.ONE * 0.55 * sc * PropFx.pop(t, 1.8, 0.1, 0.3)), Vector3(0.34 * (i - 2), 0.06 + 0.012 * i, 0.55 + 0.05 * absf(i - 2)) * sc), {"glow": 0.8})
+	# Her five cards closed to one, and that one goes on up. The loose ones are the rest of the deck.
+	Shapes.deal(root, Vector3(0, 1.0, 0) * sc, 3 * _form, 2.0, 3.0, 0.38, 1.4)
+	PropFx.play(root, Shapes.card(2), 1, 0.9, 8.0, func(_n: int, t: float) -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, 14.0 * t) * Basis.from_scale(Vector3.ONE * 0.46 * sc * PropFx.pop(t, 0.9, 0.04, 0.3)), Vector3(0, 2.3 + 1.2 * t + 3.0 * t * t, 0) * sc), {"glow": 0.9})
 	return true
 
 
 ## The deck goes up out of her coat. One card stays, an ace, and the hat is on it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_grown(rec)
-	Shapes.deal(root, Vector3(0, 1.0, 0) * sc, 6 + 4 * _form, 1.8, 2.6, 0.38, 1.5)
+	# Brass flies as she spins, the deck goes as she grabs at the hat. The ace
+	# and the hat on it are the model's own.
 	_brass(root, 4 * _form, Vector3(0, 0.9, 0) * sc, 4.0)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 0.25, func() -> void: Shapes.deal(root, Vector3(0, 1.0, 0) * sc, 3 + 3 * _form, 1.8, 2.6, 0.34, 1.35))
+	MomentKit.later(root, LAST, func() -> void:
 		_steam(root, PuffFx.ring(9, 0.35 * sc, 0.8 * sc, 1.4, 0.9), 0.9, 0.5)
-		_hoop(root, 1.0 * sc, 0.15, 0.16, 0.5)
-		PropFx.play(root, Shapes.card(2), 1, 1.2, 3.0, func(_n: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.UP, 0.2) * Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3.ONE * 0.95 * sc * PropFx.pop(t, 1.2, 0.12, 0.3)), Vector3(0, 0.07, 0.25) * sc), {"glow": 0.9}))
+		_hoop(root, 1.0 * sc, 0.15, 0.16, 0.5))
 	return true
