@@ -2168,7 +2168,8 @@ static func shell_burst(ev: Dictionary) -> void:
 	var root := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.9)
 	if root == null:
 		return
-	MONOLITH.shell_burst(u, root, sc, 3.0)
+	FxKit.script_for(rec).shell_burst(u, root, sc, 3.0)
+	SkinKit.painting = null
 	burst(root, Vector3(0, 1.0 * sc, 0), rec, sc)
 
 
@@ -2296,7 +2297,8 @@ static func grav_well(pos: Vector3, team: int, ability, radius: float, duration 
 		var p := particles(w, s)
 		p.tangential_accel_min = -6.0 if accent else -4.0
 		p.tangential_accel_max = -6.0 if accent else -4.0
-	MONOLITH.well(w, radius, w.duration)
+	FxKit.script_for(rec).well(w, radius, w.duration)
+	SkinKit.painting = null
 	return w
 
 

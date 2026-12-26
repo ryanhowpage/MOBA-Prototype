@@ -4,7 +4,13 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FFA83A"
-	tones = ["FF9A2A", "FFD88A"]
+	colors = {
+		"Q": ["FFB43A", "FFF0C8"],
+		"W": ["FFC85A", "FFF6DC"],
+		"E": ["FFA636", "FFE6A8"],
+		"R": ["FFBC48", "FFF0C8"],
+		"passive": ["F2C060", "FFF6DC"],
+	}
 	moments = ["pulse", "fold", "shatter"]
 	stuff = ["fire", "plate"]
 	# One full ladle, and sparks out of the windows of the great bell.
