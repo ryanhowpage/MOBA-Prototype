@@ -120,11 +120,17 @@ func _vow(knee: float, bow: float, nod: float, lift: float, w: float) -> void:
 	var palm := chest * arm_r.transform * hand_r.transform
 	_sword.position = _sword.position.lerp(palm.affine_inverse() * grip, w)
 	_shield.scale = _shield.scale.lerp(Vector3.ONE * 0.001, w)
-	_cape.rotation.x = lerpf(_cape.rotation.x, 0.23 + 0.62 * knee, w)
+	# Keep the cloth hanging behind the legs as the shoulders pitch forward.
+	var drape := 0.41 if form == 3 else 0.36
+	_cape.rotation.x = lerpf(_cape.rotation.x, drape + 0.10 * sin(PI * knee) - torso.rotation.x, w)
+	# The shorter knight's train unfolds as the knee touches down.
+	if form == 2:
+		_cape.scale.y = 1.0 + 0.135 * knee * w
 	_tabard.rotation.x = lerpf(_tabard.rotation.x, -1.18 * knee, w)
 
 
 func _recall_pose(w: float) -> void:
+	_cape.scale.y = 1.0
 	if not props.has("wings"):
 		return
 	var wings: Node3D = props["wings"]
