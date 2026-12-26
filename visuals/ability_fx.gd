@@ -477,7 +477,7 @@ static func impact(ev: Dictionary) -> void:
 		summit_snow_crust(u, rec, ev.dur)
 	if ev.get("st", "") == "bivouac:Q":
 		# Burst Seal: the foam sets on the slowed enemy's feet.
-		BivouacFx.foam_crust(u, float(ev.get("dur", BivouacFx.Q_SLOW)))
+		BivouacFx.foam_crust(u, float(ev.get("dur", BivouacFx.Q_SLOW)), rec)
 	if ev.get("st", "") == "monolith:E" and ev.get("ak", "") == "hook" and u.get("is_champion") == true:
 		# Gravity Hook caught a Voyager: the pull and Monolith's lunge.
 		gravity_hook_pull(ev.get("src"), u)
