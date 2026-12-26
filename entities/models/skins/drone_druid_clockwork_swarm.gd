@@ -156,45 +156,23 @@ func _recall_pose(w: float) -> void:
 
 
 func _death_extra(d: float) -> void:
-	transform = Transform3D.IDENTITY
+	position = Vector3.ZERO
+	rotation = Vector3.ZERO
 	var stop := ease01(d / 0.48)
 	var bend := (ease01((d - 0.23) / 0.12) + ease01((d - 0.46) / 0.15) + ease01((d - 0.72) / 0.21)) / 3.0
 	var teeth := _ticks(6.0 * (1.0 - pow(1.0 - d, 3.0)))
-	# The first missed tick unlocks the knees. The last weight goes onto
-	# the shaft after the robe has already pooled on the ground.
-	var knees := ease01((d - 0.30) / 0.35)
-	var slump := ease01((d - 0.57) / 0.31)
-	var drop := 0.81 * knees + 0.19 * slump
-	var hem := 1.0 - 0.61 * drop
-	hips.position = Vector3(0, hip_height * hem + 0.018, -0.12 * drop)
+	hips.position = Vector3(0, hip_height - 0.055 * bend, 0)
 	hips.rotation = Vector3.ZERO
-	hips.scale = Vector3(1, hem, 1)
-	leg_l.scale = Vector3.ONE * (1.0 - 0.17 * drop)
-	leg_r.scale = leg_l.scale
-	leg_l.rotation = Vector3(-0.4 - 0.15 * drop, 0, 0.14 * knees)
-	leg_r.rotation = Vector3(0.4 + 0.15 * drop, 0, -0.14 * knees)
-	# Cancel the skirt compression above the belt.
-	torso.basis = Basis.from_euler(Vector3(0.21 + 0.38 * bend + 0.44 * slump, -0.29 * bend, 0.05 * bend)).scaled(Vector3(1, 1.0 / hem, 1))
-	head.rotation = Vector3(0.11 + 0.26 * bend, 0.41 * (1.0 - bend), 0)
-	arm_l.rotation = Vector3(-0.52 - 1.22 * stop + 0.58 * slump, 0.13, 0.42)
+	leg_l.rotation = Vector3(-0.4 + 0.14 * stop, 0, 0)
+	leg_r.rotation = Vector3(0.4 - 0.14 * stop, 0, 0)
+	torso.rotation = Vector3(0.21 + 0.55 * bend, -0.24 * bend, 0.07 * bend)
+	head.rotation = Vector3(0.11 + 0.48 * bend, 0.41 * (1.0 - bend), 0)
+	arm_l.rotation = Vector3(-0.52 - 1.42 * stop, 0.13, 0.42)
 	arm_r.rotation = Vector3(-0.49 - 0.43 * bend, 0.15 * bend, -0.15 * (1.0 - bend))
 	if sculpted != null:
 		sculpted.stiff[arm_l] = 1.0
 		sculpted.stiff[arm_r] = 1.0
-	var chest := hips.transform * torso.transform
-	var brow := chest * head.transform * Vector3(0, 0.1, 0.2)
-	var axis := Vector3(0.79 * drop, 1.0 - 0.49 * drop, 0.16 * drop).normalized()
-	var tip := _grip() * Vector3(0, -0.02, 0.04)
-	tip.y = 0.035
-	var foot := tip.lerp(brow - axis * ((brow.y - tip.y) / axis.y), drop)
-	# Keep the ferrule down and slide the palm along the same straight line.
-	var shoulder := chest * arm_r.position
-	var along := (shoulder - foot).dot(axis)
-	var across := (shoulder - foot).cross(axis).length_squared()
-	var hold := foot + axis * maxf(0.12, along - sqrt(maxf(0.0, 0.62 * 0.62 - across)))
-	var span := chest.affine_inverse() * hold - arm_r.position
-	arm_r.basis = Basis(Quaternion(Vector3.DOWN, span.normalized())).scaled(Vector3.ONE * span.length() / hand_r.position.length())
-	_staff.transform = _grip().affine_inverse() * Transform3D(Basis(Quaternion(Vector3.UP, axis)), foot + 0.6 * axis)
+	_plant_staff(1.0, 0.0, 0.0)
 	_key.rotation.z = teeth * 0.64
 	_works(-0.32 * teeth)
 	_mantle.rotation.y = 0.19 * teeth
@@ -202,26 +180,22 @@ func _death_extra(d: float) -> void:
 	_lantern.rotation = Vector3.ZERO
 	_robe.rotation = Vector3.ZERO
 	_hood_tail.rotation = Vector3(-0.24 * bend, 0, 0)
-	_panel_f.rotation = Vector3(-0.26 * drop, 0, 0)
-	_panel_b.rotation = Vector3(0.24 * drop, 0, 0)
+	_panel_f.rotation = Vector3.ZERO
+	_panel_b.rotation = Vector3.ZERO
 	_charms.rotation = Vector3(-0.54 * bend, 0, 0)
 	_sleeve_l.rotation = Vector3(0.38 * stop, 0, 0)
 	_sleeve_r.rotation = Vector3(0.13, 0, 0)
 	_drone_ring.transform = Transform3D.IDENTITY
-	var palm := chest * arm_l.transform * hand_l.transform
+	var palm := hips.transform * torso.transform * arm_l.transform * hand_l.transform
 	for i in _drones.size():
 		var a := TAU * i / DRONES + 0.27 * teeth
-		var at := Vector3(0.61 * cos(a), 1.65 - 1.49 * bend, 0.61 * sin(a))
+		var at := Vector3(0.61 * cos(a), 1.65 - 0.91 * bend, 0.61 * sin(a))
 		if i == 0:
-			at = at.lerp(palm.origin + Vector3(0, 0.13, 0), ease01((d - 0.44) / 0.48))
+			at = at.lerp(palm.origin + Vector3(0, 0.13, 0), stop)
 		_drones[i].position = at
 		_drones[i].rotation = Vector3(0, -a, 0)
 
 
-
 func on_revive() -> void:
-	leg_l.scale = Vector3.ONE
-	leg_r.scale = Vector3.ONE
-	torso.basis = Basis.IDENTITY
 	super()
 	_recall_pose(0.0)

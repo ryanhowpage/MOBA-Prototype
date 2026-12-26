@@ -103,3 +103,10 @@ def fall(r):
     stiff = mix(grind(r, 1.2, [(0, 0.15), (0.6, 0.8), (0.9, 0.7), (1.2, 0)], 140, 900) * 0.7, scatter(r, 0.75, [(0, 20), (0.75, 70)], lambda q: tick(q, q.uniform(700, 1900), 0.05)) * 0.4)
     out = mix(*[at(bp(white(r, 0.12), 900, 4200) * decay(0.12, 0.03, 0.004), t) for t in (0.3, 0.48, 0.66, 0.84, 1.02, 1.45)]) * 0.4
     return cut(room(r, mix(stiff, at(mix(slab(r, 1.2) * 0.9, iron(r, 190, 0.6, 0.45) * 1.0, at(stones_fall(r, 0.5, None, 400), 0.03) * 0.5), 0.81), out), "cave", 0.18), 1.7, 0.4)
+
+
+@sound("skins/vigil_grave_guard_death")
+def relieved(r):
+    # The bell, once, and a breath let out inside a helmet.
+    breath = bp(pink(r, 0.9), 350, 1500) * line(0.9, (0, 0), (0.12, 1), (0.9, 0)) * slow(r, 0.9, 10, 0.7, 1.0)
+    return cut(room(r, mix(bell_far(r, TOLL * 0.75, 1.5), breath * 1.5, groan(r, 0.6, glide(0.6, 80, 50), 0.4, None, (300, 720, 1500)) * 0.3), "cave", 0.26), 1.4, 0.35)

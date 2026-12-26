@@ -70,6 +70,13 @@ def core_hit(r):
     return cut(room(r, mix(slab(r, 1.15, 0.4), drill(r, 0.25, 30, 1.0) * 0.6, rattle(r, 0.35, 70, 800) * 0.7), "deck"), 0.5, 0.12)
 
 
+@sound(NAME + "death")
+def far_roar(r):
+    # The roar again, further down.
+    d = 0.95
+    return cut(room(r, mix(roar(r, d, 52, None, 0.55), creak(r, 0.7, 90, 40) * 0.5), "hangar", 0.2), 1.2, 0.3)
+
+
 @sound(NAME + "fall", "land")
 def pile(r):
     # A creak, and the lot comes down at 0.82 s; the skull lands on top at 1.02 s, and the label beside it at 1.41 s.

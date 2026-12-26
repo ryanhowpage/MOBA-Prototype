@@ -92,3 +92,11 @@ def fall(r):
     drift = mix(*[at(slab(r, r.uniform(500, 1100), 0.15), 1.32 + 0.11 * i * (1 + 0.06 * i)) * 0.42 * 0.84 ** i for i in range(7)])
     down = mix(thump(0.45, 125, 44, 0.12) * 1.4, strike(r, "stone", 175, 0.6, 0.7, 1.8) * 1.0, stones_fall(r, 0.4, None, 420) * 0.6)
     return cut(room(r, mix(at(rock_crack(r, 1.2, 0.5), 0.14) * 0.5, at(thump(0.25, 150, 60, 0.06), 0.72) * 0.6, deep(r, 1.2, HUM * 2, [(0, 0.8), (1.2, 0)]) * 0.5, at(down, 1.06) * 1.5, at(slab(r, 230, 0.4), 1.18) * 0.7, drift), "cave", 0.18), 1.75, 0.4)
+
+
+@sound("skins/kessler_shattered_moon_death")
+def goes_dark(r):
+    # The hum that was always there stops being there.
+    d = 1.3
+    hum = tone(glide(d, 196, 61)) + tone(glide(d, 294, 92)) * 0.6 + tone(glide(d, 588, 184)) * 0.3
+    return cut(room(r, mix(hum * line(d, (0, 0), (0.04, 1), (0.6, 0.6), (d, 0)) * 0.8, light(r, 1.0, 1174.7, [(0, 1), (1.0, 0)]) * 0.7, bp(pink(r, d), 260, 1100) * bell(d, 0.2, 0.9) * 0.4), "cave", 0.28), 1.4, 0.35)

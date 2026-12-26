@@ -95,3 +95,11 @@ def fall(r):
     # The deck tilts and groans, he slides, and is down on his back at 1.2 s; the parrot lands on him at 1.47 s.
     slide = bp(pink(r, 0.5), 250, 1600) * bell(0.5, 0.7, 1.0) * 1.2
     return room(r, mix(timber(r, 1.18, 64, 26) * 1.0, at(slide, 0.7), at(barrel(r, 1.0), 0.92) * 0.7, at(mix(thump(0.35, 118, 48, 0.09), cloth(r, 0.3, 1.3), splash(r, 0.6, 1.1) * 0.7) * 1.2, 1.19), at(pour(r, 0.7, [(0, 0.6), (0.7, 0)], 480), 1.23) * 0.4, at(cloth(r, 0.16, 1.6), 1.47) * 0.6), "deck", 0.18)
+
+
+@sound("skins/capcom_captains_table_death")
+def ends(r):
+    # One slow bell going under, and the parrot, who isn't.
+    toll = under(bell_(r, BELL / 2, 1.5), 1000)
+    bird = mix(squawk(r, 700, 0.2, 1.15), at(squawk(r, 820, 0.34, 1.5), 0.24))
+    return room(r, mix(toll * 1.0, bubbles(r, 0.9, [(0, 24), (0.9, 5)], 420) * 0.7, at(bird, 1.15) * 0.8), "deck", 0.2)

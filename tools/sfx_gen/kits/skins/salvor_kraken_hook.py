@@ -100,3 +100,10 @@ def fall(r):
     # He lands on his back at 1.12 s, the hook just before; his last arm drops at 1.47 s.
     down = mix(thump(0.42, 118, 42, 0.12), smack(r, 0.06, 250, 2400, 0.015) * 0.7, splash(r, 0.6, 1.1) * 0.7)
     return cut(room(r, mix(slither(r, 1.1, [(0, 0.3), (0.7, 1), (1.1, 0.3)]) * 0.7, beast(r, 1.0, 66, 36) * 0.5, at(brass(r, 235), 0.96) * 0.8, at(chain(r, 0.6, [(0, 40), (0.6, 5)], 1500, 1.3, [(0, 1), (0.6, 0.2)]), 1.0) * 0.4, at(down, 1.12) * 1.1, at(smack(r, 0.08, 200, 1500, 0.02), 1.47) * 0.45), "deck"), 1.85, 0.3)
+
+
+@sound("skins/salvor_kraken_hook_death")
+def ends(r):
+    # One arm at a time lets go. What is below sighs and sinks.
+    lets = mix(*[at(mix(sucker(r, 620 - 60 * i), sucker(r, 420 - 30 * i) * 0.7, thump(0.12, 150, 80, 0.03) * 0.5), 0.12 + 0.24 * i) * (1.0 - 0.08 * i) for i in range(6)])
+    return cut(room(r, mix(lets * 0.9, at(beast(r, 1.5, 52, 24, [(0, 0), (0.4, 1), (1.5, 0)]), 0.3) * 0.8, bubbles(r, 1.6, [(0, 14), (1.6, 6)], 340) * 0.6), "deck", 0.22), 1.7, 0.35)

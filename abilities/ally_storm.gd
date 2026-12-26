@@ -29,8 +29,6 @@ var push_every := 0.0
 var damage := 0.0
 var fx_style := ""
 var visual_only := false
-## Set by a skin's effects that draw the gusts too (FxKit.dress).
-var own_gusts := false
 var _time := 0.0
 var _next_tick := 0.0
 var _next_push := 0.0
@@ -144,7 +142,7 @@ func _animate() -> void:
 	if push_every <= 0.0 or _time < _next_gust:
 		return
 	_next_gust += push_every
-	if visible and _time < duration - 0.1 and not own_gusts:
+	if visible and _time < duration - 0.1:
 		_gust()
 
 

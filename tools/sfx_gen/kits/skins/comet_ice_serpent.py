@@ -93,3 +93,11 @@ def fall(r):
     land = mix(slab(r, 230, 1.5), boom(r, 0.7, 115, 42, 0.17) * 0.9, ice_crack(r, 0.2, 700, 1.5, 14), snow_fall(r, 0.8, 1.0) * 0.6)
     rings = mix(*[at(slab(r, 480 * r.uniform(0.8, 1.3), 0.6), 1.27 + 0.07 * i) * (0.5 - 0.08 * i) for i in range(4)])
     return room(r, mix(coil(r, 0.5, 500, 1300) * 0.5, freeze, at(hang, 0.72), at(land, 1.17), rings), "cave", 0.2)
+
+
+@sound("skins/comet_ice_serpent_death", "land")
+@lasts(1.70)
+def death(r):
+    # The call once more, going down and not coming back up.
+    d = 1.7
+    return room(r, mix(call(r, d, 330, 294, 82, [(0, 0), (0.15, 1), (0.9, 0.6), (d, 0)]), creak(r, 1.0, 90, 40) * 0.4), "cave", 0.3)

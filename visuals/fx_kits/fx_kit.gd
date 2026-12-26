@@ -186,13 +186,6 @@ func landed(_root: Node3D, _rec: Dictionary, _u) -> void:
 	pass
 
 
-## The same for an attack that no hand threw (a gun, a blade), in a skin's own
-## effects only: `root` is on the target's chest. True when this is the whole
-## picture, so the plain burst stays away.
-func shot_landed(_root: Node3D, _rec: Dictionary, _u) -> bool:
-	return false
-
-
 ## A basic attack swung in reach: `pivot` is at the height of the blow, +Z
 ## toward the target `gap` meters away. True when the kit draws all of it.
 func swung(_pivot: Node3D, _rec: Dictionary, _gap: float) -> bool:

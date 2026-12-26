@@ -49,9 +49,6 @@ def build(b, form):
         cracks(s)
     if form == 3:
         hole(s)
-        # Team light on both sleeves: the glow round his head outshines his belt.
-        for name in ("arm_l", "arm_r"):
-            s.band(name, (0, -.150, 0), .125, thick=.020)
 
 
 def bounds(p):

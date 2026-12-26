@@ -99,3 +99,11 @@ def fall(r):
     down = mix(wool(r, 0.7, 1.5) * 1.5, snow(r, 0.7, None, 280, 850) * 1.2, boom(r, 0.5, 110, 44, 0.12) * 0.6)
     roll = mix(*[at(strike(r, "iron", 560 * r.uniform(0.96, 1.04), 0.2, 0.6, 0.4), 1.14 + 0.36 * (1 - 0.72 ** i)) * 0.75 ** i for i in range(6)]) * 0.45
     return cut(room(r, mix(at(flags(r, 0.7), 0.1) * 0.6, jingle, at(whoosh(r, 0.5, 130, 520, 0.85), 0.52) * 0.5, at(down, 1.02), at(wool(r, 0.2) * 0.5, 1.2), roll), "deck"), 1.55, 0.33)
+
+
+@sound("skins/bivouac_mountain_yak_death")
+def asleep(r):
+    # Not a cry: a yawn as long as the horn, and a snore.
+    yawn = horn(r, 0.95, 116.5, [(0, 0), (0.12, 1), (0.6, 0.6), (0.95, 0)], 0.62)
+    snore = groan(r, 0.5, glide(0.5, 34, 26), 0.9, [(0, 0), (0.2, 1), (0.5, 0)], (150, 380, 820))
+    return cut(room(r, mix(yawn, bp(pink(r, 0.9), 300, 1300) * bell(0.9, 0.3, 0.8) * 0.5, at(snore, 1.0) * 0.9), "deck", 0.2), 1.4, 0.35)

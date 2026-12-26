@@ -201,9 +201,6 @@ func _death_extra(d: float) -> void:
 	hips.scale = Vector3.ONE * maxf(0.001, (1.0 + 0.09 * shudder) * (1.0 - fall))
 	_vanish()
 	hips.position = hips.position.lerp(Vector3(0, 0.72, 0.1), fall)
-	if form == 3:
-		var tide := sin((time - d * DEATH_TIME) * 1.4)
-		hips.position.y += (0.14 + 0.095 * tide) * (1.0 - ease01(d * DEATH_TIME / 0.15))
 	_cape.rotation = Vector3(0.1 + 0.55 * fall, 0, -0.2 * shudder)
 	_cape_low.rotation = Vector3(0.4 * fall, 0, 0.26 * shudder)
 	_ring_a.rotation = DISC_TILT + Vector3(0, 0, 0.4 * shudder)

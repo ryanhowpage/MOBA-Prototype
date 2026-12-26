@@ -84,6 +84,14 @@ def crack_opens(r):
     return cut(room(r, mix(knock(r, KNOCK * r.uniform(0.95, 1.05), 0.2) * 0.9, at(groan(r, 0.4, glide(0.4, 60, 110), 0.7, None, (340, 720, 1300)), 0.04) * 0.5, at(bubbles(r, d, [(0, 14), (d, 44)], 520, [(0, 0.3), (d, 1)])[:n_of(d)] * line(d, (0, 1), (d * 0.85, 1), (d, 0)), 0.05) * 0.8), "tight"), 0.75, 0.19)
 
 
+@sound(NAME + "death")
+def cold(r):
+    # A hoot that turns into a shiver.
+    d = 0.6
+    shiver = throat(r, d, np.full(n_of(d), 470.0) * (1 + 0.07 * tone(np.full(n_of(d), 15.0))), [(600, 900, 1.0), (1300, 1800, 0.4)], 0.15, 0.35, [(0, 0), (0.06, 0.9), (0.4, 0.6), (d, 0)]) * (0.45 + 0.55 * tone(np.full(n_of(d), 15.0)))
+    return room(r, mix(hoot(r, 620, 0.22, 0.7, -1.2), at(shiver, 0.78) * 0.8), "deck")
+
+
 @sound(NAME + "fall", "land")
 def tips(r):
     # The tub is on its side at 0.6 s and the bath runs out, the monkey sits down in it at 0.75, the fruit rolls;
