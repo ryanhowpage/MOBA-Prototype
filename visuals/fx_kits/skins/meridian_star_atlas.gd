@@ -173,33 +173,33 @@ func swung(pivot: Node3D, _rec: Dictionary, gap: float) -> bool:
 
 # ----------------------------------------------------- recall and death
 
-## The drawing they walk into closes up behind them.
+## They are inside the drawing, and it has folded to a single line. The line
+## closes to one star, and that is the one they picked.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	var door := [Vector3(-0.75, 0.1, 0), Vector3(-0.8, 1.3, 0), Vector3(-0.45, 2.35, 0), Vector3(0.1, 2.65, 0), Vector3(0.6, 2.25, 0), Vector3(0.8, 1.2, 0), Vector3(0.7, 0.1, 0)]
+	Heaven.play(on, PropFx.made("atlas_fold", func(s: SurfaceTool) -> void: PropFx.box(s, Vector3.ZERO, Vector3(0.05, 1, 0.03), PropFx.paint("FFE9A0", 1.2))), 1, 0.35, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
+		return Transform3D(Basis.from_scale(Vector3(1.0, maxf(1.2 * (1.0 - pow(t / 0.32, 2.0)), 0.001), 1.0) * sc), Vector3(0, 2.1, 0) * sc))
+	Heaven.play(on, Heaven.star("FFE9A0", 1.5), 1, 1.2, 5.0 * sc, func(_i: int, t: float) -> Transform3D:
+		var up := PropFx.pop(t - 0.24, 0.96, 0.12, 0.35)
+		return Transform3D(Heaven.FACING * Basis(Vector3.BACK, 0.2 * sin(t * 5.0)) * Basis.from_scale(Vector3.ONE * 0.9 * sc * up), Vector3(0, 2.1, 0) * sc))
+	# It takes its place among the others.
 	var points := []
-	for p: Vector3 in door:
-		points.append(p * sc)
-	Heaven.stars(on, points, [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 0]], GOLD, 1.3, 0.42 * sc, 0.12, 0.15)
-	RayFx.light(on, GOLD, [[Vector3(0, 0.1, -0.1), Vector3(0, 2.4 * sc, 0), 1.2 * sc, 0.0]], 0.6, {"floor": 0.9 * sc, "boil": 0.3, "power": 0.7})
-	_pages(on, Vector3(0, 1.2, 0) * sc, 6, 0.5 * sc, 1.2, 1.4)
+	for p: Vector2 in DIPPER:
+		points.append((Vector3(0, 2.1, 0) + Heaven.FACING * Vector3(p.x - 0.22, p.y - 0.05, 0) * 1.15) * sc)
+	MomentKit.later(root, 0.36, func() -> void:
+		Heaven.stars(on, points, JOINED, GOLD, 1.0, 0.24 * sc, 0.2, 0.1))
 	return true
 
 
-## The gold lines go out one star at a time.
+## The lines on the coat have gone out one by one. The book's loose pages blow
+## over where they sat, and the last star goes.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		for i in DIPPER.size():
-			var p: Vector2 = DIPPER[i]
-			var at := Vector3(p.x * 1.1, 1.25 + p.y * 0.9, 0) * sc
-			var last := 0.45 + 0.17 * i
-			Heaven.play(on, Heaven.star("FFE9A0", 1.4), 1, last, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
-				return Transform3D(Heaven.FACING * Basis.from_scale(Vector3.ONE * 0.4 * sc * PropFx.pop(t, last, 0.12, 0.12)), at))
-			if i < DIPPER.size() - 1:
-				var q: Vector2 = DIPPER[i + 1]
-				StrandFx.up(on, StrandFx.line(), GOLD, [[_line(at, Vector3(q.x * 1.1, 1.25 + q.y * 0.9, 0) * sc), 0.0, 0.13]], last, {"taper": 0.0})
-		_pages(on, Vector3(0, 0.5, 0) * sc, 4, 0.45 * sc, 1.4, 1.1, 2.4))
+	# The body lies in view until 1.75 s: what follows it starts just before.
+	MomentKit.later(root, 1.55, func() -> void:
+		_pages(on, Vector3(0, 0.45, 0) * sc, 5, 0.45 * sc, 1.35, 1.2, 2.6)
+		Heaven.play(on, Heaven.star("FFE9A0", 1.4), 1, 1.2, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
+			return Transform3D(Heaven.FACING * Basis.from_scale(Vector3.ONE * 0.6 * sc * PropFx.pop(t, 1.2, 0.2, 0.25) * (1.0 + 0.2 * sin(t * 14.0))), Vector3(0, 0.9 + 0.7 * t, 0) * sc)))
 	return true

@@ -36,7 +36,7 @@ def word(r):
     # The second mask says it out loud, and the word skips away over the deck.
     said = voice(r, 0.42, (HIGH, HIGH * 1.007, FIFTH * 2), "oo", "ah", [(0, 0), (0.025, 1), (0.2, 0.6), (0.42, 0)])
     skips = mix(*[at(mix(leap(r, 0.12), bowl(r, 880 * 1.122 ** i, 0.28, 0.5) * 0.5), 0.10 + 0.10 * i) * (0.9 - 0.16 * i) for i in range(4)])
-    return room(r, mix(said * 1.1, bowl(r, HUM, 0.9, 0.7) * 0.8, skips * 0.8, thump(0.14, 220, 100, 0.035) * 0.6), "cave", 0.24)
+    return room(r, mix(said * 1.1, bowl(r, HUM, 0.9, 0.7) * 0.8, skips * 0.8, thump(0.14, 220, 100, 0.035) * 0.6), "cave", 0.24, longest=1.1)
 
 
 @sound(ID + "q_impact", "hit", 2)
@@ -49,7 +49,7 @@ def seen(r):
 def shield(r):
     # The light goes over them again and again until there is no gap left: six leaps, then one held hum.
     arcs = mix(*[at(leap(r, 0.17, i % 2 == 0), 0.05 * i) * (0.6 + 0.07 * i) for i in range(6)])
-    return room(r, mix(bowl(r, HUM, 1.1, 0.5), at(bowl(r, FIFTH, 1.0, 0.5), 0.09) * 0.9, arcs, at(hum(r, 1.0), 0.12) * 0.7), "cave", 0.2)
+    return room(r, mix(bowl(r, HUM, 1.1, 0.5), at(bowl(r, FIFTH, 1.0, 0.5), 0.09) * 0.9, arcs, at(hum(r, 1.0), 0.12) * 0.7), "cave", 0.2, longest=1.15)
 
 
 @sound(ID + "e")
@@ -75,17 +75,21 @@ def paired(r):
     return room(r, mix(bowl(r, HIGH, 0.5, 0.4), at(bowl(r, 659.3, 0.5, 0.4), 0.10) * 0.8, leap(r, 0.16) * 0.6), "deck", 0.18)
 
 
+def face(r, size=1.0):
+    """A porcelain mask on the deck."""
+    return mix(strike(r, "stone", 820 / size, 0.14, 0.9, 1.2), strike(r, "bell", 1240 / size, 0.22, 0.6, 0.12) * 0.35, thump(0.12, 200, 90, 0.03) * 0.6)
+
+
 @sound(ID + "fall", "land")
 def fall(r):
-    # The hum sinks and comes apart; she lands at 1.05 s and a bowl goes round on its rim until it lies still.
-    d = 1.0
-    sink = voice(r, d, (glide(d, HIGH, 185), glide(d, HIGH, 165)), "ah", "oo", [(0, 0), (0.05, 1), (0.7, 0.6), (d, 0)])
-    rim = mix(*[at(bowl(r, 520 * r.uniform(0.98, 1.03), 0.16, 0.9), t) * a for t, a in ((0, 1), (0.14, 0.7), (0.25, 0.55), (0.33, 0.42), (0.39, 0.33), (0.44, 0.25))])
-    return room(r, mix(sink * 0.8, at(mix(thump(0.36, 130, 50, 0.09), cloth(r, 0.25, 0.8) * 0.5, strike(r, "stone", 330, 0.2, 0.6, 0.6) * 0.4), 1.04) * 1.1, at(rim, 1.12) * 0.8), "deck", 0.2, longest=1.75)
+    # The first mask lands at 0.45 s, the bowls tip out by 0.7, she kneels at 0.77 and goes down after the second at 1.3.
+    bowls = mix(*[at(mix(bowl(r, f, 0.4, 0.9), smack(r, 0.03, 500, 4000, 0.006) * 0.4), t) * a for f, t, a in ((520, 0.54, 0.6), (466, 0.66, 0.6), (540, 0.80, 0.3))])
+    down = mix(thump(0.36, 130, 50, 0.09) * 1.7, cloth(r, 0.28, 0.9) * 0.6, face(r, 1.1) * 0.8)
+    return room(r, mix(at(face(r), 0.45) * 0.9, bowls, at(mix(cloth(r, 0.25, 0.7), thump(0.2, 140, 62, 0.05)), 0.75) * 0.7, at(down, 1.28)), "deck", 0.2, longest=1.75)
 
 
 @sound(ID + "death")
 def knew(r):
-    # One mask falls and cracks. The other says it knew.
-    crack = mix(strike(r, "stone", 900, 0.12, 0.9, 1.2), shards(r, 0.25, 40, 2600, None, 0.4, "stone") * 0.4)
-    return room(r, mix(bowl(r, HUM, 1.1, 0.4) * 0.6, at(crack, 0.60), at(hum(r, 0.7, FIFTH, [(0, 0), (0.05, 1), (0.7, 0)]), 0.62) * 0.8), "cave", 0.24)
+    # One voice slides away with its mask, the other holds on; after the body goes it says one more word.
+    slide = voice(r, 0.5, (glide(0.5, HIGH, 262), glide(0.5, HIGH, 247)), "ah", "oo", [(0, 0), (0.04, 1), (0.5, 0)])
+    return room(r, mix(slide, at(hum(r, 0.8, HUM, [(0, 0), (0.15, 0.8), (0.8, 0)]), 0.42) * 0.7, at(mix(voice(r, 0.4, (FIFTH, FIFTH * 2), "oo", "ah", [(0, 0), (0.03, 1), (0.4, 0)]), bowl(r, FIFTH, 0.45, 0.4) * 0.7), 1.52) * 0.9), "cave", 0.2, longest=1.95)

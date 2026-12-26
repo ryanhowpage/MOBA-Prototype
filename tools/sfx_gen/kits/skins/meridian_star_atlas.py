@@ -76,14 +76,14 @@ def meridian(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The staff topples (0.85 s), they land at 1.05 s, the book falls open and its globe runs down.
-    ticks = mix(*[at(click(r, 2500), t) * a for t, a in ((0.05, 0.5), (0.15, 0.5), (0.27, 0.45), (0.42, 0.4), (0.62, 0.35))])
-    down = mix(thump(0.42, 125, 46, 0.12), cloth(r, 0.25, 1.0) * 0.6, strike(r, "wood", 150, 0.35, 0.6, 1.2) * 0.6)
-    return room(r, mix(ticks, draw(r, [5, 3, 2, 0], 0.15, 0.5) * 0.28, at(staff(r, 1.2), 0.85) * 0.8, at(down, 1.05) * 1.7, at(page(r, 0.3, 1.3), 1.14) * 0.8, at(click(r, 1700), 1.5) * 0.4), "deck", 0.2, longest=1.75)
+    # They sit down hard at 0.6 s; the globe hits the deck at 1.23, hops, and rolls until 1.5; the hat slides over the face.
+    globe = mix(strike(r, "wood", 420, 0.16, 0.9, 1.4), strike(r, "steel", 1250, 0.2, 0.8, 0.12) * 0.4, thump(0.14, 210, 95, 0.035) * 0.7)
+    roll = mix(*[at(strike(r, "wood", 400 * r.uniform(0.95, 1.05), 0.06, 0.6, 0.8), t) * a for t, a in ((0.0, 0.5), (0.06, 0.35), (0.12, 0.25), (0.17, 0.17), (0.21, 0.1))])
+    return room(r, mix(at(staff(r, 1.1), 0.42) * 0.45, at(mix(thump(0.38, 128, 48, 0.1) * 1.6, cloth(r, 0.3, 1.0) * 0.8, strike(r, "wood", 160, 0.25, 0.6, 0.9) * 0.4), 0.58), at(cloth(r, 0.25, 0.4), 1.02) * 0.4, at(globe, 1.22) * 0.75, at(roll, 1.40) * 0.6), "deck", 0.2, longest=1.75)
 
 
 @sound(ID + "death")
 def lines_out(r):
-    # The gold lines go out one star at a time, each a little lower, and the book is shut.
-    out = mix(*[at(mix(tinkle(r, f, 0.4, 0.3), click(r, 2600) * 0.25), 0.17 * i) * (0.9 - 0.08 * i) for i, f in enumerate((1760.0, 1568.0, 1318.5, 1174.7, 1046.5, 880.0))])
-    return room(r, mix(out, page(r, 0.2) * 0.5, at(mix(strike(r, "wood", 170, 0.25, 0.6, 1.0), thump(0.18, 150, 70, 0.05)), 1.05) * 0.6), "deck", 0.24)
+    # The five gold lines on the coat go out, one every 0.18 s from 0.64, each a little lower. Then the pages blow over.
+    out = mix(*[at(mix(tinkle(r, f, 0.4, 0.3), click(r, 2600) * 0.25), 0.64 + 0.176 * i) * (0.95 - 0.08 * i) for i, f in enumerate((1760.0, 1568.0, 1318.5, 1174.7, 1046.5))])
+    return room(r, mix(mark(r, 2093.0, 0.5) * 0.6, gears(r, 0.55, 26, [(0, 1), (0.55, 0.1)]), out, at(mix(page(r, 0.22), at(page(r, 0.2), 0.12) * 0.6, tinkle(r, 784.0, 0.45, 0.3) * 0.6), 1.56) * 0.8), "deck", 0.22, longest=2.0)

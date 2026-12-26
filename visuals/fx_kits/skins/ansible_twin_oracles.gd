@@ -191,29 +191,30 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 # ----------------------------------------------------- recall and death
 
-## Both masks close their eyes, and the bowls go dark.
+## She has poured both bowls out. The last of the light runs down from where
+## they hung, leaps once along the deck between them, and goes dark.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
 	for s in [-1.0, 1.0]:
-		_mask(on, false, Vector3(0.6 * s, 1.9, 0) * sc, 0.9 * sc, 0.9)
-	_bowls(on, 1.0 * sc, 0.75 * sc, 0.65 * sc, 1.15)
-	_leaps(on, 1.0 * sc, 0.8 * sc, 1.7 * sc, 3, 0.26, 0.16)
-	StrandFx.up(on, StrandFx.hoop(), AQUA, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.5 * sc), Vector3(0, 0.12, 0)), 0.5, 0.16]], 0.8, {"swell": Vector2(1.0, 0.1), "taper": 0.0})
+		var c: Array = AQUA if s < 0.0 else GOLD
+		StrandFx.up(on, StrandFx.line(), c, [[Heaven.line(Vector3(0.95 * s, 2.5, 0) * sc, Vector3(0.95 * s, 0.1, 0) * sc), 0.0, 0.2]], 0.45, {"draw_time": 0.2})
+		StrandFx.up(on, StrandFx.hoop(), c, [[Transform3D(Basis.from_scale(Vector3(0.6, 1, 0.6) * sc), Vector3(0.95 * s, 0.1, 0) * sc), 0.18, 0.15], [Transform3D(Basis.from_scale(Vector3(0.35, 1, 0.35) * sc), Vector3(0.95 * s, 0.1, 0) * sc), 0.28, 0.12]], 0.7, {"swell": Vector2(0.15, 1.0), "taper": 0.0})
+	Heaven.leap(on, Vector3(-0.95, 0.12, 0) * sc, Vector3(0.95, 0.12, 0) * sc, 1.5 * sc, AQUA, 0.6, 0.26, 0.24)
+	Heaven.leap(on, Vector3(0.95, 0.12, 0) * sc, Vector3(-0.95, 0.12, 0) * sc, 0.8 * sc, GOLD, 0.6, 0.2, 0.46)
 	return true
 
 
-## One mask falls. The other says it knew.
+## Both masks lie on the deck by now. The second one still says it knew.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	_leaps(on, 0.9 * sc, 0.3 * sc, 1.2 * sc, 3, 0.2, 0.18)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Heaven.play(on, Heaven.mask(true), 1, 1.5, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
-			var y := maxf(1.5 - 3.0 * t * t, 0.12)
-			var lie := clampf(t * 1.6, 0.0, 1.0)
-			return Transform3D(Basis(Vector3.BACK, 0.5 * lie) * Basis(Vector3.RIGHT, -0.4 - 1.05 * lie) * Basis.from_scale(Vector3.ONE * 0.85 * sc * PropFx.pop(t, 1.5, 0.1, 0.3)), Vector3(-0.55, y, 0.1) * sc), {"rough": 0.35})
-		_mask(on, false, Vector3(0.55, 1.4, 0) * sc, 0.85 * sc, 1.5)
-		_said(on, Vector3(0.55, 1.5, 0.1) * sc, 0.9 * sc, 1.0)
-		Heaven.leap(on, Vector3(-0.55, 0.2, 0.1) * sc, Vector3(0.55, 1.3, 0.1) * sc, 0.5 * sc, AQUA, 0.9, 0.18, 0.55))
+	# The body lies in view until 1.75 s: what follows it starts just before.
+	MomentKit.later(root, 1.55, func() -> void:
+		var said := []
+		for i in 3:
+			said.append([Transform3D(Basis.from_scale(Vector3(1.5, 1, 1.5) * sc), Vector3(0, 0.12 + 0.16 * i, 0)), 0.16 * i, 0.16])
+		StrandFx.up(on, StrandFx.hoop(), GOLD, said, 0.8, {"swell": Vector2(0.15, 1.0), "taper": 0.0})
+		Heaven.leap(on, Vector3(-0.8, 0.12, 0) * sc, Vector3(0.8, 0.12, 0) * sc, 0.7 * sc, AQUA, 0.7, 0.18, 0.12)
+		Heaven.leap(on, Vector3(0.8, 0.12, 0) * sc, Vector3(-0.8, 0.12, 0) * sc, 0.4 * sc, GOLD, 0.7, 0.14, 0.36))
 	return true

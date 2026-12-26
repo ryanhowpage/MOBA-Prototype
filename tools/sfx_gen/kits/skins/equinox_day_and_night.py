@@ -82,13 +82,14 @@ def scales(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Day runs down and stops. Night holds one note as the swords go, and lets go at 1.0 s when the body lands.
-    return room(r, mix(day(r, [1318.5, 1174.7, 987.8, 880.0], 0.09, 0.16) * 0.8, at(strike(r, "steel", 1318, 0.5, 0.9, 0.3), 0.5) * 0.5, at(flute(r, line(0.55, (0, 293.7), (0.3, 293.7), (0.55, 208)), 0.55, 1.0), 0.46), at(strike(r, "iron", 440, 0.5, 0.8, 0.3), 0.68) * 0.5,
-                       at(mix(thump(0.4, 125, 48, 0.1), cloth(r, 0.3, 1.0) * 0.6, strike(r, "plate", 300, 0.25, 0.5, 0.3) * 0.3), 1.0) * 1.1), "deck", 0.2, longest=1.75)
+    # The mask splits at 0.27 s, the swords land at 0.75, the body at 1.2 and the two halves of the mask at 1.3.
+    split = mix(strike(r, "stone", 1100, 0.1, 1.0, 1.0), strike(r, "steel", 1760, 0.35, 0.9, 0.2) * 0.4)
+    swords = mix(strike(r, "steel", 1318, 0.5, 0.9, 0.3), at(strike(r, "iron", 440, 0.5, 0.8, 0.3), 0.05) * 0.9)
+    halves = mix(strike(r, "stone", 940, 0.12, 0.9, 1.0), at(strike(r, "stone", 760, 0.12, 0.8, 1.0), 0.05))
+    return room(r, mix(at(split, 0.24) * 0.6, at(swords, 0.74) * 0.6, at(mix(thump(0.4, 125, 48, 0.1) * 1.6, cloth(r, 0.3, 1.0) * 0.7), 1.18), at(halves, 1.3) * 0.6), "deck", 0.2, longest=1.75)
 
 
 @sound(ID + "death")
-def split(r):
-    # The mask splits: one flute goes up and away, then the other goes down.
-    crack = mix(strike(r, "stone", 1100, 0.1, 1.0, 1.0), strike(r, "steel", 1760, 0.4, 0.9, 0.2) * 0.4)
-    return room(r, mix(crack, at(flute(r, glide(0.35, 1174.7, 1760), 0.35, 0.4), 0.05) * 0.6, at(flute(r, glide(0.7, 293.7, 185), 0.7, 1.0), 0.41), at(stars(r, 0.6, 0.25), 0.5)), "deck", 0.24)
+def split_(r):
+    # Day stops as the mask splits. Night plays on alone until the fall, and then day's stars go up without it.
+    return room(r, mix(day(r, [1318.5, 1174.7, 987.8], 0.09, 0.12) * 0.8, at(flute(r, line(0.8, (0, 293.7), (0.4, 293.7), (0.8, 208)), 0.8, 1.0), 0.33), at(mix(flute(r, 1174.7, 0.35, 0.5, [(0, 0), (0.05, 0.6), (0.35, 0)]), stars(r, 0.45, 0.4)), 1.56) * 0.7), "deck", 0.22, longest=2.05)
