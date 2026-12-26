@@ -213,8 +213,11 @@ static func list(dir: String) -> Array:
 
 
 ## Moves one replay file to the Recycle Bin, where a player can get it back.
-## False if it's still there (another program has it open) or isn't a replay.
+## True if it's gone, also when it already was. False if it's still there
+## (another program has it open) or isn't a replay.
 static func move_to_trash(file_path: String) -> bool:
-	if file_path.get_extension() != EXTENSION or not FileAccess.file_exists(file_path):
+	if file_path.get_extension() != EXTENSION:
 		return false
+	if not FileAccess.file_exists(file_path):
+		return true
 	return OS.move_to_trash(ProjectSettings.globalize_path(file_path)) == OK and not FileAccess.file_exists(file_path)

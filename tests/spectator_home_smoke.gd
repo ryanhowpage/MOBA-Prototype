@@ -147,15 +147,17 @@ func _delete() -> void:
 	_check(prompt != null and prompt.message.contains("all %d replays" % names.size()), "Delete All says how many")
 	await _shoot("delete_all.png")
 	prompt.find_child("DeleteAll", true, false).pressed.emit()
-	await get_tree().process_frame
+	_check(prompt._label.text.begins_with("Deleting"), "a long delete says it's working")
+	await _until(func() -> bool: return home.get_node_or_null("DeletePrompt") == null, 20.0)
 	_check(ReplayRecorder.list(dir).is_empty() and home._status.text.begins_with("%d replays" % names.size()), "Delete All removes every one (%s)" % home._status.text)
 	_check(FileAccess.file_exists(dir.path_join("notes.txt")), "other files in the folder stay")
 	_check(not ReplayRecorder.move_to_trash(dir.path_join("notes.txt")), "only replay files can be deleted")
-	DirAccess.remove_absolute(dir.path_join("notes.txt"))
-	home._ask([{"path": dir.path_join("gone.rrep"), "name": "gone.rrep", "bytes": 1}], "?")
+	_check(ReplayRecorder.move_to_trash(dir.path_join("gone.rrep")), "a replay that is already gone counts as deleted")
+	home._ask([{"path": dir.path_join("notes.txt"), "name": "notes.txt", "bytes": 1}], "?")
 	home.get_node("DeletePrompt").find_child("Delete", true, false).pressed.emit()
 	await get_tree().process_frame
 	_check(home._status.text.contains("couldn't be deleted"), "a file that won't go is explained")
+	DirAccess.remove_absolute(dir.path_join("notes.txt"))
 
 
 func _row_button(home: SpectatorHome, text: String) -> Button:

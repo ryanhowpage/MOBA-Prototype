@@ -9,12 +9,17 @@ extends CanvasLayer
 ## how many couldn't be (another program has them open).
 signal finished(deleted: int, failed: int)
 
+## Deleting more files than this takes long enough to say so first.
+const MANY := 20
+
 ## The question, in the words of the screen that asks.
 var message := ""
 var delete_text := "Delete"
 ## Called just before deleting, so the screen can let go of the files.
 var before := Callable()
 var _paths: Array = []
+var _label: Label
+var _buttons := HBoxContainer.new()
 
 
 ## `files` are ReplayRecorder.list rows.
@@ -46,28 +51,34 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", DarkRelay.SP_4)
 	panel.add_child(col)
-	var label := DarkRelay.label(message, DarkRelay.FS_SUB)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(label)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", DarkRelay.SP_4)
-	col.add_child(row)
-	_button(delete_text, _delete, row)
-	_button("Keep", queue_free, row).grab_focus.call_deferred()
+	_label = DarkRelay.label(message, DarkRelay.FS_SUB)
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_label)
+	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_buttons.add_theme_constant_override("separation", DarkRelay.SP_4)
+	col.add_child(_buttons)
+	_button(delete_text, _delete)
+	_button("Keep", queue_free).grab_focus.call_deferred()
 
 
-func _button(text: String, action: Callable, row: Control) -> Button:
+func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.name = text.replace(" ", "")
 	b.text = text
 	b.custom_minimum_size = Vector2(160.0, DarkRelay.H_MD)
 	b.pressed.connect(action)
-	row.add_child(b)
+	_buttons.add_child(b)
 	return b
 
 
 func _delete() -> void:
+	if _paths.size() > MANY:
+		_buttons.hide()
+		_label.text = "Deleting %d Replays…" % _paths.size()
+		set_process_unhandled_input(false)
+		# The window stands still while the files go, so draw this first.
+		for i in 3:
+			await get_tree().process_frame
 	if before.is_valid():
 		before.call()
 	var deleted := 0
