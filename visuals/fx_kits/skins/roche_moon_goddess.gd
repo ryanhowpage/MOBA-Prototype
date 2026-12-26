@@ -164,25 +164,29 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 # ----------------------------------------------------- recall and death
 
-## Both moons pass in front of her, and the moon sets.
+## The crescent she lay down in goes on without her: it sinks, and the moon
+## has set.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	Heaven.play(on, Heaven.moon(), 1, 1.3, 5.0 * sc, func(_i: int, t: float) -> Transform3D:
-		return Transform3D(Basis.from_scale(Vector3.ONE * 1.8 * sc * PropFx.pop(t, 1.3, 0.12, 0.3)), Vector3(0, 1.5 - 2.4 * smoothstep(0.25, 1.2, t), -0.4) * sc), {"rough": 0.8})
-	_moons(on, 1.25 * sc, 1.1 * sc, 0.45 * sc, 1.0, 6.0)
-	TideFx.wave(on, WATER, 0.5 * sc, 2.0 * sc, 0.5 * sc, 1.2, {"thick": 0.5})
+	Heaven.play(on, Heaven.crescent("E2EAFF", 0.45), 1, 1.25, 5.0 * sc, func(_i: int, t: float) -> Transform3D:
+		var down := smoothstep(0.1, 1.15, t)
+		return Transform3D(Basis(Vector3.BACK, PI / 2.0 + 0.25 * sin(t * 3.0) * (1.0 - down)) * Basis.from_scale(Vector3.ONE * 1.65 * sc * minf(1.0, (1.25 - t) / 0.15)), Vector3(0, 1.75 - 2.6 * down, 0) * sc))
+	Heaven.throw(on, Heaven.moon(), 2, Vector3(0, 1.9, 0) * sc, 1.2, 1.5, 0.24 * sc, 1.0)
+	MomentKit.later(root, 0.5, func() -> void:
+		var was := SkinKit.painting
+		SkinKit.painting = null
+		TideFx.wave(on, WATER, 0.5 * sc, 1.9 * sc, 0.5 * sc, 1.0, {"thick": 0.5})
+		SkinKit.painting = was)
 	return true
 
 
-## She fades to a thin crescent, then to nothing.
+## She narrows to a sliver and is gone at 1.4 s. Only the tide answers.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	_silk(on, 0.9 * sc, 0.9 * sc, 1.2, 3, 0.3)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Heaven.play(on, Heaven.crescent("F0F4FF", 1.2), 1, 1.5, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
-			var thin := 1.0 - smoothstep(0.3, 1.45, t)
-			return Transform3D(Heaven.FACING * Basis(Vector3.BACK, 0.35) * Basis.from_scale(Vector3(maxf(thin, 0.02), 1.0, 1.0) * 1.5 * sc * PropFx.pop(t, 1.5, 0.15, 0.15)), Vector3(0, 1.1 + 0.35 * t, 0) * sc))
-		AbilityFx.particles(on, {"tex": "star", "col": Color(1.4, 1.5, 2.0), "pos": Vector3(0, 1.0 * sc, 0), "once": true, "amount": 16, "life": 1.3, "spread": 180.0, "gravity": Vector3(0, 0.5, 0), "size": 0.15, "sphere": 0.7 * sc, "speed": 0.4}))
+	MomentKit.later(root, 1.4, func() -> void:
+		StrandFx.up(on, StrandFx.line(), SILVER, [[Transform3D(Basis.from_scale(Vector3(1, 1.5 * sc, 1)), Vector3(0, 0.5 * sc, 0)), 0.0, 0.14]], 0.45, {"draw_time": 0.0})
+		AbilityFx.particles(on, {"tex": "star", "col": Color(1.4, 1.5, 2.0), "pos": Vector3(0, 1.1 * sc, 0), "once": true, "amount": 14, "life": 1.3, "spread": 180.0, "gravity": Vector3(0, -0.4, 0), "size": 0.14, "sphere": 0.45 * sc, "speed": 0.35})
+		StrandFx.up(on, StrandFx.hoop(), SILVER, [[_flat(1.5 * sc, 0.1), 0.1, 0.2], [_flat(1.1 * sc, 0.1), 0.3, 0.16], [_flat(0.7 * sc, 0.1), 0.5, 0.12]], 1.0, {"swell": Vector2(0.1, 1.0), "taper": 0.0, "wisp": 0.3}))
 	return true
