@@ -132,6 +132,13 @@ func landed(root: Node3D, rec: Dictionary, u) -> void:
 	SkinKit.painting = null
 
 
+func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
+	SkinKit.painting = skin
+	var whole := kit.swung(pivot, rec, gap)
+	SkinKit.painting = null
+	return whole
+
+
 func cone(cone, root: Node3D, rec: Dictionary) -> bool:
 	SkinKit.painting = skin
 	var whole := kit.cone(cone, root, rec)
