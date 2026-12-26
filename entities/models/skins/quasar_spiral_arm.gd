@@ -152,6 +152,9 @@ func _death_extra(d: float) -> void:
 	_cape.rotation.x = 0.4 * sin(PI * sink) + 0.14 * sink
 	_disc_mat.set_shader_parameter("lit", 1.0 - dim)
 	var body := transform * hips.transform * torso.transform
+	# However far she bows, the cape comes to rest over her back, hem down.
+	var up := body.basis.y
+	_cape.rotation.x += minf(1.5 - atan2(up.z, up.y) - _cape.rotation.x, 0.0) * smoothstep(0.35, 0.9, d)
 	var center := Vector3(0, 1.95 - 1.28 * sink, -0.47)
 	var turn := -0.3185 * (time - d * DEATH_TIME) - 0.4 * sink
 	var axis := Basis(Vector3.RIGHT, -0.12 - 0.82 * sink) * Basis(Vector3.BACK, turn)
