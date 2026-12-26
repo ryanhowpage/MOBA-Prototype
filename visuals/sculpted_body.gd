@@ -136,6 +136,10 @@ static func _described(m: Node3D, followed: PackedStringArray) -> String:
 		# headless run), and are not part of the body.
 		if n is CPUParticles3D or n is GPUParticles3D or n is ModelFx or n.get_parent() is ModelFx:
 			continue
+		# What a skin brings out for its recall (SkinProps) hangs on the model
+		# only after its mesh does.
+		if str(m.get_path_to(n)).begins_with("Prop_"):
+			continue
 		var path := BlendedBody.index_path(m, n)
 		var line := "%s %s" % [path, n.get_class()]
 		if n is MeshInstance3D and n.mesh != null:
