@@ -83,11 +83,12 @@ def frostbite(r):
 @sound("skins/rime_frozen_knight_fall", "land")
 @lasts(2.20)
 def fall(r):
-    # The ice holding him bursts (0.6 s, 1.04 s); at 1.3 s it is gone and the empty armor rattles once and stands.
-    strain = creak(r, 0.6, 50, 160) * 0.9
-    burst_ = mix(at(mix(ice_crack(r, 0.2, 700, 1.5, 14), slab(r, 280, 1.1)), 0.6) * 0.8, at(slab(r, 220, 1.2), 1.04) * 0.8, at(shards(r, 1.0, [(0, 80), (1.0, 5)], 1700), 0.62) * 0.7)
-    empty = mix(armor_plate(r, 130, 0.9) * 1.1, thump(0.35, 118, 44, 0.1), at(armor_plate(r, 170, 0.5), 0.12) * 0.5, at(armor_plate(r, 210, 0.4), 0.21) * 0.3, sword(r, 262, 1.2, 0.5) * 0.35)
-    return room(r, mix(strain, burst_, at(empty, 1.3)), "cave", 0.2)
+    # The ice bursts off his shoulders at once and lands (0.35 s). The visor drops (0.85 s), the
+    # greaves fold (1.17 s), the empty cuirass comes down over them (1.33 s) and rocks once (1.55 s).
+    burst_ = mix(ice_crack(r, 0.2, 700, 1.5, 14), slab(r, 280, 1.1), at(shards(r, 0.7, [(0, 80), (0.7, 5)], 1700), 0.03) * 0.7, at(slab(r, 340, 0.7), 0.33) * 0.6)
+    visor = mix(armor_plate(r, 420, 0.2) * 0.4, creak(r, 0.2, 140, 90) * 0.3)
+    empty = mix(armor_plate(r, 130, 0.9) * 1.1, thump(0.35, 118, 44, 0.1), sword(r, 262, 1.2, 0.5) * 0.35, at(armor_plate(r, 170, 0.5), 0.22) * 0.5, at(armor_plate(r, 210, 0.4), 0.3) * 0.3)
+    return room(r, mix(burst_ * 0.8, at(visor, 0.85), at(armor_plate(r, 185, 0.4), 1.17) * 0.6, at(empty, 1.33)), "cave", 0.2)
 
 
 @sound("skins/rime_frozen_knight_death", "land")

@@ -104,10 +104,11 @@ def orbital_lance_hit(r):
 @sound("skins/vesper_winter_sniper_fall", "land")
 @lasts(1.80)
 def fall(r):
-    # The wind drops, she lies down in the snow at 1.0 s, the rifle sinks in beside her at 1.12 s.
-    down = mix(thump(0.4, 112, 48, 0.1), snow_step(r, 1.5), snow_fall(r, 0.7, 1.1) * 0.8, cloth(r, 0.3, 0.9) * 0.6)
+    # The rifle is laid down first (0.6 s), she rolls onto her side beside it (1.0 s), and the drift closes over both by 1.5 s.
     rifle = mix(strike(r, "wood", 260, 0.3, 0.7, 0.8), strike(r, "steel", 620, 0.5, 0.6, 0.25) * 0.4, snow_step(r, 0.8))
-    return room(r, mix(north_wind(r, 1.0, 420, 900, 5.0, [(0, 0.8), (1.0, 0)]) * 0.6, at(down, 1.0), at(rifle, 1.12) * 0.8, at(snow_fall(r, 0.9, 0.7, [(0, 0), (0.3, 0.4), (0.9, 0)]), 1.3) * 0.5), "deck", 0.18)
+    down = mix(thump(0.4, 112, 48, 0.1), snow_step(r, 1.5), cloth(r, 0.3, 0.9) * 0.6)
+    drift = snow_fall(r, 0.95, 1.1, [(0, 0), (0.45, 1), (0.95, 0)])
+    return room(r, mix(north_wind(r, 1.0, 420, 900, 5.0, [(0, 0.8), (1.0, 0)]) * 0.6, at(rifle, 0.6) * 0.6, at(down, 1.0), at(drift, 0.8) * 0.7), "deck", 0.18)
 
 
 @sound("skins/vesper_winter_sniper_death", "land")
