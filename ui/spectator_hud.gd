@@ -166,9 +166,6 @@ func _ready() -> void:
 			replay.hud = self
 			replay.net = net
 			add_child(replay)
-		var deck := CasterDeck.new()
-		deck.hud = self
-		add_child(deck)
 		control = ControlWindow.new()
 		control.hud = self
 		add_child(control)
@@ -261,13 +258,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			go_to_camera(i)
 			get_viewport().set_input_as_handled()
 			return
-	if replay != null and Keybinds.pressed(event, "spectate_replay_recent"):
-		replay.play_recent()
-	elif replay != null and Keybinds.pressed(event, "spectate_replay_kill"):
-		replay.play_last_kill()
-	elif replay != null and Keybinds.pressed(event, "spectate_live"):
-		replay.back_to_live()
-	elif control != null and Keybinds.pressed(event, "spectate_control"):
+	if control != null and Keybinds.pressed(event, "spectate_control"):
 		control.show()
 		control.grab_focus()
 	elif Keybinds.pressed(event, "spectate_director"):

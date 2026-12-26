@@ -131,11 +131,6 @@ The online loading card shows the spells and relics chosen in the current draft.
   Seconds, Last Kill, or a click on the timeline, then Play On Broadcast. Live
   messages wait on the tape meanwhile, and the match catches up when the moment
   ends or on Back To Live. The match result ends a replay at once.
-  **Z**, **X** and **Q** do the same from the keyboard.
-- **Stream Deck:** during a match the app listens on 127.0.0.1:47834
-  (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
-  Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:
-  a bot series cast from the home screen to the last result with those orders.
 - **Broadcast tools:** a spectator also has **O**, the auto
   director, which follows the Voyager in the biggest fight (enemy Voyagers
   close by count most, then allies and missing health) and only cuts to
