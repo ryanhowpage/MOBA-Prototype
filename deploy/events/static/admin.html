@@ -113,7 +113,16 @@ function matchCard(m) {
     row.append(el("small",side,side.toLowerCase()),el("strong",teamName(id)),el("span",m.wins?.[i]??0,"score"));card.append(row);
   });
   const controls=el("div",null,"actions"), match=m.id;
-  if(m.status==="ready")controls.append(button("Start",()=>post("start",{match})));
+  if(m.status==="ready" && m.wait) {
+    card.append(el("p",m.wait));
+    controls.append(button("Start Anyway",()=>{
+      const reason=el("input"),label=el("label","Reason");reason.required=true;reason.maxLength=200;label.append(reason);
+      ask("Start Anyway · "+match,[el("p",m.wait),label],()=>{
+        if(!reason.value.trim())throw Error("Enter a reason.");
+        return post("start",{match,override:reason.value.trim()});
+      });
+    }));
+  } else if(m.status==="ready")controls.append(button("Start",()=>post("start",{match})));
   const planned=(state.schedule||[]).find(x=>x.id===match)?.time;
   if(planned)card.append(el("p","Planned start: "+new Date(planned).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})));
   if(m.status!=="done")controls.append(button("Set Time",()=>{

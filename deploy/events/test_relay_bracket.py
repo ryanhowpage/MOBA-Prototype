@@ -422,7 +422,7 @@ class ServiceTest(unittest.TestCase):
                 choice = list(opts) if step["kind"] in ("tiebreak","forfeit_order") else opts[0]
                 self.post("step", {k:step[k] for k in ("kind","match","team")} | {"choice":choice})
                 continue
-            m = next((m for m in state["matches"] if m["status"]=="ready"),None)
+            m = next((m for m in state["matches"] if m["status"]=="ready" and not m["wait"]),None)
             if m:
                 self.post("start", {"match":m["id"]})
                 if m["map"] != "delta":
@@ -487,6 +487,66 @@ class ServiceTest(unittest.TestCase):
             self.assertEqual(event["bracket"]["GF"]["status"], "done")
             self.assertEqual(sorted(r["final_place"] for r in event["final_places"] if r["final_place"] <= 8),
                              list(range(1, 9)))
+
+    def to_stage_two(self):
+        """Play Stage 1 and answer every step, until the play-in and both upper semifinals are ready."""
+        self.post("import", self.export)
+        for _ in range(100):
+            state = self.req("/v1/admin/event")
+            by_id = {m["id"]: m for m in state["matches"]}
+            if state["pending_steps"]:
+                step = state["pending_steps"][0]
+                choice = list(step["options"]) if step["kind"] in ("tiebreak", "forfeit_order") else step["options"][0]
+                self.post("step", {k: step[k] for k in ("kind", "match", "team")} | {"choice": choice})
+                continue
+            if all(by_id[mid]["status"] == "ready" for mid in ("PI", "US1", "US2")):
+                return by_id
+            m = next(m for m in state["matches"] if m["stage"] == "stage1" and m["status"] in ("ready", "live"))
+            if m["status"] == "ready":
+                self.post("start", {"match": m["id"]})
+            teams = m["teams"]
+            self.post("result", {"match": m["id"], "game": dict(winner=teams[0], placement=teams, duration=120,
+                decided_by=None, reactor_captures=dict.fromkeys(teams, 0), cores_credited=dict.fromkeys(teams, 0),
+                eliminated_at=dict.fromkeys(teams, None))})
+        self.fail("Stage 2 never became ready")
+
+    def waits(self):
+        return {m["id"]: m["wait"] for m in self.req("/v1/admin/event")["matches"] if m["wait"]}
+
+    @unittest.skipUnless(hasattr(delta_cup, "BRACKET"), "needs the real engine")
+    def test_play_in_never_overlaps_upper_semifinals(self):
+        matches = self.to_stage_two()
+        self.assertEqual(sorted(self.waits()), ["US1", "US2"])
+        calls = len(self.lobby.calls)
+        for body in ({}, {"override": ""}, {"override": "   "}, {"override": None}):
+            self.post("start", {"match": "US1"} | body, status=409)
+        for bad in (True, "x" * 201):
+            self.post("start", {"match": "US1", "override": bad}, status=400)
+        # Recreate Lobby is no way round it, and nothing reached the lobby service.
+        self.post("recreate", {"match": "US1"}, status=409)
+        self.assertEqual(len(self.lobby.calls), calls)
+
+        # The semifinals still wait while the play-in is live, and open once it is over.
+        self.post("start", {"match": "PI"})
+        self.assertEqual(sorted(self.waits()), ["US1", "US2"])
+        self.post("result", {"match": "PI", "winner": matches["PI"]["teams"][0], "reason": "forfeit"})
+        self.assertEqual(self.waits(), {})
+        self.post("start", {"match": "US1"})
+        self.post("start", {"match": "US2"})
+        self.assertNotIn("override", self.req("/v1/admin/event")["audit"][-1])
+
+    @unittest.skipUnless(hasattr(delta_cup, "BRACKET"), "needs the real engine")
+    def test_referee_can_override_the_overlap(self):
+        self.to_stage_two()
+        self.post("start", {"match": "US1", "override": " Running late, both teams agreed "})
+        entry = self.req("/v1/admin/event")["audit"][-1]
+        self.assertEqual((entry["action"], entry["match"], entry["override"]), ("start", "US1", "Running late, both teams agreed"))
+        # With a semifinal live, the play-in has to wait too, but a crashed lobby can be replaced.
+        self.assertEqual(sorted(self.waits()), ["PI", "US2"])
+        self.post("start", {"match": "PI"}, status=409)
+        self.post("recreate", {"match": "US1"})
+        self.post("start", {"match": "PI", "override": "Both casters are free"})
+        self.assertEqual(self.req("/v1/admin/event")["audit"][-1]["match"], "PI")
 
 
 if __name__ == "__main__":
