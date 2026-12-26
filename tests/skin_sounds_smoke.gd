@@ -1,7 +1,7 @@
 extends Node3D
 ## Headless test for the higher tier skins' own sounds (audio/sfx/skins/):
 ##   godot --headless --path . res://tests/skin_sounds_smoke.tscn
-## Checks that every file belongs to a skin, one of its Voyager's sounds and one
+## Checks that every file belongs to a skin, one of its Voyager's sounds (or a hum) and one
 ## of its forms, that a Flagship's voice changes with its form, and that the
 ## other team's Voyager in no skin keeps its usual sounds.
 ## Exits 1 on any failure.

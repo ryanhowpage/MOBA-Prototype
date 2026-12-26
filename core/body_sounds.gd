@@ -12,9 +12,7 @@ extends Node
 ## Audio's own voice limit, so a hum never pushes out an ability.
 ##
 ## A Voyager has a hum when the file bodies/<id>_loop.wav exists (its own kit
-## in tools/sfx_gen/kits/ makes it). A higher tier skin may bring its own,
-## bodies/<skin>_loop.wav, and its kit may set `hum_at_rest`: heard only while
-## the Voyager stands still.
+## in tools/sfx_gen/kits/ makes it).
 
 const HUMS := 3
 ## How far from the middle of the screen hums are heard (meters).
@@ -46,18 +44,15 @@ static func _hum_of_model(model: ChampionModel) -> String:
 	return _hum_file(_voice(model))
 
 
+## True for a skin whose own hum is heard only while the Voyager stands still
+## (its SkinKit's `hum_at_rest`).
+static func _rests(model: ChampionModel) -> bool:
+	var kit := SkinKit.of(model.skin_id) if model.skin_id != "" else null
+	return kit != null and kit.get("hum_at_rest") == true
+
+
 static func has_hum(id: String) -> bool:
 	return Audio._sfx(_hum_file(id)) != null
-
-
-## Whose hum model `m` has: its skin's, else its Voyager's.
-static func _voice(m: ChampionModel) -> String:
-	return m.skin_id if m.skin_id != "" and has_hum(m.skin_id) else m.voyager_id
-
-
-static func _rests(m: ChampionModel) -> bool:
-	var kit := SkinKit.of(m.skin_id) if _voice(m) == m.skin_id else null
-	return kit != null and kit.get("hum_at_rest") == true
 
 
 func _ready() -> void:
