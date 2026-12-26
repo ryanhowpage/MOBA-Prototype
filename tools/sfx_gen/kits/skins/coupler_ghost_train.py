@@ -106,11 +106,12 @@ def slack(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The wheels slow, joint by joint; he goes over at 1.05 s and the whistle dies with the last lamp.
+    # The wheels slow, joint by joint; his knees go at 0.75 s, the boiler comes down on
+    # its buffers at 0.86 s, and the whistle dies with the lamp at 1.45 s.
     out, t = [], 0.0
-    for i in range(5):
+    for i in range(4):
         out.append(at(mix(joint(r, 1.0 + 0.07 * i), chuff(r, 1.1) * 0.5), t) * (0.9 - 0.12 * i))
         t += 0.13 * 1.3 ** i
-    down = mix(burst(r, 0.9, 105, 36, 0.2), strike(r, "plate", 92, 1.0, 0.7, 0.7), knuckle(r, 1.4, 0.9) * 0.8)
+    down = mix(burst(r, 0.9, 105, 36, 0.2) * 0.7, strike(r, "plate", 92, 1.0, 0.7, 0.7), knuckle(r, 1.4, 0.9) * 0.8)
     moan = whistle(r, 1.5, line(1.5, (0, 349), (0.7, 340), (1.5, 208)), 0.7, [(0, 0), (0.15, 0.8), (1.0, 0.6), (1.5, 0)])
-    return room(r, mix(mix(*out) * 0.35, moan * 0.4, at(down, 1.03) * 1.5, at(steam(r, 0.45, 900), 1.15) * 0.8), "deck", 0.2)
+    return room(r, mix(mix(*out) * 0.35, moan * 0.4, at(knuckle(r, 1.2, 0.4), 0.75) * 0.6, at(down, 0.86) * 1.5, at(steam(r, 0.55, 900), 0.98) * 0.8), "deck", 0.2)

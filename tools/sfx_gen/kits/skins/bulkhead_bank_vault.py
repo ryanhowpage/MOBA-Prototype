@@ -88,8 +88,11 @@ def decompression(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The bolts let go one by one, the door swings open, and it lands flat at 1.0 s with nothing in it but one coin.
+    # The bolts let go one by one, the door swings open, and one ingot drops out (1.0 s),
+    # and the safe lands on its side at 1.35 s with nothing in it but one coin.
     lets = mix(*[at(bolt(r, 0.06, 1.0 + 0.1 * i), 0.13 * i) * 0.26 for i in range(4)])
     swing = groan(r, 0.6, glide(0.6, 70, 38), 0.7, [(0, 0.3), (0.6, 1)], (160, 380, 880)) * 0.7
+    tip = groan(r, 0.4, glide(0.4, 38, 80), 0.7, [(0, 0.2), (0.4, 1)], (160, 380, 880)) * 0.5
+    ingot = mix(strike(r, "bell", 640, 0.3, 0.8, 0.06), strike(r, "iron", 420, 0.2, 0.8, 0.2) * 0.8, thud(0.15, 190, 90, 0.035))
     roll = mix(*[at(mix(strike(r, "bell", 2650, 0.2, 0.8, 0.08), strike(r, "steel", 4700, 0.1, 0.8, 0.08) * 0.3), 0.55 * (1 - 0.74 ** i)) * 0.9 ** i for i in range(10)])
-    return room(r, mix(lets, at(swing, 0.4), at(mix(door(r, 1.35, 1.6), burst(r, 0.8, 95, 34, 0.2) * 0.8), 1.0) * 1.5, at(roll, 1.2) * 0.4), "deck", 0.2)
+    return room(r, mix(lets, at(swing, 0.15), at(ingot, 1.0) * 0.5, at(tip, 0.95), at(mix(door(r, 1.35, 1.6), burst(r, 0.8, 95, 34, 0.2) * 0.8), 1.35) * 1.5, at(roll, 1.5) * 0.4), "deck", 0.2)
