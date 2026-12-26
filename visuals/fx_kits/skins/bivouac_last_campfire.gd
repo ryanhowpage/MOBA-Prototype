@@ -198,7 +198,7 @@ func _tent(canvas: Node3D, r: float, f: int) -> void:
 	var each := 2 if f < 2 else 1
 	for k in kinds.size():
 		var kind: String = kinds[k]
-		var size := r * (0.34 if kind in ["hare", "owl"] else 0.44) * (1.3 if kind == "bear" else 1.0)
+		var size := r * (0.21 if kind in ["hare", "owl"] else 0.28) * (1.3 if kind == "bear" else 1.0)
 		var e := 0.78 if kind == "owl" else 0.24
 		PropFx.play(canvas, _shade(kind), each, 1e4, r + 3.0, func(i: int, t: float) -> Transform3D:
 			var a := TAU * ((k + float(i) * kinds.size()) / (kinds.size() * each) + t / LAP)
