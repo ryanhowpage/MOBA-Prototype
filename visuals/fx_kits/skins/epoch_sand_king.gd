@@ -131,7 +131,6 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	AbilityFx.particles(root, {"tex": "dot", "col": Desert.GRAIN, "ring": [0.05, 0.45 * sc], "pos": Vector3(0, 0.3, 0), "amount": 80, "life": 0.8,
 		"speed": 7.0, "dir": Vector3.UP, "spread": 5.0, "gravity": Vector3(0, 6, 0), "size": 0.09, "once": true})
 	RayFx.light(root, Desert.SUN, [RayFx.column(Vector3.ZERO, 0.9 * sc, 11.0)], 0.6, {"flow": -10.0, "floor": 1.2 * sc})
-	Desert.heaps(root, [[Vector3.ZERO, Vector3(1.0, 0.35, 1.0) * sc, 0.0]], 1.2)
 	Desert.puff(root, 9, 0.6 * sc, 0.8 * sc, 1.4, 0.8)
 	Desert.show(root, Desert.hourglass(), Vector3(0, 1.3, -0.3) * sc, 0.45 * sc, 0.7, PI, SHINE, 1.6 * sc)
 	return true
@@ -140,8 +139,9 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## The robe is empty and the mask is on the pile: wind takes the pile.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	Desert.puff(root, 7, 0.6 * sc, 0.8 * sc, 1.0, 0.9, 0.35, 0.4)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.08, func() -> void:
-		Desert.heaps(root, [[Vector3.ZERO, Vector3(1.4, 0.65, 1.3) * sc, 0.0]], 1.3)
+	var who := Desert.fallen(root)
+	MomentKit.later(root, Desert.HIDES, func() -> void:
+		Desert.heaps(root, [[Desert.lies(root, who), Vector3(1.15, 0.5, 1.05) * sc, 0.0]], 1.2)
 		Desert.puff(root, 10, 0.8 * sc, 1.0 * sc, 1.6, 1.1)
 		AbilityFx.particles(root, {"tex": "dot", "col": Desert.GRAIN, "ring": [0.2, 0.9 * sc], "pos": Vector3(0, 0.3, 0), "amount": 60, "life": 1.1,
 			"speed": 2.4, "dir": Vector3(0.9, 0.6, -0.3), "spread": 22.0, "gravity": Vector3(0, -1.5, 0), "size": 0.08, "once": true}))

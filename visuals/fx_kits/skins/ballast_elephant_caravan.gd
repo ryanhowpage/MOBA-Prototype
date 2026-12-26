@@ -140,12 +140,13 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 
 ## Every lantern is out: a breath of carpet dust, and the last spark goes up.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	_dust(root, 9, 0.9 * sc, 1.0 * sc, 1.6, 0.3, 0.9, 0.45)
-	MomentKit.later(root, 0.62, func() -> void:
-		# The howdah hits the ground.
+	var who := Desert.fallen(root)
+	MomentKit.later(root, 0.42, func() -> void: _dust(root, 9, 0.9 * sc, 1.0 * sc, 1.6, 0.3, 0.9, 0.45))  # His knees.
+	MomentKit.later(root, 1.04, func() -> void:
+		# The howdah hits the ground beside him.
 		_dust(root, 10, 1.1 * sc, 0.9 * sc, 2.0, 0.4, 0.8, 0.45)
-		Desert.toss(root, Desert.coin(), 9, Vector3(0.7, 0.6, 0) * sc, 1.8, 2.4, 0.42 * sc, 0.9, 0.0, SHINE))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.05, func() -> void:
+		Desert.toss(root, Desert.coin(), 9, Desert.lies(root, who, Vector3(0.93, 0, 0.23)) + Vector3(0, 0.6, 0) * sc, 1.8, 2.4, 0.42 * sc, 0.9, 0.0, SHINE))
+	MomentKit.later(root, Desert.HIDES, func() -> void:
 		_dust(root, 14, 0.9 * sc, 1.3 * sc, 1.8, 0.6, 1.1, 0.5)
 		Desert.toss(root, Desert.bell(), 5, Vector3(0, 0.6, 0) * sc, 1.6, 2.6, 0.32 * sc, 1.1, 0.0, SHINE)
 		AbilityFx.particles(root, {"tex": "spark", "col": Color(1.7, 1.1, 0.45, 1.0), "sphere": 0.7 * sc, "pos": Vector3(0, 0.6, 0) * sc, "amount": 22, "life": 1.2,

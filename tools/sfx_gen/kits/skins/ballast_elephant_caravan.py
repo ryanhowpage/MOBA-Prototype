@@ -71,9 +71,9 @@ def second_haul(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # A falling cry, the howdah slides and tips at 0.98 s, he goes down, and the lanterns go out one by one.
+    # A falling cry, his knees land at 0.5 s, the howdah slides off and crashes at 1.04 s, and the lanterns go out one by one from 0.95 s.
     cry = trumpet(r, 0.9, [(0, 480), (0.25, 430), (0.9, 210)], 0.6, [(0, 0), (0.06, 0.8), (0.5, 0.5), (0.9, 0)])
     slide = groan(r, 0.6, glide(0.6, 60, 100), 0.7, [(0, 0.2), (0.5, 1), (0.6, 0)], (230, 520, 1100)) * 0.6
     puff = lambda f: mix(gas(r, 0.12, 1900, 0.8, [(0, 0.8), (0.12, 0)]) * 0.5, strike(r, "bell", f, 0.4, 0.4, 0.14, 0.006) * 0.5)
-    return short(room(r, mix(cry * 0.55, at(slide, 0.35), at(mix(burst(r, 0.8, 110, 34, 0.2), strike(r, "wood", 130, 0.4, 0.8, 2.4), howdah(r, 0.6, [(0, 1), (0.6, 0.1)]) * 0.9, coins(r, 0.6, 24, [(0, 1), (0.6, 0.1)]) * 0.4), 0.98), at(step(r, 1.8), 1.12) * 0.9,
-                       *[at(puff(f), 1.3 + 0.15 * i) * 0.6 for i, f in enumerate((880, 784, 659, 523))]), "deck", 0.2), 2.0)
+    return short(room(r, mix(cry * 0.55, at(slide, 0.35), at(mix(burst(r, 0.8, 110, 34, 0.2), strike(r, "wood", 130, 0.4, 0.8, 2.4), howdah(r, 0.6, [(0, 1), (0.6, 0.1)]) * 0.9, coins(r, 0.6, 24, [(0, 1), (0.6, 0.1)]) * 0.4), 1.04), at(step(r, 1.8), 0.5) * 0.45, at(strike(r, "wood", 150, 0.3, 0.7, 2.4), 1.29) * 0.4,
+                       *[at(puff(f), 0.95 + 0.16 * i) * 0.6 for i, f in enumerate((880, 784, 659, 523))]), "deck", 0.2), 2.0)

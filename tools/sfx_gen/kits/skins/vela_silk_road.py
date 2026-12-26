@@ -76,10 +76,10 @@ def full_sail(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # She sits, falls back at 0.6 s, the sails fold over, and three coins roll out: the last spins longest.
+    # She sits down hard at 0.7 s, her back lands at 1.12 s as the sails fold over, and three coins roll out from 0.64 s: the last spins longest.
     def roll(d, f):
         rate = glide(d, 9, 34, 2.0)
         beat = np.maximum(0, np.sin(2 * np.pi * np.cumsum(rate) / SR)) ** 6
         return (strike(r, "steel", f, d, 0.8, 3.0) * 0.5 + bp(white(r, d), 2500, 8000) * 0.10) * beat * line(d, (0, 1), (d * 0.9, 0.5), (d, 0))
-    return room(r, mix(pluck(r, S[0], 0.8, 0.5) * 0.6, at(pluck(r, S[1] / 2, 1.0, 0.4), 0.3) * 0.6, at(mix(thud(0.35, 125, 50, 0.09) * 1.2, strike(r, "wood", 170, 0.2, 0.8, 1.6) * 0.6, cloth(r, 0.4, 0.6) * 1.1), 0.6), at(silk(r, 0.6, 1.4), 0.75) * 0.9, at(camel(r, 587), 0.62) * 0.4,
-                       at(roll(0.45, 2900), 1.0) * 0.6, at(roll(0.55, 3300), 1.1) * 0.5, at(roll(0.9, 2600), 1.2) * 0.7), "deck")
+    return room(r, mix(pluck(r, S[0], 0.8, 0.5) * 0.6, at(pluck(r, S[1] / 2, 1.0, 0.4), 0.3) * 0.6, at(mix(thud(0.35, 125, 50, 0.09) * 1.2, strike(r, "wood", 170, 0.2, 0.8, 1.6) * 0.6, cloth(r, 0.4, 0.6) * 1.1), 0.7), at(mix(thud(0.3, 140, 60, 0.07), strike(r, "wood", 150, 0.2, 0.7, 1.6) * 0.5), 1.12) * 0.7, at(silk(r, 0.6, 1.4), 0.95) * 0.9, at(camel(r, 587), 0.72) * 0.4,
+                       at(roll(0.53, 2900), 0.64) * 0.6, at(roll(0.61, 3300), 0.77) * 0.5, at(roll(0.9, 2600), 0.83) * 0.7), "deck")

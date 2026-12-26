@@ -2,6 +2,7 @@ extends "res://visuals/fx_kits/corona.gd"
 ## Desert Queen: her star is a gold sun disc and her fire is sand and wide warm
 ## rays. The spot, the wait, the shield and every edge are the usual ones.
 
+const CROWN := Vector3(0.64, 0, 0.44)  ## Where the dune closes over her headdress when she dies, on the model.
 const Desert := preload("res://visuals/fx_kits/skins/desert.gd")
 const SHINE := {"glow": 1.5, "metal": 0.3}
 
@@ -169,16 +170,18 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The wind has covered her: the last light goes down behind the heap, and it
-## blows away.
+## The model sinks her and closes a dune over her headdress. The last light goes
+## down behind that dune, and then the wind takes it.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	Desert.puff(root, 8, 0.7 * sc, 0.8 * sc, 1.0, 1.0, 0.4, 0.4)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.35, func() -> void:
+	var who := Desert.fallen(root)
+	MomentKit.later(root, 1.2, func() -> void:
+		var crown := Desert.lies(root, who, CROWN)
 		PropFx.play(root, Desert.sun(), 1, 1.1, 4.0, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.RIGHT, -0.65) * Basis.from_scale(Vector3.ONE * maxf(0.62 * sc * PropFx.pop(t, 1.1, 0.2, 0.3), 0.001)), Vector3(0, 1.25 - 0.9 * smoothstep(0.2, 1.1, t), -0.9) * sc), SHINE)
-		Desert.fan(root, Vector3(0, 1.0, -1.0) * sc, 1.7 * sc, 12, 0.8))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.08, func() -> void:
-		Desert.heaps(root, [[Vector3.ZERO, Vector3(1.35, 0.7, 1.15) * sc, 0.0]], 1.2)
-		Desert.puff(root, 10, 0.8 * sc, 1.0 * sc, 1.8, 1.0)
-		Desert.grains(root, 30, 0.8 * sc, 2.4, 0.9))
+			return Transform3D(Basis(Vector3.RIGHT, -0.65) * Basis.from_scale(Vector3.ONE * maxf(0.62 * sc * PropFx.pop(t, 1.1, 0.2, 0.3), 0.001)), crown + Vector3(0, 1.25 - 0.9 * smoothstep(0.2, 1.1, t), -0.7) * sc), SHINE)
+		Desert.fan(root, crown + Vector3(0, 1.0, -0.8) * sc, 1.7 * sc, 12, 0.8))
+	MomentKit.later(root, Desert.HIDES, func() -> void:
+		var crown := Desert.lies(root, who, CROWN)
+		Desert.heaps(root, [[crown, Vector3(1.0, 0.42, 0.9) * sc, 0.0]], 1.15)
+		Desert.grains(root, 30, 0.6 * sc, 2.4, 0.9, crown + Vector3(0, 0.2, 0)))
 	return true
