@@ -16,7 +16,7 @@ func _init() -> void:
 		"E": ["C8E8FF", "FFFFFF"],
 		"R": ["8FB6EA", "FFF3C4"],
 	}
-	moments = ["vortex", "spiral", "sink"]
+	moments = ["vortex", "bloom", "dissolve"]
 	stuff = ["air", "water"]
 	kill = "eye_of_the_storm"
 	body_fx_forms = [
