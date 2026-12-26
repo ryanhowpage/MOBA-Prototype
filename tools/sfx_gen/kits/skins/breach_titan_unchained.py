@@ -66,8 +66,10 @@ def momentum(r, k):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The light in him goes out, he sets into stone and drops at 1.14 s; the chain ends come down last.
-    dim = mix(gong(r, 98, 1.1, 0.4) * 0.5, *[at(stone(r, 300 - 30 * i, 0.5), 0.3 + 0.2 * i) for i in range(4)])
-    down = mix(burst(r, 0.6, 112, 36, 0.17) * 1.1, stone(r, 150, 1.4), tumble(r, 0.45, 14, 230) * 0.8)
-    ends = mix(*[at(link(r, 280 + 40 * i, 0.22, 0.6 - 0.1 * i), t) for i, t in enumerate((1.46, 1.56, 1.63, 1.68))])
-    return room(r, mix(dim, at(down, 1.14) * 1.3, ends), "deck")
+    # The light in him goes out. His knee cracks the floor at 0.70 s, the cuffs lock at 1.07 s,
+    # his head goes down at 1.26 s and the chain ends drop last, from 1.55 s.
+    dim = mix(gong(r, 98, 1.1, 0.4) * 0.45, drag(r, 0.6, [(0, 0.2), (0.6, 1)], 300, 14) * 0.35)
+    knee = mix(burst(r, 0.5, 116, 38, 0.15), stone(r, 150, 1.4), tumble(r, 0.35, 10, 240) * 0.6)
+    lock = mix(link(r, 230, 0.35), at(link(r, 270, 0.3), 0.02), strike(r, "steel", 640, 0.3, 0.9, 0.1) * 0.5)
+    ends = mix(*[at(link(r, 280 + 40 * i, 0.22, 0.75 - 0.12 * i), 1.55 + t) for i, t in enumerate((0, 0.09, 0.16, 0.21))], at(tumble(r, 0.35, 12, 260), 1.6) * 0.6)
+    return room(r, mix(dim, at(knee, 0.70) * 1.3, at(lock, 1.07) * 0.8, at(mix(stone(r, 210, 0.8), thud(0.2, 130, 52, 0.05) * 0.6), 1.26) * 0.8, ends), "deck")

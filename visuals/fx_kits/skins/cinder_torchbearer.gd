@@ -176,7 +176,11 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 
 ## She goes down and the torch does not: one steady flame ahead of her stays lit.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	FlameFx.light(root, PURE, [[Vector3(0, 0.45, 0.9) * sc, 0.55 * sc, 1.0 * sc, 0.0, Vector3.UP]], VoyagerMoments.BODY_GONE + 1.0, Vector2.ZERO, false)
-	_laurel(root, 12, Vector3(0, 1.5 * sc, 0), {"life": 2.0, "delay": 0.3})
-	FlameFx.light(root, FLAME, FlameFx.ring(6, 0.4 * sc, 0.5, 0.7 * sc, VoyagerMoments.BODY_GONE - 0.3), VoyagerMoments.BODY_GONE + 0.5)
+	# Her laurel comes loose as she stumbles (0.34) and flies as she falls (1.31).
+	# When she is gone one steady flame is left where she lay.
+	_laurel(root, 3, Vector3(0, 1.6 * sc, 0), {"life": 1.2, "delay": 0.34})
+	_laurel(root, 10, Vector3(0, 0.4 * sc, 0), {"life": 1.6, "delay": 1.31})
+	PuffFx.burst(root, Color("8E7A5C"), Color("FFF4DC"), PuffFx.ring(8, 0.4 * sc, 0.6, 1.4, 0.3, 1.31), 0.6, 0.3)
+	FlameFx.light(root, FLAME, FlameFx.ring(6, 0.45 * sc, 0.4, 0.6 * sc, 1.58), 0.6)
+	FlameFx.light(root, PURE, [[Vector3.ZERO, 0.45 * sc, 1.1 * sc, 1.60, Vector3.UP]], 1.2, Vector2.ZERO, false)
 	return true
