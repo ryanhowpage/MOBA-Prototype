@@ -3,10 +3,15 @@ extends "res://entities/models/oort.gd"
 ## with icicles for a crown, the frost king. Pivots of its own, for the
 ## animators (a form that has nothing on one leaves it empty):
 ##   _flap_l, _flap_r   form 1: the ear flaps of the fur hat, from the brow
-##   _cape        the cape down her back, from the shoulders
+##   _cape        all forms: short pelts, a frozen fur cape, the king's long cloak
+##                (its lower half also follows her legs), from the shoulders;
+##                rotation.x swings it out
 ##   _belt        form 3: five small comets on a ring round her hips; turn it
 ##                round Y
-## The snowshoes (form 1) ride on _ring, like the tow ring they replace.
+## The default's _ring carries the crossed snowshoes in form 1 and a great
+## snowflake in forms 2 and 3; its _crest[0] to [3] (front to back) carry the
+## crown's spikes in forms 2 and 3 and nothing in form 1. For the recall and the
+## death: props["drift"], props["shoot"].
 
 var _flap_l: Node3D
 var _flap_r: Node3D

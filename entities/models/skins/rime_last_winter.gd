@@ -2,6 +2,8 @@ extends "res://entities/models/rime.gd"
 ## Last Winter, a skin for Rime, in three forms: a sleeper in his pod, ice for
 ## armor, the winter dragon. Pivots of its own, for the animators (a form that
 ## has nothing on one leaves it empty):
+## The pod's shell on his back (whole in form 1, burst in form 2) is part of
+## _torso.
 ##   _clock       form 1 and 2: the alarm clock on his chest; shake it round Z
 ##   _wing_l, _wing_r   form 3: the dragon's wings, from the shoulder blades:
 ##                rotation.y folds them back, rotation.z lifts them
@@ -9,6 +11,7 @@ extends "res://entities/models/rime.gd"
 ##   _jaw         form 3: the dragon's upper skull over the helmet, from the back
 ##                of the head; rotation.x opens it
 ##   _tail        form 3: the short tail of ice, from the hips
+## For the recall: props["wings"], with props["wings/l"] and props["wings/r"].
 
 var _clock: Node3D
 var _wing_l: Node3D

@@ -25,14 +25,15 @@ def build(b, form):
     s = Skin(b, __file__, form)
     looks = (dict(coat="9A5C30", fur="F6E8CC", hose="4A382E", boot="6B4326", strap="5A3820", cuff="E2CCA2"),
              dict(coat="9CC8E8", fur="F4FBFF", hose="3E6088", boot="6C98C0", strap="4C6C94", cuff="CDE8F8"),
-             dict(coat="2E2A70", fur="FBFAFF", hose="1E1B48", boot="C8D8F0", strap="D8C070m", cuff="E4ECFA"))[form - 1]
+             dict(coat="4C2C7E", fur="FBFAFF", hose="2C1C4E", boot="C8D8F0", strap="D8C070m", cuff="E4ECFA"))[form - 1]
     special = {}
     for ids, c in ((COAT, "coat"), (FUR, "fur"), (HOSE, "hose"), (BOOT, "boot"), (STRAP, "strap"), (CUFF, "cuff")):
         special.update({i: looks[c] for i in ids})
     if form == 3:
-        special.update({i: "3A3486" for i in (91, 92, 93, 94)})
+        special.update({i: "5A3A94" for i in (91, 92, 93, 94)})
     s.body(drop=["@_ring", "@_crest[0]", "@_crest[1]", "@_crest[2]", "@_crest[3]", 282, 281, 95] + ([] if form == 1 else [3, 8, 13, 18, 19, 20, 24, 25, 26, 38, 39, 41, 42]) + ([85, 101] if form != 2 else []) + ([86, 87, 88, 102, 103, 104, 105] if form == 1 else []), change=ice.recolor({}, special))
     (trapper, icicle, king)[form - 1](s)
+    court.slim(b, (.80, .82, .62)[form - 1], 160)
 
 
 def crown(s, spikes, ring=None):
@@ -74,7 +75,7 @@ def trapper(s):
         ice.snow(s.on(name), [((.03 * q, .125, 0), (.105, .045, .110)), ((.075 * q, .090, .045), (.060, .045, .060)), ((.06 * q, .095, -.055), (.060, .045, .055))], cols=14, rows=7)
         s.on(name).add(ice.fringe(ice.oval(-.02, .135, .140, 18), ice.away, (0, -1, 0), .085, .03, True, .8), cream)
     for name in ("leg_l", "leg_r"):
-        ice.snow(s.on(name, like=46), [((0, -.775, .13), (.095, .034, .085)), ((.02, -.765, .09), (.060, .034, .060))], cols=12, rows=6)
+        ice.snow(s.on(name), [((0, -.775, .13), (.095, .034, .085)), ((.02, -.765, .09), (.060, .034, .060))], cols=12, rows=6)
     # A short cape of pelts under the snowshoes.
     c = s.on("_cape")
     for j, (y, w, z, col) in enumerate(((-.36, .27, -.10, "B98A58"), (-.20, .25, -.085, "D9B482"), (-.04, .22, -.065, "F0DDB8"))):
@@ -133,7 +134,7 @@ def icicle(s):
         c.add(ice.fringe([Vector((lerp(-wd, wd, i / 14), y, z + .13 * (i / 7 - 1) ** 2)) for i in range(15)], (0, 0, -1), (0, -1, -.08), .26, .04, False, .7, seed=j + 14), col)
     # The tow ring is a great flake now.
     p = s.on("_ring")
-    p.add(ice.snowflake(.30, .018, .020, ((.35, .30), (.60, .30), (.80, .16))), "D8F2FFg", tr(0, 0, -.165), flat=True)
+    p.add(ice.snowflake(.30, .018, .020, ((.35, .30), (.60, .30), (.80, .16)), 6, 0), "D8F2FFg", tr(0, 0, -.165), flat=True)
     p.add(vm.moved(vm.torus(.150, .013, 24, 5), rot(x=90)), "E8F8FF", tr(0, 0, -.165))
     p.add(vm.moved(vm.torus(.085, .016, 20, 5), rot(x=90)), "team", tr(0, 0, -.178))
 
@@ -183,7 +184,7 @@ def king(s):
     cl = court.Cloak(top=.66, length=1.36, w0=.25, w1=.50, back=.20, sweep=.20, wrap=.16, folds=4, deep=.026)
     c = s.on("torso", court.cloak_rule(s.b, "_cape"))
     out, inn = cl.cloth(30, 9)
-    c.add(out, ice.fade("5648B8", "26225E", -.70, .60))
+    c.add(out, ice.fade("8A56CC", "3C2468", -.70, .60))
     c.add(inn, "7FB8F0")
     c.add(cl.strip(.86, .885), gold)
     c.add(cl.strip(.60, .625, .80), "team")
@@ -192,11 +193,11 @@ def king(s):
         v = cl.at((i + .5) / 4 - 1, .985, .035)
         c.add(k.shard([(-.012, .02, 0), (.012, .02, 0), (0, -.035, -.004), (0, .01, -.012), (0, .01, .008)], 0), "1C1838n", tr(*v), flat=True)
     # Snowflakes sewn in silver, and the great flake where the tow ring was.
-    for u, t0, r in ((-.55, .42, .075), (.55, .42, .075), (-.42, .74, .085), (.42, .74, .085), (0, .76, .10)):
+    for u, t0, r in ((-.50, .40, .085), (.50, .40, .085), (-.36, .74, .095), (.36, .74, .095)):
         v = cl.at(u, t0, .020)
-        c.add(ice.snowflake(r, .008, .008), "DCEBFF", tr(*v) @ rot(y=180 - 16 * u), flat=True)
+        c.add(ice.snowflake(r, .009, .008, ((.55, .34),), 6, 0), "DCEBFF", tr(*v) @ rot(y=180 - 16 * u), flat=True)
     p = s.on("_ring")
-    p.add(ice.snowflake(.27, .017, .018, ((.35, .30), (.60, .30), (.80, .16))), "A8ECFFg", tr(0, -.03, -.135) @ rot(x=6), flat=True)
+    p.add(ice.snowflake(.27, .017, .018, ((.35, .30), (.60, .30), (.80, .16)), 6, 0), "A8ECFFg", tr(0, -.03, -.135) @ rot(x=6), flat=True)
     p.add(vm.moved(vm.torus(.175, .014, 26, 5), rot(x=96)), gold, tr(0, -.03, -.135))
     p.add(vm.moved(vm.torus(.090, .017, 20, 5), rot(x=96)), "team", tr(0, -.03, -.150))
     # Five frozen comets in orbit round the hips.
