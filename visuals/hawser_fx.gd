@@ -177,16 +177,23 @@ static func _clear_snag(u) -> void:
 class Rope extends MultiMeshInstance3D:
 	const MOST := 110
 	var thick := 0.068
+	## A skin's own links instead of strands (SkinKit.strand): `thick` is then
+	## how long each one is, and every second one stands on its side.
+	var linked := false
 	var mat: StandardMaterial3D
 
 	func _init() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = HawserFx.strand_mesh()
+		var own: Mesh = SkinKit.painting.strand() if SkinKit.painting != null else null
+		linked = own != null
+		if linked:
+			thick = 0.27
+		mm.mesh = own if linked else HawserFx.strand_mesh()
 		mm.instance_count = MOST
 		for i in MOST:
-			mm.set_instance_color(i, SkinKit.toned(HawserFx.PALE if i % 3 == 0 else HawserFx.TEAL))
+			mm.set_instance_color(i, Color.WHITE if linked else SkinKit.toned(HawserFx.PALE if i % 3 == 0 else HawserFx.TEAL))
 		mm.visible_instance_count = 0
 		multimesh = mm
 		mat = DarkRelay.hull_mat(Color.WHITE)
@@ -211,7 +218,7 @@ class Rope extends MultiMeshInstance3D:
 			return
 		# Its points are in the world, wherever it was put down.
 		global_transform = Transform3D.IDENTITY
-		var step := maxf(thick * 1.25, total / (MOST - 1))
+		var step := maxf(thick * (0.62 if linked else 1.25), total / (MOST - 1))
 		var box := AABB(pts[0], Vector3.ZERO)
 		var n := 0
 		var need := 0.0
@@ -226,7 +233,8 @@ class Rope extends MultiMeshInstance3D:
 			side = side.normalized() if side.length_squared() > 0.001 else Vector3.RIGHT
 			var face := Basis(side, side.cross(way) * -1.0, way) * Basis.from_scale(Vector3(thick, thick, maxf(thick, step * 0.8)))
 			while need <= span and n < MOST:
-				multimesh.set_instance_transform(n, Transform3D(face, pts[i - 1] + way * need))
+				var turned := face * Basis(Vector3.BACK, PI * 0.5 * (n % 2) + 0.35) if linked else face
+				multimesh.set_instance_transform(n, Transform3D(turned, pts[i - 1] + way * need))
 				n += 1
 				need += step
 			need -= span

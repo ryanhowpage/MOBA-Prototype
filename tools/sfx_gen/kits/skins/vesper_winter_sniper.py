@@ -109,10 +109,3 @@ def fall(r):
     down = mix(thump(0.4, 112, 48, 0.1), snow_step(r, 1.5), cloth(r, 0.3, 0.9) * 0.6)
     drift = snow_fall(r, 0.95, 1.1, [(0, 0), (0.45, 1), (0.95, 0)])
     return room(r, mix(north_wind(r, 1.0, 420, 900, 5.0, [(0, 0.8), (1.0, 0)]) * 0.6, at(rifle, 0.6) * 0.6, at(down, 1.0), at(drift, 0.8) * 0.7), "deck", 0.18)
-
-
-@sound("skins/vesper_winter_sniper_death", "land")
-@lasts(1.10)
-def death(r):
-    # One breath out, and only the wind keeps going.
-    return room(r, mix(air_out(r, 0.9, 1700) * 1.1, at(north_wind(r, 1.4, 380, 760, 6.0, [(0, 0), (0.5, 0.9), (1.4, 0)]), 0.35) * 0.8), "cave", 0.24)

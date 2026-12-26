@@ -71,12 +71,6 @@ def snap(r):
     return room(r, mix(whoosh(r, 0.16, 300, 1300, 0.85) * 0.6, at(mix(mud(r, 0.16, 0.9), splash(r, 0.35, 0.9) * 0.8, thud(0.22, 165, 58, 0.06)), 0.12), at(peep(r, 1500, 0.09), 0.3) * 0.9), "deck")
 
 
-@sound(NAME + "death")
-def last_croak(r):
-    d = 0.8
-    return room(r, mix(croak(r, 96, 0.3, 0.75), at(croak(r, 74, 0.4, 0.6), 0.36) * 0.8, bubbles(r, d, [(0, 8), (d, 24)], 340) * 0.7), "deck", 0.2)
-
-
 @sound(NAME + "fall", "land")
 def melt(r):
     # He runs down into a puddle over a second, flat by 1.1 s; the lily opens at 1.3, then two notes from the banjo.

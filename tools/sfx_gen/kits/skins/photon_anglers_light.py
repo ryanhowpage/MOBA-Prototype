@@ -101,10 +101,3 @@ def fall(r):
     # The rod bends down, the coat folds over it, and she is on the deck at 0.92 s; the lamp gives one slow pulse at 1.25 s.
     down = mix(thump(0.34, 125, 50, 0.1), strike(r, "wood", 190, 0.4, 0.6, 2.4) * 0.8, cloth(r, 0.35, 1.4), splash(r, 0.5, 0.9) * 0.6)
     return cut(room(r, mix(boat(r, 0.9, 90, 30, [(0, 0.3), (0.5, 1), (0.9, 0.2)]) * 0.9, at(cloth(r, 0.4, 1.2), 0.45) * 0.9, at(down, 0.92) * 1.1, at(lantern(r, 587.3, 0.7), 1.22) * 0.5), "deck"), 1.7, 0.35)
-
-
-@sound("skins/photon_anglers_light_death")
-def ends(r):
-    # Three notes of the waltz; the bellows give out on the last.
-    tune = mix(reed(r, [880.0, 293.7], 0.36), at(reed(r, [698.5, 293.7], 0.36), 0.36), at(reed(r, [587.3, 220.0, 293.7], 1.3, [(0, 0), (0.06, 1), (0.6, 0.6), (1.3, 0)], 0.22), 0.72))
-    return cut(room(r, mix(tune, at(bubbles(r, 1.1, [(0, 14), (1.1, 5)], 480), 0.7) * 0.6), "deck", 0.22), 2.0, 0.35)

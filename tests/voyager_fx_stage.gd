@@ -218,6 +218,18 @@ func _film(id: String) -> void:
 		if not key in ["P", "A"] and p.abilities[key].kind == "cone":
 			# A strike short enough to miss from here: bring the enemy into it.
 			enemy.global_position = p.global_position + Vector3(p.abilities[key].cast_range * 0.7, 0, 0)
+		var ride: Minion = null
+		if not key in ["P", "A"] and p.abilities[key].kind in ["gut_hook", "jump_ship"]:
+			# Stowaway's reach is an arm's length.
+			enemy.global_position = p.global_position + Vector3(1.6, 0, 0)
+		elif not key in ["P", "A"] and p.abilities[key].kind == "stow":
+			# She dives into one of her side's minions.
+			ride = Minion.new()
+			ride.configure("melee", p.team)
+			ride.acquire_range = 0.0
+			p.get_parent().add_child(ride)
+			ride.global_position = p.global_position + Vector3(1.8, 0, 0)
+			ride.set_process(false)
 		if id == "drone_druid" and row_key.length() > 1:
 			DroneDruidKit.shift(p, row_key.right(1).to_int() - 1)
 		if id == "drone_druid" and key == "R":
@@ -276,6 +288,8 @@ func _film(id: String) -> void:
 			var aim: Vector3 = ally.global_position if helps else enemy.global_position
 			if id == "drone_druid" and key == "R":
 				aim = Vector3(1.5, 0, 0.2)
+			if ride != null:
+				aim = ride.global_position
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
 			if p.is_charging():
@@ -310,6 +324,8 @@ func _film(id: String) -> void:
 				n.queue_free()
 		for c in [p, ally, enemy] + extras:
 			c.queue_free()
+		if ride != null:
+			ride.queue_free()
 		await _frames(20)
 	var sheet := Image.create(_view.x * _cols, _view.y * rows.size(), false, Image.FORMAT_RGB8)
 	for y in rows.size():

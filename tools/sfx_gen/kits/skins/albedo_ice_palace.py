@@ -77,13 +77,3 @@ def fall(r):
     panels = mix(*[at(mix(slab(r, 330 + 24 * i, 0.7), glass_bell(r, f, 0.6) * 0.6), 0.82 + 0.1 * i) * 0.45 for i, f in enumerate((CS6, A5, GS5, FS5))])
     shield = mix(slab(r, 180, 1.5), thump(0.4, 115, 42, 0.12), glass_bell(r, D5 / 2, 1.8) * 0.9)
     return room(r, mix(split, snow, at(body, 0.76), panels, at(shield, 1.47), at(shards(r, 0.8, [(0, 90), (0.8, 5)], 2600, None, 0.8, "glass"), 1.49) * 0.6), "cave", 0.2)
-
-
-@sound("skins/albedo_ice_palace_death", "land")
-@lasts(1.70)
-def death(r):
-    # His last word: the great bell, cracked across.
-    d = 1.5
-    f = glide(d, 293.7, 276.0)
-    bell_ = (tone(f) + 0.5 * tone(f * 2.76) + 0.35 * tone(f * 1.49)) * decay(d, 0.5, 0.004) * (0.75 + 0.25 * tone(np.full(n_of(d), 9.0)))
-    return room(r, mix(bell_ * 0.8, ice_crack(r, 0.25, 900, 1.5, 14) * 0.8, creak(r, 0.9, 100, 48) * 0.5), "cave", 0.24)
