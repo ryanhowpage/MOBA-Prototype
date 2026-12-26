@@ -3,8 +3,8 @@
 Each is 640 x 200. Loading cards crop to the middle and the Profile shows the
 whole width, so the subject sits in the middle third and nothing important
 touches the edges. Plain shapes and gradients only: Godot's SVG reader has no
-filters. Names and ids: data/cosmetics.json. skins.py draws the banners that
-come with a skin, named after it.
+filters. Names and ids: data/cosmetics.json. skins.py and the deep_*.py files draw
+the banners that come with a skin, named after it; scenery.py has their shared pieces.
 """
 import math
 import pathlib
