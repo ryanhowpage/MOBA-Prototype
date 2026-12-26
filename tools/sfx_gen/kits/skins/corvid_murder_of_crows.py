@@ -54,5 +54,6 @@ def reset(r, k):
 
 @voiced(ID, "fall", "land", (1,), 1, 1.8)
 def fall(r, k):
-    # The crows leave her from 0.3 s, the empty hood lands at 0.98 s, and one comes back to look.
-    return room(r, mix(at(wings(r, 0.8, 1.4, [(0, 0.4), (0.2, 1), (0.8, 0)]), 0.2), at(caws(r, 9, 0.7), 0.25), at(mix(cloth(r, 0.35, 1.4) * 1.8, thud(0.35, 135, 48, 0.09) * 1.2), 0.98), at(wings(r, 0.2, 0.2) * 0.5, 1.35), at(caw(r, 250, 0.24) * 0.7, 1.5)), "cave", 0.16)
+    # The crows burst out from 0.21 s to 0.99 s, the crown rolls off at 1.0 s, the empty hood lands at 1.14 s; one crow lands at 1.38 s and calls.
+    return room(r, mix(at(wings(r, 0.8, 1.4, [(0, 0.4), (0.2, 1), (0.8, 0)]), 0.18), at(caws(r, 9, 0.7), 0.23), at(strike(r, "steel", 900, 0.2, 0.5, 0.3) * 0.25, 0.98),
+        at(mix(cloth(r, 0.35, 1.4) * 1.8, thud(0.35, 135, 48, 0.09) * 1.2), 1.12), at(wings(r, 0.26, 0.2) * 0.5, 1.12), at(caw(r, 250, 0.24) * 0.7, 1.5)), "cave", 0.16)

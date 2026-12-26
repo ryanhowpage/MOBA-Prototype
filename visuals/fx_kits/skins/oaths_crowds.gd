@@ -686,9 +686,9 @@ static func shell() -> ArrayMesh:
 
 ## Her flat black hat, 1 m across the brim, standing on it. The band is a mesh
 ## of its own (hat_band), for the team's light.
-static func hat() -> ArrayMesh:
-	return PropFx.made("oc_hat", func(st: SurfaceTool) -> void:
-		var felt := PropFx.paint("262836")
+static func hat(cloth := "8C877F") -> ArrayMesh:
+	return PropFx.made("oc_hat_" + cloth, func(st: SurfaceTool) -> void:
+		var felt := PropFx.paint(cloth)
 		var gold := PropFx.paint(GOLD, 0.35)
 		PropFx.lathe(st, [[0.24, 0.005, felt], [0.36, 0.0, felt], [0.49, 0.03, gold], [0.50, 0.045, gold], [0.48, 0.055, felt], [0.36, 0.028, felt], [0.27, 0.035, felt], [0.25, 0.23, felt], [0.18, 0.255, felt], [0.09, 0.23, felt], [0.0, 0.225, felt]], 24))
 

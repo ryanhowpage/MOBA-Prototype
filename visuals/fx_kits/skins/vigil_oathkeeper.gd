@@ -3,6 +3,8 @@ extends "res://visuals/fx_kits/vigil.gd"
 ## line of it, form 2 a page, and in form 3 the wings open. Every reach, width
 ## and time is Vigil's own.
 
+## Seconds into a death when its last effects start: the body stays until 1.75.
+const LAST := 1.55
 const Shapes := preload("res://visuals/fx_kits/skins/oaths_crowds.gd")
 ## Halo, body and heart of the written light.
 const GOLD := ["B4781A", "FFCF6A", "FFF9E6"]
@@ -231,10 +233,13 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	RayFx.light(root, GOLD, [RayFx.column(Vector3.ZERO, 0.8 * sc, 7.0)], 0.9, {"flow": 6.0, "floor": 1.2 * sc})
 	Shapes.page(root, 1.2 * sc, 0.26 * sc, 1.3)
 	_lines(root, 1 + f, 0.85 * sc, 0.5 * sc, 0.4 * sc, 0.22 * sc, 0.9, 3.0)
-	for side: float in [1.0, -1.0]:
-		Shapes.ghosts(root, Shapes.wing(side), _wing_light(), 1, 0.9, 8.0, func(_i: int, t: float) -> Transform3D:
-			var beat := 0.75 * sin(t * 13.0)
-			return Transform3D(Basis(Vector3.UP, 0.25 * side) * Basis(Vector3.BACK, beat * side) * Basis.from_scale(Vector3.ONE * sc * smoothstep(0.9, 0.4, t)), Vector3(0.1 * side, 1.3 + 5.0 * t * t, -0.24) * sc))
+	# Her own wings carried her up; what they shed follows.
+	var n := 6 + 4 * f
+	Shapes.ghosts(root, Shapes.feather(), _wing_light(), n, 1.2, 7.0, func(i: int, t: float) -> Transform3D:
+		var a := TAU * i / n + 1.5 * t
+		t -= 0.02 * i
+		var size := 0.42 * sc * smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.6, t)
+		return Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.5 + 0.6 * sin(t * 6.0 + i)) * Basis.from_scale(Vector3.ONE * maxf(size, 0.001)), Vector3(sin(a) * (0.4 + 0.6 * t), 1.0 + 0.09 * (i % 5) + 3.2 * maxf(t, 0.0) * maxf(t, 0.0), cos(a) * (0.4 + 0.6 * t)) * sc))
 	return true
 
 
@@ -242,14 +247,16 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## one, STAND, stays on the deck a moment longer.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _form(rec)
+	# Words leave the armor while she tries to stand, the last as her head sinks.
 	for i in 2 + f:
 		var at := Vector3(0.5 * sin(i * 2.4), 0.35, 0.45 * cos(i * 2.4)) * sc
-		PropFx.play(root, Shapes.words(11, 0.17, 2 * i), 1, 1.5, 4.0, func(_n: int, t: float) -> Transform3D:
-			t -= 0.18 * i
+		PropFx.play(root, Shapes.words(11, 0.17, 2 * i), 1, 2.2, 4.0, func(_n: int, t: float) -> Transform3D:
+			t -= 0.1 + 0.9 * i / (1.0 + f)
 			return Transform3D(Basis(Vector3.UP, 0.4 * sin(i * 1.7)) * Basis(Vector3.RIGHT, -0.5) * Basis.from_scale(Vector3.ONE * 0.9 * sc * PropFx.pop(t, 0.85, 0.12, 0.5)), at + Vector3(0, 0.9 * t, 0)), {"glow": 1.0})
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Shapes.swords(root, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.3 * sc), Vector3.ZERO), 0.0]], 1.0, 3.0, 0.4)
+	# She keeps her sword to the end; only her word stays on the deck.
+	MomentKit.later(root, LAST, func() -> void:
 		_hoop(root, 1.2 * sc, 0.15, 0.16, 0.6)
-		PropFx.play(root, Shapes.words(5, 0.24, 2), 1, 1.15, 3.0, func(_n: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.RIGHT, -PI / 2.0 + 0.35) * Basis.from_scale(Vector3.ONE * 1.3 * sc * PropFx.pop(t, 1.15, 0.15, 0.3)), Vector3(0, 0.12, 0.55) * sc), {"glow": 1.1}))
+		RayFx.light(root, GOLD, [RayFx.column(Vector3.ZERO, 0.35 * sc, 3.0 + f)], 0.7, {"floor": 1.0 * sc})
+		PropFx.play(root, Shapes.words(5, 0.24, 2), 1, 1.2, 3.0, func(_n: int, t: float) -> Transform3D:
+			return Transform3D(Basis(Vector3.RIGHT, -PI / 2.0 + 0.35) * Basis.from_scale(Vector3.ONE * 1.3 * sc * PropFx.pop(t - 0.1, 1.1, 0.15, 0.3)), Vector3(0, 0.12, 0.2) * sc), {"glow": 1.1}))
 	return true

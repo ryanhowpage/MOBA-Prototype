@@ -65,6 +65,7 @@ def true_shot(r, k):
 
 @voiced(ID, "fall", "land", (1,), 1, 1.75)
 def fall(r, k):
-    # Both guns go from 0.3 s, cards everywhere; she lands at 1.1 s, the hat after her, and the last card turns.
-    guns = mix(at(strike(r, "steel", 620, 0.25, 0.8, 0.25), 0.34), at(strike(r, "steel", 760, 0.22, 0.8, 0.22), 0.46)) * 0.8
-    return room(r, mix(guns, at(shuffle(r, 0.6, 24) * 0.6, 0.3), at(whistle(r, 0.55, 700) * 0.3, 0.4), at(mix(thud(0.35, 135, 48, 0.09) * 1.3, cloth(r, 0.3, 1.2) * 1.2), 1.08), at(cloth(r, 0.14, 0.7) * 1.0, 1.36), at(flick(r) * 1.4, 1.5)), "cave", 0.14)
+    # Both guns go as she spins (0.3 s), cards everywhere; knees at 0.85 s, the ace lands at 1.06 s, she is on her back at 1.3 s and the hat settles on the ace at 1.52 s.
+    guns = mix(at(strike(r, "steel", 620, 0.25, 0.8, 0.25), 0.32), at(strike(r, "steel", 760, 0.22, 0.8, 0.22), 0.44)) * 0.8
+    return room(r, mix(guns, at(shuffle(r, 0.6, 24) * 0.6, 0.25), at(whistle(r, 0.55, 700) * 0.3, 0.45), at(thud(0.2, 150, 58, 0.06) * 0.7, 0.82), at(flick(r) * 1.2, 1.04),
+        at(mix(thud(0.35, 135, 48, 0.09) * 1.3, cloth(r, 0.3, 1.2) * 1.2), 1.28), at(cloth(r, 0.14, 0.7) * 1.1, 1.5)), "cave", 0.14)
