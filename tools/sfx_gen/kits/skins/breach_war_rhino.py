@@ -91,8 +91,8 @@ def one_more_stone(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Down on one knee at 0.45 s; he pushes up once more, then falls like a tower at 1.14 s and the battlement rolls off.
+    # One knee at 0.3 s; he pushes up once more, falls on his face at 1.18 s, and the two towers land at 1.34 and 1.4 s and bounce.
     knee = mix(thud(0.24, 150, 55, 0.06), stone(r, 210, 0.9), strike(r, "plate", 260, 0.3, 0.7, 0.4) * 0.5)
-    down = mix(burst(r, 0.7, 112, 38, 0.17) * 1.1, gate(r, 0.7, 132) * 0.6, tumble(r, 0.5, 16, 230) * 0.9)
-    roll = mix(*[at(stone(r, 340 + 20 * i), t) * (0.6 - 0.1 * i) for i, t in enumerate((1.5, 1.63, 1.73, 1.81))])
-    return room(r, mix(snort(r, 0.4, 0.85) * 0.5, at(knee, 0.45) * 0.8, at(snort(r, 0.5, 0.75), 0.6) * 0.55, at(down, 1.14) * 1.4, roll), "deck")
+    down = mix(burst(r, 0.7, 112, 38, 0.17) * 1.1, gate(r, 0.7, 132) * 0.6, tumble(r, 0.3, 9, 230) * 0.8)
+    towers = mix(*[at(mix(stone(r, f), strike(r, "wood", f * 0.6, 0.15, 0.7, 1.4) * 0.5), t) * k for f, t, k in ((230, 1.34, 0.8), (260, 1.40, 0.7), (330, 1.53, 0.4), (350, 1.57, 0.35))])
+    return room(r, mix(snort(r, 0.28, 0.85) * 0.5, at(knee, 0.3) * 0.8, at(snort(r, 0.45, 0.75), 0.5) * 0.55, at(down, 1.18) * 1.4, towers), "deck")
