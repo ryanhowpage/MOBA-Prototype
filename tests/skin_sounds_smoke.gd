@@ -31,7 +31,10 @@ func _ready() -> void:
 		if parts[-1].begins_with("v") and parts[-1].substr(1).is_valid_int():
 			_check(ResourceLoader.exists(DIR + "_".join(name.split("_").slice(0, -1)) + ".wav"), name + " has a first take")
 			parts.resize(parts.size() - 1)
-		if parts.size() > 1 and parts[-1].is_valid_int():
+		# A number at the end is a form, unless the Voyager's own sound has it too
+		# (Epoch's strike_1 to strike_4, one per chime).
+		var own := "res://audio/sfx/champions/%s_%s.wav" % [VoyagerSkins.catalog()[skin].voyager, "_".join(parts)]
+		if parts.size() > 1 and parts[-1].is_valid_int() and not ResourceLoader.exists(own):
 			_check(parts[-1].to_int() in range(2, SkinKit.of(skin).forms + 1), name + " is for a form it has")
 			parts.resize(parts.size() - 1)
 		var slot := "_".join(parts)

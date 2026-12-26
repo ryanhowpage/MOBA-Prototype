@@ -820,7 +820,8 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			if viewer_sees(t):
 				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.8)
 				if g != null:
-					FxKit.of("mirage").feedback(g, _scale(t))
+					FxKit.script_for(rec).feedback(g, _scale(t))
+					SkinKit.painting = null
 			return true
 		"route_toll":
 			# Meridian's Toll ticks on the enemy, not on the Voyager (who may be
@@ -989,7 +990,8 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			if _ok(t) and Game.viewer_sees_landing(u.team, t.global_position):
 				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 1.4)
 				if g != null:
-					FxKit.of("mirage").save(g, _scale(t))
+					FxKit.script_for(rec).save(g, _scale(t))
+					SkinKit.painting = null
 			return true
 		"charged_on":
 			# Polarity reaches 5 charges: the coils flare and a spark ring
