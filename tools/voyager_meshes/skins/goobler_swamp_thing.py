@@ -81,7 +81,7 @@ def cowl(s):
     h.add(cap, o.cloudy("2E4A20", "86A440", 15, "527A2C"), tr(0, .105, -.004))
     # Long at the back and sides, a short fringe over the visor.
     fronds(h, [(d, .34, .135) for d in range(72, 300, 24)], .215, .225, .150, seed=3, rows=3)
-    fronds(h, [(d, .23, .115) for d in range(84, 288, 34)], .200, .205, .215, seed=4, rows=3)
+    fronds(h, [(d, .23, .115) for d in range(84, 288, 40)], .200, .205, .215, seed=4, rows=3)
     fronds(h, [(d, .30, .10) for d in (-66, 66)], .222, .228, .135, seed=5, rows=3)
     fronds(h, [(-44, .165, .085), (-23, .105, .080), (-4, .125, .075), (15, .095, .080), (36, .150, .085)], .222, .232, .140, seed=6, rows=3)
     # Two lit eyes in the dark of the visor.
@@ -119,7 +119,7 @@ def cloak(s):
     fronds(m, [(d, .30, .150) for d in (-34, -14, 8, 28)], .285, .225, .665, .010, seed=11, rows=3)
     fronds(m, [(d, .43, .165) for d in (-104, -80, -56, 52, 76, 100)], .330, .235, .670, -.010, seed=12)
     fronds(m, [(d, .24, .150) for d in (128, 150, 172, 194, 216, 238)], .330, .335, .690, -.040, seed=13, rows=3)
-    fronds(m, [(d, .20, .130) for d in range(-160, 181, 24)], .235, .215, .745, -.012, seed=14, rows=3)
+    fronds(m, [(d, .20, .130) for d in range(-165, 181, 36)], .235, .215, .745, -.012, seed=14, rows=3)
     # A mossy ring to root them all.
     ring = vm.deform(vm.torus(.235, .048, 24, 7), lambda v: Vector((v.x * 1.12, v.y * (1 + .5 * noise.noise(v * 14)), v.z * 1.06 - .012)))
     m.add(ring, o.cloudy("2E4A20", "86A440", 16, "527A2C"), tr(0, .700, 0))

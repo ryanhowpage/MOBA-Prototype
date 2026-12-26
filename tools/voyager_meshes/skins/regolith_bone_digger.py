@@ -63,7 +63,7 @@ def at(origin, way, lift=0.0, reach=.5):
 def skull(s):
     import numpy as np
     m = s.on("_skull")
-    yaws = [-90, -80, -71, -63, -55, -47, -39, -31, -24, -18, -13, -8.5, -4, 0, 4, 8.5, 13, 18, 24, 31, 39, 47, 55, 63, 71, 80, 90, 100, 110, 120, 130, 141, 153, 166, 180, 194, 207, 219, 230, 240, 250, 260]
+    yaws = [-90, -80, -71, -63, -55, -47, -39, -31, -24, -18, -13, -8.5, -4, 0, 4, 8.5, 13, 18, 24, 31, 39, 47, 55, 63, 71, 80, 90, 105, 120, 136, 156, 180, 204, 224, 240, 255]
     pitch = [-80, -58, -42, -31, -23, -17, -11.5, -6, -1, 4, 9, 14, 20, 27, 35, 45, 60, 80]
     bone, dark = o.bony(2.0, 6.0), rgb(o.MARROW)
 
@@ -73,7 +73,7 @@ def skull(s):
     m.add(k.sculpt(skull_field, HEART, yaws, pitch, .8), color)
     # Eyes: an amber lamp deep in each socket.
     for q in (-1, 1):
-        m.add(vm.ellipsoid(.034, .040, .040, 12, 8), "FFB040g", tr(.170 * q, .205, .165))
+        m.add(vm.ellipsoid(.034, .040, .040, 9, 6), "FFB040g", tr(.170 * q, .205, .165))
         m.add(vm.torus(.046, .010, 14, 5), IRON + "m", tr(.182 * q, .205, .165) @ rot(z=90))
         # Brow horn, and the horn on the nose below.
         horn = [(.135 * q, .325, .120), (.190 * q, .470, .060), (.225 * q, .620, .050), (.225 * q, .760, .110)]
@@ -121,12 +121,12 @@ def jaw(s):
 def cage(s):
     b = s.on("_body")
     # Backbone down over the stern.
-    way = smooth([Vector(p) for p in ((0, 1.02, -.13), (0, 1.055, -.34), (0, .960, -.530), (0, .740, -.565), (0, .560, -.560))], 3)
+    way = smooth([Vector(p) for p in ((0, 1.02, -.13), (0, 1.055, -.34), (0, .960, -.530), (0, .740, -.565), (0, .560, -.560))], 2)
     parts = []
     for i in range(1, len(way) - 1, 1):
         d = way[i + 1] - way[i - 1]
-        out = Vector((0, 1, .0)) if i < 3 else Vector((0, .35, -1))
-        parts.append(vm.moved(o.vertebra(.052, .078, .080, .25, .045), o.aim(way[i], -d, out)))
+        out = Vector((0, 1, .0)) if i < 2 else Vector((0, .35, -1))
+        parts.append(vm.moved(o.vertebra(.058, .118, .085, .3, .050), o.aim(way[i], -d, out)))
     b.add(vm.merge(*parts), o.bony(12.0, 10))
     for q in (-1, 1):
         side = s.on("_ribs_l" if q > 0 else "_ribs_r", like="_body")
@@ -137,7 +137,7 @@ def cage(s):
             ((0, .700, -.57), (.24, .660, -.580), (.440, .540, -.560), (.560, .380, -.500), (.590, .230, -.420)),
         )
         for i, pts in enumerate(ribs):
-            side.add(o.along([(x * q, y, z) for x, y, z in pts], [.040, .040, .036, .032, .014], 7, .62, (0, 1, 0), 2), o.bony(20.0 + i * 3 + q, 7))
+            side.add(o.along([(x * q, y, z) for x, y, z in pts], [.040, .040, .036, .032, .014], 6, .62, (0, 1, 0), 2), o.bony(20.0 + i * 3 + q, 7))
         # Breast ribs under the drill and the clamp.
         for i, y in enumerate((.255,)):
             side.add(o.along([(.590 * q, y, .30), (.560 * q, y - .01, .470), (.400 * q, y - .02, .540), (.270 * q, y - .01, .535)], [.012, .026, .026, .014], 6, .6, (0, 1, 0), 2), o.bony(30.0 + q))
@@ -182,15 +182,15 @@ def finds(s):
     """The bin: an ammonite, a femur and some rock around them."""
     p = s.on("_ore")
     spiral = []
-    for i in range(27):
-        a = i * .52
+    for i in range(22):
+        a = i * .64
         r = .024 * math.exp(.135 * a * .92)
         spiral.append((math.cos(a) * r, math.sin(a) * r, 0))
     n = len(spiral)
-    shell = vm.tube(spiral, .02, 8, [(.010 + .040 * (i / n) ** 1.6) * (1.12 if i % 2 else .92) for i in range(n)])
+    shell = vm.tube(spiral, .02, 7, [(.010 + .040 * (i / n) ** 1.6) * (1.12 if i % 2 else .92) for i in range(n)])
     p.add(shell, o.cloudy("8A5A34", "E0B884", 20, "B88850"), tr(.240, .125, -.02) @ rot(y=28, x=-22))
     leg = [(-.40, .06, .02), (-.30, .10, -.01), (-.15, .135, -.05), (-.02, .13, -.09)]
-    p.add(o.along(leg, [.040, .028, .028, .042], 8), o.bony(50.0))
+    p.add(o.along(leg, [.040, .028, .028, .042], 6), o.bony(50.0))
     for q, c in ((-1, leg[0]), (1, leg[-1])):
         for z in (-.028, .028):
             p.add(vm.ellipsoid(.042, .040, .036, 9, 6), o.bony(51.0), tr(c[0], c[1] + .005, c[2] + z))
@@ -204,7 +204,7 @@ def limbs(s):
     """Shin bones strapped to the legs, claws on the clamp."""
     for name, q in (("_leg_l", 1), ("_leg_r", -1)):
         for x in (-.105, .105):
-            s.on(name).add(o.along([(x, -.150, .235), (x * .9, -.280, .285), (x, -.420, .250)], [.036, .023, .034], 7), o.bony(60 + x))
+            s.on(name).add(o.along([(x, -.150, .235), (x * .9, -.280, .285), (x, -.420, .250)], [.036, .023, .034], 6), o.bony(60 + x))
         s.on(name).add(vm.moved(k.block(.30, .030, .030, .006), tr(0, -.285, .300)), "4A3626", flat=True)
         for x in (-.15, 0, .15):
             s.on(name).add(o.along([(x, -.515, .300), (x * 1.08, -.500, .390), (x * 1.12, -.590, .455)], [.036, .034, .003], 6), lambda co: blend(rgb("F4E8CC"), rgb("6A4E30"), smoothstep(.36, .45, co[2])))
@@ -215,7 +215,7 @@ def limbs(s):
 
 def build(b):
     s = Skin(b, __file__)
-    s.body(drop=["cab", "ore", "@_beacon", "@_lantern", "stencil", 150])
+    s.body(drop=["cab", "ore", "@_beacon", "@_lantern", "stencil", 17, 19, 150])
     skull(s)
     jaw(s)
     cage(s)

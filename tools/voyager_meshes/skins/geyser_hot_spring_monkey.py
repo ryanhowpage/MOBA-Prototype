@@ -101,7 +101,10 @@ def monkey(s):
             a = 2 * math.pi * (i + rnd.uniform(-.2, .2)) / n
             rows.append(((math.sin(a) * r, y, -.075 + math.cos(a) * r * .88), (math.sin(a) * .35, -1, math.cos(a) * .35), ln * rnd.uniform(.9, 1.2), .105))
     tufts(m, rows, COAT)
-    # Wet ends where the coat meets the water.
+    # His legs, folded under the water until the tub tips over.
+    for q in (-1, 1):
+        m.add(o.along([(.120 * q, .290, .020), (.200 * q, .400, .200), (.130 * q, .235, .230)], [.095, .080, .055], 8), furry)
+        m.add(vm.ellipsoid(.050, .034, .085, 9, 6), FACE, tr(.130 * q, .205, .275) @ rot(y=12 * q))
     for q, name in ((1, "_paw_l"), (-1, "_paw_r")):
         a = s.on(name, like="_body")
         pts = [(.215 * q, .690, -.060), (.390 * q, .640, .020), (.520 * q, .570, .175), (.485 * q, .530, .350)]

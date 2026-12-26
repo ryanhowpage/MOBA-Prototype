@@ -11,7 +11,8 @@ hangs on the default rig's own pivots, so he swims and bites as he always did.
 import math
 
 import numpy as np
-import vm
+import vm  # first: it loads Blender
+import bmesh
 from skinkit import Skin
 from skins import _bones as o
 from skins._sea_life import blend, rgb, smooth
@@ -30,6 +31,7 @@ def whole(p):
     d = k.su(d, k.cap(q, (.030, .105, .080), (.012, .118, .335), .092, .040), .05)
     d = k.su(d, k.cap(q, (.095, .040, .010), (.045, .040, .265), .046, .034), .03)  # upper jaw
     d = k.su(d, k.cap(q, (.060, .185, .110), (.135, .165, -.015), .020, .030), .03)  # brow
+    d = k.su(d, k.ell(q, (.085, .105, -.060), (.060, .060, .100)), .03)  # temple
     d = k.su(d, k.cap(p, (0, .195, .020), (0, .200, -.150), .018, .026), .03)  # crest
     return k.su(d, k.cap(q, (.110, .070, -.060), (.140, .050, -.120), .034, .026), .03)  # hinge
 
@@ -55,7 +57,10 @@ def skull_mesh(fine):
     else:
         yaws = [-90, -74, -60, -48, -37, -28, -20, -12, -5, 5, 12, 20, 28, 37, 48, 60, 74, 90, 108, 130, 155, 180, 205, 230, 252]
         pitch = [-76, -46, -28, -15, -6, 2, 10, 18, 28, 42, 66]
-    return k.sculpt(lambda p: field(p, fine), HEART, yaws, pitch, .45)
+    bm = k.sculpt(lambda p: field(p, fine), HEART, yaws, pitch, .45)
+    # Flat faces only: skinkit.hollow() takes a big bent one for a hidden one.
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    return bm
 
 
 def cavity(seed, size, m=None):
@@ -117,7 +122,7 @@ def head(s):
     j.add(*o.teeth(spots, .5, 4))
     j.add(vm.ellipsoid(.055, .010, .080, 10, 5), IRON + "m", tr(0, -.040, .130))
     # An ember down his throat.
-    h.add(vm.ellipsoid(.036, .026, .055, 10, 6), EMBER, tr(0, .012, .030))
+    h.add(vm.ellipsoid(.036, .026, .055, 7, 4), EMBER, tr(0, .012, .030))
 
 
 def rib(q, pts, r, seed, segs=6):
@@ -143,12 +148,12 @@ def fin(rays, seed, r=.014, cross=()):
 def trunk(s):
     t = s.on("torso")
     # The ember he runs on, in an iron basket behind the ribs.
-    t.add(vm.ellipsoid(.070, .100, .060, 12, 8), EMBER, tr(0, .435, .075))
+    t.add(vm.ellipsoid(.070, .100, .060, 8, 6), EMBER, tr(0, .435, .075))
     for a in (-50, 0, 50):
         t.add(vm.tube([(math.sin(math.radians(a)) * .088, y, .070 + math.cos(math.radians(a)) * .080) for y in (.33, .435, .54)], .008, 5), IRON + "m")
     # Backbone and breastbone.
-    for i in range(9):
-        t.add(o.vertebra(.034, .066, .055 if i > 1 else .03, .5, .028), o.bony(5.0 + i, 16), tr(0, .055 + i * .072, -.128 - .028 * math.sin(i / 8 * math.pi)) @ rot(x=-90) @ rot(z=180))
+    for i in range(8):
+        t.add(o.vertebra(.036, .075, .055 if i > 1 else .03, .5, .028), o.bony(5.0 + i, 16), tr(0, .055 + i * .082, -.128 - .028 * math.sin(i / 7 * math.pi)) @ rot(x=-90) @ rot(z=180))
     t.add(o.along([(0, .640, .150), (0, .520, .185), (0, .380, .180), (0, .330, .165)], [.024, .020, .024, .012], 7, 1.7, per=2), o.bony(9.0, 16))
     for q, name in ((1, "_ribs_l"), (-1, "_ribs_r")):
         r = s.on(name, like="torso")
@@ -162,7 +167,7 @@ def trunk(s):
     # Anchor chain over the right shoulder to the left hip and back.
     w = s.on("_wrap", like="torso")
     loop = [(-.150, .735, .030), (-.090, .640, .205), (.030, .480, .240), (.140, .330, .200), (.205, .250, .040), (.150, .300, -.150), (.020, .440, -.235), (-.100, .600, -.215), (-.150, .735, -.060), (-.150, .735, .030)]
-    w.add(o.chain(loop, .058, .034, .0115, 5, 7, 4, lambda p: Vector((p.x, (p.y - .5) * .6, p.z))), o.rusty(2.0))
+    w.add(o.chain(loop, .058, .034, .0115, 5, 7, 3, lambda p: Vector((p.x, (p.y - .5) * .6, p.z))), o.rusty(2.0))
     s.light("torso", (0, .235, -.150), .15)
 
 
@@ -200,7 +205,7 @@ def jarvis(s):
     big = lambda spots: [(m @ Vector(p), d, ln * BIG, w * BIG) for p, d, ln, w in spots]
     b.add(*o.teeth(big(upper_teeth(8)), .5, 4))
     for q in (-1, 1):
-        b.add(vm.ellipsoid(.066, .072, .078, 10, 7), EMBER, m @ tr(.096 * q, .112, .086) @ scl(1 / BIG, 1 / BIG, 1 / BIG))
+        b.add(vm.ellipsoid(.066, .072, .078, 9, 6), EMBER, m @ tr(.096 * q, .112, .086) @ scl(1 / BIG, 1 / BIG, 1 / BIG))
     bar, spots = jaw_bones()
     j = s.on("_jaw", like="_body")
     j.add(vm.moved(bar, m), o.bony(53.0, 5.0))
@@ -213,8 +218,8 @@ def jarvis(s):
     parts = [vm.moved(o.vertebra(.085, .165, .10 if abs(z - .05) > .45 else .03, .5, .07), tr(0, ridge(z), z)) for z in [.72 - .188 * i for i in range(11)]]
     b.add(vm.merge(*parts), o.bony(55.0, 6))
     for q in (-1, 1):
-        for i in range(8):
-            z = .62 - .235 * i
+        for i in range(7):
+            z = .60 - .265 * i
             w = .485 * (1 - .42 * smoothstep(-.35, -1.15, z))
             low = -.40 * (1 - .45 * smoothstep(-.35, -1.15, z))
             y = ridge(z)
@@ -237,15 +242,15 @@ def jarvis(s):
         fan = [((0, 0, .10 - .055 * i), ((.62 - .055 * i) * q, -.200 + .012 * i, -.10 - .135 * i), (0, .05, .05)) for i in range(5)]
         s.on("_pec_l" if q > 0 else "_pec_r").add(*fin(fan, 71.0 + q, .034, (.35,)))
         s.on("_pec_l" if q > 0 else "_pec_r").add(vm.ellipsoid(.075, .060, .130, 9, 6), o.bony(73.0, 6), tr(-.01 * q, 0, 0))
-    b.add(vm.ellipsoid(.17, .19, .34, 12, 8), EMBER, tr(0, -.02, .10))
+    b.add(vm.ellipsoid(.17, .19, .34, 9, 6), EMBER, tr(0, -.02, .10))
     # The fin, its tip still missing: it is on the javelin.
-    dorsal = [((0, .42, .36 - .115 * i), (0, (.93, 1.02, .96, .84, .68)[i], .02 - .115 * i), (0, .03, .04)) for i in range(5)]
+    dorsal = [((0, .42, .36 - .15 * i), (0, (.93, 1.02, .90, .70)[i], .02 - .145 * i), (0, .03, .04)) for i in range(4)]
     b.add(*fin(dorsal, 75.0, .032, (.35, .68)))
     ring = [(math.sin(a) * .560, -.035 + math.cos(a) * (.475 if math.cos(a) > 0 else .440), -.72 + .10 * math.sin(a)) for a in [2 * math.pi * i / 10 for i in range(11)]]
     ring = [(x * .86, y * .92, z) for x, y, z in ring]
-    b.add(o.chain(ring, .105, .060, .021, 3, 7, 4, lambda p: Vector((p.x, p.y, 0))), o.rusty(9.0))
+    b.add(o.chain(ring, .105, .060, .021, 3, 7, 3, lambda p: Vector((p.x, p.y, 0))), o.rusty(9.0))
     # A torn end off the fin, and the "on loan" tag.
-    s.on("_line").add(o.chain([(0, 0, 0), (0, -.10, -.10), (.02, -.24, -.17), (.02, -.40, -.19)], .058, .034, .012, 3, 8, 4), o.rusty(10.0))
+    s.on("_line").add(o.chain([(0, 0, 0), (0, -.10, -.10), (.02, -.24, -.17), (.02, -.40, -.19)], .058, .034, .012, 3, 7, 3), o.rusty(10.0))
     s.on("_loan_tag").add(k.plate([(-.06, -.21), (.06, -.21), (.06, -.04), (.03, 0), (-.03, 0), (-.06, -.04)], .012, .003), "E8D8A8", rot(y=80), flat=True)
     # Tail and its crescent.
     t = s.on("_tail")
@@ -262,10 +267,10 @@ def javelins(s):
         j.add(vm.lathe([(.004, -.640), (.022, -.585), (.019, -.56), (.020, 0), (.018, 1.22), (0, 1.23)], 8), o.rusty(12.0))
         blade = k.plate([(-.060, 0), (.055, 0), (.078, .075), (.066, .170), (.030, .300), (-.030, .430), (-.028, .300), (-.050, .170), (-.075, .075)], .034, .013)
         j.add(blade, lambda co: blend(rgb("C09A5C"), rgb("FFFAEA"), smoothstep(1.24, 1.42, co[1])), tr(0, 1.215, 0) @ rot(y=90), flat=True)
-        for i in range(5):
-            y = 1.32 + i * .058
+        for i in range(4):
+            y = 1.33 + i * .070
             for z in (-1, 1):
-                j.add(vm.moved(o.tooth(.026, .013, 0, .5, 4), rot(x=62 * z)), "F4E8CC", tr(0, y, (.066 - .008 * i) * -z + (.004 if z > 0 else -.004 * i)))
+                j.add(vm.moved(o.tooth(.026, .013, 0, .5, 4), rot(x=62 * z)), "F4E8CC", tr(0, y, (.066 - .010 * i) * -z + (.004 if z > 0 else -.005 * i)))
         j.add(o.vertebra(.044, .080, 0, 0, .030), o.bony(81.0, 16), tr(0, 1.195, 0) @ rot(x=90))
         j.add(vm.torus(.030, .012, 10, 5), EMBER, tr(0, 1.135, 0))
         coil = [(math.cos(a) * .030, 1.10 - a * .0165, math.sin(a) * .030) for a in [i * 1.0 for i in range(10)]]
@@ -275,7 +280,7 @@ def javelins(s):
 
 def build(b):
     s = Skin(b, __file__)
-    s.body(drop=["head", "forearm_fin", "belt"] + list(range(22, 53)) + list(range(55, 69)) + [125, 126, 127, 128, 129, 130, 131, 162, 163, 164, 165, 166, 167])
+    s.body(drop=["head", "forearm_fin", "belt"] + list(range(7, 19)) + list(range(22, 53)) + list(range(55, 69)) + [125, 126, 127, 128, 129, 130, 131, 162, 163, 164, 165, 166, 167])
     head(s)
     trunk(s)
     tail(s)

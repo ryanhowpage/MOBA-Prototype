@@ -44,19 +44,19 @@ def bolts(s, node, spots, r=.020, color=OLD):
 def collar(s):
     ring = turned([(.31, -.075), (.345, -.080), (.360, -.060), (.352, -.020), (.312, .020), (.292, .058), (.300, .070), (.288, .086), (.250, .086), (.250, -.05)], 28)
     at = tr(0, .800, .010) @ vm.scl(1.06, 1, .98)
-    metal(s, "torso", ring, worn(seed=2), at)
+    metal(s, "_collar", ring, worn(seed=2), at)
     spots = []
     for i in range(12):
         a = 2 * math.pi * (i + .5) / 12
         n = Vector((math.sin(a), .75, math.cos(a)))
         spots.append((Vector((math.sin(a) * .336 * 1.06, .800 - .002, .010 + math.cos(a) * .336 * .98)), n))
-    bolts(s, "torso", spots, .024)
+    bolts(s, "_collar", spots, .024)
     # Four clamps down over the chest and back.
     for d in (-32, 32, 148, 212):
         a = math.radians(d)
         m = tr(math.sin(a) * .372, .742, .010 + math.cos(a) * .350) @ rot(y=d)
-        s.on("torso").add(vm.moved(k.block(.060, .130, .030, .008), m), OLD + "m", flat=True)
-        s.on("torso").add(vm.moved(vm.cylinder(.012, .012, .074, 6), m @ tr(-.037, -.042, .018) @ rot(z=-90)), DARK + "mn")
+        s.on("_collar").add(vm.moved(k.block(.060, .130, .030, .008), m), OLD + "m", flat=True)
+        s.on("_collar").add(vm.moved(vm.cylinder(.012, .012, .074, 6), m @ tr(-.037, -.042, .018) @ rot(z=-90)), DARK + "mn")
 
 
 def port(s, m, r, bars=False):
