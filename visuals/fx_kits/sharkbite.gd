@@ -23,14 +23,14 @@ func _init() -> void:
 
 
 ## A dorsal fin one unit tall, swept back from +Z.
-func _fin() -> ArrayMesh:
+static func _fin() -> ArrayMesh:
 	if _fin_mesh == null:
 		_fin_mesh = _blade([[0.0, 0.62, -0.42, 0.1], [0.35, 0.36, -0.36, 0.075], [0.7, 0.02, -0.42, 0.045], [1.0, -0.42, -0.62, 0.012]])
 	return _fin_mesh
 
 
 ## A shark's tooth one unit tall and one wide, flat to +Z and hooked at the tip.
-func _tooth() -> ArrayMesh:
+static func _tooth() -> ArrayMesh:
 	if _tooth_mesh == null:
 		_tooth_mesh = _blade([[0.0, 0.5, -0.5, 0.17], [0.2, 0.42, -0.4, 0.2], [0.6, 0.14, -0.24, 0.12], [1.0, -0.12, -0.16, 0.015]], Basis(Vector3.UP, PI / 2.0))
 	return _tooth_mesh

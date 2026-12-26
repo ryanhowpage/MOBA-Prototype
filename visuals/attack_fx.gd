@@ -184,15 +184,13 @@ static func swing(u, target, charged := "") -> void:
 	var pivot := Node3D.new()
 	root.add_child(pivot)
 	var gap := Game.flat_dist(at, to)
-	# Only a skin draws a swing of its own.
-	if not rec.has("skin") or not FxKit.for_rec(rec).swung(pivot, rec, gap):
-		match rec.style:
-			"thrust":
-				_thrust(pivot, rec, gap)
-			"bash":
-				_bash(pivot, rec, gap)
-			_:
-				_sweep(pivot, rec, gap)
+	match rec.style:
+		"thrust":
+			_thrust(pivot, rec, gap)
+		"bash":
+			_bash(pivot, rec, gap)
+		_:
+			_sweep(pivot, rec, gap)
 	root.get_tree().create_timer(SWING_LIFE + 0.6, false).timeout.connect(root.queue_free)
 	if target != null and is_instance_valid(target):
 		hit(target, rec)
