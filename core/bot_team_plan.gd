@@ -315,23 +315,25 @@ func _pick_side_laner(bots: Array) -> void:
 	if side == null or Game.is_eliminated(team):
 		side_laner = null
 		return
-	if is_instance_valid(side_laner) and (side_laner.alive or side_laner.respawn_left <= SIDE_LANER_WAIT):
-		return
-	side_laner = null
 	var living := Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == team and u.alive)
-	if living.size() < 2:
-		return
 	var lane_of := {}
 	for b in bots:
 		if is_instance_valid(b.champ):
 			lane_of[b.champ] = null if b is JungleAI else Game.live_lane(b.lane)
+	# A person out there has the lane, even if a bot was already playing it.
+	for c in living:
+		if not lane_of.has(c) and side.distance_to(c.global_position) <= side.width and side.team_progress(team, c.global_position) > SIDE_LANE_OUT:
+			side_laner = null
+			return
+	if is_instance_valid(side_laner) and (side_laner.alive or side_laner.respawn_left <= SIDE_LANER_WAIT):
+		return
+	side_laner = null
+	if living.size() < 2:
+		return
 	var spot := side.team_point(team, side.length() * 0.25)
 	var best_d := INF
 	for c in living:
 		if not lane_of.has(c):
-			if side.distance_to(c.global_position) <= side.width and side.team_progress(team, c.global_position) > SIDE_LANE_OUT:
-				side_laner = null
-				return
 			continue
 		var d := Game.flat_dist(c.global_position, spot) - (1000.0 if lane_of[c] == side else 0.0)
 		if d < best_d:

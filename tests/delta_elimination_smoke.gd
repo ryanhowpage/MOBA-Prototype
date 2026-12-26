@@ -144,6 +144,21 @@ func _run() -> void:
 	_check(_minions().back().is_super, "super minions once the gate at the far end is down")
 	side.gate_down[Game.TEAM_GREEN] = false
 
+	print("\n== Who plays the side lane")
+	var bots: Array = blues.slice(1).map(func(c): var ai := BotAI.new(); ai.champ = c; ai.lane = Game.lanes[0]; return ai)
+	var plan := BotTeamPlan.for_team(Game.TEAM_BLUE)
+	plan._pick_side_laner(bots)
+	_check(plan.side_laner != null and plan.side_laner != blues[0], "a blue bot takes the side lane")
+	var home_spot: Vector3 = blues[0].global_position
+	blues[0].global_position = side.team_point(Game.TEAM_BLUE, 60.0)
+	plan._pick_side_laner(bots)
+	_check(plan.side_laner == null, "it leaves the lane to a person who walks out there")
+	blues[0].global_position = home_spot
+	plan._pick_side_laner(bots)
+	_check(plan.side_laner != null, "and takes it back once they leave")
+	for ai in bots:
+		ai.free()
+
 	print("\n== Red stays out, and the waves meet in its base")
 	for m in _minions():
 		m.queue_free()
@@ -179,8 +194,12 @@ func _run() -> void:
 
 	print("\n== The last team left wins")
 	var blue_core = _team_units(Game.TEAM_BLUE, func(u): return u is CoreStructure)[0]
+	var feed: KillFeed = get_tree().root.find_children("*", "KillFeed", true, false)[0]
+	var told := [0]
+	feed.child_entered_tree.connect(func(n): told[0] += int(n is Label and n.text.begins_with("The Side Lane")))
 	blue_core.die(greens[0])
 	await _frames(2)
+	_check(told[0] == 0, "the feed doesn't announce a side lane when the match ends")
 	_check(Game.side_lane() == side, "the side lane stays as it is at the end")
 	Game.eliminated = []
 	Game.refresh_lanes()
