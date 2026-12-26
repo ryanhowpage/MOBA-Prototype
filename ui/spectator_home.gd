@@ -44,6 +44,7 @@ var _obs_set_up: Button
 var _feed: EventFeed
 var _feed_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _feed_show: Button
+var _feed_voyagers: Button
 var _standings: StandingsBoard
 var _cup: CupPage
 var _cup_button: Button
@@ -178,8 +179,10 @@ func _build() -> void:
 		_show_cup(true)
 		_cup.set_up(true)))
 	var explain := HowItWorks.instance(get_tree()).menu()
-	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8 bring them up in the draft and the match too."
-	_feed_show.add_sibling(explain)
+	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8, and F for the draft, bring them up in the draft and the match too."
+	_feed_voyagers = _button("Voyager Stats", func() -> void: HowItWorks.instance(get_tree()).press(HowItWorks.VOYAGERS))
+	_feed_show.add_sibling(_feed_voyagers)
+	_feed_voyagers.add_sibling(explain)
 	page.add_child(event.get_meta("panel"))
 	_home_panels.assign([live, replays, obs, event].map(func(c: Control) -> Control: return c.get_meta("panel")))
 	_cup = CupPage.new(_feed)
@@ -226,6 +229,9 @@ func _show_cup(on: bool) -> void:
 func _show_feed() -> void:
 	_feed_note.text = _feed.note if _feed.address != "" else "Standings and bracket for your broadcast. Put in the tournament's bracket page"
 	_feed_show.disabled = not _feed.has_event()
+	if _feed_voyagers != null:
+		_feed_voyagers.tooltip_text = HowItWorks.instance(get_tree()).problem(HowItWorks.VOYAGERS)
+		_feed_voyagers.disabled = _feed_voyagers.tooltip_text != ""
 
 
 ## Fills the window with the standings. A click or Esc puts them away.

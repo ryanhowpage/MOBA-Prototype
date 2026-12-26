@@ -1,11 +1,12 @@
-"""Writes the /v1/event pages that tests/stats_graphics_smoke.gd and tests/cup_page_smoke.gd read, by
+"""Writes the /v1/event and /v1/voyagers pages that tests/stats_graphics_smoke.gd and tests/cup_page_smoke.gd read, by
 playing a whole made-up cup through the real event service and format engine
-(deploy/events). Run it again when that page changes:
+(deploy/events). Run it again when those pages change:
     python3 tests/fixtures/event_pages/make.py
 """
 import importlib.util
 import json
 import random
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -19,7 +20,12 @@ spec.loader.exec_module(bracket)
 
 NAMES = ["Deep Field", "Red Shift", "Green Static", "Comet Tail", "Drift Kings", "Iron Comets",
          "Helix", "Orbit Six", "Zero G", "Vanta", "Nova Nine", "Pulse"]
+VOYAGERS = [re.search(r'^display_name = "(.+)"$', text.split("[resource]")[1], re.M)[1]
+            for text in (path.read_text(encoding="utf-8") for path in sorted((HERE.parents[2] / "data").glob("*.tres")))
+            if 'script_class="ChampionData"' in text]
+random.Random(3).shuffle(VOYAGERS)
 rng = random.Random(7)
+draft_rng = random.Random(11)
 pages = {}
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -56,6 +62,28 @@ with tempfile.TemporaryDirectory() as tmp:
                 game.update(placement=teams, cores_credited={teams[0]: rng.choice([1, 2])},
                             reactor_captures={rng.choice(teams): 1}, eliminated_at={teams[1]: 1700, teams[2]: 1200})
             cup.record_game(mid, game)
+            write_result(mid, game)
+
+    def write_result(mid, game):
+        """What the game server would have written, as far as the Voyager stats read it."""
+        size, bans = (3, 2) if len(game["teams"]) == 3 else (5, 5)
+        drafted = weighted((size + bans) * len(game["teams"]))
+        teams, banned = [], []
+        for t, team in enumerate(game["teams"]):
+            banned.append([drafted.pop(0) for _ in range(bans)])
+            won = team == game["winner"]
+            teams.append(dict(team=t, players=[dict(name=drafted.pop(), kills=draft_rng.randint(1, 9 if won else 5),
+                deaths=draft_rng.randint(0, 4 if won else 8), assists=draft_rng.randint(2, 14 if won else 8),
+                damage_to_champions=[draft_rng.randint(4000, 16000), draft_rng.randint(0, 9000), 0]) for _ in range(size)]))
+        Path(tmp, game["key"]).write_text(json.dumps(dict(teams=teams, winner=game["teams"].index(game["winner"]), draft=dict(bans=banned))))
+        app.state["processed"][game["key"]] = mid
+
+    def weighted(n):
+        """`n` different Voyagers, the first in VOYAGERS most likely."""
+        left, out = VOYAGERS[:], []
+        while len(out) < n:
+            out.append(left.pop(min(int(draft_rng.expovariate(0.09)), len(left) - 1)))
+        return out
 
     save("start")
     for r in range(1, 4):
@@ -86,6 +114,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for mid in ("LR2a", "LR2b", "LS", "LF", "GF"):
         play(mid)
     save("over")
+    voyagers = app.voyagers()
 
 (HERE / "pages.json").write_text(json.dumps(pages, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+(HERE / "voyagers.json").write_text(json.dumps(voyagers, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
 print({k: (v["phase"], len(json.dumps(v))) for k, v in pages.items()})

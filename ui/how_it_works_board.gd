@@ -1,8 +1,8 @@
 class_name HowItWorksBoard
 extends BroadcastCanvas
 ## A full-screen graphic that explains one of the game's own mechanics to
-## viewers: buying back a fallen tower, Team Ordnance, the team gold pool or how
-## The Delta is won. Every price and time is read from the game's rules files,
+## viewers: buying back a fallen tower, Team Ordnance, the team gold pool, how
+## The Delta is won or the tournament draft. Every price and time is read from the game's rules files,
 ## so a balance change changes it here too. ui/how_it_works.gd shows it.
 
 const LEFT := HORIZONTAL_ALIGNMENT_LEFT
@@ -16,12 +16,18 @@ const DELTA_MAP := preload("res://art/minimap/delta.png")
 const RULES: TeamRules = preload("res://data/team_rules.tres")
 const DELTA: ModeRules = preload("res://data/modes/delta.tres")
 
+const DRAFT: DraftRules = preload("res://data/draft_rules.tres")
+
 var topic := ""
+## Which team drafts first when a two-team draft is on, or -1.
+var first_team := -1
 ## What stands in the top corners.
 var title := "The Relay"
 var sides: Array = []
 ## Each team's shared gold during a match, or [] outside one.
 var pools: Array = []
+## Each draft's steps, once asked for.
+var _steps := {}
 
 
 func _ready() -> void:
@@ -44,6 +50,10 @@ func _draw() -> void:
 			_pool()
 		"delta":
 			_delta()
+		"draft_delta":
+			_draft(3)
+		"draft_five":
+			_draft(2)
 
 
 func _title(words: String, line: String) -> void:
@@ -199,6 +209,102 @@ func _delta() -> void:
 	head(X + 28, 872, W - 56, "The %s" % r.display_name, 34, DarkRelay.GOLD)
 	para(X + 28, 902, W - 56, "Opens in the center at %s. Hold it alone for %s for gold, stronger waves and %s more damage to buildings." % [
 		BroadcastStats.clock(r.open_seconds), seconds(r.capture_seconds), BroadcastStats.percent(r.structure_damage_bonus)], 26, BODY)
+
+
+# ---------------------------------------------------------- pick and ban
+
+## Every step of the tournament draft for two teams of five or three of three:
+## [[phase, team], ...] with team 0 drafting first. Asked from the real draft
+## (net/draft.gd), so this can't fall behind it.
+static func draft_steps(teams: int) -> Array:
+	var rules: DraftRules = DRAFT.duplicate()
+	rules.bot_learned_draft = false
+	var draft := Draft.new()
+	draft.tournament = true
+	draft.setup(rules, teams, 3 if teams == 3 else 5, ChampionSelect.find_champions())
+	var out := []
+	for turn in draft.turns:
+		for slot in turn.slots:
+			out.append([turn.phase, int(slot.team)])
+	return out
+
+
+## A row per team, a column per step.
+func _draft(teams: int) -> void:
+	if not _steps.has(teams):
+		_steps[teams] = draft_steps(teams)
+	var steps: Array = _steps[teams]
+	var bans := DRAFT.tournament_bans_for(3 if teams == 3 else 5)
+	_title("The Draft On The Delta" if teams == 3 else "The Draft In 5v5",
+		"%d bans and %d picks for each team, in this order. Once a Voyager is picked or banned, no team can take it in that game." % [bans, 3 if teams == 3 else 5])
+	const NAMES := 270.0
+	const GAP := 30.0
+	const TOP := 416.0
+	var groups := 1
+	for i in range(1, steps.size()):
+		groups += int(steps[i][0] != steps[i - 1][0])
+	var w := (WIDE - NAMES - GAP * (groups - 1)) / steps.size()
+	var row_h := 132.0 if teams == 3 else 180.0
+	for t in teams:
+		var y := TOP + t * (row_h + 10.0)
+		draw_rect(Rect2(EDGE, y, WIDE, row_h), DarkRelay.INSET)
+		draw_rect(Rect2(EDGE, y, 8, row_h), _side_color(teams, t))
+		var side := t if teams == 3 else -1 if first_team < 0 else posmod(first_team + t, 2)
+		var order: String = ["First Pick", "Second Pick"][t] if teams == 2 else ""
+		var who: String = order if side < 0 else str(sides[side]) if side < sides.size() else Game.side_name(side)
+		head(EDGE + 30, y + row_h / 2.0 - (16.0 if order not in ["", who] else 0.0), NAMES - 46, who, 34, _side_color(teams, t).lightened(BRIGHT))
+		if order not in ["", who]:
+			small(EDGE + 30, y + row_h / 2.0 + 22, NAMES - 46, order, 20)
+	var x := EDGE + NAMES
+	var start := x
+	for i in steps.size():
+		if i > 0 and steps[i][0] != steps[i - 1][0]:
+			x += GAP
+			start = x
+		var ban: bool = steps[i][0] == Draft.PHASE_BAN
+		var t: int = steps[i][1]
+		var box := Rect2(x + 3, TOP + t * (row_h + 10.0) + 14, w - 6, row_h - 28)
+		var col := _side_color(teams, t)
+		if ban:
+			draw_rect(box, DarkRelay.VOID)
+			draw_rect(box, DarkRelay.BAD, false, 2.0)
+			var c := box.get_center() - Vector2(0, 12)
+			draw_line(c + Vector2(-13, -13), c + Vector2(13, 13), DarkRelay.BAD, 5.0, true)
+			draw_line(c + Vector2(-13, 13), c + Vector2(13, -13), DarkRelay.BAD, 5.0, true)
+		else:
+			draw_rect(box, col.darkened(0.6))
+			draw_rect(box, col, false, 2.0)
+			var c := box.get_center() - Vector2(0, 12)
+			draw_circle(c - Vector2(0, 9), 9.0, Color.WHITE)
+			draw_circle(c + Vector2(0, 14), 14.0, Color.WHITE)
+			draw_rect(Rect2(c + Vector2(-16, 14), Vector2(32, 16)), col.darkened(0.6))
+		small(box.position.x, box.end.y - 20, box.size.x, "Ban" if ban else "Pick", 20, DarkRelay.TRUE_TEXT, CENTER)
+		small(box.position.x, 390, box.size.x, str(i + 1), 20, DarkRelay.TEXT_2, CENTER)
+		x += w
+		if i == steps.size() - 1 or steps[i + 1][0] != steps[i][0]:
+			head(start + 3, 346, maxf(x - start, 160), ("Ban" if ban else "Pick") + ("" if x - start < w + 1.0 else "s"), 28, DarkRelay.TRUE_TEXT)
+	var y := TOP + teams * (row_h + 10.0) + 26.0
+	var clock := "%s for each ban and %s for each pick. A team also has %s to spare over all its picks." % [
+		seconds(DRAFT.tournament_ban_time), seconds(DRAFT.tournament_pick_time), seconds(DRAFT.tournament_reserve)]
+	var notes := [["Who Goes First", "One team chooses its side or its place in the draft, and the other team gets the other choice. The higher seed chooses in game 1, then the team that just lost."],
+		["Fearless Series", "A team can't pick a Voyager it already played earlier in the series. The other team still can."], ["The Clock", clock]]
+	if teams == 3:
+		notes = [["One Pick Before The Bans", "%s picks first, so nobody can ban that Voyager." % (str(sides[1]) if sides.size() == 3 else Game.side_name(1))],
+			["Fresh Every Game", "The next game starts with every Voyager open again."], ["The Clock", clock]]
+	var col_w := (WIDE - 96.0) / 3.0
+	for i in 3:
+		var at := EDGE + i * (col_w + 48.0)
+		draw_rect(Rect2(at, y, col_w, 4), DarkRelay.GOLD)
+		head(at, y + 40, col_w, notes[i][0], 32)
+		para(at, y + 68, col_w, notes[i][1], 25, BODY)
+
+
+## The Delta's first team is always the first side. In 5v5 either side can go
+## first, so the two rows only take the teams' colors once that is known.
+func _side_color(teams: int, t: int) -> Color:
+	if teams == 3:
+		return Game.team_color(t)
+	return Game.team_color(posmod(first_team + t, 2)) if first_team >= 0 else [DarkRelay.SIGNAL, DarkRelay.ENERGY_TEXT][t]
 
 
 ## "4 seconds" or "2.5 seconds".

@@ -79,7 +79,8 @@ func _mechanics() -> void:
 		how.press(what)
 		_check(how.topic == what and how._board.is_visible_in_tree(), "%s comes up" % HowItWorks.TOPICS[what])
 		await _draw(how._board, "how_%s" % what)
-		_check(Keybinds.label(HowItWorks.action(what)) == ["F5", "F6", "F7", "F8"][HowItWorks.TOPICS.keys().find(what)], "with a key of its own")
+		_check(Keybinds.label(HowItWorks.action(what)) == ["F5", "F6", "F7", "F8", "F", "F"][HowItWorks.TOPICS.keys().find(what)], "with a key of its own")
+	how.press("delta")
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_F8
 	key.keycode = KEY_F8
@@ -92,15 +93,62 @@ func _mechanics() -> void:
 	add_child(menu)
 	menu.get_popup().about_to_popup.emit()
 	menu.get_popup().index_pressed.emit(1)
-	_check(menu.get_popup().item_count == 4 and how.topic == "ordnance", "the list has all four")
+	_check(menu.get_popup().item_count == HowItWorks.TOPICS.size() and how.topic == "ordnance", "the list has them all")
 	key = key.duplicate()
 	key.physical_keycode = KEY_ESCAPE
 	key.keycode = KEY_ESCAPE
 	get_viewport().push_input(key)
 	_check(how.topic == "", "Esc puts it away too")
 	menu.free()
+	_draft_format(how)
+	await _voyager_stats(how)
 	for b in TeamSystems.load_buffs():
 		_check(HowItWorksBoard.ordnance_line(b) != b.description and not HowItWorksBoard.ordnance_line(b).contains("%"), "%s has a line for viewers" % b.display_name)
+
+
+## The pick and ban graphic says what the tournament draft does.
+func _draft_format(how: HowItWorks) -> void:
+	var line := func(teams: int) -> String:
+		return "".join(HowItWorksBoard.draft_steps(teams).map(func(s: Array) -> String:
+			return "AaBbCc"[s[1] * 2 + int(s[0] == Draft.PHASE_BAN)]))
+	_check(line.call(3) == "BabccbaACCBABAC", "The Delta's order, bans in small letters: " + line.call(3))
+	_check(line.call(2) == "abababABBAABbabaBAAB", "5v5's order: " + line.call(2))
+	var net := DedicatedServer.instance(get_tree())
+	var before := net.lobby
+	net.lobby = {"team_count": 3}
+	_check(how.draft_topic() == "draft_delta", "F shows the draft of the match that is on")
+	net.lobby = {"team_count": 2}
+	_check(how.draft_topic() == "draft_five", "in 5v5 too")
+	net.lobby = before
+
+
+func _voyager_stats(how: HowItWorks) -> void:
+	var feed := EventFeed.instance(get_tree())
+	var had := feed.data
+	feed.data = {}
+	how.press(HowItWorks.VOYAGERS)
+	_check(how.topic == "" and how.problem(HowItWorks.VOYAGERS) != "", "no tournament, no Voyager stats")
+	feed.data = _pages.upper_final_done
+	feed._on_voyagers(HTTPRequest.RESULT_SUCCESS, 404, [], "Not found".to_utf8_buffer())
+	_check(how.problem(HowItWorks.VOYAGERS).contains("doesn't send"), "an older event service has none")
+	var text := FileAccess.get_file_as_string("res://tests/fixtures/event_pages/voyagers.json")
+	feed._on_voyagers(HTTPRequest.RESULT_SUCCESS, 200, [], text.to_utf8_buffer())
+	how.press(HowItWorks.VOYAGERS)
+	_check(how.topic == HowItWorks.VOYAGERS and how._voyagers.is_visible_in_tree() and not how._board.visible, "Voyager Stats come up")
+	_check(Keybinds.label(HowItWorks.action(HowItWorks.VOYAGERS)) == "G", "on G")
+	await _draw(how._voyagers, "voyagers")
+	var rows := EventFeed.voyager_table(feed.voyagers)
+	_check(rows.size() > 10 and rows[0].seen >= rows[1].seen and rows.all(func(r: Dictionary) -> bool: return r.seen <= 1.0 and r.won <= 1.0), "most picked or banned first")
+	_check(rows.all(func(r: Dictionary) -> bool: return how._voyagers._known.has(r.name)), "every name has its portrait")
+	var one: Dictionary = EventFeed.voyager_table({"games": 4.0, "voyagers": [
+		{"name": "A", "picks": 2.0, "wins": 1.0, "bans": 1.0, "kills": 5.0, "deaths": 2.0, "assists": 8.0, "damage": 3000.0}]})[0]
+	_check([one.seen, one.picked, one.banned, one.won, one.kda, one.damage] == [0.75, 0.5, 0.25, 0.5, [2.5, 1.0, 4.0], 1500], "shares and averages add up")
+	feed._on_voyagers(HTTPRequest.RESULT_SUCCESS, 200, [], '{"games": 1, "voyagers": [{"name": 5}]}'.to_utf8_buffer())
+	_check(feed.voyagers.is_empty(), "a broken page is dropped")
+	await _draw(how._voyagers, "voyagers_none")
+	how.press("")
+	_check(not how._voyagers.visible, "and goes away")
+	feed.data = had
 
 
 func _wire() -> void:
