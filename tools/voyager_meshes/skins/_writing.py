@@ -1,32 +1,44 @@
-"""Lines of an invented script in light: letters built from a stem and a few
-strokes, laid along any curve. No real alphabet."""
+"""Lines of an oath in light: plain capitals built from straight strokes, laid
+along any curve."""
 
 import math
-import random
 
 import bmesh
 import vm
 from vm import Vector, lerp, rot, tr
 from voyagers import o6kit as k
 
-# Each letter: strokes as (x0, y0, x1, y1) in a box one high, x from -.3 to .3.
-LETTERS = (
-    ((0, -.5, 0, .5), (0, .1, .28, .34)),
-    ((-.16, -.5, -.16, .5), (-.16, .5, .22, .22), (-.16, -.1, .22, .22)),
-    ((0, -.5, 0, .5), (-.24, -.14, .24, .16)),
-    ((.14, -.5, .14, .5), (.14, .36, -.26, .08), (.14, -.02, -.26, -.30)),
-    ((-.14, -.5, -.14, .5), (-.14, -.5, .24, -.22), (-.14, .1, .20, .34)),
-    ((0, -.5, 0, .26), (-.24, .5, 0, .22), (.24, .5, 0, .22)),
-    ((-.18, -.5, -.18, .5), (.18, -.5, .18, .5), (-.18, .16, .18, -.12)),
-    ((0, -.3, 0, .5), (0, -.3, .24, -.5), (0, -.3, -.24, -.5)),
-)
+# The oath. Plain English capitals, so that nothing in it can be taken for
+# another sign.
+OATH = "I WILL STAND HERE UNTIL THE LAST OF THEM IS HOME "
+# Each capital: strokes as (x0, y0, x1, y1) in a box one high, x from -.25 to .25.
+LETTERS = {
+    "A": ((-.2, -.5, 0, .5), (0, .5, .2, -.5), (-.11, -.12, .11, -.12)),
+    "D": ((-.18, -.5, -.18, .5), (-.18, .5, .2, .18), (.2, .18, .2, -.18), (.2, -.18, -.18, -.5)),
+    "E": ((-.18, -.5, -.18, .5), (-.18, .5, .2, .5), (-.18, 0, .12, 0), (-.18, -.5, .2, -.5)),
+    "F": ((-.18, -.5, -.18, .5), (-.18, .5, .2, .5), (-.18, 0, .12, 0)),
+    "H": ((-.2, -.5, -.2, .5), (.2, -.5, .2, .5), (-.2, 0, .2, 0)),
+    "I": ((0, -.5, 0, .5),),
+    "K": ((-.18, -.5, -.18, .5), (-.18, -.05, .2, .5), (-.06, .12, .2, -.5)),
+    "L": ((-.18, -.5, -.18, .5), (-.18, -.5, .2, -.5)),
+    "M": ((-.23, -.5, -.23, .5), (-.23, .5, 0, 0), (0, 0, .23, .5), (.23, .5, .23, -.5)),
+    "N": ((-.2, -.5, -.2, .5), (-.2, .5, .2, -.5), (.2, -.5, .2, .5)),
+    "O": ((-.2, -.5, -.2, .5), (-.2, .5, .2, .5), (.2, .5, .2, -.5), (.2, -.5, -.2, -.5)),
+    "P": ((-.18, -.5, -.18, .5), (-.18, .5, .2, .5), (.2, .5, .2, .02), (.2, .02, -.18, .02)),
+    "R": ((-.18, -.5, -.18, .5), (-.18, .5, .2, .5), (.2, .5, .2, .02), (.2, .02, -.18, .02), (-.04, .02, .2, -.5)),
+    "S": ((-.2, -.5, .2, -.5), (.2, -.5, .2, .0), (.2, .0, -.2, .0), (-.2, .0, -.2, .5), (-.2, .5, .2, .5)),
+    "T": ((0, -.5, 0, .5), (-.23, .5, .23, .5)),
+    "U": ((-.2, .5, -.2, -.5), (-.2, -.5, .2, -.5), (.2, -.5, .2, .5)),
+    "V": ((-.22, .5, 0, -.5), (0, -.5, .22, .5)),
+    "W": ((-.25, .5, -.13, -.5), (-.13, -.5, 0, .2), (0, .2, .13, -.5), (.13, -.5, .25, .5)),
+}
 
 
 def letter(i, high, thick=0.0, stroke=.13):
     """One letter as flat strokes, its face toward +Z. With a `thick` it is
     written on both sides, for letters that hang in the air."""
     bm, w = bmesh.new(), stroke * high / 2
-    for x0, y0, x1, y1 in LETTERS[i % len(LETTERS)]:
+    for x0, y0, x1, y1 in LETTERS[i]:
         a, c = Vector((x0, y0, 0)) * high, Vector((x1, y1, 0)) * high
         d = (c - a).normalized()
         side, on = Vector((d.y, -d.x, 0)) * w, d * w * .7
@@ -37,18 +49,19 @@ def letter(i, high, thick=0.0, stroke=.13):
     return bm
 
 
-def line(place, n, high, seed=1, thick=0.0, words=(3, 6), stroke=.13):
-    """`n` letters as one piece. place(t) for t 0..1 is where each stands (its
-    +X along the line, +Z out). Gaps part them into words."""
-    rng = random.Random(seed)
-    bits, left = [], rng.randint(*words)
-    for i in range(n):
-        if left == 0:
-            left = rng.randint(*words)
-            continue
-        left -= 1
-        bits.append(vm.moved(letter(rng.randrange(len(LETTERS)), high * rng.uniform(.92, 1.06), thick, stroke), place((i + .5) / n)))
-    return vm.merge(*bits)
+def line(place, n, high, word=0, thick=0.0, stroke=.13):
+    """The words of the oath that fit in `n` places, from its word number `word`
+    on, as one piece in the middle of the line. place(t) for t 0..1 is where each letter stands (its +X along the line, +Z
+    out)."""
+    said = (OATH * 3).split()
+    text = ""
+    for w in said[word % len(OATH.split()):]:  # whole words, as many as fit
+        if len(text + w) > n:
+            break
+        text += w + " "
+    text = text[:-1]
+    left = (n - len(text)) / 2
+    return vm.merge(*[vm.moved(letter(c, high, thick, stroke), place((left + i + .5) / n)) for i, c in enumerate(text) if c != " "])
 
 
 def round_body(skin, d0, d1, y0, y1, lift):

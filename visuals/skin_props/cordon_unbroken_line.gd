@@ -8,7 +8,7 @@ const Shapes := preload("res://visuals/fx_kits/skins/oaths_crowds.gd")
 
 
 static func build(_id: String, r: Node3D, m: ChampionModel) -> void:
-	var light := Shapes.spirit("3F86FF", "E6F7FF", 0.34)
+	var light := Shapes.spirit("A3AEC2", "FFFFFF", 0.34)
 	for side: float in [1.0, -1.0]:
 		var at := SkinProps._pivot(r, "l" if side > 0.0 else "r", Vector3(0.7 * side, 0, 0))
 		Shapes.show(at, Shapes.bearer(), light)

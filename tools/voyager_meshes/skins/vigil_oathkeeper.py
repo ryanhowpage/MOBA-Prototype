@@ -65,7 +65,7 @@ def helmet(s, form):
     shell([.080, .010, -.050, -.100], [.026, .030, .022, .016], -180, 180, 26, beak=.036)
     # The brow band with the oath on it, and a cross-shaped guard over the face.
     put(HELM.sheet(-180, 180, [.182, .134], .034, .014, 27)[0], look["trim"])
-    put(wr.line(wr.round_body(HELM, -100, 100, .158, .158, .040), 13, .042, 3), OATH)
+    put(wr.line(wr.round_body(HELM, -100, 100, .158, .158, .040), 13, .042, 0), OATH)
     put(k.sweep([(0, .300, .080), (0, .235, .186), (0, .150, .214), (0, .060, .236), (0, -.030, .232), (0, -.095, .180)], (1, 0, 0), [[(w, -.012), (w * .5, .014), (-w * .5, .014), (-w, -.012)] for w in (.010, .016, .020, .018, .014, .008)]), look["trim"], flat_=True)
     for side in (-1, 1):
         for i in range(3):
@@ -86,7 +86,7 @@ def halo(s):
     put = Put(s, "_halo")
     for r, thick in ((.215, .007), (.318, .010)):
         put(vm.moved(vm.torus(r, thick, 40, 5), rot(x=90)), "FFE9ACg" if r > .3 else "F0C25Am")
-    put(wr.line(wr.wheel(.266), 30, .070, 8, .010, stroke=.15), OATH)
+    put(wr.line(wr.wheel(.266), 32, .066, 0, .010, stroke=.15), OATH)
     for i in range(12):
         a = 30 * i
         put(vm.moved(vm.lathe([(0, 0), (.012, .016), (0, .070 if i % 3 == 0 else .036)], 4), tr() @ rot(z=-a) @ tr(0, .326, 0)), "FFE9ACg", flat_=True)
@@ -123,7 +123,7 @@ def plates(s, form):
         # The oath runs across the breast, line under line.
         rows = ((.628, 13, 46), (.545, 15, 56), (.462, 15, 54), (.390, 11, 40))
         for j, (y, n, a) in enumerate(rows if form == 3 else rows[:3]):
-            put(wr.line(wr.round_body(BODY, -a, a, y, y, .040), n, .058, 20 + j, stroke=.16), OATH)
+            put(wr.line(wr.round_body(BODY, -a, a, y, y, .040), n, .058, (0, 3, 5, 8)[j % 4], stroke=.16), OATH)
         # Skirt plates over the cloth, each with a line along its hem.
         skirt(lame(-178, 178, (.255, .186, .14), (.345, .300, -.40 if form == 2 else -.50), .014, 34), fade(look["shade"], look["cloth"], -.45, .05))
         for d0, d1 in ((24, 82), (-82, -24), (100, 166), (-166, -100)):
@@ -160,7 +160,7 @@ def tabard(s, form):
         put(vm.tube([at(side, t / 5, .003) for t in range(6)], .007, 4), look["trim"])
     for j in range(3 if form == 2 else 5):
         t = .20 + (.70 / (3 if form == 2 else 5)) * j
-        put(wr.line(lambda q: tr(*at(lerp(-.78, .78, q), t, .010)) @ rot(x=-8), 6, .058, 50 + j, words=(3, 7), stroke=.16), OATH)
+        put(wr.line(lambda q: tr(*at(lerp(-.78, .78, q), t, .010)) @ rot(x=-8), 6, .058, (0, 2, 3, 4, 10)[j % 5], stroke=.16), OATH)
 
 
 def cape(s, form):
@@ -190,7 +190,7 @@ def cape(s, form):
                 return tr(*p) @ Matrix(((x.x, y.x, z.x, 0), (x.y, y.y, z.y, 0), (x.z, y.z, z.z, 0), (0, 0, 0, 1)))
             return at
         for j, t in enumerate((.84, .92) if form == 2 else (.64, .73, .82, .91)):
-            put(wr.line(lay(t), 18 if form == 2 else 20, .066, 70 + j, stroke=.16), OATH if form == 2 else "C47F1Cn")
+            put(wr.line(lay(t), 18 if form == 2 else 20, .066, (0, 4, 8, 0)[j % 4], stroke=.16), OATH if form == 2 else "C47F1Cn")
 
 
 def limbs(s, form):
@@ -209,7 +209,7 @@ def limbs(s, form):
             for y in (-.57, -.86):
                 put(SHIN.sheet(-178, 178, [y, y - .022], .022, .018, 14)[0], trim)
             for j in range(2):
-                put(wr.line(wr.round_body(SHIN, -44, 44, -.67 - .09 * j, -.67 - .09 * j, .022), 4, .060, 90 + j, words=(4, 6), stroke=.16), OATH)
+                put(wr.line(wr.round_body(SHIN, -44, 44, -.67 - .09 * j, -.67 - .09 * j, .022), 5, .052, 2 + j, stroke=.16), OATH)
             fan = [(0, -.05), (.06, -.04), (.10, .02), (.12, .10), (.05, .06), (0, .05)]
             put(k.plate(fan if side > 0 else [(-x, y) for x, y in fan][::-1], .014, .003), trim, tr(.095 * side, -.48, .0) @ rot(y=80 * side), flat_=True)
     # Left arm: one round shoulder piece and a bracer; the right one is whole again.
@@ -224,7 +224,7 @@ def limbs(s, form):
         else:
             put(cuff.sheet(-178, 178, [-.33, -.37, -.55], .016, .018, 14)[0], plate)
             put(cuff.sheet(-178, 178, [-.335, -.358], .025, .018, 14)[0], trim)
-            put(wr.line(wr.round_body(cuff, side * 90 - 60, side * 90 + 60, -.45, -.45, .022), 5, .056, 95, words=(4, 6), stroke=.16), OATH)
+            put(wr.line(wr.round_body(cuff, side * 90 - 60, side * 90 + 60, -.45, -.45, .022), 5, .056, 2, stroke=.16), OATH)
         n = {1: 1, 2: 3, 3: 4}[form]
         tilt = tr(.030 * side, .060, 0) @ rot(z=-12 * side)
         for i in range(n):
@@ -272,7 +272,7 @@ def sword(s, form):
         for z in (-1, 1):
             put(k.block(.050, .66, .005, .001), "C9B27A", tr(0, -.55, .012 * z), flat_=True)
             for i in range(5):  # the word
-                put(wr.letter((2, 5, 0, 6, 3)[i], .100, stroke=.13), OATH, tr(0, -.285 - .130 * i, .0165 * z) @ rot(y=0 if z > 0 else 180))
+                put(wr.letter("STAND"[i], .100, stroke=.13), OATH, tr(0, -.285 - .130 * i, .0165 * z) @ rot(y=0 if z > 0 else 180))
         return
     # Written light: a blade you can see through, made of its own letters.
     edge = [(-.050, -.17), (-.074, -.32), (-.058, -1.00), (0, -1.20), (.058, -1.00), (.074, -.32), (.050, -.17)]
@@ -282,7 +282,7 @@ def sword(s, form):
     put(k.block(.016, .86, .016, .004), "FFF7DEg", tr(0, -.60, 0), flat_=True)
     for side in (-1, 1):
         for z in (-1, 1):
-            put(wr.line(lambda t: tr(side * lerp(.036, .030, t), lerp(-.22, -1.03, t), .013 * z) @ rot(y=0 if z > 0 else 180), 10, .062, 30 + side + z * 2, words=(4, 7), stroke=.16), OATH)
+            put(wr.line(lambda t: tr(side * lerp(.036, .030, t), lerp(-.22, -1.03, t), .013 * z) @ rot(y=0 if z > 0 else 180), 10, .062, 0 if side > 0 else 4, stroke=.16), OATH)
 
 
 def shield(s, form):
@@ -307,7 +307,7 @@ def shield(s, form):
     put(disc, look["plate"])
     put(vm.moved(vm.torus(r, .017, 32, 6), rot(x=90)), look["trim"])
     put(vm.moved(vm.torus(r * .56, .009, 28, 5), rot(x=90)), look["trim"], tr(0, 0, .038))
-    put(wr.line(wr.wheel(r * .78, z=.030), 20, .070, 12, stroke=.16), OATH)
+    put(wr.line(wr.wheel(r * .78, z=.030), 20, .066, 0, stroke=.16), OATH)
     put(vm.moved(vm.torus(r * .46, .010, 28, 5), rot(x=90)), "team", tr(0, 0, .044))
     for i in range(8):
         big = .125 if i % 2 == 0 else .085
@@ -380,7 +380,7 @@ def loose(s, form):
     for name, r, y, spans, tilt in (("_lines_a", .47, .30, ((-20, 70), (160, 250)), 9), ("_lines_b", .52, .02, ((60, 140), (240, 320)), -8)):
         put = Put(s, name)
         for i, (a, c) in enumerate(spans):
-            put(wr.line(lambda t, a=a, c=c: rot(x=tilt) @ wr.ring(r, a, c, 0)(t), 10, .072, 40 + i, .008, stroke=.15), OATH)
+            put(wr.line(lambda t, a=a, c=c: rot(x=tilt) @ wr.ring(r, a, c, 0)(t), 10, .072, (0, 2, 6, 8)[i % 4], .008, stroke=.15), OATH)
             if form == 3:
                 put(vm.tube([rot(x=tilt) @ wr.ring(r, a, c, -.042)(q / 8) @ Vector((0, 0, 0)) for q in range(9)], .0045, 4), "FFE9ACg")
 

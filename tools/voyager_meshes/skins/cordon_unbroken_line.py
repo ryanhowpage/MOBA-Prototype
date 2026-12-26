@@ -4,7 +4,7 @@ A militia guard who was told to hold. Form 1 is an iron hat, a quilted coat and 
 plain plank shield with one painted chevron. Form 2 is a knight of the line:
 plate, a blue surcoat, and ghosts of other shields locked on at both sides.
 Form 3 is polished silver, and the giant knight they became stands behind them
-as a bust of blue light.
+as a bust of silver light.
 """
 
 import math
@@ -18,9 +18,9 @@ from voyagers import o6kit as k
 from voyagers.cordon import BODY, HELM
 
 LOOKS = {
-    1: dict(coat="A98F66", seam="7E6845", iron="6C7178", dark="33383F", cloth="3F6D9E", trim="8A7048", light="BFE0FF"),
-    2: dict(coat="2A4E86", seam="182E57", iron="AEB9C6", dark="2A3442", cloth="2D5CA6", trim="D8DEE6", light="A9D6FF"),
-    3: dict(coat="1D3F8C", seam="10234F", iron="EDF2FA", dark="33456B", cloth="1F4DB4", trim="E9C878", light="C4E6FF"),
+    1: dict(coat="A98F66", seam="7E6845", iron="6C7178", dark="33383F", cloth="3F6D9E", trim="8A7048", light="DCE6EE"),
+    2: dict(coat="2A4E86", seam="182E57", iron="AEB9C6", dark="2A3442", cloth="2D5CA6", trim="D8DEE6", light="E2EAF2"),
+    3: dict(coat="1D3F8C", seam="10234F", iron="EDF2FA", dark="33456B", cloth="1F4DB4", trim="E9C878", light="F0F5FA"),
 }
 for _form, _look in LOOKS.items():  # polished bright in form 3, a metal before that
     _look["steel"] = _look["iron"] + ("m" if _form < 3 else "")
@@ -404,7 +404,7 @@ def giant(s):
     pts, ns = zip(*[helm.on(0, y, .010) for y in (.25, .17, .05, -.05, -.12)])
     head.spirit(vm.ribbon(pts, ns, .030, .014), ghost(1, .8))
     slit = helm.sheet(-62, 62, [.056, .030], .004, .010, 11)[0]
-    head(slit, "E8F6FFg")
+    head(slit, "F6F8FAg")
     crest = [(0, .245, .11), (0, .33, .04), (0, .345, -.08), (0, .27, -.20), (0, .10, -.255), (0, -.10, -.25)]
     head.spirit(k.sweep(crest, (1, 0, 0), [[(.012, -.02), (.020, h), (-.020, h), (-.012, -.02)] for h in (.02, .06, .075, .07, .05, .015)]), ghost(.8, .4, -.12, .10))
 
