@@ -12,8 +12,13 @@ var _moon_fan: Array[Node3D] = []  ## Left hand, silver.
 var _sun_grip: Node3D  ## Holds the whole sun fan: turn it to wave the fan.
 var _moon_grip: Node3D  ## The same for the moon fan.
 var _crown: Node3D  ## The half circle of blades and its bells.
-var _ribbon_l: Node3D  ## The blue ribbons at her left temple.
-var _ribbon_r: Node3D  ## The red ribbons at her right temple.
+## The blue ribbons at her left temple, three joints from the head to the
+## bells: rotation.x lifts them behind her, rotation.z swings them sideways.
+var _ribbon_l: Array[Node3D] = []
+var _ribbon_r: Array[Node3D] = []  ## The same in red at her right temple.
+## The skirt's three layers, waist to hem: rotation.y turns one, scale.x and .z
+## open it, scale.y lifts its hem.
+var _skirts: Array[Node3D] = []
 var _bow: Node3D  ## The bow behind and its two long ends.
 
 
@@ -28,8 +33,13 @@ func _build() -> void:
 		_sun_fan.append(pivot(Vector3.ZERO, _sun_grip))
 		_moon_fan.append(pivot(Vector3.ZERO, _moon_grip))
 	_crown = pivot(Vector3(0, 0.18, -0.02), head)
-	_ribbon_l = pivot(Vector3(0.19, 0.055, -0.06), head)
-	_ribbon_r = pivot(Vector3(-0.19, 0.055, -0.06), head)
+	for side: float in [1.0, -1.0]:
+		var chain := _ribbon_l if side > 0.0 else _ribbon_r
+		chain.append(pivot(Vector3(0.19 * side, 0.055, -0.06), head))
+		for i in 2:
+			chain.append(pivot(Vector3(0.043 * side, -0.287, -0.053), chain[-1]))
+	for i in 3:
+		_skirts.append(pivot(Vector3(0, [-0.01, -0.2, -0.45][i], 0), robe))
 	_bow = pivot(Vector3(0, 0.15, -0.16), torso)
 
 
@@ -43,8 +53,15 @@ func _pose(delta: float) -> void:
 	var run := minf(stride_scale, 1.0)
 	var lag := gait_wave(-0.8) * run
 	var air := 0.08 * sin(time * 1.4)
-	_ribbon_l.rotation = Vector3(0.1 + 0.45 * run + 0.12 * lag, 0.0, 0.1 + air)
-	_ribbon_r.rotation = Vector3(0.1 + 0.45 * run - 0.12 * lag, 0.0, -0.1 + air)
+	for i in 3:
+		var late := gait_wave(-0.8 - 0.5 * i) * run
+		var back := (0.45 if i == 0 else 0.12) * run + (0.1 if i == 0 else 0.0)
+		var sway := 0.08 * sin(time * 1.4 - 0.8 * i)
+		_ribbon_l[i].rotation = Vector3(back + 0.12 * late, 0.0, (0.1 if i == 0 else 0.0) + sway)
+		_ribbon_r[i].rotation = Vector3(back - 0.12 * late, 0.0, (-0.1 if i == 0 else 0.0) + sway)
+		var open := 1.0 + (0.05 + 0.03 * i) * flick * 8.0 + 0.02 * run
+		_skirts[i].rotation = Vector3(0.03 * late, 0.06 * late + 0.02 * sin(time * 1.1 - i), 0.0)
+		_skirts[i].scale = Vector3(open, 1.0, open)
 	_bow.rotation = Vector3(0.05 + 0.3 * run, 0.0, 0.06 * sin(time * 1.9) + 0.1 * lag)
 
 

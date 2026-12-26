@@ -128,17 +128,18 @@ def crown(s):
 
 
 def ribbons(s):
-    """A long ribbon from each temple, a bell at its end."""
+    """Two long ribbons from each temple on three joints, a bell at each end."""
     for q, name, cols in ((-1, "_ribbon_r", (RED, ORANGE)), (1, "_ribbon_l", (BLUE, "7F98FF"))):
-        r = s.on(name, like="head")
         for n, (ln, w, dx, dz) in enumerate(((.86, .066, .13, -.16), (.66, .050, .05, -.10))):
             pts = []
-            for i in range(8):
-                f = i / 7
+            for i in range(10):
+                f = i / 9
                 pts.append((q * (.185 + dx * f + .030 * math.sin(f * 8 + n)), .055 - ln * f, -.06 + dz * f + .035 * math.sin(f * 7 + 1.5 * n)))
-            r.add(si.streamer(pts, (.5 * q, 0, 1), [w * .5, w, w, w * 1.05, w * 1.1, w * 1.1, w * 1.15, w * 1.2]), si.fade([cols[1], cols[0], cols[0]], .055 - ln, .05))
+            for j in range(3):
+                r = s.on("%s[%d]" % (name, j), like="head")
+                r.add(si.streamer(pts[3 * j:3 * j + 4], (.5 * q, 0, 1), [w * (.5 if j + i == 0 else 1 + .06 * j) for i in range(4)]), si.fade([cols[1], cols[0], cols[0]], .055 - ln, .05))
             si.bell(r, (pts[-1][0], pts[-1][1] + .006, pts[-1][2]), .026, *(("E6B24A",) if q < 0 else ("C3CEEC", "1B2470")), n=7)
-        r.add(vm.ellipsoid(.034, .030, .030, 9, 6), cols[0], tr(.190 * q, .055, -.060))
+        s.on(name + "[0]", like="head").add(vm.ellipsoid(.034, .030, .030, 9, 6), cols[0], tr(.190 * q, .055, -.060))
 
 
 FAN = .455
@@ -190,21 +191,19 @@ def fan(s, name, side):
 
 def skirts(s):
     """Three tiers. Day on her right in warm silk, night on her left in cool."""
-    rule = s.moves("robe")
     tiers = (([(-.010, .200, .160), (-.120, .262, .235), (-.270, .345, .325)], 14, (RED, ORANGE), (BLUE, "6F88F2"), 0.0),
              ([(-.200, .285, .262), (-.360, .350, .330), (-.520, .425, .405)], 16, ("F6B23C", "FFDD8C"), ("9DB2F5", "DCE6FF"), .10),
              ([(-.450, .365, .345), (-.620, .420, .400), (-.790, .500, .480)], 18, ("B8281E", RED), (DEEP, BLUE), .10))
-    team = None
     for n, (rings, folds, warm, cool, t0) in enumerate(tiers):
         c = si.Pleats(rings, folds, .034, 0, .30, .008)
+        pen = s.on("_skirts[%d]" % n, like="robe")
         y0, y1 = rings[0][0], rings[-1][0]
         for q, cols in ((-1, warm), (1, cool)):
             a0, a1 = (180, 360) if q < 0 else (0, 180)
             out, _ = c.cloth(a0, a1, t0, 1.0, folds * 2, 3, thick=.010)
             _, lining = c.cloth(a0, a1, t0, .99, folds, 1, thick=.012)
-            s.b.add(out, "rgb:FFFFFF+ink", rule, at="robe", color=si.fade([cols[1], cols[0]], y1, lerp(y0, y1, .45)))
-            s.b.add(lining, "rgb:FFFFFF", rule, at="robe", color=si.flat("6E1E22" if q < 0 else "161C50"))
-            pen = s.on("robe", rule)
+            pen.add(out, si.fade([cols[1], cols[0]], y1, lerp(y0, y1, .45)))
+            pen.add(lining, "6E1E22n" if q < 0 else "161C50n")
             pen.add(c.cord(1.0, .010, 0, a0, a1), THREAD if q < 0 else WIRE)
             if n == 2:
                 pen.add(c.cord(.84, .006, .006, a0, a1), THREAD if q < 0 else WIRE)
@@ -219,10 +218,9 @@ def skirts(s):
                     pen.add(si.badge(si.moon(.028)), "F4F8FFn", m, flat=True)
         if n == 1:
             band, _ = c.cloth(rows=1, cols=folds * 4, t0=.90, t1=.965, lift=.008, thick=.008)
-            s.b.add(band, "team", rule, at="robe", ao=False)
+            pen.add(band, "team")
         if n == 0:
             # A bell at every other fold of the top tier.
-            pen = s.on("robe", rule)
             for i in range(folds):
                 p = c.at(360 / folds * (i + .5), 1.0, .010)
                 si.bell(pen, (p.x, p.y, p.z), .021, *(("E6B24A",) if p.x < 0 else ("C3CEEC", "1B2470")), small=True)
