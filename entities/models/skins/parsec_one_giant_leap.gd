@@ -110,7 +110,8 @@ func _recall_pose(w: float) -> void:
 			props["prints/c"].visible = false
 		return
 	var grow := ease01(recall_t / 0.65)
-	bar.scale = Vector3(1, maxf(0.001, grow * w), 1)
+	var leave := maxf(0.001, ease01(recall_left / 0.35))
+	bar.scale = Vector3(leave, maxf(0.001, grow * w * leave), leave)
 	bar.position.z = -1.32
 	var check := ease01(recall_t / 0.71) * ease01((recall_left - 3.42) / 0.63)
 	var rock := sin(PI * ease01((3.99 - recall_left) / 0.84))
@@ -157,7 +158,12 @@ func _death_extra(d: float) -> void:
 	var slide := 1.0 - pow(1.0 - ease01((d - 0.48) / 0.28), 2.0)
 	var sink := ease01((d - 0.82) / 0.16)
 	var bump := sin(PI * ease01((d - 0.52) / 0.13))
-	hips.position = Vector3(0, hip_height + 0.17 * catch - 0.74 * fall + 0.062 * bump, -0.55 + 0.12 * trip + 0.29 * slide)
+	# Carry the idle rock and the star's spring into the three backward steps.
+	var start := time - d * DEATH_TIME
+	var back := lerpf(0.09 * sin(start * 3.1), -0.55, ease01(steps / 3.0))
+	var spring := 0.145 * (1.0 + sin(start * 4.25)) if form == 3 else 0.0
+	hips.position = Vector3(0, hip_height + 0.17 * catch - 0.74 * fall + 0.062 * bump, back + 0.12 * trip + 0.29 * slide)
+	hips.position.y += spring * (1.0 - ease01(d * DEATH_TIME / 0.15))
 	hips.rotation = Vector3(1.53 * trip, 0, 0)
 	leg_l.rotation = Vector3(stride_now + 0.52 * catch + 0.11 * fall, 0, 0.12 * trip)
 	leg_r.rotation = Vector3(-stride_now - 0.46 * catch + 0.11 * fall, 0, -0.14 * trip)
