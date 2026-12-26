@@ -196,8 +196,8 @@ def head(s, f):
     if f == 2:
         # A crest of broken basalt columns.
         for x, z, h, r in ((0, .16, .150, .060), (-.090, .14, .105, .052), (.090, .14, .115, .052), (-.050, .07, .095, .050), (.055, .06, .085, .050), (.0, .25, .090, .048)):
-            pen.add(vm.cylinder(r, r * .94, h, 6, .006), stone(lo, hi, x * 9, 12), local=tr(x, .175 + h / 2, z), flat=True)
-            pen.add(vm.cylinder(r * .58, r * .50, .010, 6), HEAT, local=tr(x, .178 + h, z), flat=True)
+            pen.add(vm.cylinder(r, r * .94, h, 6, .006), stone(lo, hi, x * 9, 12), local=tr(x, .165, z), flat=True)
+            pen.add(vm.cylinder(r * .58, r * .50, .010, 6), HEAT, local=tr(x, .163 + h, z), flat=True)
     else:
         # The highest mountain is on his head, snow and all.
         from skins.crucible_forge_god import peak
@@ -241,7 +241,7 @@ def wheel(s, f):
 def tool(s, f):
     shaft, bit = s.on("_spanner"), s.on("_drill")
     lean = rot(x=195) @ tr(0, -.215, 0)     # the point goes out past his knuckles
-    metal(shaft, vm.cylinder(.034, .034, .60, 10, .004), pick(f, "8A7F72", "4A4448", "6A6468"), lean @ tr(0, .170, 0))
+    metal(shaft, vm.cylinder(.034, .034, .60, 10, .004), pick(f, "8A7F72", "4A4448", "6A6468"), lean @ tr(0, -.110, 0))
     # The motor's housing at the root of the bit, and a pommel.
     metal(shaft, vm.lathe([(.040, .400), (.086, .425), (.100, .460), (.100, .540), (.084, .565)], 14), pick(f, e.worn("8E5C34", "CC9258", 9), "2E2A2D", "5A5054"), lean)
     for y in (.475, .525):
