@@ -109,6 +109,17 @@ var _team_metrics := false
 ## 3v3v3: from the first knockout on, how the two lanes that led to the team
 ## that is out (the side lane) are played. See _sample_duel.
 var _knockout := -1.0
+## 3v3v3: --rotate=0..2 turns the three lineups round the seats (lineup k sits
+## at team (k + rotate) % 3); --random-lineups draws them from --roster-seed
+## instead of the default match's three teams.
+var _rotate := -1
+var _random_lineups := false
+## By [loser][credited team] (index 3: nobody or neutral), and every structure's fall.
+var _kills_on := [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+var _structures_on := [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+var _falls: Array = []
+var _series: Array = []
+var _outs: Array = []
 var _duel := {}
 ## --trace=S: a line every S game seconds on what each bot is doing.
 var _trace := 0.0
@@ -168,6 +179,10 @@ func _ready() -> void:
 			_size_set = true
 		elif a.begins_with("--trace-adv="):
 			_trace_adv = a.get_slice("=", 1).to_float()
+		elif a.begins_with("--rotate="):
+			_rotate = a.get_slice("=", 1).to_int()
+		elif a == "--random-lineups":
+			_random_lineups = true
 		elif a.begins_with("--knockout="):
 			_knockout = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--trace="):
@@ -215,6 +230,8 @@ func _start() -> void:
 		setup.mode = 1  # MatchSetup.Mode.THREE_TEAMS
 		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
+		if _rotate >= 0:
+			_seat_lineups(setup)
 	else:
 		# --spire plays The Spire at any size (MatchSetup.two_team_map);
 		# otherwise below five a side plays it and five plays Relay Prime.
@@ -330,7 +347,34 @@ func _record_pack_lifetime() -> void:
 		_pack_spawned = -INF
 
 
+## Seats the three lineups for --rotate.
+func _seat_lineups(setup: MatchSetup) -> void:
+	var lineups := [setup.blue_team.slice(0, 3), setup.red_team.slice(0, 3), setup.green_team.slice(0, 3)]
+	if _random_lineups:
+		var pool: Array = ChampionSelect.find_champions()
+		pool.sort_custom(func(a, b): return a.resource_path < b.resource_path)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = _roster_seed
+		for i in range(pool.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = pool[i]
+			pool[i] = pool[j]
+			pool[j] = tmp
+		lineups = [pool.slice(0, 3), pool.slice(3, 6), pool.slice(6, 9)]
+	var seats := [[], [], []]
+	for k in 3:
+		seats[(k + _rotate) % 3] = lineups[k]
+	Game.picked_champion = seats[0][0]
+	Game.picked_bot_champions = [[null] + seats[0].slice(1), seats[1], seats[2]]
+
+
+func _credit(u, killer) -> int:
+	var t: int = Game.destroyer_team(u, killer)
+	return t if t >= 0 and t < 3 else 3
+
+
 func _on_team_out(t: int, by: int) -> void:
+	_outs.append([snappedf(Game.match_time / 60.0, 0.01), t, by])
 	if _duel.is_empty():
 		_duel = {"out": t, "by": by, "start_min": snappedf(Game.match_time / 60.0, 0.01), "alive_samples": [0, 0, 0],
 			"side_samples": [0, 0, 0], "side_cs": [0, 0, 0], "side_structures_lost": [0, 0, 0], "other_structures_lost": [0, 0, 0],
@@ -387,8 +431,13 @@ func _on_unit_died(u, killer) -> void:
 		if _first_structure < 0.0:
 			_first_structure = Game.match_time
 		_structure_log.append({"t": Game.match_time, "team": u.team})
+		_structures_on[u.team][_credit(u, killer)] += 1
+		var near = Game.nearest_lane(u.global_position)
+		_falls.append([snappedf(Game.match_time / 60.0, 0.01), u.team, _credit(u, killer), near.enemy_of(u.team) if near != null and near.has_team(u.team) else -1, u.unit_name])
 		if not _duel.is_empty() and u.team != _duel.out:
 			_duel["side_structures_lost" if _on_side(u.global_position) else "other_structures_lost"][u.team] += 1
+	if u.is_champion and u.team < 3:
+		_kills_on[u.team][_credit(u, killer)] += 1
 	if u.is_champion:
 		var source = u.death_finisher
 		if is_instance_valid(source) and source.is_pet:
@@ -474,6 +523,8 @@ func _sample() -> void:
 		Game.eliminate_team(Game.TEAM_RED, Game.TEAM_BLUE)
 	if not _duel.is_empty():
 		_sample_duel(champs)
+	if _rotate >= 0 and now >= _series.size() * 120.0:
+		_series.append([snappedf(now / 60.0, 0.1), _avg_by_team("gold_earned"), _avg_by_team("level"), _avg_by_team("cs"), _towers_lost.duplicate()])
 	if _trace_adv > 0.0 and now >= _trace_next:
 		_trace_next = now + _trace_adv
 		var alive := [0, 0, 0]
@@ -760,6 +811,15 @@ func _report(wall_s: float) -> String:
 		"won_fights_converted": converted,
 		"tower_deaths": _tower_deaths,
 	}
+	if _rotate >= 0:
+		summary["rotate"] = _rotate
+		summary["random_lineups"] = _random_lineups
+		summary["sim_seed"] = _simulation_seed
+		summary["kills_on"] = _kills_on
+		summary["structures_on"] = _structures_on
+		summary["falls"] = _falls
+		summary["series"] = _series
+		summary["outs"] = _outs
 	if not _duel.is_empty():
 		_duel["minutes"] = snappedf(minutes - _duel.start_min, 0.01)
 		summary["final_duel"] = _duel

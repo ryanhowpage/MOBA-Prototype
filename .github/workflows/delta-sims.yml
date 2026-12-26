@@ -1,12 +1,12 @@
-# One-off comparison of The Delta's side lane (branches sims/side-lane/** only).
-name: Delta side lane sims
+# One-off check of The Delta's three seats (branches sims/delta-seats/** only).
+name: Delta seat sims
 
 on:
   push:
-    branches: ["sims/side-lane/**"]
+    branches: ["sims/delta-seats/**"]
 
 concurrency:
-  group: delta-side-lane-${{ github.ref }}
+  group: delta-seats-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -15,7 +15,6 @@ permissions:
 env:
   GODOT_VERSION: "4.7.1"
   SIM_PROGRESS_PUBLISH: "0"
-  CHUNKS: 13
 
 jobs:
   resolve:
@@ -38,9 +37,9 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 9
       matrix:
-        chunk: [7]
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,19 +67,13 @@ jobs:
         run: timeout 900 ~/godot-editor/godot --headless --path . --import > import.log 2>&1 || (tail -40 import.log; exit 1)
 
       - name: Run sims
-        env:
-          FEATURE: 
         run: |
-          # New seeds every loop: 52 seeds a loop from 10000 + 52 x run number.
-          first=$(( 50000 + ${{ matrix.chunk }} * 4 ))
-          # Chunks 6 to 9: red is knocked out at 20 minutes, to measure the final duel alone.
-          flags=--delta; if [ ${{ matrix.chunk }} -ge 6 ]; then flags='--delta --knockout=20'; fi
           git rev-parse --short=8 HEAD > commit.txt
-          extra=()
-          if [ -n "$FEATURE" ]; then extra=(--feature "$FEATURE" --solo); fi
-          python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 4 --first $first \
-            --jobs 4 --extra "$flags" --minutes 55 --timeout 4200 "${extra[@]}" \
-            --out sim-${{ matrix.chunk }}.json --label "GitHub sim loop ${{ github.run_number }}"
+          # 144 games: 24 seeds x 3 turns of the default lineups, then of random ones.
+          jobs=$(python3 -c "
+          all = [f'{k}:{60000 + s}:{r}' for k in ('fixed', 'random') for s in range(24) for r in range(3)]
+          print(*all[${{ matrix.chunk }}::18])")
+          python3 tools/delta_seat_batch.py ~/godot-editor/godot sim-${{ matrix.chunk }}.json 55 $jobs
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -103,7 +96,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SIM_REF: ${{ github.ref_name }}
-          FEATURE: 
+          FEATURE: ""
         run: |
           set -euo pipefail
           chunks=(dl/*/sim-*.json)
