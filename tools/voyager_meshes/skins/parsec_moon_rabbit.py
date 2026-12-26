@@ -129,8 +129,9 @@ def moon(s):
     for y in (-.034, .034):
         p.add(vm.torus(r + .004, .017, 32, 5), GOLD, m @ tr(0, y, 0))
     p.add(vm.band(-.019, .019, r + .020, r + .020, 2.0, .012, 32), "team", m)
+    p.add(vm.torus(.432, .014, 32, 4), "team", m @ tr(0, -.046, 0))
     # It lights up from behind with his jumps: a ring where the jets were.
-    p.add(vm.torus(.385, .010, 28, 4), "var:_jet_mat", m @ tr(0, -.052, 0))
+    p.add(vm.torus(.350, .009, 28, 4), "var:_jet_mat", m @ tr(0, -.056, 0))
     # The rabbit everybody sees in it, pounding, on the far side.
     b = tr(0, .13, -.205) @ rot(y=180)
     hare = [(.02, -.17), (.14, -.17), (.17, -.08), (.13, .02), (.12, .07), (.19, .19), (.155, .205), (.075, .09), (.09, .22), (.055, .225), (.03, .09), (-.005, .055), (-.01, .015), (.03, -.01), (-.06, .0), (-.06, -.03), (.03, -.05)]
