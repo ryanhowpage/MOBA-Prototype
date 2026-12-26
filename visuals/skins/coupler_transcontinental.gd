@@ -17,6 +17,8 @@ func _init() -> void:
 		"R": ["FFC24A", "FFF0B8"],
 		"passive": ["F5BE50", "FFEFC4"],
 	}
+	# The kit's chains and hooks are drawn in his gold too.
+	tones = ["F0B73C", "FFE2A0"]
 	moments = ["orbit", "launch", "crater"]
 	stuff = ["metal", "link"]
 	kill = "iron_road"
