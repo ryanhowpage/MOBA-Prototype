@@ -91,7 +91,7 @@ def helmet(s, f):
         top.add(k.sweep(ring, (0, 1, 0), k.chamfered(.022, .014, .003), close=True), GOLD)
 
 
-def peak(pen, m, h, r, seed, snow=2.0, dark="2A282D", light="7A7270"):
+def peak(pen, m, h, r, seed, snow=2.0, dark="2A282D", light="7A7270", cap="FFD67A"):
     """A mountain top on +Y with snow above `snow` of its height."""
     dice = random.Random(seed * 7 + 1)
     pts, n = [(0, h, 0)], 6
@@ -100,7 +100,7 @@ def peak(pen, m, h, r, seed, snow=2.0, dark="2A282D", light="7A7270"):
             a = math.tau * (i + .5 * j) / n
             q = r * w * dice.uniform(.80, 1.18)
             pts.append((q * math.cos(a), h * t * dice.uniform(.92, 1.08), q * math.sin(a)))
-    lo, hi, ice = e.rgb(dark), e.rgb(light), e.rgb("FFD67A")
+    lo, hi, ice = e.rgb(dark), e.rgb(light), e.rgb(cap)
 
     def paint(co):
         t = co[1] / h
