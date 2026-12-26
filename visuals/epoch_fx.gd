@@ -37,10 +37,11 @@ static func _done() -> void:
 
 
 ## The kit of the skin recipe `rec` is drawn in, when that skin draws all of her
-## itself (End Of Days), or null. Skins with only `tones` use the drawing here.
+## itself (End Of Days: it has a strike()), or null. Every other skin uses the
+## drawing here, with its own pieces or tones.
 static func own(rec: Dictionary) -> FxKit:
 	var kit := SkinKit.effects(rec.get("skin", ""))
-	return kit if kit != null and not kit is ToneKit and kit.has_method("strike") else null
+	return kit if kit != null and kit.has_method("strike") else null
 
 
 ## True for a unit built from data/epoch.tres.

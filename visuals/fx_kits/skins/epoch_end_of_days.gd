@@ -186,6 +186,7 @@ func _midnight(ev: Dictionary, u, f: int, sc: float) -> void:
 	var root := AbilityFx.attach_root(u, delay + 0.7)
 	if root != null:
 		var halo := EpochFx.Halo.new()
+		halo.kit = FxKit.of("epoch")
 		halo.delay = delay
 		halo.up = (3.0 + 0.1 * f) * sc
 		halo.size = (0.8 + 0.12 * f) * sc
@@ -214,7 +215,7 @@ func _midnight(ev: Dictionary, u, f: int, sc: float) -> void:
 ## Midnight (`mult` over 1) brings the whole face down with it.
 func strike(root: Node3D, _rec: Dictionary, n: int, mult: float, sc: float) -> void:
 	var f := Burning.form(_rec)
-	EpochFx.bell(root, Vector3(0, EpochClock.HEIGHT, 0), sc, Color(LIGHT[f][1]))
+	EpochFx.bell(root, Vector3(0, EpochClock.HEIGHT, 0), sc, null, Color(LIGHT[f][1]))
 	AbilityFx.flash(root, Vector3(0, 1.3, 0), Color(LIGHT[f][1]), 1.4 * sc, 0.22)
 	var rows := []
 	for i in clampi(n, 1, 4) + 1:
