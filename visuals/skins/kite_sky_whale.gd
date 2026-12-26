@@ -11,6 +11,17 @@ const LIGHT := ["5C9CFF", "BFE4FF", "FFFFFF"]
 func _init() -> void:
 	glow = "BFEAFF"
 	forms = 3
+	# Pale silk, string light and a whale's blue.
+	colors = {
+		"passive": ["DCEEFF", "FFE9B0"],
+		"Q": ["BFE4FF", "FFE9B0"],
+		"W": ["A8D8FF", "FFFFFF"],
+		"E": ["D6ECFF", "8FC4FF"],
+		"R": ["98CCFF", "FFF0C8"],
+	}
+	moments = ["helix", "launch", "scatter"]
+	stuff = ["air", "bird"]
+	kill = "silk_flock"
 	body_fx_forms = [
 		{"hide": HIDE, "fx": []},
 		{"hide": HIDE, "fx": [

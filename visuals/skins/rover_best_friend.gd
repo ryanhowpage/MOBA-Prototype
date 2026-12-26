@@ -8,6 +8,17 @@ const BRIGHT := ["FFD98A", "FFF4CF", "FFFFFF"]
 func _init() -> void:
 	glow = "FFE9B0"
 	forms = 3
+	# Prints of warm light, lines of starlight.
+	colors = {
+		"passive": ["FFE9B0", "CFE2FF"],
+		"Q": ["FFE08A", "FFFFFF"],
+		"W": ["EADCB4", "CFE2FF"],
+		"E": ["FFF0C4", "C4DAFF"],
+		"R": ["FFE6A0", "B8CCFF"],
+	}
+	moments = ["orbit", "launch", "beacon"]
+	stuff = ["light", "star"]
+	kill = "star_hound"
 	body_fx_forms = [
 		{},
 		{},
