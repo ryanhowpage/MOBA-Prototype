@@ -16,6 +16,9 @@ uniform vec4 inner : source_color = vec4(0.75, 0.85, 1.0, 1.0);
 uniform float storm = 0.0;
 // How bright the two eye hollows of the giant's face glow.
 uniform float eyes = 0.0;
+uniform vec4 eye_light : source_color = vec4(1.0, 0.88, 0.55, 1.0);
+// More than 1 deepens the shaded folds.
+uniform float relief = 1.0;
 // 0 gone .. 1 there: it gathers from its thick middle outward.
 uniform float power = 1.0;
 uniform float solid = 1.0;
@@ -47,6 +50,7 @@ void fragment() {
 	float z = sqrt(max(1.0 - dot(n, n), 0.0));
 	float sun = clamp(0.42 + 0.60 * dot(vec3(n, z), vec3(-0.40, 0.75, 0.42)), 0.0, 1.0);
 	float l = smoothstep(0.12, 0.92, sun) * (0.45 + 0.55 * s.b);
+	l = pow(max(l, 0.0001), relief);
 	vec3 col = mix(shade.rgb, lit.rgb * 1.12, l);
 	// Lightning in one part of it after another.
 	float beat = floor(TIME * 2.3 + seed);
@@ -56,10 +60,13 @@ void fragment() {
 	float flash = on * smoothstep(0.42, 0.0, length(UV - at));
 	float cracks = 1.0 - 0.6 * s.b;
 	col += inner.rgb * flash * (0.5 + 1.6 * cracks);
-	// The face: two hollows under the brows.
-	vec2 q = vec2(abs(UV.x - 0.5) - 0.088, UV.y - 0.437) / vec2(0.040, 0.026);
-	float eye = exp(-dot(q, q));
-	col = mix(col, inner.rgb * (1.5 + 0.5 * flash), clamp(eye * eyes, 0.0, 1.0));
+	// The face: a light in each hollow under the brows, dark round it.
+	vec2 q = vec2(abs(UV.x - 0.5) - 0.0875, UV.y - 0.447);
+	float socket = exp(-dot(q / vec2(0.055, 0.042), q / vec2(0.055, 0.042))) * eyes;
+	q.y += 0.25 * q.x;
+	float eye = smoothstep(1.0, 0.35, length(q / vec2(0.036, 0.020))) * eyes;
+	col = mix(col, shade.rgb * 0.35, clamp(socket * 0.95, 0.0, 1.0));
+	col = mix(col, eye_light.rgb * 1.8, clamp(eye, 0.0, 1.0)) + eye_light.rgb * 0.25 * socket;
 	ALBEDO = col;
 	float there = smoothstep(1.0 - power, 1.25 - power, s.a * 0.999 + 0.0005);
 	ALPHA = clamp(s.a * solid + 0.25 * flash * step(0.02, s.a), 0.0, 1.0) * mix(there, 1.0, step(0.999, power));
