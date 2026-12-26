@@ -26,6 +26,7 @@ class LaneWorld extends "res://core/main.gd":
 	var bots: Array[BotAI] = []
 	const STEP_GROUP := &"rl_lane_simulation_nodes"
 	var next_unit_id := 1
+	var enemy_minions_10m := [0, 0]
 
 	func _ready() -> void:
 		get_tree().node_added.connect(_track_node)
@@ -109,7 +110,7 @@ class LaneWorld extends "res://core/main.gd":
 		var rows := []
 		for c in champions:
 			var outer: Tower = Game.lanes[0].structures[1 - c.team][0]
-			rows.append({"cs": c.cs, "gold": c.stats.gold_earned, "xp": Agent.total_xp(c),
+			rows.append({"enemy_minions_10m": enemy_minions_10m[c.team], "cs": c.cs, "gold": c.stats.gold_earned, "xp": Agent.total_xp(c),
 				"kills": c.kills, "deaths": c.deaths,
 				"tower_damage": outer.max_hp - clampf(outer.hp, 0.0, outer.max_hp)})
 		return rows
@@ -179,6 +180,8 @@ func reset_episode(reverse_matchup := false) -> void:
 
 
 func _on_death(unit, _killer) -> void:
+	if unit is Minion and Game.match_time <= 600.000001:
+		world.enemy_minions_10m[1 - unit.team] += 1
 	if terminal.is_empty() and unit is Tower:
 		terminal = "tower"
 	elif terminal.is_empty() and unit is Champion:
@@ -228,7 +231,11 @@ var ticks := 0
 
 
 func _start_bridge(port: int) -> void:
-	var weights = JSON.parse_string(FileAccess.get_file_as_string(Agent.WEIGHTS))
+	var path := Agent.WEIGHTS
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--reward="):
+			path = arg.trim_prefix("--reward=")
+	var weights = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not weights is Dictionary or port < 1 or port > 65535:
 		get_tree().quit(1)
 		return
@@ -291,6 +298,8 @@ func _exchange() -> void:
 	var info := {"reason": terminal, "seconds": Game.match_time, "seed": rng_seed}
 	if not terminal.is_empty():
 		info["teams"] = world.evaluation_stats()
+		for team in 2:
+			info.teams[team]["no_effect"] = agents[team].no_effect
 	bridge._send_dict_as_json_message({"type": "step", "obs": bridge._get_obs_from_agents(),
 		"reward": bridge._get_reward_from_agents(), "done": bridge._get_done_from_agents(), "info": [info, info]})
 	_wait_for_action()

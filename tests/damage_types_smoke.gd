@@ -15,7 +15,8 @@ extends Node
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 # Approved Zerus design v2 gives this Mage/Assassin hybrid Assassin resist growth.
-const VOYAGER_RESIST := {"Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25]}
+## Klaxon (Engage/Tank) keeps the approved design PDF's 33 +2.0 (between the two classes).
+const VOYAGER_RESIST := {"Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25], "Klaxon": [33.0, 2.0]}
 const CLASS_RESIST := {
 	"Tank": [32.0, 2.0], "Engage": [32.0, 1.75], "Fighter": [32.0, 1.5],
 	"Warden": [30.0, 1.75], "Assassin": [30.0, 1.25], "Mage": [30.0, 1.0],
@@ -70,6 +71,14 @@ func _pace_only(a: AbilityData) -> bool:
 func _health_only(a: AbilityData) -> bool:
 	return a.bonus_hp_damage > 0.0 and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
 
+## Flat damage with no ratio at all in a kit whose other damage is all energy
+## (Bivouac's Bounce, Ferrite's Rail Slide): energy, like the rest of the kit.
+func _flat_in_energy_kit(a: AbilityData, d: ChampionData) -> bool:
+	if a.damage_type != "energy" or a.ap_ratio > 0.0 or a.ad_ratio > 0.0 or a.bonus_ad_ratio > 0.0:
+		return false
+	var others := d.abilities.filter(func(o): return o != a and o.deals_damage())
+	return not others.is_empty() and others.all(func(o): return o.ap_ratio > o.ad_ratio + o.bonus_ad_ratio)
+
 func _check_data() -> void:
 	print("\n== Voyager and ability data")
 	for d in ChampionSelect.find_champions():
@@ -83,7 +92,7 @@ func _check_data() -> void:
 				continue
 			if a.damage_type == "auto":
 				untagged.append(a.display_name)
-			elif a.damage_type != "true" and not _pace_only(a) and not _health_only(a) and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
+			elif a.damage_type != "true" and not _pace_only(a) and not _health_only(a) and not _flat_in_energy_kit(a, d) and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
 				wrong.append(a.display_name)
 		var p: PassiveData = d.passive
 		if p != null and p.effect == "bonus_damage" and p.damage_type == "auto":

@@ -29,6 +29,8 @@ var damage := 0.0
 var branches := true
 ## Just the light: no hits, no telegraph (Reflection's bounce flash).
 var flash_only := false
+## Drawn from an open gun's muzzle (GunShots), so it starts as thin as the barrel.
+var from_gun := false
 var fx_style := ""
 var visual_only := false
 ## Shared by every beam of one cast: enemy -> true once hit.
@@ -48,11 +50,14 @@ func _ready() -> void:
 		fx_style = FxCatalog.key_for(caster, ability)
 	global_position = Vector3(start.x, 0.0, start.z)
 	if AbilityFx.enabled():
-		var rec := FxCatalog.recipe(fx_style, "laser")
+		var rec := FxCatalog.recipe(fx_style, "laser", self)
 		_col = rec.color
 		_accent = rec.accent
 		if delay > 0.0 and not flash_only:
 			_build_telegraph()
+			var kit := FxKit.for_rec(rec)
+			if kit != null:
+				kit.dress(self, self, rec)
 
 
 func _process(delta: float) -> void:
@@ -85,8 +90,13 @@ func direction() -> Vector3:
 func _fire() -> void:
 	_fired = true
 	if _tele != null:
-		_tele.queue_free()
+		# The strip that shows what it hits fades out with the light.
+		_tele.create_tween().tween_property(_tele_mat, "albedo_color:a", 0.0, FADE)
 		_tele = null
+	# The cast's main beam sounds its own shot, offline and on a client's copy
+	# (its branches come out at once and stay quiet).
+	if delay > 0.0 and not flash_only and Game.viewer_sees_landing(team, start):
+		Audio.play_landing(fx_style, start, team)
 	if not visual_only and not flash_only:
 		if branches and ability != null and ability.kind == "laser":
 			LoreBondsA.bend_laser(self)
@@ -97,6 +107,18 @@ func _fire() -> void:
 		var a := Vector3(start.x, 1.1, start.z)
 		var b := Vector3(end.x, 1.1, end.z)
 		var w := 0.06 if flash_only else width * 0.32
+		# Out of an open gun: from the muzzle, as wide as the barrel.
+		var gun: Variant = null if flash_only else (caster if caster != null else GunShots.shooter_at(fx_style, team, start))
+		var muzzle: Variant = GunShots.muzzle(gun)
+		if muzzle != null and Game.flat_dist(start, gun.global_position) < 1.0:  # not a branch off a mirror
+			from_gun = true
+			a = muzzle
+			b.y = a.y  # level, as the gun points
+			w = GunShots.bore(gun) * 1.5
+		var rec := FxCatalog.recipe(fx_style, "laser", self)
+		var kit := FxKit.for_rec(rec)
+		if kit != null and kit.lit(self, a, b, w, rec):
+			return
 		AbilityFx.beam(a, b, _col, FADE, w)
 		if not flash_only:
 			AbilityFx.beam(a, b, Color.WHITE.lerp(_accent, 0.3), FADE * 0.7, w * 0.35)

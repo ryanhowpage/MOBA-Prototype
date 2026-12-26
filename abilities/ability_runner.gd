@@ -1,6 +1,9 @@
 class_name AbilityRunner
 extends RefCounted
+
 ## Turns an AbilityData into something happening in the world.
+
+const DASH_UNIT_GAP := 0.3
 
 
 ## Kinds that already shield (or give their self_shield their own way), so
@@ -50,12 +53,12 @@ static func true_hit(caster, target, amount: float, a: AbilityData) -> void:
 		Game.emit_fx("band_hit", target, null, {"ability": a, "source": caster})
 
 
-## Damages one enemy with an ability hit and applies its stun and slow.
-static func hit(caster, target, base: float, a: AbilityData) -> void:
+## Returns false when a blocked hit must not apply follow-up effects.
+static func hit(caster, target, base: float, a: AbilityData) -> bool:
 	if not is_instance_valid(target):
-		return
+		return false
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
-	if Game.synergies != null and target.is_proc_target(true):
+	if Game.synergies != null and target.is_proc_target(true) and not target.can_parry_hit(src):
 		Game.synergies.on_ability_hit(src, target, a)
 	if a != null and a.display_name in ["Breaching Charge", "Heave"] and not target.in_stasis() and not target.can_parry_hit(src):
 		base = LoreBondsB.hit_bonus(src, target, a, base)
@@ -81,14 +84,12 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var was_source = Unit.pending_source
 	if a != null:
 		Unit.pending_source = a
-	var parry_before: float = target.parry_time
+	var parry_before: bool = target.can_parry_hit(src)
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
-	if control_leap and parry_before > 0.0 and target.parry_time == 0.0:
-		return
-	if not is_instance_valid(target) or not target.is_proc_target(true):
-		return
+	if parry_before or not is_instance_valid(target) or not target.is_proc_target(true):
+		return false
 	# Strike the Hour already emitted its target-scoped strike visual.
 	if not (src is Champion and src.clocks != null and a == src.clocks.strike_hit):
 		Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
@@ -100,6 +101,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	apply_on_hit(target, a, src)
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
+		if target.cc_immune_time <= 0.0 and not target.in_stasis():
+			LoreBondsA.core_drill_stun(src, target)
 	if a != null and a.display_name == "Quasar" and dealt > 0.0:
 		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)
@@ -115,6 +118,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 			target.mark_cc(src, a.slow_duration, false)
 		elif a.root_duration > 0.0 and a.kind != "shield":
 			target.mark_cc(src, a.root_duration, false)
+		elif a.kind == "jump_ship" and a.silence_duration > 0.0:
+			target.mark_cc(src, a.silence_duration, false)
 	if a != null and a.clock_extend > 0.0 and src is Champion and not src.puppet and target.alive and (target.is_champion or target.is_monster or target is Minion):
 		if src.data.passive != null and src.data.passive.effect == "clock":
 			if src.clocks == null:
@@ -126,6 +131,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	Unit.pending_hit_ability = a
 	notify_hit(src, target)
 	Unit.pending_hit_ability = was_hit_ability
+	return true
 
 
 ## Tells the caster one of its abilities damaged `target` (for passives).
@@ -199,9 +205,9 @@ static func apply_on_hit(target, a: AbilityData, caster = null) -> void:
 				Game.emit_fx("knocked_up", target, null, {"ability": a})
 				if a.display_name == "Anchor Drop":
 					LoreBondsD.setup(caster, target, "escort_chain", "Hitch Chain")
-		else:
-			target.apply_stun(a.stun_duration)
-		Game.emit_fx("stunned", target, null, {"ability": a})
+				Game.emit_fx("stunned", target, null, {"ability": a})
+		elif target.apply_stun(a.stun_duration):
+			Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
 		var slow_for := a.slow_duration
 		if a.slow_after_stun:
@@ -250,10 +256,10 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 			src.refund_cooldown_on_hit(a)
 		return
 	if a.burn_share > 0.0 and base > 0.0 and target.has_method("apply_burn"):
-		target.apply_burn(base * a.burn_share, a.burn_duration, src, damage_type_of(a))
+		target.apply_burn(base * a.burn_share, a.burn_duration, src, damage_type_of(a), a)
 	elif a.burn_flat > 0.0 and target.has_method("apply_burn"):
 		# A flat burn (Cinder's Ember Slash).
-		target.apply_burn(a.burn_flat, a.burn_duration, src, damage_type_of(a))
+		target.apply_burn(a.burn_flat, a.burn_duration, src, damage_type_of(a), a)
 	if a.heal_cut_pct > 0.0 and champ_hit and target.has_method("apply_wounds"):
 		target.apply_wounds(a.heal_cut_pct, a.heal_cut_duration)
 	if a.refund_on_hit > 0.0 and champ_hit and src != null and src.has_method("refund_cooldown_on_hit"):
@@ -368,6 +374,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 			return reason
 	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
 		return "%s offline" % caster.pet_name()
+	if a.kind == "lug_wrench" and TorqueKit.grab_target(caster, point, a.cast_range) == null:
+		return "No enemy in range"
 	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
@@ -410,12 +418,15 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	why = EclipseKits.why_no_target(caster, a, point)
 	if why != "":
 		return why
+	why = StowawayKit.why_no_target(caster, a, point)
+	if why != "":
+		return why
 	return DuelKits.why_no_target(caster, a, point)
 
 
 ## pet_leap: the enemy nearest `point` within `max_range` of the caster (and
 ## within 3 m of `point`), champions first. Null if there is none.
-static func pet_leap_target(caster, point: Vector3, max_range: float):
+static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_champions := true):
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(caster.team):
@@ -426,7 +437,7 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 		var d: float = Game.flat_dist(e.global_position, point)
 		if d > 3.0 + e.radius:
 			continue
-		var score := d - (2.0 if e.is_champion else 0.0)
+		var score := d - (2.0 if prefer_champions and e.is_champion else 0.0)
 		if score < best_score:
 			best_score = score
 			best = e
@@ -438,6 +449,10 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
+	if a.kind == "stow":
+		return StowawayKit.recast(caster, a, point)
+	if a.kind == "breakout":
+		return StowawayKit.burst(caster, a)
 	if a.kind == "reform":
 		# Second Pass: a different marked target.
 		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
@@ -476,12 +491,17 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 
 
 ## The caster dashes to just short of `t`, from where it stands now.
-static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void:
+static func dash_to_unit(caster, t, spd: float, on_arrive := Callable(), require_clear_path := false) -> void:
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	if to.length() < 0.05:
 		to = Vector3(1, 0, 0)
-	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + 0.3)
-	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
+	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + DASH_UNIT_GAP)
+	dest.y = caster.global_position.y
+	# Stowaway's targeted leap still hits a moving target unless a wall cuts it short.
+	if require_clear_path and not Construct.barriers.is_empty() \
+			and Construct.clip_dash(caster.team, caster.global_position, dest) != dest:
+		on_arrive = Callable()
+	caster.start_dash(dest, spd, on_arrive)
 
 
 ## A hook with hook_terrain that reached a wall at `at`: the caster is pulled
@@ -654,7 +674,8 @@ static func _repulse(caster, a: AbilityData) -> void:
 			continue
 		if Game.flat_dist(c, e.global_position) > a.radius + e.radius:
 			continue
-		hit(caster, e, base, a)
+		if not hit(caster, e, base, a):
+			continue
 		if not e.alive or a.knockback == 0.0:
 			continue
 		var center: Vector3 = pull_to.global_position if is_instance_valid(pull_to) else c
@@ -713,6 +734,42 @@ static func cast_direction(caster, point: Vector3) -> Vector3:
 	return dir.normalized()
 
 
+## Resolve the endpoint before the first step, including for fixed-time leaps.
+## Cast warnings use the same rule. Sharkbite can cross construct walls.
+static func dash_landing(caster, dest: Vector3) -> Vector3:
+	var start: Vector3 = caster.global_position
+	if not Construct.barriers.is_empty() and not (caster.shark != null and SharkbiteKit.dashes_over_walls(caster)):
+		dest = Construct.clip_dash(caster.team, start, dest)
+	return Game.push_out_of_rocks(Game.clamp_near(start, dest), caster.radius, start)
+
+
+static func forward_dash(caster, a: AbilityData, point: Vector3) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := maxf(1.0, minf(a.cast_range, Game.flat_dist(origin, point)))
+	return origin + cast_direction(caster, point) * dist
+
+
+## The cast description previews the beacon without triggering its bond.
+static func engage_destination(caster, a: AbilityData, point: Vector3, preview := false) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := minf(Game.flat_dist(origin, point), a.cast_range)
+	if a.display_name == "Bounce":
+		var beacon = LoreBondsA.beacon_bounce(caster, point, a, preview)
+		if beacon != null:
+			point = beacon
+			dist = Game.flat_dist(origin, point)
+	return origin + cast_direction(caster, point) * (dist if a.leap_seconds > 0.0 else maxf(1.0, dist))
+
+
+static func blink_destination(caster, a: AbilityData, point: Vector3) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := minf(LoreBondsC.jump_range(caster, a), Game.flat_dist(origin, point))
+	if a.backward:
+		dist = -a.cast_range
+	var dest := origin + cast_direction(caster, point) * dist
+	return Game.push_out_of_rocks(Game.clamp_near(origin, dest), caster.radius, origin)
+
+
 ## True if `u` can't finish a wind-up now: dead, gone, stunned, silenced,
 ## knocked or in stasis (the same checks as ConeEffect's wind-up).
 static func windup_broken(u) -> bool:
@@ -729,8 +786,9 @@ static func watch_windup(u) -> Array:
 		broken[0] = true
 		return broken
 	var tree: SceneTree = u.get_tree()
+	var unit_ref: WeakRef = weakref(u)
 	var check := func() -> void:
-		if windup_broken(u):
+		if windup_broken(unit_ref.get_ref()):
 			broken[0] = true
 	tree.process_frame.connect(check)
 	# Long enough for any wind-up; the check is cheap and stops itself.
@@ -755,6 +813,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	caster.face_point(origin + dir)
 
 	match a.kind:
+		"siren_pulse", "red_light", "all_hands", "red_alert":
+			KlaxonKit.execute(caster, a, point, dir)
 		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
 			caster.shark.cast(caster, a, point)
 		"whipcrack", "snag", "belay", "hard_over":
@@ -782,16 +842,11 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			else:
 				_fire_projectiles(caster, a, origin, dir)
 		"dash":
-			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
-			dist = maxf(dist, 1.0)
-			var ddir := dir
-			var dest: Vector3 = origin + dir * dist
+			var dest := forward_dash(caster, a, point)
 			if a.backward:
 				# Step Back: always the full distance, away from the cursor.
-				ddir = -dir
-				dist = a.cast_range
 				caster.face_point(origin + dir)
-				dest = Game.clamp_near(origin, origin + ddir * dist)
+				dest = Game.clamp_near(origin, origin - dir * a.cast_range)
 			if a.display_name == "Slipstream":
 				dest = LoreBondsC.follow(caster, dest)
 			var arrive := Callable()
@@ -895,17 +950,12 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
-			var dist := minf(Game.flat_dist(origin, point), a.cast_range)
-			if a.display_name == "Bounce":
-				var beacon = LoreBondsA.beacon_bounce(caster, point, a)
-				if beacon != null:
-					dist = Game.flat_dist(origin, beacon)
-					dir = cast_direction(caster, beacon)
+			var dest := engage_destination(caster, a, point)
 			var land := func(): AbilityRunner._engage_land(caster, a)
 			if a.leap_seconds > 0.0:
-				caster.start_leap(origin + dir * dist, a.leap_seconds, land)
+				caster.start_leap(dest, a.leap_seconds, land)
 			else:
-				caster.start_dash(origin + dir * maxf(1.0, dist), a.speed, land)
+				caster.start_dash(dest, a.speed, land)
 		"wave":
 			# A flat front that rolls forward; Skillshot handles it (pierces, hits each once).
 			var w := Skillshot.new()
@@ -1078,7 +1128,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			star.team = caster.team
 			star.ability = a
 			star.duration = a.duration
-			star.amount = ally_amount(caster, caster, scaled_damage(caster, a))
+			star.amount = scaled_damage(caster, a)
 			Game.world.add_child(star)
 			star.global_position = Game.clamp_to_map(target)
 		"scatter":
@@ -1237,7 +1287,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"belt_grow":
 			var belt = caster.get("belt")
 			if belt != null:
-				belt.grow(a.belt_shards, a.belt_radius, a.duration)
+				belt.grow(a.belt_shards, a.belt_radius, a.duration, a.belt_attack_gap)
 				for u in Game.units:
 					if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team \
 							and Game.flat_dist(u.global_position, caster.global_position) <= a.belt_radius:
@@ -1336,7 +1386,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"rail_slide":
 			var t = Magnetize.nearest(caster, point, a.cast_range)
 			if t != null:
-				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, t, a))
+				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, t, a), a.deals_damage())
 		"slip":
 			var dest := origin + dir * a.cast_range
 			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), func(): AbilityRunner._slip_land(caster, origin, a))
@@ -1365,13 +1415,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				mark.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 				Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
 		"blink":
-			var dist := minf(LoreBondsC.jump_range(caster, a), Game.flat_dist(origin, point))
-			var bdir := dir
-			if a.backward:
-				# Recoil: always the full distance, away from the cursor.
-				bdir = -dir
-				dist = a.cast_range
-			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
+			var dest := blink_destination(caster, a, point)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
 			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z), a is SpellData)
@@ -1491,10 +1535,14 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			VelaKit.execute(caster, a, point, dir)
 		_ when PayloadKit.handles(a.kind):
 			PayloadKit.execute(caster, a, point, dir)
+		"spanner_swing", "clutch", "lug_wrench", "redline":
+			TorqueKit.execute(caster, a, point, dir)
 		_ when a.brood_slot > 0 or a.kind == "brood_shift":
 			DroneDruidKit.execute(caster, a, point)
 		_ when DrogueKit.handles(a.kind):
 			DrogueKit.execute(caster, a, point, dir)
+		_ when StowawayKit.handles(a.kind):
+			StowawayKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
 		_ when TrussKit.handles(a.kind):
@@ -1887,7 +1935,7 @@ static func supply_drop(caster, a: AbilityData, point: Vector3, bonus := false) 
 		if a.aura_share > 0.0 and crate.kind == "crate_heal":
 			for kind in Pickup.KINDS.slice(0, 3):
 				crate.aura_amounts[kind] = crate_amount(caster, a, kind, rank) * a.aura_share
-		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(caster, u, k, a)
+		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(k.dropper, u, k, a)
 		Game.world.add_child(crate)
 		crate.global_position = crate.homing_target.global_position if is_instance_valid(crate.homing_target) else s[1]
 
@@ -1972,7 +2020,9 @@ static func anchor(caster, a: AbilityData) -> void:
 		c.move_target = null
 		c.apply_damage_cut(a.damage_cut_pct, a.duration)
 		Game.emit_fx("rooted", c, null, {"ability": a, "source": c, "dur": a.duration})
-		Game.emit_fx("buffed", c, null, {"ability": a, "source": c})
+		# "land" sounds the drill biting down (champions/rover_r_land), here and
+		# online, and only if the caster lived to set it.
+		Game.emit_fx("buffed", c, null, {"ability": a, "source": c, "effect": "land"})
 	if a.delay <= 0.0:
 		go.call()
 	else:
@@ -2205,11 +2255,16 @@ static func nightfall(caster, a: AbilityData) -> void:
 	caster.set("marks_paused", false)
 
 
-## Rail Slide: arrived beside a magnetized enemy; refresh its charge.
+## Rail Slide: arrived beside a magnetized enemy; hit it and refresh its
+## charge. The hit itself magnetizes (Champion._roadmap_hit), like his others.
 static func _rail_slide_land(caster, t, a: AbilityData) -> void:
 	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
 		return
 	caster.face_point(t.global_position)
+	if a.deals_damage():
+		if t.targetable:
+			hit(caster, t, scaled_damage(caster, a), a)
+		return
 	var p = caster.data.passive if caster.get("data") != null and caster.data != null else null
 	Magnetize.apply(caster, t, p.duration if p != null and p.duration > 0.0 else 4.0)
 	Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
@@ -2246,6 +2301,8 @@ static func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> float:
 ## where it stands now) and hits it, +slip_bonus per Slip hit meanwhile.
 static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int) -> void:
 	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
+		return
+	if caster.is_stunned() or caster.in_stasis():
 		return
 	var away := Vector3(t.global_position.x - caster.global_position.x, 0.0, t.global_position.z - caster.global_position.z)
 	if away.length() < 0.05:

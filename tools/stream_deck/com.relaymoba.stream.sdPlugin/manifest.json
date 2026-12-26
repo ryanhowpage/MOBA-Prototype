@@ -1,0 +1,486 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.relaymoba.stream",
+  "Name": "Relay Stream",
+  "Version": "1.4.0.0",
+  "Author": "Relay",
+  "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app and The Relay Spectator on the same PC.",
+  "Category": "Relay Stream",
+  "CategoryIcon": "img/category",
+  "Icon": "img/plugin",
+  "CodePath": "plugin.js",
+  "Nodejs": {
+    "Version": "24"
+  },
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.relaymoba.stream.match",
+      "Name": "Match",
+      "Tooltip": "Your Voyager and score while you play.",
+      "Icon": "img/match-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "img/match"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.live",
+      "Name": "Go Live",
+      "Tooltip": "Hold for a second to go live, or to end the stream. Shows how long you have been live.",
+      "Icon": "img/live-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/live"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.hide",
+      "Name": "Hide Screen",
+      "Tooltip": "Covers the whole picture at once. Press again to go back.",
+      "Icon": "img/hide-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/hide"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.clip",
+      "Name": "Save Clip",
+      "Tooltip": "Saves the last 30 seconds of a match.",
+      "Icon": "img/clip-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/clip"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.record",
+      "Name": "Record",
+      "Tooltip": "Starts or stops recording.",
+      "Icon": "img/record-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/record"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.mic",
+      "Name": "Mic",
+      "Tooltip": "Turns your microphone on or off for viewers.",
+      "Icon": "img/mic-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/mic"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.game",
+      "Name": "Game Sound",
+      "Tooltip": "Turns the game's sound on or off for viewers.",
+      "Icon": "img/game-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/game"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.step",
+      "Name": "Next Step",
+      "Tooltip": "Ticks off the current step on the development scenes.",
+      "Icon": "img/step-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/step"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.starting",
+      "Name": "Starting Soon",
+      "Tooltip": "Shows the Starting Soon scene.",
+      "Icon": "img/starting-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/starting"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.gameplay",
+      "Name": "Gameplay",
+      "Tooltip": "Shows the Gameplay scene.",
+      "Icon": "img/gameplay-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/gameplay"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.claude",
+      "Name": "Claude Big",
+      "Tooltip": "Shows the Claude window large, with your camera and chat beside it.",
+      "Icon": "img/claude-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/claude"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.both",
+      "Name": "Claude + Demo",
+      "Tooltip": "Shows Claude and your demo side by side.",
+      "Icon": "img/both-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/both"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.demo",
+      "Name": "Demo Big",
+      "Tooltip": "Shows your demo large, with Claude beside it.",
+      "Icon": "img/demo-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/demo"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.tools",
+      "Name": "Design Tools",
+      "Tooltip": "Shows Relay Design Tools large, with your camera and chat beside it.",
+      "Icon": "img/tools-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/tools"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.break",
+      "Name": "Break",
+      "Tooltip": "Shows the Break scene.",
+      "Icon": "img/break-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/break"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.ending",
+      "Name": "Ending",
+      "Tooltip": "Shows the Ending scene.",
+      "Icon": "img/ending-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/ending"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castauto",
+      "Name": "Auto Camera",
+      "Tooltip": "The Relay Spectator: the camera follows the biggest fight by itself.",
+      "Icon": "img/castauto-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castauto"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castfight",
+      "Name": "Go To Fight",
+      "Tooltip": "The Relay Spectator: goes to the fight that is forming.",
+      "Icon": "img/castfight-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castfight"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castkill",
+      "Name": "Replay Kill",
+      "Tooltip": "The Relay Spectator: shows the last kill again on the broadcast.",
+      "Icon": "img/castkill-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castkill"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castrecent",
+      "Name": "Replay 10s",
+      "Tooltip": "The Relay Spectator: shows the last 10 seconds again on the broadcast.",
+      "Icon": "img/castrecent-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castrecent"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castspeed",
+      "Name": "Replay Speed",
+      "Tooltip": "The Relay Spectator: replays at 0.25x, 0.5x or 1x.",
+      "Icon": "img/castspeed-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castspeed"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castback",
+      "Name": "Back To Live",
+      "Tooltip": "The Relay Spectator: ends a replay.",
+      "Icon": "img/castback-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castback"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castclean",
+      "Name": "Clean Shot",
+      "Tooltip": "The Relay Spectator: hides every panel, or brings them back.",
+      "Icon": "img/castclean-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castclean"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castcam1",
+      "Name": "Camera 1",
+      "Tooltip": "The Relay Spectator: goes to your first saved camera.",
+      "Icon": "img/castcam1-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castcam1"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castcam2",
+      "Name": "Camera 2",
+      "Tooltip": "The Relay Spectator: goes to your second saved camera.",
+      "Icon": "img/castcam2-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castcam2"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castcam3",
+      "Name": "Camera 3",
+      "Tooltip": "The Relay Spectator: goes to your third saved camera.",
+      "Icon": "img/castcam3-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castcam3"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castcam4",
+      "Name": "Camera 4",
+      "Tooltip": "The Relay Spectator: goes to your fourth saved camera.",
+      "Icon": "img/castcam4-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castcam4"
+        }
+      ]
+    }
+  ]
+}

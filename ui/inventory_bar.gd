@@ -60,6 +60,7 @@ const COL_RELIC_EMPTY := Color(0.75, 0.6, 1.0)
 
 
 func _ready() -> void:
+	add_to_group(StreamFeed.TIPS_GROUP)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	columns = 4
 	add_theme_constant_override("h_separation", SEPARATION)
@@ -225,6 +226,30 @@ func _process(_delta: float) -> void:
 		_refresh_sell(_slots[idx], inv, slot)
 	if not _relic_slot.is_empty():
 		_refresh_relic(_relic_slot)
+
+
+## For stream viewers (core/stream_feed.gd): each filled slot's box and what
+## the item or relic does, as [slot, box, text]. Leaves out selling, keys and
+## countdowns, which only matter to the player.
+func stream_tips() -> Array:
+	var out := []
+	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
+		return out
+	for idx in _slots.size():
+		var slot: int = idx if idx < Inventory.ITEM_SLOTS else Inventory.WARD_SLOT
+		var it: ItemData = champ.inventory.get_slot(slot)
+		if it != null:
+			out.append(["ward" if slot == Inventory.WARD_SLOT else "item%d" % (slot + 1), _slot_box(_slots[idx]), TooltipFormat.item_text(it)])
+	var r: RelicData = champ.get("relic")
+	if r != null and not _relic_slot.is_empty():
+		var tier := clampi(int(champ.get("relic_tier")), 1, Relics.MAX_TIER)
+		out.append(["relic", _slot_box(_relic_slot), "%s %s  (Relic)\n%s" % [r.display_name, ROMAN[tier - 1], r.text_at(tier)]])
+	return out
+
+
+func _slot_box(s: Dictionary) -> Rect2:
+	var b: Button = s["button"]
+	return Rect2(b.position, b.size)
 
 
 ## Shows the slot's Sell button while the shop is open, the mouse is over

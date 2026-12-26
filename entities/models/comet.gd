@@ -21,6 +21,8 @@ const TAIL_SEGS := 9
 var _core: Node3D
 var _spin: Node3D
 var _tail: Node3D
+## The old tow chain frozen into his left side: turn it to swing it.
+var _tow: Node3D
 var _tail_bits: Array[Node3D] = []
 var _streamers: Array[MeshInstance3D] = []
 var _coma: MeshInstance3D
@@ -67,6 +69,7 @@ func _build() -> void:
 	part(box(0.03, 0.2, 0.04), _crack_mat, Vector3(0.3, 0.06, 0.12), Vector3(0, 70, -10), Vector3.ONE, _spin)
 	# Team-lit band round the nucleus.
 	part(torus(0.39, 0.42, 32), mat_team, Vector3(0, -0.04, 0), Vector3(8, 0, -6), Vector3(1, 0.6, 1), _spin)
+	_tow = pivot(Vector3(0.29, -0.2, 0.02), _spin)
 	# The coma: a glowing haze cone pouring back off the nucleus, under the
 	# ice tail.
 	_coma_mat = ShaderMaterial.new()
@@ -107,29 +110,44 @@ func _build() -> void:
 	head = _spin
 
 
-func _pose(delta: float) -> void:
+func _pose(_delta: float) -> void:
 	var still := idle_weight()
 	var stream := move_blend
-	_orbit += delta * (1.4 + stream * 1.2)
-	# Hover and bob; pitch into the move, the tail streaming back behind.
-	_core.position = Vector3(0, HOVER + sin(time * 2.0) * 0.05 * (0.4 + still), 0)
-	_core.rotation = Vector3(stream * 0.35 - attack_kick * 0.1, 0.0, sin(time * 1.3) * 0.05 * still)
-	_spin.rotation = Vector3(0.0, sin(time * 0.7) * 0.25, sin(time * 0.9) * 0.08)
-	_tail.rotation = Vector3(0.14 - stream * 0.2, sin(time * 1.6) * 0.3 * (1.0 - stream * 0.6), 0)
-	_tail.scale = Vector3.ONE
+	# Keep the exported rest pose, then ease into the long hauling rhythm.
+	var live := ease01(time / 0.4)
+	var bank := sin(time * 2.35) * stream
+	var pulse := flourish() * sin(TAU * 3.0 * flourish_t()) * live
+	var pull := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+	var punch := ease01(attack_kick * 1.45)
+	var follow := sin(PI * attack_kick)
+	_orbit = time * 1.4
+	_core.position = Vector3(0.09 * bank, HOVER + sin(time * 2.0) * 0.05 * (0.4 + still), 0)
+	_core.position += Vector3(0.065 * pull - 0.09 * punch, 0.05 * pull, 0.13 * punch - 0.09 * pull)
+	_core.rotation = Vector3(0.29 * stream - 0.16 * pull + 0.17 * punch,
+			0.13 * bank + 0.22 * pull - 0.25 * punch, 0.05 * sin(time * 1.3) * still - 0.36 * bank)
+	_spin.rotation = Vector3(0.09 * pulse, sin(time * 0.7) * 0.25, sin(time * 0.9) * 0.08 + 0.2 * follow)
+	# The broken chain trails the bank and swings through after the hit.
+	_tow.rotation = Vector3(0.18 * sin(time * 2.0) - 0.55 * stream + 0.4 * follow,
+			0.35 * sin(time * 2.35 - 0.7) * stream, 0.21 * sin(time * 1.35) + 0.28 * pulse)
+	_tail.rotation = Vector3(0.14 - stream * 0.2 + 0.16 * pull - 0.12 * follow,
+			sin(time * 1.6) * 0.3 * (1.0 - stream * 0.6) - 0.22 * bank + 0.32 * follow, 0)
+	_tail.scale = Vector3(1, 1, 1.0 + 0.12 * stream - 0.12 * pull + 0.12 * punch)
 	for i in _tail_bits.size():
 		var seg: Node3D = _tail_bits[i]
 		seg.rotation = Vector3(0.025 * (1.0 - stream) - 0.01 * stream, sin(time * 3.0 - i * 0.55) * (0.08 + 0.03 * i) * (1.0 - stream * 0.5), 0)
 		seg.position = Vector3(0, 0, -0.2 if i > 0 else 0.0)
 	for st in _streamers:
 		st.scale = Vector3(1, 1.0 + stream * 0.8, 1)
-	# The shards drift round in slow orbits; the right one jabs on attacks.
+	# The shards drift in slow orbits. The right one jabs on attacks.
 	for k in _shards.size():
 		var side := -1.0 if k == 0 else 1.0
 		var a := _orbit + k * PI
 		_shards[k].position = Vector3(0.52 * side + sin(a) * 0.05, -0.04 + cos(a * 1.3) * 0.08, 0.12 + sin(a * 0.8) * 0.06)
 		_shards[k].rotation = Vector3(0, 0, sin(a) * 0.3)
-	_shards[0].position += Vector3(0.3, 0.02, 0.45) * (windup_blend * -0.4 + attack_kick)
+		_shards[k].position += Vector3(side * (0.08 * pulse + 0.065 * stream), 0.11 * side * bank, -0.16 * stream)
+	_shards[0].position += Vector3(-0.24, 0.14, -0.26) * pull + Vector3(0.38, 0.06, 0.78) * punch
+	_shards[0].rotation.y = -0.4 * pull + 0.45 * punch
+	_shards[1].position += Vector3(0.15 * follow, 0, -0.24 * punch)
 	_shard_mat.emission_energy_multiplier = 1.1 + windup_blend * 3.0 + attack_kick * 3.0
 	var glow := 2.0 + sin(time * 4.0) * 0.3
 	var coma := 1.0 + sin(time * 2.5) * 0.03
@@ -139,50 +157,64 @@ func _pose(delta: float) -> void:
 		"Q":
 			# Ice Shard: rear back, then fire the right shard straight ahead
 			# while the tail whips the other way.
-			var cock := ease01(t / 0.04)
-			var shot := ease01((t - 0.04) / 0.06)
-			_core.rotation.x += (-0.35 * cock + 0.55 * shot) * w
-			_core.position.z += (-0.12 * cock + 0.2 * shot) * w
-			_shards[0].position += Vector3(0.3, 0.05, 1.1 * shot - 0.25 * cock) * w
-			_tail.rotation.y -= 0.8 * shot * w
-			glow += 3.0 * shot * w
+			var cock := ease01(t / 0.07)
+			var shot := ease01((t - 0.06) / 0.12)
+			var snap := sin(PI * t) * w
+			_core.rotation.x += (-0.38 * cock + 0.52 * shot) * w
+			_core.rotation.z += 0.26 * snap
+			_core.position.z += (-0.14 * cock + 0.23 * shot) * w
+			_shards[0].position += Vector3(0.36 * shot, 0.16 * snap, (1.52 - 0.44 * t) * shot - 0.2 * cock) * w
+			_tail.rotation.y -= 0.82 * snap
+			_tow.rotation.x += 0.65 * snap
+			glow += 3.0 * ease01((t - 0.04) / 0.06) * w
 		"W":
 			# Coma Shell: the tail curls up and over like a shell, the coma
 			# swells and both shards tuck in.
-			var curl := ease01(t / 0.1)
-			_tail.rotation.x = lerpf(_tail.rotation.x, 1.7, curl * w)
+			var curl := ease01(t / 0.17) * w
+			_tail.rotation.x = lerpf(_tail.rotation.x, 1.23, curl)
+			_tail.rotation.y = lerpf(_tail.rotation.y, 0.42 * cos(PI * t), curl)
 			for seg in _tail_bits:
-				seg.rotation.x += 0.3 * curl * w
+				seg.rotation = seg.rotation.lerp(Vector3(0.36, 0.04, 0), curl)
 			for sh in _shards:
-				sh.position = sh.position.lerp(sh.position * Vector3(0.6, 1.0, 0.6), curl * w)
-			_core.position.y -= 0.08 * curl * w
-			coma += 0.45 * curl * w
+				sh.position = sh.position.lerp(sh.position * Vector3(0.78, 1.0, 0.6), curl)
+				sh.position.y += 0.18 * curl
+			_core.position.y -= 0.1 * curl
+			_spin.rotation.z += 0.35 * sin(TAU * t) * curl
+			coma += 0.45 * ease01(t / 0.1) * w
 			glow += 2.0 * w
 		"E":
-			# Tail Spin: one full turn on the spot, the tail laid flat and
-			# swept round wide.
-			var spin := ease01(t / 0.5)
-			_core.rotation.y += TAU * spin * w
-			_core.rotation.z += 0.25 * sin(PI * spin) * w
-			_tail.rotation.x = lerpf(_tail.rotation.x, 0.05, w)
-			_tail.scale = Vector3.ONE * (1.0 + 0.35 * sin(PI * spin) * w)
-			for k in _shards.size():
-				_shards[k].position.x *= 1.0 + 0.6 * sin(PI * spin) * w
+			# One continuous sweep. Fading the angle would rewind the whole turn.
+			var spin := ease01(t / 0.84)
+			var sweep := sin(PI * spin)
+			var fan := ease01(t / 0.16) * w
+			_core.rotation.y += TAU * spin
+			_core.rotation.z += 0.32 * sin(TAU * spin)
+			_core.position.y += 0.1 * sweep
+			_tail.rotation.x = lerpf(_tail.rotation.x, -_core.rotation.x, fan)
+			_tail.rotation.y = lerpf(_tail.rotation.y, -0.44, sweep)
+			_tail.scale.z += 0.26 * fan
+			for seg in _tail_bits:
+				seg.rotation = seg.rotation.lerp(Vector3(0, -0.115, 0), sweep)
+			for sh in _shards:
+				sh.position.x *= 1.0 + 0.65 * fan
 		"R":
 			# Long Burn: pitched head-first, tail stretched long behind, the
 			# cracks blazing.
-			var go := ease01(t / 0.1)
-			var stop := ease01((t - 0.85) / 0.15)
-			var k2 := go * (1.0 - stop) * w
-			_core.rotation.x += 0.7 * k2
-			_core.position.y -= 0.15 * k2
-			_tail.rotation.x = lerpf(_tail.rotation.x, 0.05, k2)
-			_tail.scale = Vector3(1.0, 1.0, 1.0 + 0.9 * k2)
+			var go := ease01(t / 0.16)
+			var burn := go * w
+			var roll := sin(TAU * t) * burn
+			_core.rotation.x += (0.48 - 0.12 * t) * burn
+			_core.rotation.z -= 0.62 * roll
+			_core.position += Vector3(0.16 * roll, -0.18 * burn, 0.31 * burn)
+			_tail.rotation.x = lerpf(_tail.rotation.x, -0.17, burn)
+			_tail.rotation.y = lerpf(_tail.rotation.y, 0.24 * sin(TAU * t - 0.7), burn)
+			_tail.scale.z += 0.76 * burn
+			_tow.rotation.x -= 0.95 * burn
 			for st in _streamers:
-				st.scale.y *= 1.0 + 1.2 * k2
+				st.scale.y *= 1.0 + 1.2 * burn
 			for sh in _shards:
-				sh.position = sh.position.lerp(Vector3(sh.position.x * 0.5, 0.0, -0.2), k2)
-			coma += 0.2 * k2
+				sh.position = sh.position.lerp(Vector3(sh.position.x * (1.35 - 0.5 * t), 0.0, -0.42), burn)
+			coma += 0.2 * ease01(t / 0.1) * (1.0 - ease01((t - 0.85) / 0.15)) * w
 			glow += 5.0 * w
 	# Pulse flourish: the cracks beat bright in time with the swelling.
 	glow += 2.5 * maxf(0.0, sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
@@ -198,16 +230,29 @@ func _pose(delta: float) -> void:
 ## Death: the tail breaks up, its chunks tumbling loose and dropping, the
 ## coma fades and the nucleus sinks to the floor, its cracks guttering out.
 func _death_extra(d: float) -> void:
-	var fall := ease01(d / 0.6)
-	_core.position.y = lerpf(HOVER, 0.32, fall)
-	_core.rotation.x = 0.4 * fall
+	var fall := ease01(d / 0.44)
+	var bounce := sin(PI * clampf((d - 0.44) / 0.2, 0.0, 1.0))
+	_core.position = _core.position.lerp(Vector3(0, 0.36, 0), fall)
+	_core.position.y += 0.09 * bounce
+	_core.rotation = _core.rotation.lerp(Vector3.ZERO, fall)
+	_spin.rotation = _spin.rotation.lerp(Vector3(0.22, 0, -0.78), fall)
+	_tow.rotation = _tow.rotation.lerp(Vector3(-1.25 + 0.5 * bounce, 0, 0.35), fall)
+	_tail.rotation = _tail.rotation.lerp(Vector3(0, -0.46, 0), fall)
+	_tail.scale = Vector3.ONE
 	for i in _tail_bits.size():
-		var k := ease01((d - 0.05 - i * 0.04) / 0.35)
+		# Offsets are relative to the previous link, so only the first drops to floor height.
+		var k := ease01((d - 0.12 - i * 0.042) / 0.42)
+		var side := 1.0 if i % 2 == 0 else -1.0
 		var seg: Node3D = _tail_bits[i]
-		seg.rotation = Vector3(0.6 * k, (0.7 if i % 2 == 0 else -0.7) * k, 0.4 * k)
-		seg.position = Vector3(0.05 * k * (1 if i % 2 == 0 else -1), -0.12 * k, -0.2 if i > 0 else 0.0)
-	for sh in _shards:
-		sh.position.y = lerpf(sh.position.y, -0.75, fall)
+		seg.rotation = seg.rotation.lerp(Vector3(0, 0.18 * side, 0), k)
+		var rest := Vector3(0, -0.28, -0.1) if i == 0 else Vector3(0.13 * side, -0.008, -0.22)
+		seg.position = seg.position.lerp(rest, k)
+	for i in _shards.size():
+		var sh := _shards[i]
+		var drop := ease01((d - 0.16 - 0.08 * i) / 0.42)
+		var side := -1.0 if i == 0 else 1.0
+		sh.position = sh.position.lerp(Vector3(0.64 * side, -0.27, 0.22 + 0.19 * i), drop)
+		sh.rotation = sh.rotation.lerp(Vector3(0, 0.85 * side, 1.2), drop)
 	_coma.visible = d < 0.5
 	_coma_mat.set_shader_parameter("fade", 1.0 - fall)
 

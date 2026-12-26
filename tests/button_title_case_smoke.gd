@@ -203,15 +203,22 @@ func _check_live() -> void:
 	menu.open_patch_notes()
 	await _frames(2)
 	_scan("patch notes")
-	menu.open_champions()
+	for i in CollectionScreen.TABS.size():
+		menu.open_collection(i)
+		await _frames(3)
+		_scan("Collection, " + CollectionScreen.TABS[i])
+	menu.close_collection()
+	for i in ShopScreen.TABS.size():
+		menu.open_shop(i)
+		await get_tree().process_frame
+		_scan("Shop, " + ShopScreen.TABS[i][0])
+	menu._shop.close()
+	menu.open_profile()
 	await _frames(3)
-	_scan("Voyagers")
-	menu.close_champions()
-	var items := ItemsScreen.new()
-	menu.add_child(items)
-	await _frames(3)
-	_scan("items and builds")
-	items.queue_free()
+	_scan("Profile")
+	for c in menu.get_children():
+		if c is ProfileScreen:
+			c.close()
 
 	# An offline match: Voyager select, then the HUD, shop and Esc menu.
 	var setup: MatchSetup = load("res://data/match_setup.tres")
@@ -266,7 +273,7 @@ func _scan_text(menu: Node, where: String) -> void:
 	var bad: Array[String] = []
 	var count := 0
 	for c in menu.find_children("*", "", true, false):
-		if c.name in ["ChampionBrowser", "PatchNotes", "FeedbackForm"] or not (c is Control or c is PopupMenu):
+		if c.name in ["PatchNotes", "FeedbackForm"] or not (c is Control or c is PopupMenu):
 			continue
 		var texts: Array[String] = []
 		if c is Label and c.is_visible_in_tree():

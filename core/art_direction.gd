@@ -43,14 +43,14 @@ const VOYAGERS := {
 	"keel": "officers", "vesper": "officers", "lagrange": "officers", "payload": "officers",
 	"rivet": "industry", "shear": "industry", "drydock": "industry", "regolith": "industry",
 	"breach": "industry", "bulkhead": "industry", "ballast": "industry", "salvor": "industry",
-	"truss": "industry",
+	"truss": "industry", "klaxon": "industry", "torque": "industry",
 	"magnetar": "gravity", "monolith": "gravity", "ferrite": "gravity", "accretor": "gravity",
 	"coil": "gravity", "kessler": "gravity", "roche": "gravity", "quasar": "gravity",
 	"oort": "ice", "comet": "ice", "rime": "ice", "gyre": "ice", "geyser": "ice",
 	"chorus": "signals", "ansible": "signals", "lumen": "signals", "ion": "signals",
 	"kite": "signals", "corvid": "signals",
 	"beepis": "pilots", "redshift": "pilots", "strafe": "pilots", "parsec": "pilots",
-	"goobler": "pilots", "pickler": "pilots", "sharkbite": "pilots",
+	"goobler": "pilots", "pickler": "pilots", "sharkbite": "pilots", "stowaway": "pilots",
 	"bloom": "robes", "drone_druid": "robes", "mirage": "robes",
 	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
@@ -90,6 +90,7 @@ const OWN := {
 	"umbra": [Color("45414C"), Color("1E1B24"), Color("F6E3A1"), 0.45, Color("C9A45C")],    # eclipse charcoal, corona gold
 	"tachyon": [Color("E2E4E8"), Color("2E2A3A"), Color("F6E3A1"), 0.45, Color("6D4BC8")],  # white, violet streaks
 	# Bodies that used to sit too close to a team color.
+	"klaxon": [Color("43454C"), Color("1C1D21"), Color("FFB347"), 0.2, Color("E0A030")],    # graphite, amber hazard
 	"hawser": [Color("B59B6E"), Color("2A2722"), Color("9FE6E0"), 0.45, Color("2F6B66")],   # rope tan, sea green
 	"sharkbite": [Color("8A949C"), Color("24282C"), Color("FFD166"), 0.45, Color("E4E6E8")], # shark gray, white belly
 	# Kestrel crew (Ryan 12/19): no longer all the same mustard yellow.
@@ -112,9 +113,9 @@ const SURFACE := {
 	"glass": "hex", "hush": "linen", "null": "hex", "sable": "canvas", "spall": "brushed",
 	"vigil": "brushed", "wane": "linen", "beepis": "carbon", "redshift": "carbon", "kite": "canvas",
 	"kessler": "brushed", "payload": "canvas", "coil": "brushed", "equinox": "plates", "umbra": "hex",
-	"tachyon": "carbon", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "drydock": "plates", "regolith": "canvas",
+	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "drydock": "plates", "regolith": "canvas",
 	"breach": "brushed", "bulkhead": "plates", "ballast": "brushed", "salvor": "brushed", "truss": "carbon",
-	"sharkbite": "scale",
+	"sharkbite": "scale", "flashpoint": "canvas",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {
@@ -253,10 +254,30 @@ static func detail_texture(kind := "plates") -> ImageTexture:
 		"scale":
 			img = SurfaceArt.scale()
 		_:
-			img = _plates()
+			img = _plates_image()
 	img.generate_mipmaps()
 	_detail_tex[kind] = ImageTexture.create_from_image(img)
 	return _detail_tex[kind]
+
+
+static var _plates_task := -1
+static var _plates_ahead: Image
+
+
+## Starts drawing the default surface on a worker thread (MatchPrefetch), so
+## the first model that wears it doesn't stop to draw it.
+static func prepare_plates() -> void:
+	if _plates_task < 0 and _plates_ahead == null and not _detail_tex.has("plates"):
+		_plates_task = WorkerThreadPool.add_task(func() -> void: _plates_ahead = _plates(), false, "Hull plates")
+
+
+static func _plates_image() -> Image:
+	if _plates_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_plates_task)
+		_plates_task = -1
+	var img := _plates_ahead if _plates_ahead != null else _plates()
+	_plates_ahead = null
+	return img
 
 
 ## The default surface: wide plates with their own shade, thin dark seams,
@@ -448,14 +469,49 @@ static func rounded_box(size: Vector3, frac: float) -> Mesh:
 ## Headless runs (server, tests) skip the LODs: nothing is drawn there;
 ## `always` makes them anyway (the blended-body bake, which saves the mesh).
 static func lod_mesh(arrays: Array, always := false) -> ArrayMesh:
-	if not always and DisplayServer.get_name() == "headless":
+	if not always and DisplayServer.get_name() == "headless" and not lods_when_headless:
 		var plain := ArrayMesh.new()
 		plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		return plain
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if _lods_later and not always:
+		# The mesh draws at full detail until finish_lods() swaps the levels in.
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_late_lods.append([mesh, im, WorkerThreadPool.add_task(im.generate_lods.bind(25.0, 60.0, []), false, "Mesh LODs")])
+		return mesh
 	im.generate_lods(25.0, 60.0, [])
 	return im.get_mesh()
+
+
+## Tests only: a headless run makes the distance LODs too.
+static var lods_when_headless := false
+static var _lods_later := false
+## [mesh, its ImporterMesh, the task making its LODs] still to be finished.
+static var _late_lods := []
+
+
+## From now on lod_mesh() hands out its mesh at once and makes the LODs on
+## worker threads, until finish_lods(). Building a match makes hundreds; the
+## loading screen (MatchLoading) wraps them in this.
+static func lods_later() -> void:
+	_lods_later = true
+
+
+## Waits for the LODs asked for since lods_later() and puts them on their
+## meshes. The same ArrayMesh stays in use, so everything drawing it is updated.
+static func finish_lods() -> void:
+	_lods_later = false
+	for late in _late_lods:
+		var mesh: ArrayMesh = late[0]
+		WorkerThreadPool.wait_for_task_completion(late[2])
+		var mat := mesh.surface_get_material(0)
+		mesh.clear_surfaces()
+		(late[1] as ImporterMesh).get_mesh(mesh)
+		if mat != null:
+			mesh.surface_set_material(0, mat)
+	_late_lods.clear()
 
 
 ## A cached ArrayMesh copy of a round primitive (sphere, cylinder) with
