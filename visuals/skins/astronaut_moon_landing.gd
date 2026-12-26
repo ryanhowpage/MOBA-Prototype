@@ -9,6 +9,17 @@ const MOON := ["8FB0FF", "E4ECFF", "FFFBE0"]
 func _init() -> void:
 	glow = "FFE3A0"
 	forms = 3
+	# Paper gold and moon silver.
+	colors = {
+		"passive": ["FFE9A8", "E6ECFF"],
+		"Q": ["FFDF8A", "FFFFFF"],
+		"W": ["FFE9A8", "BFD2FF"],
+		"E": ["FFD773", "D9DBE2"],
+		"R": ["9FAEDC", "FFE08A"],
+	}
+	moments = ["halo", "launch", "ascend"]
+	stuff = ["rock", "star"]
+	kill = "moon_landing"
 	body_fx_forms = [
 		# The rockets are bottles: nothing comes out of them.
 		{"hide": HIDE, "fx": []},

@@ -11,6 +11,17 @@ const LAMP := {"kind": "orb", "on": "_lantern", "at": Vector3(0, -0.138, 0), "si
 func _init() -> void:
 	glow = "FFC46A"
 	forms = 3
+	# Firelight and the dusk round it.
+	colors = {
+		"passive": ["FFD48A", "FFB23C"],
+		"Q": ["FFC25A", "FFE9B8"],
+		"W": ["FFD79A", "9C8CE0"],
+		"E": ["FFB84A", "FFF0C8"],
+		"R": ["FFCB70", "8C7AD8"],
+	}
+	moments = ["fountain", "sink", "eclipse"]
+	stuff = ["fire", "drop"]
+	kill = "last_campfire"
 	body_fx_forms = [
 		{"fx": [LAMP]},
 		# The fire on their back, and the brand in their hand.

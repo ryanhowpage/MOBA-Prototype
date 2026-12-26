@@ -12,6 +12,17 @@ const NEBULA := ["33237E", "8A62E0", "E9B8FF40"]
 func _init() -> void:
 	glow = "FFF0C0"
 	forms = 3
+	# Paper gold, silver, and a little galaxy.
+	colors = {
+		"passive": ["FFEFC0", "D9C6FF"],
+		"Q": ["FFE9A0", "FFFFFF"],
+		"W": ["F4E8FF", "FFE9A0"],
+		"E": ["D2DDFF", "FFF0C0"],
+		"R": ["CBB4FF", "FFF6D8"],
+	}
+	moments = ["rain", "bloom", "spiral"]
+	stuff = ["light", "star"]
+	kill = "shooting_star"
 	body_fx_forms = [
 		# A pinch of paper glitter.
 		{"hide": HIDE, "fx": [
