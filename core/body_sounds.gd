@@ -33,15 +33,14 @@ static func _hum_file(id: String) -> String:
 
 
 ## The hum of `model` as it is now: its skin's own (skins/<skin>_loop, and
-## _loop_2 and _loop_3 for a Flagship's later forms, or bodies/<skin>_loop), else
-## its Voyager's.
+## _loop_2 and _loop_3 for a Flagship's later forms), else its Voyager's.
 static func _hum_of_model(model: ChampionModel) -> String:
 	if model.skin_id != "":
 		for f in range(model.form, 0, -1):
 			var own := "skins/%s_loop%s" % [model.skin_id, "" if f == 1 else "_%d" % f]
 			if Audio._sfx(own) != null:
 				return own
-	return _hum_file(_voice(model))
+	return _hum_file(model.voyager_id)
 
 
 ## True for a skin whose own hum is heard only while the Voyager stands still
