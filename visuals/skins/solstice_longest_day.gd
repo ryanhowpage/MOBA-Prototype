@@ -10,13 +10,16 @@ func _init() -> void:
 	glow = "FFE2A0"
 	forms = 3
 	colors = {
-		"passive": ["FFD070", "C8C4FF"],
-		"Q": ["FFC24A", "FFF0C0"],
-		"W": ["B9B4FF", "F2EEFF"],
-		"E": ["FFD98A", "D6CCFF"],
-		"R": ["FFC85A", "B7A8FF"],
+		"passive": ["FFD070", "C8C4FF", "calendar", "kit", ""],
+		"Q": ["FFC24A", "FFF0C0", "sun_tiles", "kit", "dawn"],
+		"Q/night": ["9C94FF", "F2EEFF", "star_tiles", "kit", "midnight"],
+		"Q/dual": ["FFD98A", "B9B4FF", "split_tiles", "kit", "eclipse"],
+		"W": ["FFCB5A", "FFF6D8", "noon_floor", "kit", ""],
+		"W/night": ["8A84F0", "E6E2FF", "midnight_floor", "kit", ""],
+		"E": ["FFD98A", "D6CCFF", "horizon", "kit", ""],
+		"R": ["FFC85A", "B7A8FF", "longest_floor", "kit", ""],
 	}
-	moments = ["halo", "eclipse", "sink"]
+	moments = ["halo", "fold", "eclipse"]
 	stuff = ["light", "star"]
 	kill = "longest_day"
 	body_fx_forms = [_day(0, 1.0, 0.24), _day(1, 0.7, 0.34), _day(2, 1.0, 0.27)]

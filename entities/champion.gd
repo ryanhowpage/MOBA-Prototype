@@ -1205,8 +1205,7 @@ func _update_model(delta: float) -> void:
 			if clock.left > 0.0 and (self == Game.player or clock.get_parent() == Game.player):
 				var sec := ceili(clock.left)
 				if sec < int(clock.get_meta("tick_second", sec)):
-					var cue := "epoch_tick_fast" if sec == 1 else "epoch_tick"
-					Audio.play_at("champions/" + cue, clock.global_position, -12.0)
+					Audio.play_clock_tick(self, sec == 1, clock.global_position)
 				clock.set_meta("tick_second", sec)
 		model.halo_point = -1.0 if is_inf(soonest) else clampf(soonest / data.passive.stack_duration, 0, 1)
 	var pos := global_position

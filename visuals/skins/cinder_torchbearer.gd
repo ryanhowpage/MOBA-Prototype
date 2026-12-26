@@ -10,6 +10,16 @@ const HIDE := ["_fin[0]", "_fin[1]", "_fin[2]", "_fin[3]", "_fin[4]"]
 func _init() -> void:
 	glow = "FFB02E"
 	forms = 3
+	colors = {
+		"Q": ["FFB43A", "FFF0C0"],
+		"W": ["FFC84E", "FFFBE8"],
+		"E": ["FFD067", "FFF6DC"],
+		"R": ["FFBE40", "FFFFF0"],
+		"passive": ["FFC860", "FFF4D0"],
+	}
+	moments = ["fountain", "pillar", "beacon"]
+	stuff = ["fire", "leaf"]
+	kill = "laurel_flame"
 	body_fx_forms = [
 		# The relay runner: one small flame, well looked after.
 		{"hide": HIDE, "fx": [

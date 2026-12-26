@@ -55,6 +55,8 @@ def body(s):
     # Team light: a ring in each gap, seen from every side.
     ring(s, "torso", .285, .245, .80, thick=.016)
     ring(s, "torso", .515, .300, .77, thick=.018)
+    # And one on top of the shoulder stone, for the game's own view from above.
+    ring(s, "torso", .728, .290, .74, thick=.020)
 
 
 def head(s):
@@ -91,6 +93,7 @@ def limbs(s):
         # What rides the shoulder: a flat stone and a small one on top.
         stone(s, buoy, 51 + q, (.165, .062, .150), (.040 * q, .030, 0), (0, 25 * q, 7 * q), SAGE if q > 0 else WARM, None if q > 0 else "F4EEE0", .50 if q > 0 else 0, cols=16, rows=7)
         glow(s, buoy, (.036 * q, .086, 0), (.034 * q, .122, 0), .020)
+        s.on(buoy).add(vm.torus(.106, .014, 20, 5), "team", local=tr(.036 * q, .096, 0))
         stone(s, buoy, 53 + q, (.092, .046, .084), (.030 * q, .160, 0), (0, 70, -6 * q), SLATE if q > 0 else GRAY, cols=14, rows=6, moss=0 if q > 0 else .4)
     for name, q in (("leg_l", 1), ("leg_r", -1)):
         stone(s, name, 61 + q, (.128, .140, .138), (0, -.210, 0), (0, 40 * q, 4 * q), GRAY, cols=16, moss=.18)

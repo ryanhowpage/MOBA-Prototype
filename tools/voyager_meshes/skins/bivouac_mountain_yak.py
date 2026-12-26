@@ -169,6 +169,10 @@ def camp(s):
     for y in (-.120, .120):
         put(s, "torso", vm.torus(.120, .014, 14, 4), "5A3A24", local=roll @ tr(0, y, 0), ink=False)
     s.light("torso", (0, .160, -.552), .26, high=.05)
+    # Woven bands of team light over the wool of both arms and across the shoulders.
+    for q, name in ((1, "arm_l"), (-1, "arm_r")):
+        s.band(name, (0, -.105, 0), .205, thick=.022)
+        s.light(name, (.050 * q, .190, .015), .24, turn=(68, 90 * q, 0), high=.060)
     pen = lambda *a, **kw: put(s, "_flags", *a, **kw)
     tops = []
     for q in (-1, 1):

@@ -79,7 +79,7 @@ def the_head(s):
         for i in range(3):
             p = Vector(line[0]).lerp(Vector(line[1]), .15 + .33 * i)
             d = (Vector(line[1]) - Vector(line[0])).normalized()
-            pen.add(vm.moved(vm.torus(.050 - .004 * i, .008, 10, 4), k.place(p, d)), FIN_LO + "n")
+            pen.add(vm.moved(vm.torus(.050 - .004 * i, .008, 10, 4), k.place(p, d)), "team")
         # A second, short pair behind the jaw.
         ice.crystal(pen, (.205 * q, .085, -.100), (.9 * q, .45, -.75), .26, .040, FIN_LO, "FFFFFF", 6)
         ice.crystal(pen, (.215 * q, -.010, -.110), (1.0 * q, -.05, -.65), .19, .032, FIN_LO, "FFFFFF", 6)
@@ -89,6 +89,9 @@ def the_head(s):
             r = .232 - .006 * i
             pts = [Vector((math.cos(a) * r * q, math.sin(a) * r * .88 + .035, z - .025 * math.cos(a * 1.4))) for a in [math.radians(lerp(-52, -2, j / 5)) for j in range(6)]]
             pen.add(k.sweep(pts, (0, 0, 1), [(.009, -.008), (.009, .010), (-.009, .010), (-.009, -.008)]), "var:_crack_mat", flat=True)
+    # The team's light where she faces you: a band over the brow, between eyes and crest.
+    brow = [on(x, y, .150, .006) for x, y in ((-.205, .185), (-.150, .220), (-.080, .240), (0, .245), (.080, .240), (.150, .220), (.205, .185))]
+    pen.add(vm.tube(ice_curve(brow), .017, 6), "team")
     # Crest: blades of ice from the brow back.
     for i, (y, z, ln) in enumerate(((.190, .115, .13), (.235, .010, .20), (.235, -.105, .25), (.205, -.215, .22))):
         ice.crystal(pen, (0, y - .02, z), (0, 1, -.95), ln, .038, FIN_LO, "FFFFFF", 4)

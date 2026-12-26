@@ -1,9 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-26","title":"160 more skins: every Voyager now has a Dock, an Orbit and a Deep Space skin","notes":[
+		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",
 			"New: 62 more Deep Space skins, so every Voyager now has one of those too. Each has its own model, ability effects, sounds, walk, recall and death, like Coupler's Ghost Train, Bulkhead's Bank Vault, Drogue's Owl Strike and Geyser's Hot Spring Monkey. A banner and a title come with each.",
+			"New: 74 more Flagship skins, so every Voyager now has one, and all four skin tiers. A Flagship changes into a second form at level 6 and a third at level 12, and its ability effects and sounds grow with it. It also puts a short effect round the edges of your own screen when you get a kill (off in Delta Cup matches, and there is a switch in Settings). A banner, a title and a ward come with each, like Bulkhead's Dragon Gate, Keel's Ghost Fleet and Chorus's Cathedral.",
 			"The team color is easier to see on 15 Dock and Orbit skins.",
 			"The Please Wind Gently banner now shows its picture correctly."
 		]},
