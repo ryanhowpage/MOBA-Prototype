@@ -66,7 +66,8 @@ func _plays(skin: String, slots: Array) -> void:
 			_check(Audio._ability_part("%s:%s" % [id, slot], "", c) == want, "form %d's builds and marks play %s" % [form, want])
 			_check(not Audio.champion_sound(foe, slot).begins_with("skins/"), "the foe in no skin keeps its own " + slot)
 			var part := slot.get_slice("_", 1)
-			if part in ["land", "impact", "stun", "heal", "trail"]:
+			# Drogue's "land" is his jump's (Audio.play_duel_event), not an ability's part.
+			if slot.contains("_") and part in ["land", "impact", "stun", "heal", "trail"]:
 				var st := "%s:%s" % [id, slot.get_slice("_", 0).to_upper()]
 				_check(Audio._ability_part(st, part, c) == want and Audio._ability_part(st, part, null, c.team) == want, "form %d's %s lands with %s" % [form, st, want])
 				_check(not Audio._ability_part(st, part, foe).begins_with("skins/") and not Audio._ability_part(st, part, null, foe.team).begins_with("skins/"), "and the foe's doesn't")
