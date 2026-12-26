@@ -19,7 +19,7 @@ func _init() -> void:
 	body_fx_forms = [
 		{"fx": [_smoke(0.7, Vector3(-0.15, 0.24, -0.04))]},
 		{"fx": [_smoke(0.9, Vector3(-0.08, 0.1, -0.08))]},
-		{"fx": [{"kind": "mote", "on": "torso", "at": Vector3(0, 0.6, 0), "dir": Vector3.UP, "n": 8, "size": Vector3(0.03, 0.9, 0.55), "up": 0.6, "col": ["FFC85A", "FFE9A8", "FFFFFF"],
+		{"fx": [{"kind": "mote", "on": "_slab", "at": Vector3(0, 0.6, 0), "dir": Vector3.UP, "n": 8, "size": Vector3(0.03, 0.9, 0.55), "up": 0.6, "col": ["FFC85A", "FFE9A8", "FFFFFF"],
 			"power": [0.7, 0.1, 0.2, 0.5, 0.6], "set": {"life": 2.2}}]},
 	]
 
