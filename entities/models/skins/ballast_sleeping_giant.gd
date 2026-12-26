@@ -32,6 +32,8 @@ func _build() -> void:
 
 func _pose(delta: float) -> void:
 	super(delta)
+	if not dying:
+		light_windows(1.0)
 	_mill.rotation.z = -time * 0.9
 	for i in _birds.size():
 		var a := time * (0.9 + 0.12 * i) + i * TAU / 3.0
@@ -42,3 +44,16 @@ func _pose(delta: float) -> void:
 	for i in _woods.size():
 		_woods[i].rotation.z = 0.025 * sin(time * 0.9 + i * 1.3)
 	_beard.rotation.x = 0.06 * sin(time * 1.2) + 0.25 * attack_kick
+
+
+## The windows go dark one group after another as he settles. In a recall,
+## light_windows(1.0 to 0.0) does the same.
+func _death_extra(d: float) -> void:
+	super(d)
+	light_windows(1.0 - clampf((d - 0.1) / 0.7, 0.0, 1.0))
+
+
+## How many of the village's windows are lit: 1 all of them, 0 none.
+func light_windows(share: float) -> void:
+	for i in _house_mats.size():
+		_house_mats[i].emission_energy_multiplier = 2.2 * clampf(share * _house_mats.size() - i, 0.0, 1.0)

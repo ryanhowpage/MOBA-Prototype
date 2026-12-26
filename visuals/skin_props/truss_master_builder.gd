@@ -2,14 +2,14 @@ extends RefCounted
 ## What Master Builder brings out (SkinProps): his big blue drawing, which rolls
 ## up from both sides, and the pencil that rolls away.
 
-const PARTS := {"plan": ["roll_l", "roll_r"], "pencil": []}
+const PARTS := {"plan": ["sheet", "roll_l", "roll_r"], "pencil": []}
 
 
 static func build(id: String, r: Node3D, m: ChampionModel) -> void:
 	match id:
 		"plan":
 			# 1.8 m wide. The rolls lie at x 0.9 and -0.9: slide them in to 0.06
-			# and scale the "sheet" child in x with them.
+			# and scale the sheet in x with them.
 			var sheet := SkinProps._pivot(r, "sheet", Vector3.ZERO)
 			SkinProps._part(sheet, ChampionModel.box(1.8, 0.008, 1.3), SkinProps._paint("2A5CC0"), Vector3(0, 0.008, 0))
 			var white := SkinProps._flat("DDEEFF")

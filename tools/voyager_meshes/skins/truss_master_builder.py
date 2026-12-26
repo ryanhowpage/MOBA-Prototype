@@ -60,7 +60,7 @@ def hull(s, form):
     # The hard hat, tipped back, with a lamp; in form 3 a master's gold crown on it.
     m = tr(0, .195, -.035) @ rot(x=-9)
     p.add(vm.lathe([(.395, -.012), (.400, .010), (.330, .026), (.318, .085), (.262, .162), (.155, .214), (.001, .232)], 26), HAT, m)
-    p.add(k.block(.060, .040, .52, .010), w.shade(HAT, -.16), m @ tr(0, .215, 0) @ rot(x=0) @ scl(1, 1, .62), flat=True)
+    w.vine(p, [Vector((0, .110, .300)), Vector((0, .190, .200)), Vector((0, .234, 0)), Vector((0, .190, -.200)), Vector((0, .110, -.300))], .022, .022, w.shade(HAT, -.16), m, segs=6, per=3)
     for q in (-1, 1):
         w.vine(p, [Vector((.105 * q, .185, .155)), Vector((.115 * q, .222, 0)), Vector((.105 * q, .185, -.155))], .014, .014, w.shade(HAT, -.16), m, segs=5, per=3)
     p.add(vm.lathe([(.330, .026), (.338, .048), (.326, .070)], 26, False, False), "team", m)

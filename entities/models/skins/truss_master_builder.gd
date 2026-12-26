@@ -29,7 +29,7 @@ func _build() -> void:
 	_scaffold = pivot(Vector3.ZERO, _frame)
 	_scaffold_top = pivot(Vector3(0, 0.36, -0.035), _scaffold)
 	_bucket = pivot(Vector3(0.425, 0.28, -0.015), _scaffold_top)
-	_castle = pivot(Vector3(0, 0.3, -0.03), _frame)
+	_castle = pivot(Vector3(0, 0.2, -0.06), _frame)
 	for z in [0.13, -0.13]:
 		for x in [0.225, -0.225]:
 			_towers.append(pivot(Vector3(x, 0, z), _castle))
@@ -45,7 +45,7 @@ func _pose(delta: float) -> void:
 	_bucket.rotation = Vector3(0.1 * sin(time * 1.6) + 0.2 * move_blend, 0, 0.07 * sin(time * 1.3 + 1.0))
 	if form == 1:
 		_scaffold_top.rotation.y = 0.8 * sin(time * 0.5)
-	_castle.position.y = 0.3 + 0.018 * sin(time * 1.3)
+	_castle.position.y = 0.2 + 0.018 * sin(time * 1.3)
 	_castle.rotation.y = 0.06 * sin(time * 0.7)
 	for i in _towers.size():
 		var t := fposmod(time * 0.125 - i * 0.25, 1.0)
