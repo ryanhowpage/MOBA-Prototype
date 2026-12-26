@@ -110,7 +110,7 @@ func _recall_pose(w: float) -> void:
 	_core.position = _core.position.lerp(center + orbit * hook * (1.0 - rise), w)
 	var pitch := -1.54 * smoothstep(0.0, 0.48, launch)
 	var frame := wheel * Basis(Vector3.RIGHT, pitch)
-	_core.basis = _core.basis.slerp(frame, w)
+	_core.basis = _core.basis.orthonormalized().slerp(frame, w)
 	_spin.rotation = _spin.rotation.lerp(Vector3(-0.12 * rise, 0.36 + 0.38 * (1.0 - hook), -0.12), w)
 	_tail.rotation = _tail.rotation.lerp(Vector3.ZERO, w)
 	_tail.scale = _tail.scale.lerp(Vector3.ONE, w)
