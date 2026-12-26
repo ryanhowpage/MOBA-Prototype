@@ -1,12 +1,12 @@
 """The Night Express Mail ward: a mailbox that flies. Made by Opus 5.6 (Dec 2026).
 
-A red letterbox with the lens where the slot door was, its flag up, letters in
+A dark red letterbox with the lens where the slot door was, its flag up, letters in
 its lid and a folded paper wing on each side.
 """
 
 from npcs._flagwards import *
 
-RED, DEEP, CREAM, NAVY, PAPER, FOLD = "D23F3C", "8E2430", "FFF4DC", "2C3F78", "F8FBFF", "BFD0EC"
+RED, DEEP, CREAM, NAVY, PAPER, FOLD = "7C3038", "4C2028", "FFF4DC", "2C3F78", "F8FBFF", "BFD0EC"
 
 
 def build(b):

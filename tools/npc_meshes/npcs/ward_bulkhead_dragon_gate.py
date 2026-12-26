@@ -1,12 +1,12 @@
 """The Dragon Gate ward: a small red gate, always watched. Made by Opus 5.6 (Dec 2026).
 
-Red lacquer doors with gold studs stand open round the lens under a swept green
+Dark red lacquer doors with gold studs stand open round the lens under a swept green
 roof, with a gold dragon's horned brow over the lintel.
 """
 
 from npcs._flagwards import *
 
-RED, DEEP, JADE, TILE, GILT, CLOUD = "C8342E", "7A1C20", "2E8A6A", "1E5E4C", "E8B448", "FFF0C8"
+RED, DEEP, JADE, TILE, GILT, CLOUD = "7E3430", "47201F", "2E8A6A", "1E5E4C", "E8B448", "FFF0C8"
 
 
 def build(b):

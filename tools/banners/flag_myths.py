@@ -143,7 +143,7 @@ def rivet_hammer_of_stars():
     for x, k in [(44, .42), (94, .58), (154, .8)]:
         body += group(box(-4, -20, 8, 78, "url(#wood)", 3) + path("M-24 -40H24L28 -34V-18L24 -12H-24L-28 -18V-34Z", "url(#steel)", stroke="#1c2040", stroke_width=1.6) + line("M-22 -36H22", "#ffffff", 2), x, 178 - 58 * k, 0, k)
     body += box(14, 178, 180, 7, "url(#rack)", 2)
-    ham = box(-9, 34, 18, 132, "url(#wood)", 6, stroke="#3a1c14", stroke_width=1.6) + "".join(box(-10, y, 20, 6, "url(#steel)", 2) for y in (52, 96, 140)) + "".join(line(d, "#ffe8a0", 2.6) for d in ("M-3 68V84M-3 68L4 73M-3 76L4 81", "M0 108V128M-5 113L5 123"))
+    ham = box(-9, 34, 18, 132, "url(#wood)", 6, stroke="#3a1c14", stroke_width=1.6) + "".join(box(-10, y, 20, 6, "url(#steel)", 2) for y in (52, 96, 140)) + "".join(box(-9.500, y, 19, 5, "#ffd070", 2) for y in (70, 80, 114, 124))
     ham += path("M-36 30L-24 44H24L36 30Z", "url(#steel)", stroke="#1c2040", stroke_width=1.6) + "".join(path(f"M{s * 40} 26Q{s * 60} 0 {s * 40} -34L{s * 32} -30Q{s * 48} 0 {s * 32} 24Z", "url(#steel)", stroke="#1c2040", stroke_width=1.4) for s in (-1, 1)) + circle(0, -4, 40, "url(#sun)") + path("M-26 -16q12 -8 22 0t22 -4M-22 8q14 7 24 -1t20 5", "none", stroke="#f08a30", stroke_width=3.4, opacity=0.7) + path("M-52 -4Q0 14 52 -4", "none", stroke="url(#steel)" , stroke_width=5) + "".join(path(f"M{math.cos(a) * 40:.0f} {-4 + math.sin(a) * 40:.0f}Q{math.cos(a + .2) * 58:.0f} {-4 + math.sin(a + .2) * 58:.0f} {math.cos(a + .45) * 41:.0f} {-4 + math.sin(a + .45) * 41:.0f}", "none", stroke="#ffd070", stroke_width=2.6) for a in (-2.4, -1.5, -.9))
     body += group(ham, 330, 62, 24, .98)
     # What is left of the planet: a dent, square runes and a careful sign.
@@ -281,24 +281,24 @@ def flashpoint_core_breach():
 
 def redshift_faster_than_light():
     """Already Gone: you saw her leave. That was yesterday."""
-    defs = (grad("sky", [(0, "#0a0a24", 1), (1, "#2a1a44", 1)]) + grad("redtail", [(0, "#ff3a4a", 0), (1, "#ff5a5a", 0.9)], 0, 0, 1, 0) + grad("bluetail", [(0, "#4ab0ff", 0.9), (1, "#4a6aff", 0)], 0, 0, 1, 0) + glow("lit", "#ffffff", 0.9) + glow("r", "#ff4a5a", 0.8) + glow("b", "#4a9aff", 0.8) + grad("road", [(0, "#3a2a5a", 1), (1, "#100a20", 1)]))
+    defs = (grad("sky", [(0, "#0a0a24", 1), (1, "#2a1a44", 1)]) + grad("ambertail", [(0, "#ffa020", 0), (1, "#ffb840", 0.9)], 0, 0, 1, 0) + grad("violettail", [(0, "#8a4af0", 0.9), (1, "#5a28c8", 0)], 0, 0, 1, 0) + glow("lit", "#ffffff", 0.9) + glow("r", "#ffa030", 0.8) + glow("b", "#7a3ae8", 0.8) + grad("road", [(0, "#3a2a5a", 1), (1, "#100a20", 1)]))
     r = random.Random(47)
     body = ""
-    for i in range(80):  # stars drawn out into lines, red behind and blue ahead
+    for i in range(80):  # stars drawn out into lines, amber behind and violet ahead
         a, d = r.uniform(0, math.tau), r.uniform(60, 380)
         x, y, l = 320 + math.cos(a) * d, 92 + math.sin(a) * d * .5, r.uniform(8, 60)
         t = (x) / 640
-        body += line(f"M{x:.0f} {y:.0f}L{x + math.cos(a) * l:.0f} {y + math.sin(a) * l * .5:.0f}", "#ff6a7a" if t < .42 else "#6ab8ff" if t > .58 else "#ffffff", r.uniform(1, 2.6), opacity=round(r.uniform(.4, .9), 2))
+        body += line(f"M{x:.0f} {y:.0f}L{x + math.cos(a) * l:.0f} {y + math.sin(a) * l * .5:.0f}", "#ffc060" if t < .42 else "#a878ff" if t > .58 else "#ffffff", r.uniform(1, 2.6), opacity=round(r.uniform(.4, .9), 2))
     body += circle(180, 96, 200, "url(#r)", opacity=0.6) + circle(470, 96, 200, "url(#b)", opacity=0.6)
     body += path("M0 200V166H640V200Z", "url(#road)") + "".join(line(f"M320 166L{x} 200", "#8a6ab8", 1.4, opacity=0.6) for x in range(-300, 960, 90)) + line("M0 166H640", "#e0b0ff", 1.6)
     # After-images, and the place where the runner should be.
-    body += "".join(path(f"M0 {y - h}L300 {y - h * .4:.0f}V{y + h * .4:.0f}L0 {y + h}Z", "url(#redtail)", opacity=o) for y, h, o in [(76, 5, .8), (98, 9, .6), (120, 5, .8), (142, 3, .7)]) + "".join(path(f"M640 {y - h}L350 {y - h * .4:.0f}V{y + h * .4:.0f}L640 {y + h}Z", "url(#bluetail)", opacity=o) for y, h, o in [(76, 5, .8), (98, 9, .6), (120, 5, .8)])
-    for x, c, o in [(96, "#ff4a5a", .35), (146, "#ff4a5a", .55), (200, "#ff5a6a", .75), (256, "#ff8a90", .95)]:
+    body += "".join(path(f"M0 {y - h}L300 {y - h * .4:.0f}V{y + h * .4:.0f}L0 {y + h}Z", "url(#ambertail)", opacity=o) for y, h, o in [(76, 5, .8), (98, 9, .6), (120, 5, .8), (142, 3, .7)]) + "".join(path(f"M640 {y - h}L350 {y - h * .4:.0f}V{y + h * .4:.0f}L640 {y + h}Z", "url(#violettail)", opacity=o) for y, h, o in [(76, 5, .8), (98, 9, .6), (120, 5, .8)])
+    for x, c, o in [(96, "#f08a1c", .35), (146, "#f89a28", .55), (200, "#ffb040", .75), (256, "#ffd078", .95)]:
         body += runner(c, 1.42, x=x, y=116, opacity=o)
     outline = circle(17, -34, 7, "none", stroke="#ffffff", stroke_width=1.6, stroke_dasharray="4 3") + "".join(line(d, "#ffffff", 1.6, stroke_dasharray="4 3") for d in ("M14 -26L25 -16L36 -26M6 -26L-12 -21L-20 -5M12 -20L2 2L17 10L13 33L21 34M-4 -4L-8 6L-18 19L-38 18L-42 11",))
-    body += circle(336, 92, 70, "url(#lit)", opacity=0.7) + group(outline, 330, 116, 0, 1.42) + group(path(star(10, 22, 9), "#ffffff") + path(star(10, 12, 6), "#bfe0ff"), 402, 84)
+    body += circle(336, 92, 70, "url(#lit)", opacity=0.7) + group(outline, 330, 116, 0, 1.42) + group(path(star(10, 22, 9), "#ffffff") + path(star(10, 12, 6), "#d8c0ff"), 402, 84)
     # A photo of it, and a clock that disagrees.
-    body += "".join(oval(x, 176, 12, 3, c, opacity=.8) for x, c in [(150, "#ff6a7a"), (214, "#ff8a90"), (282, "#ffb8c0")]) + group(circle(0, 0, 21, "#ffffff", stroke="#5a8aff", stroke_width=4) + "".join(line(f"M0 -17V-13", "#2a2a4a", 1.6) if i == 0 else group(line("M0 -17V-13", "#2a2a4a", 1.6), turn=30 * i) for i in range(12)) + line("M0 0L-9 -5M0 0L4 -13", "#2a2a4a", 2.4) + path("M24 -14A28 28 0 0 0 -6 -27L-2 -33M-6 -27L1 -23", "none", stroke="#8ac0ff", stroke_width=2.6), 560, 134, 8)
+    body += "".join(oval(x, 176, 12, 3, c, opacity=.8) for x, c in [(150, "#f89a28"), (214, "#ffb850"), (282, "#ffdca0")]) + group(circle(0, 0, 21, "#ffffff", stroke="#7a48e0", stroke_width=4) + "".join(line(f"M0 -17V-13", "#2a2a4a", 1.6) if i == 0 else group(line("M0 -17V-13", "#2a2a4a", 1.6), turn=30 * i) for i in range(12)) + line("M0 0L-9 -5M0 0L4 -13", "#2a2a4a", 2.4) + path("M24 -14A28 28 0 0 0 -6 -27L-2 -33M-6 -27L1 -23", "none", stroke="#b898ff", stroke_width=2.6), 560, 134, 8)
     save("redshift_faster_than_light", defs, body)
 
 

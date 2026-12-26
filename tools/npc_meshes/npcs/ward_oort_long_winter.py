@@ -6,7 +6,7 @@ beard and a belt of small frozen comets.
 
 from npcs._flagwards import *
 
-FURO, HOOD, ICEO, DEEPO, PALEO, LEATHERO = "F0ECE4", "4A6A9A", "A8E0FA", "4A92D0", "F0FCFF", "7A5A48"
+FURO, HOOD, ICEO, DEEPO, PALEO, LEATHERO = "F0ECE4", "66717F", "A8E0FA", "6FB4CC", "F0FCFF", "7A5A48"
 
 
 def build(b):

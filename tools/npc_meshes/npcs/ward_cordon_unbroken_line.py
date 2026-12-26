@@ -1,12 +1,12 @@
 """The Unbroken Line ward: until relieved. Made by Opus 5.6 (Dec 2026).
 
-A wooden shield with the lens for its boss, a pale blue shield locked to each
+A wooden shield with the lens for its boss, a pale steel shield locked to each
 side of it and a great helm with a plume looking over the top.
 """
 
 from npcs._flagwards import *
 
-OAK, IRON, GHOST, PALE, DEEP, PLUME = "B07A48", "C2CBD8", "7FB4F0", "D4EAFF", "2C4A86", "E8F4FF"
+OAK, IRON, GHOST, PALE, DEEP, PLUME = "B07A48", "C2CBD8", "8C98A6", "DDE3EA", "3A424E", "F0F4F8"
 
 
 def build(b):

@@ -1,12 +1,12 @@
 """The Best Friend ward: best dog in the northern sky. Made by Opus 5.6 (Dec 2026).
 
-A steel-blue robot dog with one ear up, a wet black nose, a red collar with a
+A steel gray robot dog with one ear up, a wet black nose, a red collar with a
 star tag and a gold star at every joint.
 """
 
 from npcs._flagwards import *
 
-FURV, LIGHTV, DARKV, STARV, COLLAR, PINKV = "5A78B8", "E8F0FC", "2A3A66", "FFE08A", "D83C44", "F49AA8"
+FURV, LIGHTV, DARKV, STARV, COLLAR, PINKV = "7C8798", "EEF1F6", "363E4E", "FFE08A", "D83C44", "F49AA8"
 
 
 def build(b):

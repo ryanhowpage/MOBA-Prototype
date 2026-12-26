@@ -1,12 +1,12 @@
 """The World Anchor ward: it holds the stars in place. Made by Opus 5.6 (Dec 2026).
 
-A deep blue ship's anchor with the lens at its crossing, white stars set along
+A dark iron ship's anchor with the lens at its crossing, white stars set along
 its arms and a run of iron chain wound through the ring.
 """
 
 from npcs._flagwards import *
 
-BLUEA, DEEPA, IRONC, STARW, ROPE = "3E6EC8", "223C7E", "8C96A8", "F4F8FF", "D8B47A"
+BLUEA, DEEPA, IRONC, STARW, ROPE = "4A5262", "2A2F3E", "A2A9B4", "F4F8FF", "D8B47A"
 
 
 def build(b):

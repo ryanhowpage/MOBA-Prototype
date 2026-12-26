@@ -6,7 +6,7 @@ webbed ice wings, with frost for a stand.
 
 from npcs._flagwards import *
 
-ICER, PALER, DEEPR, SHADOWR = "8FD4F6", "EEFBFF", "3E86CC", "1E3C6E"
+ICER, PALER, DEEPR, SHADOWR = "BCDDE4", "F2FBFD", "6D93A0", "2C424C"
 
 
 def build(b):

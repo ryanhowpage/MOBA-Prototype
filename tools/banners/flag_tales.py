@@ -76,7 +76,7 @@ def astronaut_moon_landing():
     ship = path("M-22 -8V-66Q-20 -92 0 -106Q20 -92 22 -66V-8Z", "url(#foil)", stroke="#4a5474", stroke_width=1.6) + path("M-16 -80Q-10 -96 0 -106Q10 -96 16 -80Z", "#e8483c") + circle(0, -58, 10, "#2a4a8a", stroke="#ffd04a", stroke_width=4) + path("M-22 -34L-42 -2L-22 -8Z M22 -34L42 -2L22 -8Z", "#e8483c")
     ship += box(-20, -30, 16, 6, "#e8c88a", 1, opacity=0.9) + box(4, -76, 18, 6, "#e8c88a", 1, opacity=0.9) + line("M-14 -84L-6 -20M12 -46L18 -14", "#ffffff", 1, opacity=0.7) + "".join(line(f"M{x} -8L{x * 1.5:.0f} 6", "#8a94a8", 4) for x in (-14, 0, 14))
     body += group(ship, 320, 118, 2, 0.94)
-    body += group(line("M0 0V-52", "#e0c890", 3) + path("M1 -52Q12 -57 20 -52T38 -52V-30Q28 -25 20 -30T1 -30Z", "#e8483c") + group(path(star(5, 8, 3.6), "#ffe07a"), 19, -41), 408, 142, 6)
+    body += group(line("M0 0V-52", "#e0c890", 3) + path("M1 -52Q12 -57 20 -52T38 -52V-30Q28 -25 20 -30T1 -30Z", "#f08a2c") + path("M22 -49A8.500 8.500 0 1 0 22 -33.500A9.500 9.500 0 0 1 22 -49Z", "#ffffff"), 408, 142, 6)
     # Stage, curtains and the front row.
     body += box(0, 168, 640, 34, "url(#wood)") + "".join(line(f"M{x} 170L{x + (x - 320) * .2:.0f} 200", "#6a3e22", 1.2, opacity=0.6) for x in range(20, 640, 44))
     for s in (0, 1):

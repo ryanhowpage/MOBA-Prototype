@@ -6,11 +6,11 @@ rubble, and two waves curling up to it.
 
 from npcs._flagwards import *
 
-MOONR, CRATER, WAVE, FOAMR, GLOWR = "D8DCEA", "A4ACC4", "2E8AC8", "E4FAFF", "8A9AF0"
+MOONR, CRATER, WAVE, FOAMR, GLOWR = "D8DCEA", "A4ACC4", "2F9C92", "E4FAFF", "8A9AF0"
 
 
 def build(b):
-    stand(b, WAVE, "1E4E86", FOAMR, "cloud", "cord", "wavy", "ball")
+    stand(b, WAVE, "1C5A58", FOAMR, "cloud", "cord", "wavy", "ball")
     h = Head(b)
     for s, m in ((-1, tr(-.012, -.014, 0) @ rot(z=8)), (1, tr(.016, .030, -.004) @ rot(z=-10))):
         half = vm.deform(ball(.134, .134, .130, 12, 8), lambda v, s=s: vm.Vector((v.x if v.x * s > .004 else .004 * s + .012 * math.sin(v.y * 60 + v.z * 40), v.y, v.z)))

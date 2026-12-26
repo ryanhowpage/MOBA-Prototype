@@ -1,12 +1,12 @@
 """The Sky Whale ward: she bought more string. Made by Opus 5.6 (Dec 2026).
 
-A round blue whale with patches on its back, floating a little nose-up, with
+A round slate gray whale with patches on its back, floating a little nose-up, with
 two silk kites tied to its tail and the lens on its forehead.
 """
 
 from npcs._flagwards import *
 
-BLUEW, DEEPW, BELLYW, CORAL, AMBER, TEALW, STRING = "4E8AD8", "2E5AA8", "EAF4FF", "F07A64", "F6C04A", "48C0A8", "FFFFFF"
+BLUEW, DEEPW, BELLYW, CORAL, AMBER, TEALW, STRING = "7E95A4", "4C6070", "EAF4FF", "F07A64", "F6C04A", "48C0A8", "FFFFFF"
 
 
 def build(b):
