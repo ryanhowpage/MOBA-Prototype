@@ -134,9 +134,10 @@ func _pulses() -> void:
 func _server() -> void:
 	Game.presentation = false
 	var c := RelayCell.new()
+	c.rules = load("res://data/team_rules.tres")
 	add_child(c)
 	var s := SalvageDrop.new()
-	s.rules = load("res://data/team_rules.tres")
+	s.rules = c.rules
 	add_child(s)
 	var w := Ward.new()
 	w.configure(Game.TEAM_RED, null, load("res://data/items/scout_ward.tres"))
