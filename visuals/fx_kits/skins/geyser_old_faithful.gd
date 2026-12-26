@@ -72,12 +72,13 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		TideFx.wave(root, JET, 0.6 * sc, 2.2 * sc, (0.6 + 0.25 * f) * sc, 0.7, {"curl": 0.9})
 
 
-## His own recall has carried him up on the jet: what is left of it falls back.
+## His own recall has carried him up on the jet: the top of it falls back into
+## the pool.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Water.form(rec)
 	Sea.pool(root, CLEAR, 1.5 * sc, 1.7, {"thick": 0.6, "spread": 0.3})
-	Sea.splash(root, CLEAR, Vector3(0, 0.4, 0), 1.2 * sc, 18 + 5 * f)
+	Sea.splash(root, CLEAR, Vector3(0, 1.3, 0) * sc, 1.1 * sc, 18 + 5 * f)
 	Water.rainbow(root, Vector3(0, 0.5, 0), (1.4 + 0.2 * f) * sc, 1.5, 0.15)
 	MomentKit.later(root, 0.45, func() -> void:
 		Sea.splash(root, CLEAR, Vector3(0, 0.15, 0), 0.6 * sc, 12)
@@ -85,16 +86,16 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The water has stopped and the faces have shut their eyes (his own death):
-## the last of it runs out over the stones, one drop after another.
+## His basin slops over until 0.6 s as the legs fold (his own death), the faces
+## shut their eyes one by one, and the last drop lands at 1.56 s: only its
+## rings are drawn after him.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Water.form(rec)
-	Sea.pool(root, CLEAR, 1.9 * sc, VoyagerMoments.BODY_GONE + 1.2, {"thick": 0.4, "spread": 1.1})
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		SkinKit.painting = null
-		_now = f
-		Water.Finds.stand(root, _block(), RiseFx.ring(5 + f, 0.6 * sc, Vector3(0.42, 0.42, 0.42) * sc, 0.9), 1.0)
-		Sea.splash(root, CLEAR, Vector3(0, 0.2, 0), 0.5 * sc, 8)
-		Water.hoops(root, JET, [[0.9 * sc, 0.08, 0.0, 0.12], [0.6 * sc, 0.08, 0.35, 0.1]], 0.7, Vector2(0.1, 1.0)))
+	Sea.pool(root, CLEAR, 1.9 * sc, 2.6, {"thick": 0.4, "spread": 0.9})
+	Sea.splash(root, CLEAR, Vector3(0, 0.9, 0) * sc, 0.6 * sc, 10 + 4 * f, 0.12)
+	Sea.splash(root, CLEAR, Vector3(0, 0.6, 0) * sc, 0.45 * sc, 6 + 3 * f, 0.42)
+	MomentKit.later(root, 1.56, func() -> void:
+		Sea.splash(root, CLEAR, Vector3(0, 0.12, 0), 0.3 * sc, 5)
+		Water.hoops(root, JET, [[1.3 * sc, 0.08, 0.0, 0.12], [0.9 * sc, 0.08, 0.22, 0.1], [0.55 * sc, 0.08, 0.42, 0.08]], 0.7, Vector2(0.1, 1.0)))
 	return true

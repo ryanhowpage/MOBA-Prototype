@@ -132,23 +132,26 @@ func landed(root: Node3D, rec: Dictionary, u) -> void:
 	Water.own(func() -> void: Sea.splash(root, DEEP_SEA, Vector3.ZERO, 0.45 + 0.12 * f, 7 + 3 * f))
 
 
-## The tide has gone out with them in it (their own recall): the wet floor
-## dries and one ripple comes back.
+## The wave has carried them off (their own recall): what it leaves falls back,
+## the wet floor dries and one ripple comes in.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
+	Sea.splash(root, DEEP_SEA, Vector3(0, 0.9, 0) * sc, (0.7 + 0.15 * Water.form(rec)) * sc, 14)
 	Sea.pool(root, DEEP_SEA, 1.6 * sc, 1.6, {"thick": 0.5, "spread": 0.1})
 	Water.hoops(root, OCEAN, [[1.6 * sc, 0.08, 0.0, 0.22], [1.2 * sc, 0.08, 0.2, 0.16]], 0.9, Vector2(0.15, 1.1))
-	Sea.splash(root, DEEP_SEA, Vector3(0, 0.2, 0), (0.6 + 0.15 * Water.form(rec)) * sc, 12)
 	return true
 
 
-## The gown has fallen as water round a ring of stones (their own death): it
-## runs off, and the light in the stones goes last.
+## The gown falls as water at 0.5 s and leaves a ring of stones (their own
+## death). It soaks the floor from 0.3 s, and once the last stone has stopped
+## rocking its light goes out.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Water.form(rec)
-	Sea.pool(root, DEEP_SEA, 2.0 * sc, VoyagerMoments.BODY_GONE + 1.3, {"thick": 0.55, "spread": 1.0})
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 0.29, func() -> void:
+		Sea.pool(root, DEEP_SEA, 1.9 * sc, 2.4, {"thick": 0.5, "spread": 0.9}))
+	Sea.splash(root, DEEP_SEA, Vector3(0, 0.25, 0) * sc, (0.7 + 0.12 * f) * sc, 12 + 4 * f, 0.5)
+	MomentKit.later(root, 1.56, func() -> void:
 		Water.hoops(root, MOON, [[0.75 * sc, 0.1, 0.0, 0.2]], 1.0, Vector2(1.0, 0.5))
 		Sea.bubbles(root, DEEP_SEA[2], 8 + 4 * f, 0.7 * sc, 1.2 * sc, 1.1, 0.13))
 	return true

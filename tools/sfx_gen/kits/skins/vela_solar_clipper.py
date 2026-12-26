@@ -57,7 +57,7 @@ def tack(r, f):
     return room(r, mix(groan(r, 0.16, 120, 0.5, None, (240, 600, 1200)) * 0.7, at(canvas(r, 1.1), 0.14), wash(r, 0.6, None, 400, 2600, 0.35) * 0.8, at(halyard(r, 988, 0.4), 0.16) * 0.3, light(r, 0.7, f)), "deck")
 
 
-@forms(ID, "r", "ult", own=(1, 2, 3), d=(1.65, 1.8, 2.15))
+@forms(ID, "r", "ult", own=(1, 2, 3), d=(1.65, 1.8, 2.1))
 def solar_sail(r, f):
     # The sun fills everything she has up from 0.1 s.
     out = [at(canvas(r, 1.3 + 0.15 * f, 0.7), 0.1) * 1.1, at(canvas(r, 1.1, 0.5), 0.3) * 0.7, wind(r, 1.7, 220, 1900, 0.4) * 0.9, at(wash(r, 1.4, None, 260, 2300, 0.3), 0.12) * 0.7]
@@ -74,8 +74,12 @@ def full_sail(r, f):
     return room(r, mix(canvas(r, 0.8, 0.35) * 0.8, at(harbor(r, 0.55, f, 784.0, 0.08), 0.05) * 0.6), "deck")
 
 
-@forms(ID, "fall", "land", own=(1,), d=1.55)
+@forms(ID, "fall", "land", own=(1,), d=1.65)
 def fall(r, f):
-    # The wind goes out of the sail; the rifle at 0.7 s, her body at 1.3 s; one bell far off.
-    down = mix(wind(r, 1.1, 1200, 260, 0.2) * 0.8, at(sail(r, 0.7, 0.4), 0.15) * 0.5)
-    return room(r, mix(down, cloth(r, 0.6, 1.0) * 0.6, at(mix(strike(r, "wood", 240, 0.25, 0.8, 1.5), strike(r, "iron", 420, 0.3, 0.6, 0.3) * 0.4), 0.7), at(mix(thud(0.3, 120, 48, 0.09), cloth(r, 0.3, 1.0) * 0.8), 1.3), at(lp(strike(r, "bell", 293.7, 1.1, 0.4, 0.5, 0.004), 2200), 0.5) * 0.35), "hangar", 0.26)
+    # The sails go slack to 0.42 s, she sinks from 0.38 to 1.01 s, the gray sail comes down
+    # over her at 1.23 s, and its corner flutters twice, at 1.38 and 1.55 s.
+    slack = mix(wind(r, 0.5, 1200, 260, 0.2) * 0.8, at(sail(r, 0.7, 0.35), 0.08) * 0.5)
+    sink = mix(at(cloth(r, 0.5, 0.9), 0.4) * 0.6, at(mix(strike(r, "wood", 240, 0.25, 0.8, 1.5), strike(r, "iron", 420, 0.3, 0.6, 0.3) * 0.4), 0.78) * 0.7, at(thud(0.3, 120, 48, 0.09), 1.0) * 0.8)
+    shroud = mix(at(whoosh(r, 0.65, 180, 700, 0.8, 0.9, 0.5), 0.55) * 0.7, at(mix(cloth(r, 0.3, 1.0), bp(pink(r, 0.3), 160, 900) * decay(0.3, 0.07) * 1.6), 1.2))
+    flap = mix(at(cloth(r, 0.12, 0.6), 1.36) * 0.6, at(cloth(r, 0.1, 0.5), 1.53) * 0.4)
+    return room(r, mix(slack, sink, shroud * 1.1, flap, at(lp(strike(r, "bell", 293.7, 1.1, 0.4, 0.5, 0.004), 2200), 0.42) * 0.3), "hangar", 0.24)

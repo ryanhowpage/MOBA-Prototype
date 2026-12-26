@@ -36,7 +36,7 @@ def tow_line_hit(r, f):
     return room(r, mix(knock(r, 1.0), at(coins(r, 0.4, [(0, 70), (0.4, 10)], [(0, 1), (0.4, 0.2)]), 0.02) * 0.8, splash(r, 0.3, 0.7) * 0.4), "deck")
 
 
-@forms(ID, "w", own=(1,), d=1.0)
+@forms(ID, "w", own=(1,), d=0.9)
 def hull_patch(r, f):
     # Plank after plank nailed on from 0.07 s.
     planks = mix(*[at(mix(strike(r, "wood", x, 0.2, 0.95, 1.4), smack(r, 0.03, 700, 5000, 0.004) * 0.5, thud(0.15, 170, 70, 0.04) * 0.6), t) * a for t, x, a in ((0.07, 230, 1), (0.19, 280, 0.8), (0.30, 250, 0.8), (0.42, 330, 0.7))])
@@ -82,7 +82,12 @@ def weigh(r, f):
     return room(r, mix(coins(r, 0.3, 50, [(0, 1), (0.3, 0.2)]) * 0.9, thud(0.2, 150, 60, 0.05) * 0.7, chain(r, 0.25, 24, 1500, 1.2) * 0.4), "tight")
 
 
-@forms(ID, "fall", "land", own=(1,), d=1.55)
+@forms(ID, "fall", "land", own=(1,), d=1.7)
 def fall(r, f):
-    # The helmet rings, he goes over at 1.1 s, and coins go on rolling out of the suit.
-    return room(r, mix(diving_bell(r, 196, 0.9) * 0.6, at(hull(r, 0.8, 60), 0.2) * 0.5, at(mix(knock(r, 1.5), boom(r, 0.5, 120, 40, 0.14) * 0.7), 1.1), at(coins(r, 1.3, [(0, 14), (0.6, 70), (1.3, 5)], [(0, 0.5), (0.6, 1), (1.3, 0.2)]), 0.55) * 0.8), "hangar", 0.22)
+    # On his back at 0.70 s, the helmet clanks to 0.90 s; coins shower out at 0.61, 0.80
+    # and 0.99 s; one rolls off on its own from 0.86 s, wobbles, and lies down at 1.56 s.
+    down = mix(at(mix(knock(r, 1.5), boom(r, 0.5, 120, 40, 0.14) * 0.7), 0.70), at(diving_bell(r, 196, 0.8), 0.72) * 0.6, at(strike(r, "iron", 330, 0.2, 0.8, 0.3), 0.87) * 0.35)
+    showers = mix(*[at(coins(r, 0.3, [(0, 90), (0.3, 20)], [(0, 1), (0.3, 0.2)]), t) for t in (0.61, 0.80, 0.99)])
+    roll = bp(white(r, 0.6), 1800, 4200) * (0.55 + 0.45 * tone(glide(0.6, 9, 22))) * line(0.6, (0, 0.2), (0.3, 1), (0.6, 0.5)) * 0.35
+    wobble = mix(*[at(coin(r, 1900, 0.12), 1.44 + 0.03 * i) * (0.5 - 0.06 * i) for i in range(4)], at(coin(r, 1700, 0.15), 1.56) * 0.6)
+    return room(r, mix(hull(r, 0.65, 60) * 0.45, down, showers * 0.8, at(roll, 0.86), wobble), "hangar", 0.2)
