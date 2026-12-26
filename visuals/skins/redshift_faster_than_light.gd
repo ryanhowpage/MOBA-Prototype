@@ -3,8 +3,8 @@ extends SkinKit
 ## colors, and as two lights. Ability effects:
 ## visuals/fx_kits/skins/redshift_faster_than_light.gd.
 
-const RED := ["D81E6A", "FF4A94", "FFE0EE"]
-const BLUE := ["1E5AE8", "4A8CFF", "E0ECFF"]
+const AMBER := ["B45A08", "FFB02E", "FFF0CE"]
+const VIOLET := ["6E22CC", "AC60FF", "F3E6FF"]
 const PALE := ["8AA0C8", "DCE8FF", "FFFFFF"]
 
 
@@ -12,19 +12,19 @@ func _init() -> void:
 	glow = "E8F0FF"
 	forms = 3
 	colors = {
-		"passive": ["FF4A94", "5A9BFF"],
-		"Q": ["FF3E8C", "6AA6FF"],
-		"W": ["5A9BFF", "FF6AA8"],
-		"E": ["FF4A94", "8ABAFF"],
-		"R": ["4A8CFF", "FF4A94"],
+		"passive": ["FFB02E", "AC60FF"],
+		"Q": ["FFB840", "B070FF"],
+		"W": ["AC60FF", "FFC45A"],
+		"E": ["FFB02E", "C090FF"],
+		"R": ["A04CFF", "FFB02E"],
 	}
 	moments = ["pulse", "blink", "glitch"]
 	stuff = ["light", "arrow"]
 	kill = "two_lights"
 	body_fx_forms = [
 		{"fx": [_jet(0.08, PALE, 0.36), _jet(-0.08, PALE, 0.36)]},
-		{"fx": [_jet(0.08, RED, 0.46), _jet(-0.08, BLUE, 0.46)]},
-		{"fx": [_jet(0.08, RED, 0.6), _jet(-0.08, BLUE, 0.6), _dust("_stream_l_low", RED), _dust("_stream_r_low", BLUE)]},
+		{"fx": [_jet(0.08, AMBER, 0.46), _jet(-0.08, VIOLET, 0.46)]},
+		{"fx": [_jet(0.08, AMBER, 0.6), _jet(-0.08, VIOLET, 0.6), _dust("_stream_l_low", AMBER), _dust("_stream_r_low", VIOLET)]},
 	]
 
 

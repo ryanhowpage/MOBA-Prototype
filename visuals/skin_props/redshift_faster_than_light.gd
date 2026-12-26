@@ -1,15 +1,15 @@
 extends RefCounted
 ## What Faster Than Light brings out (SkinProps). `echo` and `echo2`: her own
-## picture, in the crouch of a sprinter about to go, see-through, one in red
-## and one in blue, facing +Z.
+## picture, in the crouch of a sprinter about to go, see-through, one in amber
+## and one in violet, facing +Z.
 
 const PARTS := {"echo": [], "echo2": []}
 
 
 static func build(id: String, r: Node3D, m: ChampionModel) -> void:
-	var red := id == "echo"
-	var mat := SkinProps._ghost("FF2E7A" if red else "2F78FF", 0.34)
-	var hot := SkinProps._glow("FFB0CC" if red else "B0CCFF", 1.4)
+	var amber := id == "echo"
+	var mat := SkinProps._ghost("FFA81E" if amber else "9C3CF2", 0.34)
+	var hot := SkinProps._glow("FFE2A0" if amber else "DCB8FF", 1.4)
 	var hip := Vector3(0, 0.82, -0.12)
 	var neck := Vector3(0, 1.22, 0.24)
 	_limb(r, mat, hip, neck, 0.115, 0.15)
