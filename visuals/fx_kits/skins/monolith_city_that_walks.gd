@@ -263,19 +263,20 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## Dust rolls out as each floor comes down. When the body goes, the mailbox
-## stands a moment longer with letters blowing out of it.
+## Dust rolls out as each floor comes down, the last of them flat on the deck at
+## 1.17 s. Then letters blow out of the mailbox, and the dust takes the rest.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := _f(rec)
 	for i in 3:
-		_rubble(root, PuffFx.ring(9, 0.6 * sc, 0.8 * sc, 1.7, 0.4, 0.3 * i), 0.8, 0.42)
-	Wild.scatter(root, W.brick(), 9, Vector3(0, 1.2, 0) * sc, 1.6, 1.8, 0.2 * sc, 1.0, 0.15)
+		_rubble(root, PuffFx.ring(8, 0.6 * sc, 0.65 * sc, 1.4, 0.4, 0.18 + 0.2 * i), 0.7, 0.36)
+		Wild.scatter(root, W.brick(), 3, Vector3(0, 1.5 - 0.35 * i, 0) * sc, 1.5, 1.4, 0.18 * sc, 0.8, 0.18 + 0.2 * i)
+	_rubble(root, PuffFx.ring(13, 0.8 * sc, 0.9 * sc, 2.0, 0.4, 1.15), 0.9, 0.42)
 	_panes(root, 5 * f, Vector3(0, 1.3, 0) * sc, 1.6, 1.6, 0.09)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, W.AFTER, func() -> void:
 		SkinKit.painting = null
-		_rubble(root, PuffFx.ring(12, 0.6 * sc, 0.8 * sc, 1.4, 0.4), 0.9, 0.42)
-		Wild.scatter(root, W.brick(), 10, Vector3(0, 0.5, 0) * sc, 1.5, 1.6, 0.24 * sc, 1.1)
+		_rubble(root, PuffFx.ring(12, 0.6 * sc, 0.9 * sc, 1.2, 0.4), 0.9, 0.5)
+		Wild.scatter(root, W.brick(), 10, Vector3(0, 0.3, 0) * sc, 1.5, 1.6, 0.22 * sc, 1.1, 0.1)
 		Wild.swirl(root, _letter(), 7, 0.3 * sc, 1.3 * sc, 0.5 * sc, 1.7 * sc, 0.26 * sc, 1.4, 2.0, false)
 		W.hoops(root, LAMPLIGHT, 1.0 * sc, 0.8, Vector2(0.3, 1.0), 0.1, [0.1]))
 	return true

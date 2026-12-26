@@ -38,7 +38,7 @@ def well_shut(r):
 
 def towers(form):
     @sound(ID + "_r_land" + ("" if form == 1 else "_%d" % form), "ult_land")
-    @lasts(1.42)
+    @lasts(1.32)
     def singularity_land(r):
         # A building comes down floor by floor.
         floors = mix(*[at(house(r, 128 - 9 * i, 1.1 - 0.13 * i), 0.13 * i) for i in range(5)])
@@ -126,24 +126,27 @@ for i in range(1, 5):
 
 
 @sound(ID + "_fall", "land")
-@lasts(1.4)
+@lasts(1.68)
 def fall(r):
-    # He tips at 0.4 s, comes down at 0.92 s floor by floor, and the mailbox flag drops last.
-    return room(r, mix(groan(r, 0.9, glide(0.9, 80, 40), 0.9, [(0, 0), (0.6, 1), (0.9, 0)], (130, 290, 620)) * 0.7, *[at(house(r, 126 - 8 * i, 1.0 - 0.2 * i), 0.92 + 0.12 * i) for i in range(3)],
-                       at(bricks(r, 0.6, [(0, 40), (0.6, 4)], [(0, 1), (0.6, 0.2)]), 0.98) * 0.7, at(strike(r, "plate", 820, 0.25, 0.8, 0.3), 1.2) * 0.5), "hangar", 0.15)
+    # Three floors knock down (0.2, 0.39, 0.59 s), the mailbox stands at 0.96 s, all of it falls flat at 1.17 s, and its flag drops at 1.52 s.
+    floors = mix(*[at(house(r, 150 - 10 * i, 0.42 + 0.06 * i), 0.2 + 0.195 * i) for i in range(3)])
+    lean = groan(r, 0.5, glide(0.5, 80, 44), 0.9, [(0, 0), (0.4, 1), (0.5, 0)], (130, 290, 620)) * 0.5
+    box = mix(strike(r, "plate", 420, 0.16, 0.8, 0.3), strike(r, "wood", 300, 0.08, 0.8, 1.2) * 0.6)
+    flag = mix(strike(r, "plate", 820, 0.14, 0.9, 0.2), strike(r, "steel", 1500, 0.08, 0.9, 0.06) * 0.5)
+    return room(r, mix(floors, at(lean, 0.68), at(box, 0.94) * 0.4, at(mix(house(r, 118, 1.15), burst(r, 0.5, 96, 36, 0.15) * 0.8), 1.17), at(flag, 1.52) * 0.5), "hangar", 0.12)
 
 
-@sound(ID + "_death", "land")
-@lasts(0.75)
+@sound(ID + "_death", "hit")  # under the fall, which plays with it
+@lasts(0.9)
 def death(r):
-    # The power goes: a hum that sinks, and one switch after another.
-    hum = bp(tone(glide(0.95, 240, 70), shape="saw"), 90, 900) * line(0.95, (0, 0.7), (0.95, 0)) * 0.7
-    off = mix(*[at(mix(latch(r) * 0.4, strike(r, "wood", 520 - 50 * i, 0.05, 0.9, 1.0) * 0.6), 0.12 + 0.17 * i) for i in range(5)])
+    # The power goes: a hum that sinks, and a switch on every floor as it comes down.
+    hum = bp(tone(glide(0.85, 240, 70), shape="saw"), 90, 900) * line(0.85, (0, 0.7), (0.85, 0)) * 0.7
+    off = mix(*[at(mix(latch(r) * 0.4, strike(r, "wood", 520 - 50 * i, 0.05, 0.9, 1.0) * 0.6), 0.12 + 0.195 * i) for i in range(4)])
     return room(r, mix(hum, off, street(r, 0.8, [(0, 0.8), (0.8, 0)], 0)), "deck", 0.18)
 
 
 @sound("skin_cues/monolith_city_that_walks_kill", "soft")
-@lasts(1.07)
+@lasts(0.92)
 def kill(r):
     # The doorbell, with the train going home behind it.
     return room(r, mix(chime(r, 659.3, 0.9), at(chime(r, 523.3, 1.0), 0.32), train(r, 1.2, 7.5) * 0.45), "hangar", 0.14)

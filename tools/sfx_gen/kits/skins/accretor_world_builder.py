@@ -101,13 +101,15 @@ def picked_up(r):
 
 
 @sound(ID + "_fall", "land")
-@lasts(1.6)
+@lasts(1.72)
 def fall(r):
-    # The ring drops flat at 0.7 s, and the bare rock settles at 1.05 s.
-    return room(r, mix(planet(r, 1.0, 50, [(0, 0.9), (1.0, 0)]) * 0.8, at(tumble(r, 0.35, 6, 250), 0.68), at(mix(stone(r, 140, 1.2), thud(0.5, 110, 36, 0.15) * 1.2), 1.05), at(rubble(r, 0.7, 380), 1.08) * 0.6), "hangar", 0.16)
+    # Two moons drop at 0.37 and 0.46 s, he sits at 0.9 s, is one bare rock at 1.18 s, and rocks to a stop by 1.57 s.
+    moons = mix(at(mix(stone(r, 260), thud(0.25, 150, 58, 0.06) * 0.7), 0.37), at(stone(r, 310, 0.8), 0.46), at(stone(r, 330, 0.35), 0.6))
+    rocks = mix(*[at(stone(r, 170 + 12 * i, 0.5 - 0.14 * i), t) for i, t in enumerate((1.33, 1.46, 1.57))])
+    return room(r, mix(planet(r, 1.1, 50, [(0, 0.8), (1.1, 0)]) * 0.7, moons * 0.55, at(mix(thud(0.5, 112, 38, 0.14) * 1.2, rubble(r, 0.4, 380) * 0.5), 0.9), at(mix(stone(r, 140, 1.2), thud(0.4, 120, 42, 0.1)), 1.18), rocks), "hangar", 0.14)
 
 
-@sound(ID + "_death", "land")
+@sound(ID + "_death", "hit")  # under the fall, which plays with it
 @lasts(1.01)
 def death(r):
     # The seas drain: water runs down a very large plughole.
@@ -117,7 +119,7 @@ def death(r):
 
 
 @sound("skin_cues/accretor_world_builder_kill", "soft")
-@lasts(1.01)
+@lasts(0.88)
 def kill(r):
     # Sunrise over a sea.
     return room(r, mix(swell(r, 1.2, [196.0, 293.7, 392.0], [(0, 0), (0.5, 1), (1.2, 0)]) * 0.8, surf(r, 1.1) * 0.8, at(birdsong(r, 0.6, 3), 0.4) * 0.35), "hangar", 0.16)

@@ -491,20 +491,18 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## His lines come undone. When the body goes, the plan is left on the floor as
-## plain light, and it goes too, in the order he drew it.
+## His lines come undone and what he carries folds away by 0.42 s. He is down at
+## 1.17 s, flat as paper, and the pencil rolls off. When the body goes, the plan
+## is left on the floor as plain light, and it goes in the order he drew it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := _f(rec)
-	_bits(root, f, 8, Vector3(0, 1.2, 0) * sc, 1.4, 1.4, 0.24 * sc, 1.1)
-	_dusty(root, PuffFx.ring(9, 0.6 * sc, 0.8 * sc, 1.5, 0.3), 0.8)
-	_draft(root, Vector3(1.0, 1.5 + 0.2 * f, 0.8) * sc, 1.1, 0.0, INK, 0.03)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	_draft(root, Vector3(1.0, 1.5 + 0.2 * f, 0.8) * sc, 0.8, 0.0, INK, 0.02)
+	_bits(root, f, 8, Vector3(0, 1.2, 0) * sc, 1.4, 1.4, 0.24 * sc, 1.1, 0.2)
+	_dusty(root, PuffFx.ring(10, 0.6 * sc, 0.8 * sc, 1.5, 0.3, 1.16), 0.8)
+	MomentKit.later(root, W.AFTER, func() -> void:
 		SkinKit.painting = null
-		_draft(root, Vector3(1.8, 0.05, 1.2) * sc, 1.3, 0.0, INK, 0.05)
-		PropFx.play(root, _pencil(), 1, 1.5, 3.0, func(_i: int, t: float) -> Transform3D:
-			var roll := 1.0 - pow(1.0 - minf(t / 1.2, 1.0), 2.0)
-			return Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.BACK, -9.0 * roll) * Basis.from_scale(Vector3.ONE * 0.42 * clampf((1.5 - t) / 0.3, 0.0, 1.0)), Vector3(0, 0.04, 0.7 + 0.5 * roll) * sc))
-		_bits(root, 1, 7, Vector3(0, 0.4, 0) * sc, 1.2, 1.8, 0.22 * sc, 1.2)
+		_draft(root, Vector3(1.8, 0.05, 1.2) * sc, 1.2, 0.0, INK, 0.04)
+		_bits(root, 1, 7, Vector3(0, 0.25, 0) * sc, 1.2, 1.8, 0.22 * sc, 1.1, 0.12)
 		_dusty(root, PuffFx.ring(9, 0.5 * sc, 0.7 * sc, 1.1, 0.3), 0.8, 0.32))
 	return true

@@ -6,6 +6,9 @@ extends RefCounted
 ## around their middle. Greens stay yellow and bricks stay orange, clear of the
 ## team colors.
 
+## Seconds after a death that its last beat starts: just before the body goes at
+## 1.75 s, so the dust is up when it does.
+const AFTER := 1.55
 const Stone := preload("res://visuals/fx_kits/skins/stone_snow.gd")
 const Wild := preload("res://visuals/wild_shapes.gd")
 
