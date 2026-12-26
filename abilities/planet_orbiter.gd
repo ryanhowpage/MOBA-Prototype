@@ -204,17 +204,14 @@ func flare() -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "planet", self)
+	var rec := FxCatalog.recipe(fx_style, "planet")
 	_col = rec.color
 	_accent = rec.accent
 	# The worlds take turns, so a set of planets shows all three, each with a team-colored
 	# light on its pole so you can tell whose they are.
 	var pick := _made % 3
 	_made += 1
-	var kit := FxKit.for_rec(rec)
-	_body = kit.model("planet", Game.team_color(team), rec) if kit != null else null
-	if _body == null:
-		_body = KitProps.build(KitProps.PLANETS[pick], planet_color(pick, _col), Game.team_color(team))
+	_body = KitProps.build(KitProps.PLANETS[pick], planet_color(pick, _col), Game.team_color(team))
 	for mi: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_body)
