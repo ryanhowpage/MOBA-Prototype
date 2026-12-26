@@ -37,9 +37,9 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: 9
+      max-parallel: 2
       matrix:
-        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+        chunk: [0, 1]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,11 +69,9 @@ jobs:
       - name: Run sims
         run: |
           git rev-parse --short=8 HEAD > commit.txt
-          # 144 games: 24 seeds x 3 turns of the default lineups, then of random ones.
-          jobs=$(python3 -c "
-          all = [f'{k}:{60000 + s}:{r}' for k in ('fixed', 'random') for s in range(24) for r in range(3)]
-          print(*all[${{ matrix.chunk }}::18])")
-          python3 tools/delta_seat_batch.py ~/godot-editor/godot sim-${{ matrix.chunk }}.json 55 $jobs
+          jobs=()
+          for i in $(seq ${{ matrix.chunk }} 2 31); do jobs+=("$i 0,1,2" "$i 2,1,0"); done
+          python3 tools/delta_wave_batch.py ~/godot-editor/godot sim-${{ matrix.chunk }}.json 7 "${jobs[@]}"
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

@@ -58,6 +58,5 @@ func _start() -> void:
 					mid = (ends[0] - ends[1]) * 0.5
 				row.append(snappedf(mid, 0.1))
 			rows.append(row)
-			print("ROW %d %d %s %s" % [Time.get_ticks_msec() / 1000, int(Game.match_time), str(row), str(falls)])
 	print("PROBE " + JSON.stringify({"seed": _seed, "order": Game.get_meta("wave_order", [0, 1, 2]), "rows": rows, "falls": falls, "minutes": Game.match_time / 60.0}))
 	get_tree().quit(0)
