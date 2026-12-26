@@ -103,8 +103,11 @@ def pressure_front(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The wind drops, the staff and then she lands at 1.05 s, and one small cloud rains on the spot.
-    drop = gale(r, 1.0, 300, 1100, [(0, 1), (0.5, 0.6), (1.0, 0)], glide(1.0, 8, 1.5))
-    sigh = mix(flute(r, 0.45, A, None, 0.5, 1.0), at(flute(r, 0.6, D, None, 0.6, -2.0), 0.4))
-    down = mix(thud(0.4, 125, 46, 0.11), cloth(r, 0.35, 0.8) * 0.7, strike(r, "wood", 300, 0.2, 0.8, 1.2) * 0.8)
-    return done(r, mix(drop * 0.7, sigh * 0.35, at(down, 1.04) * 1.2, at(rain(r, 0.8, [(0, 0), (0.1, 1), (0.8, 0.3)], 60), 1.1) * 0.7), 1.9)
+    # The wind drops by 0.46 s, she sits at 0.83, the crook goes down at 1.15,
+    # and at 1.39 one small cloud settles over her with its bell and rains.
+    drop = gale(r, 0.6, 300, 1300, [(0, 1), (0.25, 0.7), (0.6, 0)], glide(0.6, 9, 1.5))
+    sigh = mix(flute(r, 0.4, A, None, 0.5, 1.0), at(flute(r, 0.5, D, None, 0.6, -2.0), 0.36))
+    sit = mix(thud(0.35, 135, 52, 0.1), cloth(r, 0.35, 0.9) * 0.8)
+    crook = mix(strike(r, "wood", 290, 0.25, 0.9, 1.4), thud(0.15, 180, 80, 0.04) * 0.6, at(strike(r, "wood", 340, 0.15, 0.7, 1.0), 0.09) * 0.4)
+    bell_ = mix(strike(r, "bell", HI * 2, 0.45, 0.5, 0.14, 0.003), at(strike(r, "bell", HI * 2, 0.35, 0.4, 0.12, 0.003), 0.19) * 0.6)
+    return done(r, mix(drop * 0.6, sigh * 0.35, at(sit, 0.83) * 1.5, at(crook, 1.15) * 0.8, at(cloud(r, 0.3, 500), 1.32) * 0.35, at(bell_, 1.39) * 0.45, at(rain(r, 0.75, [(0, 0), (0.1, 1), (0.75, 0)], 70), 1.36) * 0.75), 2.1)

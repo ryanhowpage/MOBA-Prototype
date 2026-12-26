@@ -114,7 +114,11 @@ def static_charge(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The string snaps, they go down at 1.05 s, the cloud rains itself out, and the key drops.
-    snap = mix(wire(r, G3 * 2, 0.35, 0.35, 1.0), smack(r, 0.03, 900, 7000, 0.006) * 0.7)
-    drop = mix(*[at(key(r, 1.0 + 0.04 * i, 0.3), t) * (0.8 * 0.65 ** i) for i, t in enumerate((0.0, 0.13, 0.21, 0.26))])
-    return done(r, mix(snap * 0.4, hum(r, 0.9, glide(0.9, G3, G3 * 0.5), [(0, 0.7), (0.9, 0)]) * 0.5, at(mix(thud(0.4, 125, 46, 0.11) * 1.9, cloth(r, 0.3, 0.8), smack(r, 0.05, 300, 4000, 0.012) * 0.6), 1.05), at(rain(r, 0.9, [(0, 0.2), (0.4, 1), (0.9, 0)], 60), 0.7) * 0.6, at(drop, 1.38) * 0.9), 1.9)
+    # Stiff with the charge from 0.14 to 0.40 s, limp, down on their back at
+    # 1.06, a bump at 1.22; the key lands at 1.25, bounces, and lies at 1.50.
+    snap = mix(wire(r, G3 * 2, 0.35, 0.5, 1.0), smack(r, 0.03, 900, 7000, 0.006) * 0.7)
+    held = mix(arc(r, 0.28, 0.9, [(0, 0.5), (0.2, 1), (0.28, 0)]), hum(r, 0.28, G3 * 2, [(0, 0.6), (0.25, 1), (0.28, 0)], 14))
+    slack = hum(r, 0.6, glide(0.6, G3, G3 * 0.5), [(0, 0.7), (0.6, 0)])
+    down = mix(thud(0.4, 125, 46, 0.11) * 1.9, cloth(r, 0.3, 0.8), smack(r, 0.05, 300, 4000, 0.012) * 0.6, at(thud(0.2, 150, 66, 0.05), 0.16) * 0.6)
+    drop = mix(*[at(key(r, 1.0 + 0.04 * i, 0.3), t) * (0.9 * 0.6 ** i) for i, t in enumerate((0.0, 0.25, 0.32))])
+    return done(r, mix(snap * 0.35, at(held, 0.13) * 0.4, at(slack, 0.4) * 0.4, at(rain(r, 1.55, [(0, 0), (0.4, 0.8), (1.1, 1), (1.55, 0)], 60), 0.4) * 0.55, at(down, 1.06), at(drop, 1.25)), 2.0)

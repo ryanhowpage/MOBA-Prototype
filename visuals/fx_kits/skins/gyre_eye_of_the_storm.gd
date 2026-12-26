@@ -13,6 +13,8 @@ const RAIN := ["8DB2EE", "FFFFFF"]
 const SPARK := ["B8860C", "FFE17A", "FFFFF0"]
 const SKY := ["5E9CF0", "BFE2FF", "FFFFFF"]
 const SUNBEAM := ["C9A23A", "FFF0B8", "FFFFFF"]
+## Seconds after death when her body, and the cloud over it, are gone.
+const BODY_OUT := 1.72
 
 
 func _init() -> void:
@@ -254,10 +256,13 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The wind drops, and one small cloud rains on the spot (the model's own death
-## brings the cloud). Here are its rain and the last curl of wind.
+## The wind drops as she sits, and the model's own small cloud comes to rest
+## over her at 1.39 s: here is its rain. When she is gone the cloud stays for a
+## moment, rains itself out and lifts away.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	Weather.curls(root, 4, 0.8 * sc, 0.7 * sc, 1.0 * sc, 1.0, WIND[f], {"spin": -1.0})
-	Weather.rain(root, 0.0, 0.5 * sc, 34, VoyagerMoments.BODY_GONE + 1.2, RAIN, {"tall": 1.5 * sc, "rate": 1.7, "delay": 0.6})
+	Weather.curls(root, 4, 0.8 * sc, 0.7 * sc, 1.0 * sc, 0.6, WIND[f], {"spin": -1.0})
+	Weather.rain(root, 0.0, 0.36 * sc, 34, 1.25, RAIN, {"tall": 0.95 * sc, "rate": 2.2, "delay": 1.3})
+	MomentKit.later(root, BODY_OUT, func() -> void:
+		Weather.cloud(root, Vector3(0, 1.04, 0) * sc, 1.0 * sc, 0.95, ["6F7F9E", "DCE4F0", "FFFFFF"], {"seed": 2.0, "come": 0.05, "go": 0.5, "drift": Vector3(0, 0.35, 0) * sc}))
 	return true
