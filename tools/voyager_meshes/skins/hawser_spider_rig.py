@@ -1,0 +1,9 @@
+"""Spider Rig (Deep Space): Hawser."""
+
+from skinkit import Skin
+
+
+def build(b):
+    s = Skin(b, __file__)
+    s.body()
+    s.draft()
