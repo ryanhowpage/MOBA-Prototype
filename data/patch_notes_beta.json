@@ -5,6 +5,7 @@
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",
 			"New: 62 more Deep Space skins, so every Voyager now has one of those too. Each has its own model, ability effects, sounds, walk, recall and death, like Coupler's Ghost Train, Bulkhead's Bank Vault, Drogue's Owl Strike and Geyser's Hot Spring Monkey. A banner and a title come with each.",
 			"The team color is easier to see on 15 Dock and Orbit skins.",
+			"Fixed: Late in a match, Drill Dragon and Ice Serpent no longer jump for a moment while recalling, and War Rhino's and Desert Queen's deaths no longer do either.",
 			"The Please Wind Gently banner now shows its picture correctly."
 		]},
 		{"date":"2026-12-25","title":"A new skin for every Voyager; The Shop; Strafe's Hot Mags: attack-move keeps her walking, and her guns point at the target","notes":[
