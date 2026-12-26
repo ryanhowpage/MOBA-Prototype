@@ -68,12 +68,13 @@ def reflect(r, form):
     return room(r, mix(note(r, f, 0.35, 0.15, 0.7), at(note(r, f * 1.5, 0.3, 0.12) * 0.4, 0.04), thud(0.1, 230, 120, 0.03) * 0.4, rim(r, 440, 0.35) * (0.4 if form == 3 else 0.0)), "tight")
 
 
-@forms(ID + "_fall", "land", 1.9)
+@forms(ID + "_fall", "land", 2.05)
 def fall(r, form):
-    # The mirror lands at 0.85 s and he breaks into panes, each ringing its own sky as it goes over.
-    skies = (1760.0, 1480.0, 1174.7, 880.0, 740.0, 587.3)
-    fall_ = [at(mix(pane(r, 0.4, 1300 + 130 * i, 0.7) * 0.5, note(r, skies[i], 0.7, 0.3) * 0.6), 0.98 + 0.13 * i) for i in range(3 + form)]
-    return room(r, mix(rim(r, CLEAR, 0.9, 6.0) * 0.4, at(mix(frame(r, 105, 0.9), pane(r, 0.7, 1100, 1.2)), 0.85), *fall_), "hangar", 0.22)
+    # The mirror breaks at 0.3 s, his shield is flat by 0.91 s, he sinks at 1.2 s, and three panes land, each ringing its own sky.
+    skies = ((0.94, 1174.7), (1.22, 880.0), (1.49, 587.3))
+    lands = [at(mix(note(r, f, 0.6, 0.35) * 0.8, note(r, f * 1.5, 0.5, 0.25) * 0.15 * form, strike(r, "glass", f * 1.7, 0.08, 0.9, 0.06) * 0.5, thud(0.1, 210, 110, 0.025) * 0.5), t) for t, f in skies]
+    down = mix(thud(0.4, 125, 48, 0.1), cloth(r, 0.35, 1.0), frame(r, 150, 0.4) * 0.6)
+    return room(r, mix(rim(r, CLEAR, 0.32, 9.0) * 0.4, at(pane(r, 0.6, 1100, 1.2), 0.3), at(frame(r, 105, 0.6) * 0.8, 0.88), at(down, 1.2), *lands), "hangar", 0.2)
 
 
 @forms("skin_cues/albedo_mirror_queen_kill", "soft", 1.2, 1, (1,))

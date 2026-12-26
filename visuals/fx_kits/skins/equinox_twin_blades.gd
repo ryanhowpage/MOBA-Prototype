@@ -4,6 +4,10 @@ extends "res://visuals/fx_kits/equinox.gd"
 ## its own, at level 12 both paint one great circle. Reach, timing and the
 ## balance itself are Equinox's own.
 
+## Seconds after death when they catch themselves, kneel, and lie still.
+const CAUGHT := 0.53
+const KNEEL := 1.05
+const AFTER := 1.5
 ## Tail, body and edge of a stroke.
 const PAPER := ["A9A4C4", "FFFAEC", "FFFFFF"]
 const INK := ["08060F", "2A2150", "A79BE8"]
@@ -63,10 +67,11 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_drops(root, 3 + 2 * f, Vector3(0, 1.0, 0) * sc, 1.2, 1.4, 0.09 * sc)
 
 
-## Two upright half moons, one in each paint, on either side of them.
+## Two upright half moons, one in each paint, on either side of them. They face
+## the match camera, which would see them edge on from the side.
 func _both(root: Node3D, r: float, high: float, life: float, swell: Vector2) -> void:
 	for i in 2:
-		var turn := Basis(Vector3.UP, PI * i) * Basis(Vector3.BACK, PI / 2.0) * Basis(Vector3.UP, PI / 2.0)
+		var turn := Basis(Vector3.RIGHT, -0.35) * Basis(Vector3.BACK, PI * (i + 0.5)) * Basis(Vector3.RIGHT, PI / 2.0)
 		_stroke(root, i == 0, 2.7, [[Transform3D(turn * Basis.from_scale(Vector3.ONE * r), Vector3(0, high, 0)), 0.0, 1.0]], life, {"swell": swell, "sweep": 0.3, "body": 0.6})
 
 
@@ -193,19 +198,21 @@ func dress(thing, root: Node3D, rec: Dictionary) -> bool:
 ## nobody between.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	_both(root, 0.9 * sc, 1.05 * sc, 0.6, Vector2(1.1, 0.25))
+	_both(root, 0.9 * sc, 2.0 * sc, 0.6, Vector2(1.1, 0.25))
 	PuffFx.burst(root, WASH[0], WASH[1], PuffFx.ring(7, 0.2 * sc, 0.7 * sc, 0.8, 1.2), 0.9, 0.45)
-	_drops(root, 6 + 4 * f, Vector3(0, 1.0, 0) * sc, 1.3, 2.2, 0.11 * sc, 0.9)
+	_drops(root, 6 + 4 * f, Vector3(0, 1.9, 0) * sc, 1.3, 2.2, 0.11 * sc, 0.9)
 	if f > 0:
 		_enso(root, 0.95 * sc, 0.1, 0.9)
 	return true
 
 
-## Ink runs out over the deck where they both went, and light closes the ring.
+## Ink falls as they catch themselves and again as they kneel. It runs out over
+## the deck where they both went, and light closes the ring.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	_drops(root, 6 + 4 * f, Vector3(0, 0.9, 0) * sc, 1.6, 2.0, 0.12 * sc, 0.8)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.15, func() -> void:
+	MomentKit.later(root, CAUGHT, func() -> void: _drops(root, 4 + 2 * f, Vector3(0, 0.9, 0) * sc, 1.2, 1.6, 0.11 * sc, 0.7))
+	MomentKit.later(root, KNEEL, func() -> void: _drops(root, 6 + 4 * f, Vector3(0, 0.5, 0) * sc, 1.6, 1.8, 0.12 * sc, 0.7))
+	MomentKit.later(root, AFTER, func() -> void:
 		_enso(root, (0.9 + 0.12 * f) * sc, 0.08, 1.2)
 		PuffFx.burst(root, WASH[0], WASH[1], PuffFx.ring(8 + 2 * f, 0.4 * sc, 0.7 * sc, 0.5, 0.6), 1.1, 0.45)
 		RayFx.light(root, PAPER, [RayFx.column(Vector3(0, 0, -0.1), 0.35 * sc, 4.0, 0.1)], 0.9, {"boil": 0.2, "tip": 0.95, "power": 0.6}))
