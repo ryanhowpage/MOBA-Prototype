@@ -97,14 +97,14 @@ func _process(delta: float) -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "skillshot", self)
+	var rec := FxCatalog.recipe(fx_style, "skillshot")
 	_col = rec.color
 	_accent = rec.accent
 	if mode == "heal":
 		_col = _col.lerp(Color(0.6, 1.0, 0.75), 0.5)
 	_head = Node3D.new()
 	add_child(_head)
-	var kit := FxKit.for_rec(rec)
+	var kit := FxKit.of(rec.get("key", ""))
 	if kit != null and rec.shape in kit.shapes:
 		# The Voyager's own shot, nose first.
 		_aimed = true

@@ -162,9 +162,8 @@ static func hit(target, rec: Dictionary, src = null, way := Vector3.ZERO) -> voi
 
 
 ## A melee attack by `u` at `target`: the path of its weapon in front of `u`
-## and the landing burst on the target. `charged` is the key of the ability that
-## charged this blow, if one did.
-static func swing(u, target, charged := "") -> void:
+## and the landing burst on the target.
+static func swing(u, target) -> void:
 	if not AbilityFx.enabled() or not AbilityFx.viewer_sees(u):
 		return
 	var rec := look(u)
@@ -194,22 +193,6 @@ static func swing(u, target, charged := "") -> void:
 	root.get_tree().create_timer(SWING_LIFE + 0.6, false).timeout.connect(root.queue_free)
 	if target != null and is_instance_valid(target):
 		hit(target, rec)
-		charged_hit(u, target, charged)
-
-
-## The blow that `u`'s ability `key` ("empower") charged lands on `target`. It
-## sends no ability hit of its own, so a skin with effects of its own draws it
-## here.
-static func charged_hit(u, target, key: String) -> void:
-	if key == "" or not AbilityFx.enabled() or target == null or not is_instance_valid(target):
-		return
-	var fx := FxCatalog.recipe("%s:%s" % [FxCatalog.champion_id(u), key], "empower", u)
-	if not fx.has("skin") or not ResourceLoader.exists(SkinKit.FX_DIR + fx.skin + ".gd"):
-		return
-	var root := AbilityFx.attach_root(target, 1.0) if AbilityFx.viewer_sees(target) else null
-	if root != null:
-		root.position.y = 1.0
-		FxKit.for_rec(fx).hit(root, fx, AbilityFx._scale(target), target, u)
 
 
 ## A slash from side to side or a chop from above, as a crescent that sweeps
