@@ -206,17 +206,19 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 
 ## The thin line she left goes out, and the dust settles.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	StrandFx.up(root, StrandFx.arc(2.6), SILVERY, [[Transform3D(Midnight.UP * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3.ONE * 0.7 * sc), Vector3(0, 1.3 * sc, 0)), 0.0, 0.08]], 0.8, {"climb": 1.6, "taper": 1.0})
-	_dust(root, 16 + 8 * _form(rec), Vector3(0, 2.6 * sc, 0), 0.9 * sc, -1.2, 1.8)
+	# From the last thin edge of the model's moon.
+	StrandFx.up(root, StrandFx.arc(2.6), SILVERY, [[Transform3D(Midnight.UP * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3.ONE * 0.55 * sc), Vector3(0, 2.2, -0.5) * sc), 0.0, 0.08]], 0.8, {"climb": 1.6, "taper": 1.0})
+	_dust(root, 16 + 8 * _form(rec), Vector3(0, 2.2, -0.5) * sc, 0.6 * sc, -1.0, 1.6)
 	return true
 
 
-## No moon tonight: a full one over her empties phase by phase, and only its
-## dust comes down.
+## No moon tonight: as hers goes out, one over her empties phase by phase, and
+## only its dust comes down. In the last form her own moon stays and shuts its
+## eyes, so there is no second one.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	var gone: float = VoyagerMoments.BODY_GONE
-	Midnight.wax(root, Vector3(0, 2.4, -0.4) * sc, (0.42 + 0.06 * _form(rec)) * sc, gone + 0.5, 4, 8)
-	MomentKit.later(root, gone, func() -> void:
+	if _form(rec) < 3:
+		Midnight.wax(root, Vector3(0, 2.4, -0.4) * sc, (0.36 + 0.06 * _form(rec)) * sc, 1.1, 4, 8, 0.45)
+	MomentKit.later(root, 1.55, func() -> void:
 		PuffFx.burst(root, TIDE[0], TIDE[1], PuffFx.ring(9, 0.6 * sc, 0.8 * sc, 0.9, 0.2), 1.2, 0.4)
 		_dust(root, 18 + 6 * _form(rec), Vector3(0, 2.0 * sc, 0), 0.9 * sc, -1.0, 1.5))
 	return true

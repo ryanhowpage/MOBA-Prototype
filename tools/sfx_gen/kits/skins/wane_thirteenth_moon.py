@@ -73,6 +73,7 @@ def eyes_adjust(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The clock runs down: each tick later than the last. Knees at 0.55 s, and she lies down at 1.35 s as the tide goes out.
-    slow_ = clocks(r, (0.0, 0.16, 0.36, 0.62, 0.96), 580)
-    return room(r, mix(slow_ * 0.7, hum(r, 1.4, HUM, [(0, 0.7), (0.5, 1), (1.4, 0)]) * 0.7, at(mix(thud(0.24, 145, 62, 0.06), cloth(r, 0.3, 0.8)), 0.55) * 0.8, at(mix(thud(0.34, 118, 48, 0.09) * 1.4, cloth(r, 0.3, 1.1), bell_(r, 277.2, 0.7, 0.10) * 0.5), 1.34) * 1.1, at(tide(r, 0.9, [(0, 0.3), (0.2, 1), (0.9, 0)], 260, 1300, 0.2), 1.15) * 0.9), "deck", 0.2)
+    # The clock runs down, each tick later than the last. She looks up, kneels at 0.86 s,
+    # draws the cloak over at 1.14 s and is down at 1.5 s as the tide goes out.
+    slow_ = clocks(r, (0.0, 0.14, 0.32, 0.56, 0.88, 1.28), 580)
+    return room(r, mix(slow_ * 0.6, hum(r, 1.4, HUM, [(0, 0.7), (0.5, 1), (1.4, 0)]) * 0.6, at(mix(thud(0.24, 145, 62, 0.06), cloth(r, 0.25, 0.8)), 0.85) * 0.7, at(cloth(r, 0.35, 1.3), 1.0) * 0.9, at(mix(thud(0.34, 118, 48, 0.09) * 1.5, cloth(r, 0.3, 1.1), bell_(r, 277.2, 0.6, 0.10) * 0.5), 1.49) * 1.15, at(tide(r, 0.7, [(0, 0.3), (0.2, 1), (0.7, 0)], 260, 1300, 0.2), 1.35) * 0.8), "deck", 0.2)

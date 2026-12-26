@@ -153,9 +153,10 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 
 ## The hat has gone too. A puff, a few cards, and the doves know the way.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	dust(root, PuffFx.ring(9, 0.35 * sc, 0.8 * sc, 1.8, 0.7), 0.9, 0.5)
-	Midnight.throw(root, Midnight.card(), 4 + 2 * _form(rec), Vector3(0, 0.4, 0), 1.9, 3.6, 0.32 * sc, 1.0)
-	_doves(root, 1 + _form(rec), sc, 0.5)
+	# The hat has shrunk to nothing 1.6 m up.
+	dust(root, [[Vector3(0, 1.6, 0) * sc, Vector3(0, 0.5, 0), 0.7 * sc, 0.0], [Vector3(0.1, 1.5, 0) * sc, Vector3(0.9, 0.2, 0.3), 0.5 * sc, 0.0], [Vector3(-0.1, 1.5, 0) * sc, Vector3(-0.9, 0.3, 0.2), 0.5 * sc, 0.03], [Vector3(0, 1.5, -0.1) * sc, Vector3(0.1, 0.6, -0.9), 0.5 * sc, 0.05]], 0.9, 0.5)
+	Midnight.throw(root, Midnight.card(), 4 + 2 * _form(rec), Vector3(0, 1.5, 0) * sc, 1.6, 3.6, 0.32 * sc, 1.0)
+	_doves(root, 1 + _form(rec), sc, 1.4)
 	return true
 
 
@@ -163,7 +164,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## falls into it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	dust(root, PuffFx.ring(10, 0.5 * sc, 0.9 * sc, 1.2, 0.6), 1.3, 0.5)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 1.57, func() -> void:
 		dust(root, PuffFx.ring(8, 0.4 * sc, 0.7 * sc, 2.4, 0.4), 0.9, 0.4)
 		RayFx.light(root, ["8A6AC0", "EBDCFF", "FFFFFF"], [RayFx.column(Vector3.ZERO, 1.0 * sc, 5.0)], 1.1, {"flow": 0.0, "tip": 0.7, "taper": -0.5, "boil": 0.0, "floor": 0.8 * sc}).power = 0.45
 		Midnight.throw(root, Midnight.card(), 3 + 2 * _form(rec), Vector3(0, 0.9, 0) * sc, 1.2, 2.6, 0.3 * sc, 1.1))

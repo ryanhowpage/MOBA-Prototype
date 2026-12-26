@@ -143,20 +143,23 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## The dream is over: the mist sinks into the deck and its last eye shuts.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_mist(root, PuffFx.disc(8, 0.8 * sc, 0.7 * sc, 0.4), 1.0, 0.65, {"rise": 0.0})
-	RiftFx.open(root, DREAD, [[Vector3(0, 0.1, 0), 0.5 * sc, Vector3(0, 2.6 * sc, 0), 0.0]], 0.6, TONGUE)
-	_watch(root, 1 + 2 * _form(rec), 0.6 * sc, 0.25 * sc, 0.6 * sc, 0.3 * sc, 0.8)
+	# Where the folded dark has risen to.
+	var up := Node3D.new()
+	root.add_child(up)
+	up.position.y = 1.1 * sc
+	_mist(up, PuffFx.disc(8, 0.5 * sc, 0.6 * sc, 0.4), 1.0, 0.65, {"rise": 0.2})
+	RiftFx.open(up, DREAD, [[Vector3(0, -0.2, 0) * sc, 0.4 * sc, Vector3(0, 1.4 * sc, 0), 0.0]], 0.6, TONGUE)
+	_watch(up, 1 + 2 * _form(rec), 0.5 * sc, -0.1 * sc, 0.5 * sc, 0.3 * sc, 0.8)
 	return true
 
 
 ## Every eye round her shuts, one after another, and morning light comes
 ## across the floor.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	var gone: float = VoyagerMoments.BODY_GONE
 	var count := 3 + 2 * _form(rec)
 	_mist(root, PuffFx.ring(9, 0.5 * sc, 0.8 * sc, 0.8, 0.3), 1.2, 0.6)
-	Midnight.eyes(root, Midnight.around(count, 0.8 * sc, 0.3 * sc, 1.4 * sc, 0.3 * sc), gone * 0.8, "FFD45A", gone * 0.5 / count)
-	MomentKit.later(root, gone, func() -> void:
+	Midnight.eyes_shut(root, Midnight.around(count, 0.8 * sc, 0.3 * sc, 1.4 * sc, 0.3 * sc), 0.18, 0.75, 1.58)
+	MomentKit.later(root, 1.58, func() -> void:
 		var dawn := []
 		for i in 4:
 			dawn.append([Vector3(-1.5, 0.06, -0.55 + 0.36 * i) * sc, Vector3(3.0 * sc, 0, 0.35), 0.24 * sc, 0.06 * i])

@@ -68,7 +68,7 @@ def star_lands(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The candles go out in a circle, one after another; she kneels at 0.6 s and lies down at 1.25 s.
-    ring = mix(*[at(snuff(r, 0.22), 0.1 + 0.19 * i) * (0.7 - 0.03 * i) for i in range(8)])
-    voice = mix(sung(r, 0.8, [880.0, 1174.7], [(0, 0), (0.08, 1), (0.8, 0)]), at(sung(r, 0.8, [587.3], [(0, 0), (0.15, 0.8), (0.8, 0)]), 0.55))
-    return room(r, mix(ring, voice * 0.6, at(mix(thud(0.2, 150, 68, 0.05), cloth(r, 0.3, 0.9)), 0.58) * 0.8, at(mix(thud(0.36, 120, 48, 0.1) * 1.5, cloth(r, 0.32, 1.1), star(r, 1174.7, 0.6, 0.12) * 0.4), 1.24) * 1.1), "deck", 0.2)
+    # Her lights go out one after another from 0.35 s, the last at 1.42 s; she sits at 0.58 s and lies down at 1.34 s.
+    ring = mix(*[at(snuff(r, 0.2), 0.35 + 0.125 * i if i < 7 else 1.44) * (0.8 - 0.04 * i) for i in range(8)])
+    voice = mix(sung(r, 0.9, [880.0, 1174.7], [(0, 0), (0.08, 1), (0.9, 0)]), at(sung(r, 0.8, [587.3], [(0, 0), (0.15, 0.8), (0.8, 0)]), 0.65))
+    return room(r, mix(ring, voice * 0.5, at(mix(thud(0.22, 150, 66, 0.055), cloth(r, 0.3, 0.9)), 0.57) * 0.8, at(mix(thud(0.36, 120, 48, 0.1) * 1.5, cloth(r, 0.32, 1.1), star(r, 1174.7, 0.5, 0.12) * 0.4), 1.33) * 1.1), "deck", 0.2)
