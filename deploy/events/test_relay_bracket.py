@@ -150,7 +150,7 @@ class ServiceTest(unittest.TestCase):
         with response:
             body = response.read().decode()
             self.assertEqual(response.status, status, body)
-            if path in ("/v1/event", "/event.js", "/v1/health"):
+            if path in ("/v1/event", "/v1/voyagers", "/event.js", "/v1/health"):
                 self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), headers["Origin"])
             elif "/admin/" in path:
                 self.assertIsNone(response.headers.get("Access-Control-Allow-Origin"))
@@ -205,6 +205,33 @@ class ServiceTest(unittest.TestCase):
         file.write_text(json.dumps(report))
         self.post("void", {"match":"S1R1A", "game":key})
         self.req(path, status=404)
+
+    def test_voyager_totals(self):
+        url = "/v1/voyagers"
+        self.assertEqual(self.req(url, key=None), dict(event="", games=0, voyagers=[]))
+        self.post("import", self.export)
+        self.post("start", {"round": 1})
+        matches = {m["id"]: m for m in self.req("/v1/admin/event")["matches"]}
+        def player(name, k, d, a, damage):
+            return dict(name=name, player_name="Private Name", kills=k, deaths=d, assists=a, damage_to_champions=damage)
+        for mid, winner in (("S1R1A", 0), ("S1R1B", 1)):
+            game = self.game(matches[mid], winner)
+            game["teams"][0]["players"] = [player("Lumen", 5, 2, 7, [100, 200.0, 0])]
+            game["teams"][1]["players"] = [player("Keel", 1, 3, 4, [50, 0, 0])]
+            game["draft"] = dict(format="tournament", bans=[["Null", ""], ["Kite"], []], picks=[["Lumen"], ["Keel"], []])
+            (self.results / f"match_{mid}.json").write_text(json.dumps(game))
+        # A game with nothing about its players is no game for these numbers.
+        (self.results / "match_c.json").write_text(json.dumps(self.game(matches["S1R1C"])))
+        self.http.app.scan()
+        page = self.req(url, key=None)
+        rows = {r.pop("name"): r for r in page["voyagers"]}
+        self.assertEqual((page["event"], page["games"], sorted(rows)), ("cup", 2, ["Keel", "Kite", "Lumen", "Null"]))
+        self.assertEqual(rows["Lumen"], dict(picks=2, wins=1, bans=0, kills=10, deaths=4, assists=14, damage=600))
+        self.assertEqual(rows["Null"], dict(picks=0, wins=0, bans=2, kills=0, deaths=0, assists=0, damage=0))
+        self.assertNotIn("Private Name", self.req(url, key=None, raw=True))
+        self.post("void", {"match": "S1R1A", "game": "match_S1R1A.json"})
+        page = self.req(url, key=None)
+        self.assertEqual((page["games"], next(r["picks"] for r in page["voyagers"] if r["name"] == "Lumen")), (1, 1))
 
     @unittest.skipUnless(os.environ.get("GODOT"), "Set GODOT to run the game-server copy test")
     def test_server_integrity_copy(self):

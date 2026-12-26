@@ -91,6 +91,7 @@ class Bracket:
         self.auth_lock = threading.Lock()
         self.failures = {}
         self.retry = {}
+        self.voyager_games = {}
         self.data.mkdir(parents=True, exist_ok=True)
         self.path = self.data / "state.json"
         self.audit_path = self.data / "audit.jsonl"
@@ -325,6 +326,49 @@ class Bracket:
         del starting[mid]
         self.save("recreate" if recreate else "start", match=mid)
 
+
+    @staticmethod
+    def voyager_game(data):
+        """One result file as {Voyager: [picked, won, banned, kills, deaths, assists, damage]}, by display name."""
+        out = {}
+        bans = data.get("draft") if isinstance(data.get("draft"), dict) else {}
+        for side in bans.get("bans") or []:
+            for name in side:
+                if isinstance(name, str) and name:
+                    out.setdefault(name, [0] * 7)[2] = 1
+        for team in data["teams"]:
+            for player in team.get("players") or []:
+                name = player.get("name")
+                if not isinstance(name, str) or not name:
+                    continue
+                row = out.setdefault(name, [0] * 7)
+                row[0] += 1
+                row[1] += team.get("team") == data.get("winner")
+                for i, key in enumerate(("kills", "deaths", "assists")):
+                    row[3 + i] += number(player.get(key, 0), key)
+                row[6] += sum(number(v, "damage") for v in player.get("damage_to_champions") or [])
+        return out
+
+    def voyagers(self):
+        """Every Voyager picked or banned so far. Voided games and results entered by hand don't count."""
+        total, games = {}, 0
+        for m in self.cup.matches() if self.cup else []:
+            for key in m["games"]:
+                if self.state["processed"].get(key) != m["id"]:
+                    continue
+                if key not in self.voyager_games:
+                    try:
+                        self.voyager_games[key] = self.voyager_game(read_json((self.results / key).read_bytes()))
+                    except (Error, OSError, ValueError, TypeError, KeyError, AttributeError):
+                        LOG.warning("No Voyager stats in %s", key)
+                        self.voyager_games[key] = {}
+                rows = self.voyager_games[key]
+                games += bool(rows)
+                for name, row in rows.items():
+                    total[name] = [a + b for a, b in zip(total.get(name, [0] * 7), row)]
+        fields = ("picks", "wins", "bans", "kills", "deaths", "assists", "damage")
+        return {"event": self.state["event"] if self.cup else "", "games": games,
+                "voyagers": [dict(zip(fields, map(round, total[n])), name=n) for n in sorted(total)]}
 
     def parse_game(self, mid, key, data):
         m = self.match(mid)
@@ -649,7 +693,7 @@ def up_next(view):
 
 
 ACTIONS = {"import", "start", "step", "result", "void", "recreate", "live", "unmatched"}
-PUBLIC = {"/v1/health", "/v1/event", "/event.js"}
+PUBLIC = {"/v1/health", "/v1/event", "/v1/voyagers", "/event.js"}
 FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "style.css"}
 
 
@@ -700,6 +744,9 @@ class Handler(BaseHTTPRequestHandler):
                     result = app.integrity(path.removeprefix("/v1/admin/integrity/"))
             elif path == "/v1/health":
                 result = {"ok": True}
+            elif path == "/v1/voyagers":
+                with app.lock:
+                    result = app.voyagers()
             elif path in ("/v1/event", "/event.js", "/v1/admin/event"):
                 with app.lock:
                     result = app.view(path == "/v1/admin/event")
