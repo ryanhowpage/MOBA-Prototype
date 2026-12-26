@@ -158,11 +158,12 @@ static func tick(c, delta: float) -> void:
 		if c.lock_time <= 0.0:
 			c.lock_target = null
 	if c.flare_time > 0.0:
-		c.flare_time = maxf(0.0, c.flare_time - delta)
-		c.flare_tick -= delta
-		if c.flare_tick <= 0.0:
+		# A pulse due exactly at expiration is outside the aura.
+		while c.flare_tick <= delta and c.flare_tick < c.flare_time - 0.000001:
 			c.flare_tick += FLARE_TICK
 			_flare_pulse(c)
+		c.flare_time = maxf(0.0, c.flare_time - delta)
+		c.flare_tick -= delta
 		if c.flare_time <= 0.0:
 			c.flare_ability = null
 
@@ -213,6 +214,6 @@ static func extra_text(a: AbilityData) -> PackedStringArray:
 	if a.heal_share_if_lower > 0.0:
 		parts.append("While your health share is lower than the target's, heals you for %d%% of the damage." % roundi(a.heal_share_if_lower * 100.0))
 	# A decoy's taunt is on the decoy (AbilityText.decoy_extra_text).
-	if a.taunt_duration > 0.0 and a.taunt_radius <= 0.0:
+	if a.taunt_duration > 0.0 and a.taunt_radius <= 0.0 and a.kind not in ["all_hands", "red_alert"]:
 		parts.append("Taunts enemies hit for %s s (they must attack you)." % AbilityText._n(a.taunt_duration))
 	return parts

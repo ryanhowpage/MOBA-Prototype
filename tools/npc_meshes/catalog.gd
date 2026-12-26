@@ -9,7 +9,22 @@ const IDS := [
 	"major", "raider", "raider_leader", "sentinel", "scrap_scout", "scrap_scout_leader", "prism_koi",
 	"salvage_hauler", "salvage_drone", "salvage_drone_last", "relay_beast", "relay_gate",
 	"tower", "lane_gate", "core", "fountain_turret", "ruin_destroyed", "ruin_recaptured", "jammer",
+	"shark_jarvis", "shark_javelin", "shark_fin",
+	"truss_turret", "truss_pylon", "truss_tripwire", "truss_wall",
+	"scaffold_bay", "scaffold_post", "dock_post", "dock_sill", "survey_bay", "survey_post", "waypoint", "north_star",
+	"crate_heal", "crate_shield", "crate_speed", "debris_a", "debris_b", "debris_c",
+	"corvid_drone", "kite_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon",
+	"photon_mirror", "lagrange_buoy", "astronaut_sample", "summit_beacon", "summit_shell", "summit_axe",
+	"summit_rope", "vesper_mine",
+	"siege_walker", "delta_reactor", "spire_beacon",
+	"vision_ward", "null_buoy", "scan_probe", "signal_beacon", "supply_pod", "power_cell", "signal_cell",
+	"repair_node", "salvage_crate", "recon_satellite",
+	"ward_corona_sun_king", "ward_null_broken_idol", "ward_regolith_dragonworks", "ward_vesper_moon_hunter",
 ]
+const SharkModel := preload("res://entities/models/sharkbite.gd")
+## The fx_catalog row whose colors each of WallMarkerModels' pieces wears.
+const WALL_FX := {"scaffold_bay": "drydock:W", "scaffold_post": "drydock:W", "dock_post": "drydock:R", "dock_sill": "drydock:R",
+	"survey_bay": "meridian:E", "survey_post": "meridian:E", "waypoint": "meridian:W", "north_star": "lodestar:R"}
 const BLUE := Color(0.3, 0.55, 1.0)
 
 
@@ -29,6 +44,16 @@ static func build(id: String, sculpted := false) -> Array:
 
 
 static func _build(id: String) -> Array:
+	if id in KitProps.IDS:
+		var prop := KitProps.parts(id, KitProps.sample_glow(id), BLUE)
+		NpcSculpt.apply(prop, id, KitProps.LOOK)
+		return [prop, KitProps.LOOK]
+	if PlacedGear.LOOKS.has(id):
+		return [PlacedGear.build(id, BLUE), PlacedGear.LOOKS[id]]
+	if id.begins_with("ward_"):
+		return [SharedGear.vision_ward(BLUE, id.trim_prefix("ward_")), SharedGear.LOOKS["vision_ward"]]
+	if SharedGear.LOOKS.has(id):
+		return [SharedGear.build(id, BLUE), SharedGear.LOOKS[id]]
 	match id:
 		"minion_melee", "minion_caster", "minion_cannon":
 			return [NpcModels.lane_creep(id.substr(7), BLUE), NpcLook.MINION]
@@ -57,6 +82,15 @@ static func _build(id: String) -> Array:
 					m = StructureModels.fountain_turret(BLUE)
 			StructureModels.finish(m, id, BLUE)
 			return [m, NpcLook.STRUCTURE]
+		"truss_turret":
+			return [TrussModel.turret(BLUE), TrussModel.LOOK]
+		"truss_pylon":
+			return [TrussModel.pylon(BLUE), TrussModel.LOOK]
+		"truss_tripwire":
+			return [TrussModel.tripwire(BLUE), TrussModel.LOOK]
+		"truss_wall":
+			var rec := FxCatalog.recipe("truss:W")
+			return [TrussModel.wall_panel(BLUE, rec.color, rec.accent), TrussModel.LOOK]
 		"jammer":
 			# The capture ring is built after the sculpt (its size follows
 			# the rules), so it isn't part of the sculpted model. It is only
@@ -66,6 +100,30 @@ static func _build(id: String) -> Array:
 			if ring != null:
 				jm.remove_child(ring)
 			return [jm, NpcLook.STRUCTURE]
+		"shark_jarvis", "shark_javelin", "shark_fin":
+			# What Sharkbite rides, throws and is circled by: parts of his
+			# model, taken out of it as it rests.
+			var was := [SculptedBody.enabled, BlendedBody.enabled]
+			SculptedBody.enabled = false
+			BlendedBody.enabled = false
+			var sm := ChampionModel.create(load("res://data/sharkbite.tres"), BLUE)
+			SculptedBody.enabled = was[0]
+			BlendedBody.enabled = was[1]
+			var prop: Node3D = sm.get({"shark_jarvis": "_shark", "shark_javelin": "_javelin", "shark_fin": "_fin_ring"}[id])
+			prop.get_parent().remove_child(prop)
+			sm.free()
+			prop.visible = true
+			prop.transform = Transform3D.IDENTITY
+			prop.name = "Prop"
+			NpcSculpt.apply(prop, id, SharkModel.PROP_LOOK)
+			return [prop, SharkModel.PROP_LOOK]
+		"siege_walker":
+			return [SiegeWalkerModel.build(BLUE, PropLook.light(CalldownFx.WALKER)), SiegeWalkerModel.LOOK]
+		"delta_reactor", "spire_beacon":
+			return [ReactorModel.build(id, ReactorModel.DECK_RADIUS[id]), ReactorModel.LOOK]
+	if WALL_FX.has(id):
+		var rec := FxCatalog.recipe(WALL_FX[id], "")
+		return [WallMarkerModels.build(id, rec.color, rec.accent, BLUE), WallMarkerModels.LOOK]
 	var leader := id.ends_with("_leader")
 	var mid := id.trim_suffix("_leader")
 	return [NpcModels.jungle(mid, leader), NpcLook.wild(mid)]

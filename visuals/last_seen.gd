@@ -68,6 +68,13 @@ func _process(delta: float) -> void:
 	_draw_marks()
 
 
+## Starts over (a replay jumped to another moment).
+func forget() -> void:
+	_track.clear()
+	ghosts.clear()
+	_draw_marks()
+
+
 ## Forgets any ghost of `u` (seen again, or dead).
 func _drop(u) -> void:
 	if not ghosts.is_empty():

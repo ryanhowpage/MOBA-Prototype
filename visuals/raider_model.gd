@@ -8,7 +8,9 @@ extends RefCounted
 ##
 ## Built at radius 1.0 like every jungle model (Monster scales it). Registers
 ## the parts RaiderAnim poses: body, head, arm_r, arm_l, leg_r, leg_l, cloak,
-## visor, banner. Presentation only.
+## visor, banner. More joints are there for the animators: torso, fore_r,
+## fore_l, knee_r, knee_l, foot_r, foot_l, jaw, cloak_l, cloak_r, tabard; a
+## plain raider's antenna and claw; the captain's flag. Presentation only.
 
 ## The pack's ember accent: visor, cleaver edge and frenzy glow.
 const EMBER := Color("FF6A2B")
@@ -104,5 +106,23 @@ static func build(leader: bool) -> Node3D:
 	# Ember motes off the chest slot (the SFX/visuals thread may add more).
 	var mote := NpcModels._mi(torso, NpcModels._sph(0.025), ember, Vector3(0, 0.34, 0.22))
 	rig.anim(mote, "pulse", 0.4, 5.0)
+	# Joints and loose parts the sculpted mesh hangs on. They come last, so the
+	# nodes above keep their places in the tree.
+	rig.pose_part("torso", torso)
+	rig.pose_part("fore_r", fore_r)
+	rig.pose_part("fore_l", fore_l)
+	for side in ["R", "L"]:
+		var knee := NpcModels._pivot(rig.parts["leg_" + side.to_lower()], "Knee" + side, Vector3(0, -0.32, 0.2))
+		rig.pose_part("knee_" + side.to_lower(), knee)
+		rig.pose_part("foot_" + side.to_lower(), NpcModels._pivot(knee, "Foot" + side, Vector3(0, -0.3, -0.26)))
+	rig.pose_part("jaw", NpcModels._pivot(head, "Jaw", Vector3(0, 0.0, 0.03)))
+	rig.pose_part("cloak_r", NpcModels._pivot(cloak, "CloakR", Vector3(0.15 * w, -0.01, 0.0)))
+	rig.pose_part("cloak_l", NpcModels._pivot(cloak, "CloakL", Vector3(-0.15 * w, -0.01, 0.0)))
+	rig.pose_part("tabard", NpcModels._pivot(body, "Tabard", Vector3(0, -0.02, 0.16)))
+	if leader:
+		rig.pose_part("flag", NpcModels._pivot(rig.parts["banner"], "Flag", Vector3(0, 0.86, -0.03)))
+	else:
+		rig.pose_part("antenna", NpcModels._pivot(head, "Antenna", Vector3(0.1, 0.17, -0.08)))
+		rig.pose_part("claw", NpcModels._pivot(fore_l, "Claw", Vector3(0, -0.27, 0.05)))
 	rig.add_child(RaiderAnim.new())
 	return rig

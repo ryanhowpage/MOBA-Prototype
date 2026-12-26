@@ -19,6 +19,8 @@ extends Node
 ##    effect event survives encode() / decode() unchanged.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const Held := preload("res://tests/held.gd")
+
 ## Statuses only a pet carries: checked on a pet instead of a champion.
 var _status_koi: PrismKoiCamp
 
@@ -124,17 +126,26 @@ func _test_catalog() -> void:
 	var seen := {}
 	var dupes := []
 	var bad := []
-	for k in FxCatalog.RECIPES:
+	var gone: Array = Held.ids().filter(Held.out)
+	for k: String in FxCatalog.RECIPES:
+		if k.trim_prefix("passive:").get_slice("/", 0).get_slice(":", 0) in gone:
+			continue
 		var r: Array = FxCatalog.RECIPES[k]
 		var sig := str(r)
 		if seen.has(sig):
 			dupes.append("%s = %s" % [k, seen[sig]])
 		seen[sig] = k
-		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not AbilityFx.GROUNDS.has(r[3])) \
-				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not r[5] in AbilityFx.SHAPES):
+		var kit := FxKit.of(k)
+		var own_ground: bool = kit != null and r[3] in kit.grounds
+		var own_shape: bool = kit != null and r[5] in kit.shapes
+		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not own_ground and not AbilityFx.GROUNDS.has(r[3])) \
+				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not own_shape and not r[5] in AbilityFx.SHAPES) \
+				or (r[4] == "kit" and not own_ground and (kit == null or kit.plain)):
 			bad.append(k)
 	_check(dupes.is_empty(), "all %d recipes are different %s" % [FxCatalog.RECIPES.size(), dupes])
 	_check(bad.is_empty(), "every recipe uses a known motif, ground, form and shape %s" % [bad])
+	_test_kits()
+	_test_kit_safety()
 	var used := {}
 	for k in FxCatalog.RECIPES:
 		used[FxCatalog.RECIPES[k][2]] = true
@@ -152,6 +163,396 @@ func _test_catalog() -> void:
 	_check(blank.is_empty(), "every sprite draws a shape on a clear background %s" % [blank])
 	var fb := FxCatalog.recipe("newchamp:Q", "skillshot")
 	_check(fb.shape != "" and fb.motif != "" and fb == FxCatalog.recipe("newchamp:Q", "skillshot"), "an unknown ability gets a stable fallback recipe")
+
+
+## Kits that are not one Voyager's (visuals/fx_kits/).
+const SHARED_KITS := ["spell", "item"]
+
+
+## Every Voyager kit (visuals/fx_kits/): a real Voyager, its own shader, names
+## no other kit or the shared tables use, and casts that stand up off the floor.
+## The spell and item kits serve all their keys from one file, draw the whole
+## cast themselves and need no floor pattern.
+func _test_kits() -> void:
+	var ids := []
+	for d in ChampionSelect.find_champions():
+		ids.append(d.resource_path.get_file().get_basename())
+	var names := {}
+	for n in AbilityFx.GROUNDS.keys() + AbilityFx.SHAPES:
+		names[n] = "the shared tables"
+	var bad := []
+	var kits := 0
+	for file in DirAccess.get_files_at("res://visuals/fx_kits"):
+		if file.get_extension() != "gd" or file == "fx_kit.gd":
+			continue
+		kits += 1
+		var id := file.get_basename()
+		var kit := FxKit.of(id)
+		var shared := id in SHARED_KITS and not kit.plain
+		if not (id in ids or shared) or kit != FxKit.of(id + ":Q") or kit != FxKit.of("passive:" + id + "/x"):
+			bad.append(id + " is not a Voyager's kit")
+			continue
+		if shared and kit.grounds.is_empty():
+			pass
+		elif kit.shader == null or kit.shader.resource_path != "res://visuals/fx_kits/%s.gdshader" % id \
+				or not kit.shader.code.contains("fx_ground_frame.gdshaderinc"):
+			bad.append(id + " needs its own ground shader with the shared rim")
+		for n in kit.grounds + kit.shapes:
+			if names.has(n):
+				bad.append("%s's %s is also in %s" % [id, n, names[n]])
+			names[n] = id
+		for k in FxCatalog.RECIPES:
+			if FxCatalog.RECIPES[k][4] != "kit" or FxKit.of(k) != kit:
+				continue
+			var here := Node3D.new()
+			add_child(here)
+			AbilityFx.cast_form(here, FxCatalog.recipe(k))
+			if not _stands(here):
+				bad.append("%s's cast stays flat on the floor" % k)
+			here.free()
+		for sh in kit.shapes:
+			var node := Node3D.new()
+			kit.head(node, {"key": id + ":Q", "color": Color.CYAN, "accent": Color.WHITE, "shape": sh}, 0.6)
+			if node.get_child_count() == 0:
+				bad.append("%s's %s head is empty" % [id, sh])
+			node.free()
+	_check(kits >= 3 and bad.is_empty(), "%d Voyager effect kits are complete %s" % [kits, bad])
+	_check(FxKit.of("newchamp:Q") == null and FxKit.of("") == null, "unknown keys have no kit")
+
+
+## A shot, and a fog where nothing can be seen, for _test_kit_safety.
+class FakeRunner extends Node3D:
+	var team := 0
+	var dashing := true
+
+
+class FakeShot extends Node3D:
+	var team := 0
+
+
+class AllFog:
+	func point_seen(_team: int, _at: Vector2) -> bool:
+		return false
+
+	func is_visible_to(_team: int, _u) -> bool:
+		return false
+
+
+## Every place is seen, but no unit on it: a stealthed enemy.
+class AllStealth extends AllFog:
+	func point_seen(_team: int, _at: Vector2) -> bool:
+		return true
+
+
+## Only the ground on one side of x = 2.5 is seen, and no unit.
+class HalfFog extends AllFog:
+	var side := 1.0
+
+	func _init(s: float) -> void:
+		side = s
+
+	func point_seen(_team: int, at: Vector2) -> bool:
+		return (at.x - 2.5) * side > 0.0
+
+
+## Stands in for a Voyager that Jump Drive just moved.
+class FakeJumper extends FakeShot:
+	var radius := 0.6
+	var stealthed := false
+
+
+## Counts the passives it is asked to draw on a target, for _test_kit_safety.
+class CountingKit extends FxKit:
+	var drawn := 0
+
+	func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bool:
+		drawn += 1
+		return true
+
+
+## What a kit must survive: hooks it doesn't fill in, units that leave, zones
+## without a duration. And it must never show what the fog hides.
+func _test_kit_safety() -> void:
+	var plain := FxKit.new()
+	var missing := []
+	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail",
+			"hit", "tether", "caught", "dash", "idle", "dress", "struck", "charging", "lit"]:
+		if not plain.has_method(hook):
+			missing.append(hook)
+	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
+	_check(not FxKit.of("flashpoint").help(null, {}, 1.0, null, null), "a kit without its own help() leaves the plain link")
+
+	var here := Node3D.new()
+	add_child(here)
+	var short := false
+	for i in 4:
+		short = short or RiseFx.piece_life(0.0, i) <= 0.0
+	_check(not short, "a zone with no duration still has a life above zero")
+
+	var world = Game.world
+	var vision = Game.vision
+	Game.world = here
+	Game.spectating = true
+	Game.spectate_team = Game.TEAM_BLUE
+	var made := {}
+	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		Game.vision = AllFog.new()
+		var shot := FakeShot.new()
+		shot.team = team
+		here.add_child(shot)
+		var head := Node3D.new()
+		shot.add_child(head)
+		FxKit.of("rime").head(head, FxCatalog.recipe("rime:Q"), 0.6)
+		var path = head.get_child(head.get_child_count() - 1)
+		var before := here.get_child_count()
+		path._process(0.0)
+		shot.position.x += 1.0
+		path._process(0.0)
+		made[team] = here.get_child_count() - before
+	_check(made[Game.TEAM_BLUE] == 1 and made[Game.TEAM_RED] == 0, "Ice Lance leaves no spikes in the fog for an enemy to see (%s)" % [made])
+
+	# WakeFx: the same rule for what any dash or shot drops, for both viewers.
+	var dropped := {}
+	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		Game.vision = AllFog.new()
+		var shot := FakeShot.new()
+		shot.team = team
+		here.add_child(shot)
+		var count := [0]
+		var wake := WakeFx.after(shot, 0.5, func(_root: Node3D, _way: Vector3, _n: int) -> void: count[0] += 1)
+		wake._process(0.01)
+		shot.position.x += 1.1
+		wake._process(0.01)
+		dropped[team] = count[0]
+	_check(dropped[Game.TEAM_BLUE] == 2 and dropped[Game.TEAM_RED] == 0, "a wake drops its pieces, but none in the fog for an enemy to see (%s)" % [dropped])
+	var steam := VentFx.open(here, Color.GRAY, Color.WHITE, [[Vector3.ZERO, Vector3.UP, 0.5, 0.0]], 2.0)
+	var blow: Node = steam.get_child(0)
+	steam.age = 1.0
+	blow._process(0.0)
+	var again: float = blow.data[0].r
+	for i in 9:
+		steam.age = 1.0 + i
+		blow._process(0.0)
+	_check(again > 0.0 and blow.data.all(func(d: Color) -> bool: return d.a == 0.0), "a vent keeps blowing, then stops when its time is up")
+	for secs in [0.2, 0.5, 0.75, 1.5]:
+		var hiss := VentFx.open(here, Color.GRAY, Color.WHITE, [[Vector3.ZERO, Vector3.UP, 0.5, 0.1]], secs, 0.6, 5)
+		var over := 0.0
+		var puffs := 0
+		for d: Color in hiss.get_child(0).data:
+			if d.a > 0.0:
+				puffs += 1
+				over = maxf(over, d.r + d.g)
+		_check(puffs > 0 and over <= 0.1 + secs + 0.13, "a %.2f s hiss is over in time (%d puffs, last gone at %.2f s)" % [secs, puffs, over])
+
+	# What leads a dash hides with the unit, and leaves no sparks on the hidden part.
+	Game.vision = null
+	var runner := FakeRunner.new()
+	runner.visible = false
+	here.add_child(runner)
+	var bow := WakeFx.lead(runner, 1.0)
+	var sparks := CPUParticles3D.new()
+	bow.add_child(sparks)
+	_check(not bow.visible, "a hidden unit's dash shows nothing, not even for one frame")
+	bow._process(0.01)
+	var quiet := not sparks.emitting
+	runner.visible = true
+	bow._process(0.01)
+	_check(quiet and bow.visible and sparks.emitting, "its sparks start only once the unit is seen")
+	runner.visible = false
+	bow._process(0.01)
+	_check(not bow.visible and not sparks.emitting, "and stop when it goes out of sight again")
+
+	# A wall that was already up when a player joined is not welded together again.
+	var welds := {}
+	for wait in [0.4, 0.0]:
+		var wall := Construct.new()
+		wall.kind = "wall"
+		wall.visual_only = true
+		wall.delay = wait
+		wall.duration = 5.0
+		wall.a = Vector3(-2, 0, 0)
+		wall.b = Vector3(2, 0, 0)
+		var crew = FxKit.of("drydock").get_script().Crew.new()
+		crew.kit = FxKit.of("drydock")
+		crew.job = wall
+		here.add_child(wall)
+		wall.set_process(false)
+		wall.add_child(crew)
+		var had := here.get_child_count()
+		wall._time = 0.5
+		crew._process(0.01)
+		welds[wait] = here.get_child_count() - had
+	_check(welds[0.4] > 1 and welds[0.0] == 0, "a wall already standing is not built again for someone who joins (%s)" % [welds])
+
+	Game.vision = null
+	var from := Node3D.new()
+	var to := Node3D.new()
+	here.add_child(from)
+	here.add_child(to)
+	to.position.x = 3.0
+	var chain = FxKit.of("keel").get_script().Chain.new()
+	chain.from = from
+	chain.to = to
+	chain.link = BoxMesh.new()
+	here.add_child(chain)
+	chain._process(0.2)
+	var shown: bool = chain.visible
+	to.visible = false
+	chain._process(0.01)
+	_check(shown and not chain.visible, "Keel's chain hides when either end can't be seen")
+	to.visible = true
+	var cord := StrandFx.cord(from, to, 1.0, ["1060C0", "60C0FF", "FFFFFF"], ["403020", "C0A060", "FFFFFF"])
+	cord._process(0.5)
+	var tied: bool = cord.visible and is_equal_approx(cord.global_basis.y.length(), Vector3(3.0, -0.1, 0).length())
+	to.visible = false
+	cord._process(0.01)
+	_check(tied and not cord.visible, "a cord reaches from one unit to the other and hides when either can't be seen")
+	var counting := CountingKit.new()
+	var kept = FxKit.of("passive:ballast")
+	FxKit._kits["passive:ballast"] = counting
+	var passive := FxCatalog.recipe("passive:ballast")
+	var hidden := AbilityFx._struck({}, from, to, passive)
+	to.visible = true
+	var seen := AbilityFx._struck({}, from, to, passive)
+	_check(seen and not hidden and counting.drawn == 1, "a passive is drawn on its target only while the viewer sees it")
+	var caster := Unit.new()
+	var foe := Unit.new()
+	for unit in [caster, foe]:
+		unit.set_process(false)
+		here.add_child(unit)
+	foe.visible = false
+	var roots := get_tree().get_node_count_in_group("ability_fx")
+	AbilityFx.passive({"unit": caster, "tgt": foe, "st": "passive:ballast", "pe": "repel"})
+	# One root rides on the caster; nothing is drawn at or toward the target.
+	var drawn := get_tree().get_node_count_in_group("ability_fx") - roots
+	_check(drawn <= 1, "a passive draws nothing at a target the viewer can't see (%d roots)" % drawn)
+	FxKit._kits["passive:ballast"] = kept
+	here.remove_child(to)
+	chain._process(0.01)
+	cord._process(0.01)
+	_check(chain.is_queued_for_deletion() and cord.is_queued_for_deletion(), "a chain or cord goes when either end leaves the match")
+	_check(StrandFx.cord(from, to, 1.0, ["1060C0", "60C0FF", "FFFFFF"]) == null, "no cord is tied to someone who has left the match")
+	here.add_child(to)
+	var holder := Node3D.new()
+	cord = StrandFx.cord(from, to, 60.0, ["1060C0", "60C0FF", "FFFFFF"])
+	cord.held = holder.is_inside_tree
+	holder.free()
+	cord._process(0.01)
+	_check(cord.is_queued_for_deletion(), "a cord lets go when whatever held it is gone")
+	var before := here.get_child_count()
+	var double := FxCatalog.recipe("mirage:W")
+	var riding := Node3D.new()
+	from.add_child(riding)
+	FxKit.of("mirage").help(riding, double, 1.0, from, to)
+	_check(double.get("quiet", false) and riding.get_child_count() == 0 and here.get_child_count() == before + 1
+			and here.get_child(before).name != "Cord", "Mirage's Double draws one haze in the world and nothing on the real one")
+	# Her shield is told as "buffed", like every plain ally shield.
+	var orbit := FxCatalog.recipe("orrery:Q")
+	orbit["cue"] = "buffed"
+	var worn := from.get_child_count()
+	FxKit.of("orrery").help(riding, orbit, 1.0, from, from)
+	_check(from.get_child_count() == worn + 1, "Set Orbit's rings swing shut around the ally it shields")
+	var dying := Unit.new()
+	dying.set_process(false)
+	here.add_child(dying)
+	cord = StrandFx.cord(from, dying, 60.0, ["1060C0", "60C0FF", "FFFFFF"])
+	dying.alive = false
+	cord._process(0.01)
+	_check(cord.is_queued_for_deletion(), "a cord lets go of a unit that dies")
+	var fallen := Unit.new()
+	fallen.set_process(false)
+	here.add_child(fallen)
+	var gears := AbilityFx.attach_root(fallen, 60.0)
+	GearFx.tie(gears)
+	gears.get_child(0)._process(0.01)
+	var rode: bool = not gears.is_queued_for_deletion()
+	fallen.alive = false
+	gears.get_child(0)._process(0.01)
+	_check(rode and gears.is_queued_for_deletion(), "gears, plates and beacons leave a unit that goes down")
+	var far := [0.2]
+	var winch := GearFx.reel(here, 4, 5.0, Color.GRAY, ["403020", "C0A060", "FFFFFF"], 0.45, 1.0, func() -> float: return far[0])
+	var wound: bool = is_zero_approx(winch.reach)
+	far[0] = 7.0
+	winch._process(0.01)
+	_check(wound and is_equal_approx(winch.reach, 7.0), "a winch starts wound up and follows a reach that grew")
+	# Jump Drive draws each of its two ends only on ground the viewer sees.
+	for way in [["everything in fog", AllFog.new(), 0], ["the landing in sight", HalfFog.new(1.0), 1], ["the start in sight", HalfFog.new(-1.0), 1]]:
+		for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+			Game.vision = way[1]
+			var jumper := FakeJumper.new()
+			jumper.team = team
+			here.add_child(jumper)
+			var trail := JumpTrail.new()
+			trail.name = "JumpTrail"
+			jumper.add_child(trail)
+			trail._process(0.01)
+			jumper.position.x = 5.0
+			var was := here.get_child_count()
+			var at := Node3D.new()
+			FxKit.of("spell:jump_drive").acted({"x": 5.0, "z": 0.0}, jumper, at, FxCatalog.recipe("spell:jump_drive"))
+			at.free()
+			var ends := here.get_child_count() - was
+			var due: int = 2 if team == Game.TEAM_BLUE else way[2]
+			_check(ends == due, "Jump Drive with %s draws %d of its ends to %s" % [way[0], due, "its own team" if team == Game.TEAM_BLUE else "an enemy"])
+	Game.vision = AllStealth.new()
+	var sneak := FakeJumper.new()
+	sneak.team = Game.TEAM_RED
+	sneak.stealthed = true
+	here.add_child(sneak)
+	var given := here.get_child_count()
+	for id in ["jump_drive", "sprint_jets", "relay_transit"]:
+		var at := Node3D.new()
+		here.add_child(at)
+		given += 1
+		FxKit.of("spell:" + id).acted({"x": 5.0, "z": 0.0}, sneak, at, FxCatalog.recipe("spell:" + id))
+		_check(not at.visible and here.get_child_count() == given, "%s from a stealthed enemy draws nothing" % id)
+	var traveler := FakeJumper.new()
+	here.add_child(traveler)
+	var gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
+	gate._process(0.2)
+	var stood := _stands(gate)
+	traveler.team = Game.TEAM_RED
+	gate.with_champ = true
+	gate._process(0.01)
+	_check(not gate.visible, "a gate hides while its Voyager is out of sight")
+	var far_gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
+	traveler.free()
+	far_gate._process(0.1)
+	far_gate._process(1.0)
+	_check(not far_gate.is_queued_for_deletion() and far_gate._over < 0.0, "the far gate stands for the channel's time when its Voyager isn't known here")
+	gate._process(0.2)
+	gate._process(0.5)
+	_check(stood and gate.is_queued_for_deletion(), "a transit gate stands up, and goes when its Voyager does")
+	dying.alive = true
+	dying.shield = 50.0
+	var shell := OrbitFx.wear(dying, "Shell", 3.0, true)
+	shell._process(1.0)
+	var held := not shell.is_queued_for_deletion()
+	dying.shield = 0.0
+	shell._process(0.1)
+	var timed := OrbitFx.wear(dying, "Coat", 3.0)
+	timed._process(2.9)
+	held = held and not timed.is_queued_for_deletion()
+	timed._process(0.2)
+	_check(held and shell.is_queued_for_deletion() and timed.is_queued_for_deletion(), "worn pieces last as long as the shield or the buff does")
+	to.free()
+	Game.spectating = false
+	Game.spectate_team = -1
+	Game.vision = vision
+	Game.world = world
+	here.free()
+
+
+## Whether anything under `root` stands well above the floor.
+func _stands(root: Node3D) -> bool:
+	for n in root.find_children("*", "Node3D", true, false):
+		# The shared tools' pieces say how high they reach.
+		var tall = n.get("tall")
+		if tall != null and tall + n.global_position.y > 0.4:
+			return true
+		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
+			return true
+	return false
 
 
 func _test_headless_off() -> void:
@@ -226,7 +627,7 @@ func _test_champion(d: ChampionData) -> void:
 		var me := Vector3(-6, 0, 0)
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
-		_place(enemy, me + Vector3(4, 0, 0))
+		_place(enemy, me + Vector3(1.5 if a.kind == "lug_wrench" else 4.0, 0, 0))
 		enemy.hp = enemy.max_hp
 		ally.hp = ally.max_hp * 0.5
 		p.mana = p.max_mana
@@ -247,9 +648,24 @@ func _test_champion(d: ChampionData) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
+		var stow_minion: Minion = null
+		if a.kind in ["gut_hook", "jump_ship"]:
+			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+			_place(enemy, me + Vector3(1.6, 0, 0))
+			await get_tree().create_timer(0.3).timeout
+		if a.kind == "stow":
+			# Stow rides a lane minion: give her one to dive into.
+			stow_minion = Minion.new()
+			stow_minion.configure("melee", p.team)
+			stow_minion.acquire_range = 0.0
+			p.get_parent().add_child(stow_minion)
+			stow_minion.global_position = me + Vector3(-1.5, 0, 0)
+			stow_minion.set_process(false)
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm", "homing_beacon"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
+		if stow_minion != null:
+			aim = stow_minion.global_position
 		if a.kind == "drawbar":
 			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		var ok: bool = p.cast(k, aim)
@@ -259,6 +675,9 @@ func _test_champion(d: ChampionData) -> void:
 		if a.kind == "phase_change":
 			await _wait(a.delay + 0.1)
 		await _frames(3)
+		if stow_minion != null:
+			StowawayKit.leave(p, false)
+			stow_minion.queue_free()
 		var cast_ev := _event("cast", p)
 		_check(ok and cast_ev.get("st", "") == "%s:%s%s" % [id, k, str(a.brood_slot) if a.brood_slot > 0 else ""], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
 		if a.projectile_windup > 0.0:
@@ -348,11 +767,11 @@ func _test_monolith_rework() -> void:
 	_place(p, me)
 	_place(enemy, me + Vector3(12, 0, 0))
 	await _frames(2)
-	# The hook head.
+	# The hook head: the black hole and the stones caught round it.
 	var head := Node3D.new()
 	add_child(head)
 	AbilityFx._shape(head, FxCatalog.recipe("monolith:E", "hook"), 0.9)
-	_check(FxCatalog.recipe("monolith:E").shape == "singularity" and head.get_child_count() >= 3, "Gravity Hook flies as a singularity head (%d parts)" % head.get_child_count())
+	_check(FxCatalog.recipe("monolith:E").shape == "event" and head.get_child_count() >= 2, "Gravity Hook flies as a black hole (%d parts)" % head.get_child_count())
 	head.free()
 	# The pull and the lunge.
 	var before := _fx_count()
@@ -650,6 +1069,16 @@ func _test_statuses() -> void:
 			await _wait(0.3)
 		else:
 			await _frames(2)
+		if id in StatusFx.MARKS:
+			await _wait(0.1)
+			# Marks stand on the unit with their count (MarkFx).
+			var kind: String = {"nightmarked": "night", "flocked": "flock", "shredded": "shred"}[id]
+			var marks: MarkFx = fx.get_node_or_null("MarkFx")
+			_check(marks != null and marks.count_of(kind) > 0, "%s stands on the unit, one piece per stack" % id)
+			_set_status(who, id, false)
+			await _wait(0.1)
+			_check(marks != null and marks.count_of(kind) == 0, "%s goes when it ends" % id)
+			continue
 		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:
@@ -804,9 +1233,8 @@ func _set_status(u, id: String, on: bool) -> void:
 		"rhythm":
 			u.double_shot_time = t
 		"charged":
-			if "passive_stacks" in u:
-				u.passive_stacks = StatusFx.stack_cap(u) if on else 0
-				u.passive_stack_left = t
+			if u is Champion:
+				u.charged_until = Game.match_time + t if on else 0.0
 		"frosted":
 			if "coma_frost" in u:
 				u.coma_frost = 1.0 if on else 0.0
@@ -826,6 +1254,11 @@ func _set_status(u, id: String, on: bool) -> void:
 				if on and v != u and is_instance_valid(v) and v.alive:
 					u.taunt_by = v
 					break
+		"nightmarked":
+			u.remove_meta(StackMarks.META)
+			u.marks_time = t
+			if on:
+				u.set_meta(StackMarks.META, {1: {"n": 2, "until": Game.match_time + t, "src": Game.player}})
 		_:
 			# Statuses in the second snapshot word are a timer field each.
 			if StatusFx.FLAGS2.has(id) and StatusFx.FLAGS2[id][1] in u:

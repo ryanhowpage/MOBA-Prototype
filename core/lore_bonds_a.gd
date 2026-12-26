@@ -49,13 +49,14 @@ static func _beacon(c) -> Dictionary:
 	return b if not b.is_empty() and b.b == c and b.get("beacon_until", 0.0) > Game.match_time else {}
 
 
-static func beacon_bounce(c, point: Vector3, a: AbilityData):
+static func beacon_bounce(c, point: Vector3, a: AbilityData, preview := false):
 	var b := _beacon(c)
 	if b.is_empty():
 		return null
 	var reach: float = b.data.params.bounce_reach_to_beacon_m
 	if Game.flat_dist(point, b.beacon) <= a.radius and Game.flat_dist(c.global_position, b.beacon) <= reach:
-		_fire(b, c, b.a)
+		if not preview:
+			_fire(b, c, b.a)
 		return b.beacon
 	return null
 
@@ -161,6 +162,10 @@ func _on_cast(c, a: AbilityData) -> void:
 		var b := _bond("clock_and_calendar", c)
 		if not b.is_empty() and b.a == c and _near(c, b.b, b.data.params.range_m) and _fire(b, c, b.b):
 			Game.synergies.timed_stats(b.b, {"ability_haste": b.data.params.ability_haste}, b.data.params.duration_s)
+	elif a.kind == "red_alert":
+		var b := _bond("doors_shut", c)
+		if not b.is_empty() and b.a == c and _near(c, b.b, b.data.params.range_m) and _fire(b, c, b.b):
+			Game.synergies.refresh_ability(b.b, "Seal Off")
 	elif a.kind == "replay":
 		var b := _bond("broken_time", c)
 		if not b.is_empty() and b.a == c and _near(c, b.b, b.data.params.range_m) and _fire(b, c, b.b):
@@ -182,24 +187,43 @@ func _on_hit(c, target, a: AbilityData) -> void:
 		return
 	var b: Dictionary
 	var follower
+	var follow_ability: String
 	if a.display_name in ["Safety Tether", "Momentum Shot"] and target.is_champion:
 		b = _bond("trust_your_gut", c)
 		if b.is_empty() or c != b.a:
 			return
 		follower = b.b
+		follow_ability = "Comms Burst"
+	elif a.display_name == "Provoke" and target.is_champion:
+		b = _bond("stowed_in_the_hold", c)
+		if b.is_empty() or c != b.a:
+			return
+		follower = b.b
+		follow_ability = "Jump Ship"
 	elif a.display_name == "Swing In":
 		b = _bond("elders_favorite", c)
 		if b.is_empty() or c != b.b:
 			return
 		follower = b.a
+		follow_ability = "Plasma Bolt"
 	else:
 		return
+	arm_followup(b, c, follower, target, follow_ability)
+
+
+static func core_drill_stun(c, target) -> void:
+	var b := _bond("deep_bore", c)
+	if not b.is_empty() and c == b.a and target.is_champion and target.alive and target.team != c.team:
+		arm_followup(b, c, b.b, target, "Spanner Swing")
+
+
+static func arm_followup(b: Dictionary, c, follower, target, follow_ability: String) -> void:
 	if not _fire(b, c, follower, target):
 		return
 	var id: String = b.data.bond_id
 	b.follow_target = weakref(target)
 	Game.synergies.mark(target, id + ":" + str(follower.get_instance_id()), b.data.params.window_s)
-	Game.synergies.arm(follower, "Comms Burst" if id == "trust_your_gut" else "Plasma Bolt", id, b.data.params.window_s)
+	Game.synergies.arm(follower, follow_ability, id, b.data.params.window_s)
 
 
 ## Adjust only this victim's hit; a piercing shot can also strike unmarked units.
@@ -210,6 +234,8 @@ static func follow_hit(c, target, a: AbilityData) -> Dictionary:
 	match a.display_name:
 		"Comms Burst": id = "trust_your_gut"
 		"Plasma Bolt": id = "elders_favorite"
+		"Spanner Swing": id = "deep_bore"
+		"Jump Ship": id = "stowed_in_the_hold"
 		"Balance Cut": id = "even_light"
 		_: return {}
 	var b := _bond(id, c)
@@ -365,7 +391,7 @@ static func plate_bounce(photon, target, amount: float, reach: float, share: flo
 	var style := "passive:" + FxCatalog.champion_id(photon)
 	LightBeam.flash_between(photon, photon.global_position, plate, style)
 	LightBeam.flash_between(photon, plate, next.global_position, style)
-	next.take_damage(amount * share * (1.0 + b.data.params.bonus_damage_pct / 100.0), photon, photon.attack_damage_type)
+	next.take_damage_as("bond", amount * share * (1.0 + b.data.params.bonus_damage_pct / 100.0), photon, photon.attack_damage_type)
 	return true
 
 

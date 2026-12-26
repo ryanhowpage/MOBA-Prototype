@@ -11,8 +11,8 @@ extends RefCounted
 ## Presentation: the target's `marks_time` (seconds left on any marks) is
 ## its StatusFx.FLAGS2 status, so online puppets show it from the snapshot.
 ## Every change also emits a "passive" effect with pe "marks" and the new
-## count in "n"; StatusFx draws one pip per mark from shown_count(), which a
-## puppet learns from that event (note_shown).
+## count in "n", which a puppet keeps (note_shown, read with shown_count()).
+## MarkFx draws the marks on the unit.
 
 const META := "stack_marks"
 ## Puppets: the count and when it runs out, from the last "marks" event.

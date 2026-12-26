@@ -26,6 +26,11 @@ var _core_mat: StandardMaterial3D
 var _plates: Array[Node3D] = []
 var _rocks: Array[Node3D] = []
 var _stacks_shown := 0.0
+## Hanging pieces of the sculpted body: a boot swinging by its laces from the
+## hopper, a tow chain on his right hip and Kestrel scrap tags on his left.
+var _boot: Node3D
+var _chain: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -88,12 +93,16 @@ func _build() -> void:
 		var sz := 0.07 + (i % 4) * 0.03
 		var rk := part(box(sz, sz * 0.8, sz * 1.2), rock if i % 3 != 0 else mat_tint, Vector3(sin(a) * r, (i % 2) * 0.05 - 0.02, cos(a) * r), Vector3(i * 31, i * 47, 0), Vector3.ONE, _disk)
 		_rocks.append(rk)
+	# Hanging pieces, after every older part and pivot.
+	_boot = pivot(Vector3(0.235, 0.65, -0.545), torso)
+	_chain = pivot(Vector3(-0.325, 0.02, 0.1), hips)
+	_tags = pivot(Vector3(0.325, 0.02, 0.08), hips)
 
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
 	var p := cast_pulse
-	var spin := 0.9
+	var spin := 0.0
 	var g := 1.0
 	# Debris shield pieces (Accrete stacks on the champion) thicken the disk.
 	var c = get_parent()
@@ -105,8 +114,18 @@ func _pose(delta: float) -> void:
 	arm_l.rotation.z += 0.12
 	arm_r.rotation.z -= 0.12
 	# Basic attack: a big overhead scoop swing with the right arm.
-	arm_r.rotation.x -= windup_blend * 1.9 - attack_kick * 0.6
-	torso.rotation.y -= windup_blend * 0.25 - attack_kick * 0.35
+	if time > 0.0 and not dying:
+		var hit := ease01(attack_kick * 1.6)
+		var draw := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+		var follow := sin(PI * attack_kick)
+		_arm(arm_r, Vector3(-2.52, 0, -0.73), draw)
+		_arm(arm_r, Vector3(-1.52 + 0.75 * follow, 0, 0.22 + 0.24 * follow), hit)
+		_arm(arm_l, Vector3(0.46, 0, 0.9), hit)
+		torso.rotation.y += 0.49 * hit - 0.44 * draw
+		torso.rotation.x += 0.27 * hit - 0.13 * draw
+		head.rotation.y -= 0.32 * hit - 0.27 * draw
+		hips.position.z += 0.13 * hit - 0.08 * draw
+		_hanging_gear()
 	for pl in _plates:
 		pl.scale = Vector3.ONE
 	_tilt.position = Vector3(0, 1.2, 0)
@@ -116,35 +135,38 @@ func _pose(delta: float) -> void:
 	match cast_key if p > 0.0 else "":
 		"Q":
 			# Gather: scoops reach out wide, then rake in to the core.
-			var reach := ease01(t / 0.06)
-			var rake := ease01((t - 0.06) / 0.12)
-			var z := lerpf(1.0, -0.38, rake)
+			var reach := ease01(t / 0.09)
+			var rake := ease01((t - 0.09) / 0.11)
+			var z := lerpf(1.28, -0.39, rake)
 			_arm(arm_l, Vector3(lerpf(-1.35, -1.15, rake), 0.0, z), reach * w)
 			_arm(arm_r, Vector3(lerpf(-1.35, -1.15, rake), 0.0, -z), reach * w)
-			torso.rotation.x -= 0.2 * rake * w
+			torso.rotation.x += (0.18 * reach - 0.49 * rake + 0.14 * sin(PI * t)) * w
 			hips.position.z -= 0.05 * rake * w
 			leg_l.rotation.x -= 0.2 * rake * w
 			leg_r.rotation.x += 0.15 * rake * w
 			g = 1.0 + (0.2 * reach * (1.0 - rake) - 0.18 * rake) * w
-			spin = 0.9 + 7.0 * w
+			spin = TAU * ease01(t)
 		"W":
 			# Dense: a squat, fists ground together, plates flaring.
-			var set := ease01(t / 0.1)
+			var set := ease01(t / 0.16)
+			var grind := sin(TAU * t) * set * w
+			torso.rotation.y += 0.25 * grind
+			_tilt.rotation.z += 0.24 * grind
 			hips.position.y -= 0.05 * set * w
 			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - set * w), 0, 0.32 * set * w)
 			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - set * w), 0, -0.32 * set * w)
 			torso.rotation.x += 0.28 * set * w
 			head.rotation.x += 0.3 * set * w
-			_arm(arm_l, Vector3(-1.15, 0.0, -0.62), set * w)
-			_arm(arm_r, Vector3(-1.15, 0.0, 0.62), set * w)
+			_arm(arm_l, Vector3(-1.15 + 0.17 * grind, 0.0, -0.46), set * w)
+			_arm(arm_r, Vector3(-1.15 - 0.17 * grind, 0.0, 0.46), set * w)
 			for pl in _plates:
 				pl.scale = Vector3.ONE * (1.0 + 0.4 * set * w)
 			g = 1.0 - 0.15 * set * w
 		"E":
 			# Roll: tucked into a ball while the disk wheels upright ahead.
-			var tuck := ease01(t / 0.08)
+			var tuck := ease01(t / 0.18)
 			hips.position.y -= 0.2 * tuck * w
-			torso.rotation.x += 0.75 * tuck * w
+			torso.rotation.x += (0.75 + 0.16 * sin(TAU * t)) * tuck * w
 			head.rotation.x += 0.4 * tuck * w
 			_arm(arm_l, Vector3(-1.3, 0.0, -0.35), tuck * w)
 			_arm(arm_r, Vector3(-1.3, 0.0, 0.35), tuck * w)
@@ -152,35 +174,60 @@ func _pose(delta: float) -> void:
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.35, tuck * w)
 			_tilt.rotation = _tilt.rotation.lerp(Vector3(0.0, 0.0, PI * 0.5), tuck * w)
 			_tilt.position = Vector3(0, lerpf(1.2, 1.1, tuck * w), 0.18 * tuck * w)
-			spin = 0.9 + 16.0 * w
+			spin = TAU * t
 			g = 1.0 - 0.1 * tuck * w
 		"R":
 			# Core Collapse: arms up and wide, crushed down; the disk blasts out.
 			var up := ease01(t / 0.08)
-			var down := ease01((t - 0.08) / 0.09)
-			var x := lerpf(-2.7, -1.0, down) * up
-			var z := lerpf(1.0, -0.5, down) * up
-			_arm(arm_l, Vector3(x, 0.0, z), w)
-			_arm(arm_r, Vector3(x, 0.0, -z), w)
+			var down := ease01((t - 0.08) / 0.12)
+			var shock := sin(PI * clampf((t - 0.2) / 0.54, 0.0, 1.0))
+			var x := lerpf(-2.7, -1.0 - 0.27 * shock, down)
+			var z := lerpf(1.0, -0.42 + 0.33 * shock, down)
+			_arm(arm_l, Vector3(x, 0.0, z), up * w)
+			_arm(arm_r, Vector3(x, 0.0, -z), up * w)
 			torso.rotation.x += (-0.25 * up * (1.0 - down) + 0.4 * down) * w
 			head.rotation.x += (-0.3 * up * (1.0 - down) + 0.25 * down) * w
 			hips.position.y -= 0.14 * down * w
 			leg_l.rotation.x -= 0.25 * down * w
 			leg_r.rotation.x += 0.2 * down * w
-			g = 1.0 + (-0.3 * up * (1.0 - down) + 0.75 * down) * w
-			spin = 0.9 + 11.0 * w
+			g = 1.0 + (-0.3 * up * (1.0 - down) + (0.63 + 0.16 * shock) * down) * w
+			spin = TAU * 2.0 * ease01(t)
+			_tilt.rotation.z += 0.35 * shock * w
 			_tilt.position.y = 1.2 + 0.25 * up * w
 			_core_mat.emission_energy_multiplier += 3.0 * down * w
 	# Rocking heel to toe, he lets the rubble disk see-saw on its tilt.
 	var f := flourish()
 	if f > 0.0:
 		_tilt.rotation.x += 0.14 * sin(TAU * 2.0 * flourish_t()) * f
-	_disk.rotation.y += delta * spin
+	_disk.rotation.y = time * 0.9 + spin
+	if time > 0.0:
+		_tilt.rotation.z += 0.1 * cos(gait_phase - 0.6) * stride_scale
+		_tilt.rotation.x += 0.22 * attack_kick - 0.12 * windup_blend
+		arm_l.rotation.z += 0.29 * f
+		arm_r.rotation.z -= 0.29 * f
 	_disk.scale = Vector3(g, thick, g)
 	for i in _rocks.size():
-		_rocks[i].position.y = ((i % 2) * 0.05 - 0.02) + sin(time * 2.0 + i) * 0.03 * thick
+		var y := ((i % 2) * 0.05 - 0.02) + sin(time * 2.0 + i) * 0.03 * thick
+		_rocks[i].position.y = y
+		if time > 0.0:
+			var angle := TAU * i / 12.0
+			var radius := 0.8 + (i % 3) * 0.07
+			_rocks[i].position = Vector3(sin(angle) * radius, y, cos(angle) * radius)
+			_rocks[i].rotation = Vector3(deg_to_rad(i * 31) + time * 0.68, deg_to_rad(i * 47), sin(time + i) * 0.38)
 	if cast_pulse > 0.0:
 		_feet_on_floor()
+
+
+## The boot swings on long laces, the shorter hip fittings settle sooner.
+func _hanging_gear() -> void:
+	var walk := minf(stride_scale, 1.0)
+	var sway := sin(TAU * (1.0 - attack_kick)) * attack_kick
+	sway += sin(TAU * cast_t()) * cast_pulse
+	var rock := flourish() * sin(TAU * flourish_t())
+	_boot.rotation = Vector3(0.54 * sin(gait_phase - 1.1) * walk + 0.78 * sway + 0.35 * rock,
+			0.28 * sway, 0.32 * cos(gait_phase - 1.1) * walk)
+	_chain.rotation = Vector3(0.41 * sin(gait_phase - 0.78) * walk - 0.51 * sway, 0, -0.22 * rock)
+	_tags.rotation = Vector3(-0.27 * sin(gait_phase - 0.45) * walk + 0.35 * sway, 0, 0.21 * sway)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
@@ -218,14 +265,29 @@ func _sole_low(leg: Node3D) -> float:
 
 
 func _death_extra(d: float) -> void:
+	var sink := ease01(d / 0.7)
+	var jolt := sin(TAU * d) * (1.0 - d)
+	_boot.rotation = Vector3(-0.8 * sink + 0.46 * jolt, 0, 0.26 * jolt)
+	_chain.rotation = Vector3(-0.31 * sink, 0, -0.38 * jolt)
+	_tags.rotation = Vector3(-0.24 * sink, 0, 0.28 * jolt)
 	# The disk drops to the floor and its debris scatters outward.
 	# The body as it falls (its tip and sink, without where it stands).
 	var body := Transform3D(basis, Vector3(0.0, position.y, 0.0))
 	var fall := ease01(d / 0.45)
 	var start := body * Transform3D(Basis.from_euler(Vector3(0.22, 0, 0.12)), Vector3(0, 1.2, 0))
-	var rest := Transform3D(Basis.from_euler(Vector3(0.05, 0, 0.03)), Vector3(0, 0.08, 0))
+	var rest := Transform3D(Basis.from_euler(Vector3.ZERO), Vector3(0, 0.08, 0))
 	_tilt.transform = body.affine_inverse() * start.interpolate_with(rest, fall)
-	var scatter := 1.0 + 0.6 * ease01((d - 0.3) / 0.5)
-	_disk.scale = Vector3(scatter, 0.6, scatter)
+	# Stall the ring and let the wreckage roll independently beyond its rim.
+	_disk.rotation.y = lerp_angle((time - d * DEATH_TIME) * 0.9, 0.0, fall)
+	_disk.scale = Vector3.ONE
 	for i in _rocks.size():
-		_rocks[i].position.y = 0.0
+		var flight := clampf((d - 0.28 - 0.035 * (i % 4)) / 0.46, 0.0, 1.0)
+		var scatter := 1.0 - (1.0 - flight) * (1.0 - flight)
+		var a := TAU * i / 12.0 + 0.14 * sin(i * 3.7) * scatter
+		var r := 0.8 + (i % 3) * 0.07 + (0.41 + 0.13 * (i % 4)) * scatter
+		var bounce := absf(sin(TAU * flight)) * (1.0 - flight)
+		_rocks[i].position = Vector3(sin(a) * r, 0.32 * bounce, cos(a) * r)
+		var initial := (time - d * DEATH_TIME) * 0.68
+		var tumble := lerp_angle(initial, 3.2, scatter)
+		_rocks[i].rotation = Vector3(deg_to_rad(i * 31) + tumble, deg_to_rad(i * 47),
+				lerpf(sin(time + i) * 0.38, 1.0, scatter))

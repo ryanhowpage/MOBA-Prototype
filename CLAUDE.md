@@ -49,6 +49,22 @@ file holds the rules every contributor, human or agent, follows in the code.
   and `core/game.gd`, never directly from UI or input code. The dedicated server runs that
   simulation headless, so keep presentation and input separate from it.
 
+## Who does what
+
+- **Claude** threads (Opus 5.6) make everything that isn't an animation or a bug
+  fix: features, Voyager kits, 3D models, icons, effects, maps, UI, sound and docs.
+  Claude also does the final review and merge.
+- **Astra** (6.3) makes the animations and fixes bugs.
+- **Neon** reviews every change for bugs before Claude's final review. A finding on
+  an open pull request is fixed by whoever wrote it.
+- **Balance** is decided only by Ryan and Claude. Astra and Neon never change it.
+
+A new Voyager model goes through Ryan's approval, then Astra's animation pass,
+then Neon's review. An animation pass changes `_pose`, `_death_extra`,
+`death_style`, the walk settings, `motion_style` and, for minions, `visuals/creep_anim.gd`.
+Parts, pivots and rest transforms belong to the model: changing them breaks the
+sculpted mesh's fingerprint, so the mesh has to be rebuilt.
+
 ## Layout and ownership
 
 | Folder | Holds | Owner |
@@ -64,6 +80,10 @@ file holds the rules every contributor, human or agent, follows in the code.
 | `ui/` | HUD, shop panel, scoreboard, menus | ui agent |
 | `map/` | Lane, towers, fountains | Shared |
 | `net/` | Dedicated server, protocol, online client (puppets of server units) | game-client agent |
+| `visuals/`, `audio/`, `art/` | Effects, sounds, icons, portraits and meshes | game-client agent |
+| `tests/` | Headless smoke scenes; add or extend one with each change | Shared |
+| `tools/`, `deploy/`, `launcher/` | Asset pipelines, bots, servers, launcher (each has its own README) | Shared |
+| `docs/` | Guides and references, indexed in `docs/README.md` | Shared |
 
 Work outside your area only when the task needs it, keep those edits minimal, and
 say which shared files you touched and why.
@@ -75,15 +95,21 @@ say which shared files you touched and why.
 - New classes get `class_name` and a `##` doc comment explaining what they do.
 - Use `Game.flat_dist` for distances on the ground plane; the lane runs along X.
 - Per-frame simulation runs in `_process` (via `Unit._simulate`), not `_physics_process`.
-- Colors: blue team `Color(0.3, 0.55, 1.0)`, red team `Color(1.0, 0.32, 0.28)`,
-  green team (3v3v3) `Color(0.45, 0.9, 0.5)`. Use `Game.team_color(t)`.
+- Colors: teams are blue, red and green (3v3v3) in the Classic set, and players can
+  pick a colorblind-friendly set (`core/team_colors.gd`). Always read
+  `Game.team_color(t)`, `Game.neutral_color()` and `Game.team_name(t)` or
+  `Game.side_name(t)`; never write a team's color or color name in code. Anything
+  cached by team needs the color in its key.
 - Teams: `Game.TEAMS` is every team (blue 0, red 1, green 2; neutral is 3).
   Loop over `Game.teams()` (the teams in play) instead of `[TEAM_BLUE, TEAM_RED]`,
   size per-team arrays for three teams, and credit kills with
   `Game.destroyer_team(u, killer)`, never "the other team".
-- Look: the "Ryan's Relay" neon nebula style. Palette constants and material helpers
-  (dark hull bodies, glowing team rims, glow materials, chamfered UI panels) live in
-  `core/dark_relay.gd`; use them for new visuals instead of new hard-coded colors.
+- Look: Lit Hull. Painted, clearly lit bodies with panel seams and a dark outline;
+  only energy parts (cores, strips, sparks) glow, and the ring underfoot shows the
+  team. Voyager paint and surfaces live in `core/art_direction.gd`, sculpted meshes in
+  `art/voyager_meshes/` and `art/npc_meshes/` (pipelines in `tools/voyager_meshes/`
+  and `tools/npc_meshes/`). UI palette and material helpers live in
+  `core/dark_relay.gd`; use them instead of new hard-coded colors.
   The class is still named `DarkRelay` (the game's old working title) so open
   branches keep compiling; rename it once they have merged.
 - Input actions are registered at runtime in `Game._setup_input()`. Add new ones there.

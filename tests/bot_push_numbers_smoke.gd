@@ -42,6 +42,24 @@ func _run() -> void:
 	_check(plan.push_need(tune) == tune.push_numbers_small, "a picked 3v3 needs push_numbers_small")
 	Game.picked_team_size = 5
 	_check(plan.push_need(tune) == tune.push_numbers, "a picked 5v5 needs push_numbers")
+	var member = fakes[0]
+	plan.squad = [member]
+	plan.objective = "push"
+	plan.pos = Vector3.RIGHT * 10.0
+	plan.give_up()
+	_check(not plan.has(member), "Back off from the lost push")
+	plan.objective = "defend_structure"
+	plan._reset_call()
+	_check(plan.has(member), "Answer an immediate defense call")
+	plan.objective = "push"
+	plan.pos = Vector3.LEFT * 10.0
+	_check(plan.has(member), "Another lane can still push")
+	plan.pos = Vector3.RIGHT * 10.0 + Vector3.BACK * 8.9
+	_check(not plan.has(member), "A structure next door is the same lost fight")
+	plan.pos = Vector3.RIGHT * 10.0
+	_check(not plan.has(member), "Returning to the same push respects the remaining backoff")
+	Game.match_time = plan.backoff_until
+	_check(plan.has(member), "The same push reopens when the wait expires")
 	for c in fakes:
 		Game.units.erase(c)
 		c.queue_free()
