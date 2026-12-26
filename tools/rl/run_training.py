@@ -134,7 +134,7 @@ class Runner:
                                   "--save-every", 500_000, "--seed", a.seed, "--parent-port", a.port + 19,
                                   "--critic-warmup", max(0, a.critic_warmup - done),
                                   "--gamma", a.gamma, "--gae-lambda", a.gae_lambda,
-                                  "--lr", a.lr, "--rollout", a.rollout, "--batch", a.batch)
+                                  "--lr", a.lr, "--rollout", a.rollout, "--batch", a.batch, "--net", *a.net)
             command += ["--lr-end", a.lr_end] if a.lr_end is not None else []
             command += ["--reward", a.reward.resolve()] if a.reward else []
             command += ["--focus", *a.focus] if a.focus else []
@@ -287,6 +287,7 @@ def main():
     parser.add_argument("--lr-end", type=float)
     parser.add_argument("--rollout", type=int, default=500)
     parser.add_argument("--batch", type=int, default=250)
+    parser.add_argument("--net", type=int, nargs=2, default=(64, 32), metavar="UNITS")
     parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--start-seeds", type=int, default=3, help="0 skips the starting policy")
