@@ -37,8 +37,8 @@ const RIM := Color(0.62, 0.66, 0.78)
 ## How far the model turns from facing the camera (degrees).
 const YAW := 24.0
 const SPLASH_YAW := 16.0
-## Voyagers whose weapon would cover them at SPLASH_YAW.
-const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0}
+## Voyagers and skins whose weapon would cover them at SPLASH_YAW.
+const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "equinox_day_and_night": 0.0}
 
 var _vp: SubViewport
 var _cam: Camera3D
@@ -169,7 +169,7 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 		print("skip ", d.display_name, " (no model)")
 		return false
 	_vp.add_child(m)
-	m.rotation_degrees.y = float(SPLASH_YAWS.get(id, SPLASH_YAW)) if splash else YAW
+	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else YAW
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
 	_settle(m, splash)

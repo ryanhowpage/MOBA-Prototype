@@ -51,19 +51,11 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_silk(on, 1.5 * sc, 1.2 * sc, 0.6, 3, 0.5, {"swell": Vector2(1.2, 0.4), "spin": 7.0})
 			_moons(on, 0.9 * sc, 1.5 * sc, 0.34 * sc, 0.6, 8.0)
 		"roche:R":
-			_moonrise(on, sc, 2.0, 1.1)
+			# The moon itself comes up over the field (fill).
 			_moons(on, 1.4 * sc, 1.2 * sc, 0.5 * sc, 1.1, 5.0)
-			_silk(on, 1.0 * sc, 2.6 * sc, 0.9, 3)
+			_silk(on, 1.0 * sc, 2.4 * sc, 0.8, 2)
 		_:
 			_moons(on, 0.85 * sc, 1.7 * sc, 0.28 * sc, 0.6, 6.0)
-
-
-## The full moon comes up behind her.
-func _moonrise(on: Node3D, sc: float, size: float, life: float) -> void:
-	var at := Vector3(0, 2.7, -1.0) * sc
-	Heaven.play(on, Heaven.moon(), 1, life, 6.0 * sc, func(_i: int, t: float) -> Transform3D:
-		return Transform3D(Basis(Vector3.UP, t * 0.5) * Basis.from_scale(Vector3.ONE * size * sc * PropFx.pop(t, life, 0.25, 0.25)), at - Vector3(0, 1.4 * sc * pow(1.0 - minf(t * 3.0, 1.0), 2.0), 0)), {"rough": 0.8})
-	StrandFx.up(on, StrandFx.hoop(), SILVER, [[StrandFx.facing(at, size * sc * 0.62) * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO), 0.1, 0.2]], life - 0.1, {"taper": 0.0, "swell": Vector2(0.7, 1.0)})
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:

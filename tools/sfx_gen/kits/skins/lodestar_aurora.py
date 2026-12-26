@@ -66,7 +66,7 @@ def sky(r):
     low = choir(r, 2.2, LOW, [(0, 0), (0.12, 1), (1.3, 0.8), (2.2, 0)], "oo", "ah")
     mid = choir(r, 1.8, MID, [(0, 0), (0.2, 1), (1.0, 0.8), (1.8, 0)], "oo", "ah")
     top = choir(r, 1.4, TOP, [(0, 0), (0.25, 1), (0.8, 0.7), (1.4, 0)], "oo", "ah")
-    return cut(room(r, mix(thump(0.45, 110, 44, 0.13), snow(r, 1.6) * 0.8, whoosh(r, 0.7, 200, 1700, 0.6, 1.1, 0.5) * 0.7, low * 1.1, at(mid, 0.25), at(top, 0.6) * 0.8, at(ice(r, 1975.5, 1.0), 0.55) * 0.7, at(drift(r, 1.6), 0.4) * 0.5), "hangar", 0.26, longest=3), 2.25, 0.6)
+    return cut(room(r, mix(thump(0.45, 110, 44, 0.13), snow(r, 1.6) * 0.8, whoosh(r, 0.7, 200, 1700, 0.6, 1.1, 0.5) * 0.7, low * 1.1, at(mid, 0.25), at(top, 0.6) * 0.8, at(ice(r, 1975.5, 1.0), 0.55) * 0.7, at(drift(r, 1.6), 0.4) * 0.5), "hangar", 0.26, longest=3), 2.05, 0.6)
 
 
 @sound(ID + "r_stun", "land")
