@@ -19,7 +19,7 @@ def dustfall(r, d, amp=None):
     return shimmer(r, d, [2489.0, 3136.0, 3729.3], amp or [(0, 0.8), (d, 0.2)], 26) * 0.35
 
 
-@each("attack", (0.34, 0.38, 0.42), "attack", (3, 1, 2))
+@each("attack", (0.34, 0.38, 0.42), "attack", (3, 1, 1))
 def attack(r, form):
     note = float(r.choice(WISH[:3]))
     kick = at(hoof(r, 1.0, 0.5), 0.02) * 1.2 if form == 3 else thud(0.12, 210, 110, 0.03) * 0.5
@@ -53,7 +53,7 @@ def tail(r, form):
     return room(r, mix(whoosh(r, 0.4, 300, 2400, 0.45, 1.3, 0.6) * 1.2, at(ring(r, form, WISH[::-1], 0.04, 0.4), 0.1), at(dustfall(r, 0.4), 0.15), kick), "deck")
 
 
-@each("r", (1.6, 1.8), "ult", 1, (2, 3))
+@each("r", (1.6, 1.7), "ult", 1, (2, 3))
 def long_burn(r, form):
     # The wish goes up the scale and off across the sky.
     d = 1.6
@@ -76,13 +76,13 @@ def ready(r, form):
     return room(r, mix(ring(r, 1, WISH, 0.09, 0.5), dustfall(r, 0.6) * 0.6), "deck")
 
 
-@each("fall", (1.5, 1.65), "land", 1, (1, 3))
+@each("fall", (1.8, 1.85), "land", 1, (1, 3))
 def fall(r, form):
-    # The tune winds down, he folds up like paper and flutters to the floor at 1.1 s.
-    slow_down = ring(r, form, (932.3, 784.0, 622.3, 466.2), [0.0, 0.2, 0.46, 0.85], 0.7)
-    fold = scatter(r, 0.8, 16, lambda q: bp(white(q, 0.07), 1200, 6000) * bell(0.07, 0.35, 1.8) * 1.4, [(0, 0.9), (0.8, 0.5)]) * 0.7
+    # He folds up like paper by 0.72 s. The tune winds down as the star flutters, and it lies flat at 1.57.
+    slow_down = ring(r, form, (932.3, 784.0, 622.3, 466.2), [0.63, 0.84, 1.12, 1.5], 0.6)
+    fold = scatter(r, 0.8, 16, lambda q: bp(white(q, 0.07), 1200, 6000) * bell(0.07, 0.35, 1.8) * 1.4, [(0, 0.5), (0.3, 1), (0.8, 0.4)]) * 0.9
     trot = gallop(r, 0.6, 0.45, [(0, 0.7), (0.6, 0.0)]) * 0.8 if form == 3 else np.zeros(1)
-    return room(r, mix(slow_down, at(fold, 0.2), trot, at(mix(thud(0.25, 170, 85, 0.05) * 0.8, bp(white(r, 0.12), 800, 5000) * bell(0.12, 0.2, 1.5)), 1.1)), "deck")
+    return room(r, mix(slow_down, at(fold, 0.05), at(whoosh(r, 0.5, 700, 2200, 0.4), 0.7) * 0.25, at(whoosh(r, 0.45, 700, 2000, 0.4), 1.08) * 0.2, trot, at(mix(thud(0.25, 170, 85, 0.05) * 0.8, bp(white(r, 0.12), 800, 5000) * bell(0.12, 0.2, 1.5)), 1.55)), "deck")
 
 
 @each("death", 0.7, "land", 1, (1,))

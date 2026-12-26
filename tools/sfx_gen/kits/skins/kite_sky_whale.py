@@ -65,13 +65,14 @@ def flight(r, form):
     return room(r, mix(wind, all_up, at(call, 0.06), at(burst(r, 0.7, 110, 40, 0.2), 0.22) * 0.7, cloth(r, 0.3, 1.2) * 1.2), "hangar", 0.17)
 
 
-@each("fall", (1.65, 1.85), "land", 1, (1, 3))
+@each("fall", (1.75, 1.95), "land", 1, (1, 3))
 def fall(r, form):
-    # The strings let go at once, she is down at 0.95 s and the paper keeps falling.
+    # The strings let go at once, her legs give way by 0.69 s, she is on her
+    # back at 1.10, and the paper kite glides down until 1.58.
     snap = mix(string(r, 523, 0.3), at(string(r, 415, 0.3), 0.05), smack(r, 0.03, 900, 6000, 0.005) * 0.7)
-    drop = paper(r, 1.5, glide(1.5, 30, 9), [(0, 0.7), (0.9, 0.5), (1.5, 0)]) * 0.7
-    wait = at(whale(r, 1.1, 150, 1.35), 0.55) * 1.0 if form == 3 else np.zeros(1)
-    return room(r, mix(snap, drop, at(mix(thud(0.4, 125, 55, 0.1), cloth(r, 0.3, 0.9) * 1.2), 0.95) * 1.2, wait), "deck")
+    drop = paper(r, 1.5, glide(1.5, 30, 9), [(0, 0.2), (0.2, 0.7), (1.3, 0.5), (1.5, 0.2)]) * 0.7
+    wait = at(whale(r, 1.1, 150, 1.35), 0.7) * 1.0 if form == 3 else np.zeros(1)
+    return room(r, mix(snap, at(drop, 0.08), at(mix(thud(0.2, 170, 80, 0.045), cloth(r, 0.2, 0.7)), 0.67) * 0.7, at(mix(thud(0.4, 125, 55, 0.1), cloth(r, 0.3, 0.9) * 1.2), 1.08) * 1.2, at(smack(r, 0.05, 900, 4500, 0.012), 1.58) * 0.4, wait), "deck")
 
 
 @each("death", 0.7, "land", 1, (1,))

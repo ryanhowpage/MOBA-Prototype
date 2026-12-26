@@ -300,20 +300,26 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Heroes.form(rec)
-	_dig(root, 8, 0.7 * sc, 0.55 * sc, 1.0, 0.4, 0.8)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.2, func() -> void:
+	# Front legs at 0.37 s, back legs at 0.69.
+	MomentKit.later(root, 0.34, func() -> void:
+		SkinKit.painting = null
+		_dig(root, 5, 0.7 * sc, 0.42 * sc, 0.8, 0.35, 0.7))
+	MomentKit.later(root, 0.66, func() -> void:
+		SkinKit.painting = null
+		_dig(root, 8, 0.7 * sc, 0.55 * sc, 1.0, 0.4, 0.8))
+	MomentKit.later(root, 1.5, func() -> void:
 		SkinKit.painting = null
 		var size := (1.5 + 0.2 * f) * sc
 		var tilt := Basis(Vector3.RIGHT, -0.6)
 		# From the nose back to the tail (HOUND's first star).
-		PropFx.play(root, _star(f), HOUND.size(), 1.75, 3.0 * sc, func(i: int, t: float) -> Transform3D:
-			var ends := 1.7 if i == 0 else 0.55 + 0.11 * (HOUND.size() - i)
-			var s := PropFx.pop(t - 0.015 * i, ends, 0.12, 0.12) * 0.2 * size * (1.5 if i == 0 and t > 1.3 else 1.0)
+		PropFx.play(root, _star(f), HOUND.size(), 1.15, 3.0 * sc, func(i: int, t: float) -> Transform3D:
+			var ends := 1.1 if i == 0 else 0.35 + 0.065 * (HOUND.size() - i)
+			var s := PropFx.pop(t - 0.015 * i, ends, 0.12, 0.12) * 0.2 * size * (1.5 if i == 0 and t > 0.9 else 1.0)
 			return Transform3D(tilt * Basis.from_scale(Vector3.ONE * s), tilt * Vector3(HOUND[i].x, HOUND[i].y * 0.75 + 0.1, 0) * size) if s > 0.0 else PropFx.GONE, Heroes.LIT)
 		for i in JOINS.size():
 			var a: Vector2 = HOUND[JOINS[i][0]]
 			var b: Vector2 = HOUND[JOINS[i][1]]
-			StrandFx.up(root, StrandFx.line(), LINES[f], [PilotFx.span(tilt * Vector3(a.x, a.y * 0.75 + 0.1, 0) * size, tilt * Vector3(b.x, b.y * 0.75 + 0.1, 0) * size, 0.05, 0.05 * size)], 0.5 + 0.10 * (JOINS.size() - i), {"taper": 0.0, "strength": 0.7}))
+			StrandFx.up(root, StrandFx.line(), LINES[f], [PilotFx.span(tilt * Vector3(a.x, a.y * 0.75 + 0.1, 0) * size, tilt * Vector3(b.x, b.y * 0.75 + 0.1, 0) * size, 0.05, 0.05 * size)], 0.3 + 0.065 * (JOINS.size() - i), {"taper": 0.0, "strength": 0.7}))
 	return true
 
 

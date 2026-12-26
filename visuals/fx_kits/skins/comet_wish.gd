@@ -217,17 +217,17 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## A paper star lies on the deck. When he is gone the glitter falls after him,
-## and one star goes back up.
+## The model folds him into its own paper star, which flutters down and lies
+## flat at 1.57 s. Glitter falls with it, and then one star goes back up.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Heroes.form(rec)
-	Heroes.glitter(root, HOOF[f], 20 + 6 * f, Vector3(0, 1.7, 0) * sc, 0.8 * sc, -1.7 * sc, 0.10, 1.3)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	Heroes.glitter(root, HOOF[f], 20 + 6 * f, Vector3(0, 1.7, 0) * sc, 0.8 * sc, -1.6 * sc, 0.10, 1.1, 0.5)
+	MomentKit.later(root, 1.6, func() -> void:
 		SkinKit.painting = null
-		_stars(root, f, 8, Vector3(0, 0.15, 0), 1.0 * sc, 0.5 * sc, 0.26 * sc, 1.2)
+		_stars(root, f, 8, Vector3(0, 0.15, 0), 1.0 * sc, 0.5 * sc, 0.26 * sc, 1.15)
 		Heroes.hoops(root, GLITTER[f], 1.0 * sc, 0.08, 1, 0.7, 0.0, 0.18, Vector2(0.15, 1.1))
-		PropFx.play(root, _star(f), 1, 1.4, 6.0 * sc, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, t * 4.0) * Basis.from_scale(Vector3.ONE * maxf(PropFx.pop(t, 1.4, 0.2, 0.5), 0.001) * 0.5 * sc), Vector3(0.15 * sin(t * 4.0), 0.2 + 2.6 * t * t, 0) * sc), Heroes.LIT)
+		PropFx.play(root, _star(f), 1, 1.3, 6.0 * sc, func(_i: int, t: float) -> Transform3D:
+			return Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, t * 4.0) * Basis.from_scale(Vector3.ONE * maxf(PropFx.pop(t, 1.3, 0.2, 0.4), 0.001) * 0.5 * sc), Vector3(0.15 * sin(t * 4.0), 0.2 + 2.6 * t * t, 0) * sc), Heroes.LIT)
 		StrandFx.up(root, StrandFx.line(), GLITTER[f], [[Transform3D(Basis.from_scale(Vector3(1, 3.2, 1) * sc), Vector3(0, 0.1, 0)), 0.15, 0.16 * sc]], 1.0, {"draw_time": 0.7, "wisp": 0.6}))
 	return true

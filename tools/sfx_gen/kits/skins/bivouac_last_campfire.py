@@ -71,7 +71,7 @@ def camp_breaks(r, form):
     return room(r, mix(log(r, 170, 0.4), at(log(r, 230), 0.07), at(log(r, 200), 0.17) * 0.8, burst(r, 0.6, 110, 42, 0.13) * 0.7, pops(r, 0.8, [(0, 70), (0.8, 6)], [(0, 1), (0.8, 0.3)]), gas(r, 0.6, 1800, 0.6) * 0.4), "deck")
 
 
-@each("r_deflate", 0.85, "soft", 1, (2,))
+@each("r_deflate", 0.72, "soft", 1, (2,))
 def camp_out(r, form):
     # Water on the coals, and the crickets carry on.
     return room(r, mix(gas(r, 0.6, 2000, 0.6, [(0, 1), (0.6, 0)]) * 0.8, bp(pink(r, 0.3), 300, 1400) * bell(0.3, 0.2) * 1.6, at(crickets(r, 0.7), 0.12) * 0.6), "deck")
@@ -83,13 +83,14 @@ def cold(r, form):
     return room(r, mix(gas(r, 0.35, 2400, 0.7, [(0, 1), (0.35, 0)]) * 0.7, log(r, 380, 0.12) * 0.5, pops(r, 0.2, 14) * 0.6), "tight")
 
 
-@each("fall", (1.55, 1.68), "land", 1, (1, 3))
+@each("fall", (1.75, 1.85), "land", 1, (1, 3))
 def fall(r, form):
-    # The fire burns down. Bivouac sits, then lies, at 0.9 s; at the end the bear lies down round them.
-    low = flare(r, 1, 1.2, [(0, 0.8), (0.6, 0.45), (1.2, 0)]) * 0.7
+    # The fire burns down. Bivouac sits down hard at 0.46 s, bounces, and has tipped over by 1.42;
+    # the lantern goes at 1.57. At the end the bear lies down round them.
+    low = flare(r, 1, 1.2, [(0, 0.6), (0.6, 0.4), (1.2, 0)]) * 0.6
     body = mix(thud(0.35, 130, 56, 0.09), cloth(r, 0.35, 1.0) * 1.2)
-    who = mix(at(breath(r, 0.8, 1.1), 0.85) * 1.2, at(thud(0.6, 95, 48, 0.16), 1.0), at(bear(r, 0.7, 0.8, 0.5) * 0.5, 0.9)) if form == 3 else at(crickets(r, 0.7), 0.85) * 0.5
-    return room(r, mix(low, at(body, 0.85) * 1.2, who), "deck")
+    who = mix(at(breath(r, 0.7, 1.1), 1.0) * 1.2, at(thud(0.45, 95, 48, 0.13), 1.36), at(bear(r, 0.6, 0.8, 0.5) * 0.5, 1.0)) if form == 3 else at(crickets(r, 0.75), 0.95) * 0.5
+    return room(r, mix(low, at(body, 0.46) * 1.2, at(thud(0.2, 150, 75, 0.045), 0.67) * 0.5, at(cloth(r, 0.45, 1.0), 0.9), at(mix(thud(0.3, 135, 60, 0.08), cloth(r, 0.2, 0.8)), 1.38), at(gas(r, 0.2, 2600, 0.7, [(0, 1), (0.2, 0)]) * 0.35, 1.54), who), "deck")
 
 
 @each("death", 0.75, "land", 1, (1,))

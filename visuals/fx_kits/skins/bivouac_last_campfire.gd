@@ -258,12 +258,15 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	_fire(root, 4, 0.5 * sc, 0.35 * sc, 0.5 * sc, 0.8, 0.1)
-	_embers(root, 12, Vector3(0, 0.4, 0) * sc, 0.8 * sc, 1.3 * sc, 1.3, 0.2)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	# They sit down hard at 0.46 s, and have tipped over by 1.42.
+	PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(7, 0.45 * sc, 0.4 * sc, 1.1, 0.3, 0.44), 0.7, 0.35, {"drag": 3.0})
+	_embers(root, 12, Vector3(0, 0.4, 0) * sc, 0.8 * sc, 1.3 * sc, 1.1, 0.44)
+	PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(6, 0.6 * sc, 0.35 * sc, 0.7, 0.25, 1.32), 0.7, 0.3, {"drag": 3.0})
+	MomentKit.later(root, 1.57, func() -> void:
 		SkinKit.painting = null
-		PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(6, 0.4 * sc, 0.55 * sc, 0.3, 0.9), 1.4, 0.4, {"rise": 0.6, "drag": 2.0})
-		_embers(root, 18, Vector3(0, 0.15, 0) * sc, 0.9 * sc, 1.9 * sc, 1.5)
-		Heroes.chase(root, _shade("hare"), [[Vector3(-0.1, 0, 0.2) * sc, Vector3(2.4, 0, -0.5) * sc, 0.45 * sc, 0.45, 1.0]], 0.7 * sc, 3.0)
+		PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(6, 0.4 * sc, 0.55 * sc, 0.3, 0.9), 1.3, 0.4, {"rise": 0.6, "drag": 2.0})
+		_embers(root, 18, Vector3(0, 0.15, 0) * sc, 0.9 * sc, 1.9 * sc, 1.3)
+		Heroes.chase(root, _shade("hare"), [[Vector3(-0.1, 0, 0.2) * sc, Vector3(2.4, 0, -0.5) * sc, 0.45 * sc, 0.3, 1.0]], 0.7 * sc, 3.0)
 		if Heroes.form(rec) > 0:
 			Heroes.chase(root, _shade("owl"), [[Vector3(-0.2, 0.8, -0.2) * sc, Vector3(-1.9, 3.0, -0.8) * sc, 0.1, 0.2, 1.1]], 0.75 * sc, 1.0))
 	return true
