@@ -89,12 +89,13 @@ def refraction(r, form):
     return room(r, mix(*clinks), "tight", 0.16)
 
 
-@forms(ID + "_fall", "land", 1.9)
+@forms(ID + "_fall", "land", 2.05)
 def fall(r, form):
-    # The clock strikes, they stumble at 0.55 s, and at 1.0 s the glass they stand on is gone. One slipper rolls.
-    clock = mix(*[at(tick(r, 0.5), 0.14 * i) for i in range(4)], strike(r, "bell", 311.1, 1.6, 0.6, 0.35, 0.003) * 0.6)
-    roll = mix(*[at(strike(r, "glass", 1244.5 * (1 + 0.03 * i), 0.3, 0.7, 0.2) * (0.5 - 0.09 * i), 1.45 + 0.13 * i * (1 - 0.06 * i)) for i in range(5)])
-    return room(r, mix(clock, at(mix(cloth(r, 0.35, 0.7), thud(0.25, 130, 60, 0.07) * 0.7) * 0.55, 0.55), at(mix(snap(r, 1.7, 0.8), burst(r, 0.5, 130, 48, 0.12) * (0.4 + 0.2 * form)), 0.98), roll), "hangar", 0.22)
+    # The glass goes at 0.3 s, the arms, gown and wings drop off it to 0.98 s, the slipper lands at 1.09 s and rocks beside the last of them.
+    drops = [at(mix(shards(r, 0.25, f0=f, mat="glass") * 0.6, strike(r, "glass", f * 0.5, 0.2, 0.7, 0.12) * 0.4), t) for t, f in ((0.72, 2300), (0.86, 1900), (0.97, 2600))]
+    slipper = mix(*[at(strike(r, "glass", 1244.5 * (1 + 0.03 * i), 0.3, 0.7, 0.2) * (0.7 - 0.13 * i), t) for i, t in enumerate((1.09, 1.23, 1.36, 1.47, 1.55))])
+    down = mix(thud(0.35, 130, 50, 0.09), burst(r, 0.4, 130, 48, 0.1) * (0.3 + 0.15 * form), cloth(r, 0.3, 0.7), at(shards(r, 0.4, f0=1800, mat="glass"), 0.02) * 0.4)
+    return room(r, mix(mix(*[at(tick(r, 0.5), t) for t in (0.02, 0.16)]), strike(r, "bell", 311.1, 1.4, 0.6, 0.3, 0.003) * 0.5, at(snap(r, 1.7, 0.7), 0.3), *drops, at(down, 1.2), slipper), "hangar", 0.2)
 
 
 @forms("skin_cues/glass_thousand_cuts_kill", "soft", 1.2, 1, (1,))

@@ -80,7 +80,10 @@ def tip(r, form):
 
 @each("fall", "land")
 def slack(r, form):
-    # The chain goes slack and pours down, the anchor stands at 0.85 s, and she folds at 1.3 s.
-    down = mix(strike(r, "plate", 185, 0.4, 0.5, 0.4), thump(0.4, 125, 44, 0.11), cloth(r, 0.3, 1.0))
+    # Knees at 0.43 s, dragged from 0.54 to 0.85 s, the chain drops slack from 0.91 to 1.2 s, and she lies down at 1.57 s.
     s = SIZE[form]
-    return cut(room(r, mix(at(chain(r, 0.75, [(0, 70 / s), (0.75, 12)], 1600 / s, 1.4 * s, [(0, 0.4), (0.3, 1), (0.75, 0.5)]), 0.1) * 0.9, hull(r, 0.8, 90, 45, None, s) * 0.5, at(iron(r, form, 0.7), 0.85) * 1.1, at(down, 1.3), at(sky(r, form, 0.12, 0.5), 1.05) * 0.3), "deck"), 1.95, 0.4)
+    knees = mix(strike(r, "plate", 230, 0.3, 0.6, 0.4), thump(0.3, 135, 50, 0.08))
+    drag = mix(whoosh(r, 0.34, 200, 700, 0.4) * 0.7, bp(pink(r, 0.34), 500, 2600) * slow(r, 0.34, 34, 0.3, 1.0) * bell(0.34, 0.4, 1.0), iron(r, form, 0.25) * 0.3)
+    down = mix(strike(r, "plate", 185, 0.4, 0.5, 0.4), thump(0.4, 125, 44, 0.11), cloth(r, 0.3, 1.0))
+    drop = mix(chain(r, 0.36, [(0, 80 / s), (0.36, 25)], 1600 / s, 1.4 * s, [(0, 0.6), (0.15, 1), (0.36, 0.4)]), at(iron(r, form, 0.6), 0.27) * 0.7)
+    return cut(room(r, mix(hull(r, 0.8, 90, 45, None, s) * 0.5, at(knees, 0.43) * 0.8, at(drag, 0.53) * 0.8, at(drop, 0.91) * 1.1, at(down, 1.55), at(sky(r, form, 0.1, 0.45), 1.6) * 0.35), "deck"), 2.1, 0.4)

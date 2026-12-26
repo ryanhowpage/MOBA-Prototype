@@ -192,27 +192,30 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 
 # ------------------------------------------------------- leaving and dying
 
-## The whale has him: the water closes over its tail.
+## The whale has gone down with him and the last of the water hangs in one
+## drop: it falls, and the deck closes over it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Sea.pool(root, WATER, 1.5 * sc, 1.6, {"thick": 0.65, "spread": 0.3})
-	Harbor.slap(root, Vector3(0, 0, -0.2) * sc, Vector3.BACK, 0.62 * sc, 0.55, Harbor.form(rec) == 3)
-	MomentKit.later(root, 0.55, func() -> void:
-		_ring_wave(root, 1.7 * sc, 0.5 * sc, 0.8)
-		Sea.splash(root, WATER, Vector3(0, 0.1, 0), 1.0 * sc, 16))
+	Sea.splash(root, WATER, Vector3(0, 0.8, 0) * sc, 0.45 * sc, 8)
+	MomentKit.later(root, 0.18, func() -> void:
+		_ring_wave(root, (0.9 + 0.15 * Harbor.form(rec)) * sc, 0.3 * sc, 0.7)
+		Sea.splash(root, WATER, Vector3(0, 0.1, 0), 0.8 * sc, 14)
+		Sea.pool(root, WATER, 0.9 * sc, 1.2, {"thick": 0.45, "spread": 0.2}))
 	return true
 
 
-## The dock drains: the water runs out from under him, and the hull settles
-## with a last few sparks.
+## The dock drains: one knee goes down in the water, then the other, and the
+## hull settles on its blocks. Times are the beats of the model's own death.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Sea.pool(root, WATER, 1.7 * sc, VoyagerMoments.BODY_GONE + 0.6, {"thick": 0.5, "spread": 0.8})
-	for i in 3:
-		Sea.splash(root, WATER, Vector3([0.4, -0.45, 0.05][i], 0.7 - 0.2 * i, 0.2) * sc, 0.5 * sc, 8, 0.25 * i)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		_weld(root, Vector3(0, 0.25, 0) * sc, 0.8, 12)
-		_rivets(root, 8, Vector3(0, 0.4, 0) * sc, 0.8)
-		_dust(root, PuffFx.ring(10, 0.6 * sc, 0.9 * sc, 1.6, 0.4), 0.9, 0.4)
-		Sea.pool(root, WATER, 1.2 * sc, 1.2, {"thick": 0.35, "spread": 0.2}))
+	Sea.pool(root, WATER, 1.6 * sc, 1.5, {"thick": 0.5, "spread": 0.8})
+	Sea.splash(root, WATER, Vector3(0, 0.15, 0) * sc, 0.6 * sc, 9, 0.44)
+	Sea.splash(root, WATER, Vector3(0, 0.15, 0) * sc, 0.75 * sc, 12, 0.84)
+	MomentKit.later(root, 1.22, func() -> void:
+		_dust(root, PuffFx.ring(10, 0.8 * sc, 0.7 * sc, 1.6, 0.4), 0.8, 0.3)
+		_weld(root, Vector3(0, 0.3, 0) * sc, 0.7, 10))
+	MomentKit.later(root, 1.58, func() -> void:
+		_rivets(root, 10, Vector3(0, 0.4, 0) * sc, 0.8)
+		Sea.splash(root, WATER, Vector3(0, 0.3, 0) * sc, 0.6 * sc, 10)
+		_dust(root, PuffFx.ring(10, 0.5 * sc, 0.8 * sc, 1.4, 0.4), 0.9, 0.35))
 	return true

@@ -241,7 +241,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	_dust(root, 12, 0.6 * sc, 0.8 * sc, 1.6, 0.5, 1.4)
-	Heroes.float_stars(root, _star(f), 10 + 3 * f, Vector3(0, 1.0, 0) * sc, 1.0 * sc, 2.8 * sc, 0.36 * sc, 1.5)
+	Heroes.float_stars(root, _star(f), 10 + 3 * f, Vector3(0, 1.7, 0) * sc, 1.0 * sc, 2.8 * sc, 0.36 * sc, 1.5)
 	StrandFx.up(root, StrandFx.line(), LIGHT[f], [[Transform3D(Basis.from_scale(Vector3(1, 5.5, 1) * sc), Vector3(0, 0.1, 0)), 0.0, 0.3 * sc]], 0.7, {"draw_time": 0.2, "wisp": 0.5})
 	if f == 2:
 		Heroes.glitter(root, "FFFFFF", 26, Vector3(0, 0.6, 0) * sc, 1.3 * sc, 2.6 * sc, 0.1, 1.5)
@@ -253,13 +253,16 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Heroes.form(rec)
-	_dust(root, 9, 0.6 * sc, 0.7 * sc, 1.4, 0.7, 1.3, 0.45)
-	_grit(root, 8, Vector3(0, 0.2, 0), 1.2 * sc, 0.9 * sc, 0.12, 1.4)
-	_dust(root, 7, 0.8 * sc, 0.55 * sc, 0.9, 0.4, 1.0, 0.85)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.25, func() -> void:
+	MomentKit.later(root, 0.98, func() -> void:
 		SkinKit.painting = null
-		PuffFx.burst(root, DUST[0], DUST[1], PuffFx.disc(12, 0.9 * sc, 0.8 * sc, 0.2), 1.5, 0.55, {"rise": -0.1, "drag": 2.0})
-		_stars(root, f, 7, Vector3(0, 0.25, 0), 0.9 * sc, 1.5 * sc, 0.32 * sc, 1.5, 0.2))
+		_dust(root, 9, 0.7 * sc, 0.7 * sc, 1.4, 0.7, 1.3)
+		_grit(root, 8, Vector3(0, 0.2, 0), 1.2 * sc, 0.9 * sc, 0.12, 1.4)
+		_dust(root, 6, 0.8 * sc, 0.45 * sc, 0.8, 0.35, 0.8, 0.33)
+		_dust(root, 4, 0.8 * sc, 0.32 * sc, 0.5, 0.25, 0.6, 0.52))
+	MomentKit.later(root, 1.6, func() -> void:
+		SkinKit.painting = null
+		PuffFx.burst(root, DUST[0], DUST[1], PuffFx.disc(12, 0.9 * sc, 0.8 * sc, 0.2), 1.3, 0.55, {"rise": -0.1, "drag": 2.0})
+		_stars(root, f, 7, Vector3(0, 0.25, 0), 0.9 * sc, 1.5 * sc, 0.32 * sc, 1.2, 0.1))
 	return true
 
 

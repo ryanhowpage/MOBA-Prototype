@@ -3,6 +3,9 @@ extends "res://visuals/fx_kits/mirage.gd"
 ## and shimmer at first, a blue pool and its palms at level 6, white arches
 ## with gold tops at level 12. Reach and timing are Mirage's own.
 
+## Seconds after death when the pool starts to dry, and when the leaf is down.
+const DRIES := 0.26
+const AFTER := 1.55
 const DRY := [Color("8A6A4C"), Color("F6DDB4")]
 ## The heat over it: foot, top, brightest.
 const HEAT := [["FFDDA8", "8FD8E0", "FFF6E4"], ["BFF0F0", "3FB4DC", "F2FFFF"], ["FFE9B8", "6FD8EC", "FFFFFF"]]
@@ -214,21 +217,23 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_form(rec)
 	_veil(root, [[0.7 * sc, 2.6 * sc, 0.0, 1.1], [1.1 * sc, 1.7 * sc, 0.07, 0.7]], 1.2)
-	_arches(root, [[Vector3(0, 0, -0.42) * sc, 0.0, 1.75 * sc, 0.0]] + (_hall(5, 1.0 * sc, 1.3 * sc) if now == 2 else []), 0.6, 2.0)
 	_sand(root, 7, 0.5 * sc, 0.7 * sc, 0.7)
 	if now > 0:
 		_ripples(root, 1.0 * sc)
 	return true
 
 
-## The water has dried up. Dust turns once round the leaf that is left.
+## The water dries up as they reach for it. When the leaf is down, dust turns once round
+## where it lay.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_form(rec)
 	var form := now
-	if now > 0:
-		_ripples(root, 1.0 * sc, 3)
-	_veil(root, [[0.7 * sc, 1.9 * sc, 0.0, 0.8]], 1.3)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, DRIES, func() -> void:
+		now = form
+		if form > 0:
+			_ripples(root, 1.0 * sc, 3)
+		_veil(root, [[0.7 * sc, 1.9 * sc, 0.0, 0.8]], 0.9))
+	MomentKit.later(root, AFTER, func() -> void:
 		now = form
 		PuffFx.burst(root, DRY[0], DRY[1], PuffFx.ring(9, 0.6 * sc, 0.6 * sc, -0.3, 0.4), 1.1, 0.4, {"dense": 0.15})
 		_devil(root, 0.7 * sc, 0.9 * sc, 1.1))

@@ -4,6 +4,9 @@ extends "res://visuals/fx_kits/hush.gd"
 ## winds round everything at level 6, the whole projector at level 12. All of
 ## it is in shades of gray. Reach, timing and warnings are Hush's own.
 
+## Seconds after death when she starts to spin, and when her leg has dropped.
+const SPIN := 0.7
+const AFTER := 1.55
 const GRAY := ["55534F", "D9D6CF", "FFFFFF"]
 const DIM := ["2C2B2A", "8F8C87", "E8E5DF"]
 const BLACK := ["050505", "8E8B86", "F6F3EC"]
@@ -239,17 +242,18 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 ## goes out.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	OrbFx.hang(root, OrbFx.SUN, GRAY, [[Vector3(0, 1.0 * sc, 0.4), 0.10 * sc, 0.0, 0.0]], 0.5, {"dawn": 0.05, "dusk": 0.4, "boil": 0.1, "reach": 2.0})
+	OrbFx.hang(root, OrbFx.SUN, GRAY, [[Vector3(0, 1.2 * sc, 0.1), 0.10 * sc, 0.0, 0.0]], 0.5, {"dawn": 0.05, "dusk": 0.4, "boil": 0.1, "reach": 2.0})
 	_scratch(root, 8 + 4 * f, 0.5 * sc, 1.9 * sc, 0.7)
 	_trim(root, 4 + 3 * f, Vector3(0, 1.0, 0.3) * sc, 1.1, 2.2, 0.24 * sc, 1.0)
 	return true
 
 
-## The film has burned through from the middle: curled ends, and gray ash.
+## Frames fly off as she spins. Once her leg has dropped the picture closes, and
+## the film has burned through: curled ends, and gray ash.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	MomentKit.later(root, 0.7, func() -> void: _trim(root, 4 + 3 * f, Vector3(0, 1.0, 0) * sc, 1.4, 2.0, 0.26 * sc, 1.0))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, SPIN, func() -> void: _trim(root, 4 + 3 * f, Vector3(0, 1.0, 0) * sc, 1.4, 2.0, 0.26 * sc, 1.0))
+	MomentKit.later(root, AFTER, func() -> void:
 		_iris(root, 1.05 * sc, 0.1, 0.8, true, 2 + f)
 		PuffFx.burst(root, Color("1E1D1C"), Color("A5A29C"), PuffFx.ring(7 + 2 * f, 0.35 * sc, 0.5 * sc, 0.4, 0.9), 1.1, 0.4)
 		_scratch(root, 6 + 3 * f, 0.6 * sc, 1.4 * sc, 0.8))

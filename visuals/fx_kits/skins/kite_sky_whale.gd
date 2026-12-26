@@ -219,14 +219,14 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	Heroes.swim(root, func(t: float) -> Vector3:
-		return Vector3(-0.4 + 1.8 * t, 2.3 + 0.8 * t + 1.6 * t * t, -0.6 - 0.8 * t) * sc, 2.4 * sc, 1.3, 11.0 * sc)
+		return Vector3(-0.4 + 1.8 * t, 2.7 + 0.8 * t + 1.6 * t * t, -0.6 - 0.8 * t) * sc, 2.4 * sc, 1.3, 11.0 * sc)
 	_fly(root, f, Heroes.Night.climb(6 + 3 * f, 0.8 * sc, 0.5 * sc, 2.0 * sc, 5.4 * sc, 1.1), 0.5 * sc)
 	_gust(root, f, 2, 0.8 * sc, 2.6 * sc, 0.9)
 	_down(root, f, 10, Vector3(0, 2.0, 0) * sc, 0.9 * sc, 0.4 * sc, 0.34 * sc, 1.5)
 	return true
 
 
-## The strings have let go and the kite lies on her. The flock comes down to
+## The strings let go; the model's own paper kite glides down to her. The flock comes down to
 ## see, waits round her, and goes up again; the whale turns once overhead.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
@@ -236,11 +236,14 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 		var a := TAU * i / 4.0 + 0.5
 		strings.append(PilotFx.span(Vector3(sin(a) * 0.5, 3.4, cos(a) * 0.4) * sc, Vector3(sin(a) * 0.3, 0.5, cos(a) * 0.3) * sc, 0.06 * i, 0.1))
 	StrandFx.up(root, StrandFx.line(), STRING[f], strings, 0.7, {"wriggle": 0.16, "wisp": 0.5})
-	_lap(root, f, 4 + f, 1.1 * sc, 1.9 * sc, 0.6 * sc, 0.46 * sc, 2.0, VoyagerMoments.BODY_GONE + 0.1)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	_lap(root, f, 4 + f, 1.1 * sc, 1.9 * sc, 0.6 * sc, 0.46 * sc, 2.0, 1.65)
+	# Her legs give way, and at 1.1 s she is on her back.
+	_air(root, PuffFx.ring(6, 0.35 * sc, 0.4 * sc, 0.9, 0.25, 0.62), 0.6)
+	_air(root, PuffFx.ring(9, 0.6 * sc, 0.5 * sc, 1.3, 0.3, 1.06), 0.7)
+	MomentKit.later(root, 1.55, func() -> void:
 		SkinKit.painting = null
 		_fly(root, f, Heroes.Night.climb(5 + 2 * f, 0.9 * sc, 0.4 * sc, 1.4 * sc, 4.6 * sc, 1.1), 0.46 * sc)
-		_down(root, f, 9, Vector3(0, 0.4, 0) * sc, 0.8 * sc, 0.7 * sc, 0.32 * sc, 1.4)
+		_down(root, f, 9, Vector3(0, 0.4, 0) * sc, 0.8 * sc, 0.7 * sc, 0.32 * sc, 1.35)
 		Heroes.swim(root, func(t: float) -> Vector3:
-			return Vector3(-1.8 + 2.8 * t, 2.3 + 0.4 * sin(t * 2.0), -0.9 - 0.2 * t) * sc, 2.0 * sc, 1.45, 6.0 * sc))
+			return Vector3(-1.8 + 2.8 * t, 2.3 + 0.4 * sin(t * 2.0), -0.9 - 0.2 * t) * sc, 2.0 * sc, 1.35, 6.0 * sc))
 	return true

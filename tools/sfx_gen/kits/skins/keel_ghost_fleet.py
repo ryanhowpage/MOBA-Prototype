@@ -83,6 +83,10 @@ def watch(r, form):
 
 @each("fall", "land")
 def goes_under(r, form):
-    # The anchor lands at 1.04 s and the water takes it. The bell is struck once, late.
-    down = mix(anchor(r, 0.9 + 0.1 * form, 1.0, 0.5) * 0.8, thump(0.5, 120, 42, 0.13), splash(r, 0.7, 1.1) * (0.2, 0.2, 0.6, 0.8)[form])
-    return cut(room(r, mix(at(rope(r, 0.9, 110, 48), 0.1) * 0.8, at(cloth(r, 0.4, 1.0), 0.35) * 0.5, at(ghost(r, form, 1.2), 0.2), at(down, 1.04), at(ship_bell(r, BELL[form], 0.75, 0.3), 1.3) * 0.35), "deck"), 2.0, 0.45)
+    # A salute at 0.29 s, down on his knees at 0.93 s, a mast under at 0.86, 1.06 and 1.26 s,
+    # and the flag comes down over him by 1.57 s as the bell is struck once.
+    knees = mix(anchor(r, 0.9 + 0.1 * form, 0.8, 0.4) * 0.6, thump(0.5, 125, 44, 0.12))
+    wet = (0.35, 0.35, 0.6, 0.8)[form]
+    masts = mix(*[at(mix(strike(r, "wood", 210 - 34 * i, 0.25, 0.7, 2.6), splash(r, 0.45, 0.8 + 0.15 * i) * wet), 0.86 + 0.2 * i) * (0.6 + 0.15 * i) for i in range(3)])
+    flag = mix(cloth(r, 0.3, 1.0), at(cloth(r, 0.2, 0.7), 0.14) * 0.6)
+    return cut(room(r, mix(at(cloth(r, 0.25, 0.8), 0.12) * 0.6, at(rope(r, 0.9, 110, 48), 0.1) * 0.7, at(ghost(r, form, 1.3), 0.2), at(knees, 0.93), masts, at(flag, 1.3) * 0.8, at(ship_bell(r, BELL[form], 0.65, 0.3), 1.55) * 0.4), "deck"), 2.15, 0.4)

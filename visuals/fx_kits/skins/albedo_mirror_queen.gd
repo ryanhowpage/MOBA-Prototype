@@ -4,6 +4,9 @@ extends "res://visuals/fx_kits/albedo.gd"
 ## windows on the night sky at level 12, with more mirrors each time. Reach,
 ## timing and warnings are Albedo's own.
 
+## Seconds after death when the mirror breaks, and when the last pane lies still.
+const BREAK := 0.3
+const AFTER := 1.55
 ## Glow, body and heart of his light, by form.
 const LIGHT := [["6E8FB8", "D6E6F8", "FFFFFF"], ["4A2E8C", "B7A0F0", "F6F0FF"], ["2A48C0", "8FB8FF", "FFF4D0"]]
 const GILT := ["B8801E", "FFD27A", "FFF6DC"]
@@ -255,19 +258,21 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 ## it closes.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_form(rec)
-	RayFx.light(root, LIGHT[now], [[Vector3(0, 0.15, 0), Vector3(0, 1.9 * sc, 0), 0.22 * sc, 0.0]], 0.7, {"boil": 0.1, "tip": 0.5, "foot": 0.3, "flow": 2.0})
-	_shatter(root, Vector3(0, 1.1 * sc, 0), 8 + 3 * now, 0.2 * sc, 0.3)
+	RayFx.light(root, LIGHT[now], [[Vector3(0, 0.15, 0), Vector3(0, 2.3 * sc, 0), 0.22 * sc, 0.0]], 0.7, {"boil": 0.1, "tip": 0.5, "foot": 0.3, "flow": 2.0})
+	_shatter(root, Vector3(0, 2.1 * sc, 0), 8 + 3 * now, 0.2 * sc, 0.3)
 	StrandFx.up(root, StrandFx.hoop(), GILT if now == 2 else LIGHT[now], [[Transform3D(Basis.from_scale(Vector3.ONE * 0.9 * sc), Vector3(0, 0.1, 0)), 0.05, 0.1]], 0.6, {"swell": Vector2(1.0, 0.05), "taper": 0.0})
 	return true
 
 
-## Three panes lie on the deck, each with its own sky in it. The skies shine up
-## once more and go out.
+## He breaks at BREAK and three panes land, each with its own sky in it. The
+## skies shine up once more as they go, and are gone.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_form(rec)
 	var form := now
-	_shatter(root, Vector3(0, 1.1 * sc, 0), 10 + 4 * now, 0.3 * sc, 0.35)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, BREAK, func() -> void:
+		now = form
+		_shatter(root, Vector3(0, 1.1 * sc, 0), 10 + 4 * form, 0.3 * sc, 0.35))
+	MomentKit.later(root, AFTER, func() -> void:
 		now = form
 		var skies := [["C27A1E", "FFC98A", "FFF2DC"], ["2A48C0", "8FB8FF", "FFFFFF"], ["6A2AC0", "D09CFF", "FFF0FF"]]
 		for i in 3:

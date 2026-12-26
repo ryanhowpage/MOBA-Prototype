@@ -73,13 +73,15 @@ def one_giant_leap(r, form):
     return room(r, mix(roll(r, 0.75) * 0.45, rocket, tune_, at(last, 0.80)), "hangar", 0.16)
 
 
-@each("fall", (1.7, 1.8), "land", 1, (1, 3))
+@each("fall", (1.85, 1.95), "land", 1, (1, 3))
 def fall(r, form):
-    # Down slowly, note by note, in one sixth of the weight. He touches at 1.0 s and the dust hisses down.
-    notes, times = (G, E, C), (0.0, 0.34, 0.7)
+    # Down slowly, note by note. He touches at 0.98 s, bounces at 1.31 and 1.50, and the dust hisses down.
+    notes, times = (G, E, C), (0.42, 0.68, 0.98)
     down = tune(lambda f: piano(r, f, 0.8, 0.3), notes, times) if form == 1 else tune(lambda f: horn(r, f, 0.5, 900), notes, times)
     dust = bp(white(r, 0.65), 1400, 6000) * line(0.65, (0, 0), (0.05, 1), (0.65, 0)) * 0.30
-    return room(r, mix(down * 0.8, at(mix(thud(0.4, 120, 56, 0.1), cloth(r, 0.3, 0.8), dust), 1.0) * 1.0), "cave" if form == 3 else "deck", 0.18)
+    air = whoosh(r, 0.9, 160, 620, 0.6) * 0.35
+    hits = [at(thud(0.3, 130, 60, 0.08) * g, t) for t, g in ((0.98, 1.0), (1.31, 0.6), (1.50, 0.35))]
+    return room(r, mix(air, down * 0.8, *hits, at(mix(cloth(r, 0.3, 0.8), dust), 0.98)), "cave" if form == 3 else "deck", 0.18)
 
 
 @each("death", 0.7, "land", 1, (1,))

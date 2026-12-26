@@ -127,24 +127,25 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 
 # ------------------------------------------------------- leaving and dying
 
-## The beam comes round again and finds nobody.
+## The lamp has turned past and gone out over her: a last ring of its light
+## falls through the fog.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Harbor.beams(root, LAMP, 1, 1.6 * sc, 3.4 * sc, 1.2 * sc, TAU / 1.3, 1.4, -0.6)
-	_fog(root, 0.5 * sc, 1.0 * sc, 1.7, 0.7)
+	_fog(root, 0.5 * sc, 0.9 * sc, 1.5, 0.7)
+	PaneFx.pool(root, Color(LAMP[1]), 1.0 * sc, 0.9, 0.35)
 	for i in Harbor.form(rec):
-		Harbor.lens(root, LAMP, Vector3(0, 0.12 + 0.02 * i, 0), Vector3.UP, (0.8 - 0.2 * i) * sc, 1.2, 1, 0.15 * i, Vector2(1.0, 0.2))
+		Harbor.lens(root, LAMP, Vector3(0, 0.12 + 0.02 * i, 0), Vector3.UP, (0.9 - 0.2 * i) * sc, 0.9, 1, 0.12 * i, Vector2(1.0, 0.2))
 	return true
 
 
-## One last slow turn that stops where she fell, and the lamp goes down.
+## Her own lamp makes the last turn and stops on her at 1.55. The light it
+## leaves on the deck closes slowly, and that is all.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	var end := VoyagerMoments.BODY_GONE
-	_fog(root, 0.8 * sc, 1.1 * sc, end + 1.0, 0.3)
-	MomentKit.later(root, end, func() -> void:
-		RayFx.light(root, LAMP, [[Vector3(0, 3.6, -1.8) * sc, Vector3(0, -3.6, 1.8) * sc, 1.1 * sc, 0.0]], 1.1, {"foot": 0.0, "tip": 0.05, "throat": 0.2, "open_by": 1.0, "boil": 0.15, "flow": 1.0})
-		PaneFx.pool(root, Color(LAMP[1]), 1.1 * sc, 1.1, 0.5)
+	_fog(root, 1.0 * sc, 0.7 * sc, 1.5, 0.3)
+	MomentKit.later(root, 1.55, func() -> void:
+		PaneFx.pool(root, Color(LAMP[1]), 1.1 * sc, 1.3, 0.55)
+		_fog(root, 0.6 * sc, 0.8 * sc, 1.3, 0.5)
 		for i in Harbor.form(rec):
-			Harbor.lens(root, LAMP, Vector3(0, 0.12, 0), Vector3.UP, (0.9 - 0.2 * i) * sc, 1.0, 1, 0.1 * i, Vector2(1.1, 0.3)))
+			Harbor.lens(root, LAMP, Vector3(0, 0.12, 0), Vector3.UP, (0.95 - 0.2 * i) * sc, 1.2, 1, 0.1 * i, Vector2(1.1, 0.25)))
 	return true

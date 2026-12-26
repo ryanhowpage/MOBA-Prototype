@@ -99,8 +99,14 @@ def it_gets_out(r):
     return room(r, mix(burst(r, 0.55, 132, 45, 0.12), slam(r, 1.15) * 1.1, crayon(r, 0.3, 6, 1700) * 0.9, at(giggle(r, 3, 0.8), 0.2) * 0.6), "deck")
 
 
+def crease(r, d=0.12, f=1.0):
+    """Thick paper folded once and pressed flat."""
+    return mix(bp(white(r, d), 900 * f, 5200 * f) * slow(r, d, 90, 0.1, 1.0) * bell(d, 0.6, 1.3) * 1.5, at(bp(white(r, 0.03), 600, 3600) * decay(0.03, 0.007, 0.0005) * 1.8, d * 0.8))
+
+
 @sound(ID + "fall", "land")
 def fall(r):
-    # A last scribble, down at 0.9 s, the crayon rolls away, and the closet door shuts by itself.
-    pencil = mix(*[at(strike(r, "wood", 1050 - 40 * i, 0.05, 0.7, 0.8) * (0.5 * 0.8 ** i), t) for i, t in enumerate((0.0, 0.07, 0.13, 0.18, 0.22))])
-    return room(r, mix(crayon(r, 0.5, 6, 1200) * 0.6, at(giggle(r, 3, 0.8, 0.14), 0.35) * 0.4, at(mix(thud(0.34, 128, 48, 0.09) * 1.5, cloth(r, 0.3, 0.9), strike(r, "wood", 210, 0.15, 0.6, 1.4)), 0.9) * 1.1, at(pencil, 1.05) * 0.8, at(hinge(r, 0.3, 260, 0.8), 1.15) * 0.5, at(slam(r, 1.0), 1.46) * 0.6), "deck")
+    # Folded at the waist 0.46 s, the knees 0.80 s, the neck 1.01 s; flat on the deck at 1.2 s, and a corner curls.
+    # Then the closet door shuts by itself.
+    flat = mix(smack(r, 0.05, 500, 4800, 0.012), thud(0.3, 135, 50, 0.08) * 1.4, crease(r, 0.08, 0.8))
+    return cut(room(r, mix(crayon(r, 0.3, 4, 1200) * 0.3, at(crease(r, 0.16, 0.8), 0.33) * 0.55, at(crease(r, 0.14, 0.95), 0.69) * 0.55, at(crease(r, 0.12, 1.15), 0.91) * 0.6, at(flat, 1.19) * 1.7, at(crease(r, 0.2, 1.3), 1.36) * 0.35, at(giggle(r, 2, 0.8, 0.13), 1.55) * 0.35, at(hinge(r, 0.22, 260, 0.8), 1.92) * 0.4, at(slam(r, 1.0), 2.2) * 0.7), "deck"), 2.6, 0.2)

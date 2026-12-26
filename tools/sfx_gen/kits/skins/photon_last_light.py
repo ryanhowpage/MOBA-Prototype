@@ -95,8 +95,11 @@ def turned(r, form):
 
 @each("fall", "land")
 def goes_out(r, form):
-    # The clockwork runs down, she falls at 1.0 s, and the horn sounds once with nobody at it.
-    d = 0.95
-    dying = mix(*[at(lamp(r, 0.07, 14, 1100 - 90 * i), t) * (0.9 - 0.1 * i) for i, t in enumerate((0.0, 0.1, 0.23, 0.4, 0.62, 0.9))])
-    down = mix(strike(r, "plate", 280, 0.45, 0.8, 0.5), thump(0.35, 135, 50, 0.1), cloth(r, 0.3, 0.7), strike(r, "glass", 990, 0.4, 0.8, 0.3) * 0.4)
-    return cut(room(r, mix(dying, glow(r, form, d, [(0, 0.8), (d, 0)]) * 0.7, at(down, 1.0), at(wash(r, 0.9, None, 160, 1000, 0.4), 0.95) * (0.2, 0.2, 0.5, 0.6)[form], at(foghorn(r, 0.85, LOW[form]), 1.1) * (0.35, 0.35, 0.5, 0.7)[form]), "deck"), 2.0, 0.45)
+    # The lamp is set down at 0.46 s, she is on her knees at 0.54 s and lies down at 1.25 s. Its clockwork
+    # runs down through one last turn, and stops on her at 1.55 s with the horn behind it.
+    d = 1.45
+    dying = mix(*[at(lamp(r, 0.07, 14, 1100 - 70 * i), t) * (0.9 - 0.08 * i) for i, t in enumerate((0.14, 0.26, 0.42, 0.62, 0.87, 1.17, 1.55))])
+    set_down = mix(shutter(r, 300), strike(r, "glass", 990, 0.3, 0.6, 0.25) * 0.3)
+    knees = mix(thump(0.28, 140, 55, 0.08), cloth(r, 0.25, 0.8) * 0.6)
+    down = mix(strike(r, "plate", 240, 0.35, 0.6, 0.4) * 0.7, thump(0.35, 130, 48, 0.1), cloth(r, 0.3, 0.8))
+    return cut(room(r, mix(dying, glow(r, form, d, [(0, 0.6), (1.0, 0.4), (d, 0)]) * 0.6, sweep(r, form, 1.3, 0.6) * 0.4, at(set_down, 0.46) * 0.7, at(knees, 0.54) * 0.8, at(down, 1.25), at(foghorn(r, 0.85, LOW[form]), 1.15) * (0.35, 0.35, 0.5, 0.7)[form]), "deck"), 2.05, 0.4)

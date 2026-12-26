@@ -119,11 +119,8 @@ def last_trick(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # He bows to the last clap, folds up at 0.6 s; the hat lands at 1.1 s and spins to a stop.
-    ts, t, g = [], 0.0, 0.13
-    while g > 0.03:
-        ts.append(t)
-        t += g
-        g *= 0.78
-    hat = mix(*[at(strike(r, "wood", 310 + 22 * i, 0.08, 0.6, 1.3) * 0.8 ** i, s) for i, s in enumerate(ts)])
-    return room(r, mix(clapping(r, 0.7, 18, [(0, 0.8), (0.7, 0.1)]) * 0.5, at(mix(cloth(r, 0.4, 1.3) * 1.2, thud(0.34, 125, 48, 0.09) * 1.4, puff(r, 0.7, 0.7) * 1.2), 0.6) * 1.1, at(hat, 1.1) * 0.9, at(tap(r, 460), 0.95) * 0.5), "deck")
+    # A hand to the heart at 0.18 s, one full turn to 0.74 s, a stagger; the cane falls at 1.22 s and rolls,
+    # and the clothes drop at 1.33 s with nobody in them.
+    clothes = mix(cloth(r, 0.4, 1.3) * 1.3, thud(0.32, 125, 48, 0.09) * 1.4, puff(r, 0.5, 0.7) * 1.1)
+    rolling = mix(*[at(strike(r, "wood", 520 + 20 * i, 0.05, 0.7, 0.9), 0.055 * i) * (0.5 - 0.06 * i) for i in range(6)])
+    return cut(room(r, mix(clapping(r, 0.6, 16, [(0, 0.8), (0.6, 0.1)]) * 0.25, at(thud(0.12, 170, 90, 0.03), 0.18) * 0.5, at(mix(whoosh(r, 0.5, 260, 1500, 0.5, 1.2, 0.5), cloth(r, 0.4, 1.2)), 0.22) * 0.4, at(tap(r, 330), 0.80) * 0.4, at(tap(r, 300), 0.95) * 0.4, at(tap(r, 460), 1.21) * 0.8, at(rolling, 1.27) * 0.7, at(clothes, 1.32) * 1.4), "deck"), 1.9, 0.2)

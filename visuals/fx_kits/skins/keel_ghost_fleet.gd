@@ -210,32 +210,26 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 
 # ------------------------------------------------------- leaving and dying
 
-## The ship that came for him is away: it slips off into the mist.
+## He has sailed off up out of the harbor: only the wake and the mist are left.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	var hull := Node3D.new()
-	root.add_child(hull)
-	hull.rotation.y = PI * 0.5
-	Sea.ship(hull, BODY, LIGHT, 1.6, (0.34 + 0.05 * Harbor.form(rec)) * sc)
-	var tw := hull.create_tween()
-	tw.tween_property(hull, "position:x", 1.7 * sc, 1.6).set_ease(Tween.EASE_IN)
-	Sea.pool(root, WATER, 1.4 * sc, 1.6, {"thick": 0.45, "spread": 0.35})
-	Harbor.mist(root, Color("2E8C78"), Color("D6FFF0"), 0.7 * sc, 1.0 * sc, 1.6, 0.4, 0.8, 12)
+	var f := Harbor.form(rec)
+	Sea.pool(root, WATER, (1.0 + 0.1 * f) * sc, 1.5, {"thick": 0.45, "spread": 0.35})
+	Sea.splash(root, WATER, Vector3(0, 0.8, 0) * sc, 0.5 * sc, 6 + 2 * f)
+	Harbor.mist(root, Color("2E8C78"), Color("D6FFF0"), 0.6 * sc, 0.9 * sc, 1.5, 0.3, 0.9, 10)
 	return true
 
 
-## The sea takes the masts: one splash for each, then only bubbles.
+## He kneels, the sea takes his masts with one splash for each, and the flag
+## comes down on him last. Then only bubbles.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Harbor.form(rec)
-	Sea.pool(root, WATER, 1.6 * sc, VoyagerMoments.BODY_GONE + 1.4, {"thick": 0.5, "spread": 1.0})
-	for i in f:
-		Sea.splash(root, WATER, Vector3([0.0, 0.5, -0.5][i], 0.15, -0.3) * sc, 0.6 * sc, 9, 0.35 + 0.3 * i)
-	Harbor.mist(root, Color("2E8C78"), Color("D6FFF0"), 0.8 * sc, 1.0 * sc, 1.8, 0.35, 0.4, 10, 0.2)
-	# The ship's masts go under one at a time, the one with the flag last.
+	Sea.pool(root, WATER, 1.5 * sc, VoyagerMoments.BODY_GONE + 1.2, {"thick": 0.5, "spread": 1.0})
+	Harbor.mist(root, Color("2E8C78"), Color("D6FFF0"), 0.9 * sc, 0.8 * sc, 1.5, 0.22, 0.4, 8, 0.2)
 	for i in 3:
-		_mast(root, Vector3([-0.75, 0.75, 0.0][i], 0.0, [-0.25, -0.25, -0.75][i]) * sc, [1.7, 1.7, 2.2][i] * sc, 1.35 + 0.6 * i, [0.08, -0.08, 0.0][i], 0.2)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+		Sea.splash(root, WATER, Vector3(0, 0.15, 0), (0.35 + 0.08 * f) * sc, 6 + f, [0.86, 1.06, 1.26][i])
+	MomentKit.later(root, 1.6, func() -> void:
 		Sea.splash(root, WATER, Vector3(0, 0.1, 0), 0.9 * sc, 14)
 		Sea.bubbles(root, Color(GHOST[1]), 12, 0.7 * sc, 0.9 * sc, 1.0))
 	return true

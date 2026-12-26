@@ -108,13 +108,16 @@ def dead_signal(r, form):
     return room(r, mix(piano(r, GB * 2, 0.4, 0.4), at(piano(r, 698.5, 0.45, 0.35), 0.11), reel(r, 0.3, 16) * 0.35, piano(r, C / 2, 0.5, 0.4) * (0.6 if form == 3 else 0.0)), "tight", 0.14)
 
 
-@forms(ID + "_fall", "land", 1.8, 1, (1,))
+@forms(ID + "_fall", "land", 2.05, 1, (1,))
 def fall(r, form):
-    # The crank slows down. She goes over at 1.0 s with the last chord, rolled, and the reel stops.
-    slowing = reel(r, 1.9, [(0, 24), (0.9, 14), (1.9, 3)], [(0, 0.8), (1.8, 0.6), (1.9, 0)])
-    tune = mix(*[at(piano(r, f, 0.6, 0.5), t) * 0.5 for f, t in ((C * 2, 0.05), (EB * 2, 0.27), (GB * 2, 0.52))])
-    last = chord(r, [C / 2, EB / 2, 196.0, C][:2 + form if form < 3 else 4], 1.2, 0.6, 0.05)
-    return room(r, mix(slowing * 0.6, tune, at(mix(thud(0.4, 125, 48, 0.1), cloth(r, 0.35, 0.9), last * 0.8, piano(r, LOW, 1.0, 0.6) * 0.5), 0.98)), "deck", 0.22)
+    # She staggers left and right, two wrong notes under her feet, spins as the reel races (0.62 to 1.09 s), drops flat
+    # at 1.22 s on the last chord, and one leg falls after it.
+    steps = [at(mix(thud(0.12, 190, 100, 0.03), strike(r, "wood", 500, 0.05, 0.8, 0.5) * 0.4, piano(r, f, 0.4, 0.6) * 0.6), t) for t, f in ((0.19, C * 2), (0.40, GB * 2))]
+    whirl = mix(*[at(piano(r, C * 2 ** (i * 3 / 12), 0.2, 0.7), 0.055 * i) * 0.45 for i in range(9)], whoosh(r, 0.5, 260, 1500, 0.6) * 0.7)
+    flat_ = mix(thud(0.4, 125, 48, 0.1), cloth(r, 0.35, 0.9), smack(r, 0.05, 400, 4000, 0.01) * 0.5, chord(r, [C / 2, EB / 2, GB / 2, C], 0.6, 0.8) * 0.7)
+    leg = mix(thud(0.14, 170, 90, 0.035), strike(r, "wood", 620, 0.05, 0.9, 0.5) * 0.5)
+    film = reel(r, 1.75, [(0, 20), (0.6, 24), (1.05, 55), (1.25, 16), (1.75, 4)], [(0, 0.7), (1.05, 1), (1.7, 0.5), (1.75, 0)])
+    return room(r, mix(film * 0.5, *steps, at(whirl, 0.62), at(flat_, 1.22), at(leg, 1.57) * 0.7), "deck", 0.2)
 
 
 @forms("skin_cues/hush_silent_film_kill", "soft", 1.2, 1, (1,))

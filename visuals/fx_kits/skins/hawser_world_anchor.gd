@@ -396,39 +396,32 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 
 # ------------------------------------------------------- leaving and dying
 
-## The anchor has taken her down: the last of its chain runs after them.
+## The anchor has already pulled her under. The water shuts over them and the
+## stars that were caught in the chain come back up.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	var c := _metal(Harbor.form(rec))
-	Sea.pool(root, WATER, 1.3 * sc, 1.6, {"thick": 0.75, "spread": 0.25})
-	PropFx.play(root, Harbor.link(c[0], c[1]), 16, 1.1, 5.0, func(i: int, t: float) -> Transform3D:
-		var y := 0.17 * i * sc - 3.4 * t * t * sc
-		if y < -0.25:
-			return PropFx.GONE
-		return Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5 * (i % 2)) * Basis.from_scale(Vector3.ONE * 0.28 * sc), Vector3(0.03 * sin(i * 1.3 + t * 14.0), y, 0)), {"rough": 0.35, "metal": 0.5})
-	MomentKit.later(root, 0.85, func() -> void:
-		Sea.splash(root, WATER, Vector3(0, 0.1, 0), 0.9 * sc, 14)
-		Harbor.stars(root, 4 + 4 * Harbor.form(rec), Vector3(0, 0.2, 0), 1.6, 3.4, 0.2))
+	var f := Harbor.form(rec)
+	Sea.splash(root, WATER, Vector3(0, 0.7, 0) * sc, 0.5 * sc, 9)
+	Harbor.stars(root, 5 + 4 * f, Vector3(0, 0.7, 0) * sc, 1.2, 3.6, 0.2)
+	MomentKit.later(root, 0.2, func() -> void:
+		Sea.splash(root, WATER, Vector3(0, 0.1, 0), 0.8 * sc, 13)
+		Sea.pool(root, WATER, 0.9 * sc, 1.2, {"thick": 0.5, "spread": 0.2}))
 	return true
 
 
-## The chain goes slack and lies down round the anchor that is still standing.
+## Down on her knees, dragged a little by the anchor she won't let go of,
+## then the chain drops and she lies down by it. The stars leave it last.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Harbor.form(rec)
-	var c := _metal(f)
-	Harbor.stars(root, 3 + 3 * f, Vector3(0, 1.2, 0) * sc, 1.4, 1.8, 0.18)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.3, func() -> void:
-		var pts := []
-		for i in 25:
-			var u := i / 24.0
-			var a := u * TAU * 1.35
-			var r := (1.15 - 0.55 * u) * sc
-			pts.append(Vector3(sin(a) * r, 0.09, cos(a) * r * 0.8 + 0.2))
-		Harbor.chain(root, pts, 1.8, 0.28 * sc, 0.45, 0.9, c[0], c[1])
-		_mist(root, 9, 0.7 * sc, 0.8 * sc, 1.2, 0.9)
-		# The anchor stays standing where she let go of it.
-		PropFx.play(root, _hook(f), 1, 1.8, 3.0, func(_i: int, t: float) -> Transform3D:
-			var up := smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(1.55, 1.8, t))
-			return Transform3D(Basis(Vector3.BACK, 0.14) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * 1.1 * sc), Vector3(0, (0.42 - 1.4 * (1.0 - up)) * sc, 0.55 * sc)), {"rough": 0.35, "metal": 0.4}))
+	MomentKit.later(root, 0.42, func() -> void:
+		_mist(root, 6, 0.4 * sc, 0.5 * sc, 1.0, 0.6))
+	MomentKit.later(root, 0.56, func() -> void:
+		_mist(root, 7, 0.5 * sc, 0.55 * sc, 1.4, 0.7)
+		Harbor.stars(root, 2 + 2 * f, Vector3(0, 0.3, 0) * sc, 1.6, 1.8, 0.16))
+	MomentKit.later(root, 1.5, func() -> void:
+		_mist(root, 9, 0.6 * sc, 0.7 * sc, 1.2, 0.9))
+	MomentKit.later(root, 1.6, func() -> void:
+		Harbor.stars(root, 4 + 4 * f, Vector3(0, 0.4, 0) * sc, 0.8, 3.8, 0.2)
+		Sea.pool(root, WATER, 0.9 * sc, 1.0, {"thick": 0.35, "spread": 0.25}))
 	return true

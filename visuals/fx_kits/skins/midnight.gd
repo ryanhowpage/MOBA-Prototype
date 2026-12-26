@@ -157,6 +157,19 @@ static func eyes(root: Node3D, spots: Array, life: float, iris := "FFD45A", gap 
 		return Transform3D(UP * tilt * Basis.from_scale(Vector3(size, size * maxf(lid, 0.03), size)), spots[i][0]), {"glow": 1.3}).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Eyes that open together after `delay` and shut one after another from `first`
+## to `last` (seconds from now).
+static func eyes_shut(root: Node3D, spots: Array, delay: float, first: float, last: float, iris := "FFD45A") -> void:
+	PropFx.play(root, eye(iris), spots.size(), last + 0.05, 6.0, func(i: int, t: float) -> Transform3D:
+		var until := lerpf(first, last, i / maxf(spots.size() - 1, 1.0))
+		if t <= delay or t >= until:
+			return PropFx.GONE
+		var lid := smoothstep(delay, delay + 0.12, t) * smoothstep(until, until - 0.16, t)
+		var size: float = spots[i][1]
+		var tilt := Basis(Vector3.BACK, 0.5 * (RiseFx.odd(i * 7) - 0.5))
+		return Transform3D(UP * tilt * Basis.from_scale(Vector3(size, size * maxf(lid, 0.03), size)), spots[i][0]), {"glow": 1.3}).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## `count` places round a ring `r` wide between `low` and `high`, for eyes().
 static func around(count: int, r: float, low: float, high: float, size: float, seed_ := 0) -> Array:
 	var out := []
