@@ -163,23 +163,27 @@ func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
 	_javelin().free()
 
 
-## Down through the rift and gone (the model's own recall): the floor closes
-## over its tail.
+## It is through the rift, which has closed, and the javelin after it (the
+## model's own recall): dust settles and a little amber drifts up.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	StrandFx.up(root, StrandFx.hoop(), AMBER, [[Transform3D(Basis.from_scale(Vector3(1.3, 1, 1.3) * sc), Vector3(0, 0.1, 0)), 0.0, 0.3], [Transform3D(Basis.from_scale(Vector3(0.9, 1, 0.9) * sc), Vector3(0, 0.1, 0)), 0.12, 0.22]], 0.8, {"swell": Vector2(1.0, 0.1), "taper": 0.0})
-	_splash(root, 0.7 * sc, 0.8 * sc, 1.8, 0.7, 1.1, 5, 0.25)
+	_splash(root, 0.6 * sc, 0.8 * sc, 1.6, 0.6, 1.2, 0)
+	_embers(root, 14, 0.8 * sc)
 	return true
 
 
-## The bones already lie in their row (the model's own death). The amber goes
-## out of them and the silt settles.
+## The bones are in their row by 0.9 s and the chain drops at 1.4 (the model's
+## own death). The amber goes out of them and the silt settles.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	_splash(root, 0.7 * sc, 0.7 * sc, 1.4, 0.4, 1.0, 0, 0.35)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	_splash(root, 0.7 * sc, 0.7 * sc, 1.4, 0.4, 1.0, 0, 0.6)
+	MomentKit.later(root, Finds.AFTER, func() -> void:
 		SkinKit.painting = null
-		_splash(root, 0.8 * sc, 0.9 * sc, 1.0, 0.5, 1.3, 6)
-		AbilityFx.particles(root, {"tex": "dot", "col": Color("FFB040", 0.95), "size": 0.13, "amount": 22, "life": 1.3,
-			"ring": [0.2, 1.2 * sc], "pos": Vector3(0, 0.15, 0), "dir": Vector3.UP, "spread": 20.0, "speed": 1.1, "once": true}))
+		_splash(root, 0.8 * sc, 0.9 * sc, 1.0, 0.5, 1.3, 0)
+		_embers(root, 22, 1.2 * sc))
 	return true
+
+
+func _embers(root: Node3D, count: int, r: float) -> void:
+	AbilityFx.particles(root, {"tex": "dot", "col": Color("FFB040", 0.95), "size": 0.13, "amount": count, "life": 1.3,
+		"ring": [0.2, r], "pos": Vector3(0, 0.15, 0), "dir": Vector3.UP, "spread": 20.0, "speed": 1.1, "once": true})

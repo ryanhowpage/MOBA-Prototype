@@ -205,8 +205,11 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	for i in 3:
 		_splash(root, 0.5 * sc, 7, 0.25 * i)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, Finds.AFTER, func() -> void:
 		SkinKit.painting = null
+		# The model's puddle goes at 1.75 s; its water and its lily stay a little.
+		Sea.pool(root, BOG, 0.95 * sc, 1.3, {"thick": 0.6, "spread": 0.15})
+		Finds.stand(root, Finds.lily(), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.5 * sc), Vector3(0, 0.07, 0)), 0.1]], 1.0, {"sway": 0.08, "turn": 0.8})
 		_reeds(root, 7, 0.8 * sc, 1.0 * sc, 1.2)
 		Finds.watch(root, 3, 0.75 * sc, 0.5 * sc, 0.32 * sc, 1.0, 0.25)
 		_wisps(root, 10, 0.8 * sc, 1.4 * sc, 1.2))

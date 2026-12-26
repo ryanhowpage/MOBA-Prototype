@@ -60,7 +60,7 @@ def cannonball(r):
     ride = jet(r, 0.72, 1.0, [(0, 0), (0.05, 1), (0.45, 0.6), (0.72, 0.1)])
     whoop = hoot(r, 420, 0.42, 1.9, 1.0)
     land = mix(splash(r, 0.7, 1.7) * 1.2, cedar(r, 1.4), thump(0.4, 122, 42, 0.12))
-    return cut(room(r, mix(cedar(r, 0.9, 0.15) * 0.6, at(ride, 0.03), at(whoop, 0.12) * 0.7, at(whoosh(r, 0.28, 800, 240, 0.8), 0.48) * 0.5, at(land, 0.765) * 1.2, at(knock(r, KNOCK, 0.2), 1.12) * 0.35), "deck"), 1.45, 0.3)
+    return cut(room(r, mix(cedar(r, 0.9, 0.15) * 0.6, at(ride, 0.03), at(whoop, 0.12) * 0.7, at(whoosh(r, 0.28, 800, 240, 0.8), 0.48) * 0.5, at(land, 0.765) * 1.2, at(knock(r, KNOCK, 0.2), 1.12) * 0.35), "deck"), 1.35, 0.3)
 
 
 @sound(NAME + "r", "ult")
@@ -69,7 +69,7 @@ def bath_house(r):
     boil = bubbles(r, 1.45, [(0, 14), (1.45, 60)], 430, [(0, 0.2), (0.48, 0.8), (0.55, 0.3), (0.98, 0.9), (1.05, 0.4), (1.45, 1)])[:n_of(1.45)]
     rings = mix(*[at(blow(r, s, 0.65 + 0.2 * i) * a, t) for i, (t, s, a) in enumerate(((0.495, 0.9, 0.55), (0.995, 1.25, 0.8), (1.495, 1.75, 1.5)))])
     hoots = mix(*[at(hoot(r, f, 0.17), t) for t, f in ((0.66, 400), (1.16, 450), (1.74, 505), (1.93, 540))])
-    return cut(room(r, mix(knock(r, KNOCK * 0.8, 0.4), at(cedar(r, 1.5), 0.24) * 0.8, boil * 0.8, rings, hoots * 0.5), "hangar", 0.16), 2.35, 0.3)
+    return cut(room(r, mix(knock(r, KNOCK * 0.8, 0.4), at(cedar(r, 1.5), 0.24) * 0.8, boil * 0.8, rings, hoots * 0.5), "hangar", 0.16), 2.15, 0.3)
 
 
 @sound(NAME + "passive", "soft", 2)
@@ -89,12 +89,13 @@ def cold(r):
     # A hoot that turns into a shiver.
     d = 0.6
     shiver = throat(r, d, np.full(n_of(d), 470.0) * (1 + 0.07 * tone(np.full(n_of(d), 15.0))), [(600, 900, 1.0), (1300, 1800, 0.4)], 0.15, 0.35, [(0, 0), (0.06, 0.9), (0.4, 0.6), (d, 0)]) * (0.45 + 0.55 * tone(np.full(n_of(d), 15.0)))
-    return room(r, mix(hoot(r, 620, 0.22, 0.7, -1.2), at(shiver, 0.26) * 0.8), "deck")
+    return room(r, mix(hoot(r, 620, 0.22, 0.7, -1.2), at(shiver, 0.78) * 0.8), "deck")
 
 
 @sound(NAME + "fall", "land")
 def tips(r):
-    # The tub goes over at 0.8 s and the bath runs out across the deck; the fruit rolls, and the spout knocks once.
+    # The tub is on its side at 0.6 s and the bath runs out, the monkey sits down in it at 0.75, the fruit rolls;
+    # at 1.47 it falls over, frozen stiff.
     over = mix(cedar(r, 1.7, 0.35), thump(0.45, 118, 42, 0.13), splash(r, 0.9, 1.8) * 1.0)
-    fruit = mix(*[at(mix(thump(0.08, 210, 110, 0.02, 1.0), strike(r, "wood", 210, 0.06, 0.3, 0.8) * 0.4), 1.12 + 0.1 * i + 0.012 * i * i) * (0.45 - 0.07 * i) for i in range(5)])
-    return cut(room(r, mix(at(groan(r, 0.7, glide(0.7, 50, 100), 0.7, None, (300, 650, 1200)), 0.1) * 0.5, at(over, 0.8) * 1.4, at(pour(r, 0.9, [(0, 1), (0.9, 0)], 430), 0.85) * 0.7, fruit, at(knock(r, KNOCK * 0.8), 1.75) * 0.6), "deck", 0.18), 1.95, 0.3)
+    fruit = mix(*[at(mix(thump(0.08, 210, 110, 0.02, 1.0), strike(r, "wood", 210, 0.06, 0.3, 0.8) * 0.4), 0.68 + 0.08 * i + 0.01 * i * i) * (0.45 - 0.07 * i) for i in range(5)])
+    return cut(room(r, mix(at(groan(r, 0.45, glide(0.45, 50, 100), 0.7, None, (300, 650, 1200)), 0.1) * 0.5, at(over, 0.6) * 1.4, at(pour(r, 0.9, [(0, 1), (0.9, 0)], 430), 0.65) * 0.7, fruit, at(splash(r, 0.25, 0.7), 0.75) * 0.4, at(mix(thump(0.2, 150, 62, 0.05), strike(r, "ice", 620, 0.25, 0.8, 0.6), knock(r, KNOCK * 0.8, 0.2) * 0.6), 1.47) * 0.8), "deck", 0.18), 1.8, 0.3)

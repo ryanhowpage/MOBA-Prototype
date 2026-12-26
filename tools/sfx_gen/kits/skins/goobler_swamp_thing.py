@@ -79,7 +79,7 @@ def last_croak(r):
 
 @sound(NAME + "fall", "land")
 def melt(r):
-    # He runs down into a puddle over a second, flat by 1.1 s; one drop, then two notes from the banjo.
+    # He runs down into a puddle over a second, flat by 1.1 s; the lily opens at 1.3, then two notes from the banjo.
     run = mix(*[at(mud(r, 0.3, 1.1 + 0.1 * i), 0.05 + 0.2 * i) * (0.6 + 0.06 * i) for i in range(5)])
     flat = mix(splash(r, 0.7, 1.4), thud(0.35, 115, 48, 0.1), mud(r, 0.35, 1.5) * 0.6)
-    return cut(room(r, mix(run, reeds(r, 0.9) * 0.6, bubbles(r, 1.3, 20, 380) * 0.6, at(flat, 1.05) * 1.2, at(bloop(r, 640, 0.12), 1.62) * 0.7, at(lp(banjo(r, [392.0, 293.7], 0.16), 2400), 1.72) * 0.6), "deck", 0.2), 2.1, 0.3)
+    return cut(room(r, mix(run, reeds(r, 0.9) * 0.6, bubbles(r, 1.3, 20, 380) * 0.6, at(flat, 1.02) * 1.8, at(bloop(r, 640, 0.12), 1.3) * 0.7, at(lp(banjo(r, [392.0, 293.7], 0.16), 2400), 1.52) * 0.6), "deck", 0.2), 2.1, 0.3)
