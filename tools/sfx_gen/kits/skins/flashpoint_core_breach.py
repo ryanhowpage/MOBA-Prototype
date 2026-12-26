@@ -125,7 +125,13 @@ def steady(r):
 
 @sound(ID + "_fall", "land")
 def fall(r):
-    # The core runs down and goes out at 0.8 s, she comes down, and three rings drop and roll flat.
-    down = hum(0.85, glide(0.85, 175, 48, 1.4), [(0, 0.8), (0.78, 0.6), (0.85, 0)], 0.6)
-    rings = mix(*[at(shield(r, f, 0.28, 0.35), 1.12 + 0.13 * j + 0.42 * (1 - 0.72 ** i)) * 0.7 ** i for j, f in enumerate((659, 523, 392)) for i in range(5)])
-    return fit(room(r, mix(down, counter(r, 0.75, 34, 5, 0.6) * 0.8, at(mix(click(r), drop(0.7, 110, 34, 0.18)), 0.8), at(mix(thud(0.3, 115, 46, 0.08), plate(r, 230) * 0.5, cloth(r, 0.25, 1.0)), 0.98), rings * 0.55), "deck"), 2.05)
+    # The core runs down and is dark at 0.8 s; three rings land round her at 0.86, 1.01 and 1.16 s,
+    # she is on her side at 1.17 s, and each ring rolls flat, faster and faster, like a coin.
+    down = hum(0.82, glide(0.82, 175, 46, 1.4), [(0, 0.8), (0.4, 0.8), (0.8, 0.15), (0.82, 0)], 0.6)
+
+    def coin(f):
+        ts = [0.42 * (1 - 0.74 ** i) for i in range(9)]
+        return mix(*[at(shield(r, f * (1 + 0.02 * i), 0.24, 0.3), t) * 0.84 ** i for i, t in enumerate(ts)])
+    rings = mix(*[at(coin(f), t) for f, t in ((659, 0.86), (523, 1.01), (392, 1.16))])
+    body = mix(thud(0.35, 112, 44, 0.09) * 1.2, plate(r, 230) * 0.5, cloth(r, 0.25, 1.0))
+    return fit(room(r, mix(down, counter(r, 0.75, 34, 5, 0.6) * 0.8, at(mix(click(r), drop(0.5, 100, 36, 0.14) * 0.6), 0.8), at(body, 1.17), rings * 0.55), "deck"), 1.95)

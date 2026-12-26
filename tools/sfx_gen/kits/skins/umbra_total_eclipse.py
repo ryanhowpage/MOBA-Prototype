@@ -123,7 +123,9 @@ def penumbra(r):
 
 @sound(ID + "_fall", "land")
 def fall(r):
-    # Knees at 0.55 s, the floor at 1.35 s; then a bead of light, and the first bird again.
-    low = drone(r, 1.4, 55.0, [(0, 0.8), (1.2, 0.6), (1.38, 0.5), (1.4, 0)])
-    bead = mix(strike(r, "glass", 1568, 0.6, 0.6, 0.4, 0.003), crown(r, 0.6, 1568, [(0, 1), (0.6, 0)]) * 0.5)
-    return fit(room(r, mix(low * 0.7, at(mix(shut(r), burst(r, 0.5, 120, 42, 0.12) * 0.7), 0.55), at(mix(shut(r, 1.2), thud(0.45, 100, 38, 0.13)), 1.33), at(bead, 1.55) * 0.5, at(bird(r, 3100), 1.98) * 0.45, at(bird(r, 3500), 2.2) * 0.4), "deck"), 2.45, 0.08)
+    # A bright point breaks out of him at 0.18 s and his hand shuts over it at 0.75 s; he goes down
+    # black at 1.1 s, and when the light wins at 1.55 s the first bird is back.
+    bead = mix(strike(r, "glass", 1568, 0.6, 0.7, 0.4, 0.003), crown(r, 0.58, 1568, [(0, 0.3), (0.17, 1), (0.52, 0.7), (0.58, 0)]))
+    low = drone(r, 0.95, 55.0, [(0, 0.1), (0.3, 0.9), (0.9, 0.7), (0.95, 0)])
+    day = mix(strike(r, "glass", 1174.7, 0.7, 0.6, 0.4, 0.003), crown(r, 0.7, 1174.7, [(0, 0.2), (0.12, 1), (0.7, 0)]), hush(r, 0.6, 300, 2400) * bell(0.6, 0.4, 1.0) * 0.5)
+    return fit(room(r, mix(at(bead, 0.18) * 0.7, at(shut(r), 0.72), at(low, 0.6) * 0.8, at(mix(shut(r, 1.2), thud(0.4, 100, 38, 0.12)), 1.12), at(day, 1.55) * 0.6, at(bird(r, 3100), 1.8) * 0.5, at(bird(r, 3500), 2.05) * 0.4), "deck"), 2.3, 0.08)

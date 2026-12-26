@@ -153,8 +153,9 @@ def lag_pop(r):
 
 @sound(ID + "_fall", "land")
 def fall(r):
-    # Her images catch up one after another and lie down where she did, at 1.1 s.
-    late = mix(*[at(pass_(r, 0.36, 1200 * 0.74 ** i, 0.4), 0.26 * i) * (0.8 - 0.13 * i) for i in range(4)])
-    body = mix(thud(0.35, 125, 46, 0.08), strike(r, "plate", 330, 0.25, 0.7, 0.3) * 0.7, cloth(r, 0.25, 0.5))
-    lie = mix(*[at(mix(thud(0.16, 150, 80, 0.04), pass_(r, 0.2, 420 / (1 + 0.3 * i), 0.5) * 0.5), 0.2 * i) * (0.6 - 0.18 * i) for i in range(3)])
-    return fit(room(r, mix(late, at(body, 1.08) * 1.1, at(lie, 1.28)), "deck"), 1.95)
+    # She is down at 0.6 s. Her images run in late, from 0.53 and 0.83 s, and lie down in the
+    # same place at 1.26 and 1.58 s, each a little softer.
+    body = mix(crack(r, 0.7), thud(0.35, 125, 46, 0.08) * 1.2, strike(r, "plate", 330, 0.25, 0.7, 0.3) * 0.7, cloth(r, 0.25, 0.5))
+    def late(f, d):
+        return mix(pass_(r, d, f, 0.35) * 0.8, at(mix(thud(0.2, 145, 74, 0.05), strike(r, "glass", f * 0.8, 0.3, 0.4, 0.3) * 0.25), d))
+    return fit(room(r, mix(pass_(r, 0.55, 1300, 0.3) * 0.7, at(body, 0.6), at(late(900, 0.73), 0.53) * 0.75, at(late(640, 0.75), 0.83) * 0.6), "deck"), 1.95)

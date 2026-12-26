@@ -111,7 +111,10 @@ def high_orbit(r):
 
 @sound(ID + "_fall", "land")
 def fall(r):
-    # He burns down, lands on his back at 1 s, and one plate stands humming in the ground.
-    burn = mix(roar(r, 1.0, 1500, 280, [(0, 0.8), (0.7, 0.5), (1.0, 0)]) * 0.5, embers(r, 1.0, 70))
-    hum = strike(r, "steel", 392, 0.8, 0.9, 0.5) * (0.65 + 0.35 * np.sin(2 * np.pi * 11 * tt(0.8)))
-    return fit(room(r, mix(burn * 0.7, at(mix(thud(0.45, 122, 42, 0.12) * 1.3, plate(r, 170), rubble(r, 0.5, 380) * 0.5), 1.02), at(mix(plate(r, 440) * 0.6, hum * 0.8), 1.32)), "deck"), 2.1)
+    # The wings open, he burns down on his knees and is ash by 1.2 s. The plate comes down
+    # at 1.31 s, sticks upright in the deck and hums to a stop.
+    burn = mix(roar(r, 1.25, 1700, 240, [(0, 0.5), (0.25, 0.9), (0.8, 0.6), (1.25, 0)]) * 0.55, embers(r, 1.2, 90))
+    hum = strike(r, "steel", 392, 0.7, 0.9, 0.5) * (0.65 + 0.35 * np.sin(2 * np.pi * 12 * tt(0.7)))
+    knees = mix(thud(0.25, 130, 52, 0.07), plate(r, 210) * 0.4) * 0.6
+    stick = mix(plate(r, 330), strike(r, "steel", 980, 0.3, 0.95, 0.2) * 0.5, thud(0.3, 140, 46, 0.08), rubble(r, 0.3, 420) * 0.4)
+    return fit(room(r, mix(wings(r, 0.3, 6, 900) * 0.45, burn * 0.7, at(knees, 0.74), at(stick, 1.31), at(hum * 0.7, 1.33)), "deck"), 2.1)

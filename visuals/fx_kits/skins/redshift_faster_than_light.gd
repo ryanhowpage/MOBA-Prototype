@@ -257,8 +257,7 @@ func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 ## in violet, then the amber of it, and the rings running after.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Burning.form(rec)
-	RayFx.light(root, AHEAD[f], [[Vector3(0.1, 0.2, 0), Vector3(0, 11.0, 0), 0.34 + 0.08 * f, 0.0]], 0.4, {"flow": 22.0, "foot": 0.1, "tip": 0.2, "taper": 0.5})
-	RayFx.light(root, BEHIND[f], [[Vector3(-0.1, 0.2, 0), Vector3(0, 11.0, 0), 0.34 + 0.08 * f, 0.28]], 0.6, {"flow": 6.0, "foot": 0.1, "tip": 0.2, "taper": 0.5})
+	RayFx.light(root, BEHIND[f], [[Vector3(0, 0.2, 0), Vector3(0, 11.0, 0), 0.34 + 0.08 * f, 0.0]], 0.55, {"flow": 14.0, "foot": 0.1, "tip": 0.2, "taper": 0.5})
 	_rings(root, f, [[0.10, 1.2 * sc, 0.0, 0.18], [0.7 * sc, 0.9 * sc, 0.12, 0.14], [1.4 * sc, 0.7 * sc, 0.24, 0.12]], 0.45, Vector2(0.2, 1.0), {"climb": 2.0})
 	_mist(root, 7, 0.5 * sc, 0.6 * sc, 0.7, 1.4)
 	return true
@@ -268,7 +267,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## line on the deck and go out together.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Burning.form(rec)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, Burning.REST, func() -> void:
 		for k in 2:
 			var s := 1.0 if k == 0 else -1.0
 			var line_ := Node3D.new()

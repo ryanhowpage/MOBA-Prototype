@@ -282,7 +282,7 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Burning.form(rec)
 	_embers(root, f, 12 + 6 * f, Vector3(0, 0.6, 0) * sc, 0.6 * sc, 1.6 * sc, 1.3)
 	Night.drift(root, plume(f), 6 + 2 * f, Vector3(0, 1.4, 0) * sc, 0.9 * sc, 0.5, 0.44 * sc, 1.7)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, Burning.REST, func() -> void:
 		Burning.hoops(root, FALL[f], [[0.10, 1.2 * sc, 0.0, 0.18]], 0.9)
 		PuffFx.burst(root, SOOT[0], SOOT[1], PuffFx.disc(8, 0.6 * sc, 0.8 * sc, 0.5), 1.1, 0.4, {"rise": 0.4})
 		_embers(root, f, 10, Vector3(0, 0.2, 0), 0.7 * sc, 1.0, 1.5))

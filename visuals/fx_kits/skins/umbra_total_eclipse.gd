@@ -220,8 +220,8 @@ func idle(root: Node3D, _rec: Dictionary, champ) -> void:
 ## and the daylight comes back over the deck.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Burning.form(rec)
-	OrbFx.hang(root, OrbFx.ECLIPSE, SKY[f], [[Vector3(0, 2.6, 0) * sc, 0.40 * sc, 0.0, 0.8]], 0.6, {"dawn": 0.02, "dusk": 0.3, "swell": Vector2(1.0, 0.1), "reach": 3.0})
-	RayFx.light(root, SKY[f], [[Vector3(0, 2.6, 0) * sc, Vector3(0, 10.0, 0), 0.24 + 0.08 * f, 0.1]], 0.45, {"flow": 18.0, "foot": 0.3, "tip": 0.2, "taper": 0.6})
+	OrbFx.hang(root, OrbFx.SUN, SKY[f], [[Vector3(0, 2.15, -0.4) * sc, 0.40 * sc, 0.0]], 0.5, {"dawn": 0.02, "dusk": 0.3, "swell": Vector2(1.0, 0.1), "reach": 3.0})
+	RayFx.light(root, SKY[f], [[Vector3(0, 2.15, -0.4) * sc, Vector3(0, 10.0, 0), 0.24 + 0.08 * f, 0.1]], 0.45, {"flow": 18.0, "foot": 0.3, "tip": 0.2, "taper": 0.6})
 	Burning.hoops(root, SKY[0], [[0.08, 1.7 * sc, 0.15, 0.3]], 0.7, Vector2(0.1, 1.0))
 	_stars(root, f, 10 + 8 * f, Vector3(0, 1.0, 0), 1.0 * sc, 1.6 * sc, 1.0)
 	return true
@@ -231,7 +231,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## has become, and the day goes over the deck in one wide ring.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Burning.form(rec)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, Burning.REST, func() -> void:
 		OrbFx.hang(root, OrbFx.SUN, SKY[0], [[Vector3(0, 0.35, 0) * sc, 0.30 * sc, 0.0]], 0.55, {"dawn": 0.04, "dusk": 0.4, "swell": Vector2(0.3, 1.0), "reach": 3.0})
 		Burning.rays(root, SKY[0], 7 + 2 * f, Vector3(0, 0.3, 0), 0.1, 1.3 * sc, 0.22, 0.6, 0.45)
 		Burning.hoops(root, SKY[0], [[0.10, 1.9 * sc, 0.08, 0.34], [0.10, 1.4 * sc, 0.16, 0.2]], 0.75, Vector2(0.1, 1.0))

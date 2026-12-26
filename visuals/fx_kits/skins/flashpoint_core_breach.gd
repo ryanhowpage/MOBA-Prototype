@@ -210,7 +210,7 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var rows := []
 	for i in 5:
 		rows.append([0.08, (0.55 + 0.12 * i) * sc, 0.05 + 0.055 * i * (i + 2), 0.13 - 0.014 * i])
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, Burning.REST, func() -> void:
 		Burning.hoops(root, BLUE[f], rows, 0.26, Vector2(0.85, 1.0), {"strength": 0.8})
 		Burning.hoops(root, HAZARD, [[0.08, 0.3 * sc, 0.0, 0.14]], 1.6, Vector2.ONE, {"strength": 0.7}))
 	return true
