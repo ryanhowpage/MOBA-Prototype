@@ -25,7 +25,7 @@ FURS = [("D6E6E0", WHITE), ("C2DCD4", "F6FFFB"), ("E2E8EE", WHITE)]
 def head(s):
     h = s.on("head")
     # White fur over the top of the helmet and down the nape.
-    h.add(vm.moved(vm.ellipsoid(.128, .080, .136, 18, 8), tr(0, .092, -.026)), k.fade("C2DCD4", WHITE, .03, .16, 1))
+    h.add(vm.moved(vm.ellipsoid(.128, .080, .136, 14, 6), tr(0, .092, -.026)), k.fade("C2DCD4", WHITE, .03, .16, 1))
     nw.ruff(h, [(.150, .060, .066, 8, .085, .042, -30, 0, 360, -.026), (.112, .104, .112, 11, .092, .046, 8, 0, 360, -.026), (.050, .118, .122, 9, .100, .048, 36, 80, 280, -.020), (-.020, .116, .120, 8, .100, .048, 48, 88, 272, -.016)], FURS, 2)
     # A diadem: a small moon and its two crescents on a gold band.
     h.add(vm.moved(vm.band(-.007, .007, .136, .144, 2, .008, 26), tr(0, .078, -.018) @ rot(x=-10)), GOLD + "m")
@@ -35,7 +35,7 @@ def head(s):
     for side in (-1, 1):
         h.add(crescent(.021, .0085), GOLD + "m", tr(.050 * side, .098, .124) @ rot(y=22 * side) @ rot(z=0 if side > 0 else 180), flat=True)
         name = "_feeler_l" if side > 0 else "_feeler_r"
-        nw.feeler(s.on(name), [(0, 0, 0), (.030, .080, .020), (.080, .165, .016), (.150, .230, -.012), (.215, .262, -.050)], side, .0095, 11, .092, ("A87E3C", "FFF0B8"), first=.16)
+        nw.feeler(s.on(name), [(0, 0, 0), (.030, .080, .020), (.080, .165, .016), (.150, .230, -.012), (.215, .262, -.050)], side, .0110, 10, .092, ("D8B458", "FFF6D0"), first=.16)
         h.add(vm.ellipsoid(.019, .016, .019, 8, 6), GOLD + "m", tr(.050 * side, .132, .060))
 
 
@@ -66,8 +66,12 @@ def collar(s):
         for i in range(n):
             a = 360 * (i + .5 * q) / n
             g = math.radians(a)
-            paint = nw.plume(l, WHITE, (AQUA, MINT)[q], GOLD, .35)
-            c.add(nw.feather(l, .088, nw.POINT, .012), paint, nw.hang((math.sin(g) * rx, y, math.cos(g) * rz), a, out))
+            paint = nw.plume(l, WHITE, (AQUA, MINT)[q], None, .30)
+            m = nw.hang((math.sin(g) * rx, y, math.cos(g) * rz), a, out)
+            if q:
+                nw.soft(c, nw.feather(l, .100, nw.POINT, .012), paint, m)
+            else:
+                c.add(nw.feather(l, .100, nw.POINT, .012), paint, m)
     c.add(vm.loft([(.690, .150, .112, 2.1), (.725, .205, .160, 2.1), (.765, .190, .158, 2.1), (.795, .125, .118, 2.1)], 20, cap0=.2, cap1=None), k.fade("C6DAD6", WHITE, .69, .78, 1))
     nw.ruff(c, [(.790, .112, .104, 12, .105, .052, -8, 0, 360), (.755, .158, .128, 14, .120, .058, 18, 0, 360), (.715, .168, .130, 14, .120, .056, 44, 0, 360)], FURS, 4)
 
@@ -128,14 +132,14 @@ def ribbon(length, wide, twist, first=False, last=False):
 def wings(s):
     for side in (1, -1):
         f = nw.Wing(FORE, (0, 0), cup=.07, veins=6, pleat=.006, scallop=.03)
-        f.build(s.on("_wing_l" if side > 0 else "_wing_r"), side, rot(y=14) @ rot(x=-4), silk(True), [.02, .22, .50, .70, .76, .80, .93, 1.0], 27)
+        f.build(s.on("_wing_l" if side > 0 else "_wing_r"), side, rot(y=14) @ rot(x=-4), silk(True), [.02, .22, .50, .70, .76, .80, .93, 1.0], 24)
         f.spar(.018, MAROON, .0, tip=.35)
         for u in (.20, .36, .52, .68, .82):
             f.vein(u, .05, .96, .0045, "8CCBBBn")
         moon(f, .40, .60, .058, 25)
         f.strip(.850, .878, .12, .84, "team", 18)
         h = nw.Wing(HIND, (0, 0), cup=.05, veins=5, pleat=.006, scallop=.0)
-        h.build(s.on("_hind_l" if side > 0 else "_hind_r"), side, rot(y=18) @ tr(0, 0, -.022), silk(False), [.02, .28, .52, .70, .76, .80, .93, 1.0], 24)
+        h.build(s.on("_hind_l" if side > 0 else "_hind_r"), side, rot(y=18) @ tr(0, 0, -.022), silk(False), [.02, .28, .52, .70, .76, .80, .93, 1.0], 21)
         for u in (.20, .38, .66, .80):
             h.vein(u, .05, .95, .0040, "8CCBBBn")
         moon(h, .36, .56, .046, -35)
@@ -158,11 +162,11 @@ def gown(s):
     # Long petals over the coat, open at the seams in front and behind.
     for i, a in enumerate((36, 64, 92, 120, 148, 212, 240, 268, 296, 324)):
         g = math.radians(a)
-        l = (.60, .52)[i % 2]
-        p = (math.sin(g) * .212, -.075, math.cos(g) * .172)
-        low, high = ((MINT, JADE), (WHITE, AQUA))[i % 2]
-        out = 13 + 3 * abs(math.cos(g))
-        r.add(nw.feather(l, .135, nw.POINT, .035, cup=.16), nw.plume(l, low, high, GOLD, .25), nw.hang(p, a, out))
+        l = (.64, .56)[i % 2]
+        p = (math.sin(g) * .182, .030, math.cos(g) * .145)
+        low, high = (("CFF3E6", "5DB5A4"), (WHITE, "A9E4D5"))[i % 2]
+        out = 15 + 3 * abs(math.cos(g))
+        r.add(nw.feather(l, .165, nw.ROUND, .030, cup=.20, ridge=.05), nw.plume(l, low, high, None, .15), nw.hang(p, a, out))
     # Cuffs of white fur.
     for name in ("arm_l", "arm_r"):
         a = s.on(name)

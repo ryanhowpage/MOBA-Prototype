@@ -64,7 +64,7 @@ def mask(s):
         # Eyes at the corners, leaning out, with the dark spot that always
         # seems to look at you.
         e = tr(.138 * side, .092, .030) @ rot(z=-24 * side) @ rot(y=30 * side)
-        deep, lit = k.srgb("3A0E66"), k.srgb("D39BFF")
+        deep, lit = k.srgb("6A22B4"), k.srgb("F0D2FF")
 
         def eye(co, deep=deep, lit=lit):
             spot = math.hypot(co[0], co[1] + .010) / .020
@@ -74,7 +74,7 @@ def mask(s):
         h.add(vm.ellipsoid(.054, .080, .062, 20, 14), eye, e)
         h.add(vm.torus(.052, .0080, 20, 5), NIGHT, e @ tr(-.016 * side, 0, -.006) @ rot(z=90) @ vm.scl(1.42, 1, 1.12))
         arc = [Vector((.034 * math.cos(g), .056 * math.sin(g), .050)) for g in (math.radians(35 + 110 * i / 8) for i in range(9))]
-        h.add(vm.tube(arc, .0036, 4), EDGE, e)
+        h.add(vm.tube(arc, .0050, 4), EDGE, e)
         # Jaws: two hooked mandibles and a feeler beside each.
         h.add(vm.tube([near(.034 * side, -.120, .10, -.008), near(.044 * side, -.130, .10, .012) + Vector((0, -.020, .012)), near(.012 * side, -.150, .10, .0) + Vector((0, -.030, .020))], .014, 7, [.016, .014, .003]), "C9F2A8")
         h.add(vm.tube([near(.050 * side, -.090, .09, -.004), near(.066 * side, -.115, .09, .020), near(.056 * side, -.150, .10, .028)], .006, 5, [.007, .006, .003]), MOSS)
@@ -195,6 +195,17 @@ def wings(s):
             h.vein(u, .03, .97, .0060, "D9A6FFg")
 
 
+def edge_at(piece, y):
+    """How far forward (Z) a blade's cutting edge stands at height `y`."""
+    pts = [piece["local"] @ v.co for v in piece["bm"].verts]
+    hits = []
+    for e in piece["bm"].edges:
+        a, b = (piece["local"] @ v.co for v in e.verts)
+        if min(a.y, b.y) <= y <= max(a.y, b.y) and abs(a.y - b.y) > 1e-6:
+            hits.append(lerp(a.z, b.z, (y - a.y) / (b.y - a.y)))
+    return max(hits, default=max(p.z for p in pts))
+
+
 def build(b):
     s = Skin(b, __file__)
 
@@ -208,12 +219,14 @@ def build(b):
             p["color"] = k.fade(JADE, LEAF, -.30, .0, 1)
         elif i in (2, 7, 16, 21, 56, 57, 59, 60, 67, 68, 69, 87, 93, 96, 106):
             p["color"] = lambda co: tuple(k.srgb("1F7A60"))
-    s.body(drop=["cowl", "@head", 29, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, *range(45, 51)], change=change)
+    own = s.body(drop=["cowl", "@head", 29, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, *range(45, 51)], change=change)
+    steel = next(p for p in own if p["i"] == 102)
     mask(s)
     shell(s)
     claws(s)
     wings(s)
     # Teeth on the forearm blade.
     e = s.on("_blade")
-    for i in range(7):
-        e.add(vm.tube([(-.04, .06 - .10 * i, .100), (-.04, .045 - .10 * i, .150 - .003 * i)], .010, 4, [.014, .001]), VIOLET)
+    for y in (.06 - .10 * i for i in range(7)):
+        z = edge_at(steel, y)
+        e.add(vm.tube([(-.04, y, z - .012), (-.04, y - .015, z + .034)], .010, 4, [.015, .001]), VIOLET)

@@ -179,12 +179,12 @@ def feeler(pen, path, side, r=.010, pairs=11, reach=.085, colors=("8A7A68", "E8D
     pts = curve([Vector(p) for p in path], 4)
     flip = vm.scl(side, 1, 1)
     n = len(pts) - 1
-    pen.add(vm.moved(vm.tube(pts, r, 5, [r * (1 - .75 * i / n) for i in range(n + 1)]), flip), colors[0])
+    a, b = hexes(colors[0]), hexes(colors[1])
+    soft(pen, vm.moved(vm.tube(pts, r, 5, [r * (1 - .75 * i / n) for i in range(n + 1)]), flip), lambda co: tuple(a), None, (0, 0, 0))
 
     def at(t):
         i = min(int(t * n), n - 1)
         return pts[i].lerp(pts[i + 1], t * n - i), (pts[i + 1] - pts[i]).normalized()
-    a, b = hexes(colors[0]), hexes(colors[1])
     for i in range(pairs):
         t = lerp(first, .97, i / (pairs - 1))
         p, d = at(t)
@@ -195,7 +195,7 @@ def feeler(pen, path, side, r=.010, pairs=11, reach=.085, colors=("8A7A68", "E8D
             m = p.lerp(e, .55) + d * (-w * .10)
             bm = vm.moved(vm.tube([p, m, e], r * .5, 3, [r * .62, r * .55, r * .22]), flip)
             root = Vector((p.x * side, p.y, p.z))
-            pen.add(bm, lambda co, root=root, w=w: tuple(mix(a, b, (Vector(co) - root).length / w)))
+            soft(pen, bm, lambda co, root=root, w=w: tuple(mix(a, b, (Vector(co) - root).length / w)), None, (0, 0, 0))
 
 
 # ------------------------------------------------------------------ moth wings

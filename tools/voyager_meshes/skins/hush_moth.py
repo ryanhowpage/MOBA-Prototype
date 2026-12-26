@@ -19,7 +19,7 @@ from voyagers import o6kit as k
 SMOKE, DUST, ASH = "85787A", "C2B4AA", "EFE6DC"
 SNOW, BARK, SOOT = "FBF6EF", "7A665C", "2C252E"
 PLUM, LILAC, GLOW = "4B3568", "B79AE8", "E3CCFFg"
-FURS = [("B3A6A2", SNOW), ("9C8F90", ASH), ("C2B6B0", "FFFFFF"), ("A89A98", "E2D6CC")]
+FURS = [("BBA898", "FFF9EF"), ("A8968A", "F4E6D6"), ("CBB9A9", "FFFFFF"), ("B09E90", "EADAC8")]
 
 
 # ------------------------------------------------------------------ the mask
@@ -47,17 +47,17 @@ def mask(s):
     for side in (-1, 1):
         # A great round eye of many small lenses, lit from inside.
         e = tr(.080 * side, .022, .078) @ rot(y=38 * side) @ rot(x=-6, z=-14 * side)
-        dark, lit = k.srgb("22123A"), k.srgb("C9A6FF")
+        dark, lit = k.srgb("4A2A86"), k.srgb("E2CCFF")
 
         def lens(co, dark=dark, lit=lit):
             r = math.hypot(co[0] + .010, co[1] - .012) / .062
             spark = .5 + .5 * math.cos(co[0] * 330) * math.cos(co[1] * 330)
             return tuple(dark + (lit - dark) * min(1, smoothstep(1.0, .15, r) * (.60 + .40 * spark)))
-        h.add(vm.moved(vm.ellipsoid(.052, .064, .044, 20, 14), rot(x=0)), lens, e)
-        h.add(vm.torus(.050, .0060, 20, 5), SOOT + "n", e @ tr(0, 0, .004) @ vm.scl(1, 1.24, 1) @ rot(x=90))
-        ring = [Vector((.037 * math.cos(g), .047 * math.sin(g), .0325)) for g in (math.radians(20 + 300 * i / 18) for i in range(19))]
-        h.add(vm.tube(ring, .0030, 4), GLOW, e)
-        h.add(vm.ellipsoid(.0095, .0125, .004, 8, 5), "FFFFFFg", e @ tr(-.012, .022, .0405))
+        h.add(vm.moved(vm.ellipsoid(.058, .070, .050, 20, 14), rot(x=0)), lens, e)
+        h.add(vm.torus(.056, .0060, 20, 5), SOOT + "n", e @ tr(0, 0, .004) @ vm.scl(1, 1.24, 1) @ rot(x=90))
+        ring = [Vector((.041 * math.cos(g), .051 * math.sin(g), .0370)) for g in (math.radians(20 + 300 * i / 18) for i in range(19))]
+        h.add(vm.tube(ring, .0042, 4), GLOW, e)
+        h.add(vm.ellipsoid(.0095, .0125, .004, 8, 5), "FFFFFFg", e @ tr(-.012, .022, .0465))
         # Feathered cheeks.
         for i in range(4):
             p = near(.105 * side, -.030 - .018 * i, .055 - .020 * i, -.010)
@@ -69,8 +69,8 @@ def mask(s):
         h.add(vm.tube([near(.020 * side, -.062, .13, -.006), near(.022 * side, -.070, .14, .020), near(.017 * side, -.050, .15, .030)], .012, 6, [.014, .013, .003]), BARK)
         # Feelers, in two joints.
         root, tip = ("_feeler_l", "_feeler_tip_l") if side > 0 else ("_feeler_r", "_feeler_tip_r")
-        nw.feeler(s.on(root), [(0, 0, 0), (.030, .055, .012), (.056, .105, .010), (.077, .152, .000)], side, .0105, 6, .080, (SOOT, "CDBEB2"), first=.25)
-        nw.feeler(s.on(tip), [(0, 0, 0), (.026, .048, -.012), (.060, .098, -.036), (.108, .140, -.062)], side, .0085, 8, .078, (SOOT, "CDBEB2"), first=.02)
+        nw.feeler(s.on(root), [(0, 0, 0), (.030, .055, .012), (.056, .105, .010), (.077, .152, .000)], side, .0150, 6, .088, ("8A7A74", "FFF6EA"), first=.25)
+        nw.feeler(s.on(tip), [(0, 0, 0), (.026, .048, -.012), (.060, .098, -.036), (.108, .140, -.062)], side, .0120, 8, .086, ("8A7A74", "FFF6EA"), first=.02)
         h.add(vm.ellipsoid(.020, .017, .020, 8, 6), SOOT, tr(.050 * side, .118, .060))
     # A crest of fur over the crown and down the nape.
     nw.ruff(h, [(.112, .060, .062, 6, .085, .040, -34, 100, 260, -.020), (.062, .104, .106, 8, .095, .046, 6, 96, 264, -.016), (.002, .110, .112, 8, .095, .046, 30, 98, 262, -.016)], FURS, 3)
@@ -118,19 +118,19 @@ def eyespot(w, u, v, r, turn=0.0):
 def wings(s):
     for side in (1, -1):
         f = nw.Wing(FORE, (0, 0), cup=.07, veins=7, pleat=.007, scallop=.075)
-        paint = dusty([(0, SMOKE), (.20, "DCD0C6"), (.40, "B5A69E"), (.45, "F6EEE4"), (.66, "DCD0C6"), (.76, "8B7A78"), (.83, "F2E9DF"), (.90, "B09E95"), (1.0, "6E5F62")], .14)
+        paint = dusty([(0, SMOKE), (.20, "F3DDC8"), (.40, "CDB49E"), (.45, "FFF8EE"), (.66, "EDD5BD"), (.76, "8B7A78"), (.83, "F2E9DF"), (.90, "B09E95"), (1.0, "6E5F62")], .14)
         f.build(s.on("_wing_l" if side > 0 else "_wing_r"), side, rot(y=14) @ rot(x=-6), paint, [.02, .20, .40, .45, .66, .76, .83, .90, 1.0], 25)
         f.spar(.017, SOOT, .0, tip=.35)
         for u in (.16, .30, .45, .60, .75):
             f.vein(u, .05, .95, .0050, "9A8A86n")
-        eyespot(f, .43, .63, .070, 20)
+        eyespot(f, .43, .62, .082, 20)
         f.strip(.845, .872, .10, .84, "team", 18)
         h = nw.Wing(HIND, (0, 0), cup=.05, veins=6, pleat=.007, scallop=.085)
-        paint = dusty([(0, SMOKE), (.30, "EDE3D9"), (.52, "C2B4AA"), (.60, "8B7A78"), (.72, "F2E9DF"), (.88, "B09E95"), (1.0, "6E5F62")], .14)
+        paint = dusty([(0, SMOKE), (.30, "F3DDC8"), (.52, "CDB49E"), (.60, "8B7A78"), (.72, "F2E9DF"), (.88, "B09E95"), (1.0, "6E5F62")], .14)
         h.build(s.on("_hind_l" if side > 0 else "_hind_r"), side, rot(y=20) @ rot(x=5) @ tr(0, 0, -.022), paint, [.02, .30, .52, .60, .72, .88, 1.0], 22)
         for u in (.25, .45, .65):
             h.vein(u, .05, .94, .0045, "9A8A86n")
-        eyespot(h, .52, .60, .052, -30)
+        eyespot(h, .52, .60, .062, -30)
         h.strip(.845, .875, .22, .80, "team", 14)
         # Fur where the wings leave her back.
         t = s.on("torso")
@@ -170,7 +170,7 @@ def ghost(s):
     """Her after-images: the outline of a moth, wings up."""
     for i in (0, 1):
         g = s.on("_ghosts[%d]" % i)
-        body = vm.merge(vm.moved(vm.loft([(0, .02, .02, 2), (.30, .10, .09, 2), (.70, .13, .11, 2), (1.02, .15, .12, 2), (1.30, .16, .12, 2)], 8), tr()), vm.moved(vm.ellipsoid(.13, .14, .13, 8, 5), tr(0, 1.50, .06)))
+        body = vm.merge(vm.moved(vm.loft([(.02, .075, .070, 2), (.30, .10, .09, 2), (.70, .13, .11, 2), (1.02, .15, .12, 2), (1.30, .16, .12, 2)], 8), tr()), vm.moved(vm.ellipsoid(.13, .14, .13, 8, 5), tr(0, 1.50, .06)))
         g.add(body, "var:_ghost_mat")
         for side in (1, -1):
             for edge, y, vs in ((FORE, 1.30, (.02, 1)), (HIND, 1.20, (.02, 1))):
