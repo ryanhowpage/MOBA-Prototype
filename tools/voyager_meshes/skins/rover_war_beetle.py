@@ -143,7 +143,7 @@ def horned(s):
 
 def build(b):
     s = Skin(b, __file__)
-    s.body(drop=["@_dish", "@_pennants", "patch", "name_plate", *range(27, 45), 49, 54])
+    s.body(drop=["@_dish", "@_pennants", "patch", "name_plate", *range(21, 45), 49, 54])
     shells(s)
     shield(s)
     horned(s)

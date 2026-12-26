@@ -32,7 +32,7 @@ def robe(s):
             p.add(cog(r, r * .60, 9, .018, False), c, m, flat=True)
             for turn in (0, 90):
                 p.add(k.bar(r * .20, r * 1.3, .010), c, m @ rot(z=turn) @ tr(0, 0, .006))
-            p.add(vm.sphere_patch(r * .24, 0, 360, 10, 90, 7, 2, ry=.022), RICH, m @ tr(0, 0, .008) @ FRONT)
+            p.add(vm.sphere_patch(r * .24, 0, 360, 20, 90, 6, 1, ry=.022), RICH, m @ tr(0, 0, .008) @ FRONT)
 
 
 def mantle(s):
@@ -118,7 +118,7 @@ def drones(s):
             if f == 0:
                 add(vm.moved(turned([(0, -.074), (.044, -.050), (.058, -.018), (.050, .016), (0, .034)], 8), FRONT), "C08A36")
                 for z, r in ((-.044, .0505), (-.008, .0585)):
-                    add(vm.torus(r, .0085, 8, 3), glow, tr(0, 0, z) @ FRONT)
+                    add(vm.torus(r, .0085, 7, 3), glow, tr(0, 0, z) @ FRONT)
                 add(vm.ellipsoid(.034, .032, .028, 6, 4), "4A2E1A", tr(0, 0, .046))
                 for e in (-1, 1):
                     teeth = [((.052 if j % 2 else .038) * math.cos(j * math.pi / 7), (.052 if j % 2 else .038) * math.sin(j * math.pi / 7)) for j in range(14)]
@@ -127,7 +127,7 @@ def drones(s):
             elif f == 1:
                 add(vm.moved(turned([(0, -.182), (.012, -.138), (.032, -.100), (.034, -.062), (.018, -.030), (0, -.012)], 7), FRONT), "D8A648")
                 for z, r in ((-.110, .029), (-.082, .035), (-.054, .032)):
-                    add(vm.torus(r, .006, 7, 3), glow, tr(0, 0, z) @ FRONT)
+                    add(vm.torus(r, .006, 6, 3), glow, tr(0, 0, z) @ FRONT)
                 add(vm.ellipsoid(.028, .030, .036, 6, 4), "8A5A28", tr(0, .002, .014))
                 add(vm.ellipsoid(.026, .022, .022, 6, 4), "3A2418", tr(0, 0, .062))
                 for e in (-1, 1):
