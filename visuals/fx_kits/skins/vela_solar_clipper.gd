@@ -154,24 +154,29 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	Sea.splash(root, _sea(f), Vector3.ZERO, (0.6 + 0.15 * f) * sc, 10 + 4 * f)
 
 
-## She has gone out with the light (her own recall): her wake closes.
+## Her ship has sailed out with the light (her own recall): its wake closes.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Water.form(rec)
 	bow_wave(root, f, 0.0, 1.0 * sc, 0.9)
 	Water.hoops(root, LIGHT[f], [[1.3 * sc, 0.08, 0.0, 0.2], [0.9 * sc, 0.08, 0.18, 0.14]], 1.0, Vector2(0.2, 1.2))
-	AbilityFx.particles(root, {"tex": "spark", "col": _sea(f)[1], "ring": [0.1, 0.9 * sc], "pos": Vector3(0, 0.2, 0), "amount": 18 + 8 * f, "life": 1.3, "speed": 1.6, "dir": Vector3.UP, "spread": 15.0, "size": 0.12, "once": true})
+	AbilityFx.particles(root, {"tex": "spark", "col": _sea(f)[1], "ring": [0.1, 0.9 * sc], "pos": Vector3(0, 0.6, 0) * sc, "amount": 18 + 8 * f, "life": 1.3, "speed": 1.6, "dir": Vector3.UP, "spread": 15.0, "size": 0.12, "once": true})
 	return true
 
 
-## The gray sail lies over her (her own death): the last gold runs out of it.
+## The gray sail is down over her at 1.23 s (her own death): the light under it
+## is pressed out along the floor, and the last gold rises when she is gone.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Water.form(rec)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	var gold: Color = _sea(f)[1]
+	MomentKit.later(root, 1.2, func() -> void:
+		Water.hoops(root, LIGHT[f], [[1.5 * sc, 0.08, 0.0, 0.18]], 0.6, Vector2(0.5, 1.1))
+		AbilityFx.particles(root, {"tex": "smoke", "col": Color("C8C0AC", 0.5), "add": false, "ring": [0.8 * sc, 1.0 * sc], "pos": Vector3(0, 0.1, 0), "amount": 10, "life": 0.7, "speed": 0.9, "dir": Vector3.UP, "spread": 70.0, "size": 0.3, "grow": 1.8, "once": true}))
+	MomentKit.later(root, 1.56, func() -> void:
 		Water.hoops(root, LIGHT[f], [[0.9 * sc, 0.08, 0.0, 0.16]], 1.0, Vector2(1.0, 0.2))
 		_scraps(root, Color("C8C0AC"), sc, 8 + 4 * f)
-		AbilityFx.particles(root, {"tex": "spark", "col": _sea(f)[1], "ring": [0.2, 0.8 * sc], "pos": Vector3(0, 0.1, 0), "amount": 12 + 5 * f, "life": 1.4, "speed": 1.0, "dir": Vector3.UP, "spread": 12.0, "size": 0.1, "once": true}))
+		AbilityFx.particles(root, {"tex": "spark", "col": gold, "ring": [0.2, 0.8 * sc], "pos": Vector3(0, 0.1, 0), "amount": 12 + 5 * f, "life": 1.2, "speed": 1.0, "dir": Vector3.UP, "spread": 12.0, "size": 0.1, "once": true}))
 	return true
 
 

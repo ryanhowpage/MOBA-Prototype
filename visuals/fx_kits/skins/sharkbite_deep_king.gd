@@ -204,21 +204,24 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	_now = Water.form(rec)
 	Sea.pool(root, _water(), 1.5 * sc, 1.7, {"thick": 0.7, "spread": 0.2})
+	Sea.splash(root, _water(), Vector3(0, 0.9, 0) * sc, 0.6 * sc, 10)
 	Water.hoops(root, SEAS[_now], [[1.4 * sc, 0.09, 0.0, 0.26], [1.0 * sc, 0.09, 0.12, 0.2]], 0.9, Vector2(1.0, 0.1), {"spin": 6.0})
 	Sea.bubbles(root, _water()[2], 12, 0.6 * sc, 1.2 * sc, 1.0, 0.16)
 	return true
 
 
-## The crew has carried him down (his own death): a last fin, then flat water.
+## His knees hit at 0.77 s, he falls forward at 1.17 s and the crew comes under
+## him (his own death). Once they have him, the water shuts over the place.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	_now = Water.form(rec)
 	var now := _now
 	var sea := _water()
-	Sea.pool(root, sea, 1.9 * sc, VoyagerMoments.BODY_GONE + 1.4, {"thick": 0.6, "spread": 1.0})
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Water.leap(root, now, Vector3(-0.7, 0, 0) * sc, Vector3.RIGHT, 1.4 * sc, 0.35 * sc, 0.8 * sc, 0.8)
-		Sea.bubbles(root, sea[2], 14, 0.8 * sc, 1.2 * sc, 1.1, 0.18)
-		if now > 1:
-			Water.Deep.toss(root, Water.plank(false), 6, Vector3(0, 0.2, 0), 1.2, 1.8, 0.55, 1.0))
+	MomentKit.later(root, 0.3, func() -> void:
+		Sea.pool(root, sea, 1.9 * sc, 2.5, {"thick": 0.6, "spread": 0.8}))
+	Sea.splash(root, sea, Vector3(0, 0.2, 0), 0.6 * sc, 10, 0.77)
+	Sea.splash(root, sea, Vector3(0, 0.2, 0), 0.9 * sc, 14 + 4 * now, 1.17)
+	MomentKit.later(root, 1.56, func() -> void:
+		Water.hoops(root, SEAS[now], [[1.5 * sc, 0.09, 0.0, 0.24], [1.1 * sc, 0.09, 0.14, 0.18]], 0.9, Vector2(1.0, 0.1), {"spin": 5.0})
+		Sea.bubbles(root, sea[2], 14, 0.7 * sc, 1.2 * sc, 1.1, 0.18))
 	return true
