@@ -1050,6 +1050,7 @@ func attach_world(w) -> void:
 	if reactor != null:
 		reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 		reactor.captured.connect(func(t): _reactor_captures[t] += 1)
+		reactor.captured.connect(func(t): Game.story.on_objective(Game.match_time, t, reactor.rules.display_name))
 		reactor.captured.connect(func(t): _notice_all(CaptureReactor.capture_notice(t, reactor.rules), Game.team_color(t)))
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
@@ -1344,6 +1345,7 @@ func _server_tick(delta: float) -> void:
 	elif _load_left < 0.0:
 		_surrender_process(delta)
 	_tick += 1
+	Game.story.tick(Game.match_time, Scoreboard.team_gold)
 	_assign_ids()
 	var effects := _collect_effects()
 	_roster_left -= delta
@@ -2621,8 +2623,9 @@ func _pause_for_disconnect(player_name: String) -> void:
 	_notice_everyone(reason, DarkRelay.UI_LINE)
 
 
-func _on_team_eliminated(team: int, _by_team: int) -> void:
+func _on_team_eliminated(team: int, by_team: int) -> void:
 	_eliminated_at[team] = Game.match_time
+	Game.story.on_core(Game.match_time, by_team)
 
 
 func _drafted_setup() -> Dictionary:
@@ -4604,18 +4607,24 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 		for t in team_count():
 			teams[t].reactor_captures = _reactor_captures[t]
 			teams[t].eliminated_at = _eliminated_at.get(t)
-			teams[t].cores_credited = 0
-		for defender in Game.eliminated:
-			var highest := 0.0
-			var credit := -1
-			for t in team_count():
-				var damage: float = _structure_damage[defender].get(t, 0.0)
-				if damage > highest:
-					highest = damage
-					credit = t
-			if credit >= 0:
-				teams[credit].cores_credited += 1
+			teams[t].cores_credited = _cores_credited()[t]
 	return result
+
+
+## The Delta: how many knocked-out teams each team did the most damage to.
+func _cores_credited() -> Array:
+	var cores := [0, 0, 0]
+	for defender in Game.eliminated:
+		var highest := 0.0
+		var credit := -1
+		for t in team_count():
+			var damage: float = _structure_damage[defender].get(t, 0.0)
+			if damage > highest:
+				highest = damage
+				credit = t
+		if credit >= 0:
+			cores[credit] += 1
+	return cores
 
 
 ## Ends the results screen: everyone keeps their seat, ready flags clear, and
@@ -5122,6 +5131,8 @@ func _watch_state() -> Dictionary:
 	if _tick % WatchFeed.EVERY == 0:
 		out["cooldowns"] = WatchFeed.cooldowns(voyagers)
 		out["objectives"] = WatchFeed.objectives()
+	if _tick % WatchFeed.STATS_EVERY == 0:
+		out["stats"] = WatchFeed.stats(voyagers, _tick / WatchFeed.STATS_EVERY, _cores_credited(), _reactor_captures)
 	return out
 
 

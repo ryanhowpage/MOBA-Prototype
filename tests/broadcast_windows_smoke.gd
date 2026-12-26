@@ -7,11 +7,15 @@ extends Node
 ## It watches a match of bots and checks: the broadcast carries no hints or
 ## messages, only the one bar; the server sends every Voyager's cooldowns and
 ## the objectives; the Control Window follows players, moves to saved cameras
-## and saves new ones, passes its keys on, and finds a fight.
+## and saves new ones, passes its keys on, and finds a fight; the stats graphics
+## get their numbers from the server, take the scoreboard's place, leave by
+## themselves and when a fight starts, and the Standings scene goes over it all.
+## With --shots=FOLDER and a display it also saves a picture of each graphic.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
 var _net: DedicatedServer
+var _shots := ""
 
 
 func _ready() -> void:
@@ -23,6 +27,8 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--port="):
 			port = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--shots="):
+			_shots = a.get_slice("=", 1)
 	get_tree().create_timer(120.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
@@ -46,6 +52,7 @@ func _run() -> void:
 		_check(false, "the match opens with a Control Window")
 		return _finish()
 	await _windows(hud)
+	await _graphics(hud)
 	_finish()
 
 
@@ -109,6 +116,99 @@ func _windows(hud: SpectatorHud) -> void:
 	_check(not control.visible, "closing the Control Window leaves the broadcast")
 	_push(get_tree().root, KEY_C)
 	_check(control.visible, "C opens it again")
+
+
+func _graphics(hud: SpectatorHud) -> void:
+	var g := hud.graphics
+	var control := hud.control
+	hud.set_director(false)
+	_check(await _until(func() -> bool: return BroadcastStats.damage(hud.stats()).size() == hud.voyagers().size(), 15.0),
+		"every Voyager's damage arrives (%s)" % [hud.stats()])
+	_check(await _until(func() -> bool: return not hud.stats().get("samples", {}).is_empty(), 15.0) and int(hud.stats().samples[0][0]) > 0, "and the gold since the start")
+	# Bots far apart: no fight takes a graphic down while they are checked.
+	BroadcastGraphics.hide_in_fights = false
+	for what in ["team", "player", "duel", "damage", "gold"]:
+		_check(g.press(what) and g.up == what, "%s comes up" % what)
+		await _wait(0.6)
+		_check(g._band.is_visible_in_tree() and g._band.board == what and not hud._board.visible, "%s takes the scoreboard's place" % what)
+		await _shot(what)
+	g.press("gold")
+	await _wait(0.4)
+	_check(g.up == "" and not g._band.visible and hud._board.visible, "the same press puts it away and the scoreboard comes back")
+
+	control._rows[0].pressed.emit()
+	_key(control, KEY_P)
+	_check(g.up == "player" and is_same(g._band.subject, hud.voyagers()[0]), "P in the Control Window shows the player just picked")
+	control._rows[1].pressed.emit()
+	_check(is_same(g._band.subject, hud.voyagers()[1]), "picking another player moves the card on to them")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	control._rows[0].gui_input.emit(click)
+	_key(control, KEY_H)
+	_check(g.up == "duel" and is_same(g._band.subject, hud.voyagers()[1]) and is_same(g._band.rival, hud.voyagers()[0]), "a right-click picks who they are compared with")
+	control._rows[0].gui_input.emit(click)
+	_check(g._band.rival != null and g._band.rival.team != g._band.subject.team, "and another one leaves it to the app")
+
+	g.left = 0.1
+	await _wait(0.4)
+	_check(g.up == "", "a graphic leaves by itself")
+	g.set_keep(true)
+	g.press("team")
+	g.left = 0.1
+	await _wait(0.4)
+	_check(g.up == "team", "unless it is kept up")
+	hud.set_hud_hidden(true)
+	await _wait(0.1)
+	_check(g._band.is_visible_in_tree(), "it stays on a Clean Shot")
+	hud.set_hud_hidden(false)
+	BroadcastGraphics.hide_in_fights = true
+	g._fighting = false
+	for c in hud.voyagers():
+		c.global_position = Vector3.ZERO
+		c.hp = 1.0
+	g._look()
+	_check(g.up == "" or hud.voyagers().size() < 4, "a fight takes it down")
+	await _wait(0.4)
+	_check(control._hide_in_fights.text.ends_with(": On"), "the Control Window says so")
+	g.take_down()
+	g.set_keep(false)
+
+	_check(not g.press("stands") and g.up == "", "As It Stands is for Stage 1 matches")
+	_check(not g.press_scene(BroadcastGraphics.STANDINGS) and not g.press_scene(BroadcastGraphics.PLAYER), "a scene with nothing to show doesn't come up")
+	var pages: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/event_pages/pages.json"))
+	g.feed.take(pages.upper_final_done)
+	await _wait(0.4)
+	_check(not control._standings.disabled, "with a tournament's results the Standings can be shown")
+	control._standings.pressed.emit()
+	await _wait(0.2)
+	_check(g._standings.is_visible_in_tree() and ObsLink.moment(_net) == ObsLink.STANDINGS, "over the match, with OBS on their scene")
+	await _shot("standings")
+	control._to_match.pressed.emit()
+	await _wait(0.2)
+	_check(not g._standings.visible and ObsLink.moment(_net) == ObsLink.MATCH, "and Back To Match ends it")
+	hud._final_rows = [MatchStats.row_of(hud.voyagers()[0]).merged({"mvp": true}, true)] if hud.voyagers()[0].stats != null else []
+	if not hud._final_rows.is_empty():
+		_check(g.press_scene(BroadcastGraphics.PLAYER), "the Player Of The Match shows")
+		await _shot("player_of_the_match")
+		g.show_scene("")
+	g.press("damage")
+	await _wait(0.5)
+	if _shots != "":
+		await RenderingServer.frame_post_draw
+		control.get_texture().get_image().save_png(_shots.path_join("control.png"))
+	g.feed.data = {}
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds, true, false, true).timeout
+
+
+func _shot(name: String) -> void:
+	if _shots == "":
+		return
+	await RenderingServer.frame_post_draw
+	get_tree().root.get_texture().get_image().save_png(_shots.path_join(name + ".png"))
 
 
 func _key(window: Window, code: Key) -> void:
