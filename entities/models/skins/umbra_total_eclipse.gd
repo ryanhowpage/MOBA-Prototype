@@ -15,3 +15,12 @@ func _build() -> void:
 	_cape = pivot(Vector3(0, 0.62, -0.20), torso)
 	_cape_l = pivot(Vector3(0.14, -0.02, 0), _cape)
 	_cape_r = pivot(Vector3(-0.14, -0.02, 0), _cape)
+
+
+func _pose(delta: float) -> void:
+	super(delta)
+	if time <= 0.0:
+		return
+	_cape.rotation.x = 0.30 * move_blend + 0.02 * sin(time * 1.5)
+	_cape_l.rotation = Vector3(0.05 * move_blend * sin(gait_phase), 0, 0.02 * sin(time * 1.5 + 0.6))
+	_cape_r.rotation = Vector3(-0.05 * move_blend * sin(gait_phase), 0, -0.02 * sin(time * 1.5 + 0.6))

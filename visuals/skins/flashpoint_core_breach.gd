@@ -17,7 +17,7 @@ func _init() -> void:
 		"R": ["6ADAFF", "FFFFFF"],
 	}
 	moments = ["pulse", "implode", "detonate"]
-	stuff = ["plasma", "plate"]
+	stuff = ["volt", "plate"]
 	kill = "core_breach"
 	var quiet := ["_ball", "_flames[0]", "_flames[1]"]
 	body_fx_forms = [

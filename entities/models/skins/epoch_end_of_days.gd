@@ -27,3 +27,18 @@ func _build() -> void:
 	_dial_minute = pivot(Vector3(0, -0.42, -0.175), _cloak)
 	_apron = pivot(Vector3(0, 0.08, 0.15), hips)
 	_chain = pivot(Vector3(-0.20, 0.10, 0.10), hips)
+
+
+func _pose(delta: float) -> void:
+	super(delta)
+	if time <= 0.0:
+		return
+	# At midnight every hand stands at twelve, unless one points at a timer.
+	if form == 3 and halo_point < 0.0 and not dying and cast_pulse <= 0.0:
+		halo_minute.rotation.z = 0.0
+		halo_hour.rotation.z = 0.0
+	_chain.rotation.x = 0.10 * sin(time * PI) + 0.25 * move_blend
+	_cloak.rotation.x = 0.16 * move_blend + 0.015 * sin(time * 1.6)
+	_cloak_l.rotation.x = 0.10 * move_blend * (1.0 + 0.3 * sin(gait_phase))
+	_cloak_r.rotation.x = 0.10 * move_blend * (1.0 - 0.3 * sin(gait_phase))
+	_apron.rotation.x = -0.12 * move_blend * absf(sin(gait_phase))

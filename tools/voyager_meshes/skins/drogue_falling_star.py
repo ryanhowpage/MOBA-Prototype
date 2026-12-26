@@ -28,6 +28,7 @@ BODY = dg.BODY
 
 def build(b, form):
     s = Skin(b, __file__, form)
+    s.swap = lambda c: c  # repaint() below does it all
     tables = [
         {"hull": "8A3F1C", "4C4A4F": CREAM, "74717A": "F4DFB4", "B79B68": "4A3A30", "C2C6CC": "C9CDD4m", "6B6F78": "6E7078m", "1D1D22": "231E1E", "B4532E": "E0661E",
          "E6DFCD": "F6EFDC", "6E4A30": "5A3520", "CF9A35": "F0A82E", "5C7F80": "3E5668", "6B5442": "3A2A24", "F07A2C": "F0A82E", "F3D9B8": "FFF0D0"},

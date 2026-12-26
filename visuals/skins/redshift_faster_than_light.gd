@@ -18,8 +18,8 @@ func _init() -> void:
 		"E": ["FF4A94", "8ABAFF"],
 		"R": ["4A8CFF", "FF4A94"],
 	}
-	moments = ["pulse", "blink", "fade"]
-	stuff = ["star", "plate"]
+	moments = ["pulse", "blink", "glitch"]
+	stuff = ["light", "arrow"]
 	kill = "two_lights"
 	body_fx_forms = [
 		{"fx": [_jet(0.08, PALE, 0.36), _jet(-0.08, PALE, 0.36)]},

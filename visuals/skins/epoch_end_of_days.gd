@@ -15,8 +15,8 @@ func _init() -> void:
 		"E": ["FFD88A", "FFFFFF"],
 		"R": ["B8C8FF", "FFF0C0"],
 	}
-	moments = ["clock", "fold", "stop"]
-	stuff = ["star", "plate"]
+	moments = ["orbit", "fold", "freeze"]
+	stuff = ["light", "cog"]
 	kill = "midnight"
 	body_fx_forms = [_hour(0), _hour(1), _hour(2)]
 

@@ -23,3 +23,18 @@ func _build() -> void:
 	_tip_r = pivot(Vector3(-0.36, 0.20, -0.04), _wing_r)
 	_crown = pivot(Vector3(0, 0.20, -0.03), head)
 	_tabard = pivot(Vector3(0, 0.06, -0.14), hips)
+
+
+func _pose(delta: float) -> void:
+	super(delta)
+	if time <= 0.0:
+		return
+	# The wings breathe with him and fold back a little when he runs.
+	var beat := 0.035 * sin(time * 1.7)
+	var fold := 0.0 if form == 1 else 0.28 * move_blend
+	_wing_l.rotation = Vector3(0, fold, 0.0 if form == 1 else beat)
+	_wing_r.rotation = Vector3(0, -fold, 0.0 if form == 1 else -beat)
+	_tip_l.rotation = Vector3(0, fold * 0.7, 0.0 if form == 1 else 0.05 * sin(time * 1.7 - 0.7))
+	_tip_r.rotation = Vector3(0, -fold * 0.7, 0.0 if form == 1 else -0.05 * sin(time * 1.7 - 0.7))
+	_crown.position.y = 0.20 + 0.012 * sin(time * 2.3)
+	_tabard.rotation.x = 0.45 * move_blend + 0.04 * sin(time * 2.0 + 1.0)

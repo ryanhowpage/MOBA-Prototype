@@ -17,8 +17,8 @@ func _init() -> void:
 		"E": ["E8ECFF", "FFE2A8"],
 		"R": ["F2F5FF", "FFD88A"],
 	}
-	moments = ["halo", "implode", "shade"]
-	stuff = ["shadow", "star"]
+	moments = ["halo", "implode", "eclipse"]
+	stuff = ["void", "star"]
 	kill = "total_eclipse"
 	body_fx_forms = [
 		{"fx": [_corona(DAY, 0.16, 0.7, 0.94)]},

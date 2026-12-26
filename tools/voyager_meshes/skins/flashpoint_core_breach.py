@@ -31,6 +31,7 @@ PADS = [145, 168, 51, 61, 53, 63]
 
 def build(b, form):
     s = Skin(b, __file__, form)
+    s.swap = lambda c: c  # repaint() below does it all
     tables = [
         {"hull": WHITE, "trim": DARK, "accent": YELLOW, "tint": "FFFFFFg", "core": "BDF3FFg", "BC6E3C": YELLOW, "8F8C87": STEEL + "m", "DEC596": "FFFFFF", "1C1917": "1C2026", "4A423C": "59626EM"[:6] + "m",
          "6FA9B0": "BFEFFF", "C8351C": YELLOW, "DDCFB4": WHITE, "C2582A": "3A4452", "6B6B6B": WHITE},
