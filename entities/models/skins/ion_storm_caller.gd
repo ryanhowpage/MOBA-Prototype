@@ -2,7 +2,7 @@ extends "res://entities/models/ion.gd"
 ## Ion in Storm Caller: a kite flyer, then a coat full of weather, then a cloud
 ## giant behind them. New joints for the animation (all of them are there in
 ## every form; "empty" means nothing hangs on it):
-##   _coat_l, _coat_r          the coat's skirt, her left and right half, from the
+##   _coat_l, _coat_r          the coat's skirt, their left and right half, from the
 ##                             waist; _coat_l_low and _coat_r_low from the knee.
 ##   _kite                     the kite on their back; _tail[0..2] its tail, three
 ##                             joints from the root to the tip.

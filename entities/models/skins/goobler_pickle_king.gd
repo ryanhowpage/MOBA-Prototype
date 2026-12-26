@@ -2,8 +2,8 @@ extends "res://entities/models/goobler.gd"
 ## Goobler in Pickle King: a cart seller in a paper crown, a king on a brined
 ## throne and a kingdom in a jar. New joints for the animation ("empty" means
 ## nothing hangs on it in that form):
-##   _crown                 paper (form 1), gold (form 2), gold with glowing
-##                          pickle stones (form 3); it sits loose, so it may slip.
+##   _crown                 paper (form 1), gold (form 2), a gold wall with
+##                          the lit towers of the town (form 3); it sits loose, so it may slip.
 ##   _stand                 what he carries on his back: the pickle cart (1), the
 ##                          throne (2), the jar with the kingdom in it (3).
 ##   _awning                on _stand: the cart's striped awning (1), the top of the
