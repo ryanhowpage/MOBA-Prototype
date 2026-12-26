@@ -68,12 +68,16 @@ def tithe(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The harp runs down with the tide, she sits at 0.6 s, and the last wave draws out over the stones.
-    return room(r, mix(gliss(r, [784.0, 698.5, 587.3, 466.2, 392.0, 311.1], 0.085, 0.8, 0.6, -0.02) * 0.8, tide(r, 1.4, [(0, 0.4), (0.5, 1), (1.4, 0)], 160, 1100, 0.3) * 0.45, at(mix(thump(0.36, 118, 46, 0.09) * 1.9, cloth(r, 0.35, 0.8) * 0.8, silk(r, 0.5, 0.3)), 0.6), at(harp(r, 174.6, 0.8, 0.6), 0.64) * 0.6), "deck", 0.22, longest=1.75)
+    # No body falls here: her two small moons drop at 0.82 and 0.94 s, hop, and roll to a stop at 1.3.
+    def pearl(f, a):
+        return mix(strike(r, "stone", f, 0.14, 0.9, 1.4), strike(r, "glass", f * 1.7, 0.25, 0.7, 0.2) * 0.4, thump(0.2, 170, 72, 0.05) * 0.9) * a
+    drops = mix(at(pearl(620, 1.0), 0.81), at(pearl(780, 0.85), 0.94), at(pearl(640, 0.35), 1.07), at(pearl(800, 0.3), 1.2), at(pearl(660, 0.12), 1.27))
+    return room(r, mix(tide(r, 1.1, [(0, 0.3), (0.5, 1), (1.1, 0)], 160, 1100, 0.3) * 0.5, at(silk(r, 0.6, 0.4), 0.1) * 0.9, drops), "deck", 0.22, longest=1.6)
 
 
 @sound(ID + "death")
 def thin(r):
-    # The clear note thins out until there is nothing left of it.
-    d = 1.2
-    return room(r, mix(harp(r, 311.1, 0.9, 0.6) * 0.8, glassy(r, MOON, d, 0.1) * line(d, (0, 1), (d, 0)) * 1.1, glassy(r, MOON / 2, d * 0.7, 0.12) * 0.5, tide(r, 1.0, [(0, 0), (0.2, 0.7), (1.0, 0)], 180, 900, 0.2) * 0.4), "cave", 0.24)
+    # She narrows from 0.5 s and the clear note narrows with her, gone at 1.4. Then the ripples: three soft strings.
+    d = 1.4
+    note = glassy(r, MOON, d, 0.25) * line(d, (0, 1), (0.5, 1), (1.25, 0.25), (d, 0)) + glassy(r, MOON / 2, d, 0.2) * line(d, (0, 0.9), (0.5, 0.7), (1.0, 0), (d, 0))
+    return room(r, mix(gliss(r, [698.5, 587.3, 466.2, 311.1], 0.09, 0.7, 0.6, -0.02) * 0.7, note, at(gliss(r, [587.3, 466.2, 311.1], 0.16, 0.45, 0.4, -0.08), 1.48) * 0.55), "cave", 0.2, longest=2.1)
