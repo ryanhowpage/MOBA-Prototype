@@ -126,13 +126,9 @@ def molten_heal(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Knees at 0.55 s, armor plates settling; the crescent falls beside them at 1.05 s and rings once.
+    # Knees at 0.8 s, armor plates settling; the crescent slides off and rings once at 1.28 s.
     knees = mix(thud(0.35, 130, 48, 0.09) * 1.3, cloth(r, 0.3, 1.0), scatter(r, 0.3, [(0, 60), (0.3, 8)], lambda q: strike(q, "wood", q.uniform(700, 1700), 0.05, 0.8, 0.5), [(0, 1), (0.3, 0.2)], 0.4) * 0.6)
     crescent = mix(strike(r, "steel", 1568, 0.9, 0.9, 0.5), ring(r, 0.9, RING, 0.8) * 0.7, strike(r, "plate", 700, 0.1, 0.8, 0.2) * 0.4)
-    return trim(room(r, mix(draw(r, 0.25)[::-1] * 0.4, at(knees, 0.55), at(crescent, 1.05) * 0.75, at(strike(r, "steel", 1568, 0.3, 0.7, 0.2), 1.24) * 0.3, at(leaves(r, 0.8), 0.7) * 0.4), "deck", 0.2), 1.6, 0.25)
+    slides = sweep_filter(white(r, 0.25), glide(0.25, 1800, 3400), 2.6) * bell(0.25, 0.6, 1.2) * 0.4
+    return trim(room(r, mix(cloth(r, 0.4, 0.8) * 0.4, at(knees, 0.8), at(slides, 0.9), at(crescent, 1.28) * 0.75, at(strike(r, "steel", 1568, 0.3, 0.7, 0.2), 1.45) * 0.3, at(leaves(r, 0.8), 0.9) * 0.4), "deck", 0.2), 1.9, 0.25)
 
-
-@sound(ID + "death")
-def ends(r):
-    # The screen slides shut.
-    return trim(room(r, mix(screen(r, 0.42), at(leaves(r, 0.9, [(0, 0.6), (0.9, 0)], 30), 0.3) * 0.6, at(ring(r, 1.2, RING * 0.5, 1.0), 0.43) * 0.35), "hangar", 0.24), 1.1, 0.25)

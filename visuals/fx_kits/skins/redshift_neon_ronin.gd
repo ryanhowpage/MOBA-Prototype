@@ -270,28 +270,29 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 
 # ---------------------------------------------------------------- moments
 
-## The click: she is gone. One pink line goes straight up, her outline stands a
-## moment in teal, and the rain she stood in falls once more.
+## The click was half a second ago, and the pink line has already gone up.
+## What is left is late light: her outline stands a moment in teal, thin lines
+## follow the pink one into the sky, and the rain she stood in falls once more.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	StrandFx.up(root, StrandFx.line(), PINK, [PilotFx.span(Vector3(0, 0.1, 0), Vector3(0, 9, 0), 0.0, 0.42)], 0.5, {"taper": 0.0, "draw_time": 0.08})
-	StrandFx.up(root, StrandFx.line(), TEAL, [PilotFx.span(Vector3(0.12, 0.1, 0), Vector3(0.12, 8, 0), 0.08, 0.14), PilotFx.span(Vector3(-0.12, 0.1, 0), Vector3(-0.12, 8, 0), 0.12, 0.14)], 0.6, {"taper": 0.0, "draw_time": 0.1})
+	StrandFx.up(root, StrandFx.line(), TEAL, [PilotFx.span(Vector3(0, 0.1, 0), Vector3(0, 9, 0), 0.0, 0.2), PilotFx.span(Vector3(0.14, 0.1, 0), Vector3(0.14, 8, 0), 0.08, 0.12), PilotFx.span(Vector3(-0.14, 0.1, 0), Vector3(-0.14, 8, 0), 0.14, 0.12)], 0.6, {"taper": 0.0, "draw_time": 0.1})
 	_figure(root, Vector3.ZERO, FAR, 2.1 * sc, 0.9, 0.05)
 	_rain(root, 30, 1.2 * sc, 2.8 * sc, 0.55, 0.1)
-	StrandFx.up(root, StrandFx.hoop(), PINK, [[Transform3D(Basis.from_scale(Vector3(1.2, 1, 1.2) * sc), Vector3(0, 0.08, 0)), 0.0, 0.2], [Transform3D(Basis.from_scale(Vector3(0.8, 1, 0.8) * sc), Vector3(0, 0.08, 0)), 0.15, 0.14]], 0.55, {"swell": Vector2(0.15, 1.0), "taper": 0.0})
+	StrandFx.up(root, StrandFx.hoop(), TEAL, [[Transform3D(Basis.from_scale(Vector3(1.2, 1, 1.2) * sc), Vector3(0, 0.08, 0)), 0.0, 0.18], [Transform3D(Basis.from_scale(Vector3(0.8, 1, 0.8) * sc), Vector3(0, 0.08, 0)), 0.15, 0.12]], 0.55, {"swell": Vector2(0.15, 1.0), "taper": 0.0})
 	return true
 
 
-## Her sign over the place she fell: it flickers twice and goes out.
+## Her neon has flickered out on the body. Only the street is left: steam off
+## the wet deck, and rain ringing on it.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		SkinKit.painting = null
-		var at := Vector3(0, 0.95, 0) * sc
-		_sign(root, at, 1.2 * sc, 0, 0.55)
-		_sign(root, at, 1.2 * sc, 0, 0.12, 0.66)
-		_sign(root, at, 1.2 * sc, 0, 0.32, 0.86)
-		_haze(root, 7, 0.5 * sc, 0.8 * sc, 1.2, FAR, 0.8)
-		_rain(root, 14, 1.0 * sc, 2.4 * sc, 0.5, 0.2)
-		_tubes(root, 6, Vector3(0, 0.5, 0) * sc, {"delay": 1.2, "out": 1.0, "up": 0.6, "size": 0.26}))
+		_haze(root, 8, 0.55 * sc, 0.8 * sc, 1.3, FAR, 0.7)
+		_rain(root, 18, 1.1 * sc, 2.4 * sc, 0.5, 0.15)
+		var drops := []
+		for i in 7:
+			var a := i * 2.4
+			drops.append([Transform3D(Basis.from_scale(Vector3.ONE * 0.3 * sc), Vector3(cos(a), 0.0, sin(a)) * (0.3 + 0.12 * i) * sc + Vector3(0, 0.07, 0)), 0.4 + 0.07 * i, 0.08])
+		StrandFx.up(root, StrandFx.hoop(), TEAL, drops, 0.45, {"swell": Vector2(0.1, 1.0), "taper": 0.0}))
 	return true
