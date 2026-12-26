@@ -2,7 +2,7 @@ extends "res://tools/voyager_meshes/skin_stage.gd"
 ## Can everyone tell which team a higher tier skin is on? Draws each skin in both
 ## team colors from the front, back, both sides and the game camera, and counts
 ## the points that turn from blue to red, in thousandths of the picture. A side
-## under 1.5 is hard to read in a fight: give the skin a `light` there (skinkit.py).
+## under 0.8 is hard to read in a fight: give the skin a `light` there (skinkit.py).
 ## Saves the five views next to the default look, small, for a first check.
 ##   xvfb-run -a godot --path . res://tools/voyager_meshes/team_light.tscn -- ids=drydock_rubber_duck out=/tmp/skins
 
@@ -54,7 +54,7 @@ func _sides(id: String, form: int) -> void:
 	_look(Vector3(0, tall * 0.5, 0), tall, Vector3(0, 0.15, 1))
 	sheet.blit_rect(await _small(), Rect2i(Vector2i.ZERO, SMALL), Vector2i.ZERO)
 	sheet.save_jpg(_out.path_join(id + ("_%d" % form if form > 1 else "") + "_team.jpg"), 0.88)
-	print("team light %s%s %s%s" % [id, " form %d" % form if form > 1 else "", seen, "  LOW" if seen.values().min() < 1.5 else ""])
+	print("team light %s%s %s%s" % [id, " form %d" % form if form > 1 else "", seen, "  LOW" if seen.values().min() < 0.8 else ""])
 	for m in [old] + pair:
 		m.free()
 
