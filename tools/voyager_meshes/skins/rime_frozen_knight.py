@@ -27,7 +27,7 @@ def plate_ring(pen, rings, color, segs=24, n=2.4):
 def helm(s):
     pen = s.on("head")
     rings = [(-.225, .150, .165, 2.6, 0, .012), (-.190, .188, .208, 2.6, 0, .014), (-.060, .205, .226, 2.7, 0, .012), (.060, .205, .226, 2.7, 0, .010), (.170, .190, .208, 2.6, 0, .000), (.235, .140, .155, 2.4, 0, -.008), (.262, .050, .060, 2.2, 0, -.010)]
-    pen.add(vm.loft(rings, 26, cap0=0, cap1=.2), ice.fade("7F97B6", "C6D8EC", -.22, .22))
+    pen.add(vm.loft(rings, 26, cap0=0, cap1=.2), ice.fade("6581A8", "D2E4F6", -.22, .22))
     face = lambda x, y, lift=0.0: Vector((x, y, .012 + .226 * max(0.0, 1 - abs(x / .206) ** 2.7) ** (1 / 2.7) + lift))
     # The cross of the visor: brass over a dark slit, the light behind it.
     slit = [face(x, .045, .004) for x in (-.180, -.150, -.110, -.060, 0, .060, .110, .150, .180)]
@@ -35,7 +35,7 @@ def helm(s):
     pen.add(k.sweep([p + Vector((0, 0, .002)) for p in slit[1:-1]], (0, 1, 0), [(.013, -.006), (.013, .009), (-.013, .009), (-.013, -.006)]), "core", flat=True)
     for y in (.088, .002):
         pen.add(k.sweep([face(x, y, .008) for x in (-.186, -.150, -.110, -.060, 0, .060, .110, .150, .186)], (0, 1, 0), [(.011, -.012), (.007, .008), (-.007, .008), (-.011, -.012)]), BRASS + "m", flat=True)
-    pen.add(k.sweep([face(0, y, .012) for y in (-.195, -.10, 0, .10, .180)], (1, 0, 0), [(.024, -.018), (.013, .010), (-.013, .010), (-.024, -.018)]), BRASS + "m", flat=True)
+    pen.add(k.sweep([Vector((0, y, z)) for y, z in ((-.180, .236), (-.10, .243), (0, .246), (.10, .232), (.160, .210), (.190, .186))], (1, 0, 0), [(.024, -.018), (.013, .010), (-.013, .010), (-.024, -.018)]), BRASS + "m", flat=True)
     for x in (.050, .085, .120):
         for y in (-.055, -.095, -.135):
             for q in (1, -1):
@@ -78,7 +78,7 @@ def armor(s):
     body = k.Skin([(.80, .20, .17), (.72, .285, .205), (.60, .305, .225), (.46, .295, .228), (.32, .268, .205), (.22, .258, .195), (.10, .275, .205)], 2.5)
     front, back = body.sheet(-88, 88, (.745, .70, .62, .52, .42, .32, .235), .020, .020, 15), body.sheet(92, 268, (.745, .70, .62, .52, .42, .32, .235), .018, .020, 13)
     for out, inn in (front, back):
-        t.add(out, ice.fade("E8F6FF", "8FA6C4", .22, .60))
+        t.add(out, ice.fade("E8F6FF", "6F8BB2", .22, .60))
         t.add(inn, DARK + "n")
     # A keel down the breastplate, rolled edges, and the frozen core on it.
     t.add(k.sweep([body.on(0, y, .020)[0] for y in (.72, .62, .50, .38, .25)], (1, 0, 0), [(.022, -.010), (0, .020), (-.022, -.010)]), RIM + "m", flat=True)
@@ -88,13 +88,13 @@ def armor(s):
     t.add(k.crystal(.050, .056, 6, w=.12), "core", m, flat=True)
     t.add(vm.moved(vm.torus(.062, .012, 6, 5), rot(x=90)), BRASS + "m", m, flat=True)
     # Gorget.
-    plate_ring(t, [(.735, .215, .190), (.800, .185, .175), (.850, .175, .172)], ice.fade("8FA6C4", "D4E4F4", .73, .84))
+    plate_ring(t, [(.735, .215, .190), (.800, .185, .175), (.850, .175, .172)], ice.fade("6F8BB2", "D4E4F4", .73, .84))
     t.add(vm.tube([Vector((.176 * math.sin(a), .850, .173 * math.cos(a))) for a in [2 * math.pi * i / 20 for i in range(21)]], .012, 5), RIM + "m")
     # Belt and three lames of the fauld under it.
     for i in range(3):
         y = .055 - .068 * i
         w = .285 + .020 * i
-        plate_ring(t, [(y - .042, w + .020, .232 + .016 * i), (y - .036, w + .024, .236 + .016 * i), (y + .036, w, .212 + .016 * i)], ice.fade("DCEEFB", "86A0C0", y - .04, y + .03))
+        plate_ring(t, [(y - .042, w + .020, .232 + .016 * i), (y - .036, w + .024, .236 + .016 * i), (y + .036, w, .212 + .016 * i)], ice.fade("DCEEFB", "6A86AE", y - .04, y + .03))
     # Tabard: frozen stiff, its hem torn into icicles.
     for node, z0, q in (("_tabard", .262, 1), ("_tabard_b", -.262, -1)):
         pen = s.on(node, like="torso")
@@ -124,20 +124,20 @@ def limbs(s):
             # Three-lame pauldron on the shield side.
             for i in range(3):
                 pen.add(vm.moved(vm.loft([(0, .150 - .010 * i, .182 - .010 * i, 2.3), (.012, .153 - .010 * i, .186 - .010 * i, 2.3), (.075 if i else .10, .128 - .006 * i, .150 - .006 * i, 2.2)] + ([(.150, .050, .060, 2.0)] if i == 0 else []), 18, cap0=None, cap1=.3 if i == 0 else None), tr(-.030, .035 - .062 * i, 0) @ rot(z=-8)),
-                        ice.fade("E4F4FF", "8CA4C4", .0, .10))
+                        ice.fade("E4F4FF", "6A86AE", .0, .10))
             pen.add(vm.moved(vm.torus(.142, .010, 18, 5, 1.0), vm.scl(1, 1, 1.2)), "team", tr(-.030, -.098, 0) @ rot(z=-8))
             ice.snow(pen, [((-.035, .185, -.01), (.075, .038, .100)), ((-.085, .160, .05), (.045, .034, .055))], cols=16, rows=7)
         # Couter and vambrace.
-        pen.add(vm.ellipsoid(.098, .072, .104, 12, 7), ice.fade("DCEEFB", "8CA4C4", -.05, .06), tr(0, -.275, -.012))
-        pen.add(vm.loft([(-.540, .098, .100, 2.3), (-.520, .104, .106, 2.3), (-.440, .092, .096, 2.3), (-.345, .102, .108, 2.3)], 14, cap0=None, cap1=None), ice.fade("E8F6FF", "8CA4C4", -.54, -.40))
+        pen.add(vm.ellipsoid(.098, .072, .104, 12, 7), ice.fade("DCEEFB", "6A86AE", -.05, .06), tr(0, -.275, -.012))
+        pen.add(vm.loft([(-.540, .098, .100, 2.3), (-.520, .104, .106, 2.3), (-.440, .092, .096, 2.3), (-.345, .102, .108, 2.3)], 14, cap0=None, cap1=None), ice.fade("E8F6FF", "6A86AE", -.54, -.40))
         pen.add(vm.moved(vm.torus(.101, .010, 14, 5), tr(0, -.530, 0)), BRASS + "m")
     for name, q in (("leg_l", 1), ("leg_r", -1)):
         pen = s.on(name)
         # Cuisse, poleyn with its wing, greave, sabaton.
-        pen.add(vm.loft([(-.385, .128, .138, 2.3, 0, .004), (-.370, .133, .143, 2.3, 0, .004), (-.200, .145, .155, 2.3), (-.120, .138, .148, 2.3)], 16, cap0=None, cap1=None), ice.fade("DCEEFB", "8CA4C4", -.38, -.20))
+        pen.add(vm.loft([(-.385, .128, .138, 2.3, 0, .004), (-.370, .133, .143, 2.3, 0, .004), (-.200, .145, .155, 2.3), (-.120, .138, .148, 2.3)], 16, cap0=None, cap1=None), ice.fade("DCEEFB", "6A86AE", -.38, -.20))
         pen.add(vm.ellipsoid(.104, .082, .074, 12, 7), RIM + "m", tr(0, -.455, .092))
         pen.add(k.shard([(.030, .070, 0), (.075, .030, 0), (.075, -.030, 0), (.030, -.070, 0), (-.020, 0, 0), (.030, 0, .030)], .004), RIM + "m", tr(.108 * q, -.455, .030) @ rot(y=90 * q), flat=True)
-        pen.add(vm.loft([(-.800, .118, .128, 2.4, 0, .006), (-.700, .134, .146, 2.4, 0, .002), (-.590, .138, .152, 2.4, 0, .002), (-.520, .122, .134, 2.4, 0, .004)], 16, cap0=None, cap1=None), ice.fade("F0FAFF", "8CA4C4", -.80, -.58))
+        pen.add(vm.loft([(-.800, .118, .128, 2.4, 0, .006), (-.700, .134, .146, 2.4, 0, .002), (-.590, .138, .152, 2.4, 0, .002), (-.520, .122, .134, 2.4, 0, .004)], 16, cap0=None, cap1=None), ice.fade("F0FAFF", "6A86AE", -.80, -.58))
         for i in range(4):
             z = .200 - .055 * i
             pen.add(vm.moved(vm.loft([(0, .092 + .006 * i, .070, 2.3), (.055 + .008 * i, .080, .052, 2.1), (.075 + .012 * i, .040, .030, 2.0)], 12, cap0=None, cap1=.3), tr(0, -.890, z)), ice.fade("E4F4FF", "7F97B6", .0, .06))
@@ -197,7 +197,7 @@ def shield(s):
     lay(crack, ((0, 0, 1), .017), "tint", .020)
     for a_, b_ in (((.52, .22), (.80, .30)), ((.28, .42), (.52, .50)), ((-.02, .54), (-.34, .50)), ((.46, .13), (.22, .10))):
         lay([a_, ((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2 + .02), b_], ((0, .7, .7), .009), "tint", .018)
-    for (u, v), d, z, seed in (((.55, .04), (-.7, 1, .4), .22, 71), ((-.10, .80), (-1, -.3, -.4), .17, 72), ((.60, .46), (-1, .2, .7), .13, 73), ((-.88, .10), (-.5, .9, -.8), .15, 74)):
+    for (u, v), d, z, seed in (((.55, .04), (-.7, 1, .4), .22, 71), ((-.10, .80), (-1, -.3, -.4), .17, 72), ((-.88, .10), (-.5, .9, -.8), .15, 74)):
         ice.cluster(pen, face(u, v, -.01), d, z, 5, seed, .7, "4FA6E4")
     ice.icicles(pen, [face(u, v, .0) + Vector((.012, -.01, 0)) for u, v in ((-.98, .62), (-.96, .72), (-.9, .82), (.9, .82), (.96, .72), (.98, .62), (-.7, .92), (.7, .92))], .12, 9, .013)
     # The team's light down both edges, front and back.

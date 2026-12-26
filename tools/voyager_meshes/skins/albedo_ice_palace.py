@@ -63,7 +63,7 @@ def rose(s):
         m = rot(z=45 * i)
         leaf = [(0, .070), (.040, .125), (.068, .200), (.040, .246), (0, .262), (-.040, .246), (-.068, .200), (-.040, .125)]
         pen.add(k.shard([(x, y, -.014) for x, y in leaf] + [(x * .5, .165 + (y - .165) * .55, .020) for x, y in leaf] + [(x * .5, .165 + (y - .165) * .55, -.030) for x, y in leaf], 0),
-                ice.fade(*(("1F6FC0", "7CCBF5") if i % 2 else ("4FAEE8", "D6F4FF")), .08, .26), m, flat=True, ink=False)
+                ice.fade(*(("1F6FC0", "7CCBF5") if i % 2 else ("4FAEE8", "D6F4FF")), .08, .26), m, flat=True)
         pen.add(vm.tube([(0, .055, .010), (0, .262, .010)], .0085, 4), FRAME + "n", rot(z=45 * i + 22.5))
         # A crocket on the rim between two petals.
         ice.crystal(pen, rot(z=45 * i + 22.5) @ Vector((0, r + .040, 0)), rot(z=45 * i + 22.5) @ Vector((0, 1, 0)), .085 if i % 2 else .12, .020, "8FD4F6", "FFFFFF", 5, w=0)
@@ -120,7 +120,8 @@ def winter(s):
     """Snow on the shoulders and what drips from it."""
     for name, q in (("arm_l", 1), ("arm_r", -1)):
         pen = s.on(name)
-        ice.snow(pen, [((.045 * q, .185, .02), (.120, .062, .165)), ((.095 * q, .150, .085), (.070, .055, .070)), ((.02 * q, .215, -.045), (.080, .055, .085)), ((.115 * q, .130, -.070), (.055, .050, .075))], cols=22, rows=9)
+        # Loose, on `_snow_l` and `_snow_r`: it can slide off.
+        ice.snow(s.on("_snow_l" if q > 0 else "_snow_r", like=name), [((.045 * q, .185, .02), (.120, .062, .165)), ((.095 * q, .150, .085), (.070, .055, .070)), ((.02 * q, .215, -.045), (.080, .055, .085)), ((.115 * q, .130, -.070), (.055, .050, .075))], cols=22, rows=9)
         ice.icicles(pen, [Vector((.150 * q - .012 * q * abs(i), -.125, .055 * i)) for i in (-2.6, -1.7, -.8, .1, 1.0, 1.9, 2.7)], .20, seed=4 + q)
     torso = s.on("torso")
     ice.icicles(torso, [p for p in ice.oval(-.085, .335, .262, 9, 0, 62, 118)] + [p for p in ice.oval(-.085, .335, .262, 9, 0, -118, -62)], .13, seed=9, r=.013)
@@ -128,10 +129,25 @@ def winter(s):
         ice.cluster(s.on("leg_l" if q > 0 else "leg_r"), (.115 * q, -.60, .03), (q, .8, .1), .15, 4, 20 + q)
 
 
+def cold(p):
+    """His warm grays and leathers go to blue ice and white linen."""
+    if not p["role"].startswith("rgb:FFFFFF") or p["color"] is None:
+        return
+    was = p["color"]
+
+    def color(co):
+        c = was(co)
+        light = sum(c[:3]) / 3
+        if c[2] > c[0] + .03:
+            return c
+        return tuple(lerp(a, b, min(1, light * 1.25)) for a, b in zip(rgb("24406E"), rgb("F2FAFF")))
+    p["color"] = color
+
+
 def build(b):
     s = Skin(b, __file__)
     s.design["hide"] = []
-    s.body(drop=["reflector", "hub", "add@_shield", "ink", "lit@_shield", "glint@_shield"] + list(range(263, 291)) + list(range(318, 324)) + list(range(46, 52)))
+    s.body(drop=["reflector", "hub", "add@_shield", "ink", "lit@_shield", "glint@_shield"] + list(range(263, 291)) + list(range(318, 324)) + list(range(46, 52)), change=cold)
     for i in range(4):
         tower(s, i)
     rose(s)

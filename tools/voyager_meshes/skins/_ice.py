@@ -9,7 +9,7 @@ import bmesh
 import numpy as np
 import vm
 from mathutils.bvhtree import BVHTree
-from skinkit import rgb
+from skinkit import look, rgb
 from vm import Matrix, Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
 
@@ -331,3 +331,13 @@ def claw(long, r, curl=.35):
     """A claw from the origin along +Z, its tip bent toward -Y."""
     pts = [(0, 0, 0), (0, .02 * long, long * .35), (0, -curl * .25 * long, long * .72), (0, -curl * .75 * long, long)]
     return vm.tube(pts, r, 6, [r, r * .92, r * .55, .001])
+
+
+def recolor(colors, special=None):
+    """`change` for skinkit's body(): material role -> "RRGGBB" (and flags) for
+    the default pieces that would come out gray, and piece number -> color."""
+    def change(p):
+        to = (special or {}).get(p["i"], colors.get(p["role"].replace("+ink", "")))
+        if to:
+            p["role"], p["color"] = look(to)
+    return change
