@@ -51,7 +51,7 @@ display_name = "Bounce"
 kind = "engage_dash"
 cooldown = 14
 mana_cost = 50
-damage = 0
+damage = 30
 damage_per_rank = 0
 ap_ratio = 0
 cast_range = 5
@@ -88,10 +88,10 @@ dome_push_time = 1
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Pressurized"
-description = "While above 70% health, take 15% less damage."
+description = "While above 60% health, take 15% less damage."
 trigger = "always"
 effect = "pressurized"
-threshold = 0.7
+threshold = 0.6
 amount = 0.15
 
 [sub_resource type="Resource" id="talent_10_1"]

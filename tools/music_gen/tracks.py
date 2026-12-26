@@ -1,11 +1,12 @@
-"""Compose and render the game's 8-bit music into audio/music/*.ogg.
+"""Compose and render the game's OLD 8-bit music into audio/music/*_chip.ogg.
+
+The game plays the orchestral tracks from orchestra.py now; these are kept as history.
 
 Run from anywhere:  python3 tools/music_gen/tracks.py <repo root> [name ...]
 Needs numpy and ffmpeg (for the .ogg encode). Every track is an original
-composition written out below; menu_chip and champ_select_chip (the old menu and
-Voyager select tracks; menu.ogg and champ_select.ogg are
-now Ryan's own tracks) and match loop
-seamlessly, victory and defeat are short stingers.
+composition written out below; menu, champ_select and match loop seamlessly,
+victory and defeat are short stingers. The _chip names keep a rebuild from
+overwriting the music the game plays.
 
 Channels: lead and harmony are pulse waves, bass is the stepped triangle,
 drums are LFSR noise plus a pitched triangle kick. Edit a melody string
@@ -247,7 +248,7 @@ def defeat():
     return render(84, parts), False
 
 
-TRACKS = {"menu_chip": menu, "champ_select_chip": champ_select, "match": match, "victory": victory, "defeat": defeat}
+TRACKS = {"menu_chip": menu, "champ_select_chip": champ_select, "match_chip": match, "victory_chip": victory, "defeat_chip": defeat}
 
 
 def main():

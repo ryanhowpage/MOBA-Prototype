@@ -3,7 +3,8 @@ extends Control
 ## Top left: when the neutral objectives your team knows about come back
 ## (core/objective_timers.gd), one row each, soonest first: major camps,
 ## Salvage drones and the Relay gate. Hidden when nothing is counting down.
-## A camp's timer only shows if your team saw it cleared. Read-only.
+## A camp's timer only shows if your team saw it cleared. The header also counts
+## the relay cells your team has stored (core/team_cells.gd). Read-only.
 
 const ROW_H := 18.0
 const WIDTH := 270.0
@@ -13,6 +14,7 @@ var champ = null
 
 
 var _panel: StyleBoxFlat
+var _rate := RedrawRate.new(20.0)
 
 
 func _ready() -> void:
@@ -21,7 +23,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	if _rate.due():
+		queue_redraw()
 
 
 ## The timers to show: the server's list online, worked out here offline.
@@ -44,14 +47,41 @@ func label_at(at: Vector2) -> String:
 	return ObjectiveTimers.label(list[i], champ.team)
 
 
+## How tall the drawn panel is, 0 when there is nothing to show.
+func height() -> float:
+	var rows := entries().size()
+	if rows == 0 and not _has_cells():
+		return 0.0
+	return 22.0 + rows * ROW_H + 4.0
+
+
+func _has_cells() -> bool:
+	return champ != null and is_instance_valid(champ) \
+			and TeamCells.KINDS.any(func(kind: String) -> bool: return TeamCells.stored(champ.team, kind) > 0)
+
+
+## The team's stored cells, right-aligned in the header: "Power 1  Signal 2".
+func _draw_cells(font: Font) -> void:
+	var right := WIDTH - 10.0
+	for kind in ["signal", "power"]:
+		var n := TeamCells.stored(champ.team, kind)
+		if n == 0:
+			continue
+		var s := "%s %d" % [kind.capitalize(), n]
+		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		_text(font, Vector2(right - w, 16), s, 13, TeamCells.color(kind), HORIZONTAL_ALIGNMENT_LEFT)
+		right -= w + 10.0
+
+
 func _draw() -> void:
 	var list := entries()
-	if list.is_empty():
+	var h := height()
+	if h == 0.0:
 		return
 	var font := get_theme_default_font()
-	var h := 22.0 + list.size() * ROW_H + 4.0
 	draw_style_box(_panel, Rect2(0, 0, WIDTH, h))
-	_text(font, Vector2(10, 16), "Objective respawns", 12, Color(DarkRelay.SIGNAL, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+	_draw_cells(font)
+	_text(font, Vector2(10, 16), "Stored Cells" if list.is_empty() else "Objective Respawns", 13, DarkRelay.SIGNAL, HORIZONTAL_ALIGNMENT_LEFT)
 	for i in list.size():
 		var e: Dictionary = list[i]
 		var y := 22.0 + i * ROW_H + 13.0

@@ -28,6 +28,9 @@ const TREES := ["weapons", "hull", "systems"]
 @export var recommended := {}
 
 static var _cached: ReactorPageRules = null
+## Options find() has looked up, by id, and the `options` list they came from.
+var _found := {}
+var _found_in: Array = []
 
 
 static func get_rules() -> ReactorPageRules:
@@ -39,8 +42,16 @@ static func get_rules() -> ReactorPageRules:
 
 
 func find(id: String) -> ReactorPageOption:
+	# Asked dozens of times a frame, so the option found for each id is kept.
+	var known: ReactorPageOption = _found.get(id)
+	if known != null and known.id == id and is_same(_found_in, options):
+		return known
+	if not is_same(_found_in, options):
+		_found.clear()
+		_found_in = options
 	for o in options:
 		if o.id == id:
+			_found[id] = o
 			return o
 	return null
 

@@ -169,13 +169,14 @@ func _test_e(p) -> void:
 
 
 ## Ground-level effect roots (BounceLand, or a generic area_land() ring and
-## flash) within 1 m of `at`; units and the hop's marker are left out.
+## flash) within 1 m of `at`; units, the hop's marker and the air it leaves
+## behind are left out.
 func _land_roots(at: Vector3) -> Array:
 	var out := []
 	for n in Game.world.get_children():
 		if not n is Node3D or n.is_queued_for_deletion() or n.get_script() != null:
 			continue
-		if str(n.name).contains("BounceMarker") or absf(n.global_position.y) > 0.05:
+		if str(n.name).contains("BounceMarker") or str(n.name).contains("TrailPuffs") or absf(n.global_position.y) > 0.05:
 			continue
 		if Game.flat_dist(n.global_position, at) < 1.0:
 			out.append(n)
@@ -283,9 +284,9 @@ func _test_passive(p) -> void:
 	_check(p.get_node_or_null("SeamRipple") != null, "a hit leaves a hex ripple")
 	p.hp = p.max_hp * 0.5
 	await _frames(2)
-	_check(not sg.on and p.find_child("SeamHiss", true, false) != null, "below 70% it turns off with a hiss")
+	_check(not sg.on and p.find_child("SeamHiss", true, false) != null, "below 60% it turns off with a hiss")
 	await _wait(0.5)
 	_check(not sg.visible, "the seams go dark")
 	p.hp = p.max_hp
 	await _frames(3)
-	_check(sg.on, "healed above 70% it comes back")
+	_check(sg.on, "healed above 60% it comes back")

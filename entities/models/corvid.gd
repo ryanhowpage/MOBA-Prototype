@@ -20,6 +20,12 @@ var _shells: Array = []
 var _eye_mats: Array = []
 var _visor_mat: StandardMaterial3D
 var _blades: Array = []
+## Parts of the sculpted mesh that are free to swing: the two folded wings and
+## the wedge tail behind her, and the scout drone perched on her left shoulder.
+var _wing_l: Node3D
+var _wing_r: Node3D
+var _tail: Node3D
+var _scout: Node3D
 
 
 func _build() -> void:
@@ -73,12 +79,67 @@ func _build() -> void:
 	part(box(0.22, 0.03, 0.04), _visor_mat, Vector3(0, 0.02, 0.17), Vector3.ZERO, Vector3.ONE, head)
 	for i in 3:
 		part(box(0.06, 0.04, 0.14), shell, Vector3(0, 0.18 + i * 0.03, -0.04 - i * 0.07), Vector3(-20 - i * 10, 0, 0), Vector3.ONE, head)
+	# Last, so the nodes above keep their places.
+	_wing_l = pivot(Vector3(0.105, 0.57, -0.18), torso)
+	_wing_r = pivot(Vector3(-0.105, 0.57, -0.18), torso)
+	_tail = pivot(Vector3(0, -0.02, -0.14), hips)
+	_scout = pivot(Vector3(0.202, 0.706, 0.0), torso)
+
+
+# Swap only on a confirmed attack, so a cancelled draw keeps its blade.
+var _next_left := true
+
+
+func on_attack() -> void:
+	super.on_attack()
+	_next_left = not _next_left
+
+
+## Fade the stepped idle twitch out before it can snap the head mid-stride.
+func flourish() -> float:
+	return super.flourish() * idle_weight()
 
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation = Vector3(-windup_blend * 1.2 - attack_kick * 0.5 + step * 0.4, 0, -0.1)
 	var blade_len := 1.0 + windup_blend * 0.6 + attack_kick * 0.4
+	if time > 0.0 and not dying:
+		arm_r.rotation.x = step * 0.4
+		var incoming := arm_l if _next_left else arm_r
+		var outgoing := arm_r if _next_left else arm_l
+		var side := 1.0 if _next_left else -1.0
+		var attack_weight := 1.0 - cast_env()
+		var stance := 1.0 - move_blend
+		var draw := attack_weight * windup_blend * (1.0 - ease01(attack_kick / 0.29))
+		var hit := attack_weight * ease01(attack_kick / 0.55)
+		var cut := ease01((0.88 - attack_kick) / 0.55)
+		var plant := hit * (0.58 + 0.42 * attack_kick) * stance
+		var front := leg_r if side > 0.0 else leg_l
+		var rear := leg_l if side > 0.0 else leg_r
+		# The winding arm becomes the cutting arm on release. Let the
+		# shoulder lead, then carry the edge across the far cheek.
+		var turn := side * (0.52 * draw + (0.65 + 0.26 * cut) * hit)
+		hips.position.z += 0.4 * plant
+		hips.position.y -= 0.045 * plant
+		rear.rotation.x += asin(0.4 * plant / hip_height)
+		front.rotation.x -= 0.055 * plant
+		front.position.y += 0.08 * sin(PI * plant)
+		hips.rotation.y += 0.16 * turn
+		torso.rotation.y = lerpf(torso.rotation.y, 0.0, hit) + turn
+		torso.rotation.x = lerpf(torso.rotation.x, 0.78, hit * stance) - 0.11 * draw * stance
+		head.rotation.y -= turn * 0.74
+		head.rotation.x -= 0.49 * hit * stance
+		_arm(incoming, Vector3(-1.87, side * 0.2, side * 1.31), draw)
+		_arm(outgoing, Vector3(-0.78, 0.0, side * 0.12), draw)
+		_arm(incoming, Vector3(0.96, 0.0, side * 0.53), hit)
+		# The common attack twist is right-handed. Cancel its bias so
+		# left and right cuts reach the same line through the target.
+		if motion != null:
+			torso.rotation.y -= motion.atk_twist * 0.4 * attack_kick * attack_weight
+		var sweep := side * (-0.76 + 0.62 * cut)
+		_arm(outgoing, Vector3(-2.32 + 0.26 * cut, 0.0, sweep), hit)
+		blade_len = 1.0 + 0.57 * draw + 0.77 * hit
 	var t := cast_t()
 	var w := cast_env()
 	var lift := 0.0
@@ -88,13 +149,13 @@ func _pose(_delta: float) -> void:
 			# Peck Swarm: a falconer's release, upright: the right arm flung
 			# up high, then whipped down to point at the target, the left arm
 			# swept back behind her; the shells push off.
-			var go := ease01(t / 0.08)
-			var whip := ease01((t - 0.03) / 0.09)
-			torso.rotation.y += 0.3 * go * w
-			torso.rotation.x += 0.12 * whip * w
+			var go := ease01(t / 0.09)
+			var whip := ease01((t - 0.09) / 0.11)
+			torso.rotation.y += (-0.24 + 0.65 * whip) * go * w
+			torso.rotation.x += (0.1 + 0.18 * sin(PI * t)) * whip * w
 			leg_r.rotation.x -= 0.25 * go * w
 			leg_l.rotation.x += 0.15 * go * w
-			_arm(arm_r, Vector3(lerpf(-2.7, -1.45, whip), 0.0, -0.1), go * w)
+			_arm(arm_r, Vector3(lerpf(-2.78, -1.74, whip), 0.0, -0.32 * (1.0 - whip)), go * w)
 			_arm(arm_l, Vector3(0.75, 0.0, 0.3), go * w)
 			lift = 0.1 * go * w
 			eye += 3.0 * w
@@ -102,10 +163,10 @@ func _pose(_delta: float) -> void:
 			# Scatter: a sideways break, the body thrown over to her left,
 			# both arms flung out flat to that side, the right leg kicked out
 			# the other way and the head ducked; every shell blown far off.
-			var burst := ease01(t / 0.08)
-			torso.rotation.z += 0.5 * burst * w
+			var burst := ease01(t / 0.17)
+			torso.rotation.z += (0.44 + 0.22 * sin(TAU * t)) * burst * w
 			torso.rotation.y += 0.3 * burst * w
-			hips.position.x += 0.08 * burst * w
+			hips.position.x += 0.15 * burst * w
 			leg_r.rotation.z = -0.45 * burst * w
 			leg_l.rotation.z = 0.05 * burst * w
 			_arm(arm_l, Vector3(-0.2, 0.0, 1.5), burst * w)
@@ -116,15 +177,16 @@ func _pose(_delta: float) -> void:
 		"E":
 			# Reform: curled tight into a crouch, arms wrapped in, head down,
 			# the shells snapping back flat against her.
-			var curl := ease01(t / 0.08)
+			var curl := ease01(t / 0.17)
 			hips.position.y -= (0.05 * curl * w) * (1.0 - move_blend)
-			torso.rotation.x += 0.65 * curl * w
+			torso.rotation.x += (0.72 - 0.24 * t) * curl * w
+			torso.rotation.y -= 0.38 * sin(PI * t) * curl * w
 			head.rotation.x += 0.4 * curl * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, curl * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.2, curl * w)
-			_arm(arm_l, Vector3(-1.0, 0.0, -0.8), curl * w)
+			_arm(arm_l, Vector3(-1.35, 0.0, -0.8), curl * w)
 			_arm(arm_r, Vector3(-1.0, 0.0, 0.8), curl * w)
-			lift = -0.025 * curl * w
+			lift = (0.16 * sin(PI * clampf(t / 0.18, 0.0, 1.0)) - 0.025 * curl) * w
 			blade_len *= 1.0 - 0.5 * curl * w
 			eye += 1.0 * w
 		"R":
@@ -132,7 +194,10 @@ func _pose(_delta: float) -> void:
 			# arms flung straight out sideways so they make one line front to
 			# back through the turned body; blades at full length, the shells
 			# lifted off in a cloud and every eye blazing.
-			var strike := ease01(t / 0.1)
+			var strike := ease01(t / 0.17)
+			var rush := sin(TAU * t) * strike * w
+			hips.position.z += 0.21 * strike * w + 0.06 * rush
+			torso.rotation.z += 0.21 * rush
 			hips.position.y -= (0.05 * strike * w) * (1.0 - move_blend)
 			hips.rotation.y += 0.3 * strike * w
 			torso.rotation.y += 1.0 * strike * w
@@ -143,12 +208,17 @@ func _pose(_delta: float) -> void:
 			_arm(arm_r, Vector3(0.0, 0.0, -1.5), strike * w)
 			_arm(arm_l, Vector3(0.0, 0.0, 1.5), strike * w)
 			blade_len += 0.8 * strike * w
-			lift = 0.2 * strike * w
+			lift = 0.23 * strike * w + 0.07 * rush
 			eye += 6.0 * w
 	# The drones reporting in: her shells flick out with each twitch.
-	var f := flourish()
+	var f := ease01(flourish())
+	if time > 0.0 and not dying:
+		_flight(t, w, f)
+		head.rotation.y += 0.49 * f
+		arm_l.rotation.x -= 0.61 * f
+		torso.rotation.z += 0.055 * cos(gait_phase) * stride_scale
 	if f > 0.0:
-		lift += 0.07 * absf(roundf(sin(TAU * 4.0 * flourish_t()) * 1.5) / 1.5) * f
+		lift += 0.07 * pow(sin(TAU * 4.0 * flourish_t()), 2.0) * f
 		eye += 1.5 * f
 	for b in _blades:
 		b.scale = Vector3(1, blade_len, 1)
@@ -164,9 +234,54 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = 0.0
 
 
+## Fan from the shoulder blades. The scout looks first, the tail trails the turn.
+func _flight(t: float, w: float, f: float) -> void:
+	var walk := minf(stride_scale, 1.0)
+	var beat := sin(gait_phase - 0.8) * walk
+	var cut := sin(PI * attack_kick)
+	var alert := sin(TAU * flourish_t()) * f
+	var spread := 0.14 * walk + 0.32 * windup_blend + 0.59 * cut + 0.41 * f
+	var bank := 0.12 * beat - 0.28 * cut + 0.19 * alert
+	var pitch := 0.16 * walk + 0.04 * sin(time * 3.2)
+	var brace := ease01(attack_kick / 0.75) * (1.0 - cast_env())
+	pitch += 0.64 * brace
+	spread += 0.42 * brace
+	bank += (0.22 if _next_left else -0.22) * brace
+	var call := ease01(t / 0.19) * w if cast_pulse > 0.0 else 0.0
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			spread += 0.52 * call
+			bank += 0.49 * call
+		"W":
+			spread += 1.24 * call
+			bank -= 0.27 * call
+		"E":
+			spread += 0.84 * sin(PI * clampf(t / 0.25, 0.0, 1.0))
+			pitch -= 0.16 * call
+		"R":
+			spread += (1.44 + 0.23 * sin(TAU * t)) * call
+			pitch += 0.46 * call
+	_wing_l.rotation = Vector3(pitch, 0.22 * spread, spread + bank)
+	_wing_r.rotation = Vector3(pitch, -0.22 * spread, -spread + bank)
+	_tail.rotation = Vector3(0.38 * walk + 0.43 * cut + 0.55 * call,
+			0.28 * beat + 0.32 * alert - 0.55 * call, -0.36 * bank)
+	_scout.rotation = Vector3(0.14 * beat - 0.28 * call, 0.31 * sin(time * 2.1) - 0.94 * alert, -0.17 * f)
+
+
 ## The shells drift off her one by one as she spins down, and the forearm
 ## blades fold away.
 func _death_extra(d: float) -> void:
+	var flare := sin(PI * clampf(d / 0.64, 0.0, 1.0))
+	var settle := ease01((d - 0.37) / 0.42)
+	_wing_l.rotation = Vector3(0.25 * flare, 0, 0.82 * flare)
+	_wing_r.rotation = Vector3(0.36 * flare, 0, -1.32 * flare - 0.38 * settle)
+	_tail.rotation = Vector3(0.55 * flare, -0.54 * flare, 0.24 * settle)
+	_scout.rotation = Vector3(0.62 * settle, -0.6 * flare, 0)
+	# Bring both arms down from the spin rather than leaving one pointing up.
+	_arm(arm_l, Vector3(-0.82, 0, 0.06), settle)
+	_arm(arm_r, Vector3(-1.16, 0, -0.27), settle)
+	torso.rotation *= 1.0 - settle
+	hips.position.y = lerpf(hips.position.y, 0.7, settle)
 	for i in _shells.size():
 		var p: Node3D = _shells[i]
 		var off := ease01((d - 0.05 * float(i % 4)) / 0.6)

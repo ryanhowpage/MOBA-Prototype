@@ -164,7 +164,7 @@ func _pulse(at: Vector3) -> void:
 # ---------------------------------------------------------------- visuals
 
 func _build_visual() -> void:
-	var r := FxCatalog.recipe(fx_style, "corridor")
+	var r := FxCatalog.recipe(fx_style, "corridor", self)
 	var col: Color = r.color
 	var accent: Color = r.accent
 	var team_col: Color = Game.team_color(team)
@@ -173,6 +173,8 @@ func _build_visual() -> void:
 	var holder := Node3D.new()
 	add_child(holder)
 	holder.rotation.y = atan2(d.x, d.z)
+	var kit := FxKit.for_rec(r)
+	var own := kit != null and kit.dress(self, holder, r)
 	# The lane itself: a faint glowing strip, brighter at the edges.
 	var strip := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -194,6 +196,8 @@ func _build_visual() -> void:
 		edge.position = Vector3(s * width * 0.5, 0.08, len * 0.5)
 		edge.material_override = edge_mat
 		holder.add_child(edge)
+	if own:
+		return
 	# The mouth: a bright ring where champions step in.
 	var mouth := MeshInstance3D.new()
 	var t := TorusMesh.new()

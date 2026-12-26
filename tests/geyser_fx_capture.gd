@@ -108,7 +108,7 @@ func _run() -> void:
 	await _wait(1.0)
 
 	# 2. Crackline: the warning line, then the steam wall.
-	GeyserFx.leg_slam(p, FxCatalog.recipe("geyser:Q"), 1.0)
+	GeyserFx.cast({"st": "geyser:Q"}, p, FxCatalog.recipe("geyser:Q"))
 	var far := o + Vector3(8, 0, 0)
 	GeyserFx.crackline(o, far, 1.5, 1.0, rec)
 	await _wait(0.5)
@@ -120,7 +120,7 @@ func _run() -> void:
 	await _wait(1.2)
 
 	# 3. Steam Mantle.
-	GeyserFx.steam_mantle(p, FxCatalog.recipe("geyser:W"), 3.0)
+	GeyserFx.steam_mantle(p, 3.0)
 	await _wait(0.25)
 	await _tile("Steam Mantle (dome, scald ring)")
 	await _wait(1.0)

@@ -41,7 +41,7 @@ extends Resource
 @export var drones_first_spawn := 360.0
 ## Next pack spawns this long after the previous one is taken.
 @export var drones_respawn := 300.0
-@export var drone_count := 4
+@export var drone_count := 3
 @export var drone_hp := 1100.0
 @export var drone_armor := 25.0
 @export var drone_energy_resist := 25.0
@@ -67,13 +67,9 @@ extends Resource
 @export var unlock_fallback := 1800.0
 
 @export_group("Relay cells (major camps)")
-## Each major camp drops a cell when cleared. Picked up with a channel (G).
-@export var cell_pickup_channel := 1.0
-@export var cell_pickup_range := 2.5
-## A cell fades this long after it drops unless used (carried or not).
-@export var cell_lifetime := 60.0
-## Carriers move this much slower and can't recall or base-teleport.
-@export var carrier_slow := 0.1
+## The team that clears a major camp stores its cell, up to this many of each
+## kind. A cell earned with a full store is lost.
+@export var cell_store_max := 2
 ## Power Cell: overload an allied tower or held ruin.
 @export var overload_seconds := 90.0
 @export var overload_damage_mult := 1.5
@@ -82,6 +78,9 @@ extends Resource
 @export var cell_cash_pool := 150
 ## How close to a ruin or tower you must be to use a Power Cell on it.
 @export var cell_use_range := 4.0
+## Seconds after overloading a tower or cashing in before G spends anything
+## else for that Voyager, so a double press uses one cell.
+@export var cell_use_pause := 0.75
 ## Signal Cell: planted as a beacon that reveals an area and is a teleport
 ## destination. Enemies can destroy it.
 @export var plant_channel := 1.0

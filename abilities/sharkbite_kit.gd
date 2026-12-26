@@ -134,8 +134,10 @@ func surface(c) -> void:
 	var r: Dictionary = c.data.passive.shark_rules
 	fx(c, "surface", null, {"dur": ride_left})
 	for u in nearby(c, c.global_position, r.surface_radius):
-		u.take_damage(r.surface_damage + (c.level - 1) * r.surface_per_level + c.ability_power * r.surface_ratio, c, Unit.DMG_ENERGY)
-		u.apply_slow(r.surface_slow, r.surface_slow_time)
+		var parried: bool = u.can_parry_hit(c)
+		u.take_damage_as(c.data.passive, r.surface_damage + (c.level - 1) * r.surface_per_level + c.ability_power * r.surface_ratio, c, Unit.DMG_ENERGY)
+		if not parried:
+			u.apply_slow(r.surface_slow, r.surface_slow_time)
 
 func reset(c) -> void:
 	life += 1
@@ -176,7 +178,7 @@ func mark(c, u, n: int) -> void:
 func _resolve_parry(c, target, a: AbilityData, damage: float) -> bool:
 	if not target.can_parry_hit(c):
 		return false
-	target.take_damage(damage, c, AbilityRunner.damage_type_of(a))
+	target.take_damage_as(a, damage, c, AbilityRunner.damage_type_of(a))
 	return true
 
 func cash_hit(c, u, a: AbilityData) -> int:
@@ -354,6 +356,8 @@ func finish_bite(c, u, a: AbilityData) -> void:
 	var n := cash_hit(c, u, a)
 	if not parried and u.alive and u.targetable and u.hp < u.max_hp * (a.execute_threshold + a.per_stack_execute * n) and not u._on_lethal(c):
 		fx(c, "execute", u)
+		if u is Champion:
+			u.recap.executed = true
 		u.die(c)
 	if not u.alive:
 		var maximum: float = c.passive_value("duration")
