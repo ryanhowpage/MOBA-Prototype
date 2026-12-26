@@ -223,6 +223,11 @@ class ServiceTest(unittest.TestCase):
         # A game with nothing about its players is no game for these numbers.
         (self.results / "match_c.json").write_text(json.dumps(self.game(matches["S1R1C"])))
         self.http.app.scan()
+        # A file that can't be read for a moment counts again once it can.
+        path = self.results / "match_S1R1B.json"
+        path.rename(self.results / "away")
+        self.assertEqual(self.req(url, key=None)["games"], 1)
+        (self.results / "away").rename(path)
         page = self.req(url, key=None)
         rows = {r.pop("name"): r for r in page["voyagers"]}
         self.assertEqual((page["event"], page["games"], sorted(rows)), ("cup", 2, ["Keel", "Kite", "Lumen", "Null"]))

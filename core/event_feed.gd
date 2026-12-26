@@ -151,10 +151,15 @@ func _on_page(result: int, code: int, _headers: PackedStringArray, body: PackedB
 
 
 func _on_voyagers(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS:
+	var page = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else null
+	if usable_voyagers(page):
+		voyagers = page
+	elif result == HTTPRequest.RESULT_SUCCESS and code == 404:
+		voyagers = {}
+	else:
+		# A hiccup: what is on the air stays, and it asks again sooner.
+		_voyagers_left = minf(_voyagers_left, EVERY)
 		return
-	var page = JSON.parse_string(body.get_string_from_utf8()) if code == 200 else null
-	voyagers = page if usable_voyagers(page) else {}
 	changed.emit()
 
 
