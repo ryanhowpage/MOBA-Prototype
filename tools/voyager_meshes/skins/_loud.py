@@ -19,7 +19,7 @@ rgb, flat, blend, ramp, fade = silk.rgb, silk.flat, silk.blend, silk.ramp, silk.
 
 
 def paint(c):
-    return c if callable(c) else flat(c)
+    return c if callable(c) else flat(c) if isinstance(c, str) else lambda co: tuple(c)
 
 
 def put(pen, bm, color, local=None, kind="+ink", flat=False):
@@ -60,11 +60,7 @@ class Paints:
             if base != WHITE or was is None:
                 row = self.near(rgb(base[4:]))
             else:
-                rows = {}
-
-                def fn(w, _w=None):
-                    raise RuntimeError
-                table = self.near
+                rows, table = {}, self.near
                 key = table(was(p["bm"].verts[:][0].co))[1] if len(p["bm"].verts) else "FFFFFF"
 
                 def many(co):
@@ -375,3 +371,19 @@ def note(size):
     head = [(s * (.30 * math.cos(a) * 1.15), s * (.22 * math.sin(a) + .10 * math.cos(a))) for a in [2 * math.pi * i / 8 for i in range(8)]]
     stem = [(s * .26, s * .05), (s * .34, s * .05), (s * .34, s * .86), (s * .66, s * .56), (s * .60, s * .86), (s * .34, s * 1.18), (s * .26, s * 1.18)]
     return head, stem
+
+
+def chain(b, names, stops, axis=1):
+    """Weights down a chain of pivots: names[0] above stops[0], then each next
+    one, bending softly over the stops (heights in the piece's own space)."""
+    bones = [b.bone(n) for n in names]
+
+    def rule(co):
+        out, left = {}, 1.0
+        for bone, y in zip(bones, stops):
+            go = smoothstep(y + .09, y - .09, co[axis])
+            out[bone] = left * (1 - go)
+            left *= go
+        out[bones[len(stops)]] = left
+        return {q: w for q, w in out.items() if w > .001}
+    return rule

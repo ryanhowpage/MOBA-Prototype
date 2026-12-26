@@ -7,9 +7,8 @@ extends "res://entities/models/chorus.gd"
 var _wing_l: Node3D  ## Form 2 and 3: the left stained glass wing, hinged at the case. Opens on rotation.y.
 var _wing_r: Node3D  ## The right one.
 var _rose: Node3D  ## The round window over the heart. Turns on rotation.z.
-var _pipes_l: Node3D  ## The pipes left of the middle. They hop on position.y as they speak.
-var _pipes_r: Node3D  ## The right ones.
-var _pipes_m: Node3D  ## The tall ones in the middle.
+var _pipes: Array[Node3D] = []  ## Five groups of pipes, the biggest (lowest note) in the middle first, then left, right, far left, far right. They hop on position.y and can sink 0.3.
+var _bellows: Node3D  ## The bellows under the case. They breathe on scale.y (from the top down).
 var _door_l: Node3D  ## Form 3: the left leaf of the door. Opens on rotation.y (minus is out).
 var _door_r: Node3D  ## The right leaf (plus is out).
 var _pedals: Array[Node3D] = []  ## The foot pedals, left to right. They press on rotation.x.
@@ -20,9 +19,9 @@ func _build() -> void:
 	_wing_l = pivot(Vector3(0.19, 0.62, -0.07), _mast)
 	_wing_r = pivot(Vector3(-0.19, 0.62, -0.07), _mast)
 	_rose = pivot(Vector3(0, 0.92, 0.17), _mast)
-	_pipes_l = pivot(Vector3(0.17, 0.52, 0.06), _mast)
-	_pipes_r = pivot(Vector3(-0.17, 0.52, 0.06), _mast)
-	_pipes_m = pivot(Vector3(0, 0.52, 0.10), _mast)
+	for at in [Vector3(0, 0.60, 0.02), Vector3(0.13, 0.60, 0.02), Vector3(-0.13, 0.60, 0.02), Vector3(0.24, 0.60, 0), Vector3(-0.24, 0.60, 0)]:
+		_pipes.append(pivot(at, _mast))
+	_bellows = pivot(Vector3(0, -0.02, 0), _mast)
 	_door_l = pivot(Vector3(0.095, 0.28, 0.215), _mast)
 	_door_r = pivot(Vector3(-0.095, 0.28, 0.215), _mast)
 	for i in 5:

@@ -15,6 +15,7 @@ import math
 
 import vm
 from skinkit import Skin, Swap
+from skins import _court as court
 from skins import _loud as loud
 from skins import _night_wings as nw
 from skins import _silk as silk
@@ -33,6 +34,7 @@ def build(b, form=1):
     s = Skin(b, __file__, form)
     s.swap = Swap({})
     (opening, swan, light)[form - 1](b, s)
+    court.slim(b, (.80, .60, .55)[form - 1], 40, ("team", "metal"))
 
 
 # ------------------------------------------------------------------ Opening Night
@@ -98,7 +100,7 @@ def gown(b, s, rings, high, low, hem, folds=16, deep=.07, rows=9, lift_hem=True)
 
 def train(s, stops, edge, length, light=True, name="_train"):
     """The long back of the gown: it hangs from the waist and trails."""
-    pen = s.on(name)
+    pen = s.on(name, trail(s.b))
 
     def at(u, t):
         w = lerp(.115, .30, t ** .8)
@@ -113,6 +115,10 @@ def train(s, stops, edge, length, light=True, name="_train"):
         q = [at(i / 20 * 1.8 - .9, .66) + Vector((0, 0, -.010)) for i in range(21)]
         pen.add(vm.ribbon(q, [Vector((0, .1, -1))] * 21, .038, .012), "team")
     return at
+
+
+def trail(b):
+    return loud.chain(b, ["_train", "_train_mid", "_train_tip"], (-.34, -.68))
 
 
 def puff(s, name, q, hi=IVORY, lo="E4CBA4", trim=GOLD, r=.092):
@@ -195,7 +201,7 @@ def lyre(s, body, high, scroll=True):
         # Carved leaves up both horns and a scroll at the shoulder.
         for y, x, r in ((.17, .163, .034), (.30, .172, .030), (.40, .150, .026)):
             for z in (1, -1):
-                put(pen, silk.blade([(0, -r), (r * .62, 0), (0, r * 1.5), (-r * .62, 0)], .008, -.002, (0, 0)), high, tr(x * q, y, .024 * z) @ rot(y=0 if z > 0 else 180), "+metal", True)
+                put(pen, silk.blade([(0, -r), (r * .62, 0), (0, r * 1.5), (-r * .62, 0)], .004, -.002, (0, 0, .012)), high, tr(x * q, y, .024 * z) @ rot(y=0 if z > 0 else 180), "+metal", True)
     for z in (1, -1):
         loud.rose(pen, tr(0, .062, .050 * z) @ rot(y=0 if z > 0 else 180), .036, leaves=False)
 
@@ -240,7 +246,7 @@ def feathers(b, s):
             r = Vector((math.sin(math.radians(a)) * rx, y, math.cos(math.radians(a)) * rz))
             bm, fn = quill(ln * lerp(.92, 1.16, back), w)
             put(pen, bm, fn, nw.hang(r, a, flare + 4 * math.sin(i * 2.4)))
-    tail = s.on("_train")
+    tail = s.on("_train", trail(b))
     for i, (x, turn, ln) in enumerate(((0, 0, .98), (.07, 7, .92), (-.07, -7, .92), (.13, 15, .80), (-.13, -15, .80))):
         bm, fn = quill(ln, .150, bend=.10)
         put(tail, bm, fn, tr(x, .040 - .012 * abs(i), -.055 - .012 * (i % 3)) @ rot(z=turn) @ rot(y=180) @ rot(x=-13))
@@ -426,7 +432,7 @@ def rays(b, s):
                 g = [(0, -long * t, .05 * t * t + .012) for t in (.22, .45, .7, .93)]
                 pen.add(vm.moved(vm.tube(g, .007, 4, [.003, .008, .006, .002]), nw.hang((math.sin(ra) * rx, y, math.cos(ra) * rz), a, flare)), "glow:FFF6D8")
     # Team light: a sash that crosses over the back of the skirt.
-    tail = s.on("_train")
+    tail = s.on("_train", trail(b))
     q = [Vector((lerp(-.22, .22, i / 14), -.215 - .09 * math.cos((i / 14 - .5) * math.pi), -.135 - .055 * math.cos((i / 14 - .5) * math.pi))) for i in range(15)]
     tail.add(vm.ribbon(q, [Vector((0, .25, -1))] * 15, .042, .014), "team")
     for x in (-.10, .10):
@@ -442,7 +448,7 @@ def fan(s):
             if i == 0 and q < 0:
                 continue
             a = 13.5 * i
-            ln = (.86, .80, .74, .67, .59, .50, .40)[i]
+            ln = (.68, .64, .59, .54, .48, .41, .33)[i]
             r = .036 - .0026 * i
             m = tr(-.02 * q if i == 0 else 0, 0, -.012 * (i % 2) - .010) @ rot(z=-a * q) @ tr(0, .115, 0)
             loud.pipe(pen, m, ln, r, "B9761C", "FFF0B4", 10, glow="FFFFFF")
