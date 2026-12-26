@@ -46,6 +46,13 @@ func _pose(delta: float) -> void:
 	_beard.rotation.x = 0.06 * sin(time * 1.2) + 0.25 * attack_kick
 
 
+## The windows go dark one by one, so they count among the lights that fade.
+func on_death() -> void:
+	super()
+	for m in _house_mats:
+		_death_glow[m] = 2.2
+
+
 ## The windows go dark one group after another as he settles. In a recall,
 ## light_windows(1.0 to 0.0) does the same.
 func _death_extra(d: float) -> void:
