@@ -64,8 +64,11 @@ def tithe(r, f):
     return room(r, mix(bloop(r, 520, 0.12, 0.9), wash(r, 0.3, None, 500, 2000, 0.3) * 0.5), "tight")
 
 
-@forms(ID, "fall", "land", own=(1,), d=1.6)
+@forms(ID, "fall", "land", own=(1,), d=1.65)
 def fall(r, f):
-    # The gown lets go as water, they sit down at 0.6 s, the ring of stones drops round them.
-    stones = mix(*[at(crack(r, x), 0.75 + 0.11 * i) * (0.8 - 0.08 * i) for i, x in enumerate((1.0, 0.8, 1.2, 0.7, 0.9))])
-    return room(r, mix(splash(r, 0.8, 1.6) * 0.7, pour(r, 1.0, [(0, 1), (0.7, 0.6), (1.0, 0)]) * 0.5, at(thud(0.35, 130, 48, 0.1), 0.6), stones * 0.7, cello(r, [(0, D), (0.6, A), (1.1, A / 2)], 1.7, [(0, 0.2), (0.5, 0.9), (1.7, 0)]) * 0.6), "cave", 0.3)
+    # Stones drop from 0.35 to 0.74 s, the gown lands as water at 0.5 s and runs out
+    # to 1.18 s, and one stone goes on rocking, slower and slower, until 1.55 s.
+    stones = mix(*[at(crack(r, x), 0.35 + 0.097 * i) * (0.8 - 0.06 * i) for i, x in enumerate((1.0, 0.8, 1.2, 0.7, 0.9))])
+    rock = mix(*[at(strike(r, "stone", 610 if i % 2 else 540, 0.08, 0.7, 1.2), t) * (0.6 - 0.07 * i) for i, t in enumerate((0.84, 0.95, 1.08, 1.22, 1.38, 1.54))])
+    water = mix(at(splash(r, 0.7, 1.7), 0.5) * 1.0, at(pour(r, 0.9, [(0, 0.4), (0.25, 1), (0.9, 0)]), 0.29) * 0.5, at(thud(0.35, 130, 48, 0.1), 0.5) * 0.7)
+    return room(r, mix(water, stones * 0.6, rock * 0.7, cello(r, [(0, D), (0.5, A), (1.1, A / 2)], 1.6, [(0, 0.2), (0.5, 0.9), (1.6, 0)]) * 0.55), "cave", 0.3)

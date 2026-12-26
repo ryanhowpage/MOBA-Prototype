@@ -200,28 +200,30 @@ func struck(_ev: Dictionary, _u, target, root: Node3D, rec: Dictionary) -> bool:
 	return true
 
 
-## The chest has pulled him in and locked itself (his own recall): it sinks
-## and leaves bubbles, and a light that goes looking for it.
+## The chest has locked him in and jumped away (his own recall): it drops a few
+## coins and bubbles, and a light goes looking for it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Water.form(rec)
-	Sea.pool(root, BRINE, 1.4 * sc, 1.6, {"thick": 0.6, "spread": 0.2})
-	Sea.splash(root, BRINE, Vector3(0, 0.3, 0), 0.9 * sc, 14)
-	Sea.bubbles(root, BUBBLE, 14, 0.5 * sc, 1.7 * sc, 1.2, 0.2)
-	Water.wisps(root, 1 + 2 * f, 0.35 * sc, 0.5 * sc, 1.4, 1.6 * sc, 0.2, 0.2)
+	Water.coins(root, 5 + 3 * f, Vector3(0, 1.0, 0) * sc, 1.3, 1.6, 0.18, 1.0)
+	Sea.bubbles(root, BUBBLE, 14, 0.5 * sc, 1.9 * sc, 1.2, 0.2)
+	Water.hoops(root, GHOST, [[1.0 * sc, 0.9 * sc, 0.0, 0.2], [1.3 * sc, 0.08, 0.1, 0.2]], 0.7, Vector2(1.0, 0.15))
+	Water.wisps(root, 1 + 2 * f, 0.35 * sc, 0.5 * sc, 1.4, 1.6 * sc, 0.4, 0.2)
 	return true
 
 
-## The coins have rolled out of the suit (his own death). They go on ringing
-## after it is gone, and the lights leave.
+## He goes over on his back at 0.7 s and his suit empties itself of gold (his
+## own death). The last coin lies down at 1.56 s, and then the lights leave.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Water.form(rec)
-	Sea.pool(root, BRINE, 1.5 * sc, VoyagerMoments.BODY_GONE + 1.3, {"thick": 0.5, "spread": 1.0})
-	Water.coins(root, 10 + 6 * f, Vector3(0, 0.5, 0) * sc, 1.8, 2.4, 0.2, 1.1, 0.5)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Water.coins(root, 8 + 4 * f, Vector3(0, 0.1, 0), 1.4, 1.8, 0.2, 0.9)
+	Sea.pool(root, BRINE, 1.5 * sc, 2.6, {"thick": 0.5, "spread": 0.7})
+	Sea.splash(root, BRINE, Vector3(0, 0.2, 0) * sc, 0.8 * sc, 14, 0.7)
+	MomentKit.later(root, 0.75, func() -> void:
+		Sea.bubbles(root, BUBBLE, 8 + 3 * f, 0.6 * sc, 1.1 * sc, 0.9, 0.15))
+	MomentKit.later(root, 1.56, func() -> void:
 		Sea.bubbles(root, BUBBLE, 12, 0.7 * sc, 1.4 * sc, 1.1, 0.18)
+		Water.hoops(root, GHOST, [[0.9 * sc, 0.1, 0.0, 0.14]], 0.8, Vector2(1.0, 0.3))
 		if f > 0:
 			Water.wisps(root, 3, 0.4 * sc, 0.5 * sc, 1.2, 1.6, 0.2))
 	return true

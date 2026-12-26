@@ -32,7 +32,7 @@ def mantle(r, f):
     return room(r, mix(drops * 0.8, stream(r, 1.0, [(0, 0.3), (0.3, 1), (1.0, 0)]) * 0.9, wash(r, 0.7, None, 320, 2300, 0.35) * 0.8, gold(r, 1.0, f)), "deck", 0.24)
 
 
-@forms(ID, "e", own=(1,), d=1.2)
+@forms(ID, "e", own=(1,), d=1.1)
 def blowhole(r, f):
     # Straight up on a column, then down hard at 0.85 s.
     return room(r, mix(gush(r, 0.8, 0.9 + 0.2 * f), at(mix(wet_stone(r, 190, 1.5) * 1.1, splash(r, 0.4, 1.3)), 0.85), gold(r, 1.0, f)), "deck", 0.2)
@@ -52,7 +52,7 @@ def eruption(r, f):
     return room(r, mix(*out), "hangar", 0.2)
 
 
-@forms(ID, "passive", "soft", own=(1,), d=0.6)
+@forms(ID, "passive", "soft", own=(1,), d=0.55)
 def erupts(r, f):
     return room(r, mix(gush(r, 0.45, 0.8), wet_stone(r, 320, 0.9) * 0.6), "deck")
 
@@ -62,8 +62,11 @@ def warns(r, f):
     return room(r, mix(drip(r, 820), at(drip(r, 1050), 0.13), at(strike(r, "stone", 520, 0.1, 0.8), 0.04) * 0.6, stream(r, 0.4) * 0.4), "tight")
 
 
-@forms(ID, "fall", "land", own=(1,), d=1.55)
+@forms(ID, "fall", "land", own=(1,), d=1.72)
 def fall(r, f):
-    # The water sinks away, the stones settle at 0.8 s, and one last drip.
-    down = stream(r, 0.9, [(0, 1), (0.6, 0.5), (0.9, 0)], 700) * glide(0.9, 1.0, 0.5)
-    return room(r, mix(gush(r, 0.4, 0.7) * 0.5, down * 0.8, at(mix(wet_stone(r, 170, 1.8), rubble(r, 0.4) * 0.5), 0.8), at(drip(r, 760), 1.2) * 0.8, at(drip(r, 620), 1.48) * 0.6), "hangar", 0.25)
+    # The basin slops over (to 0.59 s), six legs fold (to 1.04 s), four stone eyes shut
+    # (0.53, 0.72, 0.92, 1.12 s), and the last drop falls from 1.23 and lands at 1.56 s.
+    slop = mix(splash(r, 0.5, 1.1) * 0.7, at(splash(r, 0.4, 0.8), 0.3) * 0.5, stream(r, 0.62, [(0, 1), (0.4, 0.7), (0.62, 0)], 700) * 0.7)
+    legs = mix(*[at(strike(r, "stone", 260 - 14 * i, 0.12, 0.6, 1.4), 0.36 + 0.106 * i) * 0.35 for i in range(6)], at(wet_stone(r, 170, 1.8), 1.0) * 0.9)
+    eyes = mix(*[at(mix(strike(r, "stone", x, 0.09, 0.9, 1.2), smack(r, 0.02, 900, 5000, 0.003) * 0.3), t) for t, x in ((0.53, 760), (0.72, 690), (0.92, 620), (1.12, 540))])
+    return room(r, mix(slop, legs, eyes * 0.6, at(drip(r, 700), 1.555) * 1.0), "hangar", 0.22)
