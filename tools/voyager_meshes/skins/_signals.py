@@ -210,3 +210,39 @@ def trim(b, most=24600, small=70, floor=.30):
             if count(b) <= most:
                 break
     print("built from %d to %d triangles, %d surfaces" % (n, count(b), len({p["role"] for p in b.pieces})))
+
+
+def coat(s, body, y0, y1, color, lining, edge, collar=.745, v=.46, thick=.012, seam=14, segs=20):
+    """A closed jacket on the torso over `body` (o6kit.Skin): open in a V down
+    to height `v`, with a hem at y0 and shoulders at y1."""
+    pen = s.on("torso")
+
+    def top(a):
+        a = (a + 180) % 360 - 180
+        return lerp(v, y1, smoothstep(2, 30, abs(a)))
+    grid = [[body.around(360 / segs * i, lerp(y0, top(360 / segs * i), j / 7))[0] for j in range(8)] for i in range(segs + 1)]
+    out, inside = k.shell(grid, thick)
+    pen.add(out, color)
+    pen.add(inside, lining + "n")
+    if edge:
+        pen.add(vm.tube([g[0] for g in grid], .0065, 5), edge)
+        line = [body.around(seam, lerp(y0, v - .01, i / 6), .004) for i in range(7)]
+        pen.add(vm.ribbon([p for p, _ in line], [n for _, n in line], .008, .006), edge)
+    return pen
+
+
+def lapels(pen, body, color, edge, v=.46, y1=.690, wide=1.0, lift=.016):
+    """Two lapels folded back from a V."""
+    for q in (-1, 1):
+        ys = [lerp(v - .02, y1, i / 5) for i in range(6)]
+        inner = [q * a for a in (2, 9, 14, 18, 22, 30)]
+        outer = [q * a * wide for a in (8, 26, 36, 38, 38, 42)]
+        out, inside = body.sheet(inner, outer, ys, lift, .012, 4)
+        pen.add(vm.merge(out, inside), color)
+        if edge:
+            pen.add(vm.tube([body.around(a, y, lift + .004)[0] for a, y in zip(outer, ys)], .005, 4), edge)
+
+
+def stud(pen, m, r, color):
+    """A button or knob facing +Z."""
+    pen.add(vm.moved(vm.lathe([(r, -.004), (r, .006), (r * .7, .011)], 8, False, True), rot(x=90)), color, m)

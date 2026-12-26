@@ -11,7 +11,7 @@ var _cape: Node3D  ## Forms 2 and 3: the cape, from the shoulders. Swings about 
 var _cape_low: Node3D  ## Its lower half.
 
 const RING_TILT := Vector3(0.16, 0, -0.14)
-const CANNON := Vector3(0, 1.12, -0.16)
+const CANNON := Vector3(0, 1.27, -0.14)
 
 
 func _build() -> void:
