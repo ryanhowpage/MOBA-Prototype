@@ -96,9 +96,9 @@ def picked_up(r):
 
 @sound("skins/accretor_sunken_temple_fall", "land")
 def fall(r):
-    # The dome drops, the shoulders slide off, and he sits down into the heap at 1.05 s.
+    # The dome drops, the shoulders slide off, and he sits down into the heap at 0.87 s.
     down = mix(block(r, 1.6, 0.7), boom(r, 0.8, 92, 34, 0.18) * 0.7, splash(r, 0.7, 1.3) * 0.5)
-    return cut(room(r, mix(grind(r, 1.0, 70, 24, [(0, 0.3), (0.5, 1), (1.0, 0.3)]) * 0.8, at(block(r, 1.0), 0.32) * 0.6, at(mix(block(r, 1.3), block(r, 1.1)), 0.7) * 0.7, at(down, 1.05) * 1.1, at(tumble(r, 0.9, [(0, 40), (0.9, 4)], [(0, 1), (0.9, 0.1)]), 1.07) * 0.7), "cave", 0.2), 1.75, 0.35)
+    return cut(room(r, mix(grind(r, 0.87, 70, 24, [(0, 0.3), (0.5, 1), (0.87, 0.3)]) * 0.8, at(block(r, 1.0), 0.3) * 0.6, at(mix(block(r, 1.3), block(r, 1.1)), 0.55) * 0.7, at(down, 0.87) * 1.1, at(tumble(r, 0.9, [(0, 40), (0.9, 4)], [(0, 1), (0.9, 0.1)]), 0.89) * 0.7), "cave", 0.2), 1.75, 0.35)
 
 
 @sound("skins/accretor_sunken_temple_death")

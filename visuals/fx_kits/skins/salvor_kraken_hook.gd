@@ -194,7 +194,7 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	Sea.pool(root, INK, 1.7 * sc, 1.5, {"thick": 0.8, "spread": 0.2})
 	Sea.splash(root, INK, Vector3(0, 0.3, 0), 1.2 * sc, 20)
-	Deep.stand(root, _arm(), Deep.ring(4, 0.55 * sc, Vector3.ONE * 0.8 * sc, -0.1, 0.0, 0.78, 0.2), 0.7, 0.02, 0.5)
+	Deep.stand(root, _arm(), Deep.ring(4, 0.62 * sc, Vector3(1.15, 1.4, 1.15) * sc, -0.05, 0.0, 0.4, 1.0), 0.7, 0.02, 0.5)
 	MomentKit.later(root, 0.55, func() -> void:
 		Sea.bubbles(root, BUBBLE, 14, 0.6 * sc, 1.0 * sc, 0.8, 0.2))
 	return true
@@ -203,8 +203,10 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## He falls and his own arms let go: ink runs out from under him.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	_ink(root, 8, 0.5 * sc, 0.9 * sc, 1.2, 0.4, 0.9, 0.4)
-	Sea.splash(root, INK, Vector3(0, 0.15, -0.4) * sc, 0.8 * sc, 12, 0.5)
+	# His back lands at 1.1, his last arm at 1.45.
+	_ink(root, 8, 0.5 * sc, 0.9 * sc, 1.2, 0.4, 0.9, 1.08)
+	Sea.splash(root, INK, Vector3(0, 0.15, -0.4) * sc, 0.9 * sc, 14, 1.08)
+	Sea.splash(root, INK, Vector3(0.8, 0.1, -0.2) * sc, 0.4 * sc, 7, 1.43)
 	Sea.pool(root, INK, 1.8 * sc, VoyagerMoments.BODY_GONE + 1.4, {"thick": 0.7, "spread": 1.2})
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		Sea.bubbles(root, BUBBLE, 14, 0.8 * sc, 1.2 * sc, 1.1, 0.2)

@@ -97,9 +97,9 @@ def heavy_haul(r):
 
 @sound("skins/salvor_kraken_hook_fall", "land")
 def fall(r):
-    # He goes over backward at 1.1 s; the hook has hit the deck just before.
+    # He lands on his back at 1.12 s, the hook just before; his last arm drops at 1.47 s.
     down = mix(thump(0.42, 118, 42, 0.12), smack(r, 0.06, 250, 2400, 0.015) * 0.7, splash(r, 0.6, 1.1) * 0.7)
-    return cut(room(r, mix(slither(r, 1.1, [(0, 0.3), (0.7, 1), (1.1, 0.3)]) * 0.7, beast(r, 1.0, 66, 36) * 0.5, at(brass(r, 235), 0.96) * 0.8, at(chain(r, 0.6, [(0, 40), (0.6, 5)], 1500, 1.3, [(0, 1), (0.6, 0.2)]), 1.0) * 0.4, at(down, 1.1) * 1.1), "deck"), 1.6, 0.35)
+    return cut(room(r, mix(slither(r, 1.1, [(0, 0.3), (0.7, 1), (1.1, 0.3)]) * 0.7, beast(r, 1.0, 66, 36) * 0.5, at(brass(r, 235), 0.96) * 0.8, at(chain(r, 0.6, [(0, 40), (0.6, 5)], 1500, 1.3, [(0, 1), (0.6, 0.2)]), 1.0) * 0.4, at(down, 1.12) * 1.1, at(smack(r, 0.08, 200, 1500, 0.02), 1.47) * 0.45), "deck"), 1.85, 0.3)
 
 
 @sound("skins/salvor_kraken_hook_death")
