@@ -9,6 +9,9 @@ const FLOOR := preload("res://visuals/fx_kits/skins/loud_floor.gdshader")
 const SHINE := {"glow": 1.5, "rough": 0.35, "metal": 0.4}
 ## For things that stay until their parent goes.
 const HELD := 60.0
+## Seconds after a death that the body has come to rest (_death_extra runs 1.6),
+## just before it is gone: what is left of the show goes up then.
+const AT_REST := 1.6
 
 ## Pictures for floor_at().
 enum {WINDOW, GLOVE, DUST, LAP, STAVE, CANVAS}

@@ -217,22 +217,23 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The seas run off him and the grass goes brown. When the body goes, the bare
-## rock it left stays a moment longer and sinks.
+## His moons drop at 0.37 and 0.46 s, he sits at 0.9 s and is bare rock at
+## 1.18 s. The seas run off him and the grass goes brown on the way. The rock
+## itself goes in a cloud of its own dust.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := _f(rec)
-	_puffs(root, f, PuffFx.ring(10, 0.6 * sc, 0.8 * sc, 1.6, 0.4), 0.8, 0.4)
+	_puffs(root, f, PuffFx.ring(7, 0.7 * sc, 0.5 * sc, 1.1, 0.3, 0.38), 0.6, 0.35)
+	_puffs(root, f, PuffFx.ring(10, 0.5 * sc, 0.8 * sc, 1.6, 0.4, 0.88), 0.8, 0.4)
 	if f >= 2:
 		TideFx.wave(root, SEA, 0.35 * sc, 1.7 * sc, 0.32 * sc, 1.1, {"spray": false})
 		_splash(root, 14, Vector3(0, 1.0 * sc, 0), 0.5 * sc, 1.4, 1.2, 0.13 * sc)
 	if f == 3:
 		Wild.fall(root, Wild.leaf_mesh("amber"), 14, 0.8 * sc, 1.6 * sc, 1.5, 0.22 * sc, 0.7)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, W.AFTER, func() -> void:
 		SkinKit.painting = null
-		PropFx.play(root, W.planet(1), 1, 1.5, 2.0, func(_i: int, t: float) -> Transform3D:
-			var sink := smoothstep(0.8, 1.5, t)
-			return Transform3D(Basis(Vector3.UP, 0.4) * Basis.from_scale(Vector3(0.74, 0.62, 0.68) * sc * (1.0 - 0.35 * sink)), Vector3(0, 0.29 - 0.6 * sink, 0) * sc))
-		_puffs(root, 1, PuffFx.ring(10, 0.5 * sc, 0.7 * sc, 1.3, 0.35), 0.9, 0.42)
+		_puffs(root, 1, PuffFx.disc(7, 0.3 * sc, 0.7 * sc, 0.5, 0.3), 0.9, 0.55)
+		_puffs(root, 1, PuffFx.ring(10, 0.45 * sc, 0.7 * sc, 1.3, 0.35), 0.9, 0.42)
+		Wild.scatter(root, W.crust(1), 7, Vector3(0, 0.35, 0) * sc, 1.3, 1.4, 0.16 * sc, 0.9, 0.12)
 		W.hoops(root, DAWN, 1.0 * sc, 0.8, Vector2(0.3, 1.0), 0.1, [0.1]))
 	return true

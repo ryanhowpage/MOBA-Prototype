@@ -89,22 +89,22 @@ def second_haul(r):
 
 
 @sound(ID + "_fall", "land")
-@lasts(1.56)
+@lasts(1.72)
 def fall(r):
-    # He lies down: one knee, then the hill settles at 0.98 s and he is part of it.
-    return room(r, mix(creak(r, 0.8, 64, 40) * 0.7, at(turf(r, 1.1), 0.5) * 0.6, at(mix(turf(r, 2.0), burst(r, 0.8, 92, 34, 0.2)), 0.97), at(tumble(r, 0.4, 5, 340, 0.5, 0.2), 1.05), at(leaves(r, 0.7), 1.0) * 0.6), "hangar", 0.14)
+    # He sits down with a thud at 0.58 s and lies down at 1.25 s, and the leaves settle on him.
+    return room(r, mix(creak(r, 0.6, 58, 96) * 0.6, at(mix(turf(r, 1.6), thud(0.4, 112, 40, 0.12) * 0.9), 0.58), at(creak(r, 0.55, 74, 44), 0.68) * 0.6, at(mix(turf(r, 1.9), burst(r, 0.45, 92, 36, 0.14) * 0.9, tumble(r, 0.25, 4, 340, 0.5, 0.2)), 1.25), at(leaves(r, 0.42), 1.28) * 0.6), "hangar", 0.12)
 
 
-@sound(ID + "_death", "land")
-@lasts(1.27)
+@sound(ID + "_death", "hit")  # under the fall, which plays with it
+@lasts(1.5)
 def death(r):
-    # The last yawn. Shutters close on the way down.
-    shutters = mix(*[at(strike(r, "wood", 420 + 60 * i, 0.09, 0.8, 1.4), 0.75 + 0.17 * i) * (0.45 - 0.07 * i) for i in range(4)])
-    return room(r, mix(yawn(r, 1.55, 74) * 1.1, shutters), "deck", 0.18)
+    # The last yawn, out by 1.42 s, while the shutters close one by one.
+    shutters = mix(*[at(strike(r, "wood", 420 + 60 * i, 0.09, 0.8, 1.4), 0.3 + 0.24 * i) * (0.45 - 0.06 * i) for i in range(5)])
+    return room(r, mix(at(yawn(r, 1.3, 74), 0.12) * 1.1, shutters), "deck", 0.16)
 
 
 @sound("skin_cues/ballast_sleeping_giant_kill", "soft")
-@lasts(0.98)
+@lasts(0.92)
 def kill(r):
     # Evening in the village: bells coming home and one low hum.
     return room(r, mix(swell(r, 1.2, [146.8, 220.0, 293.7], [(0, 0), (0.4, 1), (1.2, 0)]) * 0.7, *[at(sheep_bell(r, f, 0.5), t) * 0.55 for f, t in ((587.3, 0.02), (698.5, 0.2), (523.3, 0.44))], leaves(r, 0.9) * 0.4), "hangar", 0.16)

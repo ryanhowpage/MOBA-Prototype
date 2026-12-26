@@ -114,12 +114,12 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 				W.flock(root, 4, r * 0.4, r * 0.95, 0.5, 1.0)
 
 
-## A low green hill with flowers in it, one unit in radius and one tall.
+## A low hill of dry grass (never team green) with flowers in it, one unit in radius and one tall.
 static func _mound() -> ArrayMesh:
 	return PropFx.made("w_mound", func(st: SurfaceTool) -> void:
 		W.Stone._ball(st, func(e: float, a: float) -> Array:
 			var light := sin(a * 3.0 + e * 4.0) + sin(a * 7.0 - e * 3.0) * 0.5
-			return [1.0 + 0.03 * light, W.paint("9CCB4E" if light > 0.5 else ("84BC44" if light > -0.5 else "6BA236"), 0.05)], 1.0, Vector3.ZERO, 18, 12, true)
+			return [1.0 + 0.03 * light, W.paint("7F7B45" if light > 0.5 else ("6C6A3B" if light > -0.5 else "5A5A32"), 0.05)], 1.0, Vector3.ZERO, 18, 12, true)
 		for i in 16:
 			var up := 0.3 + 0.04 * i
 			var at := Vector3(sin(i * 2.4), 0, cos(i * 2.4)) * sqrt(1.0 - up * up) + Vector3(0, up, 0)
@@ -237,21 +237,21 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## He lies down and the grass grows over him. When the body goes there is a
-## small green rise in the ground, with a stone and a flower on it.
+## He sits down at 0.58 s and lies down at 1.25 s, and the grass grows over him:
+## when the body goes there is a low rise in the ground, with a tree on it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := _f(rec)
-	_soil(root, PuffFx.ring(12, 0.8 * sc, 0.9 * sc, 1.8, 0.4), 0.9)
 	W.birds(root, 1 + f, 0.6 * sc, 1.3, 0.55, 0.15)
-	Wild.stand(root, Wild.vine_mesh(1), Wild.ring(8, 1.0 * sc, Vector3(0.9, 0.4, 0.9) * sc, -0.3, 0.5), 1.9, {}, 0.04, 0.5)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.08, func() -> void:
+	_soil(root, PuffFx.ring(10, 0.6 * sc, 0.8 * sc, 1.6, 0.4, 0.56), 0.8)
+	_soil(root, PuffFx.ring(13, 0.8 * sc, 0.9 * sc, 1.8, 0.4, 1.22), 0.9)
+	_leafy(root, 4 + 2 * f, 0.7 * sc, 1.4 * sc, 0.2 * sc)
+	MomentKit.later(root, W.AFTER, func() -> void:
 		SkinKit.painting = null
-		PropFx.play(root, _mound(), 1, 1.6, 2.5 * sc, func(_i: int, t: float) -> Transform3D:
-			var k := minf(1.0, 0.55 + t * 3.0) * clampf((1.6 - t) / 0.45, 0.01, 1.0)
-			return Transform3D(Basis.from_scale(Vector3(1.0, 0.42 * k, 0.8) * sc), Vector3.ZERO))
+		PropFx.play(root, _mound(), 1, 1.35, 2.5 * sc, func(_i: int, t: float) -> Transform3D:
+			var k := smoothstep(0.0, 0.2, t) * clampf((1.35 - t) / 0.4, 0.01, 1.0)
+			return Transform3D(Basis.from_scale(Vector3(1.15, 0.5 * maxf(k, 0.01), 0.9) * sc), Vector3.ZERO))
 		if f >= 2:
-			Wild.stand(root, W.tree(1), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.5 * sc), Vector3(-0.3, 0.36, 0) * sc), 0.1]], 1.3)
-		_soil(root, PuffFx.ring(10, 0.8 * sc, 0.7 * sc, 0.9, 0.3), 0.9, 0.35)
-		_leafy(root, 5 + 2 * f, 0.7 * sc, 1.2 * sc, 0.2 * sc))
+			Wild.stand(root, W.tree(1), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.5 * sc), Vector3(-0.3, 0.42, 0) * sc), 0.2]], 1.1)
+		_soil(root, PuffFx.ring(10, 0.8 * sc, 0.7 * sc, 0.9, 0.3), 0.9, 0.35))
 	return true

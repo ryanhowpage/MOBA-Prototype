@@ -5,13 +5,18 @@ from build import sound
 from kits.chorus import sing
 from studio import *
 
-__all__ = ["staged", "pipe", "organ", "sigh", "solo", "choir", "brass", "bugle", "ring_bell", "crowd", "claps", "glove", "gun", "tape", "tick", "tight_roll", "sing"]
+# How loud the voice of a death is: like a cast, but as long as it needs.
+DYING = -12.0
+
+__all__ = ["DYING", "staged", "pipe", "organ", "sigh", "solo", "choir", "brass", "bugle", "ring_bell", "crowd", "claps", "glove", "gun", "tape", "tick", "tight_roll", "sing"]
 
 
 def staged(skin):
     """`own(slot, kind, takes, forms)` registers one sound for each form in
     `forms`; the function gets the form (1, 2, 3) after its generator. A cast is
-    over in 1.5 seconds, however big the room."""
+    over in 1.5 seconds, however big the room. A death is two layers that start
+    together: "death" is its voice, "fall" its body, both on the beats of the
+    model's _death_extra (which runs 1.6 seconds)."""
     def own(slot, kind="cast", takes=1, forms=(1, 2, 3)):
         def add(fn):
             for f in forms:

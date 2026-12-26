@@ -295,14 +295,20 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 		var a := PI / 4.0 + PI / 2.0 * i
 		Loud.spotlight(root, BELL, 0.45 * sc, 0.45 + 0.22 * i, 4.6 * sc, Vector3(cos(a), 0, sin(a)) * 0.7 * sc, 0.5)
 	Loud.ropes(root, ROPE[f], POST[f], 1.5 * sc, 0.4 * sc, 0.32 * sc, 2 + mini(f, 1), 1.1, {}, 0.1)
+	# He was already off the canvas, both gloves up: the light takes him the rest of the way.
+	RayFx.light(root, ROPE[f], [RayFx.column(Vector3(0, 0.6 * sc, 0), 0.6 * sc, 9.0)], 0.4, {"flow": 12.0, "foot": 0.1}).power = 0.6
 	return true
 
 
 ## He sits. The bell rings three times, and nobody gets up.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Loud.form(rec)
-	var gone: float = VoyagerMoments.BODY_GONE
-	_bell(root, Vector3(0, 2.3 * sc, 0), 1.1 * sc, 3, 0.36)
+	var gone: float = Loud.AT_REST
+	MomentKit.later(root, 1.04, func() -> void:
+		PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(7, 0.35 * sc, 0.4 * sc, 1.1, 0.3), 0.6, 0.45))
+	# RINGS in his sound kit.
+	MomentKit.later(root, 1.12, func() -> void:
+		_bell(root, Vector3(0, 2.3 * sc, 0), 1.1 * sc, 3, 0.32))
 	MomentKit.later(root, gone, func() -> void:
 		Loud.floor_at(root, Loud.CANVAS, 1.0 * sc, 1.0, {"main": ROPE[f][1], "second": "D8D0BE", "open": 0.05, "shut": 0.6, "power": 0.8})
 		Loud.throw(root, _glove(f), 2, Vector3(0, 0.8 * sc, 0), 0.8, 1.4, 0.6 * sc, 1.2)

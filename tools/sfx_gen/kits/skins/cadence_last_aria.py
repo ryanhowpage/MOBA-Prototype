@@ -83,19 +83,22 @@ def aria(r, f):
     return cut(room(r, mix(lamps * 0.8, note, at(first, 0.1), at(last, 0.75) * 1.1), "hangar", 0.28), 2.9, 0.6)
 
 
-@own("death")
-def cut_short(r, f):
-    d = 0.8
-    return room(r, mix(solo(r, [(0, A2), (0.15, A2), (0.5, F2 * 0.97), (d, D2 * 0.94)], d, "ah", "oo", [(0, 0.9), (0.4, 0.7), (d, 0)]), behind(r, f, (D, F, A * 0.97), 0.6, [(0, 0.8), (0.6, 0)]) * 0.6, thump(0.2, 150, 60, 0.05)), "hangar", 0.24)
-
-
-@own("fall", "land")
+@own("death", DYING)
 def last_note(r, f):
-    # She goes down at 1.05 s. The note does not: it hangs over the empty stage and thins away.
-    d = 2.1
-    note = solo(r, [(0, D2), (0.3, A2), (1.4, A2), (d, A2 * 0.985)], d, "ah", "oo", [(0, 0), (0.15, 0.8), (1.2, 0.55), (d, 0)])
-    down = mix(strike(r, "wood", 120, 0.4, 0.6, 2.4), thump(0.35, 120, 46, 0.09) * 1.2, cloth(r, 0.3, 0.9) * 0.8)
-    return cut(room(r, mix(note * 0.8, at(down, 1.05) * 1.3, at(behind(r, f, (D, A), 1.2, [(0, 0), (0.3, 0.5), (1.2, 0)], "oo"), 0.5) * 0.7), "hangar", 0.28), 2.6, 0.6)
+    # Up to the high note by 0.27 s, held, and her breath is gone by 0.94 s. The hall holds it longer than she does.
+    d = 0.96
+    note = solo(r, [(0, D2), (0.05, D2), (0.24, A2), (0.62, A2), (d, A2 * 0.94)], d, "ah", "oo", [(0, 0), (0.05, 0.7), (0.27, 1), (0.62, 0.8), (d, 0)])
+    hall = tone(np.full(n_of(1.7), A2)) * line(1.7, (0, 0), (0.4, 0.3), (0.7, 0.24), (1.7, 0))
+    return cut(room(r, mix(note, at(hall, 0.4) * 0.6, at(behind(r, f, (D, A), 1.7, [(0, 0), (0.35, 0.6), (0.6, 0.5), (1.7, 0)], "oo"), 0.35) * 0.7), "hangar", 0.3), 2.5, 0.8)
+
+
+@own("fall", "land", 1, (1,))
+def fall(r, f):
+    # She turns once on her way down, is on her knees by 1.23 s, and the hand with the lyre falls last, at 1.58 s.
+    gown = mix(cloth(r, 0.35, 0.8), at(cloth(r, 0.35, 0.9), 0.25)) * 0.7
+    knees = mix(strike(r, "wood", 120, 0.35, 0.6, 2.4), thump(0.35, 125, 48, 0.09) * 1.2)
+    hand = mix(strike(r, "wood", 210, 0.15, 0.5, 1.8), strike(r, "steel", D2, 0.5, 0.5, 0.2) * 0.35)
+    return room(r, mix(at(gown, 0.75), at(knees, 1.2) * 1.3, at(hand, 1.57) * 0.55), "deck", 0.2)
 
 
 @sound("skin_cues/cadence_last_aria_kill", "soft")

@@ -99,17 +99,19 @@ def second_wind(r):
 
 
 @sound(ID + "_fall", "land")
-@lasts(1.56)
+@lasts(1.72)
 def fall(r):
-    # The axe drops at 0.42 s, knees at 0.6 s, and they lie down in the snow at 1.3 s.
-    return room(r, mix(at(strike(r, "steel", 1250, 0.4, 0.9, 0.25), 0.42) * 0.5, at(snow_step(r, 1.4), 0.6), at(mix(thud(0.4, 108, 42, 0.12) * 1.2, snow_fall(r, 0.6, 1.2)), 1.3), north_wind(r, 1.8, 480, 1000, 6.0) * 0.4), "deck", 0.16)
+    # One knee at 0.72 s, face down in the snow at 1.25 s, and the small flag waves once by 1.58 s.
+    flap = bp(pink(r, 0.5), 300, 2600) * np.maximum(0, tone(glide(0.5, 11, 8))) ** 1.4 * line(0.5, (0, 0), (0.1, 0.8), (0.5, 0)) * 1.3
+    return room(r, mix(rope(r, 0.4, False) * 0.3, at(mix(snow_step(r, 1.5), thud(0.25, 130, 56, 0.07) * 0.9, strike(r, "steel", 1250, 0.25, 0.9, 0.15) * 0.25), 0.72), at(mix(thud(0.4, 108, 42, 0.12) * 1.2, snow_fall(r, 0.42, 1.2)), 1.25), at(flap, 1.2) * 0.8), "deck", 0.14)
 
 
-@sound(ID + "_death", "land")
-@lasts(0.96)
+@sound(ID + "_death", "hit")  # under the fall, which plays with it
+@lasts(1)
 def death(r):
-    # The snow lets go all round them.
-    return room(r, mix(snow_fall(r, 1.15, 1.1, [(0, 0), (0.2, 1), (1.15, 0)]) * 1.2, at(tumble(r, 0.5, 5, 330, 0.5, 0.2), 0.15), planet(r, 1.1, 52, [(0, 0.6), (1.1, 0)]) * 0.6), "hangar", 0.16)
+    # The snow lets go of them, slab after slab, and has slid off by 0.77 s.
+    slabs = mix(*[at(mix(snow_step(r, 1.4), stone(r, 330, 0.4)), t) for t in (0.45, 0.58, 0.7)])
+    return room(r, mix(snow_fall(r, 0.95, 1.1, [(0, 0.1), (0.4, 1), (0.77, 0.7), (0.95, 0)]) * 1.2, slabs * 0.8, planet(r, 0.9, 52, [(0, 0.6), (0.9, 0)]) * 0.6), "hangar", 0.14)
 
 
 @sound("skin_cues/summit_top_of_the_world_kill", "soft")

@@ -95,22 +95,21 @@ def dug_in(r):
 
 
 @sound(ID + "_fall", "land")
-@lasts(1.55)
+@lasts(1.7)
 def fall(r):
-    # He drops at 0.5 s and lies flat; the pencil rolls away from 1.2 s.
-    d = 0.5
-    roll = mix(*[at(strike(r, "wood", 820, 0.04, 0.7, 0.8), t) * a for t, a in ((0.0, 0.6), (0.09, 0.5), (0.19, 0.42), (0.30, 0.34), (0.43, 0.25))])
-    drop = mix(strike(r, "plate", 190, 0.6, 0.7, 0.6), thud(0.4, 130, 44, 0.11) * 1.1, tumble(r, 0.3, 5, 320, 0.6, 0.2))
-    return room(r, mix(paper(r, d, 0.8) * 0.6, at(drop, 0.5), at(paper(r, 0.3, 0.7), 0.85) * 0.5, at(roll, 1.2)), "deck")
+    # He tips and falls at 1.17 s, is pressed flat at 1.25 s, and the pencil lands at 1.22 s and rolls until 1.59 s.
+    roll = mix(*[at(strike(r, "wood", 820, 0.04, 0.7, 0.8), t) * a for t, a in ((0.0, 0.7), (0.07, 0.55), (0.15, 0.45), (0.25, 0.36), (0.37, 0.28))])
+    drop = mix(strike(r, "plate", 190, 0.4, 0.7, 0.5), thud(0.35, 130, 46, 0.10) * 1.1)
+    return room(r, mix(at(creak(r, 0.5, 110, 60), 0.62) * 0.5, at(drop, 1.17), at(mix(smack(r, 0.05, 500, 4500, 0.012), paper(r, 0.22, 0.9) * 0.7), 1.24), at(roll, 1.22) * 0.8), "deck")
 
 
-@sound(ID + "_death", "land")
-@lasts(0.99)
+@sound(ID + "_death", "hit")  # under the fall, which plays with it
+@lasts(0.95)
 def death(r):
-    # Every line he drew comes undone: the scratching runs backward and lets go.
-    undone = scribble(r, 1.0, 8, [(0, 1.0), (1.0, 0.25)])[::-1]
-    loose = mix(*[at(strike(r, "wood", 520 - 40 * i, 0.10, 0.8, 1.5), 0.1 + 0.15 * i) * (0.6 - 0.07 * i) for i in range(6)])
-    return room(r, mix(undone * 0.8, loose, creak(r, 0.9, 90, 48) * 0.4), "deck", 0.18)
+    # Every line he drew comes undone, and the scaffold folds up plank by plank until 0.42 s.
+    undone = scribble(r, 0.85, 7, [(0, 1.0), (0.85, 0.25)])[::-1]
+    planks = mix(*[at(strike(r, "wood", 520 - 40 * i, 0.10, 0.8, 1.5), 0.06 + 0.072 * i) * (0.6 - 0.04 * i) for i in range(6)])
+    return room(r, mix(undone * 0.7, planks, at(creak(r, 0.4, 90, 60), 0.4) * 0.4), "deck", 0.16)
 
 
 @sound("skin_cues/truss_master_builder_kill", "soft")

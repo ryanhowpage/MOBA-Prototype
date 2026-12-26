@@ -199,8 +199,8 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## and then it sinks.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Loud.form(rec)
-	var gone: float = VoyagerMoments.BODY_GONE
-	StrandFx.up(root, StrandFx.hoop(), STAGE[f], [[Transform3D(Basis.from_scale(Vector3.ONE * 0.55 * sc), Vector3(0, 1.75 * sc, 0)), 0.1, 0.14]], gone + 0.8, {"taper": 0.0, "wriggle": 0.05, "wriggle_size": 4.0, "swell": Vector2(0.9, 1.0)})
+	var gone: float = Loud.AT_REST
+	StrandFx.up(root, StrandFx.hoop(), STAGE[f], [[Transform3D(Basis.from_scale(Vector3.ONE * 0.55 * sc), Vector3(0, 1.75 * sc, 0)), 0.24, 0.14]], gone + 0.55, {"taper": 0.0, "wriggle": 0.05, "wriggle_size": 4.0, "swell": Vector2(0.9, 1.0)})
 	MomentKit.later(root, gone, func() -> void:
 		Loud.spotlight(root, STAGE[f], 0.8 * sc, 1.0, 4.6 * sc, Vector3.ZERO, 0.5)
 		_music(root, f, 0.7 * sc, 1.7 * sc, 0.95, 1 + mini(f, 1), 1.4)

@@ -94,22 +94,26 @@ def to_me(r, f):
     return room(r, mix(blow(r, f, C, 0.11, [(0, 0), (0.01, 1), (0.11, 0)]), at(blow(r, f, G2, 0.3, [(0, 0), (0.012, 1), (0.3, 0)]), 0.11)), "deck", 0.2)
 
 
-@own("death")
-def choke(r, f):
-    d = 0.6
-    return room(r, mix(bugle(r, glide(d, C2, G), d, [(0, 1), (0.3, 0.6), (d, 0)], 0.6 + 0.2 * f), blow(r, f, C, 0.2, [(0, 1), (0.2, 0)]) * 0.6, thump(0.25, 150, 52, 0.06)), "hangar", 0.2)
-
-
-@own("fall", "land")
+@own("death", DYING)
 def last_breath(r, f):
-    # The last note runs out of breath, cracks, and is only air; it lands at 1.1 s.
-    d = 1.15
+    # The horns go up by 0.26 s, the note wavers and cracks at 0.67 s, and after that it is only air. One horn squeaks last, at 1.58 s.
     n = C2 if f < 3 else C
-    note = blow(r, f, n, 0.6, [(0, 0), (0.05, 0.9), (0.45, 0.6), (0.6, 0)])
-    crack = bugle(r, n * line(d - 0.45, (0, 1), (0.3, 0.92), (d - 0.45, 0.6)), d - 0.45, [(0, 0.8), (0.3, 0.5), (d - 0.45, 0)], 1.0)
-    air = bp(pink(r, 0.8), 400, 2600) * line(0.8, (0, 0), (0.2, 0.7), (0.8, 0)) * slow(r, 0.8, 14, 0.3, 1.0)
-    down = mix(strike(r, "plate", 120, 0.8, 0.8, 0.7), strike(r, "iron", 95, 0.6, 0.7, 0.3) * 0.7, thump(0.5, 118, 40, 0.13) * 1.5, dust(r, 0.6))
-    return cut(room(r, mix(note * (1.0 if f < 3 else 0.6), at(crack, 0.45), at(air, 0.8), at(down, 1.1) * 1.4, at(strike(r, "bell", 440, 0.6, 0.7, 0.14) * 0.4, 1.32)), "hangar", 0.18), 2.5, 0.5)
+    d = 0.5
+    note = blow(r, f, n, d, [(0, 0), (0.05, 0.8), (0.26, 1), (0.42, 0.7), (d, 0)])
+    w = 0.5
+    crack = bugle(r, n * line(w, (0, 1), (0.28, 0.93), (w, 0.6)) * (1 + 0.03 * np.sin(2 * math.pi * 10.5 * tt(w))), w, [(0, 0.2), (0.08, 0.9), (0.33, 0.6), (w, 0)], 1.0)
+    air = bp(pink(r, 0.7), 400, 2600) * line(0.7, (0, 0), (0.12, 0.7), (0.7, 0)) * slow(r, 0.7, 14, 0.3, 1.0)
+    squeak = bugle(r, glide(0.24, C2, C2 * 0.8), 0.24, [(0, 0), (0.05, 0.6), (0.24, 0)], 1.0) * (0.5 + 0.5 * (np.sin(2 * math.pi * 16 * tt(0.24)) > 0))
+    return cut(room(r, mix(note, at(crack, 0.32), at(air, 0.68), at(squeak, 1.38) * 0.4), "hangar", 0.2), 2.3, 0.5)
+
+
+@own("fall", "land", 1, (1,))
+def topple(r, f):
+    # It sits down hard at 1.02 s and tips onto its side at 1.36 s, horns and all.
+    sit = mix(strike(r, "plate", 150, 0.5, 0.75, 0.5), thump(0.4, 125, 44, 0.1) * 1.3, dust(r, 0.3) * 0.7)
+    side = mix(strike(r, "plate", 118, 0.8, 0.85, 0.7), strike(r, "iron", 95, 0.6, 0.7, 0.3) * 0.7, thump(0.5, 118, 40, 0.13) * 1.5, dust(r, 0.5))
+    bells = mix(*[at(strike(r, "bell", n, 0.5, 0.8, 0.12), t) for n, t in ((523, 0.0), (440, 0.09), (587, 0.2))])
+    return room(r, mix(at(sit, 1.0) * 0.8, at(side, 1.35) * 1.3, at(bells, 1.36) * 0.35), "deck", 0.2)
 
 
 @sound("skins/klaxon_last_trumpet_loop", "loop", 1, True)

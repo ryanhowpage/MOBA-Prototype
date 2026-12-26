@@ -249,19 +249,19 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The snow slides off and runs out over the deck. When the body goes, the
-## small flag still stands in it.
+## The snow slides off until 0.77 s, their knee is down at 0.72 s and they lie in
+## it at 1.25 s, with the small flag standing by. Then the snow blows over.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := clampi(int(rec.get("skin_form", 1)), 1, 3)
-	_plume(root, PuffFx.ring(14, 0.7 * sc, 0.9 * sc, 2.0, 0.4), 1.0, 0.5)
-	_blocks(root, 6 + 3 * f, Vector3(0, 1.1, 0) * sc, 1.5, 1.2, 0.26 * sc, 1.2)
+	_blocks(root, 6 + 3 * f, Vector3(0, 1.1, 0) * sc, 1.5, 1.2, 0.26 * sc, 1.2, 0.2)
+	_plume(root, PuffFx.ring(10, 0.6 * sc, 0.8 * sc, 1.7, 0.4, 0.68), 0.8, 0.5)
+	_plume(root, PuffFx.ring(13, 0.8 * sc, 0.9 * sc, 1.9, 0.4, 1.22), 0.9, 0.45)
 	_flakes(root, 10 + 6 * f, 1.0 * sc, 2.2 * sc, 1.6)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, W.AFTER, func() -> void:
 		SkinKit.painting = null
-		PropFx.play(root, W.flag(), 1, 1.6, 2.0, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.BACK, 0.05 * sin(t * 5.0)) * Basis.from_scale(Vector3.ONE * 0.6 * sc * minf(1.0, (1.6 - t) / 0.3)), Vector3(0, 0, 0.6 * sc)))
-		_plume(root, PuffFx.ring(12, 0.6 * sc, 0.8 * sc, 1.2, 0.35), 1.0, 0.45)
+		_plume(root, PuffFx.disc(8, 0.7 * sc, 0.85 * sc, 0.5, 0.3), 1.0, 0.5)
+		_plume(root, PuffFx.ring(12, 0.7 * sc, 0.8 * sc, 1.2, 0.35), 1.0, 0.45)
 		_blocks(root, 5, Vector3(0, 0.3, 0) * sc, 1.0, 1.0, 0.22 * sc, 1.0)
 		if f == 3:
 			_cloud_ring(root, 0.9 * sc, 0.7 * sc, 1.3, 0.2))
