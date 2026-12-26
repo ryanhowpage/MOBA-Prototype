@@ -791,7 +791,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
-				play_at("champions/hush_e_hit", pos)
+				play_at(_ability_part("hush:E", "hit", info.get("source")), pos, 0.0, "champions/hush_e_hit")
 			elif ability != null:
 				play_impact(unit, FxCatalog.key_for(info.get("source"), ability, info), pos, info.get("source"))
 			elif str(info.get("fx_key", "")).begins_with("item:"):
@@ -820,7 +820,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_at("cast_shield", pos, -6.0)
 		"shelter_end":
 			if _heard_at(unit, pos):
-				play_at("champions/bivouac_" + str(info.fx_key), pos)
+				play_shelter_end(str(info.fx_key), pos, int(unit.team))
 		"truss_bolt", "truss_mine_blast":
 			play_truss(kind, unit, pos, int(info.get("team", -1)))
 		"monolith_cue":
@@ -828,7 +828,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"hooked":
 			if _heard(unit):
 				var ability = info.get("ability")
-				play_at("champions/monolith_e_hit" if ability != null and ability.hook_lunge > 0.0 else "hook_hit", pos)
+				play_hook_hit(ability != null and ability.hook_lunge > 0.0, info.get("source"), pos)
 		"shell_burst":
 			play_shell_burst(unit, pos)
 		"pickup":
@@ -920,11 +920,38 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
 	if cue == "q_hum":
 		if _heard_at(unit, pos):
-			play_at("champions/monolith_q_hum", pos)
+			play_at(_ability_part("monolith:Q", "hum", unit), pos, 0.0, "champions/monolith_q_hum")
 	elif cue == "e_lunge" and _heard(unit):
 		var sound := champion_sound(unit, cue)
 		if sound != "":
 			play_at(sound, pos)
+
+
+## A hook catching a unit: Monolith's (`lunge`) has its own sound, or that of
+## the skin `by` wears.
+func play_hook_hit(lunge: bool, by, pos: Vector3) -> void:
+	if lunge:
+		play_at(_ability_part("monolith:E", "hit", by), pos, 0.0, "champions/monolith_e_hit")
+	else:
+		play_at("hook_hit", pos)
+
+
+## Bivouac's dome going: `slot` is r_pop or r_deflate. `team` is the dome's, or
+## -1 when nobody here knows it.
+func play_shelter_end(slot: String, pos: Vector3, team: int) -> void:
+	play_at(_ability_part("bivouac:R", slot.trim_prefix("r_"), null, team), pos, 0.0, "champions/bivouac_" + slot)
+
+
+## Epoch's own clock counting down its last seconds to `unit`, the Epoch.
+func play_clock_tick(unit, last: bool, pos: Vector3) -> void:
+	var slot := "tick_fast" if last else "tick"
+	play_at(champion_sound(unit, slot), pos, -12.0, "champions/epoch_" + slot)
+
+
+## The early warning of an area ability `st` about to land (Summit's
+## avalanche). Null if it has no landing sound of its own.
+func play_landing_warning(st: String, pos: Vector3, team: int) -> AudioStreamPlayer3D:
+	return play_at(_ability_part(st, "land", null, team), pos, 0.0, "champions/%s_land" % st.replace(":", "_").to_lower())
 
 
 ## The mix entry (volume, cooldown) and generic sound for an ability `kind`:
@@ -952,8 +979,11 @@ func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> vo
 		return
 	if kind == "empower" and unit != null and unit.abilities.has(key) and unit.abilities[key].empower_dash_distance > 0.0:
 		play_at("cast_dash", pos)
-	if own == "champions/monolith_w":
-		play_at(champion_sound(unit, "w_speed"), pos)
+	if voice_id(unit) == "monolith" and key == "W":
+		# Mass Shell's rush, from the same set (his or his skin's) as the cast.
+		var rush := champion_sound(unit, "w_speed")
+		if rush.begins_with("skins/") == own.begins_with("skins/"):
+			play_at(rush, pos)
 	if own != "":
 		# The champion's own cast; its ultimate already has the big swell.
 		play_at(own, pos, 0.0, cast_mix_key(kind))
@@ -1002,13 +1032,13 @@ func play_truss(kind: String, unit, pos: Vector3, team := -1) -> void:
 func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
 		if _heard_at(info.get("target"), pos):
-			_play_epoch_clock(pe, pos, info)
+			_play_epoch_clock(unit, pe, pos, info)
 		return
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	if pe == "off" and voice_id(unit) == "bivouac":
 		if (Game.player == null and (Game.viewer_team() < 0 or unit.team == Game.viewer_team())) or (Game.player != null and unit.team == Game.player.team and Game.flat_dist(pos, Game.player.global_position) <= 12.0):
-			play_at("champions/bivouac_passive_off", pos, -8.0)
+			play_at(champion_sound(unit, "passive_off"), pos, -8.0, "champions/bivouac_passive_off")
 		return
 	# Geyser: only Thin Crust's crack (soft creak) and eruption sound here;
 	# Crackline, Blowhole and Cryovolcano's eruptions are timed into his cast
@@ -1031,11 +1061,14 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 			p.pitch_scale = pow(2.0, 5.0 / 12.0 * maxi(int(unit.get("passive_stacks")) - 1, 0))
 
 
-func _play_epoch_clock(pe: String, pos: Vector3, info: Dictionary) -> void:
+## Her Strike the Hour clock ticking or chiming, in the sounds of the skin
+## `unit` wears. Online `unit` can be null (she is out of sight): the default.
+func _play_epoch_clock(unit, pe: String, pos: Vector3, info: Dictionary) -> void:
 	var slot := "passive_clock"
 	if pe == "strike":
 		slot = "r_strike" if float(info.get("mult", 1.0)) > 1.0 else "passive_strike_%d" % int(info.get("n", 1))
-	play_at("champions/epoch_" + slot, pos, 0.0, "passive_proc")
+	var own := champion_sound(unit, slot)
+	play_at(own if own != "" else "champions/epoch_" + slot, pos, 0.0, "passive_proc")
 
 
 ## A pickup (abilities/pickup.gd) taken by `unit`: the dropping Voyager's own
@@ -1046,8 +1079,9 @@ func play_pickup(unit, st: String, act: String, pos: Vector3) -> void:
 	if act != "take" or not _heard(unit):
 		return
 	var id := st.get_slice(":", 1) if st.begins_with("passive:") else st.get_slice(":", 0)
-	var own := "champions/%s_pickup" % id
-	play_at(own if id != "" and _sfx(own) != null else "cast_ally_heal", pos, 0.0, "pickup")
+	# Only the dropper's own team can take one, so `unit`'s team finds the skin.
+	var own := _ability_part(id + ":pickup", "", unit)
+	play_at(own if own != "" else "cast_ally_heal", pos, 0.0, "pickup")
 
 
 ## A shield bursting as it runs out (Monolith's Mass Shell): the Voyager's
@@ -1338,11 +1372,11 @@ func play_net_event(ev: Dictionary) -> void:
 	var event_pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
 	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 		if _heard_at(ev.get("tgt"), event_pos):
-			_play_epoch_clock(ev.pe, event_pos, ev)
+			_play_epoch_clock(ev.get("unit"), ev.pe, event_pos, ev)
 		return
 	if ev.get("e") == "shelter_end":
 		if _heard_at(ev.get("unit"), event_pos):
-			play_at("champions/bivouac_" + str(ev.st), event_pos)
+			play_shelter_end(str(ev.st), event_pos, FxDirector.shelter_team(ev))
 		return
 	if ZerusFx.is_target_passive(ev):
 		# Fog is checked on clients too: spectators get every Zerus event.
@@ -1350,7 +1384,7 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		if _heard_at(ev.get("unit"), event_pos):
-			play_at("champions/monolith_q_hum", event_pos)
+			play_at(_ability_part("monolith:Q", "hum", ev.get("unit")), event_pos, 0.0, "champions/monolith_q_hum")
 		return
 	if ev.get("e") == "ruin_recapture":
 		_on_fx("ruin_recapture", null, event_pos, ev)
@@ -1409,7 +1443,7 @@ func play_net_event(ev: Dictionary) -> void:
 			play_monolith_cue(u, str(ev.get("st", "")), pos)
 		"hooked":
 			if _heard(u):
-				play_at("champions/monolith_e_hit" if ev.get("st", "") == "monolith:E" else "hook_hit", pos)
+				play_hook_hit(ev.get("st", "") == "monolith:E", ev.get("src"), pos)
 		"monster_spawn":
 			play_monster_spawn(u, pos, bool(ev.get("ld", false)))
 		"shell_burst":
@@ -1425,7 +1459,7 @@ func play_net_event(ev: Dictionary) -> void:
 				play_at(_ability_part("null:E", "band", ev.get("src")), pos, 0.0, "ability_impact")
 		"ability_hit":
 			if ev.get("st") == "hush:E_hit" and _heard(u):
-				play_at("champions/hush_e_hit", pos)
+				play_at(_ability_part("hush:E", "hit", ev.get("src")), pos, 0.0, "champions/hush_e_hit")
 			elif str(ev.get("st", "")).begins_with("item:"):
 				play_item_proc(u, str(ev.st), pos)
 			else:
@@ -1473,14 +1507,12 @@ func play_duel_event(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
 	if kind == "parried":
-		play_at("champions/equinox_parry", pos)
+		var clash := champion_sound(unit, "parry")
+		play_at(clash if clash != "" else "champions/equinox_parry", pos)
 		return
-	# Each jumper's own landing ("champions/<id>_land"), Parsec's otherwise.
-	var id := ""
-	if unit != null and is_instance_valid(unit) and unit.get("data") != null:
-		id = unit.data.resource_path.get_file().get_basename()
-	var own := "champions/%s_land" % id
-	play_at(own if id != "" and _sfx(own) != null else "champions/parsec_land", pos)
+	# Each jumper's own landing ("champions/<id>_land", or its skin's), Parsec's otherwise.
+	var own := champion_sound(unit, "land") if unit != null and is_instance_valid(unit) and unit.get("data") != null else ""
+	play_at(own if own != "" else "champions/parsec_land", pos)
 
 
 ## A hold-to-charge ability (Reel In) starts charging: the Voyager's own
