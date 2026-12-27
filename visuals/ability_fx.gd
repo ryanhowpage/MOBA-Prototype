@@ -156,10 +156,10 @@ const GROUNDS := {"rings": 0, "hex": 1, "spokes": 2, "spiral": 3, "sigil": 4, "c
 ## Cast flashes. "kit" is the Voyager's own (visuals/fx_kits/).
 const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown", "kit"]
 ## Projectile heads.
-const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity"]
+const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "disc", "star"]
 
 const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "bolt", "tri", "plus",
-	"link", "cross", "chevron", "slash", "eye", "hand"]
+	"link", "cross", "chevron", "slash", "hand"]
 
 ## Builds effects even without a display (tests set this; a headless server
 ## never does).
@@ -283,10 +283,6 @@ static func cast(ev: Dictionary) -> void:
 			return
 	# Casts with a look of their own on top of the recipe's flash.
 	match ev.get("st", ""):
-		"monolith:E":
-			# As a line skillshot, dress_shot draws the hook and his kit the throw.
-			if ak != "hook":
-				gravity_hook(root, rec, _ability_radius(u, "E", 4.0))
 		"bivouac:Q", "bivouac:E", "bivouac:R":
 			_bivouac_cast(ev, u, rec)
 		"monolith:W":
@@ -310,41 +306,16 @@ static func cast(ev: Dictionary) -> void:
 			dash_trail(u, rec)
 		"fortify":
 			aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), "shield")
-		"anchor":
-			# The drill bites: a column punching down and a crack ring.
-			if kit == null:
-				pillar(root, Vector3.ZERO, rec.accent, 3.0, 0.5, maxf(float(ev.get("dl", 0.5)), 0.4))
 		"slip", "mark_step", "rail_slide", "slide_step":
 			# Slip, Step and Rail Slide: dashes with their Voyager's trail.
 			dash_trail(u, rec)
 		"nightfall":
-			# Dead of Night: a dark ring rolls out as far as it reaches.
+			# Dead of Night: the kit draws the dark; this only shows how far it goes.
 			var r := float(ev.get("ar", _ability_radius(u, "R", 10.0)))
-			if rec.form == "kit":
-				# The kit draws the dark; this only shows how far it goes.
-				shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r, 0.6, 0.025)
-			else:
-				shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
-				shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
-				nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
-		"blink":
-			# A kit draws the arrival itself (FxKit.acted with blink_dest).
-			var arrive := spawn_root(blink_dest(ev, origin), 1.2) if rec.form != "kit" else null
-			if arrive != null:
-				nova(arrive, Vector3(0, 1.0, 0), rec.color, 1.3, 0.4)
-				burst(arrive, Vector3(0, 1.0, 0), rec, 1.0)
-				shock_ring(arrive, Vector3.ZERO, rec.accent, 1.8, 0.4)
-		"shield", "empower", "haste", "stasis", "cleanse", "replay", "dual_stance":
+			shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r, 0.6, 0.025)
+		"shield", "empower", "haste", "replay", "dual_stance":
 			if rec.key != "chorus:Q":
 				aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), ak)
-		"reveal":
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			beam(origin + Vector3(0, 1.2, 0), aim + Vector3(0, 0.3, 0), rec.color, 0.35, 0.08)
-			var land := spawn_root(aim, 1.0)
-			if land != null:
-				shock_ring(land, Vector3.ZERO, rec.color, 2.0, 0.5)
-		"revive":
-			pillar(root, Vector3.ZERO, rec.accent, 6.0, 1.0, 0.9)
 		"flashover":
 			# Online the trails are drawn copies: flare them here (offline the
 			# simulation's own trails flared when it fired).
@@ -834,33 +805,7 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 					shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
 			return true
 		"shield_allies":
-			if rec.form == "kit":
-				# The kit's cast() and help() are the whole picture.
-				return true
-			# Resonance: a consonant ring rolls out as far as it shields, and a
-			# hex shell closes over Chorus.
-			var r: float = p.radius if p != null and p.radius > 0.0 else 7.0
-			var g := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.2)
-			if g != null:
-				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.7, 0.14)
-				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.6, 0.55, 0.08)
-			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.1 * sc, 0.6, 1.0)
-			var s := motif_spec(rec, "burst", 0.7 * sc, true)
-			s["pos"] = Vector3(0, 1.3 * sc, 0)
-			particles(root, s)
-			return true
-		"damage_enemies":
-			# Dissonance: a sour, jagged pulse out to its reach, sparks flung out.
-			var r: float = p.alternate_radius if p != null and p.alternate_radius > 0.0 else 4.0
-			var g := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.0)
-			if g != null:
-				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.35, 0.2)
-				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.8, 0.45, 0.06)
-				ground_flash(g, rec, r, DAMAGE_EDGE)
-			flash(root, Vector3(0, 1.1 * sc, 0), rec.color, 1.3 * sc, 0.25)
-			var s := motif_spec(rec, "burst", 1.2 * sc)
-			s["pos"] = Vector3(0, 1.0 * sc, 0)
-			particles(root, s)
+			# The kit's cast() and help() are the whole picture.
 			return true
 		"cleave_heal":
 			# Second Haul: the swing carries on around the target (a 1.5 m
@@ -940,8 +885,6 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			# Fixation charges: violet glass crawls up the arm in a quick spiral
 			# and flares at the hand (StatusFx "spellblade" holds the glow). The
 			# kit grew the glass already.
-			if rec.form != "kit":
-				spiral(root, rec, sc)
 			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.8 * sc, 0.25)
 			return true
 		"double_shot":
@@ -1173,11 +1116,10 @@ static func dress_shot(shot) -> void:
 	if shot.fx_style == "epoch:Q":
 		EpochFx.second_hand_head(look, rec, w)
 	else:
-		rec["team"] = shot.team
 		_shape(look, rec, w)
 	var tc := Game.team_color(shot.team)
 	var kit := FxKit.for_rec(rec)
-	var front: bool = rec.shape == "front" or (kit != null and rec.shape in kit.fronts)
+	var front: bool = kit != null and rec.shape in kit.fronts
 	if front:
 		# A wide wave front: the team halo is a glowing band along its foot
 		# instead of one huge disc, so it reads as a wall, not a ball.
@@ -1229,13 +1171,12 @@ static func dress_shot(shot) -> void:
 	var kind: String = shot.ability.kind if shot.ability != null else ""
 	if kit != null and kit.tether(shot, rec):
 		return
-	if kind in ["hook", "grapple"] or rec.shape in ["claw", "singularity"]:
+	if kind in ["hook", "grapple"] or rec.shape == "claw":
 		var tether := Tether.new()
 		tether.shot = shot
 		tether.visible = head.visible and viewer_sees(shot.caster)
 		tether.caster = shot.caster
-		# Gravity Hook's line is violet, not its white-hot accent.
-		tether.color = rec.color.lerp(rec.accent, 0.35) if rec.shape == "singularity" else rec.accent
+		tether.color = rec.accent
 		spawn_into_world(tether, shot.global_position)
 
 
@@ -1478,7 +1419,6 @@ const SUMMIT_SNOW := Color("E8F4FF")
 const SUMMIT_ROPE := Color("D9933A")
 const SUMMIT_ROCK := Color("6E655A")
 ## Rockfall's stun core when neither the zone nor the data says (DEV kit).
-const SUMMIT_Q_CORE := 1.2
 ## Peak Drop's landing circle shows to everyone for the last this many seconds.
 const SUMMIT_R_WARN := 0.75
 ## Second Wind's speed streaks and regen mist (DEV kit: 3 s and 5 s).
@@ -1943,20 +1883,9 @@ static func summit_snow_crust(u, rec: Dictionary, secs := 1.5) -> void:
 
 
 ## Rockfall's stun core for zone `area`: a server-sent "inner_radius" meta
-## (online puppets, talents included), else its ability's inner_radius, else
-## Summit's data, else SUMMIT_Q_CORE.
+## (online puppets, talents included), else its ability's inner_radius.
 static func summit_inner_radius(area) -> float:
-	if area.has_meta("inner_radius") and float(area.get_meta("inner_radius")) > 0.0:
-		return float(area.get_meta("inner_radius"))
-	var a = area.get("ability")
-	if a != null and a.get("inner_radius") != null and float(a.inner_radius) > 0.0:
-		return float(a.inner_radius)
-	var c = area.get("caster")
-	if _ok(c) and c.get("abilities") is Dictionary and c.abilities.has("Q"):
-		var q = c.abilities["Q"]
-		if q != null and q.get("inner_radius") != null and float(q.inner_radius) > 0.0:
-			return float(q.inner_radius)
-	return SUMMIT_Q_CORE
+	return float(area.get_meta("inner_radius") if area.has_meta("inner_radius") else area.ability.inner_radius)
 
 
 ## Team band and rim on a Summit ground decal, with a fixed rim (Rockfall's
@@ -2135,25 +2064,6 @@ static func _ability_radius(u, key: String, fallback: float) -> float:
 	if ab is Dictionary and ab.has(key) and ab[key] != null:
 		return float(ab[key].radius)
 	return fallback
-
-
-## Gravity Hook: a violet ring contracts at the caught Voyager.
-static func gravity_hook(root: Node3D, rec: Dictionary, r: float) -> void:
-	var s := motif_spec(rec, "aura", 1.0)
-	s["ring"] = [r * 0.9, r]
-	s["ring_axis"] = Vector3.UP
-	s["pos"] = Vector3(0, 0.5, 0)
-	s["radial"] = -r * 9.0
-	s["speed"] = 0.0
-	s["gravity"] = Vector3.ZERO
-	s["life"] = 0.3
-	s["once"] = true
-	s["amount"] = clampi(int(r * 12.0), 24, 64)
-	var p := particles(root, s)
-	p.tangential_accel_min = 18.0
-	p.tangential_accel_max = 18.0
-	collapse_ring(root, Vector3(0, 0.08, 0), rec.accent, r, 0.3, 0.12)
-	flash(root, Vector3(0, 0.9, 0), rec.color.darkened(0.3), 1.1, 0.35)
 
 
 ## Mass Shell bursting as it runs out: the slabs blow outward to the burst's
@@ -2548,13 +2458,13 @@ static func nova(root: Node3D, pos: Vector3, col: Color, radius: float, life := 
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
 
 
-## A glowing beam from `a` to `b` (world positions) that fades.
 ## The enemy Voyager a targeted shot locked onto, for looks only: the one
 ## nearest `aim` within `rng` of `u` (null if none is in reach).
 static func lock_target(u, aim: Vector3, rng: float):
 	return AbilityRunner.strike_target(u, aim, rng)
 
 
+## A glowing beam from `a` to `b` (world positions) that fades.
 static func beam(a: Vector3, b: Vector3, col: Color, life := 0.35, width := 0.1) -> void:
 	col = SkinKit.toned(col)
 	var len := a.distance_to(b)
@@ -2627,7 +2537,7 @@ static func dash_trail(u, rec: Dictionary) -> void:
 	# What the dash leads with: the recipe's shape, pointed where it goes (a
 	# plain glow when the recipe names none), so two dashes in one hue still
 	# read apart.
-	if rec.shape != "" and rec.shape != "front":
+	if rec.shape != "":
 		var head := Node3D.new()
 		f.add_child(head)
 		_shape(head, rec, 0.55)
@@ -2662,7 +2572,7 @@ static func aura(u, rec: Dictionary, life: float, ak := "") -> void:
 		var p2 := particles(root, s2)
 		p2.tangential_accel_min = 5.0
 		p2.tangential_accel_max = 5.0
-	if ak == "shield" or ak == "stasis":
+	if ak == "shield":
 		nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.5, 1.0)
 	if kit != null:
 		kit.aura(root, rec, life, sc)
@@ -2713,18 +2623,12 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	s = s.duplicate()
 	if s.has("col"):
 		s["col"] = SkinKit.toned(s["col"])
-	if kind != "ring" or not s.get("reach_ring", false):
-		s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
+	s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
 	if s.has("grow"):
 		s["grow"] = minf(float(s["grow"]), MAX_GROW)
 	var p := NpcFx._emit(null, s)
 	if kind in SPRITES:
-		var q := p.mesh as QuadMesh
-		q.material.albedo_texture = tex(kind)
-		if kind == "ring" and s.get("reach_ring", false):
-			q.orientation = PlaneMesh.FACE_Y
-			q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
-			q.material.albedo_texture = tex("reach")
+		(p.mesh as QuadMesh).material.albedo_texture = tex(kind)
 	if s.get("spin", false):
 		p.angle_min = 0.0
 		p.angle_max = 360.0
@@ -2740,8 +2644,6 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 static func tex(kind: String) -> Texture2D:
 	if kind == "streak":
 		return _streak_tex()
-	if kind == "reach":
-		return _reach_tex()
 	if not kind in SPRITES:
 		return NpcFx._texture(kind)
 	if _tex.has(kind):
@@ -2777,25 +2679,6 @@ static func _streak_tex() -> Texture2D:
 			img.set_pixel(x, y, Color(1, 1, 1, clampf((edge + fill) * along, 0.0, 1.0)))
 	var t := ImageTexture.create_from_image(img)
 	_tex["streak"] = t
-	return t
-
-
-## A ring lying on the deck to show how far something reaches: a thin line just
-## inside the edge and a faint light falling inward. The "ring" sprite is a
-## mote; drawn meters wide it is a blinding band whose glow ends in a square.
-static func _reach_tex() -> Texture2D:
-	if _tex.has("reach"):
-		return _tex["reach"]
-	var n := 256
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var r := Vector2((x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0).length()
-			var rim := 1.0 - smoothstep(0.012, 0.03, absf(r - 0.96))
-			var inside := 0.16 * smoothstep(0.55, 0.96, r) * (1.0 - smoothstep(0.94, 0.98, r))
-			img.set_pixel(x, y, Color(1, 1, 1, clampf(maxf(rim, inside), 0.0, 1.0)))
-	var t := ImageTexture.create_from_image(img)
-	_tex["reach"] = t
 	return t
 
 
@@ -2852,9 +2735,6 @@ static func _sdf(kind: String, p: Vector2) -> float:
 			var blade := maxf(absf(p.x) - (0.09 - 0.07 * clampf((-p.y + 0.15) / 0.9, 0.0, 1.0)), absf(p.y + 0.35) - 0.55)
 			var hub := absf((p - Vector2(0, 0.28)).length() - 0.13) - 0.06
 			return minf(blade, hub)
-		"eye":
-			var lens := maxf((p - Vector2(0, 0.6)).length() - 0.95, (p + Vector2(0, 0.6)).length() - 0.95)
-			return minf(absf(lens) - 0.06, r - 0.2)
 	return r - 0.5
 
 
@@ -2900,47 +2780,12 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			sph.height = 1.0
 			_mesh(head, sph, hot, Vector3.ZERO, Vector3.ZERO).scale = Vector3(w * 2.6, w * 0.25, w * 0.5)
 			_mesh(head, sph, core, Vector3(0, 0, w * 0.1), Vector3.ZERO).scale = Vector3(w * 1.8, w * 0.12, w * 0.25)
-		"front":
-			# A crackling wall `w` wide that bows forward in the middle: glowing
-			# slats with a white-hot core line and arcs jumping along it.
-			var n := clampi(int(w / 0.5), 4, 24)
-			for i in n:
-				var t := (float(i) + 0.5) / float(n) * 2.0 - 1.0
-				var x := t * w * 0.5
-				var z := (1.0 - t * t) * w * 0.08
-				var hgt := 1.1 + 0.35 * (1.0 - absf(t))
-				_mesh(head, _box(Vector3(w / float(n) * 0.8, hgt, 0.12)), hot, Vector3(x, hgt * 0.5 - 0.6, z), Vector3(0, -t * 18.0, 0))
-				_mesh(head, _box(Vector3(w / float(n) * 0.85, 0.08, 0.16)), core, Vector3(x, hgt - 0.6, z + 0.02), Vector3(0, -t * 18.0, 0))
-			var arcs := {"tex": "bolt", "col": rec.accent, "amount": clampi(int(w * 4.0), 12, 48), "life": 0.14,
-				"box": Vector3(w * 0.5, 0.5, 0.1), "speed": 0.0, "size": 0.7, "spin": true}
-			particles(head, arcs)
 		"claw":
 			var tip := PrismMesh.new()
 			tip.size = Vector3(w * 0.5, w * 0.7, w * 0.3)
 			_mesh(head, tip, hot, Vector3(0, 0, w * 0.2), Vector3(90, 0, 0))
 			for side in [-1.0, 1.0]:
 				_mesh(head, _box(Vector3(w * 0.08, w * 0.08, w * 0.6)), core, Vector3(side * w * 0.3, 0, 0), Vector3(0, side * 25.0, 0))
-		"swarm":
-			var spin := Spin.new()
-			spin.axis = Vector3(0, 0, 1)
-			spin.rate = 9.0
-			head.add_child(spin)
-			# Corvid's and Kite's shots are their own drones, noses forward.
-			var drone: String = {"corvid": "corvid_drone", "kite": "kite_drone"}.get(str(rec.get("key", "")).get_slice(":", 0), "")
-			for i in 3:
-				var a := i * TAU / 3.0
-				if drone != "":
-					var d := KitProps.build(drone, rec.accent if drone == "corvid_drone" else c,
-						Game.team_color(int(rec.get("team", Game.TEAM_NEUTRAL))))
-					d.scale = Vector3.ONE * w * (1.7 if drone == "corvid_drone" else 1.2)
-					d.position = Vector3(cos(a), sin(a), 0) * w * 0.45
-					d.rotation.z = a - PI / 2.0
-					spin.add_child(d)
-					continue
-				var sph := SphereMesh.new()
-				sph.radius = w * 0.18
-				sph.height = w * 0.36
-				_mesh(spin, sph, hot if i > 0 else core, Vector3(cos(a), sin(a), 0) * w * 0.45, Vector3.ZERO)
 		"disc":
 			var spin := Spin.new()
 			spin.rate = 12.0
@@ -2962,32 +2807,6 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			_mesh(spin, sph, core, Vector3.ZERO, Vector3.ZERO)
 			for k in 4:
 				_mesh(spin, _box(Vector3(w * 0.08, w * 1.1, w * 0.08)), hot, Vector3.ZERO, Vector3(0, 0, k * 45.0))
-		"singularity":
-			# Gravity Hook's head: a dark core with a spinning accretion
-			# disc and a white-hot rim, space puckering in around it.
-			var core_m := StandardMaterial3D.new()
-			core_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			core_m.albedo_color = Color(0.05, 0.02, 0.1)
-			var sph := SphereMesh.new()
-			sph.radius = w * 0.3
-			sph.height = w * 0.6
-			_mesh(head, sph, core_m, Vector3.ZERO, Vector3.ZERO)
-			var spin := Spin.new()
-			spin.rate = 10.0
-			head.add_child(spin)
-			var disc := TorusMesh.new()
-			disc.inner_radius = w * 0.38
-			disc.outer_radius = w * 0.55
-			_mesh(spin, disc, hot, Vector3.ZERO, Vector3(12, 0, 0))
-			var rim := TorusMesh.new()
-			rim.inner_radius = w * 0.31
-			rim.outer_radius = w * 0.35
-			_mesh(spin, rim, core, Vector3.ZERO, Vector3(12, 0, 0))
-			var pull := {"tex": "dot", "col": rec.color, "amount": 12, "life": 0.25, "speed": 0.0,
-				"size": w * 0.2, "radial": -6.0}
-			pull["ring"] = [w * 0.9, w * 1.0]
-			pull["ring_axis"] = Vector3.UP
-			particles(head, pull)
 		_:  # orb
 			var sph := SphereMesh.new()
 			sph.radius = w * 0.45
@@ -3086,9 +2905,6 @@ static func _ok(u) -> bool:
 
 # ------------------------------------------------------------ helper nodes
 
-## Keeps its particles on a moving target (a shot or a dashing champion);
-## when the target is gone, or stops dashing, it stops emitting and frees
-## itself once the last particles fade.
 ## A dash's ground signature: small stamps of its recipe's ground pattern
 ## left every STEP meters while the target dashes, each fading out.
 class DashWake extends Node3D:
@@ -3122,6 +2938,9 @@ class DashWake extends Node3D:
 		root.create_tween().tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 0.9, 0.0, 0.8)
 
 
+## Keeps its particles on a moving target (a shot or a dashing champion);
+## when the target is gone, or stops dashing, it stops emitting and frees
+## itself once the last particles fade.
 class Follow extends Node3D:
 	var target: Node3D
 	var offset := Vector3.ZERO
@@ -3192,7 +3011,7 @@ class StopAfter extends Node:
 		queue_free()
 
 
-## Spins its children (swarm, disc and star projectile heads).
+## Spins its children (disc and star projectile heads).
 class Spin extends Node3D:
 	var axis := Vector3.UP
 	var rate := 8.0

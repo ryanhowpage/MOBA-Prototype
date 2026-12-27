@@ -199,7 +199,7 @@ func _knee_check(id: String, m: ChampionModel) -> void:
 		m.update_state(1.0 / 60.0, 0.0, 3.8, false, false)
 	m.hips.position.y -= 0.3
 	sb.sync()
-	var ankle := sb.skeleton.get_bone_global_pose(shin) * (sb.skin_inverse(shin) * sb.foot_rest(shin))
+	var ankle := sb.skeleton.get_bone_global_pose(shin) * sb.foot_at[shin]
 	_check(ankle.y >= sb.foot_rest_y[shin] - SculptedBody.SINK_FREE - SculptedBody.SINK_GIVE - 0.002, "%s: a deep crouch keeps the ankle above the floor (%.3f)" % [id, ankle.y])
 	m.update_state(1.0 / 60.0, 0.0, 3.8, false, false)
 
