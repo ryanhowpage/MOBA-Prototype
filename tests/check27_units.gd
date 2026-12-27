@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry, lance, crew, lanes]:
+	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry, lance, crew, lanes, walker]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -225,3 +225,15 @@ func lanes() -> void:
 	bot._think_lane_nearby(1.0, false)
 	check(bot.lane == own, "D36 nearest friendly lane")
 	bot.free()
+
+
+func walker() -> void:
+	var c := champ("drone_druid")
+	var siege := SiegeWalker.new()
+	var cannon := Minion.new()
+	for u in [siege, cannon]:
+		u.team = c.team
+		add_child(u)
+		u.set_process(false)
+	var nearby := DroneDruidKit.nearby(c)
+	check(nearby.has(cannon) and not nearby.has(siege), "D5 exclude Walker")
