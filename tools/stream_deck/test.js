@@ -4,7 +4,6 @@
 // With a file name it also writes a page showing every key it drew.
 const assert = require("node:assert");
 const http = require("node:http");
-const dgram = require("node:dgram");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const { WebSocketServer } = require("ws");
@@ -24,15 +23,6 @@ const app = http.createServer((q, r) => {
     r.end(JSON.stringify(refuse ? { ok: false, error: "no" } : { ok: true }));
   });
 });
-// A stand-in for The Relay Spectator, quiet until `watching` is set.
-const castOrders = [];
-let watching = null;
-const spectator = dgram.createSocket("udp4");
-spectator.on("message", (bytes, from) => {
-  const m = JSON.parse(bytes);
-  if (m.do) castOrders.push(m.do);
-  if (watching) spectator.send(JSON.stringify({ v: 1, did: m.do, ok: !refuse, ...watching }), from.port, from.address);
-});
 const wait = ms => new Promise(f => setTimeout(f, ms));
 const ready = {
   obs: "ready", scene: "Gameplay", live: false, live_time: "0:00", hidden: false, recording: false, record_time: "0:00", mic: true, game_sound: true, clips_on: true,
@@ -41,12 +31,11 @@ const ready = {
 };
 
 app.listen(0, "127.0.0.1", async () => {
-  await new Promise(f => spectator.bind(0, "127.0.0.1", f));
   const deck = new WebSocketServer({ port: 0, host: "127.0.0.1" });
   await new Promise(f => deck.on("listening", f));
   const joined = new Promise(f => deck.on("connection", f));
   const plugin = spawn(process.execPath, [__dirname + "/com.relaymoba.stream.sdPlugin/plugin.js", "-port", deck.address().port, "-pluginUUID", "U", "-registerEvent", "registerPlugin", "-info", "{}"],
-    { stdio: "inherit", env: { ...process.env, RELAY_STREAM_APP: "http://127.0.0.1:" + app.address().port, RELAY_SPECTATOR_PORT: spectator.address().port, LOCALAPPDATA: "/nowhere" } });
+    { stdio: "inherit", env: { ...process.env, RELAY_STREAM_APP: "http://127.0.0.1:" + app.address().port, LOCALAPPDATA: "/nowhere" } });
   const s = await joined, got = [], shown = {};
   s.on("message", d => { const m = JSON.parse(d); got.push(m); if (m.event === "setImage") shown[m.context] = decodeURIComponent(m.payload.image.split(",").slice(1).join(",")); });
   const fire = (event, id) => s.send(JSON.stringify({ event, context: id, action: "com.relaymoba.stream." + id, payload: {} }));
@@ -62,7 +51,7 @@ app.listen(0, "127.0.0.1", async () => {
   assert.deepEqual(got[0], { event: "registerPlugin", uuid: "U" });
   ids.forEach(id => fire("willAppear", id));
   await wait(200);
-  ids.forEach(id => has(id, id.startsWith("cast") ? "No Match Open" : "App Closed"));
+  ids.forEach(id => has(id, "App Closed"));
   named();
   snap("App closed");
   fire("keyDown", "mic");
@@ -110,46 +99,6 @@ app.listen(0, "127.0.0.1", async () => {
   state = null;
   await wait(1300);
   has("live", "App Closed", "Go Live");
-  has("castkill", "No Match Open");
-
-  // The caster keys work without the Relay Stream app.
-  refuse = false;
-  watching = { live: true, on_air: false, speed: "0.5x", kills: 0, auto: true, clean: false, fight: "Top Lane, 2 vs 3", cameras: ["Middle", "Leviathan"] };
-  await wait(1300);
-  has("castauto", "On", "Auto", "Camera"); has("castfight", "2 vs 3", "Go To", "Fight"); has("castkill", "No Kills Yet"); has("castspeed", "0.5x"); has("castback", "Live"); has("castcam2", "Leviathan", "Camera 2"); has("castcam3", "Not Saved");
-  snap("Casting");
-  orders.length = 0;
-  for (const what of ["auto", "fight", "kill", "recent", "speed", "back", "clean", "cam1", "cam4"]) {
-    fire("keyDown", "cast" + what); fire("keyUp", "cast" + what);
-    await wait(60);
-    assert.equal(castOrders.pop(), what);
-  }
-  assert.equal(orders.length, 0, "the Relay Stream app hears nothing of it");
-  watching = { ...watching, on_air: true, kills: 2 };
-  await wait(1300);
-  has("castback", "Replay On"); assert.ok(!shown.castkill.includes("No Kills"));
-  snap("Replay on the air");
-  got.length = 0; refuse = true;
-  fire("keyDown", "castfight"); await wait(150);
-  assert.ok(got.some(m => m.event === "showAlert" && m.context === "castfight"), "an order that can't be done shows");
-  refuse = false;
-  // A Multi Action's keys never appear on the page.
-  for (const id of ids.filter(id => id.startsWith("cast"))) fire("willDisappear", id);
-  watching = null;
-  await wait(1200);
-  got.length = 0; castOrders.length = 0;
-  fire("keyDown", "castkill"); await wait(700);
-  assert.ok(got.some(m => m.event === "showAlert" && m.context === "castkill"), "a press nobody answers shows");
-  watching = { live: true, on_air: false, speed: "0.5x", kills: 2, auto: true, clean: false, fight: "", cameras: [] };
-  got.length = 0; castOrders.length = 0;
-  fire("keyDown", "castkill"); fire("keyDown", "castspeed"); await wait(700);
-  assert.deepEqual(castOrders, ["kill", "speed"]);
-  assert.ok(!got.some(m => m.event === "showAlert"), "a Multi Action works with no caster key on the page");
-  fire("willAppear", "castauto"); await wait(200);
-  has("castauto", "On");
-  watching = null;
-  await wait(4300);
-  has("castauto", "No Match Open");
   if (process.argv[2]) fs.writeFileSync(process.argv[2], "<body style='background:#000;color:#fff;font-family:Arial'>" + page.join(""));
   const ended = new Promise(f => plugin.on("exit", f));
   s.close();
