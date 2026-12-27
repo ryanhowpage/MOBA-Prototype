@@ -586,8 +586,11 @@ func form_slot(unit, slot: String) -> String:
 			return "c" + slot
 		if slot == "attack":
 			return "attack_jarvis"
-	if unit is Champion and slot == "attack" and unit.kit is VoyagerKit and unit.kit.second_form():
-		return "attack_second"
+	if unit is Champion and unit.kit is VoyagerKit and unit.kit.second_form():
+		if slot in ["q", "e", "r"]:
+			return "c" + slot
+		if slot == "attack":
+			return "attack_second"
 	if unit.get("zerus") == null and unit is Champion:
 		return slot
 	var condensed := str(unit.get("zerus_form")) == "condensed"
