@@ -216,6 +216,17 @@ class HelloServer extends DedicatedServer:
 
 func expected_match() -> void:
 	var s := HelloServer.new()
+	s.accounts = GameAccountService.new()
+	s._peers[7] = {"account": "alpha", "issued": 1}
+	s.accounts.tickets.valid_after["alpha"] = 2
+	s._kick_revoked_accounts()
+	check(s.result.begins_with("You were signed out."), "revocation without ban")
+	s.accounts.tickets.banned["alpha"] = true
+	s._kick_revoked_accounts()
+	check(s.result == "This account is banned.", "ban notice")
+	s._peers.clear()
+	s.accounts.free()
+	s.accounts = null
 	s.name = "HelloFixture"
 	var path := NodePath(str(get_path()) + "/HelloFixture")
 	get_tree().set_multiplayer(LocalRPC.new(), path)

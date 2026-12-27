@@ -5012,7 +5012,7 @@ func _kick_revoked_accounts() -> void:
 		for id in peers.keys():
 			var entry: Dictionary = peers[id]
 			if entry.has("account") and accounts.tickets.revoked(entry.account, entry.issued):
-				_disconnect_account(id, "This account is banned.")
+				_disconnect_account(id, "This account is banned." if accounts.tickets.banned.has(entry.account) else "You were signed out. Restart the game from the launcher.")
 
 
 func _check_join_build(peer_id: int, build: String, data_hash: String) -> bool:
