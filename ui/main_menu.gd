@@ -1271,6 +1271,7 @@ func _fetch_replays() -> void:
 
 
 func _show_join() -> void:
+	_single_map.hide()
 	_play_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
