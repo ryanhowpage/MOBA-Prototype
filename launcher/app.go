@@ -515,7 +515,13 @@ func (a *App) checked(v *View, c *updater.Channel, result checkResult) {
 		if have != "" {
 			v.Button = "Play Installed"
 		}
-		v.CanPress = have != "" && !running
+		if have == "" {
+			if errors.Is(err, updater.ErrNotPublished) {
+				v.CanPress = false
+			} else {
+				v.Button = "Try Again"
+			}
+		}
 	case running:
 		v.Button = "Running"
 		v.Status = updater.Label(c.ID) + " is running. Updates wait until it closes."
