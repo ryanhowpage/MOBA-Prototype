@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps]:
+	for test in [orders, jumps, camp]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -76,3 +76,30 @@ func jumps() -> void:
 		check(c.jump_time == 0 and c.targetable and c.stasis_time == 0 and c.position.x == 5
 				and c.drogue_drop_ability == null and (c.geyser == null or c.geyser.landing == null)
 				and (id != "lagrange" or c.damage_cut_time > 0), "D2 landing " + id)
+
+
+func camp() -> void:
+	var a := champ("glass")
+	var b := champ("glass", 0, 2)
+	var m := Monster.new()
+	m.team = Game.TEAM_NEUTRAL
+	add_child(m)
+	m.take_aggro(a)
+	m.take_aggro(b)
+	var distant := champ("glass", 0, 18)
+	m.take_aggro(distant)
+	a.targetable = false
+	m._think(0.1)
+	check(m.attack_target == b and not m.is_resetting(), "D3 recent attacker")
+	a.targetable = true
+	Game.match_time += 3.1
+	b.alive = false
+	m._think(0.1)
+	check(m.is_resetting(), "D3 expired attacker")
+	var solo := Monster.new()
+	solo.team = Game.TEAM_NEUTRAL
+	add_child(solo)
+	solo.take_aggro(a)
+	a.targetable = false
+	solo._think(0.1)
+	check(solo.is_resetting(), "D3 solo reset")
