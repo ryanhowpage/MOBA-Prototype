@@ -332,6 +332,8 @@ signal disconnected
 ##      Summit's appearance byte says whose jump it is while in the air (1 Peak
 ##      Drop, 2 carried); Top Plays states carry standing effects and rubble.
 ##      Standing effects carry eid. effect_end removes a canceled one early.
+##      Private state's optional "recasts" (key -> match time it closes) opens the
+##      player's own second casts.
 const PROTOCOL_VERSION := 151
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
