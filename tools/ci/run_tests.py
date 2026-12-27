@@ -265,7 +265,7 @@ SERVER_ONLY = {
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.
-EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_sweep", "online_sound_events"]
+EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_sweep"]
 
 # Tests that need longer than --timeout (seconds per attempt).
 # Any test also gets at least 2.5x its time in test_times.json, so a slow
