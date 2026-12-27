@@ -84,7 +84,7 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	# Sparks and lime light spitting off its jaws.
 	node.add_child(AbilityFx.sprite(Color(LIME, 0.7), w * 1.3, "dot", Vector3(0, 0, w * 0.5)))
 	AbilityFx.particles(node, {"tex": "spark", "col": LAMP, "pos": Vector3(0, 0, w * 0.6), "amount": 16, "life": 0.35, "speed": 3.0,
-		"dir": Vector3(0, 0.4, -1), "spread": 45.0, "gravity": Vector3(0, -6, 0), "size": 0.07, "local": false})
+		"dir": Vector3(0, 0.4, -1), "spread": 45.0, "gravity": Vector3(0, -6, 0), "size": 0.07, "world": true})
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:

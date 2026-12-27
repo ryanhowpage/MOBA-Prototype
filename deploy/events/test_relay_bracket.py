@@ -248,6 +248,11 @@ class ServiceTest(unittest.TestCase):
         self.http.app = app.Bracket(self.env)
         self.assertEqual(self.req("/v1/admin/event")["audit"], state["audit"])
 
+    def test_proxy_identity(self):
+        self.assertEqual(app.auth_address("::1", "192.0.2.3, 192.0.2.4"), "192.0.2.4")
+        self.assertEqual(app.auth_address("192.0.2.1", "192.0.2.4"), "192.0.2.1")
+        self.assertEqual(app.auth_address("127.0.0.1", "bad"), "127.0.0.1")
+
     def test_auth_and_input(self):
         self.post("import",dict(self.export,final=False),409)
         self.post("import",dict(self.export,final=False,allow_draft=True))
@@ -255,6 +260,7 @@ class ServiceTest(unittest.TestCase):
         for i in range(10):
             self.req("/v1/admin/event",key=None if i%2 else "wrong",status=401)
         self.req("/v1/admin/event",key="wrong",status=429)
+        self.req("/v1/admin/event")
         self.req("/v1/health",key=None)
         self.req("/static/../relay-bracket.py",key=None,status=404)
 
@@ -372,6 +378,16 @@ class RequestLimits(unittest.TestCase):
             time.sleep(0.01)
         self.fail("connection slot was not released")
 
+    def test_proxy_capacity(self):
+        with app.LimitedHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+            for _ in range(20):
+                self.assertTrue(server.verify_request(object(), ("192.0.2.1", 1)))
+            self.assertFalse(server.verify_request(object(), ("192.0.2.1", 1)))
+            for _ in range(180):
+                self.assertTrue(server.verify_request(object(), ("127.0.0.1", 1)))
+            self.assertFalse(server.verify_request(object(), ("::1", 1)))
+            self.assertFalse(server.verify_request(object(), ("192.0.2.2", 1)))
+
     def test_limits(self):
         handler = app.Handler
         self.assertEqual(handler.timeout, 5)
@@ -380,7 +396,7 @@ class RequestLimits(unittest.TestCase):
         self.assertEqual(server_type.per_address, 20)
         with server_type(("127.0.0.1", 0), handler) as server:
             server.app = None
-            server.per_address = 1
+            server.total_limit = 1
             server.read_limit = 0.25
             thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
             thread.start()

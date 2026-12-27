@@ -205,7 +205,7 @@ func tick_fields(c, delta: float) -> void:
 	for u in dwell.keys():
 		if not occupied.has(u):
 			dwell.erase(u)
-	for u in occupied:
+	for u in occupied.keys():
 		dwell[u] = float(dwell.get(u, 0.0)) + delta
 		while dwell[u] + 0.0001 >= 1.0:
 			dwell[u] -= 1.0
@@ -418,13 +418,13 @@ func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Di
 	if caster_seen:
 		state.form = c.zerus_form
 	var a := condensed_e(c)
-	for u in marks:
+	for u in marks.keys():
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			state.marks[id_of.call(u)] = [stacks(u), viewer == c and lethal(c, u, a, stacks(u))]
 	for f in fields:
 		if team < 0 or team == c.team or _field_seen(team, f.pos, f.a.radius, point_seen):
 			state.fields.append([f.a.key, f.pos, f.a.radius, f.end])
-	for u in shells:
+	for u in shells.keys():
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			state.shells[id_of.call(u)] = [shells[u].n, shells[u].at]
 	if caster_seen and not tether.is_empty() and is_instance_valid(tether.target) and (team < 0 or Game.can_see(team, tether.target)):
@@ -459,8 +459,8 @@ func apply_snapshot(c, state: Dictionary, units: Dictionary) -> void:
 func present(c) -> void:
 	var visible_marks := {}
 	var shown := marks.keys()
-	for u in shells:
-		if not marks.has(u):
+	for u in shells.keys():
+		if is_instance_valid(u) and not marks.has(u):
 			shown.append(u)
 	for u in shown:
 		if not is_instance_valid(u) or not u.alive:

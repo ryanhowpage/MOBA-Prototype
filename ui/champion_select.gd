@@ -199,6 +199,8 @@ func _ready() -> void:
 	_refresh()
 	_layout.call_deferred()
 	get_viewport().size_changed.connect(_layout)
+	add_to_group("voyager_select")
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_layout)
 	if _guided and marked != "":
 		# The rows have their heights a frame later: bring the marked card up.
 		await get_tree().process_frame
@@ -464,6 +466,8 @@ func _layout() -> void:
 	if _root == null:
 		return
 	var win: Vector2 = get_viewport().get_visible_rect().size
+	offset.y = RankedClient.instance(get_tree()).overlay.menu_room()
+	win.y -= offset.y
 	var k := maxf(0.01, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
 	scale = Vector2(k, k)
 	_fit_root()
@@ -485,7 +489,7 @@ func _fit_root() -> void:
 	if _root == null:
 		return
 	_root.position = Vector2.ZERO
-	_root.size = get_viewport().get_visible_rect().size / scale.x
+	_root.size = (get_viewport().get_visible_rect().size - offset) / scale.x
 	if _bot_picker != null:
 		_bot_picker.position = Vector2.ZERO
 		_bot_picker.size = _root.size
@@ -499,7 +503,7 @@ func _fit_root() -> void:
 
 ## Mouse position in the layer's own (unscaled) coordinates.
 func _local_mouse() -> Vector2:
-	return get_viewport().get_mouse_position() / scale
+	return (get_viewport().get_mouse_position() - offset) / scale
 
 
 func _make_card(i: int, d: ChampionData) -> PanelContainer:
@@ -989,8 +993,7 @@ func _open_spire() -> void:
 		var picks := _spire.picks()
 		Game.picked_spire_lineup = picks.duplicate(true)
 		var chosen: ChampionData = picks[0][0]
-		if not _spells_custom:
-			spell_ids = Spells.default_ids(chosen.champion_class)
+		_sync_spells(chosen)
 		_sync_reactor(chosen)
 		confirmed.emit(chosen, _team_size))
 	# Keep the hidden toggle on the select screen while the draft replaces
@@ -999,12 +1002,20 @@ func _open_spire() -> void:
 	_spire.start()
 
 
+func _sync_spells(pick: ChampionData) -> void:
+	if not _spells_custom:
+		spell_ids = Spells.default_ids(pick.champion_class)
+	_spell_picker.set_class(pick.champion_class)
+	_spell_picker.show_ids(spell_ids)
+
+
 func _display_spire() -> void:
 	var state := _spire.state_for_seat(0, 0)
 	var picked: ChampionData = _spire.seats[0][0].pick
 	_reactor_tile.disabled = picked == null
 	if picked != null:
 		_sync_reactor(picked)
+		_sync_spells(picked)
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
 	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
@@ -1036,7 +1047,7 @@ func _close_spire() -> void:
 	_start.show()
 	_header.mode_label.text = "Offline vs Bots"
 	for child in _board.selection.get_children():
-		if not child.is_queued_for_deletion():
+		if child != _jammer and not child.is_queued_for_deletion():
 			child.show()
 	_build_bots()
 	_refresh()
@@ -1062,10 +1073,7 @@ func _refresh() -> void:
 	var pick: ChampionData = _champions[_selected]
 	if not _relics_custom:
 		relic_ids = Relics.default_loadout(pick.champion_class).map(func(r): return r.id)
-	if not _spells_custom:
-		spell_ids = Spells.default_ids(pick.champion_class)
-	_spell_picker.set_class(pick.champion_class)
-	_spell_picker.show_ids(spell_ids)
+	_sync_spells(pick)
 	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online and not FirstMatches.hides("relics")
 	_spell_picker.visible = not FirstMatches.hides("spells")
 	_sync_relic_picks()
@@ -1250,7 +1258,7 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 func _taken_elsewhere(d: ChampionData, team: int, slot: int) -> bool:
 	if _index_of(d) == _selected:
 		return true
-	for t in bot_champions.size():
+	for t in _teams():
 		for i in mini(bot_champions[t].size(), _team_size):
 			var o = bot_champions[t][i]
 			if (t != team or i != slot) and o != null and (o == d or o.resource_path == d.resource_path):

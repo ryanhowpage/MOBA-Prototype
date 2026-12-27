@@ -38,7 +38,7 @@ func SelfUpdate(baseURL, folder string, timeout time.Duration) (bool, error) {
 	if mine, _, err := HashFile(exe); err != nil || mine == rel.SHA256 {
 		return false, nil
 	}
-	c := &Channel{BaseURL: baseURL}
+	c := &Channel{BaseURL: baseURL, downloadIdle: 15 * time.Second}
 	fresh := exe + ".new"
 	if err := c.DownloadObject(File{Path: "the launcher", Size: rel.Size, SHA256: rel.SHA256}, fresh); err != nil {
 		return false, err

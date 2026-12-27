@@ -576,7 +576,7 @@ static func _ring_mesh(team: int, radius: float) -> ArrayMesh:
 	st.set_normal(Vector3.UP)
 	var inner := radius
 	var outer := radius + 0.1
-	var segs := 64
+	var segs := 66 if team == 1 else 64
 	for i in segs:
 		var a0 := TAU * i / segs
 		var a1 := TAU * (i + 1) / segs

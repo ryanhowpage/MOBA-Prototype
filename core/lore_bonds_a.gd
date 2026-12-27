@@ -340,7 +340,10 @@ static func blocked(target, attacker, lost: float, blocked_damage: float) -> voi
 	if b.is_empty() or not _near(target, b.b, b.data.params.range_m) or not _fire(b, c, b.b, attacker):
 		return
 	_reflecting = true
+	var was_source = Unit.pending_source
+	Unit.pending_source = "reflect"
 	Game.synergies.bonus_damage(attacker, c, blocked_damage * portion * b.data.params.reflected_pct / 100.0, Unit.DMG_ENERGY)
+	Unit.pending_source = was_source
 	_reflecting = false
 
 

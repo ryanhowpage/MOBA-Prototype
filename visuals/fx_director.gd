@@ -600,6 +600,9 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			AbilityFx.impact(ev)
 		"passive":
 			var pu = ev.get("unit")
+			if ev.get("pe") == "paint" and pu is Champion and pu.puppet and pu != Game.player \
+					and is_instance_valid(pu.model) and pu.model.has_method("on_paint"):
+				pu.model.on_paint()
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				pu.passive_alternate = int(ev["ch"]) == 1
 			# Coil's Polarity: other players' Coil shows its charged look from

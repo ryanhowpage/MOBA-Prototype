@@ -192,7 +192,7 @@ python tools\launcher_publish.py build --channel beta --dir builds\BETA-nebula-t
 # Main is LIVE: only on Ryan's go-ahead
 python tools\launcher_publish.py build --channel main --dir <folder> --exe <exe> --notes data\patch_notes.json --live-approved
 
-python tools\launcher_publish.py launcher --file launcher\build\RelayLauncher.exe   # new launcher; players self-update
+python tools\launcher_publish.py launcher --file launcher\build\RelayLauncher.exe --version 1.1.0   # use Version from launcher/app.go
 python tools\launcher_publish.py rollback --channel beta --version beta-20261130-1910
 python tools\launcher_publish.py status
 ```

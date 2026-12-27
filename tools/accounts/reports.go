@@ -242,11 +242,20 @@ func (s *service) matchFor(match, target string) (*reportMatch, error) {
 	}
 	var full report
 	if json.Unmarshal([]byte(raw), &full) == nil {
+		// Match savedMatch.ownSeat: prefer the finishing seat, otherwise
+		// keep the first abandoned seat. Use typed rows for idle().
+		found := false
+	seats:
 		for _, t := range full.Teams {
 			for _, p := range t.Players {
-				if p.Account == target {
-					m.Left, m.Idle = p.Left, p.idle()
+				if p.Account != target || (found && p.Left) {
+					continue
 				}
+				m.Left, m.Idle = p.Left, p.idle()
+				if !p.Left {
+					break seats
+				}
+				found = true
 			}
 		}
 	}

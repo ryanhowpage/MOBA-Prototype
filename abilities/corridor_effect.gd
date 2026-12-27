@@ -25,6 +25,8 @@ var duration := 10.0
 ## Which effect recipe draws it (FxCatalog key); see Skillshot.fx_style.
 var fx_style := ""
 var visual_only := false
+## Older recordings have no end message and still expire locally.
+var wait_for_end := false
 var _time := 0.0
 ## Champions riding it now -> true.
 var riders := {}
@@ -89,7 +91,7 @@ func can_ride(u) -> bool:
 		return false
 	if u.team != team and (u.cc_immune_time > 0.0 or (ability != null and ability.allies_only)):
 		return false
-	if u.knocked or u.get("dashing") == true or u.in_stasis():
+	if u.stow_left > 0.0 or u.knocked or u.get("dashing") == true or u.in_stasis():
 		return false
 	return true
 
@@ -104,7 +106,7 @@ func _process(delta: float) -> void:
 				if can_ride(u) and in_mouth(u.global_position, u.radius):
 					_board(u)
 	_animate()
-	if _time >= duration and riders.is_empty():
+	if _time >= duration and riders.is_empty() and not wait_for_end:
 		queue_free()
 
 

@@ -7,6 +7,9 @@ extends Node
 ## and exits with code 1 if anything failed.
 
 class TestLobby extends LobbyScreen:
+	func _net_call(_method: String, _arg) -> void:
+		pass
+
 	func _boot() -> void:
 		pass
 
@@ -41,7 +44,7 @@ func _path(name: String) -> String:
 	return "res://data/%s.tres" % name
 
 
-func _run() -> void:
+func _draft_fixture() -> TestLobby:
 	var lobby := TestLobby.new()
 	add_child(lobby)
 	var net := DedicatedServer.new()
@@ -68,6 +71,12 @@ func _run() -> void:
 	lobby._selected = _path("comet")
 	lobby._time_left = 25
 	lobby._refresh()
+	return lobby
+
+
+func _run() -> void:
+	var lobby := _draft_fixture()
+	var net := lobby.net
 	await _shot("lobby_draft.png")
 	var bounds := get_viewport().get_visible_rect()
 	_check(bounds.encloses(lobby._lock_btn.get_global_rect()), "draft: Lock In is inside the window (%s)" % lobby._lock_btn.get_global_rect())

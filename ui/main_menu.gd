@@ -99,6 +99,8 @@ void fragment() {
 static var notice := ""
 
 var _net: DedicatedServer = null
+var _key_version := Keybinds.version
+var _settings_button: Button
 var _main_box: VBoxContainer
 var _play_box := VBoxContainer.new()
 var _play_button: Button
@@ -163,6 +165,7 @@ var _shop: ShopScreen = null
 ## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
 var _art: Control
 var _column: Control
+var _version: Label
 var _space: MenuSpaceFX
 var _title: TextureRect
 ## Window title. It is set here because project.godot's config/name still says
@@ -261,7 +264,8 @@ func _build() -> void:
 	middle.alignment = BoxContainer.ALIGNMENT_CENTER
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.add_child(middle)
-	add_child(_version_label())
+	_version = _version_label()
+	add_child(_version)
 	add_child(_chip)
 	_chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, DarkRelay.SP_4)
 	_chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -277,6 +281,8 @@ func _build() -> void:
 	middle.add_child(col)
 	_art.set("column", col)
 	_column = col
+	col.resized.connect(_fit_corner_labels)
+	_menu_center.resized.connect(_fit_corner_labels)
 
 	# The logo (RelayLogo). _fit_logo sizes and draws it.
 	var title := TextureRect.new()
@@ -387,10 +393,10 @@ func _build() -> void:
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
 	# The shortcut lives in the tooltip, not on the button.
-	var settings := _button("Settings", func() -> void: Audio.open_settings())
-	settings.name = "SettingsButton"
-	settings.tooltip_text = "Video, Audio, Gameplay And Controls (Shortcut: %s)" % Keybinds.labels("audio_settings")
-	_main_box.add_child(settings)
+	_settings_button = _button("Settings", func() -> void: Audio.open_settings())
+	_settings_button.name = "SettingsButton"
+	_settings_tip()
+	_main_box.add_child(_settings_button)
 	_main_box.add_child(_button("Feedback", _open_feedback))
 	# Quit and the Discord icon share the last row so the menu still fits a 720p window.
 	var last_row := HBoxContainer.new()
@@ -658,6 +664,14 @@ func _on_title_resized() -> void:
 	(_title.material as ShaderMaterial).set_shader_parameter("width", maxf(_title.size.x, 1.0))
 
 
+## Scrolling moves the buttons through the fixed footer.
+func _fit_corner_labels() -> void:
+	var room := _column.size.y <= _menu_center.size.y
+	_version.visible = room
+	if _art is MenuScene3D:
+		_art._caption.visible = room
+
+
 ## The small, static "Patch 0.16.4 · Protocol 24" line in the bottom-left
 ## corner, so a player can tell which build they're running (BuildInfo).
 func _version_label() -> Label:
@@ -853,7 +867,14 @@ func _caption(text: String) -> Label:
 	return l
 
 
+func _settings_tip() -> void:
+	_key_version = Keybinds.version
+	_settings_button.tooltip_text = "Video, Audio, Gameplay And Controls (Shortcut: %s)" % Keybinds.labels("audio_settings")
+
+
 func _process(delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_settings_tip()
 	if _host_wait_left >= 0.0:
 		_host_wait_left -= delta
 	if _connect_left >= 0.0:
@@ -1013,6 +1034,7 @@ func _on_menu_background_changed(_choice: int) -> void:
 	_art.visible = visible_now
 	add_child(_art)
 	move_child(_art, at)
+	_fit_corner_labels()
 
 
 ## Adds an opaque full-window screen (Patch Notes, Items) over the menu and
@@ -1090,7 +1112,7 @@ func _on_shop_closed() -> void:
 
 func _close_covering_screens() -> void:
 	for c in get_children():
-		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
+		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen or c is LessonPicker:
 			c.queue_free()
 
 

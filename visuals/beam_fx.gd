@@ -231,7 +231,7 @@ static func dress_lens(lens) -> void:
 	AbilityFx.mark_zone(m, lens.team, lens.ability)
 	m.set_shader_parameter("progress", 1.0)
 	m.set_shader_parameter("spin", 1.5)
-	if hostile:
+	if hostile and not lens.has_meta("restored"):
 		AbilityFx.shock_ring(d, Vector3.ZERO, tc, 1.0, 0.5, 0.14)
 	var kit := FxKit.for_rec(rec)
 	if kit != null and kit.dress(lens, d, rec):

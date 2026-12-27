@@ -175,8 +175,11 @@ func _think(delta: float) -> void:
 		lost = true
 	elif lost:
 		var latest := Game.match_time - 3.0
-		for u in _recent_attackers:
-			if is_instance_valid(u) and _recent_attackers[u] >= latest and u.alive and u.targetable \
+		for u in _recent_attackers.keys():
+			if not is_instance_valid(u):
+				_recent_attackers.erase(u)
+				continue
+			if _recent_attackers[u] >= latest and u.alive and u.targetable \
 					and u.team != team and Game.flat_dist(u.global_position, home) <= leash_radius:
 				latest = _recent_attackers[u]
 				attack_target = u

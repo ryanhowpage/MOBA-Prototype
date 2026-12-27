@@ -57,6 +57,7 @@ type accountClient struct {
 	base, path   string
 	grantMessage string
 	savedAccount
+	spent   string // token still on disk after a failed rotation write
 	token   string
 	expires time.Time
 }
@@ -177,9 +178,21 @@ func (c *accountClient) save(s session) error {
 			}
 		}
 	}
+	previous := c.Refresh
 	c.savedAccount = s.savedAccount
 	c.token = s.Token
 	c.expires = time.Now().Add(time.Duration(s.Lifetime) * time.Second)
+	if err := c.writeAccount(); err != nil {
+		// Keep the original disk token across consecutive write failures.
+		if c.spent == "" {
+			c.spent = previous
+		}
+		return errors.New("Could not save your sign-in. Please try again before closing the launcher.")
+	}
+	c.spent = ""
+	return nil
+}
+func (c *accountClient) writeAccount() error {
 	data, e := json.Marshal(c.savedAccount)
 	if e != nil {
 		return e
@@ -208,6 +221,7 @@ func (c *accountClient) save(s session) error {
 	return os.Rename(f.Name(), c.path)
 }
 func (c *accountClient) clear() error {
+	c.spent = ""
 	c.grantMessage = ""
 	c.savedAccount = savedAccount{}
 	c.token = ""
@@ -220,13 +234,20 @@ func (c *accountClient) clear() error {
 func (c *accountClient) refresh(ctx context.Context) error {
 	// Spectator may have rotated the shared token since this app opened.
 	// Never replay a cached token if the file disappeared or cannot be read.
+	memory := c.savedAccount
 	if err := c.load(); err != nil {
 		if os.IsNotExist(err) {
+			c.spent = ""
 			c.savedAccount = savedAccount{}
 			c.token = ""
 			c.grantMessage = ""
 		}
 		return errors.New("Could not read your saved sign-in. Please sign in again.")
+	}
+	if c.Refresh == c.spent {
+		c.savedAccount = memory
+	} else {
+		c.spent = ""
 	}
 	var s session
 	e := c.request(ctx, "/v1/session", map[string]string{"refresh_token": c.Refresh}, "", &s)
@@ -363,12 +384,16 @@ func (a *App) syncGrants() bool {
 	a.accounts.mu.Lock()
 	code, p := a.accounts.DevCode, a.accounts.Player
 	a.accounts.mu.Unlock()
-	switched, unlocked := false, false
+	switched, unlocked, replaced := false, false, false
 	a.update(func(v *View) {
 		if !p.Dev || p.ID == "" || !updater.ValidCode(code) {
 			code = ""
 		}
-		if a.manualCode != "" {
+		if v.ReplaceCode && a.manualCode != "" && code != "" && code != a.manualCode {
+			a.manualCode = ""
+			replaced = true
+			switched = private(v.Channel)
+		} else if a.manualCode != "" {
 			code = a.manualCode
 		}
 		unlocked = code != "" && code != a.betaCode
@@ -379,8 +404,8 @@ func (a *App) syncGrants() bool {
 			switched = true
 		}
 	})
-	if switched {
-		a.savePrefs("main")
+	if switched || replaced {
+		a.savePrefs(a.View().Channel)
 	}
 	if unlocked {
 		go a.checkOthers() // fill in the rows that just appeared

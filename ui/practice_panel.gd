@@ -256,7 +256,10 @@ func _process(delta: float) -> void:
 		_key_version = Keybinds.version
 		_key_label.text = Keybinds.labels("practice_panel")
 		var tips := _tips()
-		for button in _key_buttons:
+		for button in _key_buttons.keys():
+			if not is_instance_valid(button):
+				_key_buttons.erase(button)
+				continue
 			button.tooltip_text = tips[_key_buttons[button]]
 		_tab.tooltip_text = tips["Practice Tool"]
 		_checks.free_items.tooltip_text = tips["Free Items"]

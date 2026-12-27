@@ -66,6 +66,7 @@ var _talents: TalentPicker
 var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
+var _ordnance_enabled := false
 var _river_current: Label
 ## 5v5: the relic pick window (your relic itself sits in the item grid's
 ## relic slot, ui/inventory_bar.gd).
@@ -239,6 +240,8 @@ func _ready() -> void:
 		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
 		_buffs.visibility_changed.connect(_place_feed)
+		_talents.visibility_changed.connect(_sync_ordnance)
+		_stat_points.visibility_changed.connect(_sync_ordnance)
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
 		_relic_picker.visibility_changed.connect(_place_feed)
@@ -325,6 +328,7 @@ func _ready() -> void:
 	_load_shop_size()
 	_quick_buy = QuickBuyBar.new()
 	_quick_buy.shop = _shop
+	_quick_buy.recap = _death_recap
 	# The talent and stat pickers sit in the same spot: the strip waits for them.
 	_quick_buy.blockers = [_talents, _stat_points, _relic_picker]
 	add_child(_quick_buy)
@@ -409,6 +413,8 @@ func _place_top_corners() -> void:
 	_objectives.position.y = 8.0 + drop
 	if _buffs != null:
 		_buffs.position.y = 150.0 + drop
+		_fit_choices(_talents)
+		_fit_choices(_stat_points)
 	var buttons_drop := bar.y if _corner.get_combined_minimum_size().x > room else 0.0
 	_corner.position.y = 10.0 + buttons_drop
 	_controls_top = maxf(HELP_TOP + buttons_drop, bar.y + 8.0 if HELP_WIDTH > room else HELP_TOP)
@@ -694,6 +700,22 @@ func _fit_choices(picker: Control) -> void:
 	picker.scale = Vector2.ONE * clampf(fit, 0.01, 1.0)
 	picker.pivot_offset = Vector2(0.0, picker.size.y)
 	picker.position = Vector2(x, screen.y - bottom - picker.size.y)
+	if _ordnance_enabled:
+		var rect := picker.get_global_rect()
+		var bar := _buffs.get_global_rect()
+		if rect.intersects(bar):
+			var span := _announcement_span(bar.end.x + 8.0, screen.x - 8.0, rect.position.y, rect.end.y)
+			if span.y - span.x >= rect.size.x:
+				picker.position.x = span.x
+		_sync_ordnance()
+
+
+## If neither side has room, give the open choice exclusive use of the space.
+func _sync_ordnance() -> void:
+	var bar := _buffs.get_global_rect()
+	_buffs.visible = _ordnance_enabled and not _overlay_open \
+			and not (_talents.visible and bar.intersects(_talents.get_global_rect())) \
+			and not (_stat_points.visible and bar.intersects(_stat_points.get_global_rect()))
 
 
 func _place_bottom(c: Control, base: Vector2, x: float, fit: float) -> void:
@@ -988,6 +1010,8 @@ func _update_death_recap(dead: bool) -> void:
 	# and the ally portraits and minimap.
 	var span := _announcement_span(8.0, screen.x - 8.0, bottom - h, bottom)
 	for c: Control in [_talents, _stat_points, _quick_buy]:
+		if c == _quick_buy and p.open:
+			continue
 		if c.is_visible_in_tree() and c.get_global_rect().end.y > bottom - h and c.get_global_rect().position.y < bottom:
 			span.x = maxf(span.x, c.get_global_rect().end.x + 8.0)
 	if p.open:
@@ -1203,7 +1227,12 @@ func _process(_delta: float) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
-		_buffs.visible = not overlay and not FirstMatches.hides("ordnance") and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
+		var enabled: bool = not FirstMatches.hides("ordnance") and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
+		if enabled != _ordnance_enabled:
+			_ordnance_enabled = enabled
+			_fit_choices(_talents)
+			_fit_choices(_stat_points)
+		_sync_ordnance()
 	_update_bonds(_delta)
 	_watch_quest()
 	var dead: bool = not champ.alive and not Game.game_over

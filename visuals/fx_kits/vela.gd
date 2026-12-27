@@ -140,9 +140,9 @@ static func sails(root: Node3D, turn: float, tall: float, col: Color, life: floa
 	var mat := ShaderMaterial.new()
 	mat.shader = SAIL
 	var tint := StrandFx.tint(col)
-	mat.set_shader_parameter("deep", tint[0])
-	mat.set_shader_parameter("mid", tint[1])
-	mat.set_shader_parameter("seam", GOLD)
+	mat.set_shader_parameter("deep", SkinKit.toned(tint[0]))
+	mat.set_shader_parameter("mid", SkinKit.toned(tint[1]))
+	mat.set_shader_parameter("seam", SkinKit.toned(GOLD))
 	mat.set_shader_parameter("life", life)
 	mat.set_shader_parameter("open", open)
 	both.mat = mat

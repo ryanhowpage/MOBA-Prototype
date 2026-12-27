@@ -44,7 +44,7 @@ const NEWS := {
 }
 ## The Start Here card's line for each match.
 const LINES := {1: "Your First Match", 2: "All Voyagers, Talents And The Full Shop",
-	3: "Spells, Relics, The Jammer And Ordnance", 4: "The Reactor, Bot Seats And Lanes"}
+	3: "Spells, Relics And The Jammer", 4: "The Reactor, Bot Seats And Lanes"}
 
 ## Off in headless runs (servers and tests), which start with an empty profile.
 static var enabled := DisplayServer.get_name() != "headless"

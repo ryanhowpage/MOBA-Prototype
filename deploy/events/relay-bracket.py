@@ -2,6 +2,7 @@
 """Event-box bracket service. Run alongside the tournament lobby directory."""
 import errno
 import hmac
+import ipaddress
 import json
 import logging
 import math
@@ -32,6 +33,15 @@ class Error(Exception):
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
+
+
+def auth_address(peer, forwarded):
+    if forwarded and ipaddress.ip_address(peer).is_loopback:
+        try:
+            return str(ipaddress.ip_address(forwarded.rsplit(",", 1)[-1].strip()))
+        except ValueError:
+            pass
+    return peer
 
 
 def now():
@@ -125,6 +135,8 @@ class Bracket:
             self.flush_audit()
 
     def authorize(self, ip, header):
+        if hmac.compare_digest(header.encode(), ("Bearer " + self.key).encode()):
+            return
         moment = time.monotonic()
         with self.auth_lock:
             for addr in list(self.failures):
@@ -135,10 +147,9 @@ class Bracket:
                 attempts.popleft()
             if len(attempts) >= 10:
                 raise Error(429, "Too many authentication failures")
-            if not hmac.compare_digest(header.encode(), ("Bearer " + self.key).encode()):
-                attempts.append(moment)
-                self.failures[ip] = attempts
-                raise Error(401, "Admin authorization required")
+            attempts.append(moment)
+            self.failures[ip] = attempts
+            raise Error(401, "Admin authorization required")
 
     def flush_audit(self):
         entry = self.state.get("last_audit")
@@ -658,6 +669,7 @@ FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "styl
 # These services are installed separately. Keep the same limits on both.
 class LimitedHTTPServer(ThreadingHTTPServer):
     per_address = 20
+    total_limit = 200
     read_limit = 10
 
     def __init__(self, *args, **kwargs):
@@ -677,7 +689,10 @@ class LimitedHTTPServer(ThreadingHTTPServer):
     def verify_request(self, request, address):
         # Reserve before ThreadingHTTPServer starts a worker.
         with self.guard:
-            if sum(ip == address[0] for ip in self.active.values()) >= self.per_address:
+            if len(self.active) >= self.total_limit:
+                return False
+            if (not ipaddress.ip_address(address[0]).is_loopback
+                    and sum(ip == address[0] for ip in self.active.values()) >= self.per_address):
                 return False
             self.active[request] = address[0]
             self.reading[request] = time.monotonic() + self.read_limit
@@ -738,7 +753,9 @@ class Handler(BaseHTTPRequestHandler):
         public = not post and path in PUBLIC
         try:
             if path.startswith("/v1/admin/"):
-                app.authorize(self.client_address[0], self.headers.get("Authorization", ""))
+                forwarded = self.headers.get_all("X-Forwarded-For", [""])[-1]
+                app.authorize(auth_address(self.client_address[0], forwarded),
+                              self.headers.get("Authorization", ""))
             if post:
                 action = path.removeprefix("/v1/admin/")
                 if not path.startswith("/v1/admin/") or action not in ACTIONS:

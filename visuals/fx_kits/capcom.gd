@@ -44,6 +44,9 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"manifest":
 			# The next three crates of the manifest, written in the air.
+			# Crate colors tell both teams what the pickup does.
+			var previous := SkinKit.painting
+			SkinKit.painting = null
 			var kinds := ["crate_heal", "crate_shield", "crate_speed"]
 			# Side by side on the screen, whichever way Capcom faces.
 			var turned := Transform3D(root.global_basis.orthonormalized().inverse())
@@ -51,6 +54,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 				var at := Vector3((i - 1) * 1.3, 2.75 - 1.1 * absf(i - 1.0), 0.1) * sc
 				StrandFx.up(root, _sign(kinds[i]), StrandFx.tint(Pickup.kind_color(kinds[i], rec.color)),
 					[[turned * StrandFx.facing(at, 0.95 * sc), 0.08 * i, 0.26 * sc]], 1.0, {"taper": 0.0, "draw_time": 0.22, "climb": 0.35})
+			SkinKit.painting = previous
 		"comms":
 			_waves(root, rec, ear, 1.0 * sc, 3, 0.45)
 			_static(root, rec, ear, 0.5 * sc, 5)
@@ -92,6 +96,8 @@ func _static(root: Node3D, rec: Dictionary, at: Vector3, size: float, count: int
 ## around a shield, and arrows stream up past a speed boost.
 func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
 	var kind: String = {"healed": "crate_heal", "shielded": "crate_shield", "guarded": "crate_shield"}.get(rec.get("cue", ""), "crate_speed")
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	var c := Pickup.kind_color(kind, rec.color)
 	var signs := []
 	match kind:
@@ -114,6 +120,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
 				var out := Vector3(sin(a), 0, cos(a))
 				signs.append([Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.45, 0.6, 0.45) * sc), out * 0.75 * sc + Vector3(0, 0.3 * sc, 0)), 0.045 * i, 0.17 * sc])
 			StrandFx.up(root, _sign(kind), StrandFx.tint(c), signs, 0.65, {"climb": 2.6, "spin": 2.0})
+	SkinKit.painting = previous
 	return true
 
 
@@ -149,6 +156,8 @@ func dress(thing, root: Node3D, rec: Dictionary) -> bool:
 ## A crate on its way down: signal smoke in its color marks the spot, jets
 ## brake its fall, and it lands in a ring of dust.
 func _crate(crate: Pickup, body: Node3D, rec: Dictionary) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	var c := Pickup.kind_color(crate.kind, rec.color)
 	var spot := body.get_parent() as Node3D
 	var air: float = crate.delay
@@ -162,6 +171,7 @@ func _crate(crate: Pickup, body: Node3D, rec: Dictionary) -> void:
 		PuffFx.burst(spot, c.darkened(0.35), c.lerp(SMOKE, 0.45), smoke, 0.8, 0.7, {"rise": 0.7, "glow": 0.25, "drag": 2.0})
 		StrandFx.up(spot, StrandFx.hoop(), StrandFx.tint(c), [[Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(0, 0.1, 0)), 0.0, 0.2],
 			[Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(0, 0.1, 0)), air * 0.4, 0.2]], air * 0.75, {"taper": 0.0, "swell": Vector2(1.0, 0.35)})
+		SkinKit.painting = previous
 		var jets := []
 		for i in 4:
 			var a := TAU * (i + 0.5) / 4.0
@@ -169,6 +179,7 @@ func _crate(crate: Pickup, body: Node3D, rec: Dictionary) -> void:
 			jets.append([out + Vector3(0, 0.15, 0), 0.7, 1.9, 0.0, (Vector3.DOWN + out * 0.5).normalized()])
 		FlameFx.light(body, JET, jets, air + 0.25)
 		PuffFx.burst(spot, DUST[0], DUST[1], PuffFx.ring(14, 0.45, 0.62, 3.4, 0.8, maxf(air - 0.06, 0.0)), 0.75, 0.7)
+	SkinKit.painting = null
 	# Its sign stands over it, breathing, until someone picks it up.
 	var signs := []
 	var stay: float = crate.duration + air
@@ -176,6 +187,7 @@ func _crate(crate: Pickup, body: Node3D, rec: Dictionary) -> void:
 	for i in mini(ceili(stay / beat), 12):
 		signs.append([StrandFx.facing(Vector3(0, 0.95, 0), 0.5), air + 0.1 + beat * i, 0.17])
 	StrandFx.up(spot, _sign(crate.kind), StrandFx.tint(c), signs, beat * 1.5, {"taper": 0.0, "climb": 0.5})
+	SkinKit.painting = previous
 
 
 ## Homing Beacon: a line to the tagged ally, a shaft of light from orbit, then

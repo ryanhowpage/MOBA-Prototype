@@ -124,10 +124,14 @@ def update(state):
     state["synergy"] = {}
     for k, (w, g) in tot["duo"].items():
         a, b = k.split("|")
+        if a not in wr or b not in wr:
+            continue
         state["synergy"][k] = shrunk(w, g) - (wr[a] + wr[b]) / 2.0
     state["counter"] = {}
     for k, (w, g) in tot["vs"].items():
         a, b = k.split("|")
+        if a not in wr or b not in wr:
+            continue
         state["counter"][k] = shrunk(w, g) - (0.5 + (wr[a] - wr[b]) / 2.0)
 
 
@@ -196,6 +200,10 @@ def main():
     if os.path.exists(state_path):
         with open(state_path) as f:
             state = json.load(f)
+        if not args.export:
+            state["pool"] = voyagers(".")
+            for name in state["pool"]:
+                state["strength"].setdefault(name, 0.0)
     else:
         state = new_state(voyagers("."))
     if args.export:

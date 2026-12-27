@@ -362,9 +362,9 @@ static func _raise_to(c, lv: int) -> void:
 ## Clears every item but the ward.
 func clear_items() -> void:
 	for i in player.inventory.slots.size():
-		player.inventory.slots[i] = null
-	player.recalculate_stats()
-	player.inventory_changed.emit(player)
+		player.inventory.clear_slot(i)
+	player.inventory._undo.clear()
+	player.inventory.notify_changed()
 
 
 func set_dummy_toughness(resist: float, hp_mult: float) -> void:
@@ -393,6 +393,10 @@ func add_bot(team: int, d: ChampionData) -> Champion:
 	_raise_to(c, player.level if player != null else level)
 	var ai := BotAI.new()
 	ai.champ = c
+	ai.fixed_post = PLAYER_HOME.lerp(ENEMY_HOME, 0.5)
+	# More room than the tutorial duel, with both pads outside it.
+	ai.post_reach = 12.0
+	ai.lane_with_wave = true
 	ai.hold_z = BOT_HOLD_Z[side % BOT_HOLD_Z.size()]
 	ai.lane = Game.lanes[0]
 	add_child(ai)
@@ -406,8 +410,7 @@ func clear_bots() -> void:
 	for b in bots:
 		var bot: Champion = b[0]
 		if is_instance_valid(bot):
-			if is_instance_valid(bot.pet):
-				_remove_range_unit(bot.pet)
+			_remove_bot_effects(bot)
 			# Detach now so _exit_tree unregisters the bot before the
 			# bond rebuild and a deferred _spawn_pet sees no parent.
 			bot.queue_free()
@@ -417,6 +420,26 @@ func clear_bots() -> void:
 	bots.clear()
 	if synergies != null:
 		synergies.rebuild()
+
+
+## Abilities put their units, pickups and zones directly on the deck.
+## Detach them immediately so barriers and other registries clear this frame.
+func _remove_bot_effects(bot: Champion) -> void:
+	for node in get_children():
+		var owned: bool = node.get("maker") == bot or node.get("owner_champ") == bot \
+			or node.get("caster") == bot or node.get("owner_unit") == bot or node.get("dropper") == bot
+		# A Mirage decoy can copy another Voyager. Its maker takes priority.
+		if node is Decoy and node.maker == null:
+			owned = node.source == bot
+		elif node is Projectile or node is SignalHop:
+			owned = node.source == bot
+		if not owned:
+			continue
+		if node is Unit:
+			_remove_range_unit(node)
+		else:
+			node.queue_free()
+		remove_child(node)
 
 
 ## Voyagers in play (you and the bots), so the panel can skip them.

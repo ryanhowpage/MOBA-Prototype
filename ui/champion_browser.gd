@@ -82,6 +82,7 @@ var _all_chip: Button
 var backdrop: Control
 var _glow: GradientTexture2D
 var _splash: TextureRect
+var _stats_shade: TextureRect
 
 var _bar: VBoxContainer
 var _to_wall: Button
@@ -259,6 +260,10 @@ func _build_backdrop() -> void:
 	_splash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_splash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.add_child(_splash)
+	_stats_shade = _fade(Vector2.ZERO, Vector2.RIGHT, [0.0, 1.0], [0.78, 0.0])
+	_stats_shade.name = "StatsShade"
+	_stats_shade.anchor_right = 0.0
+	_splash.add_child(_stats_shade)
 	# Dark where the words are: both sides, the top bar and the strip.
 	backdrop.add_child(_fade(Vector2(0, 0), Vector2(1, 0), [0.0, 0.34, 0.64, 0.74, 1.0], [0.85, 0.0, 0.0, 0.55, 0.85]))
 	backdrop.add_child(_fade(Vector2(0, 0), Vector2(0, 1), [0.0, 0.05, 0.16, 0.66, 0.84, 1.0], [0.9, 0.7, 0.0, 0.0, 0.92, 1.0]))
@@ -635,6 +640,8 @@ func _build_identity(parent: Control) -> void:
 	_ident.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ident.add_theme_constant_override("separation", DarkRelay.SP_3)
 	parent.add_child(_ident)
+	_ident.item_rect_changed.connect(_fit_stats_shade)
+	item_rect_changed.connect(_fit_stats_shade)
 	_own_tag = HBoxContainer.new()
 	_ident.add_child(_own_tag)
 	var names := VBoxContainer.new()
@@ -790,6 +797,14 @@ func show_tab(tab: String) -> void:
 ## The kit tab on show.
 func current_tab() -> String:
 	return _tab
+
+
+## The backdrop spans the whole screen, including the Collection sidebar.
+func _fit_stats_shade() -> void:
+	var edge := _ident.get_global_rect().end.x - _splash.global_position.x
+	var width := maxf(1.0, edge + 96.0)
+	_stats_shade.offset_right = width
+	(_stats_shade.texture as GradientTexture2D).fill_from.x = edge / width
 
 
 ## Shows the splash art with the 3D model hidden (`on`), or the model on its

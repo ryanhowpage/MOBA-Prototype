@@ -219,7 +219,7 @@ static func _eclipse_step(c, a: AbilityData, point: Vector3) -> void:
 			back = Vector3(-1, 0, 0)
 		dest = t.global_position + back.normalized() * (t.radius + c.radius + 0.2)
 	dest.y = here.y
-	if not Construct.barriers.is_empty() and Construct.clip_dash(c.team, here, dest) != dest:
+	if not AbilityRunner.arrival_clear(here, dest, c.team):
 		c.start_dash(dest, maxf(a.speed, 16.0))
 		return
 	var target_ref: WeakRef = weakref(t)
@@ -236,6 +236,8 @@ static func _eclipse_step(c, a: AbilityData, point: Vector3) -> void:
 				Game.emit_fx("shielded", target, null, {"ability": a, "source": c})
 			Game.emit_fx("buffed", target, null, {"ability": a, "source": c})
 		else:
+			if not AbilityRunner.arrival_clear(c.global_position, target.global_position):
+				return
 			if not AbilityRunner.hit(c, target, AbilityRunner.scaled_damage(c, a), a):
 				return
 			add_eclipse(c, a.eclipse_gain + a.eclipse_gain_hp_ratio * c.bonus_health())

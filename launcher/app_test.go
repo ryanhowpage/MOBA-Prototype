@@ -1031,3 +1031,114 @@ func TestSelfUpdateWarningSurvivesCheck(t *testing.T) {
 		t.Fatal(v.Status)
 	}
 }
+
+func TestRefreshSaveFailure(t *testing.T) {
+	dir := t.TempDir()
+	c := newAccountClient(dir)
+	initial := session{savedAccount: savedAccount{Refresh: "0", Player: Player{ID: "one"}}, Token: "token"}
+	if err := c.save(initial); err != nil {
+		t.Fatal(err)
+	}
+	games := filepath.Dir(c.path)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := int(calls.Add(1))
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["refresh_token"] != strconv.Itoa(n-1) {
+			t.Errorf("replayed refresh on call %d", n)
+			w.WriteHeader(401)
+			return
+		}
+		// Block writes after the shared token was read, leaving its old file intact.
+		if n <= 2 {
+			if err := os.Rename(games, games+".saved"); err != nil {
+				t.Error(err)
+			}
+			if err := os.WriteFile(games, nil, 0600); err != nil {
+				t.Error(err)
+			}
+		}
+		next := initial
+		next.Refresh = strconv.Itoa(n)
+		json.NewEncoder(w).Encode(next)
+	}))
+	defer srv.Close()
+	c.base = srv.URL
+	for range 2 {
+		_, msg := c.play()
+		if msg == "" || strings.Contains(msg, dir) {
+			t.Errorf("save warning: %q", msg)
+		}
+		if err := os.Remove(games); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(games+".saved", games); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, msg := c.play(); msg != "" || newAccountClient(dir).Refresh != "3" {
+		t.Fatalf("retry: %q, refresh %q", msg, c.Refresh)
+	}
+}
+
+func TestVerifyManifestTimeout(t *testing.T) {
+	a, b := installedApp(t)
+	a.manifestTimeout = 150 * time.Millisecond
+	b.pause.Store(true)
+	defer close(b.release)
+	start := time.Now()
+	a.Verify()
+	if v := a.View(); v.Busy || !v.CanPress || v.Button != "Play Installed" || time.Since(start) > 3*time.Second {
+		t.Fatalf("after timeout: %+v", v)
+	}
+}
+
+func TestChangedTesterCode(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/channels/beta-new-code/manifest.json" {
+			http.NotFound(w, r)
+			return
+		}
+		json.NewEncoder(w).Encode(updater.Manifest{Format: 1, Channel: "beta", Version: "new", Exe: "Game.exe", Files: []updater.File{{Path: "Game.exe", Size: 1, SHA256: strings.Repeat("a", 64)}}})
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	for _, mode := range []string{"signed", "grant", "later", "manual"} {
+		t.Run(mode, func(t *testing.T) {
+			a := NewApp(t.TempDir())
+			a.manualCode = "old-code"
+			a.setBetaCode(a.manualCode)
+			a.accounts.Player = Player{ID: "one", Dev: true}
+			if mode == "grant" {
+				a.accounts.DevCode = "new-code"
+			}
+			a.accountView("")
+			a.Pick("beta")
+			if mode != "grant" && !a.View().ReplaceCode {
+				t.Fatal("replacement unavailable")
+			}
+			switch mode {
+			case "later":
+				a.accounts.DevCode = "new-code"
+				a.accountView("")
+			case "manual", "signed":
+				if mode == "manual" {
+					a.accounts.Player = Player{}
+					a.accountView("")
+				}
+				a.EnterCode("new-code")
+			}
+			if v := a.View(); v.Latest != "new" || !v.CanPress || v.ReplaceCode {
+				t.Fatalf("replacement failed: %+v", v)
+			}
+			want := "new-code"
+			if mode == "grant" || mode == "later" {
+				want = ""
+			}
+			if a.loadPrefs().BetaCode != want {
+				t.Fatal("wrong persisted tester code")
+			}
+		})
+	}
+}

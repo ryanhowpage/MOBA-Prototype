@@ -80,13 +80,15 @@ void fragment() {
 ## Kinds drawn as a strip from the Voyager out to cast_range.
 const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram", "pod_spike", "ripcord", "evac", "siren_pulse", "all_hands",
 	"laser", "beam", "channel_beam", "crackline"]
-const GROUND_KINDS := ["area", "cryovolcano", "storm", "long_jump", "delayed_shot", "drop",
+const GROUND_KINDS := ["area", "cryovolcano", "long_jump", "delayed_shot",
 	"dust_bank", "veil_ring", "lock_point", "beacon", "keystone", "paint", "dome"]
 ## Kinds that hit around the Voyager (radius, or ally_radius for team buffs).
 const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight",
 	"red_alert", "red_light", "dock_ring", "roche_limit", "shield", "redline", "inversion", "belt_grow"]
 const NO_SHAPE_KINDS := ["hot_mags", "twin_overclock", "empower", "brood_shift", "solar_sail", "radar_blackout", "phase_change", "parry",
-	"overwatch", "unfurl", "clutch", "flashover"]
+	"overwatch", "unfurl", "clutch", "flashover",
+	"fortify", "mirror_plate", "scatter", "pet_frenzy", "pet_heel", "co_orbit", "planet_spin",
+	"grand_orrery", "image_swap", "dual_stance", "replay", "global_sight_cap"]
 
 var champ = null
 var ability: AbilityData = null

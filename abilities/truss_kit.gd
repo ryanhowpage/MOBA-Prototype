@@ -230,10 +230,10 @@ static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 	Game.emit_fx("truss_keystone", caster, at, {"ability": a, "source": caster, "delay": a.delay, "r": a.field_radius})
 	var world_ref: WeakRef = weakref(Game.world)
 	var caster_ref: WeakRef = weakref(caster)
-	Game.world.get_tree().create_timer(maxf(a.delay, 0.01), false).timeout.connect(func():
+	Game.match_timer(maxf(a.delay, 0.01)).timeout.connect(func():
 		var w = world_ref.get_ref()
 		var c = caster_ref.get_ref()
-		if w == null or w != Game.world or Game.game_over or c == null:
+		if w == null or w != Game.world or Game.game_over or c == null or not c.is_inside_tree():
 			return
 		var p := TrussBuild.new()
 		p.configure(c.team, "pylon", a.build_hp, a.duration)

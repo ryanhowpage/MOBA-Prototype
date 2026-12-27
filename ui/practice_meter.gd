@@ -139,6 +139,7 @@ func _process(delta: float) -> void:
 
 func _apply_compact() -> void:
 	_compact_button.text = "Full" if compact else "Compact"
+	_compact_button.tooltip_text = "Show the rows and the graph" if compact else "Hide the rows and the graph"
 	_rows.visible = not compact
 	_spark.visible = not compact
 	reset_size()
@@ -152,7 +153,6 @@ func _button(text: String, cb: Callable) -> Button:
 		_hide_button = b
 	b.tooltip_text = {
 		"Reset": "Clear the meter",
-		"Compact": "Hide the rows and the graph",
 		"X": "Hide the meter. Key: %s" % Keybinds.labels("practice_meter"),
 	}.get(text, "")
 	b.custom_minimum_size.y = DarkRelay.H_SM

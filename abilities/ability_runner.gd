@@ -350,15 +350,13 @@ static func ally_amount(caster, t, amount: float) -> float:
 	return amount
 
 
-## Kinds whose hits land on an area or over time: spell drain heals a third
-## from them (Champion.SPELL_DRAIN_AREA_SHARE).
-const AREA_KINDS := ["area", "field", "cone", "wave", "storm", "flashover", "burnout", "beam",
-		"channel_beam", "trail_charge", "repulse", "dome", "corridor", "laser", "lens", "anchor",
-		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock", "arc_turret", "blast_wall", "tripwire", "keystone"]
+## Spell drain also counts persistent zones and these area effects that
+## Singularity Lens does not always treat as area hits.
+const DRAIN_AREA_KINDS := ["dome", "corridor", "lens", "anchor", "fortify", "dock_ring", "grand_orrery", "orbit_lock"]
 
 
 static func is_area_hit(a: AbilityData) -> bool:
-	return a.kind in AREA_KINDS or a.zone_radius > 0.0
+	return a.is_area_hit() or a.zone_radius > 0.0 or a.kind in DRAIN_AREA_KINDS
 
 
 ## Why `a` would do nothing for `caster` aimed at `point`, or "" if it can go.
@@ -493,6 +491,16 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	return true
 
 
+## Test the intended path before a dash and the remaining line to the
+## victim on arrival. Blinks and local hits only respect Blast Walls.
+static func arrival_clear(start: Vector3, end: Vector3, dash_team := -1) -> bool:
+	if Construct.barriers.is_empty():
+		return true
+	if dash_team >= 0:
+		return Construct.clip_dash(dash_team, start, end) == end
+	return Construct.clip_blink(start, end) == end
+
+
 ## The caster dashes to just short of `t`, from where it stands now.
 static func dash_to_unit(caster, t, spd: float, on_arrive := Callable(), require_clear_path := false) -> void:
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
@@ -501,9 +509,16 @@ static func dash_to_unit(caster, t, spd: float, on_arrive := Callable(), require
 	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + DASH_UNIT_GAP)
 	dest.y = caster.global_position.y
 	# Stowaway's targeted leap still hits a moving target unless a wall cuts it short.
-	if require_clear_path and not Construct.barriers.is_empty() \
-			and Construct.clip_dash(caster.team, caster.global_position, dest) != dest:
-		on_arrive = Callable()
+	if require_clear_path:
+		if not arrival_clear(caster.global_position, dest, caster.team):
+			on_arrive = Callable()
+		else:
+			var target_ref: WeakRef = weakref(t)
+			var land := on_arrive
+			on_arrive = func():
+				var target = target_ref.get_ref()
+				if target != null and arrival_clear(caster.global_position, target.global_position):
+					land.call()
 	caster.start_dash(dest, spd, on_arrive)
 
 
@@ -599,6 +614,9 @@ static func _root_around(caster, a: AbilityData) -> void:
 			continue
 		if Game.flat_dist(caster.global_position, e.global_position) > a.radius + e.radius:
 			continue
+		if e.can_parry_hit(caster):
+			e.take_damage_as(a, 0.0, caster)
+			continue
 		if not e.has_method("apply_root") or not e.apply_root(a.root_duration):
 			continue
 		e.mark_cc(caster, a.root_duration, false)
@@ -635,7 +653,7 @@ static func _blink_strike(caster, a: AbilityData) -> void:
 		if not e.is_proc_target() or not e.alive:
 			continue
 		var d := Game.flat_dist(c, e.global_position)
-		if d > a.radius + e.radius:
+		if d > a.radius + e.radius or not arrival_clear(c, e.global_position):
 			continue
 		var score := d + (0.0 if e.is_champion else 100.0)
 		if score < best_score:
@@ -797,7 +815,7 @@ static func watch_windup(u) -> Array:
 			broken[0] = true
 	tree.process_frame.connect(check)
 	# Long enough for any wind-up; the check is cheap and stops itself.
-	tree.create_timer(2.0, false).timeout.connect(func(): tree.process_frame.disconnect(check))
+	Game.match_timer(2.0).tree_exiting.connect(func(): tree.process_frame.disconnect(check))
 	return broken
 
 
@@ -838,7 +856,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var caster_ref: WeakRef = weakref(caster)
 				var world_ref: WeakRef = weakref(Game.world)
 				var broken := watch_windup(caster)
-				caster.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
+				Game.match_timer(a.projectile_windup).timeout.connect(func():
 					var c = caster_ref.get_ref()
 					var w = world_ref.get_ref()
 					if c != null and c.alive and w != null and Game.world == w \
@@ -1155,7 +1173,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					# Wind-up, then the dash (if both are still standing).
 					var caster_ref: WeakRef = weakref(caster)
 					var target_ref: WeakRef = weakref(t)
-					caster.get_tree().create_timer(a.delay, false).timeout.connect(func():
+					Game.match_timer(a.delay).timeout.connect(func():
 						var c = caster_ref.get_ref()
 						var victim = target_ref.get_ref()
 						if c != null and c.alive and victim != null and victim.alive and not c.is_stunned() and not c.is_grounded():
@@ -1397,7 +1415,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, target_ref.get_ref(), a), a.deals_damage())
 		"slip":
 			var dest := origin + dir * a.cast_range
-			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), func(): AbilityRunner._slip_land(caster, origin, a))
+			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), _slip_land.bind(caster, origin, a))
 		"image_swap":
 			Afterimage.swap(caster)
 		"target_shot":
@@ -1438,7 +1456,9 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				for enemy in Game.enemies_of(caster.team):
 					if not enemy.is_proc_target():
 						continue
-					var distance := Game.flat_dist(dest, enemy.global_position)
+					if not arrival_clear(caster.global_position, enemy.global_position):
+						continue
+					var distance := Game.flat_dist(caster.global_position, enemy.global_position)
 					if distance <= nearest_dist:
 						nearest_dist = distance
 						nearest = enemy
@@ -1455,7 +1475,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var burst := AreaEffect.new()
 				burst.setup(caster, scaled_damage(caster, a), a.radius, a.delay, a)
 				Game.world.add_child(burst)
-				burst.global_position = Vector3(dest.x, 0.0, dest.z)
+				burst.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 			if a.backward:
 				caster.face_point(origin + dir)
 		"delayed_shot":
@@ -1653,6 +1673,8 @@ static func reform_onto(caster, t, a: AbilityData) -> void:
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
+	if not arrival_clear(caster.global_position, t.global_position):
+		return
 	if a.refund_on_kill > 0.0 and caster.has_method("watch_refund"):
 		caster.watch_refund(t, a, 3.0)
 	hit(caster, t, scaled_damage(caster, a), a)
@@ -1683,9 +1705,12 @@ static func start_flock_strike(caster, t, a: AbilityData) -> void:
 		through = Vector3(1, 0, 0)
 	var dest: Vector3 = t.global_position + through.normalized() * (t.radius + caster.radius + 1.2)
 	var target_ref: WeakRef = weakref(t)
+	var clear := arrival_clear(caster.global_position, dest, caster.team)
 	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), maxf(a.speed, 18.0), func():
 		var target = target_ref.get_ref()
 		if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(target) or not target.alive:
+			return
+		if not clear or not arrival_clear(caster.global_position, target.global_position):
 			return
 		hit(caster, target, scaled_damage(caster, a), a)
 		var flock := Construct.new()
@@ -2022,6 +2047,9 @@ static func anchor(caster, a: AbilityData) -> void:
 				continue
 			if Game.flat_dist(c.global_position, e.global_position) > a.radius + e.radius:
 				continue
+			if e.can_parry_hit(c):
+				e.take_damage_as(a, 0.0, c)
+				continue
 			if e.has_method("apply_root") and e.apply_root(a.duration):
 				e.mark_cc(c, a.duration, false)
 				Game.emit_fx("rooted", e, null, {"ability": a, "source": c, "dur": a.duration})
@@ -2036,7 +2064,7 @@ static func anchor(caster, a: AbilityData) -> void:
 	if a.delay <= 0.0:
 		go.call()
 	else:
-		caster.get_tree().create_timer(a.delay, false).timeout.connect(go)
+		Game.match_timer(a.delay).timeout.connect(go)
 
 
 # ------------------------------------------------------------ Oort, Gyre and Cinder
@@ -2125,6 +2153,8 @@ static func swap_places(caster, t, a: AbilityData) -> void:
 	caster.move_target = null
 	if t.has_method("cancel_dash"):
 		t.cancel_dash()
+	if t.has_method("cancel_recall"):
+		t.cancel_recall()
 	t.teleport_to(Vector3(here.x, there.y, here.z))
 	if "_last_pos" in t:
 		t._last_pos = t.global_position
@@ -2321,12 +2351,14 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	dest = Game.push_out_of_rocks(Game.clamp_near(t.global_position, dest), caster.radius, caster.global_position)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
+	caster.cancel_recall()
 	caster.dashing = false
 	ReactorPage.move_self(caster, Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
-	hit(caster, t, base * (1.0 + a.slip_bonus * float(slips)), a)
+	if arrival_clear(caster.global_position, t.global_position):
+		hit(caster, t, base * (1.0 + a.slip_bonus * float(slips)), a)
 
 
 static func _fire_projectiles(caster, a: AbilityData, origin: Vector3, dir: Vector3) -> void:

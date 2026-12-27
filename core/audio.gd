@@ -275,6 +275,8 @@ var _team_systems = null
 var _was_in_match := false
 var _settings_panel = null
 var _music_found := false
+# Match cues use a separate clock because Audio also runs menus and music.
+var _match_clock := Node.new()
 var _music_tweens: Array = []
 ## The champion select screen while it's open (weak, so it can be freed).
 var _select_ref: WeakRef = null
@@ -284,6 +286,8 @@ var _lobby_ref: WeakRef = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_match_clock.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_match_clock)
 	# No speakers on a dedicated server.
 	enabled = not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless"
 	silent_run = is_silent_run(OS.get_cmdline_args())
@@ -306,6 +310,33 @@ func _ready() -> void:
 	if enabled:
 		_settings_panel = load("res://ui/audio_settings.gd").new()
 		add_child(_settings_panel)
+
+
+func pause_match_cues(frozen: bool) -> void:
+	_match_clock.process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_PAUSABLE
+
+
+## The world is leaving. Discard even sounds waiting for their first physics
+## tick. Non-positional players (menu, music and announcer) stay with Audio.
+func discard_match_cues() -> void:
+	for player in get_children():
+		if player is AudioStreamPlayer3D:
+			player.stop()
+			player.queue_free()
+	_recall_channels.clear()
+	# All pending delays and fades are bound to this clock. Keep it stopped
+	# until deletion so no callback can run during the scene change.
+	_match_clock.process_mode = Node.PROCESS_MODE_DISABLED
+	_match_clock.queue_free()
+	_match_clock = Node.new()
+	_match_clock.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_match_clock)
+
+
+func _match_delay(seconds: float) -> Signal:
+	var delay := _match_clock.create_tween()
+	delay.tween_interval(seconds)
+	return delay.finished
 
 
 func _process(_delta: float) -> void:
@@ -753,11 +784,11 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"tower_splash":
 			if _heard(info.get("source")):
 				play_at("tower_splash", pos)
-		"hit":
+		"hit", "hit_champion":
 			if not _heard(unit):
 				return
 			var src = info.get("source")
-			if unit.is_champion:
+			if sounds_like_voyager(unit):
 				play_at("hit_champion", pos)
 				if info.get("shield_broke", false):
 					play_at("shield_break", pos)
@@ -766,7 +797,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			elif unit is Monster and monster_sound(unit, "hit") != "":
 				play_monster(unit, "hit", pos)
 			elif not unit.is_ward:
-				var lane_noise: bool = src != null and is_instance_valid(src) and not src.is_champion
+				var lane_noise: bool = src != null and is_instance_valid(src) and not sounds_like_voyager(src)
 				play_at("hit", pos, -6.0 if lane_noise else 0.0)
 		"stunned":
 			var sa = info.get("ability")
@@ -1344,7 +1375,7 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 		# live target to check then; without one it would sound at a stale spot.
 		if target == null:
 			return
-		await get_tree().create_timer(dur, false).timeout
+		await _match_delay(dur)
 		if not is_instance_valid(target) or not target.alive or not target.targetable or (target.has_method("in_stasis") and target.in_stasis()):
 			return
 		pos = target.global_position
@@ -1370,6 +1401,20 @@ func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
 	var event_pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	match ev.get("e"):
+		"drones_spawn":
+			_on_drones_spawned(0)
+			return
+		"salvage_pickup":
+			_on_drones_taken(ev.team, 0)
+			return
+		"pool_unlock":
+			if ev.team == Game.viewer_team():
+				_on_pool_unlocked(ev.team)
+			return
+		"relay_gate_spawn", "relay_gate_taken":
+			_on_fx(ev.e, null, event_pos, ev)
+			return
 	if ev.get("e") in FxDirector.PERSONAL_SOUNDS:
 		_on_fx(ev.e, ev.get("unit"), event_pos, {})
 		return
@@ -1606,12 +1651,13 @@ func stop_charge(unit) -> void:
 ## Salvage claim or a teleport succeeded, and the sound is as long as a recall.
 func _end_channel_after(p: AudioStreamPlayer3D, secs: float) -> void:
 	var sound: WeakRef = weakref(p)
-	get_tree().create_timer(secs, false).timeout.connect(func() -> void:
+	_match_delay(secs).connect(func() -> void:
 		var player := sound.get_ref() as AudioStreamPlayer3D
 		if player == null:
 			return
 		_recall_channels = _recall_channels.filter(func(c: Array) -> bool: return c[0] != player)
-		var tw := player.create_tween()
+		var tw := _match_clock.create_tween()
+		player.tree_exiting.connect(tw.kill, CONNECT_ONE_SHOT)
 		tw.tween_property(player, "volume_db", -60.0, 0.15)
 		tw.tween_callback(player.queue_free))
 
@@ -1634,6 +1680,9 @@ func _on_unit_died(u, killer) -> void:
 	if not enabled or u == null or not is_instance_valid(u):
 		return
 	var pos: Vector3 = u.global_position
+	# Copies vanish without a kill. Lag emits its impact separately on a hit.
+	if u is Afterimage or u is Decoy:
+		return
 	var mine := _is_me(killer)
 	if u.is_champion:
 		var own := champion_sound(u, "death")
@@ -1713,7 +1762,8 @@ func _on_drones_spawned(_count) -> void:
 
 
 func _on_drones_taken(team, _packs) -> void:
-	play_ui("salvage_pickup" if Game.player == null or team == Game.player.team else "objective_alert")
+	var viewer := Game.viewer_team()
+	play_ui("salvage_pickup" if viewer < 0 or team == viewer else "objective_alert")
 	_announce_for_team(team, "salvage_taken", "salvage_lost")
 
 
@@ -1724,7 +1774,8 @@ func _on_pool_unlocked(team) -> void:
 
 
 func _announce_for_team(team: int, ours: String, theirs: String) -> void:
-	if Game.player == null or team == Game.player.team:
+	var viewer := Game.viewer_team()
+	if viewer < 0 or team == viewer:
 		play_announcer(ours)
 	else:
 		play_announcer(theirs)
@@ -1866,12 +1917,15 @@ func _online_draft_track() -> String:
 ## Folder name for a champion's voice lines: the champion file's name
 ## (data/beepis.tres -> "beepis").
 func voice_id(champ) -> String:
-	if champ == null or not is_instance_valid(champ) or not ("data" in champ) or champ.data == null:
+	if not is_instance_valid(champ):
 		return ""
-	var path: String = champ.data.resource_path
+	var data = champ._data if champ is Afterimage else champ.get("data")
+	if data == null:
+		return ""
+	var path: String = data.resource_path
 	if path != "":
 		return path.get_file().get_basename()
-	return String(champ.data.display_name).to_lower()
+	return String(data.display_name).to_lower()
 
 
 ## Plays res://audio/voice/<champion>/<line>.<ogg|wav|mp3> from the champion,
@@ -1927,10 +1981,15 @@ func play_announcer(line: String) -> void:
 const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left"]
 
 
+## Copies keep the Voyager's sounds without counting as Voyagers in combat.
+func sounds_like_voyager(unit) -> bool:
+	return unit is Decoy or unit is Afterimage or unit.get("is_champion") == true
+
+
 ## `unit`'s basic attack sound from its attack look (attacks/<id>), or "".
 func voyager_attack_sound(unit) -> String:
 	var id := voice_id(unit)
-	if id == "" or not unit.get("is_champion"):
+	if id == "" or not sounds_like_voyager(unit):
 		return ""
 	for v in ATTACK_VARIANTS:
 		if champion_sound(unit, v) != "":
@@ -2009,7 +2068,7 @@ func play_death_moment(u, pos: Vector3) -> bool:
 		p.pitch_scale *= pitch
 	# Skipped if the match was left or reloaded before the body vanished.
 	var world_id := Game.world.get_instance_id() if is_instance_valid(Game.world) else 0
-	get_tree().create_timer(VoyagerMoments.BODY_GONE, false).timeout.connect(func() -> void:
+	_match_delay(VoyagerMoments.BODY_GONE).connect(func() -> void:
 		if not is_instance_valid(Game.world) or Game.world.get_instance_id() != world_id:
 			return
 		var p2 := play_at(gone, pos, 0.0, "death_vanish")

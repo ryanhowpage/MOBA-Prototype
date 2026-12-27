@@ -53,6 +53,19 @@ func _ready() -> void:
 	if not replay.is_paused():
 		print("FAIL playback did not pause at the end")
 		failures += 1
+	replay.seek(10.0)
+	replay._process(5.0)
+	if replay.is_paused() or Engine.time_scale == 0.0:
+		print("FAIL jumping back from the end should resume playback")
+		failures += 1
+	replay.set_paused(true)
+	replay.seek(0.0)
+	if not replay.is_paused():
+		print("FAIL seeking should preserve a viewer pause")
+		failures += 1
+	replay.set_paused(false)
+	replay.seek(15.0)
+	replay._process(5.0)
 	replay.set_paused(not replay.is_paused())
 	if replay.is_paused() or replay.time() != replay.start_time():
 		print("FAIL one press should restart the replay")

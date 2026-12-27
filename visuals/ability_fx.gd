@@ -1527,6 +1527,15 @@ static func _summit_kit(rec: Dictionary) -> FxKit:
 	return kit if kit is SummitKit else FxKit.of("summit")
 
 
+## The Summit-only methods are outside ToneKit's normal dispatch. Only
+## recolor the base kit. A custom kit supplies its own colors.
+static func _draw_summit(rec: Dictionary, piece: StringName, args: Array) -> void:
+	var kit := _summit_kit(rec)
+	var wrapped := FxKit.for_rec(rec)
+	var skin: SkinKit = wrapped.skin if wrapped is ToneKit and kit == FxKit.of("summit") else null
+	SkinKit.draw_with(skin, Callable(kit, piece), args)
+
+
 ## The rope's red, or a skin's own second color.
 static func _summit_rope(rec: Dictionary) -> Color:
 	return rec.accent if rec.has("skin") and _summit_kit(rec) != FxKit.of("summit") else SUMMIT_ROPE
@@ -1603,7 +1612,7 @@ static func summit_rockfall_land(area) -> void:
 	var root := spawn_root(area.global_position, 2.2)
 	if root == null:
 		return
-	_summit_kit(rec).rockfall(root, r, core)
+	_draw_summit(rec, &"rockfall", [root, r, core])
 	var gm := ground_flash(root, rec, r, SLOW_EDGE)
 	_summit_rim(gm, area.team, SLOW_EDGE, 2)
 	flash(root, Vector3(0, 0.4, 0), rec.accent, core * 2.2, 0.22)
@@ -1636,7 +1645,7 @@ static func _summit_boulders(rec: Dictionary, pos: Vector3, core: float, secs: f
 	var root := spawn_root(pos, secs + 0.4)
 	if root == null:
 		return
-	_summit_kit(rec).falling(root, core, secs)
+	_draw_summit(rec, &"falling", [root, core, secs])
 
 
 ## The wind-up glint follows the axe head. Only the strike event draws the crack.
@@ -1702,7 +1711,7 @@ static func _summit_crack(root: Node3D, rec: Dictionary, length: float, width: f
 				var tip := p + Vector3(side * width * rng.randf_range(0.35, 0.5), 0.0, rng.randf_range(0.2, 0.6))
 				_crack_seg(root, p, tip, rec.color, 0.06, 0.025 * float(i) + 0.04)
 		prev = p
-	_summit_kit(rec).ridge(root, length, width)
+	_draw_summit(rec, &"ridge", [root, length, width])
 	flash(root, Vector3(0, 0.3, -0.5), rec.accent, 1.4 * sc, 0.2)
 	var shards := {"tex": "shard", "col": SUMMIT_SNOW, "pos": Vector3(0, 0.15, -length * 0.5), "amount": 26,
 		"life": 0.7, "speed": 4.0, "dir": Vector3.UP, "spread": 25.0, "size": 0.16, "gravity": Vector3(0, -9, 0),
@@ -1743,7 +1752,7 @@ static func summit_bound_takeoff(u, dest: Vector3, rec: Dictionary, air := 0.4) 
 	var viewer := Game.viewer_team()
 	var root := spawn_root(feet, 1.2) if viewer < 0 or Game.can_see(viewer, u) else null
 	if root != null:
-		_summit_kit(rec).kick_off(root, sc)
+		_draw_summit(rec, &"kick_off", [root, sc])
 	var r := _ability_radius(u, "E", 1.8)
 	if r <= 0.0:
 		r = 1.8
@@ -1771,7 +1780,7 @@ static func summit_bound_land(area) -> void:
 	var root := spawn_root(area.global_position, 1.6)
 	if root == null:
 		return
-	_summit_kit(rec).snow_crest(root, r)
+	_draw_summit(rec, &"snow_crest", [root, r])
 	var gm := ground_flash(root, rec, r, STUN_EDGE)
 	_summit_rim(gm, area.team, STUN_EDGE, 1)
 	for side in [-1.0, 1.0]:
@@ -1800,7 +1809,7 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	var root := spawn_root(feet, secs + 0.8)
 	if root == null:
 		return
-	_summit_kit(rec).ride_up(root, sc, secs)
+	_draw_summit(rec, &"ride_up", [root, sc, secs])
 	# The beacon off her pack on its tripod, its lamp pulsing until Summit lands.
 	var beacon := Node3D.new()
 	beacon.name = "SummitBeacon"
@@ -1860,7 +1869,7 @@ static func summit_peak_land(area) -> void:
 	var root := spawn_root(area.global_position, 2.2)
 	if root == null:
 		return
-	_summit_kit(rec).summits(root, r)
+	_draw_summit(rec, &"summits", [root, r])
 	var gm := ground_flash(root, rec, r, STUN_EDGE)
 	_summit_rim(gm, area.team, STUN_EDGE, 1)
 	flash(root, Vector3(0, 0.6, 0), rec.color, r * 1.4, 0.25)
@@ -1886,7 +1895,7 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 	if root == null:
 		return
 	root.name = "SummitSecondWind"
-	_summit_kit(rec).second_wind(root, sc)
+	_draw_summit(rec, &"second_wind", [root, sc])
 	# Shield shell. Regen and speed keep their own timers.
 	var guard := OrbitFx.wear(u, "SummitShield", shield_secs, true)
 	var shell := MeshInstance3D.new()
@@ -1939,7 +1948,7 @@ static func summit_snow_crust(u, rec: Dictionary, secs := 1.5) -> void:
 	var root := attach_root(u, secs + 0.5)
 	if root == null:
 		return
-	_summit_kit(rec).packed(root, sc, secs)
+	_draw_summit(rec, &"packed", [root, sc, secs])
 	var flakes := {"tex": "flake", "col": SUMMIT_SNOW, "pos": Vector3(0, 0.2, 0), "amount": 6, "life": 0.8,
 		"speed": 0.3, "spread": 180.0, "size": 0.12 * sc, "ring": [0.3 * sc, 0.55 * sc], "gravity": Vector3(0, -0.3, 0)}
 	particles(root, flakes)
@@ -2715,6 +2724,8 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var kind: String = s.get("tex", "dot")
 	s = s.duplicate()
+	if s.has("col"):
+		s["col"] = SkinKit.toned(s["col"])
 	if kind != "ring" or not s.get("reach_ring", false):
 		s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
 	if s.has("grow"):
@@ -3094,6 +3105,7 @@ static func _ok(u) -> bool:
 ## A dash's ground signature: small stamps of its recipe's ground pattern
 ## left every STEP meters while the target dashes, each fading out.
 class DashWake extends Node3D:
+	var _dash := DashWatch.new()
 	const STEP := 0.8
 	const RADIUS := 0.55
 	var target: Node3D
@@ -3104,7 +3116,7 @@ class DashWake extends Node3D:
 	func _process(delta: float) -> void:
 		_t += delta
 		var on: bool = target != null and is_instance_valid(target) and target.is_inside_tree() and _t < 1.5 \
-			and (_t < 0.1 or target.get("dashing") == true)
+			and not _dash.over(target, _t)
 		if not on:
 			queue_free()
 			return
@@ -3472,7 +3484,10 @@ class EventHorizon extends Node3D:
 			_clear()
 			queue_free()
 			return
-		for e in _inside:
+		for e in _inside.keys():
+			if not is_instance_valid(e):
+				_inside.erase(e)
+				continue
 			_inside[e] += delta
 		_scan -= delta
 		if _scan > 0.0:
@@ -3499,7 +3514,7 @@ class EventHorizon extends Node3D:
 				if is_instance_valid(_marks[e]):
 					_marks[e].queue_free()
 				_marks.erase(e)
-		for e in _inside:
+		for e in _inside.keys():
 			var tier := AbilityFx.event_horizon_tier(slow_on(e))
 			top = maxi(top, tier)
 			if not _marks.has(e):
@@ -3523,9 +3538,9 @@ class EventHorizon extends Node3D:
 		motes.amount = 6 + 6 * level
 
 	func _clear() -> void:
-		for e in _marks:
-			if is_instance_valid(_marks[e]):
-				_marks[e].queue_free()
+		for mark in _marks.values():
+			if is_instance_valid(mark):
+				mark.queue_free()
 		_marks.clear()
 
 	func _exit_tree() -> void:

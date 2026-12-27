@@ -344,9 +344,19 @@ func gait_hip(leg_len := -1.0) -> float:
 	return length - depth * arc
 
 
-## Amount of the standing idle flourish to show.
+## Many poses sample this several times per update. Limit the transition
+## once per model clock tick, leaving the planted gait's stride untouched.
+var _idle_at := 0.0
+var _idle_mix := 1.0
+
+
 func idle_weight() -> float:
-	return maxf(0.0, 1.0 - _stun_blend - stride_scale)
+	if time != _idle_at:
+		var dt := time - _idle_at
+		_idle_at = time
+		var target := maxf(0.0, 1.0 - _stun_blend - stride_scale)
+		_idle_mix = move_toward(_idle_mix, target, 10.0 * dt) if dt > 0.0 else target
+	return _idle_mix
 
 
 ## Called by the champion every frame with its current state.
@@ -1403,6 +1413,6 @@ static func _glow_materials(n: Node) -> Array:
 
 ## Sets every glowing material to `k` times its energy when death began.
 func _fade_glow(k: float) -> void:
-	for m in _death_glow:
+	for m in _death_glow.keys():
 		if is_instance_valid(m):
 			m.emission_energy_multiplier = _death_glow[m] * k

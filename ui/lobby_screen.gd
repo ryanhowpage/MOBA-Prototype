@@ -1473,7 +1473,11 @@ func _draw_teams(drafting: bool) -> void:
 			if drafting and t < st.get("teams", []).size():
 				var ds: Dictionary = st.teams[t][s]
 				picked = _by_path.get(ds.pick if ds.pick != "" else ds.hover)
-				if ds.pick != "":
+				if active.has("%d:%d" % [t, s]):
+					line = "Banning" if active["%d:%d" % [t, s]] >= 0 else "Picking"
+					if ds.hover != "":
+						line += " · " + _name_of(ds.hover)
+				elif ds.pick != "":
 					line = "Locked " + _name_of(ds.pick)
 				elif ds.hover != "":
 					line = "Hovering " + _name_of(ds.hover)
@@ -1482,12 +1486,10 @@ func _draw_teams(drafting: bool) -> void:
 				var sp: Array = ds.get("spells", [])
 				if not sp.is_empty():
 					spells = " / ".join(sp.map(func(id): return Spells.by_id(id).short_name if Spells.by_id(id) != null else id))
-				if active.has("%d:%d" % [t, s]):
-					line += "  ·  banning" if active["%d:%d" % [t, s]] >= 0 else "  ·  picking"
 			elif seat.peer != 0:
 				line = "Ready" if seat.ready else "Not Ready"
 			elif not drafting:
-				line = "Click to take this seat" if _phase() == DedicatedServer.PHASE_LOBBY and not you else ""
+				line = "Click to take this seat" if _phase() == DedicatedServer.PHASE_LOBBY and not you and not _from_queue() else ""
 			var parts := VoyagerSelectLayout.seat(you)
 			parts.portrait.voyager = picked
 			parts.name.text = who
@@ -1701,7 +1703,7 @@ func _draw_cards() -> void:
 		elif _banned(path):
 			tag = "Banned"
 		elif taken.has(path):
-			tag += " · Taken"
+			tag = "Taken"
 		elif need_key:
 			tag = "Locked"
 			card.tooltip_text = "Open it with a Voyager Key. You can still ban it."

@@ -123,6 +123,8 @@ static func swap(owner) -> bool:
 func take_damage(_amount: float, source, _kind: int = DMG_KINETIC) -> float:
 	if not alive or puppet:
 		return 0.0
+	# Sound only: Lag absorbs the hit without taking damage.
+	Game.emit_fx("hit_champion", self)
 	pop(source)
 	return 0.0
 
