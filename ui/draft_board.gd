@@ -556,6 +556,7 @@ func _apply_filter() -> void:
 
 func _on_tile_input(e: InputEvent, id: String) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		_search.release_focus()
 		if e.double_click:
 			voyager_activated.emit(id)
 		else:

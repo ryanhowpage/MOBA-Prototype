@@ -67,6 +67,7 @@ func _run() -> void:
 	_titles()
 	_bad_saves()
 	_hud_key()
+	_draft_focus()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -270,6 +271,18 @@ func _hud_key() -> void:
 	for event in old:
 		InputMap.action_add_event(action, event)
 	hud.free()
+
+
+func _draft_focus() -> void:
+	var board := DraftBoard.new(DraftToolStore.new("user://menu_focus_test.json"))
+	add_child(board)
+	board._search.grab_focus()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	board._on_tile_input(click, "vesper")
+	_check(not board._search.has_focus(), "Clicking a draft tile releases search for Enter")
+	board.queue_free()
 
 
 func _loading() -> void:
