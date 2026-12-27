@@ -137,6 +137,11 @@ func _set_up(p: Champion, key: String, enemy: Champion) -> void:
 		for x in [2.6, 4.0]:
 			p._debris_ready_at = 0.0
 			p.drop_debris(Vector3(x, 0, 1.0 - x * 0.4))
+	elif effect == "gravity_assist" and key in ["E", "R"]:
+		# Room to flip back 4 m, and to be kicked 6 m.
+		p.global_position.x = 0.8 if key == "E" else -4.2
+		enemy.global_position.x = 3.4 if key == "E" else -1.8
+		p.get_tree().call_group("ability_fx", "queue_free")
 
 
 ## Passives that go off with their own event rather than through _fire_passive.
@@ -155,6 +160,11 @@ func _own_passive(p: Champion, enemy: Champion) -> void:
 				p.sapper.attack(p, enemy)
 				p.sapper.attack_count = 9
 				p.sapper.attack(p, enemy))
+		"gravity_assist":
+			# The pass, then the kick that spends it.
+			p.flyby.prime_assist(p, enemy)
+			get_tree().create_timer(0.75).timeout.connect(func() -> void:
+				p.flyby.attack(p, enemy))
 
 
 func _film(id: String) -> void:
@@ -239,7 +249,7 @@ func _film(id: String) -> void:
 			# An aura passive helps an ally, the rest go off on an enemy.
 			if stance == "night":
 				p.swap_stance()
-			elif id != "epoch":
+			elif not id in ["epoch", "flyby"]:
 				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 			_own_passive(p, enemy)
 			if p.data.passive.effect == "spellblade":

@@ -206,13 +206,14 @@ const RECIPES := {
 	"launchpad:E": ["E08D10", "FFE080", "jets", "scorch", "kit", ""],
 	"launchpad:R": ["FFB02E", "FFFFFF", "jets", "clock", "kit", ""],
 	"passive:launchpad": ["C88418", "FFD04D", "jets", "safety_line", "kit", ""],
-	# Flyby (Voyager Test): indigo and pale violet orbits ("orbits"): slingshot
-	# rings, a loop and a kick with a comet trail (visuals/flyby_fx.gd).
-	"flyby:Q": ["9E86FF", "E0DEFF", "orbits", "", "wings", ""],
-	"flyby:W": ["B6A4FF", "FFFFFF", "orbits", "spiral", "ring", ""],
-	"flyby:E": ["7D64E0", "CFCBFF", "orbits", "", "implode", ""],
-	"flyby:R": ["4B3A8F", "C8C4FF", "orbits", "vortex", "crown", ""],
-	"passive:flyby": ["8D74F0", "B6A4FF", "orbits", "", "spiral", ""],
+	# Flyby (Voyager Test): violet plasma and white light ("orbits"): bent
+	# light, burn stages, an orbit and the comet she kicks out of it
+	# (visuals/flyby_fx.gd and visuals/fx_kits/flyby.gd).
+	"flyby:Q": ["9E86FF", "E0DEFF", "orbits", "bent_light", "kit", ""],
+	"flyby:W": ["B6A4FF", "FFFFFF", "orbits", "burn_stages", "kit", ""],
+	"flyby:E": ["7D64E0", "CFCBFF", "orbits", "retro_fan", "kit", ""],
+	"flyby:R": ["4B3A8F", "C8C4FF", "orbits", "escape_orbit", "kit", ""],
+	"passive:flyby": ["8D74F0", "B6A4FF", "orbits", "", "kit", ""],
 	# Wingman (Voyager Test): racing amber tracers, pale foil and formation
 	# lines ("tracers").
 	"wingman:Q": ["FFAD3D", "FFF2D8", "tracers", "marker", "kit", "burst_line"],
