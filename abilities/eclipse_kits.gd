@@ -361,7 +361,8 @@ static func on_hit(src, target, a: AbilityData, _dealt: float) -> void:
 static func gain_shard(k) -> void:
 	var cap := int(round(k.passive_value("count")))
 	k.passive_stacks = mini(k.passive_stacks + 1, maxi(cap, 1))
-	k.shards_until = Game.match_time + k.passive_value("stack_duration")
+	k.passive_stack_left = k.passive_value("stack_duration")
+	k.shards_until = Game.match_time + k.passive_stack_left
 	Game.emit_fx("passive", k, null, {"effect": "cascade"})
 
 
