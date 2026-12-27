@@ -85,11 +85,17 @@ func _build() -> void:
 	_foil_b = pivot(Vector3(0, 0.1, -0.14), hips)
 
 
+# Online the construct owns the visual lifetime, including early removal.
+var orbit_lock_visual: Construct
+
+
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	var c = get_parent()
 	var flaring: bool = c != null and c.get("flare_time") != null and c.flare_time > 0.0
 	var locked: bool = c != null and c.get("lock_time") != null and c.lock_time > 0.0
+	if is_instance_valid(orbit_lock_visual):
+		locked = not orbit_lock_visual.is_queued_for_deletion() and orbit_lock_visual._target_ok()
 	var heat := windup_blend * 3.0 + cast_pulse * 4.0 + (2.5 if flaring else 0.0) + (1.5 if locked else 0.0)
 	_hot.emission_energy_multiplier = 2.0 + heat + sin(time * 5.0) * 0.3
 	# The gauntlets flare on each bounce of her idle flourish.

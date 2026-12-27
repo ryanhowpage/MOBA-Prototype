@@ -20,6 +20,7 @@ func run() -> void:
 	VoyagerSkins.show_unfinished()
 	attacks()
 	plate()
+	tether()
 	print("RESULT failures ", failures)
 	get_tree().quit(int(failures > 0))
 
@@ -75,3 +76,23 @@ func plate() -> void:
 		c.model.update_state(0.2, 0, 0, false, false)
 		check(c.model.get("_plate_glow") == 0.0, "D133 glow ends with plate")
 	c.free()
+
+
+func tether() -> void:
+	var world := Client.new()
+	add_child(world)
+	var c := spawn("perihelion")
+	var target := spawn("cinder")
+	c.puppet = true
+	world._units = {1:c, 2:target}
+	world._on_effects([{"k":"cons", "kind":"lock", "team":c.team, "src":1, "dst":2,
+		"x1":0, "z1":0, "x2":3, "z2":0, "x":0, "z":0, "r":3, "delay":0, "dur":3}])
+	var halo: Node3D = c.model.get("_halo")
+	c._update_model(0.02)
+	check(is_equal_approx(halo.scale.x, 1.25), "D134 client tether lights Orbit Lock")
+	world.get_child(0).free()
+	c._update_model(0.02)
+	check(is_equal_approx(halo.scale.x, 1.0), "D134 tether end clears halo")
+	world.free()
+	c.free()
+	target.free()

@@ -1769,6 +1769,10 @@ func _on_effects(effects: Array) -> void:
 				c.fx_style = fx.get("st", "")
 				c.caster = _units.get(fx.get("src", 0))
 				c.target = _units.get(fx.get("dst", 0))
+				if c.kind == "lock" and is_instance_valid(c.caster) and c.caster is Champion:
+					var wearer = c.caster.model
+					if wearer != null and "orbit_lock_visual" in wearer:
+						wearer.orbit_lock_visual = c
 				if fx.get("sr", 0.0) > 0.0:
 					c.ability = AbilityData.new()
 					c.ability.radius = fx.sr
