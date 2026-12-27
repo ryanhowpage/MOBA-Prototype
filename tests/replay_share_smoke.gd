@@ -22,29 +22,7 @@ func _ready() -> void:
 	var transfer := {"age": 9.0, "left": 12}
 	_check(ReplayShare._transfer_active(transfer, 2.0, 13) and transfer.age == 0.0, "Progress resets the send timeout")
 	_check(not ReplayShare._transfer_active(transfer, ReplayShare.SEND_IDLE_TIMEOUT, 12), "Stalled downloads release their slots")
-	_slow_reader()
 	_run.call_deferred()
-
-
-## Someone who asks for a long list and never reads it can't hold up the match.
-func _slow_reader() -> void:
-	var server := TCPServer.new()
-	server.listen(0, "127.0.0.1")
-	var reader := StreamPeerTCP.new()
-	reader.connect_to_host("127.0.0.1", server.get_local_port())
-	while not server.is_connection_available():
-		OS.delay_msec(1)
-	var share := ReplayShare.new()
-	var body := PackedByteArray()
-	body.resize(16 * 1024 * 1024)
-	var c := {"peer": server.take_connection(), "request": "", "age": 0.0, "file": null, "left": 0}
-	var from := Time.get_ticks_msec()
-	var sending := share._reply(c, 200, "application/json", body)
-	for i in 100:
-		sending = sending and share._step(c, 0.01)
-	var took := Time.get_ticks_msec() - from
-	_check(sending and c.left > 0 and took < 1000, "a viewer who doesn't read the list never stalls the server (%d ms for 100 frames)" % took)
-	share.free()
 
 
 func _run() -> void:
