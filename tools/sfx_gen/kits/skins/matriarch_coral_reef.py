@@ -122,11 +122,11 @@ def death(r):
     return short(room(r, mix(song, at(bubbles(r, 0.9, 16, 520), 0.4) * 0.5), "hangar", 0.26), 1.5)
 
 
-KNEES, DOWN = 0.55, 1.0
+KNEES, DOWN = 0.50, 1.10
 
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # She kneels, then lies down; the shells settle and the tide goes out over her.
+    # She kneels, then lies down; the shells settle, the tide goes out over her, and something small starts to grow.
     down = mix(thud(0.6, 98, 34, 0.18) * 1.2, splash(r, 0.7, 2.0) * 0.9, strike(r, "stone", 140, 0.4, 0.8, 1.4) * 0.6, rattle(r, 0.4, 50, 1200))
-    return short(room(r, mix(at(foot(r, 1.0), KNEES) * 0.5, at(foot(r, 1.05), KNEES + 0.05) * 0.35, at(down, DOWN) * 1.4, at(undertow(r, 0.9, [(0, 0.3), (0.3, 1), (0.9, 0)]), DOWN - 0.05) * 0.6), "deck"), 1.8)
+    return short(room(r, mix(at(foot(r, 1.0), KNEES) * 0.4, at(foot(r, 1.05), KNEES + 0.05) * 0.28, at(down, DOWN) * 1.7, at(bubbles(r, 0.35, 16, 900), 1.35) * 0.4, at(undertow(r, 0.9, [(0, 0.3), (0.3, 1), (0.9, 0)]), DOWN - 0.05) * 0.6), "deck"), 1.8)

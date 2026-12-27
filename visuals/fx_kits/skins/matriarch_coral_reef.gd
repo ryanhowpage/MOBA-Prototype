@@ -247,13 +247,15 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## Her color goes out from the ears inward; she kneels, then lies down. Bubbles
-## leave her, and where she lay a small reef starts with one orange coral.
+## Her color goes out; she kneels at 0.54 s and lies over by 1.14 s. Bubbles
+## leave her, an orange coral buds on her shoulder from 1.1 s, and where she lay a small reef starts with one orange coral.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	bubbles(root, 22, 0.9 * sc, 2.4 * sc, 1.8, 0.14)
-	_earth(root, PuffFx.ring(9, 0.8 * sc, 0.8 * sc, 1.2, 0.3, 0.6), 0.9, 0.4)
-	_earth(root, PuffFx.ring(12, 0.9 * sc, 1.0 * sc, 1.6, 0.3, 1.15), 1.0, 0.45)
+	_earth(root, PuffFx.ring(9, 0.8 * sc, 0.8 * sc, 1.2, 0.3, 0.52), 0.9, 0.4)
+	_earth(root, PuffFx.ring(12, 0.9 * sc, 1.0 * sc, 1.6, 0.3, 1.1), 1.0, 0.45)
+	# White hides a glow, so the new coral throws small orange buds instead.
+	Wild.scatter(root, coral(1), 7, Vector3(0.1, 1.1, 0.2) * sc, 0.7, 1.5, 0.2 * sc, 0.8, 1.12)
 	MomentKit.later(root, Wild.SETTLED, func() -> void:
 		SkinKit.painting = null
 		_earth(root, PuffFx.ring(11, 0.7 * sc, 1.1 * sc, 0.8, 0.4), 1.0, 0.55)
