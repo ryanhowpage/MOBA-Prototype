@@ -1,7 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-28","title":"New passives for Coupler, Photon and Salvor","notes":[
+		{"date":"2026-12-28","title":"New passives for Coupler, Photon and Salvor; see where your gold came from","notes":[
+			"New: The results screen has a Gold tab. It shows where every Voyager's gold came from: Minions, Towers, Jungle, Fights, Objectives and Income, with each team's split.",
+			"New: Point at a player's gold on the results screen to open a card with every source, from Voyager kills and assists to wards and salvage drones.",
 			"Coupler: New passive, Right Of Way. He walks through minions. After 3 s of moving, his next attack rams its target back 1.5 m for 30 (+5 per level) bonus kinetic damage.",
 			"Coupler: His old passive, Slack, is now part of Hitch Chain (Q). Linked enemies share stuns, roots, slows and knock-ups for 30 / 35 / 40 / 45% of their duration (was 40%). Runaway Train's links use Hitch Chain's rank. Tight Links raises it to 45 / 50 / 55 / 60% (was 55%).",
 			"Photon: New passive, Focal Length. Attacks deal more damage the farther away the target is: none within 2 m, up to 12% at 5.8 m or more.",

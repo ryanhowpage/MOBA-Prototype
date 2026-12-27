@@ -260,3 +260,5 @@ The dedicated server adds these fields to each matched player row in the result 
 | `gold_by_minute` | Cumulative gold earned at each whole minute, starting at minute one. Subtract adjacent values to get earnings during a minute. |
 | `gold_by_source` | Gold earned per source (`minion`, `camp`, `kill`, `passive` and so on), in whole gold. Sources that paid nothing are left out. `MatchStats.GOLD_SOURCES` lists them all. |
 | `played_by_person` | True if a person controlled the Voyager during the match, even if a bot later took over. |
+
+Each team's entry also has `pool_gold_by_source`: the same, for the gold its shared pool took in.
