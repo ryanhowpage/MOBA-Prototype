@@ -5005,7 +5005,7 @@ func _after_hit(dealt: float, src, kind: int) -> void:
 	Champion._reflecting = true
 	var was_source = Unit.pending_source
 	var was_crit := Unit.pending_crit
-	Unit.pending_source = null
+	Unit.pending_source = "reflect"
 	Unit.pending_crit = Crits.NONE
 	src.take_damage_as(data.passive, back, self, DMG_ENERGY)
 	Unit.pending_source = was_source

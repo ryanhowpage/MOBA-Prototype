@@ -636,7 +636,10 @@ func on_attacked_by(attacker) -> void:
 	var thorns: float = it.param("thorns", 10.0) + it.param("thorns_bonus_armor_ratio", 0.1) * bonus_armor()
 	Game.emit_fx("ability_hit", attacker, null, {"source": champ, "fx_key": "item:razorwire_plating"})
 	if thorns > 0.0:
+		var was_source = Unit.pending_source
+		Unit.pending_source = "reflect"
 		attacker.take_damage_as(it, thorns, champ, Unit.DMG_KINETIC)
+		Unit.pending_source = was_source
 
 
 ## "razorwire": this champion just stunned enemy `target`.

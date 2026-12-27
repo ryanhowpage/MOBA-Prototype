@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp, recasts, reboot, spells, rush]:
+	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -150,3 +150,22 @@ func rush() -> void:
 	c.sample_rush_stacks = 3
 	c.die(null)
 	check(c.sample_rush_left == 0 and c.sample_rush_stacks == 0, "D9 death")
+
+
+func parry() -> void:
+	var c := champ("equinox")
+	var tank := champ("albedo", 1, 3)
+	tank.inventory.add(Shop.get_item("razorwire_plating"))
+	c.parry_time = 1
+	c.parry_stun = 0.5
+	var hp := c.hp
+	Unit.pending_source = "attack"
+	tank.inventory.on_attacked_by(c)
+	check(c.hp < hp and c.parry_time == 1 and not tank.is_stunned(), "D11 thorns")
+	hp = c.hp
+	c.parry_time = 1
+	tank._after_hit(100, c, Unit.DMG_ENERGY)
+	check(c.hp < hp and c.parry_time == 1 and not tank.is_stunned(), "D11 reflection")
+	c.take_damage(10, tank)
+	check(c.parry_time == 0 and tank.is_stunned(), "D11 direct attack")
+	Unit.pending_source = null
