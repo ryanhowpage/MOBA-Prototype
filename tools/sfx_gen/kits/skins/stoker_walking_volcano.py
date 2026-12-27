@@ -94,12 +94,12 @@ def coal_gain(r, form):
 
 @each("fall", "land", 1, (1,))
 def fall(r, form):
-    # He stiffens in mid step (0.3 s), then breaks off in columns: 0.6, 0.85 and 1.1 s, and the last of it slides.
+    # He stiffens in mid step (0.3 s), then breaks off in columns: 0.62, 0.95 and 1.2 s, and the last of it slides.
     s = SIZE[form]
     stiff = grind(r, 0.45, 1.3, [(0, 0.3), (0.35, 1), (0.45, 0)])
-    down = mix(*[at(mix(rock(r, s * k, f0), split(r, 0.12, 560) * 0.4), t) * a for t, k, f0, a in ((0.6, 0.8, 210, 0.7), (0.85, 1.0, 170, 0.85), (1.1, 1.4, 130, 1.1))])
+    down = mix(*[at(mix(rock(r, s * k, f0), split(r, 0.12, 560) * 0.4), t) * a for t, k, f0, a in ((0.62, 0.8, 210, 0.7), (0.95, 1.0, 170, 0.85), (1.2, 1.4, 130, 1.1))])
     out = rumble(r, 1.3, 0.8, [(0, 0.8), (0.5, 0.5), (1.3, 0)]) * 0.35
-    return room(r, mix(stiff, down, at(pebbles(r, 0.5, 55), 1.12), out), "deck")
+    return room(r, mix(stiff, down, at(pebbles(r, 0.5, 55), 1.22), out), "deck")
 
 
 @sound("skin_cues/stoker_walking_volcano_kill", "soft")
