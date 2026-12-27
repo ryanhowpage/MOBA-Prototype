@@ -3018,6 +3018,23 @@ func _describe_once(id: int, u) -> Dictionary:
 	return d
 
 
+## A visible impact can outlive sight of its source. Only edit the copy
+## for this viewer, never the event shared with allies and the recorder.
+func _visible_sources(fx: Dictionary, team: int) -> Dictionary:
+	if team < 0:
+		return fx
+	var out := fx
+	for key in ["src", "u", "s"]:
+		if not fx.has(key):
+			continue
+		var source = _units_by_id.get(fx[key])
+		if is_instance_valid(source) and source is Champion and source.team != team and not Game.can_see(team, source):
+			if is_same(out, fx):
+				out = fx.duplicate()
+			out[key] = 0
+	return out
+
+
 ## The effect messages from `effects` (_collect_effects) that `peer_id`, on
 ## `team`, should get this tick: its own team's, any marked "all", and the
 ## rest where its team sees the spot (either end of a corridor) or the unit
@@ -3048,13 +3065,13 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 			var target = e.visible_target
 			if is_instance_valid(target) and target.alive:
 				if team < 0 or target.team == team or Game.can_see(team, target):
-					seen_fx.append(e.fx)
+					seen_fx.append(_visible_sources(e.fx, team))
 			elif team < 0 or e.get("target_team", -1) == team or _point_seen(team, Vector3(e.x, 0.0, e.z)):
 				# Gone may arrive first. Render at the authorized event position.
 				var ground_fx: Dictionary = e.fx.duplicate()
 				ground_fx["t"] = 0
 				ground_fx["tt"] = e.get("target_team", -1)
-				seen_fx.append(ground_fx)
+				seen_fx.append(_visible_sources(ground_fx, team))
 			continue
 		var cast: Dictionary = e.fx
 		if team >= 0 and cast.get("e") == "bond":
@@ -3086,6 +3103,12 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 			if not _point_seen(team, land):
 				continue
 		var u = e.get("unit")
+		var hidden_actor: bool = team >= 0 and is_instance_valid(u) and u is Champion and u.team != team and not Game.can_see(team, u)
+		if hidden_actor and cast.get("e") in ["cast", "buffed", "passive"]:
+			if leap and cast.get("e") == "cast":
+				seen_fx.append({"k": "bound_marker" if style == "summit:E" else "bounce_marker", "x": cast.px, "z": cast.pz,
+					"team": cast.tm, "air": cast.dur, "r": cast.r})
+			continue
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
 				or (cast.get("k") == "dome" and _dome_seen(team, Vector3(e.x, 0.0, e.z), cast.r)) \
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
@@ -3111,7 +3134,7 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 					payload = payload.duplicate()
 					payload["retime"] = true
 				tr.sent[peer_id] = revision
-			seen_fx.append(payload)
+			seen_fx.append(_visible_sources(payload, team))
 		elif cast.get("e") == "cast" and leap:
 			# A visible destination gets only the marker when the caster is hidden.
 			seen_fx.append({"k": "bound_marker" if style == "summit:E" else "bounce_marker", "x": cast.px, "z": cast.pz,

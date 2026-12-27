@@ -34,4 +34,48 @@ func _ready() -> void:
 	target.alive = true
 	check(storm.is_queued_for_deletion(), "Revive cannot restore a dead storm")
 	target.free()
+	_test_visibility()
 	get_tree().quit(int(failures != 0))
+
+
+
+class Sight:
+	var sees := false
+	var ground := true
+
+	func is_visible_to(_team: int, _unit) -> bool:
+		return sees
+
+	func point_seen(_team: int, _point: Vector2) -> bool:
+		return ground
+
+
+func _test_visibility() -> void:
+	var sight := Sight.new()
+	Game.vision = sight
+	var server := DedicatedServer.new()
+	server.is_server = true
+	server.world = self
+	var c := Champion.new()
+	c.apply_data(load("res://data/albedo.tres"), 0)
+	c.puppet = true
+	add_child(c)
+	c.set_meta("net_id", 17)
+	server._units_by_id[17] = c
+	var info := {"ability": c.abilities.Q, "key": "Q", "point": Vector3.RIGHT}
+	c.stealthed = true
+	server._on_game_fx("cast", c, Vector3.ZERO, info)
+	server._on_game_fx("buffed", c, Vector3.ZERO, {"source": c, "ability": c.abilities.Q})
+	var events := server._collect_effects()
+	events.append({"team": 0, "x": 0.0, "z": 0.0, "fx": {"k": "shot", "src": 17}})
+	var hidden := server._effects_for(2, 1, events)
+	check(hidden.size() == 1 and hidden[0].get("src") == 0, "Only the anonymous ground effect reaches the opponent")
+	for team in [-1, 0]:
+		var full := server._effects_for(3, team, events)
+		check(full.size() == 3 and full.back().src == 17, "Allies and observers keep the originals")
+	sight.sees = true
+	server._on_game_fx("cast", c, Vector3.ZERO, info)
+	var revealed := server._effects_for(2, 1, server._collect_effects())
+	check(revealed.size() == 1 and revealed[0].u == 17, "True sight preserves the cast")
+	Game.vision = null
+	server.free()
