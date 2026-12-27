@@ -35,6 +35,10 @@ func _run() -> void:
 	select._close_jammer()
 	_check(not select._mode_pick.disabled and not bot.lane.disabled and not select._random_box.disabled,
 			"Back restores setup controls")
+	select._set_team_size(3)
+	select._confirm()
+	select._close_spire()
+	_check(not select._jammer.visible and select._grid_scroll.visible, "Back from Spire restores only Voyager select")
 	select.queue_free()
 	await get_tree().process_frame
 	_spire_page()

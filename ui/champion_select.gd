@@ -1036,7 +1036,7 @@ func _close_spire() -> void:
 	_start.show()
 	_header.mode_label.text = "Offline vs Bots"
 	for child in _board.selection.get_children():
-		if not child.is_queued_for_deletion():
+		if child != _jammer and not child.is_queued_for_deletion():
 			child.show()
 	_build_bots()
 	_refresh()
