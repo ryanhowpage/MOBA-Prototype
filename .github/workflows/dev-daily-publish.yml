@@ -35,6 +35,7 @@ on:
       - "!.github/**"
       - "tools/launcher_publish.py"
       - "tools/launcher_news.py"
+      - "tools/split_build.py"
       - "tools/server_publish.py"
       - "tools/ci/update_dev.sh"
       - "tests/server_smoke.*"

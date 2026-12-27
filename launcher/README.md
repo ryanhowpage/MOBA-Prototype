@@ -126,6 +126,27 @@ GitHub Actions does the normal publishing:
 | Voyager Test | `voyager-test.yml` | When `.github/voyager-test.cfg` changes, or by hand |
 | The launcher itself | `publish-launcher-app.yml` | When `const Version` in `launcher/app.go` changes on DEV or `main` |
 
+### What an update downloads
+
+The launcher downloads every file that changed, whole. `publish-launcher.yml`
+therefore splits the exported game (`tools/split_build.py`):
+
+| File | Holds | Changes |
+| --- | --- | --- |
+| `MOBA-BETA.exe` | The engine | With a new Godot version or icon |
+| `MOBA-BETA.pck` | Code, scenes, data, baked shaders | Every update |
+| `packs/models.pck`, `pictures.pck`, `sounds.pck`, `music.pck` | The media in `art/` and `audio/` | When one of their files does |
+
+A pack nobody touched is the same byte for byte, so it is neither uploaded nor
+downloaded again. The game loads the packs before anything else
+(`core/packs.gd`). If one is missing or doesn't belong to the `.pck`, it says so
+and points to **Verify Game Files**. The publish fails if a file is in no pack or in two.
+
+Main, DEV and Voyager Test all work this way; the servers and exports made by
+hand stay one file. To go back to one big exe, set `RELAY_SPLIT_PACKS` to `"0"`
+in `publish-launcher.yml`: the launcher removes the packs with the next update.
+Rolling back to an older one-exe build works too.
+
 ### Publishing by hand (fallback)
 
 Use this when Actions can't publish, and for rollbacks. Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install

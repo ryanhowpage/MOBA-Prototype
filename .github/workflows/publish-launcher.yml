@@ -41,6 +41,7 @@ on:
       - "!.github/**"
       - "tools/launcher_publish.py"
       - "tools/launcher_news.py"
+      - "tools/split_build.py"
       - ".github/launcher-publish.cfg"
       - ".github/workflows/publish-launcher.yml"
   workflow_call:
@@ -228,6 +229,10 @@ jobs:
           OUT: ${{ steps.plan.outputs.out }}
           EXE: ${{ steps.plan.outputs.exe }}
           NUMBER: ${{ steps.plan.outputs.number }}
+          # Leaves the game data out of the exe, so an update without new art or
+          # sound downloads a few files instead of the whole game. To go back to
+          # one big exe, set this to 0.
+          RELAY_SPLIT_PACKS: "1"
         run: |
           set -euo pipefail
           mkdir -p "$OUT"
@@ -262,9 +267,15 @@ jobs:
           grep -E "^Build info:" export.log || true
           tail -5 export.log
           test -s "$OUT/$EXE"
-          ls -l "$OUT"
+          pack="$OUT/$EXE"
+          if [ "$RELAY_SPLIT_PACKS" = "1" ]; then
+            pack="$OUT/${EXE%.exe}.pck"
+            python tools/split_build.py split --exe "$OUT/$EXE"
+            python tools/split_build.py check --exe "$OUT/$EXE" --project .
+          fi
+          ls -lR "$OUT"
           # The tournament join check compares this with the server build's line.
-          timeout 120 ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --main-pack "$OUT/$EXE" --script "$GITHUB_WORKSPACE/tools/ci/print_fingerprint.gd" 2>&1 | grep "^Fingerprint" || true
+          timeout 120 ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --main-pack "$pack" --script "$GITHUB_WORKSPACE/tools/ci/print_fingerprint.gd" 2>&1 | grep "^Fingerprint" || true
 
       - name: Upload the export log
         if: failure()
