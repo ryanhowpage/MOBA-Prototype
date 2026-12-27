@@ -95,11 +95,13 @@ def leave(state: dict, uid: int) -> bool:
 
 def _fill_from_waitlist(state: dict, now: float | None = None) -> None:
     lob = state["lobby"]
+    promoted = False
     while len(lob["players"]) < LOBBY_SIZE and lob["wait"]:
+        promoted = True
         lob["players"].append(lob["wait"].pop(0))
     if len(lob["players"]) < LOBBY_SIZE:
         lob["deadline"], lob["ready"] = None, []
-    elif lob["deadline"] is None:
+    elif promoted or lob["deadline"] is None:
         start_ready_check(state, now)
 
 
