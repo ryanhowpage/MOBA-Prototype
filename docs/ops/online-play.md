@@ -183,6 +183,13 @@ The online loading card shows the spells and relics chosen in the current draft.
   only when the moment changes, and never away from a scene of the caster's
   own. It needs OBS 31 or newer with its WebSocket server on. Test:
   `obs_link_smoke` (`--real-obs` runs it against an open OBS).
+- **The app around the game** (`launcher/stream`) has two modes, Play and Cast.
+  In Cast it runs the same OBS: Go Live, Record and Hide Screen, which covers
+  everything with a scene of its own, "Screen Hidden", in the same collection.
+  When the screen comes back, the link catches up with the match. It can start
+  the game with `--link-obs` (linked for this run), `--obs-remote=<file>` (the
+  settings file of its own streaming engine) and `--caster=<name>` (the first
+  caster's name) after `--`.
 - **OBS scene looks:** Set Up Scenes also gives each scene its look. Waiting has
   a browser source over the picture (`core/waiting_page.gd` writes the page to
   `user://obs_waiting`: a Voyager, the next match and its planned start). Draft

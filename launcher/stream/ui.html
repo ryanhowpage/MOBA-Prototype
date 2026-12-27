@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Relay</title>
+<style>
+/* Colors are the game's tokens (core/dark_relay.gd). Cyan is for things you can press. */
+@font-face{font-family:"Chakra Petch";font-weight:700;src:url(/overlay/art/ChakraPetch-Bold.ttf)}
+@font-face{font-family:Inter;font-weight:100 900;src:url(/overlay/art/Inter-Variable.ttf)}
+:root{color-scheme:dark;--void:#0B0F1A;--rail:#0E1424;--panel:#121829;--well:#0A0E19;--edge:#2A3550;--selected:#24304F;--ink:#E8ECF4;--ink2:#A7B1C6;--violet:#7650E8;--cyan:#8FEFFF;--act:#4FC3F7;--red:#E5484D;--bad:#FF8A84;--gold:#F2C14E;--dev:#FFB36B}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scrollbar-gutter:stable}
+body{margin:0;background:var(--void);color:var(--ink);font:500 14px/1.45 Inter,sans-serif;display:grid;grid-template-columns:204px 1fr;min-height:100vh}
+h1,h2,.d{font-family:"Chakra Petch",Inter,sans-serif;font-weight:700;line-height:1.15;margin:0}
+h1{font-size:24px;margin-right:auto;color:var(--ink)}h2{font-size:17px;margin-bottom:12px}
+p,ul,pre{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:#1B2440;border:1px solid var(--edge);padding:9px 14px;cursor:pointer;font-weight:600}
+button:hover:not(:disabled){border-color:var(--cyan)}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--violet);border-color:var(--violet);color:#fff}
+button.stop{background:var(--red);border-color:var(--red);color:#fff}
+button.on{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
+button.link{padding:8px 0;border:0;background:none;color:var(--cyan);text-align:left}
+button.link:hover{color:var(--ink)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+input,select,textarea{width:100%;background:var(--well);border:1px solid var(--edge);padding:8px 10px}
+input[type=range]{accent-color:var(--violet);padding:4px 0;border:0;background:none}
+label{display:block;color:var(--ink2);margin-bottom:4px}
+
+#rail{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:20px 14px 16px;background:var(--rail);border-right:1px solid var(--edge)}
+#rail>img{width:168px;margin-left:2px}
+#app{margin:0 0 14px 42px;color:var(--cyan);font-size:16px}
+#tabs{display:grid;gap:6px}
+#tabs button{min-height:44px;text-align:left;background:none;border-color:transparent;color:var(--ink2)}
+#tabs button:hover:not(:disabled){background:var(--panel);color:var(--ink)}
+#tabs button[aria-current]{background:var(--selected);border-color:var(--act);color:var(--ink)}
+#links{margin-top:auto;padding:12px 14px 0;display:grid}
+#links .link{padding:5px 0;color:var(--ink2);font-weight:500}#links .link:hover{color:var(--ink)}
+#ver{margin:6px 0;font-size:12px;color:var(--ink2)}
+#account{position:relative;display:grid;gap:8px}
+#accountMessage{font-size:13px;color:var(--ink2);overflow-wrap:anywhere}#accountMessage:empty{display:none}
+#me{display:flex;align-items:center;gap:10px;padding:9px 10px}
+#me img,#initials{width:26px;height:26px;flex:none;border-radius:50%;object-fit:cover}
+#initials{display:grid;place-items:center;background:#7A5CC2;font-size:11px}
+#player{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:3;padding:4px;background:var(--panel);border:1px solid var(--edge)}
+#menu button{display:block;width:100%;border:0;background:none;text-align:left}#menu button:hover{background:var(--selected)}
+
+#view{padding:18px 20px 28px;max-width:1500px;width:100%;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;min-height:32px;margin-bottom:16px;color:var(--ink2)}
+.bar span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#536083;margin-right:8px}
+.bar .on::before{background:var(--cyan)}.bar .live::before{background:var(--red)}.bar .warn::before{background:var(--gold)}
+#cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr);gap:16px;align-items:start}
+.col{display:grid;gap:16px}
+section{background:var(--panel);border:1px solid var(--edge);padding:16px}
+.field{margin-bottom:12px}.field:last-child{margin-bottom:0}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1 1 auto}.row+.row{margin-top:10px}
+.tight{flex-wrap:nowrap}.tight>button{flex:none}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}.pair .field{margin-bottom:12px}
+.hint{color:var(--ink2);margin-top:8px}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--ink);margin-bottom:10px;cursor:pointer}
+.check input,.step input[type=checkbox]{width:17px;height:17px;margin-top:1px;flex:none;accent-color:var(--violet)}
+#start{display:flex;gap:20px;align-items:center;margin-bottom:16px;border-color:var(--violet)}
+#start div{flex:1}#start h2{font-size:20px;margin-bottom:4px}
+.pre{position:relative;aspect-ratio:16/9;background:var(--well);border:1px solid var(--edge);display:grid;place-items:center;color:var(--ink2);text-align:center;margin-bottom:12px;overflow:hidden}
+.pre img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#no-pre{padding:20px}
+#sign{position:absolute;left:12px;top:12px;z-index:1;padding:5px 12px;font-size:16px;color:#fff;background:#24304FE8}
+#sign.live{background:#C9343A}#sign.replay{background:var(--gold);color:#1B1403}
+.scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px}
+.step{display:flex;gap:8px;align-items:center;margin-bottom:8px}.step button{flex:none;padding:7px 11px}
+.match{display:flex;gap:14px;align-items:center}.match img{width:64px;height:64px}.match .d{font-size:22px}
+#clips{list-style:none;padding:0}#clips li{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--edge)}#clips time{color:var(--ink2)}
+
+#home{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mode{padding:0;text-align:left;background:var(--panel);display:flex;flex-direction:column;font-weight:500}
+.mode img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.mode span{padding:16px;color:var(--ink2)}.mode b{display:block;font:700 26px/1.2 "Chakra Petch",sans-serif;color:var(--ink);margin-bottom:4px}
+.mode i{display:block;font-style:normal;color:var(--gold);margin-top:6px}
+#home section{grid-column:1/-1}
+.track{height:4px;margin-top:10px;background:var(--well)}.track div{height:100%;background:var(--act)}
+
+#versions{display:grid;gap:8px}
+#versions button{display:flex;justify-content:space-between;gap:12px;text-align:left}
+#versions span{color:var(--ink2);font-weight:500;text-align:right}
+#versions button[aria-pressed=true]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
+#versions button[aria-pressed=true]:disabled{opacity:1}
+#codeRow{margin-top:12px}#codeRow .row{margin-top:8px}
+#play{position:relative;overflow:hidden;width:100%;min-height:56px;margin:14px 0 10px;background:var(--act);border-color:var(--act);color:#06121E}
+#play:hover:not(:disabled){background:var(--cyan)}
+#play:disabled{opacity:1;background:#16304A;border-color:#3A6F8E;color:var(--ink)}
+#fill{position:absolute;inset:0 auto 0 0;width:0;background:#1F6F9E;transition:width .15s}
+#button{position:relative;font-size:21px}
+#name{font-weight:600}#name span{font-weight:400;color:var(--ink2)}
+#status{color:var(--ink2);margin-bottom:12px}#status.bad{color:var(--bad)}
+#newsLine{font-size:13px;color:var(--ink2)}#tag{margin-right:8px;color:var(--ink)}#tag.dev{color:var(--dev)}
+#headline{font-size:22px;margin:2px 0 10px}
+#features{display:grid;gap:10px}#features b{display:block}#features span{color:var(--ink2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#fresh{margin-top:12px}#fresh>div{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}#fresh h2{font-size:15px;margin-bottom:8px}
+.tile{background:var(--well);border:1px solid var(--edge)}.tile img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.tile .d{padding:6px 10px 0}.tile p{padding:0 10px 7px;font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+dialog{width:680px;max-width:92vw;max-height:88vh;padding:0;color:var(--ink);background:var(--panel);border:1px solid var(--edge);overflow:auto}
+dialog::backdrop{background:#05080FB3}
+dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;min-height:58px;padding:10px 12px 10px 20px;background:var(--panel);border-bottom:1px solid var(--edge)}
+dialog header h2{margin:0;font-size:19px}
+dialog .body{padding:18px 20px 20px}
+#notes h3{margin:16px 0 4px;font-size:15px}#notes h3:first-child{margin-top:0}#notes small{margin-left:8px;font-size:13px;font-weight:400;color:var(--ink2)}
+#notes ul{padding-left:18px;color:var(--ink2)}#notes li{margin:3px 0}
+#builds{margin-top:16px;padding-top:12px;border-top:1px solid var(--edge);font-size:13px;color:var(--ink2)}
+#profileMessage{min-height:20px;margin:8px 0 14px;color:var(--ink2)}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1px solid var(--edge)}
+#noMatches{color:var(--ink2)}
+#crashPanel{width:600px}#crashPanel .body>p{margin-bottom:14px;color:var(--ink2)}#crashPanel p b{color:var(--ink)}
+#crashPanel ul{list-style:none;margin-bottom:16px;padding:12px 14px;background:var(--well);color:var(--ink2)}#crashPanel li+li{margin-top:6px}
+#crashPanel li b{display:inline-block;width:72px;color:var(--ink)}
+#crashNote{height:64px;resize:none}
+#crashText{height:170px;padding:10px 12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Consolas,monospace;color:var(--ink2);background:var(--void);border:1px solid var(--edge)}
+#crashMessage{min-height:20px;color:var(--bad)}
+#crashButtons{display:flex;align-items:center;gap:8px}#crashButtons label{flex:1;margin:0}
+#toast{position:fixed;left:50%;bottom:24px;z-index:9;transform:translateX(-50%);background:#2A1A24;border:1px solid var(--red);padding:12px 18px;max-width:80vw}
+#toast.good{background:#14263A;border-color:var(--cyan)}
+@media(max-width:860px){#cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav id="rail" aria-label="App Screens">
+  <img src="/overlay/art/logo-horizontal.svg" alt="The Relay">
+  <div id="app" class="d"></div>
+  <div id="tabs">
+    <button data-go="home" hidden>Home</button>
+    <button data-go="play" hidden>Play</button>
+    <button data-go="cast" hidden>Cast</button>
+    <button data-go="setup" hidden>Setup</button>
+  </div>
+  <div id="links">
+    <button class="link" data-link="website">Website</button>
+    <button class="link" data-link="discord">Discord</button>
+    <button class="link" data-link="privacy">Privacy</button>
+    <div id="ver"></div>
+  </div>
+  <div id="account">
+    <div id="accountMessage" role="status"></div>
+    <button id="reauthDev" hidden>Sign In Again To Check DEV Access</button>
+    <button id="signIn">Sign In With Discord</button>
+    <button id="cancelLogin" hidden>Cancel Sign-In</button>
+    <div id="menu" hidden><button id="profile">Profile</button><button id="signOut">Sign Out</button></div>
+    <button id="me" aria-expanded="false" aria-controls="menu" hidden><img id="avatar" alt="" hidden><span id="initials"></span><span id="player"></span></button>
+  </div>
+</nav>
+
+<!-- data-on: the screens a part shows on. data-play: never shown where Play isn't allowed. -->
+<main id="view" hidden>
+  <div class="bar" role="status">
+    <h1 id="title"></h1>
+    <span id="s-obs"></span><span id="s-game"></span><span id="s-live"></span><span id="s-rec" hidden></span>
+  </div>
+
+  <div id="home" data-on="home" data-play>
+    <button class="mode" id="card-play" data-go="play"><img src="/page/play.jpg" alt=""><span><b>Play</b>Stream your own games, or building The Relay.<i hidden>End the stream to change mode.</i></span></button>
+    <button class="mode" id="card-cast" data-go="cast"><img src="/page/cast.jpg" alt=""><span><b>Cast</b>Watch matches, run the broadcast, show replays and Cup graphics.<i hidden>End the stream to change mode.</i></span></button>
+    <section id="home-game" hidden><b id="home-label"></b> <span id="home-status" class="hint"></span><div class="track" id="home-track"><div id="home-fill"></div></div></section>
+  </div>
+
+  <section id="start" data-on="play cast setup" hidden><div><h2 id="start-title"></h2><p id="start-text"></p></div><button class="main" id="start-go"></button></section>
+
+  <div id="cols" data-on="play cast setup">
+  <div class="col">
+    <section data-on="play cast">
+      <div class="pre"><span id="no-pre"></span><img id="pre" alt="What viewers see right now" hidden><div id="sign" class="d" hidden></div></div>
+      <div class="row">
+        <button id="live" class="main">Go Live</button>
+        <button id="record">Record</button>
+        <button id="clip" data-on="play">Save Clip</button>
+        <button id="hide">Hide Screen</button>
+      </div>
+      <div class="row"><button data-sound="mic">Mic</button><button data-sound="game">Game Sound</button><button data-sound="pc" data-on="play">Everything On PC</button></div>
+      <p class="hint" id="hide-hint"></p>
+      <p class="hint" data-on="play">Everything On PC also sends voice calls and music to viewers.</p>
+      <p class="hint" data-on="cast">The scenes change by themselves with the match: Waiting, Draft, Match, Replay, Results and Standings.</p>
+      <p class="hint" id="live-hint" hidden></p>
+    </section>
+
+    <section data-on="play"><h2>Scene</h2><div class="scenes" id="scenes"></div></section>
+    <section data-on="play">
+      <h2>Development Scenes</h2>
+      <div class="pair">
+        <div class="field"><label for="task">What you're working on</label><input id="task" data-set="task" maxlength="60"></div>
+        <div class="field"><label for="demo_label">Name above the demo</label><input id="demo_label" data-set="demo_label" maxlength="40"></div>
+      </div>
+      <label>Steps, up to 5</label>
+      <div id="steps"></div>
+      <button id="add-step">Add Step</button>
+    </section>
+
+    <section data-on="cast">
+      <h2>What's New</h2>
+      <div id="newsLine"><span id="tag"></span><span id="when"></span></div>
+      <div id="headline" class="d"></div>
+      <div id="features"></div>
+      <div id="fresh" hidden><h2>New Voyagers</h2><div></div></div>
+      <button id="allNotes" class="link" hidden>All Patch Notes</button>
+    </section>
+
+    <section data-on="setup" id="obs-box">
+      <h2 id="obs-title"></h2>
+      <div id="streamer-pick" hidden>
+        <label id="with-label">Stream With</label>
+        <div class="row" role="group" aria-labelledby="with-label"><button data-streamer="obs">OBS Studio</button><button data-streamer="relay">Relay Engine</button></div>
+      </div>
+      <p class="hint" id="obs-line"></p>
+      <div id="key-box" hidden style="margin-top:12px">
+        <label for="stream_key" id="key-label"></label>
+        <div class="row tight"><input id="stream_key" type="password" autocomplete="off"><button id="save-key">Save</button></div>
+        <p class="hint">Treat a stream key like a password. It stays on this PC.</p>
+      </div>
+    </section>
+    <section data-on="setup">
+      <h2>Sound</h2>
+      <div class="field"><label for="mic_device">Microphone</label><select id="mic_device" data-pick="mic_device"></select></div>
+      <div class="row"><button data-sound="mic">Mic</button></div>
+      <p class="hint" id="mic-note"></p>
+    </section>
+    <section data-on="setup" data-play>
+      <h2>Play: Starting, Break and Ending Scenes</h2>
+      <div class="pair">
+        <div class="field"><label for="start_title">Starting title</label><input id="start_title" data-set="start_title" maxlength="40"></div>
+        <div class="field"><label for="start_minutes">Countdown minutes, 0 for none</label><input id="start_minutes" type="number" min="0" max="120" data-set="start_minutes"></div>
+        <div class="field"><label for="start_text">Starting text</label><input id="start_text" data-set="start_text" maxlength="90"></div>
+        <div class="field"><label for="break_text">Break text</label><input id="break_text" data-set="break_text" maxlength="90"></div>
+        <div class="field"><label for="end_text">Ending text</label><input id="end_text" data-set="end_text" maxlength="90"></div>
+        <div class="field"><label for="music_volume">Music volume</label><input id="music_volume" type="range" min="0" max="100" step="5" data-set="music_volume"></div>
+      </div>
+      <label class="check"><input type="checkbox" data-set="music"><span>Loop The Game's Music On These Three Scenes</span></label>
+      <p class="hint" style="margin:0 0 12px">Viewers hear the music, you don't. Record a few seconds to check it.</p>
+      <button id="timer">Restart Timer</button>
+      <p class="hint">The countdown starts when you show Starting Soon, and again when you go live on it.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section data-on="cast">
+      <h2>Game Version</h2>
+      <div id="versions">
+        <button data-id="main"><b>Main</b><span></span></button>
+        <button data-id="beta" hidden><b>DEV Build</b><span></span></button>
+        <button data-id="vtest" hidden><b>Voyager Test</b><span></span></button>
+      </div>
+      <button id="codeBtn" class="link">Enter Tester Code</button>
+      <form id="codeRow" hidden>
+        <label for="code">DEV Build tester code</label>
+        <input id="code" autocomplete="off" spellcheck="false" maxlength="40">
+        <div class="row"><button type="submit" class="main">Unlock</button><button type="button" id="codeCancel">Cancel</button></div>
+      </form>
+      <button id="play" disabled><div id="fill"></div><span id="button" class="d">Checking</span></button>
+      <div id="name"></div>
+      <div id="status" role="status"></div>
+      <div class="row"><button id="verify" title="Verify Game Files">Verify Files</button><button id="folder">Open Folder</button></div>
+      <p class="hint">The Spectator opens live matches, replays and the Delta Cup page, with the Broadcast and Control windows.</p>
+    </section>
+
+    <section data-on="play">
+      <h2>The Relay</h2>
+      <div class="match"><img id="face" alt="" hidden><div><div class="d" id="m-title"></div><p id="m-text"></p></div></div>
+      <div style="margin-top:14px">
+        <label class="check"><input type="checkbox" data-set="follow_match"><span>Switch To Gameplay When A Match Starts, And Back When It Ends</span></label>
+        <label class="check"><input type="checkbox" data-set="auto_clips"><span>Save Clips Of Double Kills Or Better, And Of Wins</span></label>
+      </div>
+      <p class="hint" id="clips-note" hidden></p>
+      <ul id="clips"></ul>
+      <button id="open-clips" style="margin-top:10px">Open Clips Folder</button>
+    </section>
+    <section data-on="play">
+      <h2>Windows on Stream</h2>
+      <div class="field"><label for="claude">Claude window</label><select id="claude" data-pick="claude"></select></div>
+      <div class="field"><label for="demo">Demo window</label><select id="demo" data-pick="demo"></select></div>
+      <div class="field"><label for="tools">Relay Design Tools window</label><select id="tools" data-pick="tools"></select></div>
+      <div class="field"><label for="game">Game window</label><select id="game" data-pick="game"></select></div>
+      <button id="shape">Fit Claude Window To Its Frame</button>
+      <p class="hint">Only these windows can reach the stream, never your whole screen. Claude Big needs a wider Claude window than the other scenes: show the scene, then press the button above. On the Design Tools scene the button fits that window instead. Inside the windows, keep passwords, server addresses, emails and the accounts page closed.</p>
+    </section>
+
+    <section data-on="setup">
+      <h2>Webcam and Name</h2>
+      <div class="field"><label for="camera">Your webcam</label><select id="camera" data-pick="camera"></select></div>
+      <label class="check" id="cam-check" data-play><input type="checkbox" data-set="camera_on"><span>Show The Webcam In Play</span></label>
+      <div class="field"><label for="streamer">Your name on stream</label><input id="streamer" data-set="streamer" maxlength="30"></div>
+      <p class="hint">Add a second caster inside the Spectator.</p>
+    </section>
+    <section data-on="setup" data-play>
+      <h2>Play: Chat and Alerts</h2>
+      <div class="field"><label for="channel">Twitch channel, for chat on screen</label><input id="channel" data-set="channel" maxlength="26" spellcheck="false"></div>
+      <div class="field"><label for="alerts_url" id="alerts-label"></label><div class="row tight"><input id="alerts_url" type="password" autocomplete="off" placeholder="https://"><button id="save-alerts">Save</button></div></div>
+      <p class="hint">Treat an alerts link like a password. It stays on this PC.</p>
+    </section>
+    <section data-on="setup" data-play>
+      <h2>Play: Viewer Cards</h2>
+      <label class="check"><input type="checkbox" data-set="cards"><span>Let Viewers Hover Your Items And Abilities To Read What They Do</span></label>
+      <p class="hint" id="cards-note" style="margin:0 0 12px"></p>
+      <div class="field"><label for="cards_client">Extension client ID</label><input id="cards_client" data-set="cards_client" maxlength="40" spellcheck="false" autocomplete="off"></div>
+      <div class="field"><label for="cards_channel">Channel number, from the extension's setup page</label><input id="cards_channel" data-set="cards_channel" maxlength="20" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="cards_secret" id="secret-label"></label><div class="row tight"><input id="cards_secret" type="password" autocomplete="off"><button id="save-secret">Save</button></div></div>
+    </section>
+    <section data-on="setup" data-play>
+      <h2>Play: Repair</h2>
+      <button id="reset">Put Every Source Back In Place</button>
+      <p class="hint">This works while the app is in Play.</p>
+    </section>
+  </div>
+  </div>
+</main>
+
+<dialog id="sheet" aria-label="All Patch Notes">
+  <header><h2>All Patch Notes</h2><button id="closeNotes">Close</button></header>
+  <div class="body"><div id="notes"></div><div id="builds"></div></div>
+</dialog>
+<dialog id="profilePanel" aria-label="Profile">
+  <header><h2>Profile</h2><button id="closeProfile">Close</button></header>
+  <div class="body">
+    <form id="renameForm"><label for="newName">Display name</label><div class="row tight"><input id="newName" required><button>Change Name</button></div></form>
+    <div id="profileMessage" role="status"></div>
+    <h2>Recent Matches</h2>
+    <table id="matches"><thead><tr><th>Date</th><th>Map</th><th>Voyager</th><th>Result</th><th>K/D/A</th></tr></thead><tbody></tbody></table>
+    <p id="noMatches">No matches to show yet.</p>
+  </div>
+</dialog>
+<dialog id="crashPanel" aria-labelledby="crashTitle">
+  <header><h2 id="crashTitle">The Game Crashed</h2></header>
+  <div class="body">
+    <p><b id="crashWhen"></b> Send us a report so we can find the cause and fix it?</p>
+    <ul>
+      <li><b>Sent</b>The error, game version, Windows version and graphics card.</li>
+      <li><b>Left out</b>Your name, sign-in, IP address, folder names or chat.</li>
+    </ul>
+    <label for="crashNote">What were you doing? (Optional)</label>
+    <textarea id="crashNote" maxlength="500" spellcheck="false"></textarea>
+    <button id="crashMore" class="link" aria-expanded="false" aria-controls="crashText">Show The Full Report</button>
+    <pre id="crashText" tabindex="0" hidden></pre>
+    <div id="crashMessage" role="status"></div>
+    <div id="crashButtons">
+      <label class="check"><input id="crashNever" type="checkbox"><span>Don't Ask Again</span></label>
+      <button id="crashSkip">Don't Send</button>
+      <button id="crashSend" class="main">Send Report</button>
+    </div>
+  </div>
+</dialog>
+<div id="toast" role="alert" hidden></div>
+
+<script>
+"use strict";
+const APP_NAME = "Spectator"; // the only place the app's own name is written
+const $ = id => document.getElementById(id), all = q => [...document.querySelectorAll(q)];
+let now = null, steps = [], toastTimer = 0, confirmUntil = 0;
+let screen = "", switching = false;
+$("app").textContent = APP_NAME; document.title = "The Relay " + APP_NAME;
+
+// All text from servers goes in as text, never as HTML.
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function toast(text, good) {
+  $("toast").textContent = text; $("toast").className = good ? "good" : ""; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 5000);
+}
+const LOST = "The app is not answering. Close it and open it again.";
+async function ask(path, body) {
+  try { return await (await fetch(path, {method: "POST", body: JSON.stringify(body)})).json(); }
+  catch (e) { return {ok: false, error: LOST}; }
+}
+async function post(path, body) {
+  const a = await ask(path, body);
+  if (!a.ok) toast(a.error);
+  refresh();
+  return a.ok;
+}
+const act = (action, value = "") => post("/api/do", {action, value});
+const save = change => post("/api/settings", change);
+
+// ---------------------------------------------------------------- screens
+const busy = s => s.live || s.recording;
+async function go(to) {
+  if (!now || switching) return;
+  if ((to === "play" || to === "cast") && to !== now.mode) {
+    switching = true; draw(now);
+    const a = await ask("/api/do", {action: "mode", value: to});
+    if (!a.ok) toast(a.error);
+    else screen = to;
+    await refresh();
+    switching = false;
+    if (now) draw(now);
+    return;
+  }
+  screen = to; draw(now); scrollTo(0, 0);
+}
+for (const b of all("[data-go]")) b.onclick = () => go(b.dataset.go);
+
+function drawScreens(s) {
+  const tabs = s.play_allowed ? ["home", "play", "cast", "setup"] : ["cast", "setup"];
+  // The Stream Deck or a refused switch can leave the app in the other mode.
+  if (!switching && (screen === "play" || screen === "cast") && screen !== s.mode) screen = s.mode;
+  if (!tabs.includes(screen)) screen = tabs[0];
+  for (const e of all("[data-on]")) e.hidden = !e.dataset.on.split(" ").includes(screen) || ("play" in e.dataset && !s.play_allowed);
+  $("cam-check").hidden = !s.play_allowed || !s.settings.camera;
+  for (const b of all("[data-go]")) {
+    const to = b.dataset.go, other = (to === "play" || to === "cast") && to !== s.mode;
+    b.hidden = !tabs.includes(to);
+    b.disabled = switching || (other && busy(s));
+    b.title = other && busy(s) ? "End the stream to change mode" : "";
+    if (b.classList.contains("mode")) b.querySelector("i").hidden = !(other && busy(s));
+    else if (to === screen) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
+  $("title").textContent = {home: "What are you doing today?", play: "Play", cast: "Cast", setup: "Setup"}[screen];
+  $("view").hidden = false;
+}
+
+// ----------------------------------------------------- OBS, or Ryan's engine
+let needObs = false;
+const pressable = () => !!view.canPress && !view.busy;
+function startText(s, st) {
+  const relay = s.streamer === "relay", cast = s.mode === "cast";
+  switch (st) {
+    case "missing": return ["OBS Studio Is Needed", "This app streams through OBS Studio, which is free. Install it, then come back here.", "Get OBS Studio", "get_obs"];
+    case "closed": return relay ? ["Start The Relay Engine", "It runs in the background and has no window of its own.", "Start Relay Engine", "start_obs"]
+      : ["Start OBS", "This app opens OBS for you and turns on OBS's remote control, with a password, so it can run your scenes.", "Start OBS", "start_obs"];
+    case "locked": return relay ? ["The Relay Engine Is Not Answering", "Close the app and open it again.", "Start Relay Engine", "start_obs"]
+      : ["OBS Is Open, But Its Remote Control Is Off", "Close OBS, then press Start OBS here. This app turns the remote control on for you.", "Start OBS", "start_obs"];
+    case "unmade": return ["Make The Broadcast Scenes", "Open the Spectator, turn on Link OBS and press Set Up Scenes.", mainLabel(view), "spectator"];
+  }
+  return cast ? [`Switch ${relay ? "The Relay Engine" : "OBS"} To The Broadcast Scenes`, "They sit in their own scene collection. Your other scenes stay as they are.", "Open Broadcast Scenes", "set_up"]
+    : [`Switch ${relay ? "The Relay Engine" : "OBS"} To The Relay Scenes`, "They sit in their own scene collection. Your other scenes stay as they are.", "Set Up Scenes", "set_up"];
+}
+let starting = false;
+$("start-go").onclick = async () => {
+  const action = $("start-go").dataset.action;
+  if (action === "spectator") return launcher("Press");
+  starting = true; $("start-go").disabled = true;
+  const a = await ask("/api/do", {action});
+  if (!a.ok) { if (/not installed/.test(a.error)) needObs = true; else toast(a.error); }
+  else if (action === "get_obs") needObs = false;
+  setTimeout(() => { starting = false; refresh(); }, 1500);
+};
+function drawStart(s) {
+  const ready = s.obs === "ready", st = s.obs === "closed" && needObs && s.streamer !== "relay" ? "missing" : s.obs;
+  $("start").hidden = ready || screen === "home";
+  if (ready) return;
+  const [title, text, button, action] = startText(s, st);
+  $("start-title").textContent = title; $("start-text").textContent = s.note || text;
+  $("start-go").textContent = button; $("start-go").dataset.action = action;
+  $("start-go").disabled = starting || (action === "spectator" && !pressable());
+}
+
+function light(id, cls, text) { $(id).className = cls; $(id).textContent = text; }
+function options(sel, list, value, none, never) {
+  if (document.activeElement === sel) return;
+  const rows = [...(none ? [["", none]] : []), ...(never ? [["-", "Keep Off Stream"]] : []), ...(list || []).map(w => [w.value, w.name])];
+  if (value && !rows.some(r => r[0] === value)) rows.push([value, friendly(value) + " (Not Open)"]);
+  const key = JSON.stringify([rows, value]);
+  if (sel.dataset.key === key) return;
+  sel.dataset.key = key;
+  sel.replaceChildren(...rows.map(r => new Option(r[1], r[0], false, r[0] === value)));
+}
+function friendly(v) {
+  const p = v.split(":").map(x => x.replaceAll("#3A", ":").replaceAll("#22", "#"));
+  return p.length === 3 ? "[" + p[2] + "]: " + p[0] : "Saved Choice";
+}
+// The same program with a new title is still the same window.
+function match(list, v) {
+  if (!v || (list || []).some(w => w.value === v)) return v;
+  const tail = v.split(":").slice(1).join(":").toLowerCase();
+  if (/(chrome|msedge|firefox|brave|opera|vivaldi)\.exe$/.test(tail)) return v;
+  const same = tail && (list || []).find(w => w.value.split(":").slice(1).join(":").toLowerCase() === tail);
+  return same ? same.value : v;
+}
+function toggle(which, on, text, usable) {
+  for (const b of all(`[data-sound=${which}]`)) {
+    b.textContent = text + (on ? ": On" : ": Off"); b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); b.disabled = !usable;
+  }
+}
+
+function draw(s) {
+  now = s;
+  drawScreens(s); drawStart(s);
+  const ready = s.obs === "ready", set = s.settings, cast = s.mode === "cast", relay = s.streamer === "relay";
+  const obs = relay ? "Relay Engine" : "OBS", Obs = relay ? "The Relay engine" : "OBS";
+  light("s-obs", ready ? "on" : "warn", obs + (ready ? " Ready" : " Not Ready"));
+  $("s-game").hidden = screen === "home";
+  if (!cast) light("s-game", s.game.open ? "on" : "", s.game.open ? "Game Open" : "Game Closed");
+  light("s-live", s.live ? (s.live_trouble ? "warn" : "live") : "", s.live ? "On Air " + s.live_time : "Off Air");
+  $("s-rec").hidden = !s.recording; light("s-rec", "live", "Recording " + s.record_time);
+
+  // Play and Cast share the preview and its buttons.
+  $("no-pre").textContent = "The stream preview shows here once " + (relay ? "the Relay engine" : "OBS") + " is ready.";
+  $("sign").hidden = !(cast && ready && s.scene);
+  $("sign").textContent = s.scene === "Match" ? "Live" : s.scene;
+  $("sign").className = "d" + (s.scene === "Match" ? " live" : s.scene === "Replay" ? " replay" : "");
+  $("live-hint").hidden = !(s.live && s.live_trouble);
+  $("live-hint").textContent = relay ? "The Relay engine is having trouble sending the stream. Check your internet connection." : "OBS is having trouble sending the stream. Lower the bitrate in OBS under Settings, Output.";
+  const sure = Date.now() < confirmUntil;
+  $("live").textContent = s.live ? (sure ? "Press Again To End" : "End Stream") : (sure ? "Press Again To Go Live" : "Go Live");
+  $("live").className = s.live ? "stop" : "main";
+  $("record").textContent = s.recording ? "Stop Recording" : "Record";
+  $("record").className = s.recording ? "stop" : "";
+  $("hide").textContent = s.hidden ? "Show Screen" : "Hide Screen";
+  $("hide").className = s.hidden ? "main" : "";
+  $("hide-hint").textContent = "Hide Screen covers the whole picture. Your mic stays as it is." + (s.hotkey ? " Ctrl+Alt+H does the same from anywhere." : "");
+  for (const id of ["live", "record", "hide"]) $(id).disabled = !ready;
+  toggle("mic", s.mic, "Mic", ready && s.has_mic); toggle("game", s.game_sound, "Game Sound", ready); toggle("pc", s.pc_sound, "Everything On PC", ready);
+
+  drawSetup(s, ready, set, cast, relay, Obs);
+  if (s.play_allowed) drawPlay(s, ready && !cast, set);
+
+  for (const i of all("[data-set]")) {
+    if (i === document.activeElement || i.dataset.dirty) continue;
+    if (i.type === "checkbox") i.checked = set[i.dataset.set]; else i.value = set[i.dataset.set] ?? "";
+  }
+}
+function drawSetup(s, ready, set, cast, relay, Obs) {
+  $("obs-title").textContent = s.relay_engine ? "Streaming" : "OBS Studio";
+  $("streamer-pick").hidden = !s.relay_engine;
+  for (const b of all("[data-streamer]")) {
+    const on = b.dataset.streamer === (s.streamer || "obs");
+    b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); b.disabled = !on && busy(s);
+  }
+  $("obs-line").textContent = Obs + (ready ? " is linked and its " + (cast ? "broadcast" : "Relay") + " scenes are open." + (!relay && s.obs_version ? " Version " + s.obs_version + "." : "") : " is not ready yet. See the box at the top.");
+  $("key-box").hidden = !relay;
+  $("key-label").textContent = "Twitch stream key" + (s.stream_key ? " (saved)" : "");
+  options($("camera"), s.cameras, set.camera, "No Camera");
+  options($("mic_device"), [{value: "default", name: "The One Windows Uses"}, ...(s.mics || []).filter(m => m.value !== "default")], set.mic_device);
+  $("mic-note").textContent = !ready ? "The mic test works once " + (relay ? "the Relay engine" : "OBS") + " is ready."
+    : !s.has_mic ? (cast ? "The broadcast scenes have no mic yet. Press Set Up Scenes in the Spectator." : Obs + " has no mic yet. Press Put Every Source Back In Place on this page.")
+    : !s.mic ? "Your mic is off. Viewers can't hear you." : s.mic_heard ? "Your mic works. It hears you now." : "Say something: this line changes when your mic hears you.";
+}
+function drawPlay(s, ready, set) {
+  $("clip").disabled = !(ready && s.clips_on);
+  $("reset").disabled = !ready;
+  $("timer").disabled = !(ready && s.scene === "Starting Soon" && set.start_minutes > 0);
+  const box = $("scenes");
+  if (s.mode === "play") {
+    const names = (s.scenes || []).filter(n => n !== "Screen Hidden"), key = names.join("|");
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      box.replaceChildren(...names.map(n => { const b = el("button", n); b.onclick = () => { now.scene = n; now.hidden = false; draw(now); act("scene", n); }; return b; }));
+    }
+    for (const b of box.children) { const on = b.textContent === s.scene; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); b.disabled = !ready; }
+  }
+
+  const g = s.game, m = g.info && g.info.match, me = m && m.me;
+  $("face").hidden = !me; if (me && $("face").dataset.id !== me.id) { $("face").dataset.id = me.id; $("face").src = "/overlay/portraits/" + encodeURIComponent(me.id) + ".png"; }
+  $("m-title").textContent = me ? me.voyager + "  " + me.kills + "/" + me.deaths + "/" + me.assists : m ? "Spectating" : g.open ? "Not in a match" : "The game is closed";
+  const record = g.wins + g.losses ? "Today: " + g.wins + " won, " + g.losses + " lost." : "";
+  $("m-text").textContent = m ? m.map + ", " + m.mode + ". " + record : g.open ? record || "The overlay fills in when you play." : "Open The Relay and this connects by itself.";
+  $("clips-note").hidden = !(s.clips_note && set.auto_clips && ready); $("clips-note").textContent = s.clips_note;
+  $("clips").replaceChildren(...(s.clips || []).slice(0, 5).map(c => { const li = el("li", c.name); li.append(el("time", c.at)); return li; }));
+
+  options($("claude"), s.windows, match(s.windows, set.claude), "Found By Itself When Claude Opens", true);
+  options($("tools"), s.windows, match(s.windows, set.tools), "Found By Itself When Design Tools Opens", true);
+  options($("game"), s.windows, match(s.windows, set.game), "Found By Itself When The Game Opens", true);
+  options($("demo"), s.windows, match(s.windows, set.demo), "Pick A Window");
+  const tools = s.scene === "Design Tools", shaped = tools ? set.tools : set.claude;
+  $("shape").textContent = tools ? "Fit Design Tools To Its Frame" : "Fit Claude Window To Its Frame";
+  $("shape").disabled = !shaped || shaped === "-";
+  $("alerts-label").textContent = "Alerts box link from Streamlabs or StreamElements" + (s.alerts_link ? " (saved)" : "");
+  $("secret-label").textContent = "Extension secret" + (s.cards_secret ? " (saved)" : "");
+  const keyed = s.cards_secret && set.cards_client && set.cards_channel;
+  $("cards-note").textContent = !set.cards ? "" : s.cards_note || (!keyed ? "Needs the Twitch extension's client ID, channel number and secret." : s.cards_live ? "Viewers can hover your items and abilities now." : s.cards_good ? "Ready. Twitch took the keys. Cards show while you are live and in a match." : "Checking the keys with Twitch.");
+  if (!$("steps").contains(document.activeElement) && JSON.stringify(steps) !== JSON.stringify(set.steps || [])) { steps = set.steps || []; drawSteps(); }
+  $("add-step").disabled = steps.length >= 5;
+}
+function drawSteps() {
+  $("steps").replaceChildren(...steps.map((s, i) => {
+    const d = el("div", "", "step"), c = el("input"), t = el("input"), x = el("button", "Remove");
+    c.type = "checkbox"; c.checked = s.done; c.setAttribute("aria-label", "Done"); t.value = s.text; t.maxLength = 60; t.setAttribute("aria-label", "Step " + (i + 1));
+    c.onchange = () => { s.done = c.checked; save({steps}); };
+    t.onchange = () => { s.text = t.value.trim(); save({steps}); };
+    x.onclick = () => { steps = steps.filter(o => o !== s); drawSteps(); save({steps}); };
+    d.append(c, t, x); return d;
+  }));
+}
+$("add-step").onclick = () => { if (steps.length >= 5) return; steps = [...steps, {text: "", done: false}]; drawSteps(); $("steps").lastChild.querySelectorAll("input")[1].focus(); };
+
+for (const i of all("[data-set]")) i.onchange = async () => {
+  i.dataset.dirty = "1";
+  await save({[i.dataset.set]: i.type === "checkbox" ? i.checked : i.type === "number" || i.type === "range" ? +i.value || 0 : i.value.trim()});
+  delete i.dataset.dirty;
+};
+for (const i of all("[data-pick]")) i.onchange = () => { const v = i.value; i.blur(); i.dataset.key = ""; save(i.dataset.pick === "camera" ? {camera: v, camera_on: !!v} : {[i.dataset.pick]: v}); };
+for (const b of all("[data-sound]")) b.onclick = () => act("sound", b.dataset.sound);
+for (const b of all("[data-streamer]")) b.onclick = () => { if (now && b.dataset.streamer !== now.streamer) act("streamer", b.dataset.streamer); };
+$("live").onclick = () => {
+  if (Date.now() > confirmUntil) { confirmUntil = Date.now() + 4000; draw(now); setTimeout(() => now && draw(now), 4100); return; }
+  confirmUntil = 0; act("live");
+};
+$("record").onclick = () => act("record");
+$("clip").onclick = async () => { if (await act("clip")) toast("Clip saved", true); };
+$("hide").onclick = () => { now.hidden = !now.hidden; draw(now); act("hide"); };
+$("open-clips").onclick = () => act("clips");
+$("shape").onclick = () => act("shape");
+$("timer").onclick = async () => { if (await act("timer")) toast("Countdown restarted", true); };
+$("reset").onclick = async () => { if (await act("reset")) toast("Every source is back in place", true); };
+// Fields that are only ever written: the app never sends them back.
+for (const [button, field, done] of [["save-alerts", "alerts_url", "Alerts link saved"], ["save-secret", "cards_secret", "Extension secret saved"], ["save-key", "stream_key", "Stream key saved"]])
+  $(button).onclick = async () => { if (await save({[field]: $(field).value})) { $(field).value = ""; toast(done, true); } };
+
+let asked = 0, drawn = 0;
+async function refresh() {
+  const n = ++asked;
+  try {
+    const s = await (await fetch("/api/state")).json();
+    if (n > drawn) { drawn = n; draw(s); } // never an older answer over a newer one
+  } catch (e) { console.error(e); }
+}
+// The preview runs as fast as OBS hands out pictures without noticing: up to
+// 15 a second, using at most a fifth of the time, and 2 a second in a match.
+function preview() {
+  if (!now || now.obs !== "ready" || document.hidden || (screen !== "play" && screen !== "cast")) { $("pre").hidden = true; return setTimeout(preview, 300); }
+  const i = new Image(), began = performance.now();
+  const next = ok => {
+    const took = performance.now() - began, playing = now.mode === "cast" ? view.button === "Running" : now.game.info && now.game.info.match;
+    if (ok) { i.id = "pre"; i.alt = "What viewers see right now"; $("pre").replaceWith(i); }
+    setTimeout(preview, ok ? Math.max(playing ? 500 : 66, took * 5) - took : 1000);
+  };
+  i.onload = () => i.decode().then(() => next(true), () => next(false));
+  i.onerror = () => next(false);
+  i.src = "/api/preview.jpg?t=" + Date.now();
+}
+
+// --------------------------------------------- the game's files and account
+const NAMES = {main: "Main", beta: "DEV Build", vtest: "Voyager Test"};
+const TAGS = {main: "LIVE", beta: "DEV BUILD", vtest: "OFFLINE ONLY"};
+const rows = all("#versions button");
+let view = {}, shownNews = "";
+// The window hands these functions to the page. A plain browser has none.
+const launcher = (name, ...args) => window["launcher" + name] && window["launcher" + name](...args);
+function mainLabel(v) {
+  const b = v.button || "Checking";
+  return b === "Play" || b === "Play Installed" ? "Open Spectator" : b === "Running" ? "Spectator Open" : b;
+}
+const percentOf = v => v.busy ? Math.min(100, v.percent || 0) : 0;
+
+function day(date) { // "2026-12-21" -> "Dec 21"
+  const d = new Date(date + "T12:00:00");
+  return isNaN(d) ? date || "" : d.toLocaleDateString("en-US", {month: "short", day: "numeric"});
+}
+const base = v => /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1):)/.test(v.artBase || "") ? v.artBase : "";
+const picture = (v, image) => base(v) && /^[0-9a-f]{64}$/.test(image || "") ? `${base(v)}objects/${image.slice(0, 2)}/${image}` : "";
+// Builds published before the news page have only their notes.
+function newsFromNotes(notes) {
+  if (!notes.length) return {headline: "", features: []};
+  const first = notes[0], clean = t => String(t || "").replace(/^New: /, "");
+  const title = clean(first.title).split(/[,:;.](?:\s|$)/)[0];
+  let features = notes.map(n => ({title: clean(n.title), text: (n.notes || [])[0]}));
+  const named = (first.notes || []).map(n => /^([A-Z][^:.]{1,30}): ([^]+)$/.exec(n)).filter(Boolean);
+  if (named.length > 2) features = named.map(m => ({title: m[1], text: m[2]}));
+  return {headline: title.length <= 48 ? title : "Latest Changes", patch: first.patch, date: first.date, features: features.slice(0, 3)};
+}
+function renderNews(v) {
+  const key = JSON.stringify([v.channel, !!v.busy && !(v.notes || []).length, v.news, v.notes, v.artBase]);
+  if (key === shownNews) return;
+  shownNews = key;
+  const notes = v.notes || [], news = v.news || newsFromNotes(notes);
+  $("tag").textContent = TAGS[v.channel] || "";
+  $("tag").className = v.channel === "main" ? "" : "dev";
+  $("when").textContent = [news.patch && "Patch " + news.patch, day(news.date)].filter(Boolean).join(", ");
+  $("headline").textContent = news.headline || NAMES[v.channel] || "";
+  const features = (news.features || []).slice(0, 3).map(f => { const row = el("div"); row.append(el("b", f.title), el("span", f.text)); return row; });
+  if (!features.length) features.push(el("span", v.busy ? "Checking for news..." : "No patch notes for this build."));
+  $("features").replaceChildren(...features);
+  $("allNotes").hidden = !notes.length;
+  if (!notes.length && $("sheet").open) $("sheet").close();
+  $("notes").replaceChildren(...notes.flatMap(n => {
+    const head = el("h3", n.title), list = el("ul");
+    head.append(el("small", day(n.date)));
+    list.append(...(n.notes || []).map(line => el("li", line)));
+    return [head, list];
+  }));
+  const fresh = (news.voyagers || []).filter(n => picture(v, n.image)).slice(0, 4), tiles = $("fresh").lastElementChild;
+  $("fresh").hidden = !fresh.length;
+  tiles.replaceChildren(...fresh.map(n => {
+    const tile = el("div", "", "tile"), img = el("img");
+    img.alt = ""; img.src = picture(v, n.image);
+    img.onerror = () => { tile.remove(); $("fresh").hidden = !tiles.childElementCount; }; // offline: no broken pictures
+    tile.append(img, el("div", n.name, "d"), el("p", n.title));
+    return tile;
+  }));
+}
+function renderAccount(v) {
+  const p = v.player || {}, signed = !!p.id, src = p.avatar_url || "", img = $("avatar");
+  $("reauthDev").hidden = !signed || !p.reauth_for_dev || !!v.waiting;
+  $("signIn").hidden = signed || !!v.waiting;
+  $("cancelLogin").hidden = !v.waiting;
+  $("me").hidden = !signed;
+  if (!signed) openMenu(false);
+  $("player").textContent = p.display_name || "";
+  $("accountMessage").textContent = $("profileMessage").textContent = v.accountMessage || "";
+  $("initials").textContent = (p.display_name || "").split(/ +/).slice(0, 2).map(s => s[0]).join("").toUpperCase();
+  if (img.dataset.src !== src) {
+    img.dataset.src = src;
+    img.hidden = true;
+    img.onload = () => { img.hidden = false; $("initials").hidden = true; };
+    img.onerror = () => { img.hidden = true; $("initials").hidden = false; };
+    if (src.startsWith("https://cdn.discordapp.com/avatars/")) img.src = src;
+    else img.removeAttribute("src");
+  }
+  $("initials").hidden = !img.hidden;
+  if (!signed && $("profilePanel").open) $("profilePanel").close();
+  if (!$("profilePanel").open) $("newName").value = p.display_name || "";
+  const matches = (v.matches || []).slice(0, 20);
+  $("matches").hidden = !matches.length;
+  $("noMatches").hidden = !!matches.length;
+  $("matches").tBodies[0].replaceChildren(...matches.map(m => {
+    const row = el("tr");
+    for (const value of [new Date(m.finished_at * 1000).toLocaleDateString(), m.map, m.voyager, m.won ? "Win" : "Loss", [m.kills, m.deaths, m.assists].join("/")])
+      row.insertCell().textContent = value;
+    return row;
+  }));
+}
+// Asks about the last crash. Nothing leaves the PC unless Send Report is pressed.
+function renderCrash(c) {
+  const panel = $("crashPanel");
+  if (!c) { if (panel.open) panel.close(); return; }
+  const nextQuestion = panel.dataset.id !== c.id;
+  if (nextQuestion) {
+    panel.dataset.id = c.id;
+    $("crashNote").value = "";
+    $("crashNever").checked = false;
+    openCrashText(false);
+  }
+  $("crashTitle").textContent = c.title;
+  $("crashWhen").textContent = c.when;
+  $("crashText").textContent = c.text;
+  $("crashMessage").textContent = c.message || "";
+  $("crashSend").textContent = c.sending ? "Sending" : c.message ? "Try Again" : "Send Report";
+  for (const id of ["crashSend", "crashSkip", "crashNote", "crashNever"]) $(id).disabled = !!c.sending;
+  // Not in the way of someone on air: the question waits until they stop.
+  if (!panel.open && !$("profilePanel").open && !$("sheet").open && !(now && now.live)) { panel.showModal(); $("crashNote").focus(); }
+  else if (panel.open && nextQuestion) $("crashNote").focus(); // a stray Enter must not send the next report
+}
+function openCrashText(open) {
+  $("crashText").hidden = !open;
+  $("crashMore").textContent = open ? "Hide The Full Report" : "Show The Full Report";
+  $("crashMore").setAttribute("aria-expanded", open);
+}
+function render(v) {
+  view = v;
+  renderCrash(v.crash);
+  renderAccount(v);
+  renderNews(v);
+  const button = v.button || "Checking", percent = Math.floor(percentOf(v));
+  const label = mainLabel(v) + (percent ? ` ${percent}%` : "");
+  const states = Object.fromEntries((v.versions || []).map(r => [r.id, r.state]));
+  for (const row of rows) {
+    const id = row.dataset.id, on = id === v.channel;
+    row.hidden = !(id in states);
+    row.setAttribute("aria-pressed", on);
+    row.disabled = !!v.busy;
+    row.lastElementChild.textContent = on && (v.busy || button === "Running") ? label : states[id] || "";
+  }
+  const signed = !!(v.player || {}).id;
+  if (signed || v.betaUnlocked) $("codeRow").hidden = true;
+  $("codeBtn").hidden = signed || !!v.betaUnlocked || !$("codeRow").hidden;
+  $("name").textContent = NAMES[v.channel] || v.label || "";
+  const patch = (v.news || (v.notes || [])[0] || {}).patch;
+  if (patch) $("name").append(" ", el("span", "Patch " + patch));
+  $("status").textContent = v.status || "";
+  $("status").className = v.bad ? "bad" : "";
+  $("builds").textContent = `Installed: ${v.installed || "Not Installed"}  ·  On The Server: ${v.latest || "Unknown"}`;
+  $("button").textContent = label;
+  $("fill").style.width = percentOf(v) + "%";
+  $("play").disabled = !pressable();
+  $("verify").disabled = !!v.busy || button === "Running";
+  $("ver").textContent = v.version ? APP_NAME + " v" + v.version : "";
+  // The same news for whoever is on Home or in Setup.
+  $("home-game").hidden = !(v.busy || button === "Running" || v.bad);
+  $("home-label").textContent = label;
+  $("home-status").textContent = v.status || "";
+  $("home-track").hidden = !percent; $("home-fill").style.width = percentOf(v) + "%";
+  if (!now || now.mode === "cast") light("s-game", button === "Running" ? "on" : v.busy ? "warn" : "", button === "Running" ? "Spectator Open" : v.busy ? label : "Spectator Closed");
+  if (now) drawStart(now);
+}
+function openMenu(open) { $("menu").hidden = !open; $("me").setAttribute("aria-expanded", open); }
+function openCode(open) { $("codeRow").hidden = !open; $("codeBtn").hidden = open; (open ? $("code") : $("codeBtn")).focus(); }
+window.render = render;
+const click = (id, f) => $(id).addEventListener("click", f);
+for (const row of rows) row.onclick = () => { if (row.dataset.id !== view.channel) launcher("Pick", row.dataset.id); };
+for (const b of all("[data-link]")) b.onclick = () => launcher("Link", b.dataset.link);
+click("signIn", () => launcher("SignIn"));
+click("reauthDev", () => launcher("SignIn"));
+click("cancelLogin", () => launcher("CancelSignIn"));
+click("me", () => openMenu($("menu").hidden));
+click("signOut", () => { openMenu(false); launcher("SignOut"); });
+click("profile", () => { openMenu(false); $("profilePanel").showModal(); launcher("Profile"); });
+click("closeProfile", () => $("profilePanel").close());
+click("allNotes", () => $("sheet").showModal());
+click("closeNotes", () => $("sheet").close());
+for (const id of ["profilePanel", "sheet"]) $(id).addEventListener("close", () => renderCrash(view.crash));
+click("crashMore", () => openCrashText($("crashText").hidden));
+click("crashSend", () => launcher("CrashSend", view.crash.id, $("crashNote").value, $("crashNever").checked));
+click("crashSkip", () => launcher("CrashSkip", view.crash.id, $("crashNever").checked));
+$("crashPanel").addEventListener("cancel", e => { e.preventDefault(); if (!(view.crash || {}).sending) $("crashSkip").click(); });
+click("play", () => launcher("Press"));
+click("verify", () => launcher("Verify"));
+click("folder", () => launcher("OpenFolder"));
+click("codeBtn", () => openCode(true));
+click("codeCancel", () => openCode(false));
+$("codeRow").addEventListener("submit", e => { e.preventDefault(); launcher("Code", $("code").value); });
+$("renameForm").addEventListener("submit", e => { e.preventDefault(); launcher("Rename", $("newName").value); });
+document.addEventListener("click", e => { if (!$("account").contains(e.target)) openMenu(false); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+  if (!$("menu").hidden) { openMenu(false); $("me").focus(); }
+  else if (!$("codeRow").hidden) openCode(false);
+});
+// Right-click stays for pasting into a field.
+document.addEventListener("contextmenu", e => { if (!e.target.closest("input, textarea, #crashText")) e.preventDefault(); });
+
+setInterval(() => { if (view.crash && !$("crashPanel").open) renderCrash(view.crash); }, 1000); // once the stream has ended
+render(view);
+(async () => { const v = await launcher("View"); if (v) render(v); })();
+preview();
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>

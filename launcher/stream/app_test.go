@@ -1,4 +1,4 @@
-package main
+package stream
 
 import (
 	"net"
@@ -143,10 +143,18 @@ func TestRemoteKeepsWhatIsThere(t *testing.T) {
 	}
 }
 
+// playEngine is an engine on a PC where Play is on.
+func playEngine(t *testing.T, file, base string) *engine {
+	t.Helper()
+	e := newEngine(file, base)
+	e.set.Mode, e.set.PlayAllowed = modePlay, true
+	return e
+}
+
 func TestServer(t *testing.T) {
 	const host = "127.0.0.1:47841"
 	file := filepath.Join(t.TempDir(), "settings.json")
-	e := newEngine(file, "http://"+host)
+	e := playEngine(t, file, "http://"+host)
 	h := e.handler(host)
 	ask := func(method, target, body, askHost, origin string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -235,7 +243,7 @@ func TestFeedAnswersTheGame(t *testing.T) {
 }
 
 func TestCountdown(t *testing.T) {
-	e := newEngine(filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
 	since := func() int64 { return e.overlaySettings()["starting"].(obj)["since"].(int64) }
 	if since() != 0 || e.restartTimer() == nil {
 		t.Fatal("no countdown before the scene shows")
@@ -262,7 +270,7 @@ func TestCountdown(t *testing.T) {
 }
 
 func TestMicHeard(t *testing.T) {
-	e := newEngine(filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
 	e.mic = srcMic
 	hear := func(name string, peak float64) bool {
 		e.heard = time.Time{}

@@ -100,10 +100,12 @@ type App struct {
 	othersBusy  bool              // checkOthers is running, guarded by mu
 	othersAgain bool              // and should run once more when it's done
 	betaCode    string
-	push        func(View)  // sends the view to the window
-	runMu       sync.Mutex  // guards the last-run record on disk
-	crash       crashReport // what Send Report would send, guarded by mu
-	crashQueue  []pendingCrash
+	push        func(View) // sends the view to the window
+	// launchArgs are added to gameArgs when the game starts, if set.
+	launchArgs func() []string
+	runMu      sync.Mutex  // guards the last-run record on disk
+	crash      crashReport // what Send Report would send, guarded by mu
+	crashQueue []pendingCrash
 	// noCrashReports is Don't Ask Again, guarded by mu.
 	noCrashReports bool
 }
@@ -691,7 +693,7 @@ func (a *App) Press() {
 			v.Installed = c.State().Version
 			a.rows[id] = "Up To Date"
 			v.Button = "Play"
-			v.Status = updater.Label(id) + " is up to date. Press Play to start."
+			v.Status = updater.Label(id) + " is up to date. Press " + openWord() + " to start."
 		})
 		return
 	}
@@ -700,6 +702,9 @@ func (a *App) Press() {
 	if a.syncAccountView(msg) {
 		a.Refresh()
 		return
+	}
+	if a.launchArgs != nil {
+		c.ExtraArgs = append(gameArgs(), a.launchArgs()...)
 	}
 	if err := c.Launch(env...); err != nil {
 		a.showRetry(err)

@@ -1,4 +1,4 @@
-package main
+package stream
 
 import (
 	"embed"
@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
 
-//go:embed overlay ui.html
+//go:embed overlay page ui.html
 var files embed.FS
 
 // The Stream Deck plugin and OBS both look for the app here.
@@ -32,12 +33,17 @@ func (e *engine) state() obj {
 		clips = []clip{}
 	}
 	shown := s
-	shown.ChatURL, shown.AlertsURL, shown.CardsSecret = "", "", ""
+	shown.ChatURL, shown.AlertsURL, shown.CardsSecret, shown.StreamKey = "", "", "", ""
+	scenes := sceneOrder
+	if s.Mode == modeCast {
+		scenes = append(slices.Clone(castScenes), "Standings", sceneHidden)
+	}
 	return obj{
 		"obs": e.obsState, "note": e.obsNote, "obs_version": e.version,
 		"live": e.live, "live_time": e.liveTime, "live_trouble": e.liveTrouble,
 		"recording": e.recording, "record_time": e.recordTime,
-		"scene": e.scene, "scenes": sceneOrder, "hidden": e.scene == sceneHidden, "hotkey": e.hotkey,
+		"mode": s.Mode, "play_allowed": s.PlayAllowed, "streamer": s.Uses, "relay_engine": e.engineExe != "", "stream_key": s.StreamKey != "",
+		"scene": e.scene, "scenes": scenes, "hidden": e.scene == sceneHidden, "hotkey": e.hotkey,
 		"mic": e.micOn, "has_mic": e.mic != "", "mic_heard": time.Since(e.heard) < 2*time.Second, "mics": e.mics, "game_sound": e.gameOn, "pc_sound": e.pcOn,
 		"windows": e.windows, "cameras": e.cameras,
 		"game": game, "clips": clips, "clips_note": e.clipsNote, "clips_on": e.buffer,
@@ -100,7 +106,18 @@ type order struct {
 }
 
 func (e *engine) do(o order) error {
+	cast := e.settings().Mode == modeCast
+	if cast && slices.Contains([]string{"scene", "timer", "reset", "shape", "next_step", "clip"}, o.Action) {
+		return errors.New("That is part of Play. In Cast the scenes change by themselves")
+	}
 	switch o.Action {
+	case "mode":
+		if err := e.setMode(o.Value); err != nil {
+			return err
+		}
+		return e.openScenes()
+	case "streamer":
+		return e.setStreamer(o.Value)
 	case "scene":
 		return e.show(o.Value)
 	case "hide":
@@ -118,16 +135,13 @@ func (e *engine) do(o order) error {
 	case "timer":
 		return e.restartTimer()
 	case "start_obs":
-		if obsRunning() {
-			return errors.New("OBS is already open")
-		}
-		return startOBS()
+		return e.host().start()
 	case "get_obs":
 		return openTarget("https://obsproject.com/download")
 	case "set_up", "reset":
-		e.mu.Lock()
-		c := e.obs
-		e.mu.Unlock()
+		e.turn.Lock()
+		defer e.turn.Unlock()
+		c := e.connected()
 		if c == nil {
 			return errNotReady
 		}
@@ -163,6 +177,7 @@ func (e *engine) handler(host string) http.Handler {
 		http.ServeFileFS(rw, r, files, "ui.html")
 	})
 	mux.Handle("GET /overlay/", http.StripPrefix("/overlay/", http.FileServerFS(overlay)))
+	mux.Handle("GET /page/", http.FileServerFS(files))
 	mux.HandleFunc("GET /settings.js", func(rw http.ResponseWriter, r *http.Request) {
 		raw, _ := json.Marshal(e.overlaySettings())
 		rw.Header().Set("Content-Type", "text/javascript; charset=utf-8")
@@ -191,13 +206,16 @@ func (e *engine) handler(host string) http.Handler {
 		done(rw, err)
 	})
 	mux.HandleFunc("POST /api/settings", func(rw http.ResponseWriter, r *http.Request) {
+		newKey := false
 		err := e.change(func(s *settings) error {
-			keep, ready, secret := s.Layout, s.SoundReady, s.CardsSecret
+			was := *s
 			// Only the fields in the request change.
 			if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 1<<16)).Decode(s); err != nil {
 				return err
 			}
-			s.Layout, s.SoundReady = keep, ready
+			// These are the app's own, or have an order of their own.
+			s.Layout, s.SoundReady, s.Mode, s.PlayAllowed, s.Uses = was.Layout, was.SoundReady, was.Mode, was.PlayAllowed, was.Uses
+			s.Linked, s.CastMic, s.CastCamera = was.Linked, was.CastMic, was.CastCamera
 			s.Channel = strings.TrimPrefix(strings.TrimSpace(s.Channel), "@")
 			if s.Channel != "" && !channelName.MatchString(s.Channel) {
 				return errors.New("That is not a Twitch channel name")
@@ -215,7 +233,7 @@ func (e *engine) handler(host string) http.Handler {
 			if s.CardsChannel != "" && !channelID.MatchString(s.CardsChannel) {
 				return errors.New("The channel number has only digits")
 			}
-			if s.CardsSecret = strings.TrimSpace(s.CardsSecret); s.CardsSecret != "" && s.CardsSecret != secret {
+			if s.CardsSecret = strings.TrimSpace(s.CardsSecret); s.CardsSecret != "" && s.CardsSecret != was.CardsSecret {
 				if _, err := (cardKeys{secret: s.CardsSecret}).token(time.Now()); err != nil {
 					return err
 				}
@@ -225,10 +243,20 @@ func (e *engine) handler(host string) http.Handler {
 				}
 				s.CardsSecret = locked
 			}
+			if s.StreamKey = strings.TrimSpace(s.StreamKey); s.StreamKey != "" && s.StreamKey != was.StreamKey {
+				locked, err := protect(s.StreamKey)
+				if err != nil {
+					return err
+				}
+				s.StreamKey, newKey = locked, true
+			}
 			s.MusicVolume = min(max(s.MusicVolume, 0), 100)
 			s.StartMinutes = min(max(s.StartMinutes, 0), 120)
 			return nil
 		})
+		if c := e.connected(); err == nil && newKey && c != nil {
+			err = e.sendKey(c)
+		}
 		done(rw, err)
 	})
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {

@@ -13,8 +13,12 @@ extends Node
 ## on Waiting, and the casters' cameras where core/obs_looks.gd has them. A scene
 ## the caster changed is never touched, and a camera they moved stays.
 ##
-## Talks obs-websocket 5, like the Relay Stream app (tools/stream_app/obs.go),
-## with the port and password OBS keeps in its own settings file.
+## Talks obs-websocket 5, like the app around the game (launcher/stream/obs.go),
+## with the port and password OBS keeps in its own settings file. That app can
+## start the game with, after "--":
+##   --link-obs           linked for this run
+##   --obs-remote=<file>  the settings file of the app's own streaming engine
+##   --caster=<name>      the first caster's name, when it changed in the app
 
 signal changed
 signal _cameras_read
@@ -28,6 +32,8 @@ const MATCH := "Match"
 const REPLAY := "Replay"
 const RESULTS := "Results"
 const STANDINGS := "Standings"
+## The app's cover over everything (launcher/stream), in the same collection.
+const HIDDEN := "Screen Hidden"
 const SCENES := [WAITING, DRAFT, MATCH, REPLAY, RESULTS, STANDINGS]
 const PICTURE := "The Relay Broadcast Window"
 const SOUND := "The Relay Sound"
@@ -38,10 +44,10 @@ const LEFT := "Set up stopped, as OBS moved to another scene collection. Press S
 const RETRY_SECONDS := 3.0
 const ANSWER_SECONDS := 10.0
 ## obs-websocket's numbers: a wrong password, "not ready" (it is switching
-## collections), and the events for scenes, collections and OBS closing.
+## collections), and the events for scenes, collections, sources and OBS closing.
 const WRONG_PASSWORD := 4009
 const NOT_READY := 207
-const EVENTS := 1 | 2 | 4
+const EVENTS := 1 | 2 | 4 | 8
 
 ## OBS's settings for its remote control. Tests point it at their own.
 static var remote_file := ""
@@ -77,6 +83,14 @@ var _password := ""
 var _next_id := 0
 var _waiting := {}
 var _moment := ""
+## The last of our scenes that was on, and whether the moment changed since OBS
+## left it for a scene that isn't ours.
+var _ours := ""
+var _missed := false
+## The caster's own choice, which --link-obs leaves alone, and the last name the
+## app handed over.
+var _chosen := false
+var _handed := ""
 ## {scene: [{box, name}]}: the cameras standing where the app put them.
 var _shown := {}
 var _reading := false
@@ -100,15 +114,35 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)
-	on = bool(cfg.get_value("obs", "on", false))
+	_chosen = bool(cfg.get_value("obs", "on", false))
+	on = _chosen
 	for i in casters.size():
 		casters[i] = str(cfg.get_value("casters", str(i), ""))
+	_handed = str(cfg.get_value("app", "caster", ""))
+	_take(OS.get_cmdline_user_args())
 	note = "" if on else "Off"
+
+
+## Does what the app asks for on the command line.
+func _take(args: PackedStringArray) -> void:
+	for arg in args:
+		var value := arg.substr(arg.find("=") + 1)
+		if arg == "--link-obs":
+			on = true
+		elif arg.begins_with("--obs-remote=") and value.is_absolute_path():
+			remote_file = value
+		elif arg.begins_with("--caster="):
+			value = value.strip_edges().left(40)
+			if value != "" and value != _handed:
+				_handed = value
+				casters[0] = value
+				_save()
 
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("obs", "on", on)
+	cfg.set_value("obs", "on", _chosen)
+	cfg.set_value("app", "caster", _handed)
 	for i in casters.size():
 		cfg.set_value("casters", str(i), casters[i])
 	cfg.save(SETTINGS)
@@ -116,6 +150,7 @@ func _save() -> void:
 
 func set_on(value: bool) -> void:
 	on = value
+	_chosen = value
 	_save()
 	_drop("" if on else "Off")
 	_retry_left = 0.0
@@ -190,10 +225,14 @@ func _switch() -> void:
 		if _ws != ws or setting_up:
 			return
 	scene = str(got.data.get("currentProgramSceneName", ""))
+	_missed = not scene in SCENES
+	if not _missed:
+		_ours = scene
 	# The moment may have changed again while OBS answered: go to the newest.
 	# A collection made before the Standings scene shows it on the last one.
 	if scene in SCENES and _moment in scenes and scene != _moment:
 		_ask("SetCurrentProgramScene", {"sceneName": _moment})
+		_ours = _moment
 	_tell()
 
 
@@ -280,6 +319,13 @@ func _on_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"CurrentProgramSceneChanged":
 			scene = str(data.get("sceneName", ""))
+			if scene in SCENES:
+				# Back where OBS left off, as when the app shows the screen again:
+				# catch up. Another of our scenes is the caster's pick, and stays.
+				if _missed and scene == _ours:
+					_moment = ""
+				_missed = false
+				_ours = scene
 			_tell()
 		"CurrentSceneCollectionChanging":
 			# Names the collection OBS is leaving.
@@ -288,6 +334,10 @@ func _on_event(kind: String, data: Dictionary) -> void:
 		"SceneListChanged", "SceneNameChanged", "SceneCreated", "SceneRemoved", "CurrentSceneCollectionChanged":
 			if not setting_up:
 				_look()
+		"InputSettingsChanged":
+			# A webcam picked in the app, or in OBS.
+			if data.get("inputName", "") in CAMERAS and ready_to_switch and not setting_up:
+				_cameras_changed()
 		"ExitStarted":
 			_drop("OBS isn't open on this computer")
 
@@ -328,6 +378,8 @@ func _tell() -> void:
 	var missing := SCENES.filter(func(s: String) -> bool: return not s in scenes)
 	if missing.size() == SCENES.size():
 		_say("Linked. OBS has no Relay scenes open yet: press Set Up Scenes")
+	elif scene == HIDDEN:
+		_say("Linked. The screen is hidden from the app. Press Show Screen there to bring it back")
 	elif not scene in SCENES:
 		_say("Linked. OBS stays on your scene \"%s\" until you pick one of the Relay scenes" % scene)
 	elif not missing.is_empty():
@@ -342,7 +394,7 @@ func short_state() -> String:
 		return "Off"
 	if not ready_to_switch:
 		return "Not Linked"
-	return scene if scene in SCENES else "Your Scene"
+	return scene if scene in SCENES or scene == HIDDEN else "Your Scene"
 
 
 func _say(text: String) -> void:
@@ -430,6 +482,11 @@ func set_caster(i: int, text: String) -> void:
 ## Gives caster `i` the webcam `value`, or none.
 func set_webcam(i: int, value: String) -> void:
 	await _call("SetInputSettings", {"inputName": CAMERAS[i], "inputSettings": {camera_field: value}})
+	await _read_cameras()
+	_tell()
+
+
+func _cameras_changed() -> void:
 	await _read_cameras()
 	_tell()
 

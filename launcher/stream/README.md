@@ -1,0 +1,26 @@
+# The streaming half of The Relay Spectator
+
+Package `stream` runs OBS Studio for the app and serves its page. It was the Relay Stream app. OBS Studio 31 or newer has to be on the PC (30.2 works, but a 4:3 camera then sticks out of its box on Gameplay).
+
+Two modes (`modes.go`), one scene collection each, so the stream has to end to change mode:
+
+- **Play**, collection "The Relay Stream": this app builds the scenes (`scenes.go`) and switches them. Raise `layoutVersion` when a source moves.
+- **Cast**, collection "The Relay Broadcast": the game makes the scenes and switches them (`core/obs_link.gd`). Here the app goes live, records, hides the screen (it adds the scene Screen Hidden) and hands over the mic and webcam picked in Setup, once for each change.
+
+The files:
+
+- `stream.go`: what the window uses. `settings.go` moves Relay Stream's settings over the first time and leaves its file as it is.
+- `streamer.go`: which program streams. OBS Studio, or The Relay's own engine when `RelayEngine.exe` is next to the app. Both answer the same obs-websocket requests, so nothing else in here knows which one it is.
+- `obs.go`, `remote.go`: talks to OBS, and turns its remote control on, with a password, before starting it.
+- `engine.go`: live, record, hide, sound, scene switching, clips through the replay buffer (Play only).
+- `game.go`: listens to the game's `StreamFeed` (`core/stream_feed.gd`, UDP 127.0.0.1:47833), for Play.
+- `overlay/`: the pages OBS shows, 1920 x 1080. They read `/settings.js` every 1.5 s. The openings in `overlay.js` and the places in `scenes.go` must match.
+- `server.go`, `ui.html`, `page/`: the app's page, and the local address (127.0.0.1:47841) that OBS and the Stream Deck plugin use. Widget links, the extension secret and the stream key never leave through it.
+
+The windows Play finds by itself are Claude, Relay Design Tools and the game, never the Spectator's own. To keep a window off the stream, pick "Keep off stream". A source hidden in OBS itself can come back when the app connects again.
+
+Settings are in `%LOCALAPPDATA%\RelaySpectator\stream-settings.json`.
+
+`assets.sh` copies the portraits and joins the music for the overlay (needs ffmpeg); `../build.sh` runs it. Test with `go test .`; `obs_test.go` says how to run against a real OBS. `go run -tags studio .. DIR -play` serves the page on Linux.
+
+`../../tools/stream_deck` is the Stream Deck plugin: `build.py` packs it, `test.js` tests it. Its caster keys talk to the game (`core/caster_deck.gd`).

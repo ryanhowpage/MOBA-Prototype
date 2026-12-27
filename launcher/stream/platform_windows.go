@@ -1,4 +1,4 @@
-package main
+package stream
 
 import (
 	"encoding/base64"
@@ -45,10 +45,12 @@ func processes(f func(id uint32, exe string) bool) {
 	}
 }
 
-func obsRunning() bool {
+func obsRunning() bool { return programRunning("obs64.exe") }
+
+func programRunning(name string) bool {
 	found := false
 	processes(func(_ uint32, exe string) bool {
-		found = strings.EqualFold(exe, "obs64.exe")
+		found = strings.EqualFold(exe, name)
 		return !found
 	})
 	return found

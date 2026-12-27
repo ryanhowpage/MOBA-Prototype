@@ -60,6 +60,18 @@ lists the `spectator` feature (`build_features` in `tools/launcher_publish.py`);
 Main does not until Ryan opens LIVE to casters. Raise `SpectatorVersion` in
 `flavor.go` to publish a new one; `Version` is the launcher's and stays as it is.
 
+The Spectator is also the stream app: built with `-tags studio` it carries
+`stream/` (see its README) and its window shows that package's page
+(`studio_windows.go`), with the launcher's part bound in. It has two modes.
+**Cast** runs the stream of a match you spectate. **Play** runs the stream of
+your own matches and of work on the game, as the Relay Stream app did. Play
+shows only on a PC where Relay Stream was used, or when the app was started once
+with `-play`; everybody else sees only Cast.
+
+To try a build before it is published, add `-X main.testCopy=1` to its ldflags:
+it is called "Test Copy" and never replaces itself with the published app. Put
+it next to the installed `RelaySpectator.exe` to use the same games.
+
 ## The update server
 
 The files live in **object storage at Vultr** (the same host as the game

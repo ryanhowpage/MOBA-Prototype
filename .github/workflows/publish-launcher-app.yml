@@ -43,8 +43,12 @@ jobs:
           mkdir -p build
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o build/RelayLauncher.exe .
           ls -l build/RelayLauncher.exe
-          # The Spectator app is the same code with its own name (launcher/flavor.go).
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w -X main.flavor=spectator" -o build/RelaySpectator.exe .
+          # The Spectator app is the same code with its own name (launcher/flavor.go)
+          # and the streaming half (launcher/stream).
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          stream/assets.sh
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet -tags studio .
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags studio -ldflags "-H windowsgui -s -w -X main.flavor=spectator" -o build/RelaySpectator.exe .
           ls -l build/RelaySpectator.exe
 
       - name: Publish if the version is new

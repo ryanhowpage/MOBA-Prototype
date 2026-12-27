@@ -1,4 +1,4 @@
-package main
+package stream
 
 import (
 	"encoding/json"
@@ -60,6 +60,21 @@ type settings struct {
 	FollowMatch bool `json:"follow_match"`
 	AutoClips   bool `json:"auto_clips"`
 	Layout      int  `json:"layout"`
+
+	// Mode is modePlay or modeCast. Play is Ryan's own: it only opens on a PC
+	// that used Relay Stream before, or where the app was started with -play.
+	Mode        string `json:"mode"`
+	PlayAllowed bool   `json:"play_allowed"`
+	// Uses is the program that streams, usesOBS or usesRelay. The Relay engine
+	// needs the stream key, locked to this Windows account like the secret.
+	Uses      string `json:"uses"`
+	StreamKey string `json:"stream_key"`
+	// Linked is true once the broadcast scenes were seen in OBS: from then on
+	// the game links to OBS by itself.
+	Linked bool `json:"linked"`
+	// The mic and webcam the broadcast scenes got last.
+	CastMic    string `json:"cast_mic"`
+	CastCamera string `json:"cast_camera"`
 }
 
 func defaults() settings {
@@ -131,7 +146,38 @@ func loadSettings(file string) settings {
 	if s.MicDevice == "" {
 		s.MicDevice = "default"
 	}
+	if s.Uses != usesRelay {
+		s.Uses = usesOBS
+	}
+	if !s.PlayAllowed {
+		s.Mode = modeCast
+	} else if s.Mode != modeCast {
+		s.Mode = modePlay
+	}
 	return s
+}
+
+// importSettings takes over what the Relay Stream app remembered, the first
+// time. Its own file stays as it is.
+func importSettings(file, old string) error {
+	_, err := os.Stat(file)
+	fresh := os.IsNotExist(err)
+	s := loadSettings(file)
+	if fresh {
+		s.Streamer = "" // the defaults are Ryan's
+	}
+	if raw, err := os.ReadFile(old); err == nil && !s.PlayAllowed {
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return err
+		}
+		s.PlayAllowed = true
+		if fresh {
+			s.Mode = modePlay
+		}
+	} else if !fresh {
+		return nil
+	}
+	return saveSettings(file, s)
 }
 
 func saveSettings(file string, s settings) error {
@@ -201,9 +247,19 @@ func findGame(windows []choice) string {
 	for _, w := range windows {
 		title, class, exe := windowParts(w.Value)
 		exe = strings.ToLower(exe)
+		if isSpectator(w.Value) {
+			continue
+		}
 		if class == "Engine" && !strings.Contains(exe, "godot") && (strings.HasPrefix(exe, "moba") || strings.HasPrefix(title, "The Relay")) {
 			return w.Value
 		}
 	}
 	return ""
+}
+
+// isSpectator says whether a window belongs to the game opened for casting,
+// which is the same program (core/spectator_app.gd, ui/control_window.gd).
+func isSpectator(value string) bool {
+	title, class, _ := windowParts(value)
+	return class == "Engine" && (strings.HasPrefix(title, "The Relay Spectator") || strings.HasPrefix(title, "Control Window"))
 }

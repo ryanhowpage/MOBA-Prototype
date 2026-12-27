@@ -1,4 +1,4 @@
-package main
+package stream
 
 import (
 	"crypto/sha256"
@@ -22,6 +22,7 @@ const (
 	obsClosed  = "closed"  // press Start OBS
 	obsLocked  = "locked"  // open, but its remote control is off
 	obsOther   = "other"   // connected, another scene collection is showing
+	obsUnmade  = "unmade"  // connected, and the game has not made the broadcast scenes
 	obsReady   = "ready"
 )
 
@@ -32,10 +33,15 @@ type clip struct {
 }
 
 type engine struct {
+	// turn keeps a look at OBS and a change of mode apart. Taken before every
+	// other lock.
+	turn sync.Mutex
 	mu   sync.Mutex
-	file string
-	base string
-	set  settings
+	// engineExe is The Relay's own engine, "" where there is none.
+	engineExe string
+	file      string
+	base      string
+	set       settings
 	// work keeps scene building, window changes and switches one at a time.
 	work sync.Mutex
 	// applied is what the sources in OBS were last set to, and after it what
@@ -138,6 +144,12 @@ func (e *engine) apply() error {
 	e.mu.Lock()
 	set, c, ready := e.set, e.obs, e.obsState == obsReady
 	e.mu.Unlock()
+	if set.Mode == modeCast {
+		if !ready {
+			return nil
+		}
+		return e.applyCast(c)
+	}
 	other := func(b settings) bool { return sources(b) != sources(set) }
 	if !ready || (e.applied != nil && !slices.ContainsFunc(e.applied, other)) {
 		return nil
@@ -197,7 +209,7 @@ func (e *engine) run() {
 }
 
 func (e *engine) connect() *obsClient {
-	r := obsRemote()
+	host := e.host()
 	state, note := obsClosed, ""
 	defer func() {
 		e.mu.Lock()
@@ -206,11 +218,14 @@ func (e *engine) connect() *obsClient {
 		}
 		e.mu.Unlock()
 	}()
-	if !obsRunning() {
+	if !host.running() {
 		return nil
 	}
+	r := host.remote()
 	if !r.enabled {
-		state = obsLocked
+		if _, ours := host.(relayEngine); !ours {
+			state = obsLocked
+		}
 		return nil
 	}
 	c, err := dialOBS(r.port, r.password)
@@ -239,11 +254,17 @@ func (c *obsClient) callLocked(mu *sync.Mutex, request string) (obj, error) {
 	return c.call(request, nil)
 }
 
-// prepare finishes connecting when OBS already shows the Relay scenes.
+// prepare finishes connecting when OBS already shows this mode's scenes.
 func (e *engine) prepare(c *obsClient) {
-	list, err := c.call("GetSceneCollectionList", nil)
-	if err == nil && str(list, "currentSceneCollectionName") == collection {
-		err = e.setUp(c, false)
+	e.turn.Lock()
+	defer e.turn.Unlock()
+	err := e.sendKey(c)
+	if err == nil && e.settings().Mode == modePlay {
+		var list obj
+		list, err = c.call("GetSceneCollectionList", nil)
+		if err == nil && str(list, "currentSceneCollectionName") == collection {
+			err = e.setUp(c, false)
+		}
 	}
 	if err != nil {
 		e.note(err.Error())
@@ -267,11 +288,17 @@ func (e *engine) setUp(c *obsClient, reset bool) error {
 func (e *engine) build(c *obsClient, reset bool) error {
 	e.work.Lock()
 	defer e.work.Unlock()
-	made, err := openCollection(c)
+	set := e.settings()
+	if set.Mode == modeCast {
+		if _, err := openCollection(c, castCollection, false); err != nil {
+			return err
+		}
+		return e.buildCast(c)
+	}
+	made, err := openCollection(c, collection, true)
 	if err != nil {
 		return err
 	}
-	set := e.settings()
 	special, err := c.call("GetSpecialInputs", nil)
 	if err != nil {
 		return err
@@ -363,6 +390,8 @@ func (e *engine) hasInput(c *obsClient, name string) bool {
 }
 
 func (e *engine) poll(c *obsClient, slow bool) error {
+	e.turn.Lock()
+	defer e.turn.Unlock()
 	stream, err := c.call("GetStreamStatus", nil)
 	if err != nil {
 		return err
@@ -391,8 +420,31 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	total, skipped := num(stream, "outputTotalFrames"), num(stream, "outputSkippedFrames")
 	e.liveTrouble = yes(stream, "outputReconnecting") || num(stream, "outputCongestion") > .5 || (total > 600 && skipped/total > .02)
 	e.recording, e.recordTime = yes(record, "outputActive"), clock(num(record, "outputDuration"))
-	ready, pc, mic := e.obsState == obsReady, e.pc, e.mic
+	ready, pc, mic, set := e.obsState == obsReady, e.pc, e.mic, e.set
 	e.mu.Unlock()
+	cast := set.Mode == modeCast
+	if cast {
+		// The game makes these scenes, so they can come and go at any time.
+		state, err := castState(c)
+		if err != nil {
+			return err
+		}
+		if state == obsReady && !ready {
+			e.work.Lock()
+			err = e.buildCast(c)
+			e.work.Unlock()
+			if err != nil {
+				e.note(err.Error())
+			}
+			return nil
+		}
+		e.mu.Lock()
+		e.obsState = state
+		if state != obsReady {
+			e.obsNote = ""
+		}
+		e.mu.Unlock()
+	}
 	if !ready {
 		return nil
 	}
@@ -400,7 +452,7 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	if err != nil {
 		return err
 	}
-	if str(list, "currentSceneCollectionName") != collection {
+	if str(list, "currentSceneCollectionName") != set.collection() {
 		e.mu.Lock()
 		e.obsState = obsOther
 		e.mu.Unlock()
@@ -413,16 +465,22 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 		m, err := c.call("GetInputMute", obj{"inputName": name})
 		return err == nil && !yes(m, "inputMuted")
 	}
-	micOn, gameOn, pcOn := on(mic), on(srcGameSound), on(pc)
+	micOn, gameOn, pcOn := on(mic), on(set.gameSound()), on(pc)
 	e.mu.Lock()
 	e.micOn, e.gameOn, e.pcOn = micOn, gameOn, pcOn
 	e.mu.Unlock()
-	e.checkGame()
-	e.keepBuffer(c)
+	if !cast {
+		e.checkGame()
+		e.keepBuffer(c)
+	}
 	if slow {
 		// Whatever OBS refused before gets another try.
 		if err = e.apply(); err != nil {
 			e.note(err.Error())
+		}
+		if cast {
+			e.findDevices(c)
+			return nil
 		}
 		return e.findWindows(c)
 	}
@@ -456,7 +514,7 @@ func (e *engine) findWindows(c *obsClient) error {
 	set := e.set
 	e.mu.Unlock()
 	open := func(v string) bool {
-		return slices.ContainsFunc(wins, func(w choice) bool { return sameWindow(v, w.Value) })
+		return slices.ContainsFunc(wins, func(w choice) bool { return sameWindow(v, w.Value) && !isSpectator(w.Value) })
 	}
 	claude, tools, game := set.Claude, set.Tools, set.Game
 	if claude != neverShow && !open(claude) {
@@ -537,7 +595,7 @@ func (e *engine) onAir() (string, error) {
 
 // showNow does the switch. Hold switching.
 func (e *engine) showNow(scene string) error {
-	if !slices.Contains(sceneOrder, scene) {
+	if e.settings().Mode == modePlay && !slices.Contains(sceneOrder, scene) {
 		return errors.New("No such scene")
 	}
 	c, err := e.client()
@@ -586,7 +644,11 @@ func (e *engine) hide() error {
 		e.mu.Lock()
 		back := e.beforeHidden
 		e.mu.Unlock()
-		if !slices.Contains(sceneOrder, back) {
+		if e.settings().Mode == modeCast {
+			if back == "" {
+				back = castWaiting
+			}
+		} else if !slices.Contains(sceneOrder, back) {
 			back = sceneBreak
 		}
 		return e.showNow(back)
@@ -620,6 +682,9 @@ func (e *engine) toggleLive() error {
 	// Only whether a key is there: it is never kept or passed on.
 	s, _ := service["streamServiceSettings"].(map[string]any)
 	if str(s, "key") == "" && str(service, "streamServiceType") == "rtmp_common" {
+		if e.settings().Uses == usesRelay {
+			return errors.New("Add your stream key in Setup first")
+		}
 		return errors.New("Connect your Twitch account in OBS first: Settings, then Stream")
 	}
 	// The app's own picture of OBS can be a second old: ask again.
@@ -627,8 +692,8 @@ func (e *engine) toggleLive() error {
 	if err != nil {
 		return err
 	}
-	if str(list, "currentSceneCollectionName") != collection {
-		return errors.New("OBS is showing other scenes. Press Set Up Scenes first")
+	if str(list, "currentSceneCollectionName") != e.settings().collection() {
+		return errors.New("OBS is showing other scenes. Open the Relay scenes first")
 	}
 	_, err = c.call("StartStream", nil)
 	return err
@@ -651,7 +716,7 @@ func (e *engine) toggleSound(which string) error {
 	e.mu.Lock()
 	mic, pc := e.mic, e.pc
 	e.mu.Unlock()
-	name := map[string]string{"mic": mic, "game": srcGameSound, "pc": pc}[which]
+	name := map[string]string{"mic": mic, "game": e.settings().gameSound(), "pc": pc}[which]
 	if name == "" {
 		return errors.New("OBS has no such sound source")
 	}
@@ -719,6 +784,9 @@ func (e *engine) keepBuffer(c *obsClient) {
 }
 
 func (e *engine) saveClip(name string) error {
+	if e.settings().Mode == modeCast {
+		return errors.New("Clips are part of Play")
+	}
 	c, err := e.client()
 	if err != nil {
 		return err
@@ -746,6 +814,9 @@ func (e *engine) watchEvents(c *obsClient) {
 		case ev := <-c.events:
 			switch ev.Type {
 			case "ReplayBufferSaved":
+				if e.settings().Mode == modeCast {
+					continue // a caster's own replay buffer
+				}
 				e.keepClip(str(ev.Data, "savedReplayPath"), time.Now())
 			case "InputVolumeMeters":
 				e.listen(ev.Data)
@@ -821,6 +892,10 @@ func (e *engine) openClips() error {
 func (e *engine) onPacket(p packet) {
 	now := time.Now()
 	e.mu.Lock()
+	if e.set.Mode == modeCast {
+		e.mu.Unlock()
+		return
+	}
 	n := e.game.feed(p, now)
 	if len(p.Tips) > 0 {
 		e.tips = p.Tips

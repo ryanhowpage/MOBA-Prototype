@@ -1,5 +1,5 @@
 extends Node
-## Live match info for Ryan's stream app (tools/stream_app, "Relay Stream").
+## Live match info for Ryan's stream app (launcher/stream, its Play mode).
 ## Autoloaded as "StreamFeed". Twice a second the client sends one small JSON
 ## packet to PORT on this same computer; if the app isn't open nobody receives
 ## it and nothing else happens. Only what the player's own screen already shows

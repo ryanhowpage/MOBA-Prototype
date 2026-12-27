@@ -1,4 +1,4 @@
-package main
+package stream
 
 import (
 	"errors"
@@ -112,12 +112,12 @@ var kind = kinds{
 	color: "color_source_v3",
 }
 
-var errLive = errors.New("OBS is live or recording with another scene collection. Stop that first, then press Connect.")
+var errLive = errors.New("OBS is live or recording with another scene collection. Stop that first, then try again.")
 
-// openCollection switches OBS to this app's scene collection, making it the
-// first time (made is true then). It says so instead of switching while OBS
+// openCollection switches OBS to a scene collection. With create it is made the
+// first time (made is true then), without it a missing one is left missing. It says so instead of switching while OBS
 // is live or recording.
-func openCollection(c *obsClient) (made bool, err error) {
+func openCollection(c *obsClient, collection string, create bool) (made bool, err error) {
 	list, err := c.call("GetSceneCollectionList", nil)
 	if err != nil {
 		return false, err
@@ -125,15 +125,17 @@ func openCollection(c *obsClient) (made bool, err error) {
 	if str(list, "currentSceneCollectionName") == collection {
 		return false, nil
 	}
-	for _, r := range []string{"GetStreamStatus", "GetRecordStatus"} {
-		if s, err := c.call(r, nil); err == nil && yes(s, "outputActive") {
-			return false, errLive
-		}
-	}
 	request := "CreateSceneCollection"
 	made = true
 	if slices.Contains(names(list, "sceneCollections", ""), collection) {
 		request, made = "SetCurrentSceneCollection", false
+	} else if !create {
+		return false, nil
+	}
+	if on, err := busy(c); err != nil {
+		return false, err
+	} else if on {
+		return false, errLive
 	}
 	if _, err = c.call(request, obj{"sceneCollectionName": collection}); err != nil {
 		return false, err

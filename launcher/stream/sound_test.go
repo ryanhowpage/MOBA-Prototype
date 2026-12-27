@@ -1,4 +1,4 @@
-package main
+package stream
 
 import (
 	"encoding/json"
@@ -58,6 +58,12 @@ func (f *fakeOBS) answer(request string, d obj) (obj, int) {
 
 func (f *fakeOBS) dial(t *testing.T) *obsClient {
 	t.Helper()
+	return dialFake(t, f.answer)
+}
+
+// dialFake connects to an OBS that answers with answer.
+func dialFake(t *testing.T, answer func(string, obj) (obj, int)) *obsClient {
+	t.Helper()
 	up := websocket.Upgrader{}
 	s := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		ws, err := up.Upgrade(rw, r, nil)
@@ -77,7 +83,7 @@ func (f *fakeOBS) dial(t *testing.T) *obsClient {
 				RequestData            obj
 			}
 			json.Unmarshal(m.D, &q)
-			data, code := f.answer(q.RequestType, q.RequestData)
+			data, code := answer(q.RequestType, q.RequestData)
 			ws.WriteJSON(obj{"op": 7, "d": obj{"requestType": q.RequestType, "requestId": q.RequestID,
 				"requestStatus": obj{"result": code == 0, "code": code}, "responseData": data}})
 		}
@@ -94,7 +100,7 @@ func (f *fakeOBS) dial(t *testing.T) *obsClient {
 func TestSoundSetup(t *testing.T) {
 	all := []string{kind.window, kind.browser, kind.sound, kind.mic, kind.pc}
 	build := func(f *fakeOBS, e *engine) error { return e.build(f.dial(t), false) }
-	fresh := func() *engine { return newEngine(filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1") }
+	fresh := func() *engine { return playEngine(t, filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1") }
 
 	f, e := &fakeOBS{kinds: all, muted: map[string]bool{}}, fresh()
 	if err := build(f, e); err != nil || f.muted[srcMic] || !f.muted[srcPC] || e.mic != srcMic || e.pc != srcPC {
@@ -132,7 +138,7 @@ func TestSoundSetup(t *testing.T) {
 
 func TestHalfAppliedChange(t *testing.T) {
 	f := &fakeOBS{kinds: []string{kind.window, kind.browser, kind.camera}, muted: map[string]bool{}}
-	e := newEngine(filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
 	c := f.dial(t)
 	pick := func(camera string) error { return e.change(func(s *settings) error { s.Camera = camera; return nil }) }
 	e.set.Camera = "A"

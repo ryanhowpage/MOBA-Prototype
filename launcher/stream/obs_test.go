@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package stream
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,11 +23,7 @@ import (
 // overlay pages (RELAY_OBS_PAGES) stand in where OBS has no browser source.
 // With RELAY_OBS_WINDOWS, claude.png and demo.png from that folder stand in
 // for the windows, for a build machine whose graphics can't capture any.
-func TestRealOBS(t *testing.T) {
-	if os.Getenv("RELAY_OBS_PORT") == "" {
-		t.Skip("RELAY_OBS_PORT is not set")
-	}
-	pictures := os.Getenv("RELAY_OBS_PAGES")
+func linuxKinds(pictures string) {
 	kind.window, kind.windowField = "xcomposite_input", "capture_window"
 	if os.Getenv("RELAY_OBS_WINDOWS") != "" {
 		kind.window, kind.windowField = "image_source", "file"
@@ -38,7 +35,15 @@ func TestRealOBS(t *testing.T) {
 	kind.browserSettings = func(url string, w, h int) obj {
 		return obj{"file": filepath.Join(pictures, filepath.Base(url)+".png")}
 	}
-	e := newEngine(filepath.Join(t.TempDir(), "settings.json"), "http://127.0.0.1:1")
+}
+
+func TestRealOBS(t *testing.T) {
+	if os.Getenv("RELAY_OBS_PORT") == "" {
+		t.Skip("RELAY_OBS_PORT is not set")
+	}
+	pictures := os.Getenv("RELAY_OBS_PAGES")
+	linuxKinds(pictures)
+	e := playEngine(t, filepath.Join(t.TempDir(), "settings.json"), "http://127.0.0.1:1")
 	go e.run()
 	wait := func(what string, f func() bool) {
 		t.Helper()
@@ -306,4 +311,90 @@ func TestRealOBS(t *testing.T) {
 		t.Log("go live without a key:", err)
 	}
 	t.Log("clips note:", e.clipsNote)
+}
+
+// Runs against the same real OBS as TestRealOBS, with the broadcast scenes
+// made as core/obs_link.gd makes them.
+func TestRealCast(t *testing.T) {
+	if os.Getenv("RELAY_OBS_PORT") == "" {
+		t.Skip("RELAY_OBS_PORT is not set")
+	}
+	linuxKinds(os.Getenv("RELAY_OBS_PAGES"))
+	e := newEngine(filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
+	go e.run()
+	wait := func(what string, f func() bool) {
+		t.Helper()
+		for range 80 {
+			e.mu.Lock()
+			ok := f()
+			e.mu.Unlock()
+			if ok {
+				return
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		t.Fatalf("%s: state %s, note %q, scene %q", what, e.obsState, e.obsNote, e.scene)
+	}
+	must := func(what string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+	}
+	wait("connects", func() bool { return e.obs != nil && e.obsState != obsClosed })
+	c := e.connected()
+	list, err := c.call("GetSceneCollectionList", nil)
+	must("collections", err)
+	if !slices.Contains(names(list, "sceneCollections", ""), castCollection) {
+		wait("no scenes yet", func() bool { return e.obsState == obsUnmade })
+		_, err = c.call("CreateSceneCollection", obj{"sceneCollectionName": castCollection})
+		must("collection", err)
+		for i, s := range castScenes {
+			_, err = c.call("CreateScene", obj{"sceneName": s})
+			must(s, err)
+			if i > 0 {
+				continue
+			}
+			for name, k := range map[string]string{castMic: kind.mic, castSound: kind.sound, castCamera: kind.camera} {
+				_, err = c.call("CreateInput", obj{"sceneName": s, "inputName": name, "inputKind": k, "inputSettings": obj{}})
+				must(name, err)
+			}
+		}
+	} else {
+		must("open", e.do(order{Action: "set_up"}))
+	}
+	wait("ready", func() bool { return e.obsState == obsReady && e.mic == castMic && e.micOn && e.gameOn })
+	_, err = c.call("SetCurrentProgramScene", obj{"sceneName": "Match"})
+	must("match", err)
+	must("hide", e.hide())
+	time.Sleep(time.Second)
+	raw, err := e.preview()
+	must("preview", err)
+	os.WriteFile(filepath.Join(os.Getenv("RELAY_OBS_PAGES"), "obs-cast-hidden.jpg"), raw, 0o644)
+	must("show", e.hide())
+	if now, _ := e.onAir(); now != "Match" {
+		t.Fatal("back on", now)
+	}
+	must("mic off", e.toggleSound("mic"))
+	wait("mic off", func() bool { return !e.micOn })
+	must("mic on", e.toggleSound("mic"))
+	must("record", e.toggleRecord())
+	wait("recording", func() bool { return e.recording })
+	e.mu.Lock()
+	e.set.PlayAllowed = true
+	e.mu.Unlock()
+	if e.setMode(modePlay) == nil {
+		t.Fatal("not while recording")
+	}
+	must("stop", e.toggleRecord())
+	wait("stopped", func() bool { return !e.recording })
+	must("play", e.do(order{Action: "mode", Value: modePlay}))
+	must("play scenes", e.do(order{Action: "set_up"}))
+	wait("play", func() bool { return e.obsState == obsReady && e.mic == srcMic })
+	must("cast again", e.do(order{Action: "mode", Value: modeCast}))
+	wait("cast", func() bool { return e.obsState == obsReady && e.mic == castMic })
+	if err := e.toggleLive(); err == nil {
+		e.toggleLive()
+		t.Fatal("going live without a stream key must explain itself")
+	}
 }

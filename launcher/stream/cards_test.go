@@ -1,4 +1,4 @@
-package main
+package stream
 
 import (
 	"bytes"
@@ -126,7 +126,7 @@ func TestCardsCheckedBeforeAStream(t *testing.T) {
 		rw.WriteHeader(http.StatusNoContent)
 	}))
 	defer twitch.Close()
-	e := newEngine(filepath.Join(t.TempDir(), "s.json"), "")
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "")
 	keys := func(client string) {
 		e.mu.Lock()
 		e.set.Cards, e.set.CardsClient, e.set.CardsSecret, e.set.CardsChannel = true, client, "a2V5", "12345"
