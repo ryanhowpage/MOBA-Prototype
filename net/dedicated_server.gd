@@ -3144,7 +3144,10 @@ static func _private_changes(p: Dictionary, state: Dictionary) -> Dictionary:
 		if typeof(old) != typeof(v) or old != v or (old == null and not last.has(k)):
 			changed[k] = true
 	var out := {}
-	if last.is_empty() or not p.has("private_changed") or sends % PRIVATE_FULL_EVERY == 0:
+	# A delta cannot remove an optional key. Close the last recast with a
+	# reliable whole state, without sending empty windows on ordinary ticks.
+	var closed := last.has("recasts") and not state.has("recasts")
+	if closed or last.is_empty() or not p.has("private_changed") or sends % PRIVATE_FULL_EVERY == 0:
 		out = state.duplicate()
 		out["_whole"] = true
 	else:
@@ -3507,6 +3510,12 @@ func _team_kit_state(team: int) -> Dictionary:
 	}
 
 
+## Other recasts have their own counters, targets or form state.
+static func own_recast(c: Champion, key: String) -> bool:
+	return not ((key == "Q" and (PayloadKit.owns(c) or c.shark != null)) \
+		or (key == "W" and c.hawser != null) or (key in ["W", "R"] and StowawayKit.owns(c)))
+
+
 func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Dictionary:
 	if shared.is_empty():
 		shared = _team_kit_state(c.team)
@@ -3579,6 +3588,11 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		state["solar"] = c.vela_solar_stacks
 	if RocheKit.owns(c):
 		state["tide_bank"] = snappedf(c.roche_bank, 1.0)
+	for key in c._recast_until:
+		if c.alive and c._recast_until[key] > Game.match_time and own_recast(c, key):
+			if not state.has("recasts"):
+				state["recasts"] = {}
+			state.recasts[key] = c._recast_until[key]
 	if PayloadKit.owns(c):
 		# Laser Designator pips: attacks toward the next paint.
 		state["paint_n"] = c.attack_counter
@@ -6560,6 +6574,9 @@ func _private(me: Dictionary) -> void:
 	me.erase("_seq")
 	if me.get("_whole", false):
 		me.erase("_whole")
+		# Give an absent window a sequence too, so a late delta cannot reopen it.
+		if not me.has("recasts"):
+			me["recasts"] = {}
 		# Whole states come reliably on their own channel, so one can land
 		# after newer changed-keys updates. Take its value for every key no
 		# newer update has set (steady keys such as items or ranks may only
