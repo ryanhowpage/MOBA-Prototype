@@ -99,17 +99,9 @@ func show_state(shut: bool) -> void:
 	queue_redraw()
 
 
-func is_shut() -> bool:
-	return _shut
-
-
 func show_picked(on: bool) -> void:
 	_picked = on
 	queue_redraw()
-
-
-func is_picked() -> bool:
-	return _picked
 
 
 func _hover(on: bool) -> void:

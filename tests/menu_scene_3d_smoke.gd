@@ -128,8 +128,8 @@ func _begin() -> void:
 	if art != null:
 		art.set_process(false)
 		var bottom := art.get_child(art._band.get_index() + 1) as TextureRect
-		_check(bottom != null and art.clip_count() > 0, "Fight Clips has a bottom shade and a playable clip")
-		if bottom != null and art.clip_count() > 0:
+		_check(bottom != null and art._clips.size() > 0, "Fight Clips has a bottom shade and a playable clip")
+		if bottom != null and art._clips.size() > 0:
 			# Headless starts at 64 x 64. Exercise two real menu sizes.
 			var original_size := get_window().size
 			get_window().size = Vector2i(1280, 720)

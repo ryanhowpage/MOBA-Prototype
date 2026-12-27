@@ -570,11 +570,6 @@ func used_as(id: String) -> String:
 	return "ban" if steps[i].ban else "pick"
 
 
-## The step holding `id`, or -1.
-func step_of(id: String) -> int:
-	return fill.find(id)
-
-
 ## The team with the first pick in this format (Red in 3v3v3).
 func first_pick_team() -> int:
 	for st in steps:
@@ -781,12 +776,3 @@ static func small_portrait(c: ChampionData, side: int) -> Control:
 		box.add_child(pic)
 		box.tooltip_text = c.display_name
 	return box
-
-
-## The tile node for `id` (for tests).
-func tile_of(id: String) -> Control:
-	return _tiles[id].root if _tiles.has(id) else null
-
-
-func step_node(i: int) -> Control:
-	return _step_nodes[i].root if i < _step_nodes.size() else null

@@ -12,7 +12,6 @@ const PIN_SIZE := 34
 const ROW_GAP := 4
 ## Pins row plus the Buy Next row.
 const HEIGHT := PIN_SIZE * 2 + ROW_GAP
-const COL_DIM := Color(0.7, 0.7, 0.7)
 
 var shop: ShopPanel = null
 ## Panels that use the same spot (the talent and stat point pickers): while

@@ -189,7 +189,6 @@ func _start_match() -> void:
 
 	var hud := Hud.new()
 	hud.champ = player
-	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud

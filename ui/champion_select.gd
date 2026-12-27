@@ -37,8 +37,6 @@ const CARD_PORTRAIT := 38
 ## including when UI scaling leaves fewer than 1280x720 logical pixels.
 const DESIGN_SIZE := Vector2(1600, 900)
 const GRID_COLUMNS := 8
-## Rows of cards the champion window shows before it scrolls.
-const GRID_VISIBLE_ROWS := 2
 ## Icon size in the dropdowns and their lists.
 const ICON := 24
 ## Portrait size in the bot Voyager dropdowns.
@@ -47,8 +45,6 @@ const BOT_PORTRAIT := 28
 const MODE_DELTA := -3
 ## Mode dropdown metadata for 5v5 on The Spire (5v5 is Relay Prime otherwise).
 const MODE_SPIRE_FIVE := -4
-const COL_BG := DarkRelay.VOID
-const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 
 ## Set by main.gd before the screen is added.
@@ -86,9 +82,6 @@ var _grid_scroll: ScrollContainer
 var _filter := preload("res://ui/voyager_filter.gd").new()
 var _grid: GridContainer
 var _col: VBoxContainer
-## Rows of cards the champion window shows (GRID_VISIBLE_ROWS, or 1 in a
-## short window).
-var _visible_rows := GRID_VISIBLE_ROWS
 var _root: VBoxContainer
 ## The open bot Voyager picker window, if any (ui/bot_voyager_picker.gd).
 var _bot_picker: Control = null
@@ -110,8 +103,6 @@ var _header := preload("res://ui/voyager_select_header.gd").new()
 var jammer_spots: Array = [-1, -1]
 ## The offline Jammer pick (you are your team's captain; red's bots pick at random).
 var _jammer := JammerPickPanel.new()
-## Tests: run the Jammer pick even before data/jammer_rules.tres exists.
-var jammer_forced := false
 var _jammer_on := false
 var _jammer_left := 0.0
 ## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
@@ -345,8 +336,6 @@ func _build() -> void:
 	# Utility spells: two of the pool, on D and F.
 	_spell_picker = SpellPicker.new()
 	_spell_picker.button_width = 124.0
-	_spell_picker.show_suggested = false
-	_spell_picker.show_heading = false
 	_spell_picker.ids = spell_ids.duplicate()
 	_spell_picker.changed.connect(_on_spells_changed)
 	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -899,11 +888,9 @@ func _confirm() -> void:
 	confirmed.emit(_champions[_selected], _team_size)
 
 
-## The Jammer pick runs before an offline 5v5 match on Relay Prime, once the
-## Jammer objective exists (its rules, data/jammer_rules.tres).
+## The Jammer pick runs before an offline 5v5 match on Relay Prime.
 func _jammer_applies() -> bool:
-	return not online and not FirstMatches.hides("jammer") and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME \
-		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
+	return not online and not FirstMatches.hides("jammer") and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME
 
 
 func _lock_jammer_setup(locked: bool) -> void:

@@ -288,7 +288,7 @@ func _build_world() -> void:
 	for i in 2:
 		var drone := NpcModels.salvage_drone(i == 1)
 		drone.scale = Vector3.ONE * 0.55
-		set_geometry(drone, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, FAR_LOD_BIAS)
+		set_lod_bias(drone, FAR_LOD_BIAS)
 		_world.add_child(drone)
 		_drones.append(drone)
 
@@ -327,7 +327,7 @@ func _add_flank(i: int) -> void:
 	m.position = FLANK_POS[i] + Vector3(0, 0.34, 0)
 	# Turned a little toward the featured Voyager.
 	m.rotation_degrees.y = 28.0 if i == 0 else -32.0
-	set_geometry(m, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, FAR_LOD_BIAS)
+	set_lod_bias(m, FAR_LOD_BIAS)
 	_world.add_child(m)
 	m.update_state(0.0, 0.0, 1.0, false, false)
 	_flanks.append(m)
@@ -399,20 +399,12 @@ func _set_hero(d: ChampionData) -> void:
 	_flourish_count = 0
 
 
-## Sets shadow casting (and, if given, the mesh detail bias) on every mesh
-## and particle node under `root`. Pieces that already cast no shadow (glows,
-## see-through layers) stay off.
-static func set_geometry(root: Node, shadows: GeometryInstance3D.ShadowCastingSetting, lod_bias := -1.0) -> void:
+## Sets the mesh detail bias on every mesh and particle node under `root`.
+static func set_lod_bias(root: Node, bias: float) -> void:
 	for g in root.find_children("*", "GeometryInstance3D", true, false):
-		if shadows == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			g.cast_shadow = shadows
-		if lod_bias > 0.0:
-			g.lod_bias = lod_bias
+		g.lod_bias = bias
 	if root is GeometryInstance3D:
-		if shadows == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			root.cast_shadow = shadows
-		if lod_bias > 0.0:
-			root.lod_bias = lod_bias
+		root.lod_bias = bias
 
 
 ## "Featured Voyager · Name, Title · Class", every word capitalized (the
