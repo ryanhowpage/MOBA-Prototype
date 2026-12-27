@@ -20,6 +20,12 @@ const APART := 1.0
 
 static var _elephant: ArrayMesh
 
+## The light in her effects: [the glow, the body, the heart], for blows, for
+## sound and round her rider. A skin with effects of its own sets these.
+var night: Array = NIGHT
+var sound: Array = SOUND
+var gold: Array = GOLD
+
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/matriarch.gdshader")
@@ -27,18 +33,30 @@ func _init() -> void:
 	motes = false
 
 
-static func _dust(root: Node3D, puffs: Array, life := 0.8, thick := 0.55) -> PuffFx.Cloud:
-	return PuffFx.burst(root, DUST[0], DUST[1], puffs, life, thick, {"dense": 0.25, "rise": 0.5, "glow": 0.3})
+## The dust she runs in.
+func _dust(root: Node3D, puffs: Array, life := 0.8, thick := 0.55) -> void:
+	PuffFx.burst(root, DUST[0], DUST[1], puffs, life, thick, {"dense": 0.25, "rise": 0.5, "glow": 0.3})
 
 
-static func _earth(root: Node3D, puffs: Array, life := 0.7, thick := 0.5) -> void:
+## What her feet kick loose.
+func _earth(root: Node3D, puffs: Array, life := 0.7, thick := 0.5) -> void:
 	PuffFx.burst(root, EARTH[0], EARTH[1], puffs, life, thick, {"dense": 0.3, "rise": 0.3})
 
 
 ## Stars shaken loose, hanging in the dust.
-static func _stars(root: Node3D, count: int, at: Vector3, ring: float, speed := 1.2, life := 0.9) -> void:
+func _stars(root: Node3D, count: int, at: Vector3, ring: float, speed := 1.2, life := 0.9) -> void:
 	AbilityFx.particles(root, {"tex": "star", "col": Color("F3D9FF"), "add": true, "amount": count, "life": life, "speed": speed,
 		"size": 0.13, "pos": at, "ring": [0.0, ring], "gravity": Vector3(0, 0.5, 0), "damping": 1.4, "spin": true, "once": true})
+
+
+## Torn deck standing up at `pieces` ([Transform3D, delay]), one unit tall.
+func _slabs(root: Node3D, pieces: Array, life: float) -> void:
+	RiseFx.up(root, RiseFx.slab(), DECK, night[1], pieces, life, 0.5, 0.8)
+
+
+## A few of them thrown the way `way` points.
+func _chips(root: Node3D, count: int, at: Vector3, way: Vector3) -> void:
+	TossFx.fling(root, TossFx.shard(), DECK.lightened(0.1), night[1], count, at, {"aim": way + Vector3(0, 0.4, 0), "out": 6.0, "up": 3.0, "size": 0.28, "life": 0.7, "heat": 0.3, "delay": 0.1})
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -49,18 +67,18 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_stars(root, 10, Vector3(0, 1.7, 0), 0.7)
 		"hind_kick":
 			# Her front feet dig in as the weight comes forward.
-			RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], RiseFx.ring(5, 0.75 * sc, Vector3(0.4, 0.3, 0.35) * sc, 0.8), 0.45, 0.5, 0.8)
+			_slabs(root, RiseFx.ring(5, 0.75 * sc, Vector3(0.4, 0.3, 0.35) * sc, 0.8), 0.45)
 			_earth(root, PuffFx.ring(5, 0.6 * sc, 0.5 * sc, 1.0, 0.4), 0.5, 0.4)
 		"ride":
 			# The first shove tears the deck up behind her.
-			RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], RiseFx.ring(6, 0.8 * sc, Vector3(0.5, 0.38, 0.42) * sc, 0.75), 0.5, 0.5, 0.8)
+			_slabs(root, RiseFx.ring(6, 0.8 * sc, Vector3(0.5, 0.38, 0.42) * sc, 0.75), 0.5)
 			_dust(root, PuffFx.ring(8, 0.6 * sc, 0.8 * sc, 1.8, 0.7), 0.7, 0.6)
 		"trumpet":
 			_earth(root, PuffFx.ring(6, 0.5 * sc, 0.6 * sc, 0.8, 0.4), 0.5, 0.4)
 		"stampede":
-			RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], RiseFx.ring(7, 0.95 * sc, Vector3(0.6, 0.42, 0.5) * sc, 0.7, 0.24), 0.5, 0.5, 0.8)
+			_slabs(root, RiseFx.ring(7, 0.95 * sc, Vector3(0.6, 0.42, 0.5) * sc, 0.7, 0.24), 0.5)
 			_earth(root, PuffFx.ring(9, 0.7 * sc, 0.8 * sc, 2.2, 0.5, 0.24), 0.7)
-			WaveFx.roll(root, SOUND, [[1.3, 0.8, 0.3], [1.9, 0.6, 0.38], [2.5, 0.45, 0.46]], 0.45, {"waves": 9.0, "veil": 0.5})
+			WaveFx.roll(root, sound, [[1.3, 0.8, 0.3], [1.9, 0.6, 0.38], [2.5, 0.45, 0.46]], 0.45, {"waves": 9.0, "veil": 0.5})
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
@@ -92,10 +110,11 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictiona
 		"lift":
 			_seat(target if target != null else null)
 		"ram":
+			var ram: Color = sound[1].lightened(0.35) if rec.has("skin") else Color("C79BFF")
 			_dust(root, PuffFx.ring(5, 0.25, 0.5, 1.8, 1.2), 0.5, 0.5)
-			StrandFx.up(root, StrandFx.sign_of("tusk", [Vector2(-0.5, 0.35), Vector2(-0.2, -0.25), Vector2(0.25, -0.3), Vector2(0.55, 0.3)], false), StrandFx.tint(Color("C79BFF")),
+			StrandFx.up(root, StrandFx.sign_of("tusk", [Vector2(-0.5, 0.35), Vector2(-0.2, -0.25), Vector2(0.25, -0.3), Vector2(0.55, 0.3)], false), StrandFx.tint(ram),
 				[[StrandFx.facing(Vector3(0, 1.1, 0.3), 1.0), 0.0, 0.34]], 0.3, {"draw_time": 0.08})
-			AbilityFx.flash(root, Vector3(0, 1.0, 0), Color("C79BFF"), 1.0, 0.2)
+			AbilityFx.flash(root, Vector3(0, 1.0, 0), ram, 1.0, 0.2)
 
 
 ## Both back feet land at once: a crescent of night, torn deck and the
@@ -103,7 +122,7 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictiona
 func _kick(root: Node3D, way: Vector3, reach: float, team: int) -> void:
 	var turn := atan2(way.x, way.z)
 	var wide := deg_to_rad(80.0)
-	SlashFx.cut(root, NIGHT, wide, [[SlashFx.at(0.75, reach, turn), 0.1, 1], [SlashFx.at(1.15, reach * 0.8, turn, 0.12), 0.13, -1]], 0.42, {"swell": Vector2(0.35, 1.0), "sweep": 0.05, "body": 0.9})
+	SlashFx.cut(root, night, wide, [[SlashFx.at(0.75, reach, turn), 0.1, 1], [SlashFx.at(1.15, reach * 0.8, turn, 0.12), 0.13, -1]], 0.42, {"swell": Vector2(0.35, 1.0), "sweep": 0.05, "body": 0.9})
 	var puffs := []
 	var cracks := []
 	var slabs := []
@@ -116,9 +135,9 @@ func _kick(root: Node3D, way: Vector3, reach: float, team: int) -> void:
 		if i % 2 == 1:
 			slabs.append([Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.7) * Basis.from_scale(Vector3(0.55, 0.5, 0.45) * (0.7 + 0.5 * RiseFx.odd(i))), d * reach * (0.45 + 0.35 * RiseFx.odd(i + 2))), 0.12 + 0.02 * i])
 	_dust(root, puffs, 0.6, 0.6)
-	StrandFx.up(root, StrandFx.line(), StrandFx.tint(NIGHT[1]), cracks, 0.7, {"wriggle": 0.14, "wriggle_size": 3.0, "draw_time": 0.08})
-	RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], slabs, 0.55, 0.5, 0.8)
-	TossFx.fling(root, TossFx.shard(), DECK.lightened(0.1), NIGHT[1], 9, way * 0.9 + Vector3(0, 0.4, 0), {"aim": way + Vector3(0, 0.4, 0), "out": 6.0, "up": 3.0, "size": 0.28, "life": 0.7, "heat": 0.3, "delay": 0.1})
+	StrandFx.up(root, StrandFx.line(), StrandFx.tint(night[1]), cracks, 0.7, {"wriggle": 0.14, "wriggle_size": 3.0, "draw_time": 0.08})
+	_slabs(root, slabs, 0.55)
+	_chips(root, 9, way * 0.9 + Vector3(0, 0.4, 0), way)
 	_stars(root, 14, way * 1.4 + Vector3(0, 0.8, 0), 0.9, 2.4)
 	# The sides of the cone, in the team's color, so its reach is plain.
 	var c := Game.team_color(team)
@@ -133,12 +152,12 @@ func _kick(root: Node3D, way: Vector3, reach: float, team: int) -> void:
 ## The stamp and the call: the deck jumps, a dark ring races out, and sound
 ## stands up behind it.
 func _call(root: Node3D, r: float) -> void:
-	WaveFx.roll(root, SOUND, [[r, 1.25, 0.0], [r * 0.97, 0.95, 0.09], [r * 0.94, 0.7, 0.18]], 0.55, {"swell": Vector2(0.12, 1.0), "waves": 13.0, "depth": 0.55, "veil": 0.9})
+	WaveFx.roll(root, sound, [[r, 1.25, 0.0], [r * 0.97, 0.95, 0.09], [r * 0.94, 0.7, 0.18]], 0.55, {"swell": Vector2(0.12, 1.0), "waves": 13.0, "depth": 0.55, "veil": 0.9})
 	_dust(root, PuffFx.ring(16, 0.7, 0.95, r * 2.7, 0.5), 0.75, 0.75)
 	_earth(root, PuffFx.disc(8, 0.9, 0.8, 0.8), 0.7, 0.45)
-	RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], RiseFx.ring(9, 1.05, Vector3(0.65, 0.5, 0.5), 0.75) + RiseFx.ring(11, r * 0.62, Vector3(0.42, 0.34, 0.36), 0.9, 0.07), 0.6, 0.5, 0.82)
-	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(NIGHT[1]), [[Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.1, 0)), 0.0, 0.5]], 0.45, {"swell": Vector2(0.1, 1.0)})
-	AbilityFx.flash(root, Vector3(0, 1.9, 0), SOUND[1], 1.6, 0.25)
+	_slabs(root, RiseFx.ring(9, 1.05, Vector3(0.65, 0.5, 0.5), 0.75) + RiseFx.ring(11, r * 0.62, Vector3(0.42, 0.34, 0.36), 0.9, 0.07), 0.6)
+	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(night[1]), [[Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.1, 0)), 0.0, 0.5]], 0.45, {"swell": Vector2(0.1, 1.0)})
+	AbilityFx.flash(root, Vector3(0, 1.9, 0), sound[1], 1.6, 0.25)
 	_stars(root, 22, Vector3(0, 0.7, 0), r * 0.7, 2.0, 1.1)
 
 
@@ -148,23 +167,26 @@ func _seat(ally) -> void:
 	if on == null:
 		return
 	GearFx.tie(on)
-	StrandFx.up(on, StrandFx.helix(1.6, 0.9), StrandFx.tint(GOLD[1]), [[Transform3D(Basis.from_scale(Vector3(0.6, 1.7, 0.6)), Vector3(0, 1.1, 0)), 0.0, 0.2], [Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.6, 1.7, 0.6)), Vector3(0, 1.1, 0)), 0.04, 0.2]], 0.7, {"climb": 0.4, "spin": 5.0, "draw_time": 0.16})
-	StrandFx.up(on, StrandFx.hoop(), StrandFx.tint(GOLD[1]), [[Transform3D(Basis.from_scale(Vector3(0.75, 1, 0.75)), Vector3(0, 1.35, 0)), 0.0, 0.26]], 0.7, {"swell": Vector2(1.5, 1.0)})
+	StrandFx.up(on, StrandFx.helix(1.6, 0.9), StrandFx.tint(gold[1]), [[Transform3D(Basis.from_scale(Vector3(0.6, 1.7, 0.6)), Vector3(0, 1.1, 0)), 0.0, 0.2], [Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.6, 1.7, 0.6)), Vector3(0, 1.1, 0)), 0.04, 0.2]], 0.7, {"climb": 0.4, "spin": 5.0, "draw_time": 0.16})
+	StrandFx.up(on, StrandFx.hoop(), StrandFx.tint(gold[1]), [[Transform3D(Basis.from_scale(Vector3(0.75, 1, 0.75)), Vector3(0, 1.35, 0)), 0.0, 0.26]], 0.7, {"swell": Vector2(1.5, 1.0)})
 
 
 func dash(u, _rec: Dictionary) -> bool:
 	# A wall of dust thrown to both sides, and round prints in the deck.
+	var paint := SkinKit.painting
 	GearFx.wake(u, 0.55, func(root: Node3D, way: Vector3, n: int) -> void:
+		SkinKit.painting = paint
 		var side := Vector3.UP.cross(way)
 		var out := 1.0 if n % 2 == 0 else -1.0
 		_dust(root, [[side * 0.5 + Vector3(0, 0.3, 0), side * 2.4 - way * 0.6 + Vector3(0, 0.9, 0), 1.15, 0.0], [-side * 0.5 + Vector3(0, 0.3, 0), -side * 2.4 - way * 0.6 + Vector3(0, 0.9, 0), 1.15, 0.02],
 			[Vector3(0, 0.7, 0), -way * 0.8 + Vector3(0, 1.1, 0), 1.0, 0.03], [side * 0.2 + Vector3(0, 1.3, 0), way * 0.8 + Vector3(0, 0.6, 0), 0.6, 0.05]], 0.75, 0.62)
 		_earth(root, [[side * out * 0.35 + Vector3(0, 0.15, 0), side * out * 1.6 + Vector3(0, 0.5, 0), 0.7, 0.0]], 0.7, 0.5)
 		# Deck plates tip up where each foot came down.
-		RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], [[Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + out * 0.8) * Basis(Vector3.RIGHT, 0.6) * Basis.from_scale(Vector3(0.45, 0.42, 0.4) * (0.8 + 0.4 * RiseFx.odd(n))), side * out * 0.55), 0.02]], 0.55, 0.5, 0.8)
-		StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(NIGHT[1]), [[Transform3D(Basis.from_scale(Vector3(0.3, 1, 0.3)), side * out * 0.36 + Vector3(0, 0.07, 0)), 0.0, 0.14]], 0.8)
+		_slabs(root, [[Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + out * 0.8) * Basis(Vector3.RIGHT, 0.6) * Basis.from_scale(Vector3(0.45, 0.42, 0.4) * (0.8 + 0.4 * RiseFx.odd(n))), side * out * 0.55), 0.02]], 0.55)
+		StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(night[1]), [[Transform3D(Basis.from_scale(Vector3(0.3, 1, 0.3)), side * out * 0.36 + Vector3(0, 0.07, 0)), 0.0, 0.14]], 0.8)
 		if n % 2 == 0:
-			_stars(root, 3, Vector3(0, 1.2, 0), 0.6, 0.8))
+			_stars(root, 3, Vector3(0, 1.2, 0), 0.6, 0.8)
+		SkinKit.painting = null)
 	return true
 
 

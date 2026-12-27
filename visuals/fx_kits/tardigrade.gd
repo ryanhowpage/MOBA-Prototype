@@ -10,6 +10,7 @@ const CLAW := Color("8E7F58")
 const CLAW_PALE := Color("F2E8C6")
 const WATER := Color("2E8C8A")
 const WATER_PALE := Color("C6FFF4")
+const LIT := [Color(0.82, 1.0, 0.56), Color(0.16, 0.2, 0.09)]
 const RING_SHADER := preload("res://visuals/fx_kits/tardigrade_ring.gdshader")
 
 
@@ -232,7 +233,7 @@ func timer_ring(radius: float) -> MeshInstance3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = RING_SHADER
 	if SkinKit.painting != null:
-		mat.set_shader_parameter("lit", SkinKit.toned(Color(0.82, 1.0, 0.56)))
-		mat.set_shader_parameter("spent", SkinKit.toned(Color(0.16, 0.2, 0.09)))
+		mat.set_shader_parameter("lit", SkinKit.toned(LIT[0]))
+		mat.set_shader_parameter("spent", SkinKit.toned(LIT[1]))
 	ring.material_override = mat
 	return ring
