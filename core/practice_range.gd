@@ -35,7 +35,9 @@ static var gold := 0
 ## Kinetic and Energy Resist of every dummy, and their health multiplier.
 static var dummy_resist := 0.0
 static var dummy_hp_mult := 1.0
-## Item ids the player held when the scene last reloaded (put back on start).
+## Slots (including gaps), stack sizes and the ward survive a scene reload.
+static var carried_counts: Array = []
+static var carried_ward: ItemData
 static var carried_items: Array = []
 ## Bots to put back on start: [team, ChampionData] each.
 static var carried_bots: Array = []
@@ -253,6 +255,8 @@ func _to_main_menu() -> bool:
 func _clear_visit() -> void:
 	_clear_dummy_visit()
 	carried_items = []
+	carried_counts = []
+	carried_ward = null
 	carried_bots = []
 	_clear_voyager_toggles()
 	no_cooldowns = false
@@ -432,9 +436,9 @@ func _carry_over() -> void:
 			gold = player.gold
 	carried_items = []
 	if player != null and is_instance_valid(player) and player.inventory != null:
-		for it in player.inventory.slots:
-			if it != null:
-				carried_items.append(it.id)
+		carried_items = player.inventory.slots.duplicate()
+		carried_counts = player.inventory.counts.duplicate()
+		carried_ward = player.inventory.ward
 	carried_bots = []
 	for b in bots:
 		if is_instance_valid(b[0]):
@@ -444,13 +448,15 @@ func _carry_over() -> void:
 func _restore_items() -> void:
 	if carried_items.is_empty():
 		return
-	var had: int = player.gold
-	for id in carried_items:
-		player.gold = FREE_GOLD
-		player.order_buy(id)
-	player.gold = had
-	player.inventory._undo.clear()
+	var inv := player.inventory
+	inv.slots = carried_items
+	inv.counts = carried_counts
+	inv.ward = carried_ward
 	carried_items = []
+	carried_counts = []
+	carried_ward = null
+	inv._undo.clear()
+	inv.notify_changed()
 
 
 # ----- A: Voyager tools
@@ -555,11 +561,13 @@ func load_build(build_name: String) -> bool:
 		clear_items()
 		var was_free := free_items
 		free_items = true
+		var had := player.gold
 		for id in ChampionBuilds.path_items(path):
 			var item := Shop.get_item(id)
 			if item != null and item.tier == "completed":
-				carried_items.append(id)
-		_restore_items()
+				player.gold = FREE_GOLD
+				player.order_buy(id)
+		player.gold = had
 		free_items = was_free
 		# A practice load must not be refundable for real gold.
 		player.inventory._undo.clear()
