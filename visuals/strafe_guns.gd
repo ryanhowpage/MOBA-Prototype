@@ -15,9 +15,6 @@ const VOLT := [Color("12708F"), Color("A8ECFF"), Color("FFFFFF")]
 const GLOW := Color(0.1, 0.5, 0.85)
 const BRASS := Color("E0A83C")
 
-## A six-shooter's Left gun (powder()): paler and smaller than the Right one's.
-const SPARK := [Color("9A7A48"), Color("FFE6B0"), Color("FFFFFF")]
-
 static var _flash_mat: StandardMaterial3D = null
 
 
@@ -31,20 +28,13 @@ static func fired(u: Variant) -> String:
 	return "R" if u.model.get("_last_right") else "L"
 
 
-## True for a Strafe whose skin loads both guns with powder (its SkinKit's
-## `powder`). The Left one then fires thin pale tracers in place of arcs.
-static func powder(skin: String) -> bool:
-	var kit := SkinKit.of(skin)
-	return kit != null and kit.get("powder") == true
-
-
 # --------------------------------------------------------------- the muzzle
 
 ## The model's own flash meshes, which it blinks once a round: a tongue of
 ## flame for the Right gun, a forked star for the Left. The barrel points
 ## along -Y; `r` is half its width. Soft at every edge: draw it with
 ## flash_mat().
-static func flash_mesh(right: bool, r: float, skin := "") -> Mesh:
+static func flash_mesh(right: bool, r: float) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if right:
@@ -54,13 +44,6 @@ static func flash_mesh(right: bool, r: float, skin := "") -> Mesh:
 			var a := TAU * (i + 0.5) / 4.0
 			var out := Vector3(cos(a), 0, sin(a)) * r
 			_lick(st, out * 0.4, out * (2.0 + 0.5 * (i % 2)) + Vector3(0, -r * (3.6 + 0.9 * (i % 3)), 0), r * 1.1, FIRE)
-		return st.commit()
-	if powder(skin):
-		# A short, dry pop: a small flame and a flat star.
-		_lick(st, Vector3.ZERO, Vector3(0, -r * 5.0, 0), r * 1.2, SPARK)
-		for i in 6:
-			var a := TAU * i / 6.0
-			_lick(st, Vector3.ZERO, Vector3(cos(a), -0.4, sin(a)) * r * (3.4 if i % 2 == 0 else 2.2), r * 0.6, SPARK)
 		return st.commit()
 	for i in 6:
 		var a := TAU * i / 6.0
@@ -118,12 +101,12 @@ static func _lick(st: SurfaceTool, a: Vector3, b: Vector3, wide: float, cols: Ar
 
 ## What a gun throws off as it fires, at its muzzle `at`. `way` is where the
 ## shot goes and `side` is out to that gun's own side.
-static func muzzle(right: bool, at: Vector3, way: Vector3, side: Vector3, skin := "") -> void:
+static func muzzle(right: bool, at: Vector3, way: Vector3, side: Vector3) -> void:
 	var root := AbilityFx.spawn_root(at, 1.1)
 	if root == null:
 		return
-	if right or powder(skin):
-		AbilityFx.flash(root, Vector3.ZERO, FIRE[1] if right else SPARK[1], 0.35 if right else 0.26, 0.1)
+	if right:
+		AbilityFx.flash(root, Vector3.ZERO, FIRE[1], 0.35, 0.1)
 		AbilityFx.particles(root, {"tex": "smoke", "col": Color(0.12, 0.09, 0.09, 0.5), "add": false, "once": true, "amount": 3,
 			"life": 0.6, "speed": 0.9, "dir": way, "spread": 18.0, "size": 0.14, "grow": 2.4, "gravity": Vector3(0, 0.9, 0)})
 		# Brass, back at the breech.
@@ -146,7 +129,6 @@ static func dress(shot: Node3D, look: Node3D, shooter: Variant) -> void:
 	r.shot = shot
 	r.shooter = shooter
 	r.team = shooter.team if "team" in shooter else -1
-	r.skin = VoyagerSkins.worn(shooter)
 	# The shot knows its gun; the model may be on the next one by now.
 	if "strafe_gun" in shot:
 		r.gun = shot.strafe_gun
@@ -165,7 +147,6 @@ class Round extends Node3D:
 	## "R", "L" or "both"; "" until the model tells.
 	var gun := ""
 	var team := -1
-	var skin := ""
 	var _built := false
 	var _arc: Arc = null
 	var _from := Vector3.ZERO
@@ -182,9 +163,7 @@ class Round extends Node3D:
 				gun = StrafeGuns.fired(shooter)
 			if gun != "L":
 				_burn()
-			if gun != "R" and StrafeGuns.powder(skin):
-				_trace()
-			elif gun != "R":
+			if gun != "R":
 				var at: Variant = GunShots.muzzle(shooter, 1)
 				_from = at if at != null else global_position
 				_arc = Arc.new()
@@ -221,13 +200,6 @@ class Round extends Node3D:
 		AbilityFx.particles(self, {"tex": "dot", "col": StrafeGuns.FIRE[1] * 1.4, "amount": 16, "life": 0.45, "speed": 0.9,
 			"spread": 180.0, "size": 0.06, "gravity": Vector3(0, -2.5, 0), "world": true})
 
-	## A six-shooter's Left gun: a thin pale tracer, no flame.
-	func _trace() -> void:
-		var side := Vector3(0.09, 0, 0.35) if gun == "both" else Vector3.ZERO
-		RayFx.light(self, StrafeGuns.SPARK, [[side + Vector3(0, 0, -0.15), Vector3(0, 0, 1.5), 0.17, 0.0]], 0.9, {"flow": 14.0, "tip": 0.3, "taper": 0.8})
-		AbilityFx.particles(self, {"tex": "dot", "col": Color(StrafeGuns.SPARK[1], 0.6), "amount": 8, "life": 0.35, "speed": 0.3, "pos": side,
-			"spread": 180.0, "size": 0.05, "world": true})
-
 
 ## Where the shot drawn in `look` lands. `at` is where on whoever it hit,
 ## `way` how it flew.
@@ -248,11 +220,7 @@ static func hit(look: Node3D, at: Vector3, way: Vector3) -> void:
 		AbilityFx.flash(root, Vector3.ZERO, FIRE[1], 0.8, 0.14)
 		AbilityFx.particles(root, {"tex": "dot", "col": FIRE[1] * 1.4, "once": true, "amount": 8, "life": 0.6, "speed": 2.6,
 			"dir": Vector3.UP - way, "spread": 55.0, "size": 0.07, "gravity": Vector3(0, -8, 0)})
-	if gun != "R" and powder(drawn.skin):
-		AbilityFx.flash(root, Vector3.ZERO, SPARK[1], 0.45, 0.08)
-		PilotFx.sparks(root, SPARK[1], Vector3.ZERO, Vector3.UP * 0.6 - way, 12, 5.0, 0.11)
-		PuffFx.burst(root, Color("6E6A64"), Color("E8E2D6"), [[Vector3.ZERO, -way * 0.8 + Vector3(0, 0.6, 0), 0.4, 0.0]], 0.4, 0.35)
-	elif gun != "R":
+	if gun != "R":
 		AbilityFx.flash(root, Vector3.ZERO, VOLT[1], 0.45, 0.08)
 		var side := way.cross(Vector3.UP)
 		for i in 6:

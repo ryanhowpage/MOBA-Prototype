@@ -6,7 +6,7 @@ extends Node3D
 ## Writes <what>.jpg: a row per Voyager (or Module) and a column per moment.
 ## what= is recall, leave (the last of a recall, then gone), depart, arrive,
 ## fizzle, transit, death, levelup, rank, respawn or reactor.
-## names= are Voyager ids, or higher tier skins' ids; for reactor, Module ids (all of them by default).
+## names= are Voyager ids; for reactor, Module ids (all of them by default).
 ## names=recall, depart or death picks one Voyager per form.
 ## view=enemy films it as the other team sees it.
 ## at= changes the moments (seconds, or shares of the recall's charge).
@@ -124,9 +124,6 @@ func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	if _cast.has(id):
 		return _cast[id]
 	var c := Champion.new()
-	if VoyagerSkins.catalog().has(id):
-		c.set_meta("skin", id)
-		id = VoyagerSkins.catalog()[id].voyager
 	c.apply_data(load("res://data/%s.tres" % id), team)
 	add_child(c)
 	c.global_position = at
