@@ -8,6 +8,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
@@ -325,6 +326,47 @@ func TestReportsAndBackup(t *testing.T) {
 	}
 	if _, e := os.Stat(filepath.Join(f.s.cfg.dir, "backups", "accounts-20261210.db")); e != nil {
 		t.Fatal(e)
+	}
+}
+
+// The copy runs beside an open write and holds only what was saved before it.
+func TestBackupBesideWrite(t *testing.T) {
+	f := setup(t, true)
+	if _, e := f.s.db.Exec("INSERT INTO pending_auth(nonce,expires_at) VALUES('saved',1)"); e != nil {
+		t.Fatal(e)
+	}
+	tx, e := f.s.db.Begin()
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer tx.Rollback()
+	if _, e = tx.Exec("INSERT INTO pending_auth(nonce,expires_at) VALUES('unsaved',1)"); e != nil {
+		t.Fatal(e)
+	}
+	done := make(chan error, 1)
+	go func() { done <- f.s.backup("20261210") }()
+	select {
+	case e = <-done:
+		if e != nil {
+			t.Fatal(e)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the backup waited for the open write")
+	}
+	if e = tx.Commit(); e != nil {
+		t.Fatal(e)
+	}
+	db, e := sql.Open("sqlite", filepath.Join(f.s.cfg.dir, "backups", "accounts-20261210.db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	var state, nonces string
+	if e = db.QueryRow("PRAGMA integrity_check").Scan(&state); e != nil || state != "ok" {
+		t.Fatal(state, e)
+	}
+	if e = db.QueryRow("SELECT GROUP_CONCAT(nonce) FROM pending_auth").Scan(&nonces); e != nil || nonces != "saved" {
+		t.Fatal(nonces, e)
 	}
 }
 func TestMatchHistoryChannel(t *testing.T) {

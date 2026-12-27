@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"html/template"
 	"io"
 	"net/http"
@@ -235,12 +234,7 @@ var crashHTML string
 var crashPage = template.Must(template.New("crashes").Parse(crashHTML))
 
 func (s *service) adminCrashes(w http.ResponseWriter, r *http.Request) error {
-	if _, e := s.adminIdentity(r); e != nil {
-		var p problem
-		if errors.As(e, &p) && p.status == http.StatusUnauthorized {
-			http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-			return nil
-		}
+	if ok, e := s.adminOnPage(w, r); !ok {
 		return e
 	}
 	groups, total, e := s.crashGroups()
