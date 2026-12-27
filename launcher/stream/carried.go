@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const engineFolder = "RelayEngine"
@@ -104,7 +105,15 @@ func unpackEngine(exe, into string) error {
 		if err := os.RemoveAll(old); err != nil {
 			return err
 		}
-		if err := os.Rename(home, old); err != nil {
+		err := os.Rename(home, old)
+		for range 12 { // its web page helpers close a moment after it
+			if err == nil {
+				break
+			}
+			time.Sleep(250 * time.Millisecond)
+			err = os.Rename(home, old)
+		}
+		if err != nil {
 			return err // it is running
 		}
 		defer os.RemoveAll(old)
@@ -148,7 +157,7 @@ func (e *engine) setUpEngine() {
 	had := e.engineExe
 	e.mu.Unlock()
 	var err error
-	if had == "" || !programRunning(engineExe) { // it may still be live from before
+	if had == "" || e.closeEngine() { // it may still be live from before
 		err = unpackEngine(exe, into)
 	}
 	e.mu.Lock()
@@ -163,6 +172,34 @@ func (e *engine) setUpEngine() {
 	}
 	e.engineExe = findEngine(filepath.Join(into, engineFolder, "bin", "64bit"))
 	e.preferEngine()
+}
+
+// closeEngine ends an engine left running by an earlier copy of the app, which
+// an open game keeps awake. It refuses while live or recording. Says whether
+// none is running.
+func (e *engine) closeEngine() bool {
+	if !programRunning(engineExe) {
+		return true
+	}
+	at := readRemote(e.engineRemote())
+	if !at.enabled {
+		return false
+	}
+	c, err := dialOBS(at.port, at.password)
+	if err != nil {
+		return false
+	}
+	defer c.close()
+	if _, err := c.once("Shutdown", nil); err != nil {
+		return false
+	}
+	for range 40 {
+		if !programRunning(engineExe) {
+			return true
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return false
 }
 
 // preferEngine streams with the engine wherever there is one, unless OBS was
