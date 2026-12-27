@@ -61,12 +61,9 @@ static func _build(id: String, r: Node3D, m: ChampionModel) -> void:
 		"doorway":
 			_doorway(r)
 		"sunset":
-			# Flat colors that take no shadow, so the figure reads dark against it.
-			var rim := _part(r, ChampionModel.cyl(1.35, 1.35, 0.03, 40), _flat("FF7A2A"), Vector3(0, 0.75, -1.1), Vector3(90, 0, 0))
-			rim.name = "sun"
-			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var disc := _part(r, ChampionModel.cyl(1.1, 1.1, 0.03, 40), _flat("FFB24A"), Vector3(0, 0.75, -1.07), Vector3(90, 0, 0))
-			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var sun := _part(r, ChampionModel.cyl(1.35, 1.35, 0.03, 40), _glow("FF9A3A", 1.6), Vector3(0, 0.75, -1.1), Vector3(90, 0, 0))
+			sun.name = "sun"
+			_part(r, ChampionModel.cyl(1.1, 1.1, 0.03, 40), _glow("FFD27A", 2.0), Vector3(0, 0.75, -1.07), Vector3(90, 0, 0))
 		"watch":
 			_part(r, ChampionModel.cyl(0.085, 0.085, 0.03, 20), _paint("C9B98A", true), Vector3.ZERO, Vector3(90, 0, 0))
 			_part(r, ChampionModel.cyl(0.07, 0.07, 0.01, 20), _glow("B8FF7A", 1.2), Vector3(0, 0, 0.017), Vector3(90, 0, 0))
@@ -95,21 +92,8 @@ static func _build(id: String, r: Node3D, m: ChampionModel) -> void:
 				for x in ([-0.05, 0.05] if wide > 0.15 else [0.0]):
 					_part(b, ChampionModel.cyl(0.028, 0.028, 0.025, 8), paint, Vector3(x, 0.1, 0))
 		"spotlight":
-			var cone := ChampionModel.cyl(0.12, 0.95, 4.2, 28)
-			cone.cap_top = false
-			cone.cap_bottom = false
-			var beam := ShaderMaterial.new()
-			beam.shader = load("res://entities/models/skins/chorus_main_stage.gdshader")
-			beam.set_shader_parameter("tint", Color("FFDC96"))
-			beam.set_shader_parameter("tall", 4.2)
-			beam.set_shader_parameter("power", 1.15)
-			_part(r, cone, beam, Vector3(0, 2.1, 0))
-			var pool := StandardMaterial3D.new()
-			pool.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			pool.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			pool.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			pool.albedo_color = Color(Color("FFDC96"), 0.16)
-			_part(r, ChampionModel.cyl(0.95, 0.95, 0.012, 32), pool, Vector3(0, 0.02, 0))
+			_part(r, ChampionModel.cyl(0.12, 0.95, 4.2, 28), _ghost("FFF2D0", 0.16), Vector3(0, 2.1, 0))
+			_part(r, ChampionModel.cyl(0.95, 0.95, 0.012, 32), _ghost("FFF2D0", 0.4), Vector3(0, 0.02, 0))
 		"wave":
 			_wave(r)
 		"scoop":
@@ -218,47 +202,18 @@ static func _music_box(r: Node3D) -> void:
 
 ## A wave standing behind her, its crest curling forward from "curl".
 static func _wave(r: Node3D) -> void:
-	var sea := ShaderMaterial.new()
-	sea.shader = load("res://visuals/fx_kits/skins/sea_curl.gdshader")
-	sea.set_shader_parameter("deep", Color("0E5A66"))
-	sea.set_shader_parameter("mid", Color("2FA7A0"))
-	sea.set_shader_parameter("foam", Color("EFFFFB"))
-	sea.set_shader_parameter("age", 1.0)
-	sea.set_shader_parameter("clock", 0.35)
-	sea.set_shader_parameter("bob", 0.0)
-	# The face leans back to the crest's axis; the crest arcs over from there.
-	var face := func(u: float, v: float) -> Vector3:
-		return Vector3(u * (0.98 + 0.42 * (1.0 - v) * (1.0 - v)), 1.6 * v, -0.42 - 0.28 * sin(v * PI * 0.5) + 0.3 * u * u * (1.0 - v))
-	var crest := func(u: float, v: float) -> Vector3:
-		var size := 1.0 - 0.45 * u * u
-		var a := v * 2.5
-		return Vector3(u * (0.98 - 0.14 * v), 0.36 * sin(a) * size, 0.42 * (1.0 - cos(a)) * size)
-	_part(r, _sheet(face, 0.0, 0.6), sea).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sea := _ghost("2FA7A0", 0.62)
+	var foam := _paint("EFFFFB")
+	for i in 7:
+		var x := (i - 3) * 0.3
+		var tall := 1.7 - absf(i - 3) * 0.24
+		_part(r, ChampionModel.sphere(0.24, 12), sea, Vector3(x, tall * 0.5, -0.75 + absf(i - 3) * 0.07), Vector3(-10, 0, 0), Vector3(1.0, tall * 2.1, 0.95))
 	var curl := _pivot(r, "curl", Vector3(0, 1.6, -0.7))
-	_part(curl, _sheet(crest, 0.6, 1.0), sea).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## A sheet through `at` (u from -1 to 1 across, v from 0 to 1 up). Its UV runs
-## 0 to 1 across and `low` to `high` up.
-static func _sheet(at: Callable, low: float, high: float) -> ArrayMesh:
-	const ACROSS := 18
-	const UP := 12
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in UP + 1:
-		for i in ACROSS + 1:
-			var u := float(i) / ACROSS
-			var v := float(j) / UP
-			st.set_uv(Vector2(u, lerpf(low, high, v)))
-			st.add_vertex(at.call(u * 2.0 - 1.0, v))
-	for j in UP:
-		for i in ACROSS:
-			var a := j * (ACROSS + 1) + i
-			var b := a + ACROSS + 1
-			for k in [a, b, a + 1, a + 1, b, b + 1]:
-				st.add_index(k)
-	st.generate_normals()
-	return st.commit()
+	for i in 7:
+		var x := (i - 3) * 0.3
+		var drop := absf(i - 3) * 0.22
+		_part(curl, ChampionModel.sphere(0.24, 12), sea, Vector3(x, 0.05 - drop, 0.2), Vector3(70, 0, 0), Vector3(1.0, 1.5, 0.75))
+		_part(curl, ChampionModel.sphere(0.1 + 0.03 * (i % 2), 9), foam, Vector3(x, -0.02 - drop, 0.52 + 0.04 * (i % 3)))
 
 
 static func _heap(r: Node3D, mat: Material, wide: float, tall: float) -> void:
@@ -294,13 +249,6 @@ static func _paint(hex: String, metal := false) -> StandardMaterial3D:
 
 static func _glow(hex: String, energy: float) -> StandardMaterial3D:
 	return DarkRelay.glow_mat(Color(hex), energy)
-
-
-static func _flat(hex: String) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(hex)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return m
 
 
 static func _ghost(hex: String, alpha: float) -> StandardMaterial3D:
