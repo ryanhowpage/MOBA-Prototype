@@ -132,6 +132,13 @@ func landed(root: Node3D, rec: Dictionary, u) -> void:
 	SkinKit.painting = null
 
 
+func shot_landed(root: Node3D, rec: Dictionary, u) -> bool:
+	SkinKit.painting = skin
+	var whole := kit.shot_landed(root, rec, u)
+	SkinKit.painting = null
+	return whole
+
+
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 	SkinKit.painting = skin
 	var whole := kit.swung(pivot, rec, gap)
@@ -158,6 +165,16 @@ func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 	var whole := kit.struck(ev, u, target, root, rec)
 	SkinKit.painting = null
 	return whole
+
+
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	SkinKit.painting = skin
+	kit.moment(what, ev, u, target, root, rec)
+	SkinKit.painting = null
+
+
+func moment_life(what: String) -> float:
+	return kit.moment_life(what)
 
 
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
