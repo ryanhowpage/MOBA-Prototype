@@ -207,7 +207,7 @@ def sleeves(s):
         elbow = vm.split(upper, fore, -.350, .06)
         one, two = b.bone("_sleeve_" + side), b.bone("_sleeve_%s2" % side)
 
-        def rule(co):
+        def rule(co, elbow=elbow, one=one, two=two):
             low = smoothstep(-.020, -.150, co[2]) * smoothstep(-.20, -.42, co[1])
             hem = smoothstep(-.150, -.290, co[2]) * smoothstep(-.30, -.50, co[1])
             out = {x: w * (1 - low) for x, w in elbow(co).items()}
