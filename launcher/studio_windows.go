@@ -4,9 +4,11 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	webview2 "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
@@ -80,6 +82,17 @@ func main() {
 	go func() {
 		if app.Start(update) {
 			w.Dispatch(func() { w.Terminate() })
+		}
+	}()
+	// The page stops asking for pictures while nobody can see them.
+	go func() {
+		iconic, was := user32.NewProc("IsIconic"), false
+		for range time.Tick(300 * time.Millisecond) {
+			n, _, _ := iconic.Call(uintptr(w.Window()))
+			if is := n != 0; is != was {
+				was = is
+				w.Dispatch(func() { w.Eval(fmt.Sprintf("window.minimized = %t", is)) })
+			}
 		}
 	}()
 	w.Run()

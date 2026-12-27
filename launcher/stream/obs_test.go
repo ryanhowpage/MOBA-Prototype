@@ -284,6 +284,25 @@ func TestRealOBS(t *testing.T) {
 		if want := (area{784.0 / 1920, (132 + .25) / 1080, 1112.0 / 1920, 625.5 / 1080}); !ok || math.Abs(a.x-want.x)+math.Abs(a.y-want.y)+math.Abs(a.w-want.w)+math.Abs(a.h-want.h) > .002 {
 			t.Fatalf("the game sits at %+v (%v), want %+v", a, ok, want)
 		}
+		// Viewer Cards find the game on a copied scene too, and only while it shows.
+		must("copy", e.do(order{Action: "new_scene", Value: "My Both", Scene: sceneBoth}))
+		must("show copy", e.show("My Both"))
+		wait("copy shown", func() bool { return e.scene == "My Both" })
+		_, ok = e.gameArea(c)
+		for n := 0; !ok && n < 20; n++ {
+			time.Sleep(100 * time.Millisecond)
+			_, ok = e.gameArea(c)
+		}
+		if !ok {
+			t.Fatal("no cards on a copied scene")
+		}
+		must("demo off", e.do(order{Action: "switch_part", Scene: "My Both", Source: srcDemo}))
+		if _, ok := e.gameArea(c); ok {
+			t.Fatal("cards over a game that is switched off")
+		}
+		must("back", e.show(sceneBoth))
+		wait("back", func() bool { return e.scene == sceneBoth })
+		must("copy away", e.do(order{Action: "delete_scene", Scene: "My Both"}))
 	}
 	must("hide", e.hide())
 	wait("hidden", func() bool { return e.scene == sceneHidden })

@@ -74,7 +74,7 @@ func (e *engine) gameArea(c *obsClient) (area, bool) {
 	scene, set := e.scene, e.set
 	e.mu.Unlock()
 	source := ""
-	switch scene {
+	switch set.from(scene) {
 	case sceneGame:
 		if set.windowFor(srcGame) != "" {
 			source = srcGame
@@ -89,6 +89,10 @@ func (e *engine) gameArea(c *obsClient) (area, bool) {
 	}
 	id, err := c.call("GetSceneItemId", obj{"sceneName": scene, "sourceName": source})
 	if err != nil {
+		return area{}, false
+	}
+	on, err := c.call("GetSceneItemEnabled", obj{"sceneName": scene, "sceneItemId": id["sceneItemId"]})
+	if err != nil || on["sceneItemEnabled"] != true {
 		return area{}, false
 	}
 	got, err := c.call("GetSceneItemTransform", obj{"sceneName": scene, "sceneItemId": id["sceneItemId"]})
