@@ -72,6 +72,7 @@ func _run() -> void:
 	_lesson_cover()
 	_menu_brightness()
 	_feedback_pending()
+	_tower_count()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -359,6 +360,23 @@ func _feedback_pending() -> void:
 	form._on_request_completed(HTTPRequest.RESULT_SUCCESS, 500, PackedStringArray(), PackedByteArray())
 	_check(form._text.editable and form._text.text == "Unsent", "Failed feedback is editable again")
 	form.queue_free()
+
+
+func _tower_count() -> void:
+	var tower := Tower.new()
+	tower.team = 0
+	tower.alive = true
+	Game.register(tower)
+	var board := Scoreboard.new()
+	var before := [0, 0, 0]
+	var after := [0, 0, 0]
+	board._teams([0, 0, 0], before)
+	tower.is_recaptured = true
+	board._teams([0, 0, 0], after)
+	_check(before[0] == after[0] + 1, "Recaptured towers do not count as towers left")
+	Game.unregister(tower)
+	tower.free()
+	board.free()
 
 
 func _loading() -> void:
