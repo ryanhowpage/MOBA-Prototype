@@ -94,9 +94,10 @@ func aims(u: Rider) -> void:
 		for a: AbilityData in data.abilities:
 			var instant := a.kind in ["overwatch", "unfurl", "clutch", "flashover", "belt_grow"]
 			var line := a.kind in ["beam", "channel_beam", "crackline", "laser"]
-			var area := a.kind in ["cryovolcano", "storm", "long_jump", "delayed_shot", "drop",
+			var targeted := a.kind in ["storm", "drop"]
+			var area := a.kind in ["cryovolcano", "long_jump", "delayed_shot",
 				"dust_bank", "veil_ring", "lock_point", "beacon", "keystone", "paint", "dome"]
-			if not (instant or line or area):
+			if not (instant or line or area or targeted):
 				continue
 			var pv := AbilityRangePreview.new()
 			pv.setup(u, a)
@@ -104,6 +105,8 @@ func aims(u: Rider) -> void:
 			if instant:
 				var count := 1 if a.kind == "belt_grow" else 0
 				check(not CastAim.aims(a, a.cast_range) and pv.get_child_count() == count, "D119 " + a.kind)
+			elif targeted:
+				check(pv._area_disc == null and pv.get_child_count() == 2 and pv._shape.get_child_count() == 0, "E32 range only " + a.kind)
 			elif line:
 				check(pv._shape.get_child_count() == 1 and is_equal_approx(pv._shape.get_child(0).mesh.size.x, a.width), "D121 strip " + a.kind)
 			else:
