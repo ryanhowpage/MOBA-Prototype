@@ -196,6 +196,16 @@ ONLINE: dict[str, list[dict]] = {
 		wait(r"tournament start refused for empty seats"),
 		run(t("tournament_online_smoke"), "--partner"),
 	],
+	# Manager Night: bots follow two team sheets with nobody seated, and the
+	# game goes on to its result after the only viewer leaves.
+	"team_sheets_online": [
+		srv(QUICK_END, "--map=prime", "--team-size=5", "--tournament", "--fearless", "--first-team=0", "--end-after=25",
+			"--event-match=ci:R1A", "--team-names=Nova Nine,Iron Comets", "--admin-password=ref",
+			"--team-sheets=res://tests/fixtures/team_sheets.json", "--bot-start-delay=20", "--exit-when-idle=5",
+			"--results-dir={tmp}/results", "--record", "--decision-log", "--replay-dir={tmp}/replays"),
+		run(t("team_sheets_online_smoke"), "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
+		wait(r"DedicatedServer: idle for 5 s, exiting"),
+	],
 	# A Delta event game: the server's result file goes through the event
 	# service into /event.js and the stream standings page (no hand edits).
 	"event_feed_online": [
@@ -261,7 +271,7 @@ SERVER_ONLY = {
 	"map_choice_smoke", "team_buff_online_smoke", "restart_smoke", "spectator_smoke",
 	"replay_smoke", "replay_share_smoke", "tournament_online_smoke", "watch_bots_smoke",
 	"spectator_home_smoke", "caster_online_smoke", "broadcast_windows_smoke",
-	"instant_replay_smoke", "cast_series_smoke",
+	"instant_replay_smoke", "cast_series_smoke", "team_sheets_online_smoke",
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.

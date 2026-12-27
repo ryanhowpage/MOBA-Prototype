@@ -61,14 +61,18 @@ Teams are keyed by name, never by side. Lobby options: `map` prime,
 `<event>:<match id>`, `used_voyagers` (two lists in side order, when any), and
 the new option **`team_sheets`**: the file name only, `[A-Za-z0-9_-]{1,60}`,
 no path and no extension. It needs `event_match` and `tournament`, so it also
-needs the event key. `moba-match.sh` turns it into
+needs the event key. The lobby refuses it (400) for anything but one game
+(`series` 1 or left out) of Relay Prime 5v5 between two teams with different
+names. `moba-match.sh` turns it into
 `--team-sheets=$SHEETS_DIR/<name>.json`.
 
 With `--team-sheets` the server:
 
 - exits with an error before opening its port when the file can't be read, a
-  sheet is invalid or a team name has no sheet;
-- seats no players: only spectators and referees may join;
+  sheet is invalid or a team name has no sheet, or when the match isn't a
+  tournament 5v5 with a series of 1. The message never says what is in a sheet;
+- seats no players: only spectators and referees may join. Referees can pause,
+  remake and set a winner, but can't change the match's rules or start it early;
 - starts the tournament draft by itself after `--bot-start-delay` seconds
   (default 60, so viewers can join), plays one game, writes the result and
   exits when idle, as event matches do;
@@ -132,7 +136,12 @@ The normal result JSON gets a `managers` key:
 - `kind` for objectives: `drones`, `gate`, `koi`, `reactor`, `beacon`,
   `major_camp`. `winner` is null when nobody took it. `present`: a living
   Voyager of that side was within 16 m while it was up.
-- `structures.owner` is the side that lost it; `kind` is `tower`, `gate` or `core`.
+  The Salvage Hauler takes a drone pack's place and counts as `drones`.
+  Objectives still up when the match ends aren't listed.
+- `structures.owner` is the side that lost it; `kind` is `tower`, `gate` or
+  `core`. `lane` is `top`, `mid` or `bottom`, or "" for the core and the
+  towers guarding it.
+- `cs` counts minions and jungle monsters, `damage` only damage to Voyagers.
 - `fights_behind`: fights joined with odds under 0.9. `lost`: more deaths on
   its side than on the other.
 
