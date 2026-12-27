@@ -366,7 +366,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Harbor.form(rec)
 	Sea.pool(root, WATER, (1.0 + 0.1 * f) * sc, 1.4, {"thick": 0.45, "spread": 0.35})
 	_splash(root, Vector3(0, 0.2, 0), 0.5 * sc, 6 + 2 * f)
-	AbilityFx.flash(root, Vector3(0, 1.5, -0.4) * sc, SPRAY, 0.9 * sc, 0.4)
+	AbilityFx.flash(root, Vector3(0, 1.5, -0.4) * sc, SPRAY, 0.45 * sc, 0.18)
 	_spray(root, 5 + 3 * f, Vector3(0, 1.5, -0.4) * sc, 0.8, 1.2, 0.16)
 	return true
 

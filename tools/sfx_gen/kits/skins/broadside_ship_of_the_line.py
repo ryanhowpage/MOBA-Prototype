@@ -56,9 +56,9 @@ def shell(r, form):
 def last_shell(r, form):
     wet = splash(r, 0.7, 1.1 + 0.1 * form)
     if form == 1:
-        return cut(room(r, mix(cork(r, 0.7), at(wet, 0.02) * 1.1, at(bubbles(r, 0.4, 20, 620), 0.25) * 0.5, at(ship_bell(r, BELL[1], 0.4, 0.4), 0.08) * 0.2), "deck"), 0.8, 0.25)
+        return cut(room(r, mix(cork(r, 0.7), at(wet, 0.02) * 1.1, at(bubbles(r, 0.4, 20, 620), 0.25) * 0.5, at(ship_bell(r, BELL[1], 0.4, 0.4), 0.08) * 0.2), "deck"), 0.70, 0.22)
     strike_ = mix(gun(r, form, 1.3), at(splinters(r, 7 + 3 * form, 0.5), 0.04), wet * 0.6)
-    return cut(room(r, mix(strike_, at(ship_bell(r, BELL[form], 0.8, 0.5), 0.05) * (0.2 if form == 2 else 0.35)), "hangar", 0.18), 0.9, 0.35)
+    return cut(room(r, mix(strike_, at(ship_bell(r, BELL[form], 0.8, 0.5), 0.05) * (0.2 if form == 2 else 0.35)), "hangar", 0.18), 0.76, 0.32)
 
 
 @each("q")
@@ -67,7 +67,7 @@ def both_sides(r, form):
     if form == 1:
         return cut(room(r, mix(at(cork(r, 0.85), 0.03), at(cork(r, 1.05), 0.075), at(splash(r, 0.5, 0.9), 0.07) * 0.8, at(cloth(r, 0.2, 0.3), 0.02) * 0.4), "deck"), 0.65, 0.2)
     shots = mix(at(gun(r, 2, 1.15), 0.045), at(gun(r, 2, 1.05), 0.085) * 0.95) if form == 2 else at(side(r, 3, 7, 0.035), 0.03)
-    return cut(room(r, mix(shots, at(oak(r, 0.5, [(0, 1), (0.5, 0)]), 0.28) * 0.5, at(ship_bell(r, BELL[form], 0.6, 0.35), 0.2) * (0.0 if form == 2 else 0.25)), "hangar", 0.2), 0.8, 0.3)
+    return cut(room(r, mix(shots, at(oak(r, 0.5, [(0, 1), (0.5, 0)]), 0.28) * 0.5, at(ship_bell(r, BELL[form], 0.6, 0.35), 0.2) * (0.0 if form == 2 else 0.25)), "hangar", 0.2), 0.7, 0.28)
 
 
 @each("q_impact", "hit", 1, (1, 2))
@@ -121,3 +121,12 @@ def row(r, form):
 def ceasefire(r, form):
     # One stroke of the bell: cease firing.
     return cut(room(r, ship_bell(r, 392.0, 0.7, 0.4) * 0.7, "deck"), 0.6, 0.3)
+
+
+@each("fall", "land", 1, (1,))
+def fall(r, form):
+    # Her timbers groan as she lists, twice; on her knees at 0.88 s with the gun laid down; under by 1.5 s, and the hat bobs.
+    groan = mix(oak(r, 0.5, [(0, 0.2), (0.3, 1), (0.5, 0)]), at(oak(r, 0.5, [(0, 0.2), (0.3, 1), (0.5, 0)]), 0.44) * 0.9)
+    knees = mix(thud(0.3, 125, 46, 0.08), strike(r, "wood", 210, 0.2, 0.8, 1.6) * 0.8, splash(r, 0.45, 0.9) * 0.6)
+    under = mix(splash(r, 0.5, 1.1) * 0.6, bubbles(r, 0.55, 26, 520) * 0.7)
+    return cut(room(r, mix(groan * 0.8, at(knees, 0.86), at(under, 1.05) * 0.8, at(bloop(r, 420, 0.12), 1.4) * 0.35), "deck"), 1.52, 0.12)
