@@ -172,7 +172,7 @@ func take_damage(amount: float, src, kind: int = DMG_KINETIC) -> float:
 			# attack or ability: don't let it inherit their source or crit.
 			var was_source = Unit.pending_source
 			var was_crit := Unit.pending_crit
-			Unit.pending_source = null
+			Unit.pending_source = "reflect"
 			Unit.pending_crit = Crits.NONE
 			t.take_damage(feedback, maker, DMG_ENERGY)
 			Unit.pending_source = was_source
