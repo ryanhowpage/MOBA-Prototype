@@ -1,3 +1,4 @@
+REQUEST(BroadcastCustomEvent)
 REQUEST(GetVersion)
 REQUEST(GetStats)
 REQUEST(Shutdown)

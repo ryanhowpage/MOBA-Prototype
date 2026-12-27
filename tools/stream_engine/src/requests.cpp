@@ -16,7 +16,7 @@
 #define STBI_WRITE_NO_STDIO
 #include <stb_image_write.h>
 
-static const char *ENGINE_VERSION = "0.1.0";
+static const char *ENGINE_VERSION = "0.1.1";
 
 static Result missing(const std::string &what) { return {NOT_FOUND, "No " + what + " was found by that name", {}}; }
 
@@ -94,6 +94,17 @@ Result Engine::GetStats(const json &)
 			  {"averageFrameRenderTime", obs_get_average_frame_time_ns() / 1e6}, {"renderSkippedFrames", obs_get_lagged_frames()},
 			  {"renderTotalFrames", obs_get_total_frames()}, {"outputSkippedFrames", video_output_get_skipped_frames(v)},
 			  {"outputTotalFrames", video_output_get_total_frames(v)}}};
+}
+
+// Programs leave each other word with it: the app and the game share the casters'
+// names. As in OBS, the one that sends it hears it too.
+Result Engine::BroadcastCustomEvent(const json &d)
+{
+	const json &data = d.at("eventData");
+	if (!data.is_object())
+		return {401, "The field `eventData` must be an object", {}};
+	server->send_event("CustomEvent", EVENT_GENERAL, data);
+	return {};
 }
 
 Result Engine::Shutdown(const json &)
