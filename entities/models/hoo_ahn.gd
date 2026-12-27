@@ -193,6 +193,7 @@ func show_gun(kit: HooAhnKit, _delta: float) -> void:
 	_planted = kit.planted()
 	_walking = kit.walk_left > 0.0
 	if _aiming and not kit.aiming() and _far and cast_key == "Q" and cast_t() * cast_len < AIM - 0.05:
+		_take_pose()
 		cast_pulse = 0.0  # stopped before the shot
 	_aiming = kit.aiming()
 	_sights = kit.sights_left > 0.0
@@ -214,7 +215,75 @@ func on_attack() -> void:
 	_heat = 1.0
 
 
+# A cut starts from the last displayed pose, never from an earlier blend.
+# Store only the rigid parts. The legs are solved again against model-space
+# ankle targets so the weight can settle without pulling the feet through the floor.
+var _cut_parts: Array[Node3D] = []
+var _cut_from: Array[Transform3D] = []
+var _cut_feet: Array[Vector3] = []
+var _cut_age := 0.0
+var _cut_length := 0.0
+var _cut_gait := 0.0
+var _cut_weight := 0.0
+var _last_stride := 0.0
+var _stun_lid := 0.0
+var _wake_lid := 0.0
+
+
+func _take_pose() -> void:
+	if _cut_parts.is_empty():
+		_cut_parts.assign([_body, _hull, _mount, _cradle, _tube_a, _tube_b, _breech,
+			_lamp, _lid, _front_l, _front_r, _side_l, _side_r, _rear_l, _rear_r])
+		_cut_parts.append_array(_shells)
+		_cut_from.resize(_cut_parts.size())
+		_cut_feet.resize(4)
+	for i in _cut_parts.size():
+		_cut_from[i] = _cut_parts[i].transform
+	var height := 0.0
+	for i in 4:
+		_cut_feet[i] = (_body.transform * _hips[i].transform * _thighs[i].transform * _shins[i].transform * _feet[i].transform).origin
+		height = maxf(height, _cut_feet[i].y - ANKLE)
+	_cut_gait = lerpf(ease01(_last_stride), _cut_gait, _cut_weight)
+	_cut_age = 0.0
+	# A falling chassis and a fully recoiled siege barrel travel farther.
+	var recoil := maxf(0.0, 2.0 * RUN - _tube_a.position.z - _tube_b.position.z) if _out else 0.0
+	_cut_length = maxf(0.15 + 0.14 * recoil, height * 0.25)
+	_cut_weight = 1.0
+
+
+func _release_pose(delta: float) -> void:
+	if _cut_length <= 0.0:
+		return
+	_cut_age += delta
+	# Short acceleration ramps leave most of the travel at a steady speed.
+	# A full smoothstep would spend too much of the frame budget at the ends.
+	var u := minf(_cut_age / _cut_length, 1.0)
+	var edge := minf(u, 1.0 - u)
+	var travel := (edge * edge / 0.36 if edge < 0.18 else edge - 0.09) / 0.82
+	_cut_weight = 1.0 - travel if u < 0.5 else travel
+	if _cut_weight <= 0.0:
+		_cut_length = 0.0
+		return
+	for i in _cut_parts.size():
+		var part_node := _cut_parts[i]
+		var old := _cut_from[i]
+		part_node.position = part_node.position.lerp(old.origin, _cut_weight)
+		# Keep each hinge on its own axis as the skirts cross PI.
+		var a := part_node.rotation
+		var b := old.basis.get_euler()
+		part_node.rotation = Vector3(lerp_angle(a.x, b.x, _cut_weight),
+			lerp_angle(a.y, b.y, _cut_weight), lerp_angle(a.z, b.z, _cut_weight))
+
+
+func on_death() -> void:
+	if not dying:
+		_take_pose()
+	super.on_death()
+
+
 func on_cast(kind: String) -> void:
+	if not dying and cast_pulse > 0.0:
+		_take_pose()
 	super.on_cast(kind)
 	if dying:
 		return
@@ -226,7 +295,13 @@ func on_cast(kind: String) -> void:
 
 
 func on_revive() -> void:
-	super.on_revive()
+	if not dying:
+		return
+	_cut_length = 0.0
+	_cut_weight = 0.0
+	_stun_lid = 0.0
+	_last_stride = 0.0
+	_wake_lid = _lid.rotation.x
 	_open = 0.0
 	_out = false
 	_loaded = SHELLS
@@ -241,6 +316,7 @@ func on_revive() -> void:
 	_dig = 0.0
 	_brace = 0.0
 	_high = 0.0
+	super.on_revive()
 
 
 ## Where stage `a` to `b` of the change stands at `k`.
@@ -276,6 +352,9 @@ func _fold(k: float) -> void:
 
 
 func _pose(delta: float) -> void:
+	if stunned and _last_stride > 0.0 and not dying:
+		_take_pose()
+	_last_stride = stride_scale
 	_heat = move_toward(_heat, 0.0, delta * 1.5)
 	_dig = move_toward(_dig, float(_planted), delta * 5.0)
 	_brace = move_toward(_brace, float(_aiming), delta * 6.0)
@@ -321,10 +400,15 @@ func _pose(delta: float) -> void:
 			_shells[i].position = Vector3(0.125 * (i - 1), 0.245 + 0.23 * feed, -0.32 - 0.28 * feed)
 	_lamp_mat.emission_energy_multiplier = 2.2 + 1.4 * ease01(_brace) + 1.2 * ease01(windup_blend) + (0.5 if _walking else 0.0)
 	_heat_mat.emission_energy_multiplier = 0.2 + 4.0 * _heat * _heat
+	_stun_lid = move_toward(_stun_lid, float(stunned), delta * 20.0)
+	_wake_lid = move_toward(_wake_lid, 0.0, delta * 25.0)
+	if time > 0.0:
+		_lid.rotation.x = maxf(_wake_lid, lerpf(_lid.rotation.x, 0.8 + 0.2 * sin(time * 9.0), _stun_lid))
 	if stunned:
-		_lid.rotation.x = 0.8 + 0.2 * sin(time * 9.0)
 		_lamp_mat.emission_energy_multiplier *= 0.6 + 0.4 * sin(time * 23.0)
-	_pose_legs(spread + 0.14 * ease01(_dig), lift)
+	if not dying:
+		_release_pose(delta)
+		_pose_legs(spread + 0.14 * ease01(_dig), lift)
 
 
 ## The lamp looks round while it stands, and blinks.
@@ -395,7 +479,7 @@ func _cast_pose() -> float:
 			_body.position.y -= 0.11 * rock
 			_front_l.rotation.y += 0.22 * kick
 			_front_r.rotation.y -= 0.22 * kick
-			_lid.rotation.x = 1.2 * kick
+			_lid.rotation.x = maxf(_lid.rotation.x, 1.2 * kick)
 			_heat = maxf(_heat, 1.0 - t)
 		"W":
 			var release := _stage(t, 0.0, 0.16) - _stage(t, 0.16, 0.82)
@@ -416,7 +500,7 @@ func _cast_pose() -> float:
 			_body.rotation.x += 0.30 * (2.0 * u - 1.0) * up + 0.085 * slam
 			_side_l.rotation.z -= 0.42 * slam
 			_side_r.rotation.z += 0.42 * slam
-			_lid.rotation.x = 1.46 * slam
+			_lid.rotation.x = maxf(_lid.rotation.x, 1.46 * slam)
 			return 1.15 * up + 0.22 * up * (1.0 - _stage(u, 0.54, 0.9))
 		"CQ":
 			var age := secs - AIM
@@ -432,7 +516,7 @@ func _cast_pose() -> float:
 			_cradle.position.z -= 0.18 * kick
 			_body.position.z -= 0.16 * kick * (1.0 - 0.42 * ease01(_dig))
 			_body.rotation.x -= 0.13 * rock
-			_lid.rotation.x = 0.56 * aim + 0.78 * kick
+			_lid.rotation.x = maxf(_lid.rotation.x, 0.56 * aim + 0.78 * kick)
 			if age >= 0.0:
 				_heat = maxf(_heat, 1.0 - age / 0.45)
 		"CE":
@@ -455,7 +539,8 @@ func _pose_legs(spread: float, lift: float) -> void:
 	var spot_at := STAND.lerp(SPREAD, spread)
 	var gait := 1.0
 	if cast_pulse > 0.0 and cast_key == "R" and not _far:
-		gait = _stage(cast_t() * cast_len, JUMP, JUMP + 0.22)
+		var secs := cast_t() * cast_len
+		gait = 1.0 - _stage(secs, 0.0, 0.12) + _stage(secs, JUMP, JUMP + 0.22)
 	# Low and wide leaves no reach for a step, so the feet come in as it walks.
 	spot_at *= 1.0 - 0.18 * minf(stride_scale, 1.0) * minf(spread, 1.0)
 	for i in 4:
@@ -470,16 +555,23 @@ func _pose_legs(spread: float, lift: float) -> void:
 			var swing := pow(maxf(0.0, (0.16 - support) / 1.16), 2.5)
 			spot.y += swing * gait * minf(stride_scale * 1.5, 1.0) * (foot_lift + (0.085 if _walking else 0.0))
 		spot.y += lift
+		if _cut_weight > 0.0:
+			spot = spot.lerp(_cut_feet[i], _cut_weight)
 		var target := inv * spot
 		_reach(i, target)
 		# Keep the knee pointing out as the boot passes under the hip.
 		# Swivel about the solved leg axis so neither endpoint moves.
-		if time > 0.0 and stride_scale > 0.0:
+		if time > 0.0 and (stride_scale > 0.0 or _cut_weight * _cut_gait > 0.0):
 			var axis := (target - _hips[i].position).normalized()
-			var pole := Vector3(side, 0, ahead)
-			var normal := pole.cross(axis).normalized()
-			var weight := ease01(stride_scale) * gait
-			var swivel := _hips[i].basis.x.signed_angle_to(normal, axis)
+			# As the chassis drops, tip the guide up so a lifted ankle
+			# cannot pass through it and reverse the knee in one step.
+			var pole := Vector3(side, 2.4 * spread, ahead).normalized()
+			var normal := pole.cross(axis)
+			# Near full alignment there is no stable swivel plane. Let
+			# the original reach solve take over before the normal flips.
+			var weight := lerpf(ease01(stride_scale) * gait, _cut_gait, _cut_weight)
+			weight *= _stage(normal.length(), 0.15, 0.6)
+			var swivel := _hips[i].basis.x.signed_angle_to(normal.normalized(), axis)
 			_hips[i].basis = Basis(axis, swivel * weight) * _hips[i].basis
 			var chain := _body.basis * _hips[i].basis * _thighs[i].basis * _shins[i].basis
 			var dir := target - _hips[i].position
@@ -522,4 +614,6 @@ func _death_pose(d: float) -> void:
 	_tube_b.position.z -= 0.28 * _stage(d, 0.02, 0.21) * (1.0 - spread)
 	_lamp.rotation.x = 0.33 * _stage(d, 0.37, 0.73)
 	_lid.rotation.x = 1.60 * _stage(d, 0.65, 0.92)
+	_cut_age = d * DEATH_TIME
+	_release_pose(0.0)
 	_pose_legs(lerpf(spread, 1.05, give), 0.0)
