@@ -44,6 +44,7 @@ func _ready() -> void:
 	test_mirror()
 	test_indirect()
 	test_control()
+	test_hauler()
 	print("Unit interactions: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -109,3 +110,13 @@ func test_control() -> void:
 			"ballast":
 				AbilityRunner._root_around(caster, caster.abilities.W)
 		check(eq.parry_time == 0 and caster.is_stunned() and eq.taunt_time == 0 and eq.root_until <= Game.match_time, "E25 Parry blocks control from " + id)
+
+
+func test_hauler() -> void:
+	reset()
+	var ship := SalvageHauler.new()
+	ship.configure_hauler(900)
+	add_child(ship)
+	ship.take_damage(100, voyager("glass"))
+	ship.knock_to(Vector3.RIGHT * 5, 20)
+	check(not ship.knocked and ship.hp < ship.max_hp, "E27 Hauler takes damage but stays docked")
