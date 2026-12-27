@@ -158,6 +158,11 @@ func test_buffer() -> void:
 	pick(15, 1)
 	AbilityRunner.execute(c, c.abilities.W, c.position)
 	check(ally.shield == 60, "Shared Buffer shields a nearby ally for 40%")
+	ally.shield = 0
+	c.heal_shield_power = 0.5
+	AbilityRunner.execute(c, c.abilities.W, c.position)
+	check(is_equal_approx(ally.shield, 90) and ally.assist_marks.has(c), "E46 Shared Buffer uses shield power and grants support credit")
+	c.heal_shield_power = 0
 
 func test_drawbar() -> void:
 	reset()

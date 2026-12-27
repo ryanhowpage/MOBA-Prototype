@@ -140,7 +140,8 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			if a.self_shield_share > 0.0:
 				for u in Game.units:
 					if is_instance_valid(u) and u != c and u.team == c.team and u.is_champion and u.alive and Game.flat_dist(c.global_position, u.global_position) <= a.radius:
-						u.add_shield(shield * a.self_shield_share, a.duration, c)
+						u.add_shield(AbilityRunner.ally_amount(c, u, shield * a.self_shield_share), a.duration, c)
+						Relics.on_support(c, u, "shield")
 		"drawbar":
 			draw_target = draw_pick(c, point)
 			if draw_target != null:
