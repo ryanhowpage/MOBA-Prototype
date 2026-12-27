@@ -119,13 +119,15 @@ class LobbyTests(unittest.TestCase):
         script = Path(__file__).with_name("moba-match.sh").read_text()
         script = script.replace('cd "/opt/moba/$INST"', ':').replace('/etc/moba/$INST.env', 'event.env')
         script = script.replace('exec /usr/bin/stdbuf -oL -eL ./MOBA.x86_64', "printf '%s\\n'")
-        for flags, enabled in [("--record --build-check --decision-log", True),
+        for flags, enabled in [("--record --build-check --decision-log --replay-keep=500", True),
                                ("--build-check=false --build-checker --no-build-check --decision-log", False)]:
             (self.dir / "event.env").write_text('EXTRA_ARGS="' + flags + '"\n', newline="\n")
             result = subprocess.run(["sh", "-s", "--", "7781"], input=script, cwd=self.dir,
                                     env={**os.environ, **env}, text=True, capture_output=True, check=True)
             args = result.stdout.splitlines()
             self.assertEqual("--build-check" in args, enabled)
+            self.assertEqual([a for a in args if a.startswith("--replay-keep=")],
+                             ["--replay-keep=500"] if enabled else [])
             for arg in ["--decision-log", "--series-wins=1,2", "--start-wins=0,1", "--used-voyagers=glass,torque:drone_druid"]:
                 self.assertIn(arg, args)
 
