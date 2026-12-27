@@ -19,7 +19,8 @@ extends Node
 const VOYAGER_RESIST := {"Gemini": [30.0, 1.4], "Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25], "Klaxon": [33.0, 2.0], "Flyby": [32.0, 1.6],
 	# Batch 12, from the approved designs.
 	"Compactor": [31.0, 1.9], "Matriarch": [34.0, 2.1], "Wingman": [30.0, 1.5], "Torpor": [32.0, 1.6],
-	"Maser": [30.0, 1.1], "Retrograde": [32.0, 1.3], "Infall": [33.0, 1.4], "Stoker": [32.0, 1.6]}
+	"Maser": [30.0, 1.1], "Retrograde": [32.0, 1.3], "Infall": [33.0, 1.4], "Stoker": [32.0, 1.6],
+	"Hoo-Ahn": [28.0, 1.4]}
 ## Energy by design although their KIN ratio is the higher one.
 const ENERGY_BY_DESIGN := ["Long Pulse"]
 const CLASS_RESIST := {
