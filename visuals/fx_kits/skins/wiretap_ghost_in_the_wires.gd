@@ -7,6 +7,8 @@ extends "res://visuals/fx_kits/wiretap.gd"
 const Radio := preload("res://visuals/fx_kits/skins/radio.gd")
 const Sig := preload("res://visuals/fx_kits/skins/signals.gd")
 const AFTER := 1.55
+## Where the phone of its recall stands (HOOK in its model).
+const PHONE := Vector3(-0.38, 0.9, 0.46)
 const AMBER := ["8A5A14", "FFD27A", "FFF8E4"]
 const DIM := ["5A3C1C", "D8A868", "FFF0D4"]
 const PLUM := ["5A2A8A", "C89AF0", "FFF4FF"]
@@ -315,24 +317,31 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictiona
 
 # --------------------------------------------------------- recall and death
 
-## It has gone down the line like a thread: the last turns run in after it and
-## the bell gives one small ring as the handset drops.
+## It has already gone into the handset (the model's _recall_pose), which has
+## just dropped back on its hook: one last ring from the phone, and nothing else.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _begin(rec)
-	for i in 2 + f:
-		StrandFx.up(root, StrandFx.helix(2.0, 0.2), _line(i, f), [[Transform3D(Basis(Vector3.UP, TAU * i / (2 + f)) * Basis.from_scale(Vector3(0.65, 1.2, 0.65) * sc), Vector3(0, 0.35, 0) * sc), 0.0, 0.12]], 0.45, {"swell": Vector2(1.0, 0.08), "spin": 14.0, "taper": 0.4, "beads": 5.0})
-	Radio.marks(root, AMBER, Radio.code_ring(0.7 * sc, 0.95 * sc, 0.10 * sc, 0.42, 0.05, 0.14), 0.4, {"swell": Vector2(0.4, 1.4)})
+	var phone := Node3D.new()
+	phone.position = PHONE * sc
+	root.add_child(phone)
+	for i in 1 + f:
+		Radio.marks(phone, _line(i, f), Radio.code_ring((0.45 + 0.28 * i) * sc, 0.0, 0.09 * sc, 0.06 * i, 0.05, 0.14, i * 2), 0.4, {"swell": Vector2(0.5, 1.35)})
 	return true
 
 
-## The lights go out line by line, from the top. The last one is pulled.
+## A ring of code for each of its lights, going out from the top with them (0.10,
+## 0.26 and 0.43 s). The last cord comes out at 0.59 s, and the empty coat lies
+## flat at 1.42 s.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _begin(rec)
 	var count := 3 + f
 	for i in count:
-		var y := (0.2 + 1.7 * (count - 1 - i) / (count - 1)) * sc
-		Radio.marks(root, _line(i, f), Radio.code_ring((0.8 + 0.06 * (i % 2)) * sc, y, 0.10 * sc, 0.0, 0.12, 0.16, i * 3), 0.25 + 0.85 * i / count, {"strength": 0.9})
-	Sig.hoops(root, AMBER, [[Sig.flat(0.9 * sc, 0.06), 1.15, 0.12]], 0.4, {"swell": Vector2(0.2, 1.1)})
+		var share := float(i) / (count - 1)
+		var y := lerpf(1.9, 0.2, share) * sc
+		Radio.marks(root, _line(i, f), Radio.code_ring((0.8 + 0.06 * (i % 2)) * sc, y, 0.10 * sc, 0.0, 0.05, 0.16, i * 3), lerpf(0.18, 0.51, share), {"strength": 0.9})
+	MomentKit.later(root, 0.59, func() -> void:
+		Radio.marks(root, AMBER, Radio.code_ring(0.3 * sc, 0.95 * sc, 0.09 * sc, 0.0, 0.04, 0.12), 0.3, {"swell": Vector2(0.4, 1.5)}))
+	Sig.hoops(root, AMBER, [[Sig.flat(0.9 * sc, 0.06), 1.4, 0.12]], 0.4, {"swell": Vector2(0.2, 1.1)})
 	MomentKit.later(root, AFTER, func() -> void:
 		# What is left of the message, once more, very faint.
 		var side := Vector3(1, 0, 0) * 0.8 * sc

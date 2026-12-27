@@ -120,3 +120,15 @@ def one_letter(r, form):
 @each("bite_hit", "hit", 1, (1,))
 def letter_back(r, form):
     return cut(room(r, mix(speaker(sounder(r, [1, 1], 0.025, 1600), 2.8), thump(0.12, 225, 95, 0.03), smack(r, 0.04, 1200, 7000, 0.006) * 0.6), "tight"), 0.24, 0.07)
+
+
+@each("fall", "land", 1, (1, 3))
+def last_cord(r, form):
+    # Its lights go out one by one (0.10, 0.26, 0.43 s) and the hum thins with each. It pulls the last cord itself at 0.59 s.
+    # The coat keeps its shape until 0.85 s, comes down empty and lies flat at 1.42 s. One tick of the sounder after it.
+    out = mix(*[at(mix(plug(r, 1.0 + 0.15 * i), sounder(r, [1], 0.03, 1450 * 0.85 ** i) * 0.7) * 0.6, t) for i, t in enumerate((0.10, 0.26, 0.43))])
+    line_ = wires(r, 0.6, HUM[form] if form == 3 else [293.7, 587.3], [(0, 0.9), (0.1, 0.9), (0.14, 0.6), (0.26, 0.6), (0.3, 0.35), (0.57, 0.35), (0.6, 0)])
+    pulled = mix(plug(r, 1.5) * 1.3, arc(r, 0.12, 0.6) * 0.5, thump(0.2, 170, 65, 0.05))
+    coat = mix(cloth(r, 0.45, 0.7) * 1.1, at(cloth(r, 0.25, 1.0), 0.32) * 1.2, at(thump(0.3, 125, 55, 0.07), 0.5) * 1.1, at(smack(r, 0.05, 300, 2400, 0.012), 0.5) * 0.5)
+    after = at(far_lines(r, 0.4, None, 3) * 0.7, 1.05) if form == 3 else at(sounder(r, [1], 0.04, 1200) * 0.35, 1.5)
+    return cut(room(r, mix(out, line_ * 1.3, at(pulled, 0.57), at(coat, 0.9), after), "deck", 0.18), 1.66, 0.12)
