@@ -704,6 +704,8 @@ func _fill_plans() -> void:
 	for p: Dictionary in store.plans:
 		if p.get("format", "") == drafts.state.format:
 			_plans.add_item(p.name)
+			if p.name == _plan.get("name", ""):
+				_plans.select(_plans.item_count - 1)
 	_plans.disabled = _plans.item_count == 1
 	if _plans.disabled:
 		_plans.tooltip_text = "You Have No Saved Plans For This Format"
