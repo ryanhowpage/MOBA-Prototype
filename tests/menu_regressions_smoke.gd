@@ -230,6 +230,14 @@ func _titles() -> void:
 			b.pressed.emit()
 			break
 	_check(tool._tier_list == "Second List", "Clicking the list being renamed keeps it open")
+	tool._list_title.grab_focus()
+	tool._list_title.text = "Cup Picks"
+	tool.tier_duplicate()
+	_check(tool.store.list_names().has("Cup Picks") and tool.open_list_name() == "Cup Picks Copy", "Duplicate saves the typed title")
+	tool._list_title.grab_focus()
+	tool._list_title.text = "New Picks"
+	tool.tier_new()
+	_check(tool.store.list_names().has("New Picks"), "New List saves the typed title")
 	tool.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_titles_test.json"))
 
