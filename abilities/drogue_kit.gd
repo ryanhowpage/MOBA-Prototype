@@ -144,7 +144,7 @@ static func _back_hit(cref: WeakRef, eref: WeakRef, amount: float, a: AbilityDat
 
 ## Radar Blackout's empowered attack: slows the target, once.
 static func attack_landed(c, t) -> void:
-	if not c.drogue_blackout:
+	if not c.drogue_blackout or (is_instance_valid(t) and (t.is_ward or t.is_structure)):
 		return
 	c.drogue_blackout = false
 	if Game.match_time > c.drogue_blackout_until or t == null or not is_instance_valid(t) or not t.alive or t.team == c.team:

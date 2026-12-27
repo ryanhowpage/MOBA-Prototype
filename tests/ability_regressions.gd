@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew, residue]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew, residue, blackout]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -188,3 +188,14 @@ func residue() -> void:
 	c.zerus.empower_until = Game.match_time + 2.0
 	c.zerus.attack_landed(c, t)
 	check(t.parry_time == 0 and c.zerus.stacks(t) == 0, "D31 parried Seep")
+
+
+func blackout() -> void:
+	var c := spawn("drogue")
+	var ward := Unit.new()
+	ward.is_ward = true
+	ward.team = Game.TEAM_RED
+	c.drogue_blackout = true
+	DrogueKit.attack_landed(c, ward)
+	check(c.drogue_blackout, "D32 ward preserves Blackout")
+	ward.free()
