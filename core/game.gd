@@ -398,7 +398,6 @@ func enemies_of(team: int) -> Array:
 	return out
 
 
-## True if `team` can see `u` through the fog of war. A team always sees its own units.
 ## The team whose fog of war the screen shows: the player's, or the team a
 ## spectator chose; -1 when nothing is hidden (spectating everything, or a
 ## bots-only match).
@@ -413,6 +412,7 @@ func viewer_sees_landing(owner_team: int, point: Vector3) -> bool:
 	return team < 0 or team == owner_team or vision == null or vision.point_seen(team, Vector2(point.x, point.z))
 
 
+## True if `team` can see `u` through the fog of war. A team always sees its own units.
 func can_see(team: int, u) -> bool:
 	if team < 0 or vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true

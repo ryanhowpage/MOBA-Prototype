@@ -42,7 +42,6 @@ func _flare(root: Node3D, at: Vector3, size: float, life: float) -> void:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	match rec.ground:
 		"triage_glint":
@@ -67,7 +66,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	if rec.ground != "mass_reboot":
 		return
 	var a = AbilityFx._ability_of(u, "R")
@@ -94,7 +92,6 @@ func _descend(root: Node3D, f: int, sc: float, life: float) -> void:
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	match rec.ground:
 		"halo_field":
@@ -128,7 +125,6 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 
 ## Glint: a small angel's dart, three feathers behind a turning halo.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	node.add_child(AbilityFx.sprite(Color(1.6, 1.45, 1.1), w * 0.8, "dot", Vector3.ZERO))
 	var spin := HandShots.spinner(node, 4.0)
@@ -141,7 +137,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	if rec.ground != "triage_glint":
 		return
 	var f := Winter.form(rec)
@@ -152,7 +147,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## Basic attack: one feather, quill first, and a thread of light.
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Winter.one(HandShots.spinner(node, 7.0), Winter.feather(f), HandShots.FLIGHT, 2.0, func(_t: float) -> Transform3D:
 		return Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(0.9, 0.62, 0.9)), Vector3(0, 0, 0.3)), 1.0)
@@ -160,12 +154,10 @@ func bolt(node: Node3D, rec: Dictionary, _u) -> void:
 
 
 func loose(f: Node3D, _rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	HandShots.hoop(f, HALO, 0.32, 0.25, 0.06)
 
 
 func landed(root: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	_flare(root, Vector3.ZERO, 0.6, 0.26)
 	HandShots.hoop(root, _tone(Winter.form(rec)), 0.36, 0.28, 0.0, 0.1)
 	Winter.toss(root, Winter.feather(Winter.form(rec)), 2, Vector3.ZERO, 0.9, 0.9, 0.2, 0.5)
@@ -175,7 +167,6 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 
 ## The hands open, empty: feathers come down where it was.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	_rings(root, f, 0.8 * sc, 2.2 * sc, 1.1, 1 + f)
 	Winter.toss(root, Winter.feather(f), 7 + 4 * f, Vector3(0, 2.4, 0) * sc, 1.1, 0.5, 0.36 * sc, 1.6)
@@ -186,11 +177,9 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The wings close and it folds down to a paper angel, all on the model. When
 ## that goes (1.55 s) its halo lies on the floor and goes out.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Winter.toss(root, Winter.feather(f), 5 + 3 * f, Vector3(0, 1.3, 0) * sc, 1.3, 0.9, 0.34 * sc, 1.2)
 	MomentKit.later(root, 1.55, func() -> void:
-		SkinKit.painting = null
 		_rings(root, f, 0.75 * sc, 0.12, 1.0)
 		Winter.sparks(root, Color(HALO[1]), Vector3(0, 0.2, 0), 10 + 5 * f, 1.4))
 	return true
