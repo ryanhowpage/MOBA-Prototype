@@ -103,6 +103,14 @@ func transitions() -> void:
 	# Include the fade back from canceled recalls, when angles can cross a half turn.
 	for row in [
 		["zerus_smoke_and_mirrors", 2, "arm_r", -1],
+		["payload_orbital_strike", 1, "arm_l", -1],
+		["payload_orbital_strike", 3, "arm_l", -1],
+		["tachyon_clockwork_racer", 1, "_guns", 0],
+		["orrery_music_box", 1, "_planets", 2],
+		["rivet_hammer_of_stars", 3, "_hammer", -1],
+		["lumen_lucky_goldfish", 1, "_drone", -1],
+		["torque_drill_dragon", 1, "_bit", -1],
+		["lagrange_still_point", 1, "_gyro", -1],
 	]:
 		var m := make(row[0], row[1])
 		var part: Node3D = m.get(row[2]) if row[3] < 0 else m.get(row[2])[row[3]]

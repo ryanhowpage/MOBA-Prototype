@@ -95,6 +95,7 @@ func _pose(delta: float) -> void:
 
 
 var _entry_spin := 0.0
+var _gun_turns := Vector2.ZERO
 var _key_engaged := false
 
 
@@ -113,6 +114,8 @@ func _recall_pose(w: float) -> void:
 		return
 	if not _key_engaged:
 		_entry_spin = _key.rotation.z
+		for i in 2:
+			_gun_turns[i] = snappedf(_guns[i].rotation.x - PI * 0.5, TAU)
 		_key_engaged = true
 	var t := recall_t
 	var back := ease01(t / 0.69)
@@ -137,7 +140,7 @@ func _recall_pose(w: float) -> void:
 	_arm(arm_l, Vector3(-0.85 + 0.79 * stow - 1.54 * start - 2.87 * launch, 0, 0.28), w)
 	_arm(arm_r, Vector3(-1.18 + 1.1 * stow + 0.61 * start - 0.39 * launch, 0, -0.29), w)
 	for i in 2:
-		_guns[i].rotation.x = lerp_angle(_guns[i].rotation.x, PI * 0.5 - 0.64 * start, w)
+		_guns[i].rotation.x = lerpf(_guns[i].rotation.x, _gun_turns[i] + PI * 0.5 - 0.64 * start, w)
 		_pipes[i].rotation.z += (tremor * 2.3 + (0.34 if i == 0 else -0.34) * start) * w
 		_scarf[i].rotation.x = lerpf(_scarf[i].rotation.x, 0.73 * start - 0.87 * launch, w)
 	# Leave the key at shoulder height for a beat while she streaks away.

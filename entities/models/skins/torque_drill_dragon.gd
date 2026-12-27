@@ -27,10 +27,14 @@ func _build() -> void:
 	step_scale = 1.09
 
 
-func _drills(angle: float) -> void:
-	_nose.basis = Basis(Vector3.RIGHT, deg_to_rad(38.0)) * Basis(Vector3.UP, angle * 1.4)
-	_bit.basis = Basis(Vector3.RIGHT, deg_to_rad(15.0)) * Basis(Vector3.UP, angle)
-	_tail_bit.basis = Basis(Quaternion(Vector3.UP, Vector3(0.62, 0.22, -0.75).normalized())) * Basis(Vector3.UP, -angle * 1.2)
+var _idle_drill := 0.0
+var _windings := Vector3.ZERO
+
+
+func _drills(angle: float, offset := Vector3.ZERO) -> void:
+	_nose.basis = Basis(Vector3.RIGHT, deg_to_rad(38.0)) * Basis(Vector3.UP, angle * 1.4 + offset.x)
+	_bit.basis = Basis(Vector3.RIGHT, deg_to_rad(15.0)) * Basis(Vector3.UP, angle + offset.y)
+	_tail_bit.basis = Basis(Quaternion(Vector3.UP, Vector3(0.62, 0.22, -0.75).normalized())) * Basis(Vector3.UP, -angle * 1.2 + offset.z)
 
 
 func _pose(delta: float) -> void:
@@ -51,7 +55,8 @@ func _pose(delta: float) -> void:
 	# Wind up, then brake abruptly. Five shaft turns return all three bits
 	# to the same orientation, without unwinding during recovery.
 	var turns := TAU * 5.0 * ease01((ft - 0.04) / 0.58)
-	_drills(_spin + (turns - TAU * 5.0 if ft > 0.62 else turns) * quiet * free_w)
+	_idle_drill = _spin + (turns - TAU * 5.0 if ft > 0.62 else turns) * quiet * free_w
+	_drills(_idle_drill)
 	hips.position.x += (0.098 * swing + 0.045 * scan) * free_w
 	hips.position.y -= (0.035 * quiet + 0.046 * stomp + 0.04 * snort) * free_w
 	hips.rotation.y += 0.18 * step * free_w
@@ -81,6 +86,7 @@ func _recall_pose(w: float) -> void:
 	if fx != null:
 		fx.visible = true
 	if w <= 0.0:
+		_windings = Vector3.ZERO
 		hole.transform = Transform3D.IDENTITY
 		stones.transform = Transform3D.IDENTITY
 		return
@@ -106,13 +112,13 @@ func _recall_pose(w: float) -> void:
 	_jaw.rotation.x = lerpf(_jaw.rotation.x, 0.18 + 0.07 * shake, w)
 	for i in _tail.size():
 		_tail[i].rotation = _tail[i].rotation.lerp(Vector3(-0.13 * dive, 0.14 + 0.17 * sin(t * 4.2 - i) * (1.0 - dive), 0), w)
-	var nose_rest := _nose.basis
-	var bit_rest := _bit.basis
-	var tail_rest := _tail_bit.basis
-	_drills(_spin + 6.0 * bow + 18.0 * maxf(t - 0.45, 0.0))
-	_nose.basis = nose_rest.slerp(_nose.basis, w)
-	_bit.basis = bit_rest.slerp(_bit.basis, w)
-	_tail_bit.basis = tail_rest.slerp(_tail_bit.basis, w)
+	# Interpolate the common shaft angle, not three shortest arcs.
+	var bore := _spin + 6.0 * bow + 18.0 * maxf(t - 0.45, 0.0)
+	# At full weight a whole revolution is invisible. Retain each bit's
+	# nearest winding through the fade so it never rewinds the full bore.
+	if w >= 1.0:
+		_windings = (Vector3(1.4, 1.0, -1.2) * (_idle_drill - bore)).snapped(Vector3.ONE * TAU)
+	_drills(lerpf(_idle_drill, bore, w), _windings * w)
 	hips.visible = tip * w < 0.997
 	if fx != null:
 		fx.visible = dive * w < 0.63
