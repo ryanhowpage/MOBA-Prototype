@@ -117,8 +117,10 @@ static func load_match_file(path: String) -> Dictionary:
 static func set_team(team: int, sheet: BotSheet) -> void:
 	if sheet == null:
 		_by_team.erase(team)
+		BotTuning.set_team(team, null)
 	else:
 		_by_team[team] = sheet
+		BotTuning.set_team(team, BotSheetRules.get_rules().team_tuning(BotTuning.get_rules(), sheet.plan))
 
 
 ## The sheet `team`'s bots follow, or null.
@@ -127,7 +129,19 @@ static func for_team(team: int) -> BotSheet:
 
 
 static func clear() -> void:
-	_by_team.clear()
+	for team in _by_team.keys():
+		set_team(team, null)
+
+
+## A sheet with every setting at 3, no pools and no bans.
+static func average() -> BotSheet:
+	var sheet := BotSheet.new()
+	for seat in SEATS:
+		sheet.players.append({"name": "Player %d" % (seat + 1), "lane": LANES[seat],
+			"skills": {"farming": 3, "reactions": 3, "fight_sense": 3, "map_sense": 3},
+			"style": 3, "pool": PackedStringArray()})
+	sheet.plan = {"group_up": 3, "objectives": 3, "towers": 3}
+	return sheet
 
 
 ## Where each seat plays, as MatchSetup lane choices.
