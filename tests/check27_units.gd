@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp, recasts, reboot, spells]:
+	for test in [orders, jumps, camp, recasts, reboot, spells, rush]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -142,3 +142,11 @@ func spells() -> void:
 	c.set_spells([load("res://data/spells/sprint_jets.tres")])
 	c.recall_left = 5
 	check(c.use_spell(0, Vector3.ZERO) and not c.is_recalling(), "D8 successful spell")
+
+
+func rush() -> void:
+	var c := champ("astronaut")
+	c.sample_rush_left = 4
+	c.sample_rush_stacks = 3
+	c.die(null)
+	check(c.sample_rush_left == 0 and c.sample_rush_stacks == 0, "D9 death")

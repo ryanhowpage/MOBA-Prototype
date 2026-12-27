@@ -1388,7 +1388,7 @@ func _simulate(delta: float) -> void:
 		_tick_samples()
 	if sample_rush_left > 0.0:
 		sample_rush_left -= delta
-		if sample_rush_left <= 0.0 or not alive:
+		if sample_rush_left <= 0.0:
 			sample_rush_left = 0.0
 			sample_rush_stacks = 0
 	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
@@ -4536,6 +4536,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	sample_rush_left = 0.0
+	sample_rush_stacks = 0
 	if shark != null:
 		shark.reset(self)
 	if hawser != null:
