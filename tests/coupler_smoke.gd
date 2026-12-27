@@ -107,6 +107,7 @@ func test_slack() -> void:
 	foes[1].tenacity = 0.25
 	foes[0].apply_root(2)
 	check(is_equal_approx(foes[1].root_until - Game.match_time, 0.6), "copied root respects recipient tenacity")
+	check(foes[1].cc_by == c and not foes[1].cc_was_stun, "E117 Slack root does not trigger stun effects")
 	pick(10, 1)
 	foes[1].tenacity = 0
 	foes[0].apply_knockup(2)
