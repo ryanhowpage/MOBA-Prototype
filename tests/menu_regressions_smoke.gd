@@ -71,6 +71,7 @@ func _run() -> void:
 	_queue_seats()
 	_lesson_cover()
 	_menu_brightness()
+	_feedback_pending()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -346,6 +347,18 @@ func _menu_brightness() -> void:
 	var world: WorldEnvironment = scene.find_children("*", "WorldEnvironment", true, false)[0]
 	_check(is_equal_approx(world.environment.adjustment_brightness, 1.0), "Match brightness leaves the menu unchanged")
 	scene.queue_free()
+
+
+func _feedback_pending() -> void:
+	var form := FeedbackForm.new()
+	add_child(form)
+	form._text.text = "Unsent"
+	form._sending = true
+	form._update_send()
+	_check(not form._text.editable, "Feedback cannot change in flight")
+	form._on_request_completed(HTTPRequest.RESULT_SUCCESS, 500, PackedStringArray(), PackedByteArray())
+	_check(form._text.editable and form._text.text == "Unsent", "Failed feedback is editable again")
+	form.queue_free()
 
 
 func _loading() -> void:
