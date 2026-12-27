@@ -509,12 +509,10 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 
 
 func _on_card_input(event: InputEvent, i: int) -> void:
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_select(i)
 		if event.double_click:
-			_select(i)
 			_confirm()
-		elif event.button_index == MOUSE_BUTTON_LEFT:
-			_select(i)
 
 
 func _apply_filter() -> void:
