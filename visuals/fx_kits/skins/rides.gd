@@ -488,22 +488,29 @@ static func turned(mesh: ArrayMesh) -> ArrayMesh:
 
 
 ## A bank of something loose thrown up in a ring, uneven along its top: one
-## unit in radius and in height, lower toward the camera. `low` to `high` is its
-## paint from the deck up.
-static func berm(key: String, low: String, high: String) -> ArrayMesh:
-	return PropFx.made("berm_" + key, func(st: SurfaceTool) -> void:
-		var shape := [Vector2(-0.20, 0.0), Vector2(-0.13, 0.42), Vector2(-0.05, 0.86), Vector2(0.03, 0.92), Vector2(0.10, 0.50), Vector2(0.19, 0.0)]
-		var n := 56
-		var ring := func(i: int, k: int) -> Vector3:
-			var a := TAU * (i % n) / n
-			var wave := 0.70 + 0.16 * sin(a * 5.0 + 1.0) + 0.12 * sin(a * 11.0 + 2.6) + 0.08 * sin(a * 17.0)
+## unit in radius and in height, `wide` across, lower toward the camera. `low` to
+## `high` is its paint from the deck up.
+static func berm(key: String, low: String, high: String, wide := 0.36) -> ArrayMesh:
+	return PropFx.made("berm_%s_%.2f" % [key, wide], func(st: SurfaceTool) -> void:
+		var shape := [Vector2(-0.52, 0.0), Vector2(-0.36, 0.40), Vector2(-0.16, 0.82), Vector2(0.06, 0.92), Vector2(0.28, 0.50), Vector2(0.48, 0.0)]
+		var n := 60
+		var at := func(i: int, k: int) -> Vector3:
+			var a := TAU * posmod(i, n) / n
+			var wave := 0.72 + 0.15 * sin(a * 5.0 + 1.0) + 0.10 * sin(a * 11.0 + 2.6) + 0.07 * sin(a * 17.0)
 			var q: Vector2 = shape[k]
-			var r := 1.0 + q.x * (0.75 + 0.35 * wave) + 0.025 * sin(a * 7.0)
+			var r := 1.0 + q.x * wide * (0.7 + 0.4 * wave) + 0.02 * sin(a * 7.0)
 			return Vector3(sin(a) * r, q.y * wave * (1.0 - 0.3 * maxf(cos(a), 0.0)), cos(a) * r)
+		var last := shape.size() - 1
 		for i in n:
-			for k in shape.size() - 1:
-				var col := Color(low).lerp(Color(high), clampf((shape[k].y + shape[k + 1].y) * 0.62, 0.0, 1.0))
-				PropFx.face(st, [ring.call(i + 1, k), ring.call(i + 1, k + 1), ring.call(i, k + 1), ring.call(i, k)], Color(col, 0.0)))
+			for k in last:
+				for c: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+					var x: int = i + c[0]
+					var y: int = k + c[1]
+					var along: Vector3 = at.call(x + 1, y) - at.call(x - 1, y)
+					var over: Vector3 = at.call(x, mini(y + 1, last)) - at.call(x, maxi(y - 1, 0))
+					st.set_color(Color(Color(low).lerp(Color(high), smoothstep(0.1, 0.7, shape[y].y)), 0.0))
+					st.set_normal(over.cross(along).normalized())
+					st.add_vertex(at.call(x, y)))
 
 
 static func _c(hex: String) -> Color:

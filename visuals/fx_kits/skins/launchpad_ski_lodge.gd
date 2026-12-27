@@ -91,7 +91,7 @@ func trench(root: Node3D, half: float, far: float, _rec: Dictionary) -> void:
 	var bank := []
 	for i in 7:
 		var a := lerpf(-half, half, (i + 0.5) / 7.0)
-		bank.append([Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.95, 0.45 + 0.2 * RiseFx.odd(i * 3), 0.7)), Vector3(sin(a), 0, cos(a)) * far * 0.93), 0.16])
+		bank.append([Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(1.3, 0.34 + 0.18 * RiseFx.odd(i * 3), 0.8)), Vector3(sin(a), 0, cos(a)) * far * 0.93), 0.16])
 	Deep.stand(root, _drift(), bank, 0.7, 0.14, 0.25, {"rough": 0.9})
 
 
@@ -103,7 +103,7 @@ func bed(node: Node3D, half: float, far: float, secs: float, _rec: Dictionary) -
 	var piles := []
 	for s in spots(half, far, 4, 2, 0.34):
 		var odd := RiseFx.odd(piles.size() * 5)
-		piles.append([Transform3D(Basis(Vector3.UP, odd * TAU) * Basis.from_scale(Vector3(0.6 + 0.4 * odd, 0.26 + 0.2 * odd, 0.6 + 0.3 * odd)), s[0]), 0.1 + 0.15 * s[1]])
+		piles.append([Transform3D(Basis(Vector3.UP, odd * TAU) * Basis.from_scale(Vector3(1.0 + 0.6 * odd, 0.20 + 0.14 * odd, 0.8 + 0.4 * odd)), s[0]), 0.1 + 0.15 * s[1]])
 	Deep.stand(node, _drift(), piles, secs, 0.2, 0.3, {"rough": 0.9})
 
 
@@ -152,11 +152,10 @@ func coming(tel: Node3D, r: float, delay: float, _rec: Dictionary) -> void:
 	VentFx.open(tel, SNOW[0], SNOW[1], vents, maxf(delay * 0.6, 0.2), 0.4, 5)
 
 
-## It comes down in deep snow: a bank rolls out to the edge and stands there.
+## It comes down in deep snow: a bank rolls out toward the edge and stands there.
 func down(root: Node3D, r: float, big: bool, _rec: Dictionary) -> void:
 	var tall := 1.45 if big else 1.0
-	Deep.stand(root, berm("snow", "9DB6DC", "FFFFFF"), [[Transform3D(Basis.from_scale(Vector3(r * 0.86, 0.85 * tall, r * 0.86)), Vector3.ZERO), 0.05],
-		[Transform3D(Basis(Vector3.UP, 0.0) * Basis.from_scale(Vector3(r * 0.52, 0.5 * tall, r * 0.52)), Vector3.ZERO), 0.0]], 1.1, 0.16, 0.35, {"rough": 0.9})
+	Deep.stand(root, berm("snow", "9DB6DC", "FFFFFF", 0.26 if big else 0.4), [[Transform3D(Basis.from_scale(Vector3(r * 0.80, 0.62 * tall, r * 0.80)), Vector3.ZERO), 0.05]], 1.1, 0.16, 0.35, {"rough": 0.9})
 	PuffFx.burst(root, SNOW[0], SNOW[1], PuffFx.ring(22 if big else 12, r * 0.4, 1.35 * tall, r * 1.7, 0.7, 0.02) + PuffFx.ring(14 if big else 8, r * 0.25, 1.2 * tall, 1.6, 2.6 * tall, 0.05), 1.0, 0.55)
 	FlameFx.light(root, SPOUT, FlameFx.ring(16 if big else 9, r * 0.6, 0.9 * tall, 1.5 * tall, 0.03), 0.5, Vector2.ZERO, false)
 	_clumps(root, 22 if big else 11, Vector3(0, 0.2, 0), r * 1.1, 6.5 if big else 4.8, 0.24 if big else 0.18, r * 0.4)
@@ -180,10 +179,14 @@ func fence_light(_rec: Dictionary) -> Array:
 
 # ------------------------------------------------------------------- meshes
 
-## A rounded snowdrift, one unit wide and tall.
+## A soft snowdrift, one unit wide and tall.
 static func _drift() -> ArrayMesh:
 	return PropFx.made("lodge_drift", func(st: SurfaceTool) -> void:
-		PropFx.lathe(st, [[0.56, 0.0, _c("A9C0E0")], [0.52, 0.28, _c("C6D8F0")], [0.40, 0.62, _c("E8F1FF")], [0.20, 0.90, _c("FFFFFF")], [0.0, 1.0, _c("FFFFFF")]], 11))
+		var rows := []
+		for i in 13:
+			var k := i / 12.0
+			rows.append([0.62 * (1.0 - k), 0.5 - 0.5 * cos(PI * k), Color(Color("BCD0EC").lerp(Color("FFFFFF"), smoothstep(0.0, 0.5, k)), 0.0)])
+		PropFx.lathe(st, rows, 18))
 
 
 ## Two rails of round logs between posts, snow on top. Faces +Z.

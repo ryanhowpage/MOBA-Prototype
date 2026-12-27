@@ -33,7 +33,7 @@ static func _shells(root: Node3D, count: int, at: Vector3, out: float, up: float
 
 ## Wet sand in a ring: it is pushed out and slumps.
 static func _sand(root: Node3D, r: float, tall: float, life: float, delay := 0.0) -> void:
-	Deep.stand(root, berm("sand", SAND_DARK, "F6E3B8"), [[Transform3D(Basis.from_scale(Vector3(r, tall, r)), Vector3.ZERO), delay]], life, 0.14, 0.4, {"rough": 0.95})
+	Deep.stand(root, berm("sand", SAND_DARK, "F6E3B8", 0.24 if r > 2.5 else 0.36), [[Transform3D(Basis.from_scale(Vector3(r, tall, r)), Vector3.ZERO), delay]], life, 0.14, 0.4, {"rough": 0.95})
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -158,7 +158,7 @@ func down(root: Node3D, r: float, big: bool, _rec: Dictionary) -> void:
 		var a := TAU * i / 6.0
 		Sea.splash(root, WATER, Vector3(sin(a), 0.1, cos(a)) * r * 0.6, 0.85 * tall, 8, 0.04)
 	PuffFx.burst(root, SPRAY[0], SPRAY[1], PuffFx.ring(16 if big else 10, r * 0.5, 1.05 * tall, r * 1.2, 0.8, 0.04), 0.75, 0.34)
-	_sand(root, r * 0.86, 0.5 * tall, 1.25, 0.12)
+	_sand(root, r * 0.80, 0.4 * tall, 1.25, 0.12)
 	_shells(root, 15 if big else 9, Vector3(0, 0.4, 0), r * 1.1, 5.4 if big else 4.2, 0.32 if big else 0.27)
 
 

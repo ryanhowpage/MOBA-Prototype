@@ -6,7 +6,7 @@ const CANDLE := ["FF9A3C", "FFD27A", "FFFBE8"]
 
 func _init() -> void:
 	glow = "FFE2A0"
-	tones = ["FFE0A0", "FFF6E0"]
+	tones = ["FFD480", "FFF2CC"]
 	body_fx = {
 		"hide": ["_flames[0]", "_flames[1]", "_flames[2]", "_flames[3]", "_jet"],
 		"fx": [
