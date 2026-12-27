@@ -823,7 +823,7 @@ func _build_tiers() -> Array:
 	_unranked_search.clear_button_enabled = true
 	_unranked_search.focus_mode = Control.FOCUS_CLICK
 	_unranked_search.custom_minimum_size = Vector2(180, DarkRelay.H_SM)
-	_unranked_search.text_changed.connect(func(_t: String) -> void: _refresh_tiers())
+	_unranked_search.text_changed.connect(func(_t: String) -> void: _fill_unranked())
 	uh.add_child(_unranked_search)
 	var chips: Array = []
 	for c in ["All"] + DraftBoard.CLASSES:
@@ -896,6 +896,15 @@ func _refresh_tiers() -> void:
 	var rows: Array = list.get("rows", [])
 	for r in rows.size():
 		_rows_box.add_child(_make_tier_row(list, r, ro))
+	_fill_unranked()
+	_refresh_mock_lists()
+
+
+## The shelf of Voyagers this list doesn't rank yet, as the search and class
+## chips narrow it.
+func _fill_unranked() -> void:
+	var list := store.get_list(_tier_list)
+	var ro := store.is_read_only(_tier_list)
 	for c in _unranked.get_children():
 		_unranked.remove_child(c)
 		c.queue_free()
@@ -907,7 +916,6 @@ func _refresh_tiers() -> void:
 		if q != "" and not d.display_name.to_lower().contains(q):
 			continue
 		_unranked.add_child(_tier_tile(id, -1, -1, ro))
-	_refresh_mock_lists()
 
 
 func _make_tier_row(list: Dictionary, r: int, ro: bool) -> Control:

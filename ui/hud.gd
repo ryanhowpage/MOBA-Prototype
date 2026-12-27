@@ -1209,9 +1209,9 @@ func _process(_delta: float) -> void:
 			_place_feed()
 	_respawn.visible = dead
 	_update_death_recap(dead)
-	_objective_status.text = ""
+	var status := ""
 	if champ.is_channeling():
-		_objective_status.text = champ.channel_label
+		status = champ.channel_label
 	elif champ.alive and not champ.is_recalling():
 		var action := TeamCells.action_at(champ)
 		var cell_use := TeamCells.prompt(action)
@@ -1221,7 +1221,8 @@ func _process(_delta: float) -> void:
 		_signals_seen = signals
 		# A beacon can go down almost anywhere: say so only for a while.
 		if cell_use != "" and (action.action != "plant" or Game.match_time < _signal_hint_until):
-			_objective_status.text = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
+			status = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
+	_objective_status.text = status
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = champ.recall_duration()

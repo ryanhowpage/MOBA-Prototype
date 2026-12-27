@@ -22,6 +22,7 @@ static func icon_for(id: String) -> Texture2D:
 
 var _panel: StyleBoxFlat
 var _rate := RedrawRate.new(60.0)
+var _drawn := []  # what the strip shows, so it draws again only when that changed
 
 
 func _ready() -> void:
@@ -31,8 +32,16 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _rate.due():
-		queue_redraw()
+	if _rate.due() and is_visible_in_tree():
+		var st := _state()
+		var now := [] if st.is_empty() else [st.rows, _pool_text(st), choosing_lane]
+		if now != _drawn:
+			_drawn = now
+			queue_redraw()
+
+
+func _pool_text(st: Dictionary) -> String:
+	return "Pool %s g" % Scoreboard.fmt_gold(st.get("pool", Game.pool.available(champ.team) if Game.pool != null else 0))
 
 
 func _state() -> Dictionary:
@@ -67,7 +76,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	_text(font, Vector2(10, 16), "Ordnance", 13, DarkRelay.SIGNAL)
-	draw_string(font, Vector2(0, 16), "Pool %s g" % Scoreboard.fmt_gold(st.get("pool", Game.pool.available(champ.team) if Game.pool != null else 0)), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 10, 13, Scoreboard.COL_GOLD)
+	draw_string(font, Vector2(0, 16), _pool_text(st), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 10, 13, Scoreboard.COL_GOLD)
 	for i in st.rows.size():
 		var row: Dictionary = st.rows[i]
 		var y: float = 22.0 + i * ROW_H
