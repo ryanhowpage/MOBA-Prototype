@@ -20,7 +20,6 @@ var color := Color.WHITE
 ## Echoes of this attack ([share, delay, AbilityData]; Unit.attack_echoes)
 ## that hit the target again after it lands.
 var echoes: Array = []
-## Online clients draw the shot but the server deals the damage.
 var strafe_gun := ""
 var strafe_true_shot := false
 ## The empowered attack's ability this shot carries (Beepis E and the like).
@@ -28,6 +27,7 @@ var strafe_true_shot := false
 ## so a shot that fizzles or hits a barrier takes its on-hit with it.
 var empower_ability: AbilityData = null
 var charged_bonus := 0.0
+## Online clients draw the shot but the server deals the damage.
 var visual_only := false
 ## Online: the server says an enemy Oort's belt stopped this drawn attack.
 var belt_stopped := false

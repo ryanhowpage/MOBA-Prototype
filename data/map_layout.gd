@@ -83,7 +83,7 @@ extends Resource
 ## scouts in the strips outside the old side lanes), in blue's two quadrants
 ## like minor_camps; red's are the mirror image. extra_camp_data[i] is the
 ## kind of camp at extra_camps[i] (a buff camp gives the last hitter its
-## CampData.buff_stats).
+## CampData.buff_id buff).
 @export var extra_camps := PackedVector2Array()
 @export var extra_camp_data: Array[CampData] = []
 ## Relay cell each major camp gives, in the same order as major_camps
