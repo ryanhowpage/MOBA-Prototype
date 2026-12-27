@@ -71,6 +71,14 @@ func _run() -> void:
 				_check(button.visible and button.text.ends_with("450") and width +
 						button.get_theme_stylebox("normal").get_minimum_size().x <= button.size.x,
 						"E109 price fits " + button.text)
+				var card := StartHereCard.new()
+				add_child(card)
+				card.show_match(3, false)
+				await _frames()
+				var line := card._line
+				_check(line.get_theme_font("font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT,
+						-1, line.get_theme_font_size("font_size")).x <= line.size.x, "E110 Start Here fits")
+				card.queue_free()
 		if count == 5:
 			get_window().size = Vector2i(1280, 720)
 			get_window().content_scale_factor = 1.3
