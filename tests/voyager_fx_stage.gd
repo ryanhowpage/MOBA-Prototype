@@ -148,6 +148,13 @@ func _own_passive(p: Champion, enemy: Champion) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(p.global_position + Vector3(1.5, 0, 0.5))
 			Game.emit_fx("passive", p, null, {"effect": "accrete"})
+		"breaching_hammer":
+			# Prime the hammer, strike, then stick a charge.
+			p.sapper.arm(p)
+			get_tree().create_timer(0.7).timeout.connect(func() -> void:
+				p.sapper.attack(p, enemy)
+				p.sapper.attack_count = 9
+				p.sapper.attack(p, enemy))
 
 
 func _film(id: String) -> void:
@@ -269,7 +276,11 @@ func _film(id: String) -> void:
 				await _frames(1)
 				at += 1
 				if _again > 0.0 and at == roundi(_again * 30.0) and key != "P":
-					p.cast(key, enemy.global_position)
+					if key == "R" and p.sapper != null:
+						# Controlled Demolition has no second press: hits burn its fuse.
+						p.sapper.attack(p, enemy)
+					else:
+						p.cast(key, enemy.global_position)
 				if _frames_too:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, id, row_key, at], 0.92)
