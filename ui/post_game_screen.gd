@@ -86,6 +86,7 @@ var match_seconds := 0.0
 var online := false
 ## Online: seconds until the server goes back to the lobby (counts down).
 var next_draft_in := -1.0
+var _replaying := false
 
 ## "" (no strip), "wait", "none" or "done": the XP this match paid.
 var _xp_phase := ""
@@ -323,6 +324,9 @@ func show_ranked(last: Dictionary) -> void:
 
 ## A delayed viewer leaving can shorten the wait after the screen opens.
 func follow_results(net: DedicatedServer) -> void:
+	_replaying = net.replaying
+	if _replaying:
+		return
 	next_draft_in = net.results_time
 	net.lobby_received.connect(_sync_results)
 
@@ -467,7 +471,9 @@ func _draw() -> void:
 	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
 		hint = "Space: next play      " + hint
 	if online:
-		hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
+		if not _replaying:
+			hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon")
+		hint += "      Esc opens the menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(_w - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	var noticed: bool = Time.get_ticks_msec() < _notice[2]
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), _notice[0] if noticed else hint, 14, _notice[1] if noticed else COL_DIM)

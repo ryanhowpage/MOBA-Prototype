@@ -4,6 +4,14 @@ var failures := 0
 var cases := 0
 
 
+class ResultsProbe extends PostGameScreen:
+	var footer := ""
+
+	func _text(_font: Font, _at: Vector2, text: String, _fs: int, _col: Color, _align := HORIZONTAL_ALIGNMENT_LEFT, _width := -1.0) -> void:
+		if "items and spells" in text:
+			footer = text
+
+
 func _ready() -> void:
 	_run.call_deferred()
 
@@ -48,6 +56,28 @@ func _run() -> void:
 			hud.queue_free()
 	target.free()
 	print("Spectator layouts: ", cases, " cases, ", failures, " failures")
+	Game.lanes.clear()
+	for recorded in [false, true]:
+		net.replaying = recorded
+		for seconds in [5.0, 0.0]:
+			net.results_time = seconds
+			var screen := ResultsProbe.new()
+			screen.online = true
+			screen.my_team = -1
+			screen.follow_results(net)
+			add_child(screen)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var hint := screen.footer
+			var expected := "Next draft in" if seconds > 0 else "Back to the lobby"
+			var valid := expected in hint
+			if recorded:
+				valid = "draft" not in hint and "lobby" not in hint
+			if "Esc opens the menu" not in hint or not valid:
+				failures += 1
+				print("FAIL replay=", recorded, " results_time=", seconds, " footer=", hint)
+			screen.free()
+	print("Spectator smoke failures: ", failures)
 	get_tree().quit(int(failures > 0))
 
 
