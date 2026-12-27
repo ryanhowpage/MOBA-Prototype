@@ -42,3 +42,9 @@ func _pose(delta: float) -> void:
 	_coat_end_l.rotation = Vector3(_coat_tail_l.rotation.x * 0.5 + o, 0, 0)
 	_coat_end_r.rotation = Vector3(_coat_tail_r.rotation.x * 0.5 - o, 0, 0)
 	_hat_feather.rotation = Vector3(0.10 * sin(time * 1.7), 0, 0.06 * sin(time * 1.1))
+
+
+func on_revive() -> void:
+	super()
+	# Both wheels start again from the mark.
+	_spin = 0.0
