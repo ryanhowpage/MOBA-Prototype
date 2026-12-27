@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,9 +27,11 @@ var bakedConfig []byte
 // Version is the launcher's own version, shown in the corner.
 const Version = "1.1.0"
 
-// private reports whether a channel needs the tester code. vtest is the
-// Voyager Test channel: DEV plus unreleased Voyagers, for playing them against
-// bots before they ship. The DEV tester code unlocks it.
+// vtest is the Voyager Test channel: DEV plus unreleased Voyagers, for
+// playing them against bots before they ship. The DEV tester code unlocks it.
+var channelIDs = []string{"main", "beta", "vtest"}
+
+// private reports whether a channel needs the tester code.
 func private(id string) bool { return id == "beta" || id == "vtest" }
 
 // View is everything the window shows; the UI renders it as-is.
@@ -58,7 +59,6 @@ type View struct {
 	Bad      bool         `json:"bad"`
 	Percent  float64      `json:"percent"`
 	Version  string       `json:"version"`
-	App      string       `json:"app"` // "" for the launcher, "spectator" for the Spectator app
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
@@ -149,8 +149,8 @@ func NewApp(dir string) *App {
 	if strings.HasPrefix(url, "http") {
 		a.view.ArtBase = url
 	}
-	for _, id := range appChannels() {
-		a.channels[id] = &updater.Channel{ID: id, BaseURL: url, InstallDir: filepath.Join(dir, "games", id), ExtraArgs: gameArgs(),
+	for _, id := range channelIDs {
+		a.channels[id] = &updater.Channel{ID: id, BaseURL: url, InstallDir: filepath.Join(dir, "games", id),
 			Started: a.gameStarted, Exited: a.gameClosed}
 	}
 	p := a.loadPrefs()
@@ -165,7 +165,7 @@ func NewApp(dir string) *App {
 	if private(p.Channel) && a.betaCode != "" {
 		a.view.Channel = p.Channel
 	}
-	a.view.Version, a.view.App = appVersion(), appFlavor()
+	a.view.Version = Version
 	return a
 }
 
@@ -295,18 +295,12 @@ func (a *App) View() View {
 func (a *App) snapshot() View {
 	v := a.view
 	v.Versions = nil
-	for _, id := range appChannels() {
+	for _, id := range channelIDs {
 		if !private(id) || a.betaCode != "" {
 			v.Versions = append(v.Versions, VersionRow{id, updater.Label(id), a.rows[id]})
 		}
 	}
 	return v
-}
-
-// opensHere reports whether this app can open the build the server has. Only
-// newer builds have the spectator screens.
-func opensHere(c *updater.Channel) bool {
-	return !isSpectator() || c.Manifest == nil || slices.Contains(c.Manifest.Features, spectatorFeature)
 }
 
 // rowState describes a checked channel for the version list.
@@ -321,8 +315,6 @@ func rowState(c *updater.Channel, err error, running bool) string {
 		return "Installed"
 	case err != nil:
 		return "Not Installed"
-	case !opensHere(c):
-		return "Not Ready Yet"
 	case !c.UpdateNeeded():
 		return "Up To Date"
 	}
@@ -361,7 +353,7 @@ func (a *App) checkOthers() {
 }
 
 func (a *App) checkOthersOnce() {
-	for _, id := range appChannels() {
+	for _, id := range channelIDs {
 		a.mu.Lock()
 		c := a.channels[id]
 		probe := &updater.Channel{ID: id, Path: c.Path, BaseURL: c.BaseURL, InstallDir: c.InstallDir,
@@ -396,13 +388,13 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 	defer a.channelMu.Unlock()
 	if selfUpdate && a.channels["main"].BaseURL != "" {
 		updater.CleanOldLauncher()
-		a.update(func(v *View) { v.Busy = true; v.Status = "Checking for updates..." })
-		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), nil)
+		a.update(func(v *View) { v.Busy = true; v.Status = "Checking for a newer launcher..." })
+		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, nil)
 		if ok {
 			return true
 		}
 		if err != nil {
-			a.update(func(v *View) { v.Status = "Could not update this app. Carrying on with this version." })
+			a.update(func(v *View) { v.Status = "Could not update the launcher. Carrying on with this one." })
 		}
 	}
 	a.accounts.mu.Lock()
@@ -514,8 +506,6 @@ func (a *App) checked(v *View, c *updater.Channel, result checkResult) {
 	case running:
 		v.Button = "Running"
 		v.Status = updater.Label(c.ID) + " is running. Updates wait until it closes."
-	case !opensHere(c):
-		v.Button, v.Status, v.CanPress = "Not Ready Yet", notReadyText, false
 	case !result.needed:
 		v.Button, v.Status = "Play", "Up to date."
 	case have == "":

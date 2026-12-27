@@ -49,17 +49,6 @@ DEV with a new code and `remove` the old `channels/beta-<old>/` keys.
 On start it also checks `launcher/latest.json` and replaces itself when a newer
 launcher has been published.
 
-## The Relay Spectator
-
-`RelaySpectator.exe` is this same code built with `-X main.flavor=spectator`
-(`flavor.go`), for casters. It keeps its own copy of the game, sign-in and
-settings next to itself, starts the game with `-- --spectator`, which opens on
-live matches and replays (`core/spectator_app.gd`, `ui/spectator_home.gd`), and
-updates itself from `spectator/latest.json`. It opens only builds whose manifest
-lists the `spectator` feature (`build_features` in `tools/launcher_publish.py`);
-Main does not until Ryan opens LIVE to casters. Raise `SpectatorVersion` in
-`flavor.go` to publish a new one; `Version` is the launcher's and stays as it is.
-
 ## The update server
 
 The files live in **object storage at Vultr** (the same host as the game
