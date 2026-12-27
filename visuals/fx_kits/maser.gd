@@ -56,10 +56,15 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 ## Long Pulse held: hoops close on the prongs one after another, faster as
 ## it fills.
 func charging(charge: ChargeFx, root: Node3D, _rec: Dictionary) -> void:
-	var g := Gather.new()
+	var g := _gather()
 	g.charge = charge
+	g.skin = SkinKit.painting
 	g.position = Vector3.ZERO
 	root.add_child(g)
+
+
+func _gather() -> Gather:
+	return Gather.new()
 
 
 ## Long Pulse let go, drawn from `a` to `b` as a LightBeam.
@@ -207,8 +212,8 @@ class Wave:
 		mi.mesh = _band()
 		var mat := ShaderMaterial.new()
 		mat.shader = WAVE
-		mat.set_shader_parameter("body", Color(GREEN[1]))
-		mat.set_shader_parameter("heart", Color(GREEN[2]))
+		mat.set_shader_parameter("body", SkinKit.toned(Color(GREEN[1])))
+		mat.set_shader_parameter("heart", SkinKit.toned(Color(GREEN[2])))
 		mat.set_shader_parameter("high", high)
 		mat.set_shader_parameter("turns", turns)
 		mat.set_shader_parameter("run", run)
@@ -258,10 +263,10 @@ class Wave:
 ## Standing Wave's beam between `from` and `to` for up to `life` seconds.
 ## `held` (optional) returning false lets go early. `power` 0.6 is Harmonic
 ## Pair's second, weaker beam.
-static func hold(from, to, life: float, held := Callable(), power := 1.0) -> Lock:
+func hold(from, to, life: float, held := Callable(), power := 1.0) -> Lock:
 	if not StrandFx.Cord._tied(from) or not StrandFx.Cord._tied(to):
 		return null
-	var l := Lock.new()
+	var l := _lock()
 	l.from = from
 	l.to = to
 	l.life = life
@@ -270,6 +275,11 @@ static func hold(from, to, life: float, held := Callable(), power := 1.0) -> Loc
 	if not AbilityFx.spawn_into_world(l, from.global_position):
 		return null
 	return l
+
+
+## A skin's kit can hang its own beam between them.
+func _lock() -> Lock:
+	return Lock.new()
 
 
 ## The wave that stands still: two ribbons swing against each other between
@@ -292,7 +302,7 @@ class Lock extends Node3D:
 
 	func _ready() -> void:
 		if power >= 1.0:
-			_hum = Audio.play_at("champions/maser_r_hum", from.global_position)
+			_hum = Audio.play_at(Audio.champion_sound(from, "r_hum", "maser"), from.global_position)
 		_wave = Wave.along(self, Vector3.BACK, 0.2, 4.0, 0.0)
 		_core = RayFx.light(self, GREEN, [[Vector3.ZERO, Vector3(0, 1, 0), 0.22, 0.0]], 600.0, {"tip": 0.01, "foot": 0.0, "boil": 0.25, "flow": 3.0})
 		for i in 9:
@@ -352,6 +362,8 @@ class Lock extends Node3D:
 ## Hoops that close on the fork while Long Pulse is held.
 class Gather extends Node3D:
 	var charge: ChargeFx
+	## Whose tones it draws in, frames after it was made.
+	var skin: SkinKit
 	var _next := 0.0
 
 	func _process(delta: float) -> void:
@@ -372,6 +384,12 @@ class Gather extends Node3D:
 		at.global_position = tip
 		var dir := way.normalized()
 		var turned := Basis(Quaternion(Vector3.UP, dir)) if dir.dot(Vector3.UP) > -0.99 else Basis.IDENTITY
+		SkinKit.painting = skin
+		_close(at, turned, full)
+		SkinKit.painting = null
+		get_tree().create_timer(0.35, false).timeout.connect(at.queue_free)
+
+	## One hoop that shuts round the prongs; `turned` lays it across them.
+	func _close(at: Node3D, turned: Basis, full: float) -> void:
 		StrandFx.up(at, StrandFx.hoop(), GREEN, [[Transform3D(turned * Basis.from_scale(Vector3.ONE * lerpf(0.5, 0.85, full)), Vector3.ZERO), 0.0, 0.1]],
 				0.3, {"swell": Vector2(1.0, 0.12), "taper": 0.0, "strength": lerpf(0.6, 1.2, full)})
-		get_tree().create_timer(0.35, false).timeout.connect(at.queue_free)
