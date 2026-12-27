@@ -73,6 +73,7 @@ var _units := {}
 var _strikes := {}
 ## One channel at a time per caster. A team may see the far end first.
 var _beams := {}
+var _standing_fx := {}
 ## Sight caps on our team's units (net id -> meters), from the private state.
 var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
@@ -1585,6 +1586,18 @@ func _visible_follow_unit(fx: Dictionary) -> Node3D:
 	return null
 
 
+func _add_standing_fx(node: Node, fx: Dictionary) -> void:
+	add_child(node)
+	if fx.has("eid"):
+		var id: int = fx.eid
+		_standing_fx[id] = node
+		node.tree_exiting.connect(func():
+			# Rewinding may already have restored a new copy of this effect.
+			if _standing_fx.get(id) == node:
+				_standing_fx.erase(id)
+		, CONNECT_ONE_SHOT)
+
+
 func _on_effects(effects: Array, restoring := false) -> void:
 	if FrameLog.active:
 		for fx in effects:
@@ -1654,7 +1667,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				if a.follow_unit != null:
 					a.follow_time = float(fx.get("fu", 0.0))
 					a.follow_offset = Vector3(float(fx.get("fox", 0.0)), 0.0, float(fx.get("foz", 0.0)))
-				add_child(a)
+				_add_standing_fx(a, fx)
 				a.global_position = Vector3(fx.x, 0.0, fx.z)
 			"field":
 				var f := FieldEffect.new()
@@ -1668,7 +1681,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				AbilityFx.apply_rim(f.ability, int(fx.get("rim", 0)))
 				f.fx_style = fx.get("st", "")
 				f.visual_only = true
-				add_child(f)
+				_add_standing_fx(f, fx)
 				f.global_position = Vector3(fx.x, 0.0, fx.z)
 			"cone":
 				var cone := ConeEffect.new()
@@ -1716,6 +1729,13 @@ func _on_effects(effects: Array, restoring := false) -> void:
 						if not is_instance_valid(_strikes[k]):
 							_strikes.erase(k)
 					_strikes[sid] = ds
+			"effect_end":
+				var copy = _standing_fx.get(fx.eid)
+				if is_instance_valid(copy):
+					if copy is AreaEffect:
+						copy.cancel()
+					else:
+						copy.queue_free()
 			"beam_end":
 				var active = _beams.get(fx.src)
 				_beams.erase(fx.src)
@@ -1757,7 +1777,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				ln.visual_only = true
 				if restoring:
 					ln.set_meta("restored", true)
-				add_child(ln)
+				_add_standing_fx(ln, fx)
 				ln.global_position = Vector3(fx.x, 0.0, fx.z)
 			"corridor":
 				var c := CorridorEffect.new()
@@ -1768,7 +1788,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				c.duration = fx.dur
 				c.fx_style = fx.get("st", "")
 				c.visual_only = true
-				add_child(c)
+				_add_standing_fx(c, fx)
 				c.global_position = c.start
 			"cons":
 				var c := Construct.new()
@@ -1791,7 +1811,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 					c.ability = AbilityData.new()
 					c.ability.radius = fx.sr
 				c.visual_only = true
-				add_child(c)
+				_add_standing_fx(c, fx)
 				if not (c.kind in ["wall", "fence", "blast"]):
 					c.global_position = Vector3(fx.x, 0.0, fx.z)
 			"line":
@@ -1805,7 +1825,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				l.fx_style = fx.get("st", "")
 				l.caster = _units.get(fx.get("src", 0))
 				l.visual_only = true
-				add_child(l)
+				_add_standing_fx(l, fx)
 			"pick":
 				var k := Pickup.new()
 				k.pid = int(fx.id)
@@ -1834,7 +1854,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				st.caster = _units.get(fx.get("src", 0))
 				st.target = _units.get(fx.get("dst", 0))
 				st.visual_only = true
-				add_child(st)
+				_add_standing_fx(st, fx)
 				st.global_position = Vector3(fx.x, 0.0, fx.z)
 			"trail":
 				var tr := TrailZone.new()
@@ -1849,7 +1869,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				tr.visual_only = true
 				if restoring:
 					tr.set_meta("restored", true)
-				add_child(tr)
+				_add_standing_fx(tr, fx)
 			"mirror":
 				var known = Mirror.visual_by_id(int(fx.get("id", 0)))
 				if known != null:
@@ -1895,7 +1915,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				dm.visual_only = true
 				if restoring:
 					dm.set_meta("restored", true)
-				add_child(dm)
+				_add_standing_fx(dm, fx)
 				dm.global_position = Vector3(fx.x, 0.0, fx.z)
 			"tangle":
 				var e := Entangle.new()
@@ -1908,7 +1928,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				if e.caster == null or e.target == null:
 					e.free()
 					continue
-				add_child(e)
+				_add_standing_fx(e, fx)
 			"hop":
 				var t = _units.get(fx.get("dst", 0))
 				if t == null or not is_instance_valid(t):
@@ -1933,7 +1953,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				pl.duration = fx.dur
 				pl.fx_style = fx.get("st", "")
 				pl.visual_only = true
-				add_child(pl)
+				_add_standing_fx(pl, fx)
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
@@ -2339,6 +2359,7 @@ func rewind_to(state: ReplayState) -> void:
 	_calldown_warnings_seen.clear()
 	_samples_by_id.clear()
 	_beams.clear()
+	_standing_fx.clear()
 	_strikes.clear()
 	_clock = -1.0
 	_synced_tick = -1

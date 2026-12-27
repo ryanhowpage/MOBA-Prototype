@@ -42,6 +42,11 @@ func _remember_effects(batch: Array) -> void:
 		if not fx is Dictionary:
 			continue
 		match fx.get("k", ""):
+			"effect_end":
+				for i in standing.size():
+					if standing[i].fx.get("eid") == fx.eid:
+						standing.remove_at(i)
+						break
 			"beam":
 				# The middle bend consumes the first matching lens, just as on screen.
 				var pts: Array = fx.get("pts", [])

@@ -42,6 +42,60 @@ func client_rim(fx: Dictionary) -> int:
 	return AbilityFx.rim_for(a)[1]
 
 
+func _test_early_ends() -> void:
+	var server := DedicatedServer.new()
+	var world := FxClient.new()
+	add_child(world)
+	var state := ReplayState.new()
+	var kit := HawserKit.new()
+	kit.windup = 0.5
+	kit.warning = AreaEffect.new()
+	kit.warning.delay = kit.windup
+	kit.warning.fx_style = "hawser:R"
+	kit.warning.visual_only = true
+	kit.warning.show_all = true
+	add_child(kit.warning)
+	server._on_world_child(kit.warning)
+	var markers := []
+	for kind in ["link", "waypoint", "waypoint"]:
+		var marker := Construct.new()
+		marker.kind = kind
+		marker.duration = 6.0
+		add_child(marker)
+		markers.append(marker)
+		server._on_world_child(marker)
+	var first := server._collect_effects()
+	var start := server._effects_for(7, -1, first)
+	world._on_effects(start)
+	state._remember_effects(start)
+	var ring := world.get_child(0) as AreaEffect
+	var restored := FxClient.new()
+	add_child(restored)
+	restored._on_effects(state.remaining_effects(), true)
+	kit.cancel_windup()
+	markers[0].free() # Already gone by the next network tick.
+	markers[1].queue_free()
+	var stop := server._collect_effects()
+	var ends := server._effects_for(7, -1, stop)
+	world._on_effects(ends)
+	restored._on_effects(ends)
+	check(restored.get_child(1).is_queued_for_deletion() and not restored.get_child(3).is_queued_for_deletion(), "Replayed effects still respond to stops after a seek")
+	restored.free()
+	state._remember_effects(ends)
+	check(ring.is_queued_for_deletion() and ring._fired, "Canceled Hard Over cannot land")
+	check(world.get_child(1).is_queued_for_deletion() and world.get_child(2).is_queued_for_deletion() and not world.get_child(3).is_queued_for_deletion(), "Only the ended link and waypoint disappear")
+	check(ends.size() == 3 and state.remaining_effects().size() == 1, "Replay seeks keep only the remaining waypoint")
+	check(server._effects_for(8, -1, stop).size() == 1, "Late viewers receive only the surviving waypoint")
+	var tape := ReplayState.new()
+	tape._remember_effects(server._effects_for(DedicatedServer.RECORDER_ID, -1, first + stop))
+	check(tape.remaining_effects().size() == 1, "Batched recorder sees starts before cancellations")
+	markers[2]._time = 6.0
+	markers[2].free()
+	check(server._collect_effects().is_empty(), "Natural expiry sends no stop")
+	world.free()
+	server.free()
+
+
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
@@ -146,6 +200,7 @@ func _ready() -> void:
 	client._on_effects(net._effects_for(2, -1, effects))
 	check(is_instance_valid(client._strikes[9]), "a newly seeing peer still receives the strike")
 	_test_standing_effects(client)
+	_test_early_ends()
 	client.free()
 	print("online_ability_fx_sync_smoke: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

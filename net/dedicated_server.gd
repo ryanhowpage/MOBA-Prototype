@@ -331,6 +331,7 @@ signal disconnected
 ##      mana, and a dead Voyager's roster row ends with its respawn seconds.
 ##      Summit's appearance byte says whose jump it is while in the air (1 Peak
 ##      Drop, 2 carried); Top Plays states carry standing effects and rubble.
+##      Standing effects carry eid. effect_end removes a canceled one early.
 const PROTOCOL_VERSION := 151
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
@@ -3021,9 +3022,9 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				seen_fx.append(e.fx)
 			continue
 		var tr = e.get("tracker")
-		# A stop goes only to viewers who received this beam, even if it
+		# A stop goes only to viewers who received this effect, even if it
 		# has since swept out of sight. The recorder uses the same history.
-		if e.fx.get("k") == "beam_end":
+		if e.fx.get("k") in ["beam_end", "effect_end"]:
 			if tr.sent.has(peer_id):
 				seen_fx.append(e.fx)
 			continue
@@ -4340,6 +4341,13 @@ func _ground_effect(n) -> Dictionary:
 	return {"team": team, "x": pos.x, "z": pos.z, "fx": fx}
 
 
+## Remember the original lifetime, even if the ability later shortens it.
+## A node can leave between network ticks, so sample its own clock on exit.
+func _effect_exiting(tr: Dictionary) -> void:
+	var n = tr.node
+	tr.early = n._time < tr.expiry or (n is LensEffect and n.used)
+
+
 ## Turns the effect nodes and effect events since the last tick into messages:
 ## {team, x, z, fx} where fx is what the client needs to draw it.
 ## Positions are read now, a tick after they were added, once they are placed.
@@ -4382,6 +4390,11 @@ func _collect_effects() -> Array:
 			out.append({"tracker": tr, "fx": {"k": "beam_end", "src": tr.channel_src}})
 			continue
 		if gone:
+			if tr.has("eid"):
+				if is_instance_valid(n) and n.is_inside_tree():
+					_effect_exiting(tr) # Queued, but still in the tree this frame.
+				if tr.get("early", false):
+					out.append({"tracker": tr, "fx": {"k": "effect_end", "eid": tr.eid}})
 			continue
 		if (n is AreaEffect and n._fired) or (n is DelayedStrike and n._landed):
 			continue
@@ -4397,6 +4410,19 @@ func _collect_effects() -> Array:
 			e = _ground_effect(n)
 		if e.is_empty():
 			continue
+		if e.fx.k in ["area", "field", "cons", "storm", "dome", "lens", "trail", "line", "planet", "tangle", "corridor"]:
+			if not tr.has("eid"):
+				tr.eid = n.get_instance_id()
+				if n is AreaEffect:
+					tr.expiry = n.delay
+				elif n is FieldEffect:
+					tr.expiry = n.ability.delay + n.ability.duration
+				elif n is Construct:
+					tr.expiry = n.delay + n.duration
+				else:
+					tr.expiry = n.duration
+				n.tree_exiting.connect(_effect_exiting.bind(tr), CONNECT_ONE_SHOT)
+			e.fx.eid = tr.eid
 		live.append(tr)
 		e["tracker"] = tr
 		out.append(e)
