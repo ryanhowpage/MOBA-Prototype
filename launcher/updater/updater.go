@@ -30,10 +30,12 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -459,14 +461,14 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 			}
 			out, err := os.Create(dest)
 			if err != nil {
-				return fmt.Errorf("could not write %s: %v", dest, err)
+				return writeFailure(name, err)
 			}
 			h := sha256.New()
 			w := io.MultiWriter(out, h, counter{done, &got})
 			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size+1))
 			cerr := out.Close()
-			if err != nil || cerr != nil {
-				return fmt.Errorf("download of %s was cut off", name)
+			if err := downloadError(name, err, cerr); err != nil {
+				return err
 			}
 			if got != f.Size || hex.EncodeToString(h.Sum(nil)) != f.SHA256 {
 				return fmt.Errorf("%s came down damaged", name)
@@ -478,9 +480,39 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 		}
 		done.Add(-got)
 		os.Remove(dest)
+		var failure *diskError
+		if errors.As(last, &failure) {
+			return last
+		}
 		time.Sleep(time.Duration(attempt+1) * 500 * time.Millisecond)
 	}
 	return last
+}
+
+type diskError struct{ error }
+
+func writeFailure(name string, err error) error {
+	// Win32 ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL.
+	if errors.Is(err, syscall.ENOSPC) || runtime.GOOS == "windows" && (errors.Is(err, syscall.Errno(112)) || errors.Is(err, syscall.Errno(39))) {
+		return &diskError{errors.New("your disk is full")}
+	}
+	return &diskError{fmt.Errorf("could not write %s", name)}
+}
+
+func downloadError(name string, err, cerr error) error {
+	if cerr != nil {
+		return writeFailure(name, cerr)
+	}
+	// os.File wraps destination failures in a PathError. The source
+	// (including file://) can also return a PathError, with Op "read".
+	var pe *os.PathError
+	if errors.As(err, &pe) && pe.Op == "write" || errors.Is(err, io.ErrShortWrite) {
+		return writeFailure(name, err)
+	}
+	if err != nil {
+		return fmt.Errorf("download of %s was cut off", name)
+	}
+	return nil
 }
 
 type counter struct {
