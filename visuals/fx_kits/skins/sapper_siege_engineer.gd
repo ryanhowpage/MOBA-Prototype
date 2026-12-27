@@ -10,11 +10,12 @@ const DUSTY := [Color("4E463C"), Color("B0A48E")]
 
 # ----------------------------------------------------------------- pieces
 
-## A small powder keg one unit tall, standing.
-static func keg() -> ArrayMesh:
-	return PropFx.made("sg_keg", func(st: SurfaceTool) -> void:
-		var wood := PropFx.paint("9A6636")
-		var pale := PropFx.paint("B98048")
+## A small powder keg one unit tall, standing. `old` is the dark oak of the
+## three on his back.
+static func keg(old := false) -> ArrayMesh:
+	return PropFx.made("sg_keg_old" if old else "sg_keg", func(st: SurfaceTool) -> void:
+		var wood := PropFx.paint("4E3420" if old else "9A6636")
+		var pale := PropFx.paint("64452B" if old else "B98048")
 		var iron := PropFx.paint("4A4C50")
 		PropFx.lathe(st, [[0.0, 0.05, pale], [0.29, 0.05, PropFx.paint("6E4622")], [0.32, 0.0, iron], [0.35, 0.10, iron], [0.35, 0.12, wood], [0.39, 0.32, iron], [0.4, 0.40, pale], [0.41, 0.5, pale], [0.4, 0.60, iron],
 			[0.39, 0.68, wood], [0.35, 0.88, iron], [0.35, 0.90, iron], [0.32, 1.0, PropFx.paint("6E4622")], [0.29, 0.95, pale], [0.0, 0.95, pale]], 14)
@@ -251,18 +252,21 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The shield lands on its back with him on it at 1.2 s. One keg has rolled
-## away; it is the last thing there, and its fuse smokes out.
+## The shield lands on its back with him on it at 1.2 s. The keg that broke
+## loose has rolled to a stop beside him (entities/models/skins) and stays when
+## he is gone; it is the last thing there, and its fuse smokes out.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	MomentKit.later(root, 1.2, func() -> void:
 		PuffFx.burst(root, DUSTY[0], DUSTY[1], PuffFx.ring(10, 0.7 * sc, 0.6 * sc, 1.3, 0.4), 0.9, 0.5))
 	MomentKit.later(root, FireRock.SETTLED + 0.05, func() -> void:
-		var at := Vector3(0.9, 0, 0.55) * sc
-		PropFx.play(root, keg(), 1, 1.6, 3.0, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(Vector3.ONE * 0.5 * sc * maxf(PropFx.pop(t, 1.6, 0.05, 0.3), 0.001)), at + Vector3(0, 0.2 * sc, 0)), {"rough": 0.8})
+		var at := Vector3(0.96, 0.084, -0.32) * sc
+		var lying := Basis(Vector3.UP, 1.24) * Basis(Vector3.BACK, PI / 2.0)
+		PropFx.play(root, keg(true), 1, 1.7, 0.0, func(_i: int, t: float) -> Transform3D:
+			var size := 0.235 * sc * maxf(1.0 - smoothstep(1.35, 1.7, t), 0.001)
+			return Transform3D(lying.scaled(Vector3.ONE * size), at - lying.y * size * 0.5), {"rough": 0.8})
 		var thread := []
 		for i in 7:
-			thread.append([at + Vector3(-0.25 * sc, 0.25 * sc, 0), Vector3(0.05, 0.8, 0), 0.2 + 0.02 * i, 0.11 * i])
+			thread.append([at + Vector3(0, 0.08 * sc, 0), Vector3(0.05, 0.8, 0), 0.16 + 0.02 * i, 0.11 * i])
 		PuffFx.burst(root, SMOKE[0], SMOKE[1], thread, 0.9, 0.5, {"drag": 0.2})
 		PuffFx.burst(root, DUSTY[0], DUSTY[1], PuffFx.ring(7, 0.5 * sc, 0.5 * sc, 0.7, 0.4), 0.8, 0.35))
 	return true
