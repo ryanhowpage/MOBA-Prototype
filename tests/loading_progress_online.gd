@@ -41,7 +41,7 @@ func run() -> void:
 			port = int(arg.get_slice("=", 1))
 	var host_socket := ENetMultiplayerPeer.new()
 	host_socket.set_bind_ip("127.0.0.1")
-	if DedicatedServer.open_server(host_socket, port, 3) != OK:
+	if DedicatedServer.open_server(host_socket, port, 4) != OK:
 		printerr("Could not bind loopback smoke port ", port)
 		get_tree().quit(1)
 		return
@@ -52,16 +52,16 @@ func run() -> void:
 	host.world.process_mode = Node.PROCESS_MODE_DISABLED
 	host._load_round = 7
 	host._load_left = 30.0
-	for side in 3:
+	for side in 4:
 		var socket := ENetMultiplayerPeer.new()
 		if DedicatedServer.open_client(socket, "127.0.0.1", port) != OK:
 			get_tree().quit(1)
 			return
 		peer(socket)
-	if await until(func(): return host.multiplayer.get_peers().size() == 3):
+	if await until(func(): return host.multiplayer.get_peers().size() == 4):
 		await samples(host)
 	else:
-		check(false, "two players and a spectator connect")
+		check(false, "four loopback clients connect")
 	for socket in endpoints:
 		socket.close()
 	get_tree().quit(int(failures != 0))
@@ -115,3 +115,25 @@ func samples(host: DedicatedServer) -> void:
 	check(await until(func(): return not rejected.is_empty()), "connected client receives version mismatch")
 	check(await until(func(): return first_id not in host.multiplayer.get_peers()), "rejection disconnects the client")
 	host._reject_version(first_id, 0)
+
+	# The remaining clients exercise all three full-match refusals.
+	var newcomer := peers[4]
+	var newcomer_id := newcomer.multiplayer.get_unique_id()
+	host._seats = [[first_id], [second_id]]
+	host._pending[newcomer_id] = 0.0
+	host._spectators.erase(spectator_id)
+	host.max_spectators = 0
+	host._pending[spectator_id] = 0.0
+	var reasons := {}
+	newcomer.rejected.connect(func(reason: String): reasons.player = reason)
+	spectator.rejected.connect(func(reason: String): reasons.watcher = reason)
+	second.rejected.connect(func(reason: String): reasons.assignment = reason)
+	newcomer.rpc_hello.rpc_id(1, DedicatedServer.PROTOCOL_VERSION, "Newcomer")
+	check(await until(func(): return newcomer_id not in host.multiplayer.get_peers()), "full match closes player connection")
+	spectator.rpc_spectate.rpc_id(1, DedicatedServer.PROTOCOL_VERSION, "Watcher")
+	check(await until(func(): return spectator_id not in host.multiplayer.get_peers()), "full match closes spectator connection")
+	host._assign_champion(second_id)
+	check(await until(func(): return host.multiplayer.get_peers().is_empty()), "full match closes refused connections")
+	check(reasons.get("player") == "The match is full.", "full match explains player refusal")
+	check(reasons.get("assignment") == "The match is full.", "missing champion explains refusal")
+	check(reasons.get("watcher") == "No spectator slots left on this server.", "full spectator list explains refusal")

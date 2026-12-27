@@ -1883,8 +1883,12 @@ func _refuse_during_drain(peer_id: int, returning: bool) -> bool:
 	return true
 
 
-## A peer that can exchange RPCs must receive the reason before disconnection.
 func _reject_version(peer_id: int, version: int) -> void:
+	_reject_and_close(peer_id, "Version mismatch: server %d, client %d. Update your client with the launcher." % [PROTOCOL_VERSION, version])
+
+
+## A peer that can exchange RPCs must receive the reason before disconnection.
+func _reject_and_close(peer_id: int, reason: String) -> void:
 	if not is_inside_tree() or not multiplayer.has_multiplayer_peer():
 		return
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -1893,7 +1897,7 @@ func _reject_version(peer_id: int, version: int) -> void:
 	var peer := enet.get_peer(peer_id)
 	if peer == null:
 		return
-	_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update your client with the launcher." % [PROTOCOL_VERSION, version])
+	_reject.rpc_id(peer_id, reason)
 	enet.host.flush()
 	peer.peer_disconnect_later()
 
@@ -2758,8 +2762,7 @@ func _assign_champion(peer_id: int, initial := false) -> void:
 			champ = u
 			break
 	if champ == null:
-		_reject.rpc_id(peer_id, "The match is full.")
-		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		_reject_and_close(peer_id, "The match is full.")
 		return
 	p.champ = champ
 	p.roster_last = {}
@@ -5129,8 +5132,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if not returning.is_empty() and (_is_draining() or not key.begins_with("guest:")):
 		seat = returning
 	if seat.is_empty():
-		_reject.rpc_id(peer_id, "The match is full.")
-		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		_reject_and_close(peer_id, "The match is full.")
 		return
 	_replace_account(identity)
 	# Replacement disconnects the previous peer synchronously and may create a hold.
@@ -5199,8 +5201,7 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 	if _refuse_during_hold(peer_id):
 		return
 	if _spectators.size() >= max_spectators and previous == 0:
-		_reject.rpc_id(peer_id, "No spectator slots left on this server.")
-		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		_reject_and_close(peer_id, "No spectator slots left on this server.")
 		return
 	_replace_account(identity, false)
 	_players_joined += 1
