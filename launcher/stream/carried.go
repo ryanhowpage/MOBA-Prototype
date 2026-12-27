@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -105,24 +106,27 @@ func unpackEngine(exe, into string) error {
 		if err := os.RemoveAll(old); err != nil {
 			return err
 		}
-		err := os.Rename(home, old)
-		for range 12 { // its web page helpers close a moment after it
-			if err == nil {
-				break
-			}
-			time.Sleep(250 * time.Millisecond)
-			err = os.Rename(home, old)
-		}
-		if err != nil {
+		if err := moveFolder(home, old); err != nil {
 			return err // it is running
 		}
-		defer os.RemoveAll(old)
 	}
-	if err := os.Rename(half, home); err != nil {
-		os.Rename(old, home) // the older one still works
+	if err := moveFolder(half, home); err != nil {
+		moveFolder(old, home) // the older one still works
 		return err
 	}
+	os.RemoveAll(old) // only now: until here it may be the only one
 	return nil
+}
+
+// moveFolder tries for three seconds. The engine's web page helpers close a
+// moment after it, and a virus scanner may hold new files.
+func moveFolder(from, to string) error {
+	err := os.Rename(from, to)
+	for try := 0; err != nil && !errors.Is(err, fs.ErrNotExist) && try < 12; try++ {
+		time.Sleep(250 * time.Millisecond)
+		err = os.Rename(from, to)
+	}
+	return err
 }
 
 func unpackFile(f *zip.File, to string) error {
