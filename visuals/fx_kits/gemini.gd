@@ -149,6 +149,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.key:
 		"gemini:Q":
 			PuffFx.burst(root, GAS[0], GAS[1], PuffFx.ring(7, 0.4 * sc, 0.5 * sc, 1.8, 0.4), 0.5, 0.3)
+		"gemini:W":
+			PuffFx.burst(root, GAS[0], GAS[1], PuffFx.ring(7, 0.8 * sc, 0.4 * sc, 1.2, 0.2, 0.12), 0.45, 0.28)
 		"gemini:E":
 			crossover(root, true, sc)
 		"gemini:R":
@@ -249,7 +251,6 @@ func _guard(u, secs: float, sc: float) -> void:
 	StrandFx.up(on, StrandFx.hoop(), GOLD, [[Transform3D(Basis.from_scale(Vector3(0.95, 1, 0.95) * sc), Vector3(0, 0.12, 0)), 0.1, 0.16],
 		[Transform3D(Basis.from_scale(Vector3(0.95, 1, 0.95) * sc), Vector3(0, 1.0, 0) * sc), 0.14, 0.12]], 0.45, {"swell": Vector2(1.5, 1.0), "taper": 0.0})
 	PilotFx.sparks(on, Color(GOLD[1]), Vector3(0, 0.6, 0) * sc, Vector3.ZERO, 12, 3.5, 0.12)
-	PuffFx.burst(on, GAS[0], GAS[1], PuffFx.ring(7, 0.8 * sc, 0.4 * sc, 1.2, 0.2, 0.12), 0.45, 0.28)
 
 
 class Guard extends Node3D:
