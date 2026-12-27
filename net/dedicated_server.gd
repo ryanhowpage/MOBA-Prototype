@@ -1829,9 +1829,11 @@ func _is_draining() -> bool:
 	return FileAccess.file_exists(marker) and FileAccess.get_modified_time(marker) >= _started_at
 
 
-static func _return_key(account: String, nm: String) -> String:
+static func _return_key(account: String, nm: String, proof := "") -> String:
 	if not account.is_empty():
 		return "account:" + account
+	if proof.length() == 32:
+		return "proof:" + proof
 	return "guest:" + PlayerProfile.sanitize(nm).to_lower()
 
 
@@ -1839,7 +1841,7 @@ func _remember_departure(p: Dictionary, watching: bool) -> void:
 	if _account_replacement or phase not in [PHASE_DRAFT, PHASE_MATCH, PHASE_RESULTS]:
 		return
 	# The name they connect with, not the one made unique for the match.
-	var key := _return_key(p.get("account", ""), p.get("asked", p.name))
+	var key := _return_key(p.get("account", ""), p.get("asked", p.name), p.get("guest_proof", ""))
 	if watching:
 		_return_watchers[key] = int(_return_watchers.get(key, 0)) + 1
 	else:
@@ -4988,7 +4990,7 @@ static func _ok_pos(pos: Vector2) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "", ticket := "", match_id := "") -> void:
+func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "", ticket := "", match_id := "", guest_proof := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -5026,20 +5028,21 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 		if seat.is_empty():
 			_disconnect_account(peer_id, "This %s match is over." % ranked.mode if ranked.over else "This %s match is for other players." % ranked.mode)
 			return
-	var key := _return_key(account, player_name)
+	if guest_proof.length() != 32 or not account.is_empty():
+		guest_proof = ""
+	var key := _return_key(account, player_name, guest_proof)
 	var returning := _return_seat(key) if not _tournament() and ranked == null and previous == 0 else []
 	if _refuse_during_drain(peer_id, ranked != null or rejoining or previous != 0 or not returning.is_empty()):
 		return
 	if _refuse_during_hold(peer_id):
 		return
-	if not returning.is_empty() and _is_draining():
+	# Keep legacy name-only returns confined to the existing drain path.
+	if not returning.is_empty() and (_is_draining() or not key.begins_with("guest:")):
 		seat = returning
 	if seat.is_empty():
 		_reject.rpc_id(peer_id, "The match is full.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
-	if not returning.is_empty():
-		_forget_return_seat(returning)
 	_replace_account(identity)
 	# Replacement disconnects the previous peer synchronously and may create a hold.
 	rejoining = rejoining or (previous != 0 and _held_seats.has(held_name))
@@ -5052,6 +5055,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
 		"name": _unique_name(player_name, "Player %d" % _players_joined), "known": {}, "tokens": ORDER_BURST,
 		"asked": asked, "joined_at": Time.get_ticks_msec()}
+	_peers[peer_id]["guest_proof"] = guest_proof
 	_peers[peer_id].merge(identity, true)
 	if rejoining:
 		_notice_everyone(str(_peers[peer_id].name) + " reconnected", DarkRelay.UI_LINE)
@@ -6079,6 +6083,9 @@ var expected_match := ""
 var _join_ticket := ""
 ## host:port of the server we joined, for a fresh ticket (refresh_ticket).
 var _joined := ""
+# A guest can reconnect during this client session. Never reuse a proof
+# with a different server or expose it in lobby or spectator messages.
+var _guest_proofs := {}
 
 
 func start_client(address: String, server_port := DEFAULT_PORT) -> Error:
@@ -6175,6 +6182,10 @@ func _on_connected() -> void:
 		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
 	elif expected_match != "":
 		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket, expected_match)
+	elif ticket.is_empty():
+		if not _guest_proofs.has(_joined):
+			_guest_proofs[_joined] = Crypto.new().generate_random_bytes(16).hex_encode()
+		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket, "", _guest_proofs[_joined])
 	else:
 		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
 
