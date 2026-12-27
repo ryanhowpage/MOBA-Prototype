@@ -1370,6 +1370,18 @@ func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
 	var event_pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	if ev.get("e") in FxDirector.PERSONAL_SOUNDS:
+		_on_fx(ev.e, ev.get("unit"), event_pos, {})
+		return
+	if ev.get("e") in FxDirector.POSITIONAL_SOUNDS:
+		# Players receive only visible events. A team-fog spectator receives
+		# everything, so require a visible puppet there, even after despawn.
+		var target = ev.get("unit")
+		if Game.spectating and Game.viewer_team() >= 0 and not is_instance_valid(target):
+			return
+		if _heard(target):
+			play_at(ev.e, event_pos, -6.0 if ev.get("st") == "lane" else 0.0)
+		return
 	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 		if _heard_at(ev.get("tgt"), event_pos):
 			_play_epoch_clock(ev.get("unit"), ev.pe, event_pos, ev)
