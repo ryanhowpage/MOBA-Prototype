@@ -1107,6 +1107,9 @@ func _draw_page() -> void:
 		_tags.add_child(NewContent.badge(DarkRelay.FS_SMALL))
 	_fill_stats(d)
 	_draw_ability()
+	if on_page():
+		_fill_talents(d.color_tint.lerp(DarkRelay.SIGNAL, 0.45))
+		_fill_bonds(d)
 	_fill_skins()
 
 
@@ -1317,8 +1320,8 @@ func look_at_skin(skin: String) -> void:
 func open_skin(d: ChampionData, skin: String) -> void:
 	clear_filters()
 	select(_champions.find(d))
+	_look = skin
 	show_page()
-	look_at_skin(skin)
 
 
 func _show_look() -> void:
@@ -1463,8 +1466,6 @@ func _draw_ability() -> void:
 	_ability_talent_head.visible = not changes.is_empty()
 	for pair in changes:
 		_ability_talents.add_child(_talent_card(pair[0], pair[1], tint, true))
-	_fill_talents(tint)
-	_fill_bonds(d)
 	_scroll_to_pick()
 
 

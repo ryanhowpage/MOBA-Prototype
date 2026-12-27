@@ -54,15 +54,15 @@ class BondChip extends Control:
 		custom_minimum_size = Vector2(80, H)
 
 	func set_row(r: Array, f: float) -> void:
-		var changed: bool = r != row or f != flash
+		if r == row and f == flash:
+			return
 		row = r
 		flash = f
 		tooltip_text = BondBar.tooltip_for(r)
 		var font := get_theme_default_font()
 		var w := font.get_string_size(str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		custom_minimum_size = Vector2(w + H + 14.0, H)
-		if changed:
-			queue_redraw()
+		queue_redraw()
 
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return DarkRelay.tooltip(for_text)

@@ -560,8 +560,8 @@ func _voyagers() -> Array:
 	var out: Array = []
 	for t in Scoreboard.display_teams():
 		var team: Array = []
-		for u in Game.units:
-			if is_instance_valid(u) and u.is_champion and u.team == t:
+		for u in Game.voyagers:
+			if is_instance_valid(u) and u.team == t:
 				team.append(u)
 		team.sort_custom(func(a, b) -> bool: return a.get_meta("net_id", 0) < b.get_meta("net_id", 0))
 		out.append_array(team)

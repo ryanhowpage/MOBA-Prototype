@@ -83,22 +83,6 @@ func _draw() -> void:
 		_draw_two(font, teams, gold, kills, towers)
 
 
-## Net worth, kills and original towers standing, each by team.
-static func _totals() -> Array:
-	var gold := [0, 0, 0]
-	var kills := [0, 0, 0]
-	var towers := [0, 0, 0]
-	for u in Game.units:
-		if not is_instance_valid(u) or not Game.is_team(u.team):
-			continue
-		if u.is_champion:
-			gold[u.team] += Scoreboard.net_worth(u)
-			kills[u.team] += u.kills
-		elif u is Tower and u.alive and not u.is_recaptured:
-			towers[u.team] += 1
-	return [gold, kills, towers]
-
-
 # ------------------------------------------------------------ two teams
 
 ## X of a box `w` wide whose inner edge sits `d` pixels from the middle
@@ -106,6 +90,21 @@ static func _totals() -> Array:
 func _x(side: int, d: float, w: float) -> float:
 	var cx := size.x / 2.0
 	return cx - MID / 2.0 - d - w if side == 0 else cx + MID / 2.0 + d
+
+
+## Net worth, kills and original towers standing, each by team.
+static func _totals() -> Array:
+	var gold := [0, 0, 0]
+	var kills := [0, 0, 0]
+	var towers := [0, 0, 0]
+	for u in Game.voyagers:
+		if is_instance_valid(u) and Game.is_team(u.team):
+			gold[u.team] += Scoreboard.net_worth(u)
+			kills[u.team] += u.kills
+	for tower in Game.towers:
+		if is_instance_valid(tower) and Game.is_team(tower.team) and tower.alive and not tower.is_recaptured:
+			towers[tower.team] += 1
+	return [gold, kills, towers]
 
 
 func _draw_two(font: Font, teams: Array, gold: Array, kills: Array, towers: Array) -> void:
