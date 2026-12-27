@@ -284,8 +284,11 @@ def test_scenes(o):
     inputs = sorted(i["inputName"] for i in c("GetInputList")["inputs"])
     check(inputs == ["Blue Box", "Red Box"] and c("GetInputSettings", inputName="Red Box")["inputSettings"]["color"] == RED, f"20 switches between collections keep them apart: {inputs}")
 
-    check(e.close(c) == 0, "closes when asked")
-    check(not e.file.exists(), "the address file goes with it")
+    c("Shutdown")
+    until(lambda: not e.file.exists(), 10, 0.005)
+    n = Program(o.engine, o.out / "scenes")
+    check(e.p.wait(30) == 0 and n.p.poll() is None, "closes when asked, and another can start right behind it")
+    check(n.close(n.link()) == 0 and not n.file.exists(), "the address file goes with it")
     written = b"".join(f.read_bytes() for f in e.folder.rglob("*") if f.is_file())
     check(KEY.encode() not in written, "the stream key is in no file")
     e = Program(o.engine, o.out / "scenes")

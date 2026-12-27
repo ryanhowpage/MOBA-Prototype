@@ -186,14 +186,24 @@ std::string Engine::start(int &exit_code)
 #ifdef _WIN32
 	wchar_t *wide = nullptr;
 	os_utf8_to_wcs_ptr(lock.c_str(), 0, &wide);
-	lock_file = CreateFileW(wide, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-	bfree(wide);
-	bool ours = lock_file != INVALID_HANDLE_VALUE;
+	auto take = [&] {
+		lock_file = CreateFileW(wide, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+		return lock_file != INVALID_HANDLE_VALUE;
+	};
 	if (opt.parent)
 		parent_handle = (long long)(intptr_t)OpenProcess(SYNCHRONIZE, FALSE, (DWORD)opt.parent);
 #else
 	lock_fd = open(lock.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
-	bool ours = lock_fd >= 0 && flock(lock_fd, LOCK_EX | LOCK_NB) == 0;
+	auto take = [&] { return lock_fd >= 0 && flock(lock_fd, LOCK_EX | LOCK_NB) == 0; };
+#endif
+	// One that is just closing has already taken its address file away.
+	bool ours = take();
+	for (int i = 0; i < 150 && !ours && !os_file_exists(opt.remote.c_str()); i++) {
+		os_sleep_ms(100);
+		ours = take();
+	}
+#ifdef _WIN32
+	bfree(wide);
 #endif
 	if (!ours) {
 		exit_code = 3;

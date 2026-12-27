@@ -51,7 +51,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: engine
-      - run: unzip -q RelayEngine.zip
+      - run: 7z x -bso0 RelayEngine.zip
       - run: choco install ffmpeg --no-progress -y
       - run: python tools/stream_engine/test.py RelayEngine/bin/64bit/RelayEngine.exe --out out --only ${{ matrix.tests }}
         env:
