@@ -122,7 +122,7 @@ def map_line(name, p, *_):
     wards, deaths, alone = p["wards"], p["deaths"], p["deaths_alone"]
     placed = f"{name} placed {some(wards, 'ward')}"
     if deaths == 0:
-        return f"{placed} and never died.", 6
+        return f"{placed} and never died.", 3
     if deaths == 1:
         return f"{placed}. The only death came with {'no' if alone else 'an'} ally nearby.", 3 + alone
     if alone == 0:
@@ -173,17 +173,17 @@ def objectives_line(log, side):
             ("one of our players was nearby." if near else "none of our players was nearby."), 3
     big = f"the match's {len(rows)} big objectives ({kinds})"
     showed = "none" if not near else "all of them" if near == len(rows) else str(near)
-    return f"Our team took {'all' if took == len(rows) else took or 'none'} of {big} and had a player nearby for {showed}.", 5
+    return f"Our team took {'all' if took == len(rows) else took or 'none'} of {big} and had a player nearby for {showed}.", 7 if took in (0, len(rows)) else 5
 
 
 def towers_line(log, side):
     ours = [s for s in log["structures"] if s["kind"] == "tower" and s["owner"] != side]
     lost = sum(s["kind"] == "tower" and s["owner"] == side for s in log["structures"])
     if not ours:
-        return f"Our team destroyed no towers and lost {lost or 'none'}.", 4
+        return f"Our team destroyed no towers and lost {lost or 'none'}.", 4 + min(4, lost // 2)
     at = clock(ours[0]["t"])
     when = f" at {at}" if len(ours) == 1 else f", the first at {at}"
-    return f"Our team destroyed {count(len(ours), 'tower')}{when}, and lost {lost or 'none'}.", 4
+    return f"Our team destroyed {count(len(ours), 'tower')}{when}, and lost {lost or 'none'}.", 4 + min(4, abs(len(ours) - lost) // 2)
 
 
 PLAN_LINES = {"group_up": group_line, "objectives": objectives_line, "towers": towers_line}
