@@ -449,6 +449,7 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 	}
 	var last error
 	for attempt := 0; attempt < retries; attempt++ {
+		time.Sleep(time.Duration(attempt) * 500 * time.Millisecond)
 		var got int64
 		last = func() error {
 			resp, err := c.client().Get(url)
@@ -484,7 +485,6 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 		if errors.As(last, &failure) {
 			return last
 		}
-		time.Sleep(time.Duration(attempt+1) * 500 * time.Millisecond)
 	}
 	return last
 }
