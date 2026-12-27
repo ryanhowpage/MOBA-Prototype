@@ -76,7 +76,10 @@ static func _blanket(st: SurfaceTool) -> void:
 		var over := maxf(absf(x) - 0.44, 0.0)
 		return Vector3(clampf(x, -0.46, 0.46) + signf(x) * over * 0.12, 0.045 - over * 1.02 + 0.018 * absf(sin(v * PI * 5.0)) * absf(sin(u * PI * 6.0)), -1.24 * v)
 	Wild.grid(st, at, 24, 16, func(u: float, v: float) -> Color: return MOON if posmod(int(u * 6.0) * 3 + int(v * 5.0) * 5, 11) == 0 and absf(fposmod(u * 6.0, 1.0) - 0.5) + absf(fposmod(v * 5.0, 1.0) - 0.5) < 0.22 else SILK.lerp(SILK_HI, 0.5 + 0.5 * sin(v * 9.0 + u * 5.0)), func(_u: float, _v: float) -> Color: return LINEN)
-	PropFx.lathe(st, [[0.0, -0.45, LINEN], [0.055, -0.44, LINEN], [0.055, 0.44, LINEN], [0.0, 0.45, LINEN]], 10, 0.0, TAU, Vector3.ZERO)
+	# The roll at the foot, lying across the bed.
+	Wild.grid(st, func(u: float, v: float) -> Vector3:
+		var r := 0.055 if v > 0.02 and v < 0.98 else 0.0
+		return Vector3((v - 0.5) * 0.94, 0.03 + r * sin(u * TAU), 0.03 + r * cos(u * TAU)), 12, 8, func(_u: float, _v: float) -> Color: return SILK_HI)
 
 
 static func _moon(st: SurfaceTool, at: Vector3, r: float, thick: float) -> void:
