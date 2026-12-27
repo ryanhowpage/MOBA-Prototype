@@ -91,6 +91,23 @@ func _draw() -> void:
 		_draw_two(font, teams, gold, kills, towers)
 
 
+## Reserve the measured facts and an eight-pixel gap before fitting the name.
+static func _name_width(font: Font, available: float, facts: String, fs: int) -> float:
+	var used := font.get_string_size(facts, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	return floorf(available - used - 8.0)
+
+
+static func _fit_header(font: Font, team: String, out: bool, fs: int, width: float) -> String:
+	var suffix := "  (out)" if out else ""
+	var text := team + suffix
+	while font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+		if team.is_empty():
+			return suffix.strip_edges()
+		team = team.left(-1)
+		text = team + "…" + suffix
+	return text
+
+
 # ------------------------------------------------------------ two teams
 
 ## X of a box `w` wide whose inner edge sits `d` pixels from the middle
@@ -119,8 +136,11 @@ func _draw_two(font: Font, teams: Array, gold: Array, kills: Array, towers: Arra
 			COL_GOLD if lead <= 0 else COL_GOLD.lightened(0.2))
 		_tower_glyph(Vector2(_x(side, 236, 12) + 6, 18), col)
 		draw_string(font, Vector2(_x(side, 254, 40), 23), str(towers[t]), al, 40, 15, Color(1, 1, 1))
-		var name_text: String = Game.team_name(t) + ("  (out)" if Game.eliminated.has(t) else "")
-		draw_string(font, Vector2(_x(side, 310, 210), 23), name_text, far, 210, 16, col.lightened(0.3))
+		# Towers are the last fact, aligned toward the middle on either side.
+		var edge := cx - MID / 2.0 - 10.0
+		var name_w := _name_width(font, edge - 254.0, str(towers[t]), 15)
+		var name_text := _fit_header(font, Game.team_name(t), Game.eliminated.has(t), 16, name_w)
+		draw_string(font, Vector2(_x(side, edge - name_w, name_w), 23), name_text, far, name_w, 16, col.lightened(0.3))
 		var y := HEADER_H + 4.0
 		for c in order:
 			if c.team != t:
@@ -177,9 +197,11 @@ func _draw_three(font: Font, teams: Array, gold: Array, kills: Array, towers: Ar
 		var x0 := gap + i * (bw + gap)
 		var out := Game.eliminated.has(t)
 		draw_rect(Rect2(x0, 6, bw, 24), Color(col, 0.14))
-		draw_string(font, Vector2(x0 + 8, 23), Game.team_name(t) + ("  (out)" if out else ""), HORIZONTAL_ALIGNMENT_LEFT, 120, 15, col.lightened(0.3))
 		var facts := "%d kills   %s   %d towers" % [kills[t], Scoreboard.fmt_gold(gold[t]), towers[t]]
-		draw_string(font, Vector2(x0 + 120, 23), facts, HORIZONTAL_ALIGNMENT_RIGHT, bw - 128, 13, Color(1, 1, 1))
+		var name_w := _name_width(font, bw - 16.0, facts, 13)
+		var name_text := _fit_header(font, Game.team_name(t), out, 15, name_w)
+		draw_string(font, Vector2(x0 + 8, 23), name_text, HORIZONTAL_ALIGNMENT_LEFT, name_w, 15, col.lightened(0.3))
+		draw_string(font, Vector2(x0 + 16 + name_w, 23), facts, HORIZONTAL_ALIGNMENT_RIGHT, bw - 24 - name_w, 13, Color.WHITE)
 		var y := 34.0
 		for c in order:
 			if c.team != t:
