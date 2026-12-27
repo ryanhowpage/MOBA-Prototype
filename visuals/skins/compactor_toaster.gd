@@ -4,6 +4,7 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FFC27A"
+	tones = ["FFAA3C", "FFF0D0"]
 	body_fx = {
 		"fx": [
 			# Steam off the two slices.

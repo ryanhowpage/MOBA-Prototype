@@ -8,6 +8,8 @@ extends Node3D
 const DIAL := preload("res://visuals/compactor_dial.gdshader")
 const WARN := Color("FF9A3C")
 
+## The ring's color while a friend is inside, in the skin it wears.
+var accent: Color = FxCatalog.recipe("compactor:W").accent
 var _ring: MeshInstance3D
 var _ring_mat: ShaderMaterial
 var _bar: MeshInstance3D
@@ -31,7 +33,7 @@ func _ready() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(3.0, 3.0)
 	_ring.mesh = plane
-	_ring_mat = dial(FxCatalog.recipe("compactor:W").accent)
+	_ring_mat = dial(accent)
 	_ring.material_override = _ring_mat
 	_ring.position.y = 0.06
 	_bar = MeshInstance3D.new()
@@ -74,7 +76,7 @@ func follow(c: Champion, who: Champion, holding: int, strain: float) -> bool:
 			_face.texture = AbilityIcons.portrait(who.data)
 	_ring_mat.set_shader_parameter("fill", left)
 	_ring_mat.set_shader_parameter("back", Game.team_color(c.team))
-	_ring_mat.set_shader_parameter("col", WARN if enemy else FxCatalog.recipe("compactor:W").accent)
+	_ring_mat.set_shader_parameter("col", WARN if enemy else accent)
 	_ring.scale = Vector3.ONE * pop
 	# Stacked on the name plate, which keeps its size on screen as you zoom.
 	var plate: Label3D = c._name_label

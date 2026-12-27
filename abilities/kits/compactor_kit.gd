@@ -398,6 +398,7 @@ class ScrapCube extends KitZone:
 	func present(_delta: float) -> void:
 		if _look == null and AbilityFx.enabled():
 			_look = CompactorCubeFx.new()
+			_look.by = caster if is_instance_valid(caster) else self
 			add_child(_look)
 		if _look != null:
 			_look.show_at(total - left, left, team, radius)
@@ -530,6 +531,7 @@ func present(_delta: float) -> void:
 		c.model.set_holding(holding if c.alive else NOBODY)
 	if holding != NOBODY and c.alive and _show == null:
 		_show = CompactorHoldFx.new()
+		_show.accent = FxCatalog.recipe("compactor:W", "", c).accent
 		c.add_child(_show)
 	if _show != null and not _show.follow(c, held(), holding, strain):
 		_show = null
