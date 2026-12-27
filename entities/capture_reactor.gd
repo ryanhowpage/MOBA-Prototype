@@ -88,8 +88,8 @@ func tick(delta: float) -> void:
 			if state == "reforming" and rules.gold_per_sec > 0.0 and Game.is_team(last_captor) and not Game.is_eliminated(last_captor):
 				# Only the portion of this simulation step before the Reactor opens.
 				var held := clampf(opens_at - (Game.match_time - delta), 0.0, delta)
-				for u in Game.units:
-					if is_instance_valid(u) and u.is_champion and u.team == last_captor:
+				for u in Game.voyagers:
+					if is_instance_valid(u) and u.team == last_captor:
 						Game.award_gold(u, held * rules.gold_per_sec, false)
 			if rules.warning_seconds > 0.0 and _warned_for != opens_at and opens_at > Game.match_time \
 					and opens_at - Game.match_time <= rules.warning_seconds:
@@ -143,8 +143,8 @@ func charge_rate(n: int) -> float:
 ## Living, targetable Voyagers of `team` in the ring.
 func voyagers_in_ring(team: int) -> int:
 	var n := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.alive and u.targetable and u.team == team \
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.targetable and u.team == team \
 				and Game.flat_dist(u.global_position, global_position) <= rules.radius + u.radius * 0.5:
 			n += 1
 	return n
@@ -154,8 +154,8 @@ func voyagers_in_ring(team: int) -> int:
 func teams_in_ring() -> Array:
 	var out := []
 	var r := rules.radius
-	for u in Game.units:
-		if not is_instance_valid(u) or not u.is_champion or not u.alive or not u.targetable:
+	for u in Game.voyagers:
+		if not is_instance_valid(u) or not u.alive or not u.targetable:
 			continue
 		if not Game.is_team(u.team) or out.has(u.team) or Game.is_eliminated(u.team):
 			continue
@@ -172,8 +172,8 @@ func _capture(t: int) -> void:
 	captures[t] += 1
 	charge = [0.0, 0.0, 0.0]
 	waves_left[t] = rules.waves
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.team == t:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.team == t:
 			Game.award_gold(u, rules.gold_each, false)
 			if u.stats != null:
 				u.stats.objectives += 1

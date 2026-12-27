@@ -631,8 +631,8 @@ func _pick_target():
 
 
 func _ally_champion_near(p: Vector3) -> bool:
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == team:
 			if Game.flat_dist(u.global_position, p) <= 9.0:
 				return true
 	return false

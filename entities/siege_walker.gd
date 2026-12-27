@@ -35,8 +35,8 @@ func _walker_died(_unit, killer) -> void:
 	if not is_instance_valid(killer) or not Game.is_team(killer.team):
 		return
 	var allies := []
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team == killer.team and Game.flat_dist(u.global_position, global_position) <= Game.XP_SHARE_RADIUS:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == killer.team and Game.flat_dist(u.global_position, global_position) <= Game.XP_SHARE_RADIUS:
 			allies.append(u)
 	for i in allies.size():
 		Game.award_gold(allies[i], floori(float(spec.bounty) / allies.size()) + int(i < spec.bounty % allies.size()), false)
