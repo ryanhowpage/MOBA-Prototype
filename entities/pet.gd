@@ -60,6 +60,10 @@ var _grow_pending: AbilityData = null
 ## Enemy champions already stunned by this Red Giant.
 var _grow_stunned := {}
 var _sync_left := 0.0
+## The pet_mods of the owner's talents added up, and the hash of the picks
+## they are from (value() reads them several times a frame).
+var _mods := {}
+var _mods_picks := 0
 var _last_pos := Vector3.ZERO
 var _speed := 0.0
 
@@ -107,9 +111,15 @@ func value(field: String) -> float:
 	if data == null or not (field in data):
 		return 0.0
 	var v := float(data.get(field))
-	if owner_champ != null and is_instance_valid(owner_champ) and owner_champ.has_method("picked_talents"):
-		for opt in owner_champ.picked_talents():
-			v += float(opt.pet_mods.get(field, 0.0))
+	if is_instance_valid(owner_champ) and owner_champ is Champion:
+		var picks: int = owner_champ.talent_picks.hash()
+		if picks != _mods_picks:
+			_mods_picks = picks
+			_mods.clear()
+			for opt in owner_champ.picked_talents():
+				for f in opt.pet_mods:
+					_mods[f] = _mods.get(f, 0.0) + float(opt.pet_mods[f])
+		v += _mods.get(field, 0.0)
 	return v
 
 
@@ -616,8 +626,8 @@ func _process(delta: float) -> void:
 
 ## Online client: links this puppet to its owner's puppet.
 func _find_owner() -> void:
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.has_meta("net_id") and int(u.get_meta("net_id")) == owner_net_id:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.has_meta("net_id") and int(u.get_meta("net_id")) == owner_net_id:
 			owner_champ = u
 			u.pet = self
 			return

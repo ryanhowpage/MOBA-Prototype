@@ -57,6 +57,8 @@ var units: Array = []
 var voyagers: Array = []
 ## Towers in `units`, in the same order (enemy_towers_of).
 var towers: Array = []
+## Wards and buoys in `units`, in the same order.
+var wards: Array = []
 ## False on the dedicated server (set by DedicatedServer.start_server), which
 ## has no screen: units skip health bars, name plates and model animation,
 ## and idle particles never start. Only presentation reads it; the
@@ -272,6 +274,7 @@ func clear_world_references() -> void:
 	units.clear()
 	voyagers.clear()
 	towers.clear()
+	wards.clear()
 	player = null
 	camera = null
 	world = null
@@ -332,6 +335,8 @@ func register(u) -> void:
 			voyagers.append(u)
 		elif u is Tower:
 			towers.append(u)
+		elif u is Ward:
+			wards.append(u)
 		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
@@ -341,6 +346,7 @@ func unregister(u) -> void:
 	units.erase(u)
 	voyagers.erase(u)
 	towers.erase(u)
+	wards.erase(u)
 	# Clear Practice Range attackers before their object keys become invalid.
 	if u.is_champion:
 		for other in units:

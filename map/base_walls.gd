@@ -108,7 +108,7 @@ static func for_layout(layout: MapLayout, lanes: Array, teams: Array, outline: P
 ## each end of a run (the edges of the openings). `team_of` maps a
 ## segment's midpoint to its team's color.
 static func build(root: Node3D, segments: PackedVector4Array, team_of: Callable) -> void:
-	if segments.is_empty():
+	if segments.is_empty() or not Game.presentation:
 		return
 	var node := Node3D.new()
 	node.name = "BaseWalls"
