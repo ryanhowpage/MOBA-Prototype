@@ -233,7 +233,7 @@ static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 	Game.match_timer(maxf(a.delay, 0.01)).timeout.connect(func():
 		var w = world_ref.get_ref()
 		var c = caster_ref.get_ref()
-		if w == null or w != Game.world or Game.game_over or c == null:
+		if w == null or w != Game.world or Game.game_over or c == null or not c.is_inside_tree():
 			return
 		var p := TrussBuild.new()
 		p.configure(c.team, "pylon", a.build_hp, a.duration)
