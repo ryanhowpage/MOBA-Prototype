@@ -1605,13 +1605,15 @@ func stop_charge(unit) -> void:
 ## Fades out channel sound `p` after `secs`: no event says that a pickup, a
 ## Salvage claim or a teleport succeeded, and the sound is as long as a recall.
 func _end_channel_after(p: AudioStreamPlayer3D, secs: float) -> void:
+	var sound: WeakRef = weakref(p)
 	get_tree().create_timer(secs, false).timeout.connect(func() -> void:
-		if not is_instance_valid(p):
+		var player := sound.get_ref() as AudioStreamPlayer3D
+		if player == null:
 			return
-		_recall_channels = _recall_channels.filter(func(c: Array) -> bool: return c[0] != p)
-		var tw := p.create_tween()
-		tw.tween_property(p, "volume_db", -60.0, 0.15)
-		tw.tween_callback(p.queue_free))
+		_recall_channels = _recall_channels.filter(func(c: Array) -> bool: return c[0] != player)
+		var tw := player.create_tween()
+		tw.tween_property(player, "volume_db", -60.0, 0.15)
+		tw.tween_callback(player.queue_free))
 
 
 ## True while `unit`'s channel sound plays from a channel event.
@@ -2006,9 +2008,9 @@ func play_death_moment(u, pos: Vector3) -> bool:
 	if p != null:
 		p.pitch_scale *= pitch
 	# Skipped if the match was left or reloaded before the body vanished.
-	var world = Game.world
+	var world_id := Game.world.get_instance_id() if is_instance_valid(Game.world) else 0
 	get_tree().create_timer(VoyagerMoments.BODY_GONE, false).timeout.connect(func() -> void:
-		if Game.world != world or (world != null and not is_instance_valid(world)):
+		if not is_instance_valid(Game.world) or Game.world.get_instance_id() != world_id:
 			return
 		var p2 := play_at(gone, pos, 0.0, "death_vanish")
 		if p2 != null:
