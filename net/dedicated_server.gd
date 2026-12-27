@@ -1075,6 +1075,7 @@ func attach_world(w) -> void:
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
+		_connect_objective_sounds(ts)
 		ts.drones_spawned.connect(func(_n): _notice_all(TeamSystems.drone_wave_notice(Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
 		ts.gate_ready.connect(func(): _notice_all(TeamSystems.gate_ready_notice(), ThreeLaneMap.PIT_GLOW))
@@ -4117,8 +4118,20 @@ static func merge_roster(rows: Array, msg: Dictionary) -> Array:
 	return out
 
 
+## The client has no TeamSystems. Forward its cues alongside the gate events.
+func _connect_objective_sounds(ts: TeamSystems) -> void:
+	ts.drones_spawned.connect(func(_n): _on_game_fx("drones_spawn", null, Vector3.ZERO, {}))
+	ts.drones_taken.connect(func(t, _n): _on_game_fx("salvage_pickup", null, Vector3.ZERO, {"team": t}))
+	ts.pool_items_unlocked.connect(func(t): _on_game_fx("pool_unlock", null, Vector3.ZERO, {"team": t}))
+
+
 ## Casts, hits, buffs and passives clients draw effects for (visuals/fx_director.gd).
 func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	if is_server and world != null and kind in ["drones_spawn", "salvage_pickup", "pool_unlock", "relay_gate_spawn", "relay_gate_taken"]:
+		var owner := int(info.get("team", -1))
+		_new_fx_events.append({"e": kind, "team": owner, "x": pos.x, "z": pos.z,
+			"sound_teams": (1 << owner) if kind == "pool_unlock" else -1})
+		return
 	if is_server and world != null and kind == "hit" and current_map() == MatchSetup.MAP_DELTA and (unit is Tower or unit is LaneGate or unit is CoreStructure):
 		var source = info.get("source")
 		if is_instance_valid(source) and Game.is_team(source.team) and source.team != unit.team and unit.team < _structure_damage.size() and unit.team >= 0:
