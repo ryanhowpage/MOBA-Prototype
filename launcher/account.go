@@ -82,12 +82,28 @@ func newAccountClient(dir string) *accountClient {
 		base = "https://accounts.relaymoba.com"
 	}
 	c := &accountClient{base: base, path: filepath.Join(dir, "games", "account.dat")}
-	if encrypted, e := os.ReadFile(c.path); e == nil {
-		if data, e := unprotect(encrypted); e == nil {
-			_ = json.Unmarshal(data, &c.savedAccount)
-		}
-	}
+	_ = c.load()
 	return c
+}
+
+func (c *accountClient) load() error {
+	encrypted, err := os.ReadFile(c.path)
+	if err != nil {
+		return err
+	}
+	data, err := unprotect(encrypted)
+	if err != nil {
+		return err
+	}
+	var saved savedAccount
+	if err = json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	if saved.Refresh == "" || saved.Player.ID == "" {
+		return errors.New("Incomplete sign-in.")
+	}
+	c.savedAccount = saved
+	return nil
 }
 
 var accountHTTP = &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -202,6 +218,16 @@ func (c *accountClient) clear() error {
 	return e
 }
 func (c *accountClient) refresh(ctx context.Context) error {
+	// Spectator may have rotated the shared token since this app opened.
+	// Never replay a cached token if the file disappeared or cannot be read.
+	if err := c.load(); err != nil {
+		if os.IsNotExist(err) {
+			c.savedAccount = savedAccount{}
+			c.token = ""
+			c.grantMessage = ""
+		}
+		return errors.New("Could not read your saved sign-in. Please sign in again.")
+	}
 	var s session
 	e := c.request(ctx, "/v1/session", map[string]string{"refresh_token": c.Refresh}, "", &s)
 	var ae *apiError
