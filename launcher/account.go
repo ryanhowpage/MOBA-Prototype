@@ -295,19 +295,47 @@ func (c *accountClient) login(ctx context.Context, open func(string)) error {
 	}
 }
 func (a *App) accountView(msg string) {
+	a.showAccount(msg, false)
+	a.applyGrants()
+}
+
+// Publishing the player must never wait behind an install. Only changes
+// to channel paths and selection need to serialize with Press.
+func (a *App) showAccount(msg string, finished bool) {
+	c := a.accounts
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if msg == "" {
+		msg = c.grantMessage
+	}
+	a.update(func(v *View) {
+		v.Player = c.Player
+		v.AccountMessage = msg
+		if c.Player.ID == "" {
+			v.Matches = nil
+		}
+		if finished {
+			v.Waiting = false
+		}
+	})
+}
+
+func (a *App) applyGrants() {
 	a.channelMu.Lock()
 	defer a.channelMu.Unlock()
-	if a.syncAccountView(msg) {
+	if a.syncGrants() {
 		a.Refresh()
 	}
 }
+
 func (a *App) syncAccountView(msg string) bool {
+	a.showAccount(msg, false)
+	return a.syncGrants()
+}
+
+func (a *App) syncGrants() bool {
 	a.accounts.mu.Lock()
-	if msg == "" {
-		msg = a.accounts.grantMessage
-	}
-	code := a.accounts.DevCode
-	p := a.accounts.Player
+	code, p := a.accounts.DevCode, a.accounts.Player
 	a.accounts.mu.Unlock()
 	switched, unlocked := false, false
 	a.update(func(v *View) {
@@ -323,11 +351,6 @@ func (a *App) syncAccountView(msg string) bool {
 			v.Channel = "main"
 			v.CanPress = false
 			switched = true
-		}
-		v.Player = p
-		v.AccountMessage = msg
-		if p.ID == "" {
-			v.Matches = nil
 		}
 	})
 	if switched {
@@ -356,11 +379,11 @@ func (a *App) signIn(open func(string)) {
 	} else if e != nil && !errors.Is(e, context.Canceled) {
 		msg = e.Error()
 	}
+	a.showAccount(msg, true)
 	a.flowMu.Lock()
-	defer a.flowMu.Unlock()
-	a.accountView(msg)
-	a.update(func(v *View) { v.Waiting = false })
 	a.cancelLogin = nil
+	a.flowMu.Unlock()
+	a.applyGrants()
 }
 func (a *App) cancelSignIn() {
 	a.flowMu.Lock()
@@ -434,7 +457,7 @@ func (a *App) profile(rename bool, name string) {
 		if rename {
 			name = nameSpaces.ReplaceAllString(strings.TrimSpace(name), " ")
 			if !namePattern.MatchString(name) || !nameAlnum.MatchString(name) {
-				return errors.New("Use 3–16 characters and include a letter or digit.")
+				return errors.New("Use 3â€“16 characters and include a letter or digit.")
 			}
 			var s session
 			if e := c.profileRequest(ctx, "/v1/me/name", map[string]string{"display_name": name}, &s); e != nil {
