@@ -301,6 +301,67 @@ class Prune(BucketTest):
         self.assertIn("published just now", stopped)
 
 
+    def test_a_dead_publish_keeps_its_files(self):
+        self.bucket.add("channels/%s/publishing.json" % FOLDERS["main"], json.dumps({"files": [sha("dev exe 1")]}))
+        gone, _, stopped = self.prune("--delete")
+        self.assertEqual((gone, stopped), (self.old - {key("dev exe 1")}, None))
+
+    def test_a_publish_waits_for_a_prune(self):
+        """A LIVE rollback that starts while prune deletes, and needs one of its files."""
+        self.add_build("main", "0.31", 31, ["live exe 31", "dev exe 1"], record=True)
+        self.add_build("main", "0.32", 32, ["live exe 32"])
+        del self.bucket.data["channels/main/history/0.31.json"]  # so prune doesn't know it
+        real, started = publish.plan_prune, []
+
+        def plan(*args):
+            result = real(*args)
+            self.add_build("main", "0.31", 31, ["live exe 31", "dev exe 1"])
+            self.add_build("main", "0.32", 32, ["live exe 32"])
+            started.append(threading.Thread(target=lambda: started.append(self.rollback_quietly("0.31"))))
+            started[0].start()
+            return result
+
+        waits = threading.Event()
+        with mock.patch.object(publish, "plan_prune", plan), \
+                mock.patch.object(publish.time, "sleep", lambda s: waits.wait(0.05)), \
+                mock.patch.object(publish, "list_store", self.same_store(publish.list_store)):
+            gone, _, stopped = self.prune("--delete")
+            started[0].join(10)
+        self.assertIsNone(stopped)
+        self.assertIn(key("dev exe 1"), gone)
+        self.assertIn("no longer has dev exe 1", started[1])  # it saw the deletion, so LIVE never served it
+        self.assertEqual(self.served("main"), "0.32")
+
+    def rollback_quietly(self, version):
+        try:
+            publish.main(["--env-file", "/nowhere.env", "rollback", "--channel", "main", "--version", version, "--live-approved"])
+        except SystemExit as e:
+            return str(e)
+
+    @staticmethod
+    def same_store(real):
+        """The second look sees what the first did, as if the publish began just after it."""
+        seen = []
+
+        def once(cfg):
+            seen.append(seen[0] if seen else real(cfg))
+            return seen[0]
+        return once
+
+    def test_notes_are_cleared(self):
+        self.prune("--delete")
+        self.assertIsNone(self.run_tool("rollback", "--channel", "beta", "--version", "0.16.20")[1])
+        self.assertEqual([k for k in self.bucket.data if "pruning" in k or "publishing" in k], [])
+
+    def test_one_prune_at_a_time(self):
+        now = datetime.datetime.now(datetime.timezone.utc)
+        for minutes, expected in ((5, set()), (20, self.old)):  # the older one died
+            since = (now - datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            self.bucket.add(publish.PRUNING, json.dumps({"since": since}))
+            gone, _, _ = self.prune("--delete")
+            self.assertEqual(gone - {publish.PRUNING}, expected)
+
+
 class Rollback(BucketTest):
     def test_every_channel(self):
         for channel in FOLDERS:
@@ -326,6 +387,13 @@ class Rollback(BucketTest):
             self.assertNotIn(CODE, stopped)
         self.assertEqual(self.served("beta"), "0.16.2")
 
+    def test_next_build_stops_when_the_storage_is_unsure(self):
+        self.add_build("beta", "0.16.4", 4, ["exe"])
+        self.bucket.broken.add("channels/%s/history/0.16.5.json" % FOLDERS["beta"])
+        out, stopped = self.run_tool("next-build", "--channel", "beta", "--patch", "0.16")
+        self.assertEqual(out, "")
+        self.assertIn("HTTP 503", stopped)
+
     def test_next_build_after_a_rollback_is_a_new_number(self):
         for n in (1, 2, 3):
             self.add_build("beta", "0.16.%d" % n, n, ["dev exe %d" % n])
@@ -339,7 +407,8 @@ class Remove(BucketTest):
     def test_only_records_at_old_addresses(self):
         self.add_build("beta", "0.16.1", 1, ["dev exe"])
         self.bucket.add("channels/beta-old-code/manifest.json", "{}")
-        for name in (key("dev exe"), "channels/%s/manifest.json" % FOLDERS["beta"], "channels/main/manifest.json"):
+        for name in (key("dev exe"), "channels/%s/manifest.json" % FOLDERS["beta"], "channels/main/manifest.json",
+                     "channels/beta-old-code/../main/manifest.json"):
             out, stopped = self.run_tool("remove", "channels/beta-old-code/manifest.json", name)
             self.assertIn("Only records", stopped)
         self.assertIn("channels/beta-old-code/manifest.json", self.bucket.data)

@@ -43,6 +43,7 @@ Standard library only, so it runs on any Python 3.8+ with nothing to install.
 """
 
 import argparse
+import contextlib
 import datetime
 import fnmatch
 import hashlib
@@ -51,6 +52,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -229,6 +231,8 @@ def put(cfg, key, body, content_type, body_sha=None, no_cache=False):
 
 def exists(cfg, key):
     status, _ = s3_request(cfg, "HEAD", key)
+    if status not in (200, 404):
+        sys.exit("Could not look up a file in the storage (HTTP %s)." % status)
     return status == 200
 
 
@@ -327,6 +331,44 @@ def upload_objects(cfg, files):
     return sent, skipped
 
 
+# Exists while prune deletes. A prune that died no longer counts after PRUNE_LIMIT.
+PRUNING = "channels/pruning.json"
+PRUNE_LIMIT = datetime.timedelta(minutes=15)
+
+
+@contextlib.contextmanager
+def publishing(cfg, channel, files):
+    """Keeps prune away from files a publish or rollback counts on. Each side
+    announces itself before it looks for the other, so one always sees the
+    other: prune keeps every hash in a channel folder, and this waits for a
+    prune that is already deleting. A publish that dies leaves its note, which
+    only keeps its files until the channel's next publish."""
+    note = "channels/%s/publishing.json" % channel_path(cfg, channel)
+    put(cfg, note, json.dumps({"files": sorted({f["sha256"] for f in files})}).encode("utf-8"), "application/json", no_cache=True)
+    told = False
+    while pruning(cfg):
+        if not told:
+            print("Waiting for the clean-up of old builds to finish...")
+            told = True
+        time.sleep(5)
+    yield
+    remove_note(cfg, note)
+
+
+def pruning(cfg):
+    busy = get_json(cfg, PRUNING)
+    if not busy:
+        return False
+    since = datetime.datetime.strptime(busy["since"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    return datetime.datetime.now(datetime.timezone.utc) - since < PRUNE_LIMIT
+
+
+def remove_note(cfg, key):
+    status, _ = s3_request(cfg, "DELETE", key)
+    if status not in (200, 204, 404):
+        print("warning: a note in the storage could not be removed (HTTP %s)" % status)
+
+
 # ---------------------------------------------------------------- commands
 
 def build_features(repo, channel):
@@ -372,16 +414,17 @@ def cmd_build(args, cfg):
     if args.dry_run:
         print(json.dumps(manifest, indent=2)[:4000])
         return
-    sent, skipped = upload_objects(cfg, files)
-    try:
-        upload_objects(cfg, pictures)
-    except (Exception, SystemExit) as e:  # noqa: BLE001
-        print("warning: the launcher news pictures did not upload, so this build has no news page (%s)" % e)
-        manifest.pop("news", None)
-    body = json.dumps(manifest, indent=1).encode("utf-8")
-    cp = channel_path(cfg, args.channel)
-    put(cfg, "channels/%s/history/%s.json" % (cp, version), body, "application/json")
-    put(cfg, "channels/%s/manifest.json" % cp, body, "application/json", no_cache=True)
+    with publishing(cfg, args.channel, files):
+        sent, skipped = upload_objects(cfg, files)
+        try:
+            upload_objects(cfg, pictures)
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            print("warning: the launcher news pictures did not upload, so this build has no news page (%s)" % e)
+            manifest.pop("news", None)
+        body = json.dumps(manifest, indent=1).encode("utf-8")
+        cp = channel_path(cfg, args.channel)
+        put(cfg, "channels/%s/history/%s.json" % (cp, version), body, "application/json")
+        put(cfg, "channels/%s/manifest.json" % cp, body, "application/json", no_cache=True)
     print("Published %s: %d new files uploaded, %d already there." % (version, sent, skipped))
     print("Launcher address: %s" % public_base(cfg))
 
@@ -429,12 +472,13 @@ def cmd_rollback(args, cfg):
             args.channel, args.version, ", ".join(newest_versions(cfg, cp)) or "none"))
     if old["channel"] != args.channel:
         sys.exit("%s is a %s build, so %s can't serve it." % (args.version, old["channel"], args.channel))
-    gone = [f["path"] for f in old["files"] if not exists(cfg, object_key(f["sha256"]))]
-    if gone:
-        sys.exit("%s can't be served again: the storage no longer has %s (old builds are pruned)." % (
-            args.version, ", ".join(gone)))
-    put(cfg, "channels/%s/manifest.json" % cp, json.dumps(old, indent=1).encode("utf-8"),
-        "application/json", no_cache=True)
+    with publishing(cfg, args.channel, old["files"]):
+        gone = [f["path"] for f in old["files"] if not exists(cfg, object_key(f["sha256"]))]
+        if gone:
+            sys.exit("%s can't be served again: the storage no longer has %s (old builds are pruned)." % (
+                args.version, ", ".join(gone)))
+        put(cfg, "channels/%s/manifest.json" % cp, json.dumps(old, indent=1).encode("utf-8"),
+            "application/json", no_cache=True)
     print("%s now serves %s." % (args.channel, args.version))
 
 
@@ -602,7 +646,29 @@ def cmd_prune(args, cfg):
     """Deletes the files of old DEV and Voyager Test builds. Their records stay
     (they are tiny); rollback refuses a build whose files are gone. Prints no
     hashes and no channel addresses: DEV is private and Actions logs are not."""
-    stored, records = list_keys(cfg, "objects/"), list_keys(cfg, "channels/")
+    if not args.delete:
+        prune(args, cfg)
+        return
+    if pruning(cfg):
+        sys.exit("Stopped, nothing deleted: another clean-up is running.")
+    since = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    put(cfg, PRUNING, json.dumps({"since": since}).encode("utf-8"), "application/json", no_cache=True)
+    try:
+        prune(args, cfg)
+    finally:
+        remove_note(cfg, PRUNING)
+
+
+def list_store(cfg):
+    records = list_keys(cfg, "channels/")
+    records.pop(PRUNING, None)
+    return list_keys(cfg, "objects/"), records
+
+
+def prune(args, cfg):
+    # Publishes that start from here on wait, but only PRUNE_LIMIT.
+    deadline = time.monotonic() + PRUNE_LIMIT.total_seconds() - 120
+    stored, records = list_store(cfg)
     going, summary = plan_prune(cfg, stored, records)
     size = {h: stored[object_key(h)][0] for h in going}
     total = sum(s for s, _ in stored.values())
@@ -630,9 +696,11 @@ def cmd_prune(args, cfg):
         return
     if stops:
         sys.exit("Stopped, nothing deleted: " + " ".join(stops))
-    if (list_keys(cfg, "objects/"), list_keys(cfg, "channels/")) != (stored, records):
+    if list_store(cfg) != (stored, records):
         sys.exit("Stopped, nothing deleted: something was published just now. Try again later.")
     for done, h in enumerate(going):
+        if time.monotonic() > deadline:
+            sys.exit("Deleting took too long and stopped after %d of %d files. Run it again to go on." % (done, len(going)))
         status, _ = s3_request(cfg, "DELETE", object_key(h))
         if status not in (200, 204, 404):
             sys.exit("Deleting stopped after %d files (HTTP %s). Run it again to go on." % (done, status))
@@ -644,7 +712,7 @@ def cmd_remove(args, cfg):
     address after the tester code changed. Never what a channel uses now."""
     current = tuple("channels/%s/" % channel_path(cfg, ch) for ch in CHANNELS)
     for key in args.keys:
-        if not key.startswith("channels/") or key.startswith(current):
+        if not key.startswith("channels/") or key.startswith(current) or ".." in key.split("/"):
             sys.exit("Only records under an old channels/ address can be removed: %s" % key)
     for key in args.keys:
         status, _ = s3_request(cfg, "DELETE", key)

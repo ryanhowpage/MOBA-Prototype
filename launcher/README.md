@@ -153,7 +153,8 @@ python tools\launcher_publish.py prune --delete --allow-large  # also when it is
 ```
 
 It stops without deleting anything if a build's record can't be read or if
-anything was uploaded in the last hour, since a publish may be running. Each DEV
+anything was uploaded in the last hour, since a publish may be running. A publish
+or rollback that starts while it deletes waits for it. Each DEV
 publish runs the first command and logs the result; with `prune_delete=true` in
 `.github/launcher-publish.cfg` it deletes.
 
