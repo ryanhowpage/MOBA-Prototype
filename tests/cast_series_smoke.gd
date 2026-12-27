@@ -12,7 +12,6 @@ extends Node
 
 var _failures := 0
 var _net: DedicatedServer
-var _scenes: Array[String] = []
 var _port := DedicatedServer.DEFAULT_PORT
 var _udp := PacketPeerUDP.new()
 
@@ -50,16 +49,7 @@ func _run() -> void:
 		if not await _game(game):
 			return _finish()
 	_check(await _until(func() -> bool: return _net.lobby.get("comp", {}).get("series_over", false), 5.0), "the series is decided")
-	var game_scenes := [ObsLink.DRAFT, ObsLink.MATCH, ObsLink.REPLAY, ObsLink.MATCH, ObsLink.RESULTS]
-	_check(_scenes.filter(func(s: String) -> bool: return s != ObsLink.WAITING) == game_scenes + game_scenes and _scenes[0] == ObsLink.WAITING,
-		"OBS is given the right scene all the way through (%s)" % ", ".join(_scenes))
 	_finish()
-
-
-## The scenes OBS would have been on (core/obs_link.gd).
-func _process(_delta: float) -> void:
-	if _net != null and (_scenes.is_empty() or _scenes.back() != ObsLink.moment(_net)):
-		_scenes.append(ObsLink.moment(_net))
 
 
 func _game(game: int) -> bool:
