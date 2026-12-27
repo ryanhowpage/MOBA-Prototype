@@ -20,6 +20,7 @@ extends Node
 ## `-- skins splash` draws the splash art of every skin in
 ## data/voyager_skins.json (art/splash/skins/<skin id>.jpg); `only=` takes skin
 ## ids then. The other two sets of skins need `out=`.
+## A Flagship skin is drawn in its first form; `form=3` draws its third.
 ## Re-run after adding a Voyager or changing a model. Every Voyager needs all
 ## three; tests/portraits_smoke.gd fails when one is missing.
 
@@ -51,6 +52,8 @@ var _rims: Array[DirectionalLight3D] = []
 var _key: DirectionalLight3D
 var _out_override := ""
 var _yaw_override := NAN
+## Which form of a Flagship skin to draw (form=).
+var _form := 1
 
 
 func _ready() -> void:
@@ -73,6 +76,8 @@ func _run() -> void:
 			_out_override = arg.substr(4)
 		elif arg.begins_with("yaw="):
 			_yaw_override = float(arg.substr(4))
+		elif arg.begins_with("form="):
+			_form = int(arg.substr(5))
 	_build_studio()
 	if args.has("skins"):
 		for which in sets:
@@ -172,6 +177,8 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 		print("skip ", d.display_name, " (no model)")
 		return false
 	_vp.add_child(m)
+	if _form > 1:
+		m.set_form(_form)
 	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else YAW
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
