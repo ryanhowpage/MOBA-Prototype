@@ -70,7 +70,7 @@ func _pose(delta: float) -> void:
 	if time <= 0.0 or dying:
 		return
 	var action := maxf(maxf(attack_kick, windup_blend), cast_env() if cast_pulse > 0.0 else 0.0)
-	var guard := 0.0 if stunned else 1.0 - ease01(action / 0.22)
+	var guard := (1.0 - _stun_blend) * (1.0 - ease01(action / 0.22))
 	var march := minf(stride_scale, 1.0)
 	var listen := flourish()
 	var ft := flourish_t()

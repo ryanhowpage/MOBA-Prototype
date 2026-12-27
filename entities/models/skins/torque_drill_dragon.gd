@@ -41,7 +41,7 @@ func _pose(delta: float) -> void:
 	var quiet := 1.0 - run
 	var hit := maxf(attack_kick, windup_blend)
 	var cast := cast_env() if cast_pulse > 0.0 else 0.0
-	var free_w := 0.0 if stunned else 1.0 - ease01(maxf(hit, cast) / 0.22)
+	var free_w := (1.0 - _stun_blend) * (1.0 - ease01(maxf(hit, cast) / 0.22))
 	var ft := flourish_t()
 	var rev := flourish()
 	var snort := sin(PI * ease01((ft - 0.59) / 0.26)) * rev

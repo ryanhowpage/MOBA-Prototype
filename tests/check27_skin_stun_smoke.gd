@@ -43,7 +43,11 @@ func stuns() -> void:
 	const DT := 1.0 / 60.0
 	for id in ["monolith_city_that_walks","monolith_jungle_idol","mirage_desert_fox","magnetar_black_heart",
 			"lumen_guardian_angel","rime_last_winter","meridian_edge_of_the_map","perihelion_icarus",
-			"perihelion_sun_lion","parsec_moon_rabbit","salvor_kraken_hook","sharkbite_deep_king"]:
+			"perihelion_sun_lion","parsec_moon_rabbit","salvor_kraken_hook","sharkbite_deep_king",
+			"bloom_venus_trap", "drone_druid_clockwork_swarm", "ion_plasma_peacock",
+			"corona_sun_king", "torque_drill_dragon", "vigil_grave_guard",
+			"wane_lunar_moth", "strafe_quick_draw", "sable_jackal_of_the_dead",
+			"summit_snow_leopard"]:
 		var m := make(id)
 		var joints: Array[Node3D] = []
 		pivots(m,joints)
@@ -52,7 +56,10 @@ func stuns() -> void:
 		if id.begins_with("monolith"):
 			for j in 4:
 				offsets[m.get("_debris")[j]] = Vector3.RIGHT * (0.9 + 0.15 * (j % 2))
+		if id == "sable_jackal_of_the_dead":
+			offsets[m.get("_blade")] = Vector3.DOWN * 1.0
 		var peak := 0.0
+		var turn := 0.0
 		var which := ""
 		var old := PackedVector3Array()
 		old.resize(joints.size())
@@ -64,12 +71,17 @@ func stuns() -> void:
 				for i in joints.size():
 					visible_before[i] = joints[i].is_visible_in_tree()
 					old[i] = joints[i].global_transform * Vector3(offsets.get(joints[i],Vector3.ZERO))
+				var before := [m.arm_l.quaternion, m.arm_r.quaternion, m.head.quaternion] if m.arm_l != null and m.arm_r != null and m.head != null else []
 				m.update_state(DT,speed,3.8,false,frame < 7)
+				if not before.is_empty() and sample < 30 and frame in [0,7]:
+					for j in 3:
+						turn = maxf(turn, rad_to_deg(before[j].angle_to([m.arm_l, m.arm_r, m.head][j].quaternion)))
 				for i in joints.size():
 					var shift := old[i].distance_to(joints[i].global_transform * Vector3(offsets.get(joints[i],Vector3.ZERO)))
 					if shift > peak and visible_before[i] and joints[i].is_visible_in_tree():
 						peak = shift
 						which = str(joints[i].name, " frame ",frame," sample ",sample)
+		check(turn < 38.0, "E79/E81 stun turn " + id + " " + str(turn))
 		print("MEASURE D142 ", id, " ", peak, " m ", which)
 		check(peak < 0.85,"D142 settles " + id)
 		m.free()
