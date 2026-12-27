@@ -10,6 +10,7 @@ func _ready() -> void:
 	_summit()
 	_crates()
 	_delayed()
+	_mirrors()
 	print("Recolor failures: ", failures)
 	get_tree().quit(int(failures > 0))
 
@@ -111,3 +112,13 @@ func _delayed() -> void:
 		var color := SkinKit.of(row[0]).tone(Color(row[4]))
 		_check(pieces.mat.get_shader_parameter(row[3]).is_equal_approx(color), "Coat breaking " + row[0])
 	Game.world = null
+
+
+func _mirrors() -> void:
+	var kit = load("res://visuals/fx_kits/skins/albedo_mirror_queen.gd").new()
+	for count in range(4, 8):
+		var path: Array = kit._star(count, 1.0, 1.0)
+		var seen := {}
+		for point in path:
+			seen[Vector2i(roundi(point.x * 100), roundi(point.z * 100))] = true
+		_check(seen.size() == count and path.size() == count + 1 and path[0].is_equal_approx(path[-1]), "Mirror Queen visits %d mirrors and returns" % count)
