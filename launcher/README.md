@@ -46,7 +46,8 @@ a code alone installs DEV but can't join it. DEV is published to `channels/beta-
 file is stored under its hash, so without the code there's no way to find it.
 The code is `RELAY_BETA_CODE` in the storage env file (and in
 `.moba-secrets\beta-tester-code.txt` on Ryan's PC). To change it, publish the
-DEV with a new code and `remove` the old `channels/beta-<old>/` keys.
+DEV with a new code, then delete the old records with
+`python tools/launcher_publish.py remove channels/beta-<old>/manifest.json ...`.
 On start it also checks `launcher/latest.json` and replaces itself when a newer
 launcher has been published.
 
@@ -126,20 +127,41 @@ GitHub Actions does the normal publishing:
 | Voyager Test | `voyager-test.yml` | When `.github/voyager-test.cfg` changes, or by hand |
 | The launcher itself | `publish-launcher-app.yml` | When `const Version` in `launcher/app.go` changes on DEV or `main` |
 
+### Going back to an earlier build
+
+Run `publish-launcher.yml` with mode `rollback`, the channel (`beta`, `main` or
+`vtest`) and the build's version. With the version left empty the run fails and
+lists the newest ones. `main` has to be run from the `main` branch with
+`PUBLISH MAIN` typed to confirm. A rollback waits for a publish that is running.
+
+The next publish to that channel replaces it, so revert the bad change too (for
+`main`, or set `main_auto_publish=false`). It changes only what the launcher
+installs: the DEV server stays on its build, so an older DEV may not be able to
+join it.
+
+### Old builds
+
+Files of old builds can be deleted from the storage: every LIVE build is kept,
+and of DEV and Voyager Test the newest 20 and the one served now. A file goes
+only if one of the older builds lists it and nothing that is kept does. Files
+that no build lists are left alone. A deleted build can't be rolled back to.
+
+```
+python tools\launcher_publish.py prune                         # shows what would go; deletes nothing
+python tools\launcher_publish.py prune --delete                # deletes it
+python tools\launcher_publish.py prune --delete --allow-large  # also when it is more than half of what is stored
+```
+
+It stops without deleting anything if a build's record can't be read or if
+anything was uploaded in the last hour, since a publish may be running. Each DEV
+publish runs the first command and logs the result; with `prune_delete=true` in
+`.github/launcher-publish.cfg` it deletes.
+
 ### Publishing by hand (fallback)
 
-Use this when Actions can't publish, and for rollbacks. Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install
-needed; Ryan's PC has no Python) and `tools/launcher_publish.py` (Python 3.8+,
-standard library). Both read the keys from the env file above; on Ryan's PC it
-is `C:\Users\ryanh\MOBA-prototype\.moba-secrets\launcher-storage.env`
-(git-ignored), found automatically. The exe takes single-dash flags. In PowerShell, start the command with `.\` as below:
-
-```
-.\builds\Launcher\RelayPublish.exe build -channel beta -dir builds\BETA-nebula-touched\MOBA-BETA-windows\MOBA-BETA -exe MOBA-BETA.exe -notes data\patch_notes_beta.json
-.\builds\Launcher\RelayPublish.exe status
-```
-
-The Python equivalents:
+Use this when Actions can't publish. `tools/launcher_publish.py` needs Python
+3.8+ and nothing else. It reads the keys from the env file above, which it finds
+in `.moba-secrets` (git-ignored) in the home folder or in this checkout.
 
 ```
 # a new DEV build (from the exported folder)
@@ -212,7 +234,7 @@ picked build's manifest (`news`). `tools/launcher_news.py` makes it from the
 patch notes and `art/splash/` each time `launcher_publish.py build` runs with
 `--notes`, so nothing is written by hand. To choose the headline, add
 `"headline": "..."` to the newest patch notes entry. Builds published without
-a news page (older ones, or by RelayPublish.exe) show their patch notes and
+a news page (older ones) show their patch notes and
 the built-in art instead.
 
 ## Windows SmartScreen

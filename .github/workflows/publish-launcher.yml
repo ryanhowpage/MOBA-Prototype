@@ -1,12 +1,11 @@
 # Exports the Windows client with Godot and publishes it to the launcher's
-# update bucket, the cloud version of builds\Launcher\publish-dev-build.bat and
-# publish-main.bat (those stay as the fallback on Ryan's PC).
+# update bucket, or serves an earlier build again.
 #
 # DEV BUILD (channel "beta"): after every DEV merge, dispatched together with
 #   the DEV server by dev-daily-publish.yml (Ryan, 2026-12-22), or by hand with
 #   channel=beta mode=publish.
 # Main: by hand, from main, with channel=main and confirm=PUBLISH MAIN (Ryan's
-#   go-ahead, like publish-main.bat), or on every push to main while
+#   go-ahead), or on every push to main while
 #   .github/launcher-publish.cfg says main_auto_publish=true:
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/publish-launcher.yml/dispatches \
 #     -f ref=main -f 'inputs[channel]=main' -f 'inputs[confirm]=PUBLISH MAIN'
@@ -15,6 +14,16 @@
 #   voyager-test.yml, which calls this workflow with channel=vtest and
 #   ref=test/voyagers after it rebuilds that branch. Private like DEV (same
 #   tester code, at channels/vtest-<code>/).
+#
+# Rollback: by hand, with mode=rollback, the channel and the earlier build's
+#   version (left empty, the run fails and lists the newest ones). Main needs
+#   the main branch and confirm=PUBLISH MAIN, as for publishing. The next
+#   publish to that channel replaces it. Dispatched like the example above with
+#   -f 'inputs[mode]=rollback' -f 'inputs[version]=0.16.4'
+#
+# After a DEV publish, "Old builds" shows what old DEV and Voyager Test builds
+# take up in the storage. It deletes them only while
+# .github/launcher-publish.cfg says prune_delete=true.
 #
 # Credentials are the repo secrets RELAY_S3_ENDPOINT, RELAY_S3_BUCKET,
 # RELAY_S3_ACCESS_KEY, RELAY_S3_SECRET_KEY and RELAY_BETA_CODE (the same lines
@@ -56,17 +65,21 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "beta (DEV BUILD) or main"
+        description: "beta (DEV BUILD), main, or vtest (Voyager Test, rollback only)"
         required: true
         default: beta
         type: choice
-        options: [beta, main]
+        options: [beta, main, vtest]
       mode:
-        description: "publish, or dry-run (export and check only)"
+        description: "publish, dry-run (export and check only), or rollback (serve an earlier build)"
         required: true
         default: dry-run
         type: choice
-        options: [dry-run, publish]
+        options: [dry-run, publish, rollback]
+      version:
+        description: "For rollback only: the earlier build, like 0.16.4 (empty lists the newest)"
+        required: false
+        default: ""
       confirm:
         description: "For main only: type PUBLISH MAIN"
         required: false
@@ -77,14 +90,59 @@ concurrency:
   # Lock the destination manifest across checkout refs. Pushes have no
   # channel input. Manual dry runs never interrupt a real publish.
   # A newer DEV push replaces a queued or running one (the manifest goes up
-  # last, so a cancelled run never leaves a half build). Main never cancels.
-  cancel-in-progress: ${{ (inputs.channel || github.event.inputs.channel) != 'main' && github.ref_name != 'main' }}
+  # last, so a cancelled run never leaves a half build). Main never cancels,
+  # and a rollback waits for a running publish so that it has the last word.
+  cancel-in-progress: ${{ inputs.mode != 'rollback' && (inputs.channel || github.event.inputs.channel) != 'main' && github.ref_name != 'main' }}
 
 env:
   GODOT_VERSION: "4.7.1"
 
 jobs:
+  rollback:
+    if: inputs.mode == 'rollback'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /tools/launcher_publish.py
+            /tools/launcher_news.py
+          sparse-checkout-cone-mode: false
+
+      - name: Serve ${{ inputs.version || 'an earlier build' }} again (${{ inputs.channel }})
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ inputs.version }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELAY_S3_SECRET_KEY" ]; then
+            echo "::error::The RELAY_S3_* repo secrets are missing, so nothing can be rolled back."; exit 1
+          fi
+          tool=(python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env")
+          args=(rollback --channel "$CHANNEL" --version "$VERSION")
+          if [ "$CHANNEL" = "main" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Main is rolled back only from the main branch."; exit 1
+            fi
+            if [ "$CONFIRM" != "PUBLISH MAIN" ]; then
+              echo "::error::Main is LIVE. To roll it back, type PUBLISH MAIN in the confirm box."; exit 1
+            fi
+            args+=(--live-approved)
+          fi
+          "${tool[@]}" "${args[@]}"
+          "${tool[@]}" status
+
   publish:
+    if: inputs.mode != 'rollback'
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
@@ -123,6 +181,10 @@ jobs:
             echo "::error::project.godot config/version must be a patch number like 0.16 (got '$patch')."; exit 1
           fi
           number=""
+          if [ "$IN_CHANNEL" = "vtest" ]; then
+            # Picked by hand: when voyager-test.yml calls, this is empty.
+            echo "::error::Voyager Test is built by voyager-test.yml. Here it can only be rolled back."; exit 1
+          fi
           if [ "$CALL_CHANNEL" = "vtest" ]; then
             # Called by voyager-test.yml: GITHUB_REF is the caller's (DEV),
             # the checkout is test/voyagers.
@@ -309,4 +371,25 @@ jobs:
               echo "::warning::No RELAY_S3_* secrets yet, so the bucket check was skipped."
             fi
             echo "::notice::Dry run of $VERSION passed; nothing was uploaded."
+          fi
+
+      # A problem here only shows a warning: the build is out, and a failed run
+      # would make dev-daily-publish.yml publish it again.
+      - name: Old builds
+        if: steps.plan.outputs.skip != 'true' && steps.plan.outputs.channel == 'beta' && steps.plan.outputs.mode == 'publish'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
+        run: |
+          args=(prune --after-publish beta)
+          if tr -d '\r' < .github/launcher-publish.cfg | grep -qx 'prune_delete=true'; then
+            args+=(--delete)
+          fi
+          if ! python tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" "${args[@]}"; then
+            echo "::warning::Old builds were not cleaned up; the build itself is published. See the log above."
           fi
