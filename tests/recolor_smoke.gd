@@ -11,6 +11,7 @@ func _ready() -> void:
 	_crates()
 	_delayed()
 	_mirrors()
+	_materials()
 	print("Recolor failures: ", failures)
 	get_tree().quit(int(failures > 0))
 
@@ -122,3 +123,18 @@ func _mirrors() -> void:
 		for point in path:
 			seen[Vector2i(roundi(point.x * 100), roundi(point.z * 100))] = true
 		_check(seen.size() == count and path.size() == count + 1 and path[0].is_equal_approx(path[-1]), "Mirror Queen visits %d mirrors and returns" % count)
+
+
+func _materials() -> void:
+	var root := _root()
+	var vela := preload("res://visuals/fx_kits/vela.gd")
+	SkinKit.painting = SkinKit.of("vela_pirate_queen")
+	vela.sails(root, 0.0, 1.0, vela.FOIL, 1.0)
+	var sail = root.get_child(0).mat
+	_check(sail.get_shader_parameter("mid").is_equal_approx(SkinKit.toned(StrandFx.tint(vela.FOIL)[1])), "Pirate Queen sail")
+	SkinKit.painting = SkinKit.of("vigil_night_knight")
+	var lash := preload("res://visuals/fx_kits/vigil.gd").Lash.new()
+	lash.to = root
+	root.add_child(lash)
+	_check(lash.material_override.emission.is_equal_approx(SkinKit.toned(Color("BE8CFF"))), "Night Knight chain")
+	SkinKit.painting = null
