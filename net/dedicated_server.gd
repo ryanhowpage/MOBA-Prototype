@@ -4570,6 +4570,8 @@ func _on_match_ended(team: int) -> void:
 	Game.paused = false
 	if _manager_log != null:
 		result.managers = _manager_log.finish(duration)
+		if _rec != null:
+			result.replay = _rec.path.get_file()
 		_manager_log = null
 	var path := comp.write_result(result)
 	# For the night service only, which reads the result file.

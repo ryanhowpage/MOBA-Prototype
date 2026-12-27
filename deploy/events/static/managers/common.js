@@ -78,7 +78,7 @@ export async function call(path, key, body) {
   try {
     response = await fetch(path, {
       method: body === undefined ? "GET" : "POST", headers, cache: "no-store", redirect: "error", credentials: "omit",
-      body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000),
+      body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(path.endsWith("/start") ? 240000 : 20000), // A round answers once its servers are up.
     });
   } catch {
     throw new ServiceError("The Manager Night service can't be reached. Check your connection and try again.", 0);

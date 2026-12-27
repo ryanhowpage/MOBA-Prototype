@@ -91,7 +91,7 @@ static var _cached: BotSheetRules = null
 	"siege_min_hp": [0.6, 0.45, 0.35, 0.3, 0.25],
 	"siege_odds": [1.3, 1.1, 0.9, 0.75, 0.6],
 	"siege_finish_seconds": [0.0, 2.0, 3.5, 5.0, 6.5],
-	"siege_first_clear": [0.0, 20.0, 16.0, 13.0, 10.0],
+	"siege_first_clear": [30.0, 22.0, 16.0, 13.0, 10.0],
 }
 
 
