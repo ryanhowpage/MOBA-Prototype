@@ -399,6 +399,7 @@ func (a *App) checkOthersOnce() {
 func (a *App) Start(selfUpdate bool) (restarting bool) {
 	a.channelMu.Lock()
 	defer a.channelMu.Unlock()
+	var warning string
 	if selfUpdate && a.channels["main"].BaseURL != "" {
 		updater.CleanOldLauncher()
 		a.update(func(v *View) { v.Busy = true; v.Status = "Checking for updates..." })
@@ -407,7 +408,7 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 			return true
 		}
 		if err != nil {
-			a.update(func(v *View) { v.Status = "Could not update this app. Carrying on with this version." })
+			warning = "Could not update this app. Carrying on with this version."
 		}
 	}
 	a.accounts.mu.Lock()
@@ -420,6 +421,9 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 	a.accounts.mu.Unlock()
 	a.syncAccountView(msg)
 	a.Refresh()
+	if warning != "" {
+		a.update(func(v *View) { v.Status = strings.TrimSpace(v.Status + " " + warning) })
+	}
 	go a.watchGame()
 	go a.watchUpdates(context.Background())
 	return false
