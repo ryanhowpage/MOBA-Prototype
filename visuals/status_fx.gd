@@ -272,6 +272,10 @@ func _process(delta: float) -> void:
 		var want: bool = _sample.has(id)
 		if want == _on.get(id, false):
 			continue
+		# Summit can switch between a standard launch and his own pose.
+		if want and id == "jumping" and _fx.has(id) and FxCatalog.champion_id(unit) == "summit":
+			_fx[id].queue_free()
+			_fx.erase(id)
 		if want and not _fx.has(id):
 			_fx[id] = _build(id)
 		if _fx.has(id):
@@ -1172,7 +1176,7 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.5), 0.5), "ring": [0.3 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0),
 				"amount": 10, "life": 0.9, "speed": 1.2, "dir": Vector3.UP, "spread": 25.0, "size": 0.6, "grow": 1.5})
 			# Summit animates the complete ascent and landing in its own model.
-			if FxCatalog.champion_id(unit) != "summit":
+			if FxCatalog.champion_id(unit) != "summit" or unit.get("jump_origin") == Champion.JumpOrigin.CARRIED:
 				n.add_child(Launch.new())
 		"flaring":
 			# Perihelion's Heat Flare: a ring of fire as wide as the burn,

@@ -989,15 +989,20 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 					_history.clear()
 					_correction = Vector3.ZERO
 			u.teleport_parity = parity
+		# The appearance byte belongs to the jumping Voyager. Keep the origin
+		# with its pose sample so the landing packet cannot change it early.
+		var origin := 0
+		if u is Champion and r.size() > 11 and FxCatalog.champion_id(u) == "summit":
+			origin = int(r[11])
 		if tick > 0 and u != player:
-			_push_sample(r[0], tick, _targets[r[0]], flags, flags2)
+			_push_sample(r[0], tick, _targets[r[0]], flags, flags2, origin)
 		if u == player and ((not u.knocked and flags2 & StatusFx.KNOCKED_BIT) \
 				or (not u.dashing and flags & DedicatedServer.FLAG_DASHING) \
 				or (not u.in_stasis() and flags & DedicatedServer.FLAG_STASIS)):
 			player.clear_move_intent()
 		var delayed_pose: bool = u is Champion and u != player and tick > 0 and flags & DedicatedServer.FLAG_ALIVE
 		if not delayed_pose:
-			_apply_motion_flags(u, flags, flags2)
+			_apply_motion_flags(u, flags, flags2, origin)
 		if u == player:
 			_reconcile(_targets[r[0]])
 			if player.takes_server_facing():
@@ -1054,12 +1059,13 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			u.visible = u.alive or (u.is_champion and u.is_dying())
 
 
-func _apply_motion_flags(u, flags: int, flags2: int) -> void:
+func _apply_motion_flags(u, flags: int, flags2: int, origin := 0) -> void:
 	u.knocked = (flags2 & StatusFx.KNOCKED_BIT) != 0
 	u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
 	u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
 	if u is Champion:
 		u.dashing = (flags & DedicatedServer.FLAG_DASHING) != 0
+		u.jump_origin = origin
 		u.jump_time = 1.0 if flags2 & (1 << int(StatusFx.FLAGS2["jumping"][0])) else 0.0
 		if u != player:
 			if not flags & DedicatedServer.FLAG_RECALLING:
@@ -1127,14 +1133,14 @@ func _ticks_per_look() -> int:
 ## out of snapshots, so after a gap the old position is repeated just before
 ## the new one: the unit stood still, then moved, instead of drifting slowly
 ## across the whole gap. A jump (blink, recall, respawn) starts over.
-func _push_sample(id: int, tick: int, pos: Vector3, flags := 0, flags2 := 0) -> void:
+func _push_sample(id: int, tick: int, pos: Vector3, flags := 0, flags2 := 0, origin := 0) -> void:
 	var arr: Array = _samples_by_id.get(id, [])
 	if not arr.is_empty():
 		var last: Array = arr[arr.size() - 1]
 		if tick < last[0]:
 			return
 		if tick == last[0]:
-			arr[-1] = [tick, pos, flags, flags2]
+			arr[-1] = [tick, pos, flags, flags2, origin]
 			return
 		if Game.flat_dist(last[1], pos) > SNAP_DISTANCE:
 			arr.clear()
@@ -1142,8 +1148,8 @@ func _push_sample(id: int, tick: int, pos: Vector3, flags := 0, flags2 := 0) -> 
 			var interval := _ticks_per_look()
 			# Short gaps can be continuous sub-quantum movement.
 			if tick - last[0] > 3 * interval:
-				arr.append([tick - interval, last[1], last[2], last[3]])
-	arr.append([tick, pos, flags, flags2])
+				arr.append([tick - interval, last[1], last[2], last[3], last[4]])
+	arr.append([tick, pos, flags, flags2, origin])
 	while arr.size() > 24:
 		arr.pop_front()
 	_samples_by_id[id] = arr
@@ -1161,7 +1167,7 @@ func _sample_at(id: int, t: float, puppet: Champion = null):
 		var a: Array = arr[i]
 		if a[0] <= t:
 			if puppet != null:
-				_apply_motion_flags(puppet, a[2], a[3])
+				_apply_motion_flags(puppet, a[2], a[3], a[4])
 			if i == arr.size() - 1:
 				return a[1]
 			var b: Array = arr[i + 1]

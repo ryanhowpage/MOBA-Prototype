@@ -565,6 +565,9 @@ var flare_damage := 0.0
 var flare_tick := 0.0
 ## Parsec Jump: seconds left in the air, and where it lands.
 var jump_time := 0.0
+# Zero preserves the old Summit pose for recordings without an origin.
+enum JumpOrigin { LEGACY, PEAK_DROP, CARRIED }
+var jump_origin := JumpOrigin.LEGACY
 var _jump_ability: AbilityData
 var jump_dest := Vector3.ZERO
 var _dash_from := Vector3.ZERO
@@ -3234,6 +3237,9 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 ## shell), then land at `dest`.
 func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null) -> void:
 	_jump_ability = ability
+	jump_origin = JumpOrigin.LEGACY
+	if abilities.get("R") != null and abilities.R.warning_lead > 0.0:
+		jump_origin = JumpOrigin.PEAK_DROP if ability != null and ability.warning_lead > 0.0 else JumpOrigin.CARRIED
 	note_dash()
 	jump_dest = Game.push_out_of_rocks(Game.clamp_near(global_position, dest), radius, global_position)
 	jump_time = maxf(seconds, 0.05)
@@ -3247,7 +3253,7 @@ func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null)
 func hidden_in_peak_drop() -> bool:
 	if stow_left > 0.0:
 		return true
-	return jump_time > 0.0 and abilities.get("R") != null and abilities.R.warning_lead > 0.0
+	return jump_time > 0.0 and jump_origin != JumpOrigin.CARRIED and abilities.get("R") != null and abilities.R.warning_lead > 0.0
 
 
 func _tick_long_jump(delta: float) -> void:
@@ -3264,7 +3270,7 @@ func _tick_long_jump(delta: float) -> void:
 	targetable = true
 	LoreBondsC.land_ride(self)
 	# Geyser's Blowhole lands with its own "land" effect (GeyserKit.landed).
-	if geyser == null and (abilities.get("R") == null or abilities.R.warning_lead <= 0.0):
+	if geyser == null and jump_origin != JumpOrigin.PEAK_DROP:
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	ReactorPage.on_self_moved(self, Game.flat_dist(from, global_position))

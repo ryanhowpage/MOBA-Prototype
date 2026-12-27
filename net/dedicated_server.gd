@@ -3185,6 +3185,8 @@ static func _shows_stacks(u: Champion) -> bool:
 
 static func _appearance_byte(u) -> int:
 	if u is Champion:
+		if u.jump_time > 0.0 and u.jump_origin != Champion.JumpOrigin.LEGACY:
+			return u.jump_origin
 		if VelaKit.owns(u):
 			return int(u.vela_sail_ready) | (int(VelaKit.solar_on(u)) << 1)
 		if RocheKit.owns(u):
