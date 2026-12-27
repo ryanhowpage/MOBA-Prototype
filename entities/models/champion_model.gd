@@ -50,6 +50,8 @@ var cast_kind := ""
 ## set just before on_cast, for models whose spells share a kind.
 var cast_key := ""
 var stunned := false
+var _stun_blend := 0.0
+var _stun_clock := 0.0
 
 ## Recall, for a model that acts its own out (`acts_recall`, set in _build();
 ## the higher tier skins do): Champion feeds it with set_recall(), so it plays
@@ -344,7 +346,7 @@ func gait_hip(leg_len := -1.0) -> float:
 
 ## Amount of the standing idle flourish to show.
 func idle_weight() -> float:
-	return 0.0 if stunned else 1.0 - minf(stride_scale, 1.0)
+	return maxf(0.0, 1.0 - _stun_blend - stride_scale)
 
 
 ## Called by the champion every frame with its current state.
@@ -355,16 +357,29 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	if sculpted != null:
 		sculpted.unbend()
 	_motion_undo()
-	# Smooth pose amplitude online, but advance the feet only by measured travel.
-	if dying or is_stunned:
+	# Stop travel and show the stun immediately. Give the idle and walk
+	# poses a tenth of a second to settle so ornaments do not teleport.
+	_stun_blend = move_toward(_stun_blend, 1.0 if is_stunned else 0.0, delta * 10.0)
+	# Defer a phase wrap during either transition. Jungle Idol uses the
+	# phase for a stone's position even while the flourish weight is zero.
+	if _stun_blend > 0.0 and _stun_blend < 1.0 and motion != null:
+		if motion.fidget_t(time) >= motion.fidget_t(_stun_clock):
+			_stun_clock = time
+	else:
+		_stun_clock = time
+	if dying:
 		reset_gait()
+	elif is_stunned:
+		gait_speed = 0.0
+		move_blend = move_toward(move_blend, 0.0, delta * 10.0)
+		stride_scale = move_toward(stride_scale, 0.0, delta * 11.5)
 	else:
 		var rate := 32.0 if speed <= 0.01 else 12.0
 		gait_speed = lerpf(gait_speed, maxf(speed, 0.0), 1.0 - exp(-delta * rate))
 		if speed <= 0.01 and gait_speed < 0.01:
 			gait_speed = 0.0
-		move_blend = clampf(gait_speed / WALK_REF_SPEED, 0.0, 1.0)
-		stride_scale = sqrt(clampf(gait_speed / WALK_REF_SPEED, 0.0, 1.3))
+		move_blend = clampf(gait_speed / WALK_REF_SPEED, 0.0, 1.0) * (1.0 - _stun_blend)
+		stride_scale = sqrt(clampf(gait_speed / WALK_REF_SPEED, 0.0, 1.3)) * (1.0 - _stun_blend)
 		if speed > 0.01:
 			gait_phase = fmod(gait_phase + PI * speed * delta / step_length(), TAU)
 	winding_up = is_winding and not dying
@@ -478,6 +493,8 @@ func on_revive() -> void:
 	winding_up = false
 	windup_blend = 0.0
 	stunned = false
+	_stun_blend = 0.0
+	_stun_clock = time
 	recalling = false
 	recall_w = 0.0
 	death_t = 0.0
@@ -1006,12 +1023,12 @@ func flourish() -> float:
 	if motion == null:
 		return 0.0
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick) * (1.0 - recall_w)
+	return motion.fidget_env(_stun_clock if _stun_blend > 0.0 else time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick) * (1.0 - recall_w)
 
 
 ## 0..1 progress through the current idle flourish (0 with no style).
 func flourish_t() -> float:
-	return 0.0 if motion == null else motion.fidget_t(time)
+	return 0.0 if motion == null else motion.fidget_t(_stun_clock if _stun_blend > 0.0 else time)
 
 
 ## Puts every node _motion() moved last frame back where the model script
@@ -1050,7 +1067,7 @@ func _motion() -> void:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	# Flourishes only while standing calm: no walking, wind-up, attack or cast.
 	var fe := flourish()
-	var ft := s.fidget_t(time)
+	var ft := flourish_t()
 	var sc := minf(stride_scale, 1.0)
 	# Peaks just after each footfall (the feet land at sin(gait_phase) = +-1).
 	var strike := pow(absf(sin(gait_phase - 0.3)), 6.0) * sc
