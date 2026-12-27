@@ -31,7 +31,7 @@ func _ready() -> void:
 	var verified := server._admit_account(8, signer.make_ticket(v.port))
 	check(server._account_peer(server._peers, verified.account) == 7, "verifying a new connection preserves the active account until capacity is confirmed")
 	server._replace_account(verified)
-	check(server._peers.is_empty() and server._held_seats.is_empty() and not server.comp.paused, "tournament account handover creates no disconnect hold or pause")
+	check(server._peers.is_empty() and server._held_seats.has("@a_testaccount") and server.comp.paused, "a tournament account handover holds the seat and pauses the match")
 	server.free()
 	var now := int(Time.get_unix_time_from_system())
 	v.require_dev = true
