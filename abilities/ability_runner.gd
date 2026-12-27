@@ -2155,6 +2155,8 @@ static func swap_places(caster, t, a: AbilityData) -> void:
 	caster.move_target = null
 	if t.has_method("cancel_dash"):
 		t.cancel_dash()
+	if t.has_method("cancel_recall"):
+		t.cancel_recall()
 	t.teleport_to(Vector3(here.x, there.y, here.z))
 	if "_last_pos" in t:
 		t._last_pos = t.global_position
@@ -2351,6 +2353,7 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	dest = Game.push_out_of_rocks(Game.clamp_near(t.global_position, dest), caster.radius, caster.global_position)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
+	caster.cancel_recall()
 	caster.dashing = false
 	ReactorPage.move_self(caster, Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position

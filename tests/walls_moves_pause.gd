@@ -13,6 +13,7 @@ func _ready() -> void:
 	await _walls()
 	_corridor()
 	await _slip()
+	_channels()
 	print("Walls, moves and pauses: %d failures" % failed)
 	get_tree().quit(int(failed > 0))
 
@@ -95,3 +96,19 @@ func _slip() -> void:
 		losses.append(hp - t.hp)
 		_clear()
 	_check(losses[0] > 0 and is_equal_approx(losses[0], losses[1]), "Slip and bonus %s" % [losses])
+
+
+func _channels() -> void:
+	var c := _spawn("ansible", 0, -4)
+	var ally := _spawn("glass", 0, 0)
+	_check(ally.start_channel(2.0, "Planting", func(): pass), "Started planting")
+	AbilityRunner.swap_places(c, ally, c.abilities.E)
+	_check(not ally.is_channeling(), "Swap interrupts planting")
+	_clear()
+	c = _spawn("redshift", 0, -4)
+	var t := _spawn("glass", 1, 0)
+	c.start_recall()
+	_check(c.is_recalling(), "Started recall")
+	AbilityRunner.light_delay_land(c, t, c.abilities.R, 20.0, 0)
+	_check(not c.is_recalling(), "Light Delay interrupts recall")
+	_clear()
