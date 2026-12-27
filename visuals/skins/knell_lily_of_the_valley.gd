@@ -1,9 +1,19 @@
 extends SkinKit
-## Lily Of The Valley (Deep Space).
+## Lily Of The Valley (Deep Space): a robe of folded leaves, a hood like a
+## white bell flower, and one great blossom for a bell.
 
 
 func _init() -> void:
 	glow = "FFF8E0"
+	colors = {
+		"passive": ["FFF3CC", "FFFFFF"],
+		"Q": ["F6F5DE", "FFFFFF"],
+		"W": ["FFF0C4", "FFFFF6"],
+		"E": ["E6EAD2", "FFFFFF"],
+		"R": ["FBF6D8", "FFFFFF"],
+	}
+	moments = ["helix", "bloom", "dissolve"]
+	stuff = ["life", "petal"]
 	# No candle: the blossom on her shoulder holds a light, and the great one
 	# lets a little of its own fall when it rings.
 	body_fx = {"fx": [
