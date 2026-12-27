@@ -686,9 +686,6 @@ func on_damaged(source = null, taken := 0.0) -> void:
 	champ.grant_shield(amount, it.param("duration", 3.0), champ)
 
 
-## "grounding" (Dielectric Scope): dropping below `hp_threshold` of max
-## health gives a shield of `shield` + `shield_per_level` x level that
-## absorbs only `damage_type` damage, for `duration` s, every `cooldown` s.
 ## "shroud_heal" (Faraday Shroud): damage from an enemy Voyager heals
 ## `missing_pct` of your missing health (measured at the hit) over
 ## `duration` s. A new hit restarts the heal with the new amount.
@@ -722,6 +719,9 @@ func _tick_shroud_heal(delta: float) -> void:
 		champ.heal(_shroud_rate * dt, null)
 
 
+## "grounding" (Dielectric Scope): dropping below `hp_threshold` of max
+## health gives a shield of `shield` + `shield_per_level` x level that
+## absorbs only `damage_type` damage, for `duration` s, every `cooldown` s.
 func _check_grounding() -> void:
 	if _grounding_cooldown > 0.0:
 		return

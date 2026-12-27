@@ -169,7 +169,7 @@ func test_belay() -> void:
 	c.hawser.cast(c, c.abilities.E, Vector3.RIGHT)
 	c.knock_to(Vector3.RIGHT * 3, 10)
 	c.apply_leash(a, 2, 2, 1)
-	check(not c.knocked and not c.apply_knockup(1) and not c.is_leashed(), "Belay blocks hostile displacement")
+	check(not c.knocked and not c.apply_knockup(1) and c.leash_time <= 0.0, "Belay blocks hostile displacement")
 	c.apply_stun(1)
 	check(c.is_stunned(), "Belay still allows stun")
 	c.stun_time = 0

@@ -1871,7 +1871,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			p.end_beam_channel()
 			_check(not p.is_beam_channeling(), label + ": ending the channel frees her")
 		"replay":
-			_check(p.is_replaying(), label + ": attacks are replayed for %.1f s" % a.duration)
+			_check(p.replay_ability != null and p.loop_time > 0.0, label + ": attacks are replayed for %.1f s" % a.duration)
 			p.loop_time = 0.0
 		"dual_stance":
 			_check(p.stance_name() == "dual", label + ": both stances at once for %.1f s" % a.duration)
@@ -2248,8 +2248,11 @@ func _test_leveling(d: ChampionData) -> void:
 		var spent := 0
 		for k in b.ability_order:
 			spent += b.ability_rank(k)
-		spent += b.talent_picks.size() + b.stat_points_spent()
-		_check(not b.has_spendable_point() and spent == b.level - b.skill_points, "bot %s (level %d) spends its points: %d spent, %d left" % [b.data.display_name, b.level, spent, b.skill_points])
+		spent += b.talent_picks.size()
+		for id in b.stat_point_picks:
+			spent += int(b.stat_point_picks[id])
+		var open: bool = b._has_rank_or_talent() or range(StatPointRules.get_rules().options.size()).any(b.can_buy_stat_point)
+		_check(not (b.skill_points > 0 and open) and spent == b.level - b.skill_points, "bot %s (level %d) spends its points: %d spent, %d left" % [b.data.display_name, b.level, spent, b.skill_points])
 		if b.abilities.has("R"):
 			_check(b.ability_rank("R") >= 1, "bot %s learned R" % b.data.display_name)
 

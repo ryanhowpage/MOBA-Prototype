@@ -10,15 +10,12 @@ extends Unit
 ## Current stats are always rebuilt by recalculate_stats() from base data,
 ## level growth and items, so levels and items never overwrite each other.
 
-## Emitted whenever this champion's items change (buy, sell, undo, quest upgrade
-## or quest gold earned). The shop panel and inventory display listen to this.
 ## Emitted by Inventory (items/inventory.gd) on buy, sell, undo and quest changes.
 @warning_ignore("unused_signal")
 signal inventory_changed(champ)
 ## Accepted orders, observed by the optional server/sim decision recorder.
 signal decision_order(kind: StringName, value: Variant)
 
-const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
 const MAX_ATTACK_SPEED := 2.5
 const MAX_ARMOR_PEN := 0.9
@@ -200,7 +197,6 @@ var recall_left := -1.0
 var channel_left := -1.0
 ## Pair synergy stat bonuses currently on (bond name -> stats), see core/synergies.gd.
 var synergy_stats := {}
-## Team buff stat bonus while one runs (e.g. Overcharge), see core/team_systems.gd.
 ## Short stat bonuses by name -> {"stats": {}, "until": match time} (relics).
 var timed_stats := {}
 
@@ -294,14 +290,14 @@ var lens_node = null
 var beam_node = null
 var beam_aim := Vector3.ZERO
 var beam_channel_left := 0.0
-## Lagrange's Transfer Orbit wind-up (OrbitKit): seconds left (rooted, no
-## attacks or casts), what it lands beside, the ability and its landing ring.
 var red_light_time := 0.0
 var red_light_absorbed := 0.0
 var alert_time := 0.0
 var klaxon_charge: AbilityData
 ## Klaxon: Red Alert's warning ring, freed if the windup is cancelled.
 var alert_ring: Node3D
+## Lagrange's Transfer Orbit wind-up (OrbitKit): seconds left (rooted, no
+## attacks or casts), what it lands beside, the ability and its landing ring.
 var orbit_windup := 0.0
 var orbit_target = null
 var orbit_ability: AbilityData = null
@@ -429,8 +425,6 @@ var _model_last_pos := Vector3.ZERO
 var model_interpolation_delta := 0.0
 ## This champion's pet (entities/pet.gd), if its data has one.
 var pet = null
-## The last thing this champion's attack was released at, and when (a pet
-## joins in).
 ## The model reads strafe_gun for this attack; strafe_next_gun tracks alternation.
 var strafe_gun := ""
 var strafe_next_gun := "R"
@@ -464,14 +458,14 @@ var payload_paint_left := 0
 var payload_paint_cast := 0
 var payload_paint_hits := {}
 var payload_strike_hit: AbilityData = null
-## Drogue (DrogueKit): last combat with an enemy Voyager or tower (High
-## Orbit), Radar Blackout's empowered attack, and Drop's target.
 var spin := 0.0
 ## Spectator puppets do not receive private talent picks.
 var spectator_spin_cap := 0.0
 var spin_combat_at := -100.0
 var torque_stunned_until := -100.0
 var clutch_time := 0.0
+## Drogue (DrogueKit): last combat with an enemy Voyager or tower (High
+## Orbit), Radar Blackout's empowered attack, and Drop's target.
 var drogue_combat_at := -100.0
 var drogue_orbit_shown := false
 var drogue_blackout := false
@@ -493,6 +487,8 @@ var stow_mark_target = null
 var stow_mark_until := 0.0
 var stow_bursts_left := 0
 var stow_mark_ability: AbilityData = null
+## The last thing this champion's attack was released at, and when (a pet
+## joins in).
 var last_attack_target = null
 var last_attack_at := -100.0
 ## The last enemy champion that damaged this champion, and when (a pet
@@ -1590,14 +1586,14 @@ func _simulate(delta: float) -> void:
 		cancel_attack()
 
 
-## Unit collision with minions: steps out of minions it overlaps, taking
-## Minion.VOYAGER_SHARE of the overlap (the minions yield the rest), so it
-## can push through a wave, slowed, but never stands inside one. While held
-## in place (Minion.voyager_anchored) the minions step around it instead.
 func can_bump_enemy_wave(enemy_team: int) -> bool:
 	return Game.can_see(enemy_team, self)
 
 
+## Unit collision with minions: steps out of minions it overlaps, taking
+## Minion.VOYAGER_SHARE of the overlap (the minions yield the rest), so it
+## can push through a wave, slowed, but never stands inside one. While held
+## in place (Minion.voyager_anchored) the minions step around it instead.
 func _collide_with_units(delta: float) -> void:
 	if Minion.collides_with_minions(self) and not Minion.voyager_anchored(self):
 		Minion.apply_crowd_push(self, Minion.crowd_push(self), delta)
@@ -1877,8 +1873,6 @@ const WARD_RADIUS := 0.3
 const WARD_WALL_REACH := 2.0
 
 
-## Places a ward at `p` (pulled in to the item's place_range) using one charge
-## of the ward-slot item. Placing more than its max_active removes the oldest.
 func ward_landing(p: Vector3, it: ItemData) -> Vector3:
 	var aim: Vector3 = Game.clamp_near(global_position, Vector3(p.x, 0.0, p.z))
 	var reach: float = it.param("place_range", 6.0)
@@ -1920,6 +1914,8 @@ func _ward_far_side(here: Vector3, dest: Vector3, max_reach: float):
 	return null
 
 
+## Places a ward at `p` (pulled in to the item's place_range) using one charge
+## of the ward-slot item. Placing more than its max_active removes the oldest.
 func order_place_ward(p: Vector3) -> bool:
 	if alert_time > 0.0 or hard_over_winding():
 		return false
@@ -1984,7 +1980,7 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 
 
 ## Seconds a recall takes in this match: ModeRules.recall_time (8 s, The
-## Spire 6 s). RECALL_TIME is the default.
+## Spire 6 s).
 static func recall_time() -> float:
 	return Game.mode_rules().recall_time
 
@@ -2035,10 +2031,6 @@ func cancel_recall() -> void:
 	_channel_done = Callable()
 
 
-## Starts a channel of `seconds`; `on_done` runs if nothing interrupts it
-## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
-## A teleport passes `teleport` ("base" or "transit") and where it lands
-## (`dest`), so its animation can play there too.
 func can_start_interaction() -> bool:
 	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
 		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced() \
@@ -2046,6 +2038,10 @@ func can_start_interaction() -> bool:
 		and jump_time <= 0.0 and stow_left <= 0.0 and not hard_over_winding() and (zerus == null or not zerus.winding_up())
 
 
+## Starts a channel of `seconds`; `on_done` runs if nothing interrupts it
+## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
+## A teleport passes `teleport` ("base" or "transit") and where it lands
+## (`dest`), so its animation can play there too.
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
 	if alert_time > 0.0 or hard_over_winding():
 		return false
@@ -2655,13 +2651,6 @@ func order_level_ability(key: String) -> bool:
 	return true
 
 
-## True if any skill point can be spent right now.
-func has_spendable_point() -> bool:
-	if skill_points <= 0:
-		return false
-	return _has_rank_or_talent() or can_buy_stat_point()
-
-
 func _has_rank_or_talent() -> bool:
 	for k in ability_order:
 		if can_level_ability(k):
@@ -2676,16 +2665,8 @@ func has_leftover_point() -> bool:
 
 
 ## True if a leftover point can buy option `index` right now.
-func can_buy_stat_point(index: int = -1) -> bool:
-	if not has_leftover_point():
-		return false
-	var rules := StatPointRules.get_rules()
-	if index < 0:
-		for i in rules.options.size():
-			if _stat_option_open(rules, i):
-				return true
-		return false
-	return _stat_option_open(rules, index)
+func can_buy_stat_point(index: int) -> bool:
+	return has_leftover_point() and _stat_option_open(StatPointRules.get_rules(), index)
 
 
 func _stat_option_open(rules: StatPointRules, index: int) -> bool:
@@ -2723,14 +2704,6 @@ func order_forge_pick(index: int) -> bool:
 	if inventory != null:
 		inventory.notify_changed()
 	return true
-
-
-## Total stat points spent.
-func stat_points_spent() -> int:
-	var n := 0
-	for id in stat_point_picks:
-		n += int(stat_point_picks[id])
-	return n
 
 
 func talent_tiers() -> Array:
@@ -4415,7 +4388,6 @@ func cancel_dash() -> void:
 	dash_step = Callable()
 
 
-## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).
 ## An item shield that blocks one damage type (Inventory.absorb_typed).
 func _absorb_kind_shield(dmg: float, kind: int) -> float:
 	return inventory.absorb_typed(dmg, kind) if inventory != null else dmg
@@ -4431,6 +4403,7 @@ func _incoming_kind_mult(kind: int) -> float:
 	return inventory.incoming_mult(kind) if inventory != null else 1.0
 
 
+## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).
 func outgoing_damage_mult(target) -> float:
 	if data == null:
 		return 1.0
@@ -5104,11 +5077,6 @@ func _on_lethal(killer) -> bool:
 func start_replay(a: AbilityData) -> void:
 	loop_time = a.duration
 	replay_ability = a
-
-
-## True while Causality Loop replays attacks.
-func is_replaying() -> bool:
-	return replay_ability != null and loop_time > 0.0
 
 
 ## Lensing: `l` is the lens the next beam bends at (an older one fades).

@@ -517,7 +517,7 @@ func _bodies() -> void:
 	# enemy who went into the fog while it plays.
 	for f in VoyagerMoments.CHANNELS:
 		var stream: AudioStream = load("res://audio/sfx/moments/chan_%s.wav" % f)
-		_check(stream.get_length() / 1.07 >= Champion.RECALL_TIME - 0.05, "recall channel %s lasts the whole recall (%.1f s)" % [f, stream.get_length()])
+		_check(stream.get_length() / 1.07 >= ModeRules.new().recall_time - 0.05, "recall channel %s lasts the whole recall (%.1f s)" % [f, stream.get_length()])
 	if foe != null:
 		var chan := Audio.play_recall(foe, "chan", foe.global_position, "recall_start")
 		_check(chan != null, "an enemy's recall in sight is heard")

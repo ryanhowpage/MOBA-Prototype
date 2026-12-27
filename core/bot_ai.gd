@@ -3845,7 +3845,7 @@ func _try_spells(hp_ratio: float) -> bool:
 		var mine = champ.attack_target
 		if SpellRunner.can_claw(champ, mine, sp.cast_range):
 			t = mine
-		if t != null and t.hp <= champ.damage_after_armor(sp.amount_at(champ.level), t) and (t.is_monster or t.max_hp >= 400.0):
+		if t != null and t.hp <= champ.damage_after_resist(sp.amount_at(champ.level), t, Unit.DMG_KINETIC) and (t.is_monster or t.max_hp >= 400.0):
 			return champ.use_spell(i, t.global_position)
 	return false
 
