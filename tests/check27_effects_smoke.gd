@@ -1,0 +1,203 @@
+extends Node3D
+## Run headless with res://tests/check27_effects_smoke.tscn.
+var failures := 0
+
+
+class Rider extends Node3D:
+	var radius := 0.55
+	var team := 0
+	var hp := 80.0
+	var max_hp := 100.0
+	var alive := true
+	var dashing := false
+	var shield := 0.0
+
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+
+func _ready() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	Game.world = self
+	var u := Rider.new()
+	add_child(u)
+	await turret(u)
+	fog(u)
+	dashes(u)
+	aims(u)
+	shields(u)
+	palettes()
+	recipes(u)
+	Game.world = null
+	print("Effects failures: ", failures)
+	get_tree().quit(int(failures != 0))
+
+
+func fog(u: Rider) -> void:
+	var enemy := Rider.new()
+	add_child(enemy)
+	enemy.position.x = 4.0
+	enemy.hide()
+	var anim := MonsterAnim.new()
+	anim._rig = Node3D.new()
+	anim._last_hp = 60.0
+	var before := get_child_count()
+	anim._glint(enemy)
+	anim._beats(enemy, 0.1)
+	check(get_child_count() == before, "D117 hidden windup and healing leave no world pieces")
+	anim._rig.free()
+	anim.free()
+	var trail := AbilityFx.speed_trail(enemy)
+	trail._process(0.1)
+	check(not trail.visible and not trail.parts[0].emitting, "D118 no speed particles in fog")
+	before = get_child_count()
+	AbilityFx.buff({"unit": u, "src": enemy, "e": "buffed", "st": "oort:R"})
+	AbilityFx.impact({"unit": u, "src": enemy, "e": "spell_hit"})
+	var beams := 0
+	for i in range(before, get_child_count()):
+		if is_equal_approx(get_child(i).position.x, 2.0):
+			beams += 1
+	check(beams == 0, "D123 no beam midpoint between visible and hidden units")
+	enemy.show()
+	trail._process(0.1)
+	check(trail.visible and trail.parts[0].emitting, "D118 speed particles resume in sight")
+
+
+func dashes(u: Rider) -> void:
+	var wake := WakeFx.behind(u, 1.0, func(_r, _v, _n): pass)
+	PathFx.dash(u, 1.0, func(_r, _v, _n): pass)
+	var path = get_child(-1)
+	var comet := BlazeFx.comet(u, ["FF0000", "FF8800", "FFFFFF"], 0.2)
+	for fx in [wake, path, comet]:
+		fx._process(0.2)
+	check(not wake.is_queued_for_deletion() and not path.is_queued_for_deletion(), "D95 trails await a late dash")
+	check(not comet.is_queued_for_deletion(), "D120 fire survives a delayed start")
+	u.dashing = true
+	wake._process(0.01)
+	u.dashing = false
+	wake._process(0.01)
+	check(wake.is_queued_for_deletion(), "D95 stop promptly after a seen dash")
+
+
+func aims(u: Rider) -> void:
+	for id in ["payload", "vela", "torque", "cinder", "oort", "geyser", "gyre", "parsec", "summit",
+			"truss", "mirage", "photon", "quasar", "drogue", "zerus", "lagrange", "lodestar"]:
+		var data: ChampionData = load("res://data/" + id + ".tres")
+		for a: AbilityData in data.abilities:
+			var instant := a.kind in ["overwatch", "unfurl", "clutch", "flashover", "belt_grow"]
+			var line := a.kind in ["beam", "channel_beam", "crackline", "laser"]
+			var area := a.kind in ["cryovolcano", "storm", "long_jump", "delayed_shot", "drop",
+				"dust_bank", "veil_ring", "lock_point", "beacon", "keystone", "paint", "dome"]
+			if not (instant or line or area):
+				continue
+			var pv := AbilityRangePreview.new()
+			pv.setup(u, a)
+			add_child(pv)
+			if instant:
+				var count := 1 if a.kind == "belt_grow" else 0
+				check(not CastAim.aims(a, a.cast_range) and pv.get_child_count() == count, "D119 " + a.kind)
+			elif line:
+				check(pv._shape.get_child_count() == 1 and is_equal_approx(pv._shape.get_child(0).mesh.size.x, a.width), "D121 strip " + a.kind)
+			else:
+				check(pv._area_disc != null and is_equal_approx(pv._area_disc.material_override.get_shader_parameter("size").x, a.radius), "D121 disc " + a.kind)
+			pv.free()
+
+
+func shields(u: Rider) -> void:
+	for key in ["kessler:E", "lagrange:W", "roche:W", "passive:summit"]:
+		u.shield = 20.0
+		var first := u.get_child_count()
+		var rec := FxCatalog.recipe(key)
+		if key == "passive:summit":
+			AbilityFx.summit_second_wind(u, rec)
+		else:
+			FxKit.for_rec(rec).help(self, rec, 1.0, u, null)
+		u.shield = 0.0
+		var removed := false
+		for i in range(first, u.get_child_count()):
+			var part = u.get_child(i)
+			if part is OrbitFx.Worn:
+				part._process(0.1)
+				removed = part.is_queued_for_deletion()
+		check(removed, ("D122 " if key == "passive:summit" else "D129 ") + key)
+	var waiting := OrbitFx.wear(u, "WaitForNetwork", 2.0, true)
+	waiting._process(0.2)
+	check(not waiting.is_queued_for_deletion(), "D129 wait for the first shield snapshot")
+
+
+func palettes() -> void:
+	var skin := SkinKit.of("bloom_mushroom_witch")
+	var pink := Color("B5307A")
+	for active in [null, skin]:
+		SkinKit.painting = active
+		var petal := GrowFx.up(self, BoxMesh.new(), pink, Color.WHITE, [[Transform3D.IDENTITY, 0.0, 1.0]], 0.6)
+		check(petal.mat.get_shader_parameter("low") == SkinKit.toned(pink), "D125 petal with and without skin")
+		var stroke := StrokeFx.sweep(self, [pink, pink, Color.WHITE], 1.0, 0.2, [[Transform3D.IDENTITY, 0.0]], 0.5)
+		check(stroke.mat.get_shader_parameter("mid") == SkinKit.toned(pink), "D96 stroke with and without skin")
+	var beat := PilotFx.Beat.new()
+	var drawn := []
+	beat.play = func(_root, _n): drawn.append(SkinKit.painting)
+	add_child(beat)
+	SkinKit.painting = null
+	beat._process(0.1)
+	check(drawn == [skin] and SkinKit.painting == null, "D97 D126 delayed color and caller restored")
+	var atlas := SkinKit.of("meridian_star_atlas")
+	SkinKit.painting = atlas
+	var root := Node3D.new()
+	add_child(root)
+	load("res://visuals/fx_kits/skins/meridian_star_atlas.gd").new()._hill(root, 1.0, 1.0, 0.65)
+	check(root.get_child(-1).mat.get_shader_parameter("deep") == Color("24348C") and SkinKit.painting == atlas, "D130 night blue in a nested skin draw")
+	SkinKit.painting = null
+
+
+func recipes(u: Rider) -> void:
+	# A headless renderer cannot sample the kill overlay. Check its boundary guard.
+	var holes: Shader = load("res://visuals/skins/kills/six_holes.gdshader")
+	check("if (t <= start)" in holes.code, "D140 zero-size holes are skipped at exact start times")
+	var mail := SkinKit.of("beepis_night_express_mail")
+	for slot in ["Q", "R"]:
+		check(mail.colors[slot].size() == 5 and mail.colors[slot][4] == "letter", "D124 mail " + slot)
+	var rec := FxCatalog.recipe("passive:bloom")
+	rec.skin = "bloom_venus_trap"
+	AbilityFx._passive_variant({}, u, "heal_near_target", rec, 1.0, self)
+	var bloom = get_child(-1)
+	check(bloom.get_child(0) is PropFx.Props, "D127 Pollinate starts with the Venus Trap bite")
+	var kit = load("res://visuals/fx_kits/skins/flashpoint_core_breach.gd").new()
+	for count in [6, 8, 10, 12, 14, 16, 18, 20]:
+		kit._rods(self, count, 1.0, 1.0, 0.2, 2.0)
+		var ring = get_child(-1)
+		var spots := {}
+		for i in count:
+			var pose: Transform3D = ring.move.call(i, 0.4)
+			spots[pose.origin.snapped(Vector3.ONE * 0.001)] = true
+		check(spots.size() == count, "D128 distinct rod positions for " + str(count))
+
+
+class BoltErrors extends Logger:
+	var freed := 0
+
+	func _log_error(_fn: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, _kind: int, _trace: Array[ScriptBacktrace]) -> void:
+		if "Lambda capture" in code + rationale:
+			freed += 1
+
+
+func turret(u: Rider) -> void:
+	var target := Rider.new()
+	target.position.x = 3.0
+	add_child(target)
+	var errors := BoltErrors.new()
+	OS.add_logger(errors)
+	var old := AbilityFx.force
+	AbilityFx.force = true
+	TrussFx.bolt(u, target, target.position)
+	target.free()
+	await get_tree().create_timer(0.4).timeout
+	AbilityFx.force = old
+	OS.remove_logger(errors)
+	check(errors.freed == 0, "D98 a killing bolt never captures a freed target")
