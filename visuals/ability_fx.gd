@@ -982,7 +982,7 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			var cpos: Vector3 = t.global_position if _ok(t) else u.global_position
 			var g: Node3D = spawn_root(Vector3(cpos.x, 0.0, cpos.z), 1.4) if Game.viewer_sees_landing(u.team, cpos) else null
 			if g != null:
-				FxKit.of("bloom").pollinate(g, r)
+				FxKit.for_rec(rec).pollinate(g, r)
 			return true
 		"lethal_decoy":
 			# Shimmer: a pillar of haze where the saved ally stood, so nobody
