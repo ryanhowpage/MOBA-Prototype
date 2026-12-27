@@ -27,6 +27,7 @@ static func build() -> Node3D:
 	rig.pose_part("tail_fin", NpcModels._pivot(tail, "", Vector3(0, 0, -0.3)))
 	var anim := PrismKoiModel.new()
 	anim.model_id = "prism_koi"
+	anim._always = true
 	rig.add_child(anim)
 	return rig
 

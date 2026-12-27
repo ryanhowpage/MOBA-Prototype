@@ -66,6 +66,8 @@ static func tip(u: Variant) -> Variant:
 	var m := u.model as ChampionModel
 	if m == null or not m.is_inside_tree():
 		return null
+	if u is Champion:
+		u.catch_up_model()
 	var row: Array = ROWS[id]
 	match row[0]:
 		"hand":

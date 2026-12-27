@@ -23,8 +23,12 @@ func frenzy(stacks: int) -> void:
 	_flare = 1.0
 
 
+func _process(delta: float) -> void:
+	_flare = maxf(0.0, _flare - delta * 1.5)
+	super(delta)
+
+
 func _pose(c: float, k: float, w: float) -> void:
-	_flare = maxf(0.0, _flare - get_process_delta_time() * 1.5)
 	# The larger captain covers more ground with each stride.
 	var phase := _gait * (1.96 if _parts.has("flag") else 2.45)
 	var stride := sin(phase) * w

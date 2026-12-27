@@ -425,6 +425,16 @@ var model: ChampionModel = null
 var _model_last_pos := Vector3.ZERO
 ## Remote interpolation can use a different clock from the local simulation.
 var model_interpolation_delta := 0.0
+## How long nobody has seen this Voyager or a move of its model, the time its
+## pose is behind since, and how far it went in that time.
+var _model_unseen := 0.0
+var _model_behind := 0.0
+var _model_went := 0.0
+## An unseen Voyager's model goes on as usual this long, for effects its last
+## moves left behind (a death asks where the body lies), and after that is
+## posed only every MODEL_REST_STEP seconds.
+const MODEL_RESTS_AFTER := 2.0
+const MODEL_REST_STEP := 0.2
 ## This champion's pet (entities/pet.gd), if its data has one.
 var pet = null
 ## The model reads strafe_gun for this attack; strafe_next_gun tracks alternation.
@@ -1155,6 +1165,7 @@ func _start_death_anim() -> void:
 	_drop_xray()
 	if StowawayKit.owns(self):
 		model.visible = true
+	catch_up_model()
 	model.on_death()
 	for c in get_children():
 		if c != model and c is Node3D and c.visible:
@@ -1236,6 +1247,7 @@ func _update_model(delta: float) -> void:
 		# A snapshot has no ability key. Only supply a fallback when idle,
 		# so it cannot restart a real cast that arrived before the dash.
 		if dashing and not _model_was_dashing and model.cast_pulse <= 0.0:
+			catch_up_model()
 			model.cast_key = ""
 			model.on_cast("dash")
 	_model_was_dashing = dashing
@@ -1243,7 +1255,33 @@ func _update_model(delta: float) -> void:
 		_xray_checked = false
 	if model.acts_recall:
 		model.set_recall(is_recalling(), recall_left, recall_duration())
+	if visible or winding or dashing or charging_key != "" or jump_time > 0.0 or is_recalling() or model.dying \
+			or model.attack_kick > 0.0 or model.cast_pulse > 0.0 or model.windup_blend > 0.0 or model.recall_w > 0.0:
+		_model_unseen = 0.0
+		catch_up_model()
+	else:
+		_model_unseen += delta
+		if _model_unseen > MODEL_RESTS_AFTER:
+			_model_behind += delta
+			_model_went += moving * delta
+			if _model_behind >= MODEL_REST_STEP:
+				catch_up_model()
+			return
 	model.update_state(delta, moving, 0.0, winding, is_stunned())
+
+
+## Brings the model of a Voyager nobody could see up to now. Call it before
+## reading its pose or starting a move. A move that has started already must
+## not lose this time, so then the idle pose loses it.
+func catch_up_model() -> void:
+	if _model_behind <= 0.0:
+		return
+	var late := _model_behind
+	var speed := _model_went / late
+	_model_behind = 0.0
+	_model_went = 0.0
+	if not model.dying and model.attack_kick <= 0.0 and model.cast_pulse <= 0.0:
+		model.update_state(late, speed, 0.0, false, is_stunned())
 
 
 ## Crowd control shown next to the name, so you can read why someone stopped.

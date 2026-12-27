@@ -40,6 +40,7 @@ var _dying := -1.0          ## Seconds into the death collapse, or -1.
 var _t := randf() * 10.0
 var _last_pos = null        ## Vector3 of the unit last frame, or null.
 var _base_scale := Vector3.ONE
+var _unposed := false       ## Not posed last frame: nobody could see it.
 
 
 func _ready() -> void:
@@ -63,6 +64,7 @@ static func of(u) -> CreepAnim:
 func strike() -> void:
 	if _dying >= 0.0 or _rig == null:
 		return
+	_catch_up()
 	_strike = 1.0
 	_wind = 0.0
 	# Flashes go in the match world, so they stay where they fired.
@@ -88,6 +90,7 @@ func strike() -> void:
 func die_in(world: Node) -> void:
 	if _dying >= 0.0 or _rig == null or world == null:
 		return
+	_catch_up()
 	var xf: Transform3D = _rig.global_transform
 	if _rig.get_parent() != null:
 		_rig.get_parent().remove_child(_rig)
@@ -117,6 +120,10 @@ func _process(delta: float) -> void:
 	var u = _rig.get_parent()
 	if not (u is Unit):
 		return
+	# The caster's pose sets how fast its ring turns, so it always runs.
+	var seen: bool = kind == "caster" or _rig.is_visible_in_tree()
+	if seen:
+		_catch_up()
 	# Walk: how fast it actually moved (puppets glide between snapshots too).
 	var pos: Vector3 = u.global_position
 	var speed := 0.0
@@ -132,7 +139,18 @@ func _process(delta: float) -> void:
 	else:
 		_wind = move_toward(_wind, 0.0, delta / 0.12)
 	_strike = maxf(0.0, _strike - delta / STRIKE_TIME)
-	_pose(_strike_curve())
+	_unposed = not seen
+	if seen:
+		_pose(_strike_curve())
+
+
+## Poses the model as it stood last frame if nobody saw it then, for whatever
+## goes on from there.
+func _catch_up() -> void:
+	if _unposed:
+		_unposed = false
+		_pose(_strike_curve())
+		_rig.place()
 
 
 ## 0 to 1 and back over a strike: a fast hit (first 30%), a slower recovery.

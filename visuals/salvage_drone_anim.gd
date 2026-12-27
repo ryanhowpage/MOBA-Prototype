@@ -32,6 +32,7 @@ func _ready() -> void:
 func _init() -> void:
 	super()
 	model_id = "salvage_drone"
+	_always = true
 
 
 func _pose(c: float, k: float, w: float) -> void:

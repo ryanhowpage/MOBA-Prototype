@@ -18,6 +18,7 @@ var _eye: Node3D
 func _init() -> void:
 	super()
 	model_id = "salvage_hauler"
+	_always = true
 
 
 func _pose(c: float, k: float, w: float) -> void:

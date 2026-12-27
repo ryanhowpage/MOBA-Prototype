@@ -21,6 +21,7 @@ var _prev = null           ## Unit position last pose, or null.
 func _init() -> void:
 	super()
 	model_id = "scrap_scout"
+	_always = true
 
 
 func _on_strike() -> void:

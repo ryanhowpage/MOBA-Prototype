@@ -33,6 +33,7 @@ var enraged := false
 func _init() -> void:
 	super()
 	model_id = "relay_beast"
+	_always = true
 
 
 ## A move winds up for `dur` seconds ("slam", "gust", "dive_sink", "dive"),

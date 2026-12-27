@@ -728,6 +728,8 @@ static func _puppet_cast_pose(ev: Dictionary) -> void:
 	if m == null or not is_instance_valid(m) or not m.has_method("on_cast"):
 		return
 	var st: String = ev.get("st", "")
+	if u is Champion:
+		u.catch_up_model()
 	m.cast_key = puppet_cast_key(st)
 	m.on_cast(ev.get("ak", ""))
 

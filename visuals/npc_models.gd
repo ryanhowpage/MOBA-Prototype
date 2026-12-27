@@ -942,14 +942,21 @@ class Rig extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
+		# A spin adds up, so it goes on out of sight.
+		for a in _anims:
+			if a[1] == "spin":
+				a[0].rotation.y += a[3] * spin_boost * delta
+		if is_visible_in_tree():
+			place()
+
+	## Puts everything but the spins where `_t` and bob_offset say.
+	func place() -> void:
 		for a in _anims:
 			var n: Node3D = a[0]
 			var s := sin(_t * a[3] + a[4])
 			match a[1]:
 				"bob":
 					n.position = a[5] + Vector3(0, s * a[2], 0) + bob_offset
-				"spin":
-					n.rotation.y += a[3] * spin_boost * delta
 				"sway":
 					n.rotation.y = a[6].y + s * a[2]
 				"sway_x":

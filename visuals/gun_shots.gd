@@ -247,6 +247,8 @@ static func muzzle(u: Variant, which := -1) -> Variant:
 	var guns := _guns_of(u)
 	if guns.is_empty() or not _in_sight(u):
 		return null
+	if u is Champion:
+		u.catch_up_model()
 	var at := which
 	if which < 0:
 		at = guns.size() - 1
