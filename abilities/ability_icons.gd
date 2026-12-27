@@ -45,7 +45,7 @@ static func champion_id(d: ChampionData, entry) -> String:
 	var slot := "passive" if entry is PassiveData else String(entry.key).to_lower()
 	if entry is AbilityData and entry.brood_slot > 0:
 		slot += str(entry.brood_slot)
-	if entry is AbilityData and entry.kind in ["wick", "seep", "crystallize", "chomp", "thrash", "deep_dive", "last_bite"]:
+	if entry is AbilityData and (entry.form_label != "" or entry.kind in ["wick", "seep", "crystallize", "chomp", "thrash", "deep_dive", "last_bite"]):
 		slot = "c" + slot
 	return "%s_%s" % [champ_id, slot]
 

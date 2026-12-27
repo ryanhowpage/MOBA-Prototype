@@ -2229,6 +2229,8 @@ for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", 
                    ("cq", "Q", "energy"), ("cw", "W", "energy"), ("ce", "E", "energy"), ("cr", "R", "energy"),
                    ("q_recast", "Q", "energy")):
     EXTRA_INFO[f"sharkbite_{_k}"] = (_s, JV if _k.startswith("c") else SB, _d)
+# Hoo-Ahn's No Retreat deals no damage of its own, unlike Groundbreaker in the same slot.
+EXTRA_INFO["hoo_ahn_cr"] = ("R", neon(0.78, 0.53, 0.13), "")
 
 # ---------------------------------------------------------------- Batch of five (12/15)
 # Sapper (burnt orange), Gemini (gold Near / blue Far), Airlock (frost white, red
