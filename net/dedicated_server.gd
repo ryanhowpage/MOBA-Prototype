@@ -326,7 +326,10 @@ signal disconnected
 ##      lists damage by type.
 ## 149: relay cells are stored by the team: "cells" counts in the private and
 ##      watch state, a "cell_stored" effect, and no cells in the props.
-const PROTOCOL_VERSION := 149
+## 150: Patch 0.18 on LIVE (main only).
+## 151: spawn rows of afterimages and decoys carry the copied name, level and
+##      mana, and a dead Voyager's roster row ends with its respawn seconds.
+const PROTOCOL_VERSION := 151
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
