@@ -457,7 +457,6 @@ func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> 
 	_text(at + Vector2(0, 34), sub, 13, col, w, al, true)
 	_text(at + Vector2(0, 74), team_name(team), 40, TXT, w, al, true)
 	var rows: Array = state.teams[team]
-	var picks_done := 0
 	for i in n:
 		var r := Rect2(at.x, at.y + 90 + i * (row_h + 12), w, row_h)
 		var seat: Dictionary = rows[i] if i < rows.size() else {}
@@ -468,7 +467,6 @@ func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> 
 		var tw := w - p - 36
 		var player := str(seat.get("name", ""))
 		if c != null:
-			picks_done += 1
 			draw_rect(r, PANEL)
 			_frame(r, LINE)
 			draw_texture_rect(AbilityIcons.broadcast_portrait(c), pr, false)

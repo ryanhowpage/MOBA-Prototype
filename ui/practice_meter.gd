@@ -29,7 +29,6 @@ var _split: _Bars
 var _legend: Label
 var _rows: VBoxContainer
 var _spark: _Spark
-var _view_buttons := {}
 var _compact_button: Button
 var _empty: Label
 var _refresh := 0.0
@@ -79,7 +78,6 @@ func _ready() -> void:
 		b.button_pressed = v[0] == view
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs.add_child(b)
-		_view_buttons[v[0]] = b
 
 	var tiles := GridContainer.new()
 	tiles.columns = 4

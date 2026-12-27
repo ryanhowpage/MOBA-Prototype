@@ -1175,16 +1175,6 @@ static func damage_profile(d: ChampionData) -> String:
 	return "Mixed"
 
 
-## The page's subtitle and tag texts in one string, for tests.
-func identity_text() -> String:
-	var parts := [_title.text]
-	for t in _tags.get_children():
-		var l := t.get_child(0)
-		if l is Label:
-			parts.append(l.text)
-	return "  ".join(parts)
-
-
 ## The Voyager on show.
 func champion() -> ChampionData:
 	return _champions[_selected] if _selected < _champions.size() else null
@@ -1554,28 +1544,10 @@ func _talents_for(key: String) -> Array:
 	return out
 
 
-## "Name: what it does" for each talent that changes `key` (also read by
-## tests and the hover card's wording checks).
-func _talent_lines_for(key: String) -> PackedStringArray:
-	var out := PackedStringArray()
-	for pair in _talents_for(key):
-		out.append("Talent (level %d) %s: %s" % [pair[0], pair[1].display_name, pair[1].text()])
-	return out
-
-
-## The names of the talents listed under the ability on show.
-func shown_talent_names() -> PackedStringArray:
-	var out := PackedStringArray()
-	for card in _ability_talents.get_children():
-		out.append(String(card.get_meta("talent", "")))
-	return out
-
-
 ## A talent card: name, level (when `with_level`), what it does and, on the
 ## Talents tab, which ability it changes.
 func _talent_card(level: int, opt, tint: Color, with_level: bool) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.set_meta("talent", opt.display_name)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := DarkRelay.inset_style()
 	sb.set_content_margin_all(DarkRelay.SP_3)
@@ -1627,7 +1599,6 @@ func _fill_bonds(d: ChampionData) -> void:
 	for bond in rows:
 		var partner: ChampionData = bond.champion_b if SynergyData._same(d, bond.champion_a) else bond.champion_a
 		var row := HBoxContainer.new()
-		row.set_meta("bond", "%s (with %s)" % [bond.display_name, partner.display_name])
 		row.add_theme_constant_override("separation", DarkRelay.SP_3)
 		var pic := AbilityIcons.rect(AbilityIcons.portrait(partner), 56)
 		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -1643,15 +1614,6 @@ func _fill_bonds(d: ChampionData) -> void:
 		what.text = bond.description
 		v.add_child(what)
 		_bonds.add_child(row)
-
-
-## "Name (with Partner)" for every bond listed, for tests.
-func bonds_text() -> String:
-	var out := PackedStringArray()
-	for r in _bonds.get_children():
-		if r.has_meta("bond"):
-			out.append(r.get_meta("bond"))
-	return "\n".join(out)
 
 
 ## Rank lists in ability text ("50 / 70 / 90 / 110 (+50% KIN) kinetic

@@ -147,7 +147,7 @@ func _rows() -> void:
 				button.pressed.emit()
 				break
 		await get_tree().process_frame
-		var rows: Array = tool.store.get_list(tool.open_list_name()).rows
+		var rows: Array = tool.store.get_list(tool._tier_list).rows
 		_check(rows.size() == 4 and rows[1].label == "B" and rows[0].label == ("S" if idx == 1 else "Mid"),
 				"Row edits stay with their original row")
 	tool.queue_free()
