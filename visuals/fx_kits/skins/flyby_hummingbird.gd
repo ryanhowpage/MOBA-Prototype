@@ -20,7 +20,7 @@ func _init() -> void:
 
 
 static func plume() -> ArrayMesh:
-	return Night.feather("7A5AB8", "FFD98A", "", 0.7)
+	return Night.feather("C4A4EC", "FFE2A0", "", 0.95)
 
 
 func _specks(root: Node3D, count: int, at: Vector3, r: float, up: float, life := 0.9) -> void:
