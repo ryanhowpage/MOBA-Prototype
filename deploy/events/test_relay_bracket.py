@@ -1,7 +1,9 @@
 """Integration tests for Part C. Run with python3 -m unittest discover -s deploy/events."""
 import copy
 import importlib.util
+import errno
 import json
+import socket
 import os
 import subprocess
 import sys
@@ -9,6 +11,9 @@ import tempfile
 import threading
 import types
 import unittest
+import time
+from http.client import HTTPConnection
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -111,7 +116,8 @@ class Lobby(BaseHTTPRequestHandler):
 
 class ServiceTest(unittest.TestCase):
     def server(self, handler):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server_type = app.LimitedHTTPServer if handler is app.Handler else ThreadingHTTPServer
+        server = server_type(("127.0.0.1", 0), handler)
         server.daemon_threads = True
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -420,6 +426,62 @@ class ServiceTest(unittest.TestCase):
             self.assertEqual(event["bracket"]["GF"]["status"], "done")
             self.assertEqual(sorted(r["final_place"] for r in event["final_places"] if r["final_place"] <= 8),
                              list(range(1, 9)))
+
+
+class RequestLimits(unittest.TestCase):
+    def wait_released(self, server):
+        # EOF may reach the client before the worker finishes shutdown_request.
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            with server.guard:
+                if not server.active:
+                    return
+            time.sleep(0.01)
+        self.fail("connection slot was not released")
+
+    def test_limits(self):
+        handler = app.Handler
+        self.assertEqual(handler.timeout, 5)
+        server_type = app.LimitedHTTPServer
+        self.assertEqual(server_type.read_limit, 10)
+        self.assertEqual(server_type.per_address, 20)
+        with server_type(("127.0.0.1", 0), handler) as server:
+            server.app = None
+            server.per_address = 1
+            server.read_limit = 0.25
+            thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+            thread.start()
+            try:
+                with socket.create_connection(server.server_address, 2) as first:
+                    with socket.create_connection(server.server_address, 2) as extra:
+                        self.assertEqual(extra.recv(1), b"")
+                    # A partial header must end well before the 5 s idle limit.
+                    first.sendall(b"GET /v1/health HTTP/1.0\r\nX-Test: ")
+                    self.assertEqual(first.recv(1), b"")
+                self.wait_released(server)
+                with patch.object(handler, "timeout", 0.1):
+                    server.read_limit = 10
+                    with socket.create_connection(server.server_address, 2) as idle:
+                        self.assertEqual(idle.recv(1), b"")
+                self.wait_released(server)
+                conn = HTTPConnection(*server.server_address, timeout=2)
+                try:
+                    conn.request("GET", "/v1/health")
+                    self.assertEqual(conn.getresponse().status, 200)
+                finally:
+                    conn.close()
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_accept_backoff(self):
+        with app.LimitedHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+            for code in (errno.EMFILE, errno.ENFILE):
+                with patch.object(socket.socket, "accept", side_effect=OSError(code, "limit")), \
+                        patch("time.sleep") as sleep, self.assertRaises(OSError):
+                    server.get_request()
+                sleep.assert_called_once()
+                self.assertGreater(sleep.call_args.args[0], 0)
 
 
 if __name__ == "__main__":

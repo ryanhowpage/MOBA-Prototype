@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Event-box bracket service. Run alongside the tournament lobby directory."""
+import errno
 import hmac
 import json
 import logging
@@ -7,6 +8,7 @@ import math
 import os
 import re
 import secrets
+import socket
 import tempfile
 import threading
 import time
@@ -653,7 +655,66 @@ PUBLIC = {"/v1/health", "/v1/event", "/event.js"}
 FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "style.css"}
 
 
+# These services are installed separately. Keep the same limits on both.
+class LimitedHTTPServer(ThreadingHTTPServer):
+    per_address = 20
+    read_limit = 10
+
+    def __init__(self, *args, **kwargs):
+        self.guard = threading.Lock()
+        self.active = {}
+        self.reading = {}
+        super().__init__(*args, **kwargs)
+
+    def get_request(self):
+        try:
+            return super().get_request()
+        except OSError as exc:
+            if exc.errno in (errno.EMFILE, errno.ENFILE):
+                time.sleep(0.2)
+            raise
+
+    def verify_request(self, request, address):
+        # Reserve before ThreadingHTTPServer starts a worker.
+        with self.guard:
+            if sum(ip == address[0] for ip in self.active.values()) >= self.per_address:
+                return False
+            self.active[request] = address[0]
+            self.reading[request] = time.monotonic() + self.read_limit
+            return True
+
+    def shutdown_request(self, request):
+        with self.guard:
+            self.active.pop(request, None)
+            self.reading.pop(request, None)
+        super().shutdown_request(request)
+
+    def input_complete(self, request):
+        # Match allocation and bracket actions can take longer than input.
+        with self.guard:
+            return time.monotonic() < self.reading.pop(request, 0)
+
+    def service_actions(self):
+        now = time.monotonic()
+        with self.guard:
+            for request, deadline in list(self.reading.items()):
+                if now >= deadline:
+                    del self.reading[request]
+                    try:
+                        request.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            pass  # Client disconnected or the input deadline closed the socket.
+
     def log_message(self, *_):
         pass  # Never put headers, query strings, or request bodies into access logs.
 
@@ -691,7 +752,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise Error(413, "Request body is too large")
                 if size and self.headers.get_content_type() != "application/json":
                     raise Error(415, "Expected application/json")
-                data = read_json(self.rfile.read(size)) if size else {}
+                raw = self.rfile.read(size)
+                if not self.server.input_complete(self.connection):
+                    return
+                if len(raw) != size:
+                    raise Error(400, "Incomplete body")
+                data = read_json(raw) if size else {}
                 if not isinstance(data, dict):
                     raise Error(400, "Expected a JSON object")
                 result = app.action(action, data)
@@ -729,6 +795,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(status, json.dumps(result).encode(), "application/json; charset=utf-8", public)
 
     def do_GET(self):
+        if not self.server.input_complete(self.connection):
+            return
         self.handle_api(False)
 
     def do_POST(self):
@@ -747,7 +815,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     app = Bracket(os.environ)
     stop = threading.Event()
-    with ThreadingHTTPServer(("", int(os.getenv("BRACKET_PORT", "7798"))), Handler) as server:
+    with LimitedHTTPServer(("", int(os.getenv("BRACKET_PORT", "7798"))), Handler) as server:
         server.app = app
         thread = threading.Thread(target=scan_loop, args=(app, stop), daemon=True)
         thread.start()
