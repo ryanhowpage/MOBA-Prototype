@@ -90,10 +90,6 @@ Build, then photograph next to the default look:
     PYTHON=bpyenv/bin/python tools/voyager_meshes/skin.sh drydock_rubber_duck
     xvfb-run -a godot --path . res://tools/voyager_meshes/skin_stage.tscn -- ids=drydock_rubber_duck out=/tmp/skins
 
-`team_light.tscn` draws small pictures of a skin in both team colors from five sides
-and prints how much team light each side shows; "LOW" means that side needs a
-`light` or a `band`. `Skin.bring()` keeps the parts a design draws beside the Voyager.
-
 `pieces.py` lists the default body's pieces with the names `drop` takes. A Flagship's
 later forms are `<skin id>_2` and `<skin id>_3`, built by the same file as `build(b, form)`.
 
