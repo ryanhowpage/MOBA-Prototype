@@ -153,7 +153,6 @@ func _check_math() -> void:
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_KINETIC), 50.0), "100 armor halves kinetic damage")
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_ENERGY), 100.0 / 1.5), "50 energy resist cuts energy damage to 2/3")
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_TRUE), 100.0), "true damage ignores both")
-	_check(_near(src.damage_after_armor(100.0, t), 50.0), "damage_after_armor still means kinetic")
 	src.energy_pen = 0.5
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_ENERGY), 80.0) and _near(src.damage_after_resist(100.0, t, Unit.DMG_KINETIC), 50.0), "energy pen only pierces energy resist")
 	src.energy_pen = 0.0

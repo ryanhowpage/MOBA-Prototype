@@ -181,7 +181,3 @@ func _process(delta: float) -> void:
 	var s := 1.0 + sin(_flicker * 37.0) * 0.01 * (1.0 - fade)
 	model.scale = Vector3(s, 1.0, s)
 	model.position.x = sin(_flicker * 53.0) * 0.03 * (1.0 - fade)
-
-
-func _on_death(_killer) -> void:
-	queue_free()
