@@ -362,9 +362,9 @@ static func _raise_to(c, lv: int) -> void:
 ## Clears every item but the ward.
 func clear_items() -> void:
 	for i in player.inventory.slots.size():
-		player.inventory.slots[i] = null
-	player.recalculate_stats()
-	player.inventory_changed.emit(player)
+		player.inventory.clear_slot(i)
+	player.inventory._undo.clear()
+	player.inventory.notify_changed()
 
 
 func set_dummy_toughness(resist: float, hp_mult: float) -> void:

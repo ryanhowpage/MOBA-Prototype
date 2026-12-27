@@ -102,6 +102,13 @@ func _run() -> void:
 	_check(p.gold == 100, "Free Items ignores add gold")
 	r.reset_gold()
 	_check(p.gold == 0 and PracticeRange.gold == 0, "reset gold")
+	r.set_gold(600)
+	r.clear_items()
+	_check(p.order_buy("iron_edge") and Shop.can_undo(p), "a pad purchase can be undone")
+	var paid := p.gold
+	r.clear_items()
+	_check(not Shop.can_undo(p) and not p.order_undo() and p.gold == paid and p.inventory.counts[0] == 0,
+		"Clear Items resets counts and prevents a refund through Undo")
 	r.set_gold(123)
 	r.teleport_to(point)
 	_build_fixture(r)
