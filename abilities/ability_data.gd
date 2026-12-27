@@ -1337,6 +1337,8 @@ func damaging_kind() -> bool:
 ## Hits covering a region, including paths and cones. A search radius
 ## for picking one victim (or the next bounce) does not make a hit area damage.
 func is_area_hit() -> bool:
+	if "area" in kit_flags:
+		return true
 	match kind:
 		"blink":
 			return blink_burst or arrival_burst

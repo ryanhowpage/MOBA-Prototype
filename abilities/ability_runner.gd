@@ -362,7 +362,7 @@ const DRAIN_AREA_KINDS := ["dome", "corridor", "lens", "anchor", "fortify", "doc
 
 
 static func is_area_hit(a: AbilityData) -> bool:
-	return a.is_area_hit() or a.zone_radius > 0.0 or a.kind in DRAIN_AREA_KINDS or "area" in a.kit_flags
+	return a.is_area_hit() or a.zone_radius > 0.0 or a.kind in DRAIN_AREA_KINDS
 
 
 static func _places_at_cursor(a: AbilityData) -> bool:

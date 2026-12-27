@@ -217,6 +217,15 @@ func test_items() -> void:
 	c.apply_haste(0.0, 0.5, 5.0)
 	run(0.05)
 	check(is_equal_approx(c.current_attack_speed(), 0.8) and near(c.kit.reload_time(), 2.0 / 1.3, 0.001), "an ally's attack speed works the same way")
+	c.relic = load("res://data/relics/singularity_lens.tres")
+	c.relic_tier = 1
+	for key in ["Q", "R"]:
+		reset([Vector3(0, 0, 2)])
+		c.cast(key, Vector3(0, 0, 2))
+		run(0.9)
+		check(foes[0].is_slowed(), "Singularity Lens slows who %s hits" % c.abilities[key].display_name)
+	c.relic = null
+	c.relic_tier = 0
 
 
 func test_swap() -> void:
