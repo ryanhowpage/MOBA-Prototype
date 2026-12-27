@@ -14,8 +14,7 @@ extends CanvasLayer
 ##   - V steps through the fog of war: all teams (no fog), then each team's
 ##     own vision, so a caster can show what one side knows;
 ##   - a panel for the followed Voyager (top left): level, health, mana,
-##     abilities with cooldowns, score, gold and items (ui/follow_panel.gd);
-##   - the neutral objectives and when they come back (ui/objective_board.gd);
+##     score, gold and items;
 ##   - O: the auto director, which follows the Voyager in the biggest fight
 ##     (enemies close by, low health, recent deaths) and only cuts away when
 ##     another fight is clearly bigger and the shot has run a few seconds.
@@ -24,11 +23,6 @@ extends CanvasLayer
 ##     line in 5v5, each team against the average in 3v3v3);
 ##   - U: hide the whole HUD for a clean broadcast shot (U again brings it
 ##     back).
-##   - F1 to F4: this map's saved cameras (core/shot_finder.gd).
-## In the Relay Spectator (core/spectator_app.gd) this window is the Broadcast
-## Window that OBS captures: one bar on top (ui/broadcast_bar.gd), no hints or
-## messages, and the buttons in a Control Window of its own (C opens it,
-## ui/control_window.gd).
 ## Every key here is a Spectator action in Settings > Key bindings (scope
 ## "spectate", core/keybinds.gd), rebindable apart from the player's keys;
 ## the letters above are the defaults.
@@ -36,7 +30,7 @@ extends CanvasLayer
 ## out on this client from the units' positions (core/vision.gd), the same
 ## rules the server uses, so it can differ from the server's for a moment.
 
-const FOLLOW_SIZE := FollowPanel.SIZE
+const FOLLOW_SIZE := Vector2(460, 104)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 ## The director looks for fights this often (seconds), this far around each
 ## Voyager, holds a shot at least this long, and cuts only to a fight this
@@ -61,11 +55,7 @@ var _minimap: Minimap
 var _feed: KillFeed
 var _scores: Scoreboard
 var _board: SpectatorScoreboard
-var _follow_panel: FollowPanel
-var _objectives: ObjectiveBoard
-## The Relay Spectator's Control Window, or null in the game itself.
-var control: ControlWindow
-var _app := SpectatorApp.on()
+var _follow_panel: Control
 var net: DedicatedServer
 var _status: Label
 var _help: Label
@@ -125,11 +115,11 @@ func _ready() -> void:
 	_board.voyager_clicked.connect(set_follow)
 	add_child(_board)
 
-	_follow_panel = FollowPanel.new()
-	_follow_panel.position = Vector2(16, 16)
+	_follow_panel = Control.new()
+	_follow_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_follow_panel.draw.connect(_draw_follow)
 	add_child(_follow_panel)
-	_objectives = ObjectiveBoard.new()
-	add_child(_objectives)
+	_anchor(_follow_panel, 0.0, 0.0, 0.0, 0.0, 16, 16, 16 + FOLLOW_SIZE.x, 16 + FOLLOW_SIZE.y)
 
 	_help = _label(13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -152,24 +142,16 @@ func _ready() -> void:
 	_stream_layer = CanvasLayer.new()
 	_stream_layer.layer = 2
 	add_child(_stream_layer)
-	_stream = BroadcastBar.new() if _app else StreamBar.new()
+	_stream = StreamBar.new()
 	_stream.visible = false
 	_stream_layer.add_child(_stream)
-
-	if _app:
-		for hint in [_top, _status, _help]:
-			hint.hide()
-		control = ControlWindow.new()
-		control.hud = self
-		add_child(control)
-		control.show()
 
 	Game.match_ended.connect(_on_match_ended)
 	(func() -> void: notice("Spectating %s" % Game.map_name(), DarkRelay.UI_LINE)).call_deferred()
 
 
 func _process(delta: float) -> void:
-	var can_rewind := not _app and net != null and _post_game == null and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
+	var can_rewind := net != null and _post_game == null and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
 	if can_rewind and _instant_replay == null:
 		_instant_replay = RefereeReplay.new()
 		_instant_replay.net = net
@@ -195,8 +177,6 @@ func _process(delta: float) -> void:
 			set_follow(null)
 		cam.follow = following
 		cam.locked = following != null
-		# With the buttons in their own window the mouse is usually there.
-		cam.edge_pan = control == null or not control.visible
 	if _help_version != Keybinds.version:
 		_help_version = Keybinds.version
 		_help.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -205,11 +185,7 @@ func _process(delta: float) -> void:
 	_place_board()
 	_place_stream()
 	_follow_panel.visible = following != null
-	_follow_panel.champ = following
-	var world := get_parent() as ClientWorld
-	if world != null:
-		_follow_panel.cooldowns = world.watch_cooldowns.get(following.get_meta("net_id", 0), {}) if following != null else {}
-		_objectives.rows = world.watch_objectives
+	_follow_panel.queue_redraw()
 	var shot := "following " + _name_of(following) if following != null else "free camera"
 	if director:
 		shot = "auto director" + (", " + _name_of(following) if following != null else "")
@@ -242,18 +218,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_follow(_order[i])
 			get_viewport().set_input_as_handled()
 			return
-	for i in Keybinds.SPECTATE_CAMERAS.size():
-		if Keybinds.pressed(event, Keybinds.SPECTATE_CAMERAS[i]):
-			go_to_camera(i)
-			get_viewport().set_input_as_handled()
-			return
-	if control != null and Keybinds.pressed(event, "spectate_control"):
-		control.show()
-		control.grab_focus()
-	elif Keybinds.pressed(event, "spectate_director"):
+	if Keybinds.pressed(event, "spectate_director"):
 		set_director(not director)
 	elif Keybinds.pressed(event, "spectate_gold_graph"):
-		toggle_graph()
+		_graph.visible = not _graph.visible
 	elif Keybinds.pressed(event, "spectate_hide_hud"):
 		set_hud_hidden(visible)
 	elif Keybinds.pressed(event, "spectate_free_camera"):
@@ -290,7 +258,7 @@ func set_stream_bar(on: bool) -> void:
 func _place_stream() -> void:
 	var c: Dictionary = net.lobby.get("comp", {}) if net != null else {}
 	if not _stream_set:
-		_stream_on = _app or StreamBar.wanted(c)
+		_stream_on = StreamBar.wanted(c)
 	# The Tab scoreboard and the post-game screen go over the bar.
 	_stream.visible = _stream_on and not _scores.is_visible_in_tree() and _post_game == null
 	var drop := 0.0
@@ -298,7 +266,7 @@ func _place_stream() -> void:
 		_stream.comp = c
 		_stream.teams = Game.teams()
 		_stream.match_label = net.match_name if net != null else ""
-		var sz := BroadcastBar.size_for(Game.team_count) if _app else StreamBar.bar_size(Game.team_count)
+		var sz := StreamBar.bar_size(Game.team_count)
 		var w := get_viewport().get_visible_rect().size.x
 		# Drawn for a 1920 px wide stream; smaller windows shrink it.
 		var k := minf(1.0, w / 1920.0)
@@ -306,18 +274,14 @@ func _place_stream() -> void:
 		_stream.scale = Vector2(k, k)
 		_stream.position = Vector2((w - sz.x * k) / 2.0, 0)
 		drop = sz.y * k + 6.0
-		if _app:
-			drop += BroadcastBar.LABEL_H * k
 	# The follow panel and kill feed step down when the bar would cover them.
 	var left := _stream.position.x if _stream_on else INF
 	var push := drop + 10.0 if left < 16 + FOLLOW_SIZE.x + 8 else 16.0
-	_follow_panel.position.y = push
+	_follow_panel.offset_top = push
+	_follow_panel.offset_bottom = push + FOLLOW_SIZE.y
 	if _instant_replay != null:
-		_instant_replay.replay_button.position.y = push + FOLLOW_SIZE.y + 8
+		_instant_replay.replay_button.position.y = _follow_panel.offset_bottom + 8
 		_instant_replay.full_button.position = _instant_replay.replay_button.position + Vector2(0, _instant_replay.replay_button.size.y + 4)
-	_objectives.position = Vector2(get_viewport().get_visible_rect().size.x - 16.0 - ObjectiveBoard.WIDTH, push)
-	if _objectives.visible:
-		push += _objectives.size.y + 8.0
 	_feed.offset_top = push
 	_feed.offset_bottom = push + 170
 	_graph.offset_top = push + 180
@@ -369,35 +333,6 @@ func set_follow(c) -> void:
 	if c == null and cam != null:
 		cam.follow = null
 		cam.locked = false
-
-
-## Looks at saved camera `i` of this map, if it has one.
-func go_to_camera(i: int) -> void:
-	var cameras := ShotFinder.cameras()
-	if i >= cameras.size() or cam == null:
-		return
-	set_follow(null)
-	cam.look_at_point(cameras[i].at)
-
-
-## Keeps what the camera looks at now as this map's camera `i`.
-func save_camera(i: int) -> void:
-	if cam != null:
-		ShotFinder.save_camera(i, cam.looking_at())
-		notice("Camera %d saved for %s" % [i + 1, Game.map_name()], DarkRelay.UI_LINE)
-
-
-func toggle_graph() -> void:
-	_graph.visible = not _graph.visible
-
-
-func graph_shown() -> bool:
-	return _graph.visible
-
-
-## Every Voyager in number key order.
-func voyagers() -> Array:
-	return _order.filter(func(c) -> bool: return is_instance_valid(c))
 
 
 ## Turns the auto director on (it picks a shot right away) or off (the
@@ -522,9 +457,7 @@ func vision_label() -> String:
 
 ## A line in the kill feed (server notices, vision changes).
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
-	if control != null:
-		control.say(text)
-	elif _feed != null and text != "":
+	if _feed != null and text != "":
 		_feed.add_line(text, col)
 
 
@@ -560,6 +493,33 @@ static func _name_of(c) -> String:
 
 
 # ------------------------------------------------------------- drawing
+
+func _draw_follow() -> void:
+	var c = following
+	if c == null or not is_instance_valid(c):
+		return
+	var font := _follow_panel.get_theme_default_font()
+	var w := FOLLOW_SIZE.x
+	var col := Game.team_color(c.team)
+	var box := DarkRelay.panel_style(Color(col, 0.7), 1, 10)
+	box.bg_color.a = 0.86
+	_follow_panel.draw_style_box(box, Rect2(Vector2.ZERO, FOLLOW_SIZE))
+	_follow_panel.draw_string(font, Vector2(14, 24), _name_of(c), HORIZONTAL_ALIGNMENT_LEFT, w - 120, 17, col.lightened(0.3))
+	_follow_panel.draw_string(font, Vector2(w - 110, 24), "level %d" % c.level, HORIZONTAL_ALIGNMENT_RIGHT, 96, 15, Color(1, 1, 1))
+	_bar(Vector2(14, 34), w - 28, c.hp / maxf(c.max_hp, 1.0), Color(0.35, 0.85, 0.4),
+		"%d / %d" % [int(c.hp), int(c.max_hp)] if c.alive else Scoreboard.respawn_label(c.team, c.respawn_left, "s"))
+	if c.uses_mana():
+		_bar(Vector2(14, 52), w - 28, c.mana_ratio(), SharkbiteKit.BAR_COLOR if c.shark != null else Color(0.35, 0.6, 1.0), "Shark Bar" if c.shark != null else "")
+	var items: Array = []
+	for slot in Inventory.ITEM_SLOTS:
+		var it = c.inventory.get_slot(slot) if c.inventory != null else null
+		if it != null:
+			items.append(it.display_name if "display_name" in it and str(it.display_name) != "" else str(it.id))
+	var line := "%d/%d/%d   %d CS   %s gold" % [c.kills, c.deaths, c.assists, c.cs, Scoreboard.fmt_gold(Scoreboard.net_worth(c))]
+	_follow_panel.draw_string(font, Vector2(14, 78), line, HORIZONTAL_ALIGNMENT_LEFT, w - 28, 13, Color(1, 1, 1))
+	_follow_panel.draw_string(font, Vector2(14, 96), ", ".join(items) if not items.is_empty() else "no items yet",
+		HORIZONTAL_ALIGNMENT_LEFT, w - 28, 12, COL_DIM)
+
 
 func _draw_graph() -> void:
 	var font := _graph.get_theme_default_font()
@@ -602,6 +562,14 @@ func _draw_graph() -> void:
 			Game.team_color(ahead).lightened(0.25))
 	_graph.draw_string(font, Vector2(plot.end.x - 120, plot.end.y + 10), "±%s" % Scoreboard.fmt_gold(int(peak)),
 		HORIZONTAL_ALIGNMENT_RIGHT, 120, 10, COL_DIM)
+
+
+func _bar(at: Vector2, w: float, ratio: float, col: Color, text: String) -> void:
+	_follow_panel.draw_rect(Rect2(at, Vector2(w, 12)), Color(0, 0, 0, 0.6))
+	_follow_panel.draw_rect(Rect2(at, Vector2(w * clampf(ratio, 0.0, 1.0), 12)), col)
+	if text != "":
+		var font := _follow_panel.get_theme_default_font()
+		_follow_panel.draw_string(font, at + Vector2(0, 11), text, HORIZONTAL_ALIGNMENT_CENTER, w, 11, Color(1, 1, 1))
 
 
 static func _short(s: String, n: int) -> String:
