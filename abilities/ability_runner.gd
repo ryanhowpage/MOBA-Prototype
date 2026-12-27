@@ -1094,7 +1094,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"ally_dash":
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:
-				dash_to_unit(caster, t, a.speed, func(): AbilityRunner._guard_land(caster, t, a))
+				var target_ref: WeakRef = weakref(t)
+				dash_to_unit(caster, t, a.speed, func(): AbilityRunner._guard_land(caster, target_ref.get_ref(), a))
 		"ally_cleanse":
 			for u in Game.units:
 				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
@@ -1385,13 +1386,15 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"mark_step":
 			var t = StackMarks.nearest_marked(caster, point, a.cast_range)
 			if t != null:
-				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._mark_step_land(caster, t, a))
+				var target_ref: WeakRef = weakref(t)
+				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._mark_step_land(caster, target_ref.get_ref(), a))
 		"nightfall":
 			nightfall(caster, a)
 		"rail_slide":
 			var t = Magnetize.nearest(caster, point, a.cast_range)
 			if t != null:
-				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, t, a), a.deals_damage())
+				var target_ref: WeakRef = weakref(t)
+				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, target_ref.get_ref(), a), a.deals_damage())
 		"slip":
 			var dest := origin + dir * a.cast_range
 			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), func(): AbilityRunner._slip_land(caster, origin, a))
@@ -1679,20 +1682,22 @@ static func start_flock_strike(caster, t, a: AbilityData) -> void:
 	if through.length() < 0.05:
 		through = Vector3(1, 0, 0)
 	var dest: Vector3 = t.global_position + through.normalized() * (t.radius + caster.radius + 1.2)
+	var target_ref: WeakRef = weakref(t)
 	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), maxf(a.speed, 18.0), func():
-		if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
+		var target = target_ref.get_ref()
+		if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(target) or not target.alive:
 			return
-		hit(caster, t, scaled_damage(caster, a), a)
+		hit(caster, target, scaled_damage(caster, a), a)
 		var flock := Construct.new()
 		flock.kind = "flock"
 		flock.caster = caster
 		flock.team = caster.team
 		flock.ability = a
-		flock.target = t
+		flock.target = target
 		flock.duration = a.pass_interval * a.passes + 0.3
 		flock.amount = scaled_damage(caster, a)
 		Game.world.add_child(flock)
-		flock.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
+		flock.global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
 		if not a.takedown_resets.is_empty() and caster.has_method("open_takedown_resets"):
 			caster.open_takedown_resets(a.takedown_resets, flock.duration + 0.5))
 

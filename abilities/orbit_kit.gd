@@ -164,8 +164,8 @@ static func mooring_stop(caster, a: AbilityData, point: Vector3, dir: Vector3) -
 
 static func _mooring_line(caster, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	var stop := mooring_stop(caster, a, point, dir)
-	var hit = stop[1]
-	caster.start_dash(stop[0], a.speed, func(): _mooring_arrive(caster, a, hit))
+	var hit: WeakRef = weakref(stop[1]) if stop[1] != null else null
+	caster.start_dash(stop[0], a.speed, func(): _mooring_arrive(caster, a, hit.get_ref() if hit != null else null))
 
 
 static func _mooring_arrive(caster, a: AbilityData, hit) -> void:

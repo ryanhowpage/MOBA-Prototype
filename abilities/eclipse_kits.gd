@@ -222,19 +222,21 @@ static func _eclipse_step(c, a: AbilityData, point: Vector3) -> void:
 	if not Construct.barriers.is_empty() and Construct.clip_dash(c.team, here, dest) != dest:
 		c.start_dash(dest, maxf(a.speed, 16.0))
 		return
+	var target_ref: WeakRef = weakref(t)
 	c.start_dash(dest, maxf(a.speed, 16.0), func():
-		if not is_instance_valid(c) or not c.alive or not is_instance_valid(t) or not t.alive:
+		var target = target_ref.get_ref()
+		if not is_instance_valid(c) or not c.alive or not is_instance_valid(target) or not target.alive:
 			return
-		if t.team == c.team:
-			t.slow_time = 0.0
+		if target.team == c.team:
+			target.slow_time = 0.0
 			if a.empty_share > 0.0:
 				# Shield Step: the ally is shielded too.
-				t.grant_shield(AbilityRunner.ally_amount(c, t, a.empty_share + a.empty_share_hp_ratio * c.bonus_health()), 2.5, c)
-				Relics.on_support(c, t, "shield")
-				Game.emit_fx("shielded", t, null, {"ability": a, "source": c})
-			Game.emit_fx("buffed", t, null, {"ability": a, "source": c})
+				target.grant_shield(AbilityRunner.ally_amount(c, target, a.empty_share + a.empty_share_hp_ratio * c.bonus_health()), 2.5, c)
+				Relics.on_support(c, target, "shield")
+				Game.emit_fx("shielded", target, null, {"ability": a, "source": c})
+			Game.emit_fx("buffed", target, null, {"ability": a, "source": c})
 		else:
-			if not AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+			if not AbilityRunner.hit(c, target, AbilityRunner.scaled_damage(c, a), a):
 				return
 			add_eclipse(c, a.eclipse_gain + a.eclipse_gain_hp_ratio * c.bonus_health())
 			Game.emit_fx("shielded", c, null, {"ability": a, "source": c}))
