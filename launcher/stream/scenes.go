@@ -313,6 +313,8 @@ func (b *builder) order(scene string, want []float64) error {
 	for _, r := range rows {
 		now = append(now, at(r, "sceneItemId"))
 	}
+	// A layer can be removed in OBS while we look.
+	want = slices.DeleteFunc(slices.Clone(want), func(id float64) bool { return !slices.Contains(now, id) })
 	target, next := slices.Clone(now), 0
 	for i, id := range now {
 		if slices.Contains(want, id) {
