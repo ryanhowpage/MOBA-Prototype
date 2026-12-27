@@ -122,6 +122,16 @@ func _run() -> void:
 	r.teleport_to(middle + Vector3.LEFT * 10.0)
 	ai._think()
 	_check(ai.enemy == p and ai.note == "fight", "range bots pursue beyond the tutorial duel radius")
+	r.teleport_to(PracticeRange.PLAYER_HOME)
+	r.spawn_wave_now()
+	opponent.position = middle + Vector3.RIGHT * 3.0
+	opponent.stop()
+	ai._think()
+	_check(opponent.move_target != middle and ai.note != "hold", "a range bot lanes while its team has minions")
+	r.kill_all_minions()
+	opponent.position = middle + Vector3.RIGHT * 3.0
+	ai._think()
+	_check(opponent.move_target == middle, "it goes back to midfield once the minions are gone")
 	r.clear_bots()
 	r.teleport_to(point)
 	var pet_bot := r.add_bot(Game.TEAM_RED, load("res://data/goobler.tres"))

@@ -394,9 +394,9 @@ func add_bot(team: int, d: ChampionData) -> Champion:
 	var ai := BotAI.new()
 	ai.champ = c
 	ai.fixed_post = PLAYER_HOME.lerp(ENEMY_HOME, 0.5)
-	# The post leash is half the awareness range. Give practice fights
-	# more room than the tutorial duel while keeping both pads outside it.
-	ai.awareness_range = 24.0
+	# More room than the tutorial duel, with both pads outside it.
+	ai.post_reach = 12.0
+	ai.lane_with_wave = true
 	ai.hold_z = BOT_HOLD_Z[side % BOT_HOLD_Z.size()]
 	ai.lane = Game.lanes[0]
 	add_child(ai)
