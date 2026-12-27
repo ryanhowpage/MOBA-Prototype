@@ -187,6 +187,13 @@ func test_drawbar() -> void:
 
 func test_train() -> void:
 	reset()
+	foes[1].parry_time = 1
+	foes[1].parry_stun = 0.5
+	AbilityRunner.execute(c, c.abilities.R, Vector3.RIGHT * 20)
+	check(c.is_stunned() and not c.dashing and c.coupler.train == null and c.coupler.grabbed.is_empty(), "E42 Parry stops the train before departure")
+	check(foes[0].hp == foes[0].max_hp and not foes[0].is_stunned(), "E42 other passengers are unharmed")
+	c.stun_time = 0
+	reset()
 	foes[0].belay_time = 2
 	foes[1].cc_immune_time = 2
 	AbilityRunner.execute(c, c.abilities.R, Vector3.RIGHT * 20)

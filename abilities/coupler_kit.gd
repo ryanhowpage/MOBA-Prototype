@@ -145,8 +145,6 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			if draw_target != null:
 				c.start_dash(HawserKit.clear_destination(c, draw_target.global_position), a.speed, draw_arrive.bind(c, a))
 		"runaway_train":
-			train = a
-			train_dir = dir
 			grabbed.clear()
 			blocked.clear()
 			for u in Game.enemies_of(c.team):
@@ -159,7 +157,14 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 				if u.can_parry_hit(c):
 					grabbed.erase(u)
 					u.take_damage_as(a, 0.0, c)
-					continue
+					if c.is_stunned():
+						grabbed.clear()
+						return
+			# A parry can stun the driver synchronously. Only an active train
+			# should finish and hit its passengers when the driver is stunned.
+			train = a
+			train_dir = dir
+			for u in grabbed:
 				Game.emit_fx("passive", c, null, {"effect":"train_grab", "target":u, "dur":a.duration})
 			var dest: Vector3 = c.global_position + dir * a.cast_range
 			c.start_dash(HawserKit.clear_destination(c, dest), a.cast_range / a.duration, finish_train.bind(c))
