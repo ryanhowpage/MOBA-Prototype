@@ -85,9 +85,32 @@ func _arcs(root: Node3D, far: bool, count: int, r: float, tall: float, life: flo
 	StrandFx.up(root, StrandFx.hoop(), _light(far), out, life, {"swell": Vector2(0.2, 1.0), "taper": 0.0, "beads": 3.0, "bead_speed": 2.0})
 
 
+## A four-pointed spark in one star's light, one unit across.
+static func spark(far: bool, ember := false) -> ArrayMesh:
+	return PropFx.made("binary_spark_%s_%s" % [far, ember], func(st: SurfaceTool) -> void:
+		var tip := PropFx.paint("B07AE0" if far else "F2A02C", 0.6 if ember else 0.9)
+		var mid := PropFx.paint("F8ECFF" if far else "FFF3C8", 0.7 if ember else 1.0)
+		for i in 8:
+			var a := TAU * i / 8.0
+			var b := TAU * (i + 1) / 8.0
+			var p := Vector3(cos(a), sin(a), 0) * (0.5 if i % 2 == 0 else 0.13)
+			var q := Vector3(cos(b), sin(b), 0) * (0.13 if i % 2 == 0 else 0.5)
+			for z in [0.1, -0.1]:
+				var c := Vector3(0, 0, z)
+				for v: Array in ([[p, tip], [c, mid], [q, tip]] if z > 0.0 else [[p, tip], [q, tip], [c, mid]]):
+					st.set_color(v[1])
+					st.set_normal((v[0] + c * 3.0).normalized())
+					st.add_vertex(v[0]))
+
+
 func _points(root: Node3D, far: bool, count: int, at: Vector3, out: float, up: float, size := 0.17, life := 0.7, aim := Vector3.ZERO) -> void:
-	var cols := _light(far)
-	TossFx.fling(root, MomentKit.mesh("star"), Color(cols[0]), Color(cols[1]), count, at, {"out": out, "up": up, "size": size, "life": life, "heat": 1.7, "gravity": 5.0, "aim": aim})
+	PropFx.play(root, spark(far, _f == 1), count, life, out + up + at.length() + 1.0, func(i: int, t: float) -> Transform3D:
+		var x := PropFx.thrown(i, count, t, at, out, up, size * 1.35, life)
+		if far:
+			# Between the gold ones, not on top of them.
+			x.origin = at + (x.origin - at).rotated(Vector3.UP, PI / count + 0.2) * Vector3(1.2, 0.9, 1.2)
+		x.origin += aim * t * out * (0.5 + 0.5 * RiseFx.odd(i * 5))
+		return x, {"glow": 1.9, "rough": 1.0})
 
 
 func _start(root: Node3D, sc: float) -> void:
@@ -312,7 +335,12 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 ## The point of light has risen: it goes out high up, and the orbit fades.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_begin(rec)
-	AbilityFx.flash(root, Vector3(0, 2.4, 0) * sc, Color("FFF4E8"), (0.9 + 0.2 * _f) * sc, 0.4)
+	var high := Node3D.new()
+	root.add_child(high)
+	high.position = Vector3(0, 2.4, 0) * sc
+	AbilityFx.flash(high, Vector3.ZERO, Color(_light(false)[1]), (0.4 + 0.1 * _f) * sc, 0.2)
+	HandShots.burst(high, _light(false), 4, (0.5 + 0.12 * _f) * sc, 0.12, 0.3, 0.0)
+	HandShots.burst(high, _light(true), 5, (0.4 + 0.1 * _f) * sc, 0.10, 0.3, 0.0)
 	for far in [false, true]:
 		_points(root, far, 4 + 3 * _f, Vector3(0, 2.4, 0) * sc, 1.3, 1.0, 0.17 * sc, 1.0)
 	StrandFx.up(root, StrandFx.hoop(), _light(false), [[Transform3D(Basis.from_scale(Vector3(1.2, 1, 1.2) * sc), Vector3(0, 0.08, 0)), 0.0, 0.10]], 0.9, {"swell": Vector2(1.0, 0.2), "taper": 0.0})

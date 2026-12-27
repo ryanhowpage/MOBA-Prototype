@@ -77,7 +77,7 @@ def undock(r, form):
     low = tone(glide(d, GOLD * 0.5, GOLD * 0.375)) * line(d, (0, 0), (0.05, 1), (d, 0)) * 0.6
     high = tone(glide(d, GOLD * 0.5, VIOLET)) * line(d, (0, 0), (0.05, 1), (d, 0)) * 0.4
     late = duet(r, form, 0.9, GOLD, [(0, 0), (0.12, 1), (0.4, 0.7), (0.9, 0)])
-    return cut(room(r, mix(burst(r, 0.9, 110, 36, 0.2 + 0.03 * form) * (0.6 + 0.13 * form), flare(r, 0.7, form, 160, 1300, 0.25), low, high, at(late, 0.42) * 0.8, at(shimmer(r, 0.7, [GOLD * 3, VIOLET * 3, GOLD * 4], [(0, 1), (0.7, 0)], 26), 0.4) * 0.12 * form), "hangar", 0.2), 1.3, 0.45)
+    return cut(room(r, mix(burst(r, 0.9, 110, 36, 0.2 + 0.03 * form) * (0.6 + 0.13 * form), flare(r, 0.7, form, 160, 1300, 0.25), low, high, at(late, 0.42) * 0.8, at(shimmer(r, 0.7, [GOLD * 3, VIOLET * 3, GOLD * 4], [(0, 1), (0.7, 0)], 26), 0.4) * 0.12 * form), "hangar", 0.2), 1.2, 0.42)
 
 
 @each("passive_undock", "land", 1, (1,))
@@ -108,3 +108,12 @@ def twin_shot(r, form):
     # Violet, alone: one clean note.
     d = 0.26
     return cut(room(r, mix(tone(np.full(n_of(d), VIOLET)) * decay(d, 0.07, 0.003) * 0.5, thud(0.15, 180, 80, 0.035) * 0.6, whoosh(r, 0.14, 800, 2400, 0.3) * 0.5), "tight"), 0.32, 0.1)
+
+
+@each("fall", "land", 1, (1,))
+def fall(r, form):
+    # The gold note goes out by 0.37 s, the violet one holds on until 0.93 s and sinks; they sit down on the deck at 1.4 s.
+    gold = tone(np.full(n_of(0.4), GOLD)) * line(0.4, (0, 0), (0.02, 1), (0.2, 0.7), (0.4, 0))
+    violet = tone(line(1.0, (0, VIOLET), (0.5, VIOLET), (1.0, VIOLET * 0.67))) * line(1.0, (0, 0), (0.02, 1), (0.5, 0.8), (1.0, 0))
+    seat = mix(thud(0.3, 125, 48, 0.08), smack(r, 0.05, 350, 3200, 0.01) * 0.6)
+    return cut(room(r, mix(gold * 0.45, violet * 0.35, at(whoosh(r, 0.9, 260, 700, 0.7), 0.46) * 0.4, at(seat, 1.38) * 0.9), "deck"), 1.53, 0.12)
