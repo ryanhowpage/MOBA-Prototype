@@ -1,0 +1,101 @@
+extends Node
+
+var heard := []
+var failures := 0
+
+
+class Fog:
+	func is_visible_to(_team: int, _unit) -> bool:
+		return false
+
+	func point_seen(_team: int, _point: Vector2) -> bool:
+		return true # Seeing the ground does not reveal a hidden ward.
+
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", label, " ", heard)
+
+
+func _ready() -> void:
+	Audio.enabled = true # Run headless with the Dummy driver.
+	Audio.played.connect(func(sound): heard.append(sound))
+	var server := DedicatedServer.new()
+	server.is_server = true
+	server.world = self
+	var me := Unit.new()
+	me.is_champion = true
+	me.team = 0
+	me.set_meta("human_peer", 7)
+	Game.player = me
+	var creep := Unit.new()
+	var tower := Unit.new()
+	tower.is_structure = true
+	var ward := Unit.new()
+	ward.is_ward = true
+	ward.team = 1
+	var objects := [me, creep, tower, ward]
+	for i in objects.size():
+		var unit: Unit = objects[i]
+		unit.set_meta("net_id", i + 1)
+		unit.puppet = true
+		add_child(unit)
+	for online in [false, true]:
+		for kind in ["level_up", "skill_learn", "item_buy", "item_sell", "respawn", "ward_place", "ward_destroyed", "hit", "hit_champion", "hit_structure"]:
+			heard.clear()
+			var who := me
+			if kind.begins_with("ward"):
+				who = ward
+			elif kind == "hit":
+				who = creep
+			elif kind == "hit_structure":
+				who = tower
+			var event: String = "hit" if kind.begins_with("hit") else kind
+			var info := {"source": me, "shield_broke": who == me}
+			if online:
+				if kind == "ward_destroyed":
+					server._on_unit_died(ward, me)
+				else:
+					server._on_game_fx(event, who, Vector3.ZERO, info)
+				var effects := server._collect_effects()
+				if who == me and event != "hit":
+					check(server._effects_for(8, 0, effects).is_empty(), "private " + kind)
+				for msg in server._effects_for(7, 0, effects):
+					var ev := FxDirector.decode(msg, func(id): return objects[id - 1] if id else null)
+					FxDirector.play(ev)
+					Audio.play_net_event(ev)
+			elif kind == "ward_destroyed":
+				Audio._on_unit_died(ward, me)
+			else:
+				Audio._on_fx(event, who, Vector3.ZERO, info)
+			check(heard.count(kind) == 1, str(online) + " " + kind)
+			check(heard.count("shield_break") == int(kind == "hit_champion"), "shield break")
+			for child in Audio.get_children():
+				if child.has_meta("mix_key"):
+					child.free()
+	heard.clear()
+	server._on_game_fx("hit", creep, Vector3.ZERO, {"source": tower})
+	server._on_game_fx("hit", tower, Vector3(10000, 0, 0), {"source": me})
+	var monster := Monster.new()
+	server._on_game_fx("hit", monster, Vector3.ZERO, {"source": me})
+	monster.free()
+	var public := server._effects_for(7, 0, server._collect_effects())
+	check(public.size() == 2, "no duplicate camp hit")
+	for msg in public:
+		check(not msg.has("sound_teams") and not msg.has("s"), "routing and source stay private")
+		Audio.play_net_event(FxDirector.decode(msg, func(_id): return null))
+	check(heard == ["hit"], "range and despawn")
+	for child in Audio.get_children():
+		if child.has_meta("mix_key"):
+			check(is_equal_approx(child.volume_db, float(Audio.MIX.hit[0]) - 6.0), "lane volume")
+	Game.vision = Fog.new()
+	server._on_game_fx("ward_place", ward, Vector3.ZERO, {})
+	server._on_unit_died(ward, null)
+	server._on_game_fx("hit", ward, Vector3.ZERO, {})
+	check(server._effects_for(7, 0, server._collect_effects()).is_empty(), "hidden ward")
+	Game.vision = null
+	Game.player = null
+	server.free()
+	print("Online sound events: ", failures, " failures")
+	get_tree().quit(int(failures > 0))

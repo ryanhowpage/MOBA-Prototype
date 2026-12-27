@@ -206,6 +206,39 @@ class Bracket:
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise Error(502, "Cannot reconcile the previous lobby request") from exc
 
+    def game_picks(self, data):
+        # The result's used_voyagers is cumulative and may include a void.
+        # Only this game's players count, keyed by stable team ID, never by slot.
+        by_name = {t["name"]: t["id"] for t in self.state["teams"]}
+        picks = {}
+        for row in data["teams"]:
+            side = picks[by_name[row["name"]]] = []
+            players = row.get("players", [])
+            if not isinstance(players, list):
+                raise EventError("Invalid result players")
+            for player in players:
+                path = player.get("champion") if isinstance(player, dict) else None
+                found = re.fullmatch(r"res://data/([a-z0-9_]{1,40})\.tres", path) if isinstance(path, str) else None
+                if found and found[1] not in side:
+                    side.append(found[1])
+        return picks
+
+    def used_voyagers(self, m):
+        used = [[] for _ in m["teams"]]
+        for key in m["games"]:
+            picks = self.state.get("picks", {}).get(key)
+            # Older saved events have the result files but no pick index.
+            if picks is None and self.state["processed"].get(key) == m["id"]:
+                try:
+                    picks = self.game_picks(read_json((self.results / key).read_bytes()))
+                except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                    raise Error(409, "Cannot restore picks from " + key) from exc
+            for team, side in zip(m["teams"], used):
+                for pick in (picks or {}).get(team, []):
+                    if pick not in side:
+                        side.append(pick)
+        return used
+
     def start(self, m, recreate=False):
         if not self.lobby_key:
             raise Error(503, "LOBBY_EVENT_KEY is required to start lobbies")
@@ -249,6 +282,16 @@ class Bracket:
                 fields["team_names"] = [names[t] for t in m["teams"]]
                 first = fields["team_names"].index(last["first_pick"]) if last else 0
             fields["first_team"] = first
+        # Omit empty options for older lobby services. The cup already orders
+        # both tallies by m["teams"], including while selection is pending.
+        if any(m["wins"]):
+            fields["series_wins"] = m["wins"]
+        if any(m["start_wins"]):
+            fields["start_wins"] = m["start_wins"]
+        if fields["fearless"] and m["games"]:
+            used = self.used_voyagers(m)
+            if any(used):
+                fields["used_voyagers"] = used
         if not previous:
             atomic_write(self.path, self.state)
         req = Request(self.lobby + "/v1/matches", json.dumps(fields).encode(),
@@ -326,6 +369,8 @@ class Bracket:
         game = self.parse_game(mid, key, data)
         self.cup.record_game(mid, game)
         self.state["processed"][key] = mid
+        if self.match(mid)["series"] > 1:
+            self.state.setdefault("picks", {})[key] = self.game_picks(data)
         self.state["issues"].pop(key, None)
         self.save("ingest", match=mid, file=key)
 

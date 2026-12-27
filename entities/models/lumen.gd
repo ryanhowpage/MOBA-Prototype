@@ -17,6 +17,11 @@ var _shadow: MeshInstance3D
 var _ring_spin := 0.0
 var _mote_spin := 0.0
 var _fins: Array[Node3D] = []
+# Free to swing: the two small surgical arms, the antenna and the triage tag.
+var _tool_l: Node3D
+var _tool_r: Node3D
+var _antenna: Node3D
+var _tag: Node3D
 
 
 func _build() -> void:
@@ -38,7 +43,7 @@ func _build() -> void:
 		"breath_rate": 3.2, "breath": 1.3, "sway_rate": 1.8, "sway": 1.2,
 		"fidget": "bob", "fidget_every": 5.5, "fidget_len": 1.4,
 		"bounce": 0.2, "hip_roll": 0.3, "swagger": 0.8, "nod": 0.3, "crouch": 0.2, "tilt": 0.2,
-		"atk_lean": 0.4, "atk_recoil": 0.3, "atk_follow": 5.5,
+		"atk_lean": 0.4, "atk_recoil": 0.3, "atk_follow": 3.6,
 		"cast_snap": 3.2, "cast_accent": "rise", "cast_amp": 1.2,
 	})
 	part(sphere(0.4, 18), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _drone)
@@ -71,8 +76,14 @@ func _build() -> void:
 		part(sphere(0.045, 8), mat_core, Vector3(0.6, 0, 0), Vector3.ZERO, Vector3.ONE, m)
 		_motes.append(m)
 
+	# Pivots for the sculpted mesh, last so the nodes before keep their numbers.
+	_tool_l = pivot(Vector3(0.26, -0.24, 0.17), _drone)
+	_tool_r = pivot(Vector3(-0.26, -0.24, 0.17), _drone)
+	_antenna = pivot(Vector3(0, 0.39, -0.07), _drone)
+	_tag = pivot(Vector3(-0.31, -0.25, -0.03), _drone)
 
-func _pose(delta: float) -> void:
+
+func _pose(_delta: float) -> void:
 	var bob := sin(time * 2.4) * 0.07
 	_drone.position.y = HOVER + bob
 	_drone.rotation.x = move_blend * 0.3 - attack_kick * 0.15
@@ -82,23 +93,16 @@ func _pose(delta: float) -> void:
 	var eye_s := 1.0 + attack_kick * 0.25 + cast_pulse * 0.2
 	_eye.scale = Vector3(eye_s, 1.0, eye_s)
 
-	# How hard each ability spins the ring and the motes (Glint holds the
-	# ring still as a lens; Mass Reboot spins everything).
-	var ring_boost := 0.0
-	var mote_boost := 0.0
-	match cast_key:
-		"W":
-			ring_boost = 2.0
-			mote_boost = 9.0
-		"E":
-			ring_boost = 7.0
-			mote_boost = 1.0
-		"R":
-			ring_boost = 12.0
-			mote_boost = 7.0
-	_ring_spin += delta * (1.2 + cast_pulse * ring_boost + windup_blend * 1.5)
+	# Whole turns finish at the idle angle, including a second cast
+	# immediately after a release. The lens keeps its normal idle speed.
+	var cycle := ease01(cast_t()) if cast_pulse > 0.0 else 0.0
+	_ring_spin = time * 1.2
+	_mote_spin = time * 1.8
+	if cast_key == "W" or cast_key == "R":
+		_mote_spin += TAU * cycle
+	if cast_key == "E" or cast_key == "R":
+		_ring_spin += TAU * cycle
 	_ring.rotation.y = _ring_spin
-	_mote_spin += delta * (1.8 + cast_pulse * mote_boost)
 
 	# Joints only the ability poses move start from rest each frame.
 	_drone.rotation.z = 0.0
@@ -114,18 +118,38 @@ func _pose(delta: float) -> void:
 	var tilt := 0.0
 	# Idle flourish (bob): a self check, the eye blinking bright and the motes
 	# swinging out wide.
-	var fw := flourish()
+	var fw := 0.0 if dying else flourish()
 	spread *= 1.0 + 0.5 * fw
 	_eye_mat.emission_energy_multiplier += 1.8 * fw
+	if time > 0.0:
+		var bank := sin(time * 2.15) * move_blend
+		var pull := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+		var fire := ease01(attack_kick * 1.5)
+		var rock := sin(PI * attack_kick)
+		var check := fw * sin(TAU * flourish_t())
+		_drone.position += Vector3(0.1 * bank, 0.11 * pull + 0.13 * fw, -0.18 * pull + 0.24 * fire - 0.14 * rock)
+		_drone.rotation += Vector3(0.21 * pull - 0.17 * rock, 0.46 * check, -0.31 * bank + 0.18 * check)
+		_ring_pivot.rotation.z += 0.36 * pull - 0.38 * fire + 0.29 * check
+		_ring_pivot.scale *= 1.0 - 0.15 * pull + 0.19 * fire
+		_tool_l.rotation = Vector3(0.23 * move_blend - 0.36 * fw, -0.16 * fw, 0.15 * rock)
+		_tool_r.rotation = Vector3(0.3 * move_blend - 0.22 * pull, 0.27 * fw, 0.17 * pull)
+		_antenna.rotation = Vector3(-0.46 * move_blend + 0.28 * rock, 0, -0.32 * check + 0.16 * bank)
+		_tag.rotation = Vector3(0.39 * move_blend - 0.46 * rock, 0, -0.25 * bank + 0.47 * check)
+		_fins[0].rotation.z -= 0.54 * fire
+		_fins[1].rotation.z += 0.54 * fire
+		spread += 0.27 * fire + 0.15 * move_blend
 	# Each ability has its own pose over the cast pulse.
 	var t := cast_t()
 	var env := cast_env()
+	var lag := ease01((t - 0.09) / 0.16) * sin(TAU * (t - 0.09)) * env
+	_tag.rotation.z += 0.56 * lag
+	_antenna.rotation.x += 0.39 * lag
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
 			# Glint: the ring flips upright in front of the eye like a lens,
 			# the nose dips and fires through it, rocking back on the shot
 			# with the fins swept back.
-			var aim := ease01(t / 0.08)
+			var aim := ease01(t / 0.14)
 			var shot := ease01((t - 0.1) / 0.06)
 			_ring_pivot.rotation = Vector3(PI * 0.5 * aim * env, 0, deg_to_rad(-12.0) * (1.0 - aim * env))
 			_ring_pivot.position.z += 0.5 * aim * env
@@ -134,40 +158,50 @@ func _pose(delta: float) -> void:
 			_drone.position.z -= 0.18 * shot * env
 			_fins[0].rotation.y -= 0.9 * shot * env
 			_fins[1].rotation.y += 0.9 * shot * env
-			spread *= 1.0 - 0.4 * env
+			# Fold the long needle down and in before the lens locks.
+			_tool_l.rotation = _tool_l.rotation.lerp(Vector3(0.41, -0.19, -0.22), aim * env)
+			_tool_r.rotation = _tool_r.rotation.lerp(Vector3(0.64, 0.34, 0.25), aim * env)
+			spread *= 1.0 + 0.17 * aim * env
 		"W":
 			# Nanite Mend: banks hard and slides toward the ally, the ring
 			# rolled with it, and the motes stream far out in a wide arc.
-			var bank := ease01(t / 0.12)
-			_drone.rotation.z += 0.6 * bank * env
+			var bank := ease01(t / 0.16)
+			_tool_l.rotation.x -= (0.57 + 0.19 * lag) * bank * env
+			_tool_r.rotation.y += 0.26 * bank * env
+			_drone.rotation.z += (0.58 + 0.17 * lag) * bank * env
 			_drone.rotation.y += 0.5 * bank * env
-			_drone.position.x += 0.25 * bank * env
+			_drone.position.x += (0.37 + 0.1 * lag) * bank * env
 			_drone.position.y += 0.12 * bank * env
 			_ring_pivot.rotation.z -= 0.75 * bank * env
-			_fins[0].rotation.z += 0.6 * bank * env
-			_fins[1].rotation.z += 0.6 * bank * env
+			_fins[0].rotation.z += (0.58 + 0.17 * lag) * bank * env
+			_fins[1].rotation.z += (0.58 + 0.17 * lag) * bank * env
 			spread *= 1.0 + 1.3 * bank * env
 			tilt = 0.9 * bank * env
 		"E":
 			# Halo Field: the ring lifts up over the drone as a wide halo and
 			# the drone ducks under it, fins folding up and the motes drawn
 			# in tight to shield it.
-			var lift := ease01(t / 0.12)
-			_ring_pivot.position.y += 0.6 * lift * env
+			var lift := ease01(t / 0.16)
+			_tool_l.rotation += Vector3(0.23, -0.18, -0.37) * lift * env
+			_tool_r.rotation += Vector3(0.36, 0.18, 0.37) * lift * env
+			_ring_pivot.position.y += (0.68 + 0.08 * lag) * lift * env
 			_ring_pivot.rotation.z = deg_to_rad(-12.0) * (1.0 - lift * env)
 			_ring_pivot.scale = Vector3(1.0 + 0.45 * lift * env, 1.0, 1.0 + 0.45 * lift * env)
 			_drone.position.y -= 0.2 * lift * env
 			_drone.rotation.x -= 0.25 * lift * env
 			_fins[0].rotation.z += 1.0 * lift * env
 			_fins[1].rotation.z -= 1.0 * lift * env
-			spread *= 1.0 - 0.5 * lift * env
+			spread *= 1.0 - 0.17 * lift * env
 		"R":
 			# Mass Reboot: climbs high and turns a full circle, the ring
 			# flung out huge and level, fins flared wide and the motes
 			# spinning far out around it.
 			var up := ease01(t / 0.18)
-			_drone.position.y += 0.6 * sin(PI * clampf(t / 0.85, 0.0, 1.0))
-			_drone.rotation.y = TAU * ease01(t * 1.3) * env
+			_drone.position.y += (0.57 + 0.12 * lag) * up * env
+			_drone.rotation.y = TAU * ease01(t / 0.86)
+			_tool_l.rotation.z += 0.87 * up * env
+			_tool_r.rotation.z -= 0.87 * up * env
+			_antenna.rotation.z += 0.56 * lag
 			_ring_pivot.rotation.z = deg_to_rad(-12.0) * (1.0 - up * env)
 			_ring_pivot.scale = Vector3.ONE * (1.0 + 1.1 * up * env)
 			_fins[0].rotation.z -= 0.8 * up * env
@@ -181,6 +215,30 @@ func _pose(delta: float) -> void:
 
 ## Death: the drone's lift fails and it drops to the floor, ring askew.
 func _death_extra(d: float) -> void:
-	var fall := ease01(d / 0.45)
-	_drone.position.y = lerpf(HOVER, 0.28, fall) + 0.08 * sin(PI * clampf((d - 0.45) / 0.2, 0.0, 1.0))
-	_ring_pivot.rotation.x = 0.7 * fall
+	# The generic power-down lowers and squashes the whole model, including
+	# its floor disc. Land the hull independently and fan the tools clear.
+	position.y = 0.0
+	rotation = Vector3.ZERO
+	scale = Vector3.ONE
+	var fall := ease01((d - 0.09) / 0.43)
+	var rebound := sin(PI * clampf((d - 0.52) / 0.18, 0.0, 1.0))
+	var settle := ease01((d - 0.45) / 0.32)
+	_drone.position = Vector3(0.1 * fall, lerpf(HOVER, 0.435, fall * fall) + 0.1 * rebound, 0)
+	_drone.rotation = Vector3(0.21 * fall * (1.0 - settle), 0.2 * fall, -0.08 * rebound)
+	_tool_l.rotation = Vector3(-0.36 * fall, 0.49 * fall, 0.76 * fall)
+	_tool_r.rotation = Vector3(-0.32 * fall, -0.58 * fall, -0.73 * fall)
+	_antenna.rotation = Vector3(-0.52 * settle, 0, 0.25 * rebound)
+	_tag.rotation = Vector3(0.41 * settle, 0, -0.52 * fall)
+	_ring_pivot.rotation.x = 0.37 * fall
+	_shadow.scale = Vector3(1.0 - 0.25 * fall, 0.04, 1.0 - 0.25 * fall)
+	# Coast to a halt relative to the instant of power loss.
+	var start := time - d * DEATH_TIME
+	var coast := d * (1.0 - 0.5 * d) * DEATH_TIME
+	_ring.rotation.y = lerp_angle((start + coast) * 1.2, 0.0, settle)
+	for i in _motes.size():
+		var m := _motes[i]
+		m.rotation.y = lerp_angle((start + coast) * 1.8, 0.0, settle) + TAU * i / 3.0
+		m.rotation.x *= 1.0 - settle
+		m.rotation.z *= 1.0 - settle
+	for i in _fins.size():
+		_fins[i].rotation.z = (0.48 if i == 0 else -0.48) * fall

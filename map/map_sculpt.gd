@@ -199,19 +199,87 @@ static func sweep(st: SurfaceTool, sts: Array, profile: Array, closed: bool) -> 
 	var normals := _profile_normals(profile)
 	var count := sts.size()
 	var spans := count if closed else count - 1
+	if spans < 1 or np < 2:
+		return
+	# Every station's swept points are worked out once and shared by the spans
+	# on both sides of it (a map sweeps about a quarter of a million corners).
+	var rows := []
+	for stn: Array in sts:
+		rows.append(_station_row(stn, profile, normals))
 	for i in spans:
 		var sa: Array = sts[i]
 		var sb: Array = sts[(i + 1) % count]
+		var sa_s: float = sa[3]
 		var sb_s: float = sb[3]
 		if closed and i == count - 1:
-			sb_s = sa[3] + (sa[0] as Vector2).distance_to(sb[0])
+			sb_s = sa_s + (sa[0] as Vector2).distance_to(sb[0])
+		var ra: Array = rows[i]
+		var rb: Array = rows[(i + 1) % count]
+		var pa: PackedVector3Array = ra[0]
+		var pb: PackedVector3Array = rb[0]
+		var na: PackedVector3Array = ra[1]
+		var nb: PackedVector3Array = rb[1]
+		var ca: PackedColorArray = ra[2]
+		var cb: PackedColorArray = rb[2]
 		for m in np - 1:
-			_quad(st, [
-				_vertex(sa, sa[3], profile[m], normals[m][0]),
-				_vertex(sb, sb_s, profile[m], normals[m][0]),
-				_vertex(sb, sb_s, profile[m + 1], normals[m][1]),
-				_vertex(sa, sa[3], profile[m + 1], normals[m][1]),
-			])
+			var lo := m * 2
+			var hi := lo + 1
+			var a := pa[m]
+			var b := pb[m]
+			var c := pb[m + 1]
+			var d := pa[m + 1]
+			var uva := Vector2(sa_s, profile[m][1])
+			var uvc := Vector2(sb_s, profile[m + 1][1])
+			# Two triangles, a-b-c and a-c-d, each wound to face along its
+			# normals (Godot draws clockwise ones as front faces).
+			var cross := (b - a).cross(c - a)
+			if cross.length_squared() >= 1e-12:
+				var flip := cross.dot(na[lo] + nb[lo] + nb[hi]) > 0.0
+				_put(st, a, na[lo], uva, ca[m])
+				if flip:
+					_put(st, c, nb[hi], uvc, cb[m + 1])
+				_put(st, b, nb[lo], Vector2(sb_s, uva.y), cb[m])
+				if not flip:
+					_put(st, c, nb[hi], uvc, cb[m + 1])
+			cross = (c - a).cross(d - a)
+			if cross.length_squared() >= 1e-12:
+				var flip := cross.dot(na[lo] + nb[hi] + na[hi]) > 0.0
+				_put(st, a, na[lo], uva, ca[m])
+				if flip:
+					_put(st, d, na[hi], Vector2(sa_s, uvc.y), ca[m + 1])
+				_put(st, c, nb[hi], uvc, cb[m + 1])
+				if not flip:
+					_put(st, d, na[hi], Vector2(sa_s, uvc.y), ca[m + 1])
+
+
+## One station's part of a sweep: [the position and the color at each profile
+## point, and between them the normals at the two ends of each segment].
+static func _station_row(stn: Array, profile: Array, normals: Array) -> Array:
+	var np := profile.size()
+	var points := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var colors := PackedColorArray()
+	points.resize(np)
+	colors.resize(np)
+	norms.resize((np - 1) * 2)
+	for m in np:
+		var end: Vector2 = normals[m][0] if m < np - 1 else normals[m - 1][1]
+		var v := _vertex(stn, 0.0, profile[m], end)
+		points[m] = v[0]
+		colors[m] = v[3]
+	var lat: Vector2 = stn[1]
+	for m in np - 1:
+		for k in 2:
+			var n2: Vector2 = normals[m][k]
+			norms[m * 2 + k] = Vector3(lat.x * n2.x, n2.y, lat.y * n2.x).normalized()
+	return [points, norms, colors]
+
+
+static func _put(st: SurfaceTool, pos: Vector3, normal: Vector3, uv: Vector2, color: Color) -> void:
+	st.set_normal(normal)
+	st.set_uv(uv)
+	st.set_color(color)
+	st.add_vertex(pos)
 
 
 ## End cap for an open wall run: the right half of `profile` turned half a

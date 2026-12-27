@@ -41,8 +41,12 @@ func _camp_untouched(c) -> bool:
 	return true
 
 
+## Waits on the match clock. A real-time timer lets a busy machine run fewer
+## game seconds than asked, so waves and monsters would still be on their way.
 func _wait(game_seconds: float) -> void:
-	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
+	var until := Game.match_time + game_seconds
+	while Game.match_time < until:
+		await get_tree().process_frame
 
 
 func _run() -> void:

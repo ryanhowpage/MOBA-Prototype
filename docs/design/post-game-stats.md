@@ -12,13 +12,23 @@ F1 goes back to Voyager select and Esc to the main menu. Online, the screen
 stays up for `results_time` (30 s, in `data/draft_rules.tres`) before
 everyone goes back to the lobby.
 
+**Top Plays:** after an online match the server recorded (`--record`, as the
+DEV and LIVE servers do), the screen opens on the Top Plays tab, with the
+table one tab away. The server follows the match for its best moments (runs of
+kills, comebacks, won fights: the points are in `net/top_plays.gd`), cuts up to
+three out of the recording at the end and sends them, about 80 KB each
+(`net/top_plays_reel.gd`). The player's own game plays them behind the results
+(`net/clip_player.gd`), seen as a spectator sees the match, so what shows is
+the real scene and not a video. Without any plays the table takes over. Tests:
+`top_plays_smoke`, and `top_plays_online` in `tools/ci/run_tests.py`.
+
 **Columns:** level, K/D/A, KDA ((kills + assists) / deaths, deaths counted as
 at least 1), CS (minions and jungle monsters), gold earned (during the match,
 not what's left), damage to Voyagers with a bar split by type (orange
 kinetic, violet energy, white true), damage taken, damage mitigated (what
 Kinetic Resist and Energy Resist stopped), healing, shielding, crowd control (seconds
 of stun and slow on enemy Voyagers), tower and gate takedowns, objective
-takedowns (Relay creature, the salvage drone that drops the reward), wards
+takedowns (Relay Leviathan, the Salvage drone that drops the reward), wards
 (placed plus enemy wards destroyed) and MVP score. The best value in each
 column is gold. The hover breakdown adds kinetic, energy and true damage
 taken, total damage and damage to structures, healing and shielding on allies,

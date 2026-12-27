@@ -24,11 +24,6 @@ var fx_style := ""
 var visual_only := false
 var _time := 0.0
 var _next_tick := 0.0
-var _root: Node3D
-var _strands: Array[MeshInstance3D] = []
-var _knots: Array[MeshInstance3D] = []
-var _col := Color(0.71, 0.55, 1.0)
-var _accent := Color.WHITE
 
 
 func _ready() -> void:
@@ -45,7 +40,6 @@ func _process(delta: float) -> void:
 			if not _tick():
 				queue_free()
 				return
-	_animate()
 	if _time >= duration:
 		queue_free()
 
@@ -97,89 +91,12 @@ static func on(u) -> Array:
 
 # ------------------------------------------------------------ visuals
 
+## The braid between the two and the rings around them, drawn by the caster's
+## effect kit (visuals/fx_kits/ansible.gd).
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "quantum_pair")
-	_col = rec.color
-	_accent = rec.accent
-	_root = Node3D.new()
-	add_child(_root)
-	# Two strands braided around each other, and four knots riding them.
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.035
-	cm.bottom_radius = 0.035
-	cm.height = 1.0
-	cm.radial_segments = 6
-	for i in 2:
-		var mi := MeshInstance3D.new()
-		mi.mesh = cm
-		mi.material_override = DarkRelay.glow_mat(_col if i == 0 else _accent, 3.0)
-		mi.top_level = true
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_root.add_child(mi)
-		_strands.append(mi)
-	var sm := SphereMesh.new()
-	sm.radius = 0.09
-	sm.height = 0.18
-	var knot_mat := DarkRelay.glow_mat(Color.WHITE.lerp(_col, 0.4), 4.0)
-	for i in 4:
-		var k := MeshInstance3D.new()
-		k.mesh = sm
-		k.material_override = knot_mat
-		k.top_level = true
-		_root.add_child(k)
-		_knots.append(k)
-
-
-func _animate() -> void:
-	if _root == null:
-		return
-	if caster == null or target == null or not is_instance_valid(caster) or not is_instance_valid(target):
-		_root.visible = false
-		return
-	# The beam runs between the pair, so it would point at either end the
-	# viewer can't see: draw it only while both are seen.
-	if not (AbilityFx.viewer_sees(caster) and AbilityFx.viewer_sees(target)):
-		_root.visible = false
-		return
-	_root.visible = true
-	var p: Vector3 = caster.global_position + Vector3(0, 1.2, 0)
-	var q: Vector3 = target.global_position + Vector3(0, 1.2, 0)
-	var d := q - p
-	if d.length() < 0.1:
-		_root.visible = false
-		return
-	var side := d.cross(Vector3.UP).normalized()
-	if side.length() < 0.1:
-		side = Vector3.RIGHT
-	for i in 2:
-		# Each strand bows out to one side and back, swapping as it turns.
-		var wob := sin(_time * 5.0 + PI * i) * 0.18
-		var mid := (p + q) * 0.5 + side * wob + Vector3(0, cos(_time * 5.0 + PI * i) * 0.12, 0)
-		_aim(_strands[i], p, mid, q)
-	for i in _knots.size():
-		var f := fmod(_time * 0.8 + float(i) / _knots.size(), 1.0)
-		var pos := p.lerp(q, f) + side * sin(f * PI * 2.0 + _time * 5.0) * 0.18
-		_knots[i].global_position = pos
-		var pulse := 0.8 + 0.4 * sin(_time * 9.0 + i)
-		_knots[i].scale = Vector3.ONE * pulse
-
-
-## Stretches `mi` from `a` through `m` (bent at the middle, drawn as one
-## straight piece from a to b, nudged toward m).
-func _aim(mi: MeshInstance3D, a: Vector3, m: Vector3, b: Vector3) -> void:
-	var c := (a + b) * 0.5
-	var lift := m - c
-	var from := a + lift * 0.6
-	var to := b + lift * 0.6
-	var d := to - from
-	var l := d.length()
-	if l < 0.05:
-		mi.visible = false
-		return
-	mi.visible = true
-	var up := d / l
-	var x := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-	var z := x.cross(up).normalized()
-	mi.global_transform = Transform3D(Basis(x, up * l, z), (from + to) * 0.5)
+	var rec := FxCatalog.recipe(fx_style, "quantum_pair", self)
+	var kit := FxKit.for_rec(rec)
+	if kit != null:
+		kit.dress(self, self, rec)

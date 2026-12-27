@@ -37,5 +37,5 @@ static func try_toll(owner, u) -> void:
 		return
 	due[u] = Game.match_time + maxf(p.toll_interval, 0.2)
 	owner.set_meta("toll_due", due)
-	u.take_damage(amount(owner, p), owner, Unit.DMG_ENERGY)
+	u.take_damage_as(p, amount(owner, p), owner, Unit.DMG_ENERGY)
 	Game.emit_fx("passive", owner, null, {"target": u, "effect": "route_toll"})

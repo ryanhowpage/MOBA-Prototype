@@ -50,6 +50,8 @@ var shield_duration := 2.5
 var burst_damage := 0.0
 var burst_delay := 0.5
 var _burst_done := false
+## A Voyager's own effects (FxKit.dress) draw this line, its burst too.
+var _own_look := false
 var _lit_partner: WeakRef
 var _lit_ribbon: MeshInstance3D
 var _lit_next_update := 0.0
@@ -200,7 +202,7 @@ func _update_lit_route() -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "line")
+	var rec := FxCatalog.recipe(fx_style, "line", self)
 	_col = rec.color
 	_accent = rec.accent
 	var tc := Game.team_color(team)
@@ -214,12 +216,18 @@ func _build_visual() -> void:
 	add_child(_root)
 	# Local +Z runs along the line, +X across it.
 	_root.rotation.y = atan2(dir.x, dir.z)
+	# A Voyager's own effects draw the line; the rails still show its width.
+	var kit := FxKit.for_rec(rec)
+	var own := kit != null and kit.dress(self, _root, rec)
+	_own_look = own
 	# The ribbon on the ground, in the ability's color.
-	var ribbon := _quad(Vector2(width, len), Vector3(0, 0.04, 0), _col, 0.32 if look != "route" else 0.18, 1.4)
+	var ribbon: MeshInstance3D = null if own else _quad(Vector2(width, len), Vector3(0, 0.04, 0), _col, 0.32 if look != "route" else 0.18, 1.4)
 	# Team rails along both edges: thin for allies, thick for enemies.
 	var rail_w := 0.14 if hostile else 0.06
 	for s in [-1.0, 1.0]:
 		_quad(Vector2(rail_w, len), Vector3(s * width * 0.5, 0.05, 0), tc, 0.85, 2.0)
+	if own:
+		return
 	match look:
 		"frost":
 			# Long Burn's frozen path: jagged ice crystals along the trail.
@@ -270,6 +278,8 @@ func _build_visual() -> void:
 
 ## Prime Meridian's burst: the line flares bright for a moment.
 func _burst_flash() -> void:
+	if _own_look:
+		return
 	var len := maxf(length(), 0.2)
 	var flash := _quad(Vector2(width * 1.8, len), Vector3(0, 0.09, 0), _accent, 0.95, 4.0)
 	var tw := flash.create_tween()

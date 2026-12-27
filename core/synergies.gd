@@ -262,7 +262,7 @@ func on_ability_hit(caster, target, ability: AbilityData = null) -> void:
 		bond.ready_at = Game.match_time + s.combo_cooldown
 		bond.fires = int(bond.get("fires", 0)) + 1
 		var dmg: float = s.combo_damage + s.combo_damage_per_level * (caster.level - 1)
-		target.take_damage(dmg, caster, Unit.damage_type_from(s.combo_damage_type))
+		target.take_damage_as("bond", dmg, caster, Unit.damage_type_from(s.combo_damage_type))
 		combo_fired.emit(bond, caster, target, dmg)
 
 
@@ -403,7 +403,7 @@ func cut_cooldown(champ, slot_or_name: String, seconds: float) -> void:
 
 
 func bonus_damage(target, src, amount: float, kind: int) -> void:
-	target.take_damage(amount, src, kind)
+	target.take_damage_as("bond", amount, src, kind)
 
 
 func mark(target, key: String, dur: float) -> void:

@@ -367,7 +367,7 @@ func _charged_glove() -> void:
 	_place(astro, me)
 	_place(flashpoint, me + Vector3(3, 0, 0))
 	astro.passive_cooldown_left = 0.0
-	astro._charged_landing.clear()
+	astro._charged_bonus = 0.0
 	var hp0: float = flashpoint.hp
 	astro._release_attack(flashpoint)
 	await _wait(0.5)

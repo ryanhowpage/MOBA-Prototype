@@ -10,4 +10,4 @@ script = ExtResource("1")
 stream = ExtResource("2")
 bus = &"SFX"
 max_distance = 32.0
-volume_db = -10.0
+volume_db = -3.0

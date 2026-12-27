@@ -13,9 +13,9 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Ryan's Relay Launcher"
+      VALUE "FileDescription", "The Relay Launcher"
       VALUE "FileVersion", "1.0.0"
-      VALUE "ProductName", "Ryan's Relay"
+      VALUE "ProductName", "The Relay"
       VALUE "ProductVersion", "1.0.0"
       VALUE "OriginalFilename", "RelayLauncher.exe"
       VALUE "InternalName", "RelayLauncher"

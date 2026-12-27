@@ -161,6 +161,8 @@ func _run() -> void:
 					if bot.inventory.has_item(id):
 						finished[id] = true
 						room -= 1
+					elif bot.inventory.slots.any(func(held): return held != null and Shop._includes_component(held, id)):
+						finished[id] = true  # bought, then built into another item
 					elif room > 0 and not (Shop.active_limit_reached(bot.inventory, it) or Shop.group_conflict(bot.inventory, it)):
 						missing.append(id)
 				if not missing.is_empty():

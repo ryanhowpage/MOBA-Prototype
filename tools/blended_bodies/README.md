@@ -7,7 +7,9 @@ loads it, hides the parts it replaces from cameras and moves one bone per part
 every frame, so the model script's own procedural animation keeps driving the
 body. Thin trims, props, straps and all glow parts stay as separate pieces.
 
-Pilot (Dec 2026): Astronaut, Keel, Rivet, Beepis, Oort, Flashpoint.
+All 78 Voyagers on DEV have a body in `art/bodies/`. It is now the fallback: a
+Voyager's sculpted mesh (`tools/voyager_meshes`) is used first, and the blended
+body only shows if that mesh can't attach.
 
 ## Bake
 

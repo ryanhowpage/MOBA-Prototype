@@ -46,6 +46,7 @@ var _reset_armed_until := 0.0
 
 
 func _ready() -> void:
+	add_to_group(SettingsSync.EDITORS)
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var dim := ColorRect.new()
@@ -171,6 +172,7 @@ func _make_row(action: String) -> HBoxContainer:
 	var reset := Button.new()
 	reset.text = "↺"
 	reset.custom_minimum_size = Vector2(32, 30)
+	reset.theme_type_variation = DarkRelay.ICON_BUTTON
 	reset.tooltip_text = "Back to the default key"
 	reset.pressed.connect(func() -> void:
 		_cancel_capture()

@@ -1,6 +1,8 @@
 extends Node
 ## Loopback ENet host and two clients on separate SceneMultiplayer roots.
 ## Exercise the real dedicated-server FX/private RPCs and client decoder without a draft.
+const Held := preload("res://tests/held.gd")
+
 var peers: Array[DedicatedServer] = []
 var endpoints: Array[ENetMultiplayerPeer] = []
 var worlds: Array[ClientWorld] = []
@@ -103,8 +105,9 @@ func run() -> void:
 
 func samples(host: DedicatedServer) -> void:
 	var tested := {}
+	var wave_ids := ["everyone_out", "deep_bore", "doors_shut", "stowed_in_the_hold", "nobody_saw_her"].filter(func(id: String) -> bool: return not Held.bond_out(id))
 	for s in Synergies.load_all():
-		if s.bond_id.is_empty() or tested.has(s.trigger):
+		if s.bond_id.is_empty() or (tested.has(s.trigger) and s.bond_id not in wave_ids):
 			continue
 		tested[s.trigger] = true
 		var crew := [s.champion_a, s.champion_b] if s.trigger != "squad" else [
@@ -145,6 +148,7 @@ func samples(host: DedicatedServer) -> void:
 		while Time.get_ticks_msec() < until and not (expected in callouts[0] and expected in callouts[1] and chip_matches(s.display_name)):
 			await get_tree().process_frame
 		check(expected in callouts[0] and expected in callouts[1], s.trigger + " reaches both teams with correct callout")
+		wave_ids.erase(s.bond_id)
 		check(chip_matches(s.display_name), s.trigger + " updates the bonded player's chip")
 		Game.synergies = null
 		syn.free()
@@ -152,6 +156,7 @@ func samples(host: DedicatedServer) -> void:
 			u.free()
 		for view in worlds:
 			view._units.clear()
+	check(wave_ids.is_empty(), "every Wave 1 bond in this build crossed the network")
 	check(tested.size() == 8, "all eight templates crossed the network")
 
 

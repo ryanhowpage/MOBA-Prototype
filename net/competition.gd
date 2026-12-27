@@ -50,6 +50,9 @@ var pauses_always := false
 var team_names: Array = ["", "", ""]
 var series_length := 1
 var series_wins: Array = [0, 0, 0]
+## An awarded head start follows its team on side swaps and survives a reset.
+var start_wins: Array = [0, 0, 0]
+var _event_args := {}
 var series_over := false
 var used_voyagers: Array = [[], [], []]
 var _official_override = null
@@ -80,6 +83,7 @@ var results_dir := "user://results"
 var paused := false
 var paused_team := -1
 var paused_by := ""
+var pause_reason := ""
 ## Seconds this pause has lasted.
 var pause_elapsed := 0.0
 ## Seconds until play resumes, or -1 when no resume is counting down.
@@ -110,6 +114,8 @@ func read_arg(key: String, value: String) -> bool:
 		"series":
 			var n := value.to_int()
 			series_length = n if n in SERIES_LENGTHS else 1
+		"series-wins", "start-wins", "used-voyagers":
+			_event_args[key] = value
 		"team-names":
 			var names := value.split(",")
 			for i in mini(names.size(), team_names.size()):
@@ -207,10 +213,61 @@ func set_rules(rules: Dictionary) -> bool:
 	return changed
 
 
+## Apply once after all launch options, independent of argument order.
+## A head start counts toward the score, never the number of games played.
+func restore_event_series(sides: int) -> bool:
+	if _event_args.is_empty():
+		return true
+	if event_match.is_empty() or draft_format != FORMAT_TOURNAMENT or sides not in [2, 3]:
+		return false
+	var score := [0, 0, 0]
+	var initial := [0, 0, 0]
+	var locks := [[], [], []]
+	for key in ["series-wins", "start-wins"]:
+		if not _event_args.has(key):
+			continue
+		var values: PackedStringArray = _event_args[key].split(",")
+		if values.size() != sides:
+			return false
+		for side in sides:
+			if values[side] not in ["0", "1", "2"]:
+				return false
+			if key == "series-wins":
+				score[side] = values[side].to_int()
+			else:
+				initial[side] = values[side].to_int()
+	var played := 0
+	for side in sides:
+		if initial[side] > score[side] or score[side] >= wins_needed():
+			return false
+		played += score[side] - initial[side]
+	if _event_args.has("used-voyagers"):
+		var rows: PackedStringArray = _event_args["used-voyagers"].split(":")
+		if not fearless or rows.size() != sides:
+			return false
+		var safe := RegEx.create_from_string("^[a-z0-9_]{1,40}\\z")
+		for side in sides:
+			if rows[side].is_empty():
+				continue
+			var ids := rows[side].split(",")
+			if ids.size() > 20:
+				return false
+			for id in ids:
+				if safe.search(id) == null:
+					return false
+				locks[side].append("res://data/%s.tres" % id)
+	start_wins = initial
+	series_wins = score
+	games_played = played
+	used_voyagers = locks
+	_event_args.clear()
+	return true
+
+
 func reset_series() -> void:
 	selection_team = -1
 	used_voyagers = [[], [], []]
-	series_wins = [0, 0, 0]
+	series_wins = start_wins.duplicate()
 	series_over = false
 	games_played = 0
 
@@ -218,7 +275,9 @@ func reset_series() -> void:
 ## A new match is about to be drafted.
 func on_draft_start() -> void:
 	if series_over:
+		var holder := selection_team
 		reset_series()
+		selection_team = holder
 
 
 ## A new match has started: pause counts start over.
@@ -226,6 +285,7 @@ func on_match_start() -> void:
 	paused = false
 	paused_team = -1
 	paused_by = ""
+	pause_reason = ""
 	pause_elapsed = 0.0
 	resume_left = -1.0
 	pauses_used = [0, 0, 0]
@@ -253,6 +313,7 @@ func try_pause(team: int, who: String, admin: bool) -> String:
 	paused = true
 	paused_team = team if not admin else -1
 	paused_by = who
+	pause_reason = ""
 	pause_elapsed = 0.0
 	resume_left = -1.0
 	return ""
@@ -287,6 +348,7 @@ func tick(delta: float) -> String:
 			paused = false
 			paused_team = -1
 			paused_by = ""
+			pause_reason = ""
 			resume_left = -1.0
 			return "resumed"
 		return ""
@@ -319,14 +381,18 @@ func on_match_won(team: int, picks: Array = []) -> String:
 		return ""
 	if series_wins[team] >= wins_needed():
 		series_over = true
-		return "%s wins the series %s" % [display_name(team), score_text()]
+		return "%s wins the series %s" % [display_name(team), score_text(team)]
 	return "Series: %s" % score_text()
 
 
-## "2-1" (or "1-0-1" with three teams), in team order.
-func score_text() -> String:
+## Team order for the running score. Put the winner first in the final notice.
+func score_text(winner := -1) -> String:
 	var parts: Array = []
+	if winner >= 0:
+		parts.append(str(series_wins[winner]))
 	for t in Game.teams():
+		if t == winner:
+			continue
 		parts.append(str(series_wins[t]))
 	return "-".join(parts)
 
@@ -334,7 +400,7 @@ func score_text() -> String:
 func display_name(team: int) -> String:
 	if team >= 0 and team < team_names.size() and team_names[team] != "":
 		return team_names[team]
-	return Game.TEAM_NAMES[team] if team >= 0 and team < Game.TEAM_NAMES.size() else "Neutral"
+	return Game.side_name(team)
 
 
 ## What every client is told (inside the lobby message, under "comp").
@@ -343,7 +409,7 @@ func state() -> Dictionary:
 		"series": series_length, "series_wins": series_wins.duplicate(), "series_over": series_over,
 		"games": games_played, "pauses_allowed": pauses_allowed(), "pauses_per_team": pauses_per_team,
 		"pause_budget": pause_budget, "pause_min": pause_min, "password": password != "",
-		"paused": paused, "paused_team": paused_team, "paused_by": paused_by,
+		"paused": paused, "paused_team": paused_team, "paused_by": paused_by, "pause_reason": pause_reason,
 		"pause_elapsed": pause_elapsed, "resume_left": resume_left,
 		"pauses_used": pauses_used.duplicate(), "pause_seconds_used": pause_seconds_used.duplicate(),
 		"selection_team": selection_team}

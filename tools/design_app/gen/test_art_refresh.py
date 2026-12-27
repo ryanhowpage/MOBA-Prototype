@@ -44,6 +44,29 @@ class ArtRefreshTests(unittest.TestCase):
             self.assertEqual(read("build-creator")["icons"]["gone"], OLD)
             self.assertIn("sword", read("item-codex")["icons"])  # item added from a snapshot
 
+    def test_review_icons_and_art_files(self):
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+        with tempfile.TemporaryDirectory() as folder:
+            root, out = Path(folder, "repo"), Path(folder, "out")
+            for name in ("portraits/tank.png", "abilities/tank_q.png", "items/shield.png", "splash/tank.jpg"):
+                path = root / "art" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(png)
+            (out / "review").mkdir(parents=True)
+            page = out / "review/index.html"
+            page.write_text(MARKER + json.dumps({"v": [{"id": "tank", "por": OLD, "ab": [{"key": "Q"}]}]}) + "</script>", encoding="utf8")
+            build_pages.ROOT, saved = root, build_pages.ROOT
+            try:
+                build_pages.refresh_review_art(out)
+                build_pages.copy_art(out)
+            finally:
+                build_pages.ROOT = saved
+            card = json.loads(page.read_text(encoding="utf8").removeprefix(MARKER).removesuffix("</script>"))["v"][0]
+            self.assertEqual(card["por"], OLD)  # the weekly rebuild picks this one
+            self.assertTrue(card["ab"][0]["icon"].startswith("data:image/"))
+            for name in ("splash/tank.jpg", "portraits/tank.webp", "items/shield.webp"):
+                self.assertTrue((out / "art" / name).is_file(), name)
+
     def test_fill_only_keeps_embedded_art(self):
         png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
         with tempfile.TemporaryDirectory() as folder:

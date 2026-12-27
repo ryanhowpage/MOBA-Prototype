@@ -158,6 +158,54 @@ def refresh_art(out):
     save_page_data(path, source, start, end, data)
 
 
+def refresh_review_art(out):
+    """Voyager And Item Review: the ability icons of every kit."""
+    path = out / "review" / "index.html"
+    source, start, end, data = page_data(path)
+    for card in data["v"]:
+        portrait = card.get("por")
+        fill_voyager_art(card)
+        card["por"] = portrait  # The weekly rebuild already picked it.
+    save_page_data(path, source, start, end, data)
+
+
+def rework_icons(path):
+    """Voyager Rework Sheet: passive and ability icons next to voyagers.json, by "<Voyager file>_<key>".
+
+    A file of its own, so a Sync only downloads it again when the art changes."""
+    icons = {}
+    for name in json.loads(path.read_text(encoding="utf-8"))["files"]:
+        ident = name.removesuffix(".tres")
+        for key in ("passive", "q", "w", "e", "r"):
+            uri = art_uri(f"abilities/{ident}_{key}", f"abilities/{ident}_{key}1", size=ABILITY_SIZE)
+            if uri:
+                icons[f"{ident}_{key}"] = uri
+    path.with_name("icons.json").write_text(json.dumps(icons), encoding="utf-8")
+
+
+ART_FILES = (  # folder, source type, name in the pages, format, size, quality
+    ("splash", ".jpg", ".jpg", "JPEG", (960, 540), 80),
+    ("portraits", ".png", ".webp", "WEBP", (96, 96), 82),
+    ("items", ".png", ".webp", "WEBP", (80, 80), 82),
+)
+
+
+def copy_art(out):
+    """Pictures the pages load as files: art/<folder>/<id>, shrunk when Pillow is installed (as they are otherwise)."""
+    for name, source, target, kind, size, quality in ART_FILES:
+        folder = out / "art" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        for path in sorted((ROOT / "art" / name).glob("*" + source)):
+            destination = folder / (path.stem + target)
+            try:
+                from PIL import Image
+                image = Image.open(path).convert("RGB" if kind == "JPEG" else "RGBA")
+                image.thumbnail(size, Image.LANCZOS)
+                image.save(destination, kind, quality=quality)
+            except ImportError:
+                shutil.copyfile(path, destination)
+
+
 def refresh_item_icons(icons, items=(), replace=True):
     """Item icons from DEV art/items/ for every icon key and every listed item
     (items added from a snapshot get one too). replace=False only fills gaps."""
@@ -180,6 +228,21 @@ def refresh_item_voyagers(items, voyagers):
                 names.setdefault(ident, set()).add(row["n"])
     for item in items:
         item["voy"] = sorted(names.get(item["id"], ()))
+
+
+CHANGE_LABELS = {"n": "name", "st": "stats", "tal": "talents", "ab": "abilities",
+                 "pas": "passive", "desc": "description", "col": "color", "cls": "class",
+                 "fac": "faction", "prof": "damage profile", "back": "backstory",
+                 "r": "recipe", "t": "tier", "idn": "identity", "fl": "flavor text",
+                 "act": "active", "eff": "effect", "u": "unique", "ug": "unique group",
+                 "buy": "purchasable", "up": "upgrade", "body": "description",
+                 "b": "base stats", "bl": "recommended builds"}
+
+
+def changed_fields(before, after):
+    """Plain names of the fields that differ between LIVE and DEV, or None."""
+    return [CHANGE_LABELS.get(key, key) for key in sorted(after)
+            if key != "s" and before.get(key) != after[key]] or None
 
 
 def refresh_codex(path, group, dev, live):
@@ -233,44 +296,75 @@ def refresh_codex(path, group, dev, live):
             card["new"] = ident not in live[group]
             card["chg"] = None
             if dev is not None and not card["new"]:
-                before, after = live[group][ident], dev[group][ident]
-                labels = {"n": "name", "st": "stats", "tal": "talents", "ab": "abilities",
-                          "pas": "passive", "desc": "description", "col": "color", "cls": "class",
-                          "fac": "faction", "prof": "damage profile", "back": "backstory",
-                          "r": "recipe", "t": "tier", "idn": "identity", "fl": "flavor text",
-                          "act": "active", "eff": "effect", "u": "unique", "ug": "unique group",
-                          "buy": "purchasable", "up": "upgrade", "body": "description",
-                          "b": "base stats", "bl": "recommended builds"}
-                card["chg"] = [labels.get(key, key) for key in sorted(after)
-                               if before.get(key) != after[key]] or None
+                card["chg"] = changed_fields(live[group][ident], dev[group][ident])
     data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     path.write_text(source[:start] + data + source[end:], encoding="utf-8")
 
 
-def refresh_build_creator(path, dev):
-    """Refresh Voyager labels and add new Voyagers from DEV."""
-    source = path.read_text(encoding="utf-8")
-    marker = '<script id="data" type="application/json">'
-    start = source.index(marker) + len(marker)
-    end = source.index("</script>", start)
-    page = json.loads(source[start:end])
+def build_creator_voyager(card, row):
+    """Bring one Build Creator Voyager card up to DEV. Pictures stay; refresh_art() swaps those."""
+    card.update({key: row[key] for key in ("n", "cls", "title", "prof", "b")})
+    card["pas"] = {**(card.get("pas") or {}), **row["pas"]} if row["pas"] else None
+    icons = {a["key"]: a["icon"] for a in card.get("ab", []) if a.get("icon")}
+    card["ab"] = []
+    for ability in row["ab"]:
+        fresh = {key: ability[key] for key in ("key", "name", "text", "cd", "mana", "dtype")}
+        if "alt" in ability:
+            fresh["alt"] = {key: ability["alt"][key] for key in ("name", "text", "cd", "mana")}
+        if ability["key"] in icons:
+            fresh["icon"] = icons[ability["key"]]
+        card["ab"].append(fresh)
+    card["bl"] = [dict(name=build["name"], tag=build["tag"], items=[pick[:2] for pick in build["items"]])
+                  for build in row.get("bl", [])]
+
+
+def build_creator_items(items, rows, live_rows):
+    """Bring the Build Creator's shop up to DEV: new items, stats, costs, text, recipes and class tags."""
+    colors = {label: color for card in items for _, label, color in card["st"]}
+    existing = {card["id"]: card for card in items}
+    items[:] = [existing.get(ident) or dict(id=ident) for ident in rows]
+    for card in items:
+        row = rows[card["id"]]
+        card.update({key: row[key] for key in ("n", "t", "cost", "s", "cls", "u", "ug", "ward", "idn",
+                                               "buy", "stack", "body", "fl", "r")})
+        card["c"] = row["category"]
+        card["st"] = []
+        for value, label in row["st"]:
+            label = label.replace("heal and shield power", "heal & shield power")
+            card["st"].append([value, label, colors.get(label, "u")])
+        card["act"] = row["act"]["cd"] if row["act"] else None
+        card["noslot"] = row["ward"] or card["id"] == "forge_core"
+        before = None if live_rows is None else live_rows.get(card["id"])
+        card["new"] = live_rows is not None and before is None
+        card["chg"] = changed_fields(before, row) if before else None
+        card["into"] = []
+    by_id = {card["id"]: card for card in items}
+    for card in items:
+        for part in dict.fromkeys(card["r"]):
+            if part in by_id:
+                by_id[part]["into"].append(card["id"])
+
+
+def refresh_build_creator(path, dev, live=None):
+    """Rebuild every Voyager kit and shop item on the Build Creator from DEV."""
+    source, start, end, page = page_data(path)
+    if all("s" in row for row in dev["items"].values()):  # Older dumps lack raw stats: keep the snapshot.
+        build_creator_items(page["items"], dev["items"], live and live["items"])
     refresh_item_voyagers(page["items"], dev["voyagers"])
+    page["voy"] = [card for card in page["voy"] if card["id"] in dev["voyagers"]]
     have = {card["id"]: card for card in page["voy"]}
     for ident, row in sorted(dev["voyagers"].items()):
-        if ident in have:
-            have[ident]["n"] = row["n"]
+        if "b" not in row:  # Older dumps lack base stats: only the name can change.
+            if ident in have:
+                have[ident]["n"] = row["n"]
             continue
-        if "b" not in row:
-            continue
-        card = dict(id=ident, n=row["n"], cls=row["cls"], title=row["title"], prof=row["prof"],
-                    por="", pas=dict(row["pas"]) if row["pas"] else None,
-                    ab=[{k: a[k] for k in ("key", "name", "text", "cd", "mana", "dtype")} for a in row["ab"]],
-                    b=row["b"], bl=[dict(name=b["name"], tag=b["tag"], items=[i[:2] for i in b["items"]])
-                                    for b in row.get("bl", [])])
-        page["voy"].append(card)
+        if ident not in have:
+            have[ident] = dict(id=ident, por="")
+            page["voy"].append(have[ident])
+        build_creator_voyager(have[ident], row)
     page["voy"].sort(key=lambda card: card["n"].lower())
-    data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    path.write_text(source[:start] + data + source[end:], encoding="utf-8")
+    page["dev"] = dev["commit"]
+    save_page_data(path, source, start, end, page)
 
 
 def add_web_shell(out):
@@ -278,6 +372,8 @@ def add_web_shell(out):
 
     The tab list comes from app/tabs.json, the same file the Windows app embeds."""
     shutil.copytree(APP / "web", out, dirs_exist_ok=True)
+    (out / "theme").mkdir(exist_ok=True)
+    shutil.copyfile(APP / "app/logo.svg", out / "theme/logo.svg")  # The Windows app embeds the same file.
     tabs = json.loads((APP / "app/tabs.json").read_text(encoding="utf-8"))
     shell = out / "index.html"
     source = shell.read_text(encoding="utf-8")
@@ -301,7 +397,7 @@ def refresh_class_counts(path):
     block = re.sub(r'\["(\w+)",\d+,', lambda m: f'["{m.group(1)}",{counts.get(m.group(1), 0)},', page[start:end])
     page = page[:start] + block + page[end:]
     page = re.sub(r"Class counts and theme examples come from the \d+ Voyagers on the DEV build as of [^.]*\.",
-                  f"Class counts come from the {sum(counts.values())} Voyagers on DEV and refresh with every DEV build; theme examples date from 30 Nov 2026.", page)
+                  f"Class counts come from the {sum(counts.values())} Voyagers on DEV and refresh with every DEV build; theme examples date from Dec 23, 2026.", page)
     path.write_text(page, encoding="utf-8")
 
 
@@ -330,11 +426,14 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
             if live is not None:
                 refresh_codex(out / "live" / directory / "index.html", group, live, live)
         if dev is not None:
-            refresh_build_creator(out / "build-creator" / "index.html", dev)
+            refresh_build_creator(out / "build-creator" / "index.html", dev, live)
     refresh_art(out)
+    refresh_review_art(out)
+    copy_art(out)
     # Rework sheets: after the codex refresh, so they pick up the fresh ability text and item icons.
     subprocess.run([sys.executable, APP / "gen/rework_build_data.py", ROOT,
                     out / "rework/voyagers.json", "--codex", out / "voyager-codex/index.html"], check=True)
+    rework_icons(out / "rework/voyagers.json")
     subprocess.run([sys.executable, APP / "gen/item_rework_data.py", ROOT,
                     out / "item-rework/items.json", out / "item-codex/index.html"], check=True)
     refresh_class_counts(out / "new-voyager/index.html")
