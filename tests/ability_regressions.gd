@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -125,3 +125,13 @@ func storm() -> void:
 	s._shove(e, Vector3.ZERO, 3.0, c)
 	check(e.cc_by == null, "D20 no blocked shove credit")
 	s.free()
+
+
+func planets() -> void:
+	var c := spawn("orrery")
+	var p = PlanetOrbiter.grant(c, c, 1, 6.0)[0]
+	p._process(1.0)
+	var q = PlanetOrbiter.grant(c, c, 1, 6.0)[0]
+	p._process(0.1)
+	q._process(0.1)
+	check(Vector2(p.position.x + q.position.x, p.position.z + q.position.z).length() < 0.001, "D21 opposite planets")

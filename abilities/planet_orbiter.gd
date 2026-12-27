@@ -123,6 +123,9 @@ static func _nearest_enemy(owner, from: Vector3, r: float):
 
 
 func _ready() -> void:
+	var mates := planets_on(host, owner_unit)
+	if not mates.is_empty():
+		_angle = mates[0]._angle
 	all.append(self)
 	_born = Game.match_time + randf() * 0.001
 	if fx_style == "" and owner_unit != null and is_instance_valid(owner_unit) and ability != null:
