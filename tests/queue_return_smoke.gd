@@ -11,6 +11,7 @@ func check(ok: bool, label: String) -> void:
 
 func _ready() -> void:
 	empty_custom()
+	repeat_watch_series()
 	substitute()
 	late_load()
 	ping_privacy()
@@ -128,6 +129,26 @@ class LocalRPC extends MultiplayerAPIExtension:
 		if _method == &"_draft":
 			states[_peer] = _args[0]
 		return OK
+
+
+func repeat_watch_series() -> void:
+	var s := DedicatedServer.new()
+	s.name = "SeriesFixture"
+	var path := NodePath(str(get_path()) + "/SeriesFixture")
+	get_tree().set_multiplayer(LocalRPC.new(), path)
+	add_child(s)
+	s.is_server = true
+	s._build_seats()
+	s._spectators[7] = s._new_spectator("Watcher", 0)
+	for length in [1, 3, 5]:
+		s.comp.set_rules({"series": length})
+		s.comp.series_over = true
+		s._watch_bots = false
+		s._spectators[7].tokens = 9.0
+		s.rpc_lobby_start()
+		check(s._watch_bots and s._watch_series == (length > 1), "restart Watch Bots best of %d" % length)
+	s.free()
+	get_tree().set_multiplayer(null, path)
 
 
 class Pilot extends RefCounted:

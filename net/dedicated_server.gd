@@ -5446,7 +5446,7 @@ func rpc_lobby_start() -> void:
 			return
 		sp.tokens -= 1.0
 		_watch_bots = true
-		_watch_series = comp.series_length > 1 and not comp.series_over
+		_watch_series = comp.series_length > 1
 		_update_countdown()
 		_broadcast_lobby()
 		_notice_everyone("%s started a match of bots to watch" % sp.name, DarkRelay.UI_LINE)
