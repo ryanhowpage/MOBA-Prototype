@@ -23,7 +23,7 @@ static func _cue(champ, id: String, target = null) -> void:
 
 static func _bonus(champ, target, id: String) -> void:
 	var amount: float = ReactorPage.value(champ, id, "damage") + champ.level * ReactorPage.value(champ, id, "per_level")
-	target.take_damage(amount, champ)
+	target.take_damage_as("reactor:" + id, amount, champ)
 	_cue(champ, id, target)
 
 
@@ -65,7 +65,7 @@ static func _hit(champ, target, dealt: float, ability: bool, a: AbilityData = nu
 		if cost > 0.0 and s.get("furnace_mana", 0.0) >= cost and used.get(slot) != token:
 			s.furnace_mana -= cost
 			used[slot] = token
-			target.take_damage(champ.max_mana * ReactorPage.value(champ, "mana_furnace", "max_mana_pct"), champ)
+			target.take_damage_as("reactor:mana_furnace", champ.max_mana * ReactorPage.value(champ, "mana_furnace", "max_mana_pct"), champ)
 			_cue(champ, "mana_furnace", target)
 
 

@@ -97,6 +97,17 @@ func _run() -> void:
 	Game.picked_reactor_page.nodes["power_coil"] = 1
 	var r := await _open()
 	_check(r != null and r.player != null and r.player.is_player, "range opens with a player Voyager")
+	var original_file := SavedBuilds.file_path
+	SavedBuilds.file_path = "user://practice_builds_%d.cfg" % OS.get_process_id()
+	var cfg := ConfigFile.new()
+	cfg.set_value(SavedBuilds.SECTION, SavedBuilds.champion_id(r.player.data), [{"name": "Other"}, {"core": []}])
+	_check(cfg.save(SavedBuilds.file_path) == OK, "write a build missing its name")
+	SavedBuilds.reload_builds()
+	_check(r.saved_build_names() == PackedStringArray(["Untitled Build", "Other"]), "Practice lists a build missing its name")
+	_check(r.load_build("Untitled Build") and r.load_build("Other"), "Practice loads both unnamed and named builds")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SavedBuilds.file_path))
+	SavedBuilds.file_path = original_file
+	SavedBuilds.reload_builds()
 	_check(r.player.reactor_page == ReactorPage.recommended(r.player.data.champion_class), "Practice ignores the previous match reactor page")
 	_check(Game.practice == r, "Game.practice is the range")
 	_check(r.dummies.size() == TrainingDummy.NAMES.size(), "five dummies")

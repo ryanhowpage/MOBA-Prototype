@@ -28,6 +28,10 @@ var _heel_mat: StandardMaterial3D
 var _fin: Array[Node3D] = []
 var _blades: Array[Node3D] = []
 var _swing := 0
+## The two scorched tails of her courier's sash, hanging from the back of the
+## belt. Nothing swings them yet: they are there for her animations.
+var _sash_l: Node3D
+var _sash_r: Node3D
 
 
 func _build() -> void:
@@ -83,6 +87,8 @@ func _build() -> void:
 	for leg in [leg_l, leg_r]:
 		part(box(0.14, 0.3, 0.06), mat_trim, Vector3(0, -0.62, 0.08), Vector3.ZERO, Vector3.ONE, leg)
 		part(cyl(0.04, 0.06, 0.1, 8), _heel_mat, Vector3(0, -0.91, -0.1), Vector3(-70, 0, 0), Vector3.ONE, leg)
+	_sash_l = pivot(Vector3(0.065, 0.13, -0.125), hips)
+	_sash_r = pivot(Vector3(-0.065, 0.13, -0.125), hips)
 
 
 func on_attack() -> void:
@@ -92,11 +98,62 @@ func on_attack() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	# Attack: alternating slashes from each blade.
-	var swing_arm := arm_r if _swing == 0 else arm_l
-	var side := -1.0 if _swing == 0 else 1.0
-	swing_arm.rotation.x -= windup_blend * 1.5 + attack_kick * 0.4
-	swing_arm.rotation.z += side * (windup_blend * 0.4 - attack_kick * 0.9)
+	torso.position.y = 0.0
+	# Restless guard. Leave the mesh fingerprint at time zero untouched.
+	if time > 0.0 and not dying:
+		var heat := sin(time * 5.6) * idle_weight()
+		var beat := sin(TAU * 3.0 * flourish_t())
+		var spring := flourish() * beat * beat
+		# Let the torso take the fast part of each bounce so the knees
+		# can follow without snapping straight between beats.
+		var give := 0.018 * ease01(2.0 * flourish()) * beat * beat
+		hips.position.y += give
+		torso.position.y = -give
+		var ready := ease01(time / 0.25) * idle_weight()
+		torso.rotation.x += 0.13 * ready + 0.04 * heat
+		torso.rotation.y += 0.14 * sin(time * 2.8) * ready
+		head.rotation.x -= 0.09 * ready
+		arm_l.rotation += Vector3(-0.34 * ready - 0.19 * heat, 0, 0.22 * ready + 0.32 * spring)
+		arm_r.rotation += Vector3(0.18 * ready + 0.15 * heat, 0, -0.24 * ready - 0.32 * spring)
+		arm_l.rotation.x += 0.26 * move_blend
+		arm_r.rotation.x += 0.26 * move_blend
+	# The last blade finishes its stroke even if the other is already drawing.
+	# Keep the windup envelope on cancellation, suppressing it only at contact.
+	var incoming := arm_l if _swing == 0 else arm_r
+	var outgoing := arm_r if _swing == 0 else arm_l
+	var side := 1.0 if _swing == 0 else -1.0
+	var turn := 0.0
+	if time > 0.0 and (windup_blend > 0.0 or attack_kick > 0.0):
+		var attack_weight := 1.0 - cast_env()
+		var stance := 1.0 - move_blend
+		var draw := attack_weight * windup_blend * (1.0 - ease01(attack_kick / 0.29))
+		var hit := attack_weight * ease01(attack_kick / 0.55)
+		var cut := ease01((0.88 - attack_kick) / 0.55)
+		var plant := hit * (0.58 + 0.42 * attack_kick) * stance
+		var front := leg_r if side > 0.0 else leg_l
+		var rear := leg_l if side > 0.0 else leg_r
+		# The winding arm becomes the cutting arm on release. Let the
+		# shoulder lead, then carry the edge across the far cheek.
+		turn = side * (0.52 * draw + (0.58 + 0.31 * cut) * hit)
+		hips.position.z += 0.4 * plant
+		hips.position.y -= 0.045 * plant
+		rear.rotation.x += asin(0.4 * plant / hip_height)
+		front.rotation.x -= 0.055 * plant
+		front.position.y += 0.08 * sin(PI * plant)
+		hips.rotation.y += 0.16 * turn
+		torso.rotation.y = lerpf(torso.rotation.y, 0.0, hit) + turn
+		torso.rotation.x = lerpf(torso.rotation.x, 0.72, hit * stance) - 0.11 * draw * stance
+		head.rotation.y -= turn * 0.74
+		head.rotation.x -= 0.49 * hit * stance
+		_arm(incoming, Vector3(-1.87, side * 0.2, side * 1.16), draw)
+		_arm(outgoing, Vector3(-0.78, 0.0, side * 0.12), draw)
+		_arm(incoming, Vector3(0.74, 0.0, side * 0.68), hit)
+		# The common attack twist is right-handed. Cancel its bias so
+		# left and right cuts reach the same line through the target.
+		if motion != null:
+			torso.rotation.y -= motion.atk_twist * 0.4 * attack_kick * attack_weight
+		var sweep := side * (-0.68 + 0.62 * cut)
+		_arm(outgoing, Vector3(-2.13 + 0.26 * cut, 0.0, sweep), hit)
 	var seam := 2.0 + sin(time * 5.0) * 0.3 + windup_blend
 	var blade := 2.2 + windup_blend * 3.0 + attack_kick * 2.0
 	var heel := 1.0 + move_blend * 2.0
@@ -111,36 +168,41 @@ func _pose(_delta: float) -> void:
 		"Q":
 			# Ember Slash: both blades cocked to her left at shoulder height,
 			# then one flat sweep across to the right, hips turning with it.
-			var cock := ease01(t / 0.04)
+			var cock := ease01(t / 0.08)
 			var cut := ease01((t - 0.03) / 0.1)
-			_arm(arm_l, Vector3(-1.45, 0.0, lerpf(1.0, -0.55, cut)), cock * w)
-			_arm(arm_r, Vector3(-1.5, 0.0, lerpf(0.75, -1.2, cut)), cock * w)
-			torso.rotation.y += lerpf(0.6, -0.65, cut) * cock * w
-			hips.rotation.y += lerpf(0.2, -0.25, cut) * cock * w
-			leg_l.rotation.x -= 0.25 * cock * w
+			var sweep := ease01((t - 0.065) / 0.125)
+			var reach := cock * w * (1.0 - 0.35 * ease01((t - 0.22) / 0.56))
+			_arm(arm_l, Vector3(-1.42, 0.0, lerpf(1.0, -0.48, sweep)), reach)
+			_arm(arm_r, Vector3(-1.65, 0.0, lerpf(0.7, -1.02, sweep)), reach)
+			torso.rotation.y += lerpf(0.56, -0.67, sweep) * reach
+			head.rotation.y -= lerpf(0.4, -0.54, sweep) * reach
+			hips.rotation.y += lerpf(0.24, -0.27, sweep) * reach
+			torso.rotation.x += 0.2 * sin(PI * t) * w
 			blade += 6.0 * cut * w
 		"W":
 			# Flashover: she drops into a wide squat and flexes both arms out to
 			# the sides, elbows high and blades up, shaking with heat; every seam
 			# flashes white and the fin shards fan out sideways.
-			var flex := ease01(t / 0.06)
+			var flex := ease01(t / 0.15)
 			var flash := ease01((t - 0.04) / 0.06) * (1.0 - ease01((t - 0.3) / 0.5))
 			var shake := sin(time * 60.0) * 0.04 * flash
 			hips.position.y -= 0.05 * flex * w
 			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - flex * w), 0, 0.35 * flex * w)
 			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - flex * w), 0, -0.35 * flex * w)
-			_arm(arm_l, Vector3(-0.2 + shake, 0.0, 1.45), flex * w)
-			_arm(arm_r, Vector3(-0.2 - shake, 0.0, -1.45), flex * w)
+			_arm(arm_l, Vector3(-0.2 + shake, 0.0, 1.55 + 0.46 * flash), flex * w)
+			_arm(arm_r, Vector3(-0.2 - shake, 0.0, -1.55 - 0.46 * flash), flex * w)
 			torso.rotation.x -= 0.1 * flex * w
 			head.rotation.x -= 0.2 * flash * w
-			fin_z = 0.5 * flash * w
+			fin_z = 0.92 * flash * w
 			seam += 9.0 * flash * w
 			heel += 2.0 * flash * w
 		"E":
 			# Re-entry: tucks into a burning ball, knees to chest, arms around
 			# her shins, heels blazing: a capsule coming in.
-			var tuck := ease01(t / 0.07) * (1.0 - ease01((t - 0.55) / 0.3))
-			hips.position.y += 0.3 * tuck * w
+			var tuck := ease01(t / 0.16) * (1.0 - ease01((t - 0.55) / 0.3))
+			hips.position.y += (0.24 + 0.12 * sin(PI * t)) * tuck * w
+			torso.rotation.z += 0.42 * sin(TAU * t) * tuck * w
+			hips.rotation.y += 0.48 * sin(PI * t) * tuck * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.45, tuck * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.3, tuck * w)
 			torso.rotation.x += 0.65 * tuck * w
@@ -157,18 +219,21 @@ func _pose(_delta: float) -> void:
 			var down := ease01((t - 0.8) / 0.2)
 			var k := lift * (1.0 - down) * w
 			var shake := sin(time * 47.0) * 0.04 * k
-			hips.position.y += 0.28 * k + shake * 0.5
+			hips.position.y += (0.38 + 0.09 * sin(TAU * t)) * k + shake * 0.5
+			torso.rotation.y += 0.34 * sin(TAU * t) * k
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.15, k)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.3, k)
 			torso.rotation.x -= 0.35 * k
 			torso.rotation.z += shake
 			head.rotation.x -= 0.4 * k
-			_arm(arm_l, Vector3(0.6, 0.0, 0.55), lift * w)
-			_arm(arm_r, Vector3(0.6, 0.0, -0.55), lift * w)
+			_arm(arm_l, Vector3(0.83, 0.0, 0.84 + 0.32 * sin(PI * t)), lift * w)
+			_arm(arm_r, Vector3(0.83, 0.0, -0.84 - 0.32 * sin(PI * t)), lift * w)
 			fin_x = -0.7 * k
 			seam += 6.0 * w
 			blade += 6.0 * w
 			heel += 10.0 * w
+	if time > 0.0:
+		_sash_pose(t, w, turn)
 	for i in _fin.size():
 		_fin[i].position = Vector3(0, 0.66 - i * 0.1, -0.13 - i * 0.025)
 		_fin[i].rotation = Vector3(sin(time * 6.0 + i) * 0.05 + move_blend * 0.25 + fin_x, 0.0, fin_z * (i - 2.0) * 0.5)
@@ -186,10 +251,27 @@ func _pose(_delta: float) -> void:
 		_feet_on_floor()
 
 
-## Keeps the soles on the floor when a cast pose sinks the hips: a leg
-## whose sole would dip below the floor swings further the way it leans
-## (a straight pair splits: left forward, right back) until the sole's four
-## corners clear.
+## Independent cloth phases follow the stride and carry past the end of each turn.
+func _sash_pose(t: float, w: float, turn: float) -> void:
+	var run := move_blend
+	var drift := sin(time * 3.8) * 0.12
+	var trail := 0.1 * ease01(time / 0.3) + 0.93 * run
+	var lash := -0.54 * turn + 0.28 * sin(gait_phase - 1.2) * run
+	if cast_pulse > 0.0:
+		var lag := ease01((t - 0.05) / 0.21) * w
+		match cast_key:
+			"Q":
+				lash += sin((t - 0.15) * TAU) * 0.88 * lag
+			"W":
+				trail += 0.5 * lag
+			"E", "R":
+				trail = lerpf(trail, 1.24, lag)
+				lash += 0.42 * sin(TAU * t) * lag
+	_sash_l.rotation = Vector3(trail + drift, lash, 0.22 * sin(time * 4.6) + lash)
+	_sash_r.rotation = Vector3(trail * 0.86 + 0.12 * sin(time * 4.1), lash * 0.8, drift + lash * 0.78)
+
+
+## Keep the soles above the floor while the hips sink.
 func _feet_on_floor() -> void:
 	_foot_fit(leg_l)
 	_foot_fit(leg_r)
@@ -223,8 +305,11 @@ func _sole_low(leg: Node3D) -> float:
 func _death_extra(d: float) -> void:
 	for i in _fin.size():
 		var k := ease01((d - 0.1 - i * 0.08) / 0.3)
-		_fin[i].position = Vector3(0.08 * (i - 2.0) * k, 0.66 - i * 0.1 - 0.35 * k, -0.13 - i * 0.025 - 0.25 * k)
+		_fin[i].position = Vector3(0.08 * (i - 2.0) * k, 0.66 - i * 0.1 - 0.35 * k, -0.13 - i * 0.025 - 0.25 * k + 0.13 * sin(PI * k))
 		_fin[i].rotation = Vector3(-1.2 * k, 0.0, (0.9 if i % 2 == 0 else -0.9) * k)
+	var settle := ease01((d - 0.25) / 0.48)
+	_sash_l.rotation = _sash_l.rotation.lerp(Vector3(0.18, 0, 0.63), settle)
+	_sash_r.rotation = _sash_r.rotation.lerp(Vector3(0.11, 0, -0.48), settle)
 	var sag := ease01((d - 0.2) / 0.4)
 	for i in _blades.size():
 		_blades[i].rotation = Vector3(0.9 * sag, 0.0, (0.5 if i == 0 else -0.5) * sag)

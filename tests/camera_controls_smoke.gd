@@ -8,7 +8,8 @@ extends Node
 ## when off; an ally in trouble is an alert the alert key jumps to, and a ping
 ## becomes the newest alert; an off-screen ally in trouble gets an edge arrow;
 ## holding an ally portrait looks at them; a teleport channel previews the
-## landing (only your own); every option switched off turns its control off;
+## landing (only your own); an unlocked camera jumps back to you when you
+## respawn and stays unlocked; every option switched off turns its control off;
 ## the Settings panel has a box per option; options save and load.
 ## Saves go to a scratch file, never the player's own settings.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
@@ -245,6 +246,37 @@ func _run() -> void:
 	_check(_near(cam._focus, me.global_position), "with Teleport landing preview off, no preview")
 	_opt("travel_preview", true)
 
+	print("\n== Respawn")
+	var far := Vector3(0, 0, 45)
+	cam.end_travel_preview()
+	# Away from the screen edge, or the unlocked camera pans.
+	_mouse_to(get_viewport().get_visible_rect().size / 2.0)
+	cam.locked = false
+	cam.look_at_point(far)
+	await _frames(1)
+	me.die(null)
+	await _frames(2)
+	_check(not me.alive and _near(cam._focus, far, 4.0), "dying leaves an unlocked camera where it was")
+	me.revive_now()
+	await _frames(2)
+	_check(me.alive and _near(cam._focus, me.global_position, 2.0), "respawning jumps an unlocked camera back to you")
+	_check(not cam.locked, "and it stays unlocked")
+	cam.look_at_point(far)
+	await _frames(3)
+	_check(_near(cam._focus, far, 4.0), "it jumps once, then you can look away again")
+	# Respawn while holding the minimap: the look wins until you let go.
+	me.die(null)
+	await _frames(2)
+	cam.peek_at(far)
+	me.revive_now()
+	await _frames(3)
+	_check(_near(cam._focus, far), "a held minimap look isn't interrupted by the respawn")
+	cam.end_peek()
+	await _frames(1)
+	_check(_near(cam._focus, me.global_position, 2.0), "letting go then jumps back to you")
+	cam.locked = true
+	await _wait(CameraRig.GLIDE_TIME + 0.2)
+
 	print("\n== Settings")
 	var settings: AudioSettings = load("res://ui/audio_settings.gd").new()
 	add_child(settings)
@@ -277,5 +309,13 @@ func _left_button(down: bool) -> void:
 	e.pressed = down
 	e.position = Vector2(-50, -50)
 	e.global_position = e.position
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _mouse_to(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()

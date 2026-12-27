@@ -147,5 +147,53 @@ func _ready() -> void:
 	next = c.strafe_next_gun
 	c.die(t)
 	check(c.strafe_tally == tally and c.strafe_next_gun == next and not c.timed_stats.has("twin_overclock"),"death keeps permanent Tally and next gun but ends combat buffs")
+	_attack_move_checks()
 	print("Strafe kit failures: ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+## Attack-move during Hot Mags: she walks on and shoots, then stands at the end.
+func _attack_move_checks() -> void:
+	for n in get_children():
+		n.free()
+	Game.reset()
+	Game.world = self
+	var c := voyager("strafe", Game.TEAM_BLUE)
+	var foe := voyager("keel", Game.TEAM_RED)
+	c.global_position = Vector3.ZERO
+	foe.global_position = Vector3(1.5, 0.0, 2.0)
+	foe.max_hp = 100000.0
+	foe.hp = foe.max_hp
+	c.ranks["W"] = 1
+	c._refresh_ability("W")
+	c.order_attack_move(Vector3(2.5, 0.0, 0.0))
+	_walk(c, 0.4)
+	check(c.attack_target == foe and c.position.x < 0.1, "without Hot Mags an attack-move stops to shoot")
+	c.cast("W", c.position)
+	c._attack_cooldown = 0.0
+	var shots := _walk(c, 0.5)
+	check(c.position.x > 1.0 and shots == 1 and c.attack_target == null, "Hot Mags attack-move walks on and shoots")
+	_walk(c, 1.0)
+	check(absf(c.position.x - 2.5) < 0.1 and c.attack_target == foe, "at the end of the walk she stands and keeps attacking")
+	c.order_attack_move(Vector3(-2.5, 0.0, 0.0))
+	c.start_phase(1.0)
+	c.strafe_camouflaged = true
+	c._attack_cooldown = 0.0
+	shots = _walk(c, 0.1)
+	check(shots == 1 and not c.strafe_camouflaged and c.position.x < 2.4, "an attack-move shoots out of camouflage without stopping")
+	Game.match_time += 10.0
+	_walk(c, 0.3)
+	check(c.attack_target == foe, "attack-move stops to shoot again once Hot Mags ends")
+
+
+## Runs `c` for `seconds` and returns how many shots she fired.
+func _walk(c: Champion, seconds: float) -> int:
+	var shots := 0
+	for i in roundi(seconds * 60.0):
+		Game.match_time += 1.0 / 60.0
+		c._simulate(1.0 / 60.0)
+		for n in get_children():
+			if n is Projectile:
+				shots += 1
+				n.free()
+	return shots

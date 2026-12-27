@@ -24,6 +24,11 @@ const LOOT := Color("FFC857")
 const RELAY := Color("8FF3FF")
 ## Hull tint of neutral creatures: the hull pushed toward the nebula.
 const WILD_HULL := Color("221B36")
+## The drift jelly's soft parts (skirt, arms), painted darker per vertex on
+## its sculpted mesh.
+const JELLY_FLESH := Color("E4DCF2")
+## The gate field's swirl.
+const GATE_FIELD := preload("res://visuals/shaders/fx_gate_field.gdshader")
 
 
 # Store the finished geometry, never a live node. PackedScene shares meshes and
@@ -187,6 +192,13 @@ static func _siege_crawler(tc: Color) -> Node3D:
 	rig.pose_part("barrel", barrel)
 	rig.pose_part("muzzle", muzzle)
 	rig.pose_part("core", core)
+	# Joints of the sculpted model (no part of their own): the knees and the
+	# recoil spade under the tail.
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var leg := "%s%s" % ["r" if sx > 0.0 else "l", "f" if sz > 0.0 else "b"]
+			rig.pose_part("knee_" + leg, _pivot(rig.parts["leg_" + leg], "", Vector3(sx * 0.33, 0.16, sz * 0.14)))
+	rig.pose_part("spade", _pivot(body, "Spade", Vector3(0, -0.12, -0.80)))
 	return rig
 
 
@@ -293,6 +305,17 @@ static func _shardback(leader: bool) -> Node3D:
 		_mi(body, _cyl(0.0, 0.11, h, 4), crystal, shards[i] + Vector3(0, h * 0.4, 0), tilt)
 	var core := _mi(body, _sph(0.2), DarkRelay.glow_mat(nc, 2.0), Vector3(0, 0.2, -0.1))
 	core.name = "Core"
+	# Loose parts of the sculpted body, for the animations: three lapped back
+	# plates hinged at their front edges (x tips one up and shows the glow
+	# under it), the tail, the feelers and the mouth hooks. Last on purpose:
+	# the parts above keep their places in the tree.
+	for i in 3:
+		rig.pose_part("plate_%d" % i, _pivot(body, "", [Vector3(0, 0.24, 0.3), Vector3(0, 0.26, 0.0), Vector3(0, 0.2, -0.3)][i]))
+	rig.pose_part("tail", _pivot(body, "", Vector3(0, 0.02, -0.64)))
+	for s in [-1.0, 1.0]:
+		var side := "r" if s > 0 else "l"
+		rig.pose_part("antenna_" + side, _pivot(body, "", Vector3(s * 0.2, 0.14, 0.8)))
+		rig.pose_part("mandible_" + side, _pivot(body, "", Vector3(s * 0.1, -0.09, 0.86)))
 	return rig
 
 
@@ -304,7 +327,7 @@ static func _drift_jelly(leader: bool) -> Node3D:
 	rig.anim(body, "bob", 0.15, 1.6)
 	var shell := _hull(WILD_HULL, nc, 0.04, 2.4)
 	shell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shell.albedo_color = Color(WILD_HULL.lightened(0.15), 0.75)
+	shell.albedo_color = Color(WILD_HULL.lightened(0.15), 0.68)
 	# Bell: a squashed dome over a lit core.
 	_mi(body, _sph(0.75, true), shell, Vector3(0, 0, 0), Vector3.ZERO, Vector3(1, 0.85, 1))
 	_mi(body, _torus(0.62, 0.78), _hull(WILD_HULL, nc, 0.03, 2.0), Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
@@ -335,6 +358,23 @@ static func _drift_jelly(leader: bool) -> Node3D:
 			var a := TAU * i / 4.0
 			_mi(halo, _cyl(0.0, 0.06, 0.25, 4), DarkRelay.glow_mat(nc.lightened(0.35), 2.5), Vector3(cos(a) * 0.48, 0.1, sin(a) * 0.48))
 		rig.anim(halo, "spin", 0.0, 0.8)
+	# Loose parts of the sculpted mesh, for MonsterAnim to pose: the scalloped
+	# skirt under the bell's edge and the frilled arms round its mouth.
+	# Keep them last, so no pivot above changes its place in the tree. The
+	# arms are bare pivots: only the sculpted mesh draws them.
+	var flesh := ArtDirection.trim_mat(JELLY_FLESH)
+	flesh.metallic = 0.05
+	flesh.roughness = 0.6
+	var skirt := _pivot(body, "Skirt", Vector3.ZERO)
+	rig.pose_part("skirt", skirt)
+	_mi(skirt, _torus(0.66, 0.74), flesh, Vector3(0, -0.04, 0))
+	for i in 3:
+		var a := TAU * (i + 0.25) / 3.0
+		var arm := _pivot(body, "", Vector3(cos(a) * 0.13, -0.08, sin(a) * 0.13))
+		arm.rotation.y = -a
+		rig.pose_part("arm%d" % i, arm)
+		var end := _pivot(arm, "", Vector3(0, -0.34, 0))
+		rig.pose_part("armtip%d" % i, end)
 	return rig
 
 
@@ -385,6 +425,20 @@ static func _scrap_hound(leader: bool) -> Node3D:
 		for s in [-1.0, 1.0]:
 			_mi(body, _box(0.22, 0.32, 0.5), hull, Vector3(s * 0.38, 0.25, 0.35), Vector3(-10, 0, s * -25.0))
 			_mi(body, _cyl(0.0, 0.07, 0.35, 4), DarkRelay.glow_mat(nc.lightened(0.2), 2.4), Vector3(s * 0.45, 0.5, 0.35), Vector3(0, 0, s * -30.0))
+	# Pivots for the sculpted pieces that move on their own. They come last, so
+	# the parts above keep their places in the model.
+	rig.pose_part("tail", tail)
+	var tip := _pivot(tail, "", Vector3(0, 0.27, -0.125))
+	rig.pose_part("tail_tip", tip)
+	for key in ["fl", "fr", "bl", "br"]:
+		rig.pose_part("paw_" + key, _pivot(rig.parts["knee_" + key], "", Vector3(0, -0.26, 0.0)))
+	for s in [-1.0, 1.0]:
+		rig.pose_part("ear_r" if s > 0 else "ear_l", _pivot(head, "", Vector3(s * 0.14, 0.14, -0.06)))
+	# Three spine fins that can bristle, front to back.
+	for i in 3:
+		rig.pose_part("hackle%d" % i, _pivot(body, "", Vector3(0, 0.27 - i * 0.03, 0.27 - i * 0.29)))
+	# The snapped chain hanging from its collar.
+	rig.pose_part("chain", _pivot(body, "", Vector3(0, -0.08, 0.66)))
 	return rig
 
 
@@ -440,6 +494,20 @@ static func _hollow_warden() -> Node3D:
 			var knee := _pivot(leg, "", Vector3(sx * 0.25, -0.3, 0))
 			rig.pose_part("knee_" + key, knee)
 			_mi(knee, _cyl(0.16, 0.22, 0.55, 6), hull, Vector3(0, -0.22, 0))
+	# Pivots of the sculpted mesh's loose parts, for the animations: wing
+	# cases that swing open off the crystal bed, tail, jaw, feelers, feet and
+	# the salvaged chain. After every older part: their order is the mesh's.
+	for s in [-1.0, 1.0]:
+		var side := "r" if s > 0 else "l"
+		var case := _pivot(body, "", Vector3(s * 0.2, 0.42, 0.5))
+		rig.pose_part("case_" + side, case)
+		rig.pose_part("antenna_" + side, _pivot(head, "", Vector3(s * 0.27, 0.08, 0.27)))
+		if s < 0:
+			rig.pose_part("chain", _pivot(case, "", Vector3(-0.69, -0.42, -0.62)))
+	rig.pose_part("tail", _pivot(body, "", Vector3(0, 0.0, -0.8)))
+	rig.pose_part("jaw", _pivot(head, "", Vector3(0, -0.16, 0.1)))
+	for key in ["fl", "fr", "bl", "br"]:
+		rig.pose_part("foot_" + key, _pivot(rig.parts["knee_" + key], "", Vector3(0, -0.4, 0)))
 	return rig
 
 
@@ -510,6 +578,34 @@ static func salvage_hauler(accent: Color, eye := Color("FF4A3D")) -> Node3D:
 		_mi(body, _cyl(0.0, 0.07, 0.5, 4), plate, Vector3(side * 0.22, 0.42, -0.95), Vector3(-60, 0, side * 15.0))
 	rig.anim(body, "bob", 0.08, 1.4)
 	rig.anim(eye_node, "pulse", 0.08, 2.2)
+	# Loose parts of the sculpted mesh, for HaulerAnim to pose. Last on
+	# purpose: the parts above keep their places in the tree. At rest every
+	# one of these is at zero rotation.
+	var ducts := [body.get_child(8), body.get_child(10), body.get_child(12), body.get_child(14)]
+	for i in 4:
+		rig.pose_part(["duct_fl", "duct_fr", "duct_bl", "duct_br"][i], ducts[i])
+	var jaw := _pivot(face, "", Vector3(0, -0.14, -0.06))
+	rig.pose_part("jaw", jaw)
+	# Small details take this paint, which has no ink outline.
+	var bare := ArtDirection.trim_mat(Color.WHITE)
+	bare.metallic = 0.05
+	bare.roughness = 0.6
+	_mi(jaw, _box(0.5, 0.06, 0.3), bare, Vector3(0, -0.1, 0.15))
+	# The eye's shutters turn on x round the lens: up opens the top one.
+	rig.pose_part("lid_top", _pivot(face, "", eye_node.position))
+	rig.pose_part("lid_bottom", _pivot(face, "", eye_node.position))
+	for side in [-1, 1]:
+		var key := "l" if side < 0 else "r"
+		var claw: Node3D = rig.parts["arm_" + key].get_child(2)
+		rig.pose_part("claw_" + key, claw)
+		# Two talons in front and a thumb behind, hinged where they meet the palm.
+		for i in 3:
+			rig.pose_part("talon_%s%d" % [key, i], _pivot(claw, "", [Vector3(-0.1, -0.07, 0.07), Vector3(0.1, -0.07, 0.07), Vector3(0, -0.07, -0.1)][i]))
+		rig.pose_part("vent_" + key, _pivot(body, "", Vector3(side * 0.47, 0.44, -0.2)))
+		rig.pose_part("fin_" + key, _pivot(body, "", Vector3(side * 0.3, 0.2, -0.84)))
+	rig.pose_part("pod", _pivot(body, "", Vector3(0, -0.17, -0.55)))
+	rig.pose_part("hook", _pivot(body, "", Vector3(0, 0.0, -1.1)))
+	rig.pose_part("antenna", _pivot(body, "", Vector3(-0.3, 0.4, -0.68)))
 	var anim := HaulerAnim.new()
 	anim.model_id = "salvage_hauler"
 	rig.add_child(anim)
@@ -573,6 +669,19 @@ static func _drone(is_last: bool, accent: Color) -> Rig:
 		_mi(body, _box(0.45, 0.3, 0.4), hull, Vector3(0.05, -0.8, 0.05), Vector3(10, 25, -8))
 		_mi(body, _box(0.25, 0.25, 0.3), dark, Vector3(-0.2, -0.85, -0.15), Vector3(-15, -10, 20))
 	_thruster(body, accent, Vector3(0, -0.62, 0), 0.4)
+	# Loose parts of the sculpted mesh, for the animations. Last on purpose:
+	# the parts above keep their places in the tree.
+	rig.pose_part("body", body)
+	rig.pose_part("rotor", rotor)
+	for i in 4:
+		# Forearm and pincer, hinged at the lit knuckle.
+		var arm: Node3D = body.get_child(5 + i)
+		rig.pose_part("arm%d" % i, arm)
+		rig.pose_part("fore%d" % i, _pivot(arm, "", Vector3(0.5, -0.2, 0)))
+	# The hood over the floodlight and the load slung underneath.
+	rig.pose_part("hood", _pivot(body, "", Vector3(0, 0.27, 0.8)))
+	rig.pose_part("cargo", _pivot(body, "", Vector3(0, -0.62, 0)))
+	rig.add_child(SalvageDroneAnim.new())
 	return rig
 
 
@@ -615,10 +724,46 @@ static func relay_gate() -> Node3D:
 		rig.anim(disc, "spin", 0.0, (0.6 + i * 0.5) * (1.0 if i % 2 == 0 else -1.0))
 	var heart := _mi(field, _sph(0.3), DarkRelay.glow_mat(DarkRelay.SIGNAL, 5.0))
 	rig.anim(heart, "pulse", 0.25, 2.5)
+	# Pivots for the animations: the toothed dial inside the ring (turns on
+	# its own Z) and the two spires hovering over the pylons. Keep them last.
+	rig.parts["dial"] = _pivot(ring, "Dial", Vector3.ZERO)
+	for s in [1.0, -1.0]:
+		var spire := _pivot(body, "SpireL" if s > 0.0 else "SpireR", Vector3(s * 2.36, 3.98, 0))
+		spire.rotation_degrees.z = s * 6.0
+		rig.parts["spire_l" if s > 0.0 else "spire_r"] = spire
 	NpcFx.add_idle(rig, "relay_gate", RELAY)
 	NpcLook.restyle(rig, NpcLook.RELAY_GATE, RELAY)
 	NpcSculpt.apply(rig, "relay_gate", NpcLook.RELAY_GATE)
+	# The mesh tools read the plain parts, so the set's fingerprint matches.
+	if NpcSculpt.enabled:
+		_gate_field(field)
+	ObjectiveAnim.attach(rig, "relay_gate")
 	return rig
+
+
+## Draws the Relay gate's field as one smooth swirl (fx_gate_field shader) in
+## place of the flat rig discs. Runs after the sculpt swap, which matches the
+## rig by its original parts.
+static func _gate_field(field: Node3D) -> void:
+	var first := true
+	for disc in field.get_children():
+		if disc is MeshInstance3D:
+			continue   # The bright heart stays.
+		for mi in disc.find_children("*", "MeshInstance3D", true, false):
+			mi.visible = false
+			if not first:
+				continue
+			first = false
+			var plane := PlaneMesh.new()
+			plane.size = Vector2.ONE * 3.94
+			var mat := ShaderMaterial.new()
+			mat.shader = GATE_FIELD
+			mat.set_shader_parameter("deep", DarkRelay.NEBULA)
+			mat.set_shader_parameter("mid", RELAY)
+			mat.set_shader_parameter("hot", DarkRelay.SIGNAL)
+			mi.mesh = plane
+			mi.material_override = mat
+			mi.visible = true
 
 
 ## The Relay beast: a huge manta-like void leviathan that drifts above its
@@ -669,6 +814,20 @@ static func relay_beast() -> Node3D:
 		parent = seg
 		off = Vector3(0, 0, -r * 1.4)
 	_mi(parent, _cyl(0.0, 0.15, 0.7, 4), dark, Vector3(0, 0, -0.5), Vector3(-90, 0, 0), Vector3(2.2, 1, 0.3))
+	# Loose parts of the sculpted body, for the animations: the outer half of
+	# each wing (hinged across the wing, so rotation.z folds it), the jaw, the
+	# horn lobes beside the mouth, the gill combs, three spine plates that tip
+	# up at their front edges over the glow, and the two tail blades. Last on
+	# purpose: the parts above keep their places in the tree.
+	rig.pose_part("jaw", _pivot(head, "", Vector3(0, -0.08, -0.2)))
+	for s in [-1.0, 1.0]:
+		var side := "l" if s < 0 else "r"
+		rig.pose_part("wingtip_" + side, _pivot(rig.parts["wing_" + side], "", Vector3(s * 1.45, -0.066, -0.4)))
+		rig.pose_part("lobe_" + side, _pivot(head, "", Vector3(s * 0.5, -0.03, 0.36)))
+		rig.pose_part("gill_" + side, _pivot(body, "", Vector3(s * 0.62, 0.22, 0.98)))
+		rig.pose_part("fluke_" + side, _pivot(parent, "", Vector3(s * 0.05, 0, -0.2)))
+	for i in 3:
+		rig.pose_part("plate_%d" % i, _pivot(body, "", Vector3(0, [0.42, 0.41, 0.35][i], [-0.06, -0.5, -0.92][i])))
 	NpcFx.add_idle(rig, "relay_beast", glow)
 	# Glide, Tail Lash, its moves' wind-ups and impacts, and its death.
 	var anim := LeviathanAnim.new()
@@ -701,6 +860,9 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 			var lamp := _mi(body, _sph(0.07), DarkRelay.glow_mat(team_color, 3.0), Vector3(cos(a) * 1.3, 1.68, sin(a) * 1.3))
 			if i == 0:
 				lamp.name = "Core"
+		# Joints of the sculpted model: the scaffold's crane hook and pennant.
+		rig.pose_part("hook", _pivot(body, "Hook", Vector3(-1.70, 1.66, 0)))
+		rig.pose_part("pennant", _pivot(body, "Pennant", Vector3(0.65, 1.80, -1.126)))
 		NpcFx.add_idle(rig, "tower_recaptured", team_color)
 		NpcLook.restyle(rig, NpcLook.STRUCTURE, team_color)
 		NpcSculpt.apply(rig, "ruin_recaptured", NpcLook.STRUCTURE)
@@ -729,6 +891,11 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 		_mi(body, _box(0.5 - i * 0.05, 0.12, 0.35), scorched, plates[i], Vector3(5 * i, 50 * i, 10 - 6 * i))
 	for i in 4:
 		_mi(body, _sph(0.05), ember, Vector3(-0.9 + i * 0.6, 0.12, 1.4 - i * 0.7))
+	# Joints of the sculpted model: the door hanging off its hinge, a torn
+	# cable and a loose armor plate.
+	rig.pose_part("door", _pivot(body, "Door", Vector3(-0.22, 0.44, 0.90)))
+	rig.pose_part("cable", _pivot(body, "Cable", Vector3(-0.72, 1.62, 0.30)))
+	rig.pose_part("plate", _pivot(body, "Plate", Vector3(0.70, 1.22, 0.05)))
 	NpcFx.add_idle(rig, "tower", team_color)
 	NpcLook.restyle(rig, NpcLook.RUIN)
 	NpcSculpt.apply(rig, "ruin_destroyed", NpcLook.RUIN)

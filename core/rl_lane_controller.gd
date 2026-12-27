@@ -1,6 +1,6 @@
 extends "res://addons/godot_rl_agents/controller/ai_controller_3d.gd"
 ## Only attached by the headless lane scene. One instance survives all resets.
-const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall"]
+const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high"]
 static var roster := _load_roster()
 static var obs_names := _observation_names()
 
@@ -16,14 +16,27 @@ const BASE_OBS_NAMES := DecisionLog.FEATURE_NAMES + [
 	"ally_4_dx", "ally_4_dz", "ally_4_hp",
 	"tower_dx", "tower_dz", "tower_targeting",
 ]
+## What a last hit depends on: when the next basic attack is ready, how many of
+## them each of the nearest enemy minions still takes, and who else is hitting it.
+const TIMING_OBS_NAMES := [
+	"attack_cd", "winding_up", "own_tower_hp",
+	"enemy_1_hits", "enemy_1_attackers", "enemy_1_own_tower",
+	"enemy_2_hits", "enemy_2_attackers", "enemy_2_own_tower",
+	"enemy_3_hits", "enemy_3_attackers", "enemy_3_own_tower",
+	"enemy_4_hits", "enemy_4_attackers", "enemy_4_own_tower",
+]
 const WEIGHTS := "res://tools/rl/lane_reward.json"
 var weights: Dictionary
 var actor: Champion
 var rival: Champion
 var bot: BotAI
 var tower_taken := 0.0
+var own_tower: Tower
+var own_tower_damage := 0.0
 var previous := 0.0
 var rule := false
+var no_effect := {}
+var last_decision := 0.0
 
 
 func bind_episode(helper: BotAI, opponent: Champion, use_rule: bool) -> void:
@@ -31,9 +44,13 @@ func bind_episode(helper: BotAI, opponent: Champion, use_rule: bool) -> void:
 	actor = helper.champ
 	rival = opponent
 	rule = use_rule
+	no_effect = {"last_hit": 0, "Q": 0, "W": 0, "E": 0, "R": 0}
+	last_decision = Game.match_time
 	bot.set_physics_process(rule)
 	actor.health_damage_taken.connect(_on_damage)
 	tower_taken = 0.0
+	own_tower_damage = 0.0
+	own_tower = Game.lanes[0].structures[actor.team][0]
 	done = false
 	previous = _score()
 
@@ -50,11 +67,19 @@ static func total_xp(c: Champion) -> float:
 	return value
 
 
+## Health the actor's own outer tower has lost, to anyone. Losing it ends the episode.
+func own_tower_lost() -> float:
+	if is_instance_valid(own_tower):
+		own_tower_damage = own_tower.max_hp - clampf(own_tower.hp, 0.0, own_tower.max_hp)
+	return own_tower_damage
+
+
 func _score() -> float:
 	return weights.gold * (actor.stats.gold_earned - rival.stats.gold_earned) \
 		+ weights.xp * (total_xp(actor) - total_xp(rival)) \
-		+ weights.kill * actor.kills + weights.death * actor.deaths \
-		+ weights.tower_dealt * actor.stats.damage_to_structures + weights.tower_taken * tower_taken
+		+ float(weights.get("cs", 0.0)) * actor.cs + weights.kill * actor.kills + weights.death * actor.deaths \
+		+ weights.tower_dealt * actor.stats.damage_to_structures + weights.tower_taken * tower_taken \
+		+ float(weights.get("own_tower", 0.0)) * own_tower_lost()
 
 
 func get_reward() -> float:
@@ -81,6 +106,7 @@ static func _observation_names() -> Array:
 		for id in roster:
 			names.append(prefix + str(id))
 	names.append("own_move_speed")
+	names.append_array(TIMING_OBS_NAMES)
 	return names
 
 
@@ -155,19 +181,48 @@ func get_obs() -> Dictionary:
 		for voyager in roster.values():
 			values.append(int(champion.data == voyager))
 	values.append(actor.current_move_speed() / 10.0)
+	values.append_array(_timing(units, waves[0]))
 	assert(values.size() == obs_names.size())
+	# Fight odds alone reach 50, every other input stays near 1. One huge input
+	# can push hidden units out of use for good.
+	for i in values.size():
+		values[i] = clampf(values[i], -10.0, 10.0)
 	return {"obs": Array(values)}
+
+
+func _timing(units: Array, wave: Array) -> Array:
+	# The outer tower, whose fall ends the episode, even while the inner one is nearer.
+	var tower: Tower = own_tower if is_instance_valid(own_tower) else null
+	var values := [maxf(actor._attack_cooldown, 0.0), int(actor.is_winding_up()), tower.hp / maxf(tower.max_hp, 1.0) if tower != null else 0.0]
+	for i in 4:
+		var m: Minion = wave[i] if i < wave.size() else null
+		if m == null:
+			values.append_array([-1.0, 0.0, 0.0])
+			continue
+		var attackers := 0
+		for u in units:
+			if u is Minion and u.team == actor.team and u.attack_target == m:
+				attackers += 1
+		var damage: float = actor.damage_after_resist(actor._attack_damage_against(m), m, actor.attack_damage_type)
+		values.append_array([m.hp / maxf(damage, 1.0) / 5.0, attackers / 5.0, int(tower != null and tower.attack_target == m)])
+	return values
 
 
 func set_action(action) -> void:
 	if rule:
 		return
+	# The learner's helper does not run BotAI._physics_process.
+	bot._ability_delay -= Game.match_time - last_decision
+	last_decision = Game.match_time
+	var index := int(action.order)
+	var key: String = ACTIONS[index]
 	bot._spend_skill_points()
 	if not actor.alive or actor.can_shop():
 		bot._shop()
 	if not actor.alive or actor.is_channeling() or actor.is_charging():
+		if no_effect.has(key):
+			no_effect[key] += 1
 		return
-	var index := int(action.order)
 	var lane: Lane = Game.lanes[0]
 	var progress := lane.team_progress(actor.team, actor.global_position)
 	match index:
@@ -185,23 +240,74 @@ func set_action(action) -> void:
 		2:
 			actor.order_move(lane.team_point(actor.team, progress - 4.0))
 		3:
-			var best: Minion
-			for m in Game.units:
-				if m is Minion and m.alive and m.team != actor.team and Game.can_see(actor.team, m) and _killable(m):
-					if best == null or _nearer(m, best):
-						best = m
-			if best != null:
-				actor.order_attack(best)
+			if not _last_hit():
+				no_effect[key] += 1
+		4:
+			if _visible_rival():
+				actor.order_attack(rival)
 		9:
 			actor.start_recall()
+		10:
+			_hit(false)
+		11:
+			_hit(true)
 		_:
-			if not rival.alive or not rival.targetable or not Game.can_see(actor.team, rival):
-				return
-			if index == 4:
-				actor.order_attack(rival)
-			elif index >= 5 and index <= 8 and actor.can_cast(ACTIONS[index]):
-				var key: String = ACTIONS[index]
-				var a: AbilityData = actor.abilities[key]
-				bot.enemy = rival
-				var travel := Game.flat_dist(actor.global_position, rival.global_position) / a.speed if a.speed > 0 else 0.0
-				actor.cast(key, bot._predict(a.delay + travel))
+			if not _cast(key):
+				no_effect[key] += 1
+
+
+## Attack the enemy minion in reach with the least health, or the most, without
+## waiting for it to be killable: to prepare a last hit or to push the wave.
+func _hit(strongest: bool) -> void:
+	if actor.is_winding_up():
+		return
+	var target: Minion
+	for m in Game.units:
+		if not m is Minion or not m.alive or not m.targetable or m.team == actor.team or not Game.can_see(actor.team, m):
+			continue
+		if Game.flat_dist(actor.global_position, m.global_position) - actor.radius - m.radius > actor.attack_range + 2.0:
+			continue
+		if target == null or (m.hp > target.hp if strongest else m.hp < target.hp) or (m.hp == target.hp and _nearer(m, target)):
+			target = m
+	if target != null:
+		actor.order_attack(target)
+
+
+func _visible_rival() -> bool:
+	return rival.alive and rival.targetable and Game.can_see(actor.team, rival)
+
+
+func _last_hit() -> bool:
+	var plan := BotAI.LastHitPlan.new()
+	var target := bot._last_hit_target(plan)
+	if plan.missed or bot.defers_last_hits():
+		return false
+	if target == null and plan.pending != null:
+		bot.enemy = rival
+		bot._wait_for_last_hit(plan.pending, true)
+		return true
+	if target == null:
+		# Keep the old walk-up option beyond the forecast window. Do not
+		# bypass a rolled miss or chase a minion already doomed on arrival.
+		for m in Game.units:
+			if m is Minion and m.alive and m.team != actor.team and Game.can_see(actor.team, m) and _killable(m) and not plan.skip.has(m):
+				if target == null or _nearer(m, target):
+					target = m
+		if target == null or (target != actor.attack_target and bot._rng.randf() < bot.miss_last_hit_chance):
+			return false
+	actor.order_attack(target)
+	return true
+
+
+func _cast(key: String) -> bool:
+	if not actor.can_cast(key):
+		return false
+	if _visible_rival():
+		var a: AbilityData = actor.abilities[key]
+		var distance := Game.flat_dist(actor.global_position, rival.global_position)
+		# Self-casts have no aim range and keep their normal rival behavior.
+		if a.cast_range <= 0.0 or distance <= a.cast_range:
+			bot.enemy = rival
+			var travel := distance / a.speed if a.speed > 0 else 0.0
+			return actor.cast(key, bot._predict(a.delay + travel))
+	return key != "R" and bot._try_ability_last_hit(key)

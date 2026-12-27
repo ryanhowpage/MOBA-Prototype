@@ -588,7 +588,7 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 					# Cooldown first: the burst is energy damage too and lands back here.
 					_energy_burst_cooldown = it.param("cooldown", 8.0)
 					var burst: float = it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power
-					_item_damage(target, burst, Unit.DMG_ENERGY)
+					_item_damage(target, burst, Unit.DMG_ENERGY, it)
 			"starless":
 				_on_starless_hit(it, target, amount, kind)
 			"frost_slow":
@@ -636,7 +636,7 @@ func on_attacked_by(attacker) -> void:
 	var thorns: float = it.param("thorns", 10.0) + it.param("thorns_bonus_armor_ratio", 0.1) * bonus_armor()
 	Game.emit_fx("ability_hit", attacker, null, {"source": champ, "fx_key": "item:razorwire_plating"})
 	if thorns > 0.0:
-		attacker.take_damage(thorns, champ, Unit.DMG_KINETIC)
+		attacker.take_damage_as(it, thorns, champ, Unit.DMG_KINETIC)
 
 
 ## "razorwire": this champion just stunned enemy `target`.
@@ -777,7 +777,7 @@ func on_death() -> void:
 ## pay the utility quest item, or once it is done, a little through the
 ## ward-slot item's `trickle_gold` (Relay Beacon).
 func on_unit_died(u, killer) -> void:
-	if not champ.alive or u.is_champion or u.is_structure or u.is_ward or u.is_monster or u.team == champ.team:
+	if not champ.alive or not u is Minion or u.team == champ.team:
 		return
 	if killer == champ:
 		return
@@ -922,7 +922,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 	if it.param_str("starless") == "brand" and target == _brand_target and _brand_time > 0.0 \
 			and _brand_tick <= 0.0 and is_instance_valid(target):
 		_brand_tick = it.param("brand_interval", 0.5)
-		_item_damage(target, target.max_hp * it.param("brand_max_hp_ratio", 0.03), kind)
+		_item_damage(target, target.max_hp * it.param("brand_max_hp_ratio", 0.03), kind, it)
 		if not target.alive:
 			return
 	if not starless_ready():
@@ -934,7 +934,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 	target.apply_sight_cap(it.param("sight_cap_radius", 6.0), it.param("sight_cap_duration", 1.5))
 	match it.param_str("starless"):
 		"bonus_damage":
-			_item_damage(target, _before_resist(target, amount, kind) * it.param("bonus_pct", 0.2), kind)
+			_item_damage(target, _before_resist(target, amount, kind) * it.param("bonus_pct", 0.2), kind, it)
 		"brand":
 			_brand_target = target
 			_brand_time = it.param("brand_duration", 4.0)
@@ -959,7 +959,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 					alone = false
 					break
 			if alone:
-				_item_damage(target, _before_resist(target, amount, kind) * it.param("bonus_pct", 0.25), kind)
+				_item_damage(target, _before_resist(target, amount, kind) * it.param("bonus_pct", 0.25), kind, it)
 
 
 # ------------------------------------------------------- new item passives
@@ -989,14 +989,14 @@ func find_effects(effect: String) -> Array:
 
 ## Bonus damage from an item passive: it is not an attack or ability, so it
 ## sets no crit and no on-hit source while it lands.
-func _item_damage(target, amount: float, kind: int) -> float:
+func _item_damage(target, amount: float, kind: int, it: ItemData = null) -> float:
 	if amount <= 0.0 or target == null or not is_instance_valid(target) or not target.alive:
 		return 0.0
 	var was_source = Unit.pending_source
 	var was_crit := Unit.pending_crit
 	Unit.pending_source = null
 	Unit.pending_crit = Crits.NONE
-	var dealt: float = target.take_damage(amount, champ, kind)
+	var dealt: float = target.take_damage_as(it if it != null else "Items", amount, champ, kind)
 	Unit.pending_source = was_source
 	Unit.pending_crit = was_crit
 	return dealt
@@ -1057,7 +1057,7 @@ func _on_damage_dealt_more(it: ItemData, target, amount: float, kind: int) -> vo
 		"immolate":
 			if from_ability and target.is_champion and it.param("ability_bonus", 0.0) > 0.0 \
 					and Game.flat_dist(champ.global_position, target.global_position) <= it.param("radius", 3.0) + target.radius:
-				_item_damage(target, it.param("ability_bonus", 0.0), Unit.DMG_ENERGY)
+				_item_damage(target, it.param("ability_bonus", 0.0), Unit.DMG_ENERGY, it)
 	if it.effect == "burn" and from_ability and target.is_champion:
 		_apply_burns(target)
 
@@ -1093,7 +1093,7 @@ func on_attack_landed(target, amount: float, crit: bool) -> void:
 		match it.effect:
 			"minion_bonus":
 				if is_unit and not target.is_monster and not target.is_pet:
-					_item_damage(target, it.param("damage", 6.0), Unit.DMG_KINETIC)
+					_item_damage(target, it.param("damage", 6.0), Unit.DMG_KINETIC, it)
 			"on_hit":
 				if not target.is_structure:
 					_on_hit(it, target)
@@ -1106,7 +1106,7 @@ func on_attack_landed(target, amount: float, crit: bool) -> void:
 					_primer_cooldown = it.param("cooldown", 1.5)
 					var dmg: float = it.param("base_ad_ratio", 0.0) * base_attack_damage() + it.param("damage", 0.0) \
 							+ it.param("ap_ratio", 0.0) * champ.ability_power
-					_item_damage(target, dmg, _dtype(it.param_str("damage_type", "kinetic")))
+					_item_damage(target, dmg, _dtype(it.param_str("damage_type", "kinetic")), it)
 					_fx(target, it)
 			"crit_haste":
 				if crit:
@@ -1119,11 +1119,11 @@ func on_attack_landed(target, amount: float, crit: bool) -> void:
 					_momentum = 0.0
 					target.apply_slow(it.param("slow_pct", 0.5), it.param("slow_duration", 1.0))
 					target.mark_cc(champ, it.param("slow_duration", 1.0), false)
-					_item_damage(target, it.param("damage", 0.0) + it.param("damage_per_level", 0.0) * champ.level, Unit.DMG_KINETIC)
+					_item_damage(target, it.param("damage", 0.0) + it.param("damage_per_level", 0.0) * champ.level, Unit.DMG_KINETIC, it)
 					_fx(target, it)
 	# Harmonic Conduit's buff on this champion (given by an allied enchanter).
 	if champ.conduit_until > _now() and not target.is_structure and is_instance_valid(target) and target.alive:
-		_item_damage(target, champ.conduit_damage, Unit.DMG_ENERGY)
+		_item_damage(target, champ.conduit_damage, Unit.DMG_ENERGY, Shop.get_item("harmonic_conduit"))
 
 
 func _on_hit(it: ItemData, target) -> void:
@@ -1134,7 +1134,7 @@ func _on_hit(it: ItemData, target) -> void:
 	dmg = maxf(dmg, it.param("min_damage", 0.0))
 	if not target.is_champion and it.param("max_vs_units", 0.0) > 0.0:
 		dmg = minf(dmg, it.param("max_vs_units", 0.0))
-	_item_damage(target, dmg, _dtype(it.param_str("damage_type", "kinetic")))
+	_item_damage(target, dmg, _dtype(it.param_str("damage_type", "kinetic")), it)
 
 
 func _spin_up(it: ItemData, target) -> void:
@@ -1146,7 +1146,7 @@ func _spin_up(it: ItemData, target) -> void:
 	_spin_until = _now() + dur
 	champ.add_timed_stats("item_spin_up", {"attack_speed_pct": it.param("as_per_stack", 0.05) * _spin_stacks}, dur)
 	if _spin_stacks >= max_stacks:
-		_item_damage(target, it.param("max_damage", 20.0), Unit.DMG_KINETIC)
+		_item_damage(target, it.param("max_damage", 20.0), Unit.DMG_KINETIC, it)
 		_fx(target, it)
 
 
@@ -1161,7 +1161,7 @@ func _crit_bounce(it: ItemData, target, amount: float) -> void:
 			best = e
 			best_d = d
 	if best != null:
-		_item_damage(best, amount * it.param("share", 0.4), champ.attack_damage_type)
+		_item_damage(best, amount * it.param("share", 0.4), champ.attack_damage_type, it)
 		_fx(best, it)
 
 
@@ -1173,7 +1173,7 @@ func _opener(it: ItemData, target) -> void:
 	_last_hit_on[id] = _now()
 	if _now() - last < it.param("reset_time", 4.0):
 		return
-	_item_damage(target, it.param("damage", 60.0) + it.param("bonus_ad_ratio", 0.2) * bonus_attack_damage(), Unit.DMG_KINETIC)
+	_item_damage(target, it.param("damage", 60.0) + it.param("bonus_ad_ratio", 0.2) * bonus_attack_damage(), Unit.DMG_KINETIC, it)
 	_fx(target, it)
 
 
@@ -1204,7 +1204,7 @@ func _double_tap(it: ItemData, target, key := "") -> void:
 	if str(prev[0]) == key or _now() - float(prev[1]) > it.param("window", 2.0):
 		return
 	_double_tap_cooldown = it.param("cooldown", 8.0)
-	_item_damage(target, it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power, Unit.DMG_ENERGY)
+	_item_damage(target, it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power, Unit.DMG_ENERGY, it)
 	_fx(target, it)
 
 
@@ -1332,7 +1332,7 @@ func _reactive_pulse(it: ItemData) -> void:
 			continue
 		if Game.flat_dist(e.global_position, champ.global_position) > r + e.radius:
 			continue
-		_item_damage(e, dmg, Unit.DMG_ENERGY)
+		_item_damage(e, dmg, Unit.DMG_ENERGY, it)
 		if is_instance_valid(e) and e.alive:
 			e.apply_slow(it.param("slow_pct", 0.3), it.param("slow_duration", 1.5))
 			e.mark_cc(champ, it.param("slow_duration", 1.5), false)
@@ -1535,7 +1535,7 @@ func _tick_immolate(step: float) -> void:
 				amt *= it.param("unit_mult", 1.0)
 			var was_source = Unit.pending_source
 			Unit.pending_source = "dot"
-			var dealt: float = e.take_damage(amt, champ, Unit.DMG_ENERGY)
+			var dealt: float = e.take_damage_as(it, amt, champ, Unit.DMG_ENERGY)
 			Unit.pending_source = was_source
 			any = true
 			if e.is_champion:

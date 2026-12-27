@@ -1,6 +1,8 @@
 # Unreal Engine port: handoff
 
-Relay Prime needs two distinct river objectives. Replicate the public spawn timers, Hauler captures and allied lane push. Start the Leviathan's 90-second fight on the first hit at its gate position from 18:00 onward. Preserve main-map movement and camera bounds throughout the fight. See `docs/gameplay.md` for combat and reward values.
+> **Shelved (Ryan, 2026-12-18): the game stays on Godot.** Kept as a record. Numbers here match DEV protocol 80 (2026-12-03); DEV is now protocol 133.
+
+Relay Prime needs two distinct river objectives. Replicate the public spawn timers, Hauler captures and allied lane push. Start the Leviathan's 90-second fight on the first hit at its gate position from 18:00 onward. Preserve main-map movement and camera bounds throughout the fight. See [the gameplay reference](../design/gameplay.md) for combat and reward values.
 
 For the agent starting the port of **Ryan's Relay** from Godot to Unreal Engine.
 This is a starting map, not a spec: the Godot code on the DEV branch
@@ -156,7 +158,7 @@ Zerus or Epoch for the hardest kit), then the rest.
 ### 4.4 Items and economy
 
 `items/inventory.gd` (6 slots, ward slot, stacks, actives, item passives),
-`items/shop.gd` + `data/shop_rules.tres` (buy at fountain, sell, undo),
+`items/shop.gd` + `data/items/shop_rules.tres` (buy at fountain, sell, undo),
 `items/forge_rules.gd` (forge picks), `items/champion_builds.gd` +
 `saved_builds.gd` (suggested and saved builds), relics, team buffs, bounties
 (`data/bounty_rules.tres`), passive gold and XP (`Game`, `data/leveling*.tres`).

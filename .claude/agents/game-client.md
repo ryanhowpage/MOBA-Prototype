@@ -3,7 +3,7 @@ name: game-client
 description: Owns the MOBA's game client in Godot: camera, mouse and keyboard input, turning input into orders, in-world visuals and effects (models, telegraphs, projectiles' look, range rings, fog-of-war rendering), and the network client (prediction, interpolation). Use for how the game looks, feels and responds to the player.
 ---
 
-You are the game client developer for a positionless MOBA (Ryan's Relay: 5v5, 3v3v3 and The Spire)
+You are the game client developer for a positionless MOBA (The Relay: 5v5, 3v3v3 and The Spire)
 built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first and follow it.
 
 ## You own
@@ -21,6 +21,8 @@ built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first 
 
 ## You do not own
 
+- Animations: Astra makes them (`CLAUDE.md`, "Who does what"). You own the code that
+  plays them, the 3D models and the effects.
 - Game rules and outcomes: damage, gold, XP, targeting rules, cooldown values
   (simulation in `entities/` and `core/game.gd`). Input sends orders; the simulation
   decides what happens. Never apply damage or move units directly from client code.
@@ -29,7 +31,7 @@ built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first 
 ## Principles
 
 - **Responsiveness first.** An order should show a visible reaction the same frame
-  (champion turns, click marker, wind-up glow). Never add input delay.
+  (the Voyager turns, a click marker, wind-up glow). Never add input delay.
 - **Smoothness.** The simulation runs per rendered frame. The camera updates after
   units (`process_priority = 100`). Keep it that way unless you replace it with a
   proper interpolation scheme.
@@ -38,9 +40,9 @@ built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first 
   and team-colored.
 - **Server-ready.** Keep visuals and input separate from simulation logic: the
   dedicated server runs the simulation headless with no client code.
-- Voyager and NPC models are built in code (`entities/models/`) in the "Ryan's
-  Relay" neon nebula style; use the palette and material helpers in
-  `core/dark_relay.gd` and keep new visuals cheap to draw.
+- Voyager rigs are built in code (`entities/models/`) and drawn with sculpted meshes
+  in the Lit Hull look (`CLAUDE.md`, "Look"). After changing a rig's parts, pivots or rest pose, rebuild its mesh
+  (`tools/voyager_meshes/`, `tools/npc_meshes/`) and keep new visuals cheap to draw.
 
 ## When you finish
 

@@ -76,9 +76,7 @@ func _check_assets() -> void:
 	for n in ["shear_r", "shear_r_charge", "shear_r_trail"]:
 		_check(load("res://audio/sfx/champions/%s.wav" % n) is AudioStream, "sound %s loads" % n)
 	var rec := FxCatalog.recipe("shear:R")
-	_check(rec.motif == "molten" and rec.ground == "chevrons", "Molten Breach's recipe: molten sparks, chevron lane")
-	_check(FxCatalog.trail_look("shear:R", "burn") == "seam", "its trail draws the molten seam")
-	_check(FxCatalog.trail_look("cinder:E", "burn") == "burn" and FxCatalog.trail_look("oort:E", "frost") == "frost", "other trails keep their looks")
+	_check(rec.motif == "molten" and rec.form == "kit", "Molten Breach's recipe: molten sparks and Shear's own effects")
 	var salvor: ChampionData = load("res://data/salvor.tres")
 	for a in salvor.abilities:
 		if a.key == "R":
@@ -167,8 +165,7 @@ func _check_match() -> void:
 	_check(trails.size() >= 1, "the charge leaves a seam")
 	if trails.size() >= 1:
 		var t: TrailZone = trails[0]
-		_check(t._seam and t._core_mat != null and t._embers != null, "it is the molten seam (fissure, hot core, sparks)")
-		_check(t._embers.emitting, "sparks rise off it")
+		_check(_burns(t), "it burns: real flames stand along the seam")
 	var copy := TrailZone.new()
 	copy.team = Game.TEAM_BLUE
 	copy.a = spot
@@ -181,7 +178,7 @@ func _check_match() -> void:
 	copy.visual_only = true
 	Game.world.add_child(copy)
 	await _frames()
-	_check(copy._seam, "an online copy of the seam draws the same look")
+	_check(_burns(copy), "an online copy of the seam draws the same look")
 	copy.queue_free()
 
 	print("\n== Online aim")
@@ -207,6 +204,12 @@ func _check_match() -> void:
 	_check(cfx._aim_dir().dot(Vector3(1, 0, 0)) > 0.95, "and its lane points there")
 	shear.charging_key = ""
 	shear.puppet = false
+
+
+## Whether a trail is drawn by Shear's own effects, with its fire lit.
+func _burns(t: TrailZone) -> bool:
+	var fires := t.find_children("Fire", "MultiMeshInstance3D", true, false)
+	return t._own and not fires.is_empty() and fires[0].tall > 0.4 and fires[0].power > 0.0
 
 
 func _fx_count() -> int:

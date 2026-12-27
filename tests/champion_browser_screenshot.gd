@@ -1,5 +1,5 @@
 extends Node
-## Screenshots the main menu and its Champions screen (ui/champion_browser.gd)
+## Screenshots the main menu and the Collection's Voyagers tab (ui/champion_browser.gd)
 ## at 1280x720 and 1920x1080. Needs a display, not --headless:
 ##   godot --path . res://tests/champion_browser_screenshot.tscn -- /tmp/shots
 ## Saves browser_*.png into the folder given and quits.
@@ -45,11 +45,14 @@ func _run() -> void:
 		DisplayServer.window_set_size(size)
 		await _wait(0.6)
 		var tag := "%dx%d" % [size.x, size.y]
-		menu.close_champions()
+		menu.close_collection()
 		await _shot("browser_%s_menu.png" % tag)
-		menu.open_champions()
-		var br: ChampionBrowser = menu.get_node("ChampionBrowser")
+		menu.open_collection()
+		var br: ChampionBrowser = menu._collection.page(CollectionScreen.VOYAGERS)
 		var picks := [["Beepis", 1], ["Ballast", 0], ["Corona", 5], ["Null", 2]]
+		await _wait(0.8)
+		await _shot("browser_%s_wall.png" % tag)
+		br.show_page()
 		for p in picks:
 			for i in br.champions().size():
 				if br.champions()[i].display_name == p[0]:
