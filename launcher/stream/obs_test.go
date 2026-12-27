@@ -571,6 +571,46 @@ func TestRealEdit(t *testing.T) {
 	if e.do(order{Action: "delete_scene", Scene: "My Scene"}) == nil {
 		t.Fatal("it is on air")
 	}
+	// A copy starts with the music as it is: off. A layer added in OBS keeps
+	// its place at the bottom, and one in the middle too.
+	c := e.connected()
+	stack := func(scene string) (out []string, music any) {
+		t.Helper()
+		items, err := c.call("GetSceneItemList", obj{"sceneName": scene})
+		must("items", err)
+		rows, _ := items["sceneItems"].([]any)
+		out = make([]string, len(rows))
+		for _, r := range rows {
+			o := r.(map[string]any)
+			out[int(num(o, "sceneItemIndex"))] = str(o, "sourceName")
+			if str(o, "sourceName") == srcMusic {
+				music = o["sceneItemEnabled"]
+			}
+		}
+		return
+	}
+	must("music off", e.change(func(s *settings) error { s.Music = false; return nil }))
+	must("copy", e.do(order{Action: "new_scene", Value: "Quiet", Scene: sceneBreak}))
+	if _, on := stack("Quiet"); on != false && e.settings().musicFile != "" {
+		t.Fatal("music plays in a new scene:", on)
+	}
+	for i, name := range []string{"Backdrop Of Mine", "Mine In Between"} {
+		made, err := c.call("CreateInput", obj{"sceneName": "Quiet", "inputName": name, "inputKind": kind.color, "inputSettings": obj{}})
+		must("mine", err)
+		_, err = c.call("SetSceneItemIndex", obj{"sceneName": "Quiet", "sceneItemId": made["sceneItemId"], "sceneItemIndex": i * 3})
+		must("mine", err)
+	}
+	before, _ := stack("Quiet")
+	must("chat", e.do(order{Action: "switch_part", Scene: "Quiet", Source: srcAlerts}))
+	cam("move_part", "Quiet", 500, 500, 300, 200, true)
+	if after, _ := stack("Quiet"); !slices.Equal(before, after) || after[0] != "Backdrop Of Mine" || after[3] != "Mine In Between" {
+		t.Fatal(before, after)
+	}
+	cam("move_part", sceneClaude, 200, 300, 400, 300, false)
+	if got, _ := stack(sceneClaude); slices.Index(got, srcCamera) < slices.Index(got, overlayName(sceneClaude)) {
+		t.Fatal(got)
+	}
+	must("delete", e.do(order{Action: "delete_scene", Scene: "Quiet"}))
 	must("show", e.show(sceneBreak))
 	must("delete", e.do(order{Action: "delete_scene", Scene: "My Scene"}))
 	list, err := e.connected().call("GetSceneList", nil)

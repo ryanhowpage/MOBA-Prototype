@@ -1,6 +1,7 @@
 package stream
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -226,7 +227,7 @@ func newBuilder(c *obsClient, set settings, base string) (*builder, error) {
 }
 
 // scene makes what a scene misses. moved says which of the sources that are
-// there go to their place; then every layer goes back in order as well.
+// there go to their place; then the app's layers go back in order as well.
 func (b *builder) scene(scene string, moved func(source string) bool) error {
 	c := b.c
 	if !slices.Contains(b.scenes, scene) {
@@ -248,8 +249,9 @@ func (b *builder) scene(scene string, moved func(source string) bool) error {
 	// A solid layer at the bottom, so nothing behind can ever show black
 	// holes, and Screen Hidden covers even if its page fails to load.
 	layers := slices.Concat(everywhere, b.set.layoutOf(scene))
-	edited := len(b.set.Parts[scene]) > 0
-	for i, p := range layers {
+	reorder := len(b.set.Parts[scene]) > 0
+	var order []float64 // the ids, from the bottom up
+	for _, p := range layers {
 		id, there := ids[p.source]
 		if !there {
 			if id, err = b.add(scene, p); err != nil {
@@ -261,6 +263,8 @@ func (b *builder) scene(scene string, moved func(source string) bool) error {
 		}
 		ref := obj{"sceneName": scene, "sceneItemId": id}
 		place := !there || moved(p.source)
+		reorder = reorder || place
+		order = append(order, id)
 		if place && p.w > 0 {
 			bounds := "OBS_BOUNDS_SCALE_INNER"
 			if p.fill {
@@ -275,14 +279,7 @@ func (b *builder) scene(scene string, moved func(source string) bool) error {
 			}
 			delete(ref, "sceneItemTransform")
 		}
-		if place || edited {
-			ref["sceneItemIndex"] = i
-			if _, err = c.call("SetSceneItemIndex", ref); err != nil {
-				return err
-			}
-			delete(ref, "sceneItemIndex")
-		}
-		if show, known := b.set.showsIn(p); known && show != on[p.source] && slices.Contains(parts, p.source) {
+		if show, known := b.set.showsIn(p); known && show != on[p.source] && (!there || slices.Contains(parts, p.source)) {
 			ref["sceneItemEnabled"] = show
 			if _, err = c.call("SetSceneItemEnabled", ref); err != nil {
 				return err
@@ -295,6 +292,43 @@ func (b *builder) scene(scene string, moved func(source string) bool) error {
 				return err
 			}
 		}
+	}
+	if !reorder {
+		return nil
+	}
+	return b.order(scene, order)
+}
+
+// order stacks the app's layers from the bottom up. They only trade places
+// with each other, so a layer somebody added in OBS stays where it is.
+func (b *builder) order(scene string, want []float64) error {
+	items, err := b.c.call("GetSceneItemList", obj{"sceneName": scene})
+	if err != nil {
+		return err
+	}
+	rows, _ := items["sceneItems"].([]any)
+	at := func(r any, field string) float64 { o, _ := r.(map[string]any); return num(o, field) }
+	slices.SortFunc(rows, func(x, y any) int { return cmp.Compare(at(x, "sceneItemIndex"), at(y, "sceneItemIndex")) })
+	now := []float64{}
+	for _, r := range rows {
+		now = append(now, at(r, "sceneItemId"))
+	}
+	target, next := slices.Clone(now), 0
+	for i, id := range now {
+		if slices.Contains(want, id) {
+			target[i], next = want[next], next+1
+		}
+	}
+	for i, id := range target {
+		if now[i] == id {
+			continue
+		}
+		if _, err = b.c.call("SetSceneItemIndex", obj{"sceneName": scene, "sceneItemId": id, "sceneItemIndex": i}); err != nil {
+			return err
+		}
+		// OBS moves everything in between by one.
+		from := slices.Index(now, id)
+		now = slices.Insert(slices.Delete(now, from, from+1), i, id)
 	}
 	return nil
 }

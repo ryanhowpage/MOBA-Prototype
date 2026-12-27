@@ -715,11 +715,12 @@ function drawEditor(s, ready) {
   }
 }
 async function loadScene(name) {
+  if (name !== editing) sendNudge();
   const n = ++editLoads;
   if (name !== editing) { editing = name; editParts = []; drawParts(); $("stage-pic").hidden = true; }
   try {
     const got = await (await fetch("/api/scene?name=" + encodeURIComponent(name))).json();
-    if (n !== editLoads || name !== editing || held) return;
+    if (n !== editLoads || name !== editing || held || nudged) return;
     if (!got.ok) return toast(got.error);
     editParts = got.parts; $("edit-delete").disabled = !got.own; $("edit-reset").disabled = !got.changed;
     drawParts();
@@ -745,11 +746,13 @@ function drawParts() {
   $("edit-note").textContent = missing.length ? "Not on stream yet, because nothing is picked or it is switched off: " + missing.join(", ") + "." : "";
 }
 async function editDo(order) {
+  sendNudge();
   const scene = editing, ok = await post("/api/do", {scene, ...order});
   if (scene === editing) await loadScene(scene);
   return ok;
 }
-const savePart = p => editDo({action: "move_part", source: p.source, x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h)});
+const savePart = p => editDo(moveOrder(p));
+const moveOrder = p => ({action: "move_part", source: p.source, x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h)});
 const within = (v, low, high) => Math.min(Math.max(v, low), Math.max(low, high));
 // An edge jumps to the picture's edges and middle and to other parts nearby.
 function snap(p, edges, across) {
@@ -761,7 +764,7 @@ function snap(p, edges, across) {
 }
 function grab(e, box, p) {
   if (e.button || held) return;
-  e.preventDefault(); box.focus({preventScroll: true}); box.setPointerCapture(e.pointerId); box.classList.add("held");
+  sendNudge(); e.preventDefault(); box.focus({preventScroll: true}); box.setPointerCapture(e.pointerId); box.classList.add("held");
   const size = e.target.tagName === "I", start = {...p}, k = 1920 / $("stage").clientWidth, x0 = e.clientX, y0 = e.clientY;
   held = p;
   box.onpointermove = m => {
@@ -783,14 +786,22 @@ function grab(e, box, p) {
   };
   box.onpointerup = () => end(true); box.onpointercancel = () => end(false);
 }
-let nudged = 0;
+// Arrow presses are saved together, once they pause or something else is edited.
+let nudged = null;
+function sendNudge() {
+  if (!nudged) return;
+  const {timer, scene, part} = nudged; nudged = null; clearTimeout(timer);
+  const sent = post("/api/do", {scene, ...moveOrder(part)});
+  if (scene === editing) sent.then(() => { if (scene === editing && !nudged) loadScene(scene); });
+}
 function nudge(e, box, p) {
   const by = {ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10]}[e.key];
   if (!by || held) return;
   e.preventDefault();
+  if (nudged && nudged.part !== p) sendNudge();
   if (e.shiftKey) { p.w = within(p.w + by[0], 60, 1920 - p.x); p.h = within(p.h + by[1], 40, 1080 - p.y); }
   else { p.x = within(p.x + by[0], 0, 1920 - p.w); p.y = within(p.y + by[1], 0, 1080 - p.h); }
-  put(box, p); clearTimeout(nudged); nudged = setTimeout(() => savePart(p), 400);
+  put(box, p); if (nudged) clearTimeout(nudged.timer); nudged = {scene: editing, part: p, timer: setTimeout(sendNudge, 400)};
 }
 $("edit-open").onclick = () => { const open = !editOpen(); $("edit-open").setAttribute("aria-expanded", open); $("edit-open").textContent = open ? "Close Edit Scenes" : "Edit Scenes"; draw(now); };
 $("edit-scene").onchange = e => { const v = e.target.value; e.target.blur(); $("new-row").hidden = true; loadScene(v); };
