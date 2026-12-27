@@ -316,6 +316,23 @@ func pause_match_cues(frozen: bool) -> void:
 	_match_clock.process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_PAUSABLE
 
 
+## The world is leaving. Discard even sounds waiting for their first physics
+## tick. Non-positional players (menu, music and announcer) stay with Audio.
+func discard_match_cues() -> void:
+	for player in get_children():
+		if player is AudioStreamPlayer3D:
+			player.stop()
+			player.queue_free()
+	_recall_channels.clear()
+	# All pending delays and fades are bound to this clock. Keep it stopped
+	# until deletion so no callback can run during the scene change.
+	_match_clock.process_mode = Node.PROCESS_MODE_DISABLED
+	_match_clock.queue_free()
+	_match_clock = Node.new()
+	_match_clock.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_match_clock)
+
+
 func _match_delay(seconds: float) -> Signal:
 	var delay := _match_clock.create_tween()
 	delay.tween_interval(seconds)

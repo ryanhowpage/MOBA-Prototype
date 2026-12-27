@@ -125,6 +125,7 @@ func _ready() -> void:
 	check(server._effects_for(7, 0, server._collect_effects()).is_empty(), "hidden ward")
 	Game.vision = null
 	await _check_channel_pause(me)
+	await _check_paused_exit(me)
 	Game.player = null
 	server.free()
 	print("Online sound events: ", failures, " failures")
@@ -166,6 +167,31 @@ func _check_channel_pause(me: Unit) -> void:
 	check(not Audio.has_channel(me), "E124 channel ends after resume")
 	world.net.free()
 	world.free()
+
+
+func _check_paused_exit(me: Unit) -> void:
+	var world := ClientWorld.new()
+	world.net = DedicatedServer.new()
+	Audio.play_net_event({"e": "channel_start", "unit": me, "dur": 3.0})
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	var sound = Audio._channel_players.get(me.get_instance_id())
+	var delayed := []
+	Audio._match_delay(0.1).connect(func(): delayed.append(true))
+	Game.paused = true
+	world._sync_effect_pause()
+	check(is_instance_valid(sound) and sound.stream_paused, "E126 frozen channel")
+	world._exit_tree()
+	Game.paused = false
+	world.net.free()
+	world.free()
+	await get_tree().process_frame
+	check(not is_instance_valid(sound) and not Audio.has_channel(me), "E126 old channel released")
+	Audio.play_net_event({"e": "channel_start", "unit": me, "dur": 0.1})
+	check(Audio.has_channel(me), "E126 next channel starts")
+	await get_tree().create_timer(0.5).timeout
+	check(delayed.is_empty(), "E126 old cue canceled")
+	check(not Audio.has_channel(me), "E126 next channel ends")
 
 
 func _check_copies(server: DedicatedServer, me: Unit) -> void:

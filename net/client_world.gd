@@ -2617,8 +2617,12 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _exit_tree() -> void:
+	Audio.discard_match_cues()
 	if _effects_paused:
-		_resume_effects()
+		_effects_paused = false
+		child_entered_tree.disconnect(_freeze_effect)
+		_frozen_modes.clear()
+		_frozen_sounds.clear()
 	super()
 	# The detached world can outlive its connection for several frames.
 	if is_instance_valid(net):
