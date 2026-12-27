@@ -3,6 +3,7 @@ extends "res://visuals/fx_kits/skins/rides.gd"
 ## then bronze fire and laurel, then golden sunbursts and a column of light
 ## under everyone who is sent up.
 
+const Rig := preload("res://entities/models/launchpad.gd")
 const BRONZE := ["C85A08", "FFA02A", "FFEFB8"]
 const LIGHT := ["C88A18", "FFDA78", "FFFDF2"]
 const EARTH := [Color("6E5C40"), Color("D8C49C")]
@@ -295,6 +296,62 @@ func swung(root: Node3D, rec: Dictionary, gap: float) -> bool:
 			var a := TAU * (i + 0.3) / 8.0
 			return [at, Vector3(sin(a), 0.35, cos(a)) * 1.3, 0.3, 0.04]), 0.34, {"foot": 0.02, "tip": 0.8, "taper": 0.7})
 	return true
+
+
+# ------------------------------------------------- recall and death
+
+## It rose on its column for the last 1.5 s: the light goes on up without it,
+## and what grew on it comes down.
+func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
+	var f := form(rec)
+	var puffs := cloud(rec)
+	_column(root, (0.7 + 0.2 * f) * sc, 0.55 + 0.1 * f, 6.0 + 1.5 * f)
+	PuffFx.burst(root, puffs[0], puffs[1], PuffFx.ring(9, 0.6 * sc, 0.75 * sc, 2.2, 0.3), 0.8, 0.45)
+	_leaves(root, f, 6 + 3 * f, Vector3(0, 2.3, 0) * sc, {"ring": 0.7, "life": 1.5})
+	if f == 2:
+		FlameFx.light(root, BRONZE, FlameFx.ring(8, 0.85 * sc, 0.5 * sc, 1.1 * sc), 0.6)
+	elif f == 3:
+		_sunburst(root, 2.2 * sc, 0.75, 0.05)
+	return true
+
+
+## The fire goes out and the four columns come down one after another, each in
+## its own dust. One lamp is still burning when the rest has gone.
+func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
+	var f := form(rec)
+	var puffs := cloud(rec)
+	var turn := _turned(root)
+	var corners: Array = Rig.LEG_SPOTS.map(func(p: Vector3) -> Vector3: return turn * p * 1.25 * sc)
+	PuffFx.burst(root, SMOKE_[0], SMOKE_[1], [[Vector3(0, 1.5, 0) * sc, Vector3(0, 1.2, 0), 0.55 * sc, 0.1], [Vector3(0.1, 1.6, 0) * sc, Vector3(0.2, 1.5, 0), 0.45 * sc, 0.25]], 0.9, 0.35)
+	for i in 4:
+		MomentKit.later(root, [0.56, 0.79, 1.01, 1.24][i], func() -> void: _landed(root, f, puffs, corners[i], (1.0 + 0.12 * i) * sc))
+	MomentKit.later(root, 1.3, func() -> void:
+		PuffFx.burst(root, puffs[0], puffs[1], PuffFx.ring(12, 0.9 * sc, 0.8 * sc, 1.7, 0.25), 1.0, 0.45)
+		_leaves(root, f, 5 + 2 * f, Vector3(0, 1.5, 0) * sc, {"ring": 0.7, "life": 1.4}))
+	MomentKit.later(root, 1.6, func() -> void:
+		OrbFx.hang(root, OrbFx.SUN, _burn(f), [[corners[3] * 0.8 + Vector3(0, 0.45, 0) * sc, 0.13 * sc, 0.0]], 1.2, {"reach": 3.0}))
+	return true
+
+
+## One column is down at `at`: dust out from its foot, and chips.
+static func _landed(root: Node3D, f: int, puffs: Array, at: Vector3, size: float) -> void:
+	var out := Vector3(at.x, 0, at.z).normalized()
+	var clouds := PuffFx.ring(6, 0.18 * size, 0.62 * size, 1.3, 0.45).map(func(p: Array) -> Array:
+		p[0] += at
+		p[1] += out * 1.1
+		return p)
+	PuffFx.burst(root, puffs[0], puffs[1], clouds, 0.85, 0.55, {"dense": 0.3})
+	_blocks(root, f, 4, at + Vector3(0, 0.15, 0), 1.3, 2.0, 0.17 * size)
+
+
+## Which way the one who fell at `root` was looking.
+static func _turned(root: Node3D) -> Basis:
+	for n in root.get_children():
+		if n is VoyagerMoments.BodyWatch and is_instance_valid(n.c) and n.c.model != null:
+			return Basis(Vector3.UP, n.c.model.global_rotation.y)
+	return Basis.IDENTITY
 
 
 # ------------------------------------------------------------------- meshes
