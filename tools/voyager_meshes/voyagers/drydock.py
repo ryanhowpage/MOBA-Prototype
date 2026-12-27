@@ -17,6 +17,7 @@ import bmesh
 import vm
 from vm import Vector, lerp, rot, tr
 from voyagers import o6kit as k
+from voyagers.o6kit import clip_rect
 
 INKED = "rgb:FFFFFF+ink"
 PLAIN = "rgb:FFFFFF"
@@ -92,30 +93,12 @@ def box(rows, w=.008, cut=.22):
     return k.bevel(k.sweep([(0, r[0], r[3] if len(r) > 3 else 0) for r in rows], (1, 0, 0), secs), w)
 
 
-def clip(poly, x0, x1, y0, y1):
-    """A convex outline cut to a rectangle."""
-    for axis, lim, sign in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
-        out = []
-        for i, p in enumerate(poly):
-            q = poly[(i + 1) % len(poly)]
-            a, c = (p[axis] - lim) * sign, (q[axis] - lim) * sign
-            if a >= 0:
-                out.append(p)
-            if a * c < 0:
-                t = a / (a - c)
-                out.append((lerp(p[0], q[0], t), lerp(p[1], q[1], t)))
-        poly = out
-        if len(poly) < 3:
-            return []
-    return poly
-
-
 def hazard(w, h, pitch, lean=1.0, thick=.008):
     """Black hazard stripes for a w x h plate (centered, facing +Z)."""
     out, n = [], int((w + h * lean) / pitch) + 2
     for i in range(-n, n):
         x = i * pitch
-        o = clip([(x, -h / 2), (x + pitch * .5, -h / 2), (x + pitch * .5 + h * lean, h / 2), (x + h * lean, h / 2)], -w / 2, w / 2, -h / 2, h / 2)
+        o = clip_rect([(x, -h / 2), (x + pitch * .5, -h / 2), (x + pitch * .5 + h * lean, h / 2), (x + h * lean, h / 2)], -w / 2, w / 2, -h / 2, h / 2)
         if o:
             out.append(vm.slab(o, thick, 0))
     return vm.merge(*out)

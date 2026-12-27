@@ -7,6 +7,7 @@ import math
 
 import bmesh
 import vm
+from skins._wild import ramp
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
 
@@ -22,13 +23,6 @@ def flat(h):
 
 def blend(a, b, t):
     return tuple(lerp(x, y, t) for x, y in zip(a, b))
-
-
-def ramp(stops, t):
-    """The color at t (0..1) of a list of "RRGGBB"."""
-    t = min(max(t, 0.0), 1.0) * (len(stops) - 1)
-    i = min(int(t), len(stops) - 2)
-    return blend(rgb(stops[i]), rgb(stops[i + 1]), t - i)
 
 
 def fade(stops, a, b, axis=1):

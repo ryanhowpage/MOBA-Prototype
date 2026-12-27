@@ -1,7 +1,7 @@
 """Reactor page icons (data/reactor_page.tres): one per tree node, Module and Strain.
 
     python3 tools/ability_icons/reactor.py <repo_root> <svg_out_dir> [id ...]
-    node tools/ability_icons/render.js <svg_out_dir> art/reactor
+    node tools/item_icons/render.js <svg_out_dir> art/reactor
 
 Their own look, apart from the solid Lit Hull item and ability icons: a
 hologram schematic. Glyphs are drawn with the v2 ability icon kit (gen_v2.py and
