@@ -79,7 +79,6 @@ type queueServer struct {
 	match            string // given to it
 	taken            bool   // and it has asked for the seats
 	held             bool   // kept for the offer that is out now
-	extra            bool   // rented by the hour (extra_servers.go)
 }
 
 // queueParty holds two to five friends who queue together, leader first.
@@ -222,12 +221,11 @@ func (q *rankedQueue) compatible(entry *rankedEntry, version int) bool {
 }
 
 // freeServer finds a running server with an empty lobby, nil if there is none.
-// The always-on servers go first, so rented ones can be given back.
 func (q *rankedQueue) freeServer(channel string, now int64) *queueServer {
 	version := q.protocol(channel, now)
 	var best *queueServer
 	for _, server := range q.servers {
-		if server.channel == channel && server.protocol == version && server.idle && server.match == "" && now-server.seen <= serverGoneSeconds && (best == nil || !server.extra && best.extra || server.extra == best.extra && server.address < best.address) {
+		if server.channel == channel && server.protocol == version && server.idle && server.match == "" && now-server.seen <= serverGoneSeconds && (best == nil || server.address < best.address) {
 			best = server
 		}
 	}
@@ -297,10 +295,9 @@ func (s *service) startUnrankedMatch(o *rankedOffer, match string) (string, erro
 // queueServerAsk is how a running server offers itself. The answer names the
 // match it should play, whether players are waiting for a server, and whether
 // this one is held: a match was found and its players are accepting, so nobody
-// else may come in. A rented server is always held, because it is only there
-// for the queue.
+// else may come in.
 func (s *service) queueServerAsk(w http.ResponseWriter, r *http.Request) error {
-	if !s.gameServer(remote(r)) {
+	if !s.cfg.servers[remote(r)] {
 		return fail(403, "forbidden", "A registered game server is required.")
 	}
 	var input struct {
@@ -319,8 +316,7 @@ func (s *service) queueServerAsk(w http.ResponseWriter, r *http.Request) error {
 	why, _, _ := s.queueOpen(channel, modeUnranked)
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	extra, state := s.extraAt(remote(r))
-	if why != "" || state == extraRemoving {
+	if why != "" {
 		delete(q.servers, input.Address)
 		respond(w, 200, map[string]any{"open": false, "match": "", "wanted": false})
 		return nil
@@ -336,12 +332,12 @@ func (s *service) queueServerAsk(w http.ResponseWriter, r *http.Request) error {
 		server.match, server.taken = "", false
 	}
 	server.protocol = input.Protocol
-	server.channel, server.idle, server.seen, server.extra = channel, input.Idle, now, extra != ""
+	server.channel, server.idle, server.seen = channel, input.Idle, now
 	wanted := false
 	if !input.Idle && q.freeServer(channel, now) == nil {
 		_, wanted = s.pickMatch(channel, modeUnranked, s.rules.Channels[channel].TeamSize, now)
 	}
-	respond(w, 200, map[string]any{"open": true, "match": server.match, "wanted": wanted, "held": server.extra || server.held && q.offering(channel), "map": s.rules.Map, "team_size": s.rules.Channels[channel].TeamSize})
+	respond(w, 200, map[string]any{"open": true, "match": server.match, "wanted": wanted, "held": server.held && q.offering(channel), "map": s.rules.Map, "team_size": s.rules.Channels[channel].TeamSize})
 	return nil
 }
 
@@ -970,7 +966,7 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 	why, message, _ = s.queueOpen(channel, modeUnranked)
 	out["unranked"] = map[string]any{
 		"open": why == "", "message": message, "searching": searching[modeUnranked], "penalty": quit, "penalty_until": quitUntil,
-		"party": s.rules.Unranked.Party, "bots_after": s.rules.Unranked.BotsAfterSeconds, "server_free": q.freeServer(channel, now) != nil, "server_starting": s.extraStartingOn(channel),
+		"party": s.rules.Unranked.Party, "bots_after": s.rules.Unranked.BotsAfterSeconds, "server_free": q.freeServer(channel, now) != nil,
 	}
 	queue := map[string]any{"state": "idle", "mode": modeRanked, "searching": searching[modeRanked]}
 	if entry := q.waiting[k]; entry != nil {
@@ -1341,7 +1337,7 @@ func (s *service) rankedTop(w http.ResponseWriter, r *http.Request) error {
 // rankedRoster tells a match server who plays where. The server asks again
 // every half minute (data/ranked_rules.tres), which shows it is still running.
 func (s *service) rankedRoster(w http.ResponseWriter, r *http.Request) error {
-	if !s.matchServer(remote(r)) {
+	if !s.cfg.servers[remote(r)] {
 		return fail(403, "forbidden", "A registered game server is required.")
 	}
 	id := r.PathValue("match")
@@ -1407,7 +1403,7 @@ func (s *service) rankedRoster(w http.ResponseWriter, r *http.Request) error {
 // players named lose a few points and wait. When a match emptied out, those
 // who were away long enough count as leavers. Nobody else's rating changes.
 func (s *service) rankedCancel(w http.ResponseWriter, r *http.Request) error {
-	if !s.matchServer(remote(r)) {
+	if !s.cfg.servers[remote(r)] {
 		return fail(403, "forbidden", "A registered game server is required.")
 	}
 	var input struct {
@@ -1623,8 +1619,6 @@ func (s *service) rankedRoutes(mux *http.ServeMux) {
 		"GET /v1/ranked/matches/{match}":         s.rankedRoster,
 		"POST /v1/ranked/matches/{match}/cancel": s.rankedCancel,
 		"POST /v1/ranked/servers":                s.queueServerAsk,
-		"GET /admin/servers":                     s.extraAdmin,
-		"POST /admin/servers/test":               s.extraTest,
 	} {
 		mux.HandleFunc(route, handle(fn))
 	}
