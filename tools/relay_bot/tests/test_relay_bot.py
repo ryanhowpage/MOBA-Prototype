@@ -313,7 +313,51 @@ class ImportTests(unittest.TestCase):
             b = botmod.RelayKeeper(config.load())
             cleanup.callback(b.store._db.close)
             names = {c.name for c in b.tree.get_commands()}
-            self.assertEqual(names, {"download", "patchnotes", "status", "bot", "match"})
+            self.assertEqual(names, {"download", "patchnotes", "status", "bot"})
+
+
+class RetiredMatchBoardTests(unittest.IsolatedAsyncioTestCase):
+    """The 5v5 sign-up board is gone (2026-12-27); a server that ran it still has its saved state."""
+
+    async def test_leftover_state_and_old_op(self):
+        import json
+        import os
+        from types import SimpleNamespace as NS
+        from unittest.mock import AsyncMock, Mock, PropertyMock, patch
+        from relay_bot import bot as botmod, config, layout
+        with tempfile.TemporaryDirectory() as d, ExitStack() as cleanup, \
+                patch.dict(os.environ, {"DISCORD_BOT_TOKEN": "x", "RELAY_BOT_DATA": d}):
+            root = pathlib.Path(d)
+            old = Store(root / "relay-bot.sqlite3")
+            for key, value in {"channel:matches": 5, "channel:bot_log": 6, "match:board": 99, "match:build": "dev",
+                               "match:state": {"lobby": {"n": 1, "players": [[1, "A"]], "wait": [], "ready": [],
+                                                         "deadline": 1}, "matches": [], "next": 2}}.items():
+                old.set(key, value)
+            old._db.close()
+            b = botmod.RelayKeeper(config.load())
+            cleanup.callback(b.store._db.close)
+            info = b.health_info()
+            self.assertNotIn("matches", info["channels"])
+            self.assertNotIn("matches", info["loops"])
+
+            # An old request fails with a clear reason, and the requests after it still run.
+            (root / "mailbox/ops").mkdir(parents=True)
+            (root / "mailbox/ops/1-board.json").write_text(json.dumps({"op": "match_board", "channel": "x"}))
+            (root / "mailbox/ops/2-digest.json").write_text(json.dumps({"op": "digest", "hours": 12}))
+            with patch.object(botmod.RelayKeeper, "guild", new_callable=PropertyMock, return_value=Mock()):
+                self.assertEqual(await b.process_ops(), 2)
+            self.assertIn("unknown op 'match_board'",
+                          (root / "mailbox/failed/1-board.json.result").read_text(encoding="utf-8"))
+            self.assertTrue((root / "mailbox/sent/2-digest.json").exists())
+
+            # The retired purpose no longer protects its channel; the bot's own channels stay protected.
+            guild = NS(channels=[NS(id=5, name="old-signups", delete=AsyncMock()),
+                                 NS(id=6, name="bot-log", delete=AsyncMock())])
+            await layout.run_step(b, guild, {"do": "delete_channel", "channel": "old-signups"})
+            guild.channels[0].delete.assert_awaited_once()
+            with self.assertRaisesRegex(ValueError, "one of the bot's channels"):
+                await layout.run_step(b, guild, {"do": "delete_channel", "channel": "bot-log"})
+            guild.channels[1].delete.assert_not_awaited()
 
 
 if __name__ == "__main__":
