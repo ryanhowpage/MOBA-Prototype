@@ -117,13 +117,10 @@ func _place_controls(shop_open: bool) -> void:
 	if not is_equal_approx(_start.offset_right, -right):
 		_start.offset_left = -right - 96.0
 		_start.offset_right = -right
-	var factor := 1.0
 	if shop_open:
-		var edge := _shop.get_global_rect().position.x - 8.0
+		# Keep the vote full size. Only overlap the catalog when the margin is too narrow.
+		var edge := maxf(8.0 + SIZE.x, _shop.get_global_rect().position.x - 8.0)
 		right = get_viewport().get_visible_rect().size.x - edge
-		factor = clampf((edge - 8.0) / SIZE.x, 0.0, 1.0)
-	_panel.pivot_offset = Vector2(SIZE.x, 0.0)
-	_panel.scale = Vector2.ONE * factor
 	if not is_equal_approx(_panel.offset_right, -right):
 		_panel.offset_right = -right
 		_panel.offset_left = -right - SIZE.x
