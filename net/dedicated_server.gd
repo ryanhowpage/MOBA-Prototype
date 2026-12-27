@@ -4417,7 +4417,7 @@ func _ground_effect(n) -> Dictionary:
 	elif n is CorridorEffect:
 		team = n.team
 		fx = {"k": "corridor", "team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
-			"w": n.width, "dur": maxf(0.0, n.duration - n._time), "st": n.fx_style}
+			"w": n.width, "dur": maxf(0.0, n.duration - n._time), "st": n.fx_style, "until_end": true}
 		# Seen from either end: enemies can ride it too.
 		return {"team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z, "fx": fx}
 	return {"team": team, "x": pos.x, "z": pos.z, "fx": fx}
@@ -4427,7 +4427,9 @@ func _ground_effect(n) -> Dictionary:
 ## A node can leave between network ticks, so sample its own clock on exit.
 func _effect_exiting(tr: Dictionary) -> void:
 	var n = tr.node
-	tr.early = n._time < tr.expiry or (n is LensEffect and n.used)
+	# A corridor closes to new riders on time, but only the server knows
+	# when the last rider leaves. Always send its end to previous viewers.
+	tr.send_end = n is CorridorEffect or n._time < tr.expiry or (n is LensEffect and n.used)
 
 
 ## Turns the effect nodes and effect events since the last tick into messages:
@@ -4478,7 +4480,7 @@ func _collect_effects() -> Array:
 			if tr.has("eid"):
 				if is_instance_valid(n) and n.is_inside_tree():
 					_effect_exiting(tr) # Queued, but still in the tree this frame.
-				if tr.get("early", false):
+				if tr.get("send_end", false):
 					out.append({"tracker": tr, "fx": {"k": "effect_end", "eid": tr.eid}})
 			continue
 		if (n is AreaEffect and n._fired) or (n is DelayedStrike and n._landed):

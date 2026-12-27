@@ -36,6 +36,7 @@ func _ready() -> void:
 	check(storm.is_queued_for_deletion(), "Revive cannot restore a dead storm")
 	target.free()
 	_test_visibility()
+	_test_corridor()
 	await _test_pause()
 	get_tree().quit(int(failures != 0))
 
@@ -44,6 +45,42 @@ func _ready() -> void:
 class LiveWorld extends ClientWorld:
 	func _ready() -> void:
 		pass
+
+
+func _test_corridor() -> void:
+	var server := DedicatedServer.new()
+	var world := LiveWorld.new()
+	add_child(world)
+	var lane := CorridorEffect.new()
+	lane.end = Vector3.RIGHT * 10.0
+	add_child(lane)
+	server._on_world_child(lane)
+	var batch := server._collect_effects()
+	var start := server._effects_for(2, 0, batch)
+	world._on_effects(start)
+	var state := ReplayState.new()
+	state._remember_effects(start)
+	state.time = lane.duration + 0.2
+	var restored := state.remaining_effects()
+	check(restored.size() == 1 and restored[0].dur == 0.0, "E105 seek preserves the final ride")
+	var copy: CorridorEffect = world._standing_fx[lane.get_instance_id()]
+	# The server still has a rider after boarding closes.
+	lane._time = lane.duration + 0.2
+	copy._process(lane._time)
+	check(not copy.is_queued_for_deletion(), "E105 corridor stays through the final ride")
+	var late := server._effects_for(3, 0, server._collect_effects())
+	check(late.size() == 1 and late[0].dur == 0.0, "E105 late viewer receives the occupied corridor")
+	lane.free()
+	var ends := server._collect_effects()
+	var stop := server._effects_for(2, 0, ends)
+	check(stop.size() == 1 and stop[0].k == "effect_end" and server._effects_for(4, 0, ends).is_empty(),
+		"E105 normal corridor exit reaches only viewers")
+	state._remember_effects(stop)
+	check(state.remaining_effects().is_empty(), "E105 seek forgets the ended corridor")
+	world._on_effects(stop)
+	check(copy.is_queued_for_deletion(), "E105 final exit removes the corridor")
+	world.free()
+	server.free()
 
 
 func _test_pause() -> void:

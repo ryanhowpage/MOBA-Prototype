@@ -67,7 +67,9 @@ func _remember_effects(batch: Array) -> void:
 			"pick":
 				# Its "dur" already counts the fall.
 				_stand(fx, now, float(fx.get("dur", 0.0)))
-			"lens", "field", "storm", "corridor", "cons", "trail", "line", "dome", "area", "planet", "tangle":
+			"corridor":
+				_stand(fx, now, INF if fx.get("until_end", false) else float(fx.dur))
+			"lens", "field", "storm", "cons", "trail", "line", "dome", "area", "planet", "tangle":
 				_stand(fx, now, float(fx.get("dur", 5.0 if fx.k == "lens" else 0.0)) + float(fx.get("delay", 0.0)))
 
 
@@ -99,6 +101,8 @@ func remaining_effects() -> Array:
 			fx.dur = entry.end - now
 			if fx.has("homing_left"):
 				fx.homing_left = maxf(0.0, fx.homing_left - age)
+		elif fx.k == "corridor":
+			fx.dur = maxf(0.0, fx.dur - age)
 		elif fx.k != "area":
 			fx.dur = entry.end - now - float(fx.get("delay", 0.0))
 		if fx.has("fu"):

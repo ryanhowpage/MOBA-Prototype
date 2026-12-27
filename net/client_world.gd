@@ -1838,6 +1838,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 			"corridor":
 				var c := CorridorEffect.new()
 				c.team = fx.team
+				c.wait_for_end = fx.has("eid") and fx.get("until_end", false)
 				c.start = Vector3(fx.x, 0.0, fx.z)
 				c.end = Vector3(fx.x2, 0.0, fx.z2)
 				c.width = fx.w
