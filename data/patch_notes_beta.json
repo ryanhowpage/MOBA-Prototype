@@ -1,7 +1,14 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-26","title":"New effects and sounds for Sapper, Gemini, Airlock, Launchpad and Flyby","notes":[
+		{"date":"2026-12-27","title":"68 new skins: every Voyager on Voyager Test now has one in all four tiers","notes":[
+			"New: 68 skins for the 17 Voyagers on Voyager Test, four each: one Dock, one Orbit, one Deep Space and one Flagship. All of them can be worn here; they are not for sale.",
+			"New: 17 Dock skins with new gear, like Launchpad's Birthday Cake, Stoker's Sand Castle and Infall's Soft Serve.",
+			"New: 17 Orbit skins with a whole new outfit and their own effect colors, recall and death, like Broadside's Tennis Pro, Compactor's Claw Machine and Knell's Shepherd.",
+			"New: 17 Deep Space skins with their own model, ability effects, sounds, walk, recall and death, like Compactor's Mimic, Flyby's Hummingbird and Maser's Electric Eel. A banner and a title come with each.",
+			"New: 17 Flagship skins that change form at levels 6 and 12, like Tardigrade's Kaiju, Stoker's Walking Volcano and Airlock's Every Door. Each has a short effect round the edges of your own screen when you get a kill, and comes with a banner, a title and a ward."
+		]},
+		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers; new effects and sounds for Sapper, Gemini, Airlock, Launchpad and Flyby","notes":[
 			"Sapper: New ability effects: strapped bricks with a blinking lamp, fire and soot from every blast, a woven blast mat, and a burning cord that counts down Controlled Demolition.",
 			"Sapper: New sounds for every ability, attack, landing and death.",
 			"Gemini: New ability effects in both forms, from the split lance and launcher bolt to two pilots of light trading seats and a tether between the halves in Undock.",
@@ -11,9 +18,7 @@
 			"Launchpad: New ability effects: rocket fire that rolls down Flame Trench, a clamped launch pad for Pad Down, and a lamp-lit countdown before Go for Launch.",
 			"Launchpad: New sounds for every ability, attack, landing and death.",
 			"Flyby: New ability effects: light bends around whoever Close Pass goes through, Delta-V burns in three stages, Retroburn fires a real burn, and Escape Velocity shows the orbit and kicks its target away like a comet.",
-			"Flyby: New sounds for attacks, abilities, Gravity Assist, the orbit, the kick, the crash and death."
-		]},
-		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
+			"Flyby: New sounds for attacks, abilities, Gravity Assist, the orbit, the kick, the crash and death.",
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",
 			"New: 62 more Deep Space skins, so every Voyager now has one of those too. Each has its own model, ability effects, sounds, walk, recall and death, like Coupler's Ghost Train, Bulkhead's Bank Vault, Drogue's Owl Strike and Geyser's Hot Spring Monkey. A banner and a title come with each.",
 			"New: 74 more Flagship skins, so every Voyager now has one, and all four skin tiers. A Flagship changes into a second form at level 6 and a third at level 12, and its ability effects and sounds grow with it. It also puts a short effect round the edges of your own screen when you get a kill (off in Delta Cup matches, and there is a switch in Settings). A banner, a title and a ward come with each, like Bulkhead's Dragon Gate, Keel's Ghost Fleet and Chorus's Cathedral.",
