@@ -16,6 +16,7 @@ extends VoyagerKit
 ## what they need for as long as it runs (WiretapLoan). Either way a copy brings
 ## the ultimate only, never its owner's passive or other abilities.
 
+const Fx := preload("res://visuals/fx_kits/wiretap.gd")
 ## Every ultimate that can be recorded: the Voyager's id, with the key of its
 ## effects and icon where it has several (Thrum's broods, Sharkbite on Jarvis).
 ## A recording is sent to clients as its place in this list, so add new ones at
@@ -743,8 +744,9 @@ func present(delta: float) -> void:
 		_sync_slot()
 	for k in _guests.values():
 		k.present(delta)
-	FxKit.of("wiretap").tapes(c, recordings, active, fast_until > Game.match_time, delta)
-	FxKit.of("wiretap").bite_light(c, bite)
+	Fx.worn(c, func(fx) -> void:
+		fx.tapes(c, recordings, active, fast_until > Game.match_time, delta)
+		fx.bite_light(c, bite))
 
 
 ## The recording's name, for both teams.
@@ -795,4 +797,4 @@ class Echo extends KitZone:
 
 	func present(_delta: float) -> void:
 		if _mark == null:
-			_mark = FxKit.of("wiretap").echo_mark(self)
+			Fx.worn(self, func(fx) -> void: _mark = fx.echo_mark(self))
