@@ -1,0 +1,89 @@
+# Opens the launcher and the Spectator app on a real Windows for pull requests
+# that touch them, because the cloud machines they are written on have none.
+# Keeps a picture of each window. Publishes nothing.
+name: Apps on Windows
+
+on:
+  push:
+    branches: [claude/combined-stream-app]
+    paths: ["launcher/**", ".github/workflows/spectator-app-windows.yml"]
+  pull_request:
+    paths: ["launcher/**", ".github/workflows/spectator-app-windows.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  open:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+          cache-dependency-path: launcher/go.sum
+      - name: Test and build
+        working-directory: launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test ./stream
+          mkdir -p try stream/overlay/portraits
+          cp ../art/portraits_broadcast/*.png stream/overlay/portraits/
+          go build -ldflags "-H windowsgui" -o try/RelayLauncher.exe .
+          go build -tags studio -ldflags "-H windowsgui -X main.flavor=spectator -X main.testCopy=1" -o try/RelaySpectator-Test.exe .
+      - name: Open each app
+        working-directory: launcher/try
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Picture($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $p = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($p).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $p.Save("$PWD\$name.png")
+          }
+          function Open($exe, $words, $name) {
+            $a = if ($words) { Start-Process $exe -ArgumentList $words -PassThru } else { Start-Process $exe -PassThru }
+            Start-Sleep 15
+            $a.Refresh()
+            Picture $name
+            if ($a.HasExited) { throw "$exe closed by itself" }
+            if (-not $a.MainWindowTitle) { throw "$exe shows no window" }
+            Write-Host "$name shows '$($a.MainWindowTitle)'"
+            $a
+          }
+          $url = "http://127.0.0.1:47841/api/state"
+          $data = "$env:LOCALAPPDATA\RelaySpectator"
+          $l = Open ".\RelayLauncher.exe" "-preview" "launcher"
+          Stop-Process $l
+
+          # A caster's PC: only Cast.
+          $s = Open ".\RelaySpectator-Test.exe" "" "caster"
+          $state = Invoke-RestMethod $url
+          if ($state.mode -ne "cast" -or $state.play_allowed) { throw "a caster sees Play" }
+          if ((Get-Content "$data\app-path.txt") -notlike "*RelaySpectator-Test.exe") { throw "no app-path.txt" }
+          if (Test-Path "$env:LOCALAPPDATA\RelayStream") { throw "made Relay Stream's folder" }
+          # A stream key is locked before it is saved, and never comes back.
+          $r = Invoke-RestMethod $url.Replace("state", "settings") -Method Post -Body '{"stream_key":"live_test_key"}'
+          if (-not $r.ok) { throw $r.error }
+          if ((Get-Content -Raw "$data\stream-settings.json") -match "live_test_key") { throw "the key is on the disk" }
+          if (-not (Invoke-RestMethod $url).stream_key) { throw "the key is gone" }
+          Stop-Process $s
+          Start-Sleep 2
+
+          # A PC where Relay Stream was used: its settings move over.
+          mkdir "$env:LOCALAPPDATA\RelayStream" | Out-Null
+          '{"streamer":"Ana Example","task":"Testing"}' | Set-Content "$env:LOCALAPPDATA\RelayStream\settings.json" -Encoding utf8NoBOM
+          Remove-Item "$data\stream-settings.json"
+          $s = Open ".\RelaySpectator-Test.exe" "" "play"
+          $state = Invoke-RestMethod $url
+          if ($state.mode -ne "play" -or $state.settings.streamer -ne "Ana Example") { throw "settings did not move over" }
+          Stop-Process $s
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: launcher/try/*.png
