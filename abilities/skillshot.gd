@@ -16,6 +16,9 @@ extends Node3D
 ## Half the depth of a wave's front, in meters (how thick the line that hits is).
 const WAVE_DEPTH := 0.6
 
+## Every live shot (server and offline), for bots.
+static var live: Array = []
+
 var caster = null
 var team := 0
 var dir := Vector3.FORWARD
@@ -65,6 +68,7 @@ func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: Abil
 
 
 func _exit_tree() -> void:
+	live.erase(self)
 	if _snag_owner != null:
 		var owner_c = _snag_owner.get_ref()
 		if owner_c != null and owner_c.hawser != null and owner_c.hawser.shot_serial == _snag_serial and owner_c.hawser.snag_in_flight:
@@ -72,6 +76,8 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	if not visual_only:
+		live.append(self)
 	if not visual_only and ability != null and ability.kind == "snag" and caster is Champion and caster.hawser != null:
 		_snag_owner = weakref(caster)
 		_snag_serial = caster.hawser.shot_serial

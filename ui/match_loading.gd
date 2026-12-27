@@ -721,7 +721,7 @@ static func _drop_from_registries(scene: Node) -> void:
 	var inside := func(v: Variant) -> bool:
 		return v is Node and is_instance_valid(v) and (v == scene or scene.is_ancestor_of(v))
 	var had_barriers := Construct.barriers.size()
-	for list: Array in [Construct.barriers, VisionDome.concealing, ShelterDome.active, LineHazard.live,
+	for list: Array in [Construct.barriers, VisionDome.concealing, ShelterDome.active, LineHazard.live, Skillshot.live,
 			TrailZone.trails, AllyStorm.storms, Mirror.all, OrbitBelt.belts, PlanetOrbiter.all, TrussBuild.active]:
 		for i in range(list.size() - 1, -1, -1):
 			if inside.call(list[i]) or not is_instance_valid(list[i]):
