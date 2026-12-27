@@ -112,6 +112,9 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 			continue
 		var want := wants[i]
 		var got := sb.skeleton.get_bone_global_pose(i)
+		# A hidden or shrunk piece waits inside the body, drawn as nothing.
+		if got.basis.x.length() < 0.002 and (not sb.drivers[i].is_visible_in_tree() or want.basis.x.length() < 0.02):
+			continue
 		var j := sb.limb_of[i]
 		if j < 0:
 			worst = maxf(worst, want.origin.distance_to(got.origin))

@@ -378,7 +378,8 @@ func _online() -> void:
 	_check(echoes[0].loop, "a Causality Loop replay is a loop strike")
 	for e in echoes:
 		server._new_effects.append(e)
-	var lfx := server._collect_effects()
+	# An earlier zone's end can share the batch.
+	var lfx := server._collect_effects().filter(func(e): return e.fx.k != "effect_end")
 	_check(lfx.size() == 2 and lfx.all(func(e): return e.fx.get("loop", false)), "the server marks loop strikes")
 	for e in echoes:
 		e.queue_free()
