@@ -14,11 +14,18 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
 class LauncherNews(unittest.TestCase):
+    def test_launcher_requires_version(self):
+        with patch.object(publish, "load_config") as config, patch.object(publish, "cmd_launcher"):
+            with self.assertRaises(SystemExit) as failure:
+                publish.main(["launcher", "--file", __file__])
+            self.assertEqual(failure.exception.code, 2)
+            config.assert_not_called()
+
     def test_app_versions(self):
         from types import SimpleNamespace
         args = SimpleNamespace(app="launcher", file=__file__, dry_run=False,
                                version="1.0.11", skip_if_same=True, rollback=False)
-        with patch.object(publish, "get_json", return_value={"version": "1.1.0"}), \
+        with patch.object(publish, "get_json", return_value={"version": "1.1.0", "sha256": "different"}) as manifest, \
                 patch.object(publish, "upload_objects") as upload, patch.object(publish, "put"):
             cfg = {"endpoint": "local", "bucket": "test"}
             with self.assertRaisesRegex(SystemExit, "--rollback"):
@@ -26,6 +33,11 @@ class LauncherNews(unittest.TestCase):
             args.rollback = True
             publish.cmd_launcher(args, cfg)
             args.version = "1.1.0"
+            publish.cmd_launcher(args, cfg)
+            args.skip_if_same = False
+            with self.assertRaisesRegex(SystemExit, "different"):
+                publish.cmd_launcher(args, cfg)
+            manifest.return_value["sha256"] = publish.sha256_file(args.file)
             publish.cmd_launcher(args, cfg)
             upload.assert_called_once()
             args.rollback, args.version = False, "1.10.0"

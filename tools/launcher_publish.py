@@ -31,7 +31,7 @@ Usage:
   python tools/launcher_publish.py build --channel beta --dir builds/BETA-nebula-touched/MOBA-BETA-windows/MOBA-BETA \
       --exe MOBA-BETA.exe --notes data/patch_notes_beta.json
   python tools/launcher_publish.py build --channel main ... --live-approved   # only on Ryan's go-ahead
-  python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe
+  python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe --version 1.1.0  # match Version in launcher/app.go
   python tools/launcher_publish.py rollback --channel beta --version beta-20261130-1910
   python tools/launcher_publish.py status
 
@@ -390,6 +390,9 @@ def cmd_launcher(args, cfg):
     if have:
         current = have["version"]
         if current == args.version:
+            if not args.skip_if_same and have.get("sha256") != f["sha256"]:
+                sys.exit("A different %s file is already published as %s. Choose a new version."
+                         % (folder, current))
             print("%s %s is already published; nothing to do." % (folder.title(), args.version))
             return
         try:
@@ -402,7 +405,7 @@ def cmd_launcher(args, cfg):
             print("Rolling back %s from %s to %s." % (folder, current, args.version))
     upload_objects(cfg, [f])
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    latest = {"version": args.version or now, "published": now, "size": f["size"], "sha256": f["sha256"],
+    latest = {"version": args.version, "published": now, "size": f["size"], "sha256": f["sha256"],
               "file": f["path"]}
     put(cfg, folder + "/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
     # Also keep a stable download link for new players.
@@ -469,7 +472,7 @@ def main(argv=None):
     l = sub.add_parser("launcher", help="publish a new launcher exe (players self-update)")
     l.add_argument("--file", required=True)
     l.add_argument("--app", choices=("launcher", "spectator"), default="launcher", help="which app the exe is")
-    l.add_argument("--version")
+    l.add_argument("--version", required=True, help="app version, for example 1.1.0")
     l.add_argument("--dry-run", action="store_true")
     l.add_argument("--rollback", action="store_true", help="allow an older app version")
     l.add_argument("--skip-if-same", action="store_true",
