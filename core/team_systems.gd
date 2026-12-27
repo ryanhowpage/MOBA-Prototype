@@ -94,8 +94,6 @@ var calldown_last_seen: Array = [{}, {}, {}]
 ## then "ready" (creature formed), "fight" (90 s) and "reforming" (3 min).
 ## "off" for good on modes without the gate (ModeRules.relay_gate).
 var gate_state := "closed"
-## The team that started the running fight (-1 when none).
-var gate_starting_team := -1
 var gate_fight_ends_at := 0.0
 var gate_reform_at := 0.0
 ## Per team: Voyagers who participated in the running fight.
@@ -1095,7 +1093,6 @@ func gate_status_text() -> String:
 
 func _form_creature() -> void:
 	gate_state = "ready"
-	gate_starting_team = -1
 	gate_entered = [[], [], []]
 	beast = RelayBeast.new()
 	beast.configure_beast(rules)
@@ -1120,7 +1117,6 @@ func _on_beast_engaged(attacker) -> void:
 		return
 	if gate_state == "ready":
 		gate_state = "fight"
-		gate_starting_team = champ.team
 		gate_fight_ends_at = Game.match_time + rules.gate_fight_seconds
 		gate_fight_started.emit(champ.team, champ)
 	if champ.is_champion and not gate_entered[champ.team].has(champ):
@@ -1184,5 +1180,4 @@ func _end_fight(winner: int) -> void:
 			siege_started.emit(winner)
 	gate_state = "reforming"
 	gate_reform_at = Game.match_time + rules.gate_reform_seconds
-	gate_starting_team = -1
 	gate_fight_ended.emit(winner)

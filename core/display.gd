@@ -10,7 +10,6 @@ extends Node
 ## skips it.
 
 signal shadows_enabled_changed(on: bool)
-signal ambient_occlusion_changed(on: bool)
 signal post_quality_changed(level: int)
 signal map_atmosphere_changed(on: bool)
 signal mode_changed(mode: int)
@@ -97,10 +96,6 @@ var vsync := true
 var render_scale := 100
 var shadow_quality := SHADOW_HIGH
 var post_quality := POST_HIGH
-## Soft contact shadows (SSAO) where units, walls and props meet the deck:
-## true at Post-Processing Low and High. Kept in step with post_quality;
-## set it through set_post_quality (or set_ambient_occlusion).
-var ambient_occlusion := true
 ## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples,
 ## ambient creatures and the ambient sound bed on each map
 ## (visuals/map_atmosphere.gd). On by
@@ -301,18 +296,9 @@ func set_menu_background(choice: int) -> void:
 ## Picks the Post-Processing level, tells any open match and saves it.
 func set_post_quality(level: int) -> void:
 	level = clampi(level, POST_OFF, POST_HIGH)
-	var was_ao := ambient_occlusion
 	post_quality = level
-	ambient_occlusion = level != POST_OFF
 	save_settings()
 	post_quality_changed.emit(level)
-	if was_ao != ambient_occlusion:
-		ambient_occlusion_changed.emit(ambient_occlusion)
-
-
-## Ambient occlusion on (Post-Processing High) or off (Off).
-func set_ambient_occlusion(on: bool) -> void:
-	set_post_quality(POST_HIGH if on else POST_OFF)
 
 
 ## Ability key `key`'s cast mode (CAST_QUICK when unknown).
@@ -514,7 +500,6 @@ func load_settings() -> void:
 	# off becomes Off, on becomes High.
 	var old_ao := bool(setting(cfg, "display", "ambient_occlusion", true))
 	post_quality = clampi(int(setting(cfg, "display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
-	ambient_occlusion = post_quality != POST_OFF
 	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
 	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
 	perf_counter = bool(setting(cfg, "display", "perf_counter", true))
@@ -557,7 +542,6 @@ func save_settings() -> void:
 	cfg.set_value("display", "vsync", vsync)
 	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("display", "shadow_quality", shadow_quality)
-	cfg.set_value("display", "ambient_occlusion", ambient_occlusion)
 	cfg.set_value("display", "post_quality", post_quality)
 	cfg.set_value("display", "menu_background", menu_background)
 	cfg.set_value("display", "map_atmosphere", map_atmosphere)

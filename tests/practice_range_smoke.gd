@@ -39,6 +39,14 @@ func _start() -> void:
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
+## The meter's session row for `label`, empty when there is none.
+func _row(m: PracticeLog, label: String) -> Dictionary:
+	for row in m.view_rows("session"):
+		if row[0] == label:
+			return row[1]
+	return {}
+
+
 func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
@@ -203,26 +211,26 @@ func _run() -> void:
 	var qa: AbilityData = p.abilities[q_key]
 	AbilityRunner.hit(p, still, 200.0, qa)
 	var q_label := "%s: %s" % [q_key, qa.display_name]
-	_check(m.rows.has(q_label) and m.rows[q_label]["damage"] > 0.0, "ability hit lands in its row (%s)" % q_label)
+	_check(_row(m, q_label).get("damage", 0.0) > 0.0, "ability hit lands in its row (%s)" % q_label)
 	var melee_was := p.projectile_speed
 	p.projectile_speed = 0.0
 	p._release_attack(still)
 	p.projectile_speed = melee_was
-	_check(m.rows.has(PracticeLog.ATTACKS) and m.rows[PracticeLog.ATTACKS]["damage"] > 0.0, "basic attack lands in Basic attacks")
+	_check(_row(m, PracticeLog.ATTACKS).get("damage", 0.0) > 0.0, "basic attack lands in Basic attacks")
 	Unit.pending_source = qa
 	p.take_damage(300.0, null, Unit.DMG_TRUE)
 	p.heal(100.0, p)
 	p.grant_shield(80.0, 3.0, p)
 	Unit.pending_source = null
-	_check(m.rows[q_label]["heal"] > 0.0 and m.rows[q_label]["shield"] > 0.0, "heal and shield inside an ability land in its row")
+	_check(_row(m, q_label)["heal"] > 0.0 and _row(m, q_label)["shield"] > 0.0, "heal and shield inside an ability land in its row")
 	still.take_damage(50.0, r.player, Unit.DMG_TRUE)
-	_check(m.rows.has(PracticeLog.OTHER), "damage outside abilities and attacks lands in the other row")
-	_check(m.dps_now() > 0.0 and m.dps_total() > 0.0 and m.total_damage > 0.0, "DPS reads above 0 (%d)" % m.dps_now())
-	var before := m.total_damage
+	_check(not _row(m, PracticeLog.OTHER).is_empty(), "damage outside abilities and attacks lands in the other row")
+	_check(m.view_dps("session") > 0.0 and m.view_total("session") > 0.0, "DPS reads above 0 (%d)" % m.view_dps("session"))
+	var before := m.view_total("session")
 	r.dummies[0].take_damage(100.0, null, Unit.DMG_TRUE)
-	_check(m.total_damage == before, "damage from others is not counted")
+	_check(m.view_total("session") == before, "damage from others is not counted")
 	m.reset()
-	_check(m.rows.is_empty() and m.total_damage == 0.0 and m.dps_now() == 0.0, "Reset meter zeroes it")
+	_check(m.view_rows("session").is_empty() and m.view_total("session") == 0.0 and m.view_dps("session") == 0.0, "Reset meter zeroes it")
 
 	# 4. Real casts with cheats.
 	PracticeRange.no_cooldowns = true
@@ -249,14 +257,15 @@ func _run() -> void:
 	await _seconds(2.0)
 	_check(cast_count >= 4, "cast abilities on the dummies (%d casts)" % cast_count)
 	_check(is_equal_approx(p.mana, p.max_mana), "infinite mana keeps mana full")
+	var labels := m.view_rows("session").map(func(row): return row[0])
 	var ability_rows := 0
-	for label in m.rows:
+	for label in labels:
 		for k in p.ability_order:
 			if label.begins_with(k + ":"):
 				ability_rows += 1
-	_check(ability_rows >= 1, "meter shows ability rows after real casts (%s)" % ", ".join(m.rows.keys()))
+	_check(ability_rows >= 1, "meter shows ability rows after real casts (%s)" % ", ".join(labels))
 	var iconed := 0
-	for label in m.rows:
+	for label in labels:
 		if String(label).substr(1, 2) == ": " and r.panel.meter_view._icon(label) != null:
 			iconed += 1
 	_check(iconed >= 1, "meter ability rows show their ability icons")
@@ -410,8 +419,8 @@ func _run() -> void:
 	victim = _dummy(r, TrainingDummy.Kind.STATIONARY)
 	AbilityRunner.hit(r.player, victim, 100.0, r.player.abilities[fk])
 	await _frames(3)
-	_check(r.meter.rows.has(PracticeLog.OTHER) and r.meter.rows[PracticeLog.OTHER]["damage"] > 0.0,
-		"Flashpoint's Residual Heat scorches a dummy (%s)" % ", ".join(r.meter.rows.keys()))
+	_check(_row(r.meter, PracticeLog.OTHER).get("damage", 0.0) > 0.0,
+		"Flashpoint's Residual Heat scorches a dummy (%s)" % ", ".join(r.meter.view_rows("session").map(func(row): return row[0])))
 
 	r = await _swap_named(r, "Albedo")
 	var shooter: TrainingDummy = _dummy(r, TrainingDummy.Kind.FIGHTER)

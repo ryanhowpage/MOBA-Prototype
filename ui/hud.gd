@@ -1333,9 +1333,6 @@ func _update_bonds(delta: float) -> void:
 		_bond_fires[r[0]] = fires
 		if seen >= 0 and fires > seen:
 			_combo_flashes[r[0]] = 1.2
-			if r[1] == "combo":
-				notice("%s!" % r[0], BondBar.GOLD)
-				Audio.play_ui("ui_confirm", -4.0)
 	var had_bonds := _bonds.visible and _bonds.get_child_count() > 0
 	_bonds.show_rows(rows, _combo_flashes)
 	if _respawn.visible and had_bonds != _bonds.visible:
