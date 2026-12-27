@@ -2003,13 +2003,13 @@ static func apply_crate_effect(src, u, kind: String, amount: float, a: AbilityDa
 static func accrete_from_hit(src, target) -> void:
 	if src == null or target == null or not is_instance_valid(target) or Game.world == null:
 		return
-	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team != src.team):
+	if src.team == target.team:
+		return
+	for u in Game.voyagers:
+		if not is_instance_valid(u) or not u.alive or u.team != target.team:
 			continue
-		var d = u.get("data")
+		var d: ChampionData = u.data
 		if d == null or d.passive == null or d.passive.effect != "accrete":
-			continue
-		if u.team != target.team:
 			continue
 		if Game.flat_dist(u.global_position, target.global_position) > d.passive.radius + u.radius:
 			continue
