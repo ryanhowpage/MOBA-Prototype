@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew, residue]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -178,3 +178,13 @@ func crew() -> void:
 	c.abilities.R.crew_transfer = true
 	OrbitKit._launch(c, c.abilities.R)
 	check(busy.jump_time == 2.0 and ready.jump_time > 0, "D30 skip airborne ally")
+
+
+func residue() -> void:
+	var c := spawn("zerus")
+	var t := spawn("equinox", 2.0, Game.TEAM_RED)
+	t.parry_time = 5.0
+	c.zerus.empowered = c.abilities.W.form_variant
+	c.zerus.empower_until = Game.match_time + 2.0
+	c.zerus.attack_landed(c, t)
+	check(t.parry_time == 0 and c.zerus.stacks(t) == 0, "D31 parried Seep")

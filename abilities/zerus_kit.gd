@@ -184,8 +184,8 @@ func tick_fields(c, delta: float) -> void:
 				var touched := maxf(before, d) >= inner and AbilityRunner._seg_dist(last, u.global_position, f.pos) <= outer
 				if touched and last.distance_squared_to(u.global_position) > 0.000001 and not f.crossed.has(u):
 					f.crossed[u] = true
-					AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-					add_mark(c, u, a.residue_gain)
+					if AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a):
+						add_mark(c, u, a.residue_gain)
 				f.previous[u] = u.global_position
 			elif within:
 				u.apply_slow(a.slow_pct, 0.15)
@@ -278,8 +278,8 @@ func attack_landed(c, t) -> void:
 		empowered = null
 		if not t.alive:
 			return
-		AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
-		add_mark(c, t, a.residue_gain)
+		if AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+			add_mark(c, t, a.residue_gain)
 
 func tick(c, delta: float) -> void:
 	var interrupted: bool = c.is_stunned() or c.is_silenced() or c.is_taunted() or c.knocked or c.in_stasis()
@@ -316,11 +316,11 @@ func tick(c, delta: float) -> void:
 			while not tether.is_empty() and tether.ticks > 0 and Game.match_time >= tether.next:
 				tether.next += 0.5
 				tether.ticks -= 1
-				AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
-				add_mark(c, t, a.residue_gain)
-				if a.slow_pct > 0.0 and t.alive:
-					t.apply_slow(a.slow_pct, 0.5)
-					t.mark_cc(c, 0.5, false)
+				if AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+					add_mark(c, t, a.residue_gain)
+					if a.slow_pct > 0.0 and t.alive:
+						t.apply_slow(a.slow_pct, 0.5)
+						t.mark_cc(c, 0.5, false)
 				if not t.alive or tether.ticks == 0:
 					tether.clear()
 	for u in shells.keys():
