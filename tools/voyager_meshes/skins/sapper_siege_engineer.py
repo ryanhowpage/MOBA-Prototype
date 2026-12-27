@@ -296,8 +296,8 @@ def carried(s):
     pen.add(vm.ellipsoid(.013, .013, .013, 7, 5), BLINK, tr(.028, .074, 0))
     # Blast Mat: the shield, grown to a wall.
     pen = s.on("_mat")
-    shield(pen, .600, .690, tr(0, 0, .362), .085)
-    pen.add(k.block(.420, .024, .030, .005), SLIT, tr(0, .225, .374), flat=True)
+    shield(pen, .600, .690, tr(0, 0, .392), .085)
+    pen.add(k.block(.420, .024, .030, .005), SLIT, tr(0, .225, .404), flat=True)
     # Controlled Demolition: one big keg with a rope of fuse round it.
     pen = s.on("_big")
     m = tr(0, .600, 0)
