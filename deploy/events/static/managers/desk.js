@@ -15,7 +15,8 @@ $("signIn").addEventListener("submit", async event => {
   if (await refresh()) {
     sessionStorage.setItem(KEY, key);
     $("key").value = "";
-    $("main").focus();
+    $("main").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 });
 $("signOut").addEventListener("click", () => leave(""));

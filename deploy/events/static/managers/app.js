@@ -45,7 +45,8 @@ $("signIn").addEventListener("submit", async event => {
     if (draft && night?.me?.team !== answer.me.team) saved = draft = null;
     take(answer);
     show();
-    $("main").focus();
+    $("main").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   } catch (problem) {
     $("signInError").textContent = problem.status === 401 ? "That code isn't right. Check it and try again." : problem.message;
   } finally {
