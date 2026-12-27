@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -143,3 +143,20 @@ func grounded() -> void:
 	check(c.can_cast("E"), "Eclipse Step is ready")
 	c.apply_root(2.0)
 	check(not c.cast("E", t.position) and not c.dashing, "D26 rooted Eclipse Step")
+
+
+func step_wall() -> void:
+	var c := spawn("umbra")
+	var t := spawn("glass", 6.0, Game.TEAM_RED)
+	var wall := Construct.new()
+	wall.kind = "blast"
+	wall.a = Vector3(2, 0, -3)
+	wall.b = Vector3(2, 0, 3)
+	wall._up = true
+	Construct.barriers.append(wall)
+	EclipseKits._eclipse_step(c, c.abilities.E, t.position)
+	check(c.dashing, "Eclipse Step starts")
+	c._tick_dash(1.0)
+	check(c.position.x < 2 and t.hp == t.max_hp and c.shield == 0, "D27 blocked step")
+	Construct.barriers.erase(wall)
+	wall.free()

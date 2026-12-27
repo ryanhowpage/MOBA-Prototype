@@ -219,6 +219,9 @@ static func _eclipse_step(c, a: AbilityData, point: Vector3) -> void:
 			back = Vector3(-1, 0, 0)
 		dest = t.global_position + back.normalized() * (t.radius + c.radius + 0.2)
 	dest.y = here.y
+	if not Construct.barriers.is_empty() and Construct.clip_dash(c.team, here, dest) != dest:
+		c.start_dash(dest, maxf(a.speed, 16.0))
+		return
 	c.start_dash(dest, maxf(a.speed, 16.0), func():
 		if not is_instance_valid(c) or not c.alive or not is_instance_valid(t) or not t.alive:
 			return
