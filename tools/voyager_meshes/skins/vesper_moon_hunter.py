@@ -470,8 +470,4 @@ def build(b, form):
     shoulder(s, "arm_r", -1, form)
     greaves(s, form)
     bow(s, form)
-    if form == 3:
-        # Team light on both arms and shins: white armor and a white moon hide the rest.
-        for name, y, r in (("arm_l", -.190, .112), ("arm_r", -.190, .112), ("leg_l", -.560, .125), ("leg_r", -.560, .125)):
-            s.band(name, (0, y, 0), r, thick=.020)
     flower(s, form)

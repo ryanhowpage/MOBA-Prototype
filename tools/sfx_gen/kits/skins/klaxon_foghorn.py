@@ -95,6 +95,14 @@ def all_hear(r):
     return cut(room(r, mix(buoy(r, BUOY, 0.6), at(buoy(r, BUOY, 0.5), 0.13) * 0.7, horn(r, 0.16, LOW * 1.5, [(0, 0.8), (0.16, 0)]) * 0.4, bubbles(r, 0.3, 14, 600) * 0.3), "deck"), 0.75, 0.19)
 
 
+@sound(NAME + "death")
+def gurgle(r):
+    # The horn, under water before it is finished.
+    d = 0.95
+    note = horn(r, d, line(d, (0, LOW * 1.3), (0.2, LOW * 1.2), (d, LOW * 0.6)), [(0, 0.2), (0.05, 1), (0.6, 0.7), (d, 0)], 0.85)
+    return room(r, mix(under(note, 1100), bubbles(r, d, [(0, 12), (0.3, 40), (d, 8)], 330) * 1.2, pour(r, 0.6, [(0, 0), (0.3, 0.7), (0.6, 0)], 380) * 0.4), "deck", 0.18)
+
+
 @sound(NAME + "fall", "land")
 def fall(r):
     # The lamp stutters out, and it goes over on its back at 1.22 s in its own water; the loose horn hits just before and rolls to rest by 1.58.

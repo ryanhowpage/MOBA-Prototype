@@ -1623,8 +1623,7 @@ func _on_unit_died(u, killer) -> void:
 	var mine := _is_me(killer)
 	if u.is_champion:
 		var own := champion_sound(u, "death")
-		# A skin's own death goes before the usual two beats.
-		if _heard(u) and (own.begins_with("skins/") or not play_death_moment(u, pos)):
+		if _heard(u) and not play_death_moment(u, pos):
 			play_at(own if own != "" else "champion_death", pos, 0.0, "champion_death")
 		# Its body and gear hitting the floor, timed to its own death animation.
 		var drop := fall_sound(u)
