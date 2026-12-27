@@ -67,8 +67,8 @@ static func shader_code(code: String) -> String:
 	return ShaderAA.code(code).replace("#DETAIL", DETAIL_GLSL)
 
 
-## Match grading: AgX tone mapping, ambient occlusion (Settings > Ambient
-## Occlusion), a warm key light and a faint cool fill. Glow keeps a higher
+## Match grading: AgX tone mapping, ambient occlusion (Settings >
+## Post-Processing), a warm key light and a faint cool fill. Glow keeps a higher
 ## threshold so only self-lit parts (team strips, effects) bloom.
 static func apply_environment(env: Environment, sun: DirectionalLight3D) -> void:
 	env.background_color = SPACE
@@ -76,7 +76,7 @@ static func apply_environment(env: Environment, sun: DirectionalLight3D) -> void
 	env.ambient_light_energy = AMBIENT_ENERGY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.05
-	env.ssao_enabled = Display.ambient_occlusion
+	env.ssao_enabled = Display.post_quality != Display.POST_OFF
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.6
 	env.ssao_power = 1.4

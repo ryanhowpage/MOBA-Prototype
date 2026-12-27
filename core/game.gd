@@ -724,22 +724,21 @@ func award_gold(champ, amount: float, skim := true, source_kind := "other", vict
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return 0.0
 	amount = amount * ReactorPage.gold_mult(champ, source_kind) + ReactorPage.bonus_gold(champ, source_kind, victim)
-	var keep := amount
 	if skim and pool != null and is_team(champ.team):
 		pool.add(champ.team, amount * rules.pool_bonus)
-	champ.gold_carry += keep
+	champ.gold_carry += amount
 	if champ.stats != null:
-		champ.stats.gold_earned += keep
+		champ.stats.gold_earned += amount
 	var whole := int(floor(champ.gold_carry + 0.0001))
 	champ.gold += whole
 	champ.gold_carry -= whole
-	return keep
+	return amount
 
 
 ## Pays `champ` for landing the last hit on `victim` and reports it as a
 ## "last_hit_gold" fx event (the "+N gold" popup and coin sound,
 ## visuals/combat_text.gd). Returns what `champ` kept.
-func award_last_hit(champ, victim, amount: float, skim := true) -> float:
+func award_last_hit(champ, victim, amount: float) -> float:
 	var kind := "other"
 	if victim is SalvageDrone:
 		kind = "drone"
@@ -747,7 +746,7 @@ func award_last_hit(champ, victim, amount: float, skim := true) -> float:
 		kind = "camp"
 	elif victim is Minion:
 		kind = "minion"
-	var kept := award_gold(champ, amount, skim, kind, victim)
+	var kept := award_gold(champ, amount, true, kind, victim)
 	if kept > 0.0:
 		emit_fx("last_hit_gold", victim, null, {"champ": champ, "amount": kept})
 	return kept
@@ -1087,8 +1086,6 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
-			if u is SalvageDrone or (u is Monster and u.camp != null):
-				ReactorPage.on_camp_cleared(killer_champ, u)
 		var finisher = killer_champ
 		if u is RelayBeast or u is SalvageHauler or (u is SalvageDrone and u.is_last):
 			var actor = TeamSystems._gate_actor(killer)

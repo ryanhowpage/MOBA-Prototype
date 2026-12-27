@@ -164,7 +164,7 @@ func _run(size: int) -> void:
 	var s := me.stats
 	_check(_near(s.damage_to_champions[0], k) and _near(s.damage_to_champions[1], e) and _near(s.damage_to_champions[2], t),
 		"damage to Voyagers by type: %.0f kinetic, %.0f energy, %.0f true" % s.damage_to_champions)
-	_check(_near(foe.stats.damage_taken_total(), k + e + t), "the victim took the same (%.0f)" % foe.stats.damage_taken_total())
+	_check(_near(MatchStats._sum(foe.stats.damage_taken), k + e + t), "the victim took the same (%.0f)" % MatchStats._sum(foe.stats.damage_taken))
 	_check(_near(foe.stats.damage_mitigated, 200.0 - k - e), "what armor and energy resist stopped counts as mitigated (%.0f)" % foe.stats.damage_mitigated)
 	var before := s.damage_to_champions_total()
 	foe.grant_shield(40.0, 3.0)

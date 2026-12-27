@@ -592,22 +592,14 @@ func _build_environment() -> void:
 	# The camera never sees more than ~60 m of ground, so spend the shadow
 	# map there: sharper shadow edges with less stair-stepping.
 	sun.directional_shadow_max_distance = 70.0
-	sun.light_color = Color(0.78, 0.84, 1.0)
-	sun.light_energy = 1.05
 	add_child(sun)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = DarkRelay.VOID
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.55, 0.85)
-	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.adjustment_enabled = true
 	env.adjustment_brightness = Display.brightness
@@ -624,12 +616,10 @@ func _build_environment() -> void:
 			PostFx.apply_grade(env, "")
 		_post_outline = PostFx.outline_pass(self)
 		PostFx.sync(env, _post_outline, Display.post_quality)
-		if not Display.post_quality_changed.is_connected(_on_post_quality_changed):
-			Display.post_quality_changed.connect(_on_post_quality_changed)
+		Display.post_quality_changed.connect(_on_post_quality_changed)
 	else:
 		env.ssao_enabled = false
-	if not Display.brightness_changed.is_connected(_on_brightness_changed):
-		Display.brightness_changed.connect(_on_brightness_changed)
+	Display.brightness_changed.connect(_on_brightness_changed)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)

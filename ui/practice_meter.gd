@@ -166,14 +166,13 @@ func _button(text: String, cb: Callable) -> Button:
 func _update() -> void:
 	if practice == null or practice.meter == null:
 		return
-	var m = practice.meter
-	var has_views: bool = m.has_method("view_rows")
-	var rows: Array = m.view_rows(view) if has_views else m.sorted_rows()
-	var total: float = m.view_total(view) if has_views else m.total_damage
-	var secs: float = m.view_seconds(view) if has_views else m.fight_seconds()
-	var dps: float = m.view_dps(view) if has_views else m.dps_total()
-	var support: float = m.view_heal_shield(view) if has_views else m.total_heal + m.total_shield
-	var split: Dictionary = m.view_split(view) if has_views else {}
+	var m: PracticeLog = practice.meter
+	var rows := m.view_rows(view)
+	var total := m.view_total(view)
+	var secs := m.view_seconds(view)
+	var dps := m.view_dps(view)
+	var support := m.view_heal_shield(view)
+	var split := m.view_split(view)
 	_tiles.total.text = PracticePanel._thousands(roundi(total))
 	_tiles.dps.text = PracticePanel._thousands(roundi(dps))
 	_tiles.time.text = "%.1f s" % secs
@@ -184,7 +183,7 @@ func _update() -> void:
 	var sum := k + e + t
 	_split.parts = [[k, DarkRelay.KINETIC_TEXT], [e, DarkRelay.ENERGY_TEXT], [t, DarkRelay.TRUE_TEXT]] if sum > 0.0 else []
 	_split.queue_redraw()
-	var target: String = m.view_target(view) if has_views else ""
+	var target := m.view_target(view)
 	if sum > 0.0:
 		_legend.text = "Kinetic %d%%   Energy %d%%   True %d%%%s" % [roundi(k / sum * 100.0), roundi(e / sum * 100.0), roundi(t / sum * 100.0),
 			("   %s: %s" % ["From" if view == "taken" else "Target", target]) if target != "" else ""]
@@ -193,7 +192,7 @@ func _update() -> void:
 	_empty.visible = rows.is_empty()
 	if not compact:
 		_fill_rows(rows, total)
-		_spark.values = m.view_series(view, 40) if has_views else PackedFloat32Array()
+		_spark.values = m.view_series(view, 40)
 		_spark.queue_redraw()
 
 
