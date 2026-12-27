@@ -133,6 +133,11 @@ static func hit(parent: Node, pos: Vector3, c: Color, size := 0.5, id := "") -> 
 	if id in PRIME_IDS:
 		hit_prime(parent, pos, id, size)
 		return
+	if not Game.presentation:
+		# Nobody sees it on a server. Every emitter draws one number from the
+		# sequence the bots and waves share, so draw it here too.
+		randi()
+		return
 	var p := _emit(null, {"col": c.lightened(0.35), "amount": 8, "life": 0.3, "sphere": 0.15, "speed": 3.0,
 		"spread": 180.0, "size": 0.07, "tex": "spark", "gravity": Vector3(0, -5, 0), "once": true})
 	_drop(parent, p, pos + Vector3(0, size * 1.6, 0), size)
