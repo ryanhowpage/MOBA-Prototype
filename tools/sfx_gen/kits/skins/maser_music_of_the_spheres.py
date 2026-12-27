@@ -147,11 +147,13 @@ def snaps(r, f):
 
 @own("fall", 1.55, "land", 1, (1,))
 def fades(r, f):
-    # A string snaps; on their knees they hold the fork to the helmet, and its one note fades.
-    snap = mix(smack(r, 0.04, 700, 9000, 0.005) * 1.2, tone(glide(0.3, D * 4, D * 1.3, 0.5), shape="tri") * decay(0.3, 0.08) * 0.6)
+    # A string snaps at once; they sink to their knees by 0.9 s, the fork touches the helmet at
+    # 0.96 s, and its one note fades until 1.55 s.
+    snap = mix(smack(r, 0.04, 700, 9000, 0.005) * 1.2, tone(glide(0.4, D * 4, D * 1.3, 0.5), shape="tri") * decay(0.4, 0.1) * 0.6)
     knees = mix(thud(0.3, 130, 52, 0.08) * 1.1, cloth(r, 0.22, 0.8), strike(r, "wood", 210, 0.15, 0.5, 0.6) * 0.5)
-    last = tone(np.full(n_of(1.0), D * 1.5)) * line(1.0, (0, 0), (0.02, 1), (0.35, 0.5), (1.0, 0)) * 0.6
-    return room(r, mix(snap, at(knees, 0.62) * 1.2, at(mix(last, wood(r, D * 1.5, 0.5) * 0.6), 0.55), at(thud(0.3, 115, 48, 0.09), 1.12) * 1.1, at(cloth(r, 0.2, 0.6), 1.1)), "cave", 0.1)
+    touch = mix(strike(r, "glass", 900, 0.1, 0.4, 0.1) * 0.4, strike(r, "wood", 520, 0.06, 0.6, 0.4) * 0.4)
+    last = tone(np.full(n_of(0.75), D * 1.5)) * line(0.75, (0, 0), (0.12, 0.8), (0.2, 1), (0.75, 0)) * 0.7
+    return room(r, mix(snap, at(cloth(r, 0.4, 0.6), 0.25) * 0.6, at(knees, 0.86) * 1.2, at(touch, 0.96), at(last, 0.80), at(wood(r, D * 1.5, 0.5), 0.96) * 0.35), "cave", 0.1)
 
 
 @sound("skin_cues/maser_music_of_the_spheres_kill", "soft")
