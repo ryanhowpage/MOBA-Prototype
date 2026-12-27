@@ -119,7 +119,8 @@ def ready(state: dict, uid: int) -> str:
     if uid not in _ids(lob["players"]):
         return "not_in_lobby"
     if uid in lob["ready"]:
-        return "already"
+        # A failed card post leaves the saved lobby full and ready. Retry the start.
+        return "all_ready" if set(lob["ready"]) >= set(_ids(lob["players"])) else "already"
     lob["ready"].append(uid)
     return "all_ready" if set(lob["ready"]) >= set(_ids(lob["players"])) else "ready"
 

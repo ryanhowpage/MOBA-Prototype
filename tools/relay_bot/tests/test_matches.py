@@ -56,6 +56,14 @@ class LobbyTests(unittest.TestCase):
         self.assertIsNone(st["lobby"]["deadline"])
         self.assertEqual(st["lobby"]["ready"], [])
 
+    def test_retry_after_card_failure(self):
+        st = mx.new_state()
+        fill(st, 10)
+        for uid in range(1, 11):
+            mx.ready(st, uid)
+        self.assertEqual(mx.ready(st, 1), "all_ready")
+        self.assertEqual(len(st["lobby"]["ready"]), 10)
+
     def test_ready_states(self):
         st = mx.new_state()
         fill(st, 3)
