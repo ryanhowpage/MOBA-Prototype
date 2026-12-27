@@ -1081,3 +1081,15 @@ func TestRefreshSaveFailure(t *testing.T) {
 		t.Fatalf("retry: %q, refresh %q", msg, c.Refresh)
 	}
 }
+
+func TestVerifyManifestTimeout(t *testing.T) {
+	a, b := installedApp(t)
+	a.manifestTimeout = 150 * time.Millisecond
+	b.pause.Store(true)
+	defer close(b.release)
+	start := time.Now()
+	a.Verify()
+	if v := a.View(); v.Busy || !v.CanPress || v.Button != "Play Installed" || time.Since(start) > 3*time.Second {
+		t.Fatalf("after timeout: %+v", v)
+	}
+}
