@@ -225,7 +225,9 @@ func _ready() -> void:
 	plan.text = "First Matches Plan"
 	plan.tooltip_text = NewContent.tag_feature("Four matches against bots that show a few new things at a time and set the rest for you. Turning it on starts at match 1.\nThe next Voyager select uses the change.", "first_matches")
 	plan.set_pressed_no_signal(FirstMatches.stage() > 0)
-	plan.toggled.connect(FirstMatches.set_on)
+	plan.toggled.connect(func(on: bool) -> void:
+		FirstMatches.set_on(on)
+		get_tree().call_group("first_matches_menu", "_fill_play_box"))
 	help_grid.add_child(plan)
 	var marks := CheckBox.new()
 	marks.name = "RecommendedPicks"

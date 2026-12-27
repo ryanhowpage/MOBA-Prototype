@@ -326,6 +326,7 @@ func _build() -> void:
 	col.add_child(_main_box)
 	_play_box.add_theme_constant_override("separation", 12)
 	_play_box.hide()
+	add_to_group("first_matches_menu")
 	col.add_child(_play_box)
 	col.add_child(_single_map)
 	_play_button = _button("Play", func(): _show_list(_play_box))
