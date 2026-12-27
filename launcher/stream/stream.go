@@ -42,8 +42,9 @@ func New(o Options) (*App, error) {
 	a := &App{e: newEngine(file, "http://"+host), host: host}
 	a.e.engineExe = findEngine(o.Engine, filepath.Dir(o.Exe), filepath.Join(filepath.Dir(o.Exe), "RelayEngine", "bin", "64bit"))
 	a.e.preferEngine()
-	if a.e.engineExe == "" && o.Engine != "" && carriesEngine(o.Exe) {
-		a.e.carrier, a.e.engineHome = o.Exe, filepath.Join(o.Engine, "..", "..", "..")
+	installed := a.e.engineExe == "" || filepath.Dir(a.e.engineExe) == filepath.Clean(o.Engine)
+	if home := filepath.Join(o.Engine, "..", ".."); o.Engine != "" && installed && carriesNewer(o.Exe, home) {
+		a.e.carrier, a.e.engineHome = o.Exe, filepath.Dir(home)
 	}
 	if o.Play && !a.e.set.PlayAllowed {
 		a.e.set.PlayAllowed = true

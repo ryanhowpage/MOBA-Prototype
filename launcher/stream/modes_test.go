@@ -775,6 +775,35 @@ func TestCarriedEngine(t *testing.T) {
 	if e = start(exe); e.carrier != "" || e.settings().Uses != usesRelay {
 		t.Fatal("the next start uses it")
 	}
+	about := func(version string) string {
+		p := pack("v"+version+".exe", "RelayEngine/bin/64bit/RelayEngine.exe", "RelayEngine/b.txt")
+		raw, _ := os.ReadFile(p)
+		var b bytes.Buffer
+		z := zip.NewWriter(&b)
+		old, _ := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+		for _, f := range old.File {
+			z.Copy(f)
+		}
+		w, _ := z.Create("RelayEngine/ABOUT.txt")
+		w.Write([]byte("The Relay Streaming Engine " + version + "\n\nBuilt on OBS Studio 99.0.0"))
+		z.Close()
+		os.WriteFile(p, b.Bytes(), 0o600)
+		return p
+	}
+	newer := start(about("0.10.0"))
+	if newer.carrier == "" || newer.settings().Uses != usesRelay {
+		t.Fatal("a newer engine is taken")
+	}
+	newer.setUpEngine()
+	if _, err := os.Stat(filepath.Join(local, "RelayEngine", "data", "a.txt")); err == nil || newer.host().(relayEngine).exe != filepath.Join(bin, engineExe) {
+		t.Fatal("the old one is still there", newer.engineProblem)
+	}
+	if left, _ := os.ReadDir(local); len(left) != 1 {
+		t.Fatal(left)
+	}
+	if start(about("0.9.1")).carrier != "" || start(about("0.10.0")).carrier != "" {
+		t.Fatal("an older or the same one is not")
+	}
 	if err := e.setStreamer(usesOBS); err != nil {
 		t.Fatal(err)
 	}
@@ -831,6 +860,13 @@ func TestWebcamSize(t *testing.T) {
 	slow(0.0, "1280x720")
 	f.dark = false
 	slow(0.0, "1280x720") // once is enough
+	// Going live in the middle of a try doesn't leave the camera black.
+	f.inputs[castCamera] = obj{kind.cameraField: "third"}
+	slow(1.0, "1280x720")
+	f.dark, f.live = true, true
+	e.trying[castCamera] = cameraTry{"third", time.Now().Add(-time.Minute)}
+	slow(0.0, "1280x720")
+	f.dark, f.live = false, false
 	// A size picked in OBS stays.
 	f.inputs[castCamera] = obj{kind.cameraField: "mine", "res_type": 1.0, "resolution": "800x600"}
 	slow(1.0, "800x600")

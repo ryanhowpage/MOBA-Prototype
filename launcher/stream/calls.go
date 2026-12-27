@@ -114,7 +114,7 @@ func (e *engine) watchCalls(c *obsClient) error {
 				return err
 			}
 			e.mu.Lock()
-			e.callNote = "The Discord call's window closed or changed its title, so that camera is off."
+			e.callNote = "The Discord call's window closed or changed its title, so that camera is off. Viewers can still hear Discord until you pick No Camera or turn Call Sound off."
 			e.mu.Unlock()
 		}
 	}

@@ -84,10 +84,11 @@ type cameraTry struct {
 }
 
 // tuneCamera asks a webcam for its best picture. Left alone, many of them send
-// 640x480. A size picked in OBS stays. Not while live: the picture blinks.
+// 640x480. A size picked in OBS stays. While busy (live or recording) only a
+// try that is under way goes on, because the picture blinks.
 // Hold work.
-func (e *engine) tuneCamera(c *obsClient, name string) error {
-	if kind.sizeField == "" {
+func (e *engine) tuneCamera(c *obsClient, name string, busy bool) error {
+	if _, trying := e.trying[name]; kind.sizeField == "" || busy && !trying {
 		return nil
 	}
 	got, err := c.call("GetInputSettings", obj{"inputName": name})
@@ -112,7 +113,7 @@ func (e *engine) tuneCamera(c *obsClient, name string) error {
 			return set(obj{"res_type": 0})
 		}
 		return nil
-	case webcam == "" || tuned == webcam || custom && tuned == "":
+	case busy || webcam == "" || tuned == webcam || custom && tuned == "":
 		return nil
 	case custom: // the size of the webcam before this one
 		return set(obj{"res_type": 0, tunedKey: ""})
@@ -140,15 +141,12 @@ func (e *engine) tuneCameras(c *obsClient, cast bool) error {
 	e.mu.Lock()
 	busy := e.live || e.recording || len(e.starting) > 0
 	e.mu.Unlock()
-	if busy {
-		return nil
-	}
 	cameras := []string{srcCamera}
 	if cast {
 		cameras = castCameras[:]
 	}
 	for _, name := range cameras {
-		if err := e.tuneCamera(c, name); err != nil {
+		if err := e.tuneCamera(c, name, busy); err != nil {
 			return err
 		}
 	}

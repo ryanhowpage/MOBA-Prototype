@@ -6,25 +6,68 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 )
 
 const engineFolder = "RelayEngine"
 
 // A copy of this app can carry The Relay's own engine: the engine's zip at the
-// end of the exe. carriesEngine says whether this one does.
-func carriesEngine(exe string) bool {
+// end of the exe. carriedEngine is its version, nil when there is none.
+func carriedEngine(exe string) []int {
 	z, err := zip.OpenReader(exe)
 	if err != nil {
-		return false
+		return nil
 	}
 	defer z.Close()
+	var version []int
+	there := false
 	for _, f := range z.File {
-		if f.Name == engineFolder+"/bin/64bit/"+engineExe {
-			return true
+		switch f.Name {
+		case engineFolder + "/bin/64bit/" + engineExe:
+			there = true
+		case engineFolder + "/" + engineAbout:
+			if in, err := f.Open(); err == nil {
+				raw, _ := io.ReadAll(io.LimitReader(in, 1<<16))
+				version = engineVersion(raw)
+				in.Close()
+			}
 		}
 	}
-	return false
+	if !there {
+		return nil
+	}
+	return append([]int{}, version...)
+}
+
+// engineAbout begins with "The Relay Streaming Engine 0.1.0".
+const engineAbout = "ABOUT.txt"
+
+var versionNumber = regexp.MustCompile(`\d+(\.\d+)+`)
+
+func engineVersion(about []byte) (v []int) {
+	line, _, _ := strings.Cut(string(about), "\n")
+	for _, n := range strings.Split(versionNumber.FindString(line), ".") {
+		if i, err := strconv.Atoi(n); err == nil {
+			v = append(v, i)
+		}
+	}
+	return v
+}
+
+// carriesNewer says whether an exe carries a newer engine than the one in home.
+func carriesNewer(exe, home string) bool {
+	carried := carriedEngine(exe)
+	if carried == nil {
+		return false
+	}
+	if findEngine(filepath.Join(home, "bin", "64bit")) == "" {
+		return true
+	}
+	about, _ := os.ReadFile(filepath.Join(home, engineAbout))
+	return slices.Compare(carried, engineVersion(about)) > 0
 }
 
 // unpackEngine puts the engine an exe carries into a folder. It gets its name
@@ -52,12 +95,25 @@ func unpackEngine(exe, into string) error {
 			return err
 		}
 	}
-	// A folder without the engine in it is left from something else.
-	home := filepath.Join(into, engineFolder)
+	home, old := filepath.Join(into, engineFolder), filepath.Join(into, engineFolder+".old")
 	if _, err := os.Stat(home); err == nil {
-		return errors.New("the folder " + home + " is in the way. Move it and open the app again")
+		// A folder without the engine in it is left from something else.
+		if findEngine(filepath.Join(home, "bin", "64bit")) == "" {
+			return errors.New("the folder " + home + " is in the way. Move it and open the app again")
+		}
+		if err := os.RemoveAll(old); err != nil {
+			return err
+		}
+		if err := os.Rename(home, old); err != nil {
+			return err // it is running
+		}
+		defer os.RemoveAll(old)
 	}
-	return os.Rename(half, home)
+	if err := os.Rename(half, home); err != nil {
+		os.Rename(old, home) // the older one still works
+		return err
+	}
+	return nil
 }
 
 func unpackFile(f *zip.File, to string) error {
@@ -88,10 +144,19 @@ func (e *engine) setUpEngine() {
 	if exe == "" {
 		return
 	}
-	err := unpackEngine(exe, into)
+	e.mu.Lock()
+	had := e.engineExe
+	e.mu.Unlock()
+	var err error
+	if had == "" || !programRunning(engineExe) { // it may still be live from before
+		err = unpackEngine(exe, into)
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.carrier = ""
+	if had != "" && err != nil {
+		return // the older one stays, until the next start
+	}
 	if err != nil {
 		e.engineProblem = "The Relay engine could not be set up: " + err.Error()
 		return

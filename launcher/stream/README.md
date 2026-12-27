@@ -10,7 +10,7 @@ Two modes (`modes.go`), one scene collection each, so the stream has to end to c
 The files:
 
 - `stream.go`: what the window uses. `settings.go` moves Relay Stream's settings over the first time and leaves its file as it is.
-- `streamer.go`: which program streams. OBS Studio, or The Relay's own engine when `%LOCALAPPDATA%\RelayEngine\bin\64bit\RelayEngine.exe` exists (or a `RelayEngine` folder next to the app); it has no window, so the app starts it by itself. Both answer the same obs-websocket requests, so nothing else in here knows which one it is. Where the engine is found, the app uses it unless OBS was picked in Setup. `carried.go`: an exe with the engine's zip at its end (`cat app.exe RelayEngine.zip`) unpacks it there on its first start.
+- `streamer.go`: which program streams. OBS Studio, or The Relay's own engine when `%LOCALAPPDATA%\RelayEngine\bin\64bit\RelayEngine.exe` exists (or a `RelayEngine` folder next to the app); it has no window, so the app starts it by itself. Both answer the same obs-websocket requests, so nothing else in here knows which one it is. Where the engine is found, the app uses it unless OBS was picked in Setup. `carried.go`: an exe with the engine's zip at its end (`cat app.exe RelayEngine.zip`) unpacks it there on its first start, and again when it carries a newer version (first line of ABOUT.txt).
 - `obs.go`, `remote.go`: talks to OBS, and turns its remote control on, with a password, before starting it.
 - `engine.go`: live, record, hide, sound, scene switching, clips through the replay buffer (Play only).
 - `game.go`: listens to the game's `StreamFeed` (`core/stream_feed.gd`, UDP 127.0.0.1:47833), for Play.
