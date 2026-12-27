@@ -94,6 +94,10 @@ func _pose(delta: float) -> void:
 	_arm(arm_l, Vector3(-1.19, 0, 0.68), reach)
 
 
+var _entry_spin := 0.0
+var _key_engaged := false
+
+
 func _recall_pose(w: float) -> void:
 	if time <= 0.0:
 		return
@@ -105,7 +109,11 @@ func _recall_pose(w: float) -> void:
 	if fx != null:
 		fx.visible = true
 	if w <= 0.0:
+		_key_engaged = false
 		return
+	if not _key_engaged:
+		_entry_spin = _key.rotation.z
+		_key_engaged = true
 	var t := recall_t
 	var back := ease01(t / 0.69)
 	var plant := sin(PI * back)
@@ -136,7 +144,12 @@ func _recall_pose(w: float) -> void:
 	var stretch := sin(PI * launch) * w
 	hips.scale = Vector3(1.0 - 0.47 * stretch, 1.0 + 0.39 * stretch, 1.0 - 0.47 * stretch) * (1.0 - 0.998 * leave * w)
 	var frame := hips.transform * torso.transform
-	var spin := lerp_angle(_key.rotation.z, rewind + 28.0 * launch, w)
+	# Anchor the first turn at entry. A changing shortest arc reverses
+	# the key midway through the blend when the ratchet passes PI.
+	var target := rewind + 28.0 * launch
+	var spin := lerpf(_entry_spin, snappedf(_entry_spin, TAU) + target, w)
+	if not recalling:
+		spin = lerp_angle(target, _key.rotation.z, 1.0 - w)
 	var free_key := ease01(launch * 2.0) * w
 	var away := ease01((0.34 - recall_left) / 0.29)
 	var suspended := Vector3(0, 1.64 + 0.62 * away, -0.4)

@@ -45,7 +45,9 @@ func _stick(tip: Vector3, w: float) -> void:
 	var hand := hips.transform * torso.transform * arm_l.transform * hand_l.transform
 	var to := hand.affine_inverse() * tip - _cane.position
 	var aim := Quaternion(Vector3.DOWN, to.normalized())
-	_cane.quaternion = _cane.quaternion.slerp(aim, w)
+	# Swing out to the side to pass the vertical without reversing.
+	var out := Quaternion(Vector3.DOWN, Vector3.RIGHT)
+	_cane.quaternion = _cane.quaternion.slerp(out, ease01(w * 2.0)).slerp(aim, ease01(w * 2.0 - 1.0))
 	_cane.scale.y = lerpf(_cane.scale.y, to.length() / 0.75, w)
 
 
@@ -146,11 +148,12 @@ func _recall_pose(w: float) -> void:
 	var held := crown + Vector3(0, 0.23 * take, 0)
 	held = held.lerp(Vector3(-0.34, 0.57, 0.5), show)
 	held += Vector3(0.08, 0.51, -0.24) * flick
-	_reach_for(held + Vector3(-0.18 - 0.065 * show, 0, 0), w * (1.0 - grow))
+	_reach_for(held + Vector3(-0.18 - 0.065 * show, 0, 0), w)
 	_arm(arm_l, Vector3(-0.49 - 0.21 * tap, 0, 0.42), w * show)
 	var center := body * held
 	_stick(center + Vector3(0.225, 0.06, 0.04) + Vector3(0.12, 0.65, 0.27) * (1.0 - tap), show * w * (1.0 - flick))
-	_arm(arm_r, Vector3(-2.3 + 2.0 * down, 0, -0.91), grow * w)
+	var open := Quaternion.from_euler(Vector3(-2.3 + 2.0 * down, 0, -0.91))
+	arm_r.quaternion = arm_r.quaternion.slerp(open, grow * w)
 	_arm(arm_l, Vector3(-2.3 + 2.0 * down, 0, 0.91), grow * w)
 	head.rotation.x += w * (0.26 * show - 0.95 * flick + 0.72 * down)
 	_hat.scale = Vector3.ONE * (1.0 - 0.999 * take * w)

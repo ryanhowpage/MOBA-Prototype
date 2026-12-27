@@ -19,6 +19,7 @@ func run() -> void:
 	Game.world = self
 	VoyagerSkins.show_unfinished()
 	wraps()
+	recalls()
 	print("RESULT failures ", failures)
 	get_tree().quit(int(failures > 0))
 
@@ -55,4 +56,43 @@ func wraps() -> void:
 						worst[key] = maxf(worst.get(key,0.0), angle(old[key], m.get(key).basis))
 			print("MEASURE D135 ", id, " f",form," deg ",worst)
 			check(worst.values().max() < (12.0 if id.begins_with("coupler") else 4.0), "D135 smooth cycle")
+			m.free()
+
+
+func recalls() -> void:
+	# Skin, joint, clock at recall, duration to sample, forms. Use local
+	# rotations for joints and world distance for loose parts and hands.
+	for row in [
+		["equinox_twin_blades", "_blade_r", 1.0, 0.36, [1,2,3]],
+		["flashpoint_core_breach", "_ring_c", 1.0, 0.5, [1,2,3]],
+		["flashpoint_core_breach", "_beacon", 1.0, 0.5, [1]],
+		["capcom_mission_zero", "arm_r", 3.5, 0.44, [1]],
+		["zerus_smoke_and_mirrors", "_cane", 1.0, 1.1, [1,2,3]],
+		["zerus_smoke_and_mirrors", "hand_r", 1.0, 3.2, [2]],
+		["solstice_longest_day", "_sleeve_l", 3.5, 7.1, [1,2,3]],
+		["monolith_city_that_walks", "_debris", 3.5, 1.1, [2,3]],
+		["tachyon_clockwork_racer", "_key", 3.5, 0.38, [1]],
+	]:
+		for form in row[4]:
+			var m := make(row[0],form)
+			var name_key: String = row[1]
+			var part: Node3D = m.get(name_key)[3] if name_key == "_debris" else m.get(name_key)
+			var distance := name_key in ["_debris","_cane","hand_r"]
+			var offset := Vector3.DOWN * 0.75 if name_key == "_cane" else Vector3.ZERO
+			var peak := 0.0
+			var when := 0.0
+			m.time = row[2] - DT
+			m.update_state(DT,0,0,false,false)
+			for i in ceili(row[3] / DT) + (42 if row[0] == "flashpoint_core_breach" else 0):
+				var t := i * DT
+				var before := part.global_transform * offset
+				var basis := part.basis
+				m.set_recall(t <= row[3], 8.0 - t, 8.0)
+				m.update_state(DT,0,0,false,false)
+				var change := before.distance_to(part.global_transform * offset) if distance else angle(basis, part.basis)
+				if change > peak:
+					peak = change
+					when = t
+			print("MEASURE ",row[0]," f",form," ",name_key," ",peak," m" if distance else " deg"," at ",when)
+			check(peak < (0.3 if distance else 36.0), "D136/D141 smooth " + name_key)
 			m.free()
