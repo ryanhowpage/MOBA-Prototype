@@ -71,7 +71,6 @@ var druid_tended_speed := 0.0
 ## Brood Shift passive: less damage from Voyagers until druid_guard_until.
 var druid_guard_until := 0.0
 var druid_guard_pct := 0.0
-var druid_healed_at := -INF
 var druid_buff_until := 0.0
 var druid_buff_hp := 0.0
 var druid_buff_kin := 0.0

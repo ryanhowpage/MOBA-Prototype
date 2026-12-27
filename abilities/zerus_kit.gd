@@ -401,7 +401,6 @@ func bot_cast(c, enemy) -> bool:
 			return true
 	return false
 
-## Snapshot data is per viewer. The execute indicator belongs to the owner.
 static func _field_seen(team: int, center: Vector3, radius: float, point_seen: Callable) -> bool:
 	if point_seen.call(team, center):
 		return true
@@ -412,6 +411,7 @@ static func _field_seen(team: int, center: Vector3, radius: float, point_seen: C
 	return false
 
 
+## Snapshot data is per viewer. The execute indicator belongs to the owner.
 func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Dictionary:
 	var state := {"marks": {}, "fields": [], "shells": {}, "wick": 0}
 	var caster_seen: bool = team < 0 or Game.can_see(team, c)

@@ -458,7 +458,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		enemy.apply_sight_cap(0.5, 2.0)
 	if pd.effect == "cleave_heal":
 		p.hp = p.max_hp * 0.5
-	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
+	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "hp": p.hp}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
 	if pd.effect == "feeding_time":
 		p.shark.reset(p)
@@ -640,8 +640,6 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.second_wind_active and p.shield > 0.0 and p.haste_time > 0.0
 		"shield_self":
 			ok = p.shield > 0.0
-		"heal_self":
-			ok = p.hp > 0.0
 		"cleave_heal":
 			ok = p.hp > before["hp"] + 1.0
 		"chain_shock":
@@ -652,8 +650,6 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = ally.hp > before["ally_hp"]
 		"haste_self":
 			ok = p.haste_time > 0.0
-		"mana_restore":
-			ok = p.mana > before["mana"]
 		"cooldown_refund":
 			ok = p.cooldowns["Q"] < 5.0
 		"mark_target":
@@ -1277,17 +1273,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		await _frames(2)
 		_check(p.release_charge(target), label + ": letting go fires it")
 		_check(not p.is_charging(), label + ": the charge ends when it fires")
-	# A mana-refund passive (Chorus) gives some back on cast.
-	var refund := 0.0
-	if p.data.passive != null and p.data.passive.trigger == "ability_cast" and p.data.passive.effect == "mana_restore":
-		refund = p.data.passive.amount_for(p)
 	if a.is_burst():
 		_check(p.is_burst_recast(a.key) and p.charges_ready(a.key) == a.charges - 1 and p.cooldowns[a.key] == 0.0, label + ": first charge opens the burst window")
 	elif a.kind == "snag":
 		_check(p.cooldowns.W == 0.0 and p.hawser.snag_in_flight and not p.can_cast("W"), label + ": no second throw while the cooldown is deferred")
 	else:
 		_check(p.cooldowns[a.key] > 0.0, label + ": cooldown starts")
-	_check(absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": mana spent")
+	_check(absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost)) < 0.5, label + ": mana spent")
 	match a.kind:
 		"javelin_of_jarvis", "blood_trail":
 			await _wait(0.5)
@@ -1772,12 +1764,6 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(is_instance_valid(p.supply_beacon) and p.supply_beacon.target == ally, label + ": tags the allied Voyager")
 			if is_instance_valid(p.supply_beacon):
 				p.supply_beacon.queue_free()
-		"sight_boost":
-			var base: float = p.sight_radius
-			_check(p.effective_sight() >= base + a.sight_bonus - 0.01 and ally.effective_sight() >= ally.sight_radius + a.sight_bonus - 0.01,
-				label + ": you and the nearby ally see %s m farther (%.1f m)" % [a.sight_bonus, p.effective_sight()])
-			p.sight_bonus_until = 0.0
-			ally.sight_bonus_until = 0.0
 		"fortify":
 			_check(p.bonus_resist() >= a.resist_buff - 0.01, label + ": +%d Kinetic Resist and Energy Resist" % roundi(p.bonus_resist()))
 			p.resist_bonus_time = 0.0

@@ -212,7 +212,7 @@ func run_case(id: String) -> bool:
 			AbilityRunner._repulse(b, b.abilities.R)
 			check(is_equal_approx(LoreBondsB.hit_bonus(a, enemy, a.abilities.Q, 100), 100 + p.bonus_damage_pct), "marked target empowers Heave")
 		"still_point":
-			OrbitKit._lock_point(a, a.abilities.Q, b.position, Vector3.RIGHT)
+			OrbitKit._lock_point(a, a.abilities.Q, Vector3.RIGHT)
 			var zone = Game.world.get_children().filter(func(n): return n is AreaEffect)[0]
 			var copy := LoreBondsB.anchor_drop(b, zone.position, b.abilities.E)
 			check(is_equal_approx(copy.stun_duration, b.abilities.E.stun_duration + p.extra_stun_s), "Anchor Drop inside Lock Point")
