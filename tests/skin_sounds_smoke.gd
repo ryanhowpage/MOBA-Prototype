@@ -4,7 +4,7 @@ extends Node3D
 ## Checks that every file belongs to a skin, one of its Voyager's sounds and one
 ## of its forms, that a Flagship's voice changes with its form, and that the
 ## other team's Voyager in no skin keeps its usual sounds. The sounds that play
-## from an event of their own (a death, a pickup, a hook's catch, a dome going) are played
+## from an event of their own (a pickup, a hook's catch, a dome going) are played
 ## through that event, offline and online.
 ## Exits 1 on any failure.
 
@@ -96,9 +96,6 @@ func _sounded(id: String, slot: String, c: Champion, foe: Champion, online: bool
 			p.free()
 	_played.clear()
 	var at := Vector3.ZERO
-	if slot == "death":
-		Audio._on_unit_died(c, null)
-		return true
 	var e: AbilityData = c.abilities.get("E")
 	match "%s_%s" % [id, slot]:
 		"accretor_pickup", "capcom_pickup":

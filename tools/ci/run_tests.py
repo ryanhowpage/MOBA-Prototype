@@ -275,7 +275,6 @@ TIMEOUTS: dict[str, float] = {
 	"lore_bonds_online": 420,  # hosts a server and two clients in one process
 	"lore_bonds_sweep": 420,  # all 55 bonds
 	"sculpted_body_smoke": 900,  # every pose of all 78 sculpted Voyager meshes
-	"skin_recall_smoke": 900,  # the recall and death of every skin that acts them out, in every form
 	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
