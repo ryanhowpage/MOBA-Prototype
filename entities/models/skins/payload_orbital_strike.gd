@@ -32,7 +32,7 @@ func _pose(delta: float) -> void:
 		_sats.rotation = RING_TILT
 		return
 	_reset_lift()
-	var run := minf(stride_scale, 1.0)
+	var run := minf(stride_scale, 1.0 - idle_weight())
 	var lag := gait_wave(-0.6)
 	var spell := cast_env() if cast_pulse > 0.0 else 0.0
 	var free := 1.0 - ease01(4.0 * maxf(maxf(windup_blend, attack_kick), spell))

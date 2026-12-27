@@ -19,6 +19,7 @@ func run() -> void:
 	Game.world = self
 	VoyagerSkins.show_unfinished()
 	stuns()
+	walk_transitions()
 	print("RESULT failures ", failures)
 	get_tree().quit(int(failures > 0))
 
@@ -92,3 +93,25 @@ func stuns() -> void:
 	plain.update_state(DT,3.8,3.8,false,true)
 	check(plain.stunned and plain.gait_phase == phase and plain.head.rotation.x > 0.1, "D142 first frame stun and no foot travel")
 	plain.free()
+
+
+func walk_transitions() -> void:
+	const DT := 1.0 / 60.0
+	for row in [["vigil_oathkeeper", 2, "_sword"], ["salvor_kraken_hook", 1, "_hook"],
+			["parsec_moon_rabbit", 1, "_mallet"], ["payload_orbital_strike", 1, "arm_l"],
+			["mirage_desert_fox", 1, "_tail_end"]]:
+		var m := make(row[0], row[1])
+		var part: Node3D = m.get(row[2])
+		var peak := 0.0
+		var weight_step := 0.0
+		for speed in [4.0, 0.0]:
+			for i in 200:
+				m.update_state(DT, 4.0 - speed, 4, false, false)
+			for i in 12:
+				var old := part.global_transform * (Vector3.DOWN * 0.65)
+				var idle := m.idle_weight()
+				m.update_state(DT, speed, 4, false, false)
+				weight_step = maxf(weight_step, absf(idle - m.idle_weight()))
+				peak = maxf(peak, old.distance_to(part.global_transform * (Vector3.DOWN * 0.65)))
+		check(weight_step <= 10.01 * DT and peak < 0.8, "E86 " + row[0] + " step " + str(peak))
+		m.free()
