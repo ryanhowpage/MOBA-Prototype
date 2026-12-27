@@ -123,7 +123,14 @@ func _place() -> void:
 	position = Vector2(w - WIDTH - 10.0, 108)
 
 
+var _key_version := Keybinds.version
+var _hide_button: Button
+
+
 func _process(delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_key_version = Keybinds.version
+		_hide_button.tooltip_text = "Hide the meter. Key: %s" % Keybinds.labels("practice_meter")
 	_refresh -= delta
 	if _refresh <= 0.0 and visible:
 		_refresh = REFRESH
@@ -141,6 +148,8 @@ func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
+	if text == "X":
+		_hide_button = b
 	b.tooltip_text = {
 		"Reset": "Clear the meter",
 		"Compact": "Hide the rows and the graph",
