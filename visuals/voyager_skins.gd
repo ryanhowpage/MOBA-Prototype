@@ -7,14 +7,10 @@ extends RefCounted
 ##   "<voyager id>_<look>": {
 ##     "voyager": the data/<id>.tres file name,
 ##     "name", "line": what players read,
-##     "tier": 0 for the basic set, 1 to 4 for Dock, Orbit, Deep Space and
-##             Flagship. Those have a body of their own
-##             (tools/voyager_meshes/skins/<skin id>.py), and what else they
-##             change is in visuals/skins/<skin id>.gd (SkinKit),
+##     "tier": 0 for the basic set (1 to 4 are kept for later, richer skins),
 ##     "swap": {"RRGGBB": "RRGGBB"}: each main color of the default look and
 ##             what it becomes. Colors in between are blended, so shading,
-##             gradients and small details follow along. "swap2" and "swap3"
-##             are a Flagship's later forms,
+##             gradients and small details follow along,
 ##     "pattern": optional surface pattern of the body (ArtDirection.SURFACE_TILE),
 ##     "finish": optional [metallic, roughness] of the painted parts,
 ##     "features": reserved for later tiers; a name this build doesn't know
@@ -39,32 +35,11 @@ static var _anchors := {}
 
 
 static func catalog() -> Dictionary:
-	if _catalog.is_empty():
-		_catalog = every()
-		# A higher tier skin is in the game once its model is.
-		for id in _catalog.keys():
-			if int(_catalog[id].get("tier", 0)) > 0 and not ResourceLoader.exists(SculptedBody.DIR + "skins/" + id + ".res"):
-				_catalog.erase(id)
+	if _catalog.is_empty() and FileAccess.file_exists(CATALOG):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
+		if d is Dictionary:
+			_catalog = d.get("skins", {})
 	return _catalog
-
-
-## Every skin on file, those still being built included.
-static func every() -> Dictionary:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(CATALOG)) if FileAccess.file_exists(CATALOG) else null
-	return d.get("skins", {}) if d is Dictionary else {}
-
-
-## For the tools that build skins: lets unfinished ones into the catalog.
-static func show_unfinished() -> void:
-	_catalog = every()
-
-
-## The body Voyager `voyager_id` wears in skin `skin_id`, for SculptedBody: a
-## higher tier skin has its own, one per form.
-static func mesh_of(voyager_id: String, skin_id: String, form := 1) -> String:
-	if int(entry(voyager_id, skin_id).get("tier", 0)) == 0:
-		return voyager_id
-	return "skins/" + skin_id + ("_%d" % form if form > 1 else "")
 
 
 ## The catalog entry of `skin_id` if it is a skin of Voyager `voyager_id`,
@@ -99,12 +74,11 @@ static func worn(unit) -> String:
 	return str(unit.get_meta("skin", "")) if unit is Object and is_instance_valid(unit) else ""
 
 
-## `c` as skin `skin_id` ("<skin id>#2" for its second form) paints it: moved with the main colors nearest to it.
+## `c` as skin `skin_id` paints it: moved with the main colors nearest to it.
 static func recolor(skin_id: String, c: Color) -> Color:
 	if not _anchors.has(skin_id):
 		var rows := []
-		var e: Dictionary = catalog().get(skin_id.get_slice("#", 0), {})
-		var swap: Dictionary = e.get("swap" + skin_id.get_slice("#", 1), {}) if skin_id.contains("#") else e.get("swap", {})
+		var swap: Dictionary = catalog().get(skin_id, {}).get("swap", {})
 		for from in swap:
 			var a := Color(str(from))
 			rows.append([_place(a), maxf(a.v, 0.02), Color(str(swap[from]))])
@@ -131,16 +105,13 @@ static func _place(c: Color) -> Vector4:
 
 
 ## Paints a finished model as `skin_id`. Glowing and see-through parts (team
-## strips, visors, blades, ghosts) keep their colors. `parts` false leaves out
-## what the model draws itself (a new body on a painted model).
-static func wear(m: ChampionModel, skin_id: String, parts := true) -> void:
+## strips, visors, blades, ghosts) keep their colors.
+static func wear(m: ChampionModel, skin_id: String) -> void:
 	var e := entry(m.voyager_id, skin_id)
 	if e.is_empty() or m.sculpted == null:
 		return
 	var body := m.sculpted.body
 	var mesh := _mesh(skin_id, body.mesh)
-	if e.has("swap%d" % m.form):
-		skin_id += "#%d" % m.form
 	if mesh != null:
 		body.mesh = mesh
 	var roles: PackedStringArray = body.mesh.get_meta("roles", PackedStringArray())
@@ -161,8 +132,6 @@ static func wear(m: ChampionModel, skin_id: String, parts := true) -> void:
 			_paint(mat, skin_id, e, roles[s].begins_with("hull") or roles[s].begins_with("paint2"))
 		_finish(mat, e, roles[s].contains("metal"))
 		body.set_surface_override_material(s, mat)
-	if not parts:
-		return
 	# Parts the model still draws itself.
 	var done := {}
 	for mi in m.find_children("*", "MeshInstance3D", true, false):

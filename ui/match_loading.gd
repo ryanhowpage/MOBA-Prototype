@@ -461,7 +461,7 @@ static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> 
 		var motif := AbilityFx.motif_spec(recipe, "burst", 1.0, accent)
 		AbilityFx.tex(motif.tex)
 	# A Voyager kit draws its casts and grounds itself (visuals/fx_kits/).
-	var kit := FxKit.for_rec(recipe)
+	var kit := FxKit.of(recipe.key)
 	var form_key: String = "form:" + recipe.form
 	if recipe.form == "kit":
 		form_key += recipe.key

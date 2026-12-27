@@ -33,7 +33,6 @@ class Bolts extends MultiMeshInstance3D:
 ## how much of that time a bolt is dark between strikes. `look` sets the
 ## shader's strikes and power.
 static func strike(root: Node3D, colors: Array, bolts: Array, life: float, flicker := 0.2, look := {}) -> Bolts:
-	colors = SkinKit.toned_all(colors)
 	if _quad == null:
 		_quad = QuadMesh.new()
 		_quad.size = Vector2(1, 1)
@@ -99,7 +98,6 @@ static func cage(count: int, r: float, tall: float, width: float, top := 0.35, d
 ## Lightning between two units that follows both for `life` seconds. It never
 ## points at someone the viewer can't see.
 static func link(from: Node3D, to: Node3D, colors: Array, life: float, width := 0.5, from_up := 1.1, to_up := 1.0) -> Link:
-	colors = SkinKit.toned_all(colors)
 	var l := Link.new()
 	l.from = from
 	l.to = to

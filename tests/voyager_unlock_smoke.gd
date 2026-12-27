@@ -180,16 +180,8 @@ func _test_skins() -> void:
 	wrong.append_array(known.keys())
 	_check(wrong.is_empty(), "progression.json and voyager_skins.json list the same skins (%s)" % ", ".join(wrong))
 	for kind: String in Cosmetics.KINDS:
-		var ids: Array = Cosmetics.catalog()[kind].keys()
-		_check(catalog.styles[kind] == ids.filter(func(s: String) -> bool: return not Cosmetics.with_skin(kind, s)), "progression.json and cosmetics.json list the same %ss" % kind)
-		var due := VoyagerSkins.catalog().keys().filter(func(s: String) -> bool: return kind in Cosmetics.WITH_SKIN and int(VoyagerSkins.catalog()[s].tier) >= Cosmetics.WITH_SKIN[kind])
-		var got := ids.filter(func(s: String) -> bool: return Cosmetics.with_skin(kind, s))
-		due.sort()
-		got.sort()
-		_check(due == got, "every skin that brings a %s has one, and no other (%d)" % [kind, got.size()])
-		if kind == "ward":
-			_check(got.all(func(s: String) -> bool: return s in SharedGear.WARD_SKINS), "a skin's ward is a model of its own")
-		for style_id: String in ids:
+		_check(catalog.styles[kind] == Cosmetics.catalog()[kind].keys(), "progression.json and cosmetics.json list the same %ss" % kind)
+		for style_id: String in catalog.styles[kind]:
 			_check(Cosmetics.item_name(kind, style_id) != "" and (kind != "banner" or Cosmetics.banner(style_id) != null) and (kind != "map" or Cosmetics.map_art(style_id) != null), "%s %s has a name and its art" % [kind, style_id])
 	_check(Cosmetics.item_name("title", "later") == "" and Cosmetics.banner("later") == null and Cosmetics.ward_colors("later").is_empty() and Cosmetics.map_art("later") == null, "an unknown title, banner, ward look or map look shows nothing")
 	_check(Cosmetics.item_name("title", "ace:rivet") == "Rivet Ace" and Cosmetics.item_name("title", "adept:keel") == "Keel Adept" and ["ace:nobody", "king:rivet", "ace:../x", "ace:"].all(func(t: String) -> bool: return Cosmetics.item_name("title", t) == ""), "Voyager titles read as names, and a made-up one shows nothing")
