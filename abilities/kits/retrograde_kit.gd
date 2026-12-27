@@ -532,7 +532,7 @@ class Ring extends KitZone:
 			_goal += dir * (HOME_SPEED if homing() else SPEED) * delta
 			global_position = global_position.lerp(_goal, 1.0 - exp(-20.0 * delta))
 		if look == null:
-			look = RetrogradeFx.ring(radius, team)
+			look = RetrogradeFx.ring(radius, team, self)
 			add_child(look)
 		RetrogradeFx.fly_ring(look, delta, dir, homing())
 

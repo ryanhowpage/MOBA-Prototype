@@ -302,18 +302,30 @@ static func fin() -> ArrayMesh:
 
 
 ## His bladed ring, `r` wide, for Return Path: solid ivory with violet fins, a
-## thin line in the thrower's team color, and the arc of light it drags.
-static func ring(r: float, team: int) -> Node3D:
+## thin line in the thrower's team color, and the arc of light it drags. `zone`
+## is the flight it is for. A higher tier skin with effects of its own can put
+## something else in its place (FxKit.dress, `root` has the nodes Disc and
+## Wake), but the team line stays where it is.
+static func ring(r: float, team: int, zone = null) -> Node3D:
 	var out := Node3D.new()
 	out.name = "BladedRing"
 	var disc := Node3D.new()
 	disc.name = "Disc"
 	disc.position.y = 0.95
 	out.add_child(disc)
+	var wake := Node3D.new()
+	wake.name = "Wake"
+	wake.position.y = 0.95
+	out.add_child(wake)
+	_torus(disc, r * 0.84, r * 0.9, Vector3(1, 1.0, 1), DarkRelay.glow_mat(Game.team_color(team), 1.6))
+	if zone != null:
+		var rec := FxCatalog.recipe("retrograde:Q", "", zone)
+		if rec.has("skin") and FxKit.for_rec(rec).dress(zone, out, rec):
+			out.set_meta("own", true)
+			return out
 	var ivory := _solid(IVORY, 0.35)
 	_torus(disc, r * 0.68, r * 0.86, Vector3(1, 0.55, 1), ivory)
 	_torus(disc, r * 0.62, r * 0.69, Vector3(1, 1.2, 1), DarkRelay.glow_mat(VIOLET, 2.4))
-	_torus(disc, r * 0.84, r * 0.9, Vector3(1, 1.0, 1), DarkRelay.glow_mat(Game.team_color(team), 1.6))
 	var fins := _solid(DEEP, 0.7)
 	for i in 8:
 		var a := TAU * i / 8.0
@@ -323,10 +335,6 @@ static func ring(r: float, team: int) -> Node3D:
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		f.transform = Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(r * 0.34, r * 0.3, r * 0.34)), Basis(Vector3.UP, a) * Vector3(0, 0, r * 0.82))
 		disc.add_child(f)
-	var wake := Node3D.new()
-	wake.name = "Wake"
-	wake.position.y = 0.95
-	out.add_child(wake)
 	# The arc behind it: crescents that follow, wider and thinner.
 	var arcs := []
 	for i in 4:
@@ -367,6 +375,11 @@ static func catch_ring(zone) -> void:
 	var home: bool = u.alive and Game.flat_dist(u.global_position, at) < u.radius + 1.0
 	var root := AbilityFx.spawn_root(Vector3(at.x, 0.0, at.z), 1.0)
 	if root == null:
+		return
+	if zone.look.has_meta("own"):
+		# A skin's ring ends in its own way.
+		var rec := FxCatalog.recipe("retrograde:Q", "", zone)
+		FxKit.for_rec(rec).moment("ring_home" if home else "ring_lost", {}, u, null, root, rec)
 		return
 	if home:
 		StrandFx.up(root, StrandFx.hoop(), LIGHT, [

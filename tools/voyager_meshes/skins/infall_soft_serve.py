@@ -52,7 +52,7 @@ def twist(s):
         for i in range(segs):
             m = (i + 1) % segs
             bm.faces.new((a[i], a[m], b[m], b[i]))
-    vm.bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    diver.outward(bm)
     pen.add(bm, paint)
     # The waffle cone: a thick lip, and ridges running both ways.
     ts = [CONE - .02 + (1.0 - CONE + .02) * j / 11 for j in range(12)]
@@ -120,7 +120,7 @@ def suit(s):
         pts = own.along([(.085 * q, .530, -.236), (.150 * q, .600, -.215), (.225 * q, .665, -.130), (.232 * q, .735, -.030), (.196 * q, .752, .004)], 18)
         for i in range(18):
             t.add(vm.tube([pts[i], pts[i + 1]], .0215, 9), "FFFDF6" if i % 2 else "F5A08C")
-    # The gauge is a little ice wafer.
+    # Sprinkles and broken wafer ride in the caramel.
     r = s.on("_rocks")
     for i in range(20):
         a, d = math.tau * i * .618 + rnd.uniform(-.2, .2), rnd.uniform(.43, .76)

@@ -7,6 +7,7 @@ var _hoops: Array[Node3D] = []  ## Four hoops round her waist, from the smallest
 
 func _build() -> void:
 	super()
+	_gas.visible = false
 	for i in 4:
 		_hoops.append(pivot(Vector3.ZERO, _disc))
 

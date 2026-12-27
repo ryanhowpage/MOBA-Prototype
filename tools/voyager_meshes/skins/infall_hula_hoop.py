@@ -14,6 +14,8 @@ from skinkit import Skin
 from skins import _diver as diver
 from skins import _night as night
 from skins import _sea_life as sea
+from skins import _sky as sky
+from skins import _wild as wild
 from skins._court import slim
 from vm import Vector, lerp, rot, scl, smoothstep, tr
 from voyagers import infall as own
@@ -25,21 +27,22 @@ JACKET = k.Skin([(.600, .120, .118), (.560, .160, .146), (.520, .212, .170), (.4
 
 def jacket(s):
     t = s.on("torso")
-    ys = [.600, .575, .545, .515, .480, .440, .395, .350, .300, .250, .200, .150, .110, .075, .045]
-    vio, deep, org, wht, sun = (sea.rgb(c) for c in (VIOLET, DEEP, ORANGE, WHITE, SUN))
-
-    def cloth(co):
-        # A chevron over the chest: orange, white, yellow, point down in front.
-        a = abs(math.atan2(co[0], co[2]))
-        y = co[1] - (.100 * min(a, 1.2) if a < 2.0 else .120 - .10 * min(math.pi - a, .8))
-        for top, low, c in ((.390, .345, org), (.345, .325, wht), (.325, .290, sun)):
-            if low <= y < top:
-                return c
-        return sea.blend(vio, deep, smoothstep(.36, .10, co[1]) * .5) if y < .39 else org if y > .50 else vio
-    n = 60
-    grid = [[JACKET.around(360 * i / n, lerp(.598, .045, j / 34), .006)[0] for j in range(35)] for i in range(n + 1)]
+    deep, vio = sea.rgb(DEEP), sea.rgb(VIOLET)
+    cloth = lambda co: sea.blend(deep, vio, smoothstep(.06, .30, co[1]))
+    n = 44
+    grid = [[JACKET.around(360 * i / n, lerp(.598, .045, j / 16), .006)[0] for j in range(17)] for i in range(n + 1)]
     out, _ = k.shell(grid, .012)
     t.add(out, cloth)
+    # Three stripes across chest and back, meeting in a point at the zip.
+    for y, wide, col in ((.462, .036, ORANGE), (.428, .020, WHITE), (.400, .026, SUN)):
+        pts, nr = [], []
+        for i in range(49):
+            deg = 7.5 * i
+            away = abs((deg + 180) % 360 - 180)
+            p, d = JACKET.around(deg, y - .062 * (1 - min(away, 180 - away) / 90) ** 1.2 * (1 if away < 90 else .6), .012)
+            pts.append(p)
+            nr.append(d)
+        t.add(vm.ribbon(pts, nr, wide, .008), col + "n")
     # Ribbed hem, the zip and its pull, a stand-up collar open in front.
     t.add(vm.band(.028, .078, .212, .172, 2.4, .016, 36), DEEP)
     zip_ = [JACKET.around(0, y, .010)[0] for y in (.555, .50, .44, .38, .32, .26, .20, .14, .08)]
@@ -89,7 +92,6 @@ def helmet(s):
         h.add(o, ORANGE)
         h.add(l, SUN + "n")
     # Star stickers on both sides, a white stripe over the crown.
-    from skins import _sky as sky
     for q in (-1, 1):
         p, n = diver.dome(88 * q, -2, .004)
         h.add(vm.moved(vm.lathe([(.0, .010), (.046, .010), (.052, .0)], 18), rot(x=90)), WHITE, k.place(p, n))
@@ -101,7 +103,7 @@ def helmet(s):
 def hoops(s):
     pairs = ((ORANGE, WHITE), (SUN, VIOLET), (PINK, WHITE), (WHITE, ORANGE))
     for i, (a, c) in enumerate(pairs):
-        r, thick = .415 + .108 * i, .0165
+        r, thick = .415 + .108 * i, .0175
         one, two = sea.rgb(a), sea.rgb(c)
         n = 12 + 2 * i
         bm, paint = vm.bmesh.new(), sea.Paint()
@@ -116,7 +118,7 @@ def hoops(s):
                 m = (q + 1) % 7
                 bm.faces.new((rings[j][q], rings[j][m], rings[j + 1][m], rings[j + 1][q]))
         vm.bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        s.on("_hoops[%d]" % i).add(bm, paint)
+        wild.bare(s.on("_hoops[%d]" % i), bm, paint)
 
 
 def streamer(s):

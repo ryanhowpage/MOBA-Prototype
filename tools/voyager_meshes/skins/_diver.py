@@ -42,6 +42,18 @@ def winding(turn, t0, t1, r0, r1, off, twist=6.6, n=20, segs=6, grow=1.10):
     return vm.tube(pts, r0, segs, rad)
 
 
+def outward(bm):
+    """Turns the faces of a sleeve round the lower body to the outside."""
+    bm.normal_update()
+    way = 0.0
+    for f in bm.faces:
+        c = f.calc_center_median()
+        m = own.centre(min(max((1.045 - c.y) / .965, 0.0), 1.0))
+        way += f.normal.dot(Vector((c.x - m.x, 0, c.z - m.z)).normalized())
+    if way < 0.0:
+        vm.bmesh.ops.reverse_faces(bm, faces=bm.faces)
+
+
 def poured(at, nu, nv, thick=.012):
     """Something thick poured over a surface at(u, v): a rounded skin."""
     return k.shell([[at(i / nu, j / nv) for j in range(nv + 1)] for i in range(nu + 1)], thick)
