@@ -73,17 +73,19 @@ func end() -> void:
 
 func _build_visual() -> void:
 	var data: ChampionData = load("res://data/gemini.tres") if ResourceLoader.exists("res://data/gemini.tres") else null
-	var script: Script = load("res://entities/models/gemini.gd") if ResourceLoader.exists("res://entities/models/gemini.gd") else null
-	if data == null or script == null:
+	if data == null or not ResourceLoader.exists("res://entities/models/gemini.gd"):
 		super._build_visual()
 		return
-	model = script.new()
+	var skin := VoyagerSkins.worn(pilot)  # the same skin as the half that left
+	if VoyagerSkins.entry("gemini", skin).is_empty():
+		skin = ""
+	model = ChampionModel.script_of("gemini", skin).new()
 	model.half_only = true
 	model.voyager_id = "gemini"  # its paint, sculpted mesh, gun and jets
-	if is_instance_valid(pilot):
-		model.skin_id = VoyagerSkins.worn(pilot)  # the same skin as the half that left
+	model.skin_id = skin
 	model.setup(data.color_tint, team_color)
 	add_child(model)
+	SkinKit.match_form(self)  # and the same form of it
 	if is_instance_valid(pilot):
 		rotation.y = pilot.rotation.y
 
@@ -99,4 +101,5 @@ func _process(delta: float) -> void:
 			if u.is_champion and u.targetable:
 				face_point(u.global_position)
 				break
+	SkinKit.match_form(self)
 	model.update_state(delta, 0.0, 0.0, false, is_stunned())
