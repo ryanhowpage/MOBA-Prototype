@@ -669,6 +669,12 @@ func (s *service) finalize() (any, error) {
 			field = append(field, id)
 		}
 		rows.Close()
+		if e = rows.Err(); e != nil {
+			return e
+		}
+		if len(field) == 0 {
+			return refuse(409, "No Teams Have Checked In")
+		}
 		draw := make([]int, len(field))
 		for i := range draw {
 			draw[i] = i + 1

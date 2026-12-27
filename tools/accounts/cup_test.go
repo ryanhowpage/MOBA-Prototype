@@ -293,3 +293,12 @@ func TestCupAdmin(t *testing.T) {
 	f.h.ServeHTTP(w, r)
 	expect(t, w, 403)
 }
+
+func TestCupRejectsEmptyField(t *testing.T) {
+	f := cupFixture(t)
+	f.register(1)
+	f.time = f.time.Add(48 * time.Hour)
+	if _, err := f.s.finalize(); err == nil || f.s.cupFinal() {
+		t.Fatal("finalized without a check-in")
+	}
+}
