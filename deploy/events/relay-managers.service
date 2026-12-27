@@ -1,0 +1,18 @@
+[Unit]
+Description=Manager Night service
+After=network-online.target moba-lobby.service
+
+[Service]
+User=moba
+Group=moba
+EnvironmentFile=/etc/moba/managers.env
+ExecStart=/usr/bin/python3 -u /opt/moba-events/relay-managers.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
