@@ -286,7 +286,7 @@ def main():
     except OSError:
         raise SystemExit("Another trainer is still running on these ports")
     torch.set_num_threads(1)
-    directory = args.resume or ROOT / ".rl-runs" / datetime.now(timezone.utc).strftime("%Y-%m-%d/%H%M%S")
+    directory = args.resume or ROOT / ".rl-runs" / datetime.now(timezone.utc).strftime(f"%Y-%m-%d/%H%M%S-{args.port}")
     directory.mkdir(parents=True, exist_ok=bool(args.resume))
     if (directory / "STOP").exists():
         parser.error("Remove STOP before resuming")
