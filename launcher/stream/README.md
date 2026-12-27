@@ -5,7 +5,7 @@ Package `stream` runs OBS Studio for the app and serves its page. It was the Rel
 Two modes (`modes.go`), one scene collection each, so the stream has to end to change mode:
 
 - **Play**, collection "The Relay Stream": this app builds the scenes (`scenes.go`) and switches them. Raise `layoutVersion` when a source moves.
-- **Cast**, collection "The Relay Broadcast": the game makes the scenes and switches them (`core/obs_link.gd`). Here the app goes live, records, hides the screen (it adds the scene Screen Hidden) and hands over the mic and webcam picked in Setup, once for each change.
+- **Cast**, collection "The Relay Broadcast": the game makes the scenes and switches them (`core/obs_link.gd`). Here the app goes live, records, hides the screen (it adds the scene Screen Hidden) and hands over the mic and webcam picked in Setup, once for each change. The Casters box on the Cast screen sets both casters' names and webcams, shows each camera and turns it on and off. OBS holds the webcams, so a pick made in the game shows here too; the names go both ways in an OBS custom event, `relay_casters`.
 
 The files:
 

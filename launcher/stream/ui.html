@@ -59,6 +59,11 @@ section{background:var(--panel);border:1px solid var(--edge);padding:16px}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1 1 auto}.row+.row{margin-top:10px}
 .tight{flex-wrap:nowrap}.tight>button{flex:none}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}.pair .field{margin-bottom:12px}
+.who{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;align-items:center}.who+.who{margin-top:18px}
+.who input{margin-bottom:8px}.who .row{gap:8px}.who select{flex:1 1 130px;min-width:0}.who button{flex:1 0 118px;padding-left:8px;padding-right:8px}
+@media(max-width:1000px){.who{grid-template-columns:1fr}}
+.cam{position:relative;aspect-ratio:16/9;background:#05070F;border:1px solid var(--edge);display:grid;place-items:center;color:var(--ink2);overflow:hidden}
+.cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hint{color:var(--ink2);margin-top:8px}
 .check{display:flex;gap:10px;align-items:flex-start;color:var(--ink);margin-bottom:10px;cursor:pointer}
 .check input,.step input[type=checkbox]{width:17px;height:17px;margin-top:1px;flex:none;accent-color:var(--violet)}
@@ -262,6 +267,21 @@ th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1
       <p class="hint">The Spectator opens live matches, replays and the Delta Cup page, with the Broadcast and Control windows.</p>
     </section>
 
+    <section data-on="cast">
+      <h2>Casters</h2>
+      <div class="who">
+        <div class="cam"><span id="no-cam0">Camera Off</span><img id="cam0" alt="The first caster's webcam" hidden></div>
+        <div><label for="caster0">First caster's name</label><input id="caster0" data-set="streamer" maxlength="40">
+          <div class="row"><select id="webcam0" aria-label="First caster's webcam"></select><button id="camera0"></button></div></div>
+      </div>
+      <div class="who">
+        <div class="cam"><span id="no-cam1">Camera Off</span><img id="cam1" alt="The second caster's webcam" hidden></div>
+        <div><label for="caster1">Second caster's name</label><input id="caster1" data-set="caster2" maxlength="40">
+          <div class="row"><select id="webcam1" aria-label="Second caster's webcam"></select><button id="camera1"></button></div></div>
+      </div>
+      <p class="hint" id="cast-hint"></p>
+    </section>
+
     <section data-on="play">
       <h2>The Relay</h2>
       <div class="match"><img id="face" alt="" hidden><div><div class="d" id="m-title"></div><p id="m-text"></p></div></div>
@@ -283,12 +303,12 @@ th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1
       <p class="hint">Only these windows can reach the stream, never your whole screen. Claude Big needs a wider Claude window than the other scenes: show the scene, then press the button above. On the Design Tools scene the button fits that window instead. Inside the windows, keep passwords, server addresses, emails and the accounts page closed.</p>
     </section>
 
-    <section data-on="setup">
-      <h2>Webcam and Name</h2>
+    <section data-on="setup" data-play>
+      <h2>Play: Webcam and Name</h2>
       <div class="field"><label for="camera">Your webcam</label><select id="camera" data-pick="camera"></select></div>
       <label class="check" id="cam-check" data-play><input type="checkbox" data-set="camera_on"><span>Show The Webcam In Play</span></label>
       <div class="field"><label for="streamer">Your name on stream</label><input id="streamer" data-set="streamer" maxlength="30"></div>
-      <p class="hint">Add a second caster inside the Spectator.</p>
+      <p class="hint">For a broadcast, both casters are on the Cast screen.</p>
     </section>
     <section data-on="setup" data-play>
       <h2>Play: Chat and Alerts</h2>
@@ -513,6 +533,7 @@ function draw(s) {
   toggle("mic", s.mic, "Mic", ready && s.has_mic); toggle("game", s.game_sound, "Game Sound", ready); toggle("pc", s.pc_sound, "Everything On PC", ready);
 
   drawSetup(s, ready, set, cast, relay, Obs);
+  if (cast) drawCasters(s, ready);
   if (s.play_allowed) drawPlay(s, ready && !cast, set);
 
   for (const i of all("[data-set]")) {
@@ -535,6 +556,33 @@ function drawSetup(s, ready, set, cast, relay, Obs) {
   $("mic-note").textContent = !ready ? "The mic test works once " + (relay ? "the Relay engine" : "OBS") + " is ready."
     : !s.has_mic ? (cast ? "The broadcast scenes have no mic yet. Press Set Up Scenes in the Spectator." : Obs + " has no mic yet. Press Put Every Source Back In Place on this page.")
     : !s.mic ? "Your mic is off. Viewers can't hear you." : s.mic_heard ? "Your mic works. It hears you now." : "Say something: this line changes when your mic hears you.";
+}
+function drawCasters(s, ready) {
+  for (const i of [0, 1]) {
+    const cam = s.webcams[i], can = ready && s.webcam_there[i];
+    options($("webcam" + i), can ? s.cameras : [], can ? cam : "", "No Webcam");
+    $("webcam" + i).disabled = !can;
+    const b = $("camera" + i); b.textContent = cam ? "Camera: On" : "Camera: Off"; b.className = cam ? "on" : ""; b.setAttribute("aria-pressed", !!cam); b.disabled = !can;
+    if (!cam || !can) $("cam" + i).hidden = true;
+  }
+  $("cast-hint").textContent = !ready ? "Webcams can be picked once the broadcast scenes are open. See the box at the top."
+    : !s.webcam_there[0] ? "The broadcast scenes have no cameras yet. Press Set Up Scenes in the Spectator."
+    : "Both casters show in Draft and Standings. During a match only the first one does. Names show under the cameras.";
+}
+for (const i of [0, 1]) {
+  $("webcam" + i).onchange = e => { const v = e.target.value; e.target.blur(); e.target.dataset.key = ""; post("/api/do", {action: "webcam", who: i, value: v}); };
+  $("camera" + i).onclick = () => post("/api/do", {action: "webcam_toggle", who: i});
+}
+// The casters' own pictures, about two a second.
+function faces() {
+  const on = now && now.obs === "ready" && now.mode === "cast" && screen === "cast" && !document.hidden;
+  const waits = [0, 1].map(i => on && now.webcams[i] && now.webcam_there[i] ? new Promise(done => {
+    const img = new Image();
+    img.onload = () => { if (now.webcams[i]) { $("cam" + i).src = img.src; $("cam" + i).hidden = false; } done(); };
+    img.onerror = () => { $("cam" + i).hidden = true; done(); };
+    img.src = "/api/preview.jpg?caster=" + i + "&t=" + Date.now();
+  }) : null);
+  Promise.all(waits).then(() => setTimeout(faces, 500));
 }
 function drawPlay(s, ready, set) {
   $("clip").disabled = !(ready && s.clips_on);
@@ -832,7 +880,7 @@ document.addEventListener("contextmenu", e => { if (!e.target.closest("input, te
 setInterval(() => { if (view.crash && !$("crashPanel").open) renderCrash(view.crash); }, 1000); // once the stream has ended
 render(view);
 (async () => { const v = await launcher("View"); if (v) render(v); })();
-preview();
+preview(); faces();
 refresh(); setInterval(refresh, 1000);
 </script>
 </body>

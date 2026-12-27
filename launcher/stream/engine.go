@@ -85,12 +85,16 @@ type engine struct {
 	hotkey                 bool
 	wake                   chan struct{} // makes run look at OBS now
 	camerasAt              time.Time
+	webcams                [2]string // each caster's webcam in OBS, "" for none
+	webcamThere            [2]bool   // the scenes have a place for it
+	told                   [2]string // the casters' names the game has
 }
 
 func newEngine(file, base string) *engine {
 	set := loadSettings(file)
 	set.musicFile = placeMusic(filepath.Dir(file))
-	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1), starting: map[string]time.Time{}}
+	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1), starting: map[string]time.Time{},
+		told: [2]string{set.Streamer, set.Caster2}}
 }
 
 // placeMusic puts the music where OBS can read it, and says where. It is ""
@@ -497,7 +501,10 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	e.mu.Lock()
 	e.micOn, e.gameOn, e.pcOn = micOn, gameOn, pcOn
 	e.mu.Unlock()
-	if !cast {
+	if cast {
+		e.readWebcams(c)
+		e.tellNames(c)
+	} else {
 		e.checkGame()
 		e.keepBuffer(c)
 	}
@@ -903,6 +910,8 @@ func (e *engine) watchEvents(c *obsClient) {
 				e.keepClip(str(ev.Data, "savedReplayPath"), time.Now())
 			case streamEvent, recordEvent:
 				e.outputChanged(ev.Type, str(ev.Data, "outputState"))
+			case "CustomEvent":
+				e.hearNames(ev.Data)
 			case "InputVolumeMeters":
 				e.listen(ev.Data)
 			}
@@ -1022,14 +1031,20 @@ func (e *engine) follow(n news, now time.Time) {
 	}
 }
 
+// preview is a picture of what viewers see.
 func (e *engine) preview() ([]byte, error) {
 	e.mu.Lock()
-	c, scene := e.obs, e.scene
+	scene := e.scene
 	e.mu.Unlock()
+	return e.picture(scene, 960)
+}
+
+func (e *engine) picture(scene string, width int) ([]byte, error) {
+	c := e.connected()
 	if c == nil || scene == "" {
 		return nil, errNotReady
 	}
-	got, err := c.call("GetSourceScreenshot", obj{"sourceName": scene, "imageFormat": "jpg", "imageWidth": 960, "imageCompressionQuality": 75})
+	got, err := c.call("GetSourceScreenshot", obj{"sourceName": scene, "imageFormat": "jpg", "imageWidth": width, "imageCompressionQuality": 75})
 	if err != nil {
 		return nil, err
 	}

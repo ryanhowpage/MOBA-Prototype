@@ -45,7 +45,7 @@ func (e *engine) state() obj {
 		"mode": s.Mode, "play_allowed": s.PlayAllowed, "streamer": s.Uses, "relay_engine": e.engineExe != "", "stream_key": s.StreamKey != "",
 		"scene": e.scene, "scenes": scenes, "hidden": e.scene == sceneHidden, "hotkey": e.hotkey,
 		"mic": e.micOn, "has_mic": e.mic != "", "mic_heard": time.Since(e.heard) < 2*time.Second, "mics": e.mics, "game_sound": e.gameOn, "pc_sound": e.pcOn,
-		"windows": e.windows, "cameras": e.cameras,
+		"windows": e.windows, "cameras": e.cameras, "webcams": e.webcams, "webcam_there": e.webcamThere,
 		"game": game, "clips": clips, "clips_note": e.clipsNote, "clips_on": e.buffer,
 		"settings": shown, "chat_link": s.ChatURL != "", "alerts_link": s.AlertsURL != "",
 		"cards_secret": s.CardsSecret != "", "cards_note": e.cardsNote, "cards_live": e.cardsLive, "cards_good": e.cardsGood,
@@ -103,6 +103,7 @@ func (e *engine) overlaySettings() obj {
 type order struct {
 	Action string `json:"action"`
 	Value  string `json:"value"`
+	Who    int    `json:"who"` // a caster, 0 or 1
 }
 
 func (e *engine) do(o order) error {
@@ -132,6 +133,10 @@ func (e *engine) do(o order) error {
 		return e.openClips()
 	case "sound":
 		return e.toggleSound(o.Value)
+	case "webcam":
+		return e.setWebcam(o.Who, o.Value)
+	case "webcam_toggle":
+		return e.toggleWebcam(o.Who)
 	case "timer":
 		return e.restartTimer()
 	case "start_obs":
@@ -185,7 +190,13 @@ func (e *engine) handler(host string) http.Handler {
 	})
 	mux.HandleFunc("GET /api/state", func(rw http.ResponseWriter, r *http.Request) { answer(rw, e.state()) })
 	mux.HandleFunc("GET /api/preview.jpg", func(rw http.ResponseWriter, r *http.Request) {
-		raw, err := e.preview()
+		var raw []byte
+		var err error
+		if i := slices.Index([]string{"0", "1"}, r.URL.Query().Get("caster")); i >= 0 {
+			raw, err = e.picture(castCameras[i], 320)
+		} else {
+			raw, err = e.preview()
+		}
 		if err != nil {
 			http.Error(rw, err.Error(), http.StatusServiceUnavailable)
 			return
@@ -216,6 +227,7 @@ func (e *engine) handler(host string) http.Handler {
 			// These are the app's own, or have an order of their own.
 			s.Layout, s.SoundReady, s.Mode, s.PlayAllowed, s.Uses = was.Layout, was.SoundReady, was.Mode, was.PlayAllowed, was.Uses
 			s.Linked, s.CastMic, s.CastCamera, s.BeforeHidden = was.Linked, was.CastMic, was.CastCamera, was.BeforeHidden
+			s.LastWebcams = was.LastWebcams
 			s.Channel = strings.TrimPrefix(strings.TrimSpace(s.Channel), "@")
 			if s.Channel != "" && !channelName.MatchString(s.Channel) {
 				return errors.New("That is not a Twitch channel name")

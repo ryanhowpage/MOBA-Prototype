@@ -43,6 +43,7 @@ var _obs_on: Button
 var _obs_set_up: Button
 var _casters := HBoxContainer.new()
 var _webcams: Array[OptionButton] = []
+var _names: Array[LineEdit] = []
 var _shown_webcams := []
 var _feed: EventFeed
 var _feed_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
@@ -251,6 +252,10 @@ func _show_obs() -> void:
 	_obs_set_up.visible = _obs.on
 	_obs_set_up.disabled = not _obs.ready_to_switch or _obs.setting_up
 	_casters.visible = _obs.on and _obs.has_cameras
+	for i in _names.size():
+		# The app can change them too; never under the caster's cursor.
+		if not _names[i].has_focus() and _names[i].text.strip_edges() != _obs.casters[i]:
+			_names[i].text = _obs.casters[i]
 	var now := [_obs.webcam_list, _obs.webcams]
 	if now == _shown_webcams:
 		return
@@ -280,6 +285,7 @@ func _build_casters() -> void:
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		who.text_changed.connect(func(text: String) -> void: _obs.set_caster(i, text))
 		_casters.add_child(who)
+		_names.append(who)
 		var pick := OptionButton.new()
 		pick.custom_minimum_size = Vector2(220.0, DarkRelay.H_MD)
 		pick.fit_to_longest_item = false

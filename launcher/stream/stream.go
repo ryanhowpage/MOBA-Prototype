@@ -159,5 +159,8 @@ func (a *App) GameArgs() []string {
 	if set.Streamer != "" {
 		args = append(args, "--caster="+set.Streamer)
 	}
+	if set.Caster2 != "" {
+		args = append(args, "--caster2="+set.Caster2)
+	}
 	return slices.Clip(args)
 }

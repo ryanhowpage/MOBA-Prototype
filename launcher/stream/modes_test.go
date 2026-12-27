@@ -18,6 +18,7 @@ type studioOBS struct {
 	live        bool
 	inputs      map[string]obj // settings by input, in the open collection
 	asked       []string
+	told        [][]any // the casters' names sent to the game
 }
 
 func (f *studioOBS) answer(request string, d obj) (obj, int) {
@@ -55,6 +56,8 @@ func (f *studioOBS) answer(request string, d obj) (obj, int) {
 			return nil, obsNotFound
 		}
 		return obj{"inputSettings": f.inputs[name]}, 0
+	case "BroadcastCustomEvent":
+		f.told = append(f.told, d["eventData"].(obj)[castersKey].([]any))
 	case "SetInputSettings":
 		if f.inputs[name] == nil {
 			return nil, obsNotFound
@@ -70,7 +73,7 @@ func (f *studioOBS) answer(request string, d obj) (obj, int) {
 
 func newStudio() *studioOBS {
 	return &studioOBS{open: "Mine", program: "Scene", collections: map[string][]string{"Mine": {"Scene"}},
-		inputs:  map[string]obj{castMic: {"device_id": "default"}, castCamera: {}},
+		inputs:  map[string]obj{castMic: {"device_id": "default"}, castCamera: {}, castCamera2: {}},
 		fakeOBS: fakeOBS{kinds: []string{kind.window, kind.browser, kind.color, kind.mic, kind.pc, kind.sound}, muted: map[string]bool{castMic: false, castSound: false}}}
 }
 
@@ -287,7 +290,11 @@ func TestGameArgs(t *testing.T) {
 	if got := a.GameArgs(); !slices.Equal(got, []string{"--link-obs", "--caster=Ana Example"}) {
 		t.Fatal(got)
 	}
-	a.e.set.Uses, a.e.engineExe = usesRelay, "/x/"+engineExe
+	a.e.set.Caster2 = "Ben"
+	if got := a.GameArgs(); len(got) != 3 || got[2] != "--caster2=Ben" {
+		t.Fatal(got)
+	}
+	a.e.set.Caster2, a.e.set.Uses, a.e.engineExe = "", usesRelay, "/x/"+engineExe
 	if got := a.GameArgs(); len(got) != 3 || !strings.HasPrefix(got[1], "--obs-remote=") {
 		t.Fatal(got)
 	}
@@ -449,5 +456,59 @@ func TestStartThatNeverBegins(t *testing.T) {
 	look(t, e, c)
 	if e.liveError != "" {
 		t.Fatal("an old error:", e.liveError)
+	}
+}
+
+func TestCasters(t *testing.T) {
+	f := newStudio()
+	f.open, f.collections[castCollection] = castCollection, slices.Clone(castScenes)
+	e, c := casting(t, f)
+	if e.do(order{Action: "webcam", Value: "desk"}) == nil {
+		t.Fatal("the scenes aren't open yet")
+	}
+	look(t, e, c)
+	look(t, e, c)
+	cams := func() [2]any {
+		return [2]any{f.inputs[castCamera][kind.cameraField], f.inputs[castCamera2][kind.cameraField]}
+	}
+	do := func(o order, want [2]any) {
+		t.Helper()
+		if err := e.do(o); err != nil || cams() != want {
+			t.Fatal(o, err, cams())
+		}
+	}
+	if e.do(order{Action: "webcam_toggle", Who: 1}) == nil || e.do(order{Action: "webcam", Who: 2, Value: "x"}) == nil {
+		t.Fatal("no webcam picked yet, and there are two casters")
+	}
+	do(order{Action: "webcam", Value: "desk"}, [2]any{"desk", nil})
+	do(order{Action: "webcam", Who: 1, Value: "side"}, [2]any{"desk", "side"})
+	if e.do(order{Action: "webcam", Who: 1, Value: "desk"}) == nil {
+		t.Fatal("one webcam can't be both casters'")
+	}
+	do(order{Action: "webcam_toggle"}, [2]any{"", "side"})
+	if err := e.apply(); err != nil || cams()[0] != "" || e.settings().Camera != "desk" {
+		t.Fatal("it stays off, and Play keeps it:", err, cams())
+	}
+	f.inputs[castCamera2][kind.cameraField] = "picked in the game"
+	look(t, e, c)
+	do(order{Action: "webcam_toggle", Who: 1}, [2]any{"", ""})
+	do(order{Action: "webcam_toggle", Who: 1}, [2]any{"", "picked in the game"})
+	do(order{Action: "webcam_toggle"}, [2]any{"desk", "picked in the game"})
+
+	if len(f.told) != 0 {
+		t.Fatal("the names didn't change:", f.told)
+	}
+	e.change(func(s *settings) error { s.Streamer, s.Caster2 = "Ana", "Ben"; return nil })
+	look(t, e, c)
+	look(t, e, c)
+	if len(f.told) != 1 || !slices.Equal(f.told[0], []any{"Ana", "Ben"}) {
+		t.Fatal("the game hears new names once:", f.told)
+	}
+	e.hearNames(obj{castersKey: []any{"Ana", "App"}, "from": "app"})
+	e.hearNames(obj{castersKey: []any{"Cy"}, "from": "game"})
+	e.hearNames(obj{castersKey: []any{" Cy ", strings.Repeat("x", 50)}, "from": "game"})
+	look(t, e, c)
+	if s := loadSettings(e.file); s.Streamer != "Cy" || len(s.Caster2) != 40 || len(f.told) != 1 {
+		t.Fatal("names typed in the game:", s.Streamer, s.Caster2, f.told)
 	}
 }

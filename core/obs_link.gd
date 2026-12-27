@@ -19,6 +19,8 @@ extends Node
 ##   --link-obs           linked for this run
 ##   --obs-remote=<file>  the settings file of the app's own streaming engine
 ##   --caster=<name>      the first caster's name, when it changed in the app
+##   --caster2=<name>     the second caster's
+## While both are open they tell each other the names through OBS (NAMES).
 
 signal changed
 signal _cameras_read
@@ -39,6 +41,8 @@ const PICTURE := "The Relay Broadcast Window"
 const SOUND := "The Relay Sound"
 const MIC := "Caster Microphone"
 const PAGE := "Waiting Page"
+## What the app and this call the casters' names in the events they send.
+const NAMES := "relay_casters"
 const CAMERAS := ["Caster 1 Camera", "Caster 2 Camera"]
 const LEFT := "Set up stopped, as OBS moved to another scene collection. Press Set Up Scenes to finish"
 const RETRY_SECONDS := 3.0
@@ -90,7 +94,7 @@ var _missed := false
 ## The caster's own choice, which --link-obs leaves alone, and the last name the
 ## app handed over.
 var _chosen := false
-var _handed := ""
+var _handed := ["", ""]
 ## {scene: [{box, name}]}: the cameras standing where the app put them.
 var _shown := {}
 var _reading := false
@@ -118,7 +122,7 @@ func _init() -> void:
 	on = _chosen
 	for i in casters.size():
 		casters[i] = str(cfg.get_value("casters", str(i), ""))
-	_handed = str(cfg.get_value("app", "caster", ""))
+		_handed[i] = str(cfg.get_value("app", ["caster", "caster2"][i], ""))
 	_take(OS.get_cmdline_user_args())
 	note = "" if on else "Off"
 
@@ -131,19 +135,20 @@ func _take(args: PackedStringArray) -> void:
 			on = true
 		elif arg.begins_with("--obs-remote=") and value.is_absolute_path():
 			remote_file = value
-		elif arg.begins_with("--caster="):
+		elif arg.begins_with("--caster=") or arg.begins_with("--caster2="):
+			var i := 1 if arg.begins_with("--caster2=") else 0
 			value = value.strip_edges().left(40)
-			if value != "" and value != _handed:
-				_handed = value
-				casters[0] = value
+			if value != "" and value != _handed[i]:
+				_handed[i] = value
+				casters[i] = value
 				_save()
 
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("obs", "on", _chosen)
-	cfg.set_value("app", "caster", _handed)
 	for i in casters.size():
+		cfg.set_value("app", ["caster", "caster2"][i], _handed[i])
 		cfg.set_value("casters", str(i), casters[i])
 	cfg.save(SETTINGS)
 
@@ -338,6 +343,13 @@ func _on_event(kind: String, data: Dictionary) -> void:
 			# A webcam picked in the app, or in OBS.
 			if data.get("inputName", "") in CAMERAS and ready_to_switch and not setting_up:
 				_cameras_changed()
+		"CustomEvent":
+			var names = data.get(NAMES)
+			if data.get("from", "") == "app" and names is Array and names.size() == 2:
+				for i in casters.size():
+					_handed[i] = str(names[i]).strip_edges().left(40)
+					_name_caster(i, _handed[i])
+				_tell()
 		"ExitStarted":
 			_drop("OBS isn't open on this computer")
 
@@ -471,6 +483,12 @@ static func cameras(tree: SceneTree, s: String) -> Array:
 
 
 func set_caster(i: int, text: String) -> void:
+	_name_caster(i, text)
+	if _ws != null and ready_to_switch:
+		_call("BroadcastCustomEvent", {"eventData": {NAMES: casters, "from": "game"}})
+
+
+func _name_caster(i: int, text: String) -> void:
 	casters[i] = text.strip_edges().left(40)
 	_save()
 	for list: Array in _shown.values():

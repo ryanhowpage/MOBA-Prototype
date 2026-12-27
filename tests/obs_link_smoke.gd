@@ -78,7 +78,10 @@ func _arguments(file: String) -> void:
 	again._take(["--caster=" + "B".repeat(50)])
 	_check(again.casters[0] == "B".repeat(40), "until the app's own name changes")
 	again.free()
-	_link._handed = ""
+	_link._take(["--caster2=Ben Example"])
+	_check(_link.casters[1] == "Ben Example", "the second caster's name comes over too")
+	_link.set_caster(1, "")
+	_link._handed = ["", ""]
 	_link.set_caster(0, "")
 	_link.set_on(false)
 	_check(not _link.on, "and it can still be turned off")
@@ -162,7 +165,13 @@ func _looks() -> void:
 		and _obs.items.keys().filter(func(s: String) -> bool: return two in _obs.items[s]) == ["Draft", "Standings"], "the cameras are where the looks have them")
 	_check(_link.has_cameras and _link.webcam_list == [["Desk Cam", "desk"], ["Side Cam", "side"]] and _link.webcams == ["", ""], "OBS's webcams are listed, and none is on")
 	_check(ObsLink.cameras(get_tree(), "Draft").is_empty(), "so no board draws a frame")
+	_obs._event("CustomEvent", {ObsLink.NAMES: ["From The App", "Ben"], "from": "app"})
+	await _until(func() -> bool: return _link.casters == ["From The App", "Ben"], 3.0)
+	_check(_link.casters == ["From The App", "Ben"] and _obs.told.is_empty(), "names typed in the app arrive, and aren't sent back (%s)" % [_link.casters])
+	_link.set_caster(1, "")
 	_link.set_caster(0, " Ana ")
+	await _until(func() -> bool: return _obs.told.get(ObsLink.NAMES) == ["Ana", ""], 3.0)
+	_check(_obs.told == {ObsLink.NAMES: ["Ana", ""], "from": "game"}, "the app hears names typed here (%s)" % [_obs.told])
 	await _link.set_webcam(0, "desk")
 	var cams := ObsLink.cameras(get_tree(), "Draft")
 	_check(cams.size() == 1 and cams[0].name == "Ana" and cams[0].box == ObsLooks.boxes("Draft", 1)[0], "one webcam gets one frame with its caster's name (%s)" % [cams])
@@ -457,6 +466,8 @@ class FakeObs extends Node:
 	var inputs := {}
 	var settings := {}
 	var cameras := {}
+	## The last event a program asked OBS to pass on.
+	var told := {}
 	## {collection/scene/source: what GetSceneItemList says of it}
 	var _items := {}
 	var _tcp := TCPServer.new()
@@ -608,6 +619,8 @@ class FakeObs extends Node:
 				if d.inputName in ObsLink.CAMERAS:
 					return {"propertyItems": [{"itemName": "Desk Cam", "itemValue": "desk"}, {"itemName": "Side Cam", "itemValue": "side"}]}
 				return {"propertyItems": [{"itemValue": "5\r\nControl Window · The Relay Spectator\r\nGodot"}, {"itemValue": "6\r\nThe Relay Spectator\r\nGodot"}]}
+			"BroadcastCustomEvent":
+				told = d.eventData
 			"SetInputSettings" when d.inputName in ObsLink.CAMERAS:
 				cameras[d.inputName] = d.inputSettings
 			"SetInputSettings":

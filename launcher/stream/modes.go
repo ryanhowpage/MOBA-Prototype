@@ -3,6 +3,7 @@ package stream
 import (
 	"errors"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,7 @@ const (
 	castMic        = "Caster Microphone"
 	castSound      = "The Relay Sound"
 	castCamera     = "Caster 1 Camera"
+	castCamera2    = "Caster 2 Camera"
 	castWaiting    = "Waiting"
 )
 
@@ -331,6 +333,129 @@ func (e *engine) keepCast(done settings) error {
 	}
 	e.set.CastMic, e.set.CastCamera = done.CastMic, done.CastCamera
 	return saveSettings(e.file, e.set)
+}
+
+var castCameras = [2]string{castCamera, castCamera2}
+
+// readWebcams notes which webcam each caster has in OBS, where the game and the
+// caster can pick one too.
+func (e *engine) readWebcams(c *obsClient) {
+	var now [2]string
+	var there [2]bool
+	for i, name := range castCameras {
+		if got, err := c.call("GetInputSettings", obj{"inputName": name}); err == nil {
+			s, _ := got["inputSettings"].(map[string]any)
+			now[i], there[i] = str(s, kind.cameraField), true
+		}
+	}
+	e.mu.Lock()
+	e.webcams, e.webcamThere = now, there
+	e.mu.Unlock()
+}
+
+// setWebcam gives a caster (0 or 1) a webcam, or none. The game moves the
+// frames to fit, as it follows what OBS has.
+func (e *engine) setWebcam(who int, value string) error {
+	e.work.Lock()
+	defer e.work.Unlock()
+	e.mu.Lock()
+	c, ok := e.obs, e.obsState == obsReady && e.set.Mode == modeCast
+	e.mu.Unlock()
+	if !ok || c == nil {
+		return errNotReady
+	}
+	if who < 0 || who > 1 {
+		return errors.New("There are two casters")
+	}
+	e.readWebcams(c)
+	e.mu.Lock()
+	was, there := e.webcams, e.webcamThere[who]
+	e.mu.Unlock()
+	if !there {
+		return errors.New("The broadcast scenes have no place for this camera yet. Press Set Up Scenes in the Spectator")
+	}
+	if value != "" && value == was[1-who] {
+		return errors.New("The other caster has that webcam. Windows gives a webcam to one of them at a time")
+	}
+	if _, err := c.call("SetInputSettings", obj{"inputName": castCameras[who], "inputSettings": obj{kind.cameraField: value}, "overlay": true}); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.webcams[who] = value
+	if value != "" {
+		e.set.LastWebcams[who] = value
+	} else if was[who] != "" {
+		e.set.LastWebcams[who] = was[who]
+	}
+	if who == 0 {
+		if value != "" {
+			e.set.Camera = value // Play has the same one
+		}
+		e.set.CastCamera = e.set.Camera
+	}
+	return saveSettings(e.file, e.set)
+}
+
+// toggleWebcam turns a caster's camera off, or on with the webcam it had.
+func (e *engine) toggleWebcam(who int) error {
+	if who < 0 || who > 1 {
+		return errors.New("There are two casters")
+	}
+	e.mu.Lock()
+	now, last := e.webcams[who], e.set.LastWebcams[who]
+	if last == "" && who == 0 {
+		last = e.set.Camera
+	}
+	e.mu.Unlock()
+	if now != "" {
+		return e.setWebcam(who, "")
+	}
+	if last == "" {
+		return errors.New("Pick a webcam first")
+	}
+	return e.setWebcam(who, last)
+}
+
+// The app and the game tell each other the casters' names through OBS, as they
+// are typed. A game that opens later gets them on its command line.
+const castersKey = "relay_casters"
+
+// tellNames sends names changed here to the game.
+func (e *engine) tellNames(c *obsClient) {
+	e.mu.Lock()
+	now := [2]string{e.set.Streamer, e.set.Caster2}
+	same := now == e.told
+	e.told = now
+	e.mu.Unlock()
+	if !same {
+		c.call("BroadcastCustomEvent", obj{"eventData": obj{castersKey: now, "from": "app"}})
+	}
+}
+
+// hearNames keeps the names typed in the game.
+func (e *engine) hearNames(data obj) {
+	names, _ := data[castersKey].([]any)
+	if data["from"] != "game" || len(names) != 2 {
+		return
+	}
+	var now [2]string
+	for i, n := range names {
+		s, _ := n.(string)
+		if r := []rune(s); len(r) > 40 {
+			s = string(r[:40])
+		}
+		now[i] = strings.TrimSpace(s)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if now == [2]string{e.set.Streamer, e.set.Caster2} {
+		return
+	}
+	e.set.Streamer, e.set.Caster2, e.told = now[0], now[1], now
+	if err := saveSettings(e.file, e.set); err != nil {
+		e.obsNote = err.Error()
+	}
 }
 
 // findDevices refreshes the lists of webcams and mics for Cast.

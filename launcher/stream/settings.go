@@ -75,6 +75,10 @@ type settings struct {
 	// The mic and webcam the broadcast scenes got last.
 	CastMic    string `json:"cast_mic"`
 	CastCamera string `json:"cast_camera"`
+	// Caster2 is the second caster's name; the first one's is Streamer.
+	Caster2 string `json:"caster2"`
+	// LastWebcams is what each caster's camera goes back to when it's turned on.
+	LastWebcams [2]string `json:"last_webcams"`
 	// BeforeHidden is the scene that Show Screen goes back to.
 	BeforeHidden string `json:"before_hidden"`
 }
