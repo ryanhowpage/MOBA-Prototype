@@ -102,7 +102,9 @@ func recalls() -> void:
 func transitions() -> void:
 	# Include the fade back from canceled recalls, when angles can cross a half turn.
 	for row in [
+		["zerus_smoke_and_mirrors", 1, "arm_r", -1],
 		["zerus_smoke_and_mirrors", 2, "arm_r", -1],
+		["zerus_smoke_and_mirrors", 3, "arm_r", -1],
 		["payload_orbital_strike", 1, "arm_l", -1],
 		["payload_orbital_strike", 3, "arm_l", -1],
 		["tachyon_clockwork_racer", 1, "_guns", 0],
@@ -113,13 +115,16 @@ func transitions() -> void:
 		["lagrange_still_point", 1, "_gyro", -1],
 		["monolith_city_that_walks", 1, "_debris", 2],
 		["monolith_city_that_walks", 1, "_debris", 3],
+		["truss_master_builder", 3, "_castle_top", -1],
+		["truss_master_builder", 3, "_towers", 0],
 	]:
 		var m := make(row[0], row[1])
 		var part: Node3D = m.get(row[2]) if row[3] < 0 else m.get(row[2])[row[3]]
 		var peak := 0.0
 		var jump := 0.0
 		var when := 0.0
-		for i in 2900:
+		# The castle folds 4.2 s into recall, before it is packed away.
+		for i in (2520 if row[0] == "truss_master_builder" else 2860):
 			var t := i * 0.01
 			var start := -1.0
 			for span in [[2.0, 3.5], [6.4, 10.4], [12.3, 18.3], [20.6, 28.6]]:
@@ -129,7 +134,7 @@ func transitions() -> void:
 			var old := part.quaternion
 			var height := part.scale.y
 			m.update_state(0.01, 0, 4, false, false)
-			if i > 1 and t < 28.6: # Completed recalls teleport to the fountain.
+			if i > 1:
 				var turn := rad_to_deg(old.angle_to(part.quaternion))
 				if turn > peak:
 					peak = turn
