@@ -70,7 +70,7 @@ extends Node
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2
 ## or from an exported game:  MOBA.exe --headless -- --server --port=7777 --map=prime
 ## Options (all optional): --port=7777  --max-players=10  --map=prime|spire|delta
-##   --team-size=N  --tick-rate=30
+##   --team-size=N  --tick-rate=60
 ##   --map picks the first map (default: Relay Prime for 5v5, otherwise The
 ##   Spire; The Delta is three teams of up to three, default three) and
 ##   --team-size the champions per team on it; the lobby leader can change
@@ -338,6 +338,7 @@ signal disconnected
 ##      dropped guest gets its own seat back.
 const PROTOCOL_VERSION := 151
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
+const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
@@ -431,9 +432,6 @@ var max_spectators := 4
 ## between an order arriving and the server acting on it; a 5v5 match at 60
 ## uses well under one core and about 40 KB/s per player.
 var tick_rate := 60
-## Client, testing only: delay each snapshot by a random 0..this many ms
-## (--sim-jitter=MS) to imitate an uneven internet connection.
-var sim_jitter_ms := 0.0
 ## Microseconds the last server tick spent on views, snapshots and sending
 ## (tests/bench_server.gd reads it).
 var net_usec := 0
@@ -1187,12 +1185,8 @@ func _finish_order_log(result_path := "") -> void:
 	var order_path := _orders.path
 	_orders.close()
 	_orders = null
-	var report_script := "res://net/tournament_integrity_report.gd"
-	if ResourceLoader.exists(report_script):
-		var report = load(report_script)
-		if report != null:
-			var seats: Array = _lobby_state(RECORDER_ID).seats if result_path != "" else []
-			report.write_report(order_path, result_path, seats)
+	var seats: Array = _lobby_state(RECORDER_ID).seats if result_path != "" else []
+	TournamentIntegrityReport.write_report(order_path, result_path, seats)
 
 
 func _stop_recording() -> void:
@@ -1235,13 +1229,6 @@ func _prune_replays() -> void:
 					DirAccess.remove_absolute(sidecar)
 
 
-## The server tick runs at the end of each frame (process_priority, set in
-## start_server, puts this node after every unit), so a snapshot already
-## carries the orders that arrived this frame and the simulation step they
-## caused. Before, the tick ran in _physics_process, ahead of the simulation,
-## and every answer waited a whole extra tick. Packets are flushed right
-## away instead of waiting for the next frame's poll. On a client this node
-## only flushes, so orders sent this frame leave now, not a frame later.
 func _begin_busy_frame() -> void:
 	if _busy_start_us == 0:
 		_busy_start_us = Time.get_ticks_usec()
@@ -1265,6 +1252,13 @@ func _idle_exit_seconds() -> int:
 	return idle_timeout
 
 
+## The server tick runs at the end of each frame (process_priority, set in
+## start_server, puts this node after every unit), so a snapshot already
+## carries the orders that arrived this frame and the simulation step they
+## caused. Before, the tick ran in _physics_process, ahead of the simulation,
+## and every answer waited a whole extra tick. Packets are flushed right
+## away instead of waiting for the next frame's poll. On a client this node
+## only flushes, so orders sent this frame leave now, not a frame later.
 func _process(delta: float) -> void:
 	if not is_server:
 		_flush()
@@ -3333,9 +3327,6 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	return b
 
 
-## True if `team` sees the ground point `pos`, with the same terrain, cloud
-## and true sight rules as units (Vision.point_seen), so effect events
-## behind a wall or inside a cloud stay hidden.
 func _dome_seen(team: int, center: Vector3, radius: float) -> bool:
 	for source in Game.vision.sight_sources(team):
 		var offset := Vector2(source.global_position.x - center.x, source.global_position.z - center.z)
@@ -3350,6 +3341,9 @@ func _dome_seen(team: int, center: Vector3, radius: float) -> bool:
 	return false
 
 
+## True if `team` sees the ground point `pos`, with the same terrain, cloud
+## and true sight rules as units (Vision.point_seen), so effect events
+## behind a wall or inside a cloud stay hidden.
 func _point_seen(team: int, pos: Vector3) -> bool:
 	if Game.vision == null:
 		return true
@@ -3488,10 +3482,6 @@ func _describe(u) -> Dictionary:
 	return d
 
 
-func _flags(u) -> int:
-	return _flags_of(u)
-
-
 static func _flags_of(u) -> int:
 	var f := 0
 	if u is Monster and u.model_id() == "prism_koi" and Game.match_time < u.koi_flee_until:
@@ -3538,8 +3528,6 @@ static func _item_ids(c) -> Array:
 	return items
 
 
-## Only the owning player sees their own gold, mana, cooldowns, skill points
-## and quest progress.
 func _wave_collision_teams(c) -> int:
 	var mask := 0
 	if not c.alive or c.stealthed:
@@ -3574,6 +3562,8 @@ static func own_recast(c: Champion, key: String) -> bool:
 		or (key == "W" and c.hawser != null) or (key in ["W", "R"] and StowawayKit.owns(c)))
 
 
+## Only the owning player sees their own gold, mana, cooldowns, skill points
+## and quest progress.
 func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Dictionary:
 	if shared.is_empty():
 		shared = _team_kit_state(c.team)
@@ -3678,7 +3668,6 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 	return state
 
 
-## Expiry times change only on a cast or expiry, so private deltas stay small.
 static func _torque_spins() -> Dictionary:
 	var spins := {}
 	for u in Game.units:
@@ -3721,6 +3710,7 @@ static func _reactor_effects(team: int) -> Dictionary:
 	return rows
 
 
+## Expiry times change only on a cast or expiry, so private deltas stay small.
 static func _breach_surges(team: int) -> Dictionary:
 	var result := {}
 	for u in Game.units:
@@ -3795,8 +3785,6 @@ static func _restores_state(inv: Inventory) -> Dictionary:
 	return out
 
 
-## 5v5: where the tower ruins are (and whether a tower stands on each), and
-## the salvage drop if one is on the ground. Empty on the single lane.
 func _brood_state(team: int) -> Dictionary:
 	if _broods_by_team.has(team):
 		return _broods_by_team[team]
@@ -3960,6 +3948,8 @@ static func _props_changed(view: Dictionary, props: Dictionary) -> bool:
 	return true
 
 
+## 5v5: where the tower ruins are (and whether a tower stands on each), and
+## the salvage drop if one is on the ground. Empty on the single lane.
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
@@ -6197,8 +6187,6 @@ func _notification(what: int) -> void:
 
 # ===================================================================== client
 
-## Connects to a server. Listen for `lobby_received` and `draft_received`
-## (send_ready, send_lock...), then wait for `welcomed`.
 var _join_generation := 0
 const MATCH_GONE := "That match is no longer running."
 var expected_match := ""
@@ -6210,12 +6198,11 @@ var _joined := ""
 var _guest_proofs := {}
 
 
+## Connects to a server. Listen for `lobby_received` and `draft_received`
+## (send_ready, send_lock...), then wait for `welcomed`.
 func start_client(address: String, server_port := DEFAULT_PORT) -> Error:
 	leave()
 	_joined = "%s:%d" % [address.to_lower(), server_port]
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--sim-jitter="):
-			sim_jitter_ms = clampf(a.get_slice("=", 1).to_float(), 0.0, 500.0)
 	if AccountSession.signed_in():
 		_connect_with_ticket(address, server_port, _join_generation)
 		return OK
@@ -6645,13 +6632,6 @@ func _snapshot(tick: int, packed: PackedByteArray) -> void:
 	if tape != null and tape.holds(&"_snapshot", [tick, packed]):
 		return
 	last_snapshot_tick = tick
-	if sim_jitter_ms > 0.0:
-		# Testing only (--sim-jitter=MS): hand the snapshot on after a random
-		# delay, like packets crossing the internet, to check smoothing.
-		var rows := unpack_rows(packed, _snap_rows)
-		get_tree().create_timer(randf() * sim_jitter_ms / 1000.0).timeout.connect(
-			func() -> void: snapshot_received.emit(tick, rows, {}))
-		return
 	snapshot_received.emit(tick, unpack_rows(packed, _snap_rows), {})
 
 
