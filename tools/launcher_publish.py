@@ -225,8 +225,10 @@ def exists(cfg, key):
 
 def get_json(cfg, key):
     status, out = s3_request(cfg, "GET", key)
-    if status != 200:
+    if status == 404:
         return None
+    if status != 200:
+        sys.exit("Could not read %s (HTTP %s)." % (key, status))
     return json.loads(out.decode("utf-8"))
 
 

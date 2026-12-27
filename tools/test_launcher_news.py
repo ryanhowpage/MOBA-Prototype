@@ -32,6 +32,12 @@ class LauncherNews(unittest.TestCase):
             publish.cmd_launcher(args, cfg)
             self.assertEqual(upload.call_count, 2)
 
+    def test_manifest_read_error(self):
+        with patch.object(publish, "s3_request", side_effect=[(404, b""), (503, b"")]):
+            self.assertIsNone(publish.get_json({}, "manifest"))
+            with self.assertRaisesRegex(SystemExit, "503"):
+                publish.get_json({}, "manifest")
+
     def test_headline(self):
         self.assertEqual(news.headline({"headline": "Mine", "heading": "No"}), "Mine")
         self.assertEqual(news.headline({"heading": "The Reactor", "title": "New: The Reactor"}), "The Reactor")
