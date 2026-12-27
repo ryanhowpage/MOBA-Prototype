@@ -564,7 +564,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"supply_drop":
 			var heal := _crate_ranked(a, "crate_heal", rank)
 			var shield := _crate_ranked(a, "crate_shield", rank)
-			var nrg := (" (+%d%% NRG)" % roundi(a.ap_ratio * 100.0)) if a.ap_ratio > 0.0 else ""
+			var nrg := (" (+%d%% NRG)" % roundi(a.ap_ratio * a.crate_power * 100.0)) if a.ap_ratio > 0.0 else ""
 			var spd := roundi(a.crate_speed_pct * a.crate_power * 100.0)
 			if _field(a, "drop_all", false):
 				s = "Drops one crate of each type around you at once, all %sx as strong: heal %s%s, shield %s%s for %s s, and +%d%% move speed for %s s. The first allied Voyager to touch each crate gets it." % [_n(a.crate_power), heal, nrg, shield, nrg, dur, spd, dur]
