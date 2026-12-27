@@ -14,7 +14,7 @@ func _init() -> void:
 		"E": ["EFC07A", "FFF0D2"],
 		"R": ["FFCF82", "FFF3DA"],
 	}
-	moments = ["cage", "fold", "eclipse"]
+	moments = ["orbit", "fold", "eclipse"]
 	stuff = ["light", "tile"]
 	kill = "airlock_every_door"
 	body_fx_forms = [
