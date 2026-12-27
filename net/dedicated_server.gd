@@ -2048,10 +2048,11 @@ func _report_state(peer_id: int) -> Dictionary:
 	return {"match": _match_id, "people": people}
 
 
-## Notes who took this Voyager's seat; a guest only ends the last one's claim.
+## Keep a guest's seat for XP without sending an account or adding a report target.
 func _note_person(p: Dictionary, champ) -> void:
 	var id: int = champ.get_meta("net_id")
 	var account: String = p.get("account", "")
+	_report_accounts[id] = account
 	_match_people = _match_people.filter(func(who: Dictionary) -> bool: return who.account != account)
 	for who in _match_people:
 		if who.id == id:
@@ -2059,6 +2060,15 @@ func _note_person(p: Dictionary, champ) -> void:
 	if account != "":
 		_match_people.append({"id": id, "account": account, "name": p.name, "team": champ.team, "voyager": champ.unit_name, "gone": false})
 	_broadcast_lobby()
+
+
+func _mark_report_row(row: Dictionary) -> void:
+	var played := _peers.values().any(func(p: Dictionary) -> bool: return not p.get("awaiting_control", false) and is_instance_valid(p.champ) and p.champ.get_meta("net_id", -1) == row.id)
+	row["human"] = played
+	if _report_accounts.has(row.id):
+		if _report_accounts[row.id] != "":
+			row["account"] = _report_accounts[row.id]
+		row["left"] = not played
 
 
 ## True if spectator `peer_id` may start a match of bots only (Watch Bots):
@@ -2755,10 +2765,6 @@ func _take_control(peer_id: int) -> void:
 		champ.set_meta("skin", p.get("progress", {}).get("skins", {}).get(champ.data.resource_path.get_file().get_basename(), ""))
 	# A person picks their own relic after a Relay gate win (Relics.award).
 	champ.set_meta("human_peer", peer_id)
-	if p.has("account"):
-		_report_accounts[champ.get_meta("net_id")] = p.account
-	else:
-		_report_accounts.erase(champ.get_meta("net_id"))
 	if _match_id != "":
 		_note_person(p, champ)
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
@@ -4595,11 +4601,7 @@ func _on_match_ended(team: int) -> void:
 		report.match_id = _match_id
 		for side in report.teams:
 			for row in side.players:
-				var played := _peers.values().any(func(p: Dictionary) -> bool: return not p.get("awaiting_control", false) and is_instance_valid(p.champ) and p.champ.get_meta("net_id", -1) == row.id)
-				row["human"] = played
-				if _report_accounts.has(row.id):
-					row["account"] = _report_accounts[row.id]
-					row["left"] = not played
+				_mark_report_row(row)
 		if ranked != null:
 			report["ranked"] = ranked.report()
 			ranked.over = true
