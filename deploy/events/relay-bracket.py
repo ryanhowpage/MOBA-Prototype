@@ -101,7 +101,6 @@ class Bracket:
         self.delay = int(env.get("SPECTATOR_DELAY", 0))
         self.teams_url = env.get("TEAMS_URL", "")
         self.zone = ZoneInfo(env.get("EVENT_ZONE", "").strip() or "America/New_York")
-        self.subtitle = env.get("BROADCAST_SUBTITLE", "").strip()
         self.origins = set(re.split(r"[,\s]+", env.get("BRACKET_ORIGINS", "").strip()))
         self.origins.discard("")
         self.lock = threading.RLock()
@@ -710,58 +709,9 @@ class Bracket:
                           results=list(self.state["issues"].values()) if self.cup else [])
         return public
 
-    def broadcast(self, view):
-        """The stream page's window.DELTA_CUP (tools/broadcast/standings.html), filled from results."""
-        subtitle = " · ".join(x for x in (self.subtitle, phase_label(view["phase"])) if x)
-        live_teams = {seat["name"] for r in view["rounds"] for lobby in r["lobbies"]
-                      if lobby["status"] == "live" for seat in lobby["teams"]}
-        return dict(title=view["name"] or "Delta Cup", subtitle=subtitle, next=up_next(view),
-                    stage1={"teams": [dict(name=r["name"], rounds=r["rounds"], wins=r["firsts"], cores=r["cores"],
-                                           order=r["place"], live=r["name"] in live_teams)
-                                      for r in view["standings"]]},
-                    stage2=view["bracket"])
-
-
-MATCH_NAMES = {"PI": "Spire play-in", "US1": "Upper semifinal 1", "US2": "Upper semifinal 2", "UF": "Upper final",
-               "LR1a": "Lower round 1 A", "LR1b": "Lower round 1 B", "LR2a": "Lower round 2 A",
-               "LR2b": "Lower round 2 B", "LS": "Lower semifinal", "LF": "Lower final", "GF": "Grand final"}
-
-
-def phase_label(phase):
-    if phase.startswith("stage1_round"):
-        return "Stage 1 · Round " + phase[-1]
-    return {"playin": "Spire play-in", "stage2": "Stage 2", "done": "Final results"}.get(phase, "")
-
-
-def up_next(view):
-    """Headline chip: the match on stream, else what is playing, else what is next."""
-    def name(m):
-        label = MATCH_NAMES.get(m["id"], m["id"])
-        return label + (f" · Game {m['game']}" if m.get("series", 1) > 1 and m["status"] != "done" else "")
-    stage1 = [dict(lobby, round=r["round"]) for r in view["rounds"] for lobby in r["lobbies"]]
-    stage2 = [dict(m, id=mid) for mid, m in view["bracket"].items()]
-    for m in stage2:
-        if m["live"] and m["status"] != "done":
-            return {"label": "Live: " + name(m), "time": ""}
-    for lobby in stage1:
-        if lobby["live"] and lobby["status"] != "done":
-            return {"label": f"Live: Round {lobby['round']} · Lobby {lobby['lobby']}", "time": ""}
-    for status, word in (("live", "Live"), ("ready", "Next")):
-        lobby = next((x for x in stage1 if x["status"] == status), None)
-        if lobby:
-            return {"label": f"{word}: Stage 1 · Round {lobby['round']}", "time": ""}
-        m = next((x for x in stage2 if x["status"] == status), None)
-        if m:
-            return {"label": f"{word}: " + name(m), "time": ""}
-    # Seated but waiting on First Selection: still the next series to play.
-    m = next((x for x in stage2 if x["status"] == "waiting" and x["a"] and x["b"]), None)
-    if m:
-        return {"label": "Next: " + name(m), "time": ""}
-    return {"label": "Final results" if view["phase"] == "done" else "", "time": ""}
-
 
 ACTIONS = {"import", "times", "start", "step", "result", "void", "recreate", "live", "unmatched"}
-PUBLIC = {"/v1/health", "/v1/event", "/v1/voyagers", "/event.js"}
+PUBLIC = {"/v1/health", "/v1/event", "/v1/voyagers"}
 FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "style.css"}
 
 
@@ -817,13 +767,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/v1/voyagers":
                 with app.lock:
                     result = app.voyagers()
-            elif path in ("/v1/event", "/event.js", "/v1/admin/event", "/v1/caster/event"):
+            elif path in ("/v1/event", "/v1/admin/event", "/v1/caster/event"):
                 with app.lock:
                     result = app.view(path == "/v1/admin/event", path == "/v1/caster/event")
-                    if path == "/event.js":
-                        script = "window.DELTA_CUP = " + json.dumps(app.broadcast(result)) + ";\n"
-                        self.send(200, script.encode(), "application/javascript; charset=utf-8", public)
-                        return
             elif path in FILES:
                 file = STATIC / FILES[path]
                 if not file.is_file():
