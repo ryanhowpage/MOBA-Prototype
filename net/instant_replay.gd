@@ -119,13 +119,13 @@ func pick_recent() -> void:
 
 
 func pick_at(t: float) -> void:
-	armed = ""
+	_disarm()
 	t = clampf(t, start(), maxf(start(), live() - 1.0))
 	clip = {"from": t, "to": minf(t + RECENT, live()), "kill": {}}
 
 
 func pick_kill(kill: Dictionary) -> void:
-	armed = ""
+	_disarm()
 	clip = {"from": maxf(start(), kill.at - LEAD), "to": kill.at + TAIL, "kill": kill}
 
 
@@ -155,6 +155,13 @@ func press_key(what: String) -> void:
 	hud.notice("%s is picked. Press %s again to play it" % [ARM_TITLES[what], Keybinds.short_label(ARMS[what], "the key")])
 
 
+## Forgets the key pressed once, and what the Control Window says about it.
+func _disarm() -> void:
+	if armed != "":
+		armed = ""
+		hud.notice("")
+
+
 ## One press of a Stream Deck's key, which says what it does: pick and play.
 func play_recent() -> void:
 	pick_recent()
@@ -175,9 +182,7 @@ func set_speed(s: float) -> void:
 
 ## Puts the picked moment on the air (the last ten seconds if none is).
 func play() -> void:
-	if armed != "":
-		armed = ""
-		hud.notice("")
+	_disarm()
 	if not ready_to_play():
 		return
 	if clip.is_empty():
@@ -217,8 +222,7 @@ func _process(delta: float) -> void:
 	if armed != "":
 		_arm_left -= minf(real, 0.25)
 		if _arm_left <= 0.0:
-			armed = ""
-			hud.notice("")
+			_disarm()
 	_veil.modulate.a = 1.0 if hidden else 0.0 if _wipe < 1.0 else move_toward(_veil.modulate.a, 0.0, 6.0 * real)
 	_move_band(real, hidden)
 	_art.visible = on_air() and _landing < 0.0
