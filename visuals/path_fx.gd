@@ -15,6 +15,7 @@ var unit = null
 var _team := -1
 var _last := Vector3.INF
 var _n := 0
+var _dash_watch := AbilityFx.DashWatch.new()
 var _t := 0.0
 
 
@@ -48,7 +49,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	if unit != null:
-		if not AbilityFx._ok(unit) or _t > 1.5 or (_t > 0.1 and not unit.dashing):
+		if not AbilityFx._ok(unit) or _t > 1.5 or (_dash_watch.over(unit, _t)):
 			queue_free()
 			return
 		global_position = unit.global_position

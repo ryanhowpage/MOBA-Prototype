@@ -257,12 +257,13 @@ class Drive extends Node3D:
 	var left := 1.0
 	var heavy := false
 	var _next := 0.0
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
 		left -= delta
-		if left <= 0.0 or not AbilityFx._ok(rider) or rider.get("alive") != true or (_t > 0.15 and rider.get("dashing") != true):
+		if left <= 0.0 or not AbilityFx._ok(rider) or rider.get("alive") != true or (_dash_watch.over(rider, _t)):
 			queue_free()
 			return
 		_next -= delta

@@ -150,6 +150,7 @@ class Wake extends Node3D:
 	const STEP := 0.8
 	var rider: Node3D
 	var _last := Vector3.INF
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 	var _n := 0
 	var _ended := false
@@ -158,7 +159,7 @@ class Wake extends Node3D:
 		_t += delta
 		if _ended:
 			return
-		if not AbilityFx._ok(rider) or _t > 1.5 or (_t > 0.1 and rider.get("dashing") != true):
+		if not AbilityFx._ok(rider) or _t > 1.5 or (_dash_watch.over(rider, _t)):
 			_ended = true
 			get_tree().create_timer(1.0, false).timeout.connect(queue_free)
 			return

@@ -16,13 +16,14 @@ class Comet extends Node3D:
 	## How big those are.
 	var size := 1.0
 	var max_time := 1.5
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 	var _last := Vector3.INF
 	var _n := 0
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if not AbilityFx._ok(u) or _t > max_time or (_t > 0.1 and u.get("dashing") != true):
+		if not AbilityFx._ok(u) or _t > max_time or (_dash_watch.over(u, _t)):
 			queue_free()
 			return
 		var here := Vector3(u.global_position.x, 0, u.global_position.z)

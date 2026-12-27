@@ -133,11 +133,12 @@ class Gates extends Node3D:
 	var unit
 	var _last := Vector3.INF
 	var _count := 0
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if not AbilityFx._ok(unit) or _t > 1.0 or (_t > 0.1 and unit.get("dashing") != true):
+		if not AbilityFx._ok(unit) or _t > 1.0 or (_dash_watch.over(unit, _t)):
 			set_process(false)
 			get_tree().create_timer(0.9, false).timeout.connect(queue_free)
 			return

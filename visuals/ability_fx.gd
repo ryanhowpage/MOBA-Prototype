@@ -3034,6 +3034,15 @@ static func dash_over(u, t: float, seen: bool) -> bool:
 	return u.get("dashing") != true and (seen or t > 0.3)
 
 
+## Each trail remembers its own first dash snapshot, including late spectators.
+class DashWatch extends RefCounted:
+	var seen := false
+
+	func over(unit, elapsed: float) -> bool:
+		seen = seen or unit.get("dashing") == true
+		return AbilityFx.dash_over(unit, elapsed, seen)
+
+
 ## New casts include the clear endpoint, which may be beyond nominal range.
 ## Keep the local estimate for older events and isolated effect stages.
 static func cast_landing(ev: Dictionary, fallback: Vector3) -> Vector3:

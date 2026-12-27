@@ -120,6 +120,7 @@ class Wheel extends Node3D:
 	const STEP := 0.8
 	var target
 	var _last := Vector3.INF
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 	var _ring := Node3D.new()
 	var _n := 0
@@ -134,7 +135,7 @@ class Wheel extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if not is_instance_valid(target) or not target.is_inside_tree() or _t > 1.5 or (_t > 0.1 and target.get("dashing") != true):
+		if not is_instance_valid(target) or not target.is_inside_tree() or _t > 1.5 or (_dash_watch.over(target, _t)):
 			queue_free()
 			return
 		visible = AbilityFx.viewer_sees(target)

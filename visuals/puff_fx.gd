@@ -131,11 +131,12 @@ class Trail extends Node3D:
 	var each := Callable()
 	var _last := Vector3.INF
 	var _n := 0
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if not AbilityFx._ok(target) or not is_instance_valid(keeper) or (dashing and _t > 0.1 and target.get("dashing") != true):
+		if not AbilityFx._ok(target) or not is_instance_valid(keeper) or (dashing and _dash_watch.over(target, _t)):
 			queue_free()
 			return
 		var here := Vector3(target.global_position.x, 0, target.global_position.z)
