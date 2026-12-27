@@ -54,6 +54,7 @@ var _lock: Button
 var _plan := {}
 var _plan_panel: PanelContainer = null
 var _board_game := -1
+var _friend_list: PopupMenu
 
 # Lost connection and leaving.
 var _over: Control
@@ -282,6 +283,8 @@ func _refresh() -> void:
 	var picking := phase == "selection"
 	var fresh: bool = s.games.is_empty()
 	_room.visible = phase == "room" or (picking and fresh)
+	if not _room.visible and is_instance_valid(_friend_list):
+		_friend_list.hide()
 	_live.visible = phase == "draft"
 	_after.visible = phase in ["result", "next", "done"] or (picking and not fresh)
 	if phase != _seen_phase:
@@ -462,7 +465,8 @@ func copy_code() -> void:
 func _open_friends(from: Button) -> void:
 	Audio.play_ui("ui_click")
 	var menu := PopupMenu.new()
-	from.add_child(menu)
+	_friend_list = menu
+	_root.add_child(menu)
 	var can: Array = Social.friends.filter(func(f: Dictionary) -> bool: return f.status in ["menu", "lobby", "queue", "practice", "bots", "tutorial"] and f.get("channel", "") == BuildChannel.id())
 	for f: Dictionary in can:
 		menu.add_item(f.name)
