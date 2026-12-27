@@ -51,12 +51,18 @@ func _mesh(brood: int) -> ArrayMesh:
 
 
 func _swarm(root: Node3D, brood: int, count: int, r: float, size: float, life: float, look := {}) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	SwarmFx.circle(root, _insect(brood), BODY[brood], EYES, count, r, size * 1.15, life, look.merged({"glow": 1.0}))
+	SkinKit.painting = previous
 
 
 func _bug(node: Node3D, brood: int, size: float) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	FlockFx.fly(node, _insect(brood), [BODY[brood].to_html(), EYES.to_html(), EYES.to_html()],
 		[[Vector3.ZERO, Vector3(0, 0, 3), Vector3(0, 0, 6), 0.0, HandShots.FLIGHT]], size * 1.15, {"life": HandShots.FLIGHT, "bob": 0.0, "strength": 0.0})
+	SkinKit.painting = previous
 
 
 # ------------------------------------------------------------------- casts
@@ -66,6 +72,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	if not rec.ground in ["overrun", "crossfire", "bombard"]:
 		super(ev, u, root, rec)
 		return
+	SkinKit.painting = null
 	var brood := _brood(rec)
 	var prey = ev.get("tgt")
 	if not AbilityFx.viewer_sees(prey):
@@ -131,14 +138,19 @@ func _saws(root: Node3D, count: int, r: float, size: float, life: float, delay: 
 
 
 func _plates(root: Node3D, count: int, r: float, tall: float, life: float, open: float, look := {}) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	var how := {"glow": 0.35, "rough": 0.3, "sheen": Color(1.0, 0.85, 0.5, 0.5), "bands": 2.0, "sway": 0.0}
 	how.merge(look, true)
 	GrowFx.up(root, GrowFx.shell(), PLATE[0], PLATE[1], GrowFx.ring(count, r, Vector3(0.95, 0.85, 0.8) * tall, open), life, how)
+	SkinKit.painting = previous
 
 
 ## What hatches is a brass egg: the key on top turns, the plates fall open and
 ## the new one buzzes out.
 func _hatch(root: Node3D, brood: int) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	PuffFx.burst(root, Color("6B5C40"), Color("E6D9B4"), PuffFx.ring(9, 0.55, 0.8, 1.7, 0.6, 0.12), 0.9, 0.5)
 	_plates(root, 7, 0.6, 1.5, 1.35, 1.2, {"shut": -0.10, "open_at": 0.28, "bands": 4.0, "heart": Color(EYES, 0.6)})
 	PropFx.play(root, Works.key(Works.PALE), 1, 1.1, 5.0, func(_i: int, t: float) -> Transform3D:
@@ -156,6 +168,7 @@ func _hatch(root: Node3D, brood: int) -> void:
 	Works.toss(root, Works.cog(Works.BRASS, 9, 4), 6, Vector3(0, 0.7, 0), 1.8, 4.6, 0.28, 0.9)
 	_swarm(root, brood, 14, 1.0, 0.42, 1.4, {"wide": Vector2(0.2, 1.7), "high": 1.1, "deep": 1.0, "laps": 0.9, "climb": 0.3})
 	GrowFx.shine(root, Color(Works.RICH), 1.6, 1.3, 0.5)
+	SkinKit.painting = previous
 
 
 func _harden(root: Node3D, brood: int, r: float) -> void:
