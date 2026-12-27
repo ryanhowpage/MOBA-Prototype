@@ -112,6 +112,14 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(line["text"], "Moth joined 6 team fights, 4 of them with the odds clearly against the team. The team lost "
                          "3 of those 4. Moth died 7 times, the most in the match, and finished with 2 kills and 2 assists.")
 
+    def test_one_setting_does_not_fill_the_report(self):
+        ours = sheets()
+        for p in ours[NAMES[0]]["players"]:
+            p.update(style=1, skills=dict(farming=5, reactions=3, fight_sense=1, map_sense=3))
+        labels = [r["label"] for r in report.build(result(), ours, 0, {})["settings"]]
+        self.assertEqual(sum("Fight Sense" in label for label in labels), 2)
+        self.assertEqual(sum("Farming" in label for label in labels), 2)
+
     def test_pool_line(self):
         ours = sheets()
         ours[NAMES[0]]["players"][1]["pool"] = ["hush"]

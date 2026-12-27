@@ -18,7 +18,7 @@ LANE_NAMES = {"top": "top", "jungle": "the jungle", "mid": "mid", "bottom": "bot
 OBJECTIVES = {"drones": "the Salvage drones", "gate": "the Relay gate", "reactor": "the Reactor",
               "beacon": "the Spire Beacon", "koi": "a Prism Koi", "major_camp": "a major camp"}
 BIG = {"drones": "the Salvage drones", "gate": "the Relay gate", "reactor": "the Reactor", "beacon": "the Spire Beacon"}
-STYLES = {1: "Cautious", 5: "Bold"}
+STYLES = {1: "Cautious", 2: "Fairly Cautious", 3: "Balanced Style", 4: "Fairly Bold", 5: "Bold"}
 MIN_LINES, MAX_LINES = 5, 8
 MIN_SWING = 500  # Gold. Less than this turns nothing.
 _cache = {}
@@ -136,7 +136,7 @@ def style_line(name, p, mine, everyone):
     died = f"{name} died {'once' if deaths == 1 else 'twice' if deaths == 2 else f'{deaths} times'}" if deaths else f"{name} never died"
     rank = place(deaths, [q["deaths"] for q in mine], [q["deaths"] for q in everyone]) if deaths else ""
     return (f"{died}{rank}{',' if rank else ''} and finished with {some(kills, 'kill')} and {some(assists, 'assist')}.",
-            6 if rank or not deaths else 3)
+            1 if not (kills or deaths or assists) else 6 if rank or not deaths else 3)
 
 
 LINES = {"farming": farming_line, "reactions": reactions_line, "fight_sense": fight_line, "map_sense": map_line}
@@ -173,7 +173,7 @@ def objectives_line(log, side):
             ("one of our players was nearby." if near else "none of our players was nearby."), 3
     big = f"the match's {len(rows)} big objectives ({kinds})"
     showed = "none" if not near else "all of them" if near == len(rows) else str(near)
-    return f"Our team took {took or 'none'} of {big} and had a player nearby for {showed}.", 5
+    return f"Our team took {'all' if took == len(rows) else took or 'none'} of {big} and had a player nearby for {showed}.", 5
 
 
 def towers_line(log, side):
@@ -192,7 +192,7 @@ PLAN_LINES = {"group_up": group_line, "objectives": objectives_line, "towers": t
 def settings_lines(log, sheet, side, names):
     """The most telling settings: the ones furthest from average first."""
     mine, everyone = log["players"][side], log["players"][0] + log["players"][1]
-    rows = []  # (distance, telling, order, player, label, text)
+    rows = []  # (distance, telling, order, player, label, text, setting)
     for p in mine:
         plan = sheet["players"][p["seat"]]
         name = plan["name"]
@@ -200,30 +200,33 @@ def settings_lines(log, sheet, side, names):
         said["style"] = style_line(name, p, mine, everyone)
         values = dict(plan["skills"], style=plan["style"])
         labels = {key: f"{SKILLS[key]} {values[key]}" for key in SKILLS}
-        labels["style"] = STYLES.get(values["style"], f"Style {values['style']}")
+        labels["style"] = STYLES[values["style"]]
         # How a player picks fights is one story when both settings are unusual.
         if values["fight_sense"] != 3 and values["style"] != 3:
             text, telling = said.pop("fight_sense")
             more, other = said.pop("style")
             rows.append((max(abs(values["fight_sense"] - 3), abs(values["style"] - 3)), max(telling, other) + 1, p["seat"],
-                         name, f"{name}, {labels['fight_sense']} and {labels['style']}", f"{text} {more}"))
+                         name, f"{name}, {labels['fight_sense']} and {labels['style']}", f"{text} {more}", "fight_sense"))
         for key, (text, telling) in said.items():
-            rows.append((abs(values[key] - 3), telling, p["seat"], name, f"{name}, {labels[key]}", text))
+            rows.append((abs(values[key] - 3), telling, p["seat"], name, f"{name}, {labels[key]}", text, key))
         if plan["pool"] and not p["from_pool"]:
             voyager = names.get(p["voyager"], title(p["voyager"]))
-            rows.append((1, 6, p["seat"], name, f"{name}, Voyager Pool", f"{name} played {voyager}, which is not in the pool."))
+            rows.append((1, 6, p["seat"], name, f"{name}, Voyager Pool", f"{name} played {voyager}, which is not in the pool.", "pool"))
     for i, (key, line) in enumerate(PLAN_LINES.items()):
         text, telling = line(log, side)
-        rows.append((abs(sheet["plan"][key] - 3), telling, 5 + i, "", f"Team Plan, {PLAN[key]} {sheet['plan'][key]}", text))
+        rows.append((abs(sheet["plan"][key] - 3), telling, 5 + i, "", f"Team Plan, {PLAN[key]} {sheet['plan'][key]}", text, key))
     rows.sort(key=lambda r: (-r[0], -r[1], r[2], r[4]))
-    chosen, per_player = [], {}
-    for limit in (2, len(rows)):  # Two lines a player at most, unless that leaves too few.
+    chosen, taken = [], {}
+    # Two lines a player and two a setting at most, unless that leaves too few.
+    for limit in (2, len(rows)):
         for row in rows:
             enough = MAX_LINES if row[0] == 2 else MIN_LINES + 1 if row[0] == 1 else MIN_LINES
-            if row in chosen or len(chosen) >= enough or row[3] and per_player.get(row[3], 0) >= limit:
+            about = [row[6]] + ([row[3]] if row[3] else [])
+            if row in chosen or len(chosen) >= enough or any(taken.get(key, 0) >= limit for key in about):
                 continue
             chosen.append(row)
-            per_player[row[3]] = per_player.get(row[3], 0) + 1
+            for key in about:
+                taken[key] = taken.get(key, 0) + 1
         if len(chosen) >= MIN_LINES:
             break
     chosen.sort(key=lambda r: (-r[0], -r[1], r[2], r[4]))

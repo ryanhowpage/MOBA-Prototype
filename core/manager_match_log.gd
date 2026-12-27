@@ -21,6 +21,7 @@ const FIGHT_RADIUS := 12.0
 const MERGE_GAP := 4.0
 const MERGE_DIST := 20.0
 const FIGHT_OBJECTIVE_DIST := 18.0
+const SKIRMISH := 3
 ## How near counts as being at an objective, or with a dying ally.
 const NEAR := 16.0
 const BEHIND_ODDS := 0.9
@@ -84,6 +85,7 @@ func finish(match_time: float) -> Dictionary:
 		_gold.append([last] + _team_gold())
 	else:
 		_gold[-1] = [_gold[-1][0]] + _team_gold()
+	_fights = _fights.filter(_mattered)
 	var fights := _fights.map(func(f: Dictionary) -> Dictionary: return {
 		"start": _tenth(f.start), "end": _tenth(f.end), "teams": f.joined.map(_sorted_seats),
 		"deaths": f.deaths, "odds": f.odds, "objective": f.objective})
@@ -330,6 +332,12 @@ func _player_rows(side: int) -> Array:
 			"fights_behind_lost": behind.filter(func(f: Dictionary) -> bool: return f.deaths[side] > f.deaths[1 - side]).size(),
 			"from_pool": sheet != null and id in sheet.pool_for(seat)})
 	return out
+
+
+## Trading shots two against two is laning. A fight counts once somebody dies
+## in it, or with SKIRMISH or more a side.
+static func _mattered(fight: Dictionary) -> bool:
+	return fight.deaths[0] + fight.deaths[1] > 0 or mini(fight.joined[0].size(), fight.joined[1].size()) >= SKIRMISH
 
 
 static func _sorted_seats(seats: Dictionary) -> Array:

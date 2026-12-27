@@ -240,6 +240,10 @@ func _test_block() -> void:
 	_check(block.players[0].size() == 5 and block.players[1].size() == 5, "every seat has a row")
 	var moth: Dictionary = block.players[0][1]
 	_check(moth.name == "Zz Moth" and moth.voyager == "corvid" and moth.lane == "jungle" and moth.from_pool, "a row names the player, Voyager and lane (%s)" % moth)
+	var trade := {"deaths": [0, 0], "joined": [{0: true, 1: true}, {0: true, 1: true, 2: true}]}
+	_check(not ManagerMatchLog._mattered(trade), "a small trade where nobody dies is left out")
+	trade.joined[0][2] = true
+	_check(ManagerMatchLog._mattered(trade), "three a side counts without a death")
 	_check(moth.cs == 131.0 and moth.wards == 6.0 and moth.deaths_alone == 1.0 and moth.fights == 0.0, "farm counts minions and monsters")
 	var pilot: Dictionary = block.players[0][2]
 	_check(not pilot.from_pool and pilot.fights == 1.0 and pilot.fights_behind == 1.0 and pilot.fights_behind_lost == 1.0, "a lost fight joined at bad odds (%s)" % pilot)

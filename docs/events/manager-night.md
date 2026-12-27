@@ -131,7 +131,8 @@ The normal result JSON gets a `managers` key:
 - `killer`: `[side, seat]`, or null when no Voyager gets the kill.
 - `alone`: no living ally within 16 m of the victim.
 - `fights`: two or more Voyagers a side within 12 m, three or more in it
-  fighting. `odds[s]` is side s's true fight odds at the start (1 is even).
+  fighting. One where nobody died counts only with three or more a side.
+  `odds[s]` is side s's true fight odds at the start (1 is even).
   `objective` is a kind from the list below, or "".
 - `kind` for objectives: `drones`, `gate`, `koi`, `reactor`, `beacon`,
   `major_camp`. `winner` is null when nobody took it. `present`: a living
