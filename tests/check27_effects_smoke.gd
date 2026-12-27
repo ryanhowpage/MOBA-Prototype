@@ -35,6 +35,7 @@ func run() -> void:
 	beacon()
 	teeth()
 	designator()
+	halo()
 	palettes()
 	recipes(u)
 	Game.world = null
@@ -202,6 +203,21 @@ func designator() -> void:
 		if shot % 3 == 2:
 			FxDirector.play({"e": "passive", "pe": "paint", "st": "passive:payload", "unit": u, "x": 0.0, "z": 0.0})
 		check((model._paint > 0.0) == (shot % 3 == 2), "E35 remote shot " + str(shot + 1))
+	u.free()
+
+
+func halo() -> void:
+	var u := Champion.new()
+	u.puppet = true
+	u.flare_time = 1.0
+	var model = ChampionModel.create(load("res://data/perihelion.tres"), Color.BLUE)
+	u.add_child(model)
+	var turns := 0.0
+	for frame in 180:
+		var last: float = model._halo.rotation.z
+		model.update_state(1.0 / 60.0, 0, 6, false, false)
+		turns += angle_difference(last, model._halo.rotation.z)
+	check(absf(turns - 1.2 - TAU * 3) < 0.01, "E36 three extra halo turns")
 	u.free()
 
 

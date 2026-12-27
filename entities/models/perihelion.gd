@@ -25,6 +25,7 @@ const LEG_W := 0.17
 var _hot: StandardMaterial3D
 var _vent: StandardMaterial3D
 var _halo: Node3D
+var _flare_spin := 0.0
 var _plates: Array[Node3D] = []
 ## The gold foil heat blanket at her hips hangs from these: turn them to swing
 ## it. The two front panels ride on the thighs, the back one on the hips.
@@ -89,7 +90,7 @@ func _build() -> void:
 var orbit_lock_visual: Construct
 
 
-func _pose(_delta: float) -> void:
+func _pose(delta: float) -> void:
 	pose_humanoid()
 	var c = get_parent()
 	var flaring: bool = c != null and c.get("flare_time") != null and c.flare_time > 0.0
@@ -102,10 +103,10 @@ func _pose(_delta: float) -> void:
 	_hot.emission_energy_multiplier += 1.5 * absf(sin(TAU * 3.0 * flourish_t())) * flourish()
 	_vent.emission_energy_multiplier = 1.2 + (3.0 if flaring else 0.0) + sin(time * 9.0) * (0.6 if flaring else 0.1)
 	# The halo spins while she burns and locks into a full ring on Orbit Lock.
-	_halo.rotation.z = time * 0.4
 	if flaring:
-		# Three extra revolutions over Heat Flare's three seconds.
-		_halo.rotation.z -= TAU * c.flare_time
+		# Puppets receive an active bit, not a countdown.
+		_flare_spin = fposmod(_flare_spin + TAU * delta, TAU)
+	_halo.rotation.z = time * 0.4 + _flare_spin
 	_halo.scale = Vector3.ONE * (1.0 + cast_pulse * 0.4 + (0.25 if locked else 0.0))
 	_halo.position = Vector3(0, 0.05, -0.16)
 	for i in _plates.size():
