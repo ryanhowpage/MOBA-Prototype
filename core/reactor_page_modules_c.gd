@@ -193,6 +193,8 @@ static func _ally(champ, other) -> bool:
 
 
 static func _cue(champ, id: String, extra := {}) -> void:
+	if not is_instance_valid(champ) or not champ.is_inside_tree():
+		return
 	var info := {"id": id}
 	info.merge(extra)
 	Game.emit_fx("reactor", champ, null, info)

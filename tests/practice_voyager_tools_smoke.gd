@@ -151,6 +151,15 @@ func _run() -> void:
 		and not ShelterDome.active.has(dome) and trail.is_queued_for_deletion(),
 		"Remove Bots clears structures, decoys and zones")
 	_check(not own.is_queued_for_deletion(), "Remove Bots preserves player zones")
+	pet_bot.reactor_page = {"nodes": {}, "module": "kite_jets", "strain": ""}
+	var cues := []
+	var watch := func(kind, unit, _pos, info):
+		if kind == "reactor" and unit == pet_bot:
+			cues.append(info.id)
+	Game.fx.connect(watch)
+	ReactorPage.on_attack_landed(pet_bot, p, 10.0)
+	Game.fx.disconnect(watch)
+	_check(cues.is_empty(), "a late shot from a detached bot emits no reactor cue")
 	_check(not Game.units.has(pet_bot) and not Game.units.has(pet), "bot and pet unregister immediately")
 	await _frames(2)
 	await _seconds(0.1)
