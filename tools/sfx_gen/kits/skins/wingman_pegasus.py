@@ -179,9 +179,11 @@ def takes_the_hit(r, f):
 
 @own("fall", 1.6, "land", 1, (1,))
 def lies_down(r, f):
-    # A tired breath, the forelegs fold, the side comes down at about 1.0 s, and the wing settles over both.
+    # A tired breath as the forelegs fold (0.1 to 0.67 s); the side is down at 0.85 s, the rider
+    # slides off by 1.14 s, and the wing closes over both from 1.06 to 1.58 s.
     down = mix(thud(0.35, 125, 50, 0.1) * 1.2, strike(r, "wood", 200, 0.25, 0.5, 0.8) * 0.6, cloth(r, 0.25, 0.9))
-    return room(r, mix(neigh(r, 0.75, 560, [(0, 0), (0.08, 0.7), (0.75, 0)]) * 0.7, at(hoof(r, 0.6), 0.35), at(hoof(r, 0.6), 0.55), at(down, 1.0) * 1.2, at(snort(r, 0.5), 0.85), at(wing(r, 0.4, 1.4), 1.12) * 0.8), "cave", 0.1)
+    rider = mix(thud(0.2, 170, 72, 0.05), cloth(r, 0.22, 0.8), strike(r, "steel", 520, 0.12, 0.4, 0.08) * 0.25)
+    return room(r, mix(neigh(r, 0.75, 560, [(0, 0), (0.08, 0.7), (0.75, 0)]) * 0.7, at(hoof(r, 0.6), 0.3), at(hoof(r, 0.6), 0.55), at(down, 0.84) * 1.2, at(rider, 1.12) * 0.7, at(snort(r, 0.5), 0.92), at(wing(r, 0.5, 1.4), 1.06) * 0.9), "cave", 0.1)
 
 
 @sound("skin_cues/wingman_pegasus_kill", "soft")
