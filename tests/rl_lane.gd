@@ -300,6 +300,8 @@ func _exchange() -> void:
 		info["teams"] = world.evaluation_stats()
 		for team in 2:
 			info.teams[team]["no_effect"] = agents[team].no_effect
-	bridge._send_dict_as_json_message({"type": "step", "obs": bridge._get_obs_from_agents(),
+	# Nobody reads the rule bot's view, so don't build it at every decision.
+	var obs := agents.map(func(agent): return {"obs": []} if agent.rule else agent.get_obs())
+	bridge._send_dict_as_json_message({"type": "step", "obs": obs,
 		"reward": bridge._get_reward_from_agents(), "done": bridge._get_done_from_agents(), "info": [info, info]})
 	_wait_for_action()
