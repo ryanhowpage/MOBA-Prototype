@@ -41,7 +41,7 @@ The in-match Controls list shows punctuation keys by their printed symbols. Look
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
-| G / T (5v5) | Interact (ruins, salvage and your team's stored relay cells) / teleport from your fountain to a Signal Cell beacon your team planted |
+| G / T (5v5) | Interact (ruins, salvage and relay cells) / teleport from your fountain to a Signal Cell beacon your team planted |
 | Left-click the strip on the left (5v5) | [Team Ordnance](../design/maps-and-modes.md#5v5-mode-map-and-team-systems): Recon Satellite, Supply Pod, Rail Strike, Siege Walker (after your team captures the enemy Jammer); no keys by default, bind Ordnance 1 to 4 in Settings > Controls |
 | F9 | Pause the match (online, where the lobby's rules allow it) |
 | Ctrl + F / Ctrl + Shift + F | Vote yes / no on a surrender |
