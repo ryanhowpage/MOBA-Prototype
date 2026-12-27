@@ -194,11 +194,11 @@ const RECIPES := {
 	"passive:gemini": ["FFD25A", "AAC3FF", "stars", "", "ring", ""],
 	# Airlock (Voyager Test): slate and frost, venting air and a sealed door
 	# ("frost") (visuals/airlock_fx.gd draws the vents and the Outer Door).
-	"airlock:Q": ["A3D9F5", "E8FAFF", "frost", "", "wings", ""],
-	"airlock:W": ["BFE9FF", "FFFFFF", "frost", "rings", "nova", ""],
-	"airlock:E": ["85B0C8", "DFF6FF", "frost", "waves", "implode", ""],
-	"airlock:R": ["425363", "BFE9FF", "frost", "hex", "pillar", ""],
-	"passive:airlock": ["90BED8", "BFE9FF", "frost", "", "ring", ""],
+	"airlock:Q": ["A3D9F5", "E8FAFF", "frost", "pressure_slit", "kit", ""],
+	"airlock:W": ["BFE9FF", "FFFFFF", "frost", "hull_breach", "kit", ""],
+	"airlock:E": ["85B0C8", "DFF6FF", "frost", "vacuum_lane", "kit", ""],
+	"airlock:R": ["425363", "BFE9FF", "frost", "door_track", "kit", ""],
+	"passive:airlock": ["90BED8", "BFE9FF", "frost", "sealed_off", "kit", ""],
 	# Launchpad (Voyager Test): safety yellow and rocket fire ("jets"): flame
 	# trenches, launch columns and landing craters (visuals/launchpad_fx.gd).
 	"launchpad:Q": ["FFA51E", "FFD04D", "jets", "waves", "burst", ""],
