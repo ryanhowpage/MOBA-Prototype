@@ -1,69 +1,82 @@
 extends RefCounted
 ## What Ouroboros brings out for its recall (SkinProps): `coil`, the great
-## snake lying in a closed circle on the floor, 1.8 m wide, its tail in its
-## mouth at the front (+Z). `ring` is the whole snake: turn it on Y, or scale
-## it down as it eats itself.
+## snake from his back lying in a closed circle on the floor, 1.8 m wide, its
+## tail in its mouth at the front (+Z). It is cut from his own mesh, so nothing
+## changes when the one takes the other's place. `ring` is the whole snake:
+## turn it on Y, or scale it down as it eats itself.
 
 const PARTS := {"coil": ["ring"]}
-const R := 0.82
+## How much larger it lies there than it hangs on his back.
+const GROWN := 2.0
+## Half as thick as its body, so that it lies on the floor and not in it.
+const LIFT := 0.10
+## Its middle to its spine.
+const R := 0.84
+
+static var _cut: ArrayMesh
+## The surface of his mesh that each surface of _cut came from.
+static var _from: Array[int] = []
 
 
 static func build(_id: String, r: Node3D, m: ChampionModel) -> void:
-	var bronze := SkinProps._paint("B5803A", true)
-	var jade := SkinProps._paint("2E4A44")
-	var bone := SkinProps._paint("E8DCC0")
 	var ring := SkinProps._pivot(r, "ring", Vector3.ZERO)
-	# The body, thin at the tail and thick behind the head, in painted bands.
-	SkinProps._part(ring, _body(0), jade, Vector3.ZERO)
-	SkinProps._part(ring, _body(1), bronze, Vector3.ZERO)
-	for i in 26:
-		var t := 0.12 + 0.84 * i / 25.0
-		var a := _turn(t)
-		SkinProps._part(ring, ChampionModel.prism(0.045, 0.05, 0.016), bone, Vector3(sin(a) * R, _thick(t) * 1.95, cos(a) * R), Vector3(0, rad_to_deg(a), 0))
-	# The head, biting: it looks along the circle, toward the tail.
-	var b := TAU * 0.955
-	var head := SkinProps._pivot(ring, "head", Vector3(sin(b) * R, 0.075, cos(b) * R))
-	head.rotation.y = b + PI * 0.5 - 0.12
-	SkinProps._part(head, ChampionModel.sphere(1.0, 14), bronze, Vector3(0, 0.02, 0.02), Vector3.ZERO, Vector3(0.095, 0.062, 0.13))
-	SkinProps._part(head, ChampionModel.sphere(1.0, 12), bronze, Vector3(0, 0.022, 0.13), Vector3.ZERO, Vector3(0.062, 0.042, 0.10))
-	SkinProps._part(head, ChampionModel.sphere(1.0, 12), jade, Vector3(0, -0.035, 0.09), Vector3(8, 0, 0), Vector3(0.060, 0.022, 0.12))
-	for q: float in [1.0, -1.0]:
-		SkinProps._part(head, ChampionModel.sphere(0.021, 8), m.mat_team, Vector3(0.066 * q, 0.048, 0.075))
-		SkinProps._part(head, ChampionModel.prism(0.05, 0.10, 0.03), bone, Vector3(0.05 * q, 0.075, -0.04), Vector3(-65, 0, -14 * q))
-		SkinProps._part(head, ChampionModel.cyl(0.0, 0.010, 0.05, 6), bone, Vector3(0.034 * q, -0.018, 0.19), Vector3(180, 0, 0))
 	# Its team glows on the floor inside the circle.
-	SkinProps._part(ring, ChampionModel.torus(R - 0.13, R - 0.115, 48), m.mat_team, Vector3(0, 0.012, 0))
+	SkinProps._part(ring, ChampionModel.torus(R - 0.17, R - 0.155, 48), m.mat_team, Vector3(0, 0.012, 0))
+	if m.sculpted == null:
+		# Only without his sculpted mesh (comparisons, tests).
+		SkinProps._part(ring, ChampionModel.torus(R - 0.1, R + 0.1, 48), SkinProps._paint("C98E40", true), Vector3(0, LIFT, 0))
+		return
+	if _cut == null:
+		_cut_out(m)
+	var snake := MeshInstance3D.new()
+	snake.name = "Snake"
+	snake.mesh = _cut
+	for i in _from.size():
+		snake.set_surface_override_material(i, m.sculpted.body.get_active_material(_from[i]))
+	ring.add_child(snake)
 
 
-## Where along the circle the body is at `t` (0 tail, 1 neck).
-static func _turn(t: float) -> float:
-	return TAU * (0.030 + 0.925 * t)
-
-
-static func _thick(t: float) -> float:
-	return lerpf(0.012, 0.078, minf(1.0, t * 2.0)) * (1.0 - 0.24 * smoothstep(0.86, 1.0, t))
-
-
-## Every second band of the round body, `which` 0 or 1.
-static func _body(which: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 132
-	var sides := 10
-	var at := func(u: int, v: int) -> Vector3:
-		var t := u / float(rows)
-		var a := _turn(t)
-		var b := TAU * v / sides
-		var k := _thick(t) * (1.0 + (0.05 if u % 3 == 1 else 0.0))
-		var out := R + cos(b) * k
-		return Vector3(sin(a) * out, _thick(t) + sin(b) * k, cos(a) * out)
-	for u in rows:
-		if (u / 6) % 2 != which:
-			continue
-		for v in sides:
-			for q: Array in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
-				st.set_smooth_group(0)
-				st.add_vertex(at.call(u + q[0], v + q[1]))
-	st.index()
-	st.generate_normals()
-	return st.commit()
+## Takes the great snake, its jaw and the end of its tail out of his mesh and
+## lays them flat.
+static func _cut_out(m: ChampionModel) -> void:
+	var mesh := m.sculpted.body.mesh as ArrayMesh
+	var bones: Array = mesh.get_meta("bones")
+	var ours := {}
+	var back := Transform3D.IDENTITY
+	for b in bones.size():
+		var on: Node3D = m.sculpted.drivers[b]
+		if on == m._halo:
+			back = (bones[b].bind as Transform3D).affine_inverse()
+		if on == m._halo or m._halo.is_ancestor_of(on):
+			ours[b] = true
+	var lay := Transform3D(Basis(Vector3.RIGHT, PI / 2.0).scaled(Vector3.ONE * GROWN), Vector3(0, LIFT, 0)) * back
+	var turn := lay.basis.orthonormalized()
+	_cut = ArrayMesh.new()
+	_from = []
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var bone: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var paint = a[Mesh.ARRAY_COLOR]
+		var index = a[Mesh.ARRAY_INDEX]
+		var per := bone.size() / at.size()
+		if index == null:
+			index = PackedInt32Array(range(at.size()))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var any := false
+		for k in range(0, index.size(), 3):
+			if not (ours.has(bone[index[k] * per]) and ours.has(bone[index[k + 1] * per]) and ours.has(bone[index[k + 2] * per])):
+				continue
+			any = true
+			for e in 3:
+				var v: int = index[k + e]
+				if paint != null:
+					st.set_color(paint[v])
+				st.set_normal(turn * normals[v])
+				st.add_vertex(lay * at[v])
+		if any:
+			st.index()
+			st.commit(_cut)
+			_from.append(s)

@@ -360,9 +360,9 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## He lies down, and when he is gone the floor closes over the place.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_f = _form(rec)
-	# Halfway up again (about 0.6 to 1.0): the glass runs back to him.
-	gather(root, _f, 8 + 3 * _f, Vector3(0, 0.8 * sc, 0), 1.5 * sc, 0.3, 0.45, 0.5)
-	close_up(root, _f, 1.5 * sc, 6 + 2 * _f, 0.5, Vector3(0, 0.06, 0), 0.5)
+	# The fall plays backward (0.59 to 0.94): the glass runs back to him.
+	gather(root, _f, 8 + 3 * _f, Vector3(0, 0.8 * sc, 0), 1.5 * sc, 0.3, 0.42, 0.53)
+	close_up(root, _f, 1.5 * sc, 6 + 2 * _f, 0.45, Vector3(0, 0.06, 0), 0.49)
 	# And at the end, for good.
 	close_up(root, _f, 1.7 * sc, 7 + 2 * _f, 0.65, Vector3(0, 0.06, 0), 1.55)
 	gather(root, _f, 12 + 4 * _f, Vector3(0, 0.2, 0), 1.7 * sc, 0.32, 0.6, 1.58)
