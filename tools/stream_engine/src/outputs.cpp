@@ -125,9 +125,9 @@ void Engine::drop_outputs()
 
 static void feed(obs_encoder_t *video, obs_encoder_t *audio)
 {
-	if (!obs_encoder_active(video))
+	if (!obs_encoder_active(video) && obs_encoder_video(video) != obs_get_video())
 		obs_encoder_set_video(video, obs_get_video());
-	if (!obs_encoder_active(audio))
+	if (!obs_encoder_active(audio) && obs_encoder_audio(audio) != obs_get_audio())
 		obs_encoder_set_audio(audio, obs_get_audio());
 }
 

@@ -297,6 +297,15 @@ Engine::~Engine()
 		kept = Data();
 		if (cpu)
 			os_cpu_usage_info_destroy(cpu);
+		blog(LOG_INFO, "[engine] everything is saved, closing OBS's library");
+#ifdef _WIN32
+		// Nothing is left to lose by now, and a plugin may take its time: window
+		// capture first waits for what it measures at each start.
+		std::thread([] {
+			os_sleep_ms(5000);
+			TerminateProcess(GetCurrentProcess(), 0);
+		}).detach();
+#endif
 		obs_shutdown();
 	}
 #ifdef _WIN32

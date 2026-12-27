@@ -60,6 +60,7 @@ class Remote:
         if first is None:
             raise Refused(self.closed, "closed")
         assert first["op"] == 2, first
+        self.s.settimeout(None)
         threading.Thread(target=self.listen, daemon=True).start()
 
     def take(self, n):
@@ -165,8 +166,11 @@ class Program:
 
     def close(self, link):
         link("Shutdown")
+        t = time.monotonic()
         try:
-            return self.p.wait(30)
+            code = self.p.wait(30)
+            print(f"      closed in {time.monotonic() - t:.1f} s with code {code}")
+            return code
         except subprocess.TimeoutExpired:
             self.p.kill()
             return "stuck"
@@ -472,8 +476,8 @@ def test_windows(o):
     check(ok and near(pixels(c, "Scene")[90][240], (0, 0, 0)), "shows a web page, see-through where it is empty, and its scripts run")
     title = f"Relay Test: {os.getpid()}"
     window = subprocess.Popen([sys.executable, "-c", f"import tkinter as t;w=t.Tk();w.title({title!r});w.geometry('640x360+40+40');w.configure(bg='#ff8000');w.mainloop()"])
-    c("CreateScene", sceneName="Window")
-    c("CreateInput", sceneName="Window", inputName="Window", inputKind="window_capture", inputSettings={"method": 2, "priority": 1, "cursor": False, "client_area": True})
+    c("CreateScene", sceneName="Desk")
+    c("CreateInput", sceneName="Desk", inputName="Window", inputKind="window_capture", inputSettings={"method": 2, "priority": 1, "cursor": False, "client_area": True})
 
     def find():
         rows = c("GetInputPropertiesListPropertyItems", inputName="Window", propertyName="window")["propertyItems"]
@@ -481,18 +485,18 @@ def test_windows(o):
     value = until(find, 20, 0.5)
     check(value, f"lists the open windows: {value}")
     if value:
-        c("SetCurrentProgramScene", sceneName="Window")
+        c("SetCurrentProgramScene", sceneName="Desk")
         for method, name in ((2, "Windows 10's way"), (1, "the old way")):
             c("SetInputSettings", inputName="Window", inputSettings={"window": value, "method": method})
             check(until(lambda: near(pixels(c, "Window")[45][80], (255, 128, 0)), 15, 0.5), f"captures a window, {name}")
-        c("CreateInput", sceneName="Window", inputName="Sound", inputKind="wasapi_process_output_capture", inputSettings={"window": value, "priority": 1})
+        c("CreateInput", sceneName="Desk", inputName="Sound", inputKind="wasapi_process_output_capture", inputSettings={"window": value, "priority": 1})
     for name, kind, field in (("Camera", "dshow_input", "video_device_id"), ("Mic", "wasapi_input_capture", "device_id"), ("PC", "wasapi_output_capture", "device_id")):
-        c("CreateInput", sceneName="Window", inputName=name, inputKind=kind, inputSettings={})
+        c("CreateInput", sceneName="Desk", inputName=name, inputKind=kind, inputSettings={})
         rows = c("GetInputPropertiesListPropertyItems", inputName=name, propertyName=field)["propertyItems"]
         check(isinstance(rows, list), f"lists devices for {kind}: {len(rows)}")
     window.kill()
     time.sleep(2)
-    check(len(c("GetSceneItemList", sceneName="Window")["sceneItems"]) == 5, "goes on when the window closes")
+    check(len(c("GetSceneItemList", sceneName="Desk")["sceneItems"]) == 5, "goes on when the window closes")
     check(e.close(c) == 0, "closes")
 
 
