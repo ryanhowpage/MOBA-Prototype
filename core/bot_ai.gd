@@ -59,6 +59,14 @@ var awareness_range := 16.0
 ## the one toward the weaker enemy team (see _group_lane()).
 @export var group_after_seconds := 1200.0
 const DECISION_INTERVAL := 0.2
+## The rest of this group changes only for a bot with a Manager Night team
+## sheet (follow_sheet).
+var decision_interval := DECISION_INTERVAL
+var _delay_scale := 1.0
+var _ward_delay_scale := 1.0
+## A missed last hit sticks: it lets that minion go (instance ids).
+var _sticky_misses := false
+var _let_go := {}
 var _decide := 0.0
 var _ability_delay := 2.0
 var _next_ability_last_hit := -INF
@@ -130,9 +138,27 @@ func _set_temperament(sim_seed: int) -> void:
 	_beast_reaction = tune.beast_dodge_react * (0.5 + 0.5 * temperament / maxf(tune.aggression, 0.01))
 
 
+## Plays by its seat of `sheet`: its own copy of the tuning, and how often it
+## decides, misses and wards (data/bot_sheet_rules.tres).
+## Call it before the bot enters the tree.
+func follow_sheet(sheet: BotSheet, seat: int) -> void:
+	if sheet == null or seat < 0 or seat >= sheet.players.size():
+		return
+	var rules := BotSheetRules.get_rules()
+	var player: Dictionary = sheet.players[seat]
+	var skills: Dictionary = player.skills
+	tune = rules.player_tuning(tune, player)
+	miss_last_hit_chance = rules.miss_last_hit[skills.farming - 1]
+	_sticky_misses = true
+	decision_interval = rules.decision_interval[skills.reactions - 1]
+	_delay_scale = rules.ability_delay[skills.reactions - 1]
+	awareness_range = rules.awareness_range[skills.map_sense - 1]
+	_ward_delay_scale = rules.ward_delay[skills.map_sense - 1]
+
+
 ## Center each seat in its share of the interval, without consuming any RNG.
 func stagger_decisions(seat: int, seats: int) -> void:
-	_decide = DECISION_INTERVAL * (seat + 0.5) / seats
+	_decide = decision_interval * (seat + 0.5) / seats
 
 
 func _physics_process(delta: float) -> void:
@@ -143,7 +169,7 @@ func _physics_process(delta: float) -> void:
 	_decide -= delta
 	var due := _decide <= 0.0
 	if due:
-		_decide = DECISION_INTERVAL
+		_decide = decision_interval
 	if not champ.alive:
 		_recovering = false
 		_avoiding_beast = false
@@ -269,7 +295,7 @@ func _think_common() -> bool:
 	# moves it (retreating, pings, objective calls, pushes), so a bot keeps
 	# its team alive in the fights those lead to, not only while laning.
 	if _support_delay <= 0.0 and not champ.at_fountain() and _try_support():
-		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
+		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max) * _delay_scale
 		note = "support"
 		return true
 
@@ -323,7 +349,7 @@ func _think_common() -> bool:
 		return true
 
 	if _ward_delay <= 0.0 and not champ.at_fountain() and (_try_null_buoy() or _try_sweep() or _try_ward()):
-		_ward_delay = _rng.randf_range(20.0, 35.0)
+		_ward_delay = _rng.randf_range(20.0, 35.0) * _ward_delay_scale
 
 	if _buff_delay <= 0.0:
 		_buff_delay = _rng.randf_range(2.5, 4.0)
@@ -633,12 +659,12 @@ func _think_lane(hp_ratio: float) -> void:
 
 	if _ability_delay <= 0.0 and _enemy_valid() and _tower_attack_safe(enemy, hp_ratio):
 		if _try_abilities(hp_ratio):
-			_ability_delay = _rng.randf_range(0.8, 2.0)
+			_ability_delay = _rng.randf_range(0.8, 2.0) * _delay_scale
 			note = "ability"
 			return
 
 	if _ability_delay <= 0.0 and not champ.data.brood_variants.is_empty() and not _enemy_valid() and _try_brood():
-		_ability_delay = 1.0
+		_ability_delay = 1.0 * _delay_scale
 		return
 
 	# Nobody to stop it: the tower comes before the minions.
@@ -1844,7 +1870,7 @@ func _try_ability_last_hit(only_key := "") -> bool:
 	var priority := -1
 	var soonest := INF
 	for m in foes:
-		if not (m is Minion) or not m.alive or not m.targetable:
+		if not (m is Minion) or not m.alive or not m.targetable or _let_go.has(m.get_instance_id()):
 			continue
 		if _attack_can_secure(m) and _tower_safe(m.global_position, 0.5):
 			return false
@@ -1876,7 +1902,7 @@ func _try_ability_last_hit(only_key := "") -> bool:
 	if pick == null or not champ.cast(spell.key, _wave_point(spell, pick)):
 		return false
 	_next_ability_last_hit = Game.match_time + tune.ability_last_hit_gap
-	_ability_delay = _rng.randf_range(0.8, 1.6)
+	_ability_delay = _rng.randf_range(0.8, 1.6) * _delay_scale
 	return true
 
 
@@ -1940,7 +1966,7 @@ func _last_hit_target(plan := LastHitPlan.new()) -> Minion:
 	var best_death := INF
 	var push_window := maxf(tune.last_hit_window, 1.0 / maxf(champ.current_attack_speed(), 0.1) + 0.3)
 	for m in _visible_enemies():
-		if not m is Minion:
+		if not m is Minion or _let_go.has(m.get_instance_id()):
 			continue
 		var gap: float = Game.flat_dist(champ.global_position, m.global_position) - champ.attack_range - champ.radius - m.radius
 		var reach := maxf(1.5, tune.last_hit_walk) if tune.last_hit_lookahead else 1.5
@@ -1986,6 +2012,8 @@ func _last_hit_target(plan := LastHitPlan.new()) -> Minion:
 	# Roll once after ranking, never while waiting or continuing an order.
 	if chosen != null and chosen != current and _rng.randf() < miss_last_hit_chance:
 		plan.missed = true
+		if _sticky_misses:
+			_let_go[chosen.get_instance_id()] = true
 		return null
 	return chosen
 
@@ -2088,7 +2116,7 @@ func _try_press(hp_ratio: float) -> bool:
 	if not _wants_fight(enemy, tune.press_odds):
 		return false
 	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
-		_ability_delay = _rng.randf_range(0.5, 1.2)
+		_ability_delay = _rng.randf_range(0.5, 1.2) * _delay_scale
 		return true
 	if champ.attack_target != enemy:
 		champ.order_attack(enemy)
@@ -5104,7 +5132,7 @@ func _try_all_in(hp_ratio: float) -> bool:
 	if dmg < enemy.hp + enemy.shield or not (_wants_fight(enemy, tune.all_in_odds) or _can_finish()):
 		return false
 	if _ability_delay <= 0.0 and _try_abilities(maxf(hp_ratio, 0.6)):
-		_ability_delay = _rng.randf_range(0.4, 0.9)
+		_ability_delay = _rng.randf_range(0.4, 0.9) * _delay_scale
 		return true
 	if champ.attack_target != enemy:
 		champ.order_attack(enemy)
@@ -5721,7 +5749,7 @@ func _fight(e, hp_ratio: float) -> void:
 		return
 	enemy = e
 	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
-		_ability_delay = _rng.randf_range(0.5, 1.2)
+		_ability_delay = _rng.randf_range(0.5, 1.2) * _delay_scale
 		return
 	# An escort out of reach of `e` stays behind an ally who is nearer the
 	# enemy, in range to heal and shield, instead of walking in first.
@@ -5824,7 +5852,7 @@ func _hit_monster(m) -> void:
 		var cast := _try_abilities(0.6)
 		enemy = prev
 		if cast:
-			_ability_delay = _rng.randf_range(0.8, 1.6)
+			_ability_delay = _rng.randf_range(0.8, 1.6) * _delay_scale
 			return
 	if champ.attack_target != m:
 		champ.order_attack(m)

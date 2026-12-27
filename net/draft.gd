@@ -25,6 +25,8 @@ extends RefCounted
 ## Bots lock after `rules.bot_pick_delay`. A team with no humans bans too
 ## (in a tournament draft only when every seat is a bot), after `rules.bot_ban_delay`, one of the
 ## `rules.bot_ban_top` strongest free Voyagers by the learned sim strength.
+## A bot team with a team sheet (core/bot_sheet.gd, Manager Night) bans in its
+## sheet's order, and each seat picks from its own pool, best first.
 ## When a timer runs out, a human's hovered champion is used if it is still
 ## free, else a random free one (bans are skipped instead).
 ##
@@ -721,14 +723,25 @@ func _bot_act(slot: Dictionary) -> void:
 ## A Voyager for a bot team to ban: one of the `rules.bot_ban_top` strongest
 ## free ones (strength from the learned sim policy), never one any team has
 ## banned already. Random among all free ones without the policy; null when
-## bot bans are off or nothing is left.
+## bot bans are off or nothing is left. A team sheet's bans come first, in order.
 func _bot_ban_choice(team: int) -> ChampionData:
+	var sheet := BotSheet.for_team(team)
+	var own := {}
+	if sheet != null:
+		for id in sheet.bans:
+			var listed := _by_id(id)
+			if listed != null and _can_ban(team, listed) and not _banned(listed):
+				return listed
+		# Its list is used up: ban as usual, but nothing its own players want.
+		for seat in team_size:
+			for id in sheet.pool_for(seat):
+				own[id] = true
 	var top: int = rules.bot_ban_top if rules != null else 0
 	if top <= 0:
 		return null
 	var free: Array = []
 	for c in pool:
-		if _can_ban(team, c) and not _banned(c):
+		if _can_ban(team, c) and not _banned(c) and not own.has(_id(c)):
 			free.append(c)
 	if free.is_empty():
 		return null
@@ -777,7 +790,20 @@ func _skip_ban(slot: Dictionary) -> void:
 ## (DraftRules.bot_learned_draft): drawn by its odds from the team's and the
 ## enemies' picks so far. Without it: random, preferring a class the team
 ## doesn't have yet. Either way it sometimes completes a pair bond first.
+## With a team sheet the seat's own pool comes first, best first.
 func _bot_choice(team: int, seat: int) -> ChampionData:
+	var sheet := BotSheet.for_team(team)
+	var promised := {}
+	if sheet != null:
+		for id in sheet.pool_for(seat):
+			var liked := _by_id(id)
+			if liked != null and is_free(liked) and not _locked(team, liked) and not _needs_key(team, seat, liked):
+				return liked
+		# Nothing left in its pool: leave teammates who still have to pick theirs.
+		for s in team_size:
+			if s != seat and seats[team][s].pick == null:
+				for id in sheet.pool_for(s):
+					promised[id] = true
 	var have := {}
 	for s in team_size:
 		var p = seats[team][s].pick
@@ -786,6 +812,7 @@ func _bot_choice(team: int, seat: int) -> ChampionData:
 	var fresh: Array = []
 	var any: Array = []
 	var hovered := []
+	var wanted := []
 	for c in pool:
 		# Never take a Voyager a teammate is hovering, or one the team
 		# played earlier in a fearless series.
@@ -795,9 +822,14 @@ func _bot_choice(team: int, seat: int) -> ChampionData:
 			if seats[team][seat].get("reserved", false):
 				hovered.append(c)
 			continue
+		if promised.has(_id(c)):
+			wanted.append(c)
+			continue
 		any.append(c)
 		if not have.has(c.champion_class):
 			fresh.append(c)
+	if any.is_empty():
+		any = wanted
 	# A hover is a preference. Never discard the substitute's only legal pick.
 	if any.is_empty() and not hovered.is_empty():
 		any = hovered
@@ -883,6 +915,18 @@ func _in_pool(champ: ChampionData) -> bool:
 		if _same(c, champ):
 			return true
 	return false
+
+
+## A Voyager's data file name, as team sheets write it.
+static func _id(champ: ChampionData) -> String:
+	return champ.resource_path.get_file().get_basename()
+
+
+func _by_id(id: String) -> ChampionData:
+	for c in pool:
+		if _id(c) == id:
+			return c
+	return null
 
 
 func _valid_seat(team: int, seat: int) -> bool:

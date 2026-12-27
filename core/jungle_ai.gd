@@ -68,6 +68,10 @@ var _last_hp := 0.0
 ## Private route estimates for camps seen empty without a witnessed clear.
 var _camp_retry_at := {}
 var _hurt_at := -99.0
+## Seconds it stands around after a cleared camp (a Manager Night team sheet
+## with low Farming), and until when it does now.
+var _camp_rest := 0.0
+var _rest_until := -INF
 
 
 ## With a camp up that it is too hurt to clear, it recalls below this health
@@ -80,6 +84,12 @@ var _hurt_at := -99.0
 
 ## Last jungle decision withdrew from combat, even when a camp or gank is still assigned.
 var withdrawing := false
+
+
+func follow_sheet(sheet: BotSheet, seat: int) -> void:
+	super.follow_sheet(sheet, seat)
+	if sheet != null and seat >= 0 and seat < sheet.players.size():
+		_camp_rest = BotSheetRules.get_rules().camp_rest[sheet.players[seat].skills.farming - 1]
 
 
 func _retreat() -> void:
@@ -119,7 +129,7 @@ func _think() -> void:
 			and Game.flat_dist(champ.global_position, enemy.global_position) <= champ.attack_range + champ.radius + enemy.radius + 3.0:
 		if _wants_fight(enemy, tune.trade_odds):
 			if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
-				_ability_delay = _rng.randf_range(0.6, 1.4)
+				_ability_delay = _rng.randf_range(0.6, 1.4) * _delay_scale
 			else:
 				champ.order_attack(enemy)
 		else:
@@ -140,6 +150,13 @@ func _think() -> void:
 		return
 	if _try_pick_up():
 		return
+	if _camp_rest > 0.0:
+		if camp != null and is_instance_valid(camp) and not camp.shown_up(champ.team):
+			_rest_until = Game.match_time + _camp_rest
+			camp = null
+		if Game.match_time < _rest_until and not under_fire:
+			champ.stop()
+			return
 	var target = _jungle_target(hp_ratio)
 	if _camp_too_risky():
 		camp = null
@@ -656,7 +673,7 @@ func _fight_monster(m) -> void:
 		champ.order_move(m.home)
 		return
 	if _ability_delay <= 0.0 and (champ.shark != null or champ.mana >= champ.max_mana * clear_mana_floor) and _cast_on_monster(m):
-		_ability_delay = _rng.randf_range(0.6, 1.2)
+		_ability_delay = _rng.randf_range(0.6, 1.2) * _delay_scale
 		return
 	champ.order_attack(m)
 
@@ -725,7 +742,7 @@ func _try_gank(hp_ratio: float) -> bool:
 			return false
 		enemy = gank_target
 		if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
-			_ability_delay = _rng.randf_range(0.6, 1.4)
+			_ability_delay = _rng.randf_range(0.6, 1.4) * _delay_scale
 			return true
 		champ.order_attack(gank_target)
 		return true

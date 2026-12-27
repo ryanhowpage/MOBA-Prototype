@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Manager Night Desk</title>
+<link rel="stylesheet" href="/static/managers.css">
+<script type="module" src="/static/desk.js"></script>
+</head>
+<body>
+<header class="top">
+  <span class="brand">Manager Night Desk</span>
+  <button type="button" class="btn quiet" id="signOut" hidden>Sign Out</button>
+</header>
+<main id="main" tabindex="-1">
+  <div id="problem" aria-live="polite"></div>
+  <form id="signIn" class="panel sign-in">
+    <h1>Sign In</h1>
+    <p class="soft">Enter the admin key for Manager Night.</p>
+    <label for="key">Admin Key</label>
+    <div class="line">
+      <input id="key" type="password" autocomplete="off" required aria-describedby="signInError">
+      <button class="btn primary">Sign In</button>
+    </div>
+    <p class="error" id="signInError" role="alert"></p>
+  </form>
+  <div id="desk" hidden>
+    <div id="head"></div>
+    <div id="create"></div>
+    <div class="split">
+      <div id="matches"></div>
+      <div><div id="teams"></div><div id="standings"></div></div>
+    </div>
+    <div id="issues"></div>
+    <div id="log"></div>
+  </div>
+</main>
+<noscript><p class="panel">This page needs JavaScript. Turn it on and load the page again.</p></noscript>
+</body>
+</html>

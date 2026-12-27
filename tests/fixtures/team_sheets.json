@@ -1,0 +1,169 @@
+{
+	"version": 1,
+	"teams": {
+		"Nova Nine": {
+			"version": 1,
+			"players": [
+				{
+					"name": "Zz Halyard",
+					"lane": "top",
+					"skills": {
+						"farming": 3,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 3,
+					"pool": [
+						"bulkhead",
+						"rivet"
+					]
+				},
+				{
+					"name": "Zz Moth",
+					"lane": "jungle",
+					"skills": {
+						"farming": 2,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 2,
+					"pool": [
+						"corvid"
+					]
+				},
+				{
+					"name": "Zz Pilot",
+					"lane": "mid",
+					"skills": {
+						"farming": 5,
+						"reactions": 2,
+						"map_sense": 1
+					},
+					"style": 4,
+					"pool": [
+						"quasar",
+						"photon"
+					]
+				},
+				{
+					"name": "Zz Sexton",
+					"lane": "bottom",
+					"skills": {
+						"farming": 3,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 3,
+					"pool": [
+						"strafe",
+						"comet"
+					]
+				},
+				{
+					"name": "Zz Wick",
+					"lane": "bottom",
+					"skills": {
+						"farming": 1,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 1,
+					"pool": [
+						"lumen"
+					]
+				}
+			],
+			"plan": {
+				"group_up": 4,
+				"objectives": 5,
+				"towers": 2
+			},
+			"bans": [
+				"glass",
+				"sable"
+			]
+		},
+		"Iron Comets": {
+			"version": 1,
+			"players": [
+				{
+					"name": "Zz Ferro",
+					"lane": "top",
+					"skills": {
+						"farming": 3,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 3,
+					"pool": [
+						"keel"
+					]
+				},
+				{
+					"name": "Zz Gimbal",
+					"lane": "jungle",
+					"skills": {
+						"farming": 3,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 3,
+					"pool": [
+						"umbra",
+						"shear"
+					]
+				},
+				{
+					"name": "Zz Osprey",
+					"lane": "mid",
+					"skills": {
+						"farming": 3,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 3,
+					"pool": [
+						"photon",
+						"ion"
+					]
+				},
+				{
+					"name": "Zz Tansy",
+					"lane": "bottom",
+					"skills": {
+						"farming": 3,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 3,
+					"pool": []
+				},
+				{
+					"name": "Zz Quill",
+					"lane": "bottom",
+					"skills": {
+						"farming": 3,
+						"reactions": 3,
+						"map_sense": 3
+					},
+					"style": 3,
+					"pool": [
+						"bloom",
+						"vesper",
+						"chorus"
+					]
+				}
+			],
+			"plan": {
+				"group_up": 3,
+				"objectives": 3,
+				"towers": 3
+			},
+			"bans": [
+				"tachyon",
+				"bulkhead",
+				"glass"
+			]
+		}
+	}
+}

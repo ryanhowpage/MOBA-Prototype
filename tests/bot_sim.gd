@@ -22,6 +22,8 @@ extends Node
 ## Each inventory row also has "buys": [game seconds, item id] for every item
 ## that arrived, in order (finished combines included), for item timing stats.
 ##   --build-weights=PATH (sim-only provisional scores for teams with learned_builds enabled)
+##   --sheet=T:farming=5,style=1 (team T plays by a Manager Night sheet: 3 in
+##   everything but the settings named, for all five players or the team plan)
 ##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
@@ -175,6 +177,11 @@ func _ready() -> void:
 				return
 		elif a.begins_with("--tune-team="):
 			team_flags.append(a.trim_prefix("--tune-team="))
+		elif a.begins_with("--sheet="):
+			if not _set_sheet(a.trim_prefix("--sheet=")):
+				push_error("Invalid --sheet: " + a)
+				get_tree().quit(1)
+				return
 		elif a == "--team-metrics":
 			_team_metrics = true
 		elif a.begins_with("--tune="):
@@ -193,6 +200,32 @@ func _ready() -> void:
 	if _spire:
 		_size = clampi(_size if _size_set else 3, 1, MatchSetup.max_size_on(MatchSetup.MAP_SPIRE))
 	_start.call_deferred()
+
+
+## --sheet=T:name=step,... (see the options above). The skill budget isn't
+## checked: tests look at one setting at a time.
+func _set_sheet(spec: String) -> bool:
+	var team := spec.get_slice(":", 0)
+	if team not in ["0", "1"] or spec.count(":") != 1:
+		return false
+	var sheet := BotSheet.average()
+	for part in spec.get_slice(":", 1).split(",", false):
+		var key := part.get_slice("=", 0)
+		var step := part.get_slice("=", 1).to_int()
+		if step < 1 or step > 5:
+			return false
+		if key in BotSheet.PLAN:
+			sheet.plan[key] = step
+		elif key == "style" or key in BotSheet.SKILLS:
+			for player in sheet.players:
+				if key == "style":
+					player.style = step
+				else:
+					player.skills[key] = step
+		else:
+			return false
+	BotSheet.set_team(team.to_int(), sheet)
+	return true
 
 
 func _start() -> void:

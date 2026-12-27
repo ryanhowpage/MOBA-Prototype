@@ -282,7 +282,7 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 		if b is JungleAI and Game.match_time < tune.full_group_minute * 60.0:
 			continue
 		var d: float = Game.flat_dist(c.global_position, best.global_position)
-		if d > tune.split_answer_range:
+		if d > b.tune.split_answer_range:
 			continue
 		if objective != "" and squad.has(c):
 			if squad_alive <= 2 or enemies_there > 0:
@@ -637,6 +637,8 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 		size = tune.squad_late
 	elif objective == "defend_structure":
 		size = 3
+	else:
+		size = clampi(size + tune.neutral_squad_bonus, 1, maxi(size, tune.squad_late))
 	var keep := []
 	for c in squad:
 		if is_instance_valid(c) and (not c.alive or c.hp >= c.max_hp * tune.squad_min_hp * 0.6):
@@ -738,7 +740,7 @@ func _cover_bot(bots: Array, wave: Array, tune: BotTuning):
 			continue
 		for m in wave:
 			var distance := Game.flat_dist(c.global_position, m.global_position)
-			if distance > tune.lane_cover_range or _under_tower(m.global_position, c.radius):
+			if distance > b.tune.lane_cover_range or _under_tower(m.global_position, c.radius):
 				continue
 			if distance < closest or (not member and squad.has(best)):
 				best = c
@@ -813,7 +815,7 @@ func _call_help(bots: Array, tune: BotTuning) -> void:
 		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c) or _jungler_stays(b, tune) or answers_split(c):
 			continue
 		if c.hp >= c.max_hp * tune.squad_min_hp \
-				and Game.flat_dist(c.global_position, pos) <= tune.help_range:
+				and Game.flat_dist(c.global_position, pos) <= b.tune.help_range:
 			squad.append(c)
 
 

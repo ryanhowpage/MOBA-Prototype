@@ -388,6 +388,9 @@ static var _by_team := {}
 @export var help_range := 38.0
 ## Bots join (or stay in) an objective group only above this health share.
 @export_range(0.2, 0.9) var squad_min_hp := 0.5
+## Bots added to (or left out of) the group for the drones, the gate, the
+## Reactor and the Spire Beacon. A Manager Night team sheet sets it.
+@export var neutral_squad_bonus := 0
 ## At the objective it fights the enemy team while the odds are at least
 ## this; below `give_up_odds` its team backs off for `give_up_seconds`.
 @export var contest_odds := 0.8
@@ -441,6 +444,14 @@ static func for_team(team: int) -> BotTuning:
 	if _by_team.has(team):
 		return _by_team[team]
 	return get_rules()
+
+
+## Gives `team` its own values, or the shared ones back (null).
+static func set_team(team: int, rules: BotTuning) -> void:
+	if rules == null:
+		_by_team.erase(team)
+	else:
+		_by_team[team] = rules
 
 
 ## The sim applies global overrides first, then duplicates the effective resource once per team.

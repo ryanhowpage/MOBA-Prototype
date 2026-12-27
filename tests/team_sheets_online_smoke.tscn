@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/team_sheets_online_smoke.gd" id="1_smoke"]
+
+[node name="TeamSheetsOnlineSmoke" type="Node"]
+script = ExtResource("1_smoke")

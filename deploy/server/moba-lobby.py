@@ -26,7 +26,8 @@ class Refusal(Exception):
 
 OPTION_TYPES = {"spectator_delay": (int, float), "official": bool, "tournament": bool, "series": int, "team_names": list,
                 "password": str, "admin_password": str, "fearless": bool, "event_match": str, "first_team": int, "ranked_match": str,
-                "series_wins": list, "start_wins": list, "used_voyagers": list}
+                "series_wins": list, "start_wins": list, "used_voyagers": list,
+                "team_sheets": str}
 
 
 def match_options(body):
@@ -37,6 +38,15 @@ def match_options(body):
         sides = 3 if body["map"] == "delta" else 2
         if type(body.get("team_names")) is not list or len(body["team_names"]) != sides:
             raise Refusal(400, "Missing event teams")
+    if "team_sheets" in body:
+        # Manager Night: two bot teams play one game from a private file of sheets.
+        names = body.get("team_names")
+        if not body.get("event_match") or body.get("ranked_match") or body.get("tournament") is not True:
+            raise Refusal(400, "Team sheets require a tournament event")
+        if (body["map"], body["team_size"], body.get("series", 1)) != ("prime", 5, 1):
+            raise Refusal(400, "Team sheets require one game of Relay Prime 5v5")
+        if type(names) is not list or len(names) != 2 or "" in names or names[0] == names[1]:
+            raise Refusal(400, "Team sheets require two team names")
     for key, expected in OPTION_TYPES.items():
         if key not in body:
             continue
@@ -66,6 +76,8 @@ def match_options(body):
             value = ",".join(value)
         elif key == "event_match" and not re.fullmatch(r"[A-Za-z0-9:_-]{1,40}", value):
             raise Refusal(400, "Invalid event_match")
+        elif key == "team_sheets" and not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", value):
+            raise Refusal(400, "Invalid team_sheets")
         elif key == "ranked_match" and not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", value):
             raise Refusal(400, "Invalid ranked_match")
         elif key == "first_team" and (body["map"] == "delta" or value not in (0, 1)):

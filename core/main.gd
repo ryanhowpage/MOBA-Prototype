@@ -427,6 +427,7 @@ func _new_bot(champ, slot: int) -> BotAI:
 	var route := _bot_route(champ.team, slot)
 	var ai: BotAI = JungleAI.new() if route == MatchSetup.LANE_JUNGLE else BotAI.new()
 	ai.champ = champ
+	ai.follow_sheet(BotSheet.for_team(champ.team), slot)
 	var size := _map_size if _map_size > 0 else _team_size()
 	ai.stagger_decisions(slot * Game.team_count + champ.team, size * Game.team_count)
 	ai.hold_z = BOT_HOLD_Z[slot % BOT_HOLD_Z.size()]

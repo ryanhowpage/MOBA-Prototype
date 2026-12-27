@@ -76,6 +76,8 @@ extends Node
 ##   --team-size the champions per team on it; the lobby leader can change
 ##   both between matches.
 ##   --quick-draft (short lobby countdown, instant bot picks, no bot bans: for testing)
+##   --team-sheets=PATH (Manager Night: two bot teams play one tournament game by themselves)
+##   --bot-start-delay=SECONDS (how long that waits for viewers first, default 60)
 
 signal connected_to_server
 ## The lobby changed: seats, ready flags, phase, countdown (see _lobby_state).
@@ -508,6 +510,23 @@ var _watch_bots := false
 ## A Watch Bots series in progress: the next game starts on its own when the
 ## lobby reopens, until the series is decided or a player takes a seat.
 var _watch_series := false
+## Manager Night (docs/events/manager-night.md, --team-sheets=PATH): two bot
+## teams play one tournament game by themselves, following their managers'
+## sheets. Nobody is seated and the match goes on with nobody watching. Team
+## name -> BotSheet; empty on every other server. The sheets are secret, so
+## nothing here but the players' names is ever sent, recorded or printed.
+var _sheets := {}
+var _sheets_path := ""
+var _sheet_game_over := false
+## Seconds the lobby waits for viewers before that draft (--bot-start-delay).
+var bot_start_delay := 60.0
+var _manager_log: ManagerMatchLog = null
+## After the results, its viewers get this long to read them. Then the server
+## closes, so the next round has room.
+const SHEET_GOODBYE_MS := 60000
+var _sheet_goodbye_ms := 0
+const SHEET_OVER := "This match is over. Your report is on the Manager Night page."
+const BOTS_ONLY := "Bots play every seat in this match. Join as a spectator to watch."
 var draft: Draft = null
 var _draft_dirty := false
 var _draft_sync_left := 0.0
@@ -832,6 +851,8 @@ func start_server() -> Error:
 	if not comp.restore_event_series(3 if map_id == MatchSetup.MAP_DELTA else 2):
 		push_error("DedicatedServer: invalid event series options")
 		return ERR_INVALID_PARAMETER
+	if _sheets_path != "" and not _load_team_sheets():
+		return ERR_INVALID_PARAMETER
 	# An old lobby can race the default server or a departing unit's
 	# ExecStopPost. Decline that extra before it binds or reports ready.
 	if single_match_box(OS.get_executable_path(), status_file) and extra_match_port(port):
@@ -924,6 +945,10 @@ func _read_args() -> void:
 				_ranked_id = value
 			"unranked-queue":
 				_queue_flag = "false" if value == "false" else "true"
+			"team-sheets":
+				_sheets_path = value
+			"bot-start-delay":
+				bot_start_delay = clampf(value.to_float(), 0.0, 600.0)
 			"decision-log":
 				record_decisions = value != "false"
 			"replay-dir":
@@ -958,6 +983,42 @@ func _read_args() -> void:
 		"team_names": comp.team_names.duplicate(), "pauses": comp.pauses_always}
 
 
+## Reads the managers' sheets before the port opens. False (with an error that
+## says nothing about what is in them) if this match can't be played.
+func _load_team_sheets() -> bool:
+	var why := ""
+	if not _tournament() or _ranked_id != "" or team_count() != 2 or seats_per_team() != BotSheet.SEATS or comp.series_length != 1:
+		why = "they need a two-team 5v5 tournament match with a series of 1"
+	elif comp.team_names[0] == comp.team_names[1]:
+		why = "the teams need two different names"
+	else:
+		var loaded := BotSheet.load_match_file(_sheets_path)
+		if loaded.is_empty():
+			why = BotSheet.error
+		for team_name in loaded:
+			_sheets[Competition.clean_name(team_name)] = loaded[team_name]
+		for t in 2:
+			if why == "" and not _sheets.has(comp.team_names[t]):
+				why = "%s has no sheet" % comp.display_name(t)
+	if why != "":
+		_sheets.clear()
+		push_error("DedicatedServer: can't use --team-sheets: " + why)
+	return why == ""
+
+
+## Viewers see each bot under its player's name, the one part of a sheet that
+## shows during the match.
+func _name_sheet_bots() -> void:
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and u.has_meta("bot_slot") and BotSheet.for_team(u.team) != null:
+			u.player_name = BotSheet.for_team(u.team).players[u.get_meta("bot_slot")].name
+
+
+## True on a Manager Night server until its one game is decided.
+func _sheet_game_due() -> bool:
+	return not _sheets.is_empty() and not _sheet_game_over
+
+
 ## A temporary custom lobby must not take a shared server out of the queue.
 func _restore_empty_lobby() -> void:
 	if phase != PHASE_LOBBY or ranked != null or _account_replacement or not _peers.is_empty() or not _spectators.is_empty() \
@@ -990,6 +1051,8 @@ func world_ready(w) -> void:
 		return
 	if phase != PHASE_LOBBY:
 		phase = PHASE_LOBBY
+	if _sheet_game_due():
+		_update_countdown()
 	_broadcast_lobby()
 
 
@@ -1223,6 +1286,10 @@ func _abandoned_tournament(now: int) -> bool:
 
 
 func _idle_exit_seconds() -> int:
+	if _sheet_game_due():
+		return 0
+	if _sheet_game_over and idle_timeout > 0 and _spectators.is_empty() and _pending.is_empty():
+		return mini(20, idle_timeout)
 	if idle_timeout <= 0 or _human_count() > 0 or not _spectators.is_empty() or not _referees.is_empty() or not _held_seats.is_empty():
 		return 0
 	if comp.event_match != "" and comp.series_over:
@@ -1238,11 +1305,16 @@ func _process(delta: float) -> void:
 	_server_tick(delta)
 	if phase == PHASE_MATCH and world != null and not Game.game_over:
 		_economy.tick(Game.units, Game.match_time)
+		if _manager_log != null:
+			_manager_log.tick(Game.match_time)
 	if _decisions != null:
 		_decisions.tick()
 	_flush()
 	net_usec = Time.get_ticks_usec() - t0
 	var now := Time.get_ticks_msec()
+	if _sheet_goodbye_ms > 0 and now >= _sheet_goodbye_ms:
+		for id in _spectators.keys():
+			_disconnect_account(id, SHEET_OVER)
 	if _human_count() > 0 or not _spectators.is_empty() or not _referees.is_empty():
 		_occupied_ms = now
 	elif not _held_seats.is_empty():
@@ -1253,6 +1325,8 @@ func _process(delta: float) -> void:
 			return
 	elif ranked != null:
 		pass  # it ends by itself (_ranked_process)
+	elif _sheet_game_due():
+		pass  # bots play it to the end with nobody watching
 	elif _is_draining():
 		# Empty for a second first, so refusals already sent (and pending
 		# handshakes) reach their clients before the socket closes.
@@ -1686,6 +1760,8 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 	if peer_id == 0:
 		return
 	var delay_only := rules.size() == 1 and rules.has("spectator_delay")
+	if not _sheets.is_empty() and not delay_only:
+		return  # the night service set this match up
 	if phase == PHASE_RESULTS or (phase != PHASE_LOBBY and not delay_only):
 		return
 	if (rules.has("spectator_delay") or rules.has("fearless") or rules.has("official")) and not _referees.has(peer_id):
@@ -1765,7 +1841,7 @@ func _draft_first_team() -> int:
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_series_reset() -> void:
 	var peer_id := _admin_sender()
-	if peer_id == 0 or phase != PHASE_LOBBY:
+	if peer_id == 0 or phase != PHASE_LOBBY or not _sheets.is_empty():
 		return
 	comp.reset_series()
 	_broadcast_lobby()
@@ -1886,7 +1962,11 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_spectators.erase(peer_id)
 		print("DedicatedServer: spectator %d left" % peer_id)
 		# Held tournament seats keep the match for the players reconnecting.
-		if ranked == null and not _account_replacement and _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
+		if _sheet_game_due():
+			# A referee who paused and left would leave the match frozen for good.
+			if comp.paused and _referees.is_empty():
+				comp.try_resume(-1, true)
+		elif ranked == null and not _account_replacement and _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
 			if phase == PHASE_DRAFT:
 				print("DedicatedServer: nobody left to watch the bot draft; back to the lobby")
 				draft = null
@@ -2036,7 +2116,7 @@ func _note_person(p: Dictionary, champ) -> void:
 ## only one who can. In a tournament-format lobby the bots run the
 ## tournament draft (one ban at a time, reserves, fearless locks).
 func _may_watch_bots(peer_id: int) -> bool:
-	if ranked != null or phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id) or _only_watches(peer_id):
+	if ranked != null or not _sheets.is_empty() or phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id) or _only_watches(peer_id):
 		return false
 	return _referees.is_empty() or _referees.has(peer_id)
 
@@ -2137,6 +2217,14 @@ func _pick_leader() -> void:
 func _update_countdown() -> void:
 	if phase != PHASE_LOBBY or ranked != null:
 		_countdown = -1.0
+		return
+	if not _sheets.is_empty():
+		# The bots start by themselves, once.
+		_watch_bots = not _sheet_game_over
+		if _sheet_game_over:
+			_countdown = -1.0
+		elif _countdown < 0.0:
+			_countdown = bot_start_delay
 		return
 	var all_ready := _human_count() > 0
 	for id in _peers:
@@ -2538,6 +2626,9 @@ func _begin_draft() -> void:
 	draft = preload("res://net/spire_draft.gd").new() if use_spire else Draft.new()
 	draft.jammer_enabled = JammerRules.enabled(current_map(), seats_per_team(), team_count())
 	draft.tournament = tournament
+	for t in 2 if not _sheets.is_empty() else 0:
+		# By name: First Selection may have swapped the sides.
+		BotSheet.set_team(t, _sheets[comp.team_names[t]])
 	draft.fearless = comp.fearless
 	draft.team_locks = comp.used_voyagers.duplicate(true)
 	var first := _draft_first_team()
@@ -2649,9 +2740,15 @@ func _begin_drafted_match() -> void:
 	_broadcast_lobby()
 	var built_at := Time.get_ticks_msec()
 	Game.picked_match_setup = _drafted_setup()
+	if not _sheets.is_empty():
+		Game.picked_bot_lanes = [BotSheet.for_team(0).lanes(), BotSheet.for_team(1).lanes(), []]
 	_load_left = draft_rules.load_timeout if _human_count() > 0 else -1.0
 	_scene.start_drafted_match(seats_per_team(), _match_picks, _match_spells, current_map(), _match_reactor_pages)
 	print("DedicatedServer: match built in %d ms" % (Time.get_ticks_msec() - built_at))
+	if not _sheets.is_empty():
+		_name_sheet_bots()
+		_manager_log = ManagerMatchLog.new()
+		_manager_log.start()
 	if _human_count() > 0:
 		# Hold the world still until every player has loaded the match.
 		world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -4468,7 +4565,10 @@ func _on_match_ended(team: int) -> void:
 		_reel = _rec.reel
 		_reel.start(_rec.path)
 	var series_line := comp.on_match_won(team, _match_picks)
-	if comp.event_match != "" and comp.series_over:
+	if not _sheets.is_empty():
+		_sheet_game_over = true
+		restart_idle_clock()
+	elif comp.event_match != "" and comp.series_over:
 		restart_idle_clock()
 	if series_line != "":
 		_notice_everyone(series_line, Game.team_color(team))
@@ -4487,7 +4587,14 @@ func _on_match_ended(team: int) -> void:
 	comp.pause_reason = ""
 	comp.resume_left = -1.0
 	Game.paused = false
+	if _manager_log != null:
+		result.managers = _manager_log.finish(duration)
+		if _rec != null:
+			result.replay = _rec.path.get_file()
+		_manager_log = null
 	var path := comp.write_result(result)
+	# For the night service only, which reads the result file.
+	result.erase("managers")
 	_finish_order_log(path if comp.event_match != "" or ranked != null else "")
 	if accounts != null and accounts.mode != "off":
 		var report := result.duplicate(true)
@@ -4632,6 +4739,12 @@ func _back_to_lobby() -> void:
 	_match_chat.clear()
 	_match_people.clear()
 	_match_id = ""
+	_manager_log = null
+	if not _sheets.is_empty():
+		BotSheet.clear()
+		if _sheet_game_over and idle_timeout > 0:
+			_sheet_goodbye_ms = Time.get_ticks_msec() + SHEET_GOODBYE_MS
+		Game.picked_bot_lanes = [[], [], []]
 	_selection = {}
 	_selected_first = -1
 	_last_result = []
@@ -4808,6 +4921,9 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	_pending.erase(peer_id)
 	if version != PROTOCOL_VERSION:
 		_reject_version(peer_id, version)
+		return
+	if not _sheets.is_empty():
+		_disconnect_account(peer_id, BOTS_ONLY)
 		return
 	if match_id != "" and (ranked == null or ranked.id != match_id or ranked.over):
 		_disconnect_account(peer_id, MATCH_GONE)
@@ -5194,6 +5310,9 @@ func rpc_lobby_seat(team: int, seat: int) -> void:
 		var sid := multiplayer.get_remote_sender_id()
 		if not _spend_lobby_token(_spectators[sid]) or _only_watches(sid):
 			return
+		if not _sheets.is_empty():
+			_notice.rpc_id(sid, BOTS_ONLY, DarkRelay.UI_LINE)
+			return
 		if phase == PHASE_LOBBY and team >= 0 and team < _seats.size() and seat >= 0 \
 				and seat < _seats[team].size() and _seats[team][seat] == 0:
 			_spectator_to_player(sid, [team, seat])
@@ -5241,6 +5360,9 @@ func rpc_lobby_spectate(on: bool) -> void:
 		_broadcast_lobby()
 		print("DedicatedServer: %s moves to the spectators" % p.name)
 	elif not on and _spectators.has(peer_id) and not _only_watches(peer_id):
+		if not _sheets.is_empty():
+			_notice.rpc_id(peer_id, BOTS_ONLY, DarkRelay.UI_LINE)
+			return
 		var seat := _free_seat_for_newcomer()
 		if seat.is_empty():
 			_notice.rpc_id(peer_id, "Every seat has a player.", DarkRelay.UI_LINE)
@@ -5302,7 +5424,7 @@ func rpc_lobby_start() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_settings(map: String, size: int) -> void:
 	var peer_id := _admin_sender()
-	if peer_id == 0 or phase != PHASE_LOBBY:
+	if peer_id == 0 or phase != PHASE_LOBBY or not _sheets.is_empty():
 		return
 	if apply_lobby_settings(map, size):
 		var n := seats_per_team()

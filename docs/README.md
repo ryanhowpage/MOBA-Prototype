@@ -57,6 +57,8 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 | [Tests On The Second PC](ops/tests-on-pc.md) | Running the GitHub tests on Ryan's second PC once the repository is private |
 | [Dedicated server](../deploy/server/README.md) | LIVE/DEV/event server setup, deploys, playtest notes |
 | [Tournament bracket server](../deploy/events/README-bracket.md) | Delta Cup bracket and admin pages |
+| [Manager Night](../deploy/events/README-managers.md) | Running a night of bot matches with managers |
+| [Manager Night Parts](events/manager-night.md) | Team sheet format, match log and service calls |
 | [Launcher](../launcher/README.md) | Launcher app, update channels, publishing |
 | [Player accounts](../tools/accounts/README.md) | Discord sign-in account server |
 | [Broadcast tools](../tools/broadcast/README.md) | Stream overlays and standings page |

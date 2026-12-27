@@ -34,6 +34,9 @@ extends RefCounted
 ## time for a game-breaking bug. A referee may also set a winner.
 ## --admin-password=Y, --results-dir=PATH (default user://results), --build-check
 ## (refuse mismatched builds in tournament lobbies; the event server).
+## Manager Night: --team-sheets=PATH (two bot teams play one tournament game
+## by themselves from their managers' sheets, docs/events/manager-night.md),
+## --bot-start-delay=SECONDS (default 60). Read by DedicatedServer.
 
 const FORMAT_STANDARD := "standard"
 ## Referee password bundled by the export plugin (DEV server only).
