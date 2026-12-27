@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry, lance, crew]:
+	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry, lance, crew, lanes]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -212,3 +212,16 @@ func crew() -> void:
 	check(is_equal_approx(total, 288) and bond.fires - formed == 1, "D13 one cue, full bonus")
 	LoreBondsA.crew_support(a, c, 1)
 	check(bond.fires - formed == 2, "D13 separate recipient")
+
+
+func lanes() -> void:
+	var bot := LaneProbe.new()
+	bot.champ = champ("glass")
+	var own := Lane.new("own", PackedVector3Array([Vector3.RIGHT * 5, Vector3.RIGHT * 10]))
+	var other := Lane.new("other", PackedVector3Array([Vector3.ZERO, Vector3.FORWARD * 5]))
+	other.team_a = 1
+	other.team_b = 2
+	Game.lanes = [other, own]
+	bot._think_lane_nearby(1.0, false)
+	check(bot.lane == own, "D36 nearest friendly lane")
+	bot.free()
