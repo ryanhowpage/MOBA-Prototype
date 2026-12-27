@@ -616,7 +616,6 @@ func _draw_live() -> void:
 	for captain in 2:
 		var reserve := float(drafts.captains()[captain].reserve)
 		board.asides[CaptainDrafts.side_of(g, captain)] = "+%s Extra" % _time(reserve) if s.timer == "tournament" else ""
-	board.refresh()
 	if _seen_turn != g.steps.size():
 		_seen_turn = g.steps.size()
 		_draw_plan()
@@ -624,6 +623,7 @@ func _draw_live() -> void:
 			Audio.play_ui("ui_confirm")
 			if not DisplayServer.window_is_focused():
 				DisplayServer.window_request_attention()
+	board.refresh()
 	_draw_turn()
 
 
