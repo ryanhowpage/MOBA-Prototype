@@ -352,6 +352,10 @@ def skyline(b):
             tone = (CARD, "D2AB74", "B98C54", "C9A06A")[(i + row * 2) % 4]
             t.put(b, vm.moved(k.plate(top, .024, .003), rot(x=90)), wb.INKED, bone, m=m, color=t.flat(tone), flat=True)
             pane_grid(b, bone, m, wide * .86, high * .92, 2 if wide < .16 else 3, max(2, int(high / .085)), i + row * 7)
+            if row == 0:  # The team's light as a sign on the roof, read from above.
+                for q in (-1, 1):
+                    t.put(b, k.bar(.012, .012, .05), wb.PLAIN, bone, m=m @ tr(q * wide * .36, 0, high + .050), color=t.flat("2A2A30"))
+                t.put(b, t.lump(wide * 1.02, .060, .040, .008), "team", bone, m=m @ tr(0, 0, high + .088), ao=False)
     # Strips of tape that hold it all up.
     for x, z, a in ((-.31, .14, 30), (.31, .13, -28), (-.13, .30, 75), (.13, .26, 100)):
         t.put(b, k.bar(.16, .035, .10), wb.PLAIN, bone, m=base @ tr(x, .01, z) @ rot(y=a) @ scl(1, 1.0, .35), color=t.flat(TAPE))

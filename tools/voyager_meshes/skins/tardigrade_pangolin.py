@@ -197,6 +197,19 @@ def face(b, h):
     b.add(vm.tube([Vector(q) * t.S for q in ((0, 0, -.02), (0, -.012, .06), (.004, -.035, .115), (.010, -.040, .150))], .01, 7, [.017 * t.S, .016 * t.S, .013 * t.S, .004]), wb.INKED, b.bone("_tongue"), at="_tongue", color=t.flat("D88AA0"))
 
 
+def brow_band(b, h):
+    """A leather band over his brow with the team's light set in it, for anyone
+    he faces: he carries his head low, in front of the lights on his chest."""
+    head = b.bone("head")
+    p, n = h.land([(0, -.60, 1.57)] * 9, [(x, -.50, .86) for x in (-1.0, -.75, -.5, -.25, 0, .25, .5, .75, 1.0)], start=.6)
+    pts = smooth([Vector(q) + Vector(m) * .030 for q, m in zip(p, n)], 2)
+    t.put(b, vm.tube(pts, .034, 7), wb.INKED, head, color=t.flat("7A4424"))
+    out = [Vector(q) + Vector(m) * .058 for q, m in zip(p, n)]
+    for part in (out[1:4], out[3:6], out[5:8]):
+        part = smooth(part, 2)[1:-1]
+        t.put(b, vm.tube(part, .024, 6), "team", head, ao=False)
+
+
 def blanket(b, h):
     q = h.sheet(.285, .575, -96, 96, 10, 17, .038)
 
@@ -255,6 +268,7 @@ def build(b):
         for i, x in enumerate((1, -1)):
             t.claws(b, b.bone("_legs[%d]" % (row * 2 + i)), (e[0] * x, e[1], .105), ((.35, .30)[row] * x, -1, 0), 1.05)
     face(b, h)
+    brow_band(b, h)
     scales(b, h)
     tail(b, h)
     blanket(b, h)
