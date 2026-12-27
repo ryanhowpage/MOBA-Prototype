@@ -58,6 +58,8 @@ const SPREAD_CELL := 2.0
 static var _grid := {}
 static var _grid_frame := -1
 static var _grid_puppets := false
+## True while the C++ kernel holds this frame's crowd instead of _grid.
+static var _grid_native := false
 ## Voyagers that collide with minions this frame (see collides_with_minions).
 static var _voyagers: Array = []
 
@@ -316,6 +318,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if Game._walk != null:
+		Game._walk.crowd_drop(self)
 	if is_instance_valid(stow_rider) and stow_rider.stow_carrier == self:
 		StowawayKit.leave(stow_rider, true)
 	# Online clients learn of the death from this event (their puppets
@@ -358,7 +362,17 @@ func show_death() -> void:
 func _collide_with_units(delta: float) -> void:
 	if in_stasis():
 		return
-	var push := crowd_push(self)
+	var push: Vector2
+	var walk = null if puppet else Game.walk_kernel()
+	if walk != null:
+		_refresh_grid(false)
+		if walk.crowd(self, radius, delta) == NATIVE_DONE:
+			return
+		push = walk.crowd_push()
+		if push.x == INF:
+			push = crowd_push(self)
+	else:
+		push = crowd_push(self)
 	var p := global_position
 	for c in _voyagers:
 		if not is_instance_valid(c):
@@ -398,6 +412,12 @@ static func crowd_push(u) -> Vector2:
 	var p: Vector3 = u.global_position
 	var is_minion: bool = u is Minion
 	var share := 0.5 if is_minion else VOYAGER_SHARE
+	if _grid_native:
+		var near := Vector2.ZERO
+		for o in Game._walk_native.crowd_near(u, u.radius):
+			if o.alive and (is_minion or o.team == u.team or u.can_bump_enemy_wave(o.team)):
+				near += _pair_push(u, o, share)
+		return near
 	var cx := floori(p.x / SPREAD_CELL)
 	var cz := floori(p.z / SPREAD_CELL)
 	var push := Vector2.ZERO
@@ -477,6 +497,11 @@ static func _refresh_grid(puppets: bool) -> void:
 	_grid_puppets = puppets
 	_grid.clear()
 	_voyagers.clear()
+	var walk = null if puppets else Game.walk_kernel()
+	_grid_native = walk != null
+	if _grid_native:
+		_fill_native_crowd(walk)
+		return
 	for u in Game.units:
 		if not is_instance_valid(u) or u.puppet != puppets:
 			continue
@@ -492,6 +517,24 @@ static func _refresh_grid(puppets: bool) -> void:
 				_grid[k] = [u]
 			else:
 				cell.append(u)
+
+
+## _refresh_grid for the C++ kernel, which buckets the minions itself.
+static func _fill_native_crowd(walk) -> void:
+	var minions := []
+	var minion_radii := PackedFloat64Array()
+	var voyager_radii := PackedFloat64Array()
+	for u in Game.units:
+		if not is_instance_valid(u) or u.puppet:
+			continue
+		if u is Minion:
+			if u.alive:
+				minions.append(u)
+				minion_radii.append(u.radius)
+		elif u is Champion and collides_with_minions(u):
+			_voyagers.append(u)
+			voyager_radii.append(u.radius)
+	walk.set_crowd(minions, minion_radii, _voyagers, voyager_radii)
 
 
 func _think(delta: float) -> void:
@@ -586,6 +629,10 @@ func _lane_offset(p: Vector3) -> float:
 ## instead of cutting through the jungle toward a far waypoint. Past the
 ## lane's end it aims a little beyond it so the wave keeps walking into the base.
 func _lane_walk_point() -> Vector3:
+	if lane.native != null:
+		var walk = Game.walk_kernel()
+		if walk != null:
+			return lane.native.walk_point(global_position, lane._from_a(team), lane_z, LANE_LOOKAHEAD, radius, walk)
 	var end: float = lane.length()
 	var ts: float = lane.team_progress(team, global_position)
 	var off: float = lane.distance_to(global_position)

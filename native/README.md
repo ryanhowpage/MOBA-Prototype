@@ -1,0 +1,37 @@
+# The C++ walking add-on
+
+`addons/relay_native/` is a Godot add-on (GDExtension) that answers the walking
+questions in C++: pushing units out of rocks and walls, sliding along them,
+finding the way round a wall, following a lane, and keeping minions from
+standing on each other. The source is in this folder.
+
+- **Same answers.** It follows the GDScript line by line and gives the same
+  result to the last bit, so a match plays out identically with or without it.
+  `tests/native_walk_smoke.tscn` checks that on all three maps.
+- **The GDScript stays.** `core/native_walk.gd` uses the add-on when it loads
+  and the GDScript when it doesn't. Start the game with `-- --no-native` to turn
+  it off.
+- **Change both.** A change to the walking code in `core/game.gd`,
+  `map/lane_walls.gd`, `map/lane.gd`, `entities/unit.gd` (`_move_toward`) or
+  `entities/minion.gd` (crowding, `_lane_walk_point`) needs the same change
+  here, then new libraries. The smoke test fails when the two disagree.
+
+## Build
+
+Needs `scons`, a C++ compiler and a checkout of
+[godot-cpp](https://github.com/godotengine/godot-cpp) (built with commit
+`7d69bf214ce5f4bd2a75ce9047f606bdd536e679`, API 4.7). From this folder:
+
+```
+scons godot_cpp=<path to godot-cpp> platform=linux
+scons godot_cpp=<path to a second copy> platform=windows use_mingw=yes
+```
+
+Both libraries go to `addons/relay_native/bin/` and are committed. An exported
+game ships the library as a separate file beside the executable.
+
+## Compare whole matches
+
+`tests/native_match_probe.tscn` plays a seeded bot match without drawing, times
+every update and fingerprints the match once a game second. Run it twice, once
+with `--no-native`, and compare the `prints` in the two files.

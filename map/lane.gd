@@ -32,6 +32,8 @@ const PROJECTION_CELL := 4.0
 var _near_segments := {}
 var _all_segments := PackedInt32Array()
 var _no_segments := PackedInt32Array()
+## The same distances in C++ (NativeWalk), or null to work them out here.
+var native = null
 
 
 func _init(lane_name := "", pts: PackedVector3Array = PackedVector3Array(), w := 7.0) -> void:
@@ -45,6 +47,9 @@ func _init(lane_name := "", pts: PackedVector3Array = PackedVector3Array(), w :=
 			_all_segments.append(i)
 			total += points[i - 1].distance_to(points[i])
 		_cum[i] = total
+	native = NativeWalk.make(&"LaneKernel")
+	if native != null:
+		native.setup(points)
 
 
 func length() -> float:
@@ -81,6 +86,8 @@ func normal_at(s: float) -> Vector3:
 
 ## Progress (meters from the blue end) of the lane point closest to `p`.
 func progress(p: Vector3) -> float:
+	if native != null:
+		return native.progress(p)
 	if p == _memo_p:
 		return _memo_s
 	var best_s := 0.0
@@ -130,6 +137,8 @@ func _candidates(key: Vector2i) -> PackedInt32Array:
 
 ## Distance on the ground from `p` to the lane's center line.
 func distance_to(p: Vector3) -> float:
+	if native != null:
+		return native.distance_to(p)
 	return Game.flat_dist(p, point_at(progress(p)))
 
 
