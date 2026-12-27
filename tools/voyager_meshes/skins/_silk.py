@@ -157,13 +157,6 @@ def ray(length, wide, thick=.03, tip=.004, root=.6, w=.003):
     return k.shard(out, w)
 
 
-def field_mesh(field, center, cols, rows, reach=.4, top=84, front=None):
-    yaws, pitches = k.turn(cols, rows, top)
-    if front is not None:
-        yaws = k.dense_front(*front)
-    return k.sculpt(field, center, yaws, pitches, reach=reach)
-
-
 def facets(bm_faces, center, gap=.86, thick=.02, lift=0.0, w=.003):
     """Turns polygons (lists of points round `center`) into separate cut
     plates with gaps between them, for a shell of broken glass."""
@@ -181,10 +174,6 @@ def facets(bm_faces, center, gap=.86, thick=.02, lift=0.0, w=.003):
         high = [mid + (p - mid) * gap * .80 + n * thick for p in pts]
         out.append(k.shard([p + n * lift for p in low + high], w))
     return out
-
-
-def mirrored(bm):
-    return vm.moved(bm, vm.scl(-1, 1, 1))
 
 
 def outside(bm, axis=(0, 0)):

@@ -189,11 +189,6 @@ def night(low="0B1030", mid="1E2A6E", violet="4A2F92", teal="1D5C8C", size=2.6, 
     return fn
 
 
-def aim(p, d, roll=0.0):
-    """A place at `p` whose +Z looks along `d`."""
-    return k.place(Vector(p), Vector(d)) @ rot(z=roll)
-
-
 def locks(rng, spots_, low, high, flat=.42, segs=5, droop=.0, lit=False):
     """Locks of hair: [(root, direction, length, radius)]. Returns (bmesh, paint)."""
     parts, pts, cols = [], [], []

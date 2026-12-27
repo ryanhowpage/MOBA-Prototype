@@ -47,12 +47,6 @@ def rod(y0, y1, r, segs=6, r1=None, ends=True):
     return bm
 
 
-def bands(pen, spans, r, segs=6, role=INK):
-    """A pole painted in bands: (y0, y1, color) each."""
-    for i, (y0, y1, c) in enumerate(spans):
-        pen(rod(y0, y1, r, segs, ends=i in (0, len(spans) - 1)), c, role=role, flat=False)
-
-
 def decals(outlines):
     """Flat painted shapes facing +Z, one-sided: outlines counter-clockwise."""
     bm = bmesh.new()
