@@ -7,6 +7,15 @@ const FOUNTAIN := ["3FB8B0", "B4F2E4", "FFFFFF"]
 
 func _init() -> void:
 	glow = "FFE9A8"
+	colors = {
+		"Q": ["4CC8C0", "F0FFFB"],
+		"W": ["E8CF9C", "8CE4DA"],
+		"E": ["6FDCD0", "FFF0D0"],
+		"R": ["3FBDB8", "FFFFFF"],
+		"passive": ["5CCFC6", "F6DFB4"],
+	}
+	moments = ["shell", "sink", "dissolve"]
+	stuff = ["water", "drop"]
 	body_fx = {
 		"hide": ["_flames[0]", "_flames[1]", "_flames[2]", "_flames[3]", "_jet"],
 		"fx": [

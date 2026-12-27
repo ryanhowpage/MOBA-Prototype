@@ -7,6 +7,15 @@ const HEARTH := ["E8780A", "FFC25A", "FFF3D0"]
 
 func _init() -> void:
 	glow = "FFD98A"
+	colors = {
+		"Q": ["CFE0F6", "FFFFFF"],
+		"W": ["FFC25A", "F4F8FF"],
+		"E": ["D8E6F8", "FFE2A8"],
+		"R": ["FFC868", "FFFFFF"],
+		"passive": ["DCE8F8", "FFD68A"],
+	}
+	moments = ["rain", "launch", "freeze"]
+	stuff = ["ice", "crystal"]
 	body_fx = {
 		"hide": ["_flames[0]", "_flames[1]", "_flames[2]", "_flames[3]", "_jet"],
 		"fx": [
