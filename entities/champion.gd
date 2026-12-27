@@ -2568,9 +2568,11 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	if last_spell_error != "":
 		return false
 	var s := spell(index)
-	if s.kind != "revive" and s.kind != "transit":
-		cancel_recall()
-	var done := func() -> void: start_spell_cooldown(index)
+	# Only successful spells finish. Transit manages its own channel.
+	var done := func() -> void:
+		if s.kind != "revive" and s.kind != "transit":
+			cancel_recall()
+		start_spell_cooldown(index)
 	var was_source = Unit.pending_source
 	Unit.pending_source = s
 	last_spell_error = SpellRunner.run(self, s, target_point, done)

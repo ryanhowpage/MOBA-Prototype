@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp, recasts, reboot]:
+	for test in [orders, jumps, camp, recasts, reboot, spells]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -131,3 +131,14 @@ func reboot() -> void:
 	p.power_down()
 	p.rebuild(1.0)
 	check(p.burn_time == 0 and p.silence_time == 0 and p.shred_stacks == 0, "D7 reboot")
+
+
+func spells() -> void:
+	var c := champ("glass")
+	for id in ["thermite_tag", "jammer", "salvage_claw"]:
+		c.set_spells([load("res://data/spells/%s.tres" % id)])
+		c.recall_left = 5
+		check(not c.use_spell(0, Vector3.ZERO) and c.is_recalling() and c.spell_cooldown(0) == 0, "D8 " + id)
+	c.set_spells([load("res://data/spells/sprint_jets.tres")])
+	c.recall_left = 5
+	check(c.use_spell(0, Vector3.ZERO) and not c.is_recalling(), "D8 successful spell")
