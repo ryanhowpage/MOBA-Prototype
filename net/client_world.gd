@@ -1288,6 +1288,12 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	for key in c._recast_until.keys():
+		if DedicatedServer.own_recast(c, key):
+			c._recast_until.erase(key)
+	for key in me.get("recasts", {}):
+		if c.alive and me.recasts[key] > Game.match_time and DedicatedServer.own_recast(c, key):
+			c._recast_until[key] = me.recasts[key]
 	if me.has("paint_n") and PayloadKit.owns(c):
 		c.attack_counter = int(me.paint_n)
 		c.payload_paint_left = int(me.get("paint_left", 0))
@@ -2255,6 +2261,8 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		victim.alive = false
 		Game.invalidate_walk_obstacles()
 	if victim.is_champion:
+		if victim == player:
+			victim._recast_until.clear()
 		victim.beam_channel_left = 0.0
 		victim.last_shutdown = shutdown
 		victim.bounty = 0
