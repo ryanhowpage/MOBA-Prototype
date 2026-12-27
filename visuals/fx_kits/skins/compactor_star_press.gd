@@ -255,3 +255,55 @@ func _mark(t, life: float, f: int) -> void:
 		lines.append([Vector3(cos(a) * 1.3, 0.1, sin(a) * 1.3), Vector3(0, 2.7, 0), 0.02 * i])
 	M.taut(on, VIOLET if f == 1 else GOLD, lines, life - 0.1, 0.12, {"draw_time": life * 0.5, "beads": 2.0, "bead_speed": 3.0})
 	StrandFx.up(on, StrandFx.hoop(), GOLD, [[Transform3D(Basis.from_scale(Vector3(1.6, 1, 1.6)), Vector3(0, 0.1, 0)), 0.0, 0.24]], life, {"swell": Vector2(1.1, 0.45), "taper": 0.0})
+
+
+# ------------------------------------------------- recall and death
+
+## The whole night, pressed to one cube, has just shot up: its trail stands a
+## moment, it winks out high above, and what was too small to press comes down.
+func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
+	var f := _f(rec)
+	RayFx.light(root, GOLD, [RayFx.column(Vector3(0, 0.05, 0), (0.45 + 0.12 * f) * sc, 7.0 + f)], 0.5 + 0.08 * f, {"foot": 0.05, "tip": 0.8, "taper": 0.5, "flow": 4.0})
+	E.ring_out(root, GOLD, (1.4 + 0.25 * f) * sc, 1 + f, 0.5, 0.12)
+	_haze(root, PuffFx.ring(8, 0.35 * sc, 0.6 * sc, 1.8, 0.4), 0.6)
+	if f > 0:
+		Orbits.disc(root, Vector3(0, 0.12, 0), 1.2 * sc, 0.7, Orbits.FLAT, Orbits.LEAP, {"opens": 0.15, "rate": 5.0})
+	MomentKit.later(root, 0.24, func() -> void:
+		var high := Vector3(0, 3.6 * sc, 0)
+		Orbits.rays(root, GOLD, high, 6 + 2 * f, (1.0 + 0.25 * f) * sc, 0.26, 0.4)
+		AbilityFx.flash(root, high, Color(GOLD[2]), (0.9 + 0.2 * f) * sc, 0.22)
+		_spill(root, f, high, 5 + 3 * f, 1.3, 0.6)
+		Orbits.stars(root, high, Color(GOLD[1]), 8 + 5 * f, 2.2, 0.16, 0.9))
+	return true
+
+
+## The doors burst, it sits down with a thud at 0.69 s, the furnace is out by
+## 1.1, and one diamond lands in front of it at 1.26 and lies still at 1.5.
+func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
+	var f := _f(rec)
+	var front := Presses.looking(root) * Vector3(0.14, 0.06, 0.98) * sc
+	var way := Vector3(front.x, 0, front.z).normalized()
+	_spill(root, f, Vector3(0, 0.9 * sc, 0) + way * 0.5 * sc, 5 + 3 * f, 1.4, 2.4, 0.06, way * 1.8)
+	_haze(root, [[way * 0.6 * sc + Vector3(0, 0.8 * sc, 0), way * 1.8, 0.7 * sc, 0.05], [way * 0.6 * sc + Vector3(0, 1.0 * sc, 0), way * 1.3 + Vector3(0, 0.6, 0), 0.6 * sc, 0.12]], 0.7)
+	MomentKit.later(root, 0.69, func() -> void:
+		_haze(root, PuffFx.ring(12, 0.7 * sc, 0.9 * sc, 2.2, 0.35), 0.9, 0.5)
+		Orbits.hoops(root, VIOLET if f == 1 else GOLD, [[1.6 * sc, 0.08, 0.0]], 0.45, Vector2(0.4, 1.0), 0.22)
+		Orbits.stars(root, Vector3(0, 0.3, 0), Color(GOLD[1]), 6 + 4 * f, 2.6, 0.15, 0.6))
+	MomentKit.later(root, 1.24, func() -> void:
+		Orbits.hoops(root, GOLD, [[0.65 * sc, 0.06, 0.0], [0.4 * sc, 0.08, 0.1]], 0.45, Vector2(0.15, 1.0), 0.14)
+		Orbits.rays(root, GOLD, front + Vector3(0, 0.12, 0), 6, 0.8 * sc, 0.2, 0.35))
+	# When the bin goes, the stars it let out go home.
+	MomentKit.later(root, 1.6, func() -> void:
+		var up := []
+		for i in 5 + 2 * f:
+			var a := TAU * (i + 0.5 * RiseFx.odd(i * 5)) / (5 + 2 * f)
+			var at := Vector3(sin(a), 0, cos(a)) * (0.5 + 0.5 * RiseFx.odd(i * 3)) * sc + Vector3(0, 0.7 + 0.8 * RiseFx.odd(i * 7), 0) * sc
+			up.append([at, at + Vector3(0, 2.4 + RiseFx.odd(i), 0) * sc, 0.05 * i])
+		M.taut(root, VIOLET if f == 1 else GOLD, up, 0.6, 0.10 + 0.02 * f, {"draw_time": 0.35, "beads": 2.0, "bead_speed": 3.0})
+		_haze(root, PuffFx.ring(8, 0.5 * sc, 0.8 * sc, 0.8, 0.8), 0.9)
+		if f == 2:
+			PropFx.play(root, Presses.diamond(), 1, 0.9, 2.0, func(_i: int, t: float) -> Transform3D:
+				return Transform3D(Basis(Vector3.UP, 3.0 * t) * Basis.from_scale(Vector3.ONE * maxf(PropFx.pop(t, 0.9), 0.001) * 0.3 * sc), front + Vector3(0, 0.12, 0)), Presses.SHINE))
+	return true
