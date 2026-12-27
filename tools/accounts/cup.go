@@ -924,8 +924,6 @@ func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) 
 	s.cup.mu.Lock()
 	defer s.cup.mu.Unlock()
 	switch {
-	case m == "GET" && path == "/cup/v1/health":
-		return map[string]bool{"ok": true}, nil
 	case m == "GET" && path == "/cup/v1/event":
 		return s.overview(), nil
 	case m == "GET" && path == "/cup/v1/teams":

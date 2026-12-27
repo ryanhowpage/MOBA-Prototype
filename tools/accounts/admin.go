@@ -77,16 +77,6 @@ func (s *service) adminPage(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	return page.Execute(w, map[string]any{"Query": q, "Rows": rows, "Waiting": waiting})
 }
-func (s *service) adminSearch(w http.ResponseWriter, r *http.Request) error {
-	if _, e := s.adminIdentity(r); e != nil {
-		return e
-	}
-	rows, e := s.search(r.URL.Query().Get("q"))
-	if e == nil {
-		respond(w, 200, rows)
-	}
-	return e
-}
 
 type actionArgs struct{ ID, Reason, Duration, Name, Override, Badge, Note, Confirm string }
 
