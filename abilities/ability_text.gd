@@ -638,7 +638,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "dome_blind", false):
 				s += " Enemies inside can't see out of it"
 				if a.damage > 0.0 or a.ap_ratio > 0.0 or _field(a, "max_hp_ratio", 0.0) > 0.0:
-					s += ", take %s damage when it goes up" % dmg
+					s += " and take %s damage when it goes up" % dmg
 				s += "."
 			if _field(a, "dome_conceal", false):
 				s += " Allies inside are hidden from enemies outside it and heal %s per second." % dmg

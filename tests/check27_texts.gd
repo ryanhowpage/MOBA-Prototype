@@ -28,5 +28,8 @@ func _ready() -> void:
 	patch.self_shield_share = 0.5
 	_check(AbilityText.effect(patch).contains("another ally, you get 50%"), "D23 Double Patch")
 
+	var white_out: AbilityData = load("res://data/albedo.tres").abilities[3]
+	_check(AbilityText.effect(white_out).contains("can't see out of it and take"), "D24 White Out")
+
 	print("Text regression failures: ", failures)
 	get_tree().quit(1 if failures else 0)
