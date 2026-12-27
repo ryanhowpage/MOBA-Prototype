@@ -83,7 +83,15 @@ func _spire_page() -> void:
 			select._selected = i
 			break
 	select._refresh()
+	select._spells_custom = false
+	select.spell_ids = []
+	select._spell_picker.show_ids(Spells.default_ids("Marksman"))
 	select._spire.lock(0, 0, pick)
+	_check(select.spell_ids == Spells.default_ids(pick.champion_class) and select._spell_picker.ids == select.spell_ids,
+			"Spire shows the locked Voyager's suggested spells")
+	select._on_spells_changed(["jump_drive", "field_medkit"])
+	select._display_spire()
+	_check(select._spell_picker.ids == ["jump_drive", "field_medkit"], "Spire preserves custom spells")
 	select.open_reactor()
 	_check(select._reactor_panel.voyager == pick, "Spire edits the draft pick")
 	var result := []

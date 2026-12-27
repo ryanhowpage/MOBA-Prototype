@@ -993,8 +993,7 @@ func _open_spire() -> void:
 		var picks := _spire.picks()
 		Game.picked_spire_lineup = picks.duplicate(true)
 		var chosen: ChampionData = picks[0][0]
-		if not _spells_custom:
-			spell_ids = Spells.default_ids(chosen.champion_class)
+		_sync_spells(chosen)
 		_sync_reactor(chosen)
 		confirmed.emit(chosen, _team_size))
 	# Keep the hidden toggle on the select screen while the draft replaces
@@ -1003,12 +1002,20 @@ func _open_spire() -> void:
 	_spire.start()
 
 
+func _sync_spells(pick: ChampionData) -> void:
+	if not _spells_custom:
+		spell_ids = Spells.default_ids(pick.champion_class)
+	_spell_picker.set_class(pick.champion_class)
+	_spell_picker.show_ids(spell_ids)
+
+
 func _display_spire() -> void:
 	var state := _spire.state_for_seat(0, 0)
 	var picked: ChampionData = _spire.seats[0][0].pick
 	_reactor_tile.disabled = picked == null
 	if picked != null:
 		_sync_reactor(picked)
+		_sync_spells(picked)
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
 	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
@@ -1066,10 +1073,7 @@ func _refresh() -> void:
 	var pick: ChampionData = _champions[_selected]
 	if not _relics_custom:
 		relic_ids = Relics.default_loadout(pick.champion_class).map(func(r): return r.id)
-	if not _spells_custom:
-		spell_ids = Spells.default_ids(pick.champion_class)
-	_spell_picker.set_class(pick.champion_class)
-	_spell_picker.show_ids(spell_ids)
+	_sync_spells(pick)
 	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online and not FirstMatches.hides("relics")
 	_spell_picker.visible = not FirstMatches.hides("spells")
 	_sync_relic_picks()
