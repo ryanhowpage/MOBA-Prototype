@@ -15,22 +15,22 @@ def bear(pen, m, h, fur="C98A4E", light="F2D2A0", dark="3A2418", bow=None, press
     at = lambda *p: m @ tr(*[q * h for q in p])
     e = lambda r, u=9, v=6: vm.ellipsoid(r[0] * h, r[1] * h, r[2] * h, u, v)
     z = .55 if press else 1.0
-    pen.add(vm.merge(vm.moved(e((.27, .27, .22 * z)), at(0, .27, 0)), vm.moved(e((.25, .22, .21 * z), 11, 7), at(0, .68, .02))), fur)
+    pen.add(vm.merge(vm.moved(e((.27, .27, .22 * z)), at(0, .27, 0)), vm.moved(e((.25, .22, .21 * z), 11, 7), at(0, .68, .02))), fur + "b", ao=False)
     for q in (-1, 1):
-        pen.add(e((.090, .090, .050)), fur, at(.19 * q, .87, 0))
-        isle.plain(pen, e((.055, .055, .030), 7, 4), light, at(.19 * q, .87, .034), ao=False)
+        pen.add(e((.090, .090, .050)), fur + "b", at(.19 * q, .87, 0))
+        isle.plain(pen, e((.055, .055, .030), 7, 4), light, at(.19 * q, .87, .034), bright=True, ao=False)
         arm = at(.27 * q, .60 if press else .40, .10 * z) @ rot(z=(-150 if press else -40) * -q, x=-20)
-        pen.add(vm.merge(vm.moved(e((.075, .15, .075), 8, 5), arm), vm.moved(e((.10, .10, .15 * z), 8, 6), at(.17 * q, .10, .20 * z))), fur)
-        isle.plain(pen, e((.060, .060, .018), 7, 4), light, at(.17 * q, .10, .345 * z), ao=False)
+        pen.add(vm.merge(vm.moved(e((.075, .15, .075), 8, 5), arm), vm.moved(e((.10, .10, .15 * z), 8, 6), at(.17 * q, .10, .20 * z))), fur + "b", ao=False)
+        isle.plain(pen, e((.060, .060, .018), 7, 4), light, at(.17 * q, .10, .345 * z), bright=True, ao=False)
         if press:
-            isle.plain(pen, e((.060, .060, .018), 7, 4), light, at(.335 * q, .74, .115), ao=False)
-        isle.plain(pen, e((.026, .030, .018), 6, 4), dark, at(.095 * q, .72, .195 * z + .016), ao=False)
-    isle.plain(pen, e((.105, .085, .070 * z), 8, 5), light, at(0, .63, .185 * z), ao=False)
-    isle.plain(pen, e((.036, .026, .022), 6, 4), dark, at(0, .665, .245 * z + .006), ao=False)
-    isle.plain(pen, e((.15, .16, .05), 8, 5), light, at(0, .27, .19 * z), ao=False)
+            isle.plain(pen, e((.060, .060, .018), 7, 4), light, at(.335 * q, .74, .115), bright=True, ao=False)
+        isle.plain(pen, e((.026, .030, .018), 6, 4), dark, at(.095 * q, .72, .195 * z + .016), bright=True, ao=False)
+    isle.plain(pen, e((.105, .085, .070 * z), 8, 5), light, at(0, .63, .185 * z), bright=True, ao=False)
+    isle.plain(pen, e((.036, .026, .022), 6, 4), dark, at(0, .665, .245 * z + .006), bright=True, ao=False)
+    isle.plain(pen, e((.15, .16, .05), 8, 5), light, at(0, .27, .19 * z), bright=True, ao=False)
     if bow:
         for q in (-1, 1):
-            isle.plain(pen, e((.085, .055, .035), 6, 4), bow, at(.075 * q, .47, .20 * z) @ rot(z=20 * q), ao=False)
+            isle.plain(pen, e((.085, .055, .035), 6, 4), bow, at(.075 * q, .47, .20 * z) @ rot(z=20 * q), bright=True, ao=False)
 
 
 def bunny(pen, m, h, fur="FFD6E4", light="FFFFFF"):
@@ -38,20 +38,20 @@ def bunny(pen, m, h, fur="FFD6E4", light="FFFFFF"):
     e = lambda r, u=9, v=6: vm.ellipsoid(r[0] * h, r[1] * h, r[2] * h, u, v)
     pen.add(vm.merge(vm.moved(e((.24, .25, .22)), at(0, .22, 0)), vm.moved(e((.23, .20, .20)), at(0, .56, .03)),
                      *[vm.moved(e((.060, .20, .040), 7, 5), at(.10 * q, .85, -.01) @ rot(z=-9 * q)) for q in (-1, 1)],
-                     *[vm.moved(e((.085, .080, .13), 7, 5), at(.15 * q, .07, .18)) for q in (-1, 1)]), fur)
+                     *[vm.moved(e((.085, .080, .13), 7, 5), at(.15 * q, .07, .18)) for q in (-1, 1)]), fur + "b", ao=False)
     for q in (-1, 1):
-        isle.plain(pen, e((.030, .13, .018), 6, 4), light, at(.10 * q, .84, .030) @ rot(z=-9 * q), ao=False)
-        isle.plain(pen, e((.026, .032, .018), 6, 4), "3A2418", at(.085 * q, .59, .215), ao=False)
-    isle.plain(pen, e((.070, .050, .040), 6, 4), light, at(0, .52, .215), ao=False)
+        isle.plain(pen, e((.030, .13, .018), 6, 4), light, at(.10 * q, .84, .030) @ rot(z=-9 * q), bright=True, ao=False)
+        isle.plain(pen, e((.026, .032, .018), 6, 4), "3A2418", at(.085 * q, .59, .215), bright=True, ao=False)
+    isle.plain(pen, e((.070, .050, .040), 6, 4), light, at(0, .52, .215), bright=True, ao=False)
 
 
 def duck(pen, m, h, body="FFD23F", bill="F58A2C"):
     at = lambda *p: m @ tr(*[q * h for q in p])
     e = lambda r, u=9, v=6: vm.ellipsoid(r[0] * h, r[1] * h, r[2] * h, u, v)
-    pen.add(vm.merge(vm.moved(e((.30, .24, .38)), at(0, .22, 0)), vm.moved(e((.21, .21, .21)), at(0, .60, .16)), vm.moved(e((.12, .12, .16), 7, 5), at(0, .34, -.33))), body)
-    isle.plain(pen, e((.13, .045, .12), 7, 4), bill, at(0, .56, .38), ao=False)
+    pen.add(vm.merge(vm.moved(e((.30, .24, .38)), at(0, .22, 0)), vm.moved(e((.21, .21, .21)), at(0, .60, .16)), vm.moved(e((.12, .12, .16), 7, 5), at(0, .34, -.33))), body + "b", ao=False)
+    isle.plain(pen, e((.13, .045, .12), 7, 4), bill, at(0, .56, .38), bright=True, ao=False)
     for q in (-1, 1):
-        isle.plain(pen, e((.026, .034, .018), 6, 4), "3A2418", at(.10 * q, .66, .335), ao=False)
+        isle.plain(pen, e((.026, .034, .018), 6, 4), "3A2418", at(.10 * q, .66, .335), bright=True, ao=False)
 
 
 def ball(pen, m, r, top, clear="E8F4FFc", band="FFF4DE"):
