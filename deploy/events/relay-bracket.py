@@ -2,6 +2,7 @@
 """Event-box bracket service. Run alongside the tournament lobby directory."""
 import errno
 import hmac
+import ipaddress
 import json
 import logging
 import math
@@ -658,6 +659,7 @@ FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "styl
 # These services are installed separately. Keep the same limits on both.
 class LimitedHTTPServer(ThreadingHTTPServer):
     per_address = 20
+    total_limit = 200
     read_limit = 10
 
     def __init__(self, *args, **kwargs):
@@ -677,7 +679,10 @@ class LimitedHTTPServer(ThreadingHTTPServer):
     def verify_request(self, request, address):
         # Reserve before ThreadingHTTPServer starts a worker.
         with self.guard:
-            if sum(ip == address[0] for ip in self.active.values()) >= self.per_address:
+            if len(self.active) >= self.total_limit:
+                return False
+            if (not ipaddress.ip_address(address[0]).is_loopback
+                    and sum(ip == address[0] for ip in self.active.values()) >= self.per_address):
                 return False
             self.active[request] = address[0]
             self.reading[request] = time.monotonic() + self.read_limit
