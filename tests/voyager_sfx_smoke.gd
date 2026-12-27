@@ -153,6 +153,32 @@ func _voyager(d: ChampionData, id: String) -> void:
 		_check(ok and _heard.has(want), "%s %s (%s, %s) plays %s %s" % [d.display_name, k, a.display_name, a.kind, want, "" if ok else "(cast refused)"])
 		_check(await _online_plays("cast", [want]), "online, %s %s plays %s" % [d.display_name, k, want])
 		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.4)
+		if p.kit is HooAhnKit and k == "W":
+			await _test_cannon(p, enemy)
+
+
+## Hoo-Ahn's attack and three abilities in Cannon form, once Unfold is done.
+## Folds it again for the rest.
+func _test_cannon(p: Champion, enemy: Champion) -> void:
+	await _wait(0.6)
+	_heard.clear()
+	p.order_attack(enemy)
+	await _wait(1.0)
+	_check(_heard.has("champions/hoo_ahn_attack_second"), "Cannon form's basic attack plays its own sound")
+	p.stop()
+	for k in ["Q", "E", "R"]:
+		_heard.clear()
+		_events.clear()
+		p.mana = p.max_mana
+		var ok: bool = p.cast(k, enemy.global_position)
+		await _frames(3)
+		var want: String = "champions/hoo_ahn_c" + k.to_lower()
+		_check(ok and _heard.has(want), "Cannon form's %s plays %s" % [k, want])
+		_check(await _online_plays("cast", [want]), "online, Cannon form's %s plays %s" % [k, want])
+		await _wait(0.8)
+	p.kit.recast(p.abilities.R, Vector3.INF)
+	p.kit.set_form(false)
+	await _wait(0.2)
 
 
 ## Sends the last Game.fx `kind` event the way the server does and checks the

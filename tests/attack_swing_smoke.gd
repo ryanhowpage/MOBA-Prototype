@@ -46,6 +46,7 @@ func _run() -> void:
 	for id in melee:
 		styles[await _swing(id, target)] = true
 		_in_skins(id, target)
+	styles.erase("flash")
 	_check(styles.size() == 4, "all four styles are in use: %s" % [styles.keys()])
 	_charged(target)
 	target.queue_free()
@@ -120,10 +121,16 @@ func _swing(id: String, target: Champion) -> String:
 		_check(false, "%s: draws a swing" % id)
 		u.queue_free()
 		return style
-	var mi := root.get_child(0).get_child(0) as MeshInstance3D
 	var ahead := TARGET_AT.normalized()
 	var aim_ok := root.global_basis.z.normalized().dot(ahead) > 0.999
 	var y_ok := root.global_position.y >= 0.5 and root.global_position.y <= 1.7
+	if u.kit is HooAhnKit:
+		# A cannon at arm's length: its kit draws a muzzle flash, not a blade.
+		_check(aim_ok and y_ok and root.get_child(0).get_child_count() > 0, "%s: its own flash aims at the target (height %.2f)" % [id, root.global_position.y])
+		root.free()
+		u.queue_free()
+		return "flash"
+	var mi := root.get_child(0).get_child(0) as MeshInstance3D
 	var first := mi.transform
 	var far := 0.0
 	var until := Time.get_ticks_msec() + 5000
