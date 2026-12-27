@@ -478,12 +478,15 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "waypoint":
 		jump_to_waypoint(caster, a)
 		return true
-	if a.kind == "pet_heel" and caster.pet_up():
+	if a.kind == "pet_heel":
+		if not caster.pet_up():
+			return false
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
 		caster.note_dash()
 		ReactorPage.move_self(caster, Vector3(pet.global_position.x, here.y, pet.global_position.z))
 		caster._last_pos = caster.global_position
+		caster.move_target = null
 		pet.teleport_to(Vector3(here.x, pet.global_position.y, here.z))
 		pet.knocked = false
 		Game.emit_fx("pet_swap", caster, null, {"ability": a, "pet": pet})

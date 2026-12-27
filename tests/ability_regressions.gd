@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -106,3 +106,12 @@ func delayed_movement() -> void:
 	check(not c.dashing and c.position.x == 0.0, "D18 rooted Flock Strike")
 	AbilityRunner.grapple_to(c, t, AbilityData.new())
 	check(not c.dashing, "D18 rooted grapple")
+
+
+func swap() -> void:
+	var c := spawn("goobler")
+	await get_tree().process_frame
+	c.move_target = Vector3.LEFT
+	check(AbilityRunner.recast(c, c.abilities.E, Vector3.ZERO) and c.move_target == null, "D19 clear order")
+	c.pet.alive = false
+	check(not AbilityRunner.recast(c, c.abilities.E, Vector3.ZERO), "D19 keep swap")
