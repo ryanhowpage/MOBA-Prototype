@@ -89,14 +89,19 @@ func dashes(u: Rider) -> void:
 
 func aims(u: Rider) -> void:
 	for id in ["payload", "vela", "torque", "cinder", "oort", "geyser", "gyre", "parsec", "summit",
-			"truss", "mirage", "photon", "quasar", "drogue", "zerus", "lagrange", "lodestar"]:
+			"truss", "mirage", "photon", "quasar", "drogue", "zerus", "lagrange", "lodestar",
+			"accretor", "albedo", "corvid", "goobler", "orrery", "redshift", "solstice", "tachyon", "wane"]:
 		var data: ChampionData = load("res://data/" + id + ".tres")
 		for a: AbilityData in data.abilities:
-			var instant := a.kind in ["overwatch", "unfurl", "clutch", "flashover", "belt_grow"]
+			var instant := a.kind in ["overwatch", "unfurl", "clutch", "flashover", "belt_grow",
+				"fortify", "mirror_plate", "scatter", "pet_frenzy", "pet_heel", "co_orbit", "planet_spin",
+				"grand_orrery", "image_swap", "dual_stance", "replay", "global_sight_cap"]
 			var line := a.kind in ["beam", "channel_beam", "crackline", "laser"]
 			var targeted := a.kind in ["storm", "drop"]
 			var area := a.kind in ["cryovolcano", "long_jump", "delayed_shot",
 				"dust_bank", "veil_ring", "lock_point", "beacon", "keystone", "paint", "dome"]
+			if a.kind == "dome" and a.cast_range == 0.0:
+				continue # Albedo centers White Out on herself.
 			if not (instant or line or area or targeted):
 				continue
 			var pv := AbilityRangePreview.new()
