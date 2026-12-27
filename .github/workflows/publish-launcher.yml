@@ -16,6 +16,10 @@
 #   ref=test/voyagers after it rebuilds that branch. Private like DEV (same
 #   tester code, at channels/vtest-<code>/).
 #
+# After a DEV publish, "Old builds" shows what old DEV and Voyager Test builds
+# take up in the storage. It deletes them only while
+# .github/launcher-publish.cfg says prune_delete=true.
+#
 # Credentials are the repo secrets RELAY_S3_ENDPOINT, RELAY_S3_BUCKET,
 # RELAY_S3_ACCESS_KEY, RELAY_S3_SECRET_KEY and RELAY_BETA_CODE (the same lines
 # as launcher-storage.env). RELAY_FEEDBACK_CFG (optional) is the whole
@@ -309,4 +313,25 @@ jobs:
               echo "::warning::No RELAY_S3_* secrets yet, so the bucket check was skipped."
             fi
             echo "::notice::Dry run of $VERSION passed; nothing was uploaded."
+          fi
+
+      # A problem here only shows a warning: the build is out, and a failed run
+      # would make dev-daily-publish.yml publish it again.
+      - name: Old builds
+        if: steps.plan.outputs.skip != 'true' && steps.plan.outputs.channel == 'beta' && steps.plan.outputs.mode == 'publish'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
+        run: |
+          args=(prune --after-publish beta)
+          if tr -d '\r' < .github/launcher-publish.cfg | grep -qx 'prune_delete=true'; then
+            args+=(--delete)
+          fi
+          if ! python tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" "${args[@]}"; then
+            echo "::warning::Old builds were not cleaned up; the build itself is published. See the log above."
           fi

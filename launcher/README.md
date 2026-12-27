@@ -126,6 +126,24 @@ GitHub Actions does the normal publishing:
 | Voyager Test | `voyager-test.yml` | When `.github/voyager-test.cfg` changes, or by hand |
 | The launcher itself | `publish-launcher-app.yml` | When `const Version` in `launcher/app.go` changes on DEV or `main` |
 
+### Old builds
+
+Files of old builds can be deleted from the storage: every LIVE build is kept,
+and of DEV and Voyager Test the newest 20 and the one served now. A file goes
+only if one of the older builds lists it and nothing that is kept does. Files
+that no build lists are left alone. A deleted build can't be rolled back to.
+
+```
+python tools\launcher_publish.py prune                         # shows what would go; deletes nothing
+python tools\launcher_publish.py prune --delete                # deletes it
+python tools\launcher_publish.py prune --delete --allow-large  # also when it is more than half of what is stored
+```
+
+It stops without deleting anything if a build's record can't be read or if
+anything was uploaded in the last hour, since a publish may be running. Each DEV
+publish runs the first command and logs the result; with `prune_delete=true` in
+`.github/launcher-publish.cfg` it deletes.
+
 ### Publishing by hand (fallback)
 
 Use this when Actions can't publish, and for rollbacks. Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install

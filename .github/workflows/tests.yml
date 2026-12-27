@@ -57,6 +57,9 @@ jobs:
       - name: Run launcher news tests
         run: python -m unittest discover -s tools -p test_launcher_news.py -v
 
+      - name: Run launcher publish tests
+        run: python -m unittest discover -s tools -p test_launcher_publish.py -v
+
       - name: Run server publish tests
         run: python -m unittest discover -s tools -p test_server_publish.py -v
 

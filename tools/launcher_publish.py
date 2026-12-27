@@ -34,6 +34,8 @@ Usage:
   python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe
   python tools/launcher_publish.py rollback --channel beta --version beta-20261130-1910
   python tools/launcher_publish.py status
+  python tools/launcher_publish.py prune              # what old builds take up; deletes nothing
+  python tools/launcher_publish.py prune --delete     # deletes their files
 
 A build's --notes also makes the launcher's news page (tools/launcher_news.py).
 
@@ -47,10 +49,12 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from xml.etree import ElementTree
 
 import launcher_news
 
@@ -118,7 +122,6 @@ def channel_path(cfg, channel):
     if channel not in ("beta", "vtest"):
         return channel
     code = cfg.get("beta_code", "")
-    import re
     if not re.fullmatch(r"[a-z0-9-]{6,40}", code or ""):
         sys.exit("BETA is private: set RELAY_BETA_CODE (6-40 lowercase letters, digits or dashes) in the env file.")
     return channel + "-" + code
@@ -135,13 +138,14 @@ def _sign(key, msg):
     return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
 
 
-def s3_request(cfg, method, key, body=None, body_sha=None, headers=None):
+def s3_request(cfg, method, key, body=None, body_sha=None, headers=None, query=None):
     """One signed request. body is bytes or a path to a file. Returns (status, bytes)."""
     if cfg.get("local"):
         return local_request(cfg, method, key, body)
     parsed = urllib.parse.urlparse(cfg["endpoint"])
     host = parsed.netloc
     path = "/%s/%s" % (cfg["bucket"], urllib.parse.quote(key, safe="/-_.~"))
+    search = urllib.parse.urlencode(sorted((query or {}).items()), safe="-_.~", quote_via=urllib.parse.quote)
     now = datetime.datetime.now(datetime.timezone.utc)
     amz_date = now.strftime("%Y%m%dT%H%M%SZ")
     day = now.strftime("%Y%m%d")
@@ -162,7 +166,7 @@ def s3_request(cfg, method, key, body=None, body_sha=None, headers=None):
         h[k.lower()] = v
     signed = sorted(h)
     canonical = "\n".join([
-        method, path, "",
+        method, path, search,
         "".join("%s:%s\n" % (k, str(h[k]).strip()) for k in signed),
         ";".join(signed), body_sha])
     scope = "%s/%s/s3/aws4_request" % (day, cfg["region"])
@@ -178,7 +182,8 @@ def s3_request(cfg, method, key, body=None, body_sha=None, headers=None):
     if data is not None:
         h["content-length"] = str(length)
     del h["host"]
-    req = urllib.request.Request(cfg["endpoint"] + path, data=data, method=method, headers=h)
+    url = cfg["endpoint"] + path + ("?" + search if search else "")
+    req = urllib.request.Request(url, data=data, method=method, headers=h)
     try:
         with urllib.request.urlopen(req, timeout=600) as r:
             return r.status, r.read()
@@ -205,6 +210,9 @@ def local_request(cfg, method, key, body):
         return 404, b""
     if method == "HEAD":
         return 200, b""
+    if method == "DELETE":
+        os.remove(target)
+        return 204, b""
     with open(target, "rb") as f:
         return 200, f.read()
 
@@ -417,6 +425,10 @@ def cmd_rollback(args, cfg):
     old = get_json(cfg, "channels/%s/history/%s.json" % (cp, args.version))
     if old is None:
         sys.exit("No published %s build called %s." % (args.channel, args.version))
+    gone = [f["path"] for f in old["files"] if not exists(cfg, object_key(f["sha256"]))]
+    if gone:
+        sys.exit("%s can't be served again: the storage no longer has %s (old builds are pruned)." % (
+            args.version, ", ".join(gone)))
     put(cfg, "channels/%s/manifest.json" % cp, json.dumps(old, indent=1).encode("utf-8"),
         "application/json", no_cache=True)
     print("%s now serves %s." % (args.channel, args.version))
@@ -425,7 +437,6 @@ def cmd_rollback(args, cfg):
 def next_build_number(served, patch):
     """The next DEV build number toward patch: 1 more than the build the
     channel serves when that build is "<patch>.<n>", else 1 (a new patch)."""
-    import re
     m = re.fullmatch(re.escape(patch) + r"\.(\d+)", served or "")
     return int(m.group(1)) + 1 if m else 1
 
@@ -449,6 +460,166 @@ def cmd_status(args, cfg):
     latest = get_json(cfg, "launcher/latest.json")
     print("launcher %s" % (latest["version"] if latest else "not published"))
     print("Launcher address: %s" % public_base(cfg))
+
+
+# ---------------------------------------------------------------- old builds
+
+# LIVE keeps every build. These keep the newest KEEP_BUILDS and what they serve now.
+PRUNED_CHANNELS = ("beta", "vtest")
+KEEP_BUILDS = 20
+# Deleting more than this share of the stored build files needs --allow-large.
+MAX_SHARE = 0.5
+# Anything uploaded this recently may belong to a publish that is still running.
+QUIET = datetime.timedelta(hours=1)
+CHANNEL_NAMES = {"main": "LIVE", "beta": "DEV", "vtest": "Voyager Test"}
+
+
+def list_keys(cfg, prefix):
+    """Every key in a folder (prefix ends in "/"): {key: (size, when it was uploaded)}."""
+    found = {}
+    if cfg.get("local"):
+        for folder, _, names in os.walk(os.path.join(cfg["local"], *prefix.strip("/").split("/"))):
+            for name in names:
+                full = os.path.join(folder, name)
+                when = datetime.datetime.fromtimestamp(os.path.getmtime(full), datetime.timezone.utc)
+                found[os.path.relpath(full, cfg["local"]).replace(os.sep, "/")] = (os.path.getsize(full), when)
+        return found
+    query = {"list-type": "2", "prefix": prefix}
+    while True:
+        status, out = s3_request(cfg, "GET", "", query=query)
+        if status != 200:
+            sys.exit("Could not list the storage (HTTP %s)." % status)
+        page = ElementTree.fromstring(out)
+        ns = page.tag[:page.tag.find("}") + 1]
+        for item in page.iter(ns + "Contents"):
+            when = datetime.datetime.strptime(item.findtext(ns + "LastModified")[:19], "%Y-%m-%dT%H:%M:%S")
+            found[item.findtext(ns + "Key")] = (
+                int(item.findtext(ns + "Size")), when.replace(tzinfo=datetime.timezone.utc))
+        if page.findtext(ns + "IsTruncated") != "true":
+            return found
+        query["continuation-token"] = page.findtext(ns + "NextContinuationToken")
+        if not query["continuation-token"]:
+            sys.exit("The storage's file list is cut short.")
+
+
+def read_pointer(cfg, key, name, optional=False):
+    """A file that points at build files, and every hash in it, whatever field
+    it is in. name stands for the key in messages: keys hold the tester code."""
+    status, out = s3_request(cfg, "GET", key)
+    if status == 404 and optional:
+        return "", set()
+    if status != 200:
+        sys.exit("Stopped, nothing deleted: could not read %s (HTTP %s)." % (name, status))
+    text = out.decode("utf-8", "replace")
+    return text, set(re.findall(r"[0-9a-f]{64}", text))
+
+
+def read_build(cfg, key, name):
+    """A build's manifest, checked, with every hash in it."""
+    text, hashes = read_pointer(cfg, key, name)
+    try:
+        m = json.loads(text)
+        datetime.datetime.strptime(m["published"], "%Y-%m-%dT%H:%M:%SZ")
+        if not m["files"] or not all(f["sha256"] in hashes for f in m["files"]):
+            raise ValueError("no usable file list")
+    except (KeyError, TypeError, ValueError) as e:
+        sys.exit("Stopped, nothing deleted: %s is not a readable build record (%s)." % (name, e))
+    return m, hashes
+
+
+def plan_prune(cfg, stored, records):
+    """Works out what can go. stored and records are the lists of objects/ and
+    channels/. Returns the files to delete ({hash: (build, path)}) and a
+    summary line for each channel.
+
+    A file goes only if an old build lists it and nothing else does. Files no
+    build lists stay: they may be old launchers, or a LIVE build whose record
+    a later push of the same patch replaced."""
+    folders = {channel_path(cfg, ch): ch for ch in CHANNELS}
+    builds = {ch: [] for ch in CHANNELS}
+    serving = {}
+    keep = set()
+    for key in sorted(records):
+        folder, _, rest = key[len("channels/"):].partition("/")
+        ch = folders.get(folder)
+        if ch and rest == "manifest.json":
+            serving[ch], hashes = read_build(cfg, key, "what %s serves now" % CHANNEL_NAMES[ch])
+            keep |= hashes
+        elif ch and rest.startswith("history/"):
+            builds[ch].append(read_build(cfg, key, "%s build %s" % (CHANNEL_NAMES[ch], rest[len("history/"):])))
+        else:
+            keep |= read_pointer(cfg, key, "a file in a channel folder this tool doesn't know")[1]
+    for app in ("launcher", "spectator"):
+        keep |= read_pointer(cfg, app + "/latest.json", "the newest %s" % app, optional=True)[1]
+    old, summary = [], []
+    for ch in CHANNELS:
+        if ch not in serving and (builds[ch] or ch == "main"):
+            sys.exit("Stopped, nothing deleted: %s has no current build." % CHANNEL_NAMES[ch])
+        builds[ch].sort(key=lambda b: b[0]["published"], reverse=True)
+        kept = 0
+        for i, (m, hashes) in enumerate(builds[ch]):
+            if ch not in PRUNED_CHANNELS or i < KEEP_BUILDS or m["version"] == serving[ch]["version"]:
+                kept += 1
+                keep |= hashes
+            else:
+                old.append(m)
+                keep |= hashes - {f["sha256"] for f in m["files"]}  # its news pictures
+        summary.append("%s: %d builds, keeping %d" % (CHANNEL_NAMES[ch], len(builds[ch]), kept))
+    going = {}
+    for m in old:
+        for f in m["files"]:
+            if f["sha256"] not in keep and object_key(f["sha256"]) in stored:
+                going.setdefault(f["sha256"], (m["version"], f["path"]))
+    return going, summary
+
+
+def just_published(cfg, channel):
+    """The keys the build a channel serves now put up."""
+    cp = channel_path(cfg, channel)
+    m, hashes = read_build(cfg, "channels/%s/manifest.json" % cp, "what %s serves now" % CHANNEL_NAMES[channel])
+    return {object_key(h) for h in hashes} | {
+        "channels/%s/manifest.json" % cp, "channels/%s/history/%s.json" % (cp, m["version"])}
+
+
+def cmd_prune(args, cfg):
+    """Deletes the files of old DEV and Voyager Test builds. Their records stay
+    (they are tiny); rollback refuses a build whose files are gone. Prints no
+    hashes and no channel addresses: DEV is private and Actions logs are not."""
+    stored, records = list_keys(cfg, "objects/"), list_keys(cfg, "channels/")
+    going, summary = plan_prune(cfg, stored, records)
+    size = {h: stored[object_key(h)][0] for h in going}
+    total = sum(s for s, _ in stored.values())
+    for line in summary:
+        print(line)
+    for h, (version, path) in going.items():
+        print("  %s %s (%.1f MB)" % (version, path, size[h] / 1e6))
+    print("%s %d of %d stored build files, %.2f of %.2f GB." % (
+        "To delete:" if args.delete else "Would delete", len(going), len(stored),
+        sum(size.values()) / 1e9, total / 1e9))
+
+    stops = []
+    since = datetime.datetime.now(datetime.timezone.utc) - QUIET
+    recent = {k for k, (_, when) in {**stored, **records}.items() if when > since}
+    if args.after_publish:
+        recent -= just_published(cfg, args.after_publish)
+    if recent:
+        stops.append("%d files are less than an hour old, so a publish may be running. Try again later." % len(recent))
+    if not args.allow_large and (len(going) > MAX_SHARE * len(stored) or sum(size.values()) > MAX_SHARE * total):
+        stops.append("That is more than %d%% of what is stored. If it is right, add --allow-large." % (MAX_SHARE * 100))
+    if not args.delete:
+        for stop in stops:
+            print("With --delete this would stop: " + stop)
+        print("Dry run: nothing was deleted.")
+        return
+    if stops:
+        sys.exit("Stopped, nothing deleted: " + " ".join(stops))
+    if (list_keys(cfg, "objects/"), list_keys(cfg, "channels/")) != (stored, records):
+        sys.exit("Stopped, nothing deleted: something was published just now. Try again later.")
+    for done, h in enumerate(going):
+        status, _ = s3_request(cfg, "DELETE", object_key(h))
+        if status not in (200, 204, 404):
+            sys.exit("Deleting stopped after %d files (HTTP %s). Run it again to go on." % (done, status))
+    print("Deleted %d files." % len(going))
 
 
 def main(argv=None):
@@ -478,6 +649,11 @@ def main(argv=None):
     n = sub.add_parser("next-build", help="print the next build number toward a patch (DEV builds are <patch>.<n>)")
     n.add_argument("--channel", required=True, choices=CHANNELS)
     n.add_argument("--patch", required=True, help='the patch number, like "0.16"')
+    d = sub.add_parser("prune", help="show what old DEV and Voyager Test builds take up, or delete their files")
+    d.add_argument("--delete", action="store_true", help="really delete (without it nothing is)")
+    d.add_argument("--allow-large", action="store_true", help="allow deleting more than half of what is stored")
+    d.add_argument("--after-publish", choices=CHANNELS,
+                   help="this channel's newest build has just gone up, so its new files don't mean a publish is running")
     args = p.parse_args(argv)
     if getattr(args, "dry_run", False) and args.cmd == "build":
         cfg = None
@@ -488,7 +664,7 @@ def main(argv=None):
         return cmd_build(args, cfg)
     cfg = load_config(args.env_file)
     {"build": cmd_build, "launcher": cmd_launcher, "rollback": cmd_rollback, "status": cmd_status,
-     "next-build": cmd_next_build}[args.cmd](args, cfg)
+     "next-build": cmd_next_build, "prune": cmd_prune}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":
