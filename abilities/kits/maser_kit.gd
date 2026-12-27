@@ -353,7 +353,9 @@ func _draw_beams() -> void:
 	for l in locks:
 		if is_instance_valid(l.to) and not _drawn.has(l.to):
 			var to = l.to
-			var beam = FxKit.of("maser:R").hold(c, to, ult().duration - l.t, func() -> bool: return _tied_to(to), l.power)
+			# Drawn in the skin they wear.
+			var beam = FxKit.script_for(FxCatalog.recipe("maser:R", "", c)).hold(c, to, ult().duration - l.t, func() -> bool: return _tied_to(to), l.power)
+			SkinKit.painting = null
 			if beam != null:
 				_drawn[to] = beam
 
