@@ -1,7 +1,6 @@
-class_name SurfaceArt
 extends RefCounted
-## Extra surface patterns for Voyager paint (ArtDirection.SURFACE), next to
-## the default plates. Each is a small tileable grayscale image that the paint
+## The surface patterns for Voyager paint (ArtDirection.SURFACE), drawn to
+## art/surfaces by bake.gd. Each is a small tileable grayscale image that the paint
 ## color multiplies, projected from three axes (no UVs needed), with an
 ## average close to ArtDirection.DETAIL_MEAN so paint keeps its value.
 ## Presentation only.
@@ -38,7 +37,7 @@ static func carbon() -> Image:
 			# Each tow is rounded across its width.
 			var across := sin(PI * (w if over else u))
 			var v := 0.8 + 0.14 * across + (0.04 if over else 0.0)
-			v += (ArtDirection.wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N) - 0.5) * 0.06
+			v += (wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N) - 0.5) * 0.06
 			_put(img, x, y, v)
 	return img
 
@@ -63,7 +62,7 @@ static func quilt() -> Image:
 				v = 0.5
 			elif seam < 3.0 and int((x + y * 3) / 3) % 3 == 0:
 				v = 0.62  # Stitch dots along the seam.
-			v += (ArtDirection.wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) - 0.5) * 0.05
+			v += (wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) - 0.5) * 0.05
 			_put(img, x, y, v)
 	return img
 
@@ -82,10 +81,10 @@ static func linen() -> Image:
 			var over := ((x / T + y / T) % 2) == 0
 			var thread := warp if over else weft
 			var v := 0.8 + 0.12 * thread
-			var s := ArtDirection.wrap_noise(slub, 32, x * 32.0 / N, (y / T) * 2.0 * T / N * 4.0)
+			var s := wrap_noise(slub, 32, x * 32.0 / N, (y / T) * 2.0 * T / N * 4.0)
 			if s > 0.78 and not over:
 				v += 0.06
-			v += (ArtDirection.wrap_noise(lat, 16, x * 2.0 / N, y * 2.0 / N) - 0.5) * 0.12
+			v += (wrap_noise(lat, 16, x * 2.0 / N, y * 2.0 / N) - 0.5) * 0.12
 			_put(img, x, y, v)
 	return img
 
@@ -102,8 +101,8 @@ static func canvas() -> Image:
 			var over := ((x / T + y / T) % 2) == 0
 			var thread := sin(PI * float((x if over else y) % T) / T)
 			var v := 0.82 + 0.08 * thread
-			var g := ArtDirection.wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
-				+ ArtDirection.wrap_noise(lat, 16, x * 4.0 / N + 7.0, y * 4.0 / N + 2.0) * 0.4
+			var g := wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
+				+ wrap_noise(lat, 16, x * 4.0 / N + 7.0, y * 4.0 / N + 2.0) * 0.4
 			v += (g - 0.5) * 0.18
 			if g > 0.72:
 				v -= 0.08  # Grime.
@@ -155,7 +154,7 @@ static func frost() -> Image:
 					elif d < d2:
 						d2 = d
 			var crack := d2 - d1
-			var g := ArtDirection.wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N)
+			var g := wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N)
 			var v := 0.86 + (g - 0.5) * 0.12
 			if crack < 1.6:
 				v = 0.48
@@ -177,7 +176,7 @@ static func brushed() -> Image:
 		streak.append(rng.randf_range(-0.05, 0.05))
 	for y in N:
 		for x in N:
-			var v := 0.86 + streak[y] + (ArtDirection.wrap_noise(lat, 16, x * 2.0 / N, y * 16.0 / N) - 0.5) * 0.08
+			var v := 0.86 + streak[y] + (wrap_noise(lat, 16, x * 2.0 / N, y * 16.0 / N) - 0.5) * 0.08
 			if (x % 128) < 2:
 				v = 0.58  # Panel seam.
 			_put(img, x, y, v)
@@ -220,7 +219,7 @@ static func hex() -> Image:
 					elif d < second:
 						second = d
 			var edge := second - best
-			var v := 0.88 + (ArtDirection.wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) - 0.5) * 0.06
+			var v := 0.88 + (wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) - 0.5) * 0.06
 			if edge < 2.0:
 				v = 0.52
 			elif edge < 6.0:
@@ -246,6 +245,56 @@ static func scale() -> Image:
 			var v := 0.98 - r * 0.22
 			if r > 0.66:
 				v = 0.66
-			v += (ArtDirection.wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N) - 0.5) * 0.06
+			v += (wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N) - 0.5) * 0.06
 			_put(img, x, y, v)
 	return img
+
+
+## The default surface: wide plates with their own shade, thin dark seams,
+## soft grime and light chips along seams.
+static func plates() -> Image:
+	const P := 128  # One plate's height.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var tone := PackedFloat32Array()
+	for k in 2:
+		tone.append(rng.randf_range(-0.05, 0.05))
+	var lat := PackedFloat32Array()
+	for k in 16 * 16:
+		lat.append(rng.randf())
+	var img := Image.create(N, N, true, Image.FORMAT_L8)
+	for y in N:
+		var row := y / P
+		for x in N:
+			# Distance (px) to the nearest seam of this plate.
+			var sx := mini(x, N - x)
+			var sy := mini(y % P, P - y % P)
+			var seam := mini(sx, sy)
+			var g := wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
+				+ wrap_noise(lat, 16, x * 4.0 / N + 3.0, y * 4.0 / N + 5.0) * 0.4
+			var v := ArtDirection.DETAIL_MEAN + tone[row] + (g - 0.5) * 0.1
+			if seam < 2:
+				v *= 0.5
+			elif seam < 3:
+				v *= 0.75
+			elif seam < 9 and g > 0.68:
+				v = 1.0
+			img.set_pixel(x, y, Color(v, v, v))
+	return img
+
+
+## Value noise on an n x n lattice that wraps, so the texture tiles.
+static func wrap_noise(lat: PackedFloat32Array, n: int, x: float, y: float) -> float:
+	var ix := int(floor(x))
+	var iy := int(floor(y))
+	var fx := x - ix
+	var fy := y - iy
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fy = fy * fy * (3.0 - 2.0 * fy)
+	var x0 := posmod(ix, n)
+	var x1 := posmod(ix + 1, n)
+	var y0 := posmod(iy, n)
+	var y1 := posmod(iy + 1, n)
+	var a := lerpf(lat[y0 * n + x0], lat[y0 * n + x1], fx)
+	var b := lerpf(lat[y1 * n + x0], lat[y1 * n + x1], fx)
+	return lerpf(a, b, fy)

@@ -211,120 +211,18 @@ static func add_detail(m: StandardMaterial3D, kind := "plates") -> void:
 	m.albedo_color = Color(minf(c.r / DETAIL_MEAN, 1.0), minf(c.g / DETAIL_MEAN, 1.0), minf(c.b / DETAIL_MEAN, 1.0), c.a)
 
 
-## The shared, tileable detail texture (built once): wide plates with
-## their own shade, thin dark seams, soft grime and light chips along seams.
+## The shared, tileable detail texture (loaded once). The default is wide plates
+## with their own shade, thin dark seams, soft grime and light chips along seams.
 static func detail_texture(kind := "plates") -> ImageTexture:
 	if not SURFACE_TILE.has(kind):
 		kind = "plates"
 	if _detail_tex.has(kind):
 		return _detail_tex[kind]
-	# Pre-drawn copies (tools/surface_art_bake) load instantly; drawing one
-	# here takes a moment, so a missing file only costs a first-use hitch.
-	var path := "res://art/surfaces/%s.png" % kind
-	if kind != "plates" and ResourceLoader.exists(path):
-		var tex: Texture2D = load(path)
-		var im: Image = tex.get_image() if tex != null else null
-		if im != null:
-			if im.is_compressed():
-				im.decompress()
-			if not im.has_mipmaps():
-				im.generate_mipmaps()
-			_detail_tex[kind] = ImageTexture.create_from_image(im)
-			return _detail_tex[kind]
-	var img: Image
-	match kind:
-		"carbon":
-			img = SurfaceArt.carbon()
-		"quilt":
-			img = SurfaceArt.quilt()
-		"linen":
-			img = SurfaceArt.linen()
-		"canvas":
-			img = SurfaceArt.canvas()
-		"frost":
-			img = SurfaceArt.frost()
-		"brushed":
-			img = SurfaceArt.brushed()
-		"hex":
-			img = SurfaceArt.hex()
-		"scale":
-			img = SurfaceArt.scale()
-		_:
-			img = _plates_image()
+	# Drawn ahead by tools/surface_art_bake.
+	var img: Image = load("res://art/surfaces/%s.png" % kind).get_image()
 	img.generate_mipmaps()
 	_detail_tex[kind] = ImageTexture.create_from_image(img)
 	return _detail_tex[kind]
-
-
-static var _plates_task := -1
-static var _plates_ahead: Image
-
-
-## Starts drawing the default surface on a worker thread (MatchPrefetch), so
-## the first model that wears it doesn't stop to draw it.
-static func prepare_plates() -> void:
-	if _plates_task < 0 and _plates_ahead == null and not _detail_tex.has("plates"):
-		_plates_task = WorkerThreadPool.add_task(func() -> void: _plates_ahead = _plates(), false, "Hull plates")
-
-
-static func _plates_image() -> Image:
-	if _plates_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_plates_task)
-		_plates_task = -1
-	var img := _plates_ahead if _plates_ahead != null else _plates()
-	_plates_ahead = null
-	return img
-
-
-## The default surface: wide plates with their own shade, thin dark seams,
-## soft grime and light chips along seams.
-static func _plates() -> Image:
-	const N := 256
-	const P := 128  # One plate's height.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var tone := PackedFloat32Array()
-	for k in 2:
-		tone.append(rng.randf_range(-0.05, 0.05))
-	var lat := PackedFloat32Array()
-	for k in 16 * 16:
-		lat.append(rng.randf())
-	var img := Image.create(N, N, true, Image.FORMAT_L8)
-	for y in N:
-		var row := y / P
-		for x in N:
-			# Distance (px) to the nearest seam of this plate.
-			var sx := mini(x, N - x)
-			var sy := mini(y % P, P - y % P)
-			var seam := mini(sx, sy)
-			var g := wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
-				+ wrap_noise(lat, 16, x * 4.0 / N + 3.0, y * 4.0 / N + 5.0) * 0.4
-			var v := DETAIL_MEAN + tone[row] + (g - 0.5) * 0.1
-			if seam < 2:
-				v *= 0.5
-			elif seam < 3:
-				v *= 0.75
-			elif seam < 9 and g > 0.68:
-				v = 1.0
-			img.set_pixel(x, y, Color(v, v, v))
-	return img
-
-
-## Value noise on an n x n lattice that wraps, so the texture tiles.
-static func wrap_noise(lat: PackedFloat32Array, n: int, x: float, y: float) -> float:
-	var ix := int(floor(x))
-	var iy := int(floor(y))
-	var fx := x - ix
-	var fy := y - iy
-	fx = fx * fx * (3.0 - 2.0 * fx)
-	fy = fy * fy * (3.0 - 2.0 * fy)
-	var x0 := posmod(ix, n)
-	var x1 := posmod(ix + 1, n)
-	var y0 := posmod(iy, n)
-	var y1 := posmod(iy + 1, n)
-	var a := lerpf(lat[y0 * n + x0], lat[y0 * n + x1], fx)
-	var b := lerpf(lat[y1 * n + x0], lat[y1 * n + x1], fx)
-	return lerpf(a, b, fy)
 
 
 ## Satin metal trim material.
