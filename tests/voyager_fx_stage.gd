@@ -15,7 +15,6 @@ extends Node3D
 ## size= is the size of one picture, 560x380 unless given.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
-## names= also takes a higher tier skin's id; level= sets the level, for its forms.
 ## A key can carry a stance (Solstice): Q/night, W/night, Q/dual, P/night.
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
@@ -31,7 +30,6 @@ var _gap := 4.4
 var _cols := 6
 var _last := 0.0
 var _again := 0.0
-var _level := 0
 var _enemy_view := false
 var _frames_too := false
 var _main: Node
@@ -51,8 +49,6 @@ func _ready() -> void:
 			_last = a.substr(5).to_float()
 		elif a.begins_with("again="):
 			_again = a.substr(6).to_float()
-		elif a.begins_with("level="):
-			_level = a.substr(6).to_int()
 		elif a.begins_with("ally="):
 			_ally = a.substr(5)
 		elif a.begins_with("gap="):
@@ -106,9 +102,6 @@ func _build_deck() -> void:
 
 func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	var c := Champion.new()
-	if VoyagerSkins.catalog().has(id):
-		c.set_meta("skin", id)
-		id = VoyagerSkins.catalog()[id].voyager
 	c.apply_data(load("res://data/%s.tres" % id), team)
 	add_child(c)
 	c.global_position = at
@@ -159,12 +152,10 @@ func _own_passive(p: Champion, enemy: Champion) -> void:
 
 func _film(id: String) -> void:
 	var rows: Array = []
-	var look := id
-	id = VoyagerSkins.catalog().get(id, {}).get("voyager", id)
 	for row_key in _keys:
 		var key := row_key.left(1) if id == "drone_druid" else row_key.get_slice("/", 0)
 		var stance := row_key.get_slice("/", 1) if "/" in row_key else ""
-		var p := _voyager(look, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
+		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
 		var extras := []
 		if id == "drone_druid":
 			extras = _brood_minions()
@@ -178,7 +169,6 @@ func _film(id: String) -> void:
 		for k in p.ability_order:
 			while p.order_level_ability(k):
 				pass
-		p.level = _level if _level > 0 else p.level
 		enemy.max_hp = 9000.0
 		enemy.hp = enemy.max_hp
 		ally.hp = ally.max_hp * 0.5
@@ -281,7 +271,7 @@ func _film(id: String) -> void:
 					p.cast(key, enemy.global_position)
 				if _frames_too:
 					await RenderingServer.frame_post_draw
-					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, look, row_key, at], 0.92)
+					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, id, row_key, at], 0.92)
 			await RenderingServer.frame_post_draw
 			row.append(get_viewport().get_texture().get_image())
 		rows.append(row)
@@ -300,5 +290,5 @@ func _film(id: String) -> void:
 			var shot: Image = rows[y][x]
 			shot.convert(Image.FORMAT_RGB8)
 			sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, _view), Vector2i(x, y) * _view)
-	sheet.save_png("%s/%s.png" % [_out, look])
+	sheet.save_png("%s/%s.png" % [_out, id])
 	print("wrote %s/%s.png" % [_out, id])
