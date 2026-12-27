@@ -60,8 +60,9 @@ static func stage() -> int:
 		return 0
 	var cfg := _load()
 	if not cfg.has_section_key("profile", "first_match"):
-		_save({"first_match": 1 if _is_new(cfg) else DONE})
-		return stage()
+		var initial := 1 if _is_new(cfg) else DONE
+		_save({"first_match": initial})
+		return 1 if initial == 1 else 0
 	var n = cfg.get_value("profile", "first_match")
 	if not n is int or n < 1 or n > LAST:
 		return 0
