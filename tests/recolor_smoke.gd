@@ -1,6 +1,7 @@
 extends Node3D
 ## Headless checks of the colors sent to the effect materials.
 var radius := 0.55
+var alive := true
 var failures := 0
 
 
@@ -8,6 +9,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	_summit()
 	_crates()
+	_delayed()
 	print("Recolor failures: ", failures)
 	get_tree().quit(int(failures > 0))
 
@@ -62,3 +64,50 @@ func _crates() -> void:
 			rec.cue = ["healed", "shielded", "speed"][i]
 			kit.help(burst, rec, 1.0, null, null)
 			_check(burst.get_child(0).mat.get_shader_parameter("mid").is_equal_approx(expected), id + " " + rec.cue)
+
+
+func _delayed() -> void:
+	for id in ["drogue", "drydock", "hawser", "photon", "quasar_spiral_arm", "quasar_galaxy_eater"]:
+		var kit := SkinKit.effects(id) if id.begins_with("quasar_") else FxKit.of(id)
+		_check(kit != null, "Load " + id)
+	var skin := SkinKit.of("quasar_black_pearl")
+	var beam := BeamEffect.new()
+	beam.points = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 3])
+	var root := _root()
+	SkinKit.effects("quasar_black_pearl").dress(beam, root, {"accent": Color.WHITE})
+	var jet = root.get_child(0)
+	beam._fired = true
+	jet._process(0.1)
+	var expected := skin.tone(Color("5A1FC0"))
+	_check(jet._strands[0].mat.get_shader_parameter("deep").is_equal_approx(expected) and SkinKit.painting == null, "Black Pearl delayed jet")
+	root.free()
+	beam.free()
+
+	var lead := AbilityFx.Follow.new()
+	lead.target = self
+	add_child(lead)
+	var checkmate := SkinKit.of("equinox_checkmate")
+	SkinKit.painting = checkmate
+	var ribbon := preload("res://visuals/fx_kits/equinox.gd").Ribbon.new()
+	ribbon.colors = ["2A1A70", "7A5CFF", "E9E2FF"]
+	ribbon.lead = lead
+	add_child(ribbon)
+	SkinKit.painting = skin
+	for i in 3:
+		lead.position.x = float(i)
+		ribbon._process(0.01)
+	var deep: Color = ribbon._line.mat.get_shader_parameter("deep")
+	_check(deep.is_equal_approx(checkmate.tone(Color("2A1A70"))) and SkinKit.painting == skin, "Checkmate ribbon restores the calling palette")
+	SkinKit.painting = null
+
+	var world := _root()
+	Game.world = world
+	for row in [["ferrite_suit_of_magnets", "polarity", "PolarityShield", "high", "FFC654"],
+			["accretor_marble_run", "bedrock", "Dense", "low", "8D7F6E"]]:
+		SkinKit.effects(row[0]).acted({}, self, self, {"ground": row[1]})
+		var coat := get_node(row[2]) as OrbitFx.Worn
+		coat._process(4.0)
+		var pieces = world.get_child(-1).get_child(0)
+		var color := SkinKit.of(row[0]).tone(Color(row[4]))
+		_check(pieces.mat.get_shader_parameter(row[3]).is_equal_approx(color), "Coat breaking " + row[0])
+	Game.world = null

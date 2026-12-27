@@ -63,6 +63,7 @@ class Worn extends Node3D:
 	var _had_shield := false
 	## Called with where it stood (a root at its feet) when it breaks off in sight.
 	var on_break := Callable()
+	var _skin := SkinKit.painting
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
@@ -77,7 +78,7 @@ class Worn extends Node3D:
 		if up and on_break.is_valid() and AbilityFx.viewer_sees(champ):
 			var root := AbilityFx.spawn_root(Vector3(champ.global_position.x, 0, champ.global_position.z), 1.2)
 			if root != null:
-				on_break.call(root)
+				SkinKit.draw_with(_skin, on_break, [root])
 		queue_free()
 
 

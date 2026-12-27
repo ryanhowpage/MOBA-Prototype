@@ -197,7 +197,7 @@ func dress(thing, _root: Node3D, _rec: Dictionary) -> bool:
 
 ## Follows one Construct: arcs run along it while it goes up, it lands in a
 ## roll of dust, and a dock keeps repairing until it comes down.
-class Crew extends Node3D:
+class Crew extends SkinKit.Trail:
 	var kit
 	var job
 	var _spots: Array[Vector3] = []
@@ -223,7 +223,7 @@ class Crew extends Node3D:
 			_up = true
 			_repair()
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		var wait: float = maxf(job.delay, 0.05)
 		while _done < _spots.size() and job._time >= wait * _done / _spots.size():
 			_strike(_spots[_done])
