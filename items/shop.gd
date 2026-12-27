@@ -389,7 +389,7 @@ static func enemy_heal_threat(champ) -> int:
 	if champ == null or not is_instance_valid(champ):
 		return 0
 	var n := 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team != champ.team and u.get("data") is ChampionData:
 			if float(u.get("lifesteal") if u.get("lifesteal") != null else 0.0) >= 0.1 or kit_heals(u.data):
 				n += 1
@@ -399,6 +399,15 @@ static func enemy_heal_threat(champ) -> int:
 ## True if a Voyager's abilities heal anyone (ally heals, medkits, drains,
 ## heal-on-cast or a lifesteal buff).
 static func kit_heals(d: ChampionData) -> bool:
+	if not _kit_heals.has(d):
+		_kit_heals[d] = _work_out_kit_heals(d)
+	return _kit_heals[d]
+
+
+static var _kit_heals := {} # ChampionData -> bool, kept: the kit never changes.
+
+
+static func _work_out_kit_heals(d: ChampionData) -> bool:
 	for a in d.abilities:
 		if a == null:
 			continue
@@ -418,7 +427,7 @@ static func enemy_energy_share(champ) -> float:
 		return -1.0
 	var total := 0.0
 	var n := 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team != champ.team and u.get("data") is ChampionData:
 			total += u.data.energy_damage_share()
 			n += 1
