@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/retrograde.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/gemini.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "three_was_enough"
+display_name = "Three Was Enough"
+description = "Three seconds taken back, and both of Gemini's pilots lived. When Gemini drops below 30% health within 14 m of Retrograde, Take It Back is ready at once. Cast within 4 s, it also takes Gemini back to where they stood 3 s ago and shields them. Cooldown 60 s."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "The Scions of Time"
+params = {"health_threshold_pct": 30.0, "range_m": 14.0, "window_s": 4.0, "shield": 100.0, "shield_per_level": 10.0, "cooldown_s": 60.0}

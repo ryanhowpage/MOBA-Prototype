@@ -275,8 +275,8 @@ func _process(delta: float) -> void:
 		var want: bool = _sample.has(id)
 		if want == _on.get(id, false):
 			continue
-		if want and not _fx.has(id):
-			_fx[id] = _build(id)
+		if want and (not _fx.has(id) or id == "flaring"):
+			_rebuild(id)
 		if _fx.has(id):
 			_show(_fx[id], want)
 		# Decoys sound like the Voyager they copy, or silence would tell them apart.
@@ -285,6 +285,21 @@ func _process(delta: float) -> void:
 	var previous := _on
 	_on = _sample
 	_sample = previous
+
+
+## Heat Flare isn't the same size every time (bond The Tenth Sun), so its ring
+## is measured again for each cast, and once more if the news comes late.
+static func refit_flare(u) -> void:
+	for n in u.get_children():
+		if n is StatusFx and n._on.has("flaring"):
+			n._rebuild("flaring")
+			n._show(n._fx["flaring"], true)
+
+
+func _rebuild(id: String) -> void:
+	if _fx.has(id):
+		_fx[id].queue_free()
+	_fx[id] = _build(id)
 
 
 ## Hangs the signs of the statuses in _sample and of `marks` (MarkFx.signs).
@@ -1208,7 +1223,7 @@ func _build(id: String) -> Node3D:
 			elif unit.get("data") != null and unit.data.abilities.size() > 1:
 				for ab in unit.data.abilities:
 					if ab != null and ab.kind == "flare_aura":
-						reach = ab.radius
+						reach = ab.radius * LoreBondsT.flare_size(unit)
 			n.add_child(ReachRing.make(c, reach))
 			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
 				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})

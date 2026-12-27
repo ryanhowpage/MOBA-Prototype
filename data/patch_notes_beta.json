@@ -1,7 +1,23 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-27","title":"68 new skins: every Voyager on Voyager Test now has one in all four tiers","notes":[
+		{"date":"2026-12-27","title":"18 new bonds for the 17 Voyagers on Voyager Test; 68 new skins: each of them now has one in all four tiers","notes":[
+			"New bond: Thawed Out (Bivouac and Tardigrade). When Dry Spell curls Tardigrade into a ball within 14 m of Bivouac, Patch is ready at once. Cast on the ball, it makes Tardigrade uncurl with 40% of his max health instead of 25%.",
+			"New bond: Both Doors (Compactor and Airlock). After Compactor hits an enemy Voyager with Snap Shut or Full Load, Airlock's next Pressure Cut on it within 5 s deals 20% more damage and counts it as cut off.",
+			"New bond: Scrap For Supper (Sapper and Compactor). When Shaped Charge hits an enemy Voyager within 10 m of Compactor, a Scrap Cube drops where it stands, for Compactor to eat.",
+			"New bond: Thirty-Nine Rings (Knell and Matriarch). When Knell casts Call Back within 12 m of Matriarch, Trumpet is ready at once.",
+			"New bond: The Other Half (Monolith and Infall). Enemy Voyagers hit by Grav Well take 40% more damage from Infall's Hot Disc for 3 s.",
+			"New bond: Constance Calling (Infall and Wiretap). When Infall casts Point Of No Return within 14 m of Wiretap while its tape is empty, Wiretap records it.",
+			"New bond: Painted Target (Payload and Broadside). After Payload hits an enemy Voyager with Paint, Broadside's next Both Sides on it within 4 s deals 25% more damage and puts 2 shells back in her rack.",
+			"New bond: Look, Don't Listen (Photon and Maser). When Long Pulse passes one of Photon's mirrors, it counts as fully charged.",
+			"New bond: Home On Fumes (Flyby and Maser). After Flyby hits an enemy Voyager with Close Pass or Escape Velocity, Maser's next attack on it within 4 s starts In Phase 3 steps up.",
+			"New bond: Nine Seconds (Epoch and Retrograde). When Epoch casts Midnight within 15 m of Retrograde, Take It Back is ready at once.",
+			"New bond: Three Was Enough (Retrograde and Gemini). When Gemini drops below 30% health within 14 m of Retrograde, Take It Back is ready at once. Cast within 4 s, it also takes Gemini back to where they stood 3 s ago and shields them.",
+			"New bond: Vault Two-Eleven (Rime and Torpor). When Wingbeat hits an enemy Voyager standing in Cryo Field, it leaves 2 dusts instead of 1.",
+			"New bond: The Tenth Sun (Perihelion and Stoker). Heat Flare cast on Stoker's Scatter Coals reaches 20% farther, and those coals burn 2 s longer.",
+			"New bond: The Empty Wing (Beepis and Wingman). While Wingman is on Beepis's wing, the second round of Courier's Rhythm on an enemy Voyager brings Cover Fire down on it too.",
+			"New rivals: The Broken Chain (Matriarch and Null), Orders Refused (Broadside and Parsec), The Hibern Light (Torpor and Stoker) and Stolen Reels (Wiretap and Ion). Taking down your rival pays 40 gold and a 30 s buff.",
+			"New: Tardigrade counts toward Wayfinder Crew, the Star Command squad bond.",
 			"New: 68 skins for the 17 Voyagers on Voyager Test, four each: one Dock, one Orbit, one Deep Space and one Flagship. All of them can be worn here; they are not for sale.",
 			"New: 17 Dock skins with new gear, like Launchpad's Birthday Cake, Stoker's Sand Castle and Infall's Soft Serve.",
 			"New: 17 Orbit skins with a whole new outfit and their own effect colors, recall and death, like Broadside's Tennis Pro, Compactor's Claw Machine and Knell's Shepherd.",

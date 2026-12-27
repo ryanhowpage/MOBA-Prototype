@@ -274,7 +274,7 @@ EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_
 TIMEOUTS: dict[str, float] = {
 	"jungle_bot_smoke": 420,
 	"lore_bonds_online": 420,  # hosts a server and two clients in one process
-	"lore_bonds_sweep": 420,  # all 55 bonds
+	"lore_bonds_sweep": 420,  # every bond
 	"sculpted_body_smoke": 900,  # every pose of all 78 sculpted Voyager meshes
 	"skin_recall_smoke": 900,  # the recall and death of every skin that acts them out, in every form
 	"terrain_smoke": 900,

@@ -249,6 +249,17 @@ func ally_hit(ally: Champion, by: Champion, _amount: float) -> void:
 		_shoot(ally, by)
 
 
+## Cover Fire at `t` without waiting for them to hurt anyone, from `ally`'s wing
+## (bond The Empty Wing). It counts against the same limits.
+func cover_from_wing(ally: Champion, t: Champion) -> bool:
+	if not on_wing() or c.carry.host != ally or _flown < _flight or not t.targetable or not Game.can_see(c.team, t) \
+			or Game.match_time < maxf(_cover_at, _next_cover(t)) or not _can_shoot() or not _in_shot(c, t):
+		return false
+	_cover_at = Game.match_time + pnum("every")
+	_shoot(c, t)
+	return true
+
+
 func _can_shoot() -> bool:
 	return not (c.is_stunned() or c.in_stasis() or c.knocked or c.is_frightened() or c.pad_locked())
 

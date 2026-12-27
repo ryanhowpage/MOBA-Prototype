@@ -149,10 +149,15 @@ func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
 	if owner_of(id) in QUICK and not recordings.is_empty():
 		return
 	if CAN_RECORD.has(id):
-		record(id)
-		moment("passive", "passive", who, Vector3.INF, {"n": CAN_RECORD.find(id), "dur": pnum("sign")})
+		record_from(who, id)
 	else:
 		moment("blocked", "passive", who, Vector3.INF, {"dur": pnum("sign")})
+
+
+## Puts `who`'s ultimate `id` on tape, with the sign over them.
+func record_from(who: Champion, id: String) -> void:
+	record(id)
+	moment("passive", "passive", who, Vector3.INF, {"n": CAN_RECORD.find(id), "dur": pnum("sign")})
 
 
 ## A basic ability leaves one Sound Bite, at most every "bite_gap" seconds.

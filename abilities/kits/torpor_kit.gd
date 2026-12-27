@@ -32,6 +32,11 @@ func attack_landed(t, amount: float) -> void:
 
 func ability_hit(t) -> void:
 	add_dust(t)
+	# A second dust only where it can still count: not on someone who just took
+	# the last one, or whose last one has to wait.
+	var full := int(pnum("hits"))
+	if dust.has(t) and (int(dust[t].n) < full - 1 or t.sleep_immune_until <= Game.match_time + pnum("slow_time")) and LoreBondsT.second_dust(c, t):
+		add_dust(t)
 
 
 func add_dust(t) -> void:

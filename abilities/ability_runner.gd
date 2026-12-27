@@ -65,7 +65,11 @@ static func hit(caster, target, base: float, a: AbilityData) -> bool:
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
 	if a != null and target.alive and not target.in_stasis() and not target.can_parry_hit(src) and target.is_proc_target(true):
-		var follow := LoreBondsD.follow_params(src, target, "tied_off", "Sail Shot") if a.display_name == "Sail Shot" else LoreBondsA.follow_hit(src, target, a)
+		var follow: Dictionary
+		match a.display_name:
+			"Sail Shot": follow = LoreBondsD.follow_params(src, target, "tied_off", "Sail Shot")
+			"Both Sides": follow = LoreBondsT.both_sides(src, target)
+			_: follow = LoreBondsA.follow_hit(src, target, a)
 		if not follow.is_empty():
 			base *= 1.0 + float(follow.bonus_damage_pct) / 100.0
 			if follow.has("extra_silence_s"):
@@ -872,7 +876,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 
 
 static func _execute(caster, a: AbilityData, point: Vector3) -> void:
-	a = LoreBondsA.cast_ability(caster, a, point)
+	a = LoreBondsT.cast_ability(caster, LoreBondsA.cast_ability(caster, a, point))
 	if caster.get("zerus") != null and caster.zerus.cast(caster, a, point):
 		return
 	if a.kind in ALLY_BUFF_KINDS:
@@ -993,6 +997,7 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 			if a.prefer_link:
 				main_t = CrewPassives.prefer_link(caster, main_t, a)
 			LoreBondsA.buff_target(caster, main_t, a)
+			LoreBondsT.patched(caster, main_t, a)
 			var shielded := ally_recipients(caster, main_t, a)
 			shielded.append_array(CrewPassives.broadcast_allies(caster, shielded))
 			for u in shielded:

@@ -105,7 +105,9 @@ func run() -> void:
 
 func samples(host: DedicatedServer) -> void:
 	var tested := {}
-	var wave_ids := ["everyone_out", "deep_bore", "doors_shut", "stowed_in_the_hold", "nobody_saw_her"].filter(func(id: String) -> bool: return not Held.bond_out(id))
+	var wave_ids := ["everyone_out", "deep_bore", "doors_shut", "stowed_in_the_hold", "nobody_saw_her"]
+	wave_ids.append_array(preload("res://tests/lore_bonds_t_smoke.gd").IDS)
+	wave_ids = wave_ids.filter(func(id: String) -> bool: return not Held.bond_out(id))
 	for s in Synergies.load_all():
 		if s.bond_id.is_empty() or (tested.has(s.trigger) and s.bond_id not in wave_ids):
 			continue
@@ -156,7 +158,7 @@ func samples(host: DedicatedServer) -> void:
 			u.free()
 		for view in worlds:
 			view._units.clear()
-	check(wave_ids.is_empty(), "every Wave 1 bond in this build crossed the network")
+	check(wave_ids.is_empty(), "every newer bond in this build crossed the network")
 	check(tested.size() == 8, "all eight templates crossed the network")
 
 

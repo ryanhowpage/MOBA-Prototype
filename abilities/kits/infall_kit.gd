@@ -143,7 +143,7 @@ func _burn() -> void:
 		if u.is_monster and u.attack_target == null and c.attack_target != u:
 			continue
 		var had: float = u.hp + u.shield
-		var dealt: float = u.take_damage_as(passive(), each * (pnum("ring") if inside else 1.0), c, Unit.DMG_ENERGY)
+		var dealt: float = u.take_damage_as(passive(), each * (pnum("ring") if inside else 1.0) * LoreBondsT.disc_mult(c, u), c, Unit.DMG_ENERGY)
 		back += minf(dealt, had) * pnum("heal" if u is Champion else "heal_others")
 		if not c.alive:
 			break

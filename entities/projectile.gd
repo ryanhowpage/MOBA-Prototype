@@ -291,6 +291,8 @@ func _advance_shot(delta: float) -> void:
 		var can_parry: bool = target.can_parry_hit(src)
 		var dealt: float = target.take_damage(damage, src, damage_type) if follow_up else ItemPassivesA.attack_hit(src, target, damage, damage_type)
 		Unit.pending_crit = Crits.NONE
+		if follow_up and dealt > 0.0 and src is Champion and is_instance_valid(target):
+			LoreBondsT.second_round(src, target)
 		if src != null and not follow_up and not (can_parry and target.parry_time <= 0.0):
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)

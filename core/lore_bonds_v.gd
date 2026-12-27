@@ -44,11 +44,9 @@ static func taunted(c, target) -> void:
 static func pressure_cut_bonus(c, target) -> float:
 	if not is_instance_valid(Game.synergies) or c.puppet or not target.is_champion or target.in_stasis() or target.can_parry_hit(c):
 		return 0.0
-	var key := "cold_open:%d" % c.get_instance_id()
-	if not Game.synergies.has_mark(target, key):
-		return 0.0
-	var b: Dictionary = Game.synergies.find_bond(c, "cold_open")
-	if b.is_empty() or b.b != c or not Game.synergies.fire(b, c, b.a, target):
-		return 0.0
-	target.get_meta("bond_marks").erase(key)
-	return float(b.data.params.bonus_damage_pct) / 100.0
+	# One bond pays for one cut: Klaxon's taunt, or else Compactor's doors.
+	for id in ["cold_open", "both_doors"]:
+		var p := LoreBondsT.claim(c, target, id)
+		if not p.is_empty():
+			return float(p.bonus_damage_pct) / 100.0
+	return 0.0

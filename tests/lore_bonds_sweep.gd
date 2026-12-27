@@ -1,10 +1,6 @@
 extends Node
 ## Run the independently executable lane fixtures once for each shipped lore bond.
-const LANES := {
-	"a": ["The Star Command", "The Scions of Time", "The Solar Tribe", "Halcyon"],
-	"b": ["Castellan", "Kestrel", "Ouros", "Nivalis"],
-	"c": ["The Lattice", "Corsa", "Aylum", "Vael"]
-}
+const LANES := ["a", "b", "c", "t"]
 
 
 var observed := {}
@@ -69,8 +65,8 @@ func run() -> void:
 			continue
 		seen[s.bond_id] = true
 		var lane := ""
-		for k in LANES:
-			if s.faction in LANES[k]:
+		for k in fixtures:
+			if s.bond_id in fixtures[k].IDS:
 				lane = k
 				break
 		if not fixtures.has(lane) or not fixtures[lane].has_method("run_case"):

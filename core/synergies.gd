@@ -7,6 +7,9 @@ extends Node
 ## Bonus stats go through Champion.synergy_stats -> recalculate_stats().
 
 const DIR := "res://data/synergies/"
+## Setup bonds whose cooldown starts on the partner's follow-up, like a crew
+## bond's. The others start it when they are armed.
+const PAID_BY_FOLLOW_UP := ["cold_open", "both_doors", "painted_target", "home_on_fumes"]
 
 ## A combo bond fired: `who` dealt `damage` to `target`.
 signal combo_fired(bond, who, target, damage)
@@ -22,7 +25,7 @@ signal crossfire(bond, target)
 signal takedown(victim, killer, assisters)
 
 # The roster faction field predates the Codex. These are the members of its squad.
-const STAR_COMMAND := ["Astronaut", "Capcom", "Q.U.I.N.N.", "Summit", "Bivouac", "Gemini", "Launchpad"]
+const STAR_COMMAND := ["Astronaut", "Capcom", "Q.U.I.N.N.", "Summit", "Bivouac", "Gemini", "Launchpad", "Tardigrade"]
 
 static func faction_of(d: ChampionData) -> String:
 	if d.display_name in STAR_COMMAND:
@@ -72,6 +75,7 @@ func _ready() -> void:
 	add_child(preload("res://core/lore_bonds_a.gd").new())
 	add_child(LoreBondsC.new())
 	add_child(LoreBondsV.new())
+	add_child(LoreBondsT.new())
 	add_child(LoreBondsD.new())
 	rebuild()
 
@@ -229,9 +233,8 @@ func combo_ready_on(caster, target) -> bool:
 		return false
 	for bond in bonds:
 		var s: SynergyData = bond.data
-		# These bonds start cooldown on the follow-up. Other setup bonds
-		# start it when armed and keep their marks available to the partner.
-		if (s.trigger == "crew" or s.bond_id == "cold_open") and Game.match_time < bond.ready_at:
+		# A mark left before the cooldown began is worth nothing until it ends.
+		if (s.trigger == "crew" or s.bond_id in PAID_BY_FOLLOW_UP) and Game.match_time < bond.ready_at:
 			continue
 		if s.trigger in ["setup", "callout", "crew"] and caster in [bond.a, bond.b]:
 			if has_mark(target, s.bond_id + ":" + str(caster.get_instance_id())):

@@ -18,7 +18,8 @@ const GAP := Vector3(INF, INF, INF)
 ## Any faster than this between two spots is a jump, not a walk.
 const JUMP := 3.0
 
-## Unit -> Steps, for him and for every enemy Voyager.
+## Unit -> Steps, for him, for every enemy Voyager and for Gemini beside him (bond
+## Three Was Enough).
 var steps := {}
 ## Health he lost lately, as [match time, amount].
 var hurt := []
@@ -117,8 +118,9 @@ func _follow() -> void:
 		steps.clear()
 		return
 	var seen_now := {}
+	var friend = LoreBondsT.walks_with(c)
 	for u in Game.units:
-		if not is_instance_valid(u) or not u is Champion or u.is_ward or (u != c and u.team == c.team):
+		if not is_instance_valid(u) or not u is Champion or u.is_ward or (u != c and u != friend and u.team == c.team):
 			continue
 		seen_now[u] = true
 		if not steps.has(u):
@@ -249,7 +251,12 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 
 ## Take It Back: where he goes and how much he gets back.
 func way_back() -> Vector3:
-	return steps[c].spot(num("W", "seconds"), c.global_position) if steps.has(c) else c.global_position
+	return was_at(c, num("W", "seconds"))
+
+
+## Where `u` was `seconds` ago, as far as he knows.
+func was_at(u, seconds: float) -> Vector3:
+	return steps[u].spot(seconds, u.global_position) if steps.has(u) else u.global_position
 
 
 func undo_amount() -> float:
@@ -278,6 +285,7 @@ func _take_back(a: AbilityData) -> void:
 	hurt.clear()
 	if back > 0.0:
 		c.heal(back, c)
+	LoreBondsT.take_along(c, from, a.num("seconds"))
 
 
 func damaged(amount: float, _src) -> void:

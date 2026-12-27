@@ -57,6 +57,8 @@ func why_not(a: AbilityData, point: Vector3) -> String:
 ## and Broad Beam's width are the kit's to add.
 func _long_pulse(a: AbilityData, dir: Vector3) -> void:
 	var full: AbilityData = c.abilities["Q"]
+	if a.damage < full.damage and LoreBondsT.mirror_charges(c, c.global_position, Game.clamp_to_map(c.global_position + dir * a.cast_range), a.width * 0.5):
+		a = full.charged(full.charge_time)
 	var shot: AbilityData = a.duplicate()
 	if full.damage > 0.0:
 		shot.bonus_ad_ratio = full.bonus_ad_ratio * clampf(a.damage / full.damage, 0.0, 1.0)
@@ -187,6 +189,10 @@ func attack_damage(t, dmg: float) -> float:
 	c.attack_damage_type = Unit.DMG_KINETIC if t.is_structure else Unit.DMG_ENERGY
 	if t != last and note <= 0.0:
 		count = 0
+	var step := LoreBondsT.head_start(c, t, count)
+	if step > count:
+		count = step
+		last = t
 	if c.attack_damage > 0.0:
 		dmg *= 1.0 + pnum("nrg") * c.ability_power / c.attack_damage
 	return dmg * (1.0 + pnum("step") * count)

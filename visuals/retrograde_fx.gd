@@ -67,7 +67,7 @@ func show_steps(delta: float) -> void:
 func _note_prints() -> void:
 	var now := Game.match_time
 	for u in kit.steps:
-		if not is_instance_valid(u) or u == kit.c:
+		if not is_instance_valid(u) or u.team == kit.c.team:
 			continue
 		var s = kit.steps[u]
 		if not _read.has(u):

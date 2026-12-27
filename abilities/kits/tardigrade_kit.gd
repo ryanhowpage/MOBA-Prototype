@@ -24,6 +24,8 @@ enum Doing { ROLL = 1, SOAK = 2, CLING = 4 }
 ## Dry Spell: seconds until he uncurls (0: not a ball) and the ball's health.
 var husk := 0.0
 var husk_health := 0.0
+## Bivouac patched this ball (bond Thawed Out): more health when he uncurls.
+var thaw := 0.0
 ## Hang On.
 var lunging := false
 var held: Champion = null
@@ -324,9 +326,11 @@ func survive(_killer) -> bool:
 	c.attack_target = null
 	husk = pnum("seconds")
 	husk_health = c.max_hp * pnum("ball")
+	thaw = 0.0
 	c.hp = husk_health
 	c.passive_cooldown_left = dry_cooldown()
 	moment("passive", "passive", c, Vector3.INF, {"dur": husk})
+	LoreBondsT.curled(c, husk)
 	_call_allies()
 	return true
 
@@ -344,7 +348,7 @@ func _tick_husk(delta: float) -> void:
 	c.knocked = false
 	husk = maxf(0.0, husk - delta)
 	if husk <= 0.0:
-		c.hp = c.max_hp * pnum("wake")
+		c.hp = c.max_hp * minf(1.0, pnum("wake") + thaw)
 		moment("uncurl", "passive", c)
 
 

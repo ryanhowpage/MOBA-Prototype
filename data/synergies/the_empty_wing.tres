@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/beepis.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/wingman.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "the_empty_wing"
+display_name = "The Empty Wing"
+description = "The wing beside Beepis has been empty since 3806. Wingman has not left one since 3804. While Wingman is on Beepis's wing, the second round of Courier's Rhythm on an enemy Voyager brings Cover Fire down on them too, at its usual limit."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Corsa"
+params = {}
