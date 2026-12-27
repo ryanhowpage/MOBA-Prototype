@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry, lance]:
+	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry, lance, crew]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -193,3 +193,22 @@ func lance() -> void:
 		check(foe.hp < hp and c.inventory.passives_b.fault_hits(foe.get_instance_id()).size() == i + 1,
 				"D12 Arc Driver and Fracture once per cast %d" % i)
 		Game.match_time += 2.5
+
+
+func crew() -> void:
+	var a := champ("astronaut")
+	var b := champ("capcom")
+	var c := champ("summit")
+	var syn := Synergies.new()
+	add_child(syn)
+	var bond := syn.find_bond(a, "wayfinder_crew")
+	var formed: int = bond.fires
+	b.hp = 1
+	c.hp = 1
+	var total := 0.0
+	for i in 240:
+		total += LoreBondsA.crew_support(a, b, 1)
+		Game.match_time += 1.0 / 60
+	check(is_equal_approx(total, 288) and bond.fires - formed == 1, "D13 one cue, full bonus")
+	LoreBondsA.crew_support(a, c, 1)
+	check(bond.fires - formed == 2, "D13 separate recipient")

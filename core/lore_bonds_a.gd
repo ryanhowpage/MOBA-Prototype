@@ -280,9 +280,11 @@ static func crew_support(source, target, amount: float) -> float:
 	var b := _bond("wayfinder_crew", source)
 	if b.is_empty() or not b.members.has(target) or target.hp >= target.max_hp * b.data.params.health_threshold_pct / 100.0:
 		return amount
-	if _fire(b, source, target):
-		return amount * (1.0 + b.data.params.heal_and_shield_bonus_pct / 100.0)
-	return amount
+	# Throttle the cue per recipient, never the healing or shielding.
+	var cues: Dictionary = b.get_or_add("crew_cues", {})
+	if Game.match_time >= cues.get(target, 0.0) and _fire(b, source, target):
+		cues[target] = Game.match_time + 4.0
+	return amount * (1.0 + b.data.params.heal_and_shield_bonus_pct / 100.0)
 
 
 static func fetch_target(c):
