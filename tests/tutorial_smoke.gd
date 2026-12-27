@@ -91,8 +91,11 @@ func _ready() -> void:
 				check(Game.flat_dist(scene.rival.position, post) < 0.2 and not scene.rival.is_recalling(), "the rival waits at its post instead of healing at the fountain")
 				scene.lesson.skip.pressed.emit()
 			elif scene.trigger == "dummy":
+				scene.player.attack_target = scene.dummy
 				scene.dummy.defeated.emit(scene.player, "double_shot")
 				scene._process(0.0)
+				check(scene.dummy.position == Tutorial.DUMMY_ASIDE and scene.player.attack_target == null,
+					"E103 parking the training dummy stops the attack order")
 			else:
 				scene.lesson.skip.pressed.emit()
 			await get_tree().process_frame

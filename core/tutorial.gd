@@ -148,6 +148,8 @@ func advance() -> void:
 
 ## Moves the dummy off the lane (aside) or back to its spot in front of the player.
 func _park_dummy(aside: bool) -> void:
+	if player.attack_target == dummy:
+		player.stop()
 	dummy.home = DUMMY_ASIDE if aside else Vector3(2, 0, 0)
 	dummy.spawn_point = dummy.home
 	dummy.position = dummy.home
