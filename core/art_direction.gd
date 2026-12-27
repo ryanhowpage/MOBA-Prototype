@@ -149,10 +149,6 @@ static func palette(id: String) -> Array:
 	return FACTIONS.get(f, NEUTRAL)
 
 
-static func faction_of(id: String) -> String:
-	return VOYAGERS.get(id, "")
-
-
 ## Body paint for Voyager `id` whose own color is `tint`.
 static func paint(id: String, tint: Color) -> Color:
 	var p: Color = palette(id)[0]

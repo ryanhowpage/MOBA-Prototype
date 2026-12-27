@@ -5,6 +5,7 @@ var a: Champion
 var b: Champion
 var failures := 0
 var cracks: Array = []
+var knockups: Array = []
 
 func check(ok: bool, label: String) -> void:
 	print(("PASS " if ok else "FAIL ") + label)
@@ -41,9 +42,13 @@ func reset() -> void:
 		u.tenacity = 0
 	Game.match_time += 10
 	cracks.clear()
+	knockups.clear()
 
 func cast(key: String, point := Vector3.RIGHT * 20) -> void:
 	AbilityRunner.execute(c, c.abilities[key], point)
+
+func knockup_seconds() -> float:
+	return knockups.reduce(func(sum: float, k: Dictionary) -> float: return sum + k.duration, 0.0)
 
 func step(t: float) -> void:
 	Game.match_time += t
@@ -63,7 +68,9 @@ func _ready() -> void:
 	b = champ("glass", Game.TEAM_RED)
 	Game.fx.connect(func(kind, source, pos, info):
 		if kind == "passive" and source == c and info.get("effect") == "crack":
-			cracks.append({"pos": pos, "delay": info.dur}))
+			cracks.append({"pos": pos, "delay": info.dur})
+		if kind == "passive" and source == c and info.get("effect") == "knockup":
+			knockups.append({"target": info.target, "duration": info.dur}))
 	test_line()
 	test_mantle()
 	test_jump()
@@ -85,13 +92,13 @@ func test_line() -> void:
 	step(0.01)
 	check(a.max_hp - a.hp == 75 and b.max_hp - b.hp == 75, "line hits both enemies with bonus health scaling")
 	step(0.25)
-	check(b.hp < a.hp and c.stats.geyser_knockups.size() == 3, "delayed crust erupts")
+	check(b.hp < a.hp and knockups.size() == 3, "delayed crust erupts")
 	var health := b.hp
-	var hits := c.stats.geyser_knockups.size()
+	var hits := knockups.size()
 	a.position = b.position + Vector3.BACK * 1.51
 	c.geyser.crack(c, b.position)
 	step(1.25)
-	check(b.hp < health and c.stats.geyser_knockups.size() == hits and a.hp == a.max_hp - 75, "crust ICD preserves damage and radius")
+	check(b.hp < health and knockups.size() == hits and a.hp == a.max_hp - 75, "crust ICD preserves damage and radius")
 	step(6)
 	check(c.geyser.try_knockup(c, b, 0.5, "crust"), "crust recovers after six seconds")
 	pick(10, 0)
@@ -141,7 +148,7 @@ func test_jump() -> void:
 	c._tick_long_jump(0.011)
 	check(c.targetable and c.position == a.position and a.hp == a.max_hp - 54 and a.is_slowed(), "landing deals damage and slows")
 	check(b.parry_time == 0.0 and not b.is_slowed() and b.hp == b.max_hp, "parried Blowhole skips the landing slow and damage")
-	check(cracks.size() == 1 and cracks[0].pos == c.position and is_equal_approx(c.stats.knockup_applied_s, 0.4), "Hot Landing and one landing crack")
+	check(cracks.size() == 1 and cracks[0].pos == c.position and is_equal_approx(knockup_seconds(), 0.4), "Hot Landing and one landing crack")
 	pick(20, 0)
 	cast("E")
 	check(Game.flat_dist(c.position, c.jump_dest) == 6, "High Jet reaches six meters")
@@ -163,7 +170,7 @@ func test_volcano() -> void:
 	a.position = center + Vector3.BACK * 5
 	step(0.5)
 	check(a.hp == a.max_hp - 192 and b.hp == b.max_hp - 64, "moving enemy takes three hits, stationary enemy takes one")
-	check(c.stats.geyser_knockups.size() == 3 and c.stats.geyser_repeat_knockups.get(a.get_instance_id()) == 1, "only two ring knock-ups per enemy and cast")
+	check(knockups.size() == 3 and knockups.filter(func(k): return k.target == a).size() == 2, "only two ring knock-ups per enemy and cast")
 	check(a.is_slowed() and b.is_slowed(), "Frost Haze slows the zone")
 	a.position = center
 	for u in [a, b]:
@@ -184,7 +191,7 @@ func test_caps() -> void:
 	var hits := {}
 	kit.try_knockup(c, a, 0.5, "ring", hits)
 	kit.try_knockup(c, a, 0.5, "ring", hits)
-	check(c.stats.knockup_applied_s == 2 and c.stats.geyser_knockups.back().duration == 0.25, "last ring truncated at the rolling cap")
+	check(knockup_seconds() == 2 and knockups.back().duration == 0.25, "last ring truncated at the rolling cap")
 	check(not kit.try_knockup(c, a, 0.4, "landing"), "empty window budget skips landing")
 	step(4)
 	a.belay_time = 1
@@ -196,7 +203,7 @@ func test_caps() -> void:
 	var caps = c.data.passive
 	var old: float = caps.window_max_s
 	caps.window_max_s = 0.3
-	check(kit.try_knockup(c, a, 0.75, "line") and is_equal_approx(c.stats.geyser_knockups.back().duration, 0.3), "cap reads the data and rolls off at four seconds")
+	check(kit.try_knockup(c, a, 0.75, "line") and is_equal_approx(knockups.back().duration, 0.3), "cap reads the data and rolls off at four seconds")
 	caps.window_max_s = old
 	step(4)
 	var old_ring: int = caps.ring_cap

@@ -923,7 +923,7 @@ func _inventories() -> Array:
 		if st != null:
 			row["gold"] = int(st.gold_earned)
 			row["damage_to_voyagers"] = int(st.damage_to_champions_total())
-			row["damage_taken"] = int(st.damage_taken_total())
+			row["damage_taken"] = int(MatchStats._sum(st.damage_taken))
 			row["damage_to_structures"] = int(st.damage_to_structures)
 			row["healing_allies"] = int(st.healing_allies)
 			row["shielding_allies"] = int(st.shielding_allies)

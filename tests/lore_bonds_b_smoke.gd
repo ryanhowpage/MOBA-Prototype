@@ -12,6 +12,7 @@ var a: Champion
 var b: Champion
 var enemy: Champion
 var syn: Synergies
+var knockups := 0
 
 
 func check(ok: bool, label: String) -> void:
@@ -27,7 +28,9 @@ func unit(d: ChampionData, team: int) -> Champion:
 	return u
 
 
-func capture(kind, _unit, _pos, info) -> void:
+func capture(kind, unit, _pos, info) -> void:
+	if kind == "passive" and unit == b and info.get("effect") == "knockup":
+		knockups += 1
 	if kind == "bond":
 		events.append([info.bond, info.template])
 
@@ -285,11 +288,11 @@ func run_case(id: String) -> bool:
 			check(pair.fires == 0, "unformed Cryo Field does not empower Thin Crust")
 			field._time = field.ability.delay
 			before_hp = enemy.hp
-			var knockups := b.stats.geyser_knockups.size()
+			var before_knockups := knockups
 			b.geyser.resolve(b, event)
 			check(is_equal_approx(before_hp - enemy.hp, normal * (1 + p.bonus_damage_pct / 100.0)), "eruption gains damage inside Cryo Field")
 			check(is_equal_approx(enemy.slow_pct, p.slow_pct / 100.0) and is_equal_approx(enemy.slow_time, enemy.cc_duration(p.slow_time_s)), "eruption applies the specified slow")
-			check(b.stats.geyser_knockups.size() == knockups, "empowered eruption respects the normal knock-up cap")
+			check(knockups == before_knockups, "empowered eruption respects the normal knock-up cap")
 			before_hp = enemy.hp
 			b.geyser.resolve(b, event)
 			check(pair.fires == 1 and is_equal_approx(before_hp - enemy.hp, normal), "successive eruptions respect the cooldown")

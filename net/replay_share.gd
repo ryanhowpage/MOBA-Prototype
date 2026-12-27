@@ -40,11 +40,10 @@ var decisions_path := ""
 ## Required in the X-Relay-Key header for /dlogs; empty = /dlogs is off.
 var access_key := ""
 var _server := TCPServer.new()
-## Each listed file's row from its header, by name: a finished file never changes.
-var _headers := {}
 const FILES_PER_FRAME := 4
 var _refresh_at := 0
 var _pending := PackedStringArray()
+## Each listed file's row, by name: a finished file never changes.
 var _rows := {}
 var _building := {}
 var _lists := {"rrep": "[]".to_utf8_buffer(), "dlog": "[]".to_utf8_buffer()}
@@ -104,9 +103,6 @@ func _refresh_lists(now: int) -> void:
 	if not _pending.is_empty():
 		return
 	_rows = _building
-	for filename in _headers.keys():
-		if not _rows.has(filename):
-			_headers.erase(filename)
 	var lists := {"rrep": [], "dlog": []}
 	for filename in _rows:
 		lists[filename.get_extension()].append(_rows[filename])
@@ -184,16 +180,14 @@ func _answer(c: Dictionary) -> bool:
 ## A replay's row in the list: its name and size, and what its header says, so a
 ## viewer knows before downloading whether their version can play it.
 func _about(f: Dictionary) -> Dictionary:
-	if not _headers.has(f.name):
-		var h := ReplaySummary.header(f.path)
-		var kept := {}
-		for key in LISTED:
-			if h.has(key):
-				kept[key] = h[key]
-		if kept.is_empty():
-			return {"name": f.name, "bytes": f.bytes}
-		_headers[f.name] = kept
-	return _headers[f.name].merged({"name": f.name, "bytes": f.bytes}, true)
+	var h := ReplaySummary.header(f.path)
+	var row := {}
+	for key in LISTED:
+		if h.has(key):
+			row[key] = h[key]
+	row["name"] = f.name
+	row["bytes"] = f.bytes
+	return row
 
 
 func _answer_dlogs(c: Dictionary, path: String) -> bool:
@@ -213,22 +207,6 @@ func _answer_dlogs(c: Dictionary, path: String) -> bool:
 	c.file = f
 	c.left = f.get_length()
 	return _send_slice(c)
-
-
-## The finished .dlog files in dir: [{path, name, bytes}], newest first.
-static func list_dlogs(from_dir: String) -> Array:
-	var out: Array = []
-	if not DirAccess.dir_exists_absolute(from_dir):
-		return out
-	for n in DirAccess.get_files_at(from_dir):
-		if valid_dlog_name(n):
-			var p := from_dir + "/" + n
-			var f := FileAccess.open(p, FileAccess.READ)
-			var bytes := f.get_length() if f != null else 0
-			if bytes > 0:
-				out.append({"path": p, "name": n, "bytes": bytes})
-	out.sort_custom(func(a, b) -> bool: return a.name > b.name)
-	return out
 
 
 ## A header's value from a raw request ("" when it isn't there).

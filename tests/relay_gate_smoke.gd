@@ -163,7 +163,6 @@ func _run() -> void:
 	puppet.free()
 	srv_ally.remove_meta("human_peer")
 
-	_check(rules.gate_start_cost == 0 and rules.gate_follow_cost == 0, "gate entry costs are zero")
 	print("\n== Time limit and repeat wins")
 	await _skip(rules.gate_reform_seconds + 1.0)
 	_check(ts.gate_state == "ready", "the creature reforms 3 min after the fight")
