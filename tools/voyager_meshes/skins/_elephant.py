@@ -181,3 +181,45 @@ def anklets(b, h, rope, lamp=None, z=.52, r=.032):
             a = math.radians(-90 + dx)
             p = (x + math.cos(a) * .225, -.45 + math.sin(a) * .225, z)
             b.add(vm.moved(vm.ellipsoid(.052 * S, .052 * S, .052 * S, 9, 6), tr(*m.at(p))), "team", bone, ao=False)
+
+
+def studs(b, h, color, ys=(-.03, .70), degs=(88, 106), r=.038, role=INKED):
+    """The team's light in round settings on her flanks, on the girths."""
+    for y in ys:
+        for deg in degs:
+            for q in (1, -1):
+                (p,), (n,) = h.land(*[[v] for v in h.flank(y, deg * q)])
+                h.set(p, n, vm.lathe([(r * 1.32, .0), (r * 1.46, r * .9), (r * .95, r * 1.1)], 7, False, False), color, role, lift=.015)
+                h.set(p, n, vm.moved(vm.ellipsoid(r, r, r, 7, 5), tr(0, r * 1.36, 0)), None, "team", lift=.015, ao=False)
+
+
+def ribbon(points, normals, wide, high, closed=False, taper=False):
+    """A flat strip laid along concept points on the hide: `wide` across and
+    `high` proud of it (concept meters). `taper` draws both ends to a point."""
+    n = len(points)
+    rows = []
+    for i in range(n):
+        a, c = (points[(i - 1) % n], points[(i + 1) % n]) if closed else (points[max(i - 1, 0)], points[min(i + 1, n - 1)])
+        nr = Vector(normals[i])
+        side = nr.cross(Vector(c) - Vector(a)).normalized()
+        w = wide * .5 * (min(1.0, .12 + 2.6 * min(i, n - 1 - i) / (n - 1)) if taper else 1)
+        p = Vector(points[i])
+        rows.append([m.at(p - side * w - nr * .008), m.at(p - side * w * .75 + nr * high), m.at(p + side * w * .75 + nr * high), m.at(p + side * w - nr * .008)])
+    if closed:
+        rows.append(rows[0])
+    bm = m.grid(rows, True)
+    if closed:
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    else:
+        bm.verts.ensure_lookup_table()
+        bm.faces.new(bm.verts[:4])
+        bm.faces.new(bm.verts[-4:])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def hoop(h, center, wide, high, n=13):
+    """A strip round a leg at concept point `center`."""
+    ways = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n), 0) for i in range(n)]
+    p, nr = h.land([center] * n, ways, .05)
+    return ribbon(p, nr, wide, high, True)
