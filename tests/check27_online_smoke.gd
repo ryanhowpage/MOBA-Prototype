@@ -197,5 +197,23 @@ func _test_visibility() -> void:
 	sight.sees = true
 	sight.ground = true
 	check(server._effects_for(2, 1, server._collect_effects()).is_empty(), "Later sight does not reveal a hidden cast")
+	# Peak Drop hides Summit between the cast and the next network tick.
+	var summit := Champion.new()
+	summit.apply_data(load("res://data/summit.tres"), 0)
+	summit.puppet = true
+	add_child(summit)
+	summit.set_meta("net_id", 17)
+	server._units_by_id[17] = summit
+	server.sent.clear()
+	var jump := {"ability": summit.abilities.R, "key": "R", "point": Vector3.RIGHT * 8.0}
+	server._on_game_fx("cast", summit, Vector3.ZERO, jump)
+	summit.start_long_jump(jump.point, 1.0, summit.abilities.R)
+	sight.sees = false
+	var launch := server._collect_effects()
+	server._send_units(2, {"known": {17: true}}, 1, launch)
+	check(summit.hidden_in_peak_drop() and server.sent == ["cast", "_gone"] and launch[0].fx.st == "summit:R",
+		"E104 Peak Drop reaches witnesses before Summit disappears")
+	server._on_game_fx("cast", summit, Vector3.ZERO, jump)
+	check(server._effects_for(2, 1, server._collect_effects()).is_empty(), "E104 hidden launch stays private")
 	Game.vision = null
 	server.free()
