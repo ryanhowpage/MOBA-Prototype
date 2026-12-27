@@ -752,8 +752,11 @@ func calldown_state(c) -> Dictionary:
 			data["hits_left"] = e.pod.hp if e.has("pod") and is_instance_valid(e.pod) else b.hits
 		events.append(data)
 	var marks := {}
-	for u in scanned_until:
-		if is_instance_valid(u) and u.team == t and Game.match_time < scanned_until[u]:
+	for u in scanned_until.keys():
+		if not is_instance_valid(u):
+			scanned_until.erase(u)
+			continue
+		if u.team == t and Game.match_time < scanned_until[u]:
 			marks[int(u.get_meta("net_id", u.get_instance_id()))] = scanned_until[u]
 	return {"scanned": marks, "rows": rows, "pool": Game.pool.available(t), "enemy": enemy_used, "events": events,
 		"unlocked": unlocked_teams[t], "lockout": maxf(0, lockout_until[t] - Game.match_time)}

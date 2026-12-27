@@ -1413,6 +1413,6 @@ static func _glow_materials(n: Node) -> Array:
 
 ## Sets every glowing material to `k` times its energy when death began.
 func _fade_glow(k: float) -> void:
-	for m in _death_glow:
+	for m in _death_glow.keys():
 		if is_instance_valid(m):
 			m.emission_energy_multiplier = _death_glow[m] * k

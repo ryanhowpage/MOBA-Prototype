@@ -4381,7 +4381,7 @@ func _tick_slow_aura(delta: float) -> void:
 
 
 func _clear_slow_aura() -> void:
-	for e in _aura_exposure:
+	for e in _aura_exposure.keys():
 		if is_instance_valid(e):
 			e.proximity_slows.erase(self)
 	_aura_exposure.clear()

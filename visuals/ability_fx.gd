@@ -3484,7 +3484,10 @@ class EventHorizon extends Node3D:
 			_clear()
 			queue_free()
 			return
-		for e in _inside:
+		for e in _inside.keys():
+			if not is_instance_valid(e):
+				_inside.erase(e)
+				continue
 			_inside[e] += delta
 		_scan -= delta
 		if _scan > 0.0:
@@ -3511,7 +3514,7 @@ class EventHorizon extends Node3D:
 				if is_instance_valid(_marks[e]):
 					_marks[e].queue_free()
 				_marks.erase(e)
-		for e in _inside:
+		for e in _inside.keys():
 			var tier := AbilityFx.event_horizon_tier(slow_on(e))
 			top = maxi(top, tier)
 			if not _marks.has(e):
@@ -3535,9 +3538,9 @@ class EventHorizon extends Node3D:
 		motes.amount = 6 + 6 * level
 
 	func _clear() -> void:
-		for e in _marks:
-			if is_instance_valid(_marks[e]):
-				_marks[e].queue_free()
+		for mark in _marks.values():
+			if is_instance_valid(mark):
+				mark.queue_free()
 		_marks.clear()
 
 	func _exit_tree() -> void:

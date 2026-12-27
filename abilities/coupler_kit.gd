@@ -71,7 +71,7 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 	if u.puppet or u.coupler_copying or u.coupler_owners.is_empty():
 		return
 	var owners := direct_owners(u)
-	for partner in owners:
+	for partner in owners.keys():
 		var c = owners[partner]
 		if not eligible(partner) or not is_instance_valid(c):
 			continue
