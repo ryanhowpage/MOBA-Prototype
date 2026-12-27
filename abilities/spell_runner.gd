@@ -93,6 +93,8 @@ static func _medkit(caster, s: SpellData) -> void:
 
 ## Starts the Relay Transit channel toward the destination nearest `point`.
 static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callable) -> String:
+	if caster.get("carried_cell") != null:
+		return "Can't transit while carrying a relay cell"
 	var dest = transit_destination(caster, point)
 	if dest == null:
 		return "No allied tower, minion or ward to transit to"
