@@ -105,6 +105,18 @@ func _run() -> void:
 	r.set_gold(123)
 	r.teleport_to(point)
 	_build_fixture(r)
+	var opponent := r.add_bot(Game.TEAM_RED, load("res://data/vesper.tres"))
+	var ai: BotAI = r.bots.back()[1]
+	var middle := PracticeRange.PLAYER_HOME.lerp(PracticeRange.ENEMY_HOME, 0.5)
+	r.teleport_to(PracticeRange.PLAYER_HOME)
+	ai._think()
+	_check(opponent.move_target == middle, "a range bot leaves the pad for midfield")
+	opponent.position = middle
+	r.teleport_to(middle + Vector3.LEFT * 10.0)
+	ai._think()
+	_check(ai.enemy == p and ai.note == "fight", "range bots pursue beyond the tutorial duel radius")
+	r.clear_bots()
+	r.teleport_to(point)
 	var pet_bot := r.add_bot(Game.TEAM_RED, load("res://data/goobler.tres"))
 	await _frames(2)
 	var pet = pet_bot.pet
