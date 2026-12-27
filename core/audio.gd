@@ -234,6 +234,14 @@ const SPELL_SOUNDS := {
 	"sprout": "cast_area", "hornet_nest": "cast_area", "carapace_hatch": "cast_area",
 	"thornhide": "cast_ally_shield", "stinger_frenzy": "cast_haste", "commandeer": "cast_field",
 	"overrun": "cast_engage_dash", "crossfire": "cast_skillshot", "bombard": "cast_ally_shield", "brood_shift": "cast_blink"}
+## Kits that report an ability's own blast or landing as a passive event. Those
+## (champions/<id>_passive_<event>) play as loud as any ability landing.
+const ABILITY_EVENTS := {
+	"sapper": ["cone_blow", "blast_jump_land", "mat_blow", "demo_blow", "charge_blow"],
+	"gemini": ["undock", "rejoin"],
+	"airlock": ["vent_blast", "vent_drag", "door_close", "door_open"],
+	"launchpad": ["pad_launch", "ignition_land", "countdown", "liftoff", "touchdown"],
+	"flyby": ["orbit_loop", "kick", "kick_land", "kick_hit"]}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -1067,7 +1075,7 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if own == "":
 		own = champion_sound(unit, "passive", id)
 	if own != "":
-		var p := play_at(own, pos, 0.0, "passive_proc")
+		var p := play_at(own, pos, 0.0, "ability_land" if pe in ABILITY_EVENTS.get(id, []) and own.ends_with(pe) else "passive_proc")
 		if p != null and pe == "feed_core":
 			# Quasar in a skin that sings: each charge is a step above the last.
 			p.pitch_scale = pow(2.0, 5.0 / 12.0 * maxi(int(unit.get("passive_stacks")) - 1, 0))
