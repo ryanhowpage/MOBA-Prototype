@@ -483,7 +483,7 @@ func (a *App) profile(rename bool, name string) {
 		if rename {
 			name = nameSpaces.ReplaceAllString(strings.TrimSpace(name), " ")
 			if !namePattern.MatchString(name) || !nameAlnum.MatchString(name) {
-				return errors.New("Use 3â€“16 characters and include a letter or digit.")
+				return errors.New("Use 3–16 characters and include a letter or digit.")
 			}
 			var s session
 			if e := c.profileRequest(ctx, "/v1/me/name", map[string]string{"display_name": name}, &s); e != nil {
