@@ -42,6 +42,7 @@ func parry() -> Champion:
 func _ready() -> void:
 	test_feedback()
 	test_mirror()
+	test_indirect()
 	print("Unit interactions: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -70,3 +71,22 @@ func test_mirror() -> void:
 	ally.take_damage(100, eq)
 	check(eq.hp < eq.max_hp and eq.parry_time > 0 and not c.is_stunned() and Unit.pending_source == "attack", "E26 Mirror Wall preserves Parry and restores the attack source")
 	Unit.pending_source = null
+
+
+func test_indirect() -> void:
+	reset()
+	var eq := parry()
+	var tank := voyager("rover", 1, 2)
+	tank.inventory._reactive_pulse(load("res://data/items/reactive_ablative.tres"))
+	check(eq.hp < eq.max_hp and eq.parry_time > 0 and not tank.is_stunned(), "E2 Reactive Ablative ignores Parry")
+	for id in ["rail_strike", "supply_pod"]:
+		reset()
+		eq = parry()
+		var caller := voyager("glass", 1, 60)
+		var systems := TeamSystems.new()
+		systems._calldown_impact({"buff": load("res://data/team_buffs/%s.tres" % id), "level": 1,
+				"team": 1, "caller": caller, "point": Vector3.RIGHT, "stats": {}})
+		systems.free()
+		check(eq.hp < eq.max_hp and eq.parry_time > 0 and not caller.is_stunned(), "E2 Parry ignores " + id)
+		eq.take_damage(10, caller)
+		check(eq.parry_time == 0 and caller.is_stunned(), "E2 the next direct hit still triggers Parry")

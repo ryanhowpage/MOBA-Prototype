@@ -992,12 +992,12 @@ func find_effects(effect: String) -> Array:
 
 ## Bonus damage from an item passive: it is not an attack or ability, so it
 ## sets no crit and no on-hit source while it lands.
-func _item_damage(target, amount: float, kind: int, it: ItemData = null) -> float:
+func _item_damage(target, amount: float, kind: int, it: ItemData = null, reflected := false) -> float:
 	if amount <= 0.0 or target == null or not is_instance_valid(target) or not target.alive:
 		return 0.0
 	var was_source = Unit.pending_source
 	var was_crit := Unit.pending_crit
-	Unit.pending_source = null
+	Unit.pending_source = "reflect" if reflected else null
 	Unit.pending_crit = Crits.NONE
 	var dealt: float = target.take_damage_as(it if it != null else "Items", amount, champ, kind)
 	Unit.pending_source = was_source
@@ -1335,7 +1335,7 @@ func _reactive_pulse(it: ItemData) -> void:
 			continue
 		if Game.flat_dist(e.global_position, champ.global_position) > r + e.radius:
 			continue
-		_item_damage(e, dmg, Unit.DMG_ENERGY, it)
+		_item_damage(e, dmg, Unit.DMG_ENERGY, it, true)
 		if is_instance_valid(e) and e.alive:
 			e.apply_slow(it.param("slow_pct", 0.3), it.param("slow_duration", 1.5))
 			e.mark_cc(champ, it.param("slow_duration", 1.5), false)
