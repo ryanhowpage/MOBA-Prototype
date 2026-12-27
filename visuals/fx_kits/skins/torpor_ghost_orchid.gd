@@ -14,6 +14,8 @@ const PETAL := Color("FFFBF2")
 const HEART := Color("FFE08A")
 const LEAFY := [Color("6E7D50"), Color("DDE6BE")]
 const HAZE := [Color("C6A868"), Color("FFF3D2")]
+## Night mist, where she has gone.
+const MIST := [Color("B4A8C8"), Color("FBF7FF")]
 
 
 func _init() -> void:
@@ -357,7 +359,7 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 ## The bud has gone into the ground with her: the floor closes over it, a breath
 ## of pollen comes back up and one petal is left to fall.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	_haze(root, PuffFx.ring(9, 0.5 * sc, 0.6 * sc, 0.9, 0.3), 0.9, 0.35)
+	PuffFx.burst(root, MIST[0], MIST[1], PuffFx.ring(9, 0.5 * sc, 0.6 * sc, 0.9, 0.3), 0.9, 0.3, {"glow": 0.3})
 	StrandFx.up(root, StrandFx.hoop(), POLLEN, [[Transform3D(Basis.from_scale(Vector3(1.0, 1, 1.0) * sc), Vector3(0, 0.12, 0)), 0.0, 0.12]], 0.7, {"swell": Vector2(1.0, 0.15), "taper": 0.0, "wisp": 0.5})
 	_pollen(root, 34, Vector3(0, 0.15, 0), 0.8 * sc, 2.4, 1.8)
 	_petals(root, 3, Vector3(0, 1.5, 0) * sc, 0.6, 0.2, 0.28 * sc, 2.0)
@@ -368,9 +370,9 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## last of the pollen lifts off her toward the small bud at her side.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	for i in 4:
-		MomentKit.later(root, 0.16 + 0.17 * i, func() -> void: _pollen(root, 7, Vector3(0.4 - 0.27 * i, 1.0, -0.1) * sc, 0.4 * sc, -0.7, 0.8))
+		MomentKit.later(root, 0.04 + 0.13 * i, func() -> void: _pollen(root, 7, Vector3(0.4 - 0.27 * i, 1.0, -0.1) * sc, 0.4 * sc, -0.7, 0.8))
 	MomentKit.later(root, Night.REST, func() -> void:
-		_haze(root, PuffFx.ring(8, 0.5 * sc, 0.6 * sc, 0.8, 0.25), 1.0, 0.3)
+		PuffFx.burst(root, MIST[0], MIST[1], PuffFx.ring(8, 0.5 * sc, 0.6 * sc, 0.8, 0.25), 1.0, 0.26, {"glow": 0.3})
 		_petals(root, 5, Vector3(0, 0.25, 0) * sc, 0.8, 0.5, 0.26 * sc, 1.2)
 		_pollen(root, 34, Vector3(0, 0.25, 0) * sc, 0.9 * sc, 1.9, 1.5))
 	return true

@@ -113,10 +113,10 @@ def fall(r):
     lets_go = mix(*[at(mix(petal(r, 0.22, 600, 2600) * 0.9, dew(r, 1500 - 130 * i) * 0.45), t) for i, t in enumerate(PETALS)])
     knees = mix(thud(0.22, 130, 62, 0.05, 1.1) * 0.7, petal(r, 0.25, 400, 1700) * 0.8)
     body = mix(thud(0.34, 112, 46, 0.09, 1.3) * 1.1, petal(r, 0.4, 380, 1900) * 1.1)
-    return cut(room(r, mix(lets_go, at(knees, KNEES), at(body, DOWN), at(harp(r, 659.3, 0.8), 0.25) * 0.35, at(harp(r, 440.0, 0.9), DOWN - 0.1) * 0.5, at(dew(r, 1700), 1.62) * 0.5), "deck", 0.18), 1.8, 0.2)
+    return cut(room(r, mix(lets_go, at(knees, KNEES), at(body, DOWN), at(harp(r, 659.3, 0.8), 0.25) * 0.35, at(harp(r, 440.0, 0.9), DOWN - 0.1) * 0.5, at(dew(r, 1700), 1.45) * 0.5), "deck", 0.18), 1.8, 0.2)
 
 
 # When the petals let go, the knees touch and the body lies down (s into the death).
-PETALS = (0.10, 0.27, 0.44, 0.61)
-KNEES = 0.75
-DOWN = 1.30
+PETALS = (0.02, 0.15, 0.28, 0.41)
+KNEES = 0.55
+DOWN = 1.13
