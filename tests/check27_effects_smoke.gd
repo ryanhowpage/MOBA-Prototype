@@ -34,6 +34,7 @@ func run() -> void:
 	shields(u)
 	beacon()
 	teeth()
+	designator()
 	palettes()
 	recipes(u)
 	Game.world = null
@@ -187,6 +188,21 @@ func teeth() -> void:
 	for i in tips.size():
 		even = even and is_equal_approx(tips[i].angle_to(tips[i - 1]), TAU / 6.0)
 	check(even, "E31 six evenly spaced red teeth")
+
+
+func designator() -> void:
+	var u := Champion.new()
+	u.puppet = true
+	var model = ChampionModel.create(load("res://data/payload.tres"), Color.BLUE)
+	u.model = model
+	u.add_child(model)
+	for shot in 6:
+		model._paint = 0.0
+		model.on_attack()
+		if shot % 3 == 2:
+			FxDirector.play({"e": "passive", "pe": "paint", "st": "passive:payload", "unit": u, "x": 0.0, "z": 0.0})
+		check((model._paint > 0.0) == (shot % 3 == 2), "E35 remote shot " + str(shot + 1))
+	u.free()
 
 
 func palettes() -> void:
