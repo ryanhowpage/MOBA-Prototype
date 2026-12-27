@@ -36,8 +36,60 @@ func _ready() -> void:
 	check(storm.is_queued_for_deletion(), "Revive cannot restore a dead storm")
 	target.free()
 	_test_visibility()
+	await _test_pause()
 	get_tree().quit(int(failures != 0))
 
+
+
+class LiveWorld extends ClientWorld:
+	func _ready() -> void:
+		pass
+
+
+func _test_pause() -> void:
+	var world := LiveWorld.new()
+	world.net = DedicatedServer.new()
+	add_child(world)
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	world._on_effects([
+		{"k":"beam", "src":12, "team":0, "ch":true, "dur":0.15, "x":0, "z":0},
+		{"k":"area", "eid":1, "r":2, "delay":0.15, "stun":true, "x":0, "z":0},
+		{"k":"field", "eid":2, "r":2, "delay":0, "dur":0.15, "x":0, "z":0},
+		{"k":"cons", "eid":3, "kind":"wall", "team":0, "x1":0, "z1":0, "x2":3, "z2":0, "r":1, "delay":0, "dur":0.15}
+	])
+	var copies := [world._beams[12]] + world._standing_fx.values()
+	var voice := AudioStreamPlayer3D.new()
+	voice.stream = AudioStreamGenerator.new()
+	Audio.add_child(voice)
+	voice.play()
+	Game.paused = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	world._on_effects([{"k":"lens", "eid":4, "team":0, "x":0, "z":0, "dur":0.15}])
+	var lens = world._standing_fx[4]
+	var late := AudioStreamPlayer3D.new()
+	late.stream = AudioStreamGenerator.new()
+	Audio.add_child(late)
+	late.play()
+	await get_tree().create_timer(0.4).timeout
+	check(voice.stream_paused and late.stream_paused, "E106 positional effects pause, including new arrivals")
+	for i in copies.size():
+		var n = copies[i]
+		check(is_instance_valid(n) and n._time == 0.0, "E106 frozen " + ["beam", "circle", "field", "wall"][i])
+	check(camera.can_process() and is_instance_valid(lens) and not lens.can_process(), "E106 late copy freezes while camera runs")
+	world._on_effects([{"k":"effect_end", "eid":4}])
+	await get_tree().process_frame
+	check(not is_instance_valid(lens), "E106 removal during pause")
+	Game.paused = false
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(is_instance_valid(copies[0]) and copies[0]._time > 0.0, "E106 resumes from frozen time")
+	check(not voice.stream_paused and not late.stream_paused, "E106 effect voices resume")
+	voice.free()
+	late.free()
+	world.net.free()
+	world.free()
 
 
 class Sight:

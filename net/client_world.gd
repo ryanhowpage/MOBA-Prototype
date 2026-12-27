@@ -198,6 +198,11 @@ func _boot() -> void:
 		_finish_loading(loading)
 		_back_to_menu("Disconnected From The Server.")
 		return
+	# Record the map before draining buffered effects. A rejoining player
+	# may already be paused when those copies enter the tree.
+	for n in get_children():
+		_stage[n.get_instance_id()] = true
+	_sync_effect_pause()
 	net.units_spawned.connect(_on_spawned)
 	net.units_gone.connect(_on_gone)
 	net.snapshot_received.connect(_on_snapshot)
@@ -267,8 +272,6 @@ func _boot() -> void:
 				return
 	_finish_loading(loading)
 	_build_screen = null
-	for n in get_children():
-		_stage[n.get_instance_id()] = true
 	_started = true
 
 
@@ -387,7 +390,54 @@ func open_leave_prompt() -> void:
 var _last_render_usec := 0
 
 
+var _effects_paused := false
+var _frozen_modes := {}
+var _frozen_sounds := {}
+
+
+func _freeze_effect(n: Node) -> void:
+	if not n is Node3D or n is Unit or n is Camera3D or n is Jammer or n is TowerRuin or _stage.has(n.get_instance_id()):
+		return
+	if n.process_mode != Node.PROCESS_MODE_DISABLED:
+		_frozen_modes[n] = n.process_mode
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _sync_effect_pause() -> void:
+	var freeze := Game.paused and net != null and not net.replaying and _clips == null and (net.tape == null or not net.tape.on_air)
+	if not freeze:
+		if _effects_paused:
+			_resume_effects()
+		return
+	if not _effects_paused:
+		_effects_paused = true
+		child_entered_tree.connect(_freeze_effect)
+		for n in get_children():
+			_freeze_effect(n)
+	# Positional one-shots start on the next physics tick, possibly after
+	# the pause began. UI, music and ambient players are separate.
+	for n in Audio.get_children():
+		if n is AudioStreamPlayer3D and n.playing and not n.stream_paused:
+			n.stream_paused = true
+			_frozen_sounds[n] = true
+
+
+func _resume_effects() -> void:
+	_effects_paused = false
+	child_entered_tree.disconnect(_freeze_effect)
+	for n in _frozen_modes:
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			n.process_mode = _frozen_modes[n]
+	_frozen_modes.clear()
+	for sound in _frozen_sounds:
+		if is_instance_valid(sound):
+			sound.stream_paused = false
+	_frozen_sounds.clear()
+
+
 func _process(delta: float) -> void:
+	if _build_screen == null:
+		_sync_effect_pause()
 	var now := Time.get_ticks_usec()
 	var render_delta := delta
 	if _last_render_usec > 0 and net != null and not net.replaying:
@@ -2548,6 +2598,8 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _exit_tree() -> void:
+	if _effects_paused:
+		_resume_effects()
 	super()
 	# The detached world can outlive its connection for several frames.
 	if is_instance_valid(net):
