@@ -1,6 +1,5 @@
 extends Node
-## Each case creates a fresh roster and invokes its kit on authoritative game units.
-const Held := preload("res://tests/held.gd")
+## Run by res://tests/lore_bonds_sweep.tscn. Each case creates a fresh roster and invokes its kit on authoritative game units.
 const IDS := ["resupply_run", "still_point", "kill_count", "same_shift", "crack_and_go",
 	"hauled_out", "yard_and_builder", "hook_and_haul", "seal_the_seam", "scholar_and_core",
 	"immovable", "debris_rights", "feeding_ground", "same_wrecks", "apprentices_tail",
@@ -13,21 +12,6 @@ var a: Champion
 var b: Champion
 var enemy: Champion
 var syn: Synergies
-
-
-func _ready() -> void:
-	if get_tree().current_scene == self or get_parent() == get_tree().root:
-		run.call_deferred()
-
-
-func run() -> void:
-	for id in IDS:
-		if Held.bond_out(id):
-			continue
-		if not run_case(id):
-			failed += 1
-	print("Lane B failures: ", failed)
-	get_tree().quit(1 if failed else 0)
 
 
 func check(ok: bool, label: String) -> void:

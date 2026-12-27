@@ -15,8 +15,7 @@ var _maps: Array = MAPS
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("aa="):
-			if Display.has_method("set_antialiasing"):
-				Display.call("set_antialiasing", int(a.substr(3)))
+			Display.set_antialiasing(int(a.substr(3)))
 		elif a in MAPS:
 			_maps = [a]
 		else:

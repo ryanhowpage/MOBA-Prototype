@@ -61,9 +61,6 @@ func _run() -> void:
 	for f in 5:
 		await get_tree().process_frame
 	await _shot("select_5v5.png")
-	for f in 5:
-		await get_tree().process_frame
-	await _shot("select_5v5.png")
 	var screen := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
 	print("INFO  window %s, %d card columns, %d rows shown" % [screen.size, select._grid.columns, select._visible_rows])
 	var right_lane: OptionButton = select._bot_controls[1][4]["lane"]
