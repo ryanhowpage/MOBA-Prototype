@@ -125,6 +125,19 @@ class RelayKeeper(discord.Client):
             self._last_sent.append(msg)
         return links
 
+    async def send_once(self, ch: discord.abc.Messageable, text: str) -> tuple[str, str]:
+        """Send a queued text and say where its files go. Raises when trying again is safe and may
+        help. A text Discord refuses, or one it already took part of, is not sent again."""
+        self._last_sent = []
+        try:
+            links = await self.send_text(ch, text) if text else []
+        except Exception as e:
+            refused = isinstance(e, discord.HTTPException) and 400 <= e.status < 500 and e.status != 429
+            if not self._last_sent and not refused:
+                raise
+            return "failed", f"{type(e).__name__}: {e}"
+        return "sent", " ".join(links) or "empty"
+
     async def post_replacing(self, key: str, ch: discord.abc.Messageable, text: str) -> list[str]:
         """Post a version announcement and delete the bot's previous post about the same item
         (Ryan: each channel shows only the latest post per game version / launcher)."""
@@ -250,18 +263,18 @@ class RelayKeeper(discord.Client):
         if batch.items:
             body = format_items([texts[p] for p in batch.items])
             # A failed send leaves the files queued and the digest slot open for retry.
-            links = await self.send_text(ch, body) if body else []
+            dest, note = await self.send_once(ch, body)
             if body:
                 self.store.set("updates:last_post", time.time())
             for p in batch.items:
-                self.mailbox.move(p, "sent", " ".join(links) or "empty")
+                self.mailbox.move(p, dest, note)
             done += len(batch.items)
         for p in batch.statuses:
             text = scrub_mentions(texts[p]).strip()
-            links = await self.send_text(ch, text) if text else []
+            dest, note = await self.send_once(ch, text)
             if text and not away:
                 self.store.set("updates:last_post", time.time())
-            self.mailbox.move(p, "sent", " ".join(links) or "empty")
+            self.mailbox.move(p, dest, note)
             done += 1
         return done
 

@@ -1,5 +1,5 @@
 extends Node3D
-## Run res://tests/check27_units.tscn headless. No match or bot loop.
+## Run res://tests/check27_units_smoke.tscn headless. No match or bot loop.
 
 class LaneProbe extends JungleAI:
 	func _think_lane(_hp_ratio: float) -> void:
