@@ -124,7 +124,7 @@ class EvaluationTests(unittest.TestCase):
             return model
 
         source = model_for(["x", "y"], ["advance", "last_hit"])
-        target = model_for(["x", "y", "attack_cd"], ["advance", "last_hit", "hit_low", "step_up"])
+        target = model_for(["x", "y", "attack_cd"], ["advance", "last_hit", "hit_low", "step_up", "spell_hit"])
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "old.json"
             export(source, path)
@@ -134,6 +134,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertAlmostEqual((new[1] - new[0]).item(), (old[1] - old[0]).item(), places=5)
         self.assertAlmostEqual((new[2] - new[1]).item(), -2., places=5)
         self.assertAlmostEqual((new[3] - new[0]).item(), -2., places=5)
+        self.assertAlmostEqual((new[4] - new[1]).item(), 2., places=5)
 
     def test_initialize_larger_network(self):
         import gymnasium as gym

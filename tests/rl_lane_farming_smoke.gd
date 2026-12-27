@@ -100,7 +100,7 @@ func _ready() -> void:
 	agent.set_action({"order": 13})
 	check(c.cooldowns.Q > 0.0 and agent.no_effect.spell_hit == 0, "Takes a minion with a spell while the rival is close")
 	agent.set_action({"order": 13})
-	check(agent.no_effect.spell_hit == 1, "No spell ready counts as ineffective")
+	check(agent.no_effect.spell_hit == 0 and (c.attack_target == m or bot.note == "last_hit_wait"), "Last-hits as usual while no spell is ready")
 	var r: Champion = agent.rival
 	var second := Agent.new()
 	second.weights = agent.weights

@@ -27,8 +27,9 @@ def make_policy(env, seed, log_dir=None, gamma=0.99, gae_lambda=0.95,
                policy_kwargs={"net_arch": list(net), "activation_fn": torch.nn.ReLU})
 
 
-# The older action whose odds a new one starts from.
-NEW_ACTION_LIKE = {"step_up": "advance"}
+# The older action whose odds a new one starts from, and how much rarer or more common it is
+# than that. spell_hit does what last_hit does and more, so it takes over from the start.
+NEW_ACTIONS = {"step_up": ("advance", -2.), "spell_hit": ("last_hit", 2.)}
 
 
 def initialize_policy(model, path):
@@ -67,10 +68,11 @@ def initialize_policy(model, path):
         for index, (layer, params) in enumerate(zip(layers, actor["layers"])):
             weights, bias = params["w"], params["b"]
             if index == 2 and new_actions:
-                # A new action starts as a rarer choice wherever the policy picks the one it resembles.
-                like = [source["actions"].index(NEW_ACTION_LIKE.get(name, "last_hit")) for name in new_actions]
+                # A new action starts out where the policy picks the one it resembles.
+                old, shift = zip(*(NEW_ACTIONS.get(name, ("last_hit", -2.)) for name in new_actions))
+                like = [source["actions"].index(name) for name in old]
                 weights = np.hstack([weights, weights[:, like]])
-                bias = np.append(bias, bias[like] - 2.)
+                bias = np.append(bias, bias[like] + shift)
             if index == 0:
                 weights = weights / actor["std"][:, None]
                 bias = bias - actor["mean"] @ weights

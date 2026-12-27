@@ -257,8 +257,9 @@ func set_action(action) -> void:
 		11:
 			_hit(true)
 		13:
-			# Q, W and E go at a visible rival first. This one only takes minions.
-			if not _spell_hit():
+			# Q, W and E go at a visible rival first. This one only takes minions, and
+			# last-hits as usual while no spell can: the policy can't see when one could.
+			if not _spell_hit() and not _last_hit():
 				no_effect[key] += 1
 		_:
 			if not _cast(key):
