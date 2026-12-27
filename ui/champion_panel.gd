@@ -31,7 +31,6 @@ const BARS_RIGHT := LEFT + 556.0
 ## Reserve the right end of the resource bars while Breach Surge is active.
 const SURGE_RECT := Rect2(SPELL_X, 82, BARS_RIGHT - SPELL_X, 35)
 
-const COL_BG := DarkRelay.UI_BG
 const COL_BORDER := DarkRelay.HULL_EDGE
 const COL_HP := Color("4FD67A")
 const COL_HP_TOP := Color("7BEBA0")

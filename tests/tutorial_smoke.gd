@@ -27,7 +27,7 @@ func _ready() -> void:
 		var inside := card.get_child(0) as Control
 		check(card.size.y > 250.0 and card.size.y >= inside.get_combined_minimum_size().y, "%s holds its picture and text" % card.name)
 	picker.pick_voyager("rime")
-	check(picker.faces.filter(func(f: VoyagerCard) -> bool: return f.is_picked()).map(func(f: VoyagerCard) -> String: return f.voyager.display_name) == ["Rime"],
+	check(picker.faces.filter(func(f: VoyagerCard) -> bool: return f._picked).map(func(f: VoyagerCard) -> String: return f.voyager.display_name) == ["Rime"],
 		"one Voyager is picked at a time")
 	var esc := InputEventAction.new()
 	esc.action = "main_menu"

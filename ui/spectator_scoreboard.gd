@@ -1,8 +1,7 @@
 class_name SpectatorScoreboard
 extends Control
 ## The spectator's scoreboard along the bottom of the screen, laid out like a
-## broadcast scoreboard (ui/spectator_hud.gd builds it; it replaced the old
-## Voyager list in the top-left corner).
+## broadcast scoreboard (ui/spectator_hud.gd builds it).
 ##
 ## Two teams: the teams face each other across the middle. Each row is one
 ## Voyager, mirrored on the right: portrait (with level and respawn timer)
@@ -72,6 +71,20 @@ func _draw() -> void:
 	_row_hits.clear()
 	_item_hits.clear()
 	var teams: Array = Scoreboard.display_teams()
+	var totals := _totals()
+	var gold: Array = totals[0]
+	var kills: Array = totals[1]
+	var towers: Array = totals[2]
+	var font := get_theme_default_font()
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
+	if teams.size() >= 3:
+		_draw_three(font, teams, gold, kills, towers)
+	elif teams.size() == 2:
+		_draw_two(font, teams, gold, kills, towers)
+
+
+## Net worth, kills and original towers standing, each by team.
+static func _totals() -> Array:
 	var gold := [0, 0, 0]
 	var kills := [0, 0, 0]
 	var towers := [0, 0, 0]
@@ -83,12 +96,7 @@ func _draw() -> void:
 			kills[u.team] += u.kills
 		elif u is Tower and u.alive and not u.is_recaptured:
 			towers[u.team] += 1
-	var font := get_theme_default_font()
-	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
-	if teams.size() >= 3:
-		_draw_three(font, teams, gold, kills, towers)
-	elif teams.size() == 2:
-		_draw_two(font, teams, gold, kills, towers)
+	return [gold, kills, towers]
 
 
 # ------------------------------------------------------------ two teams
@@ -136,7 +144,6 @@ func _draw_row_two(font: Font, c, side: int, y: float, col: Color) -> void:
 	if c == following:
 		draw_rect(hit, Color(col, 0.24))
 	var al := HORIZONTAL_ALIGNMENT_RIGHT if side == 0 else HORIZONTAL_ALIGNMENT_LEFT
-	var far := HORIZONTAL_ALIGNMENT_LEFT if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 	# Number key in the middle column.
 	var key := key_label(order.find(c))
 	draw_string(font, Vector2(_x(side, -MID / 2.0 + 2, MID / 2.0 - 4), y + 23), key, al, MID / 2.0 - 4, 12, COL_DIM)
@@ -292,14 +299,6 @@ func _coin(at: Vector2) -> void:
 
 func _tower_glyph(at: Vector2, col: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(6, 6), at + Vector2(-6, 6)]), col.lightened(0.2))
-
-
-static func _towers_left(t: int) -> int:
-	var n := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u is Tower and u.alive and not u.is_recaptured and u.team == t:
-			n += 1
-	return n
 
 
 static func _short(s: String, n: int) -> String:

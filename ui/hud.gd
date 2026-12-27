@@ -14,9 +14,6 @@ signal team_buff_pressed(index)
 signal minimap_move(p, fresh)
 
 var champ = null
-## The opponent, set by main.gd. The scoreboard lists every champion, so the
-## HUD itself no longer needs it.
-var enemy = null
 ## Set by net/client_world.gd in an online match: the server restarts the
 ## match itself, so the R and F1 hints change.
 var online := false
@@ -602,9 +599,8 @@ func _refresh_side_panels() -> void:
 	if _help_box.visible != help_on:
 		_help_box.visible = help_on
 		_sync_help_box()
-	for c in [_objectives]:
-		if c != null and is_instance_valid(c):
-			c.visible = not _overlay_open and not FirstMatches.hides("timers")
+	if is_instance_valid(_objectives):
+		_objectives.visible = not _overlay_open and not FirstMatches.hides("timers")
 	if _corner != null:
 		_corner.visible = not _overlay_open
 		_controls_button.visible = not Game.game_over
@@ -1154,11 +1150,6 @@ func _load_shop_size() -> void:
 	_shop_height = maxf(0.0, float(Display.setting(cfg, "shop", "height", 0.0)))
 
 
-## Back to the default shop size (the shop's Reset Size button, double-click on an edge).
-func reset_shop_size() -> void:
-	_on_shop_resize_dragged(0, 0.0, true)
-
-
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
 	c.anchor_left = al
 	c.anchor_top = at
@@ -1356,8 +1347,6 @@ func ping_wheel_open() -> bool:
 	return _ping_wheel != null and _ping_wheel.visible
 
 
-## World point under screen point `m` if it is over the minimap, else null
-## (so a ping can be dropped on the minimap).
 ## The ally whose portrait or off-screen arrow is under
 ## screen point `m`, or null. Global abilities (Lagrange's W and R) aim there.
 func ally_under(m: Vector2):
@@ -1372,6 +1361,8 @@ func ally_under(m: Vector2):
 	return null
 
 
+## World point under screen point `m` if it is over the minimap, else null
+## (so a ping can be dropped on the minimap).
 func minimap_point(m: Vector2):
 	if _minimap == null or not _minimap.visible or not _minimap.get_global_rect().has_point(m):
 		return null
@@ -1402,7 +1393,6 @@ func _on_ping_shown(ping: Dictionary) -> void:
 	notice(Pings.feed_text(ping), Pings.type_info(ping.type).color)
 
 
-## Short message in the centered feed, e.g. why G did nothing.
 ## Announces the utility quest's completion reward in the feed when the quest
 ## item turns into its upgrade. Reads the inventory, so it works online too.
 func _watch_quest() -> void:
@@ -1424,6 +1414,7 @@ func freeze_scores() -> void:
 	_scores.freeze()
 
 
+## Short message in the centered feed, e.g. why G did nothing.
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 	if text == "":
 		return
@@ -1467,14 +1458,6 @@ func open_playtest_note() -> void:
 			notice("You can send another playtest note in %d s." % ceili(left), Color(1.0, 0.8, 0.6))
 			return
 	_note.open(PlaytestNote.capture(get_viewport()))
-
-
-func playtest_note_open() -> bool:
-	return _note != null and _note.is_open()
-
-
-func chat_open() -> bool:
-	return _chat != null and _chat.is_open()
 
 
 ## A chat line from the server (net/client_world.gd), ours included.

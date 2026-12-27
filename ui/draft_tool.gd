@@ -1010,11 +1010,6 @@ func tier_place(id: String, row: int, at := -1) -> void:
 		_refresh_tiers.call_deferred()
 
 
-func open_tier_list(n: String) -> void:
-	_tier_list = n
-	_refresh_tiers()
-
-
 func tier_new() -> void:
 	_list_title.release_focus()
 	var l := store.new_list("My Tier List", _start_blank)
@@ -1070,11 +1065,6 @@ func paste_code(code: String) -> void:
 		return
 	_tier_list = n
 	_refresh_tiers()
-
-
-## The open tier list's name (for tests).
-func open_list_name() -> String:
-	return _tier_list
 
 
 # ------------------------------------------------------------ mock draft
@@ -1300,11 +1290,6 @@ func set_mock_side(i: int) -> void:
 		for t in 3:
 			_watch_styles[t].select(DraftAI.STYLES.find(team_ai[t].style))
 	restart_mock()
-
-
-## Turns Watch AI Vs AI on or off (from code and tests).
-func set_watching(on: bool) -> void:
-	set_mock_side(DraftToolStore.format_teams(mock.format) if on else 0)
 
 
 func set_watch_list(team: int, list_name: String) -> void:
