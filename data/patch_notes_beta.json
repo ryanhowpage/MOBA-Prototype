@@ -6,8 +6,7 @@
 			"Finishing the Delta lesson now keeps your place in Start Here.",
 			"The Relay Spectator no longer crashes when you sign in, enter a DEV tester code or restart with a saved code.",
 			"Strafe: During Hot Mags (W), attack-move now keeps her walking while she shoots the nearest enemy in range, minions included. When she reaches the spot you clicked, she stands and attacks as usual.",
-			"Fixed: Strafe's guns now point at her target when she shoots while walking with Hot Mags.",
-			"Fixed: In online matches, your own basic attack no longer sounds twice after a dash, after an attack speed buff ends, or when your Voyager picks its own target."
+			"Fixed: Strafe's guns now point at her target when she shoots while walking with Hot Mags."
 		]},
 		{"date":"2026-12-24","title":"Fight Clips menu fix","notes":[
 			"Fix: With Menu Background set to Fight Clips, the menu's shade and caption no longer disappear behind the video when the fight changes.",
