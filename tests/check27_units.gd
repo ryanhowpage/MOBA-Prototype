@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp, recasts]:
+	for test in [orders, jumps, camp, recasts, reboot]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -118,3 +118,16 @@ func recasts() -> void:
 	h.hawser.snagged = champ("glass", 1, 3)
 	h.recall_left = 5
 	check(h.cast("W", Vector3.ZERO) and not h.is_recalling(), "D6 Hawser")
+
+
+func reboot() -> void:
+	var c := champ("goobler")
+	c._spawn_pet()
+	var p: Pet = c.pet
+	p.burn_time = 4
+	p.silence_time = 3
+	p.shred_time = 3
+	p.shred_stacks = 3
+	p.power_down()
+	p.rebuild(1.0)
+	check(p.burn_time == 0 and p.silence_time == 0 and p.shred_stacks == 0, "D7 reboot")
