@@ -1175,8 +1175,8 @@ func _on_draft(state: Dictionary) -> void:
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
 		_close_reactor()
-		# A Voyager chosen to ban must not carry over as the pick choice.
-		if _last_draft_phase == "ban":
+		# Never carry a choice between bans and picks in either direction.
+		if _last_draft_phase == "ban" or draft_phase == "ban":
 			_selected = ""
 		_last_draft_phase = draft_phase
 	# Our pick is locked or taken by someone else: drop the selection.
