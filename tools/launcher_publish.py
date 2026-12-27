@@ -47,6 +47,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -378,6 +379,8 @@ def cmd_build(args, cfg):
 
 
 def cmd_launcher(args, cfg):
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", args.version or ""):
+        sys.exit("--version must be a dotted number, for example 1.1.0.")
     folder = args.app
     path = os.path.abspath(args.file)
     if FORBIDDEN_EXE_TEXT in os.path.basename(path):

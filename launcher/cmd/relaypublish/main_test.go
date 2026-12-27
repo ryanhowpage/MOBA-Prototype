@@ -79,3 +79,52 @@ func TestSpectatorDryRun(t *testing.T) {
 		}
 	}
 }
+
+
+type latestResponse struct {
+	status int
+	body   string
+}
+
+func (r latestResponse) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Method != "GET" || !strings.HasSuffix(req.URL.Path, "/launcher/latest.json") {
+		panic("unexpected publish request")
+	}
+	return &http.Response{StatusCode: r.status, Body: io.NopCloser(strings.NewReader(r.body)), Request: req}, nil
+}
+
+func TestLauncherPublishGuard(t *testing.T) {
+	old := httpClient
+	defer func() { httpClient = old }()
+	c := config{endpoint: "https://example.invalid", bucket: "test"}
+	const latest = `{"version":"1.9.0","sha256":"same"}`
+	for _, tc := range []struct {
+		version, hash string
+		status        int
+		body          string
+		rollback      bool
+		skip          bool
+		publish       bool
+		wantErr       bool
+	}{
+		{"", "", 404, "", false, false, false, true},
+		{"1", "", 404, "", false, false, false, true},
+		{"1..0", "", 404, "", false, false, false, true},
+		{"1.0 ", "", 404, "", false, false, false, true},
+		{"1.1.0", "new", 404, "", false, false, true, false},
+		{"1.1.0", "new", 503, "", false, false, false, true},
+		{"1.1.0", "new", 200, "{}", false, false, false, true},
+		{"1.1.0", "new", 200, latest, false, false, false, true},
+		{"1.1.0", "new", 200, latest, true, false, true, false},
+		{"1.9.0", "new", 200, latest, false, false, false, true},
+		{"1.9.0", "new", 200, latest, false, true, false, false},
+		{"1.9.0", "same", 200, latest, false, false, false, false},
+		{"1.10.0", "new", 200, latest, false, false, true, false},
+	} {
+		httpClient = &http.Client{Transport: latestResponse{tc.status, tc.body}}
+		ok, err := c.shouldPublish(tc.version, tc.hash, tc.rollback, tc.skip)
+		if ok != tc.publish || (err != nil) != tc.wantErr {
+			t.Errorf("%+v: publish=%v err=%v", tc, ok, err)
+		}
+	}
+}

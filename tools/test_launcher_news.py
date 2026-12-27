@@ -21,6 +21,18 @@ class LauncherNews(unittest.TestCase):
             self.assertEqual(failure.exception.code, 2)
             config.assert_not_called()
 
+    def test_invalid_first_app_version(self):
+        from types import SimpleNamespace
+        with patch.object(publish, "get_json", return_value=None), \
+                patch.object(publish, "upload_objects") as upload, patch.object(publish, "put") as put:
+            for app in ("launcher", "spectator"):
+                for version in ("", " ", "1", "1..0", "1.-2", "v1.0", "1.0 "):
+                    args = SimpleNamespace(app=app, file=__file__, dry_run=False, version=version)
+                    with self.subTest(app=app, version=version), self.assertRaises(SystemExit):
+                        publish.cmd_launcher(args, {"endpoint": "local", "bucket": "test"})
+            upload.assert_not_called()
+            put.assert_not_called()
+
     def test_app_versions(self):
         from types import SimpleNamespace
         args = SimpleNamespace(app="launcher", file=__file__, dry_run=False,
