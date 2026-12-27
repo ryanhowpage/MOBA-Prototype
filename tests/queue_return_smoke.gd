@@ -17,6 +17,7 @@ func _ready() -> void:
 	ping_privacy()
 	draft_grace()
 	slow_load_rejoin()
+	guest_handover()
 	expected_match()
 	print("queue_return_smoke: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
@@ -270,6 +271,65 @@ func slow_load_rejoin() -> void:
 	check(s._seats[0][0] == 7, "old disconnect cannot evict the replacement")
 	s.free()
 	get_tree().set_multiplayer(null, path)
+
+
+class GuestServer extends RejoinServer:
+	func _admit_account(_peer_id: int, _ticket: String) -> Dictionary:
+		return {}
+
+
+func guest_handover() -> void:
+	var proof := "0123456789abcdef".repeat(2)
+	var spells := ["jammer", "revive"]
+	for mode in ["match", "draft", "tournament"]:
+		var selecting: bool = mode == "draft"
+		var s := GuestServer.new()
+		s.name = "GuestFixture"
+		var path := NodePath(str(get_path()) + "/GuestFixture")
+		get_tree().set_multiplayer(LocalRPC.new(), path)
+		add_child(s)
+		s.is_server = true
+		s.phase = s.PHASE_DRAFT if selecting else s.PHASE_MATCH
+		s._seats = [[8], [9]]
+		s._peers[8] = {"name": "Pilot", "team": 0, "seat": 0, "champ": null, "guest_proof": proof}
+		if selecting:
+			s.draft = Draft.new()
+			s.draft.setup(s.draft_rules, 2, 1, ChampionSelect.find_champions(), 0, 123)
+			s.draft.set_human(0, 0, true, 8, "Pilot")
+			s.draft.set_spells(0, 0, spells)
+		elif mode == "tournament":
+			s.comp.draft_format = Competition.FORMAT_TOURNAMENT
+		else:
+			for invalid in ["z".repeat(32), "+" + proof.left(31)]:
+				s._peers[8].guest_proof = invalid
+				s._pending[7] = 0.0
+				s.rpc_hello(s.PROTOCOL_VERSION, "Pilot", "", "", "", "guest:" + invalid)
+				check(s._seats[0][0] == 8, "even a matching malformed proof cannot take a seat")
+			s._peers[8].guest_proof = proof
+			for ticket in ["", "guest:" + proof.left(31) + "0", "guest:" + proof + "0"]:
+				s._pending[7] = 0.0
+				s.rpc_hello(s.PROTOCOL_VERSION, "Pilot", "", "", "", ticket)
+				check(s._seats[0][0] == 8 and not s._peers.has(7), "name or incorrect proof cannot replace a guest")
+			s._peers[8].account = "alpha"
+			s._pending[7] = 0.0
+			s.rpc_hello(s.PROTOCOL_VERSION, "Pilot", "", "", "", "guest:" + proof)
+			check(s._seats[0][0] == 8, "guest proof cannot replace an account")
+			s._peers[8].erase("account")
+			s._pending[7] = 0.0
+			s.rpc_spectate(s.PROTOCOL_VERSION, "Viewer", "", "", "", "guest:" + proof)
+			check(s._spectators.has(7) and s._seats[0][0] == 8, "spectating with proof leaves the player seated")
+			s._on_peer_disconnected(7)
+		s._pending[7] = 0.0
+		s.rpc_hello(s.PROTOCOL_VERSION, "Renamed", "", "", "", "guest:" + proof)
+		check(s._seats[0][0] == 7 and not s._peers.has(8), "E127 guest reclaims occupied seat in " + mode)
+		s._on_peer_disconnected(8)
+		check(s._seats[0][0] == 7, "old guest disconnect leaves replacement seated")
+		check(s._held_seats.is_empty(), "handover leaves no stale seat reservation")
+		if selecting:
+			check(s.draft != null and s.draft.seats[0][0].peer == 7 and s.draft.seats[0][0].spells == spells,
+				"guest handover preserves Voyager select loadout")
+		s.free()
+		get_tree().set_multiplayer(null, path)
 
 
 class HelloServer extends DedicatedServer:

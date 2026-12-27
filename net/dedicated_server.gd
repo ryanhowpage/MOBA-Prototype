@@ -5096,11 +5096,23 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	var account: String = identity.get("account", "")
 	if not account.is_empty():
 		player_name = identity.name
+		guest_proof = ""
+	elif guest_proof.length() != 32 or not guest_proof.is_valid_hex_number() or guest_proof[0] in ["+", "-"]:
+		guest_proof = ""
 	var previous := _account_peer(_peers, account)
+	if not guest_proof.is_empty():
+		for id in _peers:
+			var peer: Dictionary = _peers[id]
+			if not peer.has("account") and peer.get("guest_proof") == guest_proof:
+				previous = id
+				break
 	var seat := _free_seat_for_newcomer()
 	if previous != 0:
 		seat = [_peers[previous].team, _peers[previous].seat]
 	var held_name := "@" + account if not account.is_empty() else _held_name_for(PlayerProfile.sanitize(player_name))
+	if previous != 0 and account.is_empty():
+		# The synchronous tournament disconnect holds the old unique label.
+		held_name = _peers[previous].name
 	var rejoining := false
 	if _tournament() and phase != PHASE_LOBBY:
 		rejoining = _held_seats.has(held_name) and phase in [PHASE_MATCH, PHASE_DRAFT]
@@ -5113,8 +5125,6 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 		if seat.is_empty():
 			_disconnect_account(peer_id, "This %s match is over." % ranked.mode if ranked.over else "This %s match is for other players." % ranked.mode)
 			return
-	if guest_proof.length() != 32 or not account.is_empty():
-		guest_proof = ""
 	var key := _return_key(account, player_name, guest_proof)
 	var returning := []
 	if not _tournament() and ranked == null and previous == 0:
@@ -5133,7 +5143,10 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if seat.is_empty():
 		_reject_and_close(peer_id, "The match is full.")
 		return
-	_replace_account(identity)
+	if previous != 0 and account.is_empty():
+		_handover_peer(previous, "Reconnected from another place.", true)
+	else:
+		_replace_account(identity)
 	# Replacement disconnects the previous peer synchronously and may create a hold.
 	rejoining = rejoining or (previous != 0 and _held_seats.has(held_name))
 	var asked := player_name
@@ -5264,6 +5277,14 @@ func _account_peer(peers: Dictionary, account: String) -> int:
 	return 0
 
 
+func _handover_peer(other: int, reason: String, taking_seat: bool) -> void:
+	_account_replacement = true
+	_draft_handover = taking_seat and phase == PHASE_DRAFT
+	_disconnect_account(other, reason)
+	_draft_handover = false
+	_account_replacement = false
+
+
 func _replace_account(identity: Dictionary, taking_seat := true) -> void:
 	if not identity.has("account"):
 		return
@@ -5271,11 +5292,7 @@ func _replace_account(identity: Dictionary, taking_seat := true) -> void:
 		for other in peers.keys():
 			var current: Dictionary = peers[other]
 			if current.get("account") == identity.account:
-				_account_replacement = true
-				_draft_handover = taking_seat and phase == PHASE_DRAFT
-				_disconnect_account(other, "Signed in from another place.")
-				_draft_handover = false
-				_account_replacement = false
+				_handover_peer(other, "Signed in from another place.", taking_seat)
 			elif str(current.name).to_lower() == str(identity.name).to_lower():
 				current.name = _unique_name(current.name, "Guest")
 				if is_instance_valid(current.get("champ")):
