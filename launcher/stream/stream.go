@@ -40,7 +40,7 @@ func New(o Options) (*App, error) {
 	}
 	host := fmt.Sprintf("127.0.0.1:%d", appPort)
 	a := &App{e: newEngine(file, "http://"+host), host: host}
-	a.e.engineExe = findEngine(o.Engine, filepath.Dir(o.Exe))
+	a.e.engineExe = findEngine(o.Engine, filepath.Dir(o.Exe), filepath.Join(filepath.Dir(o.Exe), "RelayEngine", "bin", "64bit"))
 	if a.e.settings().Uses == usesRelay && a.e.engineExe == "" {
 		a.e.set.Uses = usesOBS
 	}
