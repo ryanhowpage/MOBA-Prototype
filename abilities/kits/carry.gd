@@ -121,7 +121,8 @@ func seat_point() -> Vector3:
 		var at := (1.0 - left / total) * (path.size() - 1)
 		var i := mini(int(at), path.size() - 2)
 		return path[i].lerp(path[i + 1], at - i)
-	return host.global_position + seat.rotated(Vector3.UP, host.rotation.y)
+	# A host against the map's edge can turn its wing side out over it.
+	return Game.clamp_to_map(host.global_position + seat.rotated(Vector3.UP, host.rotation.y))
 
 
 func follow() -> void:
