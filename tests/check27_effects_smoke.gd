@@ -32,6 +32,7 @@ func run() -> void:
 	dashes(u)
 	aims(u)
 	shields(u)
+	beacon()
 	palettes()
 	recipes(u)
 	Game.world = null
@@ -129,6 +130,30 @@ func shields(u: Rider) -> void:
 	var waiting := OrbitFx.wear(u, "WaitForNetwork", 2.0, true)
 	waiting._process(0.2)
 	check(not waiting.is_queued_for_deletion(), "D129 wait for the first shield snapshot")
+
+
+func beacon() -> void:
+	var r := CaptureReactor.new()
+	r.rules = load("res://data/spire_beacon.tres")
+	r.state = "reforming"
+	r.last_captor = 0
+	add_child(r)
+	Game.map_info["reactor"] = r
+	var server := DedicatedServer.new()
+	for sight in [Vision.new(), ClientVision.new()]:
+		Game.vision = sight
+		var edge := Vector2(r.rules.reveal_radius, 0)
+		var zone := {"team": 1, "x": edge.x, "z": 0.0, "fx": {"k": "zone"}}
+		check(sight.point_seen(0, edge) and server._effects_for(7, 0, [zone]).size() == 1, "E30 Beacon shows enemy zone")
+		check(not sight.point_seen(1, edge) and not sight.point_seen(0, edge + Vector2.RIGHT), "E30 team and radius")
+		r.state = "ready"
+		check(not sight.point_seen(0, edge), "E30 expired")
+		r.state = "reforming"
+		Game.vision = null
+		sight.free()
+	server.free()
+	Game.map_info.erase("reactor")
+	r.free()
 
 
 func palettes() -> void:
