@@ -169,14 +169,18 @@ class RelayKeeper(discord.Client):
         async with self._mail_lock:
             try:
                 await asyncio.to_thread(self.mailbox.pull)
-                posted = await self.process_outbox()
-                posted += await self.process_ops()
-                if time.time() - self._last_heartbeat > 1800:
-                    self._last_heartbeat = time.time()
-                    await asyncio.to_thread(self.mailbox.heartbeat, self.health_info())
-                    await asyncio.to_thread(self.mailbox.write_json, "status/channels.json", self.channel_map())
-                msg = f"Relay Keeper: posted {posted} outbox file(s)" if posted else "Relay Keeper: heartbeat"
-                await asyncio.to_thread(self.mailbox.push, msg)
+                posted = 0
+                try:
+                    posted = await self.process_outbox()
+                    posted += await self.process_ops()
+                    if time.time() - self._last_heartbeat > 1800:
+                        self._last_heartbeat = time.time()
+                        await asyncio.to_thread(self.mailbox.heartbeat, self.health_info())
+                        await asyncio.to_thread(self.mailbox.write_json, "status/channels.json", self.channel_map())
+                finally:
+                    # The next pull resets the checkout. Preserve moves even if a later send fails.
+                    msg = f"Relay Keeper: posted {posted} outbox file(s)" if posted else "Relay Keeper: heartbeat"
+                    await asyncio.to_thread(self.mailbox.push, msg)
                 self.ok("mailbox")
             except Exception as e:  # keep the loop alive
                 await self.report("mailbox", e)
@@ -199,35 +203,33 @@ class RelayKeeper(discord.Client):
             self.mailbox.move(post, dest, note)
             self.mailbox.move(sidecar, dest)
             done += 1
-        if holds.hold_until(self.store, "main", utcnow()):
-            # LIVE news waits in outbox/ until the go-live time (holds.py).
-            batch.items = [p for p in batch.items if not holds.has_live_line(p.read_text(encoding="utf-8"))]
         if ch is None:
             return done  # unrouted files wait for the updates channel
-        # Text updates go out as a digest at most once per interval (Ryan, 12-15: once a day).
-        # Attachments (like the daily roadmap PDF) still post as soon as they arrive.
         hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
         last = float(self.store.get("updates:last_post", 0))
-        if batch.statuses and holds.away_until(self.store, utcnow()):
-            # Away mode (holds.py): the newest status checklist posts right away with
-            # Ryan's ping; LIVE:/BETA: items still wait for their digest window.
+        due = time.time() - last >= hours * 3600
+        away = holds.away_until(self.store, utcnow())
+        if not due:
+            batch.items = []
+            if not away:
+                batch.statuses = []
+        # Read each candidate once, including during LIVE holds. Isolate damaged files.
+        texts = {}
+        held = holds.hold_until(self.store, "main", utcnow())
+        for p in batch.items + batch.statuses:
+            try:
+                texts[p] = p.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as e:
+                self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+                done += 1
+        batch.items = [p for p in batch.items if p in texts and not (held and holds.has_live_line(texts[p]))]
+        batch.statuses = [p for p in batch.statuses if p in texts]
+        # Away checklists go out immediately without using the daily digest slot.
+        if batch.statuses:
             for old in batch.statuses[:-1]:
                 self.mailbox.move(old, "sent", "superseded by a newer status")
                 done += 1
             batch.statuses = batch.statuses[-1:]
-            if batch.items and time.time() - last >= hours * 3600:
-                self.store.set("updates:last_post", time.time())
-            else:
-                batch.items = []
-        elif (batch.items or batch.statuses) and time.time() - last >= hours * 3600:
-            self.store.set("updates:last_post", time.time())
-            # Only the newest status checklist matters; older ones are superseded.
-            for old in batch.statuses[:-1]:
-                self.mailbox.move(old, "sent", "superseded by a newer status")
-                done += 1
-            batch.statuses = batch.statuses[-1:]
-        else:
-            batch.items, batch.statuses = [], []
         for f, cap in batch.attachments:
             try:
                 if f.stat().st_size > MAX_ATTACH:
@@ -246,23 +248,20 @@ class RelayKeeper(discord.Client):
                     self.mailbox.move(cap, "failed")
             done += 1
         if batch.items:
-            texts = [p.read_text(encoding="utf-8") for p in batch.items]
-            body = format_items(texts)
-            try:
-                links = await self.send_text(ch, body) if body else []
-                for p in batch.items:
-                    self.mailbox.move(p, "sent", " ".join(links) or "empty")
-            except discord.HTTPException as e:
-                for p in batch.items:
-                    self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+            body = format_items([texts[p] for p in batch.items])
+            # A failed send leaves the files queued and the digest slot open for retry.
+            links = await self.send_text(ch, body) if body else []
+            if body:
+                self.store.set("updates:last_post", time.time())
+            for p in batch.items:
+                self.mailbox.move(p, "sent", " ".join(links) or "empty")
             done += len(batch.items)
         for p in batch.statuses:
-            text = scrub_mentions(p.read_text(encoding="utf-8")).strip()
-            try:
-                links = await self.send_text(ch, text) if text else []
-                self.mailbox.move(p, "sent", " ".join(links) or "empty")
-            except discord.HTTPException as e:
-                self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+            text = scrub_mentions(texts[p]).strip()
+            links = await self.send_text(ch, text) if text else []
+            if text and not away:
+                self.store.set("updates:last_post", time.time())
+            self.mailbox.move(p, "sent", " ".join(links) or "empty")
             done += 1
         return done
 
