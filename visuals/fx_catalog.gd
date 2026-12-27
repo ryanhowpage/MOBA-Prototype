@@ -185,13 +185,13 @@ const RECIPES := {
 	"sapper:E": ["A86B1C", "FFE2B0", "blast", "hex", "wings", ""],
 	"sapper:R": ["FFA52F", "FFF0D0", "blast", "reticle", "nova", ""],
 	"passive:sapper": ["B5741E", "FFA52F", "blast", "", "implode", ""],
-	# Gemini (Voyager Test): the Near pilot's gold and the Far pilot's blue
-	# ("stars"): bolts, slashes, a swap and a twin link (visuals/gemini_fx.gd).
-	"gemini:Q": ["AAC3FF", "FFD25A", "stars", "", "burst", "bolt"],
-	"gemini:W": ["90A4D8", "FFE59A", "stars", "chevrons", "wings", ""],
-	"gemini:E": ["FFC93A", "AAC3FF", "stars", "", "spiral", ""],
-	"gemini:R": ["7080A8", "FFD25A", "stars", "sigil", "nova", ""],
-	"passive:gemini": ["FFD25A", "AAC3FF", "stars", "", "ring", ""],
+	# Gemini (Voyager Test): the Near pilot's gold and the Far pilot's pale
+	# starlight ("stars"), clear of the blue team (visuals/fx_kits/gemini.gd).
+	"gemini:Q": ["AAC3FF", "FFD25A", "stars", "", "kit", "split_bolt"],
+	"gemini:W": ["90A4D8", "FFE59A", "stars", "", "kit", ""],
+	"gemini:E": ["FFC93A", "AAC3FF", "stars", "cross", "kit", ""],
+	"gemini:R": ["7080A8", "FFD25A", "stars", "dock", "kit", ""],
+	"passive:gemini": ["FFD25A", "AAC3FF", "stars", "", "kit", ""],
 	# Airlock (Voyager Test): slate and frost, venting air and a sealed door
 	# ("frost") (visuals/airlock_fx.gd draws the vents and the Outer Door).
 	"airlock:Q": ["A3D9F5", "E8FAFF", "frost", "", "wings", ""],
