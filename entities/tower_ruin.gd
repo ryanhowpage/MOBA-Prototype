@@ -194,7 +194,7 @@ func on_tower_destroyed(destroyer_team: int) -> void:
 		if is_instance_valid(u) and u.team == destroyer_team:
 			takers.append(u)
 	for c in takers:
-		Game.award_gold(c, float(share) / takers.size())
+		Game.award_gold(c, float(share) / takers.size(), true, "ruin")
 	tower = null
 	holder = -1
 	paid = 0

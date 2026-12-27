@@ -922,6 +922,7 @@ func _inventories() -> Array:
 		var st = u.stats
 		if st != null:
 			row["gold"] = int(st.gold_earned)
+			row["gold_by_source"] = MatchStats.whole_gold(st.gold_by_source)
 			row["damage_to_voyagers"] = int(st.damage_to_champions_total())
 			row["damage_taken"] = int(MatchStats._sum(st.damage_taken))
 			row["damage_to_structures"] = int(st.damage_to_structures)

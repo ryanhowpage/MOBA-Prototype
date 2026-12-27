@@ -159,7 +159,7 @@ func _tick_jammers(delta: float) -> void:
 			var team: int = 1 - j.team
 			_unlock_jammer_team(team)
 			for champ in _team_champions(team):
-				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
+				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false, "jammer")
 			hauler_notice.emit(KillFeed.title_case("%s captured a Jammer") % Game.team_name(team))
 		j.update_visual()
 
@@ -320,7 +320,7 @@ func _on_drop_picked(champ) -> void:
 	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
 			Game.award_gold(u, reward[0], false, "drone")
-	Game.pool.add(t, reward[1])
+	Game.pool.add(t, reward[1], "drone")
 	_count_pack_taken(t)
 	drop = null
 	drone_timer = rules.drones_respawn
@@ -579,7 +579,7 @@ func use_cell(champ, action: Dictionary, own_only := false) -> String:
 			return "" if champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ, own_only)) else "Can't plant right now"
 		"cash":
 			if Game.pool.spend_cell(champ, "power", own_only):
-				Game.pool.add(champ.team, rules.cell_cash_pool)
+				Game.pool.add(champ.team, rules.cell_cash_pool, "cell")
 				cell_spent.emit(champ, "cash")
 		"overload":
 			if Game.pool.spend_cell(champ, "power", own_only):
@@ -953,7 +953,7 @@ func _hauler_taken(ship, killer) -> void:
 		return
 	var t: int = killer.team
 	for c in _team_champions(t):
-		Game.award_gold(c, 150, false)
+		Game.award_gold(c, 150, false, "hauler")
 		c.gain_xp(300)
 	hauler_notice.emit(KillFeed.title_case("%s killed the Salvage Hauler") % Game.team_name(t))
 	allied_hauler = AlliedHauler.new()
@@ -972,7 +972,7 @@ func _allied_hauler_died(ship, killer) -> void:
 	if is_instance_valid(killer) and killer.team == 1 - ship.team:
 		var winners := _team_champions(killer.team)
 		for i in winners.size():
-			Game.award_gold(winners[i], floori(100.0 / winners.size()) + int(i < 100 % winners.size()), false)
+			Game.award_gold(winners[i], floori(100.0 / winners.size()) + int(i < 100 % winners.size()), false, "hauler")
 
 
 func _gate_pos() -> Vector3:
@@ -1176,7 +1176,7 @@ func _end_fight(winner: int) -> void:
 		var gold := gate_win_gold(won_before + 1)
 		if gold > 0:
 			for u in _team_champions(winner):
-				Game.award_gold(u, gold, false)
+				Game.award_gold(u, gold, false, "leviathan")
 		Game.emit_fx("relay_gate_taken", null, _gate_pos(), {"team": winner})
 		if rules.siege_from_win > 0 and won_before + 1 >= rules.siege_from_win:
 			siege_until[winner] = Game.match_time + rules.siege_seconds

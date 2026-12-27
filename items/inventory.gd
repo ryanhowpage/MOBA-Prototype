@@ -788,7 +788,7 @@ func on_unit_died(u, killer) -> void:
 		var w := ward_item()
 		if w != null and w.param("trickle_gold", 0.0) > 0.0 \
 				and Game.flat_dist(champ.global_position, u.global_position) <= w.param("trickle_radius", 12.0):
-			Game.award_gold(champ, w.param("trickle_gold", 0.0))
+			Game.award_gold(champ, w.param("trickle_gold", 0.0), true, "item")
 		return
 	if Game.flat_dist(champ.global_position, u.global_position) > it.param("radius", 12.0):
 		return
@@ -834,7 +834,7 @@ func _tick_quest_passive(delta: float) -> void:
 	var interval := it.param("passive_gold_interval", 10.0)
 	if amount <= 0.0 or interval <= 0.0:
 		return
-	champ.accrue_passive_gold(delta * amount / interval)
+	champ.accrue_passive_gold(delta * amount / interval, true)
 
 
 ## Gold per `passive_gold_interval` the champion's items add to base passive
@@ -855,7 +855,7 @@ func _passive_gold_item() -> ItemData:
 
 
 func _earn_quest_gold(it: ItemData, amount: float) -> void:
-	Game.award_gold(champ, amount)
+	Game.award_gold(champ, amount, true, "item")
 	quest_gold += amount
 	if quest_gold >= it.param("gold_to_upgrade", 500.0):
 		_complete_quest(it)
@@ -872,7 +872,7 @@ func _complete_quest(it: ItemData) -> void:
 		slots[i] = null
 		pool_paid[i] = 0
 	quest_gold = 0.0
-	Game.award_gold(champ, it.param("completion_gold", 0.0), false)
+	Game.award_gold(champ, it.param("completion_gold", 0.0), false, "item")
 	var upgrade: ItemData = Shop.get_item(it.upgrades_to)
 	if upgrade != null:
 		ward = upgrade
