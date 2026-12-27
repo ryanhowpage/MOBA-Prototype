@@ -6,7 +6,6 @@
 //	channels/<channel>/manifest.json  what the channel's build is made of
 //	objects/<ab>/<sha256>             every file, stored once by its hash
 //	launcher/latest.json              the newest launcher (self-update)
-//	spectator/latest.json             the newest Spectator app (self-update)
 //
 // tools/launcher_publish.py uploads the objects first and the manifest last,
 // so a launcher never sees a manifest whose files are missing.
@@ -30,7 +29,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -96,7 +94,6 @@ type Manifest struct {
 	Published string   `json:"published"`
 	Exe       string   `json:"exe"`
 	Args      []string `json:"args"`
-	Features  []string `json:"features,omitempty"` // what this build can do that older ones can't
 	Notes     []Note   `json:"notes"`
 	News      *News    `json:"news,omitempty"`
 	Files     []File   `json:"files"`
@@ -126,7 +123,6 @@ type Channel struct {
 	Path       string // folder under channels/ on the server; "" means ID. BETA lives at beta-<tester code>.
 	BaseURL    string // server address, ending in "/"
 	InstallDir string
-	ExtraArgs  []string // passed to the game after its own arguments
 	Client     *http.Client
 	// Started and Exited, when set, are told about every game Launch starts:
 	// just before it can end, and with its exit code once it has.
@@ -364,26 +360,13 @@ func (c *Channel) Update(progress Progress) error {
 	return c.apply(staging)
 }
 
-// launchArgs puts extra behind the build's own arguments, after the "--" that
-// Godot needs before anything meant for the game.
-func launchArgs(own, extra []string) []string {
-	args := slices.Clone(own)
-	if len(extra) == 0 {
-		return args
-	}
-	if !slices.Contains(args, "--") {
-		args = append(args, "--")
-	}
-	return append(args, extra...)
-}
-
 // Launch starts the installed game.
 func (c *Channel) Launch(env ...string) error {
 	exe := c.InstalledExe()
 	if exe == "" {
 		return fmt.Errorf("the %s game is not installed", Label(c.ID))
 	}
-	cmd := exec.Command(exe, launchArgs(c.State().Args, c.ExtraArgs)...)
+	cmd := exec.Command(exe, c.State().Args...)
 	cmd.Dir = filepath.Dir(exe)
 	cmd.Env = append(os.Environ(), env...)
 	if err := cmd.Start(); err != nil {
