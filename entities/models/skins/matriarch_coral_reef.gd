@@ -41,7 +41,7 @@ static func _fish_at(i: int, t: float) -> Vector3:
 
 var _foam_home: Array[Transform3D] = []
 var _coral_paint: StandardMaterial3D
-var _old_paint := Color.WHITE
+var _veil: StandardMaterial3D
 var _last_swim := 0.0
 var _lid_start := 0.0
 
@@ -251,20 +251,28 @@ func _bleach(d: float) -> void:
 		if index < 0:
 			return
 		_coral_paint = sculpted.body.get_surface_override_material(index) as StandardMaterial3D
-		_old_paint = _coral_paint.albedo_color
-	# The ear fans and hide share one vertex-painted surface. Fade the
-	# pigment as the fans fold, leaving the fine orange polyps in color.
-	var pale := ease01((d - 0.14) / 0.41)
-	_coral_paint.vertex_color_use_as_albedo = pale < 0.86
-	if pale < 0.86:
-		_coral_paint.albedo_color = _old_paint.lerp(Color(2.4, 2.8, 3.1), pale)
-	else:
-		_coral_paint.albedo_color = Color(0.92, 0.96, 0.91)
+	# The ear fans and hide share one vertex-painted surface. A white veil
+	# comes up over it as the fans fold, so nothing flashes on the way and
+	# the fine orange polyps keep their color.
+	if DisplayServer.get_name() != "headless":
+		_veil_mat().albedo_color.a = 0.93 * ease01((d - 0.1) / 0.45)
+
+
+func _veil_mat() -> StandardMaterial3D:
+	if _veil == null:
+		_veil = StandardMaterial3D.new()
+		_veil.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_veil.albedo_color = Color(0.92, 0.96, 0.91, 0.0)
+		_veil.roughness = 1.0
+		var last: Material = _coral_paint
+		while last.next_pass != null:
+			last = last.next_pass
+		last.next_pass = _veil
+	return _veil
 
 
 func on_revive() -> void:
 	super()
-	if _coral_paint != null:
-		_coral_paint.vertex_color_use_as_albedo = true
-		_coral_paint.albedo_color = _old_paint
+	if _veil != null:
+		_veil.albedo_color.a = 0.0
 	_recall_pose(0.0)
