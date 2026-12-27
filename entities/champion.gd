@@ -2455,6 +2455,8 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	var a: AbilityData = it.active
 	cancel_recall()
 	inventory.start_active_cooldown(it)
+	cast_counts[a.key] = int(cast_counts.get(a.key, 0)) + 1
+	ReactorPage.on_ability_cast(self, a)
 	# Once its active has fired, the item's purchase is final: undo used to
 	# refund it in full after the effect had already happened.
 	inventory._undo.clear()

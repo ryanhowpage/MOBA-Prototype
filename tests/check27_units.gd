@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry]:
+	for test in [orders, jumps, camp, recasts, reboot, spells, rush, parry, lance]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -169,3 +169,27 @@ func parry() -> void:
 	c.take_damage(10, tank)
 	check(c.parry_time == 0 and tank.is_stunned(), "D11 direct attack")
 	Unit.pending_source = null
+
+
+func lance() -> void:
+	var c := champ("glass")
+	c.reactor_page = ReactorPage.empty_page()
+	c.reactor_page.module = "overload"
+	c.inventory.add(Shop.get_item("ion_lance"))
+	c.inventory.add(Shop.get_item("arc_driver"))
+	c.inventory.add(Shop.get_item("fracture_emitter"))
+	var foe := champ("glass", 1, 4)
+	for i in 2:
+		c.inventory.active_cooldowns.clear()
+		var fired := c.use_active(0, Vector3.RIGHT * 5)
+		check(fired and not c.use_active(0, Vector3.RIGHT * 5)
+				and c.cast_counts.get("item", 0) == i + 1
+				and ReactorPage.state(c).get("module_casts", {}).get("item", 0) == i + 1, "D12 cast %d" % i)
+		Unit.pending_source = Shop.get_item("ion_lance").active
+		var hp := foe.hp
+		for hit in 2:
+			c.inventory.passives_b.on_hit(c.inventory, foe, 100, Unit.DMG_ENERGY)
+		Unit.pending_source = null
+		check(foe.hp < hp and c.inventory.passives_b.fault_hits(foe.get_instance_id()).size() == i + 1,
+				"D12 Arc Driver and Fracture once per cast %d" % i)
+		Game.match_time += 2.5
