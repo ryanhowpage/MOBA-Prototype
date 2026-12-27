@@ -154,10 +154,8 @@ func _build_replay(parent: Control) -> void:
 	caps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_recent = _button(head, replay.pick_recent)
 	_recent.text = "Last 10 Seconds"
-	_recent.tooltip_text = "Picks it. The %s key plays it right away." % Keybinds.short_label("spectate_replay_recent", "-")
 	_last_kill = _button(head, replay.pick_last_kill)
 	_last_kill.text = "Last Kill"
-	_last_kill.tooltip_text = "Picks it. The %s key plays it right away." % Keybinds.short_label("spectate_replay_kill", "-")
 	for s: float in InstantReplay.SPEEDS:
 		var b := _button(head, replay.set_speed.bind(s), true)
 		b.text = InstantReplay.speed_text(s)
@@ -166,7 +164,6 @@ func _build_replay(parent: Control) -> void:
 	_air.text = "Play On Broadcast"
 	_back = _button(head, replay.back_to_live)
 	_back.text = "Back To Live"
-	_back.tooltip_text = "Key: %s" % Keybinds.short_label("spectate_live", "-")
 	DarkRelay.make_primary(_back)
 	_timeline.replay = replay
 	box.add_child(_timeline)
