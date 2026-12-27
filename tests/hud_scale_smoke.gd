@@ -61,6 +61,9 @@ func _run() -> void:
 					_check(hud._buffs.visible, "Ordnance restored")
 					hud._talents.set_process(true)
 					hud._stat_points.set_process(true)
+				var start: Button = get_tree().current_scene.find_child("SurrenderStart", true, false)
+				_check(start.visible and hud._portraits.visible and not start.get_global_rect().intersects(
+						hud._portraits.get_global_rect()), "E108 Surrender clears allies")
 		if count == 5:
 			get_window().size = Vector2i(1280, 720)
 			get_window().content_scale_factor = 1.3

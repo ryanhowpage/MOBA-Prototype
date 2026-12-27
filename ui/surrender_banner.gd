@@ -31,6 +31,7 @@ var _yes: Button
 var _no: Button
 var _left := 0.0
 var _shop: ShopPanel
+var _portraits: AllyPortraits
 
 
 func _ready() -> void:
@@ -118,6 +119,14 @@ func _place_controls(shop_open: bool) -> void:
 	if not is_equal_approx(_start.offset_right, -right):
 		_start.offset_left = -right - 96.0
 		_start.offset_right = -right
+	# Above-minimap portraits rise with UI scale. Restore the normal anchor
+	# as soon as there is enough space again.
+	var y := get_viewport().get_visible_rect().size.y * _start.anchor_top - 15.0
+	if is_instance_valid(_portraits) and _portraits.is_visible_in_tree() and not _portraits.vertical:
+		var row := _portraits.get_global_rect()
+		if row.end.x > _start.position.x:
+			y = minf(y, row.position.y - _start.size.y - 6.0)
+	_start.position.y = maxf(0.0, y)
 	var factor := 1.0
 	if shop_open:
 		var edge := _shop.get_global_rect().position.x - 8.0
@@ -159,6 +168,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_shop) and scene != null:
 		for child in scene.find_children("*", "Hud", false, false):
 			_shop = child._shop
+			_portraits = child._portraits
 			break
 	var shop_open := is_instance_valid(_shop) and _shop.is_visible_in_tree()
 	_place_controls(shop_open)
