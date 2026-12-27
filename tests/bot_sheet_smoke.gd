@@ -63,7 +63,7 @@ func _check_parse() -> void:
 func _check_rules() -> void:
 	var rules := BotSheetRules.get_rules()
 	var tuning := BotTuning.get_rules()
-	for table: Dictionary in [rules.farming, rules.reactions, rules.map_sense, rules.style, rules.group_up, rules.objectives, rules.towers]:
+	for table: Dictionary in [rules.farming, rules.reactions, rules.fight_sense, rules.map_sense, rules.style, rules.group_up, rules.objectives, rules.towers]:
 		for key: String in table:
 			_ok(key in tuning, "BotTuning has no value named " + key)
 			_ok(typeof(table[key][2]) == typeof(tuning.get(key)), key + " has the wrong type")
