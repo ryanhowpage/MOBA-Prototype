@@ -139,4 +139,4 @@ def fall(r):
     slide_ = bp(pink(r, 0.4), 300, 1500) * slow(r, 0.4, 26, 0.3, 1.0) * line(0.4, (0, 0), (0.1, 1), (0.4, 0.3)) * 1.1
     sit = mix(thud(0.3, 130, 50, 0.08) * 1.1, strike(r, "plate", 300, 0.25, 0.7, 0.35) * 0.5, cloth(r, 0.2, 0.8) * 0.4)
     flap = mix(strike(r, "steel", 1250, 0.09, 0.9, 0.1), at(strike(r, "steel", 1100, 0.08, 0.8, 0.09) * 0.6, 0.06))
-    return fit(room(r, mix(small * 0.7, at(slam(r, 1.6), 0.62) * 1.1, at(slide_, 0.78) * 0.6, at(sit, 1.14), at(flap, 1.6) * 0.6), "hangar", 0.12), 1.85, 0.1)
+    return fit(room(r, mix(small * 0.7, at(slam(r, 1.6), 0.65) * 1.1, at(slide_, 0.86) * 0.6, at(sit, 1.31), at(flap, 1.44) * 0.6), "hangar", 0.12), 1.85, 0.1)
