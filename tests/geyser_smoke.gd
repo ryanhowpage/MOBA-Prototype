@@ -239,6 +239,7 @@ func test_replication() -> void:
 	check(state.hulls[41][0] == 3 and state.hulls[41][1] == 0.75 and not state.has("lines"), "snapshot includes mantle and airborne; Crackline's line rides the fx events")
 	var replica := champ("geyser", c.team)
 	replica.puppet = true
+	replica.set_meta("net_id", 41)
 	client._units = {41: replica}
 	client._apply_geyser(state)
 	check(StatusFx.active(replica).has("steam_mantle") and replica.jump_time == 0.75 and replica.geyser.pending.is_empty(), "puppet shows statuses without scheduling damage")

@@ -257,6 +257,7 @@ func test_snapshot() -> void:
 	var pairs := net._coupler_state(-1)
 	var replica := voyager("coupler", c.team)
 	replica.puppet = true
+	replica.set_meta("net_id", 41)
 	client._units = {41: replica, 42: foes[0], 43: foes[1]}
 	client._apply_coupler(pairs)
 	check(CouplerKit.links_of(replica).size() == 1 and replica.coupler.links[0].a == foes[0] and replica.coupler.links[0].left == 4, "client restores chain endpoints and remaining lifetime")
