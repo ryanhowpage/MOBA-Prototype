@@ -207,7 +207,7 @@ func dash(u, rec: Dictionary) -> bool:
 
 
 ## The ball's trail: dust thrown out behind and to both sides. Called every 0.7 m.
-func roll_dust(at: Vector3, way: Vector3) -> void:
+func roll_dust(at: Vector3, way: Vector3, _rec: Dictionary) -> void:
 	var root := AbilityFx.spawn_root(Vector3(at.x, 0.0, at.z), 1.0)
 	if root == null:
 		return
@@ -231,5 +231,8 @@ func timer_ring(radius: float) -> MeshInstance3D:
 	ring.position.y = 0.09
 	var mat := ShaderMaterial.new()
 	mat.shader = RING_SHADER
+	if SkinKit.painting != null:
+		mat.set_shader_parameter("lit", SkinKit.toned(Color(0.82, 1.0, 0.56)))
+		mat.set_shader_parameter("spent", SkinKit.toned(Color(0.16, 0.2, 0.09)))
 	ring.material_override = mat
 	return ring

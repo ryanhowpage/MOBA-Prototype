@@ -15,7 +15,7 @@ extends ChampionModel
 ## into a wrinkled brown husk. Death: he keels over on his side and curls up.
 ##
 ## The two balls are separate shapes (`_ball`, `_husk`) that grow out of the body
-## as it folds away. set_form() picks one.
+## as it folds away. take_shape() picks one.
 
 enum Form { BODY, HUSK, BALL }
 
@@ -66,7 +66,7 @@ var _pack_r: Node3D
 var clinging := false
 var drinking := false
 var _form := Form.BODY
-## True once a kit has called set_form(): the R cast pose then leaves the ball to it.
+## True once a kit has called take_shape(): the R cast pose then leaves the ball to it.
 var _driven := false
 ## 0..1 how far each ball has replaced the body.
 var _ball_w := 0.0
@@ -158,8 +158,9 @@ func _build() -> void:
 	})
 
 
-## His kit's call: which shape he is in (Form.BODY, HUSK or BALL).
-func set_form(form: int) -> void:
+## His kit's call: which shape he is in (Form.BODY, HUSK or BALL). Not set_form(),
+## which gives a Flagship skin its next form.
+func take_shape(form: int) -> void:
 	_driven = true
 	if form == Form.BODY and _form != Form.BODY:
 		_stretch = 1.0

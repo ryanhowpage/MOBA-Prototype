@@ -10,8 +10,6 @@ const DECK := Color("565064")
 const GOLD := [Color("7A4A1E"), Color("E3A95A"), Color("FFF0CC")]
 const LANE := preload("res://visuals/fx_kits/matriarch_lane.gdshader")
 const HERD := preload("res://visuals/fx_kits/matriarch_herd.gdshader")
-## This file, for the two classes at the end.
-const KIT := preload("res://visuals/fx_kits/matriarch.gd")
 ## The thirteen: [across the lane (-1 to 1), meters behind the first, size].
 const RUNNERS := [[0.0, 0.0, 1.0], [-0.55, 0.7, 0.9], [0.5, 0.9, 0.95], [-0.95, 1.7, 0.8], [0.95, 1.9, 0.82],
 	[-0.2, 1.9, 0.85], [0.28, 2.8, 0.9], [-0.7, 3.0, 0.95], [0.75, 3.3, 0.78], [-0.05, 4.0, 0.95],
@@ -171,10 +169,24 @@ func dash(u, _rec: Dictionary) -> bool:
 
 
 ## Dust streaming off her ears for as long as Run Them Down lasts.
-func idle(root: Node3D, _rec: Dictionary, champ) -> void:
+func idle(root: Node3D, rec: Dictionary, champ) -> void:
 	var wake := EarDust.new()
 	wake.champ = champ
+	wake.fx = self
+	wake.rec = rec
+	wake.paint = SkinKit.painting
 	root.add_child(wake)
+
+
+## One puff of that, every 0.13 s: `root` is at her feet, `ahead` and `side`
+## are her front and her left.
+func ear_dust(root: Node3D, ahead: Vector3, side: Vector3, _rec: Dictionary) -> void:
+	var puffs := []
+	for s in [-1.0, 1.0]:
+		puffs.append([side * s * 0.75 + ahead * 0.55 + Vector3(0, 1.7, 0), -ahead * 1.8 + side * s * 0.4, 0.42, 0.0])
+		puffs.append([side * s * 0.3 - ahead * 0.5 + Vector3(0, 0.15, 0), -ahead * 1.2 + Vector3(0, 0.6, 0), 0.4, 0.0])
+	_dust(root, puffs, 0.75, 0.4)
+	_stars(root, 3, ahead * 0.4 + Vector3(0, 1.7, 0), 0.8, 0.5, 0.8)
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
@@ -184,16 +196,55 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 
 ## Stampede (MatriarchKit.Herd): the lane, then the thirteen. The picture
-## belongs to the zone and goes with it.
-func herd(zone) -> Node3D:
+## belongs to the zone and goes with it. A skin with effects of its own fills in
+## the four functions below it.
+func herd(zone, rec: Dictionary) -> Node3D:
 	var h := Herd.new()
 	h.zone = zone
+	h.fx = self
+	h.rec = rec
+	h.paint = SkinKit.painting
 	zone.add_child(h)
 	return h
 
 
+## Who runs: one mesh, or several that take turns, about as big as elephant().
+func herd_bodies(_rec: Dictionary) -> Array:
+	return [elephant()]
+
+
+## What they are drawn with. It is told their `age` every frame.
+func herd_paint(_rec: Dictionary) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = HERD
+	if SkinKit.painting != null:
+		for look: Array in [["deep", Color(0.1, 0.05, 0.27)], ["body", Color(0.33, 0.2, 0.7)], ["rim", Color(0.95, 0.72, 1.0)]]:
+			mat.set_shader_parameter(look[0], SkinKit.toned(look[1]))
+	return mat
+
+
+## How runner `i` moves on the spot at `t` seconds, for bodies whose legs don't.
+func herd_step(_i: int, _t: float, _rec: Dictionary) -> Transform3D:
+	return Transform3D.IDENTITY
+
+
+## What boils up under them every 0.6 m: the lane is `w` wide and this is the
+## `n`th time.
+func herd_dust(root: Node3D, ahead: Vector3, side: Vector3, w: float, n: int, _rec: Dictionary) -> void:
+	var puffs := []
+	for i in 5:
+		var x := (i - 2 + RiseFx.odd(n * 5 + i) - 0.5) * w * 0.2
+		puffs.append([side * x + Vector3(0, 0.25, 0), ahead * 2.2 + Vector3(0, 0.9, 0) + side * x * 0.5, 1.0, 0.06 * i])
+	_dust(root, puffs, 0.7, 0.36)
+	if n % 2 == 0:
+		_stars(root, 5, Vector3(0, 0.9, 0), w * 0.4, 1.2, 1.0)
+
+
 class EarDust extends Node3D:
 	var champ
+	var fx
+	var rec: Dictionary
+	var paint: SkinKit
 	var _every := 0.0
 
 	func _process(delta: float) -> void:
@@ -208,19 +259,21 @@ class EarDust extends Node3D:
 		var root := AbilityFx.spawn_root(Vector3(champ.global_position.x, 0, champ.global_position.z), 1.2)
 		if root == null:
 			return
-		var puffs := []
-		for s in [-1.0, 1.0]:
-			puffs.append([side * s * 0.75 + ahead * 0.55 + Vector3(0, 1.7, 0), -ahead * 1.8 + side * s * 0.4, 0.42, 0.0])
-			puffs.append([side * s * 0.3 - ahead * 0.5 + Vector3(0, 0.15, 0), -ahead * 1.2 + Vector3(0, 0.6, 0), 0.4, 0.0])
-		KIT._dust(root, puffs, 0.75, 0.4)
-		KIT._stars(root, 3, ahead * 0.4 + Vector3(0, 1.7, 0), 0.8, 0.5, 0.8)
+		SkinKit.painting = paint
+		if rec.has("skin"):
+			rec["skin_form"] = SkinKit.form_shown("matriarch", champ)
+		fx.ear_dust(root, ahead, side, rec)
+		SkinKit.painting = null
 
 
 class Herd extends Node3D:
 	var zone
+	var fx
+	var rec: Dictionary
+	var paint: SkinKit
 	var _lane: ShaderMaterial
 	var _mat: ShaderMaterial
-	var _many: MultiMeshInstance3D
+	var _many := []
 	var _next := 0
 	var _t := 0.0
 
@@ -230,7 +283,7 @@ class Herd extends Node3D:
 		var l: float = zone.radius * 2.0
 		_lane = ShaderMaterial.new()
 		_lane.shader = LANE
-		_lane.set_shader_parameter("color", NIGHT[1])
+		_lane.set_shader_parameter("color", rec.color if rec.has("skin") else NIGHT[1])
 		_lane.set_shader_parameter("edge_color", AbilityFx.STUN_EDGE)
 		_lane.set_shader_parameter("team_color", Game.team_color(zone.team))
 		_lane.set_shader_parameter("hostile", 1.0 if AbilityFx.is_hostile(zone.team) else 0.0)
@@ -238,21 +291,24 @@ class Herd extends Node3D:
 		var quad := PlaneMesh.new()
 		quad.size = Vector2(w, l)
 		AbilityFx._mesh(self, quad, _lane, Vector3(0, 0.05, 0), Vector3.ZERO)
-		var many := MultiMesh.new()
-		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.use_custom_data = true
-		many.mesh = KIT.elephant()
-		many.instance_count = RUNNERS.size()
-		for i in RUNNERS.size():
-			many.set_instance_custom_data(i, Color(RiseFx.odd(i * 3 + 1), RiseFx.odd(i * 5 + 2), 0, 0))
-		_mat = ShaderMaterial.new()
-		_mat.shader = HERD
-		_many = MultiMeshInstance3D.new()
-		_many.multimesh = many
-		_many.material_override = _mat
-		_many.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_many.custom_aabb = AABB(Vector3(-w, -1, -l), Vector3(w * 2, 5, l * 2))
-		add_child(_many)
+		_mat = fx.herd_paint(rec)
+		var bodies: Array = fx.herd_bodies(rec)
+		for k in bodies.size():
+			var many := MultiMesh.new()
+			many.transform_format = MultiMesh.TRANSFORM_3D
+			many.use_custom_data = true
+			many.mesh = bodies[k]
+			many.instance_count = ceili(float(RUNNERS.size() - k) / bodies.size())
+			for j in many.instance_count:
+				var i := j * bodies.size() + k
+				many.set_instance_custom_data(j, Color(RiseFx.odd(i * 3 + 1), RiseFx.odd(i * 5 + 2), 0, 0))
+			var all := MultiMeshInstance3D.new()
+			all.multimesh = many
+			all.material_override = _mat
+			all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			all.custom_aabb = AABB(Vector3(-w, -1, -l), Vector3(w * 2, 5, l * 2))
+			add_child(all)
+			_many.append(all.multimesh)
 		_place()
 
 	func _place() -> void:
@@ -265,7 +321,8 @@ class Herd extends Node3D:
 			# They come up out of the deck's dust at the start and sink into it at the end.
 			var up := clampf((z + 2.5) / 1.6, 0.0, 1.0) * clampf((2.0 * half + 0.6 - z) / 1.6, 0.0, 1.0)
 			var s: float = row[2] * BIG * maxf(up, 0.001)
-			_many.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s, s)), Vector3(row[0] * (w * 0.5 - 0.55), -0.5 * (1.0 - up), z - half)))
+			var at := Transform3D(Basis.from_scale(Vector3(s, s, s)), Vector3(row[0] * (w * 0.5 - 0.55), -0.5 * (1.0 - up), z - half))
+			_many[i % _many.size()].set_instance_transform(i / _many.size(), at * fx.herd_step(i, _t, rec))
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -284,15 +341,9 @@ class Herd extends Node3D:
 		var root := AbilityFx.spawn_root(to_global(Vector3(0, 0, z)), 1.6)
 		if root == null:
 			return
-		var ahead := global_basis.z
-		var side := global_basis.x
-		var puffs := []
-		for i in 5:
-			var x := (i - 2 + RiseFx.odd(_next * 5 + i) - 0.5) * w * 0.2
-			puffs.append([side * x + Vector3(0, 0.25, 0), ahead * 2.2 + Vector3(0, 0.9, 0) + side * x * 0.5, 1.0, 0.06 * i])
-		KIT._dust(root, puffs, 0.7, 0.36)
-		if _next % 2 == 0:
-			KIT._stars(root, 5, Vector3(0, 0.9, 0), w * 0.4, 1.2, 1.0)
+		SkinKit.painting = paint
+		fx.herd_dust(root, global_basis.z, global_basis.x, w, _next, rec)
+		SkinKit.painting = null
 
 
 # ------------------------------------------------------------ the elephant
