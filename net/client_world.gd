@@ -1480,8 +1480,6 @@ func _apply_private(me: Dictionary) -> void:
 		_sync_calldown_warnings(c.team_buffs)
 	if me.has("walkers"):
 		c.walker_markers = me.walkers
-	elif me.has("buffs") and c.team_buffs.has("walkers"):
-		c.walker_markers = c.team_buffs.walkers
 	if me.has("bonds"):
 		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})

@@ -7,7 +7,6 @@ extends "res://visuals/fx_kits/strafe.gd"
 const SUN := ["B0580A", "FFB23E", "FFF4D0"]
 const DAY := ["8A6A3A", "FFE3A0", "FFFFFF"]
 const SHELL := Color("D9A441")
-const STEELY := Color("8E98A6")
 const SAND := [Color("6B5638"), Color("DCC59A")]
 const SMOKE := [Color("6E6A64"), Color("E8E2D6")]
 

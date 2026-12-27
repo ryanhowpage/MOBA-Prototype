@@ -50,10 +50,6 @@ static func _rests(model: ChampionModel) -> bool:
 	return kit != null and kit.get("hum_at_rest") == true
 
 
-static func has_hum(id: String) -> bool:
-	return Audio._sfx(_hum_file(id)) != null
-
-
 func _ready() -> void:
 	for i in HUMS:
 		_hums.append(_player())

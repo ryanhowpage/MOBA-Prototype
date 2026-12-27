@@ -82,7 +82,8 @@ func _run() -> void:
 	# Team Ordnance is used by clicking the strip: its four actions exist but
 	# ship with no default key (players may bind them in Settings).
 	var click_only := ["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]
-	for a in Keybinds.actions():
+	for row in Keybinds.rows():
+		var a: String = row[0]
 		if a in click_only:
 			continue
 		all_bound = all_bound and InputMap.has_action(a) and not Keybinds.is_unbound(a)
@@ -92,7 +93,8 @@ func _run() -> void:
 		ordnance_ok = ordnance_ok and InputMap.has_action(a) and Keybinds.is_unbound(a)
 	_check(ordnance_ok, "Ordnance actions are registered with no default key")
 	var clashes := []
-	for a in Keybinds.actions():
+	for row in Keybinds.rows():
+		var a: String = row[0]
 		for b in Keybinds.bindings(a):
 			var other := Keybinds.conflict(a, b)
 			if other != "":
@@ -203,7 +205,8 @@ func _run() -> void:
 	_check(note.contains("Utility Spell 2"), "and names who lost it (%s)" % note)
 	Keybinds.reset_all(false)
 	var any_custom := false
-	for a in Keybinds.actions():
+	for row in Keybinds.rows():
+		var a: String = row[0]
 		any_custom = any_custom or Keybinds.is_customized(a)
 	_check(not any_custom and _phys("spell_1") == KEY_D and _phys("stop") == KEY_S, "reset all restores every default")
 
@@ -254,7 +257,7 @@ func _menu_checks() -> void:
 	await _frames()
 	_check(menu != null and menu.is_inside_tree() and menu.get_parent() == get_tree().root, "Settings opens the Key bindings window")
 	_check(settings.open_keybinds() == menu, "opening it twice keeps one window")
-	_check(menu._rows.size() == Keybinds.actions().size(), "it lists every action (%d)" % menu._rows.size())
+	_check(menu._rows.size() == Keybinds.rows().size(), "it lists every action (%d)" % menu._rows.size())
 	var groups := []
 	for row in Keybinds.rows():
 		if not groups.has(row[2]):
