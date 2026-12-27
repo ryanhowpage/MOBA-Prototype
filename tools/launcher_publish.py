@@ -259,7 +259,7 @@ def scan_build(root, excludes):
     return files
 
 
-def read_notes(path, count):
+def read_notes(path, count=3):
     """Top entries of a patch notes JSON ({"entries": [...]}) for the launcher."""
     if not path:
         return []
@@ -350,9 +350,9 @@ def cmd_build(args, cfg):
         "version": version,
         "published": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "exe": exe,
-        "args": args.arg or [],
+        "args": [],
         "features": build_features(REPO, args.channel),
-        "notes": read_notes(args.notes, args.notes_count),
+        "notes": read_notes(args.notes),
         "files": [{k: f[k] for k in ("path", "size", "sha256")} for f in files],
     }
     news, pictures = read_news(args.notes)
@@ -461,8 +461,6 @@ def main(argv=None):
     b.add_argument("--exe", required=True, help="the exe to launch, relative to --dir")
     b.add_argument("--version")
     b.add_argument("--notes", help="patch notes JSON; its newest entries and news page show in the launcher")
-    b.add_argument("--notes-count", type=int, default=3)
-    b.add_argument("--arg", action="append", help="argument passed to the game (repeatable)")
     b.add_argument("--exclude", action="append", help="extra glob to leave out (repeatable)")
     b.add_argument("--live-approved", action="store_true")
     b.add_argument("--dry-run", action="store_true")
@@ -472,8 +470,6 @@ def main(argv=None):
     l.add_argument("--version")
     l.add_argument("--dry-run", action="store_true")
     l.add_argument("--rollback", action="store_true", help="allow an older app version")
-    l.add_argument("--skip-if-same", action="store_true",
-                   help="do nothing when latest.json already has this --version")
     r = sub.add_parser("rollback", help="serve an earlier published build again")
     r.add_argument("--channel", required=True, choices=CHANNELS)
     r.add_argument("--version", required=True)

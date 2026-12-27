@@ -21,12 +21,26 @@ name: DEV update
 on:
   push:
     branches: [beta/nebula-touched]
-    # The same list publish-launcher.yml uses for main: nothing here is in a build.
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
-      - "tools/relay_bot/**"
-      - "deploy/**"
+    # The same "!" folders as publish-launcher.yml uses for main: nothing in them
+    # is in a build. The last matching line wins, so the files that make or
+    # publish one count again below them.
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**.md"
+      - "!deploy/**"
+      - "!launcher/**"
+      - "!tests/**"
+      - "!tools/**"
+      - "!.github/**"
+      - "tools/launcher_publish.py"
+      - "tools/launcher_news.py"
+      - "tools/server_publish.py"
+      - "tools/ci/update_dev.sh"
+      - "tests/server_smoke.*"
+      - ".github/workflows/deploy-beta-server.yml"
+      - ".github/workflows/dev-daily-publish.yml"
+      - ".github/workflows/publish-launcher.yml"
   schedule:
     - cron: "0 11 * * *"
   workflow_dispatch:

@@ -28,11 +28,21 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish launch
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
-      - "tools/relay_bot/**"
-      - "deploy/**"
+    # The export holds nothing from the "!" folders. The last matching line wins,
+    # so the files that make or publish a build count again below them.
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**.md"
+      - "!deploy/**"
+      - "!launcher/**"
+      - "!tests/**"
+      - "!tools/**"
+      - "!.github/**"
+      - "tools/launcher_publish.py"
+      - "tools/launcher_news.py"
+      - ".github/launcher-publish.cfg"
+      - ".github/workflows/publish-launcher.yml"
   workflow_call:
     inputs:
       channel:
@@ -125,9 +135,6 @@ jobs:
               echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
             fi
             channel=main; mode=publish; IN_CONFIRM="PUBLISH MAIN"
-          elif [ "$EVENT" = "push" ]; then
-            channel=beta
-            if grep -qx 'dev_auto_publish=true' .github/launcher-publish.cfg; then mode=publish; else mode=dry-run; fi
           else
             channel=$IN_CHANNEL
             mode=$IN_MODE
