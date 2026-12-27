@@ -46,7 +46,7 @@ def wings(s):
         w.build(pen, side, tr(), tint, rows, 18 if kind == 0 else 16)
         # Stitches: rows of small Vs, as knitting shows them.
         for v, n, color, sz in ((.335, 11, PLUM, .026), (.455, 15, PLUM, .026), (.665, 20, MUSTARD_D, .027), (.735, 22, CREAM, .027), (.925, 26, PLUM_HI, .027)):
-            n = n if kind == 0 else int(n * .8)
+            n = int(n * (.86 if kind == 0 else .7))
             for j in range(n):
                 u = lerp(.06, .95, (j + .5) / n)
                 c = w.flat(u, v)
@@ -74,7 +74,7 @@ def wings(s):
 def scarf(s):
     t = s.on("torso")
 
-    def coil(y, r, thick, tilt, a, b, n=22, start=0):
+    def coil(y, r, thick, tilt, a, b, n=18, start=0):
         """One turn of ribbed scarf round her neck."""
         for j in range(n):
             g0 = 360 / n * j + start
@@ -82,7 +82,7 @@ def scarf(s):
             col = a if (j // 2) % 2 else b
             t.add(vm.ellipsoid(2 * math.pi * r / n * .64, thick, thick * .84, 6, 5), col, m)
     coil(.610, .218, .086, 5, PLUM, MUSTARD)
-    coil(.500, .250, .078, -6, CREAM, PLUM_HI, 24, 8)
+    coil(.500, .250, .078, -6, CREAM, PLUM_HI, 20, 8)
     # The two ends, hanging in front, ribbed and fringed.
     for x, ln, z0, cols in ((.120, .52, .275, (PLUM, MUSTARD, CREAM)), (-.105, .38, .285, (CREAM, PLUM_HI, MUSTARD))):
         pts = [Vector((x * .8, .50, z0)), Vector((x * 1.1, .36, z0 + .055)), Vector((x * 1.25, .36 - ln * .45, z0 + .035)), Vector((x * 1.35, .36 - ln, z0 + .02))]
@@ -108,7 +108,7 @@ def buttons(s):
     h = s.on("head")
     for side, r, face, rim, thread in ((1, .098, MUSTARD, MUSTARD_D, PLUM), (-1, .084, PLUM_HI, PLUM, CREAM)):
         m = tr(.112 * side, .085, .088) @ rot(y=36 * side) @ rot(x=-4) @ tr(0, 0, .066)
-        h.add(vm.moved(vm.lathe([(.001, .012), (r * .60, .012), (r * .74, .020), (r * .94, .022), (r, .010), (r * .96, -.006), (.001, -.010)], 18), rot(x=90)), face, m)
+        h.add(vm.moved(vm.lathe([(.001, .012), (r * .60, .012), (r * .74, .020), (r * .94, .022), (r, .010), (r * .96, -.006), (.001, -.010)], 16), rot(x=90)), face, m)
         h.add(vm.moved(vm.torus(r * .70, .0055, 22, 4), rot(x=90)), rim + "n", m @ tr(0, 0, .017))
         q = r * .22
         for x, y in ((q, q), (-q, q), (q, -q), (-q, -q)):
@@ -126,8 +126,8 @@ def caps(s):
         p.add(vm.tube(sk.smooth(line, 3), .016, 6), CREAM_D)
         m = tr(.150 * side, .285, .085) @ rot(z=-34 * side)
         a, b = (PLUM, MUSTARD) if side > 0 else (MUSTARD, PLUM)
-        p.add(vm.lathe([(.058, 0), (.064, .030), (.060, .065), (.046, .102), (.024, .128), (.004, .136)], 14), lambda co, a=a: tuple(k.srgb(a if int(co[1] / .028) % 2 else CREAM)), m)
-        p.add(vm.torus(.058, .017, 16, 6), b, m @ tr(0, .004, 0))
+        p.add(vm.lathe([(.058, 0), (.064, .030), (.060, .065), (.046, .102), (.024, .128), (.004, .136)], 12), lambda co, a=a: tuple(k.srgb(a if int(co[1] / .028) % 2 else CREAM)), m)
+        p.add(vm.torus(.058, .017, 14, 5), b, m @ tr(0, .004, 0))
         for j in range(9):       # the pompom
             g, u = j * 2.4, 1 - 2 * (j + .5) / 9
             q = (1 - u * u) ** .5
@@ -138,7 +138,7 @@ def craft(s):
     """Two needles crossed on her back, through a ball of wool."""
     t = s.on("torso")
     c = Vector((0, .235, -.330))
-    t.add(vm.ellipsoid(.108, .104, .104, 16, 11), PLUM, tr(*c))
+    t.add(vm.ellipsoid(.108, .104, .104, 14, 9), PLUM, tr(*c))
     for g, a in ((0, 20), (60, -30), (110, 60)):
         for d in (-.030, 0, .030):
             r = math.sqrt(.106 ** 2 - d * d)
@@ -157,7 +157,7 @@ def craft(s):
         x = 1 if name == "leg_l" else -1
         for j in range(5):
             y = -.600 - .052 * j
-            q.add(vm.moved(vm.torus(.052 + .004 * (j == 0) + .002 * j, .031, 11, 5), tr(.040 * x, y, .010 + .012 * j)), (MUSTARD, CREAM, PLUM)[j % 3])
+            q.add(vm.moved(vm.torus(.052 + .004 * (j == 0) + .002 * j, .031, 10, 4), tr(.040 * x, y, .010 + .012 * j)), (MUSTARD, CREAM, PLUM)[j % 3])
     s.band("torso", (0, .055, 0), .185, squash=(1, .95), thick=.014)
 
 
