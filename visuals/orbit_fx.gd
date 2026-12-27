@@ -60,6 +60,7 @@ class Worn extends Node3D:
 	var champ
 	var life := 3.0
 	var shielded := false
+	var _had_shield := false
 	## Called with where it stood (a root at its feet) when it breaks off in sight.
 	var on_break := Callable()
 	var _t := 0.0
@@ -67,7 +68,9 @@ class Worn extends Node3D:
 	func _process(delta: float) -> void:
 		_t += delta
 		# A puppet's shield arrives a moment after the cast does.
-		var gone: bool = shielded and _t > 0.5 and float(champ.get("shield")) <= 0.0
+		var active := shielded and float(champ.get("shield")) > 0.0
+		_had_shield = _had_shield or active
+		var gone := shielded and not active and (_had_shield or _t > 0.5)
 		var up: bool = champ.get("alive") != false
 		if up and _t < life and not gone:
 			return
@@ -86,6 +89,7 @@ static func wear(u, key: String, life: float, shielded := false) -> Worn:
 	out.champ = u
 	out.life = life
 	out.shielded = shielded
+	out._had_shield = shielded and float(u.get("shield")) > 0.0
 	out.add_to_group("ability_fx")
 	u.add_child(out)
 	return out

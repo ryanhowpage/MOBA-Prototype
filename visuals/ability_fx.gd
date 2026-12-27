@@ -1887,7 +1887,8 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 		return
 	root.name = "SummitSecondWind"
 	_summit_kit(rec).second_wind(root, sc)
-	# Shield shell.
+	# Shield shell. Regen and speed keep their own timers.
+	var guard := OrbitFx.wear(u, "SummitShield", shield_secs, true)
 	var shell := MeshInstance3D.new()
 	var sph := SphereMesh.new()
 	sph.radius = 1.0
@@ -1900,7 +1901,7 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 	bm.set_shader_parameter("hex", 0.7)
 	shell.material_override = bm
 	shell.position = Vector3(0, 1.0 * sc, 0)
-	root.add_child(shell)
+	guard.add_child(shell)
 	var st := shell.create_tween()
 	st.tween_property(shell, "scale", Vector3.ONE * 1.15 * sc, 0.2).from(Vector3.ONE * 0.3 * sc).set_ease(Tween.EASE_OUT)
 	st.tween_interval(maxf(shield_secs - 0.6, 0.0))
