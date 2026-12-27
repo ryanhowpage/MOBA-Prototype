@@ -26,6 +26,19 @@ func _run() -> void:
 	select.setup = load("res://data/match_setup.tres").duplicate()
 	select.reactor_saves = false
 	add_child(select)
+	var first := FirstMatchSelect.new()
+	add_child(first)
+	var overlay := RankedClient.instance(get_tree()).overlay
+	var previous := overlay.client.state
+	overlay.client.state = {"pair": {"invite": "Test"}}
+	overlay._show_state()
+	_check(overlay._bar.position.y == RankedOverlay.TOP_MENU, "The queue bar moves above Voyager select")
+	_check(select.offset.y == overlay.menu_room() and first.offset.y == overlay.menu_room() and select.offset.y > 0,
+			"Both Voyager selects reserve the queue bar")
+	overlay.client.state = previous
+	overlay._show_state()
+	_check(select.offset.y == 0 and first.offset.y == 0, "Hiding the queue bar restores the full window")
+	first.queue_free()
 	select._set_team_size(5)
 	select._confirm()
 	var bot: Dictionary = select._bot_controls[0][1]

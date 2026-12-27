@@ -199,6 +199,8 @@ func _ready() -> void:
 	_refresh()
 	_layout.call_deferred()
 	get_viewport().size_changed.connect(_layout)
+	add_to_group("voyager_select")
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_layout)
 	if _guided and marked != "":
 		# The rows have their heights a frame later: bring the marked card up.
 		await get_tree().process_frame
@@ -464,6 +466,8 @@ func _layout() -> void:
 	if _root == null:
 		return
 	var win: Vector2 = get_viewport().get_visible_rect().size
+	offset.y = RankedClient.instance(get_tree()).overlay.menu_room()
+	win.y -= offset.y
 	var k := maxf(0.01, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
 	scale = Vector2(k, k)
 	_fit_root()
@@ -485,7 +489,7 @@ func _fit_root() -> void:
 	if _root == null:
 		return
 	_root.position = Vector2.ZERO
-	_root.size = get_viewport().get_visible_rect().size / scale.x
+	_root.size = (get_viewport().get_visible_rect().size - offset) / scale.x
 	if _bot_picker != null:
 		_bot_picker.position = Vector2.ZERO
 		_bot_picker.size = _root.size
@@ -499,7 +503,7 @@ func _fit_root() -> void:
 
 ## Mouse position in the layer's own (unscaled) coordinates.
 func _local_mouse() -> Vector2:
-	return get_viewport().get_mouse_position() / scale
+	return (get_viewport().get_mouse_position() - offset) / scale
 
 
 func _make_card(i: int, d: ChampionData) -> PanelContainer:
