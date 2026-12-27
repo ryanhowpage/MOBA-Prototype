@@ -644,11 +644,12 @@ func TestAccountDEVAccess(t *testing.T) {
 
 // The first manifest request can be held while a second request finishes.
 type buildServer struct {
-	version atomic.Int32
-	pause   atomic.Bool
-	asked   chan struct{}
-	release chan struct{}
-	broken  atomic.Bool // game file downloads fail
+	version       atomic.Int32
+	pause         atomic.Bool
+	pauseDownload atomic.Bool
+	asked         chan struct{}
+	release       chan struct{}
+	broken        atomic.Bool // game file downloads fail
 }
 
 func installedApp(t *testing.T) (*App, *buildServer) {
@@ -659,6 +660,14 @@ func installedApp(t *testing.T) (*App, *buildServer) {
 	b := &buildServer{asked: make(chan struct{}), release: make(chan struct{})}
 	b.version.Store(1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/objects/") && b.pauseDownload.Swap(false) {
+			close(b.asked)
+			select {
+			case <-b.release:
+			case <-r.Context().Done():
+				return
+			}
+		}
 		if b.broken.Load() && strings.HasPrefix(r.URL.Path, "/objects/") {
 			http.Error(w, "down", http.StatusServiceUnavailable)
 			return
@@ -881,4 +890,69 @@ func TestMissingFileIsNotANewerBuild(t *testing.T) {
 	if v := a.View(); v.Button != "Update" || strings.Contains(v.Status, "newer") || c.Running() {
 		t.Fatalf("missing file: %+v", v)
 	}
+}
+
+func TestAccountDuringPress(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/logout" {
+			w.WriteHeader(204)
+			return
+		}
+		json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: "new", Player: Player{ID: "player"}}, Token: "session"})
+	}))
+	defer service.Close()
+	t.Setenv("RELAY_ACCOUNTS_URL", service.URL)
+	a, b := installedApp(t)
+	b.version.Store(2)
+	a.Refresh()
+	b.pauseDownload.Store(true)
+	done := make(chan struct{})
+	go func() { defer close(done); a.Press() }()
+	defer func() { close(b.release); <-done }()
+	select {
+	case <-b.asked:
+	case <-time.After(time.Second):
+		t.Fatal("Press did not start")
+	}
+	wait := func(id string) {
+		t.Helper()
+		for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+			if v := a.View(); !v.Waiting && v.Player.ID == id {
+				return
+			}
+		}
+		t.Fatal("account view blocked by Press")
+	}
+	opened := make(chan string, 1)
+	login := func() { a.signIn(func(u string) { opened <- u }) }
+	go login()
+	var u *url.URL
+	select {
+	case start := <-opened:
+		u, _ = url.Parse(start)
+	case <-time.After(2 * time.Second):
+		t.Fatal("sign-in did not start")
+	}
+	q := u.Query()
+	resp, err := accountHTTP.Get("http://127.0.0.1:" + q.Get("port") + "/relay-auth?code=test&state=" + q.Get("state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	wait("player")
+	go login()
+	select {
+	case <-opened:
+	case <-time.After(time.Second):
+		t.Fatal("second sign-in blocked")
+	}
+	go a.signOut()
+	canceled := make(chan struct{})
+	go func() { a.cancelSignIn(); a.cancelSignIn(); close(canceled) }()
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("cancel blocked")
+	}
+	wait("")
 }
