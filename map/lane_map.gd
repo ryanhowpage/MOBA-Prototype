@@ -178,6 +178,8 @@ static func _brush(parent: Node3D) -> void:
 				poly.append(Vector2(cx + cos(a) * hx * 1.08, cz + sin(a) * hz * 1.08))
 			clouds.append(poly)
 	Game.clouds = clouds
+	if not Game.presentation:
+		return
 	var root := Node3D.new()
 	root.name = "SpireBrush"
 	parent.add_child(root)
@@ -277,6 +279,8 @@ static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
 	turret.configure(t)
 	parent.add_child(turret)
 	turret.global_position = Vector3(pos.x, 0.0, pos.z)
+	if not Game.presentation:
+		return
 	var team_col := Game.team_color(t)
 	var mi := MeshInstance3D.new()
 	var disc := CylinderMesh.new()

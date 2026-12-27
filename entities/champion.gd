@@ -404,6 +404,8 @@ var _plate_status := ""
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
 var _mana_fill: MeshInstance3D
+## The share of the mana bar `_mana_fill` last drew.
+var _mana_shown := -1.0
 var _cd_label: Label3D
 var _cd_names := PackedStringArray()
 var _cd_seconds := PackedFloat64Array()
@@ -893,16 +895,12 @@ func _build_bar() -> void:
 
 static func build_mana_fill(root: Node3D, width: float, priority: int, color: Color) -> MeshInstance3D:
 	var bg := MeshInstance3D.new()
-	var bgq := QuadMesh.new()
-	bgq.size = Vector2(width + 0.08, 0.11)
-	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), priority)
+	bg.mesh = bar_quad(Vector2(width + 0.08, 0.11))
+	bg.material_override = bar_mat(Color(0, 0, 0, 0.75), priority)
 	root.add_child(bg)
 	var fill := MeshInstance3D.new()
-	var fq := QuadMesh.new()
-	fq.size = Vector2(width, 0.06)
-	fill.mesh = fq
-	fill.material_override = make_overlay_mat(color, priority + 1)
+	fill.mesh = bar_quad(Vector2(width, 0.06))
+	fill.material_override = bar_mat(color, priority + 1)
 	root.add_child(fill)
 	return fill
 
@@ -916,7 +914,10 @@ func _update_bar() -> void:
 	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 	if not _mana_root.visible:
 		return
-	set_mana_fill(_mana_fill, bar_width, mana_ratio())
+	var r := mana_ratio()
+	if r != _mana_shown:
+		_mana_shown = r
+		set_mana_fill(_mana_fill, bar_width, r)
 
 
 static func set_mana_fill(fill: MeshInstance3D, width: float, r: float) -> void:
@@ -1016,8 +1017,8 @@ static func _stack_plates(vp: Viewport, delta: float) -> void:
 	var champs := []
 	var rects := []
 	var scales := []
-	for u in Game.units:
-		if not (u is Champion) or not is_instance_valid(u):
+	for u in Game.voyagers:
+		if not is_instance_valid(u):
 			continue
 		var info = u.plate_screen_rect(cam) if cam != null else null
 		if info == null:
@@ -1029,8 +1030,8 @@ static func _stack_plates(vp: Viewport, delta: float) -> void:
 	var lifts := PlateStack.lifts(rects)
 	for i in champs.size():
 		champs[i].plate_lift_target = lifts[i] / scales[i]
-	for u in Game.units:
-		if u is Champion and is_instance_valid(u):
+	for u in Game.voyagers:
+		if is_instance_valid(u):
 			var t: float = u.plate_lift_target
 			if not is_equal_approx(u.plate_lift, t):
 				u.plate_lift = t if absf(u.plate_lift - t) < 0.01 else lerpf(u.plate_lift, t, clampf(delta * 14.0, 0.0, 1.0))
@@ -1774,7 +1775,7 @@ func order_attack_move(p: Vector3) -> void:
 func attack_move_candidate():
 	var best = null
 	var best_d := INF
-	for e in Game.visible_enemies_of(team):
+	for e in Game.visible_enemies_near(team, global_position, attack_range + attack_reach_bonus() + radius):
 		if e.is_ward or e is ShelterDome or not in_attack_range(e):
 			continue
 		var d: float = Game.flat_dist(global_position, e.global_position)
@@ -2853,8 +2854,8 @@ func _heal_near_target(p: PassiveData, target) -> void:
 	var now: float = Game.match_time
 	var any := false
 	_in_passive_heal = true
-	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+	for u in Game.voyagers:
+		if not (is_instance_valid(u) and u.alive and u.team == team):
 			continue
 		if Game.flat_dist(u.global_position, center) > p.radius:
 			continue
@@ -2891,8 +2892,8 @@ func on_takedown(victim) -> void:
 		pet.on_owner_takedown()
 	Relics.on_takedown_or_assist(self)
 	ReactorPage.on_takedown(self, victim, false)
-	for ally in Game.units:
-		if ally != self and ally is Champion and ally.team == team and ally.alive:
+	for ally in Game.voyagers:
+		if ally != self and ally.team == team and ally.alive:
 			ReactorPage.on_ally_takedown(ally, self, victim)
 	refund_takedown_cooldowns()
 	if inventory != null:
@@ -2959,8 +2960,8 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 		"isolated":
 			if target.signal_marked_by(self):
 				return true
-			for u in Game.units:
-				if u == target or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == target.team):
+			for u in Game.voyagers:
+				if u == target or not (is_instance_valid(u) and u.alive and u.team == target.team):
 					continue
 				if Game.flat_dist(u.global_position, target.global_position) <= p.condition_radius:
 					return false
@@ -3050,8 +3051,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 					continue
 				e.take_damage_as(p, amt, self, p.damage_type_id())
 		"shield_allies", "heal_allies":
-			for u in Game.units:
-				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+			for u in Game.voyagers:
+				if not (is_instance_valid(u) and u.alive and u.team == team):
 					continue
 				if Game.flat_dist(u.global_position, global_position) > p.radius:
 					continue
@@ -4743,14 +4744,14 @@ func _tick_aura(delta: float) -> void:
 	_aura_left = 0.25
 	var p: PassiveData = data.passive
 	if p.effect == "toward_haste":
-		for u in Game.units:
-			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+		for u in Game.voyagers:
+			if u == self or not (is_instance_valid(u) and u.alive and u.team == team):
 				continue
 			if Game.flat_dist(u.global_position, global_position) <= p.radius and Construct.moving_toward(u, global_position):
 				u.apply_haste(p.move_speed_pct, 0.0, 0.4)
 	elif p.effect == "escort_aura":
-		for u in Game.units:
-			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+		for u in Game.voyagers:
+			if u == self or not (is_instance_valid(u) and u.alive and u.team == team):
 				continue
 			if Game.flat_dist(u.global_position, global_position) > p.radius + u.radius:
 				continue
@@ -4769,8 +4770,8 @@ func _tick_aura(delta: float) -> void:
 		if Game.match_time - _last_damaged_at < p.idle_time:
 			return
 		heal(max_hp * p.regen_pct * 0.25, self)
-		for u in Game.units:
-			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+		for u in Game.voyagers:
+			if u == self or not (is_instance_valid(u) and u.alive and u.team == team):
 				continue
 			if Game.flat_dist(u.global_position, global_position) <= p.radius:
 				u.heal(u.max_hp * p.ally_regen_pct * 0.25, self)
@@ -5066,8 +5067,8 @@ func veil(seconds: float) -> void:
 
 ## Lethal damage on this champion: an allied Mirage's Shimmer may save it.
 func _on_lethal(killer) -> bool:
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.team == team and u.has_method("try_shimmer_save") \
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.team == team and u.has_method("try_shimmer_save") \
 				and u.try_shimmer_save(self, killer):
 			return true
 	return false
@@ -5268,8 +5269,8 @@ func _tick_ferrous(delta: float) -> void:
 	_ferrous_left = 0.25
 	var p: PassiveData = data.passive
 	var n := 0
-	for e in Game.enemies_of(team):
-		if is_instance_valid(e) and e.alive and e.is_champion and Game.flat_dist(e.global_position, global_position) <= p.radius + e.radius:
+	for e in Game.voyagers:
+		if is_instance_valid(e) and e.alive and e.targetable and e.team != team and Game.flat_dist(e.global_position, global_position) <= p.radius + e.radius:
 			n += 1
 	ferrous_resist = minf(p.resist_cap, p.resist_per_enemy * n)
 
