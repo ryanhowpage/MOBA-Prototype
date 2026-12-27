@@ -129,6 +129,8 @@ func _shove(e, c: Vector3, to: float, src) -> void:
 	if away.length() < 0.05:
 		away = Vector3(1, 0, 0)
 	e.knock_to(c + away.normalized() * to, 16.0)
+	if not e.knocked:
+		return
 	e.mark_cc(src, 0.25, false)
 	if ability != null and push_every <= 0.0:
 		Game.emit_fx("ability_hit", e, null, {"ability": ability, "source": src})

@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -115,3 +115,13 @@ func swap() -> void:
 	check(AbilityRunner.recast(c, c.abilities.E, Vector3.ZERO) and c.move_target == null, "D19 clear order")
 	c.pet.alive = false
 	check(not AbilityRunner.recast(c, c.abilities.E, Vector3.ZERO), "D19 keep swap")
+
+
+func storm() -> void:
+	var c := spawn("gyre")
+	var e := spawn("glass", 1.0, Game.TEAM_RED)
+	e.belay_time = 1.0
+	var s := AllyStorm.new()
+	s._shove(e, Vector3.ZERO, 3.0, c)
+	check(e.cc_by == null, "D20 no blocked shove credit")
+	s.free()
