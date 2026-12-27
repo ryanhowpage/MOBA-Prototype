@@ -246,11 +246,13 @@ static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> Sc
 		sb._own_parts.erase(sb.body)
 	for mi in sb._own_parts:
 		if BlendedBody.index_path(m, mi) in keep:
-			(mi as MeshInstance3D).set_layer_mask(1)
+			show_part(mi)
+			ArtDirection.add_lods(mi.mesh)
 			kept.append(mi)
 			continue
 		# Keep the node (it may drive a bone) but stop drawing it.
 		(mi as MeshInstance3D).set_layer_mask(0)
+		mi.set_notify_transform(false)
 		sb.hidden_parts.append(mi)
 	# Kept parts under a bending limb ride the bend like the bones do. A part
 	# under another such part already moves with it.
@@ -272,6 +274,16 @@ static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> Sc
 		sb.kept_written.append((mi as Node3D).transform)
 	sb.sync()
 	return sb
+
+
+## Draws a part attach() hid again. Hidden, the renderer isn't told where it
+## moves.
+static func show_part(mi: MeshInstance3D) -> void:
+	mi.set_layer_mask(1)
+	if not mi.is_transform_notification_enabled():
+		mi.set_notify_transform(true)
+		if mi.is_inside_tree():
+			mi.notification(Node3D.NOTIFICATION_TRANSFORM_CHANGED)
 
 
 ## [shin or forearm bone, 1 if past the joint else 0] for node `n` under a
