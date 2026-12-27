@@ -5,10 +5,10 @@ extends SkinKit
 func _init() -> void:
 	glow = "FFE2C0"
 	colors = {
-		"Q": ["C08AE8", "FFC078"],
+		"Q": ["C08AE8", "FFC87A"],
 		"W": ["B9D8D4", "D9A8F0"],
 		"E": ["A98BE0", "FFCB8A"],
-		"R": ["A8CCCB", "FFB870"],
+		"R": ["A8CCCB", "FFC070"],
 		"passive": ["B79AE6", "FFD9A6"],
 	}
 	moments = ["vortex", "sink", "dissolve"]

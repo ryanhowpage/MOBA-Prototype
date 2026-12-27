@@ -10,7 +10,7 @@ const Wild := preload("res://visuals/wild_shapes.gd")
 const HERD_WATER := preload("res://visuals/fx_kits/skins/matriarch_reef_herd.gdshader")
 ## Pale green water, far from blue: deep, lit, foam.
 const WATER := [Color("3E6460"), Color("A4CCC4"), Color("F6FFFA")]
-const ORANGE := Color("FFA94E")
+const ORANGE := Color("FFB04E")
 const VIOLET := Color("B486E4")
 const BONE := Color("F2EADC")
 
@@ -20,7 +20,7 @@ func _init() -> void:
 	shader = preload("res://visuals/fx_kits/skins/matriarch_coral_reef.gdshader")
 	night = [Color("4C6E6A"), Color("B2D6CE"), Color("FFFFFF")]
 	sound = [Color("5A3F86"), Color("C39AEE"), Color("FFF2E2")]
-	gold = [Color("8A5A20"), Color("FFC078"), Color("FFF6E6")]
+	gold = [Color("8A5A20"), Color("FFC87A"), Color("FFF6E6")]
 
 
 # -------------------------------------------------------------- the reef
