@@ -491,9 +491,9 @@ func present(delta: float) -> void:
 	if c.puppet:
 		husk = maxf(0.0, husk - delta)
 	var form := 1 if husk > 0.0 else 2 if is_rolling() else 0
-	if c.model != null and c.model.has_method("set_form"):
+	if c.model != null and c.model.has_method("take_shape"):
 		if form != _shown_form:
-			c.model.set_form(form)
+			c.model.take_shape(form)
 		c.model.clinging = is_clinging()
 		c.model.drinking = is_soaking()
 	_shown_form = form
