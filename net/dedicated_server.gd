@@ -514,7 +514,7 @@ var _watch_series := false
 ## teams play one tournament game by themselves, following their managers'
 ## sheets. Nobody is seated and the match goes on with nobody watching. Team
 ## name -> BotSheet; empty on every other server. The sheets are secret, so
-## nothing here is ever sent, recorded or printed.
+## nothing here but the players' names is ever sent, recorded or printed.
 var _sheets := {}
 var _sheets_path := ""
 var _sheet_game_over := false
@@ -999,6 +999,14 @@ func _load_team_sheets() -> bool:
 		_sheets.clear()
 		push_error("DedicatedServer: can't use --team-sheets: " + why)
 	return why == ""
+
+
+## Viewers see each bot under its player's name, the one part of a sheet that
+## shows during the match.
+func _name_sheet_bots() -> void:
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and u.has_meta("bot_slot") and BotSheet.for_team(u.team) != null:
+			u.player_name = BotSheet.for_team(u.team).players[u.get_meta("bot_slot")].name
 
 
 ## True on a Manager Night server until its one game is decided.
@@ -2728,6 +2736,7 @@ func _begin_drafted_match() -> void:
 	_scene.start_drafted_match(seats_per_team(), _match_picks, _match_spells, current_map(), _match_reactor_pages)
 	print("DedicatedServer: match built in %d ms" % (Time.get_ticks_msec() - built_at))
 	if not _sheets.is_empty():
+		_name_sheet_bots()
 		_manager_log = ManagerMatchLog.new()
 		_manager_log.start()
 	if _human_count() > 0:

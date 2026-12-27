@@ -204,6 +204,9 @@ reaches another manager, the public view, the audit log or the referee desk
 before that match is done. After it, the two managers who played see each
 other's **locked snapshot** in the report, and nobody else does.
 
+The five player names are the exception: viewers see them over the Voyagers
+from the moment the match starts, and so does the replay.
+
 Details the parts rely on:
 
 - The event ID has at most 30 characters. A match's first start is tagged

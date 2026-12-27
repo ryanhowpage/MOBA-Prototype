@@ -8,7 +8,8 @@ extends Node
 ##     start it early;
 ##   - the tournament draft starts by itself, bans in each sheet's order and
 ##     gives every seat a Voyager from its pool;
-##   - nothing the server sends names a player or a setting from the sheets;
+##   - viewers see the sheets' player names once the match starts, and nothing
+##     else from the sheets, ever;
 ##   - the game goes on after everyone has left, and its result file has the
 ##     `managers` block.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -103,9 +104,14 @@ func _start() -> void:
 			var pool := Array(sheets[names[t]].pool_for(seat))
 			if pool.any(func(id): return not id in gone and not id in picks[1 - t]):
 				_check(picks[t][seat] in pool, "%s seat %d plays from its pool (%s)" % [names[t], seat, picks[t][seat]])
+	_check(not "Zz " in _heard, "no player is named before the match")
 	await get_tree().create_timer(3.0).timeout
 	_heard += var_to_str([_net.known_units, _net.last_roster, _net.last_props, _net.last_watch_state])
-	_check(_heard.length() > 1000 and _quiet(_heard), "nothing the server sends comes from a sheet")
+	_check(_heard.length() > 1000 and _quiet(_heard), "nothing else the server sends comes from a sheet")
+	var shown: Array = _net.last_roster.map(func(row): return str(row))
+	for t in 2:
+		for p in sheets[names[t]].players:
+			_check(shown.any(func(row): return p.name in row), "viewers see %s's %s" % [names[t], p.name])
 
 	# The referee pauses and leaves. Nobody is left to watch; the bots play on.
 	_net.send_pause(true)
@@ -138,9 +144,9 @@ func _start() -> void:
 	_finish()
 
 
-## No player name from the fixture and no setting's name.
+## No setting's name.
 static func _quiet(text: String) -> bool:
-	return ["Zz ", "skills", "fight_sense", "map_sense", "group_up", "\"pool\"", "\"plan\"", "\"style\"", "managers"].all(
+	return ["skills", "fight_sense", "map_sense", "group_up", "\"pool\"", "\"plan\"", "\"style\"", "managers"].all(
 		func(word: String) -> bool: return not word in text)
 
 
