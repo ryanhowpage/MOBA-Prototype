@@ -7,7 +7,7 @@ keyed "relics/<file>") as text; the page parses them itself, so new items,
 relics and fields show up without changing the page. Relic icons come from
 art/relics/<id>.png (shrunk to 80 px WebP when Pillow is installed).
 """
-import base64, io, json, re, subprocess, sys, pathlib
+import base64, io, json, re, sys, pathlib
 
 repo = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else pathlib.Path(__file__).with_name("items.json")
@@ -55,10 +55,6 @@ for p in sorted((repo / "data" / "relics").glob("*.tres")):
     if png.exists():
         icons["relic:" + rid] = icon_uri(png)
 
-def git(*a):
-    try: return subprocess.check_output(["git", "-C", str(repo), *a], text=True).strip()
-    except Exception: return ""
-data = {"commit": git("rev-parse", "--short=8", "HEAD"), "commit_date": git("log", "-1", "--format=%cI"),
-        "files": files, "icons": icons}
+data = {"files": files, "icons": icons}
 out.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
 print(f"{len(files) - relics} items, {relics} relics, {len(icons)} icons -> {out}")

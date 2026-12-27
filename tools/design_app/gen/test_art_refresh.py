@@ -2,6 +2,7 @@
 import base64
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -66,6 +67,26 @@ class ArtRefreshTests(unittest.TestCase):
             self.assertTrue(card["ab"][0]["icon"].startswith("data:image/"))
             for name in ("splash/tank.jpg", "portraits/tank.webp", "items/shield.webp"):
                 self.assertTrue((out / "art" / name).is_file(), name)
+
+    def test_build_stamp_is_the_only_file_naming_the_commit(self):
+        data = {"dev": "old", "v": []}
+        script = '<script src="../codex-channel.js"></script><script src="../theme/build.js"></script>'
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            for page in ("voyager-codex", "item-codex", "theme"):
+                (out / page).mkdir()
+            for page in ("voyager-codex", "item-codex"):
+                (out / page / "index.html").write_text(MARKER + json.dumps(data) + "</script>" + script, encoding="utf8")
+            build_pages.copy_live_codices(out, None)
+            live = out / "live/voyager-codex/index.html"
+            self.assertEqual(live.read_text(encoding="utf8").count('src="../../'), 2)
+            build_pages.refresh_codex(out / "voyager-codex/index.html", "voyagers", {"commit": None, "voyagers": {}}, None)
+            self.assertIn('"dev":null', (out / "voyager-codex/index.html").read_text(encoding="utf8"))
+            head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=build_pages.ROOT, text=True).strip()
+            build_pages.write_build_stamp(out, head)
+            stamp = json.loads((out / "theme/build.js").read_text(encoding="utf8").removeprefix("window.BUILD = ").rstrip(";\n"))
+            self.assertEqual(stamp["commit"], head[:8])
+            self.assertIn("T", stamp["commit_date"])
 
     def test_fill_only_keeps_embedded_art(self):
         png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")

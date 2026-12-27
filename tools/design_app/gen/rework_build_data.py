@@ -13,7 +13,7 @@ table rows from docs/design/voyagers-and-match.md (the "readme" key keeps its
 name so the page reads older snapshots). All parsing happens in the page itself, so new Voyagers and new
 fields appear without changing the page. Republish only voyagers.json.
 """
-import json, re, subprocess, sys, pathlib, datetime
+import json, re, sys, pathlib
 
 args = sys.argv[1:]
 codex = None
@@ -31,14 +31,8 @@ for p in sorted((repo / "data").glob("*.tres")):
     res = re.sub(r'^(lore|backstory) = ".*?(?<!\\)"\n', "", res, flags=re.S | re.M)
     files[p.name] = head + sep + res
 readme = [l for l in (repo / "docs" / "design" / "voyagers-and-match.md").read_text(encoding="utf-8").splitlines() if l.startswith("| ")]
-def git(*a):
-    try: return subprocess.check_output(["git", "-C", str(repo), *a], text=True).strip()
-    except Exception: return ""
 data = {
     "source": "ryanhowpage/MOBA-Prototype@beta/nebula-touched",
-    "commit": git("rev-parse", "--short", "HEAD"),
-    "commit_date": git("log", "-1", "--format=%cI"),
-    "built": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     "files": files,
     "readme": readme,
 }
@@ -60,4 +54,4 @@ if codex and codex.is_file():
             tips[card["id"]] = row
 data["tips"] = tips
 out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-print(f"{len(files)} Voyagers, {len(readme)} README rows, {len(tips)} codex tip sets, commit {data['commit']} -> {out} ({out.stat().st_size//1024} KB)")
+print(f"{len(files)} Voyagers, {len(readme)} README rows, {len(tips)} codex tip sets -> {out} ({out.stat().st_size//1024} KB)")

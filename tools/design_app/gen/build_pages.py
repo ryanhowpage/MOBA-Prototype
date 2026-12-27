@@ -54,7 +54,9 @@ def copy_live_codices(out, live_ref, refresh_live_items=False):
             live = data.sub(lambda _: payload.group(), dev, count=1)
         destination = out / "live" / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(live.replace('src="../codex-channel.js"', 'src="../../codex-channel.js"'), encoding="utf-8")
+        for script in ("codex-channel.js", "theme/build.js"):
+            live = live.replace(f'src="../{script}"', f'src="../../{script}"')
+        destination.write_text(live, encoding="utf-8")
 
 
 def merge_voyager(card, row):
@@ -401,8 +403,20 @@ def refresh_class_counts(path):
     path.write_text(page, encoding="utf-8")
 
 
+def write_build_stamp(out, commit):
+    """theme/build.js: the DEV commit the pages name.
+
+    Only this small file changes on every push, so a Sync skips pages with the same content.
+    A page whose data carries its own commit (committed snapshots, LIVE codex copies) shows that one."""
+    date = subprocess.check_output(["git", "log", "-1", "--format=%cI", commit], cwd=ROOT, text=True).strip()
+    stamp = json.dumps(dict(commit=commit[:8], commit_date=date))
+    (out / "theme/build.js").write_text(f"window.BUILD = {stamp};\n", encoding="utf-8")
+
+
 def build(out, live_ref=None, codex_data=None, live_codex_data=None):
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     shutil.copytree(APP / "pages", out)
+    write_build_stamp(out, commit)
     copy_live_codices(out, live_ref, refresh_live_items=live_codex_data is not None)
     # Voyager Changelist: rebuilt from the patch notes; keeps the committed copy if that fails.
     changelist = out / "changelist/changes.json"
@@ -421,6 +435,8 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
         def read_dump(path):
             return json.loads(path.read_text(encoding="utf-8")) if path else None
         dev, live = read_dump(codex_data), read_dump(live_codex_data)
+        if dev is not None and commit.startswith(dev["commit"]):
+            dev["commit"] = None  # theme/build.js has it.
         for directory, group in (("voyager-codex", "voyagers"), ("item-codex", "items")):
             refresh_codex(out / directory / "index.html", group, dev, live)
             if live is not None:
@@ -443,7 +459,6 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
         if path.is_file():
             data = path.read_bytes()
             files[path.relative_to(out).as_posix()] = dict(size=len(data), sha256=hashlib.sha256(data).hexdigest())
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     manifest = dict(commit=commit, built_at=datetime.datetime.now(datetime.timezone.utc).isoformat(), files=files)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     # GitHub Pages serves the branch as-is (no Jekyll), so the iPad web app works from it.

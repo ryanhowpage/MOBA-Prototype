@@ -34,6 +34,7 @@
 </details>
 </aside>
 </main>
+<script src="../theme/build.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -207,7 +208,7 @@ $('files').addEventListener('change',async e=>{const files={};let skipped=0;for(
  const ok=store.set('itemrework:upload',{at:Date.now(),files});$('fmsg').className='msg';$('fmsg').textContent=`Read ${n} item files${skipped?`, skipped ${skipped} other files`:''}.`+(ok?'':' This browser could not save them, so they last until you close the page.');
  if(!ok)SNAP={...SNAP,files:{...(SNAP?SNAP.files:{}),...files}};useData();e.target.value=''});
 $('useSnap').onclick=()=>{store.del('itemrework:upload');$('fmsg').textContent='Back on the DEV snapshot.';useData()};
-fetch('items.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{SNAP=d}).catch(e=>{$('msg').className='msg bad';$('msg').textContent='The built-in item data did not load. You can still load your data\\items folder below.'}).finally(()=>{useData();const last=store.get('itemrework:last');if(last&&ITEMS[last.toLowerCase()])open(last)});
+fetch('items.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{SNAP={...window.BUILD,...d}}).catch(e=>{$('msg').className='msg bad';$('msg').textContent='The built-in item data did not load. You can still load your data\\items folder below.'}).finally(()=>{useData();const last=store.get('itemrework:last');if(last&&ITEMS[last.toLowerCase()])open(last)});
 }
 </script>
 <script src="../bridge.js"></script>
