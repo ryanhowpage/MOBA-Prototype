@@ -180,7 +180,6 @@ func (s *service) adminAction(w http.ResponseWriter, r *http.Request) error {
 	}
 	if r.PathValue("action") == "delete" {
 		s.social.forget(in.ID)
-		s.forgetDrafts(in.ID)
 	}
 	http.Redirect(w, r, "/admin", 303)
 	return nil
