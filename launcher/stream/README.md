@@ -35,4 +35,6 @@ Settings are in `%LOCALAPPDATA%\RelaySpectator\stream-settings.json`.
 
 ## Webcam size
 
+`film.go`: the preview and the webcams' pictures are moving ones, 30 a second, when The Relay's own engine mixes. The page's `<img>` asks for `/api/film`; the app opens one link to the engine for each, sends StartPreview and hands the JPEGs on. A minimized app or a screen without the picture closes them. OBS Studio has no such request, so there the page asks for one screenshot after the other (`/api/preview.jpg`), up to 30 a second and 10 while the game runs.
+
 `tuneCamera` in `cameras.go` asks a webcam for 1920x1080, or 1280x720, because many send 640x480 when left alone. It goes back when no picture comes, leaves a size picked in OBS alone, and waits while live.

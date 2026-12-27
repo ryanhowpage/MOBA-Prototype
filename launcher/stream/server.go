@@ -42,7 +42,7 @@ func (e *engine) state() obj {
 		scenes = append(slices.Clone(castScenes), "Standings", sceneHidden)
 	}
 	return obj{
-		"obs": e.obsState, "note": e.obsNote, "obs_version": e.version,
+		"obs": e.obsState, "note": e.obsNote, "obs_version": e.version, "films": e.films,
 		"live": e.live, "starting": len(e.starting) > 0, "live_time": e.liveTime, "live_trouble": e.liveTrouble, "live_error": e.liveError,
 		"recording": e.recording, "record_time": e.recordTime,
 		"mode": s.Mode, "play_allowed": s.PlayAllowed, "streamer": s.Uses, "relay_engine": e.engineExe != "", "engine_setup": e.carrier != "", "stream_key": s.StreamKey != "",
@@ -247,6 +247,7 @@ func (e *engine) handler(host string) http.Handler {
 		rw.Header().Set("Content-Type", "image/jpeg")
 		rw.Write(raw)
 	})
+	mux.HandleFunc("GET /api/film", e.film)
 	mux.HandleFunc("GET /api/scene", func(rw http.ResponseWriter, r *http.Request) {
 		got, err := e.sceneParts(r.URL.Query().Get("name"))
 		if err != nil {

@@ -68,6 +68,18 @@ type obsMessage struct {
 }
 
 func dialOBS(port int, password string) (*obsClient, error) {
+	// General, Scenes, Outputs, Config, SceneItems (visibility) and sound levels.
+	ws, err := greetOBS(port, password, 1|2|4|64|1<<16)
+	if err != nil {
+		return nil, err
+	}
+	c := &obsClient{ws: ws, waiting: map[string]chan obsReply{}, events: make(chan obsEvent, 256), closed: make(chan struct{})}
+	go c.read()
+	return c, nil
+}
+
+// greetOBS opens a link that hears the given groups of events.
+func greetOBS(port int, password string, events int) (*websocket.Conn, error) {
 	d := websocket.Dialer{HandshakeTimeout: 3 * time.Second}
 	ws, _, err := d.Dial(fmt.Sprintf("ws://127.0.0.1:%d", port), nil)
 	if err != nil {
@@ -85,8 +97,7 @@ func dialOBS(port int, password string) (*obsClient, error) {
 		ws.Close()
 		return nil, err
 	}
-	// General, Scenes, Outputs, Config, SceneItems (visibility) and sound levels.
-	identify := obj{"rpcVersion": 1, "eventSubscriptions": 1 | 2 | 4 | 64 | 1<<16}
+	identify := obj{"rpcVersion": 1, "eventSubscriptions": events}
 	if a := hello.Authentication; a != nil {
 		identify["authentication"] = obsAuth(password, a.Salt, a.Challenge)
 	}
@@ -101,9 +112,7 @@ func dialOBS(port int, password string) (*obsClient, error) {
 		return nil, err
 	}
 	ws.SetReadDeadline(time.Time{})
-	c := &obsClient{ws: ws, waiting: map[string]chan obsReply{}, events: make(chan obsEvent, 256), closed: make(chan struct{})}
-	go c.read()
-	return c, nil
+	return ws, nil
 }
 
 func obsAuth(password, salt, challenge string) string {

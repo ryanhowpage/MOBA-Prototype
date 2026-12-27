@@ -61,6 +61,7 @@ type engine struct {
 	obsState string
 	obsNote  string
 	version  string
+	films    bool // it can send a moving preview (film.go)
 
 	live, recording        bool
 	liveTime, recordTime   string
@@ -266,9 +267,11 @@ func (e *engine) connect() *obsClient {
 		return nil
 	}
 	e.mu.Lock()
-	e.obs, e.obsState, e.obsNote = c, obsOther, ""
+	e.obs, e.obsState, e.obsNote, e.films = c, obsOther, "", false
 	if v, err := c.callLocked(&e.mu, "GetVersion"); err == nil {
 		e.version = str(v, "obsVersion")
+		requests, _ := v["availableRequests"].([]any)
+		e.films = slices.Contains(requests, any("StartPreview"))
 	}
 	e.mu.Unlock()
 	return c

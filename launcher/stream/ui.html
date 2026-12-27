@@ -632,12 +632,22 @@ $("camera-play").onclick = () => {
   if (!now.settings.camera) return toast("Pick a webcam first");
   save({camera_on: !now.settings.camera_on});
 };
-// The webcams' own pictures. They keep the pace of the big one: about 15 a
-// second, and 2 while a game runs, which needs the graphics card more.
+// OBS makes one picture at a time: up to 30 a second, using at most half the
+// time, and 10 while a game runs, which needs the graphics card more.
 // The app sets window.minimized itself: the web view never hears of it.
 const asleep = () => document.hidden || !!window.minimized;
 const inGame = () => !!(now.mode === "cast" ? view.button === "Running" : now.game.info && now.game.info.match);
-const pace = took => Math.max(inGame() ? 500 : 66, took * 5) - took;
+const pace = took => Math.max(inGame() ? 100 : 33, took * 2) - took;
+// film shows a moving picture from The Relay's own engine in an <img>, for as
+// long as key is set. Another key starts it again.
+function film(id, who, key) {
+  const img = $(id);
+  if ((img.dataset.film || "") === key) { if (key) img.hidden = !img.naturalWidth; return; }
+  img.dataset.film = key;
+  img.hidden = true;
+  img.onload = () => { img.hidden = !img.dataset.film; };
+  if (key) img.src = "/api/film?of=" + who + "&t=" + Date.now(); else img.removeAttribute("src");
+}
 function face(id, who, wanted) {
   return new Promise(done => {
     const img = new Image();
@@ -648,6 +658,13 @@ function face(id, who, wanted) {
 }
 async function faces() {
   const began = performance.now(), waits = [];
+  if (now && now.films) {
+    const on = now.obs === "ready" && screen === now.mode && !asleep();
+    for (const i of [0, 1]) film("cam" + i, i, on && now.mode === "cast" && now.webcams[i] || "");
+    film("cam-play", "me", on && now.mode === "play" && now.settings.camera_on && now.settings.camera || "");
+    return setTimeout(faces, 300);
+  }
+  for (const id of ["cam0", "cam1", "cam-play"]) film(id, "", "");
   if (now && now.obs === "ready" && screen === now.mode && !asleep()) {
     if (now.mode === "cast") for (const i of [0, 1]) { if (now.webcams[i]) waits.push(face("cam" + i, i, () => now.webcams[i])); }
     else if (now.settings.camera && now.settings.camera_on) waits.push(face("cam-play", "me", () => now.settings.camera && now.settings.camera_on));
@@ -875,10 +892,13 @@ async function refresh() {
     if (n > drawn) { drawn = n; draw(s); } // never an older answer over a newer one
   } catch (e) { console.error(e); }
 }
-// The preview runs as fast as OBS hands out pictures without noticing: up to
-// 15 a second, using at most a fifth of the time, and 2 a second in a match.
+// The preview is a film where the engine sends one, and otherwise pictures
+// from OBS, one after the other.
 function preview() {
-  if (!now || now.obs !== "ready" || asleep() || (screen !== "play" && screen !== "cast")) { $("pre").hidden = true; return setTimeout(preview, 300); }
+  const on = now && now.obs === "ready" && !asleep() && (screen === "play" || screen === "cast");
+  if (now && now.films) { film("pre", "air", on ? "on" : ""); return setTimeout(preview, 300); }
+  film("pre", "", "");
+  if (!on) { $("pre").hidden = true; return setTimeout(preview, 300); }
   const i = new Image(), began = performance.now();
   const next = ok => {
     const took = performance.now() - began;
