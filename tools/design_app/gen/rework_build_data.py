@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Rebuild voyagers.json for the Voyager Rework sheet from a MOBA-Prototype checkout.
 
-Usage: python3 -I rework_build_data.py <repo checkout on beta/nebula-touched> [out.json] [--codex voyager-codex/index.html]
+Usage: python3 -I rework_build_data.py <repo checkout on beta/nebula-touched> [out.json] [--snapshot dev.json]
 
---codex adds the in-game ability and passive text (with numbers) from the
-Voyager codex page as "tips", so every Voyager gets an ability summary, not
+--snapshot adds the in-game ability and passive text (with numbers) from the
+game data that gen/dump_codex.gd exports as "tips", so every Voyager gets an ability summary, not
 only the ones in the docs table.
 
 It copies every data/*.tres whose script_class is ChampionData (minus the long
@@ -16,9 +16,9 @@ fields appear without changing the page. Republish only voyagers.json.
 import json, re, sys, pathlib
 
 args = sys.argv[1:]
-codex = None
-if "--codex" in args:
-    i = args.index("--codex"); codex = pathlib.Path(args[i+1]); del args[i:i+2]
+voyagers = {}
+if "--snapshot" in args:
+    i = args.index("--snapshot"); voyagers = json.loads(pathlib.Path(args[i+1]).read_text(encoding="utf-8"))["voyagers"]; del args[i:i+2]
 repo = pathlib.Path(args[0])
 out = pathlib.Path(args[1] if len(args) > 1 else pathlib.Path(__file__).with_name("voyagers.json"))
 files = {}
@@ -37,21 +37,19 @@ data = {
     "readme": readme,
 }
 tips = {}
-if codex and codex.is_file():
-    m = re.search(r'<script id="data" type="application/json">(.*?)</script>', codex.read_text(encoding="utf-8"), re.S)
-    for card in (json.loads(m.group(1)).get("v", []) if m else []):
-        row = {}
-        for ab in card.get("ab") or []:
-            if ab.get("name") and ab.get("text"):
-                row[ab["name"].lower()] = ab["text"]
-            alt = ab.get("alt") or {}
-            if alt.get("name") and alt.get("text"):
-                row.setdefault(alt["name"].lower(), alt["text"])
-        pas = card.get("pas") or {}
-        if pas.get("name") and pas.get("text"):
-            row["passive:" + pas["name"].lower()] = pas["text"]
-        if row:
-            tips[card["id"]] = row
+for ident, card in voyagers.items():
+    row = {}
+    for ab in card["ab"]:
+        if ab["name"] and ab["text"]:
+            row[ab["name"].lower()] = ab["text"]
+        alt = ab.get("alt")
+        if alt and alt["name"] and alt["text"]:
+            row.setdefault(alt["name"].lower(), alt["text"])
+    pas = card["pas"]
+    if pas and pas["name"] and pas["text"]:
+        row["passive:" + pas["name"].lower()] = pas["text"]
+    if row:
+        tips[ident] = row
 data["tips"] = tips
 out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-print(f"{len(files)} Voyagers, {len(readme)} README rows, {len(tips)} codex tip sets -> {out} ({out.stat().st_size//1024} KB)")
+print(f"{len(files)} Voyagers, {len(readme)} README rows, {len(tips)} tip sets -> {out} ({out.stat().st_size//1024} KB)")

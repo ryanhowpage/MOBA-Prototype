@@ -4,7 +4,7 @@ Download the [latest DEV build of RelayDesignTools.exe](https://github.com/ryanh
 
 **When the repository is private**, that link and the GitHub Pages address below stop working. CI then publishes the app and the pages once a day (or when *Relay Design Tools* is run by hand) to a private address in the launcher's storage, which `python tools/server_publish.py design-base` prints. Download `RelayDesignTools.exe` from there once, and on the iPad open `index.html` there and add it to the Home Screen again.
 
-The sidebar opens the tools, including the weekly Voyager And Item Review sheet (it replaced the two codex tabs on 2026-12-12). The app starts with embedded pages, checks DEV on launch, and checks again when you press **Sync**. A successful update reloads the selected page. If the network or validation fails, the status line identifies the available copy. The app normally uses port 47821, with fallback through 47830. Board and form drafts belong to the browser origin, including the port.
+The sidebar opens the tools, including the weekly Voyager And Item Review sheet (it replaced the two codex pages). The app starts with embedded pages, checks DEV on launch, and checks again when you press **Sync**. A successful update reloads the selected page. If the network or validation fails, the status line identifies the available copy. The app normally uses port 47821, with fallback through 47830. Board and form drafts belong to the browser origin, including the port.
 
 When the app finds a local relay mailbox, **Send To Claude** delivers the current form summary or rework order to the local relay. The subject includes the release timing from that summary. The relay sync helper delivers queued requests when running.
 
@@ -58,10 +58,10 @@ Every push to DEV or main rebuilds the pages in CI (`design-app-pages.yml`) and 
 
 | Page | Where its content comes from |
 | --- | --- |
-| Item Gold Ledger, both Rework Sheets, Build Creator, both codexes, all portraits and icons | Rebuilt from DEV on every push (the codexes also compare with LIVE) |
+| Item Gold Ledger, both Rework Sheets, Build Creator, all portraits and icons | Rebuilt from DEV on every push (the Build Creator also marks what differs from LIVE) |
 | Voyager Changelist | Rebuilt from the patch notes and git history on every push |
 | New Voyager Form | Class counts are rebuilt; the text is written by hand |
 | Voyager And Item Review | Rebuilt by Claude every Monday from LIVE and the newest bot sims. Run `node tools/design_app/test_review_filters.cjs` after each rebuild |
 | Release Board, Main, DEV And Roadmap, New Item Form | Written by hand; update them in docs passes |
 
-A local build without `--codex-data` keeps the committed snapshots of the codexes and the Build Creator. The desktop client fetches the manifest and changed files from the raw CDN.
+A local build without `--codex-data` keeps the committed snapshot of the Build Creator, and the Voyager Rework Sheet shows no in-game ability text. The desktop client fetches the manifest and changed files from the raw CDN.
