@@ -56,14 +56,6 @@ func _red_champ():
 	return null
 
 
-func _last_label(ct: CombatText) -> Label3D:
-	var out: Label3D = null
-	for c in ct.get_children():
-		if c is Label3D and not c.is_queued_for_deletion():
-			out = c
-	return out
-
-
 func _clear(ct: CombatText) -> void:
 	for p in ct._popups.duplicate():
 		ct._drop(p)

@@ -23,11 +23,6 @@ func _hero(id: String, side := 0, pos := Vector3.ZERO) -> Champion:
 	return c
 
 
-func _step(c: Champion, ticks: int) -> void:
-	for i in ticks:
-		c._simulate(0.05)
-
-
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
