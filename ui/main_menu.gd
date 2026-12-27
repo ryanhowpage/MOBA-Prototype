@@ -1087,8 +1087,15 @@ func _on_shop_closed() -> void:
 		_shop_button.grab_focus()
 
 
+func _close_covering_screens() -> void:
+	for c in get_children():
+		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
+			c.queue_free()
+
+
 ## Opens the captain draft with this code (a friend's invite, core/social.gd).
 func open_captain_draft(code: String) -> void:
+	_close_covering_screens()
 	open_collection(CollectionScreen.DRAFT)
 	(_collection.page(CollectionScreen.DRAFT) as DraftTool).join_captain_draft(code)
 
@@ -1139,9 +1146,7 @@ func join_ranked(address: String, match_id: String) -> bool:
 		return _net != null
 	MatchLoading.cancel(self)
 	_cancel_connect()
-	for c in get_children():
-		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
-			c.queue_free()
+	_close_covering_screens()
 	close_collection()
 	if _shop != null:
 		_shop.close()
