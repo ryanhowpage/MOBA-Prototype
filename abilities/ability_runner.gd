@@ -804,7 +804,7 @@ static func watch_windup(u) -> Array:
 ## Ability kinds that buff allies (or the caster) without a heal or shield:
 ## casting one counts as "a spell on an ally" for Bastion Field.
 const ALLY_BUFF_KINDS := ["haste", "ally_amplify", "ally_stasis", "ally_pull", "guard_allies", "ally_dash",
-		"ally_cleanse", "ally_link", "ally_swap", "belt_lend", "sight_boost", "homing_beacon", "fortify"]
+		"ally_cleanse", "ally_link", "ally_swap", "belt_lend", "homing_beacon", "fortify"]
 
 
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
@@ -1246,14 +1246,6 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Game.world.add_child(tag)
 		"supply_drop":
 			supply_drop(caster, a, point)
-		"sight_boost":
-			for u in Game.units:
-				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
-					continue
-				if u != caster and Game.flat_dist(u.global_position, caster.global_position) > a.ally_radius + u.radius:
-					continue
-				u.apply_sight_bonus(a.sight_bonus, a.duration)
-				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"fortify":
 			caster.apply_resist_bonus(a.resist_buff, a.duration)
 			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -1611,7 +1603,7 @@ static func reel_links(caster, a: AbilityData) -> void:
 		var t = link.target
 		if t != null and is_instance_valid(t) and t.alive:
 			var pull := a.duplicate()
-			pull.pull_share = a.pull_share_link
+			pull.pull_share = 1.0
 			pull.delay = maxf(a.delay, 0.3)
 			pull.duration = 2.5
 			reel_ally(caster, t, pull)

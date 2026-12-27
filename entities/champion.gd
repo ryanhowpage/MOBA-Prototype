@@ -3015,8 +3015,6 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"shield_self":
 			grant_shield(amt, p.duration, self)
 			Relics.on_support(self, self, "shield")
-		"heal_self":
-			heal(amt, self)
 		"cleave_heal":
 			# The attack already hit the target (it may have died to it).
 			var hits := 0
@@ -3065,8 +3063,6 @@ func _fire_passive(p: PassiveData, target) -> void:
 				Relics.on_support(self, u, "heal" if eff == "heal_allies" else "shield")
 		"haste_self":
 			apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
-		"mana_restore":
-			mana = minf(max_mana, mana + amt)
 		"cooldown_refund":
 			for k in cooldowns:
 				if not base_abilities.has(k) or not base_abilities[k].is_ultimate():
@@ -4982,7 +4978,7 @@ func _after_hit(dealt: float, src, kind: int) -> void:
 		return
 	if src.team == team or src.is_structure or not src.alive or Champion._reflecting:
 		return
-	var back := dealt * (passive_value("reflect_share") + p.reflect_share_per_level * (level - 1))
+	var back := dealt * passive_value("reflect_share")
 	if back < 0.5:
 		return
 	Champion._reflecting = true

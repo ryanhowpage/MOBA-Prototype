@@ -134,7 +134,7 @@ static func on_cut(owner, target, prevented: float, shield_gain: bool, key := ""
 	elif RocheKit.owns(owner):
 		# Tidal Tithe and Roche Limit (redistributed healing can be stolen too).
 		if key == RocheKit.TITHE_KEY or key == "roche_limit":
-			RocheKit.on_steal(owner, target, prevented, shield_gain)
+			RocheKit.on_steal(owner, prevented, shield_gain)
 
 
 static func _totality(c, a: AbilityData) -> void:

@@ -81,7 +81,7 @@ static func turret_pulse(t: TrussBuild) -> void:
 	Game.emit_fx("truss_pulse", t, null, {"ability": a, "source": src, "r": a.radius})
 
 
-## Bolt priority: the enemy Voyager that hit Truss within retaliate_window,
+## Bolt priority: the enemy Voyager that hit Truss within 3 s,
 ## then the nearest enemy Voyager, then the nearest enemy, all within
 ## bolt_range and seen by Truss's team. Jungle monsters only count while
 ## they are already fighting Truss's team (a turret never pulls a camp).
@@ -92,7 +92,7 @@ static func bolt_target(t: TrussBuild):
 	var pos: Vector3 = t.global_position
 	if src != null and src.alive and src.get("last_hit_by") != null and is_instance_valid(src.last_hit_by):
 		var h = src.last_hit_by
-		if h.alive and h.targetable and Game.match_time - src.last_hit_at <= (a.retaliate_window if a != null else 3.0) \
+		if h.alive and h.targetable and Game.match_time - src.last_hit_at <= 3.0 \
 				and Game.flat_dist(h.global_position, pos) <= reach + h.radius and Game.can_see(t.team, h):
 			return h
 	var best_champ = null

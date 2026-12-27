@@ -203,7 +203,7 @@ func _check_match() -> void:
 ## Whether a trail is drawn by Shear's own effects, with its fire lit.
 func _burns(t: TrailZone) -> bool:
 	var fires := t.find_children("Fire", "MultiMeshInstance3D", true, false)
-	return t._own and not fires.is_empty() and fires[0].tall > 0.4 and fires[0].power > 0.0
+	return not fires.is_empty() and fires[0].tall > 0.4 and fires[0].power > 0.0
 
 
 func _fx_count() -> int:

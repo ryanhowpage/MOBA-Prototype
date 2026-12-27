@@ -3142,10 +3142,6 @@ func _try_abilities(hp_ratio: float) -> bool:
 				var pieces := Pickup.near(champ.global_position, a.cast_range, ["debris"], champ)
 				if not pieces.is_empty() and (dist <= a.cast_range or hp_ratio < 0.6 or pieces.size() >= 3):
 					return champ.cast(k, champ.global_position)
-			"sight_boost":
-				# Light up the area as a fight starts or when hunting near fog.
-				if enemy.is_champion and dist <= 11.0:
-					return champ.cast(k, champ.global_position)
 			"supply_drop":
 				# Resupply in a fight; a single crate where it helps most.
 				var spot = _crate_spot(a)

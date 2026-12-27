@@ -65,8 +65,8 @@ static func tick(c, delta: float) -> void:
 	_tick_tether(c, delta)
 
 
-## A cut of Roche's stopped `prevented` healing (or shield gain) on `target`.
-static func on_steal(c, target, prevented: float, shield_gain: bool) -> void:
+## A cut of Roche's stopped `prevented` healing (or shield gain).
+static func on_steal(c, prevented: float, shield_gain: bool) -> void:
 	if prevented <= 0.0 or not c.alive:
 		return
 	if shield_gain:
