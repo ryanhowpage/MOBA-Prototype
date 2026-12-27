@@ -35,6 +35,13 @@ def icon_uri(png):
     except Exception:
         return "data:image/png;base64," + base64.b64encode(raw).decode()
 
+for name, text in files.items():  # items the codex has no card for yet
+    m = re.search(r'^id = "([^"]+)"', text, re.M)
+    ident = m.group(1) if m else name.removesuffix(".tres")
+    png = repo / "art" / "items" / (ident + ".png")
+    if ident not in icons and png.exists():
+        icons[ident] = icon_uri(png)
+
 relics = 0
 for p in sorted((repo / "data" / "relics").glob("*.tres")):
     t = p.read_text(encoding="utf-8")

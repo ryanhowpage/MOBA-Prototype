@@ -35,6 +35,13 @@ var _wheels: Array[Node3D] = []
 var _bogies: Array[Node3D] = []
 var _armor_mat: StandardMaterial3D
 var _dust: CPUParticles3D
+## Loose gear on the sculpted model, for the animations: the whip antenna with
+## its three mission pennants, the radio dish, and a mud flap behind each back
+## wheel ([right, left], like _bogies).
+var _antenna: Node3D
+var _pennants: Node3D
+var _dish: Node3D
+var _flaps: Array[Node3D] = []
 var _roll: float = 0.0
 var _treads_shown := 0.0
 ## How far a cast squats the hull on its suspension (the bogies rise by the
@@ -57,7 +64,7 @@ func _build() -> void:
 		"fidget": "spin", "fidget_every": 7.5, "fidget_len": 2.2,
 		"swagger": 1.6,
 		"atk_twist": 0.45, "atk_follow": 3.5,
-		"cast_snap": 2.2, "cast_accent": "twist",
+		"cast_snap": 2.2, "cast_accent": "twist", "cast_amp": 0.34,
 	})
 	# Chassis: a dark hull with a team band and a sand-colored deck.
 	part(box(0.92, 0.34, 1.24), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _body)
@@ -123,6 +130,11 @@ func _build() -> void:
 	for i in 3:
 		part(torus(0.04 + i * 0.03, 0.06 + i * 0.03, 10), mat_trim, Vector3(0, -0.42 + i * 0.12, 0), Vector3.ZERO, Vector3.ONE, _drill_bit)
 	_drill.visible = false
+	_antenna = pivot(Vector3(-0.39, 0.17, -0.5), _body)
+	_pennants = pivot(Vector3(0, 0.5, 0), _antenna)
+	_dish = pivot(Vector3(0.37, 0.17, -0.5), _body)
+	for i in _bogies.size():
+		_flaps.append(pivot(Vector3(0.07 * (1.0 if i == 1 else -1.0), -0.02, -0.735), _bogies[i]))
 	# Dust off the wheels while it rolls.
 	if AbilityFx.enabled():
 		_dust = CPUParticles3D.new()
@@ -165,14 +177,32 @@ func _pose(delta: float) -> void:
 	_panel.rotation.x = sin(time * 0.3) * 0.08
 	_winch.rotation.x = 0.0
 	_hook.position = HOOK_REST
+	_hook.rotation = Vector3.ZERO
 	_cable.visible = false
 	_drill.visible = false
 	_drill.position.y = -0.15
 	for i in _bogies.size():
 		_bogies[i].rotation = Vector3(sin(time * 6.0 + i * PI) * 0.03 * move_blend, 0.0, 0.0)
+	if time > 0.0:
+		var scout := flourish() if not dying else 0.0
+		var scan := sin(TAU * flourish_t()) * scout
+		var rut := sin(gait_phase * 2.0 - 0.65) * move_blend
+		var shove := ease01(attack_kick * 1.5)
+		var recoil := sin(PI * attack_kick)
+		var pull := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+		_body.position.z += 0.22 * shove - 0.12 * pull - 0.06 * recoil
+		_mast.rotation.x += 0.26 * shove - 0.16 * pull
+		_panel.rotation.x += 0.24 * scout - 0.17 * recoil
+		_dish.rotation = Vector3(0.16 * sin(time * 2.1) + 0.22 * shove, -0.63 * sin(time * 0.9) + 0.92 * scan, 0)
+		_antenna.rotation = Vector3(-0.43 * move_blend - 0.28 * shove + 0.31 * recoil, 0, 0.17 * rut + 0.13 * scan)
+		_pennants.rotation = Vector3(0.37 * move_blend, 0.55 * sin(gait_phase - 0.65) * move_blend + 0.27 * scan, 0.15 * sin(time * 3.2) + 0.43 * recoil)
+		_hook.rotation.x = 0.31 * move_blend + 0.24 * recoil
+		for i in _flaps.size():
+			_flaps[i].rotation.x = 0.25 * move_blend + 0.12 * rut * (1.0 if i == 0 else -1.0) + 0.19 * shove
 	_squat = 0.0
+	var wheel_turn := 0.0
 	if cast_pulse > 0.0 and not dying:
-		wheel_speed += _cast_pose(delta)
+		wheel_turn = _cast_pose(delta)
 		# Keep the wheels on the ground: when the hull pitches, lift it so the
 		# lowest end wheel stays planted (the other end rears up), and a squat
 		# compresses the suspension instead of sinking the wheels.
@@ -181,47 +211,53 @@ func _pose(delta: float) -> void:
 		b.position.y = -0.16 + _squat
 	_roll += delta * wheel_speed
 	for w in _wheels:
-		w.rotation.x = _roll
+		w.rotation.x = _roll + wheel_turn
 	if stunned:
 		head.rotation.z = sin(time * 9.0) * 0.2
 
 
 ## The ability poses, acted out by the vehicle parts (whole-body moves go on
 ## _body, never the root, so the unit's own transform is left alone). Returns
-## extra wheel spin.
-func _cast_pose(delta: float) -> float:
+## a wheel angle that ends on a whole turn.
+func _cast_pose(_delta: float) -> float:
 	var t := cast_t()
 	var w := cast_env()
+	var lag := sin(TAU * (t - 0.12)) * ease01((t - 0.12) / 0.15) * w
+	_antenna.rotation.x -= 0.36 * lag
+	_pennants.rotation.y += 0.63 * lag
+	_dish.rotation.x += 0.27 * lag
+	for flap in _flaps:
+		flap.rotation.x += 0.22 * absf(lag)
 	match cast_key:
 		"Q":
 			# Dozer Push: blade slammed down, nose dips, the hull surges ahead
 			# and jolts on impact; the sensor head ducks behind the blade.
-			var drop := ease01(t / 0.06)
-			var hit := ease01((t - 0.08) / 0.06) * (1.0 - ease01((t - 0.2) / 0.25))
+			var drop := ease01(t / 0.145)
+			var hit := ease01((t - 0.12) / 0.08) * (1.0 - ease01((t - 0.2) / 0.25))
 			_blade.rotation.x = 0.45 * drop * w
 			_body.rotation.x += (0.12 * drop - 0.14 * hit) * w
-			_body.position.z += 0.3 * drop * w
+			_body.position.z += (0.4 - 0.08 * hit) * drop * w
 			_body.position.y += 0.05 * hit * w
 			head.rotation.x = -0.7 * drop * w
 			head.position.z = 0.1 * drop * w
-			return 22.0 * w
+			return TAU * ease01(t / 0.82)
 		"W":
 			# Dust Cloud: wheels spin in place, the tail fishtails, the solar
 			# deck tips up like a shield and the mast ducks into the dust.
-			var go := ease01(t / 0.08)
-			_body.rotation.y += sin(time * 22.0) * 0.14 * go * w
-			_body.position.x = sin(time * 40.0) * 0.025 * go * w
+			var go := ease01(t / 0.16)
+			_body.rotation.y += sin(t * TAU * 1.5) * 0.38 * go * w
+			_body.position.x = sin(t * TAU * 1.5) * 0.13 * go * w
 			_squat = 0.06 * go * w
 			_panel.rotation.x = lerpf(_panel.rotation.x, -0.9, go * w)
 			_mast.scale.y = 1.0 - 0.45 * go * w
 			if _dust != null and w > 0.2:
 				_dust.emitting = true
-			return 28.0 * w
+			return 2.0 * TAU * ease01(t)
 		"E":
 			# Winch Line: rears onto its back wheels as the winch arm swings
 			# over the deck and flings the hook out ahead on its cable, then
 			# the drum reels it back in.
-			var swing := ease01(t / 0.1)
+			var swing := ease01(t / 0.175)
 			var reel := ease01((t - 0.35) / 0.5)
 			# The arm swings up and over the solar deck (-Z -> +Y -> +Z).
 			_winch.rotation.x = 2.2 * swing * w
@@ -232,16 +268,18 @@ func _cast_pose(delta: float) -> float:
 			# The cable runs from the swung arm's real tip to the hook.
 			var tip := _winch.transform * WINCH_TIP
 			_hook.position = tip.lerp(Vector3(0.0, -0.25, 2.5), out)
+			_hook.position.y += 0.44 * sin(PI * out)
+			_hook.rotation.x = (1.04 - 1.61 * reel) * out + 0.38 * lag
 			_string_cable(tip, out > 0.05)
-			return -10.0 * reel * w
+			return -TAU * reel
 		"R":
 			# Drill Anchor: bogies splay, the hull drops, blade and solar deck
 			# brace, and the drill spins down into the ground, shaking it.
-			var plant := ease01(t / 0.12)
-			var shake := sin(time * 48.0) * 0.012 * plant
+			var plant := ease01(t / 0.175)
+			var shake := sin(t * TAU * 6.0) * 0.012 * plant
 			_drill.visible = w > 0.05
-			_drill.position.y = -0.15 - 0.4 * plant
-			_drill_bit.rotation.y += delta * 30.0 * w
+			_drill.position.y = -0.15 - 0.4 * plant * w
+			_drill_bit.rotation.y = TAU * 4.0 * ease01(t)
 			_squat = 0.16 * plant * w
 			_body.position.y += shake * w
 			for i in _bogies.size():
@@ -269,12 +307,29 @@ func _string_cable(tip: Vector3, show: bool) -> void:
 ## Death: the mast camera droops forward, the blade and solar deck sag, and
 ## the tow hook slips off the winch and dangles on its cable.
 func _death_extra(d: float) -> void:
+	# The frame stops on its tyres. Compress the suspension instead
+	# of letting the generic power-down bury the front axle and blade.
+	position.y = 0.0
+	rotation = Vector3.ZERO
+	scale = Vector3.ONE
 	var sag := ease01((d - 0.1) / 0.5)
+	var sink := 0.044 * sag
+	_body.position.y = 0.58 - sink
+	for b in _bogies:
+		b.position.y = -0.16 + sink
+	var wobble := sin(d * 20.0) * (1.0 - ease01(d / 0.82))
+	_dish.rotation = Vector3(0.69 * sag, -0.51 * sag, 0)
+	_antenna.rotation = Vector3(-0.71 * sag, 0, 0.25 * wobble)
+	_pennants.rotation = Vector3(0.42 * sag, 0.32 * wobble, -0.36 * sag)
+	head.rotation.y *= 1.0 - sag
 	_mast.rotation.x = 1.1 * sag
 	head.rotation.x = 0.5 * sag
-	_blade.rotation.x = 0.5 * sag
+	_blade.rotation.x = 0.32 * sag
 	_panel.rotation.x = 0.35 * sag
+	for flap in _flaps:
+		flap.rotation.x = 0.08 * sag
 	var drop := ease01((d - 0.25) / 0.4)
 	var tip := _winch.transform * WINCH_TIP
-	_hook.position = tip + Vector3(0.0, -0.3 * drop, -0.08 * drop + sin(d * 14.0) * 0.04 * drop)
+	_hook.position = tip + Vector3(0.0, -0.3 * drop, -0.08 * drop + wobble * 0.07 * drop)
+	_hook.rotation.x = -0.55 * wobble * drop
 	_string_cable(tip, drop > 0.05)

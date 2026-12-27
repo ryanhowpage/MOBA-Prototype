@@ -82,7 +82,13 @@ func _run() -> void:
 	for c in greens + blues:
 		gold_before[c] = c.gold
 	var red_core = _team_units(Game.TEAM_RED, func(u): return u is CoreStructure)[0]
+	var summons := [TrussBuild.new(), Pet.new(), Decoy.new(), ShelterDome.new()]
+	for summon in summons:
+		summon.team = Game.TEAM_RED
+		Game.register(summon)
 	red_core.die(greens[0])
+	for summon in summons:
+		_check(not Game.units.has(summon) and summon.is_queued_for_deletion(), "Removed eliminated team's summon")
 	await _frames(2)
 	_check(not Game.game_over, "the match goes on")
 	var original_player = Game.player

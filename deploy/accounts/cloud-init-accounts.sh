@@ -1,5 +1,8 @@
 #!/bin/bash
+# First-boot script for the account server. Run it with MOBA_FILES set to the
+# address from `python tools/server_publish.py base`.
 set -euo pipefail
+base="${MOBA_FILES:?set it to the address from python tools/server_publish.py base}/accounts"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y ca-certificates curl jq ufw
@@ -10,7 +13,7 @@ ufw allow 22/tcp
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable
-base=https://github.com/ryanhowpage/MOBA-Prototype/releases/download/accounts
+(umask 077; echo "$base" > /etc/relay-accounts/update-source)
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 for file in relay-accounts.service relay-accounts-update.service relay-accounts-update.timer relay-accounts-update.sh; do

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/rl_lane_farming_smoke.gd" id="1"]
+
+[node name="LaneFarmingSmoke" type="Node"]
+script = ExtResource("1")

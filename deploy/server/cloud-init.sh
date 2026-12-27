@@ -1,12 +1,14 @@
 #!/bin/bash
 # First-boot script for a new Vultr instance (paste it as "User Data" / pass
-# it as user_data when creating the server). It downloads the setup files
-# from the public repository and runs setup-vps.sh, so the box needs no
-# manual SSH: the update timers then install the newest server builds.
+# it as user_data when creating the server), with MOBA_FILES below set to the
+# address from `python tools/server_publish.py base`. It downloads the setup
+# files from there and runs setup-vps.sh, so the box needs no manual SSH: the
+# update timers then install the newest server builds.
 set -euxo pipefail
 exec > >(tee -a /var/log/moba-cloud-init.log) 2>&1
-REPO=ryanhowpage/MOBA-Prototype
-RAW=https://raw.githubusercontent.com/$REPO/main/deploy/server
+export MOBA_FILES="${MOBA_FILES:-}"
+RAW="${MOBA_FILES:+$MOBA_FILES/setup/main}"
+RAW="${RAW:-https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server}"    # public repository only
 ADMIN_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq7QwYNL0J32d2nQ9I8S169X6vwuiU+626yfvTzPQpw ryans-relay-deploy"
 mkdir -p /root/moba-setup
 cd /root/moba-setup

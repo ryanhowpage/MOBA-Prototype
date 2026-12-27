@@ -35,7 +35,6 @@ var _panel: Node3D
 var _glass: StandardMaterial3D
 var _ring: MeshInstance3D
 var _col := Color(1.0, 0.95, 0.66)
-var _accent := Color.WHITE
 
 
 func _enter_tree() -> void:
@@ -195,12 +194,14 @@ static func by_id(id: int):
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "mirror")
+	var rec := FxCatalog.recipe(fx_style, "mirror", self)
 	_col = rec.color
-	_accent = rec.accent
 	var tc := Game.team_color(team)
 	_root = Node3D.new()
 	add_child(_root)
+	var kit := FxKit.for_rec(rec)
+	if kit != null:
+		kit.dress(self, _root, rec)
 	# A pale ring on the ground in the team color, so both teams can read it.
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -210,53 +211,14 @@ func _build_visual() -> void:
 	_ring.material_override = DarkRelay.glow_mat(tc, 1.6)
 	_ring.position.y = 0.05
 	_root.add_child(_ring)
-	# A thin pylon of light holding the mirror up.
-	var pylon := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.025
-	cm.bottom_radius = 0.06
-	cm.height = 1.0
-	pylon.mesh = cm
-	pylon.material_override = DarkRelay.glow_mat(_accent, 2.0)
-	pylon.position.y = 0.5
-	_root.add_child(pylon)
-	# The mirror: a hexagonal pane in a bright frame, turning slowly.
-	_panel = Node3D.new()
-	_panel.position.y = 1.35
-	_root.add_child(_panel)
-	_glass = DarkRelay.glow_mat(_col, 1.2)
-	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_glass.albedo_color.a = 0.55
-	_glass.metallic = 1.0
-	_glass.roughness = 0.05
-	var pane := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.42
-	pm.bottom_radius = 0.42
-	pm.height = 0.03
-	pm.radial_segments = 6
-	pane.mesh = pm
-	pane.material_override = _glass
-	pane.rotation_degrees = Vector3(90, 0, 0)
-	_panel.add_child(pane)
-	var frame := MeshInstance3D.new()
-	var fm := TorusMesh.new()
-	fm.inner_radius = 0.42
-	fm.outer_radius = 0.48
-	fm.rings = 6
-	fm.ring_segments = 4
-	frame.mesh = fm
-	frame.material_override = DarkRelay.glow_mat(_accent, 2.4)
-	frame.rotation_degrees = Vector3(90, 0, 0)
-	_panel.add_child(frame)
-	# Team chip at the top so allies and enemies tell mirrors apart.
-	var chip := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.12, 0.12, 0.12)
-	chip.mesh = bm
-	chip.material_override = DarkRelay.glow_mat(tc, 3.0)
-	chip.position.y = 0.55
-	_panel.add_child(chip)
+	# The mirror on its lamp stand (visuals/placed_gear.gd): a brass-framed
+	# hexagonal pane, turning slowly, with its team lights on both parts.
+	var model := PlacedGear.photon_mirror(tc)
+	_root.add_child(model)
+	_panel = model.get_node("Panel")
+	_glass = PlacedGear.mat(model, "Pane")
+	_glass.albedo_color = Color(_col, _glass.albedo_color.a)
+	_glass.emission = _col
 	_arrive_flash.call_deferred()
 
 

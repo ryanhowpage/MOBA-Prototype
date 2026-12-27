@@ -231,7 +231,8 @@ static func _eclipse_step(c, a: AbilityData, point: Vector3) -> void:
 				Game.emit_fx("shielded", t, null, {"ability": a, "source": c})
 			Game.emit_fx("buffed", t, null, {"ability": a, "source": c})
 		else:
-			AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
+			if not AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+				return
 			add_eclipse(c, a.eclipse_gain + a.eclipse_gain_hp_ratio * c.bonus_health())
 			Game.emit_fx("shielded", c, null, {"ability": a, "source": c}))
 
@@ -407,13 +408,13 @@ static func _chain_arrive(k, a: AbilityData, state: Dictionary, t) -> void:
 	if not is_instance_valid(k) or not is_instance_valid(t) or not t.alive:
 		return
 	var low: bool = t.is_champion and t.hp < t.max_hp * a.bounce_below_hp
-	AbilityRunner.hit(k, t, state.base, a)
+	var landed := AbilityRunner.hit(k, t, state.base, a)
 	state.done += 1
 	if t.is_champion:
 		state.hits[t] = int(state.hits.get(t, 0)) + 1
-		if is_instance_valid(t) and t.alive and a.shield_lock_duration > 0.0:
+		if landed and is_instance_valid(t) and t.alive and a.shield_lock_duration > 0.0:
 			t.add_heal_cut("kessler_syndrome", 1.0, a.shield_lock_duration, k, false, true)
-		if low:
+		if landed and low:
 			state.budget = mini(int(state.budget) + 1, a.max_bounces)
 	if int(state.done) >= int(state.budget) or not is_instance_valid(t):
 		return

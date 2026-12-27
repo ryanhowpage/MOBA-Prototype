@@ -61,6 +61,10 @@ static var pending_crit := 0
 ## attack lands (on-hit effects included), null otherwise. Set and restored
 ## around the call, like pending_crit.
 static var pending_source = null
+## What the hit landing right now came from, when pending_source doesn't say
+## it (a passive, item, relic or burn). Only the Death Recap reads it
+## (core/death_recap.gd); set it with take_damage_as.
+static var hit_from = null
 ## The AbilityData whose hit is resolving its follow-ups (passive procs from
 ## AbilityRunner.notify_hit). A kill landed by such a proc still counts for
 ## that ability's kill reset. Set and restored around the call.
@@ -109,6 +113,10 @@ var stealthed := false
 ## Drogue's Drop is coming down on this unit until this match time (its
 ## warning ring follows it; synced as a status flag).
 var drop_marked_until := 0.0
+## Stowaway's Stow (StowawayKit): the Voyager riding inside this minion, and
+## seconds left on the ride (synced as a status flag: the carrier shimmers).
+var stow_rider = null
+var stow_carry_left := 0.0
 var reveal_radius := 0.0
 var xp_value := 0
 
@@ -172,6 +180,11 @@ var overclock_time := 0.0
 var jam_time := 0.0
 var jam_dealt_cut := 0.0
 var jam_taken_pct := 0.0
+## Torque's Redline: seconds left of immunity to slows and roots.
+var redline_time := 0.0
+## Torque's Lug Wrench: stun to apply when this unit's drag ends, and who dragged it.
+var wrench_stun := 0.0
+var wrench_source: WeakRef
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
 var belay_time := 0.0
 var hawser_lines := {}
@@ -212,6 +225,8 @@ var stasis_time := 0.0
 var burn_dps := 0.0
 var burn_time := 0.0
 var burn_source = null
+## The ability or spell that placed the burn (DeathRecap).
+var burn_from = null
 var burn_damage_type := DMG_KINETIC
 var _burn_tick := 0.0
 
@@ -255,6 +270,8 @@ var flock_stacks := 0
 var flock_time := 0.0
 ## Taunted (Parsec's Bulwark): must attack taunt_by and can't cast or move
 ## on its own while taunt_time lasts.
+var drawn_fire_source = null
+var drawn_fire_time := 0.0
 var taunt_by = null
 var taunt_time := 0.0
 ## Parry (Equinox): the next enemy Voyager hit while parry_time lasts is
@@ -300,6 +317,7 @@ var grounded_time := 0.0
 ## Armor shred (Spall's Fracture): shred_stacks stacks of shred_pct_per each,
 ## cutting armor until shred_time runs out (stacks fall off together).
 var shred_stacks := 0
+var shred_max := 1               ## The full count of whoever shredded it last, for MarkFx.
 var shred_pct_per := 0.0
 var shred_time := 0.0
 ## Match time this unit last started a dash or blink (Crucible's Quench and
@@ -343,6 +361,14 @@ var _route_goal := Vector3.INF
 var _route_point = null
 var _route_age := 0.0
 var _route_distance := INF
+## A moving goal can cross the center line as a unit walks. Hold the
+## chosen side while rounding the same connected set of footprints.
+var _bypass_side := 0.0
+var _bypass_from := Vector3.INF
+var _bypass_version := -1
+var _bypass_goal := Vector3.INF
+var _bypass_radius := -1.0
+var _bypass_group := PackedInt32Array()
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
@@ -408,6 +434,13 @@ func _simulate(delta: float) -> void:
 func _tick_status(delta: float) -> bool:
 	if not alive:
 		return false
+	if drawn_fire_time > 0.0:
+		var grace_delta := delta
+		if is_instance_valid(drawn_fire_source) and taunt_by == drawn_fire_source and taunt_by.alive:
+			grace_delta = maxf(0.0, delta - taunt_time)
+		drawn_fire_time = maxf(0.0, drawn_fire_time - grace_delta)
+		if drawn_fire_time <= 0.0:
+			drawn_fire_source = null
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
 	if split_time > 0.0:
@@ -471,6 +504,17 @@ func _tick_status(delta: float) -> bool:
 		if not alive:
 			return false
 	if stasis_time > 0.0:
+		# Existing control expires, but shields stay frozen in stasis.
+		if slow_time > 0.0:
+			_tick_slows(delta)
+		silence_time = maxf(0.0, silence_time - delta)
+		jam_time = maxf(0.0, jam_time - delta)
+		grounded_time = maxf(0.0, grounded_time - delta)
+		stun_time = maxf(0.0, stun_time - delta)
+		if leash_time > 0.0:
+			leash_time = maxf(0.0, leash_time - delta)
+			if leash_time <= 0.0:
+				leash_by = null
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
 			targetable = true
@@ -658,13 +702,12 @@ func _tick_combat(delta: float) -> void:
 		_windup_left = -1.0
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
 		attack_target = null
-		_windup_left = -1.0
+	if attack_target == null:
+		cancel_attack()
 
 	if _windup_left >= 0.0:
 		_windup_left -= delta
-		if attack_target == null:
-			_windup_left = -1.0
-		elif _windup_left <= 0.0:
+		if _windup_left <= 0.0:
 			_windup_left = -1.0
 			_release_attack(attack_target)
 		return
@@ -728,12 +771,22 @@ func _release_attack(t) -> void:
 	# The whole attack crits, empowered bonus included. Rolled now so a
 	# projectile lands exactly what was rolled.
 	var crit := Crits.roll_attack(self, t)
-	if crit:
+	var forced := _forced_crit_mult(t)
+	if forced > 0.0:
+		crit = true
+		dmg *= maxf(forced, Crits.attack_mult_on(self, t))
+	elif crit:
 		dmg *= Crits.attack_mult_on(self, t)
 	var empowered := bonus_next_attack > 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	_deliver_attack(t, dmg, instant, echoes, empowered, crit)
+
+
+## A guaranteed crit for this attack (its multiplier, spent), or 0 for none
+## (Stowaway's Free Ride).
+func _forced_crit_mult(_t) -> float:
+	return 0.0
 
 
 func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
@@ -745,8 +798,14 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
+		var can_parry: bool = t.can_parry_hit(self)
 		var dealt: float = ItemPassivesA.attack_hit(self, t, dmg, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
+		if can_parry and t.parry_time <= 0.0:
+			Unit.pending_source = was_source
+			if self is Champion:
+				(self as Champion)._discard_parried_attack()
+			return
 		_on_attack_landed(t, dealt)
 		Unit.pending_source = was_source
 		spawn_echoes(t, dmg, echoes)
@@ -779,12 +838,13 @@ func spawn_echoes(t, dmg: float, echoes: Array) -> void:
 ## Burn: `total` damage of type `kind` (kinetic unless given) over
 ## `duration` seconds from `src`, dealt in half-second ticks. A new burn
 ## replaces the old one. Structures don't burn.
-func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
+func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC, from = null) -> void:
 	if not alive or duration <= 0.0 or is_structure:
 		return
 	burn_dps = total / duration
 	burn_time = duration
 	burn_source = src
+	burn_from = from
 	burn_damage_type = kind
 	_burn_tick = 0.0
 
@@ -797,7 +857,10 @@ func _tick_burn(delta: float) -> void:
 		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
 		var amount := burn_dps * _burn_tick
 		_burn_tick = 0.0
-		take_damage(amount, src, burn_damage_type)
+		var was_source = Unit.pending_source
+		Unit.pending_source = "dot"
+		take_damage_as(burn_from, amount, src, burn_damage_type)
+		Unit.pending_source = was_source
 
 
 func _modified_damage(amount: float, src) -> float:
@@ -850,12 +913,23 @@ func preview_damage(amount: float, src: Unit, kind: int) -> float:
 	return src.damage_after_resist(amount, self, kind)
 
 
+## take_damage, naming what the hit came from for the Death Recap: an
+## AbilityData, PassiveData, ItemData, RelicData or SpellData, or a String (see
+## DeathRecap). It changes nothing about the damage.
+func take_damage_as(from, amount: float, source, kind: int = DMG_KINETIC) -> float:
+	var was = Unit.hit_from
+	Unit.hit_from = from
+	var dealt := take_damage(amount, source, kind)
+	Unit.hit_from = was
+	return dealt
+
+
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if not alive or in_stasis():
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
-	if can_parry_hit(src):
+	if not (pending_source is String and pending_source == "dot") and can_parry_hit(src):
 		# Parried: the hit is blocked and its source stunned.
 		parry_time = 0.0
 		src.apply_stun(parry_stun)
@@ -889,6 +963,14 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		dmg = amount
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
+	if drawn_fire_time > 0.0 and is_instance_valid(drawn_fire_source) and src is Champion and src != drawn_fire_source and src.team == drawn_fire_source.team:
+		# A Truss construct credits its maker, even when the maker is elsewhere.
+		if not (pending_source is AbilityData and TrussKit.handles(pending_source.kind)):
+			dmg *= 1.0 + drawn_fire_source.data.passive.amount
+	if self is Champion and self.red_light_time > 0.0:
+		var prevented: float = dmg * self.abilities.W.damage_cut_pct
+		self.red_light_absorbed += prevented
+		dmg -= prevented
 	dmg = ItemPassivesC.incoming(self, src, dmg)
 	if Game.practice != null and self == Game.practice.player and Game.practice.invulnerable: dmg = 0.0
 	var dealt := dmg
@@ -921,6 +1003,11 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
 	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
+	if is_champion and self is Champion:
+		self.recap.note(src, self, reported, kind, Unit.hit_from)
+	if not _taking_redirect:
+		# Named once: hits this one sets off (thorns, reflects) are their own.
+		Unit.hit_from = null
 	if reported > 0.0 and is_instance_valid(Game.synergies):
 		Game.synergies.on_damage_dealt(src, self, reported)
 	hp -= dmg
@@ -1072,6 +1159,10 @@ func outgoing_damage_mult(_target) -> float:
 func apply_taunt(src, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
 		return
+	if self is Champion:
+		(self as Champion).cancel_recall()
+		if (self as Champion).is_beam_channeling():
+			(self as Champion).end_beam_channel()
 	taunt_by = src
 	taunt_time = maxf(taunt_time, cc_duration(duration))
 	cancel_attack()
@@ -1223,7 +1314,7 @@ func is_grounded() -> bool:
 ## blinking, but it can still attack and cast. A longer root replaces a
 ## shorter one. Returns true if it took hold.
 func apply_root(duration: float) -> bool:
-	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or redline_time > 0.0 or cc_immune_time > 0.0:
 		return false
 	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
 	_on_rooted()
@@ -1254,7 +1345,7 @@ func apply_knockup(duration: float) -> bool:
 
 
 func is_rooted() -> bool:
-	return root_until > Game.match_time
+	return redline_time <= 0.0 and root_until > Game.match_time
 
 
 ## Adds `stacks` stacks of armor shred, each cutting `pct_per` of armor, up to
@@ -1263,7 +1354,8 @@ func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) 
 	if not alive or in_stasis() or is_structure or pct_per <= 0.0 or stacks <= 0 or duration <= 0.0:
 		return
 	shred_pct_per = maxf(pct_per, shred_pct_per if shred_time > 0.0 else 0.0)
-	shred_stacks = mini(shred_stacks + stacks, maxi(max_stacks, 1))
+	shred_max = maxi(max_stacks, 1)
+	shred_stacks = mini(shred_stacks + stacks, shred_max)
 	shred_time = maxf(shred_time, duration)
 
 
@@ -1311,13 +1403,14 @@ func apply_brand(duration: float) -> void:
 
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
 ## A longer stun replaces a shorter one; they don't add up.
-func apply_stun(duration: float) -> void:
+func apply_stun(duration: float) -> bool:
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
-		return
+		return false
 	stun_time = maxf(stun_time, cc_duration(duration))
 	cancel_attack()
 	_on_stunned()
 	CouplerKit.spread(self, "stun", duration)
+	return true
 
 
 ## Leashes this unit to `src` for `duration` seconds: if it gets more than
@@ -1360,7 +1453,7 @@ func _tick_leash(delta: float) -> void:
 
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
 func apply_slow(pct: float, duration: float) -> void:
-	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
+	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or redline_time > 0.0 or cc_immune_time > 0.0:
 		return
 	var strength := clampf(pct, 0.0, 0.99)
 	var seconds := cc_duration(duration)
@@ -1387,6 +1480,8 @@ func _tick_slows(delta: float) -> void:
 func apply_silence(duration: float) -> void:
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
+	if self is Champion and (self as Champion).is_recalling():
+		(self as Champion).cancel_recall()
 	silence_time = maxf(silence_time, cc_duration(duration))
 
 
@@ -1399,15 +1494,15 @@ func is_stunned() -> bool:
 
 
 func is_slowed() -> bool:
-	return slow_time > 0.0 or (not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis())
+	return redline_time <= 0.0 and (slow_time > 0.0 or (not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis()))
 
 
 ## Move speed after slows and haste.
 func current_move_speed() -> float:
 	if is_rooted():
 		return 0.0
-	var slow := slow_pct if slow_time > 0.0 else 0.0
-	if not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis():
+	var slow := slow_pct if slow_time > 0.0 and redline_time <= 0.0 else 0.0
+	if not proximity_slows.is_empty() and redline_time <= 0.0 and cc_immune_time <= 0.0 and not in_stasis():
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
 	var s := (move_speed + (ReactorPage.move_speed_bonus(self) if is_champion and not puppet else 0.0)) * (1.0 - slow)
@@ -1520,6 +1615,8 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
+	wrench_stun = 0.0
+	wrench_source = null
 	hawser_landing.clear()
 	if hostile:
 		dest = global_position.lerp(dest, ReactorPage.displacement_mult(self))
@@ -1538,6 +1635,12 @@ func _tick_knock(delta: float) -> void:
 	if d <= step:
 		global_position = Vector3(_knock_target.x, global_position.y, _knock_target.z)
 		knocked = false
+		if wrench_stun > 0.0:
+			apply_stun(wrench_stun)
+			if wrench_source != null and wrench_source.get_ref() != null:
+				mark_cc(wrench_source.get_ref(), wrench_stun, true)
+			wrench_stun = 0.0
+			wrench_source = null
 		if not hawser_landing.is_empty():
 			HawserKit.land(self)
 	else:
@@ -1623,8 +1726,20 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	var d := to.length()
 	if d < 0.001:
 		return
-	var step := minf(d, current_move_speed() * delta)
 	var dir := to / d
+	var start := Vector2(global_position.x, global_position.z)
+	var heading := Vector2(dir.x, dir.z)
+	var hit := Game.structure_ahead(start, heading, d, radius)
+	if hit >= 0:
+		var steer := _bypass_direction(start, heading, d, target, hit)
+		dir = Vector3(steer.x, 0.0, steer.y)
+		target = global_position + dir * d
+	else:
+		_bypass_version = -1
+	var speed := current_move_speed()
+	if self is Champion and self.clutch_time > 0.0 and TorqueKit.toward_enemy(self, dir):
+		speed *= 1.0 + self.abilities.W.move_speed_pct
+	var step := minf(d, speed * delta)
 	var next: Vector3 = Game.slide_past_rocks(global_position, global_position + dir * step, radius)
 	# Wedged against a rock (the slide barely moves it): try walking off at
 	# an angle, so it rounds the rock instead of pressing into it.
@@ -1636,6 +1751,77 @@ func _move_toward(target: Vector3, delta: float) -> void:
 				break
 	global_position = next
 	face_point(target)
+
+
+## Match the direct approach until the route intersects a padded footprint.
+## Then walk the tangent, choosing the same side until the path opens.
+func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit: int) -> Vector2:
+	if _bypass_version != Game.walk_obstacle_version or _bypass_radius != radius \
+			or target.distance_to(_bypass_goal) > 1.0 or global_position.distance_to(_bypass_from) > 1.0 \
+			or not _bypass_group.has(hit):
+		_bypass_group = Game.structure_group(hit, radius)
+		_bypass_version = Game.walk_obstacle_version
+		_bypass_radius = radius
+		var center := Vector2.ZERO
+		for i in _bypass_group:
+			var circle := Game._walk_circles[i]
+			center += Vector2(circle.x, circle.y)
+		var side := (center / _bypass_group.size() - a).cross(dir)
+		_bypass_side = -1.0 if side < -0.0001 else 1.0
+		if absf(side) < 0.0001 and self is Minion and self.lane != null:
+			_bypass_side = -1.0 if (self.team == self.lane.team_a) == (self.lane_z > 0.0) else 1.0
+		if not _bypass_clear(a, dir, _bypass_side) and _bypass_clear(a, dir, -_bypass_side):
+			_bypass_side *= -1.0
+	_bypass_goal = target
+	_bypass_from = global_position
+	var aim := _tangent(a, hit, _bypass_side)
+	if _bypass_group.size() > 1:
+		# A Blast Wall or two pylons too close to fit through. Follow
+		# the outermost tangent on the chosen side of the entire row.
+		for i in _bypass_group:
+			var circle := Game._walk_circles[i]
+			var rel := Vector2(circle.x, circle.y) - a
+			if rel.dot(aim) > 0.0 and absf(rel.cross(aim)) < Game.steer_radius(circle, radius) - 0.001:
+				aim = _tangent(a, i, _bypass_side)
+	else:
+		# A diagonal through an open gate can meet the second pylon
+		# before the first is clear. Respect the nearer tangent too.
+		var other := Game.structure_ahead(a, aim, minf(d, 1.0), radius, hit)
+		if other >= 0:
+			var c := Game._walk_circles[other]
+			var v := Vector2(c.x, c.y) - a
+			aim = _tangent(a, other, -1.0 if v.cross(aim) < 0.0 else 1.0)
+	return aim
+
+
+func _bypass_clear(a: Vector2, dir: Vector2, side: float) -> bool:
+	var normal := Vector2(-dir.y, dir.x) * side
+	var outer := -INF
+	var edge := Vector2.ZERO
+	for i in _bypass_group:
+		var c := Game._walk_circles[i]
+		var p := Vector2(c.x, c.y) + normal * Game.steer_radius(c, radius)
+		if p.dot(normal) > outer:
+			outer = p.dot(normal)
+			edge = p
+	# Check both shoulders of the turn as well as its widest point.
+	# A rock just beyond the apex can otherwise trap the walker on exit.
+	var entry := edge - dir * minf(1.4, maxf(0.0, (edge - a).dot(dir)))
+	var exit := edge + dir * 1.4
+	if Game.walls != null and (Game.walls.crosses(a, entry, radius) or Game.walls.crosses(entry, exit, radius)):
+		return false
+	return Game.spot_clear(Vector3(edge.x, 0.0, edge.y), radius) \
+		and Game.spot_clear(Vector3(entry.x, 0.0, entry.y), radius) \
+		and Game.spot_clear(Vector3(exit.x, 0.0, exit.y), radius)
+
+
+func _tangent(a: Vector2, i: int, side: float) -> Vector2:
+	var c := Game._walk_circles[i]
+	var toward := Vector2(c.x, c.y) - a
+	var length := maxf(0.001, toward.length())
+	var axis := toward / length
+	var sine := minf(1.0, Game.steer_radius(c, radius) / length)
+	return axis * sqrt(maxf(0.0, 1.0 - sine * sine)) + Vector2(-axis.y, axis.x) * (side * sine)
 
 
 ## Where to walk this frame to reach `target`: the target itself, or a
@@ -1717,7 +1903,8 @@ func _build_bar() -> void:
 	var sq := QuadMesh.new()
 	sq.size = Vector2(bar_width, 0.13)
 	_shield_fill.mesh = sq
-	_shield_fill.material_override = make_overlay_mat(Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
+	_shield_fill.material_override = make_overlay_mat(
+		TeamColors.SHIELD_ON_PALE if TeamColors.is_pale(team_color) else Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
 

@@ -42,30 +42,20 @@ func _simulate(delta: float) -> void:
 			u.blind_time = maxf(u.blind_time, BLIND_REFRESH)
 
 
-## Lit Hull look: the ward body (entities/ward.gd) plus a slow painted halo
-## with lit pips over it and an NpcCue marker on the ground in the owner's
-## color, so everyone can spot it from a distance and see whose it is.
+func _gear() -> Node3D:
+	return SharedGear.null_buoy(team_color)
+
+
+## The buoy's own model (SharedGear.null_buoy) in place of the ward's, and an
+## NpcCue marker on the ground in the owner's color, so everyone can spot it
+## from a distance and see whose it is.
 func _build_visual() -> void:
 	super._build_visual()
-	var halo := Node3D.new()
-	halo.name = "NullHalo"
-	halo.position.y = 0.95
-	add_child(halo)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.56
-	ring.outer_radius = 0.64
-	ring.rings = 48
-	ring.ring_segments = 8
-	PropLook.part(halo, ring, PropLook.body(PropLook.GEAR[0], 0.02), Vector3.ZERO, Vector3(90, 0, 0))
-	var pip := PropLook.light(team_color, ArtDirection.TEAM_ENERGY)
-	for k in 4:
-		var a := TAU * k / 4.0
-		PropLook.part(halo, PropLook.ball(0.06, 12), pip, Vector3(cos(a) * 0.6, sin(a) * 0.6, 0), Vector3.ZERO, false)
 	NpcCue.marker(self, 0.9, Color(team_color, 0.6), 4, 0.05, 0.12)
 
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	var halo := get_node_or_null("NullHalo") as Node3D
+	var halo := get_node_or_null("Model/NullHalo") as Node3D
 	if halo != null:
 		halo.rotation.y += delta * 0.6

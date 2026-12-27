@@ -16,6 +16,7 @@ type ticketClaims struct {
 	Typ string `json:"typ"`
 	Aud string `json:"aud"`
 	JTI string `json:"jti"`
+	ticketProgress
 }
 
 var hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -53,7 +54,7 @@ func (s *service) ticket(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	var input struct{ Aud string }
+	var input struct{ Aud, Channel string }
 	if err := body(w, r, &input); err != nil {
 		return err
 	}
@@ -64,11 +65,15 @@ func (s *service) ticket(w http.ResponseWriter, r *http.Request) error {
 	if !s.allow("ticket:"+a.ID, false) {
 		return fail(http.StatusTooManyRequests, "rate_limit", "Please wait before trying again.")
 	}
+	progress, err := s.ticketFor(a, input.Channel)
+	if err != nil {
+		return err
+	}
 	k, _ := s.credentials()
 	iat := max(s.now().Unix(), a.validAfter)
 	token, err := k.sign(ticketClaims{
 		claims: claims{Dev: a.Dev, Iss: "relay-accounts", Sub: a.ID, Name: a.Name, Did: a.did, Iat: iat, Exp: iat + ticketSeconds, Ver: 1},
-		Typ:    "join", Aud: aud, JTI: randomToken(16),
+		Typ:    "join", Aud: aud, JTI: randomToken(16), ticketProgress: progress,
 	})
 	if err != nil {
 		return err

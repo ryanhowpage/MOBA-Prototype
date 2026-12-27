@@ -58,6 +58,39 @@ func _run() -> void:
 		_check(me.get_node_or_null("ReactorIcon") != null, "%s pops its icon over the Voyager" % id)
 		await get_tree().create_timer(0.05).timeout
 	_check(get_tree().get_nodes_in_group("ability_fx").size() > before, "the cues spawned effects")
+	# Each cue is its own real 3D effect, and the ones that go off all the time
+	# are cheap: a few draws, gone in a moment.
+	var plain := []
+	var flat := []
+	var heavy := []
+	var looks := {}
+	for id: String in modules:
+		if not ReactorFx.STUFF.has(id):
+			plain.append(id)
+		var old := get_tree().get_nodes_in_group("ability_fx")
+		ReactorFx._cue(id, me, foe, 5.0, 3.0)
+		var tall := 0.0
+		var draws := 0
+		var look := ""
+		for root in get_tree().get_nodes_in_group("ability_fx"):
+			if root in old:
+				continue
+			var own: Array = root.find_children("*", "GeometryInstance3D", true, false)
+			draws += own.size()
+			for g: GeometryInstance3D in own:
+				# Headless, a multimesh only knows the box it was given.
+				tall = maxf(tall, (g.global_transform * (g.custom_aabb if g.custom_aabb.has_volume() else g.get_aabb())).end.y)
+				look += "%s %d," % [String(g.name).rstrip("0123456789"), g.multimesh.instance_count if g is MultiMeshInstance3D else 0]
+		if tall < 0.8:
+			flat.append(id)
+		if id in ReactorFx.FREQUENT and draws > 7:
+			heavy.append("%s %d" % [id, draws])
+		if looks.has(look):
+			plain.append("%s = %s" % [id, looks[look]])
+		looks[look] = id
+	_check(plain.is_empty(), "every Module's cue is its own effect (%s)" % [plain])
+	_check(flat.is_empty(), "and stands up off the deck (flat %s)" % [flat])
+	_check(heavy.is_empty(), "a frequent Module's cue is a few draws (heavy %s)" % [heavy])
 	# Frequent Modules hold to one cue per gap.
 	ReactorFx._last.clear()
 	Audio._reactor_last.clear()

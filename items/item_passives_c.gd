@@ -53,7 +53,7 @@ func ability_hit(inv: Inventory, target) -> void:
 		return
 	var veil := inv.find_effect("scatter_field")
 	if _spend(veil):
-		inv._item_damage(target, veil.effect_params.damage, Unit.DMG_ENERGY)
+		inv._item_damage(target, veil.effect_params.damage, Unit.DMG_ENERGY, veil)
 
 
 func attack(inv: Inventory, target, amount: float, crit: bool) -> void:
@@ -84,7 +84,7 @@ func attack(inv: Inventory, target, amount: float, crit: bool) -> void:
 				shots += 1
 				if shots >= p.hits:
 					shots = 0
-					inv._item_damage(target, p.damage, Unit.DMG_ENERGY)
+					inv._item_damage(target, p.damage, Unit.DMG_ENERGY, it)
 			"thermal_bite":
 				if target is Champion and target.inventory != null:
 					consecutive += 1
@@ -92,7 +92,7 @@ func attack(inv: Inventory, target, amount: float, crit: bool) -> void:
 						consecutive = 0
 						if target.alive:
 							target.inventory.passives_c.burns.append({
-								"source": c, "left": p.duration, "tick": 0.0,
+								"source": c, "item": it, "left": p.duration, "tick": 0.0,
 								"dps": target.max_hp * p.max_hp_pct / p.duration})
 			"target_overlay":
 				if crit and target.alive:
@@ -104,12 +104,12 @@ func attack(inv: Inventory, target, amount: float, crit: bool) -> void:
 				if target.alive and _spend(it):
 					var bonus: float = p.damage + p.bonus_hp_ratio * inv.bonus_health()
 					if it.effect == "riot_control":
-						inv._item_damage(target, bonus, Unit.DMG_KINETIC)
+						inv._item_damage(target, bonus, Unit.DMG_KINETIC, it)
 						if target.alive and not target.is_structure:
 							target.apply_slow(p.slow_pct, p.duration)
 							target.mark_cc(c, p.duration, false)
 					else:
-						var dealt := inv._item_damage(target, bonus, Unit.DMG_ENERGY)
+						var dealt := inv._item_damage(target, bonus, Unit.DMG_ENERGY, it)
 						if dealt > 0.0:
 							c.heal(dealt, c)
 
@@ -126,7 +126,7 @@ func tick_burns(target, delta: float) -> void:
 			if burn.left <= 0.0:
 				burns.remove_at(i)
 			if is_instance_valid(burn.source) and burn.source.inventory != null:
-				burn.source.inventory._item_damage(target, burn.dps * burn.tick, Unit.DMG_ENERGY)
+				burn.source.inventory._item_damage(target, burn.dps * burn.tick, Unit.DMG_ENERGY, burn.item)
 			burn.tick = 0.0
 			if not target.alive:
 				return

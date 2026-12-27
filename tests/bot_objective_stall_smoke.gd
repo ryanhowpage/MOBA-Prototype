@@ -115,10 +115,31 @@ func _run() -> void:
 	Game.match_time += 8.0
 	bot._try_objective(1.0)
 	check(plan._give_ups == 0, "Wait while a member is still coming")
-	mate.global_position = pit
-	bot.temperament = 0.65 / bot._odds_at(foe.global_position, 14.0, foe.team)
+	# Near the pit, but not yet close enough to count in the odds.
+	mate.global_position = pit + Vector3.LEFT * 19.0
+	bot._try_objective(1.0)
+	check(plan._give_ups == 0, "Do not give up as the last ally enters the pit approach")
+	Game.match_time += 3.9
+	bot._try_objective(1.0)
+	check(plan._give_ups == 0, "The last ally gets a moment to join the odds")
+	# Holding 11 m out, across the pit from the foe: out of the odds' reach
+	# for good, which must not keep the squad waiting forever.
+	mate.global_position = pit + Vector3.LEFT * 11.0
+	Game.match_time += 0.2
 	bot._try_objective(1.0)
 	check(plan._give_ups == 1 and plan.backoff_until > Game.match_time, "After eight seconds at the edge give up with everyone here")
+	# A second holder's old timer must not immediately trigger a stall.
+	var retry := BotTeamPlan.new()
+	retry.team = c.team
+	retry.objective = "drones"
+	retry.pos = pit
+	retry.squad = [c, mate]
+	var holder: BotAI = bots[0]
+	holder._edge_call = retry.call_id
+	holder._edge_held = tune.edge_hold_seconds
+	retry.give_up()
+	Game.match_time = retry.backoff_until + 0.1
+	check(not holder._edge_timeout(retry) and retry._give_ups == 1, "A teammate cannot immediately spend the same hold again")
 	plan._reset_call()
 	check(not bot._edge_timeout(plan), "A new call has a fresh edge timer")
 	foe.global_position = foe.spawn_point

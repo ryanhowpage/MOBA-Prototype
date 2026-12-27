@@ -6,14 +6,20 @@ extends Node3D
 ##   godot --headless --path . res://tests/online_prediction_cc_smoke.tscn
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
 class RecordingServer extends DedicatedServer:
+	var last_cast_key := ""
 	var aimed_at := 0
 	var last_charge_request := 0
 
 	func round_trip_ms() -> float:
+		return 50.0
+
+	func steady_round_trip_ms() -> float:
 		return 50.0
 
 	func send_move(_point: Vector3) -> void:
@@ -25,7 +31,8 @@ class RecordingServer extends DedicatedServer:
 	func send_recall() -> void:
 		pass
 
-	func send_cast(_key: String, _point: Vector3, _shift_request := 0, charge_request := 0) -> void:
+	func send_cast(key: String, _point: Vector3, _shift_request := 0, charge_request := 0) -> void:
+		last_cast_key = key
 		last_charge_request = charge_request
 
 	func send_attack(target_id: int) -> void:
@@ -91,6 +98,15 @@ func _ready() -> void:
 	add_child(creep)
 	creep.position = me.position + Vector3(0.2, 0, 0)
 	var origin := me.position
+	me.stow_left = 1.0
+	me.order_move(Vector3.RIGHT * 5.0)
+	me.order_attack_move(Vector3.RIGHT * 5.0)
+	check(me.predict_target == null, "stowed movement orders do not queue a predicted walk")
+	me.predict_target = Vector3.RIGHT * 5.0
+	client._move_player(1.0 / 60.0)
+	check(not me.can_predict_move() and me.position == origin, "a stowed puppet ignores pending movement and minion push")
+	me.predict_target = null
+	me.stow_left = 0.0
 	me.scatter_time = 1.0
 	client._move_player(1.0 / 60.0)
 	check(me.position == origin, "Scatter passes through minions during prediction")
@@ -114,6 +130,65 @@ func _ready() -> void:
 	check(me.position.x < origin.x, "the server enables the wave's push when it sees the player")
 	me.position = origin
 	creep.free()
+	if not Held.out("stowaway"):
+		var rider := NetChampion.new()
+		rider.apply_data(load("res://data/stowaway.tres"), me.team)
+		rider.puppet = true
+		add_child(rider)
+		rider.net = client.net
+		rider.ranks.R = 1
+		rider._recast_until["R"] = Game.match_time + 5.0
+		check(rider.cast("R", Vector3.ZERO) and client.net.last_cast_key == "R", "Breakout sends its recast to the server")
+		check(rider._predicted_fx.is_empty(), "Breakout waits for the server burst before playing its recast cue")
+		rider.free()
+	me.pet = Pet.new()
+	me.pet.respawn_left = 4.5
+	var reboot := client.net._private_state(me)
+	me.pet.respawn_left = 0.0
+	client._apply_private(reboot)
+	check(is_equal_approx(me.pet.respawn_left, 4.5), "The Pickler's reboot timer reaches its owner")
+	me.pet.free()
+	me.pet = null
+	var original_armor := me.armor
+	var level_row := DedicatedServer._quantize_row(31, me)
+	level_row[8] = me.level + 1
+	me.net = client.net
+	client._units[31] = me
+	client._on_snapshot(0, [level_row], {})
+	var leveled := client.net._private_state(me)
+	leveled.level = level_row[8]
+	client._apply_private(leveled)
+	check(me.level == level_row[8] and me.armor > original_armor, "A unit row before private state cannot mask a level-up")
+	# Our death and respawn arrive as snapshot rows; an unlocked camera follows
+	# the respawn to the spot the server put us at.
+	var cam := CameraRig.new()
+	cam.follow = me
+	cam.locked = false
+	add_child(cam)
+	cam.look_at_point(Vector3(0, 0, 10))
+	var row := DedicatedServer._quantize_row(31, me)
+	row[6] &= ~DedicatedServer.FLAG_ALIVE
+	client._on_snapshot(0, [row.duplicate()], {})
+	cam._process(0.0)
+	check(not me.alive and Game.flat_dist(cam._focus, Vector3(0, 0, 10)) < 0.1, "online, dying leaves an unlocked camera alone")
+	row[1] = -30.0
+	row[2] = 5.0
+	row[6] |= DedicatedServer.FLAG_ALIVE
+	client._on_snapshot(0, [row.duplicate()], {})
+	cam._process(0.0)
+	check(me.alive and Game.flat_dist(cam._focus, Vector3(-30, 0, 5)) < 0.1, "online, respawning jumps it to the respawn spot")
+	cam.free()
+	me.global_position = origin
+	client._units.erase(31)
+	var base_armor := me.armor
+	me.add_timed_stats("item_unyielding", {"armor": 40.0}, 3.0)
+	var buffed := client.net._private_state(me)
+	me.timed_stats.clear()
+	me.recalculate_stats()
+	client._apply_private(buffed)
+	check(is_equal_approx(me.armor, base_armor + 40.0), "Private state restores a timed item bonus")
+	client._apply_private(buffed.merged({"timed_stats": {}}, true))
+	check(is_equal_approx(me.armor, base_armor), "A cleared timed bonus leaves the panel")
 	_test_charge_snapshots(client, client.net)
 	client.net.free()
 	client.free()
@@ -198,6 +273,40 @@ func _ready() -> void:
 	salvor.order_move(foe.position)
 	check(salvor.cast("R", foe.position) and salvor.charging_key == "R" and salvor.predict_target != null and salvor._pending_move != null, "Salvor keeps walking while charging R")
 	salvor.free()
+	# The server's swing can beat ours (it picked the target, or the ping is
+	# tiny): its sound is the only one, and our next swing sounds again.
+	me.clear_move_intent()
+	me.net = server
+	me.ranks["Q"] = 0
+	foe.position = me.position + Vector3(1.2, 0, 0)
+	me.attack_target = foe
+	me._attack_echoes.clear()
+	me._pred_started_usec = 0
+	me._predict_windup(0.0)
+	check(me._pred_windup >= 0.0, "a swing in range winds up at once")
+	check(not me.consume_attack_echo(), "a server swing ahead of ours is heard")
+	me._predict_windup(10.0)
+	check(me._attack_echoes.is_empty(), "then ours stays quiet")
+	me._pred_started_usec = 0
+	me._predict_windup(0.0)
+	me._predict_windup(10.0)
+	check(me._attack_echoes.size() == 1 and me.consume_attack_echo(), "the next one sounds first here, and the server's is skipped")
+	me._pred_started_usec = 0
+	check(not me.consume_attack_echo(), "a server swing before we wind up is heard too")
+	me._predict_windup(0.0)
+	check(me._pred_windup < 0.0, "and we don't swing the same one again")
+	# A cadence measured under an attack speed buff ends with the fight.
+	me._server_period = 0.6 / me.current_attack_speed()
+	me._server_windup_usec = Time.get_ticks_usec() - 20000000
+	me._server_winding = false
+	me._windup_left = 0.1
+	me._measure_server_period()
+	check(is_equal_approx(me._attack_period(), 1.0 / me.current_attack_speed()), "after a long break our swings keep our own attack speed")
+	me._windup_left = -1.0
+	me._server_winding = false
+	me.attack_target = null
+	me._pred_started_usec = 0
+	foe.position = Vector3(20, 0, 0)
 	me.clear_move_intent()
 	me.net = null
 	server.free()

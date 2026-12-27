@@ -64,14 +64,14 @@ func TestAdminBrowser(t *testing.T) {
 	expect(t, post(f.s.cfg.publicURL), 403)
 	c, n = start()
 	expect(t, callback(n, c), 403)
-	current, err := getAccount(f.s.db, a.ID)
+	current, err := f.s.getAccount(f.s.db, a.ID)
 	if err != nil || current.admin {
 		t.Fatal("revocation was not persisted")
 	}
 	f.s.cfg.admins[a.did] = true
 	expect(t, post("https://elsewhere.invalid"), 403)
 	expect(t, post(f.s.cfg.publicURL), 303)
-	a, e = getAccount(f.s.db, a.ID)
+	a, e = f.s.getAccount(f.s.db, a.ID)
 	if e != nil || a.Name != "Admin Pilot" {
 		t.Fatal("admin rename")
 	}

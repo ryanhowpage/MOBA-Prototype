@@ -1,15 +1,39 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="color-scheme" content="dark light"><title>Relay Design Tools</title>
+<html lang="en"><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Relay Design Tools</title>
 <style>
-*{box-sizing:border-box}body{margin:0;display:grid;grid-template-columns:225px 1fr;height:100vh;font:15px 'Segoe UI',sans-serif;color:#e5ecf6;background:#101a27}
-aside{padding:22px 14px;display:flex;flex-direction:column;gap:12px;overflow:auto}h1{font-size:19px;margin:0 0 10px}nav{display:grid;gap:4px}
-button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;text-align:left;padding:9px;cursor:pointer}
-button:hover,button:focus-visible{background:#28384c}button[aria-current=page]{background:#23404d;border-color:#568589}#sync{margin-top:auto;border-color:#53677c;text-align:center}#status{font-size:13px;margin:0;color:#bfd0dc}
-aside,main{background:#1b2633}main{position:relative;min-width:0;min-height:0}iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden],iframe.loading{display:block;visibility:hidden;pointer-events:none}nav button{position:relative;touch-action:pan-y}nav button::before,nav button::after{position:absolute;left:0;right:0;height:3px;background:#79d7da;pointer-events:none}
-nav .drop-before::before{content:"";top:-4px}nav .drop-after::after{content:"";bottom:-4px}
-#reset-order{align-self:flex-start;font-size:13px;text-decoration:underline;padding:2px 9px}
+/* The app frame: same look as the pages (pages/theme/theme.css), kept here so it draws before any page has loaded. */
+@font-face{font-family:"Chakra Petch";font-weight:600;font-display:swap;src:url(/pages/theme/fonts/chakra-petch-600.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400 700;font-display:swap;src:url(/pages/theme/fonts/inter.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template-columns:252px 1fr;height:100vh;overflow:hidden;font:14px/1.45 Inter,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;color:#e8ecf4;background:#0b0f1a}
+aside{padding:20px 12px 16px;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;scrollbar-color:#2a3550 transparent;background:#0e1322;border-right:1px solid #222c45}
+.logo{height:31px;margin:0 8px}.logo svg{width:186px;height:31px;display:block}
+h1{font:600 15px/1.3 "Chakra Petch",Inter,'Segoe UI',sans-serif;color:#a7b1c6;margin:8px 10px 16px}
+button{font:600 14px/1.25 Inter,'Segoe UI',sans-serif;color:inherit;cursor:pointer;corner-shape:bevel}
+button:focus-visible{outline:2px solid #4fc3f7;outline-offset:-2px}
+nav{display:grid;gap:2px}
+nav p{margin:14px 10px 4px;font-weight:600;font-size:13px;line-height:1.4;color:#8893ac}nav p:first-child{margin-top:0}
+nav button{position:relative;display:flex;align-items:center;gap:11px;min-height:42px;padding:0 10px;border:1px solid transparent;border-radius:7px;background:none;color:#c9d3e6;text-align:left;touch-action:pan-y}
+nav button *{pointer-events:none}
+nav svg,#sync svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+nav svg{color:#8893ac}
+nav button:hover{background:#1a2236;color:#fff}
+nav button[aria-current=page]{background:#22335a;border-color:#4fc3f7;color:#fff}
+nav button[aria-current=page] svg{color:#4fc3f7}
+nav>*::before,nav>*::after{position:absolute;left:0;right:0;height:3px;background:#4fc3f7;pointer-events:none}nav p{position:relative}
+nav .drop-before::before{content:"";top:-3px}nav .drop-after::after{content:"";bottom:-3px}
+#reset-order{align-self:flex-start;margin:8px 0 16px;padding:5px 10px;border:0;background:none;font-size:13px;color:#8893ac}#reset-order:hover{color:#e8ecf4}
+#sync{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;flex:none;border:1px solid #2a3550;border-radius:7px;background:#1a2236}
+#sync:hover:not(:disabled){background:#222d47;border-color:#3b4a6e}#sync:disabled{opacity:.5;cursor:default}
+#status{font-size:13px;margin:9px 6px 0;color:#a7b1c6;overflow-wrap:anywhere}
+main{position:relative;min-width:0;min-height:0;background:#0b0f1a}
+iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}
+iframe[hidden],iframe.loading{display:block;visibility:hidden;pointer-events:none}
 </style>
-<aside><h1>Relay Design Tools</h1><nav aria-label="Design tools" title="Drag to reorder or press Alt+Up or Alt+Down">{{range .Tools}}<button aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-path="{{.Path}}">{{.Label}}</button>{{end}}</nav><button id="reset-order">Reset order</button><button id="sync">Sync</button><p id="status" role="status"></p></aside>
+<aside><div class="logo">{{.Logo}}</div><h1>Design Tools</h1>
+<nav aria-label="Design tools" title="Drag to reorder or press Alt+Up or Alt+Down">{{range .Tools}}{{if .First}}<p data-group="{{.Group}}">{{.Group}}</p>{{end}}<button aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-path="{{.Path}}" data-group="{{.Group}}"><svg aria-hidden="true" viewBox="0 0 24 24">{{.Icon}}</svg><span>{{.Label}}</span></button>{{end}}</nav>
+<button id="reset-order">Reset Order</button>
+<button id="sync"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L3 10M3 5v5h5M4 13a8 8 0 0 0 14 4l3-3M21 19v-5h-5"/></svg><span>Sync To DEV</span></button><p id="status" role="status"></p></aside>
 <main></main>
 <script>
 window.relayDesignTools = true;
@@ -56,23 +80,36 @@ function openTab(button) {
 }
 for (const tab of allTabs) tab.onclick = () => openTab(tab);
 const nav = document.querySelector('nav');
+const start = Array.from(nav.children);
 const orderKey = 'shell-tab-order';
+// Saved as the tab paths in order, with each heading in its place as "#Balance".
+// Copies of the app from before the headings skip those entries.
 function saveOrder() {
-  try { localStorage.setItem(orderKey, JSON.stringify(Array.from(nav.children, b => b.dataset.path))); } catch {}
+  try { localStorage.setItem(orderKey, JSON.stringify(Array.from(nav.children, e => e.dataset.path || '#' + e.dataset.group))); } catch {}
 }
 try {
   const saved = JSON.parse(localStorage.getItem(orderKey));
   if (Array.isArray(saved)) {
-    const byPath = new Map(buttons.map(b => [b.dataset.path, b]));
-    for (const path of saved) {
-      if (byPath.has(path)) nav.append(byPath.get(path));
-      byPath.delete(path);
+    const key = e => e.dataset.path || '#' + e.dataset.group;
+    const place = e => saved.indexOf(key(e));
+    const known = start.filter(e => place(e) >= 0).sort((a, b) => place(a) - place(b));
+    if (known.some(e => !e.dataset.path)) {
+      nav.append(...known);
+      // New headings and tabs go in after what they follow by default.
+      start.forEach((e, i) => { if (place(e) < 0) i ? start[i - 1].after(e) : nav.prepend(e); });
+      // A tab always sits under a heading.
+      if (nav.firstElementChild.dataset.path) nav.prepend(nav.querySelector('p'));
+    } else {
+      // An order from before the headings: keep it inside each group.
+      for (const tab of known) {
+        const group = nav.querySelectorAll('button[data-group="' + CSS.escape(tab.dataset.group) + '"]');
+        group[group.length - 1].after(tab);
+      }
     }
-    nav.append(...byPath.values());
   }
 } catch {}
 document.querySelector('#reset-order').onclick = () => {
-  nav.append(...buttons);
+  nav.append(...start);
   saveOrder();
 };
 nav.onkeydown = e => {
@@ -81,7 +118,7 @@ nav.onkeydown = e => {
   e.preventDefault();
   const up = e.key === 'ArrowUp';
   const other = up ? tab.previousElementSibling : tab.nextElementSibling;
-  if (!other) return;
+  if (!other || other === nav.firstElementChild) return;
   if (up) other.before(tab);
   else other.after(tab);
   tab.focus();
@@ -102,7 +139,8 @@ nav.onpointermove = e => {
   if (!drag || drag.id !== e.pointerId || (!drag.moved && Math.abs(e.clientY - drag.y) < 5)) return;
   drag.moved = true;
   clearMarker();
-  const others = Array.from(nav.children).filter(b => b !== drag.tab);
+  // The first heading stays on top.
+  const others = Array.from(nav.children).filter((b, i) => i && b !== drag.tab);
   marker = others.find(b => {
     const rect = b.getBoundingClientRect();
     return e.clientY < rect.top + rect.height / 2;
@@ -130,7 +168,7 @@ nav.addEventListener('click', e => {
   if (suppressClick && e.detail) e.stopImmediatePropagation();
   suppressClick = false;
 }, true);
-openTab(nav.firstElementChild);
+openTab(nav.querySelector('button'));
 async function syncPages(manual) {
   const button = document.querySelector('#sync'), status = document.querySelector('#status');
   button.disabled = true;

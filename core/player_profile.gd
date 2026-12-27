@@ -83,18 +83,34 @@ static func _allowed(ch: String) -> bool:
 	return _is_alnum(ch) or ch in [" ", "-", "_", "."]
 
 
-static func tutorial_done() -> bool:
+## The tutorial's lessons and the profile key that marks each one finished.
+## Both follow the player's account (core/settings_sync.gd FILES).
+const LESSONS := {"basics": "tutorial_done", "delta": "tutorial_delta_done"}
+
+
+static func lesson_done(id: String) -> bool:
 	var cfg := ConfigFile.new()
-	return cfg.load(CONFIG_PATH) == OK and bool(cfg.get_value("profile", "tutorial_done", false))
+	return cfg.load(CONFIG_PATH) == OK and bool(cfg.get_value("profile", LESSONS[id], false))
 
 
-static func finish_tutorial(voyager: String) -> void:
+## True once every lesson is finished.
+static func tutorial_done() -> bool:
+	return LESSONS.keys().all(lesson_done)
+
+
+static func finish_lesson(id: String, voyager: String) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(CONFIG_PATH)
-	cfg.set_value("profile", "tutorial_done", true)
+	cfg.set_value("profile", LESSONS[id], true)
 	cfg.set_value("profile", "tutorial_last_voyager", voyager)
 	if cfg.save(CONFIG_PATH) != OK:
 		push_warning("Could not save tutorial completion")
+
+
+## The Voyager the last finished lesson was played with, or "".
+static func lesson_voyager() -> String:
+	var cfg := ConfigFile.new()
+	return str(cfg.get_value("profile", "tutorial_last_voyager", "")) if cfg.load(CONFIG_PATH) == OK else ""
 
 
 const REACTOR_SLOTS := 10

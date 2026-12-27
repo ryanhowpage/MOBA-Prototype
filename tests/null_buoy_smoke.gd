@@ -151,8 +151,8 @@ func _run() -> void:
 	_check(buoy2 != null and not Game.vision.is_visible_to(Game.TEAM_BLUE, walled) and walled.blind_time <= 0.0,
 		"a ward behind a jungle block is neither seen nor blinded")
 
-	# Static cloud: the brush inside the top lane's middle jungle opening, round (-61, -10).
-	_put(foe, Vector3(-61.0, 0, -10.0))
+	# Static cloud: the brush inside the top lane's middle jungle opening, round (-63.1, -10).
+	_put(foe, Vector3(-63.1, 0, -10.0))
 	foe.cloud_exposed_until = 0.0
 	foe.revealed_until = 0.0
 	if buoy2 != null:
