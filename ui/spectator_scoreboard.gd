@@ -23,6 +23,8 @@ signal voyager_clicked(c)
 const WIDTH := 1100.0
 const WIDTH_THREE := 1140.0
 const HEADER_H := 34.0
+## The names of the columns, under the header.
+const NAMES_H := 16.0
 const ROW_H := 38.0
 const ROW_H_THREE := 44.0
 ## The middle column between the two teams (number keys).
@@ -61,7 +63,7 @@ static func size_for(teams: Array, voyagers: Array) -> Vector2:
 		rows = maxi(rows, voyagers.filter(func(c): return c.team == t).size())
 	if teams.size() >= 3:
 		return Vector2(WIDTH_THREE, 30.0 + rows * ROW_H_THREE + 8.0)
-	return Vector2(WIDTH, HEADER_H + rows * ROW_H + 8.0)
+	return Vector2(WIDTH, HEADER_H + NAMES_H + rows * ROW_H + 8.0)
 
 
 func _process(_delta: float) -> void:
@@ -135,13 +137,19 @@ func _draw_two(font: Font, teams: Array, gold: Array, kills: Array, towers: Arra
 		draw_string(font, Vector2(_x(side, 90, 130), 23), gold_text, al, 130, 15,
 			COL_GOLD if lead <= 0 else COL_GOLD.lightened(0.2))
 		_tower_glyph(Vector2(_x(side, 236, 12) + 6, 18), col)
-		draw_string(font, Vector2(_x(side, 254, 40), 23), str(towers[t]), al, 40, 15, Color(1, 1, 1))
+		var tower_text := "%d tower%s" % [towers[t], "" if towers[t] == 1 else "s"]
+		draw_string(font, Vector2(_x(side, 254, 90), 23), tower_text, al, 90, 15, Color(1, 1, 1))
 		# Towers are the last fact, aligned toward the middle on either side.
 		var edge := cx - MID / 2.0 - 10.0
-		var name_w := _name_width(font, edge - 254.0, str(towers[t]), 15)
+		var name_w := _name_width(font, edge - 254.0, tower_text, 15)
 		var name_text := _fit_header(font, Game.team_name(t), Game.eliminated.has(t), 16, name_w)
 		draw_string(font, Vector2(_x(side, edge - name_w, name_w), 23), name_text, far, name_w, 16, col.lightened(0.3))
-		var y := HEADER_H + 4.0
+		var names_y := HEADER_H + 14.0
+		var p := ROW_H - 4.0
+		draw_string(font, Vector2(_x(side, p + 190, 74), names_y), "K/D/A", HORIZONTAL_ALIGNMENT_CENTER, 74, 12, COL_DIM)
+		draw_string(font, Vector2(_x(side, p + 266, 40), names_y), "CS", HORIZONTAL_ALIGNMENT_CENTER, 40, 12, COL_DIM)
+		draw_string(font, Vector2(_x(side, p + 304, 80), names_y), "Items", al, 80, 12, COL_DIM)
+		var y := HEADER_H + NAMES_H + 4.0
 		for c in order:
 			if c.team != t:
 				continue
@@ -165,8 +173,7 @@ func _draw_row_two(font: Font, c, side: int, y: float, col: Color) -> void:
 	_spells(font, c, Vector2(_x(side, p + 8, 16), y + 2))
 	# Name, then health (and mana) under it, or the respawn timer.
 	var nx := _x(side, p + 30, 150)
-	draw_string(font, Vector2(nx, y + 15), _short(SpectatorHud._name_of(c), 24), al, 150, 13,
-		Color(1, 1, 1) if c.alive else COL_DIM)
+	_name(font, c, nx, y, 150, al)
 	if c.alive:
 		_bar(Rect2(nx, y + 20, 150, 7), c.hp / maxf(c.max_hp, 1.0), COL_HP, side == 0)
 		if c.uses_mana():
@@ -215,8 +222,7 @@ func _draw_three(font: Font, teams: Array, gold: Array, kills: Array, towers: Ar
 			_portrait(font, c, Rect2(x0 + 18, y + 2, p, p), col)
 			var tx := x0 + 18 + p + 6
 			var right := x0 + bw - 6
-			draw_string(font, Vector2(tx, y + 15), _short(SpectatorHud._name_of(c), 20), HORIZONTAL_ALIGNMENT_LEFT, 150, 13,
-				Color(1, 1, 1) if c.alive else COL_DIM)
+			_name(font, c, tx, y, 150, HORIZONTAL_ALIGNMENT_LEFT)
 			draw_string(font, Vector2(right - 120, y + 15), "%d/%d/%d   %d CS" % [c.kills, c.deaths, c.assists, c.cs],
 				HORIZONTAL_ALIGNMENT_RIGHT, 120, 13, Color(1, 1, 1))
 			if c.alive:
@@ -245,6 +251,20 @@ static func key_label(i: int) -> String:
 	return Keybinds.short_label(Keybinds.SPECTATE_FOLLOW[i], "")
 
 
+## The player's name with their bond marks beside it.
+func _name(font: Font, c, x: float, y: float, w: float, al: HorizontalAlignment) -> void:
+	var marks := MatchBonds.KINDS.filter(func(kind: String) -> bool:
+		return c.bond_badges & (Champion.RIVAL_BADGE if kind == "rival" else Champion.SQUAD_BADGE))
+	var room := w - marks.size() * 15.0
+	var text := FollowPanel._fit(font, SpectatorHud._name_of(c), 13, room)
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	var right := al == HORIZONTAL_ALIGNMENT_RIGHT
+	draw_string(font, Vector2(x + w - tw if right else x, y + 15), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1) if c.alive else COL_DIM)
+	for i in marks.size():
+		var d := tw + 10.0 + i * 15.0
+		Champion.BOND_ICONS.draw(self, marks[i], Vector2(x + w - d if right else x + d, y + 10), 5.5, Champion.BOND_ICONS.COLORS[marks[i]])
+
+
 func _portrait(font: Font, c, r: Rect2, col: Color) -> void:
 	draw_rect(r, DarkRelay.HULL)
 	var tex: Texture2D = AbilityIcons.portrait(c.data) if c.data != null else null
@@ -254,10 +274,6 @@ func _portrait(font: Font, c, r: Rect2, col: Color) -> void:
 	if not c.alive and c.respawn_left > 0.0:
 		draw_string(font, Vector2(r.position.x, r.get_center().y + 6), str(int(ceilf(c.respawn_left))),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, Color(1, 1, 1))
-	if c.bond_badges:
-		var w := 28 if c.bond_badges == (Champion.RIVAL_BADGE | Champion.SQUAD_BADGE) else 14
-		draw_rect(Rect2(r.position, Vector2(w, 14)), Color(0, 0, 0, 0.85))
-		Champion.BOND_ICONS.draw_badges(self, c.bond_badges, r.position + Vector2(0, 7))
 	# Level badge in the bottom corner.
 	var lv := Rect2(r.end.x - 15, r.end.y - 12, 15, 12)
 	draw_rect(lv, Color(0, 0, 0, 0.8))
@@ -349,4 +365,7 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if (h[0] as Rect2).has_point(at_position):
 			return (h[1] as ItemData).display_name
 	var c = voyager_at(at_position)
-	return SpectatorHud._name_of(c) if c != null else ""
+	if c == null:
+		return ""
+	return "\n".join([SpectatorHud._name_of(c)] + MatchBonds.with(c, order).map(func(b: Dictionary) -> String:
+		return "%s. %s." % [MatchBonds.line(b, c), MatchBonds.about(b)]))

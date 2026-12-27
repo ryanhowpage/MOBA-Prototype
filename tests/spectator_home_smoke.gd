@@ -49,6 +49,7 @@ func _run() -> void:
 		_finish()
 		return
 	await _match_list()
+	await _pages()
 	await _replay()
 	if _home() != null:
 		await _delete()
@@ -74,6 +75,23 @@ func _match_list() -> void:
 	_check(home._matches.get_child_count() == 0 and home._matches_note.text.contains("isn't answering"), "a silent match list says so")
 	home.show_matches([ours])
 	_check(SpectatorHome.local_time("2026-12-23T21-44-31").contains(":44 ") and SpectatorHome.local_time("nonsense") == "", "replay dates read well")
+
+
+func _pages() -> void:
+	var home := _home()
+	_check(home._tabs[SpectatorHome.LIVE].text == "Live Matches (1)", "the tab counts the matches (%s)" % home._tabs[SpectatorHome.LIVE].text)
+	home._set_up.pressed.emit()
+	_check(home._obs_on.is_visible_in_tree() and not home._matches.is_visible_in_tree(), "Change Setup opens the OBS and tournament settings")
+	home._tabs[SpectatorHome.REPLAYS].pressed.emit()
+	_check(home._replays.is_visible_in_tree() and not home._obs_on.is_visible_in_tree(), "Replays has a tab")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var key := PacketPeerUDP.new()
+	key.set_dest_address(CasterDeck.HOST, CasterDeck.port)
+	_check(home._ready_deck.note.text.begins_with("Not found"), "no Stream Deck yet")
+	key.put_packet("{}".to_utf8_buffer())
+	await get_tree().create_timer(0.3).timeout
+	_check(home._ready_deck.note.text == "Connected", "a Stream Deck that asks is found")
 
 
 func _replay() -> void:

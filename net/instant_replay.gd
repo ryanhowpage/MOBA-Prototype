@@ -20,6 +20,11 @@ const SWEEP := 0.35
 const SLANT := 360.0
 ## The logo's violet.
 const BAND_EDGE := Color("7650E8")
+## A key picks its moment at the first press and plays it at a second one
+## within this many seconds, so a slip never reaches the viewers.
+const ARM_SECONDS := 4.0
+const ARMS := {"recent": "spectate_replay_recent", "kill": "spectate_replay_kill"}
+const ARM_TITLES := {"recent": "Last 10 Seconds", "kill": "Last Kill"}
 
 var hud: SpectatorHud
 var net: DedicatedServer
@@ -29,6 +34,9 @@ var clip := {}
 ## The moment on the air: picking the next one leaves it alone.
 var shown := {}
 var speed := 0.5
+## The key pressed once, "recent" or "kill", or "".
+var armed := ""
+var _arm_left := 0.0
 var _tape: LiveTape = null
 var _pos := 0.0
 var _next := 0
@@ -94,6 +102,11 @@ func live() -> float:
 	return net.tape.now() if ready_to_play() else 0.0
 
 
+## How far the broadcast is behind the match, in seconds.
+func behind() -> float:
+	return live() - at()
+
+
 ## Where the broadcast is on the tape.
 func at() -> float:
 	return clampf(_pos, start(), live()) if on_air() and _landing != INF else live()
@@ -106,11 +119,13 @@ func pick_recent() -> void:
 
 
 func pick_at(t: float) -> void:
+	armed = ""
 	t = clampf(t, start(), maxf(start(), live() - 1.0))
 	clip = {"from": t, "to": minf(t + RECENT, live()), "kill": {}}
 
 
 func pick_kill(kill: Dictionary) -> void:
+	armed = ""
 	clip = {"from": maxf(start(), kill.at - LEAD), "to": kill.at + TAIL, "kill": kill}
 
 
@@ -124,7 +139,23 @@ static func speed_text(s: float) -> String:
 	return "%sx" % str(s).trim_suffix(".0")
 
 
-## One press from a key or a Stream Deck: pick and play.
+## A key on the keyboard, `what` from ARMS.
+func press_key(what: String) -> void:
+	if not ready_to_play() or (what == "kill" and kills().is_empty()):
+		return
+	if armed == what:
+		play()
+		return
+	if what == "kill":
+		pick_last_kill()
+	else:
+		pick_recent()
+	armed = what
+	_arm_left = ARM_SECONDS
+	hud.notice("%s is picked. Press %s again to play it" % [ARM_TITLES[what], Keybinds.short_label(ARMS[what], "the key")])
+
+
+## One press of a Stream Deck's key, which says what it does: pick and play.
 func play_recent() -> void:
 	pick_recent()
 	play()
@@ -144,6 +175,9 @@ func set_speed(s: float) -> void:
 
 ## Puts the picked moment on the air (the last ten seconds if none is).
 func play() -> void:
+	if armed != "":
+		armed = ""
+		hud.notice("")
 	if not ready_to_play():
 		return
 	if clip.is_empty():
@@ -180,6 +214,11 @@ func _process(delta: float) -> void:
 	var hidden := on_air() and _landing >= 0.0
 	var real := (now - _last_usec) / 1000000.0
 	_last_usec = now
+	if armed != "":
+		_arm_left -= minf(real, 0.25)
+		if _arm_left <= 0.0:
+			armed = ""
+			hud.notice("")
 	_veil.modulate.a = 1.0 if hidden else 0.0 if _wipe < 1.0 else move_toward(_veil.modulate.a, 0.0, 6.0 * real)
 	_move_band(real, hidden)
 	_art.visible = on_air() and _landing < 0.0

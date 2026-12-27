@@ -119,21 +119,29 @@ The online loading card shows the spells and relics chosen in the current draft.
 - **The Relay Spectator:** the casters' app starts the game with
   `-- --spectator` (`core/spectator_app.gd`). The main window stays clean for
   OBS, and a second one, the **Control Window** (`ui/control_window.gd`, **C**
-  opens it again), has the players, a map to jump on, four saved cameras
-  (**F1** to **F4**, `core/shot_finder.gd`) and the place where a fight is
-  forming. Messages for the caster show there, never on the stream. Every
+  opens it again), has what the viewers see with a team's players on each side,
+  the place where a fight is forming, a map to jump on, and tabs for the stats
+  graphics, instant replay, full-screen scenes and four saved cameras (**F1** to
+  **F4**, `core/shot_finder.gd`). A sign on top says Live, or Replay and how many
+  seconds the viewers are behind. Messages for the caster show there, never on the stream. Every
   spectator also sees the followed Voyager's cooldowns and when each objective
   comes back (`net/watch_feed.gd`). Tests: `broadcast_windows_smoke`,
   `instant_replay_smoke`.
 - **Instant replay:** the app keeps everything a live match sends it on a tape
-  (`net/live_tape.gd`), so the Control Window's bottom row can put any earlier
+  (`net/live_tape.gd`), so the Control Window's Instant Replay tab can put any earlier
   moment on the air in the real 3D match (`net/instant_replay.gd`): Last 10
   Seconds, Last Kill, or a click on the timeline, then Play On Broadcast. Live
   messages wait on the tape meanwhile, and the match catches up when the moment
   ends or on Back To Live. The match result ends a replay at once.
-  **Z**, **X** and **Q** do the same from the keyboard.
+  From the keyboard, **Z** (last 10 seconds) and **X** (last kill) pick, and a
+  second press within 4 s plays; **Q** goes back to live. A Stream Deck's keys
+  play at once.
+- **Bond marks:** the star and the crossed swords next to a name are a squad and
+  two rivals. `ui/match_bonds.gd` names them in the Control Window, the followed
+  player's panel and the scoreboard's tooltips. The Bonds graphic explains them
+  to viewers, by itself in the first minute of a match that has any.
 - **Stats graphics and standings:** the caster brings up one graphic at a time
-  (`ui/broadcast_graphics.gd`) from the Control Window's Graphics box, the
+  (`ui/broadcast_graphics.gd`) from the Control Window's Graphics tab, the
   keyboard or a Stream Deck: Team Stats (**T**), Player Card (**P**), Head To
   Head (**H**), Damage (**Y**), Gold Story (**I**) and, in Stage 1 matches, As
   It Stands (**N**). It takes the scoreboard's place, leaves after 12 s or when
@@ -148,7 +156,11 @@ The online loading card shows the spells and relics chosen in the current draft.
   `/v1/event` from the event service every 10 s. Tests: `stats_graphics_smoke`,
   `broadcast_windows_smoke` (`--shots=FOLDER` saves pictures); the pages in
   `tests/fixtures/event_pages` come from the real event service (`make.py`).
-- **Delta Cup page:** the Delta Cup button on the home screen opens every match
+- **Home screen:** `ui/spectator_home.gd` has tabs for the live matches, the
+  Delta Cup and the replays. The right side says whether OBS, the webcams, the
+  tournament page and a Stream Deck are ready; Change Setup opens the OBS link,
+  its scenes, the casters' names and webcams. Test: `spectator_home_smoke`.
+- **Delta Cup page:** the Delta Cup tab on the home screen opens every match
   of the Cup by round (`ui/cup_page.gd`), with planned starts, scores and Watch
   Live. The caster types the Cup page's address and the caster code once.
   `core/event_feed.gd` then reads `/v1/caster/event`, which adds each match's
@@ -165,7 +177,7 @@ The online loading card shows the spells and relics chosen in the current draft.
   times come from the rules files under `data/`, so a balance change shows by
   itself, and the pictures are the game's own models (`ui/model_picture.gd`).
 - **Voyager Stats:** **G**, or the button in the Control Window and under
-  Tournament Page on the home screen, shows what the tournament picked and
+  Between Matches on the home screen, shows what the tournament picked and
   banned so far, with win rates, average K/D/A and damage
   (`ui/voyager_stats_board.gd`). The event service adds it up from the match
   servers' result files on `/v1/voyagers`, over scored games only (a voided game
