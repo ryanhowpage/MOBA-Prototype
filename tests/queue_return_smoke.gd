@@ -162,6 +162,11 @@ func late_load() -> void:
 	s.rpc_loaded()
 	s.rpc_loaded()
 	check(takeovers == 1 and pilot.get_meta("human_peer", 0) == 7 and s._accounts_here(true) == ["alpha"], "one takeover after ack")
+	s.comp.draft_format = "tournament"
+	s._account_replacement = true
+	s._on_peer_disconnected(7)
+	check(s.comp.paused and s._held_seats.has("@alpha") and not pilot.has_meta("human_peer"), "replacement pauses and holds the seat")
+	Game.paused = false
 	Game.units.erase(pilot)
 	s.free()
 	get_tree().set_multiplayer(null, path)
@@ -232,3 +237,7 @@ func expected_match() -> void:
 	check(s.result == "ordinary handshake", "ordinary joins unchanged")
 	s.free()
 	get_tree().set_multiplayer(null, path)
+
+
+func give_bot(_champ) -> void:
+	check(false, "no tournament bot")

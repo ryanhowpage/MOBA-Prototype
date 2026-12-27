@@ -1924,7 +1924,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		draft.set_human(p.team, p.seat, true, 0, p.name)
 		_broadcast_lobby()
 		return
-	if not _account_replacement and _tournament() and phase in [PHASE_DRAFT, PHASE_MATCH]:
+	if _tournament() and (phase == PHASE_MATCH or (phase == PHASE_DRAFT and not _account_replacement)):
 		var hold: String = "@" + str(p.account) if p.has("account") else p.name
 		_held_seats[hold] = [p.team, p.seat]
 		_held_labels[hold] = p.name
@@ -4861,6 +4861,8 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if not returning.is_empty():
 		_forget_return_seat(returning)
 	_replace_account(identity)
+	# Replacement disconnects the previous peer synchronously and may create a hold.
+	rejoining = rejoining or (previous != 0 and _held_seats.has(held_name))
 	var asked := player_name
 	if rejoining:
 		player_name = identity.get("name", _held_labels.get(held_name, held_name))
