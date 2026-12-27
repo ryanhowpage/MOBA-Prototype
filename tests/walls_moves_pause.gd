@@ -14,6 +14,7 @@ func _ready() -> void:
 	_corridor()
 	await _slip()
 	_channels()
+	await _pause()
 	print("Walls, moves and pauses: %d failures" % failed)
 	get_tree().quit(int(failed > 0))
 
@@ -111,4 +112,20 @@ func _channels() -> void:
 	_check(c.is_recalling(), "Started recall")
 	AbilityRunner.light_delay_land(c, t, c.abilities.R, 20.0, 0)
 	_check(not c.is_recalling(), "Light Delay interrupts recall")
+	_clear()
+
+
+func _pause() -> void:
+	var c := _spawn("truss", 0, -3)
+	var t := _spawn("glass", 1, 0)
+	var hp := t.hp
+	_check(c.cast("R", t.position), "Keystone")
+	Game.paused = true
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	await get_tree().create_timer(c.abilities.R.delay + 0.2).timeout
+	_check(t.hp == hp, "Keystone frozen")
+	Game.paused = false
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	await get_tree().create_timer(c.abilities.R.delay + 0.2).timeout
+	_check(t.hp < hp, "Keystone resumed")
 	_clear()

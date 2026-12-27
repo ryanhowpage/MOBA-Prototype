@@ -3603,7 +3603,7 @@ func _release_attack(t) -> void:
 	if instant_gun != "" and not _instant_parried:
 		StrafeKit.landed(self, t, instant_gun, true_round)
 	if double_shot:
-		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
+		Game.match_timer(p.second_shot_delay).timeout.connect(_fire_second_shot.bind(weakref(t), p))
 	Relics.on_attack(self, t)
 	empower_time = 0.0
 	# A parried swing never lands, so its passive doesn't either.

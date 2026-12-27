@@ -817,7 +817,7 @@ static func watch_windup(u) -> Array:
 			broken[0] = true
 	tree.process_frame.connect(check)
 	# Long enough for any wind-up; the check is cheap and stops itself.
-	tree.create_timer(2.0, false).timeout.connect(func(): tree.process_frame.disconnect(check))
+	Game.match_timer(2.0).tree_exiting.connect(func(): tree.process_frame.disconnect(check))
 	return broken
 
 
@@ -858,7 +858,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var caster_ref: WeakRef = weakref(caster)
 				var world_ref: WeakRef = weakref(Game.world)
 				var broken := watch_windup(caster)
-				caster.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
+				Game.match_timer(a.projectile_windup).timeout.connect(func():
 					var c = caster_ref.get_ref()
 					var w = world_ref.get_ref()
 					if c != null and c.alive and w != null and Game.world == w \
@@ -1175,7 +1175,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					# Wind-up, then the dash (if both are still standing).
 					var caster_ref: WeakRef = weakref(caster)
 					var target_ref: WeakRef = weakref(t)
-					caster.get_tree().create_timer(a.delay, false).timeout.connect(func():
+					Game.match_timer(a.delay).timeout.connect(func():
 						var c = caster_ref.get_ref()
 						var victim = target_ref.get_ref()
 						if c != null and c.alive and victim != null and victim.alive and not c.is_stunned() and not c.is_grounded():
@@ -2066,7 +2066,7 @@ static func anchor(caster, a: AbilityData) -> void:
 	if a.delay <= 0.0:
 		go.call()
 	else:
-		caster.get_tree().create_timer(a.delay, false).timeout.connect(go)
+		Game.match_timer(a.delay).timeout.connect(go)
 
 
 # ------------------------------------------------------------ Oort, Gyre and Cinder

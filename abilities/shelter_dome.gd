@@ -18,7 +18,7 @@ static func inflate(caster: Champion, a: AbilityData, point: Vector3) -> void:
 	# Weak refs: a captured node freed before the timer fires logs an error.
 	var world_ref: WeakRef = weakref(world)
 	var caster_ref: WeakRef = weakref(caster)
-	world.get_tree().create_timer(a.delay, false).timeout.connect(func():
+	Game.match_timer(a.delay).timeout.connect(func():
 		var w = world_ref.get_ref()
 		if w == null or w != Game.world or Game.game_over:
 			return

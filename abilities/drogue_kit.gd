@@ -130,7 +130,7 @@ static func pod_spike(c, a: AbilityData, dir: Vector3) -> void:
 		var from_behind := behind(e, start)
 		AbilityRunner.hit(c, e, dmg, a)
 		if from_behind and a.back_hit_share > 0.0:
-			c.get_tree().create_timer(BACK_HIT_DELAY, false).timeout.connect(_back_hit.bind(weakref(c), weakref(e), dmg * a.back_hit_share, a))
+			Game.match_timer(BACK_HIT_DELAY).timeout.connect(_back_hit.bind(weakref(c), weakref(e), dmg * a.back_hit_share, a))
 
 
 static func _back_hit(cref: WeakRef, eref: WeakRef, amount: float, a: AbilityData) -> void:
