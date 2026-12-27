@@ -253,7 +253,7 @@ func (a *App) EnterCode(code string) {
 	}) {
 		return
 	}
-	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
+	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), Client: updater.TimedClient(a.manifestTimeout), BaseURL: a.channels["beta"].BaseURL}
 	var m updater.Manifest
 	err := probe.FetchJSON("channels/"+probe.ServerPath()+"/manifest.json", &m)
 	if err == nil && m.Channel != probe.ID {
@@ -399,15 +399,16 @@ func (a *App) checkOthersOnce() {
 func (a *App) Start(selfUpdate bool) (restarting bool) {
 	a.channelMu.Lock()
 	defer a.channelMu.Unlock()
+	var warning string
 	if selfUpdate && a.channels["main"].BaseURL != "" {
 		updater.CleanOldLauncher()
 		a.update(func(v *View) { v.Busy = true; v.Status = "Checking for updates..." })
-		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), nil)
+		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), a.manifestTimeout, nil)
 		if ok {
 			return true
 		}
 		if err != nil {
-			a.update(func(v *View) { v.Status = "Could not update this app. Carrying on with this version." })
+			warning = "Could not update this app. Carrying on with this version."
 		}
 	}
 	a.accounts.mu.Lock()
@@ -420,6 +421,9 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 	a.accounts.mu.Unlock()
 	a.syncAccountView(msg)
 	a.Refresh()
+	if warning != "" {
+		a.update(func(v *View) { v.Status = strings.TrimSpace(v.Status + " " + warning) })
+	}
 	go a.watchGame()
 	go a.watchUpdates(context.Background())
 	return false
@@ -474,7 +478,9 @@ func (a *App) Refresh() {
 		v.Bad = false
 		v.Percent = 0
 	})
-	err := c.Check(nil)
+	probe := a.probe(c)
+	err := probe.Check(nil)
+	useCheck(c, probe)
 	result := describeCheck(c, err, c.Running())
 	a.update(func(v *View) {
 		if v.Channel == id {
@@ -515,7 +521,13 @@ func (a *App) checked(v *View, c *updater.Channel, result checkResult) {
 		if have != "" {
 			v.Button = "Play Installed"
 		}
-		v.CanPress = have != "" && !running
+		if have == "" {
+			if errors.Is(err, updater.ErrNotPublished) {
+				v.CanPress = false
+			} else {
+				v.Button = "Try Again"
+			}
+		}
 	case running:
 		v.Button = "Running"
 		v.Status = updater.Label(c.ID) + " is running. Updates wait until it closes."
@@ -744,7 +756,8 @@ func (a *App) Verify() {
 	}) {
 		return
 	}
-	err := c.Verify(func(done, total int64, text string) {
+	probe := a.probe(c)
+	err := probe.Verify(func(done, total int64, text string) {
 		a.update(func(v *View) {
 			if total > 0 {
 				v.Percent = 100 * float64(done) / float64(total)
@@ -760,6 +773,7 @@ func (a *App) Verify() {
 		})
 		return
 	}
+	useCheck(c, probe)
 	damaged := len(c.Needed)
 	a.repair[id] = damaged > 0
 	if damaged > 0 {

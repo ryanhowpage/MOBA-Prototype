@@ -57,6 +57,7 @@ type accountClient struct {
 	base, path   string
 	grantMessage string
 	savedAccount
+	spent   string // token still on disk after a failed rotation write
 	token   string
 	expires time.Time
 }
@@ -82,12 +83,28 @@ func newAccountClient(dir string) *accountClient {
 		base = "https://accounts.relaymoba.com"
 	}
 	c := &accountClient{base: base, path: filepath.Join(dir, "games", "account.dat")}
-	if encrypted, e := os.ReadFile(c.path); e == nil {
-		if data, e := unprotect(encrypted); e == nil {
-			_ = json.Unmarshal(data, &c.savedAccount)
-		}
-	}
+	_ = c.load()
 	return c
+}
+
+func (c *accountClient) load() error {
+	encrypted, err := os.ReadFile(c.path)
+	if err != nil {
+		return err
+	}
+	data, err := unprotect(encrypted)
+	if err != nil {
+		return err
+	}
+	var saved savedAccount
+	if err = json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	if saved.Refresh == "" || saved.Player.ID == "" {
+		return errors.New("Incomplete sign-in.")
+	}
+	c.savedAccount = saved
+	return nil
 }
 
 var accountHTTP = &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -161,9 +178,21 @@ func (c *accountClient) save(s session) error {
 			}
 		}
 	}
+	previous := c.Refresh
 	c.savedAccount = s.savedAccount
 	c.token = s.Token
 	c.expires = time.Now().Add(time.Duration(s.Lifetime) * time.Second)
+	if err := c.writeAccount(); err != nil {
+		// Keep the original disk token across consecutive write failures.
+		if c.spent == "" {
+			c.spent = previous
+		}
+		return errors.New("Could not save your sign-in. Please try again before closing the launcher.")
+	}
+	c.spent = ""
+	return nil
+}
+func (c *accountClient) writeAccount() error {
 	data, e := json.Marshal(c.savedAccount)
 	if e != nil {
 		return e
@@ -192,6 +221,7 @@ func (c *accountClient) save(s session) error {
 	return os.Rename(f.Name(), c.path)
 }
 func (c *accountClient) clear() error {
+	c.spent = ""
 	c.grantMessage = ""
 	c.savedAccount = savedAccount{}
 	c.token = ""
@@ -202,6 +232,23 @@ func (c *accountClient) clear() error {
 	return e
 }
 func (c *accountClient) refresh(ctx context.Context) error {
+	// Spectator may have rotated the shared token since this app opened.
+	// Never replay a cached token if the file disappeared or cannot be read.
+	memory := c.savedAccount
+	if err := c.load(); err != nil {
+		if os.IsNotExist(err) {
+			c.spent = ""
+			c.savedAccount = savedAccount{}
+			c.token = ""
+			c.grantMessage = ""
+		}
+		return errors.New("Could not read your saved sign-in. Please sign in again.")
+	}
+	if c.Refresh == c.spent {
+		c.savedAccount = memory
+	} else {
+		c.spent = ""
+	}
 	var s session
 	e := c.request(ctx, "/v1/session", map[string]string{"refresh_token": c.Refresh}, "", &s)
 	var ae *apiError
@@ -295,19 +342,47 @@ func (c *accountClient) login(ctx context.Context, open func(string)) error {
 	}
 }
 func (a *App) accountView(msg string) {
+	a.showAccount(msg, false)
+	a.applyGrants()
+}
+
+// Publishing the player must never wait behind an install. Only changes
+// to channel paths and selection need to serialize with Press.
+func (a *App) showAccount(msg string, finished bool) {
+	c := a.accounts
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if msg == "" {
+		msg = c.grantMessage
+	}
+	a.update(func(v *View) {
+		v.Player = c.Player
+		v.AccountMessage = msg
+		if c.Player.ID == "" {
+			v.Matches = nil
+		}
+		if finished {
+			v.Waiting = false
+		}
+	})
+}
+
+func (a *App) applyGrants() {
 	a.channelMu.Lock()
 	defer a.channelMu.Unlock()
-	if a.syncAccountView(msg) {
+	if a.syncGrants() {
 		a.Refresh()
 	}
 }
+
 func (a *App) syncAccountView(msg string) bool {
+	a.showAccount(msg, false)
+	return a.syncGrants()
+}
+
+func (a *App) syncGrants() bool {
 	a.accounts.mu.Lock()
-	if msg == "" {
-		msg = a.accounts.grantMessage
-	}
-	code := a.accounts.DevCode
-	p := a.accounts.Player
+	code, p := a.accounts.DevCode, a.accounts.Player
 	a.accounts.mu.Unlock()
 	switched, unlocked := false, false
 	a.update(func(v *View) {
@@ -323,11 +398,6 @@ func (a *App) syncAccountView(msg string) bool {
 			v.Channel = "main"
 			v.CanPress = false
 			switched = true
-		}
-		v.Player = p
-		v.AccountMessage = msg
-		if p.ID == "" {
-			v.Matches = nil
 		}
 	})
 	if switched {
@@ -356,11 +426,11 @@ func (a *App) signIn(open func(string)) {
 	} else if e != nil && !errors.Is(e, context.Canceled) {
 		msg = e.Error()
 	}
+	a.showAccount(msg, true)
 	a.flowMu.Lock()
-	defer a.flowMu.Unlock()
-	a.accountView(msg)
-	a.update(func(v *View) { v.Waiting = false })
 	a.cancelLogin = nil
+	a.flowMu.Unlock()
+	a.applyGrants()
 }
 func (a *App) cancelSignIn() {
 	a.flowMu.Lock()
