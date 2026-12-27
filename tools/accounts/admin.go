@@ -49,20 +49,22 @@ func (s *service) adminIdentity(r *http.Request) (account, error) {
 	return a, e
 }
 
+// adminOnPage is true for an admin. Anyone signed out goes to Discord's sign-in.
+func (s *service) adminOnPage(w http.ResponseWriter, r *http.Request) (bool, error) {
+	_, e := s.adminIdentity(r)
+	var p problem
+	if errors.As(e, &p) && p.status == http.StatusUnauthorized {
+		http.SetCookie(w, &http.Cookie{Name: "ra_session", Path: "/admin", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
+		http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
+		return false, nil
+	}
+	return e == nil, e
+}
+
 var page = template.Must(template.New("admin").Parse(`<!doctype html><html lang="en"><title>Relay Accounts</title><main><h1>Relay Accounts</h1><p><a href="/admin/reports">Player Reports ({{.Waiting}} waiting)</a> · <a href="/admin/cup">Tournament Signups</a> · <a href="/admin/crashes">Crash Reports</a> · <a href="/admin/servers">Extra Match Servers</a></p><form action="/admin"><label>Account ID, display name or Discord username <input name="q" value="{{.Query}}"></label> <button>Search</button></form>{{range .Rows}}<section><h2>{{.Name}}</h2><p>{{.ID}} · {{.Discord}}{{if .Until}} · Ban ends (Unix seconds, -1 permanent): {{.Until}} · {{.Reason}}{{end}}</p><form method="post"><button type="submit" hidden disabled></button><input type="hidden" name="id" value="{{.ID}}"><label>Reason <input name="reason"></label><label>Duration <select name="duration"><option>1d</option><option>7d</option><option>30d</option><option>permanent</option></select></label><button formaction="/admin/api/ban">Ban</button> <button formaction="/admin/api/unban">Unban</button><label>New name <input name="name"></label><button formaction="/admin/api/rename">Force Rename</button> <button formaction="/admin/api/signout">Sign Out Everywhere</button><label>DEV Access <select name="override"><option value="auto" {{if eq .Override "auto"}}selected{{end}}>Auto From Role</option><option value="always" {{if eq .Override "always"}}selected{{end}}>Always</option><option value="never" {{if eq .Override "never"}}selected{{end}}>Never</option></select></label> <button formaction="/admin/api/dev-access">Save DEV Access</button><p>Badges: {{if .Badges}}{{.Badges}}{{else}}None{{end}}</p><label>Badge <select name="badge"><option value="developer">Developer</option><option value="contributor">Contributor</option></select></label><label>Contributor work, such as Sound <input name="note" maxlength="20"></label><button formaction="/admin/api/give-badge">Give Badge</button> <button formaction="/admin/api/take-badge">Take Badge</button><p><label>To delete this account for good, type its display name <input name="confirm" autocomplete="off"></label> <button formaction="/admin/api/delete">Delete Account</button></p></form></section>{{end}}</main></html>`))
 
 func (s *service) adminPage(w http.ResponseWriter, r *http.Request) error {
-	if _, e := r.Cookie("ra_session"); e != nil {
-		http.Redirect(w, r, "/auth/discord/start?mode=web", 302)
-		return nil
-	}
-	if _, e := s.adminIdentity(r); e != nil {
-		var p problem
-		if errors.As(e, &p) && p.status == http.StatusUnauthorized {
-			http.SetCookie(w, &http.Cookie{Name: "ra_session", Path: "/admin", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
-			http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-			return nil
-		}
+	if ok, e := s.adminOnPage(w, r); !ok {
 		return e
 	}
 	q := r.URL.Query().Get("q")

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -150,5 +151,25 @@ func TestExpiredRowsAndLogout(t *testing.T) {
 	}
 	if read("SELECT count(*) FROM pending_auth") != 0 {
 		t.Fatal("expired nonce retained")
+	}
+}
+
+func TestAdminPagesSignIn(t *testing.T) {
+	f := setup(t, true)
+	player := f.as("2", "Bix")
+	for _, path := range []string{"/admin", "/admin/cup", "/admin/reports", "/admin/crashes"} {
+		for cookie, want := range map[string]int{"": 302, "stale": 302, player.JWT: 403} {
+			r := httptest.NewRequest("GET", path, nil)
+			f.ip++
+			r.RemoteAddr = fmt.Sprintf("192.0.2.%d:1234", f.ip)
+			if cookie != "" {
+				r.AddCookie(&http.Cookie{Name: "ra_session", Value: cookie})
+			}
+			w := httptest.NewRecorder()
+			f.h.ServeHTTP(w, r)
+			if w.Code != want || want == 302 && w.Header().Get("Location") != "/auth/discord/start?mode=web" {
+				t.Fatal(path, want, w.Code)
+			}
+		}
 	}
 }

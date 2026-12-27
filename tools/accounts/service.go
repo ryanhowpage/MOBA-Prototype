@@ -55,7 +55,7 @@ type service struct {
 	vultrAPIKey    string
 	serverFiles    string // where new servers download their setup, "" = GitHub
 	tokenCipher    cipher.AEAD
-	roleRefresh    [64]sync.Mutex
+	roleRefresh    accountLocks
 	cup            *cup
 	prog           *progression
 	social         *social
