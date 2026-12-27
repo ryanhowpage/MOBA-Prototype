@@ -48,6 +48,12 @@ const ROWS := {
 		"guns": [{"node": "_gun", "barrel": FORWARD}],
 		"casts": {},
 	},
+	# Folded, its barrel always points ahead. Last Call aims for half a second.
+	"hoo_ahn": {
+		"guns": [{"node": "_cradle", "barrel": FORWARD}],
+		"casts": {"Q": [0.35, 0.55]},
+		"when": "_out",
+	},
 	"payload": {
 		"guns": [{"node": "_rifle", "barrel": DOWN, "arm": "arm_r", "other": "arm_l"}],
 		"casts": {"Q": [0.3, 0.45], "R": [0.3, 0.55]},

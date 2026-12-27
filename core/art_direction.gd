@@ -57,7 +57,7 @@ const VOYAGERS := {
 	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
 	"sapper": "pilots", "gemini": "home", "airlock": "industry", "launchpad": "home", "flyby": "light", "infall": "gravity",
-	"compactor": "industry",
+	"compactor": "industry", "hoo_ahn": "light",
 	"matriarch": "nebula",
 	"wingman": "pilots",
 	"torpor": "ice",
@@ -134,6 +134,7 @@ const OWN := {
 	"torpor": [Color("E6E2D6"), Color("3E4A52"), Color("BFF5E2"), 0.9, Color("8FCDB9")],     # moth white, slate, mint
 	"broadside": [Color("2B3860"), Color("17181C"), Color("D9A441"), 0.3, Color("8E2430")],  # navy greatcoat, red lining, gold
 	"maser": [Color("E6E9EA"), Color("262B31"), Color("1CC487"), 0.45, Color("FAFBF9")],     # pale suit, white panels, green piping
+	"hoo_ahn": [Color("EBE4D4"), Color("33363B"), Color("E8A93C"), 0.35, Color("B98A3A")],   # white enamel over old iron, brass bands
 	# The batch of twelve (December 2026).
 	"retrograde": [Color("6A379E"), Color("17142A"), Color("C39A4A"), 0.45, Color("E8DFCA")],  # dark violet, ivory, brass
 	"wiretap": [Color("CDB48A"), Color("16181D"), Color("B4FF7A"), 0.9, Color("7C2432")],    # trench-coat tan, cable black, wine lining
@@ -156,6 +157,7 @@ const SURFACE := {
 	"torpor": "frost",
 	"broadside": "canvas",
 	"maser": "linen",
+	"hoo_ahn": "plates",
 	"infall": "brushed",
 	"wiretap": "canvas",
 	"stoker": "canvas",

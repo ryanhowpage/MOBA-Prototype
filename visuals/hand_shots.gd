@@ -18,6 +18,7 @@ const ROWS := {
 	"oort": ["_gauntlet", Vector3(0, -0.22, 0), 1.2],
 	"gyre": ["hand", Vector3(0, -0.16, 0), 1.1],
 	"broadside": ["_gun", Vector3(0, 0, 0.86), 0.9],
+	"hoo_ahn": ["_tube_b", Vector3(0, 0, 1.66), 0.9],
 	"astronaut": ["hand", FINGERS, 1.2],
 	"kite": ["_drones", Vector3(0.75, 0, 0), 1.4],
 	"bloom": ["hand", FINGERS, 1.1],
