@@ -156,6 +156,7 @@ func _ready() -> void:
 	test_sights_up()
 	test_no_retreat()
 	test_stops()
+	test_ally_help()
 	test_talents()
 	test_bots()
 	test_online()
@@ -458,6 +459,41 @@ func test_stops() -> void:
 	c.set_process(false)
 	run(1.0)
 	check(not c.kit.unfolded, "dying in a swap ends the swap")
+
+
+## An ally's cleanse and Matriarch's Ride Along leave its own stances alone.
+func test_ally_help() -> void:
+	var cleansed := []
+	var note := func(kind: String, u, _p, _i): if kind == "root_cleansed": cleansed.append(u)
+	Game.fx.connect(note)
+	reset([], true)
+	c.cast("R", Vector3.ZERO)
+	check(c.is_rooted() and not c.root_held(), "planted is not a root")
+	c.cleanse(0.0)
+	check(cleansed.is_empty() and c.kit.planted(), "a cleanse finds nothing to remove")
+	c.apply_root(1.0)
+	c.cleanse(0.0)
+	check(cleansed == [c] and c.kit.planted(), "but removes a real root")
+	Game.fx.disconnect(note)
+	for how in ["planted", "aiming", "in the air", "free"]:
+		reset([], how in ["planted", "aiming"])
+		var m := voyager("matriarch", 0, Vector3(-4, 0, 0))
+		m.ranks.E = 1
+		foes.append(m)
+		if how != "free":
+			c.cast("Q" if how == "aiming" else "R", Vector3(0, 0, 9))
+		check(m.cast("E", Vector3(12, 0, 0)), "Matriarch rides past while it is " + how)
+		var lifted := false
+		for i in 24:
+			run(STEP)
+			lifted = lifted or c.carry != null
+			if how == "aiming" and not c.kit.aiming() or how == "in the air" and c.kit.jump_left <= 0.0:
+				break
+		check(lifted == (how == "free"), "and %s it" % ("lifts" if how == "free" else "doesn't move"))
+		if c.carry != null:
+			c.carry.finish("host")
+		foes.erase(m)
+		m.free()
 
 
 func test_talents() -> void:

@@ -3674,7 +3674,7 @@ func _eclipse_ally(r: float, only_cc: bool):
 			continue
 		if Game.flat_dist(champ.global_position, u.global_position) > r + u.radius:
 			continue
-		if u.is_stunned() or u.is_rooted() or u.is_silenced() or (not only_cc and u.is_slowed()):
+		if u.is_stunned() or u.root_held() or u.is_silenced() or (not only_cc and u.is_slowed()):
 			return u
 	return null
 
@@ -3866,7 +3866,7 @@ func _cc_allies_in(r: float) -> int:
 			continue
 		if Game.flat_dist(u.global_position, champ.global_position) > r + u.radius or not _enemy_champion_near(u, 6.0):
 			continue
-		if u.is_stunned() or u.is_rooted():
+		if u.is_stunned() or u.root_held():
 			return 1
 		if u.is_slowed():
 			slowed += 1
@@ -4857,7 +4857,7 @@ func _roche_tide_pick(a: AbilityData):
 		var fire := _under_fire(u)
 		var ratio: float = u.hp / maxf(u.max_hp, 1.0)
 		var score := 0.0
-		if fire and (u.is_stunned() or u.is_rooted() or u.is_silenced()):
+		if fire and (u.is_stunned() or u.root_held() or u.is_silenced()):
 			score = 3.0 - ratio
 		elif fire and ratio < 0.7:
 			score = 2.0 - ratio
@@ -4922,7 +4922,7 @@ func _roche_limit_worth(a: AbilityData) -> bool:
 				and Game.flat_dist(champ.global_position, u.global_position) <= a.radius:
 			if u != champ:
 				allies += 1
-			if u.is_stunned() or u.is_rooted() or u.is_silenced():
+			if u.is_stunned() or u.root_held() or u.is_silenced():
 				disabled += 1
 	if disabled >= 2:
 		return true
@@ -5031,7 +5031,7 @@ func _ally_shield_pick(a: AbilityData):
 			allies.append(u)
 	if a.removes_slows or a.cleanses:
 		for u in allies:
-			if (u.is_stunned() or u.is_rooted() or u.is_silenced() or (a.removes_slows and u.is_slowed())) \
+			if (u.is_stunned() or u.root_held() or u.is_silenced() or (a.removes_slows and u.is_slowed())) \
 					and _under_fire(u) and _enemy_champion_near(u, 6.0):
 				return u
 	if CrewPassives.has_effect(champ, "lethal_decoy"):
