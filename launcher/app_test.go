@@ -1031,3 +1031,53 @@ func TestSelfUpdateWarningSurvivesCheck(t *testing.T) {
 		t.Fatal(v.Status)
 	}
 }
+
+func TestRefreshSaveFailure(t *testing.T) {
+	dir := t.TempDir()
+	c := newAccountClient(dir)
+	initial := session{savedAccount: savedAccount{Refresh: "0", Player: Player{ID: "one"}}, Token: "token"}
+	if err := c.save(initial); err != nil {
+		t.Fatal(err)
+	}
+	games := filepath.Dir(c.path)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := int(calls.Add(1))
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["refresh_token"] != strconv.Itoa(n-1) {
+			t.Errorf("replayed refresh on call %d", n)
+			w.WriteHeader(401)
+			return
+		}
+		// Block writes after the shared token was read, leaving its old file intact.
+		if n <= 2 {
+			if err := os.Rename(games, games+".saved"); err != nil {
+				t.Error(err)
+			}
+			if err := os.WriteFile(games, nil, 0600); err != nil {
+				t.Error(err)
+			}
+		}
+		next := initial
+		next.Refresh = strconv.Itoa(n)
+		json.NewEncoder(w).Encode(next)
+	}))
+	defer srv.Close()
+	c.base = srv.URL
+	for range 2 {
+		_, msg := c.play()
+		if msg == "" || strings.Contains(msg, dir) {
+			t.Errorf("save warning: %q", msg)
+		}
+		if err := os.Remove(games); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(games+".saved", games); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, msg := c.play(); msg != "" || newAccountClient(dir).Refresh != "3" {
+		t.Fatalf("retry: %q, refresh %q", msg, c.Refresh)
+	}
+}
