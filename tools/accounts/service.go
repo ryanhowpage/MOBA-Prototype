@@ -76,6 +76,9 @@ func list(s string) map[string]bool {
 	}
 	return out
 }
+func openDB(dir string) (*sql.DB, error) {
+	return sql.Open("sqlite", filepath.Join(dir, "accounts.db")+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+}
 func openService(cfg config) (*service, error) {
 	if e := os.MkdirAll(cfg.dir, 0700); e != nil {
 		return nil, e
@@ -84,7 +87,7 @@ func openService(cfg config) (*service, error) {
 	if e != nil {
 		return nil, e
 	}
-	db, e := sql.Open("sqlite", filepath.Join(cfg.dir, "accounts.db")+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+	db, e := openDB(cfg.dir)
 	if e != nil {
 		return nil, e
 	}

@@ -30,7 +30,13 @@ func (s *service) backup(day string) error {
 		if e = os.Remove(tmp); e != nil && !os.IsNotExist(e) {
 			return e
 		}
-		if _, e = s.db.Exec("VACUUM INTO ?", tmp); e != nil {
+		// Requests share the one connection in s.db and would wait for the copy.
+		db, e := openDB(s.cfg.dir)
+		if e != nil {
+			return e
+		}
+		defer db.Close()
+		if _, e = db.Exec("VACUUM INTO ?", tmp); e != nil {
 			return e
 		}
 		if e = os.Chmod(tmp, 0600); e != nil {
