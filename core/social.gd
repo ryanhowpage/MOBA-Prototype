@@ -12,8 +12,7 @@ extends Node
 ## ui/friends_panel.gd) and the pop-up for a new invite or request
 ## (ui/friend_toast.gd). Pop-ups never show in an online draft or match.
 ##
-## Without a sign-in (no launcher, a server, tests) and in the Spectator app it
-## does nothing.
+## Without a sign-in (no launcher, a server, tests) it does nothing.
 
 ## The list was read again, or what the panel should say changed.
 signal changed
@@ -81,7 +80,7 @@ func _ready() -> void:
 
 ## Starts looking, for a signed-in player.
 func begin() -> void:
-	_on = AccountSession.signed_in() and not SpectatorApp.on()
+	_on = AccountSession.signed_in()
 	_wait = 0.0
 	if _layer == null:
 		_layer = CanvasLayer.new()
