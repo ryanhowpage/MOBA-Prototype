@@ -493,6 +493,16 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	return true
 
 
+## Test the intended path before a dash and the remaining line to the
+## victim on arrival. Blinks and local hits only respect Blast Walls.
+static func arrival_clear(start: Vector3, end: Vector3, dash_team := -1) -> bool:
+	if Construct.barriers.is_empty():
+		return true
+	if dash_team >= 0:
+		return Construct.clip_dash(dash_team, start, end) == end
+	return Construct.clip_blink(start, end) == end
+
+
 ## The caster dashes to just short of `t`, from where it stands now.
 static func dash_to_unit(caster, t, spd: float, on_arrive := Callable(), require_clear_path := false) -> void:
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
@@ -501,9 +511,16 @@ static func dash_to_unit(caster, t, spd: float, on_arrive := Callable(), require
 	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + DASH_UNIT_GAP)
 	dest.y = caster.global_position.y
 	# Stowaway's targeted leap still hits a moving target unless a wall cuts it short.
-	if require_clear_path and not Construct.barriers.is_empty() \
-			and Construct.clip_dash(caster.team, caster.global_position, dest) != dest:
-		on_arrive = Callable()
+	if require_clear_path:
+		if not arrival_clear(caster.global_position, dest, caster.team):
+			on_arrive = Callable()
+		else:
+			var target_ref: WeakRef = weakref(t)
+			var land := on_arrive
+			on_arrive = func():
+				var target = target_ref.get_ref()
+				if target != null and arrival_clear(caster.global_position, target.global_position):
+					land.call()
 	caster.start_dash(dest, spd, on_arrive)
 
 
@@ -1441,7 +1458,9 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				for enemy in Game.enemies_of(caster.team):
 					if not enemy.is_proc_target():
 						continue
-					var distance := Game.flat_dist(dest, enemy.global_position)
+					if not arrival_clear(caster.global_position, enemy.global_position):
+						continue
+					var distance := Game.flat_dist(caster.global_position, enemy.global_position)
 					if distance <= nearest_dist:
 						nearest_dist = distance
 						nearest = enemy
@@ -1458,7 +1477,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var burst := AreaEffect.new()
 				burst.setup(caster, scaled_damage(caster, a), a.radius, a.delay, a)
 				Game.world.add_child(burst)
-				burst.global_position = Vector3(dest.x, 0.0, dest.z)
+				burst.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 			if a.backward:
 				caster.face_point(origin + dir)
 		"delayed_shot":
@@ -1656,6 +1675,8 @@ static func reform_onto(caster, t, a: AbilityData) -> void:
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
+	if not arrival_clear(caster.global_position, t.global_position):
+		return
 	if a.refund_on_kill > 0.0 and caster.has_method("watch_refund"):
 		caster.watch_refund(t, a, 3.0)
 	hit(caster, t, scaled_damage(caster, a), a)
@@ -1686,9 +1707,12 @@ static func start_flock_strike(caster, t, a: AbilityData) -> void:
 		through = Vector3(1, 0, 0)
 	var dest: Vector3 = t.global_position + through.normalized() * (t.radius + caster.radius + 1.2)
 	var target_ref: WeakRef = weakref(t)
+	var clear := arrival_clear(caster.global_position, dest, caster.team)
 	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), maxf(a.speed, 18.0), func():
 		var target = target_ref.get_ref()
 		if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(target) or not target.alive:
+			return
+		if not clear or not arrival_clear(caster.global_position, target.global_position):
 			return
 		hit(caster, target, scaled_damage(caster, a), a)
 		var flock := Construct.new()
@@ -2332,7 +2356,8 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
-	hit(caster, t, base * (1.0 + a.slip_bonus * float(slips)), a)
+	if arrival_clear(caster.global_position, t.global_position):
+		hit(caster, t, base * (1.0 + a.slip_bonus * float(slips)), a)
 
 
 static func _fire_projectiles(caster, a: AbilityData, origin: Vector3, dir: Vector3) -> void:
