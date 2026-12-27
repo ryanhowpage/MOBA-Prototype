@@ -73,6 +73,10 @@ class ServiceTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+        # These tests make up Voyager IDs, so the pages' real list stays out of it.
+        names = mock.patch.object(manager_report, "VOYAGERS", self.root / "voyagers.json")
+        names.start()
+        self.addCleanup(names.stop)
         self.results = self.root / "results"
         self.results.mkdir()
         self.lobby = self.serve(Lobby)

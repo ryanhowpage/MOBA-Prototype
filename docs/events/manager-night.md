@@ -203,6 +203,28 @@ reaches another manager, the public view, the audit log or the referee desk
 before that match is done. After it, the two managers who played see each
 other's **locked snapshot** in the report, and nobody else does.
 
+Details the parts rely on:
+
+- The event ID has at most 30 characters. A match's first start is tagged
+  `<event>:<match id>`. After a void, or a start the lobby answered with a
+  server error, the tag gains `:2`, then `:3`, so a voided server that is still
+  running can't score.
+- `decided_by` can also be `award`. A match that isn't done has null `winner`,
+  `kills` and `duration`. During the final, `round` is the game number.
+- The admin view adds `code` to each team; `starting`, `connect`, `password`,
+  `started_at`, `server` and `reason` to each match; and the lists `issues`
+  and `audit`. `README-managers.md` describes them.
+- A start answers once the match servers are up, which can take a minute.
+- A Voyager that isn't in `voyagers.json` is refused when a sheet is saved.
+- A managers' result also carries `"replay": "<file>.rrep"`. An older server
+  doesn't, and then the service finds the replay by port, time and team names.
+
+## What each setting changes
+
+`data/bot_sheet_rules.tres` (`data/bot_sheet_rules.gd`) holds five values for
+every setting. Bots without a sheet never read it. To try one setting in bot
+matches: `tests/bot_sim.gd` with `--sheet=0:farming=1 --sheet=1:farming=5`.
+
 ## Report
 
 `GET /v1/manager/report/<match id>`, from `manager_report.build(result, sheets, side)`:
