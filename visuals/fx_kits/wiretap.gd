@@ -14,6 +14,9 @@ const TAPE_LIGHT := Color("7A5440")
 ## How many ticks a busy tone has.
 const TONES := 3.0
 
+## The colors of its noise blocks (see blocks()), for a skin with noise of its own.
+var ink := []
+
 static var _box: BoxMesh
 static var _quad: QuadMesh
 
@@ -254,7 +257,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			for i in 7:
 				var a := TAU * i / 7.0 + 0.3
 				ring.append([Vector3(cos(a), 0, sin(a)) * 0.7 * sc, Vector3(0.24, 0.5 + 0.7 * RiseFx.odd(i * 5), 0.24) * sc, 0.03 * i])
-			blocks(root, ring, 0.34)
+			blocks(root, ring, 0.34, 0.0, ink)
 		"fast_forward":
 			# A turn of tape whips off the reel.
 			StrandFx.up(root, StrandFx.helix(1.4, 0.7), [TAPE.darkened(0.3), TAPE_LIGHT, GREEN], [[Transform3D(Basis.from_scale(Vector3(0.75, 1.7, 0.75) * sc), Vector3(0, 0.2, 0)), 0.0, 0.2]], 0.45, {"spin": 9.0, "taper": 0.5})
@@ -280,13 +283,13 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 ## Busy Signal on its way: the cells flicker low before the tone.
 func warn(area, tel: Node3D, _rec: Dictionary) -> void:
-	blocks(tel, _patch(area.radius * 0.94, 0.52, 0.3, 0.7), area.delay + 0.1)
+	blocks(tel, _patch(area.radius * 0.94, 0.52, 0.3, 0.7), area.delay + 0.1, 0.0, ink)
 
 
 ## Three busy tones: the blocks stand up and drop, all together.
 func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 	var r: float = area.radius
-	blocks(root, _patch(r * 0.96, 0.52, 1.35), 0.8, TONES)
+	blocks(root, _patch(r * 0.96, 0.52, 1.35), 0.8, TONES, ink)
 	var rims := []
 	for i in 3:
 		rims.append([Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.BACK, PI / 4.0 * (i % 2)) * Basis.from_scale(Vector3.ONE * r * 1.35), Vector3(0, 0.3 + 0.45 * i, 0)), 0.26 * i, 0.16])
@@ -302,7 +305,7 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	StrandFx.up(node, _pulse(), LINE, [[Transform3D(back * Basis.from_scale(Vector3(w * 1.5, 1.7, 1)), Vector3(0, 0, w * 0.6)), 0.0, w * 0.32],
 		[Transform3D(Basis(Vector3.BACK, PI / 2.0) * back * Basis.from_scale(Vector3(w * 1.0, 1.7, 1)), Vector3(0, 0, w * 0.6)), 0.0, w * 0.24]], 60.0, {"taper": 0.0, "strength": 1.4})
 	StrandFx.up(node, _square(), LINE, [[Transform3D(Basis.from_scale(Vector3.ONE * w * 1.5), Vector3(0, 0, w * 0.7)), 0.0, w * 0.24]], 60.0, {"taper": 0.0})
-	blocks(node, [[Vector3(0, 0, w * 0.7), Vector3.ONE * w * 0.55, 0.0]], 60.0)
+	blocks(node, [[Vector3(0, 0, w * 0.7), Vector3.ONE * w * 0.55, 0.0]], 60.0, 0.0, ink)
 	TrackFx.shot(node, 1.1, func(root: Node3D, way: Vector3, _n: int) -> void:
 		StrandFx.up(root, _square(), FAINT, [[Transform3D(Basis.looking_at(-way, Vector3.UP) * Basis.from_scale(Vector3.ONE * w * 1.2), Vector3(0, 1.0, 0)), 0.0, 0.08]], 0.4, {"swell": Vector2(1.0, 0.5), "taper": 0.0}), 0.5)
 
@@ -317,14 +320,14 @@ func _wall(node: Node3D, w: float) -> void:
 		all.append([Vector3(x, -0.55, 0.05 * (i % 2)), Vector3(cell * 0.86, 1.0 + 1.0 * RiseFx.odd(i * 5 + 2), 0.36), 0.0])
 		if i % 2 == 0:
 			all.append([Vector3(x, -0.75, -0.5), Vector3(cell * 0.86, 0.5 + 0.8 * RiseFx.odd(i * 7 + 1), 0.3), 0.0])
-	blocks(node, all, 60.0)
+	blocks(node, all, 60.0, 0.0, ink)
 	StrandFx.up(node, _pulse(), LINE, [[Transform3D(Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(Vector3(0.7, w, 1)), Vector3(w * 0.5, 0.2, 0.35)), 0.0, 0.16]], 60.0, {"taper": 0.0, "strength": 1.4})
 	TrackFx.shot(node, 0.9, func(root: Node3D, way: Vector3, k: int) -> void:
 		var side := way.cross(Vector3.UP)
 		var left := []
 		for i in 3:
 			left.append([side * (RiseFx.odd(k * 3 + i) - 0.5) * w * 0.9, Vector3(0.34, 0.35 + 0.5 * RiseFx.odd(k + i * 5), 0.34), 0.04 * i])
-		blocks(root, left, 0.42), 0.6)
+		blocks(root, left, 0.42, 0.0, ink), 0.6)
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
@@ -339,7 +342,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	for i in 6 if rec.key != "wiretap:R" else 11:
 		var a := TAU * RiseFx.odd(i * 7)
 		bits.append([Vector3(cos(a), 0.7 * sin(a), 0.4 * sin(a * 3.0)) * sc * (0.4 + 0.5 * RiseFx.odd(i)), Vector3.ONE * (0.14 + 0.14 * RiseFx.odd(i * 3)) * sc, 0.02 * i])
-	blocks(root, bits, 0.4, 2.0)
+	blocks(root, bits, 0.4, 2.0, ink)
 
 
 # ---------------------------------------------------------------- basic attack
@@ -347,7 +350,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
 	StrandFx.up(node, _pulse(), LINE, [[Transform3D(HandShots.BACK * Basis.from_scale(Vector3(0.26, 0.95, 1)), Vector3(0, 0, 0.15)), 0.0, 0.11],
 		[Transform3D(Basis(Vector3.BACK, PI / 2.0) * HandShots.BACK * Basis.from_scale(Vector3(0.18, 0.7, 1)), Vector3(0, 0, 0.15)), 0.0, 0.08]], HandShots.FLIGHT, {"taper": 0.0, "strength": 1.3})
-	blocks(node, [[Vector3(0, 0, 0.14), Vector3.ONE * 0.17, 0.0]], HandShots.FLIGHT)
+	blocks(node, [[Vector3(0, 0, 0.14), Vector3.ONE * 0.17, 0.0]], HandShots.FLIGHT, 0.0, ink)
 
 
 func loose(f: Node3D, _rec: Dictionary, _u) -> void:
@@ -360,7 +363,7 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 	for i in 4:
 		var a := TAU * i / 4.0 + 0.6
 		bits.append([Vector3(cos(a), sin(a), -0.2) * 0.36, Vector3.ONE * 0.13, 0.02 * i])
-	blocks(root, bits, 0.3)
+	blocks(root, bits, 0.3, 0.0, ink)
 
 
 # ------------------------------------------------------------------- the tapes
@@ -416,7 +419,7 @@ func bite_light(c, on: bool) -> void:
 		lamp.position = Vector3(0.2, 0.25, 0.06)
 		m._dial.add_child(lamp)
 		StrandFx.up(lamp, _square(), LINE, [[StrandFx.facing(Vector3.ZERO, 0.27), 0.0, 0.12]], 600000.0, {"taper": 0.0, "strength": 1.5})
-		blocks(lamp, [[Vector3(0, -0.07, 0), Vector3.ONE * 0.15, 0.0]], 600000.0)
+		blocks(lamp, [[Vector3(0, -0.07, 0), Vector3.ONE * 0.15, 0.0]], 600000.0, 0.0, ink)
 	lamp.visible = on and c.alive
 
 
@@ -469,7 +472,7 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, _rec: Diction
 			for i in 7:
 				var a := TAU * i / 7.0 + 0.4
 				bits.append([Vector3(cos(a) * 0.7, 0.9 + 0.5 * RiseFx.odd(i * 5), sin(a) * 0.7), Vector3.ONE * (0.14 + 0.12 * RiseFx.odd(i * 3)), 0.02 * i])
-			blocks(root, bits, 0.36, 2.0)
+			blocks(root, bits, 0.36, 2.0, ink)
 		"blocked":
 			if target != null:
 				var own := FxCatalog.champion_id(target)
