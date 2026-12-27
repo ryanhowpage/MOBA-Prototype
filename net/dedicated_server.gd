@@ -3508,7 +3508,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "marks": _mark_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "marks": _mark_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recap": c.last_recap if not c.alive else {},
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
@@ -3554,6 +3554,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		"sweep_until": Game.vision.reveal_all_until[c.team] if Game.vision is Vision else 0.0,
 		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
+	state.merge(_status_buff_state(c.team))
 
 	# Mutable dictionaries must not change the previous private delta baseline.
 	state["timed_stats"] = c.timed_stats.duplicate(true)
@@ -3739,11 +3740,12 @@ func _brood_state(team: int) -> Dictionary:
 
 ## Lasting buffs that have no snapshot flag, per visible Voyager: net id ->
 ## StatusFx.SX_* bits ("status_buffs": damage cut, bonus resists, lifesteal surge), for their
-## status looks. Additive: an older client ignores it.
+## status looks. Only active rings on visible units share their reach, never talent picks.
 func _status_buff_state(team: int) -> Dictionary:
 	if _buffs_by_team.has(team):
 		return _buffs_by_team[team]
 	var rows := {}
+	var reaches := {}
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive or not u.is_champion or (team >= 0 and not Game.can_see(team, u)):
 			continue
@@ -3756,8 +3758,13 @@ func _status_buff_state(team: int) -> Dictionary:
 			bits |= StatusFx.SX_SURGING
 		if bits != 0:
 			rows[_id_of(u)] = bits
-	_buffs_by_team[team] = rows
-	return rows
+		if u is Champion:
+			if u.flare_time > 0.0 and u.flare_ability != null:
+				reaches[_id_of(u)] = u.flare_ability.radius
+			elif u.broadcast_time > 0.0 and u.has_meta("broadcast_radius"):
+				reaches[_id_of(u)] = u.get_meta("broadcast_radius")
+	_buffs_by_team[team] = {"status_buffs": rows, "status_reach": reaches}
+	return _buffs_by_team[team]
 
 
 ## Stacking marks on every unit `team` can see (visuals/mark_fx.gd): unit ->
@@ -5248,10 +5255,11 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "status_buffs": _status_buff_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
+	out.merge(_status_buff_state(-1))
 	if _tick % WatchFeed.EVERY == 0:
 		out["cooldowns"] = WatchFeed.cooldowns(voyagers)
 		out["objectives"] = WatchFeed.objectives()

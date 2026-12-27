@@ -253,6 +253,15 @@ func _process(delta: float) -> void:
 			return
 		_until_scan = _interval - fposmod(-_until_scan, _interval)
 	StatusFx.active(unit, _sample)
+	# A talent or a late snapshot can resize a cached or already active ring.
+	if _sample.has("flaring") or _sample.has("broadcasting"):
+		var id := "flaring" if _sample.has("flaring") else "broadcasting"
+		if _fx.has(id) and not is_equal_approx(_fx[id].get_meta("reach"), _reach(id)):
+			_fx[id].queue_free()
+			_fx.erase(id)
+			if _on.has(id):
+				_fx[id] = _build(id)
+				_show(_fx[id], true)
 	# Counts change with hits, not frames: twenty looks a second are plenty.
 	_until_marks -= maxf(delta, _interval)
 	if _until_marks <= 0.0 or _sample != _on:
@@ -615,6 +624,21 @@ func _show(n: Node3D, on: bool) -> void:
 			c.emitting = on
 		elif c is Node3D:
 			c.visible = on
+
+
+func _reach(id: String) -> float:
+	if unit.has_meta("status_reach"):
+		return unit.get_meta("status_reach")
+	if id == "broadcasting":
+		return unit.get_meta("broadcast_radius", 10.0)
+	var fa = unit.get("flare_ability")
+	if fa != null:
+		return fa.radius
+	if unit.get("data") != null:
+		for ab in unit.data.abilities:
+			if ab != null and ab.kind == "flare_aura":
+				return ab.radius
+	return 2.5
 
 
 ## Builds the look of status `id` under a new child node.
@@ -1026,9 +1050,8 @@ func _build(id: String) -> Node3D:
 		"broadcasting":
 			# Cadence's Broadcast: wide signal rings roll out to her reach and an
 			# antenna glint pulses over her head.
-			var reach := 10.0
-			if unit.has_meta("broadcast_radius"):
-				reach = float(unit.get_meta("broadcast_radius"))
+			var reach := _reach(id)
+			n.set_meta("reach", reach)
 			n.add_child(ReachRing.make(c, reach, 1.0))
 			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
 			n.add_child(Pulse.new())
@@ -1181,14 +1204,8 @@ func _build(id: String) -> Node3D:
 		"flaring":
 			# Perihelion's Heat Flare: a ring of fire as wide as the burn,
 			# with embers boiling off her.
-			var reach := 2.5
-			var fa = unit.get("flare_ability")
-			if fa != null:
-				reach = fa.radius
-			elif unit.get("data") != null and unit.data.abilities.size() > 1:
-				for ab in unit.data.abilities:
-					if ab != null and ab.kind == "flare_aura":
-						reach = ab.radius
+			var reach := _reach(id)
+			n.set_meta("reach", reach)
 			n.add_child(ReachRing.make(c, reach))
 			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
 				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})

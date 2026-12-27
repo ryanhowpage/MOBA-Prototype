@@ -812,7 +812,7 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
-	_apply_buffs(state.get("status_buffs", {}))
+	_apply_buffs(state.get("status_buffs", {}), state.get("status_reach", {}))
 	_apply_marks(state.get("marks", {}))
 	if state.has("sharkbite"):
 		_apply_sharkbite(state.sharkbite)
@@ -1263,7 +1263,7 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
-	_apply_buffs(me.get("status_buffs", {}))
+	_apply_buffs(me.get("status_buffs", {}), me.get("status_reach", {}))
 	_apply_marks(me.get("marks", {}))
 	if me.has("sharkbite"):
 		_apply_sharkbite(me.sharkbite)
@@ -2021,10 +2021,18 @@ func _on_ping_received(type: int, pos: Vector3, sender: String, label: String, t
 
 
 var _buffed := {}
+var _ring_units := {}
 
 ## Lasting buff bits per Voyager (DedicatedServer._status_buff_state), kept on each
 ## puppet as meta "sx" for its status looks (StatusFx).
-func _apply_buffs(rows: Dictionary) -> void:
+func _apply_buffs(rows: Dictionary, reaches := {}) -> void:
+	for id in _ring_units:
+		if not reaches.has(id) and is_instance_valid(_units.get(id)):
+			_units[id].remove_meta("status_reach")
+	_ring_units = reaches
+	for id in reaches:
+		if is_instance_valid(_units.get(id)):
+			_units[id].set_meta("status_reach", reaches[id])
 	for id in _buffed:
 		if not rows.has(id) and is_instance_valid(_units.get(id)):
 			_units[id].set_meta("sx", 0)

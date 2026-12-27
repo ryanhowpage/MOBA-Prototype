@@ -37,6 +37,7 @@ func run() -> void:
 	designator()
 	halo()
 	fall()
+	reach_rings()
 	palettes()
 	recipes(u)
 	Game.world = null
@@ -239,6 +240,51 @@ func fall() -> void:
 				low = minf(low, (knee.global_transform * Vector3(0, model.THIGH - model.LEG, 0)).y)
 		check(low >= -0.01, "E37 ankle minimum " + str(low))
 		model.free()
+
+
+func reach_rings() -> void:
+	for flare in [true, false]:
+		var u := Champion.new()
+		u.is_champion = true
+		u.data = load("res://data/perihelion.tres" if flare else "res://data/cadence.tres")
+		u.set_meta("net_id", 42)
+		add_child(u)
+		var look := StatusFx.for_unit(u)
+		u.add_child(look)
+		var id := "flaring" if flare else "broadcasting"
+		var timer := "flare_time" if flare else "broadcast_time"
+		for wide in [false, true]:
+			var reach := (3.0 if wide else 2.5) if flare else (14.0 if wide else 10.0)
+			if flare:
+				u.flare_ability = AbilityData.new()
+				u.flare_ability.radius = reach
+			else:
+				u.set_meta("broadcast_radius", reach)
+			u.set(timer, 1.0)
+			look._process(0.1)
+			check(absf(look._fx[id].get_node("ReachRing").get_child(0).mesh.get_aabb().size.x * 0.5 - 0.13 - reach) < 0.01, "E38 offline " + id + str(reach))
+			u.set(timer, 0.0)
+			look._process(0.1)
+		u.set(timer, 1.0)
+		var server := DedicatedServer.new()
+		var client := ClientWorld.new()
+		client._units[42] = u
+		var rows := server._status_buff_state(-1)
+		u.puppet = true
+		u.flare_ability = null
+		u.remove_meta("broadcast_radius")
+		client._apply_buffs(rows.status_buffs, rows.status_reach)
+		look.free()
+		look = StatusFx.for_unit(u)
+		u.add_child(look)
+		look._process(0.1)
+		var radius: float = look._fx[id].get_node("ReachRing").get_child(0).mesh.get_aabb().size.x * 0.5 - 0.13
+		check(absf(radius - (3.0 if flare else 14.0)) < 0.01, "E38 puppet " + id)
+		client._apply_buffs({})
+		check(not u.has_meta("status_reach"), "E38 reach clears when the ring leaves sight")
+		client.free()
+		server.free()
+		u.free()
 
 
 func palettes() -> void:
