@@ -44,6 +44,26 @@ def wilson(wins, games, z=1.96):
     return max(0.0, c - h), min(1.0, c + h)
 
 
+def read_log(path):
+    """Rows of a one-game-per-line log. Cuts off a last line that was never finished."""
+    rows = []
+    if path.exists():
+        with path.open("rb+") as f:
+            while line := f.readline():
+                if not line.endswith(b"\n"):
+                    f.truncate(f.tell() - len(line))
+                    break
+                rows.append(json.loads(line))
+    return rows
+
+
+def write(path, text):
+    """Replace a file in one step, so a crash never leaves half of it."""
+    temp = path.with_suffix(path.suffix + ".tmp")
+    temp.write_text(text, encoding="utf8")
+    temp.replace(path)
+
+
 def run_one(args, seed, swap, extra_flags=()):
     cmd = [args.godot, "--headless", "--path", ".", "--fixed-fps", "30",
            "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes,

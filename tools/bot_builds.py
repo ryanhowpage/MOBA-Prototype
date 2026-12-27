@@ -17,19 +17,11 @@ from pathlib import Path
 import re
 import time
 
-from bot_sim_batch import run_one, wilson
+from bot_sim_batch import read_log, run_one, wilson, write
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 CATALOG = "bot_build_candidates.json"
 WEIGHTS = "bot_build_weights.json"
-
-
-def write(path, text):
-    if path.resolve().is_relative_to(DATA):
-        raise ValueError("Choose an output directory outside data/")
-    temp = path.with_suffix(path.suffix + ".tmp")
-    temp.write_text(text, encoding="utf8")
-    temp.replace(path)
 
 
 def fields(path):
@@ -175,19 +167,6 @@ def report(catalog, weights, stats):
     return "\n".join(lines) + "\n"
 
 
-def read_log(path):
-    cache = {}
-    if path.exists():
-        with path.open("rb+") as f:
-            while line := f.readline():
-                if not line.endswith(b"\n"):
-                    f.truncate(f.tell() - len(line))
-                    break
-                row = json.loads(line)
-                cache[row["seed"], row["side"]] = row
-    return cache
-
-
 def learn(args, catalog):
     deadline = time.monotonic() + args.hours * 3600
     log = args.out / "games.jsonl"
@@ -199,7 +178,7 @@ def learn(args, catalog):
             raise ValueError("Candidate set or experiment settings changed")
     elif checkpoint.exists() or log.exists() or (args.out / WEIGHTS).exists():
         raise ValueError("Use --resume or a new directory")
-    cache = read_log(log)
+    cache = {(row["seed"], row["side"]): row for row in read_log(log)}
     completed = []
     batch = 0
     weights_path = args.out / WEIGHTS
