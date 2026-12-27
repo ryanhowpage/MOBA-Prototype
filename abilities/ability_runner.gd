@@ -350,15 +350,13 @@ static func ally_amount(caster, t, amount: float) -> float:
 	return amount
 
 
-## Kinds whose hits land on an area or over time: spell drain heals a third
-## from them (Champion.SPELL_DRAIN_AREA_SHARE).
-const AREA_KINDS := ["area", "field", "cone", "wave", "storm", "flashover", "burnout", "beam",
-		"channel_beam", "trail_charge", "repulse", "dome", "corridor", "laser", "lens", "anchor",
-		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock", "arc_turret", "blast_wall", "tripwire", "keystone"]
+## Spell drain also counts persistent zones and these area effects that
+## Singularity Lens does not always treat as area hits.
+const DRAIN_AREA_KINDS := ["dome", "corridor", "lens", "anchor", "fortify", "dock_ring", "grand_orrery", "orbit_lock"]
 
 
 static func is_area_hit(a: AbilityData) -> bool:
-	return a.kind in AREA_KINDS or a.zone_radius > 0.0
+	return a.is_area_hit() or a.zone_radius > 0.0 or a.kind in DRAIN_AREA_KINDS
 
 
 ## Why `a` would do nothing for `caster` aimed at `point`, or "" if it can go.
