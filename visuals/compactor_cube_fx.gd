@@ -13,7 +13,9 @@ const IRON := Color("2F322C")
 
 static var _mesh: ArrayMesh
 static var _mat: StandardMaterial3D
-var _cube: MeshInstance3D
+## The Compactor it belongs to, for the skin it is drawn in.
+var by
+var _cube: Node3D
 var _ring: MeshInstance3D
 var _ring_mat: ShaderMaterial
 
@@ -80,9 +82,9 @@ static func piece() -> MeshInstance3D:
 
 
 func _ready() -> void:
-	_cube = piece()
+	var rec := FxCatalog.recipe("compactor:Q", "", by)
+	_cube = FxKit.for_rec(rec).model("cube", Color.WHITE, rec)
 	add_child(_cube)
-	var rec := FxCatalog.recipe("compactor:Q")
 	_ring = MeshInstance3D.new()
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(2, 2)

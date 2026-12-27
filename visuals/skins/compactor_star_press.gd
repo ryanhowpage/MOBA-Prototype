@@ -5,6 +5,15 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FFF0C8"
+	colors = {
+		"Q": ["FFCF6A", "FFF8E0"],
+		"W": ["9A74F0", "EADFFF"],
+		"E": ["C9A6FF", "FFE6B0"],
+		"R": ["FFCB5A", "D9C6FF"],
+		"passive": ["F4C860", "E2D4FF"],
+	}
+	moments = ["halo", "implode", "beacon"]
+	stuff = ["light", "star"]
 	forms = 3
 	body_fx_forms = [
 		# Form 1 still smokes a little, with a spark of starlight in it.

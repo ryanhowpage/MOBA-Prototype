@@ -20,6 +20,17 @@ func _init() -> void:
 	shapes = ["scrap_cube"]
 
 
+## A skin's own "cube": what Scrap Cube shoots, the hopper is fed with and lies
+## on the ground to be eaten, about CompactorCubeFx.WIDE across and centered.
+func model(thing: String, _team_col: Color, _rec: Dictionary) -> Node3D:
+	return CompactorCubeFx.piece() if thing == "cube" else null
+
+
+## The small stuff that flies into the hopper when somebody falls.
+func _bit(_i: int, rec: Dictionary) -> Node3D:
+	return model("cube", Color.WHITE, rec)
+
+
 func _steam(root: Node3D, puffs: Array, life := 0.7, thick := 0.4) -> void:
 	PuffFx.burst(root, STEAM[0], STEAM[1], puffs, life, thick, {"dense": 0.1, "rise": 0.7})
 
@@ -77,11 +88,11 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 
 ## The cube, end over end, shedding sparks.
-func head(node: Node3D, _rec: Dictionary, w: float) -> void:
+func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	var roll := Tumble.new()
 	roll.scale = Vector3.ONE * w / CompactorCubeFx.WIDE * 0.95
 	node.add_child(roll)
-	roll.add_child(CompactorCubeFx.piece())
+	roll.add_child(model("cube", Color.WHITE, rec))
 	AbilityFx.particles(node, {"tex": "spark", "col": Color(SPARK, 1.0), "size": 0.1, "amount": 14, "life": 0.35, "ring": [0.1, 0.4],
 		"dir": Vector3(0, 0.4, -1), "spread": 40.0, "speed": 2.5, "gravity": Vector3(0, -8, 0)})
 
@@ -167,23 +178,23 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	BeltFx.ring(root, RiseFx.slab(), IRON, LIFE, 7, 0.95 * sc, life, {"size": 0.3 * sc, "high_at": 0.95 * sc, "rough_y": 0.35 * sc, "speed": 1.6, "metal": 0.5})
 
 
-func moment(what: String, ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> void:
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
 	var sc: float = AbilityFx._scale(u) if AbilityFx._ok(u) else 1.0
-	var model = u.model if AbilityFx._ok(u) and "model" in u else null
+	var body = u.model if AbilityFx._ok(u) and "model" in u else null
 	match what:
 		"passive", "q_eat":
-			if model != null and model.has_method("chew"):
-				model.chew()
+			if body != null and body.has_method("chew"):
+				body.chew()
 			var from := Vector3(float(ev.get("px", root.global_position.x)), 0.5, float(ev.get("pz", root.global_position.z)))
-			_feed(u, from, what == "q_eat", int(ev.get("n", 1)))
+			_feed(u, from, what == "q_eat", int(ev.get("n", 1)), rec)
 			_steam(root, PuffFx.ring(4, 0.35 * sc, 0.6 * sc, 0.6, 1.6, 0.28), 0.7, 0.3)
 			if what == "passive":
 				_ticks(u, 3 + 3 * int(ev.get("n", 1)))
 		"r_mark":
 			_closing(target, float(ev.get("dur", 0.5)))
 		"r_press":
-			if model != null and model.has_method("press"):
-				model.press()
+			if body != null and body.has_method("press"):
+				body.press()
 			_scrap(root, Vector3(0, 1.1 * sc, 0), 10, 3.4, 3.0)
 			_steam(root, PuffFx.ring(9, 0.7 * sc, 0.85 * sc, 2.6, 0.4), 0.55)
 			StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(WARN), [[Transform3D(Basis.from_scale(Vector3(1.9, 1, 1.9) * sc), Vector3(0, 0.9 * sc, 0)), 0.0, 0.42]], 0.3, {"swell": Vector2(1.0, 0.3)})
@@ -203,7 +214,7 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, _rec: Diction
 
 
 ## Scraps (or a whole cube) fly from `from` up into the hopper of `u`.
-func _feed(u, from: Vector3, whole: bool, many: int) -> void:
+func _feed(u, from: Vector3, whole: bool, many: int, rec: Dictionary) -> void:
 	if not AbilityFx._ok(u):
 		return
 	for i in 1 if whole else 3 + 3 * many:
@@ -211,7 +222,7 @@ func _feed(u, from: Vector3, whole: bool, many: int) -> void:
 		bit.into = u
 		bit.wait = 0.0 if whole else 0.03 * i
 		if AbilityFx.spawn_into_world(bit, from + Vector3(RiseFx.odd(i * 3) - 0.5, 0.0, RiseFx.odd(i * 5) - 0.5) * (0.0 if whole else 0.9)):
-			var mi := CompactorCubeFx.piece()
+			var mi := model("cube", Color.WHITE, rec) if whole else _bit(i, rec)
 			mi.scale = Vector3.ONE * (1.0 if whole else 0.2 + 0.2 * RiseFx.odd(i * 7))
 			bit.add_child(mi)
 

@@ -4,6 +4,15 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FFC24A"
+	colors = {
+		"Q": ["FFC93C", "FFF0B8"],
+		"W": ["E8AE34", "FFE8A0"],
+		"E": ["A04FD0", "EBC4FF"],
+		"R": ["FFC040", "CE96F4"],
+		"passive": ["F0BC44", "FFE9A8"],
+	}
+	moments = ["fountain", "sink", "scatter"]
+	stuff = ["metal", "tile"]
 	body_fx = {
 		"fx": [
 			# Its hoard glitters out from under the lid.

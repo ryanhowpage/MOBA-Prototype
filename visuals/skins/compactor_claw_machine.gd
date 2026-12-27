@@ -4,6 +4,16 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FFE27A"
+	tones = ["F067B0", "FFD65A"]
+	colors = {
+		"Q": ["F584BC", "FFE27A"],
+		"W": ["E85CA6", "FFD65A"],
+		"E": ["F06AB0", "FFF2C4"],
+		"R": ["FFD23F", "FFB8DC"],
+		"passive": ["E968AC", "FFE27A"],
+	}
+	moments = ["rain", "launch", "scatter"]
+	stuff = ["light", "crate"]
 	body_fx = {
 		"fx": [
 			# Glints off the prize ball.
