@@ -29,6 +29,29 @@ class ScriptTests(unittest.TestCase):
                                 input="\n".join(rows) + "\n", text=True, capture_output=True, check=True)
         self.assertEqual(result.stdout.split(), ["10000000", "18000000"])
 
+    def test_lobby_permissions(self):
+        script = (ROOT / "deploy/events/install-bracket.sh").read_text()
+        code = script.split("<<'PY'\n", 1)[1].split("\nbracket = Path(", 1)[0]
+        lobby_call = next(line.strip() for line in script.splitlines() if line.strip().startswith("write(lobby,"))
+        namespace = {}
+        exec(code.replace("os, pwd,", "os,"), namespace)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "lobby.env"
+            path.write_text("INST=event\n")
+            path.chmod(0o640)
+            old = path.stat()
+            with patch.object(os, "fchown", create=True) as owner, patch.object(
+                    os, "fchmod", create=True) as mode:
+                exec(lobby_call, namespace, dict(lobby=path, lt=path.read_text(), shared="value"))
+                owner.assert_called_once()
+                self.assertEqual(owner.call_args.args[1:], (old.st_uid, old.st_gid))
+                mode.assert_called_once_with(owner.call_args.args[0], old.st_mode & 0o777)
+            self.assertEqual(path.read_text(), "INST=event\nLOBBY_EVENT_KEY=value\n")
+            if os.name == "posix":
+                path.chmod(0o640)
+                namespace["write"](path, path.read_text(), {"NEW": "updated"}, preserve=True)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+
 
 if __name__ == "__main__":
     unittest.main()
