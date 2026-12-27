@@ -514,9 +514,15 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult, rew
 		for _, other := range t.Players {
 			// A server from before accounts had levels doesn't say who was a
 			// bot, so its matches pay in full.
-			if t.Team != team && (other.Human == nil || *other.Human) {
+			if t.Team != team && (other.Human == nil || *other.Human || other.Left) {
 				botsOnly = false
 			}
+		}
+	}
+	for _, departed := range m.Replaced {
+		if departed.Team != team {
+			botsOnly = false
+			break
 		}
 	}
 	if botsOnly {
