@@ -69,6 +69,7 @@ func _run() -> void:
 	_hud_key()
 	_draft_focus()
 	_queue_seats()
+	_lesson_cover()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -313,6 +314,21 @@ func _queue_seats() -> void:
 	_check(not labels.any(func(l): return l.text == "Click to take this seat" and l.is_visible_in_tree()), "Queue seats do not invite clicks")
 	lobby.free()
 	net.free()
+
+
+class OfflineMenu extends MainMenu:
+	func _ready() -> void:
+		_build()
+
+
+func _lesson_cover() -> void:
+	var menu := OfflineMenu.new()
+	add_child(menu)
+	menu.open_tutorial()
+	var lesson := menu.get_node("LessonPicker")
+	menu._close_covering_screens()
+	_check(lesson.is_queued_for_deletion(), "Draft invitations dismiss the lesson picker")
+	menu.queue_free()
 
 
 func _loading() -> void:

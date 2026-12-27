@@ -1090,7 +1090,7 @@ func _on_shop_closed() -> void:
 
 func _close_covering_screens() -> void:
 	for c in get_children():
-		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
+		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen or c is LessonPicker:
 			c.queue_free()
 
 
