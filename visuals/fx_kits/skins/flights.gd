@@ -118,7 +118,8 @@ func _burns(u, secs: float) -> void:
 		if i == 0:
 			go.call()
 		else:
-			on.get_tree().create_timer(wait, false).timeout.connect(go)
+			# The tween belongs to `on`, so it ends with it.
+			on.create_tween().tween_callback(go).set_delay(wait)
 
 
 func _event(ev: Dictionary, u) -> bool:
