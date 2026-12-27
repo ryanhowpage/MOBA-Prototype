@@ -209,6 +209,8 @@ class DoorWall:
 	var _t := 0.0
 	var _opening := -1.0
 	var _warned := false
+	## The alarm's sound, his skin's own if it has one.
+	var _alarm := "champions/airlock_r_alarm"
 	var _mat: ShaderMaterial
 	var _track: ShaderMaterial
 	var _digits: Label3D
@@ -239,6 +241,7 @@ class DoorWall:
 		wall.material_override = _mat
 		add_child(wall)
 		var rec := FxCatalog.recipe("airlock:R", "", by)
+		_alarm = Audio._ability_part("airlock:R", "alarm", by)
 		by = null
 		# A skin's own wall (FxKit.dress with this node) stands in the same
 		# place, with the team's stripe in a material it adds to `stripes`. It
@@ -308,7 +311,7 @@ class DoorWall:
 		if last and not _warned and _opening < 0.0:
 			_warned = true
 			# Four beeps, one to a flash.
-			Audio.play_at("champions/airlock_r_alarm", global_position, -4.0)
+			Audio.play_at(_alarm, global_position, -4.0)
 		if last or _opening >= 0.0:
 			# Four flashes, the last of them as it opens.
 			warn = 0.15 + 0.85 * smoothstep(0.35, 0.75, 0.5 + 0.5 * cos(TAU * 4.0 * secs))
