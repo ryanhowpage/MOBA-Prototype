@@ -546,6 +546,7 @@ var _report_accounts := {}
 ## What players typed this match, for the account service only: a person who
 ## reads a report sees what was really said (tools/accounts/reports.go).
 var _match_chat: Array = []
+var _sending_results_chat := false
 const MATCH_CHAT_MAX := 600
 ## This match's id at the account service, and every signed-in player who had a
 ## seat in it: {id (the Voyager's net id), account, name, team, voyager, gone}.
@@ -1262,6 +1263,8 @@ func _process(delta: float) -> void:
 			return
 	elif ranked != null:
 		pass  # it ends by itself (_ranked_process)
+	elif _sending_results_chat:
+		pass # Let the last results request finish before idle shutdown.
 	elif _is_draining():
 		# Empty for a second first, so refusals already sent (and pending
 		# handshakes) reach their clients before the socket closes.
@@ -2354,7 +2357,7 @@ func _end_ranked(message: String) -> void:
 	print("DedicatedServer: %s match over, exiting" % ranked.mode)
 	await get_tree().create_timer(3.0, true, false, true).timeout
 	var waited := 0.0
-	while (accounts.is_sending() or ranked.is_calling_off()) and waited < 50.0:
+	while (_sending_results_chat or accounts.is_sending() or ranked.is_calling_off()) and waited < 50.0:
 		await get_tree().create_timer(1.0, true, false, true).timeout
 		waited += 1.0
 	_quit_clean()
@@ -4521,6 +4524,7 @@ func _on_match_ended(team: int) -> void:
 		if _rec != null:
 			report["replay"] = _rec.path.get_file()
 		accounts.submit(report)
+		_match_chat.clear() # The results screen gets its own bounded batch.
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
 	_restart_left = wait
@@ -4627,9 +4631,23 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 	return result
 
 
+## The match may still be in flight when the last players leave together.
+## Older services reject this optional call. Never retry the match as a result.
+func _send_results_chat(id: String, lines: Array) -> void:
+	_sending_results_chat = true
+	var pending := accounts.pending_dir.path_join(id + ".json")
+	while accounts.is_sending() and FileAccess.file_exists(pending):
+		await get_tree().create_timer(0.25, true, false, true).timeout
+	await accounts.fetch("/v1/matches/chat", JSON.stringify({"match_id": id, "instance": accounts.instance_name, "chat": lines}))
+	_sending_results_chat = false
+
+
 ## Ends the results screen: everyone keeps their seat, ready flags clear, and
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
+	if phase == PHASE_RESULTS and not _match_chat.is_empty() and accounts != null and accounts.mode != "off":
+		_send_results_chat(_match_id, _match_chat.duplicate())
+		_match_chat.clear()
 	if ranked != null:
 		_end_ranked("")
 		return
@@ -6579,7 +6597,7 @@ func _top_play(index: int, count: int, part: int, parts: int, bytes: PackedByteA
 ## while dead and after the match ends (results too).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_chat(scope: int, text: String, quick: int) -> void:
-	if not is_server or (phase != PHASE_MATCH and phase != PHASE_RESULTS) or not Chat.valid_scope(scope):
+	if _closing or not is_server or (phase != PHASE_MATCH and phase != PHASE_RESULTS) or not Chat.valid_scope(scope):
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peers.has(peer_id):

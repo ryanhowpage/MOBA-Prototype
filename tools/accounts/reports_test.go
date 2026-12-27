@@ -250,3 +250,26 @@ func TestReportLimitsAndChatExpiry(t *testing.T) {
 	}
 	f.report(a, fields{"id": c.Account.ID, "reason": "name"}, 429)
 }
+
+func TestResultsChat(t *testing.T) {
+	f := setup(t, true)
+	a, b := f.as("1", "Ada"), f.as("2", "Bix")
+	first := chatLine{Account: a.Account.ID, Text: "before"}
+	last := chatLine{Account: b.Account.ID, Text: "after"}
+	for _, before := range [][]any{nil, {first}} {
+		id := f.playChat(a, b, before)
+		post := func(instance string, lines []chatLine, code int) {
+			t.Helper()
+			clear(f.s.limits)
+			expect(t, f.request("POST", "/v1/matches/chat", "", map[string]any{"match_id": id, "instance": instance, "chat": lines}), code)
+		}
+		post("other", []chatLine{last}, 404)
+		post("beta", make([]chatLine, 601), 400)
+		post("beta", []chatLine{last}, 200)
+		var raw string
+		var lines []chatLine
+		if err := f.s.db.QueryRow("SELECT lines FROM match_chat WHERE match_id=?", id).Scan(&raw); err != nil || json.Unmarshal([]byte(raw), &lines) != nil || len(lines) != len(before)+1 || lines[len(before)] != last || len(before) > 0 && lines[0] != first {
+			t.Fatal("wrong results transcript", raw, err)
+		}
+	}
+}
