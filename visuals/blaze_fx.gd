@@ -53,7 +53,7 @@ class Comet extends Node3D:
 static func comet(u, colors: Array, tail: float, wide := 0.8) -> Comet:
 	var c := Comet.new()
 	c.u = u
-	c.colors = colors
+	c.colors = SkinKit.toned_all(colors)
 	if not AbilityFx.spawn_into_world(c, u.global_position + Vector3(0, Comet.CHEST, 0)):
 		return null
 	# Before the first step it faces the way the body does.

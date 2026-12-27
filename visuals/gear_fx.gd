@@ -155,10 +155,10 @@ static func spanner() -> ArrayMesh:
 
 ## Puts `mesh` under `root` at once, lit like a model.
 static func prop(root: Node3D, mesh: Mesh, color: Color, at: Transform3D, glow := 0.0, heat := Color.WHITE) -> MeshInstance3D:
-	var mat := DarkRelay.hull_mat(color)
+	var mat := DarkRelay.hull_mat(SkinKit.toned(color))
 	if glow > 0.0:
 		mat.emission_enabled = true
-		mat.emission = heat
+		mat.emission = SkinKit.toned(heat)
 		mat.emission_energy_multiplier = glow
 	var mi := AbilityFx._mesh(root, mesh, mat, Vector3.ZERO, Vector3.ZERO)
 	mi.transform = at

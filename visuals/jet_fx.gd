@@ -28,6 +28,7 @@ class Jets extends MultiMeshInstance3D:
 ## Sends up `jets` under `root`, each for about `life` seconds, in `colors`:
 ## the ragged edge, the body, the heart.
 static func burst(root: Node3D, colors: Array, jets: Array, life: float) -> Jets:
+	colors = SkinKit.toned_all(colors)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
 	quad.center_offset = Vector3(0, 0.5, 0)

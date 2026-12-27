@@ -44,8 +44,8 @@ static func hang(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Arra
 	out.tall = tall
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = SHADER
-	out.mat.set_shader_parameter("low", low)
-	out.mat.set_shader_parameter("high", high)
+	out.mat.set_shader_parameter("low", SkinKit.toned(low))
+	out.mat.set_shader_parameter("high", SkinKit.toned(high))
 	for k: String in look:
 		out.mat.set_shader_parameter(k, look[k])
 	out.material_override = out.mat
