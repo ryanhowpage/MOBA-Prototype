@@ -3,13 +3,17 @@ package stream
 import (
 	"bytes"
 	"encoding/json"
+	"image/jpeg"
 	"io"
 	"mime"
 	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -94,5 +98,51 @@ func TestFilm(t *testing.T) {
 	}
 	if r, _ := http.Get(page.URL + "/api/film?of=2"); r.StatusCode != 404 {
 		t.Error("a film of nothing")
+	}
+}
+
+// TestRealFilm counts the pictures of a running Relay engine (RELAY_OBS_PORT
+// and RELAY_OBS_PASSWORD, as for the other TestReal tests).
+func TestRealFilm(t *testing.T) {
+	port, _ := strconv.Atoi(os.Getenv("RELAY_OBS_PORT"))
+	if port == 0 {
+		t.Skip("needs a running engine")
+	}
+	at := remote{true, port, os.Getenv("RELAY_OBS_PASSWORD")}
+	c, err := dialOBS(at.port, at.password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.close()
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
+	e.obs = c
+	v, _ := c.call("GetVersion", nil)
+	if requests, _ := v["availableRequests"].([]any); !slices.Contains(requests, any("StartPreview")) {
+		t.Skip("this one sends no films")
+	}
+	page := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		e.showFilm(rw, r, func() remote { return at })
+	}))
+	defer page.Close()
+	got, err := http.Get(page.URL + "/api/film?of=air")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer got.Body.Close()
+	_, with, _ := mime.ParseMediaType(got.Header.Get("Content-Type"))
+	parts := multipart.NewReader(got.Body, with["boundary"])
+	n := 0
+	for began := time.Now(); time.Since(began) < 4*time.Second; n++ {
+		p, err := parts.NextPart()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if img, err := jpeg.Decode(p); err != nil || img.Bounds().Dx() != 960 {
+			t.Fatal("not a picture 960 wide:", err)
+		}
+	}
+	t.Logf("%.1f pictures a second", float64(n)/4)
+	if n < 80 {
+		t.Error("too few pictures")
 	}
 }
