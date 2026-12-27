@@ -3568,6 +3568,99 @@
       "recommended": false
     }
   ],
+  "hoo_ahn": [
+    {
+      "id": "0d17e1079c69c63f",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "colossus_frame",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "frostbound_hull",
+        "recovery_matrix"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "0be26088ee552f42",
+      "items": [
+        "recon_sidearm",
+        "fleet_greaves",
+        "storm_bow",
+        "armor_breaker",
+        "rending_edge",
+        "quantum_shiv",
+        "crimson_reaver"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "cfc04e3c8d35ce5f",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "armor_breaker",
+        "leech_furnace",
+        "rending_edge",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "11f2a9da93aa5c84",
+      "items": [
+        "recon_sidearm",
+        "fleet_greaves",
+        "storm_bow",
+        "armor_breaker",
+        "rending_edge",
+        "hullbreaker_lance",
+        "crimson_reaver"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "d581a53cbf57e6d3",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "colossus_frame",
+        "bulwark_plate",
+        "ravager_gauntlet",
+        "frostbound_hull",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "b865af64975d107c",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "anchor_bond",
+        "leech_furnace",
+        "rending_edge",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "0310dfde19d0dc95",
+      "items": [
+        "recon_sidearm",
+        "fleet_greaves",
+        "storm_bow",
+        "armor_breaker",
+        "rending_edge",
+        "quantum_shiv",
+        "pursuit_servos"
+      ],
+      "recommended": false
+    }
+  ],
   "hush": [
     {
       "id": "5e41d0b17812971f",

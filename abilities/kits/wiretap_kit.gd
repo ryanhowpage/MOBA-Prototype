@@ -30,7 +30,7 @@ const CAN_RECORD := ["accretor", "albedo", "ansible", "astronaut", "ballast", "b
 	"broadside", "compactor", "infall", "knell", "maser", "matriarch", "retrograde", "stoker", "tardigrade", "torpor", "wingman",
 	"airlock", "cadence", "coupler", "drone_druid:R1", "drone_druid:R2", "drone_druid:R3", "epoch", "ferrite", "flyby", "gemini",
 	"geyser", "goobler", "hawser", "klaxon", "launchpad", "oort", "sable", "sapper", "sharkbite", "sharkbite:CR",
-	"solstice", "stowaway", "strafe", "torque", "umbra", "vela", "zerus"]
+	"solstice", "stowaway", "strafe", "torque", "umbra", "vela", "zerus", "hoo_ahn"]
 ## Ultimates cast again within seconds: one only fills an empty tape.
 const QUICK := ["drone_druid", "zerus"]
 ## Minions a Thrum ultimate on tape hatches, being one of his quick ones.

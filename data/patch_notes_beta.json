@@ -1,6 +1,18 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{
+			"date": "2026-12-27",
+			"title": "New Voyager on Voyager Test: Hoo-Ahn, the siege gun that folds up",
+			"notes": [
+				"New Voyager on Voyager Test: Hoo-Ahn, a Tank and Marksman from Halcyon. It is a walking siege gun with two forms, and W (Unfold) swaps between them from level 1.",
+				"Hoo-Ahn in Tank form fights up close, and its attacks grow with its health and resists. Scattershot hits a cone and marks Voyagers, Keep Walking shields it while the cannon fires as it walks, and Groundbreaker knocks up everyone around it.",
+				"Hoo-Ahn in Cannon form fires three shells, then reloads. Last Call goes through a whole line and executes low targets, Sights Up reaches farther and ignores part of their resists, and No Retreat plants it for three long shots.",
+				"Hoo-Ahn's two ultimates share one cooldown, and it can't fold while No Retreat holds it in place.",
+				"Hoo-Ahn comes with the skin Gun Four: the gray war paint it wore before the Fifth Tower.",
+				"New: Wiretap can record Hoo-Ahn's Groundbreaker."
+			]
+		},
 		{"date":"2026-12-27","title":"18 new bonds for the 17 Voyagers on Voyager Test; 68 new skins: each of them now has one in all four tiers","notes":[
 			"New bond: Thawed Out (Bivouac and Tardigrade). When Dry Spell curls Tardigrade into a ball within 14 m of Bivouac, Patch is ready at once. Cast on the ball, it makes Tardigrade uncurl with 40% of his max health instead of 25%.",
 			"New bond: Both Doors (Compactor and Airlock). After Compactor hits an enemy Voyager with Snap Shut or Full Load, Airlock's next Pressure Cut on it within 5 s deals 20% more damage and counts it as cut off.",
