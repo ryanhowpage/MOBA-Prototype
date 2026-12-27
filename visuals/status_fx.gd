@@ -417,6 +417,9 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")
+	# Nor in Flyby's Escape Velocity: she is out in her orbit (visuals/flyby_fx.gd).
+	if u is Champion and u.flyby != null and u.flyby.loop_left > 0.0:
+		on.erase("stasis")
 	if on.has("stow_carrying") and u is Minion and not sees_stow(u):
 		on.erase("stow_carrying")
 	return on

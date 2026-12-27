@@ -403,4 +403,6 @@ class Herd extends KitZone:
 
 	func present(_delta: float) -> void:
 		if _look == null and AbilityFx.enabled():
-			_look = FxKit.of("matriarch:R").herd(self)
+			var rec := FxCatalog.recipe("matriarch:R", "", caster if is_instance_valid(caster) else self)
+			_look = FxKit.script_for(rec).herd(self, rec)
+			SkinKit.painting = null

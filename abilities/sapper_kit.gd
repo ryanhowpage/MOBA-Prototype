@@ -13,6 +13,9 @@ var demo_target: Unit
 var demo_pos := Vector3.ZERO
 var demo_active := false
 
+## The blasts drawn at their ability's radius: event -> ability key.
+const BLASTS := {"cone_blow": "Q", "blast_jump_land": "W", "mat_blow": "E", "demo_blow": "R"}
+
 static func facing(c) -> Vector3:
 	return Vector3(sin(c.rotation.y), 0, cos(c.rotation.y))
 
@@ -50,8 +53,9 @@ static func pick(c, point: Vector3) -> Unit:
 ## clients draw a cone facing the way it was cast ("sx", "sz").
 static func emit(c, effect: String, u = null, pos = null, duration := 0.0, back = null) -> void:
 	var info := {"effect": effect}
-	if effect == "cone_blow":
-		info.r = c.abilities.Q.radius
+	# How far each blast really reached, talents included.
+	if BLASTS.has(effect):
+		info.r = c.abilities[BLASTS[effect]].radius
 	if back is Vector3:
 		info.sx = back.x
 		info.sz = back.z

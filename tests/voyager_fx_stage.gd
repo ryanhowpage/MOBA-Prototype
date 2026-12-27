@@ -145,6 +145,11 @@ func _set_up(p: Champion, key: String, enemy: Champion) -> void:
 		for x in [2.6, 4.0]:
 			p._debris_ready_at = 0.0
 			p.drop_debris(Vector3(x, 0, 1.0 - x * 0.4))
+	elif effect == "gravity_assist" and key in ["E", "R"]:
+		# Room to flip back 4 m, and to be kicked 6 m.
+		p.global_position.x = 0.8 if key == "E" else -4.2
+		enemy.global_position.x = 3.4 if key == "E" else -1.8
+		p.get_tree().call_group("ability_fx", "queue_free")
 
 
 ## Passives that go off with their own event rather than through _fire_passive.
@@ -156,6 +161,18 @@ func _own_passive(p: Champion, enemy: Champion) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(p.global_position + Vector3(1.5, 0, 0.5))
 			Game.emit_fx("passive", p, null, {"effect": "accrete"})
+		"breaching_hammer":
+			# Prime the hammer, strike, then stick a charge.
+			p.sapper.arm(p)
+			get_tree().create_timer(0.7).timeout.connect(func() -> void:
+				p.sapper.attack(p, enemy)
+				p.sapper.attack_count = 9
+				p.sapper.attack(p, enemy))
+		"gravity_assist":
+			# The pass, then the kick that spends it.
+			p.flyby.prime_assist(p, enemy)
+			get_tree().create_timer(0.75).timeout.connect(func() -> void:
+				p.flyby.attack(p, enemy))
 
 
 func _film(id: String) -> void:
@@ -267,7 +284,7 @@ func _film(id: String) -> void:
 			# An aura passive helps an ally, the rest go off on an enemy.
 			if stance == "night":
 				p.swap_stance()
-			elif id != "epoch":
+			elif not id in ["epoch", "flyby"]:
 				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 			_own_passive(p, enemy)
 			if p.data.passive.effect == "spellblade":
@@ -310,7 +327,11 @@ func _film(id: String) -> void:
 				await _frames(1)
 				at += 1
 				if _again > 0.0 and at == roundi(_again * 30.0) and not key in ["P", "A"]:
-					p.cast(key, enemy.global_position)
+					if key == "R" and p.sapper != null:
+						# Controlled Demolition has no second press: hits burn its fuse.
+						p.sapper.attack(p, enemy)
+					else:
+						p.cast(key, enemy.global_position)
 				if _frames_too:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, look, row_key, at], 0.92)
