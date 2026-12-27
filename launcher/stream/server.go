@@ -40,7 +40,7 @@ func (e *engine) state() obj {
 	}
 	return obj{
 		"obs": e.obsState, "note": e.obsNote, "obs_version": e.version,
-		"live": e.live, "live_time": e.liveTime, "live_trouble": e.liveTrouble, "live_error": e.liveError,
+		"live": e.live, "starting": len(e.starting) > 0, "live_time": e.liveTime, "live_trouble": e.liveTrouble, "live_error": e.liveError,
 		"recording": e.recording, "record_time": e.recordTime,
 		"mode": s.Mode, "play_allowed": s.PlayAllowed, "streamer": s.Uses, "relay_engine": e.engineExe != "", "stream_key": s.StreamKey != "",
 		"scene": e.scene, "scenes": scenes, "hidden": e.scene == sceneHidden, "hotkey": e.hotkey,
@@ -215,7 +215,7 @@ func (e *engine) handler(host string) http.Handler {
 			}
 			// These are the app's own, or have an order of their own.
 			s.Layout, s.SoundReady, s.Mode, s.PlayAllowed, s.Uses = was.Layout, was.SoundReady, was.Mode, was.PlayAllowed, was.Uses
-			s.Linked, s.CastMic, s.CastCamera = was.Linked, was.CastMic, was.CastCamera
+			s.Linked, s.CastMic, s.CastCamera, s.BeforeHidden = was.Linked, was.CastMic, was.CastCamera, was.BeforeHidden
 			s.Channel = strings.TrimPrefix(strings.TrimSpace(s.Channel), "@")
 			if s.Channel != "" && !channelName.MatchString(s.Channel) {
 				return errors.New("That is not a Twitch channel name")

@@ -383,7 +383,7 @@ const act = (action, value = "") => post("/api/do", {action, value});
 const save = change => post("/api/settings", change);
 
 // ---------------------------------------------------------------- screens
-const busy = s => s.live || s.recording;
+const busy = s => s.live || s.recording || s.starting;
 async function go(to) {
   if (!now || switching) return;
   if ((to === "play" || to === "cast") && to !== now.mode) {
@@ -491,7 +491,7 @@ function draw(s) {
   light("s-obs", ready ? "on" : "warn", obs + (ready ? " Ready" : " Not Ready"));
   $("s-game").hidden = screen === "home";
   if (!cast) light("s-game", s.game.open ? "on" : "", s.game.open ? "Game Open" : "Game Closed");
-  light("s-live", s.live ? (s.live_trouble ? "warn" : "live") : "", s.live ? "On Air " + s.live_time : "Off Air");
+  light("s-live", s.live ? (s.live_trouble ? "warn" : "live") : "", s.live ? "On Air " + s.live_time : s.starting ? "Starting" : "Off Air");
   $("s-rec").hidden = !s.recording; light("s-rec", "live", "Recording " + s.record_time);
 
   // Play and Cast share the preview and its buttons.
@@ -569,16 +569,26 @@ function drawPlay(s, ready, set) {
   $("secret-label").textContent = "Extension secret" + (s.cards_secret ? " (saved)" : "");
   const keyed = s.cards_secret && set.cards_client && set.cards_channel;
   $("cards-note").textContent = !set.cards ? "" : s.cards_note || (!keyed ? "Needs the Twitch extension's client ID, channel number and secret." : s.cards_live ? "Viewers can hover your items and abilities now." : s.cards_good ? "Ready. Twitch took the keys. Cards show while you are live and in a match." : "Checking the keys with Twitch.");
-  if (!$("steps").contains(document.activeElement) && JSON.stringify(steps) !== JSON.stringify(set.steps || [])) { steps = set.steps || []; drawSteps(); }
+  if (!savingSteps) {
+    const fresh = set.steps || [], typing = $("steps").contains(document.activeElement) && document.activeElement.type === "text";
+    if (!typing) { if (JSON.stringify(steps) !== JSON.stringify(fresh)) { steps = fresh; drawSteps(); } }
+    // Leave the text alone, but take the ticks: the Stream Deck sets them too.
+    else if (fresh.length === steps.length) steps.forEach((s, i) => { s.done = $("steps").children[i].firstChild.checked = fresh[i].done; });
+  }
   $("add-step").disabled = steps.length >= 5;
+}
+let savingSteps = 0;
+async function saveSteps() {
+  savingSteps++;
+  try { await save({steps}); } finally { savingSteps--; }
 }
 function drawSteps() {
   $("steps").replaceChildren(...steps.map((s, i) => {
     const d = el("div", "", "step"), c = el("input"), t = el("input"), x = el("button", "Remove");
     c.type = "checkbox"; c.checked = s.done; c.setAttribute("aria-label", "Done"); t.value = s.text; t.maxLength = 60; t.setAttribute("aria-label", "Step " + (i + 1));
-    c.onchange = () => { s.done = c.checked; save({steps}); };
-    t.onchange = () => { s.text = t.value.trim(); save({steps}); };
-    x.onclick = () => { steps = steps.filter(o => o !== s); drawSteps(); save({steps}); };
+    c.onchange = () => { s.done = c.checked; saveSteps(); };
+    t.onchange = () => { s.text = t.value.trim(); saveSteps(); };
+    x.onclick = () => { steps = steps.filter(o => o !== s); drawSteps(); saveSteps(); };
     d.append(c, t, x); return d;
   }));
 }

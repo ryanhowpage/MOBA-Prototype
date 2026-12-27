@@ -75,11 +75,13 @@ type settings struct {
 	// The mic and webcam the broadcast scenes got last.
 	CastMic    string `json:"cast_mic"`
 	CastCamera string `json:"cast_camera"`
+	// BeforeHidden is the scene that Show Screen goes back to.
+	BeforeHidden string `json:"before_hidden"`
 }
 
 func defaults() settings {
 	return settings{
-		Streamer: "Ryan", Task: "What I'm building today", DemoLabel: "Demo", Steps: []step{},
+		Task: "What I'm building today", DemoLabel: "Demo", Steps: []step{},
 		StartTitle: "Starting soon", StartText: "Building and playing The Relay", StartMinutes: 5,
 		BreakText: "Taking a short break", EndText: "Play The Relay at relaymoba.com",
 		FollowMatch: true, AutoClips: true, Cards: true, MicDevice: "default", Music: true, MusicVolume: 50,
@@ -163,12 +165,10 @@ func importSettings(file, old string) error {
 	_, err := os.Stat(file)
 	fresh := os.IsNotExist(err)
 	s := loadSettings(file)
-	if fresh {
-		s.Streamer = "" // the defaults are Ryan's
-	}
 	if raw, err := os.ReadFile(old); err == nil && !s.PlayAllowed {
-		if err := json.Unmarshal(raw, &s); err != nil {
-			return err
+		moved := s
+		if json.Unmarshal(raw, &moved) == nil { // a damaged one leaves the defaults
+			s = moved
 		}
 		s.PlayAllowed = true
 		if fresh {
@@ -242,7 +242,8 @@ func findTools(windows []choice) string {
 }
 
 // findGame picks the game client. The launcher and the website carry the
-// same name, so the window has to be one Godot made.
+// same name, so the window has to be one Godot made. It gets this title once
+// its menu is up; until then the Spectator looks the same.
 func findGame(windows []choice) string {
 	for _, w := range windows {
 		title, class, exe := windowParts(w.Value)
@@ -250,11 +251,18 @@ func findGame(windows []choice) string {
 		if isSpectator(w.Value) {
 			continue
 		}
-		if class == "Engine" && !strings.Contains(exe, "godot") && (strings.HasPrefix(exe, "moba") || strings.HasPrefix(title, "The Relay")) {
+		if class == "Engine" && !strings.Contains(exe, "godot") && strings.HasPrefix(title, "The Relay") {
 			return w.Value
 		}
 	}
 	return ""
+}
+
+// byTitle says whether only the title tells a window from others of the same
+// program: browsers, and the game beside the Spectator.
+func byTitle(value string) bool {
+	title, class, _ := windowParts(value)
+	return isBrowser(value) || (class == "Engine" && strings.HasPrefix(title, "The Relay"))
 }
 
 // isSpectator says whether a window belongs to the game opened for casting,

@@ -192,7 +192,7 @@ func TestChangingMode(t *testing.T) {
 	if err := e.do(order{Action: "mode", Value: modeCast}); err != nil || f.open != castCollection || e.obsState != obsReady || e.mic != castMic {
 		t.Fatal("scenes that exist open by themselves:", err, f.open, e.obsState, e.mic)
 	}
-	e.onPacket(inMatch(t, "0", ""))
+	e.onPacket("game", inMatch(t, "0", ""))
 	if e.game.inMatch {
 		t.Fatal("the match on screen is not the caster's own")
 	}
@@ -214,6 +214,15 @@ func TestSettingsMoveOver(t *testing.T) {
 	if s := loadSettings(file); s.PlayAllowed || s.Mode != modeCast || s.Streamer != "" || s.Uses != usesOBS {
 		t.Fatalf("a caster's PC: %+v", s)
 	}
+	os.WriteFile(file, []byte(`{"streamer":`), 0o600)
+	if s := loadSettings(file); s.Streamer != "" {
+		t.Fatal("a damaged file must not put a name on air:", s.Streamer)
+	}
+	os.WriteFile(was, []byte(`{"streamer":"An`), 0o600)
+	if err := importSettings(file, was); err != nil || !loadSettings(file).PlayAllowed {
+		t.Fatal("a damaged old file must not stop the app:", err)
+	}
+	os.Remove(file)
 	os.WriteFile(was, []byte(`{"streamer":"Ana","cards_secret":"locked","camera":"desk","layout":2,"sound_ready":true}`), 0o600)
 	for range 2 { // a PC that had this app first, then a new one
 		if err := importSettings(file, was); err != nil {
@@ -293,6 +302,55 @@ func TestSpectatorIsNotTheGame(t *testing.T) {
 	if findGame([]choice{{"", "The Relay:Engine:MOBA-Prototype.exe"}}) == "" {
 		t.Fatal("the game itself")
 	}
+	if findGame([]choice{{"", "Ryan's Relay:Engine:MOBA-Prototype.exe"}}) != "" {
+		t.Fatal("a game still starting may be the Spectator")
+	}
+	game := "The Relay:Engine:MOBA-Prototype.exe"
+	if sameWindow(game, "The Relay DEV BUILD:Engine:MOBA-Prototype.exe") || windowSettings(srcGame, game)["priority"] != 1 {
+		t.Fatal("OBS would show the Spectator once the game closes")
+	}
+}
+
+func TestFollowsOneGame(t *testing.T) {
+	menu, match := parse(t, `{"v":1,"phase":"menu"}`), inMatch(t, "0", "")
+	var g tracker
+	at, in, out := time.Now(), 0, 0
+	step := func(from string, p packet) {
+		at = at.Add(250 * time.Millisecond)
+		if !g.follows(from, p, at) {
+			return
+		}
+		n := g.feed(p, at)
+		if n.entered {
+			in++
+		}
+		if n.left {
+			out++
+		}
+	}
+	step("b", menu)
+	for range 20 {
+		step("a", match)
+		step("b", menu)
+	}
+	for range 20 {
+		step("a", inMatch(t, "3", `,"over":true,"won":true`))
+		step("b", menu)
+	}
+	if in != 1 || out != 0 || g.wins != 1 {
+		t.Fatal(in, out, g.wins)
+	}
+	step("a", menu)
+	step("b", match)
+	if in != 2 || out != 1 || g.from != "b" {
+		t.Fatal("the other game's match", in, out, g.from)
+	}
+	at = at.Add(2 * feedStale)
+	g.lost(at)
+	step("a", menu)
+	if g.from != "a" {
+		t.Fatal("b closed")
+	}
 }
 
 func TestEngineStartsByItself(t *testing.T) {
@@ -318,5 +376,50 @@ func TestEngineStartsByItself(t *testing.T) {
 	}
 	if raw, _ := os.ReadFile(exe + ".args"); !strings.Contains(string(raw), "--remote "+e.engineRemote()+" --parent ") {
 		t.Fatalf("started with %q", raw)
+	}
+}
+
+// While OBS connects to the server it calls the stream inactive.
+func TestStartingCountsAsLive(t *testing.T) {
+	f := newStudio()
+	e, c := casting(t, f)
+	e.set.PlayAllowed = true
+	f.open, f.collections[castCollection] = castCollection, slices.Clone(castScenes)
+	f.collections[collection] = slices.Clone(sceneOrder)
+	look(t, e, c)
+	if err := e.do(order{Action: "live"}); err != nil {
+		t.Fatal(err)
+	}
+	look(t, e, c)
+	if e.live || e.do(order{Action: "mode", Value: modePlay}) == nil || e.set.Mode != modeCast || f.open != castCollection {
+		t.Fatal("the mode changed under a starting stream")
+	}
+	if e.setStreamer(usesOBS) == nil || e.state()["starting"] != true {
+		t.Fatal("still starting")
+	}
+	f.open = "Mine"
+	if e.do(order{Action: "set_up"}) == nil || f.open != "Mine" {
+		t.Fatal("the scenes changed under a starting stream")
+	}
+	f.open = castCollection
+	e.outputChanged(streamEvent, "OBS_WEBSOCKET_OUTPUT_STOPPED")
+	if err := e.do(order{Action: "mode", Value: modePlay}); err != nil || f.open != collection {
+		t.Fatal("it gave up, so the mode is free again:", err)
+	}
+}
+
+func TestShowScreenAfterARestart(t *testing.T) {
+	f := newStudio()
+	f.open, f.program, f.collections[castCollection] = castCollection, "Match", slices.Clone(castScenes)
+	e, c := casting(t, f)
+	look(t, e, c)
+	if err := e.hide(); err != nil || f.program != sceneHidden {
+		t.Fatal(err, f.program)
+	}
+	again := newEngine(e.file, e.base)
+	again.obs, again.obsState = c, obsOther
+	look(t, again, c)
+	if err := again.hide(); err != nil || f.program != "Match" {
+		t.Fatal(err, f.program)
 	}
 }

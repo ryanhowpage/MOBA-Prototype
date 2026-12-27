@@ -51,6 +51,7 @@ func (p packet) real() bool { return p.Phase == "match" || p.Phase == "online ma
 
 // tracker follows the match from packet to packet. Zero value is ready.
 type tracker struct {
+	from         string // the address of the game it follows
 	last         packet
 	at           time.Time
 	wins, losses int
@@ -135,9 +136,21 @@ func (t *tracker) lost(now time.Time) news {
 	return news{left: true}
 }
 
+// follows keeps to one game while several are open, as every game sends its
+// news here. Another one takes over once this one is silent, or when only the
+// other is in a real match.
+func (t *tracker) follows(from string, p packet, now time.Time) bool {
+	real := p.real() && p.Match != nil && !p.Match.Spectating
+	if from != t.from && t.open(now) && (t.inMatch || !real) {
+		return false
+	}
+	t.from = from
+	return true
+}
+
 func (t *tracker) open(now time.Time) bool { return !t.at.IsZero() && now.Sub(t.at) < feedStale }
 
-func listenFeed(handle func(packet)) (net.PacketConn, error) {
+func listenFeed(handle func(from string, p packet)) (net.PacketConn, error) {
 	conn, err := net.ListenPacket("udp4", fmt.Sprintf("127.0.0.1:%d", feedPort))
 	if err != nil {
 		return nil, err
@@ -156,7 +169,7 @@ func listenFeed(handle func(packet)) (net.PacketConn, error) {
 			if json.Unmarshal(buf[:n], &p) == nil && p.V == feedFormat {
 				// The game only works out the tooltips while someone answers.
 				conn.WriteTo([]byte("ok"), from)
-				handle(p)
+				handle(from.String(), p)
 			}
 		}
 	}()

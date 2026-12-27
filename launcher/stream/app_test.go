@@ -208,7 +208,7 @@ func TestServer(t *testing.T) {
 	if ask("GET", "/", "", host, "").Header().Get("X-Frame-Options") != "DENY" {
 		t.Fatal("the app must not be framed")
 	}
-	e.onPacket(inMatch(t, "2", ""))
+	e.onPacket("game", inMatch(t, "2", ""))
 	if js = ask("GET", "/settings.js", "", host, "").Body.String(); !strings.Contains(js, `"voyager":"Keel"`) || !strings.Contains(js, "Relay Prime, 5v5") {
 		t.Fatal(js)
 	}
@@ -221,7 +221,7 @@ func TestServer(t *testing.T) {
 
 func TestFeedAnswersTheGame(t *testing.T) {
 	got := make(chan packet, 1)
-	feed, err := listenFeed(func(p packet) { got <- p })
+	feed, err := listenFeed(func(_ string, p packet) { got <- p })
 	if err != nil {
 		t.Skip("port in use: ", err)
 	}

@@ -70,7 +70,7 @@ type engine struct {
 	windows, cameras, mics []choice
 	game                   tracker
 	tips                   []byte
-	beforeHidden           string
+	starting               map[string]bool // outputs on their way up, by their OBS event
 	beforeMatch            string
 	clipName               string
 	clips                  []clip
@@ -89,7 +89,7 @@ type engine struct {
 func newEngine(file, base string) *engine {
 	set := loadSettings(file)
 	set.musicFile = placeMusic(filepath.Dir(file))
-	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1)}
+	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1), starting: map[string]bool{}}
 }
 
 // placeMusic puts the music where OBS can read it, and says where. It is ""
@@ -201,7 +201,7 @@ func (e *engine) run() {
 			break
 		}
 		e.mu.Lock()
-		e.obs, e.obsState, e.obsNote = nil, obsClosed, ""
+		e.obs, e.obsState, e.obsNote, e.starting = nil, obsClosed, "", map[string]bool{}
 		e.live, e.recording, e.buffer, e.bufferMine, e.scene = false, false, false, false, ""
 		e.since = time.Time{}
 		e.mu.Unlock()
@@ -296,12 +296,12 @@ func (e *engine) build(c *obsClient, reset bool) error {
 	defer e.work.Unlock()
 	set := e.settings()
 	if set.Mode == modeCast {
-		if _, err := openCollection(c, castCollection, false); err != nil {
+		if _, err := openCollection(c, castCollection, false, e.busy); err != nil {
 			return err
 		}
 		return e.buildCast(c)
 	}
-	made, err := openCollection(c, collection, true)
+	made, err := openCollection(c, collection, true, e.busy)
 	if err != nil {
 		return err
 	}
@@ -429,6 +429,11 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	e.live, e.liveTime = yes(stream, "outputActive"), clock(num(stream, "outputDuration"))
 	total, skipped := num(stream, "outputTotalFrames"), num(stream, "outputSkippedFrames")
 	e.liveTrouble = yes(stream, "outputReconnecting") || num(stream, "outputCongestion") > .5 || (total > 600 && skipped/total > .02)
+	for event, status := range map[string]obj{streamEvent: stream, recordEvent: record} {
+		if yes(status, "outputActive") {
+			delete(e.starting, event) // in case its event got lost
+		}
+	}
 	e.recording, e.recordTime = yes(record, "outputActive"), clock(num(record, "outputDuration"))
 	ready, pc, mic, set := e.obsState == obsReady, e.pc, e.mic, e.set
 	e.mu.Unlock()
@@ -549,11 +554,11 @@ func (e *engine) findWindows(c *obsClient) error {
 }
 
 // sameWindow says whether OBS would still find the window: titles change all
-// the time, except that a browser is only the same window with the same title.
+// the time, except where the title decides (byTitle).
 func sameWindow(a, b string) bool {
 	_, ca, ea := windowParts(a)
 	_, cb, eb := windowParts(b)
-	return a == b || (ea != "" && !isBrowser(a) && ca == cb && strings.EqualFold(ea, eb))
+	return a == b || (ea != "" && !byTitle(a) && ca == cb && strings.EqualFold(ea, eb))
 }
 
 func clock(ms float64) string {
@@ -652,7 +657,7 @@ func (e *engine) hide() error {
 	}
 	if scene == sceneHidden {
 		e.mu.Lock()
-		back := e.beforeHidden
+		back := e.set.BeforeHidden
 		e.mu.Unlock()
 		if e.settings().Mode == modeCast {
 			if back == "" {
@@ -667,12 +672,15 @@ func (e *engine) hide() error {
 		return err
 	}
 	e.mu.Lock()
-	e.beforeHidden = scene
+	e.set.BeforeHidden = scene // on disk too: the app may restart meanwhile
+	saveSettings(e.file, e.set)
 	e.mu.Unlock()
 	return nil
 }
 
 func (e *engine) toggleLive() error {
+	e.turn.Lock() // the mode can't change in between
+	defer e.turn.Unlock()
 	c, err := e.client()
 	if err != nil {
 		return err
@@ -705,8 +713,48 @@ func (e *engine) toggleLive() error {
 	if str(list, "currentSceneCollectionName") != e.settings().collection() {
 		return errors.New("OBS is showing other scenes. Open the Relay scenes first")
 	}
-	_, err = c.call("StartStream", nil)
+	return e.startUp(streamEvent, func() (bool, error) {
+		_, err := c.call("StartStream", nil)
+		return true, err
+	})
+}
+
+// OBS's events about the stream and the recording.
+const (
+	streamEvent = "StreamStateChanged"
+	recordEvent = "RecordStateChanged"
+)
+
+// startUp runs a start and counts its output as busy until OBS says that it
+// runs or stopped: while OBS connects it still calls the output inactive.
+func (e *engine) startUp(event string, start func() (on bool, err error)) error {
+	e.mu.Lock()
+	if e.starting[event] {
+		e.mu.Unlock()
+		return errors.New("It is still starting. Give it a moment")
+	}
+	e.starting[event] = true
+	e.mu.Unlock()
+	on, err := start()
+	if err != nil || !on {
+		e.mu.Lock()
+		delete(e.starting, event)
+		e.mu.Unlock()
+	}
 	return err
+}
+
+// outputChanged follows an output through OBS's events. It hears about a start
+// made in OBS itself too.
+func (e *engine) outputChanged(event, state string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	switch state {
+	case "OBS_WEBSOCKET_OUTPUT_STARTING":
+		e.starting[event] = true
+	case "OBS_WEBSOCKET_OUTPUT_STARTED", "OBS_WEBSOCKET_OUTPUT_STOPPED":
+		delete(e.starting, event)
+	}
 }
 
 func (e *engine) toggleRecord() error {
@@ -714,8 +762,12 @@ func (e *engine) toggleRecord() error {
 	if err != nil {
 		return err
 	}
-	_, err = c.call("ToggleRecord", nil)
-	return err
+	e.turn.Lock()
+	defer e.turn.Unlock()
+	return e.startUp(recordEvent, func() (bool, error) {
+		got, err := c.call("ToggleRecord", nil)
+		return yes(got, "outputActive"), err
+	})
 }
 
 func (e *engine) toggleSound(which string) error {
@@ -828,6 +880,8 @@ func (e *engine) watchEvents(c *obsClient) {
 					continue // a caster's own replay buffer
 				}
 				e.keepClip(str(ev.Data, "savedReplayPath"), time.Now())
+			case streamEvent, recordEvent:
+				e.outputChanged(ev.Type, str(ev.Data, "outputState"))
 			case "InputVolumeMeters":
 				e.listen(ev.Data)
 			}
@@ -899,10 +953,10 @@ func (e *engine) openClips() error {
 
 // ----------------------------------------------------------------- the game
 
-func (e *engine) onPacket(p packet) {
+func (e *engine) onPacket(from string, p packet) {
 	now := time.Now()
 	e.mu.Lock()
-	if e.set.Mode == modeCast {
+	if e.set.Mode == modeCast || !e.game.follows(from, p, now) {
 		e.mu.Unlock()
 		return
 	}

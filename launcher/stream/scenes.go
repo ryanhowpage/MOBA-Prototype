@@ -117,7 +117,7 @@ var errLive = errors.New("OBS is live or recording with another scene collection
 // openCollection switches OBS to a scene collection. With create it is made the
 // first time (made is true then), without it a missing one is left missing. It says so instead of switching while OBS
 // is live or recording.
-func openCollection(c *obsClient, collection string, create bool) (made bool, err error) {
+func openCollection(c *obsClient, collection string, create bool, busy func(*obsClient) (bool, error)) (made bool, err error) {
 	list, err := c.call("GetSceneCollectionList", nil)
 	if err != nil {
 		return false, err
@@ -283,7 +283,7 @@ func sourceSettings(source, scene string, set settings, base string, have []stri
 	case srcClaude, srcDemo, srcTools, srcGame:
 		return kind.window, windowSettings(source, set.windowFor(source)), true
 	case srcGameSound:
-		return kind.sound, obj{kind.soundField: set.windowFor(srcGame), "priority": 2}, slices.Contains(have, kind.sound)
+		return kind.sound, obj{kind.soundField: set.windowFor(srcGame), "priority": priority(set.windowFor(srcGame))}, slices.Contains(have, kind.sound)
 	case srcMusic:
 		return kind.media, musicSettings(set), set.musicFile != "" && slices.Contains(have, kind.media)
 	case srcMic:
@@ -310,14 +310,17 @@ func musicSettings(set settings) obj {
 	return obj{"is_local_file": true, "local_file": set.musicFile, "looping": true, "restart_on_activate": true}
 }
 
-func windowSettings(source, window string) obj {
-	// Priority 2 follows the program even when its title changes. A browser
-	// has many windows, so there the title decides.
-	priority := 2
-	if isBrowser(window) {
-		priority = 1
+// priority is how OBS looks for a window: 2 follows the program even when its
+// title changes, 1 needs the same title.
+func priority(window string) int {
+	if byTitle(window) {
+		return 1
 	}
-	return obj{kind.windowField: window, "method": 2, "priority": priority, "cursor": true, "client_area": true}
+	return 2
+}
+
+func windowSettings(source, window string) obj {
+	return obj{kind.windowField: window, "method": 2, "priority": priority(window), "cursor": true, "client_area": true}
 }
 
 // applySources brings the sources in line with the settings: which windows,
@@ -352,7 +355,7 @@ func applySources(c *obsClient, set settings, before []settings, base string) er
 		}
 	}
 	if game := set.windowFor(srcGame); game != "" && changed(func(v settings) string { return v.windowFor(srcGame) }) {
-		if err := input(srcGameSound, obj{kind.soundField: game, "priority": 2}); err != nil {
+		if err := input(srcGameSound, obj{kind.soundField: game, "priority": priority(game)}); err != nil {
 			return err
 		}
 	}

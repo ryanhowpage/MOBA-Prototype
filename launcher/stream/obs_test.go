@@ -285,7 +285,7 @@ func TestRealOBS(t *testing.T) {
 	must("unhide", e.hide())
 	wait("back", func() bool { return e.scene == sceneBoth })
 
-	e.onPacket(inMatch(t, "0", ""))
+	e.onPacket("game", inMatch(t, "0", ""))
 	wait("a match switches to Gameplay", func() bool { return e.scene == sceneGame })
 	if os.Getenv("RELAY_OBS_CLIPS") != "" {
 		wait("replay buffer", func() bool { return e.buffer })
@@ -297,7 +297,7 @@ func TestRealOBS(t *testing.T) {
 		}
 		t.Log("clip:", e.clips[0].path)
 	}
-	e.onPacket(parse(t, `{"v":1,"phase":"menu"}`))
+	e.onPacket("game", parse(t, `{"v":1,"phase":"menu"}`))
 	wait("and back after it", func() bool { return e.scene == sceneBoth })
 	must("record", e.toggleRecord())
 	wait("recording", func() bool { return e.recording })

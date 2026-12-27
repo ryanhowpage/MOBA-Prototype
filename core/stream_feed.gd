@@ -7,7 +7,7 @@ extends Node
 ## tooltips of their items and abilities and where those icons sit on screen
 ## (the app hands them to the Twitch extension, tools/twitch_extension). Never
 ## names, accounts, lobby codes or server addresses.
-## Never runs on a dedicated server or headless unless a test starts it.
+## Never runs in the Spectator, on a dedicated server or headless unless a test starts it.
 
 const HOST := "127.0.0.1"
 const PORT := 47833
@@ -37,7 +37,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
 	Game.match_ended.connect(_on_match_ended)
-	if OS.has_feature("dedicated_server") or DisplayServer.get_name() == "headless":
+	if SpectatorApp.on() or OS.has_feature("dedicated_server") or DisplayServer.get_name() == "headless":
 		return
 	start()
 

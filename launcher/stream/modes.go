@@ -70,13 +70,13 @@ func (e *engine) setMode(mode string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	next := e.set
-	next.Mode = mode
+	next.Mode, next.BeforeHidden = mode, ""
 	if err := saveSettings(e.file, next); err != nil {
 		return err
 	}
 	e.set, e.applied, e.camerasAt = next, nil, time.Time{}
 	e.mic, e.pc, e.micOn, e.gameOn, e.pcOn = "", "", false, false, false
-	e.beforeHidden, e.beforeMatch, e.tips, e.game = "", "", nil, tracker{wins: e.game.wins, losses: e.game.losses}
+	e.beforeMatch, e.tips, e.game = "", nil, tracker{wins: e.game.wins, losses: e.game.losses}
 	e.clipsNote, e.since = "", time.Time{}
 	if e.obs != nil {
 		e.obsState, e.obsNote = obsOther, ""
@@ -90,7 +90,7 @@ func (e *engine) idle() error {
 	if c == nil {
 		return nil
 	}
-	on, err := busy(c)
+	on, err := e.busy(c)
 	if err != nil {
 		return err
 	}
@@ -100,6 +100,17 @@ func (e *engine) idle() error {
 	return nil
 }
 
+// busy is also true while a stream or recording is still starting.
+func (e *engine) busy(c *obsClient) (bool, error) {
+	e.mu.Lock()
+	starting := len(e.starting) > 0
+	e.mu.Unlock()
+	if starting {
+		return true, nil
+	}
+	return busy(c)
+}
+
 // busy asks OBS whether it is live or recording.
 func busy(c *obsClient) (bool, error) {
 	for _, request := range []string{"GetStreamStatus", "GetRecordStatus"} {
@@ -107,7 +118,7 @@ func busy(c *obsClient) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if yes(got, "outputActive") {
+		if yes(got, "outputActive") || yes(got, "outputStarting") { // the second is the Relay engine's
 			return true, nil
 		}
 	}
