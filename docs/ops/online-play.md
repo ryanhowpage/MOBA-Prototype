@@ -173,8 +173,8 @@ The online loading card shows the spells and relics chosen in the current draft.
   after each result. An event service from before this has no such page, and the
   button then says so.
 - **Stream Deck:** during a match the app listens on 127.0.0.1:47834
-  (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
-  Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:
+  (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The
+  app's streaming half isn't needed for them. `cast_series_smoke` is the full rehearsal:
   a bot series cast from the home screen to the last result with those orders.
 - **OBS link:** the app switches the scenes of the OBS Studio on the same
   computer (`core/obs_link.gd`, obs-websocket): Waiting, Draft, Match, Replay,

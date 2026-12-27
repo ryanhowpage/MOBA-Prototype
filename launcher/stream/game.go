@@ -150,7 +150,9 @@ func (t *tracker) follows(from string, p packet, now time.Time) bool {
 
 func (t *tracker) open(now time.Time) bool { return !t.at.IsZero() && now.Sub(t.at) < feedStale }
 
-func listenFeed(handle func(from string, p packet)) (net.PacketConn, error) {
+// listenFeed hears the game. It answers while tips says somebody wants the
+// tooltips, because the game only works them out then.
+func listenFeed(tips func() bool, handle func(from string, p packet)) (net.PacketConn, error) {
 	conn, err := net.ListenPacket("udp4", fmt.Sprintf("127.0.0.1:%d", feedPort))
 	if err != nil {
 		return nil, err
@@ -167,8 +169,9 @@ func listenFeed(handle func(from string, p packet)) (net.PacketConn, error) {
 			}
 			var p packet
 			if json.Unmarshal(buf[:n], &p) == nil && p.V == feedFormat {
-				// The game only works out the tooltips while someone answers.
-				conn.WriteTo([]byte("ok"), from)
+				if tips() {
+					conn.WriteTo([]byte("ok"), from)
+				}
 				handle(from.String(), p)
 			}
 		}

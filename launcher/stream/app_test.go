@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -148,6 +149,7 @@ func playEngine(t *testing.T, file, base string) *engine {
 	t.Helper()
 	e := newEngine(file, base)
 	e.set.Mode, e.set.PlayAllowed = modePlay, true
+	e.set.musicFile = placeMusic(filepath.Dir(file))
 	return e
 }
 
@@ -221,7 +223,8 @@ func TestServer(t *testing.T) {
 
 func TestFeedAnswersTheGame(t *testing.T) {
 	got := make(chan packet, 1)
-	feed, err := listenFeed(func(_ string, p packet) { got <- p })
+	var tips atomic.Bool
+	feed, err := listenFeed(tips.Load, func(_ string, p packet) { got <- p })
 	if err != nil {
 		t.Skip("port in use: ", err)
 	}
@@ -236,6 +239,14 @@ func TestFeedAnswersTheGame(t *testing.T) {
 	if p := <-got; p.Phase != "menu" || len(p.Tips) == 0 {
 		t.Fatalf("%+v", p)
 	}
+	// Without Viewer Cards the game is spared the work.
+	game.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+	if _, err = game.Read(make([]byte, 8)); err == nil {
+		t.Fatal("the game works out tooltips nobody shows")
+	}
+	tips.Store(true)
+	game.Write([]byte(`{"v":1,"phase":"menu"}`))
+	<-got
 	game.SetReadDeadline(time.Now().Add(2 * time.Second))
 	if _, err = game.Read(make([]byte, 8)); err != nil {
 		t.Fatal("the game never hears that the app is open: ", err)

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"relaylauncher/shared"
 )
 
 //go:embed overlay page ui.html
@@ -34,7 +36,7 @@ func (e *engine) state() obj {
 	}
 	shown := s
 	shown.Scenes, shown.Parts = nil, nil
-	shown.ChatURL, shown.AlertsURL, shown.CardsSecret, shown.StreamKey = "", "", "", ""
+	shown.AlertsURL, shown.CardsSecret, shown.StreamKey = "", "", ""
 	scenes := s.scenes()
 	if s.Mode == modeCast {
 		scenes = append(slices.Clone(castScenes), "Standings", sceneHidden)
@@ -48,7 +50,7 @@ func (e *engine) state() obj {
 		"mic": e.micOn, "has_mic": e.mic != "", "mic_heard": time.Since(e.heard) < 2*time.Second, "mics": e.mics, "game_sound": e.gameOn, "pc_sound": e.pcOn,
 		"windows": e.windows, "cameras": e.cameras, "webcams": e.webcams, "calls": e.calls, "has_call": e.hasCall && s.onCall(), "call_note": e.callNote, "call_sound": e.callOn,
 		"game": game, "clips": clips, "clips_note": e.clipsNote, "clips_on": e.buffer,
-		"settings": shown, "chat_link": s.ChatURL != "", "alerts_link": s.AlertsURL != "",
+		"settings": shown, "alerts_link": s.AlertsURL != "",
 		"cards_secret": s.CardsSecret != "", "cards_note": e.cardsNote, "cards_live": e.cardsLive, "cards_good": e.cardsGood,
 		"timer_on": s.from(e.scene) == sceneStarting,
 	}
@@ -208,6 +210,7 @@ func (e *engine) handler(host string) http.Handler {
 		http.ServeFileFS(rw, r, files, "ui.html")
 	})
 	mux.Handle("GET /overlay/", http.StripPrefix("/overlay/", http.FileServerFS(overlay)))
+	mux.Handle("GET /shared/", http.StripPrefix("/shared/", http.FileServerFS(shared.Files)))
 	mux.Handle("GET /page/", http.FileServerFS(files))
 	mux.HandleFunc("GET /settings.js", func(rw http.ResponseWriter, r *http.Request) {
 		raw, _ := json.Marshal(e.overlaySettings())
@@ -271,10 +274,8 @@ func (e *engine) handler(host string) http.Handler {
 			if s.Channel != "" && !channelName.MatchString(s.Channel) {
 				return errors.New("That is not a Twitch channel name")
 			}
-			var ok1, ok2 bool
-			s.ChatURL, ok1 = widgetLink(s.ChatURL)
-			s.AlertsURL, ok2 = widgetLink(s.AlertsURL)
-			if !ok1 || !ok2 {
+			var ok bool
+			if s.AlertsURL, ok = widgetLink(s.AlertsURL); !ok {
 				return errors.New("A widget link starts with https://")
 			}
 			s.CardsClient, s.CardsChannel = strings.TrimSpace(s.CardsClient), strings.TrimSpace(s.CardsChannel)

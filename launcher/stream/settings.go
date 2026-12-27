@@ -44,10 +44,9 @@ type settings struct {
 	// SoundReady is false until the mic and PC sound were set up to the end.
 	SoundReady bool `json:"sound_ready"`
 
-	// The channel name is enough for chat. The two links can hold a private
-	// widget token, so the page only ever hears whether they are set.
+	// The channel name is enough for chat. The alerts link can hold a
+	// private widget token, so the page only ever hears whether it is set.
 	Channel   string `json:"channel"`
-	ChatURL   string `json:"chat_url"`
 	AlertsURL string `json:"alerts_url"`
 
 	// Viewer cards. The secret is locked to this Windows account (protect)
@@ -123,9 +122,6 @@ var channelName = regexp.MustCompile(`^[A-Za-z0-9_]{3,25}$`)
 func (s settings) widgetURL(source string) string {
 	if source == srcAlerts {
 		return s.AlertsURL
-	}
-	if s.ChatURL != "" {
-		return s.ChatURL
 	}
 	if channelName.MatchString(s.Channel) {
 		return "https://www.twitch.tv/popout/" + strings.ToLower(s.Channel) + "/chat?darkpopout"

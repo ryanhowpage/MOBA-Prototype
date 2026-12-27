@@ -1,6 +1,6 @@
-@font-face{font-family:"Chakra Petch";font-weight:600;src:url(art/ChakraPetch-SemiBold.ttf)}
-@font-face{font-family:"Chakra Petch";font-weight:700;src:url(art/ChakraPetch-Bold.ttf)}
-@font-face{font-family:"Inter";font-weight:100 900;src:url(art/Inter-Variable.ttf)}
+@font-face{font-family:"Chakra Petch";font-weight:600;src:url(/shared/chakra-petch-semibold.woff2)}
+@font-face{font-family:"Chakra Petch";font-weight:700;src:url(/shared/chakra-petch-bold.woff2)}
+@font-face{font-family:"Inter";font-weight:100 900;src:url(/shared/inter.woff2)}
 :root{--void:#0B0F1A;--edge:#2A3550;--ink:#E8ECF4;--ink2:#A7B1C6;--violet:#7650E8;--cyan:#8FEFFF}
 *{box-sizing:border-box;margin:0}
 html,body{width:1920px;height:1080px;overflow:hidden;background:transparent}

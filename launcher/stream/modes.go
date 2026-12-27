@@ -168,35 +168,35 @@ func (e *engine) openScenes() error {
 // ------------------------------------------------------------------- cast
 
 // castState says how far the broadcast scenes are.
-func castState(c *obsClient) (string, error) {
+func castState(c *obsClient) (state string, here bool, err error) {
 	list, err := c.call("GetSceneCollectionList", nil)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if str(list, "currentSceneCollectionName") != castCollection {
 		if slices.Contains(names(list, "sceneCollections", ""), castCollection) {
-			return obsOther, nil
+			return obsOther, false, nil
 		}
-		return obsUnmade, nil
+		return obsUnmade, false, nil
 	}
 	got, err := c.call("GetSceneList", nil)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	have := names(got, "scenes", "sceneName")
 	for _, s := range castScenes {
 		if !slices.Contains(have, s) {
-			return obsUnmade, nil // the game is still at it, or stopped halfway
+			return obsUnmade, true, nil // the game is still at it, or stopped halfway
 		}
 	}
-	return obsReady, nil
+	return obsReady, true, nil
 }
 
 // buildCast makes the broadcast scenes ready for this app: they get the scene
 // behind Hide Screen, and this PC's mic and webcam. Everything else in them
 // belongs to the game. Hold work.
 func (e *engine) buildCast(c *obsClient) error {
-	state, err := castState(c)
+	state, _, err := castState(c)
 	if err != nil {
 		return err
 	}
@@ -526,13 +526,7 @@ func (e *engine) hearNames(data obj) {
 
 // findDevices refreshes the lists of webcams and mics for Cast.
 func (e *engine) findDevices(c *obsClient) {
-	e.work.Lock()
-	look := time.Since(e.camerasAt) > 20*time.Second
-	if look {
-		e.camerasAt = time.Now()
-	}
-	e.work.Unlock()
-	if !look {
+	if !e.deviceTime() {
 		return
 	}
 	cams, _ := listWebcams(c) // the page says what to check when there are none

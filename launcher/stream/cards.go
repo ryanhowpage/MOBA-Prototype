@@ -151,6 +151,12 @@ var (
 	channelID = regexp.MustCompile(`^[0-9]{1,20}$`)
 )
 
+// wantsTips says whether Viewer Cards are on and set up.
+func (e *engine) wantsTips() bool {
+	s := e.settings()
+	return s.Mode == modePlay && s.Cards && s.CardsClient != "" && s.CardsSecret != "" && s.CardsChannel != ""
+}
+
 func (e *engine) cardKeys() (cardKeys, bool) {
 	s := e.settings()
 	if !s.Cards || s.CardsClient == "" || s.CardsSecret == "" || s.CardsChannel == "" {

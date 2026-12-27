@@ -6,7 +6,10 @@ set -e
 cd "$(dirname "$0")"
 rm -rf overlay/portraits
 mkdir -p overlay/portraits overlay/music
-cp ../../art/portraits_broadcast/*.png overlay/portraits/
+# No bigger than a Stream Deck key, the largest place they show.
+for p in ../../art/portraits_broadcast/*.png; do
+	ffmpeg -nostdin -v error -y -i "$p" -vf scale=144:144:flags=lanczos "overlay/portraits/${p##*/}"
+done
 # The game's four tracks, one after the other, for the idle scenes.
 # The middle two are mixed about 2 dB louder than the others.
 M=../../audio/music

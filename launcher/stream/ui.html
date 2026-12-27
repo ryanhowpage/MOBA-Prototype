@@ -5,8 +5,8 @@
 <title>The Relay</title>
 <style>
 /* Colors are the game's tokens (core/dark_relay.gd). Cyan is for things you can press. */
-@font-face{font-family:"Chakra Petch";font-weight:700;src:url(/overlay/art/ChakraPetch-Bold.ttf)}
-@font-face{font-family:Inter;font-weight:100 900;src:url(/overlay/art/Inter-Variable.ttf)}
+@font-face{font-family:"Chakra Petch";font-weight:700;src:url(/shared/chakra-petch-bold.woff2)}
+@font-face{font-family:Inter;font-weight:100 900;src:url(/shared/inter.woff2)}
 :root{color-scheme:dark;--void:#0B0F1A;--rail:#0E1424;--panel:#121829;--well:#0A0E19;--edge:#2A3550;--selected:#24304F;--ink:#E8ECF4;--ink2:#A7B1C6;--violet:#7650E8;--cyan:#8FEFFF;--act:#4FC3F7;--red:#E5484D;--bad:#FF8A84;--gold:#F2C14E;--dev:#FFB36B}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -268,7 +268,7 @@ th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1
       <div id="versions">
         <button data-id="main"><b>Main</b><span></span></button>
         <button data-id="beta" hidden><b>DEV Build</b><span></span></button>
-        <button data-id="vtest" hidden><b>Voyager Test</b><span></span></button>
+
       </div>
       <button id="codeBtn" class="link">Enter Tester Code</button>
       <form id="codeRow" hidden>
@@ -397,21 +397,14 @@ th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1
 </dialog>
 <div id="toast" role="alert" hidden></div>
 
+<script src="/shared/page.js"></script>
 <script>
 "use strict";
 const APP_NAME = "Spectator"; // the only place the app's own name is written
-const $ = id => document.getElementById(id), all = q => [...document.querySelectorAll(q)];
 let now = null, steps = [], toastTimer = 0, confirmUntil = 0;
 let screen = "", switching = false;
 $("app").textContent = APP_NAME; document.title = "The Relay " + APP_NAME;
 
-// All text from servers goes in as text, never as HTML.
-function el(tag, text, cls) {
-  const e = document.createElement(tag);
-  if (text) e.textContent = text;
-  if (cls) e.className = cls;
-  return e;
-}
 function toast(text, good) {
   $("toast").textContent = text; $("toast").className = good ? "good" : ""; $("toast").hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 5000);
@@ -895,120 +888,16 @@ function preview() {
 }
 
 // --------------------------------------------- the game's files and account
-const NAMES = {main: "Main", beta: "DEV Build", vtest: "Voyager Test"};
-const TAGS = {main: "LIVE", beta: "DEV BUILD", vtest: "OFFLINE ONLY"};
-const rows = all("#versions button");
-let view = {}, shownNews = "";
-// The window hands these functions to the page. A plain browser has none.
-const launcher = (name, ...args) => window["launcher" + name] && window["launcher" + name](...args);
+// shared/page.js draws most of it.
 function mainLabel(v) {
   const b = v.button || "Checking";
   return b === "Play" || b === "Play Installed" ? "Open Spectator" : b === "Running" ? "Spectator Open" : b;
 }
-const percentOf = v => v.busy ? Math.min(100, v.percent || 0) : 0;
-
-function day(date) { // "2026-12-21" -> "Dec 21"
-  const d = new Date(date + "T12:00:00");
-  return isNaN(d) ? date || "" : d.toLocaleDateString("en-US", {month: "short", day: "numeric"});
-}
-const base = v => /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1):)/.test(v.artBase || "") ? v.artBase : "";
-const picture = (v, image) => base(v) && /^[0-9a-f]{64}$/.test(image || "") ? `${base(v)}objects/${image.slice(0, 2)}/${image}` : "";
-// Builds published before the news page have only their notes.
-function newsFromNotes(notes) {
-  if (!notes.length) return {headline: "", features: []};
-  const first = notes[0], clean = t => String(t || "").replace(/^New: /, "");
-  const title = clean(first.title).split(/[,:;.](?:\s|$)/)[0];
-  let features = notes.map(n => ({title: clean(n.title), text: (n.notes || [])[0]}));
-  const named = (first.notes || []).map(n => /^([A-Z][^:.]{1,30}): ([^]+)$/.exec(n)).filter(Boolean);
-  if (named.length > 2) features = named.map(m => ({title: m[1], text: m[2]}));
-  return {headline: title.length <= 48 ? title : "Latest Changes", patch: first.patch, date: first.date, features: features.slice(0, 3)};
-}
-function renderNews(v) {
-  const key = JSON.stringify([v.channel, !!v.busy && !(v.notes || []).length, v.news, v.notes, v.artBase]);
-  if (key === shownNews) return;
-  shownNews = key;
-  const notes = v.notes || [], news = v.news || newsFromNotes(notes);
-  $("tag").textContent = TAGS[v.channel] || "";
-  $("tag").className = v.channel === "main" ? "" : "dev";
-  $("when").textContent = [news.patch && "Patch " + news.patch, day(news.date)].filter(Boolean).join(", ");
-  $("headline").textContent = news.headline || NAMES[v.channel] || "";
-  const features = (news.features || []).slice(0, 3).map(f => { const row = el("div"); row.append(el("b", f.title), el("span", f.text)); return row; });
-  if (!features.length) features.push(el("span", v.busy ? "Checking for news..." : "No patch notes for this build."));
-  $("features").replaceChildren(...features);
-  $("allNotes").hidden = !notes.length;
-  if (!notes.length && $("sheet").open) $("sheet").close();
-  $("notes").replaceChildren(...notes.flatMap(n => {
-    const head = el("h3", n.title), list = el("ul");
-    head.append(el("small", day(n.date)));
-    list.append(...(n.notes || []).map(line => el("li", line)));
-    return [head, list];
-  }));
-  const fresh = (news.voyagers || []).filter(n => picture(v, n.image)).slice(0, 4), tiles = $("fresh").lastElementChild;
-  $("fresh").hidden = !fresh.length;
-  tiles.replaceChildren(...fresh.map(n => {
-    const tile = el("div", "", "tile"), img = el("img");
-    img.alt = ""; img.src = picture(v, n.image);
-    img.onerror = () => { tile.remove(); $("fresh").hidden = !tiles.childElementCount; }; // offline: no broken pictures
-    tile.append(img, el("div", n.name, "d"), el("p", n.title));
-    return tile;
-  }));
-}
-function renderAccount(v) {
-  const p = v.player || {}, signed = !!p.id, src = p.avatar_url || "", img = $("avatar");
-  $("reauthDev").hidden = !signed || !p.reauth_for_dev || !!v.waiting;
-  $("signIn").hidden = signed || !!v.waiting;
-  $("cancelLogin").hidden = !v.waiting;
-  $("me").hidden = !signed;
-  if (!signed) openMenu(false);
-  $("player").textContent = p.display_name || "";
-  $("accountMessage").textContent = $("profileMessage").textContent = v.accountMessage || "";
-  $("initials").textContent = (p.display_name || "").split(/ +/).slice(0, 2).map(s => s[0]).join("").toUpperCase();
-  if (img.dataset.src !== src) {
-    img.dataset.src = src;
-    img.hidden = true;
-    img.onload = () => { img.hidden = false; $("initials").hidden = true; };
-    img.onerror = () => { img.hidden = true; $("initials").hidden = false; };
-    if (src.startsWith("https://cdn.discordapp.com/avatars/")) img.src = src;
-    else img.removeAttribute("src");
-  }
-  $("initials").hidden = !img.hidden;
-  if (!signed && $("profilePanel").open) $("profilePanel").close();
-  if (!$("profilePanel").open) $("newName").value = p.display_name || "";
-  const matches = (v.matches || []).slice(0, 20);
-  $("matches").hidden = !matches.length;
-  $("noMatches").hidden = !!matches.length;
-  $("matches").tBodies[0].replaceChildren(...matches.map(m => {
-    const row = el("tr");
-    for (const value of [new Date(m.finished_at * 1000).toLocaleDateString(), m.map, m.voyager, m.won ? "Win" : "Loss", [m.kills, m.deaths, m.assists].join("/")])
-      row.insertCell().textContent = value;
-    return row;
-  }));
-}
-// Asks about the last crash. Nothing leaves the PC unless Send Report is pressed.
-function renderCrash(c) {
-  const panel = $("crashPanel");
-  if (!c) { if (panel.open) panel.close(); return; }
-  const nextQuestion = panel.dataset.id !== c.id;
-  if (nextQuestion) {
-    panel.dataset.id = c.id;
-    $("crashNote").value = "";
-    $("crashNever").checked = false;
-    openCrashText(false);
-  }
-  $("crashTitle").textContent = c.title;
-  $("crashWhen").textContent = c.when;
-  $("crashText").textContent = c.text;
-  $("crashMessage").textContent = c.message || "";
-  $("crashSend").textContent = c.sending ? "Sending" : c.message ? "Try Again" : "Send Report";
-  for (const id of ["crashSend", "crashSkip", "crashNote", "crashNever"]) $(id).disabled = !!c.sending;
-  // Not in the way of someone on air: the question waits until they stop.
-  if (!panel.open && !$("profilePanel").open && !$("sheet").open && !(now && now.live)) { panel.showModal(); $("crashNote").focus(); }
-  else if (panel.open && nextQuestion) $("crashNote").focus(); // a stray Enter must not send the next report
-}
-function openCrashText(open) {
-  $("crashText").hidden = !open;
-  $("crashMore").textContent = open ? "Hide The Full Report" : "Show The Full Report";
-  $("crashMore").setAttribute("aria-expanded", open);
+// Not in the way of someone on air: the crash question waits until they stop.
+crashWaits = () => $("sheet").open || !!(now && now.live);
+function openNotes(open) {
+  if (open) $("sheet").showModal();
+  else if ($("sheet").open) $("sheet").close();
 }
 function render(v) {
   view = v;
@@ -1017,27 +906,8 @@ function render(v) {
   renderNews(v);
   const button = v.button || "Checking", percent = Math.floor(percentOf(v));
   const label = mainLabel(v) + (percent ? ` ${percent}%` : "");
-  const states = Object.fromEntries((v.versions || []).map(r => [r.id, r.state]));
-  for (const row of rows) {
-    const id = row.dataset.id, on = id === v.channel;
-    row.hidden = !(id in states);
-    row.setAttribute("aria-pressed", on);
-    row.disabled = !!v.busy;
-    row.lastElementChild.textContent = on && (v.busy || button === "Running") ? label : states[id] || "";
-  }
-  const signed = !!(v.player || {}).id;
-  if (signed || v.betaUnlocked) $("codeRow").hidden = true;
-  $("codeBtn").hidden = signed || !!v.betaUnlocked || !$("codeRow").hidden;
-  $("name").textContent = NAMES[v.channel] || v.label || "";
-  const patch = (v.news || (v.notes || [])[0] || {}).patch;
-  if (patch) $("name").append(" ", el("span", "Patch " + patch));
-  $("status").textContent = v.status || "";
-  $("status").className = v.bad ? "bad" : "";
-  $("builds").textContent = `Installed: ${v.installed || "Not Installed"}  ·  On The Server: ${v.latest || "Unknown"}`;
-  $("button").textContent = label;
-  $("fill").style.width = percentOf(v) + "%";
+  renderBuild(v, label);
   $("play").disabled = !pressable();
-  $("verify").disabled = !!v.busy || button === "Running";
   $("ver").textContent = v.version ? APP_NAME + " v" + v.version : "";
   // The same news for whoever is on Home or in Setup.
   $("home-game").hidden = !(v.busy || button === "Running" || v.bad);
@@ -1047,33 +917,9 @@ function render(v) {
   if (!now || now.mode === "cast") light("s-game", button === "Running" ? "on" : v.busy ? "warn" : "", button === "Running" ? "Spectator Open" : v.busy ? label : "Spectator Closed");
   if (now) drawStart(now);
 }
-function openMenu(open) { $("menu").hidden = !open; $("me").setAttribute("aria-expanded", open); }
-function openCode(open) { $("codeRow").hidden = !open; $("codeBtn").hidden = open; (open ? $("code") : $("codeBtn")).focus(); }
 window.render = render;
-const click = (id, f) => $(id).addEventListener("click", f);
-for (const row of rows) row.onclick = () => { if (row.dataset.id !== view.channel) launcher("Pick", row.dataset.id); };
-for (const b of all("[data-link]")) b.onclick = () => launcher("Link", b.dataset.link);
-click("signIn", () => launcher("SignIn"));
-click("reauthDev", () => launcher("SignIn"));
-click("cancelLogin", () => launcher("CancelSignIn"));
-click("me", () => openMenu($("menu").hidden));
-click("signOut", () => { openMenu(false); launcher("SignOut"); });
-click("profile", () => { openMenu(false); $("profilePanel").showModal(); launcher("Profile"); });
-click("closeProfile", () => $("profilePanel").close());
-click("allNotes", () => $("sheet").showModal());
-click("closeNotes", () => $("sheet").close());
-for (const id of ["profilePanel", "sheet"]) $(id).addEventListener("close", () => renderCrash(view.crash));
-click("crashMore", () => openCrashText($("crashText").hidden));
-click("crashSend", () => launcher("CrashSend", view.crash.id, $("crashNote").value, $("crashNever").checked));
-click("crashSkip", () => launcher("CrashSkip", view.crash.id, $("crashNever").checked));
-$("crashPanel").addEventListener("cancel", e => { e.preventDefault(); if (!(view.crash || {}).sending) $("crashSkip").click(); });
-click("play", () => launcher("Press"));
-click("verify", () => launcher("Verify"));
-click("folder", () => launcher("OpenFolder"));
-click("codeBtn", () => openCode(true));
-click("codeCancel", () => openCode(false));
-$("codeRow").addEventListener("submit", e => { e.preventDefault(); launcher("Code", $("code").value); });
-$("renameForm").addEventListener("submit", e => { e.preventDefault(); launcher("Rename", $("newName").value); });
+connectButtons();
+$("sheet").addEventListener("close", () => renderCrash(view.crash));
 document.addEventListener("click", e => { if (!$("account").contains(e.target)) openMenu(false); });
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;

@@ -30,7 +30,7 @@ var testCopy string
 
 func isSpectator() bool { return spectator.Load() }
 
-// appFlavor names the app to the page and in crash reports: "" or "spectator".
+// appFlavor names the app in crash reports: "" or "spectator".
 func appFlavor() string {
 	if isSpectator() {
 		return "spectator"

@@ -101,7 +101,9 @@ type engine struct {
 
 func newEngine(file, base string) *engine {
 	set := loadSettings(file)
-	set.musicFile = placeMusic(filepath.Dir(file))
+	if set.PlayAllowed { // only its scenes have music
+		set.musicFile = placeMusic(filepath.Dir(file))
+	}
 	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1), starting: map[string]time.Time{}, trying: map[string]cameraTry{},
 		told: [2]string{set.Streamer, set.Caster2}}
 }
@@ -182,8 +184,8 @@ func (e *engine) apply() error {
 	return nil
 }
 
-func sources(s settings) [12]string {
-	return [12]string{s.Claude, s.Demo, s.Tools, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn), s.MicDevice, fmt.Sprint(s.Music), fmt.Sprint(s.MusicVolume)}
+func sources(s settings) [11]string {
+	return [11]string{s.Claude, s.Demo, s.Tools, s.Game, s.Camera, s.Channel, s.AlertsURL, fmt.Sprint(s.CameraOn), s.MicDevice, fmt.Sprint(s.Music), fmt.Sprint(s.MusicVolume)}
 }
 
 // run keeps the app connected to OBS and its picture of OBS up to date.
@@ -418,8 +420,17 @@ func (e *engine) soundReady(on bool) error {
 }
 
 func (e *engine) hasInput(c *obsClient, name string) bool {
-	_, err := c.call("GetInputMute", obj{"inputName": name})
-	return err == nil
+	there, _ := sound(c, name)
+	return there
+}
+
+// sound says whether OBS has a source for sound, and whether it is on.
+func sound(c *obsClient, name string) (there, on bool) {
+	if name == "" {
+		return false, false
+	}
+	m, err := c.call("GetInputMute", obj{"inputName": name})
+	return err == nil, err == nil && !yes(m, "inputMuted")
 }
 
 func (e *engine) poll(c *obsClient, slow bool) error {
@@ -478,7 +489,7 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	cast := set.Mode == modeCast
 	if cast {
 		// The game makes these scenes, so they can come and go at any time.
-		state, err := castState(c)
+		state, here, err := castState(c)
 		if err != nil {
 			return err
 		}
@@ -497,33 +508,33 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 			e.obsNote = ""
 		}
 		e.mu.Unlock()
+		if !here {
+			return nil
+		}
 	}
 	if !ready {
 		return nil
 	}
-	list, err := c.call("GetSceneCollectionList", nil)
-	if err != nil {
-		return err
-	}
-	if str(list, "currentSceneCollectionName") != set.collection() {
-		e.mu.Lock()
-		e.obsState = obsOther
-		e.mu.Unlock()
-		return nil
-	}
-	on := func(name string) bool {
-		if name == "" {
-			return false
+	if !cast {
+		list, err := c.call("GetSceneCollectionList", nil)
+		if err != nil {
+			return err
 		}
-		m, err := c.call("GetInputMute", obj{"inputName": name})
-		return err == nil && !yes(m, "inputMuted")
+		if str(list, "currentSceneCollectionName") != set.collection() {
+			e.mu.Lock()
+			e.obsState = obsOther
+			e.mu.Unlock()
+			return nil
+		}
 	}
-	micOn, gameOn, pcOn := on(mic), on(set.gameSound()), on(pc)
+	_, micOn := sound(c, mic)
+	_, gameOn := sound(c, set.gameSound())
+	_, pcOn := sound(c, pc)
 	e.mu.Lock()
 	e.micOn, e.gameOn, e.pcOn = micOn, gameOn, pcOn
 	e.mu.Unlock()
 	if cast {
-		hasCall, callOn := e.hasInput(c, castCallSound), on(castCallSound)
+		hasCall, callOn := sound(c, castCallSound)
 		e.mu.Lock()
 		e.hasCall, e.callOn = hasCall, callOn
 		e.mu.Unlock()
@@ -560,6 +571,22 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	return nil
 }
 
+// deviceTime says whether to list the webcams and mics again. Asking Windows
+// for them is slow and they rarely change, so a stream or recording isn't
+// disturbed for it unless a list is still empty.
+func (e *engine) deviceTime() bool {
+	e.mu.Lock()
+	leave := (e.live || e.recording) && len(e.cameras) > 0 && len(e.mics) > 0
+	e.mu.Unlock()
+	e.work.Lock()
+	defer e.work.Unlock()
+	if leave || time.Since(e.camerasAt) <= 20*time.Second {
+		return false
+	}
+	e.camerasAt = time.Now()
+	return true
+}
+
 // findWindows refreshes the lists of windows and cameras, and connects the
 // Claude, Design Tools and game windows by itself when they open.
 func (e *engine) findWindows(c *obsClient) error {
@@ -567,13 +594,7 @@ func (e *engine) findWindows(c *obsClient) error {
 	if err != nil {
 		return err
 	}
-	// Asking Windows for cameras and mics is slow, and they rarely change.
-	e.work.Lock()
-	look := time.Since(e.camerasAt) > 20*time.Second
-	if look {
-		e.camerasAt = time.Now()
-	}
-	e.work.Unlock()
+	look := e.deviceTime()
 	var cams, mics []choice
 	if look {
 		cams, _ = choices(c, srcCamera, kind.cameraField)

@@ -47,7 +47,7 @@ func New(o Options) (*App, error) {
 		a.e.carrier, a.e.engineHome = o.Exe, filepath.Dir(home)
 	}
 	if o.Play && !a.e.set.PlayAllowed {
-		a.e.set.PlayAllowed = true
+		a.e.set.PlayAllowed, a.e.set.musicFile = true, placeMusic(o.Dir)
 		if err := saveSettings(file, a.e.set); err != nil {
 			return nil, err
 		}
@@ -105,7 +105,7 @@ func whoHas(url string) error {
 // the Ctrl+Alt+H shortcut. failed hears about a Hide Screen by shortcut that
 // did not work.
 func (a *App) Run(failed func(error)) {
-	if feed, err := listenFeed(a.e.onPacket); err == nil {
+	if feed, err := listenFeed(a.e.wantsTips, a.e.onPacket); err == nil {
 		a.closes = append(a.closes, feed)
 	}
 	on := watchHotkey(func() {

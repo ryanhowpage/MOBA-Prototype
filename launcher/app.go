@@ -58,7 +58,6 @@ type View struct {
 	Bad      bool         `json:"bad"`
 	Percent  float64      `json:"percent"`
 	Version  string       `json:"version"`
-	App      string       `json:"app"` // "" for the launcher, "spectator" for the Spectator app
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
@@ -168,7 +167,7 @@ func NewApp(dir string) *App {
 	if a.channels[p.Channel] != nil && private(p.Channel) && a.betaCode != "" {
 		a.view.Channel = p.Channel
 	}
-	a.view.Version, a.view.App = appVersion(), appFlavor()
+	a.view.Version = appVersion()
 	return a
 }
 

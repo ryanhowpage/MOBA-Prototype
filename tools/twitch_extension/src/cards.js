@@ -1,7 +1,7 @@
 "use strict";
 // Shows what an item or ability does when a viewer hovers it on the stream.
 //
-// The Relay Stream app on the streamer's PC sends the cards through Twitch
+// The Relay Spectator on the streamer's PC sends the cards through Twitch
 // (launcher/stream/cards.go): where each icon sits in the picture, and the
 // text the game itself shows for it. Nothing is stored, no viewer data is
 // read, and nothing is loaded from anywhere but Twitch.

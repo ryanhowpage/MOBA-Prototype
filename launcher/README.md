@@ -189,9 +189,10 @@ The window is an HTML page (`ui.html`) shown through Microsoft Edge WebView2,
 which comes with Windows 10 and 11. On a PC without it the launcher offers
 Microsoft's installer. The page is laid out at 1120x680 and zoomed to the
 window, which follows the Windows display scale and shrinks on small screens.
-`page.go` writes the files in `assets/` into the page: Latin subsets of the
-game's fonts (made with `pyftsubset` from `art/fonts/`), the logo, and the art
-shown when a build has no pictures of its own.
+`page.go` writes these files into the page: from `shared/`, Latin subsets of the
+game's fonts (made with `pyftsubset` from `art/fonts/`) and `page.js`, the
+news, account and crash question code that the Spectator's page loads too; from
+`assets/`, the logo and the art shown when a build has no pictures of its own.
 
 To try a launcher before it is released, run `RelayLauncher.exe -preview`: it
 skips updating itself to the published one.
