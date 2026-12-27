@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders]:
+	for test in [orders, jumps]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -52,3 +52,27 @@ func orders() -> void:
 		c.stun_time = 0
 		c._tick_attack_move()
 		check(c.attack_target == foe if kind == "attack" else c.move_target == dest, "D1 " + kind)
+
+
+func jumps() -> void:
+	for id in ["lagrange", "drogue", "parsec", "geyser"]:
+		var c := champ(id)
+		c.apply_slow(0.3, 1.5)
+		c.apply_haste(0.2, 0.0, 1.5)
+		c.silence_time = 1.5
+		c.mark_time = 1
+		c.shred_time = 1
+		c.shred_stacks = 2
+		c.burn_time = 1.5
+		if id == "drogue":
+			c.drogue_drop_ability = c.abilities.R
+		if id == "geyser":
+			c.geyser.landing = c.abilities.R
+		c.start_long_jump(Vector3.RIGHT * 5, 1.25, c.abilities.R)
+		for i in 5:
+			c._simulate(0.25)
+		check(c.slow_time == 0.25 and c.silence_time == 0.25 and c.haste_time == 0.25
+				and c.mark_time == 0 and c.shred_stacks == 0 and c.burn_time == 0.25, "D2 timers " + id)
+		check(c.jump_time == 0 and c.targetable and c.stasis_time == 0 and c.position.x == 5
+				and c.drogue_drop_ability == null and (c.geyser == null or c.geyser.landing == null)
+				and (id != "lagrange" or c.damage_cut_time > 0), "D2 landing " + id)

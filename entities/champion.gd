@@ -1497,7 +1497,12 @@ func _simulate(delta: float) -> void:
 	if stow_until > 0.0 or stow_mark_target != null:
 		StowawayKit.tick(self, delta)
 	if jump_time > 0.0:
-		_tick_long_jump(delta)
+		# Stasis returns false even on its final tick. Landing has its own clock.
+		if stasis_time > 0.0 and haste_time > 0.0:
+			_tick_hastes(delta)
+		_tick_status(delta)
+		if alive:
+			_tick_long_jump(delta)
 		return
 	if data != null and data.passive != null and data.passive.effect == "high_orbit":
 		DrogueKit.tick(self)
