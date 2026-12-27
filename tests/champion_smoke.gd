@@ -1104,10 +1104,11 @@ func _charge_hit(p, enemy, a: AbilityData, spot: Vector3, hold: float) -> Dictio
 	var hp0: float = enemy.hp
 	p.begin_charge(a.key, spot, hold)
 	var fired_alone := false
-	var until := Time.get_ticks_msec() + int((a.charge_time + 1.0) * 1000.0)
+	var left: float = a.charge_time + 1.0
 	var stun := 0.0
-	while Time.get_ticks_msec() < until:
+	while left > 0.0:
 		await get_tree().process_frame
+		left -= get_process_delta_time()
 		# Keep it in place while charging, so only the charge differs.
 		if p.is_charging():
 			_place(enemy, spot)
@@ -1306,11 +1307,12 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false
 			var was_airborne := false
-			var until := Time.get_ticks_msec() + int((a.delay + 0.8) * 1000.0)
-			while Time.get_ticks_msec() < until:
+			var left: float = a.delay + 0.8
+			while left > 0.0:
 				was_stunned = was_stunned or enemy.stun_time > 0.0
 				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			if a.knockup:
 				_check(was_airborne, label + ": knocks the enemy up")
 			if a.deals_damage():
@@ -1346,11 +1348,12 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"field":
 			var was_slowed := false
 			var was_stunned := false
-			var until := Time.get_ticks_msec() + int((a.delay + 1.2) * 1000.0)
-			while Time.get_ticks_msec() < until:
+			var left: float = a.delay + 1.2
+			while left > 0.0:
 				was_slowed = was_slowed or enemy.slow_time > 0.0
 				was_stunned = was_stunned or enemy.stun_time > 0.0
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			if a.damage > 0.0:
 				_check(enemy.hp < hp_before, label + ": burns the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.slow_pct > 0.0:
@@ -1651,19 +1654,21 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				label + ": covers what is in front of you, not behind")
 		"wave":
 			var was_slowed := 0.0
-			var until := Time.get_ticks_msec() + int((dist / maxf(a.speed, 0.1) + 0.8) * 1000.0)
+			var left: float = dist / maxf(a.speed, 0.1) + 0.8
 			# Watch every frame: an earlier zone may still be slowing the enemy less.
-			while Time.get_ticks_msec() < until and was_slowed < a.slow_pct - 0.01:
+			while left > 0.0 and was_slowed < a.slow_pct - 0.01:
 				if enemy.slow_time > 0.0:
 					was_slowed = maxf(was_slowed, enemy.slow_pct)
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			if a.damage > 0.0 or a.ap_ratio > 0.0:
 				_check(enemy.hp < hp_before, label + ": the wave reaches and hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.silence_duration > 0.0:
 				var silenced: bool = enemy.silence_time > 0.0
-				var until_s := Time.get_ticks_msec() + int((dist / maxf(a.speed, 0.1) + 0.8) * 1000.0)
-				while not silenced and Time.get_ticks_msec() < until_s:
+				var left_s: float = dist / maxf(a.speed, 0.1) + 0.8
+				while not silenced and left_s > 0.0:
 					await get_tree().process_frame
+					left_s -= get_process_delta_time()
 					silenced = enemy.silence_time > 0.0
 				_check(silenced, label + ": the wave silences the enemy")
 			if a.slow_pct > 0.0:
@@ -1680,10 +1685,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			p.resist_bonus_time = 0.0
 		"trail_charge":
 			var was_stunned := false
-			var until := Time.get_ticks_msec() + 1200
-			while Time.get_ticks_msec() < until:
+			var left: float = 1.2
+			while left > 0.0:
 				was_stunned = was_stunned or enemy.stun_time > 0.0
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			_check(enemy.hp < hp_before, label + ": charges into the enemy Voyager and hits it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			_check(was_stunned, label + ": stuns the first Voyager it reaches")
 			_check(_flat(p.global_position, me) > 1.0 and _flat(p.global_position, enemy.global_position) < 2.5, label + ": stops at the Voyager it hit")
@@ -1989,10 +1995,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 					_check(OrbitKit.windup_for(p, r, ally) < r.delay, label + ": Transfer Orbit to that ally winds up faster (%.2f s, normally %.2f s)" % [OrbitKit.windup_for(p, r, ally), r.delay])
 		"mooring_line":
 			var was_airborne := false
-			var until := Time.get_ticks_msec() + 900
-			while Time.get_ticks_msec() < until:
+			var left: float = 0.9
+			while left > 0.0:
 				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			_check(enemy.hp < hp_before, label + ": reels into the enemy and hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			_check(was_airborne, label + ": knocks the enemy up")
 			_check(OrbitKit.moorings_of(p).size() >= 1, label + ": leaves a Mooring buoy")
