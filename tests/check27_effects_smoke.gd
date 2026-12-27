@@ -36,6 +36,7 @@ func run() -> void:
 	teeth()
 	designator()
 	halo()
+	fall()
 	palettes()
 	recipes(u)
 	Game.world = null
@@ -219,6 +220,25 @@ func halo() -> void:
 		turns += angle_difference(last, model._halo.rotation.z)
 	check(absf(turns - 1.2 - TAU * 3) < 0.01, "E36 three extra halo turns")
 	u.free()
+
+
+func fall() -> void:
+	for speed in [0.0, 5.0]:
+		var model = ChampionModel.create(load("res://data/vesper.tres"), Color.BLUE)
+		add_child(model)
+		for frame in 60:
+			model.update_state(1.0 / 60.0, speed, 6, false, false)
+		var last: float = model.leg_l.rotation.x
+		model.on_death()
+		var low := 1.0
+		for frame in 42:
+			model.update_state(1.0 / 60.0, 0, 6, false, false)
+			if frame == 0:
+				check(absf(last - model.leg_l.rotation.x) < 0.15, "E37 no thigh snap")
+			for knee in [model._knee_l, model._knee_r]:
+				low = minf(low, (knee.global_transform * Vector3(0, model.THIGH - model.LEG, 0)).y)
+		check(low >= -0.01, "E37 ankle minimum " + str(low))
+		model.free()
 
 
 func palettes() -> void:
