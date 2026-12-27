@@ -111,6 +111,8 @@ func transitions() -> void:
 		["lumen_lucky_goldfish", 1, "_drone", -1],
 		["torque_drill_dragon", 1, "_bit", -1],
 		["lagrange_still_point", 1, "_gyro", -1],
+		["monolith_city_that_walks", 1, "_debris", 2],
+		["monolith_city_that_walks", 1, "_debris", 3],
 	]:
 		var m := make(row[0], row[1])
 		var part: Node3D = m.get(row[2]) if row[3] < 0 else m.get(row[2])[row[3]]
