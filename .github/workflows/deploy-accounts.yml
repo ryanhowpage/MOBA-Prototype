@@ -4,6 +4,7 @@ on:
     branches: [beta/nebula-touched]
     paths:
       - tools/accounts/**
+      - '!tools/accounts/**/*.md'
       - deploy/accounts/**
       - data/accounts/box.pub
       - .github/workflows/deploy-accounts.yml
