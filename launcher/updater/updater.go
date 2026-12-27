@@ -241,7 +241,7 @@ func (c *Channel) Running() bool {
 
 // Check fetches the channel's manifest and works out which files need
 // downloading. Files untouched since install are trusted from the record.
-func (c *Channel) Check(progress Progress) error { return c.check(progress, true) }
+func (c *Channel) Check() error { return c.check(nil, true) }
 
 // Verify is Check without trusting the install record: it re-hashes every
 // installed file, so damaged or edited files show up in Needed.
@@ -270,7 +270,7 @@ func (c *Channel) check(progress Progress, trustRecord bool) error {
 		known = nil
 	}
 	for i, f := range m.Files {
-		if progress != nil && !trustRecord {
+		if progress != nil {
 			progress(int64(i), int64(len(m.Files)), "Verifying "+f.Path)
 		}
 		if !c.fileMatches(f, known[f.Path]) {
