@@ -590,6 +590,8 @@ var _players_joined := 0
 ## peer ids that connected but haven't said hello yet -> seconds connected
 var _pending := {}
 var _units_by_id := {}
+# Last visible economy per team survives connection changes, never a new match.
+var _roster_seen := {}
 var _next_id := 1
 var _tick := 0
 var status_file := ""
@@ -990,6 +992,7 @@ func world_ready(w) -> void:
 	_scene = w
 	world = null
 	_units_by_id.clear()
+	_roster_seen.clear()
 	_new_effects.clear()
 	_new_fx_events.clear()
 	_live_effects.clear()
@@ -1041,6 +1044,7 @@ func attach_world(w) -> void:
 	_sent_load_progress.clear()
 	world = w
 	_units_by_id.clear()
+	_roster_seen.clear()
 	_new_effects.clear()
 	_live_effects.clear()
 	_restart_left = -1.0
@@ -4016,30 +4020,43 @@ func _roster_rows() -> Array:
 	return out
 
 
+## A returning player starts with an empty delta cache but shares the
+## team's sightings. Keep only the four private scoreboard fields.
+func _roster_for(peer: Dictionary, rows: Array) -> Array:
+	var team: int = peer.champ.team
+	if Game.is_eliminated(team):
+		return rows
+	var seen: Dictionary = _roster_seen.get_or_add(team, {})
+	var result := []
+	for row in rows:
+		var unit = _units_by_id.get(row[0])
+		var view: Array = row
+		if row[1] != team:
+			if is_instance_valid(unit) and Game.can_see(team, unit):
+				seen[row[0]] = [row[3], row[6], row[7], row[8]]
+			else:
+				view = row.duplicate()
+				var old: Array = seen.get(row[0], [1, 0, 0, []])
+				view[3] = old[0]
+				view[6] = old[1]
+				view[7] = old[2]
+				view[8] = old[3]
+		# Public countdown only. A client may still be loading when the
+		# first roster arrives, so keep it current until the respawn.
+		if is_instance_valid(unit) and not unit.alive:
+			if is_same(view, row):
+				view = row.duplicate()
+			view.append(snappedf(unit.respawn_left, 0.1))
+		result.append(view)
+	return result
+
+
 ## What `peer` needs of `rows` (_roster_rows) given what it was sent before:
 ## {"full": rows it has never had, "diff": [[net id, field, value, field,
 ## value...]...] for rows where only some fields changed}, or {} when nothing
 ## changed. The roster is reliable, so each change goes out once; the client
 ## merges it into its copy (_roster). Mostly gold and cs change, so this is a
 ## few bytes a second instead of every row with its file paths.
-func _roster_for(peer: Dictionary, rows: Array) -> Array:
-	var team: int = peer.champ.team
-	if Game.is_eliminated(team):
-		return rows
-	var result := []
-	for row in rows:
-		var unit = _units_by_id.get(row[0])
-		if row[1] == team or (is_instance_valid(unit) and Game.can_see(team, unit)):
-			result.append(row)
-			continue
-		var hidden: Array = row.duplicate()
-		var old = peer.get("roster_last", {}).get(row[0])
-		for field in [3, 6, 7, 8]:
-			hidden[field] = old[field] if old != null else ([] if field == 8 else (1 if field == 3 else 0))
-		result.append(hidden)
-	return result
-
-
 static func _roster_delta(peer: Dictionary, rows: Array) -> Dictionary:
 	var last: Dictionary = peer.get("roster_last", {})
 	var full := []

@@ -1494,6 +1494,12 @@ func _apply_roster(rows: Array) -> void:
 			c = _make_champion(id, r[1], r[2], spawn, Vector3(spawn.x, 0.0, spawn.y), str(r[18]) if r.size() > 18 else "")
 			if c == null:
 				continue
+		# Dead Voyagers may have disappeared from snapshots before we joined.
+		# Restore their public timer without replaying a kill or revealing them.
+		if r.size() > 19 and c != player:
+			c.alive = false
+			c.hp = 0.0
+			c.respawn_left = float(r[19])
 		c.level = r[3]
 		c.kills = r[4]
 		c.deaths = r[5]
