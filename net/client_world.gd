@@ -72,7 +72,8 @@ var _units := {}
 ## (Overwatch shortened it) moves the existing warning instead of adding one.
 var _strikes := {}
 ## One channel at a time per caster. A team may see the far end first.
-var _beams := {}
+var _beams := {} # Effect ID, or caster ID for old recordings.
+var _beam_by_caster := {}
 var _standing_fx := {}
 ## Sight caps on our team's units (net id -> meters), from the private state.
 var _sight_caps := {}
@@ -610,7 +611,7 @@ func _on_spawned(spawns: Array) -> void:
 
 
 func _bind_beam(id: int, caster) -> void:
-	var beam = _beams.get(id)
+	var beam = _beam_by_caster.get(id)
 	if not is_instance_valid(beam) or beam.ended:
 		return
 	if not (caster is Champion) or not caster.get_meta("net_seen", true):
@@ -1795,10 +1796,19 @@ func _on_effects(effects: Array, restoring := false) -> void:
 						copy.cancel()
 					else:
 						copy.queue_free()
+			"beam_source":
+				var tip = _beams.get(fx.eid)
+				if is_instance_valid(tip) and not tip.ended:
+					_beam_by_caster[fx.src] = tip
+					_bind_beam(fx.src, _units.get(fx.src))
 			"beam_end":
-				var active = _beams.get(fx.src)
-				_beams.erase(fx.src)
+				var key = fx.get("eid", fx.get("src", 0))
+				var active = _beams.get(key)
+				_beams.erase(key)
 				if is_instance_valid(active):
+					var source_id = _beam_by_caster.find_key(active)
+					if source_id != null:
+						_beam_by_caster.erase(source_id)
 					active.interrupt()
 					if is_instance_valid(active.caster) and active.caster is Champion:
 						active.caster.beam_channel_left = 0.0
@@ -1822,8 +1832,10 @@ func _on_effects(effects: Array, restoring := false) -> void:
 					# Bent at a lens (Lensing): that lens is used up.
 					LensEffect.consume_near(get_tree(), fx.team, path[1])
 				if bm.channel:
-					_beams[fx.src] = bm
-					_bind_beam(fx.src, bm.caster)
+					_beams[fx.get("eid", fx.src)] = bm
+					if fx.src != 0:
+						_beam_by_caster[fx.src] = bm
+						_bind_beam(fx.src, bm.caster)
 				bm.visual_only = true
 				add_child(bm)
 				bm.global_position = Vector3(fx.x, 0.0, fx.z)
@@ -2421,6 +2433,7 @@ func rewind_to(state: ReplayState) -> void:
 	_calldown_warnings_seen.clear()
 	_samples_by_id.clear()
 	_beams.clear()
+	_beam_by_caster.clear()
 	_standing_fx.clear()
 	_strikes.clear()
 	_clock = -1.0

@@ -201,6 +201,7 @@ func _ready() -> void:
 	check(is_instance_valid(client._strikes[9]), "a newly seeing peer still receives the strike")
 	_test_standing_effects(client)
 	_test_early_ends()
+	_test_enemy_beams()
 	client.free()
 	print("online_ability_fx_sync_smoke: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
@@ -288,4 +289,66 @@ func _test_standing_effects(client: FxClient) -> void:
 	check(recorded.map(func(fx): return fx.k).filter(func(k): return k.begins_with("beam")) == ["beam", "beam_end"], "A batched replay keeps the start and stop in order")
 	check(original != null and original.ended and remote.beam_channel_left == 0.0, "Interruption ends both the live beam and the pose")
 	check(server._effects_for(15, -1, stop).all(func(fx): return fx.k in ["mirror", "cons"]), "No beam or interruption for a peer arriving after the stun")
+	server.free()
+
+
+class TipVision:
+	var visible_id := 0
+
+	func point_seen(_team, pos):
+		return pos.x > 9.0
+
+	func is_visible_to(_team, unit):
+		return unit.get_meta("net_id", 0) == visible_id
+
+
+func _test_enemy_beams() -> void:
+	var server := DedicatedServer.new()
+	var viewer := FxClient.new()
+	add_child(viewer)
+	var beams := []
+	for id in [71, 72]:
+		var caster := spawn("res://data/quasar.tres", 0, Vector3.ZERO)
+		caster.set_meta("net_id", id)
+		server._units_by_id[id] = caster
+		var beam := BeamEffect.new()
+		beam.team = 0
+		beam.caster = caster
+		beam.channel = true
+		beam.duration = 4.0
+		beam.points = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 10.0])
+		add_child(beam)
+		server._on_world_child(beam)
+		beams.append(beam)
+	var saved = Game.vision
+	var sight := TipVision.new()
+	Game.vision = sight
+	var start := server._effects_for(17, 1, server._collect_effects())
+	check(start.size() == 2 and start.all(func(fx): return fx.src == 0) and start[0].get("eid") != start[1].get("eid"), "Two enemy beam tips have distinct IDs and hidden casters")
+	viewer._on_effects(start)
+	var first := viewer.get_child(0) as BeamEffect
+	var second := viewer.get_child(1) as BeamEffect
+	beams[0].interrupt()
+	var stop := server._effects_for(17, 1, server._collect_effects())
+	check(stop.size() == 1 and stop[0].get("src", 0) == 0, "An unseen interruption keeps the caster hidden")
+	viewer._on_effects(stop)
+	check(first.ended and not second.ended, "Only the interrupted tip ends")
+	sight.visible_id = 72
+	viewer._units[72] = server._units_by_id[72]
+	var update := server._effects_for(17, 1, server._collect_effects(), {72: true})
+	viewer._on_effects(update)
+	check(second.caster == viewer._units[72] and viewer.get_child_count() == 2, "Revealing a caster binds the existing beam")
+	check(server._effects_for(17, 1, server._collect_effects(), {72: true}).is_empty(), "The caster is sent once")
+	beams[1].interrupt()
+	viewer._on_effects(server._effects_for(17, 1, server._collect_effects()))
+	check(second.ended, "A revealed beam still stops by ID")
+	var legacy: Dictionary = start[0].duplicate()
+	legacy.erase("eid")
+	legacy.src = 71
+	viewer._on_effects([legacy])
+	var old := viewer.get_child(-1) as BeamEffect
+	viewer._on_effects([{"k": "beam_end", "src": 71}])
+	check(old.ended, "Older recordings still stop beams by caster")
+	Game.vision = saved
+	viewer.free()
 	server.free()

@@ -3076,6 +3076,12 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 			continue
 		var revision: int = tr.get("revision", 0) if tr != null else 0
 		if tr != null and tr.sent.get(peer_id, -1) == revision:
+			# A tip can arrive before the caster. Bind it once, without replaying the start.
+			if tr.has("hidden_beam_peers") and tr.hidden_beam_peers.has(peer_id) and known.has(e.fx.src):
+				var source = _units_by_id.get(e.fx.src)
+				if is_instance_valid(source) and Game.can_see(team, source):
+					seen_fx.append({"k": "beam_source", "eid": tr.eid, "src": e.fx.src})
+					tr.hidden_beam_peers.erase(peer_id)
 			continue
 		if e.has("visible_target"):
 			var target = e.visible_target
@@ -3151,7 +3157,11 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 					payload = payload.duplicate()
 					payload["retime"] = true
 				tr.sent[peer_id] = revision
-			seen_fx.append(payload if e.has("cast_teams") else _visible_sources(payload, team))
+			if not e.has("cast_teams"):
+				payload = _visible_sources(payload, team)
+			if tr != null and tr.has("hidden_beam_peers") and payload.src == 0:
+				tr.hidden_beam_peers[peer_id] = true
+			seen_fx.append(payload)
 		elif cast.get("e") == "cast" and leap:
 			# A visible destination gets only the marker when the caster is hidden.
 			seen_fx.append({"k": "bound_marker" if style == "summit:E" else "bounce_marker", "x": cast.px, "z": cast.pz,
@@ -4464,7 +4474,8 @@ func _collect_effects() -> Array:
 					continue
 			var tracker := {"node": n, "sent": {}}
 			if n is BeamEffect:
-				tracker["channel_src"] = _id_of(n.caster)
+				tracker["eid"] = n.get_instance_id()
+				tracker["hidden_beam_peers"] = {}
 			_live_effects.append(tracker)
 	_new_effects.clear()
 	# Moving shots and zones are described from their current position each tick;
@@ -4473,8 +4484,8 @@ func _collect_effects() -> Array:
 	for tr in _live_effects:
 		var n = tr.node
 		var gone: bool = not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion()
-		if tr.has("channel_src") and (gone or n.ended):
-			out.append({"tracker": tr, "fx": {"k": "beam_end", "src": tr.channel_src}})
+		if tr.has("hidden_beam_peers") and (gone or n.ended):
+			out.append({"tracker": tr, "fx": {"k": "beam_end", "eid": tr.eid}})
 			continue
 		if gone:
 			if tr.has("eid"):
@@ -4497,7 +4508,9 @@ func _collect_effects() -> Array:
 			e = _ground_effect(n)
 		if e.is_empty():
 			continue
-		if e.fx.k in ["area", "field", "cons", "storm", "dome", "lens", "trail", "line", "planet", "tangle", "corridor"]:
+		if n is BeamEffect:
+			e.fx.eid = tr.eid
+		elif e.fx.k in ["area", "field", "cons", "storm", "dome", "lens", "trail", "line", "planet", "tangle", "corridor"]:
 			if not tr.has("eid"):
 				tr.eid = n.get_instance_id()
 				if n is AreaEffect:
