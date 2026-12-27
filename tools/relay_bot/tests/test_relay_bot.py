@@ -170,6 +170,57 @@ class OutboxTests(unittest.TestCase):
             self.assertFalse((d / "thread" / "outbox" / "1-a.txt").exists())
             self.assertTrue((d / "thread" / "status" / "heartbeat.json").exists())
 
+    def test_only_the_bots_folders_are_copied(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            remote, thread, copy = f"file://{d / 'remote.git'}", d / "thread", d / "bot" / "mailbox"
+
+            def git(*a):
+                return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                      check=True, capture_output=True, text=True).stdout
+
+            def commit(**files):
+                for name, text in files.items():
+                    f = thread / name.replace("__", "/")
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_text(text)
+                git("-C", str(thread), "add", "-A")
+                git("-C", str(thread), "commit", "-qm", "x")
+                git("-C", str(thread), "push", "-q", "origin", "HEAD:main")
+
+            git("init", "-q", "--bare", "-b", "main", str(d / "remote.git"))
+            git("-C", str(d / "remote.git"), "config", "uploadpack.allowFilter", "true")
+            git("-C", str(d / "remote.git"), "config", "uploadpack.allowAnySHA1InWant", "true")
+            git("clone", "-q", remote, str(thread))
+            commit(outbox__one="LIVE: one", config__avatar="png", agents__movie="m" * 9000)
+            git("clone", "-q", "--depth", "50", remote, str(copy))  # a full copy, as the bot used to make
+
+            mb = Mailbox(copy, remote)
+            (mb.outbox / "unsent").write_text("x")
+            mb.pull()
+            self.assertTrue((copy / "agents").exists())  # not swapped while something waits to be pushed
+            (mb.outbox / "unsent").unlink()
+            mb.pull()
+            self.assertFalse((copy / "agents").exists())
+            self.assertFalse(copy.with_name("mailbox.new").exists())
+            self.assertTrue((copy / "config" / "avatar").exists())
+
+            # Another thread pushes first, moving a movie; the bot's own push still goes through.
+            mb.move(mb.outbox / "one", "sent", "link")
+            mb.heartbeat({"version": "test"})
+            (thread / "agents" / "movie").rename(thread / "agents" / "moved")
+            commit(agents__new="n" * 9000, outbox__two="LIVE: two")
+            self.assertTrue(mb.push("posted"))
+            mb.pull()
+            self.assertEqual([p.name for p in mb.outbox.iterdir()], ["two"])
+            missing = git("-C", str(copy), "rev-list", "--objects", "--missing=print", "HEAD").count("\n?")
+            self.assertGreaterEqual(missing, 2)  # neither movie was ever downloaded
+            git("-C", str(thread), "pull", "-q", "origin", "main")
+            self.assertTrue((thread / "sent" / "one").exists())
+            self.assertFalse((thread / "outbox" / "one").exists())
+            self.assertTrue((thread / "agents" / "moved").exists())
+            self.assertTrue((thread / "agents" / "new").exists())
+
 
 class BuildPostTests(unittest.TestCase):
     def test_dev_builds_post_once_per_digest_interval(self):
