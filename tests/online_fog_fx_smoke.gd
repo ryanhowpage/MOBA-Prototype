@@ -19,6 +19,11 @@ func _ready() -> void:
 	_start.call_deferred()
 
 
+## Zones this test frees early also send their end to whoever saw them.
+func _without_ends(effects: Array) -> Array:
+	return effects.filter(func(fx): return fx.get("k") != "effect_end")
+
+
 func _start() -> void:
 	reparent(get_tree().root)
 	await _run()
@@ -270,7 +275,7 @@ func _run() -> void:
 		Game.vision.rebuild()
 		for point in [visible, hidden_well]:
 			srv._new_fx_events.append(FxDirector.describe("monolith_cue", foe, point, {"fx_key": "q_hum"}))
-		var cues := srv._effects_for(7, blue, srv._collect_effects())
+		var cues := _without_ends(srv._effects_for(7, blue, srv._collect_effects()))
 		_check(cues.size() == 1 and cues[0].x == visible.x, "well hum follows the landing spot with caster visible=%s" % caster_visible)
 	for style in ["summit:Q", "summit:R", "summit:E", "bivouac:E"]:
 		var data: ChampionData = load("res://data/" + style.get_slice(":", 0) + ".tres")
@@ -298,7 +303,7 @@ func _run() -> void:
 					srv._new_effects.append(zone)
 					events = srv._collect_effects()
 					zone.free()
-				var warnings := srv._effects_for(7, blue, events)
+				var warnings := _without_ends(srv._effects_for(7, blue, events))
 				_check(warnings.size() == (1 if land == visible else 0), "%s warning follows landing vision (%s to %s)" % [style, origin, land])
 				if key == "E" and origin == hidden_well and land == visible:
 					_check(warnings.size() == 1 and warnings[0].k == ("bound_marker" if style == "summit:E" else "bounce_marker"), "hidden leaper sends only its landing marker")

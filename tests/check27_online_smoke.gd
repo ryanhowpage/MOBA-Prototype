@@ -17,10 +17,11 @@ func _ready() -> void:
 	var proof := "a".repeat(32)
 	server._remember_departure({"name": "Guest", "team": 0, "seat": 0, "guest_proof": proof}, false)
 	check(server._return_seat("proof:" + proof) == [0, 0], "Guest session retains its seat on the larger team")
-	check(server._return_seat("guest:guest").is_empty(), "A name alone cannot claim the session")
+	check(server._return_seat("proof:" + "b".repeat(32)).is_empty(), "Another session with the same name cannot claim it")
+	check(server._return_seat("guest:guest") == [0, 0], "A draining server can still find the seat by name")
 	server._peers[3] = {"team": -1, "seat": -1}
 	server._take_seat(3, 0, 0)
-	check(server._return_seat("proof:" + proof).is_empty(), "A new occupant cancels the return")
+	check(server._return_seat("proof:" + proof).is_empty() and server._return_seat("guest:guest").is_empty(), "A new occupant cancels the return")
 	server.free()
 	var storm := AllyStorm.new()
 	storm.visual_only = true

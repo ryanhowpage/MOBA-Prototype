@@ -334,6 +334,8 @@ signal disconnected
 ##      Standing effects carry eid. effect_end removes a canceled one early.
 ##      Private state's optional "recasts" (key -> match time it closes) opens the
 ##      player's own second casts.
+##      A guest's hello carries "guest:" and a random proof as its ticket, so a
+##      dropped guest gets its own seat back.
 const PROTOCOL_VERSION := 151
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
@@ -1829,6 +1831,9 @@ func _is_draining() -> bool:
 	return FileAccess.file_exists(marker) and FileAccess.get_modified_time(marker) >= _started_at
 
 
+const GUEST_TICKET := "guest:"
+
+
 static func _return_key(account: String, nm: String, proof := "") -> String:
 	if not account.is_empty():
 		return "account:" + account
@@ -1846,6 +1851,8 @@ func _remember_departure(p: Dictionary, watching: bool) -> void:
 		_return_watchers[key] = int(_return_watchers.get(key, 0)) + 1
 	else:
 		_return_seats.get_or_add(key, []).append([p.team, p.seat])
+		if key.begins_with("proof:"):
+			_return_seats.get_or_add(_return_key("", p.get("asked", p.name)), []).append([p.team, p.seat])
 
 
 func _return_seat(key: String) -> Array:
@@ -5045,7 +5052,7 @@ static func _ok_pos(pos: Vector2) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "", ticket := "", match_id := "", guest_proof := "") -> void:
+func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "", ticket := "", match_id := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -5060,6 +5067,12 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 		return
 	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
+	# A guest has no ticket. Its client sends "guest:" and the random proof that
+	# gives it its own seat back after a dropped connection.
+	var guest_proof := ""
+	if ticket.begins_with(GUEST_TICKET):
+		guest_proof = ticket.trim_prefix(GUEST_TICKET)
+		ticket = ""
 	var identity := _admit_account(peer_id, ticket)
 	if identity.has("error"):
 		return
@@ -5086,7 +5099,13 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if guest_proof.length() != 32 or not account.is_empty():
 		guest_proof = ""
 	var key := _return_key(account, player_name, guest_proof)
-	var returning := _return_seat(key) if not _tournament() and ranked == null and previous == 0 else []
+	var returning := []
+	if not _tournament() and ranked == null and previous == 0:
+		returning = _return_seat(key)
+		# A guest who restarted the game has a new proof. While the server
+		# waits to update, only returning players get in, so a name will do.
+		if returning.is_empty() and account.is_empty() and _is_draining():
+			returning = _return_seat(_return_key("", player_name))
 	if _refuse_during_drain(peer_id, ranked != null or rejoining or previous != 0 or not returning.is_empty()):
 		return
 	if _refuse_during_hold(peer_id):
@@ -6240,7 +6259,7 @@ func _on_connected() -> void:
 	elif ticket.is_empty():
 		if not _guest_proofs.has(_joined):
 			_guest_proofs[_joined] = Crypto.new().generate_random_bytes(16).hex_encode()
-		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket, "", _guest_proofs[_joined])
+		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], GUEST_TICKET + _guest_proofs[_joined])
 	else:
 		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
 
