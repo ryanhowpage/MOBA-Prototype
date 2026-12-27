@@ -43,6 +43,7 @@ func _ready() -> void:
 	test_feedback()
 	test_mirror()
 	test_indirect()
+	test_control()
 	print("Unit interactions: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -90,3 +91,21 @@ func test_indirect() -> void:
 		check(eq.hp < eq.max_hp and eq.parry_time > 0 and not caller.is_stunned(), "E2 Parry ignores " + id)
 		eq.take_damage(10, caller)
 		check(eq.parry_time == 0 and caller.is_stunned(), "E2 the next direct hit still triggers Parry")
+
+
+func test_control() -> void:
+	for id in ["mirage", "rover", "ballast"]:
+		reset()
+		var eq := parry()
+		var caster := voyager(id, 1, 1)
+		match id:
+			"mirage":
+				var decoy := Decoy.spawn(caster, 1, 5)
+				decoy.arm(caster, caster.abilities.W)
+			"rover":
+				var anchor := caster.abilities.R.duplicate() as AbilityData
+				anchor.delay = 0
+				AbilityRunner.anchor(caster, anchor)
+			"ballast":
+				AbilityRunner._root_around(caster, caster.abilities.W)
+		check(eq.parry_time == 0 and caster.is_stunned() and eq.taunt_time == 0 and eq.root_until <= Game.match_time, "E25 Parry blocks control from " + id)

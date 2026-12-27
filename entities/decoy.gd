@@ -117,6 +117,9 @@ func arm(by, a: AbilityData) -> void:
 			if not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable:
 				continue
 			if Game.flat_dist(e.global_position, global_position) <= a.taunt_radius + e.radius:
+				if e.can_parry_hit(by):
+					e.take_damage_as(a, 0.0, by)
+					continue
 				e.apply_taunt(self, a.taunt_duration)
 				if e.taunt_by == self:
 					e.mark_cc(by, e.taunt_time, true)

@@ -599,6 +599,9 @@ static func _root_around(caster, a: AbilityData) -> void:
 			continue
 		if Game.flat_dist(caster.global_position, e.global_position) > a.radius + e.radius:
 			continue
+		if e.can_parry_hit(caster):
+			e.take_damage_as(a, 0.0, caster)
+			continue
 		if not e.has_method("apply_root") or not e.apply_root(a.root_duration):
 			continue
 		e.mark_cc(caster, a.root_duration, false)
@@ -2021,6 +2024,9 @@ static func anchor(caster, a: AbilityData) -> void:
 			if not is_instance_valid(e) or not e.alive or not e.is_proc_target() or not e.targetable:
 				continue
 			if Game.flat_dist(c.global_position, e.global_position) > a.radius + e.radius:
+				continue
+			if e.can_parry_hit(c):
+				e.take_damage_as(a, 0.0, c)
 				continue
 			if e.has_method("apply_root") and e.apply_root(a.duration):
 				e.mark_cc(c, a.duration, false)
