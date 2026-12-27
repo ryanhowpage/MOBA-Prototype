@@ -47,6 +47,7 @@ func _ready() -> void:
 	test_hauler()
 	test_beacon()
 	test_tether()
+	test_ride()
 	print("Unit interactions: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -152,3 +153,18 @@ func test_tether() -> void:
 			check(target.shield < before and roche.roche_tether == target, "E45 normal Tidebind still drains")
 		else:
 			check(target.shield == before and roche.roche_tether == null, "E45 Tidebind breaks on " + mode)
+
+
+func test_ride() -> void:
+	reset()
+	var rider := voyager("stowaway")
+	var carrier := Minion.new()
+	carrier.configure("melee", rider.team)
+	add_child(carrier)
+	carrier.position = Vector3.RIGHT
+	rider.hp = rider.max_hp / 2
+	rider.add_heal_cut("full_eclipse@1", 1.0, 5.0)
+	rider.cast("W", carrier.position)
+	var before := rider.hp
+	StowawayKit.tick(rider, 1)
+	check(StowawayKit.stowed(rider) and rider.hp == before, "E47 Free Ride respects a full healing cut")

@@ -289,7 +289,7 @@ static func tick(c, delta: float) -> void:
 	c.move_target = null
 	_snap(c)
 	if owns(c) and c.hp < c.max_hp:
-		c.hp = minf(c.max_hp, c.hp + c.max_hp * c.data.passive.ride_regen_pct * delta)
+		c.heal(c.max_hp * c.data.passive.ride_regen_pct * delta)
 
 
 # ------------------------------------------------------------------- Bots
