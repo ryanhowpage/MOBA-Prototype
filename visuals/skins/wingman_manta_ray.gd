@@ -3,4 +3,6 @@ extends SkinKit
 
 
 func _init() -> void:
-	glow = "F0E8D0"
+	glow = "FFEFC8"
+	# It swims: no engines burn.
+	body_fx = {"fx": []}
