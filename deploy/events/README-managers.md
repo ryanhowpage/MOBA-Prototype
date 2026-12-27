@@ -46,7 +46,7 @@ Settings are in `/etc/moba/managers.env`. Restart `relay-managers.service` after
 | A manager doesn't show up, or a match can't be played | Award the match with a reason. It counts as a win with no kills |
 | A result is listed under problems | It didn't count. Its line says why. If its match is still live, void and start again, or award it |
 
-Voiding or awarding a live match doesn't stop its server. It can't score any more, but it uses one of the box's matches until it ends. To stop it, run `sudo systemctl stop moba-match@<port>` with the port from the desk.
+Voiding or awarding a live match doesn't stop its server. It can't score any more, but it uses one of the box's matches until it ends. To stop it, run `sudo systemctl stop moba-match@<port>`. The port is the last part of the match's address, so note it before you void.
 
 After a rehearsal, start clean with `sudo systemctl stop relay-managers`, move `/var/lib/moba/managers/state.json` away, and start the service again. Use another event ID for the real night.
 
@@ -54,7 +54,7 @@ After a rehearsal, start clean with `sudo systemctl stop relay-managers`, move `
 
 - **Codes and the desk key travel over plain HTTP**, like the Referee Desk's key. Somebody on the same network (public Wi-Fi, for example) could read them. For an evening among friends that is a fair trade. Give out new codes for every night, and don't reuse the desk key anywhere. An HTTPS reverse proxy in front fixes it, but then every visitor shares the proxy's address for the limit below.
 - Ten different wrong codes from one address within ten minutes make that address wait. Managers who share a home and have already signed in are not affected.
-- Sheets are in `MANAGERS_DATA` and `SHEETS_DIR` in files only the moba account can read. Whoever has root on the box can read them, so Ryan shouldn't look if he is playing too.
+- Sheets are in `MANAGERS_DATA` and `SHEETS_DIR` in files only the moba account can read. Whoever has root on the box can read them.
 - The two managers of a match see each other's locked sheet in the report once the match is done. Nobody else ever does. An awarded match shows sheets only if it had started.
 - The audit log (`audit.jsonl`) has the desk's actions and Ready changes. It never has a code or anything about a sheet.
 
@@ -65,7 +65,7 @@ Back up `MANAGERS_DATA` privately. `state.json` is replaced in one step, so a cr
 The calls and their answers are in the [shared description](../../docs/events/manager-night.md#night-service). Details it leaves open:
 
 - Errors are `{"error": "a sentence"}`. A sheet with a problem gets 400, an action that doesn't fit the moment 409, and a lobby service problem 502 or 503.
-- `POST /v1/manager/sheet` and `/ready` answer with the manager's new view plus `"ok": true`. Desk actions answer `{"ok": true}`.
+- `POST /v1/manager/sheet` and `/ready` answer with the manager's new view plus `"ok": true`. Desk actions answer `{"ok": true}`. A start answers once the match servers run, which can take a minute for two matches, so give that call at least two minutes.
 - A match that isn't done has `kills`, `duration` and `winner` null and empty `voyagers`. F1 and F2 are listed from the start, with `[null, null]` as teams until the league ends.
 - `round` is the league round, or the game number in the final. `decided_by` is null, `referee`, `surrender` or `award`.
 - `me.next` is the team's next match, or the live one. `me.locked` turns true a moment before `me.live` appears, while the server starts. `updated_at` doesn't change when a sheet is saved.

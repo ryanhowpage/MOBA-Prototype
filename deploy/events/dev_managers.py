@@ -15,6 +15,7 @@ import json
 import logging
 import random
 import shutil
+import signal
 import sys
 import tempfile
 import threading
@@ -273,6 +274,7 @@ def main():
         service.STATIC = args.pages.resolve()
         manager_report.VOYAGERS = service.STATIC / "voyagers.json"
     logging.basicConfig(level=logging.INFO)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # Clean up after a plain kill too.
     root = Path(tempfile.mkdtemp(prefix="managers-dev-"))
     rng = random.Random(args.seed)
     results = root / "results"
