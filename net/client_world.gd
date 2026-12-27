@@ -1585,7 +1585,7 @@ func _visible_follow_unit(fx: Dictionary) -> Node3D:
 	return null
 
 
-func _on_effects(effects: Array) -> void:
+func _on_effects(effects: Array, restoring := false) -> void:
 	if FrameLog.active:
 		for fx in effects:
 			# Server events ("ev") are noted with their names after decoding.
@@ -1755,6 +1755,8 @@ func _on_effects(effects: Array) -> void:
 				ln.duration = fx.get("dur", 5.0)
 				ln.fx_style = fx.get("st", "")
 				ln.visual_only = true
+				if restoring:
+					ln.set_meta("restored", true)
 				add_child(ln)
 				ln.global_position = Vector3(fx.x, 0.0, fx.z)
 			"corridor":
@@ -1885,6 +1887,8 @@ func _on_effects(effects: Array) -> void:
 					dm.ability = AbilityData.new()
 					dm.ability.slow_pct = 0.3
 				dm.visual_only = true
+				if restoring:
+					dm.set_meta("restored", true)
 				add_child(dm)
 				dm.global_position = Vector3(fx.x, 0.0, fx.z)
 			"tangle":
@@ -2316,7 +2320,6 @@ const REWIND_KEEPS := ["champion", "minion", "tower", "core", "gate", "fountain_
 func rewind_to(state: ReplayState) -> void:
 	# The Top Plays run behind the results of a match that stays over.
 	Game.game_over = _clips != null
-	var ahead := state.match_seconds > Game.match_time
 	Game.match_time = state.match_seconds
 	Game.eliminated = state.watch.get("eliminated", []).duplicate()
 	_calldown_warnings_seen.clear()
@@ -2341,12 +2344,9 @@ func rewind_to(state: ReplayState) -> void:
 		if d.is_empty() or d.kind not in REWIND_KEEPS:
 			_units.erase(id)
 			_targets.erase(id)
-			# It fell on the way here.
-			if ahead and u.is_structure and u.alive:
-				StructureDebris.leave(self, u)
 			remove_child(u)
 			u.queue_free()
-	_clear_effects(state.match_seconds)
+	_clear_effects()
 	_on_spawned(state.spawns())
 	_apply_roster(state.roster)
 	if not state.props.is_empty():
@@ -2356,6 +2356,10 @@ func rewind_to(state: ReplayState) -> void:
 	if not state.watch.is_empty():
 		_on_watch(state.watch)
 	_on_snapshot(state.tick, state.rows.values(), {})
+	# Units must exist before following zones resolve their recorded targets.
+	_on_effects(state.remaining_effects(), true)
+	for d in state.rubble.values():
+		StructureDebris.restore(self, d)
 	Game.invalidate_walk_obstacles()
 	if _spec_hud != null and _clips == null:
 		_spec_hud.rewound()
@@ -2450,9 +2454,8 @@ func _settle_champion(c: Champion, row: Array) -> void:
 		c._end_death_anim()
 
 
-## Frees shots, zones and passing effects. The rubble of a structure that had
-## already fallen by `match_seconds` stays.
-func _clear_effects(match_seconds: float) -> void:
+## Clear the previous picture before restoring recorded effects and rubble.
+func _clear_effects() -> void:
 	_samples.clear()
 	_drop = null
 	for n in get_children():
@@ -2460,7 +2463,7 @@ func _clear_effects(match_seconds: float) -> void:
 			n.forget()
 		if not n is Node3D or n is Camera3D or n is Unit or n is Jammer or _stage.has(n.get_instance_id()):
 			continue
-		if n is TowerRuin or (n is StructureDebris and n.born <= match_seconds):
+		if n is TowerRuin:
 			continue
 		# Freed at the end of the frame: until then it must not look for
 		# units that are already gone.

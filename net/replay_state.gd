@@ -28,6 +28,55 @@ var _pause_start := 0.0
 var _pause_seconds := 0.0
 ## When each Voyager recalling now started to, in seconds.
 var recalls := {}
+# Immutable entries shared by checkpoints. Times exclude match pauses.
+var standing := []
+var rubble := {}
+
+
+func _remember_effects(batch: Array) -> void:
+	var now := _active_time()
+	for i in range(standing.size() - 1, -1, -1):
+		if standing[i].end <= now:
+			standing.remove_at(i)
+	for fx in batch:
+		if not fx is Dictionary:
+			continue
+		match fx.get("k", ""):
+			"beam":
+				# The middle bend consumes the first matching lens, just as on screen.
+				var pts: Array = fx.get("pts", [])
+				if pts.size() >= 6:
+					for i in standing.size():
+						var lens: Dictionary = standing[i].fx
+						if lens.k == "lens" and lens.team == fx.team and Vector2(lens.x, lens.z).distance_to(Vector2(pts[2], pts[3])) <= 1.0:
+							standing.remove_at(i)
+							break
+			"lens", "field", "storm", "corridor", "cons", "trail", "line", "dome", "area":
+				var life := float(fx.get("dur", 5.0 if fx.k == "lens" else 0.0)) + float(fx.get("delay", 0.0))
+				if life > 0.0:
+					standing.append({"fx": fx, "start": now, "end": now + life})
+
+
+## Only the outstanding portion of each recorded message. Never edit a
+## recording or a checkpoint shared with the indexing thread.
+func remaining_effects() -> Array:
+	var out := []
+	var now := _active_time()
+	for entry in standing:
+		if entry.end <= now:
+			continue
+		var fx: Dictionary = entry.fx.duplicate()
+		var age: float = now - entry.start
+		if fx.has("delay"):
+			fx.delay = maxf(0.0, fx.delay - age)
+		if fx.k != "area":
+			fx.dur = entry.end - now - float(fx.get("delay", 0.0))
+		if fx.has("fu"):
+			fx.fu = maxf(0.0, fx.fu - age)
+			if fx.fu == 0.0:
+				fx.erase("fol")
+		out.append(fx)
+	return out
 
 
 ## state_at() can land between messages, including in the middle of a pause.
@@ -50,6 +99,8 @@ func apply(m: Array) -> void:
 			tick = 0
 			over = false
 			recalls = {}
+			standing.clear()
+			rubble.clear()
 		"_lobby":
 			var on := bool(args[0].get("comp", {}).get("paused", false))
 			if on and not paused:
@@ -61,6 +112,15 @@ func apply(m: Array) -> void:
 			for d in args[0]:
 				units[d.id] = d
 				spawned_at[d.id] = _active_time()
+				if d.get("kind", "") in ["tower", "gate", "core"]:
+					rubble.erase(Vector2(d.x, d.z))
+		"_died":
+			var victim: Dictionary = units.get(args[0], {})
+			if victim.get("kind", "") in ["tower", "gate", "core"]:
+				rubble[Vector2(victim.x, victim.z)] = victim
+		"_effects":
+			if args[0] is Array:
+				_remember_effects(args[0])
 		"_gone":
 			for id in args[0]:
 				units.erase(id)
@@ -103,6 +163,8 @@ func copy() -> ReplayState:
 	s._pause_start = _pause_start
 	s._pause_seconds = _pause_seconds
 	s.recalls = recalls.duplicate()
+	s.standing = standing.duplicate()
+	s.rubble = rubble.duplicate()
 	return s
 
 
@@ -131,7 +193,8 @@ func spawns() -> Array:
 ## For sending or saving (TopPlays): plain values, without the units' ages.
 func pack() -> Dictionary:
 	return {"units": spawns(), "rows": rows.values(), "roster": roster, "props": props, "watch": watch,
-		"tick": tick, "time": time, "match": match_seconds}
+		"tick": tick, "time": time, "match": match_seconds,
+		"effects": remaining_effects(), "rubble": rubble}
 
 
 ## The reverse of pack(), or null when `d` isn't one.
@@ -141,6 +204,8 @@ static func unpack(d: Dictionary) -> ReplayState:
 		return null
 	var s := ReplayState.new()
 	s.time = float(d.get("time", 0.0))
+	s._remember_effects(d.get("effects", []))
+	s.rubble = d.get("rubble", {}).duplicate()
 	for u in d.units:
 		s.units[u.id] = u
 		s.spawned_at[u.id] = s.time
