@@ -586,6 +586,8 @@ func form_slot(unit, slot: String) -> String:
 			return "c" + slot
 		if slot == "attack":
 			return "attack_jarvis"
+	if unit is Champion and slot == "attack" and unit.kit is VoyagerKit and unit.kit.second_form():
+		return "attack_second"
 	if unit.get("zerus") == null and unit is Champion:
 		return slot
 	var condensed := str(unit.get("zerus_form")) == "condensed"
@@ -1940,7 +1942,7 @@ func play_announcer(line: String) -> void:
 
 ## Attack sounds a Voyager may switch between (forms, guns): such Voyagers
 ## keep their own champions/ files so every shot of theirs still matches.
-const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left"]
+const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left", "attack_second"]
 
 
 ## `unit`'s basic attack sound from its attack look (attacks/<id>), or "".
