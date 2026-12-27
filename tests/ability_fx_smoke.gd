@@ -1275,13 +1275,12 @@ func _test_online() -> void:
 			champs.append(v)
 	var u = champs[0]
 	var puppet = champs[1]
-	var server := DedicatedServer.new()
 	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed",
 		"sight_capped", "grounded", "shredded", "marked", "branded", "hunted", "flocked", "scattered"]
 	for id in extra:
 		_clear(u)
 		_set_status(u, id, true)
-		var flags: int = server._flags(u)
+		var flags: int = DedicatedServer._flags_of(u)
 		StatusFx.apply_extra_flags(puppet, flags)
 		var got := StatusFx.active(puppet)
 		var shown := []
@@ -1318,7 +1317,6 @@ func _test_online() -> void:
 		_check(shown2 == [id], "%s reaches online clients through flags2 (client shows %s)" % [id, shown2])
 		_set_status(u, id, false)
 	StatusFx.apply_extra_flags2(puppet, 0)
-	server.free()
 	# An effect event, as the server sends it and the client reads it.
 	_events.clear()
 	var p = Game.player
