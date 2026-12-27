@@ -1000,3 +1000,22 @@ func TestFirstCheckRetry(t *testing.T) {
 		}
 	}
 }
+
+func TestStartupAndCodeDeadlines(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(2 * time.Second):
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.manifestTimeout = 50 * time.Millisecond
+	start := time.Now()
+	a.Start(true)
+	a.EnterCode("tester42")
+	if time.Since(start) > time.Second || a.View().Busy {
+		t.Fatal("JSON requests exceeded deadline")
+	}
+}
