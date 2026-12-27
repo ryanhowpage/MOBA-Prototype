@@ -350,6 +350,8 @@ var bar_priority := 0
 var plate_scale := 1.0
 var _bar_root: Node3D
 var _bar_fill: MeshInstance3D
+## The share of the bar `_bar_fill` last drew.
+var _bar_ratio := -1.0
 var _bar_fill_mat: StandardMaterial3D
 ## Walking round lane walls (see _route_aim).
 const ROUTE_RECHECK := 0.75
@@ -1858,25 +1860,19 @@ func _build_bar() -> void:
 	_bar_root.position = Vector3(0, bar_height_offset, 0)
 
 	var bg := MeshInstance3D.new()
-	var bgq := QuadMesh.new()
-	bgq.size = Vector2(bar_width + 0.08, 0.2)
-	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), bar_priority)
+	bg.mesh = bar_quad(Vector2(bar_width + 0.08, 0.2))
+	bg.material_override = bar_mat(Color(0, 0, 0, 0.75), bar_priority)
 	_bar_root.add_child(bg)
 
 	_bar_fill = MeshInstance3D.new()
-	var fq := QuadMesh.new()
-	fq.size = Vector2(bar_width, 0.13)
-	_bar_fill.mesh = fq
+	_bar_fill.mesh = bar_quad(Vector2(bar_width, 0.13))
 	_bar_fill_mat = make_overlay_mat(team_color.lightened(0.15), bar_priority + 1)
 	_bar_fill.material_override = _bar_fill_mat
 	_bar_root.add_child(_bar_fill)
 
 	_shield_fill = MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(bar_width, 0.13)
-	_shield_fill.mesh = sq
-	_shield_fill.material_override = make_overlay_mat(
+	_shield_fill.mesh = _bar_fill.mesh
+	_shield_fill.material_override = bar_mat(
 		TeamColors.SHIELD_ON_PALE if TeamColors.is_pale(team_color) else Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
@@ -1893,8 +1889,10 @@ func _update_bar() -> void:
 		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
 	var health_ratio := clampf(hp / max_hp, 0.0, 1.0)
 	var r := _bar_fill_ratio(health_ratio)
-	_bar_fill.scale.x = maxf(r, 0.001)
-	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	if r != _bar_ratio:
+		_bar_ratio = r
+		_bar_fill.scale.x = maxf(r, 0.001)
+		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col
@@ -1953,6 +1951,27 @@ static func make_overlay_mat(c: Color, priority: int) -> StandardMaterial3D:
 	m.no_depth_test = true
 	m.render_priority = priority
 	return m
+
+
+static var _bar_quads := {}
+static var _bar_mats := {}
+
+
+## The one quad of `size` every health and mana bar shares. Never change it.
+static func bar_quad(size: Vector2) -> QuadMesh:
+	if not _bar_quads.has(size):
+		var q := QuadMesh.new()
+		q.size = size
+		_bar_quads[size] = q
+	return _bar_quads[size]
+
+
+## make_overlay_mat, shared by every bar part whose color never changes.
+static func bar_mat(c: Color, priority: int) -> StandardMaterial3D:
+	var key := [c, priority]
+	if not _bar_mats.has(key):
+		_bar_mats[key] = make_overlay_mat(c, priority)
+	return _bar_mats[key]
 
 
 static func make_ground_mat(c: Color) -> StandardMaterial3D:
