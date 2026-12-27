@@ -222,7 +222,7 @@ def tail(s, f, r):
     bm = vm.merge(*parts)
     if f == 3:
         bright(pen, bm, tone)
-        stars = [(base + Vector((.11 * (r.random() - .5), -.05 - .42 * t, -.12 - .20 * t)), (r.random() - .5, .2, -1), .7 + .9 * r.random()) for t in np.linspace(0, 1, 7)]
+        stars = [(base + Vector((.11 * (r.random() - .5), -.05 - .42 * t, -.12 - .20 * t)), (r.random() - .5, .2, -1), .7 + .9 * r.random()) for t in np.linspace(0, 1, 5)]
         bright(pen, hero.dots(stars, .020), STAR)
     else:
         pen.add(bm, tone)
@@ -428,9 +428,9 @@ def guns(s, f):
             p.add(vm.lathe([(.047, .08), (.049, .12), (.047, .16)], 14, False, False), "team", z)
         else:
             metal, dark = (BRONZE, BRONZE_D) if f == 2 else (GOLD, "3A2A5C")
-            p.add(vm.lathe([(.0, -.25), (.030, -.24), (.050, -.20), (.056, -.10), (.050, .02), (.040, .10), (.036, .40), (.040, .52), (.056, .575), (.060, .605), (.050, .612), (.036, .56), (.0, .52)], 11, True, False), metal, z)
+            p.add(vm.lathe([(.0, -.25), (.036, -.235), (.050, -.20), (.056, -.10), (.050, .02), (.040, .10), (.036, .40), (.040, .52), (.056, .575), (.060, .605), (.050, .612), (.036, .56), (.0, .52)], 11, True, False), metal, z)
             for y, r in ((-.10, .060), (.04, .053), (.30, .043), (.47, .045)):
-                p.add(vm.torus(r, .008, 11, 4), dark, z @ tr(0, y, 0))
+                p.add(vm.torus(r, .008, 9, 3), dark, z @ tr(0, y, 0))
             p.add(vm.lathe([(.052, -.055), (.057, -.03), (.055, .0)], 14, False, False), "team", z)
             # Two small wings cast on the breech.
             for t in (-1, 1):

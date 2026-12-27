@@ -280,7 +280,7 @@ def limbs(s):
         up.add(vm.ellipsoid(.082, .076, .082, 16, 9), lambda co: mottled(co, 0, 1), tr(.006 * q, .016, 0))
         line = [Vector((math.sin(a) * .078 * q + .004 * q, .020 + .012 * math.cos(a), math.cos(a) * .080)) for a in np.linspace(.35, 2.7, 8)]
         up.add(vm.tube(line, .011, 6, [.004] + [.0115] * 6 + [.004]), "team")
-        fo = s.on("_up_" + n)
+        fo = s.on("_fore_" + n, like="_up_" + n)
         # A fin along the outside of the forearm, and a cuff.
         rays = [((.048 * q, y, -.010), (.048 * q + r * q * .75, y + .030, -.010 - r * .65)) for y, r in ((-.350, .020), (-.385, .075), (-.425, .095), (-.465, .085), (-.505, .055), (-.530, .015))]
         bm, tone = sea.fin(rays, (SKIN, SKIN_HI, YELLOW), thick=.009, scallop=.12, nv=4, spine=DARK, sub=2)
