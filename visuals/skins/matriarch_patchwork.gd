@@ -4,4 +4,4 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FFE9B8"
-	tones = ["A8508E", "F2E2C0"]
+	tones = ["96508E", "F2E2C0"]
