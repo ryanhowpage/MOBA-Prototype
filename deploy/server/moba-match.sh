@@ -53,6 +53,7 @@ if extra_enabled --build-check; then set -- "$@" --build-check; fi
 [ -z "${SERIES_WINS:-}" ] || set -- "$@" "--series-wins=$SERIES_WINS"
 [ -z "${START_WINS:-}" ] || set -- "$@" "--start-wins=$START_WINS"
 [ -z "${USED_VOYAGERS:-}" ] || set -- "$@" "--used-voyagers=$USED_VOYAGERS"
+[ -z "${TEAM_SHEETS:-}" ] || set -- "$@" "--team-sheets=${SHEETS_DIR:-/var/lib/moba/sheets}/$TEAM_SHEETS.json"
 [ -z "${RANKED_MATCH:-}" ] || set -- "$@" "--ranked-match=$RANKED_MATCH"
 [ -z "${FIRST_TEAM:-}" ] || set -- "$@" "--first-team=$FIRST_TEAM"
 [ -z "${RESULTS_DIR:-}" ] || set -- "$@" "--results-dir=$RESULTS_DIR"

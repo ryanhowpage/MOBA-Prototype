@@ -127,6 +127,54 @@ class LobbyTests(unittest.TestCase):
             for arg in ["--decision-log", "--series-wins=1,2", "--start-wins=0,1", "--used-voyagers=glass,torque:drone_druid"]:
                 self.assertIn(arg, args)
 
+    def test_team_sheets(self):
+        body = dict(map="prime", team_size=5, team_names=["Nova Nine", "Iron Comets"], event_match="night1:R1A",
+                    tournament=True, series=1, fearless=True, first_team=1, team_sheets="night1_R1A-1",
+                    password="view", admin_password="ref", used_voyagers=[["glass"], []])
+        self.lobby.event_key = b"secret"
+        self.assertEqual(self.query(body)[0], 403)
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(7781)
+            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0)
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.query(body, "Bearer secret")[0], 200)
+        env = {"INST": "event", "IDLE_EXIT": "300"}
+        for line in (self.dir / "7781.env").read_text().splitlines():
+            key, value = line.split("=", 1)
+            env[key] = json.loads(value)
+        self.assertEqual(env["TEAM_SHEETS"], "night1_R1A-1")
+        self.assertFalse(self.lobby.listing()["can_create"])  # never handed out as a free match
+        script = Path(__file__).with_name("moba-match.sh").read_text()
+        script = script.replace('cd "/opt/moba/$INST"', ':').replace('/etc/moba/$INST.env', 'event.env')
+        script = script.replace('exec /usr/bin/stdbuf -oL -eL ./MOBA.x86_64', "printf '%s\\n'")
+        (self.dir / "event.env").write_text("EXTRA_ARGS=\n", newline="\n")
+        for extra, folder in [({}, "/var/lib/moba/sheets"), ({"SHEETS_DIR": "/srv/sheets"}, "/srv/sheets")]:
+            result = subprocess.run(["sh", "-s", "--", "7781"], input=script, cwd=self.dir,
+                                    env={**os.environ, **env, **extra}, text=True, capture_output=True, check=True)
+            self.assertIn(f"--team-sheets={folder}/night1_R1A-1.json", result.stdout.splitlines())
+
+    def test_refuse_bad_team_sheets(self):
+        valid = dict(map="prime", team_size=5, team_names=["A", "B"], event_match="night1:R1A",
+                     tournament=True, team_sheets="r1a")
+        self.assertEqual(module["match_options"](valid)["TEAM_SHEETS"], "r1a")
+        for change in [{"team_sheets": bad} for bad in ("", "../r1a", "r1a.json", "a/b", "a b", "a\n", "a" * 61, 1, None)] + [
+                {"event_match": ""}, {"tournament": False}, {"ranked_match": "0b9f3a52-6c1d-4e7a-9d53-2f6f1b1f9a10"},
+                {"map": "spire"}, {"team_size": 4}, {"series": 3},
+                {"team_names": ["A"]}, {"team_names": ["A", "A"]}, {"team_names": ["A", ""]}, {"team_names": "A,B"}]:
+            with self.subTest(change=change), self.assertRaises(module["Refusal"]):
+                module["match_options"]({**valid, **change})
+
+    def test_largest_team_sheets_request_fits(self):
+        # The biggest request the night service can send stays under the body limit.
+        names = sorted((p.stem for p in (Path(__file__).parents[2] / "data").glob("*.tres")), key=len)[-20:]
+        body = dict(map="prime", team_size=5, series=1, tournament=True, fearless=True, official=True,
+                    team_names=["N" * 20, "I" * 20], first_team=1, password="p" * 64, admin_password="r" * 64,
+                    event_match="e" * 40, team_sheets="s" * 60, spectator_delay=600,
+                    used_voyagers=[names[:10], names[10:]])
+        self.assertLess(len(json.dumps(body)), 2048)
+        module["match_options"](body)
+
     def test_refuse_bad_series_state(self):
         valid = dict(map="prime", team_size=5, team_names=["A", "B"], event_match="cup:GF",
                      tournament=True, series=5, fearless=True, series_wins=[1, 1])
