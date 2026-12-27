@@ -427,6 +427,21 @@ func main() {
 	}
 }
 
+// Match tools/launcher_publish.py build_features. The documented command
+// runs from the repo root; the installed tool also lives in builds/Launcher.
+func buildFeatures(channel string) []string {
+	if channel == "main" {
+		return nil
+	}
+	exe, _ := os.Executable()
+	for _, repo := range []string{".", filepath.Join(filepath.Dir(exe), "..", "..")} {
+		if st, err := os.Stat(filepath.Join(repo, "core", "spectator_app.gd")); err == nil && st.Mode().IsRegular() {
+			return []string{"spectator"}
+		}
+	}
+	return nil
+}
+
 func build(envFile, channel, dir, exe, version, notes string, notesCount int, live, dry bool, gameArgs, extra []string) {
 	if channel != "main" && channel != "beta" {
 		fail("-channel must be main or beta")
@@ -460,7 +475,7 @@ func build(envFile, channel, dir, exe, version, notes string, notesCount int, li
 		version = channel + "-" + now.Format("20060102-1504")
 	}
 	m := updater.Manifest{Format: 1, Channel: channel, Version: version, Published: now.Format("2006-01-02T15:04:05Z"),
-		Exe: exe, Args: gameArgs, Notes: readNotes(notes, notesCount)}
+		Exe: exe, Args: gameArgs, Features: buildFeatures(channel), Notes: readNotes(notes, notesCount)}
 	if m.Args == nil {
 		m.Args = []string{}
 	}

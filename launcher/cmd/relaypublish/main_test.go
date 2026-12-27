@@ -1,8 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"relaylauncher/updater"
 	"strings"
 	"testing"
 	"time"
@@ -30,5 +34,48 @@ func TestSignatureMatchesBotocore(t *testing.T) {
 	want := "Signature=9e1366a80307b2d4835614f64fa35763ff27fada2cf80837b6890404801dab1c"
 	if !strings.HasSuffix(cap.auth, want) {
 		t.Fatalf("got %s", cap.auth)
+	}
+}
+
+func TestSpectatorDryRun(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, dir := range []string{"core", "build"} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join("build", "Game.exe"), []byte("game"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		channel      string
+		source, want bool
+	}{{"beta", false, false}, {"beta", true, true}, {"main", true, false}} {
+		if tc.source {
+			if err := os.WriteFile(filepath.Join("core", "spectator_app.gd"), nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, err := os.CreateTemp(t.TempDir(), "manifest")
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := os.Stdout
+		os.Stdout = out
+		build("", tc.channel, "build", "Game.exe", "test", "", 0, true, true, nil, nil)
+		os.Stdout = old
+		out.Close()
+		data, err := os.ReadFile(out.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, body, _ := strings.Cut(string(data), "\n")
+		var m updater.Manifest
+		if err := json.Unmarshal([]byte(body), &m); err != nil {
+			t.Fatal(err)
+		}
+		if (strings.Join(m.Features, ",") == "spectator") != tc.want {
+			t.Fatalf("%+v: %v", tc, m.Features)
+		}
 	}
 }
