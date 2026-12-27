@@ -91,6 +91,7 @@ var everywhere = []place{full(srcStage), {srcMic, 0, 0, 0, 0, false}, {srcPC, 0,
 type kinds struct {
 	window, windowField                    string
 	sound, soundField, camera, cameraField string
+	sizeField                              string // a webcam's list of sizes
 	media                                  string
 	mic, pc                                string // both pick a device_id
 	browser                                string
@@ -101,7 +102,7 @@ type kinds struct {
 var kind = kinds{
 	window: "window_capture", windowField: "window",
 	sound: "wasapi_process_output_capture", soundField: "window",
-	camera: "dshow_input", cameraField: "video_device_id",
+	camera: "dshow_input", cameraField: "video_device_id", sizeField: "resolution",
 	media: "ffmpeg_source",
 	mic:   "wasapi_input_capture", pc: "wasapi_output_capture",
 	browser: "browser_source",

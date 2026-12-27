@@ -619,23 +619,26 @@ $("camera-play").onclick = () => {
   if (!now.settings.camera) return toast("Pick a webcam first");
   save({camera_on: !now.settings.camera_on});
 };
-// The webcams' own pictures, about two a second.
-function faces() {
-  const mine = now && now.obs === "ready" && now.mode === "play" && screen === "play" && !document.hidden && now.settings.camera && now.settings.camera_on;
-  const on = now && now.obs === "ready" && now.mode === "cast" && screen === "cast" && !document.hidden;
-  const waits = [0, 1].map(i => on && now.webcams[i] ? new Promise(done => {
+// The webcams' own pictures. They keep the pace of the big one: about 15 a
+// second, and 2 while a game runs, which needs the graphics card more.
+const inGame = () => !!(now.mode === "cast" ? view.button === "Running" : now.game.info && now.game.info.match);
+const pace = took => Math.max(inGame() ? 500 : 66, took * 5) - took;
+function face(id, who, wanted) {
+  return new Promise(done => {
     const img = new Image();
-    img.onload = () => { if (now.webcams[i]) { $("cam" + i).src = img.src; $("cam" + i).hidden = false; } done(); };
-    img.onerror = () => { $("cam" + i).hidden = true; done(); };
-    img.src = "/api/preview.jpg?caster=" + i + "&t=" + Date.now();
-  }) : null);
-  if (mine) waits.push(new Promise(done => {
-    const img = new Image();
-    img.onload = () => { if (now.settings.camera && now.settings.camera_on) { $("cam-play").src = img.src; $("cam-play").hidden = false; } done(); };
-    img.onerror = () => { $("cam-play").hidden = true; done(); };
-    img.src = "/api/preview.jpg?caster=me&t=" + Date.now();
-  }));
-  Promise.all(waits).then(() => setTimeout(faces, 500));
+    img.onload = () => { if (wanted()) { $(id).src = img.src; $(id).hidden = false; } done(); };
+    img.onerror = () => { $(id).hidden = true; done(); };
+    img.src = "/api/preview.jpg?caster=" + who + "&t=" + Date.now();
+  });
+}
+async function faces() {
+  const began = performance.now(), waits = [];
+  if (now && now.obs === "ready" && screen === now.mode && !document.hidden) {
+    if (now.mode === "cast") for (const i of [0, 1]) { if (now.webcams[i]) waits.push(face("cam" + i, i, () => now.webcams[i])); }
+    else if (now.settings.camera && now.settings.camera_on) waits.push(face("cam-play", "me", () => now.settings.camera && now.settings.camera_on));
+  }
+  await Promise.all(waits);
+  setTimeout(faces, waits.length ? pace(performance.now() - began) : 500);
 }
 function drawPlay(s, ready, set) {
   $("clip").disabled = !(ready && s.clips_on);
@@ -732,9 +735,9 @@ function preview() {
   if (!now || now.obs !== "ready" || document.hidden || (screen !== "play" && screen !== "cast")) { $("pre").hidden = true; return setTimeout(preview, 300); }
   const i = new Image(), began = performance.now();
   const next = ok => {
-    const took = performance.now() - began, playing = now.mode === "cast" ? view.button === "Running" : now.game.info && now.game.info.match;
+    const took = performance.now() - began;
     if (ok) { i.id = "pre"; i.alt = "What viewers see right now"; $("pre").replaceWith(i); }
-    setTimeout(preview, ok ? Math.max(playing ? 500 : 66, took * 5) - took : 1000);
+    setTimeout(preview, ok ? pace(took) : 1000);
   };
   i.onload = () => i.decode().then(() => next(true), () => next(false));
   i.onerror = () => next(false);

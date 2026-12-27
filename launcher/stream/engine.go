@@ -42,8 +42,9 @@ type engine struct {
 	// carrier is this app while it still has to unpack the engine it carries
 	// into engineHome.
 	carrier, engineHome, engineProblem string
-	engineAt                           time.Time // its last start by this app
-	engineWhy                          string    // why it could not run
+	engineAt                           time.Time            // its last start by this app
+	engineWhy                          string               // why it could not run
+	trying                             map[string]cameraTry // by source, with work held
 	file                               string
 	base                               string
 	set                                settings
@@ -101,7 +102,7 @@ type engine struct {
 func newEngine(file, base string) *engine {
 	set := loadSettings(file)
 	set.musicFile = placeMusic(filepath.Dir(file))
-	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1), starting: map[string]time.Time{},
+	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1), starting: map[string]time.Time{}, trying: map[string]cameraTry{},
 		told: [2]string{set.Streamer, set.Caster2}}
 }
 
@@ -530,6 +531,9 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 		// Whatever OBS refused before gets another try.
 		if err = e.apply(); err != nil {
 			e.note(err.Error())
+		}
+		if err = e.tuneCameras(c, cast); err != nil {
+			return err
 		}
 		if cast {
 			e.findDevices(c)

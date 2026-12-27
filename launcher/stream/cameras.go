@@ -3,6 +3,7 @@ package stream
 import (
 	"errors"
 	"slices"
+	"time"
 )
 
 // The game's Set Up Scenes makes the casters' cameras, but scenes from before
@@ -69,6 +70,87 @@ func makeCamera(c *obsClient, who int) error {
 	}
 	if !made {
 		return errors.New("The broadcast scenes are missing. Press Set Up Scenes in the Spectator")
+	}
+	return nil
+}
+
+// tunedKey is in a camera's settings: the webcam this app picked a size for.
+const tunedKey = "relay_tuned"
+
+// cameraTry is a size being tried: a webcam can list one it then doesn't send.
+type cameraTry struct {
+	webcam string
+	since  time.Time
+}
+
+// tuneCamera asks a webcam for its best picture. Left alone, many of them send
+// 640x480. A size picked in OBS stays. Not while live: the picture blinks.
+// Hold work.
+func (e *engine) tuneCamera(c *obsClient, name string) error {
+	if kind.sizeField == "" {
+		return nil
+	}
+	got, err := c.call("GetInputSettings", obj{"inputName": name})
+	if obsCode(err) == obsNotFound {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	now, _ := got["inputSettings"].(map[string]any)
+	webcam, tuned, custom := str(now, kind.cameraField), str(now, tunedKey), num(now, "res_type") == 1
+	set := func(change obj) error {
+		_, err := c.call("SetInputSettings", obj{"inputName": name, "inputSettings": change, "overlay": true})
+		return err
+	}
+	try, trying := e.trying[name]
+	switch {
+	case trying && try.webcam == webcam && tuned == webcam:
+		if _, err := e.picture(name, 64); err == nil {
+			delete(e.trying, name)
+		} else if time.Since(try.since) > 6*time.Second {
+			delete(e.trying, name)
+			return set(obj{"res_type": 0})
+		}
+		return nil
+	case webcam == "" || tuned == webcam || custom && tuned == "":
+		return nil
+	case custom: // the size of the webcam before this one
+		return set(obj{"res_type": 0, tunedKey: ""})
+	}
+	if _, err := e.picture(name, 64); err != nil {
+		return nil // still starting, or another program has it
+	}
+	sizes, err := choices(c, name, kind.sizeField)
+	if err != nil {
+		return err
+	}
+	for _, size := range []string{"1920x1080", "1280x720"} {
+		if slices.ContainsFunc(sizes, func(s choice) bool { return s.Value == size }) {
+			e.trying[name] = cameraTry{webcam, time.Now()}
+			return set(obj{"res_type": 1, kind.sizeField: size, tunedKey: webcam})
+		}
+	}
+	return set(obj{tunedKey: webcam})
+}
+
+// tuneCameras does it for every camera of the mode that is open.
+func (e *engine) tuneCameras(c *obsClient, cast bool) error {
+	e.work.Lock()
+	defer e.work.Unlock()
+	e.mu.Lock()
+	busy := e.live || e.recording || len(e.starting) > 0
+	e.mu.Unlock()
+	if busy {
+		return nil
+	}
+	cameras := []string{srcCamera}
+	if cast {
+		cameras = castCameras[:]
+	}
+	for _, name := range cameras {
+		if err := e.tuneCamera(c, name); err != nil {
+			return err
+		}
 	}
 	return nil
 }

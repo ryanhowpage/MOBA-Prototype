@@ -21,6 +21,8 @@ type studioOBS struct {
 	inputs      map[string]obj // settings by input, in the open collection
 	asked       []string
 	items       map[string][]string // each scene's sources
+	sizes       []string            // a webcam's
+	dark        bool                // no source has a picture
 	discord     []string            // Discord's open windows
 	webcams     []obj               // what OBS lists, nil for a stand-in
 	told        [][]any             // the casters' names sent to the game
@@ -92,12 +94,24 @@ func (f *studioOBS) answer(request string, d obj) (obj, int) {
 			}
 			return obj{"propertyItems": rows}, 0
 		}
+		if d["propertyName"] == "resolution" {
+			rows := []obj{}
+			for _, size := range f.sizes {
+				rows = append(rows, obj{"itemName": size, "itemValue": size})
+			}
+			return obj{"propertyItems": rows}, 0
+		}
 		if f.webcams != nil {
 			if f.inputs[name] == nil {
 				return nil, obsNotFound
 			}
 			return obj{"propertyItems": f.webcams}, 0
 		}
+	case "GetSourceScreenshot":
+		if f.dark {
+			return nil, 702
+		}
+		return obj{"imageData": "data:image/jpg;base64,AAAA"}, 0
 	case "BroadcastCustomEvent":
 		f.told = append(f.told, d["eventData"].(obj)[castersKey].([]any))
 	case "SetInputSettings":
@@ -767,4 +781,57 @@ func TestCarriedEngine(t *testing.T) {
 	if e = start(exe); e.settings().Uses != usesOBS {
 		t.Fatal("OBS was picked")
 	}
+}
+
+// A webcam sends its best picture instead of 640x480.
+func TestWebcamSize(t *testing.T) {
+	was := kind.sizeField
+	kind.sizeField = "resolution"
+	defer func() { kind.sizeField = was }()
+	f := newStudio()
+	f.open, f.collections[castCollection] = castCollection, slices.Clone(castScenes)
+	f.items["Draft"] = []string{castPicture, castCamera, castCamera2}
+	f.sizes = []string{"640x480", "1280x720", "1920x1080", "2560x1440"}
+	e, c := casting(t, f)
+	slow := func(typ any, size any) {
+		t.Helper()
+		if err := e.poll(c, true); err != nil {
+			t.Fatal(err)
+		}
+		if s := f.inputs[castCamera]; s["res_type"] != typ || s["resolution"] != size {
+			t.Fatal(s)
+		}
+	}
+	look(t, e, c)
+	slow(nil, nil)
+	if err := e.setWebcam(0, "desk"); err != nil {
+		t.Fatal(err)
+	}
+	f.dark = true
+	slow(nil, nil) // it isn't showing anything yet
+	f.dark, f.live = false, true
+	e.live = true
+	slow(nil, nil)
+	f.live, e.live = false, false
+	slow(1.0, "1920x1080")
+	slow(1.0, "1920x1080")
+	if len(e.trying) != 0 {
+		t.Fatal("it works")
+	}
+	// Another webcam, which lists a size it doesn't send.
+	if err := e.setWebcam(0, "side"); err != nil {
+		t.Fatal(err)
+	}
+	f.sizes = []string{"640x480", "1280x720"}
+	slow(0.0, "1920x1080")
+	slow(1.0, "1280x720")
+	f.dark = true
+	slow(1.0, "1280x720")
+	e.trying[castCamera] = cameraTry{"side", time.Now().Add(-time.Minute)}
+	slow(0.0, "1280x720")
+	f.dark = false
+	slow(0.0, "1280x720") // once is enough
+	// A size picked in OBS stays.
+	f.inputs[castCamera] = obj{kind.cameraField: "mine", "res_type": 1.0, "resolution": "800x600"}
+	slow(1.0, "800x600")
 }
