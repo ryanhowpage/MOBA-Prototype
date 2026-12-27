@@ -273,3 +273,20 @@ func TestResultsChat(t *testing.T) {
 		}
 	}
 }
+
+func TestReportUsesFinishingSeat(t *testing.T) {
+	f := setup(t, true)
+	b := f.as("2", "Bix")
+	id := matchID()
+	blue := fields{"account": b.Account.ID, "name": "Vesper", "human": true, "kills": 1}
+	red := fields{"account": b.Account.ID, "name": "Comet", "human": false, "left": true}
+	expect(t, f.request("POST", "/v1/matches", "", fields{
+		"match_id": id, "instance": "beta", "map": "prime", "finished_at": f.time.UTC().Format(time.RFC3339),
+		"team_size": 5, "duration_seconds": 1800, "winner": 0, "protocol": 1,
+		"teams": []any{fields{"team": 0, "players": []any{blue}}, fields{"team": 1, "players": []any{red}}},
+	}), 201)
+	m, err := f.s.matchFor(id, b.Account.ID)
+	if err != nil || m.Left || m.Idle {
+		t.Fatalf("active Blue finisher: %+v, %v", m, err)
+	}
+}
