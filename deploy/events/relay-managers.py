@@ -13,6 +13,7 @@ import math
 import os
 import re
 import secrets
+import socket
 import tempfile
 import threading
 import time
@@ -828,8 +829,61 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
+class Server(ThreadingHTTPServer):
+    """Turns extra connections away, so one visitor can't use up the box the matches run on."""
+    TOTAL, EACH = 96, 32  # Managers can share an address, and a page loads several files at once.
+
+    def __init__(self, *args):
+        self.open = {}
+        self.count_lock = threading.Lock()
+        super().__init__(*args)
+
+    def process_request(self, request, address):
+        with self.count_lock:
+            full = self.open.get(address[0], 0) >= self.EACH or sum(self.open.values()) >= self.TOTAL
+            if not full:
+                self.open[address[0]] = self.open.get(address[0], 0) + 1
+        if full:
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, address)
+        except Exception:
+            self.closed(address)
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.closed(address)
+
+    def closed(self, address):
+        with self.count_lock:
+            self.open[address[0]] -= 1
+            if not self.open[address[0]]:
+                del self.open[address[0]]
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 20  # A connection that sends nothing doesn't hold a thread.
+    READ_LIMIT = 30  # Nor does one that sends its request a byte at a time.
+
+    def setup(self):
+        super().setup()
+        self.reading = threading.Timer(self.READ_LIMIT, self.cut)
+        self.reading.daemon = True
+        self.reading.start()
+
+    def finish(self):
+        self.reading.cancel()
+        super().finish()
+
+    def cut(self):
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass  # It closed by itself.
 
     def log_message(self, *_):
         pass  # Never put headers, query strings, or request bodies into access logs.
@@ -869,7 +923,11 @@ class Handler(BaseHTTPRequestHandler):
             raise Error(413, "Request body is too large")
         if self.headers.get_content_type() != "application/json":
             raise Error(415, "Expected application/json")
-        data = read_json(self.rfile.read(size))
+        raw = self.rfile.read(size)
+        self.reading.cancel()  # Starting a match can take longer than sending the request.
+        if len(raw) != size:
+            raise Error(400, "The request was cut off.")
+        data = read_json(raw)
         if not isinstance(data, dict):
             raise Error(400, "Expected a JSON object")
         return data
@@ -932,6 +990,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(status, json.dumps(result).encode(), "application/json; charset=utf-8")
 
     def do_GET(self):
+        self.reading.cancel()
         self.handle_api(False)
 
     def do_POST(self):
@@ -951,7 +1010,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     app = Managers(os.environ)
     stop = threading.Event()
-    with ThreadingHTTPServer(("", int(os.getenv("MANAGERS_PORT", "7797"))), Handler) as server:
+    with Server(("", int(os.getenv("MANAGERS_PORT", "7797"))), Handler) as server:
         server.app = app
         thread = threading.Thread(target=scan_loop, args=(app, stop), daemon=True)
         thread.start()

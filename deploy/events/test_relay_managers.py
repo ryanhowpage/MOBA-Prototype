@@ -4,6 +4,7 @@ import json
 import os
 import random
 import re
+import socket
 import stat
 import sys
 import tempfile
@@ -61,8 +62,8 @@ class Crash(BaseException):
 
 
 class ServiceTest(unittest.TestCase):
-    def serve(self, handler):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    def serve(self, handler, kind=ThreadingHTTPServer):
+        server = kind(("127.0.0.1", 0), handler)
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -86,7 +87,7 @@ class ServiceTest(unittest.TestCase):
         self.env = dict(MANAGERS_ADMIN_KEY=ADMIN, MANAGERS_DATA=str(self.root / "state"), SHEETS_DIR=str(self.root / "sheets"),
                         RESULTS_DIR=str(self.results), LOBBY_EVENT_KEY="test-lobby-key", LOBBY_URL=url,
                         EVENT_HOST="play.invalid", REPLAY_SOURCE=url)
-        self.http = self.serve(app.Handler)
+        self.http = self.serve(app.Handler, app.Server)
         self.restart()
         self.base = f"http://127.0.0.1:{self.http.server_port}"
         self.files = 0
@@ -814,6 +815,39 @@ class RaceTest(ServiceTest):
 
 
 class AccessTest(ServiceTest):
+    def wait(self, true):
+        for _ in range(200):
+            if true():
+                return
+            time.sleep(0.02)
+        self.fail("took too long")
+
+    def test_one_visitor_cannot_use_up_the_box(self):
+        with mock.patch.object(app.Server, "EACH", 3):
+            held = [socket.create_connection(("127.0.0.1", self.http.server_port), 5) for _ in range(3)]
+            self.wait(lambda: self.http.open == {"127.0.0.1": 3})
+            with socket.create_connection(("127.0.0.1", self.http.server_port), 5) as extra:
+                self.assertEqual(extra.recv(1), b"", "the fourth is closed at once")
+            for s in held:
+                s.close()
+            self.wait(lambda: not self.http.open)
+            self.req("/v1/health")
+            self.wait(lambda: not self.http.open)
+
+    def test_a_slow_request_is_cut_off(self):
+        with mock.patch.object(app.Handler, "READ_LIMIT", 0.3):
+            for start in (b"GET /v1/hea", b"POST /v1/manager/ready HTTP/1.0\r\nContent-Length: 50\r\n"):
+                with socket.create_connection(("127.0.0.1", self.http.server_port), 5) as slow:
+                    slow.sendall(start)
+                    self.assertEqual(slow.recv(1), b"")
+            self.wait(lambda: not self.http.open)
+
+    def test_starting_a_match_may_take_longer(self):
+        self.create()
+        self.lobby.during = lambda _: time.sleep(0.8)
+        with mock.patch.object(app.Handler, "READ_LIMIT", 0.3):
+            self.desk("start", match="R1A")
+
     def test_codes(self):
         self.create()
         for code in self.codes.values():

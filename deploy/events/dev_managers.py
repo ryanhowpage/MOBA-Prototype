@@ -306,7 +306,7 @@ def main():
         print(f"  {row['name']:<14} code: {CODES[team]}")
     print(f"Pages are read from {service.STATIC} on every request.\nPress Ctrl+C to stop.\n", flush=True)
     try:
-        with ThreadingHTTPServer(("127.0.0.1", args.port), service.Handler) as server:
+        with service.Server(("127.0.0.1", args.port), service.Handler) as server:
             server.app = app
             server.serve_forever()
     except KeyboardInterrupt:
