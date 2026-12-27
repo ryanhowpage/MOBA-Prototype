@@ -46,6 +46,7 @@ func _ready() -> void:
 	test_control()
 	test_hauler()
 	test_beacon()
+	test_tether()
 	print("Unit interactions: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -132,3 +133,22 @@ func test_beacon() -> void:
 	beacon.apply_stun(0.5)
 	beacon._simulate(1)
 	check(beacon.hp < beacon.max_hp and beacon.burn_time == 0 and beacon.stun_time == 0, "E28 beacon burn ticks and statuses expire")
+
+
+func test_tether() -> void:
+	for mode in ["stasis", "untargetable", "normal"]:
+		reset()
+		var roche := voyager("roche")
+		var target := voyager("zerus", 1, 3)
+		target.grant_shield(1000, 5)
+		roche.cast("E", target.position)
+		if mode == "stasis":
+			target.enter_stasis(4)
+		elif mode == "untargetable":
+			target.targetable = false
+		var before := target.shield
+		RocheKit._tick_tether(roche, 1)
+		if mode == "normal":
+			check(target.shield < before and roche.roche_tether == target, "E45 normal Tidebind still drains")
+		else:
+			check(target.shield == before and roche.roche_tether == null, "E45 Tidebind breaks on " + mode)
