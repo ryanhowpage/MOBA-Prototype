@@ -120,7 +120,7 @@ func _build() -> void:
 	stride = 0.40
 	step_scale = 1.15
 	foot_lift = 0.13
-	_lamp_mat = DarkRelay.glow_mat(LAMP, 2.4)
+	_lamp_mat = DarkRelay.glow_mat(LAMP if skin_id == "" else VoyagerSkins.recolor(skin_id, LAMP), 2.4)
 	_heat_mat = DarkRelay.glow_mat(Color(1.0, 0.5, 0.14), 0.2)
 	var iron := DarkRelay.hull_mat(ArtDirection.trim(voyager_id))
 	var brass := accent_mat()

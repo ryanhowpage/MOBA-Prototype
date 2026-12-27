@@ -27,6 +27,9 @@ STEEL, BRASS, BRASS_D = "8D9298", "C9973F", "8E6526"
 CREAM, INNER, ROPE = "EBE4D4", "CFC7B4", "B49A6A"
 GUN_Y = .44
 AMBER = "E0A032"
+# What its old army paint left under the enamel: the number and the hazard
+# stripes. Faint here, and plain to see on the skin Gun Four, which swaps them.
+OLD_WHITE, OLD_RED = "D4D6D8", "9FB59A"
 FAT = vm.scl(1.28, 1.16, 1.0)  # how much heavier the leg girders are than drawn
 
 
@@ -129,6 +132,14 @@ def chips(pen, m, spots, seed):
         bm.faces.new([bm.verts.new((a, c, .0035)) for a, c in pts])
         out.append(bm)
     pen(vm.merge(*out), IRON, m)
+
+
+def stencil(pen, m, shapes, color):
+    """Flat paint on a plate: each shape is the corners of one patch."""
+    bm = bmesh.new()
+    for pts in shapes:
+        bm.faces.new([bm.verts.new((x, y, .0045)) for x, y in pts])
+    pen(bm, color, m)
 
 
 # ---------------------------------------------------------------- the hull
@@ -316,6 +327,13 @@ def fronts(b):
         # Each side has a light of its own, so the team shows from the front.
         p(k.block(.19, .058, .020, .006), DARK, m @ tr(.055 * s, .205, .008))
         p.lit(k.block(.15, .030, .020, .004), "team", m @ tr(.055 * s, .205, .016))
+        # Hazard stripes along the lower lip, long since painted over.
+        stencil(p, m, [[(q + dx + .075 * s, dy - .245) for dx, dy in ((-.030, -.040), (.014, -.040), (.044, .040), (0, .040))] for q in [-.15 + .088 * i for i in range(4)]], OLD_RED)
+        if s > 0:
+            # The number it had, stenciled in four pieces.
+            four = ([(-.095, -.050), (.110, -.050), (.110, -.010), (-.044, -.010), (-.095, -.012)], [(-.095, .000), (-.044, .000), (.034, .150), (-.014, .150)],
+                    [(.040, .002), (.082, .002), (.082, .150), (.046, .150)], [(.040, -.130), (.082, -.130), (.082, -.062), (.040, -.062)])
+            stencil(p, m, [[(x + .075, y - .01) for x, y in q] for q in four], OLD_WHITE)
         if s < 0:
             # The tower's mark on its right plate: a lighthouse, in brass.
             g = m @ tr(-.080, -.02, .004) @ vm.scl(1.7, 1.7, 1.0)
