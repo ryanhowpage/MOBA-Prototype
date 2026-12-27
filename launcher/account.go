@@ -384,12 +384,16 @@ func (a *App) syncGrants() bool {
 	a.accounts.mu.Lock()
 	code, p := a.accounts.DevCode, a.accounts.Player
 	a.accounts.mu.Unlock()
-	switched, unlocked := false, false
+	switched, unlocked, replaced := false, false, false
 	a.update(func(v *View) {
 		if !p.Dev || p.ID == "" || !updater.ValidCode(code) {
 			code = ""
 		}
-		if a.manualCode != "" {
+		if v.ReplaceCode && a.manualCode != "" && code != "" && code != a.manualCode {
+			a.manualCode = ""
+			replaced = true
+			switched = private(v.Channel)
+		} else if a.manualCode != "" {
 			code = a.manualCode
 		}
 		unlocked = code != "" && code != a.betaCode
@@ -400,8 +404,8 @@ func (a *App) syncGrants() bool {
 			switched = true
 		}
 	})
-	if switched {
-		a.savePrefs("main")
+	if switched || replaced {
+		a.savePrefs(a.View().Channel)
 	}
 	if unlocked {
 		go a.checkOthers() // fill in the rows that just appeared
