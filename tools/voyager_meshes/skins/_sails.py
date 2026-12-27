@@ -40,13 +40,20 @@ class Sail(nw.Wing):
         return -self.cup * r * r
 
     def cut(self, pts, color, lift=.004, both=True):
-        """A flat picture piece on the wing, on both sides: `pts` in its plane."""
+        """A flat picture piece on the wing, on both sides: `pts` in its plane.
+        A large one is cut across where the wing bends."""
         for way in (1, -1) if both else (1,):
             bm = bmesh.new()
             f = bm.faces.new([bm.verts.new((x, y, self.z(x, y) + way * (self.thick / 2 + lift))) for x, y in pts])
             bm.normal_update()
             if f.normal.z * way < 0:
                 bmesh.ops.reverse_faces(bm, faces=[f])
+            xs = [p[0] for p in pts]
+            for at in (.40, .55, .70) if max(xs) - min(xs) > .12 else ():
+                if min(xs) + .02 < at < max(xs) - .02:
+                    bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=(at, 0, 0), plane_no=(1, 0, 0))
+            for v in bm.verts:
+                v.co.z = self.z(v.co.x, v.co.y) + way * (self.thick / 2 + lift)
             bmesh.ops.triangulate(bm, faces=bm.faces)
             self.pen.add(vm.moved(bm, self.place), color)
 
