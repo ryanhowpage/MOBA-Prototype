@@ -32,6 +32,8 @@ func _run() -> void:
 	browser.select(browser.champions().find(load("res://data/epoch.tres")))
 	browser.show_page()
 	browser.show_splash(true)
+	var seat_card := LoadingCards.Seat.new()
+	add_child(seat_card)
 	for resolution in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(3440, 1440)]:
 		for percent in [90, 100, 150, 200]:
 			print("Checking ", resolution, " at ", percent, "%")
@@ -63,6 +65,11 @@ func _run() -> void:
 			_check(shade != null and shade.global_position.x + shade.size.x * shade.texture.fill_from.x
 					>= browser._stats.get_global_rect().end.x - 0.1,
 					"E92 splash stays dark through the last stat")
+			seat_card.unit_scale = get_viewport().get_visible_rect().size.y / 1080.0
+			var px := maxi(9, roundi(11 * seat_card.unit_scale))
+			var width := seat_card.get_theme_default_font().get_string_size("Marksman", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			_check(seat_card._chip_text_width("Marksman") == width,
+					"E93 tag and spell widths use the drawn font size")
 	lobby.net.free()
 	print("UI scale failures: ", _failures)
 	get_tree().quit(int(_failures > 0))
