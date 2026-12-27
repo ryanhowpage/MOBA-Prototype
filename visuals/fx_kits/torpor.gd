@@ -348,6 +348,11 @@ func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
 	scales(node, 14, {"sphere": 0.1, "pos": Vector3.ZERO, "life": 0.5, "speed": 0.3, "world": true, "once": false, "gravity": Vector3(0, -1.2, 0)})
 
 
+## What sits in the air by a dusted enemy (TorporKit.DustMarks). A skin has its own.
+func settled(_rec: Dictionary) -> Node3D:
+	return settled_moth()
+
+
 ## One small moth sitting in the air by a dusted enemy, for as long as the dust lasts.
 static func settled_moth() -> Node3D:
 	var m := MeshInstance3D.new()

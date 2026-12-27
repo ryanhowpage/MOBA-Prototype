@@ -13,7 +13,7 @@ const HEEL := Color("A982C8")
 const PETAL := Color("FFFBF2")
 const HEART := Color("FFE08A")
 const LEAFY := [Color("6E7D50"), Color("DDE6BE")]
-const HAZE := [Color("9A8CB0"), Color("F7F0E2")]
+const HAZE := [Color("C6A868"), Color("FFF3D2")]
 
 
 func _init() -> void:
@@ -24,18 +24,18 @@ func _init() -> void:
 # ----------------------------------------------------------------- pieces
 
 func _haze(root: Node3D, puffs: Array, life: float, thick := 0.3, look := {}) -> void:
-	PuffFx.burst(root, HAZE[0], HAZE[1], puffs, life, thick, {"glow": 0.14}.merged(look, true))
+	PuffFx.burst(root, HAZE[0], HAZE[1], puffs, life, thick, {"glow": 0.3}.merged(look, true))
 
 
 func _pollen(root: Node3D, count: int, at: Vector3, r: float, up: float, life := 1.3) -> void:
-	Night.motes(root, FINE, count, at, r, up, 0.07, life)
+	Night.motes(root, FINE, count, at, r, up, 0.11, life)
 
 
 ## One loose petal, a meter long, cupped, violet at the heel.
 static func petal_mesh() -> ArrayMesh:
 	return PropFx.made("ghost_orchid_petal", func(st: SurfaceTool) -> void:
-		var low := PropFx.paint("B894D4", 0.1)
-		var high := PropFx.paint("FFFBF2", 0.28)
+		var low := PropFx.paint("CFAEE6", 0.45)
+		var high := PropFx.paint("FFFBF2", 0.75)
 		var wide := [0.05, 0.20, 0.30, 0.33, 0.28, 0.16, 0.0]
 		for i in 6:
 			var z0 := i / 6.0 - 0.5
@@ -56,6 +56,9 @@ func _blossoms(root: Node3D, spots: Array, life: float, open := 1.25) -> void:
 	for i in spots.size():
 		pieces += GrowFx.flower(spots[i][0], spots[i][1], 5, open, spots[i][2], i * 1.7)
 	GrowFx.up(root, GrowFx.petal(), HEEL, PETAL, pieces, life, {"soft": true, "glow": 0.35, "veins": 1.2, "open_time": 0.35, "sway": 0.02, "heart": Color(HEART, 0.9), "solid": 0.92})
+	PropFx.play(root, grain(), spots.size(), life, 12.0, func(i: int, t: float) -> Transform3D:
+		var k := PropFx.pop(t - float(spots[i][2]) - 0.15, life - float(spots[i][2]) - 0.15, 0.2, 0.25)
+		return Transform3D(Basis.from_scale(Vector3(1.0, 0.8, 1.0) * float(spots[i][1]) * 0.34 * maxf(k, 0.001)), spots[i][0] + Vector3(0, float(spots[i][1]) * 0.24, 0)), {"glow": 1.7})
 
 
 static var _roots := {}
@@ -274,7 +277,7 @@ func fall(root: Node3D, r: float, life: float) -> void:
 	_hang(root, 21, r * 0.88, 3.9, 2.5, life, 0.05, 0.09)
 	var falling := 0.0
 	while falling < life - 0.6:
-		Night.motes(root, FINE, 34, Vector3(0, 3.0, 0), r * 0.92, -2.8, 0.085, 2.0, falling)
+		Night.motes(root, FINE, 34, Vector3(0, 3.0, 0), r * 0.92, -2.8, 0.13, 2.0, falling)
 		Night.drift(root, petal_mesh(), 5, Vector3(0, 3.0, 0), r * 0.75, 0.1, 0.26, 2.4, falling)
 		falling += 1.0
 
@@ -321,6 +324,20 @@ static func _flower() -> ArrayMesh:
 				PropFx.face(st, [b * Vector3(0, 0.05, 0.10), b * Vector3(0.24 * s, 0.34, -0.02), b * Vector3(0, 0.36, 0.04)], PropFx.paint("D9BEEA", 0.2))
 				PropFx.face(st, [b * Vector3(0, 0.36, 0.04), b * Vector3(0.24 * s, 0.34, -0.02), b * Vector3(0, 0.66, -0.06)], PropFx.paint("FFFBF2", 0.35))
 		PropFx.lathe(st, [[0.0, -0.08, PropFx.paint("E9B64A", 0.6)], [0.11, 0.0, PropFx.paint("FFE08A", 0.9)], [0.0, 0.10, PropFx.paint("FFF3C4", 1.0)]], 7))
+
+
+## Each dust on an enemy: one small flower hanging in the air beside them.
+func settled(_rec: Dictionary) -> Node3D:
+	var out := Node3D.new()
+	var m := MeshInstance3D.new()
+	m.mesh = _flower()
+	m.basis = Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, -0.7) * Basis.from_scale(Vector3.ONE * 0.42)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = PropFx.SHADER
+	m.material_override = mat
+	out.add_child(m)
+	return out
 
 
 func loose(f: Node3D, _rec: Dictionary, _u) -> void:
