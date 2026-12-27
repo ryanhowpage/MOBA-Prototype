@@ -200,14 +200,17 @@ static func create(data: ChampionData, team_col: Color, skin_id := "") -> Champi
 		return null
 	if VoyagerSkins.entry(id, skin_id).is_empty():
 		skin_id = ""
-	elif ResourceLoader.exists(SKIN_DIR + skin_id + ".gd"):
-		path = SKIN_DIR + skin_id + ".gd"
-	var script: Script = load(path)
-	var m: ChampionModel = script.new()
+	var m: ChampionModel = script_of(id, skin_id).new()
 	m.voyager_id = id
 	m.skin_id = skin_id
 	m.setup(data.color_tint, team_col)
 	return m
+
+
+## The model script Voyager `id` uses in skin `skin_id`: the skin's own, if it has one.
+static func script_of(id: String, skin_id := "") -> Script:
+	var own := SKIN_DIR + skin_id + ".gd"
+	return load(own if skin_id != "" and ResourceLoader.exists(own) else MODEL_DIR + id + ".gd")
 
 
 func setup(champion_tint: Color, team_col: Color) -> void:
@@ -455,7 +458,7 @@ func on_death() -> void:
 	if gun_shots != null:
 		gun_shots.stop()
 	_death_glow.clear()
-	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team] + (sculpted.lights if sculpted != null else []):
+	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team] + (sculpted.glowing() if sculpted != null else []):
 		if m != null and not _death_glow.has(m):
 			_death_glow[m] = m.emission_energy_multiplier
 

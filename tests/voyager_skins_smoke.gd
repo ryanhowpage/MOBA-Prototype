@@ -250,17 +250,28 @@ func _check(ok: bool, what: String) -> void:
 		_failures += 1
 
 
-## Gemini's Far half (Undock) wears the skin of the Gemini it left.
+## Gemini's Far half (Undock) wears the skin of the Gemini it left: the same
+## mesh, the skin's own moves and the form the Gemini shows.
 func _gemini_twin() -> void:
-	var id: String = VoyagerSkins.of("gemini")[0]
-	var meshes := []
-	for skin in ["", id]:
-		var pilot := Champion.new()
-		pilot.set_meta("skin", skin)
-		var twin := GeminiTwin.new()
-		twin.pilot = pilot
-		twin._build_visual()
-		meshes.append(twin.model.sculpted.body.mesh)
-		twin.free()
-		pilot.free()
-	_check(meshes[0] != meshes[1], "Gemini's Far half wears the skin of the half that left")
+	var plain: Mesh = _twin_model("", 1).sculpted.body.mesh
+	for id in VoyagerSkins.of("gemini"):
+		var m := _twin_model(id, 1)
+		_check(m.sculpted != null and m.sculpted.body.mesh != plain and m.get_script() == ChampionModel.script_of("gemini", id),
+				"Gemini's Far half wears %s, with its own moves" % id)
+		var kit := SkinKit.of(id)
+		for f in range(2, kit.forms + 1 if kit != null else 0):
+			_check(_twin_model(id, f).form == f, "Gemini's Far half shows form %d of %s" % [f, id])
+	SkinKit.clear_match()
+
+
+## The model of a Far half whose Gemini wears `skin` in form `f`. Freed with the frame.
+func _twin_model(skin: String, f: int) -> ChampionModel:
+	var pilot := Champion.new()
+	pilot.set_meta("skin", skin)
+	var twin := GeminiTwin.new()
+	twin.pilot = pilot
+	SkinKit._forms[["gemini", twin.team]] = f
+	twin._build_visual()
+	twin.queue_free()
+	pilot.queue_free()
+	return twin.model
