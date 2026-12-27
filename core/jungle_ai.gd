@@ -477,7 +477,7 @@ func _clear_cost(monsters: Array, data: CampData = null) -> float:
 	for m in monsters:
 		if is_instance_valid(m) and m.alive:
 			hps.append(m.hp)
-			dps.append(m.damage_after_armor(m.attack_damage, champ) * m.current_attack_speed())
+			dps.append(m.damage_after_resist(m.attack_damage, champ, Unit.DMG_KINETIC) * m.current_attack_speed())
 	if hps.is_empty() and data != null:
 		var mit: float = 100.0 / (100.0 + maxf(0.0, champ.armor))
 		for i in data.count:

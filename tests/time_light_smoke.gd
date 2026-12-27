@@ -175,7 +175,7 @@ func _tachyon() -> void:
 	# Causality Loop: attacks echo for its duration.
 	_reset()
 	_check(await _cast("R", p.global_position), "Causality Loop casts")
-	_check(p.is_replaying() and p.loop_time > 0.0, "Causality Loop is running (%.1f s)" % p.loop_time)
+	_check(p.replay_ability != null and p.loop_time > 0.0, "Causality Loop is running (%.1f s)" % p.loop_time)
 	_check(StatusFx.extra_flags2(p) & (1 << 24) != 0, "the looping status is in the second status word")
 	p.order_attack(enemy)
 	ok = await _until(func(): return not _nodes(DelayedStrike).is_empty(), 3.0)

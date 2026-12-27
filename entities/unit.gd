@@ -202,8 +202,6 @@ var reveal_team_until := [0.0, 0.0, 0.0]
 var cloud_exposed_until := 0.0
 const CLOUD_EXPOSE := 1.0
 
-# Knockback and pulls: the unit slides to knock_target and can't act until it
-# arrives. Apply through knock_to.
 ## Safety Tether: while leash_time lasts, getting more than leash_range
 ## meters from leash_by snaps the line and stuns this unit for leash_stun.
 var leash_by = null
@@ -211,6 +209,8 @@ var leash_time := 0.0
 var leash_range := 6.0
 var leash_stun := 0.0
 var teleport_parity := false
+# Knockback and pulls: the unit slides to knock_target and can't act until it
+# arrives. Apply through knock_to.
 var knocked := false
 var hostile_knock := false
 var _knock_target := Vector3.ZERO
@@ -657,12 +657,6 @@ func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC, hit_pen := 0
 	return Unit.mitigate(amount * ItemPassivesA.seam_mult(self, t), t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), minf(1.0, armor_pen + hit_pen), flat_armor_pen)
 
 
-## Kinetic damage after `t`'s armor. Kept for callers written before damage
-## types; same as damage_after_resist(amount, t, DMG_KINETIC).
-func damage_after_armor(amount: float, t) -> float:
-	return damage_after_resist(amount, t, DMG_KINETIC)
-
-
 ## `amount` after a resist (armor or energy resist) of `resist`: first `pen`
 ## (0-1) of it is ignored, then `flat` more points. The resist left never goes
 ## below 0, so pen can't make a target take extra damage.
@@ -832,9 +826,6 @@ func spawn_echoes(t, dmg: float, echoes: Array) -> void:
 		strike.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 
 
-## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
-## returns how much landed after armor or energy resist (shields included).
-## The source's penetration counts, and the source is told about the hit.
 ## Burn: `total` damage of type `kind` (kinetic unless given) over
 ## `duration` seconds from `src`, dealt in half-second ticks. A new burn
 ## replaces the old one. Structures don't burn.
@@ -924,6 +915,9 @@ func take_damage_as(from, amount: float, source, kind: int = DMG_KINETIC) -> flo
 	return dealt
 
 
+## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
+## returns how much landed after armor or energy resist (shields included).
+## The source's penetration counts, and the source is told about the hit.
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if not alive or in_stasis():
 		return 0.0
@@ -1148,7 +1142,6 @@ func _note_cut(_prevented: float, _shield_gain: bool) -> void:
 	pass
 
 
-## Damage reduction for `duration` seconds (the stronger cut wins).
 ## Damage this unit deals to `target` is multiplied by this (champion
 ## passives such as Perihelion's and Orbit Lock; see DuelKits).
 func outgoing_damage_mult(_target) -> float:
@@ -1173,6 +1166,7 @@ func is_taunted() -> bool:
 	return taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by)
 
 
+## Damage reduction for `duration` seconds (the stronger cut wins).
 func apply_damage_cut(pct: float, duration: float) -> void:
 	if not alive or duration <= 0.0:
 		return
@@ -1240,7 +1234,6 @@ func expose_from_cloud() -> void:
 	cloud_exposed_until = Game.match_time + CLOUD_EXPOSE
 
 
-## True if this unit reveals the fog around it right now.
 ## Shows this unit to `team` (and only it) for `seconds`.
 func reveal_to(team: int, seconds: float) -> void:
 	if seconds <= 0.0:
@@ -1258,6 +1251,7 @@ func is_revealed_to(team: int) -> bool:
 			and reveal_team_until[team] > Game.match_time
 
 
+## True if this unit reveals the fog around it right now.
 func reveals_fog() -> bool:
 	return sight_radius > 0.0 and blind_time <= 0.0
 
@@ -1426,10 +1420,6 @@ func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
 	leash_range = max_dist
 	leash_stun = stun
 	mark_cc(src, duration, false)
-
-
-func is_leashed() -> bool:
-	return leash_time > 0.0 and leash_by != null and is_instance_valid(leash_by)
 
 
 func _tick_leash(delta: float) -> void:

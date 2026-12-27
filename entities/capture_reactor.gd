@@ -204,11 +204,6 @@ func opens_in() -> float:
 	return 0.0 if state == "ready" else maxf(0.0, opens_at - Game.match_time)
 
 
-## The team charging it alone right now, or -1.
-func charging_team() -> int:
-	return present[0] if state == "ready" and present.size() == 1 else -1
-
-
 ## One or two lines for the label over the reactor and the HUD.
 func status_text() -> String:
 	var name := rules.display_name if rules != null else "Reactor"

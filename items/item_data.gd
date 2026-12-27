@@ -217,7 +217,7 @@ extends Resource
 ##                  missing health (full at `full_at` health or less).
 ##   forge_core:    the Forge Core (tier "consumable"): buying it with a full
 ##                  completed build offers two random permanent stats (see
-##                  ForgeRules, data/items/forge_rules.tres).
+##                  ForgeRules, data/forge_rules.tres).
 ##   grounding:     dropping below `hp_threshold` health gives a shield of
 ##                  `shield` + `shield_per_level` x level that absorbs only
 ##                  `damage_type` ("kinetic" or "energy") damage, for
