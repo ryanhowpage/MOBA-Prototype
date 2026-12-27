@@ -222,6 +222,9 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	if kit != null:
 		kit.relight(self)
 	sculpted = SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id))
+	if sculpted == null:
+		for mi in find_children("*", "MeshInstance3D", true, false):
+			ArtDirection.add_lods(mi.mesh)
 	if skin_id != "":
 		VoyagerSkins.wear(self, skin_id)
 	gun_shots = GunShots.attach(self, voyager_id)
