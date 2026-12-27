@@ -3388,6 +3388,16 @@ class FadeTrail extends Node3D:
 				glow.visible = false
 			get_tree().create_timer(1.0, false).timeout.connect(queue_free)
 			return
+		var seen := AbilityFx.viewer_sees(target)
+		if seen != visible:
+			visible = seen
+			for p in parts:
+				if is_instance_valid(p):
+					p.emitting = seen
+					if seen:
+						p.restart()
+		if not seen:
+			return
 		global_position = target.global_position + offset
 		var k := 1.0 - _t / duration
 		for p in parts:
