@@ -494,44 +494,75 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 	if name == "" {
 		name = "a file"
 	}
+	out, err := os.Create(dest)
+	if err != nil {
+		return writeFailure(name, err)
+	}
+	h := sha256.New()
+	var got int64   // bytes of the file in out and h, kept when a try is cut off
+	var etag string // the server's version of them; "" when the next try must start over
 	var last error
 	for attempt := 0; attempt < retries; attempt++ {
 		time.Sleep(time.Duration(attempt) * 500 * time.Millisecond)
-		var got int64
 		last = func() error {
-			resp, err := c.client().Get(url)
+			req, err := http.NewRequest("GET", url, nil)
+			if err != nil {
+				return fmt.Errorf("could not download %s (network error)", name)
+			}
+			resume := etag != "" && got > 0 && got < f.Size
+			if resume {
+				req.Header.Set("Range", fmt.Sprintf("bytes=%d-", got))
+				req.Header.Set("If-Range", etag)
+			}
+			resp, err := c.client().Do(req)
 			if err != nil {
 				return fmt.Errorf("could not download %s (network error)", name)
 			}
 			defer resp.Body.Close()
-			if resp.StatusCode != 200 {
+			switch {
+			case resume && resp.StatusCode == 206 && strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", got)):
+			case resp.StatusCode == 200: // the whole file
+				done.Add(-got)
+				got = 0
+				h.Reset()
+				if _, err := out.Seek(0, io.SeekStart); err != nil {
+					return writeFailure(name, err)
+				}
+				if err := out.Truncate(0); err != nil {
+					return writeFailure(name, err)
+				}
+				// If-Range takes only a strong ETag.
+				if etag = resp.Header.Get("ETag"); strings.HasPrefix(etag, "W/") {
+					etag = ""
+				}
+			default:
+				if resp.StatusCode < 500 {
+					etag = "" // it won't continue this file
+				}
 				return fmt.Errorf("could not download %s (HTTP %d)", name, resp.StatusCode)
 			}
-			out, err := os.Create(dest)
-			if err != nil {
-				return writeFailure(name, err)
-			}
-			h := sha256.New()
 			w := io.MultiWriter(out, h, counter{done, &got})
-			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size+1))
-			cerr := out.Close()
-			if err := downloadError(name, err, cerr); err != nil {
+			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size-got+1))
+			if err := downloadError(name, err, nil); err != nil {
 				return err
 			}
 			if got != f.Size || hex.EncodeToString(h.Sum(nil)) != f.SHA256 {
+				etag = ""
 				return fmt.Errorf("%s came down damaged", name)
 			}
 			return nil
 		}()
-		if last == nil {
-			return nil
+		var failure *diskError
+		if last == nil || errors.As(last, &failure) {
+			break
 		}
+	}
+	if err := out.Close(); last == nil {
+		last = downloadError(name, nil, err)
+	}
+	if last != nil {
 		done.Add(-got)
 		os.Remove(dest)
-		var failure *diskError
-		if errors.As(last, &failure) {
-			return last
-		}
 	}
 	return last
 }
