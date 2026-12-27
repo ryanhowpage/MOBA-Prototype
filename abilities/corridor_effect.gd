@@ -89,7 +89,7 @@ func can_ride(u) -> bool:
 		return false
 	if u.team != team and (u.cc_immune_time > 0.0 or (ability != null and ability.allies_only)):
 		return false
-	if u.knocked or u.get("dashing") == true or u.in_stasis():
+	if u.stow_left > 0.0 or u.knocked or u.get("dashing") == true or u.in_stasis():
 		return false
 	return true
 

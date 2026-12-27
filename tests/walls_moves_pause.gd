@@ -11,6 +11,7 @@ func _ready() -> void:
 	Game.world = world
 	await get_tree().process_frame
 	await _walls()
+	_corridor()
 	print("Walls, moves and pauses: %d failures" % failed)
 	get_tree().quit(int(failed > 0))
 
@@ -64,3 +65,16 @@ func _walls() -> void:
 			await get_tree().create_timer(2.3 if row[0] == "redshift" else 0.9).timeout
 			_check((t.hp < hp) != blocked, "arrival " + label)
 			_clear()
+
+
+func _corridor() -> void:
+	var st := _spawn("stowaway", 0, 0)
+	var corridor := CorridorEffect.new()
+	for side in [0, 1]:
+		corridor.team = side
+		st.stow_left = 1.0
+		_check(not corridor.can_ride(st), "Stowed rider")
+		st.stow_left = 0.0
+		_check(corridor.can_ride(st), "Released rider")
+	corridor.free()
+	_clear()
