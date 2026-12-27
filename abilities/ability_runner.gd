@@ -1417,7 +1417,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, target_ref.get_ref(), a), a.deals_damage())
 		"slip":
 			var dest := origin + dir * a.cast_range
-			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), func(): AbilityRunner._slip_land(caster, origin, a))
+			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), _slip_land.bind(caster, origin, a))
 		"image_swap":
 			Afterimage.swap(caster)
 		"target_shot":

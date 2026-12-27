@@ -12,6 +12,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await _walls()
 	_corridor()
+	await _slip()
 	print("Walls, moves and pauses: %d failures" % failed)
 	get_tree().quit(int(failed > 0))
 
@@ -78,3 +79,19 @@ func _corridor() -> void:
 		_check(corridor.can_ride(st), "Released rider")
 	corridor.free()
 	_clear()
+
+
+func _slip() -> void:
+	var losses := []
+	for lead in [0.3, 0.05]:
+		var c := _spawn("redshift", 0, -1.5)
+		var t := _spawn("glass", 1, 0)
+		t.set_process(false)
+		var hp := t.hp
+		_check(c.cast("R", t.position), "Light Delay")
+		await get_tree().create_timer(c.abilities.R.delay - lead).timeout
+		_check(c.cast("Q", t.position), "Slip")
+		await get_tree().create_timer(lead + 0.4).timeout
+		losses.append(hp - t.hp)
+		_clear()
+	_check(losses[0] > 0 and is_equal_approx(losses[0], losses[1]), "Slip and bonus %s" % [losses])

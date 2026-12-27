@@ -306,6 +306,13 @@ func _finish() -> void:
 				e.mark_cc(src, ability.stun_duration, true)
 				Game.emit_fx("stunned", e, null, {"ability": ability, "source": src})
 	if kind == "delay" and not visual_only and _target_ok():
+		# Finish only the part of Slip already traveled. Its arrival calls
+		# note_slip on this mark before we read the bonus count.
+		if is_instance_valid(caster) and caster.alive and caster.dashing \
+				and caster._dash_arrive.get_method() == &"_slip_land" \
+				and not caster.is_stunned() and not caster.in_stasis():
+			caster.stop_dash()
+			caster._tick_dash(0.0)
 		AbilityRunner.light_delay_land(caster, target, ability, amount, _passes_done)
 	if kind == "star" and AbilityFx.enabled():
 		var root := AbilityFx.spawn_root(global_position, 0.8)
