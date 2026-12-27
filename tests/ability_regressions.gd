@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens]:
+	for test in [lens, cuts]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -46,3 +46,21 @@ func lens() -> void:
 		Relics.on_ability_hit(c, e, a)
 		var single: bool = kind in ["wick", "seep", "eclipse_step", "target_shot", "kessler_syndrome"]
 		check((e.slow_time > 0.0) != single, "D10 Lens " + kind)
+
+
+func cuts() -> void:
+	for id in ["regolith", "flashpoint", "glass", "shear", "breach", "rivet", "vesper", "ballast", "bloom", "kite"]:
+		var data: ChampionData = load("res://data/%s.tres" % id)
+		var expected := 3.0
+		if id in ["breach", "rivet", "vesper"]:
+			expected = 4.0
+		elif id in ["ballast", "bloom", "kite"]:
+			expected = 1.0
+		var duration := 0.0
+		for tier in data.talents:
+			for option in tier.options:
+				for a in data.abilities:
+					var mods: Dictionary = option.ability_mods.get(a.key, {})
+					if mods.has("heal_cut_pct"):
+						duration = a.at_rank(1, mods).heal_cut_duration
+		check(duration == expected, "D15 " + id)
