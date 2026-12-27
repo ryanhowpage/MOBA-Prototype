@@ -89,7 +89,12 @@ func _run() -> void:
 	c.recalculate_stats()
 	_check(private.reactor_effects[id].stats.size() == 1 and private.reactor_effects[aid].timed.signal_boost.until == old_until,
 			"new stacks and refreshed auras cannot mutate a prior delta baseline")
-	client._apply_private(server._private_state(c))
+	# The server must not count the client's copies as Voyagers of its own.
+	Game.voyagers.erase(own)
+	Game.voyagers.erase(friend)
+	var fresh := server._private_state(c)
+	Game.voyagers.append_array([own, friend])
+	client._apply_private(fresh)
 	_check(is_equal_approx(friend.timed_stats.signal_boost.until, old_until + 0.5)
 			and not own.timed_stats.has("bulkhead_seal") and ReactorPage.state(own).stats.is_empty()
 			and is_equal_approx(own.attack_damage, c.attack_damage) and panel._module_time_left() == 0.0,
