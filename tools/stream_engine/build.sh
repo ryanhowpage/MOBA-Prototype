@@ -13,7 +13,7 @@ STB_SUM=5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b
 CROSS=x86_64-w64-mingw32
 mkdir -p build/get
 get() { # file, sum, address
-	[ -f "build/get/$1" ] || curl -fsSL -o "build/get/$1" "$3"
+	[ -f "build/get/$1" ] || curl -fsSL --retry 5 --retry-all-errors -o "build/get/$1" "$3"
 	echo "$2  build/get/$1" | sha256sum -c --quiet || { rm "build/get/$1"; exit 1; }
 }
 get obs.zip $OBS_SUM https://github.com/obsproject/obs-studio/releases/download/$OBS/OBS-Studio-$OBS-Windows-x64.zip
