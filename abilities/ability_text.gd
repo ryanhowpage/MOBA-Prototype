@@ -494,6 +494,10 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Resets your auto-attack, and your next attack within %s s roots its target for %s s." % [_n(a.next_attack_window), _n(a.next_attack_root)]
 		"ally_shield":
 			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
+			if a.ally_radius > 0.0 and a.splash_share < 1.0:
+				s += " Other allies within %s m of the target get %s%% of the shield." % [_n(a.ally_radius), _n(a.splash_share * 100.0)]
+			if a.also_caster and a.self_shield_share < 1.0:
+				s += " When you shield another ally, you get %s%% of the shield." % _n(a.self_shield_share * 100.0)
 			if _field(a, "dash_to_ally", false):
 				s += " Can target an allied minion too, and you dash to whoever you shield."
 			if _field(a, "resist_buff", 0.0) > 0.0:
@@ -869,9 +873,9 @@ static func _ally_target(a: AbilityData) -> String:
 		return "every allied Voyager"
 	if a.cast_range <= 0.0:
 		return "you and every ally within %s m of you" % _n(r) if r > 0.0 else "you"
-	if a.also_caster:
+	if a.also_caster and (a.kind != "ally_shield" or a.self_shield_share >= 1.0):
 		t = "both you and the ally nearest the cursor within %s m" % _n(a.cast_range)
-	if r > 0.0:
+	if r > 0.0 and (a.kind != "ally_shield" or a.splash_share >= 1.0):
 		t += ", and every ally within %s m of them" % _n(r)
 	return t
 

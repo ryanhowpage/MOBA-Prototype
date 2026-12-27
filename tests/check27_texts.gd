@@ -19,5 +19,14 @@ func _ready() -> void:
 	crate.crate_power += 0.5
 	_check(AbilityText.effect(crate).count("+75% NRG") == 2, "D22 Heavy Crates")
 
+	var ward: AbilityData = load("res://data/lodestar.tres").abilities[2].duplicate()
+	ward.ally_radius = 3.0
+	ward.splash_share = 0.5
+	_check(AbilityText.effect(ward).contains("within 3 m of the target get 50%"), "D23 Wide Ward")
+	var patch: AbilityData = load("res://data/bivouac.tres").abilities[1].duplicate()
+	patch.also_caster = true
+	patch.self_shield_share = 0.5
+	_check(AbilityText.effect(patch).contains("another ally, you get 50%"), "D23 Double Patch")
+
 	print("Text regression failures: ", failures)
 	get_tree().quit(1 if failures else 0)
