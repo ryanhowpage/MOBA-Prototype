@@ -43,16 +43,14 @@ func _handshake():
 
 func _get_dict_json_message():
 	# Block between decisions so Python wall time never advances the game.
-	while stream.get_available_bytes() == 0:
-		stream.poll()
-		if stream.get_status() != 2:
-			print("server disconnected status, closing")
-			get_tree().quit()
-			return null
+	# Read the length here: get_string() invents one once the server is gone.
+	var head := stream.get_data(4)
+	if head[0] != OK:
+		print("server disconnected status, closing")
+		get_tree().quit()
+		return null
 
-		OS.delay_usec(10)
-
-	var message = stream.get_string()
+	var message = stream.get_string(head[1].decode_u32(0))
 	var json_data = JSON.parse_string(message)
 
 	return json_data
