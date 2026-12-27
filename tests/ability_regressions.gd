@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -160,3 +160,11 @@ func step_wall() -> void:
 	check(c.position.x < 2 and t.hp == t.max_hp and c.shield == 0, "D27 blocked step")
 	Construct.barriers.erase(wall)
 	wall.free()
+
+
+func bite() -> void:
+	var c := spawn("sharkbite")
+	var t := spawn("equinox", 1.0, Game.TEAM_RED)
+	t.parry_time = 5.0
+	c.shark.cast(c, c.data.abilities[3].form_variant, t.position)
+	check(not t.is_stunned(), "D28 parry bite hold")
