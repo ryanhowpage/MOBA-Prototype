@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts]:
+	for test in [lens, cuts, blocked_shots]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -64,3 +64,34 @@ func cuts() -> void:
 					if mods.has("heal_cut_pct"):
 						duration = a.at_rank(1, mods).heal_cut_duration
 		check(duration == expected, "D15 " + id)
+
+
+func blocked_shots() -> void:
+	var oort := spawn("oort", 6.0, Game.TEAM_RED)
+	var mage := spawn("magnetar")
+	var shark := spawn("sharkbite")
+	shark.shark_form = "sharkbite"
+	var item: ItemData = load("res://data/items/grapnel_launcher.tres")
+	mage.inventory.slots.append(item)
+	for belt in [true, false]:
+		var wall := Construct.new()
+		wall.team = oort.team
+		wall.a = Vector3(2, 0, -3)
+		wall.b = Vector3(2, 0, 3)
+		wall._up = not belt
+		Construct.barriers.append(wall)
+		var before := LineHazard.live.size()
+		shark._recast_until.clear()
+		mage.inventory.start_active_cooldown(item)
+		var full: float = mage.inventory.active_cooldowns[item.id]
+		for a in [mage.abilities.Q, shark.abilities.Q, item.active]:
+			var s := Skillshot.new()
+			s.setup(shark if a == shark.abilities.Q else mage, Vector3.RIGHT, 0, 10, 12, a.width, a)
+			add_child(s)
+			s._process(0.48)
+			check(s.is_queued_for_deletion(), "projectile stopped " + a.kind)
+		check(LineHazard.live.size() == before + 1, "D16 line, belt=%s" % belt)
+		check(shark._recast_until.has("Q"), "D16 javelin, belt=%s" % belt)
+		check(mage.inventory.active_cooldowns[item.id] == full * 0.5, "D17 grapple, belt=%s" % belt)
+		Construct.barriers.erase(wall)
+		wall.free()
