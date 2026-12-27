@@ -1348,8 +1348,12 @@ func _fill_skins() -> void:
 	var now := SkinCard.status(state, d, _look)
 	_skin_act.visible = now.kind != "worn"
 	_skin_hint.text = "How %s has always looked." % d.display_name if _look == "" else VoyagerSkins.line(_look)
+	_skin_action.visible = now.kind != "later"
 	_skin_action.disabled = _busy
 	match now.kind:
+		"later":
+			_skin_action.disabled = true
+			_skin_hint.text = now.text
 		"worn":
 			_skin_action.text = "Wearing"
 			_skin_action.disabled = true
@@ -1370,8 +1374,11 @@ func _fill_skins() -> void:
 func _on_skin_action() -> void:
 	var d := champion()
 	var skin := _look
-	if SkinCard.status(AccountProgress.current(), d, skin).kind == "owned":
+	var kind: String = SkinCard.status(AccountProgress.current(), d, skin).kind
+	if kind == "owned":
 		await _run(AccountProgress.wear_skin.bind(self, AccountProgress.voyager_id(d), skin))
+		return
+	if kind != "buy":
 		return
 	if not _asked_look:
 		_asked_look = true
