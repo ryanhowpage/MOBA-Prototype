@@ -149,9 +149,9 @@ def wake(r):
 
 
 # When a window goes dark, when she sinks and when the last dream bursts (s).
-WINDOWS = (0.12, 0.30, 0.48, 0.66)
-SINKS = 1.05
-POPS = 1.62
+WINDOWS = (0.04, 0.23, 0.42, 0.62)
+SINKS = 0.95
+POPS = 1.53
 
 
 @sound(ID + "fall", "land")

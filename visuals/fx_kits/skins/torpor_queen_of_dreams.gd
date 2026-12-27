@@ -500,7 +500,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## She has gone down into her own wings as into a pillow. Down settles round
 ## her, and where her one small dream burst its light sifts away.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	MomentKit.later(root, 0.62, func() -> void:
+	MomentKit.later(root, 0.95, func() -> void:
 		_tufts(root, PuffFx.ring(9, 0.5 * sc, 0.4 * sc, 1.1, 0.2), 0.8)
 		_plumes(root, 7, Vector3(0, 0.6, 0) * sc, 1.1, 0.5, 0.4 * sc, 1.5))
 	MomentKit.later(root, Night.REST, func() -> void:
