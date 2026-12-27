@@ -1243,7 +1243,7 @@ func _update_model(delta: float) -> void:
 		_xray_checked = false
 	if model.acts_recall:
 		model.set_recall(is_recalling(), recall_left, recall_duration())
-	model.update_state(delta, moving, current_move_speed(), winding, is_stunned())
+	model.update_state(delta, moving, 0.0, winding, is_stunned())
 
 
 ## Crowd control shown next to the name, so you can read why someone stopped.

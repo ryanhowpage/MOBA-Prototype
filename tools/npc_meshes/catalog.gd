@@ -119,12 +119,10 @@ static func _build(id: String) -> Array:
 		"shark_jarvis", "shark_javelin", "shark_fin":
 			# What Sharkbite rides, throws and is circled by: parts of his
 			# model, taken out of it as it rests.
-			var was := [SculptedBody.enabled, BlendedBody.enabled]
+			var was := SculptedBody.enabled
 			SculptedBody.enabled = false
-			BlendedBody.enabled = false
 			var sm := ChampionModel.create(load("res://data/sharkbite.tres"), BLUE)
-			SculptedBody.enabled = was[0]
-			BlendedBody.enabled = was[1]
+			SculptedBody.enabled = was
 			var prop: Node3D = sm.get({"shark_jarvis": "_shark", "shark_javelin": "_javelin", "shark_fin": "_fin_ring"}[id])
 			prop.get_parent().remove_child(prop)
 			sm.free()

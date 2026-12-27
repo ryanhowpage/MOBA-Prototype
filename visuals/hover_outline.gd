@@ -119,7 +119,7 @@ static func outlinable(u, team: int) -> bool:
 static func body_meshes(u) -> Array:
 	var out := []
 	for mi in u.find_children("*", "MeshInstance3D", true, false):
-		# layers == 0: a part a blended body stands in for (never drawn).
+		# layers == 0: a part the sculpted mesh stands in for (never drawn).
 		if mi.mesh == null or not mi.is_visible_in_tree() or mi.layers == 0:
 			continue
 		var mat = mi.material_override
