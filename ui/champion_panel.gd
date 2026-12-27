@@ -66,9 +66,11 @@ var _callout_left := 0.0
 var _tip_icon: Texture2D = null
 ## Match time the Module's cooldown ends (from its "reactor" cue).
 var _module_ready_at := 0.0
+var _rate := RedrawRate.new(60.0)
 
 
 func _ready() -> void:
+	add_to_group(StreamFeed.TIPS_GROUP)
 	custom_minimum_size = PANEL_SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# A non-empty tooltip turns tooltips on; _get_tooltip picks the text.
@@ -110,7 +112,8 @@ func cue_callout(id: String, actor, partner) -> void:
 
 func _process(delta: float) -> void:
 	_callout_left = maxf(0.0, _callout_left - delta)
-	queue_redraw()
+	if _rate.due():
+		queue_redraw()
 
 
 func _ability_rect(i: int) -> Rect2:
@@ -159,6 +162,21 @@ func announce_at(at: Vector2) -> Dictionary:
 	return {}
 
 
+## For stream viewers (core/stream_feed.gd): each ability, passive and utility
+## spell box with the text its tooltip shows, as [slot, box, text].
+func stream_tips() -> Array:
+	var out := []
+	if not _has_champ() or champ.data == null:
+		return out
+	if champ.data.passive != null:
+		out.append(["passive", PASSIVE_RECT, _passive_tooltip()])
+	for i in champ.ability_order.size():
+		out.append([champ.ability_order[i], _ability_rect(i), _ability_tooltip(champ.abilities[champ.ability_order[i]])])
+	for i in champ.spells.size():
+		out.append(["spell%d" % (i + 1), _spell_rect(i), Spells.describe(champ.spells[i], champ.level)])
+	return out
+
+
 ## The ability whose icon the mouse is over, or null (the HUD draws its
 ## range on the ground: AbilityRangePreview).
 func hovered_ability() -> AbilityData:
@@ -202,7 +220,9 @@ func _passive_tooltip() -> String:
 	var body := AbilityText.passive_text(p, champ)
 	if body != "":
 		lines.append(body)
-	if p.effect in ["pressurized", "slack", "hive_tending", "equal_measure", "tip_weight", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
+	if p.effect == "flywheel":
+		lines.append("Stored spin: %d / %d" % [roundi(champ.spin), roundi(TorqueKit.cap(champ))])
+	elif p.effect in ["pressurized", "slack", "hive_tending", "equal_measure", "tip_weight", "drawn_fire", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
 		lines.append("Now: %s%%" % AbilityText._n(100.0 * champ.passive_value("amount")))
 	elif p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
 		lines.append("Now: %d" % int(p.amount_for(champ)))

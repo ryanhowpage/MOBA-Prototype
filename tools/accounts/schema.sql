@@ -7,3 +7,4 @@ CREATE TABLE IF NOT EXISTS handoffs(code_hash TEXT PRIMARY KEY,account_id TEXT R
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,instance TEXT,finished_at INTEGER,map TEXT,team_size INTEGER,duration_seconds REAL,winner INTEGER,protocol INTEGER,build TEXT,result_json TEXT);
 CREATE TABLE IF NOT EXISTS match_players(match_id TEXT REFERENCES matches(id),account_id TEXT REFERENCES accounts(id),team INTEGER,voyager TEXT,won INTEGER,kills INTEGER,deaths INTEGER,assists INTEGER,PRIMARY KEY(match_id,account_id));
 CREATE INDEX IF NOT EXISTS history_account ON match_players(account_id,match_id);
+CREATE TABLE IF NOT EXISTS account_settings(account_id TEXT NOT NULL REFERENCES accounts(id),channel TEXT NOT NULL,rev INTEGER NOT NULL,updated_at INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(account_id,channel));

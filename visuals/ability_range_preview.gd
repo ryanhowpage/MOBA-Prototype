@@ -78,9 +78,11 @@ void fragment() {
 """
 
 ## Kinds drawn as a strip from the Voyager out to cast_range.
-const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram", "pod_spike", "ripcord", "evac"]
+const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram", "pod_spike", "ripcord", "evac", "siren_pulse", "all_hands"]
 ## Kinds that hit around the Voyager (radius, or ally_radius for team buffs).
-const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight"]
+const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight",
+	"red_alert", "red_light", "dock_ring", "roche_limit", "shield", "redline", "inversion"]
+const NO_SHAPE_KINDS := ["hot_mags", "twin_overclock", "empower", "brood_shift", "solar_sail", "radar_blackout", "phase_change", "parry"]
 
 var champ = null
 var ability: AbilityData = null
@@ -135,19 +137,22 @@ func _build() -> void:
 	var a := ability
 	if a == null:
 		return
-	if DroneDruidKit.is_spawn(a) or a.kind in ["hot_mags", "twin_overclock", "empower", "brood_shift"]:
+	if DroneDruidKit.is_spawn(a) or a.kind in NO_SHAPE_KINDS:
+		return
+	# Ballast roots around his shield. Ranged haste targets an ally or a zone.
+	if (a.kind == "shield" and a.root_duration <= 0.0) or (a.kind == "haste" and a.cast_range <= 0.0):
 		return
 	var reach := DrogueKit.cast_range(champ, a.key, a)
 	_reach = reach
 	var key := FxCatalog.key_for(champ, a)
-	_col = FxCatalog.recipe(key).color if key != "" else COL_DEFAULT
+	_col = FxCatalog.recipe(key, "", champ).color if key != "" else COL_DEFAULT
 	# A field with a cast range is placed on the ground like an area.
 	var placed_field := a.kind == "field" and reach > 0.0
 	if reach > 0.0 and (not a.kind in SELF_KINDS or placed_field):
 		_range_ring(self, reach)
 	_shape = Node3D.new()
 	add_child(_shape)
-	if a.kind == "cone" and a.rectangle_width <= 0.0:
+	if a.kind in ["cone", "spanner_swing"] and a.rectangle_width <= 0.0:
 		_shape.add_child(_fan(reach, a.cone_angle))
 	elif a.kind in LINE_KINDS or a.rectangle_width > 0.0:
 		var w := a.rectangle_width if a.rectangle_width > 0.0 else maxf(a.width, 0.4)

@@ -13,6 +13,8 @@ var _bots := {}
 
 
 func _ready() -> void:
+	TeamColors.locked = true
+	TeamColors.use(TeamColors.CLASSIC)
 	Game.reset()
 	_boot.call_deferred()
 

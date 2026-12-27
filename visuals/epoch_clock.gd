@@ -101,6 +101,7 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
 	_mat.render_priority = 9
+	EpochFx.dress_clock(_mat, source)
 	mi.material_override = _mat
 	add_child(mi)
 	_label = Label3D.new()
@@ -131,6 +132,12 @@ func set_state(secs: float, n: int) -> void:
 	_midnight = -1.0
 	if _label != null:
 		_refresh()
+
+
+## A skin's own light on the face.
+func tint(light: Color) -> void:
+	if _mat != null:
+		_mat.set_shader_parameter("tick_color", light)
 
 
 ## Midnight: the hand swings up to twelve over `secs` (the delay). If no

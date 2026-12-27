@@ -91,6 +91,9 @@ func _run() -> void:
 	Display.set_minimap_portraits(true)
 	Display.set_edge_pan_speed(1.0)
 
+	# Give the map room to grow and leave (5, 5) clear for world clicks.
+	# The headless window starts at 64 x 64.
+	get_window().size = Vector2i(1920, 1080)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
 	Game.picked_team_size = 2

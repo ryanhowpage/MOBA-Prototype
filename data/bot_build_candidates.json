@@ -3711,6 +3711,32 @@
       "recommended": false
     }
   ],
+  "klaxon": [
+    {
+      "id": "567413bb455a9d7a",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "lifeline_rig"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "17cafc7e1fcfb5b2",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "charge_beacon",
+        "inertia_plating",
+        "gravlock_bulwark",
+        "unyielding_core",
+        "reactive_ablative"
+      ],
+      "recommended": true
+    }
+  ],
   "lagrange": [
     {
       "id": "8be96d51a8da61b2",
@@ -6341,6 +6367,86 @@
       "recommended": false
     }
   ],
+  "stowaway": [
+    {
+      "id": "2b73807250da367d",
+      "items": [
+        "duelists_blade",
+        "sabot_greaves",
+        "armor_breaker",
+        "cycle_edge",
+        "coup_blade",
+        "umbral_lens",
+        "rending_edge"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "77d7a71d56a78c5b",
+      "items": [
+        "duelists_blade",
+        "ultralight_thrusters",
+        "cutthroat_edge",
+        "reaper_coil",
+        "ghost_vane",
+        "bloodglass_edge",
+        "coup_blade"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "071407dd17b154e5",
+      "items": [
+        "duelists_blade",
+        "ultralight_thrusters",
+        "cutthroat_edge",
+        "reaper_coil",
+        "ghost_vane",
+        "bloodglass_edge",
+        "rending_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "5a5a22936df2fd4c",
+      "items": [
+        "duelists_blade",
+        "sabot_greaves",
+        "armor_breaker",
+        "crimson_scope",
+        "coup_blade",
+        "umbral_lens",
+        "rending_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "88abc663e12e26b3",
+      "items": [
+        "duelists_blade",
+        "sabot_greaves",
+        "armor_breaker",
+        "burst_capacitor",
+        "coup_blade",
+        "umbral_lens",
+        "rending_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "55bfb648e8f0ceb2",
+      "items": [
+        "duelists_blade",
+        "sabot_greaves",
+        "armor_breaker",
+        "cycle_edge",
+        "coup_blade",
+        "storm_bow",
+        "rending_edge"
+      ],
+      "recommended": false
+    }
+  ],
   "strafe": [
     {
       "id": "ac6799fd42c58268",
@@ -6587,6 +6693,81 @@
         "armor_breaker",
         "last_stand_aegis",
         "spin_up_barrel"
+      ],
+      "recommended": false
+    }
+  ],
+  "torque": [
+    {
+      "id": "ca521ecaa73f27ed",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "rending_edge",
+        "unyielding_core"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "4ea7cc7d57612dd2",
+      "items": [
+        "duelists_blade",
+        "plated_greaves",
+        "riot_gauntlet",
+        "rending_edge",
+        "ravager_gauntlet",
+        "colossus_frame",
+        "faraday_shroud"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "f7ada692e62ba8e9",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "static_primer",
+        "last_stand_aegis",
+        "rending_edge",
+        "unyielding_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "8d0c82adca14c420",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "shardglass_repeater",
+        "unyielding_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "d301dc6f8fef4290",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "slipguard_blade",
+        "unyielding_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "bdd7d951ca57e2d4",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "rending_edge",
+        "shardglass_repeater"
       ],
       "recommended": false
     }

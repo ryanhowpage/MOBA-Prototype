@@ -9,11 +9,14 @@ from statistics import fmean
 
 import numpy as np
 
-from lane_env import ROOT, LaneBridge, probabilities
+from lane_env import ROOT, LaneBridge, exit_with, probabilities
 
 ROSTER = tuple(json.loads(Path(__file__).with_name("lane_roster.json").read_text(encoding="utf8")))
 PAIRS = tuple(f"{blue},{red}" for blue, red in itertools.product(ROSTER, repeat=2))
+TARGET = 8.5
+FARM_ACTIONS = ("last_hit", "Q", "W", "E", "R")
 METRICS = {
+    "cs_per_min": "CS/min",
     "cs": "CS", "gold": "Gold", "xp": "XP", "kills": "Kills",
     "deaths": "Deaths", "tower_damage": "Enemy outer tower HP removed",
 }
@@ -30,10 +33,11 @@ def load_actor(raw):
             raise ValueError(f"Invalid normalization {key}")
     if np.any(actor["std"] <= 0):
         raise ValueError("Nonpositive normalization scale")
-    for layer, width in zip(actor["layers"], (64, 32, len(actor["actions"]))):
+    for index, layer in enumerate(actor["layers"]):
+        width = len(layer["b"]) if index < 2 else len(actor["actions"])
         for key, shape in (("w", (n, width)), ("b", (width,))):
             layer[key] = np.asarray(layer[key], dtype=float)
-            if layer[key].shape != shape or not np.isfinite(layer[key]).all():
+            if not width or layer[key].shape != shape or not np.isfinite(layer[key]).all():
                 raise ValueError(f"Invalid actor layer {key}, expected {shape}")
         n = width
     return actor
@@ -76,18 +80,52 @@ def wilson(wins, n):
     return [max(0., center - radius), min(1., center + radius)]
 
 
+def no_effect(rows):
+    return {a: sum(g["policy"].get("no_effect", {}).get(a, 0) for g in rows)
+            for a in FARM_ACTIONS}
+
+
+def farming(rows):
+    minutes = sum(g["seconds"] for g in rows) / 60
+    full = [g for g in rows if g["seconds"] + 1e-6 >= 600]
+    ceiling = fmean(g["policy"]["enemy_minions_10m"] for g in full) if full else None
+    return dict(games=len(rows), minutes=minutes, target=TARGET,
+                policy=sum(g["policy"]["cs"] for g in rows) / minutes,
+                rival=sum(g["rival"]["cs"] for g in rows) / minutes,
+                full_games=len(full), enemy_minions_10m=ceiling,
+                target_share=TARGET * 10 / ceiling if ceiling else None,
+                no_effect=no_effect(rows))
+
+
+def rule_farming(games):
+    rows = [g for g in games if g["opponent"] == "rule"]
+    by_voyager = {}
+    for g in rows:
+        by_voyager.setdefault(g[g["side"]], []).append(g)
+    return {name: farming(group) for name, group in [("Overall", rows), *sorted(by_voyager.items())]
+            if group}
+
+
 def summarize(rows):
     # One matchup, opponent and seat per stratum, one observation per seed.
     result = {}
     if not rows:
         return result
     for key in METRICS:
-        own = [g["policy"][key] for g in rows]
-        other = [g["rival"][key] for g in rows]
+        if key == "cs_per_min":
+            # Compare leads within each paired game but pool time for both rates.
+            rates = farming(rows)
+            own = [g["policy"]["cs"] * 60 / g["seconds"] for g in rows]
+            other = [g["rival"]["cs"] * 60 / g["seconds"] for g in rows]
+            policy, rival = rates["policy"], rates["rival"]
+        else:
+            own = [g["policy"][key] for g in rows]
+            other = [g["rival"][key] for g in rows]
+            policy, rival = fmean(own), fmean(other)
         diffs = [a - b for a, b in zip(own, other)]
         wins = sum(d < 0 if key == "deaths" else d > 0 for d in diffs)
-        result[key] = dict(games=len(rows), policy=fmean(own), rival=fmean(other),
-                           diff=fmean(diffs), leads=wins, ties=diffs.count(0),
+        result[key] = dict(games=len(rows), policy=policy, rival=rival,
+                           diff=policy - rival, leads=wins, ties=diffs.count(0),
                            lead_rate=wins / len(rows), wilson95=wilson(wins, len(rows)))
     return result
 
@@ -112,13 +150,14 @@ def evaluate(args):
                 groups.append(dict(blue=blue, red=red, side=rows[0]["side"], opponent=opponent,
                                    games=len(rows), reached=len(reached),
                                    horizon=summarize(reached), terminal=summarize(rows),
+                                   no_effect=no_effect(rows),
                                    action_counts={a: sum(g["action_counts"][a] for g in rows)
                                                   for a in actor["actions"]}))
         finally:
             bridge.close()
     return dict(policy_sha256=hashlib.sha256(raw).hexdigest(), minutes=args.minutes,
                 first_seed=args.seed, seeds=args.seeds, actions=list(actor["actions"]),
-                groups=groups, games=games)
+                groups=groups, games=games, rule_farming=rule_farming(games))
 
 
 def markdown(report):
@@ -128,6 +167,18 @@ def markdown(report):
              "Means and differences use policy minus rival. The 95% Wilson interval is for "
              "the strict lead rate (fewer deaths, more of everything else). Ties count as non-leads.",
              "Gold is earned, XP is cumulative. Tower damage includes minions.", ""]
+    lines.extend([f"## Farming vs the rule bot (target {TARGET:g} CS/min)", "",
+                  "Rates divide total CS by total minutes across both seats, including early endings. "
+                  "The ceiling counts enemy minions that died in the first 10 minutes, only in games "
+                  "that reached 10 minutes. Target share is 85 CS divided by that mean.", "",
+                  "| Focal Voyager | Games | Policy CS/min | Rule CS/min | Policy minus target | 10-min games | Mean ceiling | Target share |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|"])
+    for name, row in report["rule_farming"].items():
+        ceiling = f"{row['enemy_minions_10m']:.2f}" if row["full_games"] else "n/a"
+        share = f"{row['target_share']:.1%}" if row["target_share"] is not None else "n/a"
+        lines.append(f"| {name} | {row['games']} | {row['policy']:.2f} | {row['rival']:.2f} | "
+                     f"{row['policy'] - TARGET:+.2f} | {row['full_games']} | {ceiling} | {share} |")
+    lines.append("")
     for key, title in (("horizon", f"At {report['minutes']:g} minutes, completed games only"),
                        ("terminal", "At episode end, including early towers and deaths")):
         lines.extend([f"## {title}", "",
@@ -156,6 +207,14 @@ def markdown(report):
             lines.append(f"| {group['blue']} / {group['red']} | {group['side']} | {group['opponent']} | "
                          f"{total} | " + " | ".join(cells) + " |")
         lines.append("")
+    lines.extend(["## Policy choices with no effect", "",
+                  "Counts include unavailable casts and missing targets. Waiting for a pending last hit counts as useful.", "",
+                  "| Blue / red | Policy side | Opponent | " + " | ".join(FARM_ACTIONS) + " |",
+                  "|---|---|---|" + "---:|" * len(FARM_ACTIONS)])
+    for group in report["groups"]:
+        cells = " | ".join(str(group["no_effect"][a]) for a in FARM_ACTIONS)
+        lines.append(f"| {group['blue']} / {group['red']} | {group['side']} | {group['opponent']} | {cells} |")
+    lines.append("")
     lines.extend(["## Game endings", "",
                   "| Blue / red | Policy side | Opponent | Seed | Seconds | Reason |",
                   "|---|---|---|---:|---:|---|"])
@@ -176,16 +235,22 @@ def main():
     parser.add_argument("--minutes", type=float, default=10, help="Shorten only for smoke tests")
     parser.add_argument("--pairs", choices=PAIRS, nargs="+", default=PAIRS, metavar="BLUE,RED",
                         help="Evaluate only these ordered roster pairs")
+    parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     args = parser.parse_args()
     args.pairs = list(dict.fromkeys(args.pairs))
     if not 0 < args.minutes <= 10 or args.seeds < 1 or args.seed < 0 or args.seed + args.seeds > 2**31:
         parser.error("Use 0 < minutes <= 10 and at least one nonnegative 31-bit seed")
+    if args.parent_port:
+        exit_with(args.parent_port)
     report = evaluate(args)
     data = json.dumps(report, indent=2, allow_nan=False)
     table = markdown(report)
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "eval.json").write_text(data + "\n", encoding="utf8")
     (args.out / "eval.md").write_text(table, encoding="utf8")
+    # Last and in one step: run_training.py takes this file as proof that the part is finished.
+    temp = args.out / "eval.json.tmp"
+    temp.write_text(data + "\n", encoding="utf8")
+    temp.replace(args.out / "eval.json")
     print(f"{len(report['games'])} games written to {args.out}")
 
 

@@ -1,4 +1,4 @@
-"""Relay Keeper: the Discord manager bot for Ryan's Relay (Phase 1).
+"""Relay Keeper: the Discord manager bot for The Relay (Phase 1).
 
 Runs 24/7 on its own server. Every minute it pulls the relay-mailbox repo and
 posts what threads left in outbox/; every few minutes it checks the launcher's
@@ -555,10 +555,10 @@ def is_tester(member) -> bool:
 def register_commands(bot: RelayKeeper) -> None:
     tree = bot.tree
 
-    @tree.command(name="download", description="Get the Ryan's Relay launcher")
+    @tree.command(name="download", description="Get The Relay's launcher")
     async def download(inter: discord.Interaction):
         await inter.response.send_message(
-            f"**Ryan's Relay Launcher**: <{bot.cfg.download_url}>\n"
+            f"**The Relay Launcher**: <{bot.cfg.download_url}>\n"
             "It installs the game and keeps it up to date. The first time, Windows may say "
             "\"Windows protected your PC\": press **More info**, then **Run anyway**.", ephemeral=True)
 
@@ -588,7 +588,7 @@ def register_commands(bot: RelayKeeper) -> None:
     async def status(inter: discord.Interaction):
         await inter.response.defer(ephemeral=True)
         b = await bot.current_builds()
-        lines = ["**Ryan's Relay status**"]
+        lines = ["**The Relay status**"]
         main = b.get("main")
         lines.append(f"LIVE build: **{main.get('version')}** (published {main.get('published', '?')})" if main
                      else "LIVE build: not published yet")

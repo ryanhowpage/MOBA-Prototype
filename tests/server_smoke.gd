@@ -127,7 +127,13 @@ func _run() -> void:
 	# our champion; the snapshot carries our mana share.
 	_check(str(mine.get("ign", "")).begins_with(PlayerProfile.player_name()), "our Voyager carries our player name (%s)" % mine.get("ign", "?"))
 	var my_row: Array = _rows.get(_net.my_champ_id, [])
-	_check(my_row.size() > 9 and my_row[9] > 0, "snapshots carry our mana share (%s / 255)" % (my_row[9] if my_row.size() > 9 else "?"))
+	# The draft can give us Sharkbite, whose Shark Bar starts empty.
+	# Check the public byte against our own private resource values.
+	var mana := float(_me.get("mana", -1.0))
+	var capacity := float(_me.get("max_mana", -1.0))
+	var expected := roundi(255.0 * mana / capacity) if capacity > 0.0 else 0
+	_check(mana >= 0.0 and mana <= capacity and my_row.size() > 9 and my_row[9] == expected,
+		"snapshots carry our mana share (%s / 255, expected %d from %s / %s)" % [my_row[9] if my_row.size() > 9 else "?", expected, mana, capacity])
 	_check(_me.get("items", []).has("scout_ward"), "the free Scout Ward is in our ward slot")
 
 	var row: Array = _rows.get(_net.my_champ_id, [])

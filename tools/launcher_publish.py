@@ -8,6 +8,7 @@ from the game servers, so downloads never touch a live match. Layout:
   channels/<main|beta>/history/<version>.json  every published manifest (rollback)
   objects/<ab>/<sha256>                        each file, stored once by hash
   launcher/latest.json                         newest launcher, for self-update
+  spectator/latest.json                        newest Spectator app, the same way
 
 Only files whose hash is new get uploaded; the manifest goes up last, so a
 launcher never sees a build whose files are missing. Everything is uploaded
@@ -34,6 +35,8 @@ Usage:
   python tools/launcher_publish.py rollback --channel beta --version beta-20261130-1910
   python tools/launcher_publish.py status
 
+A build's --notes also makes the launcher's news page (tools/launcher_news.py).
+
 Standard library only, so it runs on any Python 3.8+ with nothing to install.
 """
 
@@ -48,6 +51,10 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+
+import launcher_news
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Ryan's PC keeps the keys in ~/.moba-secrets; cloud threads have them in the
 # project's .secrets folder.
@@ -257,6 +264,11 @@ def read_notes(path, count):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     entries = data.get("entries", data) if isinstance(data, dict) else data
+    # Every entry of the newest patch, so its whole list can be read, and
+    # never fewer than count.
+    patch = entries[0].get("patch") if entries else None
+    while patch and count < len(entries) and entries[count].get("patch") == patch:
+        count += 1
     out = []
     for e in entries[:count]:
         note = {"title": e.get("title", ""), "date": e.get("date", ""), "notes": e.get("notes", [])}
@@ -264,6 +276,27 @@ def read_notes(path, count):
             note["patch"] = e["patch"]
         out.append(note)
     return out
+
+
+def read_news(path):
+    """The launcher's news page for this build and the pictures to upload.
+    A build must never fail to publish over its news: on any problem the
+    launcher falls back to the plain notes and its built-in art."""
+    if not path:
+        return None, []
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    try:
+        news, pictures = launcher_news.build_news(path, repo)
+        files = {}
+        for vid, full in pictures.items():
+            files[vid] = {"path": "splash/%s.jpg" % vid, "size": os.path.getsize(full),
+                          "sha256": sha256_file(full), "_full": full, "_type": "image/jpeg"}
+        for item in (news["voyagers"] + news["hero"]) if news else []:
+            item["image"] = files[item["image"]]["sha256"]
+        return news, list(files.values())
+    except Exception as e:  # noqa: BLE001
+        print("warning: no launcher news for this build (%s: %s)" % (type(e).__name__, e))
+        return None, []
 
 
 def upload_objects(cfg, files):
@@ -278,12 +311,19 @@ def upload_objects(cfg, files):
             skipped += 1
             continue
         print("  uploading %s (%.1f MB)" % (f.get("path", key), f["size"] / 1048576.0))
-        put(cfg, key, f["_full"], "application/octet-stream", body_sha=f["sha256"])
+        put(cfg, key, f["_full"], f.get("_type", "application/octet-stream"), body_sha=f["sha256"])
         sent += 1
     return sent, skipped
 
 
 # ---------------------------------------------------------------- commands
+
+def build_features(repo, channel):
+    """What this build can do that older ones can't. The Spectator app opens
+    only builds that list "spectator". Main (LIVE) doesn't until Ryan opens it
+    to casters: then drop the channel check."""
+    return ["spectator"] if channel != "main" and os.path.isfile(os.path.join(repo, "core", "spectator_app.gd")) else []
+
 
 def cmd_build(args, cfg):
     if args.channel == "main" and not args.live_approved:
@@ -309,15 +349,24 @@ def cmd_build(args, cfg):
         "published": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "exe": exe,
         "args": args.arg or [],
+        "features": build_features(REPO, args.channel),
         "notes": read_notes(args.notes, args.notes_count),
         "files": [{k: f[k] for k in ("path", "size", "sha256")} for f in files],
     }
+    news, pictures = read_news(args.notes)
+    if news:
+        manifest["news"] = news
     total = sum(f["size"] for f in files)
     print("%s build %s: %d files, %.1f MB" % (args.channel, version, len(files), total / 1048576.0))
     if args.dry_run:
         print(json.dumps(manifest, indent=2)[:4000])
         return
     sent, skipped = upload_objects(cfg, files)
+    try:
+        upload_objects(cfg, pictures)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        print("warning: the launcher news pictures did not upload, so this build has no news page (%s)" % e)
+        manifest.pop("news", None)
     body = json.dumps(manifest, indent=1).encode("utf-8")
     cp = channel_path(cfg, args.channel)
     put(cfg, "channels/%s/history/%s.json" % (cp, version), body, "application/json")
@@ -327,6 +376,7 @@ def cmd_build(args, cfg):
 
 
 def cmd_launcher(args, cfg):
+    folder = args.app
     path = os.path.abspath(args.file)
     if FORBIDDEN_EXE_TEXT in os.path.basename(path):
         sys.exit("Exe names must not include %r." % FORBIDDEN_EXE_TEXT)
@@ -335,18 +385,18 @@ def cmd_launcher(args, cfg):
         print(f)
         return
     if args.skip_if_same and args.version:
-        have = get_json(cfg, "launcher/latest.json")
+        have = get_json(cfg, folder + "/latest.json")
         if have and have.get("version") == args.version:
-            print("Launcher %s is already published; nothing to do." % args.version)
+            print("%s %s is already published; nothing to do." % (folder.title(), args.version))
             return
     upload_objects(cfg, [f])
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     latest = {"version": args.version or now, "published": now, "size": f["size"], "sha256": f["sha256"],
               "file": f["path"]}
-    put(cfg, "launcher/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
+    put(cfg, folder + "/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
     # Also keep a stable download link for new players.
-    put(cfg, "launcher/%s" % f["path"], path, "application/octet-stream", body_sha=f["sha256"], no_cache=True)
-    print("Published launcher %s. Download link: %slauncher/%s" % (f["sha256"][:12], public_base(cfg), f["path"]))
+    put(cfg, "%s/%s" % (folder, f["path"]), path, "application/octet-stream", body_sha=f["sha256"], no_cache=True)
+    print("Published %s %s. Download link: %s%s/%s" % (folder, f["sha256"][:12], public_base(cfg), folder, f["path"]))
 
 
 def cmd_rollback(args, cfg):
@@ -399,7 +449,7 @@ def main(argv=None):
     b.add_argument("--dir", required=True, help="the exported build folder")
     b.add_argument("--exe", required=True, help="the exe to launch, relative to --dir")
     b.add_argument("--version")
-    b.add_argument("--notes", help="patch notes JSON; its newest entries show in the launcher")
+    b.add_argument("--notes", help="patch notes JSON; its newest entries and news page show in the launcher")
     b.add_argument("--notes-count", type=int, default=3)
     b.add_argument("--arg", action="append", help="argument passed to the game (repeatable)")
     b.add_argument("--exclude", action="append", help="extra glob to leave out (repeatable)")
@@ -407,6 +457,7 @@ def main(argv=None):
     b.add_argument("--dry-run", action="store_true")
     l = sub.add_parser("launcher", help="publish a new launcher exe (players self-update)")
     l.add_argument("--file", required=True)
+    l.add_argument("--app", choices=("launcher", "spectator"), default="launcher", help="which app the exe is")
     l.add_argument("--version")
     l.add_argument("--dry-run", action="store_true")
     l.add_argument("--skip-if-same", action="store_true",

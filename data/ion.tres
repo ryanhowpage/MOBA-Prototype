@@ -33,8 +33,8 @@ display_name = "Static Field"
 kind = "field"
 cooldown = 12.0
 mana_cost = 65.0
-damage = 45.0
-ap_ratio = 0.35
+damage = 51.0
+ap_ratio = 0.4
 damage_type = "energy"
 cast_range = 8.0
 radius = 2.4
@@ -42,7 +42,7 @@ delay = 0.3
 duration = 3.5
 slow_pct = 0.35
 slow_duration = 0.6
-damage_per_rank = 15.0
+damage_per_rank = 17.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]

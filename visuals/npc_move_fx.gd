@@ -51,7 +51,7 @@ static func impact(ev: Dictionary) -> void:
 				a.strike()
 			if seen:
 				var r := float(ev.get("r", 3.0))
-				AbilityFx.shock_ring(Game.world, at, HAULER_RING, r, 0.45, 0.12)
+				_impact_ring(at, HAULER_RING, r, 0.45, 0.12)
 				NpcFx.death(Game.world, at, "salvage", HAULER_RING, 0.9)
 		"gust":
 			if seen:
@@ -59,14 +59,20 @@ static func impact(ev: Dictionary) -> void:
 				var dir := Vector3(sin(yaw), 0.0, cos(yaw))
 				var length := float(ev.get("len", 8.0))
 				for i in 3:
-					AbilityFx.shock_ring(Game.world, at + dir * length * (0.3 + i * 0.3), DarkRelay.NEBULA.lightened(0.3), 1.2 + i * 0.6, 0.35 + i * 0.08, 0.1)
+					_impact_ring(at + dir * length * (0.3 + i * 0.3), DarkRelay.NEBULA.lightened(0.3), 1.2 + i * 0.6, 0.35 + i * 0.08, 0.1)
 		"dive":
 			if seen:
 				var r := float(ev.get("r", 3.0))
-				AbilityFx.shock_ring(Game.world, at, NpcModels.RELAY, r, 0.5, 0.14)
+				_impact_ring(at, NpcModels.RELAY, r, 0.5, 0.14)
 				NpcFx.death(Game.world, at, "relay_beast", DarkRelay.NEBULA, 1.2)
 	if a != null and a.has_method("impact"):
 		a.impact(mv)
+
+
+static func _impact_ring(at: Vector3, color: Color, radius: float, life: float, width: float) -> void:
+	var root := AbilityFx.spawn_root(at, life + 0.1)
+	if root != null:
+		AbilityFx.shock_ring(root, Vector3.ZERO, color, radius, life, width)
 
 
 ## True when the viewer's team (offline the player's, online the client's,

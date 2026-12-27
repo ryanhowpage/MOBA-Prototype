@@ -36,13 +36,12 @@ static func cast(ev: Dictionary, u, rec: Dictionary, root: Node3D) -> bool:
 	var sc := AbilityFx._scale(u)
 	# 0 on the opener, 1 on the last charge of a 4-charge Event Horizon burst.
 	var step := float(bn - 1) / 3.0
-	var col: Color = QUICK if quick else rec.color
+	var col: Color = Color(_hole(true, rec)[2]) if quick else rec.color
 	# The tear at the take-off point: wider and brighter with every charge.
+	RiftFx.open(root, _hole(quick, rec), [[Vector3(0, -0.05, -0.15), (0.95 + 0.6 * step) * sc, Vector3(-0.15, 2.7 + 0.9 * step, 0) * sc, 0.0]], 0.6, {"rag": 0.8, "stars": 0.35})
 	AbilityFx.collapse_ring(root, Vector3(0, 0.05, 0), col, (1.6 + 0.6 * step * 3.0) * sc, 0.32, 0.08 + 0.04 * step)
-	AbilityFx.shock_ring(root, Vector3(0, 0.08, 0), rec.accent, (1.1 + 0.4 * float(bn)) * sc, 0.4, 0.06)
-	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), col, (1.2 + 0.5 * float(bn)) * sc, 0.25)
 	if quick:
-		_quick_sparks(root, sc)
+		_quick_sparks(root, rec, sc)
 	charges(u, bt - bn if not final else 0, float(ev.get("bw", 5.0)), rec)
 	_land_later(u, rec, bn, bt, quick, sc)
 	return true
@@ -63,10 +62,12 @@ static func cast_unseen(ev: Dictionary, u, rec: Dictionary) -> void:
 static func _land_later(u, rec: Dictionary, bn: int, bt: int, quick: bool, sc: float) -> void:
 	if not AbilityFx._ok(u):
 		return
+	var who: WeakRef = weakref(u)
 	u.get_tree().create_timer(LAND_DELAY, false).timeout.connect(func() -> void:
-		if not AbilityFx.viewer_sees(u):
+		var n = who.get_ref()
+		if n == null or not AbilityFx.viewer_sees(n):
 			return
-		var p: Vector3 = u.global_position
+		var p: Vector3 = n.global_position
 		var root := AbilityFx.spawn_root(Vector3(p.x, 0.0, p.z), 1.4)
 		if root == null:
 			return
@@ -75,13 +76,18 @@ static func _land_later(u, rec: Dictionary, bn: int, bt: int, quick: bool, sc: f
 
 ## The landing implosion for charge `bn` of `bt`.
 static func land(root: Node3D, rec: Dictionary, bn: int, bt: int, quick: bool, sc: float) -> void:
-	var col: Color = QUICK if quick else rec.color
+	var col: Color = Color(_hole(true, rec)[2]) if quick else rec.color
 	var r := (1.5 + 0.25 * float(bn - 1)) * sc
-	AbilityFx.collapse_ring(root, Vector3(0, 0.04, 0), col, r * 1.6, 0.22, 0.1)
+	# A hole opens where Null stops, and light runs around it as it falls in.
+	RiftFx.sun(root, _hole(quick, rec), [[Vector3(0, 1.15 * sc, -0.1), (1.15 + 0.2 * float(bn - 1)) * sc, Vector3.UP, 0.0]], 0.6, {"halo": 1.3, "rag": 0.8, "stars": 0.4})
+	var disc := []
+	for i in 3:
+		disc.append([Transform3D(Basis(Vector3.BACK, 0.32 - 0.1 * i) * Basis.from_scale(Vector3.ONE * r * (1.25 - 0.15 * i)), Vector3(0, 1.1 * sc, 0)), 0.05 * i, 0.2 * sc])
+	StrandFx.up(root, StrandFx.arc(4.6), StrandFx.tint(col), disc, 0.5, {"swell": Vector2(1.15, 0.35), "spin": 13.0})
 	AbilityFx.burst(root, Vector3(0, 0.9 * sc, 0), rec, 0.7 + 0.15 * float(bn))
 	if quick:
-		AbilityFx.shock_ring(root, Vector3(0, 0.1, 0), QUICK_SPARK, r, 0.3, 0.05)
-		_quick_sparks(root, sc)
+		AbilityFx.shock_ring(root, Vector3(0, 0.1, 0), Color(_hole(true, rec)[1]), r, 0.3, 0.05)
+		_quick_sparks(root, rec, sc)
 	if bn >= bt and bt > 1:
 		horizon_close(root, rec, bt, sc)
 
@@ -90,12 +96,9 @@ static func land(root: Node3D, rec: Dictionary, bn: int, bt: int, quick: bool, s
 ## flash, then a wide violet shockwave rolls out. Bigger with more charges.
 static func horizon_close(root: Node3D, rec: Dictionary, bt: int, sc: float) -> void:
 	var w := (2.2 + 0.4 * float(bt)) * sc
-	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), Color.WHITE, 2.4 * sc, 0.18)
-	AbilityFx.collapse_ring(root, Vector3(0, 0.06, 0), HORIZON.lightened(0.3), w, 0.28, 0.16)
-	var core := AbilityFx.sprite(HORIZON, 1.6 * sc, "dot", Vector3(0, 1.0 * sc, 0))
-	root.add_child(core)
-	var tw := core.create_tween()
-	tw.tween_property(core, "scale", Vector3.ONE * 0.1, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	AbilityFx.collapse_ring(root, Vector3(0, 0.06, 0), rec.accent if rec.has("skin") else HORIZON.lightened(0.3), w, 0.28, 0.16)
+	# Slits of void lean in from all around and shut together.
+	RiftFx.open(root, _hole(false, rec), RiftFx.ring(12, w * 0.62, 0.42 * sc, 2.3 * sc, -0.45), 0.55, {"rag": 0.8, "stars": 0.35})
 	# A weak reference: the root can be freed before the timer fires (the
 	# loading screen's warm-up frees it after one frame), and a lambda that
 	# captures a freed node logs an error when called.
@@ -107,11 +110,18 @@ static func horizon_close(root: Node3D, rec: Dictionary, bt: int, sc: float) -> 
 			AbilityFx.shock_ring(r, Vector3(0, 0.12, 0), rec.accent, w, 0.4, 0.06))
 
 
+## What the void looks like through a tear: white-hot around a Quick Collapse.
+static func _hole(quick: bool, rec: Dictionary) -> Array:
+	var kit := FxKit.for_rec(rec)
+	return (kit.kit if kit is ToneKit else kit).hole(quick)
+
+
 ## Quick Collapse: white-hot sparks spraying up and out.
-static func _quick_sparks(root: Node3D, sc: float) -> void:
-	AbilityFx.particles(root, {"pos": Vector3(0, 0.6 * sc, 0), "col": QUICK, "tex": "spark", "amount": 18, "life": 0.35,
+static func _quick_sparks(root: Node3D, rec: Dictionary, sc: float) -> void:
+	var hot := _hole(true, rec)
+	AbilityFx.particles(root, {"pos": Vector3(0, 0.6 * sc, 0), "col": Color(hot[2]), "tex": "spark", "amount": 18, "life": 0.35,
 		"speed": 5.0 * sc, "size": 0.12 * sc, "spread": 70.0, "once": true})
-	AbilityFx.particles(root, {"pos": Vector3(0, 0.6 * sc, 0), "col": QUICK_SPARK, "amount": 10, "life": 0.45,
+	AbilityFx.particles(root, {"pos": Vector3(0, 0.6 * sc, 0), "col": Color(hot[1]), "amount": 10, "life": 0.45,
 		"speed": 3.5 * sc, "size": 0.16 * sc, "spread": 90.0, "once": true})
 
 
@@ -157,6 +167,9 @@ class ChargeShards extends Node3D:
 		position = Vector3(0, 1.1 * sc, 0)
 		while _shards.size() < n:
 			var m := AbilityFx.sprite(rec.color, 0.45 * sc, "dot", Vector3.ZERO)
+			# A splinter of void inside the glow.
+			var chip := AbilityFx._mesh(m, RiseFx.crystal(), DarkRelay.glow_mat(rec.color, 1.4), Vector3(0, -0.19, 0) * sc, Vector3(0, 0, 0))
+			chip.scale = Vector3(0.13, 0.38, 0.13) * sc
 			add_child(m)
 			_shards.append(m)
 		count = n
