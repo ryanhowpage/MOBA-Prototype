@@ -379,7 +379,7 @@ func (s *service) socialSync(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	respond(w, 200, out)
+	respondZipped(w, r, out)
 	s.syncLater(a.ID)
 	return nil
 }
@@ -482,7 +482,7 @@ func (s *service) socialAction(w http.ResponseWriter, r *http.Request) error {
 	if link != "" {
 		out["url"] = link
 	}
-	respond(w, 200, out)
+	respondZipped(w, r, out)
 	return nil
 }
 
