@@ -15,7 +15,7 @@ func _init() -> void:
 	}
 	moments = ["halo", "bloom", "crater"]
 	stuff = ["light", "lamp"]
-	kill = ""
+	kill = "mended_edges"
 	body_fx_forms = [
 		{"fx": [_motes(0.45, ["7A746A", "BDB4A4", "E6DECE"], Vector3.DOWN, 0.2)]},
 		{"fx": [_motes(0.55, ["B07A24", "FFCB62", "FFF6DC"], Vector3.UP, 0.5)]},

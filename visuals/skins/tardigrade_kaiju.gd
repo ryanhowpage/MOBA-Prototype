@@ -15,7 +15,7 @@ func _init() -> void:
 	}
 	moments = ["pulse", "sink", "crater"]
 	stuff = ["rock", "slab"]
-	kill = ""
+	kill = "tiny_skyline"
 	body_fx_forms = [
 		{},
 		{"fx": [_breath(0.35, ["6E6A64", "B8B0A4", "E4DCCC00"])]},
