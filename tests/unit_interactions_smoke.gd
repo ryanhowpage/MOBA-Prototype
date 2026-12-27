@@ -45,6 +45,7 @@ func _ready() -> void:
 	test_indirect()
 	test_control()
 	test_hauler()
+	test_beacon()
 	print("Unit interactions: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -120,3 +121,14 @@ func test_hauler() -> void:
 	ship.take_damage(100, voyager("glass"))
 	ship.knock_to(Vector3.RIGHT * 5, 20)
 	check(not ship.knocked and ship.hp < ship.max_hp, "E27 Hauler takes damage but stays docked")
+
+
+func test_beacon() -> void:
+	reset()
+	var beacon := SignalBeacon.new()
+	beacon.configure(1, load("res://data/team_rules.tres"))
+	add_child(beacon)
+	beacon.apply_burn(10, 1, voyager("cinder"), Unit.DMG_ENERGY, "test")
+	beacon.apply_stun(0.5)
+	beacon._simulate(1)
+	check(beacon.hp < beacon.max_hp and beacon.burn_time == 0 and beacon.stun_time == 0, "E28 beacon burn ticks and statuses expire")
