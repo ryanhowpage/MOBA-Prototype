@@ -20,6 +20,10 @@ var newest := 20
 var _http: HTTPRequest
 var _queue: Array = []
 var _got := 0
+var _failures := PackedStringArray()
+var _bytes := 0
+var _progress_at := 0
+const FILE_IDLE_MS := 15000
 
 
 func start(server_host: String, server_port: int, replay_dir := "user://replays") -> void:
@@ -43,7 +47,6 @@ func start_one(server_host: String, server_port: int, file_name: String, replay_
 	dir = replay_dir
 	DirAccess.make_dir_recursive_absolute(dir)
 	_http = HTTPRequest.new()
-	_http.timeout = TIMEOUT
 	add_child(_http)
 	if not ReplayShare.valid_name(file_name):
 		_done.call_deferred("That Isn't A Replay.")
@@ -95,37 +98,59 @@ func _on_list(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	_next()
 
 
+func _process(_delta: float) -> void:
+	if _queue.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var received := _http.get_downloaded_bytes()
+	if received > _bytes:
+		_bytes = received
+		_progress_at = now
+	elif now - _progress_at >= FILE_IDLE_MS:
+		_http.cancel_request()
+		_failed("Download Stalled.")
+
+
+func _failed(reason: String) -> void:
+	var file_name: String = _queue.pop_front()
+	DirAccess.remove_absolute(dir.path_join(file_name + ".part"))
+	_failures.append("%s: %s" % [file_name, reason])
+	_next()
+
+
 func _next() -> void:
 	if _queue.is_empty():
-		_done("")
+		_done(" ".join(_failures))
 		return
 	var file_name: String = _queue[0]
 	progress.emit("Downloading %s (%d left)..." % [file_name, _queue.size()])
 	# Download beside the real name, then rename, so a cut-off download
 	# never shows up as a broken replay.
+	# The list has a deadline. Files can take longer while bytes keep arriving.
+	_http.timeout = 0.0
+	_bytes = 0
+	_progress_at = Time.get_ticks_msec()
 	_http.download_file = dir + "/" + file_name + ".part"
 	if _http.request(_url("/replays/" + file_name.uri_encode())) != OK:
-		_done("Couldn't Download %s." % file_name)
+		_failed("Couldn't Download.")
 
 
 func _on_file(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
-	var file_name: String = _queue.pop_front()
+	var file_name: String = _queue[0]
 	var part := dir + "/" + file_name + ".part"
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		DirAccess.remove_absolute(part)
-		_done("Downloading %s Failed." % file_name)
+		_failed("Download Failed.")
 		return
 	var path := dir.path_join(file_name)
 	if FileAccess.file_exists(path):
 		var problem := ReplayPlayer.playback_error(ReplayRecorder.load_file(part))
 		if problem != "":
-			DirAccess.remove_absolute(part)
-			_done(problem)
+			_failed(problem)
 			return
 	if DirAccess.rename_absolute(part, path) != OK:
-		DirAccess.remove_absolute(part)
-		_done("Couldn't Save %s." % file_name)
+		_failed("Couldn't Save.")
 		return
+	_queue.pop_front()
 	_got += 1
 	_next()
 

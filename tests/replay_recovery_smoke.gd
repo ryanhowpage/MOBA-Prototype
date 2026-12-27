@@ -75,6 +75,15 @@ func run() -> void:
 	var broken := local.path_join(recorder.path.get_file())
 	DirAccess.copy_absolute(path, broken)
 	if share._server.is_listening():
+		var batch := ReplayFetch.new()
+		add_child(batch)
+		batch.start_one("127.0.0.1", share._server.get_local_port(), "replay_missing.rrep", local)
+		batch._queue.append(broken.get_file())
+		check(batch._http.timeout == 0.0, "progressing downloads have no total deadline")
+		var mixed: Array = await batch.finished
+		check(mixed[0] == 1 and mixed[1].contains("replay_missing.rrep") and FileAccess.get_file_as_bytes(broken) == good,
+			"a missing replay is reported without stopping the next download")
+		DirAccess.copy_absolute(path, broken)
 		var retry := ReplayFetch.new()
 		add_child(retry)
 		retry.start_one("127.0.0.1", share._server.get_local_port(), broken.get_file(), local)
