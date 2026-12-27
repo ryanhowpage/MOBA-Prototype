@@ -279,11 +279,21 @@ th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1
         <div><label for="caster1">Second caster's name</label><input id="caster1" data-set="caster2" maxlength="40">
           <div class="row"><select id="webcam1" aria-label="Second caster's camera"></select><button id="camera1"></button></div></div>
       </div>
+      <div id="call-ask" hidden style="margin-top:14px"><p id="call-ask-text"></p><div class="row" style="margin-top:8px"><button id="call-yes">Show This Window</button><button id="call-no" class="main">Cancel</button></div></div>
       <div class="row" id="call-row" style="margin-top:14px"><button data-sound="call">Call Sound</button></div>
       <p class="hint" id="cast-hint"></p>
       <p class="hint" id="call-hint">A caster somewhere else can join on a Discord video call. Pop the call out into its own window, then pick that window here. Never pick Discord's main window: viewers would see your chats.</p>
     </section>
 
+    <section data-on="play">
+      <h2>Your Webcam</h2>
+      <div class="who">
+        <div class="cam"><span>Camera Off</span><img id="cam-play" alt="Your webcam" hidden></div>
+        <div><label for="webcam-play">Webcam</label><select id="webcam-play" data-pick="camera"></select>
+          <div class="row" style="margin-top:8px"><button id="camera-play"></button></div></div>
+      </div>
+      <p class="hint" id="webcam-hint"></p>
+    </section>
     <section data-on="play">
       <h2>The Relay</h2>
       <div class="match"><img id="face" alt="" hidden><div><div class="d" id="m-title"></div><p id="m-text"></p></div></div>
@@ -310,7 +320,7 @@ th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1
       <div class="field"><label for="camera">Your webcam</label><select id="camera" data-pick="camera"></select></div>
       <label class="check" id="cam-check" data-play><input type="checkbox" data-set="camera_on"><span>Show The Webcam In Play</span></label>
       <div class="field"><label for="streamer">Your name on stream</label><input id="streamer" data-set="streamer" maxlength="30"></div>
-      <p class="hint">For a broadcast, both casters are on the Cast screen.</p>
+      <p class="hint">The webcam is on the Play screen too. For a broadcast, both casters are on the Cast screen.</p>
     </section>
     <section data-on="setup" data-play>
       <h2>Play: Chat and Alerts</h2>
@@ -536,7 +546,7 @@ function draw(s) {
 
   drawSetup(s, ready, set, cast, relay, Obs);
   if (cast) drawCasters(s, ready);
-  if (s.play_allowed) drawPlay(s, ready && !cast, set);
+  if (s.play_allowed) { drawPlay(s, ready && !cast, set); drawWebcam(s, ready && !cast, set); }
 
   for (const i of all("[data-set]")) {
     if (i === document.activeElement || i.dataset.dirty) continue;
@@ -559,6 +569,7 @@ function drawSetup(s, ready, set, cast, relay, Obs) {
     : !s.has_mic ? (cast ? "The broadcast scenes have no mic yet. Press Set Up Scenes in the Spectator." : Obs + " has no mic yet. Press Put Every Source Back In Place on this page.")
     : !s.mic ? "Your mic is off. Viewers can't hear you." : s.mic_heard ? "Your mic works. It hears you now." : "Say something: this line changes when your mic hears you.";
 }
+const noWebcam = "OBS finds no webcam on this PC. Check that it is plugged in, and that Windows lets desktop apps use it: Settings, Privacy And Security, Camera.";
 function drawCasters(s, ready) {
   for (const i of [0, 1]) {
     const cam = s.webcams[i], can = ready;
@@ -570,15 +581,46 @@ function drawCasters(s, ready) {
   $("call-row").hidden = !s.has_call; $("call-hint").hidden = !ready;
   toggle("call", s.call_sound, "Call Sound", ready);
   $("cast-hint").textContent = !ready ? "Webcams can be picked once the broadcast scenes are open. See the box at the top."
-    : !(s.cameras || []).length ? "OBS finds no webcam on this PC. Check that it is plugged in, and that Windows lets desktop apps use it: Settings, Privacy And Security, Camera."
+    : s.call_note ? s.call_note
+    : !(s.cameras || []).length ? noWebcam
     : (s.webcams[0] && s.webcams[1] ? "Both cameras show in Draft and Standings. During a match only the first one does." : "Sitting together? Keep the second camera off, and the first one shows both names.");
 }
 for (const i of [0, 1]) {
-  $("webcam" + i).onchange = e => { const v = e.target.value; e.target.blur(); e.target.dataset.key = ""; post("/api/do", {action: "webcam", who: i, value: v}); };
+  $("webcam" + i).onchange = e => { const v = e.target.value; e.target.blur(); e.target.dataset.key = "";
+    if (v.startsWith("call:")) { askCall(i, v); draw(now); return; }
+    askCall(); post("/api/do", {action: "webcam", who: i, value: v});
+  };
   $("camera" + i).onclick = () => post("/api/do", {action: "webcam_toggle", who: i});
 }
-// The casters' own pictures, about two a second.
+// A Discord window goes on air as it is, so its name is read out first.
+let wanted = null;
+function askCall(who, value) {
+  wanted = value ? {action: "webcam", who, value} : null;
+  $("call-ask").hidden = !wanted;
+  if (!wanted) return;
+  const title = value.slice(5).split(":")[0].replaceAll("#3A", ":").replaceAll("#22", "#");
+  $("call-ask-text").textContent = `Show the Discord window "${title}" to viewers? They see everything in it.` + (/ - Discord$/.test(title) ? " This looks like Discord's main window, with your chats and messages." : "");
+}
+$("call-yes").onclick = () => { const w = wanted; askCall(); if (w) post("/api/do", w); };
+$("call-no").onclick = () => askCall();
+function drawWebcam(s, ready, set) {
+  const picked = !!set.camera, on = picked && set.camera_on, b = $("camera-play");
+  options($("webcam-play"), s.cameras, set.camera, "No Camera");
+  $("webcam-play").disabled = b.disabled = !ready;
+  b.textContent = on ? "Camera: On" : "Camera: Off"; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on);
+  if (!on || !ready) $("cam-play").hidden = true;
+  $("webcam-hint").textContent = !ready ? "A webcam can be picked once the scenes are open. See the box at the top."
+    : !(s.cameras || []).length ? noWebcam
+    : !picked ? "Pick your webcam from the list."
+    : "Viewers see it on Gameplay, Claude Big, Claude + Demo and Design Tools. The other scenes have no webcam.";
+}
+$("camera-play").onclick = () => {
+  if (!now.settings.camera) return toast("Pick a webcam first");
+  save({camera_on: !now.settings.camera_on});
+};
+// The webcams' own pictures, about two a second.
 function faces() {
+  const mine = now && now.obs === "ready" && now.mode === "play" && screen === "play" && !document.hidden && now.settings.camera && now.settings.camera_on;
   const on = now && now.obs === "ready" && now.mode === "cast" && screen === "cast" && !document.hidden;
   const waits = [0, 1].map(i => on && now.webcams[i] ? new Promise(done => {
     const img = new Image();
@@ -586,6 +628,12 @@ function faces() {
     img.onerror = () => { $("cam" + i).hidden = true; done(); };
     img.src = "/api/preview.jpg?caster=" + i + "&t=" + Date.now();
   }) : null);
+  if (mine) waits.push(new Promise(done => {
+    const img = new Image();
+    img.onload = () => { if (now.settings.camera && now.settings.camera_on) { $("cam-play").src = img.src; $("cam-play").hidden = false; } done(); };
+    img.onerror = () => { $("cam-play").hidden = true; done(); };
+    img.src = "/api/preview.jpg?caster=me&t=" + Date.now();
+  }));
   Promise.all(waits).then(() => setTimeout(faces, 500));
 }
 function drawPlay(s, ready, set) {

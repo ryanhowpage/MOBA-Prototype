@@ -320,6 +320,10 @@ func (e *engine) applyCast(c *obsClient) error {
 			if err := push(castCamera, kind.cameraField, set.Camera); err != nil {
 				return err
 			}
+			if err := setCall(c, 0, ""); err != nil {
+				return err
+			}
+			done.LastWebcams[0] = set.Camera
 		}
 		done.CastCamera = set.Camera
 	}
@@ -332,14 +336,15 @@ func (e *engine) keepCast(done settings) error {
 	if e.set.CastMic == done.CastMic && e.set.CastCamera == done.CastCamera {
 		return nil
 	}
-	e.set.CastMic, e.set.CastCamera = done.CastMic, done.CastCamera
+	e.set.CastMic, e.set.CastCamera, e.set.LastWebcams = done.CastMic, done.CastCamera, done.LastWebcams
 	return saveSettings(e.file, e.set)
 }
 
 var castCameras = [2]string{castCamera, castCamera2}
 
 // readWebcams notes which webcam each caster has in OBS, where the game and the
-// caster can pick one too.
+// caster can pick one too. A webcam picked there ends the call it lies under.
+// Hold work.
 func (e *engine) readWebcams(c *obsClient) {
 	var now [2]string
 	var there [2]bool
@@ -348,11 +353,13 @@ func (e *engine) readWebcams(c *obsClient) {
 			s, _ := got["inputSettings"].(map[string]any)
 			now[i], there[i] = str(s, kind.cameraField), true
 		}
-		if now[i] == "" && there[i] {
+		if there[i] {
 			if got, err := c.call("GetInputSettings", obj{"inputName": castCalls[i]}); err == nil {
 				s, _ := got["inputSettings"].(map[string]any)
-				if w := str(s, kind.windowField); w != "" {
+				if w := str(s, kind.windowField); w != "" && now[i] == "" {
 					now[i] = callPrefix + w
+				} else if w != "" {
+					setCall(c, i, "")
 				}
 			}
 		}
@@ -362,9 +369,13 @@ func (e *engine) readWebcams(c *obsClient) {
 	e.mu.Unlock()
 }
 
-// setWebcam gives a caster (0 or 1) a webcam, a Discord call, or none. The game moves the
-// frames to fit, as it follows what OBS has.
-func (e *engine) setWebcam(who int, value string) error {
+// setWebcam gives a caster (0 or 1) a webcam, a Discord call, or none. The game
+// moves the frames to fit, as it follows what OBS has.
+func (e *engine) setWebcam(who int, value string) error { return e.putWebcam(who, value, false) }
+
+// putWebcam with off set only turns the camera off: it remembers what was on,
+// and a caster on a call can still be heard.
+func (e *engine) putWebcam(who int, value string, off bool) error {
 	e.work.Lock()
 	defer e.work.Unlock()
 	e.mu.Lock()
@@ -400,6 +411,14 @@ func (e *engine) setWebcam(who int, value string) error {
 		if !isDiscord(window) {
 			return errors.New("That is not a Discord window")
 		}
+		e.findCalls(c)
+		switch e.openCalls(value) {
+		case 0:
+			return errors.New("That Discord window isn't open. Pop the call out again, then pick it")
+		case 1:
+		default:
+			return errors.New("Two Discord windows have that title, so viewers could see the wrong one. Open another channel in Discord's main window first")
+		}
 		if err := makeCall(c, who, window); err != nil {
 			return err
 		}
@@ -412,19 +431,29 @@ func (e *engine) setWebcam(who int, value string) error {
 	if _, err := c.call("SetInputSettings", obj{"inputName": castCameras[who], "inputSettings": obj{kind.cameraField: webcam}, "overlay": true}); err != nil {
 		return err
 	}
-	if !call && strings.HasPrefix(was[who], callPrefix) {
+	if !call {
 		if err := setCall(c, who, ""); err != nil {
 			return err
 		}
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.webcams[who] = value
-	if value != "" {
+	hadCall := e.set.onCall()
+	e.webcams[who], e.callSeen[who], e.callNote = value, 1, ""
+	if !off {
 		e.set.LastWebcams[who] = value
 	} else if was[who] != "" {
 		e.set.LastWebcams[who] = was[who]
 	}
+	hasCall := e.set.onCall()
+	e.mu.Unlock()
+	if hadCall != hasCall {
+		if err := muteCall(c, !hasCall); err != nil {
+			return err
+		}
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.callOn = hasCall && (!hadCall || e.callOn)
 	if who == 0 {
 		if webcam != "" {
 			e.set.Camera = webcam // Play has the same one
@@ -446,7 +475,7 @@ func (e *engine) toggleWebcam(who int) error {
 	}
 	e.mu.Unlock()
 	if now != "" {
-		return e.setWebcam(who, "")
+		return e.putWebcam(who, "", true)
 	}
 	if last == "" {
 		return errors.New("Pick a webcam first")

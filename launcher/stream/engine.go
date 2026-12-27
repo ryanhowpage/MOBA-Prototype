@@ -89,6 +89,9 @@ type engine struct {
 	webcamThere            [2]bool   // the scenes have a place for it
 	calls                  []choice  // Discord's open windows
 	hasCall, callOn        bool      // the scenes have the call's sound, and it is on
+	callSeen               [2]int    // the most windows open at once with the title of each call
+	callsChecked           bool      // calls left from the last broadcast are gone
+	callNote               string
 	told                   [2]string // the casters' names the game has
 }
 
@@ -210,6 +213,7 @@ func (e *engine) run() {
 		e.mu.Lock()
 		e.obs, e.obsState, e.obsNote, e.starting = nil, obsClosed, "", map[string]time.Time{}
 		e.liveError, e.startError = "", ""
+		e.callsChecked, e.callSeen, e.callNote = false, [2]int{}, ""
 		e.live, e.recording, e.buffer, e.bufferMine, e.scene = false, false, false, false, ""
 		e.since = time.Time{}
 		e.mu.Unlock()
@@ -508,7 +512,9 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 		e.mu.Lock()
 		e.hasCall, e.callOn = hasCall, callOn
 		e.mu.Unlock()
+		e.work.Lock()
 		e.readWebcams(c)
+		e.work.Unlock()
 		e.tellNames(c)
 	} else {
 		e.checkGame()
@@ -521,9 +527,16 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 		}
 		if cast {
 			e.findDevices(c)
-			e.findCalls(c)
-			return nil
 		}
+	}
+	if cast {
+		// A call on air is watched every second: another window could take its place.
+		if (slow || e.showsCall()) && e.findCalls(c) {
+			return e.watchCalls(c)
+		}
+		return nil
+	}
+	if slow {
 		return e.findWindows(c)
 	}
 	return nil

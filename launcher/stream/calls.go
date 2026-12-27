@@ -26,11 +26,11 @@ func isDiscord(window string) bool {
 	return slices.Contains([]string{"discord.exe", "discordptb.exe", "discordcanary.exe"}, strings.ToLower(exe))
 }
 
-// findCalls lists Discord's open windows.
-func (e *engine) findCalls(c *obsClient) {
+// findCalls lists Discord's open windows. False when OBS didn't say.
+func (e *engine) findCalls(c *obsClient) bool {
 	all, err := choices(c, castPicture, kind.windowField)
 	if err != nil {
-		return // keep the last list
+		return false // keep the last list
 	}
 	calls := []choice{}
 	for _, w := range all {
@@ -42,6 +42,94 @@ func (e *engine) findCalls(c *obsClient) {
 	e.mu.Lock()
 	e.calls = calls
 	e.mu.Unlock()
+	return true
+}
+
+func (e *engine) openCalls(value string) (n int) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, w := range e.calls {
+		if w.Value == value {
+			n++
+		}
+	}
+	return n
+}
+
+// onCall says whether a caster is on a call, with the camera on or off.
+func (s settings) onCall() bool {
+	return slices.ContainsFunc(s.LastWebcams[:], func(v string) bool { return strings.HasPrefix(v, callPrefix) })
+}
+
+func (e *engine) showsCall() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return strings.HasPrefix(e.webcams[0], callPrefix) || strings.HasPrefix(e.webcams[1], callPrefix)
+}
+
+func muteCall(c *obsClient, mute bool) error {
+	_, err := c.call("SetInputMute", obj{"inputName": castCallSound, "inputMuted": mute})
+	if obsCode(err) == obsNotFound {
+		return nil
+	}
+	return err
+}
+
+// watchCalls keeps Discord's other windows and calls off the stream. OBS finds
+// a window by its title alone, so once a call's window closes it would take
+// any other with that title, such as Discord's main window on the same channel.
+func (e *engine) watchCalls(c *obsClient) error {
+	e.mu.Lock()
+	first := !e.callsChecked
+	e.callsChecked = true
+	running := e.live || e.recording || len(e.starting) > 0
+	webcams := e.webcams
+	e.mu.Unlock()
+	for who, v := range webcams {
+		e.mu.Lock()
+		last := e.set.LastWebcams[who]
+		if v != "" && v != last { // picked in the game or in OBS
+			e.set.LastWebcams[who], last = v, v
+		}
+		e.mu.Unlock()
+		if !strings.HasPrefix(last, callPrefix) {
+			continue
+		}
+		open := e.openCalls(last)
+		if first && !running && open == 0 { // left from the last broadcast
+			if err := e.setWebcam(who, ""); err != nil {
+				return err
+			}
+			continue
+		}
+		if v == "" {
+			continue
+		}
+		e.mu.Lock()
+		closed := open < max(1, e.callSeen[who])
+		e.callSeen[who] = max(open, e.callSeen[who])
+		e.mu.Unlock()
+		if closed {
+			if err := e.putWebcam(who, "", true); err != nil {
+				return err
+			}
+			e.mu.Lock()
+			e.callNote = "The Discord call's window closed or changed its title, so that camera is off."
+			e.mu.Unlock()
+		}
+	}
+	// Without a call, nobody expects Discord to be heard: not the next private
+	// call, nor a ping.
+	e.mu.Lock()
+	idle := e.callOn && !e.set.onCall()
+	if idle {
+		e.callOn = false
+	}
+	e.mu.Unlock()
+	if idle {
+		return muteCall(c, true)
+	}
+	return nil
 }
 
 // callSettings shows one window. Its title has to match: with the call closed,
@@ -50,9 +138,13 @@ func callSettings(window string) obj {
 	return obj{kind.windowField: window, "method": 2, "priority": 1, "cursor": false, "client_area": true}
 }
 
-// setCall points a caster's call at a window. "" shows nothing.
+// setCall points a caster's call at a window. "" shows nothing, and is fine
+// where there never was a call.
 func setCall(c *obsClient, who int, window string) error {
 	_, err := c.call("SetInputSettings", obj{"inputName": castCalls[who], "inputSettings": callSettings(window), "overlay": true})
+	if window == "" && obsCode(err) == obsNotFound {
+		return nil
+	}
 	return err
 }
 

@@ -19,6 +19,7 @@ type studioOBS struct {
 	inputs      map[string]obj // settings by input, in the open collection
 	asked       []string
 	items       map[string][]string // each scene's sources
+	discord     []string            // Discord's open windows
 	webcams     []obj               // what OBS lists, nil for a stand-in
 	told        [][]any             // the casters' names sent to the game
 }
@@ -83,7 +84,11 @@ func (f *studioOBS) answer(request string, d obj) (obj, int) {
 		}
 	case "GetInputPropertiesListPropertyItems":
 		if name == castPicture {
-			return obj{"propertyItems": []obj{{"itemName": "x", "itemValue": "General:Chrome:Discord.exe"}, {"itemName": "y", "itemValue": "Notes:Notepad:notepad.exe"}}}, 0
+			rows := []obj{{"itemName": "y", "itemValue": "Notes:Notepad:notepad.exe"}}
+			for _, w := range f.discord {
+				rows = append(rows, obj{"itemName": "x", "itemValue": w})
+			}
+			return obj{"propertyItems": rows}, 0
 		}
 		if f.webcams != nil {
 			if f.inputs[name] == nil {
@@ -552,6 +557,7 @@ func TestDiscordCall(t *testing.T) {
 	f := newStudio()
 	f.open, f.collections[castCollection] = castCollection, slices.Clone(castScenes)
 	f.items["Draft"], f.items["Match"] = []string{castPicture, castCamera, castCamera2}, []string{castPicture, castCamera}
+	f.discord = []string{"General:Chrome:Discord.exe"}
 	e, c := casting(t, f)
 	for range 2 {
 		if err := e.poll(c, true); err != nil {
@@ -605,6 +611,72 @@ func TestDiscordCall(t *testing.T) {
 	}
 	if e.settings().Camera != "" {
 		t.Fatal("a call is never Play's webcam")
+	}
+	muted := func() bool { return f.muted[castCallSound] }
+	if !muted() || e.set.onCall() {
+		t.Fatal("nobody is on a call, so Discord is off")
+	}
+	slow := func() {
+		t.Helper()
+		if err := e.poll(c, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	window := func(who int) any { return f.inputs[castCalls[who]][kind.windowField] }
+	pick := func(who int) {
+		t.Helper()
+		if err := e.setWebcam(who, call); err != nil || window(who) != "General:Chrome:Discord.exe" || muted() {
+			t.Fatal(err, f.inputs, f.muted)
+		}
+	}
+	// Its window closes: off at once, before another one can take its place.
+	pick(1)
+	slow()
+	f.discord = nil
+	slow()
+	if window(1) != "" || e.callNote == "" || muted() {
+		t.Fatal("closed:", window(1), e.callNote, muted())
+	}
+	if e.toggleWebcam(1) == nil {
+		t.Fatal("it isn't open")
+	}
+	// The main window shows the same channel, and then the call closes.
+	f.discord = []string{"General:Chrome:Discord.exe"}
+	pick(1)
+	f.discord = append(f.discord, f.discord[0])
+	if slow(); window(1) == "" {
+		t.Fatal("the call is still open")
+	}
+	if e.setWebcam(1, call) == nil {
+		t.Fatal("which of the two?")
+	}
+	f.discord = f.discord[:1]
+	if slow(); window(1) != "" {
+		t.Fatal("this may be the main window")
+	}
+	if err := e.setWebcam(1, ""); err != nil || !muted() {
+		t.Fatal("No Camera ends the call:", err)
+	}
+	// A webcam from Setup, or from the game, ends caster 1's call.
+	pick(0)
+	if err := e.change(func(s *settings) error { s.Camera = "new"; return nil }); err != nil || window(0) != "" || f.inputs[castCamera][kind.cameraField] != "new" {
+		t.Fatal(err, f.inputs)
+	}
+	if slow(); !muted() {
+		t.Fatal("and its sound")
+	}
+	pick(0)
+	f.inputs[castCamera][kind.cameraField] = "from the game"
+	slow()
+	if slow(); window(0) != "" || !muted() {
+		t.Fatal("picked in the game:", window(0), muted())
+	}
+	// Left from the last broadcast.
+	pick(0)
+	f.discord = nil
+	e.callsChecked = false
+	if slow(); window(0) != "" || !muted() || e.set.onCall() {
+		t.Fatal("a call from last time:", window(0), muted())
 	}
 }
 
