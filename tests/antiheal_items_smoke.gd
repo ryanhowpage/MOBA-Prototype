@@ -22,7 +22,7 @@ func _start() -> void:
 	reparent(get_tree().root)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
-	Game.picked_team_size = 1
+	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	for i in 5:
 		await get_tree().process_frame
@@ -131,14 +131,17 @@ func _run() -> void:
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.team == me.team and u != me:
 			ally = u
+	_fresh(ally)
 	var field := FieldEffect.new()
 	field.setup(me, 0.0, qa)
 	Game.world.add_child(field)
 	field.global_position = Vector3(foe.global_position.x, 0.0, foe.global_position.z)
 	me.global_position = foe.global_position + Vector3(1, 0, 0)
+	ally.global_position = foe.global_position + Vector3(0, 0, 1)
 	field._process(qa.delay + 0.01)
 	_check(foe.wounded_time > 0.0 and is_equal_approx(foe.wound_strength, 0.5), "an enemy Voyager inside is wounded 50%")
 	_check(me.wounded_time == 0.0, "the caster inside is not wounded")
+	_check(ally.wounded_time == 0.0, "an ally inside is not wounded")
 	var hp_before: float = foe.hp
 	field._process(1.0)
 	_check(is_equal_approx(foe.hp, hp_before), "the field deals no damage")

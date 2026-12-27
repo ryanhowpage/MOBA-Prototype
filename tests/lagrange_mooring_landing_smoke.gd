@@ -121,7 +121,7 @@ func _cast_and_land(point: Vector3, mid_windup := Callable()) -> void:
 
 func _test_land_at_aim() -> void:
 	print("\n== Lands where aimed inside the Mooring's sight")
-	var m := await _reset()
+	var m := _reset()
 	await _frames(2)
 	var aim := buoy + Vector3(-3.5, 0, 2.5)
 	_check(m.sight_radius == e.mooring_sight, "the Mooring has %s m sight" % m.sight_radius)
@@ -140,7 +140,7 @@ func _test_land_at_aim() -> void:
 
 func _test_clamp() -> void:
 	print("\n== Aim past the sight radius")
-	var m := await _reset()
+	var m := _reset()
 	await _frames(2)
 	var aim := buoy + Vector3(0, 0, 14)
 	_check(OrbitKit.orbit_target(p, aim) == m, "the Mooring is still the nearest target")
@@ -162,7 +162,7 @@ func _test_ally_snap() -> void:
 
 func _test_mooring_destroyed() -> void:
 	print("\n== Mooring destroyed mid wind-up")
-	var m := await _reset()
+	var m := _reset()
 	await _frames(2)
 	var aim := buoy + Vector3(2.5, 0, -3)
 	var expect := OrbitKit.landing_spot(p, m, aim)
@@ -179,7 +179,7 @@ func _test_mooring_destroyed() -> void:
 
 func _test_ally_dies() -> void:
 	print("\n== Ally target dies mid wind-up")
-	await _reset()
+	_reset()
 	var at := Vector3(14, 0, 20)
 	_place(ally, at)
 	await _frames(2)
@@ -195,7 +195,7 @@ func _test_ally_dies() -> void:
 
 func _test_preview() -> void:
 	print("\n== Cast indicator")
-	var m := await _reset()
+	var m := _reset()
 	await _frames(2)
 	var pv := AbilityRangePreview.new()
 	pv.setup(p, r)

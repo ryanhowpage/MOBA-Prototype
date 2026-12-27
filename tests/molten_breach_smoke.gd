@@ -313,9 +313,7 @@ func _check_match() -> void:
 	print("\n== Other kills do not reset")
 	shear.cooldowns["R"] = 30.0
 	bloom.global_position = park
-	var dummy = coil if coil.alive else null
-	if glass.has_method("revive_now"):
-		glass.revive_now()
+	glass.revive_now()
 	await _frames(2)
 	if glass.alive:
 		glass.hp = 3.0
@@ -334,8 +332,7 @@ func _check_match() -> void:
 	var salvage: AbilityData = shear_data.abilities[3].at_rank(3, mods)
 	_check(salvage.refund_on_kill >= 1.0, "Salvage Cutter makes Molten Breach refund on an assist")
 	_check(AbilityText.effect(salvage).contains("dies within 3 s"), "the tooltip mentions the assist refund")
-	if coil.has_method("revive_now"):
-		coil.revive_now()
+	coil.revive_now()
 	await _frames(2)
 	shear.cooldowns["R"] = 40.0
 	coil.hp = coil.max_hp

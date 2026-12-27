@@ -3,9 +3,8 @@ extends Node
 ## Voyager has its own idle, walk, attack and cast motion. Run from the
 ## project folder:
 ##   godot --headless --path . res://tests/voyager_motion_smoke.tscn
-## 1. Every Voyager with a model script and a data file has a motion style
-##    (except the ones still listed in PENDING), its flourish and cast beat
-##    are known names for its kind of body, and no two Voyagers move alike:
+## 1. Every Voyager with a model script and a data file has a motion style,
+##    its flourish and cast beat are known names for its kind of body, and no two Voyagers move alike:
 ##    no two share both flourish and cast beat, and every pair's numbers
 ##    differ by at least MIN_DIST.
 ## 2. Each style plays: the idle flourish moves the body, and the sculpted
@@ -15,11 +14,6 @@ extends Node
 ##    pose a model that never had it reaches from the same inputs.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
-## Voyagers whose motion style is still being made (batch threads remove
-## their names as they land; one name per line so batches merge cleanly).
-## Empty once every Voyager has one.
-const PENDING := [
-]
 ## Smallest allowed distance between two Voyagers' style numbers
 ## (MotionStyle.vector(), each field scaled to about 0..1).
 const MIN_DIST := 0.3
@@ -40,16 +34,12 @@ func _start() -> void:
 	var styled := {}
 	for n in ids:
 		var m := _spawn(n)
-		if m.motion == null:
-			_check(n in PENDING, "%s has a motion style" % n)
-		else:
-			_check(not (n in PENDING), "%s has a style, so it is off the PENDING list" % n)
+		_check(m.motion != null, "%s has a motion style" % n)
+		if m.motion != null:
 			styled[n] = m.motion
 			_check_names(n, m)
 			_check_plays(n, m)
 		m.get_parent().free()
-	for n in PENDING:
-		_check(n in ids, "PENDING name %s is a Voyager" % n)
 	_check_unique(styled)
 	for n in styled:
 		_check_residue(n)

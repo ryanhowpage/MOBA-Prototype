@@ -122,12 +122,6 @@ func _check_match() -> void:
 	shear.mana = shear.max_mana
 	await _frames()
 	await _check_heals(shear, glass)
-	# The art can land before or after the code: without the charged ram
-	# (DEV before Molten Breach's code merges) the R checks are skipped.
-	var r = shear.abilities.get("R")
-	if r == null or not r.is_charged() or ChargeFx.min_range(r) <= 0.0:
-		print("SKIP  Molten Breach match checks: Shear's R is not the charged ram yet (its code is not merged)")
-		return
 
 	print("\n== Aim lane while revving")
 	_check(Audio.champion_sound(shear, "r_charge") == "champions/shear_r_charge", "Audio finds Shear's rev loop")
