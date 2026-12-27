@@ -104,8 +104,9 @@ def crossed(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The disc stutters and falls inward, she grows small and round, and the last beat comes late.
-    d = 1.5
-    stutter = bend(r, 0.7, 140, 1700, [(0, 1), (0.7, 0)]) * (0.4 + 0.6 * (np.sin(2 * math.pi * np.cumsum(line(0.7, (0, 14), (0.7, 5))) / SR) > 0))
-    beats = mix(pulse(r, 0.45), at(pulse(r, 0.5, PULSE * 0.9), 0.38) * 0.9, at(mix(pulse(r, 0.6, PULSE * 0.75), thud(0.4, 110, 42, 0.11)), 1.0))
-    return cut(room(r, mix(lp(stutter, 3500), beats, tone(glide(d, 330, 82, 1.2)) * line(d, (0, 0), (0.1, 0.5), (d, 0)) * 0.35), "cave", 0.2), 1.75, 0.35)
+    # The disc stutters until 0.67 s and goes dark by 0.93 s; each beat comes later and lower, and she shuts to a point at 1.58 s.
+    d = 1.6
+    stutter = bend(r, 0.75, 140, 1700, [(0, 1), (0.75, 0)]) * (0.4 + 0.6 * (np.sin(2 * math.pi * np.cumsum(line(0.75, (0, 14), (0.75, 5))) / SR) > 0))
+    beats = mix(pulse(r, 0.45), at(pulse(r, 0.5, PULSE * 0.9), 0.36) * 0.95, at(pulse(r, 0.6, PULSE * 0.8), 0.88))
+    shut = mix(at(suck(r, 0.46, 110, 1500, 1.8), 1.12) * 0.8, at(mix(thud(0.2, 150, 70, 0.05), strike(r, "glass", 1318.5, 0.2, 0.4, 0.08) * 0.4), 1.57))
+    return cut(room(r, mix(lp(stutter, 3500), beats, tone(glide(d, 330, 82, 1.2)) * line(d, (0, 0), (0.1, 0.5), (1.3, 0.35), (d, 0)) * 0.4, shut), "cave", 0.18), 1.85, 0.25)

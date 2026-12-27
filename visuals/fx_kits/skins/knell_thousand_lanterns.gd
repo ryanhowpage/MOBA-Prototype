@@ -173,7 +173,6 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictiona
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_wear(rec)
 	StrandFx.up(root, StrandFx.hoop(), warm, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.4 * sc), Vector3(0, 0.08, 0)), 0.0, 0.1], [Transform3D(Basis.from_scale(Vector3.ONE * 0.9 * sc), Vector3(0, 0.08, 0)), 0.15, 0.07]], 0.8, {"swell": Vector2(0.05, 1.0), "taper": 0.0, "wriggle": 0.04})
-	Bells.flight(root, [1, 3, 9][form - 1], Vector3(0, 0.4, 0) * sc, [0.0, 0.7, 1.0][form - 1] * sc, 2.4, 0.3 * sc, 1.2, 0.3, 0.05, form == 3)
 	return true
 
 
