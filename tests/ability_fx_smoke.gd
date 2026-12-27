@@ -69,10 +69,13 @@ func _run() -> void:
 	AbilityFx.force = true
 	Game.fx.connect(_on_fx)
 	get_tree().node_added.connect(_on_node_added)
-	# FX_ONLY=items skips the champion pass (handy while working on actives).
-	if OS.get_environment("FX_ONLY") != "items":
+	# FX_ONLY=items skips the champion pass (handy while working on actives), and
+	# FX_ONLY=<id> tests only that Voyager.
+	var only := OS.get_environment("FX_ONLY")
+	if only != "items":
 		for d in ChampionSelect.find_champions():
-			await _test_champion(d)
+			if only in ["", d.resource_path.get_file().get_basename()]:
+				await _test_champion(d)
 	await _test_monolith_rework()
 	await _test_summit_fx()
 	await _test_items_and_spells()
@@ -696,6 +699,8 @@ func _test_champion(d: ChampionData) -> void:
 		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.6)
 		if not p.alive:
 			p.revive_now()
+		if p.kit is HooAhnKit and k == "W":
+			await _test_cannon(p, enemy)
 	if d.passive != null:
 		_events.clear()
 		var before := _fx_count()
@@ -724,6 +729,26 @@ func _test_champion(d: ChampionData) -> void:
 			_check(ev.get("pe") == "double_shot" and _events.any(func(event): return event.get("pe") == "double_shot_fire"), "Courier's Rhythm shows both the charge and the second shot")
 		var shown := EpochClock.find(enemy, p) != null if d.passive.effect == "clock" else _fx_count() > before
 		_check(ev.get("st", "") == "passive:" + id and shown, "passive %s plays with recipe %s" % [d.passive.display_name, ev.get("st", "none")])
+
+
+## Hoo-Ahn's three Cannon form abilities, once Unfold is done. Folds it again
+## for the rest.
+func _test_cannon(p: Champion, enemy: Champion) -> void:
+	await _wait(0.4)
+	for k in ["Q", "E", "R"]:
+		enemy.hp = enemy.max_hp
+		p.mana = p.max_mana
+		_events.clear()
+		var before := _fx_count()
+		var ok: bool = p.cast(k, enemy.global_position)
+		await _frames(3)
+		var recipe: String = _event("cast", p).get("st", "none")
+		_check(ok and recipe == "hoo_ahn:C" + k and _fx_count() > before, "Cannon form's %s draws with recipe %s" % [k, recipe])
+		await _wait(0.8)
+	p.kit.recast(p.abilities.R, Vector3.INF)
+	p.kit.set_form(false)
+	p.cooldowns.R = 0.0
+	await _wait(0.2)
 
 
 ## What extra node `a`'s kind should have built, as text ("" if missing).

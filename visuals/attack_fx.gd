@@ -43,7 +43,7 @@ const STYLES := {
 ## bashes go to the chest. HEIGHTS holds the ones that differ.
 const SWEEP_Y := 0.95
 const CHEST_Y := 1.2
-const HEIGHTS := {"breach": 1.5, "comet": 0.95, "drydock": 1.5, "flyby": 1.0, "geyser": 0.6, "hush": 1.0, "launchpad": 0.5, "rover": 0.6, "torque": 1.1}
+const HEIGHTS := {"breach": 1.5, "comet": 0.95, "drydock": 1.5, "flyby": 1.0, "geyser": 0.6, "hoo_ahn": 1.35, "hush": 1.0, "launchpad": 0.5, "rover": 0.6, "torque": 1.1}
 ## How much bigger than they are drawn the hits of HandShots land.
 const HIT_SIZE := 1.35
 static var _arc_cache := {}
@@ -189,8 +189,9 @@ static func swing(u, target, charged := "") -> void:
 	var pivot := Node3D.new()
 	root.add_child(pivot)
 	var gap := Game.flat_dist(at, to)
-	# Only a skin draws a swing of its own.
-	var kit := FxKit.for_rec(rec) if rec.has("skin") else null
+	# A skin may draw a swing of its own, and so may a Voyager whose attacks
+	# leave a gun or a hand even in reach (Hoo-Ahn's Tank form).
+	var kit := FxKit.for_rec(rec) if rec.has("skin") or rec.hand else null
 	if kit == null or not kit.swung(pivot, rec, gap):
 		match rec.style:
 			"thrust":

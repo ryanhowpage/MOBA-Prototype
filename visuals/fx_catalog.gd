@@ -125,6 +125,16 @@ const RECIPES := {
 	"broadside:E": ["C98A3A", "AEB6C4", "tracers", "skid_marks", "kit", ""],
 	"broadside:R": ["E8A02C", "FFF8EC", "tracers", "firing_table", "kit", ""],
 	"passive:broadside": ["D08E30", "FFE2A8", "tracers", "shell_rack", "kit", ""],
+	# Hoo-Ahn: amber powder fire, gray gun smoke, steam and broken deck. The C
+	# keys are Cannon form's.
+	"hoo_ahn:Q": ["E8A93C", "FFE9BE", "blast", "buckshot", "kit", ""],
+	"hoo_ahn:W": ["D9B26A", "F3F1E6", "steam", "turn_over", "kit", ""],
+	"hoo_ahn:E": ["D89A34", "F6EBCF", "grit", "tramp", "kit", ""],
+	"hoo_ahn:R": ["C98420", "FFD98C", "debris", "broken_rings", "kit", ""],
+	"hoo_ahn:CQ": ["F2B544", "FFF6DE", "blast", "gun_sight", "kit", "last_call"],
+	"hoo_ahn:CE": ["C79A45", "FFEFC2", "scope", "range_arc", "kit", ""],
+	"hoo_ahn:CR": ["B9883A", "FFE2A0", "grit", "spades_down", "kit", ""],
+	"passive:hoo_ahn": ["E8A93C", "FFF0CC", "tracers", "three_shells", "kit", ""],
 	"torque:Q": ["7A6512", "FFDF00", "rivets", "spanner_swing", "kit", ""],
 	"torque:W": ["AA8C0F", "FFE232", "rivets", "clutch", "kit", ""],
 	"torque:E": ["D7B521", "FFF178", "rivets", "lug_wrench", "kit", ""],

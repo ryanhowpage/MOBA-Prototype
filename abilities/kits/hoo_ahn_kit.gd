@@ -320,7 +320,7 @@ func _land() -> void:
 	var a := _slam
 	_slam = null
 	var amount := AbilityRunner.scaled_damage(c, a)
-	moment("slam", "R", null, c.global_position, {"r": a.radius})
+	moment("slam", "R", null, c.global_position, {"r": a.radius, "px": a.num("center"), "pz": a.num("middle")})
 	for u in Game.enemies_of(c.team):
 		if u.is_structure or u.is_ward:
 			continue

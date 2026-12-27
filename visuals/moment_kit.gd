@@ -21,6 +21,7 @@ const STUFF := {
 	"epoch": ["light", "cog"], "equinox": ["void", "star"], "ferrite": ["metal", "spike"],
 	"flashpoint": ["fire", "shard"], "geyser": ["water", "drop"], "glass": ["glass", "shard"],
 	"goobler": ["rock", "crate"], "gyre": ["air", "scrap"], "hawser": ["metal", "hook"],
+	"hoo_ahn": ["metal", "lamp"],
 	"hush": ["void", "tile"], "infall": ["void", "rock"], "ion": ["volt", "bolt"], "keel": ["water", "link"],
 	"kessler": ["metal", "scrap"], "kite": ["air", "bird"], "klaxon": ["air", "lamp"],
 	"lagrange": ["void", "drop"], "lodestar": ["light", "star"], "lumen": ["light", "drop"],
