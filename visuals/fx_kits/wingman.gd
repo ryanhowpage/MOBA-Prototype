@@ -254,7 +254,7 @@ func foil(zone) -> Node3D:
 			{"size": 0.36, "high_at": 0.75 + 0.55 * i, "rough_r": 0.4, "rough_y": 0.5, "speed": 0.9 + 0.35 * i, "from": 0.25, "open": 0.3, "shut": 0.3, "spin": 5.0, "bob": 0.15, "metal": 0.35, "glow": 1.1})
 	AbilityFx.particles(look, {"tex": "star", "col": FOIL_LIT, "pos": Vector3(0, 1.1, 0), "sphere": zone.radius * 0.8, "dir": Vector3.UP, "spread": 180.0, "speed": 0.3,
 		"amount": 26, "life": 0.5, "size": 0.16})
-	var deck := AbilityFx.ground_decal(look, Vector3.ZERO, FxCatalog.recipe("wingman:W"), zone.radius, Game.team_color(zone.team), "foil")
+	var deck := AbilityFx.ground_decal(look, Vector3.ZERO, FxCatalog.recipe("wingman:W", "", zone), zone.radius, Game.team_color(zone.team), "foil")
 	AbilityFx.mark_zone(deck, zone.team, null)
 	# It hurts nobody: the rim is pale foil, not the color of damage.
 	deck.set_shader_parameter("edge_color", FOIL_LIT)
@@ -334,9 +334,15 @@ func _aim_sight(n: Node3D, u, delta: float) -> void:
 	n.rotation.y += delta * 0.9
 
 
+## What flies over an ally: a skin's kit can send its own.
+func _escort() -> Escort:
+	return Escort.new()
+
+
 func _jet(u) -> Node3D:
-	var e := Escort.new()
+	var e := _escort()
 	e.ally = u
+	e.kit = self
 	return e if AbilityFx.spawn_into_world(e, u.global_position + Vector3(0, SKY, 0) - Vector3(sin(u.rotation.y), 0, cos(u.rotation.y)) * 6.0) else null
 
 
@@ -345,6 +351,8 @@ func _jet(u) -> Node3D:
 class Escort extends Node3D:
 	var ally
 	var blocks := 0
+	## The kit that sent it.
+	var kit
 	var _t := 0.0
 	var _leaving := -1.0
 	var _from := Vector3.INF
@@ -355,16 +363,20 @@ class Escort extends Node3D:
 	func _ready() -> void:
 		_from = global_position
 		_was = _from
-		var kit := FxKit.of("wingman")
 		_body = MeshInstance3D.new()
-		_body.mesh = kit.fighter_mesh()
-		_body.material_override = kit._hull
 		_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_body.scale = Vector3.ONE * 0.95
 		add_child(_body)
-		FlameFx.light(_body, JET, [[Vector3(0, 0.02, -0.5), 0.16, 0.5, 0.0, Vector3(0, 0, -1)]], 60.0, Vector2.ZERO, false)
 		_shield = Node3D.new()
 		add_child(_shield)
+		_dress()
+
+	## The small ship itself (_body), its engine, and the ring that says it still
+	## blocks shots (_shield).
+	func _dress() -> void:
+		_body.mesh = kit.fighter_mesh()
+		_body.material_override = kit._hull
+		_body.scale = Vector3.ONE * 0.95
+		FlameFx.light(_body, JET, [[Vector3(0, 0.02, -0.5), 0.16, 0.5, 0.0, Vector3(0, 0, -1)]], 60.0, Vector2.ZERO, false)
 		StrandFx.up(_shield, StrandFx.hoop(), LINE, [[Transform3D(Basis.from_scale(Vector3(0.62, 1, 0.62)), Vector3.ZERO), 0.0, 0.09]], 600.0, {"taper": 0.0, "beads": 8.0, "bead_power": 1.2})
 
 	func _process(delta: float) -> void:

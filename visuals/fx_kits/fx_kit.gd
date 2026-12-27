@@ -73,6 +73,15 @@ static func script_for(rec: Dictionary) -> FxKit:
 	return kit.kit if kit is ToneKit else kit
 
 
+## For the five who draw in visuals/<id>_fx.gd (Sapper, Gemini, Airlock,
+## Launchpad, Flyby): a skin's own picture of one of their casts (`ev.st`, such
+## as "sapper:Q") or events (`ev.pe`, listed at the top of that file) in place
+## of the usual one. True when this is the whole picture. `u` may be null or
+## unseen. What a skin leaves to the usual picture comes out in its tones.
+func own(_ev: Dictionary, _u, _rec: Dictionary) -> bool:
+	return false
+
+
 ## A skin's own model for `thing`, something solid the Voyager puts in the world
 ## (Truss's "turret", Orrery's "planet"), or null for the usual one. It needs the
 ## same pivots, under the same names.
