@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ci import run_tests as runner
+import run_tests as runner
 
 
 class ReportEncoding(unittest.TestCase):

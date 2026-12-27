@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from design_app.gen import changelist_data as data
+import changelist_data as data
 
 
 class Changelist(unittest.TestCase):
