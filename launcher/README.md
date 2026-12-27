@@ -18,7 +18,8 @@ How installation works:
 1. Reads the channel's manifest from the update server: the build's version,
    patch notes, and every file with its size and SHA-256 hash.
 2. Compares it with what is installed and downloads only the files that changed
-   (3 at a time, resuming finished ones if an update was interrupted).
+   (3 at a time, continuing one that is cut off, and keeping finished ones if
+   an update was interrupted).
 3. Checks every downloaded file's size and hash before using it.
 4. Refuses to swap files while that version of the game is running.
 5. Moves the new files into place, removes files the old build had and the new

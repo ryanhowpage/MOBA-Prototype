@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // bucket is a fake update server: objects by hash plus one manifest per channel.
@@ -82,7 +84,7 @@ func read(t *testing.T, c *Channel, p string) string {
 
 func mustUpdate(t *testing.T, c *Channel) {
 	t.Helper()
-	if err := c.Check(nil); err != nil {
+	if err := c.Check(); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Update(nil); err != nil {
@@ -94,7 +96,7 @@ func TestWrongChannel(t *testing.T) {
 	b, c := setup(t)
 	b.publish("vtest", "preview", map[string]string{"Game.exe": "preview"})
 	b.manifests["beta"] = b.manifests["vtest"]
-	if err := c.Check(nil); err == nil || c.Manifest != nil || c.UpdateNeeded() {
+	if err := c.Check(); err == nil || c.Manifest != nil || c.UpdateNeeded() {
 		t.Fatal("wrong channel became installable")
 	}
 }
@@ -114,7 +116,7 @@ func TestFreshInstallThenIncrementalUpdate(t *testing.T) {
 
 	b.publish("beta", "v2", map[string]string{"Game.exe": "exe-v2", "data/a.pck": "aaaa", "data/b.txt": "bbbb", "new.txt": "hi"})
 	b.gets.Store(0)
-	if err := c.Check(nil); err != nil {
+	if err := c.Check(); err != nil {
 		t.Fatal(err)
 	}
 	if len(c.Needed) != 2 {
@@ -132,7 +134,7 @@ func TestFreshInstallThenIncrementalUpdate(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(c.InstallDir, "old.txt")); !os.IsNotExist(err) {
 		t.Fatal("file dropped from the build was not removed")
 	}
-	if err := c.Check(nil); err != nil || c.UpdateNeeded() {
+	if err := c.Check(); err != nil || c.UpdateNeeded() {
 		t.Fatalf("should be up to date: %v %v", err, c.Needed)
 	}
 }
@@ -142,7 +144,7 @@ func TestTamperedLocalFileIsRepaired(t *testing.T) {
 	b.publish("beta", "v1", map[string]string{"Game.exe": "exe-v1", "x.dat": "1234"})
 	mustUpdate(t, c)
 	os.WriteFile(filepath.Join(c.InstallDir, "x.dat"), []byte("9999"), 0o644) // same size
-	if err := c.Check(nil); err != nil || len(c.Needed) != 1 {
+	if err := c.Check(); err != nil || len(c.Needed) != 1 {
 		t.Fatalf("damaged file not spotted: %v %v", err, c.Needed)
 	}
 	if err := c.Update(nil); err != nil || read(t, c, "x.dat") != "1234" {
@@ -150,11 +152,44 @@ func TestTamperedLocalFileIsRepaired(t *testing.T) {
 	}
 }
 
+// A copied or restored games folder has new dates on the same files. Reading
+// them once is enough, but a changed file is never taken for a restored one.
+func TestNewDatesAreSaved(t *testing.T) {
+	for name, check := range map[string]func(*Channel) error{
+		"Check":  func(c *Channel) error { return c.Check() },
+		"Verify": func(c *Channel) error { return c.Verify(nil) },
+	} {
+		b, c := setup(t)
+		b.publish("beta", "v1", map[string]string{"Game.exe": "exe-v1", "x.dat": "1234"})
+		mustUpdate(t, c)
+		installed := c.State()
+		earlier := time.Now().Add(-time.Hour)
+		for p := range installed.Files {
+			os.Chtimes(filepath.Join(c.InstallDir, p), earlier, earlier)
+		}
+		os.WriteFile(filepath.Join(c.InstallDir, "x.dat"), []byte("9999"), 0o644) // same size
+		if err := check(c); err != nil || len(c.Needed) != 1 || c.Needed[0].Path != "x.dat" {
+			t.Fatalf("%s: %v %v", name, err, c.Needed)
+		}
+		saved := c.State()
+		if got, want := saved.Files["Game.exe"].MTime, earlier.UnixNano(); got != want {
+			t.Errorf("%s: saved date %d, want %d", name, got, want)
+		}
+		if saved.Files["x.dat"] != installed.Files["x.dat"] {
+			t.Errorf("%s: a damaged file's date was saved", name)
+		}
+		saved.Files, installed.Files = nil, nil
+		if !reflect.DeepEqual(saved, installed) {
+			t.Errorf("%s: record changed: %+v -> %+v", name, installed, saved)
+		}
+	}
+}
+
 func TestDamagedDownloadIsRejected(t *testing.T) {
 	b, c := setup(t)
 	b.publish("beta", "v1", map[string]string{"Game.exe": "exe-v1"})
 	b.corrupt = b.manifests["beta"].Files[0].SHA256
-	if err := c.Check(nil); err != nil {
+	if err := c.Check(); err != nil {
 		t.Fatal(err)
 	}
 	err := c.Update(nil)
@@ -169,7 +204,7 @@ func TestDamagedDownloadIsRejected(t *testing.T) {
 func TestNotPublished(t *testing.T) {
 	_, c := setup(t)
 	c.ID = "main"
-	if err := c.Check(nil); err != ErrNotPublished {
+	if err := c.Check(); err != ErrNotPublished {
 		t.Fatalf("want ErrNotPublished, got %v", err)
 	}
 }
@@ -201,7 +236,7 @@ func TestUnsafeManifestsAreRefused(t *testing.T) {
 	b, c := setup(t)
 	b.publish("beta", "v1", map[string]string{"Game.exe": "x"})
 	b.manifests["beta"].Files = append(b.manifests["beta"].Files, File{Path: "../../outside", Size: 1, SHA256: strings.Repeat("a", 64)})
-	if err := c.Check(nil); err == nil || !strings.Contains(err.Error(), "broken") {
+	if err := c.Check(); err == nil || !strings.Contains(err.Error(), "broken") {
 		t.Fatalf("unsafe manifest accepted: %v", err)
 	}
 }
@@ -220,7 +255,7 @@ func TestNoUpdateWhileGameRuns(t *testing.T) {
 	}
 	defer func() { c.proc.Kill() }()
 	b.publish("beta", "v2", map[string]string{"Game.exe": script + "# v2\n"})
-	if err := c.Check(nil); err != nil {
+	if err := c.Check(); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Update(nil); err == nil || !strings.Contains(err.Error(), "close the") {
