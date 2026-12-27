@@ -1513,7 +1513,13 @@ func apply_knockup(duration: float) -> bool:
 	return true
 
 
+## Can't walk: held by a root, or standing still by its own kit (Champion).
 func is_rooted() -> bool:
+	return root_held()
+
+
+## Held by a root, the crowd control. This is what a cleanse removes.
+func root_held() -> bool:
 	return redline_time <= 0.0 and root_until > Game.match_time
 
 
@@ -1810,7 +1816,7 @@ func cleanse(immunity: float) -> void:
 	leash_time = 0.0
 	leash_by = null
 	grounded_time = 0.0
-	var cleared_root := is_rooted()
+	var cleared_root := root_held()
 	root_until = 0.0
 	if cleared_root:
 		Game.emit_fx("root_cleansed", self)

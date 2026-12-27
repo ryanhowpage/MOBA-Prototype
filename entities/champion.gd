@@ -4336,7 +4336,7 @@ func _attack_info(t, info: Dictionary) -> void:
 
 ## A kit that plants itself (VoyagerKit.planted) stands as still as a root.
 func is_rooted() -> bool:
-	return super.is_rooted() or (kit != null and alive and kit.planted())
+	return root_held() or (kit != null and alive and kit.planted())
 
 
 func current_attack_speed() -> float:

@@ -189,6 +189,9 @@ func _tick_run() -> void:
 func _lift(ally: Champion) -> void:
 	if _riders.size() >= int(_run.num("riders")) or ally in _riders or ally.dashing or ally.knocked or ally.is_recalling() or ally.is_channeling():
 		return
+	# Planted, aiming or in the air by its own ability (Hoo-Ahn): it stays there.
+	if ally.kit != null and (ally.kit.planted() or ally.kit.move_locked()):
+		return
 	var k := Carry.start(ally, c, Carry.RIDE, 3.0, SEATS[_riders.size()])
 	if k == null:
 		return
