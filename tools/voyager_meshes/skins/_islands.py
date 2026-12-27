@@ -62,6 +62,38 @@ def oval_way(rx, rz, deg, n=3.0):
     return Vector((-d.z, 0, d.x)).normalized() * -1
 
 
+def march(rx, rz, n, count, off=0.0):
+    """`count` points at even steps round that rim, each with the way it faces."""
+    fine = [oval(rx, rz, i * .5, n) for i in range(720)]
+    run = [0.0]
+    for a, c in zip(fine, fine[1:] + fine[:1]):
+        run.append(run[-1] + (c - a).length)
+    out, j = [], 0
+    for i in range(count):
+        want = run[-1] * ((i + off) % count) / count
+        j = next(q for q in range(720) if run[q + 1] > want)
+        out.append((fine[j].copy(), oval_way(rx, rz, j * .5, n)))
+    return out
+
+
+def winding(ln, r, turns, wide=.5, hands=2, thick=.0025, segs=10, r1=None):
+    """Ribbons that wind up a candle or a cane along +Y: `wide` is the share of
+    it they cover."""
+    out, steps = [], max(6, int(abs(turns) * segs))
+    r1 = r if r1 is None else r1
+    for h in range(hands):
+        grid = []
+        for i in range(steps + 1):
+            t = i / steps
+            a = 2 * math.pi * (turns * t + h / hands)
+            q = lerp(r, r1, t) + thick
+            w = ln / abs(turns) / hands * wide / 2
+            grid.append([Vector((math.sin(a) * q, min(max(ln * t + e, 0), ln), math.cos(a) * q)) for e in (-w, w)])
+        a, c = k.shell(grid, thick)
+        out += [a, c]
+    return vm.merge(*out)
+
+
 def facing(p, n):
     """A place at p, +Z along the level direction n and +Y up."""
     return tr(*p) @ rot(y=math.degrees(math.atan2(n[0], n[2])))
