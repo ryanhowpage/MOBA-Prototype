@@ -193,7 +193,7 @@ func _death_extra(d: float) -> void:
 	var lock := smoothstep(0.0, 0.24, d)
 	var fall := smoothstep(0.18, 0.65, d)
 	var land := sin(PI * clampf((d - 0.65) / 0.11, 0.0, 1.0))
-	var erase := smoothstep(0.7, 0.98, d)
+	var erase := clampf((d - 0.70) / 0.28, 0.0, 1.0)
 	_ink(smoothstep(0.0, 0.34, d))
 	rotation = Vector3(-PI * 0.5 * fall + 0.045 * land, 0, 0)
 	position = Vector3(0, 0.1 * fall + 0.055 * land, 0.85 * fall)
@@ -219,19 +219,58 @@ func _death_extra(d: float) -> void:
 	_panel_a.rotation = Vector3.ZERO
 	_panel_b.rotation = Vector3.ZERO
 	_panel_c.rotation = Vector3.ZERO
-	# The page edge sweeps from the helmet across the fallen cut-out.
+	# After the fall, local +Y runs along the floor towards the helmet.
+	# Sweep at constant speed so the last stroke reaches the soles at 1.57 s.
+	var edge := lerpf(2.27, -0.045, erase)
 	if props.has("page"):
 		var line: Node3D = props["page"]
 		line.visible = erase > 0.0 and erase < 1.0
-		line.rotation.x = PI * 0.5
-		line.position = Vector3(-0.23, 0.26, lerpf(1.35, -0.96, erase))
-		line.scale = Vector3(1.85, 0.055, 0.35)
-	hips.visible = erase < 0.99
+		line.rotation = Vector3.ZERO
+		line.position = Vector3(-0.23, edge - 0.044, 0.14)
+		line.scale = Vector3(2.12, 0.055, 0.35)
+	if erase > 0.0:
+		var helmet := maxf(0.001, smoothstep(1.79, 2.18, edge))
+		var chest := maxf(0.001, smoothstep(1.06, 1.73, edge))
+		var sleeve := maxf(0.001, smoothstep(1.01, 1.58, edge))
+		var mallet := maxf(0.001, smoothstep(0.78, 1.15, edge))
+		var belt := maxf(0.001, smoothstep(0.77, 1.11, edge))
+		var boot := clampf(edge / hip_height, 0.001, 1.0)
+		# Pull each sleeve down to its wrist, without pulling the hammer up
+		# with the disappearing shoulder. Cancel the parent's shrink locally.
+		head.scale = Vector3.ONE * helmet
+		_cape.scale = Vector3.ONE * maxf(0.001, smoothstep(1.04, 1.62, edge))
+		_sash.scale = Vector3.ONE * chest
+		torso.scale = Vector3.ONE * (chest / belt)
+		arm_l.scale = Vector3.ONE * (sleeve / chest)
+		arm_r.scale = arm_l.scale
+		arm_l.position = (Vector3(0.265, 0.69, 0) + arm_l.basis.orthonormalized() * hand_l.position * (1.0 - sleeve)) / chest
+		arm_r.position = (Vector3(-0.265, 0.69, 0) + arm_r.basis.orthonormalized() * hand_r.position * (1.0 - sleeve)) / chest
+		_hammer.scale = Vector3.ONE * (mallet / sleeve)
+		hips.scale *= belt
+		# Shorten the legs from the top, anchoring each boot at its own sole.
+		leg_l.scale = Vector3.ONE * (boot / belt)
+		leg_r.scale = leg_l.scale
+		leg_l.position = (Vector3(0.12, 0, 0) - leg_l.basis.y.normalized() * hip_height * (1.0 - boot)) / belt
+		leg_r.position = (Vector3(-0.12, 0, 0) - leg_r.basis.y.normalized() * hip_height * (1.0 - boot)) / belt
+	hips.visible = erase < 1.0
 	if fx != null:
 		fx.visible = hips.visible
 
 
 func on_revive() -> void:
+	head.scale = Vector3.ONE
+	torso.scale = Vector3.ONE
+	_cape.scale = Vector3.ONE
+	_sash.scale = Vector3.ONE
+	_hammer.scale = Vector3.ONE
+	arm_l.scale = Vector3.ONE
+	arm_r.scale = Vector3.ONE
+	leg_l.scale = Vector3.ONE
+	leg_r.scale = Vector3.ONE
+	arm_l.position = Vector3(0.265, 0.69, 0)
+	arm_r.position = Vector3(-0.265, 0.69, 0)
+	leg_l.position = Vector3(0.12, 0, 0)
+	leg_r.position = Vector3(-0.12, 0, 0)
 	for paint: StandardMaterial3D in _colors:
 		paint.albedo_color = _colors[paint]
 		paint.vertex_color_use_as_albedo = true
