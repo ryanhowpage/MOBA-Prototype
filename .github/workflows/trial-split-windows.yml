@@ -1,0 +1,118 @@
+# Temporary: starts the split game on a real Windows. Publishes nothing.
+name: Trial of the split game on Windows
+
+on:
+  push:
+    branches: [trial27/windows]
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  updater:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "launcher"}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: launcher/go.mod, cache-dependency-path: launcher/go.sum}
+      - working-directory: launcher
+        run: go test -v ./updater
+
+  game:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot and its Windows export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-windows-template-v2
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot/templates
+          gd=$(cygpath -w ~/godot)
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
+          7z e -y -o"$gd" "$RUNNER_TEMP/godot.zip" > /dev/null
+          # Keep both files under their own names: the console exe is a small
+          # wrapper that starts the editor exe beside it by name.
+          test -f ~/godot/Godot_v${GODOT_VERSION}-stable_win64.exe
+          # The templates archive is large; keep only the Windows release templates.
+          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          7z e -y -o"$gd\\templates" "$RUNNER_TEMP/templates.tpz" \
+            templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe templates/version.txt > /dev/null
+          rm "$RUNNER_TEMP/templates.tpz"
+          ls -l ~/godot ~/godot/templates
+
+      - name: Install the export templates
+        run: |
+          dir="$(cygpath -u "$APPDATA")/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dir"
+          cp ~/godot/templates/* "$dir/"
+
+      - name: Export and split
+        env:
+          RELAY_SPLIT_PACKS: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          godot=~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe
+          "$godot" --headless --path . --import > import.log 2>&1 || true
+          "$godot" --headless --path . --export-release "Windows Desktop DEV" out/MOBA-BETA.exe > export.log 2>&1 || { tail -40 export.log; exit 1; }
+          python tools/split_build.py split --exe out/MOBA-BETA.exe
+          python tools/split_build.py check --exe out/MOBA-BETA.exe --project .
+          ls -lR out
+
+      - name: Start it without a window
+        run: |
+          set -uo pipefail
+          cd out
+          timeout 120 ./MOBA-BETA.console.exe --headless --audio-driver Dummy --quit-after 600 > run.log 2>&1; code=$?
+          echo "exit $code"; head -60 run.log
+          test $code = 0
+          ! grep -iE "missing or damaged|Failed loading resource|Cannot open file" run.log
+
+      - name: Without one pack it says so and closes
+        run: |
+          set -uo pipefail
+          cd out
+          mv packs/sounds.pck sounds.away
+          SECONDS=0; timeout 60 ./MOBA-BETA.console.exe --headless --audio-driver Dummy --quit-after 600 > broken.log 2>&1; code=$?
+          echo "exit $code after $SECONDS s"; head -20 broken.log
+          mv sounds.away packs/sounds.pck
+          grep -q "sounds.pck" broken.log
+
+      - name: Start it in a window
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          cd out
+          $a = Start-Process ./MOBA-BETA.exe -ArgumentList "--rendering-driver","d3d12","--audio-driver","Dummy","--log-file","$PWD\window.log" -PassThru
+          Start-Sleep 60
+          $a.Refresh()
+          "exited: $($a.HasExited)  title: $($a.MainWindowTitle)"
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $p = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          [System.Drawing.Graphics]::FromImage($p).CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
+          $q = New-Object System.Drawing.Bitmap $p, 640, ([int](640 * $s.Height / $s.Width))
+          $m = New-Object System.IO.MemoryStream
+          $q.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          $t = [Convert]::ToBase64String($m.ToArray())
+          "PICTURE-START"; for ($i = 0; $i -lt $t.Length; $i += 200) { $t.Substring($i, [Math]::Min(200, $t.Length - $i)) }; "PICTURE-END"
+          if (-not $a.HasExited) { Stop-Process $a.Id }
+          if (Test-Path window.log) { Get-Content window.log -TotalCount 40 }
