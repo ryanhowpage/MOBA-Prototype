@@ -1191,7 +1191,8 @@ func _process(delta: float) -> void:
 		_model_held = not _model_held
 		model.visible = not _model_held
 	if _stasis_shell != null:
-		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
+		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0 \
+				and (flyby == null or flyby.loop_left <= 0.0)  # she is out in her orbit
 	if _team_ring != null and alive:
 		# Airborne (long jumps, Drop, carried passengers): the ring would sit
 		# on the ground where the Voyager left, so it hides until landing.
