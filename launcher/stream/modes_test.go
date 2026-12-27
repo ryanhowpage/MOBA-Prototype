@@ -148,6 +148,39 @@ func look(t *testing.T, e *engine, c *obsClient) {
 	}
 }
 
+// On air the lists rest, until somebody reaches for one.
+func TestAWebcamPluggedInOnAir(t *testing.T) {
+	f := newStudio()
+	e, c := casting(t, f)
+	plug := func(name string) { f.webcams = append(f.webcams, obj{"itemName": name, "itemValue": name}) }
+	count := func(want int, why string) {
+		t.Helper()
+		if len(e.cameras) != want || len(e.mics) != want {
+			t.Fatal(why, e.cameras, e.mics)
+		}
+	}
+	plug("desk")
+	e.findDevices(c, false)
+	count(1, "first look")
+	plug("spare")
+	e.live, e.camerasAt = true, time.Now().Add(-time.Hour)
+	e.findDevices(c, false)
+	count(1, "a stream isn't disturbed")
+	e.do(order{Action: "devices"})
+	count(1, "nothing is touched in somebody else's scenes")
+	e.obsState = obsReady
+	if err := e.do(order{Action: "devices"}); err != nil {
+		t.Fatal(err)
+	}
+	count(2, "the spare shows on air")
+	plug("third")
+	e.do(order{Action: "devices"})
+	count(2, "not twice in a row")
+	e.live, e.camerasAt = false, time.Now().Add(-time.Minute)
+	e.findDevices(c, false)
+	count(3, "off air it looks by itself")
+}
+
 func TestCastFollowsTheGamesScenes(t *testing.T) {
 	f := newStudio()
 	e, c := casting(t, f)

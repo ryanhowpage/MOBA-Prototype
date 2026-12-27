@@ -164,6 +164,16 @@ func (e *engine) do(o order) error {
 		return e.host().start()
 	case "get_obs":
 		return openTarget("https://obsproject.com/download")
+	case "devices":
+		e.turn.Lock()
+		defer e.turn.Unlock()
+		e.mu.Lock()
+		c, ready := e.obs, e.obsState == obsReady
+		e.mu.Unlock()
+		if c != nil && ready { // listing can add a source, so only to our own scenes
+			e.findDevices(c, true)
+		}
+		return nil
 	case "set_up", "reset":
 		e.turn.Lock()
 		defer e.turn.Unlock()

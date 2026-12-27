@@ -523,15 +523,3 @@ func (e *engine) hearNames(data obj) {
 		e.obsNote = err.Error()
 	}
 }
-
-// findDevices refreshes the lists of webcams and mics for Cast.
-func (e *engine) findDevices(c *obsClient) {
-	if !e.deviceTime() {
-		return
-	}
-	cams, _ := listWebcams(c) // the page says what to check when there are none
-	mics, _ := choices(c, castMic, "device_id")
-	e.mu.Lock()
-	e.cameras, e.mics = cams, mics
-	e.mu.Unlock()
-}

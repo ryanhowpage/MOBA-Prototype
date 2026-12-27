@@ -507,6 +507,9 @@ function options(sel, list, value, none, never) {
   sel.dataset.key = key;
   sel.replaceChildren(...rows.map(r => new Option(r[1], r[0], false, r[0] === value)));
 }
+// Reaching for a list of webcams or mics brings it up to date, also on air.
+for (const id of ["webcam0", "webcam1", "webcam-play", "camera", "mic_device"])
+  for (const type of ["pointerenter", "focus"]) $(id).addEventListener(type, () => { if (now && now.obs === "ready") act("devices"); });
 function friendly(v) {
   const p = v.replace(/^call:/, "").split(":").map(x => x.replaceAll("#3A", ":").replaceAll("#22", "#"));
   return p.length === 3 ? "[" + p[2] + "]: " + p[0] : "Saved Choice";

@@ -555,7 +555,7 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 			return err
 		}
 		if cast {
-			e.findDevices(c)
+			e.findDevices(c, false)
 		}
 	}
 	if cast {
@@ -571,20 +571,36 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	return nil
 }
 
-// deviceTime says whether to list the webcams and mics again. Asking Windows
-// for them is slow and they rarely change, so a stream or recording isn't
-// disturbed for it unless a list is still empty.
-func (e *engine) deviceTime() bool {
+// findDevices refreshes the lists of webcams and mics. Asking Windows for them
+// is slow and they rarely change, so a stream or recording isn't disturbed for
+// it, unless a list is empty or somebody is about to pick from one (asked).
+func (e *engine) findDevices(c *obsClient, asked bool) {
 	e.mu.Lock()
 	leave := (e.live || e.recording) && len(e.cameras) > 0 && len(e.mics) > 0
+	cast := e.set.Mode == modeCast
 	e.mu.Unlock()
 	e.work.Lock()
-	defer e.work.Unlock()
-	if leave || time.Since(e.camerasAt) <= 20*time.Second {
-		return false
+	ago := time.Since(e.camerasAt)
+	look := asked && ago > 3*time.Second || !leave && ago > 20*time.Second
+	if look {
+		e.camerasAt = time.Now()
 	}
-	e.camerasAt = time.Now()
-	return true
+	e.work.Unlock()
+	if !look {
+		return
+	}
+	mic := srcMic
+	var cams []choice
+	if cast {
+		mic = castMic
+		cams, _ = listWebcams(c) // the page says what to check when there are none
+	} else {
+		cams, _ = choices(c, srcCamera, kind.cameraField)
+	}
+	mics, _ := choices(c, mic, "device_id")
+	e.mu.Lock()
+	e.cameras, e.mics = cams, mics
+	e.mu.Unlock()
 }
 
 // findWindows refreshes the lists of windows and cameras, and connects the
@@ -594,17 +610,9 @@ func (e *engine) findWindows(c *obsClient) error {
 	if err != nil {
 		return err
 	}
-	look := e.deviceTime()
-	var cams, mics []choice
-	if look {
-		cams, _ = choices(c, srcCamera, kind.cameraField)
-		mics, _ = choices(c, srcMic, "device_id")
-	}
+	e.findDevices(c, false)
 	e.mu.Lock()
 	e.windows = wins
-	if look {
-		e.cameras, e.mics = cams, mics
-	}
 	set := e.set
 	e.mu.Unlock()
 	open := func(v string) bool {
