@@ -101,7 +101,8 @@ int WalkKernel::first_rock_inside(const Vector3 &p, double radius) const {
 }
 
 bool WalkKernel::clear_cell(const Vector3 &p) {
-	if (std::abs(p.x) > 256.0f || std::abs(p.z) > 256.0f) {
+	// Written so that not-a-number fails it too.
+	if (!(std::abs(p.x) <= CELLS && std::abs(p.z) <= CELLS)) {
 		return false;
 	}
 	int cx = floori(p.x), cz = floori(p.z);

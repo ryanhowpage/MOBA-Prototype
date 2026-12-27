@@ -24,7 +24,12 @@ inline float len(const Vector2 &v) {
 	return std::sqrt(v.x * v.x + v.y * v.y);
 }
 
+// Kept inside +-LIMIT (and 0 for not-a-number), where a cast to int is defined.
 inline int floori(double v) {
+	constexpr double LIMIT = 5e8;
+	if (!(std::abs(v) <= LIMIT)) {
+		return v > 0.0 ? (int)LIMIT : (v < 0.0 ? -(int)LIMIT : 0);
+	}
 	return (int)std::floor(v);
 }
 

@@ -318,7 +318,7 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
-	if Game._walk != null:
+	if Game._walk != null and not puppet:
 		Game._walk.crowd_drop(self)
 	if is_instance_valid(stow_rider) and stow_rider.stow_carrier == self:
 		StowawayKit.leave(stow_rider, true)

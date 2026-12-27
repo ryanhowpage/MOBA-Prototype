@@ -42,6 +42,7 @@ func _compare_map(title: String, size: int, map: String, mode: int) -> void:
 	_check(kernel != null, "%s: the add-on does the walking" % title)
 	if kernel == null:
 		return
+	_ask_bad_numbers()
 	var fast := _answers()
 	# The same questions with the add-on put away.
 	var wall_kernel = Game.walls.native if Game.walls != null else null
@@ -73,6 +74,32 @@ func _compare_map(title: String, size: int, map: String, mode: int) -> void:
 
 
 ## Seeded, so both passes ask the same questions in the same order.
+## Positions that are not numbers, endless or huge must not crash the add-on.
+## Getting past this is the test: a crash ends the process.
+func _ask_bad_numbers() -> void:
+	var good := Vector3(1.0, 0.0, 1.0)
+	for x in [NAN, INF, -INF, 1.0e30, -1.0e30, 256.0, -256.0, 257.5]:
+		for bad in [Vector3(x, 0.0, 0.0), Vector3(0.0, 0.0, x), Vector3(x, 0.0, x)]:
+			var flat := Vector2(bad.x, bad.z)
+			for radius in [0.4, 3.4]:
+				Game.push_out_of_rocks(bad, radius)
+				Game.push_out_of_rocks(bad, radius, good)
+				Game.push_out_of_rocks(good, radius, bad)
+				Game.slide_past_rocks(good, bad, radius)
+				Game.slide_past_rocks(bad, good, radius)
+				Game.spot_clear(bad, radius)
+				Game.near_structure(bad, radius)
+				Game.structure_ahead(flat, Vector2.RIGHT, 5.0, radius)
+				if Game.walls != null:
+					Game.walls.crosses(flat, Vector2.ONE, radius)
+					Game.walls.crosses(Vector2.ONE, flat, radius)
+					Game.walls.aim(bad, good, radius)
+					Game.walls.aim(good, bad, radius)
+			for lane in Game.lanes:
+				lane.progress(bad)
+				lane.distance_to(bad)
+
+
 func _answers() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261227
