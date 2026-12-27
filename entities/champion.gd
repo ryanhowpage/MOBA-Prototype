@@ -1688,6 +1688,8 @@ func order_move(p: Vector3) -> void:
 		return
 	if dashing:
 		_order_after_dash = {"kind": "move", "value": p}
+	else:
+		_order_after_dash = null
 	attack_move_dest = null
 	_attack_move_pick = null
 	if not alive or dashing or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
@@ -1709,6 +1711,7 @@ func order_attack(t) -> void:
 		return
 	if not alive or dashing or t == null or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return
+	_order_after_dash = null
 	attack_move_dest = null
 	_attack_move_pick = null
 	if is_beam_channeling():
