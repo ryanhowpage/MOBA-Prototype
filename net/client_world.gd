@@ -592,7 +592,7 @@ func _make_unit(d: Dictionary):
 			u.bond_badges = int(d.get("badges", 0))
 			u.set_meta("skin", str(d.get("skin", "")))
 			u.setup_puppet(team, DedicatedServer.load_champion(str(d.get("data", ""))), d.get("max_hp", 600.0),
-				int(d.get("lv", 1)), str(d.get("label", "")))
+				int(d.get("lv", 1)), str(d.get("label", "")), float(d.get("mana_share", -1.0)))
 			u.unit_name = d.name
 			return _add_puppet(u, d.id, Vector3(d.x, 0.0, d.z))
 		"pet":
@@ -692,7 +692,8 @@ func _make_unit(d: Dictionary):
 			if ai_data == null:
 				return null
 			u = Afterimage.new()
-			u.setup_puppet(team, ai_data, str(d.name), float(d.get("life", 1.5)))
+			u.setup_puppet(team, ai_data, str(d.name), float(d.get("life", 1.5)),
+				int(d.get("lv", 1)), str(d.get("label", "")), float(d.get("mana_share", -1.0)))
 			u.set_meta("skin", str(d.get("skin", "")))
 		"ward":
 			var item := ItemData.new()

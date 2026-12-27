@@ -889,19 +889,24 @@ func _build_bar() -> void:
 	_mana_root = Node3D.new()
 	_mana_root.position = Vector3(0, -0.16, 0)
 	_bar_root.add_child(_mana_root)
+	_mana_fill = build_mana_fill(_mana_root, bar_width, bar_priority, SharkbiteKit.BAR_COLOR if shark != null else DarkRelay.MANA)
+	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
+
+
+static func build_mana_fill(root: Node3D, width: float, priority: int, color: Color) -> MeshInstance3D:
 	var bg := MeshInstance3D.new()
 	var bgq := QuadMesh.new()
-	bgq.size = Vector2(bar_width + 0.08, 0.11)
+	bgq.size = Vector2(width + 0.08, 0.11)
 	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), bar_priority)
-	_mana_root.add_child(bg)
-	_mana_fill = MeshInstance3D.new()
+	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), priority)
+	root.add_child(bg)
+	var fill := MeshInstance3D.new()
 	var fq := QuadMesh.new()
-	fq.size = Vector2(bar_width, 0.06)
-	_mana_fill.mesh = fq
-	_mana_fill.material_override = make_overlay_mat(SharkbiteKit.BAR_COLOR if shark != null else DarkRelay.MANA, bar_priority + 1)
-	_mana_root.add_child(_mana_fill)
-	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
+	fq.size = Vector2(width, 0.06)
+	fill.mesh = fq
+	fill.material_override = make_overlay_mat(color, priority + 1)
+	root.add_child(fill)
+	return fill
 
 
 func _update_bar() -> void:
@@ -913,13 +918,20 @@ func _update_bar() -> void:
 	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 	if not _mana_root.visible:
 		return
-	var r := mana_ratio()
-	_mana_fill.visible = r > 0.0
-	_mana_fill.scale.x = maxf(r, 0.001)
-	_mana_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	set_mana_fill(_mana_fill, bar_width, mana_ratio())
+
+
+static func set_mana_fill(fill: MeshInstance3D, width: float, r: float) -> void:
+	fill.visible = r > 0.0
+	fill.scale.x = maxf(r, 0.001)
+	fill.position.x = -(1.0 - r) * width * 0.5
 
 
 func _make_label(pos: Vector3, size: int) -> Label3D:
+	return make_plate_label(self, pos, size)
+
+
+static func make_plate_label(unit: Unit, pos: Vector3, size: int) -> Label3D:
 	var l := Label3D.new()
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
@@ -930,7 +942,7 @@ func _make_label(pos: Vector3, size: int) -> Label3D:
 	# Above every health bar (Voyager bars use bar_priority 10-12).
 	l.outline_render_priority = 13
 	l.render_priority = 14
-	add_child(l)
+	unit.add_child(l)
 	return l
 
 

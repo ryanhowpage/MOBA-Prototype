@@ -3287,6 +3287,7 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 		d.lv = u._level
 		d.label = u._name
+		d.mana_share = u.mana_share
 		d.badges = u.bond_badges
 	elif u is Pet:
 		d.kind = "pet"
@@ -3383,6 +3384,9 @@ func _describe(u) -> Dictionary:
 	elif u is Afterimage:
 		# Redshift's Lag: a decoy with its owner's look (and name).
 		d.kind = "afterimage"
+		d.lv = u._level
+		d.label = u._name
+		d.mana_share = u.mana_share
 		d.data = u._data.resource_path if u._data != null else ""
 		d.life = u.life
 	else:
