@@ -172,11 +172,11 @@ def charge_blow(r, form):
 
 @each("fall", "land", 1, (1,))
 def fall(r, form):
-    # The color drains (a falling whistle), he drops flat like a cut-out at 0.95 s, and an eraser rubs him out.
+    # The color drains (a falling whistle), he drops flat like a cut-out at 1 s, and an eraser rubs him out from 1.12 s.
     drain = tone(glide(0.6, 620, 170)) * line(0.6, (0, 0), (0.05, 0.5), (0.6, 0)) * 0.5
     flat = mix(lp(white(r, 0.12), 1900) * decay(0.12, 0.022) * 1.8, thump(0.28, 150, 60, 0.07) * 1.1, page(r, 0.12, 1.3) * 0.6)
-    rub = bp(pink(r, 0.32), 260, 1300) * bell(0.32, 0.5, 0.7) * (0.35 + 0.65 * np.abs(np.sin(2 * np.pi * 5 * tt(0.32)))) * 2.0
-    return room(r, mix(drain, at(flat, 0.95), at(rub, 1.25) * 0.8), "tight")
+    rub = bp(pink(r, 0.42), 260, 1300) * bell(0.42, 0.45, 0.7) * (0.35 + 0.65 * np.abs(np.sin(2 * np.pi * 5 * tt(0.42)))) * 2.0
+    return room(r, mix(drain, at(flat, 0.99), at(rub, 1.12) * 0.8), "tight")
 
 
 @sound("skin_cues/sapper_issue_number_one_kill", "soft")
