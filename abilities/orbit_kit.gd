@@ -40,7 +40,7 @@ static func is_global(a: AbilityData) -> bool:
 static func execute(caster, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	match a.kind:
 		"lock_point":
-			_lock_point(caster, a, point, dir)
+			_lock_point(caster, a, dir)
 		"co_orbit":
 			_co_orbit(caster, a, point)
 		"mooring_line":
@@ -66,7 +66,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 
 ## Where the buoy stops: at the first enemy Voyager within the line's width,
 ## or at cast_range.
-static func lock_point_spot(caster, a: AbilityData, point: Vector3, dir: Vector3) -> Vector3:
+static func lock_point_spot(caster, a: AbilityData, dir: Vector3) -> Vector3:
 	var origin: Vector3 = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 	var reach := a.cast_range
 	var best := reach
@@ -83,8 +83,8 @@ static func lock_point_spot(caster, a: AbilityData, point: Vector3, dir: Vector3
 	return Game.clamp_near(origin, origin + dir * clampf(best, 0.5, reach))
 
 
-static func _lock_point(caster, a: AbilityData, point: Vector3, dir: Vector3) -> void:
-	var spot := lock_point_spot(caster, a, point, dir)
+static func _lock_point(caster, a: AbilityData, dir: Vector3) -> void:
+	var spot := lock_point_spot(caster, a, dir)
 	var zone := AreaEffect.new()
 	zone.setup(caster, AbilityRunner.scaled_damage(caster, a), a.radius, a.delay, a)
 	Game.world.add_child(zone)
