@@ -352,11 +352,10 @@ class Chord extends "res://visuals/fx_kits/maser.gd".Lock:
 
 # ------------------------------------------------- recall and death
 
-## They have become one string of light. It is plucked, and is gone.
+## They were one string of light, plucked and gone. Its last note goes out.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := _form(rec)
-	_pluck(root, Vector3(0, 0.05, 0), Vector3(0, 2.2 * sc, 0), GOLD, 0.8, 0.13, 0.0, 0.30)
 	_rings(root, _glow(f), [[1.0 * sc, 1.1 * sc, 0.05, Vector3(PI / 2.0, 0, 0), 0.10], [1.5 * sc, 1.1 * sc, 0.13, Vector3(PI / 2.0, 0, 0), 0.07]], 0.7, Vector2(0.1, 1.0))
 	if f == 3:
 		_orbit(root, Vector3(0, 1.1, 0) * sc, 0.8 * sc, 0.18 * sc, 5, 5, 0.8, Vector3(0.3, 0, 0.1), 5.0)
