@@ -77,7 +77,7 @@ func _voyager(d: ChampionData, id: String) -> void:
 	while waited < 2.0 and not (_heard.has(own_attack) and _events.any(func(e): return e[0] == "attack")):
 		await _frames(1)
 		waited += get_process_delta_time()
-		# Its attack-look sound (tools/sfx_gen/moments.py), or its older own
+		# Its attack-look sound (tools/sfx_gen/kits/), or its older own
 		# sound for Voyagers whose attacks switch with a form or gun.
 		own_attack = Audio.voyager_attack_sound(p)
 		if own_attack == "":

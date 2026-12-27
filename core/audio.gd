@@ -140,7 +140,7 @@ const MONSTER_MIX := {
 	"minion_attack": [-15.0, 0.1, 6],
 	"monster_frenzy": [-4.0, 0.04, 2],
 }
-## Mix rows for the Voyager moment sounds (tools/sfx_gen/moments.py) that
+## Mix rows for the Voyager moment sounds (tools/sfx_gen/kits/) that
 ## don't borrow an older row: a ranged basic attack's head landing, and beat
 ## two of a Voyager's death (its body vanishing). Kept out of MIX, whose
 ## every key is a file.
@@ -513,7 +513,7 @@ func _on_player_gone(p, sound: String) -> void:
 
 ## The champion's own sound for `slot` (q, w, e, r, attack, death) as a
 ## sound name ("champions/beepis_q"), or "" if it has none. Made by
-## tools/sfx_gen/champions.py; the ability-kind sounds are the fallback.
+## tools/sfx_gen/build.py from kits/; the ability-kind sounds are the fallback.
 func champion_sound(champ, slot: String) -> String:
 	if slot == "":
 		return ""
@@ -1924,7 +1924,7 @@ func play_announcer(line: String) -> void:
 	_announcer.play()
 
 
-# ------------------------------------------ Voyager moments (moments.py)
+# ------------------------------------------ Voyager moments (tools/sfx_gen/kits/)
 # Basic attacks, recall and deaths that match the Lit Hull visuals
 # (visuals/attack_fx.gd, visuals/voyager_moments.gd). Picked on the client
 # from the Voyager's data file, so they work the same online with no new
