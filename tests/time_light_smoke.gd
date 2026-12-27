@@ -135,14 +135,14 @@ func _tachyon() -> void:
 	_check(ok, "a looped attack queues a replay on the target")
 	var tally = enemy.get_node_or_null(LoopTally.NODE_NAME)
 	await _frames(1)
-	_check(tally is LoopTally and tally.count() == DelayedStrike.queued_on(enemy) and tally.text == "×%d" % tally.count(),
+	_check(tally is LoopTally and tally._count == DelayedStrike.queued_on(enemy) and tally.text == "×%d" % tally._count,
 			"a tally over the target shows the queued count")
 	# Another looped attack landing queues one more: the tally counts up live.
 	var before_n := DelayedStrike.queued_on(enemy)
 	p.spawn_echoes(enemy, 50.0, [[p.replay_ability.replay_share, p.replay_ability.echo_delay, p.replay_ability]])
 	await _frames(1)
-	_check(is_instance_valid(tally) and tally.count() == before_n + 1 and DelayedStrike.queued_on(enemy) == before_n + 1,
-			"the count rises live with another queued attack (%d -> %d)" % [before_n, tally.count() if is_instance_valid(tally) else -1])
+	_check(is_instance_valid(tally) and tally._count == before_n + 1 and DelayedStrike.queued_on(enemy) == before_n + 1,
+			"the count rises live with another queued attack (%d -> %d)" % [before_n, tally._count if is_instance_valid(tally) else -1])
 	_check(_nodes(DelayedStrike).all(func(d): return d.loop), "Causality Loop replays are flagged as loop strikes")
 	p.stop()
 	ok = await _until(func(): return DelayedStrike.queued_on(enemy) == 0 and enemy.get_node_or_null(LoopTally.NODE_NAME) == null, 4.0)
@@ -388,7 +388,7 @@ func _online() -> void:
 	client._on_effects(lfx.map(func(e): return e.fx))
 	await _frames(2)
 	var tl = enemy.get_node_or_null(LoopTally.NODE_NAME)
-	_check(tl is LoopTally and tl.count() == 2 and tl.text == "×2", "the client shows ×2 over the target")
+	_check(tl is LoopTally and tl._count == 2 and tl.text == "×2", "the client shows ×2 over the target")
 	await _until(func(): return enemy.get_node_or_null(LoopTally.NODE_NAME) == null, 3.5)
 	_check(enemy.get_node_or_null(LoopTally.NODE_NAME) == null, "the client's tally clears when the replays land")
 	AbilityFx.force = false
