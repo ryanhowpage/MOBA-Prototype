@@ -457,6 +457,7 @@ const pressable = () => !!view.canPress && !view.busy;
 function startText(s, st) {
   const relay = s.streamer === "relay", cast = s.mode === "cast";
   switch (st) {
+    case "setup": return ["Setting Up The Relay Engine", "This happens once and takes about a minute. After that, this app streams without OBS.", "Please Wait", ""];
     case "missing": return ["OBS Studio Is Needed", "This app streams through OBS Studio, which is free. Install it, then come back here.", "Get OBS Studio", "get_obs"];
     case "closed": return relay ? ["Start The Relay Engine", "It runs in the background and has no window of its own.", "Start Relay Engine", "start_obs"]
       : ["Start OBS", "This app opens OBS for you and turns on OBS's remote control, with a password, so it can run your scenes.", "Start OBS", "start_obs"];
@@ -478,13 +479,13 @@ $("start-go").onclick = async () => {
   setTimeout(() => { starting = false; refresh(); }, 1500);
 };
 function drawStart(s) {
-  const ready = s.obs === "ready", st = s.obs === "closed" && needObs && s.streamer !== "relay" ? "missing" : s.obs;
+  const ready = s.obs === "ready", st = s.engine_setup ? "setup" : s.obs === "closed" && needObs && s.streamer !== "relay" ? "missing" : s.obs;
   $("start").hidden = ready || screen === "home";
   if (ready) return;
   const [title, text, button, action] = startText(s, st);
   $("start-title").textContent = title; $("start-text").textContent = s.note || text;
   $("start-go").textContent = button; $("start-go").dataset.action = action;
-  $("start-go").disabled = starting || (action === "spectator" && !pressable());
+  $("start-go").disabled = starting || !action || (action === "spectator" && !pressable());
 }
 
 function light(id, cls, text) { $(id).className = cls; $(id).textContent = text; }

@@ -67,8 +67,9 @@ type settings struct {
 	PlayAllowed bool   `json:"play_allowed"`
 	// Uses is the program that streams, usesOBS or usesRelay. The Relay engine
 	// needs the stream key, locked to this Windows account like the secret.
-	Uses      string `json:"uses"`
-	StreamKey string `json:"stream_key"`
+	Uses       string `json:"uses"`
+	UsesPicked bool   `json:"uses_picked"` // in Setup. Without it, the engine is used where there is one
+	StreamKey  string `json:"stream_key"`
 	// Linked is true once the broadcast scenes were seen in OBS: from then on
 	// the game links to OBS by itself.
 	Linked bool `json:"linked"`

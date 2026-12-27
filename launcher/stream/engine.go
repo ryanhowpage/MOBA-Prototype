@@ -39,11 +39,14 @@ type engine struct {
 	mu   sync.Mutex
 	// engineExe is The Relay's own engine, "" where there is none.
 	engineExe string
-	engineAt  time.Time // its last start by this app
-	engineWhy string    // why it could not run
-	file      string
-	base      string
-	set       settings
+	// carrier is this app while it still has to unpack the engine it carries
+	// into engineHome.
+	carrier, engineHome, engineProblem string
+	engineAt                           time.Time // its last start by this app
+	engineWhy                          string    // why it could not run
+	file                               string
+	base                               string
+	set                                settings
 	// work keeps scene building, window changes and switches one at a time.
 	work sync.Mutex
 	// applied is what the sources in OBS were last set to, and after it what
@@ -184,6 +187,7 @@ func sources(s settings) [12]string {
 
 // run keeps the app connected to OBS and its picture of OBS up to date.
 func (e *engine) run() {
+	e.setUpEngine()
 	for {
 		c := e.connect()
 		if c == nil {
@@ -225,7 +229,9 @@ func (e *engine) run() {
 
 func (e *engine) connect() *obsClient {
 	host := e.host()
-	state, note := obsClosed, ""
+	e.mu.Lock()
+	state, note := obsClosed, e.engineProblem
+	e.mu.Unlock()
 	defer func() {
 		e.mu.Lock()
 		if e.obs == nil {

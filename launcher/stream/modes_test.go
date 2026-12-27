@@ -1,6 +1,8 @@
 package stream
 
 import (
+	"archive/zip"
+	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
@@ -704,5 +706,65 @@ func TestOldScenesGetCameras(t *testing.T) {
 	}
 	if !slices.Contains(f.items["Match"], castCamera) || slices.Contains(f.items["Match"], castCamera2) || !slices.Contains(f.items["Draft"], castCamera2) {
 		t.Fatal(f.items)
+	}
+}
+
+// An exe with the engine's zip at its end sets the engine up, and uses it.
+func TestCarriedEngine(t *testing.T) {
+	dir := t.TempDir()
+	pack := func(name string, files ...string) string {
+		var b bytes.Buffer
+		b.WriteString("the program itself")
+		z := zip.NewWriter(&b)
+		for _, f := range files {
+			w, _ := z.Create(f)
+			w.Write([]byte(f))
+		}
+		z.Close()
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, b.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	local := filepath.Join(dir, "local")
+	bin := filepath.Join(local, "RelayEngine", "bin", "64bit")
+	start := func(exe string) *engine {
+		t.Helper()
+		a, err := New(Options{Dir: dir, OldDir: filepath.Join(dir, "none"), Exe: exe, Engine: bin})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.e
+	}
+	plain := filepath.Join(dir, "plain.exe")
+	os.WriteFile(plain, []byte("only a program"), 0o600)
+	if e := start(plain); e.carrier != "" || e.settings().Uses != usesOBS {
+		t.Fatal("nothing to unpack")
+	}
+	bad := start(pack("bad.exe", "RelayEngine/bin/64bit/RelayEngine.exe", "RelayEngine/../../out.txt"))
+	bad.setUpEngine()
+	if _, err := os.Stat(filepath.Join(local, "RelayEngine")); err == nil || bad.engineProblem == "" || bad.settings().Uses != usesOBS {
+		t.Fatal("a bad package:", bad.engineProblem)
+	}
+	exe := pack("app.exe", "RelayEngine/", "RelayEngine/bin/64bit/RelayEngine.exe", "RelayEngine/data/a.txt", "other.txt")
+	e := start(exe)
+	if e.state()["engine_setup"] != true || e.settings().Uses != usesOBS {
+		t.Fatal("not set up yet")
+	}
+	e.setUpEngine()
+	raw, _ := os.ReadFile(filepath.Join(local, "RelayEngine", "data", "a.txt"))
+	left, _ := os.ReadDir(local)
+	if string(raw) != "RelayEngine/data/a.txt" || len(left) != 1 || e.state()["engine_setup"] != false || e.host().(relayEngine).exe != filepath.Join(bin, engineExe) {
+		t.Fatal(string(raw), left, e.engineProblem)
+	}
+	if e = start(exe); e.carrier != "" || e.settings().Uses != usesRelay {
+		t.Fatal("the next start uses it")
+	}
+	if err := e.setStreamer(usesOBS); err != nil {
+		t.Fatal(err)
+	}
+	if e = start(exe); e.settings().Uses != usesOBS {
+		t.Fatal("OBS was picked")
 	}
 }

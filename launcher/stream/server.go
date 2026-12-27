@@ -42,7 +42,7 @@ func (e *engine) state() obj {
 		"obs": e.obsState, "note": e.obsNote, "obs_version": e.version,
 		"live": e.live, "starting": len(e.starting) > 0, "live_time": e.liveTime, "live_trouble": e.liveTrouble, "live_error": e.liveError,
 		"recording": e.recording, "record_time": e.recordTime,
-		"mode": s.Mode, "play_allowed": s.PlayAllowed, "streamer": s.Uses, "relay_engine": e.engineExe != "", "stream_key": s.StreamKey != "",
+		"mode": s.Mode, "play_allowed": s.PlayAllowed, "streamer": s.Uses, "relay_engine": e.engineExe != "", "engine_setup": e.carrier != "", "stream_key": s.StreamKey != "",
 		"scene": e.scene, "scenes": scenes, "hidden": e.scene == sceneHidden, "hotkey": e.hotkey,
 		"mic": e.micOn, "has_mic": e.mic != "", "mic_heard": time.Since(e.heard) < 2*time.Second, "mics": e.mics, "game_sound": e.gameOn, "pc_sound": e.pcOn,
 		"windows": e.windows, "cameras": e.cameras, "webcams": e.webcams, "calls": e.calls, "has_call": e.hasCall && s.onCall(), "call_note": e.callNote, "call_sound": e.callOn,
@@ -227,7 +227,7 @@ func (e *engine) handler(host string) http.Handler {
 				return err
 			}
 			// These are the app's own, or have an order of their own.
-			s.Layout, s.SoundReady, s.Mode, s.PlayAllowed, s.Uses = was.Layout, was.SoundReady, was.Mode, was.PlayAllowed, was.Uses
+			s.Layout, s.SoundReady, s.Mode, s.PlayAllowed, s.Uses, s.UsesPicked = was.Layout, was.SoundReady, was.Mode, was.PlayAllowed, was.Uses, was.UsesPicked
 			s.Linked, s.CastMic, s.CastCamera, s.BeforeHidden = was.Linked, was.CastMic, was.CastCamera, was.BeforeHidden
 			s.LastWebcams = was.LastWebcams
 			s.Channel = strings.TrimPrefix(strings.TrimSpace(s.Channel), "@")

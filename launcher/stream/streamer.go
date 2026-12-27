@@ -129,8 +129,11 @@ func (e *engine) engineRemote() string {
 
 // host is the program this PC streams with now.
 func (e *engine) host() streamer {
-	if e.settings().Uses == usesRelay && e.engineExe != "" {
-		return relayEngine{e.engineExe, e.engineRemote(), func(why string) {
+	e.mu.Lock()
+	uses, exe := e.set.Uses, e.engineExe
+	e.mu.Unlock()
+	if uses == usesRelay && exe != "" {
+		return relayEngine{exe, e.engineRemote(), func(why string) {
 			e.mu.Lock()
 			e.engineWhy = why
 			e.mu.Unlock()
@@ -144,7 +147,10 @@ func (e *engine) setStreamer(uses string) error {
 	if uses != usesOBS && uses != usesRelay {
 		return errors.New("Unknown streaming program")
 	}
-	if uses == usesRelay && e.engineExe == "" {
+	e.mu.Lock()
+	exe := e.engineExe
+	e.mu.Unlock()
+	if uses == usesRelay && exe == "" {
 		return errors.New("The Relay engine is not on this PC")
 	}
 	e.turn.Lock()
@@ -154,18 +160,15 @@ func (e *engine) setStreamer(uses string) error {
 	}
 	e.stopBuffer()
 	c, was := e.connected(), e.settings().Uses
-	if uses == was {
-		return nil
-	}
 	e.mu.Lock()
 	next := e.set
-	next.Uses = uses
+	next.Uses, next.UsesPicked = uses, true
 	err := saveSettings(e.file, next)
 	if err == nil {
 		e.set = next
 	}
 	e.mu.Unlock()
-	if err != nil || c == nil {
+	if err != nil || c == nil || uses == was {
 		return err
 	}
 	if was == usesRelay {
