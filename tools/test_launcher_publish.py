@@ -1,4 +1,4 @@
-"""launcher_publish.py's rollback and prune, against a stand-in for the storage bucket.
+"""launcher_publish.py's rollback, prune and remove, against a stand-in for the storage bucket.
 Run with python -m unittest discover -s tools -p test_launcher_publish.py."""
 import contextlib
 import datetime
@@ -333,6 +333,18 @@ class Rollback(BucketTest):
         self.run_tool("rollback", "--channel", "beta", "--version", "0.16.1")
         self.assertEqual(self.run_tool("next-build", "--channel", "beta", "--patch", "0.16")[0], "4\n")
         self.assertEqual(self.run_tool("next-build", "--channel", "beta", "--patch", "0.17")[0], "1\n")
+
+
+class Remove(BucketTest):
+    def test_only_records_at_old_addresses(self):
+        self.add_build("beta", "0.16.1", 1, ["dev exe"])
+        self.bucket.add("channels/beta-old-code/manifest.json", "{}")
+        for name in (key("dev exe"), "channels/%s/manifest.json" % FOLDERS["beta"], "channels/main/manifest.json"):
+            out, stopped = self.run_tool("remove", "channels/beta-old-code/manifest.json", name)
+            self.assertIn("Only records", stopped)
+        self.assertIn("channels/beta-old-code/manifest.json", self.bucket.data)
+        self.assertIsNone(self.run_tool("remove", "channels/beta-old-code/manifest.json")[1])
+        self.assertNotIn("channels/beta-old-code/manifest.json", self.bucket.data)
 
 
 class LocalFolder(unittest.TestCase):

@@ -60,10 +60,11 @@ import launcher_news
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Ryan's PC keeps the keys in ~/.moba-secrets; cloud threads have them in the
-# project's .secrets folder.
+# Ryan's PC keeps the keys in .moba-secrets (in the home folder or the
+# checkout); cloud threads have them in the project's .secrets folder.
 DEFAULT_ENV_FILE = next((p for p in (
     os.path.join(os.path.expanduser("~"), ".moba-secrets", "launcher-storage.env"),
+    os.path.join(REPO, ".moba-secrets", "launcher-storage.env"),
     "/mnt/project-files/.secrets/launcher-storage.env") if os.path.isfile(p)),
     os.path.join(os.path.expanduser("~"), ".moba-secrets", "launcher-storage.env"))
 CHANNELS = ("main", "beta", "vtest")
@@ -638,6 +639,20 @@ def cmd_prune(args, cfg):
     print("Deleted %d files." % len(going))
 
 
+def cmd_remove(args, cfg):
+    """Deletes single records under channels/, like those left at the old DEV
+    address after the tester code changed. Never what a channel uses now."""
+    current = tuple("channels/%s/" % channel_path(cfg, ch) for ch in CHANNELS)
+    for key in args.keys:
+        if not key.startswith("channels/") or key.startswith(current):
+            sys.exit("Only records under an old channels/ address can be removed: %s" % key)
+    for key in args.keys:
+        status, _ = s3_request(cfg, "DELETE", key)
+        if status not in (200, 204, 404):
+            sys.exit("Could not remove %s (HTTP %s)." % (key, status))
+        print("Removed %s" % key)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--env-file", default=DEFAULT_ENV_FILE)
@@ -670,6 +685,8 @@ def main(argv=None):
     d.add_argument("--allow-large", action="store_true", help="allow deleting more than half of what is stored")
     d.add_argument("--after-publish", choices=CHANNELS,
                    help="this channel's newest build has just gone up, so its new files don't mean a publish is running")
+    x = sub.add_parser("remove", help="delete records under an old channels/ address")
+    x.add_argument("keys", nargs="+")
     args = p.parse_args(argv)
     if getattr(args, "dry_run", False) and args.cmd == "build":
         cfg = None
@@ -680,7 +697,7 @@ def main(argv=None):
         return cmd_build(args, cfg)
     cfg = load_config(args.env_file)
     {"build": cmd_build, "launcher": cmd_launcher, "rollback": cmd_rollback, "status": cmd_status,
-     "next-build": cmd_next_build, "prune": cmd_prune}[args.cmd](args, cfg)
+     "next-build": cmd_next_build, "prune": cmd_prune, "remove": cmd_remove}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":
