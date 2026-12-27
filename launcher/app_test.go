@@ -1019,3 +1019,15 @@ func TestStartupAndCodeDeadlines(t *testing.T) {
 		t.Fatal("JSON requests exceeded deadline")
 	}
 }
+
+func TestSelfUpdateWarningSurvivesCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.Start(true)
+	v := a.View()
+	if !strings.Contains(v.Status, "503") || !strings.Contains(v.Status, "Could not update this app.") {
+		t.Fatal(v.Status)
+	}
+}
