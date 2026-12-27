@@ -72,6 +72,12 @@ func fog(u: Rider) -> void:
 
 
 func dashes(u: Rider) -> void:
+	var floor_wake := AbilityFx.DashWake.new()
+	floor_wake.target = u
+	floor_wake.rec = FxCatalog.recipe("salvor:Q")
+	add_child(floor_wake)
+	floor_wake._process(0.2)
+	check(not floor_wake.is_queued_for_deletion(), "E34 delayed floor wake")
 	var wake := WakeFx.behind(u, 1.0, func(_r, _v, _n): pass)
 	PathFx.dash(u, 1.0, func(_r, _v, _n): pass)
 	var path = get_child(-1)
@@ -82,7 +88,13 @@ func dashes(u: Rider) -> void:
 	check(not comet.is_queued_for_deletion(), "D120 fire survives a delayed start")
 	u.dashing = true
 	wake._process(0.01)
+	u.position.x += 1.0
+	floor_wake._process(0.01)
+	check(floor_wake._last.x == u.position.x, "E34 stamp along pull")
+	u.position.x -= 1.0
 	u.dashing = false
+	floor_wake._process(0.01)
+	check(floor_wake.is_queued_for_deletion(), "E34 stop at dash end")
 	wake._process(0.01)
 	check(wake.is_queued_for_deletion(), "D95 stop promptly after a seen dash")
 

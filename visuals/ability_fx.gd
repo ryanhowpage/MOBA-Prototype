@@ -3094,6 +3094,7 @@ static func _ok(u) -> bool:
 ## A dash's ground signature: small stamps of its recipe's ground pattern
 ## left every STEP meters while the target dashes, each fading out.
 class DashWake extends Node3D:
+	var _dash := DashWatch.new()
 	const STEP := 0.8
 	const RADIUS := 0.55
 	var target: Node3D
@@ -3104,7 +3105,7 @@ class DashWake extends Node3D:
 	func _process(delta: float) -> void:
 		_t += delta
 		var on: bool = target != null and is_instance_valid(target) and target.is_inside_tree() and _t < 1.5 \
-			and (_t < 0.1 or target.get("dashing") == true)
+			and not _dash.over(target, _t)
 		if not on:
 			queue_free()
 			return
