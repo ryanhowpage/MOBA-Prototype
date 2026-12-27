@@ -15,4 +15,4 @@ func _init() -> void:
 	}
 	moments = ["stack", "fold", "scatter"]
 	stuff = ["air", "tile"]
-	# kill = "comic_panels"
+	kill = "comic_panels"
