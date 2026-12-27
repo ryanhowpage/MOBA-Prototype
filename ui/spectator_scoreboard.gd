@@ -157,7 +157,7 @@ func _draw_row_two(font: Font, c, side: int, y: float, col: Color) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, 74, 15, Color(1, 1, 1))
 	draw_string(font, Vector2(_x(side, p + 266, 40), y + 24), str(c.cs), HORIZONTAL_ALIGNMENT_CENTER, 40, 14, COL_DIM)
 	# Items: slot 1 nearest the middle, the ward slot outermost.
-	var d := p + 304.0
+	var d := p + 312.0
 	for idx in Inventory.ITEM_SLOTS + 1:
 		var slot := idx if idx < Inventory.ITEM_SLOTS else Inventory.WARD_SLOT
 		if slot == Inventory.WARD_SLOT:
