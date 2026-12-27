@@ -50,5 +50,25 @@ func _ready() -> void:
 	_check(overlay.tip.text.contains("Settings"), "D66 unbound camera")
 	overlay.free()
 
+	var feed := KillFeed.new()
+	add_child(feed)
+	var victim := Unit.new()
+	victim.is_champion = true
+	victim.unit_name = "Kite"
+	var camp := Monster.new()
+	for title in ["Scrap Mites", "Overclock Sentinel", "Drift Jellies"]:
+		camp.unit_name = title
+		feed._on_unit_died(victim, camp)
+		var line: String = feed._lines.back().label.text
+		_check(line == KillFeed.short_name(title) + " Killed Kite", "D74 " + line)
+	var minion := Unit.new()
+	minion.unit_name = "Minion"
+	feed._on_unit_died(victim, minion)
+	_check(feed._lines.back().label.text == "A Minion Killed Kite", "D74 minion article")
+	minion.free()
+	camp.free()
+	victim.free()
+	feed.free()
+
 	print("Text regression failures: ", failures)
 	get_tree().quit(1 if failures else 0)
