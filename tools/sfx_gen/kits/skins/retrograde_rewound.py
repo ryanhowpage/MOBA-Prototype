@@ -140,8 +140,8 @@ def retraced(r, k):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # He falls (0.55), the fall runs backward halfway (0.7 to 1.0), he stays there
-    # a moment, and then he lies down: glass, and one last tick the right way round.
+    # He falls (0.48), the fall runs backward (0.59 to 0.94), he shakes his head,
+    # and then he lies down: glass, and one last tick the right way round.
     def down(a):
         return mix(thud(0.35, 125, 48, 0.09) * 1.2, strike(r, "plate", 310, 0.25, 0.7, 0.35) * 0.6, cloth(r, 0.2, 0.8) * 0.5, shards(r, 0.3, [(0, 50), (0.3, 6)], 2100, None, 0.5, "glass") * 0.5) * a
-    return fit(room(r, mix(tick(r, 1, 1500, 0.8), at(tick(r, 1, 1400, 0.6), 0.2), at(down(0.9), 0.45), at(back(down(0.9)), 0.68) * 0.8, at(down(1.1), 1.28), at(tock(r, 1250, 0.9), 1.68)), "deck"), 1.85, 0.1)
+    return fit(room(r, mix(tick(r, 1, 1500, 0.8), at(tick(r, 1, 1400, 0.6), 0.2), at(down(0.9), 0.46), at(back(down(0.9)), 0.59) * 0.8, at(down(1.1), 1.42), at(tock(r, 1250, 0.9), 1.7)), "deck"), 1.85, 0.1)

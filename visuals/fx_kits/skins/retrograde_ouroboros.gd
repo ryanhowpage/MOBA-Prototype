@@ -358,7 +358,7 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## The snake winds once round him and rests; when he is gone its scales are what
 ## is left, and they slide down to the deck.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	StrandFx.up(root, StrandFx.hoop(), AMBER, [[Transform3D(Basis.from_scale(Vector3(1.0, 1, 1.0) * sc), Vector3(0, 0.08, 0)), 1.0, 0.13]], 0.75, {"taper": 0.0, "beads": 9.0, "bead_speed": -2.0, "swell": Vector2(1.15, 1.0)})
+	StrandFx.up(root, StrandFx.hoop(), AMBER, [[Transform3D(Basis.from_scale(Vector3(1.0, 1, 1.0) * sc), Vector3(0, 0.08, 0)), 0.8, 0.13]], 0.75, {"taper": 0.0, "beads": 9.0, "bead_speed": -2.0, "swell": Vector2(1.15, 1.0)})
 	var late := Node3D.new()
 	root.add_child(late)
 	var tw := late.create_tween()

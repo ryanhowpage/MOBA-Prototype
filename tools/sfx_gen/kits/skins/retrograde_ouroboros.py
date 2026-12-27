@@ -130,4 +130,4 @@ def fall(r):
     knees = mix(thud(0.22, 160, 66, 0.055), strike(r, "plate", 340, 0.2, 0.7, 0.3) * 0.5, cloth(r, 0.3, 0.7) * 0.6)
     wind = slither(r, 0.85, 700, 2000, 8, [(0, 0.2), (0.3, 1), (0.85, 0)])
     body = mix(thud(0.4, 120, 46, 0.1) * 1.2, strike(r, "plate", 300, 0.3, 0.7, 0.4) * 0.5, cloth(r, 0.25, 0.8) * 0.5)
-    return fit(room(r, mix(let_go * 0.7, at(knees, 0.5) * 0.8, at(wind, 0.6) * 0.8, at(body, 1.05) * 1.2, at(rattle(r, 0.5, glide(0.5, 50, 9), [(0, 0.9), (0.5, 0.25)]), 1.2) * 0.6, at(strike(r, "wood", 640, 0.08, 0.6, 0.6), 1.62) * 0.5), "deck"), 1.8, 0.12)
+    return fit(room(r, mix(let_go * 0.7, at(knees, 0.72) * 0.8, at(wind, 0.66) * 0.8, at(body, 1.16) * 1.2, at(rattle(r, 0.5, glide(0.5, 50, 9), [(0, 0.9), (0.5, 0.25)]), 1.2) * 0.6, at(strike(r, "wood", 640, 0.08, 0.6, 0.6), 1.55) * 0.5), "deck"), 1.8, 0.12)
