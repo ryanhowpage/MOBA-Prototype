@@ -388,7 +388,10 @@ func tournament_handover(guest: bool, state: String) -> void:
 	if state == "missing":
 		check(s.comp.paused and s.comp.pause_reason == "disconnect", label + " pauses without a Voyager")
 	else:
-		check(before == [s.comp.paused, s.comp.paused_team, s.comp.paused_by, s.comp.pause_reason, s.comp.resume_left, Game.paused], label + " preserves pause")
+		if state == "live":
+			check(s.comp.paused and s.comp.pause_reason == "disconnect" and Game.paused, label + " pauses while the player loads")
+		else:
+			check(before == [s.comp.paused, s.comp.paused_team, s.comp.paused_by, s.comp.pause_reason, s.comp.resume_left, Game.paused], label + " preserves pause")
 		if state == "draft":
 			check(s.draft.seats[0][0].peer == 7 and s.draft.seats[0][0].spells == ["jammer", "revive"], label + " preserves loadout")
 		else:

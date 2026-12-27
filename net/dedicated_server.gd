@@ -1978,7 +1978,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			champ.remove_meta("human_peer")
 		if phase == PHASE_DRAFT:
 			draft.set_human(p.team, p.seat, true, 0, p.name)
-		elif not _remaking and not _seat_handover:
+		elif not _remaking and not (_seat_handover and comp.paused):
+			# A player taking over their own seat still has to load, so live play
+			# stops for them too. A pause or countdown that runs stays as it is.
 			_pause_for_disconnect(p.name)
 		if peer_id == _leader:
 			_pick_leader()
@@ -5187,7 +5189,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 			_send_draft()
 		PHASE_MATCH:
 			_assign_champion(peer_id)
-			# Only a successful instant takeover can skip the disconnect pause.
+			# A pause that was running is only kept when the takeover worked.
 			if previous != 0 and _tournament() and not _remaking and not is_instance_valid(_peers[peer_id].champ):
 				_pause_for_disconnect(_peers[peer_id].name)
 				_broadcast_lobby()
