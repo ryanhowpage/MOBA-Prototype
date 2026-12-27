@@ -95,3 +95,10 @@ def fall(r):
     sit = mix(thump(0.55, 115, 40, 0.14) * 1.4, snow(r, 0.5, None, 280, 800) * 1.1, cloth(r, 0.35, 1.8) * 0.7)
     drift = mix(snow(r, 0.7, [(0, 0), (0.06, 1), (0.7, 0)], 320, 1000) * 1.2, thump(0.35, 125, 50, 0.1) * 0.8, bp(pink(r, 0.6), 140, 700) * decay(0.6, 0.12, 0.02) * 1.3)
     return cut(room(r, mix(at(foot(r, 1.1), 0.42) * 0.3, at(groan(r, 0.5, glide(0.5, 60, 38), 0.6, None, (180, 420, 900)), 0.2) * 0.4, at(sit, 0.78), at(tusk(r, 240, 0.3), 1.05) * 0.6, at(drift, 1.12)), "cave", 0.15), 1.75, 0.4)
+
+
+@sound("skins/oort_mammoth_death")
+def last_call(r):
+    # The long low call, going down, with nobody left to answer it but the cave.
+    d = 1.35
+    return cut(room(r, mix(call(r, d, 139, 147, [(0, 0), (0.07, 1), (0.7, 0.7), (d, 0)]), at(lp(call(r, 0.9, 110, 117), 700), 0.55) * 0.4, bp(pink(r, d), 250, 900) * bell(d, 0.4, 0.8) * 0.4), "cave", 0.3), 1.45, 0.36)
