@@ -60,6 +60,36 @@ def patch(body, deg, y, wide, high, lift=.004, thick=.010, n=9, lean=0.0, seed=0
     return bm
 
 
+def field_patch(field, center, yaw, pitch, wide, high, lift=.003, thick=.007, n=11, seed=0, wob=.12, lean=0.0):
+    """patch() for a sculpted head: a spot on a distance field, seen from
+    `center` along (yaw, pitch), its half sizes in degrees."""
+    import bmesh
+    ph = random.Random(seed * 5 + 1).uniform(0, 6.28)
+    c, s = math.cos(math.radians(lean)), math.sin(math.radians(lean))
+    bm = bmesh.new()
+
+    def spot(a, q, up):
+        w = 1 + wob * math.sin(3 * a + ph) + wob * .6 * math.sin(2 * a - ph)
+        u, v = math.cos(a) * wide * q * w, math.sin(a) * high * q * w
+        return bm.verts.new(r.on_field(field, center, yaw + u * c - v * s, pitch + u * s + v * c, up))
+    rings = [[spot(2 * math.pi * i / n, q, up) for i in range(n)] for q, up in ((1.0, -.006), (.94, lift + thick * .7), (.55, lift + thick))]
+    top = spot(0, 0, lift + thick)
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    for i in range(n):
+        bm.faces.new((rings[-1][i], rings[-1][(i + 1) % n], top))
+    bm.faces.new(rings[0][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def egg(rad, high, segs=12):
+    """An egg along +Y, its middle at the origin."""
+    return vm.lathe([(rad * a, high * b) for a, b in ((.0, -.5), (.52, -.45), (.88, -.27), (1.0, -.05), (.92, .17), (.66, .37), (.34, .47), (.0, .5))], segs)
+
+
 def stroke(body, pts, w, lift=.004, thick=.005):
     """A drawn line on a k.Skin body through (deg, y) points, thin at its ends."""
     p = [body.around(d, y, lift) for d, y in pts]
