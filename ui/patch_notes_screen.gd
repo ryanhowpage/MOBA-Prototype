@@ -50,8 +50,9 @@ var _splash: TextureRect
 var _hero_kicker: Label
 var _hero_title: Label
 var _hero_sub: Label
-var _hero_counts: HBoxContainer
+var _hero_counts: HFlowContainer
 var _hero_faces: HBoxContainer
+var _featured_faces: Array = []
 
 
 func _ready() -> void:
@@ -264,24 +265,23 @@ func _build_reader(parent: Control) -> void:
 	ident.add_child(_hero_kicker)
 	_hero_title = DarkRelay.title_label("", 48, DarkRelay.SIGNAL)
 	_hero_title.add_theme_font_override("font", DarkRelay.display_font(true))
+	_hero_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ident.add_child(_hero_title)
 	_hero_sub = DarkRelay.label("", DarkRelay.FS_BODY, COL_DIM)
 	_hero_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hero_sub.max_lines_visible = 2
 	_hero_sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ident.add_child(_hero_sub)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = DarkRelay.SP_1
-	ident.add_child(gap)
-	# Counts on one row, the changed Voyagers' faces on the next (capped to
+	# Allow counts to wrap above the changed Voyagers' faces (capped to
 	# what fits the banner's width, then "+N").
-	_hero_counts = HBoxContainer.new()
-	_hero_counts.add_theme_constant_override("separation", 6)
+	_hero_counts = HFlowContainer.new()
+	_hero_counts.add_theme_constant_override("h_separation", 6)
 	ident.add_child(_hero_counts)
 	_hero_faces = HBoxContainer.new()
 	_hero_faces.name = "Faces"
 	_hero_faces.add_theme_constant_override("separation", FACE_GAP)
 	ident.add_child(_hero_faces)
+	hero.resized.connect(_fill_faces)
 
 	scroll = ScrollContainer.new()
 	scroll.name = "Scroll"
@@ -609,6 +609,12 @@ func _show_hero(card: Dictionary) -> void:
 			n += notes.size()
 		if n > 0:
 			_hero_counts.add_child(_count_chip("%s %d" % [group, n], group == "New"))
+	_featured_faces = faces
+	_fill_faces()
+
+
+func _fill_faces() -> void:
+	var faces := _featured_faces
 	for c in _hero_faces.get_children():
 		_hero_faces.remove_child(c)
 		c.queue_free()
@@ -628,7 +634,7 @@ func _show_hero(card: Dictionary) -> void:
 ## are left out), at most HERO_FACES.
 func _face_cap(count: int) -> int:
 	var hero := _splash.get_parent() as Control
-	var width := hero.size.x - 2.0 * DarkRelay.SP_6 if hero != null and hero.size.x > 0.0 else 800.0
+	var width := hero.size.x - 2.0 * DarkRelay.SP_6
 	var fits := int((width + FACE_GAP) / (FACE + FACE_GAP))
 	if count > fits:
 		fits -= 1  # the "+N" label
