@@ -254,6 +254,11 @@ func TestMatchXP(t *testing.T) {
 	if v.Keys != 3 || v.Credits != (v.Level-1-3)*100 {
 		t.Fatal("with every Voyager owned, spare Keys become Credits", v.Keys, v.Credits, v.Level)
 	}
+	before = v
+	f.play("main", id, 1, 30, func(_, other map[string]any) { other["human"] = false; other["left"] = true })
+	if v = f.progress("GET", mainProgress, a.JWT, nil, 200); v.XP-before.XP != 150 {
+		t.Fatal("a departed opponent is human", v.XP-before.XP)
+	}
 }
 
 func TestUnlocks(t *testing.T) {
