@@ -349,7 +349,8 @@ static func _launch(c, a: AbilityData) -> void:
 		var best_d := CREW_RANGE
 		for u in Game.units:
 			if is_instance_valid(u) and u != c and u.alive and u.is_champion and u.team == c.team \
-					and Game.flat_dist(u.global_position, c.global_position) <= best_d and u.has_method("start_long_jump"):
+					and u.has_method("start_long_jump") and u.stow_until <= 0.0 and not u.in_stasis() \
+					and u.jump_time <= 0.0 and Game.flat_dist(u.global_position, c.global_position) <= best_d:
 				best_d = Game.flat_dist(u.global_position, c.global_position)
 				crew = u
 	Game.emit_fx("recall_depart", c)

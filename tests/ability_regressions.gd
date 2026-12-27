@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -168,3 +168,13 @@ func bite() -> void:
 	t.parry_time = 5.0
 	c.shark.cast(c, c.data.abilities[3].form_variant, t.position)
 	check(not t.is_stunned(), "D28 parry bite hold")
+
+
+func crew() -> void:
+	var c := spawn("lagrange")
+	var busy := spawn("parsec", 1.0)
+	var ready := spawn("glass", 2.0)
+	busy.jump_time = 2.0
+	c.abilities.R.crew_transfer = true
+	OrbitKit._launch(c, c.abilities.R)
+	check(busy.jump_time == 2.0 and ready.jump_time > 0, "D30 skip airborne ally")
