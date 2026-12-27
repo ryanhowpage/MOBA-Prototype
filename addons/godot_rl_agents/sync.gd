@@ -104,13 +104,6 @@ func _get_reward_from_agents(agents: Array = agents_training):
 	return rewards
 
 
-func _get_info_from_agents(agents: Array = all_agents):
-	var info = []
-	for agent in agents:
-		info.append(agent.get_info())
-	return info
-
-
 func _get_done_from_agents(agents: Array = agents_training):
 	var dones = []
 	for agent in agents:

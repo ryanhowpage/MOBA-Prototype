@@ -244,7 +244,6 @@ func _start_bridge(port: int) -> void:
 		agent.weights = weights
 		agents.append(agent)
 		add_child(agent)
-		agent.set_physics_process(false)
 	bridge = Bridge.new()
 	add_child(bridge)
 	if not bridge.start(port, agents):
