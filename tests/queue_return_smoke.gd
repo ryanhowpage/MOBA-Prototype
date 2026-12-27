@@ -13,6 +13,7 @@ func _ready() -> void:
 	empty_custom()
 	substitute()
 	late_load()
+	ping_privacy()
 	draft_grace()
 	expected_match()
 	print("queue_return_smoke: ", failures, " failures")
@@ -118,10 +119,14 @@ func substitute() -> void:
 
 
 class LocalRPC extends MultiplayerAPIExtension:
+	var states := {}
+
 	func _get_remote_sender_id() -> int:
 		return 7
 
 	func _rpc(_peer: int, _object: Object, _method: StringName, _args: Array) -> Error:
+		if _method == &"_draft":
+			states[_peer] = _args[0]
 		return OK
 
 
@@ -252,3 +257,33 @@ func expected_match() -> void:
 
 func give_bot(_champ) -> void:
 	check(false, "no tournament bot")
+
+
+func ping_privacy() -> void:
+	var s := DedicatedServer.new()
+	s.name = "PingFixture"
+	var path := NodePath(str(get_path()) + "/PingFixture")
+	var capture := LocalRPC.new()
+	get_tree().set_multiplayer(capture, path)
+	add_child(s)
+	s.is_server = true
+	s.phase = s.PHASE_DRAFT
+	s.ranked = RankedMatch.new()
+	s.draft = Draft.new()
+	s.draft.setup(s.draft_rules, 2, 2, ChampionSelect.find_champions(), 0, 123)
+	s.draft.phase = Draft.PHASE_FINAL
+	s.draft.jammer_enabled = true
+	s.draft.jammer_left = 5
+	for i in 2:
+		var nick: String = ["Ann", "Bob"][i]
+		s.draft.set_human(0, i, true, 7 + i, nick)
+		s._peers[7 + i] = {"account": nick, "team": 0, "seat": i, "tokens": 1.0}
+		s.ranked.players[nick] = {"name": nick, "team": 0, "seat": i, "pair": 0}
+	s.rpc_draft_jammer_ping(0)
+	check(capture.states.size() == 2, "both teammates get the ping")
+	for id in capture.states:
+		var row: Dictionary = capture.states[id]
+		check(row.has("held") and row.teams[0][8 - id].name == "Player %d" % (9 - id), "ping hides other player")
+	s.ranked.free()
+	s.free()
+	get_tree().set_multiplayer(null, path)

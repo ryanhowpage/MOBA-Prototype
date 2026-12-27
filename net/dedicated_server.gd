@@ -5460,6 +5460,8 @@ func rpc_draft_jammer_ping(spot: int) -> void:
 	for peer in _peers:
 		if _peers[peer].team == team:
 			var state := draft.state_for_seat(team, _peers[peer].seat)
+			if ranked != null:
+				_mark_ranked_draft(state, _peers[peer].get("account", ""))
 			state["jammer"]["ping"] = ping
 			_draft.rpc_id(peer, state)
 
