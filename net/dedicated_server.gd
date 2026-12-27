@@ -349,11 +349,11 @@ const HELLO_TIMEOUT := 5.0
 ## PEER_TIMEOUT_MIN_MS once PEER_TIMEOUT_LIMIT resends have gone unanswered.
 ## ENet's defaults are 32, 5000 and 30000.
 const PEER_TIMEOUT_LIMIT := 32
-## The minimum is as long as the maximum: a client stands still while it
-## builds a match's map (seconds on a slow PC, the first time), and 5 s
-## could drop it at match start.
+## Allow a slow client to stand still while it builds the map.
 const PEER_TIMEOUT_MIN_MS := 10000
-const PEER_TIMEOUT_MS := 10000
+## The stall also inflates ENet's round-trip estimate. Leave time for
+## retries after loading, since each lost retry doubles the wait.
+const PEER_TIMEOUT_MS := 30000
 ## The client's timeout for the server (see _on_connected). The server's
 ## main thread stands still while it builds each match's map (about 8 s on
 ## the 1-vCPU DEV server before the waypoint cache, a few seconds on a
@@ -1904,9 +1904,8 @@ func _reject_and_close(peer_id: int, reason: String) -> void:
 
 func _on_peer_connected(peer_id: int) -> void:
 	_pending[peer_id] = 0.0
-	# A client that crashes or loses its connection without saying goodbye
-	# holds its seat until ENet gives up on it, 30 s by default; its Voyager
-	# stands idle all that time. PEER_TIMEOUT_MS hands it to a bot sooner.
+	# With a normal round trip, unanswered retries can still trigger
+	# bot takeover before the maximum timeout.
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if enet != null:
 		var pp := enet.get_peer(peer_id)

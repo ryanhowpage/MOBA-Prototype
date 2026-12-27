@@ -16,6 +16,7 @@ func _ready() -> void:
 	late_load()
 	ping_privacy()
 	draft_grace()
+	slow_load_rejoin()
 	expected_match()
 	print("queue_return_smoke: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
@@ -234,6 +235,41 @@ func draft_grace() -> void:
 		check(s.cancelled == ([] if back else ["draft", ["missing"]]), "ordinary loaders get their normal deadline")
 		s.ranked.free()
 		s.free()
+
+
+class RejoinServer extends DedicatedServer:
+	func _broadcast_lobby() -> void:
+		pass
+
+	func _check_join_build(_peer_id: int, _build: String, _data_hash: String) -> bool:
+		return true
+
+	func _admit_account(_peer_id: int, _ticket: String) -> Dictionary:
+		return {"account": "alpha", "name": "Pilot"}
+
+
+func slow_load_rejoin() -> void:
+	# E125: a seven-second load can inflate the first retry to seven
+	# seconds. If it is lost too, ENet doubles the next wait.
+	var s := RejoinServer.new()
+	check(s.PEER_TIMEOUT_MS > 7000 + 14000 and s.PEER_TIMEOUT_MIN_MS == 10000,
+		"post-load retries have time without raising the minimum for silent peers")
+	s.name = "RejoinFixture"
+	var path := NodePath(str(get_path()) + "/RejoinFixture")
+	get_tree().set_multiplayer(LocalRPC.new(), path)
+	add_child(s)
+	s.is_server = true
+	s.phase = s.PHASE_MATCH
+	s._seats = [[8], [9]]
+	s._peers[8] = {"account": "alpha", "name": "Pilot", "team": 0, "seat": 0, "champ": null}
+	s._pending[7] = 0.0
+	s.rpc_hello(s.PROTOCOL_VERSION)
+	check(s._seats[0][0] == 7 and not s._peers.has(8) and s._account_peer(s._peers, "alpha") == 7,
+		"returning account replaces a still-connected peer in a full match")
+	s._on_peer_disconnected(8)
+	check(s._seats[0][0] == 7, "old disconnect cannot evict the replacement")
+	s.free()
+	get_tree().set_multiplayer(null, path)
 
 
 class HelloServer extends DedicatedServer:
