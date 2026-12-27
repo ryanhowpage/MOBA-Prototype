@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -135,3 +135,11 @@ func planets() -> void:
 	p._process(0.1)
 	q._process(0.1)
 	check(Vector2(p.position.x + q.position.x, p.position.z + q.position.z).length() < 0.001, "D21 opposite planets")
+
+
+func grounded() -> void:
+	var c := spawn("umbra")
+	var t := spawn("glass", 5.0, Game.TEAM_RED)
+	check(c.can_cast("E"), "Eclipse Step is ready")
+	c.apply_root(2.0)
+	check(not c.cast("E", t.position) and not c.dashing, "D26 rooted Eclipse Step")
