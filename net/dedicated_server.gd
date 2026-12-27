@@ -955,7 +955,8 @@ func _read_args() -> void:
 				draft_rules.bot_ban_top = 0
 				draft_rules.results_time = minf(draft_rules.results_time, 10.0)
 	_lobby_defaults = {"map": map_id, "size": team_size, "draft": comp.draft_format, "series": comp.series_length,
-		"team_names": comp.team_names.duplicate(), "pauses": comp.pauses_always}
+		"team_names": comp.team_names.duplicate(), "pauses": comp.pauses_always,
+		"spectator_delay": spectator_delay, "first_team": comp.first_team}
 
 
 ## A temporary custom lobby must not take a shared server out of the queue.
@@ -971,6 +972,8 @@ func _restore_empty_lobby() -> void:
 			or _lobby_defaults.is_empty() or accounts == null or not _takes_queue():
 		return
 	comp.set_rules(_lobby_defaults)
+	comp.first_team = _lobby_defaults.first_team
+	_selected_first = -1
 	comp.reset_series()
 	Game.team_labels = comp.team_names.duplicate()
 	map_id = _lobby_defaults.map

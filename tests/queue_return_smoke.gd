@@ -29,7 +29,10 @@ func empty_custom() -> void:
 	s.map_id = "prime"
 	s.team_size = 4
 	s.comp.team_names[0] = "Home"
+	s.spectator_delay = 12.0
 	s._read_args()
+	s.spectator_delay = 600.0
+	s.comp.first_team = 1
 	s.world_ready(self)
 	for keep in ["event", "reserved", "local", "referee", "replacement", "empty"]:
 		s.comp.event_match = "cup" if keep == "event" else ""
@@ -45,6 +48,7 @@ func empty_custom() -> void:
 		s._on_peer_disconnected(8)
 		if keep != "empty":
 			check(s._tournament(), keep + " keeps its lobby")
+	check(s.spectator_delay == 12.0 and s.comp.first_team == -1, "referee overrides cleared")
 	check(s.is_free_for_queue(), "empty tournament lobby advertises again")
 	check(s.comp.series_length == 1 and not s.comp.pauses_always and s.comp.team_names[0] == "Home", "startup rules restored")
 	check(s.map_id == "prime" and s._seats.size() == 2 and s._seats[0].size() == 4, "startup seats restored")
