@@ -489,6 +489,9 @@ func public_state(team: int, id_of: Callable) -> Dictionary:
 			out[row[0]] = snappedf(row[1], 0.01)
 	if rounds > 0:
 		out["q"] = rounds
+	if sights_left > 0.0:
+		# Other players' clients don't know its talents.
+		out["g"] = snappedf(c.attack_range, 0.1)
 	if aiming():
 		out["a"] = 1
 	var on := []
@@ -511,6 +514,7 @@ func apply_public(state: Dictionary, unit_of: Callable) -> void:
 	plant_left = state.get("p", 0.0)
 	rounds = state.get("q", 0)
 	_aiming = state.has("a")
+	_shown_reach = state.get("g", 0.0)
 	marks.clear()
 	for id in state.get("m", []):
 		var u = unit_of.call(id)
@@ -529,6 +533,12 @@ func apply_public(state: Dictionary, unit_of: Callable) -> void:
 
 
 var _reload_total := 0.0
+var _shown_reach := 0.0
+
+
+## How far its attacks reach with the sights up, for the ring on the deck.
+func sights_reach() -> float:
+	return _shown_reach if c.puppet and _shown_reach > 0.0 else c.attack_range
 
 
 ## The reload from 0 to 1, or -1 while nothing reloads.

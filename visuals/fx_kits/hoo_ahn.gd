@@ -409,7 +409,7 @@ func _range(kit: HooAhnKit, look: Dictionary, seen: bool) -> void:
 			ring.queue_free()
 		look.erase("range")
 		return
-	var reach: float = kit.c.attack_range + kit.c.radius
+	var reach: float = kit.sights_reach() + kit.c.radius
 	if is_instance_valid(ring) and not is_equal_approx(ring.get_meta("reach"), reach):
 		ring.queue_free()
 		ring = null
