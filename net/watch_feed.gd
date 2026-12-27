@@ -52,6 +52,7 @@ static func carry(before: Dictionary, now: Dictionary) -> Dictionary:
 ##   towers, objectives, moments: see MatchStory
 ##   cores, reactors: The Delta's cores destroyed and Reactor captures per team
 ##   out_at, rebuilt, ordnance: see MatchStory
+##   sources: gold per MatchStats.GOLD_GROUPS for each of the three teams in turn
 ##   gold_from, gold: the piece of the gold samples for `turn`, three per sample
 static func stats(ids: Dictionary, turn: int, cores: Array, reactors: Array) -> Dictionary:
 	var damage := PackedInt32Array()
@@ -61,6 +62,14 @@ static func stats(ids: Dictionary, turn: int, cores: Array, reactors: Array) -> 
 			for v in ids[id].stats.damage_to_champions:
 				damage.append(roundi(v))
 	var story := Game.story
+	var groups := MatchStats.GOLD_GROUPS.size()
+	var sources := PackedInt32Array()
+	sources.resize(groups * 3)
+	for id in ids:
+		if ids[id].stats != null and Game.is_team(ids[id].team):
+			var paid := MatchStats.gold_groups(ids[id].stats.gold_by_source)
+			for i in groups:
+				sources[ids[id].team * groups + i] += roundi(paid[i])
 	var pieces := maxi(1, ceili(story.gold.size() / float(GOLD_PIECE)))
 	var from := (turn % pieces) * GOLD_PIECE
 	var gold := PackedInt32Array()
@@ -69,7 +78,7 @@ static func stats(ids: Dictionary, turn: int, cores: Array, reactors: Array) -> 
 	return {"damage": damage, "towers": story.towers.duplicate(), "objectives": story.objectives.duplicate(),
 		"moments": story.moments.duplicate(), "cores": cores.duplicate(), "reactors": reactors.duplicate(),
 		"out_at": story.out_at.duplicate(), "rebuilt": story.rebuilt.duplicate(), "ordnance": story.ordnance.duplicate(true),
-		"gold_from": from, "gold": gold}
+		"sources": sources, "gold_from": from, "gold": gold}
 
 
 ## `now` (a "stats" part) with every gold sample so far in "samples": {number:

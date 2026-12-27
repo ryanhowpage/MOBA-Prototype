@@ -41,6 +41,16 @@ const GOLD_SOURCES := {
 	"reactor_page": "Reactor Modules that pay gold by themselves",
 	"other": "Anything not listed",
 }
+## The groups screens show the sources in, always in this order. The server
+## sends spectators each team's gold by group (WatchFeed.stats).
+const GOLD_GROUPS := {
+	"Minions": ["minion"],
+	"Towers": ["structure", "ruin"],
+	"Jungle": ["camp"],
+	"Fights": ["kill", "bounty", "assist"],
+	"Objectives": ["drone", "hauler", "jammer", "leviathan", "siege_walker", "reactor", "elimination"],
+	"Income": ["passive", "item", "ability", "ward", "pet", "bond", "reactor_page", "other"],
+}
 
 ## Damage dealt to enemy champions, by type: [kinetic, energy, true].
 var damage_to_champions := [0.0, 0.0, 0.0]
@@ -111,6 +121,13 @@ static func known_gold(sources: Dictionary) -> Dictionary:
 		var known: String = key if GOLD_SOURCES.has(key) else "other"
 		out[known] = out.get(known, 0) + sources[key]
 	return out
+
+
+## Gold per group (GOLD_GROUPS order) in `sources`.
+static func gold_groups(sources: Dictionary) -> Array:
+	sources = known_gold(sources)
+	return GOLD_GROUPS.values().map(func(keys: Array) -> float:
+		return _sum(keys.map(func(key: String) -> float: return float(sources.get(key, 0)))))
 
 
 ## `sources` in whole gold, for match records. Empty sources are left out.

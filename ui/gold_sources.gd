@@ -2,19 +2,12 @@ class_name GoldSources
 extends RefCounted
 ## Shows where gold came from (MatchStats.gold_by_source): the results screen's
 ## Gold tab and the card that opens on a player's gold (ui/post_game_screen.gd).
-## The 22 sources fall into six groups, always in this order and color. Drawn
+## The 22 sources fall into six groups (MatchStats.GOLD_GROUPS), each with its color. Drawn
 ## in the results screen's design units.
 
-## Group name, color, its sources. The colors stay apart for colorblind
+## A color per group of MatchStats.GOLD_GROUPS. They stay apart for colorblind
 ## viewers in this order (checked against the panel's dark background).
-const GROUPS := [
-	["Minions", Color("C08A12"), ["minion"]],
-	["Towers", Color("8069E0"), ["structure", "ruin"]],
-	["Jungle", Color("17A08A"), ["camp"]],
-	["Fights", Color("E0662B"), ["kill", "bounty", "assist"]],
-	["Objectives", Color("C95BB5"), ["drone", "hauler", "jammer", "leviathan", "siege_walker", "reactor", "elimination"]],
-	["Income", Color("7D8AA5"), ["passive", "item", "ability", "ward", "pet", "bond", "reactor_page", "other"]],
-]
+const COLORS: Array[Color] = [Color("C08A12"), Color("8069E0"), Color("17A08A"), Color("E0662B"), Color("C95BB5"), Color("7D8AA5")]
 ## What the card calls each source.
 const NAMES := {
 	"minion": "Minions", "structure": "Towers and gates", "ruin": "Recaptured towers", "camp": "Jungle camps",
@@ -41,23 +34,17 @@ static func known(rows: Array) -> bool:
 	return rows.any(func(r: Dictionary) -> bool: return not r.get("gold_by_source", {}).is_empty())
 
 
-## Gold per group (GROUPS order) in `sources`.
-static func totals(sources: Dictionary) -> Array:
-	sources = MatchStats.known_gold(sources)
-	return GROUPS.map(func(g: Array) -> float:
-		return MatchStats._sum(g[2].map(func(key: String) -> float: return float(sources.get(key, 0)))))
-
-
 ## The sources of one row that paid something: [name, gold, color], by group,
 ## the biggest first in each.
 static func lines(sources: Dictionary) -> Array:
 	sources = MatchStats.known_gold(sources)
 	var out := []
-	for g in GROUPS:
-		var paid: Array = g[2].filter(func(key: String) -> bool: return float(sources.get(key, 0)) > 0.0)
+	var groups := MatchStats.GOLD_GROUPS.values()
+	for i in groups.size():
+		var paid: Array = groups[i].filter(func(key: String) -> bool: return float(sources.get(key, 0)) > 0.0)
 		paid.sort_custom(func(a: String, b: String) -> bool: return sources[a] > sources[b])
 		for key in paid:
-			out.append([NAMES[key], float(sources[key]), g[1]])
+			out.append([NAMES[key], float(sources[key]), COLORS[i]])
 	return out
 
 
@@ -70,7 +57,7 @@ static func draw_bar(on: CanvasItem, rect: Rect2, groups: Array) -> void:
 	for i in groups.size():
 		var w: float = rect.size.x * groups[i] / all
 		if w >= 0.5:
-			on.draw_rect(Rect2(x, rect.position.y, maxf(1.0, w - 2.0), rect.size.y), GROUPS[i][1])
+			on.draw_rect(Rect2(x, rect.position.y, maxf(1.0, w - 2.0), rect.size.y), COLORS[i])
 		x += w
 
 
@@ -78,21 +65,22 @@ static func draw_bar(on: CanvasItem, rect: Rect2, groups: Array) -> void:
 static func draw_table(screen: PostGameScreen, font: Font, y: float) -> void:
 	var caps := DarkRelay.ui_font(700)
 	var right := HORIZONTAL_ALIGNMENT_RIGHT
+	var names := MatchStats.GOLD_GROUPS.keys()
 	var per_row := {}
 	var most_gold := 0.0
 	for r in screen.rows:
-		per_row[r.id] = totals(r.get("gold_by_source", {}))
+		per_row[r.id] = MatchStats.gold_groups(r.get("gold_by_source", {}))
 		most_gold = maxf(most_gold, r.gold_earned)
 	screen._text(caps, Vector2(20, y + 19), "Voyager", DarkRelay.FS_MICRO, DarkRelay.TEXT_3)
 	screen._text(caps, Vector2(GOLD_X, y + 19), "Gold", DarkRelay.FS_MICRO, DarkRelay.TEXT_3, right, GOLD_W)
 	screen._text(caps, Vector2(BAR_X, y + 19), "Where It Came From", DarkRelay.FS_MICRO, DarkRelay.TEXT_3)
 	# The group's most gold, or -1 when players share it (team rewards).
 	var best := []
-	for i in GROUPS.size():
+	for i in names.size():
 		var end := GROUPS_X + (i + 1) * GROUP_W
-		var w := PostGameScreen._text_w(caps, GROUPS[i][0], DarkRelay.FS_MICRO)
-		screen.draw_rect(Rect2(end - w - 15, y + 10, 9, 9), GROUPS[i][1])
-		screen._text(caps, Vector2(end - w, y + 19), GROUPS[i][0], DarkRelay.FS_MICRO, DarkRelay.TEXT_2)
+		var w := PostGameScreen._text_w(caps, names[i], DarkRelay.FS_MICRO)
+		screen.draw_rect(Rect2(end - w - 15, y + 10, 9, 9), COLORS[i])
+		screen._text(caps, Vector2(end - w, y + 19), names[i], DarkRelay.FS_MICRO, DarkRelay.TEXT_2)
 		var values := per_row.values().map(func(v: Array) -> float: return v[i])
 		best.append(values.max() if values.count(values.max()) == 1 else -1.0)
 	y += PostGameScreen.HEAD_H
@@ -100,7 +88,7 @@ static func draw_table(screen: PostGameScreen, font: Font, y: float) -> void:
 		var team_rows := screen.rows.filter(func(r: Dictionary) -> bool: return int(r.team) == t)
 		var top := y
 		var gold := 0.0
-		var team := GROUPS.map(func(_g: Array) -> float: return 0.0)
+		var team := names.map(func(_n: String) -> float: return 0.0)
 		for r in team_rows:
 			gold += r.gold_earned
 			for i in team.size():
@@ -149,7 +137,7 @@ static func draw_card(screen: PostGameScreen, font: Font, gold: Rect2, r: Dictio
 	var room := w - PostGameScreen._text_w(head, total, 18) - 12.0
 	screen._text(head, Vector2(x, c.position.y + 30), "%s's Gold" % r.name, 18, DarkRelay.SIGNAL, HORIZONTAL_ALIGNMENT_LEFT, room)
 	screen._text(head, Vector2(x, c.position.y + 30), total, 18, DarkRelay.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, w)
-	draw_bar(screen, Rect2(x, c.position.y + 44, w, 10), totals(r.gold_by_source))
+	draw_bar(screen, Rect2(x, c.position.y + 44, w, 10), MatchStats.gold_groups(r.gold_by_source))
 	var y := c.position.y + CARD_HEAD
 	for l in paid:
 		screen.draw_rect(Rect2(x, y + 3, 10, 10), l[2])

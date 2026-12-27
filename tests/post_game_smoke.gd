@@ -294,13 +294,13 @@ func _run(size: int) -> void:
 func _check_gold(pg: PostGameScreen) -> void:
 	print("\n== Where gold came from")
 	var grouped := []
-	for g in GoldSources.GROUPS:
-		grouped.append_array(g[2])
+	for keys in MatchStats.GOLD_GROUPS.values():
+		grouped.append_array(keys)
 	grouped.sort()
 	var every := MatchStats.GOLD_SOURCES.keys()
 	every.sort()
 	_check(grouped == every and every.all(func(key: String) -> bool: return GoldSources.NAMES.has(key)), "every gold source has a name and one group")
-	_check(GoldSources.lines({"from_the_future": 50, "other": 7}) == [["Other", 57.0, GoldSources.GROUPS[5][1]]] and GoldSources.totals({"from_the_future": 50})[5] == 50.0,
+	_check(GoldSources.lines({"from_the_future": 50, "other": 7}) == [["Other", 57.0, GoldSources.COLORS[5]]] and MatchStats.gold_groups({"from_the_future": 50})[5] == 50.0,
 		"a source from a newer server counts as Other")
 	_check(pg.tab_names() == ["Scoreboard", "Gold"], "the screen has a Gold tab")
 	var cell: Rect2 = pg._gold_rects[0][0]
@@ -322,7 +322,7 @@ func _check_gold(pg: PostGameScreen) -> void:
 	var paid := pg.rows.filter(func(r: Dictionary) -> bool: return not r.gold_by_source.is_empty())
 	_check(pg.showing_gold() and pg._gold_rects.size() == paid.size(), "a click opens the Gold tab, with a card for everyone who earned gold")
 	for r in pg.rows:
-		var groups := GoldSources.totals(r.gold_by_source)
+		var groups := MatchStats.gold_groups(r.gold_by_source)
 		_check(absf(MatchStats._sum(groups) - r.gold_earned) <= r.gold_by_source.size(), "%s's groups add up to %d gold" % [r.name, r.gold_earned])
 	click.position = (TopPlaysView.tab_rect(0).get_center() + Vector2(0, PostGameScreen.HERO_H)) * pg._s
 	pg._gui_input(click)

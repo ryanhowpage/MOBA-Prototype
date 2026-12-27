@@ -169,6 +169,13 @@ func _wire() -> void:
 	state.apply([1.1, "_watch", [{"match_time": 700.1}]])
 	_check(state.watch.stats.samples.size() == story.gold.size() and state.watch.stats.cores == [0, 1, 0], "and a jump in a replay keeps it")
 	_check(WatchFeed.merge_stats({}, state.watch.stats).samples.size() == story.gold.size(), "which a spectator reads the same way")
+	var stats := MatchStats.new()
+	stats.note_gold("minion", 40.4)
+	stats.note_gold("structure", 100.0)
+	stats.note_gold("ruin", 33.0)
+	var paid := WatchFeed.stats({7: {"stats": stats, "team": 1}, 8: {"stats": stats, "team": 1}, 9: {"stats": null, "team": 0}}, 0, [0, 0, 0], [0, 0, 0])
+	_check(BroadcastStats.gold_sources(paid) == {0: [0, 0, 0, 0, 0, 0], 1: [80, 266, 0, 0, 0, 0]}, "each team's gold arrives by where it came from (%s)" % [BroadcastStats.gold_sources(paid)])
+	_check(BroadcastStats.gold_sources({}).is_empty(), "and an older server's has none")
 	var own := [[705.0, {0: 9, 1: 8}]]
 	var history := BroadcastStats.gold_history(have, own)
 	_check(history.size() == story.gold.size() + 1 and history[1][0] == 10.0 and history.back() == own[0], "the graph goes on from the server's gold to this client's")
