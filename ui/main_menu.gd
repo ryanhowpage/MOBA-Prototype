@@ -165,6 +165,7 @@ var _shop: ShopScreen = null
 ## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
 var _art: Control
 var _column: Control
+var _version: Label
 var _space: MenuSpaceFX
 var _title: TextureRect
 ## Window title. It is set here because project.godot's config/name still says
@@ -263,7 +264,8 @@ func _build() -> void:
 	middle.alignment = BoxContainer.ALIGNMENT_CENTER
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.add_child(middle)
-	add_child(_version_label())
+	_version = _version_label()
+	add_child(_version)
 	add_child(_chip)
 	_chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, DarkRelay.SP_4)
 	_chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -279,6 +281,8 @@ func _build() -> void:
 	middle.add_child(col)
 	_art.set("column", col)
 	_column = col
+	col.resized.connect(_fit_corner_labels)
+	_menu_center.resized.connect(_fit_corner_labels)
 
 	# The logo (RelayLogo). _fit_logo sizes and draws it.
 	var title := TextureRect.new()
@@ -660,6 +664,14 @@ func _on_title_resized() -> void:
 	(_title.material as ShaderMaterial).set_shader_parameter("width", maxf(_title.size.x, 1.0))
 
 
+## Scrolling moves the buttons through the fixed footer.
+func _fit_corner_labels() -> void:
+	var room := _column.size.y <= _menu_center.size.y
+	_version.visible = room
+	if _art is MenuScene3D:
+		_art._caption.visible = room
+
+
 ## The small, static "Patch 0.16.4 · Protocol 24" line in the bottom-left
 ## corner, so a player can tell which build they're running (BuildInfo).
 func _version_label() -> Label:
@@ -1022,6 +1034,7 @@ func _on_menu_background_changed(_choice: int) -> void:
 	_art.visible = visible_now
 	add_child(_art)
 	move_child(_art, at)
+	_fit_corner_labels()
 
 
 ## Adds an opaque full-window screen (Patch Notes, Items) over the menu and

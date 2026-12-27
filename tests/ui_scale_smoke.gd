@@ -2,7 +2,18 @@ extends "res://tests/lobby_screenshot.gd"
 ## Headless layout checks in logical pixels, including live changes of scale.
 
 
+class LayoutMenu extends MainMenu:
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_build()
+
+	func _make_background() -> Control:
+		return MenuScene3D.new()
+
+
 func _run() -> void:
+	var menu := LayoutMenu.new()
+	add_child(menu)
 	var notes := PatchNotesScreen.new()
 	add_child(notes)
 	var entries := []
@@ -35,6 +46,12 @@ func _run() -> void:
 			_check(seat.tooltip_text.contains("\nPicking · Comet") and tag.text == "Taken"
 					and lobby._team_boxes[1].seats.get_child(2).tooltip_text.contains("\nBanning"),
 					"E90 draft states precede names and fit taken cards")
+			var version := menu.get_node("VersionLabel") as Label
+			var room := menu._column.size.y <= menu.size.y
+			_check(version.visible == room and menu._art._caption.visible == room
+					and (not room or (not version.get_global_rect().intersects(menu._main_box.get_global_rect())
+					and not menu._art._caption.get_global_rect().intersects(menu._main_box.get_global_rect()))),
+					"E91 corner labels follow the space below the buttons")
 	lobby.net.free()
 	print("UI scale failures: ", _failures)
 	get_tree().quit(int(_failures > 0))
