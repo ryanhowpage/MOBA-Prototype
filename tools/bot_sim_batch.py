@@ -83,29 +83,37 @@ def partial_log(args, out):
     return Path(f"{out}.{digest.hexdigest()[:12]}.partial.jsonl")
 
 
-def run_one(args, seed, swap, extra_flags=()):
+def run_sim(args, flags):
+    """Plays one match and returns its SIM_JSON summary, or {"error": ...}."""
     cmd = [args.godot, "--headless", "--path", ".", "--fixed-fps", "30",
-           "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes,
-           "--roster-seed=%d" % seed]
-    if swap:
-        cmd.append("--swap-sides")
-    if args.feature:
-        cmd.append("--feature=" + args.feature)
-        if args.solo:
-            cmd.append("--feature-solo")
-    if getattr(args, "decision_log_dir", None):
-        stem = f"seed{seed}" + ("_swap" if swap else "")
-        cmd.append(f"--decision-log={args.decision_log_dir.resolve() / (stem + '.dlog')}")
-    cmd.extend(getattr(args, "extra", ()))
-    cmd.extend(extra_flags)
+           "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes, *flags]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=args.timeout).stdout
     except subprocess.TimeoutExpired:
-        return {"roster_seed": seed, "swapped": swap, "error": "timeout"}
+        return {"error": "timeout"}
     for line in out.splitlines():
         if line.startswith("SIM_JSON "):
             return json.loads(line[len("SIM_JSON "):])
-    return {"roster_seed": seed, "swapped": swap, "error": "no SIM_JSON line"}
+    return {"error": "no SIM_JSON line", "tail": out[-400:]}
+
+
+def run_one(args, seed, swap, extra_flags=()):
+    flags = ["--roster-seed=%d" % seed]
+    if swap:
+        flags.append("--swap-sides")
+    if args.feature:
+        flags.append("--feature=" + args.feature)
+        if args.solo:
+            flags.append("--feature-solo")
+    if getattr(args, "decision_log_dir", None):
+        stem = f"seed{seed}" + ("_swap" if swap else "")
+        flags.append(f"--decision-log={args.decision_log_dir.resolve() / (stem + '.dlog')}")
+    flags.extend(getattr(args, "extra", ()))
+    flags.extend(extra_flags)
+    r = run_sim(args, flags)
+    if "error" in r:
+        return {"roster_seed": seed, "swapped": swap, "error": r["error"]}
+    return r
 
 
 def main():
