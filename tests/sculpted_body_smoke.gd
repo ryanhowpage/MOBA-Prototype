@@ -22,6 +22,8 @@ func _ready() -> void:
 		if f.ends_with(".res"):
 			ids.append(f.get_basename())
 	_check(not ids.is_empty(), "found %d sculpted meshes" % ids.size())
+	_check(_tiny(Basis.from_scale(Vector3.ONE * 0.001), 0.002) and not _tiny(Basis.from_scale(Vector3(0.001, 1, 1)), 0.002),
+		"only pieces tiny on every side count as hidden")
 	for id in ids:
 		_check(ResourceLoader.exists("res://data/%s.tres" % AnyModel.PETS.get(id, id)), "%s has Voyager data" % id)
 		var data: ChampionData = AnyModel.data(id)
@@ -163,8 +165,13 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 
 ## True for a hidden or shrunk piece: it waits inside the body, drawn as nothing.
 static func _parked(m: ChampionModel, sb: SculptedBody, i: int) -> bool:
-	return sb.skeleton.get_bone_global_pose(i).basis.x.length() < 0.002 \
-		and (not sb.drivers[i].is_visible_in_tree() or BlendedBody.model_xform(m, sb.drivers[i]).basis.x.length() < 0.02)
+	return _tiny(sb.skeleton.get_bone_global_pose(i).basis, 0.002) \
+		and (not sb.drivers[i].is_visible_in_tree() or _tiny(BlendedBody.model_xform(m, sb.drivers[i]).basis, 0.021))
+
+
+## Small along every axis: a thin plate still shows and has to stay in place.
+static func _tiny(b: Basis, size: float) -> bool:
+	return maxf(b.x.length(), maxf(b.y.length(), b.z.length())) < size
 
 
 ## Worst gap between where a plain bone sits against the nearest plain bone
