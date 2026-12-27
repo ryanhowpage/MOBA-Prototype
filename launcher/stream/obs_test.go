@@ -368,6 +368,30 @@ func TestRealCast(t *testing.T) {
 		must("open", e.do(order{Action: "set_up"}))
 	}
 	wait("ready", func() bool { return e.obsState == obsReady && e.mic == castMic && e.micOn && e.gameOn })
+	// Scenes from before the cameras: the app adds them, listed first.
+	lister := obj{"sceneName": sceneHidden, "inputName": webcamLister, "inputKind": kind.camera, "inputSettings": obj{}, "sceneItemEnabled": false}
+	if got, err := c.call("GetSceneItemList", obj{"sceneName": sceneHidden}); err != nil {
+		t.Fatal(err)
+	} else if !slices.Contains(names(got, "sceneItems", "sourceName"), webcamLister) {
+		_, err = c.call("CreateInput", lister)
+		must("lister", err)
+	}
+	for range 2 {
+		must("make the camera", makeCamera(c, 0))
+	}
+	for _, scene := range []string{"Draft", "Match"} {
+		got, err := c.call("GetSceneItemList", obj{"sceneName": scene})
+		must(scene, err)
+		n := 0
+		for _, s := range names(got, "sceneItems", "sourceName") {
+			if s == castCamera {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Fatal(scene, "has", names(got, "sceneItems", "sourceName"))
+		}
+	}
 	if wins := os.Getenv("RELAY_OBS_WINDOWS"); wins != "" { // a picture stands in for the call
 		window := filepath.Join(wins, "claude.png")
 		for range 2 {
@@ -376,7 +400,7 @@ func TestRealCast(t *testing.T) {
 		must("call", setCall(c, 1, window))
 		items, err := c.call("GetSceneItemList", obj{"sceneName": "Draft"})
 		must("draft", err)
-		if got := names(items, "sceneItems", "sourceName"); !slices.Equal(got, []string{castCamera2, castCalls[1], castCallSound}) {
+		if got := names(items, "sceneItems", "sourceName"); !slices.Equal(got, []string{castCamera2, castCalls[1], castCamera, castCallSound}) {
 			t.Fatal("Draft has", got)
 		}
 		e.readWebcams(c)

@@ -45,7 +45,7 @@ func (e *engine) state() obj {
 		"mode": s.Mode, "play_allowed": s.PlayAllowed, "streamer": s.Uses, "relay_engine": e.engineExe != "", "stream_key": s.StreamKey != "",
 		"scene": e.scene, "scenes": scenes, "hidden": e.scene == sceneHidden, "hotkey": e.hotkey,
 		"mic": e.micOn, "has_mic": e.mic != "", "mic_heard": time.Since(e.heard) < 2*time.Second, "mics": e.mics, "game_sound": e.gameOn, "pc_sound": e.pcOn,
-		"windows": e.windows, "cameras": e.cameras, "webcams": e.webcams, "webcam_there": e.webcamThere, "calls": e.calls, "has_call": e.hasCall, "call_sound": e.callOn,
+		"windows": e.windows, "cameras": e.cameras, "webcams": e.webcams, "calls": e.calls, "has_call": e.hasCall, "call_sound": e.callOn,
 		"game": game, "clips": clips, "clips_note": e.clipsNote, "clips_on": e.buffer,
 		"settings": shown, "chat_link": s.ChatURL != "", "alerts_link": s.AlertsURL != "",
 		"cards_secret": s.CardsSecret != "", "cards_note": e.cardsNote, "cards_live": e.cardsLive, "cards_good": e.cardsGood,

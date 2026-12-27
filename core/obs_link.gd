@@ -48,6 +48,7 @@ const CAMERAS := ["Caster 1 Camera", "Caster 2 Camera"]
 ## (launcher/stream/calls.go), and `webcams` has them as CALL + the window.
 const CALLS := ["Caster 1 Call", "Caster 2 Call"]
 const CALL := "call:"
+const CALL_SOUND := "Caster Call Sound"
 const LEFT := "Set up stopped, as OBS moved to another scene collection. Press Set Up Scenes to finish"
 const RETRY_SECONDS := 3.0
 const ANSWER_SECONDS := 10.0
@@ -754,7 +755,7 @@ func _set_up() -> String:
 ## Whether the scene `s` still holds only what the app put there, its picture
 ## where it was.
 static func _untouched(s: String, items: Array, size: Vector2) -> bool:
-	var ours := (sources() + looks(s)).map(func(l: Array) -> String: return l[0])
+	var ours := (sources() + looks(s)).map(func(l: Array) -> String: return l[0]) + CALLS + [CALL_SOUND]
 	var seen := []
 	for item: Dictionary in items:
 		var n := str(item.get("sourceName", ""))

@@ -561,16 +561,16 @@ function drawSetup(s, ready, set, cast, relay, Obs) {
 }
 function drawCasters(s, ready) {
   for (const i of [0, 1]) {
-    const cam = s.webcams[i], can = ready && s.webcam_there[i];
+    const cam = s.webcams[i], can = ready;
     options($("webcam" + i), can ? [...(s.cameras || []), ...(s.calls || []).map(c => ({value: c.value, name: "Discord: " + c.name}))] : [], can ? cam : "", "No Camera");
     $("webcam" + i).disabled = !can;
     const b = $("camera" + i); b.textContent = cam ? "Camera: On" : "Camera: Off"; b.className = cam ? "on" : ""; b.setAttribute("aria-pressed", !!cam); b.disabled = !can;
     if (!cam || !can) $("cam" + i).hidden = true;
   }
-  $("call-row").hidden = !s.has_call; $("call-hint").hidden = !ready || !s.webcam_there[0];
+  $("call-row").hidden = !s.has_call; $("call-hint").hidden = !ready;
   toggle("call", s.call_sound, "Call Sound", ready);
   $("cast-hint").textContent = !ready ? "Webcams can be picked once the broadcast scenes are open. See the box at the top."
-    : !s.webcam_there[0] ? "The broadcast scenes have no cameras yet. Press Set Up Scenes in the Spectator."
+    : !(s.cameras || []).length ? "OBS finds no webcam on this PC. Check that it is plugged in, and that Windows lets desktop apps use it: Settings, Privacy And Security, Camera."
     : (s.webcams[0] && s.webcams[1] ? "Both cameras show in Draft and Standings. During a match only the first one does." : "Sitting together? Keep the second camera off, and the first one shows both names.");
 }
 for (const i of [0, 1]) {
@@ -580,7 +580,7 @@ for (const i of [0, 1]) {
 // The casters' own pictures, about two a second.
 function faces() {
   const on = now && now.obs === "ready" && now.mode === "cast" && screen === "cast" && !document.hidden;
-  const waits = [0, 1].map(i => on && now.webcams[i] && now.webcam_there[i] ? new Promise(done => {
+  const waits = [0, 1].map(i => on && now.webcams[i] ? new Promise(done => {
     const img = new Image();
     img.onload = () => { if (now.webcams[i]) { $("cam" + i).src = img.src; $("cam" + i).hidden = false; } done(); };
     img.onerror = () => { $("cam" + i).hidden = true; done(); };

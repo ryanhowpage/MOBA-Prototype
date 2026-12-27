@@ -380,14 +380,19 @@ func (e *engine) setWebcam(who int, value string) error {
 	e.mu.Lock()
 	was, there := e.webcams, e.webcamThere[who]
 	e.mu.Unlock()
-	if !there {
-		return errors.New("The broadcast scenes have no place for this camera yet. Press Set Up Scenes in the Spectator")
-	}
 	if value != "" && value == was[1-who] {
 		if strings.HasPrefix(value, callPrefix) {
 			return errors.New("The other caster has that call")
 		}
 		return errors.New("The other caster has that webcam. Windows gives a webcam to one of them at a time")
+	}
+	if !there {
+		if value == "" {
+			return nil
+		}
+		if err := makeCamera(c, who); err != nil {
+			return err
+		}
 	}
 	window, call := strings.CutPrefix(value, callPrefix)
 	webcam := value
@@ -501,7 +506,7 @@ func (e *engine) findDevices(c *obsClient) {
 	if !look {
 		return
 	}
-	cams, _ := choices(c, castCamera, kind.cameraField)
+	cams, _ := listWebcams(c) // the page says what to check when there are none
 	mics, _ := choices(c, castMic, "device_id")
 	e.mu.Lock()
 	e.cameras, e.mics = cams, mics

@@ -19,6 +19,7 @@ type studioOBS struct {
 	inputs      map[string]obj // settings by input, in the open collection
 	asked       []string
 	items       map[string][]string // each scene's sources
+	webcams     []obj               // what OBS lists, nil for a stand-in
 	told        [][]any             // the casters' names sent to the game
 }
 
@@ -77,12 +78,18 @@ func (f *studioOBS) answer(request string, d obj) (obj, int) {
 		f.items[scene] = append(f.items[scene], name)
 		return obj{"sceneItemId": len(f.items[scene])}, 0
 	case "SetSceneItemTransform":
-		if tf := d["sceneItemTransform"].(obj); f.items["Draft"] != nil && scene != sceneHidden && (len(tf) != 1 || tf["positionX"] != 5.0) {
+		if tf := d["sceneItemTransform"].(obj); f.webcams == nil && f.items["Draft"] != nil && scene != sceneHidden && (len(tf) != 1 || tf["positionX"] != 5.0) {
 			return nil, 400 // only what OBS lets a program set
 		}
 	case "GetInputPropertiesListPropertyItems":
 		if name == castPicture {
 			return obj{"propertyItems": []obj{{"itemName": "x", "itemValue": "General:Chrome:Discord.exe"}, {"itemName": "y", "itemValue": "Notes:Notepad:notepad.exe"}}}, 0
+		}
+		if f.webcams != nil {
+			if f.inputs[name] == nil {
+				return nil, obsNotFound
+			}
+			return obj{"propertyItems": f.webcams}, 0
 		}
 	case "BroadcastCustomEvent":
 		f.told = append(f.told, d["eventData"].(obj)[castersKey].([]any))
@@ -598,5 +605,32 @@ func TestDiscordCall(t *testing.T) {
 	}
 	if e.settings().Camera != "" {
 		t.Fatal("a call is never Play's webcam")
+	}
+}
+
+// The scenes on DEV before the looks have no cameras. The app adds them.
+func TestOldScenesGetCameras(t *testing.T) {
+	f := newStudio()
+	f.open, f.collections[castCollection] = castCollection, slices.Clone(castScenes)
+	delete(f.inputs, castCamera)
+	delete(f.inputs, castCamera2)
+	f.webcams = []obj{{"itemName": "Desk Cam", "itemValue": "desk"}, {"itemName": "Side Cam", "itemValue": "side"}}
+	e, c := casting(t, f)
+	for range 2 {
+		if err := e.poll(c, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(e.cameras) != 2 || f.inputs[castCamera] != nil {
+		t.Fatal("the webcams are listed, and nothing is on air for it:", e.cameras, f.items)
+	}
+	if err := e.setWebcam(1, "side"); err != nil || f.inputs[castCamera2][kind.cameraField] != "side" {
+		t.Fatal(err, f.inputs)
+	}
+	if err := e.setWebcam(0, "desk"); err != nil || f.inputs[castCamera][kind.cameraField] != "desk" {
+		t.Fatal(err, f.inputs)
+	}
+	if !slices.Contains(f.items["Match"], castCamera) || slices.Contains(f.items["Match"], castCamera2) || !slices.Contains(f.items["Draft"], castCamera2) {
+		t.Fatal(f.items)
 	}
 }
