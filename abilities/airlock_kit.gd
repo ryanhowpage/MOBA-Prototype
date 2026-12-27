@@ -9,7 +9,6 @@ var ability: AbilityData
 var left := 0.0
 var visual_only := false
 var lost_primary := false
-var countdown: Label3D
 var serial := 0
 
 static func belongs(u) -> bool:
@@ -154,19 +153,7 @@ func _ready() -> void:
 		return
 	doors.append(self)
 	if AbilityFx.enabled():
-		var ring := MeshInstance3D.new()
-		var mesh := TorusMesh.new()
-		mesh.inner_radius = ability.radius - 0.06
-		mesh.outer_radius = ability.radius + 0.06
-		ring.mesh = mesh
-		ring.position.y = 0.06
-		ring.material_override = DarkRelay.glow_mat(Color("#bfe9ff"), 1.4)
-		add_child(ring)
-		countdown = Label3D.new()
-		countdown.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		countdown.position.y = 2.8
-		add_child(countdown)
-		countdown.text = str(ceili(left))
+		AirlockFx.door_zone(self)
 
 func _exit_tree() -> void:
 	doors.erase(self)
@@ -182,8 +169,6 @@ func _process(delta: float) -> void:
 			vent()
 			queue_free()
 		return
-	if countdown != null:
-		countdown.text = str(maxi(0, ceili(left)))
 	if left <= 0.0 or (not visual_only and not active()):
 		if not visual_only and is_instance_valid(caster):
 			Game.emit_fx("passive", caster, global_position, {"effect":"door_open", "px":global_position.x, "pz":global_position.z})
@@ -226,14 +211,7 @@ static func show_mark(t, on: bool) -> void:
 	if ring == null:
 		if not on:
 			return
-		ring = MeshInstance3D.new()
-		ring.name = "AirlockIsolation"
-		var mesh := TorusMesh.new()
-		mesh.inner_radius = t.radius + 0.12
-		mesh.outer_radius = t.radius + 0.2
-		ring.mesh = mesh
-		ring.material_override = DarkRelay.glow_mat(Color("#bfe9ff"), 1.2)
-		ring.position.y = 0.06
+		ring = AirlockFx.seal(t)
 		t.add_child(ring)
 	ring.visible = on
 
