@@ -100,6 +100,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Collapses your fields within %s m. Enemies inside take %s damage, gain %d Residue, are pulled %s m toward the field's center and are rooted for %s s (they cannot walk or dash)." % [rad, dmg, a.residue_gain, _n(a.pull_distance), _n(a.root_duration)]
 		"wick":
 			s = "Tethers an enemy within %s m for %s s. Every half second it takes %s damage and gains %d Residue. Breaks beyond %s m." % [rng, _n(a.leash_duration), dmg, a.residue_gain, _n(a.leash_range)]
+			s += " You move %s%% faster toward the tethered enemy." % _n(a.move_speed_pct * 100.0)
 		"seep":
 			s = "Travels untargetably up to %s m, or between fields within %s m. Your next attack within %s s adds %s damage and %d Residue." % [rng, _n(a.field_reach), _n(a.buff_duration), dmg, a.residue_gain]
 		"crystallize":

@@ -31,5 +31,8 @@ func _ready() -> void:
 	var white_out: AbilityData = load("res://data/albedo.tres").abilities[3]
 	_check(AbilityText.effect(white_out).contains("can't see out of it and take"), "D24 White Out")
 
+	var wick: AbilityData = load("res://data/zerus.tres").abilities[0].form_variant
+	_check(AbilityText.effect(wick).contains("15% faster toward the tethered enemy"), "D33 Wick")
+
 	print("Text regression failures: ", failures)
 	get_tree().quit(1 if failures else 0)
