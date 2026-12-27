@@ -2195,7 +2195,7 @@ func _takes_queue() -> bool:
 
 ## True while this server may play matches from the unranked queue at all.
 func is_open_to_queue() -> bool:
-	return is_server and ranked == null and not _is_draining() and not _tournament() and comp.password == "" \
+	return is_server and ranked == null and not _is_draining() and (not _tournament() or (phase == PHASE_LOBBY and _referees.is_empty() and _takes_queue())) and comp.password == "" \
 		and comp.event_match == "" and not accounts.tickets.audiences.is_empty()
 
 

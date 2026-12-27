@@ -50,6 +50,10 @@ func empty_custom() -> void:
 	check(s.map_id == "prime" and s._seats.size() == 2 and s._seats[0].size() == 4, "startup seats restored")
 	s.comp.draft_format = "tournament"
 	s._peers[7] = {"name": "Pilot", "team": 0, "seat": 0, "champ": null}
+	check(s.is_lobby_waiting(), "custom tournament gets queue warning")
+	s._referees[9] = true
+	check(not s.is_open_to_queue(), "referee keeps tournament private")
+	s._referees.clear()
 	s._on_peer_disconnected(7)
 	check(s.is_free_for_queue(), "last player leaving restores the queue")
 	for bots in [false, true]:
