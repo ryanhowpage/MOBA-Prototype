@@ -169,9 +169,10 @@ func _process(delta: float) -> void:
 	if _on and not _departed:
 		_progress = progress()
 	var target := 1.0 if _on and not _departed else 0.0
+	var was := _fade
 	_fade = move_toward(_fade, target, FADE_RATE * delta)
 	_delta = delta
-	if _built:
+	if _built and (_fade > 0.0 or was > 0.0):
 		_draw()
 
 
