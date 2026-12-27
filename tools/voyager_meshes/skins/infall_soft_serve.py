@@ -18,7 +18,7 @@ from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import infall as own
 from voyagers import o6kit as k
 
-VANILLA, BERRY, CHOC, CHOC_DK, CARAMEL = "FFF0D2", "F6B7A8", "5A2420", "3A1614", "D98A2E"
+VANILLA, BERRY, CHOC, CHOC_DK, CARAMEL = "FFF0D2", "F3988A", "5A2420", "3A1614", "D98A2E"
 WAFFLE, WAFFLE_DK = "E0A860", "B87434"
 SPRINKLES = ("FFFFFF", "FFCB3A", "8ED8C0", "F58A3A", "B48AE8")
 CONE = .50
@@ -45,7 +45,7 @@ def twist(s):
             lobe = abs(math.sin(u * 3))
             grow = 1.02 + .16 * lobe ** .7
             col = van if math.sin(u * 3) > 0 else ber
-            col = tuple(x * lerp(.80, 1.0, lobe ** .5) for x in col)
+            col = tuple(x * lerp(.62, 1.0, lobe ** .5) for x in col)
             ring.append(paint.vert(bm, diver.round_(max(t, 0), a, .014, grow) + Vector((0, -min(t, 0) * .965, 0)), col))
         grid.append(ring)
     for a, b in zip(grid, grid[1:]):

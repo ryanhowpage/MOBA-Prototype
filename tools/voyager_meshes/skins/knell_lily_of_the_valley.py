@@ -11,13 +11,13 @@ Pivots of its own (entities/models/skins/knell_lily_of_the_valley.gd):
 
 import math
 
-import numpy as np
 import vm
 from skinkit import Pen, Skin
 from skins import _night as night
 from skins import _sea_life as sea
 from skins import _sky as sky
 from skins._court import slim
+from skins._ringer import mantle, mantle_rule, robe_rule
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import knell as own
 from voyagers import o6kit as k
@@ -34,17 +34,6 @@ def on(y, top, low, span=1.0):
 
 
 # ------------------------------------------------------------------ leaves
-
-def robe_rule(b):
-    thighs = [b.leg(n, -.50, -.945)[0] for n in ("leg_l", "leg_r")]
-    robe = b.bone("robe")
-
-    def rule(co):
-        low = smoothstep(-.15, -.85, co[1]) * .38
-        left = smoothstep(-.12, .12, co[0])
-        return {q: w for q, w in {robe: 1 - low, thighs[0]: low * left, thighs[1]: low * (1 - left)}.items() if w > 0}
-    return rule
-
 
 def blade(deg, half, t0, t1, off, curl=.05, fold=.022):
     """A broad leaf lying on the robe from t0 to its point at t1: f(u, v)."""
@@ -87,29 +76,14 @@ def robe(s):
         leaf(swing, blade(deg, half, .0, t1, .020, .075), PALE if name == "_leaf_back" else FRESH, MOSS, "E4EFC8")
 
 
-def mant(deg, t, off=0.0):
-    """The slope of her shoulders, as the mantle lies on it."""
-    a = math.radians(deg)
-    rx = float(np.interp(t, [0, .22, .48, .75, 1], [.104, .196, .292, .336, .346]))
-    rz = float(np.interp(t, [0, .22, .48, .75, 1], [.098, .138, .172, .206, .226]))
-    low = .358 + .022 * abs(math.sin(a)) - .035 * max(0, -math.cos(a)) ** 3
-    y = lerp(.752 - .030 * math.cos(a), low, t) + .060 * math.sin(math.pi * min(1, t * 1.05)) * abs(math.sin(a))
-    return Vector((math.sin(a) * (rx + off), y, math.cos(a) * (rz + off) - .004))
-
-
 def collar(s):
     b = s.b
-    torso, arms = b.bone("torso"), (b.bone("arm_l", "upper"), b.bone("arm_r", "upper"))
-
-    def rule(co):
-        t = smoothstep(.15, .28, abs(co[0])) * .55 * smoothstep(.72, .55, co[1])
-        return {torso: 1 - t, arms[0 if co[0] > 0 else 1]: t} if t > 0 else {torso: 1.0}
-    pen = Pen(b, "torso", rule)
+    pen = Pen(b, "torso", mantle_rule(b))
 
     def lay(deg, half, t0, t1, off):
         def at(u, v, lift=0.0):
             w = half * math.sin(math.pi * min(.26 + .74 * v ** 1.1, 1.0)) ** .75
-            return mant(deg + u * w, min(lerp(t0, t1, v), 1.0), off + lift - .014 * (1 - abs(u)) ** 1.5 + .030 * v ** 5)
+            return mantle(deg + u * w, min(lerp(t0, t1, v), 1.0), off + lift - .014 * (1 - abs(u)) ** 1.5 + .030 * v ** 5)
         return at
     for i in range(8):
         leaf(pen, lay(22.5 + 45 * i, 27, .10, .92, .016), "B9D08E", MOSS, "EEF6D0", 6, 6, (.36, .66))
