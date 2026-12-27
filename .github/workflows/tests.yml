@@ -142,12 +142,9 @@ jobs:
       - name: Run event service tests
         run: python3 -m unittest discover -s deploy/events -p 'test_*.py' -v
 
-      # Without test_bot_builds: the saved bot item builds no longer match their
-      # generator, and whether to make them again is still to be decided.
       - name: Run tools tests
         run: |
           for test in tools/test_*.py; do
-            if [ "$test" = tools/test_bot_builds.py ]; then continue; fi
             python3 -m unittest discover -s tools -p "$(basename "$test")" -v
           done
 

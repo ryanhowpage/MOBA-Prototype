@@ -23,6 +23,14 @@ DATA = Path(__file__).resolve().parents[1] / "data"
 CATALOG = "bot_build_candidates.json"
 WEIGHTS = "bot_build_weights.json"
 
+# A focused passive build for each role, kept beside the four generated swaps.
+PASSIVE_PATHS = {
+    "kite": "recon_sidearm fleet_greaves hairtrigger_carbine overclock_rail deadeye_scope hullbreaker_lance armor_breaker",
+    "ion": "apprentice_tome focus_greaves zenith_orb nova_lattice blazing_codex wellspring_orb pulsar_focus",
+    "sharkbite": "leech_coil overcharge_greaves leech_core thermite_codex chrono_charm blazing_codex last_stand_aegis",
+    "hush": "leech_coil overcharge_greaves nightfall_shard void_siphon blazing_codex chrono_charm umbral_lens",
+}
+
 
 def fields(path):
     # Only the final resource, not stats from its active ability.
@@ -69,13 +77,6 @@ def candidates():
             return False
         return "active" not in items[item] or sum("active" in items[i] for i in ids) < limit
 
-    # Keep the four generated swaps and add a focused passive build for each role.
-    passive_paths = {
-        "kite": "recon_sidearm fleet_greaves hairtrigger_carbine overclock_rail deadeye_scope hullbreaker_lance armor_breaker",
-        "ion": "apprentice_tome focus_greaves zenith_orb nova_lattice blazing_codex wellspring_orb pulsar_focus",
-        "sharkbite": "leech_coil overcharge_greaves leech_core thermite_codex chrono_charm blazing_codex last_stand_aegis",
-        "hush": "leech_coil overcharge_greaves nightfall_shard void_siphon blazing_codex chrono_charm umbral_lens",
-    }
     result = {}
     for voyager, builds in sorted(paths.items()):
         options = result[voyager] = []
@@ -113,8 +114,8 @@ def candidates():
             count += add(ids[:pos] + [k] + ids[pos+1:], False)
             if count == 4:
                 break
-        if voyager in passive_paths:
-            add(passive_paths[voyager].split(), False)
+        if voyager in PASSIVE_PATHS:
+            add(PASSIVE_PATHS[voyager].split(), False)
     return result
 
 
