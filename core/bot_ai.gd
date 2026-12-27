@@ -168,7 +168,7 @@ func _reading() -> float:
 		return 1.0
 	if Game.match_time >= _misread_until:
 		_misread_until = Game.match_time + BotSheetRules.get_rules().odds_error_seconds * _rng.randf_range(0.7, 1.3)
-		_misread = pow(1.0 + _odds_error, _rng.randf_range(-1.0, 1.0))
+		_misread = pow(1.0 + _odds_error, _rng.randf_range(-0.5, 1.0))
 	return _misread
 
 

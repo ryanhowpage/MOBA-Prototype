@@ -38,8 +38,10 @@ static var _cached: BotSheetRules = null
 
 @export_group("Fight Sense")
 ## How far off its reading of a fight can be: 0.4 reads an even fight as
-## anything from 1 / 1.4 to 1.4. It changes its mind every few seconds.
-@export var odds_error: Array[float] = [0.8, 0.45, 0.25, 0.1, 0.0]
+## anything up to 1.4 times better than it is, and as much as half that
+## worse. It leans to bravery, so a poor reader joins fights it should leave.
+## It changes its mind every few seconds.
+@export var odds_error: Array[float] = [2.0, 0.9, 0.25, 0.1, 0.0]
 @export var odds_error_seconds := 6.0
 
 @export_group("Map Sense")
@@ -85,11 +87,11 @@ static var _cached: BotSheetRules = null
 ## 1 is Farm First, 5 is Push First.
 @export var towers := {
 	"push_numbers": [4, 3, 2, 1, 1],
-	"lead_push_minute": [40.0, 15.0, 6.0, 4.0, 2.0],
-	"lead_push_levels": [1.3, 1.15, 1.07, 1.04, 1.01],
-	"lead_push_gold": [1.5, 1.3, 1.15, 1.08, 1.03],
+	"lead_push_minute": [40.0, 15.0, 6.0, 5.0, 4.0],
+	"lead_push_levels": [1.3, 1.15, 1.07, 1.0, 0.92],
+	"lead_push_gold": [1.5, 1.3, 1.15, 1.05, 0.95],
 	"siege_min_hp": [0.6, 0.45, 0.35, 0.3, 0.25],
-	"siege_odds": [1.3, 1.1, 0.9, 0.75, 0.6],
+	"siege_odds": [1.3, 1.1, 0.9, 0.8, 0.7],
 	"siege_finish_seconds": [0.0, 2.0, 3.5, 5.0, 6.5],
 	"siege_first_clear": [30.0, 22.0, 16.0, 13.0, 10.0],
 }

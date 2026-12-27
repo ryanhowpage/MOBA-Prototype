@@ -106,6 +106,9 @@ var _beacon_open_samples := 0
 var _deaths_outnumbered := 0
 var _outnumbered_by_team := [0, 0, 0]
 var _team_metrics := false
+var _managers := {}
+var _push_samples := [0, 0]
+var _plan_samples := 0
 ## --trace=S: a line every S game seconds on what each bot is doing.
 var _trace := 0.0
 var _trace_next := 0.0
@@ -273,6 +276,14 @@ func _start() -> void:
 	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
 		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
+	var log: ManagerMatchLog = null
+	if _team_metrics:
+		var seats := [0, 0, 0]
+		for c in _champs():
+			c.set_meta("bot_slot", seats[c.team])
+			seats[c.team] += 1
+		log = ManagerMatchLog.new()
+		log.start()
 	var decisions: DecisionLog
 	if _decision_path != "":
 		decisions = DecisionLog.new()
@@ -291,15 +302,22 @@ func _start() -> void:
 		await get_tree().process_frame
 		if decisions != null:
 			decisions.tick()
+		if log != null:
+			log.tick(Game.match_time)
 		if Game.match_time >= next_sample:
 			next_sample = Game.match_time + SAMPLE
 			_sample()
 			_sample_items()
+			for t in _push_samples.size():
+				_push_samples[t] += int(BotTeamPlan.for_team(t).objective == "push")
+			_plan_samples += 1
 			if _verbose and int(Game.match_time) % _verbose_every == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
 	if decisions != null:
 		decisions.close(_winner)
+	if log != null:
+		_managers = log.finish(Game.match_time)
 	_sample_items()  # Flush any unsignalled changes since the last tick before both reports.
 	print(_report(wall_s))
 	if _items_path != "":
@@ -753,6 +771,8 @@ func _report(wall_s: float) -> String:
 	}
 	if _team_metrics:
 		summary["deaths_outnumbered_by_team"] = _outnumbered_by_team.slice(0, nt)
+		summary["managers"] = _managers
+		summary["push_share"] = _push_samples.map(func(n): return snappedf(n / maxf(_plan_samples, 1.0), 0.001))
 	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, deaths_by %s, stray_credited %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
 		% [minutes, wall_s, _winner, str(summary.kills), str(deaths_by), str(summary.stray_credited), _fights.size(), tfs.size(), obj_fights.size(), obj_tfs.size(),
 		_contested.size(), str(contests), str(jungle_cs), str(jungler_cs), str(summary.major_camps_taken), str(summary.drone_packs_taken), str(summary.gate_wins), str(summary.structures_lost), _first_structure / 60.0, str(structures_left)]) \
