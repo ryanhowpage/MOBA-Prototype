@@ -1,8 +1,8 @@
 extends Node
 ## Headless test: every sculpted Voyager mesh (art/voyager_meshes/<id>.res,
 ## built in Blender by tools/voyager_meshes) still fits its Voyager's model
-## and moves with it. Checks that the mesh attaches in place of the parts
-## (and of any blended body), every surface has a material, the parts it
+## and moves with it. Checks that the mesh attaches in place of the parts,
+## every surface has a material, the parts it
 ## replaces stop drawing while kept effect parts still draw, each bone
 ## follows its node, knees bend in the walk, a deep crouch folds the knee
 ## instead of pushing the foot through the floor, no triangle tears through
@@ -12,7 +12,6 @@ extends Node
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
-const POSES := preload("res://tools/blended_bodies/export_parts.gd")
 var _failures := 0
 
 
@@ -32,7 +31,6 @@ func _ready() -> void:
 			m.free()
 			continue
 		var sb := m.sculpted
-		_check(m.blended == null, "%s: the sculpted mesh replaces the blended body" % id)
 		var mesh: ArrayMesh = sb.body.mesh
 		var roles: PackedStringArray = mesh.get_meta("roles")
 		var all_mats := true
@@ -298,8 +296,8 @@ func _worst_stretch(m: ChampionModel, data: ChampionData) -> float:
 	# length. Listed again whenever another bone turns out scaled.
 	var edges := []
 	var listed := -1
-	for step in POSES.pose_script():
-		POSES._play(m, step, data)
+	for step in _pose_script():
+		_play(m, step, data)
 		for i in sb.drivers.size():
 			var sc := BlendedBody.model_xform(m, sb.drivers[i]).basis.get_scale()
 			if BlendedBody.shown_in_model(m, sb.drivers[i]) and (sc - Vector3.ONE).length() > 0.05:
@@ -367,10 +365,8 @@ static func _edges(V: PackedVector3Array, B: PackedInt32Array, W: PackedFloat32A
 ## skipped (the parts draw).
 func _stale_check(id: String) -> void:
 	SculptedBody.enabled = false
-	BlendedBody.enabled = false
 	var plain := AnyModel.create(id, Color(0.3, 0.55, 1.0))
 	SculptedBody.enabled = true
-	BlendedBody.enabled = true
 	var mesh: ArrayMesh = load(SculptedBody.DIR + id + ".res")
 	var bones: PackedStringArray = SculptedBody.followed_paths(mesh.get_meta("bones"))
 	var before := SculptedBody.signature(plain, bones)
@@ -390,3 +386,41 @@ func _check(ok: bool, what: String) -> void:
 	print(("PASS " if ok else "FAIL ") + what)
 	if not ok:
 		_failures += 1
+
+
+## The poses: each entry is [event, frames, speed, winding]. Each entry is
+## one sample, taken after its frames at 30 fps. Long idle catches props that
+## spin; casts and death catch weapons that swing loose or drop.
+static func _pose_script() -> Array:
+	var steps: Array = []
+	for i in 30:
+		steps.append(["", 10, 0.0, false])
+	for i in 8:
+		steps.append(["", 4, 3.8, false])
+	# CQ..CR: second-form casts (Zerus condensed, Sharkbite's Jarvis).
+	for ev in ["attack", "Q", "W", "E", "R", "CQ", "CW", "CE", "CR"]:
+		steps.append(["", 6, 0.0, true])
+		steps.append([ev, 1, 0.0, false])
+		for i in 14:
+			steps.append(["", 3, 0.0, false])
+	steps.append(["death", 1, 0.0, false])
+	for i in 12:
+		steps.append(["", 5, 0.0, false])
+	return steps
+
+
+static func _play(m: ChampionModel, step: Array, data: ChampionData) -> void:
+	match step[0]:
+		"attack": m.on_attack()
+		"death": m.on_death()
+		"": pass
+		_:
+			# Cast the way Champion does: the key picks the model's pose, the
+			# ability's kind sets how long it plays.
+			var key: String = step[0]
+			var slot := "QWER".find(key.right(1))
+			var a = data.abilities[slot] if slot < data.abilities.size() else null
+			m.cast_key = key
+			m.on_cast(a.kind if a is AbilityData else "")
+	for f in step[1]:
+		m.update_state(1.0 / 30.0, step[2], 3.75, step[3], false)

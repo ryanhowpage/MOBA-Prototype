@@ -271,11 +271,3 @@ func _death_extra(d: float) -> void:
 		bird.scale = Vector3.ONE * maxf(0.001, 1.32 * smoothstep(0.0, 0.32, land) if i == 0 else 0.001)
 		bird.position = Vector3(0.86, 1.53, -0.36).lerp(Vector3(0, 0.52, 0.05), land) if i == 0 else Vector3(0, 0.1, 0)
 		bird.rotation = Vector3(-0.16 * (1.0 - land), -0.91 + 1.83 * smoothstep(0.85, 0.93, d) - 1.3 * smoothstep(0.94, 1.0, d), 0)
-
-
-func on_revive() -> void:
-	if not dying:
-		return
-	super()
-	_reset_coat()
-	_pose(0.0)

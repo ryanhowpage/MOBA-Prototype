@@ -73,26 +73,11 @@ func _pose(delta: float) -> void:
 				deg_to_rad(SPREAD * (4 - i)) * span + 0.036 * wave + 0.06 * tremor)
 	_crest.rotation = Vector3(-0.25 * run + 0.13 * thrust + 0.27 * action, 0, 0.22 * shake * sin(43.0 * ft))
 	_train.rotation = Vector3(-0.34 * absf(step) - 0.15 * action, 0.23 * gait_wave(-1.16), 0.37 * gait_wave(-1.6))
-	if proud > 0.0:
-		_join_hands()
-
-
-func _join_hands() -> void:
-	if not is_inside_tree():
-		return
-	var a := hand_l.global_position
-	var b := hand_r.global_position
-	var span := a.distance_to(b)
-	if span > 0.01:
-		_arc.look_at_from_position((a + b) * 0.5, b, Vector3.UP)
-		_arc.rotate_object_local(Vector3.UP, PI * 0.5)
-		_arc.scale.x = span
 
 
 func _recall_pose(w: float) -> void:
 	if dying:
 		return
-	_arc.visible = true
 	if fx != null:
 		fx.visible = true
 	if w <= 0.0:
@@ -130,10 +115,8 @@ func _recall_pose(w: float) -> void:
 		_feathers[i].rotation = _feathers[i].rotation.lerp(Vector3(0.14 * wave, fold + 0.44 * wave,
 				deg_to_rad(SPREAD * side) * span + 0.039 * wave), w)
 		_feathers[i].position.z = 0.007 * side * snap * w
-	_arc.visible = vanish * w < 0.74
 	if fx != null:
 		fx.visible = vanish * w < 0.74
-	_join_hands()
 
 
 func _death_extra(d: float) -> void:
@@ -166,7 +149,6 @@ func _death_extra(d: float) -> void:
 		var angle := deg_to_rad(side * (14.0 + 6.0 * drop))
 		_feathers[i].position = Vector3(0, -0.035 * drop, 0)
 		_feathers[i].basis = Basis(Vector3.RIGHT, -0.18 - 1.38 * drop) * Basis(Vector3.BACK, angle)
-	_arc.visible = false
 
 
 func on_revive() -> void:

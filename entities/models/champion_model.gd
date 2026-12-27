@@ -67,12 +67,6 @@ var recall_w := 0.0
 ## empty for everyone else. Hidden until _recall_pose() or _death_extra() shows it.
 var props := {}
 
-## Per-ability animations: ability key -> move, played over the cast pulse
-## on top of the model's own pose (see _ability_pose for the moves). A move
-## can name an arm: "throw:l" throws with the left arm. Keys not listed
-## keep the model's own cast pose. Every Voyager's four abilities use four
-## different moves, so each one reads apart.
-var ability_anims := {}
 ## How long (seconds) the current cast pose plays: set by on_cast() from the
 ## key and kind. Ultimates play longer so they read bigger than Q/W/E, and
 ## held abilities (laser, long jump) keep their pose while they last.
@@ -82,8 +76,8 @@ const ULT_CAST_LEN := 0.75
 ## (Quasar's beam is posed by its model for the whole channel, so it isn't
 ## listed: its cast pose is the 0.75 s ultimate wind-up.)
 const HELD_CAST_LEN := {"laser": 1.2, "long_jump": 1.5}
-## Keys this model poses itself in _pose() (cast_key == "Q" ...), instead of
-## a move from ability_anims. Listed so tests know every key is covered.
+## Keys this model poses itself in _pose() (cast_key == "Q" ...). Listed so
+## tests know every key is covered.
 var custom_casts: Array = []
 
 ## How this Voyager carries its body: its own breathing, idle flourish,
@@ -126,12 +120,8 @@ var mat_trim: StandardMaterial3D   ## Faction trim without an outline (inner par
 var mat_tint: StandardMaterial3D   ## Softly lit signature color.
 var mat_core: StandardMaterial3D   ## Bright core light (eyes, visors, cells).
 var mat_team: StandardMaterial3D   ## Team-colored glow strips.
-## The baked one-piece body that replaces the main parts, if this Voyager has
-## one (art/bodies/<id>.res); null otherwise.
-var blended: BlendedBody
 ## The sculpted mesh (art/voyager_meshes/<id>.res, built in Blender) that
-## replaces every part, if this Voyager has one; null otherwise. It wins over
-## a blended body.
+## replaces every part, if this Voyager has one; null otherwise.
 var sculpted: SculptedBody
 ## The light of a shot running through the open parts of this Voyager's gun
 ## (GunShots.ROWS); null for everyone else and on the server.
@@ -234,8 +224,6 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	sculpted = SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id))
 	if skin_id != "":
 		VoyagerSkins.wear(self, skin_id)
-	if sculpted == null:
-		blended = BlendedBody.attach(self, voyager_id, mat_hull)
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
@@ -395,8 +383,6 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	if stunned and hips != null and head != null:
 		head.rotation.x += 0.24
 		torso.rotation.x += 0.08
-	if not dying and cast_pulse > 0.0 and ability_anims.has(cast_key):
-		_ability_pose(str(ability_anims[cast_key]))
 	if acts_recall:
 		recall_w = 0.0 if dying else move_toward(recall_w, 1.0 if recalling else 0.0, delta * 4.0)
 		_recall_pose(ease01(recall_w))
@@ -410,8 +396,6 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
 		_death_extra(death_t)
 	fit_robe()
-	if blended != null:
-		blended.sync()
 	if sculpted != null:
 		sculpted.sync()
 	if gun_shots != null:
@@ -507,8 +491,6 @@ func on_revive() -> void:
 	_pose(0.0)
 	if gun_aim != null:
 		gun_aim.apply(0.0)
-	if blended != null:
-		blended.sync()
 	if sculpted != null:
 		sculpted.sync()
 
@@ -771,206 +753,6 @@ func cast_env() -> float:
 	return ease01(cast_pulse * (2.5 if motion == null else motion.cast_snap))
 
 
-## Plays move `spec` ("name" or "name:l" / "name:r" for the arm) over the
-## joints posed this frame. Humanoid moves need humanoid(); bodies without it
-## get a whole-body version.
-func _ability_pose(spec: String) -> void:
-	var move := spec.get_slice(":", 0)
-	var right := not spec.ends_with(":l")
-	var t := cast_t()
-	var w := cast_env()
-	if hips == null:
-		_body_move(move, t, w)
-		return
-	var a: Node3D = arm_r if right else arm_l
-	var o: Node3D = arm_l if right else arm_r
-	var side := 1.0 if right else -1.0   # +1: the moving arm is on the right (-X).
-	match move:
-		"throw":
-			# Overhand throw: a quick cock behind the head, then the whip
-			# forward lands as the shot leaves (casts are instant).
-			var wind := ease01(t / 0.08)
-			var strike := ease01((t - 0.08) / 0.18)
-			_arm(a, Vector3(lerpf(lerpf(-0.4, -2.7, wind), -1.25, strike), 0, -0.25 * side), w)
-			_arm(o, Vector3(-0.7, 0, 0.35 * side), w)
-			torso.rotation.y += (0.45 * wind - 0.75 * strike) * side * w
-			torso.rotation.x += (0.28 * strike - 0.1 * wind) * w
-		"thrust":
-			# Both palms drawn back, then shoved straight out.
-			var wind := ease01(t / 0.07)
-			var strike := ease01((t - 0.07) / 0.15)
-			var x := lerpf(lerpf(-0.3, 0.35, wind), -1.55, strike)
-			_arm(arm_l, Vector3(x, 0, lerpf(0.4, 0.1, strike)), w)
-			_arm(arm_r, Vector3(x, 0, -lerpf(0.4, 0.1, strike)), w)
-			torso.rotation.x += lerpf(-0.12, 0.3, strike) * w
-			leg_l.rotation.x -= 0.35 * strike * w
-			leg_r.rotation.x += 0.25 * strike * w
-		"slam":
-			# Both arms hoisted overhead, then driven into the floor in a crouch.
-			var up := ease01(t / 0.12)
-			var down := ease01((t - 0.14) / 0.12)
-			var x := lerpf(lerpf(-0.5, -2.9, up), -0.7, down)
-			_arm(arm_l, Vector3(x, 0, 0.2), w)
-			_arm(arm_r, Vector3(x, 0, -0.2), w)
-			torso.rotation.x += lerpf(-0.25 * up, 0.6, down) * w
-			hips.position.y -= 0.2 * down * w
-		"spin":
-			# A full whirl with the arms flung wide.
-			hips.rotation.y += TAU * ease01(t * 1.5) * side
-			_arm(arm_l, Vector3(-1.4, 0, 1.3), w)
-			_arm(arm_r, Vector3(-1.4, 0, -1.3), w)
-			torso.rotation.z += 0.15 * w * side
-		"raise":
-			# Both arms lifted high, leaning back, hands trembling with power.
-			var up := ease01(t * 2.5)
-			var shake := sin(time * 38.0) * 0.05 * up
-			_arm(arm_l, Vector3(-2.85 + shake, 0, 0.35), w * up)
-			_arm(arm_r, Vector3(-2.85 - shake, 0, -0.35), w * up)
-			torso.rotation.x -= 0.25 * up * w
-			hips.position.y += 0.05 * up * w
-			if head != null:
-				head.rotation.x -= 0.35 * up * w
-		"guard":
-			# Forearms crossed in front of the chest, braced in a crouch.
-			_arm(arm_l, Vector3(-1.45, 0, -0.65), w)
-			_arm(arm_r, Vector3(-1.45, 0, 0.65), w)
-			hips.position.y -= 0.12 * w
-			torso.rotation.x += 0.18 * w
-			leg_l.rotation.x -= 0.25 * w
-			leg_r.rotation.x += 0.2 * w
-		"bless":
-			# One hand reaches up and out to an ally, palm open; the other
-			# rests at the chest.
-			var reach := ease01(t * 3.0)
-			_arm(a, Vector3(-2.1, 0, -0.35 * side), w * reach)
-			_arm(o, Vector3(-1.2, 0, -0.5 * side), w)
-			torso.rotation.x -= 0.12 * w
-			torso.rotation.y -= 0.25 * side * w
-			if head != null:
-				head.rotation.x -= 0.2 * w
-		"aim":
-			# Two-handed aim down the line, then the recoil kicks the arms up.
-			# The recoil kicks as the shot fires, at the cast.
-			var kick := ease01(t / 0.06) * (1.0 - ease01((t - 0.12) / 0.3))
-			_arm(a, Vector3(-1.55 - 0.45 * kick, 0, 0.05 * side), w)
-			_arm(o, Vector3(-1.45 - 0.4 * kick, 0, 0.4 * side), w)
-			torso.rotation.y += 0.2 * side * w
-			torso.rotation.x += (0.12 - 0.25 * kick) * w
-		"lunge":
-			# A deep lunge: front knee bent, back leg long, lead arm driving.
-			var go := ease01(t * 3.0)
-			leg_l.rotation.x -= 0.75 * go * w
-			leg_r.rotation.x += 0.6 * go * w
-			hips.position.y -= 0.17 * go * w
-			torso.rotation.x += 0.42 * go * w
-			_arm(a, Vector3(-1.65, 0, -0.1 * side), w * go)
-			_arm(o, Vector3(0.55, 0, 0.25 * side), w * go)
-		"leap":
-			# Crouch, spring up with the knees tucked, land.
-			var crouch := ease01(t / 0.2) * (1.0 - ease01((t - 0.2) / 0.1))
-			var air := sin(PI * clampf((t - 0.2) / 0.55, 0.0, 1.0))
-			hips.position.y += (0.55 * air - 0.22 * crouch) * w
-			leg_l.rotation.x -= 0.6 * air * w
-			leg_r.rotation.x -= 0.6 * air * w
-			_arm(arm_l, Vector3(-2.4 * air - 0.3, 0, 0.5), w)
-			_arm(arm_r, Vector3(-2.4 * air - 0.3, 0, -0.5), w)
-		"stomp":
-			# One knee lifted high, then stamped down with the arms thrown out.
-			var lift := ease01(t / 0.08)
-			var stamp := ease01((t - 0.08) / 0.08)
-			var leg: Node3D = leg_r if right else leg_l
-			leg.rotation.x -= 1.2 * lift * (1.0 - stamp) * w
-			leg.position.y += 0.2 * lift * (1.0 - stamp) * w
-			hips.position.y -= 0.15 * stamp * w
-			torso.rotation.x += 0.3 * stamp * w
-			_arm(arm_l, Vector3(-0.6, 0, 1.0 * stamp + 0.3), w)
-			_arm(arm_r, Vector3(-0.6, 0, -1.0 * stamp - 0.3), w)
-		"sweep":
-			# The arm held out flat and swept across the body.
-			var sw := ease01(t / 0.4)
-			_arm(a, Vector3(-1.5, 0, -0.2 * side), w)
-			_arm(o, Vector3(-0.4, 0, 0.5 * side), w)
-			torso.rotation.y += lerpf(1.0, -0.9, sw) * side * w
-			hips.position.y -= 0.08 * w
-		"pull":
-			# Reach out, grab, and haul back hard.
-			var reach := ease01(t / 0.1)
-			var haul := ease01((t - 0.3) / 0.18)
-			_arm(a, Vector3(lerpf(-1.75 * reach, 0.45, haul), 0, -0.1 * side), w)
-			_arm(o, Vector3(-0.5, 0, 0.4 * side), w)
-			torso.rotation.x += lerpf(0.25 * reach, -0.3, haul) * w
-			torso.rotation.y += 0.4 * haul * side * w
-			leg_l.rotation.x += 0.2 * haul * w
-		"summon":
-			# Palms pressed down to the floor in a crouch, then drawn up as
-			# whatever it builds rises.
-			var down := ease01(t / 0.12)
-			var rise := ease01((t - 0.15) / 0.25)
-			var x := lerpf(lerpf(-0.6, -0.8, down), -2.3, rise)
-			_arm(arm_l, Vector3(x, 0, 0.45), w)
-			_arm(arm_r, Vector3(x, 0, -0.45), w)
-			hips.position.y -= 0.26 * down * (1.0 - rise) * w
-			torso.rotation.x += lerpf(0.55 * down, -0.1, rise) * w
-		"power":
-			# Fists pulled back and down, chest out, shaking as power builds.
-			var shake := sin(time * 45.0) * 0.03
-			_arm(arm_l, Vector3(0.35, 0, 0.55), w)
-			_arm(arm_r, Vector3(0.35, 0, -0.55), w)
-			torso.rotation.x += (-0.3 + shake) * w
-			torso.rotation.z += shake * w
-			hips.position.y -= 0.07 * w
-			if head != null:
-				head.rotation.x -= 0.25 * w
-		"plant":
-			# Drops to one knee and plants a hand on the ground.
-			var go := ease01(t * 3.0)
-			var knee: Node3D = leg_l if right else leg_r
-			var foot: Node3D = leg_r if right else leg_l
-			knee.rotation.x += 1.0 * go * w
-			foot.rotation.x -= 0.9 * go * w
-			hips.position.y -= 0.38 * go * w
-			torso.rotation.x += 0.5 * go * w
-			_arm(a, Vector3(-0.45, 0, -0.1 * side), w * go)
-			_arm(o, Vector3(-1.0, 0, 0.3 * side), w * go)
-			if head != null:
-				head.rotation.x += 0.3 * go * w
-		"vanish":
-			# Folds in tight, arms wrapped around, and snaps a half turn.
-			var fold := ease01(t / 0.2)
-			hips.rotation.y += PI * ease01((t - 0.15) / 0.2) * side
-			_arm(arm_l, Vector3(-1.2, 0, -0.9), w * fold)
-			_arm(arm_r, Vector3(-1.2, 0, 0.9), w * fold)
-			hips.position.y -= 0.2 * fold * (1.0 - ease01((t - 0.5) / 0.3)) * w
-			torso.rotation.x += 0.35 * fold * w
-		"uppercut":
-			# Drops low, then drives the fist up past the face.
-			var low := ease01(t / 0.08)
-			var up := ease01((t - 0.08) / 0.12)
-			_arm(a, Vector3(lerpf(0.3 * low, -2.6, up), 0, -0.15 * side), w)
-			_arm(o, Vector3(-0.9, 0, 0.3 * side), w)
-			hips.position.y += (0.12 * up - 0.2 * low * (1.0 - up)) * w
-			torso.rotation.x += lerpf(0.35 * low, -0.3, up) * w
-			torso.rotation.y += 0.3 * side * (1.0 - up) * w
-		_:
-			pass
-
-
-## Ability moves for bodies without humanoid joints: the whole model bobs,
-## leans, spins or squats. Kept small so the body never leaves its spot.
-func _body_move(move: String, t: float, w: float) -> void:
-	match move:
-		"spin":
-			rotation.y = TAU * ease01(t * 1.5) * w
-		"leap", "raise":
-			position.y = 0.5 * sin(PI * clampf(t / 0.7, 0.0, 1.0)) * w
-		"slam", "stomp", "plant", "summon":
-			scale = Vector3(1.0 + 0.12 * w, 1.0 - 0.18 * w * ease01(t * 3.0), 1.0 + 0.12 * w)
-		"lunge", "thrust", "throw", "aim", "pull":
-			rotation.x = 0.3 * w * sin(PI * clampf(t / 0.5, 0.0, 1.0))
-		_:
-			rotation.z = 0.15 * w * sin(t * TAU * 2.0)
-
-
 ## Turns `arm` so the way its hand points (-Y) runs at `target`, a point in
 ## the arm's parent's space, blended in by `w`. Keeps a hand on a held
 ## weapon that the pose moves around.
@@ -1064,7 +846,6 @@ func _motion() -> void:
 	for i in nodes.size():
 		_motion_base[i] = nodes[i].transform
 	var s := motion
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	# Flourishes only while standing calm: no walking, wind-up, attack or cast.
 	var fe := flourish()
 	var ft := flourish_t()
@@ -1077,14 +858,14 @@ func _motion() -> void:
 	var t := cast_t()
 	var e := sin(PI * clampf(t / 0.4, 0.0, 1.0)) * s.cast_amp if cast_pulse > 0.0 else 0.0
 	if hips != null:
-		_motion_rig(s, fe, ft, sc, strike, roll, wind, kick, t, e)
+		_motion_rig(s, fe, ft, strike, roll, wind, kick, t, e)
 	else:
 		_motion_whole(nodes[0], s, fe, ft, strike, roll, wind, kick, t, e)
 	for i in nodes.size():
 		_motion_written[i] = nodes[i].transform
 
 
-func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float, roll: float, wind: float, kick: float, t: float, e: float) -> void:
+func _motion_rig(s: MotionStyle, fe: float, ft: float, strike: float, roll: float, wind: float, kick: float, t: float, e: float) -> void:
 	# Walk: heel-strike dip, hip roll (the legs kept plumb), waddle, nod, crouch.
 	# The hips may only sink a few millimeters while walking (a sculpted knee
 	# can't fold fast enough between steps to keep the boot above the floor),

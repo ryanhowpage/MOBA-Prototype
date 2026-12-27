@@ -190,10 +190,3 @@ func _bend(parent: Transform3D, joint: Node3D, bone: Vector3, goal: Vector3, w: 
 	var turn := Quaternion((joint.basis * bone).normalized(), toward.normalized())
 	joint.basis = Basis(Quaternion.IDENTITY.slerp(turn, w)) * joint.basis
 	return parent * joint.transform
-
-
-func on_revive() -> void:
-	super()
-	_recall_pose(0.0)
-	for lamp in _lamp_mats:
-		lamp.emission_energy_multiplier = 2.6

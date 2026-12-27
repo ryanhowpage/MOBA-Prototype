@@ -352,7 +352,6 @@ static func rounded_box(size: Vector3, frac: float) -> Mesh:
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TANGENT] = null
 	var am := lod_mesh(arr)
-	am.set_meta("box_size", size)  # Read by the blended-body bake.
 	_round_cache[key] = am
 	return am
 
@@ -360,16 +359,15 @@ static func rounded_box(size: Vector3, frac: float) -> Mesh:
 ## An ArrayMesh of one triangle surface with distance LODs: the game camera
 ## sees most parts only a few pixels wide, so far and small parts draw with a
 ## fraction of their triangles (the renderer picks the level by screen size).
-## Headless runs (server, tests) skip the LODs: nothing is drawn there;
-## `always` makes them anyway (the blended-body bake, which saves the mesh).
-static func lod_mesh(arrays: Array, always := false) -> ArrayMesh:
-	if not always and DisplayServer.get_name() == "headless" and not lods_when_headless:
+## Headless runs (server, tests) skip the LODs: nothing is drawn there.
+static func lod_mesh(arrays: Array) -> ArrayMesh:
+	if DisplayServer.get_name() == "headless" and not lods_when_headless:
 		var plain := ArrayMesh.new()
 		plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		return plain
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	if _lods_later and not always:
+	if _lods_later:
 		# The mesh draws at full detail until finish_lods() swaps the levels in.
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
