@@ -238,9 +238,11 @@ def continuous(args, state, state_path):
     per_batch = 2 * args.drafts
     rng = random.Random(args.seed or int(time.time()))
     next_draft = [0]
-    with open(os.path.join(args.out_dir, "games.jsonl")) as f:
-        for line in f:
-            next_draft[0] = max(next_draft[0], json.loads(line).get("draft", 0) + 1)
+    history = os.path.join(args.out_dir, "games.jsonl")
+    if os.path.exists(history):
+        with open(history) as f:
+            for line in f:
+                next_draft[0] = max(next_draft[0], json.loads(line).get("draft", 0) + 1)
     pending = []      # jobs waiting for a free worker: (draft id, batch, teams, picks, swapped)
     running = [0]
     finished = []
