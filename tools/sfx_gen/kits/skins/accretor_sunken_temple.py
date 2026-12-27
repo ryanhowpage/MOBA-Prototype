@@ -99,3 +99,10 @@ def fall(r):
     # The dome drops, the shoulders slide off, and he sits down into the heap at 0.87 s.
     down = mix(block(r, 1.6, 0.7), boom(r, 0.8, 92, 34, 0.18) * 0.7, splash(r, 0.7, 1.3) * 0.5)
     return cut(room(r, mix(grind(r, 0.87, 70, 24, [(0, 0.3), (0.5, 1), (0.87, 0.3)]) * 0.8, at(block(r, 1.0), 0.3) * 0.6, at(mix(block(r, 1.3), block(r, 1.1)), 0.55) * 0.7, at(down, 0.87) * 1.1, at(tumble(r, 0.9, [(0, 40), (0.9, 4)], [(0, 1), (0.9, 0.1)]), 0.89) * 0.7), "cave", 0.2), 1.75, 0.35)
+
+
+@sound("skins/accretor_sunken_temple_death")
+def ends(r):
+    # The gong once more, from far down; then a crab on the stones.
+    feet = mix(*[at(strike(r, "stone", r.uniform(1300, 1900), 0.04, 0.8, 0.8), 1.15 + 0.06 * i) * (0.5 - 0.04 * i) for i in range(8)])
+    return cut(room(r, mix(under(gong(r, GONG * 0.75, 1.7), 900) * 1.0, bubbles(r, 1.1, [(0, 22), (1.1, 4)], 400) * 0.6, feet * 0.6), "cave", 0.22), 1.7, 0.35)
