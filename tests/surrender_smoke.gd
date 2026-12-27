@@ -183,6 +183,7 @@ func _run_offline() -> void:
 		await get_tree().process_frame
 	_check(start != null and start.visible, "the Surrender button shows from 15:00")
 	if start != null:
+		await _check_shop(scene._match_hud, start.get_parent())
 		var at := start.get_global_rect().get_center()
 		Input.warp_mouse(at)
 		_motion(at)
@@ -198,6 +199,63 @@ func _run_offline() -> void:
 	_check(Game.is_eliminated(mine), "the surrendering team is out")
 	_check(not scene.can_surrender(), "no Surrender once the match is over")
 	_finish()
+
+
+func _check_shop(hud: Hud, banner: SurrenderBanner) -> void:
+	var window := get_window()
+	var old_mode := window.content_scale_mode
+	var old_size := window.content_scale_size
+	var old_place := Display.portrait_place
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	window.content_scale_size = Vector2i(1920, 1080)
+	Display.portrait_place = "minimap"
+	Game.player.gold = 9000
+	var shop := hud._shop
+	shop.show()
+	hud._on_shop_resize_dragged(3, 0, false)
+	var item: ItemData = load("res://data/items/plated_greaves.tres")
+	shop._select(item, -1)
+	for i in 5:
+		await get_tree().process_frame
+	# Click the part of Buy that the closed-shop button would cover.
+	var overlap := shop._buy.get_global_rect().intersection(banner._start.get_global_rect())
+	_check(overlap.has_area() and not shop._buy.disabled, "Buy reaches the old Surrender hit area")
+	_check(not banner._start.visible, "opening the shop hides Surrender")
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = overlap.get_center()
+		event.global_position = event.position
+		get_viewport().push_input(event, true)
+		await get_tree().process_frame
+	_check(Game.player.inventory.has_item(item.id) and not Game.game_over, "clicking Buy buys Armored Thrusters and keeps the match running")
+
+	var net := DedicatedServer.new()
+	banner.net = net
+	net.surrender_state = {"active": true, "left": 40.0}
+	for resolution in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(3440, 1440)]:
+		window.content_scale_size = resolution
+		var fits := true
+		for place in Display.PORTRAIT_PLACES:
+			Display.portrait_place = place
+			for cols in range(ShopPanel.MIN_COLUMNS, ShopPanel.MAX_COLUMNS + 1):
+				for height in [0.0, ShopPanel.MIN_HEIGHT, float(resolution.y)]:
+					hud._on_shop_resize_dragged(cols, height, false)
+					await get_tree().process_frame
+					await get_tree().process_frame
+					var rect := banner._panel.get_global_rect()
+					fits = fits and banner._panel.visible and rect.position.x >= 0 and rect.end.x <= shop.get_global_rect().position.x
+		_check(fits and window.get_visible_rect().size == Vector2(resolution), "vote stays on screen left of the shop at %s" % resolution)
+	banner.net = null
+	net.free()
+	shop.hide()
+	Display.portrait_place = old_place
+	window.content_scale_size = old_size
+	window.content_scale_mode = old_mode
+	for i in 3:
+		await get_tree().process_frame
+	_check(banner._start.visible, "closing the shop restores Surrender")
 
 
 func _motion(pos: Vector2) -> void:
