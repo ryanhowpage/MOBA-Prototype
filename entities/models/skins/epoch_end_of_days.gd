@@ -199,8 +199,3 @@ func _death_extra(d: float) -> void:
 	_dial_hour.rotation.z = lerp_angle(-TAU * start / 60.0, -1.07, smoothstep(0.12, 0.28, d))
 	_dial_minute.rotation.z = lerp_angle(-TAU * start / 5.0, 2.37, smoothstep(0.12, 0.68, d))
 	_core_mesh.scale = Vector3.ONE * (1.0 + 0.17 * jerk)
-
-
-func on_revive() -> void:
-	super()
-	_restore_epoch()

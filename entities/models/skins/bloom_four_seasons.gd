@@ -203,12 +203,3 @@ func _place_hand(arm: Node3D, chest: Transform3D, x: float, fold: float) -> void
 	var reach := chest.affine_inverse() * Vector3(x, 0.075, 0.91) - arm.position
 	var aim := Basis(Quaternion(Vector3.DOWN, reach.normalized()))
 	arm.basis = arm.basis.orthonormalized().slerp(aim, fold)
-
-
-
-func on_revive() -> void:
-	super()
-	if props.has("bud"):
-		props["bud"].visible = false
-		props["bud"].scale = Vector3.ONE
-		props["bud"].rotation = Vector3.ZERO

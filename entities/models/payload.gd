@@ -37,7 +37,6 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = 1.0
-	var suit := mat_hull
 	humanoid({"hip": 0.88, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.48, "torso_d": 0.25, "head_r": 0.14, "arm_w": 0.1, "arm_len": 0.55})
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["thighs", "shins"])
