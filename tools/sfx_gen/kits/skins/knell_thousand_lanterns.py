@@ -90,8 +90,8 @@ def touch(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Her lanterns come loose one after another; she goes to her knees and bows, and the first small bell rings once.
-    loose = mix(*[at(paper(r, 0.26, 28, 0.9 - 0.08 * i), 0.08 + 0.16 * i) for i in range(7)])
+    # Her lanterns come loose every 0.14 s; she is on her knees at 1.1 s, bows by 1.45 s, and the first small bell rings once.
+    loose = mix(*[at(paper(r, 0.26, 28, 0.9 - 0.08 * i), 0.06 + 0.14 * i) for i in range(8)])
     knees = mix(thud(0.34, 140, 56, 0.08), cloth(r, 0.3, 0.9) * 0.6)
     bow = mix(thud(0.34, 118, 48, 0.09) * 0.8, cloth(r, 0.35, 0.9) * 0.6)
-    return cut(room(r, mix(loose * 0.8, at(knees, 0.62), at(bow, 1.18) * 0.8, at(hand(r, HAND, 0.5, 0.35), 1.24) * 0.6), "deck", 0.16), 1.8, 0.3)
+    return cut(room(r, mix(loose * 0.8, at(knees, 1.08), at(bow, 1.42) * 0.7, at(hand(r, HAND, 0.5, 0.35), 1.46) * 0.6), "deck", 0.16), 1.9, 0.3)

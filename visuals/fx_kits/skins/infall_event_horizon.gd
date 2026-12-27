@@ -146,21 +146,17 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 	return true
 
 
-## The last ring has closed to a point. The point goes out, and what light was
-## left nearby falls in after it.
+## Her ring has just closed to a point: the point blinks once and is gone.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	wear(rec)
 	var at := Vector3(0, 1.0, 0) * sc
-	AbilityFx.flash(root, at, Color(gas[2]), (0.8 + 0.25 * form) * sc, 0.35)
-	Falling.well(root, Falling.upright(at), gas, form, (0.7 + 0.25 * form) * sc, 0.6, 0.08, 0.1)
-	Falling.threads(root, at, gas, 4 + 5 * form, (1.2 + 0.4 * form) * sc, 0.7, 0.05, 0.2, 0.05)
-	if form == 1:
-		PuffFx.burst(root, Color(dust[0]), Color(dust[1]), PuffFx.disc(5, 0.4 * sc, 0.4 * sc), 0.7, 0.35)
+	AbilityFx.flash(root, at, Color(gas[2]), (0.45 + 0.1 * form) * sc, 0.3)
+	Falling.threads(root, at, gas, 3 + 3 * form, (0.6 + 0.15 * form) * sc, 0.45, 0.04, 0.1, 0.02)
 	return true
 
 
-## The disc stutters and falls inward in three rings; the last of it goes in a
-## point when she does.
+## The disc stutters and falls inward in three rings. The last ring closes as
+## she shrinks to nothing, and a point is left where she was.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	wear(rec)
 	var low := Vector3(0, 0.55, 0) * sc
@@ -171,11 +167,12 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 				PuffFx.burst(root, Color(dust[0]), Color(dust[1]), PuffFx.ring(6, (1.0 - 0.2 * i) * sc, 0.45 * sc, -0.8, 0.2), 0.6, 0.35))
 	if form == 3:
 		Falling.threads(root, low, gas, 16, 2.4 * sc, 1.3, 0.06, 0.3, 0.1)
-	MomentKit.later(root, 1.55, func() -> void:
-		var at := Vector3(0, 0.4, 0) * sc
-		AbilityFx.flash(root, at, Color(gas[2]), (0.7 + 0.2 * form) * sc, 0.3)
-		Falling.well(root, Falling.upright(at), gas, 1 + form, 0.9 * sc, 0.5, 0.08, 0.06)
-		Falling.threads(root, at, gas, 3 + 5 * form, 1.4 * sc, 0.55, 0.05, 0.2)
+	var at := Vector3(0, 0.4, 0) * sc
+	MomentKit.later(root, 1.1, func() -> void:
+		Falling.well(root, Falling.upright(at), gas, form, 0.9 * sc, 0.5, 0.08, 0.06)
+		Falling.threads(root, at, gas, 3 + 5 * form, 1.4 * sc, 0.5, 0.05, 0.2))
+	MomentKit.later(root, 1.56, func() -> void:
+		AbilityFx.flash(root, at, Color(gas[2]), (0.5 + 0.12 * form) * sc, 0.3)
 		if form == 1:
 			_pebbles(root, at, 7, 0.9, 0.8, 0.12))
 	return true
