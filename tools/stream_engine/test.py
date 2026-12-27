@@ -150,6 +150,8 @@ class Remote:
 class Program:
     """The engine, started in a folder of its own."""
 
+    all = []
+
     def __init__(self, exe, folder, *extra, fps=30):
         self.folder = pathlib.Path(folder)
         self.data = self.folder / "data"
@@ -160,6 +162,7 @@ class Program:
         self.file = self.data / "remote.json"
         old = self.file.read_text() if self.file.exists() else ""
         self.p = subprocess.Popen([str(exe), "--data", str(self.data), "--recordings", str(self.folder / "recordings"), "--no-import", "--verbose", *extra], stdout=self.out, stderr=self.out)
+        Program.all.append(self.p)
         until(lambda: self.file.exists() and self.file.read_text() not in ("", old) or self.p.poll() is not None, 60)
         assert self.file.exists(), f"the engine did not start (exit code {self.p.poll()}):\n" + self.log()[-3000:]
         self.remote = json.loads(self.file.read_text())
@@ -526,6 +529,9 @@ def main():
             tests[name](o)
         except Exception as e:  # the others still run
             check(False, f"{name}: {type(e).__name__}: {e}")
+        for p in Program.all:  # none is left behind by a failed test
+            p.kill()
+        Program.all.clear()
     print(f"\n{len(failures)} failed" if failures else "\nEverything passed")
     sys.exit(1 if failures else 0)
 
