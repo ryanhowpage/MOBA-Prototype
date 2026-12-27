@@ -18,6 +18,9 @@ func _ready() -> void:
 	draft_grace()
 	slow_load_rejoin()
 	guest_handover()
+	for guest in [true, false]:
+		for state in ["live", "team", "referee", "countdown", "disconnect", "missing", "draft"]:
+			tournament_handover(guest, state)
 	expected_match()
 	print("queue_return_smoke: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
@@ -330,6 +333,74 @@ func guest_handover() -> void:
 				"guest handover preserves Voyager select loadout")
 		s.free()
 		get_tree().set_multiplayer(null, path)
+
+
+func tournament_handover(guest: bool, state: String) -> void:
+	var s: RejoinServer = GuestServer.new() if guest else RejoinServer.new()
+	s.name = "TournamentFixture"
+	var path := NodePath(str(get_path()) + "/TournamentFixture")
+	get_tree().set_multiplayer(LocalRPC.new(), path)
+	add_child(s)
+	s.is_server = true
+	s.comp.draft_format = Competition.FORMAT_TOURNAMENT
+	s.phase = s.PHASE_DRAFT if state == "draft" else s.PHASE_MATCH
+	s._seats = [[8], [9]]
+	s._leader = 8
+	var proof := "ab".repeat(16)
+	s._peers[8] = {"name": "Pilot", "team": 0, "seat": 0, "champ": null, "loaded": true}
+	s._peers[9] = {"name": "Other", "team": 1, "seat": 0, "champ": null, "loaded": true, "joined_at": 1}
+	if guest:
+		s._peers[8].guest_proof = proof
+	else:
+		s._peers[8].account = "alpha"
+	var pilot := Pilot.new()
+	if state == "draft":
+		s.draft = Draft.new()
+		s.draft.setup(s.draft_rules, 2, 1, ChampionSelect.find_champions(), 0, 123)
+		s.draft.set_human(0, 0, true, 8, "Pilot")
+		s.draft.set_human(1, 0, true, 9, "Other")
+		s.draft.set_spells(0, 0, ["jammer", "revive"])
+	else:
+		s.world = self
+		if state != "missing":
+			pilot.set_meta("bot_slot", 0)
+			pilot.set_meta("human_peer", 8)
+			Game.units.append(pilot)
+			s._peers[8].champ = pilot
+		if state == "live":
+			s.surrender = SurrenderVote.new()
+			s.surrender.start(0, 8, "Pilot", 3600.0)
+			s.surrender.cast(0, 8, guest)
+		elif state == "disconnect":
+			s._pause_for_disconnect("Pilot")
+		elif state != "missing":
+			s.comp.try_pause(0, "Official" if state == "referee" else "Pilot", state == "referee")
+			if state == "countdown":
+				s.comp.try_resume(0, false)
+				s.comp.tick(0.5)
+			s._set_frozen(true)
+	var before := [s.comp.paused, s.comp.paused_team, s.comp.paused_by, s.comp.pause_reason, s.comp.resume_left, Game.paused]
+	s._pending[7] = 0.0
+	s.rpc_hello(s.PROTOCOL_VERSION, "Pilot", "", "", "", "guest:" + proof if guest else "")
+	s._on_peer_disconnected(8)
+	var label := ("guest " if guest else "account ") + state
+	check(s._leader == 7 and s._seats[0][0] == 7 and s._held_seats.is_empty(), label + " retains leadership and seat")
+	if state == "missing":
+		check(s.comp.paused and s.comp.pause_reason == "disconnect", label + " pauses without a Voyager")
+	else:
+		check(before == [s.comp.paused, s.comp.paused_team, s.comp.paused_by, s.comp.pause_reason, s.comp.resume_left, Game.paused], label + " preserves pause")
+		if state == "draft":
+			check(s.draft.seats[0][0].peer == 7 and s.draft.seats[0][0].spells == ["jammer", "revive"], label + " preserves loadout")
+		else:
+			check(s._peers[7].champ == pilot, label + " gets Voyager")
+		if state == "live":
+			check(s.surrender.view(0, [7], 3600.0, 7).mine == ("yes" if guest else "no") and s.surrender.view(0, [8], 3600.0, 8).mine == "", label + " transfers ballot")
+		if state in ["team", "disconnect"]:
+			check(s._request_resume(7, 0) == "" and s.comp.resume_left > 0.0, label + " can resume")
+	s._set_frozen(false)
+	Game.units.erase(pilot)
+	s.free()
+	get_tree().set_multiplayer(null, path)
 
 
 class HelloServer extends DedicatedServer:

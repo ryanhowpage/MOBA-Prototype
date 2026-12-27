@@ -550,7 +550,7 @@ var _lobby_defaults := {}
 var _queue_hold_until := 0
 var _held_labels := {}
 var _account_replacement := false
-var _draft_handover := false
+var _seat_handover := false
 # Only while a game is in progress. Never let a guest claim a signed-in identity.
 var _return_seats := {}
 var _return_watchers := {}
@@ -1978,7 +1978,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			champ.remove_meta("human_peer")
 		if phase == PHASE_DRAFT:
 			draft.set_human(p.team, p.seat, true, 0, p.name)
-		elif not _remaking:
+		elif not _remaking and not _seat_handover:
 			_pause_for_disconnect(p.name)
 		if peer_id == _leader:
 			_pick_leader()
@@ -1997,7 +1997,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			draft.seats[p.team][p.seat].reserved = true
 		# rpc_hello already admitted the replacement and takes this seat
 		# synchronously. Avoid planning a bot turn or clearing the loadout.
-		draft.set_human(p.team, p.seat, _draft_handover, 0, p.name)
+		draft.set_human(p.team, p.seat, _seat_handover, 0, p.name)
 		if _human_count() == 0 and not _account_replacement:
 			print("DedicatedServer: everyone left the draft; back to the lobby")
 			_abandon_draft()
@@ -5143,6 +5143,16 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if seat.is_empty():
 		_reject_and_close(peer_id, "The match is full.")
 		return
+	# Preserve peer-keyed rights before retiring the old connection. A real
+	# departure (including switching to spectator) still elects a new leader.
+	if previous != 0:
+		if _leader == previous:
+			_leader = peer_id
+		if phase == PHASE_MATCH and surrender != null and surrender.active(seat[0]):
+			var vote: Dictionary = surrender._votes[seat[0]]
+			for ballots in [vote.yes, vote.no]:
+				if ballots.erase(previous):
+					ballots[peer_id] = true
 	if previous != 0 and account.is_empty():
 		_handover_peer(previous, "Reconnected from another place.", true)
 	else:
@@ -5177,6 +5187,10 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 			_send_draft()
 		PHASE_MATCH:
 			_assign_champion(peer_id)
+			# Only a successful instant takeover can skip the disconnect pause.
+			if previous != 0 and _tournament() and not _remaking and not is_instance_valid(_peers[peer_id].champ):
+				_pause_for_disconnect(_peers[peer_id].name)
+				_broadcast_lobby()
 
 
 ## Join as a spectator (the main menu's Spectate button). Same version check
@@ -5279,9 +5293,9 @@ func _account_peer(peers: Dictionary, account: String) -> int:
 
 func _handover_peer(other: int, reason: String, taking_seat: bool) -> void:
 	_account_replacement = true
-	_draft_handover = taking_seat and phase == PHASE_DRAFT
+	_seat_handover = taking_seat and _peers.has(other)
 	_disconnect_account(other, reason)
-	_draft_handover = false
+	_seat_handover = false
 	_account_replacement = false
 
 
