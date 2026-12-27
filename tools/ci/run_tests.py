@@ -241,6 +241,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("gun_shots_online_client"), "--voyager=strafe")],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
+	"capcom_rework_online": [run(t("capcom_rework_online"))],
 	"loading_progress_online": [run(t("loading_progress_online"))],
 	"lore_bonds_online": [run(t("lore_bonds_online"))],
 	"reactor_page_online": [srv(SERVER), run(t("reactor_page_online"))],
@@ -279,6 +280,19 @@ TIMEOUTS: dict[str, float] = {
 	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
+}
+
+# Offline tests that only wait on game time. With a fixed simulation step
+# (frames per game second) they run as fast as the machine allows, and CI load
+# changes their runtime without changing attack and movement timing. Not for
+# tests that join a server or measure real time.
+FIXED_FPS: dict[str, int] = {
+	"jungle_bot_smoke": 15,
+	**dict.fromkeys(("ability_fx_smoke", "bot_roster_smoke", "champion_smoke", "delta_tutorial_smoke", "item_fx_smoke",
+		"light_voyagers_smoke", "line_hazard_smoke", "meridian_mirage_rework_smoke", "minion_spread_smoke",
+		"molten_breach_smoke", "practice_range_smoke", "practice_tool_ui_smoke", "prop_look_smoke", "reactor_fx_smoke",
+		"relay_prime_bounds_smoke", "shop_exploits_smoke", "spire_beacon_smoke", "spire_bounds_smoke",
+		"spire_rules_smoke", "team_systems_smoke", "utility_spells_smoke"), 60),
 }
 
 # Tests that are known broken or too slow for every pull request, with why.
@@ -451,10 +465,8 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 				cmd = [sys.executable, str(ROOT / step["python"]), *args]
 			else:
 				cmd = [godot, "--headless", "--path", str(ROOT)]
-				# Jungle combat advances per rendered frame. Use a fixed simulation step
-				# so CI load changes runtime without changing attack and movement timing.
-				if name == "jungle_bot_smoke":
-					cmd += ["--fixed-fps", "15"]
+				if name in FIXED_FPS:
+					cmd += ["--fixed-fps", str(FIXED_FPS[name])]
 				cmd.append(step["scene"])
 				if args:
 					cmd += ["--", *args]

@@ -305,16 +305,14 @@ func _worst_stretch(m: ChampionModel, data: ChampionData) -> float:
 	var surfs := []
 	for s in mesh.get_surface_count():
 		var arr := mesh.surface_get_arrays(s)
-		var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var I: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-		var L0 := PackedFloat32Array()
-		for t in range(0, I.size(), 3):
-			for k in 3:
-				L0.append(V[I[t + k]].distance_to(V[I[t + (k + 1) % 3]]))
-		surfs.append([V, arr[Mesh.ARRAY_BONES], arr[Mesh.ARRAY_WEIGHTS], I, L0])
+		surfs.append([arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_BONES], arr[Mesh.ARRAY_WEIGHTS], arr[Mesh.ARRAY_INDEX]])
 	var worst := 0.0
 	var n := 0
 	var scaled := {}
+	# Per surface, the edges off scaled bones: vertex a, vertex b and rest
+	# length. Listed again whenever another bone turns out scaled.
+	var edges := []
+	var listed := -1
 	for step in POSES.pose_script():
 		POSES._play(m, step, data)
 		for i in sb.drivers.size():
@@ -324,15 +322,16 @@ func _worst_stretch(m: ChampionModel, data: ChampionData) -> float:
 		n += 1
 		if n % 3:
 			continue
+		if listed != scaled.size():
+			listed = scaled.size()
+			edges = surfs.map(func(sf: Array) -> Array: return _edges(sf[0], sf[1], sf[2], sf[3], scaled))
 		var M: Array = []
 		for i in inv.size():
 			M.append(sb.skeleton.get_bone_global_pose(i) * inv[i])
-		for sf in surfs:
-			var V: PackedVector3Array = sf[0]
-			var B: PackedInt32Array = sf[1]
-			var W: PackedFloat32Array = sf[2]
-			var I: PackedInt32Array = sf[3]
-			var L0: PackedFloat32Array = sf[4]
+		for s in surfs.size():
+			var V: PackedVector3Array = surfs[s][0]
+			var B: PackedInt32Array = surfs[s][1]
+			var W: PackedFloat32Array = surfs[s][2]
 			var P := PackedVector3Array()
 			P.resize(V.size())
 			for v in V.size():
@@ -342,25 +341,41 @@ func _worst_stretch(m: ChampionModel, data: ChampionData) -> float:
 					if w > 0.0:
 						p += (M[B[v * 4 + k]] * V[v]) * w
 				P[v] = p
-			var e := 0
-			for t in range(0, I.size(), 3):
-				for k in 3:
-					if _on_scaled(B, W, I[t + k], scaled) or _on_scaled(B, W, I[t + (k + 1) % 3], scaled):
-						e += 1
-						continue
-					var l := P[I[t + k]].distance_to(P[I[t + (k + 1) % 3]])
-					var g := l - L0[e]
-					if l > L0[e] * 3.0 and g > worst:
-						worst = g
-					e += 1
+			var from: PackedInt32Array = edges[s][0]
+			var to: PackedInt32Array = edges[s][1]
+			var rest: PackedFloat32Array = edges[s][2]
+			for e in from.size():
+				var l := P[from[e]].distance_to(P[to[e]])
+				if l > rest[e] * 3.0:
+					worst = maxf(worst, l - rest[e])
 	return worst
 
 
-static func _on_scaled(B: PackedInt32Array, W: PackedFloat32Array, v: int, scaled: Dictionary) -> bool:
-	for k in 4:
-		if W[v * 4 + k] > 0.0 and scaled.has(B[v * 4 + k]):
-			return true
-	return false
+## Every triangle edge (once each) with no weight on a scaled bone at either
+## end, as [first vertices, second vertices, rest lengths].
+static func _edges(V: PackedVector3Array, B: PackedInt32Array, W: PackedFloat32Array, I: PackedInt32Array, scaled: Dictionary) -> Array:
+	var off := PackedByteArray()
+	off.resize(V.size())
+	for v in V.size():
+		for k in 4:
+			if W[v * 4 + k] > 0.0 and scaled.has(B[v * 4 + k]):
+				off[v] = 1
+	var seen := {}
+	var from := PackedInt32Array()
+	var to := PackedInt32Array()
+	var rest := PackedFloat32Array()
+	for t in range(0, I.size(), 3):
+		for k in 3:
+			var a := I[t + k]
+			var b := I[t + (k + 1) % 3]
+			var key := Vector2i(mini(a, b), maxi(a, b))
+			if off[a] or off[b] or seen.has(key):
+				continue
+			seen[key] = true
+			from.append(a)
+			to.append(b)
+			rest.append(V[a].distance_to(V[b]))
+	return [from, to, rest]
 
 
 ## Adding a part to the model marks the mesh stale, and a stale mesh is
