@@ -653,7 +653,7 @@ static func _blink_strike(caster, a: AbilityData) -> void:
 		if not e.is_proc_target() or not e.alive:
 			continue
 		var d := Game.flat_dist(c, e.global_position)
-		if d > a.radius + e.radius:
+		if d > a.radius + e.radius or not arrival_clear(c, e.global_position):
 			continue
 		var score := d + (0.0 if e.is_champion else 100.0)
 		if score < best_score:

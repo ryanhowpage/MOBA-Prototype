@@ -158,6 +158,11 @@ func step_wall() -> void:
 	check(c.dashing, "Eclipse Step starts")
 	c._tick_dash(1.0)
 	check(c.position.x < 2 and t.hp == t.max_hp and c.shield == 0, "D27 blocked step")
+	var blink := spawn("null", 1.6)
+	t.position.x = 2.4
+	var open := spawn("glass", 0.4, Game.TEAM_RED)
+	AbilityRunner._blink_strike(blink, blink.abilities.Q)
+	check(t.hp == t.max_hp and open.hp < open.max_hp, "E116 Blink skips a nearer foe behind Blast Wall")
 	Construct.barriers.erase(wall)
 	wall.free()
 
