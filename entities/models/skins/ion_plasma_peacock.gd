@@ -137,6 +137,8 @@ func _recall_pose(w: float) -> void:
 
 
 func _death_extra(d: float) -> void:
+	if fx != null:
+		fx.visible = true
 	super(d)
 	position = Vector3.ZERO
 	rotation = Vector3.ZERO
