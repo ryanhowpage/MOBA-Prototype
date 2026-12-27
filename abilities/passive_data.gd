@@ -47,10 +47,9 @@ extends Resource
 ## bonus_damage:   `amount` extra damage to the target (attack or ability hit).
 ##                 On charged_attack it also slows by `slow_pct` for `duration`.
 ## slow_target / stun_target: slows or stuns that target for `duration`.
-## shield_self / heal_self:   shields (for `duration`) or heals you.
+## shield_self:    shields you for `duration`.
 ## shield_allies / heal_allies: every allied champion within `radius`, you included.
 ## haste_self:     `move_speed_pct` / `attack_speed_pct` for `duration`.
-## mana_restore:   restores `amount` mana.
 ## cooldown_refund: takes `amount` seconds off your Q, W and E cooldowns.
 ## heal_near_target: heals every allied champion within `radius` of the
 ##                 target (the target too if it is an ally, and you if in
@@ -76,9 +75,8 @@ extends Resource
 ##                 to the nearest other enemy within `radius` of it (Voyagers
 ##                 first) for bounce_share of the attack's damage; with Focus
 ##                 (AbilityData.mirror_bounces) it bounces on again (Photon).
-## reflect_damage: (trigger energy_taken) deals reflect_share (+
-##                 reflect_share_per_level) of the energy damage you took back
-##                 to its source as energy damage (Albedo).
+## reflect_damage: (trigger energy_taken) deals reflect_share of the energy
+##                 damage you took back to its source as energy damage (Albedo).
 ## lethal_decoy:   (trigger ally_lethal) the ally stays at 1 health, is hidden
 ##                 and can't be targeted for `duration` seconds, and a decoy
 ##                 of them appears where they stood that enemies attacking
@@ -219,7 +217,7 @@ extends Resource
 ## Manifest drops one extra cycling crate near the caster after each spell.
 @export var bonus_crate_radius := 0.0
 
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time", "free_ride", "clear_the_pad", "cut_off", "copilot") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "shield_allies", "heal_allies", "haste_self", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time", "free_ride", "clear_the_pad", "cut_off", "copilot") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -403,7 +401,6 @@ extends Resource
 @export var bounce_share := 0.5
 ## reflect_damage: share of the energy damage taken that goes back.
 @export var reflect_share := 0.0
-@export var reflect_share_per_level := 0.0
 ## ally_lethal: how recent your shield on the ally must be.
 @export var shield_window := 3.0
 ## ferrous_skin: Kinetic Resist and Energy Resist per enemy Voyager within

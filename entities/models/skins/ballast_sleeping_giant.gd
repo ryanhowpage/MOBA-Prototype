@@ -187,11 +187,6 @@ func _death_extra(d: float) -> void:
 		_woods[i].rotation = Vector3(0.13 * wind, 0, 0.23 * wind)
 
 
-func on_revive() -> void:
-	super()
-	_clear_hill()
-
-
 ## How many of the village's windows are lit: 1 all of them, 0 none.
 func light_windows(share: float) -> void:
 	for i in _house_mats.size():

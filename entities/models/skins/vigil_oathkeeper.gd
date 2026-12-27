@@ -52,6 +52,9 @@ func _blade(angle: float, roll: float, w: float) -> void:
 	_sword.quaternion = _sword.quaternion.slerp(local.get_rotation_quaternion(), w)
 
 
+var _carry_weight := 0.0
+
+
 func _pose(delta: float) -> void:
 	_shield.scale = Vector3.ONE
 	super(delta)
@@ -60,7 +63,8 @@ func _pose(delta: float) -> void:
 	var cast := cast_env() if cast_pulse > 0.0 else 0.0
 	var free := 1.0 - ease01(maxf(cast, maxf(attack_kick, windup_blend)) * 3.0)
 	var still := idle_weight() * free
-	var march := move_blend * free
+	_carry_weight = move_toward(_carry_weight, move_blend, delta * 7.0)
+	var march := _carry_weight * free
 	var read := flourish() * still
 	var page := smoothstep(0.18, 0.84, flourish_t())
 	var adjust := pow(maxf(0.0, sin(time * 3.25)), 6.0) if form == 1 else 0.0
@@ -79,7 +83,7 @@ func _pose(delta: float) -> void:
 	_arm(arm_r, Vector3(-1.24 + 0.09 * step, 0, -0.38), march)
 	_arm(arm_l, Vector3(-0.19 + 0.55 * step, 0, 0.32), march)
 	var ready := (-0.34 - 0.16 * adjust - 0.24 * high) * (1.0 - guard)
-	_blade(lerpf(ready, -3.89 + 0.06 * step, move_blend), -0.21 * (1.0 - guard) + 0.51 * read + 0.24 * move_blend, free)
+	_blade(lerpf(ready, -3.89 + 0.06 * step, _carry_weight), -0.21 * (1.0 - guard) + 0.51 * read + 0.24 * _carry_weight, free)
 	_shield.scale = Vector3.ONE * (1.0 - 0.85 * maxf(guard * still, read))
 	var drift := sin(1.83 * time)
 	var swing := gait_wave(-0.93)

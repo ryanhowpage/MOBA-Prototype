@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 const discordScope = "identify guilds.members.read"
@@ -177,6 +178,10 @@ func (s *service) refreshDev(ctx context.Context, hash string) error {
 		return nil
 	}
 
+	// Discord rotates the grant even if the launcher disconnects. Allow
+	// both ten-second requests and a database write to finish.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
 	persist := func(replacement []byte, role bool) error {
 		_, err := s.db.ExecContext(ctx, "UPDATE accounts SET discord_refresh=?,discord_scope=?,dev_role=?,dev_checked_at=? WHERE id=? AND discord_refresh=?", replacement, scope, role, checked, id, token)
 		return err

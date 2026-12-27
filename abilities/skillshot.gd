@@ -16,6 +16,9 @@ extends Node3D
 ## Half the depth of a wave's front, in meters (how thick the line that hits is).
 const WAVE_DEPTH := 0.6
 
+## Every live shot (server and offline), for bots.
+static var live: Array = []
+
 var caster = null
 var team := 0
 var dir := Vector3.FORWARD
@@ -65,6 +68,7 @@ func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: Abil
 
 
 func _exit_tree() -> void:
+	live.erase(self)
 	if _snag_owner != null:
 		var owner_c = _snag_owner.get_ref()
 		if owner_c != null and owner_c.hawser != null and owner_c.hawser.shot_serial == _snag_serial and owner_c.hawser.snag_in_flight:
@@ -72,6 +76,8 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	if not visual_only:
+		live.append(self)
 	if not visual_only and ability != null and ability.kind == "snag" and caster is Champion and caster.hawser != null:
 		_snag_owner = weakref(caster)
 		_snag_serial = caster.hawser.shot_serial
@@ -140,13 +146,11 @@ func _advance_shot(delta: float) -> void:
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
 	if not Construct.barriers.is_empty() and Construct.blocks(team, before, global_position, visual_only):
 		Construct.spark_at(global_position, Game.team_color(team))
-		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
-			caster.shark.stick(caster, null, global_position, ability.duration)
-		_done()
+		_stop_flight()
 		return
 	# An enemy Oort's orbiting shard stops it (and breaks).
 	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
-		queue_free()
+		_stop_flight()
 		return
 	if not visual_only and ability != null and ability.display_name == "Tow Line" and LoreBondsB.tow_friend(self, before, global_position):
 		_done()
@@ -243,12 +247,17 @@ func _advance_shot(delta: float) -> void:
 		_done()
 		return
 	if hit_door or _traveled >= max_range:
-		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
-			caster.shark.stick(caster, null, global_position, ability.duration)
-		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
-				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
-			caster.refund_active_cooldown(ability, 0.5)
-		_done()
+		_stop_flight()
+
+
+## Reached range or struck a barrier without another contact.
+func _stop_flight() -> void:
+	if not visual_only and ability != null and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
+		caster.shark.stick(caster, null, global_position, ability.duration)
+	if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
+			and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
+		caster.refund_active_cooldown(ability, 0.5)
+	_done()
 
 
 func _shark_owner_valid() -> bool:

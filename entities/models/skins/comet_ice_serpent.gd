@@ -158,11 +158,8 @@ func _death_extra(d: float) -> void:
 	_whisker_l.rotation = Vector3(0.17 * sin(stop) * (1.0 - slide), 0.2, 0.35 * lift)
 	_whisker_r.rotation = Vector3(0.17 * cos(stop) * (1.0 - slide), -0.2, -0.35 * lift)
 	_tail.rotation = Vector3(-0.08 * (1.0 - fall), 0, 0)
-	var previous := Vector3.ZERO
 	for i in _tail_bits.size():
 		var seg: Node3D = _tail_bits[i]
-		var lock_at := start + (8 - i) * 0.045 * DEATH_TIME
-		var heading := _heading(i, minf(time, lock_at), 0.0)
 		var side := 1.0 if i % 2 == 0 else -1.0
 		# Set the landed joints in the tail's space. A rolled joint must
 		# not send all the pieces behind it through the floor.
@@ -171,7 +168,6 @@ func _death_extra(d: float) -> void:
 		var local := last_rest.affine_inverse() * rest
 		seg.transform = seg.transform.interpolate_with(local, slide)
 		last_rest = rest
-		previous = heading
 	for i in _shards.size():
 		var side := 1.0 if i == 1 else -1.0
 		var sh := _shards[i]

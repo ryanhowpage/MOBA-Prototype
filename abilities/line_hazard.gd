@@ -18,9 +18,11 @@ extends Node3D
 ##                    is hit for this much (its ability's hit, Prime Meridian).
 ## Every line of a caster whose passive tolls (Meridian's Mapped with
 ## toll_damage) also tolls enemy Voyagers on it (RouteToll).
-## `look` picks how it is drawn: "frost", "field", "route" or "meridian" (any
-## other value gets the plain ribbon). Colors come from the ability's recipe
-## in visuals/fx_catalog.gd. Online, the server runs the logic and clients
+## `look` says which line it is: "frost", "field", "route" or "meridian". The
+## Voyager's own effects draw it (FxKit.dress) between team rails; one that
+## doesn't draw the whole of it also gets the plain ribbon, with ice on "frost"
+## (Comet's Wish skin). Colors come from the ability's recipe in
+## visuals/fx_catalog.gd. Online, the server runs the logic and clients
 ## build it with visual_only (drawn, no effect) from a "line" effect
 ## (DedicatedServer._collect_effects / ClientWorld._on_effects).
 
@@ -50,8 +52,6 @@ var shield_duration := 2.5
 var burst_damage := 0.0
 var burst_delay := 0.5
 var _burst_done := false
-## A Voyager's own effects (FxKit.dress) draw this line, its burst too.
-var _own_look := false
 var _lit_partner: WeakRef
 var _lit_ribbon: MeshInstance3D
 var _lit_next_update := 0.0
@@ -63,9 +63,7 @@ var _next_tick := 0.0
 var _touched := {}
 var _root: Node3D
 var _fade_mats: Array = []
-var _scroll: Array = []
 var _col := Color.WHITE
-var _accent := Color.WHITE
 
 
 func _ready() -> void:
@@ -121,15 +119,6 @@ func touches(u) -> bool:
 	return seg_dist(u.global_position) <= width * 0.5 + r * 0.6
 
 
-## The live lines of `team` that `u` stands on.
-static func lines_under(u, of_team: int) -> Array:
-	var out := []
-	for l in live:
-		if is_instance_valid(l) and l.team == of_team and l.touches(u):
-			out.append(l)
-	return out
-
-
 # ------------------------------------------------------------ logic
 
 func _tick() -> void:
@@ -179,8 +168,6 @@ func _tick_at_origin() -> void:
 				RouteToll.try_toll(src, u)
 	if burst_damage > 0.0 and not _burst_done and _time >= burst_delay:
 		_burst_done = true
-		if AbilityFx.enabled() and _root != null:
-			_burst_flash()
 
 
 # ------------------------------------------------------------ visuals
@@ -211,7 +198,6 @@ func _build_visual() -> void:
 		return
 	var rec := FxCatalog.recipe(fx_style, "line", self)
 	_col = rec.color
-	_accent = rec.accent
 	var tc := Game.team_color(team)
 	var hostile := AbilityFx.is_hostile(team)
 	var len := maxf(length(), 0.2)
@@ -226,76 +212,22 @@ func _build_visual() -> void:
 	# A Voyager's own effects draw the line; the rails still show its width.
 	var kit := FxKit.for_rec(rec)
 	var own := kit != null and kit.dress(self, _root, rec)
-	_own_look = own
-	# The ribbon on the ground, in the ability's color.
-	var ribbon: MeshInstance3D = null if own else _quad(Vector2(width, len), Vector3(0, 0.04, 0), _col, 0.32 if look != "route" else 0.18, 1.4)
+	if not own:
+		# The ribbon on the ground, in the ability's color.
+		_quad(Vector2(width, len), Vector3(0, 0.04, 0), _col, 0.32, 1.4)
 	# Team rails along both edges: thin for allies, thick for enemies.
 	var rail_w := 0.14 if hostile else 0.06
 	for s in [-1.0, 1.0]:
 		_quad(Vector2(rail_w, len), Vector3(s * width * 0.5, 0.05, 0), tc, 0.85, 2.0)
-	if own:
-		return
-	match look:
-		"frost":
-			# Long Burn's frozen path: jagged ice crystals along the trail.
-			var n := maxi(3, int(len * 1.6))
-			for i in n:
-				var z := -len * 0.5 + len * (float(i) + 0.5) / float(n)
-				var x := (fmod(float(i) * 0.618, 1.0) - 0.5) * width * 0.7
-				var h := 0.25 + fmod(float(i) * 0.37, 1.0) * 0.45
-				var shard := _box(Vector3(0.12, h, 0.12), Vector3(x, h * 0.5, z), _ice_mat())
-				shard.rotation = Vector3(0.3 * sin(i), float(i), 0.25 * cos(i * 1.7))
-		"field":
-			# Field Line: magnetic ticks across the line that pulse toward its end.
-			var n := maxi(3, int(len * 1.25))
-			for i in n:
-				var z := -len * 0.5 + len * (float(i) + 0.5) / float(n)
-				var tick := _quad(Vector2(width * 0.9, 0.08), Vector3(0, 0.06, z), _accent, 0.8, 2.6)
-				_scroll.append([tick, z, len])
-		"route":
-			# Draw Route: a dashed survey line with chevrons pointing along it.
-			var n := maxi(2, int(len / 0.9))
-			for i in n:
-				var z := -len * 0.5 + len * (float(i) + 0.5) / float(n)
-				_quad(Vector2(0.1, 0.45), Vector3(0, 0.06, z), _accent, 0.9, 2.4)
-				for s in [-1.0, 1.0]:
-					var arm := _quad(Vector2(0.06, 0.32), Vector3(s * 0.14, 0.06, z + 0.12), _col, 0.9, 2.2)
-					arm.rotation.y = s * 0.7
-		"meridian":
-			# Prime Meridian: a tall curtain of light with latitude ticks.
-			var curtain := MeshInstance3D.new()
-			var qm := QuadMesh.new()
-			qm.size = Vector2(len, 1.6)
-			curtain.mesh = qm
-			var cm := DarkRelay.glow_mat(_col, 1.2)
-			cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			cm.albedo_color.a = 0.22
-			cm.cull_mode = BaseMaterial3D.CULL_DISABLED
-			curtain.material_override = cm
-			curtain.rotation.y = PI / 2.0
-			curtain.position.y = 0.8
-			_root.add_child(curtain)
-			_fade_mats.append([cm, 0.22])
-			var n := maxi(4, int(len / 2.0))
-			for i in n:
-				var z := -len * 0.5 + len * (float(i) + 0.5) / float(n)
-				_quad(Vector2(width * 1.4, 0.06), Vector3(0, 0.07, z), _accent, 0.9, 2.6)
-	ribbon.set_meta("ribbon", true)
-
-
-## Prime Meridian's burst: the line flares bright for a moment.
-func _burst_flash() -> void:
-	if _own_look:
-		return
-	var len := maxf(length(), 0.2)
-	var flash := _quad(Vector2(width * 1.8, len), Vector3(0, 0.09, 0), _accent, 0.95, 4.0)
-	var tw := flash.create_tween()
-	var m: StandardMaterial3D = flash.material_override
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
-	for pair in _fade_mats:
-		if pair[0] == m:
-			_fade_mats.erase(pair)
-			break
+	if not own and look == "frost":
+		# Long Burn's frozen path: jagged ice crystals along the trail.
+		var n := maxi(3, int(len * 1.6))
+		for i in n:
+			var z := -len * 0.5 + len * (float(i) + 0.5) / float(n)
+			var x := (fmod(float(i) * 0.618, 1.0) - 0.5) * width * 0.7
+			var h := 0.25 + fmod(float(i) * 0.37, 1.0) * 0.45
+			var shard := _box(Vector3(0.12, h, 0.12), Vector3(x, h * 0.5, z), _ice_mat())
+			shard.rotation = Vector3(0.3 * sin(i), float(i), 0.25 * cos(i * 1.7))
 
 
 func _ice_mat() -> StandardMaterial3D:
@@ -340,8 +272,3 @@ func _animate(_delta: float) -> void:
 	var fade := clampf((duration - _time) / 0.5, 0.0, 1.0) * clampf(_time / 0.15, 0.0, 1.0)
 	for pair in _fade_mats:
 		pair[0].albedo_color.a = pair[1] * fade
-	for s in _scroll:
-		var node: MeshInstance3D = s[0]
-		var span: float = s[2]
-		var z: float = fposmod(s[1] + span * 0.5 + _time * 2.5, span) - span * 0.5
-		node.position.z = z

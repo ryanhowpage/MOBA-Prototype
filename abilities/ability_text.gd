@@ -109,7 +109,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		return a.kit_text
 	var dmg := _damage_text(a, rank, short)
 	var rng := _n(a.cast_range)
-	var rad := _ranked(a, "radius", "radius_per_rank", rank)
+	var rad := _n(a.radius)
 	var dur := _ranked(a, "duration", "duration_per_rank", rank)
 	var s := ""
 	match a.kind:
@@ -121,6 +121,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Collapses your fields within %s m. Enemies inside take %s damage, gain %d Residue, are pulled %s m toward the field's center and are rooted for %s s (they cannot walk or dash)." % [rad, dmg, a.residue_gain, _n(a.pull_distance), _n(a.root_duration)]
 		"wick":
 			s = "Tethers an enemy within %s m for %s s. Every half second it takes %s damage and gains %d Residue. Breaks beyond %s m." % [rng, _n(a.leash_duration), dmg, a.residue_gain, _n(a.leash_range)]
+			s += " You move %s%% faster toward the tethered enemy." % _n(a.move_speed_pct * 100.0)
 		"seep":
 			s = "Travels untargetably up to %s m, or between fields within %s m. Your next attack within %s s adds %s damage and %d Residue." % [rng, _n(a.field_reach), _n(a.buff_duration), dmg, a.residue_gain]
 		"crystallize":
@@ -515,6 +516,10 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Resets your auto-attack, and your next attack within %s s roots its target for %s s." % [_n(a.next_attack_window), _n(a.next_attack_root)]
 		"ally_shield":
 			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
+			if a.ally_radius > 0.0 and a.splash_share < 1.0:
+				s += " Other allies within %s m of the target get %s%% of the shield." % [_n(a.ally_radius), _n(a.splash_share * 100.0)]
+			if a.also_caster and a.self_shield_share < 1.0:
+				s += " When you shield another ally, you get %s%% of the shield." % _n(a.self_shield_share * 100.0)
 			if _field(a, "dash_to_ally", false):
 				s += " Can target an allied minion too, and you dash to whoever you shield."
 			if _field(a, "resist_buff", 0.0) > 0.0:
@@ -585,7 +590,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"supply_drop":
 			var heal := _crate_ranked(a, "crate_heal", rank)
 			var shield := _crate_ranked(a, "crate_shield", rank)
-			var nrg := (" (+%d%% NRG)" % roundi(a.ap_ratio * 100.0)) if a.ap_ratio > 0.0 else ""
+			var nrg := (" (+%d%% NRG)" % roundi(a.ap_ratio * a.crate_power * 100.0)) if a.ap_ratio > 0.0 else ""
 			var spd := roundi(a.crate_speed_pct * a.crate_power * 100.0)
 			if _field(a, "drop_all", false):
 				s = "Drops one crate of each type around you at once, all %sx as strong: heal %s%s, shield %s%s for %s s, and +%d%% move speed for %s s. The first allied Voyager to touch each crate gets it." % [_n(a.crate_power), heal, nrg, shield, nrg, dur, spd, dur]
@@ -594,8 +599,6 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s = "Calls the next crate to a spot up to %s m away; it lands after %s s and stays %s s. The first allied Voyager to touch it gets it: heal %s%s, shield %s%s for %s s, or +%d%% move speed for %s s. Crates cycle heal, shield, speed." % [rng, _n(a.delay), _n(a.crate_life), heal, nrg, shield, nrg, dur, spd, dur]
 		"homing_beacon":
 			s = "Tag an ally (or yourself) for %s s. Every crate you drop lands on them and opens at once." % dur
-		"sight_boost":
-			s = "You and every allied Voyager within %s m see %s m farther for %s s." % [_n(a.ally_radius), _n(a.sight_bonus), dur]
 		"fortify":
 			s = "Gives you +%s Kinetic Resist and Energy Resist for %s s." % [_ranked(a, "resist_buff", "resist_buff_per_rank", rank), dur]
 		"ram":
@@ -655,7 +658,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "dome_blind", false):
 				s += " Enemies inside can't see out of it"
 				if a.damage > 0.0 or a.ap_ratio > 0.0 or _field(a, "max_hp_ratio", 0.0) > 0.0:
-					s += ", take %s damage when it goes up" % dmg
+					s += " and take %s damage when it goes up" % dmg
 				s += "."
 			if _field(a, "dome_conceal", false):
 				s += " Allies inside are hidden from enemies outside it and heal %s per second." % dmg
@@ -991,9 +994,9 @@ static func _ally_target(a: AbilityData) -> String:
 		return "every allied Voyager"
 	if a.cast_range <= 0.0:
 		return "you and every ally within %s m of you" % _n(r) if r > 0.0 else "you"
-	if a.also_caster:
+	if a.also_caster and (a.kind != "ally_shield" or a.self_shield_share >= 1.0):
 		t = "both you and the ally nearest the cursor within %s m" % _n(a.cast_range)
-	if r > 0.0:
+	if r > 0.0 and (a.kind != "ally_shield" or a.splash_share >= 1.0):
 		t += ", and every ally within %s m of them" % _n(r)
 	return t
 
@@ -1168,7 +1171,6 @@ static func _ranked_pct(a: AbilityData, rank: int) -> String:
 	return " / ".join(vals)
 
 
-## "80" or, when the ability grows with rank, "80 / 110 / 140 / 170".
 ## Like _ranked, for a fraction shown as a percentage (0.4 -> "40").
 static func _ranked_scaled(a: AbilityData, field: String, per_field: String, rank: int, mult: float) -> String:
 	var base: float = a.get(field)
@@ -1181,6 +1183,7 @@ static func _ranked_scaled(a: AbilityData, field: String, per_field: String, ran
 	return " / ".join(vals)
 
 
+## "80" or, when the ability grows with rank, "80 / 110 / 140 / 170".
 static func _ranked(a: AbilityData, field: String, per_field: String, rank: int, bonus := 0.0, already_ranked := false) -> String:
 	var base: float = a.get(field) + bonus
 	var per = _field(a, per_field, 0.0)

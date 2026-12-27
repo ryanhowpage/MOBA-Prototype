@@ -4,7 +4,7 @@ extends VBoxContainer
 ## draft: one dropdown per key, each listing every spell in the pool with its
 ## icon and name. Picking the spell that is already on the other key swaps
 ## them. The pair suggested for the picked champion's class (the bots'
-## default) is marked in the lists, and a small button takes it.
+## default) is marked in the lists.
 ## Read-only: it reports the pick through `changed`.
 
 signal changed(ids: Array)
@@ -15,10 +15,6 @@ const ICON := 24
 
 ## Width of each key's dropdown.
 var button_width := 190.0
-## Put the "Suggested" button on its own line under D and F (narrow columns).
-var hint_below := false
-## Show the "Spells" heading in front of the dropdowns.
-var show_heading := true
 ## The two spell ids, D then F.
 var ids: Array = []
 ## Class whose bot pair is suggested.
@@ -26,9 +22,6 @@ var champion_class := ""
 
 ## One OptionButton per key (D, F); item i is Spells.all()[i].
 var _slot_picks: Array = []
-## False hides the "Suggested" button (the dropdowns still mark the suggested pair).
-var show_suggested := true
-var _use_hint: Button
 
 
 func _ready() -> void:
@@ -40,8 +33,6 @@ func _ready() -> void:
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_theme_constant_override("separation", 6)
 	add_child(top)
-	if show_heading:
-		top.add_child(DarkRelay.label("Spells", DarkRelay.FS_BODY, Color.WHITE))
 	for i in Spells.KEYS.size():
 		var key := DarkRelay.label(Spells.KEYS[i], 15, COL_DIM)
 		top.add_child(key)
@@ -61,19 +52,6 @@ func _ready() -> void:
 		pick.item_selected.connect(_on_pick.bind(i))
 		top.add_child(pick)
 		_slot_picks.append(pick)
-	_use_hint = Button.new()
-	_use_hint.text = "Suggested"
-	_use_hint.focus_mode = Control.FOCUS_NONE
-	_use_hint.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
-	_use_hint.pressed.connect(func() -> void: _set_ids(Spells.default_ids(champion_class)))
-	_use_hint.visible = show_suggested
-	if hint_below:
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		add_child(row)
-		row.add_child(_use_hint)
-	else:
-		top.add_child(_use_hint)
 	_refresh()
 
 
@@ -116,7 +94,7 @@ func _set_ids(new_ids: Array) -> void:
 
 
 func _refresh() -> void:
-	if _use_hint == null:
+	if _slot_picks.is_empty():
 		return
 	var suggested := Spells.default_ids(champion_class)
 	var all := Spells.all()
@@ -136,6 +114,3 @@ func _refresh() -> void:
 		pick.add_theme_color_override("font_pressed_color", col.lightened(0.2))
 		pick.add_theme_color_override("font_focus_color", col)
 		pick.tooltip_text = "%s: %s" % [Spells.KEYS[i], Spells.describe(cur) if cur != null else "?"]
-	var names: Array = suggested.map(func(x): return Spells.by_id(x).display_name)
-	_use_hint.tooltip_text = "Suggested%s: %s" % [(" for " + champion_class) if champion_class != "" else "", " + ".join(names)]
-	_use_hint.disabled = suggested == ids

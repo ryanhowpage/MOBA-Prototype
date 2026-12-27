@@ -553,7 +553,7 @@ func _pose_e(at: float, _c) -> void:
 ## Peak Drop: grapple up out of frame, away while the unit is airborne, then
 ## an axe-first drop and a heavy landing.
 func _pose_r(delta: float, c) -> void:
-	var jumping: bool = c != null and c.get("jump_time") != null and c.jump_time > 0.0
+	var jumping: bool = c != null and c.get("jump_time") != null and c.jump_time > 0.0 and c.get("jump_origin") != Champion.JumpOrigin.CARRIED
 	if _r_phase == 0:
 		if not jumping:
 			return

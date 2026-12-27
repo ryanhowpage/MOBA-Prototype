@@ -63,8 +63,10 @@ func _simulate(delta: float) -> void:
 			_arm()
 		return
 	var reach := ability.trigger_radius if ability != null else 1.2
-	for e in Game.enemies_of(team):
-		if not (e.is_champion or (e.is_monster and e.has_method("is_lead") and e.is_lead())):
+	for e in Game.units:
+		if not is_instance_valid(e) or not (e.is_champion or e.is_monster) or not e.alive or not e.targetable or e.team == team:
+			continue
+		if not e.is_champion and not (e.has_method("is_lead") and e.is_lead()):
 			continue
 		if not AirlockKit.separated(global_position, e.global_position) and Game.flat_dist(e.global_position, global_position) <= reach + e.radius:
 			TrussKit.mine_blast(self)

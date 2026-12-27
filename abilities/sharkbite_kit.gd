@@ -239,7 +239,8 @@ func cast(c, a: AbilityData, point: Vector3) -> void:
 		"last_bite":
 			victim = bite_target(c, point, a.cast_range)
 			if is_instance_valid(victim):
-				victim.apply_stun(a.delay)
+				if not victim.can_parry_hit(c) and victim.apply_stun(a.delay):
+					victim.mark_cc(c, a.delay, true)
 				bite_a = a
 				bite_left = a.delay
 

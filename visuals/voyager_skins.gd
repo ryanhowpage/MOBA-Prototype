@@ -35,6 +35,10 @@ const DIR := "res://art/voyager_skins/"
 const MEAN := ArtDirection.DETAIL_MEAN
 
 static var _catalog := {}
+## Voyager id -> its skin ids, in catalog order.
+static var _of := {}
+## Skins on file that catalog() leaves out.
+static var _unfinished := PackedStringArray()
 static var _meshes := {}
 static var _anchors := {}
 
@@ -46,7 +50,14 @@ static func catalog() -> Dictionary:
 		for id in _catalog.keys():
 			if int(_catalog[id].get("tier", 0)) > 0 and not ResourceLoader.exists(SculptedBody.DIR + "skins/" + id + ".res"):
 				_catalog.erase(id)
+				_unfinished.append(id)
 	return _catalog
+
+
+## Skins on file that aren't in the game yet: catalog() leaves them out.
+static func unfinished() -> PackedStringArray:
+	catalog()
+	return _unfinished
 
 
 ## Every skin on file, those still being built included.
@@ -58,6 +69,8 @@ static func every() -> Dictionary:
 ## For the tools that build skins: lets unfinished ones into the catalog.
 static func show_unfinished() -> void:
 	_catalog = every()
+	_of.clear()
+	_unfinished.clear()
 
 
 ## The body Voyager `voyager_id` wears in skin `skin_id`, for SculptedBody: a
@@ -79,11 +92,11 @@ static func entry(voyager_id: String, skin_id: String) -> Dictionary:
 
 ## Every skin id of Voyager `voyager_id`, in catalog order.
 static func of(voyager_id: String) -> PackedStringArray:
-	var out := PackedStringArray()
-	for id in catalog():
-		if catalog()[id].get("voyager", "") == voyager_id:
-			out.append(id)
-	return out
+	var skins := catalog()
+	if _of.is_empty():
+		for id: String in skins:
+			_of.get_or_add(skins[id].get("voyager", ""), []).append(id)
+	return PackedStringArray(_of.get(voyager_id, []))
 
 
 ## What players read: the skin's name and its line ("" for an unknown id).

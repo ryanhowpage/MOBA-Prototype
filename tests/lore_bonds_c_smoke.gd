@@ -1,6 +1,5 @@
 extends Node
-## Exercise each Lane C bond on freshly formed teams and capture its feedback.
-const Held := preload("res://tests/held.gd")
+## Run by res://tests/lore_bonds_sweep.tscn. Exercise each Lane C bond on freshly formed teams and capture its feedback.
 const IDS := ["hum_along", "paired_minds", "one_sky", "forgiven_again", "the_record", "her_ride",
 	"salvage_rights", "never_stop", "one_garden", "shade_and_green", "hidden_swarm",
 	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass", "stowed_in_the_hold", "unpaid_tab"]
@@ -10,20 +9,6 @@ var syn: Synergies
 var a: Champion
 var b: Champion
 var enemy: Champion
-
-
-func _ready() -> void:
-	if get_tree().current_scene == self or get_parent() == get_tree().root:
-		run.call_deferred()
-
-
-func run() -> void:
-	for id in IDS:
-		if Held.bond_out(id):
-			continue
-		run_case(id)
-	print("Lane C failures: ", failures)
-	get_tree().quit(1 if failures else 0)
 
 
 func check(ok: bool, label: String) -> void:

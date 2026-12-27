@@ -37,7 +37,6 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = 1.0
-	var suit := mat_hull
 	humanoid({"hip": 0.88, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.48, "torso_d": 0.25, "head_r": 0.14, "arm_w": 0.1, "arm_len": 0.55})
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["thighs", "shins"])
@@ -107,9 +106,16 @@ func _build() -> void:
 	_sling = pivot(Vector3(0, 0.02, -0.03), _rifle)
 
 
+func on_paint() -> void:
+	_paint = 0.6
+
+
 func on_attack() -> void:
 	super.on_attack()
 	var unit := get_parent()
+	# Remote puppets have no counter. Their paint event survives missed shots in fog.
+	if unit != null and unit.get("puppet") == true and unit != Game.player:
+		return
 	var n = unit.get("attack_counter") if unit != null else null
 	# The counter has already advanced for this attack (0 right after a paint).
 	if n is int:

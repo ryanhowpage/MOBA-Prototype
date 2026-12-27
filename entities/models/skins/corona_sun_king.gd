@@ -120,7 +120,7 @@ func _pose(delta: float) -> void:
 	if dying:
 		return
 
-	var calm := (1.0 - windup_blend) * (1.0 - attack_kick) * (1.0 - cast_env()) if not stunned else 0.0
+	var calm := (1.0 - windup_blend) * (1.0 - attack_kick) * (1.0 - cast_env()) * (1.0 - _stun_blend)
 	var inspect := ease01(flourish() * 1.3)
 	var tide := sin(time * 1.4)
 	var bank := sin(gait_phase - 0.55) * run

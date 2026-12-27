@@ -7,8 +7,7 @@ frame. At runtime `SculptedBody` (visuals/sculpted_body.gd) loads
 `art/voyager_meshes/<id>.res`, stops drawing the parts, and skins the mesh to
 the model's nodes, so every walk, attack, cast and death pose plays on the
 new mesh unchanged. On top it adds knees (bend as a foot lifts, fold in a
-deep crouch) and elbows (relax when the arm hangs). A sculpted mesh wins over
-a blended body (tools/blended_bodies).
+deep crouch) and elbows (relax when the arm hangs).
 
 All 78 Voyagers on DEV have a mesh in `art/voyager_meshes/`.
 

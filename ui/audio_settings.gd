@@ -26,12 +26,9 @@ var _dim: ColorRect
 var _panel: PanelContainer
 var _sliders := {}
 var _slider_readouts := {}
-var _mute: CheckBox
 var _display_mode: OptionButton
 var _brightness: HSlider
 var _antialiasing: OptionButton
-var _damage_numbers: CheckBox
-var _gold_popups: CheckBox
 var _tabs: TabContainer
 ## Calls that put each control back in step with its saved setting when the
 ## panel opens. The panel is built before Display loads the saved settings
@@ -40,10 +37,8 @@ var _refreshers: Array[Callable] = []
 var _fps: OptionButton
 var _vsync: CheckBox
 var _post_quality: OptionButton
-var _map_atmosphere: CheckBox
 var _render_scale: HSlider
 var _shadows: OptionButton
-var _menu_background: OptionButton
 var _ui_scale: OptionButton
 ## Controls tab: every key binding by group, read-only (Edit Key Bindings
 ## opens ui/keybind_menu.gd to change them).
@@ -172,8 +167,8 @@ func _ready() -> void:
 	_brightness.value_changed.connect(func(v: float) -> void:
 		Display.set_brightness(v)
 		bright_value.text = "%d%%" % roundi(v * 100.0))
-	_menu_background = _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
-	_menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
+	var menu_background := _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
+	menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
 	video.add_child(_heading("Graphics"))
 	var scale_row := _labeled_row(video, "3D Render Scale")
 	_render_scale = HSlider.new()
@@ -196,12 +191,12 @@ func _ready() -> void:
 	_shadows = _picker(video, "Shadow Quality", Display.SHADOW_NAMES, Display.shadow_quality, Display.set_shadow_quality)
 	_post_quality = _picker(video, "Post-Processing", Display.POST_NAMES, Display.post_quality, Display.set_post_quality)
 	_post_quality.tooltip_text = "Soft contact shadows (ambient occlusion) where Voyagers, walls and props meet the ground, and a clean dark outline round everything that stands up. Low uses faster shadows; Off turns both off for more frames on slower graphics cards. Each map's color grade stays on at every level."
-	_map_atmosphere = CheckBox.new()
-	_map_atmosphere.text = "Map Atmosphere"
-	_map_atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
-	_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
-	_map_atmosphere.toggled.connect(Display.set_map_atmosphere)
-	_toggle_row(video, _map_atmosphere)
+	var atmosphere := CheckBox.new()
+	atmosphere.text = "Map Atmosphere"
+	atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
+	atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+	atmosphere.toggled.connect(Display.set_map_atmosphere)
+	_toggle_row(video, atmosphere)
 	video.add_child(_heading("Cursor"))
 	_add_cursor_rows(video)
 	video.add_child(_heading("Troubleshooting"))
@@ -211,6 +206,22 @@ func _ready() -> void:
 	frame_log.tooltip_text = "Writes every frame over %d ms, and a once-a-minute FPS summary, to a file in the game's\nfolder (frame_logs), so hitches can be traced. On by default in the DEV client." % int(FrameLog.SLOW_MS)
 	frame_log.set_pressed_no_signal(FrameLog.active)
 	frame_log.toggled.connect(FrameLog.set_enabled)
+	_refreshers.append(func() -> void:
+		_display_mode.select(Display.mode)
+		_fps.select(Display.FPS_CAPS.find(Display.fps_cap))
+		_vsync.set_pressed_no_signal(Display.vsync)
+		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
+		_brightness.set_value_no_signal(Display.brightness)
+		menu_background.select(Display.menu_background)
+		_render_scale.set_value_no_signal(Display.render_scale)
+		_antialiasing.select(Display.antialiasing)
+		_shadows.select(Display.shadow_quality)
+		_post_quality.select(Display.post_quality)
+		atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+		bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
+		percent.text = "%d%%" % Display.render_scale
+		counter.set_pressed_no_signal(Display.perf_counter)
+		frame_log.set_pressed_no_signal(FrameLog.active))
 	_toggle_row(video, frame_log)
 
 	gameplay.add_child(_heading("New Players"))
@@ -220,7 +231,9 @@ func _ready() -> void:
 	plan.text = "First Matches Plan"
 	plan.tooltip_text = NewContent.tag_feature("Four matches against bots that show a few new things at a time and set the rest for you. Turning it on starts at match 1.\nThe next Voyager select uses the change.", "first_matches")
 	plan.set_pressed_no_signal(FirstMatches.stage() > 0)
-	plan.toggled.connect(FirstMatches.set_on)
+	plan.toggled.connect(func(on: bool) -> void:
+		FirstMatches.set_on(on)
+		get_tree().call_group("first_matches_menu", "_fill_play_box"))
 	help_grid.add_child(plan)
 	var marks := CheckBox.new()
 	marks.name = "RecommendedPicks"
@@ -236,25 +249,28 @@ func _ready() -> void:
 	# Combat text.
 	gameplay.add_child(_heading("Combat Text"))
 	var text_grid := _check_grid(gameplay)
-	_damage_numbers = CheckBox.new()
-	_damage_numbers.text = "Damage Numbers"
-	_damage_numbers.tooltip_text = "Numbers over what you hit (Kinetic orange, Energy violet, true damage white, crits with \"!\"),\ndamage you take in red, and heals and shields you give or get."
-	_damage_numbers.button_pressed = Display.damage_numbers
-	_damage_numbers.toggled.connect(func(on: bool) -> void: Display.set_damage_numbers(on))
-	text_grid.add_child(_damage_numbers)
-	_gold_popups = CheckBox.new()
-	_gold_popups.text = "Gold On Last Hits"
-	_gold_popups.tooltip_text = "\"+N gold\" over anything you last hit. The coin sound plays either way."
-	_gold_popups.button_pressed = Display.gold_popups
-	_gold_popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
-	text_grid.add_child(_gold_popups)
+	var numbers := CheckBox.new()
+	numbers.text = "Damage Numbers"
+	numbers.tooltip_text = "Numbers over what you hit (Kinetic orange, Energy violet, true damage white, crits with \"!\"),\ndamage you take in red, and heals and shields you give or get."
+	numbers.button_pressed = Display.damage_numbers
+	numbers.toggled.connect(func(on: bool) -> void: Display.set_damage_numbers(on))
+	text_grid.add_child(numbers)
+	var popups := CheckBox.new()
+	popups.text = "Gold On Last Hits"
+	popups.tooltip_text = "\"+N gold\" over anything you last hit. The coin sound plays either way."
+	popups.button_pressed = Display.gold_popups
+	popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
+	text_grid.add_child(popups)
 	var kills := CheckBox.new()
 	kills.text = "Skin Effects On Kills"
 	kills.tooltip_text = "Flagship skins draw an effect round the edge of your own screen for a second after you take down a Voyager.\nNobody else sees it, and it never plays in tournament matches."
 	kills.set_pressed_no_signal(Display.kill_effects)
 	kills.toggled.connect(Display.set_kill_effects)
 	text_grid.add_child(kills)
-	_refreshers.append(func() -> void: kills.set_pressed_no_signal(Display.kill_effects))
+	_refreshers.append(func() -> void:
+		numbers.set_pressed_no_signal(Display.damage_numbers)
+		popups.set_pressed_no_signal(Display.gold_popups)
+		kills.set_pressed_no_signal(Display.kill_effects))
 
 	# Camera extras (core/camera_rig.gd), each switchable for testing.
 	gameplay.add_child(_heading("Camera"))
@@ -323,11 +339,16 @@ func _ready() -> void:
 		_sliders[bus] = s
 		_slider_readouts[bus] = readout
 
-	_mute = CheckBox.new()
-	_mute.text = "Mute All"
-	_mute.button_pressed = Audio.muted
-	_mute.toggled.connect(func(on): Audio.set_muted(on))
-	_toggle_row(audio, _mute)
+	var mute := CheckBox.new()
+	mute.text = "Mute All"
+	mute.button_pressed = Audio.muted
+	mute.toggled.connect(func(on): Audio.set_muted(on))
+	_toggle_row(audio, mute)
+	_refreshers.append(func() -> void:
+		mute.set_pressed_no_signal(Audio.muted)
+		for bus in _sliders:
+			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
+			_slider_readouts[bus].text = "%d%%" % roundi(Audio.get_volume(bus) * 100.0))
 
 	# Casting modes per ability key (core/cast_aim.gd).
 	controls.add_child(_heading("Casting"))
@@ -727,31 +748,14 @@ func set_open(open: bool) -> void:
 		get_tree().root.add_child(_modal)
 		_tabs.current_tab = 0
 		_tabs.get_tab_bar().grab_focus()
-		for bus in _sliders:
-			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
-			_slider_readouts[bus].text = "%d%%" % roundi(Audio.get_volume(bus) * 100.0)
-		_mute.set_pressed_no_signal(Audio.muted)
-		_display_mode.select(Display.mode)
-		_brightness.set_value_no_signal(Display.brightness)
-		_antialiasing.select(Display.antialiasing)
-		_damage_numbers.set_pressed_no_signal(Display.damage_numbers)
-		_gold_popups.set_pressed_no_signal(Display.gold_popups)
 		var scene := _match_scene()
 		_leave_match.visible = scene != null
 		_quit.visible = scene != null
 		_fill_key_summary()
 		_resume.text = "Resume" if scene != null else "Close"
-		_fps.select(Display.FPS_CAPS.find(Display.fps_cap))
-		_vsync.set_pressed_no_signal(Display.vsync)
-		_render_scale.set_value_no_signal(Display.render_scale)
-		_shadows.select(Display.shadow_quality)
-		_menu_background.select(Display.menu_background)
-		_post_quality.select(Display.post_quality)
-		_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 		for refresh in _refreshers:
 			refresh.call()
 		_refresh_auto_scale_label()
-		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:
 			_leave_match.tooltip_text = scene.leave_note()
 		_refresh_tools(scene)

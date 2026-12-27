@@ -39,11 +39,6 @@ func try_knockup(c, target: Unit, duration: float, source: String, ring_hits := 
 		crust_at[id] = now
 	if source == "ring":
 		ring_hits[id] = int(ring_hits.get(id, 0)) + 1
-	if c.stats != null:
-		c.stats.knockup_applied_s += seconds
-		c.stats.geyser_knockups.append(event)
-		if history.size() >= 2:
-			c.stats.geyser_repeat_knockups[id] = int(c.stats.geyser_repeat_knockups.get(id, 0)) + 1
 	fx(c, "knockup", target.global_position, {"target": target, "dur": seconds})
 	return true
 

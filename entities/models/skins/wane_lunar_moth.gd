@@ -71,7 +71,7 @@ func _pose(delta: float) -> void:
 		return
 	var run := minf(stride_scale, 1.0)
 	var action := maxf(maxf(windup_blend, attack_kick), cast_env() if cast_pulse > 0.0 else 0.0)
-	var free_w := 0.0 if stunned else 1.0 - ease01(action / 0.25)
+	var free_w := (1.0 - _stun_blend) * (1.0 - ease01(action / 0.25))
 	var phase := time * 1.82
 	var beat := lerpf(sin(phase), sin(time * 4.25), run)
 	var drift := lerpf(sin(phase - 0.93), sin(time * 4.25 - 0.93), run)

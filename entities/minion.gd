@@ -71,7 +71,6 @@ var druid_tended_speed := 0.0
 ## Brood Shift passive: less damage from Voyagers until druid_guard_until.
 var druid_guard_until := 0.0
 var druid_guard_pct := 0.0
-var druid_healed_at := -INF
 var druid_buff_until := 0.0
 var druid_buff_hp := 0.0
 var druid_buff_kin := 0.0
@@ -632,8 +631,8 @@ func _pick_target():
 
 
 func _ally_champion_near(p: Vector3) -> bool:
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == team:
 			if Game.flat_dist(u.global_position, p) <= 9.0:
 				return true
 	return false

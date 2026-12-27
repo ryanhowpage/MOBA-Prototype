@@ -1,6 +1,7 @@
 extends Node
 ## Run the independently executable lane fixtures once for each shipped lore bond.
 const LANES := ["a", "b", "c", "t"]
+const Held := preload("res://tests/held.gd")
 
 
 var observed := {}
@@ -79,6 +80,10 @@ func run() -> void:
 			failures.append(s.bond_id)
 		if observed.get(s.bond_id) != s.trigger:
 			failures.append(s.bond_id + " missing matching feedback")
+	for lane in fixtures:
+		for id in fixtures[lane].IDS:
+			if not seen.has(id) and not Held.bond_out(id):
+				failures.append("Missing bond: " + id)
 	var files := 0
 	for f in DirAccess.get_files_at("res://data/synergies"):
 		if f.ends_with(".tres"):

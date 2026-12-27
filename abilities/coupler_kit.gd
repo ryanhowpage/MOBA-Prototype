@@ -71,7 +71,7 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 	if u.puppet or u.coupler_copying or u.coupler_owners.is_empty():
 		return
 	var owners := direct_owners(u)
-	for partner in owners:
+	for partner in owners.keys():
 		var c = owners[partner]
 		if not eligible(partner) or not is_instance_valid(c):
 			continue
@@ -89,6 +89,7 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 					partner.apply_slow(strength, duration)
 		partner.coupler_copying = false
 		if applied:
+			partner.mark_cc(c, duration, effect in ["stun", "knockup"])
 			Game.emit_fx("passive", c, partner.global_position, {"effect": "slack", "target": partner})
 
 static func hitch(c, target) -> void:
@@ -139,14 +140,13 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			if a.self_shield_share > 0.0:
 				for u in Game.units:
 					if is_instance_valid(u) and u != c and u.team == c.team and u.is_champion and u.alive and Game.flat_dist(c.global_position, u.global_position) <= a.radius:
-						u.add_shield(shield * a.self_shield_share, a.duration, c)
+						u.add_shield(AbilityRunner.ally_amount(c, u, shield * a.self_shield_share), a.duration, c)
+						Relics.on_support(c, u, "shield")
 		"drawbar":
 			draw_target = draw_pick(c, point)
 			if draw_target != null:
 				c.start_dash(HawserKit.clear_destination(c, draw_target.global_position), a.speed, draw_arrive.bind(c, a))
 		"runaway_train":
-			train = a
-			train_dir = dir
 			grabbed.clear()
 			blocked.clear()
 			for u in Game.enemies_of(c.team):
@@ -155,6 +155,17 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			grabbed.sort_custom(func(u, v): return Game.flat_dist(c.global_position, u.global_position) < Game.flat_dist(c.global_position, v.global_position))
 			if grabbed.size() > a.max_hits:
 				grabbed.resize(a.max_hits)
+			for u in grabbed.duplicate():
+				if u.can_parry_hit(c):
+					grabbed.erase(u)
+					u.take_damage_as(a, 0.0, c)
+					if c.is_stunned():
+						grabbed.clear()
+						return
+			# A parry can stun the driver synchronously. Only an active train
+			# should finish and hit its passengers when the driver is stunned.
+			train = a
+			train_dir = dir
 			for u in grabbed:
 				Game.emit_fx("passive", c, null, {"effect":"train_grab", "target":u, "dur":a.duration})
 			var dest: Vector3 = c.global_position + dir * a.cast_range

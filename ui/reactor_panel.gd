@@ -75,18 +75,16 @@ class NodeButton:
 	var points := 0
 	var locked := false
 	var tip := ""
-	var side := 52
 
 	func _init(o: ReactorPageOption, px: int) -> void:
 		option = o
-		side = px
 		focus_mode = Control.FOCUS_NONE
 		custom_minimum_size = Vector2(px, px)
 		flat = true
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	func _make_custom_tooltip(_for_text: String) -> Object:
-		return DarkRelay.tooltip(tip, ReactorPanel.icon(option))
+		return DarkRelay.tooltip(tip, AbilityIcons.reactor(option))
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -94,7 +92,7 @@ class NodeButton:
 		var edge: Color = ReactorPanel.option_color(option)
 		var bg := DarkRelay.INSET
 		draw_rect(r, bg)
-		var tex := ReactorPanel.icon(option)
+		var tex := AbilityIcons.reactor(option)
 		if tex != null:
 			draw_texture_rect(tex, r.grow(-3), false, Color(1, 1, 1, 1.0 if lit else (0.25 if locked else 0.55)))
 		var border := edge if lit else (Color(DarkRelay.HULL_EDGE, 0.8) if locked else DarkRelay.HULL_EDGE.lightened(0.25))
@@ -110,12 +108,6 @@ class NodeButton:
 				var br := Rect2(size.x - w - 1, size.y - 15, w, 14)
 				draw_rect(br, Color(DarkRelay.VOID, 0.92))
 				draw_string(font, br.position + Vector2(3, 11), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, DarkRelay.GOLD if lit else DarkRelay.TEXT_2)
-
-
-## Icon for an option: art/reactor/<id>.png, else a badge in its color
-## (a diamond for Modules).
-static func icon(o: ReactorPageOption) -> Texture2D:
-	return AbilityIcons.reactor(o)
 
 
 ## Line color of an option: its tree, its class group, or warning for Strains.
@@ -155,7 +147,7 @@ static func describe(o: ReactorPageOption, points := 0) -> String:
 
 ## Adds a point to node `id` on `p` (in place). On a pick row it picks the
 ## node instead (the row's other pick is dropped).
-static func add_point(p: Dictionary, id: String, data = null) -> String:
+static func add_point(p: Dictionary, id: String) -> String:
 	var r := ReactorPage.rules()
 	var o := r.find(id)
 	if o == null or not o.is_node():
@@ -333,7 +325,7 @@ func _build() -> void:
 	_strain_pick.add_item("No Strain")
 	_strain_pick.set_item_metadata(0, "")
 	for s in ReactorPage.rules().strains():
-		_strain_pick.add_icon_item(icon(s), s.display_name)
+		_strain_pick.add_icon_item(AbilityIcons.reactor(s), s.display_name)
 		var at := _strain_pick.item_count - 1
 		_strain_pick.set_item_metadata(at, s.id)
 		_strain_pick.get_popup().set_item_tooltip(at, describe(s))
@@ -610,7 +602,7 @@ func _node_input(event: InputEvent, id: String) -> void:
 	if not (event is InputEventMouseButton and event.pressed):
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
-		_edit(func(p): return add_point(p, id, voyager))
+		_edit(func(p): return add_point(p, id))
 	elif event.button_index == MOUSE_BUTTON_RIGHT:
 		_edit(func(p): return remove_point(p, id))
 	else:

@@ -611,6 +611,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if recasting and a.kind in ["shaped_charge", "blast_mat", "escape_velocity"]:
 		_recast_until.erase(key)
 		return true
+	if recasting and DedicatedServer.own_recast(self, key):
+		# One free second cast. A refusal restores the window from private state.
+		_recast_until.erase(key)
+		return true
 	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis", "breakout"]):
 		return true # The server sends the form change or recast effect.
 	if recasting and a.kind == "undock":

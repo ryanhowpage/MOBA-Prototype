@@ -171,20 +171,6 @@ static func bell() -> ArrayMesh:
 		_ball(st, func(_e: float, _a: float) -> Array: return [0.1, dark], 1.0, Vector3(0, -0.82, 0), 8, 5))
 
 
-## The yak's round kettle, its spout toward +Z.
-static func kettle() -> ArrayMesh:
-	return PropFx.made("ss_kettle", func(st: SurfaceTool) -> void:
-		var pot := PropFx.paint("B87838", 0.05)
-		var rim := PropFx.paint("F0C060", 0.15)
-		PropFx.lathe(st, [[0.0, 0.0, pot], [0.3, 0.0, pot], [0.42, 0.18, pot], [0.4, 0.36, rim], [0.38, 0.42, pot], [0.2, 0.56, rim], [0.06, 0.6, rim], [0.08, 0.68, rim], [0.0, 0.72, rim]], 16)
-		_tube(st, [Vector3(0, 0.2, 0.34), Vector3(0, 0.3, 0.56), Vector3(0, 0.48, 0.66)], [0.11, 0.07, 0.05], pot)
-		var hoop := []
-		for i in 9:
-			var a := PI * i / 8.0
-			hoop.append(Vector3(cos(a) * 0.34, 0.42 + sin(a) * 0.42, 0))
-		_tube(st, hoop, [0.03, 0.03, 0.04, 0.05, 0.05, 0.05, 0.04, 0.03, 0.03], PropFx.paint("4A3626"), 6))
-
-
 # ------------------------------------------------------------------ cave
 
 const HERD := [[-0.27, 0.0], [-0.2, 0.0], [-0.17, 0.13], [-0.03, 0.12], [-0.02, 0.0], [0.05, 0.0], [0.08, 0.14], [0.13, 0.17], [0.15, 0.03], [0.2, -0.01], [0.24, 0.03], [0.21, 0.06], [0.22, 0.2], [0.21, 0.34], [0.14, 0.41], [0.07, 0.35], [-0.02, 0.39], [-0.12, 0.34], [-0.24, 0.27], [-0.29, 0.15]]

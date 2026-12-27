@@ -262,7 +262,7 @@ static func _rays(count: int, r: float, tall: float, delay: float) -> Array:
 static func later(root: Node3D, secs: float, f: Callable) -> void:
 	var tw := root.create_tween()
 	tw.tween_interval(secs)
-	tw.tween_callback(f)
+	tw.tween_callback(SkinKit.draw_with.bind(SkinKit.painting, f, []))
 
 
 ## A cloud of the matter's dust rolling out from a ring `r` wide.

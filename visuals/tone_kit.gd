@@ -16,6 +16,13 @@ func _init(inner: FxKit, worn: SkinKit) -> void:
 		set(key, inner.get(key))
 
 
+func pollinate(root: Node3D, radius: float) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = skin
+	kit.pollinate(root, radius)
+	SkinKit.painting = previous
+
+
 func warm_extra(target: Node3D, rec: Dictionary) -> void:
 	var was := SkinKit.painting
 	SkinKit.painting = skin

@@ -3,9 +3,8 @@ extends Node
 ## Voyager has its own idle, walk, attack and cast motion. Run from the
 ## project folder:
 ##   godot --headless --path . res://tests/voyager_motion_smoke.tscn
-## 1. Every Voyager with a model script and a data file has a motion style
-##    (except the ones still listed in PENDING), its flourish and cast beat
-##    are known names for its kind of body, and no two Voyagers move alike:
+## 1. Every Voyager with a model script and a data file has a motion style,
+##    its flourish and cast beat are known names for its kind of body, and no two Voyagers move alike:
 ##    no two share both flourish and cast beat, and every pair's numbers
 ##    differ by at least MIN_DIST.
 ## 2. Each style plays: the idle flourish moves the body, and the sculpted
@@ -15,13 +14,8 @@ extends Node
 ##    pose a model that never had it reaches from the same inputs.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
-## Voyagers whose motion style is still being made (batch threads remove
-## their names as they land; one name per line so batches merge cleanly).
-## Empty once every Voyager has one.
-const PENDING := [
-]
 ## Smallest allowed distance between two Voyagers' style numbers
-## (MotionStyle.vector(), each field scaled to about 0..1).
+## (_vector(), each field scaled to about 0..1).
 const MIN_DIST := 0.3
 const DT := 1.0 / 60.0
 
@@ -40,16 +34,12 @@ func _start() -> void:
 	var styled := {}
 	for n in ids:
 		var m := _spawn(n)
-		if m.motion == null:
-			_check(n in PENDING, "%s has a motion style" % n)
-		else:
-			_check(not (n in PENDING), "%s has a style, so it is off the PENDING list" % n)
+		_check(m.motion != null, "%s has a motion style" % n)
+		if m.motion != null:
 			styled[n] = m.motion
 			_check_names(n, m)
 			_check_plays(n, m)
 		m.get_parent().free()
-	for n in PENDING:
-		_check(n in ids, "PENDING name %s is a Voyager" % n)
 	_check_unique(styled)
 	for n in styled:
 		_check_residue(n)
@@ -121,6 +111,17 @@ func _check_plays(n: String, m: ChampionModel) -> void:
 	_check(most > 0.05, "%s's idle flourish \"%s\" moves the body (%.2f)" % [n, s.fidget, most])
 
 
+## The numbers of `s` as a vector, each scaled to about 0..1, to compare styles.
+func _vector(s: MotionStyle) -> PackedFloat32Array:
+	return PackedFloat32Array([
+		(s.breath_rate - 1.0) / 2.5, s.breath / 2.0, (s.sway_rate - 0.5) / 1.5, s.sway / 2.0,
+		(s.fidget_every - 4.0) / 8.0, (s.fidget_len - 0.8) / 2.0,
+		s.bounce, s.hip_roll, s.swagger / 2.0, (s.nod + 1.0) / 2.0, s.crouch, s.tilt,
+		s.atk_lean, (s.atk_twist + 1.0) / 2.0, s.atk_recoil, (s.atk_follow - 2.0) / 5.0,
+		(s.cast_snap - 1.5) / 2.5, s.cast_amp / 2.0,
+	])
+
+
 func _check_unique(styled: Dictionary) -> void:
 	var names := styled.keys()
 	var closest := INF
@@ -131,8 +132,8 @@ func _check_unique(styled: Dictionary) -> void:
 			var b: MotionStyle = styled[names[j]]
 			if a.fidget == b.fidget and a.cast_accent == b.cast_accent:
 				_check(false, "%s and %s share both flourish \"%s\" and cast beat \"%s\"" % [names[i], names[j], a.fidget, a.cast_accent])
-			var va := a.vector()
-			var vb := b.vector()
+			var va := _vector(a)
+			var vb := _vector(b)
 			var d := 0.0
 			for k in va.size():
 				d += (va[k] - vb[k]) * (va[k] - vb[k])

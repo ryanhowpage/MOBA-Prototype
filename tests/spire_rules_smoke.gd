@@ -91,7 +91,7 @@ func _spire(size: int) -> void:
 	_check(me.gold == Shop.starting_gold() + rules.starting_gold_bonus and rules.starting_gold_bonus > 0,
 		"Voyagers start with the bonus gold (%d)" % me.gold)
 	_check(me.gold == 900, "Voyagers start with 900 gold on The Spire (%d)" % me.gold)
-	_check(is_equal_approx(Champion.recall_time(), rules.recall_time) and rules.recall_time < Champion.RECALL_TIME,
+	_check(is_equal_approx(Champion.recall_time(), rules.recall_time) and rules.recall_time < ModeRules.new().recall_time,
 		"recall takes %.1f s" % Champion.recall_time())
 	me.start_recall()
 	_check(is_equal_approx(me.recall_left, rules.recall_time), "a recall starts at that time")
@@ -147,7 +147,7 @@ func _prime() -> void:
 	var rules := Game.mode_rules()
 	_check(Game.map_id == MatchSetup.MAP_PRIME, "a 5v5 plays Relay Prime")
 	_check(rules.resource_path == "" and rules.overtime_seconds == 0.0, "Relay Prime keeps the default rules")
-	_check(is_equal_approx(Champion.recall_time(), Champion.RECALL_TIME), "recall stays %.0f s" % Champion.RECALL_TIME)
+	_check(is_equal_approx(Champion.recall_time(), ModeRules.new().recall_time), "recall stays %.0f s" % ModeRules.new().recall_time)
 	Game.match_time = 4000.0
 	_check(not Game.in_overtime(), "and has no overtime")
 	var wave := await _one_wave()

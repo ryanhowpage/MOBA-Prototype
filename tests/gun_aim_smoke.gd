@@ -26,6 +26,7 @@ var _failures := 0
 
 
 func _ready() -> void:
+	_freed_part()
 	var ids: Array = GunAim.ROWS.keys()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("names="):
@@ -47,6 +48,21 @@ func _ready() -> void:
 		_hot_mags()
 	print("DONE: %d failures" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _freed_part() -> void:
+	var aim := GunAim.new()
+	aim._model = ChampionModel.new()
+	var removed := Node3D.new()
+	var kept := Node3D.new()
+	aim._keep(removed)
+	aim._keep(kept)
+	kept.position = Vector3.UP
+	removed.free()
+	aim.undo()
+	_check(kept.position == Vector3.ZERO and aim._turned.is_empty(), "undo restores surviving parts after a part is freed")
+	kept.free()
+	aim._model.free()
 
 
 func _hot_mags() -> void:

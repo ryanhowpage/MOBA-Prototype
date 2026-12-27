@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
@@ -163,4 +164,31 @@ func TestDevChannelErrors(t *testing.T) {
 	f.s.betaCode = ""
 	f.s.mu.Unlock()
 	expect(t, f.request("GET", "/v1/dev-channel", session.JWT, nil), 503)
+}
+
+type cancelAfterExchange struct{ cancel context.CancelFunc }
+
+func (c cancelAfterExchange) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path == "/users/@me/guilds/111/member" {
+		c.cancel()
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+func TestRefreshSurvivesDisconnect(t *testing.T) {
+	f := setup(t, true)
+	a := f.login()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.s.client.Transport = cancelAfterExchange{cancel}
+	f.time = f.time.Add(7 * time.Hour)
+	if err := f.s.refreshDev(ctx, digest(a.Refresh)); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() == nil {
+		t.Fatal("expected disconnect")
+	}
+	f.time = f.time.Add(7 * time.Hour)
+	if err := f.s.refreshDev(context.Background(), digest(a.Refresh)); err != nil || f.refreshCalls.Load() != 2 {
+		t.Fatal("second refresh", err)
+	}
 }

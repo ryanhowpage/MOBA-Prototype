@@ -82,6 +82,7 @@ var _all_chip: Button
 var backdrop: Control
 var _glow: GradientTexture2D
 var _splash: TextureRect
+var _stats_shade: TextureRect
 
 var _bar: VBoxContainer
 var _to_wall: Button
@@ -259,6 +260,10 @@ func _build_backdrop() -> void:
 	_splash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_splash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.add_child(_splash)
+	_stats_shade = _fade(Vector2.ZERO, Vector2.RIGHT, [0.0, 1.0], [0.78, 0.0])
+	_stats_shade.name = "StatsShade"
+	_stats_shade.anchor_right = 0.0
+	_splash.add_child(_stats_shade)
 	# Dark where the words are: both sides, the top bar and the strip.
 	backdrop.add_child(_fade(Vector2(0, 0), Vector2(1, 0), [0.0, 0.34, 0.64, 0.74, 1.0], [0.85, 0.0, 0.0, 0.55, 0.85]))
 	backdrop.add_child(_fade(Vector2(0, 0), Vector2(0, 1), [0.0, 0.05, 0.16, 0.66, 0.84, 1.0], [0.9, 0.7, 0.0, 0.0, 0.92, 1.0]))
@@ -635,6 +640,8 @@ func _build_identity(parent: Control) -> void:
 	_ident.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ident.add_theme_constant_override("separation", DarkRelay.SP_3)
 	parent.add_child(_ident)
+	_ident.item_rect_changed.connect(_fit_stats_shade)
+	item_rect_changed.connect(_fit_stats_shade)
 	_own_tag = HBoxContainer.new()
 	_ident.add_child(_own_tag)
 	var names := VBoxContainer.new()
@@ -790,6 +797,14 @@ func show_tab(tab: String) -> void:
 ## The kit tab on show.
 func current_tab() -> String:
 	return _tab
+
+
+## The backdrop spans the whole screen, including the Collection sidebar.
+func _fit_stats_shade() -> void:
+	var edge := _ident.get_global_rect().end.x - _splash.global_position.x
+	var width := maxf(1.0, edge + 96.0)
+	_stats_shade.offset_right = width
+	(_stats_shade.texture as GradientTexture2D).fill_from.x = edge / width
 
 
 ## Shows the splash art with the 3D model hidden (`on`), or the model on its
@@ -1092,6 +1107,9 @@ func _draw_page() -> void:
 		_tags.add_child(NewContent.badge(DarkRelay.FS_SMALL))
 	_fill_stats(d)
 	_draw_ability()
+	if on_page():
+		_fill_talents(d.color_tint.lerp(DarkRelay.SIGNAL, 0.45))
+		_fill_bonds(d)
 	_fill_skins()
 
 
@@ -1158,16 +1176,6 @@ static func damage_profile(d: ChampionData) -> String:
 	if share <= 0.3:
 		return "Kinetic"
 	return "Mixed"
-
-
-## The page's subtitle and tag texts in one string, for tests.
-func identity_text() -> String:
-	var parts := [_title.text]
-	for t in _tags.get_children():
-		var l := t.get_child(0)
-		if l is Label:
-			parts.append(l.text)
-	return "  ".join(parts)
 
 
 ## The Voyager on show.
@@ -1312,8 +1320,8 @@ func look_at_skin(skin: String) -> void:
 func open_skin(d: ChampionData, skin: String) -> void:
 	clear_filters()
 	select(_champions.find(d))
+	_look = skin
 	show_page()
-	look_at_skin(skin)
 
 
 func _show_look() -> void:
@@ -1348,8 +1356,12 @@ func _fill_skins() -> void:
 	var now := SkinCard.status(state, d, _look)
 	_skin_act.visible = now.kind != "worn"
 	_skin_hint.text = "How %s has always looked." % d.display_name if _look == "" else VoyagerSkins.line(_look)
+	_skin_action.visible = now.kind != "later"
 	_skin_action.disabled = _busy
 	match now.kind:
+		"later":
+			_skin_action.disabled = true
+			_skin_hint.text = now.text
 		"worn":
 			_skin_action.text = "Wearing"
 			_skin_action.disabled = true
@@ -1370,8 +1382,11 @@ func _fill_skins() -> void:
 func _on_skin_action() -> void:
 	var d := champion()
 	var skin := _look
-	if SkinCard.status(AccountProgress.current(), d, skin).kind == "owned":
+	var kind: String = SkinCard.status(AccountProgress.current(), d, skin).kind
+	if kind == "owned":
 		await _run(AccountProgress.wear_skin.bind(self, AccountProgress.voyager_id(d), skin))
+		return
+	if kind != "buy":
 		return
 	if not _asked_look:
 		_asked_look = true
@@ -1451,8 +1466,6 @@ func _draw_ability() -> void:
 	_ability_talent_head.visible = not changes.is_empty()
 	for pair in changes:
 		_ability_talents.add_child(_talent_card(pair[0], pair[1], tint, true))
-	_fill_talents(tint)
-	_fill_bonds(d)
 	_scroll_to_pick()
 
 
@@ -1532,28 +1545,10 @@ func _talents_for(key: String) -> Array:
 	return out
 
 
-## "Name: what it does" for each talent that changes `key` (also read by
-## tests and the hover card's wording checks).
-func _talent_lines_for(key: String) -> PackedStringArray:
-	var out := PackedStringArray()
-	for pair in _talents_for(key):
-		out.append("Talent (level %d) %s: %s" % [pair[0], pair[1].display_name, pair[1].text()])
-	return out
-
-
-## The names of the talents listed under the ability on show.
-func shown_talent_names() -> PackedStringArray:
-	var out := PackedStringArray()
-	for card in _ability_talents.get_children():
-		out.append(String(card.get_meta("talent", "")))
-	return out
-
-
 ## A talent card: name, level (when `with_level`), what it does and, on the
 ## Talents tab, which ability it changes.
 func _talent_card(level: int, opt, tint: Color, with_level: bool) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.set_meta("talent", opt.display_name)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := DarkRelay.inset_style()
 	sb.set_content_margin_all(DarkRelay.SP_3)
@@ -1605,7 +1600,6 @@ func _fill_bonds(d: ChampionData) -> void:
 	for bond in rows:
 		var partner: ChampionData = bond.champion_b if SynergyData._same(d, bond.champion_a) else bond.champion_a
 		var row := HBoxContainer.new()
-		row.set_meta("bond", "%s (with %s)" % [bond.display_name, partner.display_name])
 		row.add_theme_constant_override("separation", DarkRelay.SP_3)
 		var pic := AbilityIcons.rect(AbilityIcons.portrait(partner), 56)
 		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -1621,15 +1615,6 @@ func _fill_bonds(d: ChampionData) -> void:
 		what.text = bond.description
 		v.add_child(what)
 		_bonds.add_child(row)
-
-
-## "Name (with Partner)" for every bond listed, for tests.
-func bonds_text() -> String:
-	var out := PackedStringArray()
-	for r in _bonds.get_children():
-		if r.has_meta("bond"):
-			out.append(r.get_meta("bond"))
-	return "\n".join(out)
 
 
 ## Rank lists in ability text ("50 / 70 / 90 / 110 (+50% KIN) kinetic

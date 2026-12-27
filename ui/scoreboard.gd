@@ -149,21 +149,25 @@ func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
 		towers.assign(_final.towers)
 		return _final.teams
 	var teams := [[], [], []]
-	for u in Game.units:
-		if not is_instance_valid(u) or not Game.is_team(u.team):
-			continue
-		if u.is_champion:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and Game.is_team(u.team):
 			teams[u.team].append(u)
 			gold[u.team] += net_worth(u)
-		elif u is Tower and u.alive:
-			towers[u.team] += 1
+	for tower in Game.towers:
+		if is_instance_valid(tower) and Game.is_team(tower.team) and tower.alive and not tower.is_recaptured:
+			towers[tower.team] += 1
 	return teams
 
 
 func _height() -> float:
 	var rows := 0
-	for team in _teams():
-		rows += team.size()
+	if _final.is_empty():
+		for u in Game.voyagers:
+			if is_instance_valid(u) and Game.is_team(u.team):
+				rows += 1
+	else:
+		for team in _final.teams:
+			rows += team.size()
 	return TITLE_H + SUMMARY_H + HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + FOOT_H + 6.0
 
 

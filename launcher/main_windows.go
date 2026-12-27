@@ -23,6 +23,16 @@ func main() {
 		fatal("Could not find the launcher's own folder.")
 	}
 	dir := filepath.Dir(exe)
+	key := instanceKey(dir)
+	release, err := claimInstance(key, 3000)
+	if err != nil {
+		fatal("Could not check whether this app is already open.")
+	}
+	if release == nil {
+		focusInstance(key)
+		return
+	}
+	defer release()
 	app := NewApp(dir)
 
 	dataPath := filepath.Join(os.Getenv("LOCALAPPDATA"), dataFolder())
@@ -47,6 +57,10 @@ func main() {
 		return
 	}
 	defer w.Destroy()
+	prop, _ := windows.UTF16PtrFromString(key)
+	hwnd := uintptr(w.Window())
+	user32.NewProc("SetPropW").Call(hwnd, uintptr(unsafe.Pointer(prop)), 1)
+	defer user32.NewProc("RemovePropW").Call(hwnd, uintptr(unsafe.Pointer(prop)))
 	w.SetSize(width, height, webview2.HintFixed)
 	centerWindow(uintptr(w.Window()))
 
@@ -55,7 +69,7 @@ func main() {
 		w.Dispatch(func() { w.Eval("window.render && render(" + string(b) + ")") })
 	}
 	w.Bind("launcherSignIn", func() { go app.signIn(openPath) })
-	w.Bind("launcherCancelSignIn", app.cancelSignIn)
+	w.Bind("launcherCancelSignIn", func() { go app.cancelSignIn() })
 	w.Bind("launcherSignOut", func() { go app.signOut() })
 	w.Bind("launcherProfile", func() { go app.profile(false, "") })
 	w.Bind("launcherRename", func(name string) { go app.profile(true, name) })

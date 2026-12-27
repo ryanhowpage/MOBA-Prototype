@@ -201,7 +201,7 @@ func _seen(fx: StatusFx, kind: String) -> int:
 		var rack: SignRack = fx.get_node_or_null("SignRack")
 		return 1 if rack != null and kind in rack.up() else 0
 	var marks: MarkFx = fx.get_node_or_null("MarkFx")
-	return marks.count_of(kind) if marks != null else 0
+	return marks._sets[kind].count if marks != null and marks._sets.has(kind) else 0
 
 
 func _run() -> void:
