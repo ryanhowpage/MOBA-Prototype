@@ -324,6 +324,11 @@ class OfflineMenu extends MainMenu:
 func _lesson_cover() -> void:
 	var menu := OfflineMenu.new()
 	add_child(menu)
+	var button: Button = menu.find_child("SettingsButton", true, false)
+	button.tooltip_text = "stale"
+	Keybinds._changed()
+	menu._process(0.0)
+	_check(button.tooltip_text.contains(Keybinds.labels("audio_settings")), "Settings shortcut refreshes after a rebind")
 	menu.open_tutorial()
 	var lesson := menu.get_node("LessonPicker")
 	menu._close_covering_screens()

@@ -99,6 +99,8 @@ void fragment() {
 static var notice := ""
 
 var _net: DedicatedServer = null
+var _key_version := Keybinds.version
+var _settings_button: Button
 var _main_box: VBoxContainer
 var _play_box := VBoxContainer.new()
 var _play_button: Button
@@ -387,10 +389,10 @@ func _build() -> void:
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
 	# The shortcut lives in the tooltip, not on the button.
-	var settings := _button("Settings", func() -> void: Audio.open_settings())
-	settings.name = "SettingsButton"
-	settings.tooltip_text = "Video, Audio, Gameplay And Controls (Shortcut: %s)" % Keybinds.labels("audio_settings")
-	_main_box.add_child(settings)
+	_settings_button = _button("Settings", func() -> void: Audio.open_settings())
+	_settings_button.name = "SettingsButton"
+	_settings_tip()
+	_main_box.add_child(_settings_button)
 	_main_box.add_child(_button("Feedback", _open_feedback))
 	# Quit and the Discord icon share the last row so the menu still fits a 720p window.
 	var last_row := HBoxContainer.new()
@@ -853,7 +855,14 @@ func _caption(text: String) -> Label:
 	return l
 
 
+func _settings_tip() -> void:
+	_key_version = Keybinds.version
+	_settings_button.tooltip_text = "Video, Audio, Gameplay And Controls (Shortcut: %s)" % Keybinds.labels("audio_settings")
+
+
 func _process(delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_settings_tip()
 	if _host_wait_left >= 0.0:
 		_host_wait_left -= delta
 	if _connect_left >= 0.0:
