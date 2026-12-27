@@ -41,7 +41,7 @@ func SelfUpdate(baseURL, folder string, timeout time.Duration, progress Progress
 	if progress != nil {
 		progress(0, 0, "Updating the launcher...")
 	}
-	c := &Channel{BaseURL: baseURL}
+	c := &Channel{BaseURL: baseURL, downloadIdle: 15 * time.Second}
 	fresh := exe + ".new"
 	if err := c.DownloadObject(File{Path: "the launcher", Size: rel.Size, SHA256: rel.SHA256}, fresh); err != nil {
 		return false, err

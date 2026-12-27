@@ -756,7 +756,8 @@ func (a *App) Verify() {
 	}) {
 		return
 	}
-	err := c.Verify(func(done, total int64, text string) {
+	probe := a.probe(c)
+	err := probe.Verify(func(done, total int64, text string) {
 		a.update(func(v *View) {
 			if total > 0 {
 				v.Percent = 100 * float64(done) / float64(total)
@@ -772,6 +773,7 @@ func (a *App) Verify() {
 		})
 		return
 	}
+	useCheck(c, probe)
 	damaged := len(c.Needed)
 	a.repair[id] = damaged > 0
 	if damaged > 0 {
