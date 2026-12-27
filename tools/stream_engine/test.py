@@ -395,6 +395,7 @@ def test_preview(o):
         check(near(color(big), (255, 0, 0)) and near(color(cam), (0, 0, 255)), "each shows its own picture, in the right colors")
         c("SetCurrentProgramScene", sceneName="Blue")
         check(until(lambda: near(color(big), (0, 0, 255)), 3), "the program's picture follows a switch")
+        c("SetCurrentProgramScene", sceneName="Red")
 
     big("StartPreview", imageWidth=640, fps=10)
     time.sleep(0.3)
@@ -407,7 +408,10 @@ def test_preview(o):
     check(until(lambda: size(cam.pictures[-1][1]) == (200, 480), 3), "keeps up when a source changes size")
     c("RemoveInput", inputName="Blue Box")
     time.sleep(0.5)
-    check(rate(cam, 1)[0] == 0 and c.code("GetInputSettings", inputName="Blue Box") == 600, "a removed source goes silent, and is really gone")
+    check(rate(cam, 1)[0] == 0, "a removed source goes silent, also in a scene off the air")
+    # OBS lets go of it when it next draws that scene.
+    c("SetCurrentProgramScene", sceneName="Blue")
+    check(until(lambda: c.code("GetInputSettings", inputName="Blue Box") == 600, 3), "and nothing holds on to it")
     cam("StartPreview", imageWidth=320, fps=30)
     c("CreateSceneCollection", sceneCollectionName="Second")
     c("SetCurrentSceneCollection", sceneCollectionName=next(n for n in c("GetSceneCollectionList")["sceneCollections"] if n != "Second"))

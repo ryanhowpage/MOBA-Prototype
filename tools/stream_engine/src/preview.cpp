@@ -166,6 +166,10 @@ void Previews::draw(View &v, uint64_t now)
 
 	obs_source_t *s = v.source ? obs_weak_source_get_source(v.source) : nullptr;
 	gs_texture_t *whole = v.source ? nullptr : obs_get_main_texture();
+	if (s && obs_source_removed(s)) { // a scene off the air may hold it a while longer
+		obs_source_release(s);
+		return;
+	}
 	uint32_t from_cx = s ? obs_source_get_width(s) : whole ? gs_texture_get_width(whole) : 0;
 	uint32_t from_cy = s ? obs_source_get_height(s) : whole ? gs_texture_get_height(whole) : 0;
 	if (from_cx && from_cy) {
