@@ -126,6 +126,18 @@ GitHub Actions does the normal publishing:
 | Voyager Test | `voyager-test.yml` | When `.github/voyager-test.cfg` changes, or by hand |
 | The launcher itself | `publish-launcher-app.yml` | When `const Version` in `launcher/app.go` changes on DEV or `main` |
 
+### Going back to an earlier build
+
+Run `publish-launcher.yml` with mode `rollback`, the channel (`beta`, `main` or
+`vtest`) and the build's version. With the version left empty the run fails and
+lists the newest ones. `main` has to be run from the `main` branch with
+`PUBLISH MAIN` typed to confirm. A rollback waits for a publish that is running.
+
+The next publish to that channel replaces it, so revert the bad change too (for
+`main`, or set `main_auto_publish=false`). It changes only what the launcher
+installs: the DEV server stays on its build, so an older DEV may not be able to
+join it.
+
 ### Old builds
 
 Files of old builds can be deleted from the storage: every LIVE build is kept,

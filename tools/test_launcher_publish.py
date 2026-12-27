@@ -1,4 +1,4 @@
-"""launcher_publish.py's prune, against a stand-in for the storage bucket.
+"""launcher_publish.py's rollback and prune, against a stand-in for the storage bucket.
 Run with python -m unittest discover -s tools -p test_launcher_publish.py."""
 import contextlib
 import datetime
@@ -299,6 +299,40 @@ class Prune(BucketTest):
             gone, _, stopped = self.prune("--delete")
         self.assertEqual(gone, set())
         self.assertIn("published just now", stopped)
+
+
+class Rollback(BucketTest):
+    def test_every_channel(self):
+        for channel in FOLDERS:
+            for n in (1, 2):
+                self.add_build(channel, "%s.%d" % (channel, n), n, ["%s exe %d" % (channel, n)])
+            args = ["rollback", "--channel", channel, "--version", channel + ".1"]
+            if channel == "main":
+                self.assertIn("--live-approved", self.run_tool(*args)[1])
+                self.assertEqual(self.served(channel), "main.2")
+                args.append("--live-approved")
+            self.assertIsNone(self.run_tool(*args)[1])
+            self.assertEqual(self.served(channel), channel + ".1")
+            history = self.bucket.data["channels/%s/history/%s.1.json" % (FOLDERS[channel], channel)][0]
+            current = self.bucket.data["channels/%s/manifest.json" % FOLDERS[channel]][0]
+            self.assertEqual(json.loads(history), json.loads(current))
+
+    def test_unknown_version_lists_the_newest(self):
+        for n in (1, 2):
+            self.add_build("beta", "0.16.%d" % n, n, ["dev exe"], when=START + datetime.timedelta(hours=n))
+        for version in ("", "0.99"):
+            stopped = self.run_tool("rollback", "--channel", "beta", "--version", version)[1]
+            self.assertIn("0.16.2, 0.16.1", stopped)
+            self.assertNotIn(CODE, stopped)
+        self.assertEqual(self.served("beta"), "0.16.2")
+
+    def test_next_build_after_a_rollback_is_a_new_number(self):
+        for n in (1, 2, 3):
+            self.add_build("beta", "0.16.%d" % n, n, ["dev exe %d" % n])
+        self.assertEqual(self.run_tool("next-build", "--channel", "beta", "--patch", "0.16")[0], "4\n")
+        self.run_tool("rollback", "--channel", "beta", "--version", "0.16.1")
+        self.assertEqual(self.run_tool("next-build", "--channel", "beta", "--patch", "0.16")[0], "4\n")
+        self.assertEqual(self.run_tool("next-build", "--channel", "beta", "--patch", "0.17")[0], "1\n")
 
 
 class LocalFolder(unittest.TestCase):

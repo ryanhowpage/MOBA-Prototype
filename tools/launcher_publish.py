@@ -424,7 +424,10 @@ def cmd_rollback(args, cfg):
     cp = channel_path(cfg, args.channel)
     old = get_json(cfg, "channels/%s/history/%s.json" % (cp, args.version))
     if old is None:
-        sys.exit("No published %s build called %s." % (args.channel, args.version))
+        sys.exit("No published %s build called %r. The newest ones: %s" % (
+            args.channel, args.version, ", ".join(newest_versions(cfg, cp)) or "none"))
+    if old["channel"] != args.channel:
+        sys.exit("%s is a %s build, so %s can't serve it." % (args.version, old["channel"], args.channel))
     gone = [f["path"] for f in old["files"] if not exists(cfg, object_key(f["sha256"]))]
     if gone:
         sys.exit("%s can't be served again: the storage no longer has %s (old builds are pruned)." % (
@@ -442,8 +445,14 @@ def next_build_number(served, patch):
 
 
 def cmd_next_build(args, cfg):
-    m = get_json(cfg, "channels/%s/manifest.json" % channel_path(cfg, args.channel))
-    print(next_build_number((m or {}).get("version", ""), args.patch))
+    cp = channel_path(cfg, args.channel)
+    m = get_json(cfg, "channels/%s/manifest.json" % cp)
+    number = next_build_number((m or {}).get("version", ""), args.patch)
+    # After a rollback the next numbers are taken; using one again would
+    # replace that build's record.
+    while exists(cfg, "channels/%s/history/%s.%d.json" % (cp, args.patch, number)):
+        number += 1
+    print(number)
 
 
 def cmd_status(args, cfg):
@@ -500,6 +509,13 @@ def list_keys(cfg, prefix):
         query["continuation-token"] = page.findtext(ns + "NextContinuationToken")
         if not query["continuation-token"]:
             sys.exit("The storage's file list is cut short.")
+
+
+def newest_versions(cfg, cp, count=10):
+    """The versions a channel published last, newest first."""
+    folder = "channels/%s/history/" % cp
+    keys = list_keys(cfg, folder)
+    return [k[len(folder):-len(".json")] for k in sorted(keys, key=lambda k: keys[k][1], reverse=True)[:count]]
 
 
 def read_pointer(cfg, key, name, optional=False):
