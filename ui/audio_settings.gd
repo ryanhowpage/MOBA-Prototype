@@ -211,6 +211,11 @@ func _ready() -> void:
 	frame_log.tooltip_text = "Writes every frame over %d ms, and a once-a-minute FPS summary, to a file in the game's\nfolder (frame_logs), so hitches can be traced. On by default in the DEV client." % int(FrameLog.SLOW_MS)
 	frame_log.set_pressed_no_signal(FrameLog.active)
 	frame_log.toggled.connect(FrameLog.set_enabled)
+	_refreshers.append(func() -> void:
+		bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
+		percent.text = "%d%%" % Display.render_scale
+		counter.set_pressed_no_signal(Display.perf_counter)
+		frame_log.set_pressed_no_signal(FrameLog.active))
 	_toggle_row(video, frame_log)
 
 	gameplay.add_child(_heading("New Players"))
