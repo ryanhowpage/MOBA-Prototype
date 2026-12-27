@@ -50,10 +50,22 @@ class Sight:
 		return ground
 
 
+class Capture extends DedicatedServer:
+	var sent := []
+
+	func _view_changes(_p: Dictionary, _team: int) -> DedicatedServer.SentView:
+		var view := DedicatedServer.SentView.new()
+		view.gone.append(17)
+		return view
+
+	func _send(_peer_id: int, method: StringName, args: Array) -> void:
+		sent.append(args[0][0].get("e", "cone") if method == &"_effects" else str(method))
+
+
 func _test_visibility() -> void:
 	var sight := Sight.new()
 	Game.vision = sight
-	var server := DedicatedServer.new()
+	var server := Capture.new()
 	server.is_server = true
 	server.world = self
 	var c := Champion.new()
@@ -77,5 +89,23 @@ func _test_visibility() -> void:
 	server._on_game_fx("cast", c, Vector3.ZERO, info)
 	var revealed := server._effects_for(2, 1, server._collect_effects())
 	check(revealed.size() == 1 and revealed[0].u == 17, "True sight preserves the cast")
+	c.stealthed = false
+	server._on_game_fx("cast", c, Vector3.ZERO, info)
+	var flash := ConeEffect.new()
+	flash.setup(c, Vector3.RIGHT, 0.0, c.abilities.Q)
+	flash.visual_only = true
+	add_child(flash)
+	server._on_world_child(flash)
+	sight.sees = false
+	sight.ground = false
+	var batch := server._collect_effects()
+	server._send_units(2, {"known": {}}, 1, batch)
+	check(server.sent == ["cast", "_gone", "cone"], "Flash sounds before the caster leaves sight")
+	var seen := server._effects_for(2, 1, batch)
+	check(seen.size() == 2, "Flash and its cast reach the team that saw the cast before the blind")
+	server._on_game_fx("cast", c, Vector3.ZERO, info)
+	sight.sees = true
+	sight.ground = true
+	check(server._effects_for(2, 1, server._collect_effects()).is_empty(), "Later sight does not reveal a hidden cast")
 	Game.vision = null
 	server.free()

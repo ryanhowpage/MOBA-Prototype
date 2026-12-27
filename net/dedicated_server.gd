@@ -2909,10 +2909,19 @@ func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void
 	if not view.spawns.is_empty():
 		_send(peer_id, &"_spawn", [view.spawns])
 		_tally("spawn", view.spawns)
+	var seen_fx := _effects_for(peer_id, team, effects, p.known)
 	if not view.gone.is_empty():
+		# A cast that blinded its audience must sound before _gone hides
+		# the caster. Leave all other events in their usual order.
+		if team >= 0 and not seen_fx.is_empty():
+			var early := seen_fx.filter(func(fx): return fx.get("e") == "cast" and view.gone.has(fx.get("u", 0)))
+			if not early.is_empty():
+				for fx in early:
+					seen_fx.erase(fx)
+				_send(peer_id, &"_effects", [early])
+				_tally("effects", early)
 		_send(peer_id, &"_gone", [view.gone])
 		_tally("gone", view.gone)
-	var seen_fx := _effects_for(peer_id, team, effects, p.known)
 	if not seen_fx.is_empty():
 		_send(peer_id, &"_effects", [seen_fx])
 		_tally("effects", seen_fx)
@@ -3103,16 +3112,17 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 			if not _point_seen(team, land):
 				continue
 		var u = e.get("unit")
-		var hidden_actor: bool = team >= 0 and is_instance_valid(u) and u is Champion and u.team != team and not Game.can_see(team, u)
-		if hidden_actor and cast.get("e") in ["cast", "buffed", "passive"]:
-			if leap and cast.get("e") == "cast":
-				seen_fx.append({"k": "bound_marker" if style == "summit:E" else "bounce_marker", "x": cast.px, "z": cast.pz,
-					"team": cast.tm, "air": cast.dur, "r": cast.r})
-			continue
-		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
-				or (cast.get("k") == "dome" and _dome_seen(team, Vector3(e.x, 0.0, e.z), cast.r)) \
-				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
-				or (u != null and is_instance_valid(u) and Game.can_see(team, u)):
+		var visible: bool
+		if e.has("cast_teams"):
+			visible = team < 0 or (e.cast_teams & (1 << team)) != 0
+		elif cast.get("e") in ["cast", "buffed", "passive"] and is_instance_valid(u) and u is Champion:
+			visible = Game.can_see(team, u)
+		else:
+			visible = team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
+					or (cast.get("k") == "dome" and _dome_seen(team, Vector3(e.x, 0.0, e.z), cast.r)) \
+					or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
+					or (u != null and is_instance_valid(u) and Game.can_see(team, u))
+		if visible:
 			var payload := cast
 			if team >= 0 and team != e.team and cast.get("k") == "dstrike" and not _point_seen(team, Vector3(cast.ox, 0.0, cast.oz)):
 				payload = cast.duplicate()
@@ -3134,7 +3144,7 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 					payload = payload.duplicate()
 					payload["retime"] = true
 				tr.sent[peer_id] = revision
-			seen_fx.append(_visible_sources(payload, team))
+			seen_fx.append(payload if e.has("cast_teams") else _visible_sources(payload, team))
 		elif cast.get("e") == "cast" and leap:
 			# A visible destination gets only the marker when the caster is hidden.
 			seen_fx.append({"k": "bound_marker" if style == "summit:E" else "bounce_marker", "x": cast.px, "z": cast.pz,
@@ -4184,6 +4194,15 @@ func _connect_objective_sounds(ts: TeamSystems) -> void:
 
 
 ## Casts, hits, buffs and passives clients draw effects for (visuals/fx_director.gd).
+## Capture only the cast audience before a hit can reduce its viewers' sight.
+func _cast_audience(caster: Champion) -> int:
+	var mask := 0
+	for team in Game.team_count:
+		if Game.can_see(team, caster):
+			mask |= 1 << team
+	return mask
+
+
 func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if is_server and world != null and kind in ["drones_spawn", "salvage_pickup", "pool_unlock", "relay_gate_spawn", "relay_gate_taken"]:
 		var owner := int(info.get("team", -1))
@@ -4214,7 +4233,10 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				_queue_sound("hit", unit, pos, quiet)
 	if is_server and world != null and (kind in FxCatalog.CALLDOWNS or kind in FxDirector.KINDS or kind in FxDirector.NET_KINDS \
 			or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and (unit.is_champion or unit is Minion or unit is Monster))):
-		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
+		var event := FxDirector.describe(kind, unit, pos, info)
+		if kind == "cast" and unit is Champion:
+			event["cast_teams"] = _cast_audience(unit)
+		_new_fx_events.append(event)
 
 
 ## Keep routing information server-side. No attacker id or inventory details
@@ -4272,6 +4294,9 @@ func _send_combat_text(peer_id: int) -> void:
 
 
 func _on_world_child(node: Node) -> void:
+	# Flash's cone is the cast itself. It hits on its first process tick.
+	if node is ConeEffect and node.ability != null and node.ability.sight_cap_radius > 0.0 and node.caster is Champion:
+		node.set_meta("cast_teams", _cast_audience(node.caster))
 	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard or node is Pickup \
 			or node is AllyStorm or node is TrailZone \
 			or node is Entangle or node is SignalHop or node is PlanetOrbiter or node is Mirror or node is LightBeam or node is VisionDome:
@@ -4407,7 +4432,10 @@ func _collect_effects() -> Array:
 		if not is_instance_valid(n) or not n.is_inside_tree():
 			continue
 		if n is LightBeam or n is ConeEffect or (n is BeamEffect and not n.channel):
-			out.append(_ground_effect(n))
+			var ground := _ground_effect(n)
+			if n.has_meta("cast_teams"):
+				ground["cast_teams"] = n.get_meta("cast_teams")
+			out.append(ground)
 		elif n is AreaEffect and n._fired and not n.visual_only and not n.wait_for_result:
 			# No delay: it fell before this tick, so clients only hear it land.
 			# Clients that don't know "landed" skip it.
@@ -4486,11 +4514,15 @@ func _collect_effects() -> Array:
 			sound[routing] = audience
 			out.append(sound)
 			continue
+		var audience := int(ev.get("cast_teams", -1))
+		ev.erase("cast_teams")
 		var u = ev.get("unit")
 		var team := int(ev.get("team", -1)) if ev.e in FxCatalog.CALLDOWNS or ev.e == "cell_stored" else -1
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
+		if audience >= 0:
+			e["cast_teams"] = audience
 		if ev.e == "bond":
 			e.bond_units = {"u": u, "s": ev.get("src"), "t": ev.get("tgt")}
 			e.bond_anchor = "t" if typeof(ev.get("tgt")) == TYPE_OBJECT else "u"
