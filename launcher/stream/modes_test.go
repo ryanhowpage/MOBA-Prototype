@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // studioOBS is a fakeOBS with collections and scenes, as Cast looks at them.
@@ -291,5 +292,31 @@ func TestSpectatorIsNotTheGame(t *testing.T) {
 	}
 	if findGame([]choice{{"", "The Relay:Engine:MOBA-Prototype.exe"}}) == "" {
 		t.Fatal("the game itself")
+	}
+}
+
+func TestEngineStartsByItself(t *testing.T) {
+	if os.PathSeparator != '/' {
+		t.Skip("needs a shell script as the engine")
+	}
+	dir := t.TempDir()
+	exe := filepath.Join(dir, engineExe)
+	os.WriteFile(exe, []byte("#!/bin/sh\necho \"$@\" > \"$0.args\"\necho starting\necho \"The folder can't be written\" >&2\nexit 2\n"), 0o755)
+	if findEngine(filepath.Join(dir, "none")) != "" || findEngine("", dir) != exe {
+		t.Fatal("found", findEngine("", dir))
+	}
+	e := newEngine(filepath.Join(dir, "s.json"), "")
+	e.set.Uses, e.engineExe = usesRelay, exe
+	for n := 0; ; n++ {
+		if e.connect() != nil || n > 100 {
+			t.Fatal("no reason was given:", e.obsNote)
+		}
+		if e.obsState == obsClosed && e.obsNote == "The folder can't be written" {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if raw, _ := os.ReadFile(exe + ".args"); !strings.Contains(string(raw), "--remote "+e.engineRemote()+" --parent ") {
+		t.Fatalf("started with %q", raw)
 	}
 }

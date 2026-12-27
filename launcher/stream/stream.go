@@ -21,6 +21,7 @@ type Options struct {
 	Dir    string // where the settings go
 	OldDir string // the Relay Stream app's folder, which may not exist
 	Exe    string // this program
+	Engine string // the folder The Relay's own engine is installed in
 	Play   bool   // turn Play on for this PC
 }
 
@@ -39,7 +40,7 @@ func New(o Options) (*App, error) {
 	}
 	host := fmt.Sprintf("127.0.0.1:%d", appPort)
 	a := &App{e: newEngine(file, "http://"+host), host: host}
-	a.e.engineExe = findEngine(filepath.Dir(o.Exe))
+	a.e.engineExe = findEngine(o.Engine, filepath.Dir(o.Exe))
 	if a.e.settings().Uses == usesRelay && a.e.engineExe == "" {
 		a.e.set.Uses = usesOBS
 	}
@@ -153,7 +154,7 @@ func (a *App) GameArgs() []string {
 		args = append(args, "--link-obs")
 	}
 	if set.Uses == usesRelay && exe != "" {
-		args = append(args, "--obs-remote="+relayEngine{exe, filepath.Join(filepath.Dir(a.e.file), "engine")}.file())
+		args = append(args, "--obs-remote="+a.e.engineRemote())
 	}
 	if set.Streamer != "" {
 		args = append(args, "--caster="+set.Streamer)

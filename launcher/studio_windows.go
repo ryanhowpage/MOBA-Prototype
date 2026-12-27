@@ -29,7 +29,8 @@ func main() {
 	// -preview keeps this exe instead of updating to the published one, and
 	// -play turns Play on where Relay Stream was never used.
 	preview, play := slices.Contains(os.Args[1:], "-preview"), slices.Contains(os.Args[1:], "-play")
-	studio, err := stream.New(stream.Options{Dir: dir, OldDir: filepath.Join(local, "RelayStream"), Exe: exe, Play: play})
+	studio, err := stream.New(stream.Options{Dir: dir, OldDir: filepath.Join(local, "RelayStream"), Exe: exe, Play: play,
+		Engine: filepath.Join(local, "RelayEngine", "bin", "64bit")})
 	if err != nil {
 		fatal(sentence(err.Error()))
 	}

@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"time"
 )
 
 // streamer is the program that mixes the scenes and sends the stream: OBS
@@ -35,38 +37,84 @@ func (obsStudio) start() error {
 
 const engineExe = "RelayEngine.exe"
 
-// relayEngine has no window. It writes its port and a new password to file at
-// every start, and closes by itself when this app is gone and nothing is live.
-type relayEngine struct{ exe, dir string }
-
-func (r relayEngine) file() string { return filepath.Join(r.dir, "remote.json") }
+// relayEngine has no window, so the app starts it by itself. It writes its port
+// and a new password to file once it answers, and closes when this app is gone
+// and nothing is live.
+type relayEngine struct {
+	exe, file string
+	ended     func(why string) // hears why it could not run
+}
 
 func (r relayEngine) running() bool  { return programRunning(filepath.Base(r.exe)) }
-func (r relayEngine) remote() remote { return readRemote(r.file()) }
+func (r relayEngine) remote() remote { return readRemote(r.file) }
 func (r relayEngine) start() error {
 	if r.running() {
 		return errors.New("The Relay engine is already open")
 	}
-	if err := os.MkdirAll(r.dir, 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(r.file), 0o700); err != nil {
 		return err
 	}
-	args := []string{"--remote", r.file(), "--data", r.dir, "--parent", strconv.Itoa(os.Getpid())}
+	args := []string{"--remote", r.file, "--parent", strconv.Itoa(os.Getpid())}
 	if home, err := os.UserHomeDir(); err == nil {
 		args = append(args, "--recordings", filepath.Join(home, "Videos"))
 	}
 	cmd := exec.Command(r.exe, args...)
 	cmd.Dir = filepath.Dir(r.exe)
+	var said tail
+	cmd.Stdout, cmd.Stderr = &said, &said
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	go cmd.Wait()
+	go func() {
+		if cmd.Wait() != nil {
+			r.ended(said.last()) // the reason is one sentence, printed last
+		}
+	}()
 	return nil
 }
 
-// findEngine looks for the engine beside the app.
-func findEngine(appDir string) string {
-	for _, p := range []string{engineExe, filepath.Join("engine", engineExe)} {
-		p = filepath.Join(appDir, p)
+// tail keeps the end of what a program prints.
+type tail struct{ raw []byte }
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.raw = append(t.raw, p...)
+	t.raw = t.raw[max(0, len(t.raw)-4096):]
+	return len(p), nil
+}
+
+func (t *tail) last() string {
+	lines := strings.Split(strings.TrimSpace(string(t.raw)), "\n")
+	if s := strings.TrimSpace(lines[len(lines)-1]); s != "" {
+		return s
+	}
+	return "The Relay engine closed by itself"
+}
+
+// wakeEngine starts the engine when it is the chosen one and not running, and
+// says what keeps it from running.
+func (e *engine) wakeEngine(r relayEngine) string {
+	e.mu.Lock()
+	why, wait := e.engineWhy, time.Since(e.engineAt) < 10*time.Second
+	if !wait {
+		e.engineAt = time.Now()
+	}
+	e.mu.Unlock()
+	if wait {
+		return why
+	}
+	if err := r.start(); err != nil {
+		return err.Error()
+	}
+	return why
+}
+
+// findEngine looks for the engine in its folders, in order.
+func findEngine(dirs ...string) string {
+	for _, dir := range dirs {
+		if dir == "" {
+			continue
+		}
+		p := filepath.Join(dir, engineExe)
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}
@@ -74,10 +122,19 @@ func findEngine(appDir string) string {
 	return ""
 }
 
+// engineRemote is where the engine writes how to reach it.
+func (e *engine) engineRemote() string {
+	return filepath.Join(filepath.Dir(e.file), "engine", "remote.json")
+}
+
 // host is the program this PC streams with now.
 func (e *engine) host() streamer {
 	if e.settings().Uses == usesRelay && e.engineExe != "" {
-		return relayEngine{e.engineExe, filepath.Join(filepath.Dir(e.file), "engine")}
+		return relayEngine{e.engineExe, e.engineRemote(), func(why string) {
+			e.mu.Lock()
+			e.engineWhy = why
+			e.mu.Unlock()
+		}}
 	}
 	return obsStudio{}
 }

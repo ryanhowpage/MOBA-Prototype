@@ -39,6 +39,8 @@ type engine struct {
 	mu   sync.Mutex
 	// engineExe is The Relay's own engine, "" where there is none.
 	engineExe string
+	engineAt  time.Time // its last start by this app
+	engineWhy string    // why it could not run
 	file      string
 	base      string
 	set       settings
@@ -59,6 +61,7 @@ type engine struct {
 	live, recording        bool
 	liveTime, recordTime   string
 	liveTrouble            bool
+	liveError              string // why the stream ended, from the Relay engine
 	scene                  string
 	since                  time.Time // when the Starting Soon countdown began, zero while that scene is off
 	mic, pc                string    // the sources behind the Mic and Everything on PC buttons
@@ -219,6 +222,9 @@ func (e *engine) connect() *obsClient {
 		e.mu.Unlock()
 	}()
 	if !host.running() {
+		if ours, ok := host.(relayEngine); ok {
+			note = e.wakeEngine(ours)
+		}
 		return nil
 	}
 	r := host.remote()
@@ -415,6 +421,10 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	e.mu.Lock()
 	if yes(stream, "outputActive") && !e.live && !e.since.IsZero() {
 		e.since = time.Now() // the first viewers get the whole countdown
+	}
+	e.liveError = ""
+	if !yes(stream, "outputActive") {
+		e.liveError = str(stream, "outputError")
 	}
 	e.live, e.liveTime = yes(stream, "outputActive"), clock(num(stream, "outputDuration"))
 	total, skipped := num(stream, "outputTotalFrames"), num(stream, "outputSkippedFrames")

@@ -499,8 +499,8 @@ function draw(s) {
   $("sign").hidden = !(cast && ready && s.scene);
   $("sign").textContent = s.scene === "Match" ? "Live" : s.scene;
   $("sign").className = "d" + (s.scene === "Match" ? " live" : s.scene === "Replay" ? " replay" : "");
-  $("live-hint").hidden = !(s.live && s.live_trouble);
-  $("live-hint").textContent = relay ? "The Relay engine is having trouble sending the stream. Check your internet connection." : "OBS is having trouble sending the stream. Lower the bitrate in OBS under Settings, Output.";
+  $("live-hint").hidden = !(s.live ? s.live_trouble : s.live_error);
+  $("live-hint").textContent = !s.live ? s.live_error || "" : relay ? "The Relay engine is having trouble sending the stream. Check your internet connection." : "OBS is having trouble sending the stream. Lower the bitrate in OBS under Settings, Output.";
   const sure = Date.now() < confirmUntil;
   $("live").textContent = s.live ? (sure ? "Press Again To End" : "End Stream") : (sure ? "Press Again To Go Live" : "Go Live");
   $("live").className = s.live ? "stop" : "main";

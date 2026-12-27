@@ -40,7 +40,7 @@ func (e *engine) state() obj {
 	}
 	return obj{
 		"obs": e.obsState, "note": e.obsNote, "obs_version": e.version,
-		"live": e.live, "live_time": e.liveTime, "live_trouble": e.liveTrouble,
+		"live": e.live, "live_time": e.liveTime, "live_trouble": e.liveTrouble, "live_error": e.liveError,
 		"recording": e.recording, "record_time": e.recordTime,
 		"mode": s.Mode, "play_allowed": s.PlayAllowed, "streamer": s.Uses, "relay_engine": e.engineExe != "", "stream_key": s.StreamKey != "",
 		"scene": e.scene, "scenes": scenes, "hidden": e.scene == sceneHidden, "hotkey": e.hotkey,
