@@ -525,6 +525,8 @@ static func pull_to_terrain(caster, at: Vector3, dir: Vector3, a: AbilityData) -
 static func grapple_to(caster, t, a: AbilityData) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.alive or not t.alive:
 		return
+	if caster.is_grounded() or caster.is_stunned() or caster.in_stasis() or caster.knocked:
+		return
 	Game.emit_fx("hooked", t, null, {"ability": a})
 	dash_to_unit(caster, t, maxf(a.speed, 12.0))
 
@@ -1152,7 +1154,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					caster.get_tree().create_timer(a.delay, false).timeout.connect(func():
 						var c = caster_ref.get_ref()
 						var victim = target_ref.get_ref()
-						if c != null and c.alive and victim != null and victim.alive and not c.is_stunned():
+						if c != null and c.alive and victim != null and victim.alive and not c.is_stunned() and not c.is_grounded():
 							start_flock_strike(c, victim, a))
 				else:
 					start_flock_strike(caster, t, a)

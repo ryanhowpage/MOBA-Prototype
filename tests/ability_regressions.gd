@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots]:
+	for test in [lens, cuts, blocked_shots, delayed_movement]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -95,3 +95,14 @@ func blocked_shots() -> void:
 		check(mage.inventory.active_cooldowns[item.id] == full * 0.5, "D17 grapple, belt=%s" % belt)
 		Construct.barriers.erase(wall)
 		wall.free()
+
+
+func delayed_movement() -> void:
+	var c := spawn("corvid")
+	var t := spawn("glass", 5.0, Game.TEAM_RED)
+	AbilityRunner.execute(c, c.abilities.R, t.position)
+	c.apply_root(3.0)
+	await get_tree().create_timer(c.abilities.R.delay + 0.1).timeout
+	check(not c.dashing and c.position.x == 0.0, "D18 rooted Flock Strike")
+	AbilityRunner.grapple_to(c, t, AbilityData.new())
+	check(not c.dashing, "D18 rooted grapple")
