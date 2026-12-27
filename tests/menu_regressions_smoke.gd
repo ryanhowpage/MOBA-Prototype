@@ -73,6 +73,7 @@ func _run() -> void:
 	_menu_brightness()
 	_feedback_pending()
 	_tower_count()
+	_build_selection()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -377,6 +378,22 @@ func _tower_count() -> void:
 	Game.unregister(tower)
 	tower.free()
 	board.free()
+
+
+func _build_selection() -> void:
+	var screen := ItemsScreen.new()
+	screen.reactor_saves = false
+	add_child(screen)
+	screen._on_start_picked(0)
+	screen.add_item(Shop.get_item("chrono_charm"))
+	screen.add_item(Shop.get_item("wellspring_orb"))
+	screen._active_row = 1
+	for it in Shop.all_items():
+		if it.purchasable and it.tier == "starter" and not it.is_consumable():
+			screen.add_item(it)
+			break
+	_check(screen.build_ids.size() == 3 and screen._active_row == -1, "Adding a starter clears the old replacement slot")
+	screen.queue_free()
 
 
 func _loading() -> void:
