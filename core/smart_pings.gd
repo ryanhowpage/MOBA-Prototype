@@ -101,6 +101,23 @@ static func _item(champ, index: int) -> String:
 	return "%s ready" % it.display_name
 
 
+## A camp is named for its side. Only the fallback color varies by client.
+static func objective_request(champ, label: String) -> String:
+	if not champ is NetChampion:
+		return label
+	for row in champ.objective_timers:
+		if row.get("kind") == "camp" and ObjectiveTimers.label(row, champ.team) == label:
+			return _classic_camp(row, champ.team, label)
+	return label
+
+
+static func _classic_camp(row: Dictionary, viewer: int, shown: String) -> String:
+	var side := int(row.get("side", -1))
+	if side == viewer or side < 0 or side >= Game.team_labels.size() or Game.team_labels[side] != "":
+		return shown
+	return str(Game.TEAM_NAMES[side]) + shown.trim_prefix(Game.side_name(side))
+
+
 ## Objective rows are matched by their shown text (ObjectiveTimers.label),
 ## among the timers `champ`'s team knows: the server's list on an online
 ## client (NetChampion.objective_timers, as the HUD panel reads it), else
@@ -110,8 +127,10 @@ static func _objective(champ, label: String) -> String:
 		return ""
 	var list: Array = champ.objective_timers if "objective_timers" in champ else ObjectiveTimers.known(champ.team)
 	for e in list:
-		if ObjectiveTimers.label(e, champ.team) != label:
+		var shown := ObjectiveTimers.label(e, champ.team)
+		if shown != label and (e.get("kind") != "camp" or _classic_camp(e, champ.team, shown) != label):
 			continue
+		label = shown
 		var left := float(e.get("at", 0.0)) - Game.match_time
 		if left <= 0.0:
 			return "%s is up" % label
@@ -121,4 +140,14 @@ static func _objective(champ, label: String) -> String:
 
 ## The feed line for an announcement.
 static func feed_text(sender: String, text: String) -> String:
+	# Translate only a timer's leading side, never the sender or a custom team.
+	if text.ends_with(" is up") or text.contains(" in "):
+		for name in Game.team_labels:
+			if name != "" and text.begins_with(str(name) + " "):
+				return "%s  %s" % [sender, text]
+		for side in Game.team_labels.size():
+			var classic := str(Game.TEAM_NAMES[side])
+			if Game.team_labels[side] == "" and text.begins_with(classic + " "):
+				text = Game.side_name(side) + text.substr(classic.length())
+				break
 	return "%s  %s" % [sender, text]

@@ -1396,7 +1396,7 @@ func announce_under(m: Vector2) -> Dictionary:
 	if _objectives != null and _objectives.is_visible_in_tree():
 		var label := _objectives.label_at(_objectives.get_global_transform().affine_inverse() * m)
 		if label != "":
-			return {"kind": SmartPings.OBJECTIVE, "index": 0, "label": label}
+			return {"kind": SmartPings.OBJECTIVE, "index": 0, "label": SmartPings.objective_request(champ, label)}
 	return {}
 
 
