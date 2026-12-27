@@ -325,7 +325,12 @@ func _track(cx: float, y: float, cw: float, cg: float, sg: float, letters: bool)
 				draw_line(Vector2(x - sg / 2.0, y + 2), Vector2(x - sg / 2.0, y + 46), LINE, 1.0)
 			g = e[3]
 			var gw: float = per_group[g] * cw + (per_group[g] - 1) * cg
-			_text(Vector2(x, y + 5), _label_text(labels[g]).to_upper(), 12, MUT, gw, HORIZONTAL_ALIGNMENT_CENTER)
+			var label := _label_text(labels[g]).to_upper()
+			# The single opening chip has free space to its left.
+			if labels[g][0] == "first":
+				_text(Vector2(x + gw - 100, y + 5), label, 12, MUT, 100, HORIZONTAL_ALIGNMENT_RIGHT)
+			else:
+				_text(Vector2(x, y + 5), label, 12, MUT, gw, HORIZONTAL_ALIGNMENT_CENTER)
 		_chip(Rect2(x, y + 16, cw, 30), int(e[0]), str(e[1]), str(e[2]), letters)
 		x += cw
 		x += sg if i + 1 < list.size() and list[i + 1][3] != e[3] else cg
@@ -523,7 +528,7 @@ func _draw_three() -> void:
 	var t := _acting_team()
 	var phase := str(state.get("phase", ""))
 	_text(Vector2(CANVAS.x - 760, 46), ("Pick phase" if phase == Draft.PHASE_PICK else "Ban phase" if phase == Draft.PHASE_BAN else "Draft").to_upper(), 14, MUT, 400, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Vector2(CANVAS.x - 760, 80), phase_line(), 32, Game.team_color(t) if t >= 0 else TXT, 400, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	_text(Vector2(CANVAS.x - 1320, 80), phase_line(), 32, Game.team_color(t) if t >= 0 else TXT, 960, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	_timer_box(Rect2(CANVAS.x - 340, 18, 140, 72), "TURN", MUT)
 	var tournament: bool = state.get("tournament", false)
 	_text(Vector2(CANVAS.x - 186, 44), "Picks %ds · bans %ds" % [_rule("tournament_pick_time", 65), _rule("tournament_ban_time", 30)] if tournament else "Standard draft", 13, MUT, 160)
