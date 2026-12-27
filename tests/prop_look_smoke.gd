@@ -66,7 +66,9 @@ func _props() -> Dictionary:
 	out["signal beacon"] = _unit_visual(sb)
 	for k in ["power", "signal"]:
 		var c := RelayCell.new()
+		c.rules = tr
 		c.kind = k
+		c.visual_only = true
 		out["%s cell" % k] = _held(c)
 	var mb := MooringBuoy.new()
 	mb.team_color = BLUE
@@ -163,7 +165,7 @@ func _near_team(c: Color) -> bool:
 func _check_accents() -> void:
 	var accents := {
 		"recon": CalldownFx.RECON, "supply": CalldownFx.POD, "rail": CalldownFx.RAIL, "walker": CalldownFx.WALKER,
-		"repair": RepairNode.PAD_COL, "power cell": TeamCells.COL_POWER, "signal cell": TeamCells.COL_SIGNAL,
+		"repair": RepairNode.PAD_COL, "power cell": RelayCell.COL_POWER, "signal cell": RelayCell.COL_SIGNAL,
 		"mooring": MooringBuoy.AMBER, "salvage": SalvageDrop.GOLD, "relay violet": DarkRelay.NEBULA,
 		"relay pit": ThreeLaneMap.PIT_GLOW,
 	}

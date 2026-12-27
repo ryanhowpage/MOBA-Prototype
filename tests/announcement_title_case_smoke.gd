@@ -60,7 +60,7 @@ func _run() -> void:
 	add_child(feed)
 	var raw := ["your team is out", "Blue took the salvage (2 / 3)", "Jammers come online in 30 s",
 			"The Salvage Hauler docks in the river in 30 s: group up",
-			"The Relay gate creature forms in 30 s: group up", "Your team stored a Power Cell (1 / 2)",
+			"The Relay gate creature forms in 30 s: group up", "Cannot recall while carrying a Relay Cell",
 			"Teleport: left-click a lit destination (map or minimap)", "Auto director off",
 			"Spectator delay is on: the match appears in 5 s.", "Playtest note saved in /home/user/notes",
 			SmartPings.feed_text("Kite", "Dragon spawns in 1:20"),
