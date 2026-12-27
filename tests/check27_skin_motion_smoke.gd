@@ -20,6 +20,7 @@ func run() -> void:
 	VoyagerSkins.show_unfinished()
 	wraps()
 	recalls()
+	transitions()
 	print("RESULT failures ", failures)
 	get_tree().quit(int(failures > 0))
 
@@ -96,3 +97,34 @@ func recalls() -> void:
 			print("MEASURE ",row[0]," f",form," ",name_key," ",peak," m" if distance else " deg"," at ",when)
 			check(peak < (0.3 if distance else 36.0), "D136/D141 smooth " + name_key)
 			m.free()
+
+
+func transitions() -> void:
+	# Include the fade back from canceled recalls, when angles can cross a half turn.
+	for row in [
+		["zerus_smoke_and_mirrors", 2, "arm_r", -1],
+	]:
+		var m := make(row[0], row[1])
+		var part: Node3D = m.get(row[2]) if row[3] < 0 else m.get(row[2])[row[3]]
+		var peak := 0.0
+		var jump := 0.0
+		var when := 0.0
+		for i in 2900:
+			var t := i * 0.01
+			var start := -1.0
+			for span in [[2.0, 3.5], [6.4, 10.4], [12.3, 18.3], [20.6, 28.6]]:
+				if t >= span[0] and t < span[1]:
+					start = span[0]
+			m.set_recall(start >= 0, 8.0 + start - t, 8.0)
+			var old := part.quaternion
+			var height := part.scale.y
+			m.update_state(0.01, 0, 4, false, false)
+			if i > 1 and t < 28.6: # Completed recalls teleport to the fountain.
+				var turn := rad_to_deg(old.angle_to(part.quaternion))
+				if turn > peak:
+					peak = turn
+					when = t
+				jump = maxf(jump, absf(height - part.scale.y))
+		print("TURN ", row, " ", peak, " at ", when, " height ", jump)
+		check(peak < 42.0 and (row[0] != "truss_master_builder" or jump < 0.4), "smooth " + str(row))
+		m.free()
