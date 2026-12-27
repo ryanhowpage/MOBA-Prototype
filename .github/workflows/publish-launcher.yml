@@ -135,9 +135,6 @@ jobs:
               echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
             fi
             channel=main; mode=publish; IN_CONFIRM="PUBLISH MAIN"
-          elif [ "$EVENT" = "push" ]; then
-            channel=beta
-            if grep -qx 'dev_auto_publish=true' .github/launcher-publish.cfg; then mode=publish; else mode=dry-run; fi
           else
             channel=$IN_CHANNEL
             mode=$IN_MODE

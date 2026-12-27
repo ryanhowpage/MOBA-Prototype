@@ -17,7 +17,7 @@ class LauncherNews(unittest.TestCase):
     def test_app_versions(self):
         from types import SimpleNamespace
         args = SimpleNamespace(app="launcher", file=__file__, dry_run=False,
-                               version="1.0.11", skip_if_same=True, rollback=False)
+                               version="1.0.11", rollback=False)
         with patch.object(publish, "get_json", return_value={"version": "1.1.0"}), \
                 patch.object(publish, "upload_objects") as upload, patch.object(publish, "put"):
             cfg = {"endpoint": "local", "bucket": "test"}

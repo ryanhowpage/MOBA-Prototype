@@ -62,9 +62,9 @@ jobs:
             echo "::warning::No RELAY_S3_* secrets, so nothing was published."; exit 0
           fi
           python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher \
-            --file launcher/build/RelayLauncher.exe --version "$version" --skip-if-same
+            --file launcher/build/RelayLauncher.exe --version "$version"
           spectator=$(sed -n 's/^const SpectatorVersion = "\(.*\)"$/\1/p' launcher/flavor.go)
           test -n "$spectator" || { echo "::error::No SpectatorVersion in launcher/flavor.go"; exit 1; }
           python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher --app spectator \
-            --file launcher/build/RelaySpectator.exe --version "$spectator" --skip-if-same
+            --file launcher/build/RelaySpectator.exe --version "$spectator"
           python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" status
