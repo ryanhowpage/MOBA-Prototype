@@ -1572,7 +1572,9 @@ func minimap_busy() -> bool:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
+	if _portraits != null and _portraits.visible and _portraits._has_point(_portraits.get_global_transform().affine_inverse() * m):
+		return true
+	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	if _quick_buy != null and _quick_buy.mouse_over(m):
