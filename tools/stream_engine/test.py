@@ -270,6 +270,10 @@ def test_scenes(o):
         "positionX": 640, "positionY": 0, "alignment": 5, "boundsType": "OBS_BOUNDS_SCALE_OUTER", "boundsAlignment": 0, "boundsWidth": 640, "boundsHeight": 360, "cropToBounds": True})
     c("CreateSceneItem", sceneName="Blue", sourceName="Red Box", sceneItemEnabled=False)
     c("RemoveScene", sceneName="Scene")
+    c("SetInputSettings", inputName="Red Box", inputSettings={"width": 1279})
+    told = game.saw("InputSettingsChanged", inputName="Red Box")
+    check(told and told["inputSettings"]["width"] == 1279 and told["inputSettings"]["color"] == RED, "tells the others about an input's new settings")
+    c("SetInputSettings", inputName="Red Box", inputSettings={"width": 1280})
     c("SetCurrentProgramScene", sceneName="Blue")
     check(c.saw("CurrentProgramSceneChanged", sceneName="Blue") is not None, "tells about a switch")
     time.sleep(0.5)
@@ -359,7 +363,7 @@ def in_step(o, file, what, least):
 def flash_scene(o, c):
     clip = o.out / "flash.mkv"
     if not clip.exists():
-        subprocess.run([o.ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=640x360:r=60:d=60,geq=lum='if(lt(mod(T\\,1)\\,0.1)\\,235\\,16)':cb=128:cr=128",
+        subprocess.run([o.ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=640x360:r=60:d=60,drawbox=c=white:t=fill:enable='lt(mod(t\\,1)\\,0.1)'",
                         "-f", "lavfi", "-i", "aevalsrc='if(lt(mod(t\\,1)\\,0.1)\\,0.6*sin(2*PI*1000*t)\\,0)':s=48000:d=60", "-c:v", "libx264", "-preset", "ultrafast", "-g", "60", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(clip)], check=True)
     item = c("CreateInput", sceneName="Scene", inputName="Flash", inputKind="ffmpeg_source", inputSettings={"is_local_file": True, "local_file": str(clip), "looping": True})["sceneItemId"]
     c("SetSceneItemTransform", sceneName="Scene", sceneItemId=item, sceneItemTransform={"boundsType": "OBS_BOUNDS_STRETCH", "boundsWidth": 1280, "boundsHeight": 720, "positionX": 0, "positionY": 0})

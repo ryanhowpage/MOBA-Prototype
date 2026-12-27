@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: ["scenes,refused,parent", live, windows, long]
+        tests: ["scenes,refused,parent,windows", live, long]
     defaults:
       run:
         shell: bash
@@ -52,8 +52,11 @@ jobs:
         with:
           name: engine
       - run: 7z x -bso0 RelayEngine.zip
-      - run: choco install ffmpeg --no-progress -y
-      - run: python tools/stream_engine/test.py RelayEngine/bin/64bit/RelayEngine.exe --out out --only ${{ matrix.tests }} --ffmpeg "$(ls -d /c/ProgramData/chocolatey/lib/ffmpeg*/tools/ffmpeg/bin/ffmpeg.exe | xargs cygpath -m)"
+      - if: matrix.tests == 'live' || matrix.tests == 'long'
+        run: |
+          choco install ffmpeg --no-progress -y
+          ls -d /c/ProgramData/chocolatey/lib/ffmpeg*/tools/ffmpeg/bin | xargs cygpath -w >> "$GITHUB_PATH"
+      - run: python tools/stream_engine/test.py RelayEngine/bin/64bit/RelayEngine.exe --out out --only ${{ matrix.tests }}
         env:
           PYTHONUTF8: "1"
       - if: failure()

@@ -16,7 +16,7 @@
 #define STBI_WRITE_NO_STDIO
 #include <stb_image_write.h>
 
-static const char *ENGINE_VERSION = "0.1.1";
+static const char *ENGINE_VERSION = "0.1.2";
 
 static Result missing(const std::string &what) { return {NOT_FOUND, "No " + what + " was found by that name", {}}; }
 
@@ -439,6 +439,9 @@ Result Engine::SetInputSettings(const json &d)
 		obs_source_reset_settings(s, settings);
 	obs_source_update_properties(s);
 	changed();
+	Data now(obs_source_get_settings(s));
+	server->send_event("InputSettingsChanged", EVENT_INPUTS,
+			   {{"inputName", obs_source_get_name(s)}, {"inputUuid", obs_source_get_uuid(s)}, {"inputSettings", from_data(now)}});
 	return {};
 }
 

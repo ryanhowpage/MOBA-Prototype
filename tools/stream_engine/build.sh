@@ -33,16 +33,18 @@ if [ ! -f build/libobs.dll.a ]; then
 fi
 cmake -S . -B build/windows -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=$CROSS-gcc -DCMAKE_CXX_COMPILER=$CROSS-g++ \
 	-DCMAKE_RC_COMPILER=$CROSS-windres -DOBS_INCLUDE="$PWD/build/obs-src/libobs" -DOBS_LIBRARY="$PWD/build/libobs.dll.a" -DLIBRARIES_INCLUDE="$PWD/build/include" >/dev/null
-cmake --build build/windows
+cmake --build build/windows --parallel
 
-# OBS's own files, without its window, its debug files and the plugins the engine leaves out.
+# OBS's own files, without its window, its debug files, other languages and the
+# plugins the engine leaves out. Web pages need Qt6Core, Qt6Gui and Qt6Widgets.
 rm -rf build/RelayEngine build/RelayEngine.zip
 mkdir -p build/RelayEngine
 unzip -q build/get/obs.zip 'data/libobs/*' 'bin/64bit/*.dll' bin/64bit/obs-ffmpeg-mux.exe bin/64bit/obs-nvenc-test.exe \
 	'core/image-source/*' 'core/obs-browser/*' 'core/obs-ffmpeg/*' 'core/obs-filters/*' 'core/obs-nvenc/*' 'core/obs-outputs/*' 'core/obs-text/*' \
 	'core/obs-transitions/*' 'core/obs-x264/*' 'core/rtmp-services/*' 'core/win-capture/*' 'core/win-dshow/*' 'core/win-wasapi/*' \
-	-x '*.pdb' '*/locale/[a-df-z]*' '*/locale/e[a-mo-z]*' -d build/RelayEngine
-rm -f build/RelayEngine/bin/64bit/obs-scripting.dll build/RelayEngine/bin/64bit/lua51.dll build/RelayEngine/bin/64bit/libobs-opengl.dll
+	-x '*.pdb' '*/locale/[a-df-z]*' '*/locale/e[a-mo-z]*' '*/locales/[a-df-z]*' '*/locales/e[a-mo-z]*' '*/locales/en-GB*' \
+	'bin/64bit/iconengines/*' 'bin/64bit/imageformats/*' 'bin/64bit/platforms/*' 'bin/64bit/styles/*' bin/64bit/Qt6Network.dll bin/64bit/Qt6Svg.dll \
+	bin/64bit/Qt6Xml.dll bin/64bit/datachannel.dll bin/64bit/obs-scripting.dll bin/64bit/lua51.dll bin/64bit/libobs-opengl.dll -d build/RelayEngine
 cp build/windows/RelayEngine.exe build/RelayEngine/bin/64bit/
 $CROSS-strip build/RelayEngine/bin/64bit/RelayEngine.exe
 # The license wants the source to be found: the engine's, and OBS's at its version.
