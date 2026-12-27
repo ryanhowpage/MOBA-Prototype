@@ -145,29 +145,32 @@ class MatchBoard:
 
     # -- button handlers -------------------------------------------------------
     async def on_join(self, inter: discord.Interaction) -> None:
+        await inter.response.defer()
         async with self.lock:
             st = self.state()
             res = mx.join(st, inter.user.id, inter.user.display_name)
             if res in ("already", "in_match"):
-                await inter.response.send_message(
+                await inter.followup.send(
                     "You're already in this lobby." if res == "already"
                     else "You're in a running match. Press Match Over on it first.", ephemeral=True)
                 return
             self.save(st)
-            await inter.response.edit_message(content=mx.board_text(st, await self.build_line()), view=LobbyView(self))
+            await inter.edit_original_response(content=mx.board_text(st, await self.build_line()), view=LobbyView(self))
             if res == "waitlist":
                 await inter.followup.send("The lobby is full, so you're on the waitlist.", ephemeral=True)
 
     async def on_leave(self, inter: discord.Interaction) -> None:
+        await inter.response.defer()
         async with self.lock:
             st = self.state()
             if not mx.leave(st, inter.user.id):
-                await inter.response.send_message("You weren't in this lobby.", ephemeral=True)
+                await inter.followup.send("You weren't in this lobby.", ephemeral=True)
                 return
             self.save(st)
-            await inter.response.edit_message(content=mx.board_text(st, await self.build_line()), view=LobbyView(self))
+            await inter.edit_original_response(content=mx.board_text(st, await self.build_line()), view=LobbyView(self))
 
     async def on_ready(self, inter: discord.Interaction) -> None:
+        await inter.response.defer()
         async with self.lock:
             st = self.state()
             res = mx.ready(st, inter.user.id)
@@ -175,14 +178,13 @@ class MatchBoard:
                     "not_in_lobby": "You're not one of the 10 players in this lobby.",
                     "already": "You're already marked ready."}
             if res in msgs:
-                await inter.response.send_message(msgs[res], ephemeral=True)
+                await inter.followup.send(msgs[res], ephemeral=True)
                 return
             self.save(st)
             if res == "all_ready":
-                await inter.response.defer()
                 await self.start(inter.guild, st)
             else:
-                await inter.response.edit_message(content=mx.board_text(st, await self.build_line()),
+                await inter.edit_original_response(content=mx.board_text(st, await self.build_line()),
                                                   view=LobbyView(self))
 
     async def on_role(self, inter: discord.Interaction) -> None:
