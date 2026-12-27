@@ -81,10 +81,10 @@ func _ready() -> void:
 
 func _build() -> void:
 	_built = true
-	_rec = FxCatalog.recipe(FxCatalog.key_for(champ, _a))
+	_rec = FxCatalog.recipe(FxCatalog.key_for(champ, _a), "", champ)
 	_props = Node3D.new()
 	add_child(_props)
-	var kit := FxKit.of(_rec.key)
+	var kit := FxKit.for_rec(_rec)
 	if kit != null:
 		kit.charging(self, _props, _rec)
 	if min_range(_a) > 0.0:

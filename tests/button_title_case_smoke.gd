@@ -208,6 +208,11 @@ func _check_live() -> void:
 		await _frames(3)
 		_scan("Collection, " + CollectionScreen.TABS[i])
 	menu.close_collection()
+	for i in ShopScreen.TABS.size():
+		menu.open_shop(i)
+		await get_tree().process_frame
+		_scan("Shop, " + ShopScreen.TABS[i][0])
+	menu._shop.close()
 	menu.open_profile()
 	await _frames(3)
 	_scan("Profile")

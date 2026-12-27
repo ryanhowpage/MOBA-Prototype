@@ -57,7 +57,7 @@ static func look(src) -> Dictionary:
 	var id := FxCatalog.champion_id(src)
 	if id == "":
 		return {}
-	var rec := FxCatalog.recipe("passive:" + id)
+	var rec := FxCatalog.recipe("passive:" + id, "", src)
 	var nrg := energy(src)
 	var pool: Array = NRG_SHAPES if nrg else KIN_SHAPES
 	rec["shape"] = pool[absi(hash(id)) % pool.size()]
@@ -90,7 +90,7 @@ static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 	head.name = "AttackHead"
 	shot.add_child(head)
 	if rec.hand:
-		FxKit.of(rec.key).bolt(head, rec, src)
+		FxKit.for_rec(rec).bolt(head, rec, src)
 	else:
 		AbilityFx._shape(head, rec, HEAD_W)
 	var tc := Game.team_color(team)
@@ -131,7 +131,7 @@ static func loosed(rec: Dictionary, src, way: Vector3) -> void:
 		return
 	root.name = "AttackLoosed"
 	root.basis = Basis(Vector3.UP, atan2(way.x, way.z))
-	FxKit.of(rec.key).loose(root, rec, src)
+	FxKit.for_rec(rec).loose(root, rec, src)
 
 
 ## Where an attack by `src` lands on `target`, having flown along `way`: its
@@ -148,8 +148,13 @@ static func hit(target, rec: Dictionary, src = null, way := Vector3.ZERO) -> voi
 		var dir := Vector3(way.x, 0, way.z).normalized()
 		root.global_position -= dir * minf(float(target.get("radius")) * 0.6, 0.5)
 		root.basis = Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3.ONE * HIT_SIZE)
-		FxKit.of(rec.key).landed(root, rec, src)
+		FxKit.for_rec(rec).landed(root, rec, src)
 		return
+	# A skin's own effects may draw this hit for guns and blades too.
+	if rec.has("skin"):
+		var own := FxKit.for_rec(rec)
+		if own != null and own.shot_landed(root, rec, src):
+			return
 	for accent in [false, true]:
 		var s := AbilityFx.motif_spec(rec, "burst", 1.0, accent)
 		s["amount"] = 9 if accent else 20
@@ -162,8 +167,9 @@ static func hit(target, rec: Dictionary, src = null, way := Vector3.ZERO) -> voi
 
 
 ## A melee attack by `u` at `target`: the path of its weapon in front of `u`
-## and the landing burst on the target.
-static func swing(u, target) -> void:
+## and the landing burst on the target. `charged` is the key of the ability that
+## charged this blow, if one did.
+static func swing(u, target, charged := "") -> void:
 	if not AbilityFx.enabled() or not AbilityFx.viewer_sees(u):
 		return
 	var rec := look(u)
@@ -183,16 +189,34 @@ static func swing(u, target) -> void:
 	var pivot := Node3D.new()
 	root.add_child(pivot)
 	var gap := Game.flat_dist(at, to)
-	match rec.style:
-		"thrust":
-			_thrust(pivot, rec, gap)
-		"bash":
-			_bash(pivot, rec, gap)
-		_:
-			_sweep(pivot, rec, gap)
+	# Only a skin draws a swing of its own.
+	if not rec.has("skin") or not FxKit.for_rec(rec).swung(pivot, rec, gap):
+		match rec.style:
+			"thrust":
+				_thrust(pivot, rec, gap)
+			"bash":
+				_bash(pivot, rec, gap)
+			_:
+				_sweep(pivot, rec, gap)
 	root.get_tree().create_timer(SWING_LIFE + 0.6, false).timeout.connect(root.queue_free)
 	if target != null and is_instance_valid(target):
 		hit(target, rec)
+		charged_hit(u, target, charged)
+
+
+## The blow that `u`'s ability `key` ("empower") charged lands on `target`. It
+## sends no ability hit of its own, so a skin with effects of its own draws it
+## here.
+static func charged_hit(u, target, key: String) -> void:
+	if key == "" or not AbilityFx.enabled() or target == null or not is_instance_valid(target):
+		return
+	var fx := FxCatalog.recipe("%s:%s" % [FxCatalog.champion_id(u), key], "empower", u)
+	if not fx.has("skin") or not ResourceLoader.exists(SkinKit.FX_DIR + fx.skin + ".gd"):
+		return
+	var root := AbilityFx.attach_root(target, 1.0) if AbilityFx.viewer_sees(target) else null
+	if root != null:
+		root.position.y = 1.0
+		FxKit.for_rec(fx).hit(root, fx, AbilityFx._scale(target), target, u)
 
 
 ## A slash from side to side or a chop from above, as a crescent that sweeps

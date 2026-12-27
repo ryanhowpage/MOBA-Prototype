@@ -326,7 +326,8 @@ func _seasons() -> void:
 	p.data = was
 
 
-## Void Edge and Breakwater charge an attack; only that attack has their hit.
+## Void Edge and Breakwater charge an attack; only that attack has their hit,
+## not one that a passive makes stronger.
 func _charged() -> void:
 	var p = Game.player
 	var was = p.data
@@ -339,11 +340,11 @@ func _charged() -> void:
 			p.abilities[a.key] = a
 		for charged in [true, false]:
 			_heard.clear()
-			Audio.play_attack(p, false, charged, p.global_position)
-			_check(_heard.has("champions/%s_w_impact" % id) == charged, "%s's %s attack %s" % [id, "charged" if charged else "plain", _heard])
+			Audio.play_attack(p, false, true, p.global_position, -1, "", "", "W" if charged else "")
+			_check(_heard.has("champions/%s_w_impact" % id) == charged, "%s's %s attack %s" % [id, "charged" if charged else "passive's", _heard])
 		# Online your own swing is predicted, and the server's echo adds only this.
 		_heard.clear()
-		Audio.play_charged_hit(p, p.global_position)
+		Audio.play_charged_hit(p, p.global_position, "W")
 		_check(_heard == ["ability_impact", "champions/%s_w_impact" % id], "%s's own charged hit online %s" % [id, _heard])
 	p.data = was
 	p.abilities = had

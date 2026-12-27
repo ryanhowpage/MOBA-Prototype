@@ -814,6 +814,7 @@ func bonus_health() -> float:
 
 func _build_visual() -> void:
 	model = ChampionModel.create(data, team_color, VoyagerSkins.worn(self))
+	SkinKit.joined(self)
 	if model != null:
 		add_child(model)
 		# Lit Hull: the team reads from a lit ring on the ground (solid blue,
@@ -1292,8 +1293,7 @@ func _update_model(delta: float) -> void:
 			if clock.left > 0.0 and (self == Game.player or clock.get_parent() == Game.player):
 				var sec := ceili(clock.left)
 				if sec < int(clock.get_meta("tick_second", sec)):
-					var cue := "epoch_tick_fast" if sec == 1 else "epoch_tick"
-					Audio.play_at("champions/" + cue, clock.global_position, -12.0)
+					Audio.play_clock_tick(self, sec == 1, clock.global_position)
 				clock.set_meta("tick_second", sec)
 		model.halo_point = -1.0 if is_inf(soonest) else clampf(soonest / data.passive.stack_duration, 0, 1)
 	var pos := global_position
@@ -1319,6 +1319,10 @@ func _update_model(delta: float) -> void:
 			model.on_cast("dash")
 	_model_was_winding = winding
 	_model_was_dashing = dashing
+	if SkinKit.grow(self):
+		_xray_checked = false
+	if model.acts_recall:
+		model.set_recall(is_recalling(), recall_left, recall_duration())
 	model.update_state(delta, moving, current_move_speed(), winding, is_stunned())
 
 
@@ -4313,6 +4317,11 @@ func _attack_info(t, info: Dictionary) -> void:
 		info["form"] = shark_form
 	if strafe_gun != "":
 		info["gun"] = strafe_gun
+	if _empower_shot_pending and not _empower_landing.is_empty():
+		# The ability that charged this blow. A passive's bonus damage has none.
+		var key = abilities.find_key(_empower_landing.back())
+		if key != null and abilities[key].kind == "empower":
+			info["charged"] = str(key)
 
 
 func attack_ready(t) -> bool:

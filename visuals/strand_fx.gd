@@ -33,6 +33,7 @@ class Strands extends MultiMeshInstance3D:
 ## width in m], for `life` seconds. `look` sets any of the shader's settings:
 ## swell, spin, climb, draw_time, wriggle, beads, wisp, braid, strength...
 static func up(root: Node3D, mesh: Mesh, colors: Array, pieces: Array, life: float, look := {}) -> Strands:
+	colors = SkinKit.toned_all(colors)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -239,6 +240,8 @@ class Cord extends Node3D:
 ## colors make it a braided line, and both together a rope with a live core.
 ## Null when either end is already gone.
 static func cord(from, to, life: float, glow: Array, rope := [], width := 0.3) -> Cord:
+	glow = SkinKit.toned_all(glow)
+	rope = SkinKit.toned_all(rope)
 	if not Cord._tied(from) or not Cord._tied(to):
 		return null
 	var c := Cord.new()

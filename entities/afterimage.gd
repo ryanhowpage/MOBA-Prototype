@@ -159,6 +159,7 @@ func _process(delta: float) -> void:
 	if model == null or not is_instance_valid(model):
 		return
 	_flicker += delta
+	SkinKit.match_form(self)
 	model.update_state(delta, 0.0, 3.8, false, false)
 	var fade := clampf(life / maxf(max_life, 0.01), 0.0, 1.0) if not puppet else 1.0
 	var s := 1.0 + sin(_flicker * 37.0) * 0.01 * (1.0 - fade)

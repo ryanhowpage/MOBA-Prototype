@@ -44,6 +44,7 @@ class Rays extends MultiMeshInstance3D:
 ## the sheath, the core. `opts` are shader settings (flow, foot, tip, taper,
 ## boil, throat, open_by); "floor" is how wide a standing ray lights the deck.
 static func light(root: Node3D, colors: Array, rays: Array, life: float, opts := {}) -> Rays:
+	colors = SkinKit.toned_all(colors)
 	if _quad == null:
 		_quad = QuadMesh.new()
 		_quad.size = Vector2(1, 1)

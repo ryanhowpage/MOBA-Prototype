@@ -33,10 +33,11 @@ def load_actor(raw):
             raise ValueError(f"Invalid normalization {key}")
     if np.any(actor["std"] <= 0):
         raise ValueError("Nonpositive normalization scale")
-    for layer, width in zip(actor["layers"], (64, 32, len(actor["actions"]))):
+    for index, layer in enumerate(actor["layers"]):
+        width = len(layer["b"]) if index < 2 else len(actor["actions"])
         for key, shape in (("w", (n, width)), ("b", (width,))):
             layer[key] = np.asarray(layer[key], dtype=float)
-            if layer[key].shape != shape or not np.isfinite(layer[key]).all():
+            if not width or layer[key].shape != shape or not np.isfinite(layer[key]).all():
                 raise ValueError(f"Invalid actor layer {key}, expected {shape}")
         n = width
     return actor

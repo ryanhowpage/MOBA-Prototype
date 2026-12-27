@@ -17,11 +17,25 @@ const COIL_GLOW := 1.8
 const AIM_HOLD_MS := 2500
 
 
+## What draws the effects of the Truss that `by` (a build, a mine) belongs to.
+static func _rec(by) -> Dictionary:
+	return FxCatalog.recipe("truss:Q", "", by)
+
+
+## Its skin's own model of `thing`, or null.
+static func _skinned(thing: String, by: Node3D) -> Node3D:
+	var rec := _rec(by)
+	var team: int = by.get("team") if by.get("team") != null else 0
+	return FxKit.for_rec(rec).model(thing, Game.team_color(team), rec)
+
+
 ## Builds the look of a turret or pylon as a child of `u` and returns it.
 static func dress_build(u: Node3D, role: String) -> Node3D:
 	var team := int(u.get("team")) if u.get("team") != null else 0
 	var team_col: Color = Game.team_color(team)
-	var root := TrussModel.turret(team_col) if role == "turret" else TrussModel.pylon(team_col)
+	var root := _skinned(role, u)
+	if root == null:
+		root = TrussModel.turret(team_col) if role == "turret" else TrussModel.pylon(team_col)
 	root.name = "TrussLook"
 	u.add_child(root)
 	TrussAnim.attach(root, role)
@@ -103,7 +117,9 @@ static func _aim_target(u, now: int):
 ## trigger reach.
 static func dress_mine(u: Node3D) -> Node3D:
 	var side := int(u.get("team")) if u.get("team") != null else 0
-	var root := TrussModel.tripwire(Game.team_color(side))
+	var root := _skinned("tripwire", u)
+	if root == null:
+		root = TrussModel.tripwire(Game.team_color(side))
 	root.name = "TripwireLook"
 	u.add_child(root)
 	TrussAnim.attach(root, "tripwire")
@@ -148,6 +164,8 @@ static func bolt(turret, target, to: Vector3) -> void:
 	var root := AbilityFx.spawn_root(muzzle, travel + 0.7)
 	if root == null:
 		return
+	var rec := _rec(turret)
+	var kit := FxKit.script_for(rec)
 	# Muzzle: a green flash and a forward cone of amber sparks.
 	AbilityFx.flash(root, Vector3.ZERO, ARC, 0.6, 0.12)
 	AbilityFx.particles(root, {"tex": "spark", "col": AMBER, "amount": 10, "life": 0.22, "speed": 5.0,
@@ -169,6 +187,7 @@ static func bolt(turret, target, to: Vector3) -> void:
 	core_mi.material_override = DarkRelay.glow_mat(BOLT_CORE, 3.5)
 	core_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pk.add_child(core_mi)
+	kit.rivet(pk)
 	var frame := AbilityFx.particles(pk, {"tex": "frame", "col": ARC, "amount": 2, "life": 0.1, "speed": 0.0,
 		"size": 0.62, "grow": 1.0, "spin": true})
 	var halo := AbilityFx.particles(pk, {"tex": "dot", "col": ARC, "amount": 3, "life": 0.08, "speed": 0.0,
@@ -177,6 +196,7 @@ static func bolt(turret, target, to: Vector3) -> void:
 		"sphere": 0.06, "size": 0.24, "world": true})
 	var sparks := AbilityFx.particles(pk, {"tex": "spark", "col": AMBER, "amount": 16, "life": 0.34, "speed": 1.6,
 		"spread": 180.0, "size": 0.055, "gravity": Vector3(0, -7, 0), "world": true})
+	SkinKit.painting = null
 	pk.global_position = muzzle
 	var fly := func(k: float) -> void:
 		if is_instance_valid(pk):
@@ -189,7 +209,7 @@ static func bolt(turret, target, to: Vector3) -> void:
 		halo.emitting = false
 		motes.emitting = false
 		sparks.emitting = false
-		_bolt_hit(chest.call(), dir)
+		_bolt_hit(chest.call(), dir, rec)
 	var tw := pk.create_tween()
 	tw.tween_method(fly, 0.0, 1.0, travel)
 	tw.tween_callback(land)
@@ -197,26 +217,32 @@ static func bolt(turret, target, to: Vector3) -> void:
 
 ## Where a bolt lands: a bright flash, lightning crawling over whatever it
 ## hit, and hot metal thrown back the way it came.
-static func _bolt_hit(at: Vector3, dir: Vector3) -> void:
+static func _bolt_hit(at: Vector3, dir: Vector3, rec: Dictionary) -> void:
 	var root := AbilityFx.spawn_root(at, 0.7)
 	if root == null:
 		return
+	FxKit.script_for(rec).stuck(root, dir)
 	AbilityFx.flash(root, Vector3.ZERO, BOLT_CORE, 1.1, 0.16)
 	AbilityFx.flash(root, Vector3.ZERO, ARC, 1.7, 0.24)
 	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(ARC), [[Transform3D(Basis(Vector3.RIGHT, 0.5) * Basis.from_scale(Vector3.ONE * 0.7)), 0.0, 0.2],
 		[Transform3D(Basis(Vector3.BACK, 1.0) * Basis.from_scale(Vector3.ONE * 0.6)), 0.03, 0.16]], 0.3, {"wriggle": 0.2, "wriggle_size": 3.5, "spin": 9.0})
 	TossFx.fling(root, TossFx.shard(), AMBER.darkened(0.5), AMBER, 8, Vector3.ZERO, {"out": 3.0, "up": 2.6, "size": 0.11, "life": 0.5, "heat": 1.8, "aim": -dir})
+	SkinKit.painting = null
 
 
 ## What a construct does all at once, `r` wide. `cue` is the event: the
 ## turret's pulse, the mine's blast or the Keystone landing.
-static func shock(pos: Vector3, r: float, col := ARC, cue := "") -> void:
+## `by` is what did it, or anything with its team.
+static func shock(pos: Vector3, r: float, col := ARC, cue := "", by = null) -> void:
 	if not AbilityFx.enabled():
 		return
 	var root := AbilityFx.spawn_root(pos, 1.3)
 	if root == null:
 		return
-	var kit = preload("res://visuals/fx_kits/truss.gd")
+	var kit := FxKit.script_for(_rec(by))
+	if kit.shock(root, r, cue):
+		SkinKit.painting = null
+		return
 	var rings := []
 	for i in 2:
 		rings.append([Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.2 + 0.5 * i, 0)), 0.04 * i, 0.36])
@@ -241,3 +267,4 @@ static func shock(pos: Vector3, r: float, col := ARC, cue := "") -> void:
 			kit.arcs(root, r * 0.72, 1.4, 9, 0.36)
 			kit.weld(root, Vector3(0, 0.7, 0), 10, 3.2, 3.0)
 			kit.dust(root, PuffFx.ring(9, r * 0.45, 1.0, 2.4, 0.4), 0.65)
+	SkinKit.painting = null

@@ -14,6 +14,15 @@ from godot_rl.core.godot_env import GodotEnv
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class Falling:
+    """A learning rate that falls evenly from the start of a run to its end. Saved with the run."""
+    def __init__(self, start, end):
+        self.start, self.end = start, end
+
+    def __call__(self, left):
+        return self.end + (self.start - self.end) * left
+
+
 def bind_local(listener, port):
     if os.name != "nt":
         # A just closed run leaves its port waiting on Linux. On Windows the
