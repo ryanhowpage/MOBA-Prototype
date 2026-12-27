@@ -137,6 +137,7 @@ var _password: LineEdit
 ## --record into user://replays (Host game servers write there too).
 var _replay_box: VBoxContainer
 var _replay_list: VBoxContainer
+var _replay_delete_all: Button
 var _host_record: CheckBox
 var _fetch_button: Button
 var _host: Button
@@ -570,7 +571,8 @@ func _build() -> void:
 		_replay_box.add_child(_fetch_button)
 	var replay_footer := HBoxContainer.new()
 	_replay_box.add_child(replay_footer)
-	for action in [_button("Open The Replays Folder", func() -> void:
+	_replay_delete_all = _button("Delete All", _ask_delete_all_replays)
+	for action in [_replay_delete_all, _button("Open The Replays Folder", func() -> void:
 			DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
 			OS.shell_open(ProjectSettings.globalize_path(REPLAY_DIR))),
 			_button("Back", _show_join)]:
@@ -1228,6 +1230,7 @@ func _show_replays() -> void:
 	for c in _replay_list.get_children():
 		c.queue_free()
 	var files := ReplayRecorder.list(REPLAY_DIR)
+	_replay_delete_all.visible = not files.is_empty()
 	if files.is_empty():
 		var empty := _caption("No Replays Yet. Tick \"Record Replays Of Hosted Games\" Before Hosting, Get Them From The DEV Server, Or Copy .rrep Files Into The Replays Folder.")
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1239,13 +1242,46 @@ func _show_replays() -> void:
 		var b := Button.new()
 		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(440, 40)
+		b.custom_minimum_size.y = 40
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var path: String = f.path
 		b.pressed.connect(func() -> void:
 			var why := ReplayPlayer.play(get_tree(), path)
 			if why != "":
 				_status.text = why)
-		_replay_list.add_child(b)
+		var row := HBoxContainer.new()
+		row.add_child(b)
+		var delete := Button.new()
+		delete.text = "Delete"
+		delete.custom_minimum_size = Vector2(90, 40)
+		delete.pressed.connect(_ask_delete_replays.bind([f], "Delete This Replay?\n%s\nIt Goes To Your Recycle Bin." % b.text))
+		row.add_child(delete)
+		_replay_list.add_child(row)
+
+
+## Every replay on this computer, those past the end of the list too.
+func _ask_delete_all_replays() -> void:
+	var files := ReplayRecorder.list(REPLAY_DIR)
+	if files.size() == 1:
+		_ask_delete_replays(files, "Delete The Only Replay On This Computer?\nIt Goes To Your Recycle Bin.")
+	elif not files.is_empty():
+		_ask_delete_replays(files, "Delete All %d Replays On This Computer?\nThey Take Up %s And Go To Your Recycle Bin." % [
+			files.size(), DeleteReplaysPrompt.size_text(files)])
+
+
+func _ask_delete_replays(files: Array, question: String) -> void:
+	if get_node_or_null("DeletePrompt") != null:
+		return
+	var prompt := DeleteReplaysPrompt.new(files, question)
+	prompt.name = "DeletePrompt"
+	prompt.finished.connect(func(count: int, failed: int) -> void:
+		_status.text = "%d Replay%s Couldn't Be Deleted. Close Any Other Program That Has %s Open And Try Again." % [
+			failed, "" if failed == 1 else "s", "It" if failed == 1 else "Them"] if failed > 0 \
+			else "Replay Deleted." if count == 1 else "%d Replays Deleted." % count
+		if _replay_box.visible:
+			_show_replays())
+	add_child(prompt)
 
 
 ## Downloads the BETA server's newest replays (it serves them with

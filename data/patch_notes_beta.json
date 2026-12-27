@@ -15,6 +15,7 @@
 			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin.",
 			"The team color is easier to see on 15 Dock and Orbit skins.",
 			"Higher tier skins with a death sound of their own now play it. Before, the usual death sound played instead.",
+			"You can delete replays from the Replays list, in the game and in The Relay Spectator. Delete removes one and Delete All clears every replay saved on your computer. Both ask first, and the files go to your Recycle Bin.",
 			"Fixed: Late in a match, Drill Dragon and Ice Serpent no longer jump for a moment while recalling, and War Rhino's and Desert Queen's deaths no longer do either.",
 			"Fixed the spectator scoreboard cutting off (out) when a team is eliminated on The Delta.",
 			"The Please Wind Gently banner now shows its picture correctly."
