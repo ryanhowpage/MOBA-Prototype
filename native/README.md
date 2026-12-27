@@ -1,9 +1,10 @@
-# The C++ walking add-on
+# The C++ add-on: walking and fog of war
 
 `addons/relay_native/` is a Godot add-on (GDExtension) that answers the walking
 questions in C++: pushing units out of rocks and walls, sliding along them,
 finding the way round a wall, following a lane, and keeping minions from
-standing on each other. The source is in this folder.
+standing on each other. It also works out the fog of war: which lines of sight
+are clear, and which units each team sees. The source is in this folder.
 
 - **Same answers.** It follows the GDScript line by line and gives the same
   result to the last bit, so a match plays out identically with or without it.
@@ -13,7 +14,8 @@ standing on each other. The source is in this folder.
   it off.
 - **Change both.** A change to the walking code in `core/game.gd`,
   `map/lane_walls.gd`, `map/lane.gd`, `entities/unit.gd` (`_move_toward`) or
-  `entities/minion.gd` (crowding, `_lane_walk_point`) needs the same change
+  `entities/minion.gd` (crowding, `_lane_walk_point`), or to the sight code in
+  `core/vision.gd` and `core/sight_blockers.gd`, needs the same change
   here, then new libraries. The smoke test fails when the two disagree.
 
 ## Build

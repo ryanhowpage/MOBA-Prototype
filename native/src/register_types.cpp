@@ -1,4 +1,5 @@
 #include "lane_kernel.h"
+#include "sight_kernel.h"
 #include "walk_kernel.h"
 #include "wall_kernel.h"
 
@@ -13,6 +14,8 @@ static void initialize(ModuleInitializationLevel level) {
 		GDREGISTER_CLASS(WallKernel);
 		GDREGISTER_CLASS(WalkKernel);
 		GDREGISTER_CLASS(LaneKernel);
+		GDREGISTER_CLASS(SightKernel);
+		GDREGISTER_CLASS(VisionKernel);
 	}
 }
 

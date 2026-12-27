@@ -73,6 +73,11 @@ public:
 		}
 		return cells[(size_t)z * w + x];
 	}
+	// The first and last cells that hold anything (last < first when empty).
+	int min_x() const { return x0; }
+	int max_x() const { return x0 + w - 1; }
+	int min_z() const { return z0; }
+	int max_z() const { return z0 + h - 1; }
 	const std::vector<int> &at(const Vector2 &q) const {
 		return at(floori(q.x / CELL), floori(q.y / CELL));
 	}
