@@ -2095,10 +2095,8 @@ static func singularity_drag(parent: Node3D, rec: Dictionary, r: float, delay: f
 		s["gravity"] = Vector3.ZERO
 		s["life"] = clampf(delay, 0.4, 1.0)
 		s["amount"] = clampi(int(r * 10.0), 16, 48)
-		var p := particles(parent, s)
-		var turn := 9.0 if accent else -9.0
-		p.tangential_accel_min = turn
-		p.tangential_accel_max = turn
+		s["swirl"] = 9.0 if accent else -9.0
+		particles(parent, s)
 
 
 ## Gravity Hook catching an enemy Voyager: the tether snaps taut, the target
@@ -2203,9 +2201,8 @@ static func grav_well(pos: Vector3, team: int, ability, radius: float, duration 
 		s["gravity"] = Vector3.ZERO
 		s["life"] = 0.7
 		s["amount"] = clampi(int(radius * (5.0 if accent else 9.0)), 8, 36)
-		var p := particles(w, s)
-		p.tangential_accel_min = -6.0 if accent else -4.0
-		p.tangential_accel_max = -6.0 if accent else -4.0
+		s["swirl"] = -6.0 if accent else -4.0
+		particles(w, s)
 	FxKit.script_for(rec).well(w, radius, w.duration)
 	SkinKit.painting = null
 	return w
@@ -2283,9 +2280,8 @@ static func crown(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	s["once"] = true
 	s["amount"] = 16
 	s["life"] = 0.9
-	var p := particles(root, s)
-	p.tangential_accel_min = 3.0
-	p.tangential_accel_max = 3.0
+	s["swirl"] = 3.0
+	particles(root, s)
 	flash(root, Vector3(0, 2.2 * sc, 0), rec.color, 0.8 * sc, 0.3)
 
 
@@ -2299,9 +2295,8 @@ static func spiral(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	s["once"] = true
 	s["amount"] = 28
 	s["life"] = 0.75
-	var p := particles(root, s)
-	p.tangential_accel_min = 7.0
-	p.tangential_accel_max = 7.0
+	s["swirl"] = 7.0
+	particles(root, s)
 	burst(root, Vector3(0, 1.0 * sc, 0), rec, 0.5 * sc)
 
 
@@ -2569,9 +2564,8 @@ static func aura(u, rec: Dictionary, life: float, ak := "") -> void:
 		s2["pos"] = Vector3(0, 1.0 * sc, 0)
 		s2["speed"] = 0.1
 		s2["amount"] = 10
-		var p2 := particles(root, s2)
-		p2.tangential_accel_min = 5.0
-		p2.tangential_accel_max = 5.0
+		s2["swirl"] = 5.0
+		particles(root, s2)
 	if ak == "shield":
 		nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.5, 1.0)
 	if kit != null:
@@ -2626,7 +2620,7 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 		s["grow"] = minf(float(s["grow"]), MAX_GROW)
 	var p := NpcFx._emit(null, s)
 	if kind in SPRITES:
-		(p.mesh as QuadMesh).material.albedo_texture = tex(kind)
+		(p.mesh as QuadMesh).material = NpcFx._mat(tex(kind), s.get("add", true))
 	if s.get("spin", false):
 		p.angle_min = 0.0
 		p.angle_max = 360.0
@@ -3269,9 +3263,8 @@ class EventHorizon extends Node3D:
 		s["life"] = 0.8
 		s["amount"] = 6
 		s["world"] = false
+		s["swirl"] = 3.0
 		motes = AbilityFx.particles(self, s)
-		motes.tangential_accel_min = 3.0
-		motes.tangential_accel_max = 3.0
 		_apply_level()
 
 	## The slow `e` is under from Event Horizon (0 when outside).
