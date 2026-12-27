@@ -1615,7 +1615,7 @@ func _on_effects(effects: Array) -> void:
 				# A circle with no delay fell before the server could send it.
 				var spot := Vector3(fx.x, 0.0, fx.z)
 				if Game.viewer_sees_landing(fx.team, spot):
-					Audio.play_landing(fx.st, spot, fx.team)
+					Audio.play_landing(fx.st, spot)
 			"area":
 				var a := AreaEffect.new()
 				a.radius = fx.r

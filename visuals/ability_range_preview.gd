@@ -145,7 +145,7 @@ func _build() -> void:
 	var reach := DrogueKit.cast_range(champ, a.key, a)
 	_reach = reach
 	var key := FxCatalog.key_for(champ, a)
-	_col = FxCatalog.recipe(key, "", champ).color if key != "" else COL_DEFAULT
+	_col = FxCatalog.recipe(key).color if key != "" else COL_DEFAULT
 	# A field with a cast range is placed on the ground like an area.
 	var placed_field := a.kind == "field" and reach > 0.0
 	if reach > 0.0 and (not a.kind in SELF_KINDS or placed_field):
