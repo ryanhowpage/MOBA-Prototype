@@ -367,14 +367,16 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## She lowers herself and turns back to stone from the feet up. When her body
+## Her front knees touch the floor at 0.74 s, all of her at 1.15 s, and she
+## turns back to stone from the feet up. When her body
 ## goes there is one lit lamp in front of a small stone, and prints beside it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
 	_as(f)
-	_earth(root, PuffFx.ring(12, 0.9 * sc, 0.9 * sc, 1.4, 0.3, 0.9), 1.0, 0.45)
+	_earth(root, PuffFx.ring(5, 0.5 * sc, 0.6 * sc, 0.8, 0.3, 0.7), 0.8, 0.35)
+	_earth(root, PuffFx.ring(12, 0.9 * sc, 0.9 * sc, 1.4, 0.3, 1.1), 1.0, 0.45)
 	if f > 1:
-		MomentKit.later(root, 0.9, func() -> void:
+		MomentKit.later(root, 1.1, func() -> void:
 			SkinKit.painting = null
 			seams(root, 7, 0.3 * sc, 1.4 * sc, 1.6))
 	MomentKit.later(root, Wild.SETTLED, func() -> void:

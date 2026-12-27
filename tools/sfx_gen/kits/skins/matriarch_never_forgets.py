@@ -118,11 +118,11 @@ def ultimate(r, form):
     return short(room(r, mix(*parts), "hangar", 0.18), 1.8 if form < 3 else 1.92)
 
 
-KNEES, DOWN = 0.55, 1.0
+KNEES, DOWN, LAMP = 0.70, 1.12, 1.32
 
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # She lowers herself, turns to stone, and one bell is left ringing.
+    # Her front knees, then all of her; she turns to stone until 1.45 s, and one lamp rings as it lights.
     down = mix(thud(0.6, 98, 34, 0.18) * 1.2, strike(r, "stone", 112, 0.6, 0.8, 1.8) * 1.1, rubble(r, 0.5, 420, [(0, 30), (0.5, 4)]) * 0.6)
-    return short(room(r, mix(grind(r, 0.9, [(0, 0), (0.4, 0.7), (0.9, 1)][:2] + [(0.9, 0)]) * 0.5, at(foot(r, 1.0), KNEES) * 0.5, at(foot(r, 1.05), KNEES + 0.05) * 0.35, at(down, DOWN) * 1.4, at(gong(r, 146.8, 0.9, 0.35, 0.3), DOWN + 0.08) * 0.6), "deck"), 1.85)
+    return short(room(r, mix(grind(r, 1.45, [(0, 0.5), (0.1, 0.7), (0.5, 0.6), (0.9, 1), (1.45, 0)]) * 0.5, at(foot(r, 1.0), KNEES) * 0.35, at(foot(r, 1.05), KNEES + 0.05) * 0.25, at(down, DOWN) * 2.0, at(gong(r, 293.7, 0.6, 0.25, 0.3), LAMP) * 0.6), "deck"), 1.85)
