@@ -184,7 +184,7 @@ static func takedown_champions(u, killer_champ, owner_team: int, only_team := -1
 ##   largest_multi_kill, time_dead, score, parts (metric -> points), mvp.
 static func summary_rows(winner_team: int) -> Array:
 	var rows := []
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.stats != null:
 			rows.append(row_of(u))
 	score_rows(rows, winner_team)

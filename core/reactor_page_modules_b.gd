@@ -209,7 +209,7 @@ static func _note_combat(src, target, dealt: float) -> void:
 		return
 	var allies := []
 	var radius := ReactorPage.value(src, "go_signal", "radius")
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not is_instance_valid(u) or not u.is_champion or u.team != src.team or u == src:
 			continue
 		if ReactorPage.state(u).get("last_voyager_hit", -INF) > cutoff:

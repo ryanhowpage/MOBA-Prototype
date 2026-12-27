@@ -3898,6 +3898,9 @@ func _item_bonuses() -> Dictionary:
 func heal(amount: float, source = null, from_lifesteal := false) -> void:
 	if not alive or amount <= 0.0:
 		return
+	# Regeneration at full health (every frame) changes nothing.
+	if source == null and hp == max_hp and not from_lifesteal:
+		return
 	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var cut := heal_cut_pct()
 	if cut > 0.0:
