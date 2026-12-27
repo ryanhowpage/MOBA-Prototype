@@ -72,12 +72,16 @@ func _voyager(d: ChampionData, id: String) -> void:
 	_heard.clear()
 	_events.clear()
 	p.order_attack(enemy)
-	await _wait(2.0)
-	# Its attack-look sound (tools/sfx_gen/moments.py), or its older own
-	# sound for Voyagers whose attacks switch with a form or gun.
-	var own_attack := Audio.voyager_attack_sound(p)
-	if own_attack == "":
-		own_attack = "champions/%s_attack" % id
+	var own_attack := ""
+	var waited := 0.0
+	while waited < 2.0 and not (_heard.has(own_attack) and _events.any(func(e): return e[0] == "attack")):
+		await _frames(1)
+		waited += get_process_delta_time()
+		# Its attack-look sound (tools/sfx_gen/moments.py), or its older own
+		# sound for Voyagers whose attacks switch with a form or gun.
+		own_attack = Audio.voyager_attack_sound(p)
+		if own_attack == "":
+			own_attack = "champions/%s_attack" % id
 	_check(_heard.has(own_attack), "%s's basic attack plays its own sound (%s)" % [d.display_name, own_attack])
 	_check("attack" in FxDirector.SOUND_KINDS, "the server sends Voyager attacks to clients for their sound")
 	var attack_sounds := [own_attack]
