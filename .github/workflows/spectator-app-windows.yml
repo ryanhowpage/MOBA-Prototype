@@ -1,6 +1,7 @@
 # Opens the launcher and the Spectator app on a real Windows for pull requests
 # that touch them, because the cloud machines they are written on have none.
-# Keeps a picture of each window. Publishes nothing.
+# Keeps a picture of each window. A push also keeps a test copy of the app for
+# a day, without the streaming engine. Publishes nothing.
 name: Apps on Windows
 
 on:
@@ -14,6 +15,29 @@ permissions:
   contents: read
 
 jobs:
+  test-copy:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+          cache-dependency-path: launcher/go.sum
+      - name: Build
+        working-directory: launcher
+        env: {GOOS: windows, GOARCH: amd64, CGO_ENABLED: "0", GOTOOLCHAIN: go1.27.5}
+        run: |
+          mkdir -p stream/overlay/portraits
+          cp ../art/portraits_broadcast/*.png stream/overlay/portraits/
+          go build -trimpath -tags studio -ldflags "-H windowsgui -s -w -X main.flavor=spectator -X main.testCopy=1" -o /tmp/RelaySpectator-Test.exe .
+          sha256sum /tmp/RelaySpectator-Test.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-copy
+          path: /tmp/RelaySpectator-Test.exe
+          retention-days: 1
   open:
     runs-on: windows-latest
     timeout-minutes: 15
