@@ -2,6 +2,7 @@
 import argparse
 import base64
 import datetime
+import functools
 import hashlib
 import html
 import json
@@ -79,6 +80,7 @@ ABILITY_SIZE = 64
 ITEM_SIZE = 80
 
 
+@functools.cache  # Several pages use the same pictures.
 def encode_png(path, size):
     """PNG as a data URI, shrunk to size px WebP when Pillow is installed (raw PNG otherwise)."""
     raw = path.read_bytes()
