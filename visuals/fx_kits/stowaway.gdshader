@@ -26,9 +26,6 @@ float motif(vec2 p, float r, float a, float t) {
 		return box + line(abs(p.x) - abs(p.y), 0.05)*inside + line(r - 0.1, 0.05);
 	}
 	if (pattern == 4) {
-		return box + line(p.y - 0.12, 0.04)*inside;
-	}
-	if (pattern == 5) {
 		float open = 0.44 + 0.12*abs(sin(t));
 		return line(square(p, open), 0.05)*step(0.16, min(abs(p.x), abs(p.y))) + line(r - 0.2, 0.05);
 	}

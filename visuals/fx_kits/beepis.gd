@@ -113,7 +113,6 @@ func _lock(t) -> void:
 		parts.append([Transform3D(turn * Basis.from_scale(Vector3.ONE * 1.9), Vector3.ZERO), 0.0, 0.16])
 	var held := Node3D.new()
 	held.position.y = 1.0
-	held.top_level = false
 	root.add_child(held)
 	held.global_basis = Basis.IDENTITY
 	StrandFx.up(held, bracket, CAP, parts, 0.75, {"swell": Vector2(2.0, 1.0), "taper": 0.0})

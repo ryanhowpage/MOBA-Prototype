@@ -1,7 +1,7 @@
 class_name KitProps
 extends RefCounted
 ## The solid things Voyagers drop, throw or send into orbit: Capcom's supply
-## crates, Accretor's debris, Corvid's and Kite's drones, Oort's belt ice and
+## crates, Accretor's debris, Corvid's scout drones, Oort's belt ice and
 ## Orrery's planets, as they look away from their owner's body. One builder
 ## for every place that draws them (Pickup, Construct, OrbitBelt,
 ## PlanetOrbiter, AbilityFx shots, StatusFx), so they always match.
@@ -14,21 +14,17 @@ extends RefCounted
 ## meshes and materials. Presentation only: callers check AbilityFx.enabled().
 
 const IDS := ["crate_heal", "crate_shield", "crate_speed", "debris_a", "debris_b", "debris_c",
-	"corvid_drone", "kite_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon"]
+	"corvid_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon"]
 ## Orrery's planets, by the look PlanetOrbiter picks (0, 1, 2).
 const PLANETS := ["planet_banded", "planet_ringed", "planet_moon"]
 ## NpcLook look: white paint (the colors sit in the meshes' vertices), dark
 ## trim, roundness and a thin ink line, since these are small.
 const LOOK := [Color("FFFFFF"), Color("2A2F3A"), 0.3, 0.012]
-## Named parts an animation moves, by id. They stay out of batching; every
-## other part of a model merges into one draw per material.
-const MOVING := {}
 ## The kinds each Voyager uses, for the loading screen's warm-up.
 const OWNERS := {
 	"capcom": ["crate_heal", "crate_shield", "crate_speed"],
 	"accretor": ["debris_a", "debris_b", "debris_c"],
 	"corvid": ["corvid_drone"],
-	"kite": ["kite_drone"],
 	"oort": ["oort_shard"],
 	"orrery": PLANETS,
 }
@@ -51,7 +47,7 @@ static func sample_glow(id: String) -> Color:
 		return Pickup.kind_color(id, Color.WHITE)
 	if id.begins_with("planet"):
 		return PlanetOrbiter.planet_color(PLANETS.find(id), FxCatalog.recipe("orrery:Q").color)
-	var key := {"debris": "passive:accretor", "corvid": "corvid:Q", "kite": "kite:Q", "oort": "passive:oort"}
+	var key := {"debris": "passive:accretor", "corvid": "corvid:Q", "oort": "passive:oort"}
 	var rec := FxCatalog.recipe(key[id.get_slice("_", 0)])
 	return rec.accent if id == "corvid_drone" else rec.color
 
@@ -63,24 +59,19 @@ static func warm(root: Node3D, owner_id: String) -> void:
 		root.add_child(build(id, sample_glow(id), Game.team_color(Game.TEAM_BLUE)))
 
 
-## Swaps the plain parts for the sculpted set and merges what doesn't move.
+## Swaps the plain parts for the sculpted set and merges them into one draw per
+## material.
 static func finish(model: Node3D, id: String) -> Node3D:
 	NpcSculpt.apply(model, id, LOOK)
-	var moving := []
-	for n in MOVING.get(id, []):
-		moving.append(model.find_child(n, true, false))
-	# StaticBatch leaves named pivots alone, so the pieces on pivots nothing
-	# moves go to the root first.
+	# StaticBatch leaves named pivots alone, so the pieces on pivots go to the
+	# root first.
 	for mi: MeshInstance3D in model.find_children("@*", "MeshInstance3D", true, false):
-		var at := mi.get_parent()
-		while at != model and not at in moving:
-			at = at.get_parent()
-		if at == model and mi.get_parent() != model:
+		if mi.get_parent() != model:
 			var xf := BlendedBody.model_xform(model, mi)
 			mi.get_parent().remove_child(mi)
 			model.add_child(mi)
 			mi.transform = xf
-	StaticBatch.merge(model, moving)
+	StaticBatch.merge(model)
 	return model
 
 
@@ -122,11 +113,6 @@ static func parts(id: String, glow: Color, team: Color) -> Node3D:
 			_pivot(m, "WingL", Vector3(0.035, 0.01, 0.02))
 			_pivot(m, "WingR", Vector3(-0.035, 0.01, 0.02))
 			_pivot(m, "Tail", Vector3(0, 0, -0.08))
-		"kite_drone":
-			_part(m, "Paint", _box(0.3, 0.06, 0.34), paint, Vector3.ZERO)
-			_part(m, "Glow", _box(0.05, 0.05, 0.05), lit, Vector3(0, -0.02, 0.17))
-			_part(m, "Team", _box(0.04, 0.02, 0.04), team_lit, Vector3(0, 0.07, 0.02))
-			_pivot(m, "Ribbon", Vector3(0, 0, -0.19))
 		"oort_shard":
 			_part(m, "Paint", _box(0.2, 0.7, 0.16), paint, Vector3(0, -0.08, 0))
 			_part(m, "Glow", _box(0.08, 0.3, 0.08), lit, Vector3(0, -0.08, 0))

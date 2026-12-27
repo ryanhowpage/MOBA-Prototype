@@ -13,7 +13,7 @@ const IDS := [
 	"truss_turret", "truss_pylon", "truss_tripwire", "truss_wall",
 	"scaffold_bay", "scaffold_post", "dock_post", "dock_sill", "survey_bay", "survey_post", "waypoint", "north_star",
 	"crate_heal", "crate_shield", "crate_speed", "debris_a", "debris_b", "debris_c",
-	"corvid_drone", "kite_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon",
+	"corvid_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon",
 	"photon_mirror", "lagrange_buoy", "astronaut_sample", "summit_beacon", "summit_shell", "summit_axe",
 	"summit_rope", "vesper_mine",
 	"siege_walker", "delta_reactor", "spire_beacon",

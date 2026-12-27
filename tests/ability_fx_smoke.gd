@@ -1074,10 +1074,10 @@ func _test_statuses() -> void:
 			# Marks stand on the unit with their count (MarkFx).
 			var kind: String = {"nightmarked": "night", "flocked": "flock", "shredded": "shred"}[id]
 			var marks: MarkFx = fx.get_node_or_null("MarkFx")
-			_check(marks != null and marks.count_of(kind) > 0, "%s stands on the unit, one piece per stack" % id)
+			_check(marks != null and marks._sets.has(kind) and marks._sets[kind].count > 0, "%s stands on the unit, one piece per stack" % id)
 			_set_status(who, id, false)
 			await _wait(0.1)
-			_check(marks != null and marks.count_of(kind) == 0, "%s goes when it ends" % id)
+			_check(marks != null and (not marks._sets.has(kind) or marks._sets[kind].count == 0), "%s goes when it ends" % id)
 			continue
 		var n: Node = fx.get_node_or_null(id)
 		var others := []

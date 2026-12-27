@@ -188,13 +188,6 @@ static func vine_mesh(kind := 0) -> ArrayMesh:
 	return PropFx.made("wild_creeper_%d" % kind, func(st: SurfaceTool) -> void: vine(st, 1.0, 0.032, kind * 3 + 1, Color("3A5A22", 0), Color("8CB440", 0)))
 
 
-static func flower_mesh() -> ArrayMesh:
-	return PropFx.made("wild_flower", func(st: SurfaceTool) -> void:
-		stem(st, [Vector3.ZERO, Vector3(0.04, 0.45, 0), Vector3(0, 0.9, 0)], 0.035, 0.025, Color("466A28", 0), Color("94CC4C", 0), 4)
-		leaf(st, Transform3D(Basis(Vector3.RIGHT, 0.8), Vector3.ZERO), 0.6, 0.26, Color("466A28", 0), Color("A0DA54", 0))
-		flower(st, Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, 0.9, 0)), 0.36, Color("8A3AD8", 0.25), Color("E0B8FF", 0.6)))
-
-
 ## Seconds after death when these bodies have settled, and when they hide
 ## (Champion keeps them drawn for ChampionModel.DEATH_TIME + 0.15).
 const SETTLED := 1.55

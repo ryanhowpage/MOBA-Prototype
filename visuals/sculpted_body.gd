@@ -579,16 +579,6 @@ func _knee(i: int, leg: Transform3D) -> Array:
 	return [Transform3D(Basis(Vector3.RIGHT, -tip), Vector3.ZERO), knee + 2.0 * tip]
 
 
-## The inverse bind of bone `i` (model space to the node's rest space).
-func skin_inverse(i: int) -> Transform3D:
-	return body.skin.get_bind_pose(i)
-
-
-## The ankle of shin bone `i` in model space at rest.
-func foot_rest(i: int) -> Vector3:
-	return body.skin.get_bind_pose(i).affine_inverse() * foot_at[i]
-
-
 ## Elbow bend from how the upper arm hangs: relaxed when hanging or swinging
 ## forward, straight once the arm is raised to aim, throw or lift.
 func _elbow(arm: Node3D) -> float:
