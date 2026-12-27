@@ -17,6 +17,7 @@ func run() -> void:
 	rejoin()
 	rewind()
 	await pulse()
+	header()
 	get_tree().quit(int(failures > 0))
 
 
@@ -122,3 +123,12 @@ func pulse() -> void:
 	await get_tree().create_timer(0.4).timeout
 	OS.remove_logger(logger)
 	check(logger.errors == 0, "D148 delayed bond and channel callbacks tolerate freed nodes")
+
+
+func header() -> void:
+	var h = load("res://ui/voyager_select_header.gd").new()
+	check(not h._shown.contains(String.chr(0xfffd)) and h._shown != "", "D149 valid initial select heading sentinel")
+	h.title.text = "Voyager Select"
+	h._process(0.0)
+	check(h._shown == h.title.text, "D149 first title is drawn")
+	h.free()
