@@ -4062,11 +4062,6 @@ func _attack_info(t, info: Dictionary) -> void:
 		info["form"] = shark_form
 	if strafe_gun != "":
 		info["gun"] = strafe_gun
-	if _empower_shot_pending and not _empower_landing.is_empty():
-		# The ability that charged this blow. A passive's bonus damage has none.
-		var key = abilities.find_key(_empower_landing.back())
-		if key != null and abilities[key].kind == "empower":
-			info["charged"] = str(key)
 
 
 func _discard_parried_attack() -> void:

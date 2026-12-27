@@ -202,7 +202,7 @@ func _update_lit_route() -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "line", self)
+	var rec := FxCatalog.recipe(fx_style, "line")
 	_col = rec.color
 	_accent = rec.accent
 	var tc := Game.team_color(team)
@@ -217,7 +217,7 @@ func _build_visual() -> void:
 	# Local +Z runs along the line, +X across it.
 	_root.rotation.y = atan2(dir.x, dir.z)
 	# A Voyager's own effects draw the line; the rails still show its width.
-	var kit := FxKit.for_rec(rec)
+	var kit := FxKit.of(rec.key)
 	var own := kit != null and kit.dress(self, _root, rec)
 	_own_look = own
 	# The ribbon on the ground, in the ability's color.

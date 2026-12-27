@@ -259,12 +259,6 @@ func tone(c: Color) -> Color:
 	return Color.from_hsv(fposmod(h, 1.0), s, c.v, c.a)
 
 
-## Whose tones recipe `rec` is drawn in: these, or another palette's for some of
-## its abilities (Plague Doctor's Condensed Form).
-func painter(_rec: Dictionary) -> SkinKit:
-	return self
-
-
 static func _hue_gap(a: float, b: float) -> float:
 	return absf(wrapf(a - b, -0.5, 0.5))
 

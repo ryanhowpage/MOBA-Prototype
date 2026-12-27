@@ -469,4 +469,4 @@ static func _gun_flash(who: WeakRef, gun: String) -> void:
 			if u.model != null and u.model.gun_aim != null and u.model.gun_aim.shot_direction != Vector3.ZERO:
 				dir = u.model.gun_aim.shot_direction
 			var side := Vector3.UP.cross(dir).normalized() * (1.0 if right else -1.0)
-			StrafeGuns.muzzle(right, at, dir, side, VoyagerSkins.worn(u))
+			StrafeGuns.muzzle(right, at, dir, side)
