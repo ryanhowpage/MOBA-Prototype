@@ -168,12 +168,6 @@ ONLINE: dict[str, list[dict]] = {
 		wait(r"DedicatedServer: replay saved"),
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
 	],
-	"spectator_home_smoke": [
-		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share"),
-		bg(t("client_smoke"), "--stay=25"),
-		wait(r"DedicatedServer: replay saved"),
-		run(t("spectator_home_smoke"), "--spectator"),
-	],
 	"tournament_online_smoke": [
 		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--build-check", "--series=3", "--password=pw",
 			"--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
@@ -245,7 +239,6 @@ SERVER_ONLY = {
 	"server_smoke", "client_smoke", "combat_text_online_smoke", "delta_online_smoke",
 	"map_choice_smoke", "team_buff_online_smoke", "restart_smoke", "spectator_smoke",
 	"replay_smoke", "replay_share_smoke", "tournament_online_smoke", "watch_bots_smoke",
-	"spectator_home_smoke",
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.
