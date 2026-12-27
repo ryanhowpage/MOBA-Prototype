@@ -110,3 +110,13 @@ def handoff(r):
 def twin_shot(r):
     # The weeping half plays his small horn alone.
     return cut(room(r, mix(horn(r, 311.1 * r.uniform(0.98, 1.02), 0.16) * 0.8, thud(0.14, 180, 80, 0.035) * 0.6, at(key(r, EF * 2, 0.25), 0.03) * 0.35), "tight"), 0.32, 0.1)
+
+
+@sound(NAME + "fall", "land")
+def fall(r):
+    # A knee at 0.5 s with a sob on the strings, both down on the boards at 1.4 s; the mask hops at 1.34 s and the last note is wrong.
+    swoon = mix(*[at(key(r, f, 0.4), 0.08 * i) for i, f in enumerate((G, EF, D, C, G / 2))])
+    knee = mix(strike(r, "wood", 210, 0.2, 0.7, 1.6), thud(0.2, 140, 60, 0.05))
+    boards = mix(strike(r, "wood", 150, 0.3, 0.9, 2.2), thud(0.35, 120, 46, 0.09), cloth(r, 0.3, 1.0) * 0.7)
+    mask = mix(strike(r, "bell", 1350, 0.16, 0.5, 0.4) * 0.35, strike(r, "wood", 760, 0.08, 0.8, 1.0) * 0.6)
+    return cut(room(r, mix(swoon * 0.6, at(knee, 0.48) * 0.7, at(cloth(r, 0.5, 1.0), 0.5) * 0.5, at(mask, 1.26) * 0.7, at(mask, 1.34) * 0.45, at(boards, 1.38) * 0.9, at(key(r, EF / 2, 0.4), 1.44) * 0.5), "deck"), 1.8, 0.25)

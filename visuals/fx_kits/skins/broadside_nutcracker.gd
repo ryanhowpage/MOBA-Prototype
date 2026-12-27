@@ -234,7 +234,7 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## She has tipped over straight as a board. Once the body is gone only curls of
 ## wood and a few gold sparks lie where she was.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	MomentKit.later(root, 0.95, func() -> void:
+	MomentKit.later(root, 1.13, func() -> void:
 		_dust(root, 8, 0.7 * sc, 0.5 * sc, 1.5, 0.6)
 		_shavings(root, 5, Vector3(0, 0.1, 0), 1.3, 1.8, 0.24, 0.8))
 	MomentKit.later(root, 1.55, func() -> void:

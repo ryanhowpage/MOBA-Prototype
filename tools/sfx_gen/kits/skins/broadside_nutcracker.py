@@ -57,7 +57,7 @@ def shell(r):
 def last_shell(r):
     # The big one, and a note of the celesta over it.
     f = TUNE[int(r.integers(0, 2))]
-    return cut(room(r, mix(clack(r, 300, 1.5), at(crack(r, 1.5), 0.05) * 1.1, burst(r, 0.8, 120, 40, 0.18) * 0.9, at(celesta(r, f, 1.0), 0.09) * 0.75, at(celesta(r, f * 0.5, 0.8), 0.09) * 0.3), "hangar", 0.16), 1.1, 0.35)
+    return cut(room(r, mix(clack(r, 300, 1.5), at(crack(r, 1.5), 0.05) * 1.1, burst(r, 0.8, 120, 40, 0.18) * 0.9, at(celesta(r, f, 1.0), 0.09) * 0.75, at(celesta(r, f * 0.5, 0.8), 0.09) * 0.3), "hangar", 0.16), 0.99, 0.33)
 
 
 @sound(NAME + "reload", "soft")
@@ -106,10 +106,18 @@ def row(r):
     # Five nuts crack in a line, and five soldiers stand to at once.
     cracks = mix(*[at(crack(r, r.uniform(0.95, 1.3)), 0.022 * i) * r.uniform(0.6, 0.85) for i in range(5)])
     stand = mix(*[at(clack(r, r.uniform(380, 460), 1.0), 0.15 + r.uniform(0, 0.018)) for _ in range(4)]) * 0.45
-    return cut(room(r, mix(cracks, burst(r, 0.6, 125, 42, 0.15), smack(r, 0.09, 280, 5600, 0.016), stand, at(snare(r, 0.8), 0.16) * 0.6), "hangar", 0.15), 0.85, 0.25)
+    return cut(room(r, mix(cracks, burst(r, 0.6, 125, 42, 0.15), smack(r, 0.09, 280, 5600, 0.016), stand, at(snare(r, 0.8), 0.16) * 0.6), "hangar", 0.15), 0.74, 0.24)
 
 
 @sound(NAME + "ceasefire", "soft")
 def ceasefire(r):
     # The spring is let down.
     return cut(room(r, mix(sproing(r, 200, 0.4) * 0.5, clack(r, 420, 1.0) * 0.6), "deck"), 0.5, 0.15)
+
+
+@sound(NAME + "fall", "land")
+def fall(r):
+    # The key runs out by 0.3 s, she lands like a plank at 1.14 s, the jaw clacks once, and a walnut hops away.
+    nut = lambda f: strike(r, "wood", f, 0.07, 0.8, 0.8)
+    plank = mix(strike(r, "wood", 165, 0.3, 0.9, 2.4), thud(0.3, 130, 48, 0.08), smack(r, 0.05, 350, 4200, 0.01) * 0.6)
+    return cut(room(r, mix(wind(r, 0.3, (24, 9), 1250) * 0.6, at(clack(r, 560, 0.9), 0.27) * 0.5, at(whoosh(r, 0.6, 200, 700, 0.85), 0.5) * 0.4, at(plank, 1.13), at(clack(r, 480), 1.21) * 0.8, at(nut(900), 1.38) * 0.5, at(nut(960), 1.53) * 0.35), "deck"), 1.66, 0.12)

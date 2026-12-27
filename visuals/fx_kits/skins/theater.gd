@@ -81,7 +81,7 @@ static func fold() -> ArrayMesh:
 static func light(root: Node3D, at: Vector3, far: bool, r: float, life: float, delay := 0.0) -> void:
 	var cols: Array = SILVER if far else GOLD
 	var lean := Vector3(1.6 if far else -1.6, 5.2, -1.2)
-	RayFx.light(root, [Color(cols[0]).darkened(0.45), Color(cols[0]).darkened(0.2), cols[0]], [[at, lean, r * 1.7, delay]], life, {"foot": 0.02, "tip": 0.7, "taper": 0.8, "flow": 0.0, "boil": 0.0})
+	RayFx.light(root, [Color(cols[0]).lightened(0.1), Color(cols[1]).lightened(0.15), cols[2]], [[at, lean, r * 1.7, delay]], life, {"foot": 0.02, "tip": 0.7, "taper": 0.8, "flow": 0.0, "boil": 0.0, "strength": 0.5})
 	StrandFx.up(root, StrandFx.hoop(), cols, [[Transform3D(Basis.from_scale(Vector3(r, 1, r * 0.92)), at + Vector3(0, 0.07, 0)), delay, 0.12]], life, {"swell": Vector2(0.7, 1.0), "taper": 0.0})
 
 

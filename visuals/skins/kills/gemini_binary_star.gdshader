@@ -35,7 +35,7 @@ void fragment() {
 	float d = length(p - at);
 	float spin = atan(p.y - at.y, p.x - at.x);
 	float ball = smoothstep(0.075, 0.055, d);
-	float rays = exp(-d * 9.0) * (0.75 + 0.45 * cos(spin * 8.0 + t * 20.0));
+	float rays = exp(-d * 9.0) * (0.65 + 0.35 * cos(spin * 8.0 + t * 20.0)) * step(0.05, d);
 	// They meet at the top, and it lights the whole edge once.
 	float met = smoothstep(0.48, 0.54, t) * (1.0 - smoothstep(0.66, 1.0, t));
 	vec2 top = p - vec2(0.0, -0.93);
