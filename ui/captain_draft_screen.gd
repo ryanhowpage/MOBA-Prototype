@@ -92,6 +92,7 @@ func _ready() -> void:
 	_offline.offset_top = 2
 	_root.add_child(_offline)
 	drafts.changed.connect(_refresh)
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_layout)
 	_root.resized.connect(_layout)
 	_layout()
 	_refresh()
@@ -104,7 +105,9 @@ func _exit_tree() -> void:
 
 ## Never below the 1280x720 layout: smaller windows shrink it.
 func _layout() -> void:
-	var view := _root.size
+	var room := RankedClient.instance(get_tree()).overlay.menu_room()
+	_fit.position.y = room
+	var view := _root.size - Vector2(0, room)
 	var fit := clampf(minf(view.x / 1280.0, view.y / 720.0), 0.01, 1.0)
 	_fit.scale = Vector2.ONE * fit
 	_fit.size = view / fit
