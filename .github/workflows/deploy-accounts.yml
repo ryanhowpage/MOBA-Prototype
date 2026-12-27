@@ -27,7 +27,10 @@ jobs:
         working-directory: tools/accounts
         run: |
           go vet ./...
-          go test -race ./...
+          # These step through hours in 5-second ticks: minutes with -race, seconds without.
+          long='^(TestExtraExpiredMatch|TestExtraMonthLimitStops|TestExtraServerLife)$'
+          go test -race -skip "$long" ./...
+          go test -run "$long" .
       - name: Build account service
         working-directory: tools/accounts
         run: |
