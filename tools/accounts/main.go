@@ -178,7 +178,6 @@ func run() error {
 		}
 	}()
 	go s.runRanked(ctx)
-	go s.runExtra(ctx)
 	go s.runDrafts(ctx)
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.Signal(1))
