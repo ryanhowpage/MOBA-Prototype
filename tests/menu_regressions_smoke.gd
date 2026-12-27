@@ -241,7 +241,7 @@ func _titles() -> void:
 	tool._list_title.grab_focus()
 	tool._list_title.text = "Cup Picks"
 	tool.tier_duplicate()
-	_check(tool.store.list_names().has("Cup Picks") and tool.open_list_name() == "Cup Picks Copy", "Duplicate saves the typed title")
+	_check(tool.store.list_names().has("Cup Picks") and tool._tier_list == "Cup Picks Copy", "Duplicate saves the typed title")
 	tool._list_title.grab_focus()
 	tool._list_title.text = "New Picks"
 	tool.tier_new()
