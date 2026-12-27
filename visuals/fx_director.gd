@@ -297,9 +297,6 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			if info.has("dur"):
 				# Roots that last the ability's duration (Drill Anchor).
 				ev["dur"] = float(info["dur"])
-		if kind == "buffed" and a.kind == "sight_boost":
-			# Ground Track: puppets need the bonus to draw the wider sight.
-			ev["sb"] = a.sight_bonus
 		# A hook that latched onto a wall and pulls its caster there (Tow Line).
 		if kind == "hooked" and info.get("terrain", false):
 			ev["tr"] = true
@@ -589,10 +586,6 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if not pose_already_played:
 				_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
-			var bu = ev.get("unit")
-			# (Offline the unit already has it; applying it again changes nothing.)
-			if ev.has("sb") and bu != null and is_instance_valid(bu) and bu.has_method("apply_sight_bonus"):
-				bu.apply_sight_bonus(float(ev["sb"]), float(ev.get("dur", 0.0)))
 			AbilityFx.buff(ev)
 		"pickup":
 			Pickup.on_event(ev)
@@ -623,12 +616,6 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				var belt = pu.get("belt")
 				if belt != null and is_instance_valid(belt):
 					belt.apply_event(ev)
-			# Sable's mark count on a puppet target (the snapshot says marks are on).
-			var mt = ev.get("tgt")
-			if mt != null and is_instance_valid(mt) and mt.get("puppet") == true:
-				match ev.get("pe", ""):
-					"marks":
-						StackMarks.note_shown(mt, int(ev.get("n", 0)), float(ev.get("dur", 0.0)))
 			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
 			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				if ev.get("pe", "") == "spellblade":

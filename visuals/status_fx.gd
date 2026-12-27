@@ -208,7 +208,7 @@ const COLORS := {
 	"broadcasting": Color("A8EEFF"),
 	"orbit_spin": Color("D9B36A"),
 	# Sable's Mark and Ferrite's magnetize ride on passive effect events
-	# online (StackMarks / Magnetize note_shown), not snapshot bits.
+	# online (see StackMarks and Magnetize), not snapshot bits.
 	"nightmarked": Color("856FFF"), "magnetized": Color("E0D23A"),
 	# The Overclock Sentinel's amber (NpcFx.SENTINEL family).
 	"river_current": Color("aa88ff"),
