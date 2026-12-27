@@ -3,11 +3,6 @@ extends AccountPage
 ## The Collection's Styles tab: titles, banners, ward looks and map looks, with
 ## the ones the player wears lit up. Pressing one they have wears it.
 
-const HEADS := {"title": "Titles", "banner": "Banners", "ward": "Ward Looks", "map": "Map Looks"}
-const ABOUT := {"title": "Under your name in the lobby and on the loading screen.", "banner": "Behind your name on the loading screen and in your Profile.",
-	"ward": "How the wards you place look. Their lens and ring keep your team's color.",
-	"map": "The light on every map, on your screen only. Nobody else sees it."}
-
 ## What the page was built from, so a change elsewhere doesn't build its
 ## pictures again.
 var _styles_key := ""
@@ -40,20 +35,6 @@ func _show_state() -> void:
 	_show_styles(AccountProgress.current())
 
 
-## "ward/lighthouse" -> the season tier that gives it, or minus the chapter.
-static func season_sources(state: Dictionary) -> Dictionary:
-	var out := ProfileScreen._season_tiers(state)
-	if state.get("season") is Dictionary:
-		var chapters: Array = state.season.get("chapters", [])
-		for i in chapters.size():
-			out["%s/%s" % [chapters[i].reward.kind, chapters[i].reward.get("id", "")]] = -i - 1
-	return out
-
-
-static func source_text(tier: int) -> String:
-	return "Season Tier %d" % tier if tier > 0 else "Season Chapter %d" % -tier if tier < 0 else ""
-
-
 ## What the player doesn't have yet says which season tier gives it.
 func _show_styles(state: Dictionary) -> void:
 	var styles = state.get("styles")
@@ -65,17 +46,23 @@ func _show_styles(state: Dictionary) -> void:
 	if not styles is Dictionary:
 		_styles.add_child(DarkRelay.label(_missing("Sign in with Discord in the launcher to wear titles, banners, ward looks and map looks."), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
-	var tiers := season_sources(state)
+	var tiers := ProfileScreen._season_tiers(state)
+	if state.get("season") is Dictionary:
+		var chapters: Array = state.season.get("chapters", [])
+		for i in chapters.size():
+			tiers["%s/%s" % [chapters[i].reward.kind, chapters[i].reward.get("id", "")]] = -i - 1
 	for kind: String in Cosmetics.KINDS:
 		var mine: Dictionary = styles[kind]
 		var known: Array = mine.all.filter(func(id: String) -> bool: return Cosmetics.item_name(kind, id) != "")
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", DarkRelay.SP_2)
-		head.add_child(DarkRelay.title_label(HEADS[kind], DarkRelay.FS_SUB))
+		head.add_child(DarkRelay.title_label({"title": "Titles", "banner": "Banners", "ward": "Ward Looks", "map": "Map Looks"}[kind], DarkRelay.FS_SUB))
 		head.add_child(DarkRelay.label("%d of %d" % [known.filter(func(id: String) -> bool: return id in mine.owned).size(), known.size()], DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 		_styles.add_child(head)
 		var about := _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
-		about.text = ABOUT[kind]
+		about.text = {"title": "Under your name in the lobby and on the loading screen.", "banner": "Behind your name on the loading screen and in your Profile.",
+			"ward": "How the wards you place look. Their lens and ring keep your team's color.",
+			"map": "The light on every map, on your screen only. Nobody else sees it."}[kind]
 		_styles.add_child(about)
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", DarkRelay.SP_2)
@@ -114,7 +101,7 @@ func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int)
 	b.set_pressed_no_signal(worn)
 	b.disabled = _busy or not owned
 	if not owned:
-		b.tooltip_text = source_text(tier) if tier != 0 else "Not Yours Yet"
+		b.tooltip_text = "Season Tier %d" % tier if tier > 0 else "Season Chapter %d" % -tier if tier < 0 else "Not Yours Yet"
 		b.modulate = Color(0.72, 0.75, 0.84)
 	if kind == "title":
 		b.text = title
