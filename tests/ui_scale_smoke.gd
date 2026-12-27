@@ -25,6 +25,13 @@ func _run() -> void:
 	var lobby := _draft_fixture()
 	lobby.net.draft_state.active.append([1, 2, 0])
 	lobby._draw_teams(true)
+	var collection := CollectionScreen.new()
+	add_child(collection)
+	collection.show_tab(CollectionScreen.VOYAGERS)
+	var browser := collection.page(CollectionScreen.VOYAGERS) as ChampionBrowser
+	browser.select(browser.champions().find(load("res://data/epoch.tres")))
+	browser.show_page()
+	browser.show_splash(true)
 	for resolution in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(3440, 1440)]:
 		for percent in [90, 100, 150, 200]:
 			print("Checking ", resolution, " at ", percent, "%")
@@ -52,6 +59,10 @@ func _run() -> void:
 					and (not room or (not version.get_global_rect().intersects(menu._main_box.get_global_rect())
 					and not menu._art._caption.get_global_rect().intersects(menu._main_box.get_global_rect()))),
 					"E91 corner labels follow the space below the buttons")
+			var shade := browser._splash.get_node_or_null("StatsShade") as TextureRect
+			_check(shade != null and shade.global_position.x + shade.size.x * shade.texture.fill_from.x
+					>= browser._stats.get_global_rect().end.x - 0.1,
+					"E92 splash stays dark through the last stat")
 	lobby.net.free()
 	print("UI scale failures: ", _failures)
 	get_tree().quit(int(_failures > 0))
