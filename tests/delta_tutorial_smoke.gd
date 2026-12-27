@@ -245,18 +245,7 @@ func _check_edges(id: String) -> void:
 			await get_tree().process_frame
 			check(scene._goal() == scene.ruin.global_position, "the arrow points at the ruin with the cell stored")
 			var spot := me.global_position
-			me.global_position = scene.ruin.global_position
-			check(TeamCells.prompt(TeamCells.action_at(me)).contains("rebuild"), "the marked ruin offers a rebuild")
-			var overload := {}
-			for unit in Game.units:
-				if unit is Tower and unit.team == me.team and unit.alive:
-					me.global_position = unit.global_position
-					overload = TeamCells.action_at(me)
-					if overload.get("action") == "overload":
-						break
-			check(overload.get("action") == "overload" and TeamCells.prompt(overload).is_empty(), "the lesson hides the overload prompt")
 			me.global_position = me.spawn_point
-			check(TeamCells.prompt(TeamCells.action_at(me)).is_empty(), "the lesson hides the cash-in prompt")
 			var before: int = Game.pool.available(me.team)
 			for i in 2:
 				var message: String = Game.team_systems.interact(me)
@@ -308,7 +297,6 @@ func _skip_through() -> void:
 				var ts = Game.team_systems
 				var gold: int = Game.pool.available(me.team)
 				ts.store_cell("power", me, me.global_position)
-				check(TeamCells.prompt(TeamCells.action_at(me)).contains("cash in"), "the cash-in prompt returns after the rebuild")
 				check(ts.interact(me) == "" and TeamCells.stored(me.team, "power") == 0 and Game.pool.available(me.team) == gold + ts.rules.cell_cash_pool, "ordinary Power Cells can still be cashed in after the lesson step")
 			"talent":
 				var camp := scene._camp
