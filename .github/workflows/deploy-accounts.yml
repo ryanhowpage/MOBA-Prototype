@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/accounts
       - uses: actions/setup-go@v5
         with:
           go-version-file: tools/accounts/go.mod
@@ -51,6 +53,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /tools/*.py
+            /deploy/accounts/
+            /data/accounts/
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           name: accounts-build
