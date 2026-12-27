@@ -16,6 +16,7 @@ func _ready() -> void:
 func run() -> void:
 	rejoin()
 	rewind()
+	await pulse()
 	get_tree().quit(int(failures > 0))
 
 
@@ -97,3 +98,27 @@ func rewind() -> void:
 	check(not c.has_meta("spellblade_until") and not c.has_meta("rhythm_until"), "D145 rewind clears later proc effects")
 	c.free()
 	w.free()
+
+
+class Captures extends Logger:
+	var errors := 0
+
+	func _log_error(_fn: String, _file: String, _line: int, code: String, why: String, _notify: bool, _kind: int, _trace: Array[ScriptBacktrace]) -> void:
+		if "Lambda capture" in code + why:
+			errors += 1
+
+
+func pulse() -> void:
+	var logger := Captures.new()
+	OS.add_logger(logger)
+	var target := Node3D.new()
+	add_child(target)
+	BondFx._pulse(target, Color.WHITE, 2)
+	target.free()
+	var channel := AudioStreamPlayer3D.new()
+	add_child(channel)
+	Audio._end_channel_after(channel, 0.05)
+	channel.free()
+	await get_tree().create_timer(0.4).timeout
+	OS.remove_logger(logger)
+	check(logger.errors == 0, "D148 delayed bond and channel callbacks tolerate freed nodes")
