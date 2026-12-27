@@ -249,7 +249,7 @@ func TestStreamKeyStaysHere(t *testing.T) {
 		}
 		return f.answer(request, d)
 	})
-	e.set.StreamKey = "live_123"
+	e.set.StreamKey, _ = protect("live_123")
 	if err := e.sendKey(c); err != nil || sent != nil {
 		t.Fatal("OBS has its own key")
 	}

@@ -127,9 +127,13 @@ func TestCardsCheckedBeforeAStream(t *testing.T) {
 	}))
 	defer twitch.Close()
 	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "")
+	secret, err := protect("a2V5")
+	if err != nil {
+		t.Fatal(err)
+	}
 	keys := func(client string) {
 		e.mu.Lock()
-		e.set.Cards, e.set.CardsClient, e.set.CardsSecret, e.set.CardsChannel = true, client, "a2V5", "12345"
+		e.set.Cards, e.set.CardsClient, e.set.CardsSecret, e.set.CardsChannel = true, client, secret, "12345"
 		e.mu.Unlock()
 	}
 	wait := func(what string, ok func() bool) {
