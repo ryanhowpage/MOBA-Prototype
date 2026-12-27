@@ -74,6 +74,7 @@ func _run() -> void:
 	_feedback_pending()
 	_tower_count()
 	_build_selection()
+	_shop_and_results_keys()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -394,6 +395,29 @@ func _build_selection() -> void:
 			break
 	_check(screen.build_ids.size() == 3 and screen._active_row == -1, "Adding a starter clears the old replacement slot")
 	screen.queue_free()
+
+
+func _shop_and_results_keys() -> void:
+	var shop := SimpleShop.new()
+	shop.shop = ShopPanel.new()
+	add_child(shop)
+	var results := PostGameScreen.new()
+	add_child(results)
+	var hint: HintLine = shop.find_children("*", "HintLine", true, false)[0]
+	var again: Button = results._buttons.get_node("PostGamePlayAgain")
+	var change: Button = results._buttons.get_node("PostGameChangeVoyager")
+	hint.show_text("stale")
+	again.tooltip_text = "stale"
+	change.tooltip_text = "stale"
+	Keybinds._changed()
+	shop._process(0.0)
+	results._process(0.0)
+	_check(hint.get_children().any(func(l): return l.text == Keybinds.label("recall")), "Recall hint follows key changes")
+	_check(again.tooltip_text.contains(Keybinds.label("restart")) and change.tooltip_text.contains(Keybinds.label("champion_select")),
+			"Results shortcuts follow key changes")
+	shop.shop.free()
+	shop.free()
+	results.free()
 
 
 func _loading() -> void:

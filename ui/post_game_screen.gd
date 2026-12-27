@@ -111,6 +111,7 @@ var _row_rects := []  ## [Rect2, row] for hover tooltips
 var _w := WIDTH
 var _s := 1.0  ## Design units to pixels (fit_screen).
 var _buttons: HBoxContainer
+var _key_version := Keybinds.version
 ## The Top Plays tab, or null when the match has none to show.
 var plays: TopPlaysView = null
 ## The dark layer behind the screen.
@@ -167,17 +168,16 @@ func _build_buttons() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 8)
 	add_child(row)
-	var again := _button(row, "Play Again", "PostGamePlayAgain", "Same Voyager, new match. Key: %s" % Keybinds.label("restart"))
+	var again := _button(row, "Play Again", "PostGamePlayAgain", "")
 	DarkRelay.make_primary(again)
 	if next_match > 1:
 		again.text = "Play Match %d" % next_match
 		again.custom_minimum_size.x = 240
-		if next_match > 2:
-			again.tooltip_text = "Opens Voyager select with your new choices. Key: %s" % Keybinds.label("restart")
 	again.pressed.connect(func() -> void: play_again_pressed.emit())
 	if can_change_voyager:
-		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "Back to Voyager select. Key: %s" % Keybinds.label("champion_select"))
+		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "")
 		change.pressed.connect(func() -> void: change_voyager_pressed.emit())
+	_refresh_shortcuts()
 	var menu := _button(row, "Main Menu", "PostGameMainMenu", "Back to the main menu.")
 	menu.pressed.connect(func() -> void: main_menu_pressed.emit())
 
@@ -332,7 +332,19 @@ func _sync_results(info: Dictionary) -> void:
 		next_draft_in = minf(next_draft_in, info.results_left)
 
 
+func _refresh_shortcuts() -> void:
+	_key_version = Keybinds.version
+	var again: Button = _buttons.get_node("PostGamePlayAgain")
+	var tip := "Opens Voyager select with your new choices." if next_match > 2 else "Same Voyager, new match."
+	again.tooltip_text = "%s Key: %s" % [tip, Keybinds.label("restart")]
+	var change: Button = _buttons.get_node_or_null("PostGameChangeVoyager")
+	if change != null:
+		change.tooltip_text = "Back to Voyager select. Key: %s" % Keybinds.label("champion_select")
+
+
 func _process(delta: float) -> void:
+	if _buttons != null and _key_version != Keybinds.version:
+		_refresh_shortcuts()
 	# The Top Plays speed time up and stop it; the countdown isn't part of them.
 	var now := Time.get_ticks_usec()
 	if plays != null and _last_usec > 0:
