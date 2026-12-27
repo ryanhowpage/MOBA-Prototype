@@ -112,8 +112,7 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 			continue
 		var want := wants[i]
 		var got := sb.skeleton.get_bone_global_pose(i)
-		# A hidden or shrunk piece waits inside the body, drawn as nothing.
-		if got.basis.x.length() < 0.002 and (not sb.drivers[i].is_visible_in_tree() or want.basis.x.length() < 0.02):
+		if _parked(m, sb, i):
 			continue
 		var j := sb.limb_of[i]
 		if j < 0:
@@ -162,12 +161,18 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 	_check(torn < 0.002, "%s: props on props stay together on a bent limb (off by %.4f m)" % [id, torn])
 
 
+## True for a hidden or shrunk piece: it waits inside the body, drawn as nothing.
+static func _parked(m: ChampionModel, sb: SculptedBody, i: int) -> bool:
+	return sb.skeleton.get_bone_global_pose(i).basis.x.length() < 0.002 \
+		and (not sb.drivers[i].is_visible_in_tree() or BlendedBody.model_xform(m, sb.drivers[i]).basis.x.length() < 0.02)
+
+
 ## Worst gap between where a plain bone sits against the nearest plain bone
 ## above it on the same bent limb, and where its node sits against that node.
 static func _chain_gap(m: ChampionModel, sb: SculptedBody) -> float:
 	var worst := 0.0
 	for i in sb.drivers.size():
-		if sb.kinds[i] != "" or sb.limb_of[i] < 0:
+		if sb.kinds[i] != "" or sb.limb_of[i] < 0 or _parked(m, sb, i):
 			continue
 		var p := -1
 		var a := sb.drivers[i].get_parent()
@@ -176,7 +181,7 @@ static func _chain_gap(m: ChampionModel, sb: SculptedBody) -> float:
 				if sb.kinds[k] == "" and sb.drivers[k] == a and sb.limb_of[k] == sb.limb_of[i]:
 					p = k
 			a = a.get_parent()
-		if p < 0:
+		if p < 0 or _parked(m, sb, p):
 			continue
 		var want := BlendedBody.model_xform(m, sb.drivers[p]).affine_inverse() * BlendedBody.model_xform(m, sb.drivers[i])
 		var got := sb.skeleton.get_bone_global_pose(p).affine_inverse() * sb.skeleton.get_bone_global_pose(i)
