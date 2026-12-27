@@ -70,6 +70,7 @@ func _run() -> void:
 	_draft_focus()
 	_queue_seats()
 	_lesson_cover()
+	_menu_brightness()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -334,6 +335,17 @@ func _lesson_cover() -> void:
 	menu._close_covering_screens()
 	_check(lesson.is_queued_for_deletion(), "Draft invitations dismiss the lesson picker")
 	menu.queue_free()
+
+
+func _menu_brightness() -> void:
+	var brightness := Display.brightness
+	Display.brightness = 1.3
+	var scene := MenuScene3D.new()
+	add_child(scene)
+	Display.brightness = brightness
+	var world: WorldEnvironment = scene.find_children("*", "WorldEnvironment", true, false)[0]
+	_check(is_equal_approx(world.environment.adjustment_brightness, 1.0), "Match brightness leaves the menu unchanged")
+	scene.queue_free()
 
 
 func _loading() -> void:
