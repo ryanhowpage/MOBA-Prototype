@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto"
 	"crypto/rand"
@@ -14,6 +15,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"golang.org/x/crypto/nacl/box"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -324,8 +326,51 @@ func TestReportsAndBackup(t *testing.T) {
 	if e := f.s.backup("20261210"); e != nil {
 		t.Fatal(e)
 	}
-	if _, e := os.Stat(filepath.Join(f.s.cfg.dir, "backups", "accounts-20261210.db")); e != nil {
+	// Only the compressed copy stays, readable by the service alone.
+	files, e := os.ReadDir(filepath.Join(f.s.cfg.dir, "backups"))
+	if e != nil || len(files) != 1 || files[0].Name() != "accounts-20261210.db.gz" {
+		t.Fatal(files, e)
+	}
+	if info, e := files[0].Info(); e != nil || info.Mode().Perm() != 0600 {
+		t.Fatal(info, e)
+	}
+}
+
+// Plain backups from before the compression count as the day's copy and as
+// part of the 14, and leftovers of a stopped backup don't block the next one.
+func TestBackupKeepsNewest(t *testing.T) {
+	f := setup(t, true)
+	dir := filepath.Join(f.s.cfg.dir, "backups")
+	if e := os.MkdirAll(dir, 0700); e != nil {
 		t.Fatal(e)
+	}
+	put := func(name string) {
+		if e := os.WriteFile(filepath.Join(dir, name), []byte("old"), 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	for day := 1; day <= 10; day++ {
+		put(fmt.Sprintf("accounts-202612%02d.db", day))
+	}
+	put("accounts-20261211.db.partial")
+	put("accounts-20261211.db.gz.partial")
+	for day := 10; day <= 16; day++ {
+		if e := f.s.backup(fmt.Sprintf("202612%02d", day)); e != nil {
+			t.Fatal(e)
+		}
+	}
+	files, e := os.ReadDir(dir)
+	if e != nil || len(files) != 14 {
+		t.Fatal(files, e)
+	}
+	for i, file := range files {
+		want := fmt.Sprintf("accounts-202612%02d.db", i+3)
+		if i+3 > 10 {
+			want += ".gz"
+		}
+		if file.Name() != want {
+			t.Fatal(file.Name(), want)
+		}
 	}
 }
 
@@ -356,7 +401,24 @@ func TestBackupBesideWrite(t *testing.T) {
 	if e = tx.Commit(); e != nil {
 		t.Fatal(e)
 	}
-	db, e := sql.Open("sqlite", filepath.Join(f.s.cfg.dir, "backups", "accounts-20261210.db"))
+	packed, e := os.Open(filepath.Join(f.s.cfg.dir, "backups", "accounts-20261210.db.gz"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer packed.Close()
+	z, e := gzip.NewReader(packed)
+	if e != nil {
+		t.Fatal(e)
+	}
+	plain, e := io.ReadAll(z)
+	if e != nil {
+		t.Fatal(e)
+	}
+	restored := filepath.Join(t.TempDir(), "accounts.db")
+	if e = os.WriteFile(restored, plain, 0600); e != nil {
+		t.Fatal(e)
+	}
+	db, e := sql.Open("sqlite", restored)
 	if e != nil {
 		t.Fatal(e)
 	}

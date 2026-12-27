@@ -1,57 +1,53 @@
 package main
 
 import (
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
 	"golang.org/x/crypto/acme/autocert"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
 	"time"
 )
 
+// backup writes one compressed copy of the database a day and keeps the newest 14.
 func (s *service) backup(day string) error {
 	dir := filepath.Join(s.cfg.dir, "backups")
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return e
 	}
-	target := filepath.Join(dir, "accounts-"+day+".db")
-	if _, e := os.Stat(target); os.IsNotExist(e) {
-		tmp := target + ".partial"
-		if e = os.Remove(tmp); e != nil && !os.IsNotExist(e) {
-			return e
-		}
-		// Requests share the one connection in s.db and would wait for the copy.
-		db, e := openDB(s.cfg.dir)
-		if e != nil {
-			return e
-		}
-		defer db.Close()
-		if _, e = db.Exec("VACUUM INTO ?", tmp); e != nil {
-			return e
-		}
-		if e = os.Chmod(tmp, 0600); e != nil {
-			return e
-		}
-		if e = os.Rename(tmp, target); e != nil {
-			return e
-		}
-	} else if e != nil {
+	base := filepath.Join(dir, "accounts-"+day+".db")
+	// A plain .db is a backup from before they were compressed.
+	have, e := filepath.Glob(base + "*")
+	if e != nil {
 		return e
+	}
+	if !slices.Contains(have, base) && !slices.Contains(have, base+".gz") {
+		if e = s.writeBackup(base); e != nil {
+			return e
+		}
 	}
 	files, e := filepath.Glob(filepath.Join(dir, "accounts-????????.db"))
 	if e != nil {
 		return e
 	}
+	packed, e := filepath.Glob(filepath.Join(dir, "accounts-????????.db.gz"))
+	if e != nil {
+		return e
+	}
+	files = append(files, packed...)
 	sort.Strings(files)
 	for len(files) > 14 {
 		if e = os.Remove(files[0]); e != nil {
@@ -60,6 +56,41 @@ func (s *service) backup(day string) error {
 		files = files[1:]
 	}
 	return nil
+}
+
+// writeBackup copies the database to base+".gz". The name only appears once the
+// whole file is written.
+func (s *service) writeBackup(base string) error {
+	plain, packed := base+".partial", base+".gz.partial"
+	// SQLite only copies into a file that doesn't exist yet.
+	if e := os.Remove(plain); e != nil && !os.IsNotExist(e) {
+		return e
+	}
+	defer os.Remove(plain)
+	// Requests share the one connection in s.db and would wait for the copy.
+	db, e := openDB(s.cfg.dir)
+	if e != nil {
+		return e
+	}
+	defer db.Close()
+	if _, e = db.Exec("VACUUM INTO ?", plain); e != nil {
+		return e
+	}
+	in, e := os.Open(plain)
+	if e != nil {
+		return e
+	}
+	defer in.Close()
+	out, e := os.OpenFile(packed, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	if e != nil {
+		return e
+	}
+	z := gzip.NewWriter(out)
+	_, e = io.Copy(z, in)
+	if e = errors.Join(e, z.Close(), out.Sync(), out.Close()); e != nil {
+		return e
+	}
+	return os.Rename(packed, base+".gz")
 }
 func (s *service) cleanup(ctx context.Context, now int64) error {
 	return s.transact(ctx, func(tx *sql.Tx) error {
