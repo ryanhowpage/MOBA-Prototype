@@ -11,7 +11,7 @@ _each = forms_of("skins/launchpad_olympus")
 def each(slot, kind="cast", takes=1, forms=(1, 2, 3)):
     """forms_of, with tails cut a little sooner: twenty slots share 1.5 MB."""
     def add(fn):
-        cut_ = lambda r, form: tail_off(fn(r, form), 0.09)
+        cut_ = lambda r, form: tail_off(fn(r, form), 0.13)
         cut_.__module__ = fn.__module__
         _each(slot, kind, takes, forms)(cut_)
         return fn
@@ -169,8 +169,8 @@ def arrival(r, form):
 def fall(r, form):
     # The fire goes out, the columns settle one after another, and one lamp is left.
     out_ = gas(r, 0.4, 1500, 0.8, [(0, 1), (0.4, 0)]) * 0.5
-    columns = mix(*[at(rock(r, 0.9 - 0.08 * i, 170 + 18 * i), t) * (0.9 - 0.1 * i) for i, t in enumerate((0.35, 0.62, 0.88, 1.12))])
-    return room(r, mix(out_, columns, at(rubble(r, 0.5, 440), 0.4) * 0.35, at(lyre(r, D, 0.5, 0.5, 0.4), 1.2) * 0.35), "deck")
+    columns = mix(*[at(rock(r, 0.9 - 0.08 * i, 170 + 18 * i), t) * (0.9 - 0.1 * i) for i, t in enumerate((0.54, 0.77, 0.99, 1.22))])
+    return room(r, mix(out_, columns, at(rubble(r, 0.5, 440), 0.6) * 0.35, at(lyre(r, D, 0.35, 0.5, 0.4), 1.36) * 0.35), "deck")
 
 
 @sound("skin_cues/launchpad_olympus_kill", "soft")
