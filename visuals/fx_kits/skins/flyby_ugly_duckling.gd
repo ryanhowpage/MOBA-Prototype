@@ -7,6 +7,7 @@ const DOWN := [Color("C2AC84"), Color("FFF3D2")]
 const SILVER := ["8A86A8", "E8E8F6", "FFFFFF"]
 const GOLD := ["C08428", "FFE0A0", "FFFBEA"]
 const FINE := "FFE8B0"
+const STARS := preload("res://visuals/fx_kits/skins/flyby_star_pond.gdshader")
 
 
 func _init() -> void:
@@ -39,6 +40,7 @@ static func _tuft() -> ArrayMesh:
 
 ## What comes off her: fluff, white feathers, then white and gold.
 func _sheds(root: Node3D, count: int, at: Vector3, out: float, up: float, size := 0.4, life := 1.1) -> void:
+	size *= 1.45
 	match form:
 		1:
 			Night.drift(root, _tuft(), count + 2, at, out * 0.8, up, size * 0.62, life * 0.9)
@@ -60,41 +62,51 @@ func _pond(root: Node3D, r: float, life: float, delay := 0.0) -> void:
 		_splash(root, Vector3(0, 0.1, 0), 0.9 * r, 12)
 		Sea.pool(root, _water(), r * 0.75, life * 0.7)
 		return
-	Sea.pool(root, _water(), r, life)
+	_still(root, r, life)
 	var rings := []
-	for i in 2 + int(form == 3):
+	for i in 4 - form:
 		rings.append([Transform3D(Basis.from_scale(Vector3(r, 1, r) * (0.95 - 0.12 * i)), Vector3(0, 0.09, 0)), delay + 0.11 * i, 0.13 - 0.02 * i])
 	StrandFx.up(root, StrandFx.hoop(), _light(), rings, minf(life, 1.0), {"taper": 0.0, "swell": Vector2(0.12, 1.0), "draw_time": 0.02, "strength": 0.8})
+	if form == 3:
+		Night.motes(root, FINE, 9, Vector3(0, 0.15, 0), r * 0.8, 1.1, 0.10, minf(life, 1.3))
+
+
+## Only the water itself, with the night sky in it at form 3.
+func _still(root: Node3D, r: float, life: float) -> void:
 	if form < 3:
+		Sea.pool(root, _water(), r, life)
 		return
-	# The stars lie on the water, each with its own small light.
-	PropFx.play(root, star(), 9, life, r + 1.0, func(i: int, t: float) -> Transform3D:
-		var a := i * 2.39996 + 0.7
-		var far := r * 0.82 * sqrt((i + 0.6) / 9.0)
-		var k := smoothstep(0.03 * i, 0.03 * i + 0.18, t) * smoothstep(life, life - 0.3, t) * (0.75 + 0.25 * sin(t * 6.0 + i * 1.9))
-		return Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3.ONE * (0.15 + 0.12 * RiseFx.odd(i * 3)) * maxf(k, 0.001)), Vector3(sin(a) * far, 0.12, cos(a) * far)), {"glow": 2.0}).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Night.motes(root, FINE, 10, Vector3(0, 0.15, 0), r * 0.8, 1.1, 0.09, minf(life, 1.3))
+	var disc := PlaneMesh.new()
+	disc.size = Vector2(2, 2)
+	var t := Sea._timed(root, disc, STARS, life, {"r": r})
+	t.scale = Vector3(r, 1, r)
+	t.position.y = 0.05
 
 
-## A four-pointed star lying flat, 1 m across.
-static func star() -> ArrayMesh:
-	return PropFx.made("duckling_star", func(st: SurfaceTool) -> void:
-		var c := PropFx.paint("FFF1C2", 1.0)
-		for i in 4:
-			var a := TAU * i / 4.0
-			var tip := Vector3(sin(a), 0, cos(a)) * 0.5
-			var l := Vector3(sin(a - PI / 4.0), 0, cos(a - PI / 4.0)) * 0.12
-			var r := Vector3(sin(a + PI / 4.0), 0, cos(a + PI / 4.0)) * 0.12
-			PropFx.face(st, [Vector3.ZERO, l, tip, r], c))
-
-
-## A swan's wings of light opening behind her, from form 2.
+## A swan's wings of light, feather by feather, opening behind her, from form 2.
 func _wings(root: Node3D, size: float, life: float, at := Vector3(0, 1.15, -0.2)) -> void:
 	if form < 2:
 		return
-	var key := "swan_gold" if form == 3 else "swan"
-	var mesh := Night.bird_wing(key, ["F4E6C8", "FFFFFF"] if form == 3 else ["DCD6EA", "FFFFFF"], ["FFE0A0", "FFF6DC"] if form == 3 else ["F2EEF8", "FFFFFF"], "FFD98A" if form == 3 else "E6E0F0")
-	Night.wings(root, mesh, at, size, life, 1.1, 0.12, 0.14)
+	var long := []
+	for s in [-1.0, 1.0]:
+		for i in 6:
+			# Long at the leading edge, shorter toward her back.
+			var up := 1.15 - 0.27 * i
+			var way := Vector3(s * cos(up), sin(up), -0.35 - 0.05 * i)
+			long.append([at + Vector3(0.10 * s, 0, 0), at + way * size * (1.0 - 0.07 * i), 0.30 * size, 0.015 * i])
+	RayFx.light(root, _light(), long, life, {"flow": 3.0, "foot": 0.35, "tip": 0.55, "taper": 0.35, "power": 0.8})
+
+
+func blow(f: Node3D, reach: float) -> void:
+	SlashFx.cut(f, _light(), 1.9 + 0.3 * form, [[SlashFx.at(-0.05, reach, 0.0, 0.5), 0.0, 1]], 0.26)
+	if form == 1:
+		Sea.splash(f, _water(), Vector3(0, -0.8, 0.5), 0.5, 6)
+
+
+func blown(root: Node3D) -> void:
+	_splash(root, Vector3.ZERO, 0.6, 8)
+	_sheds(root, form, Vector3.ZERO, 0.9, 0.4, 0.34, 0.8)
+	AbilityFx.flash(root, Vector3.ZERO, Color("FFF6DC"), 0.6, 0.15)
 
 
 func off(f: Node3D, heavy: bool) -> void:
@@ -126,10 +138,12 @@ func step_(f: Node3D, n: int, far: float, _key: String) -> void:
 		return
 	var side := 0.5 if n % 2 == 0 else -0.5
 	StrandFx.up(f, StrandFx.line(), _light(), [PilotFx.span(Vector3(0.5, 0.09, -far), Vector3(0.5, 0.09, far), 0.0, 0.10), PilotFx.span(Vector3(-0.5, 0.09, -far), Vector3(-0.5, 0.09, far), 0.0, 0.10)], 0.7, {"taper": 0.0, "wisp": 0.3})
-	StrandFx.up(f, StrandFx.hoop(), _light(), [[Transform3D(Basis.from_scale(Vector3(0.55, 1, 0.55)), Vector3(side, 0.09, 0)), 0.0, 0.10]], 0.65, {"taper": 0.0, "swell": Vector2(0.15, 1.0), "strength": 0.8})
+	if form == 2:
+		StrandFx.up(f, StrandFx.hoop(), _light(), [[Transform3D(Basis.from_scale(Vector3(0.55, 1, 0.55)), Vector3(side, 0.09, 0)), 0.0, 0.10]], 0.65, {"taper": 0.0, "swell": Vector2(0.15, 1.0), "strength": 0.8})
 	_sheds(f, 1, Vector3(0, 1.1, 0), 0.7, 0.2, 0.38, 1.05)
 	if form == 3:
-		Sea.pool(f, _water(), 0.72, 0.95)
+		if n % 2 == 0:
+			_still(f, 0.8, 0.95)
 		Night.motes(f, FINE, 5, Vector3(0, 0.2, 0), 0.6, 0.9, 0.09, 0.9)
 
 
@@ -138,7 +152,7 @@ func wears(on: Node3D, i: int, secs: float) -> void:
 	if form == 1:
 		# She runs so hard that the water never settles.
 		if i == 2:
-			PilotFx.beat(on, 0.28, secs, 0.8, func(root: Node3D) -> void: Sea.splash(root, _water(), Vector3(0, 0.1, -0.2), 0.55, 7))
+			PilotFx.beat(on, 0.28, secs, 0.8, func(root: Node3D, _n: int) -> void: Sea.splash(root, _water(), Vector3(0, 0.1, -0.2), 0.55, 7))
 		return
 	var fans := []
 	for s in [-1.0, 1.0]:
@@ -222,7 +236,7 @@ func loop(up: Node3D, r: float, ring: Array, path: Array, secs: float) -> void:
 	StrandFx.up(up, StrandFx.strip(ring), _light(), [[Transform3D.IDENTITY, 0.0, 0.14 + 0.03 * form]], secs + 0.4, {"taper": 0.0, "draw_time": secs * 0.8, "beads": 3.0, "bead_speed": 2.0})
 	RibbonFx.strands(up, _light(), [path], 0.5 + 0.1 * form, secs * 0.85, 0.3, 0.3)
 	if form == 1:
-		PilotFx.beat(up, 0.1, secs, 0.8, func(root: Node3D) -> void: Sea.splash(root, _water(), Vector3(0, 0.1, 0), 0.8, 7))
+		PilotFx.beat(up, 0.1, secs, 0.8, func(root: Node3D, _n: int) -> void: Sea.splash(root, _water(), Vector3(0, 0.1, 0), 0.8, 7))
 	_sheds(up, 4 + 2 * form, Vector3(0, 1.0, 0), r, 0.7, 0.42)
 
 
@@ -241,7 +255,7 @@ func mark(at: Node3D, secs: float) -> void:
 		[Transform3D(Basis.from_scale(Vector3(0.8, 1, 0.8)), Vector3(0, 0.1, 0)), 0.0, 0.14],
 		[Transform3D(Basis.from_scale(Vector3(0.8, 1, 0.8)), Vector3(0, 0.1, 0)), secs * 0.4, 0.10]], secs + 0.2, {"swell": Vector2(0.4, 1.2), "taper": 0.0})
 	if form == 3:
-		Sea.pool(at, _water(), 0.95, secs + 0.4)
+		_still(at, 0.95, secs + 0.4)
 
 
 func flung(ride_: Node3D, secs: float) -> void:
@@ -254,7 +268,7 @@ func flung_step(root: Node3D, n: int) -> void:
 	if form == 1 or n % 2 == 0:
 		_splash(root, Vector3(0, 0.1, 0), 0.6, 6)
 	if form == 3:
-		Sea.pool(root, _water(), 0.6, 0.9)
+		_still(root, 0.6, 0.9)
 
 
 func crash(f: Node3D, wall: bool) -> void:
@@ -292,7 +306,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	form = rec.get("skin_form", 1)
 	var f_ := form
-	Sea.pool(root, _water(), 1.35 * sc, 2.3)
+	_still(root, 1.35 * sc, 2.3)
 	StrandFx.up(root, StrandFx.hoop(), _light(), [
 		[Transform3D(Basis.from_scale(Vector3(1.4, 1, 1.4) * sc), Vector3(0, 0.1, 0)), 0.15, 0.12],
 		[Transform3D(Basis.from_scale(Vector3(1.4, 1, 1.4) * sc), Vector3(0, 0.1, 0)), 0.75, 0.09]], 1.1, {"swell": Vector2(0.3, 1.0), "taper": 0.0, "draw_time": 0.02, "strength": 0.7})

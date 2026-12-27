@@ -45,6 +45,15 @@ func _circle(root: Node3D, r: float, life: float, delay := 0.0, width := 0.10) -
 	StrandFx.up(root, StrandFx.hoop(), ICE, [[Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.07, 0)), delay, width]], life, {"taper": 0.0, "draw_time": 0.2, "strength": 0.95})
 
 
+func blow(f: Node3D, reach: float) -> void:
+	SlashFx.cut(f, ICE, 2.4, [[SlashFx.at(-0.05, reach, 0.0, 0.5), 0.0, 1]], 0.26)
+
+
+func blown(root: Node3D) -> void:
+	TossFx.fling(root, RiseFx.crystal(), DEEP, CLEAR, 6, Vector3.ZERO, {"out": 1.6, "up": 1.8, "size": 0.16, "life": 0.55, "heat": 0.8})
+	_frost(root, PuffFx.ring(5, 0.1, 0.30, 1.4, 0.4), 0.4)
+
+
 func off(f: Node3D, heavy: bool) -> void:
 	var sc := 1.25 if heavy else 1.0
 	# She pushes off: a short hard edge across her path and what it throws back.

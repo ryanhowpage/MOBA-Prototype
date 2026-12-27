@@ -48,6 +48,24 @@ func bowled(_root: Node3D) -> void: pass
 
 # ------------------------------------------------------------- the calls
 
+## Her plain kick: `f` stands a meter up and faces who she kicks, `reach` away.
+func blow(_f: Node3D, _reach: float) -> void: pass
+## Where it lands, on their chest.
+func blown(_root: Node3D) -> void: pass
+
+
+func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
+	form = rec.get("skin_form", 1)
+	blow(pivot, clampf(gap, 0.9, 1.9))
+	return true
+
+
+func shot_landed(root: Node3D, rec: Dictionary, _u) -> bool:
+	form = rec.get("skin_form", 1)
+	blown(root)
+	return true
+
+
 func own(ev: Dictionary, u, rec: Dictionary) -> bool:
 	form = rec.get("skin_form", 1)
 	match str(ev.get("st", "")):

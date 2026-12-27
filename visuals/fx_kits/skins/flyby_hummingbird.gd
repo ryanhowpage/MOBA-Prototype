@@ -32,7 +32,7 @@ func _haze(root: Node3D, puffs: Array, life: float, thick := 0.28) -> void:
 
 
 func _plumes(root: Node3D, count: int, at: Vector3, out: float, up: float, size := 0.4, life := 1.0) -> void:
-	Night.drift(root, plume(), count, at, out, up, size, life)
+	Night.drift(root, plume(), count, at, out, up, size * 1.35, life)
 
 
 func _drops(root: Node3D, at: Vector3, size: float, count := 10) -> void:
@@ -52,6 +52,18 @@ func _wings(root: Node3D, r: float, life: float, at := Vector3(0, 1.15, -0.1), d
 		for k in 3:
 			fans.append([Transform3D(Basis(Vector3.UP, s * PI / 2.0) * Basis(Vector3.RIGHT, -0.45 + 0.45 * k) * Basis.from_scale(Vector3(0.62, 1, 1) * (r - 0.12 * k)), at), delay + 0.02 * k, 0.24])
 	StrandFx.up(root, StrandFx.arc(1.5), BLUR, fans, life, {"wisp": 0.5, "strength": 0.6, "taper": 0.8})
+
+
+func blow(f: Node3D, reach: float) -> void:
+	# A dart of the bill and the wings blurring behind it.
+	RayFx.light(f, GOLD, [[Vector3(0, 0.1, 0.2), Vector3(0, 0, reach), 0.42, 0.0]], 0.24, {"flow": 14.0, "foot": 0.3, "tip": 0.2, "taper": 0.9})
+	SlashFx.cut(f, GOLD, 2.2, [[SlashFx.at(0.0, reach, 0.0, 0.5), 0.0, 1]], 0.26)
+
+
+func blown(root: Node3D) -> void:
+	_drops(root, Vector3.ZERO, 0.6, 8)
+	_plumes(root, 2, Vector3.ZERO, 0.8, 0.4, 0.32, 0.7)
+	AbilityFx.flash(root, Vector3.ZERO, HEART, 0.7, 0.15)
 
 
 func off(f: Node3D, heavy: bool) -> void:
@@ -182,7 +194,7 @@ func kick(f: Node3D, far: float, secs: float) -> void:
 
 func mark(at: Node3D, secs: float) -> void:
 	StrandFx.up(at, StrandFx.hoop(), GOLD, [[Transform3D(Basis.from_scale(Vector3(0.8, 1, 0.8)), Vector3(0, 0.1, 0)), 0.0, 0.16]], secs + 0.3, {"swell": Vector2(1.7, 0.8), "taper": 0.0})
-	GrowFx.shine(at, HEART, 0.9, secs + 0.4, 0.8)
+	GrowFx.shine(at, HEART, 0.8, secs + 0.4, 0.45)
 
 
 func flung(ride_: Node3D, secs: float) -> void:
