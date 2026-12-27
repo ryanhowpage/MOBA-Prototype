@@ -250,21 +250,38 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
+## Where the smoke leaves the heap he falls into (his crown stops here).
+const MOUTH := Vector3(-0.12, 0.66, -0.24)
+
+
+## The heap: columns packed round the mouth, lower and lower to the floor.
+static func low_cone(sc: float) -> Array:
+	var out := []
+	for ring: Array in [[4, 0.17, 0.27, 0.62], [8, 0.42, 0.29, 0.40], [11, 0.62, 0.27, 0.18]]:
+		for i: int in ring[0]:
+			var odd: float = RiseFx.odd(i * 7 + int(ring[0]))
+			var a := TAU * (i + 0.4 * odd) / float(ring[0])
+			var at := Vector3(sin(a), 0, cos(a) * 0.85) * float(ring[1]) + Vector3(MOUTH.x, 0, MOUTH.z) * (1.2 - float(ring[1]))
+			var size := Vector3(float(ring[2]), float(ring[3]) * (0.8 + 0.4 * odd), float(ring[2]))
+			out.append([Transform3D(Basis(Vector3.UP, odd * 1.3) * Basis.from_scale(size * sc), at * sc), 0.0])
+	return out
+
+
 ## He has broken off in columns down to a low cone. What stays when he is gone:
 ## that cone, a last seam or two, and one thread of smoke.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := E.form(rec)
 	for i in 3:
-		MomentKit.later(root, 0.5 + 0.3 * i, func() -> void:
-			stones(root, 4 + f, Vector3(0, (0.5 + 0.4 * i) * sc, 0), 1, {"out": 1.3, "up": 1.0, "size": 0.16 * sc})
+		MomentKit.later(root, [0.62, 0.95, 1.2][i], func() -> void:
+			stones(root, 4 + f, Vector3([0.4, -0.4, 0.0][i], 0.9 - 0.25 * i, -0.1) * sc, 1, {"out": 1.3, "up": 0.6, "size": 0.16 * sc})
 			grit(root, 5, 0.5 * sc, 0.4 * sc, 0.8))
 	MomentKit.later(root, E.AFTER, func() -> void:
-		RiseFx.up(root, RiseFx.boulder(), BASALT[0], BASALT[1], [[Transform3D(Basis.from_scale(Vector3(1.0, 0.42, 0.95) * sc), Vector3.ZERO), 0.0]], 1.5, 0.05)
-		columns(root, RiseFx.ring(8, 0.62 * sc, Vector3(0.26, 0.34, 0.26) * sc, 0.2, 0.0, 0.6), 1.5, 1)
+		# The same stone as his: pale in the first form, burned black after it.
+		RiseFx.up(root, column(), BASALT[0] if f == 1 else Color("070607"), Color("837E79") if f == 1 else Color("2C2729"), low_cone(sc), 1.6, 0.05)
 		if f > 1:
-			seams(root, 3 + f, 0.5 * sc, 1.3 * sc, 1.2, 0.12)
+			seams(root, 3 + f, 0.6 * sc, 1.2 * sc, 1.2, 0.12)
 		var thread := []
 		for i in 9:
-			thread.append([Vector3(0.03 * sin(i * 1.7), 0.42 * sc, 0), Vector3(0.05, 0.85, 0), 0.22 + 0.02 * i, 0.10 * i])
+			thread.append([MOUTH * sc + Vector3(0.03 * sin(i * 1.7), 0, 0), Vector3(0.05, 0.85, 0), 0.22 + 0.02 * i, 0.10 * i])
 		PuffFx.burst(root, ASHES[0], ASHES[1], thread, 1.0, 0.5, {"drag": 0.2}))
 	return true
