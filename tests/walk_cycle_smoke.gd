@@ -26,8 +26,8 @@ const MAX_BODY_JOLT := 20.0
 const MAX_PART_JOLT := 40.0
 ## Parts that blink or tick on purpose.
 const JOLT_EXEMPT := {"umbra": ["_stars"], "sable": ["_specks"], "epoch": ["_core_mesh", "halo_minute"], "ion": ["_arc"], "coil": ["_arc"]}
-## Walk on four legs kept in `_legs`, with soles in `_feet` and a BEAT.
-const ON_FOUR := ["matriarch", "tardigrade"]
+## Walk on four legs, with soles in `_feet` and a BEAT for each.
+const ON_FOUR := ["matriarch", "tardigrade", "hoo_ahn"]
 
 var _failures := 0
 
