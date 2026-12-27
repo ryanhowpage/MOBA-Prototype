@@ -546,6 +546,7 @@ var _lobby_defaults := {}
 var _queue_hold_until := 0
 var _held_labels := {}
 var _account_replacement := false
+var _draft_handover := false
 # Only while a game is in progress. Never let a guest claim a signed-in identity.
 var _return_seats := {}
 var _return_watchers := {}
@@ -1973,7 +1974,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if draft != null and phase == PHASE_DRAFT:
 		if ranked != null:
 			draft.seats[p.team][p.seat].reserved = true
-		draft.set_human(p.team, p.seat, false)
+		# rpc_hello already admitted the replacement and takes this seat
+		# synchronously. Avoid planning a bot turn or clearing the loadout.
+		draft.set_human(p.team, p.seat, _draft_handover, 0, p.name)
 		if _human_count() == 0 and not _account_replacement:
 			print("DedicatedServer: everyone left the draft; back to the lobby")
 			draft = null
@@ -5084,7 +5087,7 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 		_reject.rpc_id(peer_id, "No spectator slots left on this server.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
-	_replace_account(identity)
+	_replace_account(identity, false)
 	_players_joined += 1
 	var nm := _unique_name(player_name, "Spectator %d" % _players_joined)
 	if _return_watchers.has(key):
@@ -5146,7 +5149,7 @@ func _account_peer(peers: Dictionary, account: String) -> int:
 	return 0
 
 
-func _replace_account(identity: Dictionary) -> void:
+func _replace_account(identity: Dictionary, taking_seat := true) -> void:
 	if not identity.has("account"):
 		return
 	for peers in [_peers, _spectators]:
@@ -5154,7 +5157,9 @@ func _replace_account(identity: Dictionary) -> void:
 			var current: Dictionary = peers[other]
 			if current.get("account") == identity.account:
 				_account_replacement = true
+				_draft_handover = taking_seat and phase == PHASE_DRAFT
 				_disconnect_account(other, "Signed in from another place.")
+				_draft_handover = false
 				_account_replacement = false
 			elif str(current.name).to_lower() == str(identity.name).to_lower():
 				current.name = _unique_name(current.name, "Guest")
