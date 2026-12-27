@@ -54,14 +54,23 @@ struct Result {
 	json data;
 };
 
+// A linked program, as far as live pictures go.
+struct Link {
+	virtual ~Link() = default;
+	virtual bool hungry() = 0;                         // has sent the last picture on, and can take another
+	virtual void picture(const std::string &file) = 0; // a binary message; events and answers go before it
+};
+
 class Server {
 public:
-	using Handler = std::function<Result(const std::string &request, const json &data)>;
+	using Handler = std::function<Result(const std::shared_ptr<Link> &from, const std::string &request, const json &data)>;
 	// Says whether a request may take long. Those get a thread of their own, so
 	// that Hide Screen never waits for a list of webcams.
 	using IsSlow = std::function<bool(const std::string &request)>;
 
-	Server(Handler handler, IsSlow slow) : handler(std::move(handler)), slow(std::move(slow)) {}
+	using Gone = std::function<void(const Link *link)>; // a program hung up
+
+	Server(Handler handler, IsSlow slow, Gone gone) : handler(std::move(handler)), slow(std::move(slow)), gone(std::move(gone)) {}
 	~Server() { stop(); }
 
 	// Listens on the first free port from `port` on. Returns it, or 0.
@@ -85,6 +94,7 @@ private:
 
 	Handler handler;
 	IsSlow slow;
+	Gone gone;
 	std::string password;
 	std::atomic<bool> stopping{false};
 	std::atomic<int> identified{0};

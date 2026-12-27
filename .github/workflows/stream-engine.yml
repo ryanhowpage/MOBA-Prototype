@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: tools/stream_engine
-      - run: sudo apt-get update -q && sudo apt-get install -yq g++-mingw-w64-x86-64 zip
+      - run: sudo apt-get update -q && sudo apt-get install -yq g++-mingw-w64-x86-64 nasm zip
       - run: sh tools/stream_engine/build.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: ["scenes,refused,parent,windows", live, long]
+        tests: ["scenes,preview,refused,parent,windows", live, long]
     defaults:
       run:
         shell: bash

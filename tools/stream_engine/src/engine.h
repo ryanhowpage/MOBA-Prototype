@@ -17,6 +17,7 @@
 #include <obs.h>
 #include <util/platform.h>
 
+#include "preview.h"
 #include "server.h"
 
 struct Options {
@@ -71,7 +72,7 @@ public:
 	void run();
 	void quit();
 
-	Result request(const std::string &name, const json &data);
+	Result request(const std::shared_ptr<Link> &from, const std::string &name, const json &data);
 	static bool slow(const std::string &name);
 
 	static void run_on_main(obs_task_t task, void *param, bool wait);
@@ -145,7 +146,9 @@ private:
 #undef REQUEST
 
 	Options opt;
+	std::unique_ptr<Previews> previews; // outlives the server, whose links use it
 	std::unique_ptr<Server> server;
+	static thread_local std::shared_ptr<Link> asking; // who sent the request at hand
 	std::atomic<bool> stopping{false};
 
 	// state guards everything below. A request holds it while it works, except

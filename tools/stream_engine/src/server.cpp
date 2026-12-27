@@ -58,12 +58,14 @@ std::string message_text(int op, const json &d)
 
 } // namespace
 
-struct Server::Client {
+struct Server::Client : Link {
 	intptr_t socket;
 	std::thread reader, writer;
 	std::mutex mutex;
 	std::condition_variable wake;
 	std::deque<std::string> queue; // whole frames
+	std::string next_picture;      // a whole frame, sent when the queue is empty
+	bool sending_picture = false, has_pictures = false;
 	bool closing = false;          // the writer empties the queue, then hangs up
 	std::atomic<bool> done{false};
 	std::atomic<bool> ready{false}; // the password was right
@@ -88,6 +90,28 @@ struct Server::Client {
 		wake.notify_all();
 	}
 
+	bool hungry() override
+	{
+		std::lock_guard<std::mutex> l(mutex);
+		return !closing && !sending_picture && next_picture.empty();
+	}
+
+	void picture(const std::string &file) override
+	{
+		std::string f = frame(2, file);
+		std::lock_guard<std::mutex> l(mutex);
+		if (closing)
+			return;
+		if (!has_pictures) {
+			// Pictures that wait in a deep buffer would arrive late.
+			int size = 1 << 16;
+			setsockopt(socket, SOL_SOCKET, SO_SNDBUF, (const char *)&size, sizeof size);
+			has_pictures = true;
+		}
+		next_picture = std::move(f);
+		wake.notify_all();
+	}
+
 	void hang_up(int code, const std::string &why)
 	{
 		std::string d;
@@ -96,6 +120,8 @@ struct Server::Client {
 		push(8, d + why);
 		std::lock_guard<std::mutex> l(mutex);
 		closing = true;
+		if (sending_picture) // to a program that may have stopped reading
+			shutdown(socket, SD_BOTH);
 		wake.notify_all();
 	}
 
@@ -232,6 +258,7 @@ void Server::read_loop(std::shared_ptr<Client> c)
 		serve(c);
 	if (c->ready.exchange(false))
 		identified--;
+	gone(c.get());
 	{
 		std::lock_guard<std::mutex> l(c->mutex);
 		c->closing = true;
@@ -247,11 +274,18 @@ void Server::write_loop(std::shared_ptr<Client> c)
 		std::string next;
 		{
 			std::unique_lock<std::mutex> l(c->mutex);
-			c->wake.wait(l, [&] { return c->closing || !c->queue.empty(); });
-			if (c->queue.empty())
+			c->sending_picture = false;
+			c->wake.wait(l, [&] { return c->closing || !c->queue.empty() || !c->next_picture.empty(); });
+			if (!c->queue.empty()) {
+				next = std::move(c->queue.front());
+				c->queue.pop_front();
+			} else if (c->closing) {
 				break;
-			next = std::move(c->queue.front());
-			c->queue.pop_front();
+			} else {
+				next = std::move(c->next_picture);
+				c->next_picture.clear();
+				c->sending_picture = true;
+			}
 		}
 		for (size_t at = 0; at < next.size();) {
 #ifdef MSG_NOSIGNAL
@@ -418,7 +452,7 @@ void Server::answer(const std::shared_ptr<Client> &c, const json &request)
 		if (type == request.end() || !type->is_string())
 			r = {203, "Missing requestType", {}};
 		else
-			r = handler(*type, data != request.end() && data->is_object() ? *data : none);
+			r = handler(c, *type, data != request.end() && data->is_object() ? *data : none);
 	} catch (const json::exception &e) {
 		r = {401, "A field has the wrong type", {}};
 	} catch (const std::exception &e) {

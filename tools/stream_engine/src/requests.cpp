@@ -16,7 +16,7 @@
 #define STBI_WRITE_NO_STDIO
 #include <stb_image_write.h>
 
-static const char *ENGINE_VERSION = "0.1.2";
+static const char *ENGINE_VERSION = "0.1.3";
 
 static Result missing(const std::string &what) { return {NOT_FOUND, "No " + what + " was found by that name", {}}; }
 
@@ -32,7 +32,9 @@ const std::map<std::string, Engine::Handler> &Engine::handlers()
 
 bool Engine::slow(const std::string &name) { return name == "GetInputPropertiesListPropertyItems" || name == "GetSourceScreenshot"; }
 
-Result Engine::request(const std::string &name, const json &data)
+thread_local std::shared_ptr<Link> Engine::asking;
+
+Result Engine::request(const std::shared_ptr<Link> &from, const std::string &name, const json &data)
 {
 	auto h = handlers().find(name);
 	if (h == handlers().end())
@@ -46,7 +48,10 @@ Result Engine::request(const std::string &name, const json &data)
 		return (this->*h->second.run)(data);
 	}
 	std::lock_guard<std::recursive_mutex> l(state);
-	return (this->*h->second.run)(data);
+	asking = from;
+	Result r = (this->*h->second.run)(data);
+	asking.reset();
+	return r;
 }
 
 // --------------------------------------------------------------- finding things
@@ -594,7 +599,7 @@ Result Engine::GetSourceScreenshot(const json &d)
 		return {402, "The picture is too big or too small", {}};
 	int quality = d.value("imageCompressionQuality", -1);
 
-	std::vector<uint8_t> pixels((size_t)w * h * 3);
+	std::vector<uint8_t> pixels((size_t)w * h * 4);
 	bool ok = false;
 	obs_enter_graphics();
 	gs_texrender_t *render = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
@@ -616,8 +621,7 @@ Result Engine::GetSourceScreenshot(const json &d)
 		uint32_t line;
 		if (gs_stagesurface_map(stage, &data, &line)) {
 			for (int64_t y = 0; y < h; y++)
-				for (int64_t x = 0; x < w; x++)
-					memcpy(&pixels[(y * w + x) * 3], data + y * line + x * 4, 3);
+				memcpy(&pixels[y * w * 4], data + y * line, w * 4);
 			gs_stagesurface_unmap(stage);
 			ok = true;
 		}
@@ -628,12 +632,39 @@ Result Engine::GetSourceScreenshot(const json &d)
 
 	std::string file;
 	auto write = [](void *to, void *data, int size) { ((std::string *)to)->append((char *)data, size); };
-	if (ok)
-		ok = png ? stbi_write_png_to_func(write, &file, (int)w, (int)h, 3, pixels.data(), (int)w * 3)
-			 : stbi_write_jpg_to_func(write, &file, (int)w, (int)h, 3, pixels.data(), quality < 0 ? 80 : std::max(1, std::min(quality, 100)));
-	if (!ok)
+	if (ok && png) {
+		for (int64_t i = 0; i < w * h; i++)
+			memmove(&pixels[i * 3], &pixels[i * 4], 3); // no see-through parts
+		stbi_write_png_to_func(write, &file, (int)w, (int)h, 3, pixels.data(), (int)w * 3);
+	} else if (ok) {
+		file = jpeg(pixels.data(), (uint32_t)w * 4, (uint32_t)w, (uint32_t)h, quality < 0 ? 80 : std::clamp(quality, 1, 100));
+	}
+	if (file.empty())
 		return {PROCESSING_FAILED, "Failed to render screenshot.", {}};
 	return {OK_, "", {{"imageData", "data:image/" + format + ";base64," + base64(file)}}};
+}
+
+// Not in OBS Studio: the link that asks gets JPEGs as binary messages, up to fps
+// a second and only as fast as it takes them, until StopPreview or the end.
+Result Engine::StartPreview(const json &d)
+{
+	Source s;
+	if (!d.value("sourceName", "").empty()) {
+		s = source(d, "sourceName", "sourceUuid");
+		if (!s)
+			return missing("source");
+	}
+	int64_t w = d.value("imageWidth", (int64_t)960), fps = d.value("fps", (int64_t)30), quality = d.value("imageCompressionQuality", (int64_t)75);
+	if (w < 16 || w > 4096 || fps < 1 || fps > 120)
+		return {402, "imageWidth is between 16 and 4096, fps between 1 and 120", {}};
+	previews->start(asking, s, (uint32_t)w, (uint32_t)fps, quality < 0 ? 75 : (int)std::clamp<int64_t>(quality, 1, 100));
+	return {};
+}
+
+Result Engine::StopPreview(const json &)
+{
+	previews->stop(asking.get());
+	return {};
 }
 
 // ---------------------------------------------------------------- scene items

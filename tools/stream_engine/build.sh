@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the Windows engine and packs it with the parts of OBS Studio it needs
 # into build/RelayEngine/ and build/RelayEngine.zip.
-# Needs MinGW-w64 13 or newer, CMake, curl, unzip, zip and git.
+# Needs MinGW-w64 13 or newer, CMake, NASM, curl, unzip, zip and git.
 set -e
 cd "$(dirname "$0")"
 OBS=33.0.3
@@ -10,6 +10,8 @@ JSON=v3.11.3
 JSON_SUM=9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6
 STB=21866938dc8288aec83f31bb02e655a0d3847cd7
 STB_SUM=5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b
+JPEG=3.2.2
+JPEG_SUM=6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a
 CROSS=x86_64-w64-mingw32
 mkdir -p build/get
 get() { # file, sum, address
@@ -31,8 +33,18 @@ if [ ! -f build/libobs.dll.a ]; then
 	{ echo "LIBRARY obs.dll"; echo EXPORTS; $CROSS-objdump -p build/obs.dll | awk '/\[Ordinal\/Name Pointer\] Table/{on=1;next} on&&/\[ *[0-9]+\]/{print "\t" $NF}'; } > build/obs.def
 	$CROSS-dlltool -d build/obs.def -l build/libobs.dll.a
 fi
-cmake -S . -B build/windows -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=$CROSS-gcc -DCMAKE_CXX_COMPILER=$CROSS-g++ \
-	-DCMAKE_RC_COMPILER=$CROSS-windres -DOBS_INCLUDE="$PWD/build/obs-src/libobs" -DOBS_LIBRARY="$PWD/build/libobs.dll.a" -DLIBRARIES_INCLUDE="$PWD/build/include" >/dev/null
+windows="-DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER=$CROSS-gcc -DCMAKE_CXX_COMPILER=$CROSS-g++ -DCMAKE_RC_COMPILER=$CROSS-windres"
+
+# Packs live pictures several times faster than plain C does.
+get jpeg.tar.gz $JPEG_SUM https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$JPEG/libjpeg-turbo-$JPEG.tar.gz
+if [ ! -f build/include/turbojpeg.h ]; then
+	tar -xzf build/get/jpeg.tar.gz -C build
+	cmake -S build/libjpeg-turbo-$JPEG -B build/jpeg $windows -DCMAKE_INSTALL_PREFIX="$PWD/build/jpeg/out" -DENABLE_SHARED=OFF -DREQUIRE_SIMD=ON -DWITH_TOOLS=OFF -DWITH_TESTS=OFF >/dev/null
+	cmake --build build/jpeg --parallel --target turbojpeg-static
+	cp build/libjpeg-turbo-$JPEG/src/turbojpeg.h build/include/
+fi
+cmake -S . -B build/windows $windows -DJPEG_LIBRARY="$PWD/build/jpeg/libturbojpeg.a" \
+	-DOBS_INCLUDE="$PWD/build/obs-src/libobs" -DOBS_LIBRARY="$PWD/build/libobs.dll.a" -DLIBRARIES_INCLUDE="$PWD/build/include" >/dev/null
 cmake --build build/windows --parallel
 
 # OBS's own files, without its window, its debug files, other languages and the
@@ -49,7 +61,7 @@ cp build/windows/RelayEngine.exe build/RelayEngine/bin/64bit/
 $CROSS-strip build/RelayEngine/bin/64bit/RelayEngine.exe
 # The license wants the source to be found: the engine's, and OBS's at its version.
 cp LICENSE build/RelayEngine/LICENSE.txt
-printf 'The Relay Streaming Engine %s\r\n\r\nBuilt on OBS Studio %s, https://github.com/obsproject/obs-studio/tree/%s\r\nEngine source: https://github.com/ryanhowpage/MOBA-Prototype, tools/stream_engine\r\nBoth are under the GNU General Public License, version 2 or later (LICENSE.txt).\r\n' \
-	"$(sed -n 's/.*ENGINE_VERSION = "\(.*\)";/\1/p' src/requests.cpp)" $OBS $OBS > build/RelayEngine/ABOUT.txt
+printf 'The Relay Streaming Engine %s\r\n\r\nBuilt on OBS Studio %s, https://github.com/obsproject/obs-studio/tree/%s\r\nEngine source: https://github.com/ryanhowpage/MOBA-Prototype, tools/stream_engine\r\nBoth are under the GNU General Public License, version 2 or later (LICENSE.txt).\r\nThis software is based in part on the work of the Independent JPEG Group (libjpeg-turbo %s, https://libjpeg-turbo.org).\r\n' \
+	"$(sed -n 's/.*ENGINE_VERSION = "\(.*\)";/\1/p' src/requests.cpp)" $OBS $OBS $JPEG > build/RelayEngine/ABOUT.txt
 (cd build && zip -q -r RelayEngine.zip RelayEngine)
 du -sh build/RelayEngine build/RelayEngine.zip

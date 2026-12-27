@@ -244,7 +244,9 @@ std::string Engine::start(int &exit_code)
 
 	exit_code = 6;
 	std::string password = random_text(32);
-	server = std::make_unique<Server>([this](const std::string &n, const json &d) { return request(n, d); }, slow);
+	previews = std::make_unique<Previews>();
+	server = std::make_unique<Server>([this](const std::shared_ptr<Link> &from, const std::string &n, const json &d) { return request(from, n, d); }, slow,
+					  [this](const Link *link) { previews->stop(link); });
 	int port = server->start(opt.port, password);
 	if (!port)
 		return "No free port for the engine's remote control";
@@ -267,6 +269,7 @@ Engine::~Engine()
 		server->send_event("ExitStarted", EVENT_GENERAL);
 		server->stop();
 		os_unlink(opt.remote.c_str());
+		previews.reset();
 	}
 	news_wake.notify_all();
 	if (keeper.joinable())

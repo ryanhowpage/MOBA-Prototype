@@ -52,6 +52,8 @@ class Remote:
         want = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest())
         assert b"101" in head and want in head, head
         self.closed, self.id, self.events, self.answers = None, 0, [], {}
+        self.pictures = []  # (when, JPEG)
+        self.rest = 0       # seconds to sit still after each picture
         self.wake = threading.Condition()
         hello = self.read()["d"]["authentication"]
         h = lambda t: base64.b64encode(hashlib.sha256(t.encode()).digest()).decode()
@@ -80,6 +82,8 @@ class Remote:
         if a & 15 == 8:
             self.closed = int.from_bytes(data[:2], "big")
             return None
+        if a & 15 == 2:
+            return {"op": 2, "picture": data}
         return json.loads(data)
 
     def send(self, op, d):
@@ -95,11 +99,15 @@ class Remote:
                 if m is None:
                     break
                 with self.wake:
-                    if m["op"] == 5:
+                    if "picture" in m:
+                        self.pictures.append((time.monotonic(), m["picture"]))
+                    elif m["op"] == 5:
                         self.events.append((m["d"]["eventType"], m["d"].get("eventData", {})))
                     elif m["op"] == 7:
                         self.answers[m["d"]["requestId"]] = m["d"]
                     self.wake.notify_all()
+                if "picture" in m and self.rest:
+                    time.sleep(self.rest)
         except (OSError, ConnectionError):
             pass
         with self.wake:
@@ -216,6 +224,17 @@ def pixels(link, name, width=320):
     return rows
 
 
+def size(jpeg):
+    """The width and height of a whole JPEG, or None."""
+    if jpeg[:2] != b"\xff\xd8" or jpeg[-2:] != b"\xff\xd9":
+        return None
+    at = 2
+    while jpeg[at + 1] not in (0xC0, 0xC1, 0xC2):
+        at += 2 + int.from_bytes(jpeg[at + 2:at + 4], "big")
+    h, w = struct.unpack(">HH", jpeg[at + 5:at + 9])
+    return w, h
+
+
 def near(a, b, off=24):
     return all(abs(x - y) <= off for x, y in zip(a, b))
 
@@ -325,6 +344,83 @@ def test_scenes(o):
     c = e.link()
     check(len(c("GetSceneList")["scenes"]) == 2, "starts again after a crash")
     e.close(c)
+
+
+def test_preview(o):
+    """Live pictures for the app"""
+    e = Program(o.engine, o.out / "preview", fps=60)
+    c = e.link()
+    check({"StartPreview", "StopPreview"} <= set(c("GetVersion")["availableRequests"]), "says that it has live pictures")
+    c("CreateScene", sceneName="Red")
+    c("CreateScene", sceneName="Blue")
+    c("CreateInput", sceneName="Red", inputName="Red Box", inputKind="color_source_v3", inputSettings={"color": RED, "width": 1280, "height": 720})
+    c("CreateInput", sceneName="Blue", inputName="Blue Box", inputKind="color_source_v3", inputSettings={"color": BLUE, "width": 640, "height": 480})
+    c("SetCurrentProgramScene", sceneName="Red")
+    big, cam, slow = e.link(events=0), e.link(events=0), e.link(events=0)
+    check(big.code("StartPreview", sourceName="None") == 600 and big.code("StartPreview", fps=0) == 402, "refuses a source it doesn't know, and nonsense")
+
+    def rate(link, seconds=3):
+        """Pictures a second, the longest wait in ms and the sizes, from now on."""
+        with link.wake:
+            link.pictures.clear()
+        time.sleep(seconds)
+        got = link.pictures[:]
+        gaps = [b[0] - a[0] for a, b in zip(got, got[1:])]
+        return len(got) / seconds, max(gaps, default=9) * 1000, {size(p) for _, p in got}
+
+    t = time.monotonic()
+    big("StartPreview", imageWidth=960, fps=30, imageCompressionQuality=80)
+    check(time.monotonic() - t < 0.2 and until(lambda: big.pictures, 3, 0.01), f"the first picture is there after {(time.monotonic() - t) * 1000:.0f} ms")
+    # An unlinked source shows as well, as a webcam in a scene off the air does.
+    cam("StartPreview", sourceName="Blue Box", imageWidth=320, fps=15)
+    slow.rest = 0.5
+    slow("StartPreview", imageWidth=960, fps=30)
+    fps, gap, sizes = rate(big)
+    check(27 < fps < 32 and sizes == {(960, 540)}, f"the program: {fps:.1f} pictures a second, longest wait {gap:.0f} ms, {sizes}")
+    fps, gap, sizes = rate(cam, 2)
+    check(13 < fps < 17 and sizes == {(320, 240)}, f"a source: {fps:.1f} pictures a second, longest wait {gap:.0f} ms, {sizes}")
+    times = []
+    for _ in range(20):
+        t = time.monotonic()
+        c("GetSceneList")
+        times.append(time.monotonic() - t)
+    check(max(times) < 0.1, f"others still get their answers within {max(times) * 1000:.0f} ms")
+    if o.ffmpeg_here:
+        def color(link):
+            with link.wake:
+                link.pictures.clear()
+                link.wake.wait_for(lambda: link.pictures, 5)
+                jpeg = link.pictures[-1][1]
+            return tuple(subprocess.run([o.ffmpeg, "-v", "error", "-i", "-", "-vf", "crop=2:2:20:20,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], input=jpeg, capture_output=True).stdout)
+        check(near(color(big), (255, 0, 0)) and near(color(cam), (0, 0, 255)), "each shows its own picture, in the right colors")
+        c("SetCurrentProgramScene", sceneName="Blue")
+        check(until(lambda: near(color(big), (0, 0, 255)), 3), "the program's picture follows a switch")
+
+    big("StartPreview", imageWidth=640, fps=10)
+    time.sleep(0.3)
+    fps, gap, sizes = rate(big, 2)
+    check(8 < fps < 12 and sizes == {(640, 360)}, f"a second start replaces the first: {fps:.1f} a second, {sizes}")
+    big("StopPreview")
+    time.sleep(0.2)
+    check(rate(big, 1)[0] == 0 and big.code("StopPreview") == 100, "stops when asked")
+    c("SetInputSettings", inputName="Blue Box", inputSettings={"width": 200})
+    check(until(lambda: size(cam.pictures[-1][1]) == (200, 480), 3), "keeps up when a source changes size")
+    c("RemoveInput", inputName="Blue Box")
+    time.sleep(0.5)
+    check(rate(cam, 1)[0] == 0 and c.code("GetInputSettings", inputName="Blue Box") == 600, "a removed source goes silent, and is really gone")
+    cam("StartPreview", imageWidth=320, fps=30)
+    c("CreateSceneCollection", sceneCollectionName="Second")
+    c("SetCurrentSceneCollection", sceneCollectionName=next(n for n in c("GetSceneCollectionList")["sceneCollections"] if n != "Second"))
+    check(rate(cam, 1)[0] > 25, "goes on through a change of collection")
+    for _ in range(15):  # hanging up in the middle, again and again
+        x = e.link(events=0)
+        x("StartPreview", imageWidth=960, fps=60)
+        time.sleep(0.05)
+        x.s.shutdown(socket.SHUT_RDWR)
+    late = time.monotonic() - slow.pictures[-1][0]
+    check(len(slow.pictures) > 5 and late < 1.5 and cam.code("GetStats") == 100, f"a slow program only gets fewer pictures ({len(slow.pictures)}), and hanging up harms nobody")
+    t = time.monotonic()
+    check(e.close(c) == 0 and time.monotonic() - t < 4, "closes while pictures are going out")
 
 
 def flashes(o, file):
@@ -526,10 +622,11 @@ def main():
     a.add_argument("engine", type=lambda p: pathlib.Path(p).resolve())
     a.add_argument("--ffmpeg", default="ffmpeg")
     a.add_argument("--out", type=lambda p: pathlib.Path(p).resolve(), default=pathlib.Path("build/test").resolve())
-    a.add_argument("--only", help="scenes, live, refused, parent, long or windows; the last two run only when named")
+    a.add_argument("--only", help="scenes, preview, live, refused, parent, long or windows; the last two run only when named")
     o = a.parse_args()
-    tests = {"scenes": test_scenes, "live": test_live, "refused": test_refused, "parent": test_parent, "long": test_long, "windows": test_windows}
-    for name in o.only.split(",") if o.only else ["scenes", "live", "refused", "parent"]:
+    o.ffmpeg_here = shutil.which(o.ffmpeg)
+    tests = {"scenes": test_scenes, "preview": test_preview, "live": test_live, "refused": test_refused, "parent": test_parent, "long": test_long, "windows": test_windows}
+    for name in o.only.split(",") if o.only else ["scenes", "preview", "live", "refused", "parent"]:
         print(f"\n{tests[name].__doc__}", flush=True)
         shutil.rmtree(o.out / name, ignore_errors=True)
         (o.out / name).mkdir(parents=True)

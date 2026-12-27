@@ -64,6 +64,11 @@ answers. The password is new at each start, and only this computer can link.
   The event that a stream stopped carries `outputError` too.
 - After an outage it tries for 30 minutes and still counts as live. A stream that
   never holds is given up after three tries, since the key is probably wrong.
+- `StartPreview` (`sourceName`, `imageWidth` 960, `fps` 30,
+  `imageCompressionQuality` 75) sends live pictures over the link that asks: each
+  binary message is one JPEG. Without a name it is the program, fades included.
+  A program that reads slowly gets fewer pictures, never late answers on another
+  link. Asking again replaces it; `StopPreview` or hanging up ends it.
 - `Shutdown` closes the engine, but is refused while it streams or records.
 - Requests during a change of scene collection get 207; ask again.
 - `profile.json` in the data folder takes OBS's own names: `Video` (`BaseCX`,
@@ -79,6 +84,7 @@ answers. The password is new at each start, and only this computer can link.
 | `src/engine.cpp` | Start and end, scene collections (OBS's own file format), sound levels |
 | `src/outputs.cpp` | Encoders, stream, reconnects, recordings, clips |
 | `src/requests.cpp`, `src/requests.inc` | The rest of the remote control |
+| `src/preview.cpp` | Live pictures for the app |
 | `src/server.cpp` | WebSocket and obs-websocket's handshake |
 
 The main thread belongs to OBS's plugins and Windows' messages. Each linked
