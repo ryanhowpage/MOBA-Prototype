@@ -19,6 +19,7 @@ func run() -> void:
 	Game.world = self
 	VoyagerSkins.show_unfinished()
 	attacks()
+	plate()
 	print("RESULT failures ", failures)
 	get_tree().quit(int(failures > 0))
 
@@ -61,3 +62,16 @@ func attacks() -> void:
 		check(c.model.attack_kick == 1.0, "D131 %s swings on the event frame" % id)
 		c.free()
 	world.free()
+
+
+func plate() -> void:
+	var c := spawn("albedo")
+	for seconds in [2.0, 3.0]:
+		c.abilities.W.duration = seconds
+		c.model.cast_key = "W"
+		c.model.on_cast("mirror_plate")
+		c.model.update_state(seconds - 0.1, 0, 0, false, false)
+		check(is_equal_approx(c.model.get("_plate_glow"), 0.1), "D133 Mirror Plate lasts %.1f s" % seconds)
+		c.model.update_state(0.2, 0, 0, false, false)
+		check(c.model.get("_plate_glow") == 0.0, "D133 glow ends with plate")
+	c.free()
