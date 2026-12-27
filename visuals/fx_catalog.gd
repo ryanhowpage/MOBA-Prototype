@@ -201,11 +201,11 @@ const RECIPES := {
 	"passive:airlock": ["90BED8", "BFE9FF", "frost", "", "ring", ""],
 	# Launchpad (Voyager Test): safety yellow and rocket fire ("jets"): flame
 	# trenches, launch columns and landing craters (visuals/launchpad_fx.gd).
-	"launchpad:Q": ["FFA51E", "FFD04D", "jets", "waves", "burst", ""],
-	"launchpad:W": ["FFD04D", "FFF2C0", "jets", "rings", "ring", ""],
-	"launchpad:E": ["E08D10", "FFE080", "jets", "cracks", "pillar", ""],
-	"launchpad:R": ["FFB02E", "FFFFFF", "jets", "chevrons", "crown", ""],
-	"passive:launchpad": ["C88418", "FFD04D", "jets", "", "nova", ""],
+	"launchpad:Q": ["FFA51E", "FFD04D", "jets", "trench", "kit", ""],
+	"launchpad:W": ["FFD04D", "FFF2C0", "jets", "pad_mark", "kit", ""],
+	"launchpad:E": ["E08D10", "FFE080", "jets", "scorch", "kit", ""],
+	"launchpad:R": ["FFB02E", "FFFFFF", "jets", "clock", "kit", ""],
+	"passive:launchpad": ["C88418", "FFD04D", "jets", "safety_line", "kit", ""],
 	# Flyby (Voyager Test): indigo and pale violet orbits ("orbits"): slingshot
 	# rings, a loop and a kick with a comet trail (visuals/flyby_fx.gd).
 	"flyby:Q": ["9E86FF", "E0DEFF", "orbits", "", "wings", ""],
