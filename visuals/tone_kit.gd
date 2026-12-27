@@ -17,9 +17,10 @@ func _init(inner: FxKit, worn: SkinKit) -> void:
 
 
 func warm_extra(target: Node3D, rec: Dictionary) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.warm_extra(target, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func model(thing: String, team_col: Color, rec: Dictionary) -> Node3D:
@@ -27,150 +28,181 @@ func model(thing: String, team_col: Color, rec: Dictionary) -> Node3D:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.cast(root, rec, sc)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func warn(area, tel: Node3D, rec: Dictionary) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.warn(area, tel, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.land(area, root, rec, mat)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.aura(root, rec, life, sc)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func fill(field, zone: Node3D, rec: Dictionary) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.fill(field, zone, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.help(root, rec, sc, u, src)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.head(node, rec, w)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.hit(root, rec, sc, u, src)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func tether(shot, rec: Dictionary) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.tether(shot, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func caught(rec: Dictionary, u, src) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.caught(rec, u, src)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func dash(u, rec: Dictionary) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.dash(u, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func idle(root: Node3D, rec: Dictionary, champ) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.idle(root, rec, champ)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func dress(thing, root: Node3D, rec: Dictionary) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.dress(thing, root, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.acted(ev, u, root, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func bolt(node: Node3D, rec: Dictionary, u) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.bolt(node, rec, u)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func loose(f: Node3D, rec: Dictionary, u) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.loose(f, rec, u)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func landed(root: Node3D, rec: Dictionary, u) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.landed(root, rec, u)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func shot_landed(root: Node3D, rec: Dictionary, u) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.shot_landed(root, rec, u)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.swung(pivot, rec, gap)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func cone(cone, root: Node3D, rec: Dictionary) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.cone(cone, root, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func trail(zone, root: Node3D, rec: Dictionary) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.trail(zone, root, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.struck(ev, u, target, root, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
+	return whole
+
+
+func own(ev: Dictionary, u, rec: Dictionary) -> bool:
+	var was := SkinKit.painting
+	SkinKit.painting = skin
+	var whole := kit.own(ev, u, rec)
+	SkinKit.painting = was
 	return whole
 
 
 func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.moment(what, ev, u, target, root, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 
 
 func moment_life(what: String) -> float:
@@ -178,27 +210,31 @@ func moment_life(what: String) -> float:
 
 
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.leaves(root, rec, sc)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.dies(root, rec, sc)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func lit(beam, a: Vector3, b: Vector3, w: float, rec: Dictionary) -> bool:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	var whole := kit.lit(beam, a, b, w, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was
 	return whole
 
 
 func charging(charge: ChargeFx, root: Node3D, rec: Dictionary) -> void:
+	var was := SkinKit.painting
 	SkinKit.painting = skin
 	kit.charging(charge, root, rec)
-	SkinKit.painting = null
+	SkinKit.painting = was

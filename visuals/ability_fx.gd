@@ -241,6 +241,41 @@ static func _from(ev: Dictionary):
 	return ev.src if is_instance_valid(ev.get("src")) else ev.get("unit")
 
 
+## Voyagers whose casts and events are drawn in visuals/<id>_fx.gd: [casts, events].
+static var _own_pictures := {
+	"sapper": [SapperFx.cast, SapperFx.on_passive],
+	"gemini": [GeminiFx.cast, GeminiFx.on_passive],
+	"airlock": [AirlockFx.cast, AirlockFx.on_passive],
+	"launchpad": [LaunchpadFx.cast, LaunchpadFx.on_passive],
+	"flyby": [FlybyFx.cast, FlybyFx.on_passive],
+}
+
+
+## One cast or event of theirs. The skin its Voyager wears comes first
+## (FxKit.own); what it leaves to `usual` comes out in that skin's colors.
+static func _own_fx(usual: Callable, ev: Dictionary, u, rec: Dictionary) -> bool:
+	if not rec.has("skin"):
+		return usual.call()
+	var kit := FxKit.for_rec(rec)
+	if kit != null and kit.own(ev, u, rec):
+		return true
+	var was := SkinKit.painting
+	SkinKit.painting = SkinKit.of(rec.skin)
+	var done: bool = usual.call()
+	SkinKit.painting = was
+	return done
+
+
+## One of their passive events. False when it belongs to someone else.
+static func _own_event(ev: Dictionary, u) -> bool:
+	var id := str(ev.get("st", "")).trim_prefix("passive:")
+	if id == "twin":
+		id = "gemini"
+	if not str(ev.get("st", "")).begins_with("passive:") or not _own_pictures.has(id):
+		return false
+	return _own_fx(_own_pictures[id][1].bind(ev, u), ev, u, FxCatalog.recipe("passive:" + id, "", _from(ev)))
+
+
 ## A cast: the form flash at the caster plus what its kind adds (dash trails,
 ## blink arrival, self-buff auras...; Relay Transit's channel is RecallFx's). `ev` is an FxDirector
 ## event: {unit, st (recipe key), ak (ability kind), px/pz (aim), dur, rng, dl}.
@@ -274,15 +309,8 @@ static func cast(ev: Dictionary) -> void:
 		return
 	# Sapper, Gemini, Airlock, Launchpad and Flyby (Voyager Test) draw their
 	# own (visuals/<id>_fx.gd).
-	if st.begins_with("sapper:") and SapperFx.cast(ev, u, rec):
-		return
-	if st.begins_with("gemini:") and GeminiFx.cast(ev, u, rec):
-		return
-	if st.begins_with("airlock:") and AirlockFx.cast(ev, u, rec):
-		return
-	if st.begins_with("launchpad:") and LaunchpadFx.cast(ev, u, rec):
-		return
-	if st.begins_with("flyby:") and FlybyFx.cast(ev, u, rec):
+	var own: Array = _own_pictures.get(st.get_slice(":", 0), [])
+	if not own.is_empty() and _own_fx(own[0].bind(ev, u, rec), ev, u, rec):
 		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
@@ -609,7 +637,7 @@ static func passive(ev: Dictionary) -> void:
 			return
 	if SapperFx.is_world_passive(ev):
 		if SapperFx.viewer_sees(ev):
-			SapperFx.on_passive(ev, u)
+			_own_event(ev, u)
 		return
 	if not _ok(u):
 		return
@@ -624,8 +652,7 @@ static func passive(ev: Dictionary) -> void:
 		return
 	# Sapper's charges and blasts, Gemini's pilots, Airlock's vents and
 	# Outer Door, Launchpad's launches and Flyby's assists and kicks.
-	if SapperFx.on_passive(ev, u) or GeminiFx.on_passive(ev, u) or AirlockFx.on_passive(ev, u) \
-			or LaunchpadFx.on_passive(ev, u) or FlybyFx.on_passive(ev, u):
+	if _own_event(ev, u):
 		return
 	var pe: String = ev.get("pe", "")
 	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":
