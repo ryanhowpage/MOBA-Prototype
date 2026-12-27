@@ -1,11 +1,22 @@
 extends SkinKit
-## Thousand Lanterns (Flagship).
+## Thousand Lanterns (Flagship): one paper lantern on a staff, a robe like a
+## river with lanterns on it, and at last all of them.
 
 const WARM := ["C87420", "FFC46A", "FFF2CE"]
 
 
 func _init() -> void:
 	glow = "FFE0A0"
+	colors = {
+		"passive": ["FFDCA0", "FFF8E6"],
+		"Q": ["FFC66E", "FFF3D2"],
+		"W": ["FFD28A", "FFF6DC"],
+		"E": ["FFE0AC", "FFC66E"],
+		"R": ["FFD48C", "FFF8E6"],
+	}
+	moments = ["halo", "bloom", "ascend"]
+	stuff = ["light", "lamp"]
+	kill = "thousand_lanterns"
 	forms = 3
 	body_fx_forms = [_fires(-0.27, 0.07, 4, 0.0), _fires(-0.44, 0.14, 8, 0.0), _fires(-0.44, 0.14, 12, 0.5)]
 

@@ -3,6 +3,9 @@ shader_type spatial;
 // playing card, a castle wall. COLOR.rgb is the paint and COLOR.a how much the
 // part glows.
 render_mode cull_disabled;
+// Marks its pixels like a unit's body (Unit.mark_xray_blocker), so a prop passing
+// in front of an allied Voyager doesn't set off its see-through-walls silhouette.
+stencil_mode write, 1;
 
 uniform float glow = 1.6;
 uniform float rough = 0.55;

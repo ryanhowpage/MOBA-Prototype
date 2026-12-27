@@ -2,6 +2,9 @@ shader_type spatial;
 // The Edge (Event Horizon, Infall): a body that gives back no light at all,
 // with one thin line of white-gold light where its outline turns away.
 render_mode unshaded, shadows_disabled;
+// Marks its pixels as her body (Unit.mark_xray_blocker), or her own see-through-walls
+// silhouette would be drawn over it.
+stencil_mode write, 1;
 
 uniform vec4 line_color : source_color = vec4(1.0, 0.90, 0.66, 1.0);
 uniform vec4 far_color : source_color = vec4(0.62, 0.36, 0.10, 1.0);

@@ -18,6 +18,8 @@ var _shell: MeshInstance3D
 var _shell_mat: ShaderMaterial
 var _up := 0.0
 var _since := 0.0
+## The skin and form these are painted for.
+var _worn := []
 
 
 func _ready() -> void:
@@ -27,8 +29,6 @@ func _ready() -> void:
 	_reach = _flat(_reach_mat, 4.5)
 	add_child(_reach)
 	_shell_mat = ShaderMaterial.new()
-	_shell_mat.shader = SHELL
-	_shell_mat.set_shader_parameter("glow", GAS[1])
 	_shell = MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radius = 0.85
@@ -49,6 +49,7 @@ func update(delta: float) -> void:
 	if not visible:
 		return
 	global_position = Vector3(c.global_position.x, 0.0, c.global_position.z)
+	_dress()
 	_reach_mat.set_shader_parameter("radius", kit.pnum("reach"))
 	_reach_mat.set_shader_parameter("team_color", Game.team_color(c.team))
 	# Only she is warned: what an enemy sees is her health bar.
@@ -64,6 +65,23 @@ func update(delta: float) -> void:
 		_shell_mat.set_shader_parameter("marks", clampf(kit.owed / maxf(c.max_hp * 0.3, 1.0), 0.0, 1.0))
 
 
+## Paints them for the skin she wears, and again when that changes form.
+func _dress() -> void:
+	var rec := FxCatalog.recipe("passive:infall", "", kit.c)
+	var now := [rec.get("skin", ""), rec.get("skin_form", 1)]
+	if now == _worn:
+		return
+	_worn = now
+	var fx := FxKit.script_for(rec)
+	fx.wear(rec)
+	_shell_mat.shader = fx.shell_shader
+	_shell_mat.set_shader_parameter("glow", SkinKit.toned(fx.heat[1]))
+	_shell_mat.set_shader_parameter("mark", fx.mark)
+	_shell_mat.set_shader_parameter("form", now[1])
+	_reach_mat.set_shader_parameter("ember", SkinKit.toned(fx.ember))
+	SkinKit.painting = null
+
+
 ## A square on the deck `half` m from its middle to its side.
 static func _flat(mat: Material, half: float) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -76,9 +94,9 @@ static func _flat(mat: Material, half: float) -> MeshInstance3D:
 	return m
 
 
-static func paint(mat: ShaderMaterial) -> ShaderMaterial:
+static func paint(mat: ShaderMaterial, heat: Array) -> ShaderMaterial:
 	for i in 3:
-		mat.set_shader_parameter(["deep", "mid", "hot"][i], GAS[i])
+		mat.set_shader_parameter(["deep", "mid", "hot"][i], SkinKit.toned(heat[i]))
 	return mat
 
 
@@ -86,8 +104,12 @@ static func paint(mat: ShaderMaterial) -> ShaderMaterial:
 
 static func ring_look(z: InfallRing) -> Node3D:
 	var mat := ShaderMaterial.new()
-	mat.shader = RING
-	paint(mat)
+	var rec := FxCatalog.recipe("infall:R", "", z)
+	var fx := FxKit.script_for(rec)
+	fx.wear(rec)
+	mat.shader = fx.ring_shader
+	paint(mat, fx.heat)
+	mat.set_shader_parameter("form", rec.get("skin_form", 1))
 	var half := z.radius + 1.0
 	mat.set_shader_parameter("size", half)
 	mat.set_shader_parameter("radius", z.radius)
@@ -96,6 +118,8 @@ static func ring_look(z: InfallRing) -> Node3D:
 	var look := _flat(mat, half)
 	look.name = "Ring"
 	z.add_child(look)
+	fx.ring_more(z, look, rec)
+	SkinKit.painting = null
 	return look
 
 
@@ -106,6 +130,7 @@ static func ring_update(look: Node3D, z: InfallRing, delta: float) -> void:
 	var f := maxf(0.0, float(look.get_meta("flare", 0.0)) - delta * 1.6)
 	look.set_meta("flare", f)
 	mat.set_shader_parameter("flare", f)
+	mat.set_shader_parameter("spent", clampf(1.0 - z.left / maxf(z.total, 0.01), 0.0, 1.0))
 
 
 ## Somebody crossed the edge at `at`: the ring around `middle` flares there.
@@ -150,12 +175,13 @@ class Tear extends MeshInstance3D:
 			queue_free()
 
 
-static func tear(root: Node3D, dir: Vector3, reach: float, deg: float) -> Tear:
+## `fx` is the kit whose colors and shader it is drawn with.
+static func tear(root: Node3D, dir: Vector3, reach: float, deg: float, fx: FxKit) -> Tear:
 	var t := Tear.new()
 	t.mesh = fan(0.35, reach, deg)
 	t.mat = ShaderMaterial.new()
-	t.mat.shader = TEAR
-	paint(t.mat)
+	t.mat.shader = fx.tear_shader
+	paint(t.mat, fx.heat)
 	t.material_override = t.mat
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	t.extra_cull_margin = 1.0

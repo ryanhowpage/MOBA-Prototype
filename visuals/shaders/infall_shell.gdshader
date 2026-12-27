@@ -9,6 +9,7 @@ uniform vec4 glow : source_color = vec4(1.0, 0.60, 0.12, 1.0);
 uniform float up = 1.0;
 uniform float marks = 0.0;
 uniform float since = 0.0;
+uniform vec3 mark = vec3(1.0, 0.13, 0.08);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -28,7 +29,6 @@ void fragment() {
 	cut *= step(pick, marks * 0.75) * step(0.12, UV.y) * step(UV.y, 0.85);
 	float hand = fract(UV.x - since * 0.045);
 	float sweep = smoothstep(0.90, 1.0, hand) * 0.22 + (1.0 - smoothstep(0.0, 0.012, 1.0 - hand)) * 0.6;
-	vec3 red = vec3(1.0, 0.13, 0.08);
-	ALBEDO = (glow.rgb * (edge * 0.55 + sweep * 0.5) + red * cut * 1.3) * up;
+	ALBEDO = (glow.rgb * (edge * 0.55 + sweep * 0.5) + mark * cut * 1.3) * up;
 	ALPHA = clamp(0.16 + edge * 0.55 + sweep * 0.2 + cut * 0.8, 0.0, 0.9) * up;
 }
