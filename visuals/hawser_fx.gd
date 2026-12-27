@@ -93,15 +93,7 @@ static func on_passive(ev: Dictionary, u) -> bool:
 		return false
 	var pe: String = ev.get("pe", "")
 	var t = ev.get("tgt")
-	var rec := FxCatalog.recipe("passive:hawser", "", u)
-	# Her ropes and what they do come out in the skin she wears.
-	FxKit.script_for(rec)
-	_happens(pe, ev, u, t, rec)
-	SkinKit.painting = null
-	return pe in ["snag", "snag_end", "yank", "reel", "tip", "hard_over_land"]
-
-
-static func _happens(pe: String, ev: Dictionary, u, t, rec: Dictionary) -> void:
+	var rec := FxCatalog.recipe("passive:hawser")
 	match pe:
 		"snag":
 			_clear_snag(u)
@@ -118,8 +110,10 @@ static func _happens(pe: String, ev: Dictionary, u, t, rec: Dictionary) -> void:
 					StrandFx.up(r, StrandFx.helix(1.6), StrandFx.tint(rec.accent), [
 						[Transform3D(Basis.from_scale(Vector3(0.6, 0.6, 0.6)), Vector3(0, 0.65, 0)), 0.0, 0.26]], 0.6, {"draw_time": 0.16, "swell": Vector2(1.5, 1.0)})
 					crack(r, Vector3(0, 1.0, 0), 0.8)
+			return true
 		"snag_end":
 			_clear_snag(u)
+			return true
 		"yank", "reel":
 			# The line stays up: with Double Snag the tether survives the
 			# first recast, and snag_end clears it whenever the snag ends.
@@ -140,11 +134,13 @@ static func _happens(pe: String, ev: Dictionary, u, t, rec: Dictionary) -> void:
 				if r != null:
 					spray(r, 9, 0.4, 0.7, 2.0, 0.6, 0.7)
 					crack(r, Vector3(0, 1.0, 0), 1.0)
+			return true
 		"tip":
 			if AbilityFx._ok(t):
 				var r := AbilityFx.attach_root(t, 0.7)
 				if r != null:
 					crack(r, Vector3(0, 1.1, 0), 1.15)
+			return true
 		"hard_over_land":
 			# Not where someone was thrown into the fog.
 			if AbilityFx._ok(t) and AbilityFx.viewer_sees(t):
@@ -159,6 +155,8 @@ static func _happens(pe: String, ev: Dictionary, u, t, rec: Dictionary) -> void:
 					AbilityFx.burst(r, Vector3(0, 0.5, 0), rec, 1.2 if big else 0.8)
 					if big:
 						crack(r, Vector3(0, 0.9, 0), 1.5)
+			return true
+	return false
 
 
 static func _clear_snag(u) -> void:
@@ -186,7 +184,7 @@ class Rope extends MultiMeshInstance3D:
 		mm.mesh = HawserFx.strand_mesh()
 		mm.instance_count = MOST
 		for i in MOST:
-			mm.set_instance_color(i, SkinKit.toned(HawserFx.PALE if i % 3 == 0 else HawserFx.TEAL))
+			mm.set_instance_color(i, HawserFx.PALE if i % 3 == 0 else HawserFx.TEAL)
 		mm.visible_instance_count = 0
 		multimesh = mm
 		mat = DarkRelay.hull_mat(Color.WHITE)
@@ -194,7 +192,7 @@ class Rope extends MultiMeshInstance3D:
 		mat.vertex_color_use_as_albedo = true
 		mat.vertex_color_is_srgb = true
 		mat.emission_enabled = true
-		mat.emission = SkinKit.toned(HawserFx.CYAN)
+		mat.emission = HawserFx.CYAN
 		mat.emission_energy_multiplier = 0.15
 		material_override = mat
 
@@ -371,10 +369,8 @@ class TipRing extends Node3D:
 	var _inner: MeshInstance3D
 
 	func _ready() -> void:
-		var kit := SkinKit.of(VoyagerSkins.worn(champ))
-		var col: Color = kit.tone(HawserFx.CYAN) if kit != null else HawserFx.CYAN
-		_ring = AbilityFx._still_ring(self, Vector3.ZERO, Color(col, 0.35), 3.0, 0.02)
-		_inner = AbilityFx._still_ring(self, Vector3.ZERO, Color(col, 0.18), 2.0, 0.02)
+		_ring = AbilityFx._still_ring(self, Vector3.ZERO, Color(HawserFx.CYAN, 0.35), 3.0, 0.02)
+		_inner = AbilityFx._still_ring(self, Vector3.ZERO, Color(HawserFx.CYAN, 0.18), 2.0, 0.02)
 
 	func _process(_delta: float) -> void:
 		if not is_instance_valid(champ):
