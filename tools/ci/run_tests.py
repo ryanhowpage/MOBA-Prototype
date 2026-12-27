@@ -590,6 +590,14 @@ def main() -> int:
 			with print_lock:
 				print("%s %-40s %6.1f s%s" % ("PASS" if ok else ("FAIL" if attempt == a.retries else "RETRY"),
 					name, secs, "" if ok else "  " + why), flush=True)
+				_lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+				_seen = set()
+				for _i, _l in enumerate(_lines):
+					if "SCRIPT ERROR" in _l or "Parse Error" in _l:
+						_m = _l.strip() + " @ " + (_lines[_i + 1].strip() if _i + 1 < len(_lines) else "")
+						if _m not in _seen and len(_seen) < 12:
+							_seen.add(_m)
+							print("HIDDEN %s | %s" % (name, _m), flush=True)
 			if ok:
 				break
 		results[name] = {"ok": attempts[-1]["ok"], "flaky": len(attempts) > 1 and attempts[-1]["ok"],
