@@ -39,7 +39,11 @@ func _run() -> void:
 	overlay._show_state()
 	_check(select.offset.y == 0 and first.offset.y == 0, "Hiding the queue bar restores the full window")
 	first.queue_free()
+	select._set_three_teams()
+	var green: ChampionData = select._champions[(select._selected + 1) % select._champions.size()]
+	select.bot_champions[2][0] = green
 	select._set_team_size(5)
+	_check(not select._taken_elsewhere(green, 1, 0), "Inactive Green seats do not reserve Voyagers")
 	select._confirm()
 	var bot: Dictionary = select._bot_controls[0][1]
 	select._refresh()

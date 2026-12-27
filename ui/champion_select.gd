@@ -1258,7 +1258,7 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 func _taken_elsewhere(d: ChampionData, team: int, slot: int) -> bool:
 	if _index_of(d) == _selected:
 		return true
-	for t in bot_champions.size():
+	for t in _teams():
 		for i in mini(bot_champions[t].size(), _team_size):
 			var o = bot_champions[t][i]
 			if (t != team or i != slot) and o != null and (o == d or o.resource_path == d.resource_path):
