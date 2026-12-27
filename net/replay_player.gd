@@ -95,6 +95,7 @@ static func play(tree: SceneTree, path: String, at := -1.0) -> String:
 		old.free()
 	var net := DedicatedServer.instance(tree)
 	net.leave()
+	net.match_name = ""
 	net.replaying = true
 	var p := ReplayPlayer.new()
 	p.name = NODE_NAME
