@@ -116,14 +116,6 @@ The online loading card shows the spells and relics chosen in the current draft.
   take up to 4 (`--max-spectators=N`, 0 to 16). Test: start a server, a
   `client_smoke` with `--stay=45` and `res://tests/spectator_smoke.tscn`
   (see the network smoke tests below).
-- **The Relay Spectator:** the casters' app starts the game with
-  `-- --spectator` (`core/spectator_app.gd`). The main window stays clean for
-  OBS, and a second one, the **Control Window** (`ui/control_window.gd`, **C**
-  opens it again), has the players, a map to jump on, four saved cameras
-  (**F1** to **F4**, `core/shot_finder.gd`) and the place where a fight is
-  forming. Messages for the caster show there, never on the stream. Every
-  spectator also sees the followed Voyager's cooldowns and when each objective
-  comes back (`net/watch_feed.gd`). Test: `broadcast_windows_smoke`.
 - **Broadcast tools:** a spectator also has **O**, the auto
   director, which follows the Voyager in the biggest fight (enemy Voyagers
   close by count most, then allies and missing health) and only cuts to
