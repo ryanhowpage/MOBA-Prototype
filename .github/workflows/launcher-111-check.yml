@@ -1,0 +1,56 @@
+name: Launcher 1.1.1 window check (temporary)
+on:
+  push:
+    branches: [claude/launcher-window-check-111]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: launcher/go.mod, cache-dependency-path: launcher/go.sum}
+      - name: Build the released 1.1.0 and the new 1.1.1
+        run: |
+          mkdir -p out w srv/objects srv/launcher srv/channels/main
+          (cd launcher && go test . ./updater && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../new.exe .)
+          git worktree add -q old 9362a3fb
+          (cd old/launcher && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../../w/RelayLauncher.exe .)
+          python - <<'P'
+          import hashlib,json,os,shutil
+          def put(p):
+              h=hashlib.sha256(open(p,'rb').read()).hexdigest(); os.makedirs('srv/objects/'+h[:2],exist_ok=True); shutil.copy(p,'srv/objects/'+h[:2]+'/'+h); return h,os.path.getsize(p)
+          h,n=put('new.exe'); json.dump({"version":"1.1.1","size":n,"sha256":h},open('srv/launcher/latest.json','w'))
+          open('TheRelay.exe','wb').write(b'x'*1000); h2,n2=put('TheRelay.exe')
+          json.dump({"format":1,"channel":"main","version":"0.18","exe":"TheRelay.exe","args":[],"notes":["The game has a new name, The Relay, with a new logo and icon."],"files":[{"path":"TheRelay.exe","size":n2,"sha256":h2}]},open('srv/channels/main/manifest.json','w'))
+          print('NEW',h)
+          P
+      - name: Look
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function Shot($n) { $s=[System.Windows.Forms.Screen]::PrimaryScreen; $b=New-Object System.Drawing.Bitmap $s.Bounds.Width,$s.Bounds.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$PWD/out/$n.png") }
+          $srv = Start-Process python -ArgumentList '-m','http.server','8111','--directory','srv' -WindowStyle Hidden -PassThru -RedirectStandardError out/srv.log
+          $env:RELAY_LAUNCHER_URL='http://127.0.0.1:8111/'
+          $before=(Get-FileHash w/RelayLauncher.exe).Hash
+          [System.Drawing.Icon]::ExtractAssociatedIcon("$PWD/new.exe").ToBitmap().Save("$PWD/out/icon.png")
+          Start-Process w/RelayLauncher.exe -WorkingDirectory w
+          Start-Sleep 25; Shot 'after-update'
+          $lines=@("before $before","after  $((Get-FileHash w/RelayLauncher.exe).Hash)","new    $((Get-FileHash new.exe).Hash)")
+          $lines += Get-Process RelayLauncher -ErrorAction SilentlyContinue | % { "running $($_.Id) title=$($_.MainWindowTitle)" }
+          $v=(Get-Item w/RelayLauncher.exe).VersionInfo; $lines += "product=$($v.ProductName) description=$($v.FileDescription)"
+          Start-Process explorer.exe -ArgumentList "$PWD\w"; Start-Sleep 5; Shot 'explorer'
+          $lines += Get-ChildItem w | % { $_.Name }
+          $lines | Tee-Object out/result.txt
+          Get-Process RelayLauncher -ErrorAction SilentlyContinue | Stop-Process
+          Stop-Process -Id $srv.Id
+      - name: Results
+        if: always()
+        run: |
+          cat out/srv.log | grep GET | head -20
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git checkout -q -B claude/launcher-window-shots-111; git add -f out; git commit -qm "Temporary: window shots"; git push -qf origin claude/launcher-window-shots-111
