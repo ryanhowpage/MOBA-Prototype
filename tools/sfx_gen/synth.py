@@ -11,10 +11,6 @@ SR = 44100
 rng = np.random.default_rng(7)
 
 
-def t_axis(dur):
-    return np.arange(int(SR * dur)) / SR
-
-
 def sweep(f0, f1, dur, curve="exp"):
     """Instantaneous frequency from f0 to f1 over dur seconds."""
     x = np.linspace(0.0, 1.0, int(SR * dur), endpoint=False)
@@ -116,17 +112,6 @@ def crush(x, bits=6, hold=2):
 
 def drive(x, amt=2.0):
     return np.tanh(x * amt) / np.tanh(amt)
-
-
-def echo(x, delay=0.11, fb=0.35, mix=0.3, taps=4):
-    d = int(SR * delay)
-    out = np.pad(x, (0, d * taps))
-    wet = np.zeros_like(out)
-    g = 1.0
-    for k in range(1, taps + 1):
-        g *= fb
-        wet[d * k: d * k + len(x)] += x * g
-    return out + wet * mix / max(fb, 1e-3)
 
 
 def space(x, mix=0.22, size=1.0):

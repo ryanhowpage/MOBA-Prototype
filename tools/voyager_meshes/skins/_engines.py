@@ -95,11 +95,6 @@ def loop_track(pen, r, rail, tie, gauge=.085, ties=26, w=.011, a0=0.0, a1=360.0,
     pen.add(vm.merge(*bits), tie, flat=True)
 
 
-def windows(spots, size=(.012, .016)):
-    """Tiny lit windows: (place, way they face) each."""
-    return vm.merge(*[vm.moved(k.bar(size[0], size[1], .006), k.place(Vector(p), Vector(n))) for p, n in spots])
-
-
 def pine(h, r):
     """(leaves, trunk) of a tiny pine on +Y."""
     return vm.merge(*[vm.moved(vm.cylinder(r * (1 - .28 * i), .001, h * .42, 6), tr(0, h * (.16 + .24 * i), 0)) for i in range(3)]), vm.cylinder(r * .22, r * .18, h * .2, 5)

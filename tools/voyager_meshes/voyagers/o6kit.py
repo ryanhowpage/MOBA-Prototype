@@ -11,7 +11,7 @@ import math
 import bmesh
 import numpy as np
 import vm
-from vm import Vector
+from vm import Vector, lerp
 
 
 # ---------------------------------------------------------------- distance fields
@@ -530,3 +530,99 @@ def slate(outline, front, back, peak=None, shrink=.72):
     cy = sum(y for _, y in outline) / len(outline)
     pts = [(x, y, back) for x, y in outline] + [(cx + (x - cx) * shrink, cy + (y - cy) * shrink, front) for x, y in outline]
     return pts + ([peak] if peak else [])
+
+
+# ---------------------------------------------------------------- outlines, marks and rings
+
+def clip(poly, nx, ny, d):
+    """The part of a convex outline where nx*x + ny*y <= d."""
+    out = []
+    for p, q in zip(poly, poly[1:] + poly[:1]):
+        a, c = nx * p[0] + ny * p[1] - d, nx * q[0] + ny * q[1] - d
+        if a <= 0:
+            out.append(p)
+        if (a < 0 < c) or (c < 0 < a):
+            t = a / (a - c)
+            out.append((lerp(p[0], q[0], t), lerp(p[1], q[1], t)))
+    return out
+
+
+def clip_rect(poly, x0, x1, y0, y1):
+    """A convex outline cut to a rectangle."""
+    for axis, lim, sign in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
+        out = []
+        for i, p in enumerate(poly):
+            q = poly[(i + 1) % len(poly)]
+            a, c = (p[axis] - lim) * sign, (q[axis] - lim) * sign
+            if a >= 0:
+                out.append(p)
+            if a * c < 0:
+                t = a / (a - c)
+                out.append((lerp(p[0], q[0], t), lerp(p[1], q[1], t)))
+        poly = out
+        if len(poly) < 3:
+            return []
+    return poly
+
+
+def prism(poly, t):
+    """A thin painted mark: the outline at z = t with its sides down to 0."""
+    bm = bmesh.new()
+    a = [bm.verts.new((x, y, t)) for x, y in poly]
+    c = [bm.verts.new((x, y, 0)) for x, y in poly]
+    bm.faces.new(a)
+    bm.faces.new(list(reversed(c)))
+    for i in range(len(poly)):
+        j = (i + 1) % len(poly)
+        bm.faces.new((a[i], c[i], c[j], a[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def hazard(poly, pitch=.07, lean=.8, t=.004, start=0.0):
+    """Slanted warning stripes cut to a convex outline, facing +Z."""
+    us = [x - lean * y for x, y in poly]
+    bits, u = [], min(us) + start
+    while u < max(us):
+        part = clip(clip(poly, 1, -lean, u + pitch * .5), -1, lean, -u)
+        if len(part) > 2:
+            bits.append(prism(part, t))
+        u += pitch
+    return vm.merge(*bits)
+
+
+def quilt(rings, step, puff, n):
+    """Loft rings for a down-filled sleeve or body: even baffles between
+    stitched seams. `rings`: (y, rx, rz), high to low."""
+    ys = [-r[0] for r in rings]
+    top, low = rings[0][0], rings[-1][0]
+    count = max(1, round((top - low) / step))
+    out = []
+    for i in range(count * 3 + 1):
+        y = lerp(top, low, i / (count * 3))
+        d = -puff if i % 3 == 0 else 0.0
+        out.append((y, float(np.interp(-y, ys, [r[1] for r in rings])) + d, float(np.interp(-y, ys, [r[2] for r in rings])) + d, n))
+    return out
+
+
+def ribs(y0, y1, count, r0, r1, deep=.012, n=2.2, depth=1.0):
+    """Bellows between two heights, as loft rings."""
+    out = []
+    for i in range(count):
+        for t, d in ((.0, 0.0), (.5, deep)):
+            u = (i + t) / count
+            r = lerp(r0, r1, u) + d
+            out.append((lerp(y0, y1, u), r, r * depth, n))
+    out.append((y1, r1, r1 * depth, n))
+    return out
+
+
+def curve(pts, n=3):
+    """A curve through every point (Catmull-Rom), n steps between two."""
+    p = [pts[0], *pts, pts[-1]]
+    out = []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        for i in range(n):
+            t = i / n
+            out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [pts[-1]]

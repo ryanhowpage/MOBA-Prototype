@@ -37,10 +37,6 @@ BODY = k.Skin([(.705, .120, .100), (.665, .195, .136), (.60, .216, .152), (.50, 
 STAR = Vector((0, .98, 0))  # the core at rest, in the torso's space
 
 
-def arc(r, a0, a1, n, y=0.0):
-    return [(r * math.sin(math.radians(lerp(a0, a1, i / (n - 1)))), y, r * math.cos(math.radians(lerp(a0, a1, i / (n - 1))))) for i in range(n)]
-
-
 def spike(base, tip, r, segs=6):
     """A thorn from base to tip, a little hollow in its flanks."""
     a, c = Vector(base), Vector(tip)
