@@ -15,6 +15,7 @@ func _ready() -> void:
 
 func run() -> void:
 	rejoin()
+	rewind()
 	get_tree().quit(int(failures > 0))
 
 
@@ -81,3 +82,18 @@ func rejoin() -> void:
 	Game.vision = previous
 	for node in [puppet, outsider, foe, me, world, server]:
 		node.free()
+
+
+func rewind() -> void:
+	var w := ClientWorld.new()
+	var c := Champion.new()
+	c.root_until = 72.0
+	c.airborne_until = 73.0
+	c.charged_until = 74.0
+	c.set_meta("spellblade_until", 75.0)
+	c.set_meta("rhythm_until", 76.0)
+	w._settle_champion(c, [0, 0, 0, 0, 0, 0, DedicatedServer.FLAG_ALIVE])
+	check(c.root_until == 0 and c.airborne_until == 0 and c.charged_until == 0, "D145 rewind clears later control and charge timers")
+	check(not c.has_meta("spellblade_until") and not c.has_meta("rhythm_until"), "D145 rewind clears later proc effects")
+	c.free()
+	w.free()

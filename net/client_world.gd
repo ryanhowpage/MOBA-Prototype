@@ -2428,6 +2428,12 @@ func _settle_champion(c: Champion, row: Array) -> void:
 	c.recall_left = -1.0
 	c.beam_channel_left = 0.0
 	c.respawn_left = 0.0
+	# Timed effects are rebuilt by the events leading up to the landing.
+	c.root_until = 0.0
+	c.airborne_until = 0.0
+	c.charged_until = 0.0
+	c.remove_meta("spellblade_until")
+	c.remove_meta("rhythm_until")
 	c.remove_meta(MarkFx.META)
 	# The roster names the spells used by then.
 	c.seen_spells.clear()
