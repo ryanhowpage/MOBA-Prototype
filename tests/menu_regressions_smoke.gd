@@ -75,6 +75,7 @@ func _run() -> void:
 	_tower_count()
 	_build_selection()
 	_shop_and_results_keys()
+	_meter_tip()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -418,6 +419,15 @@ func _shop_and_results_keys() -> void:
 	shop.shop.free()
 	shop.free()
 	results.free()
+
+
+func _meter_tip() -> void:
+	var meter := PracticeMeter.new()
+	add_child(meter)
+	meter.compact = true
+	meter._apply_compact()
+	_check(meter._compact_button.tooltip_text == "Show the rows and the graph", "Full explains how to restore meter details")
+	meter.queue_free()
 
 
 func _loading() -> void:
