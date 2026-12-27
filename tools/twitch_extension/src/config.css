@@ -1,0 +1,9 @@
+@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url(ChakraPetch-Bold.ttf); }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0B0F1A; color: #E8ECF4; font: 500 15px/1.5 Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 28px; }
+img { width: 72px; }
+h1, h2 { font-family: "Chakra Petch", sans-serif; line-height: 1.2; }
+h1 { font-size: 28px; margin: 10px 0 6px; }
+h2 { font-size: 19px; margin: 26px 0 6px; }
+p { max-width: 60ch; }
+output { display: inline-block; margin: 12px 0; padding: 10px 16px; background: #121829; border: 1px solid #5E6FB8; font-size: 22px; font-weight: 700; user-select: all; }

@@ -1,0 +1,267 @@
+extends Node
+## Exercise the real menu callbacks without connecting or starting a match.
+class SelectionHost extends "res://core/main.gd":
+	func _ready() -> void:
+		pass
+
+	func _start_match() -> void:
+		pass
+
+
+var failed := 0
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		failed += 1
+	print("PASS " if ok else "FAIL ", message)
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var select := ChampionSelect.new()
+	select.setup = load("res://data/match_setup.tres").duplicate()
+	select.reactor_saves = false
+	add_child(select)
+	select._set_team_size(5)
+	select._confirm()
+	var bot: Dictionary = select._bot_controls[0][1]
+	select._refresh()
+	_check(select._mode_pick.disabled and select._random_box.disabled and bot.champ.disabled
+			and bot.lane.disabled and select._start.disabled, "Jammer locks setup through refresh")
+	select._close_jammer()
+	_check(not select._mode_pick.disabled and not bot.lane.disabled and not select._random_box.disabled,
+			"Back restores setup controls")
+	select.queue_free()
+	await get_tree().process_frame
+	_spire_page()
+	_spells()
+	await _rows()
+	_bot_lanes()
+	_notices()
+	_maps()
+	_titles()
+	_bad_saves()
+	_hud_key()
+	_loading()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("MENU REGRESSIONS: ", failed)
+	get_tree().quit(1 if failed else 0)
+
+
+func _spire_page() -> void:
+	var select := ChampionSelect.new()
+	select.setup = load("res://data/match_setup.tres").duplicate()
+	select.reactor_saves = false
+	add_child(select)
+	select._set_team_size(3)
+	select._confirm()
+	var pick: ChampionData = select._spire.choices(0, 0)[0]
+	for i in select._champions.size():
+		if select._champions[i].champion_class != pick.champion_class:
+			select._selected = i
+			break
+	select._refresh()
+	select._spire.lock(0, 0, pick)
+	select.open_reactor()
+	_check(select._reactor_panel.voyager == pick, "Spire edits the draft pick")
+	var result := []
+	select.confirmed.connect(func(chosen, _size): result.append([chosen, select.reactor_page]))
+	for i in 60:
+		if not result.is_empty():
+			break
+		select._spire.tick(5.0)
+	_check(not result.is_empty() and result[0][1] == ReactorPage.recommended(result[0][0].champion_class),
+			"Spire confirms the drafted class page")
+	select.queue_free()
+
+
+func _spells() -> void:
+	var host := SelectionHost.new()
+	add_child(host)
+	for custom in [false, true]:
+		var select := ChampionSelect.new()
+		select.setup = load("res://data/match_setup.tres").duplicate()
+		add_child(select)
+		select.spell_ids = Spells.default_ids("Marksman")
+		select._spells_custom = custom
+		host._on_champion_confirmed(select._champions[0], 5, select)
+		_check(Game.picked_spells == (select.spell_ids if custom else []), "Remember only custom spells")
+	host.queue_free()
+
+
+func _rows() -> void:
+	var tool := DraftTool.new(DraftToolStore.new("user://menu_rows_test.json"))
+	add_child(tool)
+	tool.show_tab(1)
+	for idx in [1, 0]:
+		tool.tier_new()
+		await get_tree().process_frame
+		var edit: LineEdit = tool._rows_box.get_child(1).find_children("*", "LineEdit", true, false)[0]
+		edit.grab_focus()
+		edit.text = "Mid"
+		for button in tool._rows_box.get_child(idx).find_children("*", "Button", true, false):
+			if button.text == "Remove":
+				button.pressed.emit()
+				break
+		await get_tree().process_frame
+		var rows: Array = tool.store.get_list(tool.open_list_name()).rows
+		_check(rows.size() == 4 and rows[1].label == "B" and rows[0].label == ("S" if idx == 1 else "Mid"),
+				"Row edits stay with their original row")
+	tool.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_rows_test.json"))
+
+
+func _bot_lanes() -> void:
+	var host := SelectionHost.new()
+	add_child(host)
+	var setup: MatchSetup = host.SETUP
+	var previous := setup.mode
+	for size in [5, 3]:
+		var select := ChampionSelect.new()
+		select.setup = host.SETUP
+		add_child(select)
+		select._set_team_size(5)
+		select.bot_lanes[0][1] = MatchSetup.LANE_JUNGLE
+		if size == 3:
+			select._set_three_teams()
+		host._on_champion_confirmed(select._champions[0], size, select)
+		_check(Game.picked_bot_lanes[0].is_empty() if size == 3 else Game.picked_bot_lanes[0][1] == MatchSetup.LANE_JUNGLE,
+				"Only Relay Prime sends bot lanes")
+	setup.mode = previous
+	host.queue_free()
+
+
+class DraftLobby extends LobbyScreen:
+	func _boot() -> void:
+		pass
+
+
+func _notices() -> void:
+	var lobby := DraftLobby.new()
+	add_child(lobby)
+	lobby.net = DedicatedServer.new()
+	lobby.net.lobby = {"phase": DedicatedServer.PHASE_DRAFT}
+	lobby.net.draft_state = {"spire": true, "phase": Draft.PHASE_PICK}
+	lobby._time_left = 12.0
+	lobby._on_notice("Pick refused", Color.WHITE)
+	lobby._process(1.0)
+	_check(lobby._status.text == "Pick refused" and lobby._time_left == 11.0, "Notices survive timer updates")
+	lobby._process(2.1)
+	_check(lobby._status.text != "Pick refused", "Draft hints return after notice")
+	lobby.net.free()
+	lobby.free()
+
+
+class MapLobby extends DraftLobby:
+	var requested := ""
+
+	func _send_settings(map: String, _size: int) -> void:
+		requested = map
+
+
+func _maps() -> void:
+	var lobby := MapLobby.new()
+	add_child(lobby)
+	lobby.net = DedicatedServer.new()
+	var seats := [[], []]
+	for i in 10:
+		seats[i % 2].append({"peer": i + 1})
+	lobby.net.lobby = {"phase": DedicatedServer.PHASE_LOBBY, "admin": true,
+			"map": MatchSetup.MAP_SPIRE, "team_size": 5, "seats": seats}
+	lobby._cycle_map()
+	_check(lobby.requested == MatchSetup.MAP_PRIME, "Ten humans skip The Delta")
+	seats[1][4].peer = 0
+	lobby._cycle_map()
+	_check(lobby.requested == MatchSetup.MAP_DELTA, "Nine humans fit The Delta")
+	lobby.net.free()
+	lobby.free()
+
+
+func _titles() -> void:
+	var tool := DraftTool.new(DraftToolStore.new("user://menu_titles_test.json"))
+	add_child(tool)
+	tool.show_tab(1)
+	tool.tier_new()
+	tool._list_title.grab_focus()
+	tool._list_title.text = "My Rankings"
+	tool._list_box.get_child(0).pressed.emit()
+	_check(not tool.store.get_list("My Rankings").is_empty(), "Switching lists saves the typed title")
+	tool.tier_new()
+	var old: String = tool._tier_list
+	tool._list_title.grab_focus()
+	tool._list_title.text = "Second List"
+	for b in tool._list_box.get_children():
+		if b is Button and not b.is_queued_for_deletion() and b.text.begins_with(old):
+			b.pressed.emit()
+			break
+	_check(tool._tier_list == "Second List", "Clicking the list being renamed keeps it open")
+	tool.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_titles_test.json"))
+
+
+func _bad_saves() -> void:
+	const PATH := "user://menu_plan_damage_test.json"
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"lists": null, "plans": [
+		{"name": "Bad", "steps": [], "games": 5}, {"name": "Good", "steps": []}]}))
+	file.close()
+	var store := DraftToolStore.new(PATH)
+	_check(store.plans.size() == 1 and store.plans[0].name == "Good", "Load good plans alongside corrupt data")
+	file = FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"plans": null, "lists": [{"name": "Good", "rows": []}]}))
+	file.close()
+	store.load_all()
+	_check(store.plans.is_empty() and store.lists.size() == 1, "Load lists with a corrupt plans section")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+class TestHud extends SpectatorHud:
+	var hint := ""
+
+	func notice(text: String, _col := Color.WHITE) -> void:
+		hint = text
+
+
+func _hud_key() -> void:
+	var hud := TestHud.new()
+	var action := "spectate_hide_hud"
+	var old := InputMap.action_get_events(action)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F9
+	InputMap.action_erase_events(action)
+	InputMap.action_add_event(action, key)
+	hud.set_hud_hidden(false)
+	_check(hud.hint.contains("F9"), "Spectator HUD hint follows rebinding")
+	InputMap.action_erase_events(action)
+	for event in old:
+		InputMap.action_add_event(action, event)
+	hud.free()
+
+
+func _loading() -> void:
+	var host := SelectionHost.new()
+	add_child(host)
+	Game.reset()
+	var champ := Champion.new()
+	champ.is_champion = true
+	champ.gold = Shop.rules().starting_gold
+	Game.register(champ)
+	var screen := host._show_loading("Test")
+	Game._process(3.0)
+	_check(Game.match_time == 0.0, "Loading frames do not advance the clock")
+	_check(champ.gold == Shop.rules().starting_gold and champ._passive_gold_carry == 0.0,
+			"Loading grants no passive gold or partial income")
+	Game.unregister(champ)
+	champ.free()
+	host._finish_loading(screen)
+	Game._process(0.25)
+	_check(Game.match_time == 0.25, "Match time starts after loading")
+	host._show_loading("Test")
+	remove_child(host)
+	_check(not Game.offline_loading, "Leaving while loading frees the clock")
+	host.queue_free()

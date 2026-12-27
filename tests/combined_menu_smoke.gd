@@ -69,6 +69,8 @@ func _run() -> void:
 		_check(map_button != null and map_button.tooltip_text.contains(label.get_slice(" (", 0)), "the map buttons offer %s" % label)
 		if map_button == null:
 			continue
+		var glyph := map_button.find_child("MapGlyph", true, false) as MapGlyph
+		_check(glyph != null and glyph.map_id == map_id and MapGlyph.SHAPES.has(map_id), "%s shows its map drawing" % label)
 		map_button.pressed.emit()
 		var loading := menu.get_meta("scene_loading") as MatchLoading
 		_check(is_instance_valid(loading) and loading.title.text == "Voyager Select", "%s loads with a Title Case caption" % label)

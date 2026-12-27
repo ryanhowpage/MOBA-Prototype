@@ -33,6 +33,8 @@ static var _last_reveal_ms := -100000
 
 ## Team color for the model's glowing team strips.
 var team_color := Color(0.3, 0.55, 1.0)
+## Most pixels the stage draws; a bigger control stretches the picture.
+var max_pixels := Vector2i(720, 640)
 
 var _viewport := SubViewport.new()
 var _stage := Node3D.new()
@@ -44,6 +46,7 @@ var _pulse: MeshInstance3D
 var _pulse_t := 1.0
 var _model: ChampionModel
 var _data: ChampionData
+var _skin := ""
 var _accent := DarkRelay.UI_LINE
 var _time := 0.0
 var _flourish := 0.0
@@ -255,23 +258,25 @@ void fragment() {
 
 
 ## Puts `data`'s model on the pedestal in `accent` light (the class color),
-## or clears it when `data` is null or the Voyager has no model.
-func show_voyager(data: ChampionData, accent := DarkRelay.UI_LINE) -> void:
+## or clears it when `data` is null or the Voyager has no model. `skin` is the
+## look it wears ("" for the default).
+func show_voyager(data: ChampionData, accent := DarkRelay.UI_LINE, skin := "") -> void:
 	if accent != _accent:
 		_accent = accent
 		for m in _accent_mats:
 			m.albedo_color = accent
 			m.emission = accent
 		_beam_mat.set_shader_parameter("tint", accent)
-	if data == _data and (data == null or _model != null):
+	if data == _data and skin == _skin and (data == null or _model != null):
 		return
 	_data = data
+	_skin = skin
 	if _model != null:
 		_model.queue_free()
 		_model = null
 	if data == null:
 		return
-	_model = ChampionModel.create(data, team_color)
+	_model = ChampionModel.create(data, team_color, skin)
 	if _model == null:
 		return
 	_stage.add_child(_model)
@@ -353,7 +358,7 @@ static func bounds(node: Node, xf: Transform3D) -> AABB:
 ## layer), capped so a huge window never makes a huge render target.
 func _fit_viewport() -> void:
 	var k := get_global_transform_with_canvas().get_scale()
-	var want := Vector2i((size * k).round().clamp(Vector2(16, 16), Vector2(720, 640)))
+	var want := Vector2i((size * k).round().clamp(Vector2(16, 16), Vector2(max_pixels)))
 	if want != _viewport.size:
 		_viewport.size = want
 		if _model != null:

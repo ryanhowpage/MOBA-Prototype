@@ -221,10 +221,20 @@ func _advance_ramp(t) -> void:
 			_last_voyager_shot_at = -100.0
 
 
+## The shot leaves: offline the model kicks here; online the server's
+## "attack" event calls play_strike() (FxDirector.play).
 func _release_attack(t) -> void:
 	_advance_ramp(t)
 	super._release_attack(t)
 	shot_stage = -1
+	play_strike()
+
+
+## Visual only: the model's kick as a shot leaves (visuals/tower_anim.gd).
+func play_strike() -> void:
+	var a := TowerAnim.of(self)
+	if a != null:
+		a.strike()
 
 
 ## The shot's ramp stage rides on its "attack" event (sound, online sync).

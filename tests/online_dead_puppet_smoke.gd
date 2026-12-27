@@ -8,6 +8,8 @@ extends Node3D
 ##   godot --headless --path . res://tests/online_dead_puppet_smoke.tscn
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
@@ -36,6 +38,19 @@ func _ready() -> void:
 	var client := ClientWorld.new()
 	client.net = DedicatedServer.new()
 	client.net.my_team = 0
+	GunCharge.force = true
+	var gunner := spawn("spall", 1, Vector3.RIGHT)
+	client._units[9] = gunner
+	gunner._windup_left = 0.1
+	gunner._update_model(0.016)
+	gunner.cancel_attack()
+	gunner._update_model(0.016)
+	check(gunner.model.gun_shots != null and gunner.model.attack_kick == 0.0, "A canceled puppet wind-up does not fire the gun")
+	client._on_effects([{"k": "ev", "e": "attack", "u": 9, "x": 1.0, "z": 0.0}])
+	check(gunner.model.attack_kick == 1.0, "An actual gun release kicks even without a wind-up snapshot")
+	client._units.erase(9)
+	gunner.free()
+	GunCharge.force = false
 	client._units[1] = enemy
 	client._units[2] = ally
 	client._targets[1] = enemy.global_position
@@ -75,6 +90,16 @@ func _ready() -> void:
 	Game.player = null
 	Game.vision = null
 	vision.free()
+	if not Held.out("stowaway"):
+		var rider := spawn("stowaway", 0, Vector3.ZERO)
+		client._units[4] = rider
+		rider.stow_left = 1.0
+		rider._process(0.016)
+		check(not rider.model.visible, "a living stowed puppet hides its model")
+		client._on_died(4, 1, 0)
+		check(rider.is_dying() and rider.model.visible, "a visible stowed ally plays its death animation")
+		client._units.erase(4)
+		rider.free()
 	client._on_died(2, 1, 0)
 	var mr := Game.mode_rules()
 	var expect: float = mr.respawn_base + mr.respawn_per_level * 6

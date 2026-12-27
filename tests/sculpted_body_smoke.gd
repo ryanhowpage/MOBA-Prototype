@@ -11,6 +11,7 @@ extends Node
 ##   godot --headless --path . res://tests/sculpted_body_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
+const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
 const POSES := preload("res://tools/blended_bodies/export_parts.gd")
 var _failures := 0
 
@@ -22,9 +23,9 @@ func _ready() -> void:
 			ids.append(f.get_basename())
 	_check(not ids.is_empty(), "found %d sculpted meshes" % ids.size())
 	for id in ids:
-		_check(ResourceLoader.exists("res://data/%s.tres" % id), "%s has Voyager data" % id)
-		var data: ChampionData = load("res://data/%s.tres" % id)
-		var m := ChampionModel.create(data, Color(0.3, 0.55, 1.0))
+		_check(ResourceLoader.exists("res://data/%s.tres" % AnyModel.PETS.get(id, id)), "%s has Voyager data" % id)
+		var data: ChampionData = AnyModel.data(id)
+		var m := AnyModel.create(id, Color(0.3, 0.55, 1.0))
 		add_child(m)
 		_check(m.sculpted != null, "%s attaches its sculpted mesh" % id)
 		if m.sculpted == null:
@@ -55,7 +56,7 @@ func _ready() -> void:
 		var keep: PackedStringArray = mesh.get_meta("keep")
 		var drawn_wrong := 0
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
-			if mi == sb.body:
+			if mi == sb.body or _on_prop(m, mi):
 				continue
 			var kept := BlendedBody.index_path(m, mi) in keep
 			if kept != (mi.layers != 0):
@@ -71,6 +72,16 @@ func _ready() -> void:
 		_stale_check(id)
 	print("RESULT: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## True for a part of a model carried along with its own NpcSculpt set (Sharkbite's
+## Jarvis, javelin and warning fin); npc_sculpt_smoke checks those.
+func _on_prop(m: Node, part: Node) -> bool:
+	while part != m:
+		if part.has_meta("npc_sculpt"):
+			return true
+		part = part.get_parent()
+	return false
 
 
 ## Plain bones sit exactly on the nodes they follow through a walk.
@@ -342,13 +353,16 @@ static func _on_scaled(B: PackedInt32Array, W: PackedFloat32Array, v: int, scale
 func _stale_check(id: String) -> void:
 	SculptedBody.enabled = false
 	BlendedBody.enabled = false
-	var plain := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
+	var plain := AnyModel.create(id, Color(0.3, 0.55, 1.0))
 	SculptedBody.enabled = true
 	BlendedBody.enabled = true
 	var mesh: ArrayMesh = load(SculptedBody.DIR + id + ".res")
 	var bones: PackedStringArray = SculptedBody.followed_paths(mesh.get_meta("bones"))
 	var before := SculptedBody.signature(plain, bones)
-	_check(before == mesh.get_meta("signature"), "%s: the model still matches its mesh" % id)
+	_check(SculptedBody.matches(mesh.get_meta("signature"), plain, bones), "%s: the model still matches its mesh" % id)
+	# Windows and Linux disagree on 0 or minus 0 (Spall drew without his mesh).
+	_check(before == SculptedBody._no_minus_zero(SculptedBody._described(plain, bones).replace(" 0.000,", " -0.000,")).md5_text(),
+		"%s: a minus zero does not make the mesh stale" % id)
 	var extra := MeshInstance3D.new()
 	extra.mesh = BoxMesh.new()
 	plain.add_child(extra)

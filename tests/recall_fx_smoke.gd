@@ -164,6 +164,15 @@ func _test_channel(_main: Node) -> void:
 	_check(not r.showing() and not r.channel_shown() and not r._motes.emitting, "the animation hides after a cancel")
 	_check(_made.size() > before, "a canceled recall fizzles out")
 	_check(not _names(before).has("RecallDepart"), "a canceled recall makes no departure flash")
+	# A teleport that starts over a running channel and is canceled at once.
+	p.start_recall()
+	await _frames(3)
+	_check(r._rite.get_child_count() > 0, "a new recall raises its channel")
+	p.cancel_recall()
+	r.begin_teleport("base", 4.0)
+	r.cancel_teleport()
+	await _wait(0.8)
+	_check(not r._motes.emitting and r._rite.get_child_count() == 0, "a teleport canceled as it starts leaves nothing of the channel behind")
 
 
 func _test_finish() -> void:

@@ -23,6 +23,11 @@ var _chips: Array[MeshInstance3D] = []
 var _chip_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
 var _spin := 0.0
+## Cloth and salvage that hang free (the sculpted mesh follows them).
+var _tabard: Node3D
+var _tail_l: Node3D
+var _tail_r: Node3D
+var _haul: Node3D
 
 const SILVER := Color("E8F0F2")
 const TIDE := Color("9FD4CF")
@@ -69,9 +74,15 @@ func _build() -> void:
 	# Silver bracers.
 	for hand in [hand_l, hand_r]:
 		part(cyl(0.06, 0.06, 0.1, 10), DarkRelay.glow_mat(SILVER, 1.0), Vector3(0, 0.06, 0), Vector3.ZERO, Vector3.ONE, hand)
+	# Last, so no node above changes its number: the front panel, the two back
+	# tails and the netted moonstone on the right hip.
+	_tabard = pivot(Vector3(0, 0.2, 0.13), hips)
+	_tail_l = pivot(Vector3(0.08, 0.2, -0.12), hips)
+	_tail_r = pivot(Vector3(-0.08, 0.2, -0.12), hips)
+	_haul = pivot(Vector3(-0.18, 0.18, -0.03), hips)
 
 
-func _pose(delta: float) -> void:
+func _pose(_delta: float) -> void:
 	pose_humanoid()
 	var champ = get_parent()
 	var fill := 0.0
@@ -81,27 +92,49 @@ func _pose(delta: float) -> void:
 			fill = clampf(champ.roche_bank / cap, 0.0, 1.0)
 	_chip_mat.emission_energy_multiplier = 0.8 + fill * 2.6 + cast_pulse * 2.0
 	_visor_mat.emission_energy_multiplier = 1.4 + fill * 1.2
-	_spin += delta * (0.9 + cast_pulse * 6.0 + fill * 0.6)
+	var t := cast_t()
+	var w := cast_env()
+	var drive := ease01(t / 0.17) * w
+	_spin = time * 0.9 + (TAU * ease01(t) if cast_pulse > 0.0 else 0.0)
 	var tilt_x := 0.28
 	var tilt_z := 0.12
-	var wide := 1.0 + cast_pulse * 0.3
+	var wide := 1.0 + drive * 0.3
 	var ring_y := 1.0 + sin(time * 1.6) * 0.04
 	for i in _chips.size():
 		_chips[i].position.y = sin(time * 2.0 + i * 1.3) * 0.05
 	# A light, open stance; the right hand flicks shards on attacks.
 	arm_l.rotation = Vector3(-0.2 - step * arm_swing, 0, 0.35)
 	arm_r.rotation = Vector3(-0.35 + step * arm_swing - windup_blend * 1.0 - attack_kick * 0.6, 0, -0.3)
-	var t := cast_t()
-	var w := cast_env()
+	if time > 0.0:
+		var pace := sin(gait_phase - 0.7) * stride_scale
+		var wave := flourish() * sin(TAU * flourish_t())
+		var chase := ease01((t - 0.1) / 0.15) * sin(TAU * (t - 0.1)) * w
+		var pull := windup_blend * (1.0 - ease01(attack_kick * 2.6))
+		var strike := ease01(attack_kick * 1.45)
+		var trail := sin(PI * attack_kick)
+		torso.rotation += Vector3(-0.09 * pull + 0.2 * strike, -0.47 * pull + 0.51 * strike, 0.13 * wave)
+		head.rotation.y += 0.36 * wave - 0.32 * strike
+		arm_r.rotation = Vector3(-0.35 + step * arm_swing - 1.52 * pull - 1.4 * strike,
+				-0.36 * strike + 0.6 * trail, -0.3 - 0.82 * pull - 0.39 * trail)
+		arm_l.rotation += Vector3(-0.75 * pull + 0.4 * strike, 0, 0.7 * trail + 0.56 * flourish())
+		tilt_z += 0.29 * pull - 0.36 * strike
+		wide += 0.26 * trail
+		# The net swings across the belt after the heavier cloth has turned.
+		var drift := 0.26 * pace + 0.25 * wave + 0.48 * chase - 0.26 * trail
+		var stream := 0.43 * move_blend + 0.19 * drive
+		_tabard.rotation = Vector3(-0.12 * pace * pace - 0.13 * drive, 0.18 * drift, 0.23 * drift)
+		_tail_l.rotation = Vector3(stream + 0.17 * pace, 0.32 * drift, drift + 0.19 * drive)
+		_tail_r.rotation = Vector3(stream - 0.16 * pace, -0.28 * drift, 0.83 * drift - 0.21 * drive)
+		_haul.rotation = Vector3(0.24 * pace - 0.25 * strike, 0, -0.6 * drift + 0.21 * chase)
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
 			# Fracture Line: a chop from high straight down along the line.
-			var raise := ease01(t / 0.05)
-			var chop := ease01((t - 0.05) / 0.08)
-			_arm(arm_r, Vector3(lerpf(-2.85, -1.2, chop), 0.0, lerpf(-0.15, 0.05, chop)), raise * w)
-			_arm(arm_l, Vector3(0.4, 0.0, 0.3), raise * w)
+			var raise := ease01(t / 0.09)
+			var chop := ease01((t - 0.09) / 0.105)
+			_arm(arm_r, Vector3(lerpf(-2.92, -1.54 + 0.52 * sin(PI * t), chop), 0.0, lerpf(-0.15, 0.05, chop)), raise * w)
+			_arm(arm_l, Vector3(0.62, 0.0, 0.81), raise * w)
 			torso.rotation.x += (-0.15 * raise * (1.0 - chop) + 0.3 * chop) * w
-			torso.rotation.y += 0.2 * chop * w
+			torso.rotation.y += 0.41 * chop * w
 			head.rotation.x += 0.15 * chop * w
 			leg_r.rotation.x -= 0.3 * chop * w
 			leg_l.rotation.x += 0.25 * chop * w
@@ -111,45 +144,51 @@ func _pose(delta: float) -> void:
 			# Turn the Tide: a half pirouette on her toes, the left arm held out
 			# level and swept round from her side to the front to hand out the
 			# shield, the right palm laid on her chest; the ring tips after the arm.
-			var turn := ease01(t / 0.08)
-			var sweep := ease01((t - 0.04) / 0.18)
+			var turn := ease01(t / 0.12)
+			var sweep := ease01((t - 0.075) / 0.35)
+			hips.rotation.y += lerpf(-0.45, 0.54, sweep) * turn * w
+			_tail_l.rotation.z += 0.48 * turn * w
+			_tail_r.rotation.z += 0.36 * turn * w
 			torso.rotation.y += lerpf(-0.7, 0.45, sweep) * turn * w
 			head.rotation.y += lerpf(-0.4, 0.35, sweep) * turn * w
-			hips.position.y += 0.05 * turn * w
+			hips.position.y += 0.025 * turn * w * idle_weight()
 			torso.rotation.z -= 0.12 * turn * w
 			_arm(arm_l, Vector3(lerpf(-0.15, -1.45, sweep), 0.0, lerpf(1.45, 0.25, sweep)), turn * w)
 			_arm(arm_r, Vector3(-1.1, 0.0, 0.95), turn * w)
 			leg_l.rotation.z = 0.12 * turn * w
 			leg_r.rotation.x += 0.25 * turn * w
-			tilt_z = lerpf(tilt_z, -0.45, turn * w)
+			tilt_z = lerpf(tilt_z, -0.67, ease01((t - 0.06) / 0.18) * w)
 			tilt_x = lerpf(tilt_x, 0.35 * sweep, turn * w)
 		"E":
 			# Tidebind: left palm thrust out, then clenched and dragged back.
-			var thrust := ease01(t / 0.07)
-			var drag := ease01((t - 0.12) / 0.15)
-			_arm(arm_l, Vector3(lerpf(-1.6, -1.0, drag), 0.0, lerpf(0.05, -0.45, drag)), thrust * w)
+			var thrust := ease01(t / 0.145)
+			var drag := ease01((t - 0.21) / 0.29)
+			_arm(arm_l, Vector3(lerpf(-1.73, -0.94, drag), -0.34 * drag, lerpf(0.16, -0.25, drag)), thrust * w)
 			torso.rotation.y -= 0.3 * thrust * w
-			torso.rotation.x -= 0.18 * drag * w
+			torso.rotation.x += (0.22 * thrust - 0.57 * drag) * w
 			hips.position.z -= 0.05 * drag * w
 			leg_l.rotation.x -= 0.3 * thrust * w
 			leg_r.rotation.x += 0.15 * thrust * w
-			_arm(arm_r, Vector3(0.2, 0.0, -0.5), thrust * w)
+			_arm(arm_r, Vector3(0.35, 0.0, -1.01), thrust * w)
 			tilt_x = lerpf(tilt_x, 0.75, thrust * w)
 		"R":
 			# Roche Limit: drops to one knee and slaps both palms flat on the
 			# floor, then rises with both arms spread level to the sides; the ring
 			# sinks to the floor with the slap and flies out wide as she rises.
-			var slap := ease01(t / 0.07)
-			var rise := ease01((t - 0.14) / 0.14)
-			var kneel := slap * (1.0 - 0.7 * rise)
-			hips.position.y -= 0.3 * kneel * w
-			torso.rotation.x += 0.6 * slap * (1.0 - rise) * w
+			var slap := ease01(t / 0.175)
+			var rise := ease01((t - 0.24) / 0.32)
+			var kneel := slap * (1.0 - rise)
+			hips.position.y -= 0.43 * kneel * w
+			_tabard.rotation.x -= 0.93 * kneel * w
+			_tail_l.rotation.x += 0.79 * kneel * w
+			_tail_r.rotation.x += 0.79 * kneel * w
+			torso.rotation.x += 1.32 * slap * (1.0 - rise) * w
 			head.rotation.x += (0.25 * slap * (1.0 - rise) - 0.3 * rise) * w
 			leg_l.rotation.x -= 0.9 * kneel * w
 			leg_r.rotation.x += 0.45 * kneel * w
-			_arm(arm_l, Vector3(lerpf(-0.75, -0.1, rise), 0.0, lerpf(0.15, 1.5, rise)), slap * w)
-			_arm(arm_r, Vector3(lerpf(-0.75, -0.1, rise), 0.0, lerpf(-0.15, -1.5, rise)), slap * w)
-			ring_y = lerpf(ring_y, lerpf(0.2, 0.9, rise), slap * w)
+			_arm(arm_l, Vector3(lerpf(-1.33, -0.1, rise), 0.0, lerpf(0.15, 1.5, rise)), slap * w)
+			_arm(arm_r, Vector3(lerpf(-1.33, -0.1, rise), 0.0, lerpf(-0.15, -1.5, rise)), slap * w)
+			ring_y = lerpf(ring_y, lerpf(0.16, 0.92, rise), slap * w)
 			wide = 1.0 + (0.2 * slap + 1.2 * rise) * w
 			tilt_x = lerpf(tilt_x, 0.0, slap * w)
 			tilt_z = lerpf(tilt_z, 0.0, slap * w)
@@ -157,7 +196,7 @@ func _pose(delta: float) -> void:
 	# tide pulled by the moon.
 	var fw := flourish()
 	if fw > 0.0:
-		tilt_z += 0.3 * sin(TAU * flourish_t()) * fw
+		tilt_z += 0.46 * sin(TAU * flourish_t()) * fw
 		ring_y += 0.06 * fw
 	_ring.position = Vector3(0, ring_y, 0)
 	_ring.basis = Basis.from_euler(Vector3(tilt_x, 0, tilt_z)) * Basis(Vector3.UP, _spin) * Basis.from_scale(Vector3(wide, 1, wide))
@@ -186,6 +225,20 @@ func _foot_fit(leg: Node3D) -> void:
 
 
 func _death_extra(d: float) -> void:
-	# The ring stops and its chips fall to the floor like rubble.
+	# Level the orbit before landing. Stagger the chips and give each
+	# one a short, low bounce instead of dragging rubble around the body.
+	var level := ease01(d / 0.37)
+	var stop := ease01(d / 0.57)
+	var phase := (time - d * DEATH_TIME) * 0.9
+	_ring.position = Vector3(0, 1.0 - position.y, 0)
+	var tilt := Basis.from_euler(Vector3(0.28, 0, 0.12) * (1.0 - level))
+	_ring.basis = tilt * Basis(Vector3.UP, lerp_angle(phase, 0.0, stop))
 	for i in _chips.size():
-		_chips[i].position.y = -minf(d * 1.6, 1.0) * (0.95 + 0.05 * (i % 3))
+		var impact := 0.46 + 0.041 * (i % 5)
+		var drop := ease01((d - 0.13) / (impact - 0.13))
+		var hop := sin(PI * clampf((d - impact) / 0.16, 0.0, 1.0))
+		_chips[i].position.y = -0.934 * drop * drop + (0.055 + 0.025 * (i % 3)) * hop
+	_tabard.rotation = Vector3(-0.91 * level, 0, 0.14 * stop)
+	_tail_l.rotation = Vector3(1.04 * stop, 0, 0.4 * level)
+	_tail_r.rotation = Vector3(0.92 * stop, 0, -0.45 * level)
+	_haul.rotation = Vector3(0.26 * level, 0, -0.79 * stop)

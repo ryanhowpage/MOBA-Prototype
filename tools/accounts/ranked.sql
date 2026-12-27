@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS ranked_players(account_id TEXT NOT NULL REFERENCES accounts(id),channel TEXT NOT NULL,season INTEGER NOT NULL,rating REAL NOT NULL,uncertainty REAL NOT NULL,rank INTEGER NOT NULL DEFAULT -1,peak INTEGER NOT NULL DEFAULT -1,matches INTEGER NOT NULL DEFAULT 0,wins INTEGER NOT NULL DEFAULT 0,placements INTEGER NOT NULL DEFAULT 0,rewarded INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(account_id,channel,season));
+CREATE INDEX IF NOT EXISTS ranked_board ON ranked_players(channel,season,rank,rating);
+CREATE TABLE IF NOT EXISTS ranked_penalties(id INTEGER PRIMARY KEY,account_id TEXT NOT NULL REFERENCES accounts(id),channel TEXT NOT NULL,kind TEXT NOT NULL,at INTEGER NOT NULL,until INTEGER NOT NULL,match_id TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS ranked_penalty_account ON ranked_penalties(account_id,channel,until);
+CREATE TABLE IF NOT EXISTS ranked_matches(id TEXT PRIMARY KEY,channel TEXT NOT NULL,season INTEGER NOT NULL,state TEXT NOT NULL,created_at INTEGER NOT NULL,ended_at INTEGER NOT NULL DEFAULT 0,seen_at INTEGER NOT NULL DEFAULT 0,address TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS ranked_match_state ON ranked_matches(state);
+CREATE TABLE IF NOT EXISTS ranked_seats(match_id TEXT NOT NULL REFERENCES ranked_matches(id),account_id TEXT NOT NULL REFERENCES accounts(id),team INTEGER NOT NULL,seat INTEGER NOT NULL,pair INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(match_id,account_id));
+CREATE INDEX IF NOT EXISTS ranked_seat_account ON ranked_seats(account_id);
+CREATE TABLE IF NOT EXISTS ranked_results(id INTEGER PRIMARY KEY,match_id TEXT NOT NULL REFERENCES ranked_matches(id),account_id TEXT NOT NULL REFERENCES accounts(id),channel TEXT NOT NULL,season INTEGER NOT NULL,at INTEGER NOT NULL,outcome TEXT NOT NULL,before REAL NOT NULL,after REAL NOT NULL,rank_before INTEGER NOT NULL,rank_after INTEGER NOT NULL,placements_left INTEGER NOT NULL,UNIQUE(match_id,account_id));
+CREATE INDEX IF NOT EXISTS ranked_result_account ON ranked_results(account_id,channel,id);

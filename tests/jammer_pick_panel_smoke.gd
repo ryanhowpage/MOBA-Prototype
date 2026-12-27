@@ -72,6 +72,9 @@ func _run() -> void:
 	var pinged := []
 	panel.spot_pinged.connect(func(i): pinged.append(i))
 	panel.setup(JammerPickPanel.Role.TEAMMATE, 1)
+	_check(panel.spot_name(0).ends_with("North Major Camp") and panel.spot_name(2).ends_with("East Major Camp")
+			and panel.spot_name(1).ends_with("Bottom Jungle Hollow") and panel.spot_name(4).ends_with("Top Jungle Hollow")
+			and panel.spot_name(1, 0).ends_with("Top Jungle Hollow"), "Jammer labels use the displayed team's directions")
 	var before := chosen.size()
 	map.ring_clicked.emit(3)
 	_check(pinged == [3] and chosen.size() == before, "a teammate's click pings spot 4")

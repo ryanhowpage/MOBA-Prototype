@@ -110,7 +110,8 @@ func _listed(result: int, code: int, _headers: PackedStringArray, body: PackedBy
 		if not m is Dictionary or not m.has_all(["port","name","phase","map","team_size","players","max_players","protocol"]):
 			continue
 		var port := int(m.port)
-		if port < 1 or port > 65535:
+		# Ranked matches are for their ten players only.
+		if port < 1 or port > 65535 or m.get("event_match", "") == RankedMatch.RANKED:
 			continue
 		var name_text := str(m.name).left(48)
 		var compatible := int(m.protocol) == DedicatedServer.PROTOCOL_VERSION
@@ -147,7 +148,8 @@ func _listed(result: int, code: int, _headers: PackedStringArray, body: PackedBy
 		phase.add_theme_color_override("font_color", VoyagerSelectLayout.GOLD if compatible else Color(1.0, 0.55, 0.45))
 		phase.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(phase)
-		for watch in [false, true]:
+		# A match from the unranked queue has its players; others can watch.
+		for watch in [true] if m.get("event_match", "") == RankedMatch.UNRANKED else [false, true]:
 			var action := Button.new()
 			action.text = "Spectate" if watch else "Join"
 			action.disabled = not compatible

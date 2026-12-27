@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 )
 
 // fileTransport serves file:/// base URLs from a local folder, so a launcher
@@ -41,3 +42,8 @@ var fileAwareClient = func() *http.Client {
 	t.RegisterProtocol("file", fileTransport{})
 	return &http.Client{Transport: t}
 }()
+
+// TimedClient is the usual client, giving up on an answer after d.
+func TimedClient(d time.Duration) *http.Client {
+	return &http.Client{Transport: fileAwareClient.Transport, Timeout: d}
+}

@@ -1,114 +1,221 @@
-"""Relay Gate: a standing ring portal over a stepped hex dais. The dais is
-two beveled hex tiers with corner bollards, radial seams, front steps and
-a lit channel round the upper tier. Two tapered buttress pylons (each with
-an outer fin, a lit strip on the inner face and a faceted spire cap) hold
-the ring: a chamfered band with a stepped inner lip, a lit inner channel
-and eight clamp emitters, each with a crystal pointing into the field.
+"""Relay Gate: a ring portal of weathered alloy, older than the station round
+it. Made by Opus 5.6 (Dec 2026).
 
-Pivots: Body, Ring, Core (the field). The field's see-through discs and
-its pulsing heart keep drawing.
+A dark hex plinth carries six deck stones; the gate's light shows in the gaps
+between them and in four lantern posts. Two pylons on the side corners each
+split into a front and a back tine that pin the ring between them, and a
+spire hovers over each. The ring is eight armored arcs with lit runes, held by
+eight clamps whose crystals point into the field, and a toothed dial runs
+inside it. Same footprint and height as before (3.5 m dais, ring axis at
+3.1 m, field 1.97 m), and front and back match.
+
+Nodes: Body (static), Ring (static; the field hangs on it), Dial (the toothed
+inner ring; turn it on its own Z), SpireL and SpireR (the hovering spires;
+lift or turn them on their own Y). The field's see-through discs and its
+pulsing heart keep drawing.
 """
 
 import math
 
-from vm import cylinder, lathe, loft, moved, rbox, rot, slab, torus, tr, tube
+import vm
+from vm import lerp, rot, tr
+from voyagers import o6kit as k
 
-# Emitter glow parts round the ring (i * 45 degrees from +X).
-EMITTERS = ["part:0/9/%d" % (3 + 2 * i) for i in range(8)]
+from npcs._o6 import dark_trim, flat_tone
+
+PAINT, TRIM = "8C95A7", "707888"  # the look's two paints as they reach the shader
+LIGHT = "part:0/2"      # deck gaps, lanterns, spire sockets
+RUNE = "part:0/9/1"     # the ring's own light
+GEM = "part:0/9/3"      # emitter crystals
+STRIP = "part:0/4"      # pylon strips
+GOLD = flat_tone("7E6A45", PAINT)
+WORN = flat_tone("6A7284", PAINT)
+SLATE = flat_tone("4A5162", PAINT)
+FLAT = rot(90, 0, 0)    # lays an XY outline on the ground; turns a lathe to face Z
 
 
-def _hex(r, rot_deg=0.0):
-    return [(r * math.cos(math.radians(60 * k + rot_deg)), r * math.sin(math.radians(60 * k + rot_deg)))
-            for k in range(6)]
+def polar(r, deg):
+    return (r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg)))
 
 
-def _flat(bm, y):
-    """A slab built in XY with its thickness along Z, laid flat (thickness
-    up) at height y."""
-    return moved(bm, tr(0, y, 0) @ rot(-90, 0, 0))
+def hexagon(r):
+    return [polar(r, 60 * i) for i in range(6)]
+
+
+def stone(i, r0, r1, gap):
+    """One of the deck's six stones: a hex sector with `gap` cut off both sides."""
+    a, e = 60 * i, 60 * i + 60
+    d = [math.degrees(math.asin(gap / r)) for r in (r0, r1)]
+    return [polar(r0, a + d[0]), polar(r1, a + d[1]), polar(r1, e - d[1]), polar(r0, e - d[0])]
+
+
+def arc(r0, r1, z, deg, half, n=8, cut=.05):
+    """A chamfered armor arc of the ring, `half` degrees to each side of `deg`."""
+    m = (r0 + r1) / 2
+    w = (r1 - r0) / 2
+    pts = [(*polar(m, deg - half + 2 * half * j / (n - 1)), 0) for j in range(n)]
+    return k.sweep(pts, (0, 0, 1), k.chamfered(2 * z, 2 * w, cut))
+
+
+def dais(b, body):
+    b.add(vm.slab(hexagon(3.47), .17, .04, 1), "trim", body, local=tr(0, .085, 0) @ FLAT, flat=True)
+    b.add(vm.slab(hexagon(3.36), .18, .04, 1), "paint", body, local=tr(0, .255, 0) @ FLAT, color=WORN, flat=True)
+    # The light under the deck stones, seen through the gaps.
+    b.add(vm.slab(hexagon(2.74), .06, .01, 1), LIGHT, body, local=tr(0, .47, 0) @ FLAT, ao=False, flat=True)
+    for i in range(6):
+        b.add(vm.slab(stone(i, 1.02, 2.88, .055), .22, .035, 1), "paint", body, local=tr(0, .45, 0) @ FLAT, flat=True)
+        b.add(vm.slab(stone(i, 1.30, 2.52, .24), .03, .01, 1), "trim", body, local=tr(0, .565, 0) @ FLAT, flat=True)
+        # Gold inlay across each stone.
+        m = rot(0, 60 * i + 30, 0)
+        for r, w in ((2.05, .95), (1.86, .62), (1.67, .30)):
+            b.add(k.bar(.055, .02, w), "paint", body, local=m @ tr(r, .585, 0), color=GOLD)
+        # A dark footing and two bolts on each side of the plinth.
+        b.add(k.block(.10, .20, 1.7, .025), "trim", body, local=m @ tr(2.92, .15, 0), flat=True)
+        for s in (-1, 1):
+            b.add(vm.cylinder(.07, .06, .05, 6), "trim", body, local=m @ tr(2.70, .34, s * 1.22))
+    b.add(vm.slab(hexagon(.94), .24, .04, 1), "trim", body, local=tr(0, .46, 0) @ FLAT, flat=True)
+    # Lantern posts on the four free corners.
+    for deg in (60, 120, 240, 300):
+        x, z = polar(3.06, deg)
+        m = tr(x, .34, z) @ rot(0, -deg, 0)
+        b.add(k.block(.40, .14, .40, .03, (.8, .8)), "trim", body, local=m @ tr(0, .07, 0), flat=True)
+        b.add(k.block(.22, .13, .22, .02), LIGHT, body, local=m @ tr(0, .20, 0), ao=False, flat=True)
+        b.add(k.block(.34, .12, .34, .03, (.5, .5)), "paint", body, local=m @ tr(0, .32, 0), flat=True)
+        for s in (-1, 1):
+            for t in (-1, 1):
+                b.add(k.bar(.05, .16, .05), "trim", body, local=m @ tr(s * .12, .20, t * .12))
+    # Steps between low walls, front and back.
+    for s in (-1, 1):
+        b.add(k.block(1.30, .11, .30, .025), "paint", body, local=tr(0, .395, s * 2.66), flat=True)
+        for t in (-1, 1):
+            b.add(k.block(.18, .26, .50, .03, (.8, .85)), "trim", body, local=tr(t * .76, .46, s * 2.64), flat=True)
+            b.add(k.bar(.09, .03, .34), "paint", body, local=tr(t * .76, .60, s * 2.63), color=GOLD)
+    # The cradle the ring stands in.
+    for s in (-1, 1):
+        o = [(-.74, 0), (.74, 0), (.66, .22), (.50, .40), (.22, .30), (-.22, .30), (-.50, .40), (-.66, .22)]
+        b.add(vm.slab(o, .18, .03, 1), "paint", body, local=tr(0, .54, s * .38), flat=True)
+        for t in (-1, 1):
+            b.add(vm.cylinder(.07, .07, .05, 8, .01), "paint", body, local=tr(t * .50, .70, s * .47) @ rot(s * 90, 0, 0), color=GOLD)
+    # Feed lines from the pylons to the cradle.
+    for s in (-1, 1):
+        for t in (-1, 1):
+            b.add(vm.tube([(s * 2.36, .62, t * .30), (s * 2.10, .62, t * .30), (s * 1.0, .62, t * .30), (s * .62, .64, t * .30)], .055, 6), "trim", body)
+            for x in (1.15, 1.75):
+                b.add(k.block(.12, .10, .18, .02), "paint", body, local=tr(s * x, .62, t * .30), color=GOLD, flat=True)
+
+
+def pylon(b, body, s):
+    m = tr(s * 2.75, .34, 0) @ rot(0, 0, s * 6)
+    b.add(k.block(1.04, .16, 1.40, .035), "trim", body, local=tr(s * 2.76, .42, 0), flat=True)
+    b.add(k.block(.94, .46, 1.24, .05, (.78, .80)), "paint", body, local=m @ tr(0, .36, 0), flat=True)
+    b.add(k.block(.62, 1.30, .72, .04, (.86, .92)), "trim", body, local=m @ tr(0, 1.10, 0), flat=True)
+    for t in (-1, 1):
+        # The two tines, wide at the shoulder, that hold the ring between them.
+        pts = [(0, .56, t * .42), (0, 1.15, t * .47), (0, 1.75, t * .46), (0, 2.75, t * .45), (0, 3.40, t * .38)]
+        secs = [[(-w, -d), (w, -d), (w, d * .3), (w * .68, d), (-w * .68, d), (-w, d * .3)] if t < 0 else
+                [(-w, d), (-w, -d * .3), (-w * .68, -d), (w * .68, -d), (w, -d * .3), (w, d)]
+                for w, d in ((.36, .12), (.35, .13), (.29, .12), (.27, .11), (.24, .09))]
+        b.add(k.bevel(k.sweep(pts, (1, 0, 0), [[(x, -y) for x, y in c] for c in secs]), .02), "paint", body, local=m, flat=True)
+        # Its lit strip in a dark slot, and gold straps across it.
+        b.add(k.block(.19, 1.62, .06, .02), "trim", body, local=m @ tr(0, 1.86, t * .555), flat=True)
+        b.add(k.block(.095, 1.48, .05, .015), STRIP, body, local=m @ tr(0, 1.86, t * .575), ao=False, flat=True)
+        for y, w in ((1.12, .74), (2.60, .60)):
+            b.add(k.block(w, .11, .16, .025), "paint", body, local=m @ tr(0, y, t * .555), color=GOLD, flat=True)
+        for y in (1.62, 2.10):
+            b.add(k.bar(.22, .05, .06), "trim", body, local=m @ tr(0, y, t * .585))
+        # The pin through the ring.
+        b.add(vm.cylinder(.17, .15, .10, 8, .02), "trim", body, local=m @ tr(0, 2.86, t * .50) @ rot(t * 90, 0, 0), flat=True)
+        b.add(vm.cylinder(.08, .06, .05, 6), "paint", body, local=m @ tr(0, 2.86, t * .60) @ rot(t * 90, 0, 0), color=GOLD, flat=True)
+        for x in (-.32, .32):
+            b.add(vm.cylinder(.05, .045, .05, 6), "trim", body, local=m @ tr(x, .54, t * .53) @ rot(0, 30, 0))
+    # A flying buttress down the outside.
+    pts = [(s * .44, .10, 0), (s * .47, .70, 0), (s * .42, 1.40, 0), (s * .24, 2.10, 0)]
+    b.add(k.bevel(k.sweep(pts, (0, 0, 1), [k.chamfered(2 * w, 2 * d, .03) for w, d in ((.17, .10), (.15, .09), (.12, .08), (.09, .06))]), .012), "paint", body, local=m, color=WORN, flat=True)
+    b.add(k.block(.20, .26, .30, .03), "trim", body, local=m @ tr(s * .24, 2.08, 0), flat=True)
+    # The head that ties the tines together, with the socket under the spire.
+    b.add(k.block(.60, .30, 1.04, .05, (.72, .74)), "paint", body, local=m @ tr(0, 3.44, 0), flat=True)
+    b.add(k.block(.66, .08, 1.10, .02), "trim", body, local=m @ tr(0, 3.28, 0), flat=True)
+    b.add(k.block(.30, .06, .30, .015), LIGHT, body, local=m @ tr(0, 3.60, 0), ao=False, flat=True)
+
+
+def spire(b, name):
+    n = b.bone(name)
+    sq = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+
+    def spike(rows):
+        return k.sweep([(0, y, 0) for y, _ in rows], (1, 0, 0), [[(x * w, z * w) for x, z in sq] for _, w in rows])
+    turn = rot(0, 45, 0)
+    b.add(k.bevel(spike([(.18, .05), (.36, .21), (.46, .215), (1.20, .02)]), .016), "paint", n, at=name, local=turn, flat=True)
+    b.add(k.block(.41, .07, .41, .015), "paint", n, at=name, local=turn @ tr(0, .41, 0), color=GOLD, flat=True)
+    b.add(spike([(.03, .008), (.12, .07), (.20, .075)]), LIGHT, n, at=name, local=turn, ao=False, flat=True)
+    for i in range(4):
+        b.add(k.bar(.045, .32, .02), LIGHT, n, at=name, local=turn @ rot(0, 90 * i, 0) @ tr(0, .68, .156) @ rot(-14.8, 0, 0), ao=False)
+
+
+RUNES = (  # strokes (x, y, w, h) on a tile about .3 wide
+    ((-.09, 0, .035, .16), (.03, .06, .17, .035), (.03, -.04, .17, .035)),
+    ((0, 0, .035, .18), (-.10, .04, .035, .10), (.10, -.04, .035, .10)),
+    ((0, .06, .24, .035), (-.06, -.03, .035, .12), (.06, -.03, .035, .12)),
+    ((-.08, -.05, .10, .035), (0, .01, .035, .16), (.08, .06, .10, .035)),
+)
+
+
+def portal(b, ring):
+    b.add(vm.lathe([(2.17, -.10), (2.17, .10), (2.40, .13), (2.40, -.13), (2.17, -.10)], 56, False, False), "trim", ring, at="Ring", local=FLAT)
+    for i in range(8):
+        mid = 45 * i + 22.5
+        b.add(k.bevel(arc(2.18, 2.54, .20, mid, 15.0), .012), "paint", ring, at="Ring", flat=True)
+        b.add(arc(2.50, 2.585, .09, mid, 11.0, 6, .02), "paint", ring, at="Ring", color=GOLD, flat=True)
+        for s in (-1, 1):
+            # A dark tile with a lit rune, upright as seen from the center.
+            t = rot(0, 0, mid - 90) @ tr(0, 2.355, s * .20) @ rot(0, 90 - 90 * s, 0)
+            b.add(k.plate(k.chamfered(.46, .27, .05), .04, .01), "trim", ring, at="Ring", local=t, flat=True)
+            for x, y, w, h in RUNES[i % 4]:
+                b.add(k.bar(w, h, .03), RUNE, ring, at="Ring", local=t @ tr(x, y, .02), ao=False)
+            for e in (-1, 1):
+                u = rot(0, 0, mid - 90 + e * 11.5) @ tr(0, 2.36, s * .20) @ rot(s * 90, 0, 0)
+                b.add(vm.cylinder(.04, .035, .035, 6), "trim", ring, at="Ring", local=u)
+    # Clamps: a dark jaw over the ring, cheek plates, and two crystals each.
+    for i in range(8):
+        a = rot(0, 0, 45 * i - 90)  # local +Y points away from the center
+        top = i == 2
+        b.add(k.block(.34, .56, .52, .04), "trim", ring, at="Ring", local=a @ tr(0, 2.38, 0), flat=True)
+        b.add(k.block(.42, .13, .40, .03, (.7, .8)), "paint", ring, at="Ring", local=a @ tr(0, 2.63, 0), color=GOLD, flat=True)
+        for s in (-1, 1):
+            o = [(-.13, -.20), (0, -.27), (.13, -.20), (.17, .10), (.10, .22), (-.10, .22), (-.17, .10)]
+            if top:
+                o = [(-.17, -.20), (0, -.34), (.17, -.20), (.34, .06), (.24, .27), (-.24, .27), (-.34, .06)]
+            f = a @ tr(0, 2.42, s * .27) @ rot(0, 90 - 90 * s, 0)
+            b.add(k.plate(o, .08, .02), "paint", ring, at="Ring", local=f, flat=True)
+            if top:
+                b.add(k.plate([(0, -.17), (.11, 0), (0, .17), (-.11, 0)], .06, .015), GEM, ring, at="Ring", local=f @ tr(0, .02, .05), ao=False, flat=True)
+            else:
+                b.add(vm.cylinder(.055, .045, .04, 6), "trim", ring, at="Ring", local=f @ tr(0, .04, .035) @ rot(90, 0, 0))
+            # The crystal leans in toward the field, clear of the dial.
+            c = a @ tr(0, 2.17, s * .20) @ rot(90 + s * 10, 0, 0)
+            b.add(k.crystal(.30, .065, 5, w=0), GEM, ring, at="Ring", local=c, ao=False, flat=True)
+            b.add(vm.cylinder(.085, .10, .08, 6), "trim", ring, at="Ring", local=a @ tr(0, 2.12, s * .20))
+
+
+def dial(b):
+    n = b.bone("Dial")
+    b.add(k.gear(2.15, 2.03, 48, .26, .045), "paint", n, at="Dial", color=GOLD, flat=True)
+    b.add(vm.lathe([(1.95, -.045), (1.95, .045), (2.04, .045), (2.04, -.045), (1.95, -.045)], 56, False, False), RUNE, n, at="Dial", local=FLAT, ao=False)
+    # Three index marks, so its turning shows.
+    for i in range(3):
+        b.add(k.block(.20, .17, .34, .025), "paint", n, at="Dial", local=rot(0, 0, 120 * i + 22.5) @ tr(0, 2.045, 0), color=SLATE, flat=True)
 
 
 def build(b):
+    dark_trim(b, "343A48", TRIM)
     body = b.bone("Body")
-
-    # -- Dais: two hex tiers (corners to the sides, like the old dais).
-    b.add(_flat(slab(_hex(3.45), 0.35, bevel=0.06, segs=2), 0.175), "trim", body, at="Body")
-    b.add(_flat(slab(_hex(2.88), 0.22, bevel=0.05, segs=2), 0.45), "paint", body, at="Body")
-    # A sunken lit channel round the upper tier.
-    b.add(torus(2.32, 0.04, segs=48, minor_segs=5, squash=0.6), "part:0/2", body, at="Body", local=tr(0, 0.565, 0))
-    b.add(torus(2.2, 0.03, segs=48, minor_segs=4, squash=0.5), "trim", body, at="Body", local=tr(0, 0.56, 0))
-    # Corner bollards on the lower tier and radial seams across its top.
-    for k in range(6):
-        a = math.radians(60 * k)
-        x, z = math.cos(a) * 3.12, -math.sin(a) * 3.12
-        b.add(cylinder(0.16, 0.12, 0.26, segs=8, bevel=0.03), "paint", body, at="Body", local=tr(x, 0.35, z))
-        b.add(cylinder(0.07, 0.05, 0.05, segs=8), "paint", body, at="Body", local=tr(x, 0.6, z))
-        mx, mz = math.cos(a + math.pi / 6), -math.sin(a + math.pi / 6)
-        b.add(tube([(mx * 2.56, 0.355, mz * 2.56), (mx * 2.92, 0.355, mz * 2.92)], 0.025, segs=4), "paint", body,
-              at="Body")
-    # Steps up to the front and back of the ring.
-    for sz in (-1, 1):
-        for k in range(2):
-            b.add(rbox(1.6 - k * 0.3, 0.14, 0.34, bevel=0.2, segs=1), "paint", body, at="Body",
-                  local=tr(0, 0.42 + k * 0.12, sz * (2.68 - k * 0.24)))
-
-    # -- Pylons: the old pylons' places and lean (6 degrees in at the top).
-    for s, glow in ((-1, "part:0/4"), (1, "part:0/7")):
-        # The foot stands on the lower tier, sunk into the upper one.
-        lean = tr(s * 2.55, 0.35, 0.0) @ rot(0, 0, s * 6)
-        b.add(loft([
-            (0.0, 0.46, 0.44, 3.2),
-            (0.5, 0.42, 0.42, 3.2),
-            (2.2, 0.36, 0.42, 3.2),
-            (3.55, 0.3, 0.38, 3.0),
-        ], segs=16, cap0=0.0, cap1=0.15), "paint", body, at="Body", local=lean)
-        # A collar at the foot and one under the ring.
-        for y, r in ((0.1, 1.1), (2.65, 1.08)):
-            b.add(loft([(y - 0.08, 0.46 * r, 0.44 * r, 3.2), (y + 0.08, 0.44 * r, 0.43 * r, 3.2)], segs=16,
-                       cap0=0.0, cap1=0.0), "trim", body, at="Body", local=lean)
-        # Outer buttress fin, standing on the lower tier (toe inside the old
-        # silhouette's 3.31 m) and hugging the pylon's leaning outer face.
-        out = [(2.88, 0.35), (3.28, 0.35), (3.22, 0.7), (2.98, 2.1), (2.8, 3.1), (2.7, 3.1)]
-        fin = slab([(s * x, y) for x, y in (out if s > 0 else list(reversed(out)))], 0.16, bevel=0.03, segs=1)
-        b.add(fin, "trim", body, at="Body")
-        # Lit strip down the inner front face (the old strip's part).
-        b.add(rbox(0.1, 2.6, 0.08, bevel=0.3, segs=1), glow, body, at="Body",
-              local=tr(s * 2.27, 2.1, 0.44) @ rot(0, 0, s * 6))
-        b.add(rbox(0.1, 2.6, 0.08, bevel=0.3, segs=1), glow, body, at="Body",
-              local=tr(s * 2.27, 2.1, -0.44) @ rot(0, 0, s * 6))
-        # Spire cap: a faceted four-sided crystal tip, leaning out a little.
-        cap = loft([(0.0, 0.34, 0.34, 1.0), (0.25, 0.3, 0.3, 1.0), (1.05, 0.02, 0.02, 1.0)], segs=4,
-                   cap0=0.0, cap1=None)
-        b.add(cap, "trim", body, at="Body", local=lean @ tr(0, 3.56, 0) @ rot(0, 45, s * -16))
-
-    # -- Ring: a chamfered band with a stepped inner lip, standing upright
-    # and facing +Z (lathe round Y, then turned so Y -> Z).
-    ring = b.bone("Ring")
-    stand = rot(90, 0, 0)
-    band = lathe([(2.06, -0.12), (2.06, 0.12), (2.12, 0.17), (2.42, 0.17), (2.53, 0.09), (2.53, -0.09),
-                  (2.42, -0.17), (2.12, -0.17), (2.06, -0.12)], segs=56, cap0=False, cap1=False)
-    b.add(band, "paint", ring, at="Ring", local=stand)
-    # Raised rims on both faces.
-    for zf in (-1, 1):
-        b.add(torus(2.3, 0.035, segs=56, minor_segs=4), "trim", ring, at="Ring", local=tr(0, 0, zf * 0.17) @ stand)
-    # The lit inner channel (the old inner glow ring's part).
-    b.add(lathe([(1.97, -0.06), (1.97, 0.06), (2.07, 0.06), (2.07, -0.06), (1.97, -0.06)], segs=56,
-                cap0=False, cap1=False), "part:0/9/1", ring, at="Ring", local=stand)
-    # Eight clamp emitters, each a bracket over the band with a crystal
-    # pointing in toward the field.
-    for i, glow in enumerate(EMITTERS):
-        a = 45 * i
-        place = rot(0, 0, a)
-        b.add(rbox(0.6, 0.36, 0.48, bevel=0.2, segs=1), "trim", ring, at="Ring", local=place @ tr(2.32, 0, 0))
-        b.add(rbox(0.16, 0.42, 0.52, bevel=0.25, segs=1), "paint", ring, at="Ring", local=place @ tr(2.6, 0, 0))
-        crystal = loft([(0.0, 0.07, 0.11, 1.0), (0.12, 0.08, 0.13, 1.0), (0.3, 0.01, 0.02, 1.0)], segs=4,
-                       cap0=0.0, cap1=None)
-        # Loft runs along +Y: turn it to point inward (-X in emitter space).
-        b.add(crystal, glow, ring, at="Ring", local=place @ tr(2.06, 0, 0) @ rot(0, 0, 90))
-        for zf in (-1, 1):
-            b.add(cylinder(0.035, 0.03, 0.03, segs=6), "paint", ring, at="Ring",
-                  local=place @ tr(2.45, 0.1, zf * 0.24) @ rot(zf * 90, 0, 0))
-
+    dais(b, body)
+    for s in (-1, 1):
+        pylon(b, body, s)
+    portal(b, b.bone("Ring"))
+    dial(b)
+    spire(b, "SpireL")
+    spire(b, "SpireR")
     # The field (see-through spinning discs) and its pulsing heart.
     for path in ("0/9/18/0/0", "0/9/18/1/0", "0/9/18/2/0", "0/9/18/3"):
         b.keep_part(path)

@@ -10,6 +10,8 @@ extends Camera3D
 ## zooms further, see key_pan).
 ## Left-click or drag on the minimap to look somewhere else: while locked the
 ## camera goes back to your champion when you let go; while unlocked it stays.
+## When you respawn, an unlocked camera jumps to your champion once and stays
+## unlocked (if you are holding a look somewhere else, as soon as you let go).
 ##
 ## Settings (F10) > Camera extras, each switchable (Display.camera_option):
 ## hold an ally camera key (Alt + 1-4) or an ally portrait to look at that
@@ -30,6 +32,8 @@ var locked := true
 ## is bound to other actions, so only spectators get it), and Ctrl+Shift+wheel
 ## zooms over the much wider SPECTATOR_ZOOM range.
 var key_pan := false
+## Whether the mouse at the edge of the screen moves the camera.
+var edge_pan := true
 var zoom := 1.0
 ## The mouse wheel's zoom range, and the spectators' Ctrl+Shift+wheel range.
 const ZOOM_RANGE := Vector2(0.6, 1.5)
@@ -52,6 +56,10 @@ var _glide_from := Vector3.ZERO
 var _last_follow_pos = null
 ## The camera looked somewhere else last frame (peek, ally, alert, preview).
 var _looked_away := false
+## The followed champion was dead last frame.
+var _was_dead := false
+## They respawned: an unlocked camera still has to jump to them.
+var _respawn_snap := false
 ## Locked camera held away by the pan keys or a drag, or null.
 var _pan_look = null
 ## Mouse position at the last frame of a camera drag (middle button), or null.
@@ -59,6 +67,26 @@ var _drag_last = null
 ## Moves the camera to look at ground point `p` (spectator camera jumps).
 func look_at_point(p: Vector3) -> void:
 	_focus = Game.clamp_to_map(p)
+	_apply()
+
+
+func looking_at() -> Vector3:
+	return _focus
+
+
+## Moves the camera as if the ground were pulled by `m` (meters).
+func drag_by(m: Vector2) -> void:
+	look_at_point(_focus - Vector3(m.x, 0.0, m.y))
+
+
+## Puts ground point `p` at screen point `spot`, at zoom `z` (Top Plays, which
+## show in one part of the screen).
+func frame(p: Vector3, spot: Vector2, z: float) -> void:
+	zoom = z
+	_focus = p
+	_apply()
+	# The camera's angle never changes, so moving it moves the picture as much.
+	_focus += p - _ground_at(spot)
 	_apply()
 
 
@@ -129,6 +157,7 @@ func _process(delta: float) -> void:
 		_preview_left -= delta
 		if _preview_left <= 0.0:
 			_preview = null
+	_note_respawn(has_follow)
 	if _peek != null:
 		_look(_peek, has_follow)
 		return
@@ -149,6 +178,10 @@ func _process(delta: float) -> void:
 	if away != null:
 		_look(away, has_follow)
 		return
+	if _respawn_snap:
+		_respawn_snap = false
+		if not locked:
+			_focus = follow.global_position
 	# Space typed into a text box (the shop search) must not grab the camera.
 	var typing := _typing()
 	if has_follow and (locked or (not key_pan and Input.is_action_pressed("center_camera") and not typing)):
@@ -172,11 +205,15 @@ func _process(delta: float) -> void:
 		var m := vp.get_mouse_position()
 		var vsize := vp.get_visible_rect().size
 		var pan := Vector3.ZERO
-		if m.x <= EDGE_PAN_MARGIN:
+		if not edge_pan:
+			pass
+		elif m.x <= EDGE_PAN_MARGIN:
 			pan.x -= 1.0
 		elif m.x >= vsize.x - EDGE_PAN_MARGIN:
 			pan.x += 1.0
-		if m.y <= EDGE_PAN_MARGIN:
+		if not edge_pan:
+			pass
+		elif m.y <= EDGE_PAN_MARGIN:
 			pan.z -= 1.0
 		elif m.y >= vsize.y - EDGE_PAN_MARGIN:
 			pan.z += 1.0
@@ -195,6 +232,21 @@ func _process(delta: float) -> void:
 	_apply()
 
 
+## Sets _respawn_snap on the frame the player's champion comes back to life.
+## Spectators keep their camera where they put it.
+func _note_respawn(has_follow: bool) -> void:
+	if not has_follow or key_pan:
+		_was_dead = false
+		_respawn_snap = false
+		return
+	var dead: bool = not follow.alive
+	if dead:
+		_respawn_snap = false
+	elif _was_dead:
+		_respawn_snap = true
+	_was_dead = dead
+
+
 ## A player's (not a spectator's) arrow-key and middle-drag pan this frame,
 ## as a ground offset, or null when neither is in use.
 func _player_pan(delta: float):
@@ -210,7 +262,7 @@ func _player_pan(delta: float):
 			out += keys.limit_length(1.0) * EDGE_PAN_SPEED * Display.edge_pan_speed * delta
 			used = true
 	var m := get_viewport().get_mouse_position()
-	if _held("camera_drag"):
+	if _dragging():
 		if _drag_last is Vector2 and m != _drag_last:
 			# The ground under the cursor stays under it (grab and drag).
 			out += _ground_at(_drag_last) - _ground_at(m)
@@ -221,9 +273,21 @@ func _player_pan(delta: float):
 	return out if used else null
 
 
+func _dragging() -> bool:
+	if not _held("camera_drag"):
+		return false
+	if not _typing():
+		return true
+	# Keep mouse drag available when a letter is also bound.
+	for event in InputMap.action_get_events("camera_drag"):
+		if event is InputEventMouseButton and Input.is_mouse_button_pressed(event.button_index):
+			return true
+	return false
+
+
 ## True while a pan key or the drag button is held.
 func _panning() -> bool:
-	if _held("camera_drag"):
+	if _dragging():
 		return true
 	for d in ["up", "down", "left", "right"]:
 		if _held("camera_pan_" + d):
@@ -257,7 +321,8 @@ static func _held(action: String) -> bool:
 
 
 func _typing() -> bool:
-	return get_viewport().gui_get_focus_owner() is LineEdit
+	var focus := get_viewport().gui_get_focus_owner()
+	return focus is LineEdit or focus is TextEdit
 
 
 ## Where the Settings > Camera extras want the camera this frame, or null:

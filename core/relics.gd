@@ -157,7 +157,7 @@ static func _phase_opener(champ, target, dealt: float) -> void:
 	_note_combat(champ)
 	if Game.match_time - last < r.at(r.amount_b, t) or not target.alive or target.in_stasis():
 		return
-	target.take_damage(target.max_hp * r.at(r.duration, t) / 100.0, champ, Unit.DMG_TRUE)
+	target.take_damage_as(r, target.max_hp * r.at(r.duration, t) / 100.0, champ, Unit.DMG_TRUE)
 	Game.emit_fx("relic", target, null, {"relic": r, "cue": "opener", "source": champ})
 
 
@@ -214,7 +214,7 @@ static func on_attack(champ, target) -> void:
 			best_d = d
 			best = e
 	if best != null:
-		best.take_damage(champ.attack_damage * r.at(r.amount, t) / 100.0, champ, champ.attack_damage_type)
+		best.take_damage_as(r, champ.attack_damage * r.at(r.amount, t) / 100.0, champ, champ.attack_damage_type)
 		Game.emit_fx("relic", best, null, {"relic": r, "cue": "pierce", "source": champ, "target": target})
 
 

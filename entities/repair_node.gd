@@ -25,10 +25,9 @@ var known_ready_at: Array = []
 var watcher_ready_at: Array = []
 
 var _core: MeshInstance3D
-var _core_mat: StandardMaterial3D
 var _marker: MeshInstance3D
 var _motes: CPUParticles3D
-var _lights: Array[StandardMaterial3D] = []
+var _lamp: StandardMaterial3D
 ## Whether the visuals last showed it lit (null before the first frame), so
 ## the take and relight moments play once.
 var _shown_lit = null
@@ -70,41 +69,18 @@ func _note_seen() -> void:
 			known_ready_at[t] = ready_at
 
 
-## Lit Hull look (visuals/prop_look.gd): a painted service pad with an ink
-## border and three cradle arms holding the repair gem; an NpcCue marker
-## (dashed edge, inward chevrons, circling motes) shows the pickup reach, and
-## small lights on the arms go dark with the gem.
+## The service pad and its repair arms holding a lit cross
+## (SharedGear.repair_node); an NpcCue marker (dashed edge, inward chevrons,
+## circling motes) shows the pickup reach, and the lights on the arms go dark
+## with the cross.
 func _ready() -> void:
 	if not Game.presentation:
 		return
-	var look: Array = PropLook.GEAR
-	var paint := PropLook.body(look[0].darkened(0.15), look[3])
-	var trim := PropLook.trim(look[1], look[3])
-	var pad := PropLook.part(self, PropLook.cyl(pickup_radius + 0.25, pickup_radius + 0.35, 0.1, 6), trim, Vector3(0, 0.05, 0))
-	pad.set_meta("sharp", true)
-	PropLook.part(self, PropLook.cyl(pickup_radius - 0.1, pickup_radius, 0.06, 6), paint, Vector3(0, 0.12, 0)).set_meta("sharp", true)
-	PropLook.part(self, PropLook.cyl(0.32, 0.42, 0.3), trim, Vector3(0, 0.3, 0))
-	for i in 3:
-		var arm := Node3D.new()
-		arm.rotation.y = TAU * i / 3.0
-		add_child(arm)
-		PropLook.part(arm, PropLook.box(Vector3(0.14, 0.75, 0.14)), paint, Vector3(0.36, 0.62, 0), Vector3(0, 0, -18))
-		var lamp := PropLook.light(PAD_COL)
-		_lights.append(lamp)
-		PropLook.part(arm, PropLook.box(Vector3(0.05, 0.3, 0.06)), lamp, Vector3(0.47, 0.66, 0), Vector3(0, 0, -18), false)
-	_core = MeshInstance3D.new()
-	var gem := SphereMesh.new()
-	gem.radius = 0.32
-	gem.height = 0.64
-	gem.radial_segments = 6
-	gem.rings = 2
-	_core.mesh = gem
-	_core.position.y = 1.0
-	_core_mat = PropLook.light(PAD_COL, ArtDirection.CORE_ENERGY)
-	_core.material_override = _core_mat
-	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_core)
-	PropLook.soften(self, look[2])
+	var model := SharedGear.repair_node(PAD_COL)
+	model.scale = Vector3.ONE * pickup_radius / SharedGear.NODE_REACH
+	add_child(model)
+	_lamp = SharedGear.mat(model, "Lamp")
+	_core = model.get_node("Core")
 	_marker = NpcCue.marker(self, pickup_radius, Color(PAD_COL, 0.7), 6, 0.16)
 	_motes = PropLook.motes(_core, PAD_COL, {"sphere": 0.35, "amount": 8, "speed": 0.45, "life": 1.4})
 
@@ -120,8 +96,7 @@ func _process(delta: float) -> void:
 		if _shown_lit != null and lit != _shown_lit:
 			_play_lit_change(lit)
 		if _shown_lit != lit:
-			for m in _lights:
-				m.emission_energy_multiplier = PropLook.LIGHT_ENERGY if lit else PropLook.DIM_ENERGY
+			_lamp.emission_energy_multiplier = PropLook.LIGHT_ENERGY if lit else PropLook.DIM_ENERGY
 			NpcCue.set_marker_color(_marker, Color(PAD_COL, 0.7) if lit else Color(DarkRelay.SIGNAL, 0.18))
 			_motes.emitting = lit
 		_shown_lit = lit
@@ -153,8 +128,8 @@ func take(champ) -> void:
 		champ.mana = minf(champ.max_mana, champ.mana + champ.max_mana * heal_pct)
 
 
-## Visual only. Taken: the gem bursts into rising repair motes and a ring
-## rolls out. Relit: motes draw in to the cradle and the gem flashes back.
+## Visual only. Taken: the cross bursts into rising repair motes and a ring
+## rolls out. Relit: motes draw in to the cradle and the cross flashes back.
 func _play_lit_change(lit: bool) -> void:
 	if not AbilityFx.enabled() or not is_inside_tree():
 		return

@@ -32,14 +32,14 @@ const SALVAGE := [Color("A88A55"), Color("3B3632"), 0.2, 0.035]
 ## Neutral jungle creatures, by CampData.model_id. Natural, slightly muted
 ## hues that stay clear of the team blue, red and green.
 const WILD := {
-	"minor_a": [Color("9C7458"), Color("3A2C28"), 0.45, 0.05],      # Shardback: rust shell
+	"minor_a": [Color("9C7458"), Color("3A2C28"), 0.45, 0.034],     # Shardback: rust shell
 	"minor_b": [Color("8A7AAE"), Color("3A3150"), 0.9, 0.05],       # Drift jelly: lilac bell
 	"minor_c": [Color("8C8576"), Color("37332E"), 0.3, 0.05],       # Scrap hound: weathered scrap
 	"major": [Color("6E6488"), Color("2A2436"), 0.45, 0.035],       # Hollow warden: dusk violet
-	"prism_koi": [Color("D7D3E0"), Color("4A4560"), 0.9, 0.04],
-	"scrap_scout": [Color("8C8576"), Color("37332E"), 0.3, 0.05],
-	"raider": [Color("7A6A5C"), Color("2E2824"), 0.3, 0.045],
-	"sentinel": [Color("8A8F9C"), Color("2F333D"), 0.3, 0.035],
+	"prism_koi": [Color("D7D3E0"), Color("4A4560"), 0.9, 0.026],
+	"scrap_scout": [Color("8C8576"), Color("37332E"), 0.3, 0.034],
+	"raider": [Color("7A6A5C"), Color("2E2824"), 0.3, 0.032],
+	"sentinel": [Color("8A8F9C"), Color("2F333D"), 0.3, 0.025],
 	"salvage_hauler": SALVAGE,
 	"relay_beast": [Color("5E5A7E"), Color("23202F"), 0.9, 0.025],  # Leviathan: deep slate violet
 }

@@ -82,6 +82,9 @@ func _run() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
 	Game.picked_team_size = 1
+	# Headless windows start at 64x64, where the HUD's own buttons cover
+	# everything. Test at a size people play at.
+	get_window().size = Vector2i(1280, 720)
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	for n in get_tree().root.find_children("*", "BotAI", true, false):

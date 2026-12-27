@@ -59,15 +59,15 @@ display_name = "Quasar"
 kind = "channel_beam"
 cooldown = 100.0
 mana_cost = 120.0
-damage = 145.0
-ap_ratio = 0.45
+damage = 157.0
+ap_ratio = 0.49
 damage_type = "energy"
 cast_range = 20.0
 width = 1.2
 delay = 0.4
 duration = 3.0
 sweep_speed = 35.0
-damage_per_rank = 60.0
+damage_per_rank = 65.0
 cooldown_per_rank = -15.0
 
 [sub_resource type="Resource" id="Resource_passive"]

@@ -24,22 +24,25 @@ ACCOUNTS_REQUIRE_DEV=$(account_setting ACCOUNTS_REQUIRE_DEV)
 export ACCOUNTS_INSTANCE ACCOUNTS_MODE ACCOUNTS_AUDIENCE ACCOUNTS_PUBLIC_URL ACCOUNTS_REQUIRE_DEV
 port=$1
 set --
-# Only the decision log follows the instance service's EXTRA_ARGS. Match
+# Only decision logging and build checks follow the instance's EXTRA_ARGS. Match
 # ports, replay sharing and lobby options keep their existing settings.
-if awk '
+extra_enabled() {
+    awk -v flag="$1" '
     /^[[:space:]]*EXTRA_ARGS=/ {
         sub(/^[[:space:]]*EXTRA_ARGS=[[:space:]]*/, "")
         gsub(/^[\"\047]|[\"\047][[:space:]]*$/, "")
         enabled = 0
         for (i = 1; i <= NF; i++) {
-            if ($i == "--decision-log" || $i == "--decision-log=true") enabled = 1
-            if ($i == "--decision-log=false") enabled = 0
+            if ($i == flag) enabled = 1
+            if (flag == "--decision-log" && $i == "--decision-log=true") enabled = 1
+            if (flag == "--decision-log" && $i == "--decision-log=false") enabled = 0
         }
     }
     END { exit !enabled }
-' "/etc/moba/$INST.env"; then
-    set -- "$@" --decision-log
-fi
+    ' "/etc/moba/$INST.env"
+}
+if extra_enabled --decision-log; then set -- "$@" --decision-log; fi
+if extra_enabled --build-check; then set -- "$@" --build-check; fi
 [ "${TOURNAMENT:-false}" != true ] || set -- "$@" --tournament
 [ -z "${SERIES:-}" ] || set -- "$@" "--series=$SERIES"
 [ -z "${TEAM_NAMES:-}" ] || set -- "$@" "--team-names=$TEAM_NAMES"
@@ -47,6 +50,10 @@ fi
 [ -z "${ADMIN_PASSWORD:-}" ] || set -- "$@" "--admin-password=$ADMIN_PASSWORD"
 [ -z "${SPECTATOR_DELAY:-}" ] || set -- "$@" "--spectator-delay=$SPECTATOR_DELAY"
 [ -z "${EVENT_MATCH:-}" ] || set -- "$@" "--event-match=$EVENT_MATCH"
+[ -z "${SERIES_WINS:-}" ] || set -- "$@" "--series-wins=$SERIES_WINS"
+[ -z "${START_WINS:-}" ] || set -- "$@" "--start-wins=$START_WINS"
+[ -z "${USED_VOYAGERS:-}" ] || set -- "$@" "--used-voyagers=$USED_VOYAGERS"
+[ -z "${RANKED_MATCH:-}" ] || set -- "$@" "--ranked-match=$RANKED_MATCH"
 [ -z "${FIRST_TEAM:-}" ] || set -- "$@" "--first-team=$FIRST_TEAM"
 [ -z "${RESULTS_DIR:-}" ] || set -- "$@" "--results-dir=$RESULTS_DIR"
 case "${OFFICIAL:-}" in

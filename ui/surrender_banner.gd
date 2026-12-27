@@ -29,6 +29,7 @@ var _sub: Label
 var _yes: Button
 var _no: Button
 var _left := 0.0
+var _shop: ShopPanel
 
 
 func _ready() -> void:
@@ -108,18 +109,21 @@ func start_vote() -> void:
 		scene.surrender()
 
 
-## Ally portraits placed on the right edge (Settings > Camera) sit in the
-## same band: move the box and the button left of them.
-func _dodge_portraits() -> void:
+## Keep the vote accessible beside the scaled shop, even in a narrow window.
+func _place_controls(shop_open: bool) -> void:
 	var right := 16.0
 	if Display.portrait_place == "right":
 		right = 12.0 + AllyPortraits.VSIZE.x + 12.0
-	if is_equal_approx(_panel.offset_right, -right):
-		return
-	_panel.offset_right = -right
-	_panel.offset_left = -right - SIZE.x
-	_start.offset_right = -right
-	_start.offset_left = -right - 96.0
+	if not is_equal_approx(_start.offset_right, -right):
+		_start.offset_left = -right - 96.0
+		_start.offset_right = -right
+	if shop_open:
+		# Keep the vote full size. Only overlap the catalog when the margin is too narrow.
+		var edge := maxf(8.0 + SIZE.x, _shop.get_global_rect().position.x - 8.0)
+		right = get_viewport().get_visible_rect().size.x - edge
+	if not is_equal_approx(_panel.offset_right, -right):
+		_panel.offset_right = -right
+		_panel.offset_left = -right - SIZE.x
 
 
 func vote(yes: bool) -> void:
@@ -140,8 +144,14 @@ func _process(delta: float) -> void:
 	var on := bool(s.get("active", false)) and not Game.game_over \
 		and not (net != null and Game.is_eliminated(net.my_team))
 	_panel.visible = on
-	_dodge_portraits()
-	_start.visible = not on and Game.match_time >= _earliest and scene != null \
+	# Online the player HUD can arrive with the first spawn.
+	if not is_instance_valid(_shop) and scene != null:
+		for child in scene.find_children("*", "Hud", false, false):
+			_shop = child._shop
+			break
+	var shop_open := is_instance_valid(_shop) and _shop.is_visible_in_tree()
+	_place_controls(shop_open)
+	_start.visible = not on and not shop_open and Game.match_time >= _earliest and scene != null \
 		and scene.has_method("can_surrender") and scene.can_surrender()
 	if not on:
 		return

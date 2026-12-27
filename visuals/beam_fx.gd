@@ -3,7 +3,7 @@ extends RefCounted
 ## Looks for the roadmap shot systems: beams (BeamEffect: Quasar's Pulse and
 ## Quasar), lenses (LensEffect: Lensing) and late shots (DelayedStrike:
 ## Tachyon's Lead Shot, Echo Round and Causality Loop), plus Tachyon's Pre-fire
-## tracer and the stance flashes of Solstice. Presentation only: built with
+## tracer. Presentation only: built with
 ## AbilityFx's primitives in each ability's FxCatalog recipe, team bands from
 ## AbilityFx.mark_zone and Game.team_color.
 
@@ -18,7 +18,7 @@ static func dress_beam(beam) -> void:
 		return
 	var d := BeamDraw.new()
 	d.beam = beam
-	d.rec = FxCatalog.recipe(beam.fx_style, "beam")
+	d.rec = FxCatalog.recipe(beam.fx_style, "beam", beam)
 	d.hostile = AbilityFx.is_hostile(beam.team)
 	d.top_level = true
 	beam.add_child(d)
@@ -74,6 +74,7 @@ class BeamDraw extends Node3D:
 	var _glow: Array[MeshInstance3D] = []
 	var _core: Array[MeshInstance3D] = []
 	var _band: Array[MeshInstance3D] = []
+	var _edge: Array[MeshInstance3D] = []
 	var _aim_mat: StandardMaterial3D
 	var _band_mat: StandardMaterial3D
 	var _glow_mat: ShaderMaterial
@@ -81,9 +82,14 @@ class BeamDraw extends Node3D:
 	var _sparks: CPUParticles3D
 	var _flashed := false
 	var _t := 0.0
+	## The Voyager's kit draws the light itself: only the aiming line and thin
+	## edges at the beam's real width are drawn here.
+	var _own := false
 
 	func build() -> void:
 		var tc := Game.team_color(beam.team)
+		var kit := FxKit.for_rec(rec)
+		_own = kit != null and kit.dress(beam, self, rec)
 		_aim_mat = DarkRelay.glow_mat(Color(rec.accent, 0.6), 1.4)
 		_aim_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_band_mat = DarkRelay.glow_mat(tc, 2.4 if hostile else 1.4)
@@ -102,8 +108,16 @@ class BeamDraw extends Node3D:
 			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(band)
 			_band.append(band)
+			if _own:
+				var other := band.duplicate() as MeshInstance3D
+				add_child(other)
+				_edge.append(other)
+				continue
 			_glow.append(BeamFx._segment_mesh(self, _glow_mat))
 			_core.append(BeamFx._segment_mesh(self, _core_mat))
+		if _own:
+			_update(0.0)
+			return
 		var s := AbilityFx.motif_spec(rec, "aura", 1.0, true)
 		s.erase("ring")
 		s["world"] = true
@@ -141,13 +155,25 @@ class BeamDraw extends Node3D:
 				var basis := Basis.looking_at(flat.normalized(), Vector3.UP)
 				_aim[i].global_transform = Transform3D(basis * Basis.from_scale(Vector3(w * (0.25 if charging else 0.12), 0.02, flat.length())), (a + b) * 0.5 + Vector3(0, 0.08, 0))
 				var bw: float = (0.16 if hostile else 0.08)
-				_band[i].global_transform = Transform3D(basis * Basis.from_scale(Vector3(w + bw, 0.015, flat.length())), (a + b) * 0.5 + Vector3(0, 0.05, 0))
+				if _own:
+					var side := basis.x * (w + bw) * 0.5
+					var thin := Basis.from_scale(Vector3(bw * 0.7, 0.015, flat.length()))
+					_band[i].global_transform = Transform3D(basis * thin, (a + b) * 0.5 + side + Vector3(0, 0.05, 0))
+					_edge[i].global_transform = Transform3D(basis * thin, (a + b) * 0.5 - side + Vector3(0, 0.05, 0))
+				else:
+					_band[i].global_transform = Transform3D(basis * Basis.from_scale(Vector3(w + bw, 0.015, flat.length())), (a + b) * 0.5 + Vector3(0, 0.05, 0))
+			if _own:
+				_edge[i].visible = _band[i].visible
+				continue
 			if has:
 				BeamFx.place_segment(_glow[i], a + lift, b + lift, w * 0.5)
 				BeamFx.place_segment(_core[i], a + lift, b + lift, w * 0.18)
 			else:
 				_glow[i].visible = false
 				_core[i].visible = false
+		_aim_mat.albedo_color.a = 0.55 if charging else 0.25
+		if _own:
+			return
 		var alpha := 0.0
 		if beam.channel:
 			if live:
@@ -158,7 +184,6 @@ class BeamDraw extends Node3D:
 			alpha = clampf(1.0 - (beam._time - beam.delay) / BeamEffect.LINGER, 0.0, 1.0)
 		_glow_mat.set_shader_parameter("alpha", alpha)
 		_core_mat.set_shader_parameter("alpha", alpha)
-		_aim_mat.albedo_color.a = 0.55 if charging else 0.25
 		if (live or (not charging and not beam.channel)) and not _flashed:
 			_flashed = true
 			_fire_flash(pts)
@@ -196,12 +221,21 @@ class BeamDraw extends Node3D:
 static func dress_lens(lens) -> void:
 	if not is_instance_valid(lens) or not lens.is_inside_tree():
 		return
-	var rec := FxCatalog.recipe(lens.fx_style, "lens")
+	var rec := FxCatalog.recipe(lens.fx_style, "lens", lens)
 	var d := LensDraw.new()
 	d.lens = lens
 	lens.add_child(d)
 	var tc := Game.team_color(lens.team)
 	var hostile := AbilityFx.is_hostile(lens.team)
+	var m := AbilityFx.ground_decal(d, Vector3.ZERO, rec, 0.9, tc, rec.ground if rec.ground != "" else "rings")
+	AbilityFx.mark_zone(m, lens.team, lens.ability)
+	m.set_shader_parameter("progress", 1.0)
+	m.set_shader_parameter("spin", 1.5)
+	if hostile:
+		AbilityFx.shock_ring(d, Vector3.ZERO, tc, 1.0, 0.5, 0.14)
+	var kit := FxKit.for_rec(rec)
+	if kit != null and kit.dress(lens, d, rec):
+		return
 	var ring := MeshInstance3D.new()
 	var tor := TorusMesh.new()
 	tor.inner_radius = 0.48
@@ -224,10 +258,6 @@ static func dress_lens(lens) -> void:
 	inner.position = Vector3(0, 1.2, 0)
 	inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	d.add_child(inner)
-	var m := AbilityFx.ground_decal(d, Vector3.ZERO, rec, 0.9, tc, rec.ground if rec.ground != "" else "rings")
-	AbilityFx.mark_zone(m, lens.team, lens.ability)
-	m.set_shader_parameter("progress", 1.0)
-	m.set_shader_parameter("spin", 1.5)
 	var s := AbilityFx.motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [0.8, 0.9]
 	s["radial"] = -2.0
@@ -235,8 +265,6 @@ static func dress_lens(lens) -> void:
 	s["dir"] = Vector3.ZERO
 	s["amount"] = 14
 	AbilityFx.particles(d, s)
-	if hostile:
-		AbilityFx.shock_ring(d, Vector3.ZERO, tc, 1.0, 0.5, 0.14)
 
 
 static func _lens_glass(rec: Dictionary) -> ShaderMaterial:
@@ -263,11 +291,12 @@ class LensDraw extends Node3D:
 			ring.scale = Vector3.ONE * (1.0 + 0.06 * sin(Time.get_ticks_msec() * 0.008))
 			if left < 0.6:
 				ring.scale *= maxf(left / 0.6, 0.05)
-		if lens.used and not _flared:
+		# Without a ring the Voyager's kit draws the lens and its flare.
+		if lens.used and not _flared and ring != null:
 			_flared = true
 			var root := AbilityFx.spawn_root(lens.global_position, 0.8)
 			if root != null:
-				var rec := FxCatalog.recipe(lens.fx_style, "lens")
+				var rec := FxCatalog.recipe(lens.fx_style, "lens", lens)
 				AbilityFx.nova(root, Vector3(0, 1.2, 0), rec.accent, 1.4, 0.35)
 				AbilityFx.burst(root, Vector3(0, 1.2, 0), rec, 1.0)
 
@@ -279,16 +308,21 @@ class LensDraw extends Node3D:
 static func dress_delayed(strike) -> void:
 	if not is_instance_valid(strike) or not strike.is_inside_tree():
 		return
-	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot")
+	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot", strike)
 	var d := DelayDraw.new()
 	d.strike = strike
 	d.rec = rec
 	strike.add_child(d)
+	d._show()
+	var kit := FxKit.for_rec(rec) if rec.form == "kit" else null
 	if strike.mode == "point":
 		var edge: Color = AbilityFx.rim_for(strike.ability)[0]
 		d.mat = AbilityFx.ground_decal(d, Vector3.ZERO, rec, strike.radius, edge, rec.ground if rec.ground != "" else "reticle")
 		AbilityFx.mark_zone(d.mat, strike.team, strike.ability)
 		d.mat.set_shader_parameter("progress", 0.0)
+		if kit != null:
+			kit.warn(strike, d, rec)
+			return
 		# A ring that closes on the spot as the shot gets there.
 		d.closer = AbilityFx.collapse_ring(d, Vector3.ZERO, rec.accent, strike.radius * 2.2, 0.0, 0.06)
 		var s := AbilityFx.motif_spec(rec, "aura", 1.0, true)
@@ -298,6 +332,8 @@ static func dress_delayed(strike) -> void:
 		s["amount"] = 14
 		AbilityFx.particles(d, s)
 	else:
+		if kit != null:
+			kit.warn(strike, d, rec)
 		# Over the target's head: a small ring of light that winds down.
 		var ring := AbilityFx.sprite(rec.color, 0.7, "ring", Vector3(0, 2.4, 0))
 		d.add_child(ring)
@@ -310,8 +346,19 @@ static func dress_delayed(strike) -> void:
 ## A DelayedStrike landing: a tracer streaks in from where it was fired,
 ## then a flash and a burst where it hits.
 static func delayed_land(strike) -> void:
-	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot")
+	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot", strike)
 	var at: Vector3 = strike.global_position
+	var kit := FxKit.for_rec(rec) if rec.form == "kit" else null
+	if kit != null:
+		# The Voyager's own strike (Payload's comes down from orbit).
+		var spot := AbilityFx.spawn_root(at, 1.4)
+		if spot != null:
+			var flash_mat: ShaderMaterial = null
+			if strike.mode == "point":
+				flash_mat = AbilityFx.ground_flash(spot, rec, strike.radius, rec.accent)
+				AbilityFx.mark_zone(flash_mat, strike.team, strike.ability)
+			kit.land(strike, spot, rec, flash_mat)
+		return
 	var top := at + Vector3(0, 1.0, 0)
 	var from: Vector3 = strike.origin + Vector3(0, 1.3, 0)
 	if strike.caster != null and is_instance_valid(strike.caster) and strike.mode == "unit":
@@ -358,8 +405,11 @@ class DelayDraw extends Node3D:
 		if tick != null:
 			var a := -TAU * f
 			tick.position = Vector3(sin(a) * 0.3, 2.4 + cos(a) * 0.3, 0)
-		if strike._landed:
-			visible = false
+		_show()
+
+	## Gone once it lands, and hidden while the viewer can't see who it follows.
+	func _show() -> void:
+		visible = not strike._landed and (strike.mode != "unit" or AbilityFx.viewer_sees(strike.target))
 
 
 # ------------------------------------------------------- passive looks
@@ -369,80 +419,54 @@ class DelayDraw extends Node3D:
 static func prefire(u, t, rec: Dictionary) -> bool:
 	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
 		return false
-	var a: Vector3 = u.global_position + Vector3(0, 1.25, 0)
-	var b: Vector3 = t.global_position + Vector3(0, 1.0, 0)
+	var muzzle: Variant = GunShots.muzzle(u)
+	var a: Vector3 = muzzle if muzzle != null else u.global_position + Vector3(0, 1.25, 0)
+	var b := GunShots.landing(a, t)
 	AbilityFx.beam(a, b, rec.color, 0.18, 0.045)
 	AbilityFx.beam(a, b, Color.WHITE, 0.08, 0.02)
 	var root := AbilityFx.spawn_root(a, 0.6)
 	if root != null:
 		AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.8, 0.15)
-	var hit := AbilityFx.spawn_root(b, 0.6)
+	# Where it hit: the shooter's own kit, or a plain burst.
+	if AbilityFx._struck({"pe": "prefire"}, u, t, rec):
+		return true
+	var hit := AbilityFx.spawn_root(b, 0.6) if AbilityFx.viewer_sees(t) else null
 	if hit != null:
 		AbilityFx.burst(hit, Vector3.ZERO, rec, 0.5)
 		AbilityFx.shock_ring(hit, Vector3(0, -0.9, 0), rec.color, 0.9, 0.3, 0.08)
 	return true
 
 
-## A dual-wielder's basic attack (Strafe's Twin Rhythm): a three-round burst
-## of thin tracers from the gun that fired, `gun` "R" (right hand, the
-## "/right_shot" recipe, hot orange), "L" (left hand, "/left_shot", pale
-## cyan) or "both" (one burst from each hand). The rounds fan a little so
-## the burst reads as three shots. True when it drew.
-static func gun_burst(u, t, gun: String) -> bool:
-	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
+## What Strafe's guns throw off as she attacks (Twin Rhythm): `gun` is "R",
+## "L" or "both". The shot itself draws the round (StrafeGuns). True when it
+## drew or will.
+static func gun_burst(u, gun: String) -> bool:
+	if not AbilityFx._ok(u):
 		return false
-	var st := "passive:" + FxCatalog.champion_id(u)
-	var hands: Array = []
-	if gun == "R" or gun == "both":
-		hands.append([1.0, FxCatalog.recipe(FxCatalog.passive_key(st, "right_shot"))])
-	if gun == "L" or gun == "both":
-		hands.append([-1.0, FxCatalog.recipe(FxCatalog.passive_key(st, "left_shot"))])
-	var side: Vector3 = u.global_transform.basis.x.normalized()
-	var b: Vector3 = t.global_position + Vector3(0, 1.0, 0)
-	for h in hands:
-		var rec: Dictionary = h[1]
-		var a: Vector3 = u.global_position + Vector3(0, 1.15, 0) + side * (0.28 * float(h[0]))
-		for k in 3:
-			var off := side * (float(k) - 1.0) * 0.12 + Vector3(0, (float(k) - 1.0) * 0.05, 0)
-			AbilityFx.beam(a, b + off, rec.color, 0.1 + 0.03 * k, 0.03)
-		AbilityFx.beam(a, b, Color.WHITE, 0.08, 0.012)
-		var muzzle := AbilityFx.spawn_root(a, 0.4)
-		if muzzle != null:
-			AbilityFx.flash(muzzle, Vector3.ZERO, rec.accent, 0.45, 0.1)
-			var casings := AbilityFx.motif_spec(rec, "burst", 0.5)
-			casings["pos"] = Vector3.ZERO
-			AbilityFx.particles(muzzle, casings)
+	# Two frames on, once the arms have kicked back: a flash drawn on the
+	# frame of the shot would start where the muzzle was, not where it is.
+	var tree: SceneTree = u.get_tree()
+	var who: WeakRef = weakref(u)
+	# Bound arguments do not distinguish signal connections. Each shooter
+	# needs its own callback when several bursts arrive on the same frame.
+	var flash := func() -> void: _gun_flash(who, gun)
+	tree.process_frame.connect(func() -> void:
+		tree.process_frame.connect(flash, CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
 	return true
 
 
-## Quasar's Feed: a charge flickers into her core; a full core flares and
-## a spent one bursts out in the cast.
-static func feed(u, pe: String, rec: Dictionary, root: Node3D) -> void:
-	var sc := AbilityFx._scale(u)
-	match pe:
-		"feed_core":
-			AbilityFx.collapse_ring(root, Vector3(0, 1.2 * sc, 0), rec.color, 0.9 * sc, 0.3, 0.12)
-			AbilityFx.flash(root, Vector3(0, 1.3 * sc, 0), rec.color, 0.6 * sc, 0.2)
-		"core_full":
-			AbilityFx.nova(root, Vector3(0, 1.3 * sc, 0), rec.accent, 1.2 * sc, 0.5)
-			AbilityFx.pillar(root, Vector3.ZERO, rec.color, 3.2 * sc, 0.25 * sc, 0.5)
-		"core_spent":
-			AbilityFx.shock_ring(root, Vector3(0, 0.05, 0), rec.accent, 1.8 * sc, 0.4, 0.1)
-			AbilityFx.flash(root, Vector3(0, 1.3 * sc, 0), Color.WHITE, 1.2 * sc, 0.2)
-
-
-## Solstice changing stance: a sunburst for Day, a falling ring of moonlight
-## for Night, both for dual stance.
-static func stance(u, pe: String, root: Node3D) -> void:
-	var sc := AbilityFx._scale(u)
-	var sun := Color("FFC860")
-	var moon := Color("976FFF")
-	if pe in ["day", "dual"]:
-		AbilityFx.nova(root, Vector3(0, 1.3 * sc, 0), sun, 1.3 * sc, 0.45)
-		AbilityFx.particles(root, {"tex": "star", "col": sun, "pos": Vector3(0, 1.3 * sc, 0), "amount": 14,
-			"life": 0.6, "speed": 2.4, "spread": 180.0, "size": 0.2 * sc, "once": true})
-	if pe in ["night", "dual"]:
-		AbilityFx.collapse_ring(root, Vector3(0, 0.05, 0), moon, 1.8 * sc, 0.45, 0.1)
-		AbilityFx.particles(root, {"tex": "star", "col": moon.lightened(0.3), "box": Vector3(0.6, 0.2, 0.6) * sc,
-			"pos": Vector3(0, 2.4 * sc, 0), "amount": 12, "life": 0.9, "speed": 1.2, "dir": Vector3.DOWN,
-			"spread": 15.0, "size": 0.16 * sc, "once": true})
+## The flashes of gun_burst. A gun nobody can see any more has no muzzle.
+static func _gun_flash(who: WeakRef, gun: String) -> void:
+	var u: Variant = who.get_ref()
+	if not AbilityFx._ok(u):
+		return
+	for right: bool in [true, false]:
+		if gun == ("L" if right else "R"):
+			continue
+		var at: Variant = GunShots.muzzle(u, 0 if right else 1)
+		if at != null:
+			var dir: Vector3 = u.global_transform.basis.z.normalized()
+			if u.model != null and u.model.gun_aim != null and u.model.gun_aim.shot_direction != Vector3.ZERO:
+				dir = u.model.gun_aim.shot_direction
+			var side := Vector3.UP.cross(dir).normalized() * (1.0 if right else -1.0)
+			StrafeGuns.muzzle(right, at, dir, side, VoyagerSkins.worn(u))
