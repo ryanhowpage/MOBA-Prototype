@@ -453,7 +453,8 @@ var slot: String:
 ## What a kit ability does, for the rules that ask: "damage" (it deals
 ## damage), "moves" (it moves the caster: grounded blocks it), "recast_moves"
 ## (its second press does), "area" (it hits everyone in an area) and
-## "at_cursor" (it lands on a spot). "aim_line", "aim_cone" and "aim_back" draw
+## "at_cursor" (it lands on a spot). "innate" is known from level 1 and takes no
+## skill points. "aim_line", "aim_cone" and "aim_back" draw
 ## its aim (AbilityRangePreview).
 @export var kit_flags := PackedStringArray()
 ## Airlock: displacement distances, Chill Cut and Pressure Drop talent bonuses.

@@ -1320,3 +1320,17 @@ Time runs slower close to a black hole. Ouros is built around two of them, and t
 The voice was a distress call from the back half of the ark Constance, cut loose by the first people of Ouros in 2810 with 1,214 aboard, still falling and still alive because so little time has passed for them. The Court has denied it for a thousand years. Infall came back stretched, burning and missing nothing of her memory, and she reads the call aloud in the Court's hall every morning.
 
 **Ties:** The Still Court of Ouros denies the call she brought back; Wiretap has it on tape.
+
+## Hoo-Ahn, The Gun That Stood Down
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Tank / Marksman | Halcyon | The door of Halcyon's Fifth Tower | None yet |
+
+**In-game lore:** A walking siege gun that broke a tower, stopped, and stood in the breach for nine hours while the people inside climbed down.
+
+In 3497, in the thirty-fifth year of the Lane Wars (Halcyon and Kestrel's fifty-year trade war over the great shipping lanes), Kestrel's foundry at Anvil built six walking siege guns for one job: knocking down Halcyon's seven Lighthouse Towers. Each gun had a folding hull to protect its shells and a mind of its own to work out the range. On May 9, 3508 the six landed eleven kilometers from the Fifth Tower and opened fire. The third salvo cut the main stair with 2,140 lamplighters and their families still above it. Counting the people a shot would hit was part of Gun Four's work, and it had counted them. It stopped firing, folded its barrel into its hull, walked to the foot of the tower and stood across the hole in the wall for nine hours while they climbed down on ropes behind it. It was hit sixty-one times. Fifty-eight of those shells came from the other five guns.
+
+The treaty that ended the war in 3512 sent every siege gun to the smelter. The families of the Fifth Tower bought Gun Four from the scrap yard for 9,000 marks, raised a coin at a time, and named it Hoo-Ahn, after the two notes of the tower's horn. The keeper sounds that call, one low note and one high, when everyone is safely out, and on May 9 it sounded when the last climber stepped off the rope behind Gun Four. Every spring the lamplighters give it a new coat of white enamel, and the lamp beside its barrel was cut from the glass of the stair it broke. It stood at the tower door for three hundred years without firing once. On August 2, 3812 Knight-Commander Cordon told it that the dark cloud Vael would reach the Seventh Tower first, and asked it to hold the landing field there. Hoo-Ahn agreed on one condition: no one gives it a target again. It picks its own.
+
+**Ties:** The lamplighters of the Fifth Tower, who bought it and repaint it every spring; Cordon, who asked it to hold the Seventh Tower's landing field.

@@ -28,6 +28,7 @@ kit_text = "Place a candle that heals {heal} every second. Holds {candles}. {sha
 - Read them in the kit with `a.num("heal")` (the copy handed to `cast` is already at the caster's rank with talents) or `num("Q", "heal")`.
 - `kind = "kit"` sends the ability to the kit file. Any other kind runs as it always has, so a plain skillshot needs no code. Don't add new kinds.
 - `kit_flags`: `damage` (it deals damage), `moves` (it moves the caster, so Grounded blocks it), `recast_moves` (its second press does), `area` (it hits everyone in an area, for item effects that care), `at_cursor` (it lands on a spot, not in a direction). For the aim drawn while the key is held: `aim_line` (a strip `width` wide out to `cast_range`), `aim_cone` (`cone_angle`), `aim_back` (turned around). `at_cursor` draws a circle of `radius`. For anything else, `static func aim_shapes(a)` returns the shapes.
+- `innate` in `kit_flags`: known from level 1, never leveled. Give it `rank_levels = PackedInt32Array(1)`, and the other abilities the points it leaves over.
 - `cost_label = "{cost%} Health"` replaces the mana cost in the tooltip and on the key.
 - Talents raise kit numbers by name in `ability_mods`, like any field: `ability_mods = {"Q": {"candles": 1}}`.
 - Passives have `kit_nums` too: a number, or `[value, per level after 1]`. Read with `pnum("glow")`. Talents raise them in `passive_mods`.
@@ -64,6 +65,19 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 `tick`, `can_attack` (false holds fire, for a reload; also runs on clients), `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `ally_attack_landed`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
 
 `c.revive_at(point, hp_share, mana_share, safe_seconds)` brings a dead Voyager back on a spot. `apply_damage_boost(pct, seconds)` gives any Voyager more damage for a while. `worth_share` with `worth_until` (match time) makes its next death pay less.
+
+## Two Forms
+
+One Voyager with two sets of abilities (`hoo_ahn_kit.gd` uses all of this):
+
+- Put the second form's ability in the first one's `form_variant`, with its own `form_label` ("Cannon"). Both share the key and the ranks. The tooltip shows both, and talents reach the second one as `CQ`, `CE` and `CR`, which are also its keys in `visuals/fx_catalog.gd` and its icon and sound names (`hoo_ahn_cq.png`).
+- `second_form()` says which form is out. Call `swap_form()` when its answer changes. Each form keeps its own cooldowns; `splits_cooldown(key)` returning false makes both share one.
+- `form_text()` names the form over the ability bar.
+- `form_attack_range` in `data/<id>.tres` is the second form's attack range.
+- `tune(a)` has the last word on an ability in its slot, after ranks and talents. Call `c._refresh_ability(key)` when its answer changes.
+- `final_stats(b)` has the last word on the stats, after items and percent bonuses. `attack_rate(rate)` does the same for attacks per second.
+- `planted()` returning true stops walking and nothing else, unlike `move_locked()`.
+- All of these also run on clients, so they may only read what `apply_public` sets.
 
 ## Fright And Sleep
 

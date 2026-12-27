@@ -110,6 +110,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Flyby | Engage / Fighter (melee) | Halcyon | Close Pass dashes through an enemy. | Delta-V boosts move and attack speed. | Retroburn flips her back and shields her. Escape Velocity kicks an enemy Voyager along her approach line. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
+| Hoo-Ahn | Tank / Marksman (melee, ranged unfolded) | Halcyon | Scattershot: a cone that marks Voyagers. Unfolded, Last Call: a long shot through everyone in a line that executes | Unfold: swap between Tank and Cannon form, known from level 1 | Keep Walking: speed and a shield while the cannon fires as it walks. Unfolded, Sights Up: more range and resist pen. R Groundbreaker knocks up everyone around it; No Retreat plants it for three long Last Calls. Tank form attacks grow with health and resists; Cannon form holds three shells |
 | Infall | Mage / Tank (melee) | Kestrel | Tear Off sweeps a strip of her disc across an arc and returns its health cost on a Voyager. | Slow Clock puts off part of the damage she takes. | Drop In falls to a spot and slows. Point Of No Return is a ring that hits whoever leaves it. Abilities cost health; Hot Disc burns and heals her. |
 
 
@@ -290,6 +291,7 @@ Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather a
 | Beepis, Redshift, Kite | Beepis has teal panels on white, Redshift has burnt orange on charcoal and Kite has green on sand. |
 | Kessler, Payload, Coil | Kessler wears orange pads over gunmetal, Payload wears sand pads over olive and Coil has copper plates over graphite. |
 | Equinox, Umbra, Tachyon | Equinox wears ivory and navy, Umbra has gold trim on dark plum and Tachyon has violet plates on silver. |
+| Hoo-Ahn | A white armored hull on four legs with amber stripes and one big lamp. Unfolded, its plates open and a barrel longer than its body runs out. |
 | Matriarch | A gray elephant on four legs, the largest body on the roster, with violet night-sky ears, glass tusks and a red riding blanket. |
 | Retrograde | A small banded planet in a tilted ring instead of a head, and a bladed ring floating behind his back. |
 | Wiretap | A tape reel for a head, a tan trench coat with wine lapels and a take-up reel on the back. A green screen at the hip shows the ultimate it has recorded. |
