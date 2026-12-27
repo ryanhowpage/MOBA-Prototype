@@ -36,6 +36,8 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from bot_sim_batch import run_sim
+
 LEARN = 4.0       # how sharply the draft leans on what it has learned
 FLOOR = 0.05      # share of pick odds spread evenly over every free Voyager
 PRIOR = 4.0       # pseudo-games at 50% that shrink small samples
@@ -81,17 +83,22 @@ def score(state, v, mine, theirs):
     return LEARN * s
 
 
+def pick_odds(state, free, mine, theirs):
+    """The odds of each free Voyager as the next pick, in the order of `free`."""
+    scores = [score(state, v, mine, theirs) for v in free]
+    top = max(scores)
+    ex = [math.exp(s - top) for s in scores]
+    tot = sum(ex)
+    return [(1.0 - FLOOR) * e / tot + FLOOR / len(free) for e in ex]
+
+
 def draft(state, rng):
     """Returns (teams, picks): picks are {slot, team, voyager, prob}."""
     free = list(state["pool"])
     teams = [[], []]
     picks = []
     for slot, t in enumerate(PICK_ORDER, start=1):
-        scores = [score(state, v, teams[t], teams[1 - t]) for v in free]
-        top = max(scores)
-        ex = [math.exp(s - top) for s in scores]
-        tot = sum(ex)
-        probs = [(1.0 - FLOOR) * e / tot + FLOOR / len(free) for e in ex]
+        probs = pick_odds(state, free, teams[t], teams[1 - t])
         r = rng.random()
         acc = 0.0
         idx = len(free) - 1
@@ -145,20 +152,24 @@ def add_result(state, teams, winner):
 
 def run_one(args, teams, swap):
     blue, red = (teams[1], teams[0]) if swap else (teams[0], teams[1])
-    cmd = [args.godot, "--headless", "--path", ".", "--fixed-fps", "30",
-           "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes,
-           "--roster=%s/%s" % (",".join(blue), ",".join(red))]
     t0 = time.time()
-    try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=args.timeout).stdout
-    except subprocess.TimeoutExpired:
-        return {"error": "timeout"}
-    for line in out.splitlines():
-        if line.startswith("SIM_JSON "):
-            r = json.loads(line[len("SIM_JSON "):])
-            r["wall_total"] = round(time.time() - t0, 1)
-            return r
-    return {"error": "no SIM_JSON line", "tail": out[-400:]}
+    r = run_sim(args, ["--roster=%s/%s" % (",".join(blue), ",".join(red))])
+    if "error" not in r:
+        r["wall_total"] = round(time.time() - t0, 1)
+    return r
+
+
+def record_game(args, state, batch, did, teams, picks, swapped, r):
+    """Learns from one finished game and logs it. Returns the winner as a
+    draft team (0 = drafted first), whatever side it played, or -1."""
+    w = r.get("winner", -1)
+    dwin = -1 if w < 0 else (1 - w if swapped else w)
+    if "error" not in r and dwin >= 0:
+        add_result(state, teams, dwin)
+    with open(os.path.join(args.out_dir, "games.jsonl"), "a") as f:
+        f.write(json.dumps({"batch": batch, "draft": did, "swapped": swapped, "draft_teams": teams,
+                            "picks": picks, "draft_winner": dwin, "sim": r}) + "\n")
+    return dwin
 
 
 def main():
@@ -204,27 +215,9 @@ def main():
         t0 = time.time()
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             results = list(pool.map(lambda j: run_one(args, drafts[j[0]][0], j[1]), jobs))
-        with open(os.path.join(args.out_dir, "games.jsonl"), "a") as f:
-            for (i, sw), r in zip(jobs, results):
-                teams, picks = drafts[i]
-                # Winner as a draft team (0 = drafted first), whatever side it played.
-                w = r.get("winner", -1)
-                dwin = -1 if w < 0 else (1 - w if sw else w)
-                if "error" not in r and dwin >= 0:
-                    add_result(state, teams, dwin)
-                f.write(json.dumps({"batch": b, "draft": i, "swapped": sw, "draft_teams": teams,
-                                    "picks": picks, "draft_winner": dwin, "sim": r}) + "\n")
-        weights_before = dict(state["strength"])
-        update(state)
-        state["batches"] = b
-        with open(state_path, "w") as f:
-            json.dump(state, f)
-        ok = sum(1 for r in results if "error" not in r and r.get("winner", -1) >= 0)
-        with open(os.path.join(args.out_dir, "weights.jsonl"), "a") as f:
-            f.write(json.dumps({"batch": b, "decided": ok, "games": len(results),
-                                "strength_before": weights_before, "strength": state["strength"],
-                                "pick_odds_first": first_pick_odds(state)}) + "\n")
-        print("batch %d done in %.0f min: %d/%d decided" % (b, (time.time() - t0) / 60, ok, len(results)), flush=True)
+        for (i, sw), r in zip(jobs, results):
+            record_game(args, state, b, i, *drafts[i], sw, r)
+        end_batch(args, state, state_path, results, t0)
     return 0
 
 
@@ -269,13 +262,7 @@ def continuous(args, state, state_path):
     while running[0] > 0:
         did, b, teams, picks, sw, r = done.get()
         running[0] -= 1
-        w = r.get("winner", -1)
-        dwin = -1 if w < 0 else (1 - w if sw else w)
-        if "error" not in r and dwin >= 0:
-            add_result(state, teams, dwin)
-        with open(os.path.join(args.out_dir, "games.jsonl"), "a") as f:
-            f.write(json.dumps({"batch": b, "draft": did, "swapped": sw, "draft_teams": teams,
-                                "picks": picks, "draft_winner": dwin, "sim": r}) + "\n")
+        dwin = record_game(args, state, b, did, teams, picks, sw, r)
         finished.append(r)
         print("game done: draft %d%s, winner %s (%d this batch)" % (did, " swapped" if sw else "", dwin, len(finished)), flush=True)
         if len(finished) >= per_batch or (running[0] == 0 and finished and not pending):
@@ -318,11 +305,7 @@ def export_weights(state, path):
 def first_pick_odds(state):
     """The odds of each Voyager as the very first pick, under the current policy."""
     free = state["pool"]
-    scores = [score(state, v, [], []) for v in free]
-    top = max(scores)
-    ex = [math.exp(s - top) for s in scores]
-    tot = sum(ex)
-    return {v: round((1.0 - FLOOR) * e / tot + FLOOR / len(free), 4) for v, e in zip(free, ex)}
+    return {v: round(p, 4) for v, p in zip(free, pick_odds(state, free, [], []))}
 
 
 if __name__ == "__main__":
