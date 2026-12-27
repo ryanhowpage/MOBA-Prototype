@@ -1,7 +1,8 @@
 extends SkinKit
-## Olympus (Flagship).
+## Olympus (Flagship): a hill altar, a temple, the home of the gods.
 
 
 func _init() -> void:
-	glow = "FFE0A0"
+	glow = "FFD98A"
 	forms = 3
+	body_fx = {}
