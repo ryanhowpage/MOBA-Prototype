@@ -6,6 +6,7 @@ const LEFT := "CDB0FF"
 
 func _init() -> void:
 	glow = "FFB45A"
+	tones = ["FFA84A", "C79BFF"]
 
 
 ## Each half has a light of its own: orange for number 1, violet for number 2.

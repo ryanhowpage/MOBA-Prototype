@@ -468,6 +468,9 @@ class Barrage extends KitZone:
 
 
 	func present(_delta: float) -> void:
-		var fx: FxKit = FxKit.of("broadside:R")
-		if fx != null and AbilityFx.enabled():
+		if not AbilityFx.enabled():
+			return
+		var fx: FxKit = FxKit.script_for(FxCatalog.recipe("broadside:R", "", self))
+		if fx != null:
 			fx.show_barrage(self)
+		SkinKit.painting = null
