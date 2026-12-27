@@ -28,6 +28,13 @@ class Sail(nw.Wing):
             p.z += self.frill * math.sin(u * 2 * math.pi * self.waves) * smoothstep(.45, 1.0, v) * smoothstep(0, .08, u) * smoothstep(1, .92, u)
         return p
 
+    def build(self, pen, *a, **kw):
+        """As every wing, but the margin's own cord does not darken it."""
+        n = len(pen.b.pieces)
+        super().build(pen, *a, **kw)
+        for p in pen.b.pieces[n:]:
+            p["ao"] = False
+
     def z(self, x, y):
         r = math.hypot(x, y) / self.size
         return -self.cup * r * r
@@ -79,8 +86,12 @@ def each(s):
             yield i, side, kind, pens(s, i, kind)
 
 
-def tendril(pen, pts, r, color, segs=5, tip=.3):
+def tendril(pen, pts, r, color, segs=5, tip=.3, ink=True):
     from skinkit import curve
     p = curve([Vector(q) for q in pts], 4)
     n = len(p) - 1
-    pen.add(vm.tube(p, r, segs, [r * lerp(1, tip, i / n) for i in range(n + 1)]), color)
+    bm = vm.tube(p, r, segs, [r * lerp(1, tip, i / n) for i in range(n + 1)])
+    if ink:
+        pen.add(bm, color)
+    else:
+        nw.soft(pen, bm, color, None, (0, 0, 0))

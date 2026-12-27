@@ -19,7 +19,7 @@ from voyagers import o6kit as k
 PALE, IVORY, LEAFY = "FFFDF4", "F3EFDC", "CFDCB2"
 VIOLET, VEIN, BLUSH = "8A5CB8", "9C74C6", "D9C2EC"
 GOLD, FRECKLE, LIT = "E9B64A", "D8962E", "FFE08Ag"
-BARK, BARK_HI, BARK_D = "6E7D5C", "A9B78E", "3F4A38"
+BARK, BARK_HI, BARK_D = "7D8C68", "B9C79C", "55624A"
 ROOT, ROOT_HI = "93A07C", "EEF3D8"
 
 FORE = [(.01, .10), (.16, .50), (.36, .92), (.64, 1.13), (.92, 1.08), (1.08, .84), (1.08, .52), (.90, .24), (.62, .04), (.30, -.05), (.0, -.05)]
@@ -105,7 +105,7 @@ def ruff(s):
                 continue
             d, o, l = Vector((math.sin(a), 0, math.cos(a) * .88)), out * (.86 + .28 * r), drop * (.75 + .5 * r)
             line = [d * .085 + Vector((0, y, 0)), d * (o * .62) + Vector((0, y + .035, 0)), d * o + Vector((0, y - .070, 0)), d * (o * 1.02) + Vector((.018 * math.sin(q * 2.1), y - l * .62, 0)), d * (o * .90) + Vector((-.022 * math.sin(q * 2.1), y - l, 0))]
-            sl.tendril(t, line, .019, k.fade(ROOT_HI, ROOT, .20, .60, 1), 4, .30)
+            sl.tendril(t, line, .019, k.fade(ROOT_HI, ROOT, .20, .60, 1), 4, .30, q % 3 == 0)
     # White blossoms among them.
     for i, (a, y, r, o) in enumerate(((-28, .565, .082, .262), (30, .600, .092, .262), (82, .640, .088, .268), (-80, .625, .094, .272), (134, .650, .086, .262), (-134, .655, .090, .262), (2, .690, .066, .215), (58, .500, .062, .286), (-56, .485, .066, .286))):
         g = math.radians(a)
@@ -127,7 +127,7 @@ def trunk(s):
             g = math.radians(a0 + 34 * j / 4 + 6 * math.sin(i * 2 + j))
             rr = lerp(.128, .196, smoothstep(0, .45, y))
             line.append((math.sin(g) * rr, y, math.cos(g) * rr * .90))
-        sl.tendril(t, line, .0130, BARK_HI if i % 2 else BARK, 4, .7)
+        sl.tendril(t, line, .0130, k.fade(BARK, "C3CFA6" if i % 2 else BARK_HI, 0, .4, 1), 4, .7, False)
 
 
 def skirt(s):
@@ -143,7 +143,7 @@ def skirt(s):
             w = .030 * math.sin(q * 1.9)
             sidew = Vector((d.z, 0, -d.x))
             line = [d * r0 + Vector((0, .11, 0)), d * (r1 * .92) + Vector((0, .02, 0)), d * r1 + sidew * w + Vector((0, .07 - ln * .45, 0)), d * (r1 * 1.04) - sidew * w + Vector((0, .07 - ln * .78, 0)), d * (r1 * .98) + sidew * w * .6 + Vector((0, .07 - ln, 0))]
-            sl.tendril(p, line, .0175, k.fade(ROOT_HI, ROOT, -.50, .0, 1), 4, .22)
+            sl.tendril(p, line, .0175, k.fade(ROOT_HI, ROOT, -.50, .0, 1), 4, .22, q % 3 == 0)
     # Leaves over the waist, and small drops of light at a few root tips.
     for i in range(9):
         a = 360 / 9 * i + 12
