@@ -71,7 +71,7 @@ func _follow() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if not _target_ok() and not visual_only:
+	if not _target_ok() and (not visual_only or is_instance_valid(target)):
 		queue_free()
 		return
 	_follow()

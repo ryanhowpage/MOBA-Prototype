@@ -22,4 +22,16 @@ func _ready() -> void:
 	server._take_seat(3, 0, 0)
 	check(server._return_seat("proof:" + proof).is_empty(), "A new occupant cancels the return")
 	server.free()
+	var storm := AllyStorm.new()
+	storm.visual_only = true
+	add_child(storm)
+	storm._process(0.1)
+	check(not storm.is_queued_for_deletion(), "Losing sight does not end a storm")
+	var target := Champion.new()
+	storm.target = target
+	target.alive = false
+	storm._process(0.1)
+	target.alive = true
+	check(storm.is_queued_for_deletion(), "Revive cannot restore a dead storm")
+	target.free()
 	get_tree().quit(int(failures != 0))
