@@ -223,6 +223,16 @@ static func toned(c: Color) -> Color:
 	return painting.tone(c) if painting != null else c
 
 
+## A delayed draw can run while another effect is being painted. Restore its
+## caller's palette even when this draw used an original, unskinned kit.
+static func draw_with(skin: SkinKit, draw: Callable, args: Array) -> void:
+	var previous := painting
+	painting = skin
+	if draw.is_valid():
+		draw.callv(args)
+	painting = previous
+
+
 ## The same for a tool's list of colors, given as Colors or "RRGGBB".
 static func toned_all(list: Array) -> Array:
 	if painting == null:

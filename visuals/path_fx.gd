@@ -8,6 +8,7 @@ var step := 0.8
 ## draw(root, way, n): `root` stands on the deck in the middle of the last
 ## step, `way` is that step and `n` counts them.
 var draw := Callable()
+var _skin := SkinKit.painting
 ## How long each spot lasts.
 var life := 0.8
 ## A dashing unit to follow until it stops, or null to ride on the parent.
@@ -69,4 +70,4 @@ func _process(delta: float) -> void:
 		return
 	var root := AbilityFx.spawn_root(spot, life)
 	if root != null:
-		draw.call(root, way, _n)
+		SkinKit.draw_with(_skin, draw, [root, way, _n])
