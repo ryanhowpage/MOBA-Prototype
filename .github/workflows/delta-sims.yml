@@ -69,9 +69,10 @@ jobs:
       - name: Run sims
         run: |
           git rev-parse --short=8 HEAD > commit.txt
-          # 144 games: 24 seeds x 3 turns of the default lineups, then of random ones.
+          # 144 games: 6 replacement green teams x 8 seeds x 3 turns.
           jobs=$(python3 -c "
-          all = [f'{k}:{60000 + s}:{r}' for k in ('fixed', 'random') for s in range(24) for r in range(3)]
+          teams = ('strafe,keel,coil', 'glass,keel,ion', 'tachyon,chorus,gyre', 'kessler,lagrange,cadence', 'spall,albedo,goobler', 'wane,drydock,shear')
+          all = [f'{k}:{60000 + s}:{r}' for k in teams for s in range(8) for r in range(3)]
           print(*all[${{ matrix.chunk }}::18])")
           python3 tools/delta_seat_batch.py ~/godot-editor/godot sim-${{ matrix.chunk }}.json 55 $jobs
 

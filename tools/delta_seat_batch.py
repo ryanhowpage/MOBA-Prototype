@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Plays 3v3v3 bot sims with the same three lineups turned round the seats
 (tests/bot_sim.gd --rotate), four at a time. A job is "kind:seed:rotate",
-where kind is "fixed" (the default match's teams) or "random" (drawn from seed).
+where kind is "fixed" (the default match's teams), "random" (drawn from seed)
+or three Voyager ids, "strafe,keel,coil", that replace the green lineup.
 Usage: delta_seat_batch.py GODOT OUT.json MINUTES JOB [JOB ...]"""
 import json
 import subprocess
@@ -18,6 +19,8 @@ def play(job):
            "--sim-seed=%d" % (int(seed) * 10 + int(rotate) + (5 if kind == "random" else 0))]
     if kind == "random":
         cmd.append("--random-lineups")
+    elif "," in kind:
+        cmd.append("--green-lineup=" + kind)
     try:
         text = subprocess.run(cmd, capture_output=True, text=True, timeout=4200).stdout
     except subprocess.TimeoutExpired:

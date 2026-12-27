@@ -114,6 +114,8 @@ var _knockout := -1.0
 ## instead of the default match's three teams.
 var _rotate := -1
 var _random_lineups := false
+## --green-lineup=a,b,c: these Voyagers replace the default green lineup.
+var _green_lineup: PackedStringArray = []
 ## By [loser][credited team] (index 3: nobody or neutral), and every structure's fall.
 var _kills_on := [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
 var _structures_on := [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
@@ -183,6 +185,8 @@ func _ready() -> void:
 			_rotate = a.get_slice("=", 1).to_int()
 		elif a == "--random-lineups":
 			_random_lineups = true
+		elif a.begins_with("--green-lineup="):
+			_green_lineup = a.get_slice("=", 1).split(",", false)
 		elif a.begins_with("--knockout="):
 			_knockout = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--trace="):
@@ -350,6 +354,8 @@ func _record_pack_lifetime() -> void:
 ## Seats the three lineups for --rotate.
 func _seat_lineups(setup: MatchSetup) -> void:
 	var lineups := [setup.blue_team.slice(0, 3), setup.red_team.slice(0, 3), setup.green_team.slice(0, 3)]
+	if not _green_lineup.is_empty():
+		lineups[2] = Array(_green_lineup).map(func(id: String): return load("res://data/%s.tres" % id))
 	if _random_lineups:
 		var pool: Array = ChampionSelect.find_champions()
 		pool.sort_custom(func(a, b): return a.resource_path < b.resource_path)
@@ -814,6 +820,7 @@ func _report(wall_s: float) -> String:
 	if _rotate >= 0:
 		summary["rotate"] = _rotate
 		summary["random_lineups"] = _random_lineups
+		summary["green_lineup"] = ",".join(_green_lineup)
 		summary["sim_seed"] = _simulation_seed
 		summary["kills_on"] = _kills_on
 		summary["structures_on"] = _structures_on
