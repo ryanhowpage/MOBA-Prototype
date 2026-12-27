@@ -136,11 +136,12 @@ func advance() -> void:
 			rival = _spawn_champion(load("res://data/vesper.tres"), Game.TEAM_RED)
 			var ai := BotAI.new()
 			ai.champ = rival
+			ai.fixed_post = Vector3(8, 0, 0)
 			ai.lane = Game.lanes[0]
 			ai.miss_last_hit_chance = 1.0
 			add_child(ai)
 			bots.append([rival, ai])
-			rival.position = Vector3(8, 0, 0)
+			rival.position = ai.fixed_post
 		"finish":
 			clear_bots()
 			PlayerProfile.finish_lesson("basics", player.data.resource_path.get_file().get_basename())

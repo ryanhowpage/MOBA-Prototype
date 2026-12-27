@@ -74,6 +74,18 @@ func _ready() -> void:
 				check(scene.trigger == "purchase", "undoing the starter keeps the task open")
 				if scene.trigger == "purchase":
 					scene.lesson.skip.pressed.emit()
+			elif scene.trigger == "bot_down":
+				var ai: BotAI = scene.bots[0][1]
+				var post := Vector3(8, 0, 0)
+				scene.player.position = PracticeRange.PLAYER_HOME
+				scene.rival.position = post + Vector3.LEFT * 4.0
+				scene.rival.hp = scene.rival.max_hp * 0.1
+				ai._think()
+				check(scene.rival.move_target == post and not scene.rival.is_recalling(), "the wounded rival returns to the duel post when the player leaves")
+				for frame in 120:
+					await get_tree().physics_frame
+				check(Game.flat_dist(scene.rival.position, post) < 0.2 and not scene.rival.is_recalling(), "the rival waits at its post instead of healing at the fountain")
+				scene.lesson.skip.pressed.emit()
 			elif scene.trigger == "dummy":
 				scene.dummy.defeated.emit(scene.player, "double_shot")
 				scene._process(0.0)
