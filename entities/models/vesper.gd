@@ -1,16 +1,16 @@
 extends ChampionModel
-## Vesper, Marksman: a sentry gunner kneeling low behind a very long coil
-## cannon on a bipod, the barrel reaching far past the body, with a periwinkle
+## Vesper, Marksman: a sentry gunner down on one knee behind a very long coil
+## cannon on a bipod, the barrel reaching far past the body, with a rose
 ## scope lens and charge line, an antenna mast on the backpack and a single
-## blinking mine at her feet. She rises to a crouch to move; the charge line
-## fills on a wind-up and the cannon recoils on release. Each spell has its
-## own hand-made pose:
+## blinking mine at her feet. She stands up to move; the charge line fills on
+## a wind-up and the cannon recoils on release. Both hands hold the cannon's
+## grips wherever a pose puts it. Each spell has its own hand-made pose:
 ##   Q Longshot: cheek to the scope, one huge kick into the shoulder.
 ##   W Proximity Mine: the left hand scoops the mine and skids it out ahead
 ##                     while the cannon rests on its bipod.
 ##   E Hair Trigger: pops up from the kneel, cannon snapped upright, charge
 ##                   line strobing.
-##   R Orbital Lance: sinks deep, fires the cannon up at the sky, then tracks
+##   R Orbital Lance: braced on her knee, fires the cannon up at the sky, then tracks
 ##                    the falling lance down onto the line.
 
 var _gun: Node3D
@@ -18,6 +18,35 @@ var _bipod: Node3D
 var _charge_mat: StandardMaterial3D
 var _mine_mat: StandardMaterial3D
 var _mine: Node3D
+## Loose parts, for swinging: the two tails of her scarf (from the nape, down
+## over the backpack) and the whip antenna.
+var _scarf: Node3D
+var _antenna: Node3D
+## Her knees and the right ankle, folded while she kneels (the knees also
+## bend in the walk, which SculptedBody adds on top).
+var _knee_l: Node3D
+var _knee_r: Node3D
+var _foot_r: Node3D
+## 1 on one knee, 0 standing. She starts on her feet (the pose the sculpted
+## mesh is made in) and goes down as soon as she stands still.
+var _kneel := 0.0
+## How much the left hand holds the cannon (it lets go to set the mine).
+var _left_hold := 1.0
+
+## Where the hands hold the cannon (in its own space), how far each hand is
+## from its shoulder, and the shoulders.
+const GRIP_R := Vector3(0, -0.15, 0.1)
+const GRIP_L := Vector3(0.05, -0.13, 0.25)
+const REACH_R := 0.405
+const REACH_L := 0.55
+const SHOULDER := Vector3(0.255, 0.59, 0)
+## How far a shoulder gives to keep its hand on the grip.
+const SHOULDER_GIVE := 0.11
+## Seconds to stand up or kneel down.
+const KNEEL_TIME := 0.26
+## Lengths of her thigh and of her leg down to the ankle.
+const THIGH := 0.45
+const LEG := 0.82
 
 
 func _build() -> void:
@@ -42,7 +71,7 @@ func _build() -> void:
 	part(cyl(0.012, 0.015, 0.7, 4), mat_trim, Vector3(0.1, 0.95, -0.22), Vector3.ZERO, Vector3.ONE, torso)
 	part(sphere(0.03, 6), mat_tint, Vector3(0.1, 1.3, -0.22), Vector3.ZERO, Vector3.ONE, torso)
 	# The long cannon, held at the shoulder.
-	_gun = pivot(Vector3(-0.1, 0.55, 0.2), torso)
+	_gun = pivot(Vector3(-0.06, 0.55, 0.2), torso)
 	part(box(0.12, 0.13, 2.2), mat_hull, Vector3(0, 0, 0.75), Vector3.ZERO, Vector3.ONE, _gun)
 	part(box(0.18, 0.18, 0.4), mat_trim, Vector3(0, -0.02, -0.25), Vector3.ZERO, Vector3.ONE, _gun)
 	_charge_mat = DarkRelay.glow_mat(tint, 1.0)
@@ -67,113 +96,177 @@ func _build() -> void:
 	part(cyl(0.1, 0.12, 0.06, 8), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _mine)
 	_mine_mat = DarkRelay.glow_mat(tint, 2.0)
 	part(sphere(0.03, 6), _mine_mat, Vector3(0, 0.05, 0), Vector3.ZERO, Vector3.ONE, _mine)
+	_scarf = pivot(Vector3(-0.03, 0.7, -0.11), torso)
+	_antenna = pivot(Vector3(0.1, 0.63, -0.22), torso)
+	_knee_l = pivot(Vector3(0, -THIGH, 0), leg_l)
+	_knee_r = pivot(Vector3(0, -THIGH, 0), leg_r)
+	_foot_r = pivot(Vector3(0, THIGH - LEG, 0), _knee_r)
 
 
-func _pose(_delta: float) -> void:
+func _pose(delta: float) -> void:
 	pose_humanoid()
-	# Kneel when still: left knee forward, right leg trailing back along the
-	# floor (swung far enough back that the foot stays above the ground).
-	var kneel := 1.0 - smoothstep(0.0, 1.5, gait_speed)
-	hips.position.y -= kneel * 0.38
-	leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.3, kneel)
-	leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.25, kneel)
-	torso.rotation.x = 0.1 + move_blend * 0.1 - attack_kick * 0.1
-	arm_l.rotation = Vector3(-1.4, -0.3, 0.1)
-	arm_r.rotation = Vector3(-0.9, 0.2, -0.1)
-	# Cannon level when kneeling, carried angled down when moving.
-	_gun.rotation = Vector3(move_blend * 0.25 - attack_kick * 0.12, 0.0, 0.0)
-	_gun.position = Vector3(-0.1, 0.55, 0.2 - attack_kick * 0.2)
-	_bipod.rotation.x = -move_blend * 1.2
+	# Down on one knee when still: the left boot planted ahead, the right knee
+	# on the floor with its boot trailing flat. The hips sink just as far as
+	# the folding left leg lets them, so that boot stays on the floor.
+	_kneel = move_toward(_kneel, 1.0 - smoothstep(0.0, 1.5, gait_speed), delta / KNEEL_TIME)
+	var kneel := ease01(_kneel)
+	if cast_key == "E" and cast_pulse > 0.0:  # Hair Trigger pops up out of it
+		kneel *= 1.0 - ease01(cast_t() / 0.19) * cast_env()
+	_fold(kneel)
+	# Load the front knee, then let the chest take the kick. Keep the
+	# barrel clear of the ground as the hips pass through the crouch.
+	var transfer := 4.0 * kneel * (1.0 - kneel)
+	var kick := ease01(attack_kick)
+	var brace := windup_blend * (1.0 - kick)
+	var carry := move_blend * (1.0 - kneel)
+	var breath := sin(time * 1.7) * kneel
+	torso.rotation.x = 0.1 + 0.11 * carry + 0.16 * transfer + 0.075 * brace - 0.19 * kick
+	torso.rotation.y += 0.08 * brace - 0.13 * kick
+	head.rotation.z += 0.16 * brace
+	head.rotation.x -= 0.07 * brace + 0.11 * transfer
+	_gun.rotation = Vector3(0.14 * carry - 0.24 * transfer - 0.08 * brace - 0.22 * kick,
+			0.24 * carry - 0.07 * brace, -0.23 * carry)
+	_gun.position = Vector3(-0.06, 0.55 + 0.012 * breath, 0.2 + 0.035 * brace - 0.145 * kick)
+	_bipod.rotation.x = -1.27 * maxf(carry, transfer)
+	# Damped whip after release. Derive the phase from the impulse so a
+	# cancelled action leaves no angular velocity to carry into the next.
+	var whip := sin(15.0 * (1.0 - attack_kick)) * attack_kick * attack_kick
+	_scarf.rotation = Vector3(0.47 * carry + 0.23 * transfer + 0.46 * whip,
+			0.32 * gait_wave(-0.65), 0.07 * breath + 0.22 * gait_wave(-0.9) - 0.27 * whip)
+	_antenna.rotation = Vector3(-0.23 * transfer + 0.49 * whip - 0.08 * gait_wave(-0.3),
+			0, 0.12 * gait_wave(-0.48) + 0.22 * whip)
 	_charge_mat.emission_energy_multiplier = 0.8 + windup_blend * 4.0 + attack_kick * 3.0
 	# Idle flourish (nod): each nod as she checks the sight ticks the charge
 	# line and dips the cannon a hair.
 	var fw := flourish()
 	if fw > 0.0:
-		var tick := maxf(0.0, sin(TAU * 2.0 * flourish_t())) * fw
+		var tick := pow(maxf(0.0, sin(TAU * 2.0 * flourish_t())), 2.0) * fw
 		_charge_mat.emission_energy_multiplier += 2.5 * tick
 		_gun.rotation.x += 0.05 * tick
+		_gun.rotation.y += 0.085 * fw * sin(TAU * flourish_t())
+		_antenna.rotation.x -= 0.15 * tick
 	_mine.position = Vector3(0.35, 0.04, 0.3)
 	_mine.rotation = Vector3.ZERO
 	_mine.scale = Vector3.ONE
 	var blink_rate := 1.2
+	_left_hold = 1.0
 	if cast_pulse > 0.0:
-		blink_rate = _cast_pose(kneel)
+		blink_rate = _cast_pose()
+	hold_gun()
 	var blink := 1.0 if fmod(time * blink_rate, 1.0) < 0.2 else 0.2
 	_mine_mat.emission_energy_multiplier = 3.0 * blink
 	_mine.visible = move_blend < 0.5 or (cast_key == "W" and cast_pulse > 0.0)
 
 
+## Folds the legs into the kneel by `k` (0 standing, 1 down on one knee).
+func _fold(k: float) -> void:
+	hips.position.y -= THIGH * (1.0 - cos(1.41 * k))
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.41, k)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.02, k)
+	_knee_l.rotation.x = 1.41 * k
+	_knee_r.rotation.x = 1.53 * k
+	_foot_r.rotation.x = 1.2 * k
+
+
+## Puts both hands on the cannon where it is now.
+func hold_gun() -> void:
+	_hold(arm_r, -1.0, GRIP_R, REACH_R)
+	_hold(arm_l, 1.0, GRIP_L, REACH_L, _left_hold)
+
+
+## Turns `arm` so its hand is on `grip` of the cannon; when the cannon is
+## nearer or farther than the stiff arm reaches, the shoulder gives a little.
+func _hold(arm: Node3D, side: float, grip: Vector3, reach: float, w := 1.0) -> void:
+	var at := Vector3(SHOULDER.x * side, SHOULDER.y, SHOULDER.z)
+	var d := _gun.transform * grip - at
+	arm.position = at + d.normalized() * clampf(d.length() - reach, -SHOULDER_GIVE, SHOULDER_GIVE) * w
+	reach_for(arm, _gun.transform * grip, w)
+
+
 ## The ability poses, over the kneel or the walk. Returns the mine's blink
 ## rate.
-func _cast_pose(kneel: float) -> float:
+func _cast_pose() -> float:
 	var t := cast_t()
 	var w := cast_env()
+	var accent := ease01(t / 0.16) * w
+	var lash := sin(16.0 * t) * (1.0 - t) * w
+	_scarf.rotation.x += 0.32 * lash
+	_scarf.rotation.z -= 0.38 * accent
+	_antenna.rotation.x += 0.39 * lash
 	match cast_key:
 		"Q":
 			# Longshot: cheek on the scope, one huge round: the cannon slams
 			# back into the shoulder and the muzzle kicks high.
-			var fire := ease01(t / 0.05)
-			var settle := ease01((t - 0.1) / 0.4)
+			var fire := ease01(t / 0.135)
+			var settle := ease01((t - 0.17) / 0.52)
 			var kick := fire * (1.0 - settle)
-			head.rotation.z += 0.25 * w
-			head.rotation.x += 0.15 * w
+			head.rotation.z += 0.29 * accent
+			head.rotation.x += 0.16 * accent
 			torso.rotation.x -= 0.18 * kick * w
-			torso.rotation.y += 0.12 * w
-			_gun.position.z -= 0.32 * kick * w
+			torso.rotation.y += 0.16 * accent
+			_gun.position.z -= 0.175 * kick * w
+			_antenna.rotation.z += 0.38 * lash
+			_scarf.rotation.x += 0.47 * lash
 			_gun.rotation.x -= 0.32 * kick * w
-			_arm(arm_r, Vector3(-1.2, 0.25, -0.15), w)
 			_charge_mat.emission_energy_multiplier += 9.0 * kick * w
 			return 1.2
 		"W":
 			# Proximity Mine: the left hand drops off the barrel, scoops the
 			# mine and skids it out ahead; the cannon rests on its bipod.
-			var reach := ease01(t / 0.08)
-			var flick := ease01((t - 0.06) / 0.1)
+			var reach := ease01(t / 0.105)
+			var flick := ease01((t - 0.09) / 0.11)
 			torso.rotation.x += 0.35 * reach * w
 			torso.rotation.z -= 0.2 * reach * w
 			head.rotation.x += 0.3 * reach * w
-			_arm(arm_l, Vector3(lerpf(-0.25, -0.9, flick), 0.0, lerpf(0.55, 0.15, flick)), reach * w)
+			arm_l.rotation = Vector3(lerpf(-0.18, -1.24, flick), 0.0, lerpf(0.22, 0.57, flick))
+			torso.rotation.y += 0.24 * flick * w
+			_left_hold = 1.0 - reach * w
 			# Counter-pitch the cannon against the lean so the long barrel and
 			# its bipod stay level above the floor instead of dipping into it.
 			_gun.rotation.x -= 0.45 * reach * w
 			_gun.rotation.z += 0.2 * reach * w
 			_bipod.rotation.x = lerpf(_bipod.rotation.x, 0.0, w)
-			_mine.position = _mine.position.lerp(Vector3(0.3, 0.04, 1.6), flick * w)
+			# Slide out and disappear before the belt supply replaces it.
+			var slide := ease01((t - 0.09) / 0.32)
+			var replace := ease01((t - 0.74) / 0.26)
+			if t < 0.7:
+				_mine.position += Vector3(0.48 * slide, 0.17 * sin(PI * slide), 1.35 * slide)
+				_mine.scale *= 1.0 - 0.99 * ease01((t - 0.52) / 0.17)
+			else:
+				_mine.scale *= 0.01 + 0.99 * replace
 			return 8.0
 		"E":
 			# Hair Trigger: pops up out of the kneel with the cannon snapped
 			# upright at port arms, bipod folded, the charge line strobing.
-			var pop := ease01(t / 0.1)
-			hips.position.y += 0.38 * kneel * pop * w
+			var pop := ease01(t / 0.19)
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.35, pop * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.25, pop * w)
 			torso.rotation.x -= 0.15 * pop * w
-			_gun.rotation.x = lerpf(_gun.rotation.x, -1.25, pop * w)
-			_gun.position = _gun.position.lerp(Vector3(-0.05, 0.4, 0.28), pop * w)
+			_gun.rotation.x = lerpf(_gun.rotation.x, -1.07 + 0.09 * sin(10.0 * t), pop * w)
+			_gun.rotation.z -= 0.52 * pop * w
+			torso.rotation.z += 0.24 * pop * w
+			_gun.position = _gun.position.lerp(Vector3(-0.05, 0.45, 0.18), pop * w)
 			_bipod.rotation.x = lerpf(_bipod.rotation.x, -1.3, pop * w)
-			_arm(arm_l, Vector3(-1.1, -0.2, -0.35), pop * w)
-			_arm(arm_r, Vector3(-0.6, 0.1, 0.25), pop * w)
-			head.rotation.y = sin(time * 14.0) * 0.25 * pop * w
+			head.rotation.y += sin(t * 10.0) * 0.34 * pop * w
 			_charge_mat.emission_energy_multiplier += 5.0 * float(fmod(time * 10.0, 1.0) < 0.5) * w
 			return 3.0
 		"R":
-			# Orbital Lance: sinks deep, swings the cannon up at the sky and
+			# Orbital Lance: stays braced on her knee, swings the cannon up at the sky and
 			# fires the uplink (big kick, bipod snapped open), then tracks the
 			# lance down onto the line as it falls; white-hot all the way.
-			var up := ease01(t / 0.08)
-			var fire := ease01((t - 0.08) / 0.06)
-			var track := ease01((t - 0.3) / 0.5)
+			var up := ease01(t / 0.145)
+			var fire := ease01((t - 0.115) / 0.075)
+			var track := ease01((t - 0.27) / 0.49)
 			var kick := fire * (1.0 - ease01((t - 0.18) / 0.2))
-			var tremor := sin(time * 45.0) * 0.025 * fire
-			hips.position.y -= 0.08 * up * w
-			leg_r.rotation.x += 0.2 * up * w
+			var tremor := sin(t * 33.0) * 0.035 * kick
+			torso.rotation.y -= 0.47 * up * (1.0 - track) * w
+			_scarf.rotation.z -= 0.56 * kick
+			_antenna.rotation.z -= 0.51 * kick
 			torso.rotation.x -= (0.3 * up * (1.0 - track) + 0.1 * kick) * w
 			head.rotation.x -= 0.6 * up * (1.0 - track) * w
 			_gun.rotation.x = lerpf(_gun.rotation.x, lerpf(-1.0, -0.15, track) - 0.25 * kick + tremor, up * w)
-			_gun.position.z -= 0.3 * kick * w
+			_gun.position.z -= 0.14 * kick * w
 			_bipod.rotation.x = lerpf(_bipod.rotation.x, 0.9, up * w)
-			_arm(arm_l, Vector3(lerpf(-2.3, -1.5, track), -0.3, 0.1), up * w)
-			_arm(arm_r, Vector3(lerpf(-1.6, -1.0, track), 0.2, -0.1), up * w)
 			_charge_mat.emission_energy_multiplier += (6.0 + 6.0 * kick) * up * w
 			return 5.0
 	return 1.2
@@ -183,12 +276,31 @@ func _cast_pose(kneel: float) -> float:
 ## the mine stays put on the floor where it lay, blinking faster and faster
 ## until it goes dark.
 func _death_extra(d: float) -> void:
-	var slip := ease01((d - 0.15) / 0.45)
-	_gun.rotation.z += 0.9 * slip
-	_gun.position.x -= 0.22 * slip
-	_bipod.rotation.x = lerpf(_bipod.rotation.x, 1.0, slip)
-	# Undo the fall on the mine so it stays on the floor.
-	# (The ground frame is the model's rest place: its spot and facing.)
+	# The knees give and her legs slide out straight as she goes over.
+	var out := 1.0 - ease01(d / 0.4)
+	_knee_l.rotation.x *= out
+	_knee_r.rotation.x *= out
+	_foot_r.rotation.x *= out
+	# Let the stock slip outwards before the barrel hits the floor. Express
+	# the landing in the ground frame so the gun stops following her fall.
 	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
+	var shoulder := transform * hips.transform * torso.transform
+	var slip := ease01((d - 0.16) / 0.48)
+	var bounce := sin(PI * clampf((d - 0.7) / 0.13, 0.0, 1.0))
+	# The receiver is tethered to the pack. Roll around the slack in the
+	# cable and only settle onto the ground once the shoulder arrives.
+	var socket := Vector3(-0.12, -0.11, -0.10)
+	var anchor := _gun.transform * socket
+	var rest := Transform3D(Basis.from_euler(Vector3(-0.035 * bounce, -0.5, 1.48)),
+			Vector3(-0.36, 0.145 + 0.05 * bounce, -0.74))
+	var target := shoulder.affine_inverse() * ground * rest
+	# The inverse shoulder transform carries the inverse model scale.
+	var turn := _gun.basis.get_rotation_quaternion().slerp(target.basis.get_rotation_quaternion(), slip)
+	var roll := Basis(turn.normalized()).scaled(_gun.basis.get_scale().lerp(target.basis.get_scale(), slip))
+	var pivot := anchor.lerp(target * socket, ease01((d - 0.59) / 0.13))
+	_gun.transform = Transform3D(roll, pivot - roll * socket)
+	_bipod.rotation.x = lerpf(_bipod.rotation.x, -1.35, slip)
+	_scarf.rotation.z = -0.72 * sin(PI * d)
+	_antenna.rotation.x = 0.48 * sin(12.0 * d) * (1.0 - d)
 	_mine.transform = transform.affine_inverse() * ground * Transform3D(Basis.IDENTITY, Vector3(0.35, 0.04, 0.3))
 	_mine.visible = d < 0.85 and fmod(d * (4.0 + 20.0 * d), 1.0) < 0.5

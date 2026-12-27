@@ -65,11 +65,13 @@ type account struct {
 }
 type queryOne interface{ QueryRow(string, ...any) *sql.Row }
 
-func getAccount(q queryOne, id string) (account, error) {
+// getAccount also decides DEV access: the Discord role gives it, and the Creator
+// has it without the role. The admin page can override both.
+func (s *service) getAccount(q queryOne, id string) (account, error) {
 	var a account
 	var avatar string
 	var changed int64
-	e := q.QueryRow("SELECT id,discord_id,discord_username,avatar,display_name,created_at,name_changed_at,tokens_valid_after,is_admin,banned_until,ban_reason,(dev_override='always' OR (dev_override='auto' AND dev_role)),discord_refresh IS NULL FROM accounts WHERE id=?", id).Scan(&a.ID, &a.did, &a.Username, &avatar, &a.Name, &a.Created, &changed, &a.validAfter, &a.admin, &a.banned, &a.reason, &a.Dev, &a.Reauth)
+	e := q.QueryRow("SELECT id,discord_id,discord_username,avatar,display_name,created_at,name_changed_at,tokens_valid_after,is_admin,banned_until,ban_reason,(dev_override='always' OR (dev_override='auto' AND (dev_role OR (?<>'' AND discord_id=?)))),discord_refresh IS NULL FROM accounts WHERE id=?", s.cfg.creator, s.cfg.creator, id).Scan(&a.ID, &a.did, &a.Username, &avatar, &a.Name, &a.Created, &changed, &a.validAfter, &a.admin, &a.banned, &a.reason, &a.Dev, &a.Reauth)
 	if e != nil {
 		return a, e
 	}
@@ -121,7 +123,7 @@ func (s *service) upsert(tx *sql.Tx, u discordUser) (account, error) {
 	if e = s.saveRole(tx, id, u.grant, u.role, now); e != nil {
 		return account{}, e
 	}
-	a, e := getAccount(tx, id)
+	a, e := s.getAccount(tx, id)
 	if e == nil {
 		e = a.check(now)
 	}
@@ -150,7 +152,7 @@ func (s *service) identity(q queryOne, token string) (account, error) {
 	if !ok {
 		return account{}, denied()
 	}
-	a, e := getAccount(q, c.Sub)
+	a, e := s.getAccount(q, c.Sub)
 	if errors.Is(e, sql.ErrNoRows) {
 		return a, denied()
 	}
@@ -215,7 +217,7 @@ func (s *service) rename(w http.ResponseWriter, r *http.Request) error {
 		if e = renameAccount(tx, a.ID, input.Name, now); e != nil {
 			return e
 		}
-		a, e = getAccount(tx, a.ID)
+		a, e = s.getAccount(tx, a.ID)
 		if e != nil {
 			return e
 		}

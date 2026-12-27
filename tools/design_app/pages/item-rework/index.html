@@ -3,126 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Item Rework sheet</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<style>
-/*
-VOICE: a working tool, calm and exact, with a little flight-deck character.
-IDEA: a refit order for a Voyager: the current spec sheet on the left, the refit marks on the right.
-PICTURE: the sheet itself, two columns, filled from DEV data as soon as a Voyager is named.
-COLOR and TYPE: cobalt field band, white paper, coral accent; Chakra Petch titles, IBM Plex Sans body.
-LAYOUT: band title with the Voyager box, then sections of rows (stat | Change/Keep + note), then the order slip with Copy.
-*/
-:root{color-scheme:light dark;
---bg:light-dark(#f4f5f8,#0c0f1a);--card:light-dark(#ffffff,#151a2b);--ink:light-dark(#121624,#e8ebf4);
---mute:light-dark(#5a6178,#9aa2bb);--line:light-dark(#d9dce6,#2a3150);--band:light-dark(#2340e0,#1a2c9e);
---bandink:#ffffff;--acc:light-dark(#e2452b,#ff7a5f);--field:light-dark(#fbfbfd,#0f1322);--ok:light-dark(#1d7a4a,#5fd39a);
---chg:light-dark(#fff1ed,#2a1714)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Chakra Petch","IBM Plex Sans",sans-serif}
-header{background:var(--band);color:var(--bandink);padding:clamp(28px,4vw,52px) max(5vw,16px) clamp(72px,8vw,104px);position:relative;overflow:hidden}
-header svg{position:absolute;right:-40px;top:-30px;width:min(480px,66vw);height:auto;opacity:.2;pointer-events:none}
-header h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05;position:relative}
-header p{margin:10px 0 0;max-width:64ch;opacity:.92;position:relative}
-main{max-width:1080px;margin:calc(-1 * clamp(56px,7vw,86px)) auto 0;padding:0 max(4vw,12px) 48px;position:relative}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,30px)}
-.pick{box-shadow:0 18px 40px -24px rgba(10,20,80,.45)}
-label.big{display:block;font-weight:600;font-size:17px;margin-bottom:6px}
-input[type=text],select,textarea{width:100%;font:16px/1.4 "IBM Plex Sans",system-ui,sans-serif;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
-#who{font-size:20px;font-weight:600}
-select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:32px}
-textarea{resize:vertical;min-height:44px;display:block}
-textarea:disabled{opacity:.55;cursor:not-allowed;background:transparent;border-style:dashed}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-button{font:600 15px/1 "IBM Plex Sans",system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--band);cursor:pointer;background:transparent;color:var(--ink)}
-button.go{background:var(--acc);border-color:var(--acc);color:#fff}
-button.sm{min-height:32px;padding:0 10px;font-size:13px;border-width:1px;border-color:var(--line);color:var(--mute)}
-button:disabled{opacity:.45;cursor:not-allowed}
-.ac{position:relative}
-#sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;margin:0;padding:4px;list-style:none;background:var(--card);border:1.5px solid var(--line);border-radius:10px;box-shadow:0 14px 30px -14px rgba(0,0,0,.5);max-height:320px;overflow-y:auto}
-#sugg li{padding:9px 12px;border-radius:7px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;gap:10px}
-#sugg li small{font-weight:500;color:var(--mute)}
-#sugg li.on,#sugg li:hover{background:var(--field);outline:2px solid var(--acc);outline-offset:-2px}
-.who-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.msg{min-height:1.4em;font-size:14px;margin:8px 0 0;color:var(--mute)}.msg.bad{color:var(--acc)}
-.vhead{margin-top:22px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}
-.sw{width:56px;height:56px;border-radius:12px;grid-row:span 2;border:2px solid var(--line)}
-.vhead h2{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.05}
-.vhead .meta{color:var(--mute)}
-.vdesc{margin:12px 0 0;max-width:80ch}
-.counts{margin-top:10px;font-size:14px;color:var(--mute)}.counts b{color:var(--acc)}
-section.sec{margin-top:22px;padding:0;overflow:hidden}
-.sec>h3{margin:0;padding:14px clamp(16px,3vw,26px);font-size:20px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.sec>h3 .k{display:inline-grid;place-items:center;min-width:34px;height:34px;border-radius:8px;background:var(--band);color:#fff;font-size:17px;padding:0 6px}
-.sec>h3 small{font:500 14px "IBM Plex Sans",sans-serif;color:var(--mute)}
-.colh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;padding:8px clamp(16px,3vw,26px);font-size:13px;color:var(--mute);border-bottom:1px solid var(--line);background:var(--field)}
-.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:8px 18px;padding:12px clamp(16px,3vw,26px);border-bottom:1px solid var(--line)}
-.f:last-child{border-bottom:0}
-.f.head{background:var(--field)}
-.f.chg{background:var(--chg);box-shadow:inset 4px 0 0 var(--acc)}
-.l .n{font-weight:600}
-.l .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
-.l .d{color:var(--mute);font-size:14px;margin-top:2px}
-.l code{font:12px ui-monospace,Consolas,monospace;color:var(--mute);overflow-wrap:anywhere}
-.r{display:grid;grid-template-columns:118px minmax(0,1fr);gap:8px;align-items:start}
-.r .tools{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
-.f.chg select{border-color:var(--acc);color:var(--acc);font-weight:600}
-.slip{margin-top:22px;border-left:6px solid var(--acc)}
-.slip h2,.upd h2{margin:0 0 4px;font-size:24px;line-height:1.1}
-.slip pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 ui-monospace,Consolas,monospace;background:var(--field);border:1px dashed var(--line);border-radius:10px;padding:14px;margin:14px 0;max-height:480px;overflow:auto}
-.status{font-size:14px;color:var(--ok);min-height:1.4em;margin:8px 0 0}
-.upd{margin-top:22px}
-.upd ol{margin:10px 0 0;padding-left:1.3em}.upd li{margin:6px 0}
-.pend{margin:12px 0 0;padding:10px 14px;border-radius:10px;border:1.5px solid var(--acc);color:var(--acc);font-weight:600;font-size:14px}
-.src{font-size:14px;color:var(--mute);margin:8px 0 0}
-.empty{margin-top:22px;color:var(--mute);text-align:center;padding:36px 16px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.chips button{min-height:34px;font-weight:500;font-size:14px;border-width:1px;border-color:var(--line)}
-input[type=file]{font:14px "IBM Plex Sans",sans-serif;max-width:100%}
-@media(max-width:720px){.f,.colh{grid-template-columns:minmax(0,1fr)}.colh span+span{display:none}.r{grid-template-columns:minmax(0,1fr)}.r .tools{grid-column:1}.who-row{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:no-preference){.f{transition:background .2s}}
-
-.ico{width:56px;height:56px;border-radius:12px;grid-row:span 2;border:2px solid var(--line);object-fit:cover;background:var(--field)}
-#sugg li img{width:24px;height:24px;border-radius:5px;vertical-align:middle;margin-right:8px}
-</style>
+<title>Item Rework Sheet</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<link rel="stylesheet" href="../theme/rework.css">
 </head>
-<body>
-<header>
-<svg viewBox="0 0 400 400" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2"><rect x="110" y="110" width="180" height="180" rx="18" transform="rotate(45 200 200)"/><circle cx="200" cy="200" r="150" stroke-dasharray="4 10"/><circle cx="200" cy="200" r="50"/></g><circle cx="200" cy="200" r="12" fill="#fff"/></svg>
-<h1>Item Rework sheet</h1>
-<p>Name an item to load its current DEV cost, recipe, stats, effect and active. Mark each line Keep or Change, write what you want or ask for suggestions, pick a release timing, then copy the rework order into the project chat.</p>
+<body class="item">
+<header class="top">
+ <h1>Item Rework Sheet</h1>
+ <div class="ac"><input type="search" id="who" aria-label="Item being reworked" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg" placeholder="Find an item, relic, tier or stat"><ul id="sugg" role="listbox" hidden></ul></div>
+ <button type="button" class="quiet" id="all" hidden>All Items</button>
+ <div class="acts"><label class="in">Release Timing <select id="timing"><option value="">Not Set</option><option>Within The Week</option><option>Two Weeks</option><option>More Than Two Weeks</option></select></label></div>
 </header>
-<main>
-<div class="card pick">
- <label class="big" for="who">Item being reworked</label>
- <div class="who-row">
-  <div class="ac"><input type="text" id="who" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg" placeholder="Type an item or relic name, a tier or a stat, e.g. Grapnel, boots or relic"><ul id="sugg" role="listbox" hidden></ul></div>
-  <button type="button" class="go" id="load">Load sheet</button>
- </div>
- <label class="big" for="timing" style="margin-top:14px">Release timing</label>
- <select id="timing" style="max-width:320px"><option value="">Not set</option><option>Within The Week</option><option>Two Weeks</option><option>More Than Two Weeks</option></select>
- <p class="msg" id="msg">Loading item data…</p>
- <p class="src" id="src"></p>
-</div>
-<div id="sheet"></div>
-<section class="card slip" id="slip" hidden>
- <h2>Rework order</h2>
- <p class="hint">Lists every line marked Change with its note. Everything else is sent as Keep. Notes can only be written on lines set to Change.</p>
+<main class="pick">
+<div id="left"><p class="msg" id="msg" role="status">Loading…</p><div id="sheet"></div></div>
+<aside id="side">
+<section id="slip" hidden>
+ <h2>Rework Order <span class="counts" id="counts"></span></h2>
+ <p class="note">Every line set to Change, with its note. Everything else is sent as Keep. Your marks save in this browser as you type.</p>
  <pre id="out"></pre>
- <div class="row"><button type="button" class="go" id="copy">Copy rework order</button><button type="button" id="selall">Select text</button><button type="button" id="reset">Clear this item's marks</button></div>
- <p class="status" id="status"></p>
+ <div class="row"><button type="button" class="go" id="copy">Copy Rework Order</button><button type="button" id="selall">Select Text</button><button type="button" class="bad" id="reset">Clear Marks</button></div>
+ <p class="status" id="status" role="status"></p>
 </section>
-<section class="card upd">
- <h2>Keeping it current</h2>
- <p>The sheet reads the item and relic files themselves (<code>data/items/*.tres</code> and <code>data/relics/*.tres</code>), so new items, relics and changed numbers show up whenever the data is refreshed: the desktop app's Sync pulls the newest DEV data, and you can also load the files straight from your PC.</p>
- <div class="row" style="margin-top:12px"><input type="file" id="files" multiple accept=".tres"><button type="button" class="sm" id="useSnap" hidden>Switch back to the DEV snapshot</button></div>
- <p class="msg" id="fmsg"></p>
-</section>
+<details class="upd fold">
+ <summary>Data And Newer Files</summary>
+ <p id="src"></p>
+ <p>Newer files on your PC? Pick everything in <code>data\items</code> or <code>data\relics</code> (Ctrl+A in the picker). This browser remembers them until you switch back.</p>
+ <input type="file" id="files" aria-label="Load game files from your PC" multiple accept=".tres">
+ <button type="button" class="sm" id="useSnap" hidden>Switch Back To The DEV Snapshot</button>
+ <p class="msg" id="fmsg" role="status"></p>
+</details>
+</aside>
 </main>
 <script>
 {
@@ -167,6 +77,7 @@ function fmt(k,v){if(typeof v==='number'){const u=unit(k);return u==='%'?num(v*1
 /* ---------- data ---------- */
 let SNAP=null,ITEMS={},BYID={},ICONS={},SRC='',cur=null,ALL=[];
 const nameOf=id=>BYID[id]?BYID[id].name:id;
+function face(src,alt=''){return src?`<img class="pic" src="${esc(src)}" alt="${alt}" loading="lazy">`:'<span class="pic"></span>'}
 function ingest(files){const ro={},by={};for(const[f,t]of Object.entries(files)){try{const p=parseTres(t);if(!p.res)continue;const r=p.res;
  if(p.cls==='RelicData'){const fn=f.replace(/^relics\//,'');r.tier='Relic';const it={file:fn,relic:true,id:r.id||fn.replace('.tres',''),name:r.display_name||fn.replace('.tres',''),r,active:null};it.icon='relic:'+it.id;ro[it.name.toLowerCase()]=it;continue}
  if(p.cls!=='ItemData')continue;const it={file:f,id:r.id||f.replace('.tres',''),name:r.display_name||f.replace('.tres',''),r,active:r.active&&r.active.sub?p.subs[r.active.sub]:null};it.icon=it.id;ro[it.name.toLowerCase()]=it;by[it.id]=it}catch(e){console.warn('skip',f,e)}}return{ro,by}}
@@ -178,7 +89,7 @@ function useData(){const up=store.get('itemrework:upload');let files=SNAP?{...SN
  SRC=(SNAP?`DEV snapshot from commit ${SNAP.commit}`+(SNAP.commit_date?` (${new Date(SNAP.commit_date).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})})`:''):'No snapshot')+(up?` + ${Object.keys(up.files).length} files loaded from your PC ${new Date(up.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`:'');
  {const nr=Object.values(ro).filter(x=>x.relic).length;$('src').textContent=`${Object.keys(ro).length-nr} items · ${nr} relics · ${SRC}`}$('useSnap').hidden=!up;
  ALL=Object.values(ro).sort((a,b)=>a.name.localeCompare(b.name));
- $('msg').className='msg';$('msg').textContent='Type a name and press Enter or Load sheet.';
+ $('msg').className='msg';$('msg').textContent='';if(!cur)drawRoster();
  if(cur&&ITEMS[cur.name.toLowerCase()])open(cur.name)}
 const intoOf=id=>ALL.filter(x=>(x.r.recipe||[]).includes(id)).map(x=>x.name);
 
@@ -189,18 +100,18 @@ function relicRows(it){const r=it.r,secs=[];
  ov.items.push({id:'ov:kind',k:'active',label:'Kind',val:r.active?'Active (key 8)':'Passive'});
  if(r.champion_class)ov.items.push({id:'ov:class',k:'champion_class',label:'Class',val:r.champion_class});
  secs.push(ov);
- const st={title:'Stats while held',key:'S',sub:'per tier',items:[]};const ss=r.stats&&typeof r.stats==='object'?r.stats:{};
+ const st={title:'Stats While Held',key:'S',sub:'per tier',items:[]};const ss=r.stats&&typeof r.stats==='object'?r.stats:{};
  for(const[k,v]of Object.entries(ss)){const d=STAT[k]||[nice(k),1,''];st.items.push({id:'stat:'+k,k:'stats.'+k,label:d[0],val:perTier(v,x=>k==='adaptive'?'+'+num(x)+' NRG or +'+Math.round(x*0.6)+' KIN':(x>0?'+':'')+num(x*d[1])+d[2])})}
  st.items.push({id:'stat:_add',head:1,label:'Add a stat',val:'Ask for a stat this relic does not have yet.'});secs.push(st);
- const e={title:'Effect numbers',key:'P',sub:'per tier; {a} {b} {c} {cd} in the text',items:[{id:'eff:_',head:1,label:'Whole effect',val:'',k:'core/relics.gd: '+it.id}]};
+ const e={title:'Effect Numbers',key:'P',sub:'per tier; {a} {b} {c} {cd} in the text',items:[{id:'eff:_',head:1,label:'Whole effect',val:'',k:'core/relics.gd: '+it.id}]};
  const nz=a=>Array.isArray(a)&&a.some(x=>x);
  for(const[k,lab,u]of[['amount','{a} amount',''],['amount_b','{b} amount',''],['duration','{c} duration',' s'],['cooldown','{cd} cooldown',' s']])if(nz(r[k]))e.items.push({id:'eff:'+k,k,label:lab,val:perTier(r[k],x=>num(x)+u)});
  if(r.radius!=null&&/within|nearby|\bm\b/.test(r.description||''))e.items.push({id:'eff:radius',k:'radius',label:'Radius',val:num(r.radius)+' m'});
  secs.push(e);
- secs.push({title:'Overall direction',key:'★',items:[{id:'general',head:1,label:'Anything else',val:'Role, who should pick it, feel, or a change that spans several lines.'}]});
+ secs.push({title:'Overall Direction',key:'★',items:[{id:'general',head:1,label:'Anything else',val:'Role, who should pick it, feel, or a change that spans several lines.'}]});
  return secs}
 function rowsFor(it){if(it.relic)return relicRows(it);const r=it.r,secs=[];
- const ov={title:'Shop entry',key:'$',items:[{id:'ov:_',head:1,label:'Whole item',val:r.description||'',k:r.identity?'identity: '+r.identity:''}]};
+ const ov={title:'Shop Entry',key:'$',items:[{id:'ov:_',head:1,label:'Whole item',val:r.description||'',k:r.identity?'identity: '+r.identity:''}]};
  for(const k of OV)if(r[k]!=null&&r[k]!=='')ov.items.push({id:'ov:'+k,k,label:k==='recipe'?'Recipe':nice(k),val:k==='cost'?r[k]+' gold':fmt(k,r[k])});
  const into=intoOf(it.id);if(into.length)ov.items.push({id:'ov:into',label:'Builds into',val:into.join(', ')});
  secs.push(ov);
@@ -209,29 +120,42 @@ function rowsFor(it){if(it.relic)return relicRows(it);const r=it.r,secs=[];
  st.items.push({id:'stat:_add',head:1,label:'Add a stat',val:'Ask for a stat this item does not have yet.'});
  secs.push(st);
  const other=Object.keys(r).filter(k=>!SKIP.includes(k));
- if(r.effect||other.length){const e={title:r.effect?'Effect: '+nice(r.effect):'Other fields',key:'P',sub:'passive',items:[]};
+ if(r.effect||other.length){const e={title:r.effect?'Effect: '+nice(r.effect):'Other Fields',key:'P',sub:'passive',items:[]};
   if(r.effect)e.items.push({id:'eff:_',head:1,label:'Whole effect',val:'',k:'effect '+r.effect});
   const ep=r.effect_params&&typeof r.effect_params==='object'?r.effect_params:{};for(const[k,v]of Object.entries(ep))e.items.push({id:'eff:'+k,k,label:nice(k),val:fmt(k,v)});
   for(const k of other)e.items.push({id:'oth:'+k,k,label:nice(k),val:fmt(k,r[k])});secs.push(e)}
  if(it.active){const a=it.active,A={title:'Active: '+(a.display_name||'item active'),key:'A',sub:(a.kind||'').replace(/_/g,' '),items:[{id:'act:_',head:1,label:'Whole active',val:'',k:'kind '+(a.kind||'')}]};
   for(const[k,v]of Object.entries(a))if(!['script','key','display_name','kind'].includes(k))A.items.push({id:'act:'+k,k,label:nice(k),val:fmt(k,v)});secs.push(A)}
  else secs.push({title:'Active',key:'A',sub:'none today',items:[{id:'act:new',head:1,label:'Add an active',val:'This item has no active button today.'}]});
- secs.push({title:'Overall direction',key:'★',items:[{id:'general',head:1,label:'Anything else',val:'Role, who should buy it, feel, or a change that spans several lines.'}]});
+ secs.push({title:'Overall Direction',key:'★',items:[{id:'general',head:1,label:'Anything else',val:'Role, who should buy it, feel, or a change that spans several lines.'}]});
  return secs}
+/* One line of the sheet. The note box only shows while the line is set to Change. */
+function row(it){const on=marks[it.id]?.c==='Change',long=!it.head&&(/^T\d/.test(it.id)||String(it.val).length>60),code=it.k&&(it.head||long);
+ return`<div class="f${it.head?' head':''}${long?' long':''}${on?' chg':''}" data-id="${esc(it.id)}"><div class="l"${it.k&&!code?` title="${esc(it.k)}"`:''}><div class="n${/[{]/.test(it.label)?' raw':''}">${esc(it.label)}</div>${it.val===''?'':`<div class="${it.head?'d':'v'}">${esc(it.val)}</div>`}${code?`<code>${esc(it.k)}</code>`:''}</div><div class="call" role="group" aria-label="${esc(it.label)}: keep or change"><button type="button" data-call="Keep" aria-pressed="${!on}">Keep</button><button type="button" data-call="Change" aria-pressed="${on}">Change</button></div><div class="why"${on?'':' hidden'}><textarea rows="1" aria-label="${esc(it.label)}: notes" placeholder="What to change, or ask for suggestions">${esc(marks[it.id]?.n)}</textarea><button type="button" class="sm" data-ask>Ask For Suggestions</button></div></div>`}
+function drawJump(){$('jump').innerHTML=cur.secs.map((s,i)=>{const n=s.items.filter(x=>marks[x.id]?.c==='Change').length;return`<button type="button" data-sec="${i}" title="${esc(s.title)}">${secIcon(s)}${esc(jumpName(s))}<b>${n||''}</b></button>`}).join('')}
+const secIcon=()=>'';
+const jumpName=s=>({$:cur.relic?'Relic':'Shop Entry',S:'Stats',P:'Effect',A:'Active','★':'Overall'}[s.key]||s.title);
+const TIER=it=>it.relic?'Relics':nice(it.r.tier||'other');
+/* Nothing picked yet: every item by tier. A yellow edge means this browser has marks for it. */
+function drawRoster(near){const by={};for(const it of ALL)(by[TIER(it)]??=[]).push(it);const ord=['Starter','Component','Advanced','Completed','Consumable','Relics'];
+ const chip=x=>`<button type="button" data-go="${esc(x.name)}"${Object.values(store.get(mk(x.name))||{}).some(m=>m.c==='Change')?' class="has" title="Has marks"':''}>${face(ICONS[x.icon])}${esc(x.name)}</button>`;
+ $('slip').hidden=$('all').hidden=true;document.querySelector('main').className='pick';
+ $('sheet').innerHTML=near?.length?`<div class="chips near">${near.map(chip).join('')}</div>`:`<div class="roster">${Object.keys(by).sort((a,b)=>(ord.indexOf(a)+99)%99-(ord.indexOf(b)+99)%99).map(t=>`<h3>${esc(t)}</h3><div class="chips">${by[t].map(chip).join('')}</div>`).join('')}</div>`}
+const links=(cap,list)=>list.length?`<div><span class="cap">${cap}</span><div>${list.map(x=>`<button type="button" data-go="${esc(x.name)}">${face(ICONS[x.icon])}${esc(x.name)}</button>`).join('')}</div></div>`:'';
 let marks={};
 function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 const mk=n=>'itemrework:marks:'+n.toLowerCase();
 function open(name){const it=ITEMS[name.trim().toLowerCase()];
  if(!it){const q=name.trim().toLowerCase(),near=ALL.map(x=>[lev(q,x.name.toLowerCase().slice(0,Math.max(q.length,3))),x]).filter(([d,x])=>d<=Math.max(2,q.length/3)||x.name.toLowerCase().includes(q)).sort((a,b)=>a[0]-b[0]).slice(0,8).map(a=>a[1]);
   $('msg').className='msg bad';$('msg').textContent=name.trim()?`No item named “${name.trim()}” in this data.`+(near.length?' Did you mean one of these?':''):'Type an item name first.';
-  $('sheet').innerHTML=near.length?`<div class="chips card" style="margin-top:14px">${near.map(x=>`<button type="button" data-go="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>`:'';$('slip').hidden=true;return}
+  cur=null;drawRoster(near);return}
  cur=it;$('who').value=it.name;$('timing').value=store.get('itemrework:timing:'+it.name.toLowerCase())||'';store.set('itemrework:last',it.name);marks=store.get(mk(it.name))||{};
- const r=it.r,secs=rowsFor(it);cur.secs=secs;const ic=ICONS[it.icon];
- $('sheet').innerHTML=`<div class="card vhead">${ic?`<img class="ico" src="${esc(ic)}" alt="">`:'<div class="sw"></div>'}<h2>${esc(it.name)}</h2><div class="meta">${esc((it.relic?['Relic',r.champion_class]:[r.tier,r.cost!=null?r.cost+' gold':'',r.identity]).filter(Boolean).join(' · '))} · <code>data/${it.relic?'relics':'items'}/${esc(it.file)}</code></div></div><p class="counts" id="counts"></p>`+
-  secs.map(s=>`<section class="card sec"><h3><span class="k">${esc(s.key)}</span>${esc(s.title)}${s.sub?` <small>${esc(s.sub)}</small>`:''}</h3><div class="colh"><span>Current</span><span>Your call</span></div>${s.items.map(x=>{const m=marks[x.id]||{};return`<div class="f${x.head?' head':''}${m.c==='Change'?' chg':''}" data-id="${esc(x.id)}"><div class="l"><div class="n">${esc(x.label)}</div>${x.head?(x.val?`<div class="d">${esc(x.val)}</div>`:''):`<div class="v">${esc(x.val)}</div>`}${x.k?`<code>${esc(x.k)}</code>`:''}</div><div class="r"><select aria-label="${esc(x.label)}: change or keep"><option${m.c!=='Change'?' selected':''}>Keep</option><option${m.c==='Change'?' selected':''}>Change</option></select><textarea rows="1" aria-label="${esc(x.label)}: notes"${m.c==='Change'?' placeholder="What to change, or ask for suggestions"':' disabled placeholder="Set to Change to write here"'}>${esc(m.n||'')}</textarea><div class="tools"><button type="button" class="sm" data-ask>Ask for suggestions</button></div></div></div>`}).join('')}</section>`).join('');
- $('msg').className='msg';$('msg').textContent=`Loaded ${it.name}. Your marks save in this browser as you type.`;
- $('slip').hidden=false;document.querySelectorAll('#sheet textarea').forEach(grow);render()}
-function grow(t){t.style.height='auto';t.style.height=Math.max(44,t.scrollHeight+3)+'px'}
+ const r=it.r,secs=rowsFor(it);cur.secs=secs;
+ $('sheet').innerHTML=`<div class="vhead">${face(ICONS[it.icon])}<div><h2>${esc(it.name)}</h2><div class="meta">${(it.relic?['Relic',r.champion_class]:[nice(r.tier||''),r.cost!=null?r.cost+' Gold':'',nice(r.identity||'')]).filter(Boolean).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div><div class="made">${links('Built From',(r.recipe||[]).map(id=>BYID[id]).filter(Boolean))}${links('Builds Into',it.relic?[]:ALL.filter(x=>(x.r.recipe||[]).includes(it.id)))}</div></div></div><nav class="jump" id="jump" aria-label="Parts of the sheet"></nav>`+
+  secs.map((s,i)=>`<section class="panel sec" id="s${i}"><h3>${secIcon(s)}${esc(s.title)}${s.sub?` <small>${esc(s.sub)}</small>`:''}</h3><div class="rows">${s.items.map(row).join('')}</div></section>`).join('');
+ $('msg').className='msg';$('msg').textContent='';
+ $('slip').hidden=$('all').hidden=false;document.querySelector('main').className='';drawJump();document.querySelectorAll('.why:not([hidden]) textarea').forEach(grow);render()}
+function grow(t){t.style.height='auto';t.style.height=Math.max(40,t.scrollHeight+3)+'px'}
 function render(){if(!cur)return;const chg=[];let general='';
  for(const s of cur.secs)for(const x of s.items){const m=marks[x.id];if(!m||m.c!=='Change')continue;const n=(m.n||'').trim();
   if(x.id==='general'){general=n||'(change requested, no note)';continue}
@@ -240,11 +164,10 @@ function render(){if(!cur)return;const chg=[];let general='';
  if(chg.length)t.push('CHANGE',...chg,'');if(general)t.push('OVERALL',general,'');
  t.push(chg.length||general?'Everything else: Keep.':'No changes marked yet. Everything: Keep.');
  t.push('',`Please turn this into ${cur.relic?'a relic':'an item'} rework proposal (PDF with tables) for my approval before anything is built.`);
- $('out').textContent=t.join('\n');$('counts').innerHTML=`<b>${chg.length+(general?1:0)}</b> marked Change`}
-function save(){if(!cur)return;const clean={};for(const[k,v]of Object.entries(marks))if(v.c==='Change'||(v.n||'').trim())clean[k]=v;marks=clean;store.set(mk(cur.name),clean);render()}
+ $('out').textContent=t.join('\n');$('counts').textContent=(chg.length+(general?1:0))+' To Change'}
+function save(){if(!cur)return;const clean={};for(const[k,v]of Object.entries(marks))if(v.c==='Change'||(v.n||'').trim())clean[k]=v;marks=clean;store.set(mk(cur.name),clean);render();drawJump()}
 
 /* ---------- events ---------- */
-$('load').onclick=()=>open($('who').value);
 $('timing').addEventListener('change',()=>{if(cur)store.set('itemrework:timing:'+cur.name.toLowerCase(),$('timing').value);render()});
 let sugIdx=-1,sugItems=[];
 function sugShow(){const q=$('who').value.trim().toLowerCase(),L=$('sugg');
@@ -255,7 +178,7 @@ function sugShow(){const q=$('who').value.trim().toLowerCase(),L=$('sugg');
  sugItems=ALL.filter(v=>rk(v)<9).sort((a,b)=>rk(a)-rk(b)||a.name.localeCompare(b.name)).slice(0,40);
  sugIdx=sugItems.length&&q?0:-1;
  if(!sugItems.length||(sugItems.length===1&&sugItems[0].name.toLowerCase()===q&&cur&&cur.name===sugItems[0].name)){sugHide();return}
- L.innerHTML=sugItems.map((v,i)=>`<li role="option" id="sg${i}" data-i="${i}"${i===sugIdx?' class="on" aria-selected="true"':''}><span>${ICONS[v.icon]?`<img src="${esc(ICONS[v.icon])}" alt="">`:''}${esc(v.name)}</span><small>${esc((v.relic?['Relic',v.r.champion_class]:[v.r.tier,v.r.cost!=null?v.r.cost+'g':'']).filter(Boolean).join(' · '))}</small></li>`).join('');
+ L.innerHTML=sugItems.map((v,i)=>`<li role="option" id="sg${i}" data-i="${i}"${i===sugIdx?' class="on" aria-selected="true"':''}>${face(ICONS[v.icon])}${esc(v.name)}<small>${esc((v.relic?['Relic',v.r.champion_class]:[v.r.tier,v.r.cost!=null?v.r.cost+'g':'']).filter(Boolean).join(' · '))}</small></li>`).join('');
  L.hidden=false;$('who').setAttribute('aria-expanded','true')}
 function sugHide(){$('sugg').hidden=true;$('who').setAttribute('aria-expanded','false');sugIdx=-1}
 function sugMark(){[...$('sugg').children].forEach((li,i)=>{li.classList.toggle('on',i===sugIdx);li.setAttribute('aria-selected',i===sugIdx)});const li=$('sugg').children[sugIdx];if(li)li.scrollIntoView({block:'nearest'})}
@@ -267,13 +190,18 @@ $('who').addEventListener('keydown',e=>{const vis=!$('sugg').hidden;
  if(e.key==='Escape'){sugHide();return}
  if(e.key==='Enter'){e.preventDefault();const v=vis&&sugIdx>=0?sugItems[sugIdx]:null;sugHide();open(v?v.name:$('who').value)}});
 $('sheet').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){open(g.dataset.go);return}
- if(e.target.closest('[data-ask]')){const f=e.target.closest('.f'),ta=f.querySelector('textarea'),sel=f.querySelector('select');sel.value='Change';if(!/suggest/i.test(ta.value))ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+'Suggestions please.';sel.dispatchEvent(new Event('change',{bubbles:true}));ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus()}});
-$('sheet').addEventListener('change',e=>{if(e.target.tagName!=='SELECT')return;const f=e.target.closest('.f'),id=f.dataset.id;(marks[id]??={}).c=e.target.value;const on=e.target.value==='Change',ta=f.querySelector('textarea');f.classList.toggle('chg',on);ta.disabled=!on;ta.placeholder=on?'What to change, or ask for suggestions':'Set to Change to write here';if(on)ta.focus();save()});
-$('sheet').addEventListener('input',e=>{if(e.target.tagName!=='TEXTAREA')return;const f=e.target.closest('.f'),id=f.dataset.id;(marks[id]??={c:f.querySelector('select').value}).n=e.target.value;grow(e.target);save()});
+ const j=e.target.closest('[data-sec]');if(j){$('s'+j.dataset.sec).scrollIntoView({block:'start',behavior:'smooth'});return}
+ const f=e.target.closest('.f'),c=e.target.closest('[data-call]');if(!f)return;const ta=f.querySelector('textarea');
+ if(c){(marks[f.dataset.id]??={}).c=c.dataset.call;const on=c.dataset.call==='Change';f.classList.toggle('chg',on);f.querySelector('.why').hidden=!on;for(const b of f.querySelectorAll('[data-call]'))b.setAttribute('aria-pressed',b===c);if(on){grow(ta);ta.focus()}save();return}
+ if(e.target.closest('[data-ask]')){if(!/suggest/i.test(ta.value))ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+'Suggestions please.';ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus()}});
+$('sheet').addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.style.visibility='hidden'},true);
+$('sugg').addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.style.visibility='hidden'},true);
+$('sheet').addEventListener('input',e=>{if(e.target.tagName!=='TEXTAREA')return;const id=e.target.closest('.f').dataset.id;(marks[id]??={c:'Change'}).n=e.target.value;grow(e.target);save()});
+$('all').onclick=()=>{cur=null;$('msg').textContent='';$('who').value='';$('timing').value='';store.del('itemrework:last');drawRoster();$('left').scrollTop=0};
 function selectOut(){const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r)}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('status').textContent='Copied. Paste it into the project chat.'}catch(e){selectOut();$('status').textContent='Your browser blocked copying. The text is selected: press Ctrl+C.'}};
 $('selall').onclick=selectOut;
-let armed=false;$('reset').onclick=()=>{if(!cur)return;if(!armed){armed=true;$('reset').textContent='Press again to clear';setTimeout(()=>{armed=false;$('reset').textContent="Clear this item's marks"},3000);return}armed=false;$('reset').textContent="Clear this item's marks";store.del(mk(cur.name));open(cur.name);$('status').textContent='Marks cleared.'};
+let armed=false;$('reset').onclick=()=>{if(!cur)return;if(!armed){armed=true;$('reset').textContent='Press Again To Clear';setTimeout(()=>{armed=false;$('reset').textContent='Clear Marks'},3000);return}armed=false;$('reset').textContent='Clear Marks';store.del(mk(cur.name));open(cur.name);$('status').textContent='Marks cleared.'};
 $('files').addEventListener('change',async e=>{const files={};let skipped=0;for(const f of e.target.files){const t=await f.text();const h=t.split('\n',1)[0];if(/script_class="ItemData"/.test(h))files[f.name]=t;else if(/script_class="RelicData"/.test(h))files['relics/'+f.name]=t;else skipped++}
  const n=Object.keys(files).length;if(!n){$('fmsg').className='msg bad';$('fmsg').textContent='No item files in that selection. Pick the .tres files in data\\items.';return}
  const ok=store.set('itemrework:upload',{at:Date.now(),files});$('fmsg').className='msg';$('fmsg').textContent=`Read ${n} item files${skipped?`, skipped ${skipped} other files`:''}.`+(ok?'':' This browser could not save them, so they last until you close the page.');

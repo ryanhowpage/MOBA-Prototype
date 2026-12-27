@@ -25,6 +25,8 @@ extends CanvasLayer
 ## step through them).
 
 signal confirmed(pick: ChampionData, team_size: int)
+## A new player wants every option, with `voyager` (its id) picked.
+signal all_options_pressed(voyager: String)
 
 const FACTION_COLORS := {"Halcyon": DarkRelay.UI_LINE, "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
 const DATA_DIR := "res://data/"
@@ -32,9 +34,8 @@ const CARD_SIZE := Vector2(112, 0)
 ## Side of the portrait on each card.
 const CARD_PORTRAIT := 38
 ## The layout is drawn for a 1600x900 window and scaled to the real window
-## (never below MIN_SCALE), so every size matches the approved mockup.
+## including when UI scaling leaves fewer than 1280x720 logical pixels.
 const DESIGN_SIZE := Vector2(1600, 900)
-const MIN_SCALE := 0.8
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
 const GRID_VISIBLE_ROWS := 2
@@ -48,8 +49,6 @@ const MODE_DELTA := -3
 const MODE_SPIRE_FIVE := -4
 const COL_BG := DarkRelay.VOID
 const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
-const COL_BLUE := Color(0.3, 0.55, 1.0)
-const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 
 ## Set by main.gd before the screen is added.
@@ -80,6 +79,7 @@ var _team_size := 2
 ## Offline: the Bonded line (pair synergies your team would have). Online:
 ## the server's match in progress.
 var _lineup: RichTextLabel
+var _filler: Control   ## Takes the lineup's room in the bottom bar while it is hidden.
 var _detail := preload("res://ui/voyager_select_detail.gd").new()
 var _start := Button.new()
 var _grid_scroll: ScrollContainer
@@ -138,6 +138,13 @@ var reactor_page := {}
 var reactor_slot := -1
 ## Off in tests: the Reactor reads and writes no saved pages.
 var reactor_saves := true
+## Voyager id picked when the screen opens ("" for the match setup's).
+var marked := ""
+## Matches 2 and 3 of a new player's plan (core/first_matches.gd): what the
+## game sets for them stays off this screen. The link on the bottom bar ends
+## the plan and brings every option back.
+var _guided := false
+var _all_options: LinkButton
 var _reactor_tile: Button
 var _reactor_panel: ReactorPanel = null
 ## Card under the mouse (-1 for none) and the floating card beside it.
@@ -159,6 +166,12 @@ func _ready() -> void:
 		_team_size = clampi(setup.team_size, 1, setup.max_team_size())
 		if setup.blue_team.size() > 0:
 			_selected = maxi(0, _index_of(setup.blue_team[0]))
+	for i in _champions.size():
+		if marked != "" and _champions[i].resource_path.get_file().get_basename() == marked:
+			_selected = i
+	_guided = not online and FirstMatches.hides("bots")
+	if _guided:
+		reactor_saves = false
 	if Game.picked_team_size > 0 and setup != null:
 		_team_size = clampi(Game.picked_team_size, 1, setup.max_team_size())
 	if not online:
@@ -186,6 +199,12 @@ func _ready() -> void:
 	_refresh()
 	_layout.call_deferred()
 	get_viewport().size_changed.connect(_layout)
+	if _guided and marked != "":
+		# The rows have their heights a frame later: bring the marked card up.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if is_inside_tree():
+			_grid_scroll.ensure_control_visible(_cards[_selected])
 
 
 ## Every ChampionData resource in res://data/, sorted by name.
@@ -279,22 +298,21 @@ func _build() -> void:
 	options.add_theme_constant_override("separation", 8)
 	bar.add_child(options)
 	var mode_box := HBoxContainer.new()
-	mode_box.visible = not online
+	mode_box.visible = not online and not _guided
 	mode_box.add_theme_constant_override("separation", 8)
 	options.add_child(mode_box)
-	mode_box.add_child(DarkRelay.label("Mode", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
-	_mode_pick = _dropdown(130.0, "Team size and map")
+	_mode_pick = _dropdown(152.0, "Team size and map")
 	var max_size := setup.max_team_size() if setup != null else 1
 	for n in range(1, max_size + 1):
-		_mode_pick.add_item("%dv%d  ·  %s" % [n, n, MatchSetup.map_name(n)])
+		_mode_pick.add_item("%dv%d · %s" % [n, n, MatchSetup.map_name(n)])
 		_mode_pick.set_item_metadata(_mode_pick.item_count - 1, n)
 	# The single lane at 5v5 too.
 	if max_size >= MatchSetup.THREE_LANE_SIZE:
 		var five := MatchSetup.THREE_LANE_SIZE
-		_mode_pick.add_item("%dv%d  ·  %s" % [five, five, MatchSetup.map_title(MatchSetup.MAP_SPIRE)])
+		_mode_pick.add_item("%dv%d · %s" % [five, five, MatchSetup.map_title(MatchSetup.MAP_SPIRE)])
 		_mode_pick.set_item_metadata(_mode_pick.item_count - 1, MODE_SPIRE_FIVE)
 	# Three teams of three on the triangle map.
-	_mode_pick.add_item("3v3v3  ·  %s" % MatchSetup.map_title(MatchSetup.MAP_DELTA))
+	_mode_pick.add_item("3v3v3 · %s" % MatchSetup.map_title(MatchSetup.MAP_DELTA))
 	_mode_pick.set_item_metadata(_mode_pick.item_count - 1, MODE_DELTA)
 	_mode_pick.item_selected.connect(_on_mode_pick)
 	mode_box.add_child(_mode_pick)
@@ -329,9 +347,6 @@ func _build() -> void:
 	_spell_picker.button_width = 124.0
 	_spell_picker.show_suggested = false
 	_spell_picker.show_heading = false
-	var spells_label := DarkRelay.label("Spells", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
-	spells_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	options.add_child(spells_label)
 	_spell_picker.ids = spell_ids.duplicate()
 	_spell_picker.changed.connect(_on_spells_changed)
 	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -342,7 +357,8 @@ func _build() -> void:
 	options.add_child(_relic_row)
 	_relic_row.add_child(DarkRelay.label("Relics", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for slot in 3:
-		var rp := _dropdown(112.0, "Relic %d of your loadout" % (slot + 1))
+		var rp := _dropdown(104.0, "Relic %d of your loadout" % (slot + 1))
+		rp.clip_text = false  # As wide as the relic's name; see _show_lineup.
 		rp.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		rp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for r in Relics.all():
@@ -360,9 +376,10 @@ func _build() -> void:
 	_reactor_tile.name = "ReactorTile"
 	_reactor_tile.focus_mode = Control.FOCUS_NONE
 	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_reactor_tile.custom_minimum_size = Vector2(136, 0)
+	# As wide as its text, so every point split shows in full, and as tall
+	# without a Module icon as with one.
+	_reactor_tile.custom_minimum_size = Vector2(150, ICON + 12)
 	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_reactor_tile.clip_text = true
 	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_reactor_tile.add_theme_constant_override("icon_max_width", ICON + 4)
 	_reactor_tile.pressed.connect(open_reactor)
@@ -374,16 +391,18 @@ func _build() -> void:
 	_lineup.scroll_active = false
 	_lineup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lineup.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# Widths in this row (separation 8, mode 130, relics 3x112, Reactor 136,
-	# lineup 90) keep 5v5 with a bond lineup inside DESIGN_SIZE.x (1600).
+	# This row stays inside DESIGN_SIZE.x (1600) at 5v5 with the three longest
+	# relic names. A bond lineup takes that room, so relic names clip while it shows.
 	_lineup.custom_minimum_size = Vector2(90, 0)
 	_lineup.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 	options.add_child(_lineup)
-	var filler := Control.new()
-	filler.name = "Filler"
-	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	options.add_child(filler)
-	_lineup.visibility_changed.connect(func(): filler.visible = not _lineup.visible)
+	_filler = Control.new()
+	_filler.name = "Filler"
+	_filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.add_child(_filler)
+	_show_lineup(false)
+	if _guided:
+		_add_guide(options)
 
 	_start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
 	_start.focus_mode = Control.FOCUS_NONE
@@ -410,6 +429,32 @@ func _build() -> void:
 	hover_layer.add_child(_hover_card)
 
 
+## What the game sets for a new player, and the link to every option, before
+## the Start button.
+func _add_guide(options: HBoxContainer) -> void:
+	var rest := DarkRelay.label(FirstMatches.set_for_you(), DarkRelay.FS_BODY, DarkRelay.TEXT_2)
+	options.add_child(rest)
+	options.move_child(rest, _lineup.get_index())
+	var note := DarkRelay.label("✓ Set For You", DarkRelay.FS_SUB - 1, DarkRelay.GOOD)
+	options.add_child(note)
+	options.move_child(note, rest.get_index())
+	_all_options = LinkButton.new()
+	_all_options.name = "AllOptions"
+	_all_options.text = "Show All Options"
+	_all_options.tooltip_text = "Ends the first matches plan and opens the normal Voyager select. Settings can bring it back."
+	_all_options.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	_all_options.focus_mode = Control.FOCUS_NONE
+	_all_options.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_all_options.add_theme_font_size_override("font_size", 16)
+	_all_options.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	_all_options.pressed.connect(func() -> void:
+		all_options_pressed.emit(_champions[_selected].resource_path.get_file().get_basename()))
+	options.add_child(_all_options)
+	_board.allies.hide()
+	_board.opponents.hide()
+	_reactor_tile.hide()
+
+
 ## Fits the screen to the window (1280x720 and up). The screen is laid out
 ## for DESIGN_SIZE and the layer is scaled to the window, so it always fills
 ## it top to bottom like the mockup; the grid gets as many card columns as
@@ -419,7 +464,7 @@ func _layout() -> void:
 	if _root == null:
 		return
 	var win: Vector2 = get_viewport().get_visible_rect().size
-	var k := maxf(MIN_SCALE, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
+	var k := maxf(0.01, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
 	scale = Vector2(k, k)
 	_fit_root()
 	if _grid == null or _cards.is_empty():
@@ -577,6 +622,15 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Shows or hides the note in the bottom bar (bonds, or the match being joined).
+## Relic names clip while it shows, so the bar never outgrows the window.
+func _show_lineup(on: bool) -> void:
+	_lineup.visible = on
+	_filler.visible = not on
+	for rp in _relic_picks:
+		rp.clip_text = on
+
+
 ## A compact dropdown in the screen's style (icons up to ICON pixels).
 func _dropdown(width: float, tip: String) -> OptionButton:
 	var b := OptionButton.new()
@@ -587,6 +641,7 @@ func _dropdown(width: float, tip: String) -> OptionButton:
 	b.tooltip_text = tip
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.add_theme_constant_override("icon_max_width", ICON)
+	b.add_theme_constant_override("arrow_margin", DarkRelay.SP_1)
 	b.get_popup().add_theme_constant_override("icon_max_width", ICON)
 	b.get_popup().add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -643,6 +698,8 @@ func _set_team_size(n: int) -> void:
 
 
 func _on_mode_pick(i: int) -> void:
+	if _jammer_on:
+		return
 	var n := int(_mode_pick.get_item_metadata(i))
 	picked_map = MatchSetup.MAP_SPIRE if n == MODE_SPIRE_FIVE else ""
 	if n == MODE_DELTA:
@@ -847,12 +904,23 @@ func _confirm() -> void:
 ## The Jammer pick runs before an offline 5v5 match on Relay Prime, once the
 ## Jammer objective exists (its rules, data/jammer_rules.tres).
 func _jammer_applies() -> bool:
-	return not online and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME \
+	return not online and not FirstMatches.hides("jammer") and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME \
 		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
+
+
+func _lock_jammer_setup(locked: bool) -> void:
+	_mode_pick.disabled = locked
+	_random_box.disabled = locked
+	for team in _bot_controls:
+		for bot in team:
+			if bot != null:
+				bot.champ.disabled = locked or random_bots
+				bot.lane.disabled = locked
 
 
 func _open_jammer() -> void:
 	_jammer_on = true
+	_lock_jammer_setup(true)
 	_jammer_left = _jammer.pick_seconds
 	jammer_spots = [-1, randi() % _jammer.spot_names.size()]
 	_jammer.set_placed(false)
@@ -867,6 +935,7 @@ func _open_jammer() -> void:
 func _close_jammer() -> void:
 	_jammer_on = false
 	_jammer.hide()
+	_lock_jammer_setup(false)
 	for c: Control in [_filter, _grid_scroll, _detail]:
 		c.show()
 	_header.show_time(0.0, false)
@@ -911,7 +980,7 @@ func _open_spire() -> void:
 		child.hide()
 	_mode_pick.disabled = true
 	_start.hide()
-	_lineup.hide()
+	_show_lineup(false)
 	_board.allies.show()
 	_board.opponents.show()
 	_spire_panel = SpirePanel.new()
@@ -924,6 +993,7 @@ func _open_spire() -> void:
 		var chosen: ChampionData = picks[0][0]
 		if not _spells_custom:
 			spell_ids = Spells.default_ids(chosen.champion_class)
+		_sync_reactor(chosen)
 		confirmed.emit(chosen, _team_size))
 	# Keep the hidden toggle on the select screen while the draft replaces
 	# the team panels. Cancel reuses it and completing the draft frees it.
@@ -933,6 +1003,10 @@ func _open_spire() -> void:
 
 func _display_spire() -> void:
 	var state := _spire.state_for_seat(0, 0)
+	var picked: ChampionData = _spire.seats[0][0].pick
+	_reactor_tile.disabled = picked == null
+	if picked != null:
+		_sync_reactor(picked)
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
 	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
@@ -956,6 +1030,7 @@ func _display_spire() -> void:
 
 func _close_spire() -> void:
 	_spire = null
+	_reactor_tile.disabled = false
 	_spire_panel.queue_free()
 	_spire_panel = null
 	_header.show_time(0, false)
@@ -993,7 +1068,8 @@ func _refresh() -> void:
 		spell_ids = Spells.default_ids(pick.champion_class)
 	_spell_picker.set_class(pick.champion_class)
 	_spell_picker.show_ids(spell_ids)
-	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online
+	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online and not FirstMatches.hides("relics")
+	_spell_picker.visible = not FirstMatches.hides("spells")
 	_sync_relic_picks()
 	_sync_reactor(pick)
 	_detail.display(pick)
@@ -1002,20 +1078,29 @@ func _refresh() -> void:
 		_your_name.text = "%s · %s" % [pick.display_name, pick.champion_class]
 	if online:
 		var humans: Array = lobby.get("humans", [0, 0])
-		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
-			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
+		_lineup.text = "[center]%dv%d on %s: %d %s, %d %s. You join the smaller team.[/center]" % [
+			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], Game.side_name(0).to_lower(), humans[1], Game.side_name(1).to_lower()]
+		_show_lineup(true)
+		return
+	if _jammer_on:
+		_draw_jammer_bar()
 		return
 	var spire_mode := _is_spire_mode()
 	_start.disabled = not spire_mode and _filter.empty.visible
-	_board.allies.visible = not spire_mode
-	_board.opponents.visible = not spire_mode
+	_board.allies.visible = not spire_mode and not _guided
+	_board.opponents.visible = not spire_mode and not _guided
 	_random_box.visible = not spire_mode
 	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
 	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
 	_header.mode_label.text = "Offline vs Bots · Three teams" if _three() else "Offline vs Bots"
+	if _guided:
+		_header.title.text = "Match %d Of %d  ·  5v5  ·  %s" % [FirstMatches.current, FirstMatches.LAST, MatchSetup.map_title(map_id)]
+		_mode_status.text = "Pick any Voyager. The rest is set for you."
+		if marked != "" and pick.resource_path.get_file().get_basename() == marked:
+			_mode_status.text = "%s is marked from last time. Pick any Voyager you like." % pick.display_name
 	if spire_mode:
 		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
-		_lineup.visible = true
+		_show_lineup(true)
 		return
 	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
 	for t in bot_champions.size():
@@ -1040,7 +1125,8 @@ func _refresh() -> void:
 	for i in _cards.size():
 		var taken := assigned.has(_champions[i].resource_path)
 		_cards[i].modulate.a = 0.35 if taken else 1.0
-		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else ""))
+		var last: bool = _guided and marked != "" and _champions[i].resource_path.get_file().get_basename() == marked
+		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else (" · Last Played" if last else "")))
 	var opponents := red.duplicate()
 	if _three():
 		opponents.append_array(lineups[Game.TEAM_GREEN])
@@ -1050,7 +1136,7 @@ func _refresh() -> void:
 		names.append(syn.display_name)
 		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
 		bonds.append("%s (%s)" % [syn.display_name, members])
-	_lineup.visible = not random_bots and not bonds.is_empty()
+	_show_lineup(not random_bots and not bonds.is_empty() and not _guided)
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [DarkRelay.GOLD.to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 
@@ -1085,12 +1171,12 @@ func _show_reactor_tile(page_name: String) -> void:
 
 ## Opens the Reactor panel for the picked Voyager.
 func open_reactor() -> void:
-	if _reactor_panel != null or _champions.is_empty():
+	if _reactor_panel != null or _champions.is_empty() or _reactor_tile.disabled:
 		return
 	_set_hover(-1)
 	var panel := ReactorPanel.new()
 	panel.name = "ReactorPanel"
-	panel.voyager = _champions[_selected]
+	panel.voyager = _spire.seats[0][0].pick if _spire != null else _champions[_selected]
 	panel.save_enabled = reactor_saves
 	if not reactor_saves:
 		panel.slot = -1

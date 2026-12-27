@@ -61,7 +61,9 @@ func _run() -> void:
 	if not menu is MainMenu:
 		_finish()
 		return
-	_check(menu.get_node_or_null("%DraftToolButton") != null or _find(menu, "DraftToolButton") != null, "Collection has a Draft Tool button")
+	menu.open_collection(CollectionScreen.DRAFT)
+	_check(menu._collection.page(CollectionScreen.DRAFT) is DraftTool and menu._collection.page(CollectionScreen.DRAFT).is_visible_in_tree(), "Collection has a Draft Tool tab")
+	menu.close_collection()
 	_steps_check()
 	_ai_check()
 
@@ -380,16 +382,6 @@ func _run() -> void:
 	await get_tree().process_frame
 	_check(menu._art.visible, "the menu background comes back")
 	_finish()
-
-
-func _find(n: Node, nm: String) -> Node:
-	if n.name == nm:
-		return n
-	for c in n.get_children():
-		var f := _find(c, nm)
-		if f != null:
-			return f
-	return null
 
 
 func _steps_check() -> void:

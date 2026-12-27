@@ -65,7 +65,7 @@ func _ready() -> void:
 	var beta := load_entries(BETA_FILE).filter(_has_dev_notes) if BuildChannel.is_dev() else []
 	var main := load_entries(MAIN_FILE)
 	if not beta.is_empty():
-		_section("DEV BUILD: Nebula-Touched test client", COL_BETA)
+		_section("DEV BUILD", COL_BETA)
 		_add_entries(beta, "beta")
 		_section("Main game", DarkRelay.UI_LINE)
 	_add_entries(main, "main")

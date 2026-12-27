@@ -14,7 +14,8 @@ extends CanvasLayer
 ##   - V steps through the fog of war: all teams (no fog), then each team's
 ##     own vision, so a caster can show what one side knows;
 ##   - a panel for the followed Voyager (top left): level, health, mana,
-##     score, gold and items;
+##     abilities with cooldowns, score, gold and items (ui/follow_panel.gd);
+##   - the neutral objectives and when they come back (ui/objective_board.gd);
 ##   - O: the auto director, which follows the Voyager in the biggest fight
 ##     (enemies close by, low health, recent deaths) and only cuts away when
 ##     another fight is clearly bigger and the shot has run a few seconds.
@@ -23,6 +24,11 @@ extends CanvasLayer
 ##     line in 5v5, each team against the average in 3v3v3);
 ##   - U: hide the whole HUD for a clean broadcast shot (U again brings it
 ##     back).
+##   - F1 to F4: this map's saved cameras (core/shot_finder.gd).
+## In the Relay Spectator (core/spectator_app.gd) this window is the Broadcast
+## Window that OBS captures: one bar on top (ui/broadcast_bar.gd), no hints or
+## messages, and the buttons in a Control Window of its own (C opens it,
+## ui/control_window.gd).
 ## Every key here is a Spectator action in Settings > Key bindings (scope
 ## "spectate", core/keybinds.gd), rebindable apart from the player's keys;
 ## the letters above are the defaults.
@@ -30,7 +36,7 @@ extends CanvasLayer
 ## out on this client from the units' positions (core/vision.gd), the same
 ## rules the server uses, so it can differ from the server's for a moment.
 
-const FOLLOW_SIZE := Vector2(460, 104)
+const FOLLOW_SIZE := FollowPanel.SIZE
 const COL_DIM := Color(0.72, 0.74, 0.8)
 ## The director looks for fights this often (seconds), this far around each
 ## Voyager, holds a shot at least this long, and cuts only to a fight this
@@ -55,7 +61,13 @@ var _minimap: Minimap
 var _feed: KillFeed
 var _scores: Scoreboard
 var _board: SpectatorScoreboard
-var _follow_panel: Control
+var _follow_panel: FollowPanel
+var _objectives: ObjectiveBoard
+## The Relay Spectator's Control Window, or null in the game itself.
+var control: ControlWindow
+## The Relay Spectator, live matches: shows moments again. Null otherwise.
+var replay: InstantReplay
+var _app := SpectatorApp.on()
 var net: DedicatedServer
 var _status: Label
 var _help: Label
@@ -73,6 +85,7 @@ var gold_history: Array = []
 var _gold_left := 0.0
 ## Keybinds.version the help line was written for.
 var _help_version := -1
+var _help_width := 0.0
 ## The broadcast stream bar (ui/stream_bar.gd) on its own canvas layer, so it
 ## stays when the HUD is hidden; the spectate_broadcast key switches it.
 var _stream: StreamBar
@@ -84,11 +97,13 @@ var _stream_set := false
 func _ready() -> void:
 	net = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
 	_top = TopBar.new()
+	_top.roster = false
 	add_child(_top)
 	var bar := TopBar.bar_size()
 	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -bar.x / 2.0, 0, bar.x / 2.0, bar.y)
 
-	_status = _label(15)
+	_status = _label(DarkRelay.FS_SMALL)
+	_status.add_theme_stylebox_override("normal", _strip_style())
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_anchor(_status, 0.5, 0.0, 0.5, 0.0, -300, bar.y + 6, 300, bar.y + 28)
 
@@ -98,6 +113,10 @@ func _ready() -> void:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -246, -246, -16, -16)
 	else:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
+	if net != null and net.replaying:
+		# Clear of the replay's bar.
+		_minimap.offset_top -= ReplayPlayer.STRIP_HEIGHT
+		_minimap.offset_bottom -= ReplayPlayer.STRIP_HEIGHT
 
 	_feed = KillFeed.new()
 	_feed.centered = false
@@ -108,15 +127,16 @@ func _ready() -> void:
 	_board.voyager_clicked.connect(set_follow)
 	add_child(_board)
 
-	_follow_panel = Control.new()
-	_follow_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_follow_panel.draw.connect(_draw_follow)
+	_follow_panel = FollowPanel.new()
+	_follow_panel.position = Vector2(16, 16)
 	add_child(_follow_panel)
-	_anchor(_follow_panel, 0.0, 0.0, 0.0, 0.0, 16, 16, 16 + FOLLOW_SIZE.x, 16 + FOLLOW_SIZE.y)
+	_objectives = ObjectiveBoard.new()
+	add_child(_objectives)
 
 	_help = _label(13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help.modulate = Color(1, 1, 1, 0.75)
+	_help.add_theme_color_override("font_color", DarkRelay.TEXT_2)
+	_help.add_theme_stylebox_override("normal", _strip_style())
 	_anchor(_help, 0.0, 1.0, 1.0, 1.0, 16, -30, -16, -8)
 
 	_graph = Control.new()
@@ -134,16 +154,32 @@ func _ready() -> void:
 	_stream_layer = CanvasLayer.new()
 	_stream_layer.layer = 2
 	add_child(_stream_layer)
-	_stream = StreamBar.new()
+	_stream = BroadcastBar.new() if _app else StreamBar.new()
 	_stream.visible = false
 	_stream_layer.add_child(_stream)
+
+	if _app:
+		for hint in [_top, _status, _help]:
+			hint.hide()
+		if net != null and not net.replaying:
+			replay = InstantReplay.new()
+			replay.hud = self
+			replay.net = net
+			add_child(replay)
+		var deck := CasterDeck.new()
+		deck.hud = self
+		add_child(deck)
+		control = ControlWindow.new()
+		control.hud = self
+		add_child(control)
+		control.show()
 
 	Game.match_ended.connect(_on_match_ended)
 	(func() -> void: notice("Spectating %s" % Game.map_name(), DarkRelay.UI_LINE)).call_deferred()
 
 
 func _process(delta: float) -> void:
-	var can_rewind := net != null and _post_game == null and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
+	var can_rewind := not _app and net != null and _post_game == null and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
 	if can_rewind and _instant_replay == null:
 		_instant_replay = RefereeReplay.new()
 		_instant_replay.net = net
@@ -169,19 +205,34 @@ func _process(delta: float) -> void:
 			set_follow(null)
 		cam.follow = following
 		cam.locked = following != null
-	_place_board()
-	_place_stream()
+		# With the buttons in their own window the mouse is usually there.
+		cam.edge_pan = control == null or not control.visible
 	if _help_version != Keybinds.version:
 		_help_version = Keybinds.version
+		_help.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_help.text = help_text()
-	_follow_panel.visible = following != null
-	_follow_panel.queue_redraw()
+		_help_width = _help.get_minimum_size().x
+	_place_board()
+	_place_stream()
+	# A replay goes out with the score bar and its own notes only.
+	var airing := replay != null and replay.on_air()
+	for panel: Control in [_board, _minimap, _feed]:
+		panel.visible = not airing
+	_follow_panel.visible = following != null and not airing
+	_follow_panel.champ = following
+	var world := get_parent() as ClientWorld
+	if world != null:
+		_follow_panel.cooldowns = world.watch_cooldowns.get(following.get_meta("net_id", 0), {}) if following != null else {}
+		_objectives.rows = world.watch_objectives if not airing else []
 	var shot := "following " + _name_of(following) if following != null else "free camera"
 	if director:
 		shot = "auto director" + (", " + _name_of(following) if following != null else "")
 	var delay := net.display_spectator_delay if net != null else 0.0
 	var delay_text := "off" if delay == 0.0 else "%s s" % str(delay).trim_suffix(".0")
 	_status.text = "Spectating   %s   Vision: %s   Delay: %s" % [shot, vision_label(), delay_text]
+	var half := _status.get_minimum_size().x * 0.5
+	_status.offset_left = -half
+	_status.offset_right = half
 	if _graph.visible:
 		_graph.queue_redraw()
 	_scores.visible = not get_tree().has_group(&"referee_match_replay") \
@@ -205,10 +256,24 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_follow(_order[i])
 			get_viewport().set_input_as_handled()
 			return
-	if Keybinds.pressed(event, "spectate_director"):
+	for i in Keybinds.SPECTATE_CAMERAS.size():
+		if Keybinds.pressed(event, Keybinds.SPECTATE_CAMERAS[i]):
+			go_to_camera(i)
+			get_viewport().set_input_as_handled()
+			return
+	if replay != null and Keybinds.pressed(event, "spectate_replay_recent"):
+		replay.play_recent()
+	elif replay != null and Keybinds.pressed(event, "spectate_replay_kill"):
+		replay.play_last_kill()
+	elif replay != null and Keybinds.pressed(event, "spectate_live"):
+		replay.back_to_live()
+	elif control != null and Keybinds.pressed(event, "spectate_control"):
+		control.show()
+		control.grab_focus()
+	elif Keybinds.pressed(event, "spectate_director"):
 		set_director(not director)
 	elif Keybinds.pressed(event, "spectate_gold_graph"):
-		_graph.visible = not _graph.visible
+		toggle_graph()
 	elif Keybinds.pressed(event, "spectate_hide_hud"):
 		set_hud_hidden(visible)
 	elif Keybinds.pressed(event, "spectate_free_camera"):
@@ -228,7 +293,7 @@ func help_text() -> String:
 	var first: String = k.call(Keybinds.SPECTATE_FOLLOW[0])
 	var last: String = k.call(Keybinds.SPECTATE_FOLLOW[Keybinds.SPECTATE_FOLLOW.size() - 1])
 	var pan := "/".join(["spectate_pan_up", "spectate_pan_left", "spectate_pan_down", "spectate_pan_right"].map(k))
-	return "%s-%s or click a row: follow   %s: free camera   %s: pan   Ctrl+Shift+wheel: zoom   %s: auto director   %s: vision   %s: gold graph   %s: hide HUD   %s: stream bar   %s: scoreboard   Esc: leave" % [
+	return "%s-%s or click a row: follow   %s: free camera   %s: pan   Ctrl+Shift+wheel: zoom   %s: auto director   %s: vision   %s: gold graph   %s: hide HUD   %s: stream bar   %s: scoreboard   Esc opens the menu" % [
 		first, last, k.call("spectate_free_camera"), pan, k.call("spectate_director"), k.call("spectate_vision"),
 		k.call("spectate_gold_graph"), k.call("spectate_hide_hud"), k.call("spectate_broadcast"), k.call("spectate_scoreboard")]
 
@@ -245,7 +310,7 @@ func set_stream_bar(on: bool) -> void:
 func _place_stream() -> void:
 	var c: Dictionary = net.lobby.get("comp", {}) if net != null else {}
 	if not _stream_set:
-		_stream_on = StreamBar.wanted(c)
+		_stream_on = _app or StreamBar.wanted(c)
 	# The Tab scoreboard and the post-game screen go over the bar.
 	_stream.visible = _stream_on and not _scores.is_visible_in_tree() and _post_game == null
 	var drop := 0.0
@@ -253,7 +318,7 @@ func _place_stream() -> void:
 		_stream.comp = c
 		_stream.teams = Game.teams()
 		_stream.match_label = net.match_name if net != null else ""
-		var sz := StreamBar.bar_size(Game.team_count)
+		var sz := BroadcastBar.size_for(Game.team_count) if _app else StreamBar.bar_size(Game.team_count)
 		var w := get_viewport().get_visible_rect().size.x
 		# Drawn for a 1920 px wide stream; smaller windows shrink it.
 		var k := minf(1.0, w / 1920.0)
@@ -261,14 +326,18 @@ func _place_stream() -> void:
 		_stream.scale = Vector2(k, k)
 		_stream.position = Vector2((w - sz.x * k) / 2.0, 0)
 		drop = sz.y * k + 6.0
+		if _app:
+			drop += BroadcastBar.LABEL_H * k
 	# The follow panel and kill feed step down when the bar would cover them.
 	var left := _stream.position.x if _stream_on else INF
 	var push := drop + 10.0 if left < 16 + FOLLOW_SIZE.x + 8 else 16.0
-	_follow_panel.offset_top = push
-	_follow_panel.offset_bottom = push + FOLLOW_SIZE.y
+	_follow_panel.position.y = push
 	if _instant_replay != null:
-		_instant_replay.replay_button.position.y = _follow_panel.offset_bottom + 8
+		_instant_replay.replay_button.position.y = push + FOLLOW_SIZE.y + 8
 		_instant_replay.full_button.position = _instant_replay.replay_button.position + Vector2(0, _instant_replay.replay_button.size.y + 4)
+	_objectives.position = Vector2(get_viewport().get_visible_rect().size.x - 16.0 - ObjectiveBoard.WIDTH, push)
+	if _objectives.visible:
+		push += _objectives.size.y + 8.0
 	_feed.offset_top = push
 	_feed.offset_bottom = push + 170
 	_graph.offset_top = push + 180
@@ -300,10 +369,14 @@ func _place_board() -> void:
 		bottom_margin += ReplayPlayer.STRIP_HEIGHT
 	var board_top := -full.y * s - bottom_margin
 	_board.position = Vector2((vp.x - full.x * s) / 2.0, vp.y + board_top)
-	_help.offset_top = board_top - 22.0
+	# Measure the unwrapped line even when the previous window needed wrapping.
+	var available := maxf(1.0, vp.x - 16.0 - corner)
+	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _help_width > available else TextServer.AUTOWRAP_OFF
+	var spare := maxf(0.0, (available - _help_width) * 0.5)
+	_help.offset_left = 16.0 + spare
+	_help.offset_right = -corner - spare
 	_help.offset_bottom = board_top - 2.0
-	_help.offset_left = 16.0
-	_help.offset_right = -corner
+	_help.offset_top = _help.offset_bottom - maxf(20.0, _help.get_minimum_size().y)
 
 
 ## Follows `c` (a Voyager), or frees the camera where it is (null). Either
@@ -316,6 +389,35 @@ func set_follow(c) -> void:
 	if c == null and cam != null:
 		cam.follow = null
 		cam.locked = false
+
+
+## Looks at saved camera `i` of this map, if it has one.
+func go_to_camera(i: int) -> void:
+	var cameras := ShotFinder.cameras()
+	if i >= cameras.size() or cam == null:
+		return
+	set_follow(null)
+	cam.look_at_point(cameras[i].at)
+
+
+## Keeps what the camera looks at now as this map's camera `i`.
+func save_camera(i: int) -> void:
+	if cam != null:
+		ShotFinder.save_camera(i, cam.looking_at())
+		notice("Camera %d saved for %s" % [i + 1, Game.map_name()], DarkRelay.UI_LINE)
+
+
+func toggle_graph() -> void:
+	_graph.visible = not _graph.visible
+
+
+func graph_shown() -> bool:
+	return _graph.visible
+
+
+## Every Voyager in number key order.
+func voyagers() -> Array:
+	return _order.filter(func(c) -> bool: return is_instance_valid(c))
 
 
 ## Turns the auto director on (it picks a shot right away) or off (the
@@ -334,7 +436,7 @@ func set_director(on: bool) -> void:
 func set_hud_hidden(hide_it: bool) -> void:
 	visible = not hide_it
 	if not hide_it:
-		notice("HUD shown (U hides it)", DarkRelay.UI_LINE)
+		notice("HUD shown (%s hides it)" % Keybinds.label("spectate_hide_hud"), DarkRelay.UI_LINE)
 
 
 ## How much is going on around Voyager `c`: enemy Voyagers close by count
@@ -440,7 +542,9 @@ func vision_label() -> String:
 
 ## A line in the kill feed (server notices, vision changes).
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
-	if _feed != null and text != "":
+	if control != null:
+		control.say(text)
+	elif _feed != null and text != "":
 		_feed.add_line(text, col)
 
 
@@ -476,33 +580,6 @@ static func _name_of(c) -> String:
 
 
 # ------------------------------------------------------------- drawing
-
-func _draw_follow() -> void:
-	var c = following
-	if c == null or not is_instance_valid(c):
-		return
-	var font := _follow_panel.get_theme_default_font()
-	var w := FOLLOW_SIZE.x
-	var col := Game.team_color(c.team)
-	var box := DarkRelay.panel_style(Color(col, 0.7), 1, 10)
-	box.bg_color.a = 0.86
-	_follow_panel.draw_style_box(box, Rect2(Vector2.ZERO, FOLLOW_SIZE))
-	_follow_panel.draw_string(font, Vector2(14, 24), _name_of(c), HORIZONTAL_ALIGNMENT_LEFT, w - 120, 17, col.lightened(0.3))
-	_follow_panel.draw_string(font, Vector2(w - 110, 24), "level %d" % c.level, HORIZONTAL_ALIGNMENT_RIGHT, 96, 15, Color(1, 1, 1))
-	_bar(Vector2(14, 34), w - 28, c.hp / maxf(c.max_hp, 1.0), Color(0.35, 0.85, 0.4),
-		"%d / %d" % [int(c.hp), int(c.max_hp)] if c.alive else Scoreboard.respawn_label(c.team, c.respawn_left, "s"))
-	if c.uses_mana():
-		_bar(Vector2(14, 52), w - 28, c.mana_ratio(), SharkbiteKit.BAR_COLOR if c.shark != null else Color(0.35, 0.6, 1.0), "Shark Bar" if c.shark != null else "")
-	var items: Array = []
-	for slot in Inventory.ITEM_SLOTS:
-		var it = c.inventory.get_slot(slot) if c.inventory != null else null
-		if it != null:
-			items.append(it.display_name if "display_name" in it and str(it.display_name) != "" else str(it.id))
-	var line := "%d/%d/%d   %d CS   %s gold" % [c.kills, c.deaths, c.assists, c.cs, Scoreboard.fmt_gold(Scoreboard.net_worth(c))]
-	_follow_panel.draw_string(font, Vector2(14, 78), line, HORIZONTAL_ALIGNMENT_LEFT, w - 28, 13, Color(1, 1, 1))
-	_follow_panel.draw_string(font, Vector2(14, 96), ", ".join(items) if not items.is_empty() else "no items yet",
-		HORIZONTAL_ALIGNMENT_LEFT, w - 28, 12, COL_DIM)
-
 
 func _draw_graph() -> void:
 	var font := _graph.get_theme_default_font()
@@ -547,14 +624,6 @@ func _draw_graph() -> void:
 		HORIZONTAL_ALIGNMENT_RIGHT, 120, 10, COL_DIM)
 
 
-func _bar(at: Vector2, w: float, ratio: float, col: Color, text: String) -> void:
-	_follow_panel.draw_rect(Rect2(at, Vector2(w, 12)), Color(0, 0, 0, 0.6))
-	_follow_panel.draw_rect(Rect2(at, Vector2(w * clampf(ratio, 0.0, 1.0), 12)), col)
-	if text != "":
-		var font := _follow_panel.get_theme_default_font()
-		_follow_panel.draw_string(font, at + Vector2(0, 11), text, HORIZONTAL_ALIGNMENT_CENTER, w, 11, Color(1, 1, 1))
-
-
 static func _short(s: String, n: int) -> String:
 	return s if s.length() <= n else s.left(n - 1) + "…"
 
@@ -574,18 +643,50 @@ func _on_match_ended(winner_team: int) -> void:
 		sizes[r.team] = sizes.get(r.team, 0) + 1
 	_post_game.map_name = MatchSetup.map_name(sizes.values().max() if not sizes.is_empty() else 1, Game.map_id)
 	if net != null:
-		_post_game.next_draft_in = net.results_time
+		_post_game.follow_results(net)
 	_post_game.set_rows(rows)
 	# Results stay visible when the spectator hides the broadcast HUD.
 	var results_layer := CanvasLayer.new()
 	results_layer.layer = layer + 1
 	add_child(results_layer)
 	results_layer.add_child(_post_game)
-	var h := _post_game.height()
-	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
+	if net != null and not net.replaying:
+		_post_game.follow_top_plays(net)
+	if _post_game.plays != null:
+		# The plays hide this HUD, but not the scoreboard over the results.
+		_scores.reparent(results_layer, false)
+
+
+## The scoreboard keeps the final numbers (ClientWorld.open_clips).
+func freeze_scores() -> void:
+	_scores.freeze()
+
+
+## A replay jumped to another moment: what this HUD gathered after it is gone.
+func rewound() -> void:
+	if _post_game != null:
+		_post_game.get_parent().queue_free()
+		_post_game = null
+	_feed.clear_lines()
+	while not gold_history.is_empty() and float(gold_history.back()[0]) > Game.match_time:
+		gold_history.pop_back()
+	_gold_left = 0.0
 
 
 # --------------------------------------------------------------- helpers
+
+## A dark strip behind a line of text, so it reads over any map.
+func _strip_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(DarkRelay.VOID, 0.72)
+	s.set_corner_radius_all(DarkRelay.R_CHIP)
+	s.corner_detail = 1
+	s.content_margin_left = DarkRelay.SP_3
+	s.content_margin_right = DarkRelay.SP_3
+	s.content_margin_top = 3
+	s.content_margin_bottom = 3
+	return s
+
 
 func _label(font_size: int) -> Label:
 	var l := Label.new()

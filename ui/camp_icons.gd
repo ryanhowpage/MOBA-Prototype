@@ -50,9 +50,9 @@ static func draw(canvas: CanvasItem, c: Vector2, camp) -> void:
 		_:
 			var r := 3.0 if camp.is_major else 2.0
 			if up:
-				canvas.draw_circle(c, r, Color(Game.NEUTRAL_COLOR, 0.75))
+				canvas.draw_circle(c, r, Color(Game.neutral_color(), 0.75))
 			else:
-				canvas.draw_arc(c, r, 0.0, TAU, 10, Color(Game.NEUTRAL_COLOR, 0.35), 1.0)
+				canvas.draw_arc(c, r, 0.0, TAU, 10, Color(Game.neutral_color(), 0.35), 1.0)
 
 
 ## Scrap scouts: a small upward chevron (a scout's arrowhead) in amber.

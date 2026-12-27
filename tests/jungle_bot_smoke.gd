@@ -6,7 +6,7 @@ extends Node
 ## picks and lanes through, then plays a 5v5 with a picked champion and lane
 ## for bots on both teams (one jungle bot per team) and checks that the
 ## jungle bots get JungleAI, clear camps for gold and XP, stay off the lanes
-## while camps are up, and take a major camp's relay cell once strong enough.
+## while camps are up, and take the major camps and spend their relay cells once strong enough.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
@@ -14,8 +14,10 @@ var _failures := 0
 var _kills := {}
 ## Major camp monsters killed by champions over the whole run.
 var _majors_killed := 0
-## Channels the jungle bots started, by label ("Picking up", "Planting", ...).
+## Channels the jungle bots started, by label ("Salvaging", "Planting", ...).
 var _channels := {}
+var _cells_stored := 0
+var _cells_spent := 0
 
 
 func _ready() -> void:
@@ -138,6 +140,8 @@ func _run() -> void:
 	for j in junglers:
 		_kills[j.champ] = 0
 	Game.unit_died.connect(_on_died)
+	Game.team_systems.cell_stored.connect(func(_t, _kind, _n, kept): _cells_stored += int(kept))
+	Game.team_systems.cell_spent.connect(func(_who, _action): _cells_spent += 1)
 	Game.fx.connect(_on_fx)
 	Game.player.set_process(false)
 
@@ -179,21 +183,20 @@ func _run() -> void:
 	# sometimes still up then. Play on up to 90 s more for the first one, and
 	# give the bot 20 s to pick up its drop.
 	var extra := 0.0
-	while _majors_killed == 0 and Game.team_systems.cells.is_empty() and extra < 90.0:
+	while _majors_killed == 0 and extra < 90.0:
 		await _wait(5.0)
 		extra += 5.0
 	if extra > 0.0 and _majors_killed > 0:
 		print("INFO  first major camp fell %d s after 9:00" % int(extra))
-	# A cell still on the ground (even one dropped just before 9:00) gets
-	# 20 s for a bot to reach it.
-	if not Game.team_systems.cells.is_empty():
-		await _wait(20.0)
+	# A cell stored just before 9:00 gets 30 s for its bot to spend it.
+	if _stored_cells() > 0:
+		await _wait(30.0)
 	var majors_taken := 0
 	for c in Game.map_info["camps"]:
 		if c.is_major and not c.is_alive():
 			majors_taken += 1
 	# A camp taken early has respawned by 9:00, so count kills over the run too.
-	_check(majors_taken >= 1 or _majors_killed > 0 or Game.team_systems.cells.size() > 0 or Game.team_systems.team_beacons(0).size() + Game.team_systems.team_beacons(1).size() > 0, "a major camp was taken (%d down, %d killed, %d beacons)" % [majors_taken, _majors_killed, Game.team_systems.team_beacons(0).size() + Game.team_systems.team_beacons(1).size()])
+	_check(majors_taken >= 1 or _majors_killed > 0 or Game.team_systems.team_beacons(0).size() + Game.team_systems.team_beacons(1).size() > 0, "a major camp was taken (%d down, %d killed, %d beacons)" % [majors_taken, _majors_killed, Game.team_systems.team_beacons(0).size() + Game.team_systems.team_beacons(1).size()])
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion:
 			var p: Vector3 = u.global_position
@@ -203,9 +206,8 @@ func _run() -> void:
 		if is_instance_valid(u) and u.is_champion:
 			print("INFO  %s %s level %d, %d gold" % ["blue" if u.team == 0 else "red", u.data.display_name, u.level, u.gold])
 	print("INFO  jungle bot channels: %s" % str(_channels))
-	# A major camp always drops a relay cell ("Picking up"); "Salvaging" is
-	# only river salvage drones, so it doesn't count here.
-	_check(_channels.get("Picking up", 0) > 0 or majors_taken == 0, "a jungle bot picks up the relay cell after a major camp")
+	_check(_cells_stored > 0 or majors_taken == 0, "a major camp's relay cell is stored for the team that cleared it (%d)" % _cells_stored)
+	_check(_cells_spent > 0 or _cells_stored == 0, "the bots spend the cells they earn (%d of %d)" % [_cells_spent, _cells_stored])
 	var ganks := 0
 	for j in junglers:
 		ganks += 1 if j._next_gank_at > 0.0 else 0
@@ -247,3 +249,11 @@ func _on_died(u, killer) -> void:
 	if u.is_monster and killer != null and is_instance_valid(killer) and killer.is_champion \
 			and u.get("camp") != null and is_instance_valid(u.camp) and u.camp is JungleCamp and u.camp.is_major:
 		_majors_killed += 1
+
+
+func _stored_cells() -> int:
+	var n := 0
+	for t in Game.teams():
+		for kind in TeamCells.KINDS:
+			n += TeamCells.stored(t, kind)
+	return n

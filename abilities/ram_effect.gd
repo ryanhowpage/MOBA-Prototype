@@ -48,7 +48,8 @@ func _sweep() -> void:
 		if Game.flat_dist(c, e.global_position) > r + e.radius:
 			continue
 		_hit[e] = true
-		AbilityRunner.hit(caster, e, damage, ability)
+		if not AbilityRunner.hit(caster, e, damage, ability):
+			continue
 		if ability != null and ability.refund_on_kill > 0.0 and e.is_champion and caster.has_method("watch_refund"):
 			# Salvage Cutter: a Voyager it hit dying soon after, to anyone, refunds it.
 			caster.watch_refund(e, ability, 3.0)

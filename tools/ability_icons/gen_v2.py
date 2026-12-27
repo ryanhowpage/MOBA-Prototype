@@ -154,6 +154,21 @@ for _f in sorted(os.listdir(_here)):
             print(f"WARNING: {_f} failed: {_e!r}", file=sys.stderr)
 
 
+# Redrawn icons: one glyphs_v3*.py per batch, each with its own V3 dict. Batches never share names.
+V3 = {}
+_drawn_in = {}
+_lit = open(os.path.join(_here, "..", "item_icons", "lit_hull.py")).read()
+for _f in sorted(os.listdir(_here)):
+    if _f.startswith("glyphs_v3") and _f.endswith(".py"):
+        _batch = {}
+        exec(_lit + "\n" + open(os.path.join(_here, _f)).read(), _batch)
+        for _key in _batch["V3"]:
+            if _key in _drawn_in:
+                sys.exit(f"{_key} is drawn in both {_drawn_in[_key]} and {_f}")
+            _drawn_in[_key] = _f
+        V3.update(_batch["V3"])
+
+
 def svg(slot, a, glyph, dtype=""):
     body = glyph.replace("FILL", "url(#P)").replace("ACC", a).replace("WHT", "#FFFFFF").replace("VOID", VOID).replace("HULL", HULL)
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
@@ -174,6 +189,7 @@ def svg(slot, a, glyph, dtype=""):
 def all_glyphs():
     g = dict(OLD)
     g.update(V2)
+    g.update(V3)
     return g
 
 

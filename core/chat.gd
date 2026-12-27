@@ -36,7 +36,7 @@ const QUICK := [
 	["Well Played", "Well played!"],
 ]
 
-## Names muted on this computer (name -> true). "*" mutes everyone else.
+## Lowercase name -> mute override. False entries exempt a name from "*".
 static var muted := {}
 
 
@@ -95,14 +95,15 @@ static func take_token(bucket: Dictionary, now_sec: float, slack := 0.0) -> bool
 
 
 static func is_muted(sender: String) -> bool:
-	return muted.has(sender) or muted.has("*")
+	return muted.get(sender.to_lower(), muted.has("*"))
 
 
 static func set_muted(sender: String, on: bool) -> void:
-	if on:
-		muted[sender] = true
+	var key := sender.to_lower()
+	if on == muted.has("*"):
+		muted.erase(key)
 	else:
-		muted.erase(sender)
+		muted[key] = on
 
 
 ## Text safe to put in a RichTextLabel with BBCode on: player text can't
@@ -114,7 +115,7 @@ static func escape(text: String) -> String:
 ## Handles a /command typed in the chat box. Returns the line to show the
 ## player (always non-empty), or "" when `text` isn't a command. Our own
 ## lines always show, even with /mute all (the chat box checks that).
-static func command(text: String) -> String:
+static func command(text: String, players = null) -> String:
 	if not text.begins_with("/"):
 		return ""
 	var parts := text.substr(1).split(" ", false, 1)
@@ -126,10 +127,20 @@ static func command(text: String) -> String:
 			return KillFeed.title_case("Type /%s and a player's name, or /%s all.") % [cmd, cmd]
 		if arg.to_lower() == "all":
 			if on:
+				muted.clear()
 				muted["*"] = true
 				return KillFeed.title_case("Chat from every other player is muted. /unmute all turns it back on.")
 			muted.clear()
 			return KillFeed.title_case("Nobody is muted now.")
+		if players != null:
+			var found := false
+			for player in players:
+				if arg.nocasecmp_to(player) == 0:
+					arg = player
+					found = true
+					break
+			if not found:
+				return KillFeed.title_case("No other player named %s is in this match.") % arg
 		set_muted(arg, on)
 		return (KillFeed.title_case("%s is muted. /unmute %s turns them back on.") % [arg, arg]) if on else (KillFeed.title_case("%s is unmuted.") % arg)
 	if cmd == "help" or cmd == "?":

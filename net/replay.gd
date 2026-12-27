@@ -34,6 +34,8 @@ var _seed := {}
 var _starts := PackedFloat64Array()
 var _offsets := PackedInt64Array()
 var duration := 0.0
+## Follows the match for its Top Plays (servers).
+var reel: TopPlaysReel = null
 
 
 func enable_seeking() -> void:
@@ -98,6 +100,8 @@ func open(dir: String, header: Dictionary, port := 0) -> bool:
 	_offsets.clear()
 	duration = 0.0
 	_t0 = Time.get_ticks_msec()
+	if reel != null:
+		reel.mark(_f.get_position())
 	_chunk = []
 	_chunk_at = 0.0
 	return true
@@ -111,10 +115,18 @@ func add(method: StringName, args: Array) -> void:
 	_chunk.append([t, String(method), args])
 	if _timeline != null:
 		_timeline.apply(_chunk.back())
+	if reel != null:
+		reel.watch(_chunk.back())
 	count += 1
 	if t - _chunk_at >= CHUNK_SECONDS:
 		_write_chunk()
 		_chunk_at = t
+
+
+## Writes what's still in memory, so the file can be read up to now.
+func flush() -> void:
+	_write_chunk()
+	_chunk_at = duration
 
 
 func close() -> void:
@@ -137,6 +149,8 @@ func _write_chunk() -> void:
 	_f.store_var(block)
 	_f.flush()
 	_chunk = []
+	if reel != null:
+		reel.mark(_f.get_position())
 
 
 ## Reads a replay file: {header: Dictionary, messages: Array of
@@ -144,6 +158,18 @@ func _write_chunk() -> void:
 ## A file cut off mid-chunk (its server was killed) reads up to the last
 ## whole chunk.
 static func load_file(file_path: String) -> Dictionary:
+	var messages: Array = []
+	var header := read(file_path, func(list: Array) -> bool:
+		messages.append_array(list)
+		return true)
+	return {} if header.is_empty() else {"header": header, "messages": messages}
+
+
+## Goes through a replay file one chunk at a time, calling `each` with every
+## chunk's messages until it returns false, and returns the header ({} if this
+## build can't read the file). Only one chunk is in memory at once. `from` is
+## the byte a chunk starts at, to skip those before it.
+static func read(file_path: String, each: Callable, from := 0) -> Dictionary:
 	var f := FileAccess.open(file_path, FileAccess.READ)
 	if f == null or f.get_length() < 8:
 		return {}
@@ -152,7 +178,8 @@ static func load_file(file_path: String) -> Dictionary:
 	var header = f.get_var()
 	if not header is Dictionary:
 		return {}
-	var messages: Array = []
+	if from > f.get_position():
+		f.seek(from)
 	while f.get_position() < f.get_length():
 		var c = f.get_var()
 		if not (c is Dictionary and c.has("size") and c.get("data") is PackedByteArray):
@@ -161,11 +188,10 @@ static func load_file(file_path: String) -> Dictionary:
 		var list = bytes_to_var(raw) if raw.size() == int(c.size) else null
 		if not list is Array:
 			break
-		for m in list:
-			if m is Array and m.size() == 3:
-				messages.append(m)
+		if not each.call(list.filter(func(m) -> bool: return m is Array and m.size() == 3)):
+			break
 	f.close()
-	return {"header": header, "messages": messages}
+	return header
 
 
 ## Replay files in `dir`, newest first, as {path, name, bytes}. Empty

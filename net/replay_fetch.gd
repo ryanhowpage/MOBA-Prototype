@@ -36,6 +36,37 @@ func start(server_host: String, server_port: int, replay_dir := "user://replays"
 		_done("Couldn't Reach %s." % host)
 
 
+## Downloads just this replay (Match History).
+func start_one(server_host: String, server_port: int, file_name: String, replay_dir := "user://replays") -> void:
+	host = server_host
+	port = server_port
+	dir = replay_dir
+	DirAccess.make_dir_recursive_absolute(dir)
+	_http = HTTPRequest.new()
+	_http.timeout = TIMEOUT
+	add_child(_http)
+	if not ReplayShare.valid_name(file_name):
+		_done.call_deferred("That Isn't A Replay.")
+		return
+	_queue = [file_name]
+	_http.request_completed.connect(_on_file)
+	_next()
+
+
+## The names of the replays a server shares now, or null when it doesn't answer.
+static func names(parent: Node, server_host: String, server_port: int) -> Variant:
+	var http := HTTPRequest.new()
+	http.timeout = 8.0
+	parent.add_child(http)
+	if http.request("http://%s:%d/replays" % [server_host, server_port]) != OK:
+		http.queue_free()
+		return null
+	var reply: Array = await http.request_completed
+	http.queue_free()
+	var rows = JSON.parse_string(reply[3].get_string_from_utf8()) if reply[0] == HTTPRequest.RESULT_SUCCESS and reply[1] == 200 else null
+	return rows.filter(func(r) -> bool: return r is Dictionary).map(func(r: Dictionary) -> String: return str(r.get("name", ""))) if rows is Array else null
+
+
 func _url(path: String) -> String:
 	return "http://%s:%d%s" % [host, port, path]
 
@@ -80,7 +111,17 @@ func _on_file(result: int, code: int, _headers: PackedStringArray, _body: Packed
 		DirAccess.remove_absolute(part)
 		_done("Downloading %s Failed." % file_name)
 		return
-	DirAccess.rename_absolute(part, dir + "/" + file_name)
+	var path := dir.path_join(file_name)
+	if FileAccess.file_exists(path):
+		var problem := ReplayPlayer.playback_error(ReplayRecorder.load_file(part))
+		if problem != "":
+			DirAccess.remove_absolute(part)
+			_done(problem)
+			return
+	if DirAccess.rename_absolute(part, path) != OK:
+		DirAccess.remove_absolute(part)
+		_done("Couldn't Save %s." % file_name)
+		return
 	_got += 1
 	_next()
 
@@ -88,3 +129,12 @@ func _on_file(result: int, code: int, _headers: PackedStringArray, _body: Packed
 func _done(error: String) -> void:
 	finished.emit(_got, error)
 	queue_free()
+
+
+## Closing the screen mid-download leaves no half file behind.
+func _exit_tree() -> void:
+	if _http == null or _http.download_file == "":
+		return
+	_http.cancel_request()
+	if FileAccess.file_exists(_http.download_file):
+		DirAccess.remove_absolute(_http.download_file)

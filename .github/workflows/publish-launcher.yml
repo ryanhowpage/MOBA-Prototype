@@ -2,10 +2,9 @@
 # update bucket, the cloud version of builds\Launcher\publish-dev-build.bat and
 # publish-main.bat (those stay as the fallback on Ryan's PC).
 #
-# DEV BUILD (channel "beta"): once a day, dispatched by dev-daily-publish.yml
-#   (11:00 UTC, only if DEV moved; Ryan 2026-12-15: one DEV update per day),
-#   or by hand with channel=beta mode=publish for an urgent fix. DEV pushes
-#   no longer publish.
+# DEV BUILD (channel "beta"): after every DEV merge, dispatched together with
+#   the DEV server by dev-daily-publish.yml (Ryan, 2026-12-22), or by hand with
+#   channel=beta mode=publish.
 # Main: by hand, from main, with channel=main and confirm=PUBLISH MAIN (Ryan's
 #   go-ahead, like publish-main.bat), or on every push to main while
 #   .github/launcher-publish.cfg says main_auto_publish=true:

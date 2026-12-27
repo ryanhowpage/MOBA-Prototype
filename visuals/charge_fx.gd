@@ -39,6 +39,8 @@ var _grow: ShaderMaterial
 var _grow_mi: MeshInstance3D
 var _edge_mi: MeshInstance3D
 var _motes: CPUParticles3D
+## What the Voyager's own kit shows while it charges (FxKit.charging).
+var _props: Node3D
 ## Aim lane mode (charge_min_range > 0) and its parts.
 var _lane := false
 var _lane_root: Node3D
@@ -79,7 +81,12 @@ func _ready() -> void:
 
 func _build() -> void:
 	_built = true
-	_rec = FxCatalog.recipe(FxCatalog.key_for(champ, _a))
+	_rec = FxCatalog.recipe(FxCatalog.key_for(champ, _a), "", champ)
+	_props = Node3D.new()
+	add_child(_props)
+	var kit := FxKit.for_rec(_rec)
+	if kit != null:
+		kit.charging(self, _props, _rec)
 	if min_range(_a) > 0.0:
 		_build_lane()
 		return
@@ -181,13 +188,16 @@ func _process(delta: float) -> void:
 	global_position = Vector3(champ.global_position.x, 0.0, champ.global_position.z)
 	var r: float = _a.radius
 	scale = Vector3(r, 1.0, r)
+	_props.scale = Vector3(1.0 / r, 1.0, 1.0 / r)
 	var f := fraction()
 	var pulse := 0.0
 	if f >= 1.0:
 		pulse = 0.5 + 0.5 * sin(_t * 18.0)
 		if not _full_flashed and on:
 			_full_flashed = true
-			AbilityFx.shock_ring(get_parent() if get_parent() is Node3D else self, Vector3.ZERO, _rec.accent, r, 0.35, 0.08)
+			var root := AbilityFx.spawn_root(global_position, 0.45)
+			if root != null:
+				AbilityFx.shock_ring(root, Vector3.ZERO, _rec.accent, r, 0.35, 0.08)
 	_decal.set_shader_parameter("fade", _fade * (0.25 + 0.45 * f))
 	_edge.set_shader_parameter("alpha", _fade * (0.6 + 0.4 * pulse))
 	_grow.set_shader_parameter("alpha", _fade * (0.9 + 0.1 * pulse))

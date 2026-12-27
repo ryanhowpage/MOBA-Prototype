@@ -1,5 +1,5 @@
 extends Node
-## Headless test for the world and menu sounds (tools/sfx_gen/world.py):
+## Headless test for the world and menu sounds (tools/sfx_gen/world.py and kits/maps.py):
 ##   godot --headless --path . res://tests/world_sounds_smoke.tscn
 ## Turns Audio on (headless runs use the dummy audio driver) and checks:
 ## every file loads and has a MIX row; the four beds import as forward loops;
@@ -81,7 +81,7 @@ func _files() -> void:
 		_check(Audio.MIX.has(s), "%s has a MIX row" % s)
 		if st is AudioStreamWAV and s in LOOPS:
 			_check((st as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s loops (import loop_mode=2)" % s)
-			_check(absf(st.get_length() - (8.0 if s == "world/menu_gate_hum" else 16.0)) < 0.01, "%s is a whole loop (%.2f s)" % [s, st.get_length()])
+			_check(absf(st.get_length() - (8.0 if s == "world/menu_gate_hum" else 25.4)) < 0.01, "%s is a whole loop (%.2f s)" % [s, st.get_length()])
 		elif st is AudioStreamWAV:
 			_check((st as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_DISABLED and st.get_length() < 4.0, "%s is a short one-shot" % s)
 

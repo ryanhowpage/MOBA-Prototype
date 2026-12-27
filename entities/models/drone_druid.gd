@@ -54,6 +54,14 @@ var _ring_off := Vector3.ZERO
 var _ring_k := 1.0
 var _ring_spin := 0.0
 var _split := 0.0
+## Cloth and charms that hang, for the animations to swing: the hood's tail,
+## the scapular's front and back panels, the belt charms and the sleeve hems.
+var _hood_tail: Node3D
+var _panel_f: Node3D
+var _panel_b: Node3D
+var _charms: Node3D
+var _sleeve_l: Node3D
+var _sleeve_r: Node3D
 
 const RING_REST := Vector3(0, 1.75, 0)
 
@@ -131,6 +139,13 @@ func _build() -> void:
 		_forms.append([_bee(d, mat), _wasp(d, mat), _beetle(d, mat)])
 		_drones.append(d)
 	_set_brood(0)
+	# Last, so every older node keeps its place.
+	_hood_tail = pivot(Vector3(0, 0.12, -0.2), head)
+	_panel_f = pivot(Vector3(0, -0.02, 0.17), _robe)
+	_panel_b = pivot(Vector3(0, -0.02, -0.17), _robe)
+	_charms = pivot(Vector3(0, 0.05, 0.16), torso)
+	_sleeve_l = pivot(Vector3(0, -0.42, 0), arm_l)
+	_sleeve_r = pivot(Vector3(0, -0.42, 0), arm_r)
 
 
 ## Bramble: a round thorny bee with two wings.
@@ -227,44 +242,58 @@ func _pose(delta: float) -> void:
 	arm_l.rotation = Vector3(-0.15 - 0.15 * gait_wave() * run, 0.0, 0.1)
 	# Idle: cups the lantern with his free hand now and then.
 	var cycle := fmod(time, 5.0)
-	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - ease01(cast_t() / 0.13) * cast_env())
 	if cycle > 2.5 and cycle < 4.2:
-		var k := sin(PI * (cycle - 2.5) / 1.7) * idle_w
+		var k := sin(PI * ease01((cycle - 2.5) / 1.7)) * idle_w
 		arm_l.rotation += Vector3(-1.5, 0.0, -0.55) * k
 		if head != null:
 			head.rotation.y += -0.3 * k
-	# Attack: a staff flick forward that throws a drone.
-	if windup_blend > 0.0 or attack_kick > 0.0:
-		arm_r.rotation.x += -0.6 * windup_blend + -1.0 * attack_kick
-		_staff.rotation.x += -0.4 * attack_kick
-	# R Brood Shift: taps the staff on the ground (lift, then strike down).
+	# Draw the crook toward the hive, then flick the lead drone out.
+	var hit := attack_kick
+	var draw := windup_blend * (1.0 - hit)
+	var flick := hit * hit
+	var t := cast_t()
+	var w := cast_env()
+	var cast := ease01(t / 0.16) * w
+	var echo := sin(15.0 * (t - 0.16)) * cast * (1.0 - t)
+	if time > 0.0:
+		var breath := sin(time * 1.4)
+		torso.rotation.y += 0.07 * breath + 0.35 * draw - 0.51 * hit
+		head.rotation.y -= 0.14 * breath + 0.21 * draw - 0.29 * hit
+		arm_r.rotation.x += 0.21 * draw - 1.21 * hit
+		arm_l.rotation.z += 0.18 * idle_w + 0.53 * hit
+		_staff.rotation.x += -0.64 * draw + 2.31 * hit + 0.23 * sin(PI * hit)
+		_staff.rotation.z -= 0.12 * breath + 0.23 * draw
+		torso.rotation.x += 0.16 * flick - 0.08 * draw
 	if cast_key == "R" and cast_pulse > 0.0:
-		var t := cast_t()
-		var w := cast_env()
-		# Staff swung up high and across, then brought down with a lean.
-		var lift := sin(PI * clampf(t / 0.45, 0.0, 1.0))
-		var strike := clampf((t - 0.25) / 0.2, 0.0, 1.0)
-		arm_r.rotation.x += (-1.6 * lift - 0.3 * strike) * w
-		arm_r.rotation.z += -0.5 * lift * w
-		_staff.rotation.x += 0.6 * strike * w
-		arm_l.rotation += Vector3(-0.9, 0.0, 0.9) * lift * w
-		torso.rotation.x += 0.35 * strike * w
-		torso.rotation.y += -0.3 * lift * w
-		# Only a slight dip, so the robe hem stays above the floor.
-		hips.position.y -= 0.03 * strike * w
-		# The drones act out the brood's ultimate.
-		var go := ease01(t / 0.25) * w
+		# Lead with the crook. The staff lands before the brood spreads.
+		var lift := sin(PI * clampf(t / 0.18, 0.0, 1.0))
+		var strike := ease01((t - 0.075) / 0.11)
+		arm_r.rotation.x += (-1.72 * lift + 0.24 * strike) * w
+		arm_r.rotation.z -= 0.54 * lift * w
+		_staff.rotation.x += (1.22 * lift - 0.29 * strike) * w
+		arm_l.rotation += Vector3(-1.1, 0.0, 0.88) * lift * w
+		torso.rotation.x += 0.32 * strike * w + 0.11 * echo
+		torso.rotation.y -= 0.35 * lift * w
+		leg_l.rotation.z += 0.29 * cast
+		leg_r.rotation.z -= 0.29 * cast
+		var go := ease01(t / 0.195) * w
 		match _brood:
 			0:
 				_ring_off = Vector3(0.0, -1.35, 0.6) * go
-				_ring_k = 1.0 + 0.6 * go
+				_ring_k = 1.0 + 0.82 * go
+				arm_l.rotation.z += 1.05 * go
 			1:
 				_ring_off = Vector3(0.0, 0.85, 0.0) * go
 				_ring_spin = 6.0 * go
+				arm_l.rotation.x -= 2.35 * go
+				head.rotation.x -= 0.55 * go
 			_:
 				_ring_off = Vector3(0.0, -0.55, 0.0) * go
 				_ring_k = 1.0 - 0.3 * go
 				_ring_spin = 3.0 * go
+				arm_l.rotation += Vector3(-1.22, 0, -0.79) * go
+				head.rotation.x += 0.36 * go
 	if cast_pulse > 0.0 and cast_key == "Q":
 		_pose_shift()
 	elif cast_pulse > 0.0 and cast_key == "W":
@@ -278,18 +307,30 @@ func _pose(delta: float) -> void:
 	_lantern.rotation.x = 0.15 * sin(time * 1.7)
 	_lantern_mat.emission_energy_multiplier = 2.4 + 2.0 * cast_pulse + 3.0 * _morph
 	# Nod flourish: the lantern bobs forward with each nod and glows warmer.
-	var tend := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
-	_lantern.rotation.x += 0.3 * maxf(0.0, sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * tend
+	var tend := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - ease01(cast_t() / 0.13) * cast_env()) * (1.0 - windup_blend)
+	_lantern.rotation.x += 0.3 * pow(maxf(0.0, sin(TAU * 2.0 * flourish_t())), 2.0) * tend
 	_lantern_mat.emission_energy_multiplier += 1.5 * tend
+	if time > 0.0:
+		var swing := sin(gait_phase - 0.75)
+		var lag := swing * run
+		var trail := 0.22 * echo + 0.16 * sin(PI * hit) + 0.09 * lag
+		_hood_tail.rotation = Vector3(0.25 * run + trail, 0, -0.41 * torso.rotation.y + 0.07 * sin(time * 1.4 - 0.5))
+		_panel_f.rotation = Vector3(-0.09 * swing * lag - 0.09 * cast, 0, trail * 0.44)
+		_panel_b.rotation = Vector3(0.19 * run + 0.14 * cast + trail * 0.4, 0, -0.15 * hips.rotation.y - 0.07 * lag)
+		_charms.rotation = Vector3(-0.24 * torso.rotation.x - 0.07 * run, 0, -0.32 * torso.rotation.y - trail)
+		_sleeve_l.rotation = Vector3(-0.19 * arm_l.rotation.x + trail, 0, -0.21 * arm_l.rotation.z)
+		_sleeve_r.rotation = Vector3(-0.16 * arm_r.rotation.x - trail, 0, -0.2 * arm_r.rotation.z)
+		_lantern.rotation.x += -0.75 * (arm_r.rotation.x + _staff.rotation.x + torso.rotation.x) + trail
+		_lantern.rotation.z -= 0.75 * (arm_r.rotation.z + _staff.rotation.z)
 	_pose_drones(delta)
 
 
-func _pose_drones(delta: float) -> void:
+func _pose_drones(_delta: float) -> void:
 	_drone_ring.position = RING_REST + _ring_off
-	_drone_ring.rotation.y += delta * (1.6 + 1.5 * cast_pulse + 4.0 * _morph + _ring_spin) * (1.0 - _split)
+	_drone_ring.rotation.y = time * 1.6 + 0.38 * _ring_spin * cast_t()
 	for i in _drones.size():
 		var a := TAU * i / DRONES
-		var r := (0.45 + 0.08 * sin(time * 1.3 + i) + 0.25 * _morph) * _ring_k + 1.6 * _scatter
+		var r := ((0.57 if time > 0.0 else 0.45) + 0.08 * sin(time * 1.3 + i) + 0.25 * _morph) * _ring_k + 1.6 * _scatter
 		var y := 0.06 * sin(time * 3.0 + i * 1.7) - 0.25 * (i % 2) + 0.4 * _scatter * (1.0 if i % 2 == 0 else -0.5)
 		_drones[i].position = Vector3(cos(a) * r, y, sin(a) * r)
 		if _split > 0.0:
@@ -298,15 +339,36 @@ func _pose_drones(delta: float) -> void:
 			var side := 1.0 if i < DRONES / 2 else -1.0
 			var to := Vector3(side * (1.0 + 0.15 * (i % 2)), -0.35 + 0.2 * (i % 2), 0.15).rotated(Vector3.UP, -_drone_ring.rotation.y)
 			_drones[i].position = _drones[i].position.lerp(to, _split)
+		if time > 0.0:
+			_route_drone(i)
 		# Fly tangent to the ring, with a quick wobble.
 		_drones[i].rotation = Vector3(0.1 * sin(time * 9.0 + i), -a, 0.0)
 		_drones[i].scale = Vector3.ONE * (1.0 - 0.35 * _morph * (1.0 - _morph) * 4.0)
 
 
-## Keeps the staff pointing at `world_pitch` radians from straight up
-## (positive tips it forward), whatever the right arm is doing.
-func _staff_pitch(world_pitch: float) -> void:
-	_staff.rotation = Vector3(world_pitch - arm_r.rotation.x, 0.0, 0.0)
+## Route in model space so changes of formation clear the hive and hood.
+func _route_drone(i: int) -> void:
+	var pos := _drone_ring.transform * _drones[i].position
+	var k := ease01(cast_t() / 0.18) * cast_env()
+	if i == 0:
+		pos = pos.lerp(Vector3(0.09, 1.57, 1.42), attack_kick)
+	if cast_key == "W" and _brood == 2:
+		pos = pos.lerp(Vector3((i - 1.5) * 0.34, 1.39, 1.05), k)
+	if cast_key == "E" and _brood == 2:
+		pos.y += sin(PI * cast_t()) * k * (0.53 + 0.11 * i)
+		pos.z += k * (0.19 + 0.12 * i)
+	if cast_key == "R" and _brood == 1:
+		pos.y += 0.14 * i * k
+	var radius := Vector2(pos.x, pos.z).length()
+	var clearance := 0.55 - 0.17 * ease01((pos.y - 1.61) / 0.37)
+	if radius < clearance:
+		# A crossing flies above the hood. Normal orbits keep their height.
+		var arc := ease01((0.31 - radius) / 0.22)
+		var expand := lerpf(clearance / maxf(radius, 0.01), 1.0, arc)
+		pos.x *= expand
+		pos.z *= expand
+		pos.y = lerpf(pos.y, maxf(2.31, pos.y), arc)
+	_drones[i].position = _drone_ring.transform.affine_inverse() * pos
 
 
 ## Q Brood Shift: a half turn to look back, beckoning, the staff twirled low; the lantern
@@ -314,7 +376,7 @@ func _staff_pitch(world_pitch: float) -> void:
 func _pose_shift() -> void:
 	var t := cast_t()
 	var w := cast_env()
-	var up := ease01(t / 0.06)
+	var up := ease01(t / 0.13)
 	# Turn back over the left shoulder and hold the look; the free hand
 	# beckons twice with a curl of the forearm.
 	var turn := ease01(t / 0.1)
@@ -329,20 +391,21 @@ func _pose_shift() -> void:
 	leg_r.rotation.x += 0.2 * turn * w
 	var spin := TAU * ease01(t / 0.4)
 	_staff.rotation = _staff.rotation.lerp(Vector3(1.75, 0.0, 0.0), up * w)
-	_staff.rotation.y = spin * w
+	_staff.rotation.y = spin
 	# The ring tightens only a little and lifts clear of the hood, so the
 	# drones never pass through his head while he turns.
-	_ring_k = 1.0 - 0.15 * w
-	_ring_off = Vector3(0.0, 0.25, 0.0) * w
-	_ring_spin = 8.0 * w
+	_ring_k = 1.0 - 0.12 * up * w
+	_ring_off = Vector3(0.0, 0.36, 0.0) * up * w
+	_ring_spin = 8.0 * up * w
 
 
 ## W, one pose per brood.
 func _pose_w() -> void:
 	var t := cast_t()
 	var w := cast_env()
-	var go := ease01(t / 0.08)
+	var go := ease01(t / 0.15)
 	var k := go * w
+	var settle := sin(PI * ease01((t - 0.15) / 0.56)) * k
 	match _brood:
 		0:
 			# Thornhide: hunkers behind the staff held upright at his chest,
@@ -352,18 +415,17 @@ func _pose_w() -> void:
 			_arm(arm_l, Vector3(-1.3, 0.0, -0.8), k)
 			_staff.rotation = _staff.rotation.lerp(Vector3(1.0, 0.0, -0.4), k)
 			torso.rotation.x += 0.28 * k
-			head.rotation.x += 0.35 * k
+			head.rotation.x += 0.35 * k + 0.19 * settle
 			leg_l.rotation.z = 0.12 * k
 			leg_r.rotation.z = -0.12 * k
 			_ring_off = Vector3(0.0, -0.5, 0.0) * k
-			_ring_k = 1.0 - 0.4 * k
+			_ring_k = 1.0 - 0.12 * k
 		1:
 			# Stinger Frenzy: the staff pumped straight up overhead, the
 			# free fist pumping, the wasps swarming high and fast.
 			var pump := sin(clampf(t / 0.6, 0.0, 1.0) * TAU * 2.0) * 0.2
 			arm_r.rotation = arm_r.rotation.lerp(Vector3(-2.75 + pump, 0.0, -0.2), k)
-			_staff_pitch(0.0)
-			_staff.rotation = Vector3(lerpf(0.2, _staff.rotation.x, k), 0.0, lerpf(0.3, 0.0, k))
+			_staff.rotation = _staff.rotation.lerp(Vector3(0.0 - arm_r.rotation.x, 0, 0), k)
 			_arm(arm_l, Vector3(-2.2 - pump, 0.0, 0.5), k)
 			head.rotation.x -= 0.4 * k
 			torso.rotation.x -= 0.12 * k
@@ -373,10 +435,9 @@ func _pose_w() -> void:
 			# Commandeer: the staff levelled forward like a sceptre, the free
 			# palm raised; the beetles line up ahead of him.
 			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.45, 0.0, 0.0), k)
-			_staff_pitch(1.45)
-			_staff.rotation = Vector3(lerpf(0.2, _staff.rotation.x, k), 0.0, lerpf(0.3, 0.0, k))
+			_staff.rotation = _staff.rotation.lerp(Vector3(1.45 - arm_r.rotation.x, 0, 0), k)
 			_arm(arm_l, Vector3(-2.0, 0.0, 0.45), k)
-			torso.rotation.x += 0.1 * k
+			torso.rotation.x += 0.1 * k + 0.13 * settle
 			leg_l.rotation.x -= 0.25 * k
 			leg_r.rotation.x += 0.2 * k
 			_ring_off = Vector3(0.0, -0.35, 0.75) * k
@@ -391,12 +452,11 @@ func _pose_e() -> void:
 		0:
 			# Overrun: the staff swept low across the front, herding, as the
 			# bees dive out ahead and low.
-			var go := ease01(t / 0.06)
+			var go := ease01(t / 0.12)
 			var sweep := ease01((t - 0.03) / 0.16)
 			var k := go * w
 			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.0, 0.0, -0.1), k)
-			_staff_pitch(1.75)
-			_staff.rotation = Vector3(lerpf(0.2, _staff.rotation.x, k), 0.0, lerpf(0.3, 0.0, k))
+			_staff.rotation = _staff.rotation.lerp(Vector3(1.75 - arm_r.rotation.x, 0, 0), k)
 			torso.rotation.y += lerpf(0.6, -0.55, sweep) * k
 			torso.rotation.x += 0.22 * k
 			_arm(arm_l, Vector3(-0.6, 0.0, 0.6), k)
@@ -407,12 +467,12 @@ func _pose_e() -> void:
 			# Crossfire: both arms flung out to the sides, the staff upright
 			# in the outflung right hand; the wasps split two and two to
 			# either side.
-			var fling := ease01(t / 0.07)
+			var fling := ease01(t / 0.15)
 			var k := fling * w
 			arm_r.rotation = arm_r.rotation.lerp(Vector3(-0.25, 0.0, -1.4), k)
 			_staff.rotation = _staff.rotation.lerp(Vector3(0.25, 0.0, 1.4), k)
 			_arm(arm_l, Vector3(-0.25, 0.0, 1.4), k)
-			torso.rotation.x -= 0.1 * k
+			torso.rotation.x -= (0.1 + 0.13 * sin(PI * t)) * k
 			head.rotation.x -= 0.1 * k
 			_split = k
 		_:
@@ -420,10 +480,9 @@ func _pose_e() -> void:
 			# the beetles arcing out ahead.
 			var back := ease01(t / 0.05)
 			var lob := ease01((t - 0.05) / 0.1)
-			var k := w
+			var k := ease01(t / 0.06) * w
 			arm_r.rotation = arm_r.rotation.lerp(Vector3(lerpf(lerpf(-0.3, 0.6, back), -2.35, lob), 0.0, -0.15), k)
-			_staff_pitch(lerpf(-0.5, 0.8, lob))
-			_staff.rotation = Vector3(lerpf(0.2, _staff.rotation.x, k), 0.0, lerpf(0.3, 0.0, k))
+			_staff.rotation = _staff.rotation.lerp(Vector3(lerpf(-0.5, 0.8, lob) - arm_r.rotation.x, 0, 0), k)
 			_arm(arm_l, Vector3(lerpf(-0.6, 0.3, lob), 0.0, 0.3), k)
 			torso.rotation.x += lerpf(-0.2 * back, 0.25, lob) * k
 			leg_l.rotation.x -= 0.25 * lob * k
@@ -432,7 +491,16 @@ func _pose_e() -> void:
 
 
 func _death_extra(d: float) -> void:
-	_scatter = clampf(d / 0.8, 0.0, 1.0)
+	_scatter = ease01((d - 0.08) / 0.72)
+	var slump := ease01(d / 0.72)
+	_staff.rotation = _staff.rotation.lerp(Vector3(0.84, 0.0, 0.69), slump)
+	_lantern.rotation = Vector3(-0.63 * slump, 0, -0.52 * slump)
+	_hood_tail.rotation = Vector3(0.14 * slump, 0, 0)
+	_panel_f.rotation.x = -0.32 * slump
+	_panel_b.rotation.x = 0.36 * slump
+	_charms.rotation = Vector3(-0.29 * slump, 0, 0)
+	_sleeve_l.rotation = Vector3(0.23 * slump, 0, 0)
+	_sleeve_r.rotation = Vector3(0.16 * slump, 0, 0)
 	_drone_ring.visible = d < 1.0
 	_eye_mat.emission_energy_multiplier = lerpf(2.2, 0.0, clampf(d / 1.0, 0.0, 1.0))
 	_lantern_mat.emission_energy_multiplier = lerpf(2.4, 0.1, clampf(d / 1.0, 0.0, 1.0))

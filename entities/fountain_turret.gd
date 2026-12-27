@@ -10,10 +10,6 @@ extends Unit
 
 const RULES: TeamRules = preload("res://data/team_rules.tres")
 
-var _orb: MeshInstance3D
-var _spin := 0.0
-
-
 ## Meters a team's spawn line stands beside the turret, on the side toward the
 ## middle of the map, so nobody starts or respawns inside or hidden behind it.
 const SPAWN_CLEAR := 1.8
@@ -80,12 +76,18 @@ func _build_visual() -> void:
 	# A slim pylon with a ring and a bright orb, in the team's color.
 	var model := StructureModels.fountain_turret(team_color)
 	add_child(model)
-	_orb = model.get_node("Orb")
 	StructureModels.finish(model, "fountain_turret", team_color)
 
 
-func _process(delta: float) -> void:
-	super(delta)
-	if _orb != null:
-		_spin += delta
-		_orb.position.y = 3.6 + sin(_spin * 2.0) * 0.08
+## The shot leaves: offline the model kicks here; online the server's
+## "attack" event calls play_strike() (FxDirector.play).
+func _release_attack(t) -> void:
+	super._release_attack(t)
+	play_strike()
+
+
+## Visual only: the model's kick as a shot leaves (visuals/base_anim.gd).
+func play_strike() -> void:
+	var a := StructureAnim.on(get_node_or_null("Model")) as BaseAnim
+	if a != null:
+		a.strike()

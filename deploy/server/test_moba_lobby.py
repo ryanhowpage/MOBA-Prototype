@@ -1,6 +1,10 @@
 import contextlib
 import io
+import errno
 import json
+import socket
+import os
+import subprocess
 import runpy
 import tempfile
 import threading
@@ -20,7 +24,7 @@ class LobbyTests(unittest.TestCase):
         self.dir = Path(temp.name)
         self.lobby = module["Lobby"]({"STATUS_DIR": temp.name, "SYSTEMCTL": "fake-systemctl"})
         self.write_status(7777)
-        self.server = module["ThreadingHTTPServer"](("127.0.0.1", 0), module["Handler"])
+        self.server = module["LimitedHTTPServer"](("127.0.0.1", 0), module["Handler"])
         self.server.lobby = self.lobby
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -74,6 +78,71 @@ class LobbyTests(unittest.TestCase):
         with self.assertRaises(module["Refusal"]):
             self.lobby.create({"map": "delta", "team_size": 3})
 
+    def test_event_round_overlap(self):
+        settings = dict(line.split("=", 1) for line in Path(__file__).with_name("event.env").read_text().splitlines()
+                        if line.startswith("LOBBY_MAX_MATCHES="))
+        lobby = module["Lobby"]({"INST":"event", "MAX_MATCHES":settings["LOBBY_MAX_MATCHES"],
+                                 "STATUS_DIR":str(self.dir), "SYSTEMCTL":"fake-systemctl"})
+        self.assertEqual(lobby.cap, 10)
+        self.assertGreaterEqual(len(lobby.ports), lobby.cap - 1)
+        for port in range(7781, 7785):
+            self.write_status(port, event_match="cup:finished")
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(int(args[-1].split("@")[1]), players=1)
+            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0)
+        with patch("subprocess.run", side_effect=systemctl):
+            ports = [lobby.create(dict(map="delta", team_size=3, event_match=f"cup:round2_{i}"))["port"]
+                     for i in range(4)]
+        self.assertEqual(ports, [7785, 7786, 7787, 7788])
+
+    def test_series_launch(self):
+        body = dict(map="prime", team_size=5, team_names=["Wolves", "Kings"], event_match="cup:GF",
+                    tournament=True, series=5, fearless=True, series_wins=[1, 2], start_wins=[0, 1],
+                    used_voyagers=[["glass", "torque"], ["drone_druid"]])
+        self.lobby.event_key = b"secret"
+        self.assertEqual(self.query(body)[0], 403)
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(7781)
+            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0)
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.query(body, "Bearer secret")[0], 200)
+        env = {"INST":"event", "IDLE_EXIT":"300"}
+        for line in (self.dir / "7781.env").read_text().splitlines():
+            key, value = line.split("=", 1)
+            env[key] = json.loads(value)
+        self.assertEqual(env["SERIES_WINS"], "1,2")
+        self.assertEqual(env["START_WINS"], "0,1")
+        self.assertEqual(env["USED_VOYAGERS"], "glass,torque:drone_druid")
+        # Capture the launcher's argv without touching a real instance.
+        script = Path(__file__).with_name("moba-match.sh").read_text()
+        script = script.replace('cd "/opt/moba/$INST"', ':').replace('/etc/moba/$INST.env', 'event.env')
+        script = script.replace('exec /usr/bin/stdbuf -oL -eL ./MOBA.x86_64', "printf '%s\\n'")
+        for flags, enabled in [("--record --build-check --decision-log", True),
+                               ("--build-check=false --build-checker --no-build-check --decision-log", False)]:
+            (self.dir / "event.env").write_text('EXTRA_ARGS="' + flags + '"\n', newline="\n")
+            result = subprocess.run(["sh", "-s", "--", "7781"], input=script, cwd=self.dir,
+                                    env={**os.environ, **env}, text=True, capture_output=True, check=True)
+            args = result.stdout.splitlines()
+            self.assertEqual("--build-check" in args, enabled)
+            for arg in ["--decision-log", "--series-wins=1,2", "--start-wins=0,1", "--used-voyagers=glass,torque:drone_druid"]:
+                self.assertIn(arg, args)
+
+    def test_refuse_bad_series_state(self):
+        valid = dict(map="prime", team_size=5, team_names=["A", "B"], event_match="cup:GF",
+                     tournament=True, series=5, fearless=True, series_wins=[1, 1])
+        for key, bad in [("series_wins", [[-1, 0], [0, 3], [1.0, 0], [False, 0], [0], [0, 1, 0], "1,0"]),
+                         ("start_wins", [[2, 0], [1, True], [0, -1]]),
+                         ("used_voyagers", [["glass", []], [[], ["../glass"]], [[], ["a:b"]], [[], ["a,b"]],
+                                            [[], [""]], [[], [1]], [[], ["a"*41]], [[], ["a"]*21], [[]]])]:
+            for value in bad:
+                with self.subTest(key=key, value=value), self.assertRaises(module["Refusal"]):
+                    module["match_options"]({**valid, key:value})
+        del valid["event_match"]
+        with self.assertRaises(module["Refusal"]):
+            module["match_options"](valid)
+
     def test_event_key(self):
         event = dict(map="prime", team_size=5, event_match="delta-cup-2027:US1", first_team=1,
                      password="test-player-secret", admin_password="test-ref-secret")
@@ -97,6 +166,25 @@ class LobbyTests(unittest.TestCase):
         self.assertIn('FIRST_TEAM="1"', env)
         for secret in (event["password"], event["admin_password"], "test-event-secret"):
             self.assertNotIn(secret, log.getvalue())
+
+    def test_ranked_match(self):
+        ranked = dict(map="prime", team_size=5, ranked_match="0b9f3a52-6c1d-4e7a-9d53-2f6f1b1f9a10")
+        self.lobby.event_key = b"test-event-secret"
+        self.assertEqual(self.query(ranked)[0], 403)
+        self.lobby.rate_limit("127.0.0.1")  # The account service isn't rate limited.
+
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(7781)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.query(ranked, "Bearer test-event-secret"), (200, {"port": 7781, "name": "Match 2"}))
+        self.assertIn('RANKED_MATCH="0b9f3a52-6c1d-4e7a-9d53-2f6f1b1f9a10"', (self.dir / "7781.env").read_text().splitlines())
+        self.assertIn('"--ranked-match=$RANKED_MATCH"', Path(__file__).with_name("moba-match.sh").read_text())
+        for value in ("", "match 1", "0B9F3A52-6C1D-4E7A-9D53-2F6F1B1F9A10", 7):
+            with self.subTest(value=value), self.assertRaises(module["Refusal"]):
+                self.lobby.create(dict(ranked, ranked_match=value))
 
     def test_invalid_event_options(self):
         for value in ("", "x" * 41, "bad/name", "bad\\n", 1):
@@ -122,6 +210,7 @@ class LobbyTests(unittest.TestCase):
                     lobby.create({"map": "prime", "team_size": 5})
                 self.assertEqual(failure.exception.status, 429)
         self.assertEqual(module["Lobby"](dict(INST="event", MAX_MATCHES="6")).cap, 6)
+        self.assertEqual(module["Lobby"](dict(INST="beta", MAX_MATCHES="6", RANKED_HOST="true")).cap, 6)
 
     def test_binary_reservations_with_legacy_config(self):
         for port in self.lobby.ports:
@@ -181,6 +270,61 @@ class LobbyTests(unittest.TestCase):
         body = {"map": "prime", "team_size": 5}
         self.assertEqual(self.query(body)[0], 200)
         self.assertEqual(self.query(body)[0], 429)
+
+
+class RequestLimits(unittest.TestCase):
+    def wait_released(self, server):
+        # EOF may reach the client before the worker finishes shutdown_request.
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            with server.guard:
+                if not server.active:
+                    return
+            time.sleep(0.01)
+        self.fail("connection slot was not released")
+
+    def test_limits(self):
+        handler = module["Handler"]
+        self.assertEqual(handler.timeout, 5)
+        server_type = module["LimitedHTTPServer"]
+        self.assertEqual(server_type.read_limit, 10)
+        self.assertEqual(server_type.per_address, 20)
+        with server_type(("127.0.0.1", 0), handler) as server:
+            server.per_address = 1
+            server.read_limit = 0.25
+            thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+            thread.start()
+            try:
+                with socket.create_connection(server.server_address, 2) as first:
+                    with socket.create_connection(server.server_address, 2) as extra:
+                        self.assertEqual(extra.recv(1), b"")
+                    # A partial header must end well before the 5 s idle limit.
+                    first.sendall(b"GET /v1/health HTTP/1.0\r\nX-Test: ")
+                    self.assertEqual(first.recv(1), b"")
+                self.wait_released(server)
+                with patch.object(handler, "timeout", 0.1):
+                    server.read_limit = 10
+                    with socket.create_connection(server.server_address, 2) as idle:
+                        self.assertEqual(idle.recv(1), b"")
+                self.wait_released(server)
+                conn = HTTPConnection(*server.server_address, timeout=2)
+                try:
+                    conn.request("GET", "/v1/health")
+                    self.assertEqual(conn.getresponse().status, 200)
+                finally:
+                    conn.close()
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_accept_backoff(self):
+        with module["LimitedHTTPServer"](("127.0.0.1", 0), module["Handler"]) as server:
+            for code in (errno.EMFILE, errno.ENFILE):
+                with patch.object(socket.socket, "accept", side_effect=OSError(code, "limit")), \
+                        patch("time.sleep") as sleep, self.assertRaises(OSError):
+                    server.get_request()
+                sleep.assert_called_once()
+                self.assertGreater(sleep.call_args.args[0], 0)
 
 
 if __name__ == "__main__":

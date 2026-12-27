@@ -46,7 +46,6 @@ const DESIGN_SIZE := Vector2(1600, 900)
 const MIN_SCALE := 0.8
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_GOOD := Color(0.55, 0.95, 0.6)
-const TEAM_NAMES := ["Blue", "Red", "Green"]
 
 var net: DedicatedServer
 var _champions: Array = []
@@ -82,6 +81,7 @@ var _waiting_mode: Label
 var _waiting_hint: Label
 ## The last server notice shown in the status line (kept in the lobby).
 var _notice_text := ""
+var _notice_left := 0.0
 ## The Jammer spot pick (5v5 Relay Prime), in the grid's place during the final phase.
 var _jammer := JammerPickPanel.new()
 ## Our captain has pressed Place Jammer (the spot stays changeable on the server until time runs out).
@@ -94,8 +94,14 @@ var _jammer_choice := -1
 var _jammer_left := 0.0
 var _resume_draft: Button
 var _lock_btn: Button
+## Opens the chosen Voyager with a Voyager Key (locked Voyagers only).
+var _key_btn: Button
+## The Voyager the Key button asks about again before it spends the Key.
+var _key_asked := ""
+var _key_busy := false
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
 var _spectate_btn: Button
+var _friends_btn: Button
 ## "Spectating: ..." line under the status.
 var _watchers: Label
 ## Competition row: draft format, series, team names, series reset.
@@ -117,6 +123,7 @@ var _comp_info: RichTextLabel
 var _reserve_line: RichTextLabel
 ## Local copies of each team's reserve, counted down between draft messages.
 var _reserve_left: Array = []
+var _has_reserve := false
 ## Lobby settings row: map and team size (the leader can change them).
 var _settings_row: HBoxContainer
 var _map_pick: OptionButton
@@ -132,6 +139,13 @@ var _spell_picker: SpellPicker
 ## Reactor tile in the bottom bar (opens ui/reactor_panel.gd) and the open
 ## panel, or null. The server keeps each seat's page (net/draft.gd).
 var _reactor_tile: Button
+## The looks our account has for the Voyager we chose.
+var _skin_drop: OptionButton
+var _skin_ids := []
+var _skin_voyager := ""
+var _skin_busy := false
+## Spells and the Reactor tile, shown together while drafting.
+var _loadout_box: HBoxContainer
 var _reactor_panel: ReactorPanel = null
 ## Voyager whose remembered page we last sent (so a new pick sends its own).
 var _reactor_sent_for := ""
@@ -165,15 +179,16 @@ func _boot() -> void:
 	net.lobby_received.connect(func(_i: Dictionary) -> void: _refresh())
 	net.draft_received.connect(_on_draft)
 	net.welcomed.connect(func(_c: int, _t: int) -> void: _open_match())
-	net.notice_received.connect(func(text: String, _c: Color) -> void:
-		_notice_text = text
-		_status.text = text)
+	net.notice_received.connect(_on_notice)
 	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The Server Said: " + reason))
 	net.disconnected.connect(func() -> void: _back_to_menu("Lost Connection To The Server."))
+	net.ranked_over.connect(func(why: String) -> void: _back_to_menu(why))
 	if net.my_champ_id != 0 or net.watch_ready:
 		_open_match()
 		return
 	_on_draft(net.draft_state)
+	if AccountSession.signed_in() and await AccountProgress.refresh(self) and is_inside_tree():
+		_refresh()
 
 
 ## Scales the screen so the 1600x900 layout fills the window (never below
@@ -190,7 +205,18 @@ func _fit_window() -> void:
 		_reactor_panel.size = size
 
 
+func _on_notice(text: String, color: Color) -> void:
+	text = TeamColors.local_text(text, color)
+	_notice_text = text
+	_status.text = text
+	_notice_left = 3.0 if _phase() == DedicatedServer.PHASE_DRAFT else 0.0
+
+
 func _process(delta: float) -> void:
+	if _notice_left > 0.0:
+		_notice_left = maxf(0.0, _notice_left - delta)
+		if _notice_left == 0.0:
+			_update_banner()
 	if _turn_banner != null and _turn_banner.visible:
 		_turn_banner.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 180.0) if _turn_mine else 1.0
 	if _jammer_left > 0.0:
@@ -259,7 +285,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("main_menu"):
 		get_viewport().set_input_as_handled()
-		_back_to_menu("")
+		_leave()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER):
 		get_viewport().set_input_as_handled()
@@ -291,7 +317,8 @@ func _build() -> void:
 	margin.add_theme_constant_override("margin_bottom", 14)
 	root.add_child(margin)
 	var body_scroll := ScrollContainer.new()
-	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Sideways too: the team panels can be wider than a small window at a large
+	# UI scale, and must not push the bottom bar's buttons out of it.
 	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_scroll.follow_focus = true
 	margin.add_child(body_scroll)
@@ -418,13 +445,22 @@ func _build() -> void:
 	_jammer.confirm_requested.connect(_place_jammer)
 	_jammer.fog_changed.connect(_refresh)
 
-	# Bottom bar: spells, the loadout and bond line, then the main buttons.
+	# Bottom bar: spells and Reactor, then the loadout and bond line with the
+	# main buttons. In a narrow window the second group drops to its own line.
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", VoyagerSelectLayout.bar_style())
 	root.add_child(bar)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.add_theme_constant_override("v_separation", 6)
+	bar.add_child(flow)
+	_loadout_box = HBoxContainer.new()
+	_loadout_box.add_theme_constant_override("separation", 12)
+	flow.add_child(_loadout_box)
 	var buttons := HBoxContainer.new()
+	buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_theme_constant_override("separation", 12)
-	bar.add_child(buttons)
+	flow.add_child(buttons)
 	_spell_picker = SpellPicker.new()
 	_spell_picker.show_heading = false
 	_spell_picker.show_suggested = false
@@ -433,24 +469,32 @@ func _build() -> void:
 	_spell_picker.changed.connect(func(ids: Array) -> void: net.send_spells(ids))
 	var spells_label := DarkRelay.label("Spells", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
 	spells_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_spell_picker.visibility_changed.connect(func(): spells_label.visible = _spell_picker.visible)
-	buttons.add_child(spells_label)
-	buttons.add_child(_spell_picker)
+	_loadout_box.add_child(spells_label)
+	_loadout_box.add_child(_spell_picker)
 	_reactor_tile = Button.new()
 	_reactor_tile.name = "ReactorTile"
 	_reactor_tile.focus_mode = Control.FOCUS_NONE
 	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_reactor_tile.custom_minimum_size = Vector2(190, 0)
+	_reactor_tile.custom_minimum_size = Vector2(190, 36)
 	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_reactor_tile.clip_text = true
 	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_reactor_tile.add_theme_constant_override("icon_max_width", 28)
 	_reactor_tile.pressed.connect(_open_reactor)
-	_spell_picker.visibility_changed.connect(func(): _reactor_tile.visible = _spell_picker.visible)
-	buttons.add_child(_reactor_tile)
+	_loadout_box.add_child(_reactor_tile)
+	_skin_drop = _dropdown(150)
+	_skin_drop.name = "SkinDropdown"
+	_skin_drop.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_skin_drop.tooltip_text = "The look you wear in this match. You open more in the Collection."
+	_skin_drop.allow_reselect = true
+	_skin_drop.item_selected.connect(_wear_skin)
+	_skin_drop.hide()
+	_loadout_box.add_child(_skin_drop)
+	# Room for the list in a small window.
+	_skin_drop.visibility_changed.connect(func() -> void: spells_label.visible = not _skin_drop.visible)
 	_loadout_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loadout_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loadout_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_loadout_summary.custom_minimum_size.x = 160
 	_loadout_summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_loadout_summary.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_loadout_summary.add_theme_color_override("font_color", DarkRelay.GOLD)
@@ -466,13 +510,21 @@ func _build() -> void:
 	buttons.add_child(_start_btn)
 	_lock_btn = _button("Lock In  (Enter)", _lock, true)
 	buttons.add_child(_lock_btn)
+	_key_btn = _button("", _open_with_key, true)
+	_key_btn.name = "KeyButton"
+	_key_btn.hide()
+	buttons.add_child(_key_btn)
 	_resume_draft = _button("Resume Draft", func(): net.send_pause(false), false)
 	_resume_draft.hide()
 	buttons.add_child(_resume_draft)
 	_spectate_btn = _button("Spectate", func() -> void: net.send_spectate(not net.spectating), false)
 	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
 	buttons.add_child(_spectate_btn)
-	buttons.add_child(_button("Leave  (Esc)", func() -> void: _back_to_menu(""), false))
+	_friends_btn = _button("Invite Friends", Social.open_panel, false)
+	_friends_btn.tooltip_text = "See which friends are online and invite them to this lobby"
+	_friends_btn.hide()
+	buttons.add_child(_friends_btn)
+	buttons.add_child(_button("Leave  (Esc)", _leave, false))
 	_first_sel.hide()
 	_first_sel.chosen.connect(func(choice: String) -> void: net.send_first_selection(choice))
 	add_child(_first_sel)
@@ -489,6 +541,7 @@ func _dropdown(width: float) -> OptionButton:
 	o.focus_mode = Control.FOCUS_NONE
 	o.clip_text = true
 	o.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	o.add_theme_constant_override("arrow_margin", DarkRelay.SP_2)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = VoyagerSelectLayout.SEAT
@@ -561,6 +614,11 @@ func _draw_waiting(show: bool) -> void:
 	var draft_kind := "Tournament draft" if l.get("comp", {}).get("draft") == "tournament" else "Standard draft"
 	_waiting_mode.text = "%s  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id), draft_kind]
 	var hints: PackedStringArray = []
+	if _from_queue():
+		_waiting_count.text = "%d of %d here" % [players, 2 * size] if _is_ranked() else "%d player%s here" % [players, "" if players == 1 else "s"]
+		_waiting_mode.text = net.queue_mode().capitalize() + "  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
+		_waiting_hint.text = "The draft starts when everyone is here." + ("\nNames of other players show once the match loads." if _is_ranked() else "")
+		return
 	if l.get("comp", {}).get("draft") == "tournament":
 		hints.append("The referee starts the draft once every seat is filled.")
 	else:
@@ -603,8 +661,8 @@ func _build_comp_row(col: VBoxContainer) -> void:
 		e.custom_minimum_size = Vector2(130, 32)
 		e.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		e.max_length = Competition.MAX_NAME_LENGTH
-		e.placeholder_text = Game.TEAM_NAMES[t]
-		e.tooltip_text = "Name for the %s team (Enter to set)" % Game.TEAM_NAMES[t].to_lower()
+		e.placeholder_text = Game.side_name(t)
+		e.tooltip_text = "Name for the %s team (Enter to set)" % Game.side_name(t).to_lower()
 		e.add_theme_color_override("font_color", Game.team_color(t).lightened(0.3))
 		e.text_submitted.connect(func(_txt: String) -> void: _send_team_names())
 		e.focus_exited.connect(_send_team_names)
@@ -681,7 +739,7 @@ func _send_team_names() -> void:
 func _draw_comp() -> void:
 	var c: Dictionary = net.lobby.get("comp", {})
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
-	_comp_row.visible = lobby_phase and not c.is_empty()
+	_comp_row.visible = lobby_phase and not c.is_empty() and not _from_queue()
 	_selection_row.visible = _comp_row.visible and c.get("draft") == "tournament" and net.lobby.get("team_count") == 2
 	if _selection_row.visible:
 		var holder := int(net.lobby.get("selection_team", -1))
@@ -790,20 +848,105 @@ func _series_locked(path: String) -> bool:
 	return net.draft_state.get("phase") != Draft.PHASE_BAN and team >= 0 and team < locks.size() and path in locks[team]
 
 
-func _focus_card(path: String) -> void:
-	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path and not _series_locked(path):
-		_selected = path
+## New Voyagers join ranked a week after their release.
+func _ranked_held(path: String) -> bool:
+	return path in net.draft_state.get("held", [])
+
+
+## True while our account still has to unlock this Voyager on this server.
+func _needs_key(path: String) -> bool:
+	return net != null and not net.spectating and net.voyager_locks.has(path)
+
+
+## Teammates see what we want to pick; a Voyager we can't pick stays private.
+func _send_hover(path: String) -> void:
+	if not _needs_key(path) or net.draft_state.get("phase") == Draft.PHASE_BAN:
 		net.send_hover(path)
+	else:
+		net.send_hover("") # A private selection replaces any public hover.
+
+
+## Spends a Voyager Key on the chosen Voyager. The first press asks, the
+## second one spends.
+func _open_with_key() -> void:
+	if _key_busy or not _needs_key(_selected):
+		return
+	# A Key that is already spent needs no question, only the server told.
+	if _key_asked != _selected and not _opened(_selected):
+		_key_asked = _selected
+		_refresh()
+		return
+	_key_busy = true
+	_key_asked = ""
+	var path := _selected
+	_refresh()
+	var why := await AccountProgress.unlock(self, AccountProgress.voyager_id(_by_path[path]))
+	if not is_inside_tree():
+		return
+	if why == "":
+		var told: bool = await net.refresh_ticket()
+		if not is_inside_tree():
+			return
+		if told:
+			_on_notice("%s is yours to play." % _name_of(path), DarkRelay.GOOD)
+			# It couldn't be shown to the team while it was locked. The ticket
+			# goes first on the same channel, so the server knows by now.
+			if _selected == path:
+				net.send_hover(path)
+		else:
+			_on_notice("%s is yours, but the match server hasn't heard yet. Press the button again." % _name_of(path), DarkRelay.WARN)
+	else:
+		_on_notice(why, DarkRelay.WARN)
+	_key_busy = false
+	_refresh()
+
+
+func _opened(path: String) -> bool:
+	return AccountProgress.voyager_id(_by_path[path]) in AccountProgress.current().get("owned", [])
+
+
+func _draw_key_button(shown: bool) -> void:
+	var locked := shown and _needs_key(_selected)
+	_key_btn.visible = locked
+	_lock_btn.visible = _lock_btn.visible and not locked
+	if not locked:
+		_key_asked = ""
+		return
+	var progress := AccountProgress.current()
+	var keys := int(progress.get("keys", 0))
+	# Opened already, but the match server missed it: pressing tells it again.
+	var opened := _opened(_selected)
+	_key_btn.disabled = _key_busy or keys < 1 and not opened
+	if _key_busy:
+		_key_btn.text = "Opening…"
+	elif progress.is_empty():
+		_key_btn.text = "Locked"
+	elif opened:
+		_key_btn.text = "Use %s" % _name_of(_selected)
+	elif keys < 1:
+		_key_btn.text = "Locked: No Voyager Keys"
+	elif _key_asked == _selected:
+		_key_btn.text = "Spend 1 Key On %s?" % _name_of(_selected)
+	else:
+		_key_btn.text = "Open With 1 Key  (%d Left)" % keys
+	_key_btn.tooltip_text = "Every account level gives one Voyager Key. A Key opens one Voyager for good." if not progress.is_empty() \
+		else "Sign in with Discord in the launcher to earn Voyager Keys."
+
+
+func _focus_card(path: String) -> void:
+	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path and not _series_locked(path) and not _ranked_held(path):
+		_selected = path
+		_send_hover(path)
 		_refresh()
 
 
 func _on_card_input(event: InputEvent, path: String) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating or _series_locked(path):
+	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating or _series_locked(path) or _ranked_held(path):
 		return
 	_selected = path
-	net.send_hover(path)
+	_send_hover(path)
 	if event.double_click:
 		_lock()
 	_refresh()
@@ -815,7 +958,8 @@ func _lock() -> void:
 	if _jammer_on():
 		_place_jammer()
 		return
-	if _selected != "" and _my_action() != null:
+	var act = _my_action()
+	if _selected != "" and act != null and (act[2] >= 0 or not _needs_key(_selected)):
 		net.send_lock(_selected)
 
 
@@ -911,14 +1055,14 @@ func _draw_jammer_lines() -> void:
 		var line: Label = jam.get_child(2)
 		var shown: bool = _jammer.map.shown_teams.has(t)
 		if net.spectating:
-			head.text = ("Blue" if t == 0 else "Red") + " Jammer"
+			head.text = Game.side_name(t) + " Jammer"
 		else:
 			head.text = "Your Jammer" if t == mine else "Enemy Jammer"
 		var spot: int = _jammer.picks[t]
 		if not shown:
-			line.text = ("Hidden in %s View" % ("Blue" if t == 1 else "Red")) if net.spectating else "Hidden until 8:30"
+			line.text = ("Hidden in %s View" % Game.side_name(1 - t)) if net.spectating else "Hidden until 8:30"
 		elif spot >= 0:
-			line.text = _jammer.spot_name(spot) + ("" if _jammer_placed or net.spectating else "  (not final)")
+			line.text = _jammer.spot_name(spot, t) + ("" if _jammer_placed or net.spectating else "  (not final)")
 		elif net.spectating or not _jammer_captain():
 			line.text = "Captain is choosing…"
 		else:
@@ -953,15 +1097,31 @@ func _send_settings(map: String, size: int) -> void:
 	_refresh.call_deferred()
 
 
-## The leader's M key: the next map in the list, same team size.
+func _human_count() -> int:
+	var humans := 0
+	for row in net.lobby.get("seats", []):
+		for seat in row:
+			if seat.peer != 0:
+				humans += 1
+	return humans
+
+
+## Keep the team size when possible, making room for all seated players.
 func _cycle_map() -> void:
 	if _is_leader() and _phase() == DedicatedServer.PHASE_LOBBY:
-		_send_settings(MatchSetup.next_map(_lobby_map()), _lobby_size())
+		var humans := _human_count()
+		var candidate := MatchSetup.next_map(_lobby_map())
+		for i in MatchSetup.MAPS.size() - 1:
+			var needed := ceili(float(humans) / MatchSetup.teams_on(candidate))
+			if needed <= MatchSetup.max_size_on(candidate):
+				_send_settings(candidate, maxi(_lobby_size(), needed))
+				return
+			candidate = MatchSetup.next_map(candidate)
 
 
 func _draw_settings() -> void:
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
-	_settings_row.visible = lobby_phase
+	_settings_row.visible = lobby_phase and not _from_queue()
 	if not lobby_phase:
 		return
 	var leader := _is_leader()
@@ -970,11 +1130,7 @@ func _draw_settings() -> void:
 		if _map_pick.get_item_metadata(i) == map:
 			_map_pick.select(i)
 	var size := _lobby_size()
-	var humans := 0
-	for row in net.lobby.get("seats", []):
-		for seat in row:
-			if seat.peer != 0:
-				humans += 1
+	var humans := _human_count()
 	var teams: int = net.lobby.get("team_count", 2)
 	for i in _size_pick.item_count:
 		var n: int = _size_pick.get_item_metadata(i)
@@ -1014,6 +1170,8 @@ func _on_draft(state: Dictionary) -> void:
 	# The Jammer pick has its own clock (it can outlast the final phase's).
 	_jammer_left = float(state.get("jammer", {}).get("time_left", 0.0))
 	_reserve_left = state.get("reserve", []).duplicate()
+	# Ranked has no pick reserve at all: every team's starts at zero.
+	_has_reserve = not _reserve_left.is_empty() and not _is_ranked()
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
 		_close_reactor()
@@ -1031,9 +1189,39 @@ func _open_match() -> void:
 	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _back_to_menu)
 
 
+## Leaving the draft of a match from a queue has a price, so it asks first.
+func _leave() -> void:
+	if net == null or not _from_queue() or net.spectating or net.replaying:
+		_back_to_menu("")
+		return
+	if get_node_or_null("LeavePrompt") != null:
+		return
+	var prompt := LeavePrompt.new()
+	prompt.name = "LeavePrompt"
+	prompt.message = "Leave the unranked match?\nA bot drafts for you. You can rejoin from the main menu, but if you\ndon't, you wait before you can queue again."
+	if _is_ranked():
+		var deadline := "If you aren't back in 45 seconds"
+		if net.lobby.get("phase") == DedicatedServer.PHASE_LOBBY:
+			deadline = "If you don't return in time"
+		prompt.message = "Leave the ranked match?\n%s, the match is called off for\neveryone, you lose points and you wait before you can queue again." % deadline
+	prompt.confirmed.connect(_back_to_menu.bind(""))
+	prompt.quit_action = net.leave
+	add_child(prompt)
+
+
+func _from_queue() -> bool:
+	return net.queue_mode() != ""
+
+
+func _is_ranked() -> bool:
+	return net.queue_mode() == RankedMatch.RANKED
+
+
 func _back_to_menu(notice: String) -> void:
 	MatchLoading.cancel(self)
 	if net != null:
+		if _from_queue() and not net.spectating and not net.replaying:
+			RankedClient.instance(get_tree()).open_screen = net.queue_mode()
 		net.leave()
 		net.stop_local_server()
 	MainMenu.notice = notice
@@ -1045,7 +1233,7 @@ func _back_to_menu(notice: String) -> void:
 ## "Blue team", or the team's tournament name.
 func _team_title(t: int) -> String:
 	var n := Game.team_name(t)
-	return n + " Team" if n == TEAM_NAMES[t] else n
+	return n + " Team" if n == Game.side_name(t) else n
 
 
 func _phase() -> String:
@@ -1114,7 +1302,7 @@ func _refresh() -> void:
 	if net.match_name != "" and net.match_name != "Match":
 		_title.text = net.match_name + "  ·  " + _title.text
 	var draft_kind := "Tournament" if l.get("comp", {}).get("draft") == "tournament" else "Standard"
-	_header.mode_label.text = ("Online draft · " + draft_kind) if drafting else "Online lobby"
+	_header.mode_label.text = net.queue_mode().capitalize() if _from_queue() else ("Online draft · " + draft_kind) if drafting else "Online lobby"
 	if drafting and bool(net.draft_state.get("spire", false)):
 		_header.mode_label.text = "The Spire · " + ("Team pool" if net.draft_state.get("shared", false) else "Personal pools")
 	_draw_settings()
@@ -1136,9 +1324,9 @@ func _refresh() -> void:
 		for box in _team_boxes:
 			box.jammer.hide()
 	var watching := net.spectating
-	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
+	_loadout_box.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting and not spire
-	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
+	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching and not _from_queue()
 	# Watch Bots: a spectator in a lobby with no player seated starts a match
 	# of bots only (the server's rpc_lobby_start), to watch the draft and match.
 	var watch_bots: bool = watching and bool(l.get("can_watch_bots", false))
@@ -1147,9 +1335,10 @@ func _refresh() -> void:
 	_start_btn.disabled = watch_bots and bool(l.get("watch_bots", false))
 	_start_btn.tooltip_text = ("Start a match where every seat is a bot, with the full draft, and watch it" if watch_bots
 		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
-	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and l.get("referee", false)
+	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and _is_leader()
 	_lock_btn.visible = drafting and not watching and not spire and (not jam or _jammer_captain())
-	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
+	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not _from_queue()
+	_friends_btn.visible = phase == DedicatedServer.PHASE_LOBBY and Social.is_on() and not _from_queue()
 	var sel: Dictionary = l.get("selection", {})
 	_first_sel.visible = phase == DedicatedServer.PHASE_SELECTION and not sel.is_empty()
 	if _first_sel.visible:
@@ -1158,8 +1347,9 @@ func _refresh() -> void:
 	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
 	var me := _my_seat()
 	_ready_btn.text = ("Not Ready" if me.get("ready", false) else "Ready") + "  (Enter)"
-	_lock_btn.disabled = _my_action() == null or _selected == ""
 	var act = _my_action()
+	var need_key: bool = _needs_key(_selected) and (act == null or act[2] < 0)
+	_lock_btn.disabled = act == null or _selected == "" or need_key
 	if act != null:
 		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock In ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
 	else:
@@ -1169,6 +1359,7 @@ func _refresh() -> void:
 		_lock_btn.disabled = spot < 0 or _jammer_placed
 		_lock_btn.text = "Jammer Placed" if _jammer_placed else ("Place Jammer At %d  (Enter)" % (spot + 1) if spot >= 0 else "Place Jammer  (Enter)")
 		_title.text = "Voyager Select  ·  " + ("Jammer Placement" if watching else "Place Your Jammer")
+	_draw_key_button(_lock_btn.visible and not jam and need_key and net.draft_state.get("phase") == Draft.PHASE_PICK)
 	_draw_waiting(phase == DedicatedServer.PHASE_LOBBY)
 	_draw_broadcast(drafting and not spire and watching and not jam)
 	_draw_teams(drafting)
@@ -1301,11 +1492,32 @@ func _draw_teams(drafting: bool) -> void:
 			parts.portrait.voyager = picked
 			parts.name.text = who
 			parts.sub.text = line
+			var account: Array = seat.get("card", [])
+			if account.size() >= 3 and seat.peer != 0:
+				parts.badge.badge = account[0]
+				parts.badge.visible = BadgeIcon.known(account[0])
+				var title: String = Cosmetics.item_name("title", account[3]) if account.size() > 3 else ""
+				if not drafting:
+					var bits := PackedStringArray()
+					if account[2] > 0:
+						bits.append("Level %d" % account[2])
+					if title != "":
+						bits.append(title)
+					bits.append(line)
+					parts.sub.text = "  ·  ".join(bits)
 			if seat.ready and not drafting and seat.peer != 0:
 				parts.sub.add_theme_color_override("font_color", COL_GOOD)
 			var box_seat: PanelContainer = parts.box
 			box_seat.tooltip_text = "%s\n%s%s" % [who, line, ("\nSpells: " + spells) if spells != "" else ""]
-			var can_move: bool = not drafting and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
+			if account.size() >= 3 and seat.peer != 0:
+				var badge_title := BadgeIcon.title(account[0], account[1])
+				if account[2] > 0:
+					box_seat.tooltip_text += "\nAccount level %d" % account[2]
+				if badge_title != "":
+					box_seat.tooltip_text += "\n" + badge_title
+				if account.size() > 3 and Cosmetics.item_name("title", account[3]) != "":
+					box_seat.tooltip_text += "\n" + Cosmetics.item_name("title", account[3])
+			var can_move: bool = not drafting and not _from_queue() and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
 			if can_move:
 				box_seat.tooltip_text = "Move to this seat"
 				box_seat.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1321,15 +1533,23 @@ func _draw_bans() -> void:
 	for t in bans.size():
 		var names := PackedStringArray()
 		for b in bans[t]:
-			names.append("hidden" if b == "?" else ("—" if b == "" else _name_of(b)))
-		var col := Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
-		col = VoyagerSelectLayout.team_color(t)
+			names.append("hidden" if b == "?" else ("—" if b == "" else _ban_text(b)))
+		var col := VoyagerSelectLayout.team_color(t)
 		var now := ""
 		if t in _banning_teams(net.draft_state):
 			now = "  [color=#%s]· banning now[/color]" % VoyagerSelectLayout.GOLD.to_html(false)
 		parts.append("[b][color=#%s]%s bans[/color][/b]  %s%s" % [col.to_html(false), Game.team_name(t),
-			", ".join(names) if not names.is_empty() else "none", now])
+			"   ".join(names) if not names.is_empty() else "none", now])
 	_bans.text = "[center]%s[/center]" % "          ".join(parts)
+
+
+## A banned Voyager: a dimmed portrait, then the name.
+func _ban_text(path: String) -> String:
+	var tex := AbilityIcons.portrait(_by_path.get(path))
+	var pic := ""
+	if tex != null and tex.resource_path != "":
+		pic = "[img width=26 height=26 color=#8f8f96]%s[/img] " % tex.resource_path
+	return pic + _name_of(path)
 
 
 ## Teams whose ban we can see is under way: the tournament's banning team,
@@ -1440,7 +1660,7 @@ func _reserve_team() -> int:
 ## draft; the team using its reserve now is marked.
 func _draw_reserves() -> void:
 	var st := net.draft_state
-	var show: bool = _phase() == DedicatedServer.PHASE_DRAFT and st.get("tournament", false) and not st.get("spire", false) and not _reserve_left.is_empty()
+	var show: bool = _phase() == DedicatedServer.PHASE_DRAFT and st.get("tournament", false) and not st.get("spire", false) and _has_reserve
 	_reserve_line.visible = show
 	if not show:
 		return
@@ -1466,27 +1686,33 @@ func _draw_cards() -> void:
 	for path in _cards:
 		var card: PanelContainer = _cards[path]
 		var d: ChampionData = _by_path[path]
-		var locked := _series_locked(path)
-		card.tooltip_text = "Played earlier in this series" if locked else ""
+		var held := _ranked_held(path)
+		var locked := _series_locked(path) or held
+		card.tooltip_text = "New Voyagers join Ranked a week after their release" if held else ("Played earlier in this series" if locked else "")
 		var gone := taken.has(path) or locked
 		var on: bool = path == _selected
 		var highlighted: bool = on or path == _hover
 		card.add_theme_stylebox_override("panel", CARD.style(highlighted))
-		card.modulate = Color(1, 1, 1, 0.35) if gone else Color.WHITE
+		var need_key := _needs_key(path)
+		card.modulate = Color(1, 1, 1, 0.35) if gone else (Color(0.62, 0.66, 0.78) if need_key else Color.WHITE)
 		var tag := d.champion_class
 		if locked:
-			tag = "Played"
+			tag = "Too New" if held else "Played"
 		elif _banned(path):
 			tag = "Banned"
 		elif taken.has(path):
 			tag += " · Taken"
+		elif need_key:
+			tag = "Locked"
+			card.tooltip_text = "Open it with a Voyager Key. You can still ban it."
 		CARD.set_tag(card, tag)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone and not locked else Control.MOUSE_FILTER_STOP
 		card.focus_mode = Control.FOCUS_NONE if gone or net.spectating else Control.FOCUS_ALL
 
 
 func _draw_detail() -> void:
-	_detail.display(_by_path.get(_selected), "Click a Voyager to show your team what you want. Lock it in on your turn.")
+	var shown: ChampionData = _by_path.get(_selected)
+	_detail.display(shown, "Click a Voyager to show your team what you want. Lock it in on your turn.", AccountProgress.worn_skin(shown) if shown != null else "")
 
 
 ## Our spells as the server has them, and the class to suggest for: our pick,
@@ -1503,6 +1729,7 @@ func _draw_spells() -> void:
 	_spell_picker.set_class(d.champion_class if d != null else "")
 	_spell_picker.show_ids(seat.get("spells", []))
 	_draw_reactor(seat, d, path)
+	_draw_skins(d)
 
 
 ## The Reactor tile shows our seat's page as the server has it. When our
@@ -1530,6 +1757,48 @@ func _draw_reactor(seat: Dictionary, d, path: String) -> void:
 		trees.append(str(ReactorPage.tree_points(page, t)))
 	_reactor_tile.text = "Reactor  ·  %s" % "/".join(trees)
 	_reactor_tile.tooltip_text = "Reactor: %s\nClick to edit your page." % ReactorPage.summary(page)
+
+
+## The looks our account has for Voyager `d`. Hidden when there is only the
+## default one.
+func _draw_skins(d: ChampionData) -> void:
+	var skins = AccountProgress.current().get("skins")
+	var id := AccountProgress.voyager_id(d) if d != null else ""
+	var mine := []
+	if skins is Dictionary and d != null:
+		mine = AccountProgress.skins_of(AccountProgress.current(), id).filter(func(skin: String) -> bool: return skin in skins.owned)
+	_skin_drop.visible = not mine.is_empty()
+	_skin_drop.disabled = _skin_busy
+	if mine.is_empty() or _skin_busy:
+		return
+	_skin_voyager = id
+	# Filling it again would close the open list.
+	if _skin_ids != [""] + mine:
+		_skin_ids = [""] + mine
+		_skin_drop.clear()
+		for skin: String in _skin_ids:
+			_skin_drop.add_item("Default Look" if skin == "" else VoyagerSkins.skin_name(skin))
+	_skin_drop.select(maxi(0, _skin_ids.find(AccountProgress.worn_skin(d))))
+
+
+## Wears the look and shows the match server a new ticket with it.
+func _wear_skin(index: int) -> void:
+	if _skin_busy:
+		return
+	_skin_busy = true
+	_skin_drop.disabled = true
+	var why := await AccountProgress.wear_skin(self, _skin_voyager, _skin_ids[index])
+	if not is_inside_tree():
+		return
+	var told: bool = why == "" and await net.refresh_ticket()
+	if not is_inside_tree():
+		return
+	_skin_busy = false
+	if why != "":
+		_on_notice(why, DarkRelay.WARN)
+	elif not told:
+		_on_notice("You wear it now, but the match server hasn't heard yet. Pick it again.", DarkRelay.WARN)
+	_refresh()
 
 
 func _open_reactor() -> void:
@@ -1610,10 +1879,15 @@ func _update_banner() -> void:
 				# series' last game) is rebuilt below.
 				_status.text = ""
 			if _status.text == "":
-				_status.text = "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
+				_status.text = "" if _from_queue() else "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
 			if net.spectating and _status.text.begins_with("Press Ready"):
 				_status.text = "You're spectating. The match opens when the players start."
 		DedicatedServer.PHASE_DRAFT:
+			if _notice_left > 0.0:
+				_status.text = _notice_text
+				if _jammer_on():
+					_jammer.set_time_left(_jammer_time())
+				return
 			var st := net.draft_state
 			var secs := ceili(_time_left)
 			if st.get("spire", false):

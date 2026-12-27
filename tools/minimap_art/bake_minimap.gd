@@ -56,10 +56,16 @@ func _start() -> void:
 	for u in Game.units:
 		if is_instance_valid(u) and u is Node3D:
 			u.visible = false
-	for g in ["relay_cells", "tower_ruins"]:
+	for g in ["tower_ruins", "no_minimap"]:
 		for n in get_tree().get_nodes_in_group(g):
 			if n is Node3D:
 				n.visible = false
+	# Calmer snow on the Spire, so the brush and cover stand out.
+	var deck := get_tree().root.find_child("SpireDeck", true, false) as MeshInstance3D
+	if deck != null:
+		deck.material_override.set_shader_parameter("frost_col", SpireLook.DECK.lerp(SpireLook.FROST, 0.45))
+		for b in get_tree().root.find_child("JungleBlocks", true, false).get_children():
+			b.material_override.set_shader_parameter("snow", 0.0)
 	var vp := SubViewport.new()
 	var h := int(round(WIDTH * half.y / half.x))
 	vp.size = Vector2i(WIDTH, h)

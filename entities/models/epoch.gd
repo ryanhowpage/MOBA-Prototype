@@ -72,6 +72,7 @@ var _death_hour := 0.0
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
+	kneel_pitch = 0.7  # the robe tears in a deeper slump
 	humanoid({"hip": 1.02, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.42, "torso_h": 0.62, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.1, "arm_len": 0.64})
 	lean = 0.08
 	arm_swing = 0.28
@@ -85,7 +86,7 @@ func _build() -> void:
 		"breath_rate": 3.14, "breath": 0.6, "sway_rate": 0.8, "sway": 0.5,
 		"fidget": "rock", "fidget_every": 10.0, "fidget_len": 2.0,
 		"bounce": 0.1, "swagger": 0.5, "nod": -0.5,
-		"atk_lean": 0.1, "atk_twist": 0.2, "atk_follow": 6.0,
+		"atk_lean": 0.12, "atk_twist": 0.18, "atk_follow": 3.0,
 		"cast_snap": 3.5, "cast_accent": "twist", "cast_amp": 0.8,
 	})
 	_ivory = DarkRelay.hull_mat(IVORY.darkened(0.18))
@@ -233,21 +234,31 @@ func _pose(delta: float) -> void:
 
 	# Coat tails swing like a pendulum against the stride, and trail behind
 	# while she moves.
-	var swing := gait_wave(PI * 0.5) * 0.22
-	tail_l.rotation = Vector3(0.12 * move_blend + absf(swing) * 0.4, 0, swing * 0.5 + 0.04)
-	tail_r.rotation = Vector3(0.12 * move_blend + absf(swing) * 0.4, 0, swing * 0.5 - 0.04)
+	if time > 0.0:
+		var trail := gait_wave(-0.72)
+		var pendulum := gait_wave(PI * 0.5) * 0.18
+		var flare := 0.04 + 0.045 * move_blend
+		tail_l.rotation = Vector3(0.16 * move_blend + 0.17 * trail, 0, pendulum + flare)
+		tail_r.rotation = Vector3(0.16 * move_blend - 0.17 * trail, 0, pendulum - flare)
+		torso.rotation.z -= 0.055 * gait_wave(PI * 0.5)
+		head.rotation.z = -0.65 * torso.rotation.z
+		arm_l.rotation.z += 0.14 * move_blend
+		arm_r.rotation.z -= 0.14 * move_blend
+	else:
+		tail_l.rotation = Vector3(0, 0, 0.04)
+		tail_r.rotation = Vector3(0, 0, -0.04)
 
-	# Idle: every few seconds she lifts the left glove and checks the watch
-	# on its back; between looks the right fingers tap the core on the beat.
+	# Check the watch during the pendulum flourish, then resume tapping.
 	var still := idle_weight()
-	var look_cycle := fposmod(time, 7.0)
-	var look := ease01((look_cycle - 4.6) / 0.35) * (1.0 - ease01((look_cycle - 6.2) / 0.35)) * still
-	_arm(arm_l, Vector3(-1.35, 0.5, -0.45), look)
-	if head != null:
-		head.rotation.x = 0.35 * look
-		head.rotation.y = 0.2 * look
+	var look := ease01(flourish()) if time > 0.0 else 0.0
+	_arm(arm_l, Vector3(-1.86, 0.12, 0.22), look)
+	head.rotation.x = 0.28 * look
+	head.rotation.y = 0.46 * look
+	torso.rotation.y += 0.18 * look
 	var tap := still * (1.0 - look) * 0.6
-	_arm(arm_r, Vector3(-0.85 - 0.12 * pulse, 0, 0.55), tap)
+	# Lead the beat with the hand so contact still coincides with the core flash.
+	var touch := ease01((beat - 0.9) / 0.1) if beat > 0.9 else 1.0 - ease01(beat / 0.3)
+	_arm(arm_r, Vector3(-0.85 - 0.12 * touch, 0, 0.55), tap)
 
 	# Core: one pulse a second, brighter on a cast.
 	_caesium.emission_energy_multiplier = 2.4 + pulse * 2.6 + cast_pulse * 2.0
@@ -270,14 +281,24 @@ func _pose(delta: float) -> void:
 	_key_air.visible = false
 	_key_hip.visible = true
 
-	# Basic attack: a two-finger flick that throws a small hand bolt.
-	_arm(arm_r, Vector3(-1.2 - 0.3 * windup_blend, 0.2, -0.25), maxf(windup_blend, attack_kick))
-	if hand_r != null:
-		hand_r.rotation.x = -0.9 * windup_blend + 0.7 * attack_kick
-	torso.rotation.y += 0.15 * windup_blend - 0.2 * attack_kick
+	# Draw a wide arc to cock the wrist, then snap through the target.
+	# Suppress the lingering wind-up during release, even on back-to-back hits.
+	var cock := ease01(windup_blend) * (1.0 - ease01(attack_kick * 3.0))
+	var flick := ease01(attack_kick / 0.78)
+	var recoil := sin(PI * attack_kick) * flick
+	_arm(arm_r, Vector3(-1.12, -0.86, -0.42), cock)
+	_arm(arm_r, Vector3(-1.68 + 0.36 * recoil, -0.74 + 0.52 * recoil, -0.12), flick)
+	_arm(arm_l, Vector3(-0.6, 0.35, 0.55), 0.65 * cock)
+	_arm(arm_l, Vector3(0.46, 0.1, 0.52), flick)
+	hand_r.rotation.x = -0.95 * cock + 0.72 * flick - 0.52 * recoil
+	torso.rotation.y += -0.29 * cock + 0.32 * flick
+	torso.rotation.x += 0.16 * flick - 0.06 * cock
+	head.rotation.y -= torso.rotation.y * 0.72 * maxf(cock, flick)
+	tail_l.rotation.z -= 0.105 * cock + 0.12 * recoil
+	tail_r.rotation.z -= 0.125 * cock + 0.14 * recoil
 
-	var w := cast_env()
 	var t := cast_t()
+	var w := cast_env() * ease01(t / (0.07 if cast_key == "Q" else 0.16))
 	halo_minute.scale = Vector3.ONE
 	if cast_pulse > 0.0:
 		match cast_key:
@@ -286,14 +307,15 @@ func _pose(delta: float) -> void:
 				# halo, plucks the long hand off it and darts it forward at
 				# eye level with a flick of the wrist, standing upright with
 				# the left hand over the core; the hand grows back on the dial.
-				var reach := ease01(t / 0.05)
-				var dart := ease01((t - 0.05) / 0.07)
-				_arm(arm_r, Vector3(lerpf(lerpf(-1.2, -2.95, reach), -1.62, dart), 0.0, lerpf(-0.15, 0.05, dart)), w)
-				hand_r.rotation.x = lerpf(-0.9 * reach, 0.75, dart) * w
-				_arm(arm_l, Vector3(-1.05, 0.0, -0.72), w)
-				torso.rotation.x += 0.1 * dart * w
-				leg_l.rotation.x -= 0.22 * dart * w
-				leg_r.rotation.x += 0.18 * dart * w
+				var dart := ease01((t - 0.07) / 0.12)
+				var sweep := ease01((t - 0.2) / 0.47)
+				_arm(arm_r, Vector3(lerpf(-2.95, -1.68, dart), -0.64 * dart - 0.38 * sweep, -0.22), w)
+				hand_r.rotation.x = lerpf(-0.9, 0.85 - 0.55 * sweep, dart) * w
+				_arm(arm_l, Vector3(-1.05, -0.68, -0.26), w)
+				torso.rotation.x += 0.16 * dart * w
+				torso.rotation.y += (0.35 * dart - 0.16 * sweep) * w
+				tail_l.rotation.z -= 0.15 * sweep * w
+				tail_r.rotation.z -= 0.15 * sweep * w
 				if head != null:
 					head.rotation.y = lerpf(head.rotation.y, 0.0, w)
 					head.rotation.x = lerpf(head.rotation.x, -0.1 * (1.0 - dart), w)
@@ -304,43 +326,62 @@ func _pose(delta: float) -> void:
 				# time, while the halo ratchets a notch.
 				_key_air.visible = true
 				_key_hip.visible = false
-				_arm(arm_r, Vector3(-1.5, 0, 0.15), w)
-				_arm(arm_l, Vector3(-0.9, 0, -0.35), w)
-				hand_r.rotation.y = PI * 0.5 * floorf(t * 6.0) + PI * 0.5 * ease01(fposmod(t * 6.0, 1.0) / 0.4)
-				torso.rotation.x += 0.08 * w
-				torso.rotation.y -= 0.18 * w
+				var turns := minf(t * 5.0, 4.0)
+				var ratchet := ease01(fposmod(turns, 1.0) / 0.62)
+				var crank := sin(PI * ratchet)
+				_arm(arm_r, Vector3(-1.4 - 0.24 * crank, -0.94, -0.35), w)
+				_arm(arm_l, Vector3(-0.52, 0.32, 1.25), w)
+				hand_r.rotation.y = wrapf(PI * 0.5 * (floorf(turns) + ratchet), -PI, PI)
+				torso.rotation.z -= 0.14 * w
+				torso.rotation.y -= (0.24 + 0.08 * crank) * w
 				_dial_mat.emission_energy_multiplier += 1.5 * w
 			"E":
 				# Snaps the fingers by the face, then holds frozen mid-step.
-				var snap := ease01(t / 0.12)
-				_arm(arm_r, Vector3(-2.0, 0, -0.7), w)
-				hand_r.rotation.x = -0.6 + 0.9 * snap
-				var mid := ease01((t - 0.12) / 0.05) * w
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.45, mid)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.35, mid)
-				arm_l.rotation = arm_l.rotation.lerp(Vector3(0.4, 0, 0.25), mid)
-				torso.rotation.x += 0.12 * mid
-				hips.position.y -= 0.04 * mid
+				var snap := ease01((t - 0.09) / 0.09)
+				_arm(arm_r, Vector3(-2.48, 0.18, -0.34), w)
+				hand_r.rotation.x = (-0.85 + 1.48 * snap) * w
+				var mid := ease01(t / 0.19) * cast_env()
+				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.66, mid)
+				leg_l.position.y += 0.08 * mid
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.16, mid)
+				leg_r.position.y *= 1.0 - mid
+				_arm(arm_l, Vector3(1.08, 0.25, 0.76), mid)
+				torso.rotation.x += 0.26 * mid
+				torso.rotation.y -= 0.36 * mid
+				hips.position.x -= 0.09 * mid
+				tail_l.rotation.x += 0.07 * mid
+				tail_r.rotation.x += 0.18 * mid
+				var gait_height := hips.position.y
 				_plant_feet()
+				hips.position.y = lerpf(gait_height, hips.position.y, mid)
+	if cast_pulse > 0.0 and cast_key != "R":
+		_midnight = 0.0
 	if _midnight > 0.0:
-		# Both arms rise straight up to twelve; the halo swells and its hands
-		# swing up to meet them over the delay, then it strikes.
-		var r := 1.0 - _midnight / MIDNIGHT_TIME
-		var up := ease01(r / 0.25)
-		var hold := 1.0 - ease01((r - 0.85) / 0.15)
+		# Open wide on cast. Close to twelve and hammer down at one second.
+		var elapsed := MIDNIGHT_TIME - _midnight
+		var up := ease01(elapsed / 0.145)
+		var hold := 1.0 - ease01((elapsed - 1.08) / 0.22)
 		var k := up * hold
-		_arm(arm_l, Vector3(-PI + 0.08, 0, 0.12), k)
-		_arm(arm_r, Vector3(-PI + 0.08, 0, -0.12), k)
-		torso.rotation.x -= 0.12 * k
-		if head != null:
-			head.rotation.x = lerpf(head.rotation.x, -0.4, k)
-		var meet := ease01(r / 0.77)
-		_minute_angle = lerp_angle(_minute_angle, 0.0, meet)
-		_hour_angle = lerp_angle(_hour_angle, 0.0, meet)
-		grow = 1.0 + 0.6 * k
-		var strike := ease01((r - 0.77) / 0.05) * hold
-		_dial_mat.emission_energy_multiplier = 2.5 + 2.5 * meet + 4.0 * strike
-		halo.rotation.x = lerpf(halo.rotation.x, deg_to_rad(-60.0), k)
+		var meet := ease01(elapsed)
+		var strike := ease01((elapsed - 0.91) / 0.09)
+		var arc := 1.18 - 1.12 * meet + 0.54 * strike
+		var lift := -PI + 0.08 + 1.74 * strike
+		_arm(arm_l, Vector3(lift, 0, arc), k)
+		_arm(arm_r, Vector3(lift, 0, -arc), k)
+		torso.rotation.x += (-0.18 + 0.56 * strike) * k
+		head.rotation.x = lerpf(head.rotation.x, -0.42 + 0.65 * strike, k)
+		var flare := (0.09 + 0.13 * strike) * k
+		tail_l.rotation.z += flare
+		tail_r.rotation.z -= flare
+		# Choose the same revolution throughout, even if a tick passes six.
+		var start := time - elapsed
+		if halo_point < 0.0:
+			var minute_rev := roundf((floorf(start) + _skipped) / 12.0)
+			_minute_angle = lerpf(_minute_angle, -TAU * minute_rev, meet * hold)
+		_hour_angle = lerpf(_hour_angle, -TAU * roundf(start / 240.0), meet * hold)
+		grow += (0.42 + 0.26 * meet - 0.16 * strike) * k
+		_dial_mat.emission_energy_multiplier += (2.5 * meet + 4.0 * strike) * k
+		halo.rotation.x = lerpf(halo.rotation.x, deg_to_rad(-60.0 + 22.0 * strike), k)
 	halo.scale = Vector3.ONE * grow
 	halo_minute.rotation.z = _minute_angle
 	halo_hour.rotation.z = _hour_angle
@@ -358,10 +399,20 @@ func _death_extra(d: float) -> void:
 	halo_hour.position = Vector3(-0.1 * drop, -0.8 * drop * drop, 0.035 + 0.08 * drop)
 	halo.position.y = 0.92 - 0.25 * drop
 	halo.scale = Vector3.ONE * (1.0 - 0.3 * drop)
-	# The pulse comes slower and slower, then the core goes still and dark.
-	var slow := pow(1.0 - ease01(d / 0.8), 2.0)
-	var beat := sin(time * TAU * maxf(slow, 0.05)) * 0.5 + 0.5
-	_core_mesh.scale = Vector3.ONE * (1.0 + 0.18 * beat * slow)
+	# One last ratchet and a delayed fall of the coat as the knees buckle.
+	var ratchet_stop := ease01((d - 0.49) / 0.06) * (1.0 - ease01((d - 0.55) / 0.13))
+	halo_minute.rotation.z += 0.42 * ratchet_stop
+	halo.rotation.x = lerpf(halo.rotation.x, -0.88 + 0.16 * ratchet_stop, ease01(d / 0.32))
+	var spread := ease01(d / 0.32) * (1.0 - ease01((d - 0.44) / 0.4))
+	tail_l.rotation = Vector3(-0.23 * spread, 0, 0.04 + 0.085 * spread)
+	tail_r.rotation = Vector3(-0.23 * spread, 0, -0.04 - 0.085 * spread)
+	var stop := ease01(d / 0.38)
+	torso.rotation.y *= 1.0 - stop
+	hips.position.y = lerpf(hips.position.y, hip_height * 0.55, ease01((d - 0.42) / 0.23))
+	head.rotation.y *= 1.0 - stop
+	head.rotation.z *= 1.0 - stop
+	var last_beat := 0.5 + 0.5 * cos(TAU * (3.0 * d - 1.8 * d * d))
+	_core_mesh.scale = Vector3.ONE * (1.0 + 0.24 * last_beat * (1.0 - ease01(d / 0.8)))
 
 
 func _plant_feet() -> void:
