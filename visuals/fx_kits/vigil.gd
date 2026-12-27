@@ -233,9 +233,9 @@ class Lash extends MultiMeshInstance3D:
 		way /= far
 		var turn := RiftFx.turned(way)
 		var side := way.cross(Vector3.UP).normalized()
+		var inv := global_transform.affine_inverse()
 		for i in count:
 			var u := (i + 0.5) / count
 			var bow := side * sin(u * TAU) * 0.16 * (1.0 if flying else _wide)
 			var size := Vector3(0.2, 0.62, 0.2) * Vector3(_wide, 1, _wide)
-			multimesh.set_instance_transform(i, global_transform.affine_inverse()
-					* Transform3D(turn * Basis(Vector3.UP, i * 1.3) * Basis(Vector3.BACK, 0.22 if i % 2 == 0 else -0.22) * Basis.from_scale(size), a + way * far * u - way * 0.3 + bow))
+			multimesh.set_instance_transform(i, inv * Transform3D(turn * Basis(Vector3.UP, i * 1.3) * Basis(Vector3.BACK, 0.22 if i % 2 == 0 else -0.22) * Basis.from_scale(size), a + way * far * u - way * 0.3 + bow))

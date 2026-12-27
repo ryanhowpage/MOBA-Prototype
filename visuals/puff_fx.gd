@@ -7,6 +7,8 @@ extends RefCounted
 
 const SHADER := preload("res://visuals/shaders/fx_puff.gdshader")
 
+static var _quad: QuadMesh
+
 
 ## One cloud: any number of puffs in one draw.
 class Cloud extends MultiMeshInstance3D:
@@ -32,12 +34,13 @@ class Cloud extends MultiMeshInstance3D:
 static func burst(root: Node3D, low: Color, high: Color, puffs: Array, life: float, thick := 0.7, look := {}) -> Cloud:
 	low = SkinKit.toned(low)
 	high = SkinKit.toned(high)
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1, 1)
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_quad.size = Vector2(1, 1)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = quad
+	mm.mesh = _quad
 	mm.instance_count = puffs.size()
 	var drag := maxf(look.get("drag", 3.0), 0.01)
 	var reach := AABB()

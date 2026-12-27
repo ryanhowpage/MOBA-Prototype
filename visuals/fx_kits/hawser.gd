@@ -226,6 +226,9 @@ class Mooring extends Node3D:
 	var _turns: HawserFx.Rope
 	var _line: HawserFx.Rope
 	var _ring: StrandFx.Strands
+	## How far the turns were wound when they were last laid, and where.
+	var _wound := -1.0
+	var _at := Vector3.INF
 
 	func _ready() -> void:
 		var mat := DarkRelay.hull_mat(Color("5B6E78"))
@@ -250,19 +253,23 @@ class Mooring extends Node3D:
 		if not visible:
 			_turns.visible = false
 			_line.visible = false
+			_wound = -1.0
 			return
 		var down := 1.0 - pow(1.0 - clampf(_t / 0.12, 0.0, 1.0), 2.0)
 		var gone := clampf(left / 0.25, 0.0, 1.0)
 		_post.position.y = lerpf(0.8, 0.0, down) - 0.5 * (1.0 - gone)
 		_ring.mat.set_shader_parameter("strength", down * gone)
 		var here := global_position
-		var pts := PackedVector3Array()
 		var wound := clampf((_t - 0.1) / 0.18, 0.0, 1.0) * gone
-		for i in 40:
-			var u := i / 39.0 * wound
-			var a := u * TAU * 3.0
-			pts.append(here + Vector3(sin(a) * 0.17, 0.12 + 0.17 * u, cos(a) * 0.17))
-		_turns.lay(pts)
+		if wound != _wound or here != _at:
+			_wound = wound
+			_at = here
+			var pts := PackedVector3Array()
+			for i in 40:
+				var u := i / 39.0 * wound
+				var a := u * TAU * 3.0
+				pts.append(here + Vector3(sin(a) * 0.17, 0.12 + 0.17 * u, cos(a) * 0.17))
+			_turns.lay(pts)
 		var a0 := here + Vector3(0, 0.3, 0)
 		var b := caster.global_position + Vector3(0, 0.95, 0)
 		var way := b - a0
