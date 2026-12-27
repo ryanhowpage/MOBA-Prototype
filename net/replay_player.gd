@@ -253,6 +253,13 @@ func seek(t: float) -> void:
 	net.load_replay_state(state)
 	world.rewind_to(state)
 	_next = first_after(messages, from)
+	# Rewind clears the results. A post-match picture has already passed
+	# the event that supplied the winner, stats and results screen.
+	if state.over:
+		for i in range(_next - 1, -1, -1):
+			if messages[i][1] == "_match_over":
+				net.callv("_match_over", messages[i][2])
+				break
 	_time = from
 	_set_landing(t if t > from else -1.0)
 
