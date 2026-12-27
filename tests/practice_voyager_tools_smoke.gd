@@ -121,9 +121,33 @@ func _run() -> void:
 	await _frames(2)
 	var pet = pet_bot.pet
 	_check(is_instance_valid(pet) and Game.units.has(pet), "pet registered")
+	var turret := TrussBuild.new()
+	turret.maker = pet_bot
+	turret.configure(pet_bot.team, "turret", 100.0)
+	r.add_child(turret)
+	var mine := TripwireMine.new()
+	mine.setup(pet_bot.team, pet_bot, AbilityData.new(), false)
+	r.add_child(mine)
+	var dome := ShelterDome.new()
+	dome.configure(pet_bot.team, 3.0, 100.0, 5.0)
+	dome.maker = pet_bot
+	r.add_child(dome)
+	var pending := AbilityData.new()
+	pending.delay = 0.01
+	pending.duration = 5.0
+	ShelterDome.inflate(pet_bot, pending, point)
+	var copy := Decoy.spawn(pet_bot, pet_bot.team, 5.0)
+	var trail := TrailZone.lay(pet_bot, point, at, 5.0, 1.0, 0.0, 0.0, "burn", "")
+	var own := TrailZone.lay(p, point, at, 5.0, 1.0, 0.0, 0.0, "burn", "")
 	r.clear_bots()
+	_check(not Game.units.has(turret) and not Game.units.has(copy) and not Game.units.has(mine)
+		and not ShelterDome.active.has(dome) and trail.is_queued_for_deletion(),
+		"Remove Bots clears structures, decoys and zones")
+	_check(not own.is_queued_for_deletion(), "Remove Bots preserves player zones")
 	_check(not Game.units.has(pet_bot) and not Game.units.has(pet), "bot and pet unregister immediately")
 	await _frames(2)
+	await _seconds(0.1)
+	_check(ShelterDome.active.is_empty(), "a pending bot dome cannot appear after removal")
 	_check(not is_instance_valid(pet_bot) and not is_instance_valid(pet), "bot and pet freed")
 	p.gain_xp(p.xp_to_next())
 	p.gold = 456

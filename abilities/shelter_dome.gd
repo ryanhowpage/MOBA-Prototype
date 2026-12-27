@@ -22,10 +22,14 @@ static func inflate(caster: Champion, a: AbilityData, point: Vector3) -> void:
 		var w = world_ref.get_ref()
 		if w == null or w != Game.world or Game.game_over:
 			return
+		# Remove Bots can run while the dome is still inflating.
+		var maker_ref = caster_ref.get_ref()
+		if w is PracticeRange and (maker_ref == null or not maker_ref.is_inside_tree()):
+			return
 		var shell := ShelterDome.new()
 		shell.configure(side, a.radius, shell_hp, a.duration)
 		shell.ability = a
-		shell.maker = caster_ref.get_ref()
+		shell.maker = maker_ref
 		shell.position = w.to_local(point)
 		w.add_child(shell))
 

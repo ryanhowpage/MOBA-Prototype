@@ -410,8 +410,7 @@ func clear_bots() -> void:
 	for b in bots:
 		var bot: Champion = b[0]
 		if is_instance_valid(bot):
-			if is_instance_valid(bot.pet):
-				_remove_range_unit(bot.pet)
+			_remove_bot_effects(bot)
 			# Detach now so _exit_tree unregisters the bot before the
 			# bond rebuild and a deferred _spawn_pet sees no parent.
 			bot.queue_free()
@@ -421,6 +420,26 @@ func clear_bots() -> void:
 	bots.clear()
 	if synergies != null:
 		synergies.rebuild()
+
+
+## Abilities put their units, pickups and zones directly on the deck.
+## Detach them immediately so barriers and other registries clear this frame.
+func _remove_bot_effects(bot: Champion) -> void:
+	for node in get_children():
+		var owned: bool = node.get("maker") == bot or node.get("owner_champ") == bot \
+			or node.get("caster") == bot or node.get("owner_unit") == bot or node.get("dropper") == bot
+		# A Mirage decoy can copy another Voyager. Its maker takes priority.
+		if node is Decoy and node.maker == null:
+			owned = node.source == bot
+		elif node is Projectile or node is SignalHop:
+			owned = node.source == bot
+		if not owned:
+			continue
+		if node is Unit:
+			_remove_range_unit(node)
+		else:
+			node.queue_free()
+		remove_child(node)
 
 
 ## Voyagers in play (you and the bots), so the panel can skip them.
