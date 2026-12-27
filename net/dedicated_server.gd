@@ -329,6 +329,8 @@ signal disconnected
 ## 150: Patch 0.18 on LIVE (main only).
 ## 151: spawn rows of afterimages and decoys carry the copied name, level and
 ##      mana, and a dead Voyager's roster row ends with its respawn seconds.
+##      Summit's appearance byte says whose jump it is while in the air (1 Peak
+##      Drop, 2 carried); Top Plays states carry standing effects and rubble.
 const PROTOCOL_VERSION := 151
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}

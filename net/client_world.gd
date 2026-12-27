@@ -1820,6 +1820,8 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				k.homing_target = _visible_follow_unit(fx)
 				k.homing_time = fx.get("homing_left", 0.0)
 				k.visual_only = true
+				if restoring:
+					k.set_meta("restored", true)
 				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
 				add_child(k)
 			"storm":
@@ -1845,6 +1847,8 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				tr.fx_style = fx.get("st", "")
 				tr.caster = _units.get(fx.get("src", 0))
 				tr.visual_only = true
+				if restoring:
+					tr.set_meta("restored", true)
 				add_child(tr)
 			"mirror":
 				var known = Mirror.visual_by_id(int(fx.get("id", 0)))
@@ -1861,6 +1865,8 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				# The mirrors the server dropped to make room for this one.
 				Mirror.evict_visual(fx.get("ev", []))
 				m.visual_only = true
+				if restoring:
+					m.set_meta("restored", true)
 				add_child(m)
 				m.global_position = Vector3(fx.x, 0.0, fx.z)
 			"light_beam":

@@ -51,10 +51,31 @@ func _remember_effects(batch: Array) -> void:
 						if lens.k == "lens" and lens.team == fx.team and Vector2(lens.x, lens.z).distance_to(Vector2(pts[2], pts[3])) <= 1.0:
 							standing.remove_at(i)
 							break
-			"lens", "field", "storm", "corridor", "cons", "trail", "line", "dome", "area":
-				var life := float(fx.get("dur", 5.0 if fx.k == "lens" else 0.0)) + float(fx.get("delay", 0.0))
-				if life > 0.0:
-					standing.append({"fx": fx, "start": now, "end": now + life})
+			"ev":
+				# Someone took the crate or debris, or pulled it away.
+				if fx.get("e", "") == "pickup":
+					_forget_standing("pick", [fx.get("pid", 0)])
+			"mirror":
+				# A refresh sends the same id again; "ev" lists the ones it replaced.
+				_forget_standing("mirror", [fx.get("id", 0)] + fx.get("ev", []))
+				_stand(fx, now, float(fx.get("dur", 0.0)))
+			"pick":
+				# Its "dur" already counts the fall.
+				_stand(fx, now, float(fx.get("dur", 0.0)))
+			"lens", "field", "storm", "corridor", "cons", "trail", "line", "dome", "area", "planet", "tangle":
+				_stand(fx, now, float(fx.get("dur", 5.0 if fx.k == "lens" else 0.0)) + float(fx.get("delay", 0.0)))
+
+
+func _stand(fx: Dictionary, now: float, life: float) -> void:
+	if life > 0.0:
+		standing.append({"fx": fx, "start": now, "end": now + life})
+
+
+func _forget_standing(kind: String, ids: Array) -> void:
+	for i in range(standing.size() - 1, -1, -1):
+		var fx: Dictionary = standing[i].fx
+		if fx.k == kind and ids.has(fx.get("id", 0)):
+			standing.remove_at(i)
 
 
 ## Only the outstanding portion of each recorded message. Never edit a
@@ -69,7 +90,11 @@ func remaining_effects() -> Array:
 		var age: float = now - entry.start
 		if fx.has("delay"):
 			fx.delay = maxf(0.0, fx.delay - age)
-		if fx.k != "area":
+		if fx.k == "pick":
+			fx.dur = entry.end - now
+			if fx.has("homing_left"):
+				fx.homing_left = maxf(0.0, fx.homing_left - age)
+		elif fx.k != "area":
 			fx.dur = entry.end - now - float(fx.get("delay", 0.0))
 		if fx.has("fu"):
 			fx.fu = maxf(0.0, fx.fu - age)
