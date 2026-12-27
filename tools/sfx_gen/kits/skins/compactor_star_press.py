@@ -113,8 +113,8 @@ def let_go(r, form):
 
 @each("fall", "land", 1, (2,))
 def fall(r, form):
-    # Pressure goes, it sits down hard at 0.55 s, and the plates close for the last time at 0.93 s.
-    return room(r, mix(gas(r, 0.55, 1200, 0.8, [(0, 1), (0.55, 0.1)]) * 0.4, lp(tone(glide(0.55, 150, 45), shape="saw"), 620) * line(0.55, (0, 0.5), (0.55, 0.1)) * 0.4, at(beat(r, form, 0.7), 0.52) * 1.2, at(beat(r, 1, 0.4), 0.93) * 0.6, at(bell_(r, form, 0.6, 0.5), 0.95) * 0.5), "deck")
+    # Pressure goes, it sits down hard at 0.69 s, and one diamond lands at 1.26 and hops once.
+    return room(r, mix(gas(r, 0.65, 1200, 0.8, [(0, 1), (0.65, 0.1)]) * 0.4, lp(tone(glide(0.68, 150, 45), shape="saw"), 620) * line(0.68, (0, 0.5), (0.68, 0.1)) * 0.4, at(beat(r, form, 0.6), 0.67) * 1.2, at(bell_(r, form, 0.3, 0.5), 1.24) * 0.5, at(bell_(r, form, 0.12, 0.5), 1.46) * 0.25), "tight")
 
 
 @sound("skin_cues/compactor_star_press_kill", "soft")

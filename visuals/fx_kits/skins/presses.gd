@@ -311,3 +311,11 @@ static func grab(on: Node3D, life: float, sc := 1.0, colors := ["B03A7A", "F584B
 	# The cable it hangs on, and the light it drops.
 	StrandFx.up(on, StrandFx.line(), colors, [[Transform3D(Basis.from_scale(Vector3(1, 6.0, 1)), Vector3(0, 3.6 * sc, 0)), 0.0, 0.12]], life + 0.1, {"taper": 1.0})
 	RayFx.light(on, colors, [[Vector3(0, 3.0 * sc, 0), Vector3(0, -3.0 * sc, 0), 1.5 * sc, 0.0]], life, {"power": 0.35, "flow": 0.6, "foot": 0.3, "tip": 0.5, "taper": -0.4})
+
+
+## Which way the one who fell at `root` was looking.
+static func looking(root: Node3D) -> Basis:
+	for n in root.get_children():
+		if n is VoyagerMoments.BodyWatch and is_instance_valid(n.c) and n.c.model != null:
+			return Basis(Vector3.UP, n.c.model.global_rotation.y)
+	return Basis.IDENTITY

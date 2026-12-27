@@ -3,6 +3,7 @@ extends "res://visuals/fx_kits/skins/rides.gd"
 ## then bronze fire and laurel, then golden sunbursts and a column of light
 ## under everyone who is sent up.
 
+const Presses := preload("res://visuals/fx_kits/skins/presses.gd")
 const Rig := preload("res://entities/models/launchpad.gd")
 const BRONZE := ["C85A08", "FFA02A", "FFEFB8"]
 const LIGHT := ["C88A18", "FFDA78", "FFFDF2"]
@@ -322,7 +323,7 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := form(rec)
 	var puffs := cloud(rec)
-	var turn := _turned(root)
+	var turn := Presses.looking(root)
 	var corners: Array = Rig.LEG_SPOTS.map(func(p: Vector3) -> Vector3: return turn * p * 1.25 * sc)
 	PuffFx.burst(root, SMOKE_[0], SMOKE_[1], [[Vector3(0, 1.5, 0) * sc, Vector3(0, 1.2, 0), 0.55 * sc, 0.1], [Vector3(0.1, 1.6, 0) * sc, Vector3(0.2, 1.5, 0), 0.45 * sc, 0.25]], 0.9, 0.35)
 	for i in 4:
@@ -344,14 +345,6 @@ static func _landed(root: Node3D, f: int, puffs: Array, at: Vector3, size: float
 		return p)
 	PuffFx.burst(root, puffs[0], puffs[1], clouds, 0.85, 0.55, {"dense": 0.3})
 	_blocks(root, f, 4, at + Vector3(0, 0.15, 0), 1.3, 2.0, 0.17 * size)
-
-
-## Which way the one who fell at `root` was looking.
-static func _turned(root: Node3D) -> Basis:
-	for n in root.get_children():
-		if n is VoyagerMoments.BodyWatch and is_instance_valid(n.c) and n.c.model != null:
-			return Basis(Vector3.UP, n.c.model.global_rotation.y)
-	return Basis.IDENTITY
 
 
 # ------------------------------------------------------------------- meshes
