@@ -410,10 +410,6 @@ func _compute_best() -> void:
 		_best[key] = b
 
 
-static func team_color(t: int) -> Color:
-	return Game.team_color(t)
-
-
 static func team_name(t: int) -> String:
 	if Game.is_team(t):
 		return "%s Team" % Game.team_name(t)
@@ -503,7 +499,7 @@ func _draw_table(font: Font, y: float) -> void:
 			_draw_row(font, team_rows[i], y, i)
 			y += ROW_H
 		# The team's color is an edge down its rows, never a fill.
-		draw_rect(Rect2(8, top + 4, 3, y - top - 6), team_color(t))
+		draw_rect(Rect2(8, top + 4, 3, y - top - 6), Game.team_color(t))
 
 
 ## Your account level, its bar filling up, and what the match paid.
@@ -600,7 +596,7 @@ func _draw_hero(font: Font) -> void:
 		for r in rows:
 			if int(r.team) == t:
 				kills += int(r.kills)
-		var col := team_color(t).lightened(0.25)
+		var col := Game.team_color(t).lightened(0.25)
 		var n := str(kills)
 		_text(big, Vector2(x, 144), n, 34, col)
 		x += _text_w(big, n, 34) + 10
@@ -648,7 +644,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 	var bold := DarkRelay.ui_font(700)
 	draw_rect(Rect2(x, 23, 42, 19), COL_GOLD)
 	_text(bold, Vector2(x, 37), "MVP", 12, DarkRelay.VOID, HORIZONTAL_ALIGNMENT_CENTER, 42)
-	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, team_color(int(r.team)).lightened(0.3))
+	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, Game.team_color(int(r.team)).lightened(0.3))
 	var head := DarkRelay.display_font(true)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
 	var name_fs := 34
@@ -676,7 +672,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 			draw_rect(chip, Color(DarkRelay.VOID, 0.82))
 			draw_rect(chip, Color(COL_ACE, 0.5), false, 1.0)
 			_text(bold, chip.position + Vector2(10, 17), "ACE", 12, COL_ACE)
-			_text(bold, chip.position + Vector2(46, 17), ace, 13, team_color(int(other.team)).lightened(0.3))
+			_text(bold, chip.position + Vector2(46, 17), ace, 13, Game.team_color(int(other.team)).lightened(0.3))
 			break
 
 
@@ -714,12 +710,7 @@ func _is_me(r: Dictionary) -> bool:
 	return int(r.id) == me_id
 
 
-## Row `r`'s Voyager portrait (AbilityIcons.portrait, from the row's
-## "champion" resource path).
-func _draw_portrait(r: Dictionary, rect: Rect2) -> void:
-	draw_voyager(self, r.get("champion", ""), rect)
-
-
+## A Voyager's portrait (AbilityIcons.portrait), from its resource path.
 static func draw_voyager(on: CanvasItem, path: String, rect: Rect2) -> void:
 	on.draw_rect(rect, DarkRelay.HULL)
 	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
@@ -738,7 +729,7 @@ func _draw_team_head(font: Font, t: int, team_rows: Array, y: float) -> void:
 		dmg += column_value(r, "damage")
 		towers += int(r.towers)
 	var bold := DarkRelay.ui_font(700)
-	_text(bold, Vector2(20, y + 21), team_name(t), DarkRelay.FS_BODY, team_color(t).lightened(0.3))
+	_text(bold, Vector2(20, y + 21), team_name(t), DarkRelay.FS_BODY, Game.team_color(t).lightened(0.3))
 	_text(font, Vector2(20 + _text_w(bold, team_name(t), DarkRelay.FS_BODY) + 16, y + 21),
 		"%s gold   ·   %s damage   ·   %d tower takedowns" % [fmt(gold), fmt(dmg), towers], 12, COL_DIM)
 
@@ -755,7 +746,7 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 		draw_rect(rect, Color(COL_GOLD, 0.10))
 	var base := y + 22
 	var c0: Array = COLUMNS[0]
-	_draw_portrait(r, Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
+	draw_voyager(self, r.get("champion", ""), Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
 	var badge := "MVP" if r.get("mvp", false) else ("ACE" if r.get("ace", false) else "")
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
 	var card: Array = r.get("card", [])
