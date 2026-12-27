@@ -1908,6 +1908,14 @@ func _on_peer_connected(peer_id: int) -> void:
 	print("DedicatedServer: peer %d connected, waiting for hello" % peer_id)
 
 
+func _abandon_draft() -> void:
+	draft = null
+	phase = PHASE_LOBBY
+	# The next lobby may have a different number of teams or seats.
+	_return_seats.clear()
+	_return_watchers.clear()
+
+
 func _on_peer_disconnected(peer_id: int) -> void:
 	_verified_builds.erase(peer_id)
 	if _spectators.has(peer_id):
@@ -1922,8 +1930,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		if ranked == null and not _account_replacement and _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
 			if phase == PHASE_DRAFT:
 				print("DedicatedServer: nobody left to watch the bot draft; back to the lobby")
-				draft = null
-				phase = PHASE_LOBBY
+				_abandon_draft()
 			elif phase == PHASE_MATCH or phase == PHASE_RESULTS:
 				print("DedicatedServer: nobody left to watch the bot match; back to the lobby")
 				_back_to_lobby.call_deferred()
@@ -1979,8 +1986,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		draft.set_human(p.team, p.seat, _draft_handover, 0, p.name)
 		if _human_count() == 0 and not _account_replacement:
 			print("DedicatedServer: everyone left the draft; back to the lobby")
-			draft = null
-			phase = PHASE_LOBBY
+			_abandon_draft()
 	if peer_id == _leader:
 		_pick_leader()
 	# A match nobody is watching would run to the end with only bots, keeping

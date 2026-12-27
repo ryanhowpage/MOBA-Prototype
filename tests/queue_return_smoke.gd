@@ -73,6 +73,13 @@ func empty_custom() -> void:
 			s._peers[7] = {"name": "Pilot", "team": 0, "seat": 0, "champ": null}
 		s._on_peer_disconnected(7)
 		check(s._selection.is_empty() and s.is_free_for_queue() and not s._tournament(), "empty selection cancelled")
+	s.phase = s.PHASE_DRAFT
+	s.draft = Draft.new()
+	s.draft.setup(s.draft_rules, 2, 1, ChampionSelect.find_champions(), 0, 123)
+	s._return_watchers["guest:viewer"] = 1
+	s._peers[7] = {"name": "Pilot", "team": 0, "seat": 0, "champ": null}
+	s._on_peer_disconnected(7)
+	check(s.phase == s.PHASE_LOBBY and s._return_seats.is_empty() and s._return_watchers.is_empty(), "abandoning a draft clears returns before the map changes")
 	s.accounts.free()
 	s.free()
 
