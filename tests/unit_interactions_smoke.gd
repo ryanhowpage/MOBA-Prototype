@@ -41,6 +41,7 @@ func parry() -> Champion:
 
 func _ready() -> void:
 	test_feedback()
+	test_mirror()
 	print("Unit interactions: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -53,3 +54,19 @@ func test_feedback() -> void:
 	var eq := parry()
 	eq._release_attack(decoy)
 	check(eq.hp < eq.max_hp and eq.parry_time > 0 and not maker.is_stunned(), "E24 Feedback bypasses Parry")
+
+
+func test_mirror() -> void:
+	reset()
+	var eq := parry()
+	var c := voyager("cordon", 1, 3)
+	var ally := voyager("albedo", 1, 4)
+	var syn := Synergies.new()
+	add_child(syn)
+	Game.synergies = syn
+	Unit.pending_source = c.abilities.W
+	ally.grant_shield(300, 5, c)
+	Unit.pending_source = "attack"
+	ally.take_damage(100, eq)
+	check(eq.hp < eq.max_hp and eq.parry_time > 0 and not c.is_stunned() and Unit.pending_source == "attack", "E26 Mirror Wall preserves Parry and restores the attack source")
+	Unit.pending_source = null
