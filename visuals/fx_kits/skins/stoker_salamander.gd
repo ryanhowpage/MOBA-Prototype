@@ -3,6 +3,7 @@ extends "res://visuals/fx_kits/stoker.gd"
 ## of it. Scatter Coals drops glowing eggs that crack, and Burn The Pile raises
 ## the nest of black stones round him.
 
+const Wild := preload("res://visuals/wild_shapes.gd")
 const GOLD := ["C87C0A", "FFC22E", "FFF3B0"]
 const BRIGHT := ["E89A14", "FFD85A", "FFFBE0"]
 const NEST := [Color("17151A"), Color("4A4450")]
@@ -232,16 +233,21 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 
 
 ## His patches have gone dark one by one (the model's own). When he is gone the
-## egg's light stays a moment, and small ones come to it and lie down.
+## egg that rolled away still glows, and small ones come to it and lie down.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	MomentKit.later(root, 0.75, func() -> void:
+	var who := Wild.body(root)
+	MomentKit.later(root, 0.85, func() -> void:
 		PuffFx.burst(root, NEST[0], Color("8A8074"), PuffFx.ring(8, 0.6 * sc, 0.5 * sc, 0.8, 0.3), 0.8, 0.35))
 	MomentKit.later(root, FireRock.SETTLED + 0.05, func() -> void:
-		var at := Vector3(0.55, 0, 0.75) * sc
-		PropFx.play(root, egg(), 1, 1.5, 2.0, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.BACK, 1.25) * Basis.from_scale(Vector3.ONE * 0.34 * sc * maxf(PropFx.pop(t, 1.5, 0.05, 0.3), 0.001)), at + Vector3(0, 0.11 * sc, 0)), {"glow": 2.0})
+		# Where the egg from his nest stopped rolling (entities/models/skins).
+		var egg_at := Wild.lies(root, who, func(m) -> Node3D: return m.get("_egg_c"), Transform3D(Basis(), Vector3(1.0, 0.086, 0.3) * sc))
+		var lying := egg_at * Transform3D(Basis(Vector3.BACK, 1.5), Vector3(0, 0, -0.034))
+		var at := Vector3(egg_at.origin.x, 0, egg_at.origin.z)
+		PropFx.play(root, egg(), 1, 1.5, 0.0, func(_i: int, t: float) -> Transform3D:
+			var size := 0.18 * maxf(1.0 - smoothstep(1.2, 1.5, t), 0.001)
+			return lying * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -0.5 * size, 0)), {"glow": 2.0})
 		scurry(root, 5, 0.42 * sc, 1.4, 2.4, func(i: int, u: float) -> Vector3:
 			var a := TAU * i / 5.0 + 1.2 * u
-			return at + Vector3(sin(a), 0, cos(a)) * lerpf(1.3, 0.34, minf(u * 1.5, 1.0)) * sc)
+			return at + Vector3(sin(a), 0, cos(a)) * lerpf(1.3, 0.3, minf(u * 1.5, 1.0)) * sc)
 		AbilityFx.particles(root, {"tex": "spark", "col": Color(1.9, 1.35, 0.5), "size": 0.07, "amount": 8, "life": 1.0, "ring": [0.05, 0.3], "dir": Vector3.UP, "spread": 20.0, "speed": 0.8, "gravity": Vector3.ZERO, "pos": at, "once": true}))
 	return true

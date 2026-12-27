@@ -3,6 +3,7 @@ extends "res://visuals/fx_kits/skins/sapper_works.gd"
 ## smoke, iron nails and broken staves, a portcullis that falls in front of him
 ## for Blast Mat, and a burning rope laid round whoever is to be demolished.
 
+const Wild := preload("res://visuals/wild_shapes.gd")
 const POWDER := ["C87410", "FFAC3A", "FFF2C4"]
 const SMOKE := [Color("5C5750"), Color("DCD6C8")]
 const DUSTY := [Color("4E463C"), Color("B0A48E")]
@@ -256,14 +257,16 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## loose has rolled to a stop beside him (entities/models/skins) and stays when
 ## he is gone; it is the last thing there, and its fuse smokes out.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	var who := Wild.body(root)
 	MomentKit.later(root, 1.2, func() -> void:
 		PuffFx.burst(root, DUSTY[0], DUSTY[1], PuffFx.ring(10, 0.7 * sc, 0.6 * sc, 1.3, 0.4), 0.9, 0.5))
 	MomentKit.later(root, FireRock.SETTLED + 0.05, func() -> void:
-		var at := Vector3(0.96, 0.084, -0.32) * sc
-		var lying := Basis(Vector3.UP, 1.24) * Basis(Vector3.BACK, PI / 2.0)
+		var stopped := Wild.lies(root, who, func(m) -> Node3D: return m.get("_keg"), Transform3D(Basis(Vector3.UP, 1.24), Vector3(0.95, 0.084, -0.2) * sc))
+		var lying := stopped * Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3.ZERO)
+		var at := stopped.origin
 		PropFx.play(root, keg(true), 1, 1.7, 0.0, func(_i: int, t: float) -> Transform3D:
-			var size := 0.235 * sc * maxf(1.0 - smoothstep(1.35, 1.7, t), 0.001)
-			return Transform3D(lying.scaled(Vector3.ONE * size), at - lying.y * size * 0.5), {"rough": 0.8})
+			var size := 0.235 * maxf(1.0 - smoothstep(1.35, 1.7, t), 0.001)
+			return lying * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -0.5 * size, 0)), {"rough": 0.8})
 		var thread := []
 		for i in 7:
 			thread.append([at + Vector3(0, 0.08 * sc, 0), Vector3(0.05, 0.8, 0), 0.16 + 0.02 * i, 0.11 * i])
