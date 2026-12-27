@@ -1,6 +1,18 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-26","title":"New effects and sounds for Sapper, Gemini, Airlock, Launchpad and Flyby","notes":[
+			"Sapper: New ability effects: strapped bricks with a blinking lamp, fire and soot from every blast, a woven blast mat, and a burning cord that counts down Controlled Demolition.",
+			"Sapper: New sounds for every ability, attack, landing and death.",
+			"Gemini: New ability effects in both forms, from the split lance and launcher bolt to two pilots of light trading seats and a tether between the halves in Undock.",
+			"Gemini: New sounds for attacks, every ability, Co-Pilot, Handoff, Undock, the re-dock and death.",
+			"Airlock: New effects for every ability: a blade of venting air, a hull breach blast, a vacuum that drags, and a solid Outer Door in team colors with lamps that count down.",
+			"Airlock: New sounds for attacks, every ability, the Outer Door closing, its last-second alarm and opening, and death.",
+			"Launchpad: New ability effects: rocket fire that rolls down Flame Trench, a clamped launch pad for Pad Down, and a lamp-lit countdown before Go for Launch.",
+			"Launchpad: New sounds for every ability, attack, landing and death.",
+			"Flyby: New ability effects: light bends around whoever Close Pass goes through, Delta-V burns in three stages, Retroburn fires a real burn, and Escape Velocity shows the orbit and kicks its target away like a comet.",
+			"Flyby: New sounds for attacks, abilities, Gravity Assist, the orbit, the kick, the crash and death."
+		]},
 		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",
 			"New: 62 more Deep Space skins, so every Voyager now has one of those too. Each has its own model, ability effects, sounds, walk, recall and death, like Coupler's Ghost Train, Bulkhead's Bank Vault, Drogue's Owl Strike and Geyser's Hot Spring Monkey. A banner and a title come with each.",

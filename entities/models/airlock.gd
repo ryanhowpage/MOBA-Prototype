@@ -181,8 +181,8 @@ func _cut(free: float) -> void:
 	var chest := Basis(Vector3.RIGHT, 1.22) * Basis(Vector3.UP, twist)
 	var sweep := -side * (0.115 + 0.85 * through)
 	var cut := Basis(Vector3.UP, sweep) * Basis(Vector3.RIGHT, -1.63 + 0.24 * through) * Basis(Vector3.UP, -side * 1.35)
-	torso.basis = torso.basis.slerp(chest, hit * free)
-	blade.basis = blade.basis.slerp(chest.inverse() * cut, hit * free)
+	torso.basis = torso.basis.orthonormalized().slerp(chest, hit * free)
+	blade.basis = blade.basis.orthonormalized().slerp((chest.inverse() * cut).orthonormalized(), hit * free)
 	_arm(guard, Vector3(-0.15, 0.0, -side * 0.88), hit * free)
 	head.rotation.y -= 0.72 * twist * hit * free
 	head.rotation.x -= 0.85 * hit * free
