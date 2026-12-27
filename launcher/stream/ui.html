@@ -642,7 +642,11 @@ const pace = took => Math.max(inGame() ? 100 : 33, took * 2) - took;
 // long as key is set. Another key starts it again.
 function film(id, who, key) {
   const img = $(id);
-  const see = () => { if (img.dataset.film) img.hidden = !img.naturalWidth; };
+  const see = () => {
+    if (!img.dataset.film) return;
+    if (img.naturalWidth) img.hidden = false;
+    else if (!img.hidden) img.onerror(); // a broken picture in the middle
+  };
   if ((img.dataset.film || "") === key) return see();
   img.dataset.film = key;
   img.hidden = true;
