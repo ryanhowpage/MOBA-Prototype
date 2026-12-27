@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew, residue, blackout]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew, residue, blackout, train]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -199,3 +199,12 @@ func blackout() -> void:
 	DrogueKit.attack_landed(c, ward)
 	check(c.drogue_blackout, "D32 ward preserves Blackout")
 	ward.free()
+
+
+func train() -> void:
+	var c := spawn("coupler")
+	var t := spawn("equinox", 1.0, Game.TEAM_RED)
+	t.parry_time = 5.0
+	c.coupler.cast(c, c.abilities.R, t.position, Vector3.RIGHT)
+	c.coupler.drag(c)
+	check(not t.knocked and not c.coupler.grabbed.has(t) and t.parry_time == 0, "D29 parry grab")

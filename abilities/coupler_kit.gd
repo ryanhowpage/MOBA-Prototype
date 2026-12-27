@@ -155,7 +155,11 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			grabbed.sort_custom(func(u, v): return Game.flat_dist(c.global_position, u.global_position) < Game.flat_dist(c.global_position, v.global_position))
 			if grabbed.size() > a.max_hits:
 				grabbed.resize(a.max_hits)
-			for u in grabbed:
+			for u in grabbed.duplicate():
+				if u.can_parry_hit(c):
+					grabbed.erase(u)
+					u.take_damage_as(a, 0.0, c)
+					continue
 				Game.emit_fx("passive", c, null, {"effect":"train_grab", "target":u, "dur":a.duration})
 			var dest: Vector3 = c.global_position + dir * a.cast_range
 			c.start_dash(HawserKit.clear_destination(c, dest), a.cast_range / a.duration, finish_train.bind(c))
