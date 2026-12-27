@@ -28,7 +28,7 @@ func _build() -> void:
 
 
 var _idle_drill := 0.0
-var _windings := Vector3.ZERO
+var _drill_delta := Vector3.ZERO
 
 
 func _drills(angle: float, offset := Vector3.ZERO) -> void:
@@ -86,7 +86,7 @@ func _recall_pose(w: float) -> void:
 	if fx != null:
 		fx.visible = true
 	if w <= 0.0:
-		_windings = Vector3.ZERO
+		_drill_delta = Vector3.ZERO
 		hole.transform = Transform3D.IDENTITY
 		stones.transform = Transform3D.IDENTITY
 		return
@@ -112,13 +112,13 @@ func _recall_pose(w: float) -> void:
 	_jaw.rotation.x = lerpf(_jaw.rotation.x, 0.18 + 0.07 * shake, w)
 	for i in _tail.size():
 		_tail[i].rotation = _tail[i].rotation.lerp(Vector3(-0.13 * dive, 0.14 + 0.17 * sin(t * 4.2 - i) * (1.0 - dive), 0), w)
-	# Interpolate the common shaft angle, not three shortest arcs.
 	var bore := _spin + 6.0 * bow + 18.0 * maxf(t - 0.45, 0.0)
-	# At full weight a whole revolution is invisible. Retain each bit's
-	# nearest winding through the fade so it never rewinds the full bore.
-	if w >= 1.0:
-		_windings = (Vector3(1.4, 1.0, -1.2) * (_idle_drill - bore)).snapped(Vector3.ONE * TAU)
-	_drills(lerpf(_idle_drill, bore, w), _windings * w)
+	# Idle drops five whole turns at the brake. Keep each bit's relative
+	# angle continuous across that wrap while either fade is visible.
+	var gap := Vector3(1.4, 1.0, -1.2) * (bore - _idle_drill)
+	var previous := Vector3.ZERO if w >= 1.0 else _drill_delta
+	_drill_delta = gap + (previous - gap).snapped(Vector3.ONE * TAU)
+	_drills(_idle_drill, _drill_delta * w)
 	hips.visible = tip * w < 0.997
 	if fx != null:
 		fx.visible = dive * w < 0.63

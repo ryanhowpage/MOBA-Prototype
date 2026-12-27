@@ -21,6 +21,18 @@ func run() -> void:
 	wraps()
 	recalls()
 	transitions()
+	var dragon := make("torque_drill_dragon")
+	var bit: Node3D = dragon.get("_bit")
+	var peak := 0.0
+	for i in 630:
+		var t := i * 0.01
+		dragon.set_recall(t >= 5.9, 13.9 - t, 8.0)
+		var old := bit.quaternion
+		dragon.update_state(0.01, 0, 4, false, false)
+		if t >= 5.9:
+			peak = maxf(peak, rad_to_deg(old.angle_to(bit.quaternion)))
+	check(peak < 42.0, "E118 Drill Dragon recall through idle brake (%.1f degrees)" % peak)
+	dragon.free()
 	print("RESULT failures ", failures)
 	get_tree().quit(int(failures > 0))
 
