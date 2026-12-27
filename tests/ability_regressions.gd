@@ -25,7 +25,7 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew, residue, blackout, train]:
+	for test in [lens, cuts, blocked_shots, delayed_movement, swap, storm, planets, grounded, step_wall, bite, crew, residue, blackout, train, taunt]:
 		await test.call()
 		for child in get_children():
 			child.queue_free()
@@ -208,3 +208,10 @@ func train() -> void:
 	c.coupler.cast(c, c.abilities.R, t.position, Vector3.RIGHT)
 	c.coupler.drag(c)
 	check(not t.knocked and not c.coupler.grabbed.has(t) and t.parry_time == 0, "D29 parry grab")
+
+
+func taunt() -> void:
+	var c := spawn("klaxon")
+	var t := spawn("equinox", 1.0, Game.TEAM_RED)
+	t.parry_time = 5.0
+	check(not KlaxonKit.taunt(c, t, 1.0) and t.parry_time == 0 and not t.is_taunted(), "D34 parry taunt")
