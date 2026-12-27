@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // bucket is a fake update server: objects by hash plus one manifest per channel.
@@ -147,6 +149,39 @@ func TestTamperedLocalFileIsRepaired(t *testing.T) {
 	}
 	if err := c.Update(nil); err != nil || read(t, c, "x.dat") != "1234" {
 		t.Fatal("damaged file not repaired")
+	}
+}
+
+// A copied or restored games folder has new dates on the same files. Reading
+// them once is enough, but a changed file is never taken for a restored one.
+func TestNewDatesAreSaved(t *testing.T) {
+	for name, check := range map[string]func(*Channel) error{
+		"Check":  func(c *Channel) error { return c.Check() },
+		"Verify": func(c *Channel) error { return c.Verify(nil) },
+	} {
+		b, c := setup(t)
+		b.publish("beta", "v1", map[string]string{"Game.exe": "exe-v1", "x.dat": "1234"})
+		mustUpdate(t, c)
+		installed := c.State()
+		earlier := time.Now().Add(-time.Hour)
+		for p := range installed.Files {
+			os.Chtimes(filepath.Join(c.InstallDir, p), earlier, earlier)
+		}
+		os.WriteFile(filepath.Join(c.InstallDir, "x.dat"), []byte("9999"), 0o644) // same size
+		if err := check(c); err != nil || len(c.Needed) != 1 || c.Needed[0].Path != "x.dat" {
+			t.Fatalf("%s: %v %v", name, err, c.Needed)
+		}
+		saved := c.State()
+		if got, want := saved.Files["Game.exe"].MTime, earlier.UnixNano(); got != want {
+			t.Errorf("%s: saved date %d, want %d", name, got, want)
+		}
+		if saved.Files["x.dat"] != installed.Files["x.dat"] {
+			t.Errorf("%s: a damaged file's date was saved", name)
+		}
+		saved.Files, installed.Files = nil, nil
+		if !reflect.DeepEqual(saved, installed) {
+			t.Errorf("%s: record changed: %+v -> %+v", name, installed, saved)
+		}
 	}
 }
 

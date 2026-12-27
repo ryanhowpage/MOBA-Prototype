@@ -203,14 +203,58 @@ func (c *Channel) client() *http.Client {
 	return fileAwareClient
 }
 
+// recordMu keeps a check that saves new file dates from undoing the record of
+// an update that finished meanwhile: they run on separate Channel values.
+var recordMu sync.Mutex
+
 // State reads the install record (empty when nothing is installed).
 func (c *Channel) State() State {
+	recordMu.Lock()
+	defer recordMu.Unlock()
+	return c.readState()
+}
+
+func (c *Channel) readState() State {
 	var s State
 	b, err := os.ReadFile(filepath.Join(c.InstallDir, StateFile))
 	if err == nil {
 		_ = json.Unmarshal(b, &s)
 	}
 	return s
+}
+
+// writeState replaces the install record. Call it holding recordMu.
+func (c *Channel) writeState(s State) error {
+	b, _ := json.MarshalIndent(s, "", "\t")
+	tmp := filepath.Join(c.InstallDir, StateFile+".tmp")
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return fmt.Errorf("could not write the install record: %v", err)
+	}
+	if err := os.Rename(tmp, filepath.Join(c.InstallDir, StateFile)); err != nil {
+		return fmt.Errorf("could not write the install record: %v", err)
+	}
+	return nil
+}
+
+// saveDates records the new dates of files whose contents are still what was
+// installed (a copied or restored folder), so the next Check trusts them. If
+// it can't, that Check only reads them again.
+func (c *Channel) saveDates(dated map[string]installedFile) {
+	if len(dated) == 0 {
+		return
+	}
+	recordMu.Lock()
+	defer recordMu.Unlock()
+	s := c.readState()
+	changed := false
+	for p, f := range dated {
+		if s.Files[p].SHA256 == f.SHA256 {
+			s.Files[p], changed = f, true
+		}
+	}
+	if changed {
+		_ = c.writeState(s)
+	}
 }
 
 // InstalledExe is the full path of the installed game, or "".
@@ -265,19 +309,22 @@ func (c *Channel) check(progress Progress, trustRecord bool) error {
 	if progress != nil {
 		progress(0, 0, "Checking installed files...")
 	}
-	known := c.State().Files
-	if !trustRecord {
-		known = nil
-	}
+	record := c.State().Files
+	dated := map[string]installedFile{}
 	for i, f := range m.Files {
 		if progress != nil {
 			progress(int64(i), int64(len(m.Files)), "Verifying "+f.Path)
 		}
-		if !c.fileMatches(f, known[f.Path]) {
+		known := record[f.Path]
+		found, ok := c.fileMatches(f, known, trustRecord)
+		if !ok {
 			c.Needed = append(c.Needed, f)
 			c.NeededBytes += f.Size
+		} else if known.SHA256 == f.SHA256 && known != found {
+			dated[f.Path] = found
 		}
 	}
+	c.saveDates(dated)
 	c.Manifest = &m
 	return nil
 }
@@ -587,18 +634,21 @@ func SafePath(p string) bool {
 	return first != strings.ToLower(Staging) && first != strings.ToLower(StateFile) && path.Clean(p) == p
 }
 
-func (c *Channel) fileMatches(f File, known installedFile) bool {
+// fileMatches reports whether the installed file is f, and what the record
+// should say about it.
+func (c *Channel) fileMatches(f File, known installedFile, trustRecord bool) (installedFile, bool) {
 	full := filepath.Join(c.InstallDir, filepath.FromSlash(f.Path))
 	info, err := os.Stat(full)
 	if err != nil || info.IsDir() || info.Size() != f.Size {
-		return false
+		return installedFile{}, false
 	}
+	found := installedFile{SHA256: f.SHA256, Size: f.Size, MTime: info.ModTime().UnixNano()}
 	// Trust the record when the file is untouched since we installed it.
-	if known.SHA256 == f.SHA256 && known.Size == f.Size && known.MTime == info.ModTime().UnixNano() {
-		return true
+	if trustRecord && known == found {
+		return found, true
 	}
 	sum, _, err := HashFile(full)
-	return err == nil && sum == f.SHA256
+	return found, err == nil && sum == f.SHA256
 }
 
 // apply moves staged files into place, removes files the old build had and
@@ -647,13 +697,11 @@ func (c *Channel) apply(staging string) error {
 	// Windows ignores this; elsewhere the game needs its exec bit.
 	os.Chmod(filepath.Join(c.InstallDir, filepath.FromSlash(m.Exe)), 0o755)
 	s := State{Version: m.Version, Exe: m.Exe, Args: m.Args, Channel: c.ID, Files: files}
-	b, _ := json.MarshalIndent(s, "", "\t")
-	tmp := filepath.Join(c.InstallDir, StateFile+".tmp")
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return fmt.Errorf("could not write the install record: %v", err)
-	}
-	if err := os.Rename(tmp, filepath.Join(c.InstallDir, StateFile)); err != nil {
-		return fmt.Errorf("could not write the install record: %v", err)
+	recordMu.Lock()
+	err := c.writeState(s)
+	recordMu.Unlock()
+	if err != nil {
+		return err
 	}
 	os.RemoveAll(staging)
 	c.Needed, c.NeededBytes = nil, 0
