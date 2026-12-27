@@ -801,11 +801,6 @@ def ui_click():
 
 
 @sfx
-def ui_hover():
-    return osc(2400, 0.03, "sine") * perc(int(SR * 0.03), decay=0.006)
-
-
-@sfx
 def ui_open():
     d = 0.18
     return lp2(osc(sweep(500, 1400, d), shape="tri"), 4000) * env(int(SR * d), 0.01, 0.1, 0.2, 0.06)

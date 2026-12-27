@@ -17,7 +17,6 @@ func _fog(root: Node3D, r: float, size: float, life := 1.1, out := 1.0, delay :=
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	match rec.ground:
 		"set_mirror":
@@ -44,7 +43,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## Focus: the lamp keeps turning over her while it lasts.
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	SkinKit.painting = null
 	if rec.ground != "focal":
 		return
 	var f := Harbor.form(rec)
@@ -55,7 +53,6 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 ## Place Mirror: a lighthouse lens sets itself in the pane, lights, and its
 ## beams turn with it as far as it can catch a shot.
 func _set_mirror(mirror: Mirror, root: Node3D) -> void:
-	SkinKit.painting = null
 	var f := SkinKit.form_of("photon", mirror.team)
 	var mid := Vector3(0, GLASS_UP, 0)
 	RayFx.light(root, LAMP, [RayFx.column(Vector3.ZERO, 0.8, 4.2)], 0.45, {"tip": 0.8, "floor": 1.0, "boil": 0.3})
@@ -77,14 +74,12 @@ func _set_mirror(mirror: Mirror, root: Node3D) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	super(ev, u, root, rec)
 
 
 ## The lamp winds up at the muzzle: the parent's rings and motes, and a lens
 ## that opens in front of them.
 func _gather(f: Node3D, shooter: WeakRef, start: Vector3, time: float) -> void:
-	SkinKit.painting = null
 	super(f, shooter, start, time)
 	var u = shooter.get_ref()
 	var n := SkinKit.form_of("photon", u.team) if is_instance_valid(u) else 1
@@ -93,7 +88,6 @@ func _gather(f: Node3D, shooter: WeakRef, start: Vector3, time: float) -> void:
 
 ## Laser is the whole lighthouse in one beam, with the mist it burns through.
 func lit(beam, a: Vector3, b: Vector3, w: float, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var drawn := super(beam, a, b, w, rec)
 	var way := (b - a) * Vector3(1, 0, 1)
 	if not drawn or beam.flash_only or way.length() < 1.0:
@@ -119,7 +113,6 @@ func lit(beam, a: Vector3, b: Vector3, w: float, rec: Dictionary) -> bool:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
-	SkinKit.painting = null
 	super(root, rec, sc, u, src)
 	if rec.ground == "aperture":
 		Harbor.mist(root, MIST[0], MIST[1], 0.3 * sc, 0.8 * sc, 0.8, 0.35, 1.6, 7)
@@ -130,7 +123,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 ## The lamp has turned past and gone out over her: a last ring of its light
 ## falls through the fog.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	_fog(root, 0.5 * sc, 0.9 * sc, 1.5, 0.7)
 	PaneFx.pool(root, Color(LAMP[1]), 1.0 * sc, 0.9, 0.35)
 	for i in Harbor.form(rec):
@@ -141,7 +133,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## Her own lamp makes the last turn and stops on her at 1.55. The light it
 ## leaves on the deck closes slowly, and that is all.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	_fog(root, 1.0 * sc, 0.7 * sc, 1.5, 0.3)
 	MomentKit.later(root, 1.55, func() -> void:
 		PaneFx.pool(root, Color(LAMP[1]), 1.1 * sc, 1.3, 0.55)

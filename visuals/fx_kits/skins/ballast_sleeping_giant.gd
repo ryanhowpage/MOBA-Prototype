@@ -48,7 +48,6 @@ static func _grown(f: int, i: int) -> Mesh:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	match rec.ground:
 		"heave", "jettison":
@@ -73,7 +72,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var r: float = area.radius
 	match rec.ground:
@@ -129,7 +127,6 @@ static func _mound() -> ArrayMesh:
 ## Dead Weight: the meadow falls asleep. Stones, trees or cottages settle on
 ## the rim, and warm light sinks over everyone inside.
 func fill(field, zone: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var r: float = field.ability.radius
 	var from: float = field.ability.delay
@@ -156,12 +153,10 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	if rec.ground != "hull_plates":
 		return
-	SkinKit.painting = null
 	var f := _f(rec)
 	var sc := AbilityFx._scale(u)
 	var root := OrbitFx.wear(u, "BallastPlating", float(ev.get("dur", 3.0)), true)
 	root.on_break = func(at: Node3D) -> void:
-		SkinKit.painting = null
 		_clods(at, 9, Vector3(0, 0.5 * sc, 0), 2.4, 2.8, 0.26 * sc)
 	W.wear(root, W.boulder(), 6, 1.0 * sc, 0.52 * sc, 0.25)
 	W.wear(root, W.turf(f >= 2), 6, 0.95 * sc, 0.55 * sc, 0.25, PI / 6.0)
@@ -170,11 +165,9 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 
 
 func dash(u, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var big: float = 1.25 if rec.ground == "jettison" else 1.0
 	WakeFx.behind(u, 0.75, func(root: Node3D, way: Vector3, n: int) -> void:
-		SkinKit.painting = null
 		var s := 1.0 if n % 2 == 0 else -1.0
 		var side := way.cross(Vector3.UP) * 0.38 * s
 		Wild.stand(root, W.turf(f >= 2), [[Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + PI + 0.5 * s) * Basis(Vector3.RIGHT, 0.6) * Basis.from_scale(Vector3.ONE * 0.6 * big), side), 0.0]], 0.55, {}, 0.0, 0.1)
@@ -189,7 +182,6 @@ func dash(u, rec: Dictionary) -> bool:
 
 ## The swing carries on through everyone round the target.
 func struck(_ev: Dictionary, u, _target, root: Node3D, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var r: float = u.data.passive.radius if u.get("data") != null and u.data.passive != null else 1.5
 	AbilityFx.ground_flash(root, rec, r + 0.3, AbilityFx.DAMAGE_EDGE)
@@ -204,7 +196,6 @@ func struck(_ev: Dictionary, u, _target, root: Node3D, rec: Dictionary) -> bool:
 
 ## Basic attack: a fist of turf and stone comes round.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var reach := clampf(gap - 0.1, 0.9, 2.0)
 	SlashFx.cut(pivot, LANTERN, 1.9, [[SlashFx.at(0.0, reach, 0.0, 0.3), 0.0, 1.0]], 0.28, {"swell": Vector2(0.85, 1.0), "body": 0.45})
@@ -218,7 +209,6 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 
 
 func hit(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	Wild.scatter(root, W.clod(), 5, Vector3.ZERO, 2.0, 2.4, 0.18 * sc, 0.6)
 
 
@@ -227,7 +217,6 @@ func hit(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> void:
 ## The hill has been lifted away: a round of bare earth is left, clods and
 ## leaves come down, and the birds fly after it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	W.birds(root, 3 + f, 0.6 * sc, 1.5, 0.6)
 	Wild.scatter(root, W.clod(), 8, Vector3(0, 1.8, 0) * sc, 0.8, 0.4, 0.2 * sc, 1.0)
@@ -240,14 +229,12 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## He sits down at 0.58 s and lies down at 1.25 s, and the grass grows over him:
 ## when the body goes there is a low rise in the ground, with a tree on it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	W.birds(root, 1 + f, 0.6 * sc, 1.3, 0.55, 0.15)
 	_soil(root, PuffFx.ring(10, 0.6 * sc, 0.8 * sc, 1.6, 0.4, 0.56), 0.8)
 	_soil(root, PuffFx.ring(13, 0.8 * sc, 0.9 * sc, 1.8, 0.4, 1.22), 0.9)
 	_leafy(root, 4 + 2 * f, 0.7 * sc, 1.4 * sc, 0.2 * sc)
 	MomentKit.later(root, W.AFTER, func() -> void:
-		SkinKit.painting = null
 		PropFx.play(root, _mound(), 1, 1.35, 2.5 * sc, func(_i: int, t: float) -> Transform3D:
 			var k := smoothstep(0.0, 0.2, t) * clampf((1.35 - t) / 0.4, 0.01, 1.0)
 			return Transform3D(Basis.from_scale(Vector3(1.15, 0.5 * maxf(k, 0.01), 0.9) * sc), Vector3.ZERO))
