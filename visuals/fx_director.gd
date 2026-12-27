@@ -113,7 +113,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	# from the server's event (play) and our own from the predicted swing.
 	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) \
 			and unit.get("is_champion") == true and not unit.puppet and Game.presentation and Game.can_see(Game.viewer_team(), unit):
-		AttackFx.swing(unit, info.get("target"), str(info.get("charged", "")))
+		AttackFx.swing(unit, info.get("target"))
 	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
 	if kind in FxCatalog.CALLDOWNS or kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
@@ -343,10 +343,6 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
-	if kind == "attack" and info.has("charged"):
-		# The key of the ability that charged this blow. Additive: an older
-		# client ignores it.
-		ev["ck"] = str(info["charged"])
 	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) and unit.get("is_champion") == true:
 		# A Voyager's melee swing and who it hit, for its swing arc online.
 		# Additive: an older client ignores it.
@@ -528,7 +524,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
 			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
-			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col, ev.e, ev.get("unit") if is_instance_valid(ev.get("unit")) else ev.get("src"))
+			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col, ev.e)
 		"attack":
 			# Online: a minion, monster, tower or fountain turret puppet strikes
 			# when the server says it fired (offline its _release_attack did).
@@ -538,7 +534,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if ev.has("gun"):
 				BeamFx.gun_burst(au, str(ev["gun"]))
 			elif ev.get("ml", false) and au != null and is_instance_valid(au) and au.puppet:
-				AttackFx.swing(au, ev.get("tgt"), str(ev.get("ck", "")))
+				AttackFx.swing(au, ev.get("tgt"))
 		"shelter_end":
 			var id := int(ev.get("sid", 0))
 			if id > 0 and Game.world != null:
