@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-27","title":"Melee Voyagers regenerate more health","notes":[
+			"Voyagers: Every melee Voyager's base health regeneration is up by 1 health per second, because they have to fight up close. That is 44 Voyagers, Hawser and Sharkbite included. Ranged Voyagers are unchanged."
+		]},
 		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",
 			"New: 62 more Deep Space skins, so every Voyager now has one of those too. Each has its own model, ability effects, sounds, walk, recall and death, like Coupler's Ghost Train, Bulkhead's Bank Vault, Drogue's Owl Strike and Geyser's Hot Spring Monkey. A banner and a title come with each.",
