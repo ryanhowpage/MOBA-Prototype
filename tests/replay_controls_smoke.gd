@@ -50,6 +50,14 @@ func _ready() -> void:
 	if not Game.game_over or replay.net.winner_team != 1 or replay.net.final_stats != [42]:
 		print("FAIL seeking past the result loses the winner or stats")
 		failures += 1
+	if not replay.is_paused():
+		print("FAIL playback did not pause at the end")
+		failures += 1
+	replay.set_paused(not replay.is_paused())
+	if replay.is_paused() or replay.time() != replay.start_time():
+		print("FAIL one press should restart the replay")
+		failures += 1
+	Engine.time_scale = 1.0
 	replay.world.free()
 	replay._veil.free()
 	replay.net.free()

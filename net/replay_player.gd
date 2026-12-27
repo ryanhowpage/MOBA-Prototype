@@ -173,6 +173,8 @@ func _process(delta: float) -> void:
 	_feed_until(_time)
 	if _landing >= 0.0 and _time >= _landing:
 		_set_landing(-1.0)
+	if is_done():
+		set_paused(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
