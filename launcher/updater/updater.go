@@ -32,6 +32,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -682,31 +683,50 @@ func (c *Channel) fileMatches(f File, known installedFile, trustRecord bool) (in
 	return found, err == nil && sum == f.SHA256
 }
 
-// apply moves staged files into place, removes files the old build had and
-// the new one doesn't, and writes the install record.
-func (c *Channel) apply(staging string) error {
+// apply moves staged files into place, writes the install record and removes
+// files the old build had and the new one doesn't. The files it replaces wait
+// in the staging folder: if one of them can't be replaced, all go back, so
+// Play still starts the old build.
+func (c *Channel) apply(staging string) (err error) {
 	m := c.Manifest
 	old := c.State().Files
+	aside := filepath.Join(staging, "old")
+	os.RemoveAll(aside) // left by an update that was cut off
+	if err := os.MkdirAll(aside, 0o755); err != nil {
+		return fmt.Errorf("could not create %s: %v", aside, err)
+	}
+	var undo []func()
+	defer func() {
+		if err != nil {
+			for _, step := range slices.Backward(undo) {
+				step()
+			}
+		}
+	}()
 	// Count how many paths use each object, so the last one can move it.
 	uses := map[string]int{}
 	for _, f := range c.Needed {
 		uses[f.SHA256]++
 	}
-	for _, f := range c.Needed {
+	for i, f := range c.Needed {
 		dest := filepath.Join(c.InstallDir, filepath.FromSlash(f.Path))
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 			return fmt.Errorf("could not create the folder for %s: %v", f.Path, err)
 		}
-		if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
+		kept := filepath.Join(aside, strconv.Itoa(i))
+		if err := os.Rename(dest, kept); err == nil {
+			undo = append(undo, func() { os.Rename(kept, dest) })
+		} else if !os.IsNotExist(err) {
 			return fmt.Errorf("could not replace %s: is the game still open?", f.Path)
 		}
 		src := filepath.Join(staging, f.SHA256)
 		uses[f.SHA256]--
-		var err error
 		if uses[f.SHA256] == 0 {
 			err = os.Rename(src, dest)
+			undo = append(undo, func() { os.Rename(dest, src) })
 		} else {
 			err = copyFile(src, dest)
+			undo = append(undo, func() { os.Remove(dest) })
 		}
 		if err != nil {
 			return fmt.Errorf("could not write %s: %v", f.Path, err)
@@ -720,19 +740,19 @@ func (c *Channel) apply(staging string) error {
 		}
 		files[f.Path] = installedFile{SHA256: f.SHA256, Size: f.Size, MTime: info.ModTime().UnixNano()}
 	}
-	for p := range old {
-		if _, keep := files[p]; !keep && SafePath(p) {
-			os.Remove(filepath.Join(c.InstallDir, filepath.FromSlash(p)))
-		}
-	}
 	// Windows ignores this; elsewhere the game needs its exec bit.
 	os.Chmod(filepath.Join(c.InstallDir, filepath.FromSlash(m.Exe)), 0o755)
 	s := State{Version: m.Version, Exe: m.Exe, Args: m.Args, Channel: c.ID, Files: files}
 	recordMu.Lock()
-	err := c.writeState(s)
+	err = c.writeState(s)
 	recordMu.Unlock()
 	if err != nil {
 		return err
+	}
+	for p := range old {
+		if _, keep := files[p]; !keep && SafePath(p) {
+			os.Remove(filepath.Join(c.InstallDir, filepath.FromSlash(p)))
+		}
 	}
 	os.RemoveAll(staging)
 	c.Needed, c.NeededBytes = nil, 0

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -137,6 +138,57 @@ func TestFreshInstallThenIncrementalUpdate(t *testing.T) {
 	if err := c.Check(); err != nil || c.UpdateNeeded() {
 		t.Fatalf("should be up to date: %v %v", err, c.Needed)
 	}
+}
+
+// blockedUpdate updates from v1 to v2 with something in the way of the last
+// file, and checks that the whole of v1 is back and that v2 installs later
+// without downloading again.
+func blockedUpdate(t *testing.T, block func(c *Channel) (free func())) {
+	b, c := setup(t)
+	b.publish("beta", "v1", map[string]string{"Game.exe": "exe", "Game.pck": "code-v1", "packs/models.pck": "models-v1", "gone.txt": "old"})
+	mustUpdate(t, c)
+	free := block(c)
+	b.publish("beta", "v2", map[string]string{"Game.exe": "exe", "Game.pck": "code-v2", "copy.pck": "code-v2", "new.txt": "new", "packs/models.pck": "models-v2", "zz/last.pck": "last"})
+	files := b.manifests["beta"].Files
+	slices.SortFunc(files, func(x, y File) int { return strings.Compare(x.Path, y.Path) })
+	if err := c.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Update(nil); err == nil {
+		t.Fatal("the update should have failed")
+	}
+	if c.State().Version != "v1" || read(t, c, "Game.pck") != "code-v1" || read(t, c, "gone.txt") != "old" {
+		t.Fatal("v1 is not back")
+	}
+	for _, p := range []string{"copy.pck", "new.txt"} {
+		if _, err := os.Stat(filepath.Join(c.InstallDir, p)); !os.IsNotExist(err) {
+			t.Fatalf("%s of v2 was left behind", p)
+		}
+	}
+	free()
+	if read(t, c, "packs/models.pck") != "models-v1" {
+		t.Fatal("the pack of v1 is not back")
+	}
+	b.gets.Store(0)
+	mustUpdate(t, c)
+	if b.gets.Load() != 0 {
+		t.Fatalf("downloaded %d files again", b.gets.Load())
+	}
+	if read(t, c, "Game.pck") != "code-v2" || read(t, c, "copy.pck") != "code-v2" || read(t, c, "packs/models.pck") != "models-v2" || read(t, c, "zz/last.pck") != "last" {
+		t.Fatal("v2 not installed right")
+	}
+	if _, err := os.Stat(filepath.Join(c.InstallDir, Staging)); !os.IsNotExist(err) {
+		t.Fatal("staging folder left behind")
+	}
+}
+
+func TestFailedUpdateKeepsTheOldBuild(t *testing.T) {
+	blockedUpdate(t, func(c *Channel) func() {
+		// A file where the new build needs a folder.
+		stray := filepath.Join(c.InstallDir, "zz")
+		os.WriteFile(stray, nil, 0o644)
+		return func() { os.Remove(stray) }
+	})
 }
 
 func TestTamperedLocalFileIsRepaired(t *testing.T) {
