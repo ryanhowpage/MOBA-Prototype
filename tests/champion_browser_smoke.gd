@@ -535,7 +535,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	AccountProgress.state.skins.owned.append(look)
 	AccountProgress.state.skins.worn["epoch"] = look
 	screen._show_state()
-	_check(br._skin_action.text == "Wearing" and not br._skin_act.visible and br._skin_cards.get_child_count() == 1 + VoyagerSkins.of("epoch").size(), "a skin you wear says so")
+	_check(br._skin_action.text == "Wearing" and not br._skin_act.visible and br._skin_cards.get_child_count() == 2, "a skin you wear says so")
 	screen.show_tab(CollectionScreen.SKINS)
 	var skins: SkinsPage = screen.page(CollectionScreen.SKINS)
 	screen._show_state()

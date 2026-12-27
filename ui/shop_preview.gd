@@ -175,11 +175,6 @@ func show_state(state: Dictionary, busy: bool, missing: String) -> void:
 			_action.text = "Coming Later"
 			_action.disabled = true
 			_hint.text = "This skin isn't out yet."
-		"with_skin":
-			_action.text = "Comes With A Skin"
-			_action.disabled = true
-			var whose := load("res://data/%s.tres" % VoyagerSkins.catalog()[offer.id].voyager) as ChampionData
-			_hint.text = "Comes with %s's skin \"%s\"." % [whose.display_name, VoyagerSkins.skin_name(offer.id)]
 		"locked":
 			_action.text = now.text
 			_action.disabled = true

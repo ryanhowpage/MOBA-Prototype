@@ -209,7 +209,6 @@ func _ready() -> void:
 		_bond_banner.hide()
 		_place_feed())
 	Game.bond_callout.connect(_on_bond_callout)
-	add_child(KillFlash.new())
 	_feed = KillFeed.new()
 	add_child(_feed)
 	_place_feed()
