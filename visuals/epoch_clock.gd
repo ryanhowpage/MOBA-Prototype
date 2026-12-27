@@ -101,7 +101,6 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
 	_mat.render_priority = 9
-	EpochFx.dress_clock(_mat, source)
 	mi.material_override = _mat
 	add_child(mi)
 	_label = Label3D.new()

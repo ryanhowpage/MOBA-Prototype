@@ -6,49 +6,13 @@ works for whoever wears it.
 """
 import math
 import random
-import re
 
 from build import W, glow, grad, save, stars
 
 
 # ------------------------------------------------------------ small tools
 
-def solid(d):
-    """`d` with its curves cut in half, if every point it stops at is on one level or
-    upright line. Godot sizes a gradient by those points alone and would leave the
-    shape out.
-    """
-    out, stops, at, flat = "", [], (0.0, 0.0), re.findall(r"([A-Za-z])([^A-Za-z]*)", d)
-    if any(c not in "MLHVQCZ" for c, _ in flat) or not any(c in "QC" for c, _ in flat):
-        return d
-    for c, rest in flat:
-        n = [float(v) for v in re.findall(r"-?\d*\.?\d+", rest)]
-        if c in "HV":
-            at = (n[-1], at[1]) if c == "H" else (at[0], n[-1])
-            stops.append(at)
-        size = {"M": 2, "L": 2, "Q": 4, "C": 6}.get(c)
-        if not size:
-            out += c + rest
-            continue
-        for i in range(0, len(n), size):
-            p = [at] + [(n[j], n[j + 1]) for j in range(i, i + size, 2)]
-            at = p[-1]
-            stops.append(at)
-            if c in "ML":
-                out += f"{c}{at[0]:g} {at[1]:g}"
-                continue
-            left, right = [], [at]
-            while len(p) > 1:
-                p = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(p, p[1:])]
-                left.append(p[0])
-                right.insert(0, p[-1])
-            out += "".join(c + " ".join(f"{x:.2f} {y:.2f}" for x, y in half) for half in (left, right[1:]))
-    return out if min(max(q[k] for q in stops) - min(q[k] for q in stops) for k in (0, 1)) < 0.01 else d
-
-
 def path(d, fill="none", **kw):
-    if "url(" in fill or "url(" in str(kw.get("stroke")):
-        d = solid(d)
     more = "".join(f' {k.replace("_", "-")}="{v}"' for k, v in kw.items())
     return f'<path d="{d}" fill="{fill}"{more}/>'
 
@@ -773,9 +737,5 @@ BANNERS = (corona_sun_king, null_broken_idol, regolith_dragonworks, vesper_moon_
 
 
 def draw_all():
-    import deep_desert, deep_sky, deep_water, deep_wild, deep_winter, deep_works  # the other Deep Space skins
-    for page in (deep_water, deep_winter, deep_desert, deep_works, deep_sky, deep_wild):
-        for draw in page.BANNERS:
-            draw()
     for draw in BANNERS:
         draw()
