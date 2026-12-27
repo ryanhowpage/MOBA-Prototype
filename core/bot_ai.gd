@@ -330,6 +330,8 @@ func _think_common() -> bool:
 		if _try_team_buff(hp_ratio):
 			_buff_delay = 30.0
 
+	if champ.at_fountain() and is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power":
+		_use_carried_cell()
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or (champ.shark == null and champ.mana < champ.max_mana * 0.6)):
 		champ.stop()
@@ -342,7 +344,7 @@ func _think_common() -> bool:
 		return true
 
 	# The team's call on a neutral objective comes before its own lane or
-	# camps (but after a relay cell it earned or salvage it is about to grab).
+	# camps (but after a relay cell or salvage it is about to grab).
 	if _before_objective():
 		note = "pickup"
 		return true
@@ -355,7 +357,7 @@ func _think_common() -> bool:
 			note = "objective" if note == "" else "push_" + note
 		return true
 
-	if hp_ratio > tune.retreat_hp + 0.1 and _rotate_jammer():
+	if not is_instance_valid(champ.carried_cell) and hp_ratio > tune.retreat_hp + 0.1 and _rotate_jammer():
 		return true
 
 	# 5v5: base-teleport toward its lane when that beats the walk.
@@ -1077,6 +1079,8 @@ func _try_consumables() -> bool:
 
 
 func _wants_to_shop() -> bool:
+	if champ.carried_cell != null:
+		return false
 	var target := Shop.next_build_target(champ)
 	if target == null:
 		return false
@@ -2164,6 +2168,8 @@ func _needs_retreat(hp_ratio: float) -> bool:
 func _try_disengage(hp_ratio: float) -> bool:
 	if not _needs_retreat(hp_ratio) or champ.at_fountain():
 		return false
+	if champ.carried_cell != null and not _recall_threatened():
+		return false
 	if _recovering:
 		_recall_when_clear()
 	else:
@@ -2174,7 +2180,7 @@ func _try_disengage(hp_ratio: float) -> bool:
 
 ## Use the same safety check for healing, shopping and objective recalls.
 func _recall_when_clear() -> void:
-	if _recall_threatened():
+	if champ.carried_cell != null or _recall_threatened():
 		note = "retreat"
 		_retreat()
 	else:
@@ -2213,7 +2219,7 @@ func _recall_threatened() -> bool:
 ## True when it should recall to heal: hurt, away from its fountain, and no
 ## enemy Voyager in sight near it (data/bot_tuning.tres, Lane pressure).
 func _wants_reset(hp_ratio: float) -> bool:
-	if tune.reset_hp <= 0.0 or hp_ratio >= tune.reset_hp or champ.at_fountain():
+	if tune.reset_hp <= 0.0 or hp_ratio >= tune.reset_hp or champ.at_fountain() or champ.carried_cell != null:
 		return false
 	# A jungle bot is hurt by its camps all the time and has its own rules
 	# for when to go home (core/jungle_ai.gd).
@@ -5226,34 +5232,32 @@ func _enemy_unit_near(p: Vector3, r: float):
 # ---------------------------------------------------- neutral objectives
 
 ## Work that comes before the team's objective call. A laning bot has
-## none; JungleAI also picks up salvage here.
-## Spends a stored relay cell it earned: plants a Signal Cell where it is (a
-## base-teleport beacon in its jungle), and takes a Power Cell to an empty ruin
-## nearby or the nearest allied tower to overload it, or to the fountain to
-## cash in if no tower stands. Cells a teammate earned are left to the team.
-func _use_own_cell() -> bool:
+## none; JungleAI uses and picks up relay cells and salvage here.
+## Carrying a relay cell: plants a Signal Cell where it is (a base-teleport
+## beacon in its jungle), and takes a Power Cell to the nearest allied tower
+## to overload it, or to the fountain to cash in if no tower stands.
+func _use_carried_cell() -> bool:
+	var cell = champ.carried_cell
 	var ts = Game.team_systems
-	if ts == null or Game.pool == null:
+	if cell == null or not is_instance_valid(cell) or ts == null:
 		return false
-	if Game.pool.earned_cell(champ, "signal") and not champ.at_fountain():
-		return ts.use_cell(champ, {"kind": "signal", "action": "plant", "target": null}, true) == ""
-	if not Game.pool.earned_cell(champ, "power"):
-		return false
+	if cell.kind == "signal" or champ.at_fountain():
+		ts.interact(champ)
+		return true
 	var ruin = ts.nearest_ruin(champ.global_position, 18.0, true)
 	if is_instance_valid(ruin):
 		if Game.flat_dist(champ.global_position, ruin.global_position) <= ts.rules.cell_use_range + champ.radius:
-			return ts.use_cell(champ, {"kind": "power", "action": "rebuild", "target": ruin}, true) == ""
-		champ.order_move(ruin.global_position)
+			ts.use_cell(champ)
+		else:
+			champ.order_move(ruin.global_position)
 		return true
 	var tower = _nearest_allied_tower()
-	if tower != null:
-		if Game.flat_dist(champ.global_position, tower.global_position) <= ts.rules.cell_use_range + tower.radius + champ.radius - 0.5:
-			return ts.use_cell(champ, {"kind": "power", "action": "overload", "target": tower}, true) == ""
-		champ.order_move(tower.global_position)
-	elif champ.at_fountain():
-		return ts.use_cell(champ, {"kind": "power", "action": "cash", "target": null}, true) == ""
+	var dest: Vector3 = tower.global_position if tower != null else champ.spawn_point
+	var reach: float = (Game.rules.cell_use_range + tower.radius + champ.radius - 0.5) if tower != null else 1.0
+	if (tower != null and Game.flat_dist(champ.global_position, dest) <= reach) or (tower == null and champ.at_fountain()):
+		ts.interact(champ)
 	else:
-		champ.order_move(champ.spawn_point)
+		champ.order_move(dest)
 	return true
 
 
@@ -5272,9 +5276,12 @@ func _nearest_allied_tower():
 func _before_objective() -> bool:
 	if Game.team_systems == null or _objective_foe(champ.global_position) != null:
 		return false
-	if _use_own_cell():
+	if _use_carried_cell():
 		return true
 	var ts = Game.team_systems
+	var cell = ts.nearest_cell(champ.global_position, ts.rules.cell_pickup_range + champ.radius, champ.team)
+	if cell != null:
+		return ts.interact(champ) == ""
 	var ruin = ts.nearest_ruin(champ.global_position, ts.rules.recapture_range + champ.radius)
 	return is_instance_valid(ruin) and ruin.start_recapture(champ)
 
@@ -5379,7 +5386,7 @@ func _try_objective(hp_ratio: float) -> bool:
 	_playing_wave = false
 	# The Spire has no team systems but its bots still group (BotTeamPlan):
 	# for its Beacon, to defend and to push.
-	if Game.team_systems == null and (Game.lanes.size() > 1 or Game.practice != null):
+	if (Game.team_systems == null and (Game.lanes.size() > 1 or Game.practice != null)) or champ.carried_cell != null:
 		return false
 	var plan := BotTeamPlan.for_team(champ.team)
 	plan.update(_team_bots())
@@ -5486,7 +5493,7 @@ func _try_objective(hp_ratio: float) -> bool:
 ## around it allow (the structure's tower counts), clears the wave, hits the
 ## enemy minions at the structure, and otherwise holds just behind it.
 func _try_answer_split(hp_ratio: float) -> bool:
-	if not tune.split_answer or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
+	if not tune.split_answer or champ.carried_cell != null or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
 		return false
 	# 3v3v3's late group phase plays one lane together (_group_lane).
 	if _group_lane() != null:
