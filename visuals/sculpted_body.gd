@@ -104,6 +104,15 @@ var _gone := false
 var _chain: Array[Node3D] = []
 var _chain_up: PackedInt32Array = []
 var _driver_at: PackedInt32Array = []
+## The shin and the forearm bones.
+var _shins: PackedInt32Array = []
+var _fores: PackedInt32Array = []
+## What _sync_bones works out each time: every node of the chain placed and
+## shown, every bone, and the bend of each limb.
+var _placed: Array[Transform3D] = []
+var _shown: PackedByteArray = []
+var _xf: Array[Transform3D] = []
+var _bends := {}
 
 
 ## A fingerprint of the model: every node's path and class, every mesh
@@ -399,56 +408,57 @@ func _build_chain() -> void:
 			_chain.append(w)
 			_chain_up.append(at.get(w.get_parent(), -1))
 		_driver_at.append(at[d])
+	_placed.resize(_chain.size())
+	_shown.resize(_chain.size())
+	_xf.resize(drivers.size())
+	for i in kinds.size():
+		if kinds[i] == "shin":
+			_shins.append(i)
+		elif kinds[i] == "fore":
+			_fores.append(i)
 
 
 func _sync_bones() -> void:
 	if _driver_at.size() != drivers.size():
 		_build_chain()
-	var placed: Array[Transform3D] = []
-	placed.resize(_chain.size())
-	var shown := PackedByteArray()
-	shown.resize(_chain.size())
 	for c in _chain.size():
 		var n := _chain[c]
 		var up := _chain_up[c]
 		if up < 0:
-			placed[c] = n.transform
-			shown[c] = 1 if n.visible else 0
+			_placed[c] = n.transform
+			_shown[c] = 1 if n.visible else 0
 		else:
-			placed[c] = placed[up] * n.transform
-			shown[c] = 1 if shown[up] and n.visible else 0
-	var xf: Array[Transform3D] = []
-	xf.resize(drivers.size())
+			_placed[c] = _placed[up] * n.transform
+			_shown[c] = 1 if _shown[up] and n.visible else 0
+	var xf := _xf
 	for i in drivers.size():
-		xf[i] = placed[_driver_at[i]]
+		xf[i] = _placed[_driver_at[i]]
 	var straight := xf.duplicate()
 	# Joints: shins (with their thighs) first, then forearms off their arms.
-	for i in drivers.size():
-		if kinds[i] == "shin":
-			var leg := xf[i]
-			var bend := _knee(i, leg)
-			if parent_bone[i] >= 0:
-				xf[parent_bone[i]] = leg * bend[0]
-			xf[i] = leg * bend[0] * _bend_local(i, bend[1])
+	for i in _shins:
+		var leg := xf[i]
+		var bend := _knee(i, leg)
+		if parent_bone[i] >= 0:
+			xf[parent_bone[i]] = leg * bend[0]
+		xf[i] = leg * bend[0] * _bend_local(i, bend[1])
 	_tip_time = model.time
-	for i in drivers.size():
-		if kinds[i] == "fore":
-			var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
-			xf[i] = up * _bend_local(i, _elbow(drivers[i]))
+	for i in _fores:
+		var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
+		xf[i] = up * _bend_local(i, _elbow(drivers[i]))
 	# What hangs from a limb takes the limb's whole bend, worked out once for
 	# each side of its joint.
-	var bends := {}
+	_bends.clear()
 	for i in limb_of.size():
 		var j := limb_of[i]
 		if j < 0:
 			continue
 		var side := j * 2 + limb_below[i]
-		if not bends.has(side):
+		if not _bends.has(side):
 			var ride: Transform3D = xf[j]
 			if limb_below[i] == 0:
 				ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
-			bends[side] = ride * straight[j].affine_inverse()
-		xf[i] = bends[side] * xf[i]
+			_bends[side] = ride * straight[j].affine_inverse()
+		xf[i] = _bends[side] * xf[i]
 	for k in kept_parts.size():
 		var part := kept_parts[k]
 		if not is_instance_valid(part):
@@ -466,7 +476,7 @@ func _sync_bones() -> void:
 	var anchor_set := false
 	for i in xf.size():
 		var t := xf[i]
-		var drawn := shown[_driver_at[i]] == 1 and (all_enabled or not _off.has(i))
+		var drawn := _shown[_driver_at[i]] == 1 and (all_enabled or not _off.has(i))
 		# Only inspect individual axes for nearly collapsed transforms.
 		if drawn and absf(t.basis.determinant()) >= 0.000008:
 			skeleton.set_bone_pose(i, t)
