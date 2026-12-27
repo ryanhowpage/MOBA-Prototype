@@ -17,6 +17,8 @@ var lethal_marks := {}
 var _labels := {}
 var _rings := {}
 var _tether_line: ZerusFx.WickThread
+## Online copies: the abilities behind the fields drawn, by [key, rank, radius].
+var _field_abilities := {}
 
 func stacks(target) -> int:
 	return marks.get(target, {}).get("n", 0)
@@ -443,8 +445,11 @@ func apply_snapshot(c, state: Dictionary, units: Dictionary) -> void:
 			lethal_marks[t] = state.marks[id][1]
 	fields.clear()
 	for f in state.fields:
-		var a: AbilityData = c.base_abilities[f[0]].at_rank(c.ranks[f[0]])
-		a.radius = f[2]
+		var made := [f[0], c.ranks[f[0]], f[2]]
+		if not _field_abilities.has(made):
+			_field_abilities[made] = c.base_abilities[f[0]].at_rank(c.ranks[f[0]])
+			_field_abilities[made].radius = f[2]
+		var a: AbilityData = _field_abilities[made]
 		fields.append({"a": a, "pos": f[1], "end": f[3]})
 	tether.clear()
 	var target = units.get(state.wick)
