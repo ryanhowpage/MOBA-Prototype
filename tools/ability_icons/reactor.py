@@ -177,6 +177,10 @@ def read_options(root):
 
 
 exec(open(os.path.join(_here, "reactor_glyphs.py")).read())
+# Redrawn glyphs (Dec 21) replace the first set. Same scope as the other glyphs_v3 files.
+_v3 = {}
+exec(_lit + "\n" + open(os.path.join(_here, "reactor_glyphs_v3.py")).read(), _v3)
+RG.update(_v3["V3"])
 
 
 if __name__ == "__main__":

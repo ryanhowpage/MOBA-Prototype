@@ -303,7 +303,7 @@ void fragment() {
 	float s = stripe * (1.0 - aa_step(0.05, abs(local_pos.y))) * (1.0 - aa_step(0.25, sd));
 	col = mix(col, vec3(0.1, 0.09, 0.08), s * 0.8);
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.65 + d.z;
 	METALLIC = 0.35;
 	float on = mix(1.0, step(0.55, fract(TIME * 0.6 + hash(floor(world_pos.xz * 3.0)))), blink);

@@ -34,6 +34,10 @@ func check_spectator_cues(enemy: Champion, ally: Champion) -> void:
 		[{"e": "passive", "st": "passive:zerus", "pe": "execute"}, "champions/zerus_passive_execute"],
 		[{"e": "monolith_cue", "st": "q_hum"}, "champions/monolith_q_hum"],
 		[{"e": "creep_died"}, "minion_death"],
+		[{"e": "creep_died", "mk": "caster"}, "minions/caster_death"],
+		[{"e": "monster_died", "mid": "raider"}, "monsters/raider_death"],
+		[{"e": "npc_move", "mv": "dive", "unit": enemy}, "monsters/relay_beast_dive_wind"],
+		[{"e": "npc_impact", "mv": "hauler_slam"}, "monsters/salvage_hauler_slam"],
 	]
 	for pair in cases:
 		var ev: Dictionary = pair[0]

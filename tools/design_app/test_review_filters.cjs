@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync(__dirname + '/pages/review/index.html', 'utf8');
 const code = html.slice(html.indexOf('function buildFilters()'), html.indexOf("['q','onlyChg','onlyEd']"));
 const data = JSON.parse(html.match(/<script id="data"[^>]*>(.*?)<\/script>/s)[1]);
-const druid = data.v.find(r => r.name.includes('Drone Druid'));
+const druid = data.v.find(r => r.name === 'Thrum');
 assert.equal(druid.cls2, 'Mage');
 const card = {dataset: {id: druid.id}};
 const controls = [];
@@ -14,7 +14,7 @@ const ctx = {
   TAB: 'v', T: {v: {cards: [card], by: {[druid.id]: druid}, filters: data.vfilters}, i: {filters: data.ifilters}},
   document: {getElementById: () => field, createElement: () => ({dataset: {}, setAttribute(){}, addEventListener(){}})},
   fbox: {appendChild: s => controls.push(s), querySelectorAll: () => controls.filter(s => s.dataset)},
-  vs: {setAttribute(){}, addEventListener(){}}, E: {}, esc: String, lab: String, ekey(){}, simOf(){}, wtRender(){}
+  vs: {setAttribute(){}, addEventListener(){}}, E: {}, esc: String, lab: String, ekey(){}, simOf(){}, drawView(){}
 };
 vm.runInNewContext(code, ctx);
 ctx.buildFilters();
@@ -40,13 +40,10 @@ ctx.applyF();
 assert.equal(field.textContent, 1);
 const entry = {};
 card.dataset.m = 'v';
-card.querySelector = () => ({});
-Object.assign(ctx, {
-  list: {addEventListener(type, fn){ctx.change = fn}},
-  getE: () => entry, save: key => {ctx.E[key] = entry}, summary: () => ''
-});
-vm.runInNewContext(html.slice(html.indexOf("list.addEventListener('change'"), html.indexOf("list.addEventListener('input'")), ctx);
-ctx.change({target:{dataset:{k:'verdict'}, value:'Keep', closest: s => s === 'details.card' ? card : null}});
+Object.assign(ctx, {getE: () => entry, save: key => {ctx.E[key] = entry}, refresh(){}});
+vm.runInNewContext(html.slice(html.indexOf('function mark('), html.indexOf("work.addEventListener('change'")), ctx);
+ctx.mark(card, 'verdict', 'Keep');
+assert.equal(entry.verdict, 'Keep');
 assert.equal(card.hidden, true);
 assert.equal(field.textContent, 0);
 ctx.TAB = 'i';

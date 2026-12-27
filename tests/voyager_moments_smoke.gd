@@ -79,7 +79,7 @@ func _test_table() -> void:
 		if not VoyagerMoments.STYLES.has(id):
 			missing.append(id)
 			continue
-		var st := VoyagerMoments.style(id, FxCatalog.recipe("passive:" + id))
+		var st := VoyagerMoments.style(id)
 		if not st.chan in VoyagerMoments.CHANNELS or not st.out in VoyagerMoments.DEPARTS or not st.death in VoyagerMoments.DEATHS:
 			bad.append(id)
 		var key := "%s/%s" % [st.chan, st.death]
@@ -102,6 +102,28 @@ func _test_table() -> void:
 		if not used.death.has(f):
 			unused.append(f)
 	_check(unused.is_empty(), "every form is someone's (unused %s)" % [unused])
+	# What they're made of (visuals/moment_kit.gd): two that share a form still
+	# look their own.
+	var bare := ids.filter(func(id): return not MomentKit.STUFF.has(id))
+	_check(bare.is_empty(), "every Voyager has its own matter and thing (missing %s)" % [bare])
+	var plain := {}
+	for id in MomentKit.STUFF:
+		var thing: String = MomentKit.STUFF[id][1]
+		if thing != "shard" and MomentKit.mesh(thing) == TossFx.shard():
+			plain[thing] = true
+		var a := MomentKit.mesh(thing).surface_get_arrays(0)
+		if a[Mesh.ARRAY_COLOR] != null and not (a[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty():
+			plain[thing + " (vertex colors)"] = true
+	_check(plain.is_empty(), "every thing has its own mesh, without vertex colors that would send its corners flying apart (bad %s)" % [plain.keys()])
+	var twins := []
+	for form in 3:
+		var looks := {}
+		for id in VoyagerMoments.STYLES:
+			var look := "%s/%s/%s" % [VoyagerMoments.STYLES[id][form], MomentKit.STUFF.get(id, []), FxCatalog.recipe("passive:" + id).color.to_html()]
+			if looks.has(look):
+				twins.append("%s = %s (%s)" % [id, looks[look], look])
+			looks[look] = id
+	_check(twins.is_empty(), "no two Voyagers share a form in the same matter, thing and color (%s)" % [twins])
 
 
 func _test_channels() -> void:
@@ -113,12 +135,10 @@ func _test_channels() -> void:
 	var stuck := []
 	for id in _ids():
 		var rec := FxCatalog.recipe("passive:" + id)
-		var st := VoyagerMoments.style(id, rec)
-		if st.chan == "beam":
-			continue
+		var st := VoyagerMoments.style(id)
 		var r := VoyagerMoments.Rite.new()
 		holder.add_child(r)
-		r.build(st.chan, rec, Color(0.3, 0.55, 1.0), 1.0, st.glyph)
+		r.build(st.chan, rec, 1.0)
 		r.set_running(true)
 		r.draw(0.1, 1.0, 0.016)
 		var l0 := r.level
@@ -131,26 +151,27 @@ func _test_channels() -> void:
 			flat.append(id)
 		r.set_running(false)
 		r.draw(0.95, 0.0, 0.016)
-		if r.visible:
+		if r.visible or r.get_child_count() > 0:
 			stuck.append(id)
 		r.queue_free()
 	holder.queue_free()
 	_check(broken.is_empty(), "every Voyager's own channel builds and shows (broken %s)" % [broken])
 	_check(flat.is_empty(), "each grows as the recall charges (flat %s)" % [flat])
-	_check(stuck.is_empty(), "each hides when the channel stops (stuck %s)" % [stuck])
+	_check(stuck.is_empty(), "each hides and is taken apart when the channel stops (stuck %s)" % [stuck])
 	# A stopped pulse channel sends no new sonar rings while it fades out.
 	var pr := VoyagerMoments.Rite.new()
 	holder = Node3D.new()
 	Game.world.add_child(holder)
 	holder.add_child(pr)
-	pr.build("pulse", FxCatalog.recipe("passive:keel"), Color(0.3, 0.55, 1.0), 1.0, "dot")
+	pr.build("pulse", FxCatalog.recipe("passive:keel"), 1.0)
 	pr.set_running(true)
-	pr.draw(0.5, 1.0, 0.016)
-	var rings := pr.get_child_count()
+	pr.draw(0.5, 1.0, 0.2)
+	var waves := func() -> int: return pr.get_children().filter(func(n): return String(n.name).contains("Wave")).size()
+	var rings: int = waves.call()
 	pr.set_running(false)
 	for i in 30:
 		pr.draw(0.5, 0.5, 0.05)
-	_check(rings >= 1 and pr.get_child_count() <= rings, "a stopped pulse channel sends no new rings while it fades (%d -> %d)" % [rings, pr.get_child_count()])
+	_check(rings >= 1 and waves.call() <= rings, "a stopped pulse channel sends no new rings while it fades (%d -> %d)" % [rings, waves.call()])
 	holder.queue_free()
 	# In a match: the player's RecallFx uses its Voyager's channel.
 	var p: Champion = Game.player
@@ -165,14 +186,24 @@ func _rec_for(form_kind: String, form: String) -> String:
 	return ""
 
 
-## Particles and meshes under `root` (not counting a Jitter, which frees
-## itself as the second beat lands).
+## Effects drawn under `root` (not counting a Jitter, which frees itself as the
+## second beat lands).
 func _content(root: Node) -> int:
 	var n := 0
 	for c in root.find_children("*", "GeometryInstance3D", true, false):
-		if (c is CPUParticles3D or c is MeshInstance3D) and not _in_jitter(c, root):
+		if not _in_jitter(c, root):
 			n += 1
 	return n
+
+
+## True if something under `root` reaches above knee height.
+func _stands(root: Node3D) -> bool:
+	for c: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		# Headless, a multimesh only knows the box it was given.
+		var box: AABB = c.custom_aabb if c.custom_aabb.has_volume() else c.get_aabb()
+		if (c.global_transform * box).end.y > 0.8:
+			return true
+	return false
 
 
 func _in_jitter(n: Node, root: Node) -> bool:
@@ -187,23 +218,21 @@ func _in_jitter(n: Node, root: Node) -> bool:
 func _test_departs() -> void:
 	print("\n== Departures")
 	var empty := []
+	var flat := []
 	var roots := []
 	for f in VoyagerMoments.DEPARTS:
 		var id := _rec_for("out", f)
 		var rec := FxCatalog.recipe("passive:" + id)
 		var root := AbilityFx.spawn_root(Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), 1.6)
-		VoyagerMoments.depart(root, f, rec, Color(1.0, 0.32, 0.28), 1.0, VoyagerMoments.style(id, rec).glyph)
-		if f in ["sink", "bloom"]:
-			# These two throw their glyphs from a ring, not a point.
-			var ringed := root.find_children("*", "CPUParticles3D", true, false).filter(
-				func(e): return e.get_parent() == root and e.emission_shape == CPUParticles3D.EMISSION_SHAPE_RING)
-			if ringed.is_empty():
-				empty.append(f + " (no ring)")
+		VoyagerMoments.depart(root, f, rec, 1.0)
 		await _frames(2)
 		if _content(root) < 2:
 			empty.append(f)
+		if not _stands(root):
+			flat.append(f)
 		roots.append(root)
 	_check(empty.is_empty(), "every departure draws (empty %s)" % [empty])
+	_check(flat.is_empty(), "and stands up off the floor (flat %s)" % [flat])
 	await _wait(1.8)
 	_check(roots.all(func(r): return not is_instance_valid(r)), "and cleans itself up")
 
@@ -212,38 +241,37 @@ func _test_deaths() -> void:
 	print("\n== Deaths")
 	var thin := []
 	var no_beat := []
+	var flat := []
 	var roots := []
 	var after := {}
 	for f in VoyagerMoments.DEATHS:
 		var id := _rec_for("death", f)
 		var rec := FxCatalog.recipe("passive:" + id)
 		var root := AbilityFx.spawn_root(Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), VoyagerMoments.BODY_GONE + 1.6)
-		VoyagerMoments.death_beats(root, f, rec, Color(0.3, 0.55, 1.0), 1.0, VoyagerMoments.style(id, rec).glyph, rec.color)
+		VoyagerMoments.death_beats(root, f, rec, 1.0, rec.color)
 		roots.append(root)
-		after[f] = [root, _content(root)]
-	await _wait(VoyagerMoments.BODY_GONE + 0.15)
+		if not _stands(root):
+			flat.append(f)
+	# The second beat adds to the root as the body vanishes (eclipse's disc
+	# comes a moment before).
+	await _wait(VoyagerMoments.BODY_GONE - 0.4)
+	for f in VoyagerMoments.DEATHS.size():
+		after[VoyagerMoments.DEATHS[f]] = [roots[f], _content(roots[f])]
+	await _wait(0.55)
 	for f in after:
 		var root: Node = after[f][0]
 		if not is_instance_valid(root):
 			thin.append(f)
 			continue
-		# The second beat adds to the root as the body vanishes (eclipse's
-		# disc comes a moment before).
-		if _content(root) <= int(after[f][1]) and f != "dissolve":
+		if _content(root) <= int(after[f][1]):
 			no_beat.append(f)
 		if _content(root) < 2:
 			thin.append(f)
 	_check(thin.is_empty(), "every death draws (thin %s)" % [thin])
+	_check(flat.is_empty(), "and stands up off the floor (flat %s)" % [flat])
 	_check(no_beat.is_empty(), "every death's second beat lands as the body vanishes (missing %s)" % [no_beat])
 	await _wait(1.8)
 	_check(roots.all(func(r): return not is_instance_valid(r)), "and cleans itself up")
-	# A fading glyph fades its ink backing with it (no dark ghost left behind).
-	var fr := AbilityFx.spawn_root(Vector3.ZERO, 1.0)
-	var g := VoyagerMoments._spr(fr, Color.WHITE, 0.4, "star")
-	VoyagerMoments._fade_out(g, 0.2)
-	await _wait(0.35)
-	var ink := g.get_node("Ink") as MeshInstance3D
-	_check((ink.material_override as StandardMaterial3D).albedo_color.a < 0.05, "a faded glyph's ink fades too")
 	# A real death in a match plays the Voyager's own form.
 	var p: Champion = Game.player
 	p.take_damage(99999.0, null)

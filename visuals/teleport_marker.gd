@@ -2,8 +2,9 @@ class_name TeleportMarker
 extends Node3D
 ## Where a teleport will land, while the champion channels it: a relay pad in
 ## the champion's colors (its passive recipe) rimmed in its team color,
-## filling as the channel charges, with a progress ring, a thin beam locking
-## on from above and the champion's particles drifting down into it.
+## filling as the channel charges, with a progress ring, a column of light
+## bearing down on it with hoops riding down inside, and the champion's
+## particles drifting down into it.
 ## Presentation only.
 ##
 ## FxDirector makes one from a "teleport_start" event (offline from Game.fx,
@@ -30,9 +31,11 @@ var duration := 3.0
 ## The champion's recipe (FxCatalog.recipe), set by spawn().
 var rec: Dictionary
 var _t := 0.0
+var _fall := 0.0
 var _pad: ShaderMaterial
 var _ring: ShaderMaterial
-var _beam_mat: ShaderMaterial
+var _beam: RayFx.Rays
+var _hoops: StrandFx.Strands
 var _motes: CPUParticles3D
 var _mark: MeshInstance3D
 var _ending := false
@@ -81,24 +84,11 @@ func _ready() -> void:
 	mi.scale = Vector3(1.7, 1.0, 1.7)
 	mi.name = "ProgressRing"
 	add_child(mi)
-	var beam := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.08
-	cyl.bottom_radius = 0.3
-	cyl.height = RecallFx.BEAM_HEIGHT
-	cyl.radial_segments = 12
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-	beam.mesh = cyl
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_beam_mat = ShaderMaterial.new()
-	_beam_mat.shader = AbilityFx.BEAM_SHADER
-	_beam_mat.set_shader_parameter("color", rec.color.lerp(team_color, 0.5))
-	_beam_mat.set_shader_parameter("scroll", 3.0)
-	beam.material_override = _beam_mat
-	beam.position = Vector3(0, RecallFx.BEAM_HEIGHT * 0.5, 0)
-	beam.name = "Beam"
-	add_child(beam)
+	var light := StrandFx.tint(rec.color.lerp(team_color, 0.5))
+	_beam = RayFx.light(self, light, [RayFx.column(Vector3.ZERO, 1.3, RecallFx.BEAM_HEIGHT + 4.0)], 600.0, {"flow": 6.0, "floor": 1.3})
+	_beam.name = "Beam"
+	_hoops = MomentKit.hoops(self, light, [[0.1, 1.0, 0.22, 0.0], [0.1, 1.0, 0.22, 0.0], [0.1, 1.0, 0.22, 0.0]], 600.0)
+	_hoops.custom_aabb = AABB(Vector3(-2, -0.5, -2), Vector3(4, 7, 4))
 	# The champion's particles drifting down into the pad.
 	var s := AbilityFx.motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [0.4, 1.2]
@@ -109,7 +99,10 @@ func _ready() -> void:
 	s["life"] = 1.2
 	s["amount"] = 16
 	_motes = AbilityFx.particles(self, s)
-	AbilityFx.shock_ring(self, Vector3.ZERO, team_color, 1.8, 0.4)
+	MomentKit.hoops(self, StrandFx.tint(team_color), [[0.2, 1.8, 0.3, 0.0]], 0.45, {"swell": Vector2(0.2, 1.0)})
+	if kind == "transit":
+		var look := FxCatalog.recipe("spell:relay_transit")
+		TransitGate.raise(self, champ, duration, look.color, look.accent)
 	_mark = NpcCue.marker(self, 2.0, Color(team_color, 0.9), 8, 0.03, 0.12)
 	_draw()
 
@@ -123,7 +116,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	if not _ending and (_t > duration + LINGER or _channel_over()):
 		_end()
-	_draw()
+	_draw(delta)
 
 
 func _channel_over() -> bool:
@@ -143,12 +136,13 @@ func _end() -> void:
 	tw.tween_method(func(v: float) -> void:
 		_pad.set_shader_parameter("fade", v)
 		_ring.set_shader_parameter("alpha", v)
-		_beam_mat.set_shader_parameter("alpha", v * 0.5)
+		_beam.power = v * 0.5
+		_hoops.mat.set_shader_parameter("strength", v * 0.5)
 		(_mark.material_override as ShaderMaterial).set_shader_parameter("col", Color(team_color, 0.9 * v)), 1.0, 0.0, 0.3)
 	tw.tween_callback(queue_free)
 
 
-func _draw() -> void:
+func _draw(delta := 0.0) -> void:
 	if _ending:
 		return
 	var p := progress()
@@ -157,4 +151,11 @@ func _draw() -> void:
 	_pad.set_shader_parameter("fade", 0.8 * pulse)
 	_ring.set_shader_parameter("progress", p)
 	_ring.set_shader_parameter("alpha", 1.0)
-	_beam_mat.set_shader_parameter("alpha", (0.15 + 0.6 * p) * pulse)
+	_beam.power = (0.2 + 0.6 * p) * pulse
+	# The hoops fall faster and closer in as the landing nears.
+	_fall += delta * (0.4 + 0.9 * p)
+	_hoops.mat.set_shader_parameter("strength", 0.45 + 0.55 * p)
+	for i in 3:
+		var u := fposmod(_fall + i / 3.0, 1.0)
+		var r := maxf((1.15 - 0.35 * p) * smoothstep(0.0, 0.15, u), 0.001)
+		_hoops.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), Vector3(0, 0.1 + 4.5 * (1.0 - u), 0)))

@@ -4,7 +4,7 @@ extends Node
 ## level-up hints, the Relay gate notice).
 ## Run from the project folder:
 ##   godot --headless --path . res://tests/hud_keybind_labels_smoke.tscn
-## 1. Defaults still read as before ("Ctrl+1   ...", "Ctrl + 1-4", "F5").
+## 1. Defaults still read as before ("Ctrl+1", "Ctrl + 1-4", "F5").
 ## 2. After remapping, every prompt shows the new key.
 ## 3. No hardcoded key text is left in those HUD scripts.
 ## Saves go to a scratch file, never the player's own keybinds.cfg.
@@ -17,6 +17,7 @@ const NO_HARDCODED := {
 	"res://ui/team_buff_bar.gd": ["\"F%d\" % (5 + i)"],
 	"res://ui/talent_picker.gd": ["\"Ctrl+%d"],
 	"res://ui/stat_point_picker.gd": ["\"Ctrl+%d"],
+	"res://ui/pick_card.gd": ["\"Ctrl+"],
 	"res://ui/champion_panel.gd": ["Ctrl + 1-4 or", "Ctrl + Q/W/E/R or", "Ctrl+1 / Ctrl+2\""],
 	"res://ui/hud.gd": ["G at the gate"],
 }
@@ -54,7 +55,9 @@ func _ev(k: Key, alt := false) -> InputEventKey:
 
 func _run() -> void:
 	print("\n== Defaults")
-	_check(TalentPicker._with_key("talent_1", "Hull Breaker") == "Ctrl+1   Hull Breaker", "talent button: %s" % TalentPicker._with_key("talent_1", "Hull Breaker"))
+	var card := PickCard.new()
+	card.action = "talent_1"
+	_check(card.key_text() == "Ctrl+1", "talent card: %s" % card.key_text())
 	_check(Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"]) == "Ctrl + 1-4", "stat point hint: %s" % Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"]))
 	_check(Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"]) == "Ctrl + Q W E R", "skill point hint: %s" % Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"]))
 	_check(Keybinds.short_label("team_buff_1") == "" and Keybinds.short_label("team_buff_4") == "", "calldowns are unbound by default")
@@ -66,7 +69,7 @@ func _run() -> void:
 	Keybinds.bind("level_ability_q", 0, _ev(KEY_Q, true), false)
 	Keybinds.bind("team_buff_1", 0, _ev(KEY_F9), false)
 	Keybinds.bind("interact", 0, _ev(KEY_J), false)
-	_check(TalentPicker._with_key("talent_1", "Hull Breaker") == "Alt+1   Hull Breaker", "talent button: %s" % TalentPicker._with_key("talent_1", "Hull Breaker"))
+	_check(card.key_text() == "Alt+1", "talent card: %s" % card.key_text())
 	_check(Hud._ks(["talent_1", "talent_2"]) == "Alt + 1/2", "talent open hint: %s" % Hud._ks(["talent_1", "talent_2"]))
 	var lvl := Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])
 	_check(lvl.begins_with("Alt+Q"), "skill point hint: %s" % lvl)
@@ -74,7 +77,23 @@ func _run() -> void:
 	_check(Hud._k("interact") == "J", "gate notice key: %s" % Hud._k("interact"))
 	Keybinds.clear("talent_3", 0, false)
 	Keybinds.clear("talent_3", 1, false)
-	_check(TalentPicker._with_key("talent_3", "+10 KIN") == "+10 KIN", "an unbound stat key shows just the name")
+	card.action = "talent_3"
+	_check(card.key_text() == "", "an unbound stat card shows no key")
+	card.free()
+	var shop := ShopPanel.new()
+	add_child(shop)
+	shop.hide()
+	Keybinds.bind("toggle_shop", 0, _ev(KEY_K, true), false)
+	shop.show()
+	var found := false
+	for button in shop.find_children("*", "Button", true, false):
+		if button.text == "X" and button.tooltip_text.contains("Alt+K"):
+			found = true
+	_check(found, "V52 shop close hint uses the remapped key")
+	shop.free()
+	for path in ["res://ui/post_game_screen.gd", "res://ui/spectator_hud.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		_check(source.contains("Esc opens the menu"), "V54 menu hint in " + path)
 
 	print("\n== No hardcoded keys left")
 	for path in NO_HARDCODED:

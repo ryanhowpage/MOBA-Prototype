@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -22,7 +23,11 @@ var embedded embed.FS
 //go:embed shell.html
 var shell string
 
-type tab struct{ path, label string }
+//go:embed logo.svg
+var logo string
+
+// group is the sidebar heading a tab sits under; icon is its line drawing (SVG shapes).
+type tab struct{ path, label, group, icon string }
 
 // tabs.json is shared with the iPad web shell (gen/build_pages.py reads it too).
 //
@@ -30,16 +35,26 @@ type tab struct{ path, label string }
 var tabsJSON []byte
 
 var tabs = func() []tab {
-	var rows []struct{ Path, Label string }
+	var rows []struct{ Path, Label, Group, Icon string }
 	if err := json.Unmarshal(tabsJSON, &rows); err != nil {
 		panic("tabs.json: " + err.Error())
 	}
 	out := make([]tab, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, tab{r.Path, r.Label})
+		out = append(out, tab{r.Path, r.Label, r.Group, r.Icon})
 	}
 	return out
 }()
+
+// shellData fills shell.html. First marks the tab that opens a new group.
+func shellData() map[string]any {
+	tools := make([]map[string]any, 0, len(tabs))
+	for i, t := range tabs {
+		tools = append(tools, map[string]any{"Path": t.path, "Label": t.label, "Group": t.group,
+			"Icon": template.HTML(t.icon), "First": i == 0 || tabs[i-1].group != t.group})
+	}
+	return map[string]any{"Tools": tools, "Logo": template.HTML(logo)}
+}
 
 func message(s string, style uint32) int32 {
 	title, _ := windows.UTF16PtrFromString("Relay Design Tools")
@@ -90,7 +105,7 @@ func run() error {
 	defer listener.Close()
 	host := listener.Addr().String()
 	origin := "http://" + host
-	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF1B2633")
+	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF0B0F1A")
 	w := webview.NewWithOptions(webview.WebViewOptions{DataPath: filepath.Join(dir, "webview"), AutoFocus: true, WindowOptions: webview.WindowOptions{Title: "Relay Design Tools", Width: 1400, Height: 900, IconId: 1, Center: true}})
 	if w == nil {
 		if message("Relay Design Tools needs Microsoft Edge WebView2. Open Microsoft’s download page?", windows.MB_YESNO|windows.MB_ICONWARNING) == 6 {
@@ -101,16 +116,12 @@ func run() error {
 		return nil
 	}
 	defer w.Destroy()
+	// A PC's registry can name these types wrongly, and browsers refuse a mislabeled stylesheet.
+	mime.AddExtensionType(".css", "text/css; charset=utf-8")
+	mime.AddExtensionType(".woff2", "font/woff2")
 	mux := http.NewServeMux()
 	ui := template.Must(template.New("shell").Parse(shell))
-	list := func(ts []tab) []map[string]string {
-		out := make([]map[string]string, 0, len(ts))
-		for _, t := range ts {
-			out = append(out, map[string]string{"Path": t.path, "Label": t.label})
-		}
-		return out
-	}
-	labels := map[string]any{"Tools": list(tabs)}
+	labels := shellData()
 	mux.HandleFunc("GET /{$}", func(rw http.ResponseWriter, r *http.Request) {
 		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 		ui.Execute(rw, labels)
@@ -121,7 +132,7 @@ func run() error {
 		c.mu.RLock()
 		s := c.current
 		c.mu.RUnlock()
-		copy := fmt.Sprintf("%s at %s", s.Commit[:min(8, len(s.Commit))], s.At.Local().Format("Jan 2 15:04"))
+		copy := fmt.Sprintf("%s at %s", s.Commit[:min(8, len(s.Commit))], s.At.Local().Format("Jan 2, 3:04 PM"))
 		status := "Synced to DEV " + copy
 		if err != nil {
 			status = "Offline: showing copy from " + copy + ". " + err.Error()

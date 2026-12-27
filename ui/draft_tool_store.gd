@@ -427,11 +427,19 @@ func load_all() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(_save_path))
 	if not (data is Dictionary):
 		return
-	for l in data.get("lists", []):
+	var saved_lists = data.get("lists")
+	for l in (saved_lists if saved_lists is Array else []):
 		if l is Dictionary and l.get("rows") is Array and str(l.get("name", "")) not in ["", SIM_LIST]:
 			lists.append(_clean_list(l))
-	for p in data.get("plans", []):
+	var saved_plans = data.get("plans")
+	for p in (saved_plans if saved_plans is Array else []):
 		if p is Dictionary and str(p.get("name", "")) != "" and p.get("steps") is Array:
+			if not (p.get("games", []) is Array and p.get("fearless", true) is bool):
+				continue
+			if not (p.get("series", 1) is float or p.get("series", 1) is int):
+				continue
+			if not (p.get("team", 0) is float or p.get("team", 0) is int):
+				continue
 			plans.append(p)
 	var ai := str(data.get("ai_list", SIM_LIST))
 	ai_list = ai if not get_list(ai).is_empty() else SIM_LIST

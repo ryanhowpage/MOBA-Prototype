@@ -401,6 +401,13 @@ def split(upper, lower, joint_y, width, axis=1):
     return fn
 
 
+def pinned(rule, y):
+    """One fixed mix for a whole piece: what `rule` gives at height `y`. For
+    gear on a belt, so it stays on when the body leans, without bending."""
+    mix = rule(Vector((0, y, 0)))
+    return lambda co: dict(mix)
+
+
 def blend(*rules):
     """Weighted mix of other rules: blend((rule_a, fn_a), (rule_b, fn_b))
     where fn(co) gives each rule's share."""
@@ -480,10 +487,13 @@ class Build:
         return upper, fore
 
     # -- pieces
-    def add(self, bm, role, weights, at="", local=None, ao=True):
+    def add(self, bm, role, weights, at="", local=None, ao=True, color=None, flat=False):
         """Adds bmesh `bm` (built in node `at`'s local space, then moved by
         `local`) with material `role` and weight rule `weights` (a bone
-        index, or fn(local co) -> {bone: weight})."""
+        index, or fn(local co) -> {bone: weight}). `color` paints the piece
+        per vertex: fn(co in the piece's own space) -> (r, g, b) in sRGB, on
+        top of the role's paint (use a white `rgb:FFFFFF` role). `flat` keeps
+        big faces flat and puts the shading change on their bevels (plates)."""
         if isinstance(weights, int):
             weights = rigid(weights)
         outward(bm)
@@ -491,7 +501,7 @@ class Build:
         if local is not None:
             place = place @ local
         loc = local if local is not None else Matrix.Identity(4)
-        self.pieces.append({"bm": bm, "role": role, "weights": weights, "place": place, "local": loc, "ao": ao})
+        self.pieces.append({"bm": bm, "role": role, "weights": weights, "place": place, "local": loc, "ao": ao, "color": color, "flat": flat})
         return bm
 
     def keep_part(self, name):
@@ -517,13 +527,23 @@ class Build:
             bm.verts.ensure_lookup_table()
             base = len(verts)
             nmat = p["place"].to_3x3().inverted().transposed()
+            weighted = {}
+            if p["flat"]:
+                # The largest faces decide a corner's normal.
+                for f in bm.faces:
+                    a = f.calc_area()
+                    for v in f.verts:
+                        weighted[v.index] = weighted.get(v.index, Vector()) + f.normal * a * a
             for v in bm.verts:
                 lco = p["local"] @ v.co
                 w = p["weights"](lco)
                 verts.append(p["place"] @ v.co)
-                vinfo.append((p["role"], w, p["ao"]))
+                n = (nmat @ weighted[v.index]).normalized() if v.index in weighted else None
+                vinfo.append((p["role"], w, p["ao"], p["color"](v.co) if p["color"] else (1.0, 1.0, 1.0), n))
+            # A mirrored placement turns the faces inside out: wind them back.
+            wind = -1 if p["place"].determinant() < 0.0 else 1
             for f in bm.faces:
-                faces.append([base + v.index for v in f.verts])
+                faces.append([base + v.index for v in f.verts][::wind])
         me.from_pydata([tuple(v) for v in verts], [], faces)
         me.update()
         for poly in me.polygons:
@@ -546,7 +566,7 @@ class Build:
             idx = []
             for li in poly.loop_indices:
                 v = me.loops[li].vertex_index
-                n = normals[li] if normals else me.vertices[v].normal
+                n = vinfo[v][4] or (normals[li] if normals else me.vertices[v].normal)
                 key = (v, round(n.x, 3), round(n.y, 3), round(n.z, 3))
                 if key not in s["map"]:
                     s["map"][key] = len(s["v"]) // 3
@@ -557,7 +577,8 @@ class Build:
                     shade = lerp(1.0, max(a, 0.3), ao_strength)
                     g = lerp(gradient[0], gradient[1], smoothstep(y0, y1, co.y))
                     c = shade * g
-                    s["c"] += [c, c, c, 1.0]
+                    r_, g_, b_ = vinfo[v][3]
+                    s["c"] += [c * r_, c * g_, c * b_, 1.0]
                     ws = sorted(vinfo[v][1].items(), key=lambda kv: -kv[1])[:4]
                     tot = sum(w for _, w in ws) or 1.0
                     bb = [b for b, _ in ws] + [0] * (4 - len(ws))

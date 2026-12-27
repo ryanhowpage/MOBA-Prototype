@@ -145,6 +145,92 @@ func _ready() -> void:
 	check(client.get_child_count() == count - 1, "a late retime cannot respawn an expired visual")
 	client._on_effects(net._effects_for(2, -1, effects))
 	check(is_instance_valid(client._strikes[9]), "a newly seeing peer still receives the strike")
+	_test_standing_effects(client)
 	client.free()
 	print("online_ability_fx_sync_smoke: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _test_standing_effects(client: FxClient) -> void:
+	var server := DedicatedServer.new()
+	var caster := spawn("res://data/quasar.tres", 0, Vector3.ZERO)
+	caster.set_meta("net_id", 71)
+	var remote := spawn("res://data/quasar.tres", 0, Vector3.ZERO)
+	remote.puppet = true
+	client._units[71] = remote
+	var wall := Construct.new()
+	wall.duration = 6.0
+	wall.kind = "wall"
+	wall.b = Vector3.RIGHT
+	var mirror := Mirror.new()
+	mirror.duration = 8.0
+	var beam := BeamEffect.new()
+	beam.channel = true
+	beam.caster = caster
+	beam.delay = 0.5
+	beam.duration = 4.0
+	for node in [wall, mirror, beam]:
+		add_child(node)
+		server._on_world_child(node)
+	var first := server._collect_effects()
+	var start := server._effects_for(11, -1, first)
+	check(start.size() == 3, "Initial viewer sees the wall, mirror and beam")
+	client._on_effects(start)
+	var original := client.get_child(-1) as BeamEffect
+	var owner := FxClient.new()
+	add_child(owner)
+	owner.player = NetChampion.new()
+	owner.player.apply_data(load("res://data/quasar.tres"), 0)
+	owner.add_child(owner.player)
+	owner.player.beam_channel_left = 4.5
+	owner._units[71] = owner.player
+	owner._on_effects(server._effects_for(16, 0, first))
+	var own_beam := owner.get_child(-1) as BeamEffect
+	wall._time = 2.0
+	mirror._time = 2.0
+	beam._time = 2.0
+	beam.dir = Vector3.RIGHT
+	var running := server._collect_effects()
+	check(server._effects_for(11, -1, running).is_empty(), "No repeated standing effects")
+	var late := server._effects_for(12, -1, running)
+	var returning := server._effects_for(13, 0, running)
+	var by_kind := {}
+	for fx in late:
+		by_kind[fx.k] = fx
+	check(returning.size() == 3 and by_kind.get("cons", {}).get("dur") == 4.0 and by_kind.get("mirror", {}).get("dur") == 6.0, "Rejoin and late spectate restore standing objects for remaining life")
+	var packet: Dictionary = by_kind.get("beam", {})
+	check(packet.get("dur") == 2.5 and packet.get("dl") == 0.0 and packet.get("dx") == 1.0, "Late beam keeps current direction and remaining channel")
+	if not packet.is_empty():
+		remote.beam_channel_left = 0.0
+		var late_client := FxClient.new()
+		add_child(late_client)
+		late_client._units[71] = remote
+		late_client._on_effects([packet])
+		check(remote.beam_channel_left == 2.5, "Late beam restores remote pose without the cast")
+		late_client.free()
+		var edge := FxClient.new()
+		add_child(edge)
+		edge._on_effects([packet])
+		var tip := edge.get_child(-1) as BeamEffect
+		tip._process(0.1)
+		check(tip.is_live(), "A visible beam tip survives before its caster enters vision")
+		edge._units[71] = remote
+		edge._on_spawned([{"id": 71, "x": 0.0, "z": 0.0}])
+		check(tip.caster == remote and is_equal_approx(remote.beam_channel_left, 2.4), "Gaining vision binds the existing channel with its remaining pose")
+		edge.free()
+	mirror.refresh()
+	server._on_world_child(mirror)
+	var refreshed := server._collect_effects()
+	var again := server._effects_for(11, -1, refreshed)
+	check(again.size() == 1 and again[0].k == "mirror" and again[0].dur == 8.0 and server._effects_for(14, -1, refreshed).size() == 3, "Refreshing a mirror updates each viewer just once")
+	beam.interrupt()
+	var stop := server._collect_effects()
+	client._on_effects(server._effects_for(11, -1, stop))
+	owner._on_effects(server._effects_for(16, 0, stop))
+	check(own_beam != null and own_beam.ended and owner.player.beam_channel_left == 0.0, "The owner sees the interruption too")
+	owner.free()
+	var recorded := server._effects_for(DedicatedServer.RECORDER_ID, -1, first + stop)
+	check(recorded.map(func(fx): return fx.k).filter(func(k): return k.begins_with("beam")) == ["beam", "beam_end"], "A batched replay keeps the start and stop in order")
+	check(original != null and original.ended and remote.beam_channel_left == 0.0, "Interruption ends both the live beam and the pose")
+	check(server._effects_for(15, -1, stop).all(func(fx): return fx.k in ["mirror", "cons"]), "No beam or interruption for a peer arriving after the stun")
+	server.free()

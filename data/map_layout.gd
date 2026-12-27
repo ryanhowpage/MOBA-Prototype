@@ -86,8 +86,8 @@ extends Resource
 ## CampData.buff_stats).
 @export var extra_camps := PackedVector2Array()
 @export var extra_camp_data: Array[CampData] = []
-## Relay cell each major camp drops, in the same order as major_camps
-## ("power" or "signal"). Red's mirrored camps drop the same kinds, so each
+## Relay cell each major camp gives, in the same order as major_camps
+## ("power" or "signal"). Red's mirrored camps give the same kinds, so each
 ## side has one of each.
 @export var major_camp_cells := PackedStringArray(["power", "signal"])
 ## Repair Nodes (Relay Prime): heal pickups in blue's west quadrant,

@@ -120,7 +120,7 @@ static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
 	# Match Unit's guard/split path. Redirected hits cannot redirect again.
 	if amount <= 0.0 or not _living(champ) or champ._taking_redirect:
 		return 1.0
-	for guard in Game.units:
+	for guard in Game.voyagers:
 		if not _ally(champ, guard) or not ReactorPage.has(guard, "bodyguard"):
 			continue
 		if guard._taking_redirect or guard.in_stasis() or _nearest(guard, "bodyguard") != champ:
@@ -202,7 +202,7 @@ static func _cue(champ, id: String, extra := {}) -> void:
 static func _nearest(champ, id: String) -> Champion:
 	var best: Champion = null
 	var limit := ReactorPage.value(champ, id, "range")
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not _ally(champ, u):
 			continue
 		var distance := Game.flat_dist(champ.global_position, u.global_position)
@@ -216,8 +216,11 @@ static func _nearest(champ, id: String) -> Champion:
 static func _escort(champ) -> Champion:
 	if ReactorPage.has(champ, "escort_link") and _nearest(champ, "escort_link") != null:
 		return champ
-	for u in Game.units:
-		if _ally(champ, u) and ReactorPage.has(u, "escort_link") and _nearest(u, "escort_link") == champ:
+	for u in Game.voyagers:
+		# Every Voyager asks this every frame, and hardly anyone holds the Module:
+		# look at that first.
+		if is_instance_valid(u) and u.team == champ.team and u.reactor_page.get("module", "") == "escort_link" \
+				and _ally(champ, u) and ReactorPage.has(u, "escort_link") and _nearest(u, "escort_link") == champ:
 			return u
 	return null
 
@@ -225,7 +228,7 @@ static func _escort(champ) -> Champion:
 static func _perimeter(champ) -> void:
 	var radius := ReactorPage.value(champ, "perimeter", "radius")
 	var duration := ReactorPage.value(champ, "perimeter", "reveal")
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not _living(u) or u.team == champ.team or Game.flat_dist(champ.global_position, u.global_position) > radius:
 			continue
 		var state := ReactorPage.state(u)
@@ -240,7 +243,7 @@ static func _perimeter(champ) -> void:
 static func _support(champ, id: String, delta: float) -> void:
 	var radius := ReactorPage.value(champ, id, "radius")
 	var triggered := false
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not _ally(champ, u) or Game.flat_dist(champ.global_position, u.global_position) > radius:
 			continue
 		if id == "signal_boost":

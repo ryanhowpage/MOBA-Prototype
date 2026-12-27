@@ -9,6 +9,7 @@ extends Node
 ## projectile shape for shots, shape 0.12 + ground 0.08 for dashes, the kind
 ## itself for the rest). A pair at LIMIT or above fails: give one of them a
 ## different shape, ground, form or accent (a kit keeps its motif and hue).
+## The form "kit" only counts as shared within one Voyager.
 ## Saturated effect colors must also stay TEAM_GAP_DEG of hue away from
 ## every team color, so an enemy's ability never reads as an ally's; status
 ## effect colors (visuals/status_fx.gd) too.
@@ -79,7 +80,9 @@ func _score(a: String, b: String, kinds: Dictionary) -> float:
 	s += 0.30 if _close(Color(p[0]), Color(q[0])) else 0.0
 	s += 0.10 if _close(Color(p[1]), Color(q[1])) else 0.0
 	s += 0.15 if p[2] == q[2] else 0.0
-	s += 0.10 if p[4] == q[4] else 0.0
+	# "kit" is each Voyager's own drawing (visuals/fx_kits/), not a shared form.
+	var own: bool = p[4] == "kit" and a.get_slice(":", 0) != b.get_slice(":", 0)
+	s += 0.10 if p[4] == q[4] and not own else 0.0
 	s += 0.15 if ka == kb else 0.0
 	if ka in ZONE and kb in ZONE:
 		s += 0.20 if (p[3] if p[3] != "" else "rings") == (q[3] if q[3] != "" else "rings") else 0.0

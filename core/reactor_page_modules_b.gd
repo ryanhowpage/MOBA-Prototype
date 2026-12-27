@@ -255,7 +255,7 @@ static func _closing(champ) -> bool:
 	if velocity.is_zero_approx():
 		return false
 	var reach := ReactorPage.value(champ, "closing_speed", "range")
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not is_instance_valid(u) or not u.is_champion or not u.alive or u.team == champ.team:
 			continue
 		var offset: Vector3 = u.global_position - champ.global_position

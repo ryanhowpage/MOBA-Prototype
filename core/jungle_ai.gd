@@ -3,7 +3,7 @@ extends BotAI
 ## A bot that plays the jungle on the 5v5 map instead of a lane. It clears
 ## the minor camps on its own side (the far side's too once nothing closer is
 ## up), takes the major camps once it is strong enough and uses the relay
-## cell they drop (Power Cell: overload an allied tower, or cash it in at the
+## cell it earned there (Power Cell: overload an allied tower, or cash it in at the
 ## fountain if no tower is left; Signal Cell: plant a beacon), takes the
 ## Salvage drones when it is strong enough or has help, picks up the salvage
 ## they leave, and ganks: it leaves the jungle to jump an enemy champion near
@@ -65,6 +65,8 @@ var camp = null
 var _gank_until := 0.0
 var _next_gank_at := 0.0
 var _last_hp := 0.0
+## Private route estimates for camps seen empty without a witnessed clear.
+var _camp_retry_at := {}
 var _hurt_at := -99.0
 
 
@@ -124,7 +126,7 @@ func _think() -> void:
 			camp = null
 			_retreat()
 		return
-	if _use_carried_cell():
+	if _use_own_cell():
 		return
 	# 3v3v3, late on: it joins its team on the group lane (BotAI._group_lane).
 	if _group_lane() != null:
@@ -189,10 +191,10 @@ func _think_lane_nearby(hp_ratio: float, stay: bool) -> void:
 	_think_lane(hp_ratio)
 
 
-## A relay cell it carries or one lying near it comes before the team's
+## A relay cell it earned or salvage lying near it comes before the team's
 ## objective call (BotAI._before_objective).
 func _before_objective() -> bool:
-	if is_instance_valid(champ.carried_cell):
+	if TeamCells.KINDS.any(func(kind: String) -> bool: return Game.pool != null and Game.pool.earned_cell(champ, kind)):
 		gank_target = null
 	return super._before_objective() or (_objective_foe(champ.global_position) == null and _try_pick_up())
 
@@ -380,9 +382,18 @@ func _enemy_farmer_away(p: Vector3) -> bool:
 ## typed camps (bot_tuning camp_bonus: the Overclock Sentinel buff first).
 func _known_wait(c) -> float:
 	if c.shown_up(champ.team):
+		_camp_retry_at.erase(c)
 		return 0.0
 	var spawn: float = c.known_spawn_at[champ.team]
-	return maxf(0.0, spawn - Game.match_time) if spawn >= 0.0 else INF
+	if spawn >= 0.0:
+		_camp_retry_at.erase(c)
+	else:
+		# Use the team's last look when first planning. An unseen clear can
+		# also touch _seen_at, so only a fresh look can renew an estimate.
+		if not _camp_retry_at.has(c) or (Game.match_time >= _camp_retry_at[c] and c._spot_seen(champ.team)):
+			_camp_retry_at[c] = c._seen_at[champ.team] + c.respawn_s
+		spawn = _camp_retry_at[c]
+	return maxf(0.0, spawn - Game.match_time)
 
 
 func _route_cost(c) -> float:
@@ -683,25 +694,19 @@ func _cast_on_monster(m) -> bool:
 	return false
 
 
-# ------------------------------------------------- relay cells and salvage
+# ------------------------------------------------------------- salvage
 
-## Walks to a relay cell or the salvage lying near it and picks it up (G).
+## Walks to the salvage lying near it and picks it up (G).
 func _try_pick_up() -> bool:
 	var ts = Game.team_systems
 	if ts == null:
 		return false
 	var spot = null
-	var reach := 0.0
-	var cell = ts.nearest_cell(champ.global_position, 18.0, champ.team)
-	if cell != null and not _contested(cell.global_position):
-		spot = cell
-		reach = Game.rules.cell_pickup_range
-	elif ts.drop != null and is_instance_valid(ts.drop) and _point_visible(ts.drop.global_position) and Game.flat_dist(champ.global_position, ts.drop.global_position) <= 22.0 and not _contested(ts.drop.global_position):
+	if ts.drop != null and is_instance_valid(ts.drop) and _point_visible(ts.drop.global_position) and Game.flat_dist(champ.global_position, ts.drop.global_position) <= 22.0 and not _contested(ts.drop.global_position):
 		spot = ts.drop
-		reach = Game.rules.drop_pickup_range
 	if spot == null:
 		return false
-	if Game.flat_dist(champ.global_position, spot.global_position) <= reach + champ.radius - 0.3:
+	if Game.flat_dist(champ.global_position, spot.global_position) <= Game.rules.drop_pickup_range + champ.radius - 0.3:
 		ts.interact(champ)
 	else:
 		champ.order_move(spot.global_position)

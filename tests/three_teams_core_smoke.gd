@@ -58,7 +58,7 @@ func _run() -> void:
 	print("\n== Ids, names, colors")
 	_check(Game.TEAMS == [0, 1, 2] and Game.TEAM_GREEN == 2 and Game.TEAM_NEUTRAL == 3, "blue 0, red 1, green 2, neutral 3")
 	_check(Game.team_name(Game.TEAM_GREEN) == "Green" and Game.team_name(Game.TEAM_NEUTRAL) == "Neutral", "team names")
-	_check(Game.team_color(Game.TEAM_GREEN) == Color(0.45, 0.9, 0.5) and Game.team_color(Game.TEAM_NEUTRAL) == Game.NEUTRAL_COLOR, "green and neutral colors")
+	_check(Game.team_color(Game.TEAM_GREEN) == Color(0.45, 0.9, 0.5) and Game.team_color(Game.TEAM_NEUTRAL) == Game.neutral_color(), "green and neutral colors")
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	_check(setup.mode == MatchSetup.Mode.CLASSIC and setup.team_count() == 2, "match setup still defaults to the two-team game")
 	_check(setup.roster(Game.TEAM_GREEN).size() > 0, "match setup has a green roster")
