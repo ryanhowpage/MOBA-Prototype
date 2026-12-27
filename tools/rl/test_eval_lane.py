@@ -304,14 +304,20 @@ class EvaluationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.json"
             path.write_text(fixture(), encoding="utf8")
-            args = SimpleNamespace(pairs=ev.PAIRS, policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None)
+            args = SimpleNamespace(pairs=ev.PAIRS, policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None,
+                                   skip_self=False)
             report = ev.evaluate(args)
+            args.skip_self = True
+            rule_only = ev.evaluate(args)
+            args.skip_self = False
             args.seeds = 1
             args.pairs = ["rivet,rivet", "payload,rivet"]
             early = ev.evaluate(args)
             self.assertEqual(len(early["games"]), 6)
             self.assertEqual({(g["blue"], g["red"]) for g in early["games"]},
                              {("rivet", "rivet"), ("payload", "rivet")})
+        self.assertEqual(rule_only["games"], [g for g in report["games"] if g["opponent"] == "rule"])
+        self.assertEqual(rule_only["rule_farming"], report["rule_farming"])
         self.assertIn("No finishers", ev.markdown(early))
         self.assertIn("At 10 minutes", ev.markdown(report))
         expected = 3 * 2 * (len(ev.PAIRS) + len(ev.ROSTER))

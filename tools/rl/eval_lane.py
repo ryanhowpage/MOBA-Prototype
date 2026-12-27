@@ -138,7 +138,7 @@ def evaluate(args):
         blue, red = matchup.split(",")
         bridge = LaneBridge(args.godot, args.port, matchup, args.minutes)
         try:
-            opponents = ("rule", "self") if blue == red else ("rule",)
+            opponents = ("rule", "self") if blue == red and not args.skip_self else ("rule",)
             for opponent, seat in itertools.product(opponents, range(2)):
                 rows = []
                 for seed in range(args.seed, args.seed + args.seeds):
@@ -235,6 +235,7 @@ def main():
     parser.add_argument("--minutes", type=float, default=10, help="Shorten only for smoke tests")
     parser.add_argument("--pairs", choices=PAIRS, nargs="+", default=PAIRS, metavar="BLUE,RED",
                         help="Evaluate only these ordered roster pairs")
+    parser.add_argument("--skip-self", action="store_true", help="Play only the rule bot, not the actor against itself")
     parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     args = parser.parse_args()
     args.pairs = list(dict.fromkeys(args.pairs))

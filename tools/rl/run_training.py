@@ -209,7 +209,8 @@ class Runner:
                 subprocess.run(self.python("eval_lane.py", "--godot", self.args.godot, "--policy", policy,
                                            "--seeds", seeds, "--port", port, "--pairs", pair,
                                            "--parent-port", self.args.port + 19,
-                                           "--minutes", self.args.eval_minutes, "--out", folder),
+                                           "--minutes", self.args.eval_minutes, "--out", folder,
+                                           *(["--skip-self"] if self.args.skip_self else [])),
                                cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
             finally:
                 ports.put(port)
@@ -292,6 +293,7 @@ def main():
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--start-seeds", type=int, default=3, help="0 skips the starting policy")
     parser.add_argument("--eval-minutes", type=float, default=10)
+    parser.add_argument("--skip-self", action="store_true", help="Evaluate only against the rule bot")
     parser.add_argument("--status-minutes", type=float, default=30)
     parser.add_argument("--hang-minutes", type=float, default=10, help="Restart a trainer whose log stands still")
     parser.add_argument("--pairs", nargs="+", choices=PAIRS, default=PAIRS)

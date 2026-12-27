@@ -96,7 +96,8 @@ class Sweep:
                    "--work", self.work / name, "--publish", self.publish / name, "--reward", reward,
                    "--workers", a.workers, "--port", a.port + 1 + PORTS * variant["index"], "--steps", a.steps,
                    "--seed", a.seed + variant["index"], "--seeds", a.seeds, "--start-seeds", 0,
-                   "--eval-minutes", a.eval_minutes, "--status-minutes", a.status_minutes, "--parent-port", a.port]
+                   "--eval-minutes", a.eval_minutes, "--status-minutes", a.status_minutes, "--parent-port", a.port,
+                   "--skip-self"]
         if a.pairs:
             command += ["--pairs", *a.pairs]
         for key, value in variant.get("args", {}).items():
