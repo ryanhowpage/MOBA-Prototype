@@ -70,7 +70,8 @@ type engine struct {
 	windows, cameras, mics []choice
 	game                   tracker
 	tips                   []byte
-	starting               map[string]bool // outputs on their way up, by their OBS event
+	starting               map[string]time.Time // outputs on their way up, by their OBS event, and when to stop waiting
+	startError             string               // why the last one never began
 	beforeMatch            string
 	clipName               string
 	clips                  []clip
@@ -89,7 +90,7 @@ type engine struct {
 func newEngine(file, base string) *engine {
 	set := loadSettings(file)
 	set.musicFile = placeMusic(filepath.Dir(file))
-	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1), starting: map[string]bool{}}
+	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1), starting: map[string]time.Time{}}
 }
 
 // placeMusic puts the music where OBS can read it, and says where. It is ""
@@ -201,7 +202,7 @@ func (e *engine) run() {
 			break
 		}
 		e.mu.Lock()
-		e.obs, e.obsState, e.obsNote, e.starting = nil, obsClosed, "", map[string]bool{}
+		e.obs, e.obsState, e.obsNote, e.starting = nil, obsClosed, "", map[string]time.Time{}
 		e.live, e.recording, e.buffer, e.bufferMine, e.scene = false, false, false, false, ""
 		e.since = time.Time{}
 		e.mu.Unlock()
@@ -430,9 +431,19 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	total, skipped := num(stream, "outputTotalFrames"), num(stream, "outputSkippedFrames")
 	e.liveTrouble = yes(stream, "outputReconnecting") || num(stream, "outputCongestion") > .5 || (total > 600 && skipped/total > .02)
 	for event, status := range map[string]obj{streamEvent: stream, recordEvent: record} {
-		if yes(status, "outputActive") {
-			delete(e.starting, event) // in case its event got lost
+		until, on := e.starting[event]
+		if yes(status, "outputActive") { // its event may be lost
+			delete(e.starting, event)
+		} else if on && time.Now().After(until) && !yes(status, "outputStarting") {
+			delete(e.starting, event)
+			e.startError = "The stream didn't start. Check the stream settings in OBS"
+			if event == recordEvent {
+				e.startError = "The recording didn't start. Check the recording folder in OBS and the free space on that drive"
+			}
 		}
+	}
+	if e.liveError == "" {
+		e.liveError = e.startError
 	}
 	e.recording, e.recordTime = yes(record, "outputActive"), clock(num(record, "outputDuration"))
 	ready, pc, mic, set := e.obsState == obsReady, e.pc, e.mic, e.set
@@ -725,15 +736,23 @@ const (
 	recordEvent = "RecordStateChanged"
 )
 
+// OBS can agree to start and then never begin, as with a recording folder that
+// is gone, and says nothing about it. So a start is only believed for a while:
+// until its first event, and from there until it runs.
+const (
+	startBegins = 5 * time.Second
+	startEnds   = time.Minute
+)
+
 // startUp runs a start and counts its output as busy until OBS says that it
 // runs or stopped: while OBS connects it still calls the output inactive.
 func (e *engine) startUp(event string, start func() (on bool, err error)) error {
 	e.mu.Lock()
-	if e.starting[event] {
+	if _, on := e.starting[event]; on {
 		e.mu.Unlock()
 		return errors.New("It is still starting. Give it a moment")
 	}
-	e.starting[event] = true
+	e.starting[event], e.startError = time.Now().Add(startBegins), ""
 	e.mu.Unlock()
 	on, err := start()
 	if err != nil || !on {
@@ -751,7 +770,7 @@ func (e *engine) outputChanged(event, state string) {
 	defer e.mu.Unlock()
 	switch state {
 	case "OBS_WEBSOCKET_OUTPUT_STARTING":
-		e.starting[event] = true
+		e.starting[event] = time.Now().Add(startEnds)
 	case "OBS_WEBSOCKET_OUTPUT_STARTED", "OBS_WEBSOCKET_OUTPUT_STOPPED":
 		delete(e.starting, event)
 	}

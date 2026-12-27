@@ -423,3 +423,31 @@ func TestShowScreenAfterARestart(t *testing.T) {
 		t.Fatal(err, f.program)
 	}
 }
+
+// OBS says yes to a recording whose folder is gone, then never begins.
+func TestStartThatNeverBegins(t *testing.T) {
+	f := newStudio()
+	f.open, f.collections[castCollection] = castCollection, slices.Clone(castScenes)
+	e, c := casting(t, f)
+	look(t, e, c)
+	never := func() (bool, error) { return true, nil }
+	if err := e.startUp(recordEvent, never); err != nil {
+		t.Fatal(err)
+	}
+	look(t, e, c)
+	if e.idle() == nil || e.startUp(recordEvent, never) == nil {
+		t.Fatal("it may still begin")
+	}
+	e.starting[recordEvent] = time.Now().Add(-time.Second)
+	look(t, e, c)
+	if err := e.idle(); err != nil || !strings.Contains(e.liveError, "recording folder") {
+		t.Fatal("stuck:", err, e.liveError)
+	}
+	if err := e.startUp(recordEvent, never); err != nil {
+		t.Fatal(err)
+	}
+	look(t, e, c)
+	if e.liveError != "" {
+		t.Fatal("an old error:", e.liveError)
+	}
+}
