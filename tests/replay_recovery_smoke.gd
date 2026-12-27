@@ -80,6 +80,22 @@ func run() -> void:
 		retry.start_one("127.0.0.1", share._server.get_local_port(), broken.get_file(), local)
 		var result: Array = await retry.finished
 		check(result == [1, ""] and FileAccess.get_file_as_bytes(broken) == good, "share replaces broken local replay")
+	var cache := ReplayShare.new()
+	cache.dir = dir
+	for i in 10:
+		DirAccess.copy_absolute(path, dir.path_join("replay_test%d.rrep" % i))
+	cache._refresh_lists(0)
+	check(cache._building.size() <= ReplayShare.FILES_PER_FRAME and not cache._ready_lists, "bounded first frame")
+	for i in 4:
+		cache._refresh_lists(0)
+	check(cache._rows.size() == 12 and cache._ready_lists, "cache includes all finished files")
+	for i in 10:
+		DirAccess.remove_absolute(dir.path_join("replay_test%d.rrep" % i))
+	cache._refresh_lists(2999)
+	check(cache._rows.size() == 12, "cached response until refresh")
+	cache._refresh_lists(3000)
+	check(cache._rows.size() == 2 and cache._headers.size() <= 2, "removed files evicted")
+	cache.free()
 	share.queue_free()
 	DirAccess.remove_absolute(broken)
 	DirAccess.remove_absolute(local)
