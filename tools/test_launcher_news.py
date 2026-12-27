@@ -14,6 +14,24 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
 class LauncherNews(unittest.TestCase):
+    def test_app_versions(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(app="launcher", file=__file__, dry_run=False,
+                               version="1.0.11", skip_if_same=True, rollback=False)
+        with patch.object(publish, "get_json", return_value={"version": "1.1.0"}), \
+                patch.object(publish, "upload_objects") as upload, patch.object(publish, "put"):
+            cfg = {"endpoint": "local", "bucket": "test"}
+            with self.assertRaisesRegex(SystemExit, "--rollback"):
+                publish.cmd_launcher(args, cfg)
+            args.rollback = True
+            publish.cmd_launcher(args, cfg)
+            args.version = "1.1.0"
+            publish.cmd_launcher(args, cfg)
+            upload.assert_called_once()
+            args.rollback, args.version = False, "1.10.0"
+            publish.cmd_launcher(args, cfg)
+            self.assertEqual(upload.call_count, 2)
+
     def test_headline(self):
         self.assertEqual(news.headline({"headline": "Mine", "heading": "No"}), "Mine")
         self.assertEqual(news.headline({"heading": "The Reactor", "title": "New: The Reactor"}), "The Reactor")

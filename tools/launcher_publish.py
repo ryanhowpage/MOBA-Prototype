@@ -384,11 +384,20 @@ def cmd_launcher(args, cfg):
     if args.dry_run:
         print(f)
         return
-    if args.skip_if_same and args.version:
-        have = get_json(cfg, folder + "/latest.json")
-        if have and have.get("version") == args.version:
+    have = get_json(cfg, folder + "/latest.json")
+    if have:
+        current = have["version"]
+        if current == args.version:
             print("%s %s is already published; nothing to do." % (folder.title(), args.version))
             return
+        try:
+            older = tuple(map(int, (args.version or "").split("."))) < tuple(map(int, current.split(".")))
+        except ValueError:
+            sys.exit("Cannot compare %s versions %r and %r." % (folder, args.version, current))
+        if older and not args.rollback:
+            sys.exit("Refusing to downgrade %s from %s to %s without --rollback." % (folder, current, args.version))
+        if older:
+            print("Rolling back %s from %s to %s." % (folder, current, args.version))
     upload_objects(cfg, [f])
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     latest = {"version": args.version or now, "published": now, "size": f["size"], "sha256": f["sha256"],
@@ -460,6 +469,7 @@ def main(argv=None):
     l.add_argument("--app", choices=("launcher", "spectator"), default="launcher", help="which app the exe is")
     l.add_argument("--version")
     l.add_argument("--dry-run", action="store_true")
+    l.add_argument("--rollback", action="store_true", help="allow an older app version")
     l.add_argument("--skip-if-same", action="store_true",
                    help="do nothing when latest.json already has this --version")
     r = sub.add_parser("rollback", help="serve an earlier published build again")
