@@ -253,7 +253,7 @@ func (a *App) EnterCode(code string) {
 	}) {
 		return
 	}
-	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
+	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), Client: updater.TimedClient(a.manifestTimeout), BaseURL: a.channels["beta"].BaseURL}
 	var m updater.Manifest
 	err := probe.FetchJSON("channels/"+probe.ServerPath()+"/manifest.json", &m)
 	if err == nil && m.Channel != probe.ID {
@@ -402,7 +402,7 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 	if selfUpdate && a.channels["main"].BaseURL != "" {
 		updater.CleanOldLauncher()
 		a.update(func(v *View) { v.Busy = true; v.Status = "Checking for updates..." })
-		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), nil)
+		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), a.manifestTimeout, nil)
 		if ok {
 			return true
 		}
@@ -474,7 +474,9 @@ func (a *App) Refresh() {
 		v.Bad = false
 		v.Percent = 0
 	})
-	err := c.Check(nil)
+	probe := a.probe(c)
+	err := probe.Check(nil)
+	useCheck(c, probe)
 	result := describeCheck(c, err, c.Running())
 	a.update(func(v *View) {
 		if v.Channel == id {
