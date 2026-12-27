@@ -33,6 +33,7 @@ func run() -> void:
 	aims(u)
 	shields(u)
 	beacon()
+	teeth()
 	palettes()
 	recipes(u)
 	Game.world = null
@@ -154,6 +155,18 @@ func beacon() -> void:
 	server.free()
 	Game.map_info.erase("reactor")
 	r.free()
+
+
+func teeth() -> void:
+	var vertices = ArtDirection._ring_mesh(1, 1.0).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var tips := []
+	for i in range(4, vertices.size(), 6):
+		if vertices[i].length() > 1.2:
+			tips.append(vertices[i])
+	var even := tips.size() == 6
+	for i in tips.size():
+		even = even and is_equal_approx(tips[i].angle_to(tips[i - 1]), TAU / 6.0)
+	check(even, "E31 six evenly spaced red teeth")
 
 
 func palettes() -> void:
