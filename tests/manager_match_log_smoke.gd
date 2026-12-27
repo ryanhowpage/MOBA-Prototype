@@ -250,7 +250,7 @@ func _test_block() -> void:
 	var red: Dictionary = block.players[1][0]
 	_check(red.fights == 1.0 and red.fights_behind == 0.0 and not red.from_pool, "the other side was ahead in it")
 	var text := JSON.stringify(block)
-	for word in ["skills", "style", "plan", "fight_sense", "\"pool\"", "bans"]:
+	for word in ["skills", "style", "plan", "map_sense", "\"pool\"", "bans"]:
 		_check(not word in text, "no setting is written: " + word)
 	var before: int = _log._kills.size()
 	_sides[0][0].alive = true

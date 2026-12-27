@@ -164,7 +164,7 @@ class NightTest(ServiceTest):
         self.assertEqual(self.req("/v1/night")["teams"][0], dict(id="t1", name="Team A", manager="Manager A", ready=False))
         me = self.me("t2")
         self.assertEqual(me, dict(team="t2", sheet=default_sheet(1), saved_at=None, ready=False, locked=False, next=me["next"],
-                                  used=[], live=None, budget=40, reports=[]))
+                                  used=[], live=None, budget=30, reports=[]))
         self.assertEqual((me["next"]["id"], me["next"]["teams"]), ("R1A", ["t1", "t2"]))
         picks = {t: [] for t in TEAMS}
         for rnd in (1, 2, 3):

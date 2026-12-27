@@ -10,11 +10,11 @@ const VERSION := 1
 const SEATS := 5
 const LANES := ["top", "jungle", "mid", "bottom", "bottom"]
 const LANE_IDS := {"top": 0, "mid": 1, "bottom": 2, "jungle": MatchSetup.LANE_JUNGLE}
-const SKILLS := ["farming", "reactions", "fight_sense", "map_sense"]
+const SKILLS := ["farming", "reactions", "map_sense"]
 const PLAN := ["group_up", "objectives", "towers"]
 ## Points a skill level costs, from 1 to 5.
 const SKILL_COST := {1: 0, 2: 1, 3: 2, 4: 4, 5: 6}
-const BUDGET := 40
+const BUDGET := 30
 const MAX_POOL := 3
 const MAX_BANS := 5
 
@@ -138,7 +138,7 @@ static func average() -> BotSheet:
 	var sheet := BotSheet.new()
 	for seat in SEATS:
 		sheet.players.append({"name": "Player %d" % (seat + 1), "lane": LANES[seat],
-			"skills": {"farming": 3, "reactions": 3, "fight_sense": 3, "map_sense": 3},
+			"skills": {"farming": 3, "reactions": 3, "map_sense": 3},
 			"style": 3, "pool": PackedStringArray()})
 	sheet.plan = {"group_up": 3, "objectives": 3, "towers": 3}
 	return sheet

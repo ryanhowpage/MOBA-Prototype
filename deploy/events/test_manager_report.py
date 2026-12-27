@@ -65,7 +65,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(self.text("reactions", damage=10000, kills=1, deaths=0),
                          "Moth dealt 10,000 damage to Voyagers, 20% of the team's total, and finished with 1 kill and no deaths.")
 
-    def test_fight_sense(self):
+    def test_style_fights(self):
         behind = "with the odds clearly against the team"
         for (fights, against, lost), text in {
                 (0, 0, 0): "Moth joined no team fights.",
@@ -80,7 +80,8 @@ class ReportTest(unittest.TestCase):
                 (4, 4, 0): f"Moth joined 4 team fights, all of them {behind}. The team lost none of those 4.",
                 (9, 3, 2): f"Moth joined 9 team fights, 3 of them {behind}. The team lost 2 of those 3."}.items():
             with self.subTest(text):
-                self.assertEqual(self.text("fight_sense", fights=fights, fights_behind=against, fights_behind_lost=lost), text)
+                said = self.text("style", fights=fights, fights_behind=against, fights_behind_lost=lost)
+                self.assertEqual(said, text + " Moth died twice and finished with 2 kills and 2 assists.")
 
     def test_map_sense(self):
         for (wards, deaths, alone), text in {
@@ -95,29 +96,20 @@ class ReportTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(self.text("map_sense", wards=wards, deaths=deaths, deaths_alone=alone), text)
 
-    def test_style(self):
-        self.assertEqual(self.text("style", deaths=7, kills=1, assists=0),
-                         "Moth died 7 times, the most in the match, and finished with 1 kill and no assists.")
-        self.assertEqual(self.text("style", deaths=0), "Moth never died and finished with 2 kills and 2 assists.")
-        self.assertEqual(self.text("style", deaths=1), "Moth died once, the fewest in the match, and finished with 2 kills and 2 assists.")
-        self.assertEqual(self.text("style"), "Moth died twice and finished with 2 kills and 2 assists.")
-
-    def test_two_settings_of_one_player_combine(self):
-        ours = sheets()
-        ours[NAMES[0]]["players"][1].update(style=5, skills=dict(farming=3, reactions=3, fight_sense=1, map_sense=3))
-        data = result()
-        data["managers"]["players"][0][1].update(deaths=7, fights=6, fights_behind=4, fights_behind_lost=3)
-        line = report.build(data, ours, 0, {})["settings"][0]
-        self.assertEqual(line["label"], "Moth, Fight Sense 1 and Bold")
-        self.assertEqual(line["text"], "Moth joined 6 team fights, 4 of them with the odds clearly against the team. The team lost "
-                         "3 of those 4. Moth died 7 times, the most in the match, and finished with 2 kills and 2 assists.")
+    def test_style_record(self):
+        joined = "Moth joined no team fights. "
+        self.assertEqual(self.text("style", fights=0, deaths=7, kills=1, assists=0),
+                         joined + "Moth died 7 times, the most in the match, and finished with 1 kill and no assists.")
+        self.assertEqual(self.text("style", fights=0, deaths=0), joined + "Moth never died and finished with 2 kills and 2 assists.")
+        self.assertEqual(self.text("style", fights=0, deaths=1), joined + "Moth died once, the fewest in the match, and finished with 2 kills and 2 assists.")
+        self.assertEqual(self.text("style", fights=0), joined + "Moth died twice and finished with 2 kills and 2 assists.")
 
     def test_one_setting_does_not_fill_the_report(self):
         ours = sheets()
         for p in ours[NAMES[0]]["players"]:
-            p.update(style=1, skills=dict(farming=5, reactions=3, fight_sense=1, map_sense=3))
+            p.update(style=1, skills=dict(farming=5, reactions=3, map_sense=1))
         labels = [r["label"] for r in report.build(result(), ours, 0, {})["settings"]]
-        self.assertEqual(sum("Fight Sense" in label for label in labels), 2)
+        self.assertEqual(sum("Map Sense" in label for label in labels), 2)
         self.assertEqual(sum("Farming" in label for label in labels), 2)
 
     def test_pool_line(self):
@@ -247,7 +239,7 @@ class ReportTest(unittest.TestCase):
             self.assertRegex(text, r"^[A-Z].*\.$")
         turn = [built["turning_point"]["text"]] if built["turning_point"] else []
         for text in texts + turn + [built["title"], built["summary"]] + [r["label"] for r in lines]:
-            self.assertNotRegex(text, r"[\u2013\u2014]|champion|Champion|None|nan|  |because|thanks to|caused")
+            self.assertNotRegex(text, r"[\u2013\u2014]|champion|Champion|None(?! of)|nan|  |because|thanks to|caused")
             self.assertNotRegex(text, r"\b1 (kills|deaths|assists|wards|towers|minutes|times|team fights)\b")
             self.assertNotRegex(text, r"\b0 (kill|death|assist|ward|tower|minion|team)")
 

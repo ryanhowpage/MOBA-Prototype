@@ -40,9 +40,9 @@ func _check_parse() -> void:
 	_ok(BotSheet.parse(_json(_sheet())) != null, "the average sheet is refused: " + BotSheet.error)
 	var over := _sheet()
 	over.players[0].skills.farming = 4
-	_ok(BotSheet.parse(_json(over)) == null, "41 points are accepted")
+	_ok(BotSheet.parse(_json(over)) == null, "32 points are accepted")
 	over.players[1].skills.farming = 1
-	_ok(BotSheet.parse(_json(over)) != null, "40 points after a trade are refused")
+	_ok(BotSheet.parse(_json(over)) != null, "30 points after a trade are refused")
 	for change: Callable in [
 		func(s: Dictionary) -> void: s.players.pop_back(),
 		func(s: Dictionary) -> void: s.players[2].style = 6,
@@ -63,12 +63,12 @@ func _check_parse() -> void:
 func _check_rules() -> void:
 	var rules := BotSheetRules.get_rules()
 	var tuning := BotTuning.get_rules()
-	for table: Dictionary in [rules.farming, rules.reactions, rules.fight_sense, rules.map_sense, rules.style, rules.group_up, rules.objectives, rules.towers]:
+	for table: Dictionary in [rules.farming, rules.reactions, rules.map_sense, rules.style, rules.group_up, rules.objectives, rules.towers]:
 		for key: String in table:
 			_ok(key in tuning, "BotTuning has no value named " + key)
 			_ok(typeof(table[key][2]) == typeof(tuning.get(key)), key + " has the wrong type")
 			_steps(key, table[key].map(func(v) -> float: return float(v)))
-	for key: String in ["miss_last_hit", "camp_rest", "decision_interval", "ability_delay", "odds_error", "awareness_range", "ward_delay"]:
+	for key: String in ["miss_last_hit", "camp_rest", "decision_interval", "ability_delay", "awareness_range", "ward_delay"]:
 		_steps(key, rules.get(key))
 
 
@@ -100,9 +100,9 @@ func _check_bots() -> void:
 	var shared := BotTuning.get_rules()
 	var before := shared.aggression
 	var sheet := BotSheet.average()
-	sheet.players[0].skills = {"farming": 1, "reactions": 1, "fight_sense": 1, "map_sense": 1}
+	sheet.players[0].skills = {"farming": 1, "reactions": 1, "map_sense": 1}
 	sheet.players[0].style = 5
-	sheet.players[4].skills = {"farming": 5, "reactions": 5, "fight_sense": 5, "map_sense": 5}
+	sheet.players[4].skills = {"farming": 5, "reactions": 5, "map_sense": 5}
 	sheet.plan.group_up = 5
 	BotSheet.set_team(0, sheet)
 	var low := _bot(0, 0, BotAI.new())
@@ -115,14 +115,8 @@ func _check_bots() -> void:
 	_ok(low.tune.aggression > high.tune.aggression, "style doesn't change bravery")
 	_ok(jungle._camp_rest > 0.0, "a poor farmer clears camps without a pause")
 	_ok(BotTuning.for_team(0).squad_early > shared.squad_early, "the team plan isn't used")
-	_ok(is_equal_approx(high._reading(), 1.0), "Fight Sense 5 misreads fights")
-	var off := false
-	for i in 20:
-		low._misread_until = -INF
-		off = off or not is_equal_approx(low._reading(), 1.0)
-	_ok(off, "Fight Sense 1 reads every fight right")
 	_ok(plain.tune == shared and is_equal_approx(shared.aggression, before), "the other team's bots changed")
-	_ok(is_equal_approx(plain._reading(), 1.0) and is_equal_approx(plain.decision_interval, BotAI.DECISION_INTERVAL) \
+	_ok(is_equal_approx(plain.decision_interval, BotAI.DECISION_INTERVAL) \
 		and plain._delay_scale == 1.0 and not plain._sticky_misses, "bots without a sheet changed")
 	_free([low, high, jungle, plain])
 	BotSheet.clear()

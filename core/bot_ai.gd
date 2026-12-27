@@ -67,10 +67,6 @@ var _ward_delay_scale := 1.0
 ## A missed last hit sticks: it lets that minion go (instance ids).
 var _sticky_misses := false
 var _let_go := {}
-## How far off its reading of a fight can be, and what it is off by now.
-var _odds_error := 0.0
-var _misread := 1.0
-var _misread_until := -INF
 var _decide := 0.0
 var _ability_delay := 2.0
 var _next_ability_last_hit := -INF
@@ -143,7 +139,7 @@ func _set_temperament(sim_seed: int) -> void:
 
 
 ## Plays by its seat of `sheet`: its own copy of the tuning, and how often it
-## decides, misses, misreads a fight and wards (data/bot_sheet_rules.tres).
+## decides, misses and wards (data/bot_sheet_rules.tres).
 ## Call it before the bot enters the tree.
 func follow_sheet(sheet: BotSheet, seat: int) -> void:
 	if sheet == null or seat < 0 or seat >= sheet.players.size():
@@ -156,20 +152,8 @@ func follow_sheet(sheet: BotSheet, seat: int) -> void:
 	_sticky_misses = true
 	decision_interval = rules.decision_interval[skills.reactions - 1]
 	_delay_scale = rules.ability_delay[skills.reactions - 1]
-	_odds_error = rules.odds_error[skills.fight_sense - 1]
 	awareness_range = rules.awareness_range[skills.map_sense - 1]
 	_ward_delay_scale = rules.ward_delay[skills.map_sense - 1]
-
-
-## What its reading of a fight is multiplied by: 1 unless its Fight Sense
-## is off. It keeps one misreading for a few seconds, so it acts on it.
-func _reading() -> float:
-	if _odds_error <= 0.0:
-		return 1.0
-	if Game.match_time >= _misread_until:
-		_misread_until = Game.match_time + BotSheetRules.get_rules().odds_error_seconds * _rng.randf_range(0.7, 1.3)
-		_misread = pow(1.0 + _odds_error, _rng.randf_range(-0.5, 1.0))
-	return _misread
 
 
 ## Center each seat in its share of the interval, without consuming any RNG.
@@ -2147,7 +2131,7 @@ func _can_finish(allow_tower := false) -> bool:
 	var d: float = Game.flat_dist(champ.global_position, enemy.global_position)
 	if d > champ.attack_range + champ.radius + enemy.radius + 4.0 or (not allow_tower and _in_enemy_tower_range(enemy.global_position, 1.0)):
 		return false
-	return _burst(enemy, tune.finish_seconds) * _reading() >= enemy.hp + enemy.shield
+	return _burst(enemy, tune.finish_seconds) >= enemy.hp + enemy.shield
 
 
 ## How far a visible enemy Voyager must be before it recalls when hurt: the
@@ -5066,7 +5050,7 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers
 				theirs += _power(u)
 	if champ.alive and Game.flat_dist(champ.global_position, p) > r:
 		mine += _power(champ)
-	return fight_odds_from_power(mine, theirs) * _reading()
+	return fight_odds_from_power(mine, theirs)
 
 
 ## Square-law odds shared by planning and decision logging.

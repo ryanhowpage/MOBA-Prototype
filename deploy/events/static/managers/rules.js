@@ -4,7 +4,6 @@
 export const SKILLS = [
   ["farming", "Farming", "How few last hits and camps they miss."],
   ["reactions", "Reactions", "How quickly they act and cast."],
-  ["fight_sense", "Fight Sense", "How well they judge whether a fight is winnable."],
   ["map_sense", "Map Sense", "How many wards they place, how far away they notice enemies and how readily they help teammates."],
 ];
 export const PLAN = [
@@ -15,7 +14,7 @@ export const PLAN = [
 export const STYLE = ["Style", "Cautious", "Bold", "Cautious players fight only when it looks good for them. Bold players take risks. It costs no points."];
 export const LANES = { top: "Top", jungle: "Jungle", mid: "Mid", bottom: "Bottom" };
 export const COST = [0, 0, 1, 2, 4, 6];
-export const BUDGET = 40;
+export const BUDGET = 30;
 export const MAX_POOL = 3;
 export const MAX_BANS = 5;
 export const MAP = "Relay Prime 5v5";

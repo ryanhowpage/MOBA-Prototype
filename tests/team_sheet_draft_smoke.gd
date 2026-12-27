@@ -42,7 +42,7 @@ func _raw(pools: Array = [], bans: Array = []) -> Dictionary:
 	var players := []
 	for seat in 5:
 		players.append({"name": "Player %d" % seat, "lane": BotSheet.LANES[seat], "style": 3.0,
-			"skills": {"farming": 3.0, "reactions": 3.0, "fight_sense": 3.0, "map_sense": 3.0},
+			"skills": {"farming": 3.0, "reactions": 3.0, "map_sense": 3.0},
 			"pool": pools[seat] if seat < pools.size() else []})
 	return {"version": 1.0, "players": players, "plan": {"group_up": 3.0, "objectives": 3.0, "towers": 3.0}, "bans": bans}
 
@@ -89,7 +89,7 @@ func _test_parse() -> void:
 		_check(BotSheet.parse(raw) == null and BotSheet.error != "", "refuses %s (%s)" % [what, BotSheet.error])
 	_check(BotSheet.parse([]) == null and BotSheet.parse(null) == null, "refuses anything that isn't an object")
 	var spent := _raw()
-	spent.players[2].skills = {"farming": 5.0, "reactions": 3.0, "fight_sense": 1.0, "map_sense": 1.0}
+	spent.players[2].skills = {"farming": 5.0, "reactions": 1.0, "map_sense": 1.0}
 	_check(BotSheet.parse(spent) != null, "moving points around within the budget is fine")
 
 

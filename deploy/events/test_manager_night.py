@@ -248,14 +248,14 @@ class SheetTest(unittest.TestCase):
             return lambda s: s["players"][1]["skills"].update({key: value})
         for value in (0, 6, 3.0, "3", True, None):
             self.refuse(skill(value), "Moth: Farming must be 1 to 5.")
-        self.refuse(skill(9, "fight_sense"), "Moth: Fight Sense must be 1 to 5.")
+        self.refuse(skill(9, "map_sense"), "Moth: Map Sense must be 1 to 5.")
         self.refuse(skill(3, "luck"), "Moth's skills: unknown setting luck.")
         self.refuse(lambda s: s["players"][1]["skills"].pop("reactions"), "Moth's skills: reactions is missing.")
 
         def costly(s):
             s["players"][0]["skills"]["farming"] = 5
             s["players"][1]["skills"]["farming"] = 2
-        self.refuse(costly, "Your skills cost 43 points. The limit is 40.")
+        self.refuse(costly, "Your skills cost 33 points. The limit is 30.")
         self.refuse(player(style=6), "Moth: Style must be 1 to 5.")
         self.refuse(player(lane="mid"), "Moth: the lane must be jungle.")
         self.refuse(player(name=""), "Player 2 needs a name.")

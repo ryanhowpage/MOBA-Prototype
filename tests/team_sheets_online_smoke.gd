@@ -136,7 +136,7 @@ func _start() -> void:
 			var rows: Array = block.players[t]
 			_check(rows.map(func(r): return r.voyager) == picks[t] and rows.map(func(r): return r.lane) == BotSheet.LANES
 				and rows[0].name == sheets[names[t]].players[0].name, "%s's rows match its draft and sheet" % names[t])
-		_check(not "fight_sense" in JSON.stringify(result), "the result holds no settings")
+		_check(not "map_sense" in JSON.stringify(result), "the result holds no settings")
 	var said: Array = []
 	for replay in ReplayRecorder.list(replays):
 		said.append_array(ReplayRecorder.load_file(replay.path).get("messages", []))
@@ -146,7 +146,7 @@ func _start() -> void:
 
 ## No setting's name.
 static func _quiet(text: String) -> bool:
-	return ["skills", "fight_sense", "map_sense", "group_up", "\"pool\"", "\"plan\"", "\"style\"", "managers"].all(
+	return ["skills", "map_sense", "group_up", "\"pool\"", "\"plan\"", "\"style\"", "managers"].all(
 		func(word: String) -> bool: return not word in text)
 
 

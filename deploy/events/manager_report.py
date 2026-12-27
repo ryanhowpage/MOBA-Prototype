@@ -139,7 +139,7 @@ def style_line(name, p, mine, everyone):
             1 if not (kills or deaths or assists) else 6 if rank or not deaths else 3)
 
 
-LINES = {"farming": farming_line, "reactions": reactions_line, "fight_sense": fight_line, "map_sense": map_line}
+LINES = {"farming": farming_line, "reactions": reactions_line, "map_sense": map_line}
 
 
 # Sentences about the team's plan.
@@ -197,16 +197,12 @@ def settings_lines(log, sheet, side, names):
         plan = sheet["players"][p["seat"]]
         name = plan["name"]
         said = {key: line(name, p, mine, everyone) for key, line in LINES.items()}
-        said["style"] = style_line(name, p, mine, everyone)
+        fights, telling = fight_line(name, p)
+        record, other = style_line(name, p, mine, everyone)
+        said["style"] = f"{fights} {record}", max(telling, other)
         values = dict(plan["skills"], style=plan["style"])
         labels = {key: f"{SKILLS[key]} {values[key]}" for key in SKILLS}
         labels["style"] = STYLES[values["style"]]
-        # How a player picks fights is one story when both settings are unusual.
-        if values["fight_sense"] != 3 and values["style"] != 3:
-            text, telling = said.pop("fight_sense")
-            more, other = said.pop("style")
-            rows.append((max(abs(values["fight_sense"] - 3), abs(values["style"] - 3)), max(telling, other) + 1, p["seat"],
-                         name, f"{name}, {labels['fight_sense']} and {labels['style']}", f"{text} {more}", "fight_sense"))
         for key, (text, telling) in said.items():
             rows.append((abs(values[key] - 3), telling, p["seat"], name, f"{name}, {labels[key]}", text, key))
         if plan["pool"] and not p["from_pool"]:
@@ -324,10 +320,8 @@ def opponent_summary(sheet):
     levels = {name: sum(p["skills"][key] for p in sheet["players"]) for key, name in SKILLS.items()}
     top = [name for name, level in levels.items() if level == max(levels.values())]
     low = [name for name, level in levels.items() if level == min(levels.values())]
-    if len(top) == 4:
+    if len(top) == len(SKILLS):
         return first + " Skills even across the team."
-    if len(top) > 2:
-        return f"{first} Weakest in {listing(low)}."
     return f"{first} Strongest in {listing(top)}" + (f", weakest in {low[0]}." if len(low) == 1 else ".")
 
 

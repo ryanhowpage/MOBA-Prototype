@@ -94,9 +94,9 @@ class Pages(unittest.TestCase):
     def test_rules(self):
         check = """
         import assert from "node:assert/strict";
-        const player = (name, a, b, c, d) => ({name, lane: "top", skills: {farming: a, reactions: b, fight_sense: c, map_sense: d}, style: 3, pool: []});
-        const sheet = {players: ["A", "B", "C", "D", "E"].map(n => player(n, 3, 3, 3, 3)), plan: {}, bans: []};
-        assert.equal(pointsUsed(sheet), 40);
+        const player = (name, a, b, c) => ({name, lane: "top", skills: {farming: a, reactions: b, map_sense: c}, style: 3, pool: []});
+        const sheet = {players: ["A", "B", "C", "D", "E"].map(n => player(n, 3, 3, 3)), plan: {}, bans: []};
+        assert.equal(pointsUsed(sheet), 30);
         assert.equal(sheetProblem(sheet), "");
         sheet.players[0].skills.farming = 4;
         assert.match(sheetProblem(sheet), /2 points over/);

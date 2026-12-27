@@ -8,10 +8,10 @@ from copy import deepcopy
 from math import isfinite
 
 LANES = ["top", "jungle", "mid", "bottom", "bottom"]
-SKILLS = {"farming": "Farming", "reactions": "Reactions", "fight_sense": "Fight Sense", "map_sense": "Map Sense"}
+SKILLS = {"farming": "Farming", "reactions": "Reactions", "map_sense": "Map Sense"}
 PLAN = {"group_up": "Group Up", "objectives": "Objectives", "towers": "Towers"}
 COST = {1: 0, 2: 1, 3: 2, 4: 4, 5: 6}
-BUDGET = 40
+BUDGET = 30
 MAX_POOL = 3
 MAX_BANS = 5
 # Slots in draw order. The left team is blue and the right one picks first, so

@@ -23,7 +23,7 @@ The Delta Cup's bracket service (`relay-bracket.py`) is not touched.
   "version": 1,
   "players": [
     {"name": "Halyard", "lane": "top",
-     "skills": {"farming": 3, "reactions": 2, "fight_sense": 4, "map_sense": 2},
+     "skills": {"farming": 3, "reactions": 2, "map_sense": 2},
      "style": 3, "pool": ["dozer", "rivet", "bastion"]}
   ],
   "plan": {"group_up": 4, "objectives": 5, "towers": 2},
@@ -35,7 +35,7 @@ The Delta Cup's bracket service (`relay-bracket.py`) is not touched.
   first version: `top`, `jungle`, `mid`, `bottom`, `bottom`.
 - `name`: 1 to 16 characters from `[A-Za-z0-9 ._'&-]`, unique in the team.
 - `skills`: whole numbers 1 to 5; 3 is average. Cost 1→0, 2→1, 3→2, 4→4, 5→6.
-  The team's total may not pass **40** points (all 3s cost exactly 40).
+  The team's total may not pass **30** points (all 3s cost exactly 30).
 - `style`: 1 (Cautious) to 5 (Bold), free.
 - `pool`: 0 to 3 Voyagers, best first, by data file name (`data/<id>.tres`,
   `[a-z0-9_]{1,40}`), no repeats inside one pool. Two players may share one.
@@ -190,7 +190,7 @@ Public view:
 - `teams` in a match is `[blue, red]`.
 - `me`: `{"team": "t1", "sheet": {...}, "saved_at", "ready", "locked": bool,
   "next": {match row or null}, "used": ["dozer"], "live": {"match", "connect",
-  "password"} or null, "budget": 40, "reports": ["R1A"]}`. `used` holds the
+  "password"} or null, "budget": 30, "reports": ["R1A"]}`. `used` holds the
   Voyagers the team can't play again in this stage.
 - A team can't repeat a Voyager across its three league matches, or within
   the final. The list starts empty again for the final.

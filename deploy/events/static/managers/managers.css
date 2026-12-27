@@ -93,8 +93,8 @@ input[type=text].player-name:hover { border-bottom-color: var(--control) }
 input[type=text].player-name:focus { background: var(--inset); border-color: var(--line) }
 input[type=text].player-name[aria-invalid=true] { border-color: var(--bad) }
 .lane { color: var(--soft); font-size: 1rem }
-.skills { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.75rem }
-.skill { display: flex; align-items: center; justify-content: space-between; font-size: 1rem; min-height: 2.5rem }
+.skills { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 1.25rem }
+.skill { display: flex; flex-direction: column; align-items: flex-start; font-size: 1rem }
 .pips { position: relative; display: flex; height: 2.5rem; align-items: center; flex: none; border-radius: 4px }
 .pips i { width: var(--pitch); height: 100%; display: grid; place-items: center }
 .pips i::before { content: ""; width: var(--pip); height: var(--pip); border-radius: 3px; background: var(--well) }
@@ -239,6 +239,7 @@ details.plain { margin-top: .75rem; color: var(--soft) } .scroll { max-height: 1
   .player { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "pool" "skills" "style" }
   .slider .cell-label { position: static; clip-path: none; display: block }
   .skills, .plan, .help { grid-template-columns: minmax(0, 1fr) }
+  .skill { flex-direction: row; align-items: center; justify-content: space-between; min-height: 2.5rem }
   .effect { grid-template-columns: minmax(0, 1fr) }
   .pair { grid-template-columns: 1fr } .lineups { grid-template-columns: 1fr }
   dialog, dialog.wide, dialog.small-dialog { width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); padding: .875rem } .picker { height: calc(100dvh - 1rem) }
