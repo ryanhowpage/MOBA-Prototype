@@ -753,11 +753,11 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"tower_splash":
 			if _heard(info.get("source")):
 				play_at("tower_splash", pos)
-		"hit":
+		"hit", "hit_champion":
 			if not _heard(unit):
 				return
 			var src = info.get("source")
-			if unit.is_champion:
+			if sounds_like_voyager(unit):
 				play_at("hit_champion", pos)
 				if info.get("shield_broke", false):
 					play_at("shield_break", pos)
@@ -766,7 +766,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			elif unit is Monster and monster_sound(unit, "hit") != "":
 				play_monster(unit, "hit", pos)
 			elif not unit.is_ward:
-				var lane_noise: bool = src != null and is_instance_valid(src) and not src.is_champion
+				var lane_noise: bool = src != null and is_instance_valid(src) and not sounds_like_voyager(src)
 				play_at("hit", pos, -6.0 if lane_noise else 0.0)
 		"stunned":
 			var sa = info.get("ability")
@@ -1648,6 +1648,9 @@ func _on_unit_died(u, killer) -> void:
 	if not enabled or u == null or not is_instance_valid(u):
 		return
 	var pos: Vector3 = u.global_position
+	# Copies vanish without a kill. Lag emits its impact separately on a hit.
+	if u is Afterimage or u is Decoy:
+		return
 	var mine := _is_me(killer)
 	if u.is_champion:
 		var own := champion_sound(u, "death")
@@ -1882,12 +1885,15 @@ func _online_draft_track() -> String:
 ## Folder name for a champion's voice lines: the champion file's name
 ## (data/beepis.tres -> "beepis").
 func voice_id(champ) -> String:
-	if champ == null or not is_instance_valid(champ) or not ("data" in champ) or champ.data == null:
+	if not is_instance_valid(champ):
 		return ""
-	var path: String = champ.data.resource_path
+	var data = champ._data if champ is Afterimage else champ.get("data")
+	if data == null:
+		return ""
+	var path: String = data.resource_path
 	if path != "":
 		return path.get_file().get_basename()
-	return String(champ.data.display_name).to_lower()
+	return String(data.display_name).to_lower()
 
 
 ## Plays res://audio/voice/<champion>/<line>.<ogg|wav|mp3> from the champion,
@@ -1943,10 +1949,15 @@ func play_announcer(line: String) -> void:
 const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left"]
 
 
+## Copies keep the Voyager's sounds without counting as Voyagers in combat.
+func sounds_like_voyager(unit) -> bool:
+	return unit is Decoy or unit is Afterimage or unit.get("is_champion") == true
+
+
 ## `unit`'s basic attack sound from its attack look (attacks/<id>), or "".
 func voyager_attack_sound(unit) -> String:
 	var id := voice_id(unit)
-	if id == "" or not unit.get("is_champion"):
+	if id == "" or not sounds_like_voyager(unit):
 		return ""
 	for v in ATTACK_VARIANTS:
 		if champion_sound(unit, v) != "":

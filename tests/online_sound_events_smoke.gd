@@ -41,6 +41,7 @@ func _ready() -> void:
 		unit.set_meta("net_id", i + 1)
 		unit.puppet = true
 		add_child(unit)
+	_check_copies(server, me)
 	for online in [false, true]:
 		for kind in ["level_up", "skill_learn", "item_buy", "item_sell", "respawn", "ward_place", "ward_destroyed", "hit", "hit_champion", "hit_structure"]:
 			heard.clear()
@@ -127,3 +128,44 @@ func _ready() -> void:
 	server.free()
 	print("Online sound events: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
+
+
+func _check_copies(server: DedicatedServer, me: Unit) -> void:
+	var decoy := Decoy.new()
+	decoy.setup_puppet(0, load("res://data/mirage.tres"), 100.0)
+	var lag := Afterimage.new()
+	lag.setup_puppet(0, load("res://data/redshift.tres"), "Redshift", 1.0)
+	for copy in [decoy, lag]:
+		copy.puppet = true
+		copy.set_meta("net_id", 8)
+		add_child(copy)
+		var id := "mirage" if copy == decoy else "redshift"
+		check(Audio.voyager_attack_sound(copy) == "attacks/" + id, "E102 " + id)
+		for online in [false, true]:
+			for kind in ["attack", "hit"]:
+				heard.clear()
+				var info := {"source": me, "ranged": true}
+				if online:
+					server._on_game_fx(kind, copy, Vector3.ZERO, info)
+					for msg in server._effects_for(7, 0, server._collect_effects()):
+						Audio.play_net_event(FxDirector.decode(msg, func(n): return copy if n == 8 else null))
+				else:
+					Audio._on_fx(kind, copy, Vector3.ZERO, info)
+				var expected := "hit_champion" if kind == "hit" else "attacks/" + id
+				check(heard.count(expected) == 1, "E102 %s %s %s" % [online, id, kind])
+				for child in Audio.get_children():
+					if child.has_meta("mix_key"):
+						child.free()
+	lag.set_meta("skin", "redshift_neon_ronin")
+	check(Audio.champion_sound(lag, "attack") == "skins/redshift_neon_ronin_attack" and Audio.voyager_attack_sound(lag) == "", "E102 skin takes priority")
+	heard.clear()
+	Audio._on_unit_died(lag, null)
+	check(heard.is_empty(), "E102 silent expiry")
+	lag.puppet = false
+	Game.fx.connect(server._on_game_fx)
+	lag.take_damage(1.0, me)
+	Game.fx.disconnect(server._on_game_fx)
+	check(heard == ["hit_champion"], "E102 Lag break")
+	var events := server._effects_for(7, 0, server._collect_effects())
+	check(events.size() == 1 and events[0].e == "hit_champion", "E102 online Lag break")
+	decoy.free()

@@ -4224,13 +4224,13 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if is_server and world != null and CombatText.FX_KINDS.has(kind):
 		_queue_combat_text(kind, unit, pos, info)
 	if is_server and world != null and is_instance_valid(unit):
-		if kind in FxDirector.PERSONAL_SOUNDS or kind == "ward_place":
+		if kind in FxDirector.PERSONAL_SOUNDS or kind in ["ward_place", "hit_champion"]:
 			_queue_sound(kind, unit, pos)
 		elif kind == "hit" and not unit is Monster and not unit.is_ward:
 			# CampFx already sounds monster hits from their synced health.
 			var source = info.get("source")
-			var quiet: bool = is_instance_valid(source) and not source.is_champion
-			if unit.is_champion:
+			var quiet: bool = is_instance_valid(source) and not Audio.sounds_like_voyager(source)
+			if Audio.sounds_like_voyager(unit):
 				_queue_sound("hit_champion", unit, pos)
 				if info.get("shield_broke", false):
 					_queue_sound("shield_break", unit, pos)
@@ -4239,7 +4239,7 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			else:
 				_queue_sound("hit", unit, pos, quiet)
 	if is_server and world != null and (kind in FxCatalog.CALLDOWNS or kind in FxDirector.KINDS or kind in FxDirector.NET_KINDS \
-			or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and (unit.is_champion or unit is Minion or unit is Monster))):
+			or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and (Audio.sounds_like_voyager(unit) or unit is Minion or unit is Monster))):
 		var event := FxDirector.describe(kind, unit, pos, info)
 		if kind == "cast" and unit is Champion:
 			event["cast_teams"] = _cast_audience(unit)
