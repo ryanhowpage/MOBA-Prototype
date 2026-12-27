@@ -68,6 +68,7 @@ func _run() -> void:
 	_bad_saves()
 	_hud_key()
 	_draft_focus()
+	_queue_seats()
 	_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -291,6 +292,27 @@ func _draft_focus() -> void:
 	board._on_tile_input(click, "vesper")
 	_check(not board._search.has_focus(), "Clicking a draft tile releases search for Enter")
 	board.queue_free()
+
+
+func _queue_seats() -> void:
+	var lobby := DraftLobby.new()
+	add_child(lobby)
+	var net := DedicatedServer.new()
+	lobby.net = net
+	var seats := []
+	for t in 2:
+		var row := []
+		for i in 5:
+			row.append({"name": "Player" if i == 0 else "", "peer": t + 1 if i == 0 else 0, "ready": false, "held": false, "card": []})
+		seats.append(row)
+	net.lobby = {"first_team": -1, "comp": {"draft": "standard", "series": 1}, "phase": DedicatedServer.PHASE_LOBBY,
+			"queue_mode": "unranked", "ranked": "m1", "map": MatchSetup.MAP_PRIME, "team_size": 5,
+			"team_count": 2, "seats": seats, "you": 1, "leader": 1, "team": 0, "seat": 0}
+	lobby._refresh()
+	var labels := lobby.find_children("*", "Label", true, false)
+	_check(not labels.any(func(l): return l.text == "Click to take this seat" and l.is_visible_in_tree()), "Queue seats do not invite clicks")
+	lobby.free()
+	net.free()
 
 
 func _loading() -> void:

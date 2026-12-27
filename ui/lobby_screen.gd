@@ -1487,7 +1487,7 @@ func _draw_teams(drafting: bool) -> void:
 			elif seat.peer != 0:
 				line = "Ready" if seat.ready else "Not Ready"
 			elif not drafting:
-				line = "Click to take this seat" if _phase() == DedicatedServer.PHASE_LOBBY and not you else ""
+				line = "Click to take this seat" if _phase() == DedicatedServer.PHASE_LOBBY and not you and not _from_queue() else ""
 			var parts := VoyagerSelectLayout.seat(you)
 			parts.portrait.voyager = picked
 			parts.name.text = who
