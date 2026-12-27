@@ -46,9 +46,9 @@ def whole(value, low, high):
 def only_keys(data, keys, where):
     require(isinstance(data, dict), f"{where} is missing.")
     for key in data:
-        require(key in keys, f"{where} has an unknown setting: {str(key)[:40]}.")
+        require(key in keys, f"{where}: unknown setting {str(key)[:40]}.")
     for key in keys:
-        require(key in data, f"{where} is missing {key}.")
+        require(key in data, f"{where}: {key} is missing.")
 
 
 def default_sheet(slot=0):

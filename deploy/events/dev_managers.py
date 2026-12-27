@@ -267,7 +267,11 @@ def main():
                         help="play the night up to here first (final: two games of it; done: the whole night)")
     parser.add_argument("--seed", type=int, help="the same made-up numbers every time")
     parser.add_argument("--empty", action="store_true", help="don't create the night, to try the desk's setup form")
+    parser.add_argument("--pages", type=Path, help="serve the pages from this folder (default: static/managers here)")
     args = parser.parse_args()
+    if args.pages:
+        service.STATIC = args.pages.resolve()
+        manager_report.VOYAGERS = service.STATIC / "voyagers.json"
     logging.basicConfig(level=logging.INFO)
     root = Path(tempfile.mkdtemp(prefix="managers-dev-"))
     rng = random.Random(args.seed)
