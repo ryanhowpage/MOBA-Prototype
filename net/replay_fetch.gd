@@ -82,7 +82,11 @@ func _on_list(result: int, code: int, _headers: PackedStringArray, body: PackedB
 		return
 	for r in rows.slice(0, newest):
 		var file_name := str(r.get("name", "")) if r is Dictionary else ""
-		if ReplayShare.valid_name(file_name) and not FileAccess.file_exists(dir + "/" + file_name):
+		if not ReplayShare.valid_name(file_name):
+			continue
+		var local := FileAccess.open(dir.path_join(file_name), FileAccess.READ)
+		# Earlier servers could share a playable prefix of a live match.
+		if local == null or local.get_length() < int(r.get("bytes", 0)):
 			_queue.append(file_name)
 	if _queue.is_empty():
 		_done("")

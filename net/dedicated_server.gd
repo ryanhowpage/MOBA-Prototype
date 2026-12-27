@@ -461,6 +461,7 @@ var _spec_queue: Array = []
 ## Replay recording (--record): the recorder, its view state like a
 ## spectator's, and the effects of ticks it skipped.
 var record_decisions := false
+var _decision_part := ""
 var _decisions: DecisionLog
 var record_replays := false
 var replay_dir := "user://replays"
@@ -830,6 +831,7 @@ static func _configure_transport(peer: ENetMultiplayerPeer) -> void:
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
+	ReplayRecorder.recover(replay_dir)
 	if not comp.restore_event_series(3 if map_id == MatchSetup.MAP_DELTA else 2):
 		push_error("DedicatedServer: invalid event series options")
 		return ERR_INVALID_PARAMETER
@@ -1119,14 +1121,21 @@ func _start_decisions() -> void:
 		stem = _rec.path.get_basename()
 	var path := stem + ".dlog"
 	var suffix := 2
-	while FileAccess.file_exists(path):
+	while FileAccess.file_exists(path) or FileAccess.file_exists(path + ".part"):
 		path = "%s-%d.dlog" % [stem, suffix]
 		suffix += 1
 	_decisions = DecisionLog.new()
-	if not _decisions.open(path, PROTOCOL_VERSION, BuildInfo.label(), current_map(), seats_per_team(), team_count()):
+	if not _decisions.open(path + ".part", PROTOCOL_VERSION, BuildInfo.label(), current_map(), seats_per_team(), team_count()):
 		_decisions = null
-	elif _share != null:
-		_share.decisions_path = path
+	else:
+		_decision_part = path + ".part"
+
+
+func _close_decisions(winner := -1) -> void:
+	_decisions.close(winner)
+	if _decision_part != "":
+		ReplayRecorder.publish(_decision_part)
+		_decision_part = ""
 
 
 ## Starts a replay file for the match that just started (--record).
@@ -1138,7 +1147,7 @@ func _start_recording() -> void:
 		"team_count": team_count(), "team_names": comp.team_names.duplicate(),
 		"started_at": Time.get_datetime_string_from_system(true)}
 	_rec.reel = TopPlaysReel.new()
-	if not _rec.open(replay_dir, header, port):
+	if not _rec.open(replay_dir, header, port, true):
 		_rec = null
 		return
 	if _tournament() or ranked != null:
@@ -1176,7 +1185,7 @@ func _stop_recording() -> void:
 		_reel.cancel()
 		_reel = null
 	if _decisions != null:
-		_decisions.close()
+		_close_decisions()
 		_decisions = null
 		if replay_keep > 0:
 			var files := []
@@ -4463,7 +4472,7 @@ func _on_match_ended(team: int) -> void:
 	var rows := MatchStats.summary_rows(team)
 	var duration := Game.match_time
 	if _decisions != null:
-		_decisions.close(team)
+		_close_decisions(team)
 	_last_result = [team, rows, duration]
 	var wait := _results_wait(draft_rules.results_time)
 	for id in _peers:
@@ -4478,7 +4487,7 @@ func _on_match_ended(team: int) -> void:
 	if _rec != null:
 		_rec.flush()
 		_reel = _rec.reel
-		_reel.start(_rec.path)
+		_reel.start(_rec.writing_path)
 	var series_line := comp.on_match_won(team, _match_picks)
 	if comp.event_match != "" and comp.series_over:
 		restart_idle_clock()
