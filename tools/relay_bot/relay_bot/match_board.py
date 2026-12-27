@@ -188,9 +188,10 @@ class MatchBoard:
                                                   view=LobbyView(self))
 
     async def on_role(self, inter: discord.Interaction) -> None:
+        await inter.response.defer()
         role = discord.utils.get(inter.guild.roles, name=ROLE_NAME)
         if role is None:
-            await inter.response.send_message("The Playtester role isn't set up yet.", ephemeral=True)
+            await inter.followup.send("The Playtester role isn't set up yet.", ephemeral=True)
             return
         try:
             if role in inter.user.roles:
@@ -202,22 +203,22 @@ class MatchBoard:
         except discord.Forbidden:
             text = "I can't hand out that role yet (it needs to sit below mine). Ryan has been told."
             await self.bot.report("matches", RuntimeError("Playtester role is above Relay Keeper's role"))
-        await inter.response.send_message(text, ephemeral=True)
+        await inter.followup.send(text, ephemeral=True)
 
     async def on_over(self, inter: discord.Interaction) -> None:
+        await inter.response.defer()
         async with self.lock:
             st = self.state()
             match = next((m for m in st["matches"] if m.get("message") == inter.message.id), None)
             if match is None:
-                await inter.response.edit_message(view=None)
+                await inter.edit_original_response(view=None)
                 return
             players = [int(p[0]) for p in match["team1"] + match["team2"]]
             if inter.user.id not in players and not can_manage(inter.user):
-                await inter.response.send_message("Only this match's players can end it.", ephemeral=True)
+                await inter.followup.send("Only this match's players can end it.", ephemeral=True)
                 return
             mx.end_match(st, match["n"])
             self.save(st)
-            await inter.response.defer()
             await self.close_match(match, "is over")
             await self.refresh(st)
 
