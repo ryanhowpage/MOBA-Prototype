@@ -45,6 +45,7 @@ var _combo_flashes := {}
 ## Combo hits seen so far per bond name, to call out new ones.
 var _bond_fires := {}
 var _post_game: PostGameScreen
+var _surrender_notice := []
 var _objective_status := Label.new()
 ## Seconds the G prompt shows after your team stores a Signal Cell.
 const SIGNAL_HINT_SECONDS := 10.0
@@ -1427,7 +1428,15 @@ func freeze_scores() -> void:
 
 
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
-	if _feed != null and text != "":
+	if text == "":
+		return
+	if is_instance_valid(_post_game):
+		_post_game.show_notice(text, col)
+	elif text.ends_with(" team surrendered."):
+		# The deciding notice precedes match_ended. Do not carry a much
+		# earlier elimination through to the results of a three-team game.
+		_surrender_notice = [text, col, Time.get_ticks_msec()]
+	if _feed != null:
 		_feed.add_line(text, col)
 
 
@@ -1702,6 +1711,8 @@ func _show_post_game(winner_team: int) -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
 	add_child(_post_game)
+	if not _surrender_notice.is_empty() and Time.get_ticks_msec() - _surrender_notice[2] < 3000:
+		_post_game.show_notice(_surrender_notice[0], _surrender_notice[1])
 	# The Top Plays hide the HUD (ClientWorld.open_clips): what belongs to the
 	# results moves to a layer of its own.
 	if net != null and not net.replaying and (net.top_plays_coming or not net.top_plays.is_empty()):
