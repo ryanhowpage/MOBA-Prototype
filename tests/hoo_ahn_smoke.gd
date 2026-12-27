@@ -104,6 +104,31 @@ func pick(level: int, option: int) -> void:
 	c.recalculate_stats()
 
 
+func test_barrel_aim() -> void:
+	for delay in [1, 3, 5]:
+		var model := preload("res://entities/models/hoo_ahn.gd").new()
+		add_child(model)
+		model.setup(Color.WHITE, Color.BLUE)
+		model.cast_key = "E"
+		model.on_cast("keep_walking")
+		model.fire_at(Vector3.LEFT)
+		for i in 6:
+			model.update_state(STEP, 0.0, 5.0, false, false)
+		model.cast_key = "Q"
+		model.on_cast("scattershot")
+		for i in delay:
+			model.update_state(STEP, 0.0, 5.0, false, false)
+		var barrel := model._tube_b.global_basis.z
+		barrel.y = 0.0
+		check(barrel.angle_to(Vector3.BACK) < deg_to_rad(2.0), "Scattershot aims ahead after a sideways shot at frame %d" % delay)
+		model.fire_at(Vector3.RIGHT)
+		model.update_state(STEP, 0.0, 5.0, false, false)
+		barrel = model._tube_b.global_basis.z
+		barrel.y = 0.0
+		check(barrel.angle_to(Vector3.RIGHT) < deg_to_rad(2.0), "Keep Walking aims through a cut at frame %d" % delay)
+		model.free()
+
+
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
@@ -124,6 +149,7 @@ func _ready() -> void:
 	test_shells()
 	test_scattershot()
 	test_keep_walking()
+	test_barrel_aim()
 	test_groundbreaker()
 	test_last_call()
 	test_execute()

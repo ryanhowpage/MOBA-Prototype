@@ -207,6 +207,7 @@ func fire_at(point: Vector3) -> void:
 	_turn_to = atan2(way.x, way.z)
 	_turn = lerp_angle(_turn, _turn_to, 0.75)
 	_turn_left = 0.4
+	_aim_cut(_turn_to)
 	on_attack()
 
 
@@ -228,6 +229,12 @@ var _cut_weight := 0.0
 var _last_stride := 0.0
 var _stun_lid := 0.0
 var _wake_lid := 0.0
+
+
+# A new shot overrides the previous pose's yaw while the rest keeps easing.
+func _aim_cut(yaw: float) -> void:
+	if _cut_length > 0.0:
+		_cut_from[_cut_parts.find(_hull)].basis = Basis(Vector3.UP, yaw)
 
 
 func _take_pose() -> void:
@@ -290,6 +297,11 @@ func on_cast(kind: String) -> void:
 	_far = _open > 0.5
 	if _far and cast_key == "Q":
 		cast_len = AIM + 0.45
+	elif cast_key == "Q":
+		# Scattershot fires straight ahead, even just after Keep Walking.
+		_turn_left = 0.0
+		_turn = 0.0
+		_aim_cut(0.0)
 	elif not _far and cast_key == "R":
 		cast_len = JUMP + 0.35
 
