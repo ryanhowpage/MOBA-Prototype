@@ -335,6 +335,9 @@ def flashes(o, file):
 
 
 def in_step(o, file, what, least):
+    # OBS's video player starts its sound up to 80 ms off, so this only finds
+    # larger mistakes. With OBS's own sync test sources (test/test-input) in its
+    # place, a recording is a steady 13 ms off; OBS Studio's own, -31 to 6 ms.
     white, beeps, _ = flashes(o, file)
     offs = []
     for w in white:
@@ -342,7 +345,7 @@ def in_step(o, file, what, least):
         if b is not None and abs(b - w) < 0.4:
             offs.append((b - w) * 1000)
     offs.sort()
-    ok = len(offs) >= least and max(abs(offs[0]), abs(offs[-1])) < 60
+    ok = len(offs) >= least and max(abs(offs[0]), abs(offs[-1])) < 100
     check(ok, f"{what}: sound and picture in step ({len(offs)} flashes, sound {offs[0]:+.0f} to {offs[-1]:+.0f} ms)" if offs else f"{what}: sound and picture in step (no flashes found: {len(white)} white, {len(beeps)} beeps)")
 
 
