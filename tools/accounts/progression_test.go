@@ -399,7 +399,7 @@ func TestBadgesAndTesters(t *testing.T) {
 // everyone for two weeks, then a Key; founders don't get it for free.
 func TestNewVoyager(t *testing.T) {
 	f := setup(t, true)
-	day := f.time.Truncate(24 * time.Hour).Add(48 * time.Hour)
+	day := f.time.UTC().Truncate(24 * time.Hour).Add(48 * time.Hour)
 	raw := strings.Replace(string(progressionJSON), `"voyagers": [`, `"voyagers": [{"id":"nova","class":"mage","added":"`+day.Format(time.DateOnly)+`"},`, 1)
 	raw = strings.Replace(raw, `"founders_before": ""`, `"founders_before": "`+f.time.Add(time.Hour).UTC().Format(time.RFC3339)+`"`, 1)
 	raw = strings.Replace(raw, `"main": false`, `"main": true`, 1)
@@ -510,5 +510,15 @@ func TestHeldVoyager(t *testing.T) {
 		if _, e := loadProgression([]byte(text)); e == nil {
 			t.Fatal("held and out at once")
 		}
+	}
+}
+
+func TestMidweekRotation(t *testing.T) {
+	start := time.Date(2027, 4, 8, 0, 0, 0, 0, time.UTC)
+	p := progression{NewOpenDays: 14, RotationClass: 2, classes: []string{"mage"}, rotationByClass: map[string][]string{"mage": {"a", "b"}}}
+	p.Voyagers = []progressionVoyager{{ID: "b", added: start.AddDate(0, 0, -14)}}
+	end := start.Unix()
+	if !slices.Equal(p.open("main", end-1).Rotation, p.open("main", end).Rotation) || p.open("main", end).has("b") || !p.open("main", p.weekEnds(end)).has("b") {
+		t.Fatal("rotation must wait for weekly reset")
 	}
 }
