@@ -14,7 +14,7 @@ func _init() -> void:
 		"R": ["FFAE1A", "FFE88A"],
 		"passive": ["FFC22E", "FFF0A8"],
 	}
-	moments = ["pulse", "sink", "burst"]
+	moments = ["orbit", "sink", "burnout"]
 	stuff = ["fire", "stone"]
 	# Low flames lick up out of the nest, and sparks off the eggs on the blade.
 	body_fx = {"fx": [

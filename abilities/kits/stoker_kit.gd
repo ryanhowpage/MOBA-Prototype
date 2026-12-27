@@ -302,7 +302,8 @@ func counter_text() -> String:
 
 func present(_delta: float) -> void:
 	if AbilityFx.enabled() and not is_guest():
-		FxKit.of("passive:stoker").wear(self)
+		FxKit.script_for({"key": "passive:stoker", "skin": VoyagerSkins.worn(c)}).wear(self)
+		SkinKit.painting = null
 
 
 static func make_zone(_kind: String) -> KitZone:
@@ -341,4 +342,5 @@ class CoalBed extends KitZone:
 	func present(_delta: float) -> void:
 		if not _drawn and AbilityFx.enabled():
 			_drawn = true
-			FxKit.of("stoker:W").bed(self)
+			FxKit.script_for(FxCatalog.recipe("stoker:W", "", caster if is_instance_valid(caster) else self)).bed(self)
+			SkinKit.painting = null

@@ -17,9 +17,9 @@ func _init() -> void:
 		"R": ["FF9E1A", "FFE08A"],
 		"passive": ["FFB02A", "FFE8A8"],
 	}
-	moments = ["sink", "pulse", "detonate"]
+	moments = ["pulse", "sink", "crater"]
 	stuff = ["stone", "fire"]
-	# kill = "walking_volcano"
+	kill = "walking_volcano"
 	body_fx_forms = [
 		# Asleep: one thread of smoke past the lid.
 		{"fx": [_smoke(3, 0.05, 0.4), _hearth(0.0), _steam()]},
