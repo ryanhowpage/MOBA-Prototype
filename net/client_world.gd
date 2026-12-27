@@ -414,6 +414,7 @@ func _sync_effect_pause() -> void:
 		return
 	if not _effects_paused:
 		_effects_paused = true
+		Audio.pause_match_cues(true)
 		child_entered_tree.connect(_freeze_effect)
 		for n in get_children():
 			_freeze_effect(n)
@@ -427,6 +428,7 @@ func _sync_effect_pause() -> void:
 
 func _resume_effects() -> void:
 	_effects_paused = false
+	Audio.pause_match_cues(false)
 	child_entered_tree.disconnect(_freeze_effect)
 	for pair in _frozen_modes:
 		var n = pair[0]

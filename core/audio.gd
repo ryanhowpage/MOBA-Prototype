@@ -275,6 +275,8 @@ var _team_systems = null
 var _was_in_match := false
 var _settings_panel = null
 var _music_found := false
+# Match cues use a separate clock because Audio also runs menus and music.
+var _match_clock := Node.new()
 var _music_tweens: Array = []
 ## The champion select screen while it's open (weak, so it can be freed).
 var _select_ref: WeakRef = null
@@ -284,6 +286,8 @@ var _lobby_ref: WeakRef = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_match_clock.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_match_clock)
 	# No speakers on a dedicated server.
 	enabled = not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless"
 	silent_run = is_silent_run(OS.get_cmdline_args())
@@ -306,6 +310,16 @@ func _ready() -> void:
 	if enabled:
 		_settings_panel = load("res://ui/audio_settings.gd").new()
 		add_child(_settings_panel)
+
+
+func pause_match_cues(frozen: bool) -> void:
+	_match_clock.process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_PAUSABLE
+
+
+func _match_delay(seconds: float) -> Signal:
+	var delay := _match_clock.create_tween()
+	delay.tween_interval(seconds)
+	return delay.finished
 
 
 func _process(_delta: float) -> void:
@@ -1344,7 +1358,7 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 		# live target to check then; without one it would sound at a stale spot.
 		if target == null:
 			return
-		await get_tree().create_timer(dur, false).timeout
+		await _match_delay(dur)
 		if not is_instance_valid(target) or not target.alive or not target.targetable or (target.has_method("in_stasis") and target.in_stasis()):
 			return
 		pos = target.global_position
@@ -1620,12 +1634,13 @@ func stop_charge(unit) -> void:
 ## Salvage claim or a teleport succeeded, and the sound is as long as a recall.
 func _end_channel_after(p: AudioStreamPlayer3D, secs: float) -> void:
 	var sound: WeakRef = weakref(p)
-	get_tree().create_timer(secs, false).timeout.connect(func() -> void:
+	_match_delay(secs).connect(func() -> void:
 		var player := sound.get_ref() as AudioStreamPlayer3D
 		if player == null:
 			return
 		_recall_channels = _recall_channels.filter(func(c: Array) -> bool: return c[0] != player)
-		var tw := player.create_tween()
+		var tw := _match_clock.create_tween()
+		player.tree_exiting.connect(tw.kill, CONNECT_ONE_SHOT)
 		tw.tween_property(player, "volume_db", -60.0, 0.15)
 		tw.tween_callback(player.queue_free))
 
@@ -2036,7 +2051,7 @@ func play_death_moment(u, pos: Vector3) -> bool:
 		p.pitch_scale *= pitch
 	# Skipped if the match was left or reloaded before the body vanished.
 	var world_id := Game.world.get_instance_id() if is_instance_valid(Game.world) else 0
-	get_tree().create_timer(VoyagerMoments.BODY_GONE, false).timeout.connect(func() -> void:
+	_match_delay(VoyagerMoments.BODY_GONE).connect(func() -> void:
 		if not is_instance_valid(Game.world) or Game.world.get_instance_id() != world_id:
 			return
 		var p2 := play_at(gone, pos, 0.0, "death_vanish")

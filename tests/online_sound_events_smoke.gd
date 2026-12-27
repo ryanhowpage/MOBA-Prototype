@@ -124,10 +124,48 @@ func _ready() -> void:
 	server._on_game_fx("hit", ward, Vector3.ZERO, {})
 	check(server._effects_for(7, 0, server._collect_effects()).is_empty(), "hidden ward")
 	Game.vision = null
+	await _check_channel_pause(me)
 	Game.player = null
 	server.free()
 	print("Online sound events: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
+
+
+func _check_channel_pause(me: Unit) -> void:
+	var world := ClientWorld.new()
+	world.net = DedicatedServer.new()
+	Audio.play_net_event({"e": "channel_start", "unit": me, "dur": 0.4})
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	var sound = Audio._channel_players.get(me.get_instance_id())
+	Game.paused = true
+	world._sync_effect_pause()
+	check(is_instance_valid(sound) and sound.stream_paused, "E124 channel paused")
+	await get_tree().create_timer(0.7).timeout
+	Game.paused = false
+	world._sync_effect_pause()
+	check(is_instance_valid(sound) and not sound.stream_paused, "E124 channel resumes")
+	await get_tree().create_timer(0.2).timeout
+	check(Audio.has_channel(me), "E124 remaining channel time")
+	if is_instance_valid(sound):
+		var initial_db: float = sound.volume_db
+		var elapsed := 0.0
+		while is_instance_valid(sound) and sound.volume_db == initial_db and elapsed < 0.6:
+			await get_tree().process_frame
+			elapsed += get_process_delta_time()
+		check(is_instance_valid(sound) and sound.volume_db < initial_db, "E124 fade starts")
+		if is_instance_valid(sound):
+			var fading_db: float = sound.volume_db
+			Game.paused = true
+			world._sync_effect_pause()
+			await get_tree().create_timer(0.3).timeout
+			check(is_instance_valid(sound) and sound.volume_db == fading_db, "E124 fade paused")
+			Game.paused = false
+			world._sync_effect_pause()
+	await get_tree().create_timer(0.3).timeout
+	check(not Audio.has_channel(me), "E124 channel ends after resume")
+	world.net.free()
+	world.free()
 
 
 func _check_copies(server: DedicatedServer, me: Unit) -> void:
