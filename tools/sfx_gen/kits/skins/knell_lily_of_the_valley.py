@@ -87,6 +87,8 @@ def touch(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The great blossom droops and rings once on the floor (0.62 s); she folds the leaves round herself, and one small bell is left.
-    folds = mix(*[at(leaf(r, 0.34, 1.0 - 0.12 * i), 0.8 + 0.2 * i) for i in range(3)])
-    return cut(room(r, mix(leaf(r, 0.5, 0.6), at(mix(deep_flower(r, DEEP * 0.75, 1.0, 0.6), thud(0.36, 130, 52, 0.09)), 0.62) * 1.1, at(mix(thud(0.3, 120, 50, 0.08), cloth(r, 0.3, 0.9) * 0.6), 0.9) * 0.6, folds, at(glass_bell(r, ROW[1], 0.45), 1.42) * 0.5, rain(r, 1.5, 18) * 0.4), "deck", 0.18), 1.8, 0.3)
+    # The leaves fold round her from 0.2 s, the great blossom rings once on the floor (1.15 s), and one small bell is left.
+    folds = mix(*[at(leaf(r, 0.36, 0.9 - 0.08 * i), 0.18 + 0.27 * i) for i in range(4)])
+    knees = mix(thud(0.3, 125, 52, 0.08), cloth(r, 0.3, 0.9) * 0.6)
+    blossom = mix(deep_flower(r, DEEP * 0.75, 0.75, 0.6), thud(0.36, 130, 52, 0.09))
+    return cut(room(r, mix(folds, at(knees, 0.95) * 0.5, at(blossom, 1.15) * 1.2, at(glass_bell(r, ROW[1], 0.35), 1.55) * 0.45, rain(r, 1.5, 18) * 0.4), "deck", 0.16), 1.95, 0.35)

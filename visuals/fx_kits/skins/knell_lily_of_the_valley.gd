@@ -157,7 +157,7 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## The great blossom rings once as it touches the floor; what stays when she
 ## is gone is a small bent plant with one white bell, that rings and fades.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	const RINGS := 0.62
+	const RINGS := 1.15
 	const LAST := 1.55
 	MomentKit.later(root, RINGS, func() -> void:
 		_hoops(root, 2.0 * sc, 2, 0.12, 0.8)
