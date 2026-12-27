@@ -132,6 +132,7 @@ static func fire_bolt(t: TrussBuild, target) -> void:
 		dmg *= a.tower_share
 	Game.emit_fx("truss_bolt", t, target.global_position, {"target": target, "ability": a, "source": src})
 	var hit_a := a.duplicate()
+	hit_a.single_bolt = true
 	hit_a.slow_pct = 0.0
 	hit_a.stun_duration = 0.0
 	AbilityRunner.hit(src, target, dmg, hit_a)
