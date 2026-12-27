@@ -256,6 +256,8 @@ static func ink_rim(rim: StandardMaterial3D) -> void:
 ## After a model is built: rounds its box parts, repaints bodies the model
 ## made itself (a dark material with a glowing team edge is a body) in the
 ## faction paint, turns those team edges into ink and caps bright glow parts.
+## The rounded boxes have no distance LODs yet: most are never drawn under a
+## sculpted mesh, so whoever draws one calls add_lods() for it.
 ## `keep` lists the shared materials setup() already styled; team-colored glow
 ## stays as bright as the team strips.
 static func finish(model: Node3D, id: String, team: Color, tint: Color, keep: Array = []) -> void:
@@ -263,7 +265,7 @@ static func finish(model: Node3D, id: String, team: Color, tint: Color, keep: Ar
 	var done := {}
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		if frac > 0.0 and not mi.has_meta("sharp"):
-			_soften(mi, frac)
+			_soften(mi, frac, false)
 		var mat = mi.material_override
 		if not (mat is StandardMaterial3D) or mat in keep or done.has(mat):
 			continue
@@ -297,16 +299,18 @@ static func _near(a: Color, b: Color) -> bool:
 
 ## Rounded box meshes by size and roundness, shared by every model.
 static var _round_cache := {}
+## Those made without distance LODs so far -> their surface arrays.
+static var _without_lods := {}
 ## Segments along each box edge; the curve gets most of them.
 const ROUND_SUBDIV := 4
 
 
-static func _soften(mi: MeshInstance3D, frac: float) -> void:
+static func _soften(mi: MeshInstance3D, frac: float, lods := true) -> void:
 	var mesh = mi.mesh
 	if mesh is BoxMesh:
 		var bm: BoxMesh = mesh
 		var surf_mat: Material = bm.material
-		mi.mesh = rounded_box(bm.size, frac)
+		mi.mesh = rounded_box(bm.size, frac, lods)
 		if surf_mat != null and mi.material_override == null:
 			mi.material_override = surf_mat
 	elif mesh is CylinderMesh and mesh.radial_segments < 20:
@@ -321,10 +325,13 @@ static func _soften(mi: MeshInstance3D, frac: float) -> void:
 
 
 ## A box of `size` whose edges are rounded by `frac` of half its thinnest side
-## (0 sharp, 1 fully round like a capsule).
-static func rounded_box(size: Vector3, frac: float) -> Mesh:
+## (0 sharp, 1 fully round like a capsule). Without `lods` it waits for
+## add_lods() to get its distance LODs.
+static func rounded_box(size: Vector3, frac: float, lods := true) -> Mesh:
 	var key := "%.3f,%.3f,%.3f|%.2f" % [size.x, size.y, size.z, frac]
 	if _round_cache.has(key):
+		if lods:
+			add_lods(_round_cache[key])
 		return _round_cache[key]
 	var r: float = minf(size.x, minf(size.y, size.z)) * 0.5 * clampf(frac, 0.0, 0.98)
 	var bm := BoxMesh.new()
@@ -351,9 +358,33 @@ static func rounded_box(size: Vector3, frac: float) -> Mesh:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TANGENT] = null
-	var am := lod_mesh(arr)
+	var am: ArrayMesh
+	if lods:
+		am = lod_mesh(arr)
+	else:
+		am = ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		_without_lods[am] = arr
 	_round_cache[key] = am
 	return am
+
+
+## Gives a box from rounded_box() the distance LODs it was made without.
+static func add_lods(mesh: Mesh) -> void:
+	if not _without_lods.has(mesh):
+		return
+	var arrays: Array = _without_lods[mesh]
+	_without_lods.erase(mesh)
+	if DisplayServer.get_name() == "headless" and not lods_when_headless:
+		return
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if _lods_later:
+		_late_lods.append([mesh, im, WorkerThreadPool.add_task(im.generate_lods.bind(25.0, 60.0, []), false, "Mesh LODs")])
+		return
+	im.generate_lods(25.0, 60.0, [])
+	mesh.clear_surfaces()
+	im.get_mesh(mesh)
 
 
 ## An ArrayMesh of one triangle surface with distance LODs: the game camera
