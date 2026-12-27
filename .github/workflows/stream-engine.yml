@@ -56,7 +56,5 @@ jobs:
       - run: python tools/stream_engine/test.py RelayEngine/bin/64bit/RelayEngine.exe --out out --only ${{ matrix.tests }} --ffmpeg "$(ls -d /c/ProgramData/chocolatey/lib/ffmpeg*/tools/ffmpeg/bin/ffmpeg.exe | xargs cygpath -m)"
         env:
           PYTHONUTF8: "1"
-      - if: matrix.tests == 'live'
-        run: for b in 32 64; do time RelayEngine/core/win-capture/data/get-graphics-offsets$b.exe | head -c 400 || true; done
       - if: failure()
         run: for f in $(find out -name "*.log*"); do echo "== $f"; tail -n 150 "$f"; done

@@ -12,11 +12,14 @@
 typedef int socklen_t;
 #else
 #include <arpa/inet.h>
+#include <poll.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #define closesocket close
+#define WSAPoll poll
+#define WSAPOLLFD pollfd
 #define SD_BOTH SHUT_RDWR
 #endif
 
@@ -97,15 +100,33 @@ struct Server::Client {
 	}
 
 	// Exactly n bytes, or false when the other side is gone.
+	// Windows doesn't wake a thread that waits in recv when its connection is
+	// closed here, so it looks up now and then.
+	bool receive()
+	{
+		for (;;) {
+			WSAPOLLFD p = {};
+			p.fd = socket;
+			p.events = POLLIN;
+			int ready = WSAPoll(&p, 1, 200);
+			if (ready > 0)
+				break;
+			std::lock_guard<std::mutex> l(mutex);
+			if (closing)
+				return false;
+		}
+		char part[65536];
+		int got = (int)recv(socket, part, sizeof part, 0);
+		if (got > 0)
+			buffer.append(part, got);
+		return got > 0;
+	}
+
 	bool read(std::string &out, size_t n)
 	{
-		while (buffer.size() < n) {
-			char part[65536];
-			int got = (int)recv(socket, part, sizeof part, 0);
-			if (got <= 0)
+		while (buffer.size() < n)
+			if (!receive())
 				return false;
-			buffer.append(part, got);
-		}
 		out = buffer.substr(0, n);
 		buffer.erase(0, n);
 		return true;
@@ -253,13 +274,9 @@ void Server::write_loop(std::shared_ptr<Client> c)
 bool Server::handshake(Client &c)
 {
 	size_t end;
-	while ((end = c.buffer.find("\r\n\r\n")) == std::string::npos) {
-		char part[4096];
-		int got = (int)recv(c.socket, part, sizeof part, 0);
-		if (got <= 0 || c.buffer.size() > 16384)
+	while ((end = c.buffer.find("\r\n\r\n")) == std::string::npos)
+		if (c.buffer.size() > 16384 || !c.receive())
 			return false;
-		c.buffer.append(part, got);
-	}
 	std::string head = c.buffer.substr(0, end + 2);
 	c.buffer.erase(0, end + 4);
 	auto header = [&](const std::string &name) -> std::string {

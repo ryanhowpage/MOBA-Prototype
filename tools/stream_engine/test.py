@@ -132,6 +132,13 @@ class Remote:
         except Refused as e:
             return e.code
 
+    def looks(self, name, x, y, color):
+        """Whether a source has a color at a spot; not while it has no picture yet."""
+        try:
+            return near(pixels(self, name)[y][x], color)
+        except Refused:
+            return False
+
     def saw(self, name, seconds=10, **fields):
         def look():
             return next((d for n, d in self.events if n == name and all(d.get(k) == v for k, v in fields.items())), None)
@@ -143,12 +150,12 @@ class Remote:
 class Program:
     """The engine, started in a folder of its own."""
 
-    def __init__(self, exe, folder, *extra):
+    def __init__(self, exe, folder, *extra, fps=30):
         self.folder = pathlib.Path(folder)
         self.data = self.folder / "data"
         self.data.mkdir(parents=True, exist_ok=True)
         if not (self.data / "profile.json").exists():
-            (self.data / "profile.json").write_text(json.dumps({"Video": {"BaseCX": 1280, "BaseCY": 720, "OutputCX": 1280, "OutputCY": 720, "FPSNum": 30, "FPSDen": 1}}))
+            (self.data / "profile.json").write_text(json.dumps({"Video": {"BaseCX": 1280, "BaseCY": 720, "OutputCX": 1280, "OutputCY": 720, "FPSNum": fps, "FPSDen": 1}}))
         self.out = open(self.folder / "console.log", "ab")
         self.file = self.data / "remote.json"
         old = self.file.read_text() if self.file.exists() else ""
@@ -342,8 +349,8 @@ def in_step(o, file, what, least):
 def flash_scene(o, c):
     clip = o.out / "flash.mkv"
     if not clip.exists():
-        subprocess.run([o.ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=640x360:r=30:d=60,geq=lum='if(lt(mod(T\\,1)\\,0.1)\\,235\\,16)':cb=128:cr=128",
-                        "-f", "lavfi", "-i", "aevalsrc='if(lt(mod(t\\,1)\\,0.1)\\,0.6*sin(2*PI*1000*t)\\,0)':s=48000:d=60", "-c:v", "libx264", "-preset", "ultrafast", "-g", "30", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(clip)], check=True)
+        subprocess.run([o.ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=640x360:r=60:d=60,geq=lum='if(lt(mod(T\\,1)\\,0.1)\\,235\\,16)':cb=128:cr=128",
+                        "-f", "lavfi", "-i", "aevalsrc='if(lt(mod(t\\,1)\\,0.1)\\,0.6*sin(2*PI*1000*t)\\,0)':s=48000:d=60", "-c:v", "libx264", "-preset", "ultrafast", "-g", "60", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(clip)], check=True)
     item = c("CreateInput", sceneName="Scene", inputName="Flash", inputKind="ffmpeg_source", inputSettings={"is_local_file": True, "local_file": str(clip), "looping": True})["sceneItemId"]
     c("SetSceneItemTransform", sceneName="Scene", sceneItemId=item, sceneItemTransform={"boundsType": "OBS_BOUNDS_STRETCH", "boundsWidth": 1280, "boundsHeight": 720, "positionX": 0, "positionY": 0})
     check(until(lambda: c("GetMediaInputStatus", inputName="Flash")["mediaState"] == "OBS_MEDIA_STATE_PLAYING", 10), "plays a video with sound")
@@ -351,7 +358,7 @@ def flash_scene(o, c):
 
 def test_live(o):
     """Going live, recording and clips at once, and a short outage"""
-    e = Program(o.engine, o.out / "live")
+    e = Program(o.engine, o.out / "live", fps=60)
     c = e.link(events=0xFFF | 1 << 16)
     flash_scene(o, c)
     check(until(lambda: any(max(ch[1] for ch in i["inputLevelsMul"]) > 0.2 for n, d in c.events if n == "InputVolumeMeters" for i in d["inputs"]), 5), "sends sound levels")
@@ -472,7 +479,7 @@ def test_windows(o):
     page = o.out / "windows" / "page.html"
     page.write_text("<body style='margin:0;background:transparent'><div style='width:640px;height:720px;background:#00ff00'></div><script>setTimeout(()=>document.querySelector('div').style.background='#ff00ff',3000)</script>")
     c("CreateInput", sceneName="Scene", inputName="Page", inputKind="browser_source", inputSettings={"is_local_file": True, "local_file": str(page), "width": 1280, "height": 720, "css": ""})
-    ok = until(lambda: near(pixels(c, "Scene")[90][80], (255, 0, 255)), 30, 0.5)
+    ok = until(lambda: c.looks("Scene", 80, 90, (255, 0, 255)), 30, 0.5)
     check(ok and near(pixels(c, "Scene")[90][240], (0, 0, 0)), "shows a web page, see-through where it is empty, and its scripts run")
     title = f"Relay Test: {os.getpid()}"
     window = subprocess.Popen([sys.executable, "-c", f"import tkinter as t;w=t.Tk();w.title({title!r});w.geometry('640x360+40+40');w.configure(bg='#ff8000');w.mainloop()"])
@@ -488,7 +495,7 @@ def test_windows(o):
         c("SetCurrentProgramScene", sceneName="Desk")
         for method, name in ((2, "Windows 10's way"), (1, "the old way")):
             c("SetInputSettings", inputName="Window", inputSettings={"window": value, "method": method})
-            check(until(lambda: near(pixels(c, "Window")[45][80], (255, 128, 0)), 15, 0.5), f"captures a window, {name}")
+            check(until(lambda: c.looks("Window", 80, 45, (255, 128, 0)), 15, 0.5), f"captures a window, {name}")
         c("CreateInput", sceneName="Desk", inputName="Sound", inputKind="wasapi_process_output_capture", inputSettings={"window": value, "priority": 1})
     for name, kind, field in (("Camera", "dshow_input", "video_device_id"), ("Mic", "wasapi_input_capture", "device_id"), ("PC", "wasapi_output_capture", "device_id")):
         c("CreateInput", sceneName="Desk", inputName=name, inputKind=kind, inputSettings={})
