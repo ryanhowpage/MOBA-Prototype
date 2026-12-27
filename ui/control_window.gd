@@ -20,7 +20,6 @@ var _free: Button
 var _vision: Button
 var _clean: Button
 var _graph: Button
-var _obs: Button
 var _cameras: Array[Button] = []
 var _save: Button
 var _fight: Button
@@ -116,8 +115,6 @@ func _build() -> void:
 	_vision = _button(buttons, func() -> void: hud.cycle_vision())
 	_clean = _button(buttons, func() -> void: hud.set_hud_hidden(hud.visible), true)
 	_graph = _button(buttons, func() -> void: hud.toggle_graph(), true)
-	var link := ObsLink.instance(get_tree())
-	_obs = _button(buttons, func() -> void: link.set_on(not link.on), true)
 	middle.add_child(_said)
 
 	var side := _panel(columns, "Jump On The Map", 320)
@@ -228,10 +225,6 @@ func _process(delta: float) -> void:
 	_label(_vision, "Vision: %s" % hud.vision_label().capitalize(), "spectate_vision")
 	_label(_clean, "Clean Shot", "spectate_hide_hud", not hud.visible)
 	_label(_graph, "Gold Graph", "spectate_gold_graph", hud.graph_shown())
-	var link := ObsLink.instance(get_tree())
-	_obs.text = "OBS: %s" % link.short_state()
-	_obs.tooltip_text = link.note
-	_obs.set_pressed_no_signal(link.on)
 	var cameras := ShotFinder.cameras()
 	for i in _cameras.size():
 		_cameras[i].visible = i < cameras.size() or _save.button_pressed
