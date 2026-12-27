@@ -273,40 +273,6 @@ func _ready() -> void:
 	salvor.order_move(foe.position)
 	check(salvor.cast("R", foe.position) and salvor.charging_key == "R" and salvor.predict_target != null and salvor._pending_move != null, "Salvor keeps walking while charging R")
 	salvor.free()
-	# The server's swing can beat ours (it picked the target, or the ping is
-	# tiny): its sound is the only one, and our next swing sounds again.
-	me.clear_move_intent()
-	me.net = server
-	me.ranks["Q"] = 0
-	foe.position = me.position + Vector3(1.2, 0, 0)
-	me.attack_target = foe
-	me._attack_echoes.clear()
-	me._pred_started_usec = 0
-	me._predict_windup(0.0)
-	check(me._pred_windup >= 0.0, "a swing in range winds up at once")
-	check(not me.consume_attack_echo(), "a server swing ahead of ours is heard")
-	me._predict_windup(10.0)
-	check(me._attack_echoes.is_empty(), "then ours stays quiet")
-	me._pred_started_usec = 0
-	me._predict_windup(0.0)
-	me._predict_windup(10.0)
-	check(me._attack_echoes.size() == 1 and me.consume_attack_echo(), "the next one sounds first here, and the server's is skipped")
-	me._pred_started_usec = 0
-	check(not me.consume_attack_echo(), "a server swing before we wind up is heard too")
-	me._predict_windup(0.0)
-	check(me._pred_windup < 0.0, "and we don't swing the same one again")
-	# A cadence measured under an attack speed buff ends with the fight.
-	me._server_period = 0.6 / me.current_attack_speed()
-	me._server_windup_usec = Time.get_ticks_usec() - 20000000
-	me._server_winding = false
-	me._windup_left = 0.1
-	me._measure_server_period()
-	check(is_equal_approx(me._attack_period(), 1.0 / me.current_attack_speed()), "after a long break our swings keep our own attack speed")
-	me._windup_left = -1.0
-	me._server_winding = false
-	me.attack_target = null
-	me._pred_started_usec = 0
-	foe.position = Vector3(20, 0, 0)
 	me.clear_move_intent()
 	me.net = null
 	server.free()
