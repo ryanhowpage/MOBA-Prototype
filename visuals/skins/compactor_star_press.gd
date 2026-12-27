@@ -15,6 +15,7 @@ func _init() -> void:
 	moments = ["halo", "implode", "beacon"]
 	stuff = ["light", "star"]
 	forms = 3
+	kill = "diamond_works"
 	body_fx_forms = [
 		# Form 1 still smokes a little, with a spark of starlight in it.
 		{"fx": [

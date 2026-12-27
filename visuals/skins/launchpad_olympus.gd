@@ -11,6 +11,7 @@ const LIGHT := ["FFB52E", "FFE08A", "FFFDF0"]
 func _init() -> void:
 	glow = "FFD98A"
 	forms = 3
+	kill = "olympus"
 	body_fx_forms = [
 		# The clay lamp burns; launches kick up dry dust.
 		{"hide": HIDE, "fx": [
