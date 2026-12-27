@@ -391,15 +391,17 @@ var _last_render_usec := 0
 
 
 var _effects_paused := false
-var _frozen_modes := {}
-var _frozen_sounds := {}
+## Lists, not dictionaries keyed by node: once two freed keys shared an
+## address, a loop over the dictionary never ends.
+var _frozen_modes := []
+var _frozen_sounds := []
 
 
 func _freeze_effect(n: Node) -> void:
 	if not n is Node3D or n is Unit or n is Camera3D or n is Jammer or n is TowerRuin or _stage.has(n.get_instance_id()):
 		return
 	if n.process_mode != Node.PROCESS_MODE_DISABLED:
-		_frozen_modes[n] = n.process_mode
+		_frozen_modes.append([n, n.process_mode])
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 
 
@@ -419,15 +421,16 @@ func _sync_effect_pause() -> void:
 	for n in Audio.get_children():
 		if n is AudioStreamPlayer3D and n.playing and not n.stream_paused:
 			n.stream_paused = true
-			_frozen_sounds[n] = true
+			_frozen_sounds.append(n)
 
 
 func _resume_effects() -> void:
 	_effects_paused = false
 	child_entered_tree.disconnect(_freeze_effect)
-	for n in _frozen_modes:
+	for pair in _frozen_modes:
+		var n = pair[0]
 		if is_instance_valid(n) and not n.is_queued_for_deletion():
-			n.process_mode = _frozen_modes[n]
+			n.process_mode = pair[1]
 	_frozen_modes.clear()
 	for sound in _frozen_sounds:
 		if is_instance_valid(sound):
