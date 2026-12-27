@@ -3,4 +3,5 @@ extends SkinKit
 
 
 func _init() -> void:
-	glow = "E8F0E0"
+	glow = "FFE9A8"
+	body_fx = {}
