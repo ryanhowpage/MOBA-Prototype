@@ -1,10 +1,13 @@
 package stream
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"net/http"
 	"time"
 
@@ -42,8 +45,7 @@ func (e *engine) showFilm(rw http.ResponseWriter, r *http.Request, at func() rem
 	if out.Flush() != nil {
 		return
 	}
-	// The next edge goes along with each picture: a browser shows one only once
-	// it knows where it ends.
+	// The next edge goes along with each picture, so that its end is known.
 	show := func(picture []byte) error {
 		fmt.Fprintf(rw, "Content-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(picture))
 		rw.Write(picture)
@@ -54,6 +56,9 @@ func (e *engine) showFilm(rw http.ResponseWriter, r *http.Request, at func() rem
 		if e.connected() != nil {
 			ask["sourceName"] = source()
 			watchFilm(r.Context(), at(), ask, show)
+			// Never an old picture. Twice, as Chromium shows one when the next begins.
+			show(blank)
+			show(blank)
 		}
 		select {
 		case <-r.Context().Done():
@@ -62,8 +67,19 @@ func (e *engine) showFilm(rw http.ResponseWriter, r *http.Request, at func() rem
 	}
 }
 
+// blank is a black pixel, which fills the picture's place.
+var blank = func() []byte {
+	var b bytes.Buffer
+	jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, 1, 1)), nil)
+	return b.Bytes()
+}()
+
+// filmPause is how long the engine may send nothing. It sends every picture,
+// changed or not, unless the source has none.
+var filmPause = 5 * time.Second
+
 // watchFilm opens a link of its own to the engine and hands on its pictures,
-// until either side ends it.
+// until either side ends it or the pictures stop coming.
 func watchFilm(ctx context.Context, at remote, ask obj, show func([]byte) error) error {
 	ws, err := greetOBS(at.port, at.password, 0)
 	if err != nil {
@@ -75,6 +91,7 @@ func watchFilm(ctx context.Context, at remote, ask obj, show func([]byte) error)
 		return err
 	}
 	for {
+		ws.SetReadDeadline(time.Now().Add(filmPause))
 		kind, raw, err := ws.ReadMessage()
 		if err != nil {
 			return err

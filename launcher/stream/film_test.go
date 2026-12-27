@@ -19,6 +19,8 @@ import (
 // A film goes on over a break in the engine's link, names the right source, and
 // closes that link once the page stops asking.
 func TestFilm(t *testing.T) {
+	defer func(was time.Duration) { filmPause = was }(filmPause)
+	filmPause = 300 * time.Millisecond
 	asked, gone := make(chan obj, 9), make(chan bool, 9)
 	up := websocket.Upgrader{}
 	links := 0
@@ -49,6 +51,7 @@ func TestFilm(t *testing.T) {
 		ws.WriteJSON(obj{"op": 7, "d": obj{"requestStatus": obj{"result": true, "code": 100}}})
 		ws.WriteMessage(websocket.BinaryMessage, []byte("one"))
 		if first {
+			ws.ReadMessage() // sends no more, but stays open
 			return
 		}
 		ws.WriteMessage(websocket.BinaryMessage, []byte("two"))
@@ -71,7 +74,7 @@ func TestFilm(t *testing.T) {
 	}
 	_, with, _ := mime.ParseMediaType(got.Header.Get("Content-Type"))
 	parts := multipart.NewReader(got.Body, with["boundary"])
-	for _, want := range []string{"one", "one", "two"} {
+	for _, want := range []string{"one", string(blank), string(blank), "one", "two"} {
 		p, err := parts.NextPart()
 		if err != nil {
 			t.Fatal(err)
