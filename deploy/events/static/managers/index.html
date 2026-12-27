@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>Manager Night</title>
+<link rel="stylesheet" href="/static/managers.css">
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" id="brand" href="#night">Manager Night</a>
+  <nav class="tabs" id="tabs" aria-label="Pages" hidden>
+    <a href="#sheet" data-view="sheet">Team Sheet</a>
+    <a href="#night" data-view="night">The Night</a>
+    <a href="#report" data-view="report">Reports <span class="dot" id="newReport" hidden>New</span></a>
+  </nav>
+  <button type="button" class="btn quiet" id="signOut" hidden>Sign Out</button>
+</header>
+<main id="main" tabindex="-1">
+  <div id="notices" aria-live="polite"></div>
+  <form id="signIn" class="panel sign-in" hidden>
+    <h1>Sign In</h1>
+    <p class="soft">Enter the private code you got for tonight. It opens your team sheet, so don't share it.</p>
+    <label for="code">Your Code</label>
+    <div class="line">
+      <input id="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" required aria-describedby="signInError">
+      <button class="btn primary">Sign In</button>
+    </div>
+    <label class="check"><input type="checkbox" id="showCode"> Show Code</label>
+    <p class="error" id="signInError" role="alert"></p>
+  </form>
+  <section id="view-sheet" class="view" hidden></section>
+  <section id="view-night" class="view" hidden></section>
+  <section id="view-report" class="view" hidden></section>
+</main>
+<noscript><p class="panel">This page needs JavaScript. Turn it on and load the page again.</p></noscript>
+</body>
+</html>
