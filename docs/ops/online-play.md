@@ -136,13 +136,6 @@ The online loading card shows the spells and relics chosen in the current draft.
   (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
   Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:
   a bot series cast from the home screen to the last result with those orders.
-- **OBS link:** the app switches the scenes of the OBS Studio on the same
-  computer (`core/obs_link.gd`, obs-websocket): Waiting, Draft, Match, Replay
-  and Results. Link OBS and Set Up Scenes are on the app's home screen; the
-  scenes go in a collection of their own, "The Relay Broadcast". It switches
-  only when the moment changes, and never away from a scene of the caster's
-  own. It needs OBS 31 or newer with its WebSocket server on. Test:
-  `obs_link_smoke` (`--real-obs` runs it against an open OBS).
 - **Broadcast tools:** a spectator also has **O**, the auto
   director, which follows the Voyager in the biggest fight (enemy Voyagers
   close by count most, then allies and missing health) and only cuts to
