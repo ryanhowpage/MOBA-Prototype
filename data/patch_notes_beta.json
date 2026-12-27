@@ -1,9 +1,6 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-26","title":"98 more skins: every Voyager now has a Dock and an Orbit skin","notes":[
-			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Rover's Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale."
-		]},
 		{"date":"2026-12-25","title":"A new skin for every Voyager; The Shop; Strafe's Hot Mags: attack-move keeps her walking, and her guns point at the target","notes":[
 			"New: 78 new skins that change more than colors, one for every Voyager. They have their own models and loading screen art. DEV testers can wear them all; they are not for sale.",
 			"New: The first four top tier skins: Sun Eater Corona, Broken Idol Null, Dragonworks Regolith and Moon Hunter Vesper. They change form at levels 6 and 12, have their own ability effects and sounds, and mark your takedowns at the edge of your screen. Turn that last part off with Skin Effects On Kills in Settings. A banner, a title and a ward look come with each.",
