@@ -1,10 +1,21 @@
 extends SkinKit
-## Queen Of Dreams (Flagship).
+## Queen Of Dreams (Flagship): a sleeper with a candle, then a night sky of paper
+## moons and stars, then the queen with a dream in every window of her wings.
 
 
 func _init() -> void:
 	glow = "E0C8FF"
 	forms = 3
+	colors = {
+		"passive": ["DCC8FF", "FFF4DC"],
+		"Q": ["DCC8FF", "FFF6E8"],
+		"W": ["C9AEFA", "FFF4DC"],
+		"E": ["D6C0FF", "FFF6E8"],
+		"R": ["CDB2FF", "FFEFC8"],
+	}
+	moments = ["halo", "launch", "dissolve"]
+	stuff = ["light", "star"]
+	kill = "queen_of_dreams"
 	# The bedside candle; the later forms give off nothing by themselves.
 	body_fx_forms = [
 		{"fx": [

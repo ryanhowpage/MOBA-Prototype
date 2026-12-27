@@ -325,6 +325,7 @@ func present(_delta: float) -> void:
 			continue
 		if not _drawn.has(t) or not is_instance_valid(_drawn[t]):
 			_drawn[t] = DustMarks.new()
+			_drawn[t].rec = FxCatalog.recipe("passive:torpor", "", c)
 			t.add_child(_drawn[t])
 		_drawn[t].show_dust(on[t][0], on[t][1])
 
@@ -339,11 +340,14 @@ class DustMarks extends Node3D:
 	const WARN := 1.5
 	var _moths: Array[Node3D] = []
 	var _left := 0.0
+	## The dust in the skin of the Torpor who laid it.
+	var rec := {}
 
 	func show_dust(n: int, left: float) -> void:
 		_left = left
 		while _moths.size() < n:
-			var m := preload("res://visuals/fx_kits/torpor.gd").settled_moth()
+			var m: Node3D = FxKit.script_for(rec).settled(rec)
+			SkinKit.painting = null
 			add_child(m)
 			_moths.append(m)
 		while _moths.size() > n:
@@ -428,21 +432,22 @@ class SnowZone extends KitZone:
 		if not AbilityFx.enabled():
 			return
 		visible = Game.viewer_sees_landing(team, global_position)
-		var rec := FxCatalog.recipe("torpor:R")
-		var look := FxKit.of(rec.key)
+		var rec := FxCatalog.recipe("torpor:R", "", self)
 		if _mat == null:
 			_mat = AbilityFx.ground_decal(self, Vector3.ZERO, rec, radius, AbilityFx.STUN_EDGE, rec.ground)
 			var rim := AbilityData.new()
 			rim.stun_duration = 1.0
 			AbilityFx.mark_zone(_mat, team, rim)
-			look.gather(self, radius, delay - (total - left))
+			FxKit.script_for(rec).gather(self, radius, delay - (total - left))
+			SkinKit.painting = null
 		_mat.set_shader_parameter("progress", clampf((total - left) / maxf(delay, 0.01), 0.0, 1.0))
 		_mat.set_shader_parameter("fade", clampf(left / 0.4, 0.0, 1.0))
 		if snowing() and not has_node("Snowfall"):
 			var fall := Node3D.new()
 			fall.name = "Snowfall"
 			add_child(fall)
-			look.fall(fall, radius, left)
+			FxKit.script_for(rec).fall(fall, radius, left)
+			SkinKit.painting = null
 		_show_rings(rec)
 
 	## A pale ring under each enemy inside, brighter the sleepier they get.
