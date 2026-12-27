@@ -15,6 +15,7 @@ const HEIGHT := PIN_SIZE * 2 + ROW_GAP
 const COL_DIM := Color(0.7, 0.7, 0.7)
 
 var shop: ShopPanel = null
+var recap: DeathRecapPanel
 ## Panels that use the same spot (the talent and stat point pickers): while
 ## one shows, the strip hides. Quick buy keeps buying either way.
 var blockers: Array = []
@@ -87,6 +88,9 @@ func _set_offer(item_name: String, price: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if recap != null and recap.open and recap.visible:
+		visible = false
+		return
 	if shop == null or shop.champ == null or not is_instance_valid(shop.champ) or shop.quick_buy == null:
 		visible = false
 		return

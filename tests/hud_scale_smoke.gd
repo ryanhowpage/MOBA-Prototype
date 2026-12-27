@@ -79,6 +79,16 @@ func _run() -> void:
 				_check(line.get_theme_font("font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT,
 						-1, line.get_theme_font_size("font_size")).x <= line.size.x, "E110 Start Here fits")
 				card.queue_free()
+				hud._talents.hide()
+				hud._stat_points.hide()
+				var recap := hud._death_recap
+				recap.open = true
+				recap.show()
+				hud._quick_buy._process(0.0)
+				_check(not hud._quick_buy.visible, "E111 full recap hides Buy Next")
+				recap.open = false
+				hud._quick_buy._process(0.0)
+				_check(hud._quick_buy.visible, "E111 Buy Next returns")
 		if count == 5:
 			get_window().size = Vector2i(1280, 720)
 			get_window().content_scale_factor = 1.3

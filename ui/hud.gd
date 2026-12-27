@@ -328,6 +328,7 @@ func _ready() -> void:
 	_load_shop_size()
 	_quick_buy = QuickBuyBar.new()
 	_quick_buy.shop = _shop
+	_quick_buy.recap = _death_recap
 	# The talent and stat pickers sit in the same spot: the strip waits for them.
 	_quick_buy.blockers = [_talents, _stat_points, _relic_picker]
 	add_child(_quick_buy)
@@ -1009,6 +1010,8 @@ func _update_death_recap(dead: bool) -> void:
 	# and the ally portraits and minimap.
 	var span := _announcement_span(8.0, screen.x - 8.0, bottom - h, bottom)
 	for c: Control in [_talents, _stat_points, _quick_buy]:
+		if c == _quick_buy and p.open:
+			continue
 		if c.is_visible_in_tree() and c.get_global_rect().end.y > bottom - h and c.get_global_rect().position.y < bottom:
 			span.x = maxf(span.x, c.get_global_rect().end.x + 8.0)
 	if p.open:
