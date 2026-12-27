@@ -39,7 +39,7 @@ Settings are in `/etc/moba/managers.env`. Restart `relay-managers.service` after
 
 | What you see | What to do |
 | --- | --- |
-| A start fails with "Server Full" or another refusal | The sheets are unlocked again. Fix the cause, then start again. In a round, only the match that failed starts again |
+| A start fails with "Server Full" or another refusal | The sheets are unlocked again. A finished match keeps its place for up to about two minutes while people read the results, so wait that long first. Fix the cause, then start again. In a round, only the match that failed starts again |
 | A start fails with "No answer" | The sheets stay locked. Wait a minute and press Start again. The service finds the match if it did start, with the same passwords |
 | A live match's server is gone and no result came | Void the match with a reason, then start it again. Managers can change their sheets in between. Its picks don't count as used |
 | A game must not count | Void it. This works until a later part of the night depends on it: league matches until the final starts, a final game until the next one starts |

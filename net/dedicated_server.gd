@@ -521,6 +521,11 @@ var _sheet_game_over := false
 ## Seconds the lobby waits for viewers before that draft (--bot-start-delay).
 var bot_start_delay := 60.0
 var _manager_log: ManagerMatchLog = null
+## After the results, its viewers get this long to read them. Then the server
+## closes, so the next round has room.
+const SHEET_GOODBYE_MS := 60000
+var _sheet_goodbye_ms := 0
+const SHEET_OVER := "This match is over. Your report is on the Manager Night page."
 const BOTS_ONLY := "Bots play every seat in this match. Join as a spectator to watch."
 var draft: Draft = null
 var _draft_dirty := false
@@ -1283,6 +1288,8 @@ func _abandoned_tournament(now: int) -> bool:
 func _idle_exit_seconds() -> int:
 	if _sheet_game_due():
 		return 0
+	if _sheet_game_over and idle_timeout > 0 and _spectators.is_empty() and _pending.is_empty():
+		return mini(20, idle_timeout)
 	if idle_timeout <= 0 or _human_count() > 0 or not _spectators.is_empty() or not _referees.is_empty() or not _held_seats.is_empty():
 		return 0
 	if comp.event_match != "" and comp.series_over:
@@ -1305,6 +1312,9 @@ func _process(delta: float) -> void:
 	_flush()
 	net_usec = Time.get_ticks_usec() - t0
 	var now := Time.get_ticks_msec()
+	if _sheet_goodbye_ms > 0 and now >= _sheet_goodbye_ms:
+		for id in _spectators.keys():
+			_disconnect_account(id, SHEET_OVER)
 	if _human_count() > 0 or not _spectators.is_empty() or not _referees.is_empty():
 		_occupied_ms = now
 	elif not _held_seats.is_empty():
@@ -4732,6 +4742,8 @@ func _back_to_lobby() -> void:
 	_manager_log = null
 	if not _sheets.is_empty():
 		BotSheet.clear()
+		if _sheet_game_over and idle_timeout > 0:
+			_sheet_goodbye_ms = Time.get_ticks_msec() + SHEET_GOODBYE_MS
 		Game.picked_bot_lanes = [[], [], []]
 	_selection = {}
 	_selected_first = -1

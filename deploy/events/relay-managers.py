@@ -325,7 +325,8 @@ class Managers:
         for i, row in enumerate(rows):
             if not isinstance(row, dict):
                 raise Error(400, "Each team needs a name and a manager.")
-            team, manager = (str(row.get(k) or "").strip() for k in ("name", "manager"))
+            # One space between words, as the match server writes a team's name.
+            team, manager = (" ".join(str(row.get(k) or "").split()) for k in ("name", "manager"))
             if not re.fullmatch(r"[A-Za-z0-9 ._'&-]{1,20}", team):
                 raise Error(400, f"Team {i + 1} needs a name of 1 to 20 letters, numbers, spaces and . _ ' & -")
             if not 1 <= len(manager) <= 24 or not manager.isprintable():

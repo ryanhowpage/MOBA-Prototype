@@ -357,6 +357,9 @@ class NightTest(ServiceTest):
                     dict(teams=names[:3] + [dict(name="ok", manager="")])):
             with self.subTest(bad):
                 self.assertTrue(self.desk("create", 400, **dict(good, **bad))["error"])
+        # The match server writes one space, and the result is matched by name.
+        self.create(teams=[dict(name=" Team   B ", manager="M  M")] + names[1:])
+        self.assertEqual({k: self.app.team("t1")[k] for k in ("name", "manager")}, {"name": "Team B", "manager": "M M"})
         self.desk("start", match="R1A")
         self.assertIn("already started", self.desk("create", 409, **good)["error"])
         # Old results with the same event ID would count at once, so the ID can't be used again.
