@@ -24,6 +24,7 @@ const (
 	castCamera     = "Caster 1 Camera"
 	castCamera2    = "Caster 2 Camera"
 	castWaiting    = "Waiting"
+	castStandings  = "Standings"
 )
 
 // castScenes are the ones a finished set up always has. Collections from
@@ -347,13 +348,21 @@ func (e *engine) readWebcams(c *obsClient) {
 			s, _ := got["inputSettings"].(map[string]any)
 			now[i], there[i] = str(s, kind.cameraField), true
 		}
+		if now[i] == "" && there[i] {
+			if got, err := c.call("GetInputSettings", obj{"inputName": castCalls[i]}); err == nil {
+				s, _ := got["inputSettings"].(map[string]any)
+				if w := str(s, kind.windowField); w != "" {
+					now[i] = callPrefix + w
+				}
+			}
+		}
 	}
 	e.mu.Lock()
 	e.webcams, e.webcamThere = now, there
 	e.mu.Unlock()
 }
 
-// setWebcam gives a caster (0 or 1) a webcam, or none. The game moves the
+// setWebcam gives a caster (0 or 1) a webcam, a Discord call, or none. The game moves the
 // frames to fit, as it follows what OBS has.
 func (e *engine) setWebcam(who int, value string) error {
 	e.work.Lock()
@@ -375,10 +384,33 @@ func (e *engine) setWebcam(who int, value string) error {
 		return errors.New("The broadcast scenes have no place for this camera yet. Press Set Up Scenes in the Spectator")
 	}
 	if value != "" && value == was[1-who] {
+		if strings.HasPrefix(value, callPrefix) {
+			return errors.New("The other caster has that call")
+		}
 		return errors.New("The other caster has that webcam. Windows gives a webcam to one of them at a time")
 	}
-	if _, err := c.call("SetInputSettings", obj{"inputName": castCameras[who], "inputSettings": obj{kind.cameraField: value}, "overlay": true}); err != nil {
+	window, call := strings.CutPrefix(value, callPrefix)
+	webcam := value
+	if call {
+		if !isDiscord(window) {
+			return errors.New("That is not a Discord window")
+		}
+		if err := makeCall(c, who, window); err != nil {
+			return err
+		}
+		if err := setCall(c, who, window); err != nil {
+			return err
+		}
+		webcam = ""
+	}
+	// The new one is in before the old one goes, so the frame stays.
+	if _, err := c.call("SetInputSettings", obj{"inputName": castCameras[who], "inputSettings": obj{kind.cameraField: webcam}, "overlay": true}); err != nil {
 		return err
+	}
+	if !call && strings.HasPrefix(was[who], callPrefix) {
+		if err := setCall(c, who, ""); err != nil {
+			return err
+		}
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -389,8 +421,8 @@ func (e *engine) setWebcam(who int, value string) error {
 		e.set.LastWebcams[who] = was[who]
 	}
 	if who == 0 {
-		if value != "" {
-			e.set.Camera = value // Play has the same one
+		if webcam != "" {
+			e.set.Camera = webcam // Play has the same one
 		}
 		e.set.CastCamera = e.set.Camera
 	}

@@ -87,6 +87,8 @@ type engine struct {
 	camerasAt              time.Time
 	webcams                [2]string // each caster's webcam in OBS, "" for none
 	webcamThere            [2]bool   // the scenes have a place for it
+	calls                  []choice  // Discord's open windows
+	hasCall, callOn        bool      // the scenes have the call's sound, and it is on
 	told                   [2]string // the casters' names the game has
 }
 
@@ -502,6 +504,10 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	e.micOn, e.gameOn, e.pcOn = micOn, gameOn, pcOn
 	e.mu.Unlock()
 	if cast {
+		hasCall, callOn := e.hasInput(c, castCallSound), on(castCallSound)
+		e.mu.Lock()
+		e.hasCall, e.callOn = hasCall, callOn
+		e.mu.Unlock()
 		e.readWebcams(c)
 		e.tellNames(c)
 	} else {
@@ -515,6 +521,7 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 		}
 		if cast {
 			e.findDevices(c)
+			e.findCalls(c)
 			return nil
 		}
 		return e.findWindows(c)
@@ -806,7 +813,7 @@ func (e *engine) toggleSound(which string) error {
 	e.mu.Lock()
 	mic, pc := e.mic, e.pc
 	e.mu.Unlock()
-	name := map[string]string{"mic": mic, "game": e.settings().gameSound(), "pc": pc}[which]
+	name := map[string]string{"mic": mic, "game": e.settings().gameSound(), "pc": pc, "call": castCallSound}[which]
 	if name == "" {
 		return errors.New("OBS has no such sound source")
 	}
@@ -829,6 +836,8 @@ func (e *engine) toggleSound(which string) error {
 		e.micOn = on
 	case "game":
 		e.gameOn, e.pcOn = on, e.pcOn && !on
+	case "call":
+		e.callOn = on
 	case "pc":
 		e.pcOn, e.gameOn = on, e.gameOn && !on
 	}

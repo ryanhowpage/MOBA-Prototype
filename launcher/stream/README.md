@@ -24,3 +24,7 @@ Settings are in `%LOCALAPPDATA%\RelaySpectator\stream-settings.json`.
 `assets.sh` copies the portraits and joins the music for the overlay (needs ffmpeg); `../build.sh` runs it. Test with `go test .`; `obs_test.go` says how to run against a real OBS. `go run -tags studio .. DIR -play` serves the page on Linux.
 
 `../../tools/stream_deck` is the Stream Deck plugin: `build.py` packs it, `test.js` tests it. Its caster keys talk to the game (`core/caster_deck.gd`).
+
+## Casters somewhere else
+
+`calls.go`: a caster's camera can be a Discord call popped out into its own window. The app makes "Caster 1 Call" / "Caster 2 Call" (window capture) over their webcam's place and "Caster Call Sound" (Discord's sound) in every broadcast scene. The capture matches the window's title, so a closed call shows nothing instead of Discord's main window. Turning the camera off leaves the voice on. The frames and names are the game's (`core/obs_link.gd`); with one camera on, its frame has both casters' names.

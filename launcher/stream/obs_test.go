@@ -352,6 +352,10 @@ func TestRealCast(t *testing.T) {
 		for i, s := range castScenes {
 			_, err = c.call("CreateScene", obj{"sceneName": s})
 			must(s, err)
+			if s == "Draft" {
+				_, err = c.call("CreateInput", obj{"sceneName": s, "inputName": castCamera2, "inputKind": kind.camera, "inputSettings": obj{}})
+				must(castCamera2, err)
+			}
 			if i > 0 {
 				continue
 			}
@@ -364,6 +368,33 @@ func TestRealCast(t *testing.T) {
 		must("open", e.do(order{Action: "set_up"}))
 	}
 	wait("ready", func() bool { return e.obsState == obsReady && e.mic == castMic && e.micOn && e.gameOn })
+	if wins := os.Getenv("RELAY_OBS_WINDOWS"); wins != "" { // a picture stands in for the call
+		window := filepath.Join(wins, "claude.png")
+		for range 2 {
+			must("make the call", makeCall(c, 1, window))
+		}
+		must("call", setCall(c, 1, window))
+		items, err := c.call("GetSceneItemList", obj{"sceneName": "Draft"})
+		must("draft", err)
+		if got := names(items, "sceneItems", "sourceName"); !slices.Equal(got, []string{castCamera2, castCalls[1], castCallSound}) {
+			t.Fatal("Draft has", got)
+		}
+		e.readWebcams(c)
+		var raw []byte
+		for range 20 { // OBS loads the picture in its own time
+			if raw, err = e.picture(e.faceOf(1), 320); err == nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		must("the call's picture", err)
+		img, err := jpeg.Decode(bytes.NewReader(raw))
+		must("the call's picture", err)
+		if r, g, b, _ := img.At(160, 90).RGBA(); e.faceOf(1) != castCalls[1] || r+g+b < 0x4000 {
+			t.Fatal("the call shows nothing:", e.webcams, r, g, b)
+		}
+		must("call sound", e.toggleSound("call"))
+	}
 	_, err = c.call("SetCurrentProgramScene", obj{"sceneName": "Match"})
 	must("match", err)
 	must("hide", e.hide())

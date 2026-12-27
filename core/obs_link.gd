@@ -44,6 +44,10 @@ const PAGE := "Waiting Page"
 ## What the app and this call the casters' names in the events they send.
 const NAMES := "relay_casters"
 const CAMERAS := ["Caster 1 Camera", "Caster 2 Camera"]
+## A Discord call's window in place of a caster's webcam. The app makes these
+## (launcher/stream/calls.go), and `webcams` has them as CALL + the window.
+const CALLS := ["Caster 1 Call", "Caster 2 Call"]
+const CALL := "call:"
 const LEFT := "Set up stopped, as OBS moved to another scene collection. Press Set Up Scenes to finish"
 const RETRY_SECONDS := 3.0
 const ANSWER_SECONDS := 10.0
@@ -61,6 +65,7 @@ static var picture_kind := "window_capture" if OS.has_feature("windows") else "x
 ## The same for a webcam, and the setting that says which one.
 static var camera_kind := "dshow_input" if OS.has_feature("windows") else "v4l2_input"
 static var camera_field := "video_device_id" if OS.has_feature("windows") else "device_id"
+static var window_field := "window" if OS.has_feature("windows") else "capture_window"
 
 var on := false
 ## Linked, and OBS said which scenes it has.
@@ -341,7 +346,7 @@ func _on_event(kind: String, data: Dictionary) -> void:
 				_look()
 		"InputSettingsChanged":
 			# A webcam picked in the app, or in OBS.
-			if data.get("inputName", "") in CAMERAS and ready_to_switch and not setting_up:
+			if data.get("inputName", "") in CAMERAS + CALLS and ready_to_switch and not setting_up:
 				_cameras_changed()
 		"CustomEvent":
 			var names = data.get(NAMES)
@@ -493,13 +498,25 @@ func _name_caster(i: int, text: String) -> void:
 	_save()
 	for list: Array in _shown.values():
 		for cam: Dictionary in list:
-			if cam.who == i:
-				cam.name = casters[i]
+			cam.name = _name_of(cam.who)
+
+
+## What goes under caster `i`'s camera. With only one camera on, the casters
+## sit together in front of it, so it has both names.
+func _name_of(i: int) -> String:
+	if webcams[1 - i] != "":
+		return casters[i]
+	return " & ".join(casters.filter(func(n: String) -> bool: return n != ""))
 
 
 ## Gives caster `i` the webcam `value`, or none.
 func set_webcam(i: int, value: String) -> void:
+	if value.begins_with(CALL):
+		return _tell() # picked in the app, which makes its source
+	var called: bool = webcams[i].begins_with(CALL)
 	await _call("SetInputSettings", {"inputName": CAMERAS[i], "inputSettings": {camera_field: value}})
+	if called:
+		await _call("SetInputSettings", {"inputName": CALLS[i], "inputSettings": {window_field: ""}})
 	await _read_cameras()
 	_tell()
 
@@ -529,6 +546,7 @@ func _read_once() -> void:
 	var ws := _ws
 	var picked := ["", ""]
 	var list := []
+	var calls := []
 	var found := false
 	if collection == COLLECTION:
 		for i in CAMERAS.size():
@@ -537,21 +555,27 @@ func _read_once() -> void:
 				continue
 			found = true
 			picked[i] = str(got.data.get("inputSettings", {}).get(camera_field, ""))
+			if picked[i] == "":
+				var call := await _call("GetInputSettings", {"inputName": CALLS[i]})
+				var shown := str(call.data.get("inputSettings", {}).get(window_field, ""))
+				if shown != "":
+					picked[i] = CALL + shown
+					calls.append(["Discord Call", picked[i]])
 			var listed := func(value: String) -> bool: return list.any(func(cam: Array) -> bool: return cam[1] == value)
 			# A webcam that is unplugged is only on the list of its own source.
-			if not list.is_empty() and (picked[i] == "" or listed.call(picked[i])):
+			if not list.is_empty() and (picked[i] == "" or picked[i].begins_with(CALL) or listed.call(picked[i])):
 				continue
 			var items := await _call("GetInputPropertiesListPropertyItems", {"inputName": CAMERAS[i], "propertyName": camera_field})
 			for item: Dictionary in items.data.get("propertyItems", []):
 				var value := str(item.get("itemValue", ""))
 				if value != "" and not listed.call(value):
 					list.append([str(item.get("itemName", "")), value])
-			if picked[i] != "" and not listed.call(picked[i]):
+			if picked[i] != "" and not picked[i].begins_with(CALL) and not listed.call(picked[i]):
 				list.append([picked[i], picked[i]])
 	if _ws != ws:
 		return
 	webcams = picked
-	webcam_list = list
+	webcam_list = list + calls
 	has_cameras = found
 	if found:
 		await _place_cameras()
@@ -589,9 +613,10 @@ func _place_cameras() -> void:
 		shown[s] = []
 		var boxes := ObsLooks.boxes(s, used.size(), three)
 		for item: Dictionary in got.data.get("sceneItems", []):
-			var i := CAMERAS.find(item.get("sourceName", ""))
+			var n := str(item.get("sourceName", ""))
+			var i := maxi(CAMERAS.find(n), CALLS.find(n))
 			var order := used.find(i)
-			if i < 0 or order < 0 or order >= boxes.size() or not item.get("sceneItemEnabled", true):
+			if i < 0 or order < 0 or order >= boxes.size() or (n in CALLS) != webcams[i].begins_with(CALL) or not item.get("sceneItemEnabled", true):
 				continue
 			var now := _item_box(item)
 			if not ObsLooks.every_box(s).any(func(b: Rect2) -> bool: return _same(now, _scaled(ObsLooks.picture(b), k))):
@@ -601,12 +626,12 @@ func _place_cameras() -> void:
 				return
 			if not _same(now, want):
 				await _put({"sceneName": s}, int(item.sceneItemId), want, true)
-			shown[s].append({"box": boxes[order], "name": casters[i], "who": i})
+			shown[s].append({"box": boxes[order], "name": _name_of(i), "who": i})
 	if stale.call():
 		return
 	for list: Array in shown.values():
 		for cam: Dictionary in list:
-			cam.name = casters[cam.who]
+			cam.name = _name_of(cam.who)
 	_shown = shown
 
 

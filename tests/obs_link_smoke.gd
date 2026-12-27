@@ -176,13 +176,34 @@ func _looks() -> void:
 	var cams := ObsLink.cameras(get_tree(), "Draft")
 	_check(cams.size() == 1 and cams[0].name == "Ana" and cams[0].box == ObsLooks.boxes("Draft", 1)[0], "one webcam gets one frame with its caster's name (%s)" % [cams])
 	_check(_at("Draft", one) == _box("Draft", 0, 1) and _at("Standings", one) == _box("Standings", 0, 1) and _at("Match", one) == _box("Match", 0, 1), "and stands in it")
+	_link.set_caster(1, "Ben")
+	_check(ObsLink.cameras(get_tree(), "Draft")[0].name == "Ana & Ben" and ObsLink.cameras(get_tree(), "Match")[0].name == "Ana & Ben", "one camera for two casters has both names")
 	await _link.set_webcam(1, "side")
+	_check(ObsLink.cameras(get_tree(), "Draft").map(func(cam: Dictionary) -> String: return cam.name) == ["Ana", "Ben"], "two cameras have one each")
+	_link.set_caster(1, "")
 	_check(_at("Draft", one) == _box("Draft", 0, 2) and _at("Draft", two) == _box("Draft", 1, 2) and _at("Standings", two) == _box("Standings", 1, 2), "a second one makes room")
 	_check(ObsLink.cameras(get_tree(), "Match").size() == 1, "the match keeps to one")
 	_obs.cameras[one] = {ObsLink.camera_field: ""}
 	_obs._event("InputSettingsChanged", {"inputName": one, "inputSettings": {}})
 	await _until(func() -> bool: return _link.webcams[0] == "" and _at("Draft", two) == _box("Draft", 1, 1), 3.0)
 	_check(_link.webcams == ["", "side"], "a webcam changed in the app or in OBS is noticed (%s)" % [_link.webcams])
+	await _link.set_webcam(0, "desk")
+	# The app gives caster 2 a Discord call: its own source, over their webcam.
+	var call: String = ObsLink.CALLS[1]
+	for s in ["Draft", "Standings"]:
+		_obs.items[s].append(call)
+		_obs.move(s, call, _at(s, two))
+	_obs.inputs[call] = true
+	_obs.cameras[call] = {ObsLink.window_field: "Our Call:Chrome:Discord.exe"}
+	_obs.cameras[two] = {ObsLink.camera_field: ""}
+	_obs._event("InputSettingsChanged", {"inputName": two, "inputSettings": {}})
+	await _until(func() -> bool: return _link.webcams[1].begins_with(ObsLink.CALL), 3.0)
+	_check(_link.webcams == ["desk", "call:Our Call:Chrome:Discord.exe"] and _link.webcam_list.size() == 3, "a call counts as the caster's camera (%s)" % [_link.webcam_list])
+	_check(ObsLink.cameras(get_tree(), "Draft").size() == 2 and _at("Draft", call) == _box("Draft", 1, 2), "and gets the frame")
+	await _link.set_webcam(0, "")
+	_check(_at("Draft", call) == _box("Draft", 0, 1) or _at("Draft", call) == _box("Draft", 1, 1), "and moves when it is alone")
+	await _link.set_webcam(1, "side")
+	_check(_link.webcams == ["", "side"] and _obs.cameras[call][ObsLink.window_field] == "", "a webcam picked here ends it")
 	await _link.set_webcam(0, "desk")
 	_net.lobby = {"phase": "draft", "map": "delta"}
 	await _until(func() -> bool: return _obs.program == "Draft", 3.0)
@@ -621,7 +642,7 @@ class FakeObs extends Node:
 				return {"propertyItems": [{"itemValue": "5\r\nControl Window · The Relay Spectator\r\nGodot"}, {"itemValue": "6\r\nThe Relay Spectator\r\nGodot"}]}
 			"BroadcastCustomEvent":
 				told = d.eventData
-			"SetInputSettings" when d.inputName in ObsLink.CAMERAS:
+			"SetInputSettings" when d.inputName in ObsLink.CAMERAS + ObsLink.CALLS:
 				cameras[d.inputName] = d.inputSettings
 			"SetInputSettings":
 				settings.merge(d.inputSettings, true)

@@ -18,7 +18,8 @@ type studioOBS struct {
 	live        bool
 	inputs      map[string]obj // settings by input, in the open collection
 	asked       []string
-	told        [][]any // the casters' names sent to the game
+	items       map[string][]string // each scene's sources
+	told        [][]any             // the casters' names sent to the game
 }
 
 func (f *studioOBS) answer(request string, d obj) (obj, int) {
@@ -56,6 +57,33 @@ func (f *studioOBS) answer(request string, d obj) (obj, int) {
 			return nil, obsNotFound
 		}
 		return obj{"inputSettings": f.inputs[name]}, 0
+	case "GetSceneItemList":
+		rows := []obj{}
+		for i, n := range f.items[scene] {
+			rows = append(rows, obj{"sourceName": n, "sceneItemId": i + 1, "sceneItemIndex": i, "sceneItemTransform": obj{"positionX": 5, "width": 9}})
+		}
+		return obj{"sceneItems": rows}, 0
+	case "CreateSceneItem", "CreateInput":
+		if source, ok := d["sourceName"].(string); ok {
+			name = source
+		}
+		if f.inputs[name] == nil {
+			if request == "CreateSceneItem" {
+				return nil, obsNotFound
+			}
+			f.inputs[name] = obj{}
+			f.fakeOBS.answer(request, d)
+		}
+		f.items[scene] = append(f.items[scene], name)
+		return obj{"sceneItemId": len(f.items[scene])}, 0
+	case "SetSceneItemTransform":
+		if tf := d["sceneItemTransform"].(obj); f.items["Draft"] != nil && scene != sceneHidden && (len(tf) != 1 || tf["positionX"] != 5.0) {
+			return nil, 400 // only what OBS lets a program set
+		}
+	case "GetInputPropertiesListPropertyItems":
+		if name == castPicture {
+			return obj{"propertyItems": []obj{{"itemName": "x", "itemValue": "General:Chrome:Discord.exe"}, {"itemName": "y", "itemValue": "Notes:Notepad:notepad.exe"}}}, 0
+		}
 	case "BroadcastCustomEvent":
 		f.told = append(f.told, d["eventData"].(obj)[castersKey].([]any))
 	case "SetInputSettings":
@@ -72,7 +100,7 @@ func (f *studioOBS) answer(request string, d obj) (obj, int) {
 }
 
 func newStudio() *studioOBS {
-	return &studioOBS{open: "Mine", program: "Scene", collections: map[string][]string{"Mine": {"Scene"}},
+	return &studioOBS{items: map[string][]string{}, open: "Mine", program: "Scene", collections: map[string][]string{"Mine": {"Scene"}},
 		inputs:  map[string]obj{castMic: {"device_id": "default"}, castCamera: {}, castCamera2: {}},
 		fakeOBS: fakeOBS{kinds: []string{kind.window, kind.browser, kind.color, kind.mic, kind.pc, kind.sound}, muted: map[string]bool{castMic: false, castSound: false}}}
 }
@@ -510,5 +538,65 @@ func TestCasters(t *testing.T) {
 	look(t, e, c)
 	if s := loadSettings(e.file); s.Streamer != "Cy" || len(s.Caster2) != 40 || len(f.told) != 1 {
 		t.Fatal("names typed in the game:", s.Streamer, s.Caster2, f.told)
+	}
+}
+
+func TestDiscordCall(t *testing.T) {
+	f := newStudio()
+	f.open, f.collections[castCollection] = castCollection, slices.Clone(castScenes)
+	f.items["Draft"], f.items["Match"] = []string{castPicture, castCamera, castCamera2}, []string{castPicture, castCamera}
+	e, c := casting(t, f)
+	for range 2 {
+		if err := e.poll(c, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(e.calls) != 1 || e.calls[0] != (choice{"General", "call:General:Chrome:Discord.exe"}) {
+		t.Fatal("only Discord's windows:", e.calls)
+	}
+	call := e.calls[0].Value
+	if e.setWebcam(1, "call:Notes:Notepad:notepad.exe") == nil {
+		t.Fatal("no other program")
+	}
+	for range 2 { // the second time everything is there
+		if err := e.setWebcam(1, call); err != nil {
+			t.Fatal(err)
+		}
+	}
+	has := func(scene, source string) int {
+		n := 0
+		for _, s := range f.items[scene] {
+			if s == source {
+				n++
+			}
+		}
+		return n
+	}
+	if has("Draft", castCalls[1]) != 1 || has("Match", castCalls[1]) != 0 || has("Waiting", castCallSound) != 1 || has("Match", castCallSound) != 1 {
+		t.Fatal("where they are:", f.items)
+	}
+	if f.inputs[castCalls[1]][kind.windowField] != "General:Chrome:Discord.exe" || f.inputs[castCalls[1]]["priority"] != 1.0 || f.inputs[castCamera2][kind.cameraField] != "" {
+		t.Fatal(f.inputs)
+	}
+	if look(t, e, c); e.webcams[1] != call || !e.callOn || e.faceOf(1) != castCalls[1] {
+		t.Fatal("the state:", e.webcams, e.callOn)
+	}
+	if e.setWebcam(0, call) == nil {
+		t.Fatal("one call can't be both casters'")
+	}
+	if err := e.toggleWebcam(1); err != nil || f.inputs[castCalls[1]][kind.windowField] != "" || !e.callOn {
+		t.Fatal("camera off, voice on:", err, f.inputs)
+	}
+	if err := e.toggleWebcam(1); err != nil || e.webcams[1] != call {
+		t.Fatal(err, e.webcams)
+	}
+	if err := e.do(order{Action: "sound", Value: "call"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.setWebcam(1, "side"); err != nil || f.inputs[castCalls[1]][kind.windowField] != "" || f.inputs[castCamera2][kind.cameraField] != "side" {
+		t.Fatal("back to a webcam:", err, f.inputs)
+	}
+	if e.settings().Camera != "" {
+		t.Fatal("a call is never Play's webcam")
 	}
 }
