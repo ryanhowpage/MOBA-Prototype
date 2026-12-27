@@ -61,7 +61,11 @@ func _ready() -> void:
 		var old := ConfigFile.new()
 		var existed := old.load(PlayerProfile.CONFIG_PATH) == OK
 		for i in 11:
-			if scene.trigger == "purchase":
+			if scene.trigger == "ultimate":
+				scene.player.start_dash(Vector3.RIGHT, 20.0)
+				scene.lesson.skip.pressed.emit()
+				check(not scene.player.dashing and scene.player.can_shop(), "the shop lesson stops an ultimate dash at the fountain")
+			elif scene.trigger == "purchase":
 				var me := scene.player
 				scene.shop.visible = true
 				var before := me.gold

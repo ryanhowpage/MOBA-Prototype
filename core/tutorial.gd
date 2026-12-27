@@ -113,14 +113,12 @@ func advance() -> void:
 			dummy.queue_free()
 			if is_instance_valid(ally):
 				ally.queue_free()
-			player.stop()
-			player.position = PLAYER_HOME
+			teleport_to(PLAYER_HOME)
 			player.gold = maxi(player.gold, 600)
 			# Only a starter bought during this step counts (Voyagers may start with one).
 			starters_before = _starter_count()
 		"healed":
-			player.stop()
-			player.position = MARKERS.back()
+			teleport_to(MARKERS.back())
 			player.hp = player.max_hp * 0.5
 		"last_hits", "tower_down":
 			if trigger == "tower_down":
