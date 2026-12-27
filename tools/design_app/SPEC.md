@@ -88,7 +88,7 @@ straight to Claude for design work.
   - re-embeds every Voyager portrait, passive and ability icon (Voyager Codex, Build Creator) and item icon
     (Item Codex, Build Creator, and through it the Item Rework sheet) from DEV's `art/` folders on every build,
     shrunk to small WebP with Pillow, so redrawn art reaches the pages; pictures with no DEV file keep the embedded copy;
-  - writes `manifest.json` with the DEV commit sha.
+  - writes `theme/build.js` with the DEV commit and date that the pages show, and `manifest.json` with the DEV commit sha.
 - Also build `RelayDesignTools.exe` in the same workflow and upload it as a run artifact.
 
 ## iPad / browser version (Ryan, 2026-12-13)

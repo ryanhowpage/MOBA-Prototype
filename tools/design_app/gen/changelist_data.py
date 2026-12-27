@@ -234,8 +234,7 @@ def build(repo, out, main_ref, fallback):
         if r["note"].startswith("Balance: ") and direction(r["note"]) == "Buff":
             r["type"] = "Buff"
 
-    head = (git(repo, "rev-parse", "--short=8", "HEAD") or "").strip()
-    data = dict(dev_head=head, rows=rows, rel=rel, git=trail, mainroster=sorted(roster_main), roster=sorted(champs))
+    data = dict(rows=rows, rel=rel, git=trail, mainroster=sorted(roster_main), roster=sorted(champs))
     Path(out).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"changelist: {len(rows)} entries, {len(champs)} Voyagers, {len(roster_main)} on LIVE")
 
