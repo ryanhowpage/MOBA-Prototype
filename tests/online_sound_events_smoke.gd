@@ -89,6 +89,34 @@ func _ready() -> void:
 	for child in Audio.get_children():
 		if child.has_meta("mix_key"):
 			check(is_equal_approx(child.volume_db, float(Audio.MIX.hit[0]) - 6.0), "lane volume")
+	var ts := TeamSystems.new()
+	server._connect_objective_sounds(ts)
+	for team in [0, 1, -1]:
+		me.team = team
+		Game.player = null if team < 0 else me
+		Game.spectating = team < 0
+		heard.clear()
+		for child in Audio.get_children():
+			if child.has_meta("mix_key"):
+				child.free()
+		ts.drones_spawned.emit(1)
+		ts.drones_taken.emit(0, 2)
+		ts.pool_items_unlocked.emit(0)
+		for kind in ["relay_gate_spawn", "relay_gate_taken"]:
+			server._on_game_fx(kind, null, Vector3.ZERO, {"team": 0})
+		for msg in server._effects_for(7, team, server._collect_effects()):
+			check(team <= 0 or msg.e != "pool_unlock", "E29 private unlock")
+			var ev := FxDirector.decode(msg, func(_id): return null)
+			FxDirector.play(ev)
+			Audio.play_net_event(ev)
+		for cue in ["drones_spawn", "relay_gate_spawn", "relay_gate_taken"]:
+			check(heard.count(cue) == 1, "E29 " + cue)
+		check(heard.count("salvage_pickup") == int(team != 1) and heard.count("objective_alert") == int(team == 1), "E29 salvage")
+		check(heard.count("pool_unlock") == int(team == 0), "E29 unlock")
+	ts.free()
+	Game.spectating = false
+	me.team = 0
+	Game.player = me
 	Game.vision = Fog.new()
 	server._on_game_fx("ward_place", ward, Vector3.ZERO, {})
 	server._on_unit_died(ward, null)

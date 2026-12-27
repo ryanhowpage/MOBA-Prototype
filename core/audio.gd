@@ -1370,6 +1370,20 @@ func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
 	var event_pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	match ev.get("e"):
+		"drones_spawn":
+			_on_drones_spawned(0)
+			return
+		"salvage_pickup":
+			_on_drones_taken(ev.team, 0)
+			return
+		"pool_unlock":
+			if ev.team == Game.viewer_team():
+				_on_pool_unlocked(ev.team)
+			return
+		"relay_gate_spawn", "relay_gate_taken":
+			_on_fx(ev.e, null, event_pos, ev)
+			return
 	if ev.get("e") in FxDirector.PERSONAL_SOUNDS:
 		_on_fx(ev.e, ev.get("unit"), event_pos, {})
 		return
@@ -1711,7 +1725,8 @@ func _on_drones_spawned(_count) -> void:
 
 
 func _on_drones_taken(team, _packs) -> void:
-	play_ui("salvage_pickup" if Game.player == null or team == Game.player.team else "objective_alert")
+	var viewer := Game.viewer_team()
+	play_ui("salvage_pickup" if viewer < 0 or team == viewer else "objective_alert")
 	_announce_for_team(team, "salvage_taken", "salvage_lost")
 
 
@@ -1722,7 +1737,8 @@ func _on_pool_unlocked(team) -> void:
 
 
 func _announce_for_team(team: int, ours: String, theirs: String) -> void:
-	if Game.player == null or team == Game.player.team:
+	var viewer := Game.viewer_team()
+	if viewer < 0 or team == viewer:
 		play_announcer(ours)
 	else:
 		play_announcer(theirs)
