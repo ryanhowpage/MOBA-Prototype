@@ -54,6 +54,9 @@ class Tape extends MeshInstance3D:
 	var running := false
 	## [position, age, side] from the newest back.
 	var _past := []
+	var edge := GREEN
+	var dark := TAPE
+	var light := TAPE_LIGHT
 	var _wait := 0.0
 	var _t := 0.0
 
@@ -111,9 +114,20 @@ class Tape extends MeshInstance3D:
 	func _quad_of(im: ImmediateMesh, a: Array, b: Array, band: int) -> void:
 		for v: Array in [[a, 0], [b, 0], [b, 1], [a, 0], [b, 1], [a, 1]]:
 			var row: Array = v[0]
-			var col := GREEN if band != 1 else TAPE.lerp(TAPE_LIGHT, row[5])
+			var col := edge if band != 1 else dark.lerp(light, row[5])
 			im.surface_set_color(Color(col, row[4]))
 			im.surface_add_vertex(row[band + v[1]])
+
+
+## Calls `draw` with this kit as `by` wears it, in the tones of its skin: for
+## what WiretapKit draws itself (screens, tape, the spot a pulse repeats from).
+static func worn(by, draw: Callable) -> void:
+	var fx := SkinKit.effects(SkinKit.worn_as("wiretap", by))
+	if fx is ToneKit:
+		SkinKit.painting = fx.skin
+		fx = fx.kit
+	draw.call(fx if fx != null else FxKit.of("wiretap"))
+	SkinKit.painting = null
 
 
 func _init() -> void:
@@ -134,7 +148,8 @@ static func _square() -> ArrayMesh:
 
 
 ## Blocks of noise under `root`, each [the middle of its foot, its size, delay].
-static func blocks(root: Node3D, all: Array, life: float, tones := 0.0) -> Blocks:
+## `colors` are [dark cell, lit cell, white], or the usual ones (in a skin's tones).
+static func blocks(root: Node3D, all: Array, life: float, tones := 0.0, colors := []) -> Blocks:
 	if _box == null:
 		_box = BoxMesh.new()
 		_box.size = Vector3.ONE
@@ -158,6 +173,10 @@ static func blocks(root: Node3D, all: Array, life: float, tones := 0.0) -> Block
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = NOISE
 	out.mat.set_shader_parameter("tones", tones)
+	if colors.is_empty() and SkinKit.painting != null:
+		colors = SkinKit.toned_all(["1A571A", "8FF261", "F2FFDB"])
+	for i in colors.size():
+		out.mat.set_shader_parameter(["deep", "mid", "hot"][i], Color(colors[i]))
 	out.material_override = out.mat
 	root.add_child(out)
 	return out
@@ -195,6 +214,9 @@ static func screen(parent: Node3D, pic: Texture2D, at: Vector3, size: float, lif
 	if pic != null:
 		s.mat.set_shader_parameter("icon", pic)
 	s.mat.set_shader_parameter("life", life)
+	if SkinKit.painting != null:
+		s.mat.set_shader_parameter("mid", SkinKit.toned(Color("B2FF7A")))
+		s.mat.set_shader_parameter("deep", SkinKit.toned(Color("0D1F0F")))
 	for k: String in look:
 		s.mat.set_shader_parameter(k, look[k])
 	s.material_override = s.mat
@@ -375,6 +397,7 @@ func tapes(c, recordings: Array[String], active: int, fast: bool, _delta: float)
 		t.top_level = true
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		t.material_override = _tape_paint()
+		_dye(t)
 		if AbilityFx.spawn_into_world(t, Vector3.ZERO):
 			c.set_meta(&"wiretap_tape", t)
 
@@ -395,6 +418,11 @@ func bite_light(c, on: bool) -> void:
 		StrandFx.up(lamp, _square(), LINE, [[StrandFx.facing(Vector3.ZERO, 0.27), 0.0, 0.12]], 600000.0, {"taper": 0.0, "strength": 1.5})
 		blocks(lamp, [[Vector3(0, -0.07, 0), Vector3.ONE * 0.15, 0.0]], 600000.0)
 	lamp.visible = on and c.alive
+
+
+## The colors of the tape behind Wiretap.
+func _dye(t: Tape) -> void:
+	t.edge = SkinKit.toned(GREEN)
 
 
 static var _paint: StandardMaterial3D
