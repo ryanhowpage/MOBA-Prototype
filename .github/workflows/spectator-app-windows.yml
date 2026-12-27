@@ -29,8 +29,9 @@ jobs:
         working-directory: launcher
         env: {GOOS: windows, GOARCH: amd64, CGO_ENABLED: "0", GOTOOLCHAIN: go1.27.5}
         run: |
-          mkdir -p stream/overlay/portraits
-          cp ../art/portraits_broadcast/*.png stream/overlay/portraits/
+          sudo apt-get update -q && sudo apt-get install -qy ffmpeg
+          sh stream/assets.sh
+          test -s stream/overlay/music/idle.ogg
           go build -trimpath -tags studio -ldflags "-H windowsgui -s -w -X main.flavor=spectator -X main.testCopy=1" -o /tmp/RelaySpectator-Test.exe .
           sha256sum /tmp/RelaySpectator-Test.exe
       - uses: actions/upload-artifact@v4
