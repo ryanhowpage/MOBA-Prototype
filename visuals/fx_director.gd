@@ -125,10 +125,6 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		play(describe(kind, unit, pos, info))
 
 
-## The effect for a Game.fx event as a plain dictionary: e (kind), unit, src
-## (who it came from), tgt (passive target), x/z (where), st (recipe key), ak
-## (ability kind), px/pz (aim point), dur, rng, dl (duration, range, delay).
-## Units stay objects here; encode() turns them into net ids.
 ## The Voyager whose ability `a` is (one of its ranked copies), or null.
 static func owner_of(a) -> Object:
 	if a == null:
@@ -158,6 +154,10 @@ static func burst_info(caster, a: AbilityData, key: String) -> Dictionary:
 	return out
 
 
+## The effect for a Game.fx event as a plain dictionary: e (kind), unit, src
+## (who it came from), tgt (passive target), x/z (where), st (recipe key), ak
+## (ability kind), px/pz (aim point), dur, rng, dl (duration, range, delay).
+## Units stay objects here; encode() turns them into net ids.
 static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dictionary:
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))

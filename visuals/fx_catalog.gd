@@ -77,8 +77,6 @@ const RECIPES := {
 	"klaxon:E": ["BB2872", "FFF6A3", "notes", "all_hands", "kit", ""],
 	"klaxon:R": ["EE388B", "FFD150", "notes", "red_alert", "kit", ""],
 	"passive:klaxon": ["A52666", "FF4BA0", "notes", "drawn_fire", "kit", ""],
-	# Payload (DEV): ordnance olive with designator red ("designator"):
-	# red reticles, ground spots and sky columns.
 	"drone_druid:R": ["C9D94A", "4E6B2A", "hive", "hive", "kit", ""],
 	"drone_druid:W": ["4E6B2A", "E1C942", "hive", "hive", "kit", ""],
 	"drone_druid:E": ["4E6B2A", "C7E04A", "hive", "hive", "kit", ""],
@@ -93,6 +91,8 @@ const RECIPES := {
 	"drone_druid:W3": ["C79A45", "FFD98A", "hive", "commandeer", "kit", ""],
 	"drone_druid:E3": ["C79A45", "FFD98A", "hive", "bombard", "kit", ""],
 	"passive:drone_druid": ["E1C942", "C7E04A", "hive", "hive", "kit", ""],
+	# Payload (DEV): ordnance olive with designator red ("designator"):
+	# red reticles, ground spots and sky columns.
 	"payload:Q": ["ACB86A", "FF308C", "designator", "grid_ref", "kit", ""],
 	"payload:W": ["909A5B", "FFB950", "designator", "flyover", "kit", ""],
 	"payload:E": ["9AA870", "E8E0C0", "designator", "smoke_screen", "kit", ""],
@@ -602,9 +602,6 @@ const RECIPES := {
 	"strafe:E": ["FFB31A", "FFFFFF", "tracers", "pin_down", "kit", "twin_rounds"],
 	"strafe:R": ["F2B833", "A8ECFF", "tracers", "overclock", "kit", ""],
 	"passive:strafe": ["F2B833", "FFEAA0", "tracers", "twin_rhythm", "kit", ""],
-	"passive:strafe/right_shot": ["FFBB1A", "FFE380", "tracers", "", "burst", "bolt"],
-	"passive:strafe/left_shot": ["A8ECFF", "E8FAFF", "tracers", "", "burst", "bolt"],
-	"passive:strafe/both_shot": ["FFBB1A", "A8ECFF", "tracers", "", "burst", "bolt"],
 	"passive:strafe/tally": ["F2B833", "FFFFFF", "tracers", "tally", "kit", ""],
 	"passive:strafe/true_shot": ["FFFFFF", "FFBB1A", "tracers", "true_shot", "kit", "bolt"],
 	# Roche (DEV): pale moon silver-teal on the "moonchips" motif (chips of
@@ -798,8 +795,7 @@ static func fallback(key: String, kind := "") -> Dictionary:
 	var grounds: Array = AbilityFx.GROUNDS.keys()
 	# The last form needs a Voyager kit.
 	var forms: Array = AbilityFx.FORMS.slice(0, AbilityFx.FORMS.find("kit"))
-	var shapes: Array = AbilityFx.SHAPES.filter(func(x: String) -> bool: return x != "front")
 	var c := Color.from_hsv(float(h % 360) / 360.0, 0.6, 1.0)
 	return {"key": key, "color": c, "accent": c.lightened(0.5), "motif": motifs[h % motifs.size()],
 		"ground": grounds[(h / 7) % grounds.size()], "form": forms[(h / 13) % forms.size()],
-		"shape": shapes[(h / 17) % shapes.size()] if kind in ["skillshot", "hook", "grapple"] else ("front" if kind == "wave" else "")}
+		"shape": AbilityFx.SHAPES[(h / 17) % AbilityFx.SHAPES.size()] if kind in ["skillshot", "hook", "grapple"] else ""}

@@ -21,11 +21,6 @@ func setup(rec: Dictionary, stacks: int, secs: float, sc: float) -> void:
 	_sc = sc
 
 
-## Pips showing now (the stack count).
-func pip_count() -> int:
-	return _pips.size()
-
-
 func _ready() -> void:
 	var col: Color = _rec.get("color", Color(1, 0.75, 0.15))
 	for i in mini(_stacks, 8):

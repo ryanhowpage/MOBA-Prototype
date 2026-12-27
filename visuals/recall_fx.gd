@@ -246,16 +246,6 @@ func _draw() -> void:
 	_ring.set_shader_parameter("alpha", _fade)
 
 
-## How strongly the Voyager's own channel shows now, 0 to 1.
-func channel_level() -> float:
-	return _rite.level if _built and _fade > 0.0 else 0.0
-
-
-## True while the Voyager's own channel layer is drawn.
-func channel_shown() -> bool:
-	return _built and _rite.visible
-
-
 func _stop_sound() -> void:
 	if _sound != null and is_instance_valid(_sound):
 		_sound.queue_free()

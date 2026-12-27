@@ -125,12 +125,12 @@ func _run() -> void:
 	if ct != null:
 		_clear(ct)
 		foe.take_damage(100.0, me, Unit.DMG_ENERGY)
-		_check(ct.popup_count() == 0, "a hit on an enemy in fog draws no number (%d)" % ct.popup_count())
+		_check(ct._popups.size() == 0, "a hit on an enemy in fog draws no number (%d)" % ct._popups.size())
 		_check(not CombatText.relevant(CombatText.KIND_DAMAGE, foe, me, me), "the rule the server uses says no too")
 		foe.heal(50.0, foe)
-		_check(ct.popup_count() == 0, "nor does its own heal")
+		_check(ct._popups.size() == 0, "nor does its own heal")
 		me.take_damage(40.0, foe, Unit.DMG_ENERGY)
-		_check(ct.popup_count() == 1, "damage you take from it still shows (it's on you)")
+		_check(ct._popups.size() == 1, "damage you take from it still shows (it's on you)")
 		_clear(ct)
 
 	print("\n== Effects that follow a unit")
@@ -149,7 +149,7 @@ func _run() -> void:
 	if ct != null:
 		_clear(ct)
 		foe.take_damage(100.0, me, Unit.DMG_ENERGY)
-		_check(ct.popup_count() == 1, "your hit on it now draws a number")
+		_check(ct._popups.size() == 1, "your hit on it now draws a number")
 		_clear(ct)
 	if planet != null and is_instance_valid(planet):
 		planet.queue_free()
