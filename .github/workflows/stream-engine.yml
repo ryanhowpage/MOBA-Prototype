@@ -1,0 +1,60 @@
+# Builds the streaming engine (tools/stream_engine) and tests it on Windows,
+# with ffmpeg as a stand-in for Twitch. It publishes nothing: the build is kept
+# for a day, only to pass it from one machine to the other.
+name: Streaming engine
+
+on:
+  push:
+    branches: [claude/stream-engine]
+    paths: ["tools/stream_engine/**", ".github/workflows/stream-engine.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: stream-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/stream_engine
+      - run: sudo apt-get update -q && sudo apt-get install -yq g++-mingw-w64-x86-64 zip
+      - run: sh tools/stream_engine/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine
+          path: tools/stream_engine/build/RelayEngine.zip
+          compression-level: 0
+          retention-days: 1
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: ["scenes,refused,parent", live, windows, long]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/stream_engine
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine
+      - run: unzip -q RelayEngine.zip
+      - run: choco install ffmpeg --no-progress -y
+      - run: python tools/stream_engine/test.py RelayEngine/bin/64bit/RelayEngine.exe --out out --only ${{ matrix.tests }}
+        env:
+          PYTHONUTF8: "1"
+      - if: failure()
+        run: for f in $(find out -name "*.log*"); do echo "== $f"; tail -n 150 "$f"; done
