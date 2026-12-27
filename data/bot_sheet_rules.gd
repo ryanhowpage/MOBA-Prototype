@@ -43,6 +43,25 @@ static var _cached: BotSheetRules = null
 ## It changes its mind every few seconds.
 @export var odds_error: Array[float] = [2.0, 0.9, 0.25, 0.1, 0.0]
 @export var odds_error_seconds := 6.0
+## Who it hits, when it goes for a kill and which ally it saves. A poor
+## fighter hits whoever is closest, alone, and lets hurt enemies walk off.
+@export var fight_sense := {
+	"target_kill_weight": [0.0, 0.3, 0.6, 0.7, 0.8],
+	"target_distance_weight": [2.5, 1.2, 0.7, 0.7, 0.6],
+	"target_focus_bonus": [0.0, 0.8, 1.5, 2.0, 2.5],
+	"target_tower_penalty": [1.0, 3.0, 6.0, 7.0, 8.0],
+	"dive_target_bonus": [0.0, 2.0, 4.0, 4.5, 5.0],
+	"peel_bonus": [0.0, 2.0, 4.0, 4.5, 5.0],
+	"finish_seconds": [0.5, 1.2, 2.0, 2.3, 2.6],
+	"all_in_seconds": [1.2, 2.3, 3.5, 3.8, 4.2],
+	"all_in_range": [6.0, 9.0, 11.0, 12.0, 13.0],
+	"press_enemy_hp": [0.2, 0.35, 0.5, 0.55, 0.6],
+	"tower_dive_seconds": [5.0, 3.2, 2.0, 2.0, 2.0],
+	"melee_poke_backoff": [false, true, true, true, true],
+	"heal_below": [0.35, 0.5, 0.6, 0.65, 0.7],
+	"heal_under_fire_below": [0.5, 0.65, 0.8, 0.85, 0.9],
+	"group_heal_below": [0.35, 0.5, 0.6, 0.65, 0.7],
+}
 
 @export_group("Map Sense")
 ## Meters at which it notices enemy Voyagers.
@@ -120,6 +139,7 @@ func player_tuning(team: BotTuning, player: Dictionary) -> BotTuning:
 	out.temperament_spread = 0.0
 	_set_step(out, farming, player.skills.farming)
 	_set_step(out, reactions, player.skills.reactions)
+	_set_step(out, fight_sense, player.skills.fight_sense)
 	_set_step(out, map_sense, player.skills.map_sense)
 	_set_step(out, style, player.style)
 	return out
