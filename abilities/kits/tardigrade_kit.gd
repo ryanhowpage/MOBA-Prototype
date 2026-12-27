@@ -508,9 +508,9 @@ func _show_ring() -> void:
 			_ring.queue_free()
 			_ring = null
 		return
-	var fx = FxKit.of("passive:tardigrade")
-	if _ring == null and fx != null and AbilityFx.enabled():
-		_ring = fx.timer_ring(c.radius)
+	if _ring == null and AbilityFx.enabled():
+		_ring = FxKit.script_for(FxCatalog.recipe("passive:tardigrade", "", c)).timer_ring(c.radius)
+		SkinKit.painting = null
 		c.add_child(_ring)
 	if _ring != null:
 		_ring.material_override.set_shader_parameter("left", husk / pnum("seconds"))
@@ -530,13 +530,14 @@ func _show_roll(delta: float) -> void:
 		roll_age += delta
 	if not AbilityFx.enabled() or not AbilityFx.viewer_sees(c):
 		return
-	var fx = FxKit.of("tardigrade:R")
-	if fx != null and Game.flat_dist(here, _trail_from) >= 0.7:
-		fx.roll_dust(here, (here - _trail_from).normalized())
+	if Game.flat_dist(here, _trail_from) >= 0.7:
+		var rec := FxCatalog.recipe("tardigrade:R", "", c)
+		FxKit.script_for(rec).roll_dust(here, (here - _trail_from).normalized(), rec)
+		SkinKit.painting = null
 		_trail_from = here
 	_rumble_in -= delta
 	if _rumble_in <= 0.0:
 		_rumble_in = 0.36
-		var p := Audio.play_at("champions/tardigrade_roll", here)
+		var p := Audio.play_at(Audio.champion_sound(c, "roll"), here, 0.0, "champions/tardigrade_roll")
 		if p != null:
 			p.pitch_scale *= lerpf(0.8, 1.5, clampf(roll_age / 3.0, 0.0, 1.0))
