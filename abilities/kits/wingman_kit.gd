@@ -318,10 +318,15 @@ class FoilCloud extends KitZone:
 		return true
 
 	func present(delta: float) -> void:
-		if _look == null and AbilityFx.enabled():
-			_look = FxKit.of("wingman").foil(self)
+		if _look == null and not AbilityFx.enabled():
+			return
+		# Drawn in the skin he wears.
+		var fx := FxKit.script_for(FxCatalog.recipe("wingman:W", "", self))
+		if _look == null:
+			_look = fx.foil(self)
 		if _look != null:
-			FxKit.of("wingman").turn_foil(self, _look, delta)
+			fx.turn_foil(self, _look, delta)
+		SkinKit.painting = null
 
 
 # -------------------------------------------------------------------- bots
@@ -432,4 +437,5 @@ func apply_public(state: Dictionary, unit_of: Callable) -> void:
 
 func present(delta: float) -> void:
 	if AbilityFx.enabled():
-		FxKit.of("wingman").present(self, delta)
+		FxKit.script_for(FxCatalog.recipe("wingman:R", "", c)).present(self, delta)
+		SkinKit.painting = null

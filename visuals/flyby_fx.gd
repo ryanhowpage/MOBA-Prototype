@@ -97,9 +97,10 @@ static func _stages(u, secs: float) -> void:
 		if i == 0:
 			_stage(on, u, i, secs)
 			continue
-		on.get_tree().create_timer(wait, false).timeout.connect(func() -> void:
-			if is_instance_valid(on) and AbilityFx.viewer_sees(u):
-				_stage(on, u, i, secs - wait))
+		# The tween belongs to `on`, so it ends with it.
+		on.create_tween().tween_callback(func() -> void:
+			if AbilityFx._ok(u) and AbilityFx.viewer_sees(u):
+				_stage(on, u, i, secs - wait)).set_delay(wait)
 
 
 static func _stage(on: Node3D, u, i: int, left: float) -> void:
