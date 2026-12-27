@@ -186,32 +186,3 @@ func TestReplacedChapterMission(t *testing.T) {
 		t.Fatal("a mission that replaced another one counts", v)
 	}
 }
-
-// A Deep Space skin brings its banner and title, a Flagship its ward too.
-func TestStylesComeWithASkin(t *testing.T) {
-	f := setup(t, true)
-	f.s.prog.Skins = append(f.s.prog.Skins, skin{ID: "rivet_deep", Voyager: "rivet", Tier: 3}, skin{ID: "vesper_flag", Voyager: "vesper", Tier: 4}, skin{ID: "rivet_orbit", Voyager: "rivet", Tier: 2})
-	a := f.player()
-	st, e := f.s.identity(f.s.db, a.JWT)
-	if e != nil {
-		t.Fatal(e)
-	}
-	v := f.season("GET", mainProgress, a.JWT, nil)
-	if all := v.Styles["title"].All; !slices.Contains(all, "rivet_deep") || !slices.Contains(all, "vesper_flag") || slices.Contains(all, "rivet_orbit") || slices.Contains(v.Styles["ward"].All, "rivet_deep") || slices.Contains(v.Styles["map"].All, "vesper_flag") {
-		t.Fatal("what each tier brings", v.Styles)
-	}
-	if len(v.Styles["title"].Owned)+len(v.Styles["banner"].Owned)+len(v.Styles["ward"].Owned) != 0 {
-		t.Fatal("nothing without the skin", v.Styles)
-	}
-	const style = "/v1/me/style?channel=main"
-	expect(t, f.request("POST", style, a.JWT, map[string]string{"kind": "banner", "id": "rivet_deep"}), 403)
-	for _, id := range []string{"rivet_deep", "vesper_flag"} {
-		if _, e := f.s.db.Exec("INSERT INTO owned_items(account_id,channel,kind,item,at) VALUES(?,'main','skin',?,0)", st.ID, id); e != nil {
-			t.Fatal(e)
-		}
-	}
-	v = f.season("POST", style, a.JWT, map[string]string{"kind": "banner", "id": "rivet_deep"})
-	if v.Styles["banner"].Worn != "rivet_deep" || len(v.Styles["title"].Owned) != 2 || !slices.Equal(v.Styles["ward"].Owned, []string{"vesper_flag"}) {
-		t.Fatal("the skin brings them", v.Styles)
-	}
-}

@@ -67,15 +67,11 @@ class Paint extends RefCounted:
 ## The paint of recipe `rec` ("passive:<id>").
 static func paint(rec: Dictionary) -> Paint:
 	var id := str(rec.get("key", "")).get_slice(":", 1)
-	var look: String = rec.get("skin", id)
-	if _paints.has(look) and id != "":
-		return _paints[look]
+	if _paints.has(id) and id != "":
+		return _paints[id]
 	var row: Array = STUFF.get(id, PLAIN)
-	var kit := SkinKit.of(rec.get("skin", ""))
-	if kit != null and kit.stuff.size() == 2:
-		row = kit.stuff
 	var p := of(row[0], row[1], rec.color, rec.accent)
-	_paints[look] = p
+	_paints[id] = p
 	return p
 
 

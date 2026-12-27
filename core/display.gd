@@ -141,8 +141,6 @@ var settings_path := SETTINGS_PATH
 ## Settings (F10) > Combat text turns them off.
 var damage_numbers := true
 var gold_popups := true
-## The edge-of-screen effect a Flagship skin plays on your kills (KillFlash).
-var kill_effects := true
 ## Mark the recommended talent and relic in their pickers (core/recommended.gd).
 var recommended_picks := true
 var brightness := 1.0
@@ -199,11 +197,6 @@ func set_mode(m: int) -> void:
 ## Turns damage, heal and shield numbers on or off and saves it.
 func set_damage_numbers(on: bool) -> void:
 	damage_numbers = on
-	save_settings()
-
-
-func set_kill_effects(on: bool) -> void:
-	kill_effects = on
 	save_settings()
 
 
@@ -532,7 +525,6 @@ func load_settings() -> void:
 		mode = clampi(int(setting(cfg, "display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
 		damage_numbers = bool(setting(cfg, "combat_text", "damage_numbers", true))
 		gold_popups = bool(setting(cfg, "combat_text", "gold_popups", true))
-		kill_effects = bool(setting(cfg, "combat_text", "kill_effects", true))
 		recommended_picks = bool(setting(cfg, "help", "recommended_picks", true))
 		brightness = clampf(float(setting(cfg, "display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
 		antialiasing = clampi(int(setting(cfg, "display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
@@ -568,7 +560,6 @@ func save_settings() -> void:
 	cfg.set_value("display", "antialiasing", antialiasing)
 	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
-	cfg.set_value("combat_text", "kill_effects", kill_effects)
 	cfg.set_value("help", "recommended_picks", recommended_picks)
 	for key in camera_options:
 		cfg.set_value("camera", key, camera_options[key])
