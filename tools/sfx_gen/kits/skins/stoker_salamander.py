@@ -102,7 +102,7 @@ def coal_gain(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # A croak that runs down, the belly on wet stone at 1.0 s, the chin after it, and an egg that rolls.
+    # A croak that runs down, the belly on wet stone at 0.9 s, the chin after it, and an egg that rolls.
     down = croak(r, 0.8, 32, 1.4, 0.35)
-    roll = mix(*[at(strike(r, "stone", 620 * r.uniform(0.95, 1.05), 0.06, 0.5, 0.8), t) * a for t, a in ((1.12, 0.5), (1.22, 0.42), (1.33, 0.34), (1.45, 0.24), (1.58, 0.15))])
-    return room(r, mix(down * 0.8, breath(r, 0.9, 0.7, 0.2) * 0.3, at(mix(wet(r, 170, 0.4, 2.4), thud(0.4, 110, 40, 0.14)), 1.0) * 1.1, at(wet(r, 320, 0.2, 1.0), 1.12) * 0.5, roll), "deck")
+    roll = mix(*[at(strike(r, "stone", 620 * r.uniform(0.95, 1.05), 0.06, 0.5, 0.8), t) * a for t, a in ((1.09, 0.5), (1.22, 0.42), (1.33, 0.34), (1.45, 0.24), (1.58, 0.15))])
+    return room(r, mix(down * 0.8, breath(r, 0.9, 0.7, 0.2) * 0.3, at(mix(wet(r, 170, 0.4, 2.4), thud(0.4, 110, 40, 0.14)), 0.9) * 1.1, at(wet(r, 320, 0.2, 1.0), 1.15) * 0.5, roll), "deck")

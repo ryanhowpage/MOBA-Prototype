@@ -4,6 +4,7 @@ extends "res://visuals/fx_kits/skins/sapper_works.gd"
 ## lands on the deck. The first form is pencil on paper, the second has printed
 ## dots, the third is in full color. No letters anywhere.
 
+const Wild := preload("res://visuals/wild_shapes.gd")
 const MARK := preload("res://visuals/fx_kits/skins/sapper_issue_number_one_mark.gdshader")
 const INK := "16121C"
 const PENCIL := "55565A"
@@ -407,9 +408,11 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## He is rubbed out (the model's own eraser line, helmet to boots from 1.12 s):
 ## crumbs of rubber roll off behind it, and when he is gone only a pencil smudge is left.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	var who := Wild.body(root)
 	for i in 5:
-		MomentKit.later(root, 1.14 + 0.055 * i, func() -> void:
-			var at := Vector3(0.16 * (i % 2) - 0.08, 0.2, lerpf(-0.7, 0.6, i / 4.0)) * sc
+		MomentKit.later(root, 1.16 + 0.085 * i, func() -> void:
+			var edge := Wild.lies(root, who, func(m) -> Node3D: return m.props.get("page"), Transform3D(Basis(), Vector3(0, 0.2, 0)))
+			var at := Vector3(edge.origin.x + 0.16 * (i % 2) - 0.08, 0.2, edge.origin.z)
 			TossFx.fling(root, RiseFx.rock(), Color("9C98A0"), Color("E8E4E0"), 5, at, {"size": 0.06, "out": 1.0, "up": 1.2, "life": 0.7, "heat": 0.0, "metal": 0.0, "rough": 1.0}))
 	MomentKit.later(root, FireRock.SETTLED + 0.05, func() -> void:
 		ink(root, 1, [[Vector3(0, 0, 0.1) * sc, 0.62 * sc, 0.0], [Vector3(0.7, 0, 0.4) * sc, 0.2 * sc, 0.04]], 1.4)
