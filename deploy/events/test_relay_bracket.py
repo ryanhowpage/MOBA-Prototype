@@ -315,6 +315,11 @@ class ServiceTest(unittest.TestCase):
         self.http.app = app.Bracket(self.env)
         self.assertEqual(self.req("/v1/admin/event")["audit"], state["audit"])
 
+    def test_proxy_identity(self):
+        self.assertEqual(app.auth_address("::1", "192.0.2.3, 192.0.2.4"), "192.0.2.4")
+        self.assertEqual(app.auth_address("192.0.2.1", "192.0.2.4"), "192.0.2.1")
+        self.assertEqual(app.auth_address("127.0.0.1", "bad"), "127.0.0.1")
+
     def test_auth_and_input(self):
         self.post("import",dict(self.export,final=False),409)
         self.post("import",dict(self.export,final=False,allow_draft=True))
@@ -322,6 +327,7 @@ class ServiceTest(unittest.TestCase):
         for i in range(10):
             self.req("/v1/admin/event",key=None if i%2 else "wrong",status=401)
         self.req("/v1/admin/event",key="wrong",status=429)
+        self.req("/v1/admin/event")
         self.req("/v1/health",key=None)
         self.req("/static/../relay-bracket.py",key=None,status=404)
 

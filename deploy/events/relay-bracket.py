@@ -35,6 +35,15 @@ class Error(Exception):
         self.status = status
 
 
+def auth_address(peer, forwarded):
+    if forwarded and ipaddress.ip_address(peer).is_loopback:
+        try:
+            return str(ipaddress.ip_address(forwarded.rsplit(",", 1)[-1].strip()))
+        except ValueError:
+            pass
+    return peer
+
+
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -126,6 +135,8 @@ class Bracket:
             self.flush_audit()
 
     def authorize(self, ip, header):
+        if hmac.compare_digest(header.encode(), ("Bearer " + self.key).encode()):
+            return
         moment = time.monotonic()
         with self.auth_lock:
             for addr in list(self.failures):
@@ -136,10 +147,9 @@ class Bracket:
                 attempts.popleft()
             if len(attempts) >= 10:
                 raise Error(429, "Too many authentication failures")
-            if not hmac.compare_digest(header.encode(), ("Bearer " + self.key).encode()):
-                attempts.append(moment)
-                self.failures[ip] = attempts
-                raise Error(401, "Admin authorization required")
+            attempts.append(moment)
+            self.failures[ip] = attempts
+            raise Error(401, "Admin authorization required")
 
     def flush_audit(self):
         entry = self.state.get("last_audit")
@@ -743,7 +753,9 @@ class Handler(BaseHTTPRequestHandler):
         public = not post and path in PUBLIC
         try:
             if path.startswith("/v1/admin/"):
-                app.authorize(self.client_address[0], self.headers.get("Authorization", ""))
+                forwarded = self.headers.get_all("X-Forwarded-For", [""])[-1]
+                app.authorize(auth_address(self.client_address[0], forwarded),
+                              self.headers.get("Authorization", ""))
             if post:
                 action = path.removeprefix("/v1/admin/")
                 if not path.startswith("/v1/admin/") or action not in ACTIONS:
