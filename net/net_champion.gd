@@ -110,9 +110,6 @@ var _attack_echoes: Array = []
 var _swing_heard := false
 ## Until when a Hot Mags we cast counts as on without the server's word (usec).
 var _hot_mags_expected_usec := 0
-## The server's swing came first, so the one we are winding up was already
-## heard and drawn: finish it in silence.
-var _swing_heard := false
 
 
 func _process(delta: float) -> void:
