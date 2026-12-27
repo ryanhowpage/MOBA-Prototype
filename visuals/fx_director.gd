@@ -23,6 +23,12 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
 const SOUND_KINDS := ["attack", "monolith_cue", "ruin_recapture", "channel_start", "channel_cancel"]
+## Sound-only events use the existing effect envelope. Only the controlling
+## peer receives personal cues. Positional cues use sight at the instant of
+## the event, before a dying unit can disappear from the next snapshot.
+const PERSONAL_SOUNDS := ["level_up", "skill_learn", "item_buy", "item_sell", "respawn"]
+const POSITIONAL_SOUNDS := ["ward_place", "ward_destroyed", "hit", "hit_champion", "hit_structure", "shield_break"]
+
 ## Events only the server sends, for things puppets can't show on their own:
 ## a lane minion dying (its puppet just vanishes from the snapshot). Offline
 ## the unit already showed them, so _on_fx ignores these.

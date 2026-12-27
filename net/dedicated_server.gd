@@ -2996,6 +2996,14 @@ func _describe_once(id: int, u) -> Dictionary:
 func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array:
 	var seen_fx := []
 	for e in effects:
+		if e.has("sound_peer"):
+			if e.sound_peer == peer_id:
+				seen_fx.append(e.fx)
+			continue
+		if e.has("sound_teams"):
+			if team < 0 or e.sound_teams & (1 << team):
+				seen_fx.append(e.fx)
+			continue
 		var tr = e.get("tracker")
 		# A stop goes only to viewers who received this beam, even if it
 		# has since swept out of sight. The recorder uses the same history.
@@ -4084,9 +4092,42 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			totals[source.team] = totals.get(source.team, 0.0) + info.get("amount", 0.0)
 	if is_server and world != null and CombatText.FX_KINDS.has(kind):
 		_queue_combat_text(kind, unit, pos, info)
+	if is_server and world != null and is_instance_valid(unit):
+		if kind in FxDirector.PERSONAL_SOUNDS or kind == "ward_place":
+			_queue_sound(kind, unit, pos)
+		elif kind == "hit" and not unit is Monster and not unit.is_ward:
+			# CampFx already sounds monster hits from their synced health.
+			var source = info.get("source")
+			var quiet: bool = is_instance_valid(source) and not source.is_champion
+			if unit.is_champion:
+				_queue_sound("hit_champion", unit, pos)
+				if info.get("shield_broke", false):
+					_queue_sound("shield_break", unit, pos)
+			elif unit.is_structure:
+				_queue_sound("hit_structure", unit, pos)
+			else:
+				_queue_sound("hit", unit, pos, quiet)
 	if is_server and world != null and (kind in FxCatalog.CALLDOWNS or kind in FxDirector.KINDS or kind in FxDirector.NET_KINDS \
 			or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and (unit.is_champion or unit is Minion or unit is Monster))):
 		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
+
+
+## Keep routing information server-side. No attacker id or inventory details
+## are needed. A ward can be hidden even on ground the viewer sees.
+func _queue_sound(kind: String, unit, pos: Vector3, quiet := false) -> void:
+	var ev := {"e": kind, "unit": unit, "x": pos.x, "z": pos.z, "st": "lane" if quiet else ""}
+	if kind in FxDirector.PERSONAL_SOUNDS:
+		var peer := int(unit.get_meta("human_peer", 0))
+		if peer == 0:
+			return
+		ev["sound_peer"] = peer
+	else:
+		var mask := 0
+		for team in Game.team_count:
+			if Game.can_see(team, unit):
+				mask |= 1 << team
+		ev["sound_teams"] = mask
+	_new_fx_events.append(ev)
 
 
 ## Queues a combat text event for each player it concerns (the same rule as
@@ -4307,6 +4348,14 @@ func _collect_effects() -> Array:
 		out.append(e)
 	_live_effects = live
 	for ev in _new_fx_events:
+		if ev.has("sound_peer") or ev.has("sound_teams"):
+			var routing := "sound_peer" if ev.has("sound_peer") else "sound_teams"
+			var audience: int = ev[routing]
+			ev.erase(routing)
+			var sound := {"fx": FxDirector.encode(ev, _id_of)}
+			sound[routing] = audience
+			out.append(sound)
+			continue
 		var u = ev.get("unit")
 		var team := int(ev.get("team", -1)) if ev.e in FxCatalog.CALLDOWNS or ev.e == "cell_stored" else -1
 		if u != null and is_instance_valid(u):
@@ -4445,6 +4494,9 @@ func _shot_effect(n) -> Dictionary:
 ## Champion kills and destroyed structures go to everyone (kill feed).
 func _on_unit_died(u, killer) -> void:
 	if not is_server or not is_instance_valid(u):
+		return
+	if u.is_ward:
+		_queue_sound("ward_destroyed", u, u.global_position)
 		return
 	if not (u.is_champion or u.is_structure):
 		return
