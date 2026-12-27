@@ -233,6 +233,21 @@ static func draw_with(skin: SkinKit, draw: Callable, args: Array) -> void:
 	painting = previous
 
 
+## Pieces made after the projectile or dash leaves the caster need the
+## palette from creation, even if another kit is drawing on this frame.
+class Trail extends Node3D:
+	var _skin := SkinKit.painting
+
+	func _process(delta: float) -> void:
+		if SkinKit.painting == _skin:
+			_advance(delta)
+		else:
+			SkinKit.draw_with(_skin, _advance, [delta])
+
+	func _advance(_delta: float) -> void:
+		pass
+
+
 ## The same for a tool's list of colors, given as Colors or "RRGGBB".
 static func toned_all(list: Array) -> Array:
 	if painting == null:

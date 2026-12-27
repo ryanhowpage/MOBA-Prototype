@@ -231,6 +231,7 @@ static func wake(u, step: float, drop: Callable) -> void:
 
 
 class Wake extends Node3D:
+	var _skin := SkinKit.painting
 	var target: Node3D
 	var step := 0.8
 	var drop: Callable
@@ -256,7 +257,7 @@ class Wake extends Node3D:
 			return
 		var root := AbilityFx.spawn_root(here - way * 0.5, 1.2)
 		if root != null:
-			drop.call(root, way.normalized(), _n)
+			SkinKit.draw_with(_skin, drop, [root, way.normalized(), _n])
 
 
 ## Hooks on cables lying `r` out all around, that a winch in the middle reels

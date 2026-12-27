@@ -218,7 +218,7 @@ class Plates extends Node3D:
 
 
 ## Mirrors left standing behind him as he dashes, each showing him less.
-class Afterimages extends Node3D:
+class Afterimages extends SkinKit.Trail:
 	const STEP := 1.0
 	var who
 	var kit
@@ -227,7 +227,7 @@ class Afterimages extends Node3D:
 	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if not AbilityFx._ok(who) or (_dash_watch.over(who, _t)) or _t > 1.5:
 			queue_free()

@@ -156,7 +156,7 @@ static func track() -> ArrayMesh:
 			st.append_from(bar, 0, Transform3D(Basis.IDENTITY, part[1])))
 
 
-class Rails extends Node3D:
+class Rails extends SkinKit.Trail:
 	const STEP := 0.6
 	var target
 	var _last := Vector3.INF
@@ -169,7 +169,7 @@ class Rails extends Node3D:
 			"speed": 4.0, "gravity": Vector3(0, -11, 0), "sphere": 0.3, "world": true})
 		_sparks.emitting = false
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if not is_instance_valid(target) or not target.is_inside_tree() or _t > 1.6 or (_dash_watch.over(target, _t)):
 			_sparks.emitting = false

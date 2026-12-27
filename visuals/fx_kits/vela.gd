@@ -188,14 +188,14 @@ class Sails extends Node3D:
 
 ## Tack's wake: wisps of wind laid along the path she really took. It stops
 ## where the viewer can't see her.
-class Wake extends Node3D:
+class Wake extends SkinKit.Trail:
 	const STEP := 0.55
 	var rider: Node3D
 	var _last := Vector3.INF
 	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if not AbilityFx._ok(rider) or _t > 1.2 or (_dash_watch.over(rider, _t)):
 			queue_free()
