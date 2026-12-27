@@ -89,6 +89,7 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 					partner.apply_slow(strength, duration)
 		partner.coupler_copying = false
 		if applied:
+			partner.mark_cc(c, duration, effect != "slow")
 			Game.emit_fx("passive", c, partner.global_position, {"effect": "slack", "target": partner})
 
 static func hitch(c, target) -> void:

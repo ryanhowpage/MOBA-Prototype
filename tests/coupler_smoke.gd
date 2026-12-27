@@ -101,6 +101,7 @@ func test_slack() -> void:
 	link(1, 2)
 	foes[0].apply_stun(2)
 	check(is_equal_approx(foes[1].stun_time, 0.8) and foes[2].stun_time == 0, "external stun copies once to direct partner")
+	check(foes[1].cc_by == c and foes[1].assist_marks.has(c), "E43 Slack credits Coupler for shared control")
 	foes[0].apply_slow(0.3, 2)
 	check(is_equal_approx(foes[1].slow_pct, 0.3) and is_equal_approx(foes[1].slow_time, 0.8), "copied slow keeps strength")
 	foes[1].tenacity = 0.25
