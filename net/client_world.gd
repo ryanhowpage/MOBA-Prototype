@@ -1320,7 +1320,7 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_hawser(me.hawser)
 	if me.has("zerus"):
 		_apply_zerus(me.zerus)
-	if c.zerus != null or c.shark != null:
+	if c.zerus != null or c.shark != null or (c.kit != null and not c.inactive_cooldowns.is_empty()):
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
 	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
 	if me.has("druid_brood") and not awaiting_shift:

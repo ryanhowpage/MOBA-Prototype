@@ -874,6 +874,9 @@ static func form_key(caster, champ: String, k: String) -> String:
 	if k.length() == 1 and k in "QWE" and caster.get("zerus_form") == "condensed" \
 			and RECIPES.has(champ + ":C" + k):
 		return champ + ":C" + k
+	var kit = caster.get("kit")
+	if kit is VoyagerKit and kit.second_form() and RECIPES.has(champ + ":C" + k):
+		return champ + ":C" + k
 	return champ + ":" + k
 
 

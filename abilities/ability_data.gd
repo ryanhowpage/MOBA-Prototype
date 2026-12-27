@@ -875,6 +875,8 @@ var slot: String:
 ## is cast both ways.
 @export var night_variant: AbilityData = null
 @export var form_variant: AbilityData
+## The second form's name on this variant, for the Voyager pages ("Cannon").
+@export var form_label := ""
 @export var field_reach := 0.0
 @export var field_limit := 0
 @export var field_tick_ap_ratio := 0.0

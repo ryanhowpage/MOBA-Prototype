@@ -279,7 +279,7 @@ func _level_tooltip() -> String:
 func _ability_tooltip(a: AbilityData) -> String:
 	var base: AbilityData = champ.base_abilities.get(a.key, a)
 	var shared := base.form_variant != null
-	if shared and (champ.zerus_form == "condensed" or champ.shark_form == "jarvis" or (champ.gemini != null and champ.gemini.far)):
+	if shared and champ.in_second_form():
 		base = base.form_variant
 	var text := AbilityText.describe(base, champ, champ.ability_rank(a.key))
 	if shared:
@@ -340,6 +340,8 @@ func _draw_level(font: Font) -> void:
 		_text(font, Vector2(LEFT + 4, 101), form_label, 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	elif champ.zerus != null:
 		_text(font, Vector2(LEFT + 4, 101), champ.zerus_form.capitalize(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
+	elif champ.kit != null and champ.kit.form_text() != "":
+		_text(font, Vector2(LEFT + 4, 101), champ.kit.form_text(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(font, Vector2(LEFT + 4, 116), champ.unit_name, DarkRelay.FS_SMALL, COL_DIM, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	# Unspent skill points: a gold badge on the ring.
 	if champ.skill_points > 0:

@@ -643,10 +643,10 @@ func apply_data(d: ChampionData, t: int) -> void:
 		zerus = ZerusKit.new()
 	eclipse_kit = d.passive != null and d.passive.effect in ["penumbra", "cascade"]
 	for a in d.abilities:
-		if a.form_variant != null and (shark == null or a.key == "R") and gemini == null:
+		if a.form_variant != null and (shark == null or a.key == "R") and gemini == null and (kit == null or kit.splits_cooldown(a.key)):
 			inactive_cooldowns[a.key] = 0.0
 		base_abilities[a.key] = a
-		ranks[a.key] = 1 if a.key == "R" and d.free_ult_rank else 0
+		ranks[a.key] = d.starting_rank(a)
 		ability_order.append(a.key)
 		cooldowns[a.key] = 0.0
 		_refresh_ability(a.key)
@@ -1338,7 +1338,7 @@ func _status_text() -> String:
 		return "  FRIGHTENED"
 	if is_silenced():
 		return "  SILENCED"
-	if is_rooted():
+	if super.is_rooted():
 		return "  ROOTED"
 	if is_slowed():
 		return "  slowed"
@@ -2594,7 +2594,7 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	seen_abilities[key] = true
 	cast_counts[key] = int(cast_counts.get(key, 0)) + 1
 	if a.kind != "phase_change":
-		var cast_key := "C" + key if zerus_form == "condensed" or shark_form == "jarvis" else key
+		var cast_key := "C" + key if zerus_form == "condensed" or shark_form == "jarvis" or (kit != null and kit.second_form() and a.key in ["Q", "E", "R"]) else key
 		if a.brood_slot > 0:
 			cast_key += str(a.brood_slot)
 		var cast_info := {"ability": a, "key": cast_key, "point": target_point}
@@ -2968,6 +2968,12 @@ func picked_talents() -> Array:
 	return out
 
 
+## True while a Voyager with two forms is in the second one: abilities with a
+## form_variant use that variant.
+func in_second_form() -> bool:
+	return zerus_form == "condensed" or shark_form == "jarvis" or (gemini != null and gemini.far) or (kit != null and kit.second_form())
+
+
 func _refresh_ability(key: String) -> void:
 	if key in ["CQ", "CW", "CE", "CR"]:
 		key = key.substr(1)
@@ -2978,7 +2984,7 @@ func _refresh_ability(key: String) -> void:
 	if base.form_variant != null:
 		var other: AbilityData = base.form_variant
 		var other_key := "C" + key
-		if zerus_form == "condensed" or shark_form == "jarvis" or (gemini != null and gemini.far):
+		if in_second_form():
 			other = base
 			other_key = key
 			base = base.alternate_form()
@@ -3002,6 +3008,8 @@ func _refresh_ability(key: String) -> void:
 	var a: AbilityData = base.at_rank(ranks.get(key, 0), mods)
 	if a.brood_cooldown_cut > 0.0:
 		a.cooldown *= 1.0 - a.brood_cooldown_cut
+	if kit != null:
+		kit.tune(a)
 	var old: AbilityData = abilities.get(key)
 	abilities[key] = a
 	if a.is_burst():
@@ -3021,7 +3029,7 @@ func _refresh_ability(key: String) -> void:
 ## Talents picked so far that change ability `key`, lowest tier first.
 func talents_for(key: String) -> Array:
 	var base: AbilityData = base_abilities.get(key)
-	if (zerus_form == "condensed" or shark_form == "jarvis" or (gemini != null and gemini.far)) and base != null and base.form_variant != null:
+	if in_second_form() and base != null and base.form_variant != null:
 		key = "C" + key
 	var out := []
 	for opt in picked_talents():
@@ -4030,6 +4038,8 @@ func recalculate_stats() -> void:
 		attack_damage *= 1.0 + stacks * r.cast_buff_ad_pct
 		move_speed *= 1.0 + stacks * r.cast_buff_move_pct
 		lifesteal += stacks * r.cast_buff_lifesteal
+	if kit != null:
+		kit.final_stats(b)
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
@@ -4322,6 +4332,16 @@ func _attack_info(t, info: Dictionary) -> void:
 		var key = abilities.find_key(_empower_landing.back())
 		if key != null and abilities[key].kind == "empower":
 			info["charged"] = str(key)
+
+
+## A kit that plants itself (VoyagerKit.planted) stands as still as a root.
+func is_rooted() -> bool:
+	return super.is_rooted() or (kit != null and alive and kit.planted())
+
+
+func current_attack_speed() -> float:
+	var s := super.current_attack_speed()
+	return s if kit == null else kit.attack_rate(s)
 
 
 func attack_ready(t) -> bool:

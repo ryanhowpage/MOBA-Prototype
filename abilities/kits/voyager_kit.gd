@@ -171,6 +171,64 @@ func pay(_a: AbilityData) -> void:
 	pass
 
 
+# ------------------------------------------------------------- two forms
+
+## True while the second of its two forms is out: every ability with a
+## form_variant uses that variant (its talents are "CQ", "CE", "CR"). Call
+## swap_form() after the answer changes. It also runs on clients.
+func second_form() -> bool:
+	return false
+
+
+## False makes both forms of `key` share one cooldown.
+func splits_cooldown(_key: String) -> bool:
+	return true
+
+
+## Puts the abilities of the form that is out now in the slots, each with its
+## own cooldown. (Clients are told their cooldowns.)
+func swap_form() -> void:
+	for key in c.base_abilities:
+		if c.base_abilities[key].form_variant == null:
+			continue
+		if c.inactive_cooldowns.has(key) and not c.puppet:
+			var other: float = c.inactive_cooldowns[key]
+			c.inactive_cooldowns[key] = c.cooldowns[key]
+			c.cooldowns[key] = other
+		c._refresh_ability(key)
+	c.recalculate_stats()
+
+
+## The last word on ability `a` as it goes into its slot, at its rank and with
+## its talents: a state that changes its reach or damage. Call
+## c._refresh_ability(key) when the answer changes. It also runs on clients.
+func tune(_a: AbilityData) -> void:
+	pass
+
+
+## The last word on the stats, after items, talents and percent bonuses. `b` is
+## what add_stats() saw. It also runs on clients.
+func final_stats(_b: Dictionary) -> void:
+	pass
+
+
+## Attacks per second, `rate` being what its stats and hastes come to. It also
+## runs on clients.
+func attack_rate(rate: float) -> float:
+	return rate
+
+
+## The form's name, over the Voyager's name on the ability bar ("Cannon"), or "".
+func form_text() -> String:
+	return ""
+
+
+## True while it stands still by itself but can still attack and cast. Unlike
+## move_locked(), only walking stops. It also runs on clients.
+func planted() -> bool:
+	return false
+
+
 # -------------------------------------------------------------- simulation
 
 ## Every simulated frame, alive or dead, before movement and attacks.
@@ -407,7 +465,7 @@ static func _fill(text_in: String, a: AbilityData, rank := 0, learned: AbilityDa
 		var field := m.get_string(1)
 		var scale := 100.0 if m.get_string(2) == "%" else 1.0
 		var shown := PackedStringArray()
-		for r in range(1, (3 if a.key == "R" else 4) + 1):
+		for r in range(1, AbilityText._rank_count(a) + 1):
 			var at := a.at_rank(r)
 			var v: float = at.num(field) if a.kit_nums.has(field) else float(at.get(field)) if field in at else 0.0
 			var text := _short(v * scale) + m.get_string(2)
