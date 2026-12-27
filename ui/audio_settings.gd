@@ -213,27 +213,6 @@ func _ready() -> void:
 	frame_log.toggled.connect(FrameLog.set_enabled)
 	_toggle_row(video, frame_log)
 
-	gameplay.add_child(_heading("New Players"))
-	var help_grid := _check_grid(gameplay)
-	var plan := CheckBox.new()
-	plan.name = "FirstMatchesPlan"
-	plan.text = "First Matches Plan"
-	plan.tooltip_text = NewContent.tag_feature("Four matches against bots that show a few new things at a time and set the rest for you. Turning it on starts at match 1.\nThe next Voyager select uses the change.", "first_matches")
-	plan.set_pressed_no_signal(FirstMatches.stage() > 0)
-	plan.toggled.connect(FirstMatches.set_on)
-	help_grid.add_child(plan)
-	var marks := CheckBox.new()
-	marks.name = "RecommendedPicks"
-	marks.text = "Show Recommended Picks"
-	marks.tooltip_text = NewContent.tag_feature("Marks the recommended talent and relic in green when you choose one, with a line on what the choice does.", "recommended_picks")
-	marks.set_pressed_no_signal(Display.recommended_picks)
-	marks.toggled.connect(Display.set_recommended_picks)
-	help_grid.add_child(marks)
-	_refreshers.append(func() -> void:
-		plan.set_pressed_no_signal(FirstMatches.stage() > 0)
-		marks.set_pressed_no_signal(Display.recommended_picks))
-
-	# Combat text.
 	gameplay.add_child(_heading("Combat Text"))
 	var text_grid := _check_grid(gameplay)
 	_damage_numbers = CheckBox.new()
