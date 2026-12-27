@@ -141,8 +141,6 @@ var settings_path := SETTINGS_PATH
 ## Settings (F10) > Combat text turns them off.
 var damage_numbers := true
 var gold_popups := true
-## Mark the recommended talent and relic in their pickers (core/recommended.gd).
-var recommended_picks := true
 var brightness := 1.0
 var antialiasing := AA_DEFAULT
 ## Settings > Camera switches, key -> bool (see CAMERA_OPTIONS).
@@ -204,12 +202,6 @@ func set_damage_numbers(on: bool) -> void:
 ## sound still plays; the Interface volume sets it).
 func set_gold_popups(on: bool) -> void:
 	gold_popups = on
-	save_settings()
-
-
-## Turns the green Recommended tags on or off and saves it.
-func set_recommended_picks(on: bool) -> void:
-	recommended_picks = on
 	save_settings()
 
 
@@ -493,7 +485,6 @@ func load_settings() -> void:
 	minimap_scale = 100
 	minimap_side = "right"
 	minimap_portraits = true
-	recommended_picks = true
 	edge_pan_speed = 1.0
 	team_colors = TeamColors.CLASSIC
 	var loaded := cfg.load(settings_path) == OK
@@ -525,7 +516,6 @@ func load_settings() -> void:
 		mode = clampi(int(setting(cfg, "display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
 		damage_numbers = bool(setting(cfg, "combat_text", "damage_numbers", true))
 		gold_popups = bool(setting(cfg, "combat_text", "gold_popups", true))
-		recommended_picks = bool(setting(cfg, "help", "recommended_picks", true))
 		brightness = clampf(float(setting(cfg, "display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
 		antialiasing = clampi(int(setting(cfg, "display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
 		for k in CAST_KEYS:
@@ -560,7 +550,6 @@ func save_settings() -> void:
 	cfg.set_value("display", "antialiasing", antialiasing)
 	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
-	cfg.set_value("help", "recommended_picks", recommended_picks)
 	for key in camera_options:
 		cfg.set_value("camera", key, camera_options[key])
 	cfg.set_value("camera", "portrait_place", portrait_place)
