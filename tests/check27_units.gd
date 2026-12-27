@@ -27,7 +27,7 @@ func champ(id: String, team := 0, x := 0.0) -> Champion:
 
 
 func run() -> void:
-	for test in [orders, jumps, camp]:
+	for test in [orders, jumps, camp, recasts]:
 		for child in get_children():
 			child.free()
 		Game.reset()
@@ -103,3 +103,18 @@ func camp() -> void:
 	a.targetable = false
 	solo._think(0.1)
 	check(solo.is_resetting(), "D3 solo reset")
+
+
+func recasts() -> void:
+	var c := champ("drydock")
+	c.ranks.E = 1
+	c._dash_origin = Vector3.RIGHT * 4
+	c._recast_until.E = Game.match_time + 1
+	c.recall_left = 5
+	check(c.cast("E", Vector3.ZERO) and c.dashing and not c.is_recalling(), "D6 Tow Back")
+	var h := champ("hawser")
+	h.ranks.W = 1
+	h.hawser.snag_left = 1
+	h.hawser.snagged = champ("glass", 1, 3)
+	h.recall_left = 5
+	check(h.cast("W", Vector3.ZERO) and not h.is_recalling(), "D6 Hawser")

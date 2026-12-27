@@ -2217,15 +2217,18 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if surfacing and a.kind == "last_bite" and SharkbiteKit.bite_target(self, target_point, a.cast_range) == null:
 		return true
 	if key == "W" and hawser != null and hawser.snag_left > 0.0:
-		return hawser.snag_recast(self)
+		if not hawser.snag_recast(self):
+			return false
+		cancel_recall()
+		return true
 	# A recast within the window (Orbital Swap) is free.
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
 		if is_instance_valid(Game.synergies):
 			Game.synergies.on_ability_cast(self, a)
+		cancel_recall()
 		if a.kind == "paint":
-			cancel_recall()
 			cancel_attack()
 			_notify_cast(key, a, target_point)
 		_record_cast_order(target_point, a)
