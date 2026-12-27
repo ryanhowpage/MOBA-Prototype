@@ -574,7 +574,9 @@ func TestAccountDEVAccess(t *testing.T) {
 				a.setBetaCode(a.manualCode)
 				a.savePrefs("main")
 			}
-			a.accounts.Refresh = randomText(32)
+			if err := a.accounts.save(session{savedAccount: savedAccount{Refresh: randomText(32), Player: Player{ID: "initial"}}, Token: "initial"}); err != nil {
+				t.Fatal(err)
+			}
 			refresh := func() {
 				t.Helper()
 				if err := a.accounts.refresh(context.Background()); err != nil {
@@ -955,4 +957,36 @@ func TestAccountDuringPress(t *testing.T) {
 		t.Fatal("cancel blocked")
 	}
 	wait("")
+}
+
+func TestSharedRefresh(t *testing.T) {
+	var current atomic.Int32
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["refresh_token"] != strconv.Itoa(int(current.Load())) {
+			w.WriteHeader(401)
+			return
+		}
+		json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: strconv.Itoa(int(current.Add(1))), Player: Player{ID: "one"}}, Token: "token"})
+	}))
+	defer service.Close()
+	t.Setenv("RELAY_ACCOUNTS_URL", service.URL)
+	dir := t.TempDir()
+	a := newAccountClient(dir)
+	if err := a.save(session{savedAccount: savedAccount{Refresh: "0", Player: Player{ID: "one"}}, Token: "token"}); err != nil {
+		t.Fatal(err)
+	}
+	b := newAccountClient(dir)
+	for _, c := range []*accountClient{a, b, a} {
+		if _, msg := c.play(); msg != "" {
+			t.Fatal(msg)
+		}
+	}
+	if err := a.clear(); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg := b.play(); msg == "" || current.Load() != 3 || b.Refresh != "" {
+		t.Fatal("reused a removed sign-in")
+	}
 }

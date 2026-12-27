@@ -23,6 +23,16 @@ func main() {
 		fatal("Could not find the launcher's own folder.")
 	}
 	dir := filepath.Dir(exe)
+	key := instanceKey(dir)
+	release, err := claimInstance(key, 3000)
+	if err != nil {
+		fatal("Could not check whether this app is already open.")
+	}
+	if release == nil {
+		focusInstance(key)
+		return
+	}
+	defer release()
 	app := NewApp(dir)
 
 	dataPath := filepath.Join(os.Getenv("LOCALAPPDATA"), dataFolder())
@@ -47,6 +57,10 @@ func main() {
 		return
 	}
 	defer w.Destroy()
+	prop, _ := windows.UTF16PtrFromString(key)
+	hwnd := uintptr(w.Window())
+	user32.NewProc("SetPropW").Call(hwnd, uintptr(unsafe.Pointer(prop)), 1)
+	defer user32.NewProc("RemovePropW").Call(hwnd, uintptr(unsafe.Pointer(prop)))
 	w.SetSize(width, height, webview2.HintFixed)
 	centerWindow(uintptr(w.Window()))
 
