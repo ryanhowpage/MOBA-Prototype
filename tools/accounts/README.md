@@ -152,32 +152,9 @@ The unranked queue shares the code, the endpoints and the accept step (`{"mode":
 
 It needs no rented server and no lobby key. The always-on LIVE and DEV servers take the matches (`net/queue_host.gd`) as soon as they run with `ACCOUNTS_MODE=required`, have their public address in `ACCOUNTS_AUDIENCE` and their IP is in `ACCOUNTS_SERVER_IPS`. `--unranked-queue` lets any other server do it, and `--unranked-queue=false` keeps one out. While nobody is in its lobby it asks for work, plays one match and restarts. While the players of a found match accept, that server is held for them and refuses everyone else. Its lobby is otherwise open for custom matches; if players in the queue wait for the server, a lobby that doesn't start gets two minutes.
 
-When players wait and no server is free, this service can rent more; see Extra match servers.
-
 To open it on a channel, set `channels.<name>.unranked` to true. Players then see Play > Unranked, and Play > Online becomes Custom Match.
 
 The queues and parties live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match server asks for its seats again every half minute. When it stays quiet for `silent_seconds`, or has no result after `result_minutes`, the match counts for nobody and its players can queue again; a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
-
-## Extra match servers
-
-One small server holds one full 5v5. When the unranked queue needs more, this service rents servers at Vultr by the hour and deletes them again (`extra_servers.go`). It ships switched off. Renting needs both:
-
-1. The Actions secret `VULTR_API_KEY`, sealed like `DISCORD_CLIENT_SECRET`. A Vultr key can do anything its user can, so use a sub-user that may only view, deploy and manage servers, and allow only this server's IP in the key's Access Control.
-2. A limit above zero for the channel in `extra_servers.max` (`ranked.json`).
-
-How it works:
-
-- A server is ordered once the waiting players have needed one more than there are for `wait_seconds`. At least `unranked.min_players` must wait.
-- It installs itself with `deploy/server/cloud-init-extra.sh`, which must be on the channel's branch (or in the storage, once that is in use), together with a published build. It may report as soon as its address is known; it needs no line in `ACCOUNTS_SERVER_IPS`.
-- It only plays matches from the queue: everybody else is refused. The always-on servers get matches first.
-- Vultr bills every hour begun, so a free server stays until minute `remove_at_minute` of its paid hour and is deleted then if nobody waits. It is never deleted while a match is live or being accepted.
-- One that isn't up after `boot_minutes`, or is neither free nor sends anything about a match for `lost_minutes`, is deleted too. The next order waits `retry_minutes` after a failure.
-- No new server is ordered once this month's hours reach `month_dollars`. A free server is then deleted at the end of its paid hour even if players wait. Only matches still being played can take the total above it.
-- Every five minutes the list is compared with Vultr's. Only servers whose label is on our list, or that have both the tag `relay-extra` and such a label, are ever deleted.
-
-`/admin/servers` shows each one with how long it took to start, its hours and its cost, and has a button that rents one DEV server as a test. The test button needs the key but not the limit. Set `dollars_per_hour` together with `plan`; it is only used for these sums. Replays and logs of an extra server are deleted with it.
-
-To switch off, set `max` to 0: running servers finish and go. Keep the key until the page shows none left, because without it this service can't delete them.
 
 ## Tournament signups
 
