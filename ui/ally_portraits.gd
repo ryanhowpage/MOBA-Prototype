@@ -52,8 +52,8 @@ func _has_ally() -> bool:
 	var w := _watch()
 	if w == null or not is_instance_valid(w.champ):
 		return false
-	for u in Game.units:
-		if is_instance_valid(u) and u != w.champ and u is Champion and u.team == w.champ.team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u != w.champ and u.team == w.champ.team:
 			return true
 	return false
 

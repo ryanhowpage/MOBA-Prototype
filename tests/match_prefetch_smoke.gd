@@ -34,7 +34,9 @@ func _ready() -> void:
 	for id in PostFx.GRADES:
 		same = same and _layers(PostFx.lut(id)) == before[id]
 	check(same, "a map grade worked out ahead is the same table")
-	check(ArtDirection._plates_image().get_data() == ArtDirection._plates().get_data(), "the hull surface drawn ahead is the same image")
+	var plates: Image = preload("res://tools/surface_art_bake/surface_art.gd").plates()
+	plates.generate_mipmaps()
+	check(ArtDirection.detail_texture().get_image().get_data() == plates.get_data(), "the hull surface drawn ahead is the same image")
 	var kit := FxKit.of("keel:Q")
 	check(kit != null and kit.shader != null, "a kit read ahead loads as usual")
 	MatchPrefetch.collect()

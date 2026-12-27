@@ -25,18 +25,23 @@ static func faction_of(d: ChampionData) -> String:
 	return d.faction
 
 
+static var _all: Array = []
+
+
+## Every bond in DIR (read once).
 static func load_all() -> Array:
-	var out := []
+	if not _all.is_empty():
+		return _all
 	var dir := DirAccess.open(DIR)
 	if dir == null:
-		return out
+		return []
 	for f in dir.get_files():
 		var file := f.trim_suffix(".remap")
 		if file.ends_with(".tres"):
 			var res = load(DIR + file)
 			if res is SynergyData:
-				out.append(res)
-	return out
+				_all.append(res)
+	return _all
 
 
 ## The bonds formed by `champs` (ChampionData, one team), as SynergyData.
@@ -75,13 +80,13 @@ func _ready() -> void:
 func rebuild() -> void:
 	var old := bonds
 	bonds = []
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion:
 			u.bond_badges = 0
 	var all := load_all()
 	for t in Game.teams():
 		var team_champs := []
-		for u in Game.units:
+		for u in Game.voyagers:
 			if is_instance_valid(u) and u.is_champion and u.team == t and not u.is_queued_for_deletion():
 				team_champs.append(u)
 		for s in all:
@@ -100,7 +105,7 @@ func rebuild() -> void:
 			var a = _find(team_champs, s.champion_a)
 			if s.trigger == "rival":
 				if a != null:
-					for opponent in Game.units:
+					for opponent in Game.voyagers:
 						if is_instance_valid(opponent) and opponent.is_champion and opponent.team != t and not opponent.is_queued_for_deletion() and SynergyData._same(opponent.data, s.champion_b):
 							bonds.append(_pair(s, a, opponent, old))
 							a.bond_badges |= Champion.RIVAL_BADGE
@@ -208,10 +213,12 @@ func on_ability_cast(caster, ability) -> void:
 func on_damage_dealt(src, target, amount: float) -> void:
 	if not is_instance_valid(src) or not src.is_champion or target.team == src.team:
 		return
-	for b in bonds_of(src):
+	for b in bonds:
 		var s: SynergyData = b.data
 		# Ability-specific Crossfires use ability_hit in the kit lane.
 		if s.bond_id not in ["same_shift", "kill_count", "even_light", "two_hunters"]:
+			continue
+		if b.a != src and b.b != src:
 			continue
 		if not target.is_champion and s.bond_id != "same_shift":
 			continue
@@ -226,9 +233,11 @@ func on_damage_dealt(src, target, amount: float) -> void:
 
 
 func on_health_changed(champ) -> void:
-	for b in bonds_of(champ):
+	for b in bonds:
 		var s: SynergyData = b.data
 		if s.trigger != "rescue" or not s.params.has("health_threshold_pct"):
+			continue
+		if b.a != champ and b.b != champ:
 			continue
 		var below: bool = champ.hp < champ.max_hp * float(s.params.health_threshold_pct) / 100.0
 		var key := "low_" + str(champ.get_instance_id())

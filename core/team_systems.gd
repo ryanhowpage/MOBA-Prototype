@@ -213,7 +213,7 @@ func _process(delta: float) -> void:
 			pool_items_unlocked.emit(t)
 	if calldowns_enabled() and unlocked_teams.has(true):
 		var observers := Game.teams()
-		for u in Game.units:
+		for u in Game.voyagers:
 			if not is_instance_valid(u) or not u.is_champion or not u.alive:
 				continue
 			var observer: int = 1 - u.team
@@ -317,7 +317,7 @@ func drop_reward(pack := -1) -> Array:
 func _on_drop_picked(champ) -> void:
 	var t: int = champ.team
 	var reward := drop_reward()
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
 			Game.award_gold(u, reward[0], false, "drone")
 	Game.pool.add(t, reward[1])
@@ -556,8 +556,8 @@ func _cell_earner(killer, p: Vector3):
 	if killer is Champion:
 		return killer
 	var best = null
-	for u in Game.units:
-		if is_instance_valid(u) and u is Champion and u.alive and u.team == killer.team \
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == killer.team \
 				and (best == null or Game.flat_dist(u.global_position, p) < Game.flat_dist(best.global_position, p)):
 			best = u
 	return best
@@ -899,7 +899,7 @@ func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
 
 
 func _team_champions(t: int) -> Array:
-	return Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == t)
+	return Game.voyagers.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == t)
 
 
 # -------------------------------------------------------------- Relay gate
