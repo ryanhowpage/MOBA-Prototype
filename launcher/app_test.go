@@ -990,3 +990,13 @@ func TestSharedRefresh(t *testing.T) {
 		t.Fatal("reused a removed sign-in")
 	}
 }
+
+func TestFirstCheckRetry(t *testing.T) {
+	a := NewApp(t.TempDir())
+	for _, err := range []error{io.ErrUnexpectedEOF, updater.ErrNotPublished} {
+		a.checked(&a.view, a.channels["main"], checkResult{err: err})
+		if v := a.View(); v.CanPress != (err != updater.ErrNotPublished) || v.CanPress && v.Button != "Try Again" {
+			t.Fatal(v.Button, v.CanPress)
+		}
+	}
+}
