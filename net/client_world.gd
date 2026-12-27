@@ -1936,7 +1936,7 @@ func _on_effects(effects: Array) -> void:
 					var shooter = ev.unit
 					if ev.has("gun"):
 						shooter.strafe_gun = ev.gun
-					if shooter.model != null and (ev.has("gun") or shooter.model.gun_shots != null):
+					if shooter.model != null:
 						shooter.model.on_attack()
 						# Hot Mags skips the wind-up. The puppet may still be
 						# turning into its walk when the attack packet arrives.

@@ -427,7 +427,6 @@ var model: ChampionModel = null
 var _model_last_pos := Vector3.ZERO
 ## Remote interpolation can use a different clock from the local simulation.
 var model_interpolation_delta := 0.0
-var _model_was_winding := false
 ## This champion's pet (entities/pet.gd), if its data has one.
 var pet = null
 ## The last thing this champion's attack was released at, and when (a pet
@@ -1233,15 +1232,12 @@ func _update_model(delta: float) -> void:
 		return
 	var winding := is_winding_up()
 	if puppet:
-		# A canceled wind-up also clears the flag. Guns wait for the server's attack event.
-		if _model_was_winding and not winding and model.gun_shots == null and not StrafeKit.owns(self):
-			model.on_attack()
+		# Only the attack event confirms a release. Moving or a stun can also end wind-up.
 		# A snapshot has no ability key. Only supply a fallback when idle,
 		# so it cannot restart a real cast that arrived before the dash.
 		if dashing and not _model_was_dashing and model.cast_pulse <= 0.0:
 			model.cast_key = ""
 			model.on_cast("dash")
-	_model_was_winding = winding
 	_model_was_dashing = dashing
 	if SkinKit.grow(self):
 		_xray_checked = false
