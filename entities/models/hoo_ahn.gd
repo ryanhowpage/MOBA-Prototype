@@ -119,7 +119,7 @@ func _build() -> void:
 	hip_height = 0.94
 	stride = 0.40
 	step_scale = 1.15
-	foot_lift = 0.13
+	foot_lift = 0.17
 	_lamp_mat = DarkRelay.glow_mat(LAMP if skin_id == "" else VoyagerSkins.recolor(skin_id, LAMP), 2.4)
 	_heat_mat = DarkRelay.glow_mat(Color(1.0, 0.5, 0.14), 0.2)
 	var iron := DarkRelay.hull_mat(ArtDirection.trim(voyager_id))
@@ -132,7 +132,7 @@ func _build() -> void:
 		"fidget": "scan", "fidget_every": 8.0, "fidget_len": 2.6,
 		"bounce": 0.5, "hip_roll": 0.35, "swagger": 0.8, "nod": 0.2,
 		"atk_lean": 0.0, "atk_recoil": 0.0, "atk_twist": 0.0, "atk_follow": 2.6,
-		"cast_snap": 2.2, "cast_accent": "recoil", "cast_amp": 0.2,
+		"cast_snap": 2.2, "cast_accent": "brace", "cast_amp": 0.18,
 	})
 	# Block version, drawn only without the sculpted mesh.
 	part(box(0.84, 0.22, 1.05), iron, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _hull)
@@ -252,10 +252,14 @@ static func _stage(k: float, a: float, b: float) -> float:
 ## then the barrel runs out; the legs spread all the while.
 func _fold(k: float) -> void:
 	var part_front := _stage(k, 0.0, 0.45)
-	var drop := _stage(k, 0.08, 0.62)
+	var drop := _stage(k, 0.12, 0.58)
+	# The heavy skirts hit their stops before the second tube runs out.
+	drop += 0.044 * (_stage(k, 0.48, 0.59) - _stage(k, 0.59, 0.76))
 	var doors := _stage(k, 0.05, 0.5)
-	var rise := _stage(k, 0.3, 0.72)
-	for s: float in [1.0, -1.0]:
+	var rise := _stage(k, 0.24, 0.65)
+	rise += 0.16 * (_stage(k, 0.52, 0.67) - _stage(k, 0.67, 0.88))
+	for i in 2:
+		var s := 1.0 if i == 0 else -1.0
 		var side := Vector3(s, 1, 1)
 		var front: Node3D = _front_l if s > 0.0 else _front_r
 		front.position = PLATE_AT * side + Vector3(0.33 * s, -0.04, -0.42) * part_front
@@ -265,8 +269,8 @@ func _fold(k: float) -> void:
 	_mount.position = Vector3(0, RISE * rise, 0)
 	_cradle.position = GUN_AT
 	_cradle.rotation = Vector3(TILT * _stage(k, 0.4, 0.9), 0, 0)
-	_tube_a.position = Vector3(0, 0, RUN * _stage(k, 0.45, 0.8))
-	_tube_b.position = Vector3(0, 0, RUN * _stage(k, 0.62, 1.0))
+	_tube_a.position = Vector3(0, 0, RUN * _stage(k, 0.38, 0.74))
+	_tube_b.position = Vector3(0, 0, RUN * _stage(k, 0.64, 0.96))
 	_lamp.position = LAMP_FOLDED.lerp(LAMP_OUT, part_front)
 	_lamp.rotation = Vector3.ZERO
 
@@ -291,33 +295,55 @@ func _pose(delta: float) -> void:
 	_body.rotation = Vector3.ZERO
 	var lift := 0.0
 	if time > 0.0 and not dying:
-		var land := gait_wave(-0.25)
-		_body.position.y += -0.03 * run - 0.02 * land * land + 0.008 * sin(time * 1.1) * still
-		_body.rotation = Vector3(0.03 * run, 0.0, 0.03 * gait_wave(0.4))
-		_body.position.y -= 0.07 * ease01(_dig) + 0.05 * ease01(_brace)
-		_cradle.rotation.x -= 0.16 * ease01(_high)
+		var stomp := float(_walking) * run
+		var land := pow(cos(gait_phase + 1.05), 2.0) * run
+		var settle := _stage(k, 0.64, 0.82) - _stage(k, 0.82, 1.0)
+		_body.position.y += 0.018 * sin(time * 1.1) * still - 0.05 * settle
+		_body.position.y -= 0.045 * run + (0.038 + 0.050 * stomp) * land
+		_body.position.x = 0.043 * gait_wave(1.1)
+		_body.rotation = Vector3(0.027 * run + 0.025 * stomp, 0, 0.052 * gait_wave(0.4))
+		_hull.rotation.y += 0.045 * gait_wave(-0.5) * (1.0 - _open) * (1.0 - stomp)
+		_body.position.y -= 0.10 * ease01(_dig) + 0.055 * ease01(_brace)
+		_cradle.rotation.x -= 0.21 * ease01(_high)
+		_cradle.rotation.x += 0.024 * run * sin(2.0 * gait_phase - 0.45)
 		_look_about(still)
-		_recoil()
 		_loading()
+		_recoil()
 		if cast_pulse > 0.0:
 			lift = _cast_pose()
 	for i in SHELLS:
 		_shells[i].visible = i < _loaded
+		if time > 0.0:
+			var feed := 0.0
+			if _reload >= 0.0 and i >= _loaded and not dying:
+				feed = 1.0 - _stage(_reload, 0.24 + i * 0.2, 0.39 + i * 0.2)
+				_shells[i].visible = _reload >= 0.24 + i * 0.2
+			_shells[i].position = Vector3(0.125 * (i - 1), 0.245 + 0.23 * feed, -0.32 - 0.28 * feed)
 	_lamp_mat.emission_energy_multiplier = 2.2 + 1.4 * ease01(_brace) + 1.2 * ease01(windup_blend) + (0.5 if _walking else 0.0)
 	_heat_mat.emission_energy_multiplier = 0.2 + 4.0 * _heat * _heat
 	if stunned:
 		_lid.rotation.x = 0.8 + 0.2 * sin(time * 9.0)
 		_lamp_mat.emission_energy_multiplier *= 0.6 + 0.4 * sin(time * 23.0)
-	_pose_legs(spread + 0.06 * ease01(_dig), lift)
+	_pose_legs(spread + 0.14 * ease01(_dig), lift)
 
 
 ## The lamp looks round while it stands, and blinks.
 func _look_about(still: float) -> void:
 	var calm := still * (1.0 - ease01(windup_blend)) * (1.0 - ease01(_brace))
 	_lamp.rotation = Vector3(0.05 * sin(time * 0.71), 0.32 * sin(time * 0.53) * absf(sin(time * 0.19)), 0) * calm
-	var blink := fposmod(time, 4.7)
-	if blink < 0.22:
-		_lid.rotation.x = 1.5 * sin(PI * blink / 0.22) * calm
+	# The lamp leads the search. The turret follows, then dips in greeting.
+	var f := flourish() * calm * (1.0 - ease01(_dig))
+	var u := flourish_t()
+	var glance := _stage(u, 0.0, 0.19) - 1.7 * _stage(u, 0.32, 0.56) + 0.7 * _stage(u, 0.73, 0.94)
+	var nod := _stage(u, 0.63, 0.77) - _stage(u, 0.77, 0.95)
+	_lamp.rotation.y += 0.56 * glance * f
+	_lamp.rotation.x += 0.23 * nod * f
+	_hull.rotation.y += 0.24 * sin(TAU * u) * f
+	_cradle.rotation.x += (0.14 * nod - 0.07 * glance) * f
+	_body.position.y -= 0.044 * nod * f
+	var blink := fposmod(time + 1.2, 4.7)
+	_lid.rotation.x = 1.52 * (_stage(blink, 0.0, 0.07) - _stage(blink, 0.08, 0.26)) * calm
+	_lid.rotation.x = maxf(_lid.rotation.x, 0.65 * nod * f)
 
 
 ## The tubes slam back and run out again; folded, the whole body rocks.
@@ -325,12 +351,20 @@ func _recoil() -> void:
 	if attack_kick <= 0.0 and windup_blend <= 0.0:
 		return
 	var age := (1.0 - attack_kick) / motion.atk_follow if attack_kick > 0.0 else 9.0
-	var kick := ease01(age / 0.05) * (1.0 - ease01((age - 0.08) / 0.26)) if attack_kick > 0.0 else 0.0
-	var tank := 1.0 - _open
-	_tube_a.position.z -= 0.20 * kick * _open
-	_tube_b.position.z -= 0.26 * kick
-	_body.position.z -= (0.13 * tank + 0.07 * _open) * kick - 0.10 * tank * ease01(windup_blend) * (1.0 - kick)
-	_body.rotation.x += (0.10 * windup_blend * (1.0 - kick) - 0.13 * kick) * tank - 0.05 * kick * _open
+	var kick := _stage(age, 0.0, 0.075) - _stage(age, 0.10, 0.37)
+	var rock := _stage(age, 0.05, 0.135) - _stage(age, 0.135, 0.38)
+	var wind := ease01(windup_blend)
+	var lock := maxf(wind, 1.0 - _stage(age, 0.05, 0.24))
+	if _turn_left > 0.0:
+		_hull.rotation.y = lerp_angle(_hull.rotation.y, _turn_to, lock)
+	_cradle.rotation.x = lerpf(_cradle.rotation.x, -_body.rotation.x, lock)
+	_tube_a.position.z -= 0.24 * kick * _open
+	_tube_b.position.z -= 0.29 * kick
+	_cradle.position.z -= 0.085 * kick
+	_body.position.y -= 0.06 * wind + 0.045 * rock
+	_body.position.z += 0.085 * wind - lerpf(0.15, 0.075, _open) * kick
+	_body.rotation.x -= lerpf(0.17, 0.075, _open) * rock
+	_lid.rotation.x = maxf(_lid.rotation.x, 0.88 * kick)
 
 
 ## The breech swings open, three shells drop in, and it slams shut.
@@ -340,7 +374,11 @@ func _loading() -> void:
 	var open := ease01(_reload / 0.15) * (1.0 - ease01((_reload - 0.86) / 0.08))
 	_breech.rotation.y = 1.9 * open
 	_cradle.rotation.x -= 0.10 * open
-	_loaded = clampi(int(floorf((_reload - 0.2) / 0.2)), 0, SHELLS)
+	# Each round seats separately. Leave the actual shell count to the kit.
+	var seat := fposmod(_reload - 0.35, 0.2)
+	if _reload >= 0.35 + 0.2 * _loaded and _reload < 0.95:
+		_mount.position.y -= 0.045 * (_stage(seat, 0.0, 0.04) - _stage(seat, 0.04, 0.17))
+	_body.position.y -= 0.055 * (_stage(_reload, 0.87, 0.94) - _stage(_reload, 0.94, 1.0))
 
 
 ## Ability poses over the stance. Returns how high the feet are pulled up.
@@ -349,32 +387,63 @@ func _cast_pose() -> float:
 	var secs := t * cast_len
 	match ("C" + cast_key) if _far else cast_key:
 		"Q":
-			var kick := ease01(t / 0.12) * (1.0 - ease01((t - 0.2) / 0.6))
-			_tube_b.position.z -= 0.24 * kick
-			_body.rotation.x -= 0.16 * kick
-			_body.position.z -= 0.16 * kick
+			var kick := _stage(secs, 0.0, 0.065) - _stage(secs, 0.09, 0.34)
+			var rock := _stage(secs, 0.05, 0.14) - _stage(secs, 0.14, 0.42)
+			_tube_b.position.z -= 0.31 * kick
+			_body.rotation.x -= 0.21 * rock
+			_body.position.z -= 0.19 * kick
+			_body.position.y -= 0.11 * rock
+			_front_l.rotation.y += 0.22 * kick
+			_front_r.rotation.y -= 0.22 * kick
+			_lid.rotation.x = 1.2 * kick
 			_heat = maxf(_heat, 1.0 - t)
+		"W":
+			var release := _stage(t, 0.0, 0.16) - _stage(t, 0.16, 0.82)
+			_body.position.y -= 0.09 * release
+			_rear_l.rotation.y -= 0.23 * release
+			_rear_r.rotation.y += 0.23 * release
 		"E":
-			_body.position.y -= 0.10 * sin(PI * clampf(t / 0.5, 0.0, 1.0))
+			var drive := _stage(t, 0.0, 0.19) - _stage(t, 0.24, 1.0)
+			_body.position.y -= 0.15 * drive
+			_body.position.z += 0.105 * drive
+			_body.rotation.x += 0.095 * drive
+			_cradle.rotation.x -= 0.095 * drive
 		"R":
-			# In the air until the slam.
 			var u := clampf(secs / JUMP, 0.0, 1.0)
 			var up := 4.0 * u * (1.0 - u)
-			var slam := sin(PI * clampf((secs - JUMP) / 0.3, 0.0, 1.0))
-			_body.position.y += 1.15 * up - 0.24 * slam
-			_body.rotation.x += 0.08 * up
-			return 1.15 * up
+			var slam := _stage(secs, JUMP, JUMP + 0.075) - _stage(secs, JUMP + 0.075, JUMP + 0.32)
+			_body.position.y += 1.15 * up - 0.31 * slam
+			_body.rotation.x += 0.30 * (2.0 * u - 1.0) * up + 0.085 * slam
+			_side_l.rotation.z -= 0.42 * slam
+			_side_r.rotation.z += 0.42 * slam
+			_lid.rotation.x = 1.46 * slam
+			return 1.15 * up + 0.22 * up * (1.0 - _stage(u, 0.54, 0.9))
 		"CQ":
-			# Last Call: it holds still while it aims, then the barrel slams back.
-			var kick := ease01((secs - AIM) / 0.05) * (1.0 - ease01((secs - AIM - 0.08) / 0.3))
-			_tube_a.position.z -= 0.28 * kick
-			_tube_b.position.z -= 0.32 * kick
-			_body.position.z -= 0.12 * kick
-			_body.rotation.x -= 0.07 * kick
-			if secs >= AIM:
-				_heat = maxf(_heat, 1.0 - (secs - AIM) / 0.45)
+			var age := secs - AIM
+			var aim := _stage(secs, 0.0, 0.30) - _stage(age, 0.05, 0.32)
+			var kick := _stage(age, 0.0, 0.075) - _stage(age, 0.11, 0.43)
+			var rock := _stage(age, 0.05, 0.14) - _stage(age, 0.14, 0.45)
+			_cradle.rotation.x = lerpf(_cradle.rotation.x, -_body.rotation.x, aim)
+			_body.position.y -= 0.08 * aim + 0.085 * rock
+			_front_l.position.x += 0.13 * aim
+			_front_r.position.x -= 0.13 * aim
+			_tube_a.position.z -= 0.39 * kick
+			_tube_b.position.z -= 0.41 * kick
+			_cradle.position.z -= 0.18 * kick
+			_body.position.z -= 0.16 * kick * (1.0 - 0.42 * ease01(_dig))
+			_body.rotation.x -= 0.13 * rock
+			_lid.rotation.x = 0.56 * aim + 0.78 * kick
+			if age >= 0.0:
+				_heat = maxf(_heat, 1.0 - age / 0.45)
+		"CE":
+			var raise := _stage(t, 0.0, 0.24) - _stage(t, 0.55, 1.0)
+			_cradle.rotation.x -= (0.26 - 0.21 * ease01(_high)) * raise
+			_lamp.rotation.x -= 0.18 * raise
 		"CR":
-			_body.position.y -= 0.08 * cast_env()
+			var drive := _stage(t, 0.0, 0.2) - _stage(t, 0.22, 0.72)
+			_body.position.y -= 0.13 * drive
+			_side_l.rotation.z += 0.32 * drive
+			_side_r.rotation.z -= 0.32 * drive
 	return 0.0
 
 
@@ -384,6 +453,9 @@ func _pose_legs(spread: float, lift: float) -> void:
 	var inv := _body.transform.affine_inverse()
 	var half_step := step_length() * 0.5
 	var spot_at := STAND.lerp(SPREAD, spread)
+	var gait := 1.0
+	if cast_pulse > 0.0 and cast_key == "R" and not _far:
+		gait = _stage(cast_t() * cast_len, JUMP, JUMP + 0.22)
 	# Low and wide leaves no reach for a step, so the feet come in as it walks.
 	spot_at *= 1.0 - 0.18 * minf(stride_scale, 1.0) * minf(spread, 1.0)
 	for i in 4:
@@ -391,12 +463,28 @@ func _pose_legs(spread: float, lift: float) -> void:
 		var ahead := 1.0 if i < 2 else -1.0
 		var spot := Vector3(spot_at.x * side, ANKLE, spot_at.y * ahead)
 		if time > 0.0 and stride_scale > 0.0:
-			var phase: float = gait_phase + TAU * BEAT[i]
+			var phase := gait_phase + TAU * BEAT[i]
 			var support := cos(phase)
-			spot.z -= sin(phase) * (0.80 - 0.16 * support) * half_step
-			spot.y += pow((1.0 - support) * 0.5, 3.0) * minf(1.0, stride_scale * 1.5) * foot_lift
+			var back := sin(phase) * (0.80 - 0.16 * support)
+			spot.z -= back * half_step * gait
+			var swing := pow(maxf(0.0, (0.16 - support) / 1.16), 2.5)
+			spot.y += swing * gait * minf(stride_scale * 1.5, 1.0) * (foot_lift + (0.085 if _walking else 0.0))
 		spot.y += lift
-		_reach(i, inv * spot)
+		var target := inv * spot
+		_reach(i, target)
+		# Keep the knee pointing out as the boot passes under the hip.
+		# Swivel about the solved leg axis so neither endpoint moves.
+		if time > 0.0 and stride_scale > 0.0:
+			var axis := (target - _hips[i].position).normalized()
+			var pole := Vector3(side, 0, ahead)
+			var normal := pole.cross(axis).normalized()
+			var weight := ease01(stride_scale) * gait
+			var swivel := _hips[i].basis.x.signed_angle_to(normal, axis)
+			_hips[i].basis = Basis(axis, swivel * weight) * _hips[i].basis
+			var chain := _body.basis * _hips[i].basis * _thighs[i].basis * _shins[i].basis
+			var dir := target - _hips[i].position
+			var yaw := lerp_angle(atan2(dir.x, dir.z), atan2(side, ahead), weight)
+			_feet[i].basis = chain.inverse() * Basis(Vector3.UP, yaw)
 
 
 ## Turns the hip toward `to` (body space) and folds the leg, knee up and out,
@@ -419,12 +507,19 @@ func _reach(i: int, to: Vector3) -> void:
 ## Folded, the plates shut tight, the legs give and the lamp's lid closes.
 ## Unfolded, the barrel drops to the floor first and the body follows.
 func _death_pose(d: float) -> void:
-	var give := ease01(d / 0.45)
-	var thud := sin(PI * clampf((d - 0.42) / 0.16, 0.0, 1.0))
 	var spread := _stage(_open, 0.1, 0.85)
+	var slump := _stage(d, 0.04, 0.19) - _stage(d, 0.20, 0.32)
+	var give := _stage(d, lerpf(0.15, 0.29, spread), 0.56)
+	var bounce := _stage(d, 0.56, 0.61) - _stage(d, 0.61, 0.72)
 	_fold(_open)
-	_body.position = Vector3(0, lerpf(lerpf(TALL, LOW, spread), 0.30, give) + 0.03 * thud, 0)
-	_body.rotation = Vector3(0.10 * give * (1.0 - _open), 0, 0.07 * give * death_side)
-	_cradle.rotation.x = lerpf(_cradle.rotation.x, 0.24, ease01(d / 0.28) * _open)
-	_lid.rotation.x = 1.6 * ease01((d - 0.45) / 0.3)
+	_hull.rotation = Vector3.ZERO
+	_body.position = Vector3(0, lerpf(lerpf(TALL, LOW, spread), 0.30, give) + 0.055 * bounce - 0.09 * slump * (1.0 - spread), 0)
+	_body.rotation = Vector3(0.16 * give * (1.0 - spread), 0, 0.09 * give * death_side)
+	# Keep the muzzle on the floor as the axle follows it down.
+	var fall := _stage(d, 0.02, 0.25) - 0.10 * (_stage(d, 0.25, 0.29) - _stage(d, 0.29, 0.36))
+	var floor_angle := asin(clampf((_body.position.y + GUN_AT.y + _mount.position.y - 0.13) / (MUZZLE.z + _tube_a.position.z + _tube_b.position.z), 0.0, 1.0))
+	_cradle.rotation.x = lerpf(_cradle.rotation.x, floor_angle, fall * spread)
+	_tube_b.position.z -= 0.28 * _stage(d, 0.02, 0.21) * (1.0 - spread)
+	_lamp.rotation.x = 0.33 * _stage(d, 0.37, 0.73)
+	_lid.rotation.x = 1.60 * _stage(d, 0.65, 0.92)
 	_pose_legs(lerpf(spread, 1.05, give), 0.0)
