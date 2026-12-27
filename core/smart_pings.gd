@@ -141,7 +141,7 @@ static func _objective(champ, label: String) -> String:
 ## The feed line for an announcement.
 static func feed_text(sender: String, text: String) -> String:
 	# Translate only a timer's leading side, never the sender or a custom team.
-	if text.ends_with(" is up") or text.contains(" in "):
+	if text.ends_with(" is up") or (text.contains(" in ") and not text.contains(" ready in ")):
 		for name in Game.team_labels:
 			if name != "" and text.begins_with(str(name) + " "):
 				return "%s  %s" % [sender, text]
