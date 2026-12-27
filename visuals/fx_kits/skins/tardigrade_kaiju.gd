@@ -402,8 +402,8 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := _f(rec)
-	_dust(root, PuffFx.ring(12, 0.8 * sc, 0.9 * sc, 1.8, 0.4, 1.1), 1.0, 0.5)
-	MomentKit.later(root, 1.12, func() -> void:
+	_dust(root, PuffFx.ring(12, 0.8 * sc, 0.9 * sc, 1.8, 0.4, 0.95), 1.0, 0.5)
+	MomentKit.later(root, 0.97, func() -> void:
 		SkinKit.painting = null
 		_crumbs(root, 8, Vector3(0, 0.1, 0), {"out": 1.6, "up": 2.0, "ring": 0.7 * sc})
 		if f > 1:

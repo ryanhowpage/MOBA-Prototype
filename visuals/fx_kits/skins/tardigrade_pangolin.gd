@@ -278,7 +278,6 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	_dust(root, PuffFx.ring(9, 0.6 * sc, 0.5 * sc, 0.8, 0.2), 0.9, 0.35)
 	_crumbs(root, 6, Vector3(0, 0.1, 0), {"up": 1.4, "ring": 0.7 * sc})
-	Desert.heaps(root, [[Vector3.ZERO, Vector3(1.0, 0.07, 1.0) * sc, 0.0]], 1.3, 0.2)
 	return true
 
 

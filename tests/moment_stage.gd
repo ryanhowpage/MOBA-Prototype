@@ -202,6 +202,7 @@ func _film(id: String) -> Array:
 		"arrive":
 			RecallFx.arrive({"unit": c, "x": 0.0, "z": 0.0})
 		"death":
+			c.passive_cooldown_left = 99.0  # Tardigrade would dry up instead of dying
 			c.take_damage(99999.0, others[0], Unit.DMG_TRUE)
 		"levelup":
 			MomentFx.level_up(c)
