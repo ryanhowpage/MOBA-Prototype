@@ -203,6 +203,7 @@ func (e *engine) run() {
 		}
 		e.mu.Lock()
 		e.obs, e.obsState, e.obsNote, e.starting = nil, obsClosed, "", map[string]time.Time{}
+		e.liveError, e.startError = "", ""
 		e.live, e.recording, e.buffer, e.bufferMine, e.scene = false, false, false, false, ""
 		e.since = time.Time{}
 		e.mu.Unlock()
@@ -434,6 +435,7 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 		until, on := e.starting[event]
 		if yes(status, "outputActive") { // its event may be lost
 			delete(e.starting, event)
+			e.startError = ""
 		} else if on && time.Now().After(until) && !yes(status, "outputStarting") {
 			delete(e.starting, event)
 			e.startError = "The stream didn't start. Check the stream settings in OBS"
