@@ -19,6 +19,8 @@ var shop: ShopPanel = null
 ## one shows, the strip hides. Quick buy keeps buying either way.
 var blockers: Array = []
 var _next: Button
+var _next_caption := ""
+var _next_width := 0.0
 var _label: Label
 var _pins: Array = []   ## Buttons, one per QuickBuy.MAX_PINS.
 
@@ -65,6 +67,25 @@ func _ready() -> void:
 	add_child(_next)
 
 
+## Keep the price intact. Only remeasure when the offer or button width changes.
+func _set_offer(item_name: String, price: int) -> void:
+	var caption := "Buy Next: %s %d" % [item_name, price]
+	if caption == _next_caption and _next_width == _next.size.x:
+		return
+	_next_caption = caption
+	_next_width = _next.size.x
+	var width := _next_width - _next.get_theme_stylebox("normal").get_minimum_size().x
+	var font := _next.get_theme_font("font")
+	var px := _next.get_theme_font_size("font_size")
+	while font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		item_name = item_name.left(-1).strip_edges()
+		if item_name.is_empty():
+			caption = "Buy Next: %d" % price
+			break
+		caption = "Buy Next: %s\u2026 %d" % [item_name, price]
+	_next.text = caption
+
+
 func _process(_delta: float) -> void:
 	if shop == null or shop.champ == null or not is_instance_valid(shop.champ) or shop.quick_buy == null:
 		visible = false
@@ -77,7 +98,7 @@ func _process(_delta: float) -> void:
 	_next.visible = step != null
 	if _next.visible:
 		var price := Shop.buy_price(champ, step)
-		_next.text = "Buy Next: %s %d" % [step.display_name, price]
+		_set_offer(step.display_name, price)
 		_next.tooltip_text = "Buys %s for %d gold%s." % [step.display_name, price,
 				"" if step == next else " toward %s" % next.display_name]
 	var items := qb.items()

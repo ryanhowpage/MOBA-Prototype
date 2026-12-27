@@ -64,6 +64,13 @@ func _run() -> void:
 				var start: Button = get_tree().current_scene.find_child("SurrenderStart", true, false)
 				_check(start.visible and hud._portraits.visible and not start.get_global_rect().intersects(
 						hud._portraits.get_global_rect()), "E108 Surrender clears allies")
+				var button := hud._quick_buy._next
+				var font := button.get_theme_font("font")
+				var width := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+						button.get_theme_font_size("font_size")).x
+				_check(button.visible and button.text.ends_with("450") and width +
+						button.get_theme_stylebox("normal").get_minimum_size().x <= button.size.x,
+						"E109 price fits " + button.text)
 		if count == 5:
 			get_window().size = Vector2i(1280, 720)
 			get_window().content_scale_factor = 1.3
