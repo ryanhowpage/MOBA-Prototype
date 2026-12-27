@@ -441,7 +441,7 @@ static func buff(ev: Dictionary) -> void:
 		# plates lock on around the body.
 		nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.35 * sc, 0.8, 1.0)
 		shock_ring(root, Vector3(0, 0.08, 0), rec.accent, 1.1 * sc, 0.6, 0.12)
-	if _ok(src) and src != u:
+	if src != u and viewer_sees(src):
 		beam(src.global_position + Vector3(0, 1.1, 0), u.global_position + Vector3(0, 1.1, 0), rec.color, 0.35, 0.09)
 
 
@@ -483,7 +483,7 @@ static func impact(ev: Dictionary) -> void:
 		gravity_hook_pull(ev.get("src"), u)
 	if ev.get("e", "") == "spell_hit":
 		var src = ev.get("src")
-		if _ok(src):
+		if viewer_sees(src):
 			beam(src.global_position + Vector3(0, 1.1, 0), root.global_position, rec.color, 0.4, 0.1)
 		shock_ring(root, Vector3(0, -1.0 * sc, 0), rec.accent, 1.4 * sc, 0.45)
 
