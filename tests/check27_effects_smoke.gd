@@ -292,6 +292,10 @@ func palettes() -> void:
 	var pink := Color("B5307A")
 	for active in [null, skin]:
 		SkinKit.painting = active
+		var pollen := Color("ffff99")
+		var motes := AbilityFx.particles(null, {"col": pollen})
+		check(motes.color_ramp.get_color(0).is_equal_approx(SkinKit.toned(pollen)), "E39 pollen with and without skin")
+		motes.free()
 		var petal := GrowFx.up(self, BoxMesh.new(), pink, Color.WHITE, [[Transform3D.IDENTITY, 0.0, 1.0]], 0.6)
 		check(petal.mat.get_shader_parameter("low") == SkinKit.toned(pink), "D125 petal with and without skin")
 		var stroke := StrokeFx.sweep(self, [pink, pink, Color.WHITE], 1.0, 0.2, [[Transform3D.IDENTITY, 0.0]], 0.5)

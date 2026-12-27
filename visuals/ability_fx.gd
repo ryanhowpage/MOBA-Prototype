@@ -2715,6 +2715,8 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var kind: String = s.get("tex", "dot")
 	s = s.duplicate()
+	if s.has("col"):
+		s["col"] = SkinKit.toned(s["col"])
 	if kind != "ring" or not s.get("reach_ring", false):
 		s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
 	if s.has("grow"):
