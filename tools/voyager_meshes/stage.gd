@@ -68,6 +68,7 @@ func _make(id: String, sculpted: bool, team := Game.TEAM_BLUE) -> ChampionModel:
 	SculptedBody.enabled = true
 	add_child(m)
 	var ring := ArtDirection.team_ring(team, Game.team_color(team), 0.62)
+	ring.name = "TeamRing"
 	m.add_child(ring)
 	return m
 

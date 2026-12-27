@@ -28,6 +28,7 @@ class Wave extends MeshInstance3D:
 ## over `life` seconds. `colors` are [deep water, lit water, foam]. `look` sets
 ## the shader's curl, swirl and thick; "spray" false leaves the spray out.
 static func wave(root: Node3D, colors: Array, r_from: float, r_to: float, tall: float, life: float, look := {}) -> Wave:
+	colors = SkinKit.toned_all(colors)
 	var w := Wave.new()
 	w.name = "Tide"
 	w.mesh = _strip()

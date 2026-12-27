@@ -84,7 +84,7 @@ func _ready() -> void:
 		_visual = EpochFx.attack_bolt(self)
 		if AbilityFx.enabled():
 			_rec = AttackFx.look(source)
-			FxKit.of(_rec.key).bolt(_visual, _rec, source)
+			FxKit.for_rec(_rec).bolt(_visual, _rec, source)
 			GunShots.from_muzzle(self, _visual, source)
 		return
 	# Every other Voyager's attack flies in its own look (visuals/attack_fx.gd).
@@ -271,7 +271,7 @@ func _advance_shot(delta: float) -> void:
 		if splash_radius > 0.0:
 			_splash_fx()
 		if _look == "epoch":
-			EpochFx.attack_hit(target)
+			EpochFx.attack_hit(target, source if is_instance_valid(source) else null)
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
 		elif _look == "voyager":
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)

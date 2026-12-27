@@ -298,7 +298,7 @@ static func kind_color(k: String, fallback: Color) -> Color:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "pickup")
+	var rec := FxCatalog.recipe(fx_style, "pickup", self)
 	_col = Pickup.kind_color(kind, rec.color)
 	_accent = rec.accent
 	_root = Node3D.new()
@@ -323,7 +323,7 @@ func _build_visual() -> void:
 	_halo.position.y = 0.04
 	_halo.visible = delay <= 0.0
 	_root.add_child(_halo)
-	var kit := FxKit.of(fx_style)
+	var kit := FxKit.for_rec(rec)
 	if kit != null:
 		kit.dress(self, _body, rec)
 

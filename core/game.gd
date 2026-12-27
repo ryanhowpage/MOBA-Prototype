@@ -263,6 +263,7 @@ func _process(delta: float) -> void:
 
 ## Release scene-owned objects before the next scene starts using the autoload.
 func clear_world_references() -> void:
+	SkinKit.clear_match()
 	offline_loading = false
 	CouplerFx.release_world()
 	Minion.release_world()

@@ -93,7 +93,15 @@ static func on_passive(ev: Dictionary, u) -> bool:
 		return false
 	var pe: String = ev.get("pe", "")
 	var t = ev.get("tgt")
-	var rec := FxCatalog.recipe("passive:hawser")
+	var rec := FxCatalog.recipe("passive:hawser", "", u)
+	# Her ropes and what they do come out in the skin she wears.
+	FxKit.script_for(rec)
+	_happens(pe, ev, u, t, rec)
+	SkinKit.painting = null
+	return pe in ["snag", "snag_end", "yank", "reel", "tip", "hard_over_land"]
+
+
+static func _happens(pe: String, ev: Dictionary, u, t, rec: Dictionary) -> void:
 	match pe:
 		"snag":
 			_clear_snag(u)
@@ -110,10 +118,8 @@ static func on_passive(ev: Dictionary, u) -> bool:
 					StrandFx.up(r, StrandFx.helix(1.6), StrandFx.tint(rec.accent), [
 						[Transform3D(Basis.from_scale(Vector3(0.6, 0.6, 0.6)), Vector3(0, 0.65, 0)), 0.0, 0.26]], 0.6, {"draw_time": 0.16, "swell": Vector2(1.5, 1.0)})
 					crack(r, Vector3(0, 1.0, 0), 0.8)
-			return true
 		"snag_end":
 			_clear_snag(u)
-			return true
 		"yank", "reel":
 			# The line stays up: with Double Snag the tether survives the
 			# first recast, and snag_end clears it whenever the snag ends.
@@ -134,13 +140,11 @@ static func on_passive(ev: Dictionary, u) -> bool:
 				if r != null:
 					spray(r, 9, 0.4, 0.7, 2.0, 0.6, 0.7)
 					crack(r, Vector3(0, 1.0, 0), 1.0)
-			return true
 		"tip":
 			if AbilityFx._ok(t):
 				var r := AbilityFx.attach_root(t, 0.7)
 				if r != null:
 					crack(r, Vector3(0, 1.1, 0), 1.15)
-			return true
 		"hard_over_land":
 			# Not where someone was thrown into the fog.
 			if AbilityFx._ok(t) and AbilityFx.viewer_sees(t):
@@ -155,8 +159,6 @@ static func on_passive(ev: Dictionary, u) -> bool:
 					AbilityFx.burst(r, Vector3(0, 0.5, 0), rec, 1.2 if big else 0.8)
 					if big:
 						crack(r, Vector3(0, 0.9, 0), 1.5)
-			return true
-	return false
 
 
 static func _clear_snag(u) -> void:
@@ -175,16 +177,23 @@ static func _clear_snag(u) -> void:
 class Rope extends MultiMeshInstance3D:
 	const MOST := 110
 	var thick := 0.068
+	## A skin's own links instead of strands (SkinKit.strand): `thick` is then
+	## how long each one is, and every second one stands on its side.
+	var linked := false
 	var mat: StandardMaterial3D
 
 	func _init() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = HawserFx.strand_mesh()
+		var own: Mesh = SkinKit.painting.strand() if SkinKit.painting != null else null
+		linked = own != null
+		if linked:
+			thick = 0.27
+		mm.mesh = own if linked else HawserFx.strand_mesh()
 		mm.instance_count = MOST
 		for i in MOST:
-			mm.set_instance_color(i, HawserFx.PALE if i % 3 == 0 else HawserFx.TEAL)
+			mm.set_instance_color(i, Color.WHITE if linked else SkinKit.toned(HawserFx.PALE if i % 3 == 0 else HawserFx.TEAL))
 		mm.visible_instance_count = 0
 		multimesh = mm
 		mat = DarkRelay.hull_mat(Color.WHITE)
@@ -192,7 +201,7 @@ class Rope extends MultiMeshInstance3D:
 		mat.vertex_color_use_as_albedo = true
 		mat.vertex_color_is_srgb = true
 		mat.emission_enabled = true
-		mat.emission = HawserFx.CYAN
+		mat.emission = SkinKit.toned(HawserFx.CYAN)
 		mat.emission_energy_multiplier = 0.15
 		material_override = mat
 
@@ -209,7 +218,7 @@ class Rope extends MultiMeshInstance3D:
 			return
 		# Its points are in the world, wherever it was put down.
 		global_transform = Transform3D.IDENTITY
-		var step := maxf(thick * 1.25, total / (MOST - 1))
+		var step := maxf(thick * (0.62 if linked else 1.25), total / (MOST - 1))
 		var box := AABB(pts[0], Vector3.ZERO)
 		var n := 0
 		var need := 0.0
@@ -224,7 +233,8 @@ class Rope extends MultiMeshInstance3D:
 			side = side.normalized() if side.length_squared() > 0.001 else Vector3.RIGHT
 			var face := Basis(side, side.cross(way) * -1.0, way) * Basis.from_scale(Vector3(thick, thick, maxf(thick, step * 0.8)))
 			while need <= span and n < MOST:
-				multimesh.set_instance_transform(n, Transform3D(face, pts[i - 1] + way * need))
+				var turned := face * Basis(Vector3.BACK, PI * 0.5 * (n % 2) + 0.35) if linked else face
+				multimesh.set_instance_transform(n, Transform3D(turned, pts[i - 1] + way * need))
 				n += 1
 				need += step
 			need -= span
@@ -369,8 +379,10 @@ class TipRing extends Node3D:
 	var _inner: MeshInstance3D
 
 	func _ready() -> void:
-		_ring = AbilityFx._still_ring(self, Vector3.ZERO, Color(HawserFx.CYAN, 0.35), 3.0, 0.02)
-		_inner = AbilityFx._still_ring(self, Vector3.ZERO, Color(HawserFx.CYAN, 0.18), 2.0, 0.02)
+		var kit := SkinKit.of(VoyagerSkins.worn(champ))
+		var col: Color = kit.tone(HawserFx.CYAN) if kit != null else HawserFx.CYAN
+		_ring = AbilityFx._still_ring(self, Vector3.ZERO, Color(col, 0.35), 3.0, 0.02)
+		_inner = AbilityFx._still_ring(self, Vector3.ZERO, Color(col, 0.18), 2.0, 0.02)
 
 	func _process(_delta: float) -> void:
 		if not is_instance_valid(champ):

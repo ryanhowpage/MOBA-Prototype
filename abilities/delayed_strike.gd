@@ -154,7 +154,7 @@ func _process(delta: float) -> void:
 			_land()
 		elif sounds_landing and Game.viewer_sees_landing(team, global_position):
 			# A client's copy never reports to Game.fx, so it sounds its own landing.
-			Audio.play_landing(fx_style, global_position)
+			Audio.play_landing(fx_style, global_position, team)
 	if _landed and _time >= delay + LINGER:
 		queue_free()
 

@@ -80,7 +80,8 @@ static func all_links() -> Array:
 	var out := []
 	for u in Game.units:
 		if is_instance_valid(u) and u is Champion and u.coupler != null:
-			out.append_array(links_of(u))
+			for l in links_of(u):
+				out.append(l.merged({"skin": VoyagerSkins.worn(u)}) if l is Dictionary else l)
 	out.append_array(orphan_links)
 	return out
 
@@ -91,9 +92,18 @@ static func all_links() -> Array:
 static func on_passive(ev: Dictionary, u) -> bool:
 	if str(ev.get("st", "")) != "passive:coupler":
 		return false
+	# In the skin he wears, like his casts.
+	var was := SkinKit.painting
+	SkinKit.painting = SkinKit.of(SkinKit.worn_as("coupler", u))
+	var done := _on_passive(ev, u)
+	SkinKit.painting = was
+	return done
+
+
+static func _on_passive(ev: Dictionary, u) -> bool:
 	var pe: String = ev.get("pe", "")
 	var t = ev.get("tgt")
-	var rec := FxCatalog.recipe("passive:coupler")
+	var rec := FxCatalog.recipe("passive:coupler", "", u)
 	match pe:
 		"slack":
 			# Crowd control ran down a chain: the partner's links flash white
@@ -266,11 +276,12 @@ class Clamp extends MultiMeshInstance3D:
 
 ## Steel that lime light runs through.
 static func chain_mat(power := 0.5) -> StandardMaterial3D:
-	var mat := DarkRelay.hull_mat(IRON.lerp(LIME, 0.05))
+	var lime := SkinKit.toned(LIME)
+	var mat := DarkRelay.hull_mat(SkinKit.toned(IRON.lerp(LIME, 0.05)))
 	mat.metallic = 0.55
 	mat.roughness = 0.45
 	mat.emission_enabled = true
-	mat.emission = LIME
+	mat.emission = lime
 	mat.emission_energy_multiplier = 0.08 * power
 	return mat
 
@@ -287,6 +298,8 @@ class SteelChain extends Node3D:
 	var from_up := 1.0
 	var to_up := 1.0
 	var sag := 0.12
+	## Whose skin it is drawn in (LinkLines).
+	var skin := ""
 	var _links: MultiMeshInstance3D
 	var _mat: StandardMaterial3D
 	var _light: StrandFx.Strands
@@ -373,12 +386,24 @@ class LinkLines extends Node3D:
 		if is_instance_valid(u):
 			_pulses[u.get_instance_id()] = 0.4
 
-	func _entry(i: int) -> SteelChain:
+	## The chain drawn `i`th, made anew when it now belongs to someone in
+	## another skin.
+	func _entry(i: int, skin := "") -> SteelChain:
+		if _pool.size() > i and _pool[i].skin != skin:
+			_pool[i].queue_free()
+			_pool[i] = _chain(skin)
 		while _pool.size() <= i:
-			var chain := SteelChain.new()
-			add_child(chain)
-			_pool.append(chain)
+			_pool.append(_chain(skin))
 		return _pool[i]
+
+	func _chain(skin: String) -> SteelChain:
+		var was := SkinKit.painting
+		SkinKit.painting = SkinKit.of(skin)
+		var chain := SteelChain.new()
+		SkinKit.painting = was
+		chain.skin = skin
+		add_child(chain)
+		return chain
 
 	func _process(delta: float) -> void:
 		for id in _pulses.keys():
@@ -400,7 +425,7 @@ class LinkLines extends Node3D:
 			var p1: Vector3 = b.global_position + Vector3(0, 1.0, 0)
 			# Slack when they stand close, taut near the 7 m where it breaks.
 			var droop := 0.45 * (1.0 - clampf(p0.distance_to(p1) / 7.0, 0.0, 1.0)) * (1.0 - hot)
-			_entry(n).lay(p0, p1, droop, clampf(float(l.get("left", 4.0)) / 0.5, 0.0, 1.0), hot)
+			_entry(n, str(l.get("skin", SkinKit.worn_as("coupler", null)))).lay(p0, p1, droop, clampf(float(l.get("left", 4.0)) / 0.5, 0.0, 1.0), hot)
 			n += 1
 		for j in range(n, _pool.size()):
 			_pool[j].visible = false

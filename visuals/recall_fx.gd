@@ -95,7 +95,7 @@ static func for_champion(c, is_online := false) -> RecallFx:
 
 ## The champion's recall recipe: its passive's colors and motif.
 static func recipe_for(c) -> Dictionary:
-	return FxCatalog.recipe("passive:" + FxCatalog.champion_id(c))
+	return FxCatalog.recipe("passive:" + FxCatalog.champion_id(c), "", c)
 
 
 func _ready() -> void:
@@ -345,7 +345,7 @@ static func depart(ev: Dictionary) -> void:
 	if root == null:
 		return
 	root.name = "RecallDepart"
-	var st: Dictionary = r.style if r != null and not r.style.is_empty() else VoyagerMoments.style(FxCatalog.champion_id(u) if AbilityFx._ok(u) else "")
+	var st: Dictionary = r.style if r != null and not r.style.is_empty() else VoyagerMoments.of(u if AbilityFx._ok(u) else null)
 	root.set_meta("out", st.out)
 	VoyagerMoments.depart(root, st.out, rec, sc)
 	_team_hoop(root, team_col, sc)

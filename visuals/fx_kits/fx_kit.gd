@@ -56,6 +56,30 @@ static func of(key: String) -> FxKit:
 	return _kits[key]
 
 
+## The kit that draws recipe `rec`: its skin's own (SkinKit.effects), else its
+## Voyager's.
+static func for_rec(rec: Dictionary) -> FxKit:
+	var own: FxKit = SkinKit.effects(rec.skin) if rec.has("skin") else null
+	return own if own != null else of(rec.get("key", ""))
+
+
+## The same script itself, to call functions of the Voyager's own kit that this
+## class doesn't have. Until SkinKit.painting is null again, every color given to
+## the effect tools comes out in the skin's.
+static func script_for(rec: Dictionary) -> FxKit:
+	var skin := SkinKit.of(rec.get("skin", ""))
+	SkinKit.painting = skin.painter(rec) if skin != null else null
+	var kit := for_rec(rec)
+	return kit.kit if kit is ToneKit else kit
+
+
+## A skin's own model for `thing`, something solid the Voyager puts in the world
+## (Truss's "turret", Orrery's "planet"), or null for the usual one. It needs the
+## same pivots, under the same names.
+func model(_thing: String, _team_col: Color, _rec: Dictionary) -> Node3D:
+	return null
+
+
 ## Extra geometry beyond cast(), confined to the loading screen's stand-in.
 func warm_extra(_target: Node3D, _rec: Dictionary) -> void:
 	pass
@@ -162,6 +186,19 @@ func landed(_root: Node3D, _rec: Dictionary, _u) -> void:
 	pass
 
 
+## The same for an attack that no hand threw (a gun, a blade), in a skin's own
+## effects only: `root` is on the target's chest. True when this is the whole
+## picture, so the plain burst stays away.
+func shot_landed(_root: Node3D, _rec: Dictionary, _u) -> bool:
+	return false
+
+
+## A basic attack swung in reach: `pivot` is at the height of the blow, +Z
+## toward the target `gap` meters away. True when the kit draws all of it.
+func swung(_pivot: Node3D, _rec: Dictionary, _gap: float) -> bool:
+	return false
+
+
 ## A cone's strike (abilities/cone_effect.gd): `root` faces +Z down its
 ## middle. True when this is the whole picture: only the edges that show the
 ## real reach are drawn with it, not the plain sparks.
@@ -196,6 +233,18 @@ func moment(_what: String, _ev: Dictionary, _u, _target, _root: Node3D, _rec: Di
 ## How long the root of moment(`what`) stays.
 func moment_life(_what: String) -> float:
 	return 2.0
+
+
+## Its recall is over and it is gone from `root`. True when this is the whole
+## picture, in place of the shared departures (VoyagerMoments.depart).
+func leaves(_root: Node3D, _rec: Dictionary, _sc: float) -> bool:
+	return false
+
+
+## It fell at `root`; its body vanishes VoyagerMoments.BODY_GONE seconds later.
+## True when this is the whole picture, in place of the shared deaths.
+func dies(_root: Node3D, _rec: Dictionary, _sc: float) -> bool:
+	return false
 
 
 ## A LightBeam firing from `a` to `b` (Photon's Laser and her bounces), drawn

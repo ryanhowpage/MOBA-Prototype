@@ -171,7 +171,7 @@ func _pulse_at_origin(at: Vector3) -> void:
 # ---------------------------------------------------------------- visuals
 
 func _build_visual() -> void:
-	var r := FxCatalog.recipe(fx_style, "corridor")
+	var r := FxCatalog.recipe(fx_style, "corridor", self)
 	var col: Color = r.color
 	var accent: Color = r.accent
 	var team_col: Color = Game.team_color(team)
@@ -180,7 +180,7 @@ func _build_visual() -> void:
 	var holder := Node3D.new()
 	add_child(holder)
 	holder.rotation.y = atan2(d.x, d.z)
-	var kit := FxKit.of(fx_style)
+	var kit := FxKit.for_rec(r)
 	var own := kit != null and kit.dress(self, holder, r)
 	# The lane itself: a faint glowing strip, brighter at the edges.
 	var strip := MeshInstance3D.new()
