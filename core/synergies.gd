@@ -2,21 +2,16 @@ class_name Synergies
 extends Node
 ## Pair synergies (data/synergies/*.tres): bonds between two specific
 ## champions on the same team. Works out which bonds each team has at match
-## start, keeps proximity bonds switched on or off as the pair moves, and
-## fires combo bonds when an ability hits a target set up by the partner.
-## Bonus stats go through Champion.synergy_stats -> recalculate_stats().
+## start and tells the bond effects (core/lore_bonds_*.gd) about casts, hits,
+## health and takedowns.
 
 const DIR := "res://data/synergies/"
 
-## A combo bond fired: `who` dealt `damage` to `target`.
-signal combo_fired(bond, who, target, damage)
-
 ## Active bonds this match: [{"data": SynergyData, "a": Champion, "b": Champion,
-## "on": bool, "ready_at": float, "fires": int (combo hits so far)}]
+## "ready_at": float, "fires": int (times it fired so far)}]
 var bonds: Array = []
 signal ability_cast(caster, ability)
 signal ability_hit(caster, target, ability)
-signal damage_dealt(src, target, amount)
 signal rescue_ready(bond, hurt, partner)
 signal crossfire(bond, target)
 signal takedown(victim, killer, assisters)
@@ -75,14 +70,11 @@ func _ready() -> void:
 
 
 ## Works out the bonds again from the champions now in play (the Practice
-## Range calls it when bots join or leave). Bonds that no longer form drop
-## their stats; bonds that still form keep their combo cooldown and count.
+## Range calls it when bots join or leave). Bonds that still form keep their
+## cooldown and count.
 func rebuild() -> void:
 	var old := bonds
 	bonds = []
-	for bond in old:
-		if bond.on:
-			_set_on(bond, false)
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion:
 			u.bond_badges = 0
@@ -117,16 +109,13 @@ func rebuild() -> void:
 			var b = _find(team_champs, s.champion_b)
 			if a != null and b != null and a != b:
 				bonds.append(_pair(s, a, b, old))
-	for bond in bonds:
-		if bond.data.trigger == "passive" and bond.data.out_of_combat <= 0.0:
-			_set_on(bond, true)
 
 
 func _pair(s, a, b, old: Array) -> Dictionary:
 	for entry in old:
 		if entry.data == s and entry.a == a and entry.b == b:
 			return entry
-	var entry := {"data": s, "a": a, "b": b, "on": false, "ready_at": 0.0, "fires": 0}
+	var entry := {"data": s, "a": a, "b": b, "ready_at": 0.0, "fires": 0}
 	if s.trigger == "rescue" and s.params.has("health_threshold_pct"):
 		for member in [a, b]:
 			entry["low_" + str(member.get_instance_id())] = member.hp < member.max_hp * s.params.health_threshold_pct / 100.0
@@ -141,55 +130,8 @@ func _find(list: Array, d: ChampionData):
 
 func _process(delta: float) -> void:
 	for bond in bonds:
-		if bond.on or bond.data.trigger == "squad":
+		if bond.data.trigger == "squad":
 			bond.uptime = float(bond.get("uptime", 0.0)) + delta
-		if bond.data.trigger == "passive" and bond.data.out_of_combat > 0.0:
-			_tick_out_of_combat(bond)
-			continue
-		if bond.data.trigger != "proximity":
-			continue
-		var a = bond.a
-		var b = bond.b
-		var on: bool = is_instance_valid(a) and is_instance_valid(b) and a.alive and b.alive \
-				and Game.flat_dist(a.global_position, b.global_position) <= bond.data.range
-		if on != bond.on:
-			_set_on(bond, on)
-
-
-## Out-of-combat passive bonds: each champion's stats switch on its own
-## out-of-combat timer, so `bond.ooc` holds which of the two has them.
-func _tick_out_of_combat(bond: Dictionary) -> void:
-	if not bond.has("ooc"):
-		bond.ooc = {}
-	var any := false
-	for c in [bond.a, bond.b]:
-		if not is_instance_valid(c):
-			continue
-		var on: bool = c.alive and c.inventory != null \
-				and c.inventory._out_of_combat >= bond.data.out_of_combat
-		if on != bool(bond.ooc.get(c, false)):
-			bond.ooc[c] = on
-			if on:
-				c.synergy_stats[bond.data.display_name] = bond.data.stats
-			else:
-				c.synergy_stats.erase(bond.data.display_name)
-			c.recalculate_stats()
-		any = any or on
-	bond.on = any
-
-
-func _set_on(bond: Dictionary, on: bool) -> void:
-	bond.on = on
-	if not on:
-		bond.erase("ooc")
-	for c in [bond.a, bond.b]:
-		if not is_instance_valid(c):
-			continue
-		if on:
-			c.synergy_stats[bond.data.display_name] = bond.data.stats
-		else:
-			c.synergy_stats.erase(bond.data.display_name)
-		c.recalculate_stats()
 
 
 ## Bonds `champ` is part of (for the HUD).
@@ -199,10 +141,9 @@ func bonds_of(champ) -> Array:
 
 ## `champ`'s bonds as plain rows for the HUD, and online for the player's
 ## private state (DedicatedServer._private_state -> NetChampion.bond_rows):
-## [name, kind, on, fires, description, partner name, stats while on].
-## Passive and proximity rows are on while their stats apply; a combo row is
-## on while its cooldown is ready. `fires` counts combo hits, so the HUD can
-## flash and call out each one.
+## [name, kind, on, fires, description, partner name, stats].
+## A row is on while its cooldown is ready. `fires` counts how often it fired,
+## so the HUD can flash each one. No bond gives stats while on: always empty.
 func hud_rows(champ) -> Array:
 	var out := []
 	for b in bonds_of(champ):
@@ -211,17 +152,14 @@ func hud_rows(champ) -> Array:
 		var pname: String = partner.data.display_name if is_instance_valid(partner) and partner.data != null else ""
 		if s.trigger == "squad":
 			pname = s.faction
-		var on: bool = b.on if s.trigger in ["passive", "proximity"] else Game.match_time >= float(b.ready_at)
-		if s.trigger == "passive" and s.out_of_combat > 0.0:
-			on = bool(b.get("ooc", {}).get(champ, false))
-		out.append([s.display_name, s.trigger, on, int(b.get("fires", 0)), s.description, pname,
-				s.stats if (on and s.trigger != "combo") else {}])
+		var on: bool = Game.match_time >= float(b.ready_at)
+		out.append([s.display_name, s.trigger, on, int(b.get("fires", 0)), s.description, pname, {}])
 	return out
 
 
-## True if `caster`'s next ability hit on `target` would fire a combo bond:
-## the partner set the target up and the bond is off cooldown (bots use it
-## to pick whom to focus).
+## True if `caster`'s next ability hit on `target` would complete a bond:
+## the partner set the target up (and a crew bond is off cooldown). Bots use it
+## to pick whom to focus.
 func combo_ready_on(caster, target) -> bool:
 	if caster == null or target == null or not is_instance_valid(target):
 		return false
@@ -232,38 +170,17 @@ func combo_ready_on(caster, target) -> bool:
 		if s.trigger in ["setup", "callout", "crew"] and caster in [bond.a, bond.b]:
 			if has_mark(target, s.bond_id + ":" + str(caster.get_instance_id())):
 				return true
-		if s.trigger != "combo" or bond.b != caster or Game.match_time < bond.ready_at:
-			continue
-		if target.cc_by == bond.a and Game.match_time <= target.cc_until and (s.combo_any_cc or target.cc_was_stun):
-			return true
 	return false
 
 
 ## AbilityRunner calls this when `caster`'s ability hits `target`, before the
-## hit's own stun or slow lands. Fires combo bonds.
+## hit's own stun or slow lands.
 func on_ability_hit(caster, target, ability: AbilityData = null) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.is_champion:
 		return
 	if not is_instance_valid(target) or not target.alive or target.in_stasis() or target.can_parry_hit(caster):
 		return
 	ability_hit.emit(caster, target, ability)
-	for bond in bonds:
-		var s: SynergyData = bond.data
-		if s.trigger != "combo" or bond.b != caster:
-			continue
-		if s.combo_ability_kind != "" and (ability == null or ability.kind != s.combo_ability_kind):
-			continue
-		if Game.match_time < bond.ready_at:
-			continue
-		if target.cc_by != bond.a or Game.match_time > target.cc_until:
-			continue
-		if not s.combo_any_cc and not target.cc_was_stun:
-			continue
-		bond.ready_at = Game.match_time + s.combo_cooldown
-		bond.fires = int(bond.get("fires", 0)) + 1
-		var dmg: float = s.combo_damage + s.combo_damage_per_level * (caster.level - 1)
-		target.take_damage_as("bond", dmg, caster, Unit.damage_type_from(s.combo_damage_type))
-		combo_fired.emit(bond, caster, target, dmg)
 
 
 func find_bond(champ, key: String) -> Dictionary:
@@ -291,7 +208,6 @@ func on_ability_cast(caster, ability) -> void:
 func on_damage_dealt(src, target, amount: float) -> void:
 	if not is_instance_valid(src) or not src.is_champion or target.team == src.team:
 		return
-	damage_dealt.emit(src, target, amount)
 	for b in bonds_of(src):
 		var s: SynergyData = b.data
 		# Ability-specific Crossfires use ability_hit in the kit lane.
@@ -470,7 +386,7 @@ func fire_counts() -> Dictionary:
 func uptime_seconds() -> Dictionary:
 	var totals := {}
 	for b in bonds:
-		if b.data.trigger in ["squad", "proximity", "passive"]:
+		if b.data.trigger == "squad":
 			var key: String = b.data.bond_id if b.data.bond_id != "" else b.data.display_name
 			totals[key] = totals.get(key, 0.0) + float(b.get("uptime", 0.0))
 	return totals

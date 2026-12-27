@@ -153,22 +153,16 @@ static func _overload(champ, target, ability: bool, a: AbilityData) -> void:
 
 ## Your ability hit `target` for `dealt` (after resists).
 static func on_ability_hit(caster, target, a: AbilityData, dealt: float) -> void:
-	if caster.get("puppet") == true:
-		return
 	_hit(caster, target, dealt, true, a)
 
 
 ## An attack of yours landed on `target` for `dealt`.
 static func on_attack_landed(champ, target, dealt: float) -> void:
-	if champ.get("puppet") == true:
-		return
 	_hit(champ, target, dealt, false)
 
 
 ## You took `amount` damage (after resists) from `source`.
 static func on_damaged(champ, amount: float, source) -> void:
-	if champ.get("puppet") == true:
-		return
 	if amount <= 0.0 or not _enemy(champ, source) or source.get("puppet") == true:
 		return
 	if ReactorPage.has(champ, "field_welder"):
@@ -185,8 +179,6 @@ static func on_damaged(champ, amount: float, source) -> void:
 
 ## You killed (assist false) or helped kill (assist true) enemy Voyager `victim`.
 static func on_takedown(champ, victim, assist: bool) -> void:
-	if champ.get("puppet") == true:
-		return
 	if not _enemy(champ, victim):
 		return
 	if ReactorPage.has(champ, "scavenger"):
@@ -197,24 +189,18 @@ static func on_takedown(champ, victim, assist: bool) -> void:
 
 ## Allied Voyager `ally` killed enemy Voyager `victim` (called for every other living ally of the killer).
 static func on_ally_takedown(champ, ally, victim) -> void:
-	if champ.get("puppet") == true:
-		return
 	if ReactorPage.has(champ, "clean_exit") and _enemy(champ, victim):
 		_exit_reward(champ, victim)
 
 
 ## Your team killed an epic monster and you took part (relic-gate rules for credit).
 static func on_epic_kill(champ, monster) -> void:
-	if champ.get("puppet") == true:
-		return
 	if ReactorPage.has(champ, "scavenger"):
 		_scavenge(champ)
 
 
 ## One of your own abilities or spells moved you `distance` meters (dash, blink, jump; called once when the move ends).
 static func on_self_moved(champ, distance: float) -> void:
-	if champ.get("puppet") == true:
-		return
 	if not ReactorPage.has(champ, "afterburner") or distance < ReactorPage.value(champ, "afterburner", "min_move"):
 		return
 	var s := ReactorPage.state(champ)
@@ -224,41 +210,20 @@ static func on_self_moved(champ, distance: float) -> void:
 
 ## You cast ability `a`.
 static func on_ability_cast(champ, a: AbilityData) -> void:
-	if champ.get("puppet") == true:
-		return
 	if a != null and (ReactorPage.has(champ, "overload") or ReactorPage.has(champ, "mana_furnace")):
 		var casts := _targets(champ, "module_casts")
 		casts[a.key] = int(casts.get(a.key, 0)) + 1
 
 
-## You used utility spell `spell` (SpellData).
-static func on_spell_cast(champ, spell) -> void:
-	pass
-
-
 ## You spent `amount` mana.
 static func on_mana_spent(champ, amount: float) -> void:
-	if champ.get("puppet") == true:
-		return
 	if ReactorPage.has(champ, "mana_furnace") and champ.uses_mana() and amount > 0.0:
 		var s := ReactorPage.state(champ)
 		s.furnace_mana = float(s.get("furnace_mana", 0.0)) + amount
 
 
-## Your recall finished.
-static func on_recall_done(champ) -> void:
-	pass
-
-
-## You took the last hit on a jungle camp or Salvage drone.
-static func on_camp_cleared(champ, camp) -> void:
-	pass
-
-
 ## You respawned.
 static func on_respawn(champ) -> void:
-	if champ.get("puppet") == true:
-		return
 	if ReactorPage.has(champ, "field_welder"):
 		ReactorPage.state(champ).erase("welder_last")
 	elif ReactorPage.has(champ, "afterburner"):
@@ -269,8 +234,6 @@ static func on_respawn(champ) -> void:
 
 ## Server sim, every 0.25 s for each living Voyager with a page.
 static func tick(champ, delta: float) -> void:
-	if champ.get("puppet") == true:
-		return
 	if ReactorPage.has(champ, "clean_exit"):
 		var marks := _targets(champ, "clean_exit")
 		for key in marks.keys():
@@ -296,8 +259,6 @@ static func tick(champ, delta: float) -> void:
 
 ## Multiplier on damage `src` deals to `target` (before resists).
 static func damage_dealt_mult(src, target, amount: float, kind: int, from_ability: bool) -> float:
-	if src.get("puppet") == true:
-		return 1.0
 	if amount <= 0.0 or not _enemy(src, target):
 		return 1.0
 	var id := ""
@@ -317,53 +278,3 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 		_cue(src, id, target)
 		return 1.0 + ReactorPage.value(src, id, "bonus_pct")
 	return 1.0
-
-
-## Multiplier on damage `champ` takes from `source` (before resists).
-static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
-	return 1.0
-
-
-## Multiplier on heals and shields `champ` receives.
-static func heal_received_mult(champ, source) -> float:
-	return 1.0
-
-
-## Multiplier on gold from `source_kind` ("camp", "drone", "minion", "champion", ...).
-static func gold_mult(champ, source_kind: String) -> float:
-	return 1.0
-
-
-## Flat gold added to a reward (e.g. "assist").
-static func bonus_gold(champ, source_kind: String, victim) -> float:
-	return 0.0
-
-
-## Multiplier on utility spell cooldowns.
-static func spell_cooldown_mult(champ) -> float:
-	return 1.0
-
-
-## Seconds added to the recall channel (negative = faster).
-static func recall_time_delta(champ) -> float:
-	return 0.0
-
-
-## Multiplier on the respawn timer.
-static func respawn_mult(champ) -> float:
-	return 1.0
-
-
-## Seconds added to wards this Voyager places.
-static func ward_life_bonus(champ) -> float:
-	return 0.0
-
-
-## Multiplier on knock-up and knockback distance on this Voyager.
-static func displacement_mult(champ) -> float:
-	return 1.0
-
-
-## Flat move speed added right now (conditional speed: off-lane, chasing, fading boosts).
-static func move_speed_bonus(champ) -> float:
-	return 0.0
