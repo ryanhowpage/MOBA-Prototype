@@ -67,6 +67,9 @@ func _run() -> void:
 	friend.reactor_page = ally.reactor_page.duplicate(true)
 	friend.recalculate_stats()
 	client._units[aid] = friend
+	own.set_meta("net_id", id)
+	friend.set_meta("net_id", aid)
+	Game.voyagers.append_array([own, friend])
 	var prior_haste := friend.ability_haste
 	friend.add_timed_stats("unrelated", {"armor": 5.0}, 15.0)
 	client._apply_private(bytes_to_var(var_to_bytes(private)))
@@ -99,6 +102,8 @@ func _run() -> void:
 	_check(friend.timed_stats.has("unrelated") and not friend.timed_stats.has("signal_boost")
 			and not own.timed_stats.has("reactor_hot_barrel"),
 			"empty spectator update clears old bonuses")
+	Game.voyagers.erase(own)
+	Game.voyagers.erase(friend)
 	c.start_recall()
 	var hud: Hud = Game.world._match_hud
 	hud._process(0.0)
