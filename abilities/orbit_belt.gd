@@ -371,7 +371,7 @@ func _process(delta: float) -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "", self)
+	var rec := FxCatalog.recipe(fx_style)
 	_col = rec.color
 	_root = Node3D.new()
 	_root.name = "OrbitBeltShards"
@@ -452,7 +452,7 @@ func _bloom(secs: float) -> void:
 		_edge.queue_free()
 	_edge = Node3D.new()
 	_root.add_child(_edge)
-	var rec := FxCatalog.recipe("oort:R", "", self)
+	var rec := FxCatalog.recipe("oort:R")
 	var floor_mat := AbilityFx.ground_decal(_edge, Vector3.ZERO, rec, _big_radius, rec.color, rec.ground)
 	AbilityFx.mark_zone(floor_mat, team, null)
 	floor_mat.set_shader_parameter("edge_color", rec.color.darkened(0.25))

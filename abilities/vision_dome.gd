@@ -178,7 +178,7 @@ static func _has_source_inside(src: Array, t: int, c: Vector2, r2: float) -> boo
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "dome", self)
+	var rec := FxCatalog.recipe(fx_style, "dome")
 	_col = rec.color
 	_accent = rec.accent
 	var tc := Game.team_color(team)
@@ -192,7 +192,7 @@ func _build_visual() -> void:
 	m.set_shader_parameter("spin", 0.4 if conceal else 1.2)
 	# A Voyager's own effects draw what stands in it; the ground's team band
 	# and the rim stay, so everyone sees where it ends and whose it is.
-	var kit := FxKit.for_rec(rec)
+	var kit := FxKit.of(rec.key)
 	if kit != null and kit.dress(self, _root, rec):
 		_add_rim(tc)
 		return
