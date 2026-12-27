@@ -13,6 +13,13 @@ extends Node
 var _failures := 0
 
 
+class VoteNet extends DedicatedServer:
+	var votes: Array[bool] = []
+
+	func send_surrender(yes: bool) -> void:
+		votes.append(yes)
+
+
 func _ready() -> void:
 	_test_rules()
 	_test_votes()
@@ -231,7 +238,7 @@ func _check_shop(hud: Hud, banner: SurrenderBanner) -> void:
 		await get_tree().process_frame
 	_check(Game.player.inventory.has_item(item.id) and not Game.game_over, "clicking Buy buys Armored Thrusters and keeps the match running")
 
-	var net := DedicatedServer.new()
+	var net := VoteNet.new()
 	banner.net = net
 	net.surrender_state = {"active": true, "left": 40.0}
 	for resolution in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(3440, 1440)]:
@@ -245,8 +252,43 @@ func _check_shop(hud: Hud, banner: SurrenderBanner) -> void:
 					await get_tree().process_frame
 					await get_tree().process_frame
 					var rect := banner._panel.get_global_rect()
-					fits = fits and banner._panel.visible and rect.position.x >= 0 and rect.end.x <= shop.get_global_rect().position.x
-		_check(fits and window.get_visible_rect().size == Vector2(resolution), "vote stays on screen left of the shop at %s" % resolution)
+					fits = fits and banner._panel.visible and rect.size.x >= SurrenderBanner.SIZE.x \
+						and is_equal_approx(rect.position.x, maxf(8.0, shop.get_global_rect().position.x - 8.0 - rect.size.x)) \
+						and rect.end.x <= shop._d_box.get_global_rect().position.x
+		_check(fits and window.get_visible_rect().size == Vector2(resolution), "full-size vote clears the details column at %s" % resolution)
+	# E115: send actual pointer events through the viewport, including over shop tiles.
+	var old_factor := window.content_scale_factor
+	var shop_clicks := [0]
+	for control in [shop] + shop.find_children("*", "Control", true, false):
+		control.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton:
+				shop_clicks[0] += 1)
+	for resolution in [Vector2i(1108, 900), Vector2i(1304, 1080), Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		window.content_scale_size = resolution
+		for percent in [90, 100, 200]:
+			window.content_scale_factor = percent / 100.0
+			var cols := 4 if resolution.x == 1304 else 3
+			hud._on_shop_resize_dragged(cols, 0, false)
+			for frame in 5:
+				await get_tree().process_frame
+			var rect := banner._panel.get_global_rect()
+			var details := shop._d_box.get_global_rect()
+			var tag := "E115 %s at %d%%" % [resolution, percent]
+			_check(banner._panel.scale == Vector2.ONE and rect.end.x <= details.position.x
+				and window.get_visible_rect().encloses(rect) and (percent != 100 or shop._columns == cols),
+				tag + " full vote clear of Buy: %s / %s" % [rect, details])
+			net.votes.clear()
+			for button in [banner._yes, banner._no]:
+				for down in [true, false]:
+					var click := InputEventMouseButton.new()
+					click.button_index = MOUSE_BUTTON_LEFT
+					click.pressed = down
+					click.position = button.get_global_rect().get_center()
+					click.global_position = click.position
+					get_viewport().push_input(click, true)
+					await get_tree().process_frame
+			_check(net.votes == [true, false] and shop_clicks[0] == 0, tag + " only Vote Yes and Vote No receive clicks")
+	window.content_scale_factor = old_factor
 	banner.net = null
 	net.free()
 	shop.hide()
