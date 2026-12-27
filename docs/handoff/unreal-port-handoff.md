@@ -1,6 +1,6 @@
 # Unreal Engine port: handoff
 
-> **Shelved (Ryan, 2026-12-18): the game stays on Godot.** Kept as a record. Numbers here match DEV protocol 80 (2026-12-03); DEV is now protocol 133.
+> **Shelved (Ryan, 2026-12-18): the game stays on Godot.** Kept as a record. Numbers here match DEV protocol 80 (2026-12-03) and are out of date.
 
 Relay Prime needs two distinct river objectives. Replicate the public spawn timers, Hauler captures and allied lane push. Start the Leviathan's 90-second fight on the first hit at its gate position from 18:00 onward. Preserve main-map movement and camera bounds throughout the fight. See [the gameplay reference](../design/gameplay.md) for combat and reward values.
 

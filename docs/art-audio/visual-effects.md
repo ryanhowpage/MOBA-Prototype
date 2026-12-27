@@ -1,6 +1,6 @@
 # Visual Effects
 
-_Ability, item, spell and status effects. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Ability, item, spell and status effects._
 
 ## Visual effects
 

@@ -1,14 +1,14 @@
 # Audio
 
-_Sound effects, music and voice hooks. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Sound effects, music and voice hooks._
 
 ## Audio
 
 **Map Atmosphere** under **Settings > Video** toggles both scenery effects and ambient sound. Use SFX volume to adjust the sound level. Relay Prime mixes a humming, creaking hull with river water and a far crystal, The Delta has furnace draft, slow melt, steam vents and roof machinery, and The Spire has gusting wind, singing cables, a winch and a distant sky whale call.
 
-Towers, lane gates and the Core each fall with their own sound, and chunks clatter on landing. The Core's shield dome is heard failing when it opens. Haulers, Salvage drones, lane gates and the Core hum quietly up close (`core/world_hums.gd`). The title screen plays the original chiptune theme. In the live menu, the Relay gate hums and a beam sound marks each featured Voyager change. A chime marks the arrival of a new pick on the selection pedestal.
+Towers, lane gates and the Core each fall with their own sound, and chunks clatter on landing. The Core's shield dome is heard failing when it opens. Haulers, Salvage drones, lane gates and the Core hum quietly up close (`core/world_hums.gd`). In the live menu, the Relay gate hums and a beam sound marks each featured Voyager change. A chime marks the arrival of a new pick on the selection pedestal.
 
-Every sound is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy only, no samples), in a neon space style: clean sine and FM tones, filtered-noise plasma, a little digital crunch and a dark echo.
+Every sound effect is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy only, no samples), in a neon space style: clean sine and FM tones, filtered-noise plasma, a little digital crunch and a dark echo.
 
 - **Effects** (`audio/sfx/`, made by `gen.py`): one cast sound per ability kind, an ultimate layer, hits, deaths, towers, minions, gold, level-up, items, recall, wards, Salvage drones, ruins, the Relay gate, kill alerts, win and lose, and UI clicks.
 - **Camps, objectives, minions, structures and maps** (made by `python3 tools/sfx_gen/build.py <kit>`; the kits are `camps`, `objectives`, `minions`, `structures` and `maps` in `tools/sfx_gen/kits/`):

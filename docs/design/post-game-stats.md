@@ -1,6 +1,6 @@
 # Post-Game Stats And MVP
 
-_The post-game screen, stats and MVP rules. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_The post-game screen, stats and MVP rules._
 
 ## Post-game stats and MVP
 

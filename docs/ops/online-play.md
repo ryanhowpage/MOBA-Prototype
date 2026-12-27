@@ -1,10 +1,10 @@
 # Online Play
 
-_Hosting, joining, the dedicated server, lobbies and online-only rules. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Hosting, joining, the dedicated server, lobbies and online-only rules._
 
 ## Online play
 
-The December 21 evening promotion put Patch 0.17 on main with protocol 134. DEV moved to protocol 135 for Patch 0.18. Use the same channel for the client and dedicated server. Stowaway, Torque and Klaxon remain on DEV.
+The client and the server must have the same network protocol, so use the same channel (main or DEV) for both. The number is `PROTOCOL_VERSION` in `net/dedicated_server.gd`.
 
 Matches can also run on a dedicated server that friends join. The server runs
 the whole simulation; each game only draws what the server says its team can
@@ -16,8 +16,8 @@ The online loading card shows the spells and relics chosen in the current draft.
 
 - **Join:** Play > Online, type the server's address and port, press Join.
   The live server is **64.177.8.184**, port **7777**; it runs main only.
-  The DEV server is a separate cloud box (port **7778**) that updates once a
-  day. It takes the DEV client only, signed in with Discord through the
+  The DEV server is a separate cloud box (port **7778**) that updates
+  after every merge that changes the game. It takes the DEV client only, signed in with Discord through the
   launcher by someone with the DEV Tester role. For another server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
   bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader

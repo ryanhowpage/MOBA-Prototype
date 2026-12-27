@@ -1,6 +1,6 @@
 # Maps And Modes
 
-_Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems._
 
 ## Practice Range
 
@@ -37,19 +37,9 @@ A dashed rim with inward chevrons marks tower range and jungle camps. During Lev
 > triangle map, and **The Spire** (1v1 To 5v5), the single-lane modes.
 > Picking one opens Voyager select. Voyager select can still switch team size
 > and The Delta. Host game and the lobby pick any of the three maps
-> online (`--map=prime|delta|spire` on the dedicated server). The Delta's
-> build steps all passed their tests:
+> online (`--map=prime|delta|spire` on the dedicated server).
 >
-> 1. Three teams in the core (`tests/three_teams_core_smoke.tscn`)
-> 2. Triangle map (`map/triangle_map.gd`, `data/map/triangle.tres`, `tests/triangle_map_smoke.tscn`)
-> 3. Spawning and waves (`tests/three_team_waves_smoke.tscn`, `tests/screenshot_3v3v3.tscn`)
-> 4. Objectives (`tests/three_team_objectives_smoke.tscn`)
-> 5. Bots (`tests/three_team_bots_soak.tscn`: a bots-only match reaches a winner)
-> 6. UI (`tests/three_team_ui_smoke.tscn`)
-> 7. Online: the dedicated server plays The Delta with three teams
->    (`tests/delta_online_smoke.tscn`)
->
-> **Play > Tutorial > The Delta** teaches the map in 11 steps ([how it works](../guides/running-and-testing.md)).
+> **Play > Tutorial > The Delta** teaches the map in 11 steps ([how it works](../guides/menus-and-features.md)).
 >
 > **How The Delta is won: last team standing.** When a core falls, its team
 > is out: its Voyagers stay dead (they can watch), its towers, gates and
@@ -113,7 +103,7 @@ Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on th
 - **Salvage drones.** At 6:00 three drones spawn in their pit and fight back as a pack (1600 health, 35 Kinetic and Energy Resist, 60 damage shots). Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 250 gold each and 400 to the pool. The next pack comes 5 minutes after one is taken. Later packs pay more: +50 gold each and +100 to the pool per pack, up to four steps. The first team to take two can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
 - **Repair Nodes.** Four glowing pads, one in each loop around mid. Walk over a lit one to get 15% of your max health and mana back. They light up at 3:00 and return 90 s after each use.
 - **Relay cells.** Each side has a major camp that gives a **Power Cell** and one that gives a **Signal Cell** (3-minute respawn). The team that lands the last hit on the camp stores its cell: nobody picks anything up or carries it. A team stores up to 2 of each kind until they are spent, and a third is lost. Any teammate spends one with G where they stand, and the HUD says what G will do. Power Cell: G at an empty ruin recaptures it free, G at an allied tower that isn't overloaded yet overloads it (+50% damage and range for 120 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G anywhere else outside the fountain plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it. A cancelled channel keeps the cell. After an overload or a cash-in, G waits 0.75 s before it spends anything else, so a double press uses one cell. Your team's counts show in the top-left panel; enemies can't see them. Bots spend only the cells they earned themselves. Rules: `core/team_cells.gd` and `core/team_systems.gd`; the store: `core/team_pool.gd`.
-- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: any Signal Cell beacon your team has planted. (Towers and held ruins stopped being destinations on 12/20 so a free trip to lane doesn't take away the choice between pushing a wave and rotating; `teleport_to_towers` and `teleport_to_ruins` in `data/team_rules.tres` turn them back on.) 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
+- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: any Signal Cell beacon your team has planted. (`teleport_to_towers` and `teleport_to_ruins` in `data/team_rules.tres` add towers and held ruins.) 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
 - **Team Ordnance.** Four calldowns on the strip on the left (click one; no keys are set by default, bind them in Settings > Controls). Capture the enemy [Jammer](gameplay.md#relay-prime-objectives) to unlock them; both teams have them by 25:00. Each team can use each calldown once per match, with a 20-second lockout after any use. The cost comes from pool gold first, then your own. **Recon Satellite** (300 gold): a scan crosses the map in 3 s and reveals the enemy Voyagers it passes for 10 s, and enemy wards for 60 s. **Supply Pod** (400 gold): lands within 12 m of you after 2 s, damages and knocks back enemies, then lets each ally collect it once for a shield, a heal and move speed. **Rail Strike** (600 gold): hits a 5 m circle on ground your team can see after 2.5 s, then slows enemies there for 3 s. **Siege Walker** (500 gold): drops a heavy siege minion in the lane you pick. The strip also shows which calldowns the enemy has used. Bots use them too.
 - **Relay Leviathan.** At 18:00 the creature appears in the river gate pit. Attack it to start a 90-second fight. Winning participants receive relics, and every allied Voyager receives 100 gold plus 50 for each previous win. From the third win onward, the winner gains 150 seconds of stronger waves and structure damage. The creature reforms after three minutes.
 - **Salvage Hauler.** A team's second drone pack kill unlocks the Hauler. From then on it docks at the Salvage drone pit in place of each new drone pack, on the same five-minute timer. Defeat it for 150 gold and 300 XP per allied Voyager and an allied ship that pushes the lane with the most enemy towers for up to two minutes.
