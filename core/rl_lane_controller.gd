@@ -1,6 +1,6 @@
 extends "res://addons/godot_rl_agents/controller/ai_controller_3d.gd"
 ## Only attached by the headless lane scene. One instance survives all resets.
-const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high"]
+const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high", "step_up", "spell_hit"]
 static var roster := _load_roster()
 static var obs_names := _observation_names()
 
@@ -44,7 +44,7 @@ func bind_episode(helper: BotAI, opponent: Champion, use_rule: bool) -> void:
 	actor = helper.champ
 	rival = opponent
 	rule = use_rule
-	no_effect = {"last_hit": 0, "Q": 0, "W": 0, "E": 0, "R": 0}
+	no_effect = {"last_hit": 0, "Q": 0, "W": 0, "E": 0, "R": 0, "spell_hit": 0}
 	last_decision = Game.match_time
 	bot.set_physics_process(rule)
 	actor.health_damage_taken.connect(_on_damage)
@@ -228,7 +228,7 @@ func set_action(action) -> void:
 	match index:
 		0:
 			actor.stop()
-		1:
+		1, 12:
 			var front := lane.length() * 0.5
 			var found := false
 			for m in Game.units:
@@ -236,7 +236,12 @@ func set_action(action) -> void:
 					var s := lane.team_progress(actor.team, m.global_position)
 					front = maxf(front, s) if found else s
 					found = true
-			actor.order_attack_move(lane.team_point(actor.team, move_toward(progress, front + 2.0, 4.0)))
+			var point := lane.team_point(actor.team, move_toward(progress, front + 2.0, 4.0))
+			# Advancing attacks whatever comes in reach. Stepping up saves the attack for a last hit.
+			if key == "advance":
+				actor.order_attack_move(point)
+			else:
+				actor.order_move(point)
 		2:
 			actor.order_move(lane.team_point(actor.team, progress - 4.0))
 		3:
@@ -251,6 +256,10 @@ func set_action(action) -> void:
 			_hit(false)
 		11:
 			_hit(true)
+		13:
+			# Q, W and E go at a visible rival first. This one only takes minions.
+			if not _spell_hit():
+				no_effect[key] += 1
 		_:
 			if not _cast(key):
 				no_effect[key] += 1
@@ -297,6 +306,35 @@ func _last_hit() -> bool:
 			return false
 	actor.order_attack(target)
 	return true
+
+
+## Secure a minion the next attack would come too late for: with a damage spell,
+## or with one that empowers the next attack and makes it ready at once.
+func _spell_hit() -> bool:
+	if bot._try_ability_last_hit("", true):
+		return true
+	if actor.is_winding_up() or actor._attack_cooldown <= 0.2:
+		return false
+	for key in ["Q", "W", "E"]:
+		var a: AbilityData = actor.abilities[key]
+		if a.kind != "empower" or a.empower_dash_distance > 0.0 or not actor.can_cast(key):
+			continue
+		var bonus := AbilityRunner.scaled_damage(actor, a)
+		var pick: Minion
+		var most := 0.0
+		for m in Game.units:
+			if not m is Minion or not m.alive or not m.targetable or m.team == actor.team or not Game.can_see(actor.team, m):
+				continue
+			if not actor.in_attack_range(m) or not bot._tower_safe(m.global_position, 0.5):
+				continue
+			var left: float = bot._hp_after_allied_hits(m, maxf(0.0, bot._attack_lands_in(m) - actor._attack_cooldown))
+			if left > most and left <= bot._own_hit_damage(m) + actor.damage_after_resist(bonus, m, actor.attack_damage_type):
+				pick = m
+				most = left
+		if pick != null and actor.cast(key, pick.global_position):
+			actor.order_attack(pick)
+			return true
+	return false
 
 
 func _cast(key: String) -> bool:

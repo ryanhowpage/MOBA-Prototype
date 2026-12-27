@@ -123,8 +123,8 @@ class EvaluationTests(unittest.TestCase):
             model.lane_schema = dict(obs_names=names, actions=actions)
             return model
 
-        source = model_for(["x", "y"], ["hold", "last_hit"])
-        target = model_for(["x", "y", "attack_cd"], ["hold", "last_hit", "hit_low"])
+        source = model_for(["x", "y"], ["advance", "last_hit"])
+        target = model_for(["x", "y", "attack_cd"], ["advance", "last_hit", "hit_low", "step_up"])
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "old.json"
             export(source, path)
@@ -133,6 +133,7 @@ class EvaluationTests(unittest.TestCase):
         new = target.policy.get_distribution(torch.tensor([[0.4, 0.2, 9.]])).distribution.logits[0]
         self.assertAlmostEqual((new[1] - new[0]).item(), (old[1] - old[0]).item(), places=5)
         self.assertAlmostEqual((new[2] - new[1]).item(), -2., places=5)
+        self.assertAlmostEqual((new[3] - new[0]).item(), -2., places=5)
 
     def test_initialize_larger_network(self):
         import gymnasium as gym
