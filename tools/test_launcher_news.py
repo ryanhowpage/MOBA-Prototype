@@ -38,6 +38,10 @@ class LauncherNews(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "503"):
                 publish.get_json({}, "manifest")
 
+    def test_dev_feature_labels(self):
+        notes = ["New: skins", "Fixed: recall", "Bug fix: late game", "Balance: changes", "Kite: New look."]
+        self.assertEqual(news.features([{"notes": notes}]), [{"title": "Kite", "text": "New look."}])
+
     def test_headline(self):
         self.assertEqual(news.headline({"headline": "Mine", "heading": "No"}), "Mine")
         self.assertEqual(news.headline({"heading": "The Reactor", "title": "New: The Reactor"}), "The Reactor")
