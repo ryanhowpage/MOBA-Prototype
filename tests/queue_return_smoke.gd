@@ -52,6 +52,17 @@ func empty_custom() -> void:
 	s._peers[7] = {"name": "Pilot", "team": 0, "seat": 0, "champ": null}
 	s._on_peer_disconnected(7)
 	check(s.is_free_for_queue(), "last player leaving restores the queue")
+	for bots in [false, true]:
+		s.comp.draft_format = "tournament"
+		s.phase = s.PHASE_SELECTION
+		s._selection = {"holder": 0}
+		s._selection_bots_only = bots
+		if bots:
+			s._spectators[7] = {"name": "Watcher"}
+		else:
+			s._peers[7] = {"name": "Pilot", "team": 0, "seat": 0, "champ": null}
+		s._on_peer_disconnected(7)
+		check(s._selection.is_empty() and s.is_free_for_queue() and not s._tournament(), "empty selection cancelled")
 	s.accounts.free()
 	s.free()
 
