@@ -1,7 +1,7 @@
 extends SkinKit
-## Rewound (Flagship).
+## Rewound (Flagship): a wreck on his last day, whole and new on his first.
 
 
 func _init() -> void:
-	glow = "D8B8FF"
+	glow = "E3B4FF"
 	forms = 3
