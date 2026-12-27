@@ -270,6 +270,9 @@ func (e *engine) connect() *obsClient {
 	e.obs, e.obsState, e.obsNote, e.films = c, obsOther, "", false
 	if v, err := c.callLocked(&e.mu, "GetVersion"); err == nil {
 		e.version = str(v, "obsVersion")
+		if ours := str(v, "relayEngineVersion"); ours != "" {
+			e.version = ours
+		}
 		requests, _ := v["availableRequests"].([]any)
 		e.films = slices.Contains(requests, any("StartPreview"))
 	}

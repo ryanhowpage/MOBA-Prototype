@@ -574,7 +574,7 @@ function drawSetup(s, ready, set, cast, relay, Obs) {
     const on = b.dataset.streamer === (s.streamer || "obs");
     b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); b.disabled = !on && busy(s);
   }
-  $("obs-line").textContent = Obs + (ready ? " is linked and its " + (cast ? "broadcast" : "Relay") + " scenes are open." + (!relay && s.obs_version ? " Version " + s.obs_version + "." : "") : " is not ready yet. See the box at the top.");
+  $("obs-line").textContent = Obs + (ready ? " is linked and its " + (cast ? "broadcast" : "Relay") + " scenes are open." + (s.obs_version ? " Version " + s.obs_version + "." : "") : " is not ready yet. See the box at the top.");
   $("key-box").hidden = !relay;
   $("key-label").textContent = "Twitch stream key" + (s.stream_key ? " (saved)" : "");
   options($("camera"), s.cameras, set.camera, "No Camera");
