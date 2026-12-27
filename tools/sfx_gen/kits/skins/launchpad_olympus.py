@@ -90,7 +90,7 @@ def first_light_hit(r, form):
     return room(r, mix(rise(r, form, 0.24) * 0.8, thud(0.2, 160, 56, 0.05), smack(r, 0.04, 500, 4200, 0.01) * 0.5), "tight")
 
 
-@each("w", "cast", 1, (1, 3))
+@each("w", "cast", 1, (1,))
 def threshing_floor(r, form):
     # The floor is laid at 0.2 s and four stones, or columns, stand up round it.
     stands = mix(*[at(rock(r, 0.45 + 0.1 * form, 300 - 25 * form + 20 * i), 0.36 + 0.04 * i) * 0.55 for i in range(4)])
@@ -128,7 +128,7 @@ def pad_land(r, form):
     return room(r, mix(*[at(rock(r, 0.35 + 0.05 * form, 330 - 20 * form + 24 * i), 0.05 * i) * (0.7 - 0.08 * i) for i in range(4)], at(ring, 0.12) * 0.32), "tight")
 
 
-@each("passive_pad_launch", "land", 1, (1, 3))
+@each("passive_pad_launch", "land", 1, (1,))
 def pad_launch(r, form):
     return room(r, mix(rise(r, form, 0.6), thud(0.3, 145, 48, 0.08) * 0.9, at(voice(r, form, 0.35, [A, 2 * D]), 0.03) * 0.35), "deck")
 
