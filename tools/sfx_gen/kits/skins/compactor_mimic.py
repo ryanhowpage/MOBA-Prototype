@@ -110,6 +110,9 @@ def pried_open(r):
 
 @one("fall", "land")
 def fall(r):
-    # It gives a last tired growl, sits down hard at 0.55 s, and the lid drops shut at 0.93 s.
-    return room(r, mix(growl(r, 0.6, line(0.6, (0, 78), (0.6, 40)), 0.8, [(0, 1), (0.6, 0)]) * 0.7, creak(r, 0.5, 90, 55) * 0.5, at(mix(wood(r, 1.3), burst(r, 0.6, 95, 34, 0.15) * 0.5), 0.52) * 1.1,
-                       at(hinge(r, 0.28, 130, 70), 0.68) * 0.5, at(lid(r, 1.1), 0.93) * 0.7, at(shower(r, 0.6, 40), 0.58) * 0.5), "deck")
+    # A last tired growl while the tongue rolls out. The lid falls open by 0.7 s and bounces to 1.0,
+    # the coins run out from 0.42, and one late coin lands at 1.42 and tips flat at 1.58.
+    late = mix(*[at(coins(r, 0.06, 1), t) * g for t, g in ((0.0, 1.0), (0.07, 0.6), (0.12, 0.5), (0.16, 0.7))])
+    return room(r, mix(growl(r, 0.6, line(0.6, (0, 78), (0.6, 40)), 0.8, [(0, 1), (0.6, 0)]) * 0.7, hinge(r, 0.55, 130, 65) * 0.45,
+                       at(mix(wood(r, 1.3), burst(r, 0.6, 95, 34, 0.15) * 0.5), 0.62) * 1.1, at(wood(r, 0.8, 0.3), 0.98) * 0.5,
+                       at(shower(r, 0.75, 60), 0.42) * 0.55, at(late, 1.42) * 0.8), "deck")

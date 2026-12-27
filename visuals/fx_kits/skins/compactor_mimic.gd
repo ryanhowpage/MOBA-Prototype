@@ -227,3 +227,35 @@ func _closing(t, life: float) -> void:
 	Presses.closing(on, Presses.press_plate("mimic", "8E5430", "5A5E68", "FFF4DC", 0.12), life, 0.6)
 	StrandFx.up(on, StrandFx.helix(1.5, 0.6), VIOLET, [[Transform3D(Basis.from_scale(Vector3(0.9, 1.3, 0.9)), Vector3(0, 0.05, 0)), 0.1, 0.24]], life - 0.05, {"draw_time": life * 0.7, "wriggle": 0.05, "spin": 2.0})
 	StrandFx.up(on, StrandFx.hoop(), GOLD, [[Transform3D(Basis.from_scale(Vector3(1.6, 1, 1.6)), Vector3(0, 0.1, 0)), 0.0, 0.22]], life, {"swell": Vector2(1.1, 0.45), "taper": 0.0})
+
+
+# ------------------------------------------------- recall and death
+
+## Chest and hoard are under: the light they sank into closes over them, and
+## the change that missed the hole rings on the floor.
+func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
+	_shine(root, Vector3(0, 0.05, 0), 1.3 * sc, 0.6)
+	StrandFx.up(root, StrandFx.hoop(), GOLD, [[Transform3D(Basis.from_scale(Vector3(1.7, 1, 1.7) * sc), Vector3(0, 0.08, 0)), 0.0, 0.3], [Transform3D(Basis.from_scale(Vector3(1.1, 1, 1.1) * sc), Vector3(0, 0.1, 0)), 0.1, 0.24]], 0.5, {"swell": Vector2(1.0, 0.1), "taper": 0.0})
+	MomentKit.later(root, 0.3, func() -> void:
+		_coins(root, 9, Vector3(0, 0.1, 0), 1.1 * sc, 3.6, 0.0, Vector3.ZERO, 0.24, 0.9)
+		_dust(root, PuffFx.ring(8, 0.4 * sc, 0.6 * sc, 1.3, 0.3), 0.6, 0.3))
+	return true
+
+
+## Its lid falls open by 0.7 s and bounces to 1.0 while the coins run out from
+## 0.42, and the last coin tips flat at 1.58.
+func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
+	for i in 3:
+		_coins(root, 9, Vector3(0, (0.95 - 0.2 * i) * sc, 0), (1.5 + 0.4 * i) * sc, 2.2 - 0.4 * i, 0.42 + 0.2 * i, Vector3.ZERO, 0.25, 0.85)
+	MomentKit.later(root, 0.66, func() -> void:
+		_dust(root, PuffFx.ring(9, 0.75 * sc, 0.8 * sc, 1.7, 0.35), 0.75)
+		# The light goes out of the hoard with it.
+		_shine(root, Vector3(0, 0.6, 0) * sc, 0.9 * sc, 0.55))
+	MomentKit.later(root, 0.98, func() -> void: _dust(root, PuffFx.ring(6, 0.6 * sc, 0.55 * sc, 1.0, 0.2), 0.5, 0.3))
+	MomentKit.later(root, 1.56, func() -> void:
+		E.ring_out(root, GOLD, 1.3 * sc, 1, 0.45, 0.06)
+		_coins(root, 8, Vector3(0, 0.2, 0), 1.0 * sc, 2.0, 0.0, Vector3.ZERO, 0.22, 0.7)
+		_dust(root, PuffFx.ring(8, 0.5 * sc, 0.8 * sc, 0.9, 0.5), 0.8))
+	return true

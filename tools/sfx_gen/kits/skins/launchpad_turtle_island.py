@@ -119,7 +119,8 @@ def island_down(r):
 
 @one("fall", "land")
 def fall(r):
-    # The palm creaks over, the head goes down onto the sand, and one long breath goes out.
+    # The palm creaks over, sand is pushed out until the island sits at 1.0 s, and one long breath goes out until 1.7.
     breath = sweep_filter(pink(r, 1.0), glide(1.0, 700, 260), 0.9) * line(1.0, (0, 0), (0.2, 1), (1.0, 0)) * 1.6
-    sand = mix(thud(0.45, 112, 40, 0.13) * 1.2, bp(pink(r, 0.4), 180, 1500) * decay(0.4, 0.1, 0.004))
-    return room(r, mix(creak(r, 0.5, 95, 55) * 0.6, whale(r, 0.9, [165, 131, 98], [(0, 0), (0.2, 0.8), (0.9, 0)]) * 0.45, at(sand, 0.55), at(breath, 0.75) * 0.6), "deck")
+    sand = mix(thud(0.5, 112, 38, 0.15) * 1.2, bp(pink(r, 0.5), 180, 1500) * decay(0.5, 0.14, 0.004))
+    slide = bp(pink(r, 0.8), 220, 1300) * line(0.8, (0, 0), (0.6, 1), (0.8, 0.3)) * 0.5
+    return room(r, mix(creak(r, 0.7, 95, 50) * 0.6, whale(r, 1.0, [165, 131, 98], [(0, 0), (0.2, 0.8), (1.0, 0)]) * 0.45, at(slide, 0.25), at(sand, 0.95), at(splash(r, 0.4, 0.8), 0.98) * 0.35, at(breath, 0.85) * 0.7), "deck")

@@ -174,6 +174,45 @@ func swung(root: Node3D, _rec: Dictionary, gap: float) -> bool:
 	return true
 
 
+# ------------------------------------------------- recall and death
+
+## The island is under and the water has just closed: rings run in to where it
+## was, one last spout, and bubbles.
+func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
+	StrandFx.up(root, StrandFx.hoop(), JET, [[Transform3D(Basis.from_scale(Vector3(2.0, 1, 2.0) * sc), Vector3(0, 0.08, 0)), 0.0, 0.26], [Transform3D(Basis.from_scale(Vector3(1.3, 1, 1.3) * sc), Vector3(0, 0.1, 0)), 0.1, 0.2]], 0.45, {"swell": Vector2(1.0, 0.15), "taper": 0.0})
+	Sea.pool(root, WATER, 1.3 * sc, 1.2, {"thick": 0.5, "spread": 0.35})
+	Sea.bubbles(root, WATER[1], 18, 0.8 * sc, 1.6, 1.1)
+	MomentKit.later(root, 0.32, func() -> void:
+		JetFx.burst(root, JET, JetFx.ring(3, 0.12 * sc, 0.5 * sc, 2.2 * sc, 0.0, 0.02), 0.6)
+		Sea.splash(root, WATER, Vector3(0, 0.3, 0), 1.0 * sc, 16)
+		_shells(root, 3, Vector3(0, 0.3, 0), 1.0, 3.6, 0.24))
+	return true
+
+
+## The island settles until 1.47 s: sand is pushed out from under it all the
+## way down, water runs off, and with the weight comes one long breath.
+func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
+	var low := Color(SAND_DARK)
+	var high := Color("F6E3B8")
+	PuffFx.burst(root, low, high, PuffFx.ring(9, 0.8 * sc, 0.75 * sc, 1.3, 0.25, 0.3), 1.0, 0.5, {"dense": 0.25})
+	_sand(root, 1.4 * sc, 0.19 * sc, 1.7, 0.55)
+	MomentKit.later(root, 0.55, func() -> void:
+		Sea.pool(root, WATER, 1.7 * sc, 1.7, {"thick": 0.45, "spread": 0.3})
+		for i in 4:
+			var a := TAU * (i + 0.5) / 4.0
+			Sea.splash(root, WATER, Vector3(sin(a), 0.1, cos(a)) * 1.0 * sc, 0.55 * sc, 7))
+	MomentKit.later(root, 0.95, func() -> void:
+		PuffFx.burst(root, low, high, PuffFx.ring(14, 1.0 * sc, 1.0 * sc, 2.4, 0.4), 1.0, 0.5, {"dense": 0.3})
+		Deep.toss(root, _shell(1), 5, Vector3(0, 0.2, 0), 2.0 * sc, 2.4, 0.26, 0.9))
+	# The breath: spray that rises slowly and thins out over it.
+	MomentKit.later(root, 1.15, func() -> void:
+		PuffFx.burst(root, SPRAY[0], SPRAY[1], PuffFx.ring(7, 0.35 * sc, 0.8 * sc, 0.5, 1.7), 1.5, 0.3, {"dense": 0.15})
+		Sea.bubbles(root, WATER[1], 16, 0.9 * sc, 2.2 * sc, 1.3))
+	return true
+
+
 # ------------------------------------------------------------------- meshes
 
 ## Scallops standing up out of the sand.
