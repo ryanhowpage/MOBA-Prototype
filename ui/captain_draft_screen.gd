@@ -125,6 +125,8 @@ func _input(event: InputEvent) -> void:
 		else:
 			ask_to_leave()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and _live.visible and _over_kind == "":
+		if get_viewport().gui_get_focus_owner() is LineEdit:
+			return
 		get_viewport().set_input_as_handled()
 		lock_in()
 
