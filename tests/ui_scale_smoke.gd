@@ -21,7 +21,7 @@ func _run() -> void:
 		entries.append({"group": group, "title": group})
 	for d in ChampionSelect.find_champions().slice(0, 20):
 		entries.append({"group": "Voyagers", "heading": d.display_name, "title": d.display_name})
-	notes._show_hero({"entries": entries, "date": "2026-12-27", "section": "main"})
+	notes._show_hero({"entries": entries, "date": "2026-12-27", "section": "main", "sections": notes._day_sections(entries, false)})
 	var lobby := _draft_fixture()
 	lobby.net.draft_state.active.append([1, 2, 0])
 	lobby._draw_teams(true)
