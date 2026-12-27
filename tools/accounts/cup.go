@@ -900,7 +900,7 @@ func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) 
 	var e error
 	teamBody := m == "POST" && path == "/cup/v1/teams" || m == "PUT" && id != "" && sub == ""
 	logoBody := m == "PUT" && sub == "/logo"
-	if teamBody || logoBody {
+	if teamBody { // a logo may need the server's full read time on a slow line
 		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Second))
 	}
 	if teamBody {
@@ -920,7 +920,6 @@ func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) 
 		if e != nil {
 			return nil, refuse(413, "Logos Must Be 1 MB Or Smaller", "logo")
 		}
-
 	}
 	s.cup.mu.Lock()
 	defer s.cup.mu.Unlock()
