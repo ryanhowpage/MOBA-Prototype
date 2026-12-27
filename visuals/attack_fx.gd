@@ -190,7 +190,8 @@ static func swing(u, target, charged := "") -> void:
 	root.add_child(pivot)
 	var gap := Game.flat_dist(at, to)
 	# Only a skin draws a swing of its own.
-	if not rec.has("skin") or not FxKit.for_rec(rec).swung(pivot, rec, gap):
+	var kit := FxKit.for_rec(rec) if rec.has("skin") else null
+	if kit == null or not kit.swung(pivot, rec, gap):
 		match rec.style:
 			"thrust":
 				_thrust(pivot, rec, gap)

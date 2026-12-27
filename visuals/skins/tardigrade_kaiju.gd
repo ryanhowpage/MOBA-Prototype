@@ -20,7 +20,7 @@ func _init() -> void:
 		{},
 		{"fx": [_breath(0.35, ["6E6A64", "B8B0A4", "E4DCCC00"])]},
 		{"fx": [_breath(0.6, ["8A5A14", "FFC04A", "FFF2CC00"]),
-			{"kind": "mote", "on": "torso", "at": Vector3(0, 0.35, -0.15), "dir": Vector3.UP, "n": 8, "size": Vector3(0.03, 0.7, 0.5), "up": 0.4,
+			{"kind": "mote", "on": "_body", "at": Vector3(0, 0.35, -0.15), "dir": Vector3.UP, "n": 8, "size": Vector3(0.03, 0.7, 0.5), "up": 0.4,
 				"col": ["E08A10", "FFC24A", "FFF0C0"], "power": [0.6, 0.6, 0.3, 0.5, 0.6], "set": {"life": 1.6}}]},
 	]
 

@@ -145,6 +145,10 @@ func _higher_tier(d: ChampionData, id: String) -> void:
 					"%s: %d triangles, %d surfaces" % [what, triangles, mesh.get_surface_count()])
 			_check(Array(mesh.get_meta("roles")).any(func(r: String) -> bool: return r.begins_with("team")), "%s: shows its team" % what)
 			_check(_glow_after_death(m), "%s: every glow fades on death" % what)
+		var given: Dictionary = kit.body_fx_forms[f - 1] if f <= kit.body_fx_forms.size() else kit.body_fx if kit.body_fx != null else {}
+		for spec: Dictionary in given.get("fx", []):
+			for path: String in spec.get("each", [spec.get("on", "")]):
+				_check(ModelFx.find(m, path) != null, "%s: gives something off from %s, which it has" % [what, path])
 		# A hum of its own (audio/sfx/skins/<skin>_loop, _loop_2, _loop_3) follows its form.
 		var hum := "skins/%s_loop%s" % [id, "" if f == 1 else "_%d" % f]
 		if Audio._sfx(hum) != null:

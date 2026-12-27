@@ -24,7 +24,7 @@ func _init() -> void:
 
 
 func _motes(power: float, col: Array, way: Vector3, up: float) -> Dictionary:
-	return {"kind": "mote", "on": "torso", "at": Vector3(0, 0.25, 0), "dir": way, "n": 8, "size": Vector3(0.028, 0.8, 0.62), "up": up,
+	return {"kind": "mote", "on": "_body", "at": Vector3(0, 0.25, 0), "dir": way, "n": 8, "size": Vector3(0.028, 0.8, 0.62), "up": up,
 		"col": col, "power": [power, 0.6, 0.4, 0.7, 0.8], "set": {"life": 1.9}}
 
 

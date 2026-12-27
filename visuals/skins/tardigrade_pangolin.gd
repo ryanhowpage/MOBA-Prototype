@@ -15,6 +15,6 @@ func _init() -> void:
 	stuff = ["rock", "rock"]
 	# Grains that run out from under his scales.
 	body_fx = {"fx": [
-		{"kind": "mote", "on": "torso", "at": Vector3(0, 0.1, -0.1), "dir": Vector3.DOWN, "n": 6, "size": Vector3(0.026, 0.5, 0.5), "up": 0.3,
+		{"kind": "mote", "on": "_body", "at": Vector3(0, 0.1, -0.1), "dir": Vector3.DOWN, "n": 6, "size": Vector3(0.026, 0.5, 0.5), "up": 0.3,
 			"col": ["B98A48", "EBC983", "FFF0CC"], "power": [0.3, 0.6, 0.4, 0.5, 0.8], "set": {"life": 1.1}},
 	]}

@@ -6,8 +6,8 @@ extends Node3D
 ## swings each melee Voyager at a target: the effect starts at the height of
 ## its weapon, points at the target, moves the way its style says, never goes
 ## past the target and is gone afterwards. A blow charged by Rivet Slam also
-## draws the hit of the skin he wears, on its target. Prints PASS/FAIL lines; exits 1 on
-## any failure.
+## draws the hit of the skin he wears, on its target. Every skin of a melee
+## Voyager draws a swing too. Prints PASS/FAIL lines; exits 1 on any failure.
 
 const Held := preload("res://tests/held.gd")
 const TARGET_AT := Vector3(1.4, 0, 1.9)
@@ -45,6 +45,7 @@ func _run() -> void:
 	var styles := {}
 	for id in melee:
 		styles[await _swing(id, target)] = true
+		_in_skins(id, target)
 	_check(styles.size() == 4, "all four styles are in use: %s" % [styles.keys()])
 	_charged(target)
 	target.queue_free()
@@ -88,6 +89,23 @@ func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	c.global_position = at
 	c.set_process(false)
 	return c
+
+
+func _in_skins(id: String, target: Champion) -> void:
+	var u := _voyager(id, Game.TEAM_BLUE, Vector3.ZERO)
+	Game.player = u
+	AbilityFx.viewer_team = u.team
+	var bare := []
+	for skin: String in VoyagerSkins.of(id):
+		u.set_meta("skin", skin)
+		AttackFx.swing(u, target)
+		var root := find_child("AttackSwing*", false, false)
+		if root == null or root.get_child(0).get_child_count() == 0:
+			bare.append(skin)
+		if root != null:
+			root.free()
+	_check(bare.is_empty(), "%s: every skin draws a swing %s" % [id, bare])
+	u.queue_free()
 
 
 func _swing(id: String, target: Champion) -> String:
