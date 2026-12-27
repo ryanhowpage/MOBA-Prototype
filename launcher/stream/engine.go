@@ -314,6 +314,14 @@ func (e *engine) build(c *obsClient, reset bool) error {
 	e.work.Lock()
 	defer e.work.Unlock()
 	set := e.settings()
+	if reset && set.Mode == modePlay {
+		for _, scene := range set.scenes() {
+			set = set.withoutChanges(scene)
+		}
+		e.mu.Lock()
+		e.set.Parts = set.Parts
+		e.mu.Unlock()
+	}
 	if set.Mode == modeCast {
 		if _, err := openCollection(c, castCollection, false, e.busy); err != nil {
 			return err
@@ -660,7 +668,7 @@ func (e *engine) onAir() (string, error) {
 
 // showNow does the switch. Hold switching.
 func (e *engine) showNow(scene string) error {
-	if e.settings().Mode == modePlay && !slices.Contains(sceneOrder, scene) {
+	if e.settings().Mode == modePlay && !slices.Contains(e.settings().scenes(), scene) {
 		return errors.New("No such scene")
 	}
 	c, err := e.client()
@@ -679,9 +687,10 @@ func (e *engine) showNow(scene string) error {
 // setScene notes which scene viewers see. The countdown starts when Starting
 // Soon comes on, and keeps running behind Hide Screen. Hold mu.
 func (e *engine) setScene(scene string) {
-	if scene == sceneStarting && e.since.IsZero() {
+	starting := e.set.from(scene) == sceneStarting
+	if starting && e.since.IsZero() {
 		e.since = time.Now()
-	} else if scene != sceneStarting && scene != sceneHidden {
+	} else if !starting && scene != sceneHidden {
 		e.since = time.Time{}
 	}
 	e.scene = scene
@@ -690,7 +699,7 @@ func (e *engine) setScene(scene string) {
 func (e *engine) restartTimer() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.scene != sceneStarting {
+	if e.set.from(e.scene) != sceneStarting {
 		return errors.New("The timer starts by itself when you show Starting Soon")
 	}
 	e.since = time.Now()
@@ -713,7 +722,7 @@ func (e *engine) hide() error {
 			if back == "" {
 				back = castWaiting
 			}
-		} else if !slices.Contains(sceneOrder, back) {
+		} else if !slices.Contains(e.settings().scenes(), back) {
 			back = sceneBreak
 		}
 		return e.showNow(back)
@@ -1052,7 +1061,7 @@ func (e *engine) follow(n news, now time.Time) {
 		e.leftMatch = now
 	}
 	on, scene := e.set.FollowMatch && e.obsState == obsReady, e.scene
-	if n.entered && on && (scene == sceneClaude || scene == sceneBoth || scene == sceneDemo || scene == sceneTools) {
+	if n.entered && on && slices.Contains([]string{sceneClaude, sceneBoth, sceneDemo, sceneTools}, e.set.from(scene)) {
 		e.beforeMatch = scene
 		go e.showInstead(scene, sceneGame)
 	} else if n.left {

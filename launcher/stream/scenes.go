@@ -55,27 +55,28 @@ type place struct {
 	source     string
 	x, y, w, h float64
 	fill       bool // cover the box and crop the rest, instead of fitting inside
+	off        bool // in the scene, but switched off in Edit Scenes
 }
 
-func full(source string) place { return place{source, 0, 0, 1920, 1080, false} }
+func full(source string) place { return place{source, 0, 0, 1920, 1080, false, false} }
 
 func overlayName(scene string) string { return scene + " Overlay" }
 
 var layout = map[string][]place{
-	sceneStarting: {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneStarting)), {srcAlerts, 760, 40, 400, 300, false}},
-	sceneGame: {{srcGameSound, 0, 0, 0, 0, false}, full(srcGame), {srcCamera, 1564, 560, 340, 191, true},
-		full(overlayName(sceneGame)), {srcChat, 16, 318, 320, 240, false}, {srcAlerts, 1340, 70, 400, 300, false}},
-	sceneClaude: {{srcGameSound, 0, 0, 0, 0, false}, {srcClaude, 24, 132, 1456, 920, false}, {srcCamera, 1504, 132, 392, 294, true},
-		full(overlayName(sceneClaude)), {srcChat, 1504, 758, 392, 294, false}, {srcAlerts, 552, 180, 400, 300, false}},
-	sceneBoth: {{srcGameSound, 0, 0, 0, 0, false}, {srcClaude, 24, 132, 736, 920, false}, {srcDemo, 784, 132, 1112, 626, false},
-		{srcCamera, 1200, 812, 312, 240, true}, full(overlayName(sceneBoth)),
-		{srcChat, 1536, 812, 360, 240, false}, {srcAlerts, 1140, 180, 400, 300, false}},
-	sceneDemo: {{srcGameSound, 0, 0, 0, 0, false}, {srcDemo, 24, 132, 1456, 819, false}, {srcClaude, 1504, 132, 392, 490, false},
-		full(overlayName(sceneDemo)), {srcChat, 1504, 791, 392, 261, false}, {srcAlerts, 552, 180, 400, 300, false}},
-	sceneTools: {{srcGameSound, 0, 0, 0, 0, false}, {srcTools, 24, 132, 1456, 920, false}, {srcCamera, 1504, 132, 392, 294, true},
-		full(overlayName(sceneTools)), {srcChat, 1504, 758, 392, 294, false}, {srcAlerts, 552, 180, 400, 300, false}},
-	sceneBreak:  {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneBreak)), {srcAlerts, 760, 40, 400, 300, false}},
-	sceneEnding: {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneEnding)), {srcAlerts, 760, 40, 400, 300, false}},
+	sceneStarting: {{srcMusic, 0, 0, 0, 0, false, false}, full(overlayName(sceneStarting)), {srcAlerts, 760, 40, 400, 300, false, false}},
+	sceneGame: {{srcGameSound, 0, 0, 0, 0, false, false}, full(srcGame), {srcCamera, 1564, 560, 340, 191, true, false},
+		full(overlayName(sceneGame)), {srcChat, 16, 318, 320, 240, false, false}, {srcAlerts, 1340, 70, 400, 300, false, false}},
+	sceneClaude: {{srcGameSound, 0, 0, 0, 0, false, false}, {srcClaude, 24, 132, 1456, 920, false, false}, {srcCamera, 1504, 132, 392, 294, true, false},
+		full(overlayName(sceneClaude)), {srcChat, 1504, 758, 392, 294, false, false}, {srcAlerts, 552, 180, 400, 300, false, false}},
+	sceneBoth: {{srcGameSound, 0, 0, 0, 0, false, false}, {srcClaude, 24, 132, 736, 920, false, false}, {srcDemo, 784, 132, 1112, 626, false, false},
+		{srcCamera, 1200, 812, 312, 240, true, false}, full(overlayName(sceneBoth)),
+		{srcChat, 1536, 812, 360, 240, false, false}, {srcAlerts, 1140, 180, 400, 300, false, false}},
+	sceneDemo: {{srcGameSound, 0, 0, 0, 0, false, false}, {srcDemo, 24, 132, 1456, 819, false, false}, {srcClaude, 1504, 132, 392, 490, false, false},
+		full(overlayName(sceneDemo)), {srcChat, 1504, 791, 392, 261, false, false}, {srcAlerts, 552, 180, 400, 300, false, false}},
+	sceneTools: {{srcGameSound, 0, 0, 0, 0, false, false}, {srcTools, 24, 132, 1456, 920, false, false}, {srcCamera, 1504, 132, 392, 294, true, false},
+		full(overlayName(sceneTools)), {srcChat, 1504, 758, 392, 294, false, false}, {srcAlerts, 552, 180, 400, 300, false, false}},
+	sceneBreak:  {{srcMusic, 0, 0, 0, 0, false, false}, full(overlayName(sceneBreak)), {srcAlerts, 760, 40, 400, 300, false, false}},
+	sceneEnding: {{srcMusic, 0, 0, 0, 0, false, false}, full(overlayName(sceneEnding)), {srcAlerts, 760, 40, 400, 300, false, false}},
 	sceneHidden: {full(overlayName(sceneHidden))},
 }
 
@@ -85,7 +86,7 @@ var widgetSize = map[string][2]int{srcChat: {400, 300}, srcAlerts: {800, 600}}
 // everywhere is what every scene has under its layout. A new scene collection
 // comes without the mic and PC sound of OBS's own audio settings, so the app
 // brings its own.
-var everywhere = []place{full(srcStage), {srcMic, 0, 0, 0, 0, false}, {srcPC, 0, 0, 0, 0, false}}
+var everywhere = []place{full(srcStage), {srcMic, 0, 0, 0, 0, false, false}, {srcPC, 0, 0, 0, 0, false, false}}
 
 // kinds names the OBS source types. The tests swap in what a Linux OBS has.
 type kinds struct {
@@ -160,104 +161,16 @@ func openCollection(c *obsClient, collection string, create bool, busy func(*obs
 // now: only then does it pick the scene on show and clear OBS's empty one away.
 // muted says how a sound source starts out when it is made.
 func buildScenes(c *obsClient, set settings, base string, reset, recrop, fresh bool, muted map[string]bool) error {
-	got, err := c.call("GetInputKindList", obj{"unversioned": false})
+	b, err := newBuilder(c, set, base)
 	if err != nil {
 		return err
 	}
-	have := names(got, "inputKinds", "")
-	for _, k := range []string{kind.window, kind.browser} {
-		if !slices.Contains(have, k) {
-			return fmt.Errorf("this OBS has no %s. Reinstall OBS Studio from obsproject.com", k)
-		}
-	}
-	video, err := c.call("GetVideoSettings", nil)
-	if err != nil {
-		return err
-	}
-	kx, ky := num(video, "baseWidth")/1920, num(video, "baseHeight")/1080
-	list, err := c.call("GetSceneList", nil)
-	if err != nil {
-		return err
-	}
-	scenes := names(list, "scenes", "sceneName")
-	list, err = c.call("GetInputList", nil)
-	if err != nil {
-		return err
-	}
-	inputs := names(list, "inputs", "inputName")
-	for _, scene := range sceneOrder {
-		if !slices.Contains(scenes, scene) {
-			if _, err = c.call("CreateScene", obj{"sceneName": scene}); err != nil {
-				return err
-			}
-		}
-		items, err := c.call("GetSceneItemList", obj{"sceneName": scene})
-		if err != nil {
+	b.muted = muted
+	before := slices.Clone(b.scenes)
+	fills := map[string]bool{srcCamera: recrop}
+	for _, scene := range set.scenes() {
+		if err := b.scene(scene, func(source string) bool { return reset || fills[source] }); err != nil {
 			return err
-		}
-		ids := map[string]float64{}
-		rows, _ := items["sceneItems"].([]any)
-		for _, r := range rows {
-			o, _ := r.(map[string]any)
-			ids[str(o, "sourceName")] = num(o, "sceneItemId")
-		}
-		// A solid layer at the bottom, so nothing behind can ever show black
-		// holes, and Screen Hidden covers even if its page fails to load.
-		for i, p := range slices.Concat(everywhere, layout[scene]) {
-			id, there := ids[p.source]
-			if !there {
-				var made obj
-				err = &obsError{Code: obsNotFound}
-				if slices.Contains(inputs, p.source) {
-					made, err = c.call("CreateSceneItem", obj{"sceneName": scene, "sourceName": p.source})
-				}
-				// OBS can still list a source it is just deleting.
-				if obsCode(err) == obsNotFound {
-					k, s, ok := sourceSettings(p.source, scene, set, base, have)
-					if !ok {
-						continue
-					}
-					made, err = c.call("CreateInput", obj{"sceneName": scene, "inputName": p.source, "inputKind": k, "inputSettings": s})
-					inputs = append(inputs, p.source)
-					if err == nil && muted[p.source] {
-						_, err = c.call("SetInputMute", obj{"inputName": p.source, "inputMuted": true})
-					}
-					if err == nil && p.source == srcMusic {
-						err = setMusicVolume(c, set) // it may start playing right here
-					}
-				}
-				if err != nil {
-					return err
-				}
-				id = num(made, "sceneItemId")
-			}
-			if there && !reset && !(recrop && p.fill) {
-				continue
-			}
-			ref := obj{"sceneName": scene, "sceneItemId": id}
-			if p.w > 0 {
-				bounds := "OBS_BOUNDS_SCALE_INNER"
-				if p.fill {
-					bounds = "OBS_BOUNDS_SCALE_OUTER"
-				}
-				ref["sceneItemTransform"] = obj{"positionX": p.x * kx, "positionY": p.y * ky, "alignment": 5,
-					"boundsType": bounds, "boundsAlignment": 0, "boundsWidth": p.w * kx, "boundsHeight": p.h * ky,
-					"cropToBounds": p.fill, // OBS 31 and newer; older ones ignore it
-					"rotation":     0, "scaleX": 1, "scaleY": 1}
-				if _, err = c.call("SetSceneItemTransform", ref); err != nil {
-					return err
-				}
-				delete(ref, "sceneItemTransform")
-			}
-			ref["sceneItemIndex"] = i
-			if _, err = c.call("SetSceneItemIndex", ref); err != nil {
-				return err
-			}
-			delete(ref, "sceneItemIndex")
-			ref["sceneItemLocked"] = true
-			if _, err = c.call("SetSceneItemLocked", ref); err != nil {
-				return err
-			}
 		}
 	}
 	if fresh {
@@ -265,14 +178,151 @@ func buildScenes(c *obsClient, set settings, base string, reset, recrop, fresh b
 			return err
 		}
 		// OBS starts a new collection with one empty scene.
-		for _, s := range scenes {
-			if slices.Contains(sceneOrder, s) {
+		for _, s := range before {
+			if slices.Contains(set.scenes(), s) {
 				continue
 			}
 			c.call("RemoveScene", obj{"sceneName": s})
 		}
 	}
 	return applySources(c, set, nil, base)
+}
+
+// builder makes scenes and what is in them.
+type builder struct {
+	c                    *obsClient
+	set                  settings
+	base                 string
+	have, scenes, inputs []string // what OBS can make, and has
+	kx, ky               float64  // OBS's pixels for one of ours
+	muted                map[string]bool
+}
+
+func newBuilder(c *obsClient, set settings, base string) (*builder, error) {
+	b := &builder{c: c, set: set, base: base}
+	got, err := c.call("GetInputKindList", obj{"unversioned": false})
+	if err != nil {
+		return nil, err
+	}
+	b.have = names(got, "inputKinds", "")
+	for _, k := range []string{kind.window, kind.browser} {
+		if !slices.Contains(b.have, k) {
+			return nil, fmt.Errorf("this OBS has no %s. Reinstall OBS Studio from obsproject.com", k)
+		}
+	}
+	video, err := c.call("GetVideoSettings", nil)
+	if err != nil {
+		return nil, err
+	}
+	b.kx, b.ky = num(video, "baseWidth")/1920, num(video, "baseHeight")/1080
+	list, err := c.call("GetSceneList", nil)
+	if err != nil {
+		return nil, err
+	}
+	b.scenes = names(list, "scenes", "sceneName")
+	list, err = c.call("GetInputList", nil)
+	b.inputs = names(list, "inputs", "inputName")
+	return b, err
+}
+
+// scene makes what a scene misses. moved says which of the sources that are
+// there go to their place; then every layer goes back in order as well.
+func (b *builder) scene(scene string, moved func(source string) bool) error {
+	c := b.c
+	if !slices.Contains(b.scenes, scene) {
+		if _, err := c.call("CreateScene", obj{"sceneName": scene}); err != nil {
+			return err
+		}
+		b.scenes = append(b.scenes, scene)
+	}
+	items, err := c.call("GetSceneItemList", obj{"sceneName": scene})
+	if err != nil {
+		return err
+	}
+	ids, on := map[string]float64{}, map[string]bool{}
+	rows, _ := items["sceneItems"].([]any)
+	for _, r := range rows {
+		o, _ := r.(map[string]any)
+		ids[str(o, "sourceName")], on[str(o, "sourceName")] = num(o, "sceneItemId"), o["sceneItemEnabled"] != false
+	}
+	// A solid layer at the bottom, so nothing behind can ever show black
+	// holes, and Screen Hidden covers even if its page fails to load.
+	layers := slices.Concat(everywhere, b.set.layoutOf(scene))
+	edited := len(b.set.Parts[scene]) > 0
+	for i, p := range layers {
+		id, there := ids[p.source]
+		if !there {
+			if id, err = b.add(scene, p); err != nil {
+				return err
+			} else if id < 0 {
+				continue
+			}
+			on[p.source] = true
+		}
+		ref := obj{"sceneName": scene, "sceneItemId": id}
+		place := !there || moved(p.source)
+		if place && p.w > 0 {
+			bounds := "OBS_BOUNDS_SCALE_INNER"
+			if p.fill {
+				bounds = "OBS_BOUNDS_SCALE_OUTER"
+			}
+			ref["sceneItemTransform"] = obj{"positionX": p.x * b.kx, "positionY": p.y * b.ky, "alignment": 5,
+				"boundsType": bounds, "boundsAlignment": 0, "boundsWidth": p.w * b.kx, "boundsHeight": p.h * b.ky,
+				"cropToBounds": p.fill, // OBS 31 and newer; older ones ignore it
+				"rotation":     0, "scaleX": 1, "scaleY": 1}
+			if _, err = c.call("SetSceneItemTransform", ref); err != nil {
+				return err
+			}
+			delete(ref, "sceneItemTransform")
+		}
+		if place || edited {
+			ref["sceneItemIndex"] = i
+			if _, err = c.call("SetSceneItemIndex", ref); err != nil {
+				return err
+			}
+			delete(ref, "sceneItemIndex")
+		}
+		if show, known := b.set.showsIn(p); known && show != on[p.source] && slices.Contains(parts, p.source) {
+			ref["sceneItemEnabled"] = show
+			if _, err = c.call("SetSceneItemEnabled", ref); err != nil {
+				return err
+			}
+			delete(ref, "sceneItemEnabled")
+		}
+		if place {
+			ref["sceneItemLocked"] = true
+			if _, err = c.call("SetSceneItemLocked", ref); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// add puts a source into a scene, making it first where OBS doesn't have it.
+// The id is -1 when this OBS can't make it.
+func (b *builder) add(scene string, p place) (float64, error) {
+	var made obj
+	var err error = &obsError{Code: obsNotFound}
+	if slices.Contains(b.inputs, p.source) {
+		made, err = b.c.call("CreateSceneItem", obj{"sceneName": scene, "sourceName": p.source})
+	}
+	// OBS can still list a source it is just deleting.
+	if obsCode(err) == obsNotFound {
+		k, s, ok := sourceSettings(p.source, scene, b.set, b.base, b.have)
+		if !ok {
+			return -1, nil
+		}
+		made, err = b.c.call("CreateInput", obj{"sceneName": scene, "inputName": p.source, "inputKind": k, "inputSettings": s})
+		b.inputs = append(b.inputs, p.source)
+		if err == nil && b.muted[p.source] {
+			_, err = b.c.call("SetInputMute", obj{"inputName": p.source, "inputMuted": true})
+		}
+		if err == nil && p.source == srcMusic {
+			err = setMusicVolume(b.c, b.set) // it may start playing right here
+		}
+	}
+	return num(made, "sceneItemId"), err
 }
 
 // sourceSettings is what a source is made with. ok is false when this OBS
@@ -297,7 +347,7 @@ func sourceSettings(source, scene string, set settings, base string, have []stri
 		size := widgetSize[source]
 		return kind.browser, kind.browserSettings(set.widgetURL(source), size[0], size[1]), true
 	}
-	return kind.browser, kind.browserSettings(base+"/overlay/"+pages[scene]+".html", 1920, 1080), true
+	return kind.browser, kind.browserSettings(set.pageURL(base, scene), 1920, 1080), true
 }
 
 func setMusicVolume(c *obsClient, set settings) error {
@@ -340,11 +390,11 @@ func applySources(c *obsClient, set settings, before []settings, base string) er
 	changed := func(f func(settings) string) bool {
 		return before == nil || slices.ContainsFunc(before, func(b settings) bool { return f(b) != f(set) })
 	}
-	for scene, page := range pages {
+	for _, scene := range set.scenes() {
 		if before != nil {
 			break // their address is the app's own
 		}
-		if err := input(overlayName(scene), kind.browserSettings(base+"/overlay/"+page+".html", 1920, 1080)); err != nil {
+		if err := input(overlayName(scene), kind.browserSettings(set.pageURL(base, scene), 1920, 1080)); err != nil {
 			return err
 		}
 	}
@@ -389,9 +439,9 @@ func applySources(c *obsClient, set settings, before []settings, base string) er
 			return err
 		}
 	}
-	for scene, places := range layout {
-		for _, p := range places {
-			show, known := set.shows(p.source)
+	for _, scene := range set.scenes() {
+		for _, p := range set.layoutOf(scene) {
+			show, known := set.showsIn(p)
 			if !known {
 				continue
 			}

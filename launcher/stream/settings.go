@@ -60,6 +60,10 @@ type settings struct {
 	FollowMatch bool `json:"follow_match"`
 	AutoClips   bool `json:"auto_clips"`
 	Layout      int  `json:"layout"`
+	// Edit Scenes: the scenes made there, and what was changed in each scene by
+	// source. Copies of the settings share these, so never write into them.
+	Scenes []ownScene                 `json:"own_scenes"`
+	Parts  map[string]map[string]spot `json:"parts"`
 
 	// Mode is modePlay or modeCast. Play is Ryan's own: it only opens on a PC
 	// that used Relay Stream before, or where the app was started with -play.

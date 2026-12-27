@@ -5,6 +5,9 @@
   var scene = document.body.dataset.scene;
   var root = document.getElementById("root");
   var shown = "", s0 = {};
+  // A scene made in Edit Scenes shows the page of the scene it was copied from.
+  var own = new URLSearchParams(location.search).get("scene");
+  var at = {}, moved = []; // what is where this page expects it, and the frames for the rest
   var artTimer = 0, clockTimer = 0;
 
   // Only Voyagers that are already on LIVE.
@@ -94,7 +97,8 @@
     f.panel(1326, 960, 294, 104, 12);   // The Spire's wide minimap starts at 1634
     put(img("logo-horizontal.svg"), 1342, 975, 262);
     var l = put(el("div", "cut", s.link || ""), 1342, 1027, 262); l.style.cssText += "text-align:center;font-weight:600;font-size:19px";
-    if (s.camera) f.hole(1564, 560, 340, 191, 12);
+    if (at["Camera"]) f.hole(1564, 560, 340, 191, 12);
+    movedFrames(f);
   }
 
   function topbar(s) {
@@ -123,46 +127,63 @@
     c.appendChild(el("p", "", s0.link || ""));
   }
 
+  // Parts that were moved sit on top of the page, each with its own frame.
+  function movedFrames(f) {
+    moved.forEach(function (r) {
+      if (r[4]) f.panel(r[0], r[1], r[2], r[3], 0);
+      f.hole(r[0], r[1], r[2], r[3], 0);
+    });
+  }
+
   function devBoth(s) {
-    var f = frames(), dev = s.dev || {}, cam = !!s.camera;
-    var holes = [[24, 132, 736, 920, 16], [784, 132, 1112, 626, 16]];
+    var f = frames(), dev = s.dev || {}, cam = at["Camera"], holes = [];
+    if (at["Claude Window"]) holes.push([24, 132, 736, 920, 16]);
+    if (at["Demo Window"]) holes.push([784, 132, 1112, 626, 16]);
     if (cam) holes.push([1200, 812, 312, 240, 12]);
     f.backdrop(holes);
     holes.forEach(function (r) { f.hole.apply(f, r); });
     if (s.chat) f.chat(1536, 812, 360, 240); else brand(f, 1536, 812, 360, 240);
     topbar(s);
-    label(28, 100, "Claude"); label(788, 100, dev.demoLabel || "Demo"); if (s.chat) label(1540, 780, "Chat");
+    if (at["Claude Window"]) label(28, 100, "Claude");
+    if (at["Demo Window"]) label(788, 100, dev.demoLabel || "Demo");
+    if (s.chat) label(1540, 780, "Chat");
     var w = cam ? 392 : 728;
     label(788, 780, "Today");
     f.panel(784, 812, w, 240, 12);
     list(dev, 806, 834, w - 44, 200);
+    movedFrames(f);
   }
 
   // One large window, with the camera, steps and chat beside it.
-  function devBig(s, name) {
-    var f = frames(), dev = s.dev || {}, cam = !!s.camera;
-    var holes = [[24, 132, 1456, 920, 16]];
+  function devBig(s, name, source) {
+    var f = frames(), dev = s.dev || {}, cam = at["Camera"], holes = [];
+    if (at[source]) holes.push([24, 132, 1456, 920, 16]);
     if (cam) holes.push([1504, 132, 392, 294, 12]);
     f.backdrop(holes);
     holes.forEach(function (r) { f.hole.apply(f, r); });
     if (s.chat) f.chat(1504, 758, 392, 294); else brand(f, 1504, 758, 392, 294);
     topbar(s);
-    label(28, 100, name); if (s.chat) label(1508, 726, "Chat");
+    if (at[source]) label(28, 100, name);
+    if (s.chat) label(1508, 726, "Chat");
     var y = cam ? 482 : 132;
     label(1508, y - 32, "Working On");
     f.panel(1504, y, 392, 696 - y, 12);
     if ((dev.steps || []).length) list(dev, 1526, y + 22, 348, 652 - y);
     else put(el("div", "", "Building The Relay"), 1526, y + 22, 348).style.cssText += "font-size:24px;font-weight:600";
+    movedFrames(f);
   }
 
   function devDemo(s) {
-    var f = frames(), dev = s.dev || {}, all = steps(dev), now = current(all);
-    var holes = [[24, 132, 1456, 819, 16], [1504, 132, 392, 490, 16]];
+    var f = frames(), dev = s.dev || {}, all = steps(dev), now = current(all), holes = [];
+    if (at["Demo Window"]) holes.push([24, 132, 1456, 819, 16]);
+    if (at["Claude Window"]) holes.push([1504, 132, 392, 490, 16]);
     f.backdrop(holes);
     holes.forEach(function (r) { f.hole.apply(f, r); });
     if (s.chat) f.chat(1504, 791, 392, 261); else brand(f, 1504, 762, 392, 290);
     topbar(s);
-    label(28, 100, dev.demoLabel || "Demo"); label(1508, 100, "Claude"); if (s.chat) label(1508, 759, "Chat");
+    if (at["Demo Window"]) label(28, 100, dev.demoLabel || "Demo");
+    if (at["Claude Window"]) label(1508, 100, "Claude");
+    if (s.chat) label(1508, 759, "Chat");
     var done = all.filter(function (x) { return x.done; }).length;
     f.panel(1504, 646, 392, 92, 12);
     var b = put(el("div"), 1524, 662, 352);
@@ -174,6 +195,7 @@
     r.appendChild(el("span", "tag", now < 0 ? "Done" : "Now"));
     r.appendChild(el("div", "cut", now < 0 ? "Every step is finished" : all[now].text)).style.cssText = "font-size:26px;font-weight:600;flex:1";
     if (now >= 0 && all[now + 1]) r.appendChild(el("div", "cut ink2", "Next: " + all[now + 1].text)).style.cssText = "font-size:22px;max-width:520px";
+    movedFrames(f);
   }
 
   function poster(s, part, first) {
@@ -202,6 +224,7 @@
       i = (i + 1) % VOYAGERS.length;
     };
     show(); artTimer = setInterval(show, 9000);
+    movedFrames(frames());
   }
 
   function hidden() {
@@ -215,6 +238,9 @@
     var s = window.RELAY_SETTINGS;
     if (!s) return;
     s0 = s;
+    var here = (s.scenes || {})[own ? "own:" + own : scene] || {};
+    at = here.at || {}; moved = here.frames || []; s.chat = at["Chat"];
+    s.scenes = here; // the other scenes are no reason to draw again
     // The match changes often; only the gameplay scene shows it.
     var key = JSON.stringify(s, function (k, v) { return k === "game" && scene !== "gameplay" ? undefined : v; });
     if (key === shown) return;
@@ -222,8 +248,8 @@
     clearInterval(artTimer); clearInterval(clockTimer);
     root.textContent = "";
     if (scene === "gameplay") gameplay(s);
-    else if (scene === "dev-claude") devBig(s, "Claude");
-    else if (scene === "dev-tools") devBig(s, "Relay Design Tools");
+    else if (scene === "dev-claude") devBig(s, "Claude", "Claude Window");
+    else if (scene === "dev-tools") devBig(s, "Relay Design Tools", "Design Tools Window");
     else if (scene === "dev-both") devBoth(s);
     else if (scene === "dev-demo") devDemo(s);
     else if (scene === "starting") poster(s, s.starting || {}, 0);

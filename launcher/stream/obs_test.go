@@ -33,8 +33,13 @@ func linuxKinds(pictures string) {
 	kind.camera, kind.cameraField = "image_source", "file" // the Linux camera plugin crashes with no camera
 	kind.browser = "image_source"
 	kind.browserSettings = func(url string, w, h int) obj {
-		return obj{"file": filepath.Join(pictures, filepath.Base(url)+".png")}
+		return obj{"file": filepath.Join(pictures, pageName(url)+".png")}
 	}
+}
+
+func pageName(url string) string {
+	name, _, _ := strings.Cut(filepath.Base(strings.Split(url, "?")[0]), ".")
+	return name
 }
 
 func TestRealOBS(t *testing.T) {
@@ -451,5 +456,130 @@ func TestRealCast(t *testing.T) {
 	if err := e.toggleLive(); err == nil {
 		e.toggleLive()
 		t.Fatal("going live without a stream key must explain itself")
+	}
+}
+
+// Edit Scenes against the same real OBS: a webcam goes where it is put, over
+// the page, also in scenes that had none.
+func TestRealEdit(t *testing.T) {
+	if os.Getenv("RELAY_OBS_PORT") == "" {
+		t.Skip("RELAY_OBS_PORT is not set")
+	}
+	linuxKinds(os.Getenv("RELAY_OBS_PAGES"))
+	file := filepath.Join(t.TempDir(), "s.json")
+	e := playEngine(t, file, "http://127.0.0.1:1")
+	go e.run()
+	must := func(what string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+	}
+	ready := func() bool { return e.state()["obs"] == obsReady }
+	for n := 0; e.connected() == nil && n < 60; n++ {
+		time.Sleep(250 * time.Millisecond)
+	}
+	must("set up", e.do(order{Action: "set_up"}))
+	if !ready() {
+		t.Fatal(e.state()["note"])
+	}
+	must("a clean start", e.do(order{Action: "reset"}))
+	pink := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	draw.Draw(pink, pink.Bounds(), image.NewUniform(color.RGBA{255, 0, 255, 255}), image.Point{}, draw.Src)
+	face := filepath.Join(t.TempDir(), "face.png")
+	f, err := os.Create(face)
+	must("face", err)
+	must("face", png.Encode(f, pink))
+	f.Close()
+	must("camera", e.change(func(s *settings) error { s.Camera, s.CameraOn = face, true; return nil }))
+	seen := func(scene string, x, y float64) bool {
+		t.Helper()
+		for range 8 {
+			time.Sleep(250 * time.Millisecond)
+			raw, err := e.picture(scene, 960)
+			must("picture", err)
+			shot, err := jpeg.Decode(bytes.NewReader(raw))
+			must("picture", err)
+			if r, g, b, _ := shot.At(int(x/2), int(y/2)).RGBA(); r > 0xC000 && g < 0x4000 && b > 0xC000 {
+				return true
+			}
+		}
+		return false
+	}
+	cam := func(action, scene string, x, y, w, h float64, on bool) {
+		t.Helper()
+		must(action, e.do(order{Action: action, Scene: scene, Source: srcCamera, X: x, Y: y, W: w, H: h, On: on}))
+	}
+	must("show", e.show(sceneBreak))
+	if seen(sceneBreak, 1600, 850) {
+		t.Fatal("Break has no webcam yet")
+	}
+	cam("switch_part", sceneBreak, 0, 0, 0, 0, true)
+	if !seen(sceneBreak, 1600, 850) {
+		t.Fatal("the webcam isn't on Break")
+	}
+	cam("move_part", sceneBreak, 100, 200, 600, 400, false)
+	if !seen(sceneBreak, 120, 220) || !seen(sceneBreak, 680, 580) {
+		t.Fatal("not where it was put")
+	}
+	must("copy", e.do(order{Action: "new_scene", Value: "My  Scene", Scene: sceneBreak}))
+	if again := loadSettings(file); len(again.Scenes) != 1 || again.from("My Scene") != sceneBreak || again.Parts["My Scene"][srcCamera].W != 600 {
+		t.Fatal(again.Scenes, again.Parts)
+	}
+	cam("switch_part", sceneBreak, 0, 0, 0, 0, false)
+	must("show", e.show("My Scene"))
+	if seen(sceneBreak, 300, 300) || !seen("My Scene", 300, 300) {
+		t.Fatal("each scene has its own webcam")
+	}
+	// The camera switch works for every scene, but not where it was taken out.
+	must("off", e.change(func(s *settings) error { s.CameraOn = false; return nil }))
+	if seen("My Scene", 300, 300) {
+		t.Fatal("the camera is off")
+	}
+	must("on", e.change(func(s *settings) error { s.CameraOn = true; return nil }))
+	if !seen("My Scene", 300, 300) || seen(sceneBreak, 300, 300) {
+		t.Fatal("back on in the wrong places")
+	}
+	// The page of Claude Big is solid where the webcam goes.
+	cam("move_part", sceneClaude, 200, 300, 400, 300, false)
+	must("show", e.show(sceneClaude))
+	if !seen(sceneClaude, 400, 450) {
+		t.Fatal("under the page or the window")
+	}
+	got, err := e.sceneParts(sceneClaude)
+	must("parts", err)
+	at := got["parts"].([]scenePart)
+	if i := slices.IndexFunc(at, func(p scenePart) bool { return p.Source == srcCamera }); at[i].X != 200 || at[i].W != 400 || !at[i].On || got["changed"] != true {
+		t.Fatal(at)
+	}
+	must("undo", e.do(order{Action: "reset_scene", Scene: sceneClaude}))
+	if got, err = e.sceneParts(sceneClaude); err != nil || got["changed"] != false || got["parts"].([]scenePart)[4].X != 1504 || seen(sceneClaude, 400, 450) {
+		t.Fatal("not back in its place")
+	}
+	for what, o := range map[string]order{
+		"a taken name":  {Action: "new_scene", Value: "gameplay", Scene: sceneBreak},
+		"no name":       {Action: "new_scene", Value: " ", Scene: sceneBreak},
+		"outside":       {Action: "move_part", Scene: sceneBreak, Source: srcCamera, X: 1800, W: 400, H: 300},
+		"another thing": {Action: "move_part", Scene: sceneBreak, Source: srcMic, W: 400, H: 300},
+		"a built-in":    {Action: "delete_scene", Scene: sceneBreak},
+	} {
+		if e.do(o) == nil {
+			t.Fatal(what)
+		}
+	}
+	must("show", e.show("My Scene"))
+	if e.do(order{Action: "delete_scene", Scene: "My Scene"}) == nil {
+		t.Fatal("it is on air")
+	}
+	must("show", e.show(sceneBreak))
+	must("delete", e.do(order{Action: "delete_scene", Scene: "My Scene"}))
+	list, err := e.connected().call("GetSceneList", nil)
+	must("scenes", err)
+	if slices.Contains(names(list, "scenes", "sceneName"), "My Scene") || len(e.settings().Scenes) != 0 {
+		t.Fatal("still there")
+	}
+	must("everything back", e.do(order{Action: "reset"}))
+	if seen(sceneBreak, 300, 300) || seen(sceneBreak, 1600, 850) {
+		t.Fatal("Break has a webcam again")
 	}
 }

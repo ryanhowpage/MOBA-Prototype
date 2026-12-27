@@ -28,3 +28,11 @@ Settings are in `%LOCALAPPDATA%\RelaySpectator\stream-settings.json`.
 ## Casters somewhere else
 
 `calls.go`: a caster's camera can be a Discord call popped out into its own window. The app makes "Caster 1 Call" / "Caster 2 Call" (window capture) over their webcam's place and "Caster Call Sound" (Discord's sound) in every broadcast scene. The capture matches the window's title alone, so another window with the same title could take a closed call's place, Discord's main window included. The app asks before it shows a window, refuses a title that two windows have, checks every second that the call's window is still open, and turns that camera off when it isn't. A webcam picked anywhere ends that caster's call, and Discord's sound is muted once no caster is on a call. Turning the camera off leaves the voice on. The frames and names are the game's (`core/obs_link.gd`); with one camera on, its frame has both casters' names.
+
+## Edit Scenes
+
+`edit.go`: parts of a Play scene can be moved, resized and switched per scene, and a scene can be copied under a new name. The settings hold only the changes (`own_scenes`, `parts`); `layout` in `scenes.go` has where everything starts, and `layoutOf` puts the two together. A part that was moved goes over the scene's page, which can be solid at that spot, and the page (`overlay/overlay.js`) draws a frame under it. A copied scene uses the page of the scene it came from, with `?scene=` in its address. Put Every Source Back In Place undoes the changes and keeps the copied scenes.
+
+## Webcam size
+
+`tuneCamera` in `cameras.go` asks a webcam for 1920x1080, or 1280x720, because many send 640x480 when left alone. It goes back when no picture comes, leaves a size picked in OBS alone, and waits while live.

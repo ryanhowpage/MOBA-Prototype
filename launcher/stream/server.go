@@ -33,8 +33,9 @@ func (e *engine) state() obj {
 		clips = []clip{}
 	}
 	shown := s
+	shown.Scenes, shown.Parts = nil, nil
 	shown.ChatURL, shown.AlertsURL, shown.CardsSecret, shown.StreamKey = "", "", "", ""
-	scenes := sceneOrder
+	scenes := s.scenes()
 	if s.Mode == modeCast {
 		scenes = append(slices.Clone(castScenes), "Standings", sceneHidden)
 	}
@@ -49,6 +50,7 @@ func (e *engine) state() obj {
 		"game": game, "clips": clips, "clips_note": e.clipsNote, "clips_on": e.buffer,
 		"settings": shown, "chat_link": s.ChatURL != "", "alerts_link": s.AlertsURL != "",
 		"cards_secret": s.CardsSecret != "", "cards_note": e.cardsNote, "cards_live": e.cardsLive, "cards_good": e.cardsGood,
+		"timer_on": s.from(e.scene) == sceneStarting,
 	}
 }
 
@@ -90,8 +92,7 @@ func (e *engine) overlaySettings() obj {
 		since = e.since.UnixMilli()
 	}
 	return obj{
-		"streamer": s.Streamer, "link": "relaymoba.com", "camera": s.Camera != "" && s.CameraOn,
-		"chat":     s.widgetURL(srcChat) != "",
+		"streamer": s.Streamer, "link": "relaymoba.com", "scenes": s.pageLayouts(),
 		"game":     game,
 		"dev":      obj{"task": s.Task, "demoLabel": s.DemoLabel, "steps": steps},
 		"starting": obj{"title": s.StartTitle, "today": s.StartText, "minutes": s.StartMinutes, "since": since},
@@ -104,11 +105,19 @@ type order struct {
 	Action string `json:"action"`
 	Value  string `json:"value"`
 	Who    int    `json:"who"` // a caster, 0 or 1
+	// Edit Scenes.
+	Scene  string  `json:"scene"`
+	Source string  `json:"source"`
+	On     bool    `json:"on"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
 }
 
 func (e *engine) do(o order) error {
 	cast := e.settings().Mode == modeCast
-	if cast && slices.Contains([]string{"scene", "timer", "reset", "shape", "next_step", "clip"}, o.Action) {
+	if cast && slices.Contains([]string{"scene", "timer", "reset", "shape", "next_step", "clip", "move_part", "switch_part", "reset_scene", "new_scene", "delete_scene"}, o.Action) {
 		return errors.New("That is part of Play. In Cast the scenes change by themselves")
 	}
 	switch o.Action {
@@ -121,6 +130,16 @@ func (e *engine) do(o order) error {
 		return e.setStreamer(o.Value)
 	case "scene":
 		return e.show(o.Value)
+	case "move_part":
+		return e.movePart(o)
+	case "switch_part":
+		return e.switchPart(o)
+	case "reset_scene":
+		return e.resetScene(o.Scene)
+	case "new_scene":
+		return e.newScene(o.Value, o.Scene)
+	case "delete_scene":
+		return e.deleteScene(o.Scene)
 	case "hide":
 		return e.hide()
 	case "live":
@@ -153,11 +172,18 @@ func (e *engine) do(o order) error {
 		return e.setUp(c, o.Action == "reset")
 	case "shape":
 		// The large window of the scene on show, or else Claude beside a demo.
-		p := layout[sceneBoth][1]
-		if now := e.state()["scene"]; now == sceneClaude || now == sceneTools {
-			p = layout[now.(string)][1]
+		set := e.settings()
+		scene := e.state()["scene"].(string)
+		if from := set.from(scene); from != sceneClaude && from != sceneTools {
+			scene = sceneBoth
 		}
-		return shapeWindow(e.settings().windowFor(p.source), int(p.w), int(p.h))
+		want := layout[set.from(scene)][1].source
+		for _, p := range set.layoutOf(scene) {
+			if p.source == want {
+				return shapeWindow(set.windowFor(want), int(p.w), int(p.h))
+			}
+		}
+		return errors.New("That window isn't in this scene")
 	case "next_step":
 		return e.change(func(s *settings) error {
 			for i := range s.Steps {
@@ -196,6 +222,8 @@ func (e *engine) handler(host string) http.Handler {
 			raw, err = e.picture(e.faceOf(i), 320)
 		} else if r.URL.Query().Get("caster") == "me" {
 			raw, err = e.picture(srcCamera, 320)
+		} else if scene := r.URL.Query().Get("scene"); scene != "" && slices.Contains(e.settings().scenes(), scene) {
+			raw, err = e.picture(scene, 960)
 		} else {
 			raw, err = e.preview()
 		}
@@ -205,6 +233,14 @@ func (e *engine) handler(host string) http.Handler {
 		}
 		rw.Header().Set("Content-Type", "image/jpeg")
 		rw.Write(raw)
+	})
+	mux.HandleFunc("GET /api/scene", func(rw http.ResponseWriter, r *http.Request) {
+		got, err := e.sceneParts(r.URL.Query().Get("name"))
+		if err != nil {
+			done(rw, err)
+			return
+		}
+		answer(rw, got)
 	})
 	mux.HandleFunc("POST /api/do", func(rw http.ResponseWriter, r *http.Request) {
 		var o order
@@ -222,6 +258,7 @@ func (e *engine) handler(host string) http.Handler {
 		newKey := false
 		err := e.change(func(s *settings) error {
 			was := *s
+			s.Scenes, s.Parts = nil, nil // JSON would write into the shared ones
 			// Only the fields in the request change.
 			if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 1<<16)).Decode(s); err != nil {
 				return err
@@ -229,7 +266,7 @@ func (e *engine) handler(host string) http.Handler {
 			// These are the app's own, or have an order of their own.
 			s.Layout, s.SoundReady, s.Mode, s.PlayAllowed, s.Uses, s.UsesPicked = was.Layout, was.SoundReady, was.Mode, was.PlayAllowed, was.Uses, was.UsesPicked
 			s.Linked, s.CastMic, s.CastCamera, s.BeforeHidden = was.Linked, was.CastMic, was.CastCamera, was.BeforeHidden
-			s.LastWebcams = was.LastWebcams
+			s.LastWebcams, s.Scenes, s.Parts = was.LastWebcams, was.Scenes, was.Parts
 			s.Channel = strings.TrimPrefix(strings.TrimSpace(s.Channel), "@")
 			if s.Channel != "" && !channelName.MatchString(s.Channel) {
 				return errors.New("That is not a Twitch channel name")

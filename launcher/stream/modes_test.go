@@ -835,3 +835,51 @@ func TestWebcamSize(t *testing.T) {
 	f.inputs[castCamera] = obj{kind.cameraField: "mine", "res_type": 1.0, "resolution": "800x600"}
 	slow(1.0, "800x600")
 }
+
+func TestSceneChanges(t *testing.T) {
+	s := defaults()
+	s.Camera, s.CameraOn = "cam", true
+	order := func(scene string) (out []string) {
+		for _, p := range s.layoutOf(scene) {
+			if !p.off {
+				out = append(out, p.source)
+			}
+		}
+		return out
+	}
+	for scene, places := range layout { // untouched scenes are as they were
+		if got := s.layoutOf(scene); len(got) != len(places) {
+			t.Fatal(scene, got)
+		}
+		for i, p := range s.layoutOf(scene) {
+			if p != places[i] {
+				t.Fatal(scene, i, p)
+			}
+		}
+	}
+	before := s
+	s = s.withPart(sceneClaude, srcDemo, func(p *spot) { p.X, p.Y, p.W, p.H = 10, 20, 300, 200 })
+	if len(before.Parts) != 0 {
+		t.Fatal("copies of the settings share their maps")
+	}
+	// A window over the page takes the webcam, chat and alerts along.
+	if got := order(sceneClaude); !slices.Equal(got, []string{srcGameSound, srcClaude, overlayName(sceneClaude), srcDemo, srcCamera, srcChat, srcAlerts}) {
+		t.Fatal(got)
+	}
+	page := s.pageLayouts()["dev-claude"].(obj)
+	if at := page["at"].(obj); at[srcClaude] != true || at[srcCamera] != true || at[srcChat] != false {
+		t.Fatal(page)
+	}
+	if f := page["frames"].([][]float64); len(f) != 1 || !slices.Equal(f[0], []float64{10, 20, 300, 200, 1}) {
+		t.Fatal(page)
+	}
+	// Gameplay's game stays behind the rest, whatever its size.
+	s = s.withPart(sceneGame, srcGame, func(p *spot) { p.W, p.H = 960, 540 })
+	if got := order(sceneGame); got[1] != srcGame {
+		t.Fatal(got)
+	}
+	s = s.withoutChanges(sceneClaude)
+	if got := order(sceneClaude); slices.Contains(got, srcDemo) || s.Parts[sceneClaude][srcDemo] != (spot{Off: true}) {
+		t.Fatal(got, s.Parts)
+	}
+}

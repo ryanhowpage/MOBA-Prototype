@@ -65,6 +65,11 @@ section{background:var(--panel);border:1px solid var(--edge);padding:16px}
 .cam{position:relative;aspect-ratio:16/9;background:#05070F;border:1px solid var(--edge);display:grid;place-items:center;color:var(--ink2);overflow:hidden}
 .cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hint{color:var(--ink2);margin-top:8px}
+#stage{position:relative;aspect-ratio:16/9;background:#05070F;border:1px solid var(--edge);overflow:hidden;touch-action:none;user-select:none}
+#stage-pic{position:absolute;inset:0;width:100%;height:100%;opacity:.55;pointer-events:none}
+.part{position:absolute;padding:4px 7px;border:2px solid var(--cyan);background:rgba(20,28,52,.55);color:var(--ink);font-size:13px;line-height:1.2;overflow:hidden;cursor:move;text-align:left}
+.part:hover,.part:focus-visible,.part.held{background:rgba(118,80,232,.55);z-index:5}
+.part i{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,var(--cyan) 50%)}
 .check{display:flex;gap:10px;align-items:flex-start;color:var(--ink);margin-bottom:10px;cursor:pointer}
 .check input,.step input[type=checkbox]{width:17px;height:17px;margin-top:1px;flex:none;accent-color:var(--violet)}
 #start{display:flex;gap:20px;align-items:center;margin-bottom:16px;border-color:var(--violet)}
@@ -189,7 +194,18 @@ th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1
       <p class="hint" id="live-hint" hidden></p>
     </section>
 
-    <section data-on="play"><h2>Scene</h2><div class="scenes" id="scenes"></div></section>
+    <section data-on="play"><h2>Scene</h2><div class="scenes" id="scenes"></div>
+      <button id="edit-open" style="margin-top:12px" aria-expanded="false">Edit Scenes</button></section>
+    <section data-on="play" id="editor">
+      <h2>Edit Scenes</h2>
+      <div class="row" style="margin-bottom:10px"><select id="edit-scene" aria-label="Scene to edit" style="flex:1 1 180px"></select><button id="edit-new">New Scene</button><button id="edit-delete">Delete Scene</button><button id="edit-reset">Undo All Changes</button></div>
+      <form id="new-row" hidden style="margin-bottom:12px"><label for="new-name" id="new-label"></label><div class="row tight"><input id="new-name" maxlength="30" autocomplete="off"><button type="submit" class="main">Make Scene</button><button type="button" id="new-cancel">Cancel</button></div></form>
+      <div id="stage"><img id="stage-pic" alt="" hidden></div>
+      <p class="hint">Drag a part to move it, and its corner to change its size. With the keyboard, press Tab to pick one, then use the arrow keys, with Shift for its size. Changes show on stream at once.</p>
+      <label style="margin-top:12px">In this scene</label>
+      <div class="scenes" id="edit-parts"></div>
+      <p class="hint" id="edit-note"></p>
+    </section>
     <section data-on="play">
       <h2>Development Scenes</h2>
       <div class="pair">
@@ -339,7 +355,7 @@ th{font-weight:500;color:var(--ink2)}th,td{padding:7px 8px 7px 0;border-bottom:1
     <section data-on="setup" data-play>
       <h2>Play: Repair</h2>
       <button id="reset">Put Every Source Back In Place</button>
-      <p class="hint">This works while the app is in Play.</p>
+      <p class="hint">This also undoes everything moved or switched in Edit Scenes. Scenes you made stay. It works while the app is in Play.</p>
     </section>
   </div>
   </div>
@@ -548,6 +564,7 @@ function draw(s) {
   drawSetup(s, ready, set, cast, relay, Obs);
   if (cast) drawCasters(s, ready);
   if (s.play_allowed) { drawPlay(s, ready && !cast, set); drawWebcam(s, ready && !cast, set); }
+  drawEditor(s, ready && !cast && s.play_allowed);
 
   for (const i of all("[data-set]")) {
     if (i === document.activeElement || i.dataset.dirty) continue;
@@ -643,7 +660,7 @@ async function faces() {
 function drawPlay(s, ready, set) {
   $("clip").disabled = !(ready && s.clips_on);
   $("reset").disabled = !ready;
-  $("timer").disabled = !(ready && s.scene === "Starting Soon" && set.start_minutes > 0);
+  $("timer").disabled = !(ready && s.timer_on && set.start_minutes > 0);
   const box = $("scenes");
   if (s.mode === "play") {
     const names = (s.scenes || []).filter(n => n !== "Screen Hidden"), key = names.join("|");
@@ -680,6 +697,126 @@ function drawPlay(s, ready, set) {
     else if (fresh.length === steps.length) steps.forEach((s, i) => { s.done = $("steps").children[i].firstChild.checked = fresh[i].done; });
   }
   $("add-step").disabled = steps.length >= 5;
+}
+// ------------------------------------------------------------- Edit Scenes
+// The parts of one scene, in 1920x1080 pixels. Everything is saved when a drag ends.
+let editing = "", editParts = [], held = null, editLoads = 0;
+const editOpen = () => $("edit-open").getAttribute("aria-expanded") === "true";
+function drawEditor(s, ready) {
+  $("edit-open").disabled = !ready;
+  const open = ready && editOpen() && screen === "play", names = (s.scenes || []).filter(n => n !== "Screen Hidden");
+  $("editor").hidden = !open;
+  if (!open) { editing = ""; return; }
+  if (!names.includes(editing)) loadScene(names.includes(s.scene) ? s.scene : names[0]);
+  if (document.activeElement !== $("edit-scene")) {
+    const key = names.join("|");
+    if ($("edit-scene").dataset.key !== key) { $("edit-scene").dataset.key = key; $("edit-scene").replaceChildren(...names.map(n => new Option(n, n))); }
+    $("edit-scene").value = editing;
+  }
+}
+async function loadScene(name) {
+  const n = ++editLoads;
+  if (name !== editing) { editing = name; editParts = []; drawParts(); $("stage-pic").hidden = true; }
+  try {
+    const got = await (await fetch("/api/scene?name=" + encodeURIComponent(name))).json();
+    if (n !== editLoads || name !== editing || held) return;
+    if (!got.ok) return toast(got.error);
+    editParts = got.parts; $("edit-delete").disabled = !got.own; $("edit-reset").disabled = !got.changed;
+    drawParts();
+  } catch (e) { console.error(e); }
+}
+function put(box, p) { box.style.left = p.x / 19.2 + "%"; box.style.top = p.y / 10.8 + "%"; box.style.width = p.w / 19.2 + "%"; box.style.height = p.h / 10.8 + "%"; }
+function drawParts() {
+  const focused = document.activeElement && document.activeElement.dataset.part;
+  for (const b of all(".part")) b.remove();
+  for (const p of editParts.filter(p => p.on)) {
+    const b = el("div", p.name, "part"); b.dataset.part = p.source; b.tabIndex = 0; b.setAttribute("role", "group"); b.setAttribute("aria-label", p.name + ", use the arrow keys to move it");
+    b.append(el("i")); put(b, p); b.onpointerdown = e => grab(e, b, p); b.onkeydown = e => nudge(e, b, p); $("stage").append(b);
+    if (focused === p.source) b.focus({preventScroll: true});
+  }
+  const same = all("#edit-parts button").map(b => b.dataset.source).join() === editParts.map(p => p.source).join();
+  if (!same) $("edit-parts").replaceChildren(...editParts.map(p => { const b = el("button"); b.dataset.source = p.source; return b; }));
+  for (const [i, b] of all("#edit-parts button").entries()) {
+    const p = editParts[i];
+    b.textContent = p.name + (p.on ? ": On" : ": Off"); b.className = p.on ? "on" : ""; b.setAttribute("aria-pressed", p.on);
+    b.onclick = () => editDo({action: "switch_part", source: p.source, on: !p.on});
+  }
+  const missing = editParts.filter(p => p.on && !p.ready).map(p => p.name);
+  $("edit-note").textContent = missing.length ? "Not on stream yet, because nothing is picked or it is switched off: " + missing.join(", ") + "." : "";
+}
+async function editDo(order) {
+  const scene = editing, ok = await post("/api/do", {scene, ...order});
+  if (scene === editing) await loadScene(scene);
+  return ok;
+}
+const savePart = p => editDo({action: "move_part", source: p.source, x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h)});
+const within = (v, low, high) => Math.min(Math.max(v, low), Math.max(low, high));
+// An edge jumps to the picture's edges and middle and to other parts nearby.
+function snap(p, edges, across) {
+  const size = across ? "w" : "h", from = across ? "x" : "y", lines = across ? [0, 960, 1920] : [0, 540, 1080];
+  for (const o of editParts) if (o !== p && o.on) lines.push(o[from], o[from] + o[size]);
+  let best = 13;
+  for (const line of lines) for (const e of edges) if (Math.abs(line - e) < Math.abs(best)) best = line - e;
+  return best === 13 ? 0 : best;
+}
+function grab(e, box, p) {
+  if (e.button || held) return;
+  e.preventDefault(); box.focus({preventScroll: true}); box.setPointerCapture(e.pointerId); box.classList.add("held");
+  const size = e.target.tagName === "I", start = {...p}, k = 1920 / $("stage").clientWidth, x0 = e.clientX, y0 = e.clientY;
+  held = p;
+  box.onpointermove = m => {
+    const dx = (m.clientX - x0) * k, dy = (m.clientY - y0) * k;
+    if (size) {
+      p.w = start.w + dx; p.h = start.h + dy;
+      p.w += snap(p, [p.x + p.w], true); p.h += snap(p, [p.y + p.h], false);
+      p.w = within(p.w, 60, 1920 - p.x); p.h = within(p.h, 40, 1080 - p.y);
+    } else {
+      p.x = start.x + dx; p.y = start.y + dy;
+      p.x += snap(p, [p.x, p.x + p.w], true); p.y += snap(p, [p.y, p.y + p.h], false);
+      p.x = within(p.x, 0, 1920 - p.w); p.y = within(p.y, 0, 1080 - p.h);
+    }
+    put(box, p);
+  };
+  const end = done => {
+    box.onpointermove = box.onpointerup = box.onpointercancel = null; box.classList.remove("held"); held = null;
+    if (!done) { Object.assign(p, start); put(box, p); } else if (["x", "y", "w", "h"].some(n => p[n] !== start[n])) savePart(p);
+  };
+  box.onpointerup = () => end(true); box.onpointercancel = () => end(false);
+}
+let nudged = 0;
+function nudge(e, box, p) {
+  const by = {ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10]}[e.key];
+  if (!by || held) return;
+  e.preventDefault();
+  if (e.shiftKey) { p.w = within(p.w + by[0], 60, 1920 - p.x); p.h = within(p.h + by[1], 40, 1080 - p.y); }
+  else { p.x = within(p.x + by[0], 0, 1920 - p.w); p.y = within(p.y + by[1], 0, 1080 - p.h); }
+  put(box, p); clearTimeout(nudged); nudged = setTimeout(() => savePart(p), 400);
+}
+$("edit-open").onclick = () => { const open = !editOpen(); $("edit-open").setAttribute("aria-expanded", open); $("edit-open").textContent = open ? "Close Edit Scenes" : "Edit Scenes"; draw(now); };
+$("edit-scene").onchange = e => { const v = e.target.value; e.target.blur(); $("new-row").hidden = true; loadScene(v); };
+$("edit-new").onclick = () => { $("new-label").textContent = `Name of the new scene. It starts as a copy of ${editing}.`; $("new-row").hidden = false; $("new-name").focus(); };
+$("new-cancel").onclick = () => { $("new-row").hidden = true; };
+$("new-row").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("new-name").value.trim().replace(/\s+/g, " ");
+  if (!await post("/api/do", {action: "new_scene", value: name, scene: editing})) return;
+  $("new-name").value = ""; $("new-row").hidden = true; await refresh(); loadScene(name);
+};
+// These two can't be taken back, so they ask for a second press.
+function twice(id, text, sure, go) {
+  let until = 0; const b = $(id);
+  b.onclick = () => { if (Date.now() < until) { until = 0; b.textContent = text; return go(); } until = Date.now() + 4000; b.textContent = sure; setTimeout(() => { if (Date.now() >= until) b.textContent = text; }, 4050); };
+}
+twice("edit-delete", "Delete Scene", "Press Again To Delete", async () => { if (await post("/api/do", {action: "delete_scene", scene: editing})) refresh(); });
+twice("edit-reset", "Undo All Changes", "Press Again To Undo", () => editDo({action: "reset_scene"}));
+// The scene behind the boxes, once a second.
+function stagePicture() {
+  const scene = editing;
+  if (!scene || document.hidden || held) return setTimeout(stagePicture, 500);
+  const i = new Image();
+  i.onload = () => { if (scene === editing) { $("stage-pic").src = i.src; $("stage-pic").hidden = false; } setTimeout(stagePicture, 1000); };
+  i.onerror = () => setTimeout(stagePicture, 1500);
+  i.src = "/api/preview.jpg?scene=" + encodeURIComponent(scene) + "&t=" + Date.now();
 }
 let savingSteps = 0;
 async function saveSteps() {
@@ -936,7 +1073,7 @@ document.addEventListener("contextmenu", e => { if (!e.target.closest("input, te
 setInterval(() => { if (view.crash && !$("crashPanel").open) renderCrash(view.crash); }, 1000); // once the stream has ended
 render(view);
 (async () => { const v = await launcher("View"); if (v) render(v); })();
-preview(); faces();
+preview(); faces(); stagePicture();
 refresh(); setInterval(refresh, 1000);
 </script>
 </body>
