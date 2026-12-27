@@ -28,6 +28,7 @@ var _tiles := {}
 var _split: _Bars
 var _legend: Label
 var _rows: VBoxContainer
+var _filled := []  # what `_rows` shows, so the rows are made again only when that changed
 var _spark: _Spark
 var _compact_button: Button
 var _empty: Label
@@ -195,6 +196,10 @@ func _update() -> void:
 
 
 func _fill_rows(rows: Array, total: float) -> void:
+	var shows := [view, total, rows, rows.map(func(pair: Array) -> Texture2D: return _icon(pair[0]))]
+	if shows == _filled:
+		return
+	_filled = shows.duplicate(true)
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()

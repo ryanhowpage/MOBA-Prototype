@@ -30,33 +30,43 @@ func label_text() -> String:
 
 
 func _draw() -> void:
-	var kills := [0, 0, 0]
-	var gold := [0, 0, 0]
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and not u.is_pet and Game.is_team(u.team):
-			kills[u.team] += u.kills
-			gold[u.team] += Scoreboard.net_worth(u)
+	var totals := _totals()
+	var kills: Array = totals[0]
 	draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size - Vector2(0, 14), size - Vector2(14, 0), Vector2(14, size.y), Vector2(0, size.y - 14)]), Color(DarkRelay.VOID, 0.94))
-	var three := teams.size() > 2
 	var block := (size.x - CLOCK_W) / teams.size()
-	var clock_x := block
 	for i in teams.size():
 		# Three teams: one left of the clock and two right of it.
 		var x := i * block + (CLOCK_W if i > 0 else 0.0)
 		_team(Rect2(x, 0, block, size.y), teams[i], kills[teams[i]], i == 0)
 	var t := int(Game.match_time)
-	var mid := Rect2(clock_x, 0, CLOCK_W, size.y)
+	var mid := Rect2(block, 0, CLOCK_W, size.y)
 	draw_string(DarkRelay.display_font(true), Vector2(mid.position.x, 44), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, CLOCK_W, 34, DarkRelay.SIGNAL)
-	var lead := _lead(gold)
+	var lead := _lead(totals[1])
 	draw_string(DarkRelay.ui_font(700), Vector2(mid.position.x, 66), lead[0], HORIZONTAL_ALIGNMENT_CENTER, CLOCK_W, 15, lead[1])
 	var under := label_text()
 	if under != "":
 		var font := DarkRelay.ui_font(700)
 		draw_string_outline(font, Vector2(0, size.y + 21), under, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, 5, DarkRelay.VOID)
 		draw_string(font, Vector2(0, size.y + 21), under, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, DarkRelay.TEXT_2)
-	if three:
-		for x in [block + CLOCK_W + block]:
-			draw_line(Vector2(x, 14), Vector2(x, size.y - 14), DarkRelay.HULL_EDGE, 1.0)
+	if teams.size() > 2:
+		var x := block + CLOCK_W + block
+		draw_line(Vector2(x, 14), Vector2(x, size.y - 14), DarkRelay.HULL_EDGE, 1.0)
+
+
+func _shown() -> Array:
+	var totals := _totals()
+	return super() + [label_text(), totals[0], _lead(totals[1]), int(Game.match_time)]
+
+
+## [kills, gold] by team.
+static func _totals() -> Array:
+	var kills := [0, 0, 0]
+	var gold := [0, 0, 0]
+	for u in Game.voyagers:
+		if is_instance_valid(u) and not u.is_pet and Game.is_team(u.team):
+			kills[u.team] += u.kills
+			gold[u.team] += Scoreboard.net_worth(u)
+	return [kills, gold]
 
 
 ## The richest team's lead, in its color: ["+1.2k gold", color].

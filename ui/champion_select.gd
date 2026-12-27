@@ -1202,8 +1202,6 @@ func _sync_relic_picks() -> void:
 
 
 ## Shows each bot slot's resolved champion (the seat title says "Auto" when left on Auto).
-## Champions you or another bot slot (either team) picked are grayed out and
-## marked "(taken)", since each champion plays once per match.
 func _sync_bot_controls(team: int, list: Array) -> void:
 	for slot in mini(_bot_controls[team].size(), list.size()):
 		var c = _bot_controls[team][slot]
@@ -1225,10 +1223,6 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
 		var on_auto = bot_champions[team][slot] == null
 		c.name.text = "Bot %d%s" % [c.slot + 1, "  ·  Auto" if on_auto else ""]
-		for j in _champions.size():
-			var taken := _taken_elsewhere(_champions[j], team, slot)
-			b.set_item_text(j + 1, _champions[j].display_name + (" (Taken)" if taken else ""))
-			b.set_item_disabled(j + 1, taken)
 		var cur = bot_champions[team][slot]
 		b.select(_index_of(cur) + 1 if cur != null else 0)
 

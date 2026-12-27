@@ -639,7 +639,7 @@ func _draw_turn() -> void:
 	_turn_line.text = "Your Turn To %s" % ("Ban" if ban else "Pick") if mine else "%s Is %s" % [other, "Banning" if ban else "Picking"]
 	_turn_sub.text = _notice if _notice != "" else "%s can't see what you're looking at until you lock it in." % drafts.name_of(_other()) if mine \
 		else "Step %d Of %d" % [drafts.game().steps.size() + 1, board.steps.size()]
-	_turn_sub.add_theme_color_override("font_color", DarkRelay.WARN if _notice != "" else DarkRelay.TEXT_2)
+	_tint(_turn_sub, DarkRelay.WARN if _notice != "" else DarkRelay.TEXT_2)
 	_lock.visible = drafts.me() >= 0
 	_plans.visible = drafts.me() >= 0
 	_lock.disabled = not mine or id == "" or _sending.has("lock")
@@ -654,7 +654,7 @@ func _draw_clock() -> void:
 	_clock.text = _time(now.reserve if extra else left)
 	var mine := drafts.turn() == drafts.me()
 	var low: bool = (now.reserve if extra else left) <= LOW_CLOCK
-	_clock.add_theme_color_override("font_color", DarkRelay.WARN if extra or (low and mine) else DarkRelay.UI_LINE if mine else _color_of(drafts.turn()))
+	_tint(_clock, DarkRelay.WARN if extra or (low and mine) else DarkRelay.UI_LINE if mine else _color_of(drafts.turn()))
 	if extra:
 		var side := CaptainDrafts.side_of(drafts.game(), drafts.turn())
 		board._cols[side].aside.text = "+%s Extra" % _time(now.reserve)
@@ -667,6 +667,13 @@ func _draw_clock() -> void:
 		_turn_sub.text = line
 	elif _notice == "" and _turn_sub.text != "" and not _over_kind == "lost":
 		_draw_turn()
+
+
+## Setting a color lays the label out again, so only when it changed (this
+## runs every frame).
+static func _tint(l: Label, col: Color) -> void:
+	if l.get_theme_color("font_color") != col:
+		l.add_theme_color_override("font_color", col)
 
 
 static func _time(seconds: float) -> String:

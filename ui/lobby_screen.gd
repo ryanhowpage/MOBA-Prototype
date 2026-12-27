@@ -61,6 +61,7 @@ var _status: Label
 ## Big bar under the status during the draft, in the acting team's color:
 ## "RED TEAM IS BANNING", "YOUR TURN TO BAN", "BLUE TEAM IS PICKING".
 var _turn_banner: PanelContainer
+var _turn_drawn := []  # [text, color] the turn banner shows
 var _turn_label: Label
 ## True while the banner asks the local player to act (it pulses).
 var _turn_mine := false
@@ -1618,6 +1619,9 @@ func _draw_turn_banner() -> void:
 		text += "   ·   %d s" % secs
 	elif _reserve_team() >= 0:
 		text += "   ·   ON RESERVE"
+	if [text, col] == _turn_drawn:
+		return
+	_turn_drawn = [text, col]
 	_turn_label.text = text
 	_turn_label.add_theme_color_override("font_color", col.lightened(0.35))
 	var sb := StyleBoxFlat.new()

@@ -348,7 +348,8 @@ func _add_entries(entries: Array, section: String) -> void:
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.hide()
 		_list.add_child(body)
-		var card := {"section": section, "date": date, "entries": days[date], "title": title, "body": body}
+		var card := {"section": section, "date": date, "entries": days[date], "title": title, "body": body,
+			"sections": _day_sections(days[date], section == "beta")}
 		card.header = _day_card(card)
 		card.header.toggled.connect(_toggle_day.bind(card))
 		_nav.add_child(card.header)
@@ -384,7 +385,7 @@ func _day_card(card: Dictionary) -> Button:
 	var big := DarkRelay.title_label(("Patch " + patch) if patch != "" else nice_date(card.date), DarkRelay.FS_SUB, DarkRelay.SIGNAL)
 	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(big)
-	var n := _change_count(card.entries, card.section == "beta")
+	var n := _change_count(card.sections)
 	var line := "%s%s · %d change%s" % [(nice_date(card.date) + " · ") if patch != "" else "", "DEV" if card.section == "beta" else "Main", n, "" if n == 1 else "s"]
 	var small := DarkRelay.label(line, DarkRelay.FS_SMALL, COL_DIM)
 	small.clip_text = true
@@ -414,9 +415,9 @@ static func _patch_of(entries: Array) -> String:
 	return ""
 
 
-func _change_count(entries: Array, dev: bool) -> int:
+func _change_count(sections: Dictionary) -> int:
 	var n := 0
-	for group in _day_sections(entries, dev).values():
+	for group in sections.values():
 		for notes in group.values():
 			n += notes.size()
 	return n
@@ -444,7 +445,7 @@ func _toggle_day(open: bool, card: Dictionary) -> void:
 	var body: VBoxContainer = card.body
 	if open and not body.has_meta("built"):
 		body.set_meta("built", true)
-		_build_day(body, card.entries, card.section == "beta")
+		_build_day(body, card.sections)
 	body.visible = open
 	if not open:
 		if _open_card == card:
@@ -464,8 +465,7 @@ func _toggle_day(open: bool, card: Dictionary) -> void:
 
 ## The notes of one day, grouped New, Voyagers, Items, Systems; each Voyager or
 ## item heading shows its portrait or icon next to its notes.
-func _build_day(body: VBoxContainer, entries: Array, dev: bool) -> void:
-	var sections := _day_sections(entries, dev)
+func _build_day(body: VBoxContainer, sections: Dictionary) -> void:
 	for group in ["New", "Voyagers", "Items", "Systems"]:
 		var headings: Dictionary = sections[group]
 		if headings.is_empty():
@@ -575,7 +575,7 @@ func _index_subjects() -> void:
 ## kicker (channel), patch or date, the day's title line, counts and faces.
 func _show_hero(card: Dictionary) -> void:
 	_index_subjects()
-	var sections := _day_sections(card.entries, card.section == "beta")
+	var sections: Dictionary = card.sections
 	var faces: Array = []
 	for group in ["New", "Voyagers"]:
 		for heading in sections[group]:

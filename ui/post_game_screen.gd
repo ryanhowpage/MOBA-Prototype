@@ -76,6 +76,8 @@ const REASONS := {
 	"crowd_control": "Crowd control", "vision": "Vision",
 }
 
+static var _voyagers := {}  # resource path -> ChampionData or null
+
 var rows: Array = []
 var winner_team := -1
 ## The viewer's champion id (net id online, instance id offline), for "(you)".
@@ -107,6 +109,7 @@ var reporting := false
 
 var _flag_rects := []  ## [Rect2 in pixels, row]
 var _row_rects := []  ## [Rect2, row] for hover tooltips
+var _panel: StyleBoxFlat
 ## WIDTH, and the flag column when there is one.
 var _w := WIDTH
 var _s := 1.0  ## Design units to pixels (fit_screen).
@@ -136,6 +139,8 @@ signal main_menu_pressed
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	_panel = DarkRelay.window_style()
+	_panel.bg_color.a = 0.97
 	_compute_best()
 	if not online:
 		_build_buttons()
@@ -438,9 +443,7 @@ func _draw() -> void:
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
 	var h := height()
-	var box := DarkRelay.window_style()
-	box.bg_color.a = 0.97
-	draw_style_box(box, Rect2(0, 0, _w, h))
+	draw_style_box(_panel, Rect2(0, 0, _w, h))
 	var font := get_theme_default_font()
 	_draw_hero(font)
 	if (plays == null or plays.tab == TopPlaysView.SCOREBOARD) and (_summary == null or not _summary.visible):
@@ -593,8 +596,8 @@ func _draw_hero(font: Font) -> void:
 ## panel on the left and at the bottom so the text over it stays readable.
 func _draw_hero_art(r: Dictionary) -> void:
 	var path: String = r.get("champion", "")
-	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
-	var tex: Texture2D = AbilityIcons.splash(d) if d is ChampionData else null
+	var d := _voyager(path)
+	var tex: Texture2D = AbilityIcons.splash(d) if d != null else null
 	if tex == null:
 		return
 	var left := MVP_X + 60.0
@@ -692,11 +695,19 @@ func _is_me(r: Dictionary) -> bool:
 	return int(r.id) == me_id
 
 
+## The Voyager at a resource path, or null. Kept, so the screen doesn't look
+## the file up again each time it draws.
+static func _voyager(path: String) -> ChampionData:
+	if not _voyagers.has(path):
+		_voyagers[path] = load(path) as ChampionData if path != "" and ResourceLoader.exists(path) else null
+	return _voyagers[path]
+
+
 ## A Voyager's portrait (AbilityIcons.portrait), from its resource path.
 static func draw_voyager(on: CanvasItem, path: String, rect: Rect2) -> void:
 	on.draw_rect(rect, DarkRelay.HULL)
-	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
-	if d is ChampionData:
+	var d := _voyager(path)
+	if d != null:
 		on.draw_texture_rect(AbilityIcons.portrait(d), rect, false)
 	on.draw_rect(rect, Color(DarkRelay.HULL_EDGE, 1.0), false, 1.0)
 

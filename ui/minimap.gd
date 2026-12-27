@@ -326,7 +326,7 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 			continue
 		if u is SupplyPod or (u is SiegeWalker and champ is NetChampion):
 			continue
-		if not _visible(u) or u.is_monster:
+		if u.is_monster or not _visible(u):
 			continue
 		var p := to_map(u.global_position)
 		var col := Game.team_color(u.team)
@@ -409,7 +409,9 @@ func _champ_mark(c, is_me: bool) -> void:
 		if is_me and TeamColors.is_pale(Game.team_color(c.team)):
 			draw_arc(p, PORTRAIT_RADIUS + 1.75, 0.0, TAU, 24, Color(0, 0, 0), 1.0)
 		draw_circle(p, PORTRAIT_RADIUS + 1.5, Game.team_color(c.team))
-		draw_colored_polygon(_circle_points(p, PORTRAIT_RADIUS), Color(1, 1, 1), _circle_uvs(), tex)
+		if _circle.is_empty():
+			_fill_circle()
+		draw_colored_polygon(Transform2D(0.0, p) * _circle, Color(1, 1, 1), _uvs, tex)
 		return
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	var col := Game.team_color(c.team)
@@ -424,6 +426,8 @@ func _champ_mark(c, is_me: bool) -> void:
 ## Radius (px) of a Voyager portrait on the minimap.
 const PORTRAIT_RADIUS := 8.0
 const _CIRCLE_SIDES := 18
+## The portrait's outline around zero, and where each point is on the picture.
+static var _circle := PackedVector2Array()
 static var _uvs := PackedVector2Array()
 
 
@@ -436,21 +440,13 @@ func _portrait_of(c) -> Texture2D:
 	return AbilityIcons.portrait(d) if d is ChampionData else null
 
 
-func _circle_points(center: Vector2, r: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
+static func _fill_circle() -> void:
 	for i in _CIRCLE_SIDES:
 		var a := TAU * i / _CIRCLE_SIDES
-		pts.append(center + Vector2(cos(a), sin(a)) * r)
-	return pts
-
-
-static func _circle_uvs() -> PackedVector2Array:
-	if _uvs.is_empty():
-		for i in _CIRCLE_SIDES:
-			var a := TAU * i / _CIRCLE_SIDES
-			# A little zoomed in, so the face fills the circle.
-			_uvs.append(Vector2(0.5, 0.45) + Vector2(cos(a), sin(a)) * 0.42)
-	return _uvs
+		var d := Vector2(cos(a), sin(a))
+		_circle.append(d * PORTRAIT_RADIUS)
+		# A little zoomed in, so the face fills the circle.
+		_uvs.append(Vector2(0.5, 0.45) + d * 0.42)
 
 
 func _diamond(p: Vector2, r: float, col: Color) -> void:
