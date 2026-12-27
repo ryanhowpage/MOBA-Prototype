@@ -259,12 +259,6 @@ func tone(c: Color) -> Color:
 	return Color.from_hsv(fposmod(h, 1.0), s, c.v, c.a)
 
 
-## The piece Hawser's lines are laid from in place of strands of rope, one unit
-## long along +Z (World Anchor's chain), or null.
-func strand() -> Mesh:
-	return null
-
-
 ## Whose tones recipe `rec` is drawn in: these, or another palette's for some of
 ## its abilities (Plague Doctor's Condensed Form).
 func painter(_rec: Dictionary) -> SkinKit:

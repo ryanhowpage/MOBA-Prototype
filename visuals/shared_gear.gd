@@ -29,22 +29,7 @@ const LOOKS := {
 const MOVING := ["scan_probe", "signal_beacon", "supply_pod", "repair_node", "salvage_crate", "recon_satellite"]
 ## The skins that bring their own ward, sculpted as "ward_<skin id>". Same size,
 ## moving parts and team light as the plain one.
-const WARD_SKINS := [
-	"corona_sun_king", "null_broken_idol", "regolith_dragonworks", "vesper_moon_hunter",
-	"accretor_world_builder", "albedo_mirror_queen", "ansible_first_contact", "astronaut_moon_landing", "ballast_sleeping_giant",
-	"beepis_night_express_mail", "bivouac_last_campfire", "bloom_four_seasons", "breach_titan_unchained", "bulkhead_dragon_gate", "cadence_last_aria",
-	"capcom_mission_zero", "chorus_cathedral", "cinder_torchbearer", "coil_heavyweight", "comet_wish", "cordon_unbroken_line", "corvid_murder_of_crows",
-	"coupler_transcontinental", "crucible_forge_god", "drogue_falling_star", "drone_druid_wild_hunt", "drydock_leviathan_works", "epoch_end_of_days",
-	"equinox_twin_blades", "ferrite_iron_tide", "flashpoint_core_breach", "geyser_old_faithful", "glass_thousand_cuts", "goobler_pickle_king",
-	"gyre_eye_of_the_storm", "hawser_world_anchor", "hush_silent_film", "ion_storm_caller", "keel_ghost_fleet", "kessler_chain_reaction",
-	"kite_sky_whale", "klaxon_last_trumpet", "lagrange_still_point", "lodestar_north_star", "lumen_guardian_angel", "magnetar_black_heart",
-	"meridian_edge_of_the_map", "mirage_oasis", "monolith_city_that_walks", "oort_long_winter", "orrery_grand_design", "parsec_one_giant_leap",
-	"payload_orbital_strike", "perihelion_icarus", "photon_last_light", "quasar_galaxy_eater", "redshift_faster_than_light", "rime_last_winter",
-	"rivet_hammer_of_stars", "roche_tides_of_time", "rover_best_friend", "sable_nightmare", "salvor_davys_locker", "sharkbite_deep_king",
-	"shear_severed_thread", "solstice_longest_day", "spall_mother_lode", "stowaway_thing_in_the_walls", "strafe_double_trouble",
-	"summit_top_of_the_world", "tachyon_before_the_bell", "torque_center_of_the_world", "truss_master_builder", "umbra_total_eclipse",
-	"vela_solar_clipper", "vigil_oathkeeper", "wane_thirteenth_moon", "zerus_smoke_and_mirrors",
-]
+const WARD_SKINS := ["corona_sun_king", "null_broken_idol", "regolith_dragonworks", "vesper_moon_hunter"]
 ## How far a ward's legs splay (degrees) once it stands.
 const LEG_SPLAY := 28.0
 ## The pickup radius (m) the Repair Node's pad is modeled for.
@@ -87,8 +72,8 @@ static func mat(model: Node3D, part: String) -> StandardMaterial3D:
 static func warm(root: Node3D) -> void:
 	for id: String in LOOKS:
 		root.add_child(build(id, Color.WHITE))
-	# The skins' wards share one set of materials, so drawing one is enough.
-	root.add_child(vision_ward(Color.WHITE, WARD_SKINS[0]))
+	for look: String in WARD_SKINS:
+		root.add_child(vision_ward(Color.WHITE, look))
 
 
 # ------------------------------------------------------------ the models

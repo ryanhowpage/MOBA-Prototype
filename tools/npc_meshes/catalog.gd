@@ -20,22 +20,6 @@ const IDS := [
 	"vision_ward", "null_buoy", "scan_probe", "signal_beacon", "supply_pod", "power_cell", "signal_cell",
 	"repair_node", "salvage_crate", "recon_satellite",
 	"ward_corona_sun_king", "ward_null_broken_idol", "ward_regolith_dragonworks", "ward_vesper_moon_hunter",
-	"ward_accretor_world_builder", "ward_albedo_mirror_queen", "ward_ansible_first_contact", "ward_astronaut_moon_landing",
-	"ward_ballast_sleeping_giant", "ward_beepis_night_express_mail", "ward_bivouac_last_campfire", "ward_bloom_four_seasons",
-	"ward_breach_titan_unchained", "ward_bulkhead_dragon_gate", "ward_cadence_last_aria", "ward_capcom_mission_zero", "ward_chorus_cathedral",
-	"ward_cinder_torchbearer", "ward_coil_heavyweight", "ward_comet_wish", "ward_cordon_unbroken_line", "ward_corvid_murder_of_crows",
-	"ward_coupler_transcontinental", "ward_crucible_forge_god", "ward_drogue_falling_star", "ward_drone_druid_wild_hunt",
-	"ward_drydock_leviathan_works", "ward_epoch_end_of_days", "ward_equinox_twin_blades", "ward_ferrite_iron_tide", "ward_flashpoint_core_breach",
-	"ward_geyser_old_faithful", "ward_glass_thousand_cuts", "ward_goobler_pickle_king", "ward_gyre_eye_of_the_storm", "ward_hawser_world_anchor",
-	"ward_hush_silent_film", "ward_ion_storm_caller", "ward_keel_ghost_fleet", "ward_kessler_chain_reaction", "ward_kite_sky_whale",
-	"ward_klaxon_last_trumpet", "ward_lagrange_still_point", "ward_lodestar_north_star", "ward_lumen_guardian_angel", "ward_magnetar_black_heart",
-	"ward_meridian_edge_of_the_map", "ward_mirage_oasis", "ward_monolith_city_that_walks", "ward_oort_long_winter", "ward_orrery_grand_design",
-	"ward_parsec_one_giant_leap", "ward_payload_orbital_strike", "ward_perihelion_icarus", "ward_photon_last_light", "ward_quasar_galaxy_eater",
-	"ward_redshift_faster_than_light", "ward_rime_last_winter", "ward_rivet_hammer_of_stars", "ward_roche_tides_of_time", "ward_rover_best_friend",
-	"ward_sable_nightmare", "ward_salvor_davys_locker", "ward_sharkbite_deep_king", "ward_shear_severed_thread", "ward_solstice_longest_day",
-	"ward_spall_mother_lode", "ward_stowaway_thing_in_the_walls", "ward_strafe_double_trouble", "ward_summit_top_of_the_world",
-	"ward_tachyon_before_the_bell", "ward_torque_center_of_the_world", "ward_truss_master_builder", "ward_umbra_total_eclipse",
-	"ward_vela_solar_clipper", "ward_vigil_oathkeeper", "ward_wane_thirteenth_moon", "ward_zerus_smoke_and_mirrors",
 ]
 const SharkModel := preload("res://entities/models/sharkbite.gd")
 ## The fx_catalog row whose colors each of WallMarkerModels' pieces wears.

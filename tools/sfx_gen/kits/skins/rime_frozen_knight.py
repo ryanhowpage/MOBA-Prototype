@@ -89,3 +89,13 @@ def fall(r):
     visor = mix(armor_plate(r, 420, 0.2) * 0.4, creak(r, 0.2, 140, 90) * 0.3)
     empty = mix(armor_plate(r, 130, 0.9) * 1.1, thump(0.35, 118, 44, 0.1), sword(r, 262, 1.2, 0.5) * 0.35, at(armor_plate(r, 170, 0.5), 0.22) * 0.5, at(armor_plate(r, 210, 0.4), 0.3) * 0.3)
     return room(r, mix(burst_ * 0.8, at(visor, 0.85), at(armor_plate(r, 185, 0.4), 1.17) * 0.6, at(empty, 1.33)), "cave", 0.2)
+
+
+@sound("skins/rime_frozen_knight_death", "land")
+@lasts(1.40)
+def death(r):
+    # The last breath in a helmet, and the ice letting go of it.
+    d = 1.4
+    x = air_out(r, d, 900)
+    hollow = sum(sweep_filter(x, np.full(n_of(d), f), 7.0) * g for f, g in ((230.0, 1.2), (520.0, 1.0), (1180.0, 0.6)))
+    return room(r, mix(hollow, groan(r, d, glide(d, 74, 33), 0.8, [(0, 0), (0.3, 1), (d, 0)], (230, 520, 1180)) * 0.8, at(sword(r, 196, 1.0, 0.3), 0.25) * 0.25), "cave", 0.26)

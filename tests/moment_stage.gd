@@ -11,7 +11,6 @@ extends Node3D
 ## riding=on puts Sharkbite on Jarvis first.
 ## view=enemy films it as the other team sees it.
 ## at= changes the moments (seconds, or shares of the recall's charge).
-## level= sets the level, for a Flagship skin's forms.
 ## size=960x540 is how big each picture is.
 ## frames=on saves every frame as <what>_<name>_000.jpg instead, for a video.
 
@@ -32,7 +31,6 @@ var _at: Array = []
 var _all_frames := false
 var _enemy_view := false
 var _riding := false
-var _level := 0
 var _main: Node
 ## The Voyagers the Modules are shown on, kept from one to the next.
 var _cast := {}
@@ -52,8 +50,6 @@ func _ready() -> void:
 			_riding = true
 		elif a == "view=enemy":
 			_enemy_view = true
-		elif a.begins_with("level="):
-			_level = a.substr(6).to_int()
 		elif a.begins_with("size="):
 			_view = Vector2i(a.get_slice("=", 1).get_slice("x", 0).to_int(), a.get_slice("x", 1).to_int())
 		elif a == "frames=on":
@@ -139,8 +135,6 @@ func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	add_child(c)
 	c.global_position = at
 	c.spawn_point = Vector3(40, 0, 40)
-	if _level > 0:
-		c.level = _level
 	if _what == "reactor":
 		_cast[id] = c
 	return c
