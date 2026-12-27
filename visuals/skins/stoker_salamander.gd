@@ -15,7 +15,7 @@ func _init() -> void:
 		"passive": ["FFC22E", "FFF0A8"],
 	}
 	moments = ["orbit", "sink", "burnout"]
-	stuff = ["fire", "stone"]
+	stuff = ["fire", "rock"]
 	# Low flames lick up out of the nest, and sparks off the eggs on the blade.
 	body_fx = {"fx": [
 		{"kind": "flame", "on": "_fire", "at": Vector3(0, 0.02, -0.03), "dir": Vector3(0, 1, -0.35), "n": 5, "ring": 0.13, "size": Vector3(0.17, 0.36, 1), "up": 0.7, "grow": 0.4,

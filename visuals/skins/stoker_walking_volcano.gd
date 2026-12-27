@@ -18,7 +18,7 @@ func _init() -> void:
 		"passive": ["FFB02A", "FFE8A8"],
 	}
 	moments = ["pulse", "sink", "crater"]
-	stuff = ["stone", "fire"]
+	stuff = ["rock", "slab"]
 	kill = "walking_volcano"
 	body_fx_forms = [
 		# Asleep: one thread of smoke past the lid.
