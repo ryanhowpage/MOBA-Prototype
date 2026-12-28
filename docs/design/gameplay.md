@@ -20,23 +20,18 @@ Each winning Voyager receives 150 gold and 300 XP. A friendly Hauler with 75% of
 
 At 18:00 the Relay Leviathan appears at the gate pit. The first hit starts a 90-second fight. The killing team earns the usual gold, participating Voyagers receive relics, and the third win onward triggers the Leviathan siege. A minion's killing blow wins the objective for its team. Thrums earn participation credit through minions they spawn or Commandeer. After a kill or timeout the creature reforms in three minutes. The Leviathan fights the nearest Voyager with Tail Lash (110 kinetic, 4.5 m). Every 7 seconds it uses Void Slam: a 5 m ring shows for 1.4 seconds, then deals 160 energy damage. Every 12 seconds it uses Wing Gust: an 8 m, 90-degree cone shows for 1 second, then deals 120 energy damage and knocks Voyagers back 3 m. Once per fight, below half health, it uses Abyssal Dive: it can't be hit for 1.5 seconds, a 3 m ring shows under the farthest fighter for the last 1.2 seconds, then it bursts up there for 200 energy damage and a 0.75-second knockup. For the fight's last 20 seconds it enrages and attacks 30% faster. All numbers live in data/team_rules.tres.
 
-## Voyager kits and stats
+## Voyager behavior details
 
-| Voyager | Current behavior |
+Numbers, cooldowns and talents are in the [Voyager Kit Reference](kit-reference.md). This table has only what it doesn't say.
+
+| Voyager | Behavior |
 | --- | --- |
-| Coil | Charged Fist dashes up to 4 m toward the cursor, resets the attack timer and empowers the next attack. Its base cooldown is 9 s. |
-| Thrum | The Voyager browser and draft hover card show the Hornet and Carapace brood abilities alongside the base kit. |
+| Capcom | Homing Beacon marks the tagged Voyager with a sonar ping and a guide light. If the tag ends or the ally dies before a crate lands, the crate stays at its last tracked position for normal pickup. An aimed Drop Crate advances the cycle before Manifest drops its bonus crate. Resupply's aura stays centered on Capcom when a beacon guides the crates elsewhere. |
 | Drogue | When High Orbit is ready, the range previews for Q and E show their extended reach. The passive panel shows when the boost is available. |
-| Hush | Dead Signal adds 30 energy damage, plus 5 per additional level and 20% NRG, on ability hits against a Voyager with no allied Voyager within 5 m. Minions do not count. Feedback Spike deals 85 energy damage, plus 35 per additional rank and 60% NRG. Dead Air deals 60 energy damage, plus 30 per additional rank and 45% NRG. It silences and slows by 30% for 1 s. Its own hit and Hush's follow-up ability hits for 1 s trigger Dead Signal even beside allied Voyagers. Long Silence extends both the silence and slow to 1.5 s. Dropout deals 175 energy damage, plus 100 per additional rank and 70% NRG, and caps victims' sight at 3 m for 3 s. Signal Jump blinks up to 6 m and strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% NRG. A Voyager kill or assist within 3 s restores one use, including one charge with Ghost Signal. Long Feedback at level 20 extends Feedback Spike from 8 m to 10 m. |
-| Monolith | Grav Well pulls nearby enemies on cast. Its slow field follows Monolith for 1.5 s. |
-| Null | Void Cut hits a 30-degree, 3 m cone for 55/85/115/145 +50% KIN kinetic damage and slows enemies by 30% for 1.5 s. Its 0.6 m center strip adds 25/40/55/70 +15% KIN true damage. Event Void holds 1/2/3 charges at levels 6/12/18. Each costs 100 mana. Casts must be at least 1 s apart and within 5 s of the previous cast. Spending the last charge or letting the window expire starts the 80/75/70 s cooldown. All charges return together. At level 20, Event Horizon adds a charge or Quick Collapse makes follow-ups free and increases their damage by 20%. |
 | Payload | The strike reticle follows the shorter time to impact while Overwatch is active. |
 | Roche | The passive panel shows stored Tidal Mass. Tidebind draws a beam between Roche and the target while the tether holds, including during pauses. |
-| Shear | Shear starts with 620 health and 59 Kinetic. Spin Cut and Finishing Cut deal 55 and 46 base damage respectively. Finishing Cut stuns. The Smoldering Cut talent adds 60 burn damage over 3 s. Molten Rush deals 147 base damage and leaves a seam that deals 32 damage per second. |
-| Solstice | Sunbolt deals 85 base damage in Day and 53 in Night. Noon deals 43 in either stance and Twilight deals 53. Her ultimate combines both stances for 6 s, grants 30 NRG and shortens cooldowns on abilities cast during the stance by 10%. On cast she also gains 15% move speed and a shield for 3 s. The shield scales with rank and NRG. |
-| Truss | Dug In reduces the price and channel time of paid tower rebuilds by 25%, even with no nearby constructs. Power Cells still give a free rebuild at their usual range and channel time. Truss loses the bonus health and energy power from Dug In on death. When its Tripwire charges are full, a Truss bot can place a mine by an exposed Arc Turret. Arc Turrets scan while idle. When a turret fires, its head follows the target and a green bolt marks each shot from muzzle to impact. |
-
-Molten Spin on Shear, Supernova on Corona and Vent Flare on Flashpoint distribute their burn damage over 3 s.
+| Thrum | The Voyager browser and draft hover card show the Hornet and Carapace brood abilities alongside the base kit. |
+| Truss | Dug In's cheaper, faster rebuilds work even with no nearby constructs. Power Cells still give a free rebuild at their usual range and channel time. Truss loses Dug In's bonus health and NRG on death. When its Tripwire charges are full, a Truss bot can place a mine by an exposed Arc Turret. |
 
 ## Items and recommended builds
 
