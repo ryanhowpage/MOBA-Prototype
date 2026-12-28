@@ -49,7 +49,10 @@ func label_at(at: Vector2) -> String:
 
 ## How tall the drawn panel is, 0 when there is nothing to show.
 func height() -> float:
-	var rows := entries().size()
+	return _height_of(entries().size())
+
+
+func _height_of(rows: int) -> float:
 	if rows == 0 and not _has_cells():
 		return 0.0
 	return 22.0 + rows * ROW_H + 4.0
@@ -75,7 +78,7 @@ func _draw_cells(font: Font) -> void:
 
 func _draw() -> void:
 	var list := entries()
-	var h := height()
+	var h := _height_of(list.size())
 	if h == 0.0:
 		return
 	var font := get_theme_default_font()

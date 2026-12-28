@@ -17,7 +17,7 @@ func _init() -> void:
 		"R": ["B49CFF", "FFFFFF", "storm_front", "kit", "thunder_wall"],
 	}
 	moments = ["pulse", "blink", "dissolve"]
-	stuff = ["spark", "water"]
+	stuff = ["volt", "drop"]
 	kill = "storm_caller"
 	body_fx_forms = [
 		{"hide": ["_arc"], "fx": _hands(0.35) + [

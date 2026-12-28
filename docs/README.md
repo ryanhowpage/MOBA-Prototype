@@ -49,7 +49,6 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 | [Voyager meshes](../tools/voyager_meshes/README.md) | Building the Voyagers' 3D models and skins |
 | [NPC meshes](../tools/npc_meshes/README.md) | Building minions, monsters, structures and wards |
 | [Voyager motion](../tools/voyager_motion/README.md) | Each Voyager's own way of standing, walking and attacking |
-| [Blended bodies](../tools/blended_bodies/README.md) | The fallback bodies used when a mesh can't attach |
 | [Music hooks](../audio/music/README.md) | Where music files go |
 | [Voice hooks](../audio/voice/README.md) | Where voice files go |
 

@@ -314,8 +314,10 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		SkinKit.painting = null
 		PuffFx.burst(root, HAZE[0], HAZE[1], PuffFx.ring(9, 0.6 * sc, 0.8 * sc, 0.5, 0.2, 0.2), 1.2, 0.28, {"glow": 0.3, "rise": 0.3})
-		for c in 2:
-			AbilityFx.particles(root, {"tex": "dot", "col": Color([PLASMA, SILK][c][1]), "size": 0.10, "amount": 12, "life": 1.1, "ring": [0.2 * sc, 1.1 * sc], "pos": Vector3(0, 0.1, 0),
-				"dir": Vector3.UP, "spread": 12.0, "speed": 1.1, "gravity": Vector3.ZERO, "once": true, "delay": 0.2})
+		MomentKit.later(root, 0.2, func() -> void:
+			for c in 2:
+				AbilityFx.particles(root, {"tex": "dot", "col": Color([PLASMA, SILK][c][1]), "size": 0.10, "amount": 12, "life": 1.1, "ring": [0.2 * sc, 1.1 * sc], "pos": Vector3(0, 0.1, 0),
+					"dir": Vector3.UP, "spread": 12.0, "speed": 1.1, "gravity": Vector3.ZERO, "once": true})
+		)
 		StrandFx.up(root, StrandFx.hoop(), PLASMA, [[Transform3D(Basis.from_scale(Vector3(1.2, 1, 1.2) * sc), Vector3(0, 0.12, 0)), 0.35, 0.16]], 0.7, {"taper": 0.0, "swell": Vector2(1.0, 0.05)}))
 	return true

@@ -217,7 +217,7 @@ extends Resource
 ##                  missing health (full at `full_at` health or less).
 ##   forge_core:    the Forge Core (tier "consumable"): buying it with a full
 ##                  completed build offers two random permanent stats (see
-##                  ForgeRules, data/items/forge_rules.tres).
+##                  ForgeRules, data/forge_rules.tres).
 ##   grounding:     dropping below `hp_threshold` health gives a shield of
 ##                  `shield` + `shield_per_level` x level that absorbs only
 ##                  `damage_type` ("kinetic" or "energy") damage, for
@@ -277,9 +277,6 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var purchasable := true
 ## Consumables only: how many one champion can carry.
 @export var max_stack := 1
-## The shop's category tab ("attack", "ability", "defense" or "utility").
-## Empty: Shop.category_of works it out from the item's stats.
-@export var shop_category := ""
 ## The class tabs across the top of the shop this item shows under (any of
 ## Shop.CLASSES; several is fine). Empty: only under All. Consumables show
 ## under every class tab whatever this says. Shop.classes_of reads it.

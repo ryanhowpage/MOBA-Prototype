@@ -105,6 +105,9 @@ func _radial(i: int) -> Vector3:
 	return Vector3(cos(a), 0, sin(a))
 
 
+var _orbit_turn := INF
+
+
 func _recall_pose(w: float) -> void:
 	var thin := ease01((0.6 - recall_left) / 0.49) * w
 	scale = Vector3(1.0 - 0.987 * thin, 1.0 + 0.25 * thin, 1.0 - 0.987 * thin)
@@ -112,6 +115,7 @@ func _recall_pose(w: float) -> void:
 	if fx != null:
 		fx.visible = w < 0.999 or recall_left > 1.6
 	if w <= 0.0:
+		_orbit_turn = INF
 		return
 	# The first two breaths complete. The last one gathers and holds.
 	var t := clampf(recall_t / maxf(0.1, recall_t + recall_left - 1.6), 0, 1)
@@ -128,7 +132,10 @@ func _recall_pose(w: float) -> void:
 	_arm(arm_r, Vector3(pitch, 0, -spread).lerp(Vector3(-1.44, 0.58, 0.05), close), w)
 	_sleeve_l.rotation = _sleeve_l.rotation.lerp(Vector3(-pitch, 0, -spread * (1.0 - close)), w)
 	_sleeve_r.rotation = _sleeve_r.rotation.lerp(Vector3(-pitch, 0, spread * (1.0 - close)), w)
-	_gyro.rotation.y = lerp_angle(_gyro.rotation.y, 1.8 * (2.0 * t - t * t), w)
+	var goal := 1.8 * (2.0 * t - t * t)
+	if is_inf(_orbit_turn) or w >= 1.0:
+		_orbit_turn = snappedf(_gyro.rotation.y - goal, TAU)
+	_gyro.rotation.y = lerpf(_gyro.rotation.y, _orbit_turn + goal, w)
 	_gyro.position.y = lerpf(_gyro.position.y, 0.12 + 0.32 * inhale, w)
 	_gyro.scale = Vector3.ONE * (1.0 - 0.23 * (inhale + close) * w)
 	_halo.rotation.z = lerp_angle(_halo.rotation.z, 0.8 * t, w)

@@ -1,7 +1,7 @@
 """Team Ordnance icons (Recon Satellite, Supply Pod, Rail Strike, Siege Walker).
 
 Lit Hull style, drawn with the shapes in tools/item_icons/lit_hull.py, with the bright R frame.
-usage: python3 calldowns.py <svg_out_dir>   then   node render.js <svg_out_dir> art/calldowns
+usage: python3 calldowns.py <svg_out_dir>   then   node ../item_icons/render.js <svg_out_dir> art/calldowns
 """
 import os
 import sys

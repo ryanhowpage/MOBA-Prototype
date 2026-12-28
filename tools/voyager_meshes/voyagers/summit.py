@@ -11,10 +11,10 @@ ice axe has a red shaft and a curved, toothed steel pick.
 
 import math
 
-import numpy as np
 import vm
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
+from voyagers.o6kit import quilt
 
 SLATE = "hull+ink"
 CREAM = "rgb:EAD9B2+ink"
@@ -36,20 +36,6 @@ BODY = k.Skin([(.735, .125, .105), (.695, .205, .140), (.63, .250, .166), (.52, 
 def flat(hexa):
     c = tuple(k.srgb(hexa))
     return lambda co: c
-
-
-def quilt(rings, step, puff, n):
-    """Loft rings for a down-filled sleeve or body: even baffles between
-    stitched seams. `rings`: (y, rx, rz), high to low."""
-    ys = [-r[0] for r in rings]
-    top, low = rings[0][0], rings[-1][0]
-    count = max(1, round((top - low) / step))
-    out = []
-    for i in range(count * 3 + 1):
-        y = lerp(top, low, i / (count * 3))
-        d = -puff if i % 3 == 0 else 0.0
-        out.append((y, float(np.interp(-y, ys, [r[1] for r in rings])) + d, float(np.interp(-y, ys, [r[2] for r in rings])) + d, n))
-    return out
 
 
 # ------------------------------------------------------------------ head

@@ -203,7 +203,7 @@ func _start() -> void:
 		get_tree().node_added.connect(_seed_sim_bot)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
-	if _delta and "mode" in setup:
+	if _delta:
 		setup.mode = 1  # MatchSetup.Mode.THREE_TEAMS
 		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
@@ -237,7 +237,6 @@ func _start() -> void:
 	Game.unit_died.connect(_on_unit_died)
 	if Game.team_systems != null:
 		Game.team_systems.drones_spawned.connect(func(_count): _pack_spawned = Game.match_time)
-	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
 		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
 	var decisions: DecisionLog
@@ -284,7 +283,7 @@ func _seed_sim_bot(node: Node) -> void:
 
 ## Team indices playing this match.
 func _teams() -> Array:
-	return Game.teams() if Game.has_method("teams") else [0, 1]
+	return Game.teams()
 
 
 ## --verbose: one line a minute on pools, the gate and each team's call.
@@ -413,7 +412,7 @@ func _live_objectives() -> Array:
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	if ts != null:
 		if ts.drones_alive() > 0:
-			var pit: Vector3 = ts.drone_pit() if ts.has_method("drone_pit") else pits.get("salvage", Vector3.ZERO)
+			var pit: Vector3 = ts.drone_pit()
 			out.append({"key": "drones%d" % ts.drone_packs_spawned, "pos": pit})
 		if ts.gate_state in ["ready", "fight"]:
 			out.append({"key": "gate%d" % (ts.gate_wins[0] + ts.gate_wins[1]) + ts.gate_state, "pos": pits.get("relay", Vector3.ZERO)})
@@ -924,7 +923,7 @@ func _inventories() -> Array:
 		if st != null:
 			row["gold"] = int(st.gold_earned)
 			row["damage_to_voyagers"] = int(st.damage_to_champions_total())
-			row["damage_taken"] = int(st.damage_taken_total())
+			row["damage_taken"] = int(MatchStats._sum(st.damage_taken))
 			row["damage_to_structures"] = int(st.damage_to_structures)
 			row["healing_allies"] = int(st.healing_allies)
 			row["shielding_allies"] = int(st.shielding_allies)

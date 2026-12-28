@@ -51,8 +51,6 @@ const KIND_STRAIN := "strain"
 ## Effect numbers by name, read by the effect code (ReactorPage.value).
 ## Per point for tree nodes.
 @export var values := {}
-## Glyph name for the icon (art/reactor/<id>.png when drawn).
-@export var icon_hint := ""
 ## How much bots like it when building a page by hand (Recommended pages are
 ## set in data/reactor_page.tres, so this is only a tie-breaker).
 @export var bot_weight := 0.0

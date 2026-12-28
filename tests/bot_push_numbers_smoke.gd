@@ -35,6 +35,7 @@ func _run() -> void:
 			add_child(c)
 			fakes.append(c)
 			Game.units.append(c)
+			Game.voyagers.append(c)
 	Game.picked_team_size = 0
 	_check(plan.team_size() == 5, "unset team size counts the team's champions (%d)" % plan.team_size())
 	_check(plan.push_need(tune) == tune.push_numbers, "5v5 with team size unset needs push_numbers (%d)" % plan.push_need(tune))
@@ -62,6 +63,7 @@ func _run() -> void:
 	_check(plan.has(member), "The same push reopens when the wait expires")
 	for c in fakes:
 		Game.units.erase(c)
+		Game.voyagers.erase(c)
 		c.queue_free()
 	Game.picked_team_size = 0
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])

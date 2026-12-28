@@ -12,11 +12,6 @@ static func form(rec: Dictionary) -> int:
 	return clampi(int(rec.get("skin_form", 1)), 1, 3) - 1
 
 
-## The same for something that only knows whose it is.
-static func form_by(id: String, by) -> int:
-	return clampi(SkinKit.form_of(id, by.team), 1, 3) - 1 if is_instance_valid(by) and by.get("team") != null else 0
-
-
 static func strand(key: String, make: Callable) -> ArrayMesh:
 	if not StrandFx._meshes.has(key):
 		StrandFx._meshes[key] = StrandFx.strip(make.call())

@@ -23,7 +23,7 @@ func point_seen(team: int, pos: Vector2, radius := 0.0) -> bool:
 	for dome in VisionDome.hidden_discs(team):
 		if pos.distance_squared_to(Vector2(dome.x, dome.y)) <= dome.z * dome.z:
 			return false
-	if Game.match_time < reveal_all_until[team]:
+	if Game.match_time < reveal_all_until[team] or Vision.beacon_reveals(team, pos):
 		return true
 	var blockers := SightBlockers.current()
 	var cloud := blockers.cloud_at(pos)

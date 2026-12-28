@@ -7,6 +7,7 @@ import math
 
 import bmesh
 import vm
+from skins._wild import ramp
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
 
@@ -22,13 +23,6 @@ def flat(h):
 
 def blend(a, b, t):
     return tuple(lerp(x, y, t) for x, y in zip(a, b))
-
-
-def ramp(stops, t):
-    """The color at t (0..1) of a list of "RRGGBB"."""
-    t = min(max(t, 0.0), 1.0) * (len(stops) - 1)
-    i = min(int(t), len(stops) - 2)
-    return blend(rgb(stops[i]), rgb(stops[i + 1]), t - i)
 
 
 def fade(stops, a, b, axis=1):
@@ -157,13 +151,6 @@ def ray(length, wide, thick=.03, tip=.004, root=.6, w=.003):
     return k.shard(out, w)
 
 
-def field_mesh(field, center, cols, rows, reach=.4, top=84, front=None):
-    yaws, pitches = k.turn(cols, rows, top)
-    if front is not None:
-        yaws = k.dense_front(*front)
-    return k.sculpt(field, center, yaws, pitches, reach=reach)
-
-
 def facets(bm_faces, center, gap=.86, thick=.02, lift=0.0, w=.003):
     """Turns polygons (lists of points round `center`) into separate cut
     plates with gaps between them, for a shell of broken glass."""
@@ -181,10 +168,6 @@ def facets(bm_faces, center, gap=.86, thick=.02, lift=0.0, w=.003):
         high = [mid + (p - mid) * gap * .80 + n * thick for p in pts]
         out.append(k.shard([p + n * lift for p in low + high], w))
     return out
-
-
-def mirrored(bm):
-    return vm.moved(bm, vm.scl(-1, 1, 1))
 
 
 def outside(bm, axis=(0, 0)):

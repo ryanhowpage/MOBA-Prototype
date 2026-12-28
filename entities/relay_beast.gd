@@ -79,7 +79,7 @@ func _exit_tree() -> void:
 
 ## Champions in range of the gate, alive and targetable.
 func _fighters() -> Array:
-	return Game.units.filter(func(u): return is_instance_valid(u) and u.alive and u.is_champion and u.targetable and Game.flat_dist(u.global_position, home) <= leash_radius)
+	return Game.voyagers.filter(func(u): return is_instance_valid(u) and u.alive and u.targetable and Game.flat_dist(u.global_position, home) <= leash_radius)
 
 
 func _simulate(delta: float) -> void:

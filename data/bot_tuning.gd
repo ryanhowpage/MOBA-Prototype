@@ -396,10 +396,6 @@ static var _by_team := {}
 ## It starts on the drones once this many of its group stand at the pit
 ## (fewer if that is all the group it has).
 @export var start_drones_with := 2
-## The Relay gate: a team starts a fight when its pool holds this many
-## entries (the rest of the group pays from their own gold, as players can),
-## and goes in as a group.
-@export var gate_pool_entries := 1
 
 
 @export_group("Bounties")

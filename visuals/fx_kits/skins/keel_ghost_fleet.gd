@@ -50,7 +50,6 @@ func _mist(root: Node3D, r: float, size := 0.9, life := 1.1) -> void:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	_mist(root, 0.7 * sc, 0.8 * sc)
 	match rec.ground:
@@ -78,7 +77,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 ## Last Line: his ships come up behind him and fire a broadside. One, then
 ## two, then three of them.
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	if rec.ground != "fleet":
 		return
 	var f := Harbor.form(rec)
@@ -102,7 +100,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 ## What reaches a friend: canvas closes round them, and a line holds them.
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	var tied: bool = AbilityFx._ok(src) and src != u
 	_mist(root, 0.6 * sc, 0.7 * sc)
@@ -141,7 +138,6 @@ static func _drowned(rec: Dictionary, r: float) -> Node3D:
 
 ## The anchor hangs over the spot, then falls for the last moment.
 func warn(area, tel: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	if area.ability == null or area.ability.stun_duration <= 0.0:
 		return
 	var a := _drowned(rec, area.radius)
@@ -158,7 +154,6 @@ func warn(area, tel: Node3D, rec: Dictionary) -> void:
 
 
 func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var r: float = area.radius
 	var f := Harbor.form(rec)
 	if AbilityFx.rim_for(area.ability)[1] == 0:
@@ -191,13 +186,11 @@ func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
 
 
 func hit(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	Sea.splash(root, WATER, Vector3.ZERO, 0.7 * sc, 9)
 
 
 ## Basic attack: a cutlass, with pistol smoke behind it in the later forms.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	var reach := clampf(gap - 0.1, 1.0, 2.0)
 	SlashFx.cut(pivot, GHOST, 1.8, [[SlashFx.at(0.0, reach, 0.0, 0.35), 0.0, 1.0]], 0.28, {"swell": Vector2(0.85, 1.0), "body": 0.6})
@@ -212,7 +205,6 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 
 ## He has sailed off up out of the harbor: only the wake and the mist are left.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	Sea.pool(root, WATER, (1.0 + 0.1 * f) * sc, 1.5, {"thick": 0.45, "spread": 0.35})
 	Sea.splash(root, WATER, Vector3(0, 0.8, 0) * sc, 0.5 * sc, 6 + 2 * f)
@@ -223,7 +215,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## He kneels, the sea takes his masts with one splash for each, and the flag
 ## comes down on him last. Then only bubbles.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	Sea.pool(root, WATER, 1.5 * sc, VoyagerMoments.BODY_GONE + 1.2, {"thick": 0.5, "spread": 1.0})
 	Harbor.mist(root, Color("2E8C78"), Color("D6FFF0"), 0.9 * sc, 0.8 * sc, 1.5, 0.22, 0.4, 8, 0.2)

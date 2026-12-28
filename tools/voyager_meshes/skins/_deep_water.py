@@ -204,12 +204,6 @@ def open_eyes(pen, face, local, color):
         pen.add(vm.ellipsoid(.0175 * z, .0115 * z, .010 * z, 9, 5), color, local @ vm.tr(*face.at(.0325 * s, -.081, .000)) @ vm.rot(z=-10 * s))
 
 
-def bow(points, r, segs=6, per=4):
-    """A rope or cable through points."""
-    line = smooth([Vector(p) for p in points], per)
-    return vm.tube(line, r, segs)
-
-
 class Lit:
     """A pen that takes the same colors but paints them all bright on one
     surface, for a sail or a coat in many shades of light. A color of "team"

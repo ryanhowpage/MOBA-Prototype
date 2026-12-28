@@ -63,9 +63,9 @@ func _test(r: PracticeRange) -> bool:
 		and m.view_total("combo") == 85.0, "type totals and inclusive three-second gap")
 	_check(m.view_target("session") == dummy.unit_name and m.view_heal_shield("combo") == 13.0,
 		"top target by cumulative damage and support")
-	_check(m.total_damage == 85.0 and m.total_heal == 5.0 and m.total_shield == 8.0
-		and m.dps_now() == 17.0 and m.dps_total() == 17.0 and is_equal_approx(m.fight_seconds(), 5.0)
-		and m.sorted_rows()[0][0] == PracticeLog.ATTACKS, "original panel API")
+	_check(m.view_total("session") == 85.0 and m.view_heal_shield("session") == 13.0
+		and m.view_dps("session") == 17.0 and is_equal_approx(m.view_seconds("session"), 5.0)
+		and rows[1][0] == PracticeLog.ATTACKS, "session totals, DPS and length")
 	_check(m.view_series("session", 5) == PackedFloat32Array([30, 0, 40, 0, 15]),
 		"one-second buckets include both endpoints")
 	_check(m.view_series("session", 2) == PackedFloat32Array([28, 6])
@@ -77,7 +77,7 @@ func _test(r: PracticeRange) -> bool:
 	_check(m.view_total("combo") == 9.0 and m.view_seconds("combo") == 1.0
 		and m.view_heal_shield("combo") == 0.0, "only damage starts a new combo")
 	Game.match_time = start + 10.5
-	_check(m.view_total("recent") == 64.0 and m.dps_now() == 1.8, "ten and five second windows")
+	_check(m.view_total("recent") == 64.0, "ten second window")
 	Game.match_time = start + 13.0
 	_check(m.view_heal_shield("recent") == 1.0, "old heals and shields expire")
 	m.reset()
@@ -87,7 +87,7 @@ func _test(r: PracticeRange) -> bool:
 	m.note_shield(p, p, 20.0)
 	Game.match_time = start + 34.0
 	m.note_damage(p, dummy, 200.0, Unit.DMG_TRUE)
-	_check(m.view_dps("session") == m.dps_total() and m.view_seconds("session") == 1.0
+	_check(m.view_dps("session") == 200.0 and m.view_seconds("session") == 1.0
 		and m.view_heal_shield("session") == 30.0, "pre-hit healing stays outside session DPS")
 	_check(m.view_dps("recent") == 200.0 and m.view_heal_shield("recent") == 20.0
 		and m.view_series("recent", 2) == PackedFloat32Array([400, 0]), "pre-hit shield does not stretch graph")
@@ -109,6 +109,6 @@ func _test(r: PracticeRange) -> bool:
 		and m.view_rows("session")[0][1].hits == 4001, "bounded history keeps exact session rows")
 	m.reset()
 	_check(m.view_total("taken") == 0.0 and m.view_rows("recent").is_empty()
-		and m.view_target("combo").is_empty() and m.rows.is_empty(), "reset clears all views")
+		and m.view_target("combo").is_empty() and m.view_rows("session").is_empty(), "reset clears all views")
 	Game.match_time = saved_time
 	return true

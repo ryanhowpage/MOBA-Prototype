@@ -7,7 +7,6 @@ const FACE := ["0A6E84", "4DF3FF", "F2FFFF"]
 const BRASS := Color("C9973E")
 const DARK_BRASS := Color("5E431C")
 const IVORY := Color("F4EBD0")
-const GLASS := [Color("1C7F92"), Color("C9FBFF")]
 
 
 func _init() -> void:

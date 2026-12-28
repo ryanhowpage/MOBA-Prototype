@@ -7,7 +7,6 @@ extends FxKit
 const STEEL := Color("66788C")
 const DARK := Color("2E3642")
 const COPPER := Color("B4703A")
-const COLD := ["5A7F96", "BFE6F2", "FFFFFF"]
 ## How long a grapnel's cable may stay out (s).
 const CABLE_TIME := 5.0
 ## Where Charge Beacon stands beside its caster, clear of the name plate.
@@ -163,7 +162,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 		"stasis_projector":
 			_projected(u, src, c, a, sc)
 		"interceptor_harness":
-			_guard(root, u, src, c, a, sc)
+			_guard(root, u, src, c, sc)
 		"clarity_relay":
 			# What clung to them cracks off, and clean light winds up.
 			PaneFx.up(root, PaneFx.shard(), [c.darkened(0.7), c.darkened(0.35), c.lightened(0.5)], PaneFx.splinters(9, Vector3(0, 1.0 * sc, 0), 0.36 * sc, 0.12), 0.6, {"fly": 1.6, "glass": 0.8})
@@ -280,8 +279,7 @@ func _cocoon(u, c: Color, a: Color, sc: float) -> void:
 	var on := OrbitFx.wear(u, "ItemCocoon", secs)
 	on.global_basis = Basis.IDENTITY
 	PaneFx.up(on, PaneFx.hex(), _glass(c), PaneFx.dome(1.22 * sc, 0.7 * sc, Vector3(0, 0.2, 0), 0.24), secs + 0.1, {"glass": 0.32, "edge": 1.5, "leave": 0.1})
-	var c0 := c
-	on.on_break = func(at: Node3D) -> void: _shatter(at, c0, sc)
+	on.on_break = func(at: Node3D) -> void: _shatter(at, c, sc)
 	StrandFx.up(on, StrandFx.hoop(), StrandFx.tint(a.lerp(c, 0.5)), [ItemProcFx._hoop_at(1.26 * sc, 0.12, 0.2, 0.0)], secs, {"beads": 6.0, "spin": 0.8})
 
 
@@ -292,8 +290,7 @@ func _projected(u, src, c: Color, a: Color, sc: float) -> void:
 	on.global_basis = Basis.IDENTITY
 	PaneFx.up(on, PaneFx.panel(), _glass(c), PaneFx.ring(3, 1.15 * sc, Vector2(1.25, 1.9) * sc, -0.12, 0.0, 0.05, PI), secs + 0.1, {"unfold": 0.9, "glass": 0.34, "edge": 1.5, "tiles": 5.0, "leave": 0.1})
 	RiseFx.up(on, RiseFx.crystal(), DARK, c, RiseFx.ring(3, 1.2 * sc, Vector3(0.3, 0.5, 0.3) * sc, 0.0, 0.0, 0.0, PI / 3.0), secs, 0.9, 0.45)
-	var c0 := c
-	on.on_break = func(at: Node3D) -> void: _shatter(at, c0, sc)
+	on.on_break = func(at: Node3D) -> void: _shatter(at, c, sc)
 	if AbilityFx._ok(src) and src != u and AbilityFx.viewer_sees(src):
 		StrandFx.cord(src, u, 0.5, StrandFx.tint(a.lerp(c, 0.4)), [], 0.5)
 
@@ -309,7 +306,7 @@ func _stasis_time(id: String, fallback: float) -> float:
 
 
 ## Hard-light plates turn to face what comes at the ally.
-func _guard(root: Node3D, u, src, c: Color, a: Color, sc: float) -> void:
+func _guard(root: Node3D, u, src, c: Color, sc: float) -> void:
 	root.global_basis = Basis.IDENTITY
 	PaneFx.up(root, PaneFx.panel(), _glass(c), PaneFx.ring(5, 1.05 * sc, Vector2(0.85, 1.35) * sc, 0.1, 0.0, 0.03), 1.0, {"unfold": 0.7, "glass": 0.34, "edge": 1.3, "spin": 0.7})
 	PaneFx.pool(root, c, 1.4 * sc, 0.7, 0.4)
@@ -364,12 +361,10 @@ func _survey(root: Node3D, c: Color, a: Color) -> void:
 	var fan := []
 	for i in 9:
 		var t := TAU * i / 9.0
-		fan.append([Transform3D(Basis(Vector3.UP, t) * Basis(Vector3.RIGHT, 0.62) * Basis.from_scale(Vector3(1, 1.75, 1)), Vector3(sin(t), 0, cos(t)) * 1.02).translated(Vector3.ZERO), 0.03 * i, 0.09])
-	for f in fan:
 		# Each line leans in to the lens over the middle.
-		var foot: Vector3 = f[0].origin
+		var foot := Vector3(sin(t), 0, cos(t)) * 1.02
 		var up := Vector3(0, 1.45, 0) - foot
-		f[0] = Transform3D(Basis(Quaternion(Vector3.UP, up.normalized())) * Basis.from_scale(Vector3(1, up.length(), 1)), foot)
+		fan.append([Transform3D(Basis(Quaternion(Vector3.UP, up.normalized())) * Basis.from_scale(Vector3(1, up.length(), 1)), foot), 0.03 * i, 0.09])
 	StrandFx.up(root, StrandFx.line(), StrandFx.tint(c), fan, wait + 0.6, {"beads": 4.0, "bead_speed": -2.0})
 	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(a.lerp(c, 0.5)), [ItemProcFx._hoop_at(1.02, 0.08, 0.16, 0.05)], wait + 0.5, {"beads": 5.0, "spin": 3.0})
 	var r: float = data.radius if data != null and data.radius > 0.0 else 8.0
@@ -471,13 +466,13 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 	var wait: float = field.ability.delay
 	var last := maxf(field.ability.duration, 0.4)
 	if _id(rec) == "mender_pylon":
-		_pylon(zone, rec.color, rec.accent, r, wait, last)
+		_pylon(zone, rec.color, r, wait, last)
 	elif _id(rec) == "quarantine_field":
 		_quarantine(zone, rec.color, rec.accent, r, wait, last)
 
 
 ## A mending mast with four arms, light winding up it and out to the edge.
-func _pylon(zone: Node3D, c: Color, a: Color, r: float, wait: float, last: float) -> void:
+func _pylon(zone: Node3D, c: Color, r: float, wait: float, last: float) -> void:
 	var mast := Node3D.new()
 	zone.add_child(mast)
 	mast.position.y = -2.3
