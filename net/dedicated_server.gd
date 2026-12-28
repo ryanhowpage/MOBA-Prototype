@@ -292,7 +292,7 @@ signal disconnected
 ## 117: private state carries "undo_label" (what the shop's Undo reverts).
 ## 119: cast acknowledgements for predicted charges and per-client strike timing updates.
 ## 120: Geyser, Coupler and Hawser join DEV: Hawser's Belay/Snag/Hard Over, Geyser's
-##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
+##      Steam Mantle/Blowhole, Coupler's enemy links, shared crowd control and Runaway Train.
 ## 121: match loading screen progress (DEV).
 ## 124: Homing Beacon crate follow fields (DEV).
 ## 125: ENet compresses multiplayer traffic.
@@ -3644,6 +3644,8 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 	if VelaKit.owns(c):
 		state["sail"] = c.vela_sail_ready
 		state["solar"] = c.vela_solar_stacks
+	if RightOfWay.owns(c):
+		state["way"] = snappedf(c.way_time, 0.1)
 	if RocheKit.owns(c):
 		state["tide_bank"] = snappedf(c.roche_bank, 1.0)
 	for key in c._recast_until:
@@ -4559,7 +4561,7 @@ func _collect_effects() -> Array:
 			e["team"] = marked.team if is_instance_valid(marked) else -1
 			e["unit"] = marked
 		elif CouplerFx.is_target_passive(ev):
-			# Coupler's Slack copies, Drawbar pulls and Runaway Train impacts
+			# Coupler's shared crowd control, Drawbar pulls and Runaway Train impacts
 			# show where the victim is seen, even with Coupler in fog. The kit
 			# emits them at the victim's position, so Coupler's spot never leaks.
 			var victim = ev.get("tgt")

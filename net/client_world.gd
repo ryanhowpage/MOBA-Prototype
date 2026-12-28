@@ -1396,6 +1396,7 @@ func _apply_private(me: Dictionary) -> void:
 		# the client's range ring and walk prediction read.
 		c.vela_sail_ready = bool(me.sail)
 		c.vela_solar_stacks = int(me.solar)
+	c.way_time = float(me.get("way", 0.0))
 	c.passive_alternate = bool(me.get("chord", false))
 	c.supply_next = int(me.get("crate", 0))
 	var rush: Array = me.get("rush", [0, 0.0])

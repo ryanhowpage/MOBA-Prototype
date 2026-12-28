@@ -186,17 +186,10 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 		Water.Deep.circle(root, Water.wisp(), 2 + f, 1.15 * sc, 1.0 * sc, Vector3.ONE * 0.42 * sc, life, {"laps": 0.35, "bob": 0.12})
 
 
-## Heavy Haul: sacks of coins chained to their feet.
-func struck(_ev: Dictionary, _u, target, root: Node3D, rec: Dictionary) -> bool:
+## Scrap Plating: coins spill off whoever paid for the plate.
+func struck(_ev: Dictionary, _u, _target, root: Node3D, rec: Dictionary) -> bool:
 	SkinKit.painting = null
-	var f := Water.form(rec)
-	Water.coins(root, 4 + 2 * f, Vector3(0, 0.5, 0), 1.6, 2.4, 0.18, 0.7)
-	var on := AbilityFx.attach_root(target, 0.9)
-	if on == null:
-		return true
-	on.global_basis = Basis.IDENTITY
-	RiseFx.up(on, GearFx.weight(), _metal(f).darkened(0.25), _metal(f).lightened(0.2), RiseFx.ring(4, 0.85, Vector3(0.58, 0.62, 0.58), 0.0, 0.0, 0.3, 0.5), 0.85, 0.2, 0.8)
-	StrandFx.up(on, StrandFx.hoop(), LINE, [[Water.flat(0.66, 0.22), 0.0, 0.15], [Water.flat(0.6, 0.36), 0.03, 0.14]], 0.8, {"braid": 22.0})
+	Water.coins(root, 3 + 2 * Water.form(rec), Vector3(0, 0.8, 0), 1.4, 2.2, 0.18, 0.7)
 	return true
 
 
