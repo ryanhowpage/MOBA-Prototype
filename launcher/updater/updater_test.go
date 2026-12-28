@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // bucket is a fake update server: objects by hash plus one manifest per channel.
@@ -228,5 +229,34 @@ func TestNoUpdateWhileGameRuns(t *testing.T) {
 	}
 	if c.State().Version != "v1" {
 		t.Fatal("install changed while running")
+	}
+}
+
+func TestLauncherDownloadIdle(t *testing.T) {
+	for _, mode := range []string{"headers", "body", "slow"} {
+		t.Run(mode, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				for i := range 6 {
+					if mode == "headers" || (mode == "body" && i == 1) {
+						select {
+						case <-r.Context().Done():
+						case <-time.After(3 * time.Second):
+						}
+						return
+					}
+					w.Write([]byte("x"))
+					w.(http.Flusher).Flush()
+					time.Sleep(100 * time.Millisecond)
+				}
+			}))
+			defer srv.Close()
+			sum := sha256.Sum256([]byte("xxxxxx"))
+			c := Channel{BaseURL: srv.URL + "/", downloadIdle: 350 * time.Millisecond}
+			start := time.Now()
+			err := c.DownloadObject(File{SHA256: hex.EncodeToString(sum[:]), Size: 6}, filepath.Join(t.TempDir(), "update"))
+			if (err == nil) != (mode == "slow") || time.Since(start) > 2*time.Second {
+				t.Fatalf("%s: %v after %s", mode, err, time.Since(start))
+			}
+		})
 	}
 }
