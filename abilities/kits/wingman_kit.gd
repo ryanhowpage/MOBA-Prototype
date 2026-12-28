@@ -36,6 +36,10 @@ var _yaw := 0.0
 ## What visuals/fx_kits/wingman.gd keeps up in the air for him.
 var looks := {}
 var line = null
+## The ring round him that shows Cover Fire's reach, and the match time his own
+## last shot was seen. Pictures only: clients never learn _cover_at.
+var reach_ring = null
+var cover_shown := -INF
 
 
 # ----------------------------------------------------------------- casting

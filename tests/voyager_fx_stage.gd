@@ -16,6 +16,7 @@ extends Node3D
 ## again= presses the key a second time after that many seconds.
 ## size= is the size of one picture, 560x380 unless given.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
+## cam=match looks from as far away as a match does.
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
 ## names= also takes a higher tier skin's id; level= sets the level, for its forms.
 ## A key can carry a stance (Solstice): Q/night, W/night, Q/dual, P/night.
@@ -35,6 +36,7 @@ var _last := 0.0
 var _again := 0.0
 var _level := 0
 var _enemy_view := false
+var _match_cam := false
 var _frames_too := false
 var _main: Node
 
@@ -63,6 +65,8 @@ func _ready() -> void:
 			_view = Vector2i(a.substr(5).get_slice("x", 0).to_int(), a.substr(5).get_slice("x", 1).to_int())
 		elif a == "view=enemy":
 			_enemy_view = true
+		elif a == "cam=match":
+			_match_cam = true
 		elif a == "frames=on":
 			_frames_too = true
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -100,7 +104,7 @@ func _build_deck() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 50.0
 	add_child(cam)
-	cam.global_position = Vector3(0, 6.6, 6.2)
+	cam.global_position = CameraRig.BASE_OFFSET if _match_cam else Vector3(0, 6.6, 6.2)
 	cam.look_at(Vector3(0, 0.6, 0))
 	cam.make_current()
 	Game.camera = cam
@@ -301,6 +305,9 @@ func _film(id: String) -> void:
 			enemy.global_position = p.global_position + Vector3(p.data.passive.focal_far + p.radius + enemy.radius, 0, 0)
 			p.face_point(enemy.global_position)
 			p._release_attack(enemy)
+		elif key == "P" and p.kit is WingmanKit:
+			# Cover Fire answers whoever hurts his ally.
+			ally.take_damage(20.0, enemy)
 		elif key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
 			if stance == "night":

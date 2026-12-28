@@ -140,6 +140,8 @@ func _ready() -> void:
 	test_talents()
 	test_death()
 	test_bots()
+	test_reach_ring()
+	# Last: a ClientWorld empties Game.units when it starts.
 	test_online()
 	test_text()
 	print("Wingman smoke: %d failures" % failures)
@@ -187,6 +189,8 @@ func test_marker_burst() -> void:
 	told.clear()
 	leader.attack_damage = 100.0
 	leader.projectile_speed = 0.0
+	# Close up, where Photon's Focal Length adds nothing.
+	leader.global_position = foe.global_position - Vector3(1.5, 0, 0)
 	hurt = lost(foe, func(): leader._release_attack(foe))
 	check(is_equal_approx(hurt, 130.0 + 0.2 * c.ability_power), "the next ally's attack deals 30 more (%.1f)" % hurt)
 	check(not k.marks.has(foe) and told_of("paid") == 1, "once")
@@ -517,6 +521,42 @@ func test_online() -> void:
 	server.free()
 	for u in units.values():
 		u.free()
+
+
+## Shows him for half a second and returns how bright Cover Fire's ring is.
+func ring_light() -> float:
+	for i in 30:
+		k.present(STEP)
+	return k.reach_ring.get_meta(&"lit") if is_instance_valid(k.reach_ring) and k.reach_ring.visible else 0.0
+
+
+func test_reach_ring() -> void:
+	reset()
+	AbilityFx.force = true
+	check(ring_light() == 0.0, "only the player flying him sees Cover Fire's reach")
+	Game.player = c
+	check(ring_light() == 1.0, "a ring shows it with an ally near")
+	# What a client is told: no more than the shot itself.
+	var root := Node3D.new()
+	add_child(root)
+	root.global_position = foe.global_position
+	FxKit.script_for(FxCatalog.recipe("passive:wingman", "", c)).moment("passive", {"px": 0.0, "pz": 0.0, "n": 1}, c, foe, root, {})
+	check(ring_light() == 1.0, "a fighter's shot leaves it bright")
+	FxKit.script_for(FxCatalog.recipe("passive:wingman", "", c)).moment("passive", {"px": 0.0, "pz": 0.0, "n": 0}, c, foe, root, {})
+	check(is_equal_approx(ring_light(), 0.3), "it dims once he has fired")
+	Game.match_time += k.pnum("every")
+	check(ring_light() == 1.0, "and lights up when the next shot is ready")
+	leader.global_position = Vector3(-30, 0, 0)
+	other.global_position = Vector3(-30, 0, 5)
+	check(ring_light() == 0.0, "no ring with nobody to cover")
+	reset()
+	check(ring_light() == 1.0, "it comes back with them")
+	c.die(foe)
+	check(ring_light() == 0.0, "no ring while he is dead")
+	root.free()
+	SkinKit.painting = null
+	Game.player = null
+	AbilityFx.force = false
 
 
 func test_text() -> void:

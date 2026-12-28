@@ -15,6 +15,10 @@ const JET := ["D9500C", "FF9A1F", "FFE97A"]
 ## Where a fighter holds, in its ally's directions, and how high it comes from.
 const POST := Vector3(1.05, 2.0, -0.35)
 const SKY := 11.0
+## Cover Fire's ring shows while an ally is within its reach and this much more (m).
+const REACH_NEAR := 3.0
+## Seconds a look lasts that is taken down by hand: longer than any match.
+const INF_LIFE := 36000.0
 
 static var _strip: ArrayMesh
 static var _fighter: ArrayMesh
@@ -224,6 +228,8 @@ func _cover(ev: Dictionary, u, target, root: Node3D) -> void:
 	var own := int(ev.get("n", 0)) == 0
 	var from := Vector3(float(ev.get("px", 0.0)), 1.0 if own else POST.y, float(ev.get("pz", 0.0)))
 	var seen: bool = AbilityFx._ok(u) and AbilityFx.viewer_sees(u)
+	if own and AbilityFx._ok(u) and u.get("kit") is WingmanKit:
+		u.kit.cover_shown = Game.match_time
 	if own and seen:
 		var to_him := root.global_position - from
 		if u.get("model") != null and u.model.has_method("cover_fire"):
@@ -236,9 +242,24 @@ func _cover(ev: Dictionary, u, target, root: Node3D) -> void:
 		return
 	var way := root.global_position + Vector3(0, 1.0, 0) - from
 	var at := from - root.global_position
-	RayFx.light(root, TRACER, [[at, way, 0.13, 0.0], [at + way * 0.45, way * 0.55, 0.2, 0.05]], 0.2, {"flow": 26.0, "foot": 0.2, "tip": 0.7, "taper": 0.3})
-	_flash(root, at, way.normalized(), 0.75)
-	PilotFx.sparks(root, Color(TRACER[1]), Vector3(0, 1.0, 0), way.normalized() + Vector3.UP * 0.4, 9, 5.0, 0.13)
+	# A wide glow that lingers along the whole path, with the round inside it.
+	RayFx.light(root, TRACER, [[at, way, 0.75, 0.0]], 0.5, {"flow": 14.0, "foot": 0.05, "tip": 0.15, "taper": 0.3})
+	RayFx.light(root, TRACER, [[at, way, 0.34, 0.0], [at + way * 0.45, way * 0.55, 0.5, 0.05]], 0.32, {"flow": 26.0, "foot": 0.2, "tip": 0.2, "taper": 0.2})
+	_flash(root, at, way.normalized(), 1.25)
+	PilotFx.sparks(root, Color(TRACER[1]), Vector3(0, 1.0, 0), way.normalized() + Vector3.UP * 0.4, 14, 5.5, 0.18)
+	_locked(root)
+
+
+## Whoever Cover Fire hits: a gunsight snaps shut on them, facing the camera.
+## (Marker Burst's sight lies on the deck and stays.)
+func _locked(root: Node3D) -> void:
+	var sight := Transform3D(Basis(Vector3.RIGHT, 0.9) * Basis.from_scale(Vector3.ONE * 0.85), Vector3(0, 1.0, 0))
+	StrandFx.up(root, StrandFx.hoop(), TRACER, [[sight, 0.05, 0.24]], 0.6, {"swell": Vector2(1.7, 1.0), "taper": 0.0})
+	var ticks := []
+	for i in 4:
+		var way := Vector3(sin(TAU * i / 4.0), 0, cos(TAU * i / 4.0))
+		ticks.append(PilotFx.span(sight * (way * 0.55), sight * (way * 1.45), 0.1, 0.24))
+	StrandFx.up(root, StrandFx.line(), TRACER, ticks, 0.55, {"taper": 0.3})
 
 
 # --------------------------------------------------------- the foil cloud
@@ -274,6 +295,7 @@ func turn_foil(zone, look: Node3D, _delta: float) -> void:
 ## has one, and the dotted line to the ally whose wing he is on. `kit.looks`
 ## holds the nodes, by what they show.
 func present(kit, delta: float) -> void:
+	_show_reach(kit, delta)
 	var wanted := {}
 	for u in kit.marks:
 		if AbilityFx._ok(u) and u.alive and Game.match_time < kit.marks[u]:
@@ -310,6 +332,33 @@ func present(kit, delta: float) -> void:
 				l.mat.set_shader_parameter("bead_power", 1.8)
 				l.mat.set_shader_parameter("wriggle", 0.0)
 				l.mat.set_shader_parameter("wisp", 0.5)
+
+
+## Cover Fire's reach, a dotted ring only the player flying him sees, while an
+## ally is close enough for it to matter. It dims after a shot and is bright
+## again once the next one is ready.
+func _show_reach(kit, delta: float) -> void:
+	var c: Champion = kit.c
+	var reach: float = kit.pnum("reach")
+	var show: bool = c == Game.player and not kit.is_guest() and c.alive \
+			and not kit._allies_within(reach + REACH_NEAR).is_empty()
+	if not is_instance_valid(kit.reach_ring):
+		if not show:
+			return
+		var n := Node3D.new()
+		c.add_child(n)
+		n.position.y = 0.1
+		StrandFx.up(n, StrandFx.hoop(), LINE, [[Transform3D(Basis.from_scale(Vector3(reach, 1, reach)), Vector3.ZERO), 0.0, 0.24]], INF_LIFE,
+			{"taper": 0.0, "beads": 24.0, "bead_speed": 0.15, "bead_power": 1.4, "strength": 0.0})
+		n.set_meta(&"lit", 0.0)
+		kit.reach_ring = n
+	var ring: Node3D = kit.reach_ring
+	var since: float = Game.match_time - kit.cover_shown
+	var ready: bool = since < 0.0 or since >= kit.pnum("every")
+	var lit: float = move_toward(ring.get_meta(&"lit"), 0.0 if not show else (1.0 if ready else 0.3), delta * 5.0)
+	ring.set_meta(&"lit", lit)
+	ring.visible = lit > 0.01
+	ring.get_child(0).mat.set_shader_parameter("strength", lit)
 
 
 ## A gunsight that closes on a marked enemy and stays there.
