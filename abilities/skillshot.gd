@@ -125,7 +125,7 @@ func _process(delta: float) -> void:
 			candidates.append(fetch_ally)
 		if shark_shot:
 			var origin := before - dir * _traveled
-			candidates = candidates.filter(func(u): return Game.flat_dist(origin, u.global_position) <= max_range)
+			candidates = candidates.filter(func(u): return u.is_proc_target() and Game.flat_dist(origin, u.global_position) <= max_range)
 		if sweep:
 			step = _sweep_contacts(candidates, before, step, dual_hook or hitch or ability.kind == "blood_trail", pin_down and ability.pierce)
 	global_position += dir * step

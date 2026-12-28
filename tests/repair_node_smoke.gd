@@ -72,6 +72,14 @@ func _run() -> void:
 	me.mana = me.max_mana
 	n._process(0.1)
 	check(n.is_ready(), "full health and mana does not use it up")
+	var shark := Champion.new()
+	shark.apply_data(load("res://data/sharkbite.tres"), me.team)
+	Game.world.add_child(shark)
+	shark.global_position = n.global_position
+	shark.hp = shark.max_hp
+	n._process(0.1)
+	check(n.is_ready() and shark.mana == 0.0, "a full-health Sharkbite with an empty Shark Bar leaves the node ready")
+	shark.free()
 	me.hp = me.max_hp * 0.5
 	me.mana = me.max_mana * 0.5
 	n._process(0.1)
