@@ -9,10 +9,10 @@ extends Node
 ## A graphic leaves by itself after SECONDS, at once when a fight starts (the
 ## caster can switch either off), and when its button is pressed again.
 
-const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage", "gold": "Gold Story", "stands": "As It Stands", "bonds": "Bonds",
+const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage", "gold": "Gold Story", "sources": "Gold Sources", "stands": "As It Stands", "bonds": "Bonds",
 	"tower": "Tower Bought Back", "ordnance": "Team Ordnance"}
 const ACTIONS := {"team": "spectate_stats_team", "player": "spectate_stats_player", "duel": "spectate_stats_duel",
-	"damage": "spectate_stats_damage", "gold": "spectate_gold_graph", "stands": "spectate_stats_stands"}
+	"damage": "spectate_stats_damage", "gold": "spectate_gold_graph", "sources": "spectate_stats_sources", "stands": "spectate_stats_stands"}
 const STANDINGS := "standings"
 const PLAYER := "player_of_the_match"
 const SECONDS := 12.0
@@ -133,6 +133,8 @@ func problem(what: String) -> String:
 	var everyone := hud.voyagers()
 	if everyone.is_empty():
 		return "The match hasn't started"
+	if what == "sources" and BroadcastStats.gold_sources(hud.stats()).is_empty():
+		return "This match doesn't say where its gold came from"
 	if what == "bonds" and MatchBonds.of(everyone).is_empty():
 		return "No rivals or crews in this match"
 	if what == "tower" and hud.stats().get("rebuilt", []).is_empty():

@@ -82,7 +82,7 @@ func order(what: String) -> bool:
 			if replay == null or not replay.on_air():
 				return false
 			replay.back_to_live()
-		"team", "player", "duel", "damage", "gold":
+		"team", "player", "duel", "damage", "gold", "sources":
 			return hud.graphics.press(what)
 		"standings":
 			return hud.graphics.press_scene(BroadcastGraphics.STANDINGS)

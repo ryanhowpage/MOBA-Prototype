@@ -143,7 +143,8 @@ The online loading card shows the spells and relics chosen in the current draft.
 - **Stats graphics and standings:** the caster brings up one graphic at a time
   (`ui/broadcast_graphics.gd`) from the Control Window's Graphics tab, the
   keyboard or a Stream Deck: Team Stats (**T**), Player Card (**P**), Head To
-  Head (**H**), Damage (**Y**), Gold Story (**I**) and, in Stage 1 matches, As
+  Head (**H**), Damage (**Y**), Gold Story (**I**), Gold
+  Sources (**M**: where each team's gold came from) and, in Stage 1 matches, As
   It Stands (**N**). It takes the scoreboard's place, leaves after 12 s or when
   a fight starts (both can be switched off), and shows the player picked in the
   Control Window; a right-click on a second player picks who they are compared
