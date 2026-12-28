@@ -1,47 +1,21 @@
 # Opens the launcher and the Spectator app on a real Windows for pull requests
 # that touch them, because the cloud machines they are written on have none.
-# Keeps a picture of each window. A push also keeps a test copy of the app for
-# a day, without the streaming engine. Publishes nothing.
+# Keeps a picture of each window. Publishes nothing.
 name: Apps on Windows
 
 on:
-  push:
-    branches: [claude/combined-stream-app]
-    paths: ["launcher/**", ".github/workflows/spectator-app-windows.yml"]
   pull_request:
     paths: ["launcher/**", ".github/workflows/spectator-app-windows.yml"]
 
 # Only the newest code matters.
 concurrency:
-  group: apps-on-windows-${{ github.event_name }}-${{ github.ref }}
+  group: apps-on-windows-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  test-copy:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: launcher/go.mod
-          cache-dependency-path: launcher/go.sum
-      - name: Build
-        working-directory: launcher
-        env: {GOTOOLCHAIN: go1.27.5}
-        run: |
-          sudo apt-get update -q && sudo apt-get install -qy ffmpeg llvm-18
-          ./build.sh test
-          sha256sum build/RelaySpectator-Test.exe
-      - uses: actions/upload-artifact@v4
-        with:
-          name: test-copy
-          path: launcher/build/RelaySpectator-Test.exe
-          retention-days: 1
   open:
     runs-on: windows-latest
     timeout-minutes: 15
