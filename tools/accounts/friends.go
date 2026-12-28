@@ -105,7 +105,7 @@ type social struct {
 	invites  map[string]map[string]lobbyInvite // to, from
 	cards    map[string]card
 	tries    map[string]int64 // last Discord sync, successful or not
-	syncing  [64]sync.Mutex
+	syncing  accountLocks
 	discord  bool
 }
 
@@ -379,7 +379,7 @@ func (s *service) socialSync(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	respond(w, 200, out)
+	respondZipped(w, r, out)
 	s.syncLater(a.ID)
 	return nil
 }
@@ -482,7 +482,7 @@ func (s *service) socialAction(w http.ResponseWriter, r *http.Request) error {
 	if link != "" {
 		out["url"] = link
 	}
-	respond(w, 200, out)
+	respondZipped(w, r, out)
 	return nil
 }
 
@@ -676,7 +676,7 @@ func (s *service) discordAllowed(w http.ResponseWriter, r *http.Request, id stri
 	if e != nil {
 		return friendsPage(w, 502, failed)
 	}
-	lock := s.social.lockFor(id)
+	lock := s.social.syncing.of(id)
 	lock.Lock()
 	defer lock.Unlock()
 	added := 0
@@ -699,12 +699,15 @@ func (s *service) discordAllowed(w http.ResponseWriter, r *http.Request, id stri
 	return friendsPage(w, 200, found+" You can close this tab and go back to the game.")
 }
 
-func (c *social) lockFor(id string) *sync.Mutex {
+// accountLocks shares 64 locks among all accounts.
+type accountLocks [64]sync.Mutex
+
+func (l *accountLocks) of(id string) *sync.Mutex {
 	var shard uint32
 	for _, b := range []byte(id) {
 		shard = shard*31 + uint32(b)
 	}
-	return &c.syncing[shard%64]
+	return &l[shard%64]
 }
 
 func (s *service) sealFriends(id, refresh string) []byte {
@@ -818,7 +821,7 @@ func (s *service) syncLater(id string) {
 }
 
 func (s *service) syncDiscord(ctx context.Context, id string) error {
-	lock := s.social.lockFor(id)
+	lock := s.social.syncing.of(id)
 	lock.Lock()
 	defer lock.Unlock()
 	var sealed []byte

@@ -19,7 +19,7 @@ type LauncherRelease struct {
 // differ (folder is where it is published), starts the new one and reports true; the caller should then exit.
 // Windows lets a running exe be renamed but not overwritten, so the old exe
 // is renamed to .old (removed by CleanOldLauncher on the next start).
-func SelfUpdate(baseURL, folder string, timeout time.Duration, progress Progress) (bool, error) {
+func SelfUpdate(baseURL, folder string, timeout time.Duration) (bool, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return false, err
@@ -37,9 +37,6 @@ func SelfUpdate(baseURL, folder string, timeout time.Duration, progress Progress
 	}
 	if mine, _, err := HashFile(exe); err != nil || mine == rel.SHA256 {
 		return false, nil
-	}
-	if progress != nil {
-		progress(0, 0, "Updating the launcher...")
 	}
 	c := &Channel{BaseURL: baseURL, downloadIdle: 15 * time.Second}
 	fresh := exe + ".new"

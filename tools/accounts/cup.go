@@ -17,10 +17,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
 	_ "embed"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -162,15 +160,6 @@ func isoNull(v sql.NullInt64) any {
 		return nil
 	}
 	return isoTime(v.Int64)
-}
-func hashToken(t string) string {
-	h := sha256.Sum256([]byte(t))
-	return hex.EncodeToString(h[:])
-}
-func newToken(n int) string {
-	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 // ---- state --------------------------------------------------------------
@@ -506,7 +495,7 @@ func (s *service) register(in teamInput) (map[string]any, error) {
 	if e != nil {
 		return nil, e
 	}
-	token, now := newToken(24), s.now().Unix()
+	token, now := randomToken(24), s.now().Unix()
 	var id string
 	e = s.transact(context.Background(), func(tx *sql.Tx) error {
 		for {
@@ -518,7 +507,7 @@ func (s *service) register(in teamInput) (map[string]any, error) {
 				break
 			}
 		}
-		if _, e := tx.Exec("INSERT INTO cup_teams(id,name,name_key,tricode,color,token_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)", id, in.Name, strings.ToLower(in.Name), in.Tricode, in.Color, hashToken(token), now, now); e != nil {
+		if _, e := tx.Exec("INSERT INTO cup_teams(id,name,name_key,tricode,color,token_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)", id, in.Name, strings.ToLower(in.Name), in.Tricode, in.Color, digest(token), now, now); e != nil {
 			return e
 		}
 		if e := writeRoster(tx, id, in.Players); e != nil {
@@ -540,7 +529,7 @@ func (s *service) authorize(id, token string) (cupTeam, error) {
 	if e != nil {
 		return t, e
 	}
-	if token == "" || hashToken(token) != t.tokenHash {
+	if token == "" || digest(token) != t.tokenHash {
 		return t, refuse(403, "That Edit Link Isn't Valid")
 	}
 	return t, nil
@@ -924,8 +913,6 @@ func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) 
 	s.cup.mu.Lock()
 	defer s.cup.mu.Unlock()
 	switch {
-	case m == "GET" && path == "/cup/v1/health":
-		return map[string]bool{"ok": true}, nil
 	case m == "GET" && path == "/cup/v1/event":
 		return s.overview(), nil
 	case m == "GET" && path == "/cup/v1/teams":
@@ -961,16 +948,7 @@ func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) 
 // ---- HTTP: the admin signup list (/admin/cup, Discord sign-in) -------------
 
 func (s *service) cupAdminPage(w http.ResponseWriter, r *http.Request) error {
-	if _, e := r.Cookie("ra_session"); e != nil {
-		http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-		return nil
-	}
-	if _, e := s.adminIdentity(r); e != nil {
-		var p problem
-		if errors.As(e, &p) && p.status == http.StatusUnauthorized {
-			http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-			return nil
-		}
+	if ok, e := s.adminOnPage(w, r); !ok {
 		return e
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

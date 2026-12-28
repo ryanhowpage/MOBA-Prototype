@@ -81,11 +81,6 @@ def dome(yaw, pitch, lift=0.0):
     return Vector([d[i] * R[i] for i in range(3)]) + n * lift, n
 
 
-def shell_plate(yaws, rows, thick=.012):
-    """A plate on the helmet: `rows` of (pitch, lift, share of the width)."""
-    return k.shell([[dome(y * w, p, lift)[0] for p, lift, w in rows] for y in yaws], thick)[0]
-
-
 def visor_paint(p):
     """Dark glass that mirrors a bright horizon over a deep sea."""
     y = p[:, 1]
