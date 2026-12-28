@@ -109,6 +109,23 @@ class ReplayArchive(unittest.TestCase):
         self.assertIn("left out 0.16.4", said)
         self.assertEqual(self.versions(), ["0.18.9"])
 
+    def test_split_build_needs_every_object_and_reads_the_game_pack(self):
+        m = build("0.18.8", 148, 1)
+        m["files"] = []
+        for path, data in [("MOBA.exe", b"MZ" + bytes(100)),
+                           ("MOBA.pck", packed_exe("abc1234")[10:-12]),
+                           ("packs/music.pck", b"music")]:
+            sha = hashlib.sha256(data).hexdigest()
+            m["files"].append({"path": path, "sha256": sha, "size": len(data)})
+            self.assertIsNone(archive.identify(self.cfg, ".", m))
+            store.put(self.cfg, store.object_key(sha), data, "x")
+        self.assertEqual(archive.identify(self.cfg, ".", m), m)
+        del m["commit"], m["protocol"]
+        with mock.patch.object(archive, "git", return_value="const PROTOCOL_VERSION := 148") as git:
+            found = archive.identify(self.cfg, ".", m)
+            self.assertEqual((found["commit"], found["protocol"]), ("abc1234", 148))
+            git.assert_called_once_with(".", "show", "abc1234:net/dedicated_server.gd")
+
     def test_a_publish_goes_on_without_git(self):
         with tempfile.TemporaryDirectory() as game:
             with open(os.path.join(game, "MOBA.exe"), "wb") as f:

@@ -43,6 +43,10 @@ func SelfUpdate(baseURL, folder string, timeout time.Duration) (bool, error) {
 	if err := c.DownloadObject(File{Path: "the launcher", Size: rel.Size, SHA256: rel.SHA256}, fresh); err != nil {
 		return false, err
 	}
+	return replaceLauncher(exe, fresh)
+}
+
+func replaceLauncher(exe, fresh string) (bool, error) {
 	old := exe + ".old"
 	os.Remove(old)
 	if err := os.Rename(exe, old); err != nil {
@@ -50,13 +54,13 @@ func SelfUpdate(baseURL, folder string, timeout time.Duration) (bool, error) {
 		return false, err
 	}
 	if err := os.Rename(fresh, exe); err != nil {
-		os.Rename(old, exe)
-		return false, err
+		return false, errors.Join(err, os.Rename(old, exe))
 	}
 	cmd := exec.Command(exe, os.Args[1:]...)
 	cmd.Dir = filepath.Dir(exe)
 	if err := cmd.Start(); err != nil {
-		return false, err
+		// Rename replaces the failed binary without first leaving a gap.
+		return false, errors.Join(err, os.Rename(old, exe))
 	}
 	return true, nil
 }

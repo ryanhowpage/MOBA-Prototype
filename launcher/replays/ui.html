@@ -69,15 +69,20 @@
 	</footer>
 <script>
 	const $ = (id) => document.getElementById(id);
-	let shown = "", asked = false, codeOpen = false;
+	let shown = "", asked = false, codeOpen = false, codePending = false;
 	function render(v) {
 		$("status").textContent = v.status;
 		$("status").classList.toggle("bad", v.bad);
 		$("version").textContent = "Version " + v.version;
 		$("bar").hidden = !(v.busy && v.percent > 0);
 		$("fill").style.width = v.percent + "%";
-		$("codeBtn").hidden = v.unlocked;
-		$("codeRow").hidden = v.unlocked || !codeOpen;
+		$("codeBtn").textContent = v.unlocked ? "Change Tester Code" : "Enter Tester Code";
+		if (v.unlocked && !v.busy && !v.bad && codePending) {
+			codeOpen = false;
+			$("code").value = "";
+		}
+		if (!v.busy) codePending = false;
+		$("codeRow").hidden = !codeOpen;
 		$("delete").hidden = !v.stored;
 		$("delete").textContent = asked ? "Delete " + v.stored + "?" : "Delete Downloaded Versions (" + v.stored + ")";
 		// Only a changed list is drawn again, so a download doesn't move the scroll or the focus.
@@ -106,7 +111,7 @@
 	$("open").addEventListener("click", () => window.appOpen());
 	$("refresh").addEventListener("click", () => window.appRefresh());
 	$("codeBtn").addEventListener("click", () => { codeOpen = !codeOpen; $("codeRow").hidden = !codeOpen; if (codeOpen) $("code").focus(); });
-	$("codeRow").addEventListener("submit", (e) => { e.preventDefault(); window.appCode($("code").value); });
+	$("codeRow").addEventListener("submit", (e) => { e.preventDefault(); codePending = true; window.appCode($("code").value); });
 	// Asks once more before deleting: the second press within four seconds does it.
 	$("delete").addEventListener("click", () => {
 		if (asked) { asked = false; window.appDelete(); return; }
