@@ -31,6 +31,8 @@ var gold := 0
 ## Fraction of a gold piece earned but not yet paid out (see Game.award_gold).
 var gold_carry := 0.0
 var _passive_gold_carry := 0.0
+## The part of the passive income not yet recorded that items paid.
+var _item_income := 0.0
 var cs := 0
 ## Physical finisher before environmental kill credit is resolved.
 var death_finisher: Unit
@@ -1327,12 +1329,18 @@ func _update_cd_part(index: int, key: String, left: float) -> bool:
 
 
 ## Base and item income share a remainder. Only whole gold enters the wallet and stats.
-func accrue_passive_gold(amount: float) -> void:
+func accrue_passive_gold(amount: float, from_item := false) -> void:
+	if from_item:
+		_item_income += amount
 	_passive_gold_carry += amount
 	var whole := floori(_passive_gold_carry + 1e-9)
 	if whole > 0:
 		_passive_gold_carry -= whole
-		Game.award_gold(self, whole, false)
+		Game.award_gold(self, whole, false, "passive")
+		if _item_income > 0.0 and stats != null:
+			var from_items := minf(whole, _item_income)
+			_item_income -= from_items
+			stats.move_gold("passive", "item", from_items)
 
 
 var _reactor_elapsed := 0.0
@@ -4286,7 +4294,7 @@ func _on_any_unit_died(u, killer) -> void:
 	# Hive Tending: an allied minion near the Drone Druid killing an enemy minion,
 	# monster or Voyager pays him (decoys, constructs and beacons don't).
 	if not puppet and alive and data != null and data.passive != null and data.passive.minion_kill_gold > 0.0 and killer != null and is_instance_valid(killer) and killer is Minion and not (killer is AlliedHauler) and killer.team == team and u != null and u.team != team and (u is Minion or u.is_monster or u.is_champion) and Game.flat_dist(global_position, killer.global_position) <= DroneDruidKit.radius(self):
-		Game.award_last_hit(self, u, data.passive.minion_kill_gold)
+		Game.award_last_hit(self, u, data.passive.minion_kill_gold, "ability")
 	if clocks != null:
 		clocks.active.erase(u)
 	if zerus != null:

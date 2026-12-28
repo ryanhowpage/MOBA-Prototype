@@ -1,6 +1,6 @@
 class_name TopPlaysView
 extends Control
-## The results screen's Top Plays tab (ui/post_game_screen.gd): the two tabs, a
+## The results screen's Top Plays tab (ui/post_game_screen.gd): the tabs, a
 ## big player on the left and the match's best moments as cards on the right.
 ## The player is a hole in the screen: the moment plays in the match scene
 ## behind it (net/clip_player.gd). Full Screen shows nothing but the play, for
@@ -11,14 +11,14 @@ extends Control
 const TAB_H := 40.0
 const BODY_H := 428.0
 const PAD := 20.0
-const TABS := ["Top Plays", "Scoreboard"]
 const TAB_W := 140.0
 const PLAYER := Rect2(PAD, TAB_H + 12.0, 718.0, 404.0)
 const CARD_GAP := 10.0
 ## Seconds the mouse rests before the full screen's buttons fade.
 const REST := 2.0
 
-enum {PLAYS, SCOREBOARD}
+## In the order of PostGameScreen.tab_names().
+enum {PLAYS, SCOREBOARD, GOLD}
 
 var screen: PostGameScreen
 var clips: ClipPlayer = null
@@ -110,7 +110,7 @@ func card_rect(i: int) -> Rect2:
 	return Rect2(x, PLAYER.position.y + i * (h + CARD_GAP), screen._w - PAD - x, h)
 
 
-func tab_rect(i: int) -> Rect2:
+static func tab_rect(i: int) -> Rect2:
 	return Rect2(PAD + i * TAB_W, 0, TAB_W, TAB_H)
 
 
@@ -140,7 +140,7 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 	var at: Vector2 = event.position / _s
 	if not full:
-		for i in TABS.size():
+		for i in screen.tab_names().size():
 			if tab_rect(i).has_point(at):
 				show_tab(i)
 				return
@@ -184,7 +184,7 @@ func _text(font: Font, at: Vector2, text: String, fs: int, col: Color, align := 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
 	if not full:
-		_draw_tabs()
+		draw_tabs(self, Vector2.ZERO, screen.tab_names(), tab, _mouse)
 	if tab == PLAYS:
 		_draw_player()
 		if not full:
@@ -193,16 +193,19 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _draw_tabs() -> void:
-	draw_rect(Rect2(2, 0, screen._w - 4, TAB_H), DarkRelay.INSET)
-	draw_line(Vector2(2, TAB_H), Vector2(screen._w - 2, TAB_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
-	for i in TABS.size():
+## The strip of tabs at `at`, on this view or on the results screen itself.
+## `mouse` is in the design units of `on`, which needs PostGameScreen's _text().
+static func draw_tabs(on: Control, at: Vector2, names: Array, open: int, mouse: Vector2) -> void:
+	var wide: float = on._w if on is PostGameScreen else on.screen._w
+	on.draw_rect(Rect2(at + Vector2(2, 0), Vector2(wide - 4, TAB_H)), DarkRelay.INSET)
+	on.draw_line(at + Vector2(2, TAB_H), at + Vector2(wide - 2, TAB_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
+	for i in names.size():
 		var r := tab_rect(i)
-		var on := i == tab
-		var col := DarkRelay.SIGNAL if on or r.has_point(_mouse) else DarkRelay.TEXT_2
-		_text(DarkRelay.ui_font(700), Vector2(r.position.x, r.position.y + 26), TABS[i], DarkRelay.FS_BODY, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		if on:
-			draw_rect(Rect2(r.position.x, r.end.y - 3, r.size.x, 3), DarkRelay.UI_LINE)
+		r.position += at
+		var col := DarkRelay.SIGNAL if i == open or r.has_point(mouse) else DarkRelay.TEXT_2
+		on._text(DarkRelay.ui_font(700), Vector2(r.position.x, r.position.y + 26), names[i], DarkRelay.FS_BODY, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if i == open:
+			on.draw_rect(Rect2(r.position.x, r.end.y - 3, r.size.x, 3), DarkRelay.UI_LINE)
 
 
 func _draw_player() -> void:
