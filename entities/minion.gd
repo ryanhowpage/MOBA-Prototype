@@ -159,18 +159,33 @@ func _tick_status(delta: float) -> bool:
 		attack_target = null
 	return super._tick_status(delta)
 
+func _trample_ready(target) -> bool:
+	_refresh_grid(puppet)
+	# The crowd grid is built once per frame. Pad melee reach by a cell for
+	# movement since then, and check current orders and range before counting.
+	var p: Vector3 = target.global_position
+	var reach: float = target.radius + radius + attack_range + SPREAD_CELL
+	var attackers := 0
+	for x in range(floori((p.x - reach) / SPREAD_CELL), floori((p.x + reach) / SPREAD_CELL) + 1):
+		for z in range(floori((p.z - reach) / SPREAD_CELL), floori((p.z + reach) / SPREAD_CELL) + 1):
+			var cell = _grid.get(Vector2i(x, z))
+			if cell == null:
+				continue
+			for m in cell:
+				if is_instance_valid(m) and m.alive and m.team == team and m.kind == "melee" and m.attack_target == target and m.in_attack_range(target):
+					attackers += 1
+					if attackers == 3:
+						return true
+	return false
+
+
 func _druid_orders() -> bool:
 	if druid_focus_until > 0.0:
 		if Game.match_time < druid_focus_until and is_instance_valid(druid_focus_target) and druid_focus_target.alive and druid_focus_target.targetable and Game.can_see(team, druid_focus_target) and (is_instance_valid(druid_claim_owner) or lane == null or maxf(lane.distance_to(global_position), lane.distance_to(druid_focus_target.global_position)) <= 12.0):
 			attack_target = druid_focus_target
 			attack_target.set_meta("druid_focus_end", Game.match_time + 0.2)
-			if druid_trample and in_attack_range(attack_target):
-				var attackers := 0
-				for m in Game.units:
-					if m is Minion and m.alive and m.team == team and m.kind == "melee" and m.attack_target == attack_target and m.in_attack_range(attack_target):
-						attackers += 1
-				if attackers >= 3:
-					attack_target.apply_slow(druid_trample_slow, 0.25)
+			if druid_trample and in_attack_range(attack_target) and _trample_ready(attack_target):
+				attack_target.apply_slow(druid_trample_slow, 0.25)
 			return true
 		attack_target = null
 		druid_focus_target = null

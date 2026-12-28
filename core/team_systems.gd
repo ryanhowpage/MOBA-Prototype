@@ -795,7 +795,7 @@ func _tick_calldowns(delta: float) -> void:
 			var progress := clampf(elapsed / b.sweep_seconds, 0.0, 1.0)
 			for u in _team_champions(1 - e.team):
 				var along: float = (u.global_position - e.point).dot(line) / maxf(line.length_squared(), 0.001)
-				if u.alive and (not u.stealthed or Game.can_see(e.team, u)) and not e.seen.has(u) and clampf(along, 0.0, 1.0) <= progress:
+				if u.alive and u.targetable and (not u.stealthed or Game.can_see(e.team, u)) and not e.seen.has(u) and clampf(along, 0.0, 1.0) <= progress:
 					e.seen[u] = true
 					u.reveal_to(e.team, b.reveal_seconds)
 					Game.emit_fx("calldown_reveal_mark", u, u.global_position, {"duration": b.reveal_seconds})
@@ -839,7 +839,7 @@ func _tick_calldowns(delta: float) -> void:
 
 
 func _strike_target(u, e: Dictionary) -> bool:
-	return is_instance_valid(u) and u.alive and u.team != e.team and not u.is_structure and not u is RelayBeast and (u.is_champion or u is Minion or u.is_monster)
+	return is_instance_valid(u) and u.alive and u.targetable and u.team != e.team and not u.is_structure and not u is RelayBeast and (u.is_champion or u is Minion or u.is_monster)
 
 
 func _calldown_impact(e: Dictionary) -> void:

@@ -193,7 +193,8 @@ func tick_fields(c, delta: float) -> void:
 				u.apply_slow(a.slow_pct, 0.15)
 				# Count the field's slow for combo bonds and CC stats, re-marking
 				# only as the last mark runs out so time in the field is counted once.
-				if a.slow_pct > 0.0 and (u.cc_by != c or u.cc_until - Game.match_time < 0.25):
+				if a.slow_pct > 0.0 and not (u.cc_was_stun and u.cc_until > Game.match_time) \
+						and (u.cc_by != c or u.cc_until - Game.match_time < 0.25):
 					u.mark_cc(c, 0.15, false)
 				occupied[u] = a.residue_gain
 				f.dwell[u] = float(f.dwell.get(u, 0.0)) + delta

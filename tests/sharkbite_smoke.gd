@@ -77,7 +77,13 @@ func _ready() -> void:
 	check(is_equal_approx(c.mana, 40.0), "Hungry increases an 18-bar hit to 22.5")
 	c.talent_picks.clear()
 	k.bar = 0
+	var dome := ShelterDome.new()
+	dome.configure(foe.team, 0.5, 500.0, 4.0)
+	add_child(dome)
+	dome.position = Vector3.RIGHT * 1.5
 	shoot(c.abilities.Q, foe.position)
+	check(k.stuck == foe and dome.hp == dome.max_hp, "Javelin sweeps through a Shelter Dome to the Voyager behind it")
+	dome.free()
 	check(c.mana == 18 and StackMarks.count(c, foe) == 1 and k.stuck == foe, "Q hits and sticks to the first Voyager")
 	check(c.cast("Q", foe.position), "Q recasts during the stick window")
 	c._tick_dash(1)
@@ -168,6 +174,16 @@ func _ready() -> void:
 	test_wall_and_sync()
 	test_resource_items()
 	test_chomp_and_invalid_cast()
+	var surfacer := voyager("sharkbite", Game.TEAM_BLUE)
+	var parrier := voyager("glass", Game.TEAM_RED)
+	surfacer.position = Vector3(12, 0, 12)
+	parrier.position = surfacer.position + Vector3.RIGHT
+	parrier.parry_time = 1.0
+	parrier.parry_stun = 0.5
+	surfacer.shark.gain_amount(surfacer, 100)
+	check(surfacer.cast("Q", parrier.position) and surfacer.is_stunned() and not surfacer.dashing and surfacer.cooldowns.Q == 0, "parrying the surface stops Chomp before it spends cooldown")
+	surfacer.free()
+	parrier.free()
 	test_parry_fog_and_freed_pull()
 	test_nightfall_shard()
 	test_parried_cash_and_stasis_pull()

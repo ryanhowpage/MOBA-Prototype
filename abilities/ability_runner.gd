@@ -471,7 +471,7 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 		caster.start_dash(caster._dash_origin, a.speed)
 		return true
 	if a.kind == "beacon":
-		execute(caster, a, caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position)
+		execute(caster, a, point)
 		return true
 	if a.kind == "waypoint":
 		jump_to_waypoint(caster, a)
