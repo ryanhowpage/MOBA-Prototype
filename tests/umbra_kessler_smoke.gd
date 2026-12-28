@@ -225,6 +225,33 @@ func _umbra() -> void:
 		# Fountain healing goes around heal(): Champion._process heals at the
 		# fountain directly, so the dome never blocks it.
 		dome.queue_free()
+		for extra in [0.0, 1.5]:
+			reset(all)
+			var r: AbilityData = u.abilities.R.duplicate()
+			r.duration += extra
+			r.end_burst = true
+			EclipseKits._full_eclipse(u, r)
+			var echo := get_child(-1) as FieldEffect
+			var cast_damage := e1.max_hp - e1.hp
+			var after := e1.hp
+			echo._process(r.delay + r.duration - 0.01)
+			check(e1.hp == after, "Eclipse Echo waits for expiry")
+			e1.position = Vector3.RIGHT * 20
+			e2.position = Vector3.RIGHT * 3
+			echo._process(0.02)
+			echo._process(0.01)
+			check(e1.hp == after and is_equal_approx(e2.max_hp - e2.hp, cast_damage), "Eclipse Echo hits current occupants exactly once at %.1f s" % r.duration)
+			e1.position = Vector3.RIGHT * 3
+			e2.position = Vector3.RIGHT * 20
+		reset(all)
+		var dead_r: AbilityData = u.abilities.R.duplicate()
+		dead_r.end_burst = true
+		EclipseKits._full_eclipse(u, dead_r)
+		var last := get_child(-1) as FieldEffect
+		var remaining := e1.hp
+		u.alive = false
+		last._process(dead_r.delay + dead_r.duration)
+		check(e1.hp == remaining, "no Eclipse Echo while Umbra is dead")
 	for n in all:
 		n.queue_free()
 	await frames(2)
@@ -283,6 +310,27 @@ func _kessler() -> void:
 		ally_hp = a.hp
 		e1.heal(100.0, e1)
 		check(is_equal_approx(a.hp, ally_hp), "a stronger wound wins and the field splashes nothing")
+		reset(all)
+		var late := FieldEffect.new()
+		late.setup(k, 10.0, k.abilities.W)
+		add_child(late)
+		late.position = Vector3.LEFT * 20
+		late._process(late.ability.duration - 0.6)
+		late.position = e1.position
+		late._process(0.55)
+		check(k.passive_stacks == 2, "a late Scrap Field hit gives one shard per Voyager")
+		var fresh := FieldEffect.new()
+		fresh.setup(k, 10.0, k.abilities.W)
+		add_child(fresh)
+		fresh.position = e1.position
+		fresh._tick()
+		check(k.passive_stacks == 4, "the next Scrap Field awards both shards again")
+		k.passive_stacks = 0
+		fresh._tick()
+		late._tick()
+		check(k.passive_stacks == 0, "neither field pays twice after spending shards")
+		late.queue_free()
+		fresh.queue_free()
 		field.queue_free()
 
 	# Kessler Syndrome: hit cap, extra bounces, shield lock.

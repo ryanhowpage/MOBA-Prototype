@@ -2,6 +2,13 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
+			"Fixed: Umbra's Eclipse Echo repeats Full Eclipse's cast damage once when the dome ends.",
+			"Fixed: Sharkbite surfaces from Deep Dive before the hit lands, so Parry and reflected damage can reach him.",
+			"Fixed: Parrying Drogue's Pod Spike also blocks its second hit on you.",
+			"Fixed: Kessler earns one shard per Voyager hit by each cast of Scrap Field.",
+			"Fixed: Drone Druid's Crossfire splashes only enemy Voyagers and minions.",
+			"Fixed: Starless bonus damage uses the main hit regardless of item slot order.",
+			"Fixed: Thermal Cutter's burn ticks no longer trigger or consume Parry.",
 			"Fixed: Jungle countdowns now start reliably when the last monster falls online.",
 			"Fixed: Destroying deployed equipment no longer adds to your minion score.",
 			"Fixed: As It Stands shows projected points when the same teams meet again in the Delta Cup.",

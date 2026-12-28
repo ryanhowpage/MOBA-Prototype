@@ -80,6 +80,19 @@ func _ready() -> void:
 	var hit1 := hp0 - t.hp
 	await get_tree().create_timer(0.3).timeout
 	check(absf((hp0 - t.hp) - hit1 * 1.5) < 3.0, "from behind, Pod Spike hits again for 50%% (%.1f vs %.1f)" % [hp0 - t.hp, hit1 * 1.5])
+	var blocker := voyager("glass", Game.TEAM_RED)
+	blocker.position = t.position
+	blocker.set_process(false)
+	face(blocker, Vector3.RIGHT)
+	blocker.parry_time = 1.0
+	var blocked_hp := blocker.hp
+	hp0 = t.hp
+	DrogueKit.pod_spike(c, c.abilities.Q, Vector3.RIGHT)
+	hit1 = hp0 - t.hp
+	await get_tree().create_timer(0.3).timeout
+	check(blocker.parry_time == 0 and blocker.hp == blocked_hp, "Parry cancels both Pod Spike hits")
+	check(hit1 > 0 and absf(hp0 - t.hp - hit1 * 1.5) < 3.0, "another target still takes both hits")
+	blocker.free()
 	t.position = Vector3.RIGHT * 4.5
 	c.cooldowns.Q = 0.0
 	hp0 = t.hp

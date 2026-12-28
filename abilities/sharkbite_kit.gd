@@ -16,7 +16,6 @@ var trail_left := 0.0
 var quarry: Unit
 var stuck: Unit
 var stick_point := Vector3.ZERO
-var dive_left := 0.0
 var dive_point := Vector3.ZERO
 var dive_a: AbilityData
 var bite_left := 0.0
@@ -81,17 +80,6 @@ func tick(c, delta: float) -> void:
 	speed_left = maxf(0.0, speed_left - delta)
 	trail_left = maxf(0.0, trail_left - delta)
 	spent_left = maxf(0.0, spent_left - delta)
-	if dive_left > 0.0:
-		dive_left -= delta
-		if dive_left <= 0.0:
-			if dashes_over_walls(c):
-				var from: Vector3 = c.global_position
-				c.land_long_jump_at(dive_point)
-				ReactorPage.on_self_moved(c, Game.flat_dist(from, c.global_position))
-			else:
-				ReactorPage.move_self(c, dive_point)
-			for u in nearby(c, c.global_position, dive_a.radius):
-				cash_hit(c, u, dive_a)
 	if bite_left > 0.0:
 		bite_left -= delta
 		if bite_left <= 0.0 and is_instance_valid(victim) and victim.alive:
@@ -126,6 +114,18 @@ func form(c, next: String) -> void:
 	c.recalculate_stats()
 	c.hp = fraction * c.max_hp
 
+func land_dive(c) -> void:
+	var a := dive_a
+	dive_a = null
+	if dashes_over_walls(c):
+		var from: Vector3 = c.global_position
+		c.land_long_jump_at(dive_point)
+		ReactorPage.on_self_moved(c, Game.flat_dist(from, c.global_position))
+	else:
+		ReactorPage.move_self(c, dive_point)
+	for u in nearby(c, c.global_position, a.radius):
+		cash_hit(c, u, a)
+
 func surface(c) -> void:
 	full_left = 0.0
 	form(c, "jarvis")
@@ -150,7 +150,7 @@ func reset(c) -> void:
 	lunge_left = 0.0
 	speed_left = 0.0
 	trail_left = 0.0
-	dive_left = 0.0
+	dive_a = null
 	bite_left = 0.0
 	stuck = null
 	c._recast_until.erase("Q")
@@ -229,7 +229,6 @@ func cast(c, a: AbilityData, point: Vector3) -> void:
 		"deep_dive":
 			dive_point = destination(c, point, a.cast_range)
 			dive_a = a
-			dive_left = a.delay
 			c.enter_stasis(a.delay)
 		"last_bite":
 			victim = bite_target(c, point, a.cast_range)

@@ -568,6 +568,12 @@ func _tick_ward_charges(delta: float) -> void:
 func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> void:
 	if amount > 0.0:
 		_enter_combat()
+		# Spend damage-based Starless on the main hit before any item can re-enter.
+		if target.is_champion and target.alive and target.team != champ.team \
+				and (shroud_time > 0.0 or _starless_window > 0.0):
+			var starless := find_effect("starless")
+			if starless != null and starless.param_str("starless") in ["bonus_damage", "isolated"]:
+				_on_starless_hit(starless, target, amount, kind)
 		passives_b.on_hit(self, target, amount, kind)
 		passives_c.ability_hit(self, target)
 	if amount <= 0.0 or not target.is_champion or target.team == champ.team:
@@ -589,7 +595,8 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 					var burst: float = it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power
 					_item_damage(target, burst, Unit.DMG_ENERGY, it)
 			"starless":
-				_on_starless_hit(it, target, amount, kind)
+				if not it.param_str("starless") in ["bonus_damage", "isolated"]:
+					_on_starless_hit(it, target, amount, kind)
 			"frost_slow":
 				if kind == Unit.DMG_KINETIC and _frost_cooldown <= 0.0:
 					_frost_cooldown = it.param("cooldown", 4.0)
@@ -990,12 +997,13 @@ func find_effects(effect: String) -> Array:
 
 ## Bonus damage from an item passive: it is not an attack or ability, so it
 ## sets no crit and no on-hit source while it lands.
-func _item_damage(target, amount: float, kind: int, it: ItemData = null, reflected := false) -> float:
+func _item_damage(target, amount: float, kind: int, it: ItemData = null, reflected := false, item_dot := false) -> float:
 	if amount <= 0.0 or target == null or not is_instance_valid(target) or not target.alive:
 		return 0.0
 	var was_source = Unit.pending_source
 	var was_crit := Unit.pending_crit
-	Unit.pending_source = "reflect" if reflected else null
+	# Item burns bypass Parry without granting ability spell drain.
+	Unit.pending_source = "reflect" if reflected else ("item_dot" if item_dot else null)
 	Unit.pending_crit = Crits.NONE
 	var dealt: float = target.take_damage_as(it if it != null else "Items", amount, champ, kind)
 	Unit.pending_source = was_source

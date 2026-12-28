@@ -242,12 +242,12 @@ static func apply_nebula_hit(target, a: AbilityData) -> void:
 ## drain heals the caster, burn and wounds land on the target, and a hit on
 ## a champion can give back part of the cooldown. `base` is the hit's damage
 ## before resists, `dealt` what landed.
-static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: float) -> void:
+static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: float, field: FieldEffect = null) -> void:
 	if a == null or target == null or not is_instance_valid(target):
 		return
 	var champ_hit: bool = target.is_champion
 	DuelKits.on_hit(src, target, a, dealt)
-	EclipseKits.on_hit(src, target, a, dealt)
+	EclipseKits.on_hit(src, target, a, dealt, field)
 	if a.drain_pct > 0.0 and champ_hit and dealt > 0.0 and src != null and src.has_method("heal"):
 		src.heal(dealt * a.drain_pct, src)
 		Game.emit_fx("buffed", src, null, {"ability": a, "source": src})
