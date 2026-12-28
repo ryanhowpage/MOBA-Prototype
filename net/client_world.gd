@@ -87,6 +87,8 @@ var _spec_hud: SpectatorHud = null
 ## objectives (net/watch_feed.gd). Empty in recordings made before they were sent.
 var watch_cooldowns := {}
 var watch_objectives: Array = []
+## The numbers for the broadcast's stats graphics (WatchFeed.stats).
+var watch_stats := {}
 ## When the server first reported no attack target while we still had one
 ## (Time.get_ticks_usec), or 0 when we aren't waiting to drop it.
 var _attack_cleared_at := 0
@@ -897,6 +899,8 @@ func _on_watch(state: Dictionary) -> void:
 		watch_cooldowns = WatchFeed.read_cooldowns(state.cooldowns, state.get("cooldowns_at", Game.match_time))
 	if state.has("objectives"):
 		watch_objectives = state.objectives
+	if state.has("stats"):
+		watch_stats = WatchFeed.merge_stats(watch_stats, state.stats)
 	for id in state.get("torque_spins", {}):
 		var torque = _units.get(id)
 		if torque is Champion:
@@ -2052,6 +2056,8 @@ func _on_effects(effects: Array, restoring := false) -> void:
 					FrameLog.note_event(ev)
 				if ev.e in ["cast", "channel_cancel"]:
 					_remote_beam_pose(ev)
+				if ev.e == "monster_died":
+					JungleCamp.note_death(ev)
 				if ev.e == "red_alert_result":
 					var ring := get_node_or_null("RedAlert%d" % int(ev.ring_id)) as AreaEffect
 					if ring != null:
@@ -2449,6 +2455,7 @@ func rewind_to(state: ReplayState) -> void:
 	Game.game_over = _clips != null
 	Game.match_time = state.match_seconds
 	Game.eliminated = state.watch.get("eliminated", []).duplicate()
+	Game.refresh_lanes()
 	_calldown_warnings_seen.clear()
 	_samples_by_id.clear()
 	_beams.clear()
@@ -2482,6 +2489,7 @@ func rewind_to(state: ReplayState) -> void:
 		_on_props(state.props)
 	watch_cooldowns = {}
 	watch_objectives = []
+	watch_stats = {}
 	if not state.watch.is_empty():
 		_on_watch(state.watch)
 	_on_snapshot(state.tick, state.rows.values(), {})

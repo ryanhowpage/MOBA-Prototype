@@ -238,9 +238,24 @@ func _draw() -> void:
 		draw_texture_rect(_art, Rect2(Vector2.ZERO, size), false)
 	else:
 		_draw_ground(scale_x)
+	_draw_side_lane()
 	_draw_marks(scale_x, pits)
 	if guide_path.size() > 1:
 		_draw_guide()
+
+
+## Last team standing on The Delta: a line down the middle of the long side
+## lane, each half in the color of the team that sends waves from that end.
+func _draw_side_lane() -> void:
+	var side := Game.side_lane()
+	if side == null:
+		return
+	var half := side.length() * 0.5
+	for t in [side.team_a, side.team_b]:
+		var pts := PackedVector2Array()
+		for p in BaseWalls.sub_path(side.points, 0.0 if t == side.team_a else half, half if t == side.team_a else side.length()):
+			pts.append(to_map(p))
+		draw_polyline(pts, Color(Game.team_color(t), 0.75), 2.0, true)
 
 
 ## The dashes keep their length around the lane's corners.
@@ -286,6 +301,23 @@ func _draw_ground(scale_x: float) -> void:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 
 
+## Repair Nodes (lit or used), and the seconds until each empty camp and used
+## node is back. Only what the viewer's team knows: a camp or node an enemy
+## took unseen looks untouched and shows no number.
+func _draw_returns() -> void:
+	var team := Game.viewer_team()
+	var font := get_theme_default_font()
+	for node in Game.map_info.get("repair_nodes", []):
+		if is_instance_valid(node):
+			var p := to_map(node.global_position)
+			var left: float = node.known_for(team) - Game.match_time
+			MinimapIcons.repair_node(self, p, left <= 0.0)
+			MinimapIcons.countdown(self, font, p, left)
+	for camp in Game.map_info.get("camps", []):
+		if is_instance_valid(camp):
+			MinimapIcons.countdown(self, font, to_map(camp.global_position), camp.back_in(team))
+
+
 ## Everything over the ground: pits, camps, fog, units, pings, the camera box.
 func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	# Objective pits.
@@ -297,10 +329,11 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 		if not is_instance_valid(camp):
 			continue
 		CampIcons.draw(self, to_map(camp.global_position), camp)
-	# Fog of war: unseen ground is shaded, under every mark.
+	# Fog of war: unseen ground is shaded, under every mark but the camps'.
 	if _fog_on and _fog.texture != null:
 		# A lighter shade over the painted art, so unseen ground still shows it.
 		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, ART_FOG if _art != null else 1.0))
+	_draw_returns()
 	for jammer in Game.jammers:
 		if Game.match_time < Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
 			continue

@@ -277,7 +277,7 @@ func _run() -> void:
 	# 10. The Spire's brush.
 	await _load_match(MatchSetup.Mode.CLASSIC, 1)
 	_check(Game.map_id == MatchSetup.MAP_SPIRE, "The Spire loads")
-	_check(Game.clouds.size() == 4, "The Spire has four brush patches (%d)" % Game.clouds.size())
+	_check(Game.clouds.size() == 8, "The Spire has eight brush patches (%d)" % Game.clouds.size())
 	var blk := SightBlockers.current()
 	var me2: Champion = Game.player
 	var foe2 = null

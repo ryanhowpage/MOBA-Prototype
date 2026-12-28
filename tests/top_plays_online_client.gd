@@ -181,6 +181,11 @@ func _run(port: int) -> void:
 	await _wait(0.3)
 	_check(not results._row_rects.is_empty(), "and shows everyone's numbers")
 	await _shot("scoreboard")
+	_check(view.screen.tab_names() == ["Top Plays", "Scoreboard", "Gold"], "the server's rows say where gold came from")
+	_click(view, view.tab_rect(TopPlaysView.GOLD).get_center())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(view.screen.showing_gold() and not view.screen._gold_rects.is_empty() and clips.is_idle(), "the Gold tab opens beside the Top Plays")
 	_click(view, view.tab_rect(TopPlaysView.PLAYS).get_center())
 	_check(clips.index == 0 and clips.time() == 0.0 and not clips.is_idle(), "going back starts the play over")
 	await _until(func() -> bool: return clips.time() > 1.0, 20.0)

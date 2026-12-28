@@ -189,7 +189,7 @@ He follows the fight the way an eclipse follows an orbit: closer and closer unti
 description = "Front-line Warden. Penumbra cuts enemy healing and shielding near him and builds his Eclipse shield. Crescent Snap wounds and slows a short cone. Totality spends the shield to cleanse and shield nearby allies. Eclipse Step dashes to an enemy to knock it up, or to an ally to stand guard. Full Eclipse raises a dome where enemies can't be healed or shielded."
 max_hp = 640.0
 hp_per_level = 100.0
-hp_regen = 1.8
+hp_regen = 2.8
 max_mana = 360.0
 mana_per_level = 26.0
 mana_regen = 3.8

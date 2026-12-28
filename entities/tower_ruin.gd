@@ -148,7 +148,8 @@ func _finish_recapture(champ, free := false, own_only := false) -> void:
 func place_recaptured(champ, cost: int) -> void:
 	var t := Tower.new()
 	t.configure(champ.team, origin_tier)
-	t.make_recaptured(self, next_strength())
+	var strength := next_strength()
+	t.make_recaptured(self, strength)
 	t.position = position
 	get_parent().add_child(t)
 	# The empty pad was walkable. Units that already took their turn this
@@ -165,6 +166,7 @@ func place_recaptured(champ, cost: int) -> void:
 	_guard_core(t)
 	paid = cost
 	flips += 1
+	Game.story.on_rebuilt(Game.match_time, champ.team, cost, strength, next_cost())
 	Game.emit_fx("ruin_recapture", champ, global_position, {"team": champ.team})
 
 
@@ -194,7 +196,7 @@ func on_tower_destroyed(destroyer_team: int) -> void:
 		if is_instance_valid(u) and u.team == destroyer_team:
 			takers.append(u)
 	for c in takers:
-		Game.award_gold(c, float(share) / takers.size())
+		Game.award_gold(c, float(share) / takers.size(), true, "ruin")
 	tower = null
 	holder = -1
 	paid = 0
