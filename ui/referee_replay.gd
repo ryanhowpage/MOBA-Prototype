@@ -13,6 +13,8 @@ var _camera := Camera3D.new()
 var _history: Array[Dictionary] = []
 var _clip: Array[Dictionary] = []
 var _capture_generation := 0
+var _encoder := -1
+var _pending := {}
 var _last_request := -SAMPLE_MS
 var _index := -1
 var _cursor_ms := 0.0
@@ -112,6 +114,8 @@ func _layout() -> void:
 
 
 func _process(delta: float) -> void:
+	if _encoder >= 0 and WorkerThreadPool.is_task_completed(_encoder):
+		_finish_encode()
 	var stamp := Time.get_ticks_msec()
 	if stamp - _last_request >= SAMPLE_MS and DisplayServer.get_name() != "headless":
 		var source := get_viewport().get_camera_3d()
@@ -146,7 +150,34 @@ func _capture_frame(stamp: int, seconds: float, generation: int) -> void:
 		return
 	var frame := _capture.get_texture().get_image()
 	if frame != null and not frame.is_empty():
-		_remember(stamp, seconds, frame.save_jpg_to_buffer(0.82))
+		_encode(frame, stamp, seconds)
+
+
+# Keep one image in flight. Drain in order before replacing it or opening a
+# clip. Only the private image and result travel to the worker.
+func _encode(frame: Image, stamp: int, seconds: float) -> void:
+	_finish_encode()
+	_pending = {"stamp": stamp, "seconds": seconds, "generation": _capture_generation}
+	_encoder = WorkerThreadPool.add_task(_compress.bind(frame, _pending))
+
+
+static func _compress(frame: Image, result: Dictionary) -> void:
+	result.jpg = frame.save_jpg_to_buffer(0.82)
+
+
+func _finish_encode() -> void:
+	if _encoder < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_encoder)
+	_encoder = -1
+	if _pending.generation == _capture_generation:
+		_remember(_pending.stamp, _pending.seconds, _pending.jpg)
+	_pending = {}
+
+
+func _exit_tree() -> void:
+	_capture_generation += 1
+	_finish_encode()
 
 
 func _remember(stamp: int, seconds: float, bytes: PackedByteArray) -> void:
@@ -157,6 +188,7 @@ func _remember(stamp: int, seconds: float, bytes: PackedByteArray) -> void:
 
 
 func open_clip() -> void:
+	_finish_encode()
 	if _history.size() < 2:
 		return
 	_clip.assign(_history)

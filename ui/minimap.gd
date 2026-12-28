@@ -534,7 +534,7 @@ func _draw_camera_box() -> void:
 	var cam := Game.camera
 	if cam == null or not is_instance_valid(cam):
 		return
-	var vsize := get_viewport().get_visible_rect().size
+	var vsize := cam.get_viewport().get_visible_rect().size
 	var pts := PackedVector2Array()
 	for s in [Vector2.ZERO, Vector2(vsize.x, 0), vsize, Vector2(0, vsize.y)]:
 		var origin := cam.project_ray_origin(s)

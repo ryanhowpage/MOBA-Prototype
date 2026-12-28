@@ -19,8 +19,8 @@ func _init() -> void:
 	shader = preload("res://visuals/fx_kits/skins/cordon_unbroken_line.gdshader")
 
 
-func _grown(rec: Dictionary) -> void:
-	_form = clampi(int(rec.get("skin_form", 1)), 1, 3)
+func bind_skin_form(form: int) -> void:
+	_form = form
 
 
 static func _ghost(power := 1.0, inside := 0.34) -> ShaderMaterial:
@@ -55,7 +55,6 @@ func _hoop(root: Node3D, r: float, wide: float, life: float, colors := SILVER, d
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	_grown(rec)
 	match rec.ground:
 		"drag_cuff":
 			# Shields close round the fist that throws the line.
@@ -96,7 +95,6 @@ func _guard(root: Node3D, sc: float) -> void:
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
-	_grown(rec)
 	if rec.ground == "bastion":
 		_ranks(root, 8, 1.05 * sc, 1.15 * sc, 1.2)
 		if _form > 2 and src != u:
@@ -120,7 +118,6 @@ func warn(area, tel: Node3D, _rec: Dictionary) -> void:
 
 
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	_grown(rec)
 	var r: float = area.radius
 	var n := _count(r)
 	Shapes.wall(root, Shapes.rank(n, r * 0.92, 0.72, 1.4, 0.0, 0.0, 0.0), 1.05, _ghost(1.15), -0.6)
@@ -135,7 +132,6 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 
 ## Drag Line: a ring of shields that spins as it flies.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	_grown(rec)
 	var mat := _ghost(1.2)
 	var n := 5 + _form
 	Shapes.ghosts(node, Shapes.shield(), mat, n, 60.0, 2.0, func(i: int, t: float) -> Transform3D:
@@ -158,7 +154,6 @@ func tether(shot, rec: Dictionary) -> bool:
 
 ## The shields shut on the shins.
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
-	_grown(rec)
 	if rec.ground != "drag_cuff":
 		root.add_child(AbilityFx.sprite(Color(SILVER[1], 0.5), 0.8 * sc, "dot", Vector3.ZERO))
 		return
@@ -172,7 +167,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 
 ## The basic attack: the shield goes forward, and the line's go with it.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	_grown(rec)
 	var far := clampf(gap - 0.45, 0.6, 1.6)
 	var n := 2 * _form - 1
 	Shapes.ghosts(pivot, Shapes.shield(), _ghost(1.2), n, 0.32, 3.0, func(i: int, t: float) -> Transform3D:
@@ -188,7 +182,6 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 
 ## The line salutes, turns and marches away, and fades as it goes.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_grown(rec)
 	# They marched off with the line at their side; the shields go up after them.
 	var n := 4 + 2 * _form
 	Shapes.ghosts(root, Shapes.shield(), _ghost(), n, 1.1, 6.0, func(i: int, t: float) -> Transform3D:
@@ -203,7 +196,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 
 ## The ghosts close ranks over the one who fell, hold, and go out together.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_grown(rec)
 	# The model's own two ghosts close the roof over them (1.06 to 1.57 s), so
 	# nothing else stands round them until the body goes.
 	MomentKit.later(root, LAST, func() -> void:

@@ -1472,6 +1472,8 @@ static func _summit_kit(rec: Dictionary) -> FxKit:
 ## The Summit-only methods are outside ToneKit's normal dispatch. Only
 ## recolor the base kit. A custom kit supplies its own colors.
 static func _draw_summit(rec: Dictionary, piece: StringName, args: Array) -> void:
+	if rec.has("skin_form"):
+		args[0].set_meta("skin_form", rec.skin_form)
 	var kit := _summit_kit(rec)
 	var wrapped := FxKit.for_rec(rec)
 	var skin: SkinKit = wrapped.skin if wrapped is ToneKit and kit == FxKit.of("summit") else null
@@ -2631,7 +2633,7 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 
 
 ## Builds a CPUParticles3D from a spec (NpcFx._emit keys, plus the sprite
-## kinds in SPRITES and "spin") under `parent`.
+## kinds in SPRITES, "spin" and a start "delay" in seconds) under `parent`.
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var kind: String = s.get("tex", "dot")
 	s = s.duplicate()
@@ -2648,6 +2650,11 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 		p.angle_max = 360.0
 		p.angular_velocity_min = -240.0
 		p.angular_velocity_max = 240.0
+	var delay := float(s.get("delay", 0.0))
+	if delay > 0.0 and p.emitting:
+		p.emitting = false
+		p.ready.connect(func():
+			p.create_tween().tween_callback(p.restart).set_delay(delay), CONNECT_ONE_SHOT)
 	if parent != null:
 		parent.add_child(p)
 	return p

@@ -18,6 +18,7 @@ const DELTA: ModeRules = preload("res://data/modes/delta.tres")
 
 const DRAFT: DraftRules = preload("res://data/draft_rules.tres")
 
+var _buffs := TeamSystems.load_buffs()
 var topic := ""
 ## Which team drafts first when a two-team draft is on, or -1.
 var first_team := -1
@@ -116,7 +117,7 @@ func _tower() -> void:
 
 func _ordnance() -> void:
 	_title("Team Ordnance", "Four strikes a team can call from orbit, each once per match. The team's shared gold pays first.")
-	var buffs := TeamSystems.load_buffs()
+	var buffs := _buffs
 	var w := (WIDE - 24.0 * (buffs.size() - 1)) / buffs.size()
 	for i in buffs.size():
 		var b: TeamBuffData = buffs[i]
@@ -172,7 +173,7 @@ func _pool() -> void:
 			small(EDGE + t * w, 880, w - 16, sides[t] if t < sides.size() else Game.side_name(t), 24, DarkRelay.TRUE_TEXT)
 	# The Delta has no Ordnance and no Salvage drones.
 	var delta := Game.team_count == 3
-	var costs: Array = TeamSystems.load_buffs().map(func(b: TeamBuffData) -> int: return b.cost)
+	var costs: Array = _buffs.map(func(b: TeamBuffData) -> int: return b.cost)
 	var rows := [["tower", "Fallen Towers", "Buy one back for your side.", "From %d" % RULES.flip_costs[0]]]
 	if delta:
 		rows.append(["drone", "Items", "From %s on." % BroadcastStats.clock(DELTA.pool_unlock_seconds), "Any Price"])

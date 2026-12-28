@@ -95,6 +95,7 @@ func _run() -> void:
 	panel.fog_changed.connect(func(): fog_events[0] += 1)
 	panel._fog_buttons[2][0].pressed.emit()
 	_check(panel.fog == 1 and map.shown_teams == [1], "Red View shows only red's spot")
+	_check(panel._col_status[0].text == "Hidden" and panel._col_status[1].text != "Hidden", "fog hides only the other side's status")
 	_check(Game.spectate_team == -1, "the panel's fog leaves the match vision alone")
 	_check(map.half_labels[0] == "Hidden from Red", "Red View labels blue's half hidden")
 	_check(panel._cols[0].is_empty() and panel._cols[1].size() == 5, "Red View hides blue's list")

@@ -90,7 +90,10 @@ static func make_delay_control(server: DedicatedServer) -> HBoxContainer:
 		row.visible = info.get("referee", false) and info.get("phase") != DedicatedServer.PHASE_RESULTS
 		seconds.set_value_no_signal(float(info.get("comp", {}).get("spectator_delay", 0.0)))
 	server.lobby_received.connect(sync)
-	row.tree_exiting.connect(func(): server.lobby_received.disconnect(sync), CONNECT_ONE_SHOT)
+	# Sliced retirement frees the SpinBox before its unscripted parent.
+	seconds.tree_exiting.connect(func():
+		if is_instance_valid(server) and server.lobby_received.is_connected(sync):
+			server.lobby_received.disconnect(sync), CONNECT_ONE_SHOT)
 	sync.call(server.lobby)
 	return row
 

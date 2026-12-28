@@ -2662,8 +2662,17 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 	_reload_match()
 
 
+var _cues_retired := false
+
+
+func retire_match_state() -> void:
+	super()
+	if not _cues_retired:
+		_cues_retired = true
+		Audio.discard_match_cues()
+
+
 func _exit_tree() -> void:
-	Audio.discard_match_cues()
 	if _effects_paused:
 		_effects_paused = false
 		child_entered_tree.disconnect(_freeze_effect)

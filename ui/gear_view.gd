@@ -17,13 +17,20 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _redraw(port: SubViewport) -> void:
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE if is_visible_in_tree() else SubViewport.UPDATE_DISABLED
+
+
 func _show(look: String) -> void:
 	var port := SubViewport.new()
 	port.own_world_3d = true
 	port.transparent_bg = true
 	port.msaa_3d = Viewport.MSAA_4X
-	port.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(port)
+	# The container resets its child viewport mode on visibility changes.
+	ready.connect(_redraw.bind(port), CONNECT_DEFERRED)
+	visibility_changed.connect(_redraw.bind(port), CONNECT_DEFERRED)
+	port.size_changed.connect(_redraw.bind(port), CONNECT_DEFERRED)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

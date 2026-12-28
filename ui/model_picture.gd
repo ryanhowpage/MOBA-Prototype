@@ -3,7 +3,7 @@ extends SubViewport
 ## One of the game's own models as a picture for the How It Works graphics
 ## (ui/how_it_works_board.gd, ui/stats_band.gd), lit like a studio shot over
 ## nothing. The real model in the real team color, so it never goes out of
-## date. It only draws while the graphic it belongs to is showing.
+## date. The models have idle animation, so update only while sampled.
 
 const SIDE := 560
 const FOV := 28.0
@@ -53,7 +53,7 @@ func _init() -> void:
 	own_world_3d = true
 	transparent_bg = true
 	msaa_3d = Viewport.MSAA_4X
-	render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
 func _ready() -> void:
@@ -79,6 +79,15 @@ func _ready() -> void:
 	add_child(_cam)
 	add_child(_model)
 	_frame()
+	size_changed.connect(_redraw)
+	if get_parent() is CanvasItem:
+		get_parent().visibility_changed.connect(_redraw)
+	_redraw()
+
+
+func _redraw() -> void:
+	var host := get_parent() as CanvasItem
+	render_target_update_mode = UPDATE_WHEN_VISIBLE if host == null or host.is_visible_in_tree() else UPDATE_DISABLED
 
 
 ## Points the camera so the whole model just fits, centered as it is seen.

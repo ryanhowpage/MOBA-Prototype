@@ -18,10 +18,9 @@ func _init() -> void:
 	motes = false
 
 
-## AbilityFx doesn't say whose effect it draws, so this is the form of the one
-## Summit on the field.
+## AbilityFx snapshots the recipe form on each effect root.
 static func _f(root: Node3D) -> int:
-	return W.form("summit", root)
+	return int(root.get_meta("skin_form", 1))
 
 
 static func _plume(root: Node3D, puffs: Array, life: float, thick := 0.6, look := {}) -> void:

@@ -368,7 +368,7 @@ func _update_side() -> void:
 		for t in 2:
 			var team_col := Game.team_color(t)
 			if _col_status[t] != null:
-				_col_status[t].text = _status_text(t)
+				_col_status[t].text = "Hidden" if fog >= 0 and fog != t else _status_text(t)
 			for i in _cols[t].size():
 				var chosen: bool = picks[t] == i
 				var lit: bool = not chosen and hovers[t] == i

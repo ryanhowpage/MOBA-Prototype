@@ -32,6 +32,7 @@ var _t := 0.0
 var _fade := 0.0
 var _full_flashed := false
 var _built := false
+var _built_form := 1
 var _rec := {}
 var _decal: ShaderMaterial
 var _edge: ShaderMaterial
@@ -81,6 +82,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	_built = true
+	_built_form = champ.model.form if is_instance_valid(champ.get("model")) else 1
 	_rec = FxCatalog.recipe(FxCatalog.key_for(champ, _a), "", champ)
 	_props = Node3D.new()
 	add_child(_props)
@@ -159,16 +161,20 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	var key: String = champ.charging_key if champ.alive else ""
-	if key != _key:
-		_key = key
-		_t = 0.0
-		_full_flashed = false
+	var changed := key != _key
+	var grew: bool = key != "" and _built and _rec.has("skin_form") and is_instance_valid(champ.get("model")) and champ.model.form != _built_form
+	if changed or grew:
+		if changed:
+			_key = key
+			_t = 0.0
+			_full_flashed = false
 		if key != "" and champ.abilities.has(key):
 			var na: AbilityData = champ.abilities[key]
-			if na != _a and _built and (min_range(na) > 0.0) != _lane:
-				# A different kind of charge (lane vs rings): rebuild.
+			if grew or (na != _a and _built and (min_range(na) > 0.0) != _lane):
+				# The props bake in the form and the lane/ring geometry.
 				for ch in get_children():
 					ch.queue_free()
+				_lane = false
 				_built = false
 			_a = na
 			if not _built:
