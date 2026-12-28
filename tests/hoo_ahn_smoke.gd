@@ -574,6 +574,12 @@ func test_bots() -> void:
 	foes[0].hp = 2000.0
 	check(c.kit.bot(ai, 1.0) and c.kit.planted(), "it plants when nobody is near")
 	check(c.kit.bot(ai, 1.0) and c.kit.aiming(), "and shoots")
+	c.kit._stop_aim()
+	c.kit.rounds = 0
+	foes[0].global_position = Vector3(0, 0, 5)
+	check(not c.kit.bot(ai, 1.0) and c.kit.planted(), "it stays while someone is in reach of its shells")
+	foes[0].global_position = Vector3(0, 0, 2)
+	check(c.kit.bot(ai, 1.0) and not c.kit.planted(), "and pulls up when someone is on top of it")
 	reset([Vector3(0, 0, 2)], true)
 	for k in ["Q", "E", "R"]:
 		c.cooldowns[k] = 5.0

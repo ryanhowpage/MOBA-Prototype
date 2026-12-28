@@ -655,7 +655,11 @@ func _bot_tank(ai, foe, hp_ratio: float) -> bool:
 func _bot_cannon(ai, foe, hp_ratio: float) -> bool:
 	var close = _nearest_foe(3.0)
 	if planted():
-		return foe != null and _bot_last_call(ai, true)
+		if foe != null and _bot_last_call(ai, true):
+			return true
+		# Nothing left to stand still for, or in trouble: pull the spades up.
+		var idle: bool = rounds <= 0 and (close != null or _nearest_foe(c.attack_range + 2.0) == null)
+		return not aiming() and (idle or (close != null and hp_ratio < 0.3)) and c.cast("R", c.global_position)
 	if foe != null and foe.is_champion:
 		var dist := Game.flat_dist(c.global_position, foe.global_position)
 		if c.can_cast("R") and dist > 6.0 and dist <= 20.0 and foe.hp < foe.max_hp * 0.55 and _nearest_foe(6.0) == null and hp_ratio > 0.25:
