@@ -1,0 +1,77 @@
+# Manager Night settings check: one setting at 1 against the same setting at
+# 5, everything else at 3. Every roster seed is played twice with the settings
+# on swapped teams, so lineups and sides cancel out. Lives on sims/managers-*
+# branches only; results are committed to that branch.
+name: Manager settings check
+on:
+  push:
+    branches: ["sims/managers-*"]
+    paths: [".github/sim-managers-run.txt"]
+permissions:
+  contents: write
+jobs:
+  sims:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        setting: [farming, reactions, map_sense, style, group_up, objectives, towers]
+        chunk: [0, 1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-editor
+          key: godot-4.7.1-editor
+      - name: Import
+        run: |
+          set -e
+          if [ ! -x ~/godot-editor/godot ]; then
+            mkdir -p ~/godot-editor
+            curl -fsSL -o /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable/Godot_v4.7.1-stable_linux.x86_64.zip
+            unzip -q /tmp/godot.zip -d /tmp/godot
+            mv /tmp/godot/Godot_v4.7.1-stable_linux.x86_64 ~/godot-editor/godot
+            chmod +x ~/godot-editor/godot
+          fi
+          timeout 900 ~/godot-editor/godot --headless --path . --import > import.log 2>&1
+      - name: Play
+        run: |
+          mkdir -p out
+          first=$(( 601 + ${{ matrix.chunk }} * 2 ))
+          for seed in $first $(( first + 1 )); do
+            for low in 0 1; do
+              high=$(( 1 - low ))
+              name=${{ matrix.setting }}_s${seed}_low${low}
+              timeout 5400 ~/godot-editor/godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- \
+                --minutes=50 --roster-seed=$seed --sheet=$low:${{ matrix.setting }}=1 --sheet=$high:${{ matrix.setting }}=5 \
+                --team-metrics --out=$PWD/out/$name.json > out/$name.log 2>&1 &
+            done
+          done
+          wait
+          ls -la out; grep -h "SCRIPT ERROR" -A2 out/*.log | head -20 || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: sim-${{ matrix.setting }}-${{ matrix.chunk }}
+          path: out/*.json
+          if-no-files-found: warn
+  collect:
+    needs: sims
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/dl
+      - run: |
+          mkdir -p sim-managers
+          find /tmp/dl -name '*.json' -exec cp {} sim-managers/ \;
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sim-managers
+          git commit -m "Manager settings check results"
+          git pull --rebase
+          git push
