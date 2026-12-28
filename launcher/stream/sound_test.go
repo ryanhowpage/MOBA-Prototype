@@ -210,3 +210,35 @@ func TestRefusedSceneChanges(t *testing.T) {
 	}
 	check(0)
 }
+
+func TestRefusedNewSceneLeavesNothing(t *testing.T) {
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "")
+	f := &fakeOBS{kinds: []string{kind.window, kind.browser, kind.sound, kind.mic, kind.pc}, muted: map[string]bool{}}
+	scenes := map[string]bool{}
+	e.obs, e.obsState = dialFake(t, func(request string, d obj) (obj, int) {
+		out, code := f.answer(request, d)
+		name, _ := d["sceneName"].(string)
+		switch {
+		case code != 0:
+		case request == "CreateScene":
+			scenes[name] = true
+		case request == "RemoveScene":
+			delete(scenes, name)
+		case request == "GetSceneList":
+			rows := []obj{}
+			for scene := range scenes {
+				rows = append(rows, obj{"sceneName": scene})
+			}
+			return obj{"scenes": rows}, 0
+		}
+		return out, code
+	}), obsReady
+	f.refuse = func(request string, d obj) bool { return request == "SetSceneItemTransform" }
+	if e.newScene("Mine", sceneClaude) == nil || scenes["Mine"] || len(e.settings().Scenes) != 0 {
+		t.Fatal("a refused scene must not stay in OBS or the settings")
+	}
+	f.refuse = nil
+	if err := e.newScene("Mine", sceneClaude); err != nil {
+		t.Fatal("the name must be free again:", err)
+	}
+}

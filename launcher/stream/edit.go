@@ -288,19 +288,28 @@ func (e *engine) editScene(scene string, change func(settings, *obsClient) (sett
 	if err != nil {
 		return err
 	}
+	// A new scene that didn't work out can't stay in OBS: the app wouldn't
+	// list it, and its name would be taken.
+	isNew := !slices.Contains(e.settings().scenes(), scene)
+	undo := func() {
+		if isNew {
+			c.call("RemoveScene", obj{"sceneName": scene})
+			c.call("RemoveInput", obj{"inputName": overlayName(scene)})
+		}
+	}
 	if err = b.scene(scene, moved); err != nil {
+		undo()
 		return err
 	}
 	// Other settings may have changed while OBS was answering.
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	saved := e.set
-	saved.Scenes, saved.Parts = next.Scenes, next.Parts
-	if err := saveSettings(e.file, saved); err != nil {
-		return err
+	err = e.saveChange(func(s *settings) error {
+		s.Scenes, s.Parts = next.Scenes, next.Parts
+		return nil
+	})
+	if err != nil {
+		undo()
 	}
-	e.set = saved
-	return nil
+	return err
 }
 
 func (e *engine) movePart(o order) error {

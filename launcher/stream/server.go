@@ -269,8 +269,6 @@ func (e *engine) handler(host string) http.Handler {
 		done(rw, err)
 	})
 	mux.HandleFunc("POST /api/settings", func(rw http.ResponseWriter, r *http.Request) {
-		e.turn.Lock()
-		defer e.turn.Unlock()
 		keyChanged := false
 		err := e.saveChange(func(s *settings) error {
 			was := *s
@@ -320,8 +318,14 @@ func (e *engine) handler(host string) http.Handler {
 			s.StartMinutes = min(max(s.StartMinutes, 0), 120)
 			return nil
 		})
-		if c := e.connected(); err == nil && keyChanged && c != nil {
-			err = e.sendKey(c)
+		if err == nil && keyChanged {
+			// Only the key waits for its turn: a slow OBS must not hold up
+			// other settings. sendKey sends the newest one.
+			e.turn.Lock()
+			if c := e.connected(); c != nil {
+				err = e.sendKey(c)
+			}
+			e.turn.Unlock()
 		}
 		if err == nil {
 			err = e.apply()
