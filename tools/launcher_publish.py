@@ -9,6 +9,8 @@ from the game servers, so downloads never touch a live match. Layout:
   objects/<ab>/<sha256>                        each file, stored once by hash
   launcher/latest.json                         newest launcher, for self-update
   spectator/latest.json                        newest Spectator app, the same way
+  replays/latest.json                          newest Replays app, the same way
+  channels/archive*/index.json                 which build plays which replays (tools/replay_archive.py)
 
 Only files whose hash is new get uploaded; the manifest goes up last, so a
 launcher never sees a build whose files are missing. Everything is uploaded
@@ -406,6 +408,11 @@ def cmd_build(args, cfg):
         "notes": read_notes(args.notes),
         "files": [{k: f[k] for k in ("path", "size", "sha256")} for f in files],
     }
+    try:
+        import replay_archive  # here, because it imports this file
+        manifest.update(replay_archive.stamp(REPO))
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        print("warning: this build's protocol is unknown (%s)" % e)
     news, pictures = read_news(args.notes)
     if news:
         manifest["news"] = news
@@ -425,6 +432,11 @@ def cmd_build(args, cfg):
         cp = channel_path(cfg, args.channel)
         put(cfg, "channels/%s/history/%s.json" % (cp, version), body, "application/json")
         put(cfg, "channels/%s/manifest.json" % cp, body, "application/json", no_cache=True)
+        try:
+            import replay_archive
+            replay_archive.add(cfg, manifest)
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            print("warning: this build is not in the replay archive (%s)" % e)
     print("Published %s: %d new files uploaded, %d already there." % (version, sent, skipped))
     print("Launcher address: %s" % public_base(cfg))
 
@@ -615,7 +627,7 @@ def plan_prune(cfg, stored, records):
             builds[ch].append(read_build(cfg, key, "%s build %s" % (CHANNEL_NAMES[ch], rest[len("history/"):])))
         else:
             keep |= read_pointer(cfg, key, "a file in a channel folder this tool doesn't know")[1]
-    for app in ("launcher", "spectator"):
+    for app in ("launcher", "spectator", "replays"):
         keep |= read_pointer(cfg, app + "/latest.json", "the newest %s" % app, optional=True)[1]
     old, summary = [], []
     for ch in CHANNELS:
@@ -641,10 +653,12 @@ def plan_prune(cfg, stored, records):
 
 def just_published(cfg, channel):
     """The keys the build a channel serves now put up."""
+    import replay_archive  # here, because it imports this file
     cp = channel_path(cfg, channel)
     m, hashes = read_build(cfg, "channels/%s/manifest.json" % cp, "what %s serves now" % CHANNEL_NAMES[channel])
     return {object_key(h) for h in hashes} | {
-        "channels/%s/manifest.json" % cp, "channels/%s/history/%s.json" % (cp, m["version"])}
+        "channels/%s/manifest.json" % cp, "channels/%s/history/%s.json" % (cp, m["version"]),
+        replay_archive.index_key(cfg, channel)}
 
 
 def cmd_prune(args, cfg):
@@ -741,7 +755,7 @@ def main(argv=None):
     b.add_argument("--dry-run", action="store_true")
     l = sub.add_parser("launcher", help="publish a new launcher exe (players self-update)")
     l.add_argument("--file", required=True)
-    l.add_argument("--app", choices=("launcher", "spectator"), default="launcher", help="which app the exe is")
+    l.add_argument("--app", choices=("launcher", "spectator", "replays"), default="launcher", help="which app the exe is")
     l.add_argument("--version", required=True, help="app version, for example 1.1.0")
     l.add_argument("--dry-run", action="store_true")
     l.add_argument("--rollback", action="store_true", help="allow an older app version")
