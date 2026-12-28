@@ -11,8 +11,11 @@ extends Control
 ## value in each column is gold. Hover a row for its full breakdown. Hold Tab
 ## for the classic scoreboard (items and spells). Read-only.
 ##
+## The Gold tab shows where everyone's gold came from, and pointing at a
+## player's gold opens a card with each source (ui/gold_sources.gd).
+##
 ## Online, a match the server recorded opens on the Top Plays tab instead
-## (ui/top_plays_view.gd), with this table one tab away.
+## (ui/top_plays_view.gd), which then draws the tabs.
 ##
 ## Rows come from MatchStats.summary_rows(): built locally offline, sent by
 ## the server online (DedicatedServer.final_stats), so everyone sees the same.
@@ -110,6 +113,10 @@ var reporting := false
 
 var _flag_rects := []  ## [Rect2 in pixels, row]
 var _row_rects := []  ## [Rect2, row] for hover tooltips
+var _gold_rects := []  ## [Rect2 in design units, row]: pointing there opens the gold card
+var _mouse := Vector2(-1, -1)
+## Without the Top Plays: the Gold tab is open instead of the scoreboard.
+var _gold_tab := false
 var _panel: StyleBoxFlat
 ## WIDTH, and the flag column when there is one.
 var _w := WIDTH
@@ -141,6 +148,7 @@ signal main_menu_pressed
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_exited.connect(func() -> void: _mouse = Vector2(-1, -1))
 	_panel = DarkRelay.window_style()
 	_panel.bg_color.a = 0.97
 	_compute_best()
@@ -239,7 +247,37 @@ func height() -> float:
 	var body := HEAD_H + _team_ids().size() * TEAM_H + rows.size() * ROW_H
 	if plays != null:
 		body = TopPlaysView.TAB_H + maxf(body, TopPlaysView.BODY_H)
+	elif has_tabs():
+		body += TopPlaysView.TAB_H
 	return HERO_H + body + FOOT_H + (XP_H if _xp_phase != "" else 0.0)
+
+
+## The tabs over the table, in order. Gold only when the match recorded it.
+func tab_names() -> Array:
+	var out := ["Scoreboard"]
+	if plays != null:
+		out.push_front("Top Plays")
+	if GoldSources.known(rows):
+		out.append("Gold")
+	return out
+
+
+## True while there is a choice of tabs (never over a new player's summary).
+func has_tabs() -> bool:
+	return tab_names().size() > 1 and (_summary == null or not _summary.visible)
+
+
+func showing_gold() -> bool:
+	return plays.tab == TopPlaysView.GOLD if plays != null else _gold_tab and has_tabs()
+
+
+## Opens the Gold tab, or goes back to the scoreboard.
+func show_gold(on: bool) -> void:
+	_gold_tab = on
+	if plays != null:
+		plays.show_tab(TopPlaysView.GOLD if on else TopPlaysView.SCOREBOARD)
+	fit_screen()
+	queue_redraw()
 
 
 ## Opens on the Top Plays, which the server is still cutting. Without any, or
@@ -288,6 +326,7 @@ func _on_plays_late() -> void:
 
 
 func _drop_plays() -> void:
+	_gold_tab = plays.tab == TopPlaysView.GOLD
 	material = null
 	if dimmer != null:
 		dimmer.material = null
@@ -455,6 +494,7 @@ func _scoreboard_hint() -> String:
 func _draw() -> void:
 	_row_rects.clear()
 	_flag_rects.clear()
+	_gold_rects.clear()
 	if plays != null and plays.full:
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
@@ -462,13 +502,20 @@ func _draw() -> void:
 	draw_style_box(_panel, Rect2(0, 0, _w, h))
 	var font := get_theme_default_font()
 	_draw_hero(font)
-	if (plays == null or plays.tab == TopPlaysView.SCOREBOARD) and (_summary == null or not _summary.visible):
-		_draw_table(font, HERO_H + (TopPlaysView.TAB_H if plays != null else 0.0))
+	if plays == null and has_tabs():
+		TopPlaysView.draw_tabs(self, Vector2(0, HERO_H), tab_names(), 1 if _gold_tab else 0, _mouse)
+	var table_y := HERO_H + (TopPlaysView.TAB_H if has_tabs() else 0.0)
+	if showing_gold():
+		GoldSources.draw_table(self, font, table_y)
+	elif (plays == null or plays.tab == TopPlaysView.SCOREBOARD) and (_summary == null or not _summary.visible):
+		_draw_table(font, table_y)
 	if _xp_phase != "":
 		_draw_xp(font, h - FOOT_H - XP_H)
 	var hint := _scoreboard_hint().strip_edges()
 	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
 		hint = "Space: next play      " + hint
+	elif not _gold_rects.is_empty() and ranked_text == "":
+		hint += "      Point at gold to see where it came from"
 	if online:
 		if not _replaying:
 			hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon")
@@ -478,7 +525,24 @@ func _draw() -> void:
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), _notice[0] if noticed else hint, 14, _notice[1] if noticed else COL_DIM)
 	if ranked_text != "":
 		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, _w - 40)
+	var pointed := _gold_at(_mouse)
+	if not pointed.is_empty():
+		GoldSources.draw_card(self, font, pointed[0], pointed[1])
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A row's gold, where pointing opens its card.
+func _note_gold(rect: Rect2, r: Dictionary) -> void:
+	if not r.get("gold_by_source", {}).is_empty():
+		_gold_rects.append([rect, r])
+
+
+## [rect, row] of the gold at `at` (design units), or [].
+func _gold_at(at: Vector2) -> Array:
+	for g in _gold_rects:
+		if (g[0] as Rect2).has_point(at):
+			return g
+	return []
 
 
 ## Every Voyager's numbers, by team, from `y` down.
@@ -745,7 +809,8 @@ func _draw_team_head(font: Font, t: int, team_rows: Array, y: float) -> void:
 		"%s gold   ·   %s damage   ·   %d tower takedowns" % [fmt(gold), fmt(dmg), towers], 12, COL_DIM)
 
 
-func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
+## A row's background, portrait, name, badges and report flag.
+func _draw_who(font: Font, r: Dictionary, y: float, i: int) -> void:
 	var player: String = r.get("player", "")
 	var rect := Rect2(12, y, _w - 24, ROW_H)
 	_row_rects.append([Rect2(rect.position * _s, rect.size * _s), r])
@@ -782,6 +847,12 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 		nw += 24.0
 	if badge != "":
 		_text(DarkRelay.ui_font(700), Vector2(c0[1] + 45 + nw, base), badge, DarkRelay.FS_MICRO, COL_GOLD if badge == "MVP" else COL_ACE)
+
+
+func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
+	_draw_who(font, r, y, i)
+	_note_gold(Rect2(COLUMNS[5][1], y, COLUMNS[5][2] + 6.0, ROW_H), r)
+	var base := y + 22
 	_cell(font, 1, base, str(r.level), "level", r)
 	_cell(font, 2, base, "%d / %d / %d" % [r.kills, r.deaths, r.assists], "", r)
 	_cell(font, 3, base, "%.1f" % column_value(r, "kda"), "kda", r)
@@ -840,8 +911,17 @@ func _flag_at(at: Vector2) -> Dictionary:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_mouse = event.position / _s
+		return
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
+	if plays == null and has_tabs():
+		for i in tab_names().size():
+			if TopPlaysView.tab_rect(i).has_point(event.position / _s - Vector2(0, HERO_H)):
+				accept_event()
+				show_gold(i == 1)
+				return
 	var r := _flag_at(event.position)
 	if r.is_empty():
 		return
@@ -855,6 +935,9 @@ func _get_tooltip(at: Vector2) -> String:
 	var flagged := _flag_at(at)
 	if not flagged.is_empty():
 		return Reports.tooltip(flagged.person)
+	# The gold card says it better, and the Gold tab has its own numbers.
+	if showing_gold() or not _gold_at(at / _s).is_empty():
+		return ""
 	for e in _row_rects:
 		if (e[0] as Rect2).has_point(at):
 			return breakdown(e[1])

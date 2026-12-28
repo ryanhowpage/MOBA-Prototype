@@ -4905,6 +4905,8 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 				players.append(r)
 		teams.append({"team": t, "name": comp.display_name(t), "color": Game.TEAM_NAMES[t],
 			"series_wins": comp.series_wins[t], "players": players})
+		if Game.pool != null:
+			teams[t].pool_gold_by_source = MatchStats.whole_gold(Game.pool.gained[t])
 	var result := {"game": "Ryan's Relay", "build": BuildInfo.label(), "protocol": PROTOCOL_VERSION,
 		"finished_at": Time.get_datetime_string_from_system(true), "map": current_map(),
 		"map_name": MatchSetup.map_title(current_map()), "team_size": seats_per_team(),

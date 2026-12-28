@@ -280,7 +280,26 @@ class Bracket:
                         side.append(pick)
         return used
 
-    def start(self, m, recreate=False):
+    def overlap(self, m):
+        """Why `m` must wait: the play-in and the upper semifinals never run at the same time. "" when it may start."""
+        others = {x["id"]: x["status"] for x in self.cup.matches()}
+        if m["id"] in ("US1", "US2") and others.get("PI", "done") != "done":
+            return "The play-in isn't finished. The upper semifinals start after it."
+        if m["id"] == "PI" and "live" in (others.get("US1"), others.get("US2")):
+            return "An upper semifinal is being played. The play-in can't run at the same time."
+        return ""
+
+    def override(self, m, body, verb):
+        """The referee's reason for overlapping `m`, or "" when nothing is in its way."""
+        clash = self.overlap(m)
+        reason = body.get("override") or ""
+        if not isinstance(reason, str) or len(reason) > 200:
+            raise Error(400, "Invalid override reason")
+        if clash and not reason.strip():
+            raise EventError(f"{clash} To {verb} it anyway, give a reason.")
+        return reason.strip() if clash else ""
+
+    def start(self, m, recreate=False, override=""):
         if not self.lobby_key:
             raise Error(503, "LOBBY_EVENT_KEY is required to start lobbies")
         if m["status"] != ("live" if recreate else "ready"):
@@ -364,7 +383,7 @@ class Bracket:
         self.state["lobbies"][mid] = dict(port=port, name=info.get("name", mid), live=live,
                                           password=password, admin_password=admin, created_at=now())
         del starting[mid]
-        self.save("recreate" if recreate else "start", match=mid)
+        self.save("recreate" if recreate else "start", match=mid, **({"override": override} if override else {}))
 
 
     @staticmethod
@@ -565,7 +584,11 @@ class Bracket:
             self.save("times", matches=ids, time=at)
             return
         if name in ("start", "recreate"):
-            self.start(self.match(require(body, "match")), recreate=name == "recreate")
+            m = self.match(require(body, "match"))
+            override = ""
+            if name == "start" and m["status"] == "ready":
+                override = self.override(m, body, "start")
+            self.start(m, recreate=name == "recreate", override=override)
             return
         if name == "unmatched":
             key = require(body, "file")
@@ -618,6 +641,8 @@ class Bracket:
         elif name == "void":
             key = require(body, "game")
             self.cup.void_game(mid, key)
+            # Reopening a finished match puts it back in play, so it counts as a start.
+            override = self.override(m, body, "reopen") if m["status"] == "done" and self.match(mid)["status"] != "done" else ""
             # Decisions made after the voided game used a different result history.
             history = self.state["selections"].get(mid, {})
             # Game numbers shift after a void, so drop the voided game's
@@ -644,6 +669,8 @@ class Bracket:
         fields = {"match": mid}
         if name == "void":
             fields["game"] = body["game"]
+            if override:
+                fields["override"] = override
         elif name == "live":
             fields["live"] = body["live"]
         elif "winner" in body:
@@ -707,7 +734,8 @@ class Bracket:
                         status=m["status"], done=m["status"] == "done", winner=m["winner"], live=lobby.get("live", False),
                         game=len(m["games"]) + 1, first_selection=selection)
                 if admin:
-                    matches.append(dict(m, port=lobby.get("port"), lobby_name=lobby.get("name"),
+                    matches.append(dict(m, wait=self.overlap(m) if m["status"] in ("ready", "done") else "",
+                        port=lobby.get("port"), lobby_name=lobby.get("name"),
                         connect=f"{self.host}:{lobby['port']}" if lobby else None, password=lobby.get("password"),
                         admin_password=lobby.get("admin_password"), created_at=lobby.get("created_at"),
                         live=lobby.get("live", False), first_selection=selection))
