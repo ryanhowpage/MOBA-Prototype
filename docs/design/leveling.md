@@ -1,6 +1,6 @@
 # Leveling, Ultimates And Passives
 
-_Skill points, rank unlocks, ultimates and passives. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Skill points, rank unlocks, ultimates and passives._
 
 ## Leveling, ultimates and passives
 

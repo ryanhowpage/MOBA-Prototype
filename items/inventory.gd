@@ -414,7 +414,6 @@ func undo_last() -> bool:
 	var pool_change: int = snap.get("pool_change", 0)
 	if pool_change != 0 and Game.pool != null:
 		Game.pool.gold[champ.team] -= pool_change
-		Game.pool.changed.emit(champ.team)
 	notify_changed()
 	return true
 
@@ -609,13 +608,12 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 				champ.add_timed_stats("item_hit_haste", {"move_speed": it.param("move_speed", 0.5)}, it.param("duration", 2.0))
 			"opener":
 				_opener(it, target)
-			_:
-				_on_damage_dealt_more(it, target, amount, kind)
-		match it.effect:
 			"utility_quest":
 				if _quest_hit_cooldown <= 0.0:
 					_quest_hit_cooldown = it.param("hit_cooldown", 8.0)
 					_earn_quest_gold(it, it.param("gold_per_champion_hit", 12.0))
+			_:
+				_on_damage_dealt_more(it, target)
 
 
 ## "razorwire": an enemy Voyager's basic attack landed on this champion.
@@ -636,7 +634,10 @@ func on_attacked_by(attacker) -> void:
 	var thorns: float = it.param("thorns", 10.0) + it.param("thorns_bonus_armor_ratio", 0.1) * bonus_armor()
 	Game.emit_fx("ability_hit", attacker, null, {"source": champ, "fx_key": "item:razorwire_plating"})
 	if thorns > 0.0:
+		var was_source = Unit.pending_source
+		Unit.pending_source = "reflect"
 		attacker.take_damage_as(it, thorns, champ, Unit.DMG_KINETIC)
+		Unit.pending_source = was_source
 
 
 ## "razorwire": this champion just stunned enemy `target`.
@@ -683,9 +684,6 @@ func on_damaged(source = null, taken := 0.0) -> void:
 	champ.grant_shield(amount, it.param("duration", 3.0), champ)
 
 
-## "grounding" (Dielectric Scope): dropping below `hp_threshold` of max
-## health gives a shield of `shield` + `shield_per_level` x level that
-## absorbs only `damage_type` damage, for `duration` s, every `cooldown` s.
 ## "shroud_heal" (Faraday Shroud): damage from an enemy Voyager heals
 ## `missing_pct` of your missing health (measured at the hit) over
 ## `duration` s. A new hit restarts the heal with the new amount.
@@ -719,6 +717,9 @@ func _tick_shroud_heal(delta: float) -> void:
 		champ.heal(_shroud_rate * dt, null)
 
 
+## "grounding" (Dielectric Scope): dropping below `hp_threshold` of max
+## health gives a shield of `shield` + `shield_per_level` x level that
+## absorbs only `damage_type` damage, for `duration` s, every `cooldown` s.
 func _check_grounding() -> void:
 	if _grounding_cooldown > 0.0:
 		return
@@ -787,7 +788,7 @@ func on_unit_died(u, killer) -> void:
 		var w := ward_item()
 		if w != null and w.param("trickle_gold", 0.0) > 0.0 \
 				and Game.flat_dist(champ.global_position, u.global_position) <= w.param("trickle_radius", 12.0):
-			Game.award_gold(champ, w.param("trickle_gold", 0.0))
+			Game.award_gold(champ, w.param("trickle_gold", 0.0), true, "item")
 		return
 	if Game.flat_dist(champ.global_position, u.global_position) > it.param("radius", 12.0):
 		return
@@ -833,7 +834,7 @@ func _tick_quest_passive(delta: float) -> void:
 	var interval := it.param("passive_gold_interval", 10.0)
 	if amount <= 0.0 or interval <= 0.0:
 		return
-	champ.accrue_passive_gold(delta * amount / interval)
+	champ.accrue_passive_gold(delta * amount / interval, true)
 
 
 ## Gold per `passive_gold_interval` the champion's items add to base passive
@@ -854,7 +855,7 @@ func _passive_gold_item() -> ItemData:
 
 
 func _earn_quest_gold(it: ItemData, amount: float) -> void:
-	Game.award_gold(champ, amount)
+	Game.award_gold(champ, amount, true, "item")
 	quest_gold += amount
 	if quest_gold >= it.param("gold_to_upgrade", 500.0):
 		_complete_quest(it)
@@ -871,7 +872,7 @@ func _complete_quest(it: ItemData) -> void:
 		slots[i] = null
 		pool_paid[i] = 0
 	quest_gold = 0.0
-	Game.award_gold(champ, it.param("completion_gold", 0.0), false)
+	Game.award_gold(champ, it.param("completion_gold", 0.0), false, "item")
 	var upgrade: ItemData = Shop.get_item(it.upgrades_to)
 	if upgrade != null:
 		ward = upgrade
@@ -989,12 +990,12 @@ func find_effects(effect: String) -> Array:
 
 ## Bonus damage from an item passive: it is not an attack or ability, so it
 ## sets no crit and no on-hit source while it lands.
-func _item_damage(target, amount: float, kind: int, it: ItemData = null) -> float:
+func _item_damage(target, amount: float, kind: int, it: ItemData = null, reflected := false) -> float:
 	if amount <= 0.0 or target == null or not is_instance_valid(target) or not target.alive:
 		return 0.0
 	var was_source = Unit.pending_source
 	var was_crit := Unit.pending_crit
-	Unit.pending_source = null
+	Unit.pending_source = "reflect" if reflected else null
 	Unit.pending_crit = Crits.NONE
 	var dealt: float = target.take_damage_as(it if it != null else "Items", amount, champ, kind)
 	Unit.pending_source = was_source
@@ -1039,27 +1040,26 @@ static func ability_hit_now() -> bool:
 	return Unit.pending_source is AbilityData
 
 
-func _on_damage_dealt_more(it: ItemData, target, amount: float, kind: int) -> void:
-	var from_ability := ability_hit_now()
+## The item effects that need an ability to land on an enemy Voyager.
+func _on_damage_dealt_more(it: ItemData, target) -> void:
+	if not ability_hit_now():
+		return
 	match it.effect:
 		"cast_haste":
-			if from_ability and target.is_champion:
-				champ.apply_haste(it.param("move_pct", 0.2), 0.0, it.param("duration", 1.5))
+			champ.apply_haste(it.param("move_pct", 0.2), 0.0, it.param("duration", 1.5))
 		"censer":
-			if from_ability and target.is_champion:
-				target.censer_by = champ
-				target.censer_until = _now() + it.param("duration", 3.0)
-				target.censer_healed = []
-				_fx(target, it)
+			target.censer_by = champ
+			target.censer_until = _now() + it.param("duration", 3.0)
+			target.censer_healed = []
+			_fx(target, it)
 		"double_tap":
-			if from_ability and target.is_champion:
-				_double_tap(it, target)
+			_double_tap(it, target)
 		"immolate":
-			if from_ability and target.is_champion and it.param("ability_bonus", 0.0) > 0.0 \
+			if it.param("ability_bonus", 0.0) > 0.0 \
 					and Game.flat_dist(champ.global_position, target.global_position) <= it.param("radius", 3.0) + target.radius:
 				_item_damage(target, it.param("ability_bonus", 0.0), Unit.DMG_ENERGY, it)
-	if it.effect == "burn" and from_ability and target.is_champion:
-		_apply_burns(target)
+		"burn":
+			_apply_burns(target)
 
 
 ## Every burn item adds into one item burn on the target.
@@ -1332,7 +1332,7 @@ func _reactive_pulse(it: ItemData) -> void:
 			continue
 		if Game.flat_dist(e.global_position, champ.global_position) > r + e.radius:
 			continue
-		_item_damage(e, dmg, Unit.DMG_ENERGY, it)
+		_item_damage(e, dmg, Unit.DMG_ENERGY, it, true)
 		if is_instance_valid(e) and e.alive:
 			e.apply_slow(it.param("slow_pct", 0.3), it.param("slow_duration", 1.5))
 			e.mark_cc(champ, it.param("slow_duration", 1.5), false)

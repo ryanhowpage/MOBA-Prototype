@@ -90,11 +90,6 @@ static func feature_key(m: BaseMaterial3D) -> String:
 	return ",".join(parts)
 
 
-## How many feature sets are being kept (for tests and diagnostics).
-static func held_count() -> int:
-	return _held.size()
-
-
 static func _on_node_added(n: Node) -> void:
 	if n is GeometryInstance3D:
 		_queue.append(n)

@@ -10,8 +10,9 @@ import math
 
 import bmesh
 import vm
-from vm import Vector, lerp, rot, tr
+from vm import Vector, rot, tr
 from voyagers import o6kit as k
+from voyagers.o6kit import clip_rect
 
 INK = "rgb:FFFFFF"        # painted, with the ink outline
 PLAIN = "part:Plain"      # painted, no outline: details lying on something
@@ -47,12 +48,6 @@ def rod(y0, y1, r, segs=6, r1=None, ends=True):
     return bm
 
 
-def bands(pen, spans, r, segs=6, role=INK):
-    """A pole painted in bands: (y0, y1, color) each."""
-    for i, (y0, y1, c) in enumerate(spans):
-        pen(rod(y0, y1, r, segs, ends=i in (0, len(spans) - 1)), c, role=role, flat=False)
-
-
 def decals(outlines):
     """Flat painted shapes facing +Z, one-sided: outlines counter-clockwise."""
     bm = bmesh.new()
@@ -69,30 +64,12 @@ def dots(spots, r, n=6):
     return decals([[(x + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n)) for i in range(n)] for x, y in spots])
 
 
-def clip(poly, x0, x1, y0, y1):
-    """A convex outline cut to a rectangle."""
-    for axis, lim, sign in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
-        out = []
-        for i, p in enumerate(poly):
-            q = poly[(i + 1) % len(poly)]
-            a, c = (p[axis] - lim) * sign, (q[axis] - lim) * sign
-            if a >= 0:
-                out.append(p)
-            if a * c < 0:
-                t = a / (a - c)
-                out.append((lerp(p[0], q[0], t), lerp(p[1], q[1], t)))
-        poly = out
-        if len(poly) < 3:
-            return []
-    return poly
-
-
 def hazard(w, h, pitch, lean=1.0):
     """Hazard stripes for a w x h plate, centered, facing +Z."""
     out, n = [], int((w + h * lean) / pitch) + 2
     for i in range(-n, n):
         x = i * pitch
-        o = clip([(x, -h / 2), (x + pitch * .5, -h / 2), (x + pitch * .5 + h * lean, h / 2), (x + h * lean, h / 2)], -w / 2, w / 2, -h / 2, h / 2)
+        o = clip_rect([(x, -h / 2), (x + pitch * .5, -h / 2), (x + pitch * .5 + h * lean, h / 2), (x + h * lean, h / 2)], -w / 2, w / 2, -h / 2, h / 2)
         if o:
             out.append(o)
     return decals(out)

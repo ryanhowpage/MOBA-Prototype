@@ -80,12 +80,15 @@ stun_per_rank = 0.25
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
-display_name = "Heavy Haul"
-description = "Your abilities slow enemy Voyagers by 30% for 1.5 s."
-trigger = "ability_hit"
-effect = "slow_target"
-duration = 1.5
-slow_pct = 0.3
+display_name = "Scrap Plating"
+description = "Each time you or an ally stuns, roots or slows an enemy Voyager within 8 m of you, you bolt on a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. A new plate restarts the 6 s. The same enemy gives at most one plate per second."
+trigger = "always"
+effect = "scrap_plating"
+count = 5
+amount = 4.0
+radius = 8.0
+stack_duration = 6.0
+plate_gap = 1.0
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -175,7 +178,7 @@ backstory = "Salvor's tug, the Patience, has hauled more wrecks out of the nebul
 description = "Pick-off engage. Tow Line hooks an enemy in, or latches onto a wall and hauls you to it. Hull Patch shields you and your next attack roots, Magclamp stuns around you, and holding Reel In charges a longer stun on everyone it pulls."
 max_hp = 660.0
 hp_per_level = 105.0
-hp_regen = 1.8
+hp_regen = 2.8
 max_mana = 350.0
 mana_per_level = 25.0
 mana_regen = 3.8

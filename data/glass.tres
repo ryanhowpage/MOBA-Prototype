@@ -88,7 +88,7 @@ bot_weight = 1.0
 script = ExtResource("t_opt")
 display_name = "Serrated Knife"
 description = "Phase Knife also slows by 20% for 1 s and cuts the healing of Voyagers it hits by 40% for 3 s."
-ability_mods = {"Q": {"slow_pct": 0.2, "slow_duration": 1.0, "heal_cut_pct": 0.4, "heal_cut_duration": 3.0}}
+ability_mods = {"Q": {"slow_pct": 0.2, "slow_duration": 1.0, "heal_cut_pct": 0.4}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_10"]
@@ -166,7 +166,7 @@ backstory = "Glass was born on Buoy Seven to a Drifter buoy crew and grew up in 
 description = "Skirmishing assassin. Poke with Phase Knife, Slipstream in, and Shatter around you to finish anyone already hurt."
 max_hp = 560.0
 hp_per_level = 90.0
-hp_regen = 1.5
+hp_regen = 2.5
 max_mana = 300.0
 mana_per_level = 22.0
 mana_regen = 3.6

@@ -22,7 +22,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--port="):
 			port = a.get_slice("=", 1).to_int()
-	get_tree().create_timer(150.0, true, false, true).timeout.connect(func() -> void:
+	get_tree().create_timer(170.0, true, false, true).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
 	_net = DedicatedServer.instance(get_tree())
@@ -55,11 +55,14 @@ func _recent(hud: SpectatorHud) -> void:
 	var control := hud.control
 	var who = hud.voyagers()[1]
 	hud.set_follow(who)
+	await _key(hud, "recent")
+	_check(control._sign.text().begins_with("Live, ") and not control._back.visible, "the Control Window says it is live (%s)" % control._sign.text())
 	control._recent.pressed.emit()
 	_check(is_equal_approx(replay.clip.to - replay.clip.from, 10.0), "Last 10 Seconds picks ten seconds")
 	_check(not replay.on_air(), "picking a moment doesn't put it on the air")
 	control._speeds[2].pressed.emit()
 	var was := Game.match_time
+	var history := hud.gold_history.duplicate(true)
 	control._air.pressed.emit()
 	_check(replay.on_air() and Game.match_time < was - 8.0, "the match goes back (%.1f to %.1f)" % [was, Game.match_time])
 	await _until(func() -> bool: return replay._landing < 0.0, 5.0)
@@ -73,13 +76,37 @@ func _recent(hud: SpectatorHud) -> void:
 	_check(not hud._board.visible and not hud._minimap.visible and hud._stream.visible, "viewers see the score bar and no panels")
 	_check(_net.tape.index.packed.size() > kept + 10, "the match keeps recording")
 	_check(Game.match_time < was - 5.0, "nothing live shows during a replay (%.1f)" % Game.match_time)
-	_check(control._clock.text.begins_with("Replay"), "the Control Window says so")
+	_check(control._sign.text().begins_with("Replay, ") and control._sign.text().ends_with(" s behind live") and control._back.visible and control._pages[ControlWindow.REPLAY].visible,
+		"the Control Window says so, and how far behind (%s)" % control._sign.text())
 	await _until(func() -> bool: return not replay.on_air(), 20.0)
 	_check(not replay.on_air(), "it goes back to live by itself")
+	_check(not history.is_empty() and hud.gold_history.has(history.back()), "the live gold graph survives a replay")
 	_live(hud, was)
 	_check(hud.following == who, "with the camera where it was")
 	await _wait(0.5)
 	_check(hud._board.visible and hud._minimap.visible, "the panels come back")
+
+
+## A key picks first, and plays only when it is pressed again soon.
+func _key(hud: SpectatorHud, what: String) -> void:
+	var replay := hud.replay
+	replay.press_key(what)
+	await _wait(0.3)
+	_check(not replay.on_air() and replay.armed == what and hud.control._recent.text.begins_with("Press Again") and hud.control._pages[ControlWindow.REPLAY].visible,
+		"one press of a key only picks (%s)" % hud.control._said.text)
+	await _wait(InstantReplay.ARM_SECONDS)
+	_check(replay.armed == "" and hud.control._recent.text.begins_with("Last 10 Seconds"), "and is forgotten after a few seconds")
+	replay.press_key(what)
+	hud.control._recent.pressed.emit()
+	_check(replay.armed == "" and hud.control._said.text == "", "picking with the mouse forgets it too")
+	replay.press_key(what)
+	replay.press_key(what)
+	_check(replay.on_air() and replay.armed == "" and hud.control._said.text == "", "a second press plays it")
+	await _wait(0.5)
+	var needs := hud.control.get_contents_minimum_size()
+	_check(needs.x <= hud.control.min_size.x and needs.y <= hud.control.min_size.y, "the smallest window has room for all of it (%s)" % needs)
+	replay.back_to_live()
+	await _until(func() -> bool: return not replay.on_air(), 5.0)
 
 
 func _kill(hud: SpectatorHud) -> void:
@@ -120,8 +147,11 @@ func _packing() -> void:
 	var raw := 0
 	for size in tape._sizes:
 		raw += size
-	_check(packed > 100 and tape.packed_bytes() * 3 < raw, "old messages are packed (%d of %d, %d KB from %d KB in %.0f s)"
-		% [packed, tape.size(), tape.packed_bytes() / 1024, raw / 1024, _net.tape.now()])
+	var kept := 0
+	for block in tape._blocks:
+		kept += block.size()
+	_check(packed > 100 and kept * 3 < raw, "old messages are packed (%d of %d, %d KB from %d KB in %.0f s)"
+		% [packed, tape.size(), kept / 1024, raw / 1024, _net.tape.now()])
 	var state := _net.tape.index.state_at(_net.tape.start + 1.0)
 	_check(state.units.size() > 10 and state.rows.size() == state.units.size(), "and read back (%d units)" % state.units.size())
 

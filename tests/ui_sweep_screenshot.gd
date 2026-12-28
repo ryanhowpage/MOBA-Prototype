@@ -42,12 +42,12 @@ func _begin() -> void:
 		var menu = tree.current_scene
 		menu._show_main()
 		await _shot(sz, "01_main")
-		menu._show_list(menu._play_box)
+		menu._show_list()
 		await _shot(sz, "02_play")
 		menu._show_single_maps()
 		await _shot(sz, "03_single_maps")
 		menu._single_map.hide()
-		menu._show_list(menu._play_box)
+		menu._show_list()
 		menu._show_join()
 		await _shot(sz, "05_online")
 		menu._direct_toggle.button_pressed = true

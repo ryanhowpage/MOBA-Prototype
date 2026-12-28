@@ -253,7 +253,7 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 ## Leaves a star every stride and joins it to the last one, wherever the
 ## viewer can see: an enemy's path through the fog stays hidden.
-class StarPath extends Node3D:
+class StarPath extends SkinKit.Trail:
 	const STEP := 1.15
 	var kit
 	var _last := Vector3.INF
@@ -268,7 +268,7 @@ class StarPath extends Node3D:
 		if n != null:
 			_team = n.team
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		var here := global_position
 		if _last == Vector3.INF:
 			_last = here

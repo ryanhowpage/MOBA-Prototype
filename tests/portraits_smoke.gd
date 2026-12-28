@@ -6,6 +6,8 @@ extends Node
 ## 1024 x 576 splash art for the loading screen (art/splash/<id>.jpg). Run
 ## from the project folder:
 ##   godot --headless --path . res://tests/portraits_smoke.tscn
+## Splash art, skins included, must be imported lossy: lossless is about 6
+## times bigger in every download.
 ## A new Voyager fails here until its portraits and splash are drawn with
 ## tools/champion_portraits (`-- all` draws every set; see its header).
 ## Prints PASS/FAIL lines; exits 1 on any failure.
@@ -36,6 +38,13 @@ func _ready() -> void:
 		var splash := AbilityIcons.splash(d)
 		_check(splash != null and splash.get_width() == 1024,
 			"%s's loading card shows its splash art" % d.display_name)
+	for dir in ["res://art/splash/", "res://art/splash/skins/"]:
+		var lossless := PackedStringArray()
+		for f in DirAccess.get_files_at(dir):
+			var imp := ConfigFile.new()
+			if f.ends_with(".import") and (imp.load(dir + f) != OK or imp.get_value("params", "compress/mode", 0) != 1):
+				lossless.append(f)
+		_check(lossless.is_empty(), "%s: no picture is imported lossless (needs compress/mode=1): %s" % [dir, lossless])
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 

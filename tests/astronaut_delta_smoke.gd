@@ -174,11 +174,11 @@ func _tether(me: Vector3) -> void:
 	_ready_all()
 	_check(astro.cast("Q", green.global_position), "Safety Tether cast at green")
 	await _wait(0.7)
-	_check(green.is_leashed() and green.leash_by == astro, "green is leashed to Astronaut")
+	_check(green.leash_time > 0.0 and green.leash_by == astro, "green is leashed to Astronaut")
 	green.stun_time = 0.0
 	green.global_position = astro.global_position + Vector3(7.5, 0, 0)
 	await _frames(2)
-	_check(green.stun_time > 0.9 and not green.is_leashed(), "and the snap stuns green (%.2f s)" % green.stun_time)
+	_check(green.stun_time > 0.9 and green.leash_time <= 0.0, "and the snap stuns green (%.2f s)" % green.stun_time)
 
 
 func _pin(me: Vector3) -> void:

@@ -107,12 +107,6 @@ extends Resource
 @export var objective_warning_seconds := 0.0
 
 @export_group("Relay gate")
-## Legacy resource fields. The on-map fight has no entry charge.
-@export var gate_start_cost := 0
-@export var gate_follow_cost := 0
-## Entering or leaving takes a short channel next to the gate or the arena's
-## exit portal (damage cancels it).
-@export var gate_channel := 1.0
 @export var gate_use_range := 4.5
 ## How long a fight lasts before the creature disappears without a winner.
 @export var gate_fight_seconds := 90.0
@@ -183,8 +177,6 @@ extends Resource
 ## Usable at the start of the match until this time, then off until the
 ## second Salvage drone pack spawns, then on for good.
 @export var teleport_opening_window := 90.0
-## How long the arrival marker (visible to the enemy) shows before you land.
-@export var teleport_marker_seconds := 3.0
 ## Whether the base teleport can land at your furthest tower on each lane.
 ## Off since 12/20: free trips to lane took away the choice between pushing a
 ## wave and rotating, so only Signal Cell beacons are destinations.

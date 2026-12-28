@@ -120,10 +120,12 @@ def haul_home(r):
     return room(r, mix(thump(0.4, 125, 40, 0.10) * 0.45, drag * 0.5, air * 0.55, at(crash, 0.37) * 1.7, at(heap, 0.42), at(chain(r, 0.8, [(0, 60), (0.8, 6)], 1500, 1.3, [(0, 1), (0.8, 0.2)]), 0.4) * 0.6, at(magnet(r, 0.7, 75), 0.36) * 0.6), "hangar", 0.22)
 
 
-@sound("champions/salvor_passive_slow_target", "soft", 2)
-def heavy_haul(r):
-    # Scrap weights drop at their feet and the chain drags.
-    return room(r, mix(strike(r, "iron", 236, 0.35, 0.5, 0.25) * 0.8, at(strike(r, "iron", 198, 0.35, 0.5, 0.25), 0.06) * 0.7, thump(0.2, 130, 60, 0.05) * 0.8, at(chain(r, 0.35, [(0, 40), (0.35, 10)], 1500, 1.3, [(0, 1), (0.35, 0.3)]), 0.04) * 0.6), "tight")
+@sound("champions/salvor_passive_plate", "soft", 2)
+def scrap_plating(r):
+    # A crooked plate slaps on over the last one and two bolts are run home.
+    f = r.uniform(0.94, 1.06)
+    bolts = mix(*[at(strike(r, "steel", 880 * f + 90 * i, 0.09, 0.8, 0.09), 0.09 + 0.055 * i) * 0.5 for i in range(2)])
+    return room(r, mix(strike(r, "plate", 224 * f, 0.4, 0.7, 0.3), thump(0.2, 135, 60, 0.05) * 0.8, smack(r, 0.04, 500, 5000, 0.008) * 0.6, bolts), "tight")
 
 
 @sound("champions/salvor_fall", "land")

@@ -27,7 +27,7 @@ static func pour(root: Node3D, mesh: Mesh, life: float, look: Dictionary) -> Met
 	out.mat.shader = SHADER
 	out.mat.set_shader_parameter("life", life)
 	for k: String in look:
-		out.mat.set_shader_parameter(k, look[k])
+		out.mat.set_shader_parameter(k, SkinKit.toned(look[k]) if look[k] is Color else look[k])
 	if mesh == null:
 		out.mat.set_shader_parameter("ring", 1.0)
 		var r: float = look.get("r_to", 2.0) + 1.0

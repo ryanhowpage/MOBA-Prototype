@@ -41,6 +41,10 @@ const MINION_SPAWN_X := 39.0 * LENGTH_SCALE
 ## unseen beside the wave. Blue's north patch as (x from, x to, z from, z to);
 ## the others are its mirror images across the lane and the middle.
 const BRUSH := Vector4(-29.0, -21.0, 5.0, 9.6)
+## Brush beside each flank camp: a strip that fills the way in between the
+## cover block and the rim wall, mostly outside the Beacon's reveal, so a
+## Voyager can wait by the camp unseen. Laid out and mirrored like BRUSH.
+const FLANK_BRUSH := Vector4(-11.3, -7.7, 10.3, 17.5)
 ## The lighter plaza round each base (the deck shader), centered on the core:
 ## 15.2 m, 1.6x the first plaza, so it takes in the core towers, the core and
 ## the fountain and stops just behind the base wall.
@@ -157,7 +161,7 @@ static func build(parent: Node3D) -> Dictionary:
 	return result
 
 
-## The Spire's four brush patches (BRUSH mirrored), into Game.clouds for
+## The Spire's eight brush patches (BRUSH and FLANK_BRUSH mirrored), into Game.clouds for
 ## vision and drawn like Relay Prime's clouds.
 static func _brush(parent: Node3D) -> void:
 	var clouds: Array[PackedVector2Array] = []
@@ -177,7 +181,18 @@ static func _brush(parent: Node3D) -> void:
 				var a := TAU * (i + 0.5) / 8.0
 				poly.append(Vector2(cx + cos(a) * hx * 1.08, cz + sin(a) * hz * 1.08))
 			clouds.append(poly)
+	for sx in [1.0, -1.0]:
+		for sz in [1.0, -1.0]:
+			# Square ends, so the strip meets the cover block and the rim.
+			var a := Vector2(FLANK_BRUSH.x * sx, FLANK_BRUSH.z * sz)
+			var b := Vector2(FLANK_BRUSH.y * sx, FLANK_BRUSH.w * sz)
+			var strip := PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)])
+			if not Geometry2D.is_polygon_clockwise(strip):
+				strip.reverse()
+			clouds.append(strip)
 	Game.clouds = clouds
+	if not Game.presentation:
+		return
 	var root := Node3D.new()
 	root.name = "SpireBrush"
 	parent.add_child(root)
@@ -240,7 +255,7 @@ static func _beacon(parent: Node3D, result: Dictionary) -> void:
 	result["pits"] = {"reactor": Vector3.ZERO, "radius": rules.radius}
 
 
-## The Spire's edge: the same plated rim wall as Relay Prime's (Terrain.rim_wall)
+## The Spire's edge: a plated rim wall (SpireLook.rim)
 ## round the map_half box, and Game.map_bounds at its inner face, so walks,
 ## dashes, blinks, leaps, knockbacks and pulls all end on the deck instead of
 ## out in the nebula (every clamp and each unit's per-frame push out of terrain
@@ -266,54 +281,6 @@ static func _deck(parent: Node3D, half: Vector2) -> void:
 ## never sees its edge.
 const FLOOR_SIZE := Vector2(170.0 * LENGTH_SCALE, 90)
 
-## Off-lane: open nebula. Near-black space with slow violet haze and a few
-## faint stars.
-const NEBULA_SHADER := """
-shader_type spatial;
-render_mode unshaded, shadows_disabled;
-
-uniform vec3 void_col : source_color;
-uniform vec3 haze_col : source_color;
-varying vec3 world_pos;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-#AA
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.5;
-	for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
-	return v;
-}
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	vec2 p = world_pos.xz * 0.06;
-	float t = TIME * 0.015;
-	float h = fbm(p + vec2(t, -t * 0.6) + fbm(p * 1.7 - t) * 0.8);
-	float haze = smoothstep(0.38, 0.85, h);
-	vec3 col = mix(void_col, haze_col, haze * 0.55);
-	// Sparse stars that twinkle slowly.
-	vec2 sp = world_pos.xz * 0.8;
-	vec2 cell = floor(sp);
-	float s = hash(cell);
-	vec2 center = vec2(hash(cell + 7.1), hash(cell + 3.3)) * 0.8 + 0.1;
-	// Pixel width from the unbroken coordinate: fract() jumps at cell edges.
-	float pw = max(length(fwidth(sp)), 1e-5);
-	float dot_ = (1.0 - smoothstep(0.04 - max(0.02, pw * 0.7), 0.04 + max(0.02, pw * 0.7), length(fract(sp) - center))) * clamp(0.08 / pw, 0.0, 1.0);
-	float star = step(0.9, s) * dot_ * (0.6 + 0.4 * sin(TIME * (1.0 + s * 3.0) + s * 40.0));
-	col += vec3(0.75, 0.8, 1.0) * star * 0.8;
-	ALBEDO = col;
-}
-"""
 
 static func _ground(parent: Node3D) -> void:
 	SpireLook.ground(parent, Vector2(FOUNTAIN_X * 2.0, 7.0))
@@ -325,6 +292,8 @@ static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
 	turret.configure(t)
 	parent.add_child(turret)
 	turret.global_position = Vector3(pos.x, 0.0, pos.z)
+	if not Game.presentation:
+		return
 	var team_col := Game.team_color(t)
 	var mi := MeshInstance3D.new()
 	var disc := CylinderMesh.new()

@@ -1,5 +1,5 @@
 extends Node
-## Headless match fixture for formation, event delivery, windows and legacy triggers.
+## Headless match fixture for formation, event delivery and windows.
 var failures := 0
 var events := []
 
@@ -113,17 +113,6 @@ func run() -> void:
 	syn.arm(astro, "Q", "test", 1.0)
 	Game.match_time += 1.0
 	check(not syn.consume_armed(astro, "Q", "test"), "arm expires at window boundary")
-	var legacy := SynergyData.new()
-	legacy.trigger = "proximity"
-	legacy.stats = {"armor": 2}
-	var old := syn._pair(legacy, astro, rover, [])
-	syn.bonds.append(old)
-	syn._process(0)
-	check(old.on, "legacy proximity still activates")
-	legacy.trigger = "combo"
-	target.mark_cc(astro, 2, true)
-	syn.on_ability_hit(rover, target)
-	check(old.fires == 1, "legacy combo still fires")
 	print("Synergy failures: ", failures)
 	get_tree().quit(1 if failures else 0)
 

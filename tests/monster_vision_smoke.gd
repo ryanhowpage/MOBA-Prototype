@@ -86,6 +86,7 @@ func _gust() -> void:
 	var inside := _fighter(origin + Vector3(0, 0, 2))
 	inside.is_champion = true
 	outside.is_champion = true
+	Game.voyagers.append_array([inside, outside])
 	var impacts := []
 	var record := func(kind, unit, at, _info):
 		if kind == "npc_impact" and unit == beast:

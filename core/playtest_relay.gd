@@ -33,8 +33,6 @@ var _queue: Array = []
 var _busy := false
 var _current := {}
 var _url := ""
-## Notes posted in this run (tests read it).
-var sent_count := 0
 
 
 ## Starts (or tops up) a send run. Safe to call often.
@@ -140,7 +138,6 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, _body: Packed
 	_current = {}
 	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
 		mark_sent(item["key"])
-		sent_count += 1
 		if not _queue.is_empty():
 			await get_tree().create_timer(SEND_GAP).timeout
 			_next()

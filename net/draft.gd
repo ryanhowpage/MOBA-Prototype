@@ -68,7 +68,6 @@ var turns: Array = []
 var turn := -1
 var phase := PHASE_WAITING
 var time_left := 0.0
-## Index in `turns` of the first pick turn.
 static var JAMMER: JammerRules = preload("res://data/jammer_rules.tres")
 var jammer_enabled := false
 var jammer_spots := [-1, -1]
@@ -104,7 +103,6 @@ func jammer_ping(team: int, seat: int, spot: int) -> Dictionary:
 func _jammer_row(team: int) -> Dictionary:
 	return {"spot": jammer_spots[team], "hover": jammer_hovers[team], "captain_seat": jammer_captain(team)}
 
-var _first_pick_turn := 0
 ## Sequential, visible bans in two phases (see the top of this file).
 var tournament := false
 ## Tournament order without a referee (ranked): a pick clock that runs out
@@ -185,18 +183,11 @@ func _build_turns(first_team: int) -> void:
 			for b in n_bans:
 				slots.append({"team": t, "seat": -1, "ban": b})
 		turns.append({"phase": PHASE_BAN, "team": -1, "slots": slots})
-	_first_pick_turn = turns.size()
 	var next_seat: Array = []
 	next_seat.resize(team_count)
 	next_seat.fill(0)
 	for rel in snake_order(team_count, team_size):
-		var t := (first_team + rel) % team_count
-		var slot := {"team": t, "seat": next_seat[t], "ban": -1}
-		next_seat[t] += 1
-		if not turns.is_empty() and turns[-1].phase == PHASE_PICK and turns[-1].team == t:
-			turns[-1].slots.append(slot)
-		else:
-			turns.append({"phase": PHASE_PICK, "team": t, "slots": [slot]})
+		_append_pick((first_team + rel) % team_count, next_seat)
 
 
 func _build_tournament_turns(first_team: int) -> void:
@@ -213,7 +204,6 @@ func _build_tournament_turns(first_team: int) -> void:
 	var reverse: Array = order.duplicate()
 	reverse.reverse()
 	if team_count == 3 and team_size == 3:
-		_first_pick_turn = 0
 		var next := [0, 0, 0]
 		_append_pick(order[1], next)
 		for b in n_bans:
@@ -226,7 +216,6 @@ func _build_tournament_turns(first_team: int) -> void:
 	for b in first_phase:
 		for t in order:
 			turns.append({"phase": PHASE_BAN, "team": t, "slots": [{"team": t, "seat": -1, "ban": b}]})
-	_first_pick_turn = turns.size()
 	var picks := snake_order(team_count, team_size)
 	var split := team_count * ceili(team_size / 2.0)
 	var next_seat: Array = []
@@ -238,13 +227,7 @@ func _build_tournament_turns(first_team: int) -> void:
 			for b in range(first_phase, n_bans):
 				for t in reverse:
 					turns.append({"phase": PHASE_BAN, "team": t, "slots": [{"team": t, "seat": -1, "ban": b}]})
-		var t: int = (first_team + picks[i]) % team_count
-		var slot := {"team": t, "seat": next_seat[t], "ban": -1}
-		next_seat[t] += 1
-		if not turns.is_empty() and turns[-1].phase == PHASE_PICK and turns[-1].team == t:
-			turns[-1].slots.append(slot)
-		else:
-			turns.append({"phase": PHASE_PICK, "team": t, "slots": [slot]})
+		_append_pick((first_team + picks[i]) % team_count, next_seat)
 	if split >= picks.size():
 		for b in range(first_phase, n_bans):
 			for t in reverse:

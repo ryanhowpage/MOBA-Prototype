@@ -61,6 +61,7 @@ var _status: Label
 ## Big bar under the status during the draft, in the acting team's color:
 ## "RED TEAM IS BANNING", "YOUR TURN TO BAN", "BLUE TEAM IS PICKING".
 var _turn_banner: PanelContainer
+var _turn_drawn := []  # [text, color] the turn banner shows
 var _turn_label: Label
 ## True while the banner asks the local player to act (it pulses).
 var _turn_mine := false
@@ -439,9 +440,9 @@ func _build() -> void:
 	# see it live); Place Jammer sends it as the final spot.
 	_jammer.spot_chosen.connect(func(i: int) -> void:
 		_jammer_choice = i
-		_net_call("send_jammer_hover", i)
+		net.send_jammer_hover(i)
 		_refresh())
-	_jammer.spot_pinged.connect(func(i: int) -> void: _net_call("send_jammer_ping", i))
+	_jammer.spot_pinged.connect(func(i: int) -> void: net.send_jammer_ping(i))
 	_jammer.confirm_requested.connect(_place_jammer)
 	_jammer.fog_changed.connect(_refresh)
 
@@ -462,8 +463,6 @@ func _build() -> void:
 	buttons.add_theme_constant_override("separation", 12)
 	flow.add_child(buttons)
 	_spell_picker = SpellPicker.new()
-	_spell_picker.show_heading = false
-	_spell_picker.show_suggested = false
 	_spell_picker.button_width = 140.0
 	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_spell_picker.changed.connect(func(ids: Array) -> void: net.send_spells(ids))
@@ -979,18 +978,12 @@ func _jammer_captain() -> bool:
 	return int(j.get("captain_seat", -2)) == int(net.lobby.get("seat", -1))
 
 
-## Calls a client method the draft's network side provides (absent on an old build).
-func _net_call(method: String, arg) -> void:
-	if net != null and net.has_method(method):
-		net.call(method, arg)
-
-
 func _place_jammer() -> void:
 	if not _jammer_on() or not _jammer_captain() or _jammer_placed:
 		return
 	if _jammer_choice < 0:
 		return
-	_net_call("send_jammer_spot", _jammer_choice)
+	net.send_jammer_spot(_jammer_choice)
 	_jammer_placed = true
 	_refresh()
 
@@ -1039,7 +1032,7 @@ func _draw_jammer() -> void:
 			_jammer_ping_id = int(ping.get("id", -1))
 			_jammer.ping(_jammer.local_team, int(ping.get("spot", -1)))
 	_jammer.set_placed(_jammer_placed)
-	_jammer.set_time_left(_jammer_time())
+	_jammer.set_time_left(_jammer_left)
 	_draw_jammer_lines()
 
 
@@ -1068,10 +1061,6 @@ func _draw_jammer_lines() -> void:
 		else:
 			line.text = "Not placed"
 		line.add_theme_color_override("font_color", VoyagerSelectLayout.DIM if not shown else VoyagerSelectLayout.TEXT)
-
-
-func _jammer_time() -> float:
-	return _jammer_left
 
 
 ## True if we may change the lobby settings and start: the server says so
@@ -1175,8 +1164,8 @@ func _on_draft(state: Dictionary) -> void:
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
 		_close_reactor()
-		# A Voyager chosen to ban must not carry over as the pick choice.
-		if _last_draft_phase == "ban":
+		# Never carry a choice between bans and picks in either direction.
+		if _last_draft_phase == "ban" or draft_phase == "ban":
 			_selected = ""
 		_last_draft_phase = draft_phase
 	# Our pick is locked or taken by someone else: drop the selection.
@@ -1473,7 +1462,11 @@ func _draw_teams(drafting: bool) -> void:
 			if drafting and t < st.get("teams", []).size():
 				var ds: Dictionary = st.teams[t][s]
 				picked = _by_path.get(ds.pick if ds.pick != "" else ds.hover)
-				if ds.pick != "":
+				if active.has("%d:%d" % [t, s]):
+					line = "Banning" if active["%d:%d" % [t, s]] >= 0 else "Picking"
+					if ds.hover != "":
+						line += " · " + _name_of(ds.hover)
+				elif ds.pick != "":
 					line = "Locked " + _name_of(ds.pick)
 				elif ds.hover != "":
 					line = "Hovering " + _name_of(ds.hover)
@@ -1482,12 +1475,10 @@ func _draw_teams(drafting: bool) -> void:
 				var sp: Array = ds.get("spells", [])
 				if not sp.is_empty():
 					spells = " / ".join(sp.map(func(id): return Spells.by_id(id).short_name if Spells.by_id(id) != null else id))
-				if active.has("%d:%d" % [t, s]):
-					line += "  ·  banning" if active["%d:%d" % [t, s]] >= 0 else "  ·  picking"
 			elif seat.peer != 0:
 				line = "Ready" if seat.ready else "Not Ready"
 			elif not drafting:
-				line = "Click to take this seat" if _phase() == DedicatedServer.PHASE_LOBBY and not you else ""
+				line = "Click to take this seat" if _phase() == DedicatedServer.PHASE_LOBBY and not you and not _from_queue() else ""
 			var parts := VoyagerSelectLayout.seat(you)
 			parts.portrait.voyager = picked
 			parts.name.text = who
@@ -1630,6 +1621,9 @@ func _draw_turn_banner() -> void:
 		text += "   ·   %d s" % secs
 	elif _reserve_team() >= 0:
 		text += "   ·   ON RESERVE"
+	if [text, col] == _turn_drawn:
+		return
+	_turn_drawn = [text, col]
 	_turn_label.text = text
 	_turn_label.add_theme_color_override("font_color", col.lightened(0.35))
 	var sb := StyleBoxFlat.new()
@@ -1701,7 +1695,7 @@ func _draw_cards() -> void:
 		elif _banned(path):
 			tag = "Banned"
 		elif taken.has(path):
-			tag += " · Taken"
+			tag = "Taken"
 		elif need_key:
 			tag = "Locked"
 			card.tooltip_text = "Open it with a Voyager Key. You can still ban it."
@@ -1746,10 +1740,10 @@ func _draw_reactor(seat: Dictionary, d, path: String) -> void:
 		var pages := PlayerProfile.reactor_pages()
 		var s := PlayerProfile.reactor_page_for(ReactorPanel.voyager_id(d))
 		if s >= 0 and s < pages.size() and ReactorPage.problem(pages[s].get("page", {}), d) == "":
-			_net_call("send_reactor_page", ReactorPage.normalized(pages[s].page))
+			net.send_reactor_page(ReactorPage.normalized(pages[s].page))
 		else:
 			# Recommended for this Voyager: the server's default ({}).
-			_net_call("send_reactor_page", {})
+			net.send_reactor_page({})
 	var m := ReactorPage.rules().find(String(page.get("module", "")))
 	_reactor_tile.icon = AbilityIcons.reactor(m) if m != null else null
 	var trees := PackedStringArray()
@@ -1814,7 +1808,7 @@ func _open_reactor() -> void:
 	var panel := ReactorPanel.new()
 	panel.name = "ReactorPanel"
 	panel.voyager = _by_path.get(path)
-	panel.changed.connect(func(page: Dictionary, slot: int) -> void: _net_call("send_reactor_page", {} if slot < 0 else page))
+	panel.changed.connect(func(page: Dictionary, slot: int) -> void: net.send_reactor_page({} if slot < 0 else page))
 	panel.done.connect(func(_p: Dictionary, _s: int) -> void: _reactor_panel = null)
 	_reactor_panel = panel
 	add_child(panel)
@@ -1886,7 +1880,7 @@ func _update_banner() -> void:
 			if _notice_left > 0.0:
 				_status.text = _notice_text
 				if _jammer_on():
-					_jammer.set_time_left(_jammer_time())
+					_jammer.set_time_left(_jammer_left)
 				return
 			var st := net.draft_state
 			var secs := ceili(_time_left)
@@ -1918,7 +1912,7 @@ func _update_banner() -> void:
 							_status.text = "Pick a spot on your half, then press Place Jammer  (Enter)"
 						else:
 							_status.text = "Your captain is placing the team Jammer. Click a spot to ping it."
-						_jammer.set_time_left(_jammer_time())
+						_jammer.set_time_left(_jammer_left)
 			if st.get("pick_paused", false) and not st.active.is_empty():
 				var pending: Array = st.active[0]
 				_status.text = "Draft paused: %s has nothing hovered" % st.teams[pending[0]][pending[1]].name

@@ -199,10 +199,3 @@ func _scatter(paper: Node3D, bag: Vector3, end: Vector3, d: float, delay: float,
 	paper.scale = Vector3.ONE * (1.36 * smoothstep(0.0, 0.17, t) + 0.001)
 	paper.position = bag.lerp(end, t) + Vector3(0.13 * side, 0.57 + 0.23 * absf(side), 0) * sin(PI * t)
 	paper.rotation = Vector3(-PI * 0.5 + 1.91 * sin(PI * t), side * PI * t, 0.84 * side * sin(TAU * t))
-
-
-func on_revive() -> void:
-	super()
-	if props.has("postbox"):
-		props["postbox"].visible = false
-		props["cranes"].visible = false

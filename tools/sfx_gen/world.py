@@ -69,20 +69,6 @@ def wrap_tail(x, length, xfade=1.5):
     return out
 
 
-def events(length, times, make, rng_seed=0):
-    """Scatters one-shot events (`make(rng)` returns a short sound) at `times`
-    across a loop, wrapping their tails round to the start."""
-    r = np.random.default_rng(rng_seed)
-    n = n_of(length)
-    out = np.zeros(n)
-    for t in times:
-        s = make(r)
-        i = n_of(t)
-        for j in range(0, len(s)):
-            out[(i + j) % n] += s[j]
-    return out
-
-
 def write_loop(path, x, peak=0.7):
     """Writes a loop at 22.05 kHz (no trimming: the length is the loop)."""
     # Filter two copies end to end and keep the second, so the filter has

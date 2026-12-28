@@ -142,10 +142,10 @@ func _run() -> void:
 	# --- tier lists
 	tool.show_tab(1)
 	await get_tree().process_frame
-	_check(tool.open_list_name() == DraftToolStore.SIM_LIST and store.is_read_only(DraftToolStore.SIM_LIST), "Tier Lists opens on the read-only Sim Strength list")
+	_check(tool._tier_list == DraftToolStore.SIM_LIST and store.is_read_only(DraftToolStore.SIM_LIST), "Tier Lists opens on the read-only Sim Strength list")
 	_check(not store.place(DraftToolStore.SIM_LIST, ids[0], 0), "Sim Strength can't be edited")
 	tool.tier_new()
-	var mine := tool.open_list_name()
+	var mine := tool._tier_list
 	var l := store.get_list(mine)
 	_check(mine != DraftToolStore.SIM_LIST and l.rows.size() == 5, "New List starts with S to D rows")
 	var mover: String = l.rows[4].ids[0] if not l.rows[4].ids.is_empty() else ids[0]
@@ -268,7 +268,7 @@ func _run() -> void:
 
 	# --- Watch AI Vs AI: both sides are Draft AIs with their own lists
 	tool.set_mock_format("t5")
-	tool.set_watching(true)
+	tool.set_mock_side(2)
 	_check(tool.watching and tool.player_team == -1 and tool._watch_pause.visible and not tool._mock_list.visible and tool._watch_lists[1].visible and not tool._watch_lists[2].visible, "Watch AI Vs AI shows per-side AI settings")
 	_check(tool._mock_side.selected == tool._mock_side.item_count - 1 and tool._mock_side.get_item_text(tool._mock_side.selected) == "Watch AI Vs AI", "the side picker shows Watch AI Vs AI")
 	tool.set_watch_list(0, mine)
@@ -282,7 +282,8 @@ func _run() -> void:
 	tool._watch_speed = 2
 	_check(not tool._mock_timers.visible, "Timers hide while watching")
 	tool.show_tab(1)
-	tool.open_tier_list(mine)
+	tool._tier_list = mine
+	tool._refresh_tiers()
 	tool.tier_rename(mine + " Renamed")
 	_check(tool.team_list[0] == mine + " Renamed", "renaming a list keeps it on the side that uses it")
 	tool.tier_rename(mine)
@@ -354,7 +355,7 @@ func _run() -> void:
 	Game.picked_champion = null
 	Game.picked_bot_champions = [[], [], []]
 	tool.set_mock_format("t5")
-	tool.set_watching(false)
+	tool.set_mock_side(0)
 	_check(not tool.watching and tool.player_team == 0 and tool._mock_list.visible and not tool._watch_lists[0].visible and tool.mock.team_titles[0] == "You", "leaving watch puts you back on Blue")
 	_check(not tool._play_button.visible and not tool.play_draft(false), "Play This Draft waits for a finished draft")
 

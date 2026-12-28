@@ -164,7 +164,7 @@ func _run(size: int) -> void:
 	var s := me.stats
 	_check(_near(s.damage_to_champions[0], k) and _near(s.damage_to_champions[1], e) and _near(s.damage_to_champions[2], t),
 		"damage to Voyagers by type: %.0f kinetic, %.0f energy, %.0f true" % s.damage_to_champions)
-	_check(_near(foe.stats.damage_taken_total(), k + e + t), "the victim took the same (%.0f)" % foe.stats.damage_taken_total())
+	_check(_near(MatchStats._sum(foe.stats.damage_taken), k + e + t), "the victim took the same (%.0f)" % MatchStats._sum(foe.stats.damage_taken))
 	_check(_near(foe.stats.damage_mitigated, 200.0 - k - e), "what armor and energy resist stopped counts as mitigated (%.0f)" % foe.stats.damage_mitigated)
 	var before := s.damage_to_champions_total()
 	foe.grant_shield(40.0, 3.0)
@@ -281,9 +281,59 @@ func _run(size: int) -> void:
 	if not pg._row_rects.is_empty():
 		tip = pg.get_tooltip((pg._row_rects[0][0] as Rect2).get_center())
 	_check("Damage to Voyagers" in tip and "kinetic" in tip and "MVP score" in tip, "hovering a row shows its breakdown")
+	await _check_gold(pg)
 	Input.action_press("scoreboard")
 	await _frames(2)
 	_check(not pg.visible and hud._scores.visible, "holding Tab swaps to the scoreboard")
 	Input.action_release("scoreboard")
 	await _frames(2)
 	_check(pg.visible and not hud._scores.visible, "letting go brings the post-game screen back")
+
+
+## The Gold tab, and the card on a player's gold (ui/gold_sources.gd).
+func _check_gold(pg: PostGameScreen) -> void:
+	print("\n== Where gold came from")
+	var grouped := []
+	for keys in MatchStats.GOLD_GROUPS.values():
+		grouped.append_array(keys)
+	grouped.sort()
+	var every := MatchStats.GOLD_SOURCES.keys()
+	every.sort()
+	_check(grouped == every and every.all(func(key: String) -> bool: return GoldSources.NAMES.has(key)), "every gold source has a name and one group")
+	_check(GoldSources.lines({"from_the_future": 50, "other": 7}) == [["Other", 57.0, GoldSources.COLORS[5]]] and MatchStats.gold_groups({"from_the_future": 50})[5] == 50.0,
+		"a source from a newer server counts as Other")
+	_check(pg.tab_names() == ["Scoreboard", "Gold"], "the screen has a Gold tab")
+	var cell: Rect2 = pg._gold_rects[0][0]
+	var over := InputEventMouseMotion.new()
+	over.position = cell.get_center() * pg._s
+	pg._gui_input(over)
+	_check(pg._gold_at(pg._mouse) == pg._gold_rects[0] and pg.get_tooltip(over.position) == "", "pointing at a player's gold opens the card, not the row's tooltip")
+	for g in pg._gold_rects:
+		var card := GoldSources.card_rect(pg, g[0], g[1])
+		if not Rect2(0, 0, pg._w, pg.height() - PostGameScreen.FOOT_H).encloses(card):
+			_check(false, "%s's card stays on the screen, above the buttons" % g[1].name)
+	await _frames(2)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = (TopPlaysView.tab_rect(1).get_center() + Vector2(0, PostGameScreen.HERO_H)) * pg._s
+	pg._gui_input(click)
+	await _frames(2)
+	var paid := pg.rows.filter(func(r: Dictionary) -> bool: return not r.gold_by_source.is_empty())
+	_check(pg.showing_gold() and pg._gold_rects.size() == paid.size(), "a click opens the Gold tab, with a card for everyone who earned gold")
+	for r in pg.rows:
+		var groups := MatchStats.gold_groups(r.gold_by_source)
+		_check(absf(MatchStats._sum(groups) - r.gold_earned) <= r.gold_by_source.size(), "%s's groups add up to %d gold" % [r.name, r.gold_earned])
+	click.position = (TopPlaysView.tab_rect(0).get_center() + Vector2(0, PostGameScreen.HERO_H)) * pg._s
+	pg._gui_input(click)
+	_check(not pg.showing_gold(), "a click on Scoreboard goes back")
+	var rows := pg.rows
+	pg.set_rows(rows.map(func(r: Dictionary) -> Dictionary:
+		var old := r.duplicate()
+		old.erase("gold_by_source")
+		return old))
+	await _frames(2)
+	_check(not pg.has_tabs() and pg._gold_rects.is_empty(), "a result from an older server has no Gold tab")
+	pg.set_rows(rows)
+	pg._mouse = Vector2(-1, -1)
+	await _frames(1)

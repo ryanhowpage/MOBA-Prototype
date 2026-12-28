@@ -10,6 +10,7 @@ const REEDS := [Color("8C6A3C"), Color("F2D9A0")]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
+	SkinKit.painting = null
 	match rec.ground:
 		"heat_haze":
 			_veil(root, [[0.62 * sc, 1.7 * sc, 0.0, 0.7]], 0.8)
@@ -32,6 +33,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
+	SkinKit.painting = null
 	if rec.ground == "twinned":
 		# Stands in the world between the two, and nothing rides on the real one.
 		rec["quiet"] = true
@@ -52,6 +54,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 
 
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
+	SkinKit.painting = null
 	_veil(root, [[0.7 * sc, 2.2 * sc, 0.0, 0.75], [1.0 * sc, 1.1 * sc, 0.1, 0.5]], life + 0.3)
 	_string(root, 9, 0.80 * sc, 0.25 * sc, 0.20 * sc, life, 4.0)
 	AbilityFx.particles(root, {"tex": "dot", "col": Desert.GRAIN, "ring": [0.2, 0.6 * sc], "pos": Vector3(0, 0.12, 0), "amount": 26, "life": 0.6,
@@ -60,6 +63,7 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 
 ## Shimmer saves an ally: a sheet of sand, and a broken string of beads.
 func save(root: Node3D, sc: float) -> void:
+	SkinKit.painting = null
 	_veil(root, [[0.8 * sc, 3.2 * sc, 0.0, 1.1], [1.25 * sc, 2.1 * sc, 0.07, 0.8]], 1.3)
 	_swish(root, 1.3 * sc)
 	Desert.puff(root, 14, 0.9 * sc, 1.1 * sc, 1.6, 0.9, 0.0, 0.6)
@@ -68,12 +72,14 @@ func save(root: Node3D, sc: float) -> void:
 
 ## Whoever hit a decoy gets a face full of sand and light.
 func feedback(root: Node3D, sc: float) -> void:
+	SkinKit.painting = null
 	Desert.fan(root, Vector3(0, 1.1, 0) * sc, 0.95 * sc, 7, 0.35)
 	Desert.grains(root, 18, 0.4 * sc, 2.6, 0.5, Vector3(0, 0.9, 0) * sc)
 
 
 ## A decoy running out or breaking: sand, a few beads and two paw prints.
 func vanish(root: Node3D) -> void:
+	SkinKit.painting = null
 	_veil(root, [[0.55, 2.2, 0.0, 0.9]], 0.65)
 	Desert.heaps(root, [[Vector3.ZERO, Vector3(0.7, 0.8, 0.7), 0.0]], 0.65)
 	Desert.puff(root, 9, 0.4, 0.9, 1.1, 0.65, 0.0, 0.6)
@@ -83,6 +89,7 @@ func vanish(root: Node3D) -> void:
 ## Oasis: the same pool and palms, with bead strings lying on the water's edge
 ## and prints of whoever came to drink.
 func dress(dome, root: Node3D, _rec: Dictionary) -> bool:
+	SkinKit.painting = null
 	if not dome is VisionDome:
 		return false
 	var r: float = dome.radius
@@ -111,6 +118,7 @@ func dress(dome, root: Node3D, _rec: Dictionary) -> bool:
 
 ## A lick of turquoise from the lantern: one bead with sand streaming off it.
 func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	SkinKit.painting = null
 	PropFx.play(node, Desert.bead(1), 3, 60.0, 1.5, func(i: int, t: float) -> Transform3D:
 		var a := TAU * i / 3.0 + t * 11.0
 		return Transform3D(Basis(Vector3.BACK, a) * Basis.from_scale(Vector3.ONE * (0.42 if i == 0 else 0.26)), Vector3.ZERO if i == 0 else Vector3(cos(a), sin(a), -1.2 * i) * 0.17))
@@ -120,11 +128,13 @@ func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
 
 
 func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	SkinKit.painting = null
 	HandShots.hoop(f, WATER, 0.32, 0.28)
 	HandShots.burst(f, WARM, 5, 0.4, 0.12, 0.2)
 
 
 func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	SkinKit.painting = null
 	PuffFx.burst(root, Desert.SAND[0], Desert.SAND[1], HandShots.puffs(6, 0.32, 1.5, 0.7), 0.45, 0.45)
 	HandShots.burst(root, WATER, 6, 0.5, 0.13, 0.26, -0.6)
 	Desert.toss(root, Desert.bead(0), 4, Vector3.ZERO, 1.5, 1.8, 0.16, 0.5)
@@ -132,6 +142,7 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 ## The veil of sand comes down, and there was nobody behind it.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
 	Desert.heaps(root, [[Vector3.ZERO, Vector3(1.0, 0.5, 1.0) * sc, 0.0]], 1.2)
 	Desert.puff(root, 12, 0.7 * sc, 1.0 * sc, 1.6, 0.9, 0.0, 0.55)
 	Desert.grains(root, 40, 0.8 * sc, 2.6, 0.9)
@@ -146,6 +157,7 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## Asleep under the sand: the heap sighs once and runs out, and the beads are
 ## left.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
 	Desert.puff(root, 7, 0.7 * sc, 0.7 * sc, 0.8, 0.9, 1.0, 0.4)
 	var who := Desert.fallen(root)
 	MomentKit.later(root, Desert.HIDES, func() -> void:

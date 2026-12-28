@@ -5,11 +5,13 @@ extends RefCounted
 ## unlock it, items. When the pool can't cover a cost, the paying player
 ## makes up the rest from their own gold. Simulation only: the top bar reads it.
 
-signal changed(team)
-
 var rules: TeamRules
 ## Pool gold per team (floats, so the bonus on small gains isn't rounded away).
 var gold := [0.0, 0.0, 0.0]
+## Per team: source -> gold the pool gained from it this match: "bonus" (the
+## share on top of what players earn), "drone", "reactor" and "cell". Refunds
+## don't count. The server's simulation only.
+var gained := [{}, {}, {}]
 ## Per team: the relay cells it stores (core/team_cells.gd), one entry each:
 ## the Voyager who earned it. An online client only knows how many (nulls).
 var cells := [{"power": [], "signal": []}, {"power": [], "signal": []}, {"power": [], "signal": []}]
@@ -21,11 +23,11 @@ func _init(r: TeamRules) -> void:
 	rules = r
 
 
-func add(team: int, amount: float) -> void:
+func add(team: int, amount: float, source := "other") -> void:
 	if not Game.is_team(team) or amount <= 0.0:
 		return
 	gold[team] += amount
-	changed.emit(team)
+	gained[team][source] = gained[team].get(source, 0.0) + amount
 
 
 ## Whole gold the team's pool holds.
@@ -93,5 +95,4 @@ func pay(champ, cost: int) -> bool:
 	var from_pool := mini(cost, available(champ.team))
 	gold[champ.team] -= from_pool
 	champ.gold -= cost - from_pool
-	changed.emit(champ.team)
 	return true

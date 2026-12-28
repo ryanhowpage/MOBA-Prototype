@@ -105,7 +105,7 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 
 
 ## Drops of metal the shot spills on its way, each going out in a puff.
-class Spill extends Node3D:
+class Spill extends SkinKit.Trail:
 	const STEP := 0.95
 	var _last := Vector3.INF
 	var _team := -1
@@ -117,7 +117,7 @@ class Spill extends Node3D:
 		if n != null:
 			_team = n.team
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		var here := Vector3(global_position.x, 0, global_position.z)
 		if _last == Vector3.INF:
 			_last = here

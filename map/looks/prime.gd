@@ -40,6 +40,9 @@ const STEEL := Color("5C6074")
 const STEEL_DARK := Color("2B2E3B")
 const OCHRE := Color("8C7142")
 
+## For the Salvage pit's landing rings (drone_count).
+const TEAM_RULES: TeamRules = preload("res://data/team_rules.tres")
+
 # --- Ground pictures --------------------------------------------------------
 
 ## art/map/prime_field.png covers this far from the map's middle each way.
@@ -109,6 +112,44 @@ static func river_material(river_len: float, layout: MapLayout) -> ShaderMateria
 		"deep_col": RIVER_DEEP, "flow_col": RIVER_FLOW,
 		"river_len": river_len, "half_width": layout.river_width * 0.5,
 	})
+
+
+## The Salvage drones' pit floor, for a hexagon `r` meters from its middle to a
+## corner: patched scrap plates, a worn hazard band and a landing ring for
+## each drone (TeamRules.drone_count).
+static func salvage_material(r: float) -> ShaderMaterial:
+	return material(PrimeShaders.SALVAGE, {
+		"plate_col": STEEL.darkened(0.42), "rust_col": Color("59463A"), "paint_col": Color("A87A38"), "glow_col": PrimeLandmarks.AMBER,
+		"half_size": r, "berths": TEAM_RULES.drone_count,
+	})
+
+
+## Flat scrap swept into the corners of the Salvage pit. Low enough to walk
+## over: nothing here blocks or hides a unit.
+static func scrap(parent: Node3D, pos: Vector3, r: float) -> void:
+	if not Game.presentation:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var paints := [STEEL, OCHRE.darkened(0.15), STEEL_DARK, Color("6B4A33"), CAP]
+	for corner in 6:
+		# The hexagon has a corner on the z axis.
+		var out := Vector3.BACK.rotated(Vector3.UP, TAU * corner / 6.0)
+		for i in rng.randi_range(6, 9):
+			var side := out.cross(Vector3.UP) * rng.randf_range(-1.0, 1.0)
+			var at := pos + out * (r - rng.randf_range(0.75, 1.9)) + side * 0.95
+			var turn := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.16, 0.16))
+			var paint: Color = paints[rng.randi() % paints.size()]
+			match i % 3:
+				0:  # A bent hull plate.
+					_box(st, Transform3D(turn, at), Vector3(0, 0.08, 0), Vector3(rng.randf_range(0.6, 1.1), 0.07, rng.randf_range(0.4, 0.7)), paint)
+				1:  # A girder.
+					_box(st, Transform3D(turn, at), Vector3(0, 0.1, 0), Vector3(rng.randf_range(0.9, 1.5), 0.13, 0.13), paint)
+				2:  # A drone's rotor hub.
+					_drum(st, Transform3D(turn, at + Vector3(0, 0.1, 0)), rng.randf_range(0.18, 0.28), 0.16, paint)
+	_mesh(parent, _solid_mesh(st), material(PrimeShaders.SOLID, {}, true), "SalvageScrap")
 
 
 static func space_material() -> ShaderMaterial:
@@ -181,21 +222,13 @@ static func wall_material(h: float, t: float) -> ShaderMaterial:
 ## The rim wall round the map: Terrain.rim_wall_poly's wall, foot line and
 ## pylons, in this map's paint, with the lines in pale violet.
 static func _rim(root: Node3D, layout: MapLayout) -> void:
-	var rim := Terrain.rim_wall_poly(root, Terrain.kite_bounds(layout))
 	var wall := wall_material(Terrain.RIM_HEIGHT, Terrain.RIM_THICK)
 	var line := DarkRelay.glow_mat(LIGHT, 0.75)
-	var tip := DarkRelay.glow_mat(LIGHT, 1.3)
 	var post := material(PrimeShaders.SOLID, {}, true)
-	for mi: MeshInstance3D in rim.find_children("*", "MeshInstance3D", true, false):
-		if mi.name.begins_with("Wall"):
-			_repaint(mi, wall)
-		elif mi.name.begins_with("EdgeLine"):
-			mi.material_override = line
-		elif mi.name.begins_with("Pylon"):
-			mi.mesh = _tinted(mi.mesh, CAP)
-			mi.material_override = post
-		else:
-			mi.material_override = tip
+	var tip := DarkRelay.glow_mat(LIGHT, 1.3)
+	var rim := Terrain.rim_wall_poly(root, Terrain.kite_bounds(layout), wall, line, post, tip)
+	for pylon: MeshInstance3D in rim.find_children("Pylon*", "MeshInstance3D", true, false):
+		pylon.mesh = _tinted(pylon.mesh, CAP)
 
 
 ## Paints the base walls (BaseWalls.build) in this map's colors; the team
@@ -289,7 +322,10 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 		var top := SurfaceTool.new()
 		top.begin(Mesh.PRIMITIVE_TRIANGLES)
 		if rocky:
-			_rock_top(top, poly, h, rng)
+			var quarter := PrimeLandmarks.quarter_on(layout, poly)
+			_rock_top(top, poly, h, rng, Terrain._quadrants(layout.landmark_spot)[quarter] if quarter >= 0 else Vector2.INF)
+			if quarter >= 0:
+				PrimeLandmarks.build(top, layout, quarter, h)
 		else:
 			var roofs := MapSculpt._plateaus(poly)
 			if roofs.is_empty():
@@ -321,8 +357,9 @@ static func is_rock(poly: PackedVector2Array) -> bool:
 
 
 ## Bare asteroid over the block's top: faceted, rising from the collar to
-## uneven ridges, with boulders and crystals on it.
-static func _rock_top(st: SurfaceTool, poly: PackedVector2Array, h: float, rng: RandomNumberGenerator) -> void:
+## uneven ridges, with boulders and crystals on it. The rock is cut flat round
+## `pad`, where the block carries a landmark (PrimeLandmarks).
+static func _rock_top(st: SurfaceTool, poly: PackedVector2Array, h: float, rng: RandomNumberGenerator, pad := Vector2.INF) -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi()
 	noise.frequency = 0.13
@@ -359,7 +396,8 @@ static func _rock_top(st: SurfaceTool, poly: PackedVector2Array, h: float, rng: 
 				heights.append(h - 0.04)
 				continue
 			var rough := rng.randf_range(-0.2, 0.2) * _rise(area, pts[i])
-			heights.append(h + _rock_lift(area, pts[i], noise) + rough)
+			var kept := smoothstep(PrimeLandmarks.PAD_R, PrimeLandmarks.PAD_R + PrimeLandmarks.PAD_CLEAR * 2.0, pts[i].distance_to(pad)) if pad != Vector2.INF else 1.0
+			heights.append(h + (_rock_lift(area, pts[i], noise) + rough) * kept)
 		var tris := Geometry2D.triangulate_delaunay(pts)
 		for i in range(0, tris.size(), 3):
 			var a := pts[tris[i]]
@@ -379,6 +417,8 @@ static func _rock_top(st: SurfaceTool, poly: PackedVector2Array, h: float, rng: 
 			tries += 1
 			var p := MapLook._random_inside(area, rng)
 			if p.x == INF or MapLook._edge_dist(area, p) < 1.7:
+				continue
+			if pad != Vector2.INF and p.distance_to(pad) < PrimeLandmarks.PAD_R + PrimeLandmarks.PAD_CLEAR:
 				continue
 			var crowded := false
 			for q in placed:
