@@ -336,7 +336,9 @@ signal disconnected
 ##      player's own second casts.
 ##      A guest's hello carries "guest:" and a random proof as its ticket, so a
 ##      dropped guest gets its own seat back.
-const PROTOCOL_VERSION := 151
+## 152: the maps changed (more brush, six Repair Nodes on Relay Prime), so both
+##      ends need the same build. No message changed.
+const PROTOCOL_VERSION := 152
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}

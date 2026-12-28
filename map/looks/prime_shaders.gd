@@ -518,6 +518,84 @@ void fragment() {
 }
 """
 
+## The Salvage drones' pit: scrap plates of mixed sizes welded into a floor,
+## rusty and oil stained, sunk below a worn hazard band, with a lit landing
+## ring where each drone sets down. A hexagon with corners on the z axis.
+const SALVAGE := """
+shader_type spatial;
+
+uniform vec3 plate_col : source_color;
+uniform vec3 rust_col : source_color;
+uniform vec3 paint_col : source_color;
+uniform vec3 glow_col : source_color;
+uniform float half_size = 7.0;
+uniform int berths = 3;
+varying vec3 local_pos;
+#PRIME
+#AA
+
+void vertex() {
+	local_pos = VERTEX;
+}
+
+void fragment() {
+	vec2 p = local_pos.xz;
+	float r = length(p);
+	// Meters in from the nearest side.
+	float in_m = half_size * 0.8660254 - max(abs(p.x), abs(p.x) * 0.5 + abs(p.y) * 0.8660254);
+	vec4 g0 = texture(grain, p * 0.05 + 0.31);
+	vec4 g1 = texture(grain, p * 0.19);
+	vec4 g2 = texture(grain, p * 0.7);
+
+	// Plates: rows of uneven widths, turned off the deck's grid.
+	vec2 q = vec2(p.x * 0.94 - p.y * 0.342, p.x * 0.342 + p.y * 0.94) + 40.0;
+	float row = floor(q.y / 1.7);
+	float wide = 1.5 + 1.7 * hash(vec2(row, 3.0));
+	float x = q.x + 5.0 * hash(vec2(row, 9.0));
+	vec2 id = vec2(floor(x / wide), row);
+	vec2 lp = vec2(fract(x / wide) * wide, fract(q.y / 1.7) * 1.7);
+	vec2 e = min(lp, vec2(wide, 1.7) - lp);
+	float tone = hash(id + 0.7);
+	vec3 col = plate_col * (0.7 + 0.55 * tone);
+	col = mix(col, rust_col * (0.7 + 0.4 * g1.r), smoothstep(0.42, 0.72, g0.g * 0.5 + g1.r * 0.3 + tone * 0.3));
+	// Every few plates keep a stripe of their old hull's paint.
+	float striped = step(0.8, hash(id + 4.1)) * aa_step(0.55, lp.y) * (1.0 - aa_step(0.95, lp.y));
+	col = mix(col, paint_col * 0.75, striped * smoothstep(0.3, 0.6, g2.g) * 0.8);
+	col *= 0.72 + 0.5 * g2.r;
+	// Weld seams and corner bolts.
+	col *= 1.0 - 0.75 * aa_soft_line(0.04, 0.09, min(e.x, e.y));
+	col = mix(col, plate_col * 1.9, aa_soft_line(0.05, 0.08, length(e - vec2(0.24))) * 0.7);
+	// Oil, and the shade of the sunken sides.
+	col *= 1.0 - 0.5 * smoothstep(0.56, 0.72, g0.r) * (1.0 - smoothstep(2.5, 5.5, r));
+	col *= mix(0.45, 1.0, smoothstep(0.0, 1.5, in_m));
+
+	// The hazard band, worn through in places.
+	float band = aa_step(0.28, in_m) * (1.0 - aa_step(0.78, in_m));
+	float stripe = aa_step(0.25, abs(fract((p.x + p.y) * 0.55) - 0.5));
+	col = mix(col, mix(vec3(0.02), paint_col, stripe), band * (0.35 + 0.6 * smoothstep(0.32, 0.55, g2.g * 0.5 + g1.g * 0.5)));
+
+	// Landing rings, and a hub joining them.
+	float lit = aa_line(abs(r - 1.15), 0.06);
+	float clear_floor = 1.0 - aa_step(1.15, r);
+	for (int i = 0; i < berths; i++) {
+		float a = 6.2831853 * float(i) / float(berths);
+		vec2 dir = vec2(cos(a), sin(a));
+		vec2 b = p - dir * 2.6;
+		float br = length(b);
+		lit = max(lit, aa_line(abs(br - 1.05), 0.05));
+		clear_floor = max(clear_floor, 1.0 - aa_step(1.05, br));
+		// Four ticks round each ring.
+		float cross_ = min(abs(b.x * dir.x + b.y * dir.y), abs(b.x * dir.y - b.y * dir.x));
+		lit = max(lit, aa_line(cross_, 0.05) * aa_step(0.72, br) * (1.0 - aa_step(1.3, br)));
+	}
+	col = mix(col, plate_col * (0.62 + 0.25 * g2.r), clear_floor * 0.7);
+	ALBEDO = mix(col, glow_col * 0.45, lit * 0.7);
+	ROUGHNESS = 0.8;
+	METALLIC = 0.15;
+	EMISSION = glow_col * lit * 0.2;
+}
+"""
+
 ## Brush gas on the ground: thick at the rim, so the edge that hides you is
 ## clear, with slow curls inside. COLOR.a: 0 at the edge, 1 in the middle.
 const GAS := """

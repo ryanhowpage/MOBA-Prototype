@@ -1,9 +1,14 @@
 class_name MinimapIcons
 extends RefCounted
-## Minimap marks for special allied units that used to share the plain
-## diamond, so players can tell a Siege Walker and a captured Salvage Hauler
-## apart from wards, beacons and each other at a glance. Both are filled in
-## the owning team's color with a dark outline, like the other unit marks.
+## Minimap marks that aren't plain dots or diamonds. A Siege Walker and a
+## captured Salvage Hauler, so players can tell them apart from wards, beacons
+## and each other at a glance: both are filled in the owning team's color with
+## a dark outline, like the other unit marks. Repair Nodes, and the seconds
+## until an empty camp or a used node is back.
+
+## A countdown shows for the last this many seconds, so a freshly cleared
+## jungle doesn't cover the map in numbers.
+const COUNT_FROM := 60.0
 
 
 ## Siege Walker (Team Ordnance): a boxy mech body on two splayed legs, with
@@ -39,3 +44,30 @@ static func hauler(canvas: CanvasItem, p: Vector2, col: Color) -> void:
 	hull.append(hull[0])
 	canvas.draw_polyline(hull, outline, 1.0)
 	canvas.draw_circle(p + Vector2(0, -2.5), 1.2, Color(1, 1, 1, 0.95))
+
+
+## Repair Node: a small medic cross, filled while lit, a faint outline while
+## dark, as the viewer's team last saw it (RepairNode.known_for).
+static func repair_node(canvas: CanvasItem, p: Vector2, lit: bool) -> void:
+	var a := 1.3
+	var b := 3.8
+	var pts := PackedVector2Array([p + Vector2(-a, -b), p + Vector2(a, -b), p + Vector2(a, -a), p + Vector2(b, -a),
+		p + Vector2(b, a), p + Vector2(a, a), p + Vector2(a, b), p + Vector2(-a, b),
+		p + Vector2(-a, a), p + Vector2(-b, a), p + Vector2(-b, -a), p + Vector2(-a, -a), p + Vector2(-a, -b)])
+	if lit:
+		canvas.draw_polyline(pts, Color(DarkRelay.VOID, 0.9), 2.4)
+		canvas.draw_rect(Rect2(p - Vector2(a, b), Vector2(a, b) * 2.0), RepairNode.PAD_COL)
+		canvas.draw_rect(Rect2(p - Vector2(b, a), Vector2(b, a) * 2.0), RepairNode.PAD_COL)
+	else:
+		canvas.draw_polyline(pts, Color(RepairNode.PAD_COL, 0.4), 1.0)
+
+
+## Seconds left, under a mark at `p`. Nothing when `left` is unknown (below
+## zero) or longer than COUNT_FROM.
+static func countdown(canvas: CanvasItem, font: Font, p: Vector2, left: float) -> void:
+	if left <= 0.0 or left > COUNT_FROM:
+		return
+	var text := str(ceili(left))
+	var at := p + Vector2(-12, 12)
+	canvas.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 24, 9, 3, Color(DarkRelay.VOID, 0.95))
+	canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 24, 9, Color(1, 1, 1, 0.9))
