@@ -1,0 +1,58 @@
+name: Replays app window check (temporary)
+on:
+  push:
+    branches: [claude/replays-window-check]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: launcher/go.mod, cache: false }
+      - name: Go tests on Windows
+        shell: bash
+        run: cd launcher && go test ./replays ./updater
+      - name: Run
+        shell: pwsh
+        run: |
+          mkdir out, app | Out-Null
+          Push-Location launcher
+          $env:CGO_ENABLED = "0"
+          go build -trimpath -ldflags "-H windowsgui -s -w" -o ../app/RelayReplays.exe ./replays
+          Pop-Location
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save("$PWD\out\$name.png")
+          }
+          $env:RELAY_NO_SELF_UPDATE = "1"
+          $replays = "$env:APPDATA\Godot\app_userdata\Ryan's Relay\replays"
+          mkdir $replays -Force | Out-Null
+          Copy-Item winshots\live-dec15.rrep "$replays\replay_dec15.rrep"
+          Copy-Item winshots\live-0.17.rrep "$replays\replay_017.rrep"
+          $p = Start-Process app\RelayReplays.exe -PassThru
+          Start-Sleep 15; Shot "1-list"
+          Stop-Process $p -Force; Start-Sleep 2
+          $p = Start-Process app\RelayReplays.exe -ArgumentList "`"$replays\replay_017.rrep`"" -PassThru
+          Start-Sleep 6; Shot "2-opening"
+          foreach ($i in 3..12) { Start-Sleep 20; Shot "$i-play" }
+          Get-Process | Where-Object { $_.Name -like "MOBA*" -or $_.Name -like "Relay*" } | Format-Table Name, Id, CPU, MainWindowTitle | Out-String | Tee-Object out\processes.txt
+          Get-ChildItem -Recurse "app\replay versions" | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 220 | Out-File out\files.txt
+          Get-ChildItem -Recurse "app\replay versions\builds" -Include override.cfg | Get-Content | Out-File out\override.txt
+          Get-ChildItem -Recurse "app\replay versions\data" -Include *.log | ForEach-Object { Copy-Item $_ out\ }
+          Get-Process MOBA* -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() } | Out-Null
+          Start-Sleep 8; Shot "13-closed"
+      - name: Save the pictures
+        if: always()
+        shell: bash
+        run: |
+          git config user.name replays-check; git config user.email actions@users.noreply.github.com
+          git checkout --orphan shots; git rm -rfq --cached . ; git add -f out; git commit -qm "Replays app pictures (temporary)"
+          git push -f origin HEAD:refs/heads/claude/replays-window-shots
