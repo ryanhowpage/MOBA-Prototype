@@ -60,9 +60,14 @@ static func direct_owners(u) -> Dictionary:
 		c.coupler.prune(c, 0.0)
 		for link in links_of(c):
 			var partner = link.b if link.a == u else (link.a if link.b == u else null)
-			if partner != null and (not by_partner.has(partner) or c.passive_value("amount") > by_partner[partner].passive_value("amount")):
+			if partner != null and (not by_partner.has(partner) or share_of(c) > share_of(by_partner[partner])):
 				by_partner[partner] = c
 	return by_partner
+
+## Share of a stun's, root's, slow's or knock-up's duration that jumps along
+## `c`'s links: Hitch Chain's at its rank (rank 1 before it is learned).
+static func share_of(c) -> float:
+	return c.abilities.Q.cc_share
 
 static func partners_of(u) -> Array:
 	return direct_owners(u).keys()
@@ -75,7 +80,7 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 		var c = owners[partner]
 		if not eligible(partner) or not is_instance_valid(c):
 			continue
-		var duration: float = seconds * c.passive_value("amount")
+		var duration: float = seconds * share_of(c)
 		var applied := true
 		partner.coupler_copying = true
 		match effect:
@@ -177,7 +182,7 @@ func draw_arrive(c, a: AbilityData) -> void:
 	draw_target = null
 	if not eligible(target) or Game.flat_dist(c.global_position, target.global_position) > c.radius + target.radius + 0.5:
 		return
-	# The stun on the primary target spreads through Slack after the pulls.
+	# The stun on the primary target spreads down the chain after the pulls.
 	var splash := a.duplicate() as AbilityData
 	splash.stun_duration = 0.0
 	for u in partners_of(target):

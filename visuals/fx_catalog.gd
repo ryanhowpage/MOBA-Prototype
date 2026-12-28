@@ -121,6 +121,8 @@ const RECIPES := {
 	"coupler:E": ["98A83A", "F2FFD0", "chain", "drawbar", "kit", ""],
 	"coupler:R": ["C3D84A", "FFFFFF", "chain", "rail_bed", "kit", ""],
 	"passive:coupler": ["657030", "E5FF5A", "chain", "slack_links", "kit", ""],
+	"passive:coupler/ram": ["A9BE3C", "FFFFFF", "chain", "cowcatcher", "kit", ""],
+	"passive:coupler/ram_ready": ["8C9C38", "E8FFB0", "chain", "full_steam", "kit", ""],
 	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
 	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
 	# spray). On foot Q/W/E/R; riding Jarvis CQ/CW/CE/CR.
@@ -479,7 +481,7 @@ const RECIPES := {
 	"salvor:W": ["A3B060", "B0FFBC", "scrap", "hull_patch", "kit", ""],
 	"salvor:E": ["C0FF70", "B3C040", "scrap", "magclamp", "kit", ""],
 	"salvor:R": ["E1FF40", "70FFD0", "scrap", "reel_in", "kit", ""],
-	"passive:salvor": ["BDD060", "FFFFFF", "scrap", "heavy_haul", "kit", ""],
+	"passive:salvor": ["BDD060", "FFFFFF", "scrap", "scrap_plate", "kit", ""],
 
 	"shear:Q": ["FFFE30", "FFFFFF", "molten", "saw_ring", "kit", ""],
 	"shear:W": ["FDFF60", "FFE320", "molten", "cut_line", "kit", ""],
@@ -530,6 +532,7 @@ const RECIPES := {
 	"photon:E": ["FFF8D0", "FFED4A", "prism", "lightstep", "kit", ""],
 	"photon:R": ["FFF680", "FFFFFF", "prism", "aperture", "kit", ""],
 	"passive:photon": ["FFFAA0", "FFFFFF", "prism", "glance", "kit", ""],
+	"passive:photon/focal": ["FFE66B", "FFFFFF", "prism", "far_lens", "kit", ""],
 	# Albedo (BETA): ice-white glare; a flash cone, a mirror plate, a dome.
 	"albedo:Q": ["E6F6FF", "FFF8D0", "glare", "flash_bulb", "kit", ""],
 	"albedo:W": ["CDEBFF", "FFFFFF", "glare", "mirror_plate", "kit", ""],
