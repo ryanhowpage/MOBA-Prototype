@@ -1093,3 +1093,52 @@ func TestVerifyManifestTimeout(t *testing.T) {
 		t.Fatalf("after timeout: %+v", v)
 	}
 }
+
+func TestChangedTesterCode(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/channels/beta-new-code/manifest.json" {
+			http.NotFound(w, r)
+			return
+		}
+		json.NewEncoder(w).Encode(updater.Manifest{Format: 1, Channel: "beta", Version: "new", Exe: "Game.exe", Files: []updater.File{{Path: "Game.exe", Size: 1, SHA256: strings.Repeat("a", 64)}}})
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	for _, mode := range []string{"signed", "grant", "later", "manual"} {
+		t.Run(mode, func(t *testing.T) {
+			a := NewApp(t.TempDir())
+			a.manualCode = "old-code"
+			a.setBetaCode(a.manualCode)
+			a.accounts.Player = Player{ID: "one", Dev: true}
+			if mode == "grant" {
+				a.accounts.DevCode = "new-code"
+			}
+			a.accountView("")
+			a.Pick("beta")
+			if mode != "grant" && !a.View().ReplaceCode {
+				t.Fatal("replacement unavailable")
+			}
+			switch mode {
+			case "later":
+				a.accounts.DevCode = "new-code"
+				a.accountView("")
+			case "manual", "signed":
+				if mode == "manual" {
+					a.accounts.Player = Player{}
+					a.accountView("")
+				}
+				a.EnterCode("new-code")
+			}
+			if v := a.View(); v.Latest != "new" || !v.CanPress || v.ReplaceCode {
+				t.Fatalf("replacement failed: %+v", v)
+			}
+			want := "new-code"
+			if mode == "grant" || mode == "later" {
+				want = ""
+			}
+			if a.loadPrefs().BetaCode != want {
+				t.Fatal("wrong persisted tester code")
+			}
+		})
+	}
+}

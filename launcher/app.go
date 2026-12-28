@@ -26,7 +26,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.1.1"
+const Version = "1.1.2"
 
 // private reports whether a channel needs the tester code. vtest is the
 // Voyager Test channel: DEV plus unreleased Voyagers, for playing them against
@@ -62,6 +62,7 @@ type View struct {
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
+	ReplaceCode  bool `json:"replaceCode"`
 	// Crash asks about a crash report; nil when there is nothing to ask.
 	Crash *CrashView `json:"crash"`
 }
@@ -70,7 +71,6 @@ type View struct {
 // button there would do, "" while it isn't known yet.
 type VersionRow struct {
 	ID    string `json:"id"`
-	Label string `json:"label"`
 	State string `json:"state"`
 }
 
@@ -95,7 +95,6 @@ type App struct {
 	channelIDs  []string
 	channels    map[string]*updater.Channel
 	view        View
-	checkErr    map[string]error
 	rows        map[string]string // version list states by channel, guarded by mu
 	othersBusy  bool              // checkOthers is running, guarded by mu
 	othersAgain bool              // and should run once more when it's done
@@ -142,7 +141,7 @@ func baseURL(dir string) string {
 func NewApp(dir string) *App {
 	a := &App{
 		channelIDs: appChannels(), dir: dir, manifestTimeout: 8 * time.Second, quietInterval: 5 * time.Minute,
-		repair: map[string]bool{}, channels: map[string]*updater.Channel{}, checkErr: map[string]error{}, rows: map[string]string{},
+		repair: map[string]bool{}, channels: map[string]*updater.Channel{}, rows: map[string]string{},
 	}
 	a.accounts = newAccountClient(dir)
 	a.view.Player = a.accounts.Player
@@ -172,6 +171,7 @@ func NewApp(dir string) *App {
 
 func (a *App) setBetaCode(code string) {
 	if code != a.betaCode {
+		a.view.ReplaceCode = false
 		a.revision++
 		for id := range a.rows {
 			if private(id) && id != a.view.Channel {
@@ -235,7 +235,7 @@ func (a *App) EnterCode(code string) {
 		return
 	}
 	defer a.channelMu.Unlock()
-	if a.View().Player.ID != "" {
+	if v := a.View(); v.Player.ID != "" && !v.ReplaceCode {
 		return
 	}
 	code = strings.ToLower(strings.TrimSpace(code))
@@ -302,7 +302,7 @@ func (a *App) snapshot() View {
 	v.Versions = nil
 	for _, id := range a.channelIDs {
 		if !private(id) || a.betaCode != "" {
-			v.Versions = append(v.Versions, VersionRow{id, updater.Label(id), a.rows[id]})
+			v.Versions = append(v.Versions, VersionRow{id, a.rows[id]})
 		}
 	}
 	return v
@@ -376,7 +376,7 @@ func (a *App) checkOthersOnce() {
 		if skip {
 			continue
 		}
-		err := probe.Check(nil)
+		err := probe.Check()
 		state := rowState(probe, err, c.Running())
 		a.mu.Lock()
 		// Revalidate and publish in the same critical section. A transient
@@ -403,7 +403,7 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 	if selfUpdate && a.channels["main"].BaseURL != "" {
 		updater.CleanOldLauncher()
 		a.update(func(v *View) { v.Busy = true; v.Status = "Checking for updates..." })
-		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), a.manifestTimeout, nil)
+		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), a.manifestTimeout)
 		if ok {
 			return true
 		}
@@ -479,7 +479,15 @@ func (a *App) Refresh() {
 		v.Percent = 0
 	})
 	probe := a.probe(c)
-	err := probe.Check(nil)
+	err := probe.Check()
+	// A missing Voyager Test build says nothing about the DEV tester code.
+	if id == "beta" && errors.Is(err, updater.ErrNotPublished) && a.manualCode != "" {
+		a.update(func(v *View) { v.ReplaceCode = true })
+		if a.syncGrants() {
+			probe = a.probe(c)
+			err = probe.Check()
+		}
+	}
 	useCheck(c, probe)
 	result := describeCheck(c, err, c.Running())
 	a.update(func(v *View) {
@@ -505,7 +513,9 @@ func describeCheck(c *updater.Channel, err error, running bool) checkResult {
 // checked publishes the picked version and its row together, holding mu.
 func (a *App) checked(v *View, c *updater.Channel, result checkResult) {
 	have, running, err := result.have, result.running, result.err
-	a.checkErr[c.ID] = err
+	if c.ID == "beta" && (err == nil || errors.Is(err, updater.ErrNotPublished)) {
+		v.ReplaceCode = err != nil
+	}
 	a.rows[c.ID] = result.row
 	v.Installed = orText(have, "nothing yet")
 	v.Busy, v.Bad, v.Percent = false, err != nil, 0
@@ -593,7 +603,7 @@ func (a *App) quietCheck() {
 	}
 	have := probe.State().Version
 	go a.checkOthers()
-	if probe.Check(nil) != nil {
+	if probe.Check() != nil {
 		return
 	}
 	result := describeCheck(probe, nil, c.Running())
@@ -649,11 +659,12 @@ func (a *App) Press() {
 	}
 	play := v0.Button == "Play" || v0.Button == "Play Installed"
 	probe := a.probe(c)
-	check := probe.Check
+	var err error
 	if a.repair[id] {
-		check = probe.Verify
+		err = probe.Verify(nil)
+	} else {
+		err = probe.Check()
 	}
-	err := check(nil)
 	if err == nil {
 		useCheck(c, probe)
 		if len(probe.Needed) == 0 {
@@ -676,7 +687,6 @@ func (a *App) Press() {
 	}
 	if err == nil {
 		a.update(func(v *View) {
-			a.checkErr[id] = nil
 			v.Latest, v.Notes, v.News = c.Manifest.Version, c.Manifest.Notes, c.Manifest.News
 		})
 	}
