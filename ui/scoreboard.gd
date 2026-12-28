@@ -155,7 +155,7 @@ func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
 		if u.is_champion:
 			teams[u.team].append(u)
 			gold[u.team] += net_worth(u)
-		elif u is Tower and u.alive:
+		elif u is Tower and u.alive and not u.is_recaptured:
 			towers[u.team] += 1
 	return teams
 

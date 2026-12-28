@@ -427,7 +427,6 @@ var model: ChampionModel = null
 var _model_last_pos := Vector3.ZERO
 ## Remote interpolation can use a different clock from the local simulation.
 var model_interpolation_delta := 0.0
-var _model_was_winding := false
 ## This champion's pet (entities/pet.gd), if its data has one.
 var pet = null
 ## The last thing this champion's attack was released at, and when (a pet
@@ -573,6 +572,9 @@ var flare_damage := 0.0
 var flare_tick := 0.0
 ## Parsec Jump: seconds left in the air, and where it lands.
 var jump_time := 0.0
+# Zero preserves the old Summit pose for recordings without an origin.
+enum JumpOrigin { LEGACY, PEAK_DROP, CARRIED }
+var jump_origin := JumpOrigin.LEGACY
 var _jump_ability: AbilityData
 var jump_dest := Vector3.ZERO
 var _dash_from := Vector3.ZERO
@@ -897,19 +899,24 @@ func _build_bar() -> void:
 	_mana_root = Node3D.new()
 	_mana_root.position = Vector3(0, -0.16, 0)
 	_bar_root.add_child(_mana_root)
+	_mana_fill = build_mana_fill(_mana_root, bar_width, bar_priority, SharkbiteKit.BAR_COLOR if shark != null else DarkRelay.MANA)
+	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
+
+
+static func build_mana_fill(root: Node3D, width: float, priority: int, color: Color) -> MeshInstance3D:
 	var bg := MeshInstance3D.new()
 	var bgq := QuadMesh.new()
-	bgq.size = Vector2(bar_width + 0.08, 0.11)
+	bgq.size = Vector2(width + 0.08, 0.11)
 	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), bar_priority)
-	_mana_root.add_child(bg)
-	_mana_fill = MeshInstance3D.new()
+	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), priority)
+	root.add_child(bg)
+	var fill := MeshInstance3D.new()
 	var fq := QuadMesh.new()
-	fq.size = Vector2(bar_width, 0.06)
-	_mana_fill.mesh = fq
-	_mana_fill.material_override = make_overlay_mat(SharkbiteKit.BAR_COLOR if shark != null else DarkRelay.MANA, bar_priority + 1)
-	_mana_root.add_child(_mana_fill)
-	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
+	fq.size = Vector2(width, 0.06)
+	fill.mesh = fq
+	fill.material_override = make_overlay_mat(color, priority + 1)
+	root.add_child(fill)
+	return fill
 
 
 func _update_bar() -> void:
@@ -921,13 +928,20 @@ func _update_bar() -> void:
 	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 	if not _mana_root.visible:
 		return
-	var r := mana_ratio()
-	_mana_fill.visible = r > 0.0
-	_mana_fill.scale.x = maxf(r, 0.001)
-	_mana_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	set_mana_fill(_mana_fill, bar_width, mana_ratio())
+
+
+static func set_mana_fill(fill: MeshInstance3D, width: float, r: float) -> void:
+	fill.visible = r > 0.0
+	fill.scale.x = maxf(r, 0.001)
+	fill.position.x = -(1.0 - r) * width * 0.5
 
 
 func _make_label(pos: Vector3, size: int) -> Label3D:
+	return make_plate_label(self, pos, size)
+
+
+static func make_plate_label(unit: Unit, pos: Vector3, size: int) -> Label3D:
 	var l := Label3D.new()
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
@@ -938,7 +952,7 @@ func _make_label(pos: Vector3, size: int) -> Label3D:
 	# Above every health bar (Voyager bars use bar_priority 10-12).
 	l.outline_render_priority = 13
 	l.render_priority = 14
-	add_child(l)
+	unit.add_child(l)
 	return l
 
 
@@ -1229,15 +1243,12 @@ func _update_model(delta: float) -> void:
 		return
 	var winding := is_winding_up()
 	if puppet:
-		# A canceled wind-up also clears the flag. Guns wait for the server's attack event.
-		if _model_was_winding and not winding and model.gun_shots == null and not StrafeKit.owns(self):
-			model.on_attack()
+		# Only the attack event confirms a release. Moving or a stun can also end wind-up.
 		# A snapshot has no ability key. Only supply a fallback when idle,
 		# so it cannot restart a real cast that arrived before the dash.
 		if dashing and not _model_was_dashing and model.cast_pulse <= 0.0:
 			model.cast_key = ""
 			model.on_cast("dash")
-	_model_was_winding = winding
 	_model_was_dashing = dashing
 	if SkinKit.grow(self):
 		_xray_checked = false
@@ -1398,7 +1409,7 @@ func _simulate(delta: float) -> void:
 		_tick_samples()
 	if sample_rush_left > 0.0:
 		sample_rush_left -= delta
-		if sample_rush_left <= 0.0 or not alive:
+		if sample_rush_left <= 0.0:
 			sample_rush_left = 0.0
 			sample_rush_stacks = 0
 	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
@@ -1507,7 +1518,12 @@ func _simulate(delta: float) -> void:
 	if stow_until > 0.0 or stow_mark_target != null:
 		StowawayKit.tick(self, delta)
 	if jump_time > 0.0:
-		_tick_long_jump(delta)
+		# Stasis returns false even on its final tick. Landing has its own clock.
+		if stasis_time > 0.0 and haste_time > 0.0:
+			_tick_hastes(delta)
+		_tick_status(delta)
+		if alive:
+			_tick_long_jump(delta)
 		return
 	if data != null and data.passive != null and data.passive.effect == "high_orbit":
 		DrogueKit.tick(self)
@@ -1698,6 +1714,8 @@ func order_move(p: Vector3) -> void:
 		return
 	if dashing:
 		_order_after_dash = {"kind": "move", "value": p}
+	else:
+		_order_after_dash = null
 	attack_move_dest = null
 	_attack_move_pick = null
 	if not alive or dashing or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
@@ -1719,6 +1737,7 @@ func order_attack(t) -> void:
 		return
 	if not alive or dashing or t == null or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return
+	_order_after_dash = null
 	attack_move_dest = null
 	_attack_move_pick = null
 	if is_beam_channeling():
@@ -2219,15 +2238,18 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if surfacing and a.kind == "last_bite" and SharkbiteKit.bite_target(self, target_point, a.cast_range) == null:
 		return true
 	if key == "W" and hawser != null and hawser.snag_left > 0.0:
-		return hawser.snag_recast(self)
+		if not hawser.snag_recast(self):
+			return false
+		cancel_recall()
+		return true
 	# A recast within the window (Orbital Swap) is free.
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
 		if is_instance_valid(Game.synergies):
 			Game.synergies.on_ability_cast(self, a)
+		cancel_recall()
 		if a.kind == "paint":
-			cancel_recall()
 			cancel_attack()
 			_notify_cast(key, a, target_point)
 		_record_cast_order(target_point, a)
@@ -2454,6 +2476,8 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	var a: AbilityData = it.active
 	cancel_recall()
 	inventory.start_active_cooldown(it)
+	cast_counts[a.key] = int(cast_counts.get(a.key, 0)) + 1
+	ReactorPage.on_ability_cast(self, a)
 	# Once its active has fired, the item's purchase is final: undo used to
 	# refund it in full after the effect had already happened.
 	inventory._undo.clear()
@@ -2567,9 +2591,11 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	if last_spell_error != "":
 		return false
 	var s := spell(index)
-	if s.kind != "revive" and s.kind != "transit":
-		cancel_recall()
-	var done := func() -> void: start_spell_cooldown(index)
+	# Only successful spells finish. Transit manages its own channel.
+	var done := func() -> void:
+		if s.kind != "revive" and s.kind != "transit":
+			cancel_recall()
+		start_spell_cooldown(index)
 	var was_source = Unit.pending_source
 	Unit.pending_source = s
 	last_spell_error = SpellRunner.run(self, s, target_point, done)
@@ -3221,6 +3247,9 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 ## shell), then land at `dest`.
 func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null) -> void:
 	_jump_ability = ability
+	jump_origin = JumpOrigin.LEGACY
+	if abilities.get("R") != null and abilities.R.warning_lead > 0.0:
+		jump_origin = JumpOrigin.PEAK_DROP if ability != null and ability.warning_lead > 0.0 else JumpOrigin.CARRIED
 	note_dash()
 	jump_dest = Game.push_out_of_rocks(Game.clamp_near(global_position, dest), radius, global_position)
 	jump_time = maxf(seconds, 0.05)
@@ -3234,7 +3263,7 @@ func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null)
 func hidden_in_peak_drop() -> bool:
 	if stow_left > 0.0:
 		return true
-	return jump_time > 0.0 and abilities.get("R") != null and abilities.R.warning_lead > 0.0
+	return jump_time > 0.0 and jump_origin != JumpOrigin.CARRIED and abilities.get("R") != null and abilities.R.warning_lead > 0.0
 
 
 func _tick_long_jump(delta: float) -> void:
@@ -3251,7 +3280,7 @@ func _tick_long_jump(delta: float) -> void:
 	targetable = true
 	LoreBondsC.land_ride(self)
 	# Geyser's Blowhole lands with its own "land" effect (GeyserKit.landed).
-	if geyser == null and (abilities.get("R") == null or abilities.R.warning_lead <= 0.0):
+	if geyser == null and jump_origin != JumpOrigin.PEAK_DROP:
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	ReactorPage.on_self_moved(self, Game.flat_dist(from, global_position))
@@ -3588,7 +3617,7 @@ func _release_attack(t) -> void:
 	if instant_gun != "" and not _instant_parried:
 		StrafeKit.landed(self, t, instant_gun, true_round)
 	if double_shot:
-		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
+		Game.match_timer(p.second_shot_delay).timeout.connect(_fire_second_shot.bind(weakref(t), p))
 	Relics.on_attack(self, t)
 	empower_time = 0.0
 	# A parried swing never lands, so its passive doesn't either.
@@ -4368,7 +4397,7 @@ func _tick_slow_aura(delta: float) -> void:
 
 
 func _clear_slow_aura() -> void:
-	for e in _aura_exposure:
+	for e in _aura_exposure.keys():
 		if is_instance_valid(e):
 			e.proximity_slows.erase(self)
 	_aura_exposure.clear()
@@ -4539,6 +4568,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	sample_rush_left = 0.0
+	sample_rush_stacks = 0
 	if shark != null:
 		shark.reset(self)
 	if hawser != null:
@@ -5007,7 +5038,7 @@ func _after_hit(dealt: float, src, kind: int) -> void:
 	Champion._reflecting = true
 	var was_source = Unit.pending_source
 	var was_crit := Unit.pending_crit
-	Unit.pending_source = null
+	Unit.pending_source = "reflect"
 	Unit.pending_crit = Crits.NONE
 	src.take_damage_as(data.passive, back, self, DMG_ENERGY)
 	Unit.pending_source = was_source

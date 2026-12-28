@@ -86,6 +86,7 @@ var match_seconds := 0.0
 var online := false
 ## Online: seconds until the server goes back to the lobby (counts down).
 var next_draft_in := -1.0
+var _replaying := false
 
 ## "" (no strip), "wait", "none" or "done": the XP this match paid.
 var _xp_phase := ""
@@ -111,6 +112,7 @@ var _row_rects := []  ## [Rect2, row] for hover tooltips
 var _w := WIDTH
 var _s := 1.0  ## Design units to pixels (fit_screen).
 var _buttons: HBoxContainer
+var _key_version := Keybinds.version
 ## The Top Plays tab, or null when the match has none to show.
 var plays: TopPlaysView = null
 ## The dark layer behind the screen.
@@ -167,17 +169,16 @@ func _build_buttons() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 8)
 	add_child(row)
-	var again := _button(row, "Play Again", "PostGamePlayAgain", "Same Voyager, new match. Key: %s" % Keybinds.label("restart"))
+	var again := _button(row, "Play Again", "PostGamePlayAgain", "")
 	DarkRelay.make_primary(again)
 	if next_match > 1:
 		again.text = "Play Match %d" % next_match
 		again.custom_minimum_size.x = 240
-		if next_match > 2:
-			again.tooltip_text = "Opens Voyager select with your new choices. Key: %s" % Keybinds.label("restart")
 	again.pressed.connect(func() -> void: play_again_pressed.emit())
 	if can_change_voyager:
-		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "Back to Voyager select. Key: %s" % Keybinds.label("champion_select"))
+		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "")
 		change.pressed.connect(func() -> void: change_voyager_pressed.emit())
+	_refresh_shortcuts()
 	var menu := _button(row, "Main Menu", "PostGameMainMenu", "Back to the main menu.")
 	menu.pressed.connect(func() -> void: main_menu_pressed.emit())
 
@@ -323,6 +324,9 @@ func show_ranked(last: Dictionary) -> void:
 
 ## A delayed viewer leaving can shorten the wait after the screen opens.
 func follow_results(net: DedicatedServer) -> void:
+	_replaying = net.replaying
+	if _replaying:
+		return
 	next_draft_in = net.results_time
 	net.lobby_received.connect(_sync_results)
 
@@ -332,7 +336,19 @@ func _sync_results(info: Dictionary) -> void:
 		next_draft_in = minf(next_draft_in, info.results_left)
 
 
+func _refresh_shortcuts() -> void:
+	_key_version = Keybinds.version
+	var again: Button = _buttons.get_node("PostGamePlayAgain")
+	var tip := "Opens Voyager select with your new choices." if next_match > 2 else "Same Voyager, new match."
+	again.tooltip_text = "%s Key: %s" % [tip, Keybinds.label("restart")]
+	var change: Button = _buttons.get_node_or_null("PostGameChangeVoyager")
+	if change != null:
+		change.tooltip_text = "Back to Voyager select. Key: %s" % Keybinds.label("champion_select")
+
+
 func _process(delta: float) -> void:
+	if _buttons != null and _key_version != Keybinds.version:
+		_refresh_shortcuts()
 	# The Top Plays speed time up and stop it; the countdown isn't part of them.
 	var now := Time.get_ticks_usec()
 	if plays != null and _last_usec > 0:
@@ -455,7 +471,9 @@ func _draw() -> void:
 	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
 		hint = "Space: next play      " + hint
 	if online:
-		hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
+		if not _replaying:
+			hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon")
+		hint += "      Esc opens the menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(_w - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	var noticed: bool = Time.get_ticks_msec() < _notice[2]
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), _notice[0] if noticed else hint, 14, _notice[1] if noticed else COL_DIM)

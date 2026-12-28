@@ -1301,9 +1301,39 @@ func damaging_kind() -> bool:
 	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "rail_slide", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
+## Hits covering a region, including paths and cones. A search radius
+## for picking one victim (or the next bounce) does not make a hit area damage.
+func is_area_hit() -> bool:
+	match kind:
+		"blink":
+			return blink_burst or arrival_burst
+		"skillshot", "pin_down":
+			return pierce
+		"shield":
+			return shield_burst_share > 0.0
+		"dome":
+			return dome_blind
+		"arc_turret":
+			return not single_bolt
+	return kind in [
+		"area", "field", "engage_dash", "repulse", "cone", "wave", "beam", "channel_beam",
+		"laser", "ram", "storm", "long_jump", "delayed_shot", "paint", "waypoint",
+		"meridian_line", "flare_aura", "flashover", "burnout", "slip", "nightfall",
+		"dust_bank", "veil_ring", "inversion", "crystallize", "full_eclipse", "roche_limit",
+		"blast_wall", "tripwire", "keystone", "crackline", "steam_mantle", "blowhole",
+		"cryovolcano", "lock_point", "transfer_orbit", "planet_spin", "pod_spike", "drop",
+		"fin_hop", "chomp", "thrash", "deep_dive", "whipcrack", "hard_over", "runaway_train",
+		"spanner_swing", "redline", "siren_pulse", "red_light", "gather",
+	]
+
+
+## Arc Turret's placement pulse hits an area, its subsequent bolts do not.
+var single_bolt := false
+
+
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["light_delay", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
+	return kind in ["eclipse_step", "light_delay", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
 		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
 
 

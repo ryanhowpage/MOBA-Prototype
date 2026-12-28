@@ -9,6 +9,9 @@ static func owns(c) -> bool:
 static func taunt(c, enemy, seconds: float) -> bool:
 	if not enemy.is_champion or not enemy.alive or enemy.in_stasis() or enemy.cc_immune_time > 0.0:
 		return false
+	if enemy.can_parry_hit(c):
+		enemy.take_damage(0.0, c)
+		return false
 	enemy.apply_taunt(c, seconds)
 	enemy.drawn_fire_source = c
 	enemy.drawn_fire_time = 1.0

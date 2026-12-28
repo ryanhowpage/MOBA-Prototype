@@ -48,6 +48,7 @@ var _next := 0
 var _time := 0.0
 var _speed_i := 2
 var _paused := false
+var _paused_at_end := false
 var _bar: ReplayBar
 var _veil: ColorRect
 var _length := 0.0
@@ -95,6 +96,7 @@ static func play(tree: SceneTree, path: String, at := -1.0) -> String:
 		old.free()
 	var net := DedicatedServer.instance(tree)
 	net.leave()
+	net.match_name = ""
 	net.replaying = true
 	var p := ReplayPlayer.new()
 	p.name = NODE_NAME
@@ -173,6 +175,9 @@ func _process(delta: float) -> void:
 	_feed_until(_time)
 	if _landing >= 0.0 and _time >= _landing:
 		_set_landing(-1.0)
+	if is_done() and not _paused:
+		set_paused(true)
+		_paused_at_end = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -201,6 +206,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func set_paused(on: bool) -> void:
+	_paused_at_end = false
 	# Play at the end starts over.
 	if not on and is_done() and _landing < 0.0:
 		seek(_start)
@@ -248,11 +254,22 @@ func seek(t: float) -> void:
 		_open_at = t
 		return
 	t = clampf(t, _start, _length)
+	if _paused_at_end and t < _length:
+		_paused_at_end = false
+		_paused = false
+		_apply_speed()
 	var from := maxf(_start, t - PRE_ROLL)
 	var state := _index.state_at(from)
 	net.load_replay_state(state)
 	world.rewind_to(state)
 	_next = first_after(messages, from)
+	# Rewind clears the results. A post-match picture has already passed
+	# the event that supplied the winner, stats and results screen.
+	if state.over:
+		for i in range(_next - 1, -1, -1):
+			if messages[i][1] == "_match_over":
+				net.callv("_match_over", messages[i][2])
+				break
 	_time = from
 	_set_landing(t if t > from else -1.0)
 

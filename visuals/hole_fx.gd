@@ -40,6 +40,7 @@ class Hole extends Node3D:
 ## outer glow, the body and the heart. `opts`: star (true for a neutron star),
 ## tilt (the disc's lean in radians), open, shut, swell, spin.
 static func open(root: Node3D, at: Vector3, r: float, colors: Array, life: float, opts := {}) -> Hole:
+	colors = SkinKit.toned_all(colors)
 	var h := Hole.new()
 	h.name = "Hole"
 	h.r = r

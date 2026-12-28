@@ -22,6 +22,8 @@ func _ready() -> void:
 		if f.ends_with(".res"):
 			ids.append(f.get_basename())
 	_check(not ids.is_empty(), "found %d sculpted meshes" % ids.size())
+	_check(_tiny(Basis.from_scale(Vector3.ONE * 0.001), 0.002) and not _tiny(Basis.from_scale(Vector3(0.001, 1, 1)), 0.002),
+		"only pieces tiny on every side count as hidden")
 	for id in ids:
 		_check(ResourceLoader.exists("res://data/%s.tres" % AnyModel.PETS.get(id, id)), "%s has Voyager data" % id)
 		var data: ChampionData = AnyModel.data(id)
@@ -112,6 +114,8 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 			continue
 		var want := wants[i]
 		var got := sb.skeleton.get_bone_global_pose(i)
+		if _parked(m, sb, i):
+			continue
 		var j := sb.limb_of[i]
 		if j < 0:
 			worst = maxf(worst, want.origin.distance_to(got.origin))
@@ -159,12 +163,23 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 	_check(torn < 0.002, "%s: props on props stay together on a bent limb (off by %.4f m)" % [id, torn])
 
 
+## True for a hidden or shrunk piece: it waits inside the body, drawn as nothing.
+static func _parked(m: ChampionModel, sb: SculptedBody, i: int) -> bool:
+	return _tiny(sb.skeleton.get_bone_global_pose(i).basis, 0.002) \
+		and (not sb.drivers[i].is_visible_in_tree() or _tiny(BlendedBody.model_xform(m, sb.drivers[i]).basis, 0.021))
+
+
+## Small along every axis: a thin plate still shows and has to stay in place.
+static func _tiny(b: Basis, size: float) -> bool:
+	return maxf(b.x.length(), maxf(b.y.length(), b.z.length())) < size
+
+
 ## Worst gap between where a plain bone sits against the nearest plain bone
 ## above it on the same bent limb, and where its node sits against that node.
 static func _chain_gap(m: ChampionModel, sb: SculptedBody) -> float:
 	var worst := 0.0
 	for i in sb.drivers.size():
-		if sb.kinds[i] != "" or sb.limb_of[i] < 0:
+		if sb.kinds[i] != "" or sb.limb_of[i] < 0 or _parked(m, sb, i):
 			continue
 		var p := -1
 		var a := sb.drivers[i].get_parent()
@@ -173,7 +188,7 @@ static func _chain_gap(m: ChampionModel, sb: SculptedBody) -> float:
 				if sb.kinds[k] == "" and sb.drivers[k] == a and sb.limb_of[k] == sb.limb_of[i]:
 					p = k
 			a = a.get_parent()
-		if p < 0:
+		if p < 0 or _parked(m, sb, p):
 			continue
 		var want := BlendedBody.model_xform(m, sb.drivers[p]).affine_inverse() * BlendedBody.model_xform(m, sb.drivers[i])
 		var got := sb.skeleton.get_bone_global_pose(p).affine_inverse() * sb.skeleton.get_bone_global_pose(i)

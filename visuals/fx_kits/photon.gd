@@ -14,7 +14,8 @@ func _init() -> void:
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"far_lens":
-			pass  # drawn on the target, by struck()
+			# Two slivers of lens at the scope; the lens itself is on the target.
+			_glass(root, _halo(2, 0.45 * sc, 1.35 * sc, 0.26 * sc), 0.3, {"spin": 5.0})
 		"set_mirror":
 			# The pane is cut out of light in front of her, then thrown.
 			_glass(root, _halo(6, 0.8 * sc, 1.2 * sc, 0.5 * sc), 0.5, {"gather": 0.5, "spin": 4.0})
@@ -243,14 +244,14 @@ class Sweep extends Node3D:
 
 
 ## Watches Photon jump to a mirror and draws the ray between the two places.
-class Step extends Node3D:
+class Step extends SkinKit.Trail:
 	## Farther than she can walk in the time this watches.
 	const JUMP := 2.0
 	var who
 	var kit
 	var _t := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if _t > 0.35 or not AbilityFx._ok(who):
 			queue_free()

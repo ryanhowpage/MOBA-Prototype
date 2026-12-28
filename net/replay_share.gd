@@ -42,6 +42,13 @@ var access_key := ""
 var _server := TCPServer.new()
 ## Each listed file's row from its header, by name: a finished file never changes.
 var _headers := {}
+const FILES_PER_FRAME := 4
+var _refresh_at := 0
+var _pending := PackedStringArray()
+var _rows := {}
+var _building := {}
+var _lists := {"rrep": "[]".to_utf8_buffer(), "dlog": "[]".to_utf8_buffer()}
+var _ready_lists := false
 ## {peer: StreamPeerTCP, request: String, age: float, left: int (bytes still to
 ## send), and what they come from: file: FileAccess, or body: PackedByteArray}
 var _conns: Array = []
@@ -52,9 +59,6 @@ func listen(port: int, replay_dir: String) -> Error:
 	dir = replay_dir
 	var err := _server.listen(port)
 	if err == OK:
-		# Read the headers now, not in the middle of a match.
-		for f in ReplayRecorder.list(dir):
-			_about(f)
 		print("ReplayShare: serving replays from %s on TCP %d" % [ProjectSettings.globalize_path(dir), port])
 	else:
 		push_warning("ReplayShare: could not open TCP port %d (error %d)" % [port, err])
@@ -68,7 +72,52 @@ func _exit_tree() -> void:
 	_server.stop()
 
 
+## Completed recordings are immutable. Scan names periodically, opening
+## only a bounded number of new files per frame, independent of traffic.
+func _refresh_lists(now: int) -> void:
+	if _pending.is_empty():
+		if now < _refresh_at:
+			return
+		if DirAccess.dir_exists_absolute(dir):
+			_pending = DirAccess.get_files_at(dir)
+		_building = {}
+	var budget := FILES_PER_FRAME
+	while not _pending.is_empty() and budget > 0:
+		var filename := _pending[_pending.size() - 1]
+		_pending.resize(_pending.size() - 1)
+		var path := dir.path_join(filename)
+		if path == recording_path or path == decisions_path:
+			continue
+		if _rows.has(filename):
+			_building[filename] = _rows[filename]
+			continue
+		if not valid_name(filename) and not valid_dlog_name(filename):
+			continue
+		budget -= 1
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file == null or file.get_length() == 0:
+			continue
+		var row := {"name": filename, "bytes": file.get_length()}
+		if filename.ends_with(".rrep"):
+			row = _about(row.merged({"path": path}))
+		_building[filename] = row
+	if not _pending.is_empty():
+		return
+	_rows = _building
+	for filename in _headers.keys():
+		if not _rows.has(filename):
+			_headers.erase(filename)
+	var lists := {"rrep": [], "dlog": []}
+	for filename in _rows:
+		lists[filename.get_extension()].append(_rows[filename])
+	for ext in lists:
+		_lists[ext] = JSON.stringify(lists[ext]).to_utf8_buffer()
+	_ready_lists = true
+	_refresh_at = now + 3000
+
+
 func _process(delta: float) -> void:
+	_refresh_lists(Time.get_ticks_msec())
 	while _server.is_connection_available():
 		var peer := _server.take_connection()
 		if _conns.size() >= MAX_CONNECTIONS:
@@ -113,12 +162,9 @@ func _answer(c: Dictionary) -> bool:
 		return _reply(c, 405, "text/plain", "GET only".to_utf8_buffer())
 	var path := parts[1].get_slice("?", 0).uri_decode()
 	if path == "/replays" or path == "/replays/":
-		var rows := []
-		for f in ReplayRecorder.list(dir):
-			if f.path == recording_path:
-				continue
-			rows.append(_about(f))
-		return _reply(c, 200, "application/json", JSON.stringify(rows).to_utf8_buffer())
+		if not _ready_lists:
+			return true
+		return _reply(c, 200, "application/json", _lists["rrep"])
 	if path.begins_with("/replays/"):
 		var file_name := path.trim_prefix("/replays/")
 		if not valid_name(file_name) or dir + "/" + file_name == recording_path:
@@ -154,12 +200,9 @@ func _answer_dlogs(c: Dictionary, path: String) -> bool:
 	if not key_matches(access_key, header_value(c.request, "x-relay-key")):
 		return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())
 	if path == "/dlogs" or path == "/dlogs/":
-		var rows := []
-		for f in list_dlogs(dir):
-			if f.path == decisions_path:
-				continue
-			rows.append({"name": f.name, "bytes": f.bytes})
-		return _reply(c, 200, "application/json", JSON.stringify(rows).to_utf8_buffer())
+		if not _ready_lists:
+			return true
+		return _reply(c, 200, "application/json", _lists["dlog"])
 	var file_name := path.trim_prefix("/dlogs/")
 	if not valid_dlog_name(file_name) or dir + "/" + file_name == decisions_path:
 		return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())

@@ -241,7 +241,9 @@ func _check_orders() -> void:
 			continue
 		var rows := FileAccess.get_file_as_string(_orders_dir.path_join(file)).strip_edges().split("\n")
 		var header = JSON.parse_string(rows[0])
-		paired = header is Dictionary and header.get("type") == "header" and FileAccess.file_exists(_orders_dir.path_join(header.replay))
+		# The replay keeps its .part name until the server closes it (ReplayRecorder.publish).
+		paired = header is Dictionary and header.get("type") == "header" and (FileAccess.file_exists(_orders_dir.path_join(header.replay))
+			or FileAccess.file_exists(_orders_dir.path_join(header.replay + ".part")))
 		for i in range(1, rows.size()):
 			var row = JSON.parse_string(rows[i])
 			if row is Dictionary and int(row.get("seq", -1)) == i:

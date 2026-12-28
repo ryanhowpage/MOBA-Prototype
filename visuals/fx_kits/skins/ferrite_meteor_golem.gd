@@ -184,8 +184,8 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 			StrandFx.cord(u, target, 0.3, PINK, [], 0.34)
 			var way: Vector3 = target.global_position - u.global_position
 			way.y = 0.0
-			var from := -way.normalized() * minf(way.length(), 1.6) + Vector3(0, 0.9, 0)
-			var to := way.normalized()
+			var to := Vector3.FORWARD if way.is_zero_approx() else way.normalized()
+			var from := -to * minf(way.length(), 1.6) + Vector3(0, 0.9, 0)
 			PropFx.play(root, _shard(), 7, 0.35, 5.0, func(i: int, t: float) -> Transform3D:
 				var d := to.rotated(Vector3.UP, 0.16 * (i - 3))
 				return Transform3D(RiftFx.turned(d) * Basis.from_scale(Vector3(0.8, 0.5, 0.8) * PropFx.pop(t, 0.35, 0.04, 0.12)), from + d * 7.0 * t + Vector3(0, 0.1 * (i % 3), 0)))

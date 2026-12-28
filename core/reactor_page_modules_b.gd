@@ -217,6 +217,8 @@ static func move_speed_bonus(champ) -> float:
 
 
 static func _cue(champ, id: String, extra := {}) -> void:
+	if not is_instance_valid(champ) or not champ.is_inside_tree():
+		return
 	if not champ.puppet:
 		var info := {"id": id}
 		info.merge(extra)

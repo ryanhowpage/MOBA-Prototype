@@ -61,7 +61,11 @@ func _ready() -> void:
 		var old := ConfigFile.new()
 		var existed := old.load(PlayerProfile.CONFIG_PATH) == OK
 		for i in 11:
-			if scene.trigger == "purchase":
+			if scene.trigger == "ultimate":
+				scene.player.start_dash(Vector3.RIGHT, 20.0)
+				scene.lesson.skip.pressed.emit()
+				check(not scene.player.dashing and scene.player.can_shop(), "the shop lesson stops an ultimate dash at the fountain")
+			elif scene.trigger == "purchase":
 				var me := scene.player
 				scene.shop.visible = true
 				var before := me.gold
@@ -74,9 +78,24 @@ func _ready() -> void:
 				check(scene.trigger == "purchase", "undoing the starter keeps the task open")
 				if scene.trigger == "purchase":
 					scene.lesson.skip.pressed.emit()
+			elif scene.trigger == "bot_down":
+				var ai: BotAI = scene.bots[0][1]
+				var post := Vector3(8, 0, 0)
+				scene.player.position = PracticeRange.PLAYER_HOME
+				scene.rival.position = post + Vector3.LEFT * 4.0
+				scene.rival.hp = scene.rival.max_hp * 0.1
+				ai._think()
+				check(scene.rival.move_target == post and not scene.rival.is_recalling(), "the wounded rival returns to the duel post when the player leaves")
+				for frame in 120:
+					await get_tree().physics_frame
+				check(Game.flat_dist(scene.rival.position, post) < 0.2 and not scene.rival.is_recalling(), "the rival waits at its post instead of healing at the fountain")
+				scene.lesson.skip.pressed.emit()
 			elif scene.trigger == "dummy":
+				scene.player.attack_target = scene.dummy
 				scene.dummy.defeated.emit(scene.player, "double_shot")
 				scene._process(0.0)
+				check(scene.dummy.position == Tutorial.DUMMY_ASIDE and scene.player.attack_target == null,
+					"E103 parking the training dummy stops the attack order")
 			else:
 				scene.lesson.skip.pressed.emit()
 			await get_tree().process_frame
