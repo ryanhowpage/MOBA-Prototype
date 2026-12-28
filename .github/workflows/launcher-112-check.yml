@@ -1,4 +1,4 @@
-name: Launcher 1.1.2 window check (temporary)
+name: Launcher 1.1.1 to 1.1.2 (temporary)
 on:
   push:
     branches: [claude/launcher-window-check-112]
@@ -7,24 +7,19 @@ permissions:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 8
     defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v4
+        with: {ref: 4990f1ef60c24d84bf40c53320a8992a2248d124}
       - uses: actions/setup-go@v5
         with: {go-version-file: launcher/go.mod, cache-dependency-path: launcher/go.sum}
-      - uses: actions/setup-node@v4
-        with: {node-version: 24}
-      - name: Build
+      - name: Build 1.1.1 and let it update from the real server
+        shell: pwsh
         run: |
-          mkdir -p out w d
-          (cd launcher && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../w/RelayLauncher.exe .)
-          cp w/RelayLauncher.exe d/
-      - name: Real launcher, crawling connection
-        run: node tmpcheck/check.mjs
-      - name: Updater tests on Windows
-        if: always()
-        run: cd launcher && go test ./... -skip TestPublishConcurrencyByChannel
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: shots, path: out}
+          mkdir w | Out-Null
+          Push-Location launcher; go build -trimpath -ldflags "-H windowsgui -s -w" -o ../w/RelayLauncher.exe .; Pop-Location
+          "RESULT before $((Get-FileHash w/RelayLauncher.exe).Hash)"
+          Start-Process w/RelayLauncher.exe -WorkingDirectory w; Start-Sleep 30
+          "RESULT after $((Get-FileHash w/RelayLauncher.exe).Hash)"
+          Get-Process RelayLauncher -ErrorAction SilentlyContinue | % { "RESULT running '$($_.MainWindowTitle)'" }
