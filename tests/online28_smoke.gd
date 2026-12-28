@@ -102,6 +102,14 @@ func run() -> void:
 	check(not net._private_state(me).breach_surges.has(17), "active team still has fog")
 	var world := ClientWorld.new()
 	world._units[17] = enemy
+	enemy.orbit_windup = 1.25
+	var visible := net._orbit_windups(-1)
+	check(visible.has(17) and not net._orbit_windups(0).has(17), "wind-up respects sight")
+	enemy.orbit_windup = 0.0
+	world._apply_orbit_windups(visible)
+	check(enemy.orbit_windup == 1.25, "remote wind-up reaches a visible puppet")
+	world._apply_orbit_windups({})
+	check(enemy.orbit_windup == 0.0, "cancelling clears the remote wind-up")
 	enemy.max_hp = 777.0
 	enemy.hp = 321.0
 	world._apply_breach_surges({})

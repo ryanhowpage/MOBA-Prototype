@@ -210,6 +210,10 @@ func _stands() -> void:
 	var names := ["Green Static", "Deep Field", "Pulse"]
 	var t := EventFeed.as_it_stands(page, names, [0, 0, 1], [0, 1, 0], [], [10000, 20000, 15000])
 	_check(t.round == 4 and t.rows.size() == 12, "the match on screen is found by its teams")
+	var repeat := page.duplicate(true)
+	repeat.rounds[0].lobbies.push_front({"status": "done", "teams": names.map(func(n): return {"name": n})})
+	var projected := EventFeed.as_it_stands(repeat, names, [0, 0, 1], [0, 1, 0], [], [10000, 20000, 15000])
+	_check(projected == t, "a finished meeting does not mask a live rematch")
 	var points := func(table: Dictionary, team: String) -> int: return table.rows.filter(func(r: Dictionary) -> bool: return r.name == team)[0].points
 	var was := func(team: String) -> int: return int(page.standings.filter(func(r: Dictionary) -> bool: return r.name == team)[0].points)
 	_check(points.call(t, "Deep Field") == was.call("Deep Field") + 5 and points.call(t, "Pulse") == was.call("Pulse") + 3 and points.call(t, "Green Static") == was.call("Green Static"),

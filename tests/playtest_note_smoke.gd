@@ -206,6 +206,16 @@ func _run() -> void:
 	_check(html2.contains(shot.get_file()) and html2.find("With picture") < html2.find("Tower shot"), "index.html shows the screenshot, newest first")
 	_check(PlaytestReports.clean_text("x".repeat(900)).length() == PlaytestReports.MAX_TEXT, "long notes are capped")
 
+	var server := DedicatedServer.new()
+	for message_text in ["first async", "last async"]:
+		var saved := PlaytestReports.save(message_text, {}, PackedByteArray(), false)
+		server._pending_indexes[saved.get_base_dir()] = true
+		server._poll_indexes()
+	server._poll_indexes(true)
+	var rebuilt := FileAccess.get_file_as_string(_dir.path_join(PlaytestReports.INDEX_NAME))
+	_check(rebuilt.contains("last async") and rebuilt.find("last async") < rebuilt.find("first async"), "the server drains queued index writes newest first")
+	server.free()
+
 	# The mouse stays inside the window during the match (needs a display).
 	if DisplayServer.get_name() != "headless":
 		hud._notification(NOTIFICATION_APPLICATION_FOCUS_IN)

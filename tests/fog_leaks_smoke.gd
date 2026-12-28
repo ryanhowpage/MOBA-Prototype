@@ -114,6 +114,11 @@ func _client_camp() -> void:
 
 		m = _online_monster(data, c.global_position)
 		_check(c.shown_up(team) and c.back_in(team) < 0.0, "a countdown stops if the camp turns out to be up")
+		_told_dead(data, m, Vector3.ZERO, true)
+		_check(is_equal_approx(c.back_in(team), data.respawn_seconds), "a queued puppet no longer counts as live")
+		m.free()
+		m = _online_monster(data, c.global_position)
+		_check(c.shown_up(team), "a replacement monster clears the queued puppet countdown")
 		m.free()
 		# The puppet can be gone before the server's word arrives.
 		_told_dead(data, null, c.global_position)
@@ -155,7 +160,7 @@ func _online_monster(d: CampData, at: Vector3) -> Monster:
 
 ## The server's "monster_died" for `m` (null: its puppet is already gone), sent
 ## through the same packing and ClientWorld code as in a match.
-func _told_dead(d: CampData, m, at := Vector3.ZERO) -> void:
+func _told_dead(d: CampData, m, at := Vector3.ZERO, gone_first := false) -> void:
 	var p: Vector3 = m.global_position if m != null else at
 	var ev := FxDirector.describe("monster_died", m, p, {"model": d.model_id, "lead": true, "radius": d.radius})
 	var client := ClientWorld.new()
@@ -163,6 +168,8 @@ func _told_dead(d: CampData, m, at := Vector3.ZERO) -> void:
 	client.net.my_team = Game.TEAM_BLUE
 	if m != null:
 		client._units[77] = m
+	if gone_first:
+		client._on_gone(PackedInt32Array([77]))
 	client._on_effects([FxDirector.encode(ev, func(u) -> int: return 77 if u != null and u == m else 0)])
 	client._units.clear()
 	client.net.free()

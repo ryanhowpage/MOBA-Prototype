@@ -886,6 +886,8 @@ func _on_watch(state: Dictionary) -> void:
 		_apply_sharkbite(state.sharkbite)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
+	if state.has("orbit_windups"):
+		_apply_orbit_windups(state.orbit_windups)
 	if state.has("geyser"):
 		_apply_geyser(state.geyser)
 	if state.has("hawser"):
@@ -1353,6 +1355,8 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_sharkbite(me.sharkbite)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
+	if me.has("orbit_windups"):
+		_apply_orbit_windups(me.orbit_windups)
 	if me.has("geyser"):
 		_apply_geyser(me.geyser)
 	if me.has("hawser"):
@@ -2272,6 +2276,15 @@ func _apply_coupler(pairs: Array) -> void:
 			CouplerFx.orphan_links.append({"a": a, "b": b, "left": row[3]})
 	if not pairs.is_empty():
 		CouplerFx.ensure_drawer()
+
+
+func _apply_orbit_windups(winding: Dictionary) -> void:
+	for id in _voyager_ids():
+		var c = _units[id]
+		if c != player:
+			c.orbit_windup = float(winding.get(id, 0.0))
+
+
 func _apply_geyser(state: Dictionary) -> void:
 	for id in _voyager_ids():
 		var c = _units[id]
