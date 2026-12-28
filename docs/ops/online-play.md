@@ -183,6 +183,18 @@ The online loading card shows the spells and relics chosen in the current draft.
   only when the moment changes, and never away from a scene of the caster's
   own. It needs OBS 31 or newer with its WebSocket server on. Test:
   `obs_link_smoke` (`--real-obs` runs it against an open OBS).
+- **OBS scene looks:** Set Up Scenes also gives each scene its look. Waiting has
+  a browser source over the picture (`core/waiting_page.gd` writes the page to
+  `user://obs_waiting`: a Voyager, the next match and its planned start). Draft
+  and Standings have two webcams and Match has Caster 1's, under
+  "Caster 1 Camera" and "Caster 2 Camera"; the boxes are in
+  `core/obs_looks.gd`, and the app draws their frames and names and moves its
+  own graphics clear of them. No webcam is on until a caster picks one on the
+  home screen. A scene from before the looks gets them only if it still holds
+  exactly what the app put there; a camera moved or hidden in OBS stays that way
+  and gets no frame. Replay is the gold band in `net/instant_replay.gd`. Results
+  shows the match's own results screen, then Standings. Pictures:
+  `obs_looks_screenshot`.
 - **Broadcast tools:** a spectator also has **O**, the auto
   director, which follows the Voyager in the biggest fight (enemy Voyagers
   close by count most, then allies and missing health) and only cuts to
