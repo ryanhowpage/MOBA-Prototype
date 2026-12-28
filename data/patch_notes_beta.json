@@ -18,6 +18,7 @@
 			"New: How It Works graphics in The Relay Spectator. F5 to F8, or the How It Works list, show full-screen pages for viewers about buying back a tower, Team Ordnance, the team gold pool and The Delta. During a match, casters can also explain a tower that was just bought back or the Ordnance a team just used.",
 			"New: Pick And Ban graphics in The Relay Spectator. F shows viewers the order of picks and bans for the draft that is on, on The Delta or in 5v5, with the clock and the series rules.",
 			"New: Voyager Stats in The Relay Spectator. G shows how often each Voyager was picked and banned in the tournament so far, with win rates, average K/D/A and damage.",
+			"New: Each OBS scene of The Relay Spectator has its own look. Waiting is a full-screen Voyager with the next match and a countdown, Draft and Standings have room for two webcams, Match has a small one in the corner, and a gold band sweeps across when a replay starts and ends. Click Set Up Scenes again to add them, then pick webcams and type caster names on the home screen. A scene you changed yourself stays as you made it.",
 			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin."
 		]},
 		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
