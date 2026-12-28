@@ -198,7 +198,10 @@ The online loading card shows the spells and relics chosen in the current draft.
   replay file (`--replay-dir`, default the server's `user://replays`; files
   end in `.rrep`). Copy them into your own game's replays folder and open
   Play > Online > **Replays**: the list shows the newest first, and a click
-  plays one in the spectator view with every spectator tool. **K** pauses,
+  plays one in the spectator view with every spectator tool. **Delete** beside a
+  replay, or **Delete All**, moves the files on your computer to the Recycle Bin
+  after asking; the Relay Spectator's Replays list has both too, and a server's
+  own recordings are never touched. **K** pauses,
   **J** and **L** go ten seconds back or ahead, **[** and **]** change the
   speed (0.25x to 8x), Esc leaves. Drag the bar at the bottom to any moment;
   its gold stars are the match's Top Plays (`net/top_plays.gd`). A replay plays only on a build with

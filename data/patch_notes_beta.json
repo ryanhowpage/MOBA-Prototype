@@ -21,6 +21,7 @@
 			"The Spire: Brush now grows beside both flank camps, between the cover blocks and the edge of the map.",
 			"Bots: After a knockout on The Delta, one bot on each team plays the side lane while the others group on the lane both teams share.",
 			"The Delta lesson explains the side lane in its last step.",
+			"You can delete replays from the Replays list, in the game and in The Relay Spectator. Delete removes one and Delete All clears every replay saved on your computer. Both ask first, and the files go to your Recycle Bin.",
 			"New: Stats graphics in The Relay Spectator. Casters can bring up Team Stats, a Player Card, Head To Head, Damage and Gold Story during a match from the Control Window, the keyboard or a Stream Deck. Each one leaves by itself after 12 seconds or when a fight starts.",
 			"New: Tournament standings in The Relay Spectator. Enter the tournament page on the Delta Cup page to show the Stage 1 table or the Stage 2 bracket full screen, and the table as it stands during a Stage 1 match. OBS gets a Standings scene; click Set Up Scenes again to add it.",
 			"New: A Delta Cup page in The Relay Spectator. It lists every match of the Cup by round, with start times and scores. Casters type the Cup page's address and a caster code once, then open any live match with Watch Live, with no address or password to copy.",
