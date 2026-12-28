@@ -102,6 +102,15 @@ extends Resource
 ## each damaging ability counts once, and auto-attacks count once as kinetic.
 ## Bots use it to pick armor or energy resist (Shop.recommended_build).
 func energy_damage_share() -> float:
+	if _energy_share < 0.0:
+		_energy_share = _work_out_energy_share()
+	return _energy_share
+
+
+var _energy_share := -1.0 # Kept after the first ask: the kit never changes.
+
+
+func _work_out_energy_share() -> float:
 	var energy := 0.0
 	var total := 1.0
 	for a in abilities:

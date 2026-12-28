@@ -109,7 +109,7 @@ const MIX := {
 	"pool_unlock": [-4.0, 0.0, 1], "relay_gate_spawn": [-4.0, 0.0, 1],
 	"relay_gate_taken": [-1.0, 0.0, 1], "beacon_open": [-3.0, 0.0, 1], "beacon_captured": [-2.0, 0.0, 1], "match_victory": [-2.0, 0.0, 1],
 	"match_defeat": [-2.0, 0.0, 1], "ui_click": [-10.0, 0.04, 3],
-	"ui_hover": [-18.0, 0.04, 2], "ui_open": [-10.0, 0.0, 2],
+	"ui_open": [-10.0, 0.0, 2],
 	"ui_close": [-10.0, 0.0, 2], "ui_error": [-10.0, 0.0, 1],
 	"tower_warning": [0.0, 0.0, 1],
 	# Team pings (core/pings.gd): heard anywhere, two of a kind at most.
@@ -140,7 +140,7 @@ const MONSTER_MIX := {
 	"minion_attack": [-15.0, 0.1, 6],
 	"monster_frenzy": [-4.0, 0.04, 2],
 }
-## Mix rows for the Voyager moment sounds (tools/sfx_gen/moments.py) that
+## Mix rows for the Voyager moment sounds (tools/sfx_gen/kits/) that
 ## don't borrow an older row: a ranged basic attack's head landing, and beat
 ## two of a Voyager's death (its body vanishing). Kept out of MIX, whose
 ## every key is a file.
@@ -183,7 +183,7 @@ const SPELL_SOUNDS := {
 	# Ion's Static Fan and Ion Storm.
 	"cone": "cast_area", "wave": "cast_skillshot",
 	# Capcom, Accretor and Q.U.I.N.N. (each also has its own sound per ability).
-	"supply_drop": "cast_ally_heal", "homing_beacon": "cast_ally_shield", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
+	"supply_drop": "cast_ally_heal", "homing_beacon": "cast_ally_shield", "fortify": "cast_shield",
 	"ram": "cast_engage_dash", "anchor": "cast_repulse", "gather": "cast_hook",
 	# Oort, Gyre and Cinder.
 	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",
@@ -544,7 +544,7 @@ func _on_player_gone(p, sound: String) -> void:
 
 ## The champion's own sound for `slot` (q, w, e, r, attack, death) as a
 ## sound name ("champions/beepis_q"), or "" if it has none. Made by
-## tools/sfx_gen/champions.py; the ability-kind sounds are the fallback.
+## tools/sfx_gen/build.py from kits/; the ability-kind sounds are the fallback.
 func champion_sound(champ, slot: String) -> String:
 	if slot == "":
 		return ""
@@ -751,10 +751,6 @@ func hears(u) -> bool:
 
 func listener_position() -> Vector3:
 	return _listener.global_position if _listener != null and _listener.is_inside_tree() else Vector3.ZERO
-
-
-func voices() -> int:
-	return _voices
 
 
 func _is_me(u) -> bool:
@@ -1170,9 +1166,6 @@ func play_impact(target, st: String, pos: Vector3, src = null) -> void:
 		play_at(own, pos, 0.0, "ability_impact")
 
 
-## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
-## (Anchor Drop) or "cooldown_reset" (Scatter on a takedown, the Voyager's
-## own champions/<id>_reset if it has one).
 ## A stun landing on `unit` from ability effect `st` ("shear:W"): that
 ## ability's own stun sound (champions/<id>_<key>_stun, Finishing Cut's
 ## molten clang), else the generic stun hit. Online the server sends every
@@ -1180,12 +1173,8 @@ func play_impact(target, st: String, pos: Vector3, src = null) -> void:
 func play_stun(unit, st: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
-	if st != "" and st.contains(":") and not st.begins_with("passive:"):
-		var own := _ability_part(st, "stun")
-		if own != "":
-			play_at(own, pos, 0.0, "stun_hit")
-			return
-	play_at("stun_hit", pos)
+	var own := _ability_part(st, "stun")
+	play_at(own if own != "" else "stun_hit", pos, 0.0, "stun_hit")
 
 
 ## A Relay gate relic's cue (visuals/relic_fx.gd): audio/sfx/relics/<cue>.wav.
@@ -1240,6 +1229,9 @@ func play_reactor(id: String, unit, pos: Vector3) -> void:
 const STATUS_HITS := {"silence": "silence_hit", "taunted": "taunt_hit", "sight_capped": "blind_hit", "grounded": "grounded_hit"}
 
 
+## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
+## (Anchor Drop) or "cooldown_reset" (Scatter on a takedown, the Voyager's
+## own champions/<id>_reset if it has one).
 func play_status(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
@@ -1593,16 +1585,11 @@ func play_charge(unit, key: String) -> void:
 			_charge_players.erase(id))
 
 
-## A dash trail catching (abilities/trail_zone.gd): its own sound, named
-## after the ability's effect key ("shear:R" -> champions/shear_r_trail,
-## Molten Breach's seam sizzle), heard by anyone who can see where it is.
-## Trails without one stay quiet. The online copy of a trail calls this
-## too, so clients hear it from the same "trail" effect message.
 ## A buff or heal that names its effect `pe` (Breach Surge: st "shear:R",
 ## pe "breach_surge") plays champions/<id>_<key>_<pe> if it exists
 ## (shear_r_breach_surge). True if it played one.
 func play_effect_cue(unit, st: String, pe: String, pos: Vector3) -> bool:
-	if not enabled or pe == "" or st == "" or not st.contains(":") or st.begins_with("passive:"):
+	if not enabled or pe == "":
 		return false
 	var name := _ability_part(st, pe, unit)
 	if name == "":
@@ -1617,7 +1604,7 @@ func play_effect_cue(unit, st: String, pe: String, pos: Vector3) -> bool:
 ## champions/<id>_<key>_heal (Cutting Torch Dash's pass heal), heard by
 ## whoever sees `unit`. Abilities without one stay quiet.
 func play_heal(unit, st: String, pos: Vector3) -> void:
-	if not enabled or st == "" or not st.contains(":") or st.begins_with("passive:") or not _heard(unit):
+	if not enabled or not _heard(unit):
 		return
 	if st.begins_with("item:"):
 		play_item_proc(unit, st, pos)
@@ -1627,8 +1614,13 @@ func play_heal(unit, st: String, pos: Vector3) -> void:
 		play_at(name, pos)
 
 
+## A dash trail catching (abilities/trail_zone.gd): its own sound, named
+## after the ability's effect key ("shear:R" -> champions/shear_r_trail,
+## Molten Breach's seam sizzle), heard by anyone who can see where it is.
+## Trails without one stay quiet. The online copy of a trail calls this
+## too, so clients hear it from the same "trail" effect message.
 func play_trail(caster, fx_style: String, pos: Vector3) -> void:
-	if not enabled or fx_style == "" or not fx_style.contains(":"):
+	if not enabled:
 		return
 	var name := _ability_part(fx_style, "trail", caster)
 	if _sfx(name) == null or not _heard_at(caster, pos):
@@ -1970,7 +1962,7 @@ func play_announcer(line: String) -> void:
 	_announcer.play()
 
 
-# ------------------------------------------ Voyager moments (moments.py)
+# ------------------------------------------ Voyager moments (tools/sfx_gen/kits/)
 # Basic attacks, recall and deaths that match the Lit Hull visuals
 # (visuals/attack_fx.gd, visuals/voyager_moments.gd). Picked on the client
 # from the Voyager's data file, so they work the same online with no new

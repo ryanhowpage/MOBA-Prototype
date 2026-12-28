@@ -65,7 +65,7 @@ func _note_seen() -> void:
 		return
 	var p := Vector2(global_position.x, global_position.z)
 	for t in Game.teams():
-		if t < known_ready_at.size() and Game.vision.point_seen(t, p):
+		if t < known_ready_at.size() and known_ready_at[t] != ready_at and Game.vision.point_seen(t, p):
 			known_ready_at[t] = ready_at
 
 
@@ -103,8 +103,8 @@ func _process(delta: float) -> void:
 	# Online clients only draw; the server takes pickups.
 	if not is_ready() or Game.game_over or Game.team_systems == null:
 		return
-	for u in Game.units:
-		if not (u is Champion) or not is_instance_valid(u) or not u.alive or u.puppet:
+	for u in Game.voyagers:
+		if not is_instance_valid(u) or not u.alive or u.puppet:
 			continue
 		# Not while untargetable or in stasis (long jumps, cocoons): the body
 		# isn't really standing on the node.

@@ -195,9 +195,3 @@ func _death_extra(d: float) -> void:
 	_banner_r.rotation = Vector3(-0.23 + 0.84 * fall, -0.16 * land, 0)
 	_ring_mat.emission_energy_multiplier = 1.2 * (1.0 - kneel)
 	_vent_mat.emission_energy_multiplier = (0.8 + 1.7 * push) * (1.0 - fall)
-
-
-func on_revive() -> void:
-	super()
-	if props.has("wall"):
-		_gate(0.0, 0.0)

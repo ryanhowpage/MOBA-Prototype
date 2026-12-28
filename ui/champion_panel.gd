@@ -31,7 +31,6 @@ const BARS_RIGHT := LEFT + 556.0
 ## Reserve the right end of the resource bars while Breach Surge is active.
 const SURGE_RECT := Rect2(SPELL_X, 82, BARS_RIGHT - SPELL_X, 35)
 
-const COL_BG := DarkRelay.UI_BG
 const COL_BORDER := DarkRelay.HULL_EDGE
 const COL_HP := Color("4FD67A")
 const COL_HP_TOP := Color("7BEBA0")
@@ -60,6 +59,8 @@ const CALLOUT_SLOTS := {"trust_your_gut": "W", "remote_drive": "Q", "marching_be
 	"model_and_clock": "E", "apprentices_tail": "R", "reading_the_light": "Q", "hidden_swarm": "R"}
 
 var champ = null
+var _frame := DarkRelay.panel_style(COL_BORDER, 1, DarkRelay.R_PANEL)
+var _well := DarkRelay.inset_style(DarkRelay.R_CTL)
 var _callout_slot := ""
 var _callout_left := 0.0
 ## The icon shown beside the tooltip text (set by _get_tooltip).
@@ -300,9 +301,9 @@ func _has_champ() -> bool:
 
 
 func _draw() -> void:
-	draw_style_box(DarkRelay.panel_style(COL_BORDER, 1, DarkRelay.R_PANEL), Rect2(Vector2.ZERO, size))
+	draw_style_box(_frame, Rect2(Vector2.ZERO, size))
 	# The stats grid's own well, left of the level badge.
-	draw_style_box(DarkRelay.inset_style(DarkRelay.R_CTL), Rect2(6, 6, LEFT - 4, size.y - 12))
+	draw_style_box(_well, Rect2(6, 6, LEFT - 4, size.y - 12))
 	if not _has_champ():
 		return
 	var font := get_theme_default_font()

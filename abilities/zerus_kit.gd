@@ -17,6 +17,8 @@ var lethal_marks := {}
 var _labels := {}
 var _rings := {}
 var _tether_line: ZerusFx.WickThread
+## Online copies: the abilities behind the fields drawn, by [key, rank, radius].
+var _field_abilities := {}
 
 func stacks(target) -> int:
 	return marks.get(target, {}).get("n", 0)
@@ -401,7 +403,6 @@ func bot_cast(c, enemy) -> bool:
 			return true
 	return false
 
-## Snapshot data is per viewer. The execute indicator belongs to the owner.
 static func _field_seen(team: int, center: Vector3, radius: float, point_seen: Callable) -> bool:
 	if point_seen.call(team, center):
 		return true
@@ -412,6 +413,7 @@ static func _field_seen(team: int, center: Vector3, radius: float, point_seen: C
 	return false
 
 
+## Snapshot data is per viewer. The execute indicator belongs to the owner.
 func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Dictionary:
 	var state := {"marks": {}, "fields": [], "shells": {}, "wick": 0}
 	var caster_seen: bool = team < 0 or Game.can_see(team, c)
@@ -443,8 +445,11 @@ func apply_snapshot(c, state: Dictionary, units: Dictionary) -> void:
 			lethal_marks[t] = state.marks[id][1]
 	fields.clear()
 	for f in state.fields:
-		var a: AbilityData = c.base_abilities[f[0]].at_rank(c.ranks[f[0]])
-		a.radius = f[2]
+		var made := [f[0], c.ranks[f[0]], f[2]]
+		if not _field_abilities.has(made):
+			_field_abilities[made] = c.base_abilities[f[0]].at_rank(c.ranks[f[0]])
+			_field_abilities[made].radius = f[2]
+		var a: AbilityData = _field_abilities[made]
 		fields.append({"a": a, "pos": f[1], "end": f[3]})
 	tether.clear()
 	var target = units.get(state.wick)

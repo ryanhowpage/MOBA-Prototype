@@ -202,8 +202,6 @@ var reveal_team_until := [0.0, 0.0, 0.0]
 var cloud_exposed_until := 0.0
 const CLOUD_EXPOSE := 1.0
 
-# Knockback and pulls: the unit slides to knock_target and can't act until it
-# arrives. Apply through knock_to.
 ## Safety Tether: while leash_time lasts, getting more than leash_range
 ## meters from leash_by snaps the line and stuns this unit for leash_stun.
 var leash_by = null
@@ -211,6 +209,8 @@ var leash_time := 0.0
 var leash_range := 6.0
 var leash_stun := 0.0
 var teleport_parity := false
+# Knockback and pulls: the unit slides to knock_target and can't act until it
+# arrives. Apply through knock_to.
 var knocked := false
 var hostile_knock := false
 var _knock_target := Vector3.ZERO
@@ -300,10 +300,6 @@ var blind_time := 0.0
 ## sees at most sight_cap meters (see effective_sight). Fog shrinks around it.
 var sight_cap := 0.0
 var sight_cap_time := 0.0
-## Ground Track (Capcom): until this match time the unit sees sight_bonus
-## meters farther (a match time, so online puppets keep it from one event).
-var sight_bonus := 0.0
-var sight_bonus_until := 0.0
 ## Rooted (Ballast Plating): can't walk, dash or blink until this match time,
 ## but can still attack and cast. Kept as a match time so a puppet can show
 ## it from one effect event without ticking it down.
@@ -354,6 +350,8 @@ var bar_priority := 0
 var plate_scale := 1.0
 var _bar_root: Node3D
 var _bar_fill: MeshInstance3D
+## The share of the bar `_bar_fill` last drew.
+var _bar_ratio := -1.0
 var _bar_fill_mat: StandardMaterial3D
 ## Walking round lane walls (see _route_aim).
 const ROUTE_RECHECK := 0.75
@@ -659,12 +657,6 @@ func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC, hit_pen := 0
 	return Unit.mitigate(amount * ItemPassivesA.seam_mult(self, t), t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), minf(1.0, armor_pen + hit_pen), flat_armor_pen)
 
 
-## Kinetic damage after `t`'s armor. Kept for callers written before damage
-## types; same as damage_after_resist(amount, t, DMG_KINETIC).
-func damage_after_armor(amount: float, t) -> float:
-	return damage_after_resist(amount, t, DMG_KINETIC)
-
-
 ## `amount` after a resist (armor or energy resist) of `resist`: first `pen`
 ## (0-1) of it is ignored, then `flat` more points. The resist left never goes
 ## below 0, so pen can't make a target take extra damage.
@@ -834,9 +826,6 @@ func spawn_echoes(t, dmg: float, echoes: Array) -> void:
 		strike.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 
 
-## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
-## returns how much landed after armor or energy resist (shields included).
-## The source's penetration counts, and the source is told about the hit.
 ## Burn: `total` damage of type `kind` (kinetic unless given) over
 ## `duration` seconds from `src`, dealt in half-second ticks. A new burn
 ## replaces the old one. Structures don't burn.
@@ -926,6 +915,9 @@ func take_damage_as(from, amount: float, source, kind: int = DMG_KINETIC) -> flo
 	return dealt
 
 
+## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
+## returns how much landed after armor or energy resist (shields included).
+## The source's penetration counts, and the source is told about the hit.
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if not alive or in_stasis():
 		return 0.0
@@ -1150,7 +1142,6 @@ func _note_cut(_prevented: float, _shield_gain: bool) -> void:
 	pass
 
 
-## Damage reduction for `duration` seconds (the stronger cut wins).
 ## Damage this unit deals to `target` is multiplied by this (champion
 ## passives such as Perihelion's and Orbit Lock; see DuelKits).
 func outgoing_damage_mult(_target) -> float:
@@ -1175,6 +1166,7 @@ func is_taunted() -> bool:
 	return taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by)
 
 
+## Damage reduction for `duration` seconds (the stronger cut wins).
 func apply_damage_cut(pct: float, duration: float) -> void:
 	if not alive or duration <= 0.0:
 		return
@@ -1242,7 +1234,6 @@ func expose_from_cloud() -> void:
 	cloud_exposed_until = Game.match_time + CLOUD_EXPOSE
 
 
-## True if this unit reveals the fog around it right now.
 ## Shows this unit to `team` (and only it) for `seconds`.
 func reveal_to(team: int, seconds: float) -> void:
 	if seconds <= 0.0:
@@ -1260,6 +1251,7 @@ func is_revealed_to(team: int) -> bool:
 			and reveal_team_until[team] > Game.match_time
 
 
+## True if this unit reveals the fog around it right now.
 func reveals_fog() -> bool:
 	return sight_radius > 0.0 and blind_time <= 0.0
 
@@ -1272,24 +1264,11 @@ func cc_duration(duration: float) -> float:
 ## How far this unit sees right now: sight_radius, or less while sight capped.
 func effective_sight() -> float:
 	var base := sight_radius
-	if sight_bonus_until > Game.match_time and sight_radius > 0.0:
-		base += sight_bonus
 	if sight_cap_time > 0.0:
 		return minf(base, sight_cap)
 	if linked_time > 0.0 and sight_radius > 0.0:
 		base += LINK_SIGHT
 	return base
-
-
-## Sees `bonus` meters farther for `duration` seconds (the bigger bonus wins).
-func apply_sight_bonus(bonus: float, duration: float) -> void:
-	if not alive or bonus <= 0.0 or duration <= 0.0:
-		return
-	if sight_bonus_until <= Game.match_time:
-		sight_bonus = bonus
-	else:
-		sight_bonus = maxf(sight_bonus, bonus)
-	sight_bonus_until = maxf(sight_bonus_until, Game.match_time + duration)
 
 
 ## Caps this unit's sight at `radius` meters for `duration` seconds. The
@@ -1428,10 +1407,6 @@ func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
 	leash_range = max_dist
 	leash_stun = stun
 	mark_cc(src, duration, false)
-
-
-func is_leashed() -> bool:
-	return leash_time > 0.0 and leash_by != null and is_instance_valid(leash_by)
 
 
 func _tick_leash(delta: float) -> void:
@@ -1887,25 +1862,19 @@ func _build_bar() -> void:
 	_bar_root.position = Vector3(0, bar_height_offset, 0)
 
 	var bg := MeshInstance3D.new()
-	var bgq := QuadMesh.new()
-	bgq.size = Vector2(bar_width + 0.08, 0.2)
-	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), bar_priority)
+	bg.mesh = bar_quad(Vector2(bar_width + 0.08, 0.2))
+	bg.material_override = bar_mat(Color(0, 0, 0, 0.75), bar_priority)
 	_bar_root.add_child(bg)
 
 	_bar_fill = MeshInstance3D.new()
-	var fq := QuadMesh.new()
-	fq.size = Vector2(bar_width, 0.13)
-	_bar_fill.mesh = fq
+	_bar_fill.mesh = bar_quad(Vector2(bar_width, 0.13))
 	_bar_fill_mat = make_overlay_mat(team_color.lightened(0.15), bar_priority + 1)
 	_bar_fill.material_override = _bar_fill_mat
 	_bar_root.add_child(_bar_fill)
 
 	_shield_fill = MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(bar_width, 0.13)
-	_shield_fill.mesh = sq
-	_shield_fill.material_override = make_overlay_mat(
+	_shield_fill.mesh = _bar_fill.mesh
+	_shield_fill.material_override = bar_mat(
 		TeamColors.SHIELD_ON_PALE if TeamColors.is_pale(team_color) else Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
@@ -1922,8 +1891,10 @@ func _update_bar() -> void:
 		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
 	var health_ratio := clampf(hp / max_hp, 0.0, 1.0)
 	var r := _bar_fill_ratio(health_ratio)
-	_bar_fill.scale.x = maxf(r, 0.001)
-	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	if r != _bar_ratio:
+		_bar_ratio = r
+		_bar_fill.scale.x = maxf(r, 0.001)
+		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col
@@ -1982,6 +1953,27 @@ static func make_overlay_mat(c: Color, priority: int) -> StandardMaterial3D:
 	m.no_depth_test = true
 	m.render_priority = priority
 	return m
+
+
+static var _bar_quads := {}
+static var _bar_mats := {}
+
+
+## The one quad of `size` every health and mana bar shares. Never change it.
+static func bar_quad(size: Vector2) -> QuadMesh:
+	if not _bar_quads.has(size):
+		var q := QuadMesh.new()
+		q.size = size
+		_bar_quads[size] = q
+	return _bar_quads[size]
+
+
+## make_overlay_mat, shared by every bar part whose color never changes.
+static func bar_mat(c: Color, priority: int) -> StandardMaterial3D:
+	var key := [c, priority]
+	if not _bar_mats.has(key):
+		_bar_mats[key] = make_overlay_mat(c, priority)
+	return _bar_mats[key]
 
 
 static func make_ground_mat(c: Color) -> StandardMaterial3D:

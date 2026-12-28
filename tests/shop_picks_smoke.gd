@@ -385,7 +385,7 @@ func _run() -> void:
 	hud._shop_height = 0.0
 	hud._load_shop_size()
 	_check(hud._shop_cols == want_cols, "a new match loads the saved size")
-	hud.reset_shop_size()
+	hud._on_shop_resize_dragged(0, 0.0, true)
 	await _frames(3)
 	_check(shop._columns == cols0 and is_equal_approx(shop.size.x, w3), "reset gives the default size back")
 	var win := get_window()

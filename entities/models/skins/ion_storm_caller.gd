@@ -135,7 +135,6 @@ func _clear_storm() -> void:
 	charm.rotation = Vector3.ZERO
 	props["kite/sail"].scale = Vector3.ONE
 	props["kite/sail"].rotation = Vector3(deg_to_rad(38.0), 0, 0)
-	_arc.visible = true
 	if fx != null:
 		fx.visible = true
 
@@ -253,7 +252,6 @@ func _recall_pose(w: float) -> void:
 	charm.position = low + line * (0.065 + 0.32 * peek + 0.13 * tight)
 	charm.scale = Vector3.ONE * maxf(0.001, 1.44 * hang)
 	charm.rotation.z = 0.63 * sin(t * 5.3) * swirl
-	_arc.visible = w < 0.5
 	if fx != null:
 		fx.visible = size > 0.25
 

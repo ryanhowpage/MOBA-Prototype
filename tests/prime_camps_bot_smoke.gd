@@ -6,9 +6,8 @@ extends Node
 ## camp kind (Overclock Sentinel, Raider pack, Scrap scouts) by its CampData
 ## file, routes to them with the bot_tuning camp bonus (the Sentinel buff
 ## first), leaves the Sentinel alone while it still holds most of the
-## Overclock buff, and clears a camp of each kind on its own side. A camp
-## file that hasn't landed yet is stood in for by minor_camp.tres under that
-## file's path, at a plain camp's spot until the map places the kind. Prints PASS/FAIL lines; exits 1 on any failure.
+## Overclock buff, and clears a camp of each kind on its own side.
+## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SPEED := 8.0
 const KINDS := ["overclock_sentinel_camp", "raider_pack_camp", "scrap_scouts_camp"]
@@ -43,19 +42,8 @@ func _wait(game_seconds: float) -> void:
 	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
 
 
-## The camp's data from its file, or minor_camp.tres standing in under that path.
-func _camp_data(kind: String) -> CampData:
-	var path := "res://data/map/%s.tres" % kind
-	if ResourceLoader.exists(path):
-		return load(path)
-	print("INFO  %s.tres not on this branch yet: minor_camp.tres stands in" % kind)
-	var d: CampData = load("res://data/map/minor_camp.tres").duplicate()
-	d.take_over_path(path)
-	return d
-
-
 func _make_camp(kind: String, pos: Vector3) -> JungleCamp:
-	var c := ThreeLaneMap._camp(get_tree().current_scene, pos, _camp_data(kind), false)
+	var c := ThreeLaneMap._camp(get_tree().current_scene, pos, load("res://data/map/%s.tres" % kind), false)
 	c.model_id = c.data.model_id
 	return c
 
@@ -125,15 +113,11 @@ func _run() -> void:
 			_check(_jungler._route_cost(sentinel) < _jungler._route_cost(typed[k]), "the Sentinel routes ahead of %s" % k)
 
 	print("\n== Overclock buff")
-	if "overclock_time" in champ and sentinel.data.get("buff_id") == "overclock":
-		champ.overclock_time = tune.buff_camp_hold_seconds + 30.0
-		_check(not _jungler._can_take(sentinel), "skips the Sentinel while it holds most of the buff")
-		champ.overclock_time = tune.buff_camp_hold_seconds - 5.0
-		_check(_jungler._can_take(sentinel), "goes back for the Sentinel once the buff is running low")
-		champ.overclock_time = 0.0
-	else:
-		print("INFO  the Overclock buff isn't on this branch yet: buff checks skipped")
-		_check(_jungler._can_take(sentinel), "the Sentinel is takeable without the buff")
+	champ.overclock_time = tune.buff_camp_hold_seconds + 30.0
+	_check(not _jungler._can_take(sentinel), "skips the Sentinel while it holds most of the buff")
+	champ.overclock_time = tune.buff_camp_hold_seconds - 5.0
+	_check(_jungler._can_take(sentinel), "goes back for the Sentinel once the buff is running low")
+	champ.overclock_time = 0.0
 	for c in typed.values():
 		c.queue_free()
 	plain.queue_free()

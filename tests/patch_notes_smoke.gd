@@ -202,7 +202,7 @@ func _check_sections(screen: PatchNotesScreen) -> void:
 	_check(groups.Systems[""] == ["Menu opens."], "Identical lines deduplicate after removing PR numbers and build titles")
 	var body := VBoxContainer.new()
 	screen.add_child(body)
-	screen._toggle_day(true, {"entries": entries, "section": "beta", "body": body})
+	screen._toggle_day(true, {"entries": entries, "section": "beta", "body": body, "sections": groups})
 	var headers := []
 	for child in body.find_children("*", "Label", true, false):
 		if child.has_meta("pn_heading"):

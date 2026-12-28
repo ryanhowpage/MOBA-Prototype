@@ -86,7 +86,6 @@ var _order: Array = []
 var director := false
 var _director_left := 0.0
 var _shot_time := 0.0
-var _shot_score := 0.0
 var _graph: Control
 ## [match seconds, {team: net worth}] samples for the gold graph.
 var gold_history: Array = []
@@ -511,7 +510,6 @@ func set_director(on: bool) -> void:
 	director = on
 	if graphics != null and on:
 		graphics.picked = null
-	_shot_score = 0.0
 	_shot_time = DIRECTOR_HOLD
 	_director_left = 0.0
 	notice("Auto director %s" % ("on" if on else "off"), DarkRelay.UI_LINE)
@@ -563,7 +561,6 @@ func _direct() -> void:
 			best = c
 			best_score = sc
 	var current := fight_score(following, _order) if following != null and is_instance_valid(following) else 0.0
-	_shot_score = current
 	var cut := false
 	if best != null and best != following:
 		if following == null or current <= 0.0:
@@ -579,7 +576,6 @@ func _direct() -> void:
 	if cut and best != null:
 		following = best
 		_shot_time = 0.0
-		_shot_score = best_score
 
 
 ## Adds a gold graph point every GOLD_EVERY seconds of match time.
@@ -649,8 +645,8 @@ func _voyagers() -> Array:
 	var out: Array = []
 	for t in Scoreboard.display_teams():
 		var team: Array = []
-		for u in Game.units:
-			if is_instance_valid(u) and u.is_champion and u.team == t:
+		for u in Game.voyagers:
+			if is_instance_valid(u) and u.team == t:
 				team.append(u)
 		team.sort_custom(func(a, b) -> bool: return a.get_meta("net_id", 0) < b.get_meta("net_id", 0))
 		out.append_array(team)
@@ -719,10 +715,6 @@ func _draw_graph() -> void:
 			Game.team_color(ahead).lightened(0.25))
 	_graph.draw_string(font, Vector2(plot.end.x - 120, plot.end.y + 10), "±%s" % Scoreboard.fmt_gold(int(peak)),
 		HORIZONTAL_ALIGNMENT_RIGHT, 120, 10, COL_DIM)
-
-
-static func _short(s: String, n: int) -> String:
-	return s if s.length() <= n else s.left(n - 1) + "…"
 
 
 # ------------------------------------------------------------ match end

@@ -146,15 +146,15 @@ func _check_match() -> void:
 
 	foe.take_damage(100.0, me, Unit.DMG_KINETIC)
 	var l := _last_label(ct)
-	_check(l != null and ct.popup_count() == 1, "your hit draws a number")
+	_check(l != null and ct._popups.size() == 1, "your hit draws a number")
 	if l != null:
 		_check(l.modulate.is_equal_approx(Color(DarkRelay.KINETIC_TEXT, 1.0)), "Kinetic damage is orange (%s)" % l.text)
 	var first := int(l.text) if l != null else 0
 	foe.take_damage(100.0, me, Unit.DMG_KINETIC)
-	_check(ct.popup_count() == 1 and l != null and int(l.text) > first, "a quick second hit merges into it (%d -> %s)" % [first, l.text if l != null else "?"])
+	_check(ct._popups.size() == 1 and l != null and int(l.text) > first, "a quick second hit merges into it (%d -> %s)" % [first, l.text if l != null else "?"])
 	foe.take_damage(100.0, me, Unit.DMG_ENERGY)
 	var le := _last_label(ct)
-	_check(ct.popup_count() == 2 and le != null and le.modulate.is_equal_approx(Color(DarkRelay.ENERGY_TEXT, 1.0)), "Energy damage gets its own violet number")
+	_check(ct._popups.size() == 2 and le != null and le.modulate.is_equal_approx(Color(DarkRelay.ENERGY_TEXT, 1.0)), "Energy damage gets its own violet number")
 	foe.take_damage(100.0, me, Unit.DMG_TRUE)
 	var lt := _last_label(ct)
 	_check(lt != null and lt.modulate.is_equal_approx(Color(DarkRelay.TRUE_TEXT, 1.0)), "true damage is white")
@@ -169,7 +169,7 @@ func _check_match() -> void:
 	var m := _minion(Game.TEAM_BLUE, Vector3(-3, 0, 30))
 	await _frames()
 	m.take_damage(20.0, foe, Unit.DMG_KINETIC)
-	_check(ct.popup_count() == 0, "an enemy hitting your minion shows nothing")
+	_check(ct._popups.size() == 0, "an enemy hitting your minion shows nothing")
 	me.take_damage(80.0, foe, Unit.DMG_ENERGY)
 	var lh := _last_label(ct)
 	_check(lh != null and lh.text.begins_with("-") and lh.modulate.is_equal_approx(Color(DarkRelay.HURT_TEXT, 1.0)), "damage you take is red \"-N\" (%s)" % (lh.text if lh != null else "none"))
@@ -179,7 +179,7 @@ func _check_match() -> void:
 	_check(lhe != null and lhe.text == "+60" and lhe.modulate.is_equal_approx(Color(DarkRelay.HEAL_TEXT, 1.0)), "a heal is green \"+N\" (%s)" % (lhe.text if lhe != null else "none"))
 	_clear(ct)
 	me.heal(5.0)
-	_check(ct.popup_count() == 0, "regen with no source shows nothing")
+	_check(ct._popups.size() == 0, "regen with no source shows nothing")
 	me.grant_shield(90.0, 3.0, me)
 	var ls := _last_label(ct)
 	_check(ls != null and ls.text == "[+90]", "a shield shows \"[+N]\" (%s)" % (ls.text if ls != null else "none"))
@@ -191,7 +191,7 @@ func _check_match() -> void:
 	_heard.clear()
 	var gold0: int = me.gold
 	red_m.take_damage(99999.0, me, Unit.DMG_KINETIC)
-	var texts := ct.texts()
+	var texts := _texts(ct)
 	var gold_text := ""
 	for t in texts:
 		if str(t).ends_with(" gold"):
@@ -203,21 +203,21 @@ func _check_match() -> void:
 	var red_m2 := _minion(Game.TEAM_RED, Vector3(1, 0, 33))
 	await _frames()
 	red_m2.take_damage(99999.0, foe, Unit.DMG_KINETIC)
-	_check(not ct.texts().any(func(t): return str(t).ends_with(" gold")), "someone else's last hit shows no gold")
+	_check(not _texts(ct).any(func(t): return str(t).ends_with(" gold")), "someone else's last hit shows no gold")
 	_clear(ct)
 	Display.gold_popups = false
 	var red_m3 := _minion(Game.TEAM_RED, Vector3(1, 0, 34))
 	await _frames()
 	_heard.clear()
 	red_m3.take_damage(99999.0, me, Unit.DMG_KINETIC)
-	_check(not ct.texts().any(func(t): return str(t).ends_with(" gold")) and _heard.has("last_hit_coin"), "with gold popups off, only the coin sound plays")
+	_check(not _texts(ct).any(func(t): return str(t).ends_with(" gold")) and _heard.has("last_hit_coin"), "with gold popups off, only the coin sound plays")
 	Display.gold_popups = true
 	_clear(ct)
 	foe.hp = 10.0
 	gold0 = me.gold
 	foe.take_damage(99999.0, me, Unit.DMG_TRUE)
 	var champ_gold := ""
-	for t in ct.texts():
+	for t in _texts(ct):
 		if str(t).ends_with(" gold"):
 			champ_gold = t
 	_check(champ_gold != "" and int(champ_gold.trim_prefix("+")) == me.gold - gold0, "a Voyager takedown shows its kill gold (%s)" % champ_gold)
@@ -228,7 +228,7 @@ func _check_match() -> void:
 	var red_m4 := _minion(Game.TEAM_RED, Vector3(4, 0, 36))
 	await _frames()
 	red_m4.take_damage(1.0 + 5.0, me, Unit.DMG_TRUE)
-	_check(ct.popup_count() == 0, "with damage numbers off, hits show nothing")
+	_check(ct._popups.size() == 0, "with damage numbers off, hits show nothing")
 	Display.damage_numbers = true
 	var crowd := []
 	for i in 40:
@@ -240,9 +240,9 @@ func _check_match() -> void:
 	for cm in crowd:
 		cm.take_damage(30.0, me, Unit.DMG_KINETIC)
 		cm.take_damage(30.0, me, Unit.DMG_ENERGY)
-	_check(ct.popup_count() <= CombatText.MAX_POPUPS, "80 hits in a fight keep at most %d numbers up (%d)" % [CombatText.MAX_POPUPS, ct.popup_count()])
+	_check(ct._popups.size() <= CombatText.MAX_POPUPS, "80 hits in a fight keep at most %d numbers up (%d)" % [CombatText.MAX_POPUPS, ct._popups.size()])
 	await get_tree().create_timer(CombatText.GOLD_LIFE + 0.2).timeout
-	_check(ct.popup_count() == 0, "numbers fade away")
+	_check(ct._popups.size() == 0, "numbers fade away")
 
 	print("\n== Network")
 	var target := _minion(Game.TEAM_RED, Vector3(6, 0, 30))
@@ -251,7 +251,7 @@ func _check_match() -> void:
 	CombatText.pack(buf, CombatText.KIND_DAMAGE, Unit.DMG_ENERGY, 0, 5, 42.0, target.global_position)
 	CombatText.pack(buf, CombatText.KIND_GOLD, 0, 0, 999, 21.0, Vector3(9, 0, 9))
 	ct.show_packed(buf, func(id: int): return target if id == 5 else null)
-	var net_texts := ct.texts()
+	var net_texts := _texts(ct)
 	_check(net_texts.has("42") and net_texts.has("+21 gold"), "packed events from the server draw the same numbers %s" % [net_texts])
 	_clear(ct)
 	# The server queues each player only their own events.
@@ -270,3 +270,12 @@ func _check_match() -> void:
 	_check(not ds._combat_text.has(12), "the enemy player gets nothing for a hit that isn't theirs")
 	ds.free()
 	AbilityFx.force = false
+
+
+## The texts `ct` has on screen, oldest first.
+func _texts(ct: CombatText) -> Array:
+	var out := []
+	for p in ct._popups:
+		if is_instance_valid(p.label):
+			out.append(p.label.text)
+	return out

@@ -335,7 +335,7 @@ func _build() -> void:
 	add_to_group("first_matches_menu")
 	col.add_child(_play_box)
 	col.add_child(_single_map)
-	_play_button = _button("Play", func(): _show_list(_play_box))
+	_play_button = _button("Play", func(): _show_list())
 	# Play is the screen's one primary action.
 	DarkRelay.make_primary(_play_button)
 	_play_button.add_theme_font_override("font", DarkRelay.display_font(true))
@@ -388,7 +388,7 @@ func _build() -> void:
 	_played_before.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	_played_before.pressed.connect(func() -> void:
 		FirstMatches.skip()
-		_show_list(_play_box))
+		_show_list())
 	_fill_play_box()
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
@@ -783,7 +783,7 @@ func _single_player_button() -> Button:
 	_single_map.hide()
 	for id: String in SINGLE_MAPS:
 		_single_map.add_child(_map_card(id))
-	_single_map.add_child(_button("Back", func() -> void: _show_list(_play_box)))
+	_single_map.add_child(_button("Back", func() -> void: _show_list()))
 	return b
 
 
@@ -838,17 +838,6 @@ func _on_single_map_picked(id: String) -> void:
 	_on_single_player()
 
 
-## The Play Vs Bots dropdown's map (a MatchSetup.MAP_* id).
-func _single_map_id() -> String:
-	return _single_choice
-
-
-## The Play Vs Bots dropdown's mode (MatchSetup.Mode): three teams on The
-## Delta, otherwise the two-team game.
-func _single_mode() -> MatchSetup.Mode:
-	return MatchSetup.Mode.THREE_TEAMS if _single_map_id() == MatchSetup.MAP_DELTA else MatchSetup.Mode.CLASSIC
-
-
 func _select_single_map(id: String) -> void:
 	if id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]:
 		_single_choice = id
@@ -893,7 +882,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _join_box.visible:
 			_leave_join()
 		elif _single_map.visible:
-			_show_list(_play_box)
+			_show_list()
 		elif _play_box.visible:
 			_show_main()
 
@@ -901,14 +890,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Opens champion select on the map picked in the Play Vs Bots dropdown.
 func _on_single_player() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
-	_open_offline(_single_map_id())
-
-
-## Picks The Delta (3v3v3: three teams of three, triangle map) in the dropdown
-## and opens champion select.
-func _on_three_teams() -> void:
-	_select_single_mode(MatchSetup.Mode.THREE_TEAMS)
-	_on_single_player()
+	_open_offline(_single_choice)
 
 
 ## Opens champion select for map `id` (a MatchSetup.MAP_* id). Relay Prime
@@ -956,7 +938,6 @@ func open_tutorial() -> void:
 	add_child(picker)
 
 
-## Opens the champion browser over the menu; Back or Esc closes it.
 func _exit_tree() -> void:
 	for n: Node in [_start_here, _played_before]:
 		if n != null and n.get_parent() == null:
@@ -1051,12 +1032,8 @@ func _uncover() -> void:
 		return
 	if _collection != null and _collection.visible or _shop != null and _shop.visible:
 		return
-	for n in ["PatchNotes"]:
-		var other := get_node_or_null(n)
-		if other != null and not other.is_queued_for_deletion():
-			return
 	for c in get_children():
-		if (c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen) and not c.is_queued_for_deletion():
+		if (c is PatchNotesScreen or c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
 	_chip.show_state(AccountProgress.current())
@@ -1218,16 +1195,15 @@ func _open_feedback() -> void:
 		add_child(form)
 
 
-func _show_list(box: VBoxContainer) -> void:
+func _show_list() -> void:
 	_main_box.hide()
 	_single_map.hide()
-	_play_box.visible = box == _play_box
-	if box == _play_box:
-		_fill_play_box()
+	_play_box.show()
+	_fill_play_box()
 	if _start_here.is_visible_in_tree():
 		_start_here.go.grab_focus()
 	else:
-		box.get_child(0).grab_focus()
+		_play_box.get_child(0).grab_focus()
 
 
 func _leave_join() -> void:
@@ -1235,7 +1211,7 @@ func _leave_join() -> void:
 	_cancel_connect()
 	_join_box.hide()
 	_status.text = ""
-	_show_list(_play_box)
+	_show_list()
 	_online_button.grab_focus()
 
 
@@ -1569,5 +1545,5 @@ func _save_config(address: String, port: int) -> void:
 	cfg.set_value("host", "team_size", int(_host_size.value))
 	cfg.set_value("host", "map", _host_map_id())
 	cfg.set_value("host", "record", _host_record.button_pressed)
-	cfg.set_value("single_player", "map", _single_map_id())
+	cfg.set_value("single_player", "map", _single_choice)
 	cfg.save(CONFIG_PATH)

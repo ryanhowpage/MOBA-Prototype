@@ -10,7 +10,6 @@ var _body: Node3D
 var _legs: Array = []
 var _ring: Node3D
 var _core_mat: StandardMaterial3D
-var _core: MeshInstance3D
 var _eye_mat: StandardMaterial3D
 var _dish: Node3D
 var _wing_l: Node3D
@@ -29,7 +28,7 @@ func _build() -> void:
 	# Reactor core glowing through a chest port, in the team's color.
 	_core_mat = DarkRelay.glow_mat(team_color.lerp(Color.WHITE, 0.25), 3.0)
 	part(cyl(0.16, 0.16, 0.06, 16), mat_trim, Vector3(0, -0.02, 0.44), Vector3(90, 0, 0), Vector3.ONE, _body)
-	_core = part(sphere(0.12, 14), _core_mat, Vector3(0, -0.02, 0.45), Vector3.ZERO, Vector3.ONE, _body)
+	part(sphere(0.12, 14), _core_mat, Vector3(0, -0.02, 0.45), Vector3.ZERO, Vector3.ONE, _body)
 	# Thruster fins at the back.
 	for s in [-1.0, 1.0]:
 		part(prism(0.04, 0.22, 0.26), mat_trim, Vector3(0.2 * s, 0.14, -0.4), Vector3(0, 0, 20 * s), Vector3.ONE, _body)

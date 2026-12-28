@@ -48,6 +48,9 @@ var _smoke: Node3D
 ## True once the first chunk hit the ground (the settle clatter played).
 var _landed := false
 
+## How many structures have fallen (a TowerRuin looks for rubble when it changes).
+static var fallen := 0
+
 static var _chunk_mesh: Mesh
 static var _chunk_mat: StandardMaterial3D
 static var _scorch_mat: StandardMaterial3D
@@ -148,6 +151,7 @@ static func show_near(tree: SceneTree, pos: Vector3, shown: bool, within := 1.0)
 
 func _ready() -> void:
 	add_to_group("structure_debris")
+	fallen += 1
 
 
 func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) -> void:

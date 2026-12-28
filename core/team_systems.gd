@@ -94,8 +94,6 @@ var calldown_last_seen: Array = [{}, {}, {}]
 ## then "ready" (creature formed), "fight" (90 s) and "reforming" (3 min).
 ## "off" for good on modes without the gate (ModeRules.relay_gate).
 var gate_state := "closed"
-## The team that started the running fight (-1 when none).
-var gate_starting_team := -1
 var gate_fight_ends_at := 0.0
 var gate_reform_at := 0.0
 ## Per team: Voyagers who participated in the running fight.
@@ -215,7 +213,7 @@ func _process(delta: float) -> void:
 			pool_items_unlocked.emit(t)
 	if calldowns_enabled() and unlocked_teams.has(true):
 		var observers := Game.teams()
-		for u in Game.units:
+		for u in Game.voyagers:
 			if not is_instance_valid(u) or not u.is_champion or not u.alive:
 				continue
 			var observer: int = 1 - u.team
@@ -319,7 +317,7 @@ func drop_reward(pack := -1) -> Array:
 func _on_drop_picked(champ) -> void:
 	var t: int = champ.team
 	var reward := drop_reward()
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
 			Game.award_gold(u, reward[0], false, "drone")
 	Game.pool.add(t, reward[1])
@@ -558,8 +556,8 @@ func _cell_earner(killer, p: Vector3):
 	if killer is Champion:
 		return killer
 	var best = null
-	for u in Game.units:
-		if is_instance_valid(u) and u is Champion and u.alive and u.team == killer.team \
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == killer.team \
 				and (best == null or Game.flat_dist(u.global_position, p) < Game.flat_dist(best.global_position, p)):
 			best = u
 	return best
@@ -905,7 +903,7 @@ func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
 
 
 func _team_champions(t: int) -> Array:
-	return Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == t)
+	return Game.voyagers.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == t)
 
 
 # -------------------------------------------------------------- Relay gate
@@ -1099,7 +1097,6 @@ func gate_status_text() -> String:
 
 func _form_creature() -> void:
 	gate_state = "ready"
-	gate_starting_team = -1
 	gate_entered = [[], [], []]
 	beast = RelayBeast.new()
 	beast.configure_beast(rules)
@@ -1124,7 +1121,6 @@ func _on_beast_engaged(attacker) -> void:
 		return
 	if gate_state == "ready":
 		gate_state = "fight"
-		gate_starting_team = champ.team
 		gate_fight_ends_at = Game.match_time + rules.gate_fight_seconds
 		gate_fight_started.emit(champ.team, champ)
 	if champ.is_champion and not gate_entered[champ.team].has(champ):
@@ -1188,5 +1184,4 @@ func _end_fight(winner: int) -> void:
 			siege_started.emit(winner)
 	gate_state = "reforming"
 	gate_reform_at = Game.match_time + rules.gate_reform_seconds
-	gate_starting_team = -1
 	gate_fight_ended.emit(winner)

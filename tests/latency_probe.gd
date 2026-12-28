@@ -90,7 +90,7 @@ func _server_pos() -> Vector3:
 
 
 ## Waits until the server has us standing still.
-func _settle(me: NetChampion) -> void:
+func _settle() -> void:
 	var last := _server_pos()
 	var still := 0.0
 	var t := 0.0
@@ -128,7 +128,7 @@ func _run() -> void:
 	var ends: Array = []
 	var dir := 1.0
 	for i in _trials:
-		await _settle(me)
+		await _settle()
 		var start_server := _server_pos()
 		var start_drawn := me.global_position
 		var goal := start_drawn + Vector3(4.0 * dir, 0.0, 1.5 * dir)
@@ -152,7 +152,7 @@ func _run() -> void:
 		ends.append(Game.flat_dist(me.global_position, _server_pos()))
 
 	# --- held right-click: steer in a circle for 3 s, track drift from the server
-	await _settle(me)
+	await _settle()
 	var center := me.global_position
 	var drift: Array = []
 	var biggest_jump := 0.0

@@ -31,7 +31,6 @@ var _boom: Node3D
 ## (hangs behind her) and the ID badge on its lanyard.
 var _jacket: Node3D
 var _badge: Node3D
-var _cast_age := 9.0
 
 const CRATE_REST := Vector3(-0.62, 1.55, -0.05)
 
@@ -113,11 +112,6 @@ func _build() -> void:
 		part(cyl(0.08, 0.08, 0.01, 10), DarkRelay.glow_mat(team_color, 1.4), Vector3(sin(a) * 0.27, 0.15, cos(a) * 0.27), Vector3.ZERO, Vector3.ONE, _crate_spin)
 	_jacket = pivot(Vector3(0, 0.15, -0.15), hips)
 	_badge = pivot(Vector3(0, 0.5, 0.17), torso)
-
-
-func on_cast(kind: String) -> void:
-	super.on_cast(kind)
-	_cast_age = 0.0
 
 
 # Only the drone restarts its orbit on revival. The rest of the model

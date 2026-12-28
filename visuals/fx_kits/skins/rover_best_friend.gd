@@ -47,7 +47,6 @@ static func _stars(root: Node3D, f: int, count: int, at: Vector3, out: float, up
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	match rec.ground:
 		"furrow":
@@ -75,7 +74,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## Treads: paw prints that light up behind it wherever it goes.
 func idle(root: Node3D, rec: Dictionary, champ) -> void:
-	SkinKit.painting = null
 	var t := PuffFx.trail(champ, DUST[0], DUST[1], 0.7)
 	if t == null:
 		return
@@ -88,7 +86,6 @@ func idle(root: Node3D, rec: Dictionary, champ) -> void:
 	t.up = 0.3
 	var n := [0]
 	t.each = func(at: Node3D, way: Vector3) -> void:
-		SkinKit.painting = null
 		n[0] += 1
 		var f := SkinKit.form_shown("rover", champ) - 1
 		Heroes.prints(at, _paw(clampi(f, 0, 2)), Heroes.pair(way.normalized(), n[0], 0.3, 0.2), 0.75, 1.4)
@@ -97,7 +94,6 @@ func idle(root: Node3D, rec: Dictionary, champ) -> void:
 ## Dozer Push: head down and running. The deck peels up beside it and its paws
 ## leave light; from the second form a line of stars joins them.
 func dash(u, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var t := PuffFx.trail(u, DUST[0], DUST[1], 0.45)
 	if t != null:
@@ -110,7 +106,6 @@ func dash(u, rec: Dictionary) -> bool:
 		t.up = 0.9
 		t.each = _peel
 	TrackFx.dash(u, 0.75, func(root: Node3D, way: Vector3, n: int) -> void:
-		SkinKit.painting = null
 		Heroes.prints(root, _paw(f), Heroes.pair(way, n, 0.56, 0.32), 1.1, 1.4)
 		if f == 0:
 			return
@@ -125,7 +120,6 @@ func dash(u, rec: Dictionary) -> bool:
 ## Dust Cloud: the dust, and prints of light running round and round in it.
 func fill(field, zone: Node3D, rec: Dictionary) -> void:
 	super(field, zone, rec)
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var r: float = field.ability.radius
 	var from: float = field.ability.delay
@@ -145,14 +139,12 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 	var stay := 1.0
 	for i in maxi(int(last / stay), 1):
 		MomentKit.later(zone, from + stay * i, func() -> void:
-			SkinKit.painting = null
 			var s := 1.0 if i % 2 == 0 else -1.0
 			_hound(zone, f, Vector3(s * -0.3 * r, 0.25, -0.15 * r * s), minf(r * 0.62, 1.7 + 0.3 * f), stay * 0.95, s, 0.2))
 
 
 ## Winch Line: its jaws, on the end of the lead. A chewed bone first.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	if f == 0:
 		PropFx.play(node, _bone(), 1, HandShots.FLIGHT, 2.0, func(_i: int, t: float) -> Transform3D:
@@ -164,12 +156,10 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 			return Transform3D(Basis(Vector3.RIGHT, -s * open) * Basis.from_scale(Vector3(1.0, s, 1.0) * w * 1.35), Vector3(0, 0, -0.45 * w)), {"glow": 1.5, "rough": 0.4})
 	HandShots.streak(node, LINES[f], w * (2.0 + f), w * 0.5)
 	PathFx.behind(node, 1.0, func(root: Node3D, _way: Vector3, _n: int) -> void:
-		SkinKit.painting = null
 		_stars(root, f, 2, Vector3(0, 0.7, 0), 0.35, 0.2, 0.18, 0.6), 0.9)
 
 
 func tether(shot, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	if AbilityFx._ok(shot.caster):
 		_lead(shot.caster, shot, 3.0, Heroes.form(rec), 0.0)
 	return true
@@ -186,7 +176,6 @@ static func _lead(from, to, life: float, f: int, to_up: float) -> void:
 
 
 func caught(rec: Dictionary, u, src) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	_lead(src, u, 0.7, f, 0.9)
 	var root := AbilityFx.spawn_root(u.global_position, 1.1)
@@ -206,7 +195,6 @@ static func _bite(root: Node3D, f: int, at: Vector3, size: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
-	SkinKit.painting = null
 	if rec.ground != "furrow" or not AbilityFx._ok(src):
 		return
 	var f := Heroes.form(rec)
@@ -218,7 +206,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 
 ## Drill Anchor: four great paws come down round it and dig in.
 func warn(area, tel: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var wait := maxf(area.delay, 0.1)
 	PropFx.play(tel, _leg(f), 4, wait * 1.5, 5.0, func(i: int, t: float) -> Transform3D:
@@ -243,7 +230,6 @@ static func _stand(i: int, down: float, size: float) -> Transform3D:
 
 ## It holds: the deck breaks round every paw, and seven stars join up over it.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var r: float = area.radius
 	RiseFx.up(root, RiseFx.slab(), DECK, Color(PRINT[f]), RiseFx.ring(10, minf(r * 0.42, 1.8), Vector3(0.8, 0.8, 0.85), 0.6, 0.0, 0.5), 1.1, 0.25, 0.8)
@@ -268,13 +254,11 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 
 ## A steel hound's basic attack is a snap of light.
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	HandShots.streak(node, LINES[f], 1.0, 0.24)
 
 
 func landed(root: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	_bite(root, f, Vector3.ZERO, 0.6)
 	_stars(root, f, 2, Vector3.ZERO, 0.5, 0.2, 0.16, 0.4)
@@ -283,7 +267,6 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 ## It caught up with the ball somewhere above the roofs: the prints go right up
 ## into the sky, and there it is.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	_dig(root, 10, 0.6 * sc, 0.7 * sc, 2.4, 0.6, 0.8)
 	var steps := []
@@ -298,17 +281,13 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## It lies down. Then its stars show for a moment and go out one by one, and
 ## the tail is last.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	# Front legs at 0.37 s, back legs at 0.69.
 	MomentKit.later(root, 0.34, func() -> void:
-		SkinKit.painting = null
 		_dig(root, 5, 0.7 * sc, 0.42 * sc, 0.8, 0.35, 0.7))
 	MomentKit.later(root, 0.66, func() -> void:
-		SkinKit.painting = null
 		_dig(root, 8, 0.7 * sc, 0.55 * sc, 1.0, 0.4, 0.8))
 	MomentKit.later(root, 1.5, func() -> void:
-		SkinKit.painting = null
 		var size := (1.5 + 0.2 * f) * sc
 		var tilt := Basis(Vector3.RIGHT, -0.6)
 		# From the nose back to the tail (HOUND's first star).

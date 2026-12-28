@@ -142,7 +142,7 @@ func _menu() -> void:
 	add_child(menu)
 	await _frames()
 	_check(menu._main_box.visible and not menu._start_here.is_visible_in_tree(), "nothing opens by itself")
-	menu._show_list(menu._play_box)
+	menu._show_list()
 	await _frames()
 	_check(menu._start_here.is_visible_in_tree() and menu._play_box.get_child(0) == menu._start_here, "Start Here is on top of Play")
 	_check(menu._start_here._line.text == "The Basics, Then Your First Match", "Start Here says what it starts")

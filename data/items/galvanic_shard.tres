@@ -14,6 +14,5 @@ cost = 850
 recipe = ["amplifying_shard", "ruby_shard"]
 identity = "Power with a body behind it"
 description = "A ruby-cored capacitor shard; the charge keeps the casing warm and the wearer standing.\n\nAdvanced item: builds into Surge Bracer and Snare Dynamo."
-shop_category = "ability"
 ability_power = 20.0
 max_hp = 175.0
