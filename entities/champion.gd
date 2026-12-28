@@ -10,15 +10,12 @@ extends Unit
 ## Current stats are always rebuilt by recalculate_stats() from base data,
 ## level growth and items, so levels and items never overwrite each other.
 
-## Emitted whenever this champion's items change (buy, sell, undo, quest upgrade
-## or quest gold earned). The shop panel and inventory display listen to this.
 ## Emitted by Inventory (items/inventory.gd) on buy, sell, undo and quest changes.
 @warning_ignore("unused_signal")
 signal inventory_changed(champ)
 ## Accepted orders, observed by the optional server/sim decision recorder.
 signal decision_order(kind: StringName, value: Variant)
 
-const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
 const MAX_ATTACK_SPEED := 2.5
 const MAX_ARMOR_PEN := 0.9
@@ -200,7 +197,6 @@ var recall_left := -1.0
 var channel_left := -1.0
 ## Pair synergy stat bonuses currently on (bond name -> stats), see core/synergies.gd.
 var synergy_stats := {}
-## Team buff stat bonus while one runs (e.g. Overcharge), see core/team_systems.gd.
 ## Short stat bonuses by name -> {"stats": {}, "until": match time} (relics).
 var timed_stats := {}
 
@@ -294,14 +290,14 @@ var lens_node = null
 var beam_node = null
 var beam_aim := Vector3.ZERO
 var beam_channel_left := 0.0
-## Lagrange's Transfer Orbit wind-up (OrbitKit): seconds left (rooted, no
-## attacks or casts), what it lands beside, the ability and its landing ring.
 var red_light_time := 0.0
 var red_light_absorbed := 0.0
 var alert_time := 0.0
 var klaxon_charge: AbilityData
 ## Klaxon: Red Alert's warning ring, freed if the windup is cancelled.
 var alert_ring: Node3D
+## Lagrange's Transfer Orbit wind-up (OrbitKit): seconds left (rooted, no
+## attacks or casts), what it lands beside, the ability and its landing ring.
 var orbit_windup := 0.0
 var orbit_target = null
 var orbit_ability: AbilityData = null
@@ -408,6 +404,8 @@ var _plate_status := ""
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
 var _mana_fill: MeshInstance3D
+## The share of the mana bar `_mana_fill` last drew.
+var _mana_shown := -1.0
 var _cd_label: Label3D
 var _cd_names := PackedStringArray()
 var _cd_seconds := PackedFloat64Array()
@@ -429,8 +427,6 @@ var _model_last_pos := Vector3.ZERO
 var model_interpolation_delta := 0.0
 ## This champion's pet (entities/pet.gd), if its data has one.
 var pet = null
-## The last thing this champion's attack was released at, and when (a pet
-## joins in).
 ## The model reads strafe_gun for this attack; strafe_next_gun tracks alternation.
 var strafe_gun := ""
 var strafe_next_gun := "R"
@@ -464,14 +460,14 @@ var payload_paint_left := 0
 var payload_paint_cast := 0
 var payload_paint_hits := {}
 var payload_strike_hit: AbilityData = null
-## Drogue (DrogueKit): last combat with an enemy Voyager or tower (High
-## Orbit), Radar Blackout's empowered attack, and Drop's target.
 var spin := 0.0
 ## Spectator puppets do not receive private talent picks.
 var spectator_spin_cap := 0.0
 var spin_combat_at := -100.0
 var torque_stunned_until := -100.0
 var clutch_time := 0.0
+## Drogue (DrogueKit): last combat with an enemy Voyager or tower (High
+## Orbit), Radar Blackout's empowered attack, and Drop's target.
 var drogue_combat_at := -100.0
 var drogue_orbit_shown := false
 var drogue_blackout := false
@@ -493,6 +489,8 @@ var stow_mark_target = null
 var stow_mark_until := 0.0
 var stow_bursts_left := 0
 var stow_mark_ability: AbilityData = null
+## The last thing this champion's attack was released at, and when (a pet
+## joins in).
 var last_attack_target = null
 var last_attack_at := -100.0
 ## The last enemy champion that damaged this champion, and when (a pet
@@ -897,16 +895,12 @@ func _build_bar() -> void:
 
 static func build_mana_fill(root: Node3D, width: float, priority: int, color: Color) -> MeshInstance3D:
 	var bg := MeshInstance3D.new()
-	var bgq := QuadMesh.new()
-	bgq.size = Vector2(width + 0.08, 0.11)
-	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), priority)
+	bg.mesh = bar_quad(Vector2(width + 0.08, 0.11))
+	bg.material_override = bar_mat(Color(0, 0, 0, 0.75), priority)
 	root.add_child(bg)
 	var fill := MeshInstance3D.new()
-	var fq := QuadMesh.new()
-	fq.size = Vector2(width, 0.06)
-	fill.mesh = fq
-	fill.material_override = make_overlay_mat(color, priority + 1)
+	fill.mesh = bar_quad(Vector2(width, 0.06))
+	fill.material_override = bar_mat(color, priority + 1)
 	root.add_child(fill)
 	return fill
 
@@ -920,7 +914,10 @@ func _update_bar() -> void:
 	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 	if not _mana_root.visible:
 		return
-	set_mana_fill(_mana_fill, bar_width, mana_ratio())
+	var r := mana_ratio()
+	if r != _mana_shown:
+		_mana_shown = r
+		set_mana_fill(_mana_fill, bar_width, r)
 
 
 static func set_mana_fill(fill: MeshInstance3D, width: float, r: float) -> void:
@@ -1020,8 +1017,8 @@ static func _stack_plates(vp: Viewport, delta: float) -> void:
 	var champs := []
 	var rects := []
 	var scales := []
-	for u in Game.units:
-		if not (u is Champion) or not is_instance_valid(u):
+	for u in Game.voyagers:
+		if not is_instance_valid(u):
 			continue
 		var info = u.plate_screen_rect(cam) if cam != null else null
 		if info == null:
@@ -1033,8 +1030,8 @@ static func _stack_plates(vp: Viewport, delta: float) -> void:
 	var lifts := PlateStack.lifts(rects)
 	for i in champs.size():
 		champs[i].plate_lift_target = lifts[i] / scales[i]
-	for u in Game.units:
-		if u is Champion and is_instance_valid(u):
+	for u in Game.voyagers:
+		if is_instance_valid(u):
 			var t: float = u.plate_lift_target
 			if not is_equal_approx(u.plate_lift, t):
 				u.plate_lift = t if absf(u.plate_lift - t) < 0.01 else lerpf(u.plate_lift, t, clampf(delta * 14.0, 0.0, 1.0))
@@ -1246,7 +1243,7 @@ func _update_model(delta: float) -> void:
 		_xray_checked = false
 	if model.acts_recall:
 		model.set_recall(is_recalling(), recall_left, recall_duration())
-	model.update_state(delta, moving, current_move_speed(), winding, is_stunned())
+	model.update_state(delta, moving, 0.0, winding, is_stunned())
 
 
 ## Crowd control shown next to the name, so you can read why someone stopped.
@@ -1593,14 +1590,14 @@ func _simulate(delta: float) -> void:
 		cancel_attack()
 
 
-## Unit collision with minions: steps out of minions it overlaps, taking
-## Minion.VOYAGER_SHARE of the overlap (the minions yield the rest), so it
-## can push through a wave, slowed, but never stands inside one. While held
-## in place (Minion.voyager_anchored) the minions step around it instead.
 func can_bump_enemy_wave(enemy_team: int) -> bool:
 	return Game.can_see(enemy_team, self)
 
 
+## Unit collision with minions: steps out of minions it overlaps, taking
+## Minion.VOYAGER_SHARE of the overlap (the minions yield the rest), so it
+## can push through a wave, slowed, but never stands inside one. While held
+## in place (Minion.voyager_anchored) the minions step around it instead.
 func _collide_with_units(delta: float) -> void:
 	if Minion.collides_with_minions(self) and not Minion.voyager_anchored(self):
 		Minion.apply_crowd_push(self, Minion.crowd_push(self), delta)
@@ -1778,7 +1775,7 @@ func order_attack_move(p: Vector3) -> void:
 func attack_move_candidate():
 	var best = null
 	var best_d := INF
-	for e in Game.visible_enemies_of(team):
+	for e in Game.visible_enemies_near(team, global_position, attack_range + attack_reach_bonus() + radius):
 		if e.is_ward or e is ShelterDome or not in_attack_range(e):
 			continue
 		var d: float = Game.flat_dist(global_position, e.global_position)
@@ -1880,8 +1877,6 @@ const WARD_RADIUS := 0.3
 const WARD_WALL_REACH := 2.0
 
 
-## Places a ward at `p` (pulled in to the item's place_range) using one charge
-## of the ward-slot item. Placing more than its max_active removes the oldest.
 func ward_landing(p: Vector3, it: ItemData) -> Vector3:
 	var aim: Vector3 = Game.clamp_near(global_position, Vector3(p.x, 0.0, p.z))
 	var reach: float = it.param("place_range", 6.0)
@@ -1923,6 +1918,8 @@ func _ward_far_side(here: Vector3, dest: Vector3, max_reach: float):
 	return null
 
 
+## Places a ward at `p` (pulled in to the item's place_range) using one charge
+## of the ward-slot item. Placing more than its max_active removes the oldest.
 func order_place_ward(p: Vector3) -> bool:
 	if alert_time > 0.0 or hard_over_winding():
 		return false
@@ -1987,7 +1984,7 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 
 
 ## Seconds a recall takes in this match: ModeRules.recall_time (8 s, The
-## Spire 6 s). RECALL_TIME is the default.
+## Spire 6 s).
 static func recall_time() -> float:
 	return Game.mode_rules().recall_time
 
@@ -2038,10 +2035,6 @@ func cancel_recall() -> void:
 	_channel_done = Callable()
 
 
-## Starts a channel of `seconds`; `on_done` runs if nothing interrupts it
-## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
-## A teleport passes `teleport` ("base" or "transit") and where it lands
-## (`dest`), so its animation can play there too.
 func can_start_interaction() -> bool:
 	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
 		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced() \
@@ -2049,6 +2042,10 @@ func can_start_interaction() -> bool:
 		and jump_time <= 0.0 and stow_left <= 0.0 and not hard_over_winding() and (zerus == null or not zerus.winding_up())
 
 
+## Starts a channel of `seconds`; `on_done` runs if nothing interrupts it
+## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
+## A teleport passes `teleport` ("base" or "transit") and where it lands
+## (`dest`), so its animation can play there too.
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
 	if alert_time > 0.0 or hard_over_winding():
 		return false
@@ -2658,13 +2655,6 @@ func order_level_ability(key: String) -> bool:
 	return true
 
 
-## True if any skill point can be spent right now.
-func has_spendable_point() -> bool:
-	if skill_points <= 0:
-		return false
-	return _has_rank_or_talent() or can_buy_stat_point()
-
-
 func _has_rank_or_talent() -> bool:
 	for k in ability_order:
 		if can_level_ability(k):
@@ -2679,16 +2669,8 @@ func has_leftover_point() -> bool:
 
 
 ## True if a leftover point can buy option `index` right now.
-func can_buy_stat_point(index: int = -1) -> bool:
-	if not has_leftover_point():
-		return false
-	var rules := StatPointRules.get_rules()
-	if index < 0:
-		for i in rules.options.size():
-			if _stat_option_open(rules, i):
-				return true
-		return false
-	return _stat_option_open(rules, index)
+func can_buy_stat_point(index: int) -> bool:
+	return has_leftover_point() and _stat_option_open(StatPointRules.get_rules(), index)
 
 
 func _stat_option_open(rules: StatPointRules, index: int) -> bool:
@@ -2726,14 +2708,6 @@ func order_forge_pick(index: int) -> bool:
 	if inventory != null:
 		inventory.notify_changed()
 	return true
-
-
-## Total stat points spent.
-func stat_points_spent() -> int:
-	var n := 0
-	for id in stat_point_picks:
-		n += int(stat_point_picks[id])
-	return n
 
 
 func talent_tiers() -> Array:
@@ -2880,8 +2854,8 @@ func _heal_near_target(p: PassiveData, target) -> void:
 	var now: float = Game.match_time
 	var any := false
 	_in_passive_heal = true
-	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+	for u in Game.voyagers:
+		if not (is_instance_valid(u) and u.alive and u.team == team):
 			continue
 		if Game.flat_dist(u.global_position, center) > p.radius:
 			continue
@@ -2918,8 +2892,8 @@ func on_takedown(victim) -> void:
 		pet.on_owner_takedown()
 	Relics.on_takedown_or_assist(self)
 	ReactorPage.on_takedown(self, victim, false)
-	for ally in Game.units:
-		if ally != self and ally is Champion and ally.team == team and ally.alive:
+	for ally in Game.voyagers:
+		if ally != self and ally.team == team and ally.alive:
 			ReactorPage.on_ally_takedown(ally, self, victim)
 	refund_takedown_cooldowns()
 	if inventory != null:
@@ -2986,8 +2960,8 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 		"isolated":
 			if target.signal_marked_by(self):
 				return true
-			for u in Game.units:
-				if u == target or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == target.team):
+			for u in Game.voyagers:
+				if u == target or not (is_instance_valid(u) and u.alive and u.team == target.team):
 					continue
 				if Game.flat_dist(u.global_position, target.global_position) <= p.condition_radius:
 					return false
@@ -3045,8 +3019,6 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"shield_self":
 			grant_shield(amt, p.duration, self)
 			Relics.on_support(self, self, "shield")
-		"heal_self":
-			heal(amt, self)
 		"cleave_heal":
 			# The attack already hit the target (it may have died to it).
 			var hits := 0
@@ -3079,8 +3051,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 					continue
 				e.take_damage_as(p, amt, self, p.damage_type_id())
 		"shield_allies", "heal_allies":
-			for u in Game.units:
-				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+			for u in Game.voyagers:
+				if not (is_instance_valid(u) and u.alive and u.team == team):
 					continue
 				if Game.flat_dist(u.global_position, global_position) > p.radius:
 					continue
@@ -3095,8 +3067,6 @@ func _fire_passive(p: PassiveData, target) -> void:
 				Relics.on_support(self, u, "heal" if eff == "heal_allies" else "shield")
 		"haste_self":
 			apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
-		"mana_restore":
-			mana = minf(max_mana, mana + amt)
 		"cooldown_refund":
 			for k in cooldowns:
 				if not base_abilities.has(k) or not base_abilities[k].is_ultimate():
@@ -3934,6 +3904,9 @@ func _item_bonuses() -> Dictionary:
 func heal(amount: float, source = null, from_lifesteal := false) -> void:
 	if not alive or amount <= 0.0:
 		return
+	# Regeneration at full health (every frame) changes nothing.
+	if source == null and hp == max_hp and not from_lifesteal:
+		return
 	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var cut := heal_cut_pct()
 	if cut > 0.0:
@@ -4421,7 +4394,6 @@ func cancel_dash() -> void:
 	dash_step = Callable()
 
 
-## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).
 ## An item shield that blocks one damage type (Inventory.absorb_typed).
 func _absorb_kind_shield(dmg: float, kind: int) -> float:
 	return inventory.absorb_typed(dmg, kind) if inventory != null else dmg
@@ -4437,6 +4409,7 @@ func _incoming_kind_mult(kind: int) -> float:
 	return inventory.incoming_mult(kind) if inventory != null else 1.0
 
 
+## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).
 func outgoing_damage_mult(target) -> float:
 	if data == null:
 		return 1.0
@@ -4774,14 +4747,14 @@ func _tick_aura(delta: float) -> void:
 	_aura_left = 0.25
 	var p: PassiveData = data.passive
 	if p.effect == "toward_haste":
-		for u in Game.units:
-			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+		for u in Game.voyagers:
+			if u == self or not (is_instance_valid(u) and u.alive and u.team == team):
 				continue
 			if Game.flat_dist(u.global_position, global_position) <= p.radius and Construct.moving_toward(u, global_position):
 				u.apply_haste(p.move_speed_pct, 0.0, 0.4)
 	elif p.effect == "escort_aura":
-		for u in Game.units:
-			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+		for u in Game.voyagers:
+			if u == self or not (is_instance_valid(u) and u.alive and u.team == team):
 				continue
 			if Game.flat_dist(u.global_position, global_position) > p.radius + u.radius:
 				continue
@@ -4800,8 +4773,8 @@ func _tick_aura(delta: float) -> void:
 		if Game.match_time - _last_damaged_at < p.idle_time:
 			return
 		heal(max_hp * p.regen_pct * 0.25, self)
-		for u in Game.units:
-			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+		for u in Game.voyagers:
+			if u == self or not (is_instance_valid(u) and u.alive and u.team == team):
 				continue
 			if Game.flat_dist(u.global_position, global_position) <= p.radius:
 				u.heal(u.max_hp * p.ally_regen_pct * 0.25, self)
@@ -5015,7 +4988,7 @@ func _after_hit(dealt: float, src, kind: int) -> void:
 		return
 	if src.team == team or src.is_structure or not src.alive or Champion._reflecting:
 		return
-	var back := dealt * (passive_value("reflect_share") + p.reflect_share_per_level * (level - 1))
+	var back := dealt * passive_value("reflect_share")
 	if back < 0.5:
 		return
 	Champion._reflecting = true
@@ -5097,8 +5070,8 @@ func veil(seconds: float) -> void:
 
 ## Lethal damage on this champion: an allied Mirage's Shimmer may save it.
 func _on_lethal(killer) -> bool:
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.team == team and u.has_method("try_shimmer_save") \
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.team == team and u.has_method("try_shimmer_save") \
 				and u.try_shimmer_save(self, killer):
 			return true
 	return false
@@ -5110,11 +5083,6 @@ func _on_lethal(killer) -> bool:
 func start_replay(a: AbilityData) -> void:
 	loop_time = a.duration
 	replay_ability = a
-
-
-## True while Causality Loop replays attacks.
-func is_replaying() -> bool:
-	return replay_ability != null and loop_time > 0.0
 
 
 ## Lensing: `l` is the lens the next beam bends at (an older one fades).
@@ -5304,8 +5272,8 @@ func _tick_ferrous(delta: float) -> void:
 	_ferrous_left = 0.25
 	var p: PassiveData = data.passive
 	var n := 0
-	for e in Game.enemies_of(team):
-		if is_instance_valid(e) and e.alive and e.is_champion and Game.flat_dist(e.global_position, global_position) <= p.radius + e.radius:
+	for e in Game.voyagers:
+		if is_instance_valid(e) and e.alive and e.targetable and e.team != team and Game.flat_dist(e.global_position, global_position) <= p.radius + e.radius:
 			n += 1
 	ferrous_resist = minf(p.resist_cap, p.resist_per_enemy * n)
 

@@ -104,6 +104,15 @@ var _gone := false
 var _chain: Array[Node3D] = []
 var _chain_up: PackedInt32Array = []
 var _driver_at: PackedInt32Array = []
+## The shin and the forearm bones.
+var _shins: PackedInt32Array = []
+var _fores: PackedInt32Array = []
+## What _sync_bones works out each time: every node of the chain placed and
+## shown, every bone, and the bend of each limb.
+var _placed: Array[Transform3D] = []
+var _shown: PackedByteArray = []
+var _xf: Array[Transform3D] = []
+var _bends := {}
 
 
 ## A fingerprint of the model: every node's path and class, every mesh
@@ -130,7 +139,7 @@ static func _no_minus_zero(text: String) -> String:
 static func _described(m: Node3D, followed: PackedStringArray) -> String:
 	var lines := PackedStringArray()
 	for n in m.find_children("*", "Node3D", true, false):
-		if n.name == "SculptedSkeleton" or n.name == "SculptedBody" or n.name.begins_with("Blended"):
+		if n.name == "SculptedSkeleton" or n.name == "SculptedBody":
 			continue
 		# Particle emitters come and go with the effects setting (none on a
 		# headless run), and are not part of the body.
@@ -237,11 +246,13 @@ static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> Sc
 		sb._own_parts.erase(sb.body)
 	for mi in sb._own_parts:
 		if BlendedBody.index_path(m, mi) in keep:
-			(mi as MeshInstance3D).set_layer_mask(1)
+			show_part(mi)
+			ArtDirection.add_lods(mi.mesh)
 			kept.append(mi)
 			continue
 		# Keep the node (it may drive a bone) but stop drawing it.
 		(mi as MeshInstance3D).set_layer_mask(0)
+		mi.set_notify_transform(false)
 		sb.hidden_parts.append(mi)
 	# Kept parts under a bending limb ride the bend like the bones do. A part
 	# under another such part already moves with it.
@@ -263,6 +274,16 @@ static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> Sc
 		sb.kept_written.append((mi as Node3D).transform)
 	sb.sync()
 	return sb
+
+
+## Draws a part attach() hid again. Hidden, the renderer isn't told where it
+## moves.
+static func show_part(mi: MeshInstance3D) -> void:
+	mi.set_layer_mask(1)
+	if not mi.is_transform_notification_enabled():
+		mi.set_notify_transform(true)
+		if mi.is_inside_tree():
+			mi.notification(Node3D.NOTIFICATION_TRANSFORM_CHANGED)
 
 
 ## [shin or forearm bone, 1 if past the joint else 0] for node `n` under a
@@ -399,56 +420,57 @@ func _build_chain() -> void:
 			_chain.append(w)
 			_chain_up.append(at.get(w.get_parent(), -1))
 		_driver_at.append(at[d])
+	_placed.resize(_chain.size())
+	_shown.resize(_chain.size())
+	_xf.resize(drivers.size())
+	for i in kinds.size():
+		if kinds[i] == "shin":
+			_shins.append(i)
+		elif kinds[i] == "fore":
+			_fores.append(i)
 
 
 func _sync_bones() -> void:
 	if _driver_at.size() != drivers.size():
 		_build_chain()
-	var placed: Array[Transform3D] = []
-	placed.resize(_chain.size())
-	var shown := PackedByteArray()
-	shown.resize(_chain.size())
 	for c in _chain.size():
 		var n := _chain[c]
 		var up := _chain_up[c]
 		if up < 0:
-			placed[c] = n.transform
-			shown[c] = 1 if n.visible else 0
+			_placed[c] = n.transform
+			_shown[c] = 1 if n.visible else 0
 		else:
-			placed[c] = placed[up] * n.transform
-			shown[c] = 1 if shown[up] and n.visible else 0
-	var xf: Array[Transform3D] = []
-	xf.resize(drivers.size())
+			_placed[c] = _placed[up] * n.transform
+			_shown[c] = 1 if _shown[up] and n.visible else 0
+	var xf := _xf
 	for i in drivers.size():
-		xf[i] = placed[_driver_at[i]]
+		xf[i] = _placed[_driver_at[i]]
 	var straight := xf.duplicate()
 	# Joints: shins (with their thighs) first, then forearms off their arms.
-	for i in drivers.size():
-		if kinds[i] == "shin":
-			var leg := xf[i]
-			var bend := _knee(i, leg)
-			if parent_bone[i] >= 0:
-				xf[parent_bone[i]] = leg * bend[0]
-			xf[i] = leg * bend[0] * _bend_local(i, bend[1])
+	for i in _shins:
+		var leg := xf[i]
+		var bend := _knee(i, leg)
+		if parent_bone[i] >= 0:
+			xf[parent_bone[i]] = leg * bend[0]
+		xf[i] = leg * bend[0] * _bend_local(i, bend[1])
 	_tip_time = model.time
-	for i in drivers.size():
-		if kinds[i] == "fore":
-			var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
-			xf[i] = up * _bend_local(i, _elbow(drivers[i]))
+	for i in _fores:
+		var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
+		xf[i] = up * _bend_local(i, _elbow(drivers[i]))
 	# What hangs from a limb takes the limb's whole bend, worked out once for
 	# each side of its joint.
-	var bends := {}
+	_bends.clear()
 	for i in limb_of.size():
 		var j := limb_of[i]
 		if j < 0:
 			continue
 		var side := j * 2 + limb_below[i]
-		if not bends.has(side):
+		if not _bends.has(side):
 			var ride: Transform3D = xf[j]
 			if limb_below[i] == 0:
 				ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
-			bends[side] = ride * straight[j].affine_inverse()
-		xf[i] = bends[side] * xf[i]
+			_bends[side] = ride * straight[j].affine_inverse()
+		xf[i] = _bends[side] * xf[i]
 	for k in kept_parts.size():
 		var part := kept_parts[k]
 		if not is_instance_valid(part):
@@ -466,7 +488,7 @@ func _sync_bones() -> void:
 	var anchor_set := false
 	for i in xf.size():
 		var t := xf[i]
-		var drawn := shown[_driver_at[i]] == 1 and (all_enabled or not _off.has(i))
+		var drawn := _shown[_driver_at[i]] == 1 and (all_enabled or not _off.has(i))
 		# Only inspect individual axes for nearly collapsed transforms.
 		if drawn and absf(t.basis.determinant()) >= 0.000008:
 			skeleton.set_bone_pose(i, t)
@@ -577,16 +599,6 @@ func _knee(i: int, leg: Transform3D) -> Array:
 		tip = move_toward(_tip[i], tip, TIP_RATE * dt)
 	_tip[i] = tip
 	return [Transform3D(Basis(Vector3.RIGHT, -tip), Vector3.ZERO), knee + 2.0 * tip]
-
-
-## The inverse bind of bone `i` (model space to the node's rest space).
-func skin_inverse(i: int) -> Transform3D:
-	return body.skin.get_bind_pose(i)
-
-
-## The ankle of shin bone `i` in model space at rest.
-func foot_rest(i: int) -> Vector3:
-	return body.skin.get_bind_pose(i).affine_inverse() * foot_at[i]
 
 
 ## Elbow bend from how the upper arm hangs: relaxed when hanging or swinging

@@ -114,11 +114,12 @@ func _run() -> void:
 		if not (d is ChampionData):
 			continue
 		champs += 1
-		for slot in ["q", "w", "e", "r", "attack", "death"]:
+		for slot in ["q", "w", "e", "r", "attack"]:
 			var path := "res://audio/sfx/champions/%s_%s.wav" % [f.get_basename(), slot]
-			if not ResourceLoader.exists(path):
+			var look := "res://audio/sfx/attacks/%s.wav" % f.get_basename()
+			if not ResourceLoader.exists(path) and not (slot == "attack" and ResourceLoader.exists(look)):
 				champ_missing.append(path.get_file())
-	_check(champs >= 23 and champ_missing.is_empty(), "all %d Voyagers have their own Q, W, E, R, attack and death sounds %s" % [champs, champ_missing])
+	_check(champs >= 23 and champ_missing.is_empty(), "all %d Voyagers have their own Q, W, E, R and attack sounds %s" % [champs, champ_missing])
 
 	print("\n== Buses and volume")
 	var buses_ok := true

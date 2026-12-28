@@ -88,7 +88,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		return a.kit_text
 	var dmg := _damage_text(a, rank, short)
 	var rng := _n(a.cast_range)
-	var rad := _ranked(a, "radius", "radius_per_rank", rank)
+	var rad := _n(a.radius)
 	var dur := _ranked(a, "duration", "duration_per_rank", rank)
 	var s := ""
 	match a.kind:
@@ -578,8 +578,6 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s = "Calls the next crate to a spot up to %s m away; it lands after %s s and stays %s s. The first allied Voyager to touch it gets it: heal %s%s, shield %s%s for %s s, or +%d%% move speed for %s s. Crates cycle heal, shield, speed." % [rng, _n(a.delay), _n(a.crate_life), heal, nrg, shield, nrg, dur, spd, dur]
 		"homing_beacon":
 			s = "Tag an ally (or yourself) for %s s. Every crate you drop lands on them and opens at once." % dur
-		"sight_boost":
-			s = "You and every allied Voyager within %s m see %s m farther for %s s." % [_n(a.ally_radius), _n(a.sight_bonus), dur]
 		"fortify":
 			s = "Gives you +%s Kinetic Resist and Energy Resist for %s s." % [_ranked(a, "resist_buff", "resist_buff_per_rank", rank), dur]
 		"ram":
@@ -1051,7 +1049,6 @@ static func _ranked_pct(a: AbilityData, rank: int) -> String:
 	return " / ".join(vals)
 
 
-## "80" or, when the ability grows with rank, "80 / 110 / 140 / 170".
 ## Like _ranked, for a fraction shown as a percentage (0.4 -> "40").
 static func _ranked_scaled(a: AbilityData, field: String, per_field: String, rank: int, mult: float) -> String:
 	var base: float = a.get(field)
@@ -1064,6 +1061,7 @@ static func _ranked_scaled(a: AbilityData, field: String, per_field: String, ran
 	return " / ".join(vals)
 
 
+## "80" or, when the ability grows with rank, "80 / 110 / 140 / 170".
 static func _ranked(a: AbilityData, field: String, per_field: String, rank: int) -> String:
 	var base: float = a.get(field)
 	var per = _field(a, per_field, 0.0)

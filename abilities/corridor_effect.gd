@@ -38,7 +38,6 @@ var _frozen := {}
 ## rider every frame and hold them in place for the whole duration.
 var _landed := {}
 var _strip_mat: StandardMaterial3D
-var _chevrons: Array = []
 
 
 func setup(c, from: Vector3, dir: Vector3, a: AbilityData) -> void:
@@ -168,7 +167,6 @@ func _pulse(at: Vector3) -> void:
 func _build_visual() -> void:
 	var r := FxCatalog.recipe(fx_style, "corridor", self)
 	var col: Color = r.color
-	var accent: Color = r.accent
 	var team_col: Color = Game.team_color(team)
 	var len := length()
 	var d := direction()
@@ -176,7 +174,8 @@ func _build_visual() -> void:
 	add_child(holder)
 	holder.rotation.y = atan2(d.x, d.z)
 	var kit := FxKit.for_rec(r)
-	var own := kit != null and kit.dress(self, holder, r)
+	if kit != null:
+		kit.dress(self, holder, r)
 	# The lane itself: a faint glowing strip, brighter at the edges.
 	var strip := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -198,31 +197,6 @@ func _build_visual() -> void:
 		edge.position = Vector3(s * width * 0.5, 0.08, len * 0.5)
 		edge.material_override = edge_mat
 		holder.add_child(edge)
-	if own:
-		return
-	# The mouth: a bright ring where champions step in.
-	var mouth := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = width * 0.5 - 0.06
-	t.outer_radius = width * 0.5 + 0.06
-	mouth.mesh = t
-	mouth.position = Vector3(0, 0.1, MOUTH * 0.5)
-	mouth.scale = Vector3(1, 0.2, MOUTH / maxf(width, 0.1))
-	mouth.material_override = DarkRelay.glow_mat(accent, 3.0)
-	holder.add_child(mouth)
-	# Chevrons that stream toward the far end.
-	var chev_mat := DarkRelay.glow_mat(accent, 2.2)
-	var count := clampi(int(len / 2.5), 4, 24)
-	for i in count:
-		var c := MeshInstance3D.new()
-		var pm := PrismMesh.new()
-		pm.size = Vector3(width * 0.55, 0.5, 0.05)
-		c.mesh = pm
-		c.rotation_degrees = Vector3(90, 0, 0)
-		c.material_override = chev_mat
-		c.set_meta("phase", float(i) / count)
-		holder.add_child(c)
-		_chevrons.append(c)
 
 
 func _animate() -> void:
@@ -230,9 +204,3 @@ func _animate() -> void:
 		return
 	var fade := clampf(minf(_time * 4.0, (duration - _time) * 2.0), 0.0, 1.0)
 	_strip_mat.albedo_color.a = 0.18 * fade
-	var len := length()
-	for c in _chevrons:
-		var ph: float = fmod(c.get_meta("phase") + _time * 0.6, 1.0)
-		c.position = Vector3(0, 0.12, ph * len)
-		c.visible = fade > 0.05
-		c.scale = Vector3.ONE * (0.6 + 0.4 * fade)

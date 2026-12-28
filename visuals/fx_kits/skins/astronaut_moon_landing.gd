@@ -39,7 +39,6 @@ static func _grit(root: Node3D, count: int, at: Vector3, out: float, up: float, 
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var glove := Vector3(0.2, 1.15, 0.35) * sc
 	match rec.ground:
@@ -70,7 +69,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	if rec.shape == "carabiner":
 		# A star on a string, spinning flat out in front of him.
@@ -93,13 +91,11 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 ## Stars that come off a shot and stay behind for a moment.
 static func _shed(node: Node3D, f: int) -> void:
 	PathFx.behind(node, 0.9, func(root: Node3D, _way: Vector3, _n: int) -> void:
-		SkinKit.painting = null
 		Heroes.float_stars(root, _star(f), 2 + f, Vector3(0, 0.75, 0), 0.4, 0.2, 0.22, 0.65)
 		_dust(root, 2, 0.15, 0.4, 0.4, 0.4, 0.6), 0.9)
 
 
 func tether(shot, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	if rec.ground == "thrust":
 		return true
@@ -112,7 +108,6 @@ func tether(shot, rec: Dictionary) -> bool:
 
 
 func caught(rec: Dictionary, u, src) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var foe: bool = u.team != src.team
 	var c := StrandFx.cord(src, u, 4.0 if foe else 0.6, LIGHT[f] if f > 0 else [], STRING[f], 0.2)
@@ -131,7 +126,6 @@ func caught(rec: Dictionary, u, src) -> void:
 
 ## Lifeline: a ring of stars drops over the ally and the line takes the strain.
 func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
-	SkinKit.painting = null
 	if rec.ground != "lifering":
 		return false
 	var f := Heroes.form(rec)
@@ -155,7 +149,6 @@ func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	match rec.ground:
 		"thrust":
@@ -173,7 +166,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 ## middle, stars mark both sides, and from the second form Earth hangs at the
 ## far end.
 func dress(lane, root: Node3D, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	if not lane is CorridorEffect:
 		return false
 	var f := Heroes.form(rec)
@@ -216,7 +208,6 @@ func dress(lane, root: Node3D, rec: Dictionary) -> bool:
 
 ## Basic attack: a star off his glove.
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	PropFx.play(node, _star(f), 1, HandShots.FLIGHT, 1.5, func(_i: int, t: float) -> Transform3D:
 		return Transform3D(Basis(Vector3.RIGHT, -0.8) * Basis(Vector3.BACK, t * 16.0) * Basis.from_scale(Vector3.ONE * 0.42), Vector3.ZERO), Heroes.LIT)
@@ -224,12 +215,10 @@ func bolt(node: Node3D, rec: Dictionary, _u) -> void:
 
 
 func loose(f_: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	HandShots.hoop(f_, LIGHT[Heroes.form(rec)], 0.28)
 
 
 func landed(root: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	Heroes.float_stars(root, _star(f), 4 + f, Vector3.ZERO, 0.5, 0.3, 0.2, 0.5)
 	HandShots.burst(root, LIGHT[f], 5, 0.5, 0.14, 0.22, -0.6)
@@ -238,7 +227,6 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 ## He is out of frame. What is left is the flag's own dust, hanging, and the
 ## stars he went up between.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	_dust(root, 12, 0.6 * sc, 0.8 * sc, 1.6, 0.5, 1.4)
 	Heroes.float_stars(root, _star(f), 10 + 3 * f, Vector3(0, 1.7, 0) * sc, 1.0 * sc, 2.8 * sc, 0.36 * sc, 1.5)
@@ -251,16 +239,13 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## He lies like a snow angel. Two slow puffs where he bounced, and then the
 ## dust comes down over him.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	MomentKit.later(root, 0.98, func() -> void:
-		SkinKit.painting = null
 		_dust(root, 9, 0.7 * sc, 0.7 * sc, 1.4, 0.7, 1.3)
 		_grit(root, 8, Vector3(0, 0.2, 0), 1.2 * sc, 0.9 * sc, 0.12, 1.4)
 		_dust(root, 6, 0.8 * sc, 0.45 * sc, 0.8, 0.35, 0.8, 0.33)
 		_dust(root, 4, 0.8 * sc, 0.32 * sc, 0.5, 0.25, 0.6, 0.52))
 	MomentKit.later(root, 1.6, func() -> void:
-		SkinKit.painting = null
 		PuffFx.burst(root, DUST[0], DUST[1], PuffFx.disc(12, 0.9 * sc, 0.8 * sc, 0.2), 1.3, 0.55, {"rise": -0.1, "drag": 2.0})
 		_stars(root, f, 7, Vector3(0, 0.25, 0), 0.9 * sc, 1.5 * sc, 0.32 * sc, 1.2, 0.1))
 	return true

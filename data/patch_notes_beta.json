@@ -247,7 +247,8 @@
 			"Systems: The surrender vote now stays full size and clickable when the shop is open.",
 			"Systems: Being moved by Ansible's Swap or Redshift's Light Delay now interrupts recalls and other channels.",
 			"Systems: Delayed attacks, abilities, and minion waves now wait for play to resume when a match is paused.",
-			"Systems: Roots and other movement restrictions now stop Flock Strike and Grapnel Launcher from starting a dash after you cast."
+			"Systems: Roots and other movement restrictions now stop Flock Strike and Grapnel Launcher from starting a dash after you cast.",
+			"Systems: The game does less work behind the scenes: bots, the match server, menus and Voyager models all run a little lighter, and the download no longer carries about 13 MB of old Voyager bodies and 155 sounds that never played."
 		]},
 		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",

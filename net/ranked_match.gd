@@ -12,8 +12,6 @@ extends Node
 ## nobody can leave a draft over who is in it. In unranked, bots also play the
 ## seats the queue left empty and those of players who never come.
 
-signal loaded
-
 const RANKED := "ranked"
 const UNRANKED := "unranked"
 const RULES := {RANKED: preload("res://data/ranked_rules.tres"), UNRANKED: preload("res://data/unranked_rules.tres")}
@@ -56,7 +54,6 @@ func fetch() -> void:
 		if reply.get("code", 0) == 200 and _read(JSON.parse_string(reply.body)):
 			is_loaded = true
 			_heartbeat_left = rules.heartbeat
-			loaded.emit()
 			return
 		await get_tree().create_timer(2.0, true, false, true).timeout
 		if not is_inside_tree():

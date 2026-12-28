@@ -14,12 +14,16 @@ static var _tube: ArrayMesh
 class Veil extends MeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	var life := 1.0
 	## How high it stands off the deck.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
 		mat.set_shader_parameter("age", age)
+		if age > life:  # it has blown over
+			RiseFx.stop_drawing(self)
+			set_process(false)
 
 
 ## Raises a wall `r` wide and `height` tall under `root` for `life` seconds, in
@@ -31,6 +35,7 @@ static func raise(root: Node3D, colors: Array, r: float, height: float, life: fl
 	out.name = "Veil"
 	out.mesh = _wall()
 	out.scale = Vector3(r, height, r)
+	out.life = look.get("life", life)
 	out.tall = height
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.custom_aabb = AABB(Vector3(-1.4, 0, -1.4), Vector3(2.8, 1.1, 2.8))

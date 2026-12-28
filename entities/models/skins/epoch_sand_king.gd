@@ -159,8 +159,3 @@ func _death_extra(d: float) -> void:
 	var pos := Vector3(0.07 * fall, lerpf(height, 0.335, fall * fall) + 0.095 * bounce, 0.08 * fall)
 	_empty(chest, skirt, 1.0 + 0.39 * skirt, 0.0, Transform3D(Basis(Vector3.RIGHT, pitch), pos), ease01(d / 0.16))
 	_heap(sqrt(skirt), 1.23 + 0.25 * scatter, 1.01 - 0.22 * scatter)
-
-
-func on_revive() -> void:
-	super()
-	_reset_sand()

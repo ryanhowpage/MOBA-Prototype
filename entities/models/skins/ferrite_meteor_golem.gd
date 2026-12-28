@@ -6,12 +6,9 @@ var _boulder_l: Node3D  ## The shoulder boulders, their crystals and team lights
 var _boulder_r: Node3D
 var _slabs: Array[Node3D] = []  ## Crater slabs floating behind his shoulders: right, middle, left.
 ## Pebbles that circle him. They move by position round `torso`; `_orbit` is
-## the angle of the first one, `pebble_speed` how fast they go and
-## `pebble_reach` how far out (1 is at rest).
+## the angle of the first one.
 var _pebbles: Array[Node3D] = []
 var _orbit := 0.0
-var pebble_speed := 0.35
-var pebble_reach := 1.0
 
 const SLABS: Array[Vector3] = [Vector3(-0.29, 0.8, -0.36), Vector3(0, 0.95, -0.38), Vector3(0.29, 0.8, -0.36)]
 
@@ -39,7 +36,7 @@ func _build() -> void:
 ## Where pebble `i` is when the ring has turned by `angle`.
 func pebble_at(i: int, angle: float) -> Vector3:
 	var a := angle + TAU * i / 8.0 + 0.3 * sin(i * 2.1)
-	var r := (0.80 + 0.10 * sin(i * 4.7)) * pebble_reach
+	var r := 0.80 + 0.10 * sin(i * 4.7)
 	return Vector3(sin(a) * r, 0.42 + 0.42 * sin(i * 2.6), cos(a) * r * 0.86)
 
 
@@ -200,10 +197,3 @@ func _death_extra(d: float) -> void:
 		_land_rock(p, frame, landed, Vector3(i, i * 0.7, 0), (d - 0.24 - 0.025 * (i % 3)) / 0.29)
 		if i == 2:
 			p.rotate_object_local(Vector3.BACK, -11.0 * roll)
-
-
-func on_revive() -> void:
-	super()
-	hips.scale = Vector3.ONE
-	head.position = Vector3(0, 0.68, 0.04)
-	_crystal(0.44 + 2.25 * pow(maxf(0.0, sin(time * 3.1)), 8.0))
