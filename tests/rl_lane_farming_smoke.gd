@@ -123,6 +123,6 @@ func _ready() -> void:
 	check(is_equal_approx(agent._score() - before, -1.0), "Damage to the actor's own tower costs the configured amount")
 	Game.lanes[0].structures[1 - c.team][0].hp -= 500.0
 	check(is_equal_approx(agent._score() - before, -1.0), "Damage to the rival's tower doesn't")
-	check(Agent.obs_names.size() == 99 and Agent.ACTIONS == ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high", "step_up", "spell_hit"], "Lane schema")
+	check(Agent.obs_names.size() == 87 + 2 * Agent.roster.size() and Agent.ACTIONS == ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high", "step_up", "spell_hit"], "Lane schema")
 	agent.free()
 	get_tree().quit(1 if failures else 0)

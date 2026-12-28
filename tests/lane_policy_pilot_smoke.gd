@@ -69,6 +69,15 @@ func _ready() -> void:
 	_write_model("retreat", ["wrong"])
 	check(Pilot.load_model(MODEL).is_empty(), "A policy with other inputs is refused")
 	check(Pilot.load_model("user://nothing_here.json").is_empty(), "A missing policy is refused")
+	var fewer := Pilot.obs_names.filter(func(n): return n not in ["own_vesper", "rival_vesper"])
+	_write_model("retreat", fewer)
+	var older := Pilot.load_model(MODEL)
+	check(older.columns.size() == fewer.size() and "payload" in older.voyagers and "vesper" not in older.voyagers,
+			"A policy from a smaller roster loads, without the Voyagers it never saw")
+	check(range(Pilot.obs_names.size()).filter(func(i): return i not in older.columns).map(func(i): return Pilot.obs_names[i]) == ["own_vesper", "rival_vesper"],
+			"It skips exactly the inputs it lacks")
+	_write_model("retreat", Pilot.obs_names.slice(1))
+	check(Pilot.load_model(MODEL).is_empty(), "A policy that lacks another input is refused")
 	_write_model("retreat", Pilot.obs_names)
 	var model := Pilot.load_model(MODEL)
 	check(not model.is_empty(), "A fitting policy loads")
