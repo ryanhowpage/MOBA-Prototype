@@ -26,7 +26,8 @@
 			"New: How It Works graphics in The Relay Spectator. F5 to F8, or the How It Works list, show full-screen pages for viewers about buying back a tower, Team Ordnance, the team gold pool and The Delta. During a match, casters can also explain a tower that was just bought back or the Ordnance a team just used.",
 			"New: Pick And Ban graphics in The Relay Spectator. F shows viewers the order of picks and bans for the draft that is on, on The Delta or in 5v5, with the clock and the series rules.",
 			"New: Voyager Stats in The Relay Spectator. G shows how often each Voyager was picked and banned in the tournament so far, with win rates, average K/D/A and damage.",
-			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin."
+			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin.",
+			"Fixed the spectator scoreboard cutting off (out) when a team is eliminated on The Delta."
 		]},
 		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
 			"The Delta: The six big fans on the walls near the center now turn slowly. They stand still if you turn off Map Atmosphere in Settings.",
