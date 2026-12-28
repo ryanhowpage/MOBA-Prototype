@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-27","title":"Bug fixes across the whole game: abilities, skins, menus, online matches, replays and the launcher","notes":[
+		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
 			"Albedo's mirrors now stay lit for the extra second of Mirror Plate granted by Polished Plate.",
 			"Albedo's White Out tooltip now clearly describes when enemies take damage.",
 			"Albedo: Players caught in Albedo's Flash now see and hear it before their sight shrinks.",
@@ -96,6 +96,20 @@
 			"Skins: The flowerpot and dollhouse on City That Walks no longer spin abruptly during recall.",
 			"Skins: Master Builder's castle now folds from its current height during recall.",
 			"Skins: Voyager skins now transition more smoothly between standing and walking.",
+			"Systems: The launcher now has the game's new name, logo and icon. It updates by itself the next time you open it.",
+			"Systems: If the game crashes, the launcher can send us a report. Nothing is sent unless you choose Send Report.",
+			"Systems: The launcher links to our privacy page, which says what we store and how to have it deleted.",
+			"Systems: You can now sign in, cancel sign-in or sign out while the launcher downloads the game.",
+			"Systems: Opening the launcher twice from the same folder now brings the first window forward and keeps you signed in.",
+			"Systems: If the first update check fails, you can press Try Again without restarting the launcher.",
+			"Systems: If the update server doesn't answer a check for updates, the launcher gives up after a few seconds, and you can still play the game you have installed.",
+			"Systems: The launcher now tells you when your disk is full, instead of saying the download was interrupted.",
+			"Systems: The launcher's warning about its own failed update now stays on screen after it checks for game updates.",
+			"Systems: If the launcher can't save your sign-in, pressing Play again no longer signs you out on every PC.",
+			"Systems: Closing the launcher during a Discord role check no longer makes you sign in again for DEV access.",
+			"Systems: The launcher and Spectator app no longer switch to an older version after a routine update.",
+			"Systems: Launcher news now skips generic labels like New and Fixed when choosing feature titles.",
+			"Systems: When a DEV tester code expires, you can enter a new code or use the DEV access on your account.",
 			"Systems: Healing reduction talents now last as long as described, and zone effects wear off sooner after you leave.",
 			"Systems: When an Oort shard stops Field Line, the trail remains. A stopped Javelin of Jarvis also stays available for a second cast.",
 			"Systems: Slow uploads no longer hold up the Delta Cup signup page or team list.",
@@ -116,7 +130,6 @@
 			"Systems: You can now click the ground through empty space beside ally portraits.",
 			"Systems: Surrender and Practice Range controls now show your new keys as soon as you change them.",
 			"Systems: Jumping through a replay now keeps active zones, lenses, storms, and rubble on the map.",
-			"Systems: If the update server stops responding during a check, you can still play your installed game.",
 			"Systems: Pressing Enter in Voyager search during a captain draft no longer confirms a pick or ban.",
 			"Systems: The First Matches Plan no longer freezes the menu if your profile cannot be saved.",
 			"Systems: The queue bar no longer covers the score in a captain draft.",
@@ -234,18 +247,7 @@
 			"Systems: The surrender vote now stays full size and clickable when the shop is open.",
 			"Systems: Being moved by Ansible's Swap or Redshift's Light Delay now interrupts recalls and other channels.",
 			"Systems: Delayed attacks, abilities, and minion waves now wait for play to resume when a match is paused.",
-			"Systems: Roots and other movement restrictions now stop Flock Strike and Grapnel Launcher from starting a dash after you cast.",
-			"Launcher: Closing the launcher during a Discord role check no longer makes you sign in again for DEV access.",
-			"Launcher: You can now sign in, cancel sign-in, or sign out while the launcher downloads the game.",
-			"Launcher: Opening the launcher twice from the same folder now brings the first window forward and keeps you signed in.",
-			"Launcher: If the first update check fails, you can select Try Again without restarting the launcher.",
-			"Launcher: The launcher now keeps its own update warning visible after it checks for game updates.",
-			"Launcher: The launcher now tells you when your disk is full instead of reporting an interrupted download.",
-			"Launcher: The launcher and Spectator app no longer switch to an older version after a routine update.",
-			"Launcher: Launcher news now skips generic labels like New and Fixed when choosing feature titles.",
-			"Launcher: If the launcher cannot save your sign-in, trying Play again in the same window no longer signs you out on every PC.",
-			"Launcher: If the update server stops responding while the launcher updates itself or verifies game files, you can play your installed game after the check times out.",
-			"Launcher: When a DEV tester code expires, you can enter a new code or use the DEV access on your account."
+			"Systems: Roots and other movement restrictions now stop Flock Strike and Grapnel Launcher from starting a dash after you cast."
 		]},
 		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",
