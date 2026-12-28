@@ -19,7 +19,9 @@ How installation works:
    patch notes, and every file with its size and SHA-256 hash.
 2. Compares it with what is installed and downloads only the files that changed
    (3 at a time, continuing one that is cut off, and keeping finished ones if
-   an update was interrupted).
+   an update was interrupted). A download below 1 MB a second for 15 seconds
+   continues on a new connection, up to 3 times a file, because one connection
+   can get stuck while the player's line is fine.
 3. Checks every downloaded file's size and hash before using it.
 4. Refuses to swap files while that version of the game is running.
 5. Moves the new files into place, removes files the old build had and the new
