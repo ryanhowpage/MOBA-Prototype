@@ -14,43 +14,21 @@ jobs:
         with: {fetch-depth: 0}
       - uses: actions/setup-go@v5
         with: {go-version-file: launcher/go.mod, cache-dependency-path: launcher/go.sum}
-      - name: Build the released 1.1.0, the new 1.1.1 and a pretend 1.1.2
+      - name: Build the released 1.1.0
         run: |
-          mkdir -p out w srv/objects srv/launcher srv/channels/main
-          (cd launcher && go test . ./updater && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../new.exe .)
-          sed -i 's/^const Version = .*/const Version = "1.1.2"/' launcher/app.go
-          (cd launcher && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../next.exe .)
+          mkdir -p out w
           git worktree add -q old 9362a3fb
           (cd old/launcher && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../../w/RelayLauncher.exe .)
-          cat > put.py <<'P'
-          import hashlib,json,os,shutil,sys
-          def put(p):
-              h=hashlib.sha256(open(p,'rb').read()).hexdigest(); os.makedirs('srv/objects/'+h[:2],exist_ok=True); shutil.copy(p,'srv/objects/'+h[:2]+'/'+h); return h,os.path.getsize(p)
-          h,n=put(sys.argv[1]); json.dump({"version":sys.argv[2],"size":n,"sha256":h},open('srv/launcher/latest.json','w'))
-          shutil.copy('C:/Windows/System32/notepad.exe','TheRelay.exe'); h2,n2=put('TheRelay.exe')
-          json.dump({"format":1,"channel":"main","version":"0.18","exe":"TheRelay.exe","args":[],"notes":[],"files":[{"path":"TheRelay.exe","size":n2,"sha256":h2}]},open('srv/channels/main/manifest.json','w'))
-          P
-          python put.py new.exe 1.1.1
-      - name: Look
+      - name: Let it update from the real update server
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-          function Shot($n) { $s=[System.Windows.Forms.Screen]::PrimaryScreen; $b=New-Object System.Drawing.Bitmap $s.Bounds.Width,$s.Bounds.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$PWD/out/$n.png") }
-          function Say($t) { $t += ' | ' + ((Get-Process RelayLauncher -ErrorAction SilentlyContinue | % { "$($_.Id) '$($_.MainWindowTitle)'" }) -join ', '); Write-Host $t; Add-Content out/result.txt $t }
-          function CloseAll { Get-Process RelayLauncher -ErrorAction SilentlyContinue | % { $_.CloseMainWindow() | Out-Null }; Start-Sleep 3; Say 'closed' }
-          $srv = Start-Process python -ArgumentList '-m','http.server','8111','--directory','srv' -WindowStyle Hidden -PassThru -RedirectStandardError out/srv.log
-          $env:RELAY_LAUNCHER_URL='http://127.0.0.1:8111/'
-          Start-Process w/RelayLauncher.exe -WorkingDirectory w; Start-Sleep 20; Say '1.1.0 opened, 1.1.1 published'; Shot 'updated'
-          Start-Process notepad; Start-Sleep 2
-          Start-Process w/RelayLauncher.exe -WorkingDirectory w; Start-Sleep 6; Say 'opened a second time'; Shot 'second'
-          CloseAll
-          python put.py next.exe 1.1.2
-          for ($i=1; $i -le 4; $i++) {
-            Copy-Item new.exe w/RelayLauncher.exe -Force
-            Start-Process w/RelayLauncher.exe -WorkingDirectory w; Start-Sleep 14; Say "1.1.1 opened, 1.1.2 published, try $i"
-            CloseAll
-          }
-          Stop-Process -Id $srv.Id
+          $before=(Get-FileHash w/RelayLauncher.exe).Hash
+          Start-Process w/RelayLauncher.exe -WorkingDirectory w; Start-Sleep 35
+          $s=[System.Windows.Forms.Screen]::PrimaryScreen; $b=New-Object System.Drawing.Bitmap $s.Bounds.Width,$s.Bounds.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$PWD/out/real.png")
+          $l=@("before $before","after  $((Get-FileHash w/RelayLauncher.exe).Hash)"); $l += Get-Process RelayLauncher -ErrorAction SilentlyContinue | % { "running '$($_.MainWindowTitle)'" }
+          $l | Tee-Object out/result.txt
+          Get-Process RelayLauncher -ErrorAction SilentlyContinue | Stop-Process
       - name: Results
         if: always()
         run: |
