@@ -3153,7 +3153,8 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 		var visible: bool
 		if e.has("cast_teams"):
 			visible = team < 0 or (e.cast_teams & (1 << team)) != 0
-		elif cast.get("e") in ["cast", "buffed", "passive", "ability_hit", "spell_hit", "band_hit", "healed", "stunned", "shielded"] and is_instance_valid(u) and u is Champion:
+		elif cast.get("e") in ["cast", "buffed", "passive", "ability_hit", "spell_hit", "band_hit", "healed", "stunned", "shielded"] and is_instance_valid(u) and u is Champion \
+				and (u.alive or cast.e in ["cast", "buffed", "passive"]):
 			visible = Game.can_see(team, u)
 		else:
 			visible = team < 0 or e.get("all", false) or e.team == team or _effect_seen(team, e)
