@@ -30,7 +30,6 @@ var _sling: Node3D
 ## Seconds of lens flash after a paint (3rd attack) and of mast extension.
 var _paint := 0.0
 var _extend := 0.0
-var _shots := 0
 
 
 func _build() -> void:
@@ -108,23 +107,6 @@ func _build() -> void:
 
 func on_paint() -> void:
 	_paint = 0.6
-
-
-func on_attack() -> void:
-	super.on_attack()
-	var unit := get_parent()
-	# Remote puppets have no counter. Their paint event survives missed shots in fog.
-	if unit != null and unit.get("puppet") == true and unit != Game.player:
-		return
-	var n = unit.get("attack_counter") if unit != null else null
-	# The counter has already advanced for this attack (0 right after a paint).
-	if n is int:
-		if n == 0:
-			_paint = 0.6
-	else:
-		_shots += 1
-		if _shots % 3 == 0:
-			_paint = 0.6
 
 
 func on_cast(kind: String) -> void:

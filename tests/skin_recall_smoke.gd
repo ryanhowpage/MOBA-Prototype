@@ -6,8 +6,8 @@ extends Node
 ##   godot --headless --path . res://tests/skin_recall_smoke.tscn [-- ids=umbra_the_count]
 
 const DT := 1.0 / 60.0
-## The recall in most modes, and in The Spire.
-const TIMES := [8.0, 6.0]
+## Standard, Spire and shortened recall clocks.
+const TIMES := [8.0, 6.0, 4.5]
 var _failures := 0
 
 
@@ -29,6 +29,11 @@ func _ready() -> void:
 		_check(probe.sculpted != null, "%s: its mesh fits the model" % id)
 		var props: Dictionary = probe.get("props") if probe.get("props") is Dictionary else {}
 		_check(props.size() == _wanted(id), "%s: has its props" % id)
+		if id == "salvor_davys_locker":
+			probe.call("_heap_parts", false)
+			props["coins"].visible = true
+			probe.on_death()
+			_check(props["coins"].get_child(0).visible, "Salvor restores the heap as soon as the coin bite ends in death")
 		var acts := probe.acts_recall
 		var forms := SkinKit.of(id).forms
 		probe.free()
@@ -65,13 +70,18 @@ func _one(id: String, form: int) -> void:
 		var m := _make(id, form)
 		var still := _make(id, form)
 		_run([m, still], 0.5)
+		if id == "zerus_plague_doctor" and total == 4.5:
+			_recall(m, still, 0.75, total)
+			_check(m.props["watch/cover"].rotation.y < -2.5 and not m.props["bag"].visible, "the watch opens before the bag appears")
+			m.set_recall(false, 0.0, total)
+			_run([m, still], 1.5)
 		# Broken off after two seconds, and once more just before it leaves.
 		for at: float in [2.0, total - 0.6]:
 			_recall(m, still, at, total)
-			_check(_apart(m, still) != "", "%s: does something in its %.0f s recall" % [what, total])
+			_check(_apart(m, still) != "", "%s: does something in its %.1f s recall" % [what, total])
 			m.set_recall(false, 0.0, total)
 			_run([m, still], 1.5)
-			_same(m, still, "%s: stands as before after a recall broken off at %.1f of %.0f s" % [what, at, total])
+			_same(m, still, "%s: stands as before after a recall broken off at %.1f of %.1f s" % [what, at, total])
 		# Finished: the frame after, it stands at the fountain.
 		_recall(m, still, total, total)
 		m.set_recall(false, 0.0, total)
@@ -82,8 +92,8 @@ func _one(id: String, form: int) -> void:
 		_run([slow], 0.5, 1.0 / 30.0)
 		var fast := _make(id, form)
 		_run([fast], 0.5)
-		_recall(slow, null, 5.0, total, 1.0 / 30.0)
-		_recall(fast, null, 5.0, total)
+		_recall(slow, null, minf(5.0, total - 0.5), total, 1.0 / 30.0)
+		_recall(fast, null, minf(5.0, total - 0.5), total)
 		_same(slow, fast, "%s: the recall looks the same at 30 and 60 frames a second" % what, 0.03)
 		slow.free()
 		fast.free()

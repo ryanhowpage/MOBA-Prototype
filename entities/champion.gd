@@ -1074,6 +1074,8 @@ func _apply_xray() -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell or mi.layers == 0:
 			continue
+		if HoverOutline.body_material(mi) is ShaderMaterial:
+			continue
 		mi.material_overlay = _xray_mats[col]
 
 

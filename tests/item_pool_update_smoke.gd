@@ -400,7 +400,9 @@ func _run() -> void:
 	me.gold = 5000
 	_give(me, build.slice(0, 5))
 	_check(Shop.why_cannot_buy(me, core) == "Needs 6 completed items", "Forge Cores need 6 completed items (%s)" % Shop.why_cannot_buy(me, core))
+	_check(Shop.next_in_build(me, ["forge_core", build[5]], true) == Shop.get_item(build[5]), "Buy Next skips a premature Core")
 	_give(me, build)
+	_check(Shop.next_in_build(me, ["forge_core"], true) == core, "Buy Next keeps an eligible Core")
 	_check(Shop.buy_price(me, core) == 500 and me.order_buy("forge_core"), "with a full build a Core costs 500 g and can be bought")
 	_check(me.gold == 4500 and me.forge_offer.size() == 2 and me.forge_offer[0]["id"] != me.forge_offer[1]["id"], "it offers two different stats (%s)" % str(me.forge_offer))
 	_check(not Shop.can_buy(me, core) and Shop.buy_price(me, core) == 550, "the next one waits for a pick and costs 550 g")
@@ -415,6 +417,7 @@ func _run() -> void:
 		me.forge_picks[id] = 5
 	me.forge_over = {}
 	_check(Shop.why_cannot_buy(me, core) == "Every stat is maxed", "a stat picked 5 times stops showing up")
+	_check(Shop.next_in_build(me, ["forge_core"], true) == null, "Buy Next skips a maxed Core")
 	me.forge_picks = {"tempo": 4}
 	var seen_tempo := 0
 	for i in 200:

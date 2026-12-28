@@ -30,6 +30,13 @@ func _ready() -> void:
 	Game.presentation = false
 	Game.world = self
 	c = voyager("sharkbite", Game.TEAM_BLUE)
+	var rider := ChampionModel.create(c.data, Color.BLUE)
+	add_child(rider)
+	rider.set("_form", 1.0)
+	rider.on_death()
+	rider.on_revive()
+	check(rider.hips.position.y < rider.hip_height + 0.1, "revive poses Sharkbite on foot immediately")
+	rider.free()
 	foe = voyager("glass", Game.TEAM_RED)
 	second = voyager("glass", Game.TEAM_RED)
 	second.position = Vector3.RIGHT * 20

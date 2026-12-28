@@ -443,9 +443,10 @@ func rides_jarvis() -> bool:
 
 
 func on_revive() -> void:
-	super.on_revive()
 	_target = 0.0
 	_form = 0.0
+	_death_riding = false
+	super.on_revive()
 	_apply_form()
 
 

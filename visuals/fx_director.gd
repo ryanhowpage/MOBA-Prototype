@@ -593,7 +593,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			AbilityFx.impact(ev)
 		"passive":
 			var pu = ev.get("unit")
-			if ev.get("pe") == "paint" and pu is Champion and pu.puppet and pu != Game.player \
+			if ev.get("pe") == "paint" and pu is Champion \
 					and is_instance_valid(pu.model) and pu.model.has_method("on_paint"):
 				pu.model.on_paint()
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:

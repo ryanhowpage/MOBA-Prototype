@@ -699,6 +699,8 @@ static func next_in_build(champ, ids: Array, custom := false, refills := 0) -> I
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
 			continue
+		if custom and item.effect == "forge_core" and ForgeRules.get_rules().why_not(champ) != "":
+			continue
 		if custom and inv.free_slot_count() == 0 and not item.ward_slot and item.effect != "forge_core":
 			var components := []
 			_plan(inv, item, components)

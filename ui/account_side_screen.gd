@@ -213,6 +213,8 @@ func _purse(color: Color, tip: String) -> Label:
 ## Never below the 1280x720 layout: smaller windows shrink it. The queue's bar
 ## gets its own room at the top.
 func _fit() -> void:
+	if not is_inside_tree():
+		return
 	var room := RankedClient.instance(get_tree()).overlay.menu_room()
 	var space := Vector2(size.x, size.y - room)
 	var fit := clampf(minf(space.x / 1280.0, space.y / 720.0), 0.01, 1.0)

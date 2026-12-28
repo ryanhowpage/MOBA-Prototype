@@ -2,6 +2,18 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
+			"Fixed: Jungle countdowns now start reliably when the last monster falls online.",
+			"Fixed: Destroying deployed equipment no longer adds to your minion score.",
+			"Fixed: As It Stands shows projected points when the same teams meet again in the Delta Cup.",
+			"Fixed: Sending a playtest note no longer makes the server rebuild the whole report page during a match tick.",
+			"Fixed: Payload\u2019s designator flashes only on confirmed paints, and other players can see Lagrange wind up.",
+			"Fixed: Sharkbite returns on foot after falling from Jarvis, and evolving skins keep the correct body and aim.",
+			"Fixed: World Builder Accretor\u2019s gear settles when a recall ends in death.",
+			"Fixed: Salvor\u2019s coins appear after a coin bite, and the Plague Doctor opens his watch on short recalls.",
+			"Fixed: Skin effects no longer pick up body outlines and ally silhouettes.",
+			"Fixed: Buy Next skips unavailable Forge Cores in custom builds.",
+			"Fixed: The Voyager browser lists squad bonds and identifies rivals as opponents.",
+			"Fixed: Closing account, profile, match history and captain draft screens no longer leaves them trying to resize.",
 			"Fixed: Eliminated teams on The Delta can no longer use Revive.",
 			"Fixed: Lodestar plants Second Star at the new cursor position.",
 			"Fixed: Sharkbite's Javelin travels through Shelter Domes and Truss turrets. An interruption while surfacing stops the follow-up cast.",
