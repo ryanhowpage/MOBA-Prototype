@@ -574,7 +574,9 @@ func TestAccountDEVAccess(t *testing.T) {
 				a.setBetaCode(a.manualCode)
 				a.savePrefs("main")
 			}
-			a.accounts.Refresh = randomText(32)
+			if err := a.accounts.save(session{savedAccount: savedAccount{Refresh: randomText(32), Player: Player{ID: "initial"}}, Token: "initial"}); err != nil {
+				t.Fatal(err)
+			}
 			refresh := func() {
 				t.Helper()
 				if err := a.accounts.refresh(context.Background()); err != nil {
@@ -644,11 +646,12 @@ func TestAccountDEVAccess(t *testing.T) {
 
 // The first manifest request can be held while a second request finishes.
 type buildServer struct {
-	version atomic.Int32
-	pause   atomic.Bool
-	asked   chan struct{}
-	release chan struct{}
-	broken  atomic.Bool // game file downloads fail
+	version       atomic.Int32
+	pause         atomic.Bool
+	pauseDownload atomic.Bool
+	asked         chan struct{}
+	release       chan struct{}
+	broken        atomic.Bool // game file downloads fail
 }
 
 func installedApp(t *testing.T) (*App, *buildServer) {
@@ -659,6 +662,14 @@ func installedApp(t *testing.T) (*App, *buildServer) {
 	b := &buildServer{asked: make(chan struct{}), release: make(chan struct{})}
 	b.version.Store(1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/objects/") && b.pauseDownload.Swap(false) {
+			close(b.asked)
+			select {
+			case <-b.release:
+			case <-r.Context().Done():
+				return
+			}
+		}
 		if b.broken.Load() && strings.HasPrefix(r.URL.Path, "/objects/") {
 			http.Error(w, "down", http.StatusServiceUnavailable)
 			return
@@ -880,5 +891,205 @@ func TestMissingFileIsNotANewerBuild(t *testing.T) {
 	a.Press()
 	if v := a.View(); v.Button != "Update" || strings.Contains(v.Status, "newer") || c.Running() {
 		t.Fatalf("missing file: %+v", v)
+	}
+}
+
+func TestAccountDuringPress(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/logout" {
+			w.WriteHeader(204)
+			return
+		}
+		json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: "new", Player: Player{ID: "player"}}, Token: "session"})
+	}))
+	defer service.Close()
+	t.Setenv("RELAY_ACCOUNTS_URL", service.URL)
+	a, b := installedApp(t)
+	b.version.Store(2)
+	a.Refresh()
+	b.pauseDownload.Store(true)
+	done := make(chan struct{})
+	go func() { defer close(done); a.Press() }()
+	defer func() { close(b.release); <-done }()
+	select {
+	case <-b.asked:
+	case <-time.After(time.Second):
+		t.Fatal("Press did not start")
+	}
+	wait := func(id string) {
+		t.Helper()
+		for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+			if v := a.View(); !v.Waiting && v.Player.ID == id {
+				return
+			}
+		}
+		t.Fatal("account view blocked by Press")
+	}
+	opened := make(chan string, 1)
+	login := func() { a.signIn(func(u string) { opened <- u }) }
+	go login()
+	var u *url.URL
+	select {
+	case start := <-opened:
+		u, _ = url.Parse(start)
+	case <-time.After(2 * time.Second):
+		t.Fatal("sign-in did not start")
+	}
+	q := u.Query()
+	resp, err := accountHTTP.Get("http://127.0.0.1:" + q.Get("port") + "/relay-auth?code=test&state=" + q.Get("state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	wait("player")
+	go login()
+	select {
+	case <-opened:
+	case <-time.After(time.Second):
+		t.Fatal("second sign-in blocked")
+	}
+	go a.signOut()
+	canceled := make(chan struct{})
+	go func() { a.cancelSignIn(); a.cancelSignIn(); close(canceled) }()
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("cancel blocked")
+	}
+	wait("")
+}
+
+func TestSharedRefresh(t *testing.T) {
+	var current atomic.Int32
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["refresh_token"] != strconv.Itoa(int(current.Load())) {
+			w.WriteHeader(401)
+			return
+		}
+		json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: strconv.Itoa(int(current.Add(1))), Player: Player{ID: "one"}}, Token: "token"})
+	}))
+	defer service.Close()
+	t.Setenv("RELAY_ACCOUNTS_URL", service.URL)
+	dir := t.TempDir()
+	a := newAccountClient(dir)
+	if err := a.save(session{savedAccount: savedAccount{Refresh: "0", Player: Player{ID: "one"}}, Token: "token"}); err != nil {
+		t.Fatal(err)
+	}
+	b := newAccountClient(dir)
+	for _, c := range []*accountClient{a, b, a} {
+		if _, msg := c.play(); msg != "" {
+			t.Fatal(msg)
+		}
+	}
+	if err := a.clear(); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg := b.play(); msg == "" || current.Load() != 3 || b.Refresh != "" {
+		t.Fatal("reused a removed sign-in")
+	}
+}
+
+func TestFirstCheckRetry(t *testing.T) {
+	a := NewApp(t.TempDir())
+	for _, err := range []error{io.ErrUnexpectedEOF, updater.ErrNotPublished} {
+		a.checked(&a.view, a.channels["main"], checkResult{err: err})
+		if v := a.View(); v.CanPress != (err != updater.ErrNotPublished) || v.CanPress && v.Button != "Try Again" {
+			t.Fatal(v.Button, v.CanPress)
+		}
+	}
+}
+
+func TestStartupAndCodeDeadlines(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(2 * time.Second):
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.manifestTimeout = 50 * time.Millisecond
+	start := time.Now()
+	a.Start(true)
+	a.EnterCode("tester42")
+	if time.Since(start) > time.Second || a.View().Busy {
+		t.Fatal("JSON requests exceeded deadline")
+	}
+}
+
+func TestSelfUpdateWarningSurvivesCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.Start(true)
+	v := a.View()
+	if !strings.Contains(v.Status, "503") || !strings.Contains(v.Status, "Could not update this app.") {
+		t.Fatal(v.Status)
+	}
+}
+
+func TestRefreshSaveFailure(t *testing.T) {
+	dir := t.TempDir()
+	c := newAccountClient(dir)
+	initial := session{savedAccount: savedAccount{Refresh: "0", Player: Player{ID: "one"}}, Token: "token"}
+	if err := c.save(initial); err != nil {
+		t.Fatal(err)
+	}
+	games := filepath.Dir(c.path)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := int(calls.Add(1))
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["refresh_token"] != strconv.Itoa(n-1) {
+			t.Errorf("replayed refresh on call %d", n)
+			w.WriteHeader(401)
+			return
+		}
+		// Block writes after the shared token was read, leaving its old file intact.
+		if n <= 2 {
+			if err := os.Rename(games, games+".saved"); err != nil {
+				t.Error(err)
+			}
+			if err := os.WriteFile(games, nil, 0600); err != nil {
+				t.Error(err)
+			}
+		}
+		next := initial
+		next.Refresh = strconv.Itoa(n)
+		json.NewEncoder(w).Encode(next)
+	}))
+	defer srv.Close()
+	c.base = srv.URL
+	for range 2 {
+		_, msg := c.play()
+		if msg == "" || strings.Contains(msg, dir) {
+			t.Errorf("save warning: %q", msg)
+		}
+		if err := os.Remove(games); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(games+".saved", games); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, msg := c.play(); msg != "" || newAccountClient(dir).Refresh != "3" {
+		t.Fatalf("retry: %q, refresh %q", msg, c.Refresh)
+	}
+}
+
+func TestVerifyManifestTimeout(t *testing.T) {
+	a, b := installedApp(t)
+	a.manifestTimeout = 150 * time.Millisecond
+	b.pause.Store(true)
+	defer close(b.release)
+	start := time.Now()
+	a.Verify()
+	if v := a.View(); v.Busy || !v.CanPress || v.Button != "Play Installed" || time.Since(start) > 3*time.Second {
+		t.Fatalf("after timeout: %+v", v)
 	}
 }
