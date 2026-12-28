@@ -25,15 +25,17 @@ static func make(d: ChampionData, look: String, width: float, with_owner: bool, 
 
 
 ## What the player can do with a look: {"kind": "worn", "owned", "season",
-## "buy" or "none" (not signed in), "text": what the card says}.
+## "later", "buy" or "none" (not signed in), "text": what the card says}.
 static func status(state: Dictionary, d: ChampionData, look: String) -> Dictionary:
 	var skins = state.get("skins")
+	if skins is Dictionary and AccountProgress.worn_skin(d) == look:
+		return {"kind": "worn", "text": "Wearing"}
+	if skins is Dictionary and (look == "" or look in skins.owned):
+		return {"kind": "owned", "text": "Owned"}
+	if int(VoyagerSkins.catalog().get(look, {}).get("tier", 0)) > 0:
+		return {"kind": "later", "text": "Coming Later"}
 	if not skins is Dictionary:
 		return {"kind": "none", "text": ""}
-	if AccountProgress.worn_skin(d) == look:
-		return {"kind": "worn", "text": "Wearing"}
-	if look == "" or look in skins.owned:
-		return {"kind": "owned", "text": "Owned"}
 	if look in skins.get("season_only", []):
 		var tier: int = ProfileScreen._season_tiers(state).get("skin/" + look, 0)
 		return {"kind": "season", "text": "Season Tier %d" % tier if tier > 0 else "Season Skin"}

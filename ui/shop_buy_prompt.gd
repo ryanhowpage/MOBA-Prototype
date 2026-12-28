@@ -20,6 +20,9 @@ var _bought := false
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	hide()
+	visibility_changed.connect(func() -> void:
+		if visible and not is_visible_in_tree() and not _no.disabled:
+			hide())
 	var shade := ColorRect.new()
 	shade.color = Color(DarkRelay.VOID, 0.82)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE

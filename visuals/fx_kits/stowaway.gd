@@ -17,7 +17,7 @@ static var _slat_mesh: ArrayMesh
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/stowaway.gdshader")
-	grounds = ["gut_hook", "stow", "jump_ship", "breakout", "free_ride", "exit", "first_cut"]
+	grounds = ["gut_hook", "stow", "jump_ship", "breakout", "exit", "first_cut"]
 
 
 ## A freight crate one unit wide standing on the deck: sunken sides in a frame.

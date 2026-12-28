@@ -11,12 +11,9 @@ extends RefCounted
 ## Presentation: the target's `marks_time` (seconds left on any marks) is
 ## its StatusFx.FLAGS2 status, so online puppets show it from the snapshot.
 ## Every change also emits a "passive" effect with pe "marks" and the new
-## count in "n", which a puppet keeps (note_shown, read with shown_count()).
-## MarkFx draws the marks on the unit.
+## count in "n". MarkFx draws the marks on the unit.
 
 const META := "stack_marks"
-## Puppets: the count and when it runs out, from the last "marks" event.
-const SHOWN_META := "stack_marks_shown"
 
 
 ## Adds `n` marks from `src` on `target`, up to `cap`, lasting `duration`
@@ -93,36 +90,6 @@ static func nearest_marked(src, point: Vector3, max_range: float):
 			best_d = d
 			best = e
 	return best
-
-
-## The most marks any source has on `u` right now, for StatusFx. A puppet
-## uses what the last "marks" event told it.
-static func shown_count(u) -> int:
-	if u == null or not is_instance_valid(u):
-		return 0
-	if u.get("puppet") == true:
-		# The snapshot says whether any marks are on; the last event, how many.
-		if float(u.get("marks_time")) <= 0.0:
-			return 0
-		var s = u.get_meta(SHOWN_META) if u.has_meta(SHOWN_META) else null
-		if s == null or float(s[1]) < Game.match_time:
-			return 1
-		return maxi(int(s[0]), 1)
-	if not u.has_meta(META):
-		return 0
-	var best := 0
-	for id in u.get_meta(META):
-		var e = u.get_meta(META)[id]
-		if float(e.until) >= Game.match_time:
-			best = maxi(best, int(e.n))
-	return best
-
-
-## Client side: a "marks" event for puppet `u` (count `n`, `dur` seconds).
-static func note_shown(u, n: int, dur: float) -> void:
-	if u == null or not is_instance_valid(u):
-		return
-	u.set_meta(SHOWN_META, [n, Game.match_time + dur if n > 0 else 0.0])
 
 
 ## Drops every mark on `u` (it died).

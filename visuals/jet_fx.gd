@@ -7,6 +7,8 @@ extends RefCounted
 
 const SHADER := preload("res://visuals/shaders/fx_jet.gdshader")
 
+static var _quad: QuadMesh
+
 
 class Jets extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
@@ -28,13 +30,15 @@ class Jets extends MultiMeshInstance3D:
 ## Sends up `jets` under `root`, each for about `life` seconds, in `colors`:
 ## the ragged edge, the body, the heart.
 static func burst(root: Node3D, colors: Array, jets: Array, life: float) -> Jets:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1, 1)
-	quad.center_offset = Vector3(0, 0.5, 0)
+	colors = SkinKit.toned_all(colors)
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_quad.size = Vector2(1, 1)
+		_quad.center_offset = Vector3(0, 0.5, 0)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = quad
+	mm.mesh = _quad
 	mm.instance_count = jets.size()
 	var reach := AABB()
 	var ends := 0.0

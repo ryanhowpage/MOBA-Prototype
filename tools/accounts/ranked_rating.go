@@ -64,7 +64,6 @@ type rankedRules struct {
 		SpreadPerMinute float64 `json:"spread_per_minute"`
 		AcceptSeconds   int64   `json:"accept_seconds"`
 		GoneSeconds     int64   `json:"gone_seconds"`
-		StartSeconds    int64   `json:"start_seconds"`
 		ResultMinutes   int64   `json:"result_minutes"`
 		SilentSeconds   int64   `json:"silent_seconds"`
 		PairRanksApart  int     `json:"pair_ranks_apart"`

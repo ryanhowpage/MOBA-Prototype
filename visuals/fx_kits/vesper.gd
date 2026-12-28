@@ -142,7 +142,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 ## The hoops a slug leaves standing in the air behind it, where the viewer can
 ## see: an enemy's shot through the fog stays hidden. Orbital Lance also tears
 ## the deck open under it.
-class Wake extends Node3D:
+class Wake extends SkinKit.Trail:
 	var wide := 0.6
 	var step := 1.7
 	var torn := false
@@ -163,7 +163,7 @@ class Wake extends Node3D:
 		if n != null:
 			_team = n.team
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		var here := global_position
 		if _last == Vector3.INF:
 			_last = here

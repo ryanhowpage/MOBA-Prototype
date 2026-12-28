@@ -88,7 +88,7 @@ func _pose(delta: float) -> void:
 	hips.position.y += 0.135 * hop
 	leg_l.rotation.x += 0.36 * hop
 	leg_r.rotation.x += 0.31 * hop
-	var flap := sin(1.93 * gait_phase - 0.71) * walk
+	var flap := sin(2.0 * gait_phase - 0.71) * walk
 	_cloak.rotation.x = 0.43 * walk + 0.16 * flap + 0.27 * cast_env()
 	_cloak_low.rotation.x = 0.25 * walk + 0.32 * gait_wave(-1.3)
 	_cloak_l.rotation.z = 0.16 + 0.29 * walk + 0.43 * shrug + 0.18 * flap + 0.4 * caw
@@ -271,11 +271,3 @@ func _death_extra(d: float) -> void:
 		bird.scale = Vector3.ONE * maxf(0.001, 1.32 * smoothstep(0.0, 0.32, land) if i == 0 else 0.001)
 		bird.position = Vector3(0.86, 1.53, -0.36).lerp(Vector3(0, 0.52, 0.05), land) if i == 0 else Vector3(0, 0.1, 0)
 		bird.rotation = Vector3(-0.16 * (1.0 - land), -0.91 + 1.83 * smoothstep(0.85, 0.93, d) - 1.3 * smoothstep(0.94, 1.0, d), 0)
-
-
-func on_revive() -> void:
-	if not dying:
-		return
-	super()
-	_reset_coat()
-	_pose(0.0)

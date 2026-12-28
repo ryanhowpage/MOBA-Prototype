@@ -55,7 +55,6 @@ func _winter(root: Node3D, f: int, sc: float, k: float, life: float) -> void:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	match rec.ground:
 		"comet":
@@ -78,7 +77,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var way := AbilityFx.aim_dir(ev, u)
 	var f := Winter.form(rec)
 	if rec.ground == "comet":
@@ -95,7 +93,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 
 func struck(_ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	if rec.ground != "belt_loan":
 		return true
 	var sc := AbilityFx._scale(target)
@@ -107,7 +104,6 @@ func struck(_ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 
 ## The comet: a snowball in a fur of flakes, a long icicle, or a true comet.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	var spin := HandShots.spinner(node, [5.0, 9.0, 3.0][f])
 	match f:
@@ -128,7 +124,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 
 
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	var spin := HandShots.spinner(node, 11.0)
 	if f == 2:
@@ -142,18 +137,15 @@ func bolt(node: Node3D, rec: Dictionary, _u) -> void:
 
 
 func loose(f: Node3D, _rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	Ice.puffs(f, HandShots.puffs(6, 0.3, 0.9, 1.6), 0.4)
 
 
 func landed(root: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	Ice.puffs(root, HandShots.puffs(6, 0.35, 1.3, 0.8), 0.45)
 	Ice.burst(root, Vector3.ZERO, 5 + 3 * Winter.form(rec), 1.8, 1.4, 0.13, 0.5)
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Ice.puffs(root, HandShots.puffs(7, 0.5 * sc, 1.8, 0.6), 0.6)
 	Ice.burst(root, Vector3.ZERO, 8 + 5 * f, 2.6, 2.2, 0.17 * sc, 0.7)
@@ -164,7 +156,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 ## Glide: the frozen strip, with her snowshoes' prints down the middle at first,
 ## icicles along both edges later, and starlight in the ice for a king.
 func trail(zone, root: Node3D, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var far: float = zone.a.distance_to(zone.b)
 	var wide: float = zone.width
 	var life: float = zone.time_left()
@@ -261,7 +252,6 @@ func model(thing: String, team_col: Color, rec: Dictionary) -> Node3D:
 
 ## The drift she went under drops back to the deck and slumps, with nobody in it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	Winter.one(root, Ice.heap(), 1.3, 3.0, func(t: float) -> Transform3D:
 		var land := clampf(t / 0.22, 0.0, 1.0)
 		var slump := smoothstep(0.22, 0.6, t)
@@ -277,15 +267,12 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## (1.14 s). The first shoot is the model's; when her body goes (1.6 s) more
 ## come up in a wide ring, where the snow was.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Ice.grow(root, RiseFx.ring(8 + 2 * f, 0.7 * sc, Vector3(0.24, 0.5, 0.24) * sc, 0.2), 0.75)
 	MomentKit.later(root, 1.14, func() -> void:
-		SkinKit.painting = null
 		Ice.shatter(root, Vector3(0, 0.3, 0) * sc, 10 + 5 * f, 2.4, 1.8, 0.2 * sc, 0.7)
 		Ice.puffs(root, PuffFx.ring(8, 0.7 * sc, 0.5 * sc, 1.2, 0.2), 0.7, 0.4))
 	MomentKit.later(root, 1.6, func() -> void:
-		SkinKit.painting = null
 		GrowFx.up(root, GrowFx.leaf(), Color("5A7A1E"), Color("C4E45A"), GrowFx.ring(7 + f, 1.05 * sc, Vector3.ONE * 0.26 * sc, 0.6), 1.1, {"soft": true, "glow": 0.5})
 		Winter.sparks(root, Color("FFF0A8"), Vector3(0, 0.3, 0), 10, 1.0))
 	return true

@@ -20,6 +20,9 @@ class Ring extends MultiMeshInstance3D:
 	func _process(delta: float) -> void:
 		age += delta
 		mat.set_shader_parameter("age", age)
+		if age > life:  # all of them have dropped away
+			RiseFx.stop_drawing(self)
+			set_process(false)
 
 	## Lets go now: the pieces fall away over the usual closing time.
 	func let_go() -> void:

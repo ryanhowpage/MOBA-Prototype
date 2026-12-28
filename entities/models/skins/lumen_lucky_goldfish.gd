@@ -60,7 +60,9 @@ func _pose(delta: float) -> void:
 	if chase > 0.0:
 		var turn := TAU * ease01((u - 0.13) / 0.74)
 		var weight := chase / maxf(0.001, sin(PI * u))
-		_drone.rotation.y += wrapf(turn, -PI, PI) * weight
+		# Keep the same winding through a canceled recall. A full
+		# chase finishes facing forward.
+		_drone.rotation.y += turn * weight
 		_drone.rotation.z -= 0.51 * chase
 		_drone.position += Vector3(0.19 * (1.0 - cos(turn)), 0.10, 0.21 * sin(turn)) * chase
 		_tail.rotation.y += 0.38 * sin(15.0 * time) * chase

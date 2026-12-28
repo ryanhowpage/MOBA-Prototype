@@ -37,7 +37,9 @@ class BuildTests(unittest.TestCase):
             builds.main()
 
     def test_candidates(self):
-        self.assertEqual(builds.candidates(), self.catalog)
+        # Not assertEqual: its diff of the whole catalog hides what to do.
+        self.assertTrue(builds.candidates() == self.catalog,
+                        "the items or shop builds changed: run python tools/bot_builds.py candidates --out data")
         items = {}
         for path in (builds.DATA / "items").glob("*.tres"):
             item = builds.fields(path)
@@ -47,8 +49,11 @@ class BuildTests(unittest.TestCase):
             self.assertTrue(options[0]["recommended"])
             self.assertEqual(len({c["id"] for c in options}), len(options))
             originals = [c["items"] for c in options if c["recommended"]]
-            self.assertLessEqual(len(options) - len(originals), 4)
-            for c in options[len(originals):]:
+            swaps = options[len(originals):]
+            if voyager in builds.PASSIVE_PATHS:
+                self.assertEqual(swaps.pop()["items"], builds.PASSIVE_PATHS[voyager].split())
+            self.assertLessEqual(len(swaps), 4)
+            for c in swaps:
                 def valid_swap(old):
                     changes = [(a, b) for a, b in zip(old, c["items"]) if a != b]
                     if len(old) != len(c["items"]) or len(changes) != 1:

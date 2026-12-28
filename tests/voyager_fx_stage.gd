@@ -262,6 +262,21 @@ func _film(id: String) -> void:
 			# Geyser's passive: a crack opens and erupts under the enemy.
 			p.geyser.crack(p, enemy.global_position)
 			life = 2.2
+		elif key == "P" and RightOfWay.owns(p):
+			# Coupler's passive: the ram is ready, then he hits with it.
+			enemy.global_position = p.global_position + Vector3(p.attack_range + 0.8, 0, 0)
+			p.way_time = p.data.passive.ram_ready_time
+			Game.emit_fx("passive", p, null, {"effect": "ram_ready"})
+			get_tree().create_timer(0.4).timeout.connect(p._release_attack.bind(enemy))
+		elif key == "P" and ScrapPlating.owns(p):
+			# Salvor's passive: two plates already on, and a slow adds a third.
+			p.passive_stacks = 2
+			enemy.apply_slow(0.3, 1.5)
+			enemy.mark_cc(p, 1.5, false)
+		elif key == "P" and p.data.passive.effect == "focal_length":
+			enemy.global_position = p.global_position + Vector3(p.data.passive.focal_far + p.radius + enemy.radius, 0, 0)
+			p.face_point(enemy.global_position)
+			p._release_attack(enemy)
 		elif key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
 			if stance == "night":

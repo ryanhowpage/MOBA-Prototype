@@ -158,7 +158,7 @@ func _run() -> void:
 	var menu = load("res://menu.tscn").instantiate()
 	add_child(menu)
 	Display.menu_background = old_bg
-	_check(menu._art.clip_count() == 1, "only the first clip joins the rotation during menu setup")
+	_check(menu._art._clips.size() == 1, "only the first clip joins the rotation during menu setup")
 	await get_tree().process_frame
 	var discord: Button = menu.find_child("DiscordButton", true, false)
 	_check(discord != null, "the main menu has a Discord button")

@@ -141,6 +141,24 @@ static func outgoing_mult(src, target) -> float:
 	return m
 
 
+## Multiplier on `src`'s attack on `target` from Photon's Focal Length: more
+## the farther away the target is, measured edge to edge like attack range.
+static func attack_mult(src, target) -> float:
+	var p: PassiveData = src.data.passive if src.data != null else null
+	if p == null or p.effect != "focal_length" or target == null or not is_instance_valid(target):
+		return 1.0
+	var gap: float = Game.flat_dist(src.global_position, target.global_position) - src.radius - target.radius
+	return 1.0 + p.amount * clampf((gap - p.focal_near) / maxf(p.focal_far - p.focal_near, 0.1), 0.0, 1.0)
+
+
+## An attack on `target` is being released: Focal Length at its full bonus on an
+## enemy Voyager shows a lens closing on them.
+static func note_focal(src, target) -> void:
+	if target != null and is_instance_valid(target) and target.is_champion and target.team != src.team \
+			and attack_mult(src, target) >= 1.0 + src.data.passive.amount - 0.001:
+		Game.emit_fx("passive", src, null, {"target": target, "effect": "focal"})
+
+
 ## Parsec's Distance: a dash just ended (`length` meters).
 static func on_dash_end(c, length: float) -> void:
 	var p: PassiveData = c.data.passive if c.data != null else null

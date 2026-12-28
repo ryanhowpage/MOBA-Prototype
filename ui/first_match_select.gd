@@ -43,6 +43,8 @@ func _ready() -> void:
 	# Wrapped text knows its height a frame later.
 	_layout.call_deferred()
 	get_viewport().size_changed.connect(_layout)
+	add_to_group("voyager_select")
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_layout)
 
 
 func _build() -> void:
@@ -263,6 +265,8 @@ func _show_detail(d: ChampionData) -> void:
 ## Laid out for 1600 x 900 and scaled to the window, like ChampionSelect.
 func _layout() -> void:
 	var win := get_viewport().get_visible_rect().size
+	offset.y = RankedClient.instance(get_tree()).overlay.menu_room()
+	win.y -= offset.y
 	var k := maxf(0.01, minf(win.x / ChampionSelect.DESIGN_SIZE.x, win.y / ChampionSelect.DESIGN_SIZE.y))
 	scale = Vector2(k, k)
 	_root.size = win / k

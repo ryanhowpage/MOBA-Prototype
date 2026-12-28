@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/truss_master_builder.jpg-d8b3ef2dc2bb20a68ac5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

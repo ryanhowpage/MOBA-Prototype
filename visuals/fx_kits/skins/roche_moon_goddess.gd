@@ -69,7 +69,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	TideFx.wave(root, WATER, 2.4 * sc, 0.95 * sc, 1.0 * sc, 0.75, {"curl": 0.9, "swirl": 1.5, "thick": 0.6})
 	var kit = src.get("abilities") if AbilityFx._ok(src) else null
 	var secs := clampf(kit.W.duration, 0.8, 4.0) if kit is Dictionary and kit.get("W") != null else 2.5
-	var over := AbilityFx.attach_root(u, secs + 0.2)
+	var over := OrbitFx.wear(u, "RocheShield", secs, true)
 	if over != null:
 		_silk(over, 0.95 * sc, 1.9 * sc, secs, 2, 0.6, {"spin": 2.0, "strength": 0.9})
 		_moons(over, 1.1 * sc, 1.0 * sc, 0.34 * sc, secs, 2.4)

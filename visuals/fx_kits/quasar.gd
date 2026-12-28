@@ -160,7 +160,7 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 ## A beam of hers: light gathers into the core, then a jet as wide as what it
 ## hits runs down each leg of the path, wound in two strands of light.
-class Jet extends Node3D:
+class Jet extends SkinKit.Trail:
 	const LIFT := Vector3(0, 1.1, 0)
 	var beam: Node
 	var kit
@@ -180,7 +180,7 @@ class Jet extends Node3D:
 	func _start() -> Vector3:
 		return (beam.points[0] if beam.points.size() > 0 else beam.global_position) + LIFT
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		if not is_instance_valid(beam) or beam.points.size() < 2:
 			return
 		_hole.global_position = _start()
@@ -250,7 +250,7 @@ class Jet extends Node3D:
 
 
 ## Lensing: a black hole that hangs over the spot until a beam bends around it.
-class Lens extends Node3D:
+class Lens extends SkinKit.Trail:
 	const HIGH := Vector3(0, 1.35, 0)
 	var lens: Node
 	var kit
@@ -267,7 +267,7 @@ class Lens extends Node3D:
 			arms.append([Transform3D(Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.UP, TAU * i / 3.0) * Basis.from_scale(Vector3(0.88, 1, 0.88)), Vector3(0, 0.35, 0)), 0.1, 0.24])
 		_arms = StrandFx.up(self, kit._spiral(), CORE, arms, left, {"spin": 2.4, "swell": Vector2(1.0, 1.0), "strength": 0.6, "beads": 2.0})
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		if _spent or not is_instance_valid(lens) or not lens.used:
 			return
 		_spent = true
@@ -281,13 +281,13 @@ class Lens extends Node3D:
 
 ## Waits for her to land (online the jump shows a moment later), then draws the
 ## arrival there, if the viewer can see her.
-class Arrival extends Node3D:
+class Arrival extends SkinKit.Trail:
 	var kit
 	var unit
 	var from := Vector3.ZERO
 	var _t := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if _t > 0.5 or not AbilityFx._ok(unit):
 			queue_free()

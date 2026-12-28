@@ -63,7 +63,7 @@ func _run() -> void:
 	get_tree().root.add_child(_menu)
 	get_tree().current_scene = _menu
 	await _frames(4)
-	_menu._show_list(_menu._play_box)
+	_menu._show_list()
 	_check(not _menu._ranked_button.visible, "no Ranked button before the service answers")
 	_give(answer({"open": false, "closed": "off", "message": "Ranked isn't open yet."}))
 	_check(not _menu._ranked_button.visible, "no Ranked button while ranked is switched off")
