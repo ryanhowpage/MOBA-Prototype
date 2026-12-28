@@ -23,6 +23,11 @@ class MatchTest(unittest.TestCase):
         self.assertEqual(s["piloted_share"], 0.5)
         self.assertIn("won 2 of 2 games", mt.report(s))
 
+    def test_wins_only(self):
+        s = mt.summarize([game(1, 0, 0), game(1, 1, 1), game(2, 0, 0), game(2, 1, 0)])
+        self.assertEqual((s["drafts"], s["seeds"], s["wins"], s["decided"], s["metrics"]), (2, 0, 3, 4, {}))
+        self.assertIn("won 3 of 4 games: 75.0%", mt.report(s))
+
     def test_a_side_that_always_wins_is_no_effect(self):
         s = mt.summarize([game(n, t, 0) for n in range(4) for t in mt.TEAMS])
         self.assertEqual((s["win_rate"], s["win_ci"]), (0.5, 0))
@@ -32,6 +37,8 @@ class MatchTest(unittest.TestCase):
         other["solo_lanes"][0]["voyager"] = "someone"
         with self.assertRaises(ValueError):
             mt.summarize([game(1, 0, 0), other, game(1, -1)])
+        with self.assertRaises(ValueError):
+            mt.summarize([game(1, 0, 0), other])
 
 
 if __name__ == "__main__":
