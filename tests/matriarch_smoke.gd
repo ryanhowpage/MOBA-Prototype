@@ -297,7 +297,8 @@ func test_stampede() -> void:
 	check(is_equal_approx(foe.hp, foe.max_hp), "the herd takes 0.6 s to come")
 	var herd: KitZone = KitZone.active[0]
 	run(0.75)
-	check(near(foe.max_hp - foe.hp, 150 + 0.05 * c.max_hp, 0.5), "it deals %.1f, once" % (foe.max_hp - foe.hp))
+	# Rivet heals a little by himself in that time.
+	check(near(foe.max_hp - foe.hp, 150 + 0.05 * c.max_hp, 2.5), "it deals %.1f, once" % (foe.max_hp - foe.hp))
 	check(is_equal_approx(foe2.hp, foe2.max_hp), "someone beside the lane is safe")
 	check(foe.is_frightened(), "and frightens")
 	run(0.6)
