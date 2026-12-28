@@ -120,6 +120,8 @@ var _build_picked := false
 ## What its last decision was ("last_hit", "trade", "retreat"...), for the
 ## sims activity report and lane-specific responses to incoming damage.
 var note := ""
+## Bot sims only: plays the lane with a trained policy (tests/lane_policy_pilot.gd). Never set in the game.
+var lane_pilot = null
 var _beast_reaction := 0.2
 var _avoiding_beast := false
 
@@ -624,6 +626,8 @@ func _rotate_jammer() -> bool:
 ## Laning: trade and use abilities on the focused enemy champion, last-hit,
 ## and otherwise hold behind its own wave on its lane.
 func _think_lane(hp_ratio: float) -> void:
+	if lane_pilot != null and lane_pilot.think():
+		return
 	# A tower has turned on it: step back out of its reach, unless it is
 	# about to bring that tower down.
 	var tw = _tower_on_me()

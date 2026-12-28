@@ -1,5 +1,6 @@
 extends "res://addons/godot_rl_agents/controller/ai_controller_3d.gd"
 ## Only attached by the headless lane scene. One instance survives all resets.
+## tests/lane_policy_pilot.gd plays a trained policy through it in full bot matches.
 const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high", "step_up", "spell_hit"]
 static var roster := _load_roster()
 static var obs_names := _observation_names()
@@ -30,6 +31,9 @@ var weights: Dictionary
 var actor: Champion
 var rival: Champion
 var bot: BotAI
+var lane: Lane
+## Turns offsets on a side lane as if it ran like the middle lane, where the policy trained.
+var turn := 0.0
 var tower_taken := 0.0
 var own_tower: Tower
 var own_tower_damage := 0.0
@@ -44,13 +48,14 @@ func bind_episode(helper: BotAI, opponent: Champion, use_rule: bool) -> void:
 	actor = helper.champ
 	rival = opponent
 	rule = use_rule
+	lane = Game.lanes[0]
 	no_effect = {"last_hit": 0, "Q": 0, "W": 0, "E": 0, "R": 0, "spell_hit": 0}
 	last_decision = Game.match_time
 	bot.set_physics_process(rule)
 	actor.health_damage_taken.connect(_on_damage)
 	tower_taken = 0.0
 	own_tower_damage = 0.0
-	own_tower = Game.lanes[0].structures[actor.team][0]
+	own_tower = lane.structures[actor.team][0]
 	done = false
 	previous = _score()
 
@@ -137,20 +142,25 @@ func _nearer(a: Unit, b: Unit) -> bool:
 		return _killable(a)
 	if a is Tower and b is Tower and (a.attack_target == actor) != (b.attack_target == actor):
 		return a.attack_target == actor
-	return a.get_meta("net_id") < b.get_meta("net_id")
+	return a.get_meta("net_id", a.get_instance_id()) < b.get_meta("net_id", b.get_instance_id())
 
 
 func _seat_offset(u: Unit) -> Vector2:
 	var d := u.global_position - actor.global_position
-	var offset := Vector2(d.x, d.z) / 20.0
+	var offset := (Vector2(d.x, d.z) / 20.0).rotated(turn)
 	return -offset if actor.team == Game.TEAM_RED else offset
+
+
+## Whether the policy may see this unit. In the lane scene, everything is part of the lane.
+func _considers(_u: Unit) -> bool:
+	return true
 
 
 func get_obs() -> Dictionary:
 	var visible := {}
 	var fronts := {}
 	DecisionFeatures.collect(visible, fronts)
-	var units: Array = visible[actor.team]
+	var units: Array = visible[actor.team].filter(_considers)
 	# The shared features are scalars. Wave progress already uses each team's lane origin.
 	var values := DecisionFeatures.build(actor, units, fronts[actor.team], {}, false)
 	for key in ["Q", "W", "E", "R"]:
@@ -215,15 +225,18 @@ func set_action(action) -> void:
 	bot._ability_delay -= Game.match_time - last_decision
 	last_decision = Game.match_time
 	var index := int(action.order)
-	var key: String = ACTIONS[index]
 	bot._spend_skill_points()
 	if not actor.alive or actor.can_shop():
 		bot._shop()
 	if not actor.alive or actor.is_channeling() or actor.is_charging():
-		if no_effect.has(key):
-			no_effect[key] += 1
+		if no_effect.has(ACTIONS[index]):
+			no_effect[ACTIONS[index]] += 1
 		return
-	var lane: Lane = Game.lanes[0]
+	give_order(index)
+
+
+func give_order(index: int) -> void:
+	var key: String = ACTIONS[index]
 	var progress := lane.team_progress(actor.team, actor.global_position)
 	match index:
 		0:
@@ -232,7 +245,7 @@ func set_action(action) -> void:
 			var front := lane.length() * 0.5
 			var found := false
 			for m in Game.units:
-				if m is Minion and m.alive and m.team == actor.team:
+				if m is Minion and m.alive and m.team == actor.team and m.lane == lane:
 					var s := lane.team_progress(actor.team, m.global_position)
 					front = maxf(front, s) if found else s
 					found = true
@@ -300,7 +313,7 @@ func _last_hit() -> bool:
 		# Keep the old walk-up option beyond the forecast window. Do not
 		# bypass a rolled miss or chase a minion already doomed on arrival.
 		for m in Game.units:
-			if m is Minion and m.alive and m.team != actor.team and Game.can_see(actor.team, m) and _killable(m) and not plan.skip.has(m):
+			if m is Minion and m.alive and m.team != actor.team and m.lane == lane and Game.can_see(actor.team, m) and _killable(m) and not plan.skip.has(m):
 				if target == null or _nearer(m, target):
 					target = m
 		if target == null or (target != actor.attack_target and bot._rng.randf() < bot.miss_last_hit_chance):

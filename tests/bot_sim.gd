@@ -26,6 +26,9 @@ extends Node
 ## Each inventory row also has "buys": [game seconds, item id] for every item
 ## that arrived, in order (finished combines included), for item timing stats.
 ##   --build-weights=PATH (sim-only provisional scores for teams with learned_builds enabled)
+##   --lane-policy=PATH (a trained lane bot, tools/rl) with --lane-policy-team=T
+##   (0 or 1): that team's solo lane bots play the first ten minutes with it
+##   (tests/lane_policy_pilot.gd). The summary's "solo_lanes" compares both teams.
 ##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
 ##   --knockout=N (3v3v3: red is knocked out at N game minutes, to look at the
 ##   final duel without waiting for one)
@@ -45,6 +48,7 @@ extends Node
 ## - objective contest: both teams with a living champion within 16 m of a
 ##   live neutral objective at once (one per objective spawn), fight or not.
 
+const LanePolicyPilot := preload("res://tests/lane_policy_pilot.gd")
 const SAMPLE := 0.5
 const ENGAGED_WINDOW := 2.0
 const FIGHT_RADIUS := 12.0
@@ -140,6 +144,10 @@ var _item_events: Array = []
 ## item that showed up in the inventory (buys and finished combines), in order.
 ## Written per Voyager as "buys" under "inventories" (review sheets read it).
 var _buys := {}
+## --lane-policy: the trained lane bot, the team that uses it, and its pilots.
+var _lane_policy := ""
+var _lane_policy_team := -1
+var _solo_lanes: Array = []
 
 
 func _ready() -> void:
@@ -189,6 +197,10 @@ func _ready() -> void:
 				push_error("Invalid sim build weights")
 				get_tree().quit(1)
 				return
+		elif a.begins_with("--lane-policy="):
+			_lane_policy = a.trim_prefix("--lane-policy=")
+		elif a.begins_with("--lane-policy-team="):
+			_lane_policy_team = a.get_slice("=", 1).to_int()
 		elif a.begins_with("--tune-team="):
 			team_flags.append(a.trim_prefix("--tune-team="))
 		elif a == "--team-metrics":
@@ -254,6 +266,10 @@ func _start() -> void:
 	world.add_child(world._new_bot(Game.player, 0))
 	if _simulation_seed >= 0:
 		Crits.reset(_simulation_seed)
+	if _lane_policy != "" and not _start_lane_pilots():
+		print("SIM FAIL: bad --lane-policy or --lane-policy-team")
+		get_tree().quit(1)
+		return
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
 	Game.team_eliminated.connect(_on_team_out)
@@ -283,6 +299,8 @@ func _start() -> void:
 			next_sample = Game.match_time + SAMPLE
 			_sample()
 			_sample_items()
+			for row in _solo_lanes:
+				row.sample()
 			if _verbose and int(Game.match_time) % _verbose_every == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
@@ -293,6 +311,30 @@ func _start() -> void:
 	if _items_path != "":
 		_write_items()
 	get_tree().quit(0)
+
+
+## Watches both bots of every lane that has one laner a team, and lets the
+## chosen team's play it with the trained policy (none if the team is -1).
+func _start_lane_pilots() -> bool:
+	var model := LanePolicyPilot.load_model(_lane_policy)
+	if model.is_empty() or _lane_policy_team not in [-1, 0, 1] or Game.team_count != 2:
+		return false
+	var laners := {}
+	for node in Game.world.get_children():
+		if node is BotAI and not node is JungleAI and node.lane != null:
+			if not laners.has(node.lane):
+				laners[node.lane] = [[], []]
+			laners[node.lane][node.champ.team].append(node)
+	for lane in laners:
+		var pair: Array = laners[lane]
+		if pair[0].size() != 1 or pair[1].size() != 1:
+			continue
+		for team in 2:
+			var pilot := LanePolicyPilot.new()
+			pilot.setup(pair[team][0], pair[1 - team][0].champ, model, team == _lane_policy_team)
+			pair[team][0].add_child(pilot)
+			_solo_lanes.append(pilot)
+	return not _solo_lanes.is_empty()
 
 
 ## A newly added bot emits ready after its normal random initialization and
@@ -737,6 +779,7 @@ func _report(wall_s: float) -> String:
 		"rotate": _rotate,
 		"rosters": _rosters(),
 		"inventories": _inventories(),
+		"solo_lanes": _solo_lanes.map(func(row): return row.summary()),
 		"kills": _kills.slice(0, nt),
 		"koi_log": _koi_log,
 		"first_camp_kill_s": _first_camp,
@@ -944,6 +987,8 @@ func _pick_random_rosters() -> bool:
 					pool[slot] = pool[i]
 					pool[i] = tmp3
 					break
+	if _lane_policy != "" and _size == 5:
+		_seat_trained_laners(pool)
 	var a: Array = pool.slice(0, _size)
 	var b: Array = pool.slice(_size, _size * 2)
 	if _swap_sides:
@@ -953,6 +998,18 @@ func _pick_random_rosters() -> bool:
 	Game.picked_champion = a[0]
 	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
 	return true
+
+
+## --lane-policy: gives both teams' solo lanes (Middle and Bottom) to Voyagers the
+## policy trained on, still by --roster-seed. `pool` starts with the two teams.
+func _seat_trained_laners(pool: Array) -> void:
+	var trained := pool.filter(func(d): return LanePolicyPilot.roster.values().has(d))
+	for k in 4:
+		var seat: int = [1, 2, _size + 1, _size + 2][k]
+		var from := pool.find(trained[k])
+		var out = pool[seat]
+		pool[seat] = trained[k]
+		pool[from] = out
 
 
 ## --roster: the two named teams (data file names), five a side or --team-size
