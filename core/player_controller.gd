@@ -78,11 +78,14 @@ const PING_WHEEL_MOVE := 14.0
 ## the minimap too.
 func _input(event: InputEvent) -> void:
 	if Audio.settings_open():
-		_ping_hold = ""
+		if _ping_hold != "":
+			_cancel_ping()
+		_drop_ward_preview()
 		_cancel_aim()
 		return
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
-		_ping_hold = ""
+		if _ping_hold != "":
+			_cancel_ping()
 		return
 	if event is InputEventMouse:
 		_mouse_pos = event.position
@@ -96,7 +99,8 @@ func _input(event: InputEvent) -> void:
 			and event.is_action_released("ability_" + champ.charging_key.to_lower()):
 		champ.release_charge(cam.mouse_ground_point() if cam != null else null)
 	# Typing in a text box (the shop search) is not a ping.
-	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
+	var focus := get_viewport().gui_get_focus_owner()
+	if event is InputEventKey and (focus is LineEdit or focus is TextEdit):
 		return
 	if (aimed_calldown >= 0 or (hud != null and hud._buffs != null and hud._buffs.choosing_lane)) and (event.is_action_pressed("main_menu") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)):
 		cancel_calldown()
@@ -226,6 +230,12 @@ func _finish_ping() -> void:
 	var target = _ping_target
 	_cancel_ping()
 	ping(type, _ping_world, target)
+
+
+func _drop_ward_preview() -> void:
+	if _ward_preview != null:
+		_ward_preview.queue_free()
+		_ward_preview = null
 
 
 func _cancel_ping() -> void:
@@ -439,6 +449,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		start_team_buff(_team_buff_key(event))
 	elif Keybinds.pressed(event, "toggle_last_hit_helper"):
 		Game.last_hit_helper = not Game.last_hit_helper
+	elif Keybinds.pressed(event, "death_recap"):
+		if hud != null:
+			hud.toggle_death_recap()
 	elif Keybinds.pressed(event, "toggle_range"):
 		_show_range = not _show_range
 		champ.set_range_ring_visible(_show_range)
@@ -547,6 +560,10 @@ func _process(_delta: float) -> void:
 		calldown_range.global_position = champ.global_position + Vector3.UP * 0.08
 	if is_instance_valid(calldown_ring) and cam != null:
 		calldown_ring.global_position = cam.mouse_ground_point() + Vector3.UP * 0.1
+	if _ward_preview != null and Audio.settings_open():
+		_drop_ward_preview()
+	if _ping_hold != "" and (Game.game_over or Audio.settings_open()):
+		_cancel_ping()
 	if hud != null:
 		hud.set_teleport_preview(teleport_picking)
 		# A held ping key opens the wheel after a moment even without moving.
@@ -558,6 +575,8 @@ func _process(_delta: float) -> void:
 	if _cast_aim != null and _cast_aim.is_aiming():
 		_cast_aim.aim_at(cast_point(_cast_aim.key))
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
+		return
+	if Audio.settings_open():
 		return
 	if champ.is_charging() and champ.abilities[champ.charging_key].kind == "ram" and cam != null \
 			and Input.is_action_pressed("ability_" + champ.charging_key.to_lower()):

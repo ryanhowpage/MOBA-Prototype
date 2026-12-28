@@ -18,7 +18,6 @@ signal badge_list_changed(name: String)
 
 const CLASSES := ["Assassin", "Enchanter", "Engage", "Fighter", "Mage", "Marksman", "Tank", "Warden"]
 const TILE := 80
-const TEAM_NAMES := ["Blue", "Red", "Green"]
 
 var store: DraftToolStore
 var format := "t5"
@@ -27,7 +26,7 @@ var fill: Array = []
 var cursor := -1
 var hover := ""
 ## Team names and subtitles shown on each column.
-var team_titles: Array = ["Blue Team", "Red Team", "Green Team"]
+var team_titles: Array = Game.TEAMS.map(func(t: int) -> String: return Game.side_name(t) + " Team")
 var team_subs: Array = ["", "", ""]
 ## Extra panel under one team's picks (the Draft AI's shortlist), or null.
 var extra_team := -1
@@ -355,7 +354,7 @@ func _make_step(i: int) -> Control:
 	root.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			step_clicked.emit(i))
-	root.tooltip_text = "Step %d: %s %s" % [i + 1, TEAM_NAMES[s.team], "Ban" if s.ban else "Pick"]
+	root.tooltip_text = "Step %d: %s %s" % [i + 1, Game.side_name(s.team), "Ban" if s.ban else "Pick"]
 	var sq := PanelContainer.new()
 	sq.custom_minimum_size = Vector2(50, 50)
 	sq.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -604,7 +603,7 @@ func lock_text(id: String) -> String:
 	var game := 0
 	for t in DraftToolStore.format_teams(format):
 		if locks[t].has(id):
-			who.append(TEAM_NAMES[t])
+			who.append(Game.side_name(t))
 			game = int(locks[t][id])
 	if who.is_empty():
 		return ""

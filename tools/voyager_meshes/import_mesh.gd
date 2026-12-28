@@ -7,6 +7,8 @@ extends Node
 ## its script shows up as a stale mesh).
 ##   godot --headless --path . res://tools/voyager_meshes/import_mesh.tscn -- in=/tmp/vmesh ids=astronaut,keel
 
+const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
+
 
 func _ready() -> void:
 	var ids: Array = []
@@ -22,8 +24,7 @@ func _ready() -> void:
 	for id in ids:
 		var src := FileAccess.get_file_as_string(dir.path_join(id + ".json"))
 		var d: Dictionary = JSON.parse_string(src)
-		var data: ChampionData = load("res://data/%s.tres" % id)
-		var m := ChampionModel.create(data, Color(0.3, 0.55, 1.0))
+		var m := AnyModel.create(id, Color(0.3, 0.55, 1.0))
 		add_child(m)
 		var bones: Array = []
 		for b in d["bones"]:

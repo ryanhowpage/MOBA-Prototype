@@ -7,7 +7,8 @@ extends Node3D
 ## salvage, training dummies, Siege Walker, Supply Pod, Recon Satellite, the
 ## fallback unit body): no glowing team edge is left (the old style), no
 ## glowing torus ring, glow stays at or under ArtDirection.GLOW_CAP (team
-## lights up to TEAM_ENERGY), and painted bodies carry an ink outline. Every
+## lights up to TEAM_ENERGY), and painted bodies carry an ink outline (small
+## "Detail" marks of a sculpt may go without). Every
 ## neutral accent color keeps PropLook.ACCENT_GAP_DEG of hue from the team
 ## colors. The Reactor plays its open and capture moments, and the walker
 ## fires and falls without errors (also from an online death event).
@@ -120,7 +121,7 @@ func _run() -> void:
 
 func _check_look(name: String, root: Node3D) -> void:
 	if name == "null buoy":
-		# The ward body under it is entities/ward.gd's; check the buoy's own halo.
+		# Its body is checked by tests/shared_gear_smoke.gd; this is the halo.
 		root = root.find_child("NullHalo", true, false)
 	var old_edges := 0
 	var glow_rings := 0
@@ -142,7 +143,7 @@ func _check_look(name: String, root: Node3D) -> void:
 			var cap := ArtDirection.TEAM_ENERGY if team else ArtDirection.GLOW_CAP
 			if sm.emission_energy_multiplier > cap + 0.001:
 				too_bright.append("%s %.1f" % [mi.name, sm.emission_energy_multiplier])
-		elif sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and sm.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL \
+		elif sm.resource_name != "Detail" and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and sm.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL \
 				and sm.cull_mode == BaseMaterial3D.CULL_BACK and not mi.mesh is PlaneMesh and mi.name != "TeamRing":
 			bodies += 1
 			if nxt is StandardMaterial3D and nxt.grow and not nxt.emission_enabled:

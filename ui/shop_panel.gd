@@ -127,6 +127,8 @@ const MIN_HEIGHT := 360.0
 signal resize_dragged(columns: int, height: float, finished: bool)
 
 var champ = null
+var _remote_consumables := {}
+var _remote_undo := ""
 var _last_shop_state: Array = []
 var selected: ItemData = null
 ## Inventory slot the selection was opened from (0-5 or Inventory.WARD_SLOT),
@@ -235,7 +237,11 @@ func _ready() -> void:
 	header.add_child(_gold)
 	var close := _button("X")
 	close.custom_minimum_size = Vector2(32, 0)
-	close.tooltip_text = "Close (P or Esc)"
+	close.theme_type_variation = DarkRelay.ICON_BUTTON
+	close.tooltip_text = _close_hint()
+	visibility_changed.connect(func() -> void:
+		if visible:
+			close.tooltip_text = _close_hint())
 	close.pressed.connect(hide)
 	header.add_child(close)
 
@@ -531,6 +537,10 @@ func _build_details() -> void:
 	_d_empty = _wrapped(14)
 	_d_empty.text = "Click an item to see what it does and its build path."
 	_d_empty.add_theme_color_override("font_color", COL_DIM)
+	_d_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_d_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_d_empty.custom_minimum_size.y = 120
+	_d_empty.add_theme_stylebox_override("normal", DarkRelay.inset_style())
 	_d_box.add_child(_d_empty)
 
 	# Icon beside the name, so the build path fits without scrolling.
@@ -759,10 +769,14 @@ func item_matches(it: ItemData) -> bool:
 	if _afford != null and _afford.button_pressed and not can_afford(it):
 		return false
 	var query := _search.text.strip_edges().to_lower() if _search != null else ""
+	return matches_search(it, query, _chips)
+
+
+static func matches_search(it: ItemData, query: String, chips: Array) -> bool:
 	if query == "":
 		return true
 	var hay := "%s %s %s" % [it.display_name, it.identity, it.stat_text()]
-	for chip in _chips:
+	for chip in chips:
 		if _chip_matches(chip, it):
 			hay += " " + chip["label"] + " " + str(CHIP_ALIASES.get(chip["label"], ""))
 	hay = hay.to_lower()
@@ -1155,6 +1169,8 @@ func preview_lines(it: ItemData) -> Array:
 	var pct := _stat_point_pct()
 	for row in PREVIEW_STATS:
 		var field: String = row[0]
+		if field in ["max_mana", "mana_regen"] and champ.get("shark") != null:
+			continue
 		var now = champ.get(field)
 		if now == null:
 			continue
@@ -1235,7 +1251,11 @@ func _on_sell_pressed() -> void:
 
 
 func _on_undo_pressed() -> void:
-	if champ.order_undo() and quick_buy != null:
+	if not champ.order_undo():
+		return
+	if champ is NetChampion:
+		_remote_undo = champ.inventory.undo_label()
+	if quick_buy != null:
 		quick_buy.pause_visit()
 
 
@@ -1265,11 +1285,26 @@ func buy_next() -> bool:
 
 
 func _on_inventory_changed(_c) -> void:
+	if champ is NetChampion:
+		# The server owns the undo stack. Held stacks already count in
+		# next_in_build, so remember them only when the last charge leaves.
+		var held: Dictionary = champ.inventory.consumable_counts()
+		for id in _remote_consumables:
+			if not held.has(id) and _remote_undo != "Buy %s" % Shop.get_item(id).display_name:
+				Shop.remember_consumable(champ.inventory, id)
+		if held != _remote_consumables or _remote_undo != champ.inventory.undo_label():
+			_remote_undo = ""
+		_remote_consumables = held
 	# Slots may have moved (a buy consumes components, undo restores them).
 	if selected_slot < 0 or champ.inventory.get_slot(selected_slot) != selected:
 		selected_slot = _owned_slot(selected)
 	if visible:
 		_show_details()
+
+
+func _close_hint() -> String:
+	var keys := Keybinds.labels("toggle_shop")
+	return "Close (Esc)" if keys == "unbound" else "Close (%s or Esc)" % keys
 
 
 func _on_visibility_changed() -> void:
@@ -1432,6 +1467,7 @@ func _build_recommended(parent: VBoxContainer) -> void:
 			pb.add_theme_color_override("font_pressed_color", COL_GOLD)
 		pb.toggle_mode = true
 		pb.custom_minimum_size = Vector2(28, 0)
+		pb.theme_type_variation = DarkRelay.ICON_BUTTON
 		pb.tooltip_text = "%s\n%s" % [_rec_paths[i].get("name", ""), _rec_paths[i].get("tag", "")]
 		pb.pressed.connect(_show_path.bind(i))
 		head.add_child(pb)
@@ -1493,6 +1529,7 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 	b.custom_minimum_size = Vector2(REC_ICON + 6, REC_ICON + 6)
 	if it.icon != null:
 		b.icon = it.icon
+		b.theme_type_variation = DarkRelay.ICON_BUTTON
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var tip := "%s: %s" % [caption, it.display_name]
@@ -1520,5 +1557,5 @@ func suggested_next() -> ItemData:
 	if not _rec_paths.is_empty():
 		var path: Dictionary = _rec_paths[_rec_index]
 		var custom: bool = path.get("custom", false)
-		return Shop.next_in_build(champ, ChampionBuilds.path_items(path, custom), custom)
+		return Shop.next_in_build(champ, ChampionBuilds.path_items(path, custom), custom, path.get("consumables", []).size())
 	return Shop.next_build_target(champ)

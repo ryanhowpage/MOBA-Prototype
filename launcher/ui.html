@@ -1,164 +1,474 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<title>The Relay Launcher</title>
 <style>
+	/* Fonts, logo and art are filled in from assets/ by page.go. Colors are the game's
+	   tokens (core/dark_relay.gd); cyan is only for things you can press. */
+	@font-face { font-family: Inter; src: url("{{inter.woff2}}") format("woff2"); font-weight: 100 900; }
+	@font-face { font-family: "Chakra Petch"; src: url("{{chakra-petch-bold.woff2}}") format("woff2"); font-weight: 700; }
 	:root {
-		--void: #0B0F1A; --hull: #1C2538; --edge: #2A3550; --nebula: #7A5CC2;
-		--signal: #E8ECF4; --line: #4FC3F7; --dim: #B3B8C7; --beta: #FFB36B; --bad: #FF5A52;
+		--void: #0B0F1A; --panel: #0E1322; --inset: #121A2B; --edge: #2A3550; --selected: #243050;
+		--text: #E8ECF4; --text-2: #A7B1C6; --text-3: #8B96AE;
+		--act: #4FC3F7; --act-text: #8CD9FF; --dev: #FFB36B; --account: #7A5CC2; --bad: #FF8A84;
 	}
 	* { box-sizing: border-box; }
-	html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; }
-	body {
-		background: radial-gradient(ellipse at 80% -10%, rgba(122, 92, 194, 0.35), transparent 60%),
-			radial-gradient(ellipse at -10% 110%, rgba(79, 195, 247, 0.18), transparent 55%), var(--void);
-		color: var(--signal); font: 14px "Segoe UI", system-ui, sans-serif;
-		display: flex; flex-direction: column; padding: 24px 28px; gap: 14px;
-	}
-	header { display: flex; align-items: center; gap: 14px; }
-	h1 { margin: 0; flex: 1; font-size: 28px; letter-spacing: 4px; font-weight: 600; }
-	h1 span { color: var(--line); }
-	label { color: var(--dim); }
-	select, button {
-		font: inherit; color: var(--signal); background: #1A2236; border: 1px solid var(--edge);
-		clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-	}
-	select { height: 36px; min-width: 150px; padding: 0 12px; cursor: pointer; }
-	select:hover, button:hover:not(:disabled) { background: #243050; }
-	select:disabled { opacity: .5; cursor: default; }
-	.panel {
-		flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 16px 20px;
-		background: rgba(28, 37, 56, 0.85); border: 1px solid rgba(79, 195, 247, 0.45);
-		clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
-	}
-	#title { font-size: 20px; font-weight: 600; color: var(--line); }
-	#title.beta { color: var(--beta); }
-	.meta { color: var(--dim); }
-	.meta b { color: var(--signal); font-weight: 500; }
-	h2 { margin: 10px 0 2px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--line); font-weight: 600; }
-	#notes { flex: 1; overflow-y: auto; padding-right: 8px; line-height: 1.45; }
-	#notes .t { font-weight: 600; margin-top: 8px; }
-	#notes .t small { color: var(--dim); font-weight: 400; margin-left: 6px; }
-	#notes ul { margin: 2px 0 0; padding-left: 20px; }
-	#notes .none { color: var(--dim); }
-	#notes::-webkit-scrollbar { width: 8px; } #notes::-webkit-scrollbar-thumb { background: var(--edge); }
-	.bar { height: 8px; background: var(--hull); }
-	.bar div { height: 100%; width: 0; background: linear-gradient(90deg, var(--line), var(--nebula)); transition: width .15s; }
-	footer { display: flex; align-items: center; gap: 12px; }
-	#status { flex: 1; color: var(--dim); }
+	[hidden] { display: none !important; }
+	html, body { margin: 0; height: 100%; overflow: hidden; background: var(--void); }
+	body { user-select: none; color: var(--text); font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
+	button, input { font: inherit; color: inherit; }
+	button { cursor: pointer; }
+	button:disabled { cursor: default; }
+	:focus-visible { outline: 2px solid var(--act-text); outline-offset: 2px; }
+	h1, h2, .display { font-family: "Chakra Petch", Inter, sans-serif; font-weight: 700; margin: 0; }
+	h2 { font-size: 18px; line-height: 1.2; }
+	.bevel { corner-shape: bevel; border: 1px solid var(--edge); border-radius: 8px; }
+	.btn { height: 40px; padding: 0 14px; background: var(--inset); font-weight: 500; white-space: nowrap; }
+	.btn:hover:not(:disabled) { background: var(--selected); }
+	.btn:disabled { opacity: .5; }
+	.btn.main { border-color: var(--act); }
+	.link { padding: 0; border: 0; background: none; color: var(--act-text); font-weight: 600; text-align: left; }
+	.link:hover { color: var(--text); }
+	input { height: 40px; padding: 0 12px; background: var(--void); border: 1px solid var(--edge); border-radius: 4px; min-width: 0; }
+	::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--edge); }
+
+	/* The page is drawn at 1120x680 and zoomed to the window (see fit()). */
+	#page { display: flex; }
+	#rail { width: 236px; flex: none; display: flex; flex-direction: column; padding: 24px 16px 20px;
+		background: var(--panel); border-right: 1px solid var(--edge); }
+	#rail .logo { width: 204px; height: 42px; margin-left: -4px; }
+	#rail .small { margin: 28px 0 8px; padding-left: 12px; font-weight: 600; font-size: 12px; color: var(--text-3); }
+	#versions { display: flex; flex-direction: column; gap: 6px; }
+	#versions button { height: 62px; padding: 0 12px; text-align: left; color: var(--text-2); background: none; border-color: transparent; }
+	#versions button:hover:not(:disabled) { background: var(--inset); }
+	#versions button[aria-pressed=true] { background: var(--selected); border-color: var(--act); color: var(--text); }
+	#versions button:disabled:not([aria-pressed=true]) { opacity: .5; }
+	#versions b { display: block; font-weight: 600; font-size: 15px; }
+	#versions span { display: block; min-height: 18px; margin-top: 1px; font-size: 12px; color: var(--text-2); }
+	#codeBtn { height: 40px; margin-top: 6px; padding-left: 12px; }
+	#codeRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+	#codeRow label, #codeRow input { grid-column: 1 / -1; width: 100%; }
+	#codeRow label { font-size: 13px; color: var(--text-2); }
+	#links { margin: auto 0 10px; display: flex; flex-direction: column; }
+	#links .link { height: 40px; padding-left: 12px; color: var(--text-2); font-weight: 500; }
+	#links .link:hover { color: var(--text); }
+	#ver { margin-bottom: 6px; padding-left: 12px; font-size: 12px; color: var(--text-3); }
+
+	#account { position: relative; display: flex; flex-direction: column; gap: 8px; }
+	#account .btn { width: 100%; }
+	#accountMessage { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+	#accountMessage:empty { display: none; }
+	#reauthDev { height: auto; min-height: 40px; padding-block: 8px; white-space: normal; line-height: 1.3; }
+	#me { height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px; }
+	#me img, #initials { width: 28px; height: 28px; flex: none; border-radius: 50%; object-fit: cover; }
+	#initials { display: grid; place-items: center; background: var(--account); font-size: 11px; font-weight: 600; }
+	#player { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: left; font-weight: 600; }
+	#menu { position: absolute; left: 0; right: 0; bottom: 54px; z-index: 3; padding: 4px; background: var(--inset); }
+	#menu button { display: block; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 4px; background: none; text-align: left; }
+	#menu button:hover { background: var(--selected); }
+
+	main { position: relative; flex: 1; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+	#top { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 300px; gap: 12px; }
+	#hero { position: relative; overflow: hidden; background: var(--panel); border-radius: 10px; }
+	#art, #art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+	#art img { object-position: 50% 20%; }
+	/* Slanted strips: each overlaps the next by the width of the slant. */
+	#art .strip { position: absolute; top: 0; height: 100%; overflow: hidden;
+		clip-path: polygon(var(--slant) 0, calc(100% - 3px) 0, calc(100% - var(--slant) - 3px) 100%, 0 100%); }
+	#heroText { position: absolute; left: 0; right: 0; bottom: 0; padding: 70px 20px 18px;
+		background: linear-gradient(0deg, rgba(11, 15, 26, .97) 45%, rgba(11, 15, 26, 0)); }
+	#heroText p { margin: 0; font-weight: 600; font-size: 13px; color: var(--text-2); }
+	#tag { margin-right: 8px; color: var(--text); }
+	#tag.dev { color: var(--dev); }
+	h1 { margin-top: 4px; font-size: 36px; line-height: 1.05; }
+	#news { display: flex; flex-direction: column; padding: 18px 18px 6px; background: var(--inset); border-radius: 10px; }
+	#features { flex: 1; min-height: 0; overflow: hidden; margin-top: 12px; display: flex; flex-direction: column; gap: 11px; }
+	#features b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#features span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+		font-size: 13px; line-height: 1.4; color: var(--text-2); }
+	#news .link { height: 44px; align-self: flex-start; }
+	#fresh > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+	.tile { overflow: hidden; background: var(--inset); }
+	.tile img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--panel); }
+	.tile .display { padding: 7px 12px 0; font-size: 16px; line-height: 1.15; }
+	.tile p { margin: 0; padding: 0 12px 8px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+	footer { flex: none; display: flex; align-items: center; gap: 12px; }
+	#state { flex: 1; min-width: 0; }
+	#name { font-weight: 600; font-size: 15px; }
+	#name span { font-weight: 400; color: var(--text-2); }
+	#status { max-height: 38px; overflow: hidden; font-size: 13px; color: var(--text-2); }
 	#status.bad { color: var(--bad); }
-	button { height: 44px; padding: 0 18px; cursor: pointer; }
-	button:disabled { opacity: .45; cursor: default; }
-	#play { min-width: 200px; font-size: 18px; font-weight: 600; border: 2px solid var(--line); }
-	button.small { height: 36px; font-size: 13px; padding: 0 14px; }
-	#codeRow { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
-	#codeRow[hidden] { display: none; }
-	#code { height: 36px; width: 220px; padding: 0 10px; font: inherit; color: var(--signal);
-		background: #121A2B; border: 1px solid var(--edge); outline: none; }
-	#code:focus { border-color: var(--line); }
-	#ver { margin-left: 14px; padding: 3px 10px; font-size: 13px; letter-spacing: 1px; font-weight: 500;
-		color: var(--signal); background: rgba(122, 92, 194, 0.25); border: 1px solid rgba(122, 92, 194, 0.7); vertical-align: middle; }
-	#ver:empty { display: none; }
-#accountBar {display:flex;align-items:center;gap:9px;min-height:30px}
- #avatar {width:28px;height:28px;border-radius:50%;object-fit:cover}
- #accountMessage {font-size:13px;color:var(--signal);margin-left:auto}
- dialog {background:#19202b;color:#fff;border:1px solid #687487;border-radius:6px;width:min(660px,90vw);max-height:80vh;overflow:auto}
- dialog::backdrop {background:#0009}
- #matches {width:100%;text-align:left;font-size:13px;margin:12px 0}
- [hidden] {display:none!important}
- </style>
+	.icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--inset); color: var(--text-2); }
+	.icon:hover:not(:disabled) { background: var(--selected); color: var(--text); }
+	.icon:disabled { opacity: .45; }
+	.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+	#play { position: relative; overflow: hidden; width: 268px; height: 64px; border-color: var(--act); background: var(--act); color: #06121E; }
+	#play:hover:not(:disabled) { background: var(--act-text); }
+	#play:disabled { border-color: #3A6F8E; background: #16304A; color: var(--text); }
+	#fill { position: absolute; inset: 0 auto 0 0; width: 0; background: #1F6F9E; transition: width .15s; }
+	#button { position: relative; font-size: 24px; }
+
+	#sheet { position: absolute; inset: 24px 24px 104px; z-index: 2; display: flex; flex-direction: column; background: var(--panel); border-radius: 10px; }
+	#sheet header, dialog header { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 14px 20px; border-bottom: 1px solid var(--edge); }
+	#notes { flex: 1; overflow-y: auto; padding: 4px 20px 16px; user-select: text; }
+	#notes h3 { margin: 16px 0 4px; font-size: 15px; font-weight: 600; }
+	#notes h3 small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-3); }
+	#notes ul { margin: 0; padding-left: 18px; color: var(--text-2); }
+	#notes li { margin: 3px 0; }
+	#builds { padding: 10px 20px; border-top: 1px solid var(--edge); font-size: 12px; color: var(--text-3); }
+
+	dialog { width: 680px; max-width: 94%; max-height: 560px; padding: 0; color: var(--text); background: var(--panel); overflow: auto; }
+	dialog::backdrop { background: rgba(5, 8, 15, .7); }
+	dialog .body { padding: 18px 20px 20px; }
+	#renameForm { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; }
+	#renameForm label { grid-column: 1 / -1; font-size: 13px; color: var(--text-2); }
+	#profileMessage { min-height: 20px; margin: 8px 0 14px; font-size: 13px; color: var(--text-2); }
+	table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; text-align: left; font-variant-numeric: tabular-nums; }
+	th { font-weight: 500; color: var(--text-3); }
+	th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--edge); }
+	#noMatches { margin: 10px 0 0; color: var(--text-2); }
+
+	#crashPanel { width: 600px; max-height: 632px; }
+	#crashPanel p { margin: 0 0 14px; color: var(--text-2); }
+	#crashPanel p b { color: var(--text); font-weight: 600; }
+	#crashPanel ul { margin: 0 0 16px; padding: 12px 14px; list-style: none; background: var(--inset); border-radius: 4px; font-size: 13px; color: var(--text-2); }
+	#crashPanel li + li { margin-top: 6px; }
+	#crashPanel li b { display: inline-block; width: 68px; color: var(--text); font-weight: 600; }
+	#crashPanel label[for=crashNote] { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-2); }
+	#crashNote { display: block; width: 100%; height: 60px; resize: none; padding: 9px 12px; font: inherit; color: inherit;
+		background: var(--void); border: 1px solid var(--edge); border-radius: 4px; }
+	#crashMore { height: 40px; }
+	#crashText { height: 170px; margin: 0 0 6px; padding: 10px 12px; overflow: auto; user-select: text; white-space: pre-wrap; overflow-wrap: anywhere;
+		font: 12px/1.5 Consolas, monospace; color: var(--text-2); background: var(--void); border: 1px solid var(--edge); border-radius: 4px; }
+	#crashMessage { min-height: 20px; font-size: 13px; color: var(--bad); }
+	#crashButtons { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+	#crashButtons label { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+	#crashButtons input { width: 16px; height: 16px; margin: 0; accent-color: var(--act); color-scheme: dark; }
+	#crashSend { background: var(--act); color: #06121E; font-weight: 600; }
+	#crashSend:hover:not(:disabled) { background: var(--act-text); }
+</style>
 </head>
 <body>
-	<header>
-		<h1>RYAN'S <span>RELAY</span><small id="ver"></small></h1>
-		<label for="pick">Version</label>
-		<select id="pick">
-			<option value="main">Main</option>
-			<option value="beta">DEV BUILD</option>
-			<option value="vtest">Voyager Test</option>
-		</select>
-		<button id="codeBtn" class="small">Tester Code</button>
-	</header>
- <div id="accountBar"><img id="avatar" alt="" hidden><span id="initials" hidden></span><strong id="player"></strong>
- <button id="signIn">Sign In With Discord</button><button id="reauthDev" hidden>Sign In Again To Check DEV Access</button><button id="cancelLogin" hidden>Cancel</button><button id="profile" hidden>Profile</button><button id="signOut" hidden>Sign Out</button><span id="accountMessage" role="status"></span></div>
- <dialog id="profilePanel"><h2>Profile</h2><form id="renameForm"><label>Display Name <input id="newName" required></label> <button>Change Name</button></form><p id="profileMessage" role="status"></p>
- <h3>Recent Matches</h3><table id="matches"><thead><tr><th>Date</th><th>Map</th><th>Voyager</th><th>Result</th><th>K/D/A</th></tr></thead><tbody></tbody></table><button id="closeProfile">Close</button></dialog>
-	<form id="codeRow" hidden>
-		<label for="code">DEV BUILD tester code</label>
-		<input id="code" autocomplete="off" spellcheck="false" maxlength="40">
-		<button type="submit" class="small">Unlock</button>
-		<button type="button" id="codeCancel" class="small">Cancel</button>
-	</form>
-	<div class="panel">
-		<div id="title">&nbsp;</div>
-		<div class="meta">Installed: <b id="installed">&nbsp;</b></div>
-		<div class="meta">On the server: <b id="latest">&nbsp;</b></div>
-		<h2>Latest Patch Notes</h2>
-		<div id="notes"></div>
+<div id="page">
+	<nav id="rail" aria-label="Launcher">
+		<img class="logo" alt="The Relay" src="{{logo.svg}}">
+		<div class="small">Versions</div>
+		<div id="versions">
+			<button class="bevel" data-id="main"><b>Main</b><span></span></button>
+			<button class="bevel" data-id="beta" hidden><b>DEV Build</b><span></span></button>
+			<button class="bevel" data-id="vtest" hidden><b>Voyager Test</b><span></span></button>
+		</div>
+		<button id="codeBtn" class="link">Enter Tester Code</button>
+		<form id="codeRow" hidden>
+			<label for="code">DEV Build Tester Code</label>
+			<input id="code" autocomplete="off" spellcheck="false" maxlength="40">
+			<button type="submit" class="bevel btn main">Unlock</button>
+			<button type="button" id="codeCancel" class="bevel btn">Cancel</button>
+		</form>
+		<div id="links">
+			<button class="link" data-link="website">Website</button>
+			<button class="link" data-link="discord">Discord</button>
+			<button class="link" data-link="privacy">Privacy</button>
+			<div id="ver"></div>
+		</div>
+		<div id="account">
+			<div id="accountMessage" role="status"></div>
+			<button id="reauthDev" class="bevel btn" hidden>Sign In Again To Check DEV Access</button>
+			<button id="signIn" class="bevel btn main">Sign In With Discord</button>
+			<button id="cancelLogin" class="bevel btn" hidden>Cancel Sign-In</button>
+			<div id="menu" class="bevel" hidden>
+				<button id="profile">Profile</button>
+				<button id="signOut">Sign Out</button>
+			</div>
+			<button id="me" class="bevel btn" aria-expanded="false" aria-controls="menu" hidden>
+				<img id="avatar" alt="" hidden><span id="initials"></span><span id="player"></span>
+			</button>
+		</div>
+	</nav>
+	<main>
+		<div id="top">
+			<section id="hero" class="bevel">
+				<div id="art"><img alt="" src="{{art.jpg}}"></div>
+				<div id="heroText"><p><span id="tag"></span><span id="when"></span></p><h1 id="headline"></h1></div>
+			</section>
+			<section id="news" class="bevel">
+				<h2>What's New</h2>
+				<div id="features"></div>
+				<button id="allNotes" class="link">All Patch Notes</button>
+			</section>
+		</div>
+		<section id="fresh" hidden><h2>New Voyagers</h2><div></div></section>
+		<footer>
+			<div id="state"><div id="name"></div><div id="status" role="status"></div></div>
+			<button id="verify" class="bevel icon" aria-label="Verify Game Files" title="Verify Game Files"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></button>
+			<button id="folder" class="bevel icon" aria-label="Open Folder" title="Open Folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+			<button id="play" class="bevel" disabled><div id="fill"></div><span id="button" class="display">Checking</span></button>
+		</footer>
+		<section id="sheet" class="bevel" aria-label="All Patch Notes" hidden>
+			<header><h2>All Patch Notes</h2><button id="closeNotes" class="bevel btn">Close</button></header>
+			<div id="notes" tabindex="0"></div>
+			<div id="builds"></div>
+		</section>
+	</main>
+</div>
+<dialog id="profilePanel" class="bevel" aria-label="Profile">
+	<header><h2>Profile</h2><button id="closeProfile" class="bevel btn">Close</button></header>
+	<div class="body">
+		<form id="renameForm"><label for="newName">Display Name</label><input id="newName" required><button class="bevel btn">Change Name</button></form>
+		<div id="profileMessage" role="status"></div>
+		<h2>Recent Matches</h2>
+		<table id="matches"><thead><tr><th>Date</th><th>Map</th><th>Voyager</th><th>Result</th><th>K/D/A</th></tr></thead><tbody></tbody></table>
+		<p id="noMatches">No matches to show yet.</p>
 	</div>
-	<div class="bar"><div id="fill"></div></div>
-	<footer>
-		<div id="status"></div>
-		<button id="verify">Verify Game Files</button>
-		<button id="folder">Open Folder</button>
-		<button id="play" disabled>Checking</button>
-	</footer>
+</dialog>
+<dialog id="crashPanel" class="bevel" aria-labelledby="crashTitle">
+	<header><h2 id="crashTitle">The Game Crashed</h2></header>
+	<div class="body">
+		<p><b id="crashWhen"></b> Send us a report so we can find the cause and fix it?</p>
+		<ul>
+			<li><b>Sent</b>The error, game version, Windows version and graphics card.</li>
+			<li><b>Left out</b>Your name, sign-in, IP address, folder names or chat.</li>
+		</ul>
+		<label for="crashNote">What were you doing? (Optional)</label>
+		<textarea id="crashNote" maxlength="500" spellcheck="false"></textarea>
+		<button id="crashMore" class="link" aria-expanded="false" aria-controls="crashText">Show The Full Report</button>
+		<pre id="crashText" tabindex="0" hidden></pre>
+		<div id="crashMessage" role="status"></div>
+		<div id="crashButtons">
+			<label><input id="crashNever" type="checkbox">Don't Ask Again</label>
+			<button id="crashSkip" class="bevel btn">Don't Send</button>
+			<button id="crashSend" class="bevel btn main">Send Report</button>
+		</div>
+	</div>
+</dialog>
 <script>
 	const $ = (id) => document.getElementById(id);
-	function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
-	function render(v) {
-		const p=v.player||{}, signed=!!p.id;
-  $("reauthDev").hidden=!signed||!p.reauth_for_dev||v.waiting; $("signIn").hidden=signed||v.waiting; $("cancelLogin").hidden=!v.waiting;
-  $("signOut").hidden=$("profile").hidden=!signed; $("player").textContent=p.display_name||"";
-  $("accountMessage").textContent=$("profileMessage").textContent=v.accountMessage||"";
-  const src=p.avatar_url||"", img=$("avatar");
-  $("initials").textContent=(p.display_name||"").split(/ +/).slice(0,2).map(s=>s[0]).join("").toUpperCase();
-  if(img.dataset.src!==src){img.onload=img.onerror=null;img.dataset.src=src;img.hidden=true;$("initials").hidden=!signed;
-   if(src.startsWith("https://cdn.discordapp.com/avatars/")){img.onload=()=>{if(img.dataset.src!==src)return;img.hidden=false;$("initials").hidden=true};img.onerror=()=>{if(img.dataset.src!==src)return;img.hidden=true;$("initials").hidden=!signed};img.src=src}else img.removeAttribute("src")}
-  $("initials").hidden=!signed||!img.hidden;
-  if(!signed && $("profilePanel").open)$("profilePanel").close();
-  if(!$("profilePanel").open)$("newName").value=p.display_name||"";
-  $("matches").tBodies[0].replaceChildren(...(v.matches||[]).slice(0,20).map(m=>{
-   const row=document.createElement("tr"); for(const value of [new Date(m.finished_at*1000).toLocaleDateString(),m.map,m.voyager,m.won?"Win":"Loss",[m.kills,m.deaths,m.assists].join("/")])row.insertCell().textContent=value;
-   return row;
-  }));
-  for (const id of ["beta", "vtest"]) {
-			$("pick").querySelector(`[value="${id}"]`).hidden = !v.betaUnlocked;
-			$("pick").querySelector(`[value="${id}"]`).disabled = !v.betaUnlocked;
+	const NAMES = {main: "Main", beta: "DEV Build", vtest: "Voyager Test"};
+	const TAGS = {main: "LIVE", beta: "DEV BUILD", vtest: "OFFLINE ONLY"};
+	const rows = [...document.querySelectorAll("#versions button")];
+	let view = {}, shownNews = "", fallbackArt = $("art").firstElementChild;
+
+	// All text from the server goes in as text, never as HTML.
+	function el(tag, text, cls) {
+		const e = document.createElement(tag);
+		if (text) e.textContent = text;
+		if (cls) e.className = cls;
+		return e;
+	}
+	function fit() {
+		const zoom = Math.min(innerWidth / 1120, innerHeight / 680) || 1, s = $("page").style;
+		s.zoom = $("profilePanel").style.zoom = $("crashPanel").style.zoom = zoom;
+		s.width = innerWidth / zoom + "px";
+		s.height = innerHeight / zoom + "px";
+	}
+	function day(date) { // "2026-12-21" -> "Dec 21"
+		const d = new Date(date + "T12:00:00");
+		return isNaN(d) ? date || "" : d.toLocaleDateString("en-US", {month: "short", day: "numeric"});
+	}
+	const base = (v) => /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1):)/.test(v.artBase || "") ? v.artBase : "";
+	const picture = (v, image) => base(v) && /^[0-9a-f]{64}$/.test(image || "") ? `${base(v)}objects/${image.slice(0, 2)}/${image}` : "";
+
+	// Builds published before the news page have only their notes.
+	function newsFromNotes(notes) {
+		if (!notes.length) return {headline: "", features: []};
+		const first = notes[0], clean = (t) => String(t || "").replace(/^New: /, "");
+		const title = clean(first.title).split(/[,:;.](?:\s|$)/)[0];
+		let features = notes.map((n) => ({title: clean(n.title), text: (n.notes || [])[0]}));
+		const named = (first.notes || []).map((n) => /^([A-Z][^:.]{1,30}): ([^]+)$/.exec(n)).filter(Boolean);
+		if (named.length > 2) features = named.map((m) => ({title: m[1], text: m[2]}));
+		return {headline: title.length <= 48 ? title : "What's New", patch: first.patch, date: first.date, features: features.slice(0, 3)};
+	}
+	function renderNews(v) {
+		const key = JSON.stringify([v.channel, !!v.busy && !(v.notes || []).length, v.news, v.notes, v.artBase]);
+		if (key === shownNews) return;
+		shownNews = key;
+		const notes = v.notes || [], news = v.news || newsFromNotes(notes);
+		$("tag").textContent = TAGS[v.channel] || "";
+		$("tag").className = v.channel === "main" ? "" : "dev";
+		$("when").textContent = [news.patch && "Patch " + news.patch, day(news.date)].filter(Boolean).join(", ");
+		$("headline").textContent = news.headline || NAMES[v.channel] || "";
+		const features = (news.features || []).slice(0, 3).map((f) => {
+			const row = el("div");
+			row.append(el("b", f.title), el("span", f.text));
+			return row;
+		});
+		if (!features.length) features.push(el("span", v.busy ? "Checking for news..." : "No patch notes for this build."));
+		$("features").replaceChildren(...features);
+		$("allNotes").hidden = !notes.length;
+		if (!notes.length) $("sheet").hidden = true;
+		$("notes").replaceChildren(...notes.flatMap((n) => {
+			const head = el("h3", n.title), list = el("ul");
+			head.append(el("small", day(n.date)));
+			list.append(...(n.notes || []).map((line) => el("li", line)));
+			return [head, list];
+		}));
+		$("notes").scrollTop = 0;
+
+		const fresh = (news.voyagers || []).filter((n) => picture(v, n.image)).slice(0, 4);
+		$("fresh").hidden = !fresh.length;
+		$("fresh").lastElementChild.replaceChildren(...fresh.map((n) => {
+			const tile = el("div", "", "bevel tile"), img = el("img");
+			img.alt = "";
+			img.src = picture(v, n.image);
+			img.onerror = () => { // offline: no broken pictures
+				tile.remove();
+				$("fresh").hidden = !$("fresh").lastElementChild.childElementCount;
+			};
+			tile.append(img, el("div", n.name, "display"), el("p", n.title));
+			return tile;
+		}));
+
+		// The patch's own art replaces the built-in art once all of it has loaded.
+		$("art").replaceChildren(fallbackArt);
+		const urls = (news.hero || []).slice(0, 5).map((n) => picture(v, n.image)), n = urls.length;
+		if (n < 3 || !urls.every(Boolean)) return;
+		const slant = 8, width = (100 + slant) / n; // % of the hero's width
+		Promise.all(urls.map((url, i) => new Promise((done, failed) => {
+			const strip = el("div", "", "strip"), img = el("img");
+			strip.style.cssText = `left:${i * width - slant}%;width:${width + slant}%;--slant:${100 * slant / (width + slant)}%`;
+			img.alt = "";
+			img.onload = () => done(strip);
+			img.onerror = failed;
+			img.src = url;
+			strip.append(img);
+		}))).then((strips) => { if (shownNews === key) $("art").replaceChildren(...strips); }, () => {});
+	}
+	function renderAccount(v) {
+		const p = v.player || {}, signed = !!p.id, src = p.avatar_url || "", img = $("avatar");
+		$("reauthDev").hidden = !signed || !p.reauth_for_dev || !!v.waiting;
+		$("signIn").hidden = signed || !!v.waiting;
+		$("cancelLogin").hidden = !v.waiting;
+		$("me").hidden = !signed;
+		if (!signed) openMenu(false);
+		$("player").textContent = p.display_name || "";
+		$("accountMessage").textContent = $("profileMessage").textContent = v.accountMessage || "";
+		$("initials").textContent = (p.display_name || "").split(/ +/).slice(0, 2).map((s) => s[0]).join("").toUpperCase();
+		if (img.dataset.src !== src) {
+			img.dataset.src = src;
+			img.hidden = true;
+			img.onload = () => { img.hidden = false; $("initials").hidden = true; };
+			img.onerror = () => { img.hidden = true; $("initials").hidden = false; };
+			if (src.startsWith("https://cdn.discordapp.com/avatars/")) img.src = src;
+			else img.removeAttribute("src");
 		}
-		$("codeBtn").hidden = signed || !!v.betaUnlocked;
+		$("initials").hidden = !img.hidden;
+		if (!signed && $("profilePanel").open) $("profilePanel").close();
+		if (!$("profilePanel").open) $("newName").value = p.display_name || "";
+		const matches = (v.matches || []).slice(0, 20);
+		$("matches").hidden = !matches.length;
+		$("noMatches").hidden = !!matches.length;
+		$("matches").tBodies[0].replaceChildren(...matches.map((m) => {
+			const row = el("tr");
+			for (const value of [new Date(m.finished_at * 1000).toLocaleDateString(), m.map, m.voyager, m.won ? "Win" : "Loss", [m.kills, m.deaths, m.assists].join("/")])
+				row.insertCell().textContent = value;
+			return row;
+		}));
+	}
+	// Asks about the last crash. Nothing leaves the PC unless Send Report is pressed.
+	function renderCrash(c) {
+		const panel = $("crashPanel");
+		if (!c) { if (panel.open) panel.close(); return; }
+		const nextQuestion = panel.dataset.id !== c.id;
+		if (nextQuestion) {
+			panel.dataset.id = c.id;
+			$("crashNote").value = "";
+			$("crashNever").checked = false;
+			openCrashText(false);
+		}
+		$("crashTitle").textContent = c.title;
+		$("crashWhen").textContent = c.when;
+		$("crashText").textContent = c.text;
+		$("crashMessage").textContent = c.message || "";
+		$("crashSend").textContent = c.sending ? "Sending" : c.message ? "Try Again" : "Send Report";
+		for (const id of ["crashSend", "crashSkip", "crashNote", "crashNever"]) $(id).disabled = !!c.sending;
+		if (!panel.open && !$("profilePanel").open) { panel.showModal(); $("crashNote").focus(); }
+		else if (panel.open && nextQuestion) $("crashNote").focus(); // a stray Enter must not send the next report
+	}
+	function openCrashText(open) {
+		$("crashText").hidden = !open;
+		$("crashMore").textContent = open ? "Hide The Full Report" : "Show The Full Report";
+		$("crashMore").setAttribute("aria-expanded", open);
+	}
+	function render(v) {
+		view = v;
+		renderCrash(v.crash);
+		renderAccount(v);
+		renderNews(v);
+		const button = v.button || "Checking", percent = Math.floor(v.percent || 0);
+		const label = v.busy && percent ? `${button} ${percent}%` : button;
+		const states = Object.fromEntries((v.versions || []).map((r) => [r.id, r.state]));
+		for (const row of rows) {
+			const id = row.dataset.id, on = id === v.channel;
+			row.hidden = id !== "main" && !v.betaUnlocked;
+			row.setAttribute("aria-pressed", on);
+			row.disabled = !!v.busy;
+			row.lastElementChild.textContent = on && (v.busy || button === "Running") ? label : states[id] || "";
+		}
+		const signed = !!(v.player || {}).id;
 		if (signed || v.betaUnlocked) $("codeRow").hidden = true;
-		$("pick").value = v.channel;
-		$("pick").disabled = v.busy;
-		$("title").textContent = (v.label || "") + " client";
-		$("title").className = v.channel === "main" ? "" : "beta";
-		$("installed").textContent = v.installed || "";
-		$("latest").textContent = v.latest || "";
-		const notes = v.notes || [];
-		$("notes").innerHTML = notes.length ? notes.map((n) =>
-			`<div class="t">${esc(n.title)}${n.date ? `<small>${esc(n.date)}</small>` : ""}</div>` +
-			`<ul>${(n.notes || []).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`).join("")
-			: `<div class="none">${v.busy ? "" : "No patch notes for this build."}</div>`;
-		$("fill").style.width = (v.percent || 0) + "%";
-		$("status").textContent = v.status || "";
+		$("codeBtn").hidden = signed || !!v.betaUnlocked || !$("codeRow").hidden;
+		$("name").textContent = NAMES[v.channel] || v.label || "";
+		const patch = (v.news || (v.notes || [])[0] || {}).patch;
+		if (patch) $("name").append(" ", el("span", "Patch " + patch));
+		$("status").textContent = $("status").title = v.status || "";
 		$("status").className = v.bad ? "bad" : "";
-		$("play").textContent = v.button || "Checking";
-		$("play").disabled = !v.canPress || v.busy;
-		$("verify").disabled = v.busy || v.button === "Running";
+		$("builds").textContent = `Installed: ${v.installed || "Not Installed"}  ·  On The Server: ${v.latest || "Unknown"}`;
+		$("button").textContent = label;
+		$("fill").style.width = (v.busy ? v.percent || 0 : 0) + "%";
+		$("play").disabled = !v.canPress || !!v.busy;
+		$("verify").disabled = !!v.busy || button === "Running";
 		$("ver").textContent = v.version ? "Launcher v" + v.version : "";
 	}
+	function openMenu(open) {
+		$("menu").hidden = !open;
+		$("me").setAttribute("aria-expanded", open);
+	}
+	function openCode(open) {
+		$("codeRow").hidden = !open;
+		$("codeBtn").hidden = open;
+		(open ? $("code") : $("codeBtn")).focus();
+	}
+	function openNotes(open) {
+		$("sheet").hidden = !open;
+		(open ? $("closeNotes") : $("allNotes")).focus();
+	}
 	window.render = render;
- $("reauthDev").onclick=$("signIn").onclick=()=>window.launcherSignIn(); $("cancelLogin").onclick=()=>window.launcherCancelSignIn();
- $("signOut").onclick=()=>window.launcherSignOut(); $("profile").onclick=()=>{$("profilePanel").showModal();window.launcherProfile()};
- $("closeProfile").onclick=()=>$("profilePanel").close(); $("renameForm").onsubmit=e=>{e.preventDefault();window.launcherRename($("newName").value)};
-	$("pick").addEventListener("change", (e) => window.launcherPick(e.target.value));
-	$("play").addEventListener("click", () => window.launcherPress());
-	$("folder").addEventListener("click", () => window.launcherOpenFolder());
-	$("verify").addEventListener("click", () => window.launcherVerify());
-	$("codeBtn").addEventListener("click", () => { $("codeRow").hidden = false; $("code").focus(); });
-	$("codeCancel").addEventListener("click", () => { $("codeRow").hidden = true; });
+	const click = (id, f) => $(id).addEventListener("click", f);
+	for (const row of rows) row.addEventListener("click", () => { if (row.dataset.id !== view.channel) window.launcherPick(row.dataset.id); });
+	for (const b of document.querySelectorAll("[data-link]")) b.addEventListener("click", () => window.launcherLink(b.dataset.link));
+	click("signIn", () => window.launcherSignIn());
+	click("reauthDev", () => window.launcherSignIn());
+	click("cancelLogin", () => window.launcherCancelSignIn());
+	click("me", () => openMenu($("menu").hidden));
+	click("signOut", () => { openMenu(false); window.launcherSignOut(); });
+	click("profile", () => { openMenu(false); $("profilePanel").showModal(); window.launcherProfile(); });
+	click("closeProfile", () => $("profilePanel").close());
+	$("profilePanel").addEventListener("close", () => renderCrash(view.crash));
+	click("crashMore", () => openCrashText($("crashText").hidden));
+	click("crashSend", () => window.launcherCrashSend(view.crash.id, $("crashNote").value, $("crashNever").checked));
+	click("crashSkip", () => window.launcherCrashSkip(view.crash.id, $("crashNever").checked));
+	$("crashPanel").addEventListener("cancel", (e) => { e.preventDefault(); if (!(view.crash || {}).sending) $("crashSkip").click(); });
+	click("allNotes", () => openNotes(true));
+	click("closeNotes", () => openNotes(false));
+	click("play", () => window.launcherPress());
+	click("verify", () => window.launcherVerify());
+	click("folder", () => window.launcherOpenFolder());
+	click("codeBtn", () => openCode(true));
+	click("codeCancel", () => openCode(false));
 	$("codeRow").addEventListener("submit", (e) => { e.preventDefault(); window.launcherCode($("code").value); });
+	$("renameForm").addEventListener("submit", (e) => { e.preventDefault(); window.launcherRename($("newName").value); });
+	document.addEventListener("click", (e) => { if (!$("account").contains(e.target)) openMenu(false); });
+	document.addEventListener("keydown", (e) => {
+		if (e.key !== "Escape" || $("profilePanel").open || $("crashPanel").open) return;
+		if (!$("menu").hidden) { openMenu(false); $("me").focus(); }
+		else if (!$("sheet").hidden) openNotes(false);
+		else if (!$("codeRow").hidden) openCode(false);
+	});
 	document.addEventListener("contextmenu", (e) => e.preventDefault());
+	addEventListener("resize", fit);
+	fit();
 	window.launcherView && window.launcherView().then(render);
 </script>
 </body>

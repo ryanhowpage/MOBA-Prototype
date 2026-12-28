@@ -1,6 +1,6 @@
 class_name ChampionModel
 extends Node3D
-## A champion's low-poly body in the Ryan's Relay style, built from primitive
+## A champion's low-poly body in the game's style, built from primitive
 ## meshes in code, with simple procedural animation (idle, move, attack wind-up
 ## and release, cast). Presentation only: it reads the champion's state each
 ## frame and never changes the simulation.
@@ -22,6 +22,9 @@ var team_color := Color.WHITE
 ## The Voyager's data file name ("beepis"), set by create(); picks its
 ## faction paint (ArtDirection). Empty for models made without data.
 var voyager_id := ""
+## The skin this model wears (data/voyager_skins.json), "" for the default
+## look. Set by create(), before the model is built.
+var skin_id := ""
 
 ## Animation inputs, set by update_state() every frame.
 var time := 0.0
@@ -89,6 +92,9 @@ const DEATH_TIME := 1.6
 var dying := false
 var death_t := 0.0
 var death_style := "back"
+## How far a "kneel" death tips forward (radians). A robe that would tear over
+## the folded legs needs less (0.7).
+var kneel_pitch := 1.1
 var death_side := 1.0
 ## Glowing materials and their energies when death started (they fade out).
 var _death_glow := {}
@@ -106,6 +112,13 @@ var blended: BlendedBody
 ## replaces every part, if this Voyager has one; null otherwise. It wins over
 ## a blended body.
 var sculpted: SculptedBody
+## The light of a shot running through the open parts of this Voyager's gun
+## (GunShots.ROWS); null for everyone else and on the server.
+var gun_shots: GunShots
+## Keeps the barrel along the shot while it fires, or null (GunAim).
+var gun_aim: GunAim
+## The fire, jets, gas and plasma this body gives off (ModelFxRows), if any.
+var fx: ModelFx
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -159,7 +172,7 @@ const MAX_CADENCE := 4.4
 
 
 ## Returns the model for `data`, or null when that champion has no model yet.
-static func create(data: ChampionData, team_col: Color) -> ChampionModel:
+static func create(data: ChampionData, team_col: Color, skin_id := "") -> ChampionModel:
 	var id := data.resource_path.get_file().get_basename()
 	if id.is_empty():
 		id = data.display_name.to_lower()
@@ -169,6 +182,7 @@ static func create(data: ChampionData, team_col: Color) -> ChampionModel:
 	var script: Script = load(path)
 	var m: ChampionModel = script.new()
 	m.voyager_id = id
+	m.skin_id = skin_id
 	m.setup(data.color_tint, team_col)
 	return m
 
@@ -190,8 +204,13 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
 	sculpted = SculptedBody.attach(self, voyager_id)
+	if skin_id != "":
+		VoyagerSkins.wear(self, skin_id)
 	if sculpted == null:
 		blended = BlendedBody.attach(self, voyager_id, mat_hull)
+	gun_shots = GunShots.attach(self, voyager_id)
+	gun_aim = GunAim.attach(self, voyager_id)
+	fx = ModelFx.attach(self, voyager_id)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -232,8 +251,12 @@ func leg_pose(offset := 0.0, leg_len := -1.0) -> Vector2:
 		back = -1.0 + 2.0 * p / PI
 	else:
 		var v := (p - PI) / PI
-		back = 1.0 - 2.0 * ease01(v)
-		lift = sin(PI * v) * minf(stride_scale * 1.5, 1.0)
+		# Leaves and meets the ground at the speed the planted foot moves.
+		back = 1.0 + 2.0 * v - 12.0 * v * v + 8.0 * v * v * v
+		if step_scale > 1.0:
+			# Long steps need a gentler reversal as the boot clears the floor.
+			back += 6.0 * v * v * (1.0 - v) * (1.0 - v) * (1.0 - 2.0 * v)
+		lift = pow(sin(PI * v), 2.0) * minf(stride_scale * 1.5, 1.0)
 	return Vector2(asin(clampf(back * half / length, -1.0, 1.0)), lift)
 
 
@@ -242,10 +265,22 @@ func leg_pose(offset := 0.0, leg_len := -1.0) -> Vector2:
 ## leg passes under the body.
 func gait_hip(leg_len := -1.0) -> float:
 	var length := hip_height if leg_len <= 0.0 else leg_len
-	var a := leg_pose(0.0, length)
-	var b := leg_pose(PI, length)
-	var planted := a.x if a.y <= b.y else b.x
-	return length * cos(planted)
+	var half := sin(walk_stride() * minf(stride_scale, 1.3))
+	# Join two parabolas with the same slope. Vertical speed reaches zero
+	# both over the planted foot and at the handoff to the other leg.
+	var u := absf(2.0 * fposmod(gait_phase + PI * 0.5, PI) / PI - 1.0)
+	var low := sqrt(1.0 - half * half)
+	var drop := length * (1.0 - low)
+	var width := 0.29
+	var depth := drop * 0.76
+	if voyager_id in ["bulkhead", "monolith", "bivouac", "strafe", "regolith"]:
+		# Straight boots have little give. Keep the roll under 21 mm and
+		# follow their longer arc more closely at a sprint.
+		depth = drop - minf(0.021, drop * 0.18)
+		if step_scale == 1.0:
+			width -= 0.05 * smoothstep(1.0, 1.14, stride_scale)
+	var arc := u * u / (1.0 - width) if u < 1.0 - width else 1.0 - (1.0 - u) * (1.0 - u) / width
+	return length - depth * arc
 
 
 ## Amount of the standing idle flourish to show.
@@ -256,6 +291,8 @@ func idle_weight() -> float:
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	time += delta
+	if gun_aim != null:
+		gun_aim.undo()
 	if sculpted != null:
 		sculpted.unbend()
 	_motion_undo()
@@ -288,16 +325,22 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_ability_pose(str(ability_anims[cast_key]))
 	if not dying:
 		_motion()
+	if gun_aim != null:
+		gun_aim.apply(delta)
 	if dying:
 		death_t = minf(1.0, death_t + delta / DEATH_TIME)
 		_death_pose(death_t)
-		_death_extra(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
+		_death_extra(death_t)
 	fit_robe()
 	if blended != null:
 		blended.sync()
 	if sculpted != null:
 		sculpted.sync()
+	if gun_shots != null:
+		gun_shots.update(delta, winding_up)
+	if fx != null:
+		fx.update(delta)
 
 
 func reset_gait() -> void:
@@ -311,6 +354,10 @@ func reset_gait() -> void:
 ## The auto-attack just released (the shot left or the hit landed).
 func on_attack() -> void:
 	attack_kick = 1.0
+	if gun_shots != null:
+		gun_shots.attacked()
+	if gun_aim != null:
+		gun_aim.attacked()
 
 
 ## An ability was cast. `kind` is AbilityData.kind.
@@ -320,6 +367,8 @@ func on_cast(kind: String) -> void:
 	cast_kind = kind
 	cast_len = float(HELD_CAST_LEN.get(kind, ULT_CAST_LEN if cast_key == "R" else CAST_LEN))
 	cast_pulse = 1.0
+	if gun_shots != null:
+		gun_shots.cast(cast_key)
 
 
 ## The champion died: play the death animation from the start.
@@ -329,6 +378,8 @@ func on_death() -> void:
 	dying = true
 	reset_gait()
 	death_t = 0.0
+	if gun_shots != null:
+		gun_shots.stop()
 	_death_glow.clear()
 	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team]:
 		if m != null and not _death_glow.has(m):
@@ -341,6 +392,8 @@ func on_revive() -> void:
 		return
 	_fade_glow(1.0)
 	dying = false
+	if gun_aim != null:
+		gun_aim.reset()
 	reset_gait()
 	gait_phase = 0.0
 	cast_key = ""
@@ -359,6 +412,8 @@ func on_revive() -> void:
 	scale = Vector3.ONE
 	_death_glow.clear()
 	_pose(0.0)
+	if gun_aim != null:
+		gun_aim.apply(0.0)
 	if blended != null:
 		blended.sync()
 	if sculpted != null:
@@ -1006,7 +1061,7 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 				head.rotation.y += 0.1 * fa
 		"nod":
 			if head != null:
-				head.rotation.x += 0.18 * maxf(0.0, sin(TAU * 2.0 * ft)) * fa
+				head.rotation.x += 0.18 * pow(maxf(0.0, sin(TAU * 2.0 * ft)), 2.0) * fa
 		"shift":
 			hips.position.x += 0.035 * fa
 			hips.rotation.z += 0.06 * fa
@@ -1016,7 +1071,7 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 			hips.position.y -= 0.015 * fa
 			torso.rotation.z -= 0.09 * fa
 		"bounce":
-			hips.position.y -= 0.035 * absf(sin(TAU * 3.0 * ft)) * fa
+			hips.position.y -= 0.035 * pow(sin(TAU * 3.0 * ft), 2.0) * fa
 			torso.rotation.x += 0.04 * fa
 		"stretch":
 			if head != null:
@@ -1028,7 +1083,7 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 			if head != null:
 				head.rotation.x -= 0.1 * fa
 		"tap":
-			var tap := maxf(0.0, sin(TAU * 3.0 * ft)) * fa
+			var tap := pow(maxf(0.0, sin(TAU * 3.0 * ft)), 2.0) * fa
 			leg_l.position.y += 0.045 * tap
 			leg_l.rotation.x -= 0.1 * tap
 		"rock":
@@ -1044,16 +1099,18 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 			if head != null:
 				head.rotation.x -= 0.2 * fa
 		"sigh":
-			var up := sin(PI * clampf(ft / 0.6, 0.0, 1.0))
-			var down := sin(PI * clampf((ft - 0.55) / 0.45, 0.0, 1.0))
+			var up := sin(PI * ease01(ft / 0.6))
+			var down := sin(PI * ease01((ft - 0.55) / 0.45))
 			torso.rotation.x += (-0.1 * up + 0.08 * down) * fa
 			hips.position.y += (0.012 * up - 0.02 * down) * fa
 			if head != null:
 				head.rotation.x += 0.12 * down * fa
 		"twitch":
 			if head != null:
-				head.rotation.y += 0.15 * roundf(sin(TAU * 4.0 * ft) * 1.5) / 1.5 * fa
-				head.rotation.x += 0.08 * roundf(sin(TAU * 3.0 * ft + 1.0)) * fa
+				# Quick glances with a short pause at either side.
+				var glance := sin(TAU * 4.0 * ft)
+				head.rotation.y += 0.15 * glance * (1.35 - 0.35 * glance * glance) * fa
+				head.rotation.x += 0.08 * sin(TAU * 3.0 * ft + 1.0) * fa
 		"settle":
 			hips.position.y -= 0.06 * fa
 			torso.rotation.x += 0.12 * fa
@@ -1107,7 +1164,7 @@ func _motion_whole(n: Node3D, s: MotionStyle, fe: float, ft: float, strike: floa
 func _motion_body_fidget(n: Node3D, f: String, fa: float, ft: float) -> void:
 	match f:
 		"bob":
-			n.position.y += 0.06 * absf(sin(TAU * ft)) * fa
+			n.position.y += 0.06 * pow(sin(TAU * ft), 2.0) * fa
 		"spin":
 			n.rotation.y += 0.9 * sin(TAU * ft) * fa
 		"tilt":
@@ -1152,33 +1209,45 @@ func _death_pose(d: float) -> void:
 		return
 	match death_style:
 		"forward":
-			hips.position.y -= 0.3 * a
-			leg_l.rotation.x = -0.9 * a
-			leg_r.rotation.x = -0.9 * a
-			torso.rotation.x = 0.5 * a
-			_arm(arm_l, Vector3(-1.6, 0, 0.3), b)
-			_arm(arm_r, Vector3(-1.6, 0, -0.3), b)
-			rotation.x = 1.4 * b
+			# Unfold as the chest comes down. With the root face down, a
+			# forward-reaching limb would otherwise point through the floor.
+			var depth := float(_hum.get("torso_d", 0.28))
+			var tuck := a * (1.0 - b)
+			hips.position.y -= 0.3 * tuck
+			leg_l.rotation.x = -0.9 * tuck - 0.04 * b
+			leg_r.rotation.x = -0.9 * tuck - 0.04 * b
+			torso.rotation.x = 0.5 * tuck
+			_arm(arm_l, Vector3(-0.1, 0, 1.02), b)
+			_arm(arm_r, Vector3(-0.1, 0, -1.02), b)
+			rotation.x = PI * 0.5 * b
+			position.y = (maxf(0.14, depth * 0.5) + 0.025 * (1.0 - c)) * b
 		"side":
 			hips.position.y -= 0.25 * a
-			hips.rotation.y = 0.6 * a * death_side
+			hips.rotation.y = 0.6 * a * (1.0 - b) * death_side
 			leg_l.rotation.x = -0.4 * a
 			leg_r.rotation.x = 0.3 * a
-			_arm(arm_l, Vector3(-0.3, 0, 1.6), b)
-			_arm(arm_r, Vector3(-0.3, 0, -1.6), b)
-			rotation.z = 1.45 * b * death_side
+			# Bring the lower arm around in front instead of under the body.
+			_arm(arm_l, Vector3(-1.1, 0, -0.38), b)
+			_arm(arm_r, Vector3(-1.1, 0, 0.38), b)
+			rotation.z = PI * 0.5 * b * death_side
+			position.y = float(_hum.get("torso_w", 0.46)) * 0.56 * b
 		"kneel":
 			# Drops to both knees, sways, then slumps forward.
 			hips.position.y -= hip_height * 0.45 * a
-			leg_l.rotation.x = -1.35 * a
-			leg_r.rotation.x = -1.35 * a
-			torso.rotation.x = 0.35 * a + 0.4 * b
+			var slump := ease01((d - 0.5) / 0.4)
+			rotation.x = kneel_pitch * slump
+			# A deep slump leaves the folded legs in place as the shoulders roll
+			# forward, so the shins don't go through the floor.
+			var deep := clampf((kneel_pitch - 0.36) / 0.74, 0.0, 1.0)
+			leg_l.rotation.x = -1.35 * a - rotation.x * deep
+			leg_r.rotation.x = -1.35 * a - rotation.x * deep
+			torso.rotation.x = 0.35 * a + 0.4 * b - 0.19 * slump * deep
 			torso.rotation.z = sin(d * 9.0) * 0.08 * (1.0 - b)
 			_arm(arm_l, Vector3(0.1, 0, 0.15), a)
 			_arm(arm_r, Vector3(0.1, 0, -0.15), a)
 			if head != null:
 				head.rotation.x = 0.5 * a
-			rotation.x = 1.1 * ease01((d - 0.5) / 0.4)
+			position.y = lerpf(0.065, 0.085, deep) * slump
 		"crumple":
 			# The legs fold and the body drops straight down in a heap.
 			hips.position.y -= hip_height * 0.7 * a
@@ -1196,7 +1265,11 @@ func _death_pose(d: float) -> void:
 			rotation.y = PI * 0.75 * a * death_side
 			_arm(arm_l, Vector3(-0.8, 0, 1.4), a)
 			_arm(arm_r, Vector3(-0.8, 0, -1.4), a)
-			rotation.z = 1.4 * b * death_side
+			# Let the outstretched arms fold in before the side hits.
+			_arm(arm_l, Vector3(-0.92, 0, -0.36), b)
+			_arm(arm_r, Vector3(-0.92, 0, 0.36), b)
+			rotation.z = PI * 0.5 * b * death_side
+			position.y = float(_hum.get("torso_w", 0.46)) * 0.56 * b
 		_:
 			# "back": knees buckle, arms fly out, falls flat on the back.
 			hips.position.y -= 0.25 * a

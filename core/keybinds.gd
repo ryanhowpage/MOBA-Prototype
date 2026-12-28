@@ -61,6 +61,7 @@ const ACTIONS := [
 	["team_buff_4", "Ordnance 4", "Movement And Actions", "match"],
 	["toggle_range", "Show Attack Range", "Movement And Actions", "match"],
 	["toggle_last_hit_helper", "Last-Hit Helper", "Movement And Actions", "match"],
+	["death_recap", "Open The Death Recap", "Movement And Actions", "match"],
 	["center_camera", "Center Camera (Hold)", "Camera", "match"],
 	["toggle_camera_lock", "Camera Lock", "Camera", "match"],
 	["camera_ally_1", "Look At Ally 1 (Hold)", "Camera", "match"],
@@ -76,6 +77,7 @@ const ACTIONS := [
 	["toggle_shop", "Shop", "Interface", "match"],
 	["scoreboard", "Scoreboard (Hold)", "Interface", "match"],
 	["toggle_controls", "Controls Reminder", "Interface", "match"],
+	["toggle_perf_counter", "FPS And Ping Counter", "Interface", "match"],
 	["pause_match", "Pause / Resume (Online Tournament)", "Interface", "match"],
 	["surrender", "Surrender: Start Vote / Vote Yes", "Interface", "match"],
 	["surrender_no", "Surrender: Vote No", "Interface", "match"],
@@ -116,6 +118,14 @@ const ACTIONS := [
 	["spectate_hide_hud", "Hide HUD", "Spectator", "spectate"],
 	["spectate_broadcast", "Broadcast Overlay (Draft Board, Stream Bar)", "Spectator", "spectate"],
 ]
+
+const REPLAY_KEYS := [KEY_K, KEY_J, KEY_L, KEY_BRACKETLEFT, KEY_BRACKETRIGHT]
+
+
+static func replay_shortcut(ev: InputEventKey) -> bool:
+	var code := ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+	return code in REPLAY_KEYS and not (ev.ctrl_pressed or ev.alt_pressed or ev.shift_pressed or ev.meta_pressed)
+
 
 ## The spectate follow actions, in list order (number keys 1-9, then 0).
 const SPECTATE_FOLLOW := ["spectate_follow_1", "spectate_follow_2", "spectate_follow_3", "spectate_follow_4",
@@ -357,6 +367,8 @@ static func conflict(action: String, ev: InputEvent) -> String:
 static func bind(action: String, slot: int, ev: InputEvent, save_now := true) -> String:
 	if ev == null or _row(action).is_empty():
 		return ""
+	if scope_of(action) == "spectate" and ev is InputEventKey and replay_shortcut(ev):
+		return "%s is reserved for replay controls." % event_text(ev)
 	var evs := _slots(action)
 	var old: InputEvent = evs[slot]
 	var note := ""
@@ -460,6 +472,7 @@ static func load_saved(path := "") -> bool:
 		return false
 	if not cfg.has_section("bindings"):
 		return true
+	var saved := {}
 	for action in cfg.get_section_keys("bindings"):
 		if _row(action).is_empty() or not InputMap.has_action(action):
 			continue
@@ -472,6 +485,20 @@ static func load_saved(path := "") -> bool:
 			if ev != null and evs.size() < SLOTS:
 				evs.append(ev)
 		_apply(action, evs)
+		saved[action] = evs
+	# New defaults must yield to older custom binds in the same input scope.
+	for row in ACTIONS:
+		var action: String = row[0]
+		if saved.has(action) or not InputMap.has_action(action) or is_customized(action):
+			continue
+		var keep := bindings(action).duplicate()
+		for other in saved:
+			if scope_of(other) != row[3]:
+				continue
+			for ev in saved[other]:
+				keep = keep.filter(func(b): return not same(b, ev))
+		if keep.size() != bindings(action).size():
+			_apply(action, keep)
 	return true
 
 

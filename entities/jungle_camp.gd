@@ -96,7 +96,7 @@ func setup(d: CampData, major: bool) -> void:
 func _ready() -> void:
 	# The camp spot: dashed edge, inward chevrons and a few circling motes.
 	var r := 2.4 if is_major else 1.8
-	NpcCue.marker(self, r, Color(Game.NEUTRAL_COLOR, 0.8 if is_major else 0.6), 6 if is_major else 4)
+	NpcCue.marker(self, r, Color(Game.neutral_color(), 0.8 if is_major else 0.6), 6 if is_major else 4)
 
 
 func _process(delta: float) -> void:

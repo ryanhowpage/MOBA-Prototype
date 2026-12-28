@@ -18,7 +18,7 @@ func _ready() -> void:
 		var nrg: bool = str(d.champion_class) in AttackFx.NRG_CLASSES or not d.brood_variants.is_empty()
 		var pool: Array = AttackFx.NRG_SHAPES if nrg else AttackFx.KIN_SHAPES
 		var rec := FxCatalog.recipe("passive:" + id)
-		var st := VoyagerMoments.style(id, rec)
+		var st := VoyagerMoments.style(id)
 		out[id] = {
 			"shape": pool[absi(hash(id)) % pool.size()],
 			"nrg": nrg,

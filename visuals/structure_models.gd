@@ -48,6 +48,16 @@ static func tower(team_color: Color) -> Node3D:
 	var band := NpcLook.team_band(team_color, 1.16, 3.75, 4)
 	band.rotation_degrees.y = 45.0  # square collar around the square body
 	model.add_child(band)
+	# Pivots for the sculpted model's moving parts: the claws round the orb,
+	# and the broken ring that floats inside them, centered on the orb.
+	var crown := Node3D.new()
+	crown.name = "Crown"
+	crown.position.y = 4.0
+	model.add_child(crown)
+	var crown_ring := Node3D.new()
+	crown_ring.name = "CrownRing"
+	crown_ring.position.y = 0.7
+	crown.add_child(crown_ring)
 	return model
 
 
@@ -73,6 +83,19 @@ static func lane_gate(team_color: Color, pylon_size: float, offset: float) -> No
 	bar.position.y = 2.6
 	bar.material_override = DarkRelay.glow_mat(team_color, ArtDirection.GLOW_CAP)  # Glow budget.
 	model.add_child(bar)
+	# Pivots for the sculpted model's moving parts: the claws that hold each
+	# end of the bar (their -X points into the gap; spin them round X) and the
+	# broken ring that floats round the middle of the bar.
+	for side in [-1.0, 1.0]:
+		var emitter := Node3D.new()
+		emitter.name = "EmitterL" if side < 0.0 else "EmitterR"
+		emitter.position = Vector3(side * 0.98, 2.6, 0)
+		emitter.rotation_degrees.y = 180.0 if side < 0.0 else 0.0
+		model.add_child(emitter)
+	var bar_ring := Node3D.new()
+	bar_ring.name = "BarRing"
+	bar_ring.position.y = 2.6
+	model.add_child(bar_ring)
 	return model
 
 
@@ -112,11 +135,33 @@ static func core(team_color: Color) -> Node3D:
 	crystal.material_override = DarkRelay.glow_mat(team_color, 2.0)
 	model.add_child(crystal)
 	model.add_child(NpcLook.team_band(team_color, 1.95, 0.35))
+	# Pivots for the sculpted model's moving parts: four armor petals hinged
+	# at the foot (turn them round their own X to open them outward), the
+	# ring round the light column, the claws round the crystal, and the
+	# broken ring inside the claws, centered on the crystal.
+	for i in 4:
+		var turn := Basis(Vector3.UP, deg_to_rad(90.0 * i))
+		var petal := Node3D.new()
+		petal.name = "Petal%d" % i
+		petal.transform = Transform3D(turn, turn * Vector3(0, 0.48, 1.62))
+		model.add_child(petal)
+	var gyro := Node3D.new()
+	gyro.name = "Gyro"
+	gyro.position.y = 2.38
+	model.add_child(gyro)
+	var crown := Node3D.new()
+	crown.name = "Crown"
+	crown.position.y = 3.2
+	model.add_child(crown)
+	var crown_ring := Node3D.new()
+	crown_ring.name = "CrownRing"
+	crown_ring.position.y = 0.6
+	crown.add_child(crown_ring)
 	return model
 
 
 ## The fountain turret: a slim pylon with a ring and a bright orb (named
-## "Orb"; the turret bobs it).
+## "Orb"; BaseAnim bobs it).
 static func fountain_turret(team_color: Color) -> Node3D:
 	var model := _root()
 	var col := MeshInstance3D.new()
@@ -148,6 +193,11 @@ static func fountain_turret(team_color: Color) -> Node3D:
 	orb.position.y = 3.6
 	orb.material_override = DarkRelay.glow_mat(team_color, ArtDirection.GLOW_CAP)  # Glow budget.
 	model.add_child(orb)
+	# Pivot for the sculpted model's claws round the orb; turn or tilt it.
+	var crown := Node3D.new()
+	crown.name = "Crown"
+	crown.position.y = 2.95
+	model.add_child(crown)
 	return model
 
 
@@ -156,6 +206,10 @@ static func fountain_turret(team_color: Color) -> Node3D:
 static func finish(model: Node3D, id: String, team_color: Color) -> void:
 	NpcLook.restyle(model, NpcLook.STRUCTURE, team_color)
 	NpcSculpt.apply(model, id, NpcLook.STRUCTURE)
+	if id == "tower":
+		TowerAnim.attach(model)
+	else:
+		BaseAnim.attach(model, id)
 
 
 static func _root() -> Node3D:

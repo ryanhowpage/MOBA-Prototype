@@ -1,0 +1,309 @@
+//go:build !windows
+
+package main
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Runs against a real OBS when RELAY_OBS_PORT names one. Linux has no window
+// capture of the Windows kind, so the X11 one stands in, and pictures of the
+// overlay pages (RELAY_OBS_PAGES) stand in where OBS has no browser source.
+// With RELAY_OBS_WINDOWS, claude.png and demo.png from that folder stand in
+// for the windows, for a build machine whose graphics can't capture any.
+func TestRealOBS(t *testing.T) {
+	if os.Getenv("RELAY_OBS_PORT") == "" {
+		t.Skip("RELAY_OBS_PORT is not set")
+	}
+	pictures := os.Getenv("RELAY_OBS_PAGES")
+	kind.window, kind.windowField = "xcomposite_input", "capture_window"
+	if os.Getenv("RELAY_OBS_WINDOWS") != "" {
+		kind.window, kind.windowField = "image_source", "file"
+	}
+	kind.sound, kind.soundField = "pulse_output_capture", "device_id"
+	kind.mic, kind.pc = "pulse_input_capture", "pulse_output_capture"
+	kind.camera, kind.cameraField = "image_source", "file" // the Linux camera plugin crashes with no camera
+	kind.browser = "image_source"
+	kind.browserSettings = func(url string, w, h int) obj {
+		return obj{"file": filepath.Join(pictures, filepath.Base(url)+".png")}
+	}
+	e := newEngine(filepath.Join(t.TempDir(), "settings.json"), "http://127.0.0.1:1")
+	go e.run()
+	wait := func(what string, f func() bool) {
+		t.Helper()
+		for range 60 {
+			e.mu.Lock()
+			ok := f()
+			e.mu.Unlock()
+			if ok {
+				return
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		t.Fatalf("%s: state %s, note %q, scene %q", what, e.obsState, e.obsNote, e.scene)
+	}
+	must := func(what string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+	}
+	wait("connects", func() bool { return e.obs != nil && (e.obsState == obsOther || e.obsState == obsReady) })
+	must("set up", e.do(order{Action: "set_up"}))
+	wait("ready on the first scene", func() bool { return e.obsState == obsReady && e.scene == sceneStarting })
+	c := e.obs
+	scenes, err := c.call("GetSceneList", nil)
+	must("scenes", err)
+	if n := len(names(scenes, "scenes", "sceneName")); n != len(sceneOrder) {
+		t.Fatalf("%d scenes", n)
+	}
+	count := func() (n int) {
+		for _, s := range sceneOrder {
+			items, err := c.call("GetSceneItemList", obj{"sceneName": s})
+			must(s, err)
+			rows, _ := items["sceneItems"].([]any)
+			n += len(rows)
+		}
+		return
+	}
+	wait("the scenes have their own mic, on, and the PC's sound, off", func() bool {
+		return e.mic == srcMic && e.pc == srcPC && e.micOn && !e.pcOn
+	})
+	must("mic off", e.toggleSound("mic"))
+	wait("mic off", func() bool { return !e.micOn })
+	must("mic on", e.toggleSound("mic"))
+	if e.set.musicFile != "" {
+		media := func(want string) bool {
+			got, err := c.call("GetMediaInputStatus", obj{"inputName": srcMusic})
+			return err == nil && str(got, "mediaState") == "OBS_MEDIA_STATE_"+want
+		}
+		wait("music on the first scene", func() bool { return media("PLAYING") })
+		vol, err := c.call("GetInputVolume", obj{"inputName": srcMusic})
+		if must("volume", err); math.Abs(num(vol, "inputVolumeMul")-.25) > .01 {
+			t.Fatal("volume", vol)
+		}
+		must("quieter", e.change(func(s *settings) error { s.MusicVolume = 20; return nil }))
+		vol, err = c.call("GetInputVolume", obj{"inputName": srcMusic})
+		if must("volume", err); math.Abs(num(vol, "inputVolumeMul")-.04) > .01 {
+			t.Fatal("volume", vol)
+		}
+	}
+	before := count()
+	must("reset", e.do(order{Action: "reset"}))
+	if after := count(); after != before {
+		t.Fatalf("a second build added sources: %d, then %d", before, after)
+	}
+	stills := os.Getenv("RELAY_OBS_WINDOWS")
+	if stills == "" {
+		wait("window list", func() bool { return len(e.windows) > 0 })
+	}
+	pick := func(title string) string {
+		if stills != "" {
+			return filepath.Join(stills, strings.ToLower(title)+".png")
+		}
+		for _, w := range e.windows {
+			if len(w.Name) >= len(title) && w.Name[:len(title)] == title {
+				return w.Value
+			}
+		}
+		t.Fatalf("no window %q in %+v", title, e.windows)
+		return ""
+	}
+	claude, demo, tools := pick("Claude"), pick("Demo"), ""
+	if stills != "" {
+		tools = pick("Tools")
+	}
+	must("windows", e.change(func(s *settings) error {
+		s.Claude, s.Demo, s.Tools, s.Game, s.Camera, s.CameraOn = claude, demo, tools, demo, "", false
+		return nil
+	}))
+	for _, s := range sceneOrder {
+		if err := e.do(order{Action: "scene", Value: s}); err != nil {
+			t.Fatalf("%s: %v (state %s, note %q, obs %v)", s, err, e.obsState, e.obsNote, e.obs != nil)
+		}
+		time.Sleep(1200 * time.Millisecond)
+		raw, err := e.preview()
+		must("preview", err)
+		os.WriteFile(filepath.Join(pictures, "obs-"+pages[s]+".jpg"), raw, 0o644)
+	}
+	// A 4:3 camera fills its wide box and stays inside it.
+	pink := image.NewUniform(color.RGBA{255, 0, 255, 255})
+	face := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	draw.Draw(face, face.Bounds(), pink, image.Point{}, draw.Src)
+	file, err := os.Create(filepath.Join(t.TempDir(), "camera.png"))
+	must("camera picture", err)
+	must("camera picture", png.Encode(file, face))
+	file.Close()
+	must("camera", e.change(func(s *settings) error { s.Camera, s.CameraOn = file.Name(), true; return nil }))
+	// Gameplay is the scene whose frame has nothing to hide a camera that is too big.
+	for _, p := range layout[sceneGame] {
+		if p.source != srcCamera {
+			continue
+		}
+		must("camera scene", e.show(sceneGame))
+		time.Sleep(1200 * time.Millisecond)
+		raw, err := e.preview()
+		must("preview", err)
+		os.WriteFile(filepath.Join(pictures, "obs-camera.jpg"), raw, 0o644)
+		shot, err := jpeg.Decode(bytes.NewReader(raw))
+		must("preview picture", err)
+		k := float64(shot.Bounds().Dx()) / 1920
+		camera := func(x, y float64) bool {
+			r, g, b, _ := shot.At(int(x*k), int(y*k)).RGBA()
+			return r > 0xC000 && g < 0x4000 && b > 0xC000
+		}
+		midX, midY := p.x+p.w/2, p.y+p.h/2
+		for _, off := range []float64{10, -10} { // just inside, then just outside
+			for _, at := range [][2]float64{{p.x + off, midY}, {p.x + p.w - off, midY}, {midX, p.y + off}, {midX, p.y + p.h - off}} {
+				if camera(at[0], at[1]) != (off > 0) {
+					t.Errorf("the camera doesn't fill its box exactly, see %v", at)
+				}
+			}
+		}
+	}
+	// Setups from before the crop get it, and nothing else of theirs moves.
+	transform := func(source string, set obj) obj {
+		id, err := c.call("GetSceneItemId", obj{"sceneName": sceneGame, "sourceName": source})
+		must("item", err)
+		ref := obj{"sceneName": sceneGame, "sceneItemId": id["sceneItemId"]}
+		if set != nil {
+			ref["sceneItemTransform"] = set
+			_, err = c.call("SetSceneItemTransform", ref)
+			must("move", err)
+		}
+		got, err := c.call("GetSceneItemTransform", ref)
+		must("transform", err)
+		o, _ := got["sceneItemTransform"].(map[string]any)
+		return o
+	}
+	transform(srcCamera, obj{"cropToBounds": false})
+	transform(srcChat, obj{"positionX": 50})
+	e.set.Layout = 1
+	must("update", e.do(order{Action: "set_up"}))
+	if !yes(transform(srcCamera, nil), "cropToBounds") || num(transform(srcChat, nil), "positionX") != 50 {
+		t.Fatal("an update must crop the camera and leave the rest", transform(srcCamera, nil), transform(srcChat, nil))
+	}
+	must("no camera", e.change(func(s *settings) error { s.Camera, s.CameraOn = "", false; return nil }))
+	must("back to dev", e.show(sceneBoth))
+	// Review of PR 1171: the window goes when it is cleared, a hidden screen
+	// stays hidden whatever the match does, and a missing scene comes back
+	// without touching the others.
+	enabled := func(scene, source string) bool {
+		id, err := c.call("GetSceneItemId", obj{"sceneName": scene, "sourceName": source})
+		must("item", err)
+		got, err := c.call("GetSceneItemEnabled", obj{"sceneName": scene, "sceneItemId": id["sceneItemId"]})
+		must("enabled", err)
+		return yes(got, "sceneItemEnabled")
+	}
+	if !enabled(sceneBoth, srcDemo) {
+		t.Fatal("a picked window must show")
+	}
+	if enabled(sceneTools, srcTools) != (tools != "") {
+		t.Fatal("Design Tools shows when it is picked")
+	}
+	if e.set.musicFile != "" {
+		must("music off", e.change(func(s *settings) error { s.Music = false; return nil }))
+		if enabled(sceneBreak, srcMusic) {
+			t.Fatal("the music must go when it is turned off")
+		}
+		must("music on", e.change(func(s *settings) error { s.Music = true; return nil }))
+		if !enabled(sceneBreak, srcMusic) {
+			t.Fatal("the music must come back")
+		}
+	}
+	must("clear demo", e.change(func(s *settings) error { s.Demo = ""; return nil }))
+	if enabled(sceneBoth, srcDemo) || !enabled(sceneBoth, srcClaude) {
+		t.Fatal("a cleared window must go, the others stay")
+	}
+	// Hidden in OBS itself: a change to another window leaves it alone.
+	id, err := c.call("GetSceneItemId", obj{"sceneName": sceneBoth, "sourceName": srcClaude})
+	must("claude item", err)
+	_, err = c.call("SetSceneItemEnabled", obj{"sceneName": sceneBoth, "sceneItemId": id["sceneItemId"], "sceneItemEnabled": false})
+	must("eye icon", err)
+	must("demo again", e.change(func(s *settings) error { s.Demo = demo; return nil }))
+	if enabled(sceneBoth, srcClaude) || !enabled(sceneBoth, srcDemo) {
+		t.Fatal("a source hidden in OBS came back")
+	}
+	must("claude off", e.change(func(s *settings) error { s.Claude = neverShow; return nil }))
+	must("claude on", e.change(func(s *settings) error { s.Claude = claude; return nil }))
+	if !enabled(sceneBoth, srcClaude) {
+		t.Fatal("picking the window again shows it")
+	}
+	must("hide", e.hide())
+	must("late switch", e.showInstead(sceneBoth, sceneGame))
+	if now, _ := e.onAir(); now != sceneHidden {
+		t.Fatalf("a late switch showed %s over Hide Screen", now)
+	}
+	must("unhide", e.hide())
+	_, err = c.call("RemoveScene", obj{"sceneName": sceneStarting})
+	must("remove", err)
+	_, err = c.call("CreateScene", obj{"sceneName": "Mine"})
+	must("own scene", err)
+	must("repair", e.do(order{Action: "set_up"}))
+	scenes, err = c.call("GetSceneList", nil)
+	must("scenes", err)
+	if n := len(names(scenes, "scenes", "sceneName")); n != len(sceneOrder)+1 || str(scenes, "currentProgramSceneName") != sceneBoth {
+		t.Fatalf("%d scenes, showing %s", n, str(scenes, "currentProgramSceneName"))
+	}
+	must("own scene away", func() error { _, err := c.call("RemoveScene", obj{"sceneName": "Mine"}); return err }())
+	if stills != "" {
+		// OBS reports no size for a source until it has drawn it once.
+		a, ok := e.gameArea(c)
+		for n := 0; !ok && n < 20; n++ {
+			if e.scene != sceneBoth {
+				t.Fatalf("scene %q", e.scene)
+			}
+			time.Sleep(100 * time.Millisecond)
+			if a, ok = e.gameArea(c); ok {
+				t.Logf("the size came after %d tries", n+1)
+			}
+		}
+		if want := (area{784.0 / 1920, (132 + .25) / 1080, 1112.0 / 1920, 625.5 / 1080}); !ok || math.Abs(a.x-want.x)+math.Abs(a.y-want.y)+math.Abs(a.w-want.w)+math.Abs(a.h-want.h) > .002 {
+			t.Fatalf("the game sits at %+v (%v), want %+v", a, ok, want)
+		}
+	}
+	must("hide", e.hide())
+	wait("hidden", func() bool { return e.scene == sceneHidden })
+	must("unhide", e.hide())
+	wait("back", func() bool { return e.scene == sceneBoth })
+
+	e.onPacket(inMatch(t, "0", ""))
+	wait("a match switches to Gameplay", func() bool { return e.scene == sceneGame })
+	if os.Getenv("RELAY_OBS_CLIPS") != "" {
+		wait("replay buffer", func() bool { return e.buffer })
+		time.Sleep(3 * time.Second)
+		must("clip", e.saveClip("Keel Double Kill"))
+		wait("clip kept", func() bool { return len(e.clips) == 1 })
+		if _, err := os.Stat(e.clips[0].path); err != nil {
+			t.Fatal(err)
+		}
+		t.Log("clip:", e.clips[0].path)
+	}
+	e.onPacket(parse(t, `{"v":1,"phase":"menu"}`))
+	wait("and back after it", func() bool { return e.scene == sceneBoth })
+	must("record", e.toggleRecord())
+	wait("recording", func() bool { return e.recording })
+	time.Sleep(time.Second)
+	must("stop", e.toggleRecord())
+	wait("stopped", func() bool { return !e.recording })
+	if err := e.toggleLive(); err == nil {
+		e.toggleLive()
+		t.Fatal("going live without a stream key must explain itself")
+	} else {
+		t.Log("go live without a key:", err)
+	}
+	t.Log("clips note:", e.clipsNote)
+}

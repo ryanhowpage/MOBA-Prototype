@@ -41,7 +41,7 @@ extends Resource
 @export var drones_first_spawn := 360.0
 ## Next pack spawns this long after the previous one is taken.
 @export var drones_respawn := 300.0
-@export var drone_count := 4
+@export var drone_count := 3
 @export var drone_hp := 1100.0
 @export var drone_armor := 25.0
 @export var drone_energy_resist := 25.0

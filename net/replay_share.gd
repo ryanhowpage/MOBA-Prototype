@@ -23,6 +23,7 @@ extends Node
 
 const MAX_CONNECTIONS := 4
 const REQUEST_TIMEOUT := 5.0
+const SEND_IDLE_TIMEOUT := 10.0
 const SEND_SLICE := 64 * 1024
 const NAME_PATTERN := "^replay_[A-Za-z0-9_\\-]+\\.rrep$"
 const DLOG_PATTERN := "^replay_[A-Za-z0-9_\\-]+\\.dlog$"
@@ -78,7 +79,10 @@ func _step(c: Dictionary, delta: float) -> bool:
 	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return false
 	if c.file != null:
-		return _send_slice(c)
+		var before: int = c.left
+		if not _send_slice(c):
+			return false
+		return _transfer_active(c, delta, before)
 	c.age += delta
 	var n := peer.get_available_bytes()
 	if n > 0:
@@ -89,6 +93,7 @@ func _step(c: Dictionary, delta: float) -> bool:
 		return false
 	if not c.request.contains("\r\n\r\n") and not c.request.contains("\n\n"):
 		return true
+	c.age = 0.0
 	return _answer(c)
 
 
@@ -194,6 +199,11 @@ static func key_matches(key: String, given: String) -> bool:
 ## True for a bare decision-log file name (no folders, no ..).
 static func valid_dlog_name(file_name: String) -> bool:
 	return RegEx.create_from_string(DLOG_PATTERN).search(file_name) != null
+
+
+static func _transfer_active(c: Dictionary, delta: float, before: int) -> bool:
+	c.age = 0.0 if c.left < before else c.age + delta
+	return c.age < SEND_IDLE_TIMEOUT
 
 
 func _send_slice(c: Dictionary) -> bool:

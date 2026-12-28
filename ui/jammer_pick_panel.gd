@@ -32,7 +32,13 @@ const RULES_PATH := "res://data/jammer_rules.tres"
 const DEFAULT_SPOTS := [Vector2(-2.4, 36), Vector2(-60, 8), Vector2(-36, 2.4), Vector2(-20.3, 20.3), Vector2(-8, 60)]
 const DEFAULT_NAMES := ["South Major Camp", "Top Jungle Hollow", "West Major Camp", "Mid T1-T2", "Bottom Jungle Hollow"]
 ## One line per spot on its card, by spot name (falls back to nothing).
+const RED_NAMES := {
+	"South Major Camp": "North Major Camp", "West Major Camp": "East Major Camp",
+	"Top Jungle Hollow": "Bottom Jungle Hollow", "Bottom Jungle Hollow": "Top Jungle Hollow",
+}
 const NOTES := {
+	"North Major Camp": "Ring around your north major camp. The camp keeps spawning inside it.",
+	"East Major Camp": "Ring around your east major camp, near the river.",
 	"South Major Camp": "Ring around your south major camp. The camp keeps spawning inside it.",
 	"Top Jungle Hollow": "Open hollow beside your top lane, far from mid.",
 	"West Major Camp": "Ring around your west major camp, near the river.",
@@ -40,8 +46,7 @@ const NOTES := {
 	"Bottom Jungle Hollow": "Open hollow beside your bottom lane, far from mid.",
 }
 const GOLD := DarkRelay.WARN
-const BLUE := Color("3FB8F5")
-const RED := Color("F05A5A")  # red team, not a status color
+const LIT := Color("3FB8F5")  # border of a hovered or pinged card
 const PING_SECONDS := 0.9
 
 var role: int = Role.CAPTAIN
@@ -163,8 +168,13 @@ func ping(team: int, spot: int) -> void:
 	_refresh()
 
 
-func spot_name(i: int) -> String:
-	return "%d · %s" % [i + 1, spot_names[i]] if i >= 0 and i < spot_names.size() else ""
+func _spot_label(i: int, team: int) -> String:
+	var label := spot_names[i]
+	return RED_NAMES.get(label, label) if team == Game.TEAM_RED else label
+
+
+func spot_name(i: int, team := -1) -> String:
+	return "%d · %s" % [i + 1, _spot_label(i, local_team if team < 0 else team)] if i >= 0 and i < spot_names.size() else ""
 
 
 func _process(delta: float) -> void:
@@ -224,8 +234,8 @@ func _refresh() -> void:
 	map.hovers = hovers.duplicate()
 	if spectating:
 		map.half_labels = [
-			"Blue half" if map.shown_teams.has(0) else "Hidden from Red",
-			"Red half" if map.shown_teams.has(1) else "Hidden from Blue"]
+			"%s half" % Game.side_name(0) if map.shown_teams.has(0) else "Hidden from %s" % Game.side_name(1),
+			"%s half" % Game.side_name(1) if map.shown_teams.has(1) else "Hidden from %s" % Game.side_name(0)]
 		_detail.text = "Each team captures the other team's Jammer ring to unlock its Ordnance. Once per match, no respawn."
 	else:
 		map.half_labels = ["", ""]
@@ -274,7 +284,7 @@ func _build_side() -> void:
 		row.add_theme_constant_override("separation", 12)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(row)
-		var num := _num_badge(i, BLUE if local_team == 0 else RED, 32)
+		var num := _num_badge(i, Game.team_color(local_team), 32)
 		num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(num)
 		var text := VBoxContainer.new()
@@ -283,8 +293,8 @@ func _build_side() -> void:
 		text.add_theme_constant_override("separation", 2)
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(text)
-		text.add_child(DarkRelay.label(spot_names[i], 16, VoyagerSelectLayout.TEXT))
-		var note := DarkRelay.label(NOTES.get(spot_names[i], ""), 13, VoyagerSelectLayout.DIM)
+		text.add_child(DarkRelay.label(_spot_label(i, local_team), 16, VoyagerSelectLayout.TEXT))
+		var note := DarkRelay.label(NOTES.get(_spot_label(i, local_team), ""), 13, VoyagerSelectLayout.DIM)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(note)
 		_side.add_child(card)
@@ -295,7 +305,7 @@ func _build_spectator_side() -> void:
 	var fog_row := HBoxContainer.new()
 	fog_row.add_theme_constant_override("separation", 6)
 	fog_row.add_child(DarkRelay.label("Fog Of War", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
-	for opt in [[-1, "Off"], [0, "Blue View"], [1, "Red View"]]:
+	for opt in [[-1, "Off"], [0, Game.side_name(0) + " View"], [1, Game.side_name(1) + " View"]]:
 		var b := Button.new()
 		b.text = opt[1]
 		b.focus_mode = Control.FOCUS_NONE
@@ -316,8 +326,8 @@ func _build_spectator_side() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 6)
 		cols.add_child(col)
-		var team_col := BLUE if t == 0 else RED
-		var who := ("Blue" if t == 0 else "Red") + (" · " + str(captain_names[t]) if str(captain_names[t]) != "" else "")
+		var team_col := Game.team_color(t)
+		var who := Game.side_name(t) + (" · " + str(captain_names[t]) if str(captain_names[t]) != "" else "")
 		col.add_child(DarkRelay.label(who, DarkRelay.FS_BODY, team_col))
 		var status := DarkRelay.label("", DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM)
 		col.add_child(status)
@@ -332,7 +342,7 @@ func _build_spectator_side() -> void:
 			sb.set_corner_radius_all(DarkRelay.R_CTL)
 			sb.corner_detail = 1
 			hidden.add_theme_stylebox_override("panel", sb)
-			var l := DarkRelay.label("Hidden while viewing %s's fog" % ("Blue" if fog == 0 else "Red"), 14, VoyagerSelectLayout.DIM)
+			var l := DarkRelay.label("Hidden while viewing %s's fog" % Game.side_name(fog), 14, VoyagerSelectLayout.DIM)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -348,7 +358,7 @@ func _build_spectator_side() -> void:
 			var badge := _num_badge(i, team_col, 24)
 			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(badge)
-			var name_label := DarkRelay.label(spot_names[i], 14, VoyagerSelectLayout.TEXT)
+			var name_label := DarkRelay.label(_spot_label(i, t), 14, VoyagerSelectLayout.TEXT)
 			name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(name_label)
@@ -368,7 +378,7 @@ func _update_side() -> void:
 			b.set_pressed_no_signal(on)
 			_style_pill(b, on)
 		for t in 2:
-			var team_col := BLUE if t == 0 else RED
+			var team_col := Game.team_color(t)
 			if _col_status[t] != null:
 				_col_status[t].text = _status_text(t)
 			for i in _cols[t].size():
@@ -384,7 +394,7 @@ func _update_side() -> void:
 		var b: Button = _cards[i].button
 		var chosen: bool = mine == i
 		var lit: bool = not chosen and (hov == i or map.pings[local_team] == i)
-		var border: Color = GOLD if chosen else (BLUE if lit else VoyagerSelectLayout.BORDER)
+		var border: Color = GOLD if chosen else (LIT if lit else VoyagerSelectLayout.BORDER)
 		var fill: Color = Color("2A2614") if chosen else (Color("17284A") if lit else VoyagerSelectLayout.SEAT)
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 			var f := fill
@@ -394,7 +404,7 @@ func _update_side() -> void:
 		b.disabled = placed or role == Role.SPECTATOR
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not b.disabled else Control.CURSOR_ARROW
 		var badge: Control = _cards[i].badge
-		badge.set_meta("color", GOLD if chosen else (BLUE if local_team == 0 else RED))
+		badge.set_meta("color", GOLD if chosen else Game.team_color(local_team))
 		badge.queue_redraw()
 
 

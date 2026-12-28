@@ -25,7 +25,7 @@ func TestSyncDiffAndRollback(t *testing.T) {
 		files[name] = entry{fmt.Sprintf("%x", sha256.Sum256([]byte(value))), int64(len(value))}
 	}
 	m := manifest{strings.Repeat("a", 40), files}
-	corrupt := true
+	corrupt, drops := true, 0
 	var requests []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
@@ -39,6 +39,11 @@ func TestSyncDiffAndRollback(t *testing.T) {
 			return
 		}
 		requests = append(requests, name)
+		if drops > 0 {
+			drops--
+			w.WriteHeader(503)
+			return
+		}
 		if corrupt {
 			fmt.Fprint(w, "bad")
 		} else {
@@ -74,11 +79,16 @@ func TestSyncDiffAndRollback(t *testing.T) {
 		t.Fatal("lost original copy")
 	}
 	corrupt = false
+	drops = 3
+	if changed, err := c.syncPages(); changed || err == nil || drops != 0 {
+		t.Fatal("kept trying a file that never arrives", err)
+	}
+	drops = 2 // the third try gets the file
 	requests = nil
 	if ok, err := c.syncPages(); !ok || err != nil {
 		t.Fatal(err)
 	}
-	if len(requests) != 1 || requests[0] != "rework/voyagers.json" {
+	if len(requests) != 3 || requests[2] != "rework/voyagers.json" {
 		t.Fatalf("downloads %v", requests)
 	}
 	if _, err = os.Stat(filepath.Join(root, c.current.Dir, "obsolete")); !os.IsNotExist(err) {

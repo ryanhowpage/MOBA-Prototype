@@ -10,8 +10,8 @@ extends Control
 ## The player picked `choice`: "blue", "red", "first" or "second".
 signal chosen(choice: String)
 
-const LABELS := {"blue": "Blue Side", "red": "Red Side", "first": "Draft First", "second": "Draft Second"}
-const HINTS := {"blue": "Play from the Blue base", "red": "Play from the Red base",
+var _labels := {"blue": Game.side_name(0) + " Side", "red": Game.side_name(1) + " Side", "first": "Draft First", "second": "Draft Second"}
+var _hints := {"blue": "Play from the %s base" % Game.side_name(0), "red": "Play from the %s base" % Game.side_name(1),
 	"first": "Make the first pick of the draft", "second": "Pick second, and answer their first pick"}
 
 var _title := DarkRelay.title_label("First Selection", 28, VoyagerSelectLayout.TITLE)
@@ -72,8 +72,8 @@ func _ready() -> void:
 	col.add_child(_row)
 	for key in ["blue", "red", "first", "second"]:
 		var b := Button.new()
-		b.text = LABELS[key]
-		b.tooltip_text = HINTS[key]
+		b.text = _labels[key]
+		b.tooltip_text = _hints[key]
 		b.custom_minimum_size = Vector2(178, 64)
 		VoyagerSelectLayout.style_button(b, false)
 		b.custom_minimum_size.y = 64
@@ -105,7 +105,7 @@ func display(sel: Dictionary, can_choose: bool) -> void:
 		_prompt.text = ("Choose a side or the draft order. %s gets the other choice." % Game.team_name(other)) if can_choose \
 			else "%s is choosing a side or the draft order. %s gets the other choice." % [Game.team_name(holder), Game.team_name(other)]
 	else:
-		var took := ("takes the %s" % LABELS[first]) if first in ["blue", "red"] else ("chooses to %s" % LABELS[first].to_lower())
+		var took := ("takes the %s" % _labels[first]) if first in ["blue", "red"] else ("chooses to %s" % _labels[first].to_lower())
 		_who.text = "[center]%s %s[/center]" % [_team_bb(holder), took]
 		var what := "the draft order" if first in ["blue", "red"] else "a side"
 		_prompt.text = ("Your team chooses %s." % what) if can_choose else "%s is choosing %s." % [Game.team_name(chooser), what]

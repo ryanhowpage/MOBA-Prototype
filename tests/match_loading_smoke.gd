@@ -110,7 +110,38 @@ func _jammer_materials() -> void:
 	jammer.free()
 
 
+func _utility_effects() -> void:
+	var paths := MatchPrefetch.paths([], MatchSetup.MAP_PRIME)
+	for id in ["spell", "item"]:
+		_check("res://visuals/fx_kits/%s.gd" % id in paths, id + " kit is prefetched")
+	var stage := Node3D.new()
+	stage.position = MatchLoading.WARM_SPOT
+	add_child(stage)
+	var seen := {}
+	var before := get_tree().get_node_count_in_group("ability_fx")
+	MatchLoading._warm_utilities(stage, seen)
+	var count := 0
+	for file in ResourceLoader.list_directory("res://data/spells"):
+		if file.ends_with(".tres"):
+			count += 1
+			var key := "spell:" + file.get_basename()
+			_check(seen.has("form:kit" + key) and FxKit._kits.get(key) != null, "Warmed " + key)
+	_check(count > 0, "Found utility spell resources")
+	_check(FxKit._kits.get("item:ion_lance") != null, "Warmed item effects")
+	var meshes := stage.find_children("*", "GeometryInstance3D", true, false)
+	_check(not meshes.is_empty() and meshes.all(func(m): return m.global_position.y > 500.0),
+		"Utility previews stay on the loading stage")
+	var spell = FxKit._kits.get("spell")
+	if spell != null:
+		for prop in [spell._mast(), spell._carriage(), spell._charge()]:
+			_check(meshes.any(func(m): return m is MeshInstance3D and m.mesh == prop and m.is_visible_in_tree() and m.global_position.distance_to(stage.global_position) < 4.0),
+				"Spell hit prop is visible near the warm-up camera")
+	stage.free()
+	_check(get_tree().get_node_count_in_group("ability_fx") == before, "No utility effects survive the preview")
+
+
 func _run() -> void:
+	_utility_effects()
 	var previews := Node3D.new()
 	add_child(previews)
 	var seen := {}

@@ -63,7 +63,7 @@ func _ready() -> void:
 			slow.append(line)
 		elif "  SUMMARY " in line:
 			summaries.append(line)
-	_check(text.begins_with("# Ryan's Relay frame log."), "file starts with the header")
+	_check(text.begins_with("# The Relay frame log."), "file starts with the header")
 	_check(slow.size() == 1, "exactly one SLOW line (got %d)" % slow.size())
 	if slow.size() == 1:
 		_check("SLOW 120.0 ms" in slow[0], "SLOW line has the frame length")

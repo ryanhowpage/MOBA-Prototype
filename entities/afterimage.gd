@@ -24,6 +24,7 @@ var _flicker := 0.0
 func configure(owner, duration: float) -> void:
 	owner_champ = owner
 	_data = owner.data
+	set_meta("skin", VoyagerSkins.worn(owner))
 	team = owner.team
 	_copy_owner_look(owner.unit_name, owner.radius, owner.bar_width, owner.bar_height_offset)
 	max_life = duration
@@ -143,7 +144,7 @@ func _simulate(delta: float) -> void:
 
 func _build_visual() -> void:
 	if _data != null:
-		model = ChampionModel.create(_data, team_color)
+		model = ChampionModel.create(_data, team_color, VoyagerSkins.worn(self))
 	if model != null:
 		add_child(model)
 		# Same lit team ring as the real Voyager, so the ring never gives a copy away.

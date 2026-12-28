@@ -208,7 +208,7 @@ class ServiceTest(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("GODOT"), "Set GODOT to run the game-server copy test")
     def test_server_integrity_copy(self):
-        run = subprocess.run([os.environ["GODOT"], "--headless", "--path", str(HERE.parents[1]),
+        run = subprocess.run([os.environ["GODOT"], "--headless", "--audio-driver", "Dummy", "--path", str(HERE.parents[1]),
                               "res://tests/competition_smoke.tscn", "--", "--emit-test-integrity"],
                              capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -239,6 +239,7 @@ class ServiceTest(unittest.TestCase):
             self.assertEqual(body["team_names"], [f"Team {j}" for j in range(i*3,i*3+3)])
             self.assertEqual(body["event_match"],"cup:S1R1"+"ABCD"[i])
             self.assertNotIn("first_team",body)
+            self.assertTrue({"series_wins", "start_wins", "used_voyagers"}.isdisjoint(body))
             for k in ("password","admin_password"): self.assertRegex(body[k], "^["+app.ALPHABET+"]{8}$")
         state = self.req("/v1/admin/event")
         m = next(m for m in state["matches"] if m["id"]=="S1R1A")
@@ -335,6 +336,10 @@ class ServiceTest(unittest.TestCase):
     def test_full_event_via_api(self):
         self.post("import", self.export)
         recreated_between_games = False
+        bo3 = None
+        played = []
+        checked_recovery = False
+        checked_final = False
         for i in range(350):
             state = self.req("/v1/admin/event")
             if state["phase"] == "done": break
@@ -354,10 +359,55 @@ class ServiceTest(unittest.TestCase):
             if m:
                 self.post("start", {"match":m["id"]})
                 if m["map"] != "delta":
-                    self.assertEqual(self.lobby.calls[-1][2]["first_team"],m["first_team"])
+                    sent = self.lobby.calls[-1][2]
+                    self.assertEqual(sent["first_team"],m["first_team"])
+                    if m["series"] == 3 and bo3 is None:
+                        bo3 = m["id"]
+                    if m["id"] == "GF":
+                        self.assertEqual(sorted(sent["series_wins"]), [0, 1])
+                        self.assertEqual(sent["series_wins"], m["start_wins"])
+                        self.assertEqual(sent["start_wins"], m["start_wins"])
+                        self.assertNotIn("used_voyagers", sent)
+                        checked_final = True
                 continue
             m = next(m for m in state["matches"] if m["status"]=="live")
             teams = m["teams"]
+            if m["id"] == bo3 and len(played) < 3:
+                # Record a void, then split two games across a side swap.
+                n = len(played)
+                result = self.game(m, idx=1)
+                picks = {}
+                for row in result["teams"]:
+                    pick = "pick_%d_%d" % (n, row["team"])
+                    picks[row["name"]] = pick
+                    row["players"] = [{"champion":"res://data/" + pick + ".tres"}]
+                result["used_voyagers"] = [["res://data/void.tres"], [], []]
+                key = "match_test%d.json" % n
+                (self.results / key).write_text(json.dumps(result))
+                (self.results / "match_remade.json").write_text(json.dumps(dict(result, decided_by="remake")))
+                self.http.app.scan()
+                played.append(picks)
+                if n == 0:
+                    self.post("void", {"match":bo3, "game":key})
+                if n == 2:
+                    self.http.app = app.Bracket(self.env)
+                    self.post("recreate", {"match":bo3})
+                    sent = self.lobby.calls[-1][2]
+                    self.assertEqual(sent["team_names"], [row["name"] for row in reversed(result["teams"])])
+                    self.assertEqual(sent["series_wins"], [1, 1])
+                    self.assertNotIn("start_wins", sent)
+                    self.assertEqual(sent["used_voyagers"], [[p[name] for p in played[1:]] for name in sent["team_names"]])
+                    checked_recovery = True
+                continue
+            if m["id"] == bo3 and len(played) == 3:
+                # Now the new selection is complete. Simulate a pre-upgrade
+                # state file with no index and recover from the result files.
+                self.http.app.state.pop("picks", None)
+                self.post("recreate", {"match":bo3})
+                sent = self.lobby.calls[-1][2]
+                self.assertEqual(sent["series_wins"], [1, 1])
+                self.assertEqual(sent["team_names"], [next(t["name"] for t in self.teams if t["id"] == team) for team in teams])
+                self.assertEqual(sent["used_voyagers"], [[p[name] for p in played[1:]] for name in sent["team_names"]])
             game = dict(winner=teams[0], duration=120, decided_by=None, reactor_captures=dict.fromkeys(teams,0),
                         cores_credited=dict.fromkeys(teams,0), eliminated_at=dict.fromkeys(teams,None))
             if m["map"]=="delta": game["placement"]=teams
@@ -366,6 +416,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(event["phase"], "done")
         if "GF" in event["bracket"]:
             self.assertTrue(recreated_between_games)
+            self.assertTrue(checked_recovery and checked_final)
             self.assertEqual(event["bracket"]["GF"]["status"], "done")
             self.assertEqual(sorted(r["final_place"] for r in event["final_places"] if r["final_place"] <= 8),
                              list(range(1, 9)))

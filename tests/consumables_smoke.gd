@@ -154,6 +154,44 @@ func _run() -> void:
 	_clear(me)
 	_put(me, me.spawn_point)
 	me.gold = 1000
+	var custom := [gel.id, "iron_buckler"]
+	_check(Shop.next_in_build(me, custom, true) == gel, "Buy Next starts with the saved consumable")
+	_check(me.order_buy(gel.id) and me.order_undo() and Shop.next_in_build(me, custom, true) == gel, "undo restores the starting suggestion")
+	me.hp = me.max_hp - 100.0
+	_check(me.order_buy(gel.id) and me.order_use_consumable(gel.id), "buy and use the last starting charge")
+	_check(Shop.next_in_build(me, custom, true) == Shop.get_item("iron_buckler"), "Buy Next advances after the last charge")
+	_check(me.order_buy(gel.id) and me.order_undo() and Shop.next_in_build(me, custom, true) != gel, "undoing a manual refill keeps the original purchase")
+	var refill := ["iron_buckler", gel.id]
+	_check(Shop.next_in_build(me, refill, true, 1) == Shop.get_item("iron_buckler"), "refills wait for the build's items")
+	me.inventory.add(Shop.get_item("iron_buckler"))
+	_check(Shop.next_in_build(me, refill, true, 1) == gel, "a used Consumables pick is suggested again")
+	_check(Shop.next_in_build(me, [gel.id] + refill, true, 1) == gel and Shop.next_in_build(me, [gel.id, "iron_buckler"], true) == null, "only the Consumables group repeats, not the starting buy")
+	me.inventory.add(gel)
+	_check(Shop.next_in_build(me, refill, true, 1) == null, "no refill while one is held")
+	_clear(me)
+	me.gold = 1000
+	# Online the shop sees snapshots, not Shop.buy or the server's undo stack.
+	var remote := NetChampion.new()
+	remote.inventory = Inventory.new(remote)
+	var panel := ShopPanel.new()
+	panel.hide()
+	panel.champ = remote
+	_check(Shop.next_in_build(remote, custom, true) == gel, "another Voyager starts with no purchase history")
+	remote.inventory.add(gel)
+	panel._on_inventory_changed(remote)
+	panel._remote_undo = "Buy %s" % gel.display_name
+	remote.inventory.take_one(0)
+	panel._on_inventory_changed(remote)
+	_check(Shop.next_in_build(remote, custom, true) == gel, "online undo restores the suggestion")
+	remote.inventory.add(gel)
+	panel._on_inventory_changed(remote)
+	remote.inventory.take_one(0)
+	panel._on_inventory_changed(remote)
+	_check(Shop.next_in_build(remote, custom, true) == Shop.get_item("iron_buckler"), "online Buy Next remembers a depleted stack")
+	panel.free()
+	remote.free()
+	_clear(me)
+	me.gold = 1000
 	_check(me.order_buy("nanogel_injector") and me.inventory.consumable_count(gel.id) == 1, "buy one Nanogel Injector")
 	_check(me.gold == 950, "it costs 50 (gold %d)" % me.gold)
 	_check(me.inventory.slots[0] == gel and me.inventory.free_slot_count() == Inventory.ITEM_SLOTS - 1, "it takes item slot 1")

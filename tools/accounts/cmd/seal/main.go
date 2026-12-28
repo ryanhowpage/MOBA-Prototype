@@ -39,6 +39,10 @@ func run() error {
 	if code := strings.TrimSpace(os.Getenv("RELAY_BETA_CODE")); code != "" {
 		fields["relay_beta_code"] = code
 	}
+	// Lets the account service start matches on the ranked match servers.
+	if key := strings.TrimSpace(os.Getenv("RANKED_LOBBY_KEY")); key != "" {
+		fields["ranked_lobby_key"] = key
+	}
 	plain, e := json.Marshal(fields)
 	if e != nil {
 		return e

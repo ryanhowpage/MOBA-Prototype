@@ -48,6 +48,16 @@ func _ready() -> void:
 
 	# Laser Designator: the 3rd landed attack paints; the strike follows the unit.
 	for i in 3:
+		if i == 2:
+			var buoy := NullBuoy.new()
+			buoy.configure(t.team, t, load("res://data/items/null_buoy.tres"))
+			add_child(buoy)
+			buoy.position = t.position
+			c._release_attack(buoy)
+			for shot in get_children().filter(func(n): return n is Projectile and not n.is_queued_for_deletion()):
+				shot._process(1.0)
+			check(buoy.hp == buoy.max_hp - 1 and c.attack_counter == 2 and strikes().is_empty(), "a ward takes one hit without spending Laser Designator")
+			buoy.free()
 		c._release_attack(t)
 		check(c.attack_counter == i and strikes().is_empty(), "Laser Designator waits for impact")
 		for p in get_children().filter(func(n): return n is Projectile and not n.is_queued_for_deletion()):
@@ -189,6 +199,37 @@ func _ready() -> void:
 	check(hp_air - leaper.hp > 0.0, "the held strike damages the target after it lands (%.0f)" % (hp_air - leaper.hp))
 	clear_strikes()
 	leaper.free()
+
+	# An online copy of a strike has no ability: its recipe picks the look.
+	for key in ["payload:Q", "payload:R"]:
+		var copy := DelayedStrike.new()
+		copy.team = Game.TEAM_BLUE
+		copy.radius = 1.0
+		copy.fx_style = key
+		copy.visual_only = true
+		add_child(copy)
+		var tel := Node3D.new()
+		copy.add_child(tel)
+		var rec := FxCatalog.recipe(key, "delayed_shot")
+		FxKit.of(key).warn(copy, tel, rec)
+		check(tel.get_child(0).big == (key == "payload:R"), "online, %s warns with its own beams" % key)
+		var root := Node3D.new()
+		add_child(root)
+		FxKit.of(key).land(copy, root, rec, null)
+		var tall: float = root.find_children("Rays*", "", false, false)[0].tall
+		check((tall > 12.0) == (key == "payload:R"), "online, %s lands with its own column of light (%.0f m tall)" % [key, tall])
+		root.free()
+		copy.free()
+
+	# Lagrange dying as he throws Mooring Line leaves no cable and no error.
+	var tug := voyager("lagrange", Game.TEAM_BLUE)
+	tug.alive = false
+	var stage := Node3D.new()
+	add_child(stage)
+	FxKit.of("lagrange:E").acted({"px": 5.0, "pz": 0.0, "rng": 7.0}, tug, stage, FxCatalog.recipe("lagrange:E"))
+	check(find_children("*", "MultiMeshInstance3D", true, false).size() > 0 and get_tree().root.find_children("Cord*", "", true, false).is_empty(), "Mooring Line's anchor lands without a cable when he is dead")
+	stage.free()
+	tug.free()
 
 	print("ALL PASSED: 0 failure(s)" if failures == 0 else "FAILED: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

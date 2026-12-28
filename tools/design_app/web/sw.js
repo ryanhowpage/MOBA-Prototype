@@ -45,6 +45,18 @@ function pageKey(path, info) {
   return url.href;
 }
 
+// One dropped download must not undo a whole sync, so try each file up to three times.
+async function download(url) {
+  for (let left = 2; ; left--) {
+    try {
+      const file = await fetch(url, {cache: 'no-store'});
+      if (!left || file.status < 500) return file;
+    } catch (error) {
+      if (!left) throw error;
+    }
+  }
+}
+
 async function verified(file, info) {
   if (!file?.ok) return null;
   const body = await file.arrayBuffer();
@@ -78,7 +90,7 @@ async function syncOnce() {
       const url = new URL(path, scope).href;
       let page = legacy && await verified(await legacy.match(url), info);
       if (!page) {
-        const file = await fetch(url, {cache: 'no-store'});
+        const file = await download(url);
         if (!file.ok) throw new Error(path + ': HTTP ' + file.status);
         page = await verified(file, info);
         if (!page) throw new Error('DEV update is still publishing (' + path + '). Try Sync again in a few minutes.');

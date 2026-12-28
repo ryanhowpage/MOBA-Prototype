@@ -92,7 +92,7 @@ func _spire() -> void:
 	_check(r.display_name == "Spire Beacon" and r.look == "beacon", "it is the Spire Beacon (%s)" % r.display_name)
 	_check(Game.flat_dist(b.global_position, Vector3.ZERO) < 0.1, "it stands at mid-lane")
 	_check(Game.map_info.get("pits", {}).has("reactor"), "the minimap marks it")
-	_check(b._beam != null and b._halos.size() == 2, "it has the Beacon look (mast, halos, beam)")
+	_check(b._beam != null and b.has_node("Model/Halo1"), "it has the Beacon look (mast, halos, beam)")
 	_check(b.state == "closed" and ObjectiveTimers.known(Game.TEAM_BLUE).any(func(e): return e["kind"] == "reactor" and e["name"] == "Spire Beacon"),
 		"it starts closed, with a public timer")
 

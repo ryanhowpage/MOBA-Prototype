@@ -97,6 +97,36 @@ ONLINE: dict[str, list[dict]] = {
 	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
 	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],
 	"account_required_guest": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest", "--expect-reject")],
+	"ranked_online": [
+		srv(t("ranked_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:{port}",
+			"--ranked-match=smoke", "--team-size=1", "--map=prime", "--end-after=12", "--status-file={tmp}/status.json", "--record", "--replay-dir={tmp}/replays"),
+		run(t("ranked_online_client"), "--as=a_charlie", "--stranger"),
+		par(t("ranked_online_client"), "--as=a_alpha"),
+		run(t("ranked_online_client"), "--as=a_bravo", "--drop"),
+		wait(r"RankedSmoke: result id [0-9a-f-]{36}\s+RankedSmoke: chat from a_alpha all true: typed line\s+RankedSmoke: report smoke winner 0 bravo away true alpha away false"),
+		wait(r"RankedSmoke: replay in the report: true"),
+		wait(r"DedicatedServer: ranked match over, exiting"),
+	],
+	"ranked_draft_leaver_online": [
+		srv(t("ranked_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:{port}",
+			"--ranked-match=smoke", "--team-size=1", "--map=prime"),
+		par(t("ranked_online_client"), "--as=a_alpha", "--expect-called-off"),
+		run(t("ranked_online_client"), "--as=a_bravo", "--quit-draft"),
+		wait(r'RankedSmoke: cancel draft \["a_bravo"\]'),
+	],
+	"unranked_online": [
+		srv(t("ranked_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:{port}",
+			"--unranked-queue", "--team-size=1", "--map=spire", "--end-after=10", "--status-file={tmp}/status.json"),
+		run(t("unranked_online_client"), "--as=a_charlie", "--walk-in"),
+		wait(r"RankedSmoke: holds the server"),
+		run(t("unranked_online_client"), "--as=a_charlie", "--late"),
+		wait(r"DedicatedServer: unranked match casual from the queue"),
+		run(t("unranked_online_client"), "--as=a_charlie", "--stranger"),
+		par(t("unranked_online_client"), "--as=a_alpha"),
+		run(t("unranked_online_client"), "--as=a_bravo", "--quit-draft"),
+		wait(r"RankedSmoke: report casual winner 0 bravo away true alpha away false"),
+		wait(r"DedicatedServer: unranked match over, exiting"),
+	],
 	"server_smoke": [srv(SERVER), run(t("server_smoke"))],
 	"client_smoke": [srv(SERVER), run(t("client_smoke"), "--champion=res://data/beepis.tres")],
 	"combat_text_online_smoke": [srv(SERVER), run(t("combat_text_online_smoke"))],
@@ -167,6 +197,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("reactor_watch_client"))],
 	"stat_points_online": [srv(t("stat_points_server")), run(t("stat_points_client"))],
 	"shop_dead_online": [srv(t("shop_dead_server")), run(t("shop_dead_client"))],
+	"death_recap_online": [srv(t("death_recap_server")), run(t("death_recap_client"))],
 	"forge_core_online": [srv(t("forge_core_server")), run(t("forge_core_client"))],
 	"charge_online": [srv(t("charge_online_server"), "--map=prime"), run(t("charge_online_client"))],
 	"charge_shear_online": [srv(t("charge_online_server"), "--map=prime"),
@@ -185,11 +216,21 @@ ONLINE: dict[str, list[dict]] = {
 	"hush_online": [srv(t("hush_online_server"), "--map=prime"), run(t("hush_online_client"))],
 	"roche_online": [srv(t("roche_online_server"), "--map=prime"), run(t("roche_online_client"))],
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
+	"gun_shots_online": [srv(t("gun_shots_online_server"), "--map=prime"),
+		run(t("gun_shots_online_client"), "--voyager=strafe")],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
 	"loading_progress_online": [run(t("loading_progress_online"))],
 	"lore_bonds_online": [run(t("lore_bonds_online"))],
 	"reactor_page_online": [srv(SERVER), run(t("reactor_page_online"))],
+	"top_plays_online": [
+		srv(t("top_plays_online_server"), "--map=prime", "--team-size=5", "--record", "--replay-dir={tmp}/replays"),
+		run(t("top_plays_online_client")),
+	],
+	"top_plays_none_online": [
+		srv(t("top_plays_online_server"), "--map=prime", "--team-size=1", "--record", "--replay-dir={tmp}/replays", "--no-kills"),
+		run(t("top_plays_online_client"), "--expect-none"),
+	],
 	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 
@@ -290,18 +331,66 @@ if WINDOWS:
 	ctypes.windll.kernel32.SetErrorMode(0x8003)
 
 
+def _windows_step(cmd: list[str], **kwargs) -> subprocess.Popen:
+	"""Gate startup until this step belongs to its own kill-on-close job."""
+	import ctypes as ct
+	from ctypes import wintypes as wt
+
+	class BasicLimits(ct.Structure):
+		_fields_ = [("process_time", ct.c_int64), ("job_time", ct.c_int64),
+			("flags", wt.DWORD), ("min_ws", ct.c_size_t), ("max_ws", ct.c_size_t),
+			("active", wt.DWORD), ("affinity", ct.c_size_t), ("priority", wt.DWORD), ("schedule", wt.DWORD)]
+
+	class ExtendedLimits(ct.Structure):
+		_fields_ = [("basic", BasicLimits), ("io_counters", ct.c_uint64 * 6),
+			("memory_limits_and_peaks", ct.c_size_t * 4)]
+
+	api = ct.WinDLL("kernel32", use_last_error=True)
+	api.CreateJobObjectW.argtypes = [wt.LPVOID, wt.LPCWSTR]
+	api.CreateJobObjectW.restype = wt.HANDLE
+	api.SetInformationJobObject.argtypes = [wt.HANDLE, ct.c_int, wt.LPVOID, wt.DWORD]
+	api.AssignProcessToJobObject.argtypes = [wt.HANDLE, wt.HANDLE]
+	api.CloseHandle.argtypes = [wt.HANDLE]
+	job = api.CreateJobObjectW(None, None)
+	if not job:
+		raise ct.WinError(ct.get_last_error())
+	proc = None
+	try:
+		limits = ExtendedLimits()
+		limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+		if not api.SetInformationJobObject(job, 9, ct.byref(limits), ct.sizeof(limits)):
+			raise ct.WinError(ct.get_last_error())
+		# A fast child could spawn its own server before Popen returns. Only
+		# this tiny gate runs outside the job, and EOF aborts it on failure.
+		gate = ("import subprocess, sys; "
+			"sys.exit(subprocess.call(sys.argv[1:], stdin=subprocess.DEVNULL) "
+			"if sys.stdin.buffer.read(1) else 1)")
+		proc = subprocess.Popen([sys.executable, "-I", "-c", gate, *cmd],
+			stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP, **kwargs)
+		if not api.AssignProcessToJobObject(job, int(proc._handle)):
+			raise ct.WinError(ct.get_last_error())
+		proc.stdin.write(b"1")
+		proc.stdin.close()
+		proc._close_job = lambda: api.CloseHandle(job)
+		return proc
+	except BaseException:
+		api.CloseHandle(job)
+		if proc is not None:
+			proc.stdin.close()
+			proc.wait()
+		raise
+
+
 def _stop(proc: subprocess.Popen) -> None:
-	"""Stops a step and, on Linux and macOS, anything it started (its
-	process group), even when the step itself already exited: some tests
-	launch their own server and could leave it holding a port."""
+	"""Stop the whole step, even if its original process already exited."""
 	if WINDOWS:
-		if proc.poll() is None:
+		close = getattr(proc, "_close_job", None)
+		if close is not None:
+			proc._close_job = None
+			close()
+		elif proc.poll() is None:
 			proc.terminate()
-			try:
-				proc.wait(5)
-			except subprocess.TimeoutExpired:
-				proc.kill()
-				proc.wait()
+		proc.wait()
 		return
 	for sig in (signal.SIGTERM, signal.SIGKILL):
 		try:
@@ -336,32 +425,24 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 			args = [a.replace("{port}", str(port)).replace("{tmp}", str(tmp)) for a in step["args"]]
 			if "python" in step:
 				cmd = [sys.executable, str(ROOT / step["python"]), *args]
-				out = tmp / ("step%d.log" % idx)
-				log.write("$ %s\n" % " ".join(cmd))
-				log.flush()
-				with open(out, "w") as f:
-					p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
-				started.append(p)
-				return p, out
-			cmd = [godot, "--headless", "--path", str(ROOT)]
-			# Jungle combat advances per rendered frame. Use a fixed simulation step
-			# so CI load changes runtime without changing attack and movement timing.
-			if name == "jungle_bot_smoke":
-				cmd += ["--fixed-fps", "15"]
-			cmd.append(step["scene"])
-			if args:
-				cmd += ["--", *args]
+			else:
+				cmd = [godot, "--headless", "--path", str(ROOT)]
+				# Jungle combat advances per rendered frame. Use a fixed simulation step
+				# so CI load changes runtime without changing attack and movement timing.
+				if name == "jungle_bot_smoke":
+					cmd += ["--fixed-fps", "15"]
+				cmd.append(step["scene"])
+				if args:
+					cmd += ["--", *args]
 			out = tmp / ("step%d.log" % idx)
 			log.write("$ %s\n" % " ".join(cmd))
 			log.flush()
-			f = open(out, "w")
-			if WINDOWS:
-				p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
-					creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
-			else:
-				p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
-					start_new_session=True)
-			f.close()
+			with open(out, "w") as f:
+				if WINDOWS:
+					p = _windows_step(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
+				else:
+					p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
+						start_new_session=True)
 			started.append(p)
 			return p, out
 

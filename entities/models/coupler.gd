@@ -27,6 +27,12 @@ var _hang: Array[Node3D] = []
 var _jaws: Array[Node3D] = []
 ## Buffer plates in each forearm (slide forward along Z during Buffer).
 var _buffers: Array[Node3D] = []
+## Loose parts of the sculpted mesh, for the animations: the rain cap on the
+## smokestack (hinged at its back edge, opens on -X), the brakeman's lantern
+## on the fender and the tow chain on the rear coupler (both hang along -Y).
+var _flap: Node3D
+var _lantern: Node3D
+var _tow: Node3D
 ## Seconds since the last Runaway Train cast (1 s drive + recovery).
 var _r_t := 99.0
 
@@ -50,7 +56,7 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 1.0, "breath": 1.8, "sway_rate": 0.9, "sway": 1.2,
 		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.2,
-		"bounce": 0.9, "hip_roll": 0.5, "swagger": 0.5, "nod": 0.2, "tilt": 0.8,
+		"bounce": 0.3, "hip_roll": 0.25, "swagger": 0.5, "nod": 0.2, "tilt": 0.8,
 		"atk_lean": 0.9, "atk_follow": 2.4,
 		"cast_snap": 1.7, "cast_accent": "lean", "cast_amp": 1.3,
 	})
@@ -114,6 +120,10 @@ func _build() -> void:
 		part(box(0.36, 0.14, 0.46), rubber, Vector3(0, -0.74, 0.06), Vector3.ZERO, Vector3.ONE, leg)
 		for k in 3:
 			part(box(0.37, 0.02, 0.04), steel, Vector3(0, -0.67, -0.1 + 0.14 * k), Vector3.ZERO, Vector3.ONE, leg)
+	# Last, so no earlier node's number shifts (the baked bodies count them).
+	_flap = pivot(Vector3(0.21, 1.165, -0.43), torso)
+	_lantern = pivot(Vector3(0.33, 0.085, 0.385), torso)
+	_tow = pivot(Vector3(0, -0.02, -0.41), hips)
 
 
 ## Lays `n` alternating chain links from `a` to `b` under `parent`. The last
@@ -154,10 +164,21 @@ func _pose(delta: float) -> void:
 	pose_humanoid()
 	if get_parent() is Champion:
 		CouplerFx.ensure_drawer()
-	_r_t += delta
+	# Do not carry an interrupted charge into the next cast or revival.
+	if dying or (cast_pulse > 0.0 and cast_key != "R"):
+		_r_t = 99.0
+	else:
+		_r_t += delta
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
 	_engine_motion(run, still)
+	if time > 0.0:
+		var knock := sin(time * 13.0)
+		var load_step := gait_wave(-0.9)
+		var lag := sin(PI * attack_kick)
+		_flap.rotation.x = 0.13 * knock + 0.11 * run * sin(gait_phase * 2.0) - 0.38 * lag
+		_lantern.rotation = Vector3(-0.16 * run - 0.22 * load_step - 0.43 * lag, 0, 0.14 * sin(time * 2.0) * still)
+		_tow.rotation = Vector3(0.32 * run + 0.26 * gait_wave(-1.36) + 0.35 * lag, 0, 0.21 * load_step + 0.09 * sin(time * 1.4))
 	var glow := 1.6
 	var jaw := 0.25
 	var buffer := 0.0
@@ -169,30 +190,39 @@ func _pose(delta: float) -> void:
 	for i in _hang.size():
 		_hang[i].rotation.x += 0.3 * sin(TAU * 2.0 * (motion.fidget_t(time) if motion else 0.0) - 0.6 - i * 0.4) * rock
 	# Attack: the right claw goes up over the shoulder, then slams down and snaps shut.
+	var draw := windup_blend * (1.0 - ease01(attack_kick * 3.0))
 	if windup_blend > 0.0:
-		_arm(arm_r, Vector3(-2.6, 0.0, -0.25), windup_blend)
-		jaw = lerpf(jaw, 0.8, windup_blend)
+		_arm(arm_r, Vector3(-2.52, 0.0, -0.58), draw)
+		torso.rotation.y -= 0.26 * draw
+		jaw = lerpf(jaw, 0.88, draw)
 		glow += 1.6 * windup_blend
 	if attack_kick > 0.0:
-		var slam := sin(PI * minf(attack_kick * 1.3, 1.0))
-		_arm(arm_r, Vector3(-1.2, 0.0, -0.05), slam)
+		var slam := ease01(attack_kick * 1.65)
+		var follow := sin(PI * attack_kick)
+		_arm(arm_r, Vector3(-1.42 + 0.52 * follow, 0.0, -0.12), slam)
 		torso.rotation.x += 0.18 * slam
-		torso.rotation.y -= 0.2 * slam
+		torso.rotation.y += 0.26 * slam
+		_hang[1].rotation.x += 0.64 * follow
 		# The whole frame drops into the blow: knees brace, head down.
-		hips.position.y -= 0.09 * slam
+		hips.position.y -= 0.055 * slam
 		leg_l.rotation.x -= 0.4 * slam
 		leg_r.rotation.x += 0.3 * slam
 		head.rotation.x += 0.3 * slam
 		_arm(arm_l, Vector3(0.5, 0.0, 0.5), slam)
 		jaw = lerpf(jaw, 0.0, slam)
-		glow += 2.2 * slam
+		glow += 2.2 * sin(PI * minf(attack_kick * 1.3, 1.0))
 	# Runaway Train: drops into a charge over the 1 s drive, then straightens.
 	if _r_t < 1.4 and not dying:
 		var k := ease01(_r_t / 0.15) * (1.0 - ease01((_r_t - 1.05) / 0.35))
-		torso.rotation.x += 0.45 * k
-		hips.position.y -= 0.1 * k
-		_arm(arm_l, Vector3(-1.3, 0.0, 0.35), k)
-		_arm(arm_r, Vector3(-1.3, 0.0, -0.35), k)
+		var drive := sin(_r_t * 17.0) * k
+		_flap.rotation.x = lerpf(_flap.rotation.x, -1.05 + 0.12 * sin(time * 26.0), k)
+		_tow.rotation.x = lerpf(_tow.rotation.x, 1.05, k)
+		_lantern.rotation.x += 0.42 * k - 0.21 * drive
+		torso.rotation.z += 0.1 * drive
+		torso.rotation.x += 0.48 * k
+		hips.position.y -= 0.07 * k
+		_arm(arm_l, Vector3(-1.46 + 0.24 * drive, 0.0, 0.5), k)
+		_arm(arm_r, Vector3(-1.46 - 0.24 * drive, 0.0, -0.5), k)
 		head.rotation.x -= 0.3 * k
 		jaw = lerpf(jaw, 0.9, k)
 		for h in _hang:
@@ -207,7 +237,7 @@ func _pose(delta: float) -> void:
 		var c := _cast_pose()
 		glow += c.x
 		if c.y >= 0.0:
-			jaw = c.y
+			jaw = lerpf(jaw, c.y, ease01(cast_t() / 0.1) * cast_env())
 		if c.z >= 0.0:
 			buffer = c.z
 	for j in _jaws:
@@ -228,16 +258,23 @@ func _engine_motion(run: float, still: float) -> void:
 	if dying:
 		return
 	var ph := gait_phase
-	hips.position.y -= 0.05 * absf(sin(2.0 * ph)) * run
-	hips.rotation.z += 0.06 * sin(ph) * run
+	var drive := sin(2.0 * ph)
+	# Keep the extra dip shallow so the knees do not fold on each piston stroke.
+	hips.position.y -= 0.014 * drive * drive * run
+	hips.rotation.z += 0.02 * sin(ph) * run
 	torso.rotation.y *= 1.0 - run
 	torso.rotation.x += 0.26 * run
-	torso.rotation.z += 0.1 * sin(2.0 * ph) * run
+	torso.rotation.z += 0.03 * drive * run
 	leg_l.rotation.z += 0.06 * run
 	leg_r.rotation.z -= 0.06 * run
 	head.rotation.x -= 0.2 * run
-	arm_l.rotation = Vector3(-0.35 - 0.5 * sin(ph) * run, 0.0, 0.2 + 0.3 * cos(ph) * run)
-	arm_r.rotation = Vector3(-0.35 + 0.5 * sin(ph) * run, 0.0, -0.2 + 0.3 * cos(ph) * run)
+	# Keep the walking stroke inside the elbow's bend range (-0.45 to 0)
+	# so the buffers and chains do not snap as the claws swing through.
+	var center := lerpf(-0.35, -0.225, run)
+	var pump := 0.22 * sin(ph) * run
+	var swing := 0.25 * cos(ph) * run
+	arm_l.rotation = Vector3(center - pump, 0.0, 0.2 + swing)
+	arm_r.rotation = Vector3(center + pump, 0.0, -0.2 + swing)
 	var chug := sin(time * 13.0)
 	var piston := sin(time * 3.2)
 	# The chug lifts the frame off its feet (never pushes it down through
@@ -282,14 +319,18 @@ func _cast_pose() -> Vector3:
 		"Q":
 			# Hitch Chain: winds the right claw back, then flings it forward on
 			# its chain (the hanging chain whips straight out ahead).
-			var fling := ease01((t - 0.06) / 0.14)
-			_arm(arm_r, Vector3(lerpf(0.6, -1.65, fling), 0.0, -0.1), w)
-			torso.rotation.y += lerpf(-0.35, 0.3, fling) * w
+			var fling := ease01((t - 0.05) / 0.13)
+			var cast_weight := ease01(t / 0.065) * w
+			_lantern.rotation.z -= 0.36 * sin(PI * t) * w
+			_arm(arm_r, Vector3(lerpf(0.47, -1.73 + 0.36 * t, fling), 0.0, -0.1), cast_weight)
+			torso.rotation.y += lerpf(-0.35, 0.3, fling) * cast_weight
 			_hang[1].rotation.x = lerpf(_hang[1].rotation.x, -1.5, fling * w)
 			return Vector3(2.4 * w, lerpf(0.25, 0.9, fling), -1.0)
 		"W":
 			# Buffer: both claws come up in front, the buffer plates slide out.
 			var up := ease01(t / 0.15)
+			torso.rotation.x -= 0.19 * sin(PI * t) * w
+			_flap.rotation.x -= 0.46 * sin(PI * t) * w
 			_arm(arm_l, Vector3(-1.4, -0.35, 0.25), up * w)
 			_arm(arm_r, Vector3(-1.4, 0.35, -0.25), up * w)
 			hips.position.y -= 0.05 * up * w
@@ -297,10 +338,11 @@ func _cast_pose() -> Vector3:
 		"E":
 			# Drawbar: lunges, both claws forward and open, then yanks them back shut.
 			var lunge := ease01(t / 0.12)
-			var yank := ease01((t - 0.22) / 0.12)
-			torso.rotation.x += (0.35 * lunge - 0.25 * yank) * w
-			_arm(arm_l, Vector3(lerpf(-1.5, -0.7, yank), 0.0, 0.2), w)
-			_arm(arm_r, Vector3(lerpf(-1.5, -0.7, yank), 0.0, -0.2), w)
+			var yank := ease01((t - 0.16) / 0.16)
+			_tow.rotation.x += 0.36 * sin(TAU * t) * w
+			torso.rotation.x += (0.4 * lunge - 0.63 * yank) * w
+			_arm(arm_l, Vector3(lerpf(-1.62, -0.52, yank), 0.0, 0.46), lunge * w)
+			_arm(arm_r, Vector3(lerpf(-1.62, -0.52, yank), 0.0, -0.46), lunge * w)
 			return Vector3(2.6 * w, lerpf(0.9, 0.0, yank), -1.0)
 	return Vector3(0.0, -1.0, -1.0)
 
@@ -309,6 +351,10 @@ func _cast_pose() -> Vector3:
 ## engine stalls.
 func _death_extra(d: float) -> void:
 	var slack := ease01(d / 0.5)
+	var land := ease01((d - 0.4) / 0.44)
+	_flap.rotation.x = lerpf(_flap.rotation.x, 0.5, slack)
+	_lantern.rotation = _lantern.rotation.lerp(Vector3(0, 0, -1.28), land)
+	_tow.rotation = _tow.rotation.lerp(Vector3(0.32, 0, -1.37), land)
 	for h in _hang:
 		h.rotation = h.rotation.lerp(Vector3(0.0, 0.0, 0.0), slack)
 	for j in _jaws:

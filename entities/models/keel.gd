@@ -19,6 +19,11 @@ extends ChampionModel
 var _anchor: Node3D
 var _ring_mat: StandardMaterial3D
 var _ring: MeshInstance3D
+## The coat skirt hangs from these (his left, his right and the back): turn
+## them to swing it. The legs push the cloth aside on their own.
+var _coat_l: Node3D
+var _coat_r: Node3D
+var _coat_b: Node3D
 
 
 func _build() -> void:
@@ -42,6 +47,9 @@ func _build() -> void:
 	part(cyl(0.25, 0.36, 0.75, 8), mat_hull, Vector3(0, -0.2, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.05, 1.3, 0.02), mat_tint, Vector3(0.08, 0.1, 0.25), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.49, 0.04, 0.31), mat_team, Vector3(0, 0.36, 0), Vector3.ZERO, Vector3.ONE, torso)
+	_coat_l = pivot(Vector3(0.17, 0.2, 0), hips)
+	_coat_r = pivot(Vector3(-0.17, 0.2, 0), hips)
+	_coat_b = pivot(Vector3(0, 0.2, -0.14), hips)
 	# Peaked cap.
 	part(cyl(0.17, 0.15, 0.1, 12), mat_trim, Vector3(0, 0.13, 0), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.26, 0.02, 0.14), mat_trim, Vector3(0, 0.09, 0.14), Vector3.ZERO, Vector3.ONE, head)
@@ -61,75 +69,146 @@ func _build() -> void:
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	var still := idle_weight()
-	arm_r.rotation = Vector3(-0.3, 0, -0.5)
-	# Resting over the shoulder; idle, it rocks there and he cocks his head.
-	var swing := attack_kick * 1.4 + windup_blend * -0.3
-	var apos := Vector3(-0.32, 0.72, 0)
-	var arot := Vector3(-0.5 + swing + sin(time * 0.7) * 0.06 * still, 0, -0.25)
+	var sea := sin(time * 0.7) * still
+	var carry := Vector3(-0.5 + sea * 0.06, 0.0, -0.25)
+	arm_r.rotation = Vector3(-0.3, 0.0, -0.5)
 	head.rotation.z = sin(time * 0.4) * 0.08 * still
-	var ring := 1.0
+	# The authored carry pose is also the mesh bind pose.
+	if time == 0.0 and attack_kick == 0.0 and windup_blend == 0.0 and cast_pulse == 0.0:
+		_anchor.position = Vector3(-0.32, 0.72, 0.0)
+		_anchor.rotation = Vector3(-0.5, 0.0, -0.25)
+		_ring.scale = Vector3.ONE
+		_ring_mat.emission_energy_multiplier = 1.4
+		_coat_l.rotation = Vector3.ZERO
+		_coat_r.rotation = Vector3.ZERO
+		_coat_b.rotation = Vector3.ZERO
+		return
+	var pace := minf(stride_scale, 1.0)
+	var roll := sin(gait_phase - 0.47) * pace
+	var settle := sin(2.0 * gait_phase - 0.82) * pace
+	var scan := flourish()
+	carry += Vector3(0.13 * roll + 0.06 * settle, -0.1 * roll, 0.075 * roll - 0.07 * scan)
+	arm_r.rotation.x += 0.09 * roll + 0.034 * settle - 0.105 * scan
+	arm_l.rotation.x -= 0.13 * step
+	torso.rotation.z -= 0.048 * roll + 0.032 * scan
+	head.rotation.x -= 0.093 * scan
+	var grip := Vector3(-0.123, -0.611, -0.079)
+	var weapon := Basis.from_euler(carry)
+	var kick := attack_kick
+	var wind := windup_blend * (1.0 - ease01(kick / 0.42))
+	var hit := ease01(kick / 0.85)
+	var pass_by := sin(PI * ease01((1.0 - kick) / 0.48))
+	var hold := maxf(hit, wind)
+	# Slide from the carry handle to the wrapped grip as the shoulder loads.
+	# The hit is already extended at kick = 1. The wrists continue across.
+	_arm(arm_r, Vector3(-1.1, 0.0, -0.93), wind)
+	_arm(arm_r, Vector3(-1.53 + 0.28 * pass_by, 0.0, -0.13 + 0.48 * pass_by), hit)
+	_arm(arm_l, Vector3(-0.8, 0.0, -0.45), wind)
+	_arm(arm_l, Vector3(0.53, 0.0, 0.71), hit)
+	torso.rotation.y += -0.31 * wind + 0.28 * hit + 0.19 * pass_by
+	torso.rotation.x += -0.13 * wind + 0.19 * hit
+	head.rotation.y += 0.28 * wind - 0.31 * hit
+	var loaded := Basis.from_euler(Vector3(-0.92, -1.2, -0.42))
+	var impact := Basis.from_euler(Vector3(-1.42 + 0.17 * pass_by, -0.27 + 0.58 * pass_by, 0.04))
+	weapon = weapon.slerp(loaded, wind).slerp(impact, hit)
+	grip = grip.lerp(Vector3(0.0, 0.235, 0.0), ease01(hold * 1.4))
 	_ring_mat.emission_energy_multiplier = 1.4 + cast_pulse * 4.0
+	_ring.scale = Vector3.ONE
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.19) * cast_env()
+	var surge := sin(PI * ease01((t - 0.13) / 0.48))
+	var flare := 0.0
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Tow Cable: thrust out level, flukes first, then heaved back.
-			var thrust := ease01(t / 0.09)
-			var heave := ease01((t - 0.32) / 0.2)
-			arot = arot.lerp(Vector3(lerpf(-1.57, 0.35, heave), 0.0, -0.05), thrust * w)
-			apos = apos.lerp(Vector3(-0.36, lerpf(0.5, 0.72, heave), lerpf(0.66, 0.15, heave)), thrust * w)
-			_arm(arm_r, Vector3(lerpf(-1.4, -0.5, heave), 0.0, -0.1), thrust * w)
-			_arm(arm_l, Vector3(lerpf(-1.4, -0.6, heave), 0.0, -0.45), thrust * w)
-			torso.rotation.x += (0.2 * thrust * (1.0 - heave) - 0.3 * heave) * w
-			leg_l.rotation.x -= (0.35 * thrust * (1.0 - heave) - 0.2 * heave) * w
-			leg_r.rotation.x += (0.25 * thrust * (1.0 - heave) + 0.25 * heave) * w
+			# Step into the throw. The near hand hauls the cable back in two beats.
+			var haul := ease01((t - 0.29) / 0.39)
+			var reach := w * (1.0 - haul)
+			_arm(arm_r, Vector3(-1.48 + 0.75 * haul, 0.0, 0.11 - 0.56 * haul), w)
+			_arm(arm_l, Vector3(-1.46 + 0.86 * haul, 0.0, -0.99 + 1.26 * haul), w)
+			torso.rotation.x += (0.24 - 0.53 * haul) * w
+			torso.rotation.y += (0.17 - 0.38 * haul) * w
+			leg_l.rotation.x -= 0.31 * reach
+			leg_r.rotation.x += 0.24 * reach
+			var throw_basis := Basis.from_euler(Vector3(-1.65 + 1.27 * haul, -0.18 - 0.31 * haul, -0.06))
+			weapon = weapon.slerp(throw_basis, w)
+			grip = grip.lerp(Vector3(0.0, 0.12 - 0.38 * haul, 0.0), w)
+			flare = 0.13 * surge
 		"W":
-			# Brace: the anchor across his chest like a bar, legs set wide.
-			var bar := ease01(t / 0.1)
-			arot = arot.lerp(Vector3(0.0, 0.0, PI * 0.5), bar * w)
-			apos = apos.lerp(Vector3(-0.1, 0.45, 0.42), bar * w)
-			_arm(arm_r, Vector3(-1.15, 0.0, 0.12), bar * w)
-			_arm(arm_l, Vector3(-1.15, 0.0, -0.12), bar * w)
-			hips.position.y -= 0.1 * bar * w
-			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - bar * w), 0, 0.2 * bar * w)
-			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - bar * w), 0, -0.2 * bar * w)
-			torso.rotation.x += 0.1 * bar * w
-			head.rotation.x += 0.1 * bar * w
+			# The shaft bridges both palms as his weight settles behind it.
+			_arm(arm_r, Vector3(-1.51 + 0.22 * surge, 0.0, 0.08), w)
+			_arm(arm_l, Vector3(-1.33 + 0.24 * surge, 0.0, -0.13), w)
+			hips.position.y -= (0.048 + 0.023 * surge) * w
+			torso.rotation.x += (0.08 + 0.12 * surge) * w
+			leg_l.rotation.z += 0.23 * w
+			leg_r.rotation.z -= 0.23 * w
+			weapon = weapon.slerp(_crossbar(), w)
+			grip = grip.lerp(Vector3(0.0, 0.26, 0.0), w)
+			flare = 0.08 * surge
 		"E":
-			# Anchor Drop: a sidearm hammer swing. He winds the anchor out to his
-			# right, flukes trailing at hip height, then whips it round in front of
-			# him with both hands on the ring, hips sinking into a wide stance.
-			var wind := ease01(t / 0.07)
-			var whip := ease01((t - 0.07) / 0.09)
-			var yaw := lerpf(-1.25, 0.65, whip)
-			var dir := Vector3(sin(yaw), 0.0, cos(yaw))
-			arot = arot.lerp(Vector3(-1.57, yaw, 0.0), wind * w)
-			apos = apos.lerp(Vector3(-0.15, 0.3, 0.32) + dir * 0.75, wind * w)
-			torso.rotation.y += lerpf(-0.6, 0.5, whip) * wind * w
-			torso.rotation.x += 0.15 * wind * w
-			_arm(arm_r, Vector3(-0.95, 0.0, lerpf(-0.55, 0.25, whip)), wind * w)
-			_arm(arm_l, Vector3(-0.95, 0.0, lerpf(-0.75, 0.05, whip)), wind * w)
-			hips.position.y -= 0.12 * wind * w
-			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - wind * w), 0, 0.28 * wind * w)
-			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - wind * w), 0, -0.28 * wind * w)
+			# Wide, low sweep, followed by a delayed turn of the coat.
+			var sweep := ease01((t - 0.04) / 0.16)
+			var load_up := ease01(t / 0.098) * cast_env()
+			_arm(arm_r, Vector3(-1.38 + 0.22 * sweep, 0.0, -0.12 + 0.48 * sweep), load_up)
+			_arm(arm_l, Vector3(-1.43 + 0.21 * sweep, 0.0, -1.08), load_up)
+			torso.rotation.y += (-0.62 + 1.31 * sweep) * load_up
+			torso.rotation.x += (0.09 + 0.16 * sweep) * w
+			hips.position.y -= 0.069 * w
+			leg_l.rotation.z += 0.28 * w
+			leg_r.rotation.z -= 0.28 * w
+			var along := (_palm(arm_l) - _palm(arm_r)).normalized()
+			var across := along.cross(Vector3.UP).normalized()
+			var swing := Basis(across, along, across.cross(along))
+			weapon = weapon.slerp(swing, load_up)
+			grip = grip.lerp(Vector3(0.0, 0.049, 0.0), load_up)
+			flare = 0.27 * w
 		"R":
-			# Last Line: hoisted straight up, ring blazing, left arm out wide behind.
-			var hoist := ease01(t / 0.14)
-			arot = arot.lerp(Vector3(0.0, 0.0, 0.0), hoist * w)
-			apos = apos.lerp(Vector3(-0.3, 1.5, 0.05), hoist * w)
-			_arm(arm_r, Vector3(-2.95, 0.0, -0.12), hoist * w)
-			_arm(arm_l, Vector3(0.55, 0.0, 1.2), hoist * w)
-			torso.rotation.x -= 0.18 * hoist * w
-			head.rotation.x -= 0.35 * hoist * w
-			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - hoist * w), 0, 0.15 * hoist * w)
-			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - hoist * w), 0, -0.15 * hoist * w)
-			ring = 1.0 + 1.0 * hoist * w
-			_ring_mat.emission_energy_multiplier += 3.0 * hoist * w
-	_anchor.position = apos
-	_anchor.rotation = arot
-	_ring.scale = Vector3.ONE * ring
+			# Lift, catch the weight, then open the free arm over the convoy.
+			var raise_arm := ease01(t / 0.18) * cast_env()
+			_arm(arm_r, Vector3(-2.89 + 0.17 * surge, 0.0, -0.24), raise_arm)
+			_arm(arm_l, Vector3(0.39, 0.0, 1.34 + 0.23 * surge), w)
+			torso.rotation.x -= (0.19 - 0.08 * surge) * w
+			head.rotation.x -= 0.36 * w
+			leg_l.rotation.z += 0.16 * w
+			leg_r.rotation.z -= 0.16 * w
+			weapon = weapon.slerp(Basis.from_euler(Vector3(-0.19 + 0.21 * surge, 0.0, 0.09)), raise_arm)
+			grip = grip.lerp(Vector3(0.0, 0.215, 0.0), raise_arm)
+			_ring.scale = Vector3.ONE * (1.0 + raise_arm)
+			_ring_mat.emission_energy_multiplier += 3.0 * raise_arm
+			flare = 0.21 * surge
 	if cast_pulse > 0.0:
 		_feet_on_floor()
+	_coat_motion(flare + 0.13 * pass_by, hit - wind)
+	_anchor.basis = weapon
+	_anchor.position = Vector3(-0.32, 0.72, 0.0).lerp(_palm(arm_r) - weapon * grip, ease01(time / 0.24))
+
+
+## Match the elbow that SculptedBody bends after the pose, in shoulder space.
+func _palm(arm: Node3D) -> Vector3:
+	var pitch := arm.rotation.x
+	var swing := clampf(-pitch / 0.45, 0.0, 1.0)
+	var bend := -(SculptedBody.ELBOW_REST + SculptedBody.ELBOW_SWING * swing) * (1.0 - smoothstep(0.75, 1.35, absf(pitch)))
+	var elbow := Vector3(0.0, -0.29, 0.0)
+	var hand := hand_r if arm == arm_r else hand_l
+	return arm.transform * (elbow + Basis(Vector3.RIGHT, bend) * (hand.position - elbow))
+
+
+## Keep both hands on Brace even while the elbows relax.
+func _crossbar() -> Basis:
+	var along := (_palm(arm_r) - _palm(arm_l)).normalized()
+	var across := along.cross(Vector3.BACK).normalized()
+	return Basis(across, along, across.cross(along))
+
+
+func _coat_motion(flare: float, turn: float) -> void:
+	var travel := minf(stride_scale, 1.0)
+	var trail := sin(gait_phase - 0.71) * travel
+	var roll := sin(gait_phase - 1.07) * travel
+	var wake := travel * (0.22 + 0.09 * sin(2.0 * gait_phase - 0.93))
+	var drift := 0.035 * sin(1.5 * time) * idle_weight()
+	var spread := 0.06 * travel + 0.47 * flare
+	_coat_l.rotation = Vector3(wake + 0.17 * trail + drift, -0.14 * turn, spread + 0.07 * roll)
+	_coat_r.rotation = Vector3(wake - 0.17 * trail + drift, -0.14 * turn, -spread + 0.07 * roll)
+	_coat_b.rotation = Vector3(wake + flare + drift, -0.21 * turn, 0.13 * roll)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
@@ -164,4 +243,11 @@ func _death_extra(d: float) -> void:
 	var mid := start.interpolate_with(rest, fall)
 	# Lifted on the way, so its long shaft swings clear of the floor.
 	mid.origin.y += 0.7 * sin(PI * fall)
+	# One short rebound after the iron lands. Let the tails fan out and settle.
+	var bounce := sin(PI * clampf((d - 0.65) / 0.12, 0.0, 1.0))
+	mid.origin.y += 0.055 * bounce
+	var fan := sin(PI * ease01((d - 0.2) / 0.64))
+	_coat_l.rotation = Vector3(-0.12 * fan, 0.0, 0.23 * fan)
+	_coat_r.rotation = Vector3(-0.12 * fan, 0.0, -0.23 * fan)
+	_coat_b.rotation = Vector3(-0.18 * fan, 0.0, 0.0)
 	_anchor.transform = torso_tf.affine_inverse() * mid

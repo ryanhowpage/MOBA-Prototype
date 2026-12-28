@@ -1,6 +1,6 @@
 class_name ItemsScreen
 extends Control
-## "Items And Builds", opened from the main menu: an item browser and a build
+## The Collection's "Items And Builds" tab: an item browser and a build
 ## creator on one screen, laid out like the Voyagers screen. Fits 1280x720
 ## and up.
 ##
@@ -92,7 +92,6 @@ var _reactor: ReactorPanel = null
 ## Off in tests: the Reactor panel reads and writes no saved pages.
 var reactor_saves := true
 var _left: Control
-var _title: Label
 var _right: Control
 var _v_splash: TextureRect
 var _v_portrait: TextureRect
@@ -134,6 +133,7 @@ var _active_row := -1
 
 
 func _ready() -> void:
+	add_to_group(SettingsSync.EDITORS)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_champions = ChampionSelect.find_champions()
@@ -150,7 +150,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _reactor != null:
+	if _reactor != null or not is_visible_in_tree():
 		return
 	if event.is_action_pressed("main_menu") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -188,7 +188,8 @@ func _build() -> void:
 	add_child(bg)
 	var margin := MarginContainer.new()
 	margin.name = "Margin"
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Resizing from wide to compact releases the old column minimums after layout.
+	margin.minimum_size_changed.connect(func(): margin.size = size / margin.scale)
 	add_child(margin)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", DarkRelay.SP_3)
@@ -206,13 +207,14 @@ func _apply_layout() -> void:
 		return
 	var compact := size.x < 1600.0 or size.y < 900.0
 	var margin := get_node("Margin") as MarginContainer
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12 if compact else 24)
+	# Keep the compact three columns together even at 200% UI scale.
+	var fit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.01, 1.0)
+	margin.scale = Vector2.ONE * fit
+	margin.size = size / fit
 	_left.custom_minimum_size.x = 292 if compact else 380
 	_right.custom_minimum_size.x = 372 if compact else 460
 	_details.custom_minimum_size.y = 214 if compact else 262
 	_d_side.custom_minimum_size.x = 210 if compact else 300
-	_title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if compact else DarkRelay.FS_TITLE + 4)
 	_d_icon.custom_minimum_size = Vector2.ONE * (60 if compact else DETAIL_ICON)
 	for b: Button in _class_buttons.values():
 		b.add_theme_font_size_override("font_size", 13 if compact else DarkRelay.FS_BODY)
@@ -235,20 +237,6 @@ func _build_left() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", DarkRelay.SP_3)
 	panel.add_child(col)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", DarkRelay.SP_3)
-	col.add_child(header)
-	var back := _button("Back")
-	back.tooltip_text = "Back to the main menu (Esc)."
-	back.custom_minimum_size = Vector2(72, DarkRelay.H_MD)
-	back.pressed.connect(close)
-	header.add_child(back)
-	_title = DarkRelay.title_label("Items And Builds", DarkRelay.FS_TITLE + 4)
-	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_title.custom_minimum_size.x = 60
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_title)
 
 	# The Voyager card: splash behind, portrait, name, title and chips.
 	var card := PanelContainer.new()
@@ -793,15 +781,13 @@ func clear_filters() -> void:
 
 func _apply_filters() -> void:
 	var query := _search.text.strip_edges().to_lower()
+	var chips := ShopPanel.stat_chips() if query != "" else []
 	var shown := 0
 	var per_tier := {}
 	for it: ItemData in Shop.all_items():
 		var ok := Shop.in_class(it, class_tab) and ShopPanel.stat_tab_matches(stat_tab, it)
 		if ok and query != "":
-			# Stat text too, so "NRG" or "lifesteal" finds the items that give it
-			# (the in-match shop searches it the same way).
-			var hay := ("%s %s %s %s" % [it.display_name, it.identity, it.description, it.stat_text()]).to_lower()
-			ok = hay.contains(query)
+			ok = ShopPanel.matches_search(it, query, chips)
 		(_tiles[it.id] as Button).visible = ok
 		if ok:
 			shown += 1
@@ -911,6 +897,7 @@ func _show_details() -> void:
 	for it: ItemData in into:
 		var b := _button("")
 		b.icon = it.icon
+		b.theme_type_variation = DarkRelay.ICON_BUTTON
 		b.expand_icon = true
 		b.flat = true
 		b.custom_minimum_size = Vector2(36, 36)
@@ -1349,8 +1336,33 @@ func _group_roles() -> void:
 	build_ids = ordered
 
 
+# Gold paid at each step of build_ids (same order), for the curve and role
+# totals. By step, not id: a loaded build can list an item twice.
+var _step_costs: Array[int] = []
+
+
+func _consume_parts(it: ItemData, held: Array) -> int:
+	var credit := 0
+	for id in it.recipe:
+		var part := Shop.get_item(id)
+		if part == null:
+			continue
+		if held.has(id):
+			held.erase(id)
+			credit += part.cost
+		else:
+			credit += _consume_parts(part, held)
+	return credit
+
+
 func _refresh_build() -> void:
 	_group_roles()
+	var held := []
+	_step_costs.clear()
+	for id in build_ids:
+		var item := Shop.get_item(id)
+		_step_costs.append(maxi(0, item.cost - _consume_parts(item, held)))
+		held.append(id)
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
@@ -1366,9 +1378,11 @@ func _refresh_build() -> void:
 
 	var total := 0
 	var sum := ItemData.new()
-	for id in build_ids:
+	for cost in _step_costs:
+		total += cost
+	# Only items left after the last upgrade give stats.
+	for id in held:
 		var it := Shop.get_item(id)
-		total += it.cost
 		if it.tier == "starter":
 			continue
 		for f in ItemData.STAT_FIELDS:
@@ -1394,9 +1408,9 @@ func _refresh_build() -> void:
 func _group_header(role: String) -> Control:
 	var row := HBoxContainer.new()
 	var gold := 0
-	for id in build_ids:
-		if _roles.get(id) == role:
-			gold += Shop.get_item(id).cost
+	for i in build_ids.size():
+		if _roles.get(build_ids[i]) == role:
+			gold += _step_costs[i]
 	var t := DarkRelay.caps_label(SavedBuilds.ROLE_LABELS[role], COL_DIM)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(t)
@@ -1417,7 +1431,11 @@ func _make_row(index: int, it: ItemData) -> Control:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_active_row = index
 			select_item(it)
-			_refresh_build())
+			# Keep the pressed row alive until Godot starts the drag.
+			for sibling in _rows.get_children():
+				if sibling is PanelContainer:
+					var style := sibling.get_theme_stylebox("panel") as StyleBoxFlat
+					style.border_color = DarkRelay.UI_LINE if sibling == panel else DarkRelay.HULL_EDGE)
 	panel.set_drag_forwarding(
 		func(_at: Vector2) -> Variant:
 			var preview := TextureRect.new()
@@ -1472,7 +1490,7 @@ func _make_row(index: int, it: ItemData) -> Control:
 	w.custom_minimum_size.x = 30
 	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(w)
-	var price := DarkRelay.label(str(it.cost), 12, COL_GOLD)
+	var price := DarkRelay.label(str(_step_costs[index]), 12, COL_GOLD)
 	price.add_theme_font_override("font", DarkRelay.ui_font(600))
 	bottom.add_child(price)
 	row.add_child(_role_toggle(it))
@@ -1568,15 +1586,15 @@ func _draw_curve() -> void:
 		var c: Color = (cols[seg] as Color).lerp(cols[mini(seg + 1, cols.size() - 1)], t * (cols.size() - 1) - seg)
 		_curve.draw_rect(Rect2(bar.position.x + bar.size.x * t, bar_y, bar.size.x / steps + 1, 6), c)
 	var total := 0
-	for id in build_ids:
-		total += Shop.get_item(id).cost
+	for cost in _step_costs:
+		total += cost
 	if total <= 0:
 		return
 	var spent := 0
 	var icon := 24.0
-	for id in build_ids:
-		var it := Shop.get_item(id)
-		spent += it.cost
+	for i in build_ids.size():
+		var it := Shop.get_item(build_ids[i])
+		spent += _step_costs[i]
 		var x := clampf(w * spent / total, icon, w)
 		_curve.draw_line(Vector2(x - icon * 0.5, icon + 2), Vector2(x - icon * 0.5, bar_y), COL_HINT, 2)
 		if it.icon != null:
@@ -1744,6 +1762,7 @@ func _rail_button(t: String) -> Button:
 func _glyph_btn(kind: String) -> Button:
 	var b := _button("")
 	b.icon = DarkRelay.glyph_icon(kind)
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.custom_minimum_size = Vector2(26, 26)
 	return b

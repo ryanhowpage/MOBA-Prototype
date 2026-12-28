@@ -55,7 +55,7 @@ static func landed(c, t, gun: String, true_shot: bool) -> void:
 	if t.alive and gun != "R":
 		t.apply_shred(p.shred_pct, 1, int(c.passive_value("shred_max_stacks")), p.duration)
 	if true_shot and t.alive and not t.is_structure and not t.is_ward:
-		t.take_damage(p.tally_true * t.max_hp, c, Unit.DMG_TRUE)
+		t.take_damage_as(p, p.tally_true * t.max_hp, c, Unit.DMG_TRUE)
 
 
 static func takedown(c) -> void:
@@ -81,7 +81,14 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			c.add_timed_stats(a.kind, {"attack_damage": a.gun_kin}, a.duration)
 
 
+## Hot Mags: she shoots while she walks, on move and attack-move orders.
+static func shoots_walking(c) -> bool:
+	return c.timed_stats.has("hot_mags")
+
+
 static func moving_target(c):
+	if c.attack_move_dest != null:
+		return _attack_move_target(c)
 	var last = c.last_attack_target
 	if is_instance_valid(last) and last.alive and last.targetable and last.team != c.team and Game.can_see(c.team, last) and c.in_attack_range(last):
 		return last
@@ -95,6 +102,16 @@ static func moving_target(c):
 			best = t
 			nearest = dist
 	return best
+
+
+## On an attack-move she shoots whatever it would pick (minions too), and stays
+## on that target until it dies, hides or leaves range.
+static func _attack_move_target(c):
+	var pick = c._attack_move_pick
+	if not (is_instance_valid(pick) and pick.alive and pick.targetable and pick.team != c.team and Game.can_see(c.team, pick) and c.in_attack_range(pick)):
+		pick = c.attack_move_candidate()
+		c._attack_move_pick = pick
+	return pick
 
 
 ## Stop at the first wall along the knockback, including thin terrain.

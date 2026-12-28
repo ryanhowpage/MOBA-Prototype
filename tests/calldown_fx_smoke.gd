@@ -51,6 +51,12 @@ func _run() -> void:
 	pod.global_position = p
 	_check(pod.get_child_count() > 4, "pod model builds")
 	CalldownFx.pod_open(pod)
+	var before := get_tree().get_nodes_in_group("ability_fx").size()
+	CalldownFx.pod_break(p)
+	_check(get_tree().get_nodes_in_group("ability_fx").size() == before + 1, "a spent pod comes apart")
+	var ship := DropshipModel.build(Color.BLUE)
+	_check(ship.get_node("Engines").get_child_count() == 4 and ship.get_node_or_null("Winch") != null, "dropship builds with four engines and a winch")
+	ship.free()
 	var sat := CalldownFx.satellite_model()
 	_check(sat.get_child_count() > 4, "satellite model builds")
 	sat.free()

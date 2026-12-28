@@ -65,6 +65,8 @@ var camp = null
 var _gank_until := 0.0
 var _next_gank_at := 0.0
 var _last_hp := 0.0
+## Private route estimates for camps seen empty without a witnessed clear.
+var _camp_retry_at := {}
 var _hurt_at := -99.0
 
 
@@ -380,9 +382,18 @@ func _enemy_farmer_away(p: Vector3) -> bool:
 ## typed camps (bot_tuning camp_bonus: the Overclock Sentinel buff first).
 func _known_wait(c) -> float:
 	if c.shown_up(champ.team):
+		_camp_retry_at.erase(c)
 		return 0.0
 	var spawn: float = c.known_spawn_at[champ.team]
-	return maxf(0.0, spawn - Game.match_time) if spawn >= 0.0 else INF
+	if spawn >= 0.0:
+		_camp_retry_at.erase(c)
+	else:
+		# Use the team's last look when first planning. An unseen clear can
+		# also touch _seen_at, so only a fresh look can renew an estimate.
+		if not _camp_retry_at.has(c) or (Game.match_time >= _camp_retry_at[c] and c._spot_seen(champ.team)):
+			_camp_retry_at[c] = c._seen_at[champ.team] + c.respawn_s
+		spawn = _camp_retry_at[c]
+	return maxf(0.0, spawn - Game.match_time)
 
 
 func _route_cost(c) -> float:

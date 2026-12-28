@@ -6,6 +6,7 @@ extends Node3D
 ##   godot --path . res://tools/voyager_meshes/stage.tscn -- ids=astronaut,keel out=/tmp/vm_renders
 ## (needs a display: run under xvfb-run with a Vulkan driver such as lavapipe)
 
+const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
 const DT := 1.0 / 60.0
 var _out := "/tmp/vm_renders"
 var _ids: Array = []
@@ -63,8 +64,7 @@ func _stage() -> void:
 
 func _make(id: String, sculpted: bool, team := Game.TEAM_BLUE) -> ChampionModel:
 	SculptedBody.enabled = sculpted
-	var data: ChampionData = load("res://data/%s.tres" % id)
-	var m := ChampionModel.create(data, Game.team_color(team))
+	var m := AnyModel.create(id, Game.team_color(team))
 	SculptedBody.enabled = true
 	add_child(m)
 	var ring := ArtDirection.team_ring(team, Game.team_color(team), 0.62)
