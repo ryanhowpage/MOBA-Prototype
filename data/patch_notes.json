@@ -2,6 +2,42 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Coupler",
+			"title": "Voyagers: Coupler",
+			"order": 0,
+			"notes": [
+				"New passive, Right Of Way: Coupler walks through minions. After 3 s of moving, Coupler's next attack rams its target back 1.5 m for 30 (+5 per level) bonus kinetic damage. It doesn't work on structures.",
+				"The old passive, Slack, is now part of Hitch Chain (Q): linked enemies share crowd control for 30 / 35 / 40 / 45% of its duration (was 40% at every rank).",
+				"The Tight Links talent raises that to 45 / 50 / 55 / 60% (was 55%)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Photon",
+			"title": "Voyagers: Photon",
+			"order": 1,
+			"notes": [
+				"New passive, Focal Length: attacks deal more damage the farther away the target is, from none within 2 m up to 12% at 5.8 m or more.",
+				"The old passive, Reflection, is now part of Place Mirror (Q): attacks that bounce off a mirror deal 35 / 40 / 45 / 50% damage (was 50% at every rank)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Salvor",
+			"title": "Voyagers: Salvor",
+			"order": 2,
+			"notes": [
+				"New passive, Scrap Plating, replaces Heavy Haul (abilities slowed by 30% for 1.5 s). Each time Salvor or an ally stuns, roots or slows an enemy Voyager within 8 m of Salvor, Salvor gains 4 Kinetic Resist and Energy Resist for 6 s, up to 5 times. The same enemy counts at most once per second."
+			]
+		},
+		{
 			"date": "2026-12-27",
 			"patch": "0.18",
 			"group": "New",
