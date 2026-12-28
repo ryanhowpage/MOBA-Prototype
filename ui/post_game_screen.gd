@@ -76,6 +76,8 @@ const REASONS := {
 	"crowd_control": "Crowd control", "vision": "Vision",
 }
 
+static var _voyagers := {}  # resource path -> ChampionData or null
+
 var rows: Array = []
 var winner_team := -1
 ## The viewer's champion id (net id online, instance id offline), for "(you)".
@@ -86,6 +88,7 @@ var match_seconds := 0.0
 var online := false
 ## Online: seconds until the server goes back to the lobby (counts down).
 var next_draft_in := -1.0
+var _replaying := false
 
 ## "" (no strip), "wait", "none" or "done": the XP this match paid.
 var _xp_phase := ""
@@ -107,10 +110,12 @@ var reporting := false
 
 var _flag_rects := []  ## [Rect2 in pixels, row]
 var _row_rects := []  ## [Rect2, row] for hover tooltips
+var _panel: StyleBoxFlat
 ## WIDTH, and the flag column when there is one.
 var _w := WIDTH
 var _s := 1.0  ## Design units to pixels (fit_screen).
 var _buttons: HBoxContainer
+var _key_version := Keybinds.version
 ## The Top Plays tab, or null when the match has none to show.
 var plays: TopPlaysView = null
 ## The dark layer behind the screen.
@@ -122,6 +127,11 @@ var _notice := ["", Color.WHITE, 0]
 ## Single player: show the Change Voyager button (off in the Practice Range).
 var can_change_voyager := true
 
+## A new player's next match (core/first_matches.gd), 0 outside the plan. From
+## 2 on, a short summary opens in the table's place.
+var next_match := 0
+var _summary: FirstMatchResults = null
+
 ## Single player footer buttons (the restart and champion_select keys and
 ## Esc still work).
 signal play_again_pressed
@@ -131,10 +141,30 @@ signal main_menu_pressed
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	_panel = DarkRelay.window_style()
+	_panel.bg_color.a = 0.97
 	_compute_best()
 	if not online:
 		_build_buttons()
+	if next_match > 1:
+		_build_summary()
 	fit_screen()
+
+
+func _build_summary() -> void:
+	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == me_id)
+	_summary = FirstMatchResults.make(mine[0] if not mine.is_empty() else {}, next_match)
+	add_child(_summary)
+	var back := _button(_buttons, "Show Summary", "PostGameSummary", "Back to how you did and what your next match adds.")
+	_buttons.move_child(back, 0)
+	back.hide()
+	var swap := func(table: bool) -> void:
+		_summary.visible = not table
+		back.visible = table
+		fit_screen()
+		queue_redraw()
+	_summary.table_pressed.connect(swap.bind(true))
+	back.pressed.connect(swap.bind(false))
 
 
 func _build_buttons() -> void:
@@ -144,12 +174,16 @@ func _build_buttons() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 8)
 	add_child(row)
-	var again := _button(row, "Play Again", "PostGamePlayAgain", "Same Voyager, new match. Key: %s" % Keybinds.label("restart"))
+	var again := _button(row, "Play Again", "PostGamePlayAgain", "")
 	DarkRelay.make_primary(again)
+	if next_match > 1:
+		again.text = "Play Match %d" % next_match
+		again.custom_minimum_size.x = 240
 	again.pressed.connect(func() -> void: play_again_pressed.emit())
 	if can_change_voyager:
-		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "Back to Voyager select. Key: %s" % Keybinds.label("champion_select"))
+		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "")
 		change.pressed.connect(func() -> void: change_voyager_pressed.emit())
+	_refresh_shortcuts()
 	var menu := _button(row, "Main Menu", "PostGameMainMenu", "Back to the main menu.")
 	menu.pressed.connect(func() -> void: main_menu_pressed.emit())
 
@@ -188,6 +222,10 @@ func fit_screen() -> void:
 	position = ((view - size) * 0.5).round()
 	if plays != null:
 		plays.fit(_s)
+	if _summary != null:
+		_summary.scale = Vector2.ONE * _s
+		_summary.position = Vector2(FirstMatchResults.SIDE, HERO_H + 16.0) * _s
+		_summary.size = Vector2(_w - FirstMatchResults.SIDE * 2.0, h - HERO_H - FOOT_H - 24.0)
 	if _buttons != null:
 		var want := _buttons.get_combined_minimum_size()
 		_buttons.size = want
@@ -291,6 +329,9 @@ func show_ranked(last: Dictionary) -> void:
 
 ## A delayed viewer leaving can shorten the wait after the screen opens.
 func follow_results(net: DedicatedServer) -> void:
+	_replaying = net.replaying
+	if _replaying:
+		return
 	next_draft_in = net.results_time
 	net.lobby_received.connect(_sync_results)
 
@@ -300,7 +341,19 @@ func _sync_results(info: Dictionary) -> void:
 		next_draft_in = minf(next_draft_in, info.results_left)
 
 
+func _refresh_shortcuts() -> void:
+	_key_version = Keybinds.version
+	var again: Button = _buttons.get_node("PostGamePlayAgain")
+	var tip := "Opens Voyager select with your new choices." if next_match > 2 else "Same Voyager, new match."
+	again.tooltip_text = "%s Key: %s" % [tip, Keybinds.label("restart")]
+	var change: Button = _buttons.get_node_or_null("PostGameChangeVoyager")
+	if change != null:
+		change.tooltip_text = "Back to Voyager select. Key: %s" % Keybinds.label("champion_select")
+
+
 func _process(delta: float) -> void:
+	if _buttons != null and _key_version != Keybinds.version:
+		_refresh_shortcuts()
 	# The Top Plays speed time up and stop it; the countdown isn't part of them.
 	var now := Time.get_ticks_usec()
 	if plays != null and _last_usec > 0:
@@ -362,10 +415,6 @@ func _compute_best() -> void:
 		_best[key] = b
 
 
-static func team_color(t: int) -> Color:
-	return Game.team_color(t)
-
-
 static func team_name(t: int) -> String:
 	if Game.is_team(t):
 		return "%s Team" % Game.team_name(t)
@@ -410,12 +459,10 @@ func _draw() -> void:
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
 	var h := height()
-	var box := DarkRelay.window_style()
-	box.bg_color.a = 0.97
-	draw_style_box(box, Rect2(0, 0, _w, h))
+	draw_style_box(_panel, Rect2(0, 0, _w, h))
 	var font := get_theme_default_font()
 	_draw_hero(font)
-	if plays == null or plays.tab == TopPlaysView.SCOREBOARD:
+	if (plays == null or plays.tab == TopPlaysView.SCOREBOARD) and (_summary == null or not _summary.visible):
 		_draw_table(font, HERO_H + (TopPlaysView.TAB_H if plays != null else 0.0))
 	if _xp_phase != "":
 		_draw_xp(font, h - FOOT_H - XP_H)
@@ -423,7 +470,9 @@ func _draw() -> void:
 	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
 		hint = "Space: next play      " + hint
 	if online:
-		hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
+		if not _replaying:
+			hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon")
+		hint += "      Esc opens the menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(_w - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	var noticed: bool = Time.get_ticks_msec() < _notice[2]
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), _notice[0] if noticed else hint, 14, _notice[1] if noticed else COL_DIM)
@@ -453,7 +502,7 @@ func _draw_table(font: Font, y: float) -> void:
 			_draw_row(font, team_rows[i], y, i)
 			y += ROW_H
 		# The team's color is an edge down its rows, never a fill.
-		draw_rect(Rect2(8, top + 4, 3, y - top - 6), team_color(t))
+		draw_rect(Rect2(8, top + 4, 3, y - top - 6), Game.team_color(t))
 
 
 ## Your account level, its bar filling up, and what the match paid.
@@ -550,7 +599,7 @@ func _draw_hero(font: Font) -> void:
 		for r in rows:
 			if int(r.team) == t:
 				kills += int(r.kills)
-		var col := team_color(t).lightened(0.25)
+		var col := Game.team_color(t).lightened(0.25)
 		var n := str(kills)
 		_text(big, Vector2(x, 144), n, 34, col)
 		x += _text_w(big, n, 34) + 10
@@ -565,8 +614,8 @@ func _draw_hero(font: Font) -> void:
 ## panel on the left and at the bottom so the text over it stays readable.
 func _draw_hero_art(r: Dictionary) -> void:
 	var path: String = r.get("champion", "")
-	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
-	var tex: Texture2D = AbilityIcons.splash(d) if d is ChampionData else null
+	var d := _voyager(path)
+	var tex: Texture2D = AbilityIcons.splash(d) if d != null else null
 	if tex == null:
 		return
 	var left := MVP_X + 60.0
@@ -598,7 +647,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 	var bold := DarkRelay.ui_font(700)
 	draw_rect(Rect2(x, 23, 42, 19), COL_GOLD)
 	_text(bold, Vector2(x, 37), "MVP", 12, DarkRelay.VOID, HORIZONTAL_ALIGNMENT_CENTER, 42)
-	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, team_color(int(r.team)).lightened(0.3))
+	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, Game.team_color(int(r.team)).lightened(0.3))
 	var head := DarkRelay.display_font(true)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
 	var name_fs := 34
@@ -626,7 +675,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 			draw_rect(chip, Color(DarkRelay.VOID, 0.82))
 			draw_rect(chip, Color(COL_ACE, 0.5), false, 1.0)
 			_text(bold, chip.position + Vector2(10, 17), "ACE", 12, COL_ACE)
-			_text(bold, chip.position + Vector2(46, 17), ace, 13, team_color(int(other.team)).lightened(0.3))
+			_text(bold, chip.position + Vector2(46, 17), ace, 13, Game.team_color(int(other.team)).lightened(0.3))
 			break
 
 
@@ -664,16 +713,19 @@ func _is_me(r: Dictionary) -> bool:
 	return int(r.id) == me_id
 
 
-## Row `r`'s Voyager portrait (AbilityIcons.portrait, from the row's
-## "champion" resource path).
-func _draw_portrait(r: Dictionary, rect: Rect2) -> void:
-	draw_voyager(self, r.get("champion", ""), rect)
+## The Voyager at a resource path, or null. Kept, so the screen doesn't look
+## the file up again each time it draws.
+static func _voyager(path: String) -> ChampionData:
+	if not _voyagers.has(path):
+		_voyagers[path] = load(path) as ChampionData if path != "" and ResourceLoader.exists(path) else null
+	return _voyagers[path]
 
 
+## A Voyager's portrait (AbilityIcons.portrait), from its resource path.
 static func draw_voyager(on: CanvasItem, path: String, rect: Rect2) -> void:
 	on.draw_rect(rect, DarkRelay.HULL)
-	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
-	if d is ChampionData:
+	var d := _voyager(path)
+	if d != null:
 		on.draw_texture_rect(AbilityIcons.portrait(d), rect, false)
 	on.draw_rect(rect, Color(DarkRelay.HULL_EDGE, 1.0), false, 1.0)
 
@@ -688,7 +740,7 @@ func _draw_team_head(font: Font, t: int, team_rows: Array, y: float) -> void:
 		dmg += column_value(r, "damage")
 		towers += int(r.towers)
 	var bold := DarkRelay.ui_font(700)
-	_text(bold, Vector2(20, y + 21), team_name(t), DarkRelay.FS_BODY, team_color(t).lightened(0.3))
+	_text(bold, Vector2(20, y + 21), team_name(t), DarkRelay.FS_BODY, Game.team_color(t).lightened(0.3))
 	_text(font, Vector2(20 + _text_w(bold, team_name(t), DarkRelay.FS_BODY) + 16, y + 21),
 		"%s gold   ·   %s damage   ·   %d tower takedowns" % [fmt(gold), fmt(dmg), towers], 12, COL_DIM)
 
@@ -705,7 +757,7 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 		draw_rect(rect, Color(COL_GOLD, 0.10))
 	var base := y + 22
 	var c0: Array = COLUMNS[0]
-	_draw_portrait(r, Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
+	draw_voyager(self, r.get("champion", ""), Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
 	var badge := "MVP" if r.get("mvp", false) else ("ACE" if r.get("ace", false) else "")
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
 	var card: Array = r.get("card", [])

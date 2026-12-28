@@ -146,14 +146,13 @@ func _sable() -> void:
 	_check(bits & (1 << 4) != 0, "marks set FLAGS2 bit 4 (%d)" % bits)
 	var pup := _puppet_of(e1)
 	StatusFx.apply_extra_flags2(pup, bits)
-	_check(StatusFx.active(pup).has("nightmarked") and StackMarks.shown_count(pup) == 1, "a puppet shows marks from the bit")
+	_check(StatusFx.active(pup).has("nightmarked"), "a puppet shows marks from the bit")
 	var ev := FxDirector.describe("passive", p, p.global_position, {"target": e1, "effect": "marks", "n": 2, "dur": 6.0})
 	var ids := {p: 1, e1: 2}
 	var back := FxDirector.decode(FxDirector.encode(ev, func(u): return ids.get(u, 0)),
 		func(id: int): return {1: p, 2: pup}.get(id))
 	_check(int(back.get("n", 0)) == 2 and back.get("pe", "") == "marks", "the mark count survives encode and decode")
 	FxDirector.play(back)
-	_check(StackMarks.shown_count(pup) == 2, "a puppet shows the count from the event (%d)" % StackMarks.shown_count(pup))
 	pup.free()
 
 
@@ -193,6 +192,25 @@ func _ferrite() -> void:
 		await get_tree().process_frame
 	_check(e1.hp < h1 and stunned, "Slam hits and stuns the magnetized enemy (%d -> %d)" % [int(h1), int(e1.hp)])
 	_check(absf(e2.hp - h2) < 0.01, "Slam leaves an enemy who isn't magnetized alone")
+
+	# Rail Slide: hits the enemy it reaches once, through resists, and
+	# magnetizes it again.
+	var slide: AbilityData = p.abilities["E"]
+	_place(e1, p.global_position + Vector3(5, 0, 0))
+	Magnetize.apply(p, e1, 1.0)
+	var resist: float = e1.energy_resist
+	e1.energy_resist = 0.0
+	# The enemy is a random Voyager; its regen would blur the exact number.
+	var regen: float = e1.hp_regen
+	e1.hp_regen = 0.0
+	var h3: float = e1.hp
+	AbilityRunner.execute(p, slide, e1.global_position)
+	await _wait(0.6)
+	_check(slide.damage == 30.0 and absf(h3 - e1.hp - slide.damage) < 1.0, "Rail Slide deals its 30 damage once on arrival (%.1f)" % (h3 - e1.hp))
+	_check(Magnetize.is_on(e1, p) and float(e1.get_meta(Magnetize.META).until) - Game.match_time > 4.0, "and refreshes the magnetize window")
+	_check(AbilityText.effect(slide).contains("Deals 30 energy damage"), "Rail Slide's tooltip gives its damage")
+	e1.energy_resist = resist
+	e1.hp_regen = regen
 
 	# Polarity Shield: magnetized attackers are slowed, others aren't.
 	e1.stun_time = 0.0

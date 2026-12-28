@@ -255,8 +255,10 @@ func _run() -> void:
 	await get_tree().process_frame
 	var vp := hud.get_viewport().get_visible_rect().size
 	_check(board != null and board.visible and not ("_list" in hud), "the spectator scoreboard is up and the top-left list is gone")
-	var board_bottom := board.position.y + board.size.y * board.scale.y
-	_check(absf(board_bottom - (vp.y - 8.0)) < 1.0 and absf(board.position.x + board.size.x * board.scale.x / 2.0 - vp.x / 2.0) < 1.0,
+	# On screen: a small window shrinks the panels, and the margin with them.
+	var at := board.get_global_rect()
+	var board_bottom := at.end.y
+	_check(absf(board_bottom - (vp.y - 8.0 * hud._panels.scale.y)) < 1.0 and absf(at.get_center().x - vp.x / 2.0) < 1.0,
 		"it sits centered along the bottom of the screen (bottom %.0f of %.0f)" % [board_bottom, vp.y])
 	_check(board._row_hits.size() == hud._order.size() and hud._order.size() > 0,
 		"one row per Voyager (%d of %d)" % [board._row_hits.size(), hud._order.size()])

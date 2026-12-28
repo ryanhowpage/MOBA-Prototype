@@ -59,9 +59,9 @@ func _on_map(p: Vector3) -> bool:
 ## in a row counts as an escape (one frame can pass between a move and the
 ## unit's own clamp when another unit moved it).
 func _watch(game_seconds: float, label: String) -> void:
-	var end := Time.get_ticks_msec() + int(game_seconds / Engine.time_scale * 1000.0)
-	while Time.get_ticks_msec() < end:
+	while game_seconds > 0.0:
 		await get_tree().process_frame
+		game_seconds -= get_process_delta_time()
 		_sample(label)
 
 
@@ -356,11 +356,15 @@ func _ability_sweep() -> void:
 	var tested := 0
 	var escapes_total := 0
 	while not todo.is_empty():
-		var pick: ChampionData = todo.values()[0]
+		# The untested ones fill every seat: player, then allies and enemies.
+		var next := todo.values()
+		var pick: ChampionData = next[0]
+		Game.picked_bot_champions = [[null] + next.slice(1, TEAM_SIZE), next.slice(TEAM_SIZE, TEAM_SIZE * 2), []]
 		if not await _load_match(pick):
 			_check(false, "match loads as %s" % pick.display_name)
 			todo.erase(pick.resource_path.get_file().get_basename())
 			continue
+		Game.world._wave_timer = INF  # only the Voyagers matter here
 		Engine.time_scale = SPEED
 		# Every untested Voyager in this match takes a turn.
 		var champs := []
@@ -377,6 +381,7 @@ func _ability_sweep() -> void:
 			if _escapes > before:
 				escapes_total += _escapes - before
 				print("  (%s left the map)" % c.data.display_name)
+	Game.picked_bot_champions = [[], [], []]
 	_check(tested > 0 and escapes_total == 0, "%d Voyagers cast every ability outward at the edge and nobody ended outside (%d escapes)" % [tested, escapes_total])
 
 
@@ -454,9 +459,8 @@ func _bots() -> void:
 			last[u] = u.global_position
 			travelled[u] = 0.0
 	_escapes = 0
-	var end := Time.get_ticks_msec() + int(150.0 / Engine.time_scale * 1000.0)
 	var minions_seen := 0
-	while Time.get_ticks_msec() < end:
+	for i in 300:
 		await _wait(0.5)
 		_sample("bots")
 		for u in travelled.keys():

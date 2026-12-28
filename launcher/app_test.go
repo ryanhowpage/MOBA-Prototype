@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strconv"
 	"strings"
@@ -22,9 +23,8 @@ import (
 	"relaylauncher/updater"
 )
 
-// Pressing the button on an out-of-date install only updates; the game
-// starts on the next press (Play).
-func TestUpdateDoesNotLaunch(t *testing.T) {
+func testGame(t *testing.T) (string, []string) {
+	t.Helper()
 	exe := "#!/bin/sh\nexit 0\n"
 	var args []string
 	if runtime.GOOS == "windows" {
@@ -35,6 +35,13 @@ func TestUpdateDoesNotLaunch(t *testing.T) {
 		exe = string(bin)
 		args = []string{"-test.run=^$"}
 	}
+	return exe, args
+}
+
+// Pressing the button on an out-of-date install only updates; the game
+// starts on the next press (Play).
+func TestUpdateDoesNotLaunch(t *testing.T) {
+	exe, args := testGame(t)
 	sum := sha256.Sum256([]byte(exe))
 	sha := hex.EncodeToString(sum[:])
 	m := updater.Manifest{Format: 1, Channel: "beta", Version: "b1", Exe: "Game.exe", Args: args,
@@ -567,7 +574,9 @@ func TestAccountDEVAccess(t *testing.T) {
 				a.setBetaCode(a.manualCode)
 				a.savePrefs("main")
 			}
-			a.accounts.Refresh = randomText(32)
+			if err := a.accounts.save(session{savedAccount: savedAccount{Refresh: randomText(32), Player: Player{ID: "initial"}}, Token: "initial"}); err != nil {
+				t.Fatal(err)
+			}
 			refresh := func() {
 				t.Helper()
 				if err := a.accounts.refresh(context.Background()); err != nil {
@@ -630,6 +639,505 @@ func TestAccountDEVAccess(t *testing.T) {
 			}
 			if _, err := os.Stat(installed); err != nil {
 				t.Fatal("installed files were removed")
+			}
+		})
+	}
+}
+
+// The first manifest request can be held while a second request finishes.
+type buildServer struct {
+	version       atomic.Int32
+	pause         atomic.Bool
+	pauseDownload atomic.Bool
+	asked         chan struct{}
+	release       chan struct{}
+	broken        atomic.Bool // game file downloads fail
+}
+
+func installedApp(t *testing.T) (*App, *buildServer) {
+	t.Helper()
+	exe, args := testGame(t)
+	sum := sha256.Sum256([]byte(exe))
+	game := updater.File{Path: "Game.exe", Size: int64(len(exe)), SHA256: hex.EncodeToString(sum[:])}
+	b := &buildServer{asked: make(chan struct{}), release: make(chan struct{})}
+	b.version.Store(1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/objects/") && b.pauseDownload.Swap(false) {
+			close(b.asked)
+			select {
+			case <-b.release:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		if b.broken.Load() && strings.HasPrefix(r.URL.Path, "/objects/") {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, game.SHA256) {
+			io.WriteString(w, exe)
+			return
+		}
+		if r.URL.Path != "/channels/main/manifest.json" {
+			for i := 1; i <= 4; i++ {
+				data := strings.Repeat("x", i)
+				h := sha256.Sum256([]byte(data))
+				if strings.HasSuffix(r.URL.Path, hex.EncodeToString(h[:])) {
+					io.WriteString(w, data)
+					return
+				}
+			}
+			http.NotFound(w, r)
+			return
+		}
+		n := int(b.version.Load())
+		if b.pause.Swap(false) {
+			close(b.asked)
+			select {
+			case <-b.release:
+			case <-time.After(5 * time.Second):
+				return
+			case <-r.Context().Done():
+				return
+			}
+		}
+		if n == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		v := strconv.Itoa(n)
+		h := sha256.Sum256([]byte(strings.Repeat("x", n)))
+		json.NewEncoder(w).Encode(updater.Manifest{Format: 1, Channel: "main", Version: v, Exe: game.Path, Args: args,
+			Notes: []updater.Note{{Title: v}}, News: &updater.News{Headline: v},
+			Files: []updater.File{game, {Path: "build.txt", Size: int64(n), SHA256: hex.EncodeToString(h[:])}}})
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.Refresh()
+	a.Press()
+	if v := a.View(); v.Button != "Play" || v.Installed != "1" {
+		t.Fatalf("setup: %+v", v)
+	}
+	return a, b
+}
+
+func TestPlayOffersUpdateAndInstallChecksAgain(t *testing.T) {
+	a, b := installedApp(t)
+	c := a.channels["main"]
+	b.version.Store(2)
+	a.Press()
+	if v := a.View(); v.Button != "Update" || !v.CanPress || v.Installed != "1" || v.Latest != "2" || !strings.Contains(v.Status, updater.SizeText(2)) || !strings.Contains(v.Status, "newer") || c.Running() {
+		t.Fatalf("stale play: %+v", v)
+	}
+	b.version.Store(3)
+	a.Press()
+	got, err := os.ReadFile(filepath.Join(c.InstallDir, "build.txt"))
+	if v := a.View(); err != nil || string(got) != "xxx" || v.Installed != "3" || v.Latest != "3" || v.Button != "Play" || c.Running() {
+		t.Fatalf("stale update: %+v, file %q, %v", v, got, err)
+	}
+	b.version.Store(4)
+	a.Press()
+	b.version.Store(3)
+	a.Press()
+	if v := a.View(); v.Button != "Play" || v.Busy || c.Running() {
+		t.Fatalf("withdrawn update launched: %+v", v)
+	}
+}
+
+func TestDisconnectedPlay(t *testing.T) {
+	a, _ := installedApp(t)
+	c := a.channels["main"]
+	a.mu.Lock()
+	c.BaseURL = ""
+	a.mu.Unlock()
+	a.Press()
+	if v := a.View(); v.Button != "Running" {
+		t.Fatalf("disconnected Play: %+v", v)
+	}
+	waitForExit(t, c)
+}
+
+func TestOfflinePlayAndUpdate(t *testing.T) {
+	a, b := installedApp(t)
+	b.version.Store(2)
+	a.Press()
+	b.version.Store(0)
+	a.Press()
+	if v := a.View(); v.Button != "Play Installed" || !v.CanPress || !v.Bad || v.Busy {
+		t.Fatalf("unpublished update: %+v", v)
+	}
+	a.Press()
+	if v := a.View(); v.Button != "Running" {
+		t.Fatalf("offline Play Installed: %+v", v)
+	}
+	waitForExit(t, a.channels["main"])
+}
+
+func TestPlayManifestTimeout(t *testing.T) {
+	a, b := installedApp(t)
+	a.manifestTimeout = 150 * time.Millisecond
+	b.pause.Store(true)
+	defer close(b.release)
+	start := time.Now()
+	a.Press()
+	select {
+	case <-b.asked:
+	default:
+		t.Fatal("Play skipped the manifest")
+	}
+	if v := a.View(); v.Button != "Running" || time.Since(start) > 3*time.Second {
+		t.Fatalf("slow Play: %+v after %s", v, time.Since(start))
+	}
+	waitForExit(t, a.channels["main"])
+}
+
+func TestQuietCheck(t *testing.T) {
+	a, b := installedApp(t)
+	before := a.View()
+	a.quietCheck()
+	if !reflect.DeepEqual(before, a.View()) {
+		t.Fatal("unchanged check replaced the install message")
+	}
+	b.version.Store(0)
+	a.quietCheck()
+	if !reflect.DeepEqual(before, a.View()) {
+		t.Fatal("failed check changed the view")
+	}
+	a.Refresh()
+	if a.View().Button != "Play Installed" {
+		t.Fatal("expected offline play")
+	}
+	b.version.Store(1)
+	a.quietCheck()
+	if v := a.View(); v.Button != "Play" || v.Bad {
+		t.Fatalf("did not recover: %+v", v)
+	}
+	b.version.Store(2)
+	a.quietInterval = 10 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); a.watchUpdates(ctx) }()
+	defer func() { cancel(); <-done }()
+	for end := time.Now().Add(3 * time.Second); a.View().Button != "Update" && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	v := a.View()
+	if v.Button != "Update" || v.Busy || v.Latest != "2" || v.News == nil || v.News.Headline != "2" || len(v.Notes) != 1 || v.Notes[0].Title != "2" || !strings.Contains(v.Versions[0].State, updater.SizeText(2)) {
+		t.Fatalf("quiet update: %+v", v)
+	}
+}
+
+func TestPressDuringQuietCheck(t *testing.T) {
+	a, b := installedApp(t)
+	b.version.Store(2)
+	b.pause.Store(true)
+	done := make(chan struct{})
+	go func() { defer close(done); a.quietCheck() }()
+	select {
+	case <-b.asked:
+	case <-time.After(3 * time.Second):
+		close(b.release)
+		t.Fatal("probe did not start")
+	}
+	if v := a.View(); v.Button != "Play" || v.Busy || v.News == nil || v.News.Headline != "1" {
+		t.Errorf("probe flickered: %+v", v)
+	}
+	b.version.Store(3)
+	a.Press()
+	pressed := a.View()
+	close(b.release)
+	<-done
+	if pressed.Button != "Update" || pressed.Latest != "3" || !reflect.DeepEqual(pressed, a.View()) {
+		t.Fatalf("click dropped or stale result applied: %+v -> %+v", pressed, a.View())
+	}
+}
+
+// Damage that keeps a file's size and time is only seen by Verify, so Try
+// Again after a failed repair must look for it the same way.
+func TestTryAgainFinishesRepair(t *testing.T) {
+	a, b := installedApp(t)
+	c := a.channels["main"]
+	file := filepath.Join(c.InstallDir, "build.txt")
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("y"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(file, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	b.broken.Store(true)
+	a.Verify()
+	if v := a.View(); v.Button != "Try Again" {
+		t.Fatalf("failed repair: %+v", v)
+	}
+	b.broken.Store(false)
+	a.Press()
+	got, _ := os.ReadFile(file)
+	if v := a.View(); string(got) != "x" || v.Button != "Play" || v.Busy || c.Running() {
+		t.Fatalf("not repaired: file %q, %+v", got, v)
+	}
+}
+
+func TestMissingFileIsNotANewerBuild(t *testing.T) {
+	a, _ := installedApp(t)
+	c := a.channels["main"]
+	if err := os.Remove(filepath.Join(c.InstallDir, "build.txt")); err != nil {
+		t.Fatal(err)
+	}
+	a.Press()
+	if v := a.View(); v.Button != "Update" || strings.Contains(v.Status, "newer") || c.Running() {
+		t.Fatalf("missing file: %+v", v)
+	}
+}
+
+func TestAccountDuringPress(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/logout" {
+			w.WriteHeader(204)
+			return
+		}
+		json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: "new", Player: Player{ID: "player"}}, Token: "session"})
+	}))
+	defer service.Close()
+	t.Setenv("RELAY_ACCOUNTS_URL", service.URL)
+	a, b := installedApp(t)
+	b.version.Store(2)
+	a.Refresh()
+	b.pauseDownload.Store(true)
+	done := make(chan struct{})
+	go func() { defer close(done); a.Press() }()
+	defer func() { close(b.release); <-done }()
+	select {
+	case <-b.asked:
+	case <-time.After(time.Second):
+		t.Fatal("Press did not start")
+	}
+	wait := func(id string) {
+		t.Helper()
+		for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+			if v := a.View(); !v.Waiting && v.Player.ID == id {
+				return
+			}
+		}
+		t.Fatal("account view blocked by Press")
+	}
+	opened := make(chan string, 1)
+	login := func() { a.signIn(func(u string) { opened <- u }) }
+	go login()
+	var u *url.URL
+	select {
+	case start := <-opened:
+		u, _ = url.Parse(start)
+	case <-time.After(2 * time.Second):
+		t.Fatal("sign-in did not start")
+	}
+	q := u.Query()
+	resp, err := accountHTTP.Get("http://127.0.0.1:" + q.Get("port") + "/relay-auth?code=test&state=" + q.Get("state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	wait("player")
+	go login()
+	select {
+	case <-opened:
+	case <-time.After(time.Second):
+		t.Fatal("second sign-in blocked")
+	}
+	go a.signOut()
+	canceled := make(chan struct{})
+	go func() { a.cancelSignIn(); a.cancelSignIn(); close(canceled) }()
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("cancel blocked")
+	}
+	wait("")
+}
+
+func TestSharedRefresh(t *testing.T) {
+	var current atomic.Int32
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["refresh_token"] != strconv.Itoa(int(current.Load())) {
+			w.WriteHeader(401)
+			return
+		}
+		json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: strconv.Itoa(int(current.Add(1))), Player: Player{ID: "one"}}, Token: "token"})
+	}))
+	defer service.Close()
+	t.Setenv("RELAY_ACCOUNTS_URL", service.URL)
+	dir := t.TempDir()
+	a := newAccountClient(dir)
+	if err := a.save(session{savedAccount: savedAccount{Refresh: "0", Player: Player{ID: "one"}}, Token: "token"}); err != nil {
+		t.Fatal(err)
+	}
+	b := newAccountClient(dir)
+	for _, c := range []*accountClient{a, b, a} {
+		if _, msg := c.play(); msg != "" {
+			t.Fatal(msg)
+		}
+	}
+	if err := a.clear(); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg := b.play(); msg == "" || current.Load() != 3 || b.Refresh != "" {
+		t.Fatal("reused a removed sign-in")
+	}
+}
+
+func TestFirstCheckRetry(t *testing.T) {
+	a := NewApp(t.TempDir())
+	for _, err := range []error{io.ErrUnexpectedEOF, updater.ErrNotPublished} {
+		a.checked(&a.view, a.channels["main"], checkResult{err: err})
+		if v := a.View(); v.CanPress != (err != updater.ErrNotPublished) || v.CanPress && v.Button != "Try Again" {
+			t.Fatal(v.Button, v.CanPress)
+		}
+	}
+}
+
+func TestStartupAndCodeDeadlines(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(2 * time.Second):
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.manifestTimeout = 50 * time.Millisecond
+	start := time.Now()
+	a.Start(true)
+	a.EnterCode("tester42")
+	if time.Since(start) > time.Second || a.View().Busy {
+		t.Fatal("JSON requests exceeded deadline")
+	}
+}
+
+func TestSelfUpdateWarningSurvivesCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.Start(true)
+	v := a.View()
+	if !strings.Contains(v.Status, "503") || !strings.Contains(v.Status, "Could not update this app.") {
+		t.Fatal(v.Status)
+	}
+}
+
+func TestRefreshSaveFailure(t *testing.T) {
+	dir := t.TempDir()
+	c := newAccountClient(dir)
+	initial := session{savedAccount: savedAccount{Refresh: "0", Player: Player{ID: "one"}}, Token: "token"}
+	if err := c.save(initial); err != nil {
+		t.Fatal(err)
+	}
+	games := filepath.Dir(c.path)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := int(calls.Add(1))
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["refresh_token"] != strconv.Itoa(n-1) {
+			t.Errorf("replayed refresh on call %d", n)
+			w.WriteHeader(401)
+			return
+		}
+		// Block writes after the shared token was read, leaving its old file intact.
+		if n <= 2 {
+			if err := os.Rename(games, games+".saved"); err != nil {
+				t.Error(err)
+			}
+			if err := os.WriteFile(games, nil, 0600); err != nil {
+				t.Error(err)
+			}
+		}
+		next := initial
+		next.Refresh = strconv.Itoa(n)
+		json.NewEncoder(w).Encode(next)
+	}))
+	defer srv.Close()
+	c.base = srv.URL
+	for range 2 {
+		_, msg := c.play()
+		if msg == "" || strings.Contains(msg, dir) {
+			t.Errorf("save warning: %q", msg)
+		}
+		if err := os.Remove(games); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(games+".saved", games); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, msg := c.play(); msg != "" || newAccountClient(dir).Refresh != "3" {
+		t.Fatalf("retry: %q, refresh %q", msg, c.Refresh)
+	}
+}
+
+func TestVerifyManifestTimeout(t *testing.T) {
+	a, b := installedApp(t)
+	a.manifestTimeout = 150 * time.Millisecond
+	b.pause.Store(true)
+	defer close(b.release)
+	start := time.Now()
+	a.Verify()
+	if v := a.View(); v.Busy || !v.CanPress || v.Button != "Play Installed" || time.Since(start) > 3*time.Second {
+		t.Fatalf("after timeout: %+v", v)
+	}
+}
+
+func TestChangedTesterCode(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/channels/beta-new-code/manifest.json" {
+			http.NotFound(w, r)
+			return
+		}
+		json.NewEncoder(w).Encode(updater.Manifest{Format: 1, Channel: "beta", Version: "new", Exe: "Game.exe", Files: []updater.File{{Path: "Game.exe", Size: 1, SHA256: strings.Repeat("a", 64)}}})
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	for _, mode := range []string{"signed", "grant", "later", "manual"} {
+		t.Run(mode, func(t *testing.T) {
+			a := NewApp(t.TempDir())
+			a.manualCode = "old-code"
+			a.setBetaCode(a.manualCode)
+			a.accounts.Player = Player{ID: "one", Dev: true}
+			if mode == "grant" {
+				a.accounts.DevCode = "new-code"
+			}
+			a.accountView("")
+			a.Pick("beta")
+			if mode != "grant" && !a.View().ReplaceCode {
+				t.Fatal("replacement unavailable")
+			}
+			switch mode {
+			case "later":
+				a.accounts.DevCode = "new-code"
+				a.accountView("")
+			case "manual", "signed":
+				if mode == "manual" {
+					a.accounts.Player = Player{}
+					a.accountView("")
+				}
+				a.EnterCode("new-code")
+			}
+			if v := a.View(); v.Latest != "new" || !v.CanPress || v.ReplaceCode {
+				t.Fatalf("replacement failed: %+v", v)
+			}
+			want := "new-code"
+			if mode == "grant" || mode == "later" {
+				want = ""
+			}
+			if a.loadPrefs().BetaCode != want {
+				t.Fatal("wrong persisted tester code")
 			}
 		})
 	}

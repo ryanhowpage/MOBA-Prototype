@@ -32,9 +32,6 @@ extends Resource
 ##                up to `count`. Stacks last `stack_duration` seconds, and
 ##                each attack refreshes them. Once you are at `count` stacks,
 ##                every further attack fires the effect (Coil's Polarity).
-## mirror_attack: an auto-attack lands on an enemy and its path from you to
-##                the target passed within mirror_reach of one of your mirrors
-##                (abilities/mirror.gd). Use with effect "mirror_bounce".
 ## energy_taken:  you take energy damage from an enemy unit (not a structure).
 ##                Use with effect "reflect_damage".
 ## ally_lethal:   an allied Voyager you shielded within the last
@@ -47,10 +44,9 @@ extends Resource
 ## bonus_damage:   `amount` extra damage to the target (attack or ability hit).
 ##                 On charged_attack it also slows by `slow_pct` for `duration`.
 ## slow_target / stun_target: slows or stuns that target for `duration`.
-## shield_self / heal_self:   shields (for `duration`) or heals you.
+## shield_self:    shields you for `duration`.
 ## shield_allies / heal_allies: every allied champion within `radius`, you included.
 ## haste_self:     `move_speed_pct` / `attack_speed_pct` for `duration`.
-## mana_restore:   restores `amount` mana.
 ## cooldown_refund: takes `amount` seconds off your Q, W and E cooldowns.
 ## heal_near_target: heals every allied champion within `radius` of the
 ##                 target (the target too if it is an ally, and you if in
@@ -72,13 +68,8 @@ extends Resource
 ##                 for each enemy the attack hit, the target included (Ballast).
 ## chain_shock:    `amount` damage to the attack's target and every other
 ##                 enemy unit within `radius` of it (Coil's Polarity).
-## mirror_bounce:  (trigger mirror_attack) the attack bounces from the mirror
-##                 to the nearest other enemy within `radius` of it (Voyagers
-##                 first) for bounce_share of the attack's damage; with Focus
-##                 (AbilityData.mirror_bounces) it bounces on again (Photon).
-## reflect_damage: (trigger energy_taken) deals reflect_share (+
-##                 reflect_share_per_level) of the energy damage you took back
-##                 to its source as energy damage (Albedo).
+## reflect_damage: (trigger energy_taken) deals reflect_share of the energy
+##                 damage you took back to its source as energy damage (Albedo).
 ## lethal_decoy:   (trigger ally_lethal) the ally stays at 1 health, is hidden
 ##                 and can't be targeted for `duration` seconds, and a decoy
 ##                 of them appears where they stood that enemies attacking
@@ -174,9 +165,11 @@ extends Resource
 ##                it again for ally_cooldown seconds. You get the speed too
 ##                whenever it fires (Keel's Full Escort).
 ## orbit_belt (with "always"): `count` shards orbit belt_radius meters out
-##                (abilities/orbit_belt.gd). Each enemy skillshot that would
-##                cross into the ring breaks one shard and stops; a broken
-##                shard regrows after regrow_time seconds (Oort's Belt).
+##                (abilities/orbit_belt.gd). Each enemy skillshot or homing
+##                ability shot that would cross into the ring breaks one shard
+##                and stops, and so does an enemy Voyager's basic attack every
+##                belt_attack_gap seconds; a broken shard regrows after
+##                regrow_time seconds (Oort's Belt).
 ## afterburn (with "always"): every dash leaves a burning trail along its
 ##                path for `duration` seconds (abilities/trail_zone.gd).
 ##                Enemies on it take `amount` (+ per level, + ratios) damage a
@@ -189,6 +182,19 @@ extends Resource
 ## proximity_damage (with "always"): up to `amount` more damage the closer
 ##                the target: all of it in melee, none past `radius` meters
 ##                (Perihelion). See abilities/duel_kits.gd.
+## focal_length (with "always"): attacks deal up to `amount` more damage the
+##                farther the target: none within focal_near meters, all of it
+##                from focal_far on, both measured edge to edge like attack
+##                range (Photon). See abilities/duel_kits.gd.
+## scrap_plating (with "always"): each stun, root or slow you or an allied
+##                Voyager lands on an enemy Voyager within `radius` of you adds
+##                a stack, up to `count`, for stack_duration s. Each gives
+##                `amount` Kinetic Resist and Energy Resist (Salvor;
+##                abilities/scrap_plating.gd).
+## right_of_way (with "always"): you walk through minions, and after
+##                ram_ready_time s of moving your next attack deals `amount`
+##                bonus damage and knocks its target ram_distance m back
+##                (Coupler; abilities/right_of_way.gd).
 ## equal_measure (with "always"): while your health share is below the
 ##                target's, `amount` x the gap more damage (Equinox).
 ## station_keeping (with "always", Lagrange): takes `amount` less damage for each
@@ -210,11 +216,11 @@ extends Resource
 ##                (Truss; abilities/truss_kit.gd, stack_nrg fields below).
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
 ## Manifest drops one extra cycling crate near the caster after each spell.
 @export var bonus_crate_radius := 0.0
 
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time", "free_ride") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "shield_allies", "heal_allies", "haste_self", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time", "free_ride", "focal_length", "scrap_plating", "right_of_way") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -372,6 +378,9 @@ extends Resource
 ## orbit_belt: ring radius and seconds for a broken shard to regrow.
 @export var belt_radius := 1.5
 @export var regrow_time := 8.0
+## orbit_belt: seconds between two enemy Voyager basic attacks the belt stops
+## (0 = it stops none).
+@export var belt_attack_gap := 0.0
 ## afterburn: trail width, and how much faster recharge_key recharges while
 ## you stand in your own trail (0.5 = 50%).
 @export var trail_width := 1.6
@@ -380,13 +389,11 @@ extends Resource
 ## enemy_dash: measure from allies this champion buffed instead (see above).
 @export var from_buffed_allies := false
 @export_group("Light and mirrors (BETA)")
-## mirror_attack: how close the attack's path must pass a mirror's center.
-@export var mirror_reach := 1.5
-## mirror_bounce: share of the attack's damage each bounce deals.
-@export var bounce_share := 0.5
+## focal_length: the distances where the bonus starts and where it is full.
+@export var focal_near := 2.0
+@export var focal_far := 6.0
 ## reflect_damage: share of the energy damage taken that goes back.
 @export var reflect_share := 0.0
-@export var reflect_share_per_level := 0.0
 ## ally_lethal: how recent your shield on the ally must be.
 @export var shield_window := 3.0
 ## ferrous_skin: Kinetic Resist and Energy Resist per enemy Voyager within
@@ -399,6 +406,15 @@ extends Resource
 @export var link_share := 0.25
 ## harmony: seconds between the two different abilities.
 @export var combo_window := 4.0
+
+@export_group("Plates and rams (DEV)")
+## scrap_plating: seconds before the same enemy can give another plate.
+@export var plate_gap := 1.0
+## right_of_way: seconds of moving that ready the ram, how far it knocks the
+## target back, and how fast (m/s).
+@export var ram_ready_time := 3.0
+@export var ram_distance := 1.5
+@export var ram_speed := 12.0
 
 @export_group("Pack hunt")
 ## pack_hunt: how close together the two hits must land, and how long the

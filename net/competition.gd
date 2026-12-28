@@ -50,6 +50,9 @@ var pauses_always := false
 var team_names: Array = ["", "", ""]
 var series_length := 1
 var series_wins: Array = [0, 0, 0]
+## An awarded head start follows its team on side swaps and survives a reset.
+var start_wins: Array = [0, 0, 0]
+var _event_args := {}
 var series_over := false
 var used_voyagers: Array = [[], [], []]
 var _official_override = null
@@ -111,6 +114,8 @@ func read_arg(key: String, value: String) -> bool:
 		"series":
 			var n := value.to_int()
 			series_length = n if n in SERIES_LENGTHS else 1
+		"series-wins", "start-wins", "used-voyagers":
+			_event_args[key] = value
 		"team-names":
 			var names := value.split(",")
 			for i in mini(names.size(), team_names.size()):
@@ -208,10 +213,61 @@ func set_rules(rules: Dictionary) -> bool:
 	return changed
 
 
+## Apply once after all launch options, independent of argument order.
+## A head start counts toward the score, never the number of games played.
+func restore_event_series(sides: int) -> bool:
+	if _event_args.is_empty():
+		return true
+	if event_match.is_empty() or draft_format != FORMAT_TOURNAMENT or sides not in [2, 3]:
+		return false
+	var score := [0, 0, 0]
+	var initial := [0, 0, 0]
+	var locks := [[], [], []]
+	for key in ["series-wins", "start-wins"]:
+		if not _event_args.has(key):
+			continue
+		var values: PackedStringArray = _event_args[key].split(",")
+		if values.size() != sides:
+			return false
+		for side in sides:
+			if values[side] not in ["0", "1", "2"]:
+				return false
+			if key == "series-wins":
+				score[side] = values[side].to_int()
+			else:
+				initial[side] = values[side].to_int()
+	var played := 0
+	for side in sides:
+		if initial[side] > score[side] or score[side] >= wins_needed():
+			return false
+		played += score[side] - initial[side]
+	if _event_args.has("used-voyagers"):
+		var rows: PackedStringArray = _event_args["used-voyagers"].split(":")
+		if not fearless or rows.size() != sides:
+			return false
+		var safe := RegEx.create_from_string("^[a-z0-9_]{1,40}\\z")
+		for side in sides:
+			if rows[side].is_empty():
+				continue
+			var ids := rows[side].split(",")
+			if ids.size() > 20:
+				return false
+			for id in ids:
+				if safe.search(id) == null:
+					return false
+				locks[side].append("res://data/%s.tres" % id)
+	start_wins = initial
+	series_wins = score
+	games_played = played
+	used_voyagers = locks
+	_event_args.clear()
+	return true
+
+
 func reset_series() -> void:
 	selection_team = -1
 	used_voyagers = [[], [], []]
-	series_wins = [0, 0, 0]
+	series_wins = start_wins.duplicate()
 	series_over = false
 	games_played = 0
 
@@ -325,14 +381,18 @@ func on_match_won(team: int, picks: Array = []) -> String:
 		return ""
 	if series_wins[team] >= wins_needed():
 		series_over = true
-		return "%s wins the series %s" % [display_name(team), score_text()]
+		return "%s wins the series %s" % [display_name(team), score_text(team)]
 	return "Series: %s" % score_text()
 
 
-## "2-1" (or "1-0-1" with three teams), in team order.
-func score_text() -> String:
+## Team order for the running score. Put the winner first in the final notice.
+func score_text(winner := -1) -> String:
 	var parts: Array = []
+	if winner >= 0:
+		parts.append(str(series_wins[winner]))
 	for t in Game.teams():
+		if t == winner:
+			continue
 		parts.append(str(series_wins[t]))
 	return "-".join(parts)
 

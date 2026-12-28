@@ -208,6 +208,11 @@ func _check_live() -> void:
 		await _frames(3)
 		_scan("Collection, " + CollectionScreen.TABS[i])
 	menu.close_collection()
+	for i in ShopScreen.TABS.size():
+		menu.open_shop(i)
+		await get_tree().process_frame
+		_scan("Shop, " + ShopScreen.TABS[i][0])
+	menu._shop.close()
 	menu.open_profile()
 	await _frames(3)
 	_scan("Profile")
@@ -303,17 +308,6 @@ func _find_text(n: Node, text: String) -> BaseButton:
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
-
-
-func _key(k: Key) -> void:
-	for pressed in [true, false]:
-		var e := InputEventKey.new()
-		e.keycode = k
-		e.physical_keycode = k
-		e.pressed = pressed
-		Input.parse_input_event(e)
-		Input.flush_buffered_events()
-		await _frames(1)
 
 
 func _check(ok: bool, what: String) -> void:

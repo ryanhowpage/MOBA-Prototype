@@ -133,12 +133,12 @@ func (e *engine) do(o order) error {
 		}
 		return e.setUp(c, o.Action == "reset")
 	case "shape":
-		// The frame of the scene on show, if it has the Claude window large.
+		// The large window of the scene on show, or else Claude beside a demo.
 		p := layout[sceneBoth][1]
-		if now := e.state()["scene"]; now == sceneClaude {
-			p = layout[sceneClaude][1]
+		if now := e.state()["scene"]; now == sceneClaude || now == sceneTools {
+			p = layout[now.(string)][1]
 		}
-		return shapeWindow(e.settings().windowFor(srcClaude), int(p.w), int(p.h))
+		return shapeWindow(e.settings().windowFor(p.source), int(p.w), int(p.h))
 	case "next_step":
 		return e.change(func(s *settings) error {
 			for i := range s.Steps {

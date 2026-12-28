@@ -17,15 +17,21 @@ class Blow extends Node:
 	var data: Array[Color] = []
 
 	func _process(_delta: float) -> void:
+		var spent := true
 		for i in data.size():
 			var d := data[i]
 			if d.a <= 0.0 or cloud.age < d.r + d.g:
+				spent = spent and d.a <= 0.0
 				continue
+			spent = false
 			d.r += beat
 			if d.r > until:
 				d.a = 0.0
 			data[i] = d
 			cloud.multimesh.set_instance_custom_data(i, d)
+		if spent:
+			cloud.ends = cloud.age
+			set_process(false)
 
 
 ## Opens `vents` under `root`, each [where, which way it blows (its length is how
@@ -55,6 +61,7 @@ static func open(root: Node3D, low: Color, high: Color, vents: Array, secs: floa
 	var cloud := PuffFx.burst(root, low, high, all, life, thick, set_up)
 	var blow := Blow.new()
 	blow.cloud = cloud
+	cloud.ends = INF  # until the vent stops throwing
 	blow.beat = beat
 	blow.until = last + secs - life
 	for i in all.size():

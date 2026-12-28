@@ -1,5 +1,5 @@
 extends Node
-## Each case creates a fresh roster and invokes its kit on authoritative game units.
+## Run by res://tests/lore_bonds_sweep.tscn. Each case creates a fresh roster and invokes its kit on authoritative game units.
 const IDS := ["resupply_run", "still_point", "kill_count", "same_shift", "crack_and_go",
 	"hauled_out", "yard_and_builder", "hook_and_haul", "seal_the_seam", "scholar_and_core",
 	"immovable", "debris_rights", "feeding_ground", "same_wrecks", "apprentices_tail",
@@ -12,19 +12,7 @@ var a: Champion
 var b: Champion
 var enemy: Champion
 var syn: Synergies
-
-
-func _ready() -> void:
-	if get_tree().current_scene == self or get_parent() == get_tree().root:
-		run.call_deferred()
-
-
-func run() -> void:
-	for id in IDS:
-		if not run_case(id):
-			failed += 1
-	print("Lane B failures: ", failed)
-	get_tree().quit(1 if failed else 0)
+var knockups := 0
 
 
 func check(ok: bool, label: String) -> void:
@@ -40,7 +28,9 @@ func unit(d: ChampionData, team: int) -> Champion:
 	return u
 
 
-func capture(kind, _unit, _pos, info) -> void:
+func capture(kind, unit, _pos, info) -> void:
+	if kind == "passive" and unit == b and info.get("effect") == "knockup":
+		knockups += 1
 	if kind == "bond":
 		events.append([info.bond, info.template])
 
@@ -222,7 +212,7 @@ func run_case(id: String) -> bool:
 			AbilityRunner._repulse(b, b.abilities.R)
 			check(is_equal_approx(LoreBondsB.hit_bonus(a, enemy, a.abilities.Q, 100), 100 + p.bonus_damage_pct), "marked target empowers Heave")
 		"still_point":
-			OrbitKit._lock_point(a, a.abilities.Q, b.position, Vector3.RIGHT)
+			OrbitKit._lock_point(a, a.abilities.Q, Vector3.RIGHT)
 			var zone = Game.world.get_children().filter(func(n): return n is AreaEffect)[0]
 			var copy := LoreBondsB.anchor_drop(b, zone.position, b.abilities.E)
 			check(is_equal_approx(copy.stun_duration, b.abilities.E.stun_duration + p.extra_stun_s), "Anchor Drop inside Lock Point")
@@ -298,11 +288,11 @@ func run_case(id: String) -> bool:
 			check(pair.fires == 0, "unformed Cryo Field does not empower Thin Crust")
 			field._time = field.ability.delay
 			before_hp = enemy.hp
-			var knockups := b.stats.geyser_knockups.size()
+			var before_knockups := knockups
 			b.geyser.resolve(b, event)
 			check(is_equal_approx(before_hp - enemy.hp, normal * (1 + p.bonus_damage_pct / 100.0)), "eruption gains damage inside Cryo Field")
 			check(is_equal_approx(enemy.slow_pct, p.slow_pct / 100.0) and is_equal_approx(enemy.slow_time, enemy.cc_duration(p.slow_time_s)), "eruption applies the specified slow")
-			check(b.stats.geyser_knockups.size() == knockups, "empowered eruption respects the normal knock-up cap")
+			check(knockups == before_knockups, "empowered eruption respects the normal knock-up cap")
 			before_hp = enemy.hp
 			b.geyser.resolve(b, event)
 			check(pair.fires == 1 and is_equal_approx(before_hp - enemy.hp, normal), "successive eruptions respect the cooldown")

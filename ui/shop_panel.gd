@@ -72,10 +72,9 @@ const COL_CANT := DarkRelay.TEXT_3
 const COL_DIM := DarkRelay.TEXT_2
 const COL_FLEX := Color(1.0, 0.7, 0.42)
 const REC_ICON := 40
-## Stat chips: [label, [ItemData fields]]. A chip matches an item that gives
-## any of its fields. Fields in ItemData.STAT_FIELDS that are not listed get
-## a chip of their own named from the field, and chips no item uses are
-## hidden, so this list never has to keep up with item changes.
+## Stat search words: [label, [ItemData fields]]. One matches an item that
+## gives any of its fields. Fields in ItemData.STAT_FIELDS that are not listed
+## get a word of their own named from the field.
 const STAT_CHIPS := [
 	["KIN", ["attack_damage"]], ["NRG", ["ability_power", "ability_power_pct"]],
 	["Attack Speed", ["attack_speed_pct"]], ["Crit", ["crit_chance", "crit_damage"]],
@@ -87,10 +86,10 @@ const STAT_CHIPS := [
 	["Mana Regen", ["mana_regen"]], ["Move Speed", ["move_speed"]],
 	["Heal And Shield", ["heal_shield_power"]], ["Max Health %", ["max_hp_pct"]],
 ]
-## Full stat names the search box also matches for a chip, so "kinetic"
+## Full stat names the search box also matches for a label, so "kinetic"
 ## finds KIN items and "energy" finds NRG items.
 const CHIP_ALIASES := {"KIN": "kinetic", "NRG": "energy"}
-## Chips that are not stats: [label, key].
+## Search words that are not stats: [label, key].
 const EXTRA_CHIPS := [["Active", "active"], ["Boots", "boots"]]
 ## Catalog orders: [dropdown text, key]. "tier" is the data order.
 const SORTS := [["Sort: Default", "tier"], ["Price: Low To High", "price_up"],
@@ -114,7 +113,7 @@ const PREVIEW_STATS := [
 ## Drag handles: how close to the left or bottom edge a press starts a resize.
 const GRIP := 9.0
 ## Narrowest and widest catalog, in tile columns, when resizing by dragging.
-## 2, not 1: the filter row and the Offense chips need about 850 px.
+## 2, not 1: the filter row needs about 850 px.
 const MIN_COLUMNS := 2
 const MAX_COLUMNS := 4
 ## The shortest the player can drag the shop.
@@ -220,6 +219,8 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 8)
 	add_child(root)
+	if FirstMatches.hides("shop"):
+		_show_simple(root)
 
 	# Header: title, fountain status, gold, close.
 	var header := HBoxContainer.new()
@@ -329,6 +330,23 @@ func _ready() -> void:
 
 func toggle() -> void:
 	visible = not visible
+
+
+## A new player's first match: the simple view in front of the full shop.
+func _show_simple(root: Control) -> void:
+	var simple := SimpleShop.new()
+	simple.shop = self
+	root.hide()
+	add_child.call_deferred(simple)
+	simple.full_shop_pressed.connect(func() -> void:
+		simple.queue_free()
+		root.show()
+		_refresh())
+
+
+## The recommended build on show, or {} when the Voyager has none.
+func shown_path() -> Dictionary:
+	return _rec_paths[_rec_index] if _rec_index < _rec_paths.size() else {}
 
 
 # ------------------------------------------------------------- resizing
@@ -669,8 +687,7 @@ func _on_forge_pick(i: int) -> void:
 
 # ------------------------------------------------------ search, filters
 
-## The search box, the Can Afford toggle, the sort dropdown and one toggle
-## chip per stat (see STAT_CHIPS), grouped Offense, Defense and Utility.
+## The search box, the Can Afford toggle and the sort dropdown.
 func _build_filters(parent: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -724,9 +741,8 @@ func _chip_button(t: String) -> Button:
 	return b
 
 
-## The chips to show: STAT_CHIPS, plus a chip for any stat field it does not
-## cover, then EXTRA_CHIPS. Only chips some shop item matches are returned.
-## Each is {label, fields, key}.
+## The words the search box matches: STAT_CHIPS, plus one for any stat field it
+## does not cover, then EXTRA_CHIPS. Each is {label, fields, key}.
 static func stat_chips() -> Array:
 	var out: Array = []
 	var covered := {}
@@ -743,13 +759,7 @@ static func stat_chips() -> Array:
 			out.append({"label": String(f).replace("_pct", "").capitalize(), "fields": [f], "key": ""})
 	for c in EXTRA_CHIPS:
 		out.append({"label": c[0], "fields": [], "key": c[1]})
-	var used: Array = []
-	for chip in out:
-		for it in Shop.all_items():
-			if it.purchasable and _chip_matches(chip, it):
-				used.append(chip)
-				break
-	return used
+	return out
 
 
 static func _chip_matches(chip: Dictionary, it: ItemData) -> bool:
@@ -762,7 +772,7 @@ static func _chip_matches(chip: Dictionary, it: ItemData) -> bool:
 	return false
 
 
-## True if `it` passes the search text and every selected chip.
+## True if `it` passes the tabs, the Can Afford toggle and the search text.
 func item_matches(it: ItemData) -> bool:
 	if not Shop.in_class(it, class_tab) or not stat_tab_matches(stat_tab, it):
 		return false

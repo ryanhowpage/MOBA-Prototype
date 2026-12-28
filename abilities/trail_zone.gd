@@ -4,7 +4,8 @@ extends Node3D
 ## Oort's frost). It covers the segment `a` -> `b`, `width` meters across,
 ## for `duration` seconds. Every TICK each enemy on it is slowed by slow_pct
 ## and burned for dps a second. ignite() makes it flare (Flashover); the
-## damage of that is the caster's ability, this only draws it.
+## damage of that is the caster's ability. The Voyager's own effects draw it
+## (FxKit.trail), this only its team edges.
 ## Online clients get a visual_only copy ("trail" effect message); the server
 ## runs the logic.
 
@@ -22,7 +23,7 @@ var duration := 3.0
 var slow_pct := 0.0
 var dps := 0.0
 var damage_type := Unit.DMG_KINETIC
-## "burn" or "frost": how it looks.
+## "burn" or "frost".
 var look := "burn"
 var fx_style := ""
 ## The ability that laid it, when its burn kills should count as that
@@ -33,11 +34,6 @@ var _time := 0.0
 var _next_tick := 0.0
 var _flare := 0.0
 var _root: Node3D
-var _mat: StandardMaterial3D
-var _col := Color(1.0, 0.42, 0.24)
-var _accent := Color.WHITE
-## A Voyager's own effects draw this trail (FxKit.trail) and animate it.
-var _own := false
 var _edges: Node3D
 var _edge_mat: StandardMaterial3D
 
@@ -72,7 +68,8 @@ func _ready() -> void:
 	_build_visual()
 	# Its own sound as it catches (Molten Breach's seam sizzle), if it has
 	# one; the online copy plays it too, so everyone who sees it hears it.
-	Audio.play_trail(caster, fx_style, global_position)
+	if not has_meta("restored"):
+		Audio.play_trail(caster, fx_style, global_position)
 
 
 func _exit_tree() -> void:
@@ -154,18 +151,9 @@ static func on_own_trail(u) -> bool:
 	return false
 
 
-## Flashover: a bright flare along the trail (drawn on every screen).
+## Flashover: a bright flare along the trail (see flare()).
 func ignite() -> void:
 	_flare = 1.0
-	if _own or not AbilityFx.enabled():
-		return
-	var n := maxi(2, int(a.distance_to(b) / 1.2) + 1)
-	for i in n:
-		var p := a.lerp(b, float(i) / float(n - 1))
-		var root := AbilityFx.spawn_root(p, 0.8)
-		if root != null:
-			AbilityFx.flash(root, Vector3(0, 0.4, 0), _accent.lerp(Color.WHITE, 0.3), 1.0, 0.35)
-			AbilityFx.pillar(root, Vector3.ZERO, _col, 1.6, 0.35, 0.45)
 
 
 # ------------------------------------------------------------ visuals
@@ -174,65 +162,24 @@ func _animate() -> void:
 	if _root == null:
 		return
 	var fade := clampf(minf(_time / 0.15, (duration - _time) / 0.5), 0.0, 1.0)
-	if _own:
-		# The entire trail can still deal damage on the last tick.
-		_edge_mat.albedo_color.a = lerpf(0.5, 1.0, fade)
-		return
-	_root.scale = Vector3(1.0, 1.0, 1.0) * maxf(fade, 0.01)
-	if _mat != null:
-		var flick := 0.25 * sin(_time * 17.0) if look == "burn" else 0.0
-		_mat.emission_energy_multiplier = (1.6 + flick + _flare * 4.0) * fade
+	# The entire trail can still deal damage on the last tick.
+	_edge_mat.albedo_color.a = lerpf(0.5, 1.0, fade)
 
 
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style)
-	_col = rec.color
-	_accent = rec.accent
+	var rec := FxCatalog.recipe(fx_style, "", self)
 	var tc := Game.team_color(team)
 	var length := a.distance_to(b)
 	var dir := (b - a).normalized() if length > 0.01 else Vector3.FORWARD
 	_root = Node3D.new()
 	add_child(_root)
 	_root.rotation.y = atan2(dir.x, dir.z)
-	var kit := FxKit.of(rec.key)
-	_own = kit != null and kit.trail(self, _root, rec)
-	if _own:
-		_build_edges(tc, length)
-		return
+	var kit := FxKit.for_rec(rec)
+	if kit != null:
+		kit.trail(self, _root, rec)
 	_build_edges(tc, length)
-	var strip := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(width * 0.8, 0.04, length + width * 0.5)
-	strip.mesh = bm
-	_mat = DarkRelay.glow_mat(_col, 1.6)
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.albedo_color.a = 0.55
-	strip.material_override = _mat
-	strip.position.y = 0.03
-	_root.add_child(strip)
-	var accent_mat := DarkRelay.glow_mat(_accent, 1.8 if look == "frost" else 2.6)
-	var n := maxi(2, int(length / 0.7) + 1)
-	for i in n:
-		var z := -length * 0.5 + length * float(i) / float(n - 1)
-		var x := (randf() - 0.5) * width * 0.5
-		var m := MeshInstance3D.new()
-		if look == "frost":
-			# Ice spikes standing up out of the frost.
-			var pm := PrismMesh.new()
-			pm.size = Vector3(0.16, 0.35 + randf() * 0.25, 0.16)
-			m.mesh = pm
-			m.position = Vector3(x, pm.size.y * 0.5, z)
-			m.rotation.z = (randf() - 0.5) * 0.6
-		else:
-			# Embers: little glowing coals and licks of flame.
-			var pm2 := PrismMesh.new()
-			pm2.size = Vector3(0.12, 0.25 + randf() * 0.3, 0.12)
-			m.mesh = pm2
-			m.position = Vector3(x, pm2.size.y * 0.5, z)
-		m.material_override = accent_mat
-		_root.add_child(m)
 
 
 ## Team edges down both sides: whose trail it is and how wide it really is.
@@ -242,11 +189,10 @@ func _build_edges(tc: Color, length: float) -> void:
 	var em := BoxMesh.new()
 	em.size = Vector3(0.06, 0.05, length + width * 0.5)
 	_edge_mat = DarkRelay.glow_mat(tc, 1.4 if AbilityFx.is_hostile(team) else 0.8)
-	if _own:
-		_edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for s in [-1.0, 1.0]:
 		var edge := MeshInstance3D.new()
 		edge.mesh = em
 		edge.material_override = _edge_mat
-		edge.position = Vector3(s * width * (0.5 if _own else 0.45), 0.04, 0)
+		edge.position = Vector3(s * width * 0.5, 0.04, 0)
 		_edges.add_child(edge)

@@ -84,19 +84,15 @@ func (c *cache) start(seed fs.FS) error {
 		return err
 	}
 	state, err := os.ReadFile(filepath.Join(c.root, "current.json"))
-	if err == nil {
-		if err = json.Unmarshal(state, &c.current); err != nil {
-			return err
+	var saved snapshot
+	if err == nil && json.Unmarshal(state, &saved) == nil &&
+		filepath.IsLocal(saved.Dir) && filepath.Base(saved.Dir) == saved.Dir && strings.HasPrefix(saved.Dir, "copy-") {
+		if page, err := os.Stat(filepath.Join(c.root, saved.Dir, "board", "index.html")); err == nil && page.Mode().IsRegular() {
+			c.current = saved
+			return nil
 		}
-		if !filepath.IsLocal(c.current.Dir) || filepath.Base(c.current.Dir) != c.current.Dir || !strings.HasPrefix(c.current.Dir, "copy-") {
-			return fmt.Errorf("invalid saved page directory")
-		}
-		_, err = os.Stat(filepath.Join(c.root, c.current.Dir, "board", "index.html"))
-		return err
 	}
-	if !os.IsNotExist(err) {
-		return err
-	}
+	// A damaged pointer or a cleaned-up copy can be repaired from the embedded pages.
 	dir, err := os.MkdirTemp(c.root, "copy-")
 	if err != nil {
 		return err
@@ -122,6 +118,29 @@ func (c *cache) start(seed fs.FS) error {
 	}
 	err = c.activate(dir, snapshot{Commit: m.Commit, At: m.Built})
 	return err
+}
+
+// download fetches one file. One dropped download must not undo a whole sync, so it tries up to three times.
+func (c *cache) download(name string, limit int64) (data []byte, err error) {
+	u := url.URL{Path: name}
+	for range 3 {
+		var res *http.Response
+		if res, err = c.client.Get(c.source + u.EscapedPath()); err != nil {
+			continue
+		}
+		data, err = io.ReadAll(io.LimitReader(res.Body, limit))
+		res.Body.Close()
+		if res.StatusCode != 200 {
+			err = fmt.Errorf("%s: %s", name, res.Status)
+			if res.StatusCode < 500 {
+				return nil, err
+			}
+		}
+		if err == nil {
+			return data, nil
+		}
+	}
+	return nil, err
 }
 
 func (c *cache) serve(w http.ResponseWriter, r *http.Request) {
@@ -184,14 +203,10 @@ func (c *cache) syncPages() (bool, error) {
 		}
 		data, err := os.ReadFile(filepath.Join(c.root, old.Dir, local))
 		if err != nil || !verified(data, e) {
-			u := url.URL{Path: name}
-			res, err := c.client.Get(c.source + u.EscapedPath())
-			if err != nil {
+			if data, err = c.download(name, e.Size+1); err != nil {
 				return false, err
 			}
-			data, err = io.ReadAll(io.LimitReader(res.Body, e.Size+1))
-			res.Body.Close()
-			if res.StatusCode != 200 || err != nil || !verified(data, e) {
+			if !verified(data, e) {
 				return false, fmt.Errorf("could not verify %s", name)
 			}
 		}

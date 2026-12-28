@@ -136,7 +136,7 @@ func _run() -> void:
 	hud._note_button.visible = corner_was
 
 	await _key(KEY_F3)
-	_check(hud.playtest_note_open(), "F3 opens the playtest note box")
+	_check(hud._note.is_open(), "F3 opens the playtest note box")
 	var note: PlaytestNote = hud._note
 	_check(note.line.has_focus(), "the text box has the keyboard")
 	await _key(KEY_Q, "q".unicode_at(0))
@@ -145,7 +145,7 @@ func _run() -> void:
 	await _key(KEY_F1)
 	_check(get_tree().current_scene == main and is_instance_valid(main), "F1 while typing doesn't restart the match")
 	await _key(KEY_ESCAPE)
-	_check(not hud.playtest_note_open(), "Esc closes the box")
+	_check(not hud._note.is_open(), "Esc closes the box")
 	var prompt := false
 	for c in main.get_children():
 		if c is LeavePrompt:
@@ -154,16 +154,16 @@ func _run() -> void:
 	_check(PlaytestReports.load_all(_dir).is_empty(), "a canceled note isn't saved")
 
 	await _key(KEY_F3)
-	_check(hud.playtest_note_open(), "F3 opens the box again")
+	_check(hud._note.is_open(), "F3 opens the box again")
 	await _key(KEY_ENTER)
-	_check(not hud.playtest_note_open(), "Enter on an empty box just closes it")
+	_check(not hud._note.is_open(), "Enter on an empty box just closes it")
 	_check(PlaytestReports.load_all(_dir).is_empty(), "an empty note isn't saved")
 
 	Game.match_time = 125.0
 	await _key(KEY_F3)
 	note.line.text = "Tower shot <me> through the wall"
 	await _key(KEY_ENTER)
-	_check(not hud.playtest_note_open(), "Enter sends and closes the box")
+	_check(not hud._note.is_open(), "Enter sends and closes the box")
 	var recs := PlaytestReports.load_all(_dir)
 	_check(recs.size() == 1, "the note is saved (%d)" % recs.size())
 	if recs.size() == 1:
@@ -189,7 +189,7 @@ func _run() -> void:
 	_check(_feed_has(hud, "Playtest note saved"), "the feed says where it was saved")
 
 	await _key(KEY_F3)
-	_check(not hud.playtest_note_open(), "a second note right away waits for the cooldown")
+	_check(not hud._note.is_open(), "a second note right away waits for the cooldown")
 	_check(_feed_has(hud, "another playtest note in"), "the feed says how long to wait")
 
 	# Screenshot handling (headless has no picture, so feed one in).

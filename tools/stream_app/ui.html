@@ -123,11 +123,12 @@ ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;paddi
       <h2>Windows on Stream</h2>
       <div class="field"><label for="claude">Claude window</label><select id="claude" data-pick="claude"></select></div>
       <div class="field"><label for="demo">Demo window</label><select id="demo" data-pick="demo"></select></div>
+      <div class="field"><label for="tools">Relay Design Tools window</label><select id="tools" data-pick="tools"></select></div>
       <div class="field"><label for="game">Game window</label><select id="game" data-pick="game"></select></div>
       <div class="field"><label for="camera">Camera</label><select id="camera" data-pick="camera"></select></div>
       <label class="check" id="cam-check"><input type="checkbox" data-set="camera_on"><span>Show the camera</span></label>
       <button id="shape">Fit Claude Window to Its Frame</button>
-      <p class="hint">Only these windows can reach the stream, never your whole screen. Claude Big needs a wider Claude window than the other scenes: show the scene, then press the button above. Inside the windows, keep passwords, server addresses, emails and the accounts page closed.</p>
+      <p class="hint">Only these windows can reach the stream, never your whole screen. Claude Big needs a wider Claude window than the other scenes: show the scene, then press the button above. On the Design Tools scene the button fits that window instead. Inside the windows, keep passwords, server addresses, emails and the accounts page closed.</p>
     </section>
     <section>
       <h2>Sound</h2>
@@ -262,13 +263,16 @@ function draw(s) {
   $("clips").replaceChildren(...s.clips.slice(0, 5).map(c => { const li = document.createElement("li"), t = document.createElement("time"); li.append(c.name); t.textContent = c.at; li.append(t); return li; }));
 
   options($("claude"), s.windows, match(s.windows, set.claude), "Found by itself when Claude opens", true);
+  options($("tools"), s.windows, match(s.windows, set.tools), "Found by itself when Design Tools opens", true);
   options($("game"), s.windows, match(s.windows, set.game), "Found by itself when the game opens", true);
   options($("demo"), s.windows, match(s.windows, set.demo), "Pick a window");
   options($("camera"), s.cameras, set.camera, "No camera");
   options($("mic_device"), [{value: "default", name: "The one Windows uses"}, ...(s.mics || []).filter(m => m.value !== "default")], set.mic_device);
   $("mic-note").textContent = !ready ? "" : !s.has_mic ? "OBS has no mic yet. Press Put Every Source Back in Place at the bottom." : !s.mic ? "Your mic is off. Viewers can't hear you." : s.mic_heard ? "Your mic works: it hears you now." : "Say something: this line changes when your mic hears you.";
   $("cam-check").hidden = !set.camera;
-  $("shape").disabled = !set.claude || set.claude === "-";
+  const tools = s.scene === "Design Tools", shaped = tools ? set.tools : set.claude;
+  $("shape").textContent = tools ? "Fit Design Tools to Its Frame" : "Fit Claude Window to Its Frame";
+  $("shape").disabled = !shaped || shaped === "-";
   toggle("mic", s.mic, "Mic", ready && s.has_mic); toggle("game-sound", s.game_sound, "Game Sound", ready); toggle("pc-sound", s.pc_sound, "Everything on PC", ready);
   $("alerts-label").textContent = "Alerts box link from Streamlabs or StreamElements" + (s.alerts_link ? " (saved)" : "");
 

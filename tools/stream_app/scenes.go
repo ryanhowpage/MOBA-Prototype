@@ -21,12 +21,14 @@ const (
 	sceneClaude   = "Claude Big"
 	sceneBoth     = "Claude + Demo"
 	sceneDemo     = "Demo Big"
+	sceneTools    = "Design Tools"
 	sceneBreak    = "Break"
 	sceneEnding   = "Ending"
 	sceneHidden   = "Screen Hidden"
 
 	srcClaude    = "Claude Window"
 	srcDemo      = "Demo Window"
+	srcTools     = "Design Tools Window"
 	srcGame      = "The Relay"
 	srcCamera    = "Camera"
 	srcGameSound = "Game Sound"
@@ -40,10 +42,10 @@ const (
 
 // sceneOrder is the order of the buttons in the app. OBS lists new scenes in
 // the order they are made.
-var sceneOrder = []string{sceneStarting, sceneGame, sceneClaude, sceneBoth, sceneDemo, sceneBreak, sceneEnding, sceneHidden}
+var sceneOrder = []string{sceneStarting, sceneGame, sceneClaude, sceneBoth, sceneDemo, sceneTools, sceneBreak, sceneEnding, sceneHidden}
 
 var pages = map[string]string{
-	sceneStarting: "starting", sceneGame: "gameplay", sceneClaude: "dev-claude", sceneBoth: "dev-both", sceneDemo: "dev-demo",
+	sceneStarting: "starting", sceneGame: "gameplay", sceneClaude: "dev-claude", sceneBoth: "dev-both", sceneDemo: "dev-demo", sceneTools: "dev-tools",
 	sceneBreak: "break", sceneEnding: "ending", sceneHidden: "hidden",
 }
 
@@ -70,6 +72,8 @@ var layout = map[string][]place{
 		{srcChat, 1536, 812, 360, 240, false}, {srcAlerts, 1140, 180, 400, 300, false}},
 	sceneDemo: {{srcGameSound, 0, 0, 0, 0, false}, {srcDemo, 24, 132, 1456, 819, false}, {srcClaude, 1504, 132, 392, 490, false},
 		full(overlayName(sceneDemo)), {srcChat, 1504, 791, 392, 261, false}, {srcAlerts, 552, 180, 400, 300, false}},
+	sceneTools: {{srcGameSound, 0, 0, 0, 0, false}, {srcTools, 24, 132, 1456, 920, false}, {srcCamera, 1504, 132, 392, 294, true},
+		full(overlayName(sceneTools)), {srcChat, 1504, 758, 392, 294, false}, {srcAlerts, 552, 180, 400, 300, false}},
 	sceneBreak:  {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneBreak)), {srcAlerts, 760, 40, 400, 300, false}},
 	sceneEnding: {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneEnding)), {srcAlerts, 760, 40, 400, 300, false}},
 	sceneHidden: {full(overlayName(sceneHidden))},
@@ -274,7 +278,7 @@ func sourceSettings(source, scene string, set settings, base string, have []stri
 	switch source {
 	case srcStage:
 		return kind.color, obj{"color": 0xFF1A0F0B, "width": 1920, "height": 1080}, slices.Contains(have, kind.color)
-	case srcClaude, srcDemo, srcGame:
+	case srcClaude, srcDemo, srcTools, srcGame:
 		return kind.window, windowSettings(source, set.windowFor(source)), true
 	case srcGameSound:
 		return kind.sound, obj{kind.soundField: set.windowFor(srcGame), "priority": 2}, slices.Contains(have, kind.sound)
@@ -338,7 +342,7 @@ func applySources(c *obsClient, set settings, before []settings, base string) er
 			return err
 		}
 	}
-	for _, s := range []string{srcClaude, srcDemo, srcGame} {
+	for _, s := range []string{srcClaude, srcDemo, srcTools, srcGame} {
 		if w := set.windowFor(s); w != "" && changed(func(v settings) string { return v.windowFor(s) }) {
 			if err := input(s, windowSettings(s, w)); err != nil {
 				return err
@@ -408,7 +412,7 @@ func (s settings) shows(source string) (show, known bool) {
 	switch source {
 	case srcCamera:
 		return s.Camera != "" && s.CameraOn, true
-	case srcClaude, srcDemo, srcGame:
+	case srcClaude, srcDemo, srcTools, srcGame:
 		return s.windowFor(source) != "", true
 	case srcMusic:
 		return s.Music, true

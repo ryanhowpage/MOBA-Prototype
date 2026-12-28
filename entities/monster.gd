@@ -14,6 +14,7 @@ var camp = null
 var seen_camp = null
 var fell := false
 var _resetting := false
+var _recent_attackers := {}  # Attacker -> last hit on this camp.
 var _model_id := "minor_a"
 var _lead := false
 var koi_flee_until := -1.0
@@ -176,7 +177,19 @@ func _think(delta: float) -> void:
 		lost = true
 	if Game.flat_dist(global_position, home) > leash_radius:
 		lost = true
+	elif lost:
+		var latest := Game.match_time - 3.0
+		for u in _recent_attackers.keys():
+			if not is_instance_valid(u):
+				_recent_attackers.erase(u)
+				continue
+			if _recent_attackers[u] >= latest and u.alive and u.targetable \
+					and u.team != team and Game.flat_dist(u.global_position, home) <= leash_radius:
+				latest = _recent_attackers[u]
+				attack_target = u
+				lost = false
 	if lost:
+		_recent_attackers.clear()
 		if attack_target != null or Game.flat_dist(global_position, home) > 0.5:
 			_resetting = true
 		attack_target = null
@@ -220,6 +233,8 @@ func _on_damaged(amount: float, source) -> void:
 func take_aggro(u) -> void:
 	if _resetting or brain is PrismKoiBrain:
 		return
+	if is_instance_valid(u):
+		_recent_attackers[u] = Game.match_time
 	if attack_target == null or not is_instance_valid(attack_target) or not attack_target.alive:
 		attack_target = u
 		if u != null and camp is JungleCamp:

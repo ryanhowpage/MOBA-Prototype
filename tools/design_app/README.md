@@ -44,6 +44,15 @@ go test ./...
 go build -trimpath -ldflags '-H windowsgui -s -w' -o RelayDesignTools.exe .
 ```
 
+## The shared look
+
+Every page and both app frames use one look, the same as the launcher's.
+
+- `pages/theme/theme.css` holds the colors, type, buttons, fields, panels and tables, and `pages/theme/fonts/` the two fonts, so nothing loads from the internet. Each page links it first and adds only what it alone needs. Cyan marks things you can press; amber marks changes.
+- `pages/theme/forms.css` and `choices.js` are for the two request forms (a dropdown shown as picture buttons), and `rework.css` for the two rework sheets.
+- `app/shell.html` (Windows) and `web/index.html` (iPad) repeat the colors, so the frame shows before any page loads. `app/tabs.json` gives each tab its name, heading and icon for both.
+- `gen/build_pages.py` writes the pictures the pages load to `art/`: `splash/<id>.jpg`, `portraits/<id>.webp` and `items/<id>.webp`, plus the ability icons in `rework/icons.json`. New art shows up on the next build. A page keeps working when a picture is missing.
+
 Every push to DEV or main rebuilds the pages in CI (`design-app-pages.yml`) and publishes them to the `design-app-pages` branch:
 
 | Page | Where its content comes from |

@@ -130,6 +130,9 @@ static func style(id: String) -> Dictionary:
 
 ## The style of champion `c`.
 static func of(c) -> Dictionary:
+	var kit := SkinKit.of(VoyagerSkins.worn(c))
+	if kit != null and kit.moments.size() == 3:
+		return {"chan": kit.moments[0], "out": kit.moments[1], "death": kit.moments[2]}
 	return style(FxCatalog.champion_id(c))
 
 
@@ -472,6 +475,9 @@ class Rite extends Node3D:
 ## under `root` (a world effect root at its feet). RecallFx.depart() adds
 ## the team ring and sound.
 static func depart(root: Node3D, out: String, rec: Dictionary, sc: float) -> void:
+	var kit := FxKit.for_rec(rec)
+	if kit != null and kit.leaves(root, rec, sc):
+		return
 	var p := MomentKit.paint(rec)
 	var chest := Vector3(0, 1.0 * sc, 0)
 	match out:
@@ -550,7 +556,7 @@ static func death(c) -> void:
 		return
 	var st := of(c)
 	var id := FxCatalog.champion_id(c)
-	var rec := FxCatalog.recipe("passive:" + id)
+	var rec := FxCatalog.recipe("passive:" + id, "", c)
 	var sc := AbilityFx._scale(c)
 	var root := AbilityFx.spawn_root(c.global_position, BODY_GONE + 1.6)
 	if root == null:
@@ -570,6 +576,9 @@ static func death(c) -> void:
 ## The two beats of death `form` under `root` (at the Voyager's feet).
 ## `hull` is the Voyager's paint, for pieces of its own body.
 static func death_beats(root: Node3D, form: String, rec: Dictionary, sc: float, hull: Color) -> void:
+	var kit := FxKit.for_rec(rec)
+	if kit != null and kit.dies(root, rec, sc):
+		return
 	var p := MomentKit.paint(rec)
 	var chest := Vector3(0, 1.0 * sc, 0)
 	# Where the body lies by the time it vanishes.

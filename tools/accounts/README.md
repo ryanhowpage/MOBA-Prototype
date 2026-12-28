@@ -45,6 +45,10 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | POST /v1/social | Bearer session says what the player is doing (`{status, map, size, players, seats, protocol, server, open, full}`) and gets their friends, requests, lobby invites and blocked players back; `full` adds players from recent matches. The game calls it every 4 to 40 seconds. |
 | POST /v1/social/{action} | One change, answered with the same list: `request` (`{name}` or `{id}`), `accept`, `decline`, `cancel`, `remove`, `block`, `unblock`, `invite`, `dismiss` (all `{id}`), `hidden` (`{on}`), `discord` (the answer's `url` is Discord's permission page) and `discord-off`. |
+| GET /v1/drafts | Bearer session gets the player's captain drafts: open ones, and finished ones from the last 30 days. |
+| POST /v1/drafts | Starts a captain draft (`{format, best, fearless, timer}`) and answers with it, its six-character `code` included. |
+| POST /v1/drafts/{code} | Says the player is there and what they hover (`{hover}`), and gets the draft back. The game asks once a second. |
+| POST /v1/drafts/{code}/{action} | One change, answered with the draft: `join`, `ready` (`{ready}`), `choose` (`{choice}`), `lock` (`{game, step, id}`), `result` (`{game, winner}`), `invite` (`{id}`), and `leave` and `dismiss`, answered with `ok`. |
 | POST /v1/reports | Bearer session with `?channel=` reports a player: `{name or id, reason, note, match}`, with `match` the id the game server gave its players, or empty. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
@@ -60,7 +64,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /cup/v1/teams | Register a team; returns a private edit token. GET, PUT and DELETE /cup/v1/teams/{id} with that token view, edit and withdraw; POST .../checkin checks in; PUT .../logo uploads a logo. |
 | GET /admin/cup | Discord-authenticated tournament signup list: every team, place, players and Discord names, check-in, CSV and teams.json download, open or close signups, remove a team, finalize the field. |
 
-Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30, except `/v1/social` and `/v1/ranked/` at 150 each because open games ask every few seconds. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
+Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30, except `/v1/social` and `/v1/ranked/` at 150 each because open games ask every few seconds, and `/v1/drafts` at 300 because everyone in a draft asks once a second. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
 
 ## Levels, unlocks and badges
 
@@ -79,7 +83,7 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 - `mastery`: XP earned while playing a Voyager also counts for that Voyager. `ranks` are the totals each rank needs and `rewards` what a rank gives: Credits, or a Voyager title such as `ace:rivet` ("Rivet Ace").
 - `skins`: every skin the game has, matching `data/voyager_skins.json` (`tests/voyager_unlock_smoke.gd` checks it). Tier 0 skins open at mastery rank `skin_rank` with their Voyager, or for `skin_credits` Credits. A skin with a `season` is won in that season only, never by mastery or Credits. Never rename an id.
 - `season` (`season.go`): one free track. All XP earned while it runs also fills it, `tier_xp` a tier, and a reward is handed over the moment its tier is reached. After the last tier every `bonus.xp` gives `bonus.credits`, again and again. One of the `chapters` opens each week and stays open until the season ends: three missions worth `mission_xp` each, and a reward for finishing all three. `starts` sets the first day per channel; a channel without one has no season. For the next season change `id`, `name`, `starts`, `rewards` and `chapters` (with new mission ids); what players won stays theirs.
-- `styles`: every title, banner, ward look and map look, matching `data/cosmetics.json` (names, colors; banner art from `tools/banners/build.py`, map look pictures from `tools/map_looks/capture.tscn`).
+- `styles`: every title, banner, ward look and map look, matching `data/cosmetics.json` (names, colors; banner art from `tools/banners/build.py`, map look pictures from `tools/map_looks/capture.tscn`). A title, banner or ward look with the same id as a Deep Space (tier 3) or Flagship (tier 4) skin comes with that skin: it has no entry here, and `stylesOf` in `season.go` gives it to whoever owns the skin.
 - The Creator has every cosmetic of every tier on both channels. A new kind of cosmetic must ask `everyCosmetic` too. Developers and testers wear every skin on DEV.
 
 ## Friends
@@ -92,13 +96,22 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 
 Discord friends: Find Discord Friends in the game sends the player through Discord's permission page for `identify relationships.read`, apart from the launcher's sign-in. The service then reads their Discord friends (`GET /users/@me/relationships`), adds the ones who have a Relay account and forgets the rest: ids of people without an account are never stored. It reads the list again every six hours while the player is online. Someone removed or blocked in the game isn't added again. The Discord refresh token is stored encrypted, and Turn Off deletes it. The scope needs the Social SDK switched on for the app in Discord's developer portal (done 2026-12-22). `DISCORD_FRIENDS=off` hides the button; a box's updater refuses new settings in `accounts.env`, so change `discordFriendsDefault` instead.
 
+## Captain drafts
+
+`drafts.go` runs live drafts between two players (Collection > Draft Tool > Captain Draft). The first two people with a code are the captains, anyone after them watches. The service keeps the turn order, the clocks and the Fearless locks, and never tells anyone what a captain hovers.
+
+- The order has to match the game's tournament draft: `testdata/draft_order.json` is checked by `drafts_test.go` and by `tests/captain_draft_smoke.gd`. Change bans or timers in `data/draft_rules.gd` and here together.
+- Drafts live in the `drafts` table and are saved on every change, so a restart only gives the current turn its time back. An open draft is kept for 24 hours after its last change, a finished one for 30 days.
+- A captain who is silent for ten seconds lost the connection: the clock waits up to two minutes a game for them. When both are gone it waits until both are back.
+- Both captains need the same `?channel=`; on `dev` they need the DEV Tester role, like the queues.
+
 ## Player reports
 
 `reports.go` keeps what players send from Report A Player. An administrator reads them at `/admin/reports`, grouped by the reported player, and picks Dismiss, Ban or Force Rename. Nothing penalizes anyone by itself, and the reported player isn't told.
 
 - Reasons: `chat`, `away`, `griefing`, `cheating`, `name`, `other`. A note of up to 300 characters is optional. Ten reports a day per player, and one per player and match.
 - In a match, the game server gives signed-in players its id and the accounts of the others who signed in; only those can be reported. The report names that match, and the page shows how the reported player did, whether they left, and what they typed once the result arrives. If either of them wasn't in it, the report loses the match. A leaver whose seat went to someone else is listed in the result's `replaced`. From the friends list, a report gets the last match the two shared in the past week, if any.
-- Game servers send the typed chat of a match with its result. It is stored apart from the result and deleted after 14 days. If someone in that match was reported, it stays until 30 days after the last of those reports was handled. Chat on the results screen comes after the result, so it isn't in it.
+- Game servers send the typed chat of a match with its result. It is stored apart from the result and deleted after 14 days. If someone in that match was reported, it stays until 30 days after the last of those reports was handled. The game server sends results-screen chat separately, and the service adds it to the same transcript.
 
 ## Account administration
 
@@ -139,9 +152,32 @@ The unranked queue shares the code, the endpoints and the accept step (`{"mode":
 
 It needs no rented server and no lobby key. The always-on LIVE and DEV servers take the matches (`net/queue_host.gd`) as soon as they run with `ACCOUNTS_MODE=required`, have their public address in `ACCOUNTS_AUDIENCE` and their IP is in `ACCOUNTS_SERVER_IPS`. `--unranked-queue` lets any other server do it, and `--unranked-queue=false` keeps one out. While nobody is in its lobby it asks for work, plays one match and restarts. While the players of a found match accept, that server is held for them and refuses everyone else. Its lobby is otherwise open for custom matches; if players in the queue wait for the server, a lobby that doesn't start gets two minutes.
 
+When players wait and no server is free, this service can rent more; see Extra match servers.
+
 To open it on a channel, set `channels.<name>.unranked` to true. Players then see Play > Unranked, and Play > Online becomes Custom Match.
 
 The queues and parties live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match server asks for its seats again every half minute. When it stays quiet for `silent_seconds`, or has no result after `result_minutes`, the match counts for nobody and its players can queue again; a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
+
+## Extra match servers
+
+One small server holds one full 5v5. When the unranked queue needs more, this service rents servers at Vultr by the hour and deletes them again (`extra_servers.go`). It ships switched off. Renting needs both:
+
+1. The Actions secret `VULTR_API_KEY`, sealed like `DISCORD_CLIENT_SECRET`. A Vultr key can do anything its user can, so use a sub-user that may only view, deploy and manage servers, and allow only this server's IP in the key's Access Control.
+2. A limit above zero for the channel in `extra_servers.max` (`ranked.json`).
+
+How it works:
+
+- A server is ordered once the waiting players have needed one more than there are for `wait_seconds`. At least `unranked.min_players` must wait.
+- It installs itself with `deploy/server/cloud-init-extra.sh`, which must be on the channel's branch (or in the storage, once that is in use), together with a published build. It may report as soon as its address is known; it needs no line in `ACCOUNTS_SERVER_IPS`.
+- It only plays matches from the queue: everybody else is refused. The always-on servers get matches first.
+- Vultr bills every hour begun, so a free server stays until minute `remove_at_minute` of its paid hour and is deleted then if nobody waits. It is never deleted while a match is live or being accepted.
+- One that isn't up after `boot_minutes`, or is neither free nor sends anything about a match for `lost_minutes`, is deleted too. The next order waits `retry_minutes` after a failure.
+- No new server is ordered once this month's hours reach `month_dollars`. A free server is then deleted at the end of its paid hour even if players wait. Only matches still being played can take the total above it.
+- Every five minutes the list is compared with Vultr's. Only servers whose label is on our list, or that have both the tag `relay-extra` and such a label, are ever deleted.
+
+`/admin/servers` shows each one with how long it took to start, its hours and its cost, and has a button that rents one DEV server as a test. The test button needs the key but not the limit. Set `dollars_per_hour` together with `plan`; it is only used for these sums. Replays and logs of an extra server are deleted with it.
+
+To switch off, set `max` to 0: running servers finish and go. Keep the key until the page shows none left, because without it this service can't delete them.
 
 ## Tournament signups
 

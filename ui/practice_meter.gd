@@ -28,8 +28,8 @@ var _tiles := {}
 var _split: _Bars
 var _legend: Label
 var _rows: VBoxContainer
+var _filled := []  # what `_rows` shows, so the rows are made again only when that changed
 var _spark: _Spark
-var _view_buttons := {}
 var _compact_button: Button
 var _empty: Label
 var _refresh := 0.0
@@ -79,7 +79,6 @@ func _ready() -> void:
 		b.button_pressed = v[0] == view
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs.add_child(b)
-		_view_buttons[v[0]] = b
 
 	var tiles := GridContainer.new()
 	tiles.columns = 4
@@ -123,7 +122,14 @@ func _place() -> void:
 	position = Vector2(w - WIDTH - 10.0, 108)
 
 
+var _key_version := Keybinds.version
+var _hide_button: Button
+
+
 func _process(delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_key_version = Keybinds.version
+		_hide_button.tooltip_text = "Hide the meter. Key: %s" % Keybinds.labels("practice_meter")
 	_refresh -= delta
 	if _refresh <= 0.0 and visible:
 		_refresh = REFRESH
@@ -132,6 +138,7 @@ func _process(delta: float) -> void:
 
 func _apply_compact() -> void:
 	_compact_button.text = "Full" if compact else "Compact"
+	_compact_button.tooltip_text = "Show the rows and the graph" if compact else "Hide the rows and the graph"
 	_rows.visible = not compact
 	_spark.visible = not compact
 	reset_size()
@@ -141,9 +148,10 @@ func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
+	if text == "X":
+		_hide_button = b
 	b.tooltip_text = {
 		"Reset": "Clear the meter",
-		"Compact": "Hide the rows and the graph",
 		"X": "Hide the meter. Key: %s" % Keybinds.labels("practice_meter"),
 	}.get(text, "")
 	b.custom_minimum_size.y = DarkRelay.H_SM
@@ -157,14 +165,13 @@ func _button(text: String, cb: Callable) -> Button:
 func _update() -> void:
 	if practice == null or practice.meter == null:
 		return
-	var m = practice.meter
-	var has_views: bool = m.has_method("view_rows")
-	var rows: Array = m.view_rows(view) if has_views else m.sorted_rows()
-	var total: float = m.view_total(view) if has_views else m.total_damage
-	var secs: float = m.view_seconds(view) if has_views else m.fight_seconds()
-	var dps: float = m.view_dps(view) if has_views else m.dps_total()
-	var support: float = m.view_heal_shield(view) if has_views else m.total_heal + m.total_shield
-	var split: Dictionary = m.view_split(view) if has_views else {}
+	var m: PracticeLog = practice.meter
+	var rows := m.view_rows(view)
+	var total := m.view_total(view)
+	var secs := m.view_seconds(view)
+	var dps := m.view_dps(view)
+	var support := m.view_heal_shield(view)
+	var split := m.view_split(view)
 	_tiles.total.text = PracticePanel._thousands(roundi(total))
 	_tiles.dps.text = PracticePanel._thousands(roundi(dps))
 	_tiles.time.text = "%.1f s" % secs
@@ -175,7 +182,7 @@ func _update() -> void:
 	var sum := k + e + t
 	_split.parts = [[k, DarkRelay.KINETIC_TEXT], [e, DarkRelay.ENERGY_TEXT], [t, DarkRelay.TRUE_TEXT]] if sum > 0.0 else []
 	_split.queue_redraw()
-	var target: String = m.view_target(view) if has_views else ""
+	var target := m.view_target(view)
 	if sum > 0.0:
 		_legend.text = "Kinetic %d%%   Energy %d%%   True %d%%%s" % [roundi(k / sum * 100.0), roundi(e / sum * 100.0), roundi(t / sum * 100.0),
 			("   %s: %s" % ["From" if view == "taken" else "Target", target]) if target != "" else ""]
@@ -184,11 +191,15 @@ func _update() -> void:
 	_empty.visible = rows.is_empty()
 	if not compact:
 		_fill_rows(rows, total)
-		_spark.values = m.view_series(view, 40) if has_views else PackedFloat32Array()
+		_spark.values = m.view_series(view, 40)
 		_spark.queue_redraw()
 
 
 func _fill_rows(rows: Array, total: float) -> void:
+	var shows := [view, total, rows, rows.map(func(pair: Array) -> Texture2D: return _icon(pair[0]))]
+	if shows == _filled:
+		return
+	_filled = shows.duplicate(true)
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()

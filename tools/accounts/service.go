@@ -50,13 +50,17 @@ type service struct {
 	signupWebhook  string
 	betaCode       string
 	rankedLobbyKey string
+	vultrAPIKey    string
+	serverFiles    string // where new servers download their setup, "" = GitHub
 	tokenCipher    cipher.AEAD
 	roleRefresh    [64]sync.Mutex
 	cup            *cup
 	prog           *progression
 	social         *social
+	drafts         *drafts
 	rules          *rankedRules
 	ranked         *rankedQueue
+	extra          *extraServers
 	limits         map[string]bucket
 	sweep          time.Time
 	crashes        crashSenders
@@ -93,7 +97,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema + reportsSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema + draftsSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -111,8 +115,12 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), drafts: newDrafts(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.openExtra(); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -126,7 +134,7 @@ func openService(cfg config) (*service, error) {
 func (s *service) reloadSecrets() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey = "", "", "", ""
+	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey, s.vultrAPIKey, s.serverFiles = "", "", "", "", "", ""
 	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
 	if e != nil {
 		return
@@ -140,11 +148,17 @@ func (s *service) reloadSecrets() {
 		Webhook string `json:"signup_webhook"`
 		Code    string `json:"relay_beta_code"`
 		Lobby   string `json:"ranked_lobby_key"`
+		Vultr   string `json:"vultr_api_key"`
+		Files   string `json:"server_files"`
 	}
 	if json.Unmarshal(msg, &v) == nil {
 		s.secret = v.Secret
 		s.betaCode = strings.TrimSpace(v.Code)
 		s.rankedLobbyKey = strings.TrimSpace(v.Lobby)
+		s.vultrAPIKey = strings.TrimSpace(v.Vultr)
+		if filesAddress.MatchString(v.Files) {
+			s.serverFiles = v.Files
+		}
 		if strings.HasPrefix(v.Webhook, "https://discord.com/api/webhooks/") {
 			s.signupWebhook = v.Webhook
 		}
@@ -269,10 +283,15 @@ func (s *service) routes() http.Handler {
 	s.socialRoutes(mux)
 	s.reportsRoutes(mux)
 	s.rankedRoutes(mux)
+	s.draftsRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		policy := "no-referrer"
+		if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
+			policy = "same-origin"
+		}
+		w.Header().Set("Referrer-Policy", policy)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		auth := strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/v1/auth/")
@@ -283,6 +302,10 @@ func (s *service) routes() http.Handler {
 		} else if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
 			// Clients in the queue ask every few seconds, often two in one home.
 			allowed = s.allowAt("ranked:"+remote(r), 150)
+		} else if strings.HasPrefix(r.URL.Path, "/v1/drafts") {
+			// Everyone in a draft asks once a second, and both captains may
+			// sit in one home.
+			allowed = s.allowAt("drafts:"+remote(r), 300)
 		} else if strings.HasPrefix(r.URL.Path, "/v1/me/matches") {
 			// Clicking through Match History asks once per match.
 			allowed = s.allowAt("matches:"+remote(r), 90)

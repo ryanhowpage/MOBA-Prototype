@@ -9,6 +9,9 @@ extends Control
 const MARGIN := 46.0
 const RADIUS := 17.0
 
+## An ally was in trouble last frame, so arrows may be on screen.
+var _drawn := false
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -16,7 +19,12 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	var cam = Game.camera
+	var trouble: bool = cam is CameraRig and cam.watch != null and not cam.watch.in_trouble().is_empty()
+	# Once more after the last ally is safe, to clear the arrows.
+	if trouble or _drawn:
+		queue_redraw()
+	_drawn = trouble
 
 
 ## [{unit, at (screen point on the edge), dir (unit vector)}] for each ally
@@ -29,7 +37,6 @@ func arrows() -> Array:
 	if not (cam is CameraRig) or not is_instance_valid(cam) or cam.watch == null:
 		return out
 	var rect := get_viewport().get_visible_rect()
-	var center := rect.size / 2.0
 	for u in cam.watch.in_trouble():
 		var a := OffscreenArrows.edge_arrow(cam, u.global_position, rect)
 		if not a.is_empty():

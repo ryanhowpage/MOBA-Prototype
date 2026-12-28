@@ -19,8 +19,8 @@ sync with DEV (`beta/nebula-touched`). Requested by Ryan on 2026-12-03.
 | Voyager Rework Sheet | `rework/` | Loads `voyagers.json` next to it with `fetch`. Needs "Send To Claude". |
 | Item Rework Sheet | `item-rework/` | Loads `items.json` next to it (built by `gen/item_rework_data.py`). Needs "Send To Claude" (kind `item-rework`). |
 
-Do not change page layout or balance numbers. Page edits are limited to the
-Send To Claude button and a tiny bridge script.
+Redesigned in one shared look on 2026-12-22 (Ryan picked it): see "The shared look" in
+`README.md`. Do not change balance numbers from here.
 
 ## App (Go, same stack as `launcher/`)
 

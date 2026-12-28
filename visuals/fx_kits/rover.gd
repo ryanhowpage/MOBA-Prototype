@@ -208,11 +208,12 @@ static func _auger(rec: Dictionary) -> Node3D:
 	AbilityFx._mesh(n, cone, DarkRelay.hull_mat(STEEL.darkened(0.25)), Vector3(0, 0.47, 0), Vector3.ZERO)
 	AbilityFx._mesh(n, AbilityFx._cyl(0.19, 0.42), DarkRelay.hull_mat(TORN.darkened(0.2)), Vector3(0, 1.1, 0), Vector3.ZERO)
 	var edge := DarkRelay.glow_mat(rec.color, 1.3)
+	var tooth := AbilityFx._box(Vector3(0.12, 0.05, 0.14))
 	for i in 11:
 		var u := i / 11.0
 		var a := u * TAU * 2.2
 		var r := lerpf(0.05, 0.27, u)
-		AbilityFx._mesh(n, AbilityFx._box(Vector3(0.12, 0.05, 0.14)), edge, Vector3(cos(a) * r, 0.1 + 0.8 * u, sin(a) * r), Vector3(0, -rad_to_deg(a), 18))
+		AbilityFx._mesh(n, tooth, edge, Vector3(cos(a) * r, 0.1 + 0.8 * u, sin(a) * r), Vector3(0, -rad_to_deg(a), 18))
 	return n
 
 

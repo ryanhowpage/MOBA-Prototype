@@ -13,6 +13,6 @@ shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Tank")
 cost = 850
 recipe = ["iron_edge", "ruby_shard"]
 identity = "Kinetic and health"
-description = "A boarding knife with its own suit battery.\n\nAdvanced item: builds into Scrambler Blade, Riot Gauntlet, Polarity Edge, Grapnel Launcher and Thermal Cutter."
+description = "A boarding knife with its own suit battery."
 attack_damage = 12.0
 max_hp = 175.0

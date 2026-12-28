@@ -284,9 +284,9 @@ func _test_passive(p) -> void:
 	_check(p.get_node_or_null("SeamRipple") != null, "a hit leaves a hex ripple")
 	p.hp = p.max_hp * 0.5
 	await _frames(2)
-	_check(not sg.on and p.find_child("SeamHiss", true, false) != null, "below 70% it turns off with a hiss")
+	_check(not sg.on and p.find_child("SeamHiss", true, false) != null, "below 60% it turns off with a hiss")
 	await _wait(0.5)
 	_check(not sg.visible, "the seams go dark")
 	p.hp = p.max_hp
 	await _frames(3)
-	_check(sg.on, "healed above 70% it comes back")
+	_check(sg.on, "healed above 60% it comes back")

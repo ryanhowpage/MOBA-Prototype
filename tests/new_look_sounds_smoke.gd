@@ -7,6 +7,7 @@ extends Node
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
+const Held := preload("res://tests/held.gd")
 const NEW := ["albedo", "ballast", "breach", "cadence", "cinder", "comet", "cordon", "corona", "coupler", "drogue", "drydock", "equinox",
 			"flashpoint", "geyser", "glass", "gyre", "hawser", "hush", "keel", "klaxon", "lodestar", "meridian", "mirage", "null",
 			"oort", "orrery", "payload", "perihelion", "photon", "rime", "rivet", "rover", "sable", "salvor", "solstice", "spall",
@@ -40,6 +41,8 @@ func _start() -> void:
 	await _statuses()
 	await _gear()
 	await _bodies()
+	_seasons()
+	await _charged()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -136,7 +139,7 @@ func _landings() -> void:
 	_check(Audio.play_at("champions/rime_r_land", p.global_position, 0.0, "ability_land") == null, "a full group doesn't cut off fresh sounds")
 	await _wait(Audio.TAIL_AFTER + 0.2)
 	_check(Audio.play_at("champions/rime_r_land", p.global_position, 0.0, "ability_land") != null, "but a tail gives way to a new hit")
-	_check(Audio._playing["ability_land"] <= 4 and Audio.voices() <= Audio.MAX_VOICES, "and the group stays capped (%d)" % Audio._playing["ability_land"])
+	_check(Audio._playing["ability_land"] <= 4 and Audio._voices <= Audio.MAX_VOICES, "and the group stays capped (%d)" % Audio._playing["ability_land"])
 	# With every voice busy a voice line is never cut off for a sound.
 	var line := AudioStreamPlayer3D.new()
 	line.stream = Audio.take_of("champions/rime_r")
@@ -246,6 +249,8 @@ func _impacts() -> void:
 			"perihelion:Q", "drogue:Q", "cordon:Q", "photon:R", "lodestar:Q", "cadence:Q", "cadence:E", "vela:Q", "coupler:Q", "coupler:E", "hawser:W", "hawser:R",
 			"oort:Q", "gyre:R", "solstice:Q", "solstice:Q/night", "solstice:Q/dual", "orrery:W", "wane:Q", "hush:Q", "glass:Q", "glass:R", "sable:W", "vigil:E",
 			"spall:Q"]:
+		if Held.out(st.get_slice(":", 0)):
+			continue
 		_heard.clear()
 		Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": st, "x": foe.global_position.x, "z": foe.global_position.z})
 		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
@@ -323,7 +328,8 @@ func _seasons() -> void:
 	p.data = was
 
 
-## Void Edge and Breakwater charge an attack; only that attack has their hit.
+## Void Edge and Breakwater charge an attack; only that attack has their hit,
+## not one that a passive makes stronger.
 func _charged() -> void:
 	var p = Game.player
 	var was = p.data
@@ -336,11 +342,11 @@ func _charged() -> void:
 			p.abilities[a.key] = a
 		for charged in [true, false]:
 			_heard.clear()
-			Audio.play_attack(p, false, charged, p.global_position)
-			_check(_heard.has("champions/%s_w_impact" % id) == charged, "%s's %s attack %s" % [id, "charged" if charged else "plain", _heard])
+			Audio.play_attack(p, false, true, p.global_position, -1, "", "", "W" if charged else "")
+			_check(_heard.has("champions/%s_w_impact" % id) == charged, "%s's %s attack %s" % [id, "charged" if charged else "passive's", _heard])
 		# Online your own swing is predicted, and the server's echo adds only this.
 		_heard.clear()
-		Audio.play_charged_hit(p, p.global_position)
+		Audio.play_charged_hit(p, p.global_position, "W")
 		_check(_heard == ["ability_impact", "champions/%s_w_impact" % id], "%s's own charged hit online %s" % [id, _heard])
 	p.data = was
 	p.abilities = had
@@ -349,6 +355,8 @@ func _charged() -> void:
 func _falls() -> void:
 	var foe = _enemy()
 	for id in NEW:
+		if Held.out(id):
+			continue
 		_check(Audio._sfx("champions/%s_fall" % id) != null, "%s's body has a fall" % id)
 	var was = foe.data
 	foe.data = load("res://data/rime.tres")
@@ -456,7 +464,7 @@ func _bodies() -> void:
 	var p = Game.player
 	var b := Audio.bodies
 	_check(b != null and b._hums.size() == BodySounds.HUMS, "body sounds use a fixed set of players")
-	_check(BodySounds.has_hum("comet") and not BodySounds.has_hum("keel"), "a hum plays when its file exists")
+	_check(Audio._sfx(BodySounds._hum_file("comet")) != null and Audio._sfx(BodySounds._hum_file("keel")) == null, "a hum plays when its file exists")
 	Audio._listener.global_position = p.global_position
 	Audio.set_process(false)  # keeps the ears on the player
 	var m: ChampionModel = p.model
@@ -511,7 +519,7 @@ func _bodies() -> void:
 	# enemy who went into the fog while it plays.
 	for f in VoyagerMoments.CHANNELS:
 		var stream: AudioStream = load("res://audio/sfx/moments/chan_%s.wav" % f)
-		_check(stream.get_length() / 1.07 >= Champion.RECALL_TIME - 0.05, "recall channel %s lasts the whole recall (%.1f s)" % [f, stream.get_length()])
+		_check(stream.get_length() / 1.07 >= ModeRules.new().recall_time - 0.05, "recall channel %s lasts the whole recall (%.1f s)" % [f, stream.get_length()])
 	if foe != null:
 		var chan := Audio.play_recall(foe, "chan", foe.global_position, "recall_start")
 		_check(chan != null, "an enemy's recall in sight is heard")

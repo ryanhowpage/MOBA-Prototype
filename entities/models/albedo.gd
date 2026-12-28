@@ -94,7 +94,9 @@ func _build() -> void:
 func on_cast(kind: String) -> void:
 	super.on_cast(kind)
 	if cast_key == "W" or kind == "mirror_plate":
-		_plate_glow = 2.0
+		var owner_unit := get_parent() as Champion
+		var plate: AbilityData = owner_unit.abilities.get("W") if owner_unit != null else null
+		_plate_glow = plate.duration if plate != null else 2.0
 
 
 func _pose(delta: float) -> void:
@@ -249,7 +251,12 @@ func _pose(delta: float) -> void:
 			yaw = lerpf(yaw, -22.0 * sin(a), raise)
 		p.position = Vector3(x, y + sin(time * 1.7 + i) * 0.03 * live, z)
 		p.rotation_degrees = Vector3(-106.0 * sweep, yaw, -off * (7.0 * proud + 11.0 * follow))
-	var lit := maxf(maxf(cast_pulse, flash), minf(_plate_glow, 1.0))
+	# Remote casts may lack the talent upgrade, but snapshots include the plate.
+	var unit := get_parent() as Champion
+	var plate := _plate_glow
+	if unit != null and unit.puppet and unit.reflect_time > 0.0:
+		plate = maxf(plate, 1.0)
+	var lit := maxf(maxf(cast_pulse, flash), minf(plate, 1.0))
 	_mirror.emission_energy_multiplier = 1.0 + lit * 4.0 + flash * 4.0 + sin(time * 2.0) * 0.2 * live
 	_visor.emission_energy_multiplier = 2.6 + windup_blend * 1.2 + cast_pulse * 3.0
 

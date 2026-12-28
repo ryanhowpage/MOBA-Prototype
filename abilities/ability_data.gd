@@ -145,7 +145,6 @@ extends Resource
 ##             around the caster at once, crate_power times as strong, and
 ##             allies within aura_radius receive aura_share of all three effects.
 ## homing_beacon: crates track the tagged ally while falling and open on landing.
-## sight_boost: the caster and allied Voyagers within ally_radius gain sight.
 ## fortify:    the caster gets resist_buff Kinetic Resist and Energy Resist
 ##             for `duration` seconds (Accretor's Dense).
 ## ram:        charges toward the cursor up to cast_range at `speed`. Every
@@ -164,7 +163,9 @@ extends Resource
 ##             cast_range for `duration` seconds (Oort's Lend Belt).
 ## belt_grow: for `duration` seconds the caster's belt grows to belt_shards
 ##             shards on a ring belt_radius meters out; every enemy skillshot
-##             that crosses into it from outside breaks one (Oort's Heliopause).
+##             that crosses into it from outside breaks one, and so does an enemy
+##             Voyager's basic attack every belt_attack_gap seconds (Oort's
+##             Heliopause).
 ## storm:      wraps the ally nearest the cursor within cast_range (or the
 ##             caster) in a storm of `radius` for `duration` seconds
 ##             (abilities/ally_storm.gd). With storm_push_every 0 enemies who
@@ -182,9 +183,10 @@ extends Resource
 ## second (Oort's Glide leaves frost).
 ## mirror:   sets a mirror (abilities/mirror.gd) at the cursor, up to
 ##             cast_range, for `duration` seconds; at most max_mirrors stand at
-##             once (the oldest goes). The caster's attacks that pass one
-##             bounce (PassiveData "mirror_attack"); a laser passing one
-##             branches (Photon's Place Mirror).
+##             once (the oldest goes). The caster's attacks that pass within
+##             mirror_reach of one bounce from it to the nearest other enemy
+##             within mirror_bounce_range (Voyagers first) for mirror_share of
+##             the damage; a laser passing one branches (Photon's Place Mirror).
 ## mirror_step: blinks to the caster's mirror nearest the cursor within
 ##             cast_range and refreshes its timer (Photon's Lightstep).
 ## laser:     after `delay`, a beam cast_range long and `width` wide fires
@@ -278,8 +280,9 @@ extends Resource
 ##             share of the caster's Mark detonation, and the marks are spent
 ##             (Sable's Nightfall).
 ## rail_slide: dashes at `speed` to the enemy nearest the cursor within
-##             cast_range that the caster has magnetized (Magnetize), and
-##             refreshes the charge on it (Ferrite's Rail Slide).
+##             cast_range that the caster has magnetized (Magnetize), hits
+##             it for `damage` on arrival and refreshes the charge on it
+##             (Ferrite's Rail Slide).
 ## slip:       dashes cast_range toward the cursor, hitting every enemy within
 ##             `width` of the path once for `damage` (Redshift's Slip).
 ## image_swap: swaps places with the caster's afterimage (entities/
@@ -380,7 +383,7 @@ extends Resource
 var slot: String:
 	get: return key
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "homing_beacon", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "whipcrack", "snag", "belay", "hard_over", "hitch_chain", "buffer", "drawbar", "runaway_train", "crackline", "steam_mantle", "blowhole", "cryovolcano", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "homing_beacon", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "whipcrack", "snag", "belay", "hard_over", "hitch_chain", "buffer", "drawbar", "runaway_train", "crackline", "steam_mantle", "blowhole", "cryovolcano", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert") var kind: String = "skillshot"
 ## Drone Druid form number used by cast visuals, icons and sounds.
 @export var brood_slot := 0
 @export var brood_health_pct := 0.0
@@ -616,8 +619,6 @@ var slot: String:
 @export var damage_cut_pct := 0.0
 @export var damage_cut_pct_per_rank := 0.0
 @export var max_links := 1
-## ally_link / reform / engage_dash: share of the way an ally is reeled in.
-@export var pull_share_link := 1.0
 ## beacon: allies this close who move toward the star get move_speed_pct.
 @export var beacon_range := 14.0
 ## beacon: the star can be planted again within this many seconds (0 = once).
@@ -787,8 +788,6 @@ var slot: String:
 @export var aura_radius := 0.0
 ## Homing Beacon multiplies the contents of crates delivered before expiry.
 @export var beacon_power_bonus := 0.0
-## sight_boost: extra sight range in meters.
-@export var sight_bonus := 0.0
 ## ram: knocks enemies out to the side of the charge instead of ahead of it.
 @export var knock_aside := false
 @export_group("Tachyon, Quasar, Solstice (BETA)")
@@ -884,6 +883,8 @@ var slot: String:
 ## belt_grow: shards and ring radius while it lasts.
 @export var belt_shards := 8
 @export var belt_radius := 3.0
+## belt_grow: seconds between two basic attacks the big ring stops (0 = none).
+@export var belt_attack_gap := 0.0
 ## storm: 0 pushes out every enemy who enters; above 0, every this many
 ## seconds enemies inside are pushed to the rim and take `damage`.
 @export var storm_push_every := 0.0
@@ -893,6 +894,12 @@ var slot: String:
 @export_group("Light and mirrors (BETA)")
 ## mirror: how many of the caster's mirrors can stand at once.
 @export var max_mirrors := 2
+## mirror: share of an attack's damage each bounce deals, how far a bounce
+## reaches and how close the attack's path must pass a mirror's center.
+@export var mirror_share := 0.0
+@export var mirror_share_per_rank := 0.0
+@export var mirror_bounce_range := 6.0
+@export var mirror_reach := 1.5
 ## haste: while it lasts, the caster's attacks bounce this many more times
 ## off a mirror (Photon's Focus).
 @export var mirror_bounces := 0
@@ -921,6 +928,10 @@ var slot: String:
 @export_group("Signal and orbit Voyagers (BETA)")
 ## skillshot: an enemy Voyager hit is revealed for this many seconds.
 @export var reveal_on_hit := 0.0
+## hitch_chain: enemies linked by Coupler share crowd control for this share
+## of its duration, also when Runaway Train linked them.
+@export var cc_share := 0.0
+@export var cc_share_per_rank := 0.0
 ## skillshot: your Linked ally (Ansible's Paired) is healed for this share of
 ## the damage the hit deals.
 @export var link_heal_share := 0.0
@@ -1067,7 +1078,6 @@ var slot: String:
 @export var duration_per_rank := 0.0
 @export var stun_per_rank := 0.0
 @export var slow_pct_per_rank := 0.0
-@export var radius_per_rank := 0.0
 ## Added per rank to trail_dps (Molten Breach's seam).
 @export var trail_dps_per_rank := 0.0
 ## Dash healing for crossing a Voyager, jungle monster or lane minion.
@@ -1158,9 +1168,6 @@ var slot: String:
 @export var tower_share := 1.0
 ## arc_turret / keystone: minions deal this share of their damage to it.
 @export var minion_damage_share := 0.5
-## arc_turret: bolts aim first at an enemy Voyager that hit the caster within
-## this many seconds.
-@export var retaliate_window := 3.0
 ## keystone: the field around the pylon (enemies slowed by field_slow_pct;
 ## the caster's constructs inside can't be damaged, turrets fire
 ## field_fire_mult times as fast, walls and mines placed inside arm at once).
@@ -1282,12 +1289,42 @@ func deals_damage() -> bool:
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "rail_slide", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+
+
+## Hits covering a region, including paths and cones. A search radius
+## for picking one victim (or the next bounce) does not make a hit area damage.
+func is_area_hit() -> bool:
+	match kind:
+		"blink":
+			return blink_burst or arrival_burst
+		"skillshot", "pin_down":
+			return pierce
+		"shield":
+			return shield_burst_share > 0.0
+		"dome":
+			return dome_blind
+		"arc_turret":
+			return not single_bolt
+	return kind in [
+		"area", "field", "engage_dash", "repulse", "cone", "wave", "beam", "channel_beam",
+		"laser", "ram", "storm", "long_jump", "delayed_shot", "paint", "waypoint",
+		"meridian_line", "flare_aura", "flashover", "burnout", "slip", "nightfall",
+		"dust_bank", "veil_ring", "inversion", "crystallize", "full_eclipse", "roche_limit",
+		"blast_wall", "tripwire", "keystone", "crackline", "steam_mantle", "blowhole",
+		"cryovolcano", "lock_point", "transfer_orbit", "planet_spin", "pod_spike", "drop",
+		"fin_hop", "chomp", "thrash", "deep_dive", "whipcrack", "hard_over", "runaway_train",
+		"spanner_swing", "redline", "siren_pulse", "red_light", "gather",
+	]
+
+
+## Arc Turret's placement pulse hits an area, its subsequent bolts do not.
+var single_bolt := false
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["light_delay", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
+	return kind in ["eclipse_step", "light_delay", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
 		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
 
 
@@ -1332,7 +1369,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.duration = maxf(0.0, duration + duration_per_rank * n)
 	c.stun_duration = maxf(0.0, stun_duration + stun_per_rank * n)
 	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.99)
-	c.radius = maxf(0.1, radius + radius_per_rank * n)
+	c.radius = maxf(0.1, radius)
 	c.trail_dps = maxf(0.0, trail_dps + trail_dps_per_rank * n)
 	c.pass_heal = maxf(0.0, pass_heal + pass_heal_per_rank * n)
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
@@ -1356,6 +1393,8 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.feedback_damage = feedback_damage + feedback_per_rank * n
 	c.taunt_duration = taunt_duration + taunt_per_rank * n
 	c.replay_share = replay_share + replay_share_per_rank * n
+	c.mirror_share = mirror_share + mirror_share_per_rank * n
+	c.cc_share = cc_share + cc_share_per_rank * n
 	c.build_hp = build_hp + build_hp_per_rank * n
 	c.bolt_damage = bolt_damage + bolt_damage_per_rank * n
 	c.brood_health_pct = brood_health_pct + brood_health_pct_per_rank * n
@@ -1368,7 +1407,6 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.brood_shield = brood_shield + brood_shield_per_rank * n
 	if night_variant != null:
 		c.night_variant = night_variant.at_rank(r, mods)
-	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue

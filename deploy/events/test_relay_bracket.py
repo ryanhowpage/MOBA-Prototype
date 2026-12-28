@@ -1,7 +1,9 @@
 """Integration tests for Part C. Run with python3 -m unittest discover -s deploy/events."""
 import copy
 import importlib.util
+import errno
 import json
+import socket
 import os
 import subprocess
 import sys
@@ -9,6 +11,9 @@ import tempfile
 import threading
 import types
 import unittest
+import time
+from http.client import HTTPConnection
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -111,7 +116,8 @@ class Lobby(BaseHTTPRequestHandler):
 
 class ServiceTest(unittest.TestCase):
     def server(self, handler):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server_type = app.LimitedHTTPServer if handler is app.Handler else ThreadingHTTPServer
+        server = server_type(("127.0.0.1", 0), handler)
         server.daemon_threads = True
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -208,7 +214,7 @@ class ServiceTest(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("GODOT"), "Set GODOT to run the game-server copy test")
     def test_server_integrity_copy(self):
-        run = subprocess.run([os.environ["GODOT"], "--headless", "--path", str(HERE.parents[1]),
+        run = subprocess.run([os.environ["GODOT"], "--headless", "--audio-driver", "Dummy", "--path", str(HERE.parents[1]),
                               "res://tests/competition_smoke.tscn", "--", "--emit-test-integrity"],
                              capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -239,6 +245,7 @@ class ServiceTest(unittest.TestCase):
             self.assertEqual(body["team_names"], [f"Team {j}" for j in range(i*3,i*3+3)])
             self.assertEqual(body["event_match"],"cup:S1R1"+"ABCD"[i])
             self.assertNotIn("first_team",body)
+            self.assertTrue({"series_wins", "start_wins", "used_voyagers"}.isdisjoint(body))
             for k in ("password","admin_password"): self.assertRegex(body[k], "^["+app.ALPHABET+"]{8}$")
         state = self.req("/v1/admin/event")
         m = next(m for m in state["matches"] if m["id"]=="S1R1A")
@@ -308,6 +315,11 @@ class ServiceTest(unittest.TestCase):
         self.http.app = app.Bracket(self.env)
         self.assertEqual(self.req("/v1/admin/event")["audit"], state["audit"])
 
+    def test_proxy_identity(self):
+        self.assertEqual(app.auth_address("::1", "192.0.2.3, 192.0.2.4"), "192.0.2.4")
+        self.assertEqual(app.auth_address("192.0.2.1", "192.0.2.4"), "192.0.2.1")
+        self.assertEqual(app.auth_address("127.0.0.1", "bad"), "127.0.0.1")
+
     def test_auth_and_input(self):
         self.post("import",dict(self.export,final=False),409)
         self.post("import",dict(self.export,final=False,allow_draft=True))
@@ -315,6 +327,7 @@ class ServiceTest(unittest.TestCase):
         for i in range(10):
             self.req("/v1/admin/event",key=None if i%2 else "wrong",status=401)
         self.req("/v1/admin/event",key="wrong",status=429)
+        self.req("/v1/admin/event")
         self.req("/v1/health",key=None)
         self.req("/static/../relay-bracket.py",key=None,status=404)
 
@@ -335,6 +348,10 @@ class ServiceTest(unittest.TestCase):
     def test_full_event_via_api(self):
         self.post("import", self.export)
         recreated_between_games = False
+        bo3 = None
+        played = []
+        checked_recovery = False
+        checked_final = False
         for i in range(350):
             state = self.req("/v1/admin/event")
             if state["phase"] == "done": break
@@ -354,10 +371,55 @@ class ServiceTest(unittest.TestCase):
             if m:
                 self.post("start", {"match":m["id"]})
                 if m["map"] != "delta":
-                    self.assertEqual(self.lobby.calls[-1][2]["first_team"],m["first_team"])
+                    sent = self.lobby.calls[-1][2]
+                    self.assertEqual(sent["first_team"],m["first_team"])
+                    if m["series"] == 3 and bo3 is None:
+                        bo3 = m["id"]
+                    if m["id"] == "GF":
+                        self.assertEqual(sorted(sent["series_wins"]), [0, 1])
+                        self.assertEqual(sent["series_wins"], m["start_wins"])
+                        self.assertEqual(sent["start_wins"], m["start_wins"])
+                        self.assertNotIn("used_voyagers", sent)
+                        checked_final = True
                 continue
             m = next(m for m in state["matches"] if m["status"]=="live")
             teams = m["teams"]
+            if m["id"] == bo3 and len(played) < 3:
+                # Record a void, then split two games across a side swap.
+                n = len(played)
+                result = self.game(m, idx=1)
+                picks = {}
+                for row in result["teams"]:
+                    pick = "pick_%d_%d" % (n, row["team"])
+                    picks[row["name"]] = pick
+                    row["players"] = [{"champion":"res://data/" + pick + ".tres"}]
+                result["used_voyagers"] = [["res://data/void.tres"], [], []]
+                key = "match_test%d.json" % n
+                (self.results / key).write_text(json.dumps(result))
+                (self.results / "match_remade.json").write_text(json.dumps(dict(result, decided_by="remake")))
+                self.http.app.scan()
+                played.append(picks)
+                if n == 0:
+                    self.post("void", {"match":bo3, "game":key})
+                if n == 2:
+                    self.http.app = app.Bracket(self.env)
+                    self.post("recreate", {"match":bo3})
+                    sent = self.lobby.calls[-1][2]
+                    self.assertEqual(sent["team_names"], [row["name"] for row in reversed(result["teams"])])
+                    self.assertEqual(sent["series_wins"], [1, 1])
+                    self.assertNotIn("start_wins", sent)
+                    self.assertEqual(sent["used_voyagers"], [[p[name] for p in played[1:]] for name in sent["team_names"]])
+                    checked_recovery = True
+                continue
+            if m["id"] == bo3 and len(played) == 3:
+                # Now the new selection is complete. Simulate a pre-upgrade
+                # state file with no index and recover from the result files.
+                self.http.app.state.pop("picks", None)
+                self.post("recreate", {"match":bo3})
+                sent = self.lobby.calls[-1][2]
+                self.assertEqual(sent["series_wins"], [1, 1])
+                self.assertEqual(sent["team_names"], [next(t["name"] for t in self.teams if t["id"] == team) for team in teams])
+                self.assertEqual(sent["used_voyagers"], [[p[name] for p in played[1:]] for name in sent["team_names"]])
             game = dict(winner=teams[0], duration=120, decided_by=None, reactor_captures=dict.fromkeys(teams,0),
                         cores_credited=dict.fromkeys(teams,0), eliminated_at=dict.fromkeys(teams,None))
             if m["map"]=="delta": game["placement"]=teams
@@ -366,9 +428,76 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(event["phase"], "done")
         if "GF" in event["bracket"]:
             self.assertTrue(recreated_between_games)
+            self.assertTrue(checked_recovery and checked_final)
             self.assertEqual(event["bracket"]["GF"]["status"], "done")
             self.assertEqual(sorted(r["final_place"] for r in event["final_places"] if r["final_place"] <= 8),
                              list(range(1, 9)))
+
+
+class RequestLimits(unittest.TestCase):
+    def wait_released(self, server):
+        # EOF may reach the client before the worker finishes shutdown_request.
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            with server.guard:
+                if not server.active:
+                    return
+            time.sleep(0.01)
+        self.fail("connection slot was not released")
+
+    def test_proxy_capacity(self):
+        with app.LimitedHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+            for _ in range(20):
+                self.assertTrue(server.verify_request(object(), ("192.0.2.1", 1)))
+            self.assertFalse(server.verify_request(object(), ("192.0.2.1", 1)))
+            for _ in range(180):
+                self.assertTrue(server.verify_request(object(), ("127.0.0.1", 1)))
+            self.assertFalse(server.verify_request(object(), ("::1", 1)))
+            self.assertFalse(server.verify_request(object(), ("192.0.2.2", 1)))
+
+    def test_limits(self):
+        handler = app.Handler
+        self.assertEqual(handler.timeout, 5)
+        server_type = app.LimitedHTTPServer
+        self.assertEqual(server_type.read_limit, 10)
+        self.assertEqual(server_type.per_address, 20)
+        with server_type(("127.0.0.1", 0), handler) as server:
+            server.app = None
+            server.total_limit = 1
+            server.read_limit = 0.25
+            thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+            thread.start()
+            try:
+                with socket.create_connection(server.server_address, 2) as first:
+                    with socket.create_connection(server.server_address, 2) as extra:
+                        self.assertEqual(extra.recv(1), b"")
+                    # A partial header must end well before the 5 s idle limit.
+                    first.sendall(b"GET /v1/health HTTP/1.0\r\nX-Test: ")
+                    self.assertEqual(first.recv(1), b"")
+                self.wait_released(server)
+                with patch.object(handler, "timeout", 0.1):
+                    server.read_limit = 10
+                    with socket.create_connection(server.server_address, 2) as idle:
+                        self.assertEqual(idle.recv(1), b"")
+                self.wait_released(server)
+                conn = HTTPConnection(*server.server_address, timeout=2)
+                try:
+                    conn.request("GET", "/v1/health")
+                    self.assertEqual(conn.getresponse().status, 200)
+                finally:
+                    conn.close()
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_accept_backoff(self):
+        with app.LimitedHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+            for code in (errno.EMFILE, errno.ENFILE):
+                with patch.object(socket.socket, "accept", side_effect=OSError(code, "limit")), \
+                        patch("time.sleep") as sleep, self.assertRaises(OSError):
+                    server.get_request()
+                sleep.assert_called_once()
+                self.assertGreater(sleep.call_args.args[0], 0)
 
 
 if __name__ == "__main__":

@@ -138,7 +138,8 @@
     list(dev, 806, 834, w - 44, 200);
   }
 
-  function devClaude(s) {
+  // One large window, with the camera, steps and chat beside it.
+  function devBig(s, name) {
     var f = frames(), dev = s.dev || {}, cam = !!s.camera;
     var holes = [[24, 132, 1456, 920, 16]];
     if (cam) holes.push([1504, 132, 392, 294, 12]);
@@ -146,7 +147,7 @@
     holes.forEach(function (r) { f.hole.apply(f, r); });
     if (s.chat) f.chat(1504, 758, 392, 294); else brand(f, 1504, 758, 392, 294);
     topbar(s);
-    label(28, 100, "Claude"); if (s.chat) label(1508, 726, "Chat");
+    label(28, 100, name); if (s.chat) label(1508, 726, "Chat");
     var y = cam ? 482 : 132;
     label(1508, y - 32, "Working On");
     f.panel(1504, y, 392, 696 - y, 12);
@@ -221,7 +222,8 @@
     clearInterval(artTimer); clearInterval(clockTimer);
     root.textContent = "";
     if (scene === "gameplay") gameplay(s);
-    else if (scene === "dev-claude") devClaude(s);
+    else if (scene === "dev-claude") devBig(s, "Claude");
+    else if (scene === "dev-tools") devBig(s, "Relay Design Tools");
     else if (scene === "dev-both") devBoth(s);
     else if (scene === "dev-demo") devDemo(s);
     else if (scene === "starting") poster(s, s.starting || {}, 0);

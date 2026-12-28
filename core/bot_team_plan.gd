@@ -95,9 +95,13 @@ func answers_split(champ) -> bool:
 	return is_instance_valid(split_structure) and split_structure.alive and split_answerers.has(champ)
 
 
+func due() -> bool:
+	return Game.match_time >= _next_update
+
+
 func update(bots: Array) -> void:
 	var now: float = Game.match_time
-	if now < _next_update:
+	if not due():
 		return
 	_next_update = now + UPDATE_EVERY
 	_remember_visible_economy()
@@ -240,7 +244,7 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 		elif n <= best_n:
 			continue
 		var covered := false
-		for c in Game.units:
+		for c in Game.voyagers:
 			if is_instance_valid(c) and c.alive and c.is_champion and c.team == team and not split_answerers.has(c) \
 					and Game.flat_dist(c.global_position, u.global_position) <= tune.split_answer_cover:
 				covered = true
@@ -256,7 +260,7 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 	minion_siege = best_n == 0
 	var keep := []
 	for c in split_answerers:
-		if is_instance_valid(c) and c.alive and c.hp >= c.max_hp * tune.squad_min_hp * 0.6 and c.carried_cell == null:
+		if is_instance_valid(c) and c.alive and c.hp >= c.max_hp * tune.squad_min_hp * 0.6:
 			keep.append(c)
 	var want := clampi(best_n, 1, 2)
 	if minion_siege and keep.size() > want:
@@ -269,7 +273,7 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 	var cands := []
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or not c.alive or split_answerers.has(c) or c.carried_cell != null:
+		if c == null or not is_instance_valid(c) or not c.alive or split_answerers.has(c):
 			continue
 		if c.hp < c.max_hp * tune.squad_min_hp:
 			continue
@@ -396,7 +400,7 @@ func _reactor_soon(ts, tune: BotTuning) -> bool:
 ## Champions alive on `t`'s side; a dead one whose respawn is nearly done counts too.
 func _alive_count(t: int, tune: BotTuning) -> int:
 	var n := 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
 			if u.alive or float(u.get("respawn_left")) < tune.push_min_respawn:
 				n += 1
@@ -436,7 +440,7 @@ func team_size() -> int:
 	if Game.picked_team_size > 0:
 		return Game.picked_team_size
 	var n := 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team == team:
 			n += 1
 	return n
@@ -468,7 +472,7 @@ func _pick_fight_wave(tune: BotTuning) -> bool:
 			continue
 		var allies := 0
 		var fought := false
-		for c in Game.units:
+		for c in Game.voyagers:
 			if not (c is Champion and c.alive and c.team == team and c.hp >= c.max_hp * tune.squad_min_hp):
 				continue
 			if Game.flat_dist(c.global_position, wave.global_position) > tune.siege_range:
@@ -553,7 +557,7 @@ func _level_lead(tune: BotTuning) -> bool:
 	var theirs := 0.0
 	var gold_mine := 0.0
 	var gold_theirs := 0.0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion:
 			if u.team == team:
 				mine += u.level
@@ -592,7 +596,7 @@ func _front_structure(l):
 func _squad_center_dist(p: Vector3) -> float:
 	var sum := 0.0
 	var n := 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
 			sum += Game.flat_dist(u.global_position, p)
 			n += 1
@@ -647,7 +651,7 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 		var c = b.champ
 		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive or answers_split(c) or wave_covers.has(c):
 			continue
-		if c.hp < c.max_hp * tune.squad_min_hp or c.carried_cell != null:
+		if c.hp < c.max_hp * tune.squad_min_hp:
 			continue
 		if _jungler_stays(b, tune):
 			continue
@@ -683,7 +687,7 @@ func has_wave(c, radius: float) -> bool:
 
 
 func _can_farm(c) -> bool:
-	return is_instance_valid(c) and c.alive and c.carried_cell == null and c.hp >= c.max_hp * 0.5
+	return is_instance_valid(c) and c.alive and c.hp >= c.max_hp * 0.5
 
 
 func _cover_allowed(tune: BotTuning) -> bool:
@@ -779,7 +783,7 @@ func _covered(group: Array) -> bool:
 		for wave in wave_covers.values():
 			if wave.has(m):
 				return true
-		for c in Game.units:
+		for c in Game.voyagers:
 			if is_instance_valid(c) and c.is_champion and c.alive and c.team == team \
 					and Game.flat_dist(c.global_position, m.global_position) <= 20.0:
 				return true
@@ -787,7 +791,7 @@ func _covered(group: Array) -> bool:
 
 
 func _under_tower(p: Vector3, radius: float) -> bool:
-	for tower in Game.enemies_of(team):
+	for tower in Game.enemy_towers_of(team):
 		if tower is Tower and Game.flat_dist(p, tower.global_position) <= tower.attack_range + tower.radius + radius:
 			return true
 	return false
@@ -812,7 +816,7 @@ func _call_help(bots: Array, tune: BotTuning) -> void:
 		var c = b.champ
 		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c) or _jungler_stays(b, tune) or answers_split(c):
 			continue
-		if c.hp >= c.max_hp * tune.squad_min_hp and c.carried_cell == null \
+		if c.hp >= c.max_hp * tune.squad_min_hp \
 				and Game.flat_dist(c.global_position, pos) <= tune.help_range:
 			squad.append(c)
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
+import shutil
 import time
 import traceback
 
@@ -20,6 +21,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 from . import config as cfgmod
+from . import guides as gd
 from . import holds
 from . import layout
 from . import matches as mx
@@ -54,6 +56,8 @@ class RelayKeeper(discord.Client):
         self._mail_lock = asyncio.Lock()
         self._last_sent: list = []
         self.matchboard = MatchBoard(self)
+        self.guide_files = gd.GuideFiles(f"{cfg.data_dir}/guides", cfg.mailbox_remote, cfg.ssh_key)
+        self.guides = gd.Guides(self.guide_files.path)
         register_commands(self)
 
     # -- lifecycle ----------------------------------------------------------
@@ -62,6 +66,7 @@ class RelayKeeper(discord.Client):
         # Persistent buttons: the sign-up board and match cards keep working across restarts.
         self.add_view(LobbyView(self.matchboard))
         self.add_view(MatchView(self.matchboard))
+        self.add_dynamic_items(gd.VoyagerMenu, gd.AbilityButton)  # Voyager guides
 
     async def on_ready(self) -> None:
         guild = self.guild
@@ -70,7 +75,7 @@ class RelayKeeper(discord.Client):
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
         await self.adopt_old_posts()
-        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop):
+        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop, self.guides_loop):
             if not loop.is_running():
                 loop.start()
 
@@ -120,6 +125,19 @@ class RelayKeeper(discord.Client):
             self._last_sent.append(msg)
         return links
 
+    async def send_once(self, ch: discord.abc.Messageable, text: str) -> tuple[str, str]:
+        """Send a queued text and say where its files go. Raises when trying again is safe and may
+        help. A text Discord refuses, or one it already took part of, is not sent again."""
+        self._last_sent = []
+        try:
+            links = await self.send_text(ch, text) if text else []
+        except Exception as e:
+            refused = isinstance(e, discord.HTTPException) and 400 <= e.status < 500 and e.status != 429
+            if not self._last_sent and not refused:
+                raise
+            return "failed", f"{type(e).__name__}: {e}"
+        return "sent", " ".join(links) or "empty"
+
     async def post_replacing(self, key: str, ch: discord.abc.Messageable, text: str) -> list[str]:
         """Post a version announcement and delete the bot's previous post about the same item
         (Ryan: each channel shows only the latest post per game version / launcher)."""
@@ -164,14 +182,18 @@ class RelayKeeper(discord.Client):
         async with self._mail_lock:
             try:
                 await asyncio.to_thread(self.mailbox.pull)
-                posted = await self.process_outbox()
-                posted += await self.process_ops()
-                if time.time() - self._last_heartbeat > 1800:
-                    self._last_heartbeat = time.time()
-                    await asyncio.to_thread(self.mailbox.heartbeat, self.health_info())
-                    await asyncio.to_thread(self.mailbox.write_json, "status/channels.json", self.channel_map())
-                msg = f"Relay Keeper: posted {posted} outbox file(s)" if posted else "Relay Keeper: heartbeat"
-                await asyncio.to_thread(self.mailbox.push, msg)
+                posted = 0
+                try:
+                    posted = await self.process_outbox()
+                    posted += await self.process_ops()
+                    if time.time() - self._last_heartbeat > 1800:
+                        self._last_heartbeat = time.time()
+                        await asyncio.to_thread(self.mailbox.heartbeat, self.health_info())
+                        await asyncio.to_thread(self.mailbox.write_json, "status/channels.json", self.channel_map())
+                finally:
+                    # The next pull resets the checkout. Preserve moves even if a later send fails.
+                    msg = f"Relay Keeper: posted {posted} outbox file(s)" if posted else "Relay Keeper: heartbeat"
+                    await asyncio.to_thread(self.mailbox.push, msg)
                 self.ok("mailbox")
             except Exception as e:  # keep the loop alive
                 await self.report("mailbox", e)
@@ -194,35 +216,33 @@ class RelayKeeper(discord.Client):
             self.mailbox.move(post, dest, note)
             self.mailbox.move(sidecar, dest)
             done += 1
-        if holds.hold_until(self.store, "main", utcnow()):
-            # LIVE news waits in outbox/ until the go-live time (holds.py).
-            batch.items = [p for p in batch.items if not holds.has_live_line(p.read_text(encoding="utf-8"))]
         if ch is None:
             return done  # unrouted files wait for the updates channel
-        # Text updates go out as a digest at most once per interval (Ryan, 12-15: once a day).
-        # Attachments (like the daily roadmap PDF) still post as soon as they arrive.
         hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
         last = float(self.store.get("updates:last_post", 0))
-        if batch.statuses and holds.away_until(self.store, utcnow()):
-            # Away mode (holds.py): the newest status checklist posts right away with
-            # Ryan's ping; LIVE:/BETA: items still wait for their digest window.
+        due = time.time() - last >= hours * 3600
+        away = holds.away_until(self.store, utcnow())
+        if not due:
+            batch.items = []
+            if not away:
+                batch.statuses = []
+        # Read each candidate once, including during LIVE holds. Isolate damaged files.
+        texts = {}
+        held = holds.hold_until(self.store, "main", utcnow())
+        for p in batch.items + batch.statuses:
+            try:
+                texts[p] = p.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as e:
+                self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+                done += 1
+        batch.items = [p for p in batch.items if p in texts and not (held and holds.has_live_line(texts[p]))]
+        batch.statuses = [p for p in batch.statuses if p in texts]
+        # Away checklists go out immediately without using the daily digest slot.
+        if batch.statuses:
             for old in batch.statuses[:-1]:
                 self.mailbox.move(old, "sent", "superseded by a newer status")
                 done += 1
             batch.statuses = batch.statuses[-1:]
-            if batch.items and time.time() - last >= hours * 3600:
-                self.store.set("updates:last_post", time.time())
-            else:
-                batch.items = []
-        elif (batch.items or batch.statuses) and time.time() - last >= hours * 3600:
-            self.store.set("updates:last_post", time.time())
-            # Only the newest status checklist matters; older ones are superseded.
-            for old in batch.statuses[:-1]:
-                self.mailbox.move(old, "sent", "superseded by a newer status")
-                done += 1
-            batch.statuses = batch.statuses[-1:]
-        else:
-            batch.items, batch.statuses = [], []
         for f, cap in batch.attachments:
             try:
                 if f.stat().st_size > MAX_ATTACH:
@@ -241,25 +261,33 @@ class RelayKeeper(discord.Client):
                     self.mailbox.move(cap, "failed")
             done += 1
         if batch.items:
-            texts = [p.read_text(encoding="utf-8") for p in batch.items]
-            body = format_items(texts)
-            try:
-                links = await self.send_text(ch, body) if body else []
-                for p in batch.items:
-                    self.mailbox.move(p, "sent", " ".join(links) or "empty")
-            except discord.HTTPException as e:
-                for p in batch.items:
-                    self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+            body = format_items([texts[p] for p in batch.items])
+            # A failed send leaves the files queued and the digest slot open for retry.
+            dest, note = await self.send_once(ch, body)
+            if body:
+                self.store.set("updates:last_post", time.time())
+            for p in batch.items:
+                self.mailbox.move(p, dest, note)
             done += len(batch.items)
         for p in batch.statuses:
-            text = scrub_mentions(p.read_text(encoding="utf-8")).strip()
-            try:
-                links = await self.send_text(ch, text) if text else []
-                self.mailbox.move(p, "sent", " ".join(links) or "empty")
-            except discord.HTTPException as e:
-                self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+            text = scrub_mentions(texts[p]).strip()
+            dest, note = await self.send_once(ch, text)
+            if text and not away:
+                self.store.set("updates:last_post", time.time())
+            self.mailbox.move(p, dest, note)
             done += 1
         return done
+
+    # -- Voyager guide clips: their own branch and loop, so a big download never holds up posts ---
+    @tasks.loop(seconds=60)
+    async def guides_loop(self) -> None:
+        try:
+            await asyncio.to_thread(self.guide_files.pull)
+            free = shutil.disk_usage(self.guide_files.path).free / 1e9
+            self.health["guides"] = f"ok at {utcnow():%H:%M} UTC, {free:.1f} GB disk free"
+        except Exception as e:  # keep the loop alive; report a repeating problem only once
+            if self.health.get("guides", "ok").startswith("ok"):
+                await self.report("guides", e)
 
     # -- mailbox: server actions requested by threads -----------------------
     async def process_ops(self) -> int:
@@ -320,6 +348,11 @@ class RelayKeeper(discord.Client):
                     async with self.matchboard.lock:
                         await self.matchboard.refresh(self.matchboard.state(), repost=True)
                     result = f"board posted in #{ch.name}"
+                elif kind == "guide_board":
+                    # Post or update the Voyager guide board (guides.py) from the newest guide files.
+                    if not await asyncio.to_thread(self.guide_files.current):
+                        raise ValueError("the newest guide files are still downloading; try again in a few minutes")
+                    result = await gd.post_board(self, layout.channel(g, op["channel"]))
                 elif kind == "set_avatar":
                     img = (self.mailbox.path / op["file"]).resolve()
                     if self.mailbox.path.resolve() not in img.parents:

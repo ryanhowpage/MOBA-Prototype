@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if not _warned and warning_lead > 0.0 and _time < delay and delay - _time <= warning_lead:
 		if Game.presentation and Audio.enabled and Game.viewer_sees_landing(team, global_position):
-			_warned = Audio.play_at("champions/%s_land" % fx_style.replace(":", "_").to_lower(), global_position) != null
+			_warned = Audio.play_landing_warning(fx_style, global_position, team) != null
 	if follow_unit != null:
 		if is_instance_valid(follow_unit) and (_time <= follow_time or (ability != null and ability.follow_caster and not _fired)):
 			var p: Vector3 = follow_unit.global_position + follow_offset
@@ -98,7 +98,7 @@ func _explode() -> void:
 	if visual_only:
 		# A client's copy never reports to Game.fx, so it sounds its own landing.
 		if sounds_landing and warning_lead <= 0.0 and Game.viewer_sees_landing(team, global_position):
-			Audio.play_landing(fx_style, global_position)
+			Audio.play_landing(fx_style, global_position, team)
 		return
 	Game.emit_fx("area_land", caster if is_instance_valid(caster) else null, global_position, {"ability": ability, "team": team})
 	var caught := []
@@ -113,6 +113,8 @@ func _explode() -> void:
 		outer.stun_duration = 0.0
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward:
+			continue
+		if ability != null and ability.arrival_burst and not AbilityRunner.arrival_clear(global_position, e.global_position):
 			continue
 		# Ferrite's Slam: only enemies its caster has magnetized.
 		if ability != null and ability.magnetized_only and not Magnetize.is_on(e, caster):

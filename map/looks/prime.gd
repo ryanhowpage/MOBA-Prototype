@@ -222,21 +222,13 @@ static func wall_material(h: float, t: float) -> ShaderMaterial:
 ## The rim wall round the map: Terrain.rim_wall_poly's wall, foot line and
 ## pylons, in this map's paint, with the lines in pale violet.
 static func _rim(root: Node3D, layout: MapLayout) -> void:
-	var rim := Terrain.rim_wall_poly(root, Terrain.kite_bounds(layout))
 	var wall := wall_material(Terrain.RIM_HEIGHT, Terrain.RIM_THICK)
 	var line := DarkRelay.glow_mat(LIGHT, 0.75)
-	var tip := DarkRelay.glow_mat(LIGHT, 1.3)
 	var post := material(PrimeShaders.SOLID, {}, true)
-	for mi: MeshInstance3D in rim.find_children("*", "MeshInstance3D", true, false):
-		if mi.name.begins_with("Wall"):
-			_repaint(mi, wall)
-		elif mi.name.begins_with("EdgeLine"):
-			mi.material_override = line
-		elif mi.name.begins_with("Pylon"):
-			mi.mesh = _tinted(mi.mesh, CAP)
-			mi.material_override = post
-		else:
-			mi.material_override = tip
+	var tip := DarkRelay.glow_mat(LIGHT, 1.3)
+	var rim := Terrain.rim_wall_poly(root, Terrain.kite_bounds(layout), wall, line, post, tip)
+	for pylon: MeshInstance3D in rim.find_children("Pylon*", "MeshInstance3D", true, false):
+		pylon.mesh = _tinted(pylon.mesh, CAP)
 
 
 ## Paints the base walls (BaseWalls.build) in this map's colors; the team

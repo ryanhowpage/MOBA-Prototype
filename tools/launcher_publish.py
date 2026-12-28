@@ -8,6 +8,7 @@ from the game servers, so downloads never touch a live match. Layout:
   channels/<main|beta>/history/<version>.json  every published manifest (rollback)
   objects/<ab>/<sha256>                        each file, stored once by hash
   launcher/latest.json                         newest launcher, for self-update
+  spectator/latest.json                        newest Spectator app, the same way
 
 Only files whose hash is new get uploaded; the manifest goes up last, so a
 launcher never sees a build whose files are missing. Everything is uploaded
@@ -30,7 +31,7 @@ Usage:
   python tools/launcher_publish.py build --channel beta --dir builds/BETA-nebula-touched/MOBA-BETA-windows/MOBA-BETA \
       --exe MOBA-BETA.exe --notes data/patch_notes_beta.json
   python tools/launcher_publish.py build --channel main ... --live-approved   # only on Ryan's go-ahead
-  python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe
+  python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe --version 1.1.0  # match Version in launcher/app.go
   python tools/launcher_publish.py rollback --channel beta --version beta-20261130-1910
   python tools/launcher_publish.py status
 
@@ -46,12 +47,15 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 
 import launcher_news
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Ryan's PC keeps the keys in ~/.moba-secrets; cloud threads have them in the
 # project's .secrets folder.
@@ -222,8 +226,10 @@ def exists(cfg, key):
 
 def get_json(cfg, key):
     status, out = s3_request(cfg, "GET", key)
-    if status != 200:
+    if status == 404:
         return None
+    if status != 200:
+        sys.exit("Could not read %s (HTTP %s)." % (key, status))
     return json.loads(out.decode("utf-8"))
 
 
@@ -315,6 +321,13 @@ def upload_objects(cfg, files):
 
 # ---------------------------------------------------------------- commands
 
+def build_features(repo, channel):
+    """What this build can do that older ones can't. The Spectator app opens
+    only builds that list "spectator". Main (LIVE) doesn't until Ryan opens it
+    to casters: then drop the channel check."""
+    return ["spectator"] if channel != "main" and os.path.isfile(os.path.join(repo, "core", "spectator_app.gd")) else []
+
+
 def cmd_build(args, cfg):
     if args.channel == "main" and not args.live_approved:
         sys.exit("The Main channel is LIVE and frozen. Publish to it only on Ryan's go-ahead, with --live-approved.")
@@ -339,6 +352,7 @@ def cmd_build(args, cfg):
         "published": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "exe": exe,
         "args": args.arg or [],
+        "features": build_features(REPO, args.channel),
         "notes": read_notes(args.notes, args.notes_count),
         "files": [{k: f[k] for k in ("path", "size", "sha256")} for f in files],
     }
@@ -365,6 +379,9 @@ def cmd_build(args, cfg):
 
 
 def cmd_launcher(args, cfg):
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", args.version or ""):
+        sys.exit("--version must be a dotted number, for example 1.1.0.")
+    folder = args.app
     path = os.path.abspath(args.file)
     if FORBIDDEN_EXE_TEXT in os.path.basename(path):
         sys.exit("Exe names must not include %r." % FORBIDDEN_EXE_TEXT)
@@ -372,19 +389,31 @@ def cmd_launcher(args, cfg):
     if args.dry_run:
         print(f)
         return
-    if args.skip_if_same and args.version:
-        have = get_json(cfg, "launcher/latest.json")
-        if have and have.get("version") == args.version:
-            print("Launcher %s is already published; nothing to do." % args.version)
+    have = get_json(cfg, folder + "/latest.json")
+    if have:
+        current = have["version"]
+        if current == args.version:
+            if not args.skip_if_same and have.get("sha256") != f["sha256"]:
+                sys.exit("A different %s file is already published as %s. Choose a new version."
+                         % (folder, current))
+            print("%s %s is already published; nothing to do." % (folder.title(), args.version))
             return
+        try:
+            older = tuple(map(int, (args.version or "").split("."))) < tuple(map(int, current.split(".")))
+        except ValueError:
+            sys.exit("Cannot compare %s versions %r and %r." % (folder, args.version, current))
+        if older and not args.rollback:
+            sys.exit("Refusing to downgrade %s from %s to %s without --rollback." % (folder, current, args.version))
+        if older:
+            print("Rolling back %s from %s to %s." % (folder, current, args.version))
     upload_objects(cfg, [f])
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    latest = {"version": args.version or now, "published": now, "size": f["size"], "sha256": f["sha256"],
+    latest = {"version": args.version, "published": now, "size": f["size"], "sha256": f["sha256"],
               "file": f["path"]}
-    put(cfg, "launcher/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
+    put(cfg, folder + "/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
     # Also keep a stable download link for new players.
-    put(cfg, "launcher/%s" % f["path"], path, "application/octet-stream", body_sha=f["sha256"], no_cache=True)
-    print("Published launcher %s. Download link: %slauncher/%s" % (f["sha256"][:12], public_base(cfg), f["path"]))
+    put(cfg, "%s/%s" % (folder, f["path"]), path, "application/octet-stream", body_sha=f["sha256"], no_cache=True)
+    print("Published %s %s. Download link: %s%s/%s" % (folder, f["sha256"][:12], public_base(cfg), folder, f["path"]))
 
 
 def cmd_rollback(args, cfg):
@@ -445,8 +474,10 @@ def main(argv=None):
     b.add_argument("--dry-run", action="store_true")
     l = sub.add_parser("launcher", help="publish a new launcher exe (players self-update)")
     l.add_argument("--file", required=True)
-    l.add_argument("--version")
+    l.add_argument("--app", choices=("launcher", "spectator"), default="launcher", help="which app the exe is")
+    l.add_argument("--version", required=True, help="app version, for example 1.1.0")
     l.add_argument("--dry-run", action="store_true")
+    l.add_argument("--rollback", action="store_true", help="allow an older app version")
     l.add_argument("--skip-if-same", action="store_true",
                    help="do nothing when latest.json already has this --version")
     r = sub.add_parser("rollback", help="serve an earlier published build again")

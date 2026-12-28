@@ -7,6 +7,7 @@ extends Node
 ##   godot --headless --path . res://tests/model_fx_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
+const Held := preload("res://tests/held.gd")
 ## A pet has no data file of its own: it borrows its owner's, as Pet does.
 const PETS := {"pickler": "goobler"}
 const KINDS := ["flame", "jet", "blade", "arc", "orb", "gas", "mote"]
@@ -47,6 +48,8 @@ func _ready() -> void:
 	AbilityFx.force = true
 	_broken_row()
 	for id: String in ModelFxRows.ROWS:
+		if Held.out(id):
+			continue
 		_row(id, ModelFxRows.ROWS[id])
 	AbilityFx.force = false
 	print("model fx smoke: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

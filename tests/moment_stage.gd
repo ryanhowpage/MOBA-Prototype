@@ -6,10 +6,12 @@ extends Node3D
 ## Writes <what>.jpg: a row per Voyager (or Module) and a column per moment.
 ## what= is recall, leave (the last of a recall, then gone), depart, arrive,
 ## fizzle, transit, death, levelup, rank, respawn or reactor.
-## names= are Voyager ids; for reactor, Module ids (all of them by default).
+## names= are Voyager ids, or higher tier skins' ids; for reactor, Module ids (all of them by default).
 ## names=recall, depart or death picks one Voyager per form.
+## riding=on puts Sharkbite on Jarvis first.
 ## view=enemy films it as the other team sees it.
 ## at= changes the moments (seconds, or shares of the recall's charge).
+## level= sets the level, for a Flagship skin's forms.
 ## size=960x540 is how big each picture is.
 ## frames=on saves every frame as <what>_<name>_000.jpg instead, for a video.
 
@@ -29,6 +31,8 @@ var _names: PackedStringArray = []
 var _at: Array = []
 var _all_frames := false
 var _enemy_view := false
+var _riding := false
+var _level := 0
 var _main: Node
 ## The Voyagers the Modules are shown on, kept from one to the next.
 var _cast := {}
@@ -44,8 +48,12 @@ func _ready() -> void:
 			_names = a.substr(6).split(",")
 		elif a.begins_with("at="):
 			_at = Array(a.substr(3).split(",")).map(func(s: String) -> float: return s.to_float())
+		elif a == "riding=on":
+			_riding = true
 		elif a == "view=enemy":
 			_enemy_view = true
+		elif a.begins_with("level="):
+			_level = a.substr(6).to_int()
 		elif a.begins_with("size="):
 			_view = Vector2i(a.get_slice("=", 1).get_slice("x", 0).to_int(), a.get_slice("x", 1).to_int())
 		elif a == "frames=on":
@@ -124,10 +132,15 @@ func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	if _cast.has(id):
 		return _cast[id]
 	var c := Champion.new()
+	if VoyagerSkins.catalog().has(id):
+		c.set_meta("skin", id)
+		id = VoyagerSkins.catalog()[id].voyager
 	c.apply_data(load("res://data/%s.tres" % id), team)
 	add_child(c)
 	c.global_position = at
 	c.spawn_point = Vector3(40, 0, 40)
+	if _level > 0:
+		c.level = _level
 	if _what == "reactor":
 		_cast[id] = c
 	return c
@@ -164,6 +177,10 @@ func _film(id: String) -> Array:
 		others.append(_voyager("bloom", Game.TEAM_RED, Vector3(12, 0, 0)))
 	var n := [0]
 	RenderingServer.render_loop_enabled = false
+	if _riding and c.shark != null:
+		c.shark.surface(c)
+		for i in 45:
+			await get_tree().process_frame
 	for i in 14:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true

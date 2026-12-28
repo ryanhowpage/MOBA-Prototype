@@ -36,6 +36,25 @@ const RING_TIMES := [0.5, 1.0, 1.5]
 ## Crackline starts by caster: instance id -> {"to": far end, "from": start},
 ## so the steam wall rises along the same line the warning drew.
 static var _lines := {}
+## The worn skin's own effects while its event is drawn, when they have
+## plates() and chips() to put in place of the ice (or null).
+static var _dress: FxKit = null
+
+
+## Draws what follows in the skin recipe `rec` was dyed in: the skin's own
+## pieces if it has them, its tones if not. _undress() ends it.
+static func _wear(rec: Dictionary) -> void:
+	if not rec.has("skin"):
+		return
+	var kit := FxKit.script_for(rec)
+	if kit != null and kit.has_method("plates"):
+		_dress = kit
+		SkinKit.painting = null
+
+
+static func _undress() -> void:
+	_dress = null
+	SkinKit.painting = null
 
 
 ## True for a unit built from data/geyser.tres.
@@ -81,7 +100,9 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 		if root != null:
 			AbilityFx.cast_form(root, rec, AbilityFx._scale(u))
 	if st == "geyser:W":
+		_wear(rec)
 		steam_mantle(u, float(ev.get("dur", MANTLE_SECS)))
+		_undress()
 	return true
 
 
@@ -137,8 +158,9 @@ class MantleWatch extends Node:
 static func on_passive(ev: Dictionary, u) -> bool:
 	if str(ev.get("st", "")) != "passive:geyser":
 		return false
-	var rec := FxCatalog.recipe("passive:geyser")
+	var rec := FxCatalog.recipe("passive:geyser", "", u)
 	var at := _ground(ev, u)
+	_wear(rec)
 	match str(ev.get("pe", "")):
 		"crack":
 			crack(at, float(ev.get("r", CRACK_R)), float(ev.get("dur", CRACK_DELAY)), rec)
@@ -175,7 +197,9 @@ static func on_passive(ev: Dictionary, u) -> bool:
 				if r != null:
 					_steam(r, PuffFx.ring(7, 0.3, 0.5, 1.4, -0.6), 0.7, 0.5)
 		_:
+			_undress()
 			return false
+	_undress()
 	return true
 
 
@@ -399,6 +423,9 @@ static func _seep(count: int, half: Vector3, secs: float) -> Array:
 
 ## Broken crust standing up out of the ground.
 static func _plates(root: Node3D, pieces: Array, life: float) -> void:
+	if _dress != null:
+		_dress.call("plates", root, pieces, life)
+		return
 	RiseFx.up(root, RiseFx.slab(), DEEP, STEAM, pieces, life, 0.3)
 
 
@@ -413,5 +440,8 @@ static func _lifted(at: Vector3, side: float, size: float, lean: float, delay: f
 
 ## Chips of ice thrown up from `at`.
 static func _chips(root: Node3D, count: int, at: Vector3, opts := {}) -> void:
+	if _dress != null:
+		_dress.call("chips", root, count, at, opts)
+		return
 	TossFx.fling(root, TossFx.shard(), DEEP.lerp(STEAM, 0.65), STEAM, maxi(count, 3), at,
 			{"size": 0.42, "out": 2.4, "up": 4.2, "life": 0.95, "heat": 0.5, "metal": 0.0, "rough": 0.25}.merged(opts, true))

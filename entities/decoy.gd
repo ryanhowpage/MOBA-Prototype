@@ -26,7 +26,7 @@ var mirror_moves := true
 var model: ChampionModel = null
 var _last_source_pos := Vector3.INF
 var _model_last_pos := Vector3.INF
-var _label: Label3D
+var mana_share := -1.0  # Negative means the copied Voyager has no mana bar.
 var _level := 1
 var _name := ""
 var bond_badges := 0
@@ -91,6 +91,7 @@ func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	bar_height_offset = src.bar_height_offset
 	bar_priority = src.bar_priority
 	_level = src.level
+	mana_share = src.mana_ratio() if src is Champion and src.uses_mana() else -1.0
 	bond_badges = src.bond_badges if src is Champion else 0
 	_name = src.overhead_name() if src.has_method("overhead_name") else src.unit_name
 
@@ -116,6 +117,9 @@ func arm(by, a: AbilityData) -> void:
 			if not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable:
 				continue
 			if Game.flat_dist(e.global_position, global_position) <= a.taunt_radius + e.radius:
+				if e.can_parry_hit(by):
+					e.take_damage_as(a, 0.0, by)
+					continue
 				e.apply_taunt(self, a.taunt_duration)
 				if e.taunt_by == self:
 					e.mark_cc(by, e.taunt_time, true)
@@ -171,7 +175,7 @@ func take_damage(amount: float, src, kind: int = DMG_KINETIC) -> float:
 			# attack or ability: don't let it inherit their source or crit.
 			var was_source = Unit.pending_source
 			var was_crit := Unit.pending_crit
-			Unit.pending_source = null
+			Unit.pending_source = "reflect"
 			Unit.pending_crit = Crits.NONE
 			t.take_damage(feedback, maker, DMG_ENERGY)
 			Unit.pending_source = was_source
@@ -181,7 +185,7 @@ func take_damage(amount: float, src, kind: int = DMG_KINETIC) -> float:
 
 
 ## Online client: built from a "decoy" spawn message.
-func setup_puppet(t: int, d: ChampionData, hp_max: float, level := 1, label := "") -> void:
+func setup_puppet(t: int, d: ChampionData, hp_max: float, level := 1, label := "", share := -1.0) -> void:
 	team = t
 	data = d
 	max_hp = hp_max
@@ -194,6 +198,7 @@ func setup_puppet(t: int, d: ChampionData, hp_max: float, level := 1, label := "
 	bar_height_offset = 2.7
 	bar_priority = 10
 	_level = level
+	mana_share = share
 	_name = label if label != "" else unit_name
 	life = INF
 	max_life = INF
@@ -227,9 +232,9 @@ func _process(delta: float) -> void:
 			if speed > 30.0:
 				speed = 0.0
 		_model_last_pos = pos
+		if SkinKit.match_form(self):
+			_show_as_copy()
 		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
-	if _label != null:
-		_label.text = "%s  Lv %d" % [_name, _level]
 
 
 ## Breaking it: gone at once, with a shimmer, and no reward (no unit_died).
@@ -252,13 +257,29 @@ func vanish() -> void:
 	if seen:
 		var root := AbilityFx.spawn_root(global_position, 0.7)
 		if root != null:
-			FxKit.of("mirage").vanish(root)
+			FxKit.script_for(FxCatalog.recipe("mirage:W", "", self)).vanish(root)
+			SkinKit.painting = null
 	queue_free()
 
 
 func _build_bar() -> void:
 	super._build_bar()
 	Champion.BOND_ICONS.sync_plates(self, {}, bond_badges)
+	build_copy_plate(self, data, _name, _level, mana_share)
+
+
+## Both types of copy keep the name, level and resource shown at spawn.
+static func build_copy_plate(unit: Unit, copied: ChampionData, label: String, level: int, share: float) -> void:
+	var plate := Champion.make_plate_label(unit, Vector3(0, unit.bar_height_offset + 0.35, 0), 40)
+	plate.text = "%s  Lv %d" % [label, level]
+	if share < 0.0:
+		return
+	var root := Node3D.new()
+	root.position.y = -0.16
+	unit._bar_root.add_child(root)
+	var color := SharkbiteKit.BAR_COLOR if copied != null and copied.resource_kind == "shark_bar" else DarkRelay.MANA
+	var fill := Champion.build_mana_fill(root, unit.bar_width, unit.bar_priority, color)
+	Champion.set_mana_fill(fill, unit.bar_width, clampf(share, 0.0, 1.0))
 
 
 func _build_visual() -> void:
@@ -268,21 +289,16 @@ func _build_visual() -> void:
 		add_child(model)
 		# Same lit team ring as the real Voyager, so the ring never gives a copy away.
 		add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
-		# A faint shimmer only its own team can make out: allies see it is a
-		# copy, enemies see the Voyager.
-		if Game.player != null and is_instance_valid(Game.player) and Game.player.team == team:
-			_tint_ghostly(model)
+		_show_as_copy()
 	else:
 		super._build_visual()
-	_label = Label3D.new()
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.no_depth_test = true
-	_label.font_size = 40
-	_label.pixel_size = 0.006
-	_label.outline_size = 8
-	_label.position = Vector3(0, bar_height_offset + 0.35, 0)
-	_label.render_priority = bar_priority + 2
-	add_child(_label)
+
+
+## A faint shimmer only its own team can make out: allies see it is a copy,
+## enemies see the Voyager.
+func _show_as_copy() -> void:
+	if Game.player != null and is_instance_valid(Game.player) and Game.player.team == team:
+		_tint_ghostly(model)
 
 
 static func _ghostly(mat: BaseMaterial3D) -> BaseMaterial3D:

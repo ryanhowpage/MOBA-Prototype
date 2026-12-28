@@ -18,8 +18,7 @@ func _ready() -> void:
 			ids = Array(arg.substr(4).split(","))
 		elif arg.begins_with("in="):
 			dir = arg.substr(3)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SculptedBody.DIR))
-	BlendedBody.enabled = false
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SculptedBody.DIR + "skins"))
 	SculptedBody.enabled = false
 	for id in ids:
 		var src := FileAccess.get_file_as_string(dir.path_join(id + ".json"))

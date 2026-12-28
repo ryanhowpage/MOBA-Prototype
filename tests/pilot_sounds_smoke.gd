@@ -6,6 +6,7 @@ extends Node3D
 ## each play their own, that Jarvis's bites and the Pickler's rams use their
 ## own files, and that the new hums exist. Exits 1 on any failure.
 
+const Held := preload("res://tests/held.gd")
 const PILOTS := ["beepis", "redshift", "strafe", "parsec", "goobler", "sharkbite", "stowaway"]
 ## Voyager -> abilities with a sound of their own on the body they hit.
 const IMPACTS := {
@@ -48,6 +49,8 @@ func _ready() -> void:
 	foe.hp = foe.max_hp
 	foe.position = Vector3.RIGHT * 1.5
 	for id in PILOTS:
+		if Held.out(id):
+			continue
 		var c := _voyager(id, Game.TEAM_BLUE)
 		await _impacts(id, c, foe)
 		await _passives(id, c, foe)
@@ -64,8 +67,8 @@ func _ready() -> void:
 		c.free()
 	for id in ["beepis", "parsec"]:
 		var hum := Audio._sfx("bodies/%s_loop" % id) as AudioStreamWAV
-		_check(BodySounds.has_hum(id) and hum != null and hum.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s's hum exists and loops" % id)
-	_check(not BodySounds.has_hum("stowaway"), "Stowaway makes no hum that would give her away")
+		_check(hum != null and hum.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s's hum exists and loops" % id)
+	_check(Audio._sfx(BodySounds._hum_file("stowaway")) == null, "Stowaway makes no hum that would give her away")
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 

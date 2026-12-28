@@ -46,6 +46,29 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 				[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.95, 2.1, 0.95) * sc), Vector3.ZERO), 0.0, 0.2]], 0.45, {"draw_time": 0.12, "spin": 6.0})
 
 
+func warm_extra(target: Node3D, rec: Dictionary) -> void:
+	match id_of(rec):
+		"jammer":
+			_jam(target, rec, 1.0, target, null)
+		"salvage_claw":
+			# The claw starts above the camera and the charge starts hidden.
+			_claw(target, rec, 1.0, null).custom_step(0.2)
+		"thermite_tag":
+			_stick(target, rec, 1.0, Vector3.RIGHT, 0.0).custom_step(0.1)
+		"barrier_pulse", "field_medkit":
+			help(target, rec, 1.0, target, null)
+		"jump_drive":
+			# _jump places both ends on the live map.
+			_fold(target, rec, 1.0, Vector3.RIGHT, true)
+			_fold(target, rec, 1.0, Vector3.RIGHT, false)
+			_streak(target, rec, 1.0, Vector3.RIGHT, 2.0)
+		"relay_transit":
+			var gate := TransitGate.raise(target, target, 4.0, rec.color, rec.accent)
+			gate._process(0.4)  # Raise the hidden horns before the single draw.
+		"sprint_jets":
+			_jets(target, rec, 1.0, 3.0)
+
+
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	var sc := AbilityFx._scale(u)
 	if _unseen(u):
@@ -241,8 +264,11 @@ func _jump(ev: Dictionary, u, rec: Dictionary, sc: float) -> void:
 	if there == null:
 		return
 	_fold(there, rec, sc, way, false)
-	if not sees_to:
-		return
+	if sees_to:
+		_streak(there, rec, sc, way, far)
+
+
+func _streak(there: Node3D, rec: Dictionary, sc: float, way: Vector3, far: float) -> void:
 	var up := Vector3(0, 1.0 * sc, 0)
 	RayFx.light(there, StrandFx.tint(rec.color), [[up, way * far, 0.75 * sc, 0.0]], 0.34, {"flow": -14.0, "tip": 0.1, "foot": 0.1})
 	var lines := []
@@ -297,7 +323,7 @@ func _revive(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## A yard claw drops on its cable, bites shut on the target and tears a load
 ## of scrap out of it on the way back up.
-func _claw(root: Node3D, rec: Dictionary, sc: float, src) -> void:
+func _claw(root: Node3D, rec: Dictionary, sc: float, src) -> Tween:
 	var claw := Node3D.new()
 	root.add_child(claw)
 	var size := 1.0 * sc
@@ -339,6 +365,7 @@ func _claw(root: Node3D, rec: Dictionary, sc: float, src) -> void:
 		home.y = 0.0
 		if home.length() > 0.5:
 			TossFx.fling(root, GearFx.cog(), HAZARD, rec.accent, 4, at + Vector3(0, 0.6, 0), {"out": home.length() * 1.5, "up": 4.0, "size": 0.16 * sc, "life": 0.75, "delay": 0.3, "aim": home.normalized(), "heat": 0.6, "deck": 0.2})
+	return tw
 
 
 # ------------------------------------------------------------- Sprint Jets
@@ -409,6 +436,10 @@ func _tag(rec: Dictionary, sc: float, u, src) -> void:
 		var to: Vector3 = u.global_position + Vector3(0, 1.1 * sc, 0)
 		side = from - to
 		_throw(rec, from, to, fly)
+	_stick(on, rec, sc, side, fly)
+
+
+func _stick(on: Node3D, rec: Dictionary, sc: float, side: Vector3, fly: float) -> Tween:
 	side.y = 0.0
 	# `on` turns with the target; keep the charge on the side it came from.
 	var at: Vector3 = on.global_basis.inverse() * (side.normalized() * 0.42 * sc) + Vector3(0, 1.1 * sc, 0)
@@ -434,6 +465,7 @@ func _tag(rec: Dictionary, sc: float, u, src) -> void:
 	AbilityFx.particles(on, {"tex": "spark", "col": Color("FFF0B8"), "amount": 34, "life": 0.45, "speed": 5.5, "size": 0.07,
 		"pos": at, "sphere": 0.06, "dir": Vector3.UP, "spread": 50.0, "gravity": Vector3(0, -7, 0)})
 	PuffFx.burst(on, Color("5A4E46"), Color("F2E6D4"), [[at, Vector3(0.3, 1.6, 0), 0.7 * sc, fly + 0.05], [at, Vector3(-0.4, 1.9, 0.1), 0.8 * sc, fly + 0.2], [at, Vector3(0.1, 2.2, -0.3), 0.9 * sc, fly + 0.35]], 1.0, 0.35)
+	return tw
 
 
 ## The charge in the air, spitting sparks.

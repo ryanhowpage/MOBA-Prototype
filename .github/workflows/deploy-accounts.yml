@@ -58,8 +58,21 @@ jobs:
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
           SIGNUP_WEBHOOK: ${{ secrets.SIGNUP_WEBHOOK }}
           RANKED_LOBBY_KEY: ${{ secrets.RANKED_LOBBY_KEY }}
+          VULTR_API_KEY: ${{ secrets.VULTR_API_KEY }}
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_SERVER_CODE: ${{ secrets.RELAY_SERVER_CODE }}
         run: |
           set +x
+          # Extra match servers set themselves up from the storage (extra_servers.go).
+          if [ -n "$VULTR_API_KEY" ] && [ -n "$RELAY_S3_SECRET_KEY" ]; then
+            base=$(python3 tools/server_publish.py base)
+            grep '^::add-mask::' <<< "$base"  # hides the address in the rest of the log
+            SERVER_FILES=$(tail -1 <<< "$base")
+            export SERVER_FILES
+          fi
           if [ -z "$DISCORD_CLIENT_SECRET" ]; then echo "::warning::DISCORD_CLIENT_SECRET is not set: the service stays in setup mode"; fi
           if [ ! -f data/accounts/box.pub ]; then echo "::notice::data/accounts/box.pub not committed yet: no sealed secret this run"; fi
           chmod +x dist/seal

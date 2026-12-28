@@ -10,11 +10,15 @@ const SHADER := preload("res://visuals/shaders/fx_flame.gdshader")
 ## Light on the deck. It stays inside the fire, so it never looks like a wider hit.
 const GLOW := 0.38
 
+static var _quad: QuadMesh
+
 
 ## One fire: any number of tongues in one draw. `power` scales the whole fire.
 class Fire extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	var life := 1.0
 	## The light it throws on the deck.
 	var glow: StandardMaterial3D
@@ -27,6 +31,12 @@ class Fire extends MultiMeshInstance3D:
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			RiseFx.stop_drawing(self)
+			if glow != null:
+				glow.albedo_color.a = 0.0  # a child, so it still shows
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 		if glow != null:
 			glow.albedo_color.a = GLOW * minf(power, 1.0) * minf(age / 0.12, 1.0) * (1.0 - smoothstep(0.35, 1.0, age / life))
@@ -40,15 +50,18 @@ class Fire extends MultiMeshInstance3D:
 ## Without `embers` it is the tongues alone, for a shape that isn't round (a
 ## trail, a blade) and throws its own.
 static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed := Vector2.ZERO, embers := true) -> Fire:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1, 1)
-	quad.center_offset = Vector3(0, 0.5, 0)
+	colors = SkinKit.toned_all(colors)
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_quad.size = Vector2(1, 1)
+		_quad.center_offset = Vector3(0, 0.5, 0)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = quad
+	mm.mesh = _quad
 	mm.instance_count = tongues.size()
 	var reach := AABB()
+	var ends := 0.0
 	for i in tongues.size():
 		var f: Array = tongues[i]
 		var tall: float = f[2]
@@ -57,11 +70,14 @@ static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed 
 		var turn := Basis(Quaternion(Vector3.UP, axis))
 		mm.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3(f[1], tall, f[1])), f[0]))
 		var odd := RiseFx.odd(i)
-		mm.set_instance_custom_data(i, Color(f[3], life * (0.85 + 0.3 * odd), odd * 9.7, tall * 0.45))
+		var when := Color(f[3], life * (0.85 + 0.3 * odd), odd * 9.7, tall * 0.45)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		reach = reach.expand(f[0] + axis * tall * 1.6)
 	var fire := Fire.new()
 	fire.name = "Fire"
 	fire.multimesh = mm
+	fire.ends = maxf(ends, life)
 	fire.custom_aabb = reach.grow(1.0)
 	fire.tall = reach.end.y
 	fire.life = maxf(life, 0.05)

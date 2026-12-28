@@ -18,10 +18,6 @@ from pathlib import Path
 import re
 import subprocess
 
-# DEV commit that main last matched (PR 580, 6 Dec 2026). DEV notes present
-# there shipped to LIVE even if the LIVE notes word them differently.
-PROMOTION = "99adb6a5"
-
 STOP = set("""Patch Feedback Broadcast Tempo Static Spin Step Drop Swap Mark Scatter Focus
 Quarantine Coolant Flux Reset Lifeline Thrusters Bulwark Scorch Harmony Blink Pulse Echo
 Collapse Slingshot Blur Duet Fixation Bounce Flash Slam Shield Dash Burst Overcharge Surge
@@ -172,7 +168,9 @@ def build(repo, out, main_ref, fallback):
     live_entries = json.loads((repo / "data/patch_notes.json").read_text(encoding="utf-8"))["entries"]
     dev_entries = json.loads((repo / "data/patch_notes_beta.json").read_text(encoding="utf-8"))["entries"]
     live = {n for e in live_entries for n in e["notes"]}
-    promo = git(repo, "show", f"{PROMOTION}:data/patch_notes_beta.json")
+    roster_main = main_roster(repo, main_ref) if main_ref else None
+    # LIVE notes are edited for release. Match the original wording on that branch.
+    promo = git(repo, "show", f"{main_ref}:data/patch_notes_beta.json") if main_ref else None
     if promo:
         live |= {n for e in json.loads(promo)["entries"] for n in e["notes"]}
     elif fallback and Path(fallback).exists():
@@ -196,10 +194,9 @@ def build(repo, out, main_ref, fallback):
                     if len(h) >= 4 and typ in ("Buff", "Nerf", "Adjustment", "Rework", "Release"):
                         typ = "Shared / system"
                     rows.append(dict(v=c, date=e["date"], title=e["title"], note=n,
-                                     status="LIVE" if n in live else "DEV", type=typ, shared=len(h)))
+                                     status="LIVE" if n in live and (roster_main is None or c in roster_main) else "DEV", type=typ, shared=len(h)))
 
     old = json.loads(Path(fallback).read_text(encoding="utf-8")) if fallback and Path(fallback).exists() else {}
-    roster_main = main_roster(repo, main_ref) if main_ref else None
     if roster_main is None:
         roster_main = set(old.get("mainroster", []))
     main_commits = set((git(repo, "rev-list", main_ref) or "").split()) if main_ref else set()
@@ -219,7 +216,7 @@ def build(repo, out, main_ref, fallback):
         else:
             trail[c] = old.get("git", {}).get(c, [])
             added = old.get("rel", {}).get(c, {}).get("date")
-        rel[c] = dict(date=added or "2026-11-28", live=c in roster_main)
+        rel[c] = dict(date=added or "2026-11-28", live=c in roster_main, id=v["file"])
 
     first = {}
     for r in rows:

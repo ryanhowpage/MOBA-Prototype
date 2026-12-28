@@ -31,7 +31,6 @@ const BARS_RIGHT := LEFT + 556.0
 ## Reserve the right end of the resource bars while Breach Surge is active.
 const SURGE_RECT := Rect2(SPELL_X, 82, BARS_RIGHT - SPELL_X, 35)
 
-const COL_BG := DarkRelay.UI_BG
 const COL_BORDER := DarkRelay.HULL_EDGE
 const COL_HP := Color("4FD67A")
 const COL_HP_TOP := Color("7BEBA0")
@@ -60,12 +59,15 @@ const CALLOUT_SLOTS := {"trust_your_gut": "W", "remote_drive": "Q", "marching_be
 	"model_and_clock": "E", "apprentices_tail": "R", "reading_the_light": "Q", "hidden_swarm": "R"}
 
 var champ = null
+var _frame := DarkRelay.panel_style(COL_BORDER, 1, DarkRelay.R_PANEL)
+var _well := DarkRelay.inset_style(DarkRelay.R_CTL)
 var _callout_slot := ""
 var _callout_left := 0.0
 ## The icon shown beside the tooltip text (set by _get_tooltip).
 var _tip_icon: Texture2D = null
 ## Match time the Module's cooldown ends (from its "reactor" cue).
 var _module_ready_at := 0.0
+var _rate := RedrawRate.new(60.0)
 
 
 func _ready() -> void:
@@ -111,7 +113,8 @@ func cue_callout(id: String, actor, partner) -> void:
 
 func _process(delta: float) -> void:
 	_callout_left = maxf(0.0, _callout_left - delta)
-	queue_redraw()
+	if _rate.due():
+		queue_redraw()
 
 
 func _ability_rect(i: int) -> Rect2:
@@ -220,12 +223,18 @@ func _passive_tooltip() -> String:
 		lines.append(body)
 	if p.effect == "flywheel":
 		lines.append("Stored spin: %d / %d" % [roundi(champ.spin), roundi(TorqueKit.cap(champ))])
-	elif p.effect in ["pressurized", "slack", "hive_tending", "equal_measure", "tip_weight", "drawn_fire", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
+	elif p.effect in ["pressurized", "hive_tending", "equal_measure", "tip_weight", "drawn_fire", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
 		lines.append("Now: %s%%" % AbilityText._n(100.0 * champ.passive_value("amount")))
+	elif p.effect == "scrap_plating":
+		lines.append("Now: +%s Kinetic Resist and Energy Resist" % AbilityText._n(ScrapPlating.resist(champ)))
+	elif p.effect == "focal_length":
+		pass  # its description has the numbers
 	elif p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
 	if p.cooldown > 0.0:
 		lines.append("Cooldown %.0fs" % champ.passive_value("cooldown"))
+	if p.effect == "right_of_way":
+		lines.append("Ram ready" if RightOfWay.ready(champ) else "Ram ready after %.1f s of moving" % (p.ram_ready_time - champ.way_time))
 	if p.effect == "high_orbit":
 		lines.append("High Orbit ready" if DrogueKit.orbit_ready(champ) else "High Orbit charging")
 	elif p.effect == "tidal_tithe":
@@ -292,9 +301,9 @@ func _has_champ() -> bool:
 
 
 func _draw() -> void:
-	draw_style_box(DarkRelay.panel_style(COL_BORDER, 1, DarkRelay.R_PANEL), Rect2(Vector2.ZERO, size))
+	draw_style_box(_frame, Rect2(Vector2.ZERO, size))
 	# The stats grid's own well, left of the level badge.
-	draw_style_box(DarkRelay.inset_style(DarkRelay.R_CTL), Rect2(6, 6, LEFT - 4, size.y - 12))
+	draw_style_box(_well, Rect2(6, 6, LEFT - 4, size.y - 12))
 	if not _has_champ():
 		return
 	var font := get_theme_default_font()
@@ -393,9 +402,9 @@ func _draw_passive(font: Font) -> void:
 		for i in n:
 			var px := r.position.x + 4 + i * (r.size.x - 8) / n
 			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
-	elif p.trigger in ["attack_stacks", "flux"] or p.effect in ["feed_core", "accrete"]:
+	elif p.trigger in ["attack_stacks", "flux"] or p.effect in ["feed_core", "accrete", "scrap_plating"]:
 		# Charges built by attacks (Coil's Polarity), Quasar's Feed charges
-		# and Accretor's debris pieces: pips plus the count, both bright at
+		# Accretor's debris pieces and Salvor's plates: pips plus the count, both bright at
 		# full charge, and a bar for the time left on them.
 		var n := maxi(p.count, 1)
 		var full: bool = champ.passive_stacks >= n
@@ -410,6 +419,14 @@ func _draw_passive(font: Font) -> void:
 			if span > 0.0 and champ.passive_stack_left > 0.0:
 				draw_rect(Rect2(r.position.x + 4, r.end.y - 10, (r.size.x - 8) * clampf(champ.passive_stack_left / span, 0.0, 1.0), 2), COL_PASSIVE)
 		if full:
+			border = COL_STACKS_FULL
+	if p.effect == "right_of_way":
+		# Fills as he moves; bright once the ram is ready.
+		var fill := clampf(champ.way_time / maxf(p.ram_ready_time, 0.1), 0.0, 1.0)
+		var bar := Rect2(r.position.x + 4, r.end.y - 7, r.size.x - 8, 4)
+		draw_rect(bar, Color(0.25, 0.22, 0.32))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * fill, 4)), COL_STACKS_FULL if fill >= 1.0 else COL_PASSIVE)
+		if fill >= 1.0:
 			border = COL_STACKS_FULL
 	if p.has_alternate():
 		# Which of the two alternating effects fires next (Chorus's chords),

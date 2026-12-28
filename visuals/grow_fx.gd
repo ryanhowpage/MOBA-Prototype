@@ -22,21 +22,25 @@ static func up(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Array,
 	mm.mesh = mesh
 	mm.instance_count = pieces.size()
 	var reach := AABB()
+	var ends := 0.0
 	for i in pieces.size():
 		var at: Transform3D = pieces[i][0]
 		mm.set_instance_transform(i, at)
-		mm.set_instance_custom_data(i, Color(pieces[i][1], RiseFx.piece_life(life, i), RiseFx.odd(i * 3 + 1), pieces[i][2]))
+		var when := Color(pieces[i][1], RiseFx.piece_life(life, i), RiseFx.odd(i * 3 + 1), pieces[i][2])
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		# Folding swings it anywhere within its own length.
 		reach = reach.merge(AABB(at.origin, Vector3.ZERO).grow(at.basis.y.length()))
 	var out := RiseFx.Pieces.new()
 	out.name = "Grow"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = reach.grow(0.3)
 	out.tall = reach.end.y
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = SOFT if look.get("soft", false) else SHADER
-	out.mat.set_shader_parameter("low", low)
-	out.mat.set_shader_parameter("high", high)
+	out.mat.set_shader_parameter("low", SkinKit.toned(low))
+	out.mat.set_shader_parameter("high", SkinKit.toned(high))
 	for k: String in look:
 		if k != "soft":
 			out.mat.set_shader_parameter(k, look[k])

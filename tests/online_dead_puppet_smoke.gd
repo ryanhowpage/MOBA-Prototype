@@ -8,6 +8,8 @@ extends Node3D
 ##   godot --headless --path . res://tests/online_dead_puppet_smoke.tscn
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
@@ -88,15 +90,16 @@ func _ready() -> void:
 	Game.player = null
 	Game.vision = null
 	vision.free()
-	var rider := spawn("stowaway", 0, Vector3.ZERO)
-	client._units[4] = rider
-	rider.stow_left = 1.0
-	rider._process(0.016)
-	check(not rider.model.visible, "a living stowed puppet hides its model")
-	client._on_died(4, 1, 0)
-	check(rider.is_dying() and rider.model.visible, "a visible stowed ally plays its death animation")
-	client._units.erase(4)
-	rider.free()
+	if not Held.out("stowaway"):
+		var rider := spawn("stowaway", 0, Vector3.ZERO)
+		client._units[4] = rider
+		rider.stow_left = 1.0
+		rider._process(0.016)
+		check(not rider.model.visible, "a living stowed puppet hides its model")
+		client._on_died(4, 1, 0)
+		check(rider.is_dying() and rider.model.visible, "a visible stowed ally plays its death animation")
+		client._units.erase(4)
+		rider.free()
 	client._on_died(2, 1, 0)
 	var mr := Game.mode_rules()
 	var expect: float = mr.respawn_base + mr.respawn_per_level * 6

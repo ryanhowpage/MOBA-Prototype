@@ -20,7 +20,6 @@ var color := Color.WHITE
 ## Echoes of this attack ([share, delay, AbilityData]; Unit.attack_echoes)
 ## that hit the target again after it lands.
 var echoes: Array = []
-## Online clients draw the shot but the server deals the damage.
 var strafe_gun := ""
 var strafe_true_shot := false
 ## The empowered attack's ability this shot carries (Beepis E and the like).
@@ -28,7 +27,10 @@ var strafe_true_shot := false
 ## so a shot that fizzles or hits a barrier takes its on-hit with it.
 var empower_ability: AbilityData = null
 var charged_bonus := 0.0
+## Online clients draw the shot but the server deals the damage.
 var visual_only := false
+## Online: the server says an enemy Oort's belt stopped this drawn attack.
+var belt_stopped := false
 ## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
 ## for any other shot; higher draws a bigger, hotter bolt), and at the cap
 ## the splash it deals around the target (meters, share of its damage).
@@ -77,7 +79,7 @@ func _ready() -> void:
 		_visual = EpochFx.attack_bolt(self)
 		if AbilityFx.enabled():
 			_rec = AttackFx.look(source)
-			FxKit.of(_rec.key).bolt(_visual, _rec, source)
+			FxKit.for_rec(_rec).bolt(_visual, _rec, source)
 			GunShots.from_muzzle(self, _visual, source)
 		return
 	# Every other Voyager's attack flies in its own look (visuals/attack_fx.gd).
@@ -236,14 +238,25 @@ func _process(delta: float) -> void:
 	var to := aim - global_position
 	var d := to.length()
 	var step := speed * delta
-	if d <= step + HIT_MARGIN:
+	var landing := d <= step + HIT_MARGIN
+	# An enemy Oort's orbiting shard stops a Voyager's attack (and breaks).
+	if not OrbitBelt.belts.is_empty():
+		var next := aim if landing else global_position + to / d * step
+		if (belt_stopped and OrbitBelt.stops_drawn(target, global_position, next)) if visual_only \
+				else OrbitBelt.blocks_attack(source, target, global_position, next):
+			queue_free()
+			return
+	if landing and belt_stopped:
+		queue_free()
+		return
+	if landing:
 		if target is RelayBeast and not target.targetable:
 			queue_free()
 			return
 		if splash_radius > 0.0:
 			_splash_fx()
 		if _look == "epoch":
-			EpochFx.attack_hit(target)
+			EpochFx.attack_hit(target, source if is_instance_valid(source) else null)
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
 		elif _look == "voyager":
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)

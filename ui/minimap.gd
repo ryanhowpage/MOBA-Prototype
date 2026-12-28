@@ -3,8 +3,7 @@ extends Control
 ## Top-down map of the lane in the corner of the screen: towers, cores,
 ## minions, champions and wards as team-colored marks, and a box showing what
 ## the camera sees. Ground your team can't see is shaded (ui/minimap_fog.gd),
-## and enemy units hidden by the fog of war are left off (once the fog exists;
-## until then everything is shown).
+## and enemy units hidden by the fog of war are left off.
 ##
 ## Left-click or drag: move the camera there (CameraRig.peek_at).
 ## Alt + left-click (or V over it): ping that spot (core/player_controller.gd).
@@ -42,6 +41,9 @@ var show_teleports := false
 var calldown_click := Callable()
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
+## World points of the way to walk, dashed in gold with a ring at the end (a new
+## player's first match, ui/first_match_guide.gd). Empty draws nothing.
+var guide_path := PackedVector3Array()
 var _dragging_camera := false
 var _steering := false
 ## Ctrl + left-drag: the stroke being drawn (world x/z points), while drawing.
@@ -54,6 +56,7 @@ var _art: Texture2D = null
 ## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
 var _fog := MinimapFog.new()
 var _fog_on := false
+var _rate := RedrawRate.new(30.0)
 
 
 func _ready() -> void:
@@ -75,7 +78,8 @@ func _process(delta: float) -> void:
 		_steering = false
 	if _drawing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end_stroke()
-	queue_redraw()
+	if _rate.due(_dragging_camera or _steering or _drawing):
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -180,23 +184,11 @@ func from_map(m: Vector2) -> Vector3:
 	return Vector3(m.x / size.x * world_half.x * 2.0 - world_half.x, 0.0, m.y / size.y * world_half.y * 2.0 - world_half.y)
 
 
-## True when the map in `info` (Game.map_info) has a river to draw: only the
-## three-lane map (a MapLayout with objective pits). The Spire also marks a pit
-## for its Beacon but has no layout, and The Delta draws its deck instead.
-static func draws_river(info: Dictionary) -> bool:
-	var layout = info.get("layout")
-	return layout is MapLayout and not layout is TriangleLayout and not (info.get("pits", {}) as Dictionary).is_empty()
-
-
 ## World position on the ground -> minimap pixel.
 func to_map(p: Vector3) -> Vector2:
 	return Vector2(
 		(p.x + world_half.x) / (world_half.x * 2.0) * size.x,
 		(p.z + world_half.y) / (world_half.y * 2.0) * size.y)
-
-
-func _team_color(t: int) -> Color:
-	return Game.team_color(t)
 
 
 ## An omniscient spectator already sees every champion's normal marker.
@@ -214,7 +206,7 @@ func _reactor_revealed(u) -> bool:
 	return ReactorPageNodes.minimap_revealed(u, vt)
 
 
-## Duck-typed so the minimap works with or without the fog of war.
+## Whether the viewer can see unit `u`.
 func _visible(u) -> bool:
 	if u is SiegeWalker or u.has_meta("siege_walker"):
 		return true
@@ -223,13 +215,8 @@ func _visible(u) -> bool:
 	if champ == null or not is_instance_valid(champ):
 		# A spectator showing one team's vision sees that team's minimap.
 		var vt := Game.viewer_team()
-		return vt < 0 or ("carried_cell" in u and u.carried_cell != null) or Game.can_see(vt, u)
-	# A relay cell carrier shows on the enemy minimap.
-	if "carried_cell" in u and u.carried_cell != null:
-		return true
-	if Game.has_method("can_see"):
-		return Game.viewer_team() < 0 or Game.can_see(champ.team, u)
-	return true
+		return vt < 0 or Game.can_see(vt, u)
+	return Game.viewer_team() < 0 or Game.can_see(champ.team, u)
 
 
 ## Pit centers and their world-space radii, including shared Delta pockets only once.
@@ -252,37 +239,35 @@ func _draw() -> void:
 	else:
 		_draw_ground(scale_x)
 	_draw_marks(scale_x, pits)
+	if guide_path.size() > 1:
+		_draw_guide()
 
 
-## The drawn map, when there is no painted art: flat ground, the deck or
-## river, lanes, rocks and walls.
+## The dashes keep their length around the lane's corners.
+func _draw_guide() -> void:
+	const DASH := 8.0
+	const GAP := 6.0
+	var walked := 0.0
+	for i in guide_path.size() - 1:
+		var a := to_map(guide_path[i])
+		var b := to_map(guide_path[i + 1])
+		var length := a.distance_to(b)
+		var s := 0.0
+		while s < length:
+			var into := fposmod(walked + s, DASH + GAP)
+			var on := into < DASH
+			var e := minf(length, s + (DASH if on else DASH + GAP) - into + 0.01)
+			if on:
+				draw_line(a.lerp(b, s / length), a.lerp(b, e / length), DarkRelay.GOLD, 4.0)
+			s = e
+		walked += length
+	draw_arc(to_map(guide_path[-1]), 9.0, 0.0, TAU, 32, DarkRelay.GOLD, 3.0, true)
+
+
+## The drawn map, when there is no painted art (the practice range and the
+## lessons): flat ground, lanes, rocks and walls.
 func _draw_ground(scale_x: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
-	var layout_in_play = Game.map_info.get("layout")
-	# Triangle (3v3v3): the deck's outline instead of a river.
-	if layout_in_play is TriangleLayout:
-		var outline := PackedVector2Array()
-		for p in TriangleMap.deck_outline(layout_in_play):
-			outline.append(to_map(p))
-		draw_colored_polygon(outline, Color(DarkRelay.HULL, 0.55))
-		outline.append(outline[0])
-		draw_polyline(outline, Color(DarkRelay.NEBULA, 0.6), 1.0)
-	# River (three-lane map): corner to corner. The Spire has a pit too (its
-	# Beacon) but no layout and no river.
-	elif Minimap.draws_river(Game.map_info):
-		var lay = Game.map_info.get("layout")
-		# The square's corners (Relay Prime's kite reaches further only at the bases).
-		var h: float = lay.map_half if lay != null else Game.map_half.x
-		if lay != null and lay.base_corner_pull > 0.0:
-			var kite := PackedVector2Array()
-			for p in Game.map_bounds:
-				kite.append(to_map(Vector3(p.x, 0, p.y)))
-			draw_colored_polygon(kite, Color(DarkRelay.HULL, 0.55))
-			kite.append(kite[0])
-			draw_polyline(kite, Color(DarkRelay.NEBULA, 0.6), 1.0)
-		var layout = Game.map_info.get("layout")
-		var rw: float = layout.river_width if layout != null else 10.0
-		draw_line(to_map(Vector3(-h, 0, -h)), to_map(Vector3(h, 0, h)), Color(DarkRelay.NEBULA, 0.35), rw * scale_x)
 	# Lanes, drawn along their paths.
 	for l in Game.lanes:
 		var pts := PackedVector2Array()
@@ -324,9 +309,6 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	var markers := pit_markers(pits)
 	for spot in markers:
 		draw_arc(to_map(spot), markers[spot] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
-	# Relay cells on the ground (offline TeamSystems' cells; online the
-	# client's copies, which only hold ground cells our team can see), and
-	# online, a carrier we can't see where the server says it is.
 	# Jungle camps: a mark per camp kind (ui/camp_icons.gd), filled while up.
 	for camp in Game.map_info.get("camps", []):
 		if not is_instance_valid(camp):
@@ -344,15 +326,6 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 			continue
 		JammerModel.draw_minimap(self, to_map(jammer.position), Game.team_color(jammer.team),
 			jammer.progress, Game.team_color(1 - jammer.team), jammer.captured)
-	for cell in get_tree().get_nodes_in_group("relay_cells"):
-		if not is_instance_valid(cell):
-			continue
-		if cell.hidden_carrier_team >= 0:
-			var cp := to_map(cell.global_position)
-			draw_arc(cp, 8.5, 0.0, TAU, 16, cell.color(), 2.0)
-			draw_circle(cp, 5.0, _team_color(cell.hidden_carrier_team) if Game.is_team(cell.hidden_carrier_team) else Color(0.6, 0.6, 0.6))
-		elif cell.carrier == null and Game.viewer_sees_landing(-1, cell.global_position):
-			_diamond(to_map(cell.global_position), 4.0, cell.color())
 	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
 		if ruin.visible and not ruin.remote_standing and not ruin.has_tower():
 			draw_arc(to_map(ruin.global_position), 4.0, 0, TAU, 12, Color.LIGHT_GRAY, 1.5)
@@ -360,7 +333,7 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})
 		if info.has("fountain"):
-			draw_circle(to_map(info["fountain"]), Champion.FOUNTAIN_RADIUS * scale_x, Color(_team_color(t), 0.25))
+			draw_circle(to_map(info["fountain"]), Champion.FOUNTAIN_RADIUS * scale_x, Color(Game.team_color(t), 0.25))
 
 	var champs := []
 	for u in Game.units:
@@ -371,10 +344,10 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 			continue
 		if u is SupplyPod or (u is SiegeWalker and champ is NetChampion):
 			continue
-		if not _visible(u) or u.is_monster:
+		if u.is_monster or not _visible(u):
 			continue
 		var p := to_map(u.global_position)
-		var col := _team_color(u.team)
+		var col := Game.team_color(u.team)
 		if u is CoreStructure:
 			_diamond(p, 8.0, col)
 		elif u.is_structure:
@@ -397,7 +370,7 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 
 	if champ is NetChampion:
 		for walker in champ.walker_markers:
-			MinimapIcons.walker(self, to_map(walker.pos), _team_color(walker.team))
+			MinimapIcons.walker(self, to_map(walker.pos), Game.team_color(walker.team))
 
 	# Enemies who just left sight: fading hollow marks (visuals/last_seen.gd).
 	for g in LastSeen.ghosts:
@@ -419,7 +392,7 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 			if m is Array and m.size() >= 3 and _show_reactor_mark(int(m[2])):
 				var mp := to_map(Vector3(float(m[0]), 0.0, float(m[1])))
 				draw_circle(mp, 5.0, Color(0, 0, 0, 0.8))
-				draw_circle(mp, 4.0, _team_color(int(m[2])))
+				draw_circle(mp, 4.0, Game.team_color(int(m[2])))
 	if champ != null and is_instance_valid(champ) and champ.alive:
 		_champ_mark(champ, true)
 
@@ -447,20 +420,19 @@ func champ_team() -> int:
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
 	var tex: Texture2D = _portrait_of(c) if Display.minimap_portraits else null
-	# A carried Relay Cell: a ring in its color just outside the mark.
-	if c is Champion and is_instance_valid(c.carried_cell):
-		draw_arc(p, PORTRAIT_RADIUS + 4.5 if tex != null else 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
 	if tex != null:
 		# Settings > Gameplay > Minimap Portraits: the Voyager's face in a
 		# team-colored ring (white ring for you).
 		draw_circle(p, PORTRAIT_RADIUS + 2.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
-		if is_me and TeamColors.is_pale(_team_color(c.team)):
+		if is_me and TeamColors.is_pale(Game.team_color(c.team)):
 			draw_arc(p, PORTRAIT_RADIUS + 1.75, 0.0, TAU, 24, Color(0, 0, 0), 1.0)
-		draw_circle(p, PORTRAIT_RADIUS + 1.5, _team_color(c.team))
-		draw_colored_polygon(_circle_points(p, PORTRAIT_RADIUS), Color(1, 1, 1), _circle_uvs(), tex)
+		draw_circle(p, PORTRAIT_RADIUS + 1.5, Game.team_color(c.team))
+		if _circle.is_empty():
+			_fill_circle()
+		draw_colored_polygon(Transform2D(0.0, p) * _circle, Color(1, 1, 1), _uvs, tex)
 		return
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
-	var col := _team_color(c.team)
+	var col := Game.team_color(c.team)
 	var pale := TeamColors.is_pale(col)
 	if is_me and pale:
 		draw_circle(p, 5.8, Color(0, 0, 0))
@@ -472,6 +444,8 @@ func _champ_mark(c, is_me: bool) -> void:
 ## Radius (px) of a Voyager portrait on the minimap.
 const PORTRAIT_RADIUS := 8.0
 const _CIRCLE_SIDES := 18
+## The portrait's outline around zero, and where each point is on the picture.
+static var _circle := PackedVector2Array()
 static var _uvs := PackedVector2Array()
 
 
@@ -484,21 +458,13 @@ func _portrait_of(c) -> Texture2D:
 	return AbilityIcons.portrait(d) if d is ChampionData else null
 
 
-func _circle_points(center: Vector2, r: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
+static func _fill_circle() -> void:
 	for i in _CIRCLE_SIDES:
 		var a := TAU * i / _CIRCLE_SIDES
-		pts.append(center + Vector2(cos(a), sin(a)) * r)
-	return pts
-
-
-static func _circle_uvs() -> PackedVector2Array:
-	if _uvs.is_empty():
-		for i in _CIRCLE_SIDES:
-			var a := TAU * i / _CIRCLE_SIDES
-			# A little zoomed in, so the face fills the circle.
-			_uvs.append(Vector2(0.5, 0.45) + Vector2(cos(a), sin(a)) * 0.42)
-	return _uvs
+		var d := Vector2(cos(a), sin(a))
+		_circle.append(d * PORTRAIT_RADIUS)
+		# A little zoomed in, so the face fills the circle.
+		_uvs.append(Vector2(0.5, 0.45) + d * 0.42)
 
 
 func _diamond(p: Vector2, r: float, col: Color) -> void:

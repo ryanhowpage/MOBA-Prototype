@@ -165,8 +165,8 @@ func _think(_delta: float) -> void:
 func _help_target(enemies: Array):
 	for e in enemies:
 		if (e.is_champion or e.is_pet) and e.call_for_help_time > 0.0:
-			for a in Game.units:
-				if is_instance_valid(a) and a.alive and a.is_champion and a.team == team:
+			for a in Game.voyagers:
+				if is_instance_valid(a) and a.alive and a.team == team:
 					if Game.flat_dist(a.global_position, global_position) <= attack_range + radius + 3.0:
 						return e
 			return null

@@ -1,6 +1,8 @@
 extends Node
 ## Advance model poses on a fixed clock so interruptions land mid-animation.
 
+const Held := preload("res://tests/held.gd")
+
 class Rider extends Node3D:
 	var shark_form := "jarvis"
 
@@ -43,6 +45,15 @@ func _run() -> void:
 	_check(shark._shark.visible and shark._shark.position.y < 0.0, "Jarvis stays visible as he sinks")
 	_check(not shark._javelin.visible, "the hand javelin stays hidden during the fall")
 
+	if not Held.out("torque"):
+		_torque()
+	if not Held.out("klaxon"):
+		_klaxon()
+	print("Model pose regressions: %d failures" % failures)
+	get_tree().quit(1 if failures else 0)
+
+
+func _torque() -> void:
 	var torque = ChampionModel.create(load("res://data/torque.tres"), Color.BLUE)
 	add_child(torque)
 	_cast(torque, "W")
@@ -52,6 +63,20 @@ func _run() -> void:
 	_advance(torque, 60)
 	_check(is_zero_approx(torque._lever.rotation.x), "interrupting Clutch releases the lever")
 
+	# Rotation updates during a long walk can leave a little scale on the
+	# torso. Check the first partial blend, before full wind-up resets it.
+	for frame in 2100:
+		torque.update_state(1.0 / 30.0, 3.8, 5.0, false, false)
+	torque.update_state(1.0 / 30.0, 0.0, 5.0, true, false)
+	_check(torque.torso.basis.get_scale().is_equal_approx(Vector3.ONE), "Torque starts winding up with a unit basis after a long walk")
+	for frame in 7:
+		torque.update_state(1.0 / 30.0, 0.0, 5.0, true, false)
+	torque.on_attack()
+	torque.update_state(1.0 / 30.0, 0.0, 5.0, false, false)
+	_check(torque.torso.basis.get_scale().is_equal_approx(Vector3.ONE), "Torque lands his spanner strike with a unit basis")
+
+
+func _klaxon() -> void:
 	var klaxon = ChampionModel.create(load("res://data/klaxon.tres"), Color.BLUE)
 	add_child(klaxon)
 	_cast(klaxon, "Q")
@@ -70,5 +95,3 @@ func _run() -> void:
 	var energy: float = klaxon._beacon_mat.emission_energy_multiplier
 	klaxon._death_extra(klaxon.death_t)
 	_check(is_equal_approx(energy, klaxon._beacon_mat.emission_energy_multiplier), "beacon keeps its custom flicker")
-	print("Model pose regressions: %d failures" % failures)
-	get_tree().quit(1 if failures else 0)

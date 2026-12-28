@@ -17,6 +17,8 @@ var lethal_marks := {}
 var _labels := {}
 var _rings := {}
 var _tether_line: ZerusFx.WickThread
+## Online copies: the abilities behind the fields drawn, by [key, rank, radius].
+var _field_abilities := {}
 
 func stacks(target) -> int:
 	return marks.get(target, {}).get("n", 0)
@@ -184,8 +186,8 @@ func tick_fields(c, delta: float) -> void:
 				var touched := maxf(before, d) >= inner and AbilityRunner._seg_dist(last, u.global_position, f.pos) <= outer
 				if touched and last.distance_squared_to(u.global_position) > 0.000001 and not f.crossed.has(u):
 					f.crossed[u] = true
-					AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-					add_mark(c, u, a.residue_gain)
+					if AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a):
+						add_mark(c, u, a.residue_gain)
 				f.previous[u] = u.global_position
 			elif within:
 				u.apply_slow(a.slow_pct, 0.15)
@@ -205,7 +207,7 @@ func tick_fields(c, delta: float) -> void:
 	for u in dwell.keys():
 		if not occupied.has(u):
 			dwell.erase(u)
-	for u in occupied:
+	for u in occupied.keys():
 		dwell[u] = float(dwell.get(u, 0.0)) + delta
 		while dwell[u] + 0.0001 >= 1.0:
 			dwell[u] -= 1.0
@@ -278,8 +280,8 @@ func attack_landed(c, t) -> void:
 		empowered = null
 		if not t.alive:
 			return
-		AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
-		add_mark(c, t, a.residue_gain)
+		if AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+			add_mark(c, t, a.residue_gain)
 
 func tick(c, delta: float) -> void:
 	var interrupted: bool = c.is_stunned() or c.is_silenced() or c.is_taunted() or c.knocked or c.in_stasis()
@@ -316,11 +318,11 @@ func tick(c, delta: float) -> void:
 			while not tether.is_empty() and tether.ticks > 0 and Game.match_time >= tether.next:
 				tether.next += 0.5
 				tether.ticks -= 1
-				AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
-				add_mark(c, t, a.residue_gain)
-				if a.slow_pct > 0.0 and t.alive:
-					t.apply_slow(a.slow_pct, 0.5)
-					t.mark_cc(c, 0.5, false)
+				if AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+					add_mark(c, t, a.residue_gain)
+					if a.slow_pct > 0.0 and t.alive:
+						t.apply_slow(a.slow_pct, 0.5)
+						t.mark_cc(c, 0.5, false)
 				if not t.alive or tether.ticks == 0:
 					tether.clear()
 	for u in shells.keys():
@@ -401,7 +403,6 @@ func bot_cast(c, enemy) -> bool:
 			return true
 	return false
 
-## Snapshot data is per viewer. The execute indicator belongs to the owner.
 static func _field_seen(team: int, center: Vector3, radius: float, point_seen: Callable) -> bool:
 	if point_seen.call(team, center):
 		return true
@@ -412,19 +413,20 @@ static func _field_seen(team: int, center: Vector3, radius: float, point_seen: C
 	return false
 
 
+## Snapshot data is per viewer. The execute indicator belongs to the owner.
 func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Dictionary:
 	var state := {"marks": {}, "fields": [], "shells": {}, "wick": 0}
 	var caster_seen: bool = team < 0 or Game.can_see(team, c)
 	if caster_seen:
 		state.form = c.zerus_form
 	var a := condensed_e(c)
-	for u in marks:
+	for u in marks.keys():
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			state.marks[id_of.call(u)] = [stacks(u), viewer == c and lethal(c, u, a, stacks(u))]
 	for f in fields:
 		if team < 0 or team == c.team or _field_seen(team, f.pos, f.a.radius, point_seen):
 			state.fields.append([f.a.key, f.pos, f.a.radius, f.end])
-	for u in shells:
+	for u in shells.keys():
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			state.shells[id_of.call(u)] = [shells[u].n, shells[u].at]
 	if caster_seen and not tether.is_empty() and is_instance_valid(tether.target) and (team < 0 or Game.can_see(team, tether.target)):
@@ -443,8 +445,11 @@ func apply_snapshot(c, state: Dictionary, units: Dictionary) -> void:
 			lethal_marks[t] = state.marks[id][1]
 	fields.clear()
 	for f in state.fields:
-		var a: AbilityData = c.base_abilities[f[0]].at_rank(c.ranks[f[0]])
-		a.radius = f[2]
+		var made := [f[0], c.ranks[f[0]], f[2]]
+		if not _field_abilities.has(made):
+			_field_abilities[made] = c.base_abilities[f[0]].at_rank(c.ranks[f[0]])
+			_field_abilities[made].radius = f[2]
+		var a: AbilityData = _field_abilities[made]
 		fields.append({"a": a, "pos": f[1], "end": f[3]})
 	tether.clear()
 	var target = units.get(state.wick)
@@ -459,8 +464,8 @@ func apply_snapshot(c, state: Dictionary, units: Dictionary) -> void:
 func present(c) -> void:
 	var visible_marks := {}
 	var shown := marks.keys()
-	for u in shells:
-		if not marks.has(u):
+	for u in shells.keys():
+		if is_instance_valid(u) and not marks.has(u):
 			shown.append(u)
 	for u in shown:
 		if not is_instance_valid(u) or not u.alive:
@@ -495,7 +500,8 @@ func present(c) -> void:
 			continue
 		var id := Vector3(f.pos.x, f.end, f.pos.z)
 		active[id] = true
-		if not _rings.has(id):
+		# A jump in a replay clears the map, rings included.
+		if not is_instance_valid(_rings.get(id)):
 			var ring := ZerusFx.DustField.new()
 			ring.name = "ZerusField"
 			Game.world.add_child(ring)
@@ -504,7 +510,8 @@ func present(c) -> void:
 			_rings[id] = ring
 	for id in _rings.keys():
 		if not active.has(id):
-			_rings[id].queue_free()
+			if is_instance_valid(_rings[id]):
+				_rings[id].queue_free()
 			_rings.erase(id)
 
 	var target = tether.get("target")

@@ -95,7 +95,7 @@ static func for_champion(c, is_online := false) -> RecallFx:
 
 ## The champion's recall recipe: its passive's colors and motif.
 static func recipe_for(c) -> Dictionary:
-	return FxCatalog.recipe("passive:" + FxCatalog.champion_id(c))
+	return FxCatalog.recipe("passive:" + FxCatalog.champion_id(c), "", c)
 
 
 func _ready() -> void:
@@ -169,9 +169,10 @@ func _process(delta: float) -> void:
 	if _on and not _departed:
 		_progress = progress()
 	var target := 1.0 if _on and not _departed else 0.0
+	var was := _fade
 	_fade = move_toward(_fade, target, FADE_RATE * delta)
 	_delta = delta
-	if _built:
+	if _built and (_fade > 0.0 or was > 0.0):
 		_draw()
 
 
@@ -244,16 +245,6 @@ func _draw() -> void:
 	_pad.set_shader_parameter("fade", _fade * 0.8)
 	_ring.set_shader_parameter("progress", p)
 	_ring.set_shader_parameter("alpha", _fade)
-
-
-## How strongly the Voyager's own channel shows now, 0 to 1.
-func channel_level() -> float:
-	return _rite.level if _built and _fade > 0.0 else 0.0
-
-
-## True while the Voyager's own channel layer is drawn.
-func channel_shown() -> bool:
-	return _built and _rite.visible
 
 
 func _stop_sound() -> void:
@@ -345,7 +336,7 @@ static func depart(ev: Dictionary) -> void:
 	if root == null:
 		return
 	root.name = "RecallDepart"
-	var st: Dictionary = r.style if r != null and not r.style.is_empty() else VoyagerMoments.style(FxCatalog.champion_id(u) if AbilityFx._ok(u) else "")
+	var st: Dictionary = r.style if r != null and not r.style.is_empty() else VoyagerMoments.of(u if AbilityFx._ok(u) else null)
 	root.set_meta("out", st.out)
 	VoyagerMoments.depart(root, st.out, rec, sc)
 	_team_hoop(root, team_col, sc)

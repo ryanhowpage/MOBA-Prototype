@@ -25,23 +25,27 @@ static func hang(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Arra
 	mm.instance_count = pieces.size()
 	var wide := 0.0
 	var tall := 0.0
+	var ends := 0.0
 	for i in pieces.size():
 		var p: Array = pieces[i]
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(p[3]), Vector3.ZERO))
 		mm.set_instance_color(i, Color(p[0], p[1], RiseFx.odd(i * 3 + 5), 0))
-		mm.set_instance_custom_data(i, Color(p[4], maxf(life, 0.05), RiseFx.odd(i * 7 + 2), p[2]))
+		var when := Color(p[4], maxf(life, 0.05), RiseFx.odd(i * 7 + 2), p[2])
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		wide = maxf(wide, p[0] + p[3].length())
 		tall = maxf(tall, p[1] + p[3].length() * 0.5)
 	wide *= maxf(maxf(look.get("from_r", 1.0), look.get("to_r", 1.0)), 1.0)
 	var out := RiseFx.Pieces.new()
 	out.name = "Orbit"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = AABB(Vector3(-wide, -1.0, -wide), Vector3(wide * 2.0, tall + 3.0, wide * 2.0))
 	out.tall = tall
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = SHADER
-	out.mat.set_shader_parameter("low", low)
-	out.mat.set_shader_parameter("high", high)
+	out.mat.set_shader_parameter("low", SkinKit.toned(low))
+	out.mat.set_shader_parameter("high", SkinKit.toned(high))
 	for k: String in look:
 		out.mat.set_shader_parameter(k, look[k])
 	out.material_override = out.mat
@@ -56,21 +60,25 @@ class Worn extends Node3D:
 	var champ
 	var life := 3.0
 	var shielded := false
+	var _had_shield := false
 	## Called with where it stood (a root at its feet) when it breaks off in sight.
 	var on_break := Callable()
+	var _skin := SkinKit.painting
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
 		# A puppet's shield arrives a moment after the cast does.
-		var gone: bool = shielded and _t > 0.5 and float(champ.get("shield")) <= 0.0
+		var active := shielded and float(champ.get("shield")) > 0.0
+		_had_shield = _had_shield or active
+		var gone := shielded and not active and (_had_shield or _t > 0.5)
 		var up: bool = champ.get("alive") != false
 		if up and _t < life and not gone:
 			return
 		if up and on_break.is_valid() and AbilityFx.viewer_sees(champ):
 			var root := AbilityFx.spawn_root(Vector3(champ.global_position.x, 0, champ.global_position.z), 1.2)
 			if root != null:
-				on_break.call(root)
+				SkinKit.draw_with(_skin, on_break, [root])
 		queue_free()
 
 
@@ -82,6 +90,7 @@ static func wear(u, key: String, life: float, shielded := false) -> Worn:
 	out.champ = u
 	out.life = life
 	out.shielded = shielded
+	out._had_shield = shielded and float(u.get("shield")) > 0.0
 	out.add_to_group("ability_fx")
 	u.add_child(out)
 	return out

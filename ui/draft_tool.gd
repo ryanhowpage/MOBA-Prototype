@@ -1,7 +1,7 @@
 class_name DraftTool
 extends Control
-## The main menu's Draft Tool (Collection > Draft Tool). Client-only: nothing
-## here talks to a server. Three tabs:
+## The main menu's Draft Tool (Collection > Draft Tool). The first three tabs
+## are client-only, the last one talks to the account service:
 ##
 ## Pick/Ban Planner: the real tournament draft order (DraftToolStore.steps_for)
 ##   on a DraftBoard. Click a Voyager to fill the highlighted step; the cursor
@@ -18,6 +18,8 @@ extends Control
 ##   You: Watch AI Vs AI makes every side a Draft AI with its own tier list
 ##   and style (Speed, Pause), and the finished draft says which side the
 ##   bots' sim data favors.
+## Captain Draft: two players draft against each other live with a code
+##   (ui/captain_draft.gd, ui/captain_draft_screen.gd).
 ##
 ## Series (both the planner and the mock draft): Single Game, Bo3 or Bo5,
 ## with Fearless on by default for Bo3 and Bo5. Fearless is team-only, as in
@@ -30,7 +32,7 @@ extends Control
 
 signal closed
 
-const TABS := ["Pick/Ban Planner", "Tier Lists", "Mock Draft"]
+const TABS := ["Pick/Ban Planner", "Tier Lists", "Mock Draft", "Captain Draft"]
 const AI_DELAY := 1.1
 ## Game meta set by Play This Draft: the next Voyager select starts its bot
 ## seats on Auto instead of the drafted teams.
@@ -125,6 +127,8 @@ var _play_as: OptionButton
 var _play_button: Button
 ## [team, id] for each entry of Play As.
 var _play_rows: Array = []
+
+var captain: CaptainDraft
 
 
 func _init(tool_store: DraftToolStore = null) -> void:
@@ -233,7 +237,7 @@ func _build() -> void:
 	top.add_child(_status)
 	var pages_box := MarginContainer.new()
 	pages_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for builder in [_build_planner, _build_tiers, _build_mock]:
+	for builder in [_build_planner, _build_tiers, _build_mock, _build_captain]:
 		var r: Array = builder.call()
 		_top_right.append(r[0])
 		# Board pages carry their setup row above the board; the tier page
@@ -272,6 +276,19 @@ func show_tab(i: int) -> void:
 		_ai_cache_step = -1
 		_title_teams()
 		_think_refresh()
+	else:
+		captain.refresh()
+
+
+func _build_captain() -> Array:
+	captain = CaptainDraft.new(store)
+	return [Control.new(), captain]
+
+
+## Opens the captain draft with this code (a friend's invite).
+func join_captain_draft(code: String) -> void:
+	show_tab(TABS.find("Captain Draft"))
+	captain.join(code)
 
 
 func _button(text: String, cb: Callable) -> Button:
@@ -806,7 +823,7 @@ func _build_tiers() -> Array:
 	_unranked_search.clear_button_enabled = true
 	_unranked_search.focus_mode = Control.FOCUS_CLICK
 	_unranked_search.custom_minimum_size = Vector2(180, DarkRelay.H_SM)
-	_unranked_search.text_changed.connect(func(_t: String) -> void: _refresh_tiers())
+	_unranked_search.text_changed.connect(func(_t: String) -> void: _fill_unranked())
 	uh.add_child(_unranked_search)
 	var chips: Array = []
 	for c in ["All"] + DraftBoard.CLASSES:
@@ -879,6 +896,15 @@ func _refresh_tiers() -> void:
 	var rows: Array = list.get("rows", [])
 	for r in rows.size():
 		_rows_box.add_child(_make_tier_row(list, r, ro))
+	_fill_unranked()
+	_refresh_mock_lists()
+
+
+## The shelf of Voyagers this list doesn't rank yet, as the search and class
+## chips narrow it.
+func _fill_unranked() -> void:
+	var list := store.get_list(_tier_list)
+	var ro := store.is_read_only(_tier_list)
 	for c in _unranked.get_children():
 		_unranked.remove_child(c)
 		c.queue_free()
@@ -890,7 +916,6 @@ func _refresh_tiers() -> void:
 		if q != "" and not d.display_name.to_lower().contains(q):
 			continue
 		_unranked.add_child(_tier_tile(id, -1, -1, ro))
-	_refresh_mock_lists()
 
 
 func _make_tier_row(list: Dictionary, r: int, ro: bool) -> Control:
@@ -993,18 +1018,15 @@ func tier_place(id: String, row: int, at := -1) -> void:
 		_refresh_tiers.call_deferred()
 
 
-func open_tier_list(n: String) -> void:
-	_tier_list = n
-	_refresh_tiers()
-
-
 func tier_new() -> void:
+	_list_title.release_focus()
 	var l := store.new_list("My Tier List", _start_blank)
 	_tier_list = l.name
 	_refresh_tiers()
 
 
 func tier_duplicate() -> void:
+	_list_title.release_focus()
 	var l := store.duplicate_list(_tier_list)
 	if not l.is_empty():
 		_tier_list = l.name
@@ -1044,17 +1066,13 @@ func copy_share_code() -> void:
 
 
 func paste_code(code: String) -> void:
+	_list_title.release_focus()
 	var n := store.import_code(code)
 	if n == "":
 		set_status("That Isn't A Tier List Code")
 		return
 	_tier_list = n
 	_refresh_tiers()
-
-
-## The open tier list's name (for tests).
-func open_list_name() -> String:
-	return _tier_list
 
 
 # ------------------------------------------------------------ mock draft
@@ -1282,11 +1300,6 @@ func set_mock_side(i: int) -> void:
 	restart_mock()
 
 
-## Turns Watch AI Vs AI on or off (from code and tests).
-func set_watching(on: bool) -> void:
-	set_mock_side(DraftToolStore.format_teams(mock.format) if on else 0)
-
-
 func set_watch_list(team: int, list_name: String) -> void:
 	team_list[team] = list_name
 	var o: OptionButton = _watch_lists[team]
@@ -1445,15 +1458,18 @@ func list_of(team: int) -> String:
 ## Voyager strength plus mean synergy inside the team and counters into the
 ## other teams' picks (the same numbers the AI drafted with).
 func draft_scores() -> Array:
-	var learned := store.learned()
-	var teams := DraftToolStore.format_teams(mock.format)
+	return lineup_scores(store.learned(), range(DraftToolStore.format_teams(mock.format)).map(mock.picks_of))
+
+
+## The same for any teams of Voyager ids.
+static func lineup_scores(learned: LearnedDraft, lineups: Array) -> Array:
 	var out: Array = []
-	for t in teams:
-		var mine := mock.picks_of(t)
+	for t in lineups.size():
+		var mine: Array = lineups[t]
 		var theirs: Array = []
-		for o in teams:
+		for o in lineups.size():
 			if o != t:
-				theirs.append_array(mock.picks_of(o))
+				theirs.append_array(lineups[o])
 		var total := 0.0
 		if learned != null and not mine.is_empty():
 			for id in mine:

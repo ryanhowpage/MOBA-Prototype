@@ -201,7 +201,9 @@ func _spanner_strike() -> void:
 	leg_r.rotation.x -= ankle
 	leg_r.position.y += 0.09 * sin(PI * weight) * (1.0 - move_blend)
 	var chest := Basis(Vector3.RIGHT, lerpf(-0.1, 0.91, swing)) * Basis(Vector3.UP, lerpf(-0.22, -1.14, swing))
-	torso.basis = torso.basis.slerp(chest, weight)
+	# Restoring the walk pose each frame can leave scale drift on the torso.
+	# The strike blends rotations only. Both axes used for chest are unit vectors.
+	torso.basis = torso.basis.orthonormalized().slerp(chest, weight)
 	# The common rig adds its own attack lean and twist after _pose.
 	var wind := windup_blend * (1.0 - attack_kick)
 	torso.rotation.x -= weight * (motion.atk_lean * (0.12 * wind + 0.14 * attack_kick) - motion.atk_recoil * 0.12 * attack_kick)

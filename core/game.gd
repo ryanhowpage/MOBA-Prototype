@@ -55,6 +55,10 @@ var units: Array = []
 ## The Voyagers in `units`, in the same order. Checks that run every frame for
 ## every Voyager loop over these ten instead of every minion and tower.
 var voyagers: Array = []
+## Towers in `units`, in the same order (enemy_towers_of).
+var towers: Array = []
+## Wards and buoys in `units`, in the same order.
+var wards: Array = []
 ## False on the dedicated server (set by DedicatedServer.start_server), which
 ## has no screen: units skip health bars, name plates and model animation,
 ## and idle particles never start. Only presentation reads it; the
@@ -208,7 +212,16 @@ var clouds: Array[PackedVector2Array] = []
 var map_bounds := PackedVector2Array():
 	set(value):
 		map_bounds = value
+		_bounds_inward.clear()
+		var n := map_bounds.size()
+		if n >= 3:
+			var ccw := _bounds_ccw()
+			for i in n:
+				var e := map_bounds[(i + 1) % n] - map_bounds[i]
+				_bounds_inward.append(Vector2(-e.y, e.x).normalized() if ccw else Vector2(e.y, -e.x).normalized())
 		invalidate_walk_obstacles()
+## The inward normal of each map_bounds edge (empty with fewer than 3 points).
+var _bounds_inward := PackedVector2Array()
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 ## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
@@ -232,6 +245,19 @@ var pings = null
 ## The Practice Range (core/practice_range.gd) while one runs, else null. Its
 ## meter gets every hit, heal and shield (MatchStats) for the per-ability readout.
 var practice = null
+
+
+## Match pauses disable the world without pausing the SceneTree.
+## Keep delays independent of the caster, whose lifetime each callback checks.
+func match_timer(seconds: float, physics := false) -> Timer:
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.process_callback = Timer.TIMER_PROCESS_PHYSICS if physics else Timer.TIMER_PROCESS_IDLE
+	timer.timeout.connect(timer.queue_free)
+	world.add_child(timer)
+	# Wave lists start with a zero delay: fire on the next tick.
+	timer.start(maxf(seconds, 0.000001))
+	return timer
 
 
 func _ready() -> void:
@@ -261,6 +287,7 @@ func _process(delta: float) -> void:
 
 ## Release scene-owned objects before the next scene starts using the autoload.
 func clear_world_references() -> void:
+	SkinKit.clear_match()
 	offline_loading = false
 	CouplerFx.release_world()
 	Minion.release_world()
@@ -268,6 +295,8 @@ func clear_world_references() -> void:
 	jammers.clear()
 	units.clear()
 	voyagers.clear()
+	towers.clear()
+	wards.clear()
 	player = null
 	camera = null
 	world = null
@@ -326,6 +355,10 @@ func register(u) -> void:
 		units.append(u)
 		if u is Champion:
 			voyagers.append(u)
+		elif u is Tower:
+			towers.append(u)
+		elif u is Ward:
+			wards.append(u)
 		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
@@ -334,6 +367,8 @@ func register(u) -> void:
 func unregister(u) -> void:
 	units.erase(u)
 	voyagers.erase(u)
+	towers.erase(u)
+	wards.erase(u)
 	# Clear Practice Range attackers before their object keys become invalid.
 	if u.is_champion:
 		for other in units:
@@ -345,6 +380,15 @@ func unregister(u) -> void:
 	_visible_key = [-1, -1, -1]
 
 
+## The towers among enemies_of(team), without walking every unit.
+func enemy_towers_of(team: int) -> Array:
+	var out := []
+	for t in towers:
+		if is_instance_valid(t) and t.alive and t.targetable and t.team != team:
+			out.append(t)
+	return out
+
+
 ## Living, targetable units that are not on `team`.
 func enemies_of(team: int) -> Array:
 	var out := []
@@ -354,7 +398,6 @@ func enemies_of(team: int) -> Array:
 	return out
 
 
-## True if `team` can see `u` through the fog of war. A team always sees its own units.
 ## The team whose fog of war the screen shows: the player's, or the team a
 ## spectator chose; -1 when nothing is hidden (spectating everything, or a
 ## bots-only match).
@@ -369,6 +412,7 @@ func viewer_sees_landing(owner_team: int, point: Vector3) -> bool:
 	return team < 0 or team == owner_team or vision == null or vision.point_seen(team, Vector2(point.x, point.z))
 
 
+## True if `team` can see `u` through the fog of war. A team always sees its own units.
 func can_see(team: int, u) -> bool:
 	if team < 0 or vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true
@@ -446,19 +490,19 @@ func clamp_near(from: Vector3, p: Vector3) -> Vector3:
 ## when there are no bounds or it is already inside). Pushes in along each
 ## edge's inward normal, which is exact for a convex outline.
 func inside_bounds(p: Vector3, margin := 0.0) -> Vector3:
-	var n := map_bounds.size()
-	if n < 3:
+	if _bounds_inward.is_empty():
 		return p
 	var q := Vector2(p.x, p.z)
-	var ccw := _bounds_ccw()
 	for pass_i in 2:
-		for i in n:
-			var a := map_bounds[i]
-			var e := map_bounds[(i + 1) % n] - a
-			var inward := Vector2(-e.y, e.x).normalized() if ccw else Vector2(e.y, -e.x).normalized()
-			var d := inward.dot(q - a)
+		var moved := false
+		for i in _bounds_inward.size():
+			var inward := _bounds_inward[i]
+			var d := inward.dot(q - map_bounds[i])
 			if d < margin:
 				q += inward * (margin - d)
+				moved = true
+		if not moved:
+			break
 	return Vector3(q.x, p.y, q.y)
 
 
@@ -708,22 +752,21 @@ func award_gold(champ, amount: float, skim := true, source_kind := "other", vict
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return 0.0
 	amount = amount * ReactorPage.gold_mult(champ, source_kind) + ReactorPage.bonus_gold(champ, source_kind, victim)
-	var keep := amount
 	if skim and pool != null and is_team(champ.team):
 		pool.add(champ.team, amount * rules.pool_bonus)
-	champ.gold_carry += keep
+	champ.gold_carry += amount
 	if champ.stats != null:
-		champ.stats.gold_earned += keep
+		champ.stats.gold_earned += amount
 	var whole := int(floor(champ.gold_carry + 0.0001))
 	champ.gold += whole
 	champ.gold_carry -= whole
-	return keep
+	return amount
 
 
 ## Pays `champ` for landing the last hit on `victim` and reports it as a
 ## "last_hit_gold" fx event (the "+N gold" popup and coin sound,
 ## visuals/combat_text.gd). Returns what `champ` kept.
-func award_last_hit(champ, victim, amount: float, skim := true) -> float:
+func award_last_hit(champ, victim, amount: float) -> float:
 	var kind := "other"
 	if victim is SalvageDrone:
 		kind = "drone"
@@ -731,7 +774,7 @@ func award_last_hit(champ, victim, amount: float, skim := true) -> float:
 		kind = "camp"
 	elif victim is Minion:
 		kind = "minion"
-	var kept := award_gold(champ, amount, skim, kind, victim)
+	var kept := award_gold(champ, amount, true, kind, victim)
 	if kept > 0.0:
 		emit_fx("last_hit_gold", victim, null, {"champ": champ, "amount": kept})
 	return kept
@@ -745,7 +788,7 @@ func _tick_passive_gold(delta: float) -> void:
 	if r.passive_gold <= 0.0 or r.passive_gold_interval <= 0.0:
 		return
 	var income := delta * r.passive_gold / r.passive_gold_interval
-	for u in units:
+	for u in voyagers:
 		if is_instance_valid(u) and u.is_champion and not u.puppet:
 			u.accrue_passive_gold(income)
 
@@ -792,7 +835,7 @@ func comeback_share(earner, victim) -> float:
 func team_average_level(team: int) -> float:
 	var total := 0
 	var n := 0
-	for c in units:
+	for c in voyagers:
 		if is_instance_valid(c) and c.is_champion and c.team == team:
 			total += c.level
 			n += 1
@@ -1071,8 +1114,6 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
-			if u is SalvageDrone or (u is Monster and u.camp != null):
-				ReactorPage.on_camp_cleared(killer_champ, u)
 		var finisher = killer_champ
 		if u is RelayBeast or u is SalvageHauler or (u is SalvageDrone and u.is_last):
 			var actor = TeamSystems._gate_actor(killer)
@@ -1103,7 +1144,7 @@ func _on_unit_died(u, killer) -> void:
 				c.stats.towers += 1
 		# Everyone on the team is paid; the champion who landed the last hit
 		# also sees it as "+N gold".
-		for c in units:
+		for c in voyagers:
 			if is_instance_valid(c) and c.is_champion and c.team == credited:
 				if c == killer_champ:
 					award_last_hit(c, u, u.gold_value)
@@ -1120,7 +1161,7 @@ func _on_unit_died(u, killer) -> void:
 	# Sharing a lane costs XP, with a small bonus so it is a trade-off rather
 	# than a pure loss.
 	var near := []
-	for c in units:
+	for c in voyagers:
 		if is_instance_valid(c) and c.is_champion and c.alive and c.team == credited:
 			if flat_dist(c.global_position, u.global_position) <= XP_SHARE_RADIUS:
 				near.append(c)
@@ -1192,6 +1233,7 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("toggle_perf_counter", KEY_F2, false, false, true)
 	_add_key("pause_match", KEY_F9)
 	_add_key("surrender", KEY_F, true)
 	_add_key("surrender_no", KEY_F, true, false, true)
@@ -1226,6 +1268,12 @@ func _setup_input() -> void:
 	_add_key("spectate_director", KEY_O)
 	_add_key("spectate_vision", KEY_V)
 	_add_key("spectate_gold_graph", KEY_I)
+	for i in Keybinds.SPECTATE_CAMERAS.size():
+		_add_key(Keybinds.SPECTATE_CAMERAS[i], [KEY_F1, KEY_F2, KEY_F3, KEY_F4][i])
+	_add_key("spectate_replay_recent", KEY_Z)
+	_add_key("spectate_replay_kill", KEY_X)
+	_add_key("spectate_live", KEY_Q)
+	_add_key("spectate_control", KEY_C)
 	_add_key("spectate_scoreboard", KEY_TAB)
 	_add_key("spectate_hide_hud", KEY_U)
 	_add_key("spectate_broadcast", KEY_B)

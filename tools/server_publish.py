@@ -48,7 +48,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INSTANCES = ("main", "beta", "event")
 TEXT = "text/plain; charset=utf-8"
 PAGE_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-              ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png"}
+              ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png",
+              ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml",
+              ".webp": "image/webp", ".jpg": "image/jpeg"}
 
 
 def server_code(cfg):

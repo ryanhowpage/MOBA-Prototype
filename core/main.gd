@@ -51,13 +51,28 @@ var _surrender: SurrenderVote = null
 func _ready() -> void:
 	Game.reset()
 	LeavePrompt.preload_menu()
+	if FirstMatches.current > 0:
+		FirstMatches.current = FirstMatches.stage()
 	if Game.picked_champion == null:
-		var select := ChampionSelect.new()
-		select.setup = SETUP
-		select.confirmed.connect(_on_champion_confirmed.bind(select))
-		add_child(select)
+		_open_select()
 		return
 	_start_match()
+
+
+## Voyager select: the short one for a new player's first match, else the full
+## one. `marked` is the Voyager picked when it opens.
+func _open_select(marked := FirstMatches.take_mark()) -> void:
+	var short := FirstMatches.hides("voyagers")
+	var select: Node = FirstMatchSelect.new() if short else ChampionSelect.new()
+	select.marked = marked
+	if not short:
+		select.setup = SETUP
+	select.confirmed.connect(_on_champion_confirmed.bind(select))
+	select.all_options_pressed.connect(func(voyager: String) -> void:
+		FirstMatches.skip()
+		select.queue_free()
+		_open_select(voyager))
+	add_child(select)
 
 
 func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
@@ -174,10 +189,10 @@ func _start_match() -> void:
 
 	var hud := Hud.new()
 	hud.champ = player
-	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud
+	add_child(PerfCounter.new())
 	# The HUD receives squad formation callouts during the initial rebuild.
 	add_child(Synergies.new())
 	if Game.practice == null:
@@ -253,6 +268,10 @@ func change_voyager() -> void:
 ## The post-game Play Again button and the restart key: the same match again
 ## with the same pick.
 func play_again() -> void:
+	# The plan's later matches open new choices on Voyager select.
+	if FirstMatches.current > 0 and FirstMatches.stage() > maxi(2, FirstMatches.current):
+		change_voyager()
+		return
 	_reload_match()
 
 
@@ -523,7 +542,7 @@ func _spawn_wave() -> void:
 			if Game.is_eliminated(Game.lanes[li].enemy_of(team)):
 				continue
 			for i in kinds.size():
-				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false, _physics_wave_timers)
+				var timer := Game.match_timer(i * SPAWN_STAGGER, _physics_wave_timers)
 				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li, mults))
 
 
@@ -572,22 +591,14 @@ func _build_environment() -> void:
 	# The camera never sees more than ~60 m of ground, so spend the shadow
 	# map there: sharper shadow edges with less stair-stepping.
 	sun.directional_shadow_max_distance = 70.0
-	sun.light_color = Color(0.78, 0.84, 1.0)
-	sun.light_energy = 1.05
 	add_child(sun)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = DarkRelay.VOID
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.55, 0.85)
-	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.adjustment_enabled = true
 	env.adjustment_brightness = Display.brightness
@@ -604,12 +615,10 @@ func _build_environment() -> void:
 			PostFx.apply_grade(env, "")
 		_post_outline = PostFx.outline_pass(self)
 		PostFx.sync(env, _post_outline, Display.post_quality)
-		if not Display.post_quality_changed.is_connected(_on_post_quality_changed):
-			Display.post_quality_changed.connect(_on_post_quality_changed)
+		Display.post_quality_changed.connect(_on_post_quality_changed)
 	else:
 		env.ssao_enabled = false
-	if not Display.brightness_changed.is_connected(_on_brightness_changed):
-		Display.brightness_changed.connect(_on_brightness_changed)
+	Display.brightness_changed.connect(_on_brightness_changed)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)

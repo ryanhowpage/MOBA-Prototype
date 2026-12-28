@@ -67,13 +67,9 @@ extends Resource
 @export var unlock_fallback := 1800.0
 
 @export_group("Relay cells (major camps)")
-## Each major camp drops a cell when cleared. Picked up with a channel (G).
-@export var cell_pickup_channel := 1.0
-@export var cell_pickup_range := 2.5
-## A cell fades this long after it drops unless used (carried or not).
-@export var cell_lifetime := 60.0
-## Carriers move this much slower and can't recall or base-teleport.
-@export var carrier_slow := 0.1
+## The team that clears a major camp stores its cell, up to this many of each
+## kind. A cell earned with a full store is lost.
+@export var cell_store_max := 2
 ## Power Cell: overload an allied tower or held ruin.
 @export var overload_seconds := 90.0
 @export var overload_damage_mult := 1.5
@@ -82,6 +78,9 @@ extends Resource
 @export var cell_cash_pool := 150
 ## How close to a ruin or tower you must be to use a Power Cell on it.
 @export var cell_use_range := 4.0
+## Seconds after overloading a tower or cashing in before G spends anything
+## else for that Voyager, so a double press uses one cell.
+@export var cell_use_pause := 0.75
 ## Signal Cell: planted as a beacon that reveals an area and is a teleport
 ## destination. Enemies can destroy it.
 @export var plant_channel := 1.0
@@ -108,12 +107,6 @@ extends Resource
 @export var objective_warning_seconds := 0.0
 
 @export_group("Relay gate")
-## Legacy resource fields. The on-map fight has no entry charge.
-@export var gate_start_cost := 0
-@export var gate_follow_cost := 0
-## Entering or leaving takes a short channel next to the gate or the arena's
-## exit portal (damage cancels it).
-@export var gate_channel := 1.0
 @export var gate_use_range := 4.5
 ## How long a fight lasts before the creature disappears without a winner.
 @export var gate_fight_seconds := 90.0
@@ -184,8 +177,6 @@ extends Resource
 ## Usable at the start of the match until this time, then off until the
 ## second Salvage drone pack spawns, then on for good.
 @export var teleport_opening_window := 90.0
-## How long the arrival marker (visible to the enemy) shows before you land.
-@export var teleport_marker_seconds := 3.0
 ## Whether the base teleport can land at your furthest tower on each lane.
 ## Off since 12/20: free trips to lane took away the choice between pushing a
 ## wave and rotating, so only Signal Cell beacons are destinations.

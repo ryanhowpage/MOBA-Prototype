@@ -66,6 +66,30 @@ func _ready() -> void:
 	var before := agent._score()
 	c.cs += 1
 	check(is_equal_approx(agent._score() - before, 0.2), "One own CS earns the configured bonus")
-	check(Agent.obs_names.size() == 84 and Agent.ACTIONS == ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall"], "Legacy lane schema")
+	c._attack_cooldown = 0.7
+	Game.vision.rebuild()
+	var seen: Array = agent.get_obs().obs
+	check(is_equal_approx(seen[Agent.obs_names.find("attack_cd")], 0.7) and is_equal_approx(seen[Agent.obs_names.find("own_tower_hp")], 1.0), "Sees its attack cooldown and its own tower's health")
+	var strong := Minion.new()
+	strong.configure("caster", 1)
+	strong.set_lane(Game.lanes[0])
+	world.add_child(strong)
+	strong.global_position = c.global_position + Vector3.LEFT
+	m.hp = 20.0
+	m.alive = true
+	Game.vision.rebuild()
+	agent.set_action({"order": 10})
+	var low = c.attack_target
+	agent.set_action({"order": 11})
+	check(low == m and c.attack_target == strong, "Hits the weakest or the strongest minion in reach")
+	c.stop()
+	agent.weights.own_tower = -0.002
+	before = agent._score()
+	var tower: Tower = Game.lanes[0].structures[c.team][0]
+	tower.hp -= 500.0
+	check(is_equal_approx(agent._score() - before, -1.0), "Damage to the actor's own tower costs the configured amount")
+	Game.lanes[0].structures[1 - c.team][0].hp -= 500.0
+	check(is_equal_approx(agent._score() - before, -1.0), "Damage to the rival's tower doesn't")
+	check(Agent.obs_names.size() == 99 and Agent.ACTIONS == ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high"], "Lane schema")
 	agent.free()
 	get_tree().quit(1 if failures else 0)

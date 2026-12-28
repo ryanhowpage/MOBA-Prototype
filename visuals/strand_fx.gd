@@ -15,11 +15,17 @@ static var _meshes := {}
 class Strands extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it stands off the deck.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			RiseFx.stop_drawing(self)
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -27,19 +33,24 @@ class Strands extends MultiMeshInstance3D:
 ## width in m], for `life` seconds. `look` sets any of the shader's settings:
 ## swell, spin, climb, draw_time, wriggle, beads, wisp, braid, strength...
 static func up(root: Node3D, mesh: Mesh, colors: Array, pieces: Array, life: float, look := {}) -> Strands:
+	colors = SkinKit.toned_all(colors)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = mesh
 	mm.instance_count = pieces.size()
 	var reach := AABB()
+	var ends := 0.0
 	for i in pieces.size():
 		mm.set_instance_transform(i, pieces[i][0])
-		mm.set_instance_custom_data(i, Color(pieces[i][1], life, RiseFx.odd(i * 3 + 2), pieces[i][2] * 0.5))
+		var when := Color(pieces[i][1], life, RiseFx.odd(i * 3 + 2), pieces[i][2] * 0.5)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		reach = reach.merge(pieces[i][0] * mesh.get_aabb())
 	var out := Strands.new()
 	out.name = "Strands"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = reach.grow(maxf(1.0, float(look.get("climb", 0.0)) * life + reach.size.length() * 0.5))
 	out.tall = reach.end.y
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -229,6 +240,8 @@ class Cord extends Node3D:
 ## colors make it a braided line, and both together a rope with a live core.
 ## Null when either end is already gone.
 static func cord(from, to, life: float, glow: Array, rope := [], width := 0.3) -> Cord:
+	glow = SkinKit.toned_all(glow)
+	rope = SkinKit.toned_all(rope)
 	if not Cord._tied(from) or not Cord._tied(to):
 		return null
 	var c := Cord.new()

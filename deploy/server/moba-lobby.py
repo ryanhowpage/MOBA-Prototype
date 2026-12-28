@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """List game instances and allocate one systemd service per extra match."""
+import errno
 import hmac
 import json
 import math
 import os
 import re
+import socket
 import tempfile
 import subprocess
 import threading
@@ -25,11 +27,18 @@ class Refusal(Exception):
 
 
 OPTION_TYPES = {"spectator_delay": (int, float), "official": bool, "tournament": bool, "series": int, "team_names": list,
-                "password": str, "admin_password": str, "fearless": bool, "event_match": str, "first_team": int, "ranked_match": str}
+                "password": str, "admin_password": str, "fearless": bool, "event_match": str, "first_team": int, "ranked_match": str,
+                "series_wins": list, "start_wins": list, "used_voyagers": list}
 
 
 def match_options(body):
     options = {}
+    if {"series_wins", "start_wins", "used_voyagers"} & body.keys():
+        if not body.get("event_match") or body.get("ranked_match") or body.get("tournament") is not True:
+            raise Refusal(400, "Series state requires a tournament event")
+        sides = 3 if body["map"] == "delta" else 2
+        if type(body.get("team_names")) is not list or len(body["team_names"]) != sides:
+            raise Refusal(400, "Missing event teams")
     for key, expected in OPTION_TYPES.items():
         if key not in body:
             continue
@@ -39,7 +48,20 @@ def match_options(body):
                 raise Refusal(400, "Invalid spectator_delay")
         elif type(value) is not expected:
             raise Refusal(400, f"Invalid {key}")
-        if key == "team_names":
+        if key in ("series_wins", "start_wins"):
+            if len(value) != sides or not all(type(n) is int and 0 <= n <= body.get("series", 1) // 2 for n in value):
+                raise Refusal(400, f"Invalid {key}")
+            if key == "start_wins" and any(a > b for a, b in zip(value, body.get("series_wins", [0] * sides))):
+                raise Refusal(400, "Starting wins exceed current wins")
+            value = ",".join(map(str, value))
+        elif key == "used_voyagers":
+            if (len(value) != sides or body.get("fearless") is not True or
+                    any(type(row) is not list or len(row) > 20 or
+                        not all(type(n) is str and re.fullmatch(r"[a-z0-9_]{1,40}", n) for n in row)
+                        for row in value)):
+                raise Refusal(400, "Invalid used_voyagers")
+            value = ":".join(",".join(row) for row in value)
+        elif key == "team_names":
             if len(value) > (3 if body["map"] == "delta" else 2) or not all(
                     isinstance(n, str) and re.fullmatch(r"[a-zA-Z0-9 ._'&-]{0,20}", n) for n in value):
                 raise Refusal(400, "Invalid team_names")
@@ -214,7 +236,66 @@ class Lobby:
                               check=False, timeout=3).returncode == 0
 
 
+# These services are installed separately. Keep the same limits on both.
+class LimitedHTTPServer(ThreadingHTTPServer):
+    per_address = 20
+    read_limit = 10
+
+    def __init__(self, *args, **kwargs):
+        self.guard = threading.Lock()
+        self.active = {}
+        self.reading = {}
+        super().__init__(*args, **kwargs)
+
+    def get_request(self):
+        try:
+            return super().get_request()
+        except OSError as exc:
+            if exc.errno in (errno.EMFILE, errno.ENFILE):
+                time.sleep(0.2)
+            raise
+
+    def verify_request(self, request, address):
+        # Reserve before ThreadingHTTPServer starts a worker.
+        with self.guard:
+            if sum(ip == address[0] for ip in self.active.values()) >= self.per_address:
+                return False
+            self.active[request] = address[0]
+            self.reading[request] = time.monotonic() + self.read_limit
+            return True
+
+    def shutdown_request(self, request):
+        with self.guard:
+            self.active.pop(request, None)
+            self.reading.pop(request, None)
+        super().shutdown_request(request)
+
+    def input_complete(self, request):
+        # Match allocation and bracket actions can take longer than input.
+        with self.guard:
+            return time.monotonic() < self.reading.pop(request, 0)
+
+    def service_actions(self):
+        now = time.monotonic()
+        with self.guard:
+            for request, deadline in list(self.reading.items()):
+                if now >= deadline:
+                    del self.reading[request]
+                    try:
+                        request.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            pass  # Client disconnected or the input deadline closed the socket.
+
     def send_json(self, status, body):
         encoded = json.dumps(body).encode()
         self.send_response(status)
@@ -224,6 +305,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(encoded)
 
     def do_GET(self):
+        if not self.server.input_complete(self.connection):
+            return
         if self.path == "/v1/health":
             self.send_json(200, {"ok": True})
         elif self.path == "/v1/matches":
@@ -243,8 +326,12 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "-1"))
             if not 0 < length <= 2048:
                 raise Refusal(400, "Invalid Body Length")
-            self.connection.settimeout(5)
-            body = json.loads(self.rfile.read(length))
+            raw = self.rfile.read(length)
+            if not self.server.input_complete(self.connection):
+                return
+            if len(raw) != length:
+                raise Refusal(400, "Incomplete Body")
+            body = json.loads(raw)
             if isinstance(body, dict) and {"event_match", "ranked_match"} & body.keys() and not event_auth:
                 raise Refusal(403, "Event Key Required")
             if not event_auth:
@@ -264,6 +351,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("", int(os.environ.get("PORT", 7780))), Handler)
+    server = LimitedHTTPServer(("", int(os.environ.get("PORT", 7780))), Handler)
     server.lobby = Lobby(os.environ)
     server.serve_forever()

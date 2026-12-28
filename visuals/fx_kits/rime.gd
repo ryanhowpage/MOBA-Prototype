@@ -77,7 +77,7 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 
 ## Spikes that shoot up in the wake of the lance, wherever the viewer can see:
 ## an enemy's path through the fog stays hidden.
-class FrostPath extends Node3D:
+class FrostPath extends SkinKit.Trail:
 	const STEP := 0.85
 	var _last := Vector3.INF
 	var _n := 0
@@ -90,7 +90,7 @@ class FrostPath extends Node3D:
 		if n != null:
 			_team = n.team
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		var here := Vector3(global_position.x, 0, global_position.z)
 		if _last == Vector3.INF:
 			_last = here

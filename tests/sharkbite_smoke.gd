@@ -267,12 +267,17 @@ func test_wall_and_sync() -> void:
 	client._units = {71: replica}
 	var point := Vector3.RIGHT * 7
 	c.shark.stick(c, null, point, 4)
-	client._apply_sharkbite(net._sharkbite_state(-1))
+	var state := net._sharkbite_state(-1)
+	replica.set_meta("net_id", 71)
+	client._apply_sharkbite(state)
 	check(replica.shark.stick_point == point and replica._recast_until.Q == Game.match_time + 4, "client receives ground stick and recast deadline")
 	c.shark.surface(c)
 	replica.max_hp = c.max_hp
 	replica.hp = c.hp
-	client._apply_sharkbite(net._sharkbite_state(-1))
+	replica.set_meta("net_id", 72)
+	state = net._sharkbite_state(-1)
+	replica.set_meta("net_id", 71)
+	client._apply_sharkbite(state)
 	check(replica.shark_form == "jarvis" and replica.abilities.R.kind == "last_bite" and replica.hp == c.hp and replica.max_hp == c.max_hp, "puppet receives Jarvis abilities without applying mounted HP twice")
 	check(not replica._recast_until.has("Q"), "puppet drops stale javelin on form change")
 	net.free()
@@ -356,6 +361,7 @@ func test_parry_fog_and_freed_pull() -> void:
 	var client := ClientWorld.new()
 	var replica := voyager("sharkbite", owner.team)
 	replica.puppet = true
+	replica.set_meta("net_id", 81)
 	client._units = {81: replica}
 	replica.shark.stuck = target
 	replica.shark.stick_point = Vector3.RIGHT

@@ -22,8 +22,8 @@ from pathlib import Path
 # The checks that cover every Voyager's model: mesh, body, colors, animations
 # and portraits. A model thread asks for these as "models".
 MODELS = [
-	"sculpted_body_smoke", "blended_body_smoke", "voyager_colors_smoke",
-	"voyager_anims_smoke", "voyager_motion_smoke", "voyager_moments_smoke",
+	"sculpted_body_smoke", "voyager_colors_smoke", "voyager_anims_smoke",
+	"voyager_motion_smoke", "voyager_moments_smoke",
 	"voyager_cast_overlap_smoke", "light_voyagers_smoke", "portraits_smoke",
 	"voyager_skins_smoke",
 ]
