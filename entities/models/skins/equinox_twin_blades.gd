@@ -191,13 +191,3 @@ func _death_extra(d: float) -> void:
 		sash.rotation = Vector3(1.21 * kneel, 0, side * 0.19)
 		var gown := _gown_l if side > 0 else _gown_r
 		gown.rotation = Vector3.ZERO
-
-
-func on_revive() -> void:
-	super()
-	hips.scale = Vector3.ONE
-	_twin.scale = Vector3.ONE
-	if props.has("twin"):
-		props["twin"].visible = false
-	if fx != null:
-		fx.visible = true

@@ -19,7 +19,21 @@ func wait_for_server(path: String) -> void:
 			get_tree().quit(1)
 			return
 		await get_tree().create_timer(0.05).timeout
-	get_tree().change_scene_to_file("res://tests/client_smoke.tscn")
+	var port := 7787
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--port="):
+			port = int(arg.get_slice("=", 1))
+	var net := DedicatedServer.instance(get_tree())
+	var pilot := DraftAutopilot.new()
+	pilot.net = net
+	add_child(pilot)
+	net.start_client("127.0.0.1", port)
+	# Leave in the middle of a match.
+	started = Time.get_ticks_msec()
+	while net.my_champ_id == 0 and Time.get_ticks_msec() - started < 90000:
+		await get_tree().create_timer(0.1).timeout
+	net.leave()
+	get_tree().quit()
 
 
 func launch(scene: String, args: Array) -> int:

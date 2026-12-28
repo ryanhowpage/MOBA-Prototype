@@ -49,18 +49,6 @@ static func tick(c, delta: float) -> void:
 					m.druid_guard_pct = 0.0
 				m.druid_guard_pct = maxf(m.druid_guard_pct, q.brood_guard_pct)
 				m.druid_guard_until = Game.match_time + 0.35
-	var p: PassiveData = c.data.passive
-	if p.move_speed_pct <= 0.0 and p.regen_pct <= 0.0:
-		# Hive Tending no longer heals or speeds up minions (12/7); the aura
-		# stays in code so the numbers can come back from data.
-		c.druid_aura_elapsed = 0.0
-		return
-	for m in nearby(c):
-		var elapsed := minf(c.druid_aura_elapsed, Game.match_time - m.druid_healed_at)
-		m.druid_tended_until = Game.match_time + 0.3
-		m.druid_tended_speed = p.move_speed_pct
-		m.hp = minf(m.max_hp, m.hp + m.max_hp * p.regen_pct * maxf(elapsed, 0.0))
-		m.druid_healed_at = Game.match_time
 	c.druid_aura_elapsed = 0.0
 
 ## Brood Maturity: Q's per-rank bonus times Q ranks learned.

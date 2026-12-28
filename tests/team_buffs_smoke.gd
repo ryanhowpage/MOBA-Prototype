@@ -251,5 +251,5 @@ func _bot_cases(ts: TeamSystems, me: Champion) -> void:
 			ts.drone_timer = 1
 		if id == "siege_walker":
 			bot.enemy = null
-		_check(bot._try_team_buff(0.4) and ts.calldown_usage[t].has(id), "bot chooses " + id)
+		_check(bot._try_team_buff() and ts.calldown_usage[t].has(id), "bot chooses " + id)
 	bot.free()

@@ -23,7 +23,6 @@ func _rivets(root: Node3D, count: int, at: Vector3, size := 1.0) -> void:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	match rec.ground:
 		"bolt_hole":
@@ -51,7 +50,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## Whoever he mends: hull plates, a weld, and clean water round their feet.
 func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
-	SkinKit.painting = null
 	_patch(root, 4, 0.85 * sc, Vector3(0.6, 0.75, 0.6) * sc, 0.8)
 	_weld(root, Vector3(0.6, 0.65, 0.3) * sc, 0.8, 9)
 	Sea.pool(root, WATER, 0.9 * sc, 1.0, {"thick": 0.4})
@@ -61,7 +59,6 @@ func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
 
 ## The bolt drags a spiral of sea water, the clamp a bow wave.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	super(node, rec, w)
 	var f := Harbor.form(rec)
 	if rec.shape == "jaws":
@@ -77,7 +74,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
-	SkinKit.painting = null
 	super(root, rec, sc, u, src)
 	if rec.ground == "bolt_hole":
 		Sea.splash(root, WATER, Vector3.ZERO, (0.8 + 0.15 * Harbor.form(rec)) * sc, 14)
@@ -85,7 +81,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 
 
 func dash(u, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var sc := AbilityFx._scale(u)
 	var lead := WakeFx.lead(u, 0.55 * sc)
 	if lead != null:
@@ -99,7 +94,6 @@ func dash(u, rec: Dictionary) -> bool:
 
 ## The clamp shuts, and the whale's tail comes down on it in a ring of sea.
 func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var r: float = area.radius
 	var f := Harbor.form(rec)
 	super(area, root, rec, mat)
@@ -113,7 +107,6 @@ func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
 
 ## The steel the crew welds, and the water that comes with it.
 func dress(thing, root: Node3D, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var plain := super(thing, root, rec)
 	if thing is Construct and thing.kind in ["wall", "ring"]:
 		var sea := Flood.new()
@@ -180,7 +173,6 @@ class Flood extends Node3D:
 
 ## Basic attack: the bolt gun's ram, in a burst of rivets and spray.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	var reach := clampf(gap - 0.2, 0.9, 1.9)
 	RayFx.light(pivot, WELD, [[Vector3(0, 0, 0.3), Vector3(0, 0, reach - 0.3), 0.22, 0.0]], 0.2, {"tip": 0.1, "taper": -0.4})
@@ -195,7 +187,6 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 ## The whale has gone down with him and the last of the water hangs in one
 ## drop: it falls, and the deck closes over it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	Sea.splash(root, WATER, Vector3(0, 0.8, 0) * sc, 0.45 * sc, 8)
 	MomentKit.later(root, 0.18, func() -> void:
 		_ring_wave(root, (0.9 + 0.15 * Harbor.form(rec)) * sc, 0.3 * sc, 0.7)
@@ -207,7 +198,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The dock drains: one knee goes down in the water, then the other, and the
 ## hull settles on its blocks. Times are the beats of the model's own death.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	Sea.pool(root, WATER, 1.6 * sc, 1.5, {"thick": 0.5, "spread": 0.8})
 	Sea.splash(root, WATER, Vector3(0, 0.15, 0) * sc, 0.6 * sc, 9, 0.44)
 	Sea.splash(root, WATER, Vector3(0, 0.15, 0) * sc, 0.75 * sc, 12, 0.84)

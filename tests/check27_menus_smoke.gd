@@ -86,7 +86,7 @@ func run() -> void:
 	add_child(menu)
 	await get_tree().process_frame
 	FirstMatches.set_on(true)
-	menu._show_list(menu._play_box)
+	menu._show_list()
 	var panel := AudioSettings.new()
 	add_child(panel)
 	Display.brightness = 1.3

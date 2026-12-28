@@ -104,10 +104,6 @@ func _champ_dmg(s: MatchStats) -> float:
 	return s.damage_to_champions[0] + s.damage_to_champions[1] + s.damage_to_champions[2]
 
 
-func _domes() -> Array:
-	return get_tree().get_nodes_in_group("bivouac_dome_fx").filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
-
-
 func _find(n: Node, nm: String) -> Node:
 	return n.find_child(nm + "*", true, false)
 

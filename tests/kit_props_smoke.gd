@@ -65,13 +65,6 @@ func _users() -> void:
 		_check(_props(a) == _props(b) and str(_props(a)[0]).begins_with("debris"), "debris %d looks the same to everyone" % i)
 		a.free()
 		b.free()
-	var flock := Construct.new()
-	flock.kind = "flock"
-	flock.visual_only = true
-	flock.process_mode = Node.PROCESS_MODE_DISABLED
-	add_child(flock)
-	_check(_props(flock).count("corvid_drone") == 6, "Flock Strike sends six scout drones")
-	flock.free()
 	# Their shots are drawn by their own effects kit, as one flock of three.
 	for id in ["corvid:Q", "kite:Q"]:
 		var head := Node3D.new()

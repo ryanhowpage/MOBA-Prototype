@@ -83,7 +83,7 @@ extends Resource
 ## scouts in the strips outside the old side lanes), in blue's two quadrants
 ## like minor_camps; red's are the mirror image. extra_camp_data[i] is the
 ## kind of camp at extra_camps[i] (a buff camp gives the last hitter its
-## CampData.buff_stats).
+## CampData.buff_id buff).
 @export var extra_camps := PackedVector2Array()
 @export var extra_camp_data: Array[CampData] = []
 ## Relay cell each major camp gives, in the same order as major_camps
@@ -129,16 +129,8 @@ extends Resource
 ## cloud instead of two halves meeting on the river line.
 @export var river_clouds: Array[PackedVector2Array] = []
 @export var wall_thickness := 0.8
-@export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
 @export var debris_per_quadrant := 70
-## If above 0, loose scrap only lands within this many meters of a jungle
-## block or lane wall, so it sits in small piles along the walls instead of
-## spread over the open floor (Relay Prime).
-@export var debris_wall_hug := 0.0
-## Lighter river (DarkRelay.LIGHT_RIVER*) instead of the dark one. The rest
-## of every map's look (deck, lanes, walls, blocks) comes from MapLook.
-@export var light_palette := false
 ## Relay Prime: radius of the rim wall's rounded river corners (top-left and
 ## bottom-right), at the wall's inner face. 0: sharp kite corners. Set so the
 ## rim runs parallel to the top and bottom lanes' round bends.

@@ -122,12 +122,6 @@ func _check_match() -> void:
 	shear.mana = shear.max_mana
 	await _frames()
 	await _check_heals(shear, glass)
-	# The art can land before or after the code: without the charged ram
-	# (DEV before Molten Breach's code merges) the R checks are skipped.
-	var r = shear.abilities.get("R")
-	if r == null or not r.is_charged() or ChargeFx.min_range(r) <= 0.0:
-		print("SKIP  Molten Breach match checks: Shear's R is not the charged ram yet (its code is not merged)")
-		return
 
 	print("\n== Aim lane while revving")
 	_check(Audio.champion_sound(shear, "r_charge") == "champions/shear_r_charge", "Audio finds Shear's rev loop")
@@ -209,7 +203,7 @@ func _check_match() -> void:
 ## Whether a trail is drawn by Shear's own effects, with its fire lit.
 func _burns(t: TrailZone) -> bool:
 	var fires := t.find_children("Fire", "MultiMeshInstance3D", true, false)
-	return t._own and not fires.is_empty() and fires[0].tall > 0.4 and fires[0].power > 0.0
+	return not fires.is_empty() and fires[0].tall > 0.4 and fires[0].power > 0.0
 
 
 func _fx_count() -> int:
@@ -267,12 +261,12 @@ func _check_heals(shear, glass) -> void:
 	FxDirector.play(bs)
 	await _frames()
 	var aura = shear.get_node_or_null("BreachSurge")
-	_check(aura != null and aura.pip_count() == 1, "one stack shows one ember pip")
+	_check(aura != null and aura._pips.size() == 1, "one stack shows one ember pip")
 	bs["n"] = 3
 	FxDirector.play(bs)
 	await _frames()
 	aura = shear.get_node_or_null("BreachSurge")
-	_check(aura != null and aura.pip_count() == 3, "three stacks show three pips")
+	_check(aura != null and aura._pips.size() == 3, "three stacks show three pips")
 	await _secs(5.3)
 	_check(shear.get_node_or_null("BreachSurge") == null, "the aura runs out after 5 s")
 	glass.global_position = Vector3(20, 0, -9)

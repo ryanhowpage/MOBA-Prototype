@@ -10,6 +10,8 @@ const SHADER := preload("res://visuals/shaders/fx_prop.gdshader")
 const GONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 static var _meshes := {}
+## One material for each look, shared by every set of props with it.
+static var _mats := {}
 
 
 ## A set of props drawn at once.
@@ -19,6 +21,8 @@ class Props extends MultiMeshInstance3D:
 	var move := Callable()
 	## Roughly how high it reaches off the deck.
 	var tall := 0.0
+	## Not moved since it was hidden.
+	var _stale := false
 
 	func _process(delta: float) -> void:
 		age += delta
@@ -26,7 +30,14 @@ class Props extends MultiMeshInstance3D:
 			RiseFx.stop_drawing(self)
 			set_process(false)
 			return
-		place()
+		_stale = not is_visible_in_tree()
+		if not _stale:
+			place()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_VISIBILITY_CHANGED and _stale and is_visible_in_tree():
+			_stale = false
+			place()
 
 	func place() -> void:
 		for i in multimesh.instance_count:
@@ -50,14 +61,20 @@ static func play(root: Node3D, mesh: Mesh, count: int, life: float, reach: float
 	out.move = move
 	out.tall = reach
 	out.custom_aabb = AABB(-Vector3.ONE * reach, Vector3.ONE * reach * 2.0)
-	var mat := ShaderMaterial.new()
-	mat.shader = SHADER
-	for k: String in look:
-		mat.set_shader_parameter(k, look[k])
-	out.material_override = mat
+	out.material_override = _mat(look)
 	out.place()
 	root.add_child(out)
 	return out
+
+
+static func _mat(look: Dictionary) -> ShaderMaterial:
+	if not _mats.has(look):
+		var mat := ShaderMaterial.new()
+		mat.shader = SHADER
+		for k: String in look:
+			mat.set_shader_parameter(k, look[k])
+		_mats[look.duplicate()] = mat
+	return _mats[look]
 
 
 ## Grows in over `rise` seconds with a little overshoot and shrinks away over

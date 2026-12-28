@@ -69,8 +69,8 @@ func _blind_wards() -> void:
 	# Walls block the scan like any sight: wards behind one stay unjammed.
 	var blk := SightBlockers.current()
 	var o := Vector2(global_position.x, global_position.z)
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_ward and not (u is NullBuoy) and u.team != team \
+	for u in Game.wards:
+		if is_instance_valid(u) and u.alive and not (u is NullBuoy) and u.team != team \
 				and Game.flat_dist(u.global_position, global_position) <= scan_radius + u.radius \
 				and blk.can_see_point(o, Vector2(u.global_position.x, u.global_position.z), u.radius):
 			u.blind_time = maxf(u.blind_time, life)

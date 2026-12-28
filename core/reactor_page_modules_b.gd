@@ -61,11 +61,6 @@ static func on_takedown(champ, victim, assist: bool) -> void:
 		_salvage(champ)
 
 
-## Allied Voyager `ally` killed enemy Voyager `victim` (called for every other living ally of the killer).
-static func on_ally_takedown(champ, ally, victim) -> void:
-	pass
-
-
 ## Your team killed an epic monster and you took part (relic-gate rules for credit).
 static func on_epic_kill(champ, monster) -> void:
 	_salvage(champ)
@@ -81,36 +76,6 @@ static func on_self_moved(champ, distance: float, from_spell: bool) -> void:
 	shield += champ.level * ReactorPage.value(champ, "ablative_entry", "per_level")
 	champ.grant_shield(shield, ReactorPage.value(champ, "ablative_entry", "duration"), champ)
 	_cue(champ, "ablative_entry")
-
-
-## You cast ability `a`.
-static func on_ability_cast(champ, a: AbilityData) -> void:
-	pass
-
-
-## You used utility spell `spell` (SpellData).
-static func on_spell_cast(champ, spell) -> void:
-	pass
-
-
-## You spent `amount` mana.
-static func on_mana_spent(champ, amount: float) -> void:
-	pass
-
-
-## Your recall finished.
-static func on_recall_done(champ) -> void:
-	pass
-
-
-## You took the last hit on a jungle camp or Salvage drone.
-static func on_camp_cleared(champ, camp) -> void:
-	pass
-
-
-## You respawned.
-static func on_respawn(champ) -> void:
-	pass
 
 
 ## Server sim, every 0.25 s for each living Voyager with a page.
@@ -156,46 +121,6 @@ static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
 		var seal: Dictionary = champ.timed_stats.get("bulkhead_seal", {})
 		if Game.match_time < seal.get("until", 0.0):
 			return 1.0 - ReactorPage.value(champ, "bulkhead_seal", "cut_pct")
-	return 1.0
-
-
-## Multiplier on heals and shields `champ` receives.
-static func heal_received_mult(champ, source) -> float:
-	return 1.0
-
-
-## Multiplier on gold from `source_kind` ("camp", "drone", "minion", "champion", ...).
-static func gold_mult(champ, source_kind: String) -> float:
-	return 1.0
-
-
-## Flat gold added to a reward (e.g. "assist").
-static func bonus_gold(champ, source_kind: String, victim) -> float:
-	return 0.0
-
-
-## Multiplier on utility spell cooldowns.
-static func spell_cooldown_mult(champ) -> float:
-	return 1.0
-
-
-## Seconds added to the recall channel (negative = faster).
-static func recall_time_delta(champ) -> float:
-	return 0.0
-
-
-## Multiplier on the respawn timer.
-static func respawn_mult(champ) -> float:
-	return 1.0
-
-
-## Seconds added to wards this Voyager places.
-static func ward_life_bonus(champ) -> float:
-	return 0.0
-
-
-## Multiplier on knock-up and knockback distance on this Voyager.
-static func displacement_mult(champ) -> float:
 	return 1.0
 
 
@@ -286,7 +211,7 @@ static func _note_combat(src, target, dealt: float) -> void:
 		return
 	var allies := []
 	var radius := ReactorPage.value(src, "go_signal", "radius")
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not is_instance_valid(u) or not u.is_champion or u.team != src.team or u == src:
 			continue
 		if ReactorPage.state(u).get("last_voyager_hit", -INF) > cutoff:
