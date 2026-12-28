@@ -40,8 +40,12 @@ func _ready() -> void:
 	objective.free()
 	foe.apply_leash(ion, 1.0, 6.0, 0.5)
 	check(foe.cc_by == ion and not foe.cc_was_stun, "intact leash credits its source")
-	salvor._fire_passive(salvor.data.passive, foe)
-	check(foe.cc_by == salvor and foe.slow_time > 0, "Heavy Haul credits its slow")
+	foe.slow_time = 0.0
+	var slow := AbilityData.new()
+	slow.slow_pct = 0.3
+	slow.slow_duration = 1.0
+	AbilityRunner.hit(salvor, foe, 1, slow)
+	check(foe.cc_by == salvor and foe.slow_time > 0, "an ability credits its slow")
 	ion._fire_passive(ion.data.passive, foe)
 	check(foe.cc_by == ion and foe.cc_was_stun, "Static Charge credits its stun")
 	var hit := AbilityData.new()

@@ -180,8 +180,3 @@ func _death_extra(d: float) -> void:
 	plate.scale = Vector3.ONE * maxf(0.001, smoothstep(0.38, 0.51, d))
 	plate.position = Vector3(0.26 + 0.16 * (1.0 - fall), 2.1 * (1.0 - fall), 0.11)
 	plate.rotation = Vector3(0, 0.51, 0.09 + 1.21 * (1.0 - fall) + 0.16 * hum)
-
-
-func on_revive() -> void:
-	super()
-	_reset_shell()

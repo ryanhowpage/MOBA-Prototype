@@ -116,26 +116,6 @@ func _shot(file: String) -> void:
 	get_viewport().get_texture().get_image().save_png(args[0].path_join(file))
 
 
-func _find_button(n: Node, text: String) -> Button:
-	if n is Button and (n as Button).text == text:
-		return n
-	for c in n.get_children():
-		var found := _find_button(c, text)
-		if found != null:
-			return found
-	return null
-
-
-func _until(cond: Callable, timeout: float) -> bool:
-	var t := 0.0
-	while t < timeout:
-		if cond.call():
-			return true
-		await get_tree().process_frame
-		t += get_process_delta_time()
-	return cond.call()
-
-
 func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:

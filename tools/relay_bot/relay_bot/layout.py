@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import discord
 
+from .config import PURPOSES
+
 ARCHIVE = "Archive"
 KEY_PERMS = ("view_channel", "send_messages", "read_message_history", "manage_messages", "connect")
 
@@ -130,7 +132,6 @@ async def run_step(bot, g: discord.Guild, step: dict) -> str:
         bot.mailbox.write_json("status/guild.json", snapshot(g))
         return "wrote status/guild.json"
     if do == "set_purpose":
-        from .config import PURPOSES
         if step["purpose"] not in PURPOSES:
             raise ValueError(f"unknown purpose {step['purpose']!r}")
         ch = channel(g, step["channel"])
@@ -184,7 +185,8 @@ async def run_step(bot, g: discord.Guild, step: dict) -> str:
         return "categories ordered"
     if do == "delete_channel":
         ch = channel(g, step["channel"])
-        if any(str(ch.id) == str(v) for v in bot.store.items("channel:").values()):
+        # Only current purposes count: the store can still hold a retired one ("matches"), which nobody can change.
+        if any(str(ch.id) == str(bot.store.get(f"channel:{p}")) for p in PURPOSES):
             raise ValueError(f"#{ch.name} is one of the bot's channels; point that purpose elsewhere first")
         name = ch.name
         await ch.delete(reason="Relay Keeper layout")

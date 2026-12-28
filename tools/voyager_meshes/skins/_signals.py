@@ -188,14 +188,6 @@ class Cape:
         return k.place(self.at(u, t, lift), self.normal(u, t))
 
 
-def tint(s, color, only=("tint", "core")):
-    """Turns the Voyager's own lit parts to a fixed glow, for s.body(change=)."""
-    def change(p):
-        if p["role"] in only:
-            p["role"] = "glow:" + color
-    return change
-
-
 def count(b):
     return sum(sum(len(f.verts) - 2 for f in p["bm"].faces) for p in b.pieces)
 

@@ -13,10 +13,10 @@ func _init() -> void:
 	forms = 3
 	colors = {
 		"passive": ["FFDC96", "FFFFFF"],
-		"Q": ["FFCF72", "FFF6DC"],
+		"Q": ["FFCF72", "FFF6DC", "rail_spike", "kit", "letter"],
 		"W": ["FFE2A6", "C4ACFF"],
 		"E": ["FFC45C", "FFFFFF"],
-		"R": ["FFD27A", "C4ACFF"],
+		"R": ["FFD27A", "C4ACFF", "long_haul", "kit", "letter"],
 	}
 	moments = ["stack", "launch", "ascend"]
 	stuff = ["light", "bird"]

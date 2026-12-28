@@ -28,6 +28,7 @@ var comp: Dictionary = {}
 var teams: Array = [0, 1]
 var match_label := ""
 var _bold: FontVariation = null
+var _drawn := []
 
 
 ## The bar's size for `n` teams.
@@ -52,7 +53,18 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if visible:
-		queue_redraw()
+		var now := _shown()
+		if now != _drawn:
+			_drawn = now
+			queue_redraw()
+
+
+## Everything the bar draws, so it only draws again when some of it changed.
+func _shown() -> Array:
+	var out := [comp.get("series", 1), center_lines()]
+	for t in teams:
+		out.append([team_name(t), wins(t), Game.team_color(t)])
+	return out
 
 
 ## Team `t`'s name: the tournament name, else Game.team_name, cut to NAME_MAX.

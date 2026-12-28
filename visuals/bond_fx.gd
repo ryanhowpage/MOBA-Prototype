@@ -131,6 +131,8 @@ static func _pulse(x, col: Color, times: int) -> void:
 		if i == 0:
 			_ring(x, col, 1.4 * _scale(x), 0.4)
 		else:
+			var target: WeakRef = weakref(x)
 			Game.get_tree().create_timer(0.25 * i).timeout.connect(func():
-				if _ok(x):
-					_ring(x, col, 1.4 * _scale(x), 0.4))
+				var unit = target.get_ref()
+				if _ok(unit):
+					_ring(unit, col, 1.4 * _scale(unit), 0.4))

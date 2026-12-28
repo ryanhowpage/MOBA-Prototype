@@ -140,7 +140,9 @@ func _recall_pose(w: float) -> void:
 		_arm(leg_l if side > 0 else leg_r, Vector3(0.39 * side * sin(TAU * meet), 0, 0), w)
 		_arm(arm, Vector3(0.77 * bow - 0.12, 0, 0.4 * side).lerp(Vector3(-2.67, 0, -side * 0.46), raise), w)
 		blade.scale = blade.scale.lerp(Vector3.ONE, w)
-		_edge(arm, blade, Vector3(0.53, side * 1.91 + face, 0).lerp(Vector3(-PI / 2, 0, 0), raise), w)
+		# Pass through a fixed guard so the moving target cannot switch arcs.
+		blade.basis = blade.basis.orthonormalized().slerp(Basis.IDENTITY, ease01(2.0 * w))
+		_edge(arm, blade, Vector3(0.53, side * 1.91 + face, 0).lerp(Vector3(-PI / 2, 0, 0), raise), ease01(2.0 * w - 1.0))
 	# The two bright edges outlast the body, drawing it up between them.
 	var body := hips.transform * torso.transform
 	hips.scale = Vector3.ONE * (1.0 - 0.999 * fade * w)
@@ -189,13 +191,3 @@ func _death_extra(d: float) -> void:
 		sash.rotation = Vector3(1.21 * kneel, 0, side * 0.19)
 		var gown := _gown_l if side > 0 else _gown_r
 		gown.rotation = Vector3.ZERO
-
-
-func on_revive() -> void:
-	super()
-	hips.scale = Vector3.ONE
-	_twin.scale = Vector3.ONE
-	if props.has("twin"):
-		props["twin"].visible = false
-	if fx != null:
-		fx.visible = true

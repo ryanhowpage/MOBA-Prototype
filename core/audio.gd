@@ -109,7 +109,7 @@ const MIX := {
 	"pool_unlock": [-4.0, 0.0, 1], "relay_gate_spawn": [-4.0, 0.0, 1],
 	"relay_gate_taken": [-1.0, 0.0, 1], "beacon_open": [-3.0, 0.0, 1], "beacon_captured": [-2.0, 0.0, 1], "match_victory": [-2.0, 0.0, 1],
 	"match_defeat": [-2.0, 0.0, 1], "ui_click": [-10.0, 0.04, 3],
-	"ui_hover": [-18.0, 0.04, 2], "ui_open": [-10.0, 0.0, 2],
+	"ui_open": [-10.0, 0.0, 2],
 	"ui_close": [-10.0, 0.0, 2], "ui_error": [-10.0, 0.0, 1],
 	"tower_warning": [0.0, 0.0, 1],
 	# Team pings (core/pings.gd): heard anywhere, two of a kind at most.
@@ -140,7 +140,7 @@ const MONSTER_MIX := {
 	"minion_attack": [-15.0, 0.1, 6],
 	"monster_frenzy": [-4.0, 0.04, 2],
 }
-## Mix rows for the Voyager moment sounds (tools/sfx_gen/moments.py) that
+## Mix rows for the Voyager moment sounds (tools/sfx_gen/kits/) that
 ## don't borrow an older row: a ranged basic attack's head landing, and beat
 ## two of a Voyager's death (its body vanishing). Kept out of MIX, whose
 ## every key is a file.
@@ -183,7 +183,7 @@ const SPELL_SOUNDS := {
 	# Ion's Static Fan and Ion Storm.
 	"cone": "cast_area", "wave": "cast_skillshot",
 	# Capcom, Accretor and Q.U.I.N.N. (each also has its own sound per ability).
-	"supply_drop": "cast_ally_heal", "homing_beacon": "cast_ally_shield", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
+	"supply_drop": "cast_ally_heal", "homing_beacon": "cast_ally_shield", "fortify": "cast_shield",
 	"ram": "cast_engage_dash", "anchor": "cast_repulse", "gather": "cast_hook",
 	# Oort, Gyre and Cinder.
 	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",
@@ -275,6 +275,8 @@ var _team_systems = null
 var _was_in_match := false
 var _settings_panel = null
 var _music_found := false
+# Match cues use a separate clock because Audio also runs menus and music.
+var _match_clock := Node.new()
 var _music_tweens: Array = []
 ## The champion select screen while it's open (weak, so it can be freed).
 var _select_ref: WeakRef = null
@@ -284,6 +286,8 @@ var _lobby_ref: WeakRef = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_match_clock.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_match_clock)
 	# No speakers on a dedicated server.
 	enabled = not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless"
 	silent_run = is_silent_run(OS.get_cmdline_args())
@@ -306,6 +310,33 @@ func _ready() -> void:
 	if enabled:
 		_settings_panel = load("res://ui/audio_settings.gd").new()
 		add_child(_settings_panel)
+
+
+func pause_match_cues(frozen: bool) -> void:
+	_match_clock.process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_PAUSABLE
+
+
+## The world is leaving. Discard even sounds waiting for their first physics
+## tick. Non-positional players (menu, music and announcer) stay with Audio.
+func discard_match_cues() -> void:
+	for player in get_children():
+		if player is AudioStreamPlayer3D:
+			player.stop()
+			player.queue_free()
+	_recall_channels.clear()
+	# All pending delays and fades are bound to this clock. Keep it stopped
+	# until deletion so no callback can run during the scene change.
+	_match_clock.process_mode = Node.PROCESS_MODE_DISABLED
+	_match_clock.queue_free()
+	_match_clock = Node.new()
+	_match_clock.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_match_clock)
+
+
+func _match_delay(seconds: float) -> Signal:
+	var delay := _match_clock.create_tween()
+	delay.tween_interval(seconds)
+	return delay.finished
 
 
 func _process(_delta: float) -> void:
@@ -513,7 +544,7 @@ func _on_player_gone(p, sound: String) -> void:
 
 ## The champion's own sound for `slot` (q, w, e, r, attack, death) as a
 ## sound name ("champions/beepis_q"), or "" if it has none. Made by
-## tools/sfx_gen/champions.py; the ability-kind sounds are the fallback.
+## tools/sfx_gen/build.py from kits/; the ability-kind sounds are the fallback.
 func champion_sound(champ, slot: String) -> String:
 	if slot == "":
 		return ""
@@ -722,10 +753,6 @@ func listener_position() -> Vector3:
 	return _listener.global_position if _listener != null and _listener.is_inside_tree() else Vector3.ZERO
 
 
-func voices() -> int:
-	return _voices
-
-
 func _is_me(u) -> bool:
 	return u != null and is_instance_valid(u) and u == Game.player
 
@@ -753,11 +780,11 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"tower_splash":
 			if _heard(info.get("source")):
 				play_at("tower_splash", pos)
-		"hit":
+		"hit", "hit_champion":
 			if not _heard(unit):
 				return
 			var src = info.get("source")
-			if unit.is_champion:
+			if sounds_like_voyager(unit):
 				play_at("hit_champion", pos)
 				if info.get("shield_broke", false):
 					play_at("shield_break", pos)
@@ -766,7 +793,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			elif unit is Monster and monster_sound(unit, "hit") != "":
 				play_monster(unit, "hit", pos)
 			elif not unit.is_ward:
-				var lane_noise: bool = src != null and is_instance_valid(src) and not src.is_champion
+				var lane_noise: bool = src != null and is_instance_valid(src) and not sounds_like_voyager(src)
 				play_at("hit", pos, -6.0 if lane_noise else 0.0)
 		"stunned":
 			var sa = info.get("ability")
@@ -1139,9 +1166,6 @@ func play_impact(target, st: String, pos: Vector3, src = null) -> void:
 		play_at(own, pos, 0.0, "ability_impact")
 
 
-## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
-## (Anchor Drop) or "cooldown_reset" (Scatter on a takedown, the Voyager's
-## own champions/<id>_reset if it has one).
 ## A stun landing on `unit` from ability effect `st` ("shear:W"): that
 ## ability's own stun sound (champions/<id>_<key>_stun, Finishing Cut's
 ## molten clang), else the generic stun hit. Online the server sends every
@@ -1149,12 +1173,8 @@ func play_impact(target, st: String, pos: Vector3, src = null) -> void:
 func play_stun(unit, st: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
-	if st != "" and st.contains(":") and not st.begins_with("passive:"):
-		var own := _ability_part(st, "stun")
-		if own != "":
-			play_at(own, pos, 0.0, "stun_hit")
-			return
-	play_at("stun_hit", pos)
+	var own := _ability_part(st, "stun")
+	play_at(own if own != "" else "stun_hit", pos, 0.0, "stun_hit")
 
 
 ## A Relay gate relic's cue (visuals/relic_fx.gd): audio/sfx/relics/<cue>.wav.
@@ -1209,6 +1229,9 @@ func play_reactor(id: String, unit, pos: Vector3) -> void:
 const STATUS_HITS := {"silence": "silence_hit", "taunted": "taunt_hit", "sight_capped": "blind_hit", "grounded": "grounded_hit"}
 
 
+## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
+## (Anchor Drop) or "cooldown_reset" (Scatter on a takedown, the Voyager's
+## own champions/<id>_reset if it has one).
 func play_status(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
@@ -1344,7 +1367,7 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 		# live target to check then; without one it would sound at a stale spot.
 		if target == null:
 			return
-		await get_tree().create_timer(dur, false).timeout
+		await _match_delay(dur)
 		if not is_instance_valid(target) or not target.alive or not target.targetable or (target.has_method("in_stasis") and target.in_stasis()):
 			return
 		pos = target.global_position
@@ -1370,6 +1393,32 @@ func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
 	var event_pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	match ev.get("e"):
+		"drones_spawn":
+			_on_drones_spawned(0)
+			return
+		"salvage_pickup":
+			_on_drones_taken(ev.team, 0)
+			return
+		"pool_unlock":
+			if ev.team == Game.viewer_team():
+				_on_pool_unlocked(ev.team)
+			return
+		"relay_gate_spawn", "relay_gate_taken":
+			_on_fx(ev.e, null, event_pos, ev)
+			return
+	if ev.get("e") in FxDirector.PERSONAL_SOUNDS:
+		_on_fx(ev.e, ev.get("unit"), event_pos, {})
+		return
+	if ev.get("e") in FxDirector.POSITIONAL_SOUNDS:
+		# Players receive only visible events. A team-fog spectator receives
+		# everything, so require a visible puppet there, even after despawn.
+		var target = ev.get("unit")
+		if Game.spectating and Game.viewer_team() >= 0 and not is_instance_valid(target):
+			return
+		if _heard(target):
+			play_at(ev.e, event_pos, -6.0 if ev.get("st") == "lane" else 0.0)
+		return
 	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 		if _heard_at(ev.get("tgt"), event_pos):
 			_play_epoch_clock(ev.get("unit"), ev.pe, event_pos, ev)
@@ -1536,16 +1585,11 @@ func play_charge(unit, key: String) -> void:
 			_charge_players.erase(id))
 
 
-## A dash trail catching (abilities/trail_zone.gd): its own sound, named
-## after the ability's effect key ("shear:R" -> champions/shear_r_trail,
-## Molten Breach's seam sizzle), heard by anyone who can see where it is.
-## Trails without one stay quiet. The online copy of a trail calls this
-## too, so clients hear it from the same "trail" effect message.
 ## A buff or heal that names its effect `pe` (Breach Surge: st "shear:R",
 ## pe "breach_surge") plays champions/<id>_<key>_<pe> if it exists
 ## (shear_r_breach_surge). True if it played one.
 func play_effect_cue(unit, st: String, pe: String, pos: Vector3) -> bool:
-	if not enabled or pe == "" or st == "" or not st.contains(":") or st.begins_with("passive:"):
+	if not enabled or pe == "":
 		return false
 	var name := _ability_part(st, pe, unit)
 	if name == "":
@@ -1560,7 +1604,7 @@ func play_effect_cue(unit, st: String, pe: String, pos: Vector3) -> bool:
 ## champions/<id>_<key>_heal (Cutting Torch Dash's pass heal), heard by
 ## whoever sees `unit`. Abilities without one stay quiet.
 func play_heal(unit, st: String, pos: Vector3) -> void:
-	if not enabled or st == "" or not st.contains(":") or st.begins_with("passive:") or not _heard(unit):
+	if not enabled or not _heard(unit):
 		return
 	if st.begins_with("item:"):
 		play_item_proc(unit, st, pos)
@@ -1570,8 +1614,13 @@ func play_heal(unit, st: String, pos: Vector3) -> void:
 		play_at(name, pos)
 
 
+## A dash trail catching (abilities/trail_zone.gd): its own sound, named
+## after the ability's effect key ("shear:R" -> champions/shear_r_trail,
+## Molten Breach's seam sizzle), heard by anyone who can see where it is.
+## Trails without one stay quiet. The online copy of a trail calls this
+## too, so clients hear it from the same "trail" effect message.
 func play_trail(caster, fx_style: String, pos: Vector3) -> void:
-	if not enabled or fx_style == "" or not fx_style.contains(":"):
+	if not enabled:
 		return
 	var name := _ability_part(fx_style, "trail", caster)
 	if _sfx(name) == null or not _heard_at(caster, pos):
@@ -1593,13 +1642,16 @@ func stop_charge(unit) -> void:
 ## Fades out channel sound `p` after `secs`: no event says that a pickup, a
 ## Salvage claim or a teleport succeeded, and the sound is as long as a recall.
 func _end_channel_after(p: AudioStreamPlayer3D, secs: float) -> void:
-	get_tree().create_timer(secs, false).timeout.connect(func() -> void:
-		if not is_instance_valid(p):
+	var sound: WeakRef = weakref(p)
+	_match_delay(secs).connect(func() -> void:
+		var player := sound.get_ref() as AudioStreamPlayer3D
+		if player == null:
 			return
-		_recall_channels = _recall_channels.filter(func(c: Array) -> bool: return c[0] != p)
-		var tw := p.create_tween()
-		tw.tween_property(p, "volume_db", -60.0, 0.15)
-		tw.tween_callback(p.queue_free))
+		_recall_channels = _recall_channels.filter(func(c: Array) -> bool: return c[0] != player)
+		var tw := _match_clock.create_tween()
+		player.tree_exiting.connect(tw.kill, CONNECT_ONE_SHOT)
+		tw.tween_property(player, "volume_db", -60.0, 0.15)
+		tw.tween_callback(player.queue_free))
 
 
 ## True while `unit`'s channel sound plays from a channel event.
@@ -1620,6 +1672,9 @@ func _on_unit_died(u, killer) -> void:
 	if not enabled or u == null or not is_instance_valid(u):
 		return
 	var pos: Vector3 = u.global_position
+	# Copies vanish without a kill. Lag emits its impact separately on a hit.
+	if u is Afterimage or u is Decoy:
+		return
 	var mine := _is_me(killer)
 	if u.is_champion:
 		var own := champion_sound(u, "death")
@@ -1699,7 +1754,8 @@ func _on_drones_spawned(_count) -> void:
 
 
 func _on_drones_taken(team, _packs) -> void:
-	play_ui("salvage_pickup" if Game.player == null or team == Game.player.team else "objective_alert")
+	var viewer := Game.viewer_team()
+	play_ui("salvage_pickup" if viewer < 0 or team == viewer else "objective_alert")
 	_announce_for_team(team, "salvage_taken", "salvage_lost")
 
 
@@ -1710,7 +1766,8 @@ func _on_pool_unlocked(team) -> void:
 
 
 func _announce_for_team(team: int, ours: String, theirs: String) -> void:
-	if Game.player == null or team == Game.player.team:
+	var viewer := Game.viewer_team()
+	if viewer < 0 or team == viewer:
 		play_announcer(ours)
 	else:
 		play_announcer(theirs)
@@ -1852,12 +1909,15 @@ func _online_draft_track() -> String:
 ## Folder name for a champion's voice lines: the champion file's name
 ## (data/beepis.tres -> "beepis").
 func voice_id(champ) -> String:
-	if champ == null or not is_instance_valid(champ) or not ("data" in champ) or champ.data == null:
+	if not is_instance_valid(champ):
 		return ""
-	var path: String = champ.data.resource_path
+	var data = champ._data if champ is Afterimage else champ.get("data")
+	if data == null:
+		return ""
+	var path: String = data.resource_path
 	if path != "":
 		return path.get_file().get_basename()
-	return String(champ.data.display_name).to_lower()
+	return String(data.display_name).to_lower()
 
 
 ## Plays res://audio/voice/<champion>/<line>.<ogg|wav|mp3> from the champion,
@@ -1902,7 +1962,7 @@ func play_announcer(line: String) -> void:
 	_announcer.play()
 
 
-# ------------------------------------------ Voyager moments (moments.py)
+# ------------------------------------------ Voyager moments (tools/sfx_gen/kits/)
 # Basic attacks, recall and deaths that match the Lit Hull visuals
 # (visuals/attack_fx.gd, visuals/voyager_moments.gd). Picked on the client
 # from the Voyager's data file, so they work the same online with no new
@@ -1913,10 +1973,15 @@ func play_announcer(line: String) -> void:
 const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left"]
 
 
+## Copies keep the Voyager's sounds without counting as Voyagers in combat.
+func sounds_like_voyager(unit) -> bool:
+	return unit is Decoy or unit is Afterimage or unit.get("is_champion") == true
+
+
 ## `unit`'s basic attack sound from its attack look (attacks/<id>), or "".
 func voyager_attack_sound(unit) -> String:
 	var id := voice_id(unit)
-	if id == "" or not unit.get("is_champion"):
+	if id == "" or not sounds_like_voyager(unit):
 		return ""
 	for v in ATTACK_VARIANTS:
 		if champion_sound(unit, v) != "":
@@ -1994,9 +2059,9 @@ func play_death_moment(u, pos: Vector3) -> bool:
 	if p != null:
 		p.pitch_scale *= pitch
 	# Skipped if the match was left or reloaded before the body vanished.
-	var world = Game.world
-	get_tree().create_timer(VoyagerMoments.BODY_GONE, false).timeout.connect(func() -> void:
-		if Game.world != world or (world != null and not is_instance_valid(world)):
+	var world_id := Game.world.get_instance_id() if is_instance_valid(Game.world) else 0
+	_match_delay(VoyagerMoments.BODY_GONE).connect(func() -> void:
+		if not is_instance_valid(Game.world) or Game.world.get_instance_id() != world_id:
 			return
 		var p2 := play_at(gone, pos, 0.0, "death_vanish")
 		if p2 != null:

@@ -50,8 +50,9 @@ var _splash: TextureRect
 var _hero_kicker: Label
 var _hero_title: Label
 var _hero_sub: Label
-var _hero_counts: HBoxContainer
+var _hero_counts: HFlowContainer
 var _hero_faces: HBoxContainer
+var _featured_faces: Array = []
 
 
 func _ready() -> void:
@@ -264,24 +265,23 @@ func _build_reader(parent: Control) -> void:
 	ident.add_child(_hero_kicker)
 	_hero_title = DarkRelay.title_label("", 48, DarkRelay.SIGNAL)
 	_hero_title.add_theme_font_override("font", DarkRelay.display_font(true))
+	_hero_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ident.add_child(_hero_title)
 	_hero_sub = DarkRelay.label("", DarkRelay.FS_BODY, COL_DIM)
 	_hero_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hero_sub.max_lines_visible = 2
 	_hero_sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ident.add_child(_hero_sub)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = DarkRelay.SP_1
-	ident.add_child(gap)
-	# Counts on one row, the changed Voyagers' faces on the next (capped to
+	# Allow counts to wrap above the changed Voyagers' faces (capped to
 	# what fits the banner's width, then "+N").
-	_hero_counts = HBoxContainer.new()
-	_hero_counts.add_theme_constant_override("separation", 6)
+	_hero_counts = HFlowContainer.new()
+	_hero_counts.add_theme_constant_override("h_separation", 6)
 	ident.add_child(_hero_counts)
 	_hero_faces = HBoxContainer.new()
 	_hero_faces.name = "Faces"
 	_hero_faces.add_theme_constant_override("separation", FACE_GAP)
 	ident.add_child(_hero_faces)
+	hero.resized.connect(_fill_faces)
 
 	scroll = ScrollContainer.new()
 	scroll.name = "Scroll"
@@ -348,7 +348,8 @@ func _add_entries(entries: Array, section: String) -> void:
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.hide()
 		_list.add_child(body)
-		var card := {"section": section, "date": date, "entries": days[date], "title": title, "body": body}
+		var card := {"section": section, "date": date, "entries": days[date], "title": title, "body": body,
+			"sections": _day_sections(days[date], section == "beta")}
 		card.header = _day_card(card)
 		card.header.toggled.connect(_toggle_day.bind(card))
 		_nav.add_child(card.header)
@@ -384,7 +385,7 @@ func _day_card(card: Dictionary) -> Button:
 	var big := DarkRelay.title_label(("Patch " + patch) if patch != "" else nice_date(card.date), DarkRelay.FS_SUB, DarkRelay.SIGNAL)
 	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(big)
-	var n := _change_count(card.entries, card.section == "beta")
+	var n := _change_count(card.sections)
 	var line := "%s%s · %d change%s" % [(nice_date(card.date) + " · ") if patch != "" else "", "DEV" if card.section == "beta" else "Main", n, "" if n == 1 else "s"]
 	var small := DarkRelay.label(line, DarkRelay.FS_SMALL, COL_DIM)
 	small.clip_text = true
@@ -414,9 +415,9 @@ static func _patch_of(entries: Array) -> String:
 	return ""
 
 
-func _change_count(entries: Array, dev: bool) -> int:
+func _change_count(sections: Dictionary) -> int:
 	var n := 0
-	for group in _day_sections(entries, dev).values():
+	for group in sections.values():
 		for notes in group.values():
 			n += notes.size()
 	return n
@@ -444,7 +445,7 @@ func _toggle_day(open: bool, card: Dictionary) -> void:
 	var body: VBoxContainer = card.body
 	if open and not body.has_meta("built"):
 		body.set_meta("built", true)
-		_build_day(body, card.entries, card.section == "beta")
+		_build_day(body, card.sections)
 	body.visible = open
 	if not open:
 		if _open_card == card:
@@ -464,8 +465,7 @@ func _toggle_day(open: bool, card: Dictionary) -> void:
 
 ## The notes of one day, grouped New, Voyagers, Items, Systems; each Voyager or
 ## item heading shows its portrait or icon next to its notes.
-func _build_day(body: VBoxContainer, entries: Array, dev: bool) -> void:
-	var sections := _day_sections(entries, dev)
+func _build_day(body: VBoxContainer, sections: Dictionary) -> void:
 	for group in ["New", "Voyagers", "Items", "Systems"]:
 		var headings: Dictionary = sections[group]
 		if headings.is_empty():
@@ -575,7 +575,7 @@ func _index_subjects() -> void:
 ## kicker (channel), patch or date, the day's title line, counts and faces.
 func _show_hero(card: Dictionary) -> void:
 	_index_subjects()
-	var sections := _day_sections(card.entries, card.section == "beta")
+	var sections: Dictionary = card.sections
 	var faces: Array = []
 	for group in ["New", "Voyagers"]:
 		for heading in sections[group]:
@@ -609,6 +609,12 @@ func _show_hero(card: Dictionary) -> void:
 			n += notes.size()
 		if n > 0:
 			_hero_counts.add_child(_count_chip("%s %d" % [group, n], group == "New"))
+	_featured_faces = faces
+	_fill_faces()
+
+
+func _fill_faces() -> void:
+	var faces := _featured_faces
 	for c in _hero_faces.get_children():
 		_hero_faces.remove_child(c)
 		c.queue_free()
@@ -628,7 +634,7 @@ func _show_hero(card: Dictionary) -> void:
 ## are left out), at most HERO_FACES.
 func _face_cap(count: int) -> int:
 	var hero := _splash.get_parent() as Control
-	var width := hero.size.x - 2.0 * DarkRelay.SP_6 if hero != null and hero.size.x > 0.0 else 800.0
+	var width := hero.size.x - 2.0 * DarkRelay.SP_6
 	var fits := int((width + FACE_GAP) / (FACE + FACE_GAP))
 	if count > fits:
 		fits -= 1  # the "+N" label

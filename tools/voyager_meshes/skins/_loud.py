@@ -271,14 +271,6 @@ def glass(pen, m, outline, seeds, colors, lead="17131F", gap=.006, thick=.012, b
         put(pen, k.sweep(line, (0, 0, 1), k.chamfered(thick * 2.0, rim[1], thick * .3), close=True), rim[0], m, rim[2] if len(rim) > 2 else "+ink", True)
 
 
-def rose_seeds(r, rings=((1, 0), (8, .36), (12, .72))):
-    """Seeds of a round window: (how many, how far out) for each ring."""
-    out = []
-    for q, (n, d) in enumerate(rings):
-        out += [(r * d * math.sin(2 * math.pi * (i + .5 * (q % 2)) / n), r * d * math.cos(2 * math.pi * (i + .5 * (q % 2)) / n)) for i in range(n)]
-    return out
-
-
 def disc(r, n=24):
     return [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
@@ -375,11 +367,6 @@ def legs_rule(b, upper, lo=-.05, hi=-.45, most=.72, knee=-.49, foot=-.90, wide=.
         left = smoothstep(-wide, wide, co[0])
         return {q: w for q, w in {upper: 1 - leg, thighs[0]: leg * left, thighs[1]: leg * (1 - left)}.items() if w > 0}
     return rule
-
-
-def staff(at, us, off=(0, 1, 2, 3, 4)):
-    """The five lines of a staff along a ribbon: at(u, v), v 0..1 across."""
-    return [[at(u, .22 + .14 * i) for u in us] for i in off]
 
 
 def ribbon(at, nu, nv=4, thick=.006):

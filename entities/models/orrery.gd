@@ -9,7 +9,6 @@ extends ChampionModel
 
 var _gear: Node3D
 var _planets: Array[Node3D] = []
-var _arms: Array[MeshInstance3D] = []
 var _sun_mat: StandardMaterial3D
 var _hand_mat: StandardMaterial3D
 var _phase := [0.0, 2.1, 4.2]
@@ -71,7 +70,7 @@ func _build() -> void:
 	for i in 3:
 		var o := pivot(Vector3(0, 1.15 + i * 0.22, 0))
 		var r := 0.6 + i * 0.17
-		_arms.append(part(box(0.012, 0.012, r), brass, Vector3(0, 0, r * 0.5), Vector3.ZERO, Vector3.ONE, o))
+		part(box(0.012, 0.012, r), brass, Vector3(0, 0, r * 0.5), Vector3.ZERO, Vector3.ONE, o)
 		part(sphere(0.1 - i * 0.015, 10), DarkRelay.glow_mat(cols[i], 1.8), Vector3(0, 0, r), Vector3.ZERO, Vector3.ONE, o)
 		if i == 1:
 			part(torus(0.12, 0.15, 14), brass, Vector3(0, 0, r), Vector3(20, 0, 0), Vector3(1, 0.3, 1), o)

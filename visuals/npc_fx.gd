@@ -18,6 +18,8 @@ extends RefCounted
 static var _dot: Texture2D
 static var _spark: Texture2D
 static var _smoke: Texture2D
+## Materials by [sprite, additive], shared by every emitter: never change one.
+static var _mats := {}
 
 ## Relay Prime camps (model ids "sentinel", "raider", "scrap_scout"): each
 ## creature's glow, so its idle motes, hits, attacks and death read apart.
@@ -130,6 +132,11 @@ static func add_idle(model: Node3D, id: String, c: Color) -> void:
 static func hit(parent: Node, pos: Vector3, c: Color, size := 0.5, id := "") -> void:
 	if id in PRIME_IDS:
 		hit_prime(parent, pos, id, size)
+		return
+	if not Game.presentation:
+		# Nobody sees it on a server. Every emitter draws one number from the
+		# sequence the bots and waves share, so draw it here too.
+		randi()
 		return
 	var p := _emit(null, {"col": c.lightened(0.35), "amount": 8, "life": 0.3, "sphere": 0.15, "speed": 3.0,
 		"spread": 180.0, "size": 0.07, "tex": "spark", "gravity": Vector3(0, -5, 0), "once": true})
@@ -474,7 +481,7 @@ static func _drop(parent: Node, n: Node3D, pos: Vector3, size: float) -> void:
 
 ## Builds one CPUParticles3D from a small spec dictionary and adds it under
 ## `parent` (if given). Keys: pos, col, amount, life, speed, size, dir, spread,
-## gravity, box / sphere / ring [inner, outer] (+ ring_axis), radial, damping,
+## gravity, box / sphere / ring [inner, outer] (+ ring_axis), radial, swirl, damping,
 ## tex ("dot", "spark", "smoke", "shard"), add (additive, default true), grow
 ## (end size multiple), grow_out (flash that grows and fades), world (leave a
 ## trail in world space), explosive, once.
@@ -493,6 +500,8 @@ static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	p.initial_velocity_max = s.get("speed", 0.5)
 	p.radial_accel_min = s.get("radial", 0.0)
 	p.radial_accel_max = s.get("radial", 0.0)
+	p.tangential_accel_min = s.get("swirl", 0.0)
+	p.tangential_accel_max = s.get("swirl", 0.0)
 	p.damping_min = s.get("damping", 0.0)
 	p.damping_max = s.get("damping", 0.0)
 	if s.has("box"):
@@ -537,7 +546,7 @@ static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var sz: float = s.get("size", 0.1)
 	var stretch := {"spark": 3.0, "shard": 0.45}
 	q.size = Vector2(sz, sz * stretch.get(s.get("tex", "dot"), 1.0))
-	q.material = _mat(s.get("tex", "dot"), s.get("add", true))
+	q.material = _mat(_texture(s.get("tex", "dot")), s.get("add", true))
 	p.mesh = q
 	# The dedicated server never draws: an emitter that never starts costs
 	# nothing per frame (callers still get a node to place or free).
@@ -547,7 +556,10 @@ static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	return p
 
 
-static func _mat(tex: String, additive: bool) -> StandardMaterial3D:
+static func _mat(tex: Texture2D, additive: bool) -> StandardMaterial3D:
+	var key := [tex, additive]
+	if _mats.has(key):
+		return _mats[key]
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
@@ -556,9 +568,10 @@ static func _mat(tex: String, additive: bool) -> StandardMaterial3D:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
-	m.albedo_texture = _texture(tex)
+	m.albedo_texture = tex
 	if additive:
 		m.albedo_color = Color(1.6, 1.6, 1.6)  # pushes additive glow past the bloom threshold
+	_mats[key] = m
 	return m
 
 

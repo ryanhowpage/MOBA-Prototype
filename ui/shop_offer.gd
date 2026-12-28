@@ -98,8 +98,6 @@ func offered(state: Dictionary) -> bool:
 func status(state: Dictionary) -> Dictionary:
 	if kind == "skin":
 		var now := SkinCard.status(state, voyager, id)
-		if tier() > 0 and now.kind not in ["worn", "owned"]:
-			return {"kind": "later", "text": "Coming Later", "price": 0}
 		if now.kind == "buy":
 			return {"kind": "buy", "text": "%d Credits" % state.skins.credits, "price": int(state.skins.credits)}
 		return now.merged({"price": 0})

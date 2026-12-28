@@ -10,9 +10,10 @@ extends Node
 ## attacks are first drawn at the hand, looking the way the kit draws them.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
-## The farthest from the muzzle a shot may first be drawn (meters): the length
-## it hides past the muzzle, plus one slow frame of flight.
-const NEAR := 1.6
+## The farthest from the muzzle a shot may first be drawn (meters), without the
+## way it flew in that frame: the length it hides past the muzzle, and some room
+## for the Voyager's own movement.
+const NEAR := 1.0
 
 var _failures := 0
 var _voyager := "photon"
@@ -20,9 +21,12 @@ var _net: DedicatedServer
 var _world: ClientWorld
 ## How far from the muzzle each drawn shot was when it first showed.
 var _starts: Array[float] = []
+## Shots that haven't been drawn yet.
+var _flying: Array = []
 
 
 func _ready() -> void:
+	process_priority = 1000  # after the shots have moved and been drawn
 	AbilityFx.force = true
 	GunCharge.force = true
 	Game.presentation = true
@@ -76,26 +80,34 @@ func _lit() -> bool:
 	return false
 
 
-## Notes where a shot from our own gun first shows.
+## Watches the shots that may come from our own gun.
 func _on_node(n: Node) -> void:
-	if not (n is Projectile or n is Skillshot or n is SignalHop):
-		return
-	for i in 2:
-		await get_tree().process_frame
-	if not is_instance_valid(n) or (not n is SignalHop and (n.source if n is Projectile else n.caster) != _world.player):
-		return
-	var h: Node = null
-	for c in n.get_children():
-		if c is GunShots.FromMuzzle:
-			h = c
-	if h == null:
-		return
-	while is_instance_valid(h) and is_instance_valid(h.look) and not h.look.visible:
-		await get_tree().process_frame
-	if is_instance_valid(h) and is_instance_valid(h.look):
+	if n is Projectile or n is Skillshot or n is SignalHop:
+		_flying.append(n)
+
+
+## Notes where each of our shots first shows, at the end of that same frame
+## (process_priority), without the way it flew during it: a slow machine draws
+## fewer frames, so there a shot is farther along when it is first drawn.
+func _process(delta: float) -> void:
+	for i in range(_flying.size() - 1, -1, -1):
+		var n = _flying[i]
+		if not is_instance_valid(n) or n.is_queued_for_deletion():
+			_flying.remove_at(i)
+			continue
+		var h: GunShots.FromMuzzle = null
+		for c in n.get_children():
+			if c is GunShots.FromMuzzle:
+				h = c
+		if h == null or not is_instance_valid(h.look) or not h.look.visible:
+			continue
+		_flying.remove_at(i)
+		if not n is SignalHop and (n.source if n is Projectile else n.caster) != _world.player:
+			continue
 		var muzzle: Variant = HandShots.tip(_world.player) if HandShots.ROWS.has(_voyager) else GunShots.muzzle(_world.player)
 		if muzzle != null:
-			_starts.append(h.look.global_position.distance_to(muzzle))
+			var flown: float = (n.speed if "speed" in n else 0.0) * delta
+			_starts.append(maxf(h.look.global_position.distance_to(muzzle) - flown, 0.0))
 
 
 func _run() -> void:

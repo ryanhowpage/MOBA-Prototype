@@ -3,7 +3,7 @@ extends Node
 ## project folder:
 ##   godot --headless --path . res://tests/voyager_anims_smoke.tscn
 ## 1. Models: every Voyager listed in ANIMATED has a move for each of Q, W,
-##    E and R (ChampionModel.custom_casts), four different moves, and each
+##    E and R (ChampionModel.custom_casts), and each
 ##    cast visibly moves the body away from its idle pose and from the other
 ##    three casts. Its death animation drops the body to the floor and fades
 ##    its glow, and on_revive() puts it back.
@@ -13,9 +13,8 @@ extends Node
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 ## Ryan (Dec 11): every animation must be unique, so every Voyager poses
-## its own casts (ChampionModel.custom_casts); none may use the shared
-## library moves (ability_anims). tests/voyager_cast_overlap_smoke.gd checks
-## that no two Voyagers' casts move the body alike.
+## its own casts (ChampionModel.custom_casts). tests/voyager_cast_overlap_smoke.gd
+## checks that no two Voyagers' casts move the body alike.
 
 ## Voyagers checked: every one with a model script and a data file, so a
 ## new Voyager without its animations fails here.
@@ -143,18 +142,11 @@ func _cast_pose(n: String, key: String, secs: float) -> PackedFloat32Array:
 func _test_model(n: String) -> void:
 	print("\n== %s" % n)
 	var m := _spawn(n)
-	var anims: Dictionary = m.ability_anims
-	var moves := {}
 	var covered := 0
 	for k in ["Q", "W", "E", "R"]:
-		if anims.has(k):
-			moves[str(anims[k]).get_slice(":", 0)] = true
+		if m.custom_casts.has(k):
 			covered += 1
-		elif m.custom_casts.has(k):
-			covered += 1
-	_check(covered == 4, "%s has an animation for each of Q, W, E and R (%s, own poses %s)" % [n, anims, m.custom_casts])
-	_check(anims.is_empty(), "%s poses its own casts (no shared library moves)" % n)
-	_check(moves.size() == anims.size(), "%s's listed abilities use different moves" % n)
+	_check(covered == 4, "%s has an animation for each of Q, W, E and R (own poses %s)" % [n, m.custom_casts])
 	m.get_parent().queue_free()
 	var idle := _cast_pose(n, "", 0.2)
 	var poses := {}

@@ -132,8 +132,10 @@ func _recall_pose(w: float) -> void:
 	board.rotation = Vector3(-0.49 + TAU * toss, 0.24, 0.09 + 0.2 * check - 3.8 * toss)
 	board.scale = Vector3.ONE * maxf(0.001, 1.56 * w * (1.0 - toss * toss))
 	rings.visible = t > 2.91
-	_shell(1.7 * lock_time, 1.0, 1.0 - 0.999 * brace * w)
-	_beacon.rotation.y = 2.4 * lock_time
+	# Continue from the idle phase. Only stop the clock once the core locks.
+	var brake := (t - lock_time) * w
+	_shell(_turned - 1.7 * brake, 1.0, 1.0 - 0.999 * brace * w)
+	_beacon.rotation.y -= 2.4 * brake
 	_heart.scale = Vector3.ONE * (1.0 + 0.09 * sin(lock_time * 5.0))
 	_plates_l.position.x = lerpf(_plates_l.position.x, 0.3, brace * w)
 	_plates_r.position.x = -_plates_l.position.x

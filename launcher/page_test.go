@@ -53,9 +53,9 @@ func TestVersionListAndNews(t *testing.T) {
 		t.Fatalf("DEV shows another version's news: %+v", v)
 	}
 	want := []VersionRow{
-		{"main", "Main", "Install · " + updater.SizeText(3<<20)},
-		{"beta", "DEV BUILD", "Install · " + updater.SizeText(5<<20)},
-		{"vtest", "Voyager Test", "Not Published Yet"},
+		{"main", "Install · " + updater.SizeText(3<<20)},
+		{"beta", "Install · " + updater.SizeText(5<<20)},
+		{"vtest", "Not Published Yet"},
 	}
 	var got []VersionRow
 	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {

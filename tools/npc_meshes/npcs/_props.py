@@ -34,11 +34,6 @@ class Pen:
         self.b.add(bm, role, self.bone, at=self.at, local=local, ao=False, flat=crisp)
 
 
-def disc(r, h, segs=12, cut=.004):
-    """A turned part along +Y from 0 to h, open underneath."""
-    return vm.lathe([(r, 0), (r, h - cut), (r - cut, h)], segs, False, True)
-
-
 def hard(bm, deg=32):
     """Splits the sharp edges so a thin plate shades crisply."""
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)

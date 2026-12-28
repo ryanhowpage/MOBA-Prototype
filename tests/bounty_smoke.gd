@@ -48,10 +48,6 @@ func _champs(team: int) -> Array:
 	return out
 
 
-func _kept(amount: float) -> float:
-	return amount
-
-
 func _zero(cs: Array) -> void:
 	for c in cs:
 		c.gold = 0
@@ -152,11 +148,11 @@ func _run(size: int) -> void:
 	_check(not streaker.alive, "the streaker died")
 	_check(streaker.bounty == 0, "their bounty cleared")
 	_check(streaker.last_shutdown == bounty, "shutdown recorded (%d)" % streaker.last_shutdown)
-	_check(absf(killer.gold - _kept(r.kill_gold + bounty)) <= 1.0,
-		"killer got kill gold + bounty: %d (expected about %d)" % [killer.gold, int(_kept(r.kill_gold + bounty))])
+	_check(absf(killer.gold - (r.kill_gold + bounty)) <= 1.0,
+		"killer got kill gold + bounty: %d (expected about %d)" % [killer.gold, int(r.kill_gold + bounty)])
 	_check(killer.bounty == 0, "one kill starts no bounty for the killer")
 	if not helpers.is_empty():
-		var share := _kept((r.kill_gold * r.assist_gold_share + bounty * b.assist_share) / helpers.size())
+		var share: float = (r.kill_gold * r.assist_gold_share + bounty * b.assist_share) / helpers.size()
 		for h in helpers:
 			_check(absf(h.gold - share) <= 1.0, "%s got assist gold + bounty share: %d (expected about %d)" % [h.unit_name, h.gold, int(share)])
 	var feed := get_tree().root.find_children("*", "KillFeed", true, false)
@@ -195,7 +191,7 @@ func _run(size: int) -> void:
 		v2.mark_cc(blue[1], 1.0, true)
 		_zero(all)
 		await _kill(v2, tower)
-		_check(absf(blue[1].gold - _kept(r.kill_gold * r.assist_gold_share + b.base_bounty * b.assist_share)) <= 1.0,
+		_check(absf(blue[1].gold - (r.kill_gold * r.assist_gold_share + b.base_bounty * b.assist_share)) <= 1.0,
 			"the assister gets assist gold + bounty share (%d)" % blue[1].gold)
 		_check(v2.last_shutdown == b.base_bounty, "counts as a shutdown")
 		await _revive(all)

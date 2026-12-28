@@ -101,8 +101,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 idle_lobby()
                 log = folder / f"match-{i}.log"
                 logs.append(log)
-                launch([str(binary), "--headless", "--", "--server", "--autoplay-bots",
-                        f"--port={7881+i}", "--record=false", "--tick-rate=30", "--map=prime", "--team-size=5"], log)
+                launch([str(binary), "--headless", "--audio-driver", "Dummy", "--", "--server", "--autoplay-bots",
+                        f"--port={7881+i}", "--record=false", "--tick-rate=60", "--map=prime", "--team-size=5"], log)
             wait_checked(60)
             offsets = [log.stat().st_size for log in logs]
             previous = cpu_ticks()
@@ -139,7 +139,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 print(f"{count} {i+1} {metrics['wall_avg_ms']:.2f} {max(wall_p99):.2f} {max(wall_max):.2f} "
                       f"{metrics['avg_ms']:.2f} {max(p99):.2f} {max(maximum):.2f} {slow_pct:.2f} "
                       f"{metrics['cpu']:.1f} {rss[i]:.1f} {free_min:.1f} {idle_min:.1f} {load_max:.2f}")
-                passed = passed and max(p99) <= 25 and slow_pct < 2
+                passed = passed and max(p99) <= 12.5 and slow_pct < 2
             rows.append(dict(count=count, matches=measurements, passed=passed, min_idle_pct=idle_min,
                              min_available_mb=free_min, max_load1=load_max))
             stop()
