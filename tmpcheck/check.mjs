@@ -21,7 +21,7 @@ http.createServer(async(q,s)=>{ try{
   s.end() }catch(e){say('proxy',e.message);s.destroy()} }).listen(8099,'127.0.0.1')
 let port=9222
 async function launch(dir,url){ port++
-  execSync(`reg add HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments /v RelayLauncher.exe /t REG_SZ /d --remote-debugging-port=${port} /f`)
+  execSync(`reg add HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments /v RelayLauncher.exe /t REG_SZ /d --remote-debugging-port=${port} /f`)
   const env={...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}; if(url) env.RELAY_LAUNCHER_URL=url
   const p=spawn(process.cwd()+'\\'+dir+'\\RelayLauncher.exe',['-preview'],{cwd:dir,env}); let ws,id=0; const wait={}
   for(let i=0;i<60&&!ws;i++){ await sleep(500); try{ const l=await (await fetch(`http://127.0.0.1:${port}/json`)).json(); const t=l.find(x=>x.type==='page'); if(t){ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise((a,b)=>{ws.onopen=a;ws.onerror=b})} }catch(e){ws=undefined; if(i%20==19) say('wait',e.message,e.cause?.code)} }
