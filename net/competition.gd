@@ -55,10 +55,12 @@ var start_wins: Array = [0, 0, 0]
 var _event_args := {}
 var series_over := false
 var used_voyagers: Array = [[], [], []]
+var _launch_official = null
 var _official_override = null
 var official: bool:
 	get:
 		return draft_format == FORMAT_TOURNAMENT if _official_override == null else bool(_official_override)
+var _launch_fearless = null
 var _fearless_override = null
 var fearless: bool:
 	get:
@@ -105,8 +107,10 @@ func read_arg(key: String, value: String) -> bool:
 			spectator_delay = clampf(value.to_float(), 0.0, 600.0)
 		"official", "no-official":
 			_official_override = key == "official"
+			_launch_official = _official_override
 		"fearless", "no-fearless":
 			_fearless_override = key == "fearless"
+			_launch_fearless = _fearless_override
 		"pauses":
 			pauses_always = true
 		"build-check":
@@ -179,6 +183,12 @@ func wins_needed() -> int:
 	return ceili(series_length / 2.0)
 
 
+## Keep explicit launch options separate from temporary lobby choices.
+func reset_overrides() -> void:
+	_official_override = _launch_official
+	_fearless_override = _launch_fearless
+
+
 ## Applies lobby rules from a referee or the lobby leader: any of
 ## {draft: String, series: int, team_names: Array, pauses: bool}. Returns
 ## true if anything changed.
@@ -191,7 +201,7 @@ func set_rules(rules: Dictionary) -> bool:
 	if rules.has("draft") and str(rules.draft) in FORMATS and str(rules.draft) != draft_format:
 		draft_format = str(rules.draft)
 		changed = true
-	if rules.has("series") and int(rules.series) in SERIES_LENGTHS and int(rules.series) != series_length:
+	if rules.get("series") is int and rules.series in SERIES_LENGTHS and rules.series != series_length:
 		series_length = int(rules.series)
 		reset_series()
 		changed = true
@@ -201,7 +211,7 @@ func set_rules(rules: Dictionary) -> bool:
 	if rules.get("fearless") is bool and rules.fearless != fearless:
 		_fearless_override = rules.fearless
 		changed = true
-	if rules.has("pauses") and bool(rules.pauses) != pauses_always:
+	if rules.get("pauses") is bool and rules.pauses != pauses_always:
 		pauses_always = bool(rules.pauses)
 		changed = true
 	if rules.has("team_names") and rules.team_names is Array:

@@ -188,6 +188,11 @@ static func load_file(file_path: String) -> Dictionary:
 	return {} if header.is_empty() else {"header": header, "messages": messages}
 
 
+static func valid_chunk(c: Variant) -> bool:
+	return c is Dictionary and c.get("size") is int and c.size > 0 and c.size <= RefereeTimeline.MAX_RAW \
+		and c.get("data") is PackedByteArray
+
+
 ## Goes through a replay file one chunk at a time, calling `each` with every
 ## chunk's messages until it returns false, and returns the header ({} if this
 ## build can't read the file). Only one chunk is in memory at once. `from` is
@@ -205,10 +210,10 @@ static func read(file_path: String, each: Callable, from := 0) -> Dictionary:
 		f.seek(from)
 	while f.get_position() < f.get_length():
 		var c = f.get_var()
-		if not (c is Dictionary and c.has("size") and c.get("data") is PackedByteArray):
+		if not valid_chunk(c):
 			break
-		var raw: PackedByteArray = c.data.decompress(int(c.size), FileAccess.COMPRESSION_ZSTD)
-		var list = bytes_to_var(raw) if raw.size() == int(c.size) else null
+		var raw: PackedByteArray = c.data.decompress(c.size, FileAccess.COMPRESSION_ZSTD)
+		var list = bytes_to_var(raw) if raw.size() == c.size else null
 		if not list is Array:
 			break
 		if not each.call(list.filter(func(m) -> bool: return m is Array and m.size() == 3)):

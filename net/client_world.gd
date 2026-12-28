@@ -1009,7 +1009,12 @@ func _apply_breach_surges(state: Dictionary) -> void:
 		var ends: PackedFloat64Array = state.get(id, PackedFloat64Array())
 		if ends != u.breach_surge_ends:
 			u.breach_surge_ends = ends.duplicate()
+			var health: float = u.hp
+			var maximum: float = u.max_hp
 			u.recalculate_stats()
+			if u != player:
+				u.max_hp = maximum
+				u.hp = health
 			u.sync_breach_surge_look()
 
 
