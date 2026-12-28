@@ -53,13 +53,26 @@ A dashed rim with inward chevrons marks tower range and jungle camps. During Lev
 >
 > **How The Delta is won: last team standing.** When a core falls, its team
 > is out: its Voyagers stay dead (they can watch), its towers, gates and
-> minions leave the map, no more waves go down the lanes toward it, and nobody
-> counts it as an enemy. Each Voyager on the team that destroyed the core
+> minions leave the map, and nobody counts it as an enemy. Each Voyager on the team that destroyed the core
 > gets 250 gold. The other two teams play on, and the last team left wins.
-> Bots group on the lane toward the remaining enemy as soon as a team is out,
-> and from then on every wave comes out as super minions, towers, gates
-> and cores take 1.5x damage. Both core towers must fall before their core can be hit,
+> From then on every wave on the lane those two teams share comes out as super
+> minions, and towers, gates and cores take 1.5x damage. Both core towers must fall before their core can be hit,
 > including the tower facing the eliminated team.
+>
+> **The side lane.** The two lanes that led to the knocked-out team join into one
+> long side lane (about 240 m, against 117 m for the shared lane) that runs
+> through its empty base, inside the walls. Each remaining team keeps sending
+> waves from its own end, and they meet in the middle, in the fallen base. A wave
+> that wins walks on up the other half and attacks the outer tower, inner tower,
+> gate, core towers and core there, as on any lane. Side lane waves are normal
+> minions until the gate at the far end falls, then super minions. Minions
+> already in those two lanes when the core falls keep walking. Towers rebuilt
+> from ruins along the way fight for whoever holds them. The lane's plating and a line
+> on the minimap show it, half in each team's color. One bot per team plays the
+> side lane and the others group on the shared one. In code: `Game.refresh_lanes`,
+> `Lane.joined`, `BotTeamPlan.side_laner`; settings `final_duel_side_lane` and
+> `final_duel_side_super_minions` in `delta.tres`. Pictures:
+> `tests/side_lane_capture.tscn`.
 > **Per-mode numbers** live in `data/modes/delta.tres` (`ModeRules`):
 > `elimination_gold` (250) and `ally_heal_shield_mult` (1.2: heals and
 > shields you give other Voyagers, from abilities and passives, are 20%
