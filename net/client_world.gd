@@ -2658,6 +2658,7 @@ func rewind_to(state: ReplayState) -> void:
 	Game.game_over = _clips != null
 	Game.match_time = state.match_seconds
 	Game.eliminated = state.watch.get("eliminated", []).duplicate()
+	Game.refresh_lanes()
 	_calldown_warnings_seen.clear()
 	_samples_by_id.clear()
 	_beams.clear()

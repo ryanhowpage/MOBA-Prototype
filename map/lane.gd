@@ -20,6 +20,9 @@ var structures := [[], [], []]
 ## Per team: true once that team's gate on this lane is destroyed, so the
 ## other team's minions spawn stronger here.
 var gate_down := [false, false, false]
+## The two lanes this one was joined from (see joined()); empty for a lane
+## the map was built with.
+var parts: Array = []
 
 var _cum: PackedFloat32Array = PackedFloat32Array()
 ## The last point given to progress() and its answer: a minion asks about its
@@ -49,6 +52,30 @@ func _init(lane_name := "", pts: PackedVector3Array = PackedVector3Array(), w :=
 
 func length() -> float:
 	return _cum[_cum.size() - 1] if _cum.size() > 0 else 0.0
+
+
+## Last team standing (The Delta): `first` and `second`, which both end at
+## `out`'s base, as one long lane between the two teams left. It runs from the
+## first lane's other team through the fallen base (its walls stay, and the
+## lanes' ends sit in the open inside them) to the second's. The towers and gates
+## of those two teams carry over, fallen gates included.
+static func joined(first: Lane, second: Lane, out: int) -> Lane:
+	var pts := first.points.duplicate()
+	if first.team_b != out:
+		pts.reverse()
+	var rest := second.points.duplicate()
+	if second.team_a != out:
+		rest.reverse()
+	pts.append_array(rest)
+	var l := Lane.new("Side", pts, first.width)
+	l.team_a = first.enemy_of(out)
+	l.team_b = second.enemy_of(out)
+	l.structures[l.team_a] = first.structures[l.team_a]
+	l.structures[l.team_b] = second.structures[l.team_b]
+	l.gate_down[l.team_a] = first.gate_down[l.team_a]
+	l.gate_down[l.team_b] = second.gate_down[l.team_b]
+	l.parts = [first, second]
+	return l
 
 
 ## Point on the lane `s` meters from the blue end.
