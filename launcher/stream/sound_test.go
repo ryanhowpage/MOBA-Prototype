@@ -176,3 +176,69 @@ func TestMusicFile(t *testing.T) {
 		t.Fatal(again)
 	}
 }
+
+func TestRefusedSceneChanges(t *testing.T) {
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "")
+	f := &fakeOBS{kinds: []string{kind.window, kind.browser, kind.sound, kind.mic, kind.pc}, muted: map[string]bool{}}
+	e.obs, e.obsState = f.dial(t), obsReady
+	move := order{Scene: sceneClaude, Source: srcClaude, X: 100, W: 400, H: 300}
+	if err := e.movePart(move); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want float64) {
+		t.Helper()
+		for _, s := range []settings{e.settings(), loadSettings(e.file)} {
+			if got := s.Parts[sceneClaude][srcClaude].X; got != want {
+				t.Fatalf("saved X = %v, want %v", got, want)
+			}
+		}
+	}
+	check(100)
+	f.refuse = func(request string, d obj) bool { return request == "SetSceneItemTransform" }
+	move.X = 200
+	if e.movePart(move) == nil {
+		t.Fatal("expected a refused move")
+	}
+	check(100)
+	if e.build(e.obs, true) == nil {
+		t.Fatal("expected a refused reset")
+	}
+	check(100)
+	f.refuse = nil
+	if err := e.build(e.obs, true); err != nil {
+		t.Fatal(err)
+	}
+	check(0)
+}
+
+func TestRefusedNewSceneLeavesNothing(t *testing.T) {
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "")
+	f := &fakeOBS{kinds: []string{kind.window, kind.browser, kind.sound, kind.mic, kind.pc}, muted: map[string]bool{}}
+	scenes := map[string]bool{}
+	e.obs, e.obsState = dialFake(t, func(request string, d obj) (obj, int) {
+		out, code := f.answer(request, d)
+		name, _ := d["sceneName"].(string)
+		switch {
+		case code != 0:
+		case request == "CreateScene":
+			scenes[name] = true
+		case request == "RemoveScene":
+			delete(scenes, name)
+		case request == "GetSceneList":
+			rows := []obj{}
+			for scene := range scenes {
+				rows = append(rows, obj{"sceneName": scene})
+			}
+			return obj{"scenes": rows}, 0
+		}
+		return out, code
+	}), obsReady
+	f.refuse = func(request string, d obj) bool { return request == "SetSceneItemTransform" }
+	if e.newScene("Mine", sceneClaude) == nil || scenes["Mine"] || len(e.settings().Scenes) != 0 {
+		t.Fatal("a refused scene must not stay in OBS or the settings")
+	}
+	f.refuse = nil
+	if err := e.newScene("Mine", sceneClaude); err != nil {
+		t.Fatal("the name must be free again:", err)
+	}
+}

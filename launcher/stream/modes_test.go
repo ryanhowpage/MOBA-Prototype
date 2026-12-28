@@ -706,6 +706,11 @@ func TestDiscordCall(t *testing.T) {
 	if err := e.setWebcam(1, ""); err != nil || !muted() {
 		t.Fatal("No Camera ends the call:", err)
 	}
+	pick(1)
+	delete(f.inputs, castCamera2)
+	if err := e.setWebcam(1, ""); err != nil || !muted() || e.set.onCall() || window(1) != "" {
+		t.Fatal("No Camera must end the call even without a webcam source:", err)
+	}
 	// A webcam from Setup, or from the game, ends caster 1's call.
 	pick(0)
 	if err := e.change(func(s *settings) error { s.Camera = "new"; return nil }); err != nil || window(0) != "" || f.inputs[castCamera][kind.cameraField] != "new" {
@@ -950,5 +955,37 @@ func TestSceneChanges(t *testing.T) {
 	s = s.withoutChanges(sceneClaude)
 	if got := order(sceneClaude); slices.Contains(got, srcDemo) || s.Parts[sceneClaude][srcDemo] != (spot{Off: true}) {
 		t.Fatal(got, s.Parts)
+	}
+}
+
+func TestRecordWaitsForModeSwitch(t *testing.T) {
+	e, _ := casting(t, newStudio())
+	// During a switch the client isn't ready yet. Record must wait for the
+	// result of the switch before checking it.
+	e.turn.Lock()
+	done := make(chan error, 1)
+	go func() { done <- e.toggleRecord() }()
+	select {
+	case err := <-done:
+		e.turn.Unlock()
+		t.Fatal("record checked the client mid-switch", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	e.mu.Lock()
+	e.obsState = obsReady
+	e.mu.Unlock()
+	e.turn.Unlock()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCopiedSceneWindow(t *testing.T) {
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "")
+	e.scene = "My Tools"
+	e.set.Scenes = []ownScene{{e.scene, sceneTools}}
+	state := e.state()
+	if state["settings"].(settings).from(state["scene"].(string)) != sceneTools {
+		t.Fatal("the Fit button needs the original scene")
 	}
 }
