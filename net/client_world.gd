@@ -471,13 +471,13 @@ func _process(delta: float) -> void:
 				if u is Champion:
 					u.reset_model_motion()
 			else:
-				u.global_position = u.global_position.lerp(at, k_soft)
+				_ease_to(u, at, k_soft)
 		elif Game.flat_dist(u.global_position, t) > SNAP_DISTANCE:
 			u.global_position = t
 			if u is Champion:
 				u.reset_model_motion()
 		else:
-			u.global_position = u.global_position.lerp(t, k)
+			_ease_to(u, t, k)
 		if Game.paused:
 			continue
 		if u is Champion and u.beam_channel_left > 0.0:
@@ -504,6 +504,15 @@ func _process(delta: float) -> void:
 			# Puppets don't simulate: count recall down here between updates,
 			# held above 0 until the snapshot clears the recalling flag.
 			u.recall_left = maxf(0.0, u.recall_left - delta)
+
+
+## Moves `u` the share `k` of the way to `to`. One that stands there already is
+## left alone: setting its place again makes the engine refresh its whole model.
+static func _ease_to(u: Node3D, to: Vector3, k: float) -> void:
+	var here := u.global_position
+	var next := here.lerp(to, k)
+	if next != here:
+		u.global_position = next
 
 
 ## Our own champion: walks ahead on a predicted move order, then eases
@@ -942,13 +951,23 @@ func _apply_reactor(rs: Dictionary) -> void:
 		reactor.apply_state(rs)
 
 
+## The net ids of the Voyagers in _units, in the same order.
+func _voyager_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for c in Game.voyagers:
+		var id: int = c.get_meta("net_id", 0)
+		if _units.get(id) == c:
+			ids.append(id)
+	return ids
+
+
 ## The owner recalculates once after inventory and rank updates. Remote
 ## puppets keep authoritative snapshot health, just like roster updates.
 func _apply_reactor_effects(rows: Dictionary) -> bool:
 	var owner_changed := false
-	for id in _units:
+	for id in _voyager_ids():
 		var c = _units[id]
-		if not c is Champion or (player != null and c.team != player.team):
+		if player != null and c.team != player.team:
 			continue
 		var row: Dictionary = rows.get(id, {})
 		var state := ReactorPage.state(c)
@@ -981,14 +1000,13 @@ func _apply_reactor_effects(rows: Dictionary) -> bool:
 
 
 func _apply_breach_surges(state: Dictionary) -> void:
-	for id in _units:
+	for id in _voyager_ids():
 		var u = _units[id]
-		if u is Champion:
-			var ends: PackedFloat64Array = state.get(id, PackedFloat64Array())
-			if ends != u.breach_surge_ends:
-				u.breach_surge_ends = ends.duplicate()
-				u.recalculate_stats()
-				u.sync_breach_surge_look()
+		var ends: PackedFloat64Array = state.get(id, PackedFloat64Array())
+		if ends != u.breach_surge_ends:
+			u.breach_surge_ends = ends.duplicate()
+			u.recalculate_stats()
+			u.sync_breach_surge_look()
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
@@ -1481,8 +1499,6 @@ func _apply_private(me: Dictionary) -> void:
 		_sync_calldown_warnings(c.team_buffs)
 	if me.has("walkers"):
 		c.walker_markers = me.walkers
-	elif me.has("buffs") and c.team_buffs.has("walkers"):
-		c.walker_markers = c.team_buffs.walkers
 	if me.has("bonds"):
 		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})
@@ -2197,9 +2213,9 @@ func _apply_broods(states: Dictionary) -> void:
 
 func _apply_sharkbite(swimmers: Dictionary) -> void:
 	# A Sharkbite left out is in fog with no javelin we can see: drop any stale one.
-	for uid in _units:
+	for uid in _voyager_ids():
 		var c = _units[uid]
-		if not swimmers.has(uid) and is_instance_valid(c) and c is Champion and c.shark != null:
+		if not swimmers.has(uid) and c.shark != null:
 			c.shark.stuck = null
 			c.shark.stick_point = Vector3.ZERO
 			c._recast_until.erase("Q")
@@ -2228,9 +2244,9 @@ func _apply_sharkbite(swimmers: Dictionary) -> void:
 
 
 func _apply_coupler(pairs: Array) -> void:
-	for u in _units.values():
-		if is_instance_valid(u) and u is Champion and u.coupler != null:
-			u.coupler.links.clear()
+	for id in _voyager_ids():
+		if _units[id].coupler != null:
+			_units[id].coupler.links.clear()
 	# Pairs whose Coupler this client hasn't seen yet still draw (CouplerFx).
 	CouplerFx.orphan_links.clear()
 	for row in pairs:
@@ -2246,18 +2262,18 @@ func _apply_coupler(pairs: Array) -> void:
 	if not pairs.is_empty():
 		CouplerFx.ensure_drawer()
 func _apply_geyser(state: Dictionary) -> void:
-	for id in _units:
+	for id in _voyager_ids():
 		var c = _units[id]
-		if is_instance_valid(c) and c is Champion and c.geyser != null:
+		if c.geyser != null:
 			var hull: Array = state.hulls.get(id, [0.0, 0.0])
 			c.geyser.mantle_left = hull[0]
 			c.jump_time = hull[1]
 
 
 func _apply_hawser(states: Dictionary) -> void:
-	for id in _units:
+	for id in _voyager_ids():
 		var c = _units[id]
-		if not is_instance_valid(c) or not c is Champion or c.hawser == null:
+		if c.hawser == null:
 			continue
 		var kit: HawserKit = c.hawser
 		if is_instance_valid(kit.snagged):

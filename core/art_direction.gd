@@ -149,10 +149,6 @@ static func palette(id: String) -> Array:
 	return FACTIONS.get(f, NEUTRAL)
 
 
-static func faction_of(id: String) -> String:
-	return VOYAGERS.get(id, "")
-
-
 ## Body paint for Voyager `id` whose own color is `tint`.
 static func paint(id: String, tint: Color) -> Color:
 	var p: Color = palette(id)[0]
@@ -215,120 +211,18 @@ static func add_detail(m: StandardMaterial3D, kind := "plates") -> void:
 	m.albedo_color = Color(minf(c.r / DETAIL_MEAN, 1.0), minf(c.g / DETAIL_MEAN, 1.0), minf(c.b / DETAIL_MEAN, 1.0), c.a)
 
 
-## The shared, tileable detail texture (built once): wide plates with
-## their own shade, thin dark seams, soft grime and light chips along seams.
+## The shared, tileable detail texture (loaded once). The default is wide plates
+## with their own shade, thin dark seams, soft grime and light chips along seams.
 static func detail_texture(kind := "plates") -> ImageTexture:
 	if not SURFACE_TILE.has(kind):
 		kind = "plates"
 	if _detail_tex.has(kind):
 		return _detail_tex[kind]
-	# Pre-drawn copies (tools/surface_art_bake) load instantly; drawing one
-	# here takes a moment, so a missing file only costs a first-use hitch.
-	var path := "res://art/surfaces/%s.png" % kind
-	if kind != "plates" and ResourceLoader.exists(path):
-		var tex: Texture2D = load(path)
-		var im: Image = tex.get_image() if tex != null else null
-		if im != null:
-			if im.is_compressed():
-				im.decompress()
-			if not im.has_mipmaps():
-				im.generate_mipmaps()
-			_detail_tex[kind] = ImageTexture.create_from_image(im)
-			return _detail_tex[kind]
-	var img: Image
-	match kind:
-		"carbon":
-			img = SurfaceArt.carbon()
-		"quilt":
-			img = SurfaceArt.quilt()
-		"linen":
-			img = SurfaceArt.linen()
-		"canvas":
-			img = SurfaceArt.canvas()
-		"frost":
-			img = SurfaceArt.frost()
-		"brushed":
-			img = SurfaceArt.brushed()
-		"hex":
-			img = SurfaceArt.hex()
-		"scale":
-			img = SurfaceArt.scale()
-		_:
-			img = _plates_image()
+	# Drawn ahead by tools/surface_art_bake.
+	var img: Image = load("res://art/surfaces/%s.png" % kind).get_image()
 	img.generate_mipmaps()
 	_detail_tex[kind] = ImageTexture.create_from_image(img)
 	return _detail_tex[kind]
-
-
-static var _plates_task := -1
-static var _plates_ahead: Image
-
-
-## Starts drawing the default surface on a worker thread (MatchPrefetch), so
-## the first model that wears it doesn't stop to draw it.
-static func prepare_plates() -> void:
-	if _plates_task < 0 and _plates_ahead == null and not _detail_tex.has("plates"):
-		_plates_task = WorkerThreadPool.add_task(func() -> void: _plates_ahead = _plates(), false, "Hull plates")
-
-
-static func _plates_image() -> Image:
-	if _plates_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_plates_task)
-		_plates_task = -1
-	var img := _plates_ahead if _plates_ahead != null else _plates()
-	_plates_ahead = null
-	return img
-
-
-## The default surface: wide plates with their own shade, thin dark seams,
-## soft grime and light chips along seams.
-static func _plates() -> Image:
-	const N := 256
-	const P := 128  # One plate's height.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var tone := PackedFloat32Array()
-	for k in 2:
-		tone.append(rng.randf_range(-0.05, 0.05))
-	var lat := PackedFloat32Array()
-	for k in 16 * 16:
-		lat.append(rng.randf())
-	var img := Image.create(N, N, true, Image.FORMAT_L8)
-	for y in N:
-		var row := y / P
-		for x in N:
-			# Distance (px) to the nearest seam of this plate.
-			var sx := mini(x, N - x)
-			var sy := mini(y % P, P - y % P)
-			var seam := mini(sx, sy)
-			var g := wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
-				+ wrap_noise(lat, 16, x * 4.0 / N + 3.0, y * 4.0 / N + 5.0) * 0.4
-			var v := DETAIL_MEAN + tone[row] + (g - 0.5) * 0.1
-			if seam < 2:
-				v *= 0.5
-			elif seam < 3:
-				v *= 0.75
-			elif seam < 9 and g > 0.68:
-				v = 1.0
-			img.set_pixel(x, y, Color(v, v, v))
-	return img
-
-
-## Value noise on an n x n lattice that wraps, so the texture tiles.
-static func wrap_noise(lat: PackedFloat32Array, n: int, x: float, y: float) -> float:
-	var ix := int(floor(x))
-	var iy := int(floor(y))
-	var fx := x - ix
-	var fy := y - iy
-	fx = fx * fx * (3.0 - 2.0 * fx)
-	fy = fy * fy * (3.0 - 2.0 * fy)
-	var x0 := posmod(ix, n)
-	var x1 := posmod(ix + 1, n)
-	var y0 := posmod(iy, n)
-	var y1 := posmod(iy + 1, n)
-	var a := lerpf(lat[y0 * n + x0], lat[y0 * n + x1], fx)
-	var b := lerpf(lat[y1 * n + x0], lat[y1 * n + x1], fx)
-	return lerpf(a, b, fy)
 
 
 ## Satin metal trim material.
@@ -362,6 +256,8 @@ static func ink_rim(rim: StandardMaterial3D) -> void:
 ## After a model is built: rounds its box parts, repaints bodies the model
 ## made itself (a dark material with a glowing team edge is a body) in the
 ## faction paint, turns those team edges into ink and caps bright glow parts.
+## The rounded boxes have no distance LODs yet: most are never drawn under a
+## sculpted mesh, so whoever draws one calls add_lods() for it.
 ## `keep` lists the shared materials setup() already styled; team-colored glow
 ## stays as bright as the team strips.
 static func finish(model: Node3D, id: String, team: Color, tint: Color, keep: Array = []) -> void:
@@ -369,7 +265,7 @@ static func finish(model: Node3D, id: String, team: Color, tint: Color, keep: Ar
 	var done := {}
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		if frac > 0.0 and not mi.has_meta("sharp"):
-			_soften(mi, frac)
+			_soften(mi, frac, false)
 		var mat = mi.material_override
 		if not (mat is StandardMaterial3D) or mat in keep or done.has(mat):
 			continue
@@ -403,16 +299,18 @@ static func _near(a: Color, b: Color) -> bool:
 
 ## Rounded box meshes by size and roundness, shared by every model.
 static var _round_cache := {}
+## Those made without distance LODs so far -> their surface arrays.
+static var _without_lods := {}
 ## Segments along each box edge; the curve gets most of them.
 const ROUND_SUBDIV := 4
 
 
-static func _soften(mi: MeshInstance3D, frac: float) -> void:
+static func _soften(mi: MeshInstance3D, frac: float, lods := true) -> void:
 	var mesh = mi.mesh
 	if mesh is BoxMesh:
 		var bm: BoxMesh = mesh
 		var surf_mat: Material = bm.material
-		mi.mesh = rounded_box(bm.size, frac)
+		mi.mesh = rounded_box(bm.size, frac, lods)
 		if surf_mat != null and mi.material_override == null:
 			mi.material_override = surf_mat
 	elif mesh is CylinderMesh and mesh.radial_segments < 20:
@@ -427,10 +325,13 @@ static func _soften(mi: MeshInstance3D, frac: float) -> void:
 
 
 ## A box of `size` whose edges are rounded by `frac` of half its thinnest side
-## (0 sharp, 1 fully round like a capsule).
-static func rounded_box(size: Vector3, frac: float) -> Mesh:
+## (0 sharp, 1 fully round like a capsule). Without `lods` it waits for
+## add_lods() to get its distance LODs.
+static func rounded_box(size: Vector3, frac: float, lods := true) -> Mesh:
 	var key := "%.3f,%.3f,%.3f|%.2f" % [size.x, size.y, size.z, frac]
 	if _round_cache.has(key):
+		if lods:
+			add_lods(_round_cache[key])
 		return _round_cache[key]
 	var r: float = minf(size.x, minf(size.y, size.z)) * 0.5 * clampf(frac, 0.0, 0.98)
 	var bm := BoxMesh.new()
@@ -457,25 +358,47 @@ static func rounded_box(size: Vector3, frac: float) -> Mesh:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TANGENT] = null
-	var am := lod_mesh(arr)
-	am.set_meta("box_size", size)  # Read by the blended-body bake.
+	var am: ArrayMesh
+	if lods:
+		am = lod_mesh(arr)
+	else:
+		am = ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		_without_lods[am] = arr
 	_round_cache[key] = am
 	return am
+
+
+## Gives a box from rounded_box() the distance LODs it was made without.
+static func add_lods(mesh: Mesh) -> void:
+	if not _without_lods.has(mesh):
+		return
+	var arrays: Array = _without_lods[mesh]
+	_without_lods.erase(mesh)
+	if DisplayServer.get_name() == "headless" and not lods_when_headless:
+		return
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if _lods_later:
+		_late_lods.append([mesh, im, WorkerThreadPool.add_task(im.generate_lods.bind(25.0, 60.0, []), false, "Mesh LODs")])
+		return
+	im.generate_lods(25.0, 60.0, [])
+	mesh.clear_surfaces()
+	im.get_mesh(mesh)
 
 
 ## An ArrayMesh of one triangle surface with distance LODs: the game camera
 ## sees most parts only a few pixels wide, so far and small parts draw with a
 ## fraction of their triangles (the renderer picks the level by screen size).
-## Headless runs (server, tests) skip the LODs: nothing is drawn there;
-## `always` makes them anyway (the blended-body bake, which saves the mesh).
-static func lod_mesh(arrays: Array, always := false) -> ArrayMesh:
-	if not always and DisplayServer.get_name() == "headless" and not lods_when_headless:
+## Headless runs (server, tests) skip the LODs: nothing is drawn there.
+static func lod_mesh(arrays: Array) -> ArrayMesh:
+	if DisplayServer.get_name() == "headless" and not lods_when_headless:
 		var plain := ArrayMesh.new()
 		plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		return plain
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	if _lods_later and not always:
+	if _lods_later:
 		# The mesh draws at full detail until finish_lods() swaps the levels in.
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

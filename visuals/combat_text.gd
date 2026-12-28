@@ -285,20 +285,6 @@ func _coin_sound(unit) -> void:
 	Audio.play_ui("last_hit_coin")
 
 
-## How many numbers are on screen (tests).
-func popup_count() -> int:
-	return _popups.size()
-
-
-## The texts on screen, oldest first (tests).
-func texts() -> Array:
-	var out := []
-	for p in _popups:
-		if is_instance_valid(p.label):
-			out.append(p.label.text)
-	return out
-
-
 # ------------------------------------------------------------- network
 
 ## Server side: one event packed as 4 ints for DedicatedServer's combat text

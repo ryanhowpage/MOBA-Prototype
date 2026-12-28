@@ -26,7 +26,6 @@ func _post(root: Node3D, f: int, count: int, at: Vector3, out: float, up: float,
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	var ink := _ink(f)
 	match rec.ground:
@@ -43,7 +42,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			Winter.postmark(root, ink, (0.95 + 0.15 * f) * sc, 0.8, 0.17)
 			Winter.orbit(root, Winter.letter(f == 2), 4 + 2 * f, 0.95 * sc, 1.0 * sc, 0.42 * sc, 0.8, 0.7)
 			MomentKit.later(root, 0.17, func() -> void:
-				SkinKit.painting = null
 				Winter.sparks(root, Color(ink[1]), Vector3(0, 0.3, 0), 18 + 8 * f, 3.4))
 		"long_haul":
 			Winter.wind(root, Winter.letter(f == 2), 10 + 5 * f, 1.15 * sc, 2.4 * sc, 0.42 * sc, 1.0)
@@ -76,7 +74,6 @@ static func _tails(root: Node3D, count: int, r: float, tall: float, life: float)
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var way := AbilityFx.aim_dir(ev, u)
 	var f := Winter.form(rec)
 	match rec.ground:
@@ -91,7 +88,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 ## The letter leaves the gun: a lamp's flash and a short bright track.
 func _send(m: Node3D, f: int, k: float) -> void:
-	SkinKit.painting = null
 	var ink := _ink(f)
 	RayFx.light(m, ink, [[Vector3.ZERO, Vector3(0, 0, 2.6 * k), 0.34 * k, 0.0]], 0.35, {"flow": 10.0, "tip": 0.6, "taper": 0.6})
 	HandShots.hoop(m, ink, 0.42 * k, 0.3, 0.15)
@@ -100,14 +96,12 @@ func _send(m: Node3D, f: int, k: float) -> void:
 
 
 func _muzzle(m: Node3D, k: float) -> void:
-	SkinKit.painting = null
 	HandShots.burst(m, LAMP, 5, 0.7 * k, 0.18 * k, 0.25)
 	HandShots.hoop(m, LAMP, 0.35 * k, 0.25)
 
 
 ## The address: a postmark snaps shut on whoever the letter is for.
 func _lock(t) -> void:
-	SkinKit.painting = null
 	if t == null or not AbilityFx.viewer_sees(t):
 		return
 	var root := AbilityFx.attach_root(t, 0.9)
@@ -122,7 +116,6 @@ func _lock(t) -> void:
 
 ## The letter waits in the breech: others circle until it is sent.
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	SkinKit.painting = null
 	PilotFx.mortal(root, root.get_parent())
 	var f := Winter.form(rec)
 	Winter.orbit(root, Winter.letter(f == 2), 3 + f, 0.85 * sc, 1.05 * sc, 0.36 * sc, life, 0.45)
@@ -132,7 +125,6 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 
 ## He flies off with the cranes beside him and leaves post in the air.
 func dash(u, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	if rec.ground != "thruster_burst":
 		return false
 	var at := PilotFx.dash(u, 0.85)
@@ -144,7 +136,6 @@ func dash(u, rec: Dictionary) -> bool:
 	PropFx.play(at, Winter.crane(f == 2), 2, 60.0, 4.0, func(i: int, t: float) -> Transform3D:
 		return Transform3D(Winter.beat(0.6 * PropFx.pop(t, 60.0, 0.1), t * 18.0 + i), Vector3(0.85 * (1.0 if i == 0 else -1.0), 0.4 + 0.06 * sin(t * 8.0 + i), -0.25)), {"glow": 0.7})
 	PilotFx.path(at, 0.6, func(root: Node3D, _way: Vector3, n: int) -> void:
-		SkinKit.painting = null
 		Winter.toss(root, Winter.letter(f == 2), 1 + mini(f, 1), Vector3(0, 0.6, 0), 0.8, 0.8, 0.22, 0.8)
 		if n % 2 == 0:
 			Winter.sparks(root, Color(ink[1]), Vector3(0, 0.4, 0), 5 + 3 * f, 1.4, 0.08), 1.0)
@@ -153,7 +144,6 @@ func dash(u, rec: Dictionary) -> bool:
 
 ## A sealed letter, seal first, with a tail of lamp light.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	var ink := _ink(f)
 	var big: float = w * (2.6 if rec.ground == "long_haul" else 2.2)
@@ -166,7 +156,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 
 ## The seal breaks: light out of the envelope, paper everywhere.
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	var ink := _ink(f)
 	var k := (1.5 if rec.ground == "long_haul" else 1.0) * sc
@@ -179,7 +168,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 
 func struck(ev: Dictionary, u, _target, root: Node3D, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	if ev.get("pe", "") != "double_shot_fire":
 		return true
 	var f := Winter.form(rec)
@@ -197,7 +185,6 @@ func struck(ev: Dictionary, u, _target, root: Node3D, rec: Dictionary) -> bool:
 
 ## The cranes have him: a last look at them, high up, and one loose letter.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Winter.flock(root, Winter.crane(f == 2), 2 + f, Vector3(0, 2.2, 0) * sc, Vector3(0.4, 0, -1), 3.2, 0.8 * sc, 1.3, 0.8, 2.6)
 	Winter.toss(root, Winter.letter(f == 2), 3 + 2 * f, Vector3(0, 2.0, 0) * sc, 0.9, 0.5, 0.34 * sc, 1.4)
@@ -208,13 +195,11 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## His engine coughs twice, he lands on his belly and slides. The bag spills on
 ## the model; once his body goes (1.6 s) the letters find their own way.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Winter.sparks(root, Color(_ink(f)[1]), Vector3(0, 1.0, 0) * sc, 8 + 4 * f, 1.8)
 	MomentKit.later(root, 0.69, func() -> void:
 		PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(9, 0.5 * sc, 0.6 * sc, 1.8, 0.3), 0.8, 0.4))
 	MomentKit.later(root, 1.6, func() -> void:
-		SkinKit.painting = null
 		for i in 3 + f:
 			var a := TAU * i / (3.0 + f) + 0.5
 			Winter.flock(root, Winter.letter(f == 2), 2, Vector3(0, 0.15, 0) * sc, Vector3(sin(a), 0, cos(a)), 2.6, 0.34 * sc, 1.0, 0.4, 1.8, 0.05 * i)

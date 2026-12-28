@@ -117,7 +117,7 @@ func _map(map: String) -> void:
 			a._process(MapAtmosphere.DRIP_EVERY + 0.01)
 		_check(a._ripple_live > 0, "%s: drips ripple the water" % map)
 	if map == MatchSetup.MAP_PRIME:
-		await _wakes(a, world)
+		_wakes(a, world)
 	Display.set_map_atmosphere(false)
 	_check(not a.visible and not a.is_processing(), "%s: Map Atmosphere off hides it" % map)
 	Display.set_map_atmosphere(true)

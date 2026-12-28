@@ -21,7 +21,6 @@ func _ready() -> void:
 		elif arg.begins_with("out="):
 			out = arg.substr(4)
 	DirAccess.make_dir_recursive_absolute(out.path_join("skins"))
-	BlendedBody.enabled = false
 	SculptedBody.enabled = false
 	for id in ids:
 		var m := AnyModel.create(id, Color(0.3, 0.55, 1.0))

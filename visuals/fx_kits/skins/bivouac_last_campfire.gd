@@ -48,7 +48,6 @@ static func _leap(root: Node3D, f: int, count: int, near: float, far: float, siz
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	match rec.ground:
 		"seal":
@@ -90,7 +89,6 @@ static func _circle(root: Node3D, kind: String, count: int, r: float, high: floa
 ## What Bivouac's own effects (visuals/bivouac_fx.gd) ask for: `thing.what`
 ## says which of them it is.
 func dress(thing, root: Node3D, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	if thing is BivouacFx.DomeFx:
 		_tent(root, thing.radius, f)
@@ -214,7 +212,6 @@ func _tent(canvas: Node3D, r: float, f: int) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	HandShots.burst(root, FIRE, 6, 0.9 * sc, 0.2, 0.28, 0.0)
 	_embers(root, 10, Vector3.ZERO, 0.9 * sc, 0.9, 0.7)
@@ -222,13 +219,11 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 
 func head(node: Node3D, _rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	FlameFx.light(node, FIRE, [[Vector3(0, 0, 0.1), w * 0.9, w * 2.2, 0.0, Vector3.FORWARD], [Vector3(0.1, 0, 0), w * 0.6, w * 1.6, 0.0, Vector3.FORWARD]], 2.5)
 
 
 ## The hop leaves sparks and a little smoke.
 func dash(u, _rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var t := PuffFx.trail(u, SMOKE[0], SMOKE[1], 0.6)
 	if t != null:
 		t.size = 0.4
@@ -236,7 +231,6 @@ func dash(u, _rec: Dictionary) -> bool:
 		t.thick = 0.3
 		t.dashing = true
 	TrackFx.dash(u, 0.6, func(root: Node3D, _way: Vector3, _n: int) -> void:
-		SkinKit.painting = null
 		_embers(root, 6, Vector3(0, 0.8, 0), 0.45, 0.7, 0.8), 0.9)
 	return true
 
@@ -244,7 +238,6 @@ func dash(u, _rec: Dictionary) -> bool:
 ## They were carried up asleep. The dark closes in kindly behind them: the last
 ## coals go out, and every animal turns for home.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(7, 0.35 * sc, 0.6 * sc, 0.4, 1.2), 1.4, 0.4, {"rise": 0.7, "drag": 2.0})
 	_embers(root, 20 + 5 * f, Vector3(0, 0.4, 0) * sc, 1.0 * sc, 2.6 * sc, 1.5)
@@ -256,14 +249,12 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The fire burns down. The bear is already lying round them, so only the light
 ## goes: a last few embers, and one hare that sits a moment before it leaves.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	_fire(root, 4, 0.5 * sc, 0.35 * sc, 0.5 * sc, 0.8, 0.1)
 	# They sit down hard at 0.46 s, and have tipped over by 1.42.
 	PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(7, 0.45 * sc, 0.4 * sc, 1.1, 0.3, 0.44), 0.7, 0.35, {"drag": 3.0})
 	_embers(root, 12, Vector3(0, 0.4, 0) * sc, 0.8 * sc, 1.3 * sc, 1.1, 0.44)
 	PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(6, 0.6 * sc, 0.35 * sc, 0.7, 0.25, 1.32), 0.7, 0.3, {"drag": 3.0})
 	MomentKit.later(root, 1.57, func() -> void:
-		SkinKit.painting = null
 		PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(6, 0.4 * sc, 0.55 * sc, 0.3, 0.9), 1.3, 0.4, {"rise": 0.6, "drag": 2.0})
 		_embers(root, 18, Vector3(0, 0.15, 0) * sc, 0.9 * sc, 1.9 * sc, 1.3)
 		Heroes.chase(root, _shade("hare"), [[Vector3(-0.1, 0, 0.2) * sc, Vector3(2.4, 0, -0.5) * sc, 0.45 * sc, 0.3, 1.0]], 0.7 * sc, 3.0)

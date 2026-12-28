@@ -4,7 +4,7 @@ class MockService extends GameAccountService:
 	var calls: Array[Dictionary] = []
 	var retry_first := true
 
-	func _request(path: String, body := "") -> Dictionary:
+	func fetch(path: String, body := "") -> Dictionary:
 		calls.append({"path": path, "body": JSON.parse_string(body)})
 		if retry_first:
 			retry_first = false

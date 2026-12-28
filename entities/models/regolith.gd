@@ -10,7 +10,6 @@ var _leg_l: Node3D
 var _leg_r: Node3D
 var _drill_arm: Node3D
 var _drill: Node3D
-var _rev := 0.0
 var _clamp_arm: Node3D
 var _jaw_a: Node3D
 var _jaw_b: Node3D

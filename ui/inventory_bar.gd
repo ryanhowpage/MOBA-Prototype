@@ -51,6 +51,7 @@ var sell_enabled := false
 var _slots: Array = []
 ## The relic slot (same entry shape as _slots), or {} before _ready.
 var _relic_slot := {}
+var _relic_shown := []  # what the relic slot shows, so it's set again only when that changed
 ## Relic id and tier the slot last showed, to flash it when either changes.
 var _relic_seen := ""
 ## Ticks (ms) when the relic slot's flash started; 0 = none running.
@@ -303,8 +304,14 @@ func _refresh_relic(s: Dictionary) -> void:
 			_relic_flash_at = 0
 		else:
 			glow = (1.0 - t) * (0.5 + 0.5 * cos(t * TAU * 3.0))
-	_relic_style(b, rim, r != null, glow)
+	# Active relics and passives with an internal cooldown (Bastion Field) shade while recharging.
+	var cd_left := maxf(0.0, float(champ.get("relic_ready_at")) - Game.match_time)
 	var tip_shown := b.is_hovered()
+	var shows := [r, tier, pending, glow, ceili(cd_left), Keybinds.version]
+	if shows == _relic_shown and not tip_shown:
+		return
+	_relic_shown = shows
+	_relic_style(b, rim, r != null, glow)
 	if r == null:
 		icon.texture = null
 		icon.visible = false
@@ -325,8 +332,6 @@ func _refresh_relic(s: Dictionary) -> void:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	l.text = ROMAN[tier - 1]
 	_font_color(l, rim.lightened(0.3))
-	# Active relics and passives with an internal cooldown (Bastion Field) shade while recharging.
-	var cd_left := maxf(0.0, float(champ.get("relic_ready_at")) - Game.match_time)
 	if r.active:
 		key.visible = true
 		key.text = Keybinds.short_label("relic_active", "")

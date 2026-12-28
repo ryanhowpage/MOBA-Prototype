@@ -13,7 +13,7 @@ extends RefCounted
 ##   pod_land(pos)                   impact dust and ring
 ##   pod_model(team_col)             the pod on the ground (a Node3D to parent)
 ##   pod_open(pod_node)              supplies burst out when an ally takes some
-##   pod_break(pod_node, pos)        the pod comes apart: spent, broken or out of time
+##   pod_break(pos)                  the pod comes apart: spent, broken or out of time
 ##   walker_drop(pos, secs, team_col) dropship lowering the walker on cables
 ##   walker_model(team_col)          the Siege Walker body (a Node3D to parent)
 ##   walker_step(model)              one stomp: leg swing + dust puff

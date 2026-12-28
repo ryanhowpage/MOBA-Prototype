@@ -196,10 +196,3 @@ func _death_extra(d: float) -> void:
 	_ring.position.y = 1.0 - 0.79 * bow
 	_ring.rotation = Vector3(0, 1.7 * heavy, 0)
 	_ring.scale = Vector3.ONE * (1.0 - 0.997 * bow)
-
-
-func on_revive() -> void:
-	super()
-	props["mold"].visible = false
-	if fx != null:
-		fx.visible = true
