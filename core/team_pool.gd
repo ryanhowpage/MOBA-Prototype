@@ -8,6 +8,10 @@ extends RefCounted
 var rules: TeamRules
 ## Pool gold per team (floats, so the bonus on small gains isn't rounded away).
 var gold := [0.0, 0.0, 0.0]
+## Per team: source -> gold the pool gained from it this match: "bonus" (the
+## share on top of what players earn), "drone", "reactor" and "cell". Refunds
+## don't count. The server's simulation only.
+var gained := [{}, {}, {}]
 ## Per team: the relay cells it stores (core/team_cells.gd), one entry each:
 ## the Voyager who earned it. An online client only knows how many (nulls).
 var cells := [{"power": [], "signal": []}, {"power": [], "signal": []}, {"power": [], "signal": []}]
@@ -19,10 +23,11 @@ func _init(r: TeamRules) -> void:
 	rules = r
 
 
-func add(team: int, amount: float) -> void:
+func add(team: int, amount: float, source := "other") -> void:
 	if not Game.is_team(team) or amount <= 0.0:
 		return
 	gold[team] += amount
+	gained[team][source] = gained[team].get(source, 0.0) + amount
 
 
 ## Whole gold the team's pool holds.

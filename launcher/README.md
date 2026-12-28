@@ -19,7 +19,9 @@ How installation works:
    patch notes, and every file with its size and SHA-256 hash.
 2. Compares it with what is installed and downloads only the files that changed
    (3 at a time, continuing one that is cut off, and keeping finished ones if
-   an update was interrupted).
+   an update was interrupted). A download below 1 MB a second for 15 seconds
+   continues on a new connection, up to 3 times a file, because one connection
+   can get stuck while the player's line is fine.
 3. Checks every downloaded file's size and hash before using it.
 4. Refuses to swap files while that version of the game is running.
 5. Moves the new files into place, removes files the old build had and the new
@@ -59,8 +61,45 @@ settings next to itself, starts the game with `-- --spectator`, which opens on
 live matches and replays (`core/spectator_app.gd`, `ui/spectator_home.gd`), and
 updates itself from `spectator/latest.json`. It opens only builds whose manifest
 lists the `spectator` feature (`build_features` in `tools/launcher_publish.py`);
-Main does not until Ryan opens LIVE to casters. Raise `SpectatorVersion` in
-`flavor.go` to publish a new one; `Version` is the launcher's and stays as it is.
+Main does not until Ryan opens LIVE to casters. Publishing it is on
+hold until Ryan opens the new app to casters: `publish-launcher-app.yml` says how.
+After that, raise `SpectatorVersion` in `flavor.go` to publish a new one;
+`Version` is the launcher's and stays as it is.
+
+The Spectator is also the stream app: built with `-tags studio` it carries
+`stream/` (see its README) and its window shows that package's page
+(`studio_windows.go`), with the launcher's part bound in. It has two modes.
+**Cast** runs the stream of a match you spectate. **Play** runs the stream of
+your own matches and of work on the game, as the Relay Stream app did. Play
+shows only on a PC where Relay Stream was used, or when the app was started once
+with `-play`; everybody else sees only Cast.
+
+To try a build before it is published, run `./build.sh test`: the copy
+is called "Test Copy" and never replaces itself with the published app. Put
+it next to the installed `RelaySpectator.exe` to use the same games.
+
+## The Relay Replays
+
+`RelayReplays.exe` (`replays/`) opens replays of past versions. A replay plays
+only in a build with the network protocol it was recorded with, so the app reads
+the protocol and commit from the `.rrep` file, finds the matching build in the
+replay archive, downloads it once into `replay versions\builds\` next to itself,
+and starts it with the replay. It lists the replays in the game's own folders and
+in any folder a replay was opened from. LIVE replays need nothing else; DEV ones
+need the tester code.
+
+Old builds have no switch for opening a replay. The app writes an `override.cfg`
+next to the build's exe, which makes Godot load one more script
+(`replays/opener.gd`); it waits for the menu and calls `ReplayPlayer.play`. So
+`ReplayPlayer.play(tree, path)` and the node name `ReplayPlayer` must stay. Each
+old build runs with its own data folder (`replay versions\data\`), with a copy of
+the player's screen, sound and key settings, so it can't change the real ones.
+
+The archive is a list per channel, `channels/archive*/index.json`, kept by
+`tools/replay_archive.py`: every LIVE build, and for DEV and Voyager Test the
+newest build of each protocol. Publishing adds each build to it, and `prune` never
+deletes a listed build. `replay_archive.py keep` pins a build for an event. Raise
+`Version` in `replays/app.go` to publish a new app.
 
 ## The update server
 
@@ -73,6 +112,7 @@ channels/main/manifest.json            Main (LIVE) build
 channels/beta-<code>/manifest.json     DEV build (private: needs the tester code)
 channels/vtest-<code>/manifest.json    Voyager Test build (same code)
 channels/<channel>/history/<v>.json    every published build, for rollback
+channels/archive*/index.json           which build plays which replays
 objects/<ab>/<sha256>                  each file, stored once by its hash
 launcher/latest.json                   newest launcher (self-update)
 launcher/RelayLauncher.exe             stable download link for new players
@@ -209,7 +249,7 @@ keys): files are written there, and a launcher with a `launcher.cfg` line
 
 ```
 cd launcher
-./build.sh            # Go 1.26+; writes build/RelayLauncher.exe
+./build.sh            # Go 1.26+ and windres; writes the three Windows apps to build/
 go test ./...         # updater tests (install, incremental update, damaged
                       # downloads, unsafe paths, no update while running)
 ```
@@ -222,9 +262,10 @@ The window is an HTML page (`ui.html`) shown through Microsoft Edge WebView2,
 which comes with Windows 10 and 11. On a PC without it the launcher offers
 Microsoft's installer. The page is laid out at 1120x680 and zoomed to the
 window, which follows the Windows display scale and shrinks on small screens.
-`page.go` writes the files in `assets/` into the page: Latin subsets of the
-game's fonts (made with `pyftsubset` from `art/fonts/`), the logo, and the art
-shown when a build has no pictures of its own.
+`page.go` writes these files into the page: from `shared/`, Latin subsets of the
+game's fonts (made with `pyftsubset` from `art/fonts/`) and `page.js`, the
+news, account and crash question code that the Spectator's page loads too; from
+`assets/`, the logo and the art shown when a build has no pictures of its own.
 
 To try a launcher before it is released, run `RelayLauncher.exe -preview`: it
 skips updating itself to the published one.

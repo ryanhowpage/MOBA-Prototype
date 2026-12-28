@@ -29,6 +29,9 @@ extends CanvasLayer
 ## Window that OBS captures: one bar on top (ui/broadcast_bar.gd), no hints or
 ## messages, and the buttons in a Control Window of its own (C opens it,
 ## ui/control_window.gd).
+## It also has the stats graphics and scenes: Team Stats, Player Card, Head To
+## Head, Damage, Gold Story (in place of the small gold graph), As It Stands,
+## Standings and Player Of The Match (ui/broadcast_graphics.gd).
 ## Every key here is a Spectator action in Settings > Key bindings (scope
 ## "spectate", core/keybinds.gd), rebindable apart from the player's keys;
 ## the letters above are the defaults.
@@ -68,11 +71,15 @@ var _objectives: ObjectiveBoard
 var control: ControlWindow
 ## The Relay Spectator, live matches: shows moments again. Null otherwise.
 var replay: InstantReplay
+## The Relay Spectator's stats graphics and scenes. Null in the game itself.
+var graphics: BroadcastGraphics
 var _app := SpectatorApp.on()
 var net: DedicatedServer
 var _status: Label
 var _help: Label
 var _post_game: PostGameScreen
+var _final_rows: Array = []
+var _match_label := ""
 ## Voyagers in number key order (team by team), rebuilt every frame.
 var _order: Array = []
 ## The auto director is driving the camera.
@@ -165,9 +172,14 @@ func _ready() -> void:
 			replay.hud = self
 			replay.net = net
 			add_child(replay)
+		graphics = BroadcastGraphics.new()
+		graphics.hud = self
+		add_child(graphics)
 		var deck := CasterDeck.new()
 		deck.hud = self
 		add_child(deck)
+		# Its keys work here too.
+		HowItWorks.instance(get_tree())
 		control = ControlWindow.new()
 		control.hud = self
 		add_child(control)
@@ -218,8 +230,11 @@ func _process(delta: float) -> void:
 	var airing := replay != null and replay.on_air()
 	for panel: Control in [_board, _minimap, _feed]:
 		panel.visible = not airing
+	if graphics != null and graphics.covers_scoreboard():
+		_board.hide()
 	_follow_panel.visible = following != null and not airing
 	_follow_panel.champ = following
+	_follow_panel.bonds = MatchBonds.with(following, _order) if following != null else []
 	var world := get_parent() as ClientWorld
 	if world != null:
 		_follow_panel.cooldowns = world.watch_cooldowns.get(following.get_meta("net_id", 0), {}) if following != null else {}
@@ -262,14 +277,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if replay != null and Keybinds.pressed(event, "spectate_replay_recent"):
-		replay.play_recent()
+		replay.press_key("recent")
 	elif replay != null and Keybinds.pressed(event, "spectate_replay_kill"):
-		replay.play_last_kill()
+		replay.press_key("kill")
 	elif replay != null and Keybinds.pressed(event, "spectate_live"):
 		replay.back_to_live()
 	elif control != null and Keybinds.pressed(event, "spectate_control"):
 		control.show()
 		control.grab_focus()
+	elif graphics != null and _graphic_key(event):
+		pass
 	elif Keybinds.pressed(event, "spectate_director"):
 		set_director(not director)
 	elif Keybinds.pressed(event, "spectate_gold_graph"):
@@ -285,6 +302,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## Brings up or takes down the stats graphic whose key this is.
+func _graphic_key(event: InputEvent) -> bool:
+	for what in BroadcastGraphics.ACTIONS:
+		if Keybinds.pressed(event, BroadcastGraphics.ACTIONS[what]):
+			graphics.press(what)
+			return true
+	return false
 
 
 ## The key reminder along the bottom, from the current Spectator binds.
@@ -322,13 +348,16 @@ func _fit_panels() -> void:
 ## the status line moved down under it while it shows.
 func _place_stream() -> void:
 	var c: Dictionary = net.lobby.get("comp", {}) if net != null else {}
+	_stream.comp = c
 	if not _stream_set:
 		_stream_on = _app or StreamBar.wanted(c)
+	if _stream is BroadcastBar and _post_game == null:
+		# The series moves on to its next game with the result.
+		_match_label = _stream.label()
 	# The Tab scoreboard and the post-game screen go over the bar.
 	_stream.visible = _stream_on and not _scores.is_visible_in_tree() and _post_game == null
 	var drop := 0.0
 	if _stream_on:
-		_stream.comp = c
 		_stream.teams = Game.teams()
 		_stream.match_label = net.match_name if net != null else ""
 		var sz := BroadcastBar.size_for(Game.team_count) if _app else StreamBar.bar_size(Game.team_count)
@@ -346,7 +375,7 @@ func _place_stream() -> void:
 	var push := drop + 10.0 if left < 16 + FOLLOW_SIZE.x + 8 else 16.0
 	_follow_panel.position.y = push
 	if _instant_replay != null:
-		_instant_replay.replay_button.position.y = (push + FOLLOW_SIZE.y) * _panels.scale.y + 8
+		_instant_replay.replay_button.position.y = (push + _follow_panel.height()) * _panels.scale.y + 8
 		_instant_replay.full_button.position = _instant_replay.replay_button.position + Vector2(0, _instant_replay.replay_button.size.y + 4)
 	_objectives.position = Vector2(_panels.size.x - 16.0 - ObjectiveBoard.WIDTH, push)
 	if _objectives.visible:
@@ -372,7 +401,7 @@ func _place_board() -> void:
 	var vp := _panels.size
 	# The minimap's corner (wider on one-lane maps), kept free on both sides
 	# so the scoreboard stays centered.
-	var corner := -_minimap.offset_left + 16.0
+	var corner := corner_width()
 	var reserve := corner * 2.0
 	var s := clampf((vp.x - reserve) / full.x, 0.55, 1.0)
 	_board.size = full
@@ -389,6 +418,55 @@ func _place_board() -> void:
 	_help.offset_top = _help.offset_bottom - maxf(20.0, _help.get_minimum_size().y)
 
 
+func corner_width() -> float:
+	return -_minimap.offset_left + 16.0
+
+
+## Where the followed player's panel ends.
+func follow_bottom() -> float:
+	return (_follow_panel.position.y + _follow_panel.height()) * _panels.scale.y if _follow_panel.visible else 0.0
+
+
+## Room under a graphic in the scoreboard's place, clear of a replay's bar.
+func bottom_margin() -> float:
+	return 8.0 + (ReplayPlayer.STRIP_HEIGHT if watching_replay() else 0.0)
+
+
+## Playing a recorded match, not a live one.
+func watching_replay() -> bool:
+	return net != null and net.replaying
+
+
+func match_over() -> bool:
+	return _post_game != null
+
+
+## Every player's post-game row, or [] before the match is over.
+func final_rows() -> Array:
+	return _final_rows
+
+
+## What the server adds for the stats graphics (WatchFeed.stats).
+func stats() -> Dictionary:
+	var world := get_parent() as ClientWorld
+	return world.watch_stats if world != null else {}
+
+
+## Team `t`'s tournament name, or its color.
+func team_name(t: int) -> String:
+	return _stream.team_name(t)
+
+
+## Each side's tournament name as the event service knows it.
+func event_names() -> Array:
+	return _stream.comp.get("team_names", [])
+
+
+## "Upper Final · Game 2 · Best Of 3" of the match on screen.
+func match_label() -> String:
+	return _match_label
+
+
 ## Follows `c` (a Voyager), or frees the camera where it is (null). Either
 ## way the camera is ours again, so the director stops.
 func set_follow(c) -> void:
@@ -396,6 +474,8 @@ func set_follow(c) -> void:
 		director = false
 		notice("Auto director off", DarkRelay.UI_LINE)
 	following = c
+	if c != null and graphics != null:
+		graphics.pick(c)
 	if c == null and cam != null:
 		cam.follow = null
 		cam.locked = false
@@ -434,6 +514,8 @@ func voyagers() -> Array:
 ## camera stays on whoever it was following).
 func set_director(on: bool) -> void:
 	director = on
+	if graphics != null and on:
+		graphics.picked = null
 	_shot_time = DIRECTOR_HOLD
 	_director_left = 0.0
 	notice("Auto director %s" % ("on" if on else "off"), DarkRelay.UI_LINE)
@@ -520,17 +602,26 @@ func _sample_gold(delta: float) -> void:
 ## first team's lead (negative when behind). More: each team against the
 ## average of all of them.
 func gold_lines() -> Dictionary:
-	var teams: Array = Scoreboard.display_teams()
+	return leads(gold_history, Scoreboard.display_teams(), stats().get("out_at", []))
+
+
+## The same for any `history` of [match second, {team: gold}]. With three teams,
+## one knocked out at `out_at` stops there, and the others are compared with
+## each other from then on.
+static func leads(history: Array, teams: Array, out_at: Array = []) -> Dictionary:
 	var out := {}
 	if teams.size() == 2:
-		out[teams[0]] = gold_history.map(func(s): return float(s[1].get(teams[0], 0) - s[1].get(teams[1], 0)))
+		out[teams[0]] = history.map(func(s): return float(s[1].get(teams[0], 0) - s[1].get(teams[1], 0)))
 		return out
 	for t in teams:
-		out[t] = gold_history.map(func(s):
-			var sum := 0.0
-			for tt in teams:
-				sum += s[1].get(tt, 0)
-			return float(s[1].get(t, 0)) - sum / teams.size())
+		out[t] = []
+	for s in history:
+		var playing := teams.filter(func(t: int) -> bool: return t >= out_at.size() or out_at[t] < 0 or s[0] <= out_at[t])
+		var sum := 0.0
+		for t in playing:
+			sum += s[1].get(t, 0)
+		for t in playing:
+			out[t].append(float(s[1].get(t, 0)) - sum / playing.size())
 	return out
 
 
@@ -611,7 +702,8 @@ func _draw_graph() -> void:
 	for t in lines:
 		var pts := PackedVector2Array()
 		var vals: Array = lines[t]
-		for i in n:
+		# A team that is out has a shorter line.
+		for i in vals.size():
 			pts.append(Vector2(plot.position.x + plot.size.x * i / float(n - 1),
 				mid - (vals[i] / peak) * plot.size.y / 2.0))
 		var col := Game.team_color(t)
@@ -619,12 +711,12 @@ func _draw_graph() -> void:
 			# One line: the first team's color above the middle, the
 			# other's below.
 			col = Game.team_color(teams[0]) if vals[-1] >= 0.0 else Game.team_color(teams[1])
-		_graph.draw_polyline(pts, col, 2.0, true)
-	var now: float = lines[lines.keys()[0]][-1]
-	var lead_text := ""
+		if pts.size() > 1:
+			_graph.draw_polyline(pts, col, 2.0, true)
 	if teams.size() == 2:
+		var now: float = lines[teams[0]][-1]
 		var ahead: int = teams[0] if now >= 0.0 else teams[1]
-		lead_text = "%s +%s" % [Game.team_name(ahead), Scoreboard.fmt_gold(int(absf(now)))]
+		var lead_text := "%s +%s" % [Game.team_name(ahead), Scoreboard.fmt_gold(int(absf(now)))]
 		_graph.draw_string(font, Vector2(GRAPH_SIZE.x - 232, 20), lead_text, HORIZONTAL_ALIGNMENT_RIGHT, 220, 13,
 			Game.team_color(ahead).lightened(0.25))
 	_graph.draw_string(font, Vector2(plot.end.x - 120, plot.end.y + 10), "±%s" % Scoreboard.fmt_gold(int(peak)),
@@ -636,6 +728,7 @@ func _draw_graph() -> void:
 func _on_match_ended(winner_team: int) -> void:
 	var rows: Array = net.final_stats if net != null and not net.final_stats.is_empty() \
 		else MatchStats.summary_rows(winner_team)
+	_final_rows = rows
 	_post_game = PostGameScreen.new()
 	_post_game.winner_team = winner_team
 	_post_game.online = true
@@ -670,6 +763,9 @@ func rewound() -> void:
 	if _post_game != null:
 		_post_game.get_parent().queue_free()
 		_post_game = null
+		_final_rows = []
+	if graphics != null:
+		graphics.rewound()
 	_feed.clear_lines()
 	while not gold_history.is_empty() and float(gold_history.back()[0]) > Game.match_time:
 		gold_history.pop_back()

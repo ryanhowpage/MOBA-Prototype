@@ -7,12 +7,15 @@ extends Control
 const SIZE := Vector2(420, 172)
 const ICON := 46.0
 const ITEM := 30.0
+const BOND_H := 24.0
 const COL_HP := Color(0.35, 0.85, 0.4)
 
 var champ = null
 ## {key: the match second the ability is ready} (WatchFeed.read_cooldowns).
 ## Empty when the recording or server doesn't say: the icons then show no state.
 var cooldowns := {}
+## The marked bonds they are part of (MatchBonds.with), named along the bottom.
+var bonds: Array = []
 
 var _rate := RedrawRate.new(30.0)
 
@@ -26,6 +29,11 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if visible and _rate.due():
 		queue_redraw()
+
+
+## The panel's height with a line for the bonds, if there are any.
+func height() -> float:
+	return SIZE.y + (BOND_H if not bonds.is_empty() else 0.0)
 
 
 ## What the ability's icon says: "" when ready, the seconds left, or null for
@@ -48,8 +56,8 @@ func _draw() -> void:
 	var col := Game.team_color(champ.team)
 	var box := DarkRelay.panel_style(Color(DarkRelay.HULL_EDGE, 0.9), 1, 10)
 	box.bg_color.a = 0.9
-	draw_style_box(box, Rect2(Vector2.ZERO, SIZE))
-	draw_rect(Rect2(0, 10, 4, SIZE.y - 20), col)
+	draw_style_box(box, Rect2(0, 0, SIZE.x, height()))
+	draw_rect(Rect2(0, 10, 4, height() - 20), col)
 	var face := Rect2(16, 16, 104, 104)
 	draw_rect(face, DarkRelay.INSET)
 	var tex: Texture2D = AbilityIcons.portrait(champ.data) if champ.data != null else null
@@ -77,6 +85,14 @@ func _draw() -> void:
 	draw_string(small, Vector2(100, 148), "%s gold" % Scoreboard.fmt_gold(Scoreboard.net_worth(champ)), HORIZONTAL_ALIGNMENT_LEFT, items_x - 104, 14, DarkRelay.GOLD)
 	for slot in Inventory.ITEM_SLOTS:
 		_item(Rect2(items_x + slot * (ITEM + 4.0), 128, ITEM, ITEM), slot)
+	var bond_x := 16.0
+	var bond_w := (SIZE.x - 30.0) / maxf(1.0, bonds.size())
+	for b in bonds:
+		var tint := MatchBonds.color(b.kind)
+		Champion.BOND_ICONS.draw(self, b.kind, Vector2(bond_x + 7, 178), 6.5, tint)
+		var said := MatchBonds.line(b, champ) if bonds.size() == 1 else MatchBonds.short(b, champ)
+		draw_string(DarkRelay.ui_font(600), Vector2(bond_x + 20, 183), _fit(DarkRelay.ui_font(600), said, 14, bond_w - 26), HORIZONTAL_ALIGNMENT_LEFT, bond_w - 24, 14, tint.lightened(0.2))
+		bond_x += bond_w
 
 
 func _ability(r: Rect2, key: String) -> void:

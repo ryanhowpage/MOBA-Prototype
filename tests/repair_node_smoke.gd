@@ -28,7 +28,7 @@ func _run() -> void:
 	for i in 5:
 		await get_tree().process_frame
 	var nodes: Array = Game.map_info.get("repair_nodes", [])
-	check(nodes.size() == 4, "four Repair Nodes")
+	check(nodes.size() == 6, "six Repair Nodes")
 	var spots := {}
 	for n in nodes:
 		var p := Vector2(n.global_position.x, n.global_position.z)
@@ -54,7 +54,9 @@ func _run() -> void:
 			prev = q
 		ok = ok and not Game.walls.crosses(prev, out, 0.6)
 		check(ok, "walk from the Repair Node out to the " + name)
-	check(spots.size() == 2, "nodes are mirror images")
+	check(spots.size() == 3, "nodes are mirror images")
+	for p in [Vector3(29.5, 0, 48.5), Vector3(-29.5, 0, -48.5)]:
+		check(nodes.any(func(n: RepairNode) -> bool: return Game.flat_dist(n.global_position, p) < 0.1), "a node in the pocket at %s" % p)
 	var n: RepairNode = nodes[0]
 	var me: Champion = Game.player
 	Game.match_time = 10.0

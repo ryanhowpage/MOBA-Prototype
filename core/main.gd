@@ -88,7 +88,8 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	var picked_map = select.get("picked_map")
 	Game.picked_map = picked_map if picked_map is String else ""
 	Game.picked_bot_champions = select.bot_champions.duplicate(true)
-	Game.picked_random_bots = select.get("random_bots") == true
+	# The Delta has no usual teams: bots you didn't pick play random Voyagers.
+	Game.picked_random_bots = select.get("random_bots") == true or SETUP.team_count() == 3
 	var prime := SETUP.team_count() == 2 and MatchSetup.two_team_map(team_size, Game.picked_map) == MatchSetup.MAP_PRIME
 	Game.picked_bot_lanes = select.bot_lanes.duplicate(true) if prime else [[], [], []]
 	var ids = select.get("relic_ids")
@@ -536,9 +537,11 @@ func _spawn_wave() -> void:
 			Game.reactor().take_wave(team, mults)
 		for li in Game.lanes.size():
 			# Triangle: each base sends waves down its own two lanes only.
-			if not Game.lanes[li].has_team(team):
+			# (The side lane fills two slots; each team spawns at its own end.)
+			if not Game.lanes[li].has_team(team) or map_info[team]["minion_spawns"][li] == null:
 				continue
-			# Last team standing: nothing left to push toward a knocked-out team.
+			# Last team standing without a side lane (ModeRules.final_duel_side_lane):
+			# nothing left to push toward a knocked-out team.
 			if Game.is_eliminated(Game.lanes[li].enemy_of(team)):
 				continue
 			for i in kinds.size():
@@ -554,6 +557,9 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	# team or the one down this lane was knocked out since the wave began.
 	if Game.is_eliminated(team) or Game.is_eliminated(lane.enemy_of(team)):
 		return
+	var spawn = map_info[team]["minion_spawns"][lane_index]
+	if spawn == null:
+		return
 	var m := Minion.new()
 	m.configure(kind, team)
 	m.lane_z = randf_range(-1.2, 1.2)
@@ -561,18 +567,17 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	# Behind a fallen enemy gate, this team's minions come out as super minions.
 	var enemy := lane.enemy_of(team)
 	var layout: MapLayout = TRIANGLE if Game.team_count == 3 else THREE_LANE
-	var final_duel: bool = Game.mode_rules().final_duel_super_minions and Game.in_final_duel()
+	var rules := Game.mode_rules()
+	var final_duel: bool = Game.in_final_duel() and (rules.final_duel_super_minions if lane.parts.is_empty() else rules.final_duel_side_super_minions)
 	if lane.gate_down[enemy] or final_duel or Game.in_overtime():
 		m.make_super(layout.super_minion_hp_mult, layout.super_minion_damage_mult)
 	if not mults.is_empty():
 		m.reinforce(mults["hp"], mults["damage"])
 	# Per-mode lane gold (ModeRules.minion_gold_mult; The Delta pays more).
-	var gold_mult: float = Game.mode_rules().minion_gold_mult
+	var gold_mult: float = rules.minion_gold_mult
 	if gold_mult != 1.0:
 		m.gold_value = int(round(m.gold_value * gold_mult))
 	add_child(m)
-	var spawns: Array = map_info[team]["minion_spawns"]
-	var spawn: Vector3 = spawns[lane_index]
 	m.global_position = spawn + lane.normal_at(lane.progress(spawn)) * m.lane_z
 
 

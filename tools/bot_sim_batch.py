@@ -20,6 +20,8 @@ Options:
   --solo           with --feature: one featured Voyager a seed (rotating),
                    the other nine random and none of the featured ones
   --label TEXT     name for this run on the sim progress dashboard
+  --delta          3v3v3 on The Delta: nine random Voyagers a seed, played three
+                   times so each team has each base once. An even team wins 33%.
 With --out, each finished match is saved right away to <out>.<id>.partial.jsonl. Run the
 same command again after a stop to play only the missing and failed matches. The file goes
 away once --out is written. The id changes with the settings and the game's files, so a
@@ -97,7 +99,7 @@ def run_sim(args, flags):
     return {"error": "no SIM_JSON line", "tail": out[-400:]}
 
 
-def run_one(args, seed, swap, extra_flags=()):
+def run_one(args, seed, swap, extra_flags=(), rotate=None):
     flags = ["--roster-seed=%d" % seed]
     if swap:
         flags.append("--swap-sides")
@@ -106,13 +108,15 @@ def run_one(args, seed, swap, extra_flags=()):
         if args.solo:
             flags.append("--feature-solo")
     if getattr(args, "decision_log_dir", None):
-        stem = f"seed{seed}" + ("_swap" if swap else "")
+        stem = f"seed{seed}" + ("_swap" if swap else "") + (f"_turn{rotate}" if rotate else "")
         flags.append(f"--decision-log={args.decision_log_dir.resolve() / (stem + '.dlog')}")
     flags.extend(getattr(args, "extra", ()))
+    if rotate is not None:
+        flags += ["--delta", "--rotate=%d" % rotate]
     flags.extend(extra_flags)
     r = run_sim(args, flags)
     if "error" in r:
-        return {"roster_seed": seed, "swapped": swap, "error": r["error"]}
+        return {"roster_seed": seed, "swapped": swap, "rotate": rotate or 0, "error": r["error"]}
     return r
 
 
@@ -129,6 +133,7 @@ def main():
     ap.add_argument("--solo", action="store_true", help="with --feature: one featured Voyager a seed, against random Voyagers")
     ap.add_argument("--label", default="", help="name shown on the sim progress dashboard")
     ap.add_argument("--decision-log-dir", type=Path, help="write a decision log per match")
+    ap.add_argument("--delta", action="store_true", help="3v3v3 on The Delta, each seed played from all three bases")
     ap.add_argument("--extra", default="", help="quoted additional sim flags")
     # argparse treats a single quoted --tune-team flag as another option.
     argv = sys.argv[1:]
@@ -138,17 +143,25 @@ def main():
             argv[index:index+2] = ["--extra=" + argv[index+1]]
     args = ap.parse_args(argv)
     args.extra = shlex.split(args.extra)
+    if "--delta" in args.extra:  # the old way to ask for it
+        args.extra.remove("--delta")
+        args.delta = True
+    if args.delta and args.feature:
+        ap.error("--feature is for two teams, not --delta")
     if args.decision_log_dir:
         args.decision_log_dir.mkdir(parents=True, exist_ok=True)
 
-    jobs = [(s, sw) for s in range(args.first, args.first + args.seeds) for sw in (False, True)]
+    seeds = range(args.first, args.first + args.seeds)
+    jobs = [(s, False, (), turn) for s in seeds for turn in range(3)] if args.delta \
+        else [(s, sw) for s in seeds for sw in (False, True)]
     log = partial_log(args, args.out) if args.out else None
     results = []
     if log:
         log.parent.mkdir(parents=True, exist_ok=True)
         results = read_log(log)
-        played = {(r["roster_seed"], r["swapped"]) for r in results}
-        jobs = [j for j in jobs if j not in played]
+        # A job is (seed, swapped), or (seed, False, (), turn) on The Delta.
+        played = {(r["roster_seed"], r["swapped"], r.get("rotate", 0) if args.delta else 0) for r in results}
+        jobs = [j for j in jobs if (j[0], j[1], j[3] if args.delta else 0) not in played]
         if results:
             print("Resuming: %d matches already played, %d to go" % (len(results), len(jobs)), flush=True)
     label = args.label or ("featured: " + args.feature if args.feature else "random rosters")
@@ -163,7 +176,7 @@ def main():
             if log and "error" not in r:
                 with log.open("a", encoding="utf8") as f:
                     f.write(json.dumps(r) + "\n")
-            tag = "seed %d%s" % (r.get("roster_seed", -1), " swapped" if r.get("swapped") else "")
+            tag = "seed %d%s" % (r.get("roster_seed", -1), " swapped" if r.get("swapped") else " turn %d" % r["rotate"] if r.get("rotate") else "")
             if "error" in r:
                 line = "%s: %s" % (tag, r["error"])
             else:
@@ -172,11 +185,11 @@ def main():
             progress.game(r, line)
 
     decided = [r for r in results if "error" not in r and r.get("winner", -1) >= 0 and r.get("rosters")]
-    side_wins = [0, 0]
+    side_wins = [0, 0, 0] if args.delta else [0, 0]
     stats = {}  # voyager -> {games, wins, minutes}
     for r in decided:
         side_wins[r["winner"]] += 1
-        for team, roster in enumerate(r["rosters"][:2]):
+        for team, roster in enumerate(r["rosters"]):
             for v in roster:
                 s = stats.setdefault(v, {"games": 0, "wins": 0})
                 s["games"] += 1
@@ -187,8 +200,9 @@ def main():
         len(results), n, sum(1 for r in results if "error" in r),
         sum(1 for r in results if "error" not in r and r.get("winner", -1) < 0)))
     if n:
-        print("Side wins: blue %d (%.0f%%), red %d. Each roster plays both sides, so this cancels out below." % (
-            side_wins[0], 100.0 * side_wins[0] / n, side_wins[1]))
+        print("Side wins: " + ", ".join("%s %d (%.0f%%)" % (side, wins, 100.0 * wins / n)
+                                        for side, wins in zip(("blue", "red", "green"), side_wins))
+              + ". Each roster plays every side, so this cancels out below.")
     totals = {}
     team_games = 0
     for result in results:
@@ -207,8 +221,8 @@ def main():
         lo, hi = wilson(s["wins"], s["games"])
         table.append({"voyager": v, "games": s["games"], "wins": s["wins"], "win_rate": wr, "low": lo, "high": hi})
     table.sort(key=lambda row: -row["win_rate"])
-    print("Ranges are 95% Wilson intervals. When a roster wins on both sides, its two games are")
-    print("really one result, so treat each Voyager's games as about half as many.")
+    print("Ranges are 95% Wilson intervals. When a roster wins on every side, its games are really")
+    print("one result, so treat each Voyager's games as about %s as many." % ("a third" if args.delta else "half"))
     print("\n%-12s %6s %6s %8s  %s" % ("Voyager", "games", "wins", "win rate", "95% range"))
     for row in table:
         print("%-12s %6d %6d %7.0f%%  %.0f-%.0f%%" % (row["voyager"], row["games"], row["wins"],
@@ -221,7 +235,7 @@ def main():
     items = {}
     slots = 0
     for r in decided:
-        for team, players in enumerate((r.get("inventories") or [])[:2]):
+        for team, players in enumerate(r.get("inventories") or []):
             for pl in players:
                 slots += 1
                 for it in set(pl.get("items", [])):

@@ -152,6 +152,7 @@ ONLINE: dict[str, list[dict]] = {
 	"minimap_online": [srv(SERVER), run(t("minimap_smoke"))],
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],
 	"chat_online": [srv(SERVER, "--team-size=2"), run(t("chat_smoke"))],
+	"side_lane_online_smoke": [srv(QUICK_END, "--map=delta", "--knockout-after=8", "--end-after=150"), run(t("side_lane_online_smoke"))],
 	"restart_smoke": [srv(QUICK_END, "--end-after=12"), run(t("restart_smoke"))],
 	"spectator_delay_online": [
 		srv(SERVER, "--admin-password=ref"),
@@ -189,6 +190,10 @@ ONLINE: dict[str, list[dict]] = {
 		wait(r"DedicatedServer: replay saved"),
 		run(t("spectator_home_smoke"), "--spectator"),
 	],
+	"cup_page_smoke": [
+		srv(SERVER, "--map=prime", "--team-size=1", "--password=pw"),
+		run(t("cup_page_smoke"), "--spectator"),
+	],
 	"tournament_online_smoke": [
 		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--build-check", "--series=3", "--password=pw",
 			"--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
@@ -197,7 +202,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("tournament_online_smoke"), "--partner"),
 	],
 	# A Delta event game: the server's result file goes through the event
-	# service into /event.js and the stream standings page (no hand edits).
+	# service into the public standings (no hand edits).
 	"event_feed_online": [
 		srv(QUICK_END, "--map=delta", "--team-size=1", "--end-after=8", "--event-match=ci:S1R1A",
 			"--team-names=Nova Nine,Iron Comets,Green Static", "--results-dir={tmp}/results"),
@@ -262,7 +267,7 @@ SERVER_ONLY = {
 	"map_choice_smoke", "team_buff_online_smoke", "restart_smoke", "spectator_smoke",
 	"replay_smoke", "replay_share_smoke", "tournament_online_smoke", "watch_bots_smoke",
 	"spectator_home_smoke", "caster_online_smoke", "broadcast_windows_smoke",
-	"instant_replay_smoke", "cast_series_smoke",
+	"instant_replay_smoke", "cast_series_smoke", "cup_page_smoke",
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.

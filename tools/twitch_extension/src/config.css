@@ -1,4 +1,4 @@
-@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url(ChakraPetch-Bold.ttf); }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url(chakra-petch-bold.woff2); }
 * { box-sizing: border-box; margin: 0; }
 body { background: #0B0F1A; color: #E8ECF4; font: 500 15px/1.5 Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 28px; }
 img { width: 72px; }

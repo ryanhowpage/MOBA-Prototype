@@ -16,6 +16,41 @@ extends RefCounted
 const MULTI_KILL_WINDOW := 10.0
 ## Seconds a champion's damage on a tower or objective counts toward its takedown.
 const TAKEDOWN_WINDOW := 10.0
+## Every source gold is recorded under (Game.award_gold), and what it covers.
+const GOLD_SOURCES := {
+	"passive": "Income every Voyager gets over time",
+	"minion": "Minion last hits",
+	"camp": "Jungle monsters and the Prism Koi",
+	"kill": "Voyager kills",
+	"bounty": "Ending a kill streak",
+	"assist": "Assists, with their share of a bounty",
+	"structure": "Towers and gates destroyed",
+	"ruin": "Destroying a recaptured tower: a share of its price",
+	"drone": "Salvage drones and what they drop",
+	"hauler": "The Salvage Hauler",
+	"jammer": "Captured Jammers",
+	"leviathan": "Relay Leviathan and gate fights won",
+	"siege_walker": "Destroying a Siege Walker",
+	"reactor": "Capturing and holding the Delta's Reactor",
+	"elimination": "Knocking out a team",
+	"ward": "Wards destroyed",
+	"pet": "Pets killed",
+	"item": "Items that pay gold",
+	"ability": "Voyager passives that pay gold",
+	"bond": "Bonds that pay gold",
+	"reactor_page": "Reactor Modules that pay gold by themselves",
+	"other": "Anything not listed",
+}
+## The groups screens show the sources in, always in this order. The server
+## sends spectators each team's gold by group (WatchFeed.stats).
+const GOLD_GROUPS := {
+	"Minions": ["minion"],
+	"Towers": ["structure", "ruin"],
+	"Jungle": ["camp"],
+	"Fights": ["kill", "bounty", "assist"],
+	"Objectives": ["drone", "hauler", "jammer", "leviathan", "siege_walker", "reactor", "elimination"],
+	"Income": ["passive", "item", "ability", "ward", "pet", "bond", "reactor_page", "other"],
+}
 
 ## Damage dealt to enemy champions, by type: [kinetic, energy, true].
 var damage_to_champions := [0.0, 0.0, 0.0]
@@ -41,6 +76,8 @@ var shielding_allies := 0.0
 var cc_seconds := 0.0
 ## Gold earned during the match, whatever was spent since.
 var gold_earned := 0.0
+## Where `gold_earned` came from: source (GOLD_SOURCES) -> gold. Adds up to it.
+var gold_by_source := {}
 ## Jungle monsters and objective creatures killed (last hits).
 var monsters := 0
 ## Towers and lane gates destroyed: last hit, or damage in the last TAKEDOWN_WINDOW.
@@ -60,6 +97,46 @@ var spell_crits := 0
 var _spree := 0
 var _multi := 0
 var _last_kill_at := -INF
+
+
+## Adds `amount` earned from `source` (a key of GOLD_SOURCES).
+func note_gold(source: String, amount: float) -> void:
+	if source == "champion":
+		source = "kill"
+	gold_earned += amount
+	gold_by_source[source] = gold_by_source.get(source, 0.0) + amount
+
+
+## Records `amount` already noted under `from` as earned from `to` instead.
+func move_gold(from: String, to: String, amount: float) -> void:
+	gold_by_source[from] = gold_by_source.get(from, 0.0) - amount
+	gold_by_source[to] = gold_by_source.get(to, 0.0) + amount
+
+
+## `sources` with any this version doesn't know (from a newer server) counted
+## under "other".
+static func known_gold(sources: Dictionary) -> Dictionary:
+	var out := {}
+	for key in sources:
+		var known: String = key if GOLD_SOURCES.has(key) else "other"
+		out[known] = out.get(known, 0) + sources[key]
+	return out
+
+
+## Gold per group (GOLD_GROUPS order) in `sources`.
+static func gold_groups(sources: Dictionary) -> Array:
+	sources = known_gold(sources)
+	return GOLD_GROUPS.values().map(func(keys: Array) -> float:
+		return _sum(keys.map(func(key: String) -> float: return float(sources.get(key, 0)))))
+
+
+## `sources` in whole gold, for match records. Empty sources are left out.
+static func whole_gold(sources: Dictionary) -> Dictionary:
+	var out := {}
+	for key in sources:
+		if roundi(sources[key]) > 0:
+			out[key] = roundi(sources[key])
+	return out
 
 
 ## A champion kill landed by this champion at match time `now`.
@@ -176,7 +253,8 @@ static func takedown_champions(u, killer_champ, owner_team: int, only_team := -1
 ## Every champion in the match as a row for the post-game screen, MVP scored.
 ## `winner_team` is -1 while the match is still running. Row keys:
 ##   id, team, name, champion (resource path), class, level, kills, deaths,
-##   assists, cs, monsters, gold, gold_earned, items (ids), damage_to_champions
+##   assists, cs, monsters, gold, gold_earned, gold_by_source (GOLD_SOURCES ->
+##   gold), items (ids), damage_to_champions
 ##   ([kinetic, energy, true]), damage_total, damage_to_structures,
 ##   damage_taken ([kinetic, energy, true]), damage_mitigated, healing,
 ##   healing_allies, shielding, shielding_allies, cc_seconds, towers,
@@ -206,6 +284,7 @@ static func row_of(c) -> Dictionary:
 		"class": c.data.champion_class if c.data != null else "",
 		"level": c.level, "kills": c.kills, "deaths": c.deaths, "assists": c.assists,
 		"cs": c.cs, "monsters": s.monsters, "gold": c.gold, "gold_earned": int(s.gold_earned),
+		"gold_by_source": whole_gold(s.gold_by_source),
 		"items": items,
 		"damage_to_champions": s.damage_to_champions.map(func(v): return roundf(v)),
 		"damage_total": roundf(s.damage_total), "damage_to_structures": roundf(s.damage_to_structures),

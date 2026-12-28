@@ -1,6 +1,6 @@
 # Controls
 
-_Every key and mouse input, the F3 playtest notes and the feedback form. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Every key and mouse input, the F3 playtest notes and the feedback form._
 
 ## Controls
 

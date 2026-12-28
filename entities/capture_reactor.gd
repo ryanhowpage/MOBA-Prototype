@@ -90,7 +90,7 @@ func tick(delta: float) -> void:
 				var held := clampf(opens_at - (Game.match_time - delta), 0.0, delta)
 				for u in Game.voyagers:
 					if is_instance_valid(u) and u.team == last_captor:
-						Game.award_gold(u, held * rules.gold_per_sec, false)
+						Game.award_gold(u, held * rules.gold_per_sec, false, "reactor")
 			if rules.warning_seconds > 0.0 and _warned_for != opens_at and opens_at > Game.match_time \
 					and opens_at - Game.match_time <= rules.warning_seconds:
 				_warned_for = opens_at
@@ -174,11 +174,11 @@ func _capture(t: int) -> void:
 	waves_left[t] = rules.waves
 	for u in Game.voyagers:
 		if is_instance_valid(u) and u.team == t:
-			Game.award_gold(u, rules.gold_each, false)
+			Game.award_gold(u, rules.gold_each, false, "reactor")
 			if u.stats != null:
 				u.stats.objectives += 1
 	if Game.pool != null:
-		Game.pool.add(t, rules.pool_gold)
+		Game.pool.add(t, rules.pool_gold, "reactor")
 	Game.emit_fx("reactor_captured", null, global_position, {"team": t, "sound": rules.captured_sound})
 	captured.emit(t)
 
