@@ -140,20 +140,25 @@ func (e *engine) settings() settings {
 
 // change edits the settings, saves them and updates the sources in OBS.
 func (e *engine) change(f func(*settings) error) error {
+	if err := e.saveChange(f); err != nil {
+		return err
+	}
+	return e.apply()
+}
+
+func (e *engine) saveChange(f func(*settings) error) error {
 	e.mu.Lock()
+	defer e.mu.Unlock()
 	next := e.set
 	next.Steps = slices.Clone(e.set.Steps)
 	if err := f(&next); err != nil {
-		e.mu.Unlock()
 		return err
 	}
 	if err := saveSettings(e.file, next); err != nil {
-		e.mu.Unlock()
 		return err
 	}
 	e.set = next
-	e.mu.Unlock()
-	return e.apply()
+	return nil
 }
 
 // apply brings OBS in line with the settings as they are now, if they changed
@@ -326,9 +331,6 @@ func (e *engine) build(c *obsClient, reset bool) error {
 		for _, scene := range set.scenes() {
 			set = set.withoutChanges(scene)
 		}
-		e.mu.Lock()
-		e.set.Parts = set.Parts
-		e.mu.Unlock()
 	}
 	if set.Mode == modeCast {
 		if _, err := openCollection(c, castCollection, false, e.busy); err != nil {
@@ -381,8 +383,14 @@ func (e *engine) build(c *obsClient, reset bool) error {
 		*theirs = own
 	}
 	e.mu.Lock()
-	e.set.Layout, e.set.SoundReady = layoutVersion, true
-	err = saveSettings(e.file, e.set)
+	next := e.set
+	next.Layout, next.SoundReady = layoutVersion, true
+	if reset && set.Mode == modePlay {
+		next.Parts = set.Parts
+	}
+	if err = saveSettings(e.file, next); err == nil {
+		e.set = next
+	}
 	e.pc, e.mic = pc, mic
 	e.obsState, e.obsNote = obsReady, ""
 	e.mu.Unlock()
@@ -860,12 +868,12 @@ func (e *engine) outputChanged(event, state string) {
 }
 
 func (e *engine) toggleRecord() error {
+	e.turn.Lock()
+	defer e.turn.Unlock()
 	c, err := e.client()
 	if err != nil {
 		return err
 	}
-	e.turn.Lock()
-	defer e.turn.Unlock()
 	return e.startUp(recordEvent, func() (bool, error) {
 		got, err := c.call("ToggleRecord", nil)
 		return yes(got, "outputActive"), err

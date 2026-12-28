@@ -35,7 +35,7 @@ func (e *engine) state() obj {
 		clips = []clip{}
 	}
 	shown := s
-	shown.Scenes, shown.Parts = nil, nil
+	shown.Parts = nil
 	shown.AlertsURL, shown.CardsSecret, shown.StreamKey = "", "", ""
 	scenes := s.scenes()
 	if s.Mode == modeCast {
@@ -269,8 +269,10 @@ func (e *engine) handler(host string) http.Handler {
 		done(rw, err)
 	})
 	mux.HandleFunc("POST /api/settings", func(rw http.ResponseWriter, r *http.Request) {
-		newKey := false
-		err := e.change(func(s *settings) error {
+		e.turn.Lock()
+		defer e.turn.Unlock()
+		keyChanged := false
+		err := e.saveChange(func(s *settings) error {
 			was := *s
 			s.Scenes, s.Parts = nil, nil // JSON would write into the shared ones
 			// Only the fields in the request change.
@@ -311,14 +313,18 @@ func (e *engine) handler(host string) http.Handler {
 				if err != nil {
 					return err
 				}
-				s.StreamKey, newKey = locked, true
+				s.StreamKey = locked
 			}
+			keyChanged = s.StreamKey != was.StreamKey
 			s.MusicVolume = min(max(s.MusicVolume, 0), 100)
 			s.StartMinutes = min(max(s.StartMinutes, 0), 120)
 			return nil
 		})
-		if c := e.connected(); err == nil && newKey && c != nil {
+		if c := e.connected(); err == nil && keyChanged && c != nil {
 			err = e.sendKey(c)
+		}
+		if err == nil {
+			err = e.apply()
 		}
 		done(rw, err)
 	})

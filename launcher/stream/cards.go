@@ -152,18 +152,22 @@ var (
 )
 
 // wantsTips says whether Viewer Cards are on and set up.
-func (e *engine) wantsTips() bool {
-	s := e.settings()
+func (e *engine) wantsTips() bool { return e.settings().wantsTips() }
+
+func (s settings) wantsTips() bool {
 	return s.Mode == modePlay && s.Cards && s.CardsClient != "" && s.CardsSecret != "" && s.CardsChannel != ""
 }
 
-func (e *engine) cardKeys() (cardKeys, bool) {
+func (e *engine) cardKeys() (cardKeys, string) {
 	s := e.settings()
-	if !s.Cards || s.CardsClient == "" || s.CardsSecret == "" || s.CardsChannel == "" {
-		return cardKeys{}, false
+	if !s.wantsTips() {
+		return cardKeys{}, ""
 	}
 	secret, err := unprotect(s.CardsSecret)
-	return cardKeys{s.CardsClient, secret, s.CardsChannel}, err == nil
+	if err != nil {
+		return cardKeys{}, "The saved extension secret can't be read. Enter it again in Setup."
+	}
+	return cardKeys{s.CardsClient, secret, s.CardsChannel}, ""
 }
 
 // token is the signed pass Twitch asks an extension's own service for.
@@ -239,14 +243,13 @@ func (e *engine) runCards(url string) {
 	n, last, sent, wait := 0, "", time.Time{}, cardsEvery
 	var good, tried cardKeys
 	for range time.Tick(time.Second) {
-		k, on := e.cardKeys()
-		if k != tried {
-			tried, last, wait = k, "", cardsEvery
-			e.mu.Lock()
-			e.cardsNote = ""
-			e.mu.Unlock()
-		}
+		k, problem := e.cardKeys()
+		on := k != (cardKeys{})
 		e.mu.Lock()
+		if k != tried || !on {
+			tried, last, wait = k, "", cardsEvery
+			e.cardsNote = problem
+		}
 		c, live := e.obs, e.live && e.obsState == obsReady
 		if !on || !live {
 			e.cardsLive = false

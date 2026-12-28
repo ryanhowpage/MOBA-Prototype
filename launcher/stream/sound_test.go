@@ -176,3 +176,37 @@ func TestMusicFile(t *testing.T) {
 		t.Fatal(again)
 	}
 }
+
+func TestRefusedSceneChanges(t *testing.T) {
+	e := playEngine(t, filepath.Join(t.TempDir(), "s.json"), "")
+	f := &fakeOBS{kinds: []string{kind.window, kind.browser, kind.sound, kind.mic, kind.pc}, muted: map[string]bool{}}
+	e.obs, e.obsState = f.dial(t), obsReady
+	move := order{Scene: sceneClaude, Source: srcClaude, X: 100, W: 400, H: 300}
+	if err := e.movePart(move); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want float64) {
+		t.Helper()
+		for _, s := range []settings{e.settings(), loadSettings(e.file)} {
+			if got := s.Parts[sceneClaude][srcClaude].X; got != want {
+				t.Fatalf("saved X = %v, want %v", got, want)
+			}
+		}
+	}
+	check(100)
+	f.refuse = func(request string, d obj) bool { return request == "SetSceneItemTransform" }
+	move.X = 200
+	if e.movePart(move) == nil {
+		t.Fatal("expected a refused move")
+	}
+	check(100)
+	if e.build(e.obs, true) == nil {
+		t.Fatal("expected a refused reset")
+	}
+	check(100)
+	f.refuse = nil
+	if err := e.build(e.obs, true); err != nil {
+		t.Fatal(err)
+	}
+	check(0)
+}
