@@ -37,8 +37,6 @@ const CARD_PORTRAIT := 38
 ## including when UI scaling leaves fewer than 1280x720 logical pixels.
 const DESIGN_SIZE := Vector2(1600, 900)
 const GRID_COLUMNS := 8
-## Rows of cards the champion window shows before it scrolls.
-const GRID_VISIBLE_ROWS := 2
 ## Icon size in the dropdowns and their lists.
 const ICON := 24
 ## Portrait size in the bot Voyager dropdowns.
@@ -47,8 +45,6 @@ const BOT_PORTRAIT := 28
 const MODE_DELTA := -3
 ## Mode dropdown metadata for 5v5 on The Spire (5v5 is Relay Prime otherwise).
 const MODE_SPIRE_FIVE := -4
-const COL_BG := DarkRelay.VOID
-const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 
 ## Set by main.gd before the screen is added.
@@ -86,9 +82,6 @@ var _grid_scroll: ScrollContainer
 var _filter := preload("res://ui/voyager_filter.gd").new()
 var _grid: GridContainer
 var _col: VBoxContainer
-## Rows of cards the champion window shows (GRID_VISIBLE_ROWS, or 1 in a
-## short window).
-var _visible_rows := GRID_VISIBLE_ROWS
 var _root: VBoxContainer
 ## The open bot Voyager picker window, if any (ui/bot_voyager_picker.gd).
 var _bot_picker: Control = null
@@ -110,8 +103,6 @@ var _header := preload("res://ui/voyager_select_header.gd").new()
 var jammer_spots: Array = [-1, -1]
 ## The offline Jammer pick (you are your team's captain; red's bots pick at random).
 var _jammer := JammerPickPanel.new()
-## Tests: run the Jammer pick even before data/jammer_rules.tres exists.
-var jammer_forced := false
 var _jammer_on := false
 var _jammer_left := 0.0
 ## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
@@ -199,6 +190,8 @@ func _ready() -> void:
 	_refresh()
 	_layout.call_deferred()
 	get_viewport().size_changed.connect(_layout)
+	add_to_group("voyager_select")
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_layout)
 	if _guided and marked != "":
 		# The rows have their heights a frame later: bring the marked card up.
 		await get_tree().process_frame
@@ -345,8 +338,6 @@ func _build() -> void:
 	# Utility spells: two of the pool, on D and F.
 	_spell_picker = SpellPicker.new()
 	_spell_picker.button_width = 124.0
-	_spell_picker.show_suggested = false
-	_spell_picker.show_heading = false
 	_spell_picker.ids = spell_ids.duplicate()
 	_spell_picker.changed.connect(_on_spells_changed)
 	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -464,6 +455,8 @@ func _layout() -> void:
 	if _root == null:
 		return
 	var win: Vector2 = get_viewport().get_visible_rect().size
+	offset.y = RankedClient.instance(get_tree()).overlay.menu_room()
+	win.y -= offset.y
 	var k := maxf(0.01, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
 	scale = Vector2(k, k)
 	_fit_root()
@@ -485,7 +478,7 @@ func _fit_root() -> void:
 	if _root == null:
 		return
 	_root.position = Vector2.ZERO
-	_root.size = get_viewport().get_visible_rect().size / scale.x
+	_root.size = (get_viewport().get_visible_rect().size - offset) / scale.x
 	if _bot_picker != null:
 		_bot_picker.position = Vector2.ZERO
 		_bot_picker.size = _root.size
@@ -499,7 +492,7 @@ func _fit_root() -> void:
 
 ## Mouse position in the layer's own (unscaled) coordinates.
 func _local_mouse() -> Vector2:
-	return get_viewport().get_mouse_position() / scale
+	return (get_viewport().get_mouse_position() - offset) / scale
 
 
 func _make_card(i: int, d: ChampionData) -> PanelContainer:
@@ -509,12 +502,10 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 
 
 func _on_card_input(event: InputEvent, i: int) -> void:
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_select(i)
 		if event.double_click:
-			_select(i)
 			_confirm()
-		elif event.button_index == MOUSE_BUTTON_LEFT:
-			_select(i)
 
 
 func _apply_filter() -> void:
@@ -901,11 +892,9 @@ func _confirm() -> void:
 	confirmed.emit(_champions[_selected], _team_size)
 
 
-## The Jammer pick runs before an offline 5v5 match on Relay Prime, once the
-## Jammer objective exists (its rules, data/jammer_rules.tres).
+## The Jammer pick runs before an offline 5v5 match on Relay Prime.
 func _jammer_applies() -> bool:
-	return not online and not FirstMatches.hides("jammer") and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME \
-		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
+	return not online and not FirstMatches.hides("jammer") and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME
 
 
 func _lock_jammer_setup(locked: bool) -> void:
@@ -991,8 +980,7 @@ func _open_spire() -> void:
 		var picks := _spire.picks()
 		Game.picked_spire_lineup = picks.duplicate(true)
 		var chosen: ChampionData = picks[0][0]
-		if not _spells_custom:
-			spell_ids = Spells.default_ids(chosen.champion_class)
+		_sync_spells(chosen)
 		_sync_reactor(chosen)
 		confirmed.emit(chosen, _team_size))
 	# Keep the hidden toggle on the select screen while the draft replaces
@@ -1001,12 +989,20 @@ func _open_spire() -> void:
 	_spire.start()
 
 
+func _sync_spells(pick: ChampionData) -> void:
+	if not _spells_custom:
+		spell_ids = Spells.default_ids(pick.champion_class)
+	_spell_picker.set_class(pick.champion_class)
+	_spell_picker.show_ids(spell_ids)
+
+
 func _display_spire() -> void:
 	var state := _spire.state_for_seat(0, 0)
 	var picked: ChampionData = _spire.seats[0][0].pick
 	_reactor_tile.disabled = picked == null
 	if picked != null:
 		_sync_reactor(picked)
+		_sync_spells(picked)
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
 	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
@@ -1038,7 +1034,7 @@ func _close_spire() -> void:
 	_start.show()
 	_header.mode_label.text = "Offline vs Bots"
 	for child in _board.selection.get_children():
-		if not child.is_queued_for_deletion():
+		if child != _jammer and not child.is_queued_for_deletion():
 			child.show()
 	_build_bots()
 	_refresh()
@@ -1064,10 +1060,7 @@ func _refresh() -> void:
 	var pick: ChampionData = _champions[_selected]
 	if not _relics_custom:
 		relic_ids = Relics.default_loadout(pick.champion_class).map(func(r): return r.id)
-	if not _spells_custom:
-		spell_ids = Spells.default_ids(pick.champion_class)
-	_spell_picker.set_class(pick.champion_class)
-	_spell_picker.show_ids(spell_ids)
+	_sync_spells(pick)
 	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online and not FirstMatches.hides("relics")
 	_spell_picker.visible = not FirstMatches.hides("spells")
 	_sync_relic_picks()
@@ -1217,8 +1210,6 @@ func _sync_relic_picks() -> void:
 
 
 ## Shows each bot slot's resolved champion (the seat title says "Auto" when left on Auto).
-## Champions you or another bot slot (either team) picked are grayed out and
-## marked "(taken)", since each champion plays once per match.
 func _sync_bot_controls(team: int, list: Array) -> void:
 	for slot in mini(_bot_controls[team].size(), list.size()):
 		var c = _bot_controls[team][slot]
@@ -1240,10 +1231,6 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
 		var on_auto = bot_champions[team][slot] == null
 		c.name.text = "Bot %d%s" % [c.slot + 1, "  ·  Auto" if on_auto else ""]
-		for j in _champions.size():
-			var taken := _taken_elsewhere(_champions[j], team, slot)
-			b.set_item_text(j + 1, _champions[j].display_name + (" (Taken)" if taken else ""))
-			b.set_item_disabled(j + 1, taken)
 		var cur = bot_champions[team][slot]
 		b.select(_index_of(cur) + 1 if cur != null else 0)
 
@@ -1252,7 +1239,7 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 func _taken_elsewhere(d: ChampionData, team: int, slot: int) -> bool:
 	if _index_of(d) == _selected:
 		return true
-	for t in bot_champions.size():
+	for t in _teams():
 		for i in mini(bot_champions[t].size(), _team_size):
 			var o = bot_champions[t][i]
 			if (t != team or i != slot) and o != null and (o == d or o.resource_path == d.resource_path):

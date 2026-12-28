@@ -2,7 +2,8 @@
 # release and to the servers' storage (tools/server_publish.py). The game
 # server (a Vultr Chicago instance set up with deploy/server/setup-vps.sh)
 # checks one of them every two minutes (see deploy/server/update-instance.sh):
-#   push to main  -> build and smoke test only (LIVE changes only on Ryan's go)
+#   push to main that changes the game -> build and smoke test only (LIVE
+#                    changes only on Ryan's go)
 #   Run workflow  -> also publish to release server-main -> moba-server@main (UDP 7777)
 # Ryan decides when LIVE changes, so publishing is manual: Actions > Deploy
 # server > Run workflow on main.
@@ -13,6 +14,18 @@ name: Deploy server
 on:
   push:
     branches: [main]
+    # The same "!" folders as publish-launcher.yml: nothing in them is in the build.
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**.md"
+      - "!deploy/**"
+      - "!launcher/**"
+      - "!tests/**"
+      - "!tools/**"
+      - "!.github/**"
+      - "tests/server_smoke.*"
+      - ".github/workflows/deploy-server.yml"
   workflow_dispatch:
 
 concurrency:

@@ -123,7 +123,7 @@ func _match_info() -> Dictionary:
 	for t in Game.teams():
 		sizes[t] = 0
 		kills[t] = 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and not u.is_pet and sizes.has(u.team):
 			sizes[u.team] += 1
 			kills[u.team] += u.kills

@@ -201,8 +201,3 @@ func _death_extra(d: float) -> void:
 		door.transform = mount.affine_inverse() * door.transform
 		dragon.rotation = Vector3(0.09 * snap + 1.04 * chin - 0.37 * rattle, -q * 0.22, 0)
 		jaw.rotation.x = (0.49 * snap + 0.22 * rattle) * (1.0 - chin)
-
-
-func on_revive() -> void:
-	super()
-	_clear_gate()

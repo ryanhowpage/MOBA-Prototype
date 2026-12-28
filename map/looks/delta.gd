@@ -552,7 +552,11 @@ shader_type spatial;
 
 uniform vec3 ember_col : source_color;
 uniform bool fogged = true;
+// Turns per second round the mesh's own upright axis (the roof fans).
+uniform float spin = 0.0;
 varying vec3 world_pos;
+// Where the paint is read: the part at rest, so it turns with the part.
+varying vec3 paint_pos;
 varying vec3 wnormal;
 #NOISE
 #AA
@@ -560,16 +564,21 @@ varying vec3 wnormal;
 #FOG
 
 void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	paint_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float a = fract(TIME * spin) * TAU;
+	mat2 turn = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a)));
+	VERTEX.xz = turn * VERTEX.xz;
+	NORMAL.xz = turn * NORMAL.xz;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	float heat = clamp(1.0 - COLOR.a, 0.0, 1.0);
 	// Edge samples can push a color a hair below zero, which pow() can't take.
 	vec3 base = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
-	vec3 dt = ml_detail(world_pos * 1.7, wnormal);
-	vec3 col = base * dt.x * (0.82 + 0.3 * noise(world_pos.xz * 1.3 + world_pos.y));
+	vec3 dt = ml_detail(paint_pos * 1.7, wnormal);
+	vec3 col = base * dt.x * (0.82 + 0.3 * noise(paint_pos.xz * 1.3 + paint_pos.y));
 	col = mix(col, base * 1.9, dt.y * 0.35);
 	float fog = fogged ? fog_amount(world_pos.xz) : 0.0;
 	// Melt: a dark crust drifting over the glow.
@@ -619,6 +628,7 @@ static func _machinery(root: Node3D, layout: TriangleLayout, h: float) -> void:
 				# opposite sign.
 				mi.rotation.y = -TriangleLayout.team_angle(t)
 				group.add_child(mi)
+	root.add_child(RoofFans.new(layout, h))
 
 
 static func _roof_mesh(kind: int, flip: bool, layout: TriangleLayout, h: float) -> Mesh:
@@ -670,18 +680,75 @@ static func _stacks(k: Kit, h: float) -> void:
 	k.wheel(Vector2(-10.0, 32.2), h, 0.42, COPPER)
 
 
-## By the center: a broad turbine set flat in the roof.
+## The middle of the turbine by the center, in the blue wedge.
+const FAN_AT := Vector2(-11.6, 16.4)
+
+
+## By the center: a broad turbine set flat in the roof. Its blades and hub are
+## a part of their own (_fan) so they can turn.
 static func _turbine(k: Kit, h: float) -> void:
-	var c := Vector2(-11.6, 16.4)
+	var c := FAN_AT
 	k.lathe(c, h, [[2.55, 0.0], [2.55, 0.28], [2.38, 0.42], [2.16, 0.42], [2.1, 0.12]], 32, BONE.lerp(STEEL, 0.5))
 	k.lathe(c, h, [[2.12, 0.1], [0.0, 0.1]], 32, SOOT.darkened(0.35), 0.82)
 	for i in 9:
 		var a := TAU * i / 9.0
 		k.box(c + Vector2(cos(a), sin(a)) * 2.42, Vector2(cos(a), sin(a)), h, Vector3(0.34, 0.5, 0.42), SOOT.lerp(STEEL, 0.3))
-		k.blade(c, Vector2(cos(a), sin(a)), h + 0.16, 0.5, 2.02, 0.62, 0.2, STEEL)
-	k.lathe(c, h, [[0.68, 0.1], [0.62, 0.44], [0.4, 0.56], [0.0, 0.58]], 18, BRASS)
 	k.box(Vector2(-11.7, 19.9), Vector2(0.86, -0.5), h, Vector3(1.8, 0.36, 0.9), SOOT.lerp(STEEL, 0.35))
 	k.tube([Vector2(-9.4, 18.2), Vector2(-9.2, 13.6)], h + 0.2, 0.18, COPPER)
+
+
+## The turning part of the turbine: nine blades on a brass hub, round the origin.
+static func _fan(flip: bool, layout: TriangleLayout) -> Mesh:
+	var kit := Kit.new()
+	kit.place = func(p: Vector2) -> Vector2: return layout.mirror(p) if flip else p
+	for i in 9:
+		var a := TAU * i / 9.0
+		kit.blade(Vector2.ZERO, Vector2(cos(a), sin(a)), 0.16, 0.5, 2.02, 0.62, 0.2, STEEL)
+	kit.lathe(Vector2.ZERO, 0.0, [[0.68, 0.1], [0.62, 0.44], [0.4, 0.56], [0.0, 0.58]], 18, BRASS)
+	return kit.commit()
+
+
+## The six turbine fans, turning slowly in the shader: nothing runs per frame on
+## the processor. They stand still with Settings > Map Atmosphere off.
+class RoofFans extends Node3D:
+	## Turns per second. A whole number of turns fits the hour after which the
+	## shader clock starts over, so the fans never jump.
+	const SPIN := 0.125
+
+	static var _meshes := {}
+	## One per direction: the mirrored fans have mirrored blades, so they turn
+	## the other way.
+	var _mats: Array[ShaderMaterial] = []
+
+	func _init(layout: TriangleLayout, h: float) -> void:
+		name = "RoofFans"
+		for flip in [false, true]:
+			if not _meshes.has(flip):
+				_meshes[flip] = DeltaLook._fan(flip, layout)
+			var m := DeltaLook.part_material()
+			_mats.append(m)
+			var c := layout.mirror(FAN_AT) if flip else FAN_AT
+			for t in Game.TEAMS:
+				var mi := MeshInstance3D.new()
+				mi.name = "Fan%d" % get_child_count()
+				mi.mesh = _meshes[flip]
+				mi.material_override = m
+				# The blades swing a little past the resting mesh's box.
+				mi.extra_cull_margin = 0.1
+				var turn := Basis(Vector3.UP, -TriangleLayout.team_angle(t))
+				mi.transform = Transform3D(turn, turn * Vector3(c.x, h, c.y))
+				add_child(mi)
+
+	func _enter_tree() -> void:
+		_set_on(Display.map_atmosphere)
+		Display.map_atmosphere_changed.connect(_set_on)
+
+	func _exit_tree() -> void:
+		Display.map_atmosphere_changed.disconnect(_set_on)
+
+	func _set_on(on: bool) -> void:
+		for i in _mats.size():
+			_mats[i].set_shader_parameter("spin", (SPIN if i == 0 else -SPIN) if on else 0.0)
 
 
 ## Deep jungle: a cooling yard, ingots racked beside a radiator bank.

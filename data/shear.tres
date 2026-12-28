@@ -125,7 +125,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 script = ExtResource("t_opt")
 display_name = "Searing Cut"
 description = "Finishing Cut also cuts its target's healing by 50% for 3 s."
-ability_mods = {"W": {"heal_cut_pct": 0.5, "heal_cut_duration": 3.0}}
+ability_mods = {"W": {"heal_cut_pct": 0.5}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_15_2"]

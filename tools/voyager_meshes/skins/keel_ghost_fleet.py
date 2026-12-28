@@ -26,16 +26,6 @@ GOLD, DARK = "E2B24A", "141C2A"
 SEA, PALE, BONE = "6FF2CC", "C9FFEC", "D8E8DC"
 
 
-def ring_on_body(y, lift, n=28):
-    out = []
-    for i in range(n + 1):
-        a = 2 * math.pi * i / n
-        rx, rz = keel.section(y)
-        q = 2 / 2.5
-        out.append(Vector((math.copysign(abs(math.sin(a)) ** q, math.sin(a)) * (rx + lift), y, math.copysign(abs(math.cos(a)) ** q, math.cos(a)) * (rz + lift))))
-    return out
-
-
 # ------------------------------------------------------------------ 1, the deckhand
 
 def deckhand(s):

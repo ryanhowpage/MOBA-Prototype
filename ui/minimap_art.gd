@@ -4,7 +4,7 @@ extends RefCounted
 ## of the map's own Lit Hull ground, baked by tools/minimap_art/bake_minimap.tscn
 ## and painted by tools/minimap_art/paint_minimap.py. Each picture covers
 ## exactly the minimap's area (Game.map_half + Minimap.MARGIN), so the minimap
-## draws it full size in place of its flat ground, river, lanes, rocks and
+## draws it full size in place of its flat ground, lanes, rocks and
 ## walls, and keeps drawing every live mark on top.
 ##
 ## Only for real matches: the practice range and the tutorial build their own

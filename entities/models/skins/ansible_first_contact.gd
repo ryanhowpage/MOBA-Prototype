@@ -130,6 +130,8 @@ func _recall_pose(w: float) -> void:
 
 
 func _death_extra(d: float) -> void:
+	if fx != null:
+		fx.visible = true
 	transform = Transform3D.IDENTITY
 	var knees := ease01(d / 0.26)
 	var reach := ease01(d / 0.17)

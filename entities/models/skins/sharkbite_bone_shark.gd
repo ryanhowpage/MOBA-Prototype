@@ -214,4 +214,4 @@ func _death_extra(d: float) -> void:
 func on_revive() -> void:
 	super()
 	_clear_fossil()
-	_apply_form(0.0)
+	_apply_form()

@@ -39,7 +39,6 @@ const REFRESH := 0.25
 const COL_DIM := DarkRelay.TEXT_2
 const RANDOM := "Random Voyager"
 const PORTRAIT := 56.0
-const ROW_ICON := 20.0
 const TABS := ["Voyager", "Game", "Dummies", "Bots"]
 ## Names of the wave sides and kinds (PracticeRange.wave_side / wave_kind).
 const SIDES := ["Both Sides", "Ally Only", "Enemy Only"]
@@ -66,10 +65,12 @@ var _bot_choice := -1
 ## The open portrait picker (BotVoyagerPicker), if any.
 var _picker: Control = null
 var _level_num: Label
-var _max_button: Button
 var _gold_num: Label
 var _builds: OptionButton
 var _checks := {}
+var _key_version := Keybinds.version
+var _key_label: Label
+var _key_buttons := {}
 var _clock: Label
 var _pause_buttons: Array = []
 var _timebar: PanelContainer
@@ -77,8 +78,6 @@ var _dummy_list: VBoxContainer
 var _dummy_head: Label
 var _dummy_rows: Array = []
 var _dummy_sig := "?"
-var _place_chips: Array = []
-var _team_chips: Array = []
 var _new_sliders := {}
 var _card: PracticeDummyCard = null
 ## Waiting for a click on the deck: "" (no), "dummy" or "teleport".
@@ -170,7 +169,7 @@ func _input(event: InputEvent) -> void:
 		return
 	# Alt + click a dummy on the deck opens its settings card.
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
-			and event.alt_pressed and not _over_ui() and practice != null and practice.has_method("dummy_near"):
+			and event.alt_pressed and not _over_ui() and practice != null:
 		var d = practice.dummy_near(_ground(), 2.0)
 		if d != null:
 			get_viewport().set_input_as_handled()
@@ -237,7 +236,7 @@ func _end_pick() -> void:
 
 
 func _place_dummy_at(p: Vector3) -> void:
-	if practice == null or not practice.has_method("place_dummy"):
+	if practice == null:
 		return
 	var s := new_dummy_settings()
 	var d = practice.place_dummy(s, p)
@@ -249,6 +248,19 @@ func _place_dummy_at(p: Vector3) -> void:
 # ------------------------------------------------------------ per frame
 
 func _process(delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_key_version = Keybinds.version
+		_key_label.text = Keybinds.labels("practice_panel")
+		var tips := _tips()
+		for button in _key_buttons.keys():
+			if not is_instance_valid(button):
+				_key_buttons.erase(button)
+				continue
+			button.tooltip_text = tips[_key_buttons[button]]
+		_tab.tooltip_text = tips["Practice Tool"]
+		_checks.free_items.tooltip_text = tips["Free Items"]
+		_checks.last_hit_helper.tooltip_text = tips["Last-Hit Helper"]
+		_checks.meter.tooltip_text = tips["Meter"]
 	for k in _pending.keys():
 		_pending[k] -= delta
 		if _pending[k] <= 0.0:
@@ -276,7 +288,7 @@ func _build() -> void:
 	_tab = Button.new()
 	_tab.text = "Practice Tool"
 	_tab.name = "PracticeTab"
-	_tab.tooltip_text = "Open the Practice Tool. Key: %s" % Keybinds.labels("practice_panel")
+	_tab.tooltip_text = _tips()["Practice Tool"]
 	_tab.focus_mode = Control.FOCUS_NONE
 	_tab.position = Vector2(8, TOP)
 	_tab.pressed.connect(show_panel)
@@ -302,12 +314,12 @@ func _build() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var key := DarkRelay.label(Keybinds.labels("practice_panel"), DarkRelay.FS_MICRO, DarkRelay.TEXT_2)
+	_key_label = key
 	key.add_theme_stylebox_override("normal", DarkRelay.inset_style(DarkRelay.R_CHIP))
 	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(key)
 	var hide_button := _small_button("Hide", toggle)
 	hide_button.name = "PracticeHide"
-	hide_button.tooltip_text = "Fold the Practice Tool to a small tab. Key: %s" % Keybinds.labels("practice_panel")
 	head.add_child(hide_button)
 
 	var tabs := HBoxContainer.new()
@@ -378,8 +390,7 @@ func _build_voyager_page(col: VBoxContainer) -> void:
 	lv.add_child(_small_button("+", func() -> void: _step_level(1)))
 	lv.add_child(_spacer())
 	lv.add_child(_small_button("Level 1", func() -> void: _set_level(1)))
-	_max_button = _small_button("Max (%d)" % Champion.max_level(), func() -> void: _set_level(Champion.max_level()))
-	lv.add_child(_max_button)
+	lv.add_child(_small_button("Max (%d)" % Champion.max_level(), func() -> void: _set_level(Champion.max_level())))
 	col.add_child(lv)
 
 	var gold := _row()
@@ -414,13 +425,13 @@ func _build_voyager_page(col: VBoxContainer) -> void:
 	grid.add_child(_check("infinite_mana", "Infinite Mana", func(on: bool) -> void: PracticeRange.infinite_mana = on,
 		"Mana stays full"))
 	grid.add_child(_check("free_items", "Free Items", func(on: bool) -> void: practice.set_free_items(on),
-		"The shop (%s) opens anywhere on the deck and you always have the gold for anything" % Keybinds.labels("toggle_shop")))
+		_tips()["Free Items"]))
 	grid.add_child(_check("invulnerable", "Invulnerable", func(on: bool) -> void: _act("set_invulnerable", [on]),
 		"You take no damage"))
 	grid.add_child(_check("lock_health", "Lock Health", func(on: bool) -> void: _act("set_lock_health", [on]),
 		"Damage still lands (and shows on the meter) but your health refills at once"))
 	grid.add_child(_check("last_hit_helper", "Last-Hit Helper", func(on: bool) -> void: Game.last_hit_helper = on,
-		"Marks a minion your next basic attack would kill. Key: %s" % Keybinds.labels("toggle_last_hit_helper")))
+		_tips()["Last-Hit Helper"]))
 	col.add_child(grid)
 
 	col.add_child(_section("Actions"))
@@ -491,7 +502,7 @@ func _build_game_page(col: VBoxContainer) -> void:
 	shown.text = "Show Damage Meter"
 	shown.button_pressed = PracticeMeter.shown
 	shown.focus_mode = Control.FOCUS_NONE
-	shown.tooltip_text = "The meter docked on the right. Key: %s" % Keybinds.labels("practice_meter")
+	shown.tooltip_text = _tips()["Meter"]
 	shown.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	shown.toggled.connect(set_meter_shown)
 	_checks["meter"] = shown
@@ -511,7 +522,6 @@ func _build_dummies_page(col: VBoxContainer) -> void:
 		chip.icon = _dot(TrainingDummy.TINTS[k])
 		chip.pressed.connect(func() -> void: place_kind = k)
 		kinds.add_child(chip)
-		_place_chips.append(chip)
 	col.add_child(kinds)
 	var team_row := _row()
 	var team_group := ButtonGroup.new()
@@ -520,7 +530,6 @@ func _build_dummies_page(col: VBoxContainer) -> void:
 		chip.icon = _dot(Game.team_color(t))
 		chip.pressed.connect(func() -> void: place_team = t)
 		team_row.add_child(chip)
-		_team_chips.append(chip)
 	team_row.add_child(_spacer())
 	var place := _small_button("Place At Cursor", func() -> void: start_pick("dummy"))
 	place.name = "PracticePlaceDummy"
@@ -534,7 +543,7 @@ func _build_dummies_page(col: VBoxContainer) -> void:
 		var key: String = spec[0]
 		var row := PracticeDummyCard.slider_row(spec, float(d.get(key, spec[2])), func(v: float) -> void:
 			_new_sliders[key].value_label.text = PracticeDummyCard.value_text(key, v)
-			_pending["new_" + key] = SETTLE)
+			_pending[key] = SETTLE)
 		_new_sliders[key] = row
 		col.add_child(row.box)
 	var flags := _grid(2)
@@ -667,6 +676,10 @@ func _spacer() -> Control:
 ## where the Title Case check reads every string as a label).
 func _tips() -> Dictionary:
 	return {
+		"Practice Tool": "Open the Practice Tool. Key: %s" % Keybinds.labels("practice_panel"),
+		"Free Items": "The shop (%s) opens anywhere on the deck and you always have the gold for anything" % Keybinds.labels("toggle_shop"),
+		"Last-Hit Helper": "Marks a minion your next basic attack would kill. Key: %s" % Keybinds.labels("toggle_last_hit_helper"),
+		"Meter": "The meter docked on the right. Key: %s" % Keybinds.labels("practice_meter"),
 		"-": "One level down",
 		"+": "One level up (skill points to spend as usual)",
 		"Reset": "Gold back to 0",
@@ -699,6 +712,8 @@ func _small_button(text: String, cb: Callable) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = _tips().get(text, "")
+	if text in ["Refill", "Teleport", "Spawn Wave Now", "Place At Cursor", "Spawn Wave", "Hide"]:
+		_key_buttons[b] = text
 	b.custom_minimum_size.y = DarkRelay.H_SM
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.pressed.connect(cb)
@@ -778,7 +793,7 @@ func _section(text: String) -> Control:
 
 
 ## A Voyager card: portrait, name, class line and a button that opens a picker.
-## Returns {box, portrait, name, info, button}.
+## Returns {box, portrait, unknown, name, info}.
 func _voyager_card(button_text: String, tip: String, cb: Callable) -> Dictionary:
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", DarkRelay.inset_style())
@@ -896,10 +911,9 @@ func _random_free() -> ChampionData:
 
 # ------------------------------------------------------------- actions
 
-## Calls the range's `method` with `args` if it has it (false if not).
+## Calls the range's `method` with `args` (false without a range).
 func _act(method: String, args := []) -> bool:
-	if practice == null or not practice.has_method(method):
-		push_warning("Practice Range: %s is not available" % method)
+	if practice == null:
 		return false
 	practice.callv(method, args)
 	_refresh = 0.0
@@ -954,7 +968,7 @@ func _fill_builds() -> void:
 	if _builds == null:
 		return
 	_builds.clear()
-	var names: PackedStringArray = practice.saved_build_names() if practice != null and practice.has_method("saved_build_names") else PackedStringArray()
+	var names: PackedStringArray = practice.saved_build_names() if practice != null else PackedStringArray()
 	_builds.add_item("Load Saved Build" if not names.is_empty() else "No Saved Builds")
 	for n in names:
 		_builds.add_item(n)
@@ -978,34 +992,27 @@ func _add_bot(team: int) -> void:
 
 
 func _apply(key: String) -> void:
-	if practice == null:
-		return
-	if key.begins_with("new_"):
-		var k := key.substr(4)
-		_set_default(k, _new_sliders[k].slider.value)
+	_set_default(key, _new_sliders[key].slider.value)
 
 
 # ------------------------------------------------------ dummy settings
 
 ## The settings new dummies get (PracticeRange.dummy_defaults).
 func _defaults() -> Dictionary:
-	var d = practice.get("dummy_defaults") if practice != null else null
-	return d if d is Dictionary else {}
+	return practice.dummy_defaults if practice != null else {}
 
 
 func _set_default(key: String, value) -> void:
-	var d = practice.get("dummy_defaults") if practice != null else null
-	if d is Dictionary:
-		d[key] = int(value) if key == "level" else value
+	if practice != null:
+		practice.dummy_defaults[key] = int(value) if key == "level" else value
 
 
 ## The settings for the next placed dummy: the defaults with the chosen
 ## kind and team.
 func new_dummy_settings() -> Dictionary:
 	for key in _pending.keys():
-		if key.begins_with("new_"):
-			_pending.erase(key)
-			_apply(key)
+		_pending.erase(key)
+		_apply(key)
 	var s := _defaults().duplicate()
 	s["kind"] = place_kind
 	s["team"] = place_team

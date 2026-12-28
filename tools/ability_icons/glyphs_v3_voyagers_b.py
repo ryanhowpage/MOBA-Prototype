@@ -316,13 +316,13 @@ JETTISON = turn(
 
 # --- Salvor
 
-# A ball and chain dragged along.
-HEAVY_HAUL = (
-    "".join(f'<g transform="rotate(42 {x} {y})">' + line(f"M{x - 7} {y - 6}H{x + 7}A6 6 0 0 1 {x + 7} {y + 6}H{x - 7}A6 6 0 0 1 {x - 7} {y - 6}Z", c, 5) + "</g>"
-            for x, y, c in ((28, 30, STEEL), (42, 43, "ACC")))
-    + disc(74, 74, 34, COAL) + paint("M46 74A28 28 0 0 1 72 46Q58 58 57 82Z", STEEL)
-    + plate("M44 54L56 42L66 52L54 64Z", STEEL)
-    + edge("M52 98A32 32 0 0 0 98 94", "ACC", 5)
+# A chest plate bolted together from three odd bits of wreck.
+SCRAP_PLATING = (
+    plate("M30 12L50 20H78L98 12L114 34L104 58L102 98L64 118L26 98L24 58L14 34Z", COAL)
+    + plate("M26 22L62 26L56 66L22 54L18 36Z", RUST, 4) + paint("M31 28L56 31L54 38L27 35Z", "#c07a50")
+    + plate("M62 24L102 18L110 36L98 74L58 64Z", STEEL, 4) + paint("M68 30L98 25L101 32L67 38Z", "#ffffff")
+    + plate("M28 60L100 70L96 98L64 112L32 96Z", "ACC", 4) + paint("M34 66L92 74L90 80L35 72Z", "#ffffff")
+    + bolts((32, 46), (52, 34), (74, 54), (96, 40), (42, 86), (84, 92))
 )
 
 # The tow hook flies on its line.
@@ -495,7 +495,7 @@ V3 = {
     "breach_passive": MOMENTUM, "breach_q": BREACH_RAM, "breach_w": SHOCKWAVE, "breach_e": ASSAULT, "breach_r": HULL_BREACH,
     "bulkhead_passive": REINFORCED, "bulkhead_q": BLAST_DOOR, "bulkhead_w": SEAL_OFF, "bulkhead_e": PRESSURE_LEAK, "bulkhead_r": DECOMPRESSION,
     "ballast_passive": SECOND_HAUL, "ballast_q": HEAVE, "ballast_w": BALLAST_PLATING, "ballast_e": DEAD_WEIGHT, "ballast_r": JETTISON,
-    "salvor_passive": HEAVY_HAUL, "salvor_q": TOW_LINE, "salvor_w": HULL_PATCH, "salvor_e": MAGCLAMP, "salvor_r": REEL_IN,
+    "salvor_passive": SCRAP_PLATING, "salvor_q": TOW_LINE, "salvor_w": HULL_PATCH, "salvor_e": MAGCLAMP, "salvor_r": REEL_IN,
     "truss_q": ARC_TURRET, "truss_w": BLAST_WALL, "truss_e": TRIPWIRE, "truss_r": KEYSTONE,
     "klaxon_passive": DRAWN_FIRE, "klaxon_q": SIREN_PULSE, "klaxon_w": RED_LIGHT, "klaxon_e": ALL_HANDS, "klaxon_r": RED_ALERT,
     "torque_passive": FLYWHEEL, "torque_q": SPANNER, "torque_w": CLUTCH, "torque_e": LUG_WRENCH, "torque_r": REDLINE,

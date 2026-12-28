@@ -13,6 +13,6 @@ shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman")
 cost = 750
 recipe = ["iron_edge", "quick_gloves"]
 identity = "Kinetic and attack speed"
-description = "A servo feed that chambers the next shot early.\n\nAdvanced item: builds into Pulse Repeater and Burst Capacitor."
+description = "A servo feed that chambers the next shot early."
 attack_damage = 12.0
 attack_speed_pct = 0.15

@@ -171,7 +171,19 @@ func _check_accents() -> void:
 		accents["dummy %d" % k] = TrainingDummy.TINTS[k]
 	for k in accents:
 		var c: Color = accents[k]
-		_check(PropLook.clear_of_teams(c), "%s color keeps %d deg from the team colors" % [k, int(PropLook.ACCENT_GAP_DEG)])
+		_check(_clear_of_teams(c), "%s color keeps %d deg from the team colors" % [k, int(PropLook.ACCENT_GAP_DEG)])
+
+
+## True when `c` keeps ACCENT_GAP_DEG of hue from every team color (or is too
+## pale to read as a hue).
+func _clear_of_teams(c: Color) -> bool:
+	if c.s < 0.35:
+		return true
+	for t in Game.TEAMS:
+		var d := absf(c.h - Game.team_color(t).h) * 360.0
+		if minf(d, 360.0 - d) < PropLook.ACCENT_GAP_DEG:
+			return false
+	return true
 
 
 ## Effect roots spawned into the world (AbilityFx.spawn_root): its nodes.

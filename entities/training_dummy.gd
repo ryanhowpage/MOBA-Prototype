@@ -241,8 +241,8 @@ func _cast_bolt() -> void:
 	var reach: float = abilities[BOLT.key].cast_range
 	var best = null
 	var best_d := reach
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team != team and u.targetable:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team != team and u.targetable:
 			var d := Game.flat_dist(u.global_position, global_position)
 			if d < best_d:
 				best_d = d
@@ -257,8 +257,8 @@ func _cast_bolt() -> void:
 func _fight() -> void:
 	var best = null
 	var best_d := FIGHT_REACH
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team != team and u.targetable:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team != team and u.targetable:
 			var d := Game.flat_dist(u.global_position, home)
 			if d < best_d:
 				best_d = d

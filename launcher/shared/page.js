@@ -146,8 +146,9 @@ function renderBuild(v, label) {
 		row.lastElementChild.textContent = on && (v.busy || button === "Running") ? label : states[id] || "";
 	}
 	const signed = !!(v.player || {}).id;
-	if (signed || v.betaUnlocked) $("codeRow").hidden = true;
-	$("codeBtn").hidden = signed || !!v.betaUnlocked || !$("codeRow").hidden;
+	const hideCode = (signed || v.betaUnlocked) && !v.replaceCode;
+	if (hideCode) $("codeRow").hidden = true;
+	$("codeBtn").hidden = hideCode || !$("codeRow").hidden;
 	$("name").textContent = NAMES[v.channel] || v.label || "";
 	const patch = (v.news || (v.notes || [])[0] || {}).patch;
 	if (patch) $("name").append(" ", el("span", "Patch " + patch));

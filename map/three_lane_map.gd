@@ -153,15 +153,21 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	result["koi"] = koi
 	result["camps"] = camps
 
-	# Repair Nodes: the layout's quadrant mirrored into all four.
-	var nodes: Array = []
+	# Repair Nodes: the layout's quadrant mirrored into all four, then the
+	# side pockets, which red only gets turned half a turn.
+	var spots := PackedVector2Array()
 	for spot in layout.repair_nodes:
-		for q in Terrain._quadrants(spot):
-			var n := RepairNode.new()
-			n.configure(layout)
-			parent.add_child(n)
-			n.global_position = Vector3(q.x, 0, q.y)
-			nodes.append(n)
+		spots.append_array(PackedVector2Array(Terrain._quadrants(spot)))
+	for spot in layout.side_repair_nodes:
+		spots.append(spot)
+		spots.append(-spot)
+	var nodes: Array = []
+	for q in spots:
+		var n := RepairNode.new()
+		n.configure(layout)
+		parent.add_child(n)
+		n.global_position = Vector3(q.x, 0, q.y)
+		nodes.append(n)
 	result["repair_nodes"] = nodes
 
 	Game.map_info = result
@@ -271,9 +277,12 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 
 ## An objective pit: a sunken hex pad with a glowing neutral rim and a label.
 ## The Relay gate's pit (`relay`) gets the Relay floor (the same plate as the
-## arena, see RelayArena.floor_material) and a raised outer lip, so it never
-## reads as lane or jungle deck. Both are visual only: units walk over them.
+## arena, see RelayArena.floor_material), the Salvage drones' pit a scrapyard
+## floor (PrimeLook.salvage_material), and both a raised outer lip, so they
+## never read as lane or jungle deck. All visual only: units walk over them.
 static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay := false) -> void:
+	if not Game.presentation:
+		return
 	var pad := MeshInstance3D.new()
 	var hex := CylinderMesh.new()
 	hex.radial_segments = 6
@@ -282,11 +291,12 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	hex.height = 0.04
 	pad.mesh = hex
 	pad.position = pos + Vector3(0, 0.02, 0)
-	pad.material_override = RelayArena.floor_material(r, true) if relay else Unit.make_ground_mat(Color(DarkRelay.HULL_EDGE, 0.85))
-	if relay:
-		pad.name = "RelayPitFloor"
-		_pit_lip(parent, pos, r)
+	pad.material_override = RelayArena.floor_material(r, true) if relay else PrimeLook.salvage_material(r)
+	pad.name = "RelayPitFloor" if relay else "SalvagePitFloor"
+	_pit_lip(parent, pos, r, "RelayPitEdge" if relay else "SalvagePitEdge")
 	parent.add_child(pad)
+	if not relay:
+		PrimeLook.scrap(parent, pos, r)
 
 	var rim := MeshInstance3D.new()
 	var ring := TorusMesh.new()
@@ -301,15 +311,14 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(rim)
 	# Slow motes circling the rim (the marker style of visuals/npc_cue.gd).
-	if Game.presentation:
-		var motes := Node3D.new()
-		motes.name = "PitMotes"
-		motes.position = pos
-		parent.add_child(motes)
-		var p := NpcFx._emit(motes, {"pos": Vector3(0, 0.08, 0), "col": Color(PIT_GLOW, 0.7), "amount": 10, "life": 3.0,
-			"ring": [r * 0.9, r], "speed": 0.12, "dir": Vector3.UP, "spread": 10.0, "size": 0.18, "damping": 0.0})
-		p.tangential_accel_min = 0.3
-		p.tangential_accel_max = 0.45
+	var motes := Node3D.new()
+	motes.name = "PitMotes"
+	motes.position = pos
+	parent.add_child(motes)
+	var p := NpcFx._emit(motes, {"pos": Vector3(0, 0.08, 0), "col": Color(PIT_GLOW, 0.7), "amount": 10, "life": 3.0,
+		"ring": [r * 0.9, r], "speed": 0.12, "dir": Vector3.UP, "spread": 10.0, "size": 0.18, "damping": 0.0})
+	p.tangential_accel_min = 0.3
+	p.tangential_accel_max = 0.45
 
 	var l := Label3D.new()
 	l.text = label
@@ -322,11 +331,11 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	parent.add_child(l)
 
 
-## The Relay gate pit's edge: a low hex lip just outside the pad, its top
-## glowing, so the pit reads as sunk into the deck. Visual only.
-static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
+## A pit's edge: a low hex lip just outside the pad, its top glowing, so the
+## pit reads as sunk into the deck. Visual only.
+static func _pit_lip(parent: Node3D, pos: Vector3, r: float, node_name: String) -> void:
 	var lip := MeshInstance3D.new()
-	lip.name = "RelayPitEdge"
+	lip.name = node_name
 	var ring := TorusMesh.new()
 	ring.ring_segments = 6
 	ring.rings = 6

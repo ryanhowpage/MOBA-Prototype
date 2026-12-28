@@ -30,7 +30,7 @@ func bind(w webview2.WebView, app *App) {
 		w.Dispatch(func() { w.Eval("window.render && render(" + string(b) + ")") })
 	}
 	w.Bind("launcherSignIn", func() { go app.signIn(openPath) })
-	w.Bind("launcherCancelSignIn", app.cancelSignIn)
+	w.Bind("launcherCancelSignIn", func() { go app.cancelSignIn() })
 	w.Bind("launcherSignOut", func() { go app.signOut() })
 	w.Bind("launcherProfile", func() { go app.profile(false, "") })
 	w.Bind("launcherRename", func(name string) { go app.profile(true, name) })

@@ -2,8 +2,9 @@ extends Node
 ## Headless test for The Delta's look (map/looks/delta.gd): the art never
 ## gets in the way of play. Run from the project folder:
 ##   godot --headless --path . res://tests/delta_look_smoke.tscn
-## Checks: the machinery on the jungle blocks stays on its block and hides no
-## more ground behind it than the block itself does from the game camera; the
+## Checks: the machinery on the jungle blocks, the turning fans included, stays
+## on its block and hides no more ground behind it than the block itself does
+## from the game camera; the fans stop with Map Atmosphere off; the
 ## steam vents are drawn exactly on the brush outlines, low to the ground;
 ## everything past the rim stays below the deck; and a server
 ## (Game.presentation off) builds none of it. Prints PASS/FAIL lines; exits 1
@@ -30,6 +31,7 @@ func _start() -> void:
 	var abyss: String = DeltaLook.abyss_material().shader.code
 	var world := _build()
 	_roofs(world)
+	_fans(world)
 	_brush(world)
 	_apron(world)
 	world.free()
@@ -37,7 +39,7 @@ func _start() -> void:
 	world = _build()
 	var left := []
 	for n in world.find_children("*", "MeshInstance3D", true, false):
-		for part in ["Block", "Roof", "StaticCloud", "SteamBank", "Apron", "DeltaDeck", "DeckRim", "LaneStrip"]:
+		for part in ["Block", "Roof", "Fan", "StaticCloud", "SteamBank", "Apron", "DeltaDeck", "DeckRim", "LaneStrip"]:
 			if n.name.begins_with(part):
 				left.append(n.name)
 		var mat := (n as MeshInstance3D).material_override as ShaderMaterial
@@ -79,8 +81,12 @@ func _roofs(world: Node3D) -> void:
 	var slope: float = CameraRig.BASE_OFFSET.z / CameraRig.BASE_OFFSET.y
 	var off := 0
 	var hiding := 0
-	for mi in roofs.get_children():
-		for v in _verts(mi):
+	var fans := world.find_child("RoofFans", true, false)
+	for mi in roofs.get_children() + (fans.get_children() if fans != null else []):
+		var verts := _verts(mi)
+		if mi.get_parent() == fans:
+			verts = _swept(mi, verts)
+		for v in verts:
 			var p := Vector2(v.x, v.z)
 			var home := -1
 			for i in drawn.size():
@@ -98,6 +104,33 @@ func _roofs(world: Node3D) -> void:
 				hiding += 1
 	_check(off == 0, "no machinery hangs over a block's edge (%d vertices)" % off)
 	_check(hiding == 0, "machinery hides no more ground than its block (%d vertices)" % hiding)
+
+
+## `verts` of a fan at every 5 degrees of a full turn.
+func _swept(fan: MeshInstance3D, verts: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in 72:
+		var turn := Basis(Vector3.UP, TAU * i / 72.0)
+		for v in verts:
+			out.append(fan.global_position + turn * (v - fan.global_position))
+	return out
+
+
+func _fans(world: Node3D) -> void:
+	var fans := world.find_child("RoofFans", true, false)
+	_check(fans != null and fans.get_child_count() == 6, "all six turbines have a fan")
+	if fans == null:
+		return
+	var spins := func() -> Array:
+		return fans.get_children().map(func(f: MeshInstance3D) -> float: return f.material_override.get_shader_parameter("spin"))
+	# Straight to the signal: set_map_atmosphere() would save the setting.
+	Display.map_atmosphere_changed.emit(true)
+	var on: Array = spins.call()
+	_check(on.count(DeltaLook.RoofFans.SPIN) == 3 and on.count(-DeltaLook.RoofFans.SPIN) == 3, "the fans turn, mirrored ones the other way (%s)" % [on])
+	_check(is_zero_approx(fposmod(3600.0 * DeltaLook.RoofFans.SPIN, 1.0)), "a whole number of turns fits the shader clock's hour")
+	Display.map_atmosphere_changed.emit(false)
+	_check(spins.call().count(0.0) == 6, "the fans stand still with Map Atmosphere off")
+	Display.map_atmosphere_changed.emit(Display.map_atmosphere)
 
 
 func _brush(world: Node3D) -> void:

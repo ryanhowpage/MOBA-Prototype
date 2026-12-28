@@ -545,3 +545,12 @@ func TestExtraWithoutTag(t *testing.T) {
 		t.Fatalf("still rented: %+v", x)
 	}
 }
+
+func TestExtraAdminSignIn(t *testing.T) {
+	f := setup(t, true)
+	w := f.request("GET", "/admin/servers", "", nil)
+	expect(t, w, http.StatusFound)
+	if got := w.Header().Get("Location"); got != "/auth/discord/start?mode=web" {
+		t.Fatal("sign-in redirect", got)
+	}
+}
