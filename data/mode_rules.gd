@@ -14,9 +14,16 @@ extends Resource
 ## destroys a core, when that knocks the core's team out of the match.
 @export var elimination_gold := 0
 ## Last team standing (3v3v3): once a team is out, every wave of the two
-## teams left comes out as super minions, so the final duel down their one
-## shared lane ends instead of stalling.
+## teams left comes out as super minions on the lane they share, so the final
+## duel ends instead of stalling.
 @export var final_duel_super_minions := false
+## Last team standing (3v3v3): once a team is out, the two lanes that led to
+## it join into one long side lane through its base (Game.refresh_lanes), and
+## the two teams left keep sending waves down it.
+@export var final_duel_side_lane := false
+## Waves on that side lane come out as super minions from the start. False:
+## normal minions, until the enemy gate at the end of the lane falls.
+@export var final_duel_side_super_minions := false
 ## Last team standing (3v3v3): once a team is out, towers, gates and cores
 ## take this much damage, for the same reason.
 @export var final_duel_structure_damage_mult := 1.0

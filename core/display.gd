@@ -98,7 +98,8 @@ var shadow_quality := SHADOW_HIGH
 var post_quality := POST_HIGH
 ## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples,
 ## ambient creatures and the ambient sound bed on each map
-## (visuals/map_atmosphere.gd). On by
+## (visuals/map_atmosphere.gd), and The Delta's turning roof fans
+## (map/looks/delta.gd). On by
 ## default; turning it off saves a little GPU time on slower cards.
 var map_atmosphere := true
 var ui_scale := UI_SCALE_AUTO
