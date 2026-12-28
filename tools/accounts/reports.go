@@ -132,10 +132,11 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 }
 
 // takeChat removes the chat from a match report before it is stored, so the
-// only copy is the one that expires.
+// only copy is the one that expires. The captain draft goes too: it lists who
+// was there, spectators included, and has done its job by then.
 func takeChat(raw []byte) ([]byte, []chatLine) {
 	var all map[string]json.RawMessage
-	if json.Unmarshal(raw, &all) != nil || all["chat"] == nil {
+	if json.Unmarshal(raw, &all) != nil || all["chat"] == nil && all["captain_draft"] == nil {
 		return raw, nil
 	}
 	var lines []chatLine
@@ -143,6 +144,7 @@ func takeChat(raw []byte) ([]byte, []chatLine) {
 		lines = nil
 	}
 	delete(all, "chat")
+	delete(all, "captain_draft")
 	out, e := json.Marshal(all)
 	if e != nil {
 		return raw, nil

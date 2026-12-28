@@ -474,3 +474,162 @@ func TestDraftInvite(t *testing.T) {
 		t.Fatal("still in memory")
 	}
 }
+
+// load is a game server asking for (or keeping) the last drafted game.
+func (d *duel) load(captain, code int, more fields) draftLineup {
+	d.f.t.Helper()
+	ask := fields{"code": d.code, "account": d.who[captain].Account.ID, "instance": "beta"}
+	for k, v := range more {
+		ask[k] = v
+	}
+	w := d.f.request("POST", "/v1/draft-matches", "", ask)
+	if w.Code != code {
+		d.f.t.Fatalf("expected HTTP %d, got %d %s", code, w.Code, w.Body)
+	}
+	var out draftLineup
+	if e := json.Unmarshal(w.Body.Bytes(), &out); e != nil {
+		d.f.t.Fatal(e)
+	}
+	return out
+}
+
+// played reports a match of this draft's game that Blue or Red won.
+func (d *duel) played(side, game int, present ...int) string {
+	d.f.t.Helper()
+	there := []string{}
+	for _, i := range present {
+		there = append(there, d.who[i].Account.ID)
+	}
+	id := newUUID()
+	m := fields{"match_id": id, "instance": "beta", "map": "prime", "finished_at": d.f.time.UTC().Format(time.RFC3339), "team_size": 3, "duration_seconds": 1500,
+		"winner": side, "protocol": 1, "teams": []any{fields{"team": 0, "players": []any{}}},
+		"captain_draft": fields{"code": d.code, "game": game, "by": d.who[present[0]].Account.ID, "present": there}}
+	expect(d.f.t, d.f.request("POST", "/v1/matches", "", m), 201)
+	expect(d.f.t, d.f.request("POST", "/v1/matches", "", m), 200)
+	return id
+}
+
+func TestDraftMatch(t *testing.T) {
+	f := setup(t, true)
+	d := f.duel(fields{"format": "t3", "best": 5, "fearless": true, "timer": "none"})
+	d.load(0, 409, nil)
+	d.start()
+	d.load(0, 409, nil)
+	v := d.draft()
+	g := v.Games[0]
+
+	l := d.load(1, 200, nil)
+	if l.Size != 3 || l.Best != 5 || l.Game != 1 || l.Captains[0].Account != d.who[g.Blue].Account.ID || l.Captains[1].Name != v.Captains[1-g.Blue].Name {
+		t.Fatal("the lineup is Blue first", l)
+	}
+	steps := []string{}
+	for side := range 2 {
+		if !slices.Equal(l.Picks[side], g.Picks[g.Blue^side]) || len(l.Bans[side]) != 2 {
+			t.Fatal("picks and bans per side", l)
+		}
+		steps = append(append(steps, l.Picks[side]...), l.Bans[side]...)
+		for _, id := range l.Bans[side] {
+			at := slices.Index(g.Steps, id)
+			if v.Order[at] != [2]int{g.Blue ^ side, 1} {
+				t.Fatal("a ban on the wrong side", l, g)
+			}
+		}
+	}
+	slices.Sort(steps)
+	if want := slices.Sorted(slices.Values(g.Steps)); !slices.Equal(steps, want) {
+		t.Fatal("the whole draft is there", steps, want)
+	}
+
+	// Both captains see that a server has it, until it goes quiet or lets go.
+	if m := d.look(0).Match; m == nil || m.By != 1 || m.Bots || m.Playing {
+		t.Fatal("the other captain sees it", m)
+	}
+	d.load(1, 200, fields{"bots": true, "playing": true, "game": 1})
+	if m := d.look(0).Match; m == nil || !m.Bots || !m.Playing {
+		t.Fatal("the match started", m)
+	}
+	d.wait(draftMatchSeconds)
+	if m := d.look(0).Match; m != nil {
+		t.Fatal("a silent server lost it", m)
+	}
+	d.load(1, 200, nil)
+	d.load(1, 200, fields{"over": true})
+	if m := d.look(0).Match; m != nil {
+		t.Fatal("the draft was removed", m)
+	}
+	d.load(0, 409, fields{"game": 2})
+
+	// Nobody else can load it, and only game servers can ask.
+	ask := fields{"code": d.code, "account": f.tester("3", "Cyd").Account.ID, "instance": "beta"}
+	expect(t, f.request("POST", "/v1/draft-matches", "", ask), 403)
+	ask["account"] = ""
+	expect(t, f.request("POST", "/v1/draft-matches", "", ask), 403)
+	ask["account"], ask["instance"] = d.who[0].Account.ID, "main"
+	expect(t, f.request("POST", "/v1/draft-matches", "", ask), 409)
+	ask["code"], ask["instance"] = "ZZZZZZ", "beta"
+	expect(t, f.request("POST", "/v1/draft-matches", "", ask), 404)
+	expect(t, f.request("POST", "/v1/draft-matches/", "", ask), 404)
+
+	// Both captains were there: it counts at once, however often it is sent.
+	d.load(0, 200, nil)
+	id := d.played(1, 1, 0, 1)
+	v = d.look(0)
+	if v.Phase != draftNextPhase || v.Games[0].Winner != 1-g.Blue || v.Match != nil || v.Captains[1-g.Blue].Wins != 1 {
+		t.Fatal("Red won", v)
+	}
+	var stored string
+	if e := f.s.db.QueryRow("SELECT result_json FROM matches WHERE id=?", id).Scan(&stored); e != nil || strings.Contains(stored, "captain_draft") || !strings.Contains(stored, `"team_size":3`) {
+		t.Fatal("who watched isn't kept", stored, e)
+	}
+
+	// Only one was there: the other captain has to agree.
+	d.start()
+	v = d.draft()
+	d.played(0, 1, 0, 1) // the last game's match, reported late
+	d.played(0, 2, 0)
+	g = v.Games[1]
+	if v = d.look(1); v.Phase != draftResultPhase || v.Claim == nil || v.Claim.By != 0 || v.Claim.Winner != g.Blue {
+		t.Fatal("a claim", v)
+	}
+	d.do(1, "result", fields{"game": 2, "winner": g.Blue}, 200)
+
+	// The captains settle it by hand while the match runs.
+	d.start()
+	d.draft()
+	d.load(0, 200, nil)
+	d.do(0, "result", fields{"game": 3, "winner": 0}, 200)
+	v = d.do(1, "result", fields{"game": 3, "winner": 0}, 200)
+	if v.Phase == draftResultPhase || v.Match != nil {
+		t.Fatal("settled by hand", v)
+	}
+	d.load(0, 409, fields{"game": 3})
+	d.played(1, 3, 0, 1)
+	if v = d.look(0); v.Games[2].Winner != 0 {
+		t.Fatal("the late match changes nothing", v)
+	}
+	if e := f.s.tidyDrafts(context.Background()); e != nil {
+		t.Fatal(e)
+	}
+}
+
+func TestDraftMatchLaterAndAlone(t *testing.T) {
+	f := setup(t, true)
+	d := f.duel(fields{"format": "t5", "best": 1, "fearless": false, "timer": "none"})
+	d.start()
+	g := d.draft().Games[0]
+	d.load(0, 200, nil)
+	// Everyone plays, so nobody looks at the draft and it leaves the memory.
+	d.gone = [2]bool{true, true}
+	d.wait(draftIdleMs/1000 + 1)
+	if len(f.s.drafts.rooms) != 0 {
+		t.Fatal("still in memory")
+	}
+	d.load(0, 200, fields{"playing": true, "game": 1})
+	d.played(0, 1, 1, 0)
+	if v := d.look(0); v.Phase != draftDonePhase || v.Games[0].Winner != g.Blue {
+		t.Fatal("a single game ends the draft", v)
+	}
+	// A deleted draft doesn't hold up the report.
+	d.code = "ZZZZZZ"
+	d.played(0, 1, 0, 1)
+}

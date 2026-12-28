@@ -119,6 +119,18 @@ func _run() -> void:
 	_pick(["hawser", "sable", "ansible", "rivet", "hush", "bulkhead", "cadence"])
 	await _look()
 	await _shot("6_after")
+	_page.screen._saying = true
+	_page.screen._refresh()
+	await _shot("6_after_say")
+	_service.state["match"] = {"by": 1.0, "bots": false, "playing": false}
+	await _look()
+	await _shot("6_after_opened")
+	_service.state["match"] = {"by": 0.0, "bots": true, "playing": true}
+	_service.state.you = -1.0
+	await _look()
+	await _shot("6_after_watcher")
+	_service.state.you = 0.0
+	_service.state["match"] = null
 	_service.state.claim = {"by": 1.0, "winner": 1.0}
 	await _look()
 	await _shot("6_after_claim")
