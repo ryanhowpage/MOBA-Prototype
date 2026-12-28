@@ -193,7 +193,7 @@ func _ready() -> void:
 	_post_quality.tooltip_text = "Soft contact shadows (ambient occlusion) where Voyagers, walls and props meet the ground, and a clean dark outline round everything that stands up. Low uses faster shadows; Off turns both off for more frames on slower graphics cards. Each map's color grade stays on at every level."
 	var atmosphere := CheckBox.new()
 	atmosphere.text = "Map Atmosphere"
-	atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
+	atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures, turning roof fans and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
 	atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 	atmosphere.toggled.connect(Display.set_map_atmosphere)
 	_toggle_row(video, atmosphere)

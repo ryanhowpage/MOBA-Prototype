@@ -41,6 +41,11 @@ function castFace(id, s) {
     case "castrecent": return replays;
     case "castspeed": return s.speed ? { status: s.speed } : replays;
     case "castback": return s.on_air ? { status: "Replay On", back: COLOR.red } : { status: s.live ? "Live" : "Not Live", dim: true };
+    case "castteam": case "castplayer": case "castduel": case "castdamage": case "castgold":
+      if (s.graphic === undefined) return { status: "Update The App", dim: true };
+      if (s.graphic === id.slice(4)) return { status: s.graphic_left ? `${s.graphic_left} s Left` : "Kept Up", back: COLOR.on };
+      return s.match_over ? { status: "Match Over", dim: true } : {};
+    case "caststandings": return s.standings === "up" ? { status: "Showing", back: COLOR.on } : s.standings ? {} : { status: "Not Set Up", dim: true };
     case "castclean": return s.clean ? { status: "On", back: COLOR.on } : { status: "Off" };
   }
   const camera = s.cameras[Number(id.slice(-1)) - 1];
