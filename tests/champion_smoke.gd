@@ -489,10 +489,16 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		p.flyby.sweep(p, enemy.global_position)
 		_check(p.flyby.assist_left > 0 and p.haste_time > 0, label + ": close pass empowers an attack and grants haste")
 		return
-	if pd.effect == "slack":
+	if pd.effect == "right_of_way":
 		var partner := preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		enemy.apply_stun(0.5)
-		_check(partner.stun_time >= 0.19, label + ": Slack copies external stun")
+		_check(partner.stun_time >= 0.5 * p.abilities.Q.cc_share - 0.01, "Hitch Chain's link copies an outside stun")
+		enemy.stun_time = 0.0
+		p.way_time = pd.ram_ready_time
+		var gap := _flat(p.global_position, enemy.global_position)
+		p._release_attack(enemy)
+		await _wait(0.4)
+		_check(p.way_time < pd.ram_ready_time and enemy.hp < before["enemy_hp"] - pd.amount * 0.3 and _flat(p.global_position, enemy.global_position) > gap + pd.ram_distance * 0.5, label + ": the ready attack rams its target back")
 		return
 	if pd.effect == "copilot":
 		p.gemini.attacks = pd.count - 1
@@ -554,8 +560,6 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				# Pressure Front: measured from an ally under the caster's buff.
 				p.note_buffed(ally, 3.0)
 			enemy.note_dash()
-		"always":
-			pass
 		"flux":
 			p.passive_stacks = 0
 			for i in pd.count:
@@ -592,8 +596,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.note_hunt_hit(enemy, false)
 			p._release_attack(enemy)
 			await _wait(0.6)
-		"mirror_attack":
-			# A mirror on the line to the target: the hit bounces to a second enemy.
+		"always" when pd.effect == "focal_length":
+			# Place Mirror. A mirror on the line to the target: the hit bounces to a second enemy.
 			for m in Mirror.of(p):
 				m.queue_free()
 			await _frames(1)
@@ -609,6 +613,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 					break
 			p._release_attack(enemy)
 			await _wait(0.6)
+		"always":
+			pass
 		"energy_taken":
 			p.take_damage(200.0, enemy, Unit.DMG_ENERGY)
 			await _frames(1)
@@ -639,11 +645,26 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = one and p.passive_stacks == 1 and hp1 - enemy.hp > 12.0
 		"pressurized":
 			ok = p.passive_active and is_equal_approx(p.take_damage(100.0, null, Unit.DMG_TRUE), 85.0)
-		"mirror_bounce":
+		"focal_length":
 			var e2 = before.get("enemy2")
-			ok = e2 != null and e2.hp < before["enemy2_hp"] - 1.0
+			_check(e2 != null and e2.hp < before["enemy2_hp"] - 1.0, "Place Mirror: an attack past a mirror bounces to a second enemy")
 			for m in Mirror.of(p):
 				m.queue_free()
+			_place(enemy, p.global_position + Vector3(p.radius + enemy.radius + pd.focal_near, 0, 0))
+			var close: float = p._attack_damage_against(enemy)
+			_place(enemy, p.global_position + Vector3(p.radius + enemy.radius + pd.focal_far, 0, 0))
+			var far_off: float = p._attack_damage_against(enemy)
+			ok = absf(far_off / close - 1.0 - pd.amount) < 0.001
+		"scrap_plating":
+			var slow := AbilityData.new()
+			slow.slow_pct = 0.2
+			slow.slow_duration = 1.0
+			p.passive_stacks = 0
+			p.plate_ready_at.clear()
+			var resist: float = p.bonus_resist()
+			_place(enemy, p.global_position + Vector3(2.0, 0, 0))
+			AbilityRunner.hit(ally, enemy, 1.0, slow)
+			ok = p.passive_stacks == 1 and absf(p.bonus_resist() - resist - pd.amount) < 0.01
 		"reflect_damage":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
 			var e_hp: float = enemy.hp

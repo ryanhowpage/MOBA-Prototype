@@ -7,7 +7,7 @@ extends Node3D
 ##   Photon's Laser: the main beam, plus a branch from each of the caster's
 ##     mirrors it passes (toward the nearest enemy Voyager within
 ##     branch_range, or bent 35 degrees off the beam if there is none).
-##   Photon's Reflection: a damage-free flash (flash_only) showing an attack
+##   Photon's mirrors: a damage-free flash (flash_only) showing an attack
 ##     bouncing off a mirror.
 ## Every beam from one cast shares `hits`, so an enemy is hit once per cast.
 ## Online clients draw it with visual_only from a "beam" effect message.
@@ -27,7 +27,7 @@ var delay := 0.0
 var damage := 0.0
 ## Spawns branches off the caster's mirrors when it fires (the main beam only).
 var branches := true
-## Just the light: no hits, no telegraph (Reflection's bounce flash).
+## Just the light: no hits, no telegraph (a mirror's bounce flash).
 var flash_only := false
 ## Drawn from an open gun's muzzle (GunShots), so it starts as thin as the barrel.
 var from_gun := false

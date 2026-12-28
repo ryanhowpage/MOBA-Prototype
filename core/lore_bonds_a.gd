@@ -365,7 +365,7 @@ static func bend_laser(beam) -> void:
 
 
 ## Photon's attack on `target` passed Albedo while Mirror Plate was up: it
-## bounces from his plate to the nearest other enemy for bounce_share of
+## bounces from his plate to the nearest other enemy for `share` of
 ## `amount` plus the bond's bonus. Returns true when it bounced.
 static func plate_bounce(photon, target, amount: float, reach: float, share: float, radius: float) -> bool:
 	var b := _bond("polished_plates", photon)

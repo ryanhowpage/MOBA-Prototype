@@ -24,7 +24,7 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 	# Rank lists start at rank one. Apply the chosen kit talents before
 	# formatting those lists so the learned rank is not counted twice.
 	var refill_jarvis := false
-	if champ is Champion and champ.data != null and champ.data.passive != null and champ.data.passive.effect in ["slack", "thin_crust", "feeding_time", "free_ride", "flywheel", "drawn_fire"]:
+	if champ is Champion and champ.data != null and champ.data.passive != null and champ.data.passive.effect in ["right_of_way", "thin_crust", "feeding_time", "free_ride", "flywheel", "drawn_fire"]:
 		var mods := {}
 		var key := "C" + a.key if a.kind in SharkbiteKit.KINDS and champ.shark_form == "jarvis" else a.key
 		for option in champ.picked_talents():
@@ -93,7 +93,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			var hit := "%s (+%s%% bonus health) kinetic damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 			match a.kind:
 				"hitch_chain":
-					return "Fire a chain up to %s m. It hits the first enemy Voyager for %s and slows them by %s%% for %s s. Link them to the nearest other enemy Voyager within 5 m." % [_n(a.cast_range), hit, _ranked_pct(a, rank), _n(a.slow_duration)]
+					return "Fire a chain up to %s m. It hits the first enemy Voyager for %s and slows them by %s%% for %s s. Link them to the nearest other enemy Voyager within 5 m. Linked enemies share stuns, roots, slows and knock-ups for %s%% of their duration. Links last %s s and break beyond %s m." % [_n(a.cast_range), hit, _ranked_pct(a, rank), _n(a.slow_duration), _ranked_share(a, "cc_share", rank), _n(CouplerKit.LINK_TIME), _n(CouplerKit.BREAK_RANGE)]
 				"drawbar":
 					return "Dash to a linked enemy within %s m. Pull their partners %s m toward them and deal %s to everyone hit. The primary target is stunned for %s s." % [_n(a.cast_range), _n(a.pull_distance), hit, _n(a.stun_duration)]
 				"runaway_train":
@@ -643,6 +643,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Its trail burns for %s s." % _n(a.trail_duration)
 		"mirror":
 			s = "Sets a mirror at the cursor (up to %s m away) for %s s. Up to %d stand at once; a new one replaces the oldest." % [rng, dur, _field(a, "max_mirrors", 2)]
+			if a.mirror_share > 0.0:
+				s += " Your attacks that pass one bounce from it to a second enemy within %s m for %s%% damage (Voyagers first)." % [_n(a.mirror_bounce_range), _ranked_share(a, "mirror_share", rank)]
 		"mirror_step":
 			s = "Blinks to your mirror nearest the cursor (within %s m) and refreshes its timer." % rng
 		"laser":
@@ -938,9 +940,6 @@ static func passive_text(p, champ = null) -> String:
 		return "When Close Pass, Escape Velocity or its loop passes within %s m of an enemy Voyager, gain %s%% move speed fading over %s s. Your next attack within %s s deals %s (+%s per level, +%s%% bonus KIN) bonus kinetic damage." % [_n(p.radius), _n(speed * 100), _n(p.duration), _n(p.flyby_attack_window), _n(p.amount), _n(p.amount_per_level), _n(p.flyby_kin_ratio*100)]
 	if p.get("effect") == "flywheel" and champ is Champion:
 		return "Stores %s%% of health lost to enemy Voyagers and towers as spin, up to %s%% of max health. Spanner Swing and Lug Wrench release it on hit. Spin drains 5%% per second after %s s out of combat." % [_n(p.amount * 100), _n(100.0 * TorqueKit.cap(champ) / maxf(1.0, champ.max_hp)), _n(p.out_of_combat)]
-	if p.get("effect") == "slack":
-		var share: float = champ.passive_value("amount") if champ is Champion else p.amount
-		return "Linked enemies share stuns, roots, slows and knock-ups for %s%% of their duration. Links last %s seconds and break beyond %s m." % [_n(share * 100), _n(CouplerKit.LINK_TIME), _n(CouplerKit.BREAK_RANGE)]
 	if p.get("effect") == "thin_crust":
 		var crack_delay: float = champ.passive_value("crack_delay") if champ is Champion else p.crack_delay
 		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
@@ -1159,6 +1158,15 @@ static func _burst_text(a: AbilityData, learned: AbilityData = null) -> String:
 	elif bonus > 0:
 		s += " Recasts deal %d%% more damage." % bonus
 	return s
+
+
+## "35 / 40 / 45 / 50" for a share stored as 0.35 with a `<field>_per_rank`.
+static func _ranked_share(a: AbilityData, field: String, rank: int) -> String:
+	var per: float = _field(a, field + "_per_rank", 0.0)
+	var vals := PackedStringArray()
+	for r in (_rank_count(a) if per != 0.0 else 1):
+		vals.append(_mark(str(roundi((a.get(field) + per * r) * 100.0)), r, rank))
+	return " / ".join(vals)
 
 
 static func _ranked_pct(a: AbilityData, rank: int) -> String:

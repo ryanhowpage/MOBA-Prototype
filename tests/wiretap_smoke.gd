@@ -768,6 +768,8 @@ func test_borrowing_online() -> void:
 			wrong.append(id + " slot")
 		c.cast("R", foe.global_position)
 		copy.kit.apply_public(bytes_to_var(var_to_bytes(kit.public_state(c.team, server._id_of))), func(_i): return foe)
+		if id == "coupler" and not is_equal_approx(CouplerKit.share_of(c), 0.3):
+			wrong.append("a taped Runaway Train links at Hitch Chain's rank 1")
 		for field in ["borrowing", "sapper", "flyby", "coupler", "geyser", "hawser", "launchpad", "gemini", "clocks", "belt", "borrowed_shark"]:
 			var here = c.get(field)
 			var there = copy.get(field)
