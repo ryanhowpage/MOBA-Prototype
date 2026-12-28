@@ -2,10 +2,13 @@ class_name ControlWindow
 extends Window
 ## The Relay Spectator's second window: everything a caster presses, so the main
 ## window stays clean for OBS to capture. A list of players to follow, what the
-## viewers see, the camera buttons, a map to click and the saved cameras.
+## viewers see, the camera buttons, the stats graphics (ui/broadcast_graphics.gd),
+## a map to click, the saved cameras and the full-screen scenes.
 ## ui/spectator_hud.gd opens it and does the work; its keys work here too.
 
 const START_SIZE := Vector2i(1600, 900)
+## A graphic about something that just happened.
+const OFFERED := Color(1.5, 1.3, 0.75)
 const LOOK_EVERY := 0.25
 
 var hud: SpectatorHud
@@ -19,7 +22,16 @@ var _auto: Button
 var _free: Button
 var _vision: Button
 var _clean: Button
-var _graph: Button
+var _graphics := {}
+var _picked := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+var _up_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.GOLD)
+var _take_down: Button
+var _keep: Button
+var _hide_in_fights: Button
+var _standings: Button
+var _voyagers: Button
+var _mvp: Button
+var _to_match: Button
 var _obs: Button
 var _cameras: Array[Button] = []
 var _save: Button
@@ -115,9 +127,9 @@ func _build() -> void:
 	_free = _button(buttons, func() -> void: hud.set_follow(null), true)
 	_vision = _button(buttons, func() -> void: hud.cycle_vision())
 	_clean = _button(buttons, func() -> void: hud.set_hud_hidden(hud.visible), true)
-	_graph = _button(buttons, func() -> void: hud.toggle_graph(), true)
 	var link := ObsLink.instance(get_tree())
 	_obs = _button(buttons, func() -> void: link.set_on(not link.on), true)
+	_build_graphics(middle)
 	middle.add_child(_said)
 
 	var side := _panel(columns, "Jump On The Map", 320)
@@ -139,8 +151,84 @@ func _build() -> void:
 	side.add_child(DarkRelay.caps_label("Fight Forming"))
 	_fight = _button(side, func() -> void: hud.set_follow(_fight_who))
 	DarkRelay.make_primary(_fight)
+	side.add_child(DarkRelay.caps_label("Full-Screen Scenes"))
+	_standings = _button(side, func() -> void: hud.graphics.press_scene(BroadcastGraphics.STANDINGS), true)
+	_standings.text = "Standings"
+	_mvp = _button(side, func() -> void: hud.graphics.press_scene(BroadcastGraphics.PLAYER), true)
+	_mvp.text = "Player Of The Match"
+	_voyagers = _button(side, func() -> void: HowItWorks.instance(get_tree()).press(HowItWorks.VOYAGERS), true)
+	side.add_child(HowItWorks.instance(get_tree()).menu())
+	_to_match = _button(side, func() -> void:
+		hud.graphics.show_scene("")
+		HowItWorks.instance(get_tree()).press(""))
+	_to_match.text = "Back To Match"
 	if hud.replay != null:
 		_build_replay(all)
+
+
+## The stats graphics: a button each, and how long they stay.
+func _build_graphics(parent: Control) -> void:
+	var well := PanelContainer.new()
+	var style := DarkRelay.inset_style()
+	style.set_content_margin_all(DarkRelay.SP_2)
+	well.add_theme_stylebox_override("panel", style)
+	parent.add_child(well)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", DarkRelay.SP_2)
+	well.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", DarkRelay.SP_3)
+	box.add_child(head)
+	head.add_child(DarkRelay.caps_label("Graphics"))
+	_picked.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_picked.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.add_child(_picked)
+	head.add_child(_up_note)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	box.add_child(grid)
+	for what in BroadcastGraphics.TITLES:
+		var b := _button(grid, func() -> void: hud.graphics.press(what), true)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_graphics[what] = b
+	_take_down = _button(grid, func() -> void: hud.graphics.take_down())
+	_take_down.text = "Take Down"
+	_keep = _button(grid, func() -> void: hud.graphics.set_keep(not hud.graphics.keep), true)
+	_keep.text = "Keep Up"
+	_keep.tooltip_text = "Graphics stay until you take them down, instead of leaving after %d seconds." % int(BroadcastGraphics.SECONDS)
+	_hide_in_fights = _button(grid, func() -> void: BroadcastGraphics.hide_in_fights = not BroadcastGraphics.hide_in_fights, true)
+	for b: Button in [_take_down, _keep, _hide_in_fights]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+func _show_graphics() -> void:
+	var g := hud.graphics
+	var offer := g.offer()
+	for what in _graphics:
+		_label(_graphics[what], BroadcastGraphics.TITLES[what], BroadcastGraphics.ACTIONS.get(what, ""), g.up == what)
+		_graphics[what].modulate = OFFERED if not offer.is_empty() and offer[0] == what else Color.WHITE
+		var why := g.problem(what)
+		_graphics[what].disabled = why != "" and g.up != what
+		_graphics[what].tooltip_text = why
+	var who = g.subject()
+	_picked.text = "" if who == null else "%s is picked. For Head To Head, right-click a second player" % SpectatorHud._name_of(who) if g.rival == null \
+			else "%s against %s" % [SpectatorHud._name_of(who), SpectatorHud._name_of(g.opponent())]
+	_up_note.text = "" if g.up == "" and offer.is_empty() else "%s. Explain it?" % offer[1] if g.up == "" else "%s stays up" % BroadcastGraphics.TITLES[g.up] if g.keep \
+			else "%s goes away in %d s" % [BroadcastGraphics.TITLES[g.up], ceili(g.left)]
+	_take_down.disabled = g.up == ""
+	_keep.set_pressed_no_signal(g.keep)
+	_hide_in_fights.text = "Hide In Fights: %s" % ("On" if BroadcastGraphics.hide_in_fights else "Off")
+	_hide_in_fights.set_pressed_no_signal(BroadcastGraphics.hide_in_fights)
+	for pair in [[_standings, BroadcastGraphics.STANDINGS], [_mvp, BroadcastGraphics.PLAYER]]:
+		var why := g.scene_problem(pair[1])
+		pair[0].disabled = why != "" and g.scene != pair[1]
+		pair[0].tooltip_text = why if why != "" else "Comes up by itself %d seconds after a match ends." % int(BroadcastGraphics.STANDINGS_AFTER) if pair[1] == BroadcastGraphics.STANDINGS else ""
+		pair[0].set_pressed_no_signal(g.scene == pair[1])
+	var how := HowItWorks.instance(get_tree())
+	_label(_voyagers, "Voyager Stats", HowItWorks.action(HowItWorks.VOYAGERS), how.topic == HowItWorks.VOYAGERS)
+	_voyagers.tooltip_text = how.problem(HowItWorks.VOYAGERS)
+	_voyagers.disabled = _voyagers.tooltip_text != "" and how.topic != HowItWorks.VOYAGERS
+	_to_match.disabled = g.scene == "" and how.topic == ""
 
 
 ## The row along the bottom: pick a moment, put it on the air, go back.
@@ -227,7 +315,7 @@ func _process(delta: float) -> void:
 	_label(_free, "Free Camera", "spectate_free_camera", hud.following == null and not hud.director)
 	_label(_vision, "Vision: %s" % hud.vision_label().capitalize(), "spectate_vision")
 	_label(_clean, "Clean Shot", "spectate_hide_hud", not hud.visible)
-	_label(_graph, "Gold Graph", "spectate_gold_graph", hud.graph_shown())
+	_show_graphics()
 	var link := ObsLink.instance(get_tree())
 	_obs.text = "OBS: %s" % link.short_state()
 	_obs.tooltip_text = link.note
@@ -253,6 +341,9 @@ func _show_players() -> void:
 	while _rows.size() < voyagers.size():
 		var row := PlayerRow.new()
 		row.pressed.connect(func() -> void: hud.set_follow(row.champ))
+		row.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+				hud.graphics.pick_rival(row.champ))
 		_list.add_child(row)
 		_rows.append(row)
 	for i in _rows.size():
@@ -261,6 +352,7 @@ func _show_players() -> void:
 			_rows[i].champ = voyagers[i]
 			_rows[i].index = i
 			_rows[i].followed = voyagers[i] == hud.following
+			_rows[i].rival = is_same(voyagers[i], hud.graphics.rival)
 			_rows[i].queue_redraw()
 
 
@@ -283,6 +375,7 @@ func _on_input(event: InputEvent) -> void:
 		return
 	if is_embedded():
 		# No second window here (tests): the main one would hand the key back.
+		HowItWorks.instance(get_tree())._unhandled_key_input(event)
 		hud._unhandled_input(event)
 	else:
 		get_tree().root.push_input(event)
@@ -305,6 +398,8 @@ class PlayerRow extends Button:
 	var champ = null
 	var index := 0
 	var followed := false
+	## The second player for Head To Head.
+	var rival := false
 
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
@@ -319,6 +414,8 @@ class PlayerRow extends Button:
 		if followed:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(DarkRelay.UI_LINE, 0.18))
 			draw_rect(Rect2(Vector2.ZERO, size), DarkRelay.UI_LINE, false, 1.0)
+		elif rival:
+			draw_rect(Rect2(Vector2.ZERO, size), DarkRelay.GOLD, false, 1.0)
 		var p := minf(size.y - 6.0, 50.0)
 		var face := Rect2(6, (size.y - p) / 2.0, p, p)
 		var tex: Texture2D = AbilityIcons.face(champ.data) if champ.data != null else null
