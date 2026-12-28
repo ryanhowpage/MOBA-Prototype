@@ -76,15 +76,22 @@ func main() {
 	// A stream goes on in OBS while this window is closed, so an update that
 	// restarts the app waits until nothing is live.
 	update := !preview && testCopy == "" && !studio.OnAir()
-	// Run unpacks the engine from this executable. Wait until SelfUpdate
-	// has decided to keep it. Dispatch also keeps Run and Close serialized.
+	// Run can unpack the engine from this executable. Only then does it wait
+	// until SelfUpdate has decided to keep it: a download can take minutes, and
+	// OBS and the Hide Screen shortcut have to work meanwhile. Dispatch keeps
+	// Run and Close serialized.
 	run := func() {
 		studio.Run(func(err error) {
 			message("The screen is NOT hidden: "+err.Error(), windows.MB_ICONERROR|windows.MB_SYSTEMMODAL)
 		})
 	}
+	ready := func() { w.Dispatch(run) }
+	if !studio.Unpacks() {
+		run()
+		ready = nil
+	}
 	go func() {
-		if app.start(update, func() { w.Dispatch(run) }) {
+		if app.start(update, ready) {
 			w.Dispatch(func() { w.Terminate() })
 		}
 	}()
