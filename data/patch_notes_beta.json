@@ -1,13 +1,14 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-28","title":"New passives for Coupler, Photon and Salvor","notes":[
+		{"date":"2026-12-28","title":"New passives for Coupler, Photon and Salvor; a launcher that fixes slow downloads by itself","notes":[
 			"Coupler: New passive, Right Of Way. He walks through minions. After 3 s of moving, his next attack rams its target back 1.5 m for 30 (+5 per level) bonus kinetic damage.",
 			"Coupler: His old passive, Slack, is now part of Hitch Chain (Q). Linked enemies share stuns, roots, slows and knock-ups for 30 / 35 / 40 / 45% of their duration (was 40%). Runaway Train's links use Hitch Chain's rank. Tight Links raises it to 45 / 50 / 55 / 60% (was 55%).",
 			"Photon: New passive, Focal Length. Attacks deal more damage the farther away the target is: none within 2 m, up to 12% at 5.8 m or more.",
 			"Photon: Her old passive, Reflection, is now part of Place Mirror (Q). Attacks that pass a mirror bounce from it for 35 / 40 / 45 / 50% damage (was 50%). Focus still adds a second bounce.",
 			"Salvor: New passive, Scrap Plating, replaces Heavy Haul. Each time Salvor or an ally stuns, roots or slows an enemy Voyager within 8 m of Salvor, Salvor gains a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. The same enemy gives at most one plate per second. Salvor's abilities no longer slow by 30% for 1.5 s.",
-			"All three have new icons, effects and sounds."
+			"All three have new icons, effects and sounds.",
+			"Launcher 1.1.2: A game download that gets stuck below 1 MB a second now switches to a new connection by itself and continues where it stopped. A download that is cut off also continues instead of starting over, and an update that fails puts the installed build back."
 		]},
 		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
 			"Albedo's mirrors now stay lit for the extra second of Mirror Plate granted by Polished Plate.",

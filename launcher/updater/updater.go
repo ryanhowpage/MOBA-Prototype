@@ -622,9 +622,12 @@ func (c *Channel) watchSpeed(ctx context.Context, cancel func(), arrived *atomic
 	if window == 0 {
 		window = slowWindow
 	}
-	tick := time.NewTicker(window)
+	// Looks three times a window: a line that just dropped has a third with
+	// nothing in it, and only one that kept crawling through all three counts.
+	tick := time.NewTicker(window / 3)
 	defer tick.Stop()
-	quiet := 0
+	quiet, moving := 0, 0
+	var sum int64
 	for {
 		select {
 		case <-ctx.Done():
@@ -632,21 +635,26 @@ func (c *Channel) watchSpeed(ctx context.Context, cancel func(), arrived *atomic
 		case <-tick.C:
 		}
 		n := arrived.Swap(0)
-		if n > 0 {
-			quiet = 0
-		} else if quiet++; quiet < silentWindows {
-			continue
-		}
-		switch {
-		case n == 0:
+		if n == 0 {
+			moving, sum = 0, 0
+			if quiet++; quiet < 3*silentWindows {
+				continue
+			}
 			slow.Store(silent)
-		case maySwitch && float64(n) < slowSpeed*window.Seconds():
-			slow.Store(tooSlow)
-		default:
+			cancel()
+			return
+		}
+		quiet = 0
+		sum += n
+		if moving++; moving < 3 {
 			continue
 		}
-		cancel()
-		return
+		if maySwitch && float64(sum) < slowSpeed*window.Seconds() {
+			slow.Store(tooSlow)
+			cancel()
+			return
+		}
+		moving, sum = 0, 0
 	}
 }
 
