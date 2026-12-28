@@ -55,6 +55,8 @@ const KINDS := {
 	"tachyon": {"src": "tachyon", "own": "gear", "fx": "passive:tachyon"},
 	"truss": {"src": "truss", "own": "ingot", "fx": "passive:truss"},
 	"strafe": {"src": "strafe", "own": "bullet", "fx": "passive:strafe"},
+	"salvor": {"src": "salvor", "own": "ingot", "fx": "passive:salvor"},
+	"coupler": {"src": "coupler", "own": "spike", "fx": "passive:coupler/ram"},
 	"samples": {"src": "astronaut", "own": "orb", "fx": "passive:astronaut"},
 	"spin_up": {"src": "", "own": "bullet", "hot": Color("FFC24A")},
 	"marples": {"src": "", "own": "ward", "hot": Color("C9B6FF")},
@@ -200,6 +202,12 @@ static func _own_rows(u: Champion, out: Array) -> void:
 		if p.trigger in ["attack_stacks", "flux"]:
 			n = u.passive_stacks
 			left = u.passive_stack_left
+		elif p.effect == "scrap_plating":
+			n = u.passive_stacks
+			left = u.passive_stack_left
+		elif RightOfWay.ready(u):
+			full = 3
+			n = 3
 		elif p.effect == "dug_in":
 			n = u.passive_stacks
 			full = maxi(int(p.cap), 1)

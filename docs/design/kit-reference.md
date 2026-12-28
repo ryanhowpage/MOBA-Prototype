@@ -27,7 +27,7 @@ Every Voyager on DEV: class, faction, level 1 stats, passive, abilities and tale
 | [Cordon](#cordon) | Station security officer | Warden | Halcyon | Sworn Guard | Bastion Protocol |
 | [Corona](#corona) | Solar physicist | Mage | Kestrel | Afterglow | Supernova |
 | [Corvid](#corvid) | The Scattered Eye | Assassin | Kestrel | Flock Mark | Flock Strike |
-| [Coupler](#coupler) | The Freight Link | Engage / Tank | Halcyon | Slack | Runaway Train |
+| [Coupler](#coupler) | The Freight Link | Engage / Tank | Halcyon | Right Of Way | Runaway Train |
 | [Crucible](#crucible) | Foundry warden | Warden | Kestrel | Heat Sink | Crucible |
 | [Drogue](#drogue) | The Drop-Pod Jumper | Assassin | Drifter | High Orbit | Drop |
 | [Drydock](#drydock) | The Mobile Yard | Tank | Kestrel | Running Repairs | Dry Dock |
@@ -59,7 +59,7 @@ Every Voyager on DEV: class, faction, level 1 stats, passive, abilities and tale
 | [Parsec](#parsec) | Long-haul jumper | Engage | Drifter | Distance | Parsec Jump |
 | [Payload](#payload) | The Orbital Spotter | Marksman | Kestrel | Laser Designator | Danger Close |
 | [Perihelion](#perihelion) | The Sun-Grazer | Fighter | Kestrel | Perihelion | Orbit Lock |
-| [Photon](#photon) | Lighthouse keeper | Marksman | Halcyon | Reflection | Laser |
+| [Photon](#photon) | Lighthouse keeper | Marksman | Halcyon | Focal Length | Laser |
 | [Q.U.I.N.N.](#rover) | Home's first explorer | Tank | Home | Treads | Drill Anchor |
 | [Quasar](#quasar) | The Hungry Core | Mage | Drifter | Feed | Quasar |
 | [Redshift](#redshift) | The Afterimage | Assassin | Drifter | Lag | Light Delay |
@@ -68,7 +68,7 @@ Every Voyager on DEV: class, faction, level 1 stats, passive, abilities and tale
 | [Rivet](#rivet) | Dockworker | Fighter | Kestrel | Work Hardened | Pneumatic Driver |
 | [Roche](#roche) | The Tidal Limit | Enchanter | Halcyon | Tidal Tithe | Roche Limit |
 | [Sable](#sable) | The Night Watch | Assassin | Halcyon | Mark | Dead of Night |
-| [Salvor](#salvor) | Salvage tug pilot | Engage | Drifter | Heavy Haul | Reel In |
+| [Salvor](#salvor) | Salvage tug pilot | Engage | Drifter | Scrap Plating | Reel In |
 | [Sharkbite](#sharkbite) | The Repo Shark | Fighter / Assassin | Drifter | Blood in the Water | Blood Trail |
 | [Shear](#shear) | Hull-cutter | Fighter | Kestrel | Molten Edge | Molten Rush |
 | [Solstice](#solstice) | Keeper of the Long Calendar | Mage | Halcyon | Season | Solstice |
@@ -574,15 +574,15 @@ Level 1 stats: HP 680, Mana 350, KIN 60, Attack speed 0.63, Range 1.4, K.Res 33,
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Slack | Linked enemies share stuns, roots, slows and knock-ups for 40% of their duration. Links last 4 seconds and break beyond 7 m. | | |
-| Q | Hitch Chain | Fire a chain up to 9 m. It hits the first enemy Voyager for 60 / 95 / 130 / 165 (+5% bonus health) kinetic damage and slows them by 25% for 1.5 s. Link them to the nearest other enemy Voyager within 5 m. | 50 | 10 / 9.5 / 9 / 8.5 |
+| Passive | Right Of Way | You walk through minions. After 3 s of moving, your next attack rams its target back 1.5 m for 30 (+5 per level) bonus kinetic damage. It doesn't work on structures. | | |
+| Q | Hitch Chain | Fire a chain up to 9 m. It hits the first enemy Voyager for 60 / 95 / 130 / 165 (+5% bonus health) kinetic damage and slows them by 25% for 1.5 s. Link them to the nearest other enemy Voyager within 5 m. Linked enemies share stuns, roots, slows and knock-ups for 30 / 35 / 40 / 45% of their duration. Links last 4 s and break beyond 7 m. | 50 | 10 / 9.5 / 9 / 8.5 |
 | W | Buffer | Shield yourself for three seconds. Each distinct linked enemy within 7 m increases the shield. Shield: 60 / 90 / 120 / 150 (+6% bonus health), plus 40 (+2% bonus health) per nearby linked enemy. | 50 | 15 / 14 / 13 / 12 |
 | E | Drawbar | Dash to a linked enemy within 7 m. Pull their partners 2 m toward them and deal 50 / 80 / 110 / 140 (+4% bonus health) kinetic damage to everyone hit. The primary target is stunned for 0.5 s. | 55 | 14 / 13 / 12 / 11 |
 | R | Runaway Train | Grab up to 3 enemy Voyagers within 5 m and drag them up to 8 m over 1 s. At the end deal 150 / 225 / 300 (+8% bonus health) kinetic damage, stun them for 1 / 1.25 / 1.5 s and link adjacent enemies. | 100 | 120 / 110 / 100 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Long Chain**: Hitch Chain reaches 11 m.<br>**Tight Links**: Slack shares 55% of the duration. |
+| 10 | **Long Chain**: Hitch Chain reaches 11 m.<br>**Tight Links**: Hitch Chain's links share 45 / 50 / 55 / 60% of the duration. |
 | 15 | **Heavy Buffer**: Each nearby linked Voyager adds 60 shield plus 2% bonus health.<br>**Shared Buffer**: Allied Voyagers within 4 m gain 40% of your shield. |
 | 20 | **Hard Couple**: Drawbar pulls partners 3 m.<br>**Quick Couple**: Drawbar has a two-second shorter cooldown. |
 | 25 | **Through Train**: Runaway Train travels 11 m over 1.25 s.<br>**Full Freight**: Runaway Train grabs up to four Voyagers. |
@@ -1374,8 +1374,8 @@ Level 1 stats: HP 590, Mana 320, KIN 58, Attack speed 0.68, Range 5.8, K.Res 24,
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Reflection | Your attacks that pass one of your mirrors bounce from it to a second enemy for 50% damage (Voyagers first). During Focus they bounce twice. | | |
-| Q | Place Mirror | Sets a mirror at the cursor (up to 8 m away) for 8 s. Up to 2 stand at once; a new one replaces the oldest. Holds 2 charges. | 25 | 9 / 8 / 7 / 6 |
+| Passive | Focal Length | Attacks deal more damage the farther away the target is: none within 2 m, up to 12% at 5.8 m or more. | | |
+| Q | Place Mirror | Sets a mirror at the cursor (up to 8 m away) for 8 s. Up to 2 stand at once; a new one replaces the oldest. Your attacks that pass one bounce from it to a second enemy within 6 m for 35 / 40 / 45 / 50% damage (Voyagers first). Holds 2 charges. | 25 | 9 / 8 / 7 / 6 |
 | W | Focus | Gives you +35 / 40 / 45 / 50% attack speed for 4 s. While it lasts, your attacks bounce off mirrors 1 more time. | 40 | 12 / 11.25 / 10.5 / 9.75 |
 | E | Lightstep | Blinks to your mirror nearest the cursor (within 16 m) and refreshes its timer. | 40 | 16 / 14.5 / 13 / 11.5 |
 | R | Laser | After 0.8 s, fires a 30 m beam toward the cursor that pierces every enemy in it for 200 / 325 / 450 (+110% KIN) kinetic damage. Each of your mirrors it passes sends a branch up to 14 m toward the nearest enemy Voyager. | 100 | 90 / 75 / 60 |
@@ -1599,7 +1599,7 @@ Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.3, K.Res 32,
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Heavy Haul | Your abilities slow enemy Voyagers by 30% for 1.5 s. | | |
+| Passive | Scrap Plating | Each time you or an ally stuns, roots or slows an enemy Voyager within 8 m of you, you bolt on a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. A new plate restarts the 6 s. The same enemy gives at most one plate per second. | | |
 | Q | Tow Line | Throws a hook up to 9 m. It deals 60 / 90 / 120 / 150 (+35% NRG) energy damage to the first enemy hit and pulls them 5 m toward you. If it hits a wall first, it pulls you to the wall instead. | 55 | 12.5 / 12 / 11.5 / 11 |
 | W | Hull Patch | Shields you for 160 / 200 / 240 / 280 (+30% NRG) for 3 s. Resets your auto-attack, and your next attack within 4 s roots its target for 1 s. | 45 | 16 / 15.5 / 15 / 14.5 |
 | E | Magclamp | After 0.25 s, blasts a 2 m circle around you for 60 / 85 / 110 / 135 (+30% NRG) energy damage. Stuns for 0.8 s. | 45 | 12 / 11.5 / 11 / 10.5 |
