@@ -206,7 +206,7 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	for t: float in [0.07, 0.23]:
 		MomentKit.later(root, t, func() -> void: _grit(root, 5 + f, Vector3(0, 0.8 * sc, 0), {"size": 0.18, "out": 1.6, "up": 1.4, "life": 0.6, "ring": 0.5}))
 	for i in 5:
-		MomentKit.later(root, 0.93 + 0.122 * i, func() -> void: FireRock.dust(root, PuffFx.ring(4, 0.65 * sc, 0.32 * sc, 0.5, 0.2, 0.4 * i), 0.45, 0.25))
+		MomentKit.later(root, 0.93 + 0.122 * i, func() -> void: FireRock.dust(root, PuffFx.ring(4, 0.65 * sc, 0.32 * sc, 0.5, 0.2), 0.45, 0.25))
 	MomentKit.later(root, E.AFTER, func() -> void:
 		_split(root, 4 + 2 * f, 0.45 * sc, 1.4 * sc, 1.0, 0.16)
 		FireRock.dust(root, PuffFx.ring(8, 0.7 * sc, 0.5 * sc, 0.7, 0.3), 0.8, 0.35))

@@ -13,13 +13,11 @@ const MIST := [Color("8CC4DC"), Color("FAFEFF")]
 ## The stone, its light edge, and a band on it, by form.
 const STONE := [["8A928E", "B8C0B8", "7E9A52"], ["CDB990", "F0E2C0", "3FA4C8"], ["DDE4EC", "FFFFFF", "F0BE48"]]
 
-## The form of the event being drawn: plates() and chips() are not told.
-static var _now := 0
+var _now := 0
 
 
-## Which form to draw when only the place is known: his, if one stands near.
-static func _form_at(root: Node3D) -> int:
-	return clampi(SkinKit.form_shown("geyser", root.get_parent()), 1, 3) - 1
+func bind_skin_form(form: int) -> void:
+	_now = form - 1
 
 
 func _block() -> ArrayMesh:
@@ -28,7 +26,6 @@ func _block() -> ArrayMesh:
 
 ## Broken ground: blocks of the fountain, a tile of its band between some.
 func plates(root: Node3D, pieces: Array, life: float) -> void:
-	_now = _form_at(root)
 	Water.Finds.stand(root, _block(), pieces, life, {"sway": 0.02, "rough": 0.7})
 	if _now > 0:
 		var tiles := []
@@ -40,7 +37,6 @@ func plates(root: Node3D, pieces: Array, life: float) -> void:
 
 ## What flies: water first, then chips of the stone.
 func chips(root: Node3D, count: int, at: Vector3, opts: Dictionary) -> void:
-	_now = _form_at(root)
 	var out: float = opts.get("out", 2.4) + opts.get("ring", 0.0) * 0.8
 	var up: float = opts.get("up", 4.2)
 	Sea.splash(root, CLEAR, at, 0.9 + 0.25 * _now, 12 + 6 * _now, opts.get("delay", 0.0))

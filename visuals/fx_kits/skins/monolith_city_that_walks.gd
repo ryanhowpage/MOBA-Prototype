@@ -233,7 +233,7 @@ class Street extends Node3D:
 		if now > 0:
 			var r: float = _horizon.radius
 			_up.append(Wild.swirl(self, W.brick(), 5 + 3 * now, r * 0.84, r * 0.84, 0.15 + 0.12 * now, 0.15 + 0.12 * now, 0.22, 6000.0, -0.8 - 0.3 * now, false))
-			if W.form("monolith", _horizon) >= 2:
+			if W.form("monolith", _horizon.champ) >= 2:
 				_up.append(Wild.stand(self, W.lamp(), Wild.ring(2 + 2 * now, r * 0.92, Vector3.ONE * 0.62), 6000.0))
 
 

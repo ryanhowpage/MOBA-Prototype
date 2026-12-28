@@ -640,10 +640,14 @@ func _on_post_quality_changed(level: int) -> void:
 
 ## Leaving the match: stop following the Display settings at once, so a
 ## change in the frame before this node is freed doesn't reach it.
-func _exit_tree() -> void:
+func retire_match_state() -> void:
 	if _loading:  # left while it was still loading
 		_loading = false
 		Game.offline_loading = false
+
+
+func _exit_tree() -> void:
+	retire_match_state()
 	if Display.post_quality_changed.is_connected(_on_post_quality_changed):
 		Display.post_quality_changed.disconnect(_on_post_quality_changed)
 	if Display.brightness_changed.is_connected(_on_brightness_changed):

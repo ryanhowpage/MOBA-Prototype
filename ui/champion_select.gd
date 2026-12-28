@@ -595,7 +595,7 @@ func _set_hover(i: int) -> void:
 		_hover_card.show_for(null, Rect2())
 	else:
 		var r: Rect2 = _cards[i].get_global_rect()
-		_hover_card.show_for(_champions[i], Rect2(r.position * scale, r.size * scale))
+		_hover_card.show_for(_champions[i], Rect2(offset + r.position * scale, r.size * scale))
 
 
 ## Shift + mouse wheel over a card steps through its passive and abilities
@@ -610,7 +610,7 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	var r: Rect2 = _cards[_hover].get_global_rect()
-	_hover_card.show_for(_champions[_hover], Rect2(r.position * scale, r.size * scale))
+	_hover_card.show_for(_champions[_hover], Rect2(offset + r.position * scale, r.size * scale))
 	get_viewport().set_input_as_handled()
 
 
@@ -982,7 +982,10 @@ func _open_spire() -> void:
 	_board.opponents.show()
 	_spire_panel = SpirePanel.new()
 	_board.selection.add_child(_spire_panel)
-	_spire_panel.chosen.connect(func(path: String): _spire.lock(0, 0, load(path)))
+	_spire_panel.chosen.connect(func(path: String):
+		var pick := DedicatedServer.load_champion(path)
+		if pick != null:
+			_spire.lock(0, 0, pick))
 	_spire.changed.connect(_display_spire)
 	_spire.finished.connect(func():
 		var picks := _spire.picks()
@@ -1027,7 +1030,7 @@ func _display_spire() -> void:
 			var st := VoyagerSelectLayout.seat(mine)
 			team_box.seats.add_child(st.box)
 			var pick := str(seat.get("pick", ""))
-			st.portrait.voyager = load(pick) if pick != "" else null
+			st.portrait.voyager = DedicatedServer.load_champion(pick) if pick != "" else null
 			st.name.text = "You" if mine else "Bot"
 			st.sub.text = st.portrait.voyager.display_name if st.portrait.voyager != null else ("Choosing from 3" if mine else "Choosing")
 

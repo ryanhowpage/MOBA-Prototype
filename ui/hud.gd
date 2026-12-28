@@ -13,6 +13,7 @@ signal team_buff_pressed(index)
 ## Right-click (or right-drag) on the minimap: move to world point `p`.
 signal minimap_move(p, fresh)
 
+var _mouse_retired := false
 var champ = null
 ## Set by net/client_world.gd in an online match: the server restarts the
 ## match itself, so the R and F1 hints change.
@@ -381,8 +382,13 @@ func _ready() -> void:
 ## or a click elsewhere frees it, coming back confines it again) and when the
 ## match ends and the HUD goes (menus, Voyager select).
 ## MouseFence keeps renewing it in fullscreen, where Windows can drop it.
+func retire_mouse() -> void:
+	_confine_mouse(false)
+	_mouse_retired = true
+
+
 func _confine_mouse(on: bool) -> void:
-	if DisplayServer.get_name() == "headless":
+	if _mouse_retired or DisplayServer.get_name() == "headless":
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED if on else Input.MOUSE_MODE_VISIBLE
 
