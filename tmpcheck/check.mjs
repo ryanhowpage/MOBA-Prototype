@@ -22,7 +22,7 @@ http.createServer(async(q,s)=>{ try{
 let port=9222
 async function launch(dir,url){ port++
   const env={...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}; if(url) env.RELAY_LAUNCHER_URL=url
-  const p=spawn(`${dir}/RelayLauncher.exe`,['-preview'],{cwd:dir,env}); let ws,id=0; const wait={}
+  const p=spawn(process.cwd()+'\\'+dir+'\\RelayLauncher.exe',['-preview'],{cwd:dir,env}); let ws,id=0; const wait={}
   for(let i=0;i<60&&!ws;i++){ await sleep(500); try{ const l=await (await fetch(`http://127.0.0.1:${port}/json`)).json(); const t=l.find(x=>x.type==='page'); if(t){ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise((a,b)=>{ws.onopen=a;ws.onerror=b})} }catch{ws=undefined} }
   if(!ws) throw Error('no page'); ws.onmessage=m=>{const d=JSON.parse(m.data);wait[d.id]?.(d.result)}
   const send=(method,params={})=>new Promise(a=>{wait[++id]=a;ws.send(JSON.stringify({id,method,params}))})
