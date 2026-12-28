@@ -108,10 +108,10 @@ cooldown = 110
 cooldown_per_rank = -15
 mana_cost = 100
 cast_range = 0.0
-duration = 5
+duration = 8
 duration_per_rank = 1
-kit_text = "Drives four spades into the floor for {duration} s. Hoo-Ahn can't move or Unfold, but Last Call is ready {rounds} times whatever its cooldown, once every {gap} s, with {reach_mult}x range and {damage_mult}x damage. Sights Up reaches {reach_mult}x as far too. The execute threshold doesn't change. A stun or knock-up ends it. Cast again to stop. Unused Last Calls are lost. Shares its cooldown with Groundbreaker."
-kit_nums = {"rounds": 3, "gap": 1.0, "reach_mult": 2.0, "damage_mult": 1.5}
+kit_text = "Drives four spades into the floor for {duration} s. Hoo-Ahn can't move or Unfold, but Last Call is ready {rounds} times whatever its cooldown and costs no mana, once every {gap} s, with {reach_mult}x range and {damage_mult}x damage. Sights Up reaches {reach_mult}x as far too. The execute threshold doesn't change. A stun or knock-up ends it. Cast again to stop. Unused Last Calls are lost. Shares its cooldown with Groundbreaker."
+kit_nums = {"rounds": 3, "gap": 1.0, "reach_mult": 2.0, "damage_mult": 1.5, "mana_mult": 0.0}
 
 [sub_resource type="Resource" id="tank_r"]
 script = ExtResource("2_abil")

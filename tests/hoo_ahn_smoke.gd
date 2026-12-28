@@ -409,22 +409,38 @@ func test_no_retreat() -> void:
 	check(c.global_position.length() < 0.01, "it stays put")
 	var want := 1.5 * (55 + 0.6 * c.attack_damage)
 	var at := []
+	# Barely any mana: Last Call is free while planted.
+	c.mana = 5.0
 	for i in 230:
 		if c.can_cast("Q") and c.cast("Q", Vector3(0, 0, 9)):
 			at.append(i * STEP)
 		run(STEP)
 	check(at.size() == 3 and near(at[1] - at[0], 1.0, 0.05) and near(lost(0), 3 * want, 25.0), "one a second (%s), 1.5x damage (%.0f of %.0f)" % [at, lost(0), 3 * want])
 	check(c.kit.planted() and not c.can_cast("Q"), "and no fourth")
+	check(c.mana >= 5.0 and c.abilities.Q.mana_cost == 0.0, "none of them cost mana (%.1f left)" % c.mana)
+	c.mana = c.max_mana
 	c.cast("E", Vector3.ZERO)
 	check(is_equal_approx(c.attack_range, 9.5), "Sights Up reaches 9.5 m")
 	c.order_attack(foes[0])
-	run(1.3)
-	check(not c.kit.planted() and near(c.cooldowns.Q, 9.0, 0.4) and is_equal_approx(c.abilities.Q.cast_range, 12.0) and is_equal_approx(c.attack_range, 7.5), "after 5 s all is back to normal (Q %.1f)" % c.cooldowns.Q)
+	run(4.3)
+	check(not c.kit.planted() and near(c.cooldowns.Q, 9.0, 0.4) and is_equal_approx(c.abilities.Q.cast_range, 12.0) and is_equal_approx(c.attack_range, 7.5), "after 8 s all is back to normal (Q %.1f)" % c.cooldowns.Q)
+	check(c.abilities.Q.mana_cost == 45.0, "and Last Call costs mana again")
 	reset([Vector3(0, 0, 5)], true)
 	c.cast("R", Vector3.ZERO)
 	c.order_attack(foes[0])
 	run(0.6)
 	check(lost(0) > 0.0, "it can attack while planted")
+	var spent := 0
+	var held: int = c.kit.shells
+	var reloads := 0
+	var before: float = c.kit.reload_left
+	for i in int(6.8 / STEP):
+		run(STEP)
+		spent += maxi(0, held - c.kit.shells)
+		held = c.kit.shells
+		reloads += int(c.kit.reload_left > before)
+		before = c.kit.reload_left
+	check(c.kit.planted() and spent >= 3 and reloads >= 1, "all three shells, a reload and on again (%d more shells, %d reloads)" % [spent, reloads])
 	check(c.cast("R", Vector3.ZERO) and not c.kit.planted() and c.cooldowns.R > 100.0, "a second press stops it")
 	c.order_move(Vector3(0, 0, -9))
 	run(0.5)
@@ -601,7 +617,7 @@ func test_online() -> void:
 	c.cast("E", Vector3.ZERO)
 	c.cast("R", Vector3.ZERO)
 	sync.call()
-	check(seen.planted() and seen.rounds == 3 and is_equal_approx(units[1].attack_range, 9.5) and is_equal_approx(units[1].abilities.Q.cast_range, 24.0), "No Retreat and Sights Up")
+	check(seen.planted() and seen.rounds == 3 and is_equal_approx(units[1].attack_range, 9.5) and is_equal_approx(units[1].abilities.Q.cast_range, 24.0) and units[1].abilities.Q.mana_cost == 0.0, "No Retreat and Sights Up")
 	check(not seen.can_use("W", null) and seen.can_use("Q", null), "the bar knows what works")
 	c.cast("Q", Vector3(0, 0, 9))
 	sync.call(foes[0].team)

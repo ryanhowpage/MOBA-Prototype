@@ -117,7 +117,8 @@ func attack_rate(rate: float) -> float:
 	return c.attack_speed if second_form() else rate
 
 
-## While planted, Last Call and Sights Up are the longer, stronger ones.
+## While planted, Last Call and Sights Up are the longer, stronger ones, and
+## Last Call is free.
 func tune(a: AbilityData) -> void:
 	if plant_left <= 0.0 or is_guest():
 		return
@@ -126,6 +127,7 @@ func tune(a: AbilityData) -> void:
 			a.cast_range *= num("R", "reach_mult")
 			a.damage *= num("R", "damage_mult")
 			a.ad_ratio *= num("R", "damage_mult")
+			a.mana_cost *= num("R", "mana_mult")
 		"E":
 			a.kit_nums["reach"] = a.num("reach") * num("R", "reach_mult")
 
