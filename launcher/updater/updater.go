@@ -46,6 +46,13 @@ const (
 	Staging   = ".staging"
 	parallel  = 3
 	retries   = 3
+
+	// One connection can get stuck far below what the player's line can do. A
+	// game download below slowSpeed for a whole slowWindow continues on a new
+	// one, at most slowSwitches times a file: a slow line gains nothing by it.
+	slowSpeed    = 1_000_000 // bytes a second
+	slowWindow   = 15 * time.Second
+	slowSwitches = 3
 )
 
 // ErrNotPublished means the channel has no manifest on the server yet.
@@ -133,6 +140,7 @@ type Channel struct {
 	ExtraArgs    []string // passed to the game after its own arguments
 	Client       *http.Client
 	downloadIdle time.Duration // self-update only; no total download limit
+	slowWindow   time.Duration // for tests; 0 means the usual slowWindow
 	// Started and Exited, when set, are told about every game Launch starts:
 	// just before it can end, and with its exit code once it has.
 	Started func(c *Channel)
@@ -505,19 +513,22 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 	var got int64   // bytes of the file in out and h, kept when a try is cut off
 	var etag string // the server's version of them; "" when the next try must start over
 	var last error
+	client := c.client()
+	switches := 0
 	for attempt := 0; attempt < retries; attempt++ {
 		time.Sleep(time.Duration(attempt) * 500 * time.Millisecond)
 		var stalled bool
+		var slow atomic.Int32
 		last = func() error {
 			req, err := http.NewRequest("GET", url, nil)
 			if err != nil {
 				return fmt.Errorf("could not download %s (network error)", name)
 			}
+			ctx, cancel := context.WithCancel(req.Context())
+			defer cancel()
+			req = req.WithContext(ctx)
 			var idle *time.Timer
 			if c.downloadIdle > 0 {
-				ctx, cancel := context.WithCancel(req.Context())
-				defer cancel()
-				req = req.WithContext(ctx)
 				idle = time.AfterFunc(c.downloadIdle, cancel)
 				defer func() { idle.Stop(); stalled = ctx.Err() != nil }()
 			}
@@ -526,7 +537,7 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 				req.Header.Set("Range", fmt.Sprintf("bytes=%d-", got))
 				req.Header.Set("If-Range", etag)
 			}
-			resp, err := c.client().Do(req)
+			resp, err := client.Do(req)
 			if err != nil {
 				return fmt.Errorf("could not download %s (network error)", name)
 			}
@@ -553,7 +564,11 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 				}
 				return fmt.Errorf("could not download %s (HTTP %d)", name, resp.StatusCode)
 			}
-			w := io.MultiWriter(out, h, counter{done, &got, idle, c.downloadIdle})
+			var arrived atomic.Int64
+			if etag != "" && c.downloadIdle == 0 {
+				go c.watchSpeed(ctx, cancel, &arrived, &slow, switches < slowSwitches)
+			}
+			w := io.MultiWriter(out, h, counter{done, &got, &arrived, idle, c.downloadIdle})
 			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size-got+1))
 			if err := downloadError(name, err, nil); err != nil {
 				return err
@@ -568,6 +583,15 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 		if last == nil || stalled || errors.As(last, &failure) {
 			break
 		}
+		if why := slow.Load(); why != 0 {
+			// The old connection is shared and stays open, so leave it behind.
+			client = newClient()
+			defer client.CloseIdleConnections()
+			attempt = -1 // the server answered: this was no failed try
+			if why == tooSlow {
+				switches++
+			}
+		}
 	}
 	if err := out.Close(); last == nil {
 		last = downloadError(name, nil, err)
@@ -577,6 +601,40 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 		os.Remove(dest)
 	}
 	return last
+}
+
+const (
+	tooSlow = 1 + iota
+	silent
+)
+
+// watchSpeed ends a download that sent too little in one slowWindow, and says
+// why in slow. With maySwitch false only one that sent nothing at all counts.
+func (c *Channel) watchSpeed(ctx context.Context, cancel func(), arrived *atomic.Int64, slow *atomic.Int32, maySwitch bool) {
+	window := c.slowWindow
+	if window == 0 {
+		window = slowWindow
+	}
+	tick := time.NewTicker(window)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		n := arrived.Swap(0)
+		switch {
+		case n == 0:
+			slow.Store(silent)
+		case maySwitch && float64(n) < slowSpeed*window.Seconds():
+			slow.Store(tooSlow)
+		default:
+			continue
+		}
+		cancel()
+		return
+	}
 }
 
 type diskError struct{ error }
@@ -608,6 +666,7 @@ func downloadError(name string, err, cerr error) error {
 type counter struct {
 	total   *atomic.Int64
 	mine    *int64
+	arrived *atomic.Int64 // since watchSpeed last looked
 	idle    *time.Timer
 	timeout time.Duration
 }
@@ -618,6 +677,7 @@ func (w counter) Write(p []byte) (int, error) {
 	}
 	w.total.Add(int64(len(p)))
 	*w.mine += int64(len(p))
+	w.arrived.Add(int64(len(p)))
 	return len(p), nil
 }
 
