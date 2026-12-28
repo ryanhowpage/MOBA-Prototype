@@ -90,6 +90,13 @@ func _ready() -> void:
 	t.position = Vector3.RIGHT * 1.2
 	check(c.cast("W", c.position), "Radar Blackout casts")
 	check(c.stealthed and c.drogue_blackout, "Radar Blackout hides Drogue and readies the slow")
+	var shot := Projectile.new()
+	shot.setup(c, t, 10.0, 20.0, Color.WHITE)
+	add_child(shot)
+	t.enter_stasis(0.1)
+	shot._process(1.0)
+	check(c.drogue_blackout, "a projectile blocked by stasis keeps the next-hit slow ready")
+	t._tick_status(0.1)
 	c._release_attack(t)
 	check(not c.stealthed, "attacking ends the stealth")
 	c._on_attack_landed(t, 10.0)

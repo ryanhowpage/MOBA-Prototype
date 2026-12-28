@@ -53,6 +53,7 @@ func _arm() -> void:
 func _simulate(delta: float) -> void:
 	if not alive:
 		return
+	blind_time = maxf(0.0, blind_time - delta)
 	life -= delta
 	if life <= 0.0:
 		die(null)

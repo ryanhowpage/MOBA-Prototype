@@ -104,7 +104,9 @@ func _tick() -> void:
 				e.apply_sight_cap(maxf(MIN_SIGHT, radius - d), TICK + 0.2)
 			if ability != null and ability.slow_pct > 0.0:
 				e.apply_slow(ability.slow_pct, TICK + 0.2)
-				e.mark_cc(src, TICK + 0.2, false)
+				# The extra slow time bridges ticks. Credit only the tick itself.
+				if not (e.cc_was_stun and e.cc_until > Game.match_time):
+					e.mark_cc(src, TICK, false)
 	if conceal and amount > 0.0:
 		for u in Game.units:
 			if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):

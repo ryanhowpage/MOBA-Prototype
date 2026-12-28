@@ -104,7 +104,8 @@ func _tick() -> void:
 	for e in enemies_on():
 		if slow_pct > 0.0 and e.is_proc_target():
 			e.apply_slow(slow_pct, TICK + 0.3)
-			e.mark_cc(src, TICK, false)
+			if not (e.cc_was_stun and e.cc_until > Game.match_time):
+				e.mark_cc(src, TICK, false)
 		if dps > 0.0:
 			var was_source = Unit.pending_source
 			if ability != null:

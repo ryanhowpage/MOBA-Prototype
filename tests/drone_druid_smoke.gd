@@ -160,6 +160,26 @@ func _ready() -> void:
 	Game.match_time += 0.5
 	DroneDruidKit.tick(c, 0.5)
 	check(caster.hp == 50.0 and caster.current_move_speed() == caster.move_speed, "Hive Tending excludes distant minions")
+	var helpers := []
+	for i in 2:
+		var helper := Minion.new()
+		helper.configure("melee", melee.team)
+		add_child(helper)
+		helper.position = foe.position
+		helper.attack_target = foe
+		helpers.append(helper)
+	melee.position = foe.position
+	melee.druid_trample = true
+	melee.druid_trample_slow = 0.15
+	Minion.release_world()
+	melee._druid_orders()
+	check(foe.slow_time == 0.25, "three melee attackers trigger Trample")
+	foe._tick_slows(0.25)
+	helpers[0].position += Vector3.RIGHT * 8
+	melee._druid_orders()
+	check(foe.slow_time == 0.0, "Trample rechecks range when a third attacker moves away")
+	for helper in helpers:
+		helper.free()
 	foe.targetable = false
 	melee._druid_orders()
 	check(melee.druid_focus_target == null, "focus drops an untargetable Voyager")

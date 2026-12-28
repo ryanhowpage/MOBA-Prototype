@@ -32,6 +32,8 @@ static func stowed(c) -> bool:
 static func can_carry(m, rider = null) -> bool:
 	if not (m is Minion) or not is_instance_valid(m) or not m.alive or m.kind == "cannon" or m.is_super:
 		return false
+	if rider != null and not Game.can_see(rider.team, m):
+		return false
 	return m.stow_rider == null or m.stow_rider == rider
 
 
@@ -81,7 +83,7 @@ static func burst_minion(c, a: AbilityData, t):
 	for m in Game.units:
 		if not (m is Minion) or not is_instance_valid(m) or not m.alive or m.kind == "cannon" or m.is_super:
 			continue
-		if Game.flat_dist(m.global_position, t.global_position) > a.burst_range + t.radius:
+		if not Game.can_see(c.team, m) or Game.flat_dist(m.global_position, t.global_position) > a.burst_range + t.radius:
 			continue
 		var d: float = Game.flat_dist(c.global_position, m.global_position)
 		if d > a.cast_range + m.radius or d >= best_d:

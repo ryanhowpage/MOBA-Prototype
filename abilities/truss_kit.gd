@@ -183,7 +183,7 @@ static func wall_rise(wall: Construct) -> void:
 			AbilityRunner.hit(src, u, dmg, hit_a)
 			if not is_instance_valid(u) or not u.alive:
 				continue
-		if u.move_speed > 0.0 and not u.in_stasis():
+		if u.targetable and u.move_speed > 0.0 and not u.in_stasis():
 			var side := signf((p - wall.a).dot(normal))
 			if side == 0.0:
 				side = 1.0

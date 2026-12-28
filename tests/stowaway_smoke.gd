@@ -34,6 +34,11 @@ func ready_all(c: Champion) -> void:
 	c.mana = c.max_mana
 
 
+class NoEnemyVision:
+	func is_visible_to(_team, _unit) -> bool:
+		return false
+
+
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
@@ -49,6 +54,16 @@ func _ready() -> void:
 		c._refresh_ability(k)
 	check(c.data.faction == "Drifter" and c.data.champion_class == "Assassin" and c.abilities.W.display_name == "Stow", "Stowaway is a Drifter Assassin with Stow")
 	check(StowawayKit.owns(c), "Free Ride passive is wired")
+
+	var unseen := minion("melee", t.team, Vector3.RIGHT * 2)
+	t.position = Vector3.RIGHT * 4
+	Game.vision = NoEnemyVision.new()
+	check(StowawayKit.carrier_near(c, c.position, unseen.position, 6.0) == null, "Stow skips unseen enemy minions")
+	check(StowawayKit.burst_minion(c, c.abilities.R, t) == null, "Breakout skips unseen enemy minions")
+	check(StowawayKit.bot_carrier(c, c.abilities.W, t) == null, "bots skip unseen enemy minions")
+	Game.vision = null
+	check(StowawayKit.carrier_near(c, c.position, unseen.position, 6.0) == unseen, "an enemy minion in sight can carry Stowaway")
+	unseen.free()
 
 	# Gut Hook: two stabs; the second deals +50% to a slowed target.
 	c.position = Vector3.ZERO

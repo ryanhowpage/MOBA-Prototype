@@ -2238,6 +2238,9 @@ func cast(key: String, target_point: Vector3) -> bool:
 		if AbilityRunner.why_no_target(self, inactive_abilities[key], target_point) != "":
 			return false
 		shark.surface(self)
+		# Surfacing can trigger a parry or lethal retaliation.
+		if not can_cast(key):
+			return true
 	var a: AbilityData = abilities[key]
 	# The surface burst killed the only target: Jarvis is out, Last Bite stays ready.
 	if surfacing and a.kind == "last_bite" and SharkbiteKit.bite_target(self, target_point, a.cast_range) == null:
@@ -2566,6 +2569,8 @@ func why_cannot_spell(index: int) -> String:
 	if Game.match_time < s.usable_from:
 		return "%s unlocks at %d:%02d" % [s.display_name, int(s.usable_from) / 60, int(s.usable_from) % 60]
 	if s.kind == "revive":
+		if Game.is_eliminated(team):
+			return "Your team has been eliminated"
 		return "" if not alive else "Revive works only while you're dead"
 	if not alive:
 		return "You're dead"
@@ -2626,7 +2631,7 @@ func start_spell_cooldown(index: int) -> void:
 
 ## Revive: back to life in the fountain at once.
 func revive_now() -> void:
-	if alive:
+	if alive or Game.is_eliminated(team):
 		return
 	respawn_left = 0.0
 	_respawn()
@@ -4371,7 +4376,7 @@ func _tick_slow_aura(delta: float) -> void:
 		var elapsed := float(_aura_exposure.get(e, -1.0))
 		var now := elapsed + delta if elapsed >= 0.0 else 0.0
 		var tier := mini(floori(now + 0.00001), p.slow_aura_steps)
-		if e.is_champion and (elapsed < 0.0 or tier > floori(elapsed + 0.00001)):
+		if e.is_champion and (elapsed < 0.0 or tier > floori(elapsed + 0.00001)) and Game.can_see(team, e):
 			Game.emit_fx("passive", self, null, {"effect": "horizon_tick_%d" % (tier + 1), "target": e})
 		_aura_exposure[e] = now
 		e.proximity_slows[self] = p.slow_pct + tier * p.slow_aura_step

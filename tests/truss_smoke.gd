@@ -211,6 +211,11 @@ func _ready() -> void:
 	cast(t, "E", Vector3(10, 0, 10))
 	await wait(t.abilities["E"].arm_time + 0.1)
 	var m: TripwireMine = TripwireMine.of(t)[0]
+	m.blind_time = 0.1
+	m._simulate(0.05)
+	check(is_equal_approx(m.blind_time, 0.05), "Tripwire counts down a blind")
+	m._simulate(0.1)
+	check(m.blind_time == 0.0, "Tripwire recovers when the blind expires")
 	minion.global_position = m.global_position
 	await wait(0.2)
 	check(is_instance_valid(m) and m.alive, "a minion doesn't set off a mine")
