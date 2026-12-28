@@ -79,6 +79,13 @@ function ask(title,fields,submit) {
   };
   $("dialog").showModal();
 }
+function askOverride(title,fields,path,body) {
+  const reason=el("input"),label=el("label","Reason");reason.required=true;reason.maxLength=200;label.append(reason);
+  ask(title,[...fields,label],()=>{
+    if(!reason.value.trim())throw Error("Enter a reason.");
+    return post(path,{...body,override:reason.value.trim()});
+  });
+}
 function stepCard(s) {
   const card=el("article");card.append(el("h3",s.label));
   const choices=el("div",null,"actions");
@@ -113,7 +120,10 @@ function matchCard(m) {
     row.append(el("small",side,side.toLowerCase()),el("strong",teamName(id)),el("span",m.wins?.[i]??0,"score"));card.append(row);
   });
   const controls=el("div",null,"actions"), match=m.id;
-  if(m.status==="ready")controls.append(button("Start",()=>post("start",{match})));
+  if(m.status==="ready" && m.wait) {
+    card.append(el("p",m.wait));
+    controls.append(button("Start Anyway",()=>askOverride("Start Anyway · "+match,[el("p",m.wait)],"start",{match})));
+  } else if(m.status==="ready")controls.append(button("Start",()=>post("start",{match})));
   const planned=(state.schedule||[]).find(x=>x.id===match)?.time;
   if(planned)card.append(el("p","Planned start: "+new Date(planned).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})));
   if(m.status!=="done")controls.append(button("Set Time",()=>{
@@ -160,7 +170,12 @@ function matchCard(m) {
     card.append(el("p","In the lobby: Swap Sides "+(answers.swap_sides?"yes":"no")+", First Pick: "+teamName(answers.first_pick)));
   for(const entry of m.games||[]) {
     const game=typeof entry==="string"?entry:entry.key;
-    const row=el("div",null,"row");row.append(el("code",game),button("Integrity Report",()=>showReport(match,game)),button("Void",()=>ask("Void Game",[el("p","Void "+game+" in "+match+"?")],()=>post("void",{match,game}))));card.append(row);
+    const row=el("div",null,"row");row.append(el("code",game),button("Integrity Report",()=>showReport(match,game)),button("Void",()=>{
+      const question=el("p","Void "+game+" in "+match+"?");
+      // Voiding a finished match's game puts the match back in play.
+      if(m.status==="done" && m.wait)askOverride("Void Game",[question,el("p",m.wait+" This void reopens "+match+".")],"void",{match,game});
+      else ask("Void Game",[question],()=>post("void",{match,game}));
+    }));card.append(row);
   }
   return card;
 }
