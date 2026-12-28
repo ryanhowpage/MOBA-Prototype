@@ -25,6 +25,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
 
+Packs="*res://core/packs.gd"
 Game="*res://core/game.gd"
 Audio="*res://core/audio.gd"
 Display="*res://core/display.gd"

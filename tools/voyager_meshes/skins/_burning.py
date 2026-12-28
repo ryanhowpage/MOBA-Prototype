@@ -207,14 +207,6 @@ def tube_of(rings, a0=0.0, a1=360.0, n=2.0):
     return at
 
 
-def away(at):
-    """The way out for a surface round an upright middle."""
-    def out(u, v):
-        p, q = Vector(at(u, v)), (Vector(at(u, v)) + Vector(at((u + .5) % 1, v))) / 2
-        return Vector((p.x - q.x, 0, p.z - q.z)) if (p - q).length > 1e-5 else Vector((0, 1, 0))
-    return out
-
-
 # ------------------------------------------------------------------ blades and rays
 
 def blade(ln, w, thick=.012, tip=.35, bend=0.0, root=.55, steps=4):
@@ -302,31 +294,6 @@ def hand(ln, w, thick=.010, kind=0):
         o = [(w * .5, 0), (w * .35, ln * .10), (w, ln * .30), (0, ln)]
     o = o + [(-x, y) for x, y in o[::-1] if x > 0]
     return k.plate(o, thick, .002)
-
-
-def on_cloak(cl, x, y, off=.010):
-    """Where a flat picture lies on a _court.Cloak: x across and y up from the
-    middle of the back, in meters. For vm.deform()."""
-    top, length, w0, w1 = cl.v[0], cl.v[1], cl.v[2], cl.v[3]
-    t = (top - y) / length
-    return cl.at(x / lerp(w0, w1, max(t, 0) ** .75), t, off, False)
-
-
-def laid(bm, cl, y0, off=.010, cut=.05):
-    """`bm`, drawn flat facing +Z, laid on the back of a cloak round height y0
-    (mirrored, so it reads right from behind)."""
-    for _ in range(2):
-        long = [e for e in bm.edges if e.calc_length() > cut]
-        if long:
-            bmesh.ops.subdivide_edges(bm, edges=long, cuts=1)
-    bmesh.ops.triangulate(bm, faces=bm.faces)
-    vm.deform(bm, lambda v: on_cloak(cl, -v.x, y0 + v.y, off + v.z))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return bm
-
-
-def tris(b):
-    return sum(len(f.verts) - 2 for p in b.pieces for f in p["bm"].faces)
 
 
 __all__ = [n for n in dir() if not n.startswith("__")]

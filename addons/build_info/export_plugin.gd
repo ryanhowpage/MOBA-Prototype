@@ -6,10 +6,21 @@ extends EditorExportPlugin
 ## project folder has no feedback.cfg (a cloud build from a fresh checkout), it
 ## bundles the one FeedbackReport.export_config_path() finds. The URL is never
 ## printed.
+## With RELAY_SPLIT_PACKS=1 the game data goes into a .pck beside the exe instead
+## of inside it, ready for tools/split_build.py. Only the launcher's workflow
+## sets it: an export by hand stays one file that is easy to pass on.
 
 
 func _get_name() -> String:
 	return "BuildInfo"
+
+
+func _supports_platform(platform: EditorExportPlatform) -> bool:
+	return platform is EditorExportPlatformPC
+
+
+func _get_export_options_overrides(_platform: EditorExportPlatform) -> Dictionary:
+	return {"binary_format/embed_pck": false} if OS.get_environment("RELAY_SPLIT_PACKS") == "1" else {}
 
 
 func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:

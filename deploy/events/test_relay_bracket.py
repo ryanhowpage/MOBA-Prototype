@@ -1,5 +1,4 @@
 """Integration tests for Part C. Run with python3 -m unittest discover -s deploy/events."""
-import copy
 import importlib.util
 import errno
 import json
@@ -9,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import types
 import unittest
 import time
 from http.client import HTTPConnection
@@ -21,72 +19,7 @@ from urllib.request import Request, urlopen
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-try:
-    import delta_cup
-except ModuleNotFoundError as exc:
-    if exc.name != "delta_cup":
-        raise
-    # Exercise the service boundary before Part A lands. The real engine
-    # runs the same tests, including the entire tournament, when present.
-    delta_cup = types.ModuleType("delta_cup")
-    class EventError(ValueError):
-        pass
-
-    class DeltaCup:
-        def __init__(self, teams):
-            if sorted(t["stage1_draw"] for t in teams) != list(range(1, 13)):
-                raise EventError("Invalid draw")
-            self.teams = teams
-            self.ms = []
-            for i, suffix in enumerate("ABCD"):
-                self.ms.append(self._match("S1R1"+suffix, "stage1", [t["id"] for t in teams[3*i:3*i+3]]))
-            self.ms.append(self._match("PI", "playin", ["T0", "T1"]))
-            self.ms[-1]["status"] = "waiting"
-
-        def _match(self, mid, stage, teams):
-            delta = stage == "stage1"
-            return dict(id=mid, stage=stage, map="delta" if delta else "spire", teams=teams, status="ready",
-                        team_size=3 if delta else 5, series=1 if delta else 3, first_team=0,
-                        start_wins=[0]*len(teams), games=[], wins=[0]*len(teams),
-                        winner=None, placement=None, decided_by=None)
-
-        def matches(self): return copy.deepcopy(self.ms)
-        def ready_matches(self): return [m for m in self.matches() if m["status"] == "ready"]
-        def to_state(self): return copy.deepcopy(vars(self))
-        @classmethod
-        def from_state(cls, state):
-            obj = cls(state["teams"])
-            obj.ms = copy.deepcopy(state["ms"])
-            return obj
-        def phase(self):
-            return {"ready":"playin", "live":"playin", "done":"done", "waiting":"stage1_round1"}[self.ms[-1]["status"]]
-        def _get(self, mid): return next(m for m in self.ms if m["id"] == mid)
-        def mark_started(self, mid): self._get(mid)["status"] = "live"
-        def pending_steps(self): return []
-        def standings(self):
-            return [dict(team=t["id"], name=t["name"], tricode=t["tricode"], place=i+1, points=0,
-                         cores=0, firsts=0, survived=0, rounds=[None]*4, tied=False) for i,t in enumerate(self.teams)]
-        def record_game(self, mid, game):
-            m = self._get(mid)
-            if game["key"] in m["games"]: return False
-            if m["status"] != "live": raise EventError("Match is not live")
-            m["games"].append(game["key"])
-            m["wins"][m["teams"].index(game["winner"])] += 1
-            if max(m["wins"]) > m["series"]//2:
-                self.set_series_winner(mid, game["winner"], "games")
-                m["placement"] = game.get("placement")
-            return True
-        def set_series_winner(self, mid, team_id, reason):
-            self._get(mid).update(winner=team_id, status="done")
-            if self.ms[-1]["status"] == "waiting" and all(m["status"] == "done" for m in self.ms[:-1]):
-                self.ms[-1]["status"] = "ready"
-        def void_game(self, mid, key):
-            m = self._get(mid)
-            m["games"].remove(key)
-            m["status"] = "live"
-    delta_cup.EventError = EventError
-    delta_cup.DeltaCup = DeltaCup
-    sys.modules["delta_cup"] = delta_cup
+import delta_cup
 
 spec = importlib.util.spec_from_file_location("relay_bracket", HERE / "relay-bracket.py")
 app = importlib.util.module_from_spec(spec)

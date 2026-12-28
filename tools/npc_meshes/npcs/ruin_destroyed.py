@@ -29,10 +29,6 @@ CERAMIC, STEEL, TRIM, GUN = "A3A7B0", "747A86", "50555F", "343840"
 GLASS, OCHRE, SOOT, BLACK = "3E4856", "8E7040", "1E1B1B", "15161A"
 
 
-def hexagon(r, cut=None):
-    return [(r * math.cos(math.radians(60 * i)), r * math.sin(math.radians(60 * i))) for i in range(6)]
-
-
 def height(a):
     """How high the broken shaft stands in direction `a` (degrees from +X
     toward +Z): highest at the back left, lowest at the front right."""

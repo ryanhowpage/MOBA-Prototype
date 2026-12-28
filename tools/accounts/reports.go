@@ -330,16 +330,7 @@ FROM reports r JOIN accounts a ON a.id=r.reporter_id JOIN accounts t ON t.id=r.t
 }
 
 func (s *service) reportsPage(w http.ResponseWriter, r *http.Request) error {
-	if _, e := r.Cookie("ra_session"); e != nil {
-		http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-		return nil
-	}
-	if _, e := s.adminIdentity(r); e != nil {
-		var p problem
-		if errors.As(e, &p) && p.status == http.StatusUnauthorized {
-			http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-			return nil
-		}
+	if ok, e := s.adminOnPage(w, r); !ok {
 		return e
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
