@@ -20,11 +20,13 @@ cooldown = 10
 cooldown_per_rank = -0.5
 cast_range = 9
 mana_cost = 50
-kit_text = "Slow the first enemy Voyager struck and link them to the nearest other enemy Voyager within 5 m."
+kit_text = "Slow the first enemy Voyager struck and link them to the nearest other enemy Voyager within 5 m. Linked enemies share stuns, roots, slows and knock-ups."
 speed = 20
 width = 0.6
 slow_pct = 0.25
 slow_duration = 1.5
+cc_share = 0.3
+cc_share_per_rank = 0.05
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -92,11 +94,16 @@ stun_per_rank = 0.25
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
-display_name = "Slack"
-description = "Linked enemies share stuns, roots, slows and knock-ups for 40% of their duration. Links last four seconds and break beyond 7 m."
+display_name = "Right Of Way"
+description = "You walk through minions. After 3 s of moving, your next attack rams its target back 1.5 m for 30 (+5 per level) bonus kinetic damage. It doesn't work on structures."
 trigger = "always"
-effect = "slack"
-amount = 0.4
+effect = "right_of_way"
+amount = 30.0
+amount_per_level = 5.0
+ram_ready_time = 3.0
+ram_distance = 1.5
+ram_speed = 12.0
+damage_type = "kinetic"
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -108,8 +115,8 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Tight Links"
-passive_mods = {"amount":0.15}
-description = "Slack shares 55% of the duration."
+ability_mods = {"Q":{"cc_share":0.15}}
+description = "Hitch Chain's links share 45 / 50 / 55 / 60% of the duration."
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_10"]

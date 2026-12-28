@@ -121,20 +121,3 @@ static func set_motes_color(p: CPUParticles3D, col: Color) -> void:
 	ramp.set_color(0, Color(col, 0.8))
 	ramp.set_color(1, Color(col, 0.0))
 	p.color_ramp = ramp
-
-
-## Hue distance in degrees between two colors.
-static func hue_gap(a: Color, b: Color) -> float:
-	var d := absf(a.h - b.h) * 360.0
-	return minf(d, 360.0 - d)
-
-
-## True when `c` keeps ACCENT_GAP_DEG of hue from every team color (or is too
-## pale to read as a hue).
-static func clear_of_teams(c: Color) -> bool:
-	if c.s < 0.35:
-		return true
-	for t in Game.TEAMS:
-		if hue_gap(c, Game.team_color(t)) < ACCENT_GAP_DEG:
-			return false
-	return true

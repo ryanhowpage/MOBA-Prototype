@@ -13,7 +13,7 @@ var status := DarkRelay.label("", DarkRelay.FS_SUB)
 var mode_label := DarkRelay.label("", DarkRelay.FS_SMALL)
 var clock := DarkRelay.title_label("", 20)
 var _heading := RichTextLabel.new()
-var _shown := "\u0000"
+var _shown := "\n"
 
 
 func _init() -> void:

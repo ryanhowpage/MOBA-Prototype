@@ -164,6 +164,12 @@ static func clear_line(blockers: SightBlockers, from: Vector2, from_radius: floa
 	return not blockers.has_walls() or blockers.can_see_point(from, to, to_radius)
 
 
+static func beacon_reveals(team: int, point: Vector2) -> bool:
+	var r := Game.reactor()
+	return r != null and r.rules != null and r.state == "reforming" and r.last_captor == team \
+		and r.rules.reveal_radius > 0.0 and point.distance_to(Vector2(r.global_position.x, r.global_position.z)) <= r.rules.reveal_radius
+
+
 ## True if `team` sees the ground point `p` (a spot `radius` wide), by the
 ## same rules as units: a source in range, a clear line, and a point in a
 ## cloud only from that cloud, by true sight or within touching distance.
@@ -179,7 +185,7 @@ func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 		var radius_squared: float = dome.radius * dome.radius
 		if p.distance_squared_to(center) <= radius_squared and not VisionDome._has_source_inside(_src, team, center, radius_squared):
 			return false
-	if Game.match_time < reveal_all_until[team]:
+	if Game.match_time < reveal_all_until[team] or Vision.beacon_reveals(team, p):
 		return true
 	var src: Dictionary = _src[team]
 	if src.is_empty():

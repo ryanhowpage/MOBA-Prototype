@@ -1,16 +1,12 @@
-"""Generate the OLD (neon line-art) ability icons as SVG. Superseded by gen_v2.py (Lit Hull style), which reuses this file's frames, badges and data reader.
+"""Frames, damage badges and the data reader for the ability icons (exec'd by gen_v2.py).
 
-Same look as tools/item_icons: a void tile, nebula haze, a dark body with a
-glowing accent edge and white line detail. What changes per icon:
   - accent color: the champion's color_tint pushed to a neon (a spell's own color),
   - frame: passive = chamfered octagon with a dotted rim, Q/W/E = solid rim,
     R = bright rim with white corner brackets, spell = double rim,
   - damage badge (bottom right): a kinetic impact star (warm) or an energy bolt
     (violet); utility abilities have none.
-
-usage: python3 gen.py <repo_root> <svg_out_dir> [name ...]
 """
-import sys, os, re, colorsys
+import os, re, colorsys
 
 VOID, HULL, LINE, WHITE = "#0B0F1A", "#141D30", "#2A3550", "#F2F6FF"
 KINETIC, ENERGY = "#FFB070", "#B48CFF"
@@ -23,14 +19,6 @@ def neon(r, g, b):
     v = 1.0
     r, g, b = colorsys.hsv_to_rgb(h, s, v)
     return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
-
-
-def fill_of(a):
-    """Body color: the accent mixed 38% into the void, so shapes read as solid."""
-    r, g, b = (int(a[i:i + 2], 16) for i in (1, 3, 5))
-    v = (0x0B, 0x0F, 0x1A)
-    mix = [round(v[j] + (c - v[j]) * 0.38) for j, c in enumerate((r, g, b))]
-    return "#%02X%02X%02X" % tuple(mix)
 
 
 OCT = "M30,6 L98,6 L122,30 L122,98 L98,122 L30,122 L6,98 L6,30 Z"
@@ -68,44 +56,6 @@ def badge(dtype):
         return (f'<g transform="translate(104,104)"><circle r="13" fill="{VOID}" stroke="{ENERGY}" stroke-width="2"/>'
                 f'<path d="M2,-9 L-5,1 L0,1 L-2,9 L5,-1 L0,-1 Z" fill="{ENERGY}" filter="url(#g1)"/></g>')
     return ""
-
-
-def svg(slot, a, glyph, dtype=""):
-    body = glyph.replace("FILL", fill_of(a)).replace("ACC", a).replace("WHT", WHITE).replace("VOID", VOID).replace("HULL", HULL)
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-<defs>
-<filter id="g1" filterUnits="userSpaceOnUse" x="-20" y="-20" width="168" height="168"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<radialGradient id="neb"><stop offset="0" stop-color="#7A5CC2" stop-opacity="0.45"/><stop offset="1" stop-color="#7A5CC2" stop-opacity="0"/></radialGradient>
-<radialGradient id="tint"><stop offset="0" stop-color="{a}" stop-opacity="0.30"/><stop offset="0.7" stop-color="{a}" stop-opacity="0.10"/><stop offset="1" stop-color="{a}" stop-opacity="0"/></radialGradient>
-<radialGradient id="core"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="{a}" stop-opacity="0.9"/><stop offset="1" stop-color="{a}" stop-opacity="0"/></radialGradient>
-</defs>
-{frame(slot, a)}
-<g stroke-linejoin="round" stroke-linecap="round">
-{body}
-</g>
-{badge(dtype)}
-</svg>'''
-
-
-# Shape helpers: S = dark body with glowing accent edge, L = bright line detail.
-def S(el, w=4):
-    return f'<g fill="FILL" stroke="ACC" stroke-width="{w}" filter="url(#g1)">{el}</g>'
-def L(el, w=2.5, col="WHT"):
-    return f'<g fill="none" stroke="{col}" stroke-width="{w}" filter="url(#g1)">{el}</g>'
-def F(el, col="WHT"):  # solid glowing fill, no stroke
-    return f'<g fill="{col}" filter="url(#g1)">{el}</g>'
-def DOT(cx, cy, r, col="WHT"):
-    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{col}" filter="url(#g1)"/>'
-def HALO(cx, cy, r):
-    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#core)" opacity="0.55"/>'
-def RING(cx, cy, r, w=2.5, col="ACC", dash=""):
-    d = f' stroke-dasharray="{dash}"' if dash else ""
-    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{col}" stroke-width="{w}"{d} filter="url(#g1)"/>'
-def G(el, t):  # transform group
-    return f'<g transform="{t}">{el}</g>'
-
-
-exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "glyphs.py")).read())
 
 
 def read_data(root):
@@ -147,24 +97,3 @@ def read_data(root):
         a = neon(*[float(x) for x in m.group(1).split(",")[:3]])
         info[f"spell_{sid}"] = ("S", a, "")
     return info
-
-
-if __name__ == "__main__":
-    root, out = sys.argv[1], sys.argv[2]
-    os.makedirs(out, exist_ok=True)
-    info = read_data(root)
-    # Icons that aren't a data slot (brood spells such as The Drone Druid's
-    # q1..e3) take their slot, accent and badge from EXTRA_INFO in glyphs.py.
-    for n, v in EXTRA_INFO.items():
-        info.setdefault(n, v)
-    # A Voyager whose icon accent is fixed in glyphs.py (ACCENT_OVERRIDE) keeps
-    # it even once its data color_tint would push it elsewhere.
-    for n, (slot, a, dtype) in list(info.items()):
-        if n.rsplit("_", 1)[0] in ACCENT_OVERRIDE:
-            info[n] = (slot, ACCENT_OVERRIDE[n.rsplit("_", 1)[0]], dtype)
-    names = sys.argv[3:] or [n for n in info if n in GLYPHS]
-    missing = [n for n in info if n not in GLYPHS]
-    for n in names:
-        slot, a, dtype = info[n]
-        open(os.path.join(out, n + ".svg"), "w").write(svg(slot, a, GLYPHS[n], dtype))
-    print(f"wrote {len(names)} svgs; {len(missing)} abilities still without a glyph")

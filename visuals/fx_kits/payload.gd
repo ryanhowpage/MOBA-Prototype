@@ -166,8 +166,7 @@ static func _rod(k: float) -> Node3D:
 	AbilityFx._mesh(rod, AbilityFx._cyl(0.17 * k, 0.12 * k), DarkRelay.hull_mat(OLIVE), Vector3(0, 1.75 * k, 0), Vector3.ZERO)
 	for i in 4:
 		var a := TAU * i / 4.0
-		var fin := AbilityFx._mesh(rod, AbilityFx._box(Vector3(0.3, 0.5, 0.04) * k), DarkRelay.hull_mat(OLIVE), Vector3(cos(a) * 0.24, 2.2, -sin(a) * 0.24) * k, Vector3(0, rad_to_deg(a), 0))
-		fin.rotation.z = 0.0
+		AbilityFx._mesh(rod, AbilityFx._box(Vector3(0.3, 0.5, 0.04) * k), DarkRelay.hull_mat(OLIVE), Vector3(cos(a) * 0.24, 2.2, -sin(a) * 0.24) * k, Vector3(0, rad_to_deg(a), 0))
 	return rod
 
 
@@ -190,7 +189,10 @@ class Aim extends Node3D:
 				var beam := RayFx.light(self, LASER, [RayFx.column(Vector3.ZERO, 0.26, 11.0, 0.05 * i, Vector3(cos(a), 0, sin(a)) * 1.6)], 60.0, {"flow": 5.0, "boil": 0.4, "foot": 0.0, "floor": 0.3})
 				_walk.append(beam)
 		else:
-			_rod = PayloadRod.make(1.0 if strike.mode == "point" else 0.6)
+			var size := 1.0 if strike.mode == "point" else 0.6
+			_rod = FxKit.of("payload:Q")._rod(size)
+			# With the fire it pulls behind it.
+			RayFx.light(_rod, ORBIT, [[Vector3(0, 0.3, 0), Vector3(0, 7.0, 0), 0.9 * size, 0.0]], 60.0, {"flow": 12.0, "foot": 0.05, "tip": 0.7, "taper": 0.5})
 			_rod.visible = false
 			add_child(_rod)
 		_process(0.0)
@@ -210,14 +212,6 @@ class Aim extends Node3D:
 		if _rod != null:
 			_rod.visible = left < FALL
 			_rod.position.y = 11.0 * left / FALL
-
-
-## The falling rod with the fire it pulls behind it.
-class PayloadRod:
-	static func make(k: float) -> Node3D:
-		var rod: Node3D = FxKit.of("payload:Q")._rod(k)
-		RayFx.light(rod, ORBIT, [[Vector3(0, 0.3, 0), Vector3(0, 7.0, 0), 0.9 * k, 0.0]], 60.0, {"flow": 12.0, "foot": 0.05, "tip": 0.7, "taper": 0.5})
-		return rod
 
 
 ## Overwatch's craft: a hull with two solar wings, circling with its light on

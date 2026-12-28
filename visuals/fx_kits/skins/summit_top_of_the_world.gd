@@ -65,7 +65,6 @@ static func _flakes(root: Node3D, count: int, r: float, high: float, life := 1.2
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := clampi(int(rec.get("skin_form", 1)), 1, 3)
 	match rec.ground:
 		"cairn", "gale":
@@ -86,7 +85,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 ## Second Wind: the pack is off, the wind goes round them, and the flag stands
 ## up in the snow beside them.
 static func second_wind(root: Node3D, sc: float) -> void:
-	SkinKit.painting = null
 	var f := _f(root)
 	_gusts(root, 0.85 * sc, 2.3 * sc, 1.3)
 	_plume(root, PuffFx.ring(12, 0.7 * sc, 0.7 * sc, 1.6, 0.8), 1.0, 0.55)
@@ -102,7 +100,6 @@ static func second_wind(root: Node3D, sc: float) -> void:
 ## Rockfall on its way down: great blocks off a cornice, or the tops of small
 ## mountains.
 static func falling(root: Node3D, core: float, secs: float) -> void:
-	SkinKit.painting = null
 	var f := _f(root)
 	secs = maxf(secs, 0.05)
 	PropFx.play(root, W.slab() if f < 3 else W.peak(1), RESTS.size(), secs, 9.0, func(i: int, t: float) -> Transform3D:
@@ -115,7 +112,6 @@ static func falling(root: Node3D, core: float, secs: float) -> void:
 
 ## It lands round whoever it stuns, and the avalanche runs out to the slow.
 static func rockfall(root: Node3D, r: float, core: float) -> void:
-	SkinKit.painting = null
 	var f := _f(root)
 	var tops := []
 	for i in RESTS.size():
@@ -135,7 +131,6 @@ static func rockfall(root: Node3D, r: float, core: float) -> void:
 ## Axe Drop: a range of mountains comes up along the crack, taller the farther
 ## it runs, with a flag on the last one.
 static func ridge(root: Node3D, length: float, width: float) -> void:
-	SkinKit.painting = null
 	var f := _f(root)
 	var tops := []
 	var puffs := []
@@ -156,7 +151,6 @@ static func ridge(root: Node3D, length: float, width: float) -> void:
 
 
 static func kick_off(root: Node3D, sc: float) -> void:
-	SkinKit.painting = null
 	var f := _f(root)
 	Wild.stand(root, W.flag(), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.75 * sc), Vector3(0, 0, -0.1)), 0.05]], 1.1, {}, 0.08)
 	_plume(root, PuffFx.ring(12, 0.5 * sc, 0.75 * sc, 2.4, 0.8), 0.7, 0.55)
@@ -164,7 +158,6 @@ static func kick_off(root: Node3D, sc: float) -> void:
 
 
 static func snow_crest(root: Node3D, r: float) -> void:
-	SkinKit.painting = null
 	var f := _f(root)
 	Wild.stand(root, W.slab(), Wild.ring(9, r * 0.74, Vector3.ONE * 0.75, 0.6), 0.75, {}, 0.0, 0.1)
 	if f >= 2:
@@ -178,7 +171,6 @@ static func snow_crest(root: Node3D, r: float) -> void:
 ## Peak Drop's rise: thin wind up a rope of light, and snow blowing off the
 ## ledge they left.
 static func ride_up(root: Node3D, sc: float, secs: float) -> void:
-	SkinKit.painting = null
 	var f := _f(root)
 	_gusts(root, 0.6 * sc, 4.5, 0.8, 3)
 	Wild.stand(root, W.flag(), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.9 * sc), Vector3.ZERO), 0.1]], minf(secs + 0.4, 2.2), {}, 0.08)
@@ -195,7 +187,6 @@ static func ride_up(root: Node3D, sc: float, secs: float) -> void:
 ## Peak Drop's landing: mountains stand up in a ring round whoever they throw
 ## into the air, with the last sun on their points.
 static func summits(root: Node3D, r: float) -> void:
-	SkinKit.painting = null
 	var f := _f(root)
 	_peaks(root, Wild.ring(9, r * 0.70, Vector3(r * 0.55, r * (0.42 + 0.06 * f), r * 0.55), 0.22), 1.15, 0.12)
 	_peaks(root, Wild.ring(14, r * 0.92, Vector3(0.9, 0.7, 0.9), 0.3, 0.07), 0.95)
@@ -211,14 +202,12 @@ static func summits(root: Node3D, r: float) -> void:
 
 
 static func packed(root: Node3D, sc: float, secs: float) -> void:
-	SkinKit.painting = null
 	Wild.stand(root, W.slab(), Wild.ring(6, 0.52 * sc, Vector3.ONE * 0.36 * sc, 0.0), secs, {}, 0.0)
 	_plume(root, PuffFx.ring(6, 0.4 * sc, 0.5 * sc, 0.8, 0.5), 0.6, 0.45)
 
 
 ## Basic attack: the axe comes round with a plume of snow off its edge.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	SkinKit.painting = null
 	var f := clampi(int(rec.get("skin_form", 1)), 1, 3)
 	var reach := clampf(gap - 0.1, 0.9, 1.9)
 	SlashFx.cut(pivot, WIND, 1.8, [[SlashFx.at(0.0, reach, 0.0, 0.45), 0.0, 1.0]], 0.28, {"swell": Vector2(0.85, 1.0), "body": 0.45})
@@ -231,7 +220,6 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 
 
 func hit(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	_blocks(root, 6, Vector3.ZERO, 2.0, 2.0, 0.16 * sc, 0.6)
 
 
@@ -240,7 +228,6 @@ func hit(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> void:
 ## The peak has thinned out into the sky: a ring of cloud opens where it was,
 ## and there is only air and a little snow in it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := clampi(int(rec.get("skin_form", 1)), 1, 3)
 	_cloud_ring(root, 0.9 * sc, 0.9 * sc, 1.5, 0.9 * sc)
 	W.hoops(root, DAWN, 1.0 * sc, 0.8, Vector2(0.3, 1.1), 0.12, [1.2 * sc])
@@ -252,14 +239,12 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The snow slides off until 0.77 s, their knee is down at 0.72 s and they lie in
 ## it at 1.25 s, with the small flag standing by. Then the snow blows over.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := clampi(int(rec.get("skin_form", 1)), 1, 3)
 	_blocks(root, 6 + 3 * f, Vector3(0, 1.1, 0) * sc, 1.5, 1.2, 0.26 * sc, 1.2, 0.2)
 	_plume(root, PuffFx.ring(10, 0.6 * sc, 0.8 * sc, 1.7, 0.4, 0.68), 0.8, 0.5)
 	_plume(root, PuffFx.ring(13, 0.8 * sc, 0.9 * sc, 1.9, 0.4, 1.22), 0.9, 0.45)
 	_flakes(root, 10 + 6 * f, 1.0 * sc, 2.2 * sc, 1.6)
 	MomentKit.later(root, W.AFTER, func() -> void:
-		SkinKit.painting = null
 		_plume(root, PuffFx.disc(8, 0.7 * sc, 0.85 * sc, 0.5, 0.3), 1.0, 0.5)
 		_plume(root, PuffFx.ring(12, 0.7 * sc, 0.8 * sc, 1.2, 0.35), 1.0, 0.45)
 		_blocks(root, 5, Vector3(0, 0.3, 0) * sc, 1.0, 1.0, 0.22 * sc, 1.0)

@@ -2,7 +2,7 @@
 fit_v2.json (dx, dy, scale) so every glyph is centered and about the same size.
 
     python3 tools/item_icons/fit_v2.py [ids...]
-Needs node + playwright (render.js). Glyphs listed in gen_v2.NUDGE keep their hand fit.
+Needs node + playwright (render.js). The glyphs_v3*.py drawings need no fit.
 """
 import json, os, re, subprocess, sys, tempfile
 
@@ -17,7 +17,7 @@ ns = {"__file__": os.path.join(HERE, "gen_v2.py")}
 exec(open(os.path.join(HERE, "gen_v2.py")).read().rsplit("\nif __name__", 1)[0], ns)
 fit_path = os.path.join(HERE, "fit_v2.json")
 fit = json.load(open(fit_path)) if os.path.exists(fit_path) else {}
-ids = sys.argv[1:] or [k for k in ns["GLYPHS"] if k not in ns["NUDGE"]]
+ids = sys.argv[1:] or [k for k in ns["GLYPHS"] if k not in ns["KIND"]]
 with tempfile.TemporaryDirectory() as t:
     for k in ids:
         ns["FIT"].pop(k, None)

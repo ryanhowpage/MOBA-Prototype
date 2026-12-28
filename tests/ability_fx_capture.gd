@@ -1,11 +1,12 @@
 extends Node
-## Captures every ability, item active, spell and status effect to contact
-## sheets, so effects can be reviewed without playing. Needs a window (it
+## Captures every ability, item active and spell effect to contact sheets,
+## so effects can be reviewed without playing (status effects:
+## tests/status_stage.tscn). Needs a window (it
 ## doesn't run with --headless). From the project folder:
 ##   godot --path . res://tests/ability_fx_capture.tscn -- out=/tmp/fx names=flashpoint,rime
 ## Leave out names= for everything. Writes one <champion>.png per champion
-## (passive, Q, W, E, R), plus items.png, spells.png and statuses.png (name
-## them, e.g. names=items,statuses, to make only those), then quits. Add
+## (passive, Q, W, E, R), plus items.png and spells.png (name them, e.g.
+## names=items,spells, to make only those), then quits. Add
 ## view=enemy to draw the casts as an enemy would see them.
 
 const TILE := Vector2i(560, 350)
@@ -51,8 +52,6 @@ func _run() -> void:
 		await _items_sheet()
 	if _names.is_empty() or "spells" in _names:
 		await _spells_sheet()
-	if _names.is_empty() or "statuses" in _names:
-		await _status_sheet()
 	get_tree().quit()
 
 
@@ -262,68 +261,6 @@ func _spells_sheet() -> void:
 			p.cancel_channel()
 		await _wait(0.4)
 	_save_sheet(tiles, "%s/spells.png" % _out, 5)
-
-
-func _status_sheet() -> void:
-	print("capturing statuses")
-	var cast: Array = await _stage(ChampionSelect.find_champions()[1])
-	var u = cast[2]
-	var tiles: Array = []
-	# Park the other two out of the way; the shown unit keeps processing so
-	# its StatusFx updates (the long timers outlast each shot).
-	for i in 2:
-		_put(cast[i], CENTER + Vector3(-30, 0, 0))
-		cast[i].process_mode = Node.PROCESS_MODE_DISABLED
-	for id in StatusFx.IDS:
-		_put(u, CENTER + Vector3(0, 0, 0.5))
-		u.move_target = null
-		u.attack_target = null
-		for other in StatusFx.IDS:
-			_status(u, other, false)
-		_status(u, id, true)
-		_label.text = "Status  %s" % id
-		await _wait(0.9)
-		tiles.append(await _grab())
-	for other in StatusFx.IDS:
-		_status(u, other, false)
-	_save_sheet(tiles, "%s/statuses.png" % _out, 4)
-
-
-func _status(u, id: String, on: bool) -> void:
-	var t := 30.0 if on else 0.0
-	match id:
-		"stun":
-			u.stun_time = t
-		"slow":
-			u.slow_time = t
-		"silence":
-			u.silence_time = t
-		"stasis":
-			u.stasis_time = t
-		"shield":
-			u.shield = 100.0 if on else 0.0
-		"burn":
-			u.burn_time = t
-		"wounds":
-			u.wounded_time = t
-		"jammed":
-			u.jam_time = t
-		"haste":
-			u.haste_time = t
-		"revealed":
-			u.revealed_until = Game.match_time + t
-		"empowered":
-			u.empower_time = t
-		"amplified":
-			u.amplify_time = t
-		"guarded":
-			u.guard_time = t
-		"immune":
-			u.cc_immune_time = t
-		"regen":
-			u.hot_time = t
-		"blinded":
-			u.blind_time = t
 
 
 func _save_sheet(tiles: Array, path: String, cols: int) -> void:

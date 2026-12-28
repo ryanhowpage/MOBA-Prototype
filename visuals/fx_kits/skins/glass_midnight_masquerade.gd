@@ -12,6 +12,7 @@ const GILT := ["B8801E", "FFD27A", "FFF6DC"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
+	SkinKit.painting = null
 	match rec.ground:
 		"slipstream":
 			_swirl(root, sc)
@@ -39,6 +40,7 @@ func warn(area, tel: Node3D, _rec: Dictionary) -> void:
 
 
 func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
+	SkinKit.painting = null
 	var r: float = area.radius
 	# Out to the real edge of the burst, a breath, and back into one mask.
 	PropFx.play(root, _diamond(), 34, 0.95, r + 3.0, func(i: int, t: float) -> Transform3D:
@@ -122,6 +124,7 @@ func _deck(node: Node3D, w: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
+	SkinKit.painting = null
 	if rec.ground == "shatterpoint":
 		_diamonds(root, 5, Vector3.ZERO, 2.4, 2.4, 0.16 * sc, 0.6, -0.95 * sc)
 		return

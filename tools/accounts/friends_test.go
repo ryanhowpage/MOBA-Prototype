@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -54,6 +57,46 @@ var inMenu = fields{"status": "menu", "protocol": 1}
 func (f *fixture) sync(p sessionResult, data fields) socialState {
 	f.t.Helper()
 	return f.social(p, "?channel=dev", data, 200)
+}
+
+func TestFriendsListZipped(t *testing.T) {
+	f := setup(t, true)
+	a := f.as("1", "Ada")
+	ask := func(encoding string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/v1/social?channel=dev", strings.NewReader(`{"status":"menu","protocol":1}`))
+		r.Header.Set("Authorization", "Bearer "+a.JWT)
+		r.Header.Set("Accept-Encoding", encoding)
+		w := httptest.NewRecorder()
+		f.h.ServeHTTP(w, r)
+		expect(t, w, 200)
+		return w
+	}
+	if w := ask("gzip, deflate"); w.Header().Get("Content-Encoding") != "" {
+		t.Fatal("a short list was compressed")
+	}
+	for i := range 20 {
+		n := fmt.Sprint("friend", i)
+		if _, e := f.s.db.Exec("INSERT INTO accounts(id,discord_id,discord_username,avatar,display_name,display_name_lower,created_at,last_login_at) VALUES(?1,?1,?1,'',?1,?1,1,1)", n); e != nil {
+			t.Fatal(e)
+		}
+		if _, e := f.s.db.Exec("INSERT INTO friends(account_id,friend_id,since,source) VALUES(?,?,1,'')", a.Account.ID, n); e != nil {
+			t.Fatal(e)
+		}
+	}
+	plain := ask("")
+	if plain.Header().Get("Content-Encoding") != "" || !json.Valid(plain.Body.Bytes()) {
+		t.Fatal("compressed for a caller that didn't ask")
+	}
+	for range 2 { // the second one reuses the compressor
+		zipped := ask("gzip, deflate")
+		z, e := gzip.NewReader(zipped.Body)
+		if e != nil || zipped.Header().Get("Content-Encoding") != "gzip" {
+			t.Fatal(e)
+		}
+		if got, e := io.ReadAll(z); e != nil || !bytes.Equal(got, plain.Body.Bytes()) {
+			t.Fatal("not the same list", e)
+		}
+	}
 }
 
 func id(p sessionResult) fields { return fields{"id": p.Account.ID} }

@@ -9,6 +9,7 @@ import random
 import bmesh
 import vm
 from mathutils import noise
+from skins._silk import smooth
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
 
@@ -183,19 +184,6 @@ def crack(hit, outline, z, seed=1, arms=8, r=.0042):
 
 
 # ------------------------------------------------------------------ thorns
-
-def smooth(pts, per=4):
-    pts = [Vector(p) for p in pts]
-    if len(pts) < 3:
-        return pts
-    out = []
-    for i in range(len(pts) - 1):
-        a, b, c, d = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
-        for j in range(per):
-            t = j / per
-            out.append(b + (c - a) * (t / 2) + (a * 2 - b * 5 + c * 4 - d) * (t * t / 2) + (b * 3 - a - c * 3 + d) * (t ** 3 / 2))
-    return out + [pts[-1]]
-
 
 def briar(points, r, size=.05, every=2, seed=1, per=4, segs=5, out=None):
     """A bramble along `points`: a stem that thins to a tip, thorns all round

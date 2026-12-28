@@ -17,7 +17,7 @@ void fragment() {
 	for (int i = 0; i < 6; i++) {
 		float n = float(i);
 		float start = 0.05 * n;
-		if (t < start) {
+		if (t <= start) {
 			continue;
 		}
 		// The order of a cylinder: top left, then round the frame.

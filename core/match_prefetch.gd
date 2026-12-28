@@ -31,7 +31,6 @@ static var _kept: Array[Resource] = []
 ## map `map_id`. Asking again for the same things costs nothing.
 static func start(rows: Array, map_id: String) -> void:
 	PostFx.prepare(map_id)
-	ArtDirection.prepare_plates()
 	for path in paths(rows, map_id):
 		if path in _asked or ResourceLoader.has_cached(path) or not ResourceLoader.exists(path):
 			continue

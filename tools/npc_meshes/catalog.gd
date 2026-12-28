@@ -13,7 +13,7 @@ const IDS := [
 	"truss_turret", "truss_pylon", "truss_tripwire", "truss_wall",
 	"scaffold_bay", "scaffold_post", "dock_post", "dock_sill", "survey_bay", "survey_post", "waypoint", "north_star",
 	"crate_heal", "crate_shield", "crate_speed", "debris_a", "debris_b", "debris_c",
-	"corvid_drone", "kite_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon",
+	"corvid_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon",
 	"photon_mirror", "lagrange_buoy", "astronaut_sample", "summit_beacon", "summit_shell", "summit_axe",
 	"summit_rope", "vesper_mine",
 	"siege_walker", "delta_reactor", "spire_beacon",
@@ -119,12 +119,10 @@ static func _build(id: String) -> Array:
 		"shark_jarvis", "shark_javelin", "shark_fin":
 			# What Sharkbite rides, throws and is circled by: parts of his
 			# model, taken out of it as it rests.
-			var was := [SculptedBody.enabled, BlendedBody.enabled]
+			var was := SculptedBody.enabled
 			SculptedBody.enabled = false
-			BlendedBody.enabled = false
 			var sm := ChampionModel.create(load("res://data/sharkbite.tres"), BLUE)
-			SculptedBody.enabled = was[0]
-			BlendedBody.enabled = was[1]
+			SculptedBody.enabled = was
 			var prop: Node3D = sm.get({"shark_jarvis": "_shark", "shark_javelin": "_javelin", "shark_fin": "_fin_ring"}[id])
 			prop.get_parent().remove_child(prop)
 			sm.free()

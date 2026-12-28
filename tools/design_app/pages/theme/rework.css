@@ -37,7 +37,6 @@ main.pick{display:block;overflow:auto}main.pick>*{overflow:visible}main.pick #si
 .made{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:12px}.made .cap{margin-bottom:6px}
 .made>div>div{display:flex;flex-wrap:wrap;gap:6px}
 .made button{padding:0 12px 0 5px;gap:9px;font-size:13px;min-height:40px}.made .pic{width:30px;height:30px}
-.pend{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--amber);background:var(--amberBg);font-size:13px}
 
 /* jump to a part of the kit */
 .jump{position:sticky;top:-20px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:12px 0;background:var(--void)}

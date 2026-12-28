@@ -183,8 +183,3 @@ func _death_extra(d: float) -> void:
 	_wrap.rotation = Vector3.ZERO
 	_handset.rotation = Vector3.ZERO
 	_dish.rotation = Vector3.ZERO
-
-
-func on_revive() -> void:
-	super()
-	_arc.visible = true

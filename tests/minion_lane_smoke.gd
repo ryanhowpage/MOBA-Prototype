@@ -2,8 +2,10 @@ extends Node
 ## Headless test that lane minions stay in their lanes. Run from the project folder:
 ##   godot --headless --path . res://tests/minion_lane_smoke.tscn
 ## Plays a 5v5 bot match on the three-lane map and watches every minion:
-## none may stray far past its lane's edge. Then it baits a minion by
-## walking an enemy champion it is attacking deep into the jungle (the
+## none may stray far past its lane's edge, and almost no pair of minions,
+## or of a Voyager and a minion, may stand closer than half their combined
+## size. Then it baits a minion by walking an enemy champion it is attacking
+## deep into the jungle (the
 ## minion must give up and walk back), and knocks a minion off the lane (it
 ## must walk straight back onto it, not cut through the jungle).
 ## Prints PASS/FAIL lines; exits 1 on any failure.
@@ -50,22 +52,54 @@ func _run() -> void:
 	Engine.time_scale = SPEED
 	_check(Game.lanes.size() == 3, "three lanes (%d)" % Game.lanes.size())
 
-	# 1. Bot match: sample how far any minion strays from its lane.
+	# 1. Bot match: sample how far any minion strays from its lane and, half
+	# as often, how often two minions, or a minion and a Voyager, stand stacked.
 	var worst := 0.0
 	var worst_what := ""
 	var samples := 0
-	var t := 0.0
-	while t < 150.0:
+	var pairs := 0
+	var stacked := 0
+	var vpairs := 0
+	var vstacked := 0
+	for tick in 600:
 		await _wait(0.25)
-		t += 0.25
-		for m in _minions():
+		var ms := _minions()
+		for m in ms:
 			var off := _past_edge(m)
 			samples += 1
 			if off > worst:
 				worst = off
 				worst_what = "%s %s on %s at (%.0f, %.0f)" % [_tn(m.team), m.unit_name, m.lane.name, m.global_position.x, m.global_position.z]
+		if tick % 2 == 0:
+			continue
+		for i in ms.size():
+			for j in range(i + 1, ms.size()):
+				var a = ms[i]
+				var b = ms[j]
+				var d := Game.flat_dist(a.global_position, b.global_position)
+				if d > 3.0:
+					continue
+				pairs += 1
+				if d < (a.radius + b.radius) * 0.5:
+					stacked += 1
+		for c in Game.units:
+			if not (is_instance_valid(c) and c is Champion and c.alive and Minion.collides_with_minions(c)):
+				continue
+			for m in ms:
+				var d := Game.flat_dist(c.global_position, m.global_position)
+				if d > 3.0:
+					continue
+				vpairs += 1
+				if d < (c.radius + m.radius) * 0.5:
+					vstacked += 1
 	_check(samples > 500, "minions were on the map to watch (%d samples)" % samples)
 	_check(worst <= STRAY_ALLOWANCE, "in a bot match no minion strays more than %.1f m past its lane's edge (worst %.1f m: %s)" % [STRAY_ALLOWANCE, worst, worst_what])
+	_check(pairs > 200, "minions stood near each other to watch (%d close pairs)" % pairs)
+	var share := float(stacked) / maxf(1.0, float(pairs))
+	_check(share < 0.02, "in a bot match minions don't stack (%d of %d close pairs overlap by half, %.1f%%)" % [stacked, pairs, share * 100.0])
+	_check(vpairs > 100, "Voyagers stood near minions to watch (%d close pairs)" % vpairs)
+	var vshare := float(vstacked) / maxf(1.0, float(vpairs))
+	_check(vshare < 0.02, "in a bot match Voyagers don't stand inside minions (%d of %d close pairs overlap by half, %.1f%%)" % [vstacked, vpairs, vshare * 100.0])
 
 	# The checks below measure single paths: run them at normal speed, where a
 	# slow frame (a busy machine) can't turn into one long jump.
@@ -124,6 +158,9 @@ func _run() -> void:
 			_check(bait._lane_offset(player.global_position) > bait.lane.width * 0.5 + bait.leash_margin and not bait.in_attack_range(player), "the Voyager reached the jungle beyond both leash and attack range")
 			_check(furthest <= STRAY_ALLOWANCE, "a baited minion stops chasing at the lane's edge (got %.1f m past it)" % furthest)
 			_check(bait.attack_target != player, "the baited minion gives up on the Voyager in the jungle")
+			# Its lane's fight must not kill it on the way back.
+			bait.max_hp = 1.0e6
+			bait.hp = bait.max_hp
 			await _wait(3.0)
 			if is_instance_valid(bait) and bait.alive:
 				_check(_past_edge(bait) <= 1.0, "the baited minion walks back into its lane (%.1f m past the edge)" % _past_edge(bait))

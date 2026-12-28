@@ -71,7 +71,6 @@ var druid_tended_speed := 0.0
 ## Brood Shift passive: less damage from Voyagers until druid_guard_until.
 var druid_guard_until := 0.0
 var druid_guard_pct := 0.0
-var druid_healed_at := -INF
 var druid_buff_until := 0.0
 var druid_buff_hp := 0.0
 var druid_buff_kin := 0.0
@@ -377,10 +376,11 @@ func _collide_with_units(delta: float) -> void:
 ## Whether Voyager `c` bumps minions right now: not while dashing, leaping,
 ## knocked, in stasis, ghosted (ghost_time: shots and units pass through) or
 ## stealthed (minions shuffling round an empty spot would give it away), nor
-## while riding inside one (Stowaway's Stow).
+## while riding inside one (Stowaway's Stow). Coupler never does (Right Of Way).
 static func collides_with_minions(c) -> bool:
 	return c.alive and c.scatter_time <= 0.0 and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_left <= 0.0
+		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_left <= 0.0 \
+		and not RightOfWay.owns(c)
 
 
 ## Whether Voyager `c` is held in place (recalling, channeling, winding up
@@ -632,8 +632,8 @@ func _pick_target():
 
 
 func _ally_champion_near(p: Vector3) -> bool:
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == team:
 			if Game.flat_dist(u.global_position, p) <= 9.0:
 				return true
 	return false

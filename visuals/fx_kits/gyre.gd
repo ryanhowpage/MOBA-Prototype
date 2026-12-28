@@ -149,7 +149,9 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 class Wake extends Node3D:
 	const STEP := 0.8
 	var rider: Node3D
+	var _skin := SkinKit.painting
 	var _last := Vector3.INF
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 	var _n := 0
 	var _ended := false
@@ -158,7 +160,7 @@ class Wake extends Node3D:
 		_t += delta
 		if _ended:
 			return
-		if not AbilityFx._ok(rider) or _t > 1.5 or (_t > 0.1 and rider.get("dashing") != true):
+		if not AbilityFx._ok(rider) or _t > 1.5 or (_dash_watch.over(rider, _t)):
 			_ended = true
 			get_tree().create_timer(1.0, false).timeout.connect(queue_free)
 			return
@@ -179,9 +181,12 @@ class Wake extends Node3D:
 		for i in 3:
 			var out := side * (i - 1) * 0.42 + Vector3(0, 0.45 + 0.55 * RiseFx.odd(_n * 3 + i), 0)
 			lines.append([Transform3D(lay * Basis.from_scale(Vector3(1, way.length() * 2.4, 1)), from + out - way), 0.0, 0.2])
+		var previous := SkinKit.painting
+		SkinKit.painting = _skin
 		StrandFx.up(self, StrandFx.line(), WIND, lines, 0.45, {"wisp": 0.4, "wriggle": 0.08})
 		var puffs := []
 		for i in 3:
 			var odd := RiseFx.odd(_n * 5 + i)
 			puffs.append([from + Vector3(0, 0.3, 0) + side * (odd - 0.5), side * (i - 1) * 1.4 + Vector3(0, 0.5 * odd, 0), 0.55 + 0.3 * odd, 0.03 * i])
 		PuffFx.burst(self, Color(CREAM[0]), Color(CREAM[1]), puffs, 0.7, 0.5)
+		SkinKit.painting = previous

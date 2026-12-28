@@ -19,6 +19,10 @@ duration = 8.0
 charges = 2
 max_mirrors = 2
 cooldown_per_rank = -1.0
+mirror_share = 0.35
+mirror_share_per_rank = 0.05
+mirror_bounce_range = 6.0
+mirror_reach = 1.5
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -65,13 +69,13 @@ cooldown_per_rank = -15.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
-display_name = "Reflection"
-description = "Your attacks that pass one of your mirrors bounce from it to a second enemy for 50% damage (Voyagers first). During Focus they bounce twice."
-trigger = "mirror_attack"
-effect = "mirror_bounce"
-radius = 6.0
-mirror_reach = 1.5
-bounce_share = 0.5
+display_name = "Focal Length"
+description = "Attacks deal more damage the farther away the target is: none within 2 m, up to 12% at 5.8 m or more."
+trigger = "always"
+effect = "focal_length"
+amount = 0.12
+focal_near = 2.0
+focal_far = 5.8
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")

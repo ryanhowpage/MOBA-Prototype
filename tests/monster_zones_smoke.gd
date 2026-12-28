@@ -23,22 +23,34 @@ func _hero(id: String, side := 0, pos := Vector3.ZERO) -> Champion:
 	return c
 
 
-func _step(c: Champion, ticks: int) -> void:
-	for i in ticks:
-		c._simulate(0.05)
-
-
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
 	await get_tree().process_frame
+	_freed_attacker()
 	_case_43()
 	_case_12()
 	_case_13()
 	_case_14()
 	_case_42()
 	get_tree().quit(1 if failures else 0)
+
+
+func _freed_attacker() -> void:
+	var monster := Monster.new()
+	monster.team = Game.TEAM_NEUTRAL
+	add_child(monster)
+	var gone := Minion.new()
+	var live := _hero("keel")
+	monster._recent_attackers[gone] = Game.match_time
+	monster._recent_attackers[live] = Game.match_time
+	gone.free()
+	monster._think(0.05)
+	_check(monster.attack_target == live and monster._recent_attackers.size() == 1,
+		"E123 Camp drops a freed attacker and keeps the live one")
+	monster.free()
+	live.free()
 
 
 func _case_43() -> void:

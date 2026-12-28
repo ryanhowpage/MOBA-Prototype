@@ -100,7 +100,8 @@ class FeedTest(unittest.TestCase):
     names = NAMES
 
     def serve(self, handler):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server_type = app.LimitedHTTPServer if handler is app.Handler else ThreadingHTTPServer
+        server = server_type(("127.0.0.1", 0), handler)
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)

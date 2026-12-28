@@ -30,6 +30,7 @@ var _foot_r: Node3D
 ## 1 on one knee, 0 standing. She starts on her feet (the pose the sculpted
 ## mesh is made in) and goes down as soon as she stands still.
 var _kneel := 0.0
+var _start_thighs := Vector2.ZERO
 ## How much the left hand holds the cannon (it lets go to set the mine).
 var _left_hold := 1.0
 
@@ -108,7 +109,8 @@ func _pose(delta: float) -> void:
 	# Down on one knee when still: the left boot planted ahead, the right knee
 	# on the floor with its boot trailing flat. The hips sink just as far as
 	# the folding left leg lets them, so that boot stays on the floor.
-	_kneel = move_toward(_kneel, 1.0 - smoothstep(0.0, 1.5, gait_speed), delta / KNEEL_TIME)
+	if not dying:
+		_kneel = move_toward(_kneel, 1.0 - smoothstep(0.0, 1.5, gait_speed), delta / KNEEL_TIME)
 	var kneel := ease01(_kneel)
 	if cast_key == "E" and cast_pulse > 0.0:  # Hair Trigger pops up out of it
 		kneel *= 1.0 - ease01(cast_t() / 0.19) * cast_env()
@@ -272,6 +274,12 @@ func _cast_pose() -> float:
 	return 1.2
 
 
+func on_death() -> void:
+	if not dying:
+		_start_thighs = Vector2(leg_l.rotation.x, leg_r.rotation.x)
+	super.on_death()
+
+
 ## Death: the cannon rolls off her shoulder with its bipod kicked open, and
 ## the mine stays put on the floor where it lay, blinking faster and faster
 ## until it goes dark.
@@ -281,6 +289,15 @@ func _death_extra(d: float) -> void:
 	_knee_l.rotation.x *= out
 	_knee_r.rotation.x *= out
 	_foot_r.rotation.x *= out
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, _start_thighs.x, out)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, _start_thighs.y, out)
+	# As the legs unfold, lift the lowered pelvis just enough to plant
+	# the lower boot. Once the fall lifts both boots, let the body settle.
+	var ankle := Vector3(0, THIGH - LEG, 0)
+	var pelvis := transform * hips.transform
+	var left := pelvis * leg_l.transform * _knee_l.transform * ankle
+	var right := pelvis * leg_r.transform * _knee_r.transform * ankle
+	position.y += maxf(0.0, 0.08 - minf(left.y, right.y))
 	# Let the stock slip outwards before the barrel hits the floor. Express
 	# the landing in the ground frame so the gun stops following her fall.
 	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
