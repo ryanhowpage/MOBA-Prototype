@@ -152,9 +152,28 @@ func _ready() -> void:
 	var cannon: Minion = minions()[2]
 	var other := voyager("glass", Game.TEAM_RED)
 	other.position = foe.position + Vector3.RIGHT
+	var wave_target := Minion.new()
+	wave_target.configure("melee", Game.TEAM_RED)
+	add_child(wave_target)
+	wave_target.position = other.position
+	var wave_hp := wave_target.hp
+	var excluded := [Unit.new(), Unit.new(), Unit.new()]
+	excluded[0].is_ward = true
+	excluded[1].is_monster = true
+	for obj in excluded:
+		obj.team = Game.TEAM_NEUTRAL if obj.is_monster else Game.TEAM_RED
+		obj.hp = 500
+		obj.max_hp = 500
+		add_child(obj)
+		obj.position = other.position
 	var before := other.hp
 	caster._on_attack_landed(foe, 10.0)
 	check(other.hp < before, "Crossfire splashes a second enemy")
+	check(wave_target.hp < wave_hp, "Crossfire splashes enemy minions")
+	wave_target.free()
+	for obj in excluded:
+		check(obj.hp == 500, "Crossfire skips wards, monsters and other objects")
+		obj.free()
 	caster.position = Vector3.RIGHT * 16
 	caster.hp = 50.0
 	Game.match_time += 0.5

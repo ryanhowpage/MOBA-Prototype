@@ -17,6 +17,8 @@ var fx_style := ""
 var _time := 0.0
 var _next_tick := 0.0
 var _stunned := {}
+var shard_targets := {}
+var echo_damage := 0.0
 ## Spell crit, rolled once when the zone is made: it crits for its whole
 ## duration or not at all.
 var crit := false
@@ -51,6 +53,8 @@ func _process(delta: float) -> void:
 		_tick()
 		_next_tick += TICK
 	if _time >= ability.delay + ability.duration:
+		if not visual_only and ability.kit_zone == "full_eclipse" and ability.end_burst and not is_queued_for_deletion():
+			EclipseKits.eclipse_echo(self)
 		queue_free()
 
 
@@ -94,7 +98,7 @@ func _tick() -> void:
 			if parried:
 				continue
 			if can_proc:
-				AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
+				AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt, self)
 				AbilityRunner.notify_hit(src, e)
 				Relics.on_ability_hit(src, e, ability, dealt)
 				ReactorPage.on_ability_hit(src, e, ability, dealt)

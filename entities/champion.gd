@@ -1098,6 +1098,14 @@ func set_range_ring_visible(v: bool) -> void:
 var clocks: ClockMarks
 
 
+func _tick_status(delta: float) -> bool:
+	var can_act := super._tick_status(delta)
+	# Resolve Deep Dive after stasis releases targetability, including on its final frame.
+	if shark != null and shark.dive_a != null and alive and not in_stasis():
+		shark.land_dive(self)
+	return can_act
+
+
 func _process(delta: float) -> void:
 	if clocks != null and not puppet and not Game.game_over:
 		clocks.tick(self, delta)

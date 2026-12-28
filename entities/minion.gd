@@ -240,7 +240,8 @@ func _on_attack_landed(t, amount: float) -> void:
 		t.apply_slow(druid_sting_slow, 1.0)
 	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:
 		for other in Game.visible_enemies_near(team, t.global_position, druid_splash_radius):
-			if other != t and Game.flat_dist(t.global_position, other.global_position) <= druid_splash_radius:
+			if other != t and other.team != Game.TEAM_NEUTRAL and (other.is_champion or other is Minion) \
+					and Game.flat_dist(t.global_position, other.global_position) <= druid_splash_radius:
 				other.take_damage(_attack_damage_against(t) * druid_splash_pct, self, attack_damage_type)
 
 

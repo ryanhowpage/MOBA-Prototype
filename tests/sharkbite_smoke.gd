@@ -182,6 +182,24 @@ func _ready() -> void:
 	parrier.parry_stun = 0.5
 	surfacer.shark.gain_amount(surfacer, 100)
 	check(surfacer.cast("Q", parrier.position) and surfacer.is_stunned() and not surfacer.dashing and surfacer.cooldowns.Q == 0, "parrying the surface stops Chomp before it spends cooldown")
+	surfacer.stun_time = 0
+	parrier.parry_time = 1.0
+	surfacer.shark.cast(surfacer, surfacer.abilities.E, parrier.position)
+	var delay: float = surfacer.abilities.E.delay
+	surfacer.shark.tick(surfacer, delay)
+	check(surfacer.in_stasis() and parrier.parry_time > 0, "Deep Dive waits for stasis to end")
+	surfacer._tick_status(delay)
+	check(not surfacer.in_stasis() and surfacer.is_stunned() and parrier.parry_time == 0, "Parry stuns Sharkbite on the surfacing frame")
+	var mirror := voyager("albedo", Game.TEAM_RED)
+	mirror.position = parrier.position
+	surfacer.stun_time = 0
+	surfacer.shield = 0
+	var dive_hp := surfacer.hp
+	surfacer.shark.cast(surfacer, surfacer.abilities.E, mirror.position)
+	surfacer.shark.tick(surfacer, delay)
+	surfacer._tick_status(delay)
+	check(surfacer.hp < dive_hp, "Albedo reflects Deep Dive damage back to Sharkbite")
+	mirror.free()
 	surfacer.free()
 	parrier.free()
 	test_parry_fog_and_freed_pull()

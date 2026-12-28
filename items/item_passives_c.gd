@@ -126,7 +126,7 @@ func tick_burns(target, delta: float) -> void:
 			if burn.left <= 0.0:
 				burns.remove_at(i)
 			if is_instance_valid(burn.source) and burn.source.inventory != null:
-				burn.source.inventory._item_damage(target, burn.dps * burn.tick, Unit.DMG_ENERGY, burn.item)
+				burn.source.inventory._item_damage(target, burn.dps * burn.tick, Unit.DMG_ENERGY, burn.item, false, true)
 			burn.tick = 0.0
 			if not target.alive:
 				return

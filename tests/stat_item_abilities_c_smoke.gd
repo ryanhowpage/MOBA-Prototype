@@ -55,9 +55,13 @@ func _run() -> void:
 	_attack(me, foe)
 	foe.apply_item_burn(1.0, 4.0, me)
 	before = foe.hp
+	foe.parry_time = 1.0
+	foe.parry_stun = 0.5
 	for i in 6:
 		foe.inventory.tick(0.5)
 		_near(before - foe.hp, foe.max_hp * 0.03 * (i + 1) / 6.0, "Thermal Bite tick %d" % (i + 1))
+	_check(foe.parry_time == 1.0 and not me.is_stunned(), "Thermal Cutter leaves Parry armed through all six ticks")
+	foe.parry_time = 0.0
 	_near(foe.item_burn_time, 4.0, "Ability burn remains separate")
 
 	var structure := Unit.new()
