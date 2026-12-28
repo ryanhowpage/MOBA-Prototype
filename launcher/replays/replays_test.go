@@ -147,7 +147,7 @@ func server(t *testing.T, protocol int) (base string) {
 		"protocol": protocol, "published": "2026-12-21T21:33:07Z", "exe": "MOBA.exe", "args": []string{},
 		"files": []map[string]any{{"path": "MOBA.exe", "size": len(game), "sha256": hash}}}}})
 	put("channels/archive/index.json", index)
-	return "file://" + filepath.ToSlash(root)
+	return "file:///" + strings.TrimPrefix(filepath.ToSlash(root), "/")
 }
 
 func startApp(t *testing.T, base string) (*App, string) {
@@ -155,9 +155,11 @@ func startApp(t *testing.T, base string) (*App, string) {
 	t.Setenv("RELAY_LAUNCHER_URL", base)
 	home := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", home)
-	replays := filepath.Join(home, "godot", "app_userdata", "Ryan's Relay", "replays")
+	t.Setenv("APPDATA", home)
+	game := filepath.Join(gameData(), "Ryan's Relay")
+	replays := filepath.Join(game, "replays")
 	os.MkdirAll(replays, 0o755)
-	os.WriteFile(filepath.Join(home, "godot", "app_userdata", "Ryan's Relay", "keybinds.cfg"), []byte("mine"), 0o644)
+	os.WriteFile(filepath.Join(game, "keybinds.cfg"), []byte("mine"), 0o644)
 	return NewApp(t.TempDir()), replays
 }
 
