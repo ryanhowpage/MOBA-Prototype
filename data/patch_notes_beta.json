@@ -28,6 +28,7 @@
 			"New: Voyager Stats in The Relay Spectator. G shows how often each Voyager was picked and banned in the tournament so far, with win rates, average K/D/A and damage.",
 			"New: Each OBS scene of The Relay Spectator has its own look. Waiting is a full-screen Voyager with the next match and a countdown, Draft and Standings have room for two webcams, Match has a small one in the corner, and a gold band sweeps across when a replay starts and ends. Click Set Up Scenes again to add them, then pick webcams and type caster names on the home screen. A scene you changed yourself stays as you made it.",
 			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin.",
+			"Fixed the spectator scoreboard cutting off (out) when a team is eliminated on The Delta.",
 			"The Relay Spectator's Control Window is clearer. Each team's players stand on their own side of a bigger picture, under the team's name, color and kills. The graphics, instant replay, full-screen scenes and saved cameras are in tabs below it.",
 			"New: The Relay Spectator's Control Window always says whether viewers see the match live. During a replay it says how many seconds they are behind, and kills they haven't seen yet are gray on the timeline.",
 			"In The Relay Spectator, Z and X now pick a replay at the first press and play it at the second, so a slip of the finger doesn't put one on the broadcast.",
