@@ -754,16 +754,19 @@ func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
 ## the gain); nothing is taken from `champ`. `skim` false (the name is kept
 ## for older call sites) adds no pool bonus (objective rewards, refunds,
 ## passive income). Fractions carry over so small gains aren't rounded away.
+## The gain is recorded in the champion's stats under `source`, or `source_kind`
+## when empty: one of MatchStats.GOLD_SOURCES. `source_kind` also decides which
+## reactor page bonuses apply.
 ## Returns what `champ` kept.
-func award_gold(champ, amount: float, skim := true, source_kind := "other", victim = null) -> float:
+func award_gold(champ, amount: float, skim := true, source_kind := "other", victim = null, source := "") -> float:
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return 0.0
 	amount = amount * ReactorPage.gold_mult(champ, source_kind) + ReactorPage.bonus_gold(champ, source_kind, victim)
 	if skim and pool != null and is_team(champ.team):
-		pool.add(champ.team, amount * rules.pool_bonus)
+		pool.add(champ.team, amount * rules.pool_bonus, "bonus")
 	champ.gold_carry += amount
 	if champ.stats != null:
-		champ.stats.gold_earned += amount
+		champ.stats.note_gold(source if source != "" else source_kind, amount)
 	var whole := int(floor(champ.gold_carry + 0.0001))
 	champ.gold += whole
 	champ.gold_carry -= whole
@@ -772,19 +775,32 @@ func award_gold(champ, amount: float, skim := true, source_kind := "other", vict
 
 ## Pays `champ` for landing the last hit on `victim` and reports it as a
 ## "last_hit_gold" fx event (the "+N gold" popup and coin sound,
-## visuals/combat_text.gd). Returns what `champ` kept.
-func award_last_hit(champ, victim, amount: float) -> float:
-	var kind := "other"
-	if victim is SalvageDrone:
-		kind = "drone"
-	elif victim is Monster and victim.camp != null:
-		kind = "camp"
-	elif victim is Minion:
-		kind = "minion"
-	var kept := award_gold(champ, amount, true, kind, victim)
+## visuals/combat_text.gd). `source` replaces the source the victim gives (see
+## award_gold). Returns what `champ` kept.
+func award_last_hit(champ, victim, amount: float, source := "") -> float:
+	var kept := award_gold(champ, amount, true, last_hit_kind(victim), victim, source)
 	if kept > 0.0:
 		emit_fx("last_hit_gold", victim, null, {"champ": champ, "amount": kept})
 	return kept
+
+
+## The `source_kind` of a last hit on `victim` (see award_gold).
+func last_hit_kind(victim) -> String:
+	if victim is SalvageDrone:
+		return "drone"
+	if victim is Monster and victim.camp != null:
+		return "camp"
+	if victim is RelayBeast:
+		return "leviathan"
+	if victim is Minion:
+		return "minion"
+	if victim.is_structure:
+		return "structure"
+	if victim.is_ward:
+		return "ward"
+	if victim.is_pet:
+		return "pet"
+	return "other"
 
 
 ## Passive income: every champion (players and bots, alive or dead) gets
@@ -949,7 +965,7 @@ func eliminate_team(t: int, by_team: int) -> void:
 			continue
 		if u.is_champion:
 			if u.team == by_team and reward > 0:
-				award_gold(u, reward, false)
+				award_gold(u, reward, false, "elimination")
 			elif u.team == t and u.alive:
 				u.die(null)
 			continue
@@ -1166,7 +1182,7 @@ func _on_unit_died(u, killer) -> void:
 					c.gain_xp(bonus)
 			if bounty > 0 and (enemy_kill or not helpers.is_empty()):
 				if enemy_kill:
-					killer_paid += award_gold(killer_champ, bounty)
+					killer_paid += award_gold(killer_champ, bounty, true, "bounty")
 				u.last_shutdown = bounty
 		if killer_paid > 0.0:
 			emit_fx("last_hit_gold", u, null, {"champ": killer_champ, "amount": killer_paid})
@@ -1215,7 +1231,7 @@ func _on_unit_died(u, killer) -> void:
 				if c == killer_champ:
 					award_last_hit(c, u, u.gold_value)
 				else:
-					award_gold(c, u.gold_value)
+					award_gold(c, u.gold_value, true, "structure")
 		return
 
 	# Minion: gold only for the last hit.

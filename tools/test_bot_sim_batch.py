@@ -66,6 +66,22 @@ class ResumeTests(unittest.TestCase):
             self.run_batch(out, runner=flaky)
         self.assertEqual(self.run_batch(out), [(1, True), (2, True), (3, False), (3, True)])
 
+    def test_delta_resumes_by_base(self):
+        """On The Delta a seed is three matches, one from each base."""
+        out = self.root / "sims.json"
+
+        def three(args, seed, swap, flags, turn, stop=None):
+            if (seed, turn) == stop:
+                raise KeyboardInterrupt
+            return dict(roster_seed=seed, swapped=swap, rotate=turn, winner=2, game_minutes=20.5,
+                        rosters=[["kite"], ["hush"], ["ion"]])
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_batch(out, "--delta", runner=lambda *job: three(*job, stop=(2, 1)))
+        self.assertEqual(self.run_batch(out, "--delta", runner=three),
+                         [(2, False, (), 1), (2, False, (), 2), (3, False, (), 0), (3, False, (), 1), (3, False, (), 2)])
+        self.assertEqual(json.loads(out.read_text())["side_wins"], [0, 0, 9])
+
     def test_other_settings_start_over(self):
         out = self.root / "sims.json"
         log = self.stop_after(out, 3)

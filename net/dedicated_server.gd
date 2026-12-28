@@ -336,11 +336,14 @@ signal disconnected
 ##      player's own second casts.
 ##      A guest's hello carries "guest:" and a random proof as its ticket, so a
 ##      dropped guest gets its own seat back.
+## 152: the maps changed (more brush, six Repair Nodes on Relay Prime), so both
+##      ends need the same build. No message changed.
 ## 200: Voyager Test only: Sapper, Gemini (the twin unit), Airlock, Launchpad and
 ##      Flyby state and effects. Far above DEV's numbers so the two never look
 ##      compatible; take DEV's next free number when these Voyagers join DEV.
 ## 203: DEV's 151 joins Voyager Test, and Hoo-Ahn's two forms.
-const PROTOCOL_VERSION := 203
+## 204: DEV's 152 joins Voyager Test.
+const PROTOCOL_VERSION := 204
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
@@ -5094,6 +5097,8 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 				players.append(r)
 		teams.append({"team": t, "name": comp.display_name(t), "color": Game.TEAM_NAMES[t],
 			"series_wins": comp.series_wins[t], "players": players})
+		if Game.pool != null:
+			teams[t].pool_gold_by_source = MatchStats.whole_gold(Game.pool.gained[t])
 	var result := {"game": "Ryan's Relay", "build": BuildInfo.label(), "protocol": PROTOCOL_VERSION,
 		"finished_at": Time.get_datetime_string_from_system(true), "map": current_map(),
 		"map_name": MatchSetup.map_title(current_map()), "team_size": seats_per_team(),

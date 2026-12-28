@@ -15,8 +15,8 @@ static func on_ally_takedown(champ, ally, victim) -> void:
 		return
 	if Game.flat_dist(champ.global_position, ally.global_position) <= ReactorPage.value(champ, "supply_line", "radius"):
 		var gold := ReactorPage.value(champ, "supply_line", "gold")
-		Game.award_gold(champ, gold, false)
-		Game.award_gold(ally, gold, false)
+		Game.award_gold(champ, gold, false, "reactor_page")
+		Game.award_gold(ally, gold, false, "reactor_page")
 		_cue(champ, "supply_line", {"target": ally})
 
 

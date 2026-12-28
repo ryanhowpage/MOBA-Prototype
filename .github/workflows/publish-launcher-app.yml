@@ -40,15 +40,9 @@ jobs:
         run: |
           set -euo pipefail
           go test ./...
-          mkdir -p build
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o build/RelayLauncher.exe .
-          ls -l build/RelayLauncher.exe
-          # The Spectator app is the same code with its own name (launcher/flavor.go).
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w -X main.flavor=spectator" -o build/RelaySpectator.exe .
-          ls -l build/RelaySpectator.exe
-          # The Replays app opens replays of past versions (launcher/replays).
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o build/RelayReplays.exe ./replays
-          ls -l build/RelayReplays.exe
+          sudo apt-get update
+          sudo apt-get install -y llvm-18
+          ./build.sh
 
       - name: Publish if the version is new
         env:

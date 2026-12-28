@@ -79,6 +79,13 @@ function ask(title,fields,submit) {
   };
   $("dialog").showModal();
 }
+function askOverride(title,fields,path,body) {
+  const reason=el("input"),label=el("label","Reason");reason.required=true;reason.maxLength=200;label.append(reason);
+  ask(title,[...fields,label],()=>{
+    if(!reason.value.trim())throw Error("Enter a reason.");
+    return post(path,{...body,override:reason.value.trim()});
+  });
+}
 function stepCard(s) {
   const card=el("article");card.append(el("h3",s.label));
   const choices=el("div",null,"actions");
@@ -113,7 +120,19 @@ function matchCard(m) {
     row.append(el("small",side,side.toLowerCase()),el("strong",teamName(id)),el("span",m.wins?.[i]??0,"score"));card.append(row);
   });
   const controls=el("div",null,"actions"), match=m.id;
-  if(m.status==="ready")controls.append(button("Start",()=>post("start",{match})));
+  if(m.status==="ready" && m.wait) {
+    card.append(el("p",m.wait));
+    controls.append(button("Start Anyway",()=>askOverride("Start Anyway · "+match,[el("p",m.wait)],"start",{match})));
+  } else if(m.status==="ready")controls.append(button("Start",()=>post("start",{match})));
+  const planned=(state.schedule||[]).find(x=>x.id===match)?.time;
+  if(planned)card.append(el("p","Planned start: "+new Date(planned).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})));
+  if(m.status!=="done")controls.append(button("Set Time",()=>{
+    const at=el("input"),label=el("label","Start, in your time zone. Leave empty to clear it.");at.type="datetime-local";label.append(at);
+    if(planned){const d=new Date(planned);at.value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
+    const round=m.stage==="stage1"?Number(match[3]):0;
+    const scope=select("Set it for",round?[["round","All of round "+round],["match","Only "+match]]:[["match","Only "+match]]);
+    ask("Set Time · "+match,[label,scope.wrapper],()=>post("times",{time:at.value?new Date(at.value).toISOString():"",...(scope.field.value==="round"?{round}:{match})}));
+  }));
   if(m.status==="live")controls.append(button("Recreate Lobby",()=>ask("Recreate Lobby",[el("p","Replace the lobby and its passwords for "+match+"?")],()=>post("recreate",{match}))));
   if(m.status==="live" || m.live)controls.append(button(m.live?"End Broadcast":"Go Live",()=>post("live",{match,live:!m.live})));
   if(m.status!=="done" && m.teams?.filter(Boolean).length>=2)controls.append(button("Set Winner",()=>{
@@ -151,7 +170,12 @@ function matchCard(m) {
     card.append(el("p","In the lobby: Swap Sides "+(answers.swap_sides?"yes":"no")+", First Pick: "+teamName(answers.first_pick)));
   for(const entry of m.games||[]) {
     const game=typeof entry==="string"?entry:entry.key;
-    const row=el("div",null,"row");row.append(el("code",game),button("Integrity Report",()=>showReport(match,game)),button("Void",()=>ask("Void Game",[el("p","Void "+game+" in "+match+"?")],()=>post("void",{match,game}))));card.append(row);
+    const row=el("div",null,"row");row.append(el("code",game),button("Integrity Report",()=>showReport(match,game)),button("Void",()=>{
+      const question=el("p","Void "+game+" in "+match+"?");
+      // Voiding a finished match's game puts the match back in play.
+      if(m.status==="done" && m.wait)askOverride("Void Game",[question,el("p",m.wait+" This void reopens "+match+".")],"void",{match,game});
+      else ask("Void Game",[question],()=>post("void",{match,game}));
+    }));card.append(row);
   }
   return card;
 }
@@ -221,7 +245,7 @@ function render() {
   update("steps",[steps,teams],()=>steps.length?steps.map(stepCard):[el("p","No decisions pending.","muted")]);
   const readyRounds=[...new Set(matches.filter(m=>m.stage==="stage1" && m.status==="ready").map(m=>Number(m.id.match(/^S1R(\d+)/)?.[1])))];
   update("rounds",readyRounds,()=>readyRounds.map(round=>button("Start Round "+round,()=>post("start",{round}))));
-  update("matches",[matches,steps,teams],()=>matches.map(matchCard));
+  update("matches",[matches,steps,teams,state.schedule],()=>matches.map(matchCard));
   const results=state.results||[];
   update("results",results,()=>results.length?results.map(resultCard):[el("p","No result files need attention.","muted")]);
   update("audit",state.audit||[],()=>(state.audit||[]).map(a=>el("li",typeof a==="string"?a:JSON.stringify(a))));
