@@ -22,7 +22,7 @@ var _known := {}      ## net id -> spawn description
 var _rows := {}       ## net id -> latest snapshot row
 var _me := {}
 var _snapshots := 0
-var _champion := "res://data/flashpoint.tres"
+var _champion := "res://data/coupler.tres"
 var _drafts := 0
 ## Server notices received (text), and whether the server is on this computer.
 var _notices: Array = []
@@ -148,6 +148,7 @@ func _run() -> void:
 
 	# Passive gold is paid by the server and arrives with the private state.
 	_check(_me.has("assists"), "private state carries assists")
+	_check(_me.has("way"), "the server runs Coupler's new passive (progress %s)" % _me.get("way"))
 	_check(_me.get("bonds") is Array, "private state carries our pair bonds (%d)" % (_me.get("bonds").size() if _me.get("bonds") is Array else -1))
 	var gold0: int = int(_me.get("gold", 0))
 	var interval := Shop.rules().passive_gold_interval
