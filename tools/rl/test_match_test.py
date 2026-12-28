@@ -37,6 +37,8 @@ class MatchTest(unittest.TestCase):
         other["solo_lanes"][0]["voyager"] = "someone"
         with self.assertRaises(ValueError):
             mt.summarize([game(1, 0, 0), other, game(1, -1)])
+        with self.assertRaises(ValueError):
+            mt.summarize([game(1, 0, 0), other])
 
 
 if __name__ == "__main__":

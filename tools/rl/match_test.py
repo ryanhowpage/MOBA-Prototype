@@ -59,16 +59,19 @@ def summarize(rows):
         if len(decided) == 2:
             points.append(sum(decided) / 2)
         share += [r["piloted"] / 3000 for g in pair for r in g["solo_lanes"] if r["policy"]]
-        if (seed, -1) not in games:
+        played = pair + ([games[seed, -1]] if (seed, -1) in games else [])
+        lanes = [{(r["team"], r["lane"]): r for r in g["solo_lanes"]} for g in played]
+        for key in lanes[0]:
+            # In game T the policy plays team T's seats and nobody else's.
+            if len({x[key]["voyager"] for x in lanes}) > 1 or any(x[key]["policy"] != (key[0] == t) for x, t in zip(lanes, TEAMS)):
+                raise ValueError(f"Seed {seed}: the games don't match")
+        if len(played) < 3:
             continue
-        lanes = [{(r["team"], r["lane"]): r for r in g["solo_lanes"]} for g in (*pair, games[seed, -1])]
         seat = {m: [] for m in METRICS}
         facing = {m: [] for m in METRICS}
         for key in lanes[0]:
-            # In game T the policy plays team T's seats, and the other team's normal bots face it.
+            # The other team's normal bots face the policy.
             used, faced, normal = lanes[key[0]][key], lanes[1 - key[0]][key], lanes[2][key]
-            if len({r["voyager"] for r in (used, faced, normal)}) > 1 or not used["policy"] or faced["policy"] or normal["policy"]:
-                raise ValueError(f"Seed {seed}: the three games don't match")
             for m in METRICS:
                 seat[m].append(used["at_10"][m] - normal["at_10"][m])
                 facing[m].append(faced["at_10"][m] - normal["at_10"][m])
