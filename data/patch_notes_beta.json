@@ -1,6 +1,18 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-27","title":"Launcher 1.1.1: the new name and logo, crash reports and sign-in fixes","notes":[
+			"Systems: The launcher now has the game's new name, logo and icon. It updates by itself the next time you open it.",
+			"Systems: If the game crashes, the launcher can send us a report. Nothing is sent unless you choose Send Report.",
+			"Systems: The launcher links to our privacy page, which says what we store and how to have it deleted.",
+			"Systems: You can now sign in, cancel sign-in or sign out while the launcher downloads the game.",
+			"Systems: Opening the launcher twice from the same folder now brings the first window forward and keeps you signed in.",
+			"Systems: If the first update check fails, you can press Try Again without restarting the launcher.",
+			"Systems: If the update server doesn't answer a check for updates, the launcher gives up after a few seconds, and you can still play the game you have installed.",
+			"Systems: The launcher now tells you when your disk is full, instead of saying the download was interrupted.",
+			"Systems: The launcher's warning about its own failed update now stays on screen after it checks for game updates.",
+			"Systems: If the launcher can't save your sign-in, pressing Play again no longer signs you out on every PC."
+		]},
 		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",
 			"New: 62 more Deep Space skins, so every Voyager now has one of those too. Each has its own model, ability effects, sounds, walk, recall and death, like Coupler's Ghost Train, Bulkhead's Bank Vault, Drogue's Owl Strike and Geyser's Hot Spring Monkey. A banner and a title come with each.",
