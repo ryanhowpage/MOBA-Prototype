@@ -209,7 +209,8 @@ func _browser_bonds() -> void:
 		browser._champions[i] = copy
 		browser.select(i)
 		browser.show_page()
-		_check(bond.display_name in browser.bonds_text(), "bond '%s' shows for the copy (%s)" % [bond.display_name, browser.bonds_text()])
+		var shown := browser._bonds.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+		_check(shown.any(func(t: String) -> bool: return t.begins_with(bond.display_name + "  ·  With ")), "bond '%s' shows for the copy (%s)" % [bond.display_name, shown])
 	browser.queue_free()
 	await _frames(1)
 

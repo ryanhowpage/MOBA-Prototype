@@ -85,7 +85,10 @@ func _show_parts(pilots: Array, parts: bool) -> void:
 			continue
 		sb.body.visible = not parts
 		for mi in sb.hidden_parts:
-			mi.layers = 1 if parts else 0
+			if parts:
+				SculptedBody.show_part(mi)
+			else:
+				mi.layers = 0
 
 
 func _frames(n: int) -> void:

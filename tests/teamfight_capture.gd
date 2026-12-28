@@ -244,11 +244,6 @@ func _cluster(radius: float) -> Dictionary:
 	return best
 
 
-## A group big enough to be worth watching: a fight (see _fighting).
-func _gathering(c: Dictionary) -> bool:
-	return _fighting(c)
-
-
 ## A real teamfight: min= or more champions (5 by default), at least two on
 ## each of two teams.
 func _fighting(c: Dictionary) -> bool:
@@ -280,7 +275,7 @@ func _hunt() -> void:
 			if Game.match_time < next_look:
 				continue
 			c = _cluster(GATHER_RADIUS)
-			if _gathering(c):
+			if _fighting(c):
 				break
 		if _ended or Game.match_time >= _until:
 			break
@@ -344,7 +339,7 @@ func _hunt() -> void:
 					recording = true
 					rec_frames = buffer.size()
 					t0 = Game.match_time
-				elif not _gathering(c):
+				elif not _fighting(c):
 					calm += dt
 					if calm > 4.0:
 						break
@@ -353,7 +348,7 @@ func _hunt() -> void:
 				continue
 			rec_frames += 1
 			var length := rec_frames / _fps
-			if _fighting(c) or _deaths == 0 and _gathering(c):
+			if _fighting(c):
 				calm = 0.0
 			else:
 				calm += dt

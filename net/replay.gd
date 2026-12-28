@@ -21,7 +21,8 @@ const FORMAT := 2
 const EXTENSION := "rrep"
 const CHUNK_SECONDS := 5.0
 
-var path := ""
+var path := "" # final name for match history, order logs and sidecars
+var writing_path := ""
 var count := 0
 var _f: FileAccess = null
 var _t0 := 0
@@ -57,7 +58,7 @@ func chunk_at(seconds: float) -> PackedByteArray:
 			"seed": _seed, "start": _chunk_at, "end": duration}
 	elif not _offsets.is_empty():
 		var i := maxi(0, _starts.bsearch(seconds, false) - 1)
-		var reader := FileAccess.open(path, FileAccess.READ)
+		var reader := FileAccess.open(writing_path, FileAccess.READ)
 		if reader == null:
 			return PackedByteArray()
 		reader.seek(_offsets[i])
@@ -73,7 +74,7 @@ func chunk_at(seconds: float) -> PackedByteArray:
 
 
 ## Opens a new file in `dir` and writes the header. False on failure.
-func open(dir: String, header: Dictionary, port := 0) -> bool:
+func open(dir: String, header: Dictionary, port := 0, staged := false) -> bool:
 	if DirAccess.make_dir_recursive_absolute(dir) != OK and not DirAccess.dir_exists_absolute(dir):
 		push_warning("ReplayRecorder: can't make %s" % dir)
 		return false
@@ -83,10 +84,11 @@ func open(dir: String, header: Dictionary, port := 0) -> bool:
 		stem += "-%d" % port
 	path = "%s.%s" % [stem, EXTENSION]
 	var collision := 2
-	while FileAccess.file_exists(path):
+	while FileAccess.file_exists(path) or FileAccess.file_exists(path + ".part"):
 		path = "%s-%d.%s" % [stem, collision, EXTENSION]
 		collision += 1
-	_f = FileAccess.open(path, FileAccess.WRITE)
+	writing_path = path + ".part" if staged else path
+	_f = FileAccess.open(writing_path, FileAccess.WRITE)
 	if _f == null:
 		push_warning("ReplayRecorder: can't write %s" % path)
 		return false
@@ -133,7 +135,28 @@ func close() -> void:
 	if _f != null:
 		_write_chunk()
 		_f.close()
+		if writing_path != path:
+			publish(writing_path)
 	_f = null
+
+
+static func publish(part: String) -> void:
+	var final := part.trim_suffix(".part")
+	if FileAccess.file_exists(final) or DirAccess.rename_absolute(part, final) != OK:
+		push_warning("Could not publish recording: " + part)
+
+
+## Extra match processes share the directory. Leave recent writes alone.
+static func recover(dir: String, now := int(Time.get_unix_time_from_system())) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for name in DirAccess.get_files_at(dir):
+		if not name.begins_with("replay_") or not (name.ends_with(".rrep.part") or name.ends_with(".dlog.part")):
+			continue
+		var part := dir.path_join(name)
+		var modified := FileAccess.get_modified_time(part)
+		if modified > 0 and now - modified >= 600 and not FileAccess.file_exists(part.trim_suffix(".part")):
+			publish(part)
 
 
 func _write_chunk() -> void:

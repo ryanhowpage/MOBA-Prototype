@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const page = name => fs.readFileSync(__dirname + '/pages/' + name + '/index.html', 'utf8');
 const item = page('item-rework');
-const part = (start, end) => item.slice(item.indexOf(start), item.indexOf(end, item.indexOf(start)));
+const shared = fs.readFileSync(__dirname + '/pages/theme/rework.js', 'utf8');
+const part = (start, end, text = item) => text.slice(text.indexOf(start), text.indexOf(end, text.indexOf(start)));
 const files = {};
 for (const dir of ['items', 'relics']) {
   const path = __dirname + '/../../data/' + dir + '/';
@@ -14,9 +15,10 @@ for (const dir of ['items', 'relics']) {
 const input = {setAttribute(){}};
 const ctx = vm.createContext({files, $: id => id === 'who' ? input : {}, esc: String});
 vm.runInContext([
-  part('function balanced(v)', 'function useData()'),
+  part('function balanced(v)', '/* One line of the sheet', shared),
+  part('const STAT=', 'function useData()'),
   part('function relicRows(', 'function rowsFor('),
-  part('function sugShow()', 'function sugHide()'),
+  part('function sugShow()', "$('who').addEventListener('input'"),
   'let sugItems, sugIdx; ALL = Object.values(ingest(files).ro);'
 ].join('\n'), ctx);
 const adaptive = vm.runInContext('ALL.filter(v => v.relic && v.r.stats?.adaptive)', ctx);

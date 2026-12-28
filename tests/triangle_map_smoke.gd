@@ -160,7 +160,8 @@ func _run(info: Dictionary) -> void:
 	print("\n== Terrain")
 	var blocks: Array = Game.walls.blocks if Game.walls != null else []
 	_check(blocks.size() == LAYOUT.blocks.size() * 6, "%d jungle blocks, six of each wedge piece" % blocks.size())
-	_check(Game.clouds.size() == LAYOUT.clouds.size() * 6, "%d brush clouds" % Game.clouds.size())
+	_check(Game.clouds.size() == LAYOUT.clouds.size() * 6 + LAYOUT.axis_clouds.size() * 3, "%d brush clouds" % Game.clouds.size())
+	_brush_strips(blocks)
 	# Every block's turned and reflected images are blocks too (fair for all three).
 	var fair := true
 	for b in blocks:
@@ -199,6 +200,36 @@ func _run(info: Dictionary) -> void:
 	_check(pushed, "a unit off the edge is pushed back onto the deck")
 	var inner := Vector3(-10, 0, 30)
 	_check(Game.clamp_to_map(inner).distance_to(inner) < 0.01, "points on the deck are left alone")
+
+
+## The strip across each jungle's mouth to the Reactor is one cloud that ends
+## inside the blocks on both sides, and the patch behind each lane's middle is
+## clear of the lane.
+func _brush_strips(blocks: Array) -> void:
+	var walls := Terrain.drawn_blocks(blocks, LAYOUT.wall_thickness * 0.5)
+	var in_wall := func(p: Vector2) -> bool:
+		return walls.any(func(w: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, w))
+	var sb := SightBlockers.current()
+	var gaps := 0
+	var on_lane := 0
+	for t in Game.TEAMS:
+		var out := TriangleLayout.turn(LAYOUT.fountain, t).normalized()
+		var side := out.orthogonal()
+		var home := sb.cloud_at(out * 17.0)
+		for depth in [15.8, 16.4, 17.0, 17.6, 18.2]:
+			for dir in [-1.0, 1.0]:
+				var p: Vector2 = out * depth
+				while sb.cloud_at(p) == home and home >= 0:
+					p += side * dir * 0.05
+				if home < 0 or not in_wall.call(p):
+					gaps += 1
+					print("  open ground beside the Reactor brush at %s" % p)
+		for x in [-5.5, 0.0, 5.5]:
+			var q := TriangleLayout.turn(Vector2(x, 47.95), t)
+			if sb.cloud_at(q * 1.01) < 0 or Game.lanes.any(func(l: Lane) -> bool: return l.distance_to(Vector3(q.x, 0, q.y)) < l.width * 0.5):
+				on_lane += 1
+	_check(gaps == 0, "the brush at each jungle's mouth to the Reactor reaches the blocks on both sides")
+	_check(on_lane == 0, "a brush patch sits behind each lane's middle, off the lane")
 
 
 func _centroid(poly) -> Vector2:

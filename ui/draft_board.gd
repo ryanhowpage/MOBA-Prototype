@@ -556,6 +556,7 @@ func _apply_filter() -> void:
 
 func _on_tile_input(e: InputEvent, id: String) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		_search.release_focus()
 		if e.double_click:
 			voyager_activated.emit(id)
 		else:
@@ -568,11 +569,6 @@ func used_as(id: String) -> String:
 	if i < 0:
 		return ""
 	return "ban" if steps[i].ban else "pick"
-
-
-## The step holding `id`, or -1.
-func step_of(id: String) -> int:
-	return fill.find(id)
 
 
 ## The team with the first pick in this format (Red in 3v3v3).
@@ -781,12 +777,3 @@ static func small_portrait(c: ChampionData, side: int) -> Control:
 		box.add_child(pic)
 		box.tooltip_text = c.display_name
 	return box
-
-
-## The tile node for `id` (for tests).
-func tile_of(id: String) -> Control:
-	return _tiles[id].root if _tiles.has(id) else null
-
-
-func step_node(i: int) -> Control:
-	return _step_nodes[i].root if i < _step_nodes.size() else null

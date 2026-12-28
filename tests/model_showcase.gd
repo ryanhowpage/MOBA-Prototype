@@ -19,7 +19,7 @@ func _ready() -> void:
 			_names = arg.substr(6).split(",")
 	if _names.is_empty():
 		for f in DirAccess.get_files_at("res://entities/models/"):
-			if f.ends_with(".gd") and f != "champion_model.gd":
+			if f.ends_with(".gd") and ResourceLoader.exists("res://data/%s.tres" % f.get_basename()):
 				_names.append(f.get_basename())
 	DirAccess.make_dir_recursive_absolute(_out)
 	_build_stage()

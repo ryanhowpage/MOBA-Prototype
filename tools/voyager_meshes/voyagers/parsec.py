@@ -19,7 +19,6 @@ from voyagers import o6kit as k
 SUIT = "hull+ink"
 WHITE = "hull"
 PLATE = "paint2+ink"
-MAGENTA = "paint2"
 DARK = "trim+ink"
 GRAPHITE = "trim"
 GOLD = "accent+ink"

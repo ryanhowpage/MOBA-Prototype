@@ -35,10 +35,6 @@ def head_field(p):
     return k.ss(d, k.ell(q, (0, -.175, .140), (.125, .085, .260)), .025)     # the mouth's roof
 
 
-def on(yaw, pitch, lift=0.0):
-    return k.on_field(head_field, C, yaw, pitch, lift, reach=.5)
-
-
 def dragon(s):
     h = s.on("_dragon")
     red, dark, hot, gold, cream = (si.rgb(c) for c in (RED, DARK, HOT, "F5C04A", CREAM))

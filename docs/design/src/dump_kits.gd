@@ -77,7 +77,7 @@ func _ready() -> void:
 			parts.append(names.get(r, r))
 		items.append({"id": it.id, "name": it.display_name, "tier": it.tier, "cost": it.cost,
 			"recipe": parts, "stats": it.stat_text(), "identity": it.identity, "description": it.description,
-			"category": it.shop_category, "purchasable": it.purchasable, "unique_group": it.unique_group})
+			"purchasable": it.purchasable, "unique_group": it.unique_group})
 	var relics := []
 	var rdir := DirAccess.open("res://data/relics")
 	for f in rdir.get_files():

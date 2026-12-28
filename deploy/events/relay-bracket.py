@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Event-box bracket service. Run alongside the tournament lobby directory."""
+import errno
 import hmac
+import ipaddress
 import json
 import logging
 import math
 import os
 import re
 import secrets
+import socket
 import tempfile
 import threading
 import time
@@ -31,6 +34,15 @@ class Error(Exception):
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
+
+
+def auth_address(peer, forwarded):
+    if forwarded and ipaddress.ip_address(peer).is_loopback:
+        try:
+            return str(ipaddress.ip_address(forwarded.rsplit(",", 1)[-1].strip()))
+        except ValueError:
+            pass
+    return peer
 
 
 def now():
@@ -141,15 +153,14 @@ class Bracket:
             self.flush_audit()
 
     def authorize(self, ip, header, caster=False):
-        moment = time.monotonic()
         key = self.caster_key if caster else self.key
+        # The right key always works: a stranger's wrong ones, behind a proxy
+        # where everyone shares one address, mustn't shut anyone out.
+        if key and hmac.compare_digest(header.encode(), ("Bearer " + key).encode()):
+            return
+        moment = time.monotonic()
         # Counted apart, so a caster's typing mistakes can't lock out a referee.
         ip = (ip, caster)
-        right = bool(key) and hmac.compare_digest(header.encode(), ("Bearer " + key).encode())
-        if caster and right:
-            # Behind a proxy everyone shares one address: a stranger's wrong
-            # codes mustn't shut the casters out.
-            return
         with self.auth_lock:
             for addr in list(self.failures):
                 if self.failures[addr][-1] <= moment - 600:
@@ -159,10 +170,9 @@ class Bracket:
                 attempts.popleft()
             if len(attempts) >= 10:
                 raise Error(429, "Too many authentication failures")
-            if not right:
-                attempts.append(moment)
-                self.failures[ip] = attempts
-                raise Error(401, "Caster code required" if caster else "Admin authorization required")
+            attempts.append(moment)
+            self.failures[ip] = attempts
+            raise Error(401, "Caster code required" if caster else "Admin authorization required")
 
     def flush_audit(self):
         entry = self.state.get("last_audit")
@@ -765,7 +775,70 @@ PUBLIC = {"/v1/health", "/v1/event", "/v1/voyagers", "/event.js"}
 FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "style.css"}
 
 
+# These services are installed separately. Keep the same limits on both.
+class LimitedHTTPServer(ThreadingHTTPServer):
+    per_address = 20
+    total_limit = 200
+    read_limit = 10
+
+    def __init__(self, *args, **kwargs):
+        self.guard = threading.Lock()
+        self.active = {}
+        self.reading = {}
+        super().__init__(*args, **kwargs)
+
+    def get_request(self):
+        try:
+            return super().get_request()
+        except OSError as exc:
+            if exc.errno in (errno.EMFILE, errno.ENFILE):
+                time.sleep(0.2)
+            raise
+
+    def verify_request(self, request, address):
+        # Reserve before ThreadingHTTPServer starts a worker.
+        with self.guard:
+            if len(self.active) >= self.total_limit:
+                return False
+            if (not ipaddress.ip_address(address[0]).is_loopback
+                    and sum(ip == address[0] for ip in self.active.values()) >= self.per_address):
+                return False
+            self.active[request] = address[0]
+            self.reading[request] = time.monotonic() + self.read_limit
+            return True
+
+    def shutdown_request(self, request):
+        with self.guard:
+            self.active.pop(request, None)
+            self.reading.pop(request, None)
+        super().shutdown_request(request)
+
+    def input_complete(self, request):
+        # Match allocation and bracket actions can take longer than input.
+        with self.guard:
+            return time.monotonic() < self.reading.pop(request, 0)
+
+    def service_actions(self):
+        now = time.monotonic()
+        with self.guard:
+            for request, deadline in list(self.reading.items()):
+                if now >= deadline:
+                    del self.reading[request]
+                    try:
+                        request.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            pass  # Client disconnected or the input deadline closed the socket.
+
     def log_message(self, *_):
         pass  # Never put headers, query strings, or request bodies into access logs.
 
@@ -788,10 +861,11 @@ class Handler(BaseHTTPRequestHandler):
         app = self.server.app
         public = not post and path in PUBLIC
         try:
-            if path.startswith("/v1/admin/"):
-                app.authorize(self.client_address[0], self.headers.get("Authorization", ""))
-            elif path.startswith("/v1/caster/"):
-                app.authorize(self.client_address[0], self.headers.get("Authorization", ""), caster=True)
+            caster = path.startswith("/v1/caster/")
+            if caster or path.startswith("/v1/admin/"):
+                forwarded = self.headers.get_all("X-Forwarded-For", [""])[-1]
+                app.authorize(auth_address(self.client_address[0], forwarded),
+                              self.headers.get("Authorization", ""), caster)
             if post:
                 action = path.removeprefix("/v1/admin/")
                 if not path.startswith("/v1/admin/") or action not in ACTIONS:
@@ -805,7 +879,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise Error(413, "Request body is too large")
                 if size and self.headers.get_content_type() != "application/json":
                     raise Error(415, "Expected application/json")
-                data = read_json(self.rfile.read(size)) if size else {}
+                raw = self.rfile.read(size)
+                if not self.server.input_complete(self.connection):
+                    return
+                if len(raw) != size:
+                    raise Error(400, "Incomplete body")
+                data = read_json(raw) if size else {}
                 if not isinstance(data, dict):
                     raise Error(400, "Expected a JSON object")
                 result = app.action(action, data)
@@ -846,6 +925,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(status, json.dumps(result).encode(), "application/json; charset=utf-8", public)
 
     def do_GET(self):
+        if not self.server.input_complete(self.connection):
+            return
         self.handle_api(False)
 
     def do_POST(self):
@@ -864,7 +945,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     app = Bracket(os.environ)
     stop = threading.Event()
-    with ThreadingHTTPServer(("", int(os.getenv("BRACKET_PORT", "7798"))), Handler) as server:
+    with LimitedHTTPServer(("", int(os.getenv("BRACKET_PORT", "7798"))), Handler) as server:
         server.app = app
         thread = threading.Thread(target=scan_loop, args=(app, stop), daemon=True)
         thread.start()

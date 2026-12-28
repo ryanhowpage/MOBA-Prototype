@@ -145,8 +145,11 @@ func _packing() -> void:
 	var raw := 0
 	for size in tape._sizes:
 		raw += size
-	_check(packed > 100 and tape.packed_bytes() * 3 < raw, "old messages are packed (%d of %d, %d KB from %d KB in %.0f s)"
-		% [packed, tape.size(), tape.packed_bytes() / 1024, raw / 1024, _net.tape.now()])
+	var kept := 0
+	for block in tape._blocks:
+		kept += block.size()
+	_check(packed > 100 and kept * 3 < raw, "old messages are packed (%d of %d, %d KB from %d KB in %.0f s)"
+		% [packed, tape.size(), kept / 1024, raw / 1024, _net.tape.now()])
 	var state := _net.tape.index.state_at(_net.tape.start + 1.0)
 	_check(state.units.size() > 10 and state.rows.size() == state.units.size(), "and read back (%d units)" % state.units.size())
 

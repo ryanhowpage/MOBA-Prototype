@@ -71,11 +71,13 @@ func _start() -> void:
 	# Keep this test node alive across the scene change: change_scene frees
 	# only the current scene.
 	get_tree().current_scene = null
+	DedicatedServer.instance(get_tree()).match_name = "Upper Final"
 	var err := ReplayPlayer.play(get_tree(), path)
 	if not _check(err == "", "ReplayPlayer starts (%s)" % err):
 		_finish()
 		return
 	var net := DedicatedServer.instance(get_tree())
+	_check(net.match_name.is_empty(), "a replay clears the previous live match name")
 	await _until(func(): return get_tree().current_scene != null and get_tree().current_scene.scene_file_path == ReplayPlayer.CLIENT_SCENE, 5.0)
 	var peer = net.multiplayer.multiplayer_peer
 	_check(net.replaying and (peer == null or peer is OfflineMultiplayerPeer),

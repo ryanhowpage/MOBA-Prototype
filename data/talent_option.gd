@@ -24,11 +24,6 @@ extends Resource
 ## How much bots like this option over the other one in its tier (higher wins;
 ## a tie is a coin flip). 0 = let the bot judge from the stats.
 @export var bot_weight := 0.0
-## Older single-field form: raise one field of one ability, e.g. key "R",
-## field "stun_duration", amount 0.5. Still read; prefer ability_mods.
-@export var ability_key := ""
-@export var ability_field := ""
-@export var ability_amount := 0.0
 
 
 ## Keys of the abilities this option changes.
@@ -36,8 +31,6 @@ func ability_keys() -> Array:
 	var out := []
 	for k in ability_mods:
 		out.append(String(k))
-	if ability_key != "" and not out.has(ability_key):
-		out.append(ability_key)
 	return out
 
 
@@ -51,8 +44,6 @@ func add_mods_for(key: String, mods: Dictionary) -> void:
 			mods[f] = v
 		else:
 			mods[f] = float(mods.get(f, 0.0)) + float(v)
-	if ability_key == key and ability_field != "":
-		mods[ability_field] = float(mods.get(ability_field, 0.0)) + ability_amount
 
 
 ## The text shown for it: the description, or the name for stat talents.

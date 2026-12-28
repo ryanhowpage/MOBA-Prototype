@@ -34,7 +34,6 @@ static func _iron(root: Node3D, r: float, tall: float, life: float) -> void:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	match rec.ground:
 		"lodestone":
@@ -60,14 +59,12 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 ## Polarity Shield: the tide stands up round him in a collar of spikes that
 ## point at whoever comes near, as long as he slows them.
 func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	if rec.ground != "polarity":
 		return
 	var f := Harbor.form(rec)
 	var sc := AbilityFx._scale(u)
 	var coat := OrbitFx.wear(u, "PolarityShield", maxf(float(ev.get("dur", 3.0)), 0.3))
 	coat.on_break = func(at: Node3D) -> void:
-		SkinKit.painting = null
 		TossFx.fling(at, OrbitFx.spike(), BLACK, SILVER, 18, Vector3(0, 0.9 * sc, 0), {"out": 3.2, "up": 2.6, "ring": 0.7 * sc, "size": 0.4 * sc, "life": 0.6, "heat": 0.15, "metal": 0.6})
 	for row in 1 + mini(f, 2):
 		var n: int = [15, 12, 9][row]
@@ -86,7 +83,6 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 
 ## Slam: the filings on the deck ripple toward him, all the way in from the rim.
 func warn(area, tel: Node3D, _rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var r: float = area.radius
 	Harbor.tide(tel, r * 0.92, r * 0.25, 0.42, maxf(area.delay - 0.25, 0.1), 0.3, -0.5)
 
@@ -94,7 +90,6 @@ func warn(area, tel: Node3D, _rec: Dictionary) -> void:
 ## And it breaks: waves of spikes run out from him to the edge, one behind the
 ## other. In the last form his trident stands in the middle of it.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var r: float = area.radius
 	var f := Harbor.form(rec)
 	Harbor.tide(root, 1.2, r * 0.90, 1.5, 0.30, 0.42, 0.55)
@@ -112,7 +107,6 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 
 ## Ore Throw: a ball of filings that bristles as it flies, with an iron tail.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	OrbitFx.hang(node, OrbitFx.rock(0), BLACK, SILVER, [[0.0, 0.0, 0.0, Vector3(0.95, 0.9, 1.05) * w, 0.0]], 60.0, {"enter": 0.04, "from_y": 0.0, "tumble": 9.0, "bob": 0.0, "glow": 0.12, "metal": 0.6, "rough": 0.3, "near": 1.0})
 	var n := 12 + 5 * f
@@ -130,7 +124,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	var feet := Node3D.new()
 	feet.position = Vector3(0, -1.0 * sc, 0)
 	root.add_child(feet)
@@ -155,7 +148,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 ## Filings climb the legs of whoever he magnetizes, and quills fly at whoever
 ## strikes his shield.
 func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	var sc := AbilityFx._scale(target)
 	match str(ev.get("pe", "")):
 		"magnetized":
@@ -173,7 +165,6 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 
 ## Rail Slide: he rides the wave. Spikes rise beside him and lie down behind.
 func dash(u, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	if rec.ground != "rail":
 		return false
 	var f := Harbor.form(rec)
@@ -192,7 +183,6 @@ func dash(u, rec: Dictionary) -> bool:
 
 ## Basic attack: the magnet's blow, with filings that jump to it.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	var reach := clampf(gap - 0.2, 0.9, 1.9)
 	SlashFx.cut(pivot, SEA, 1.4, [[SlashFx.at(0.0, reach, 0.0, 0.7), 0.0, 1.0]], 0.24, {"swell": Vector2(0.85, 1.0), "body": 0.6})
@@ -211,7 +201,6 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 ## The tide has drawn up into one point over where he stood. It lets go: a
 ## last handful of filings rains down and lies still.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	_grit(root, 10 + 5 * f, Vector3(0, 1.35, 0) * sc, 0.9, 0.6, 0.20)
 	MomentKit.later(root, 0.5, func() -> void:
@@ -223,7 +212,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## He melts into his own pool while the filings run out from it. What he
 ## carried stands in the middle, leans, and goes down in black sand.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Harbor.form(rec)
 	Harbor.tide(root, 0.9 * sc, 1.45 * sc, (0.35 + 0.08 * f) * sc, 0.6, 0.35, 0.4, 0.25)
 	_grit(root, 5 + 3 * f, Vector3(0, 0.9, 0) * sc, 1.4, 1.6)

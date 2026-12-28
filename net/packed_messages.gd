@@ -53,11 +53,6 @@ func first_after(t: float) -> int:
 	return _times.bsearch(t, false)
 
 
-## Bytes the packed messages take.
-func packed_bytes() -> int:
-	return _blocks.reduce(func(sum: int, b: PackedByteArray) -> int: return sum + b.size(), 0)
-
-
 func _pack() -> void:
 	var raw := var_to_bytes(_recent)
 	_firsts.append(_recent_from)

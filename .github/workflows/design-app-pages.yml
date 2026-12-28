@@ -29,7 +29,6 @@ jobs:
     outputs:
       private: ${{ steps.repo.outputs.private }}
       go: ${{ steps.repo.outputs.go }}
-      live_sha: ${{ steps.refs.outputs.live_sha }}
       dev_sha: ${{ steps.refs.outputs.dev_sha }}
     steps:
       - name: Is the repository private
@@ -55,7 +54,6 @@ jobs:
       - id: refs
         if: steps.repo.outputs.go == 'true'
         run: |
-          echo "live_sha=$(git -C live rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "dev_sha=$(git -C dev rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Cache Godot
         if: steps.repo.outputs.go == 'true'
@@ -112,11 +110,6 @@ jobs:
           ref: ${{ needs.snapshots.outputs.dev_sha }}
           # Full history and origin/main: the Voyager Changelist marks LIVE changes and lists each Voyager's commits.
           fetch-depth: 0
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.snapshots.outputs.live_sha }}
-          path: live-src
-          sparse-checkout: tools/design_app/pages
       - uses: actions/download-artifact@v4
         with:
           name: codex-snapshots
@@ -131,7 +124,7 @@ jobs:
       - name: Pillow for relic icons (optional; PNG fallback)
         run: python -m pip install --quiet pillow || true
       - name: Generate pages
-        run: python tools/design_app/gen/build_pages.py tools/design_app/app/seed --live-ref live-src --codex-data snapshots/dev.json --live-codex-data snapshots/live.json
+        run: python tools/design_app/gen/build_pages.py tools/design_app/app/seed --codex-data snapshots/dev.json --live-codex-data snapshots/live.json
       - name: Test and build Windows app
         working-directory: tools/design_app/app
         env:

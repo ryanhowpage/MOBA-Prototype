@@ -115,17 +115,6 @@ static func from(o: Dictionary) -> MotionStyle:
 	return s
 
 
-## The numbers as a vector, each scaled to about 0..1, to compare styles.
-func vector() -> PackedFloat32Array:
-	return PackedFloat32Array([
-		(breath_rate - 1.0) / 2.5, breath / 2.0, (sway_rate - 0.5) / 1.5, sway / 2.0,
-		(fidget_every - 4.0) / 8.0, (fidget_len - 0.8) / 2.0,
-		bounce, hip_roll, swagger / 2.0, (nod + 1.0) / 2.0, crouch, tilt,
-		atk_lean, (atk_twist + 1.0) / 2.0, atk_recoil, (atk_follow - 2.0) / 5.0,
-		(cast_snap - 1.5) / 2.5, cast_amp / 2.0,
-	])
-
-
 ## 0..1 strength of the idle flourish at model time `t`: 0 until it first
 ## comes round, then a smooth swell and fade once every fidget_every seconds.
 func fidget_env(t: float) -> float:

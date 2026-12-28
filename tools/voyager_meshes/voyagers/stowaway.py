@@ -66,10 +66,6 @@ def worn(h, f=34.0, deep=.16):
 # ------------------------------------------------------------------ sewing
 # A surface is a function (u, v, lift) -> point.
 
-def torso_at(a, y, off=0.0):
-    return BODY.around(a, y, off)[0]
-
-
 def patch(fn, u0, u1, v0, v1, lift, thick=.007, nu=6, nv=5, skew=0.0, edge=.004):
     """A piece of cloth on a surface, its border let down."""
     g = []

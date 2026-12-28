@@ -18,7 +18,7 @@ func _init() -> void:
 		"R": ["E4DC4A", "FFF6CC"],
 	}
 	moments = ["fountain", "sink", "dissolve"]
-	stuff = ["water", "gold"]
+	stuff = ["water", "nut"]
 	kill = "pickle_king"
 	body_fx_forms = [
 		_jets([]),
