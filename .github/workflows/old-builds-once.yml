@@ -1,0 +1,33 @@
+# One-time clean-up of old DEV and Voyager Test builds (Ryan, 2026-12-27: "Yes,
+# clean up once"). Lives only on this branch. The word in tools/once/mode says
+# what it does: "show" lists, "delete" deletes after the same check.
+name: Old builds, once
+on:
+  push:
+    branches: [claude/old-builds-once]
+permissions:
+  contents: read
+concurrency:
+  group: old-builds-once
+  cancel-in-progress: false
+jobs:
+  old-builds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+      RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+      RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+      RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+      RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Check what must stay
+        run: python3 tools/once/check_old_builds.py "$RUNNER_TEMP/none.env"
+      - name: Show or delete
+        run: |
+          args=(prune --allow-large --after-publish beta)
+          if [ "$(cat tools/once/mode)" = delete ]; then args+=(--delete); fi
+          python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" "${args[@]}"
