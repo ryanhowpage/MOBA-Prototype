@@ -1,0 +1,3 @@
+[autoload]
+
+ReplayOpener="*D:/a/MOBA-Prototype/MOBA-Prototype/app/replay versions/builds/main-0.17-659eb90/opener.gd"
