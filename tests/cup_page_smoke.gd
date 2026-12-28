@@ -48,9 +48,9 @@ func _run() -> void:
 		return
 	var home := _home()
 	var cup := home._cup
-	_check(not cup.visible and home._home_panels.all(func(p: Control) -> bool: return p.visible), "the app opens on its lists")
-	home._cup_button.pressed.emit()
-	_check(cup.visible and not home._home_panels[0].visible and cup._form.visible and home._cup_button.text == "Home", "Delta Cup opens the page, asking for the address first")
+	_check(not cup.visible and home._pages[SpectatorHome.LIVE].visible, "the app opens on the live matches")
+	home._tabs[SpectatorHome.CUP].pressed.emit()
+	_check(cup.visible and not home._pages[SpectatorHome.LIVE].visible and cup._form.visible and home._tabs[SpectatorHome.CUP].button_pressed, "Delta Cup opens the page, asking for the address first")
 	cup._address.text = "not an address"
 	cup._use()
 	_check(feed.address == "" and home._status.text.contains("isn't a web address"), "a wrong address says so")

@@ -267,10 +267,12 @@ func _run() -> void:
 	_check(heard.has("recall_start"), "recall plays recall_start")
 	var chan := "moments/chan_%s" % VoyagerMoments.of(me).chan
 	_check(heard.has(chan), "recall plays the Voyager's own channel sound (%s)" % chan)
-	var ch: int = Audio._channel_players.size()
+	# Only this Voyager's own: a bot switched off in the middle of its recall
+	# may still be playing one.
+	var ch: bool = Audio.has_channel(me)
 	me.cancel_recall()
 	await _frames(2)
-	_check(ch == 1 and Audio._channel_players.is_empty(), "canceling recall stops its sound (%d, %d)" % [ch, Audio._channel_players.size()])
+	_check(ch and not Audio.has_channel(me), "canceling recall stops its sound")
 
 	heard = await _listen(func():
 		me.inventory.ward_charges = maxi(me.inventory.ward_charges, 1)

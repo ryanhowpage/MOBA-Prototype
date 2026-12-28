@@ -234,6 +234,7 @@ func _process(delta: float) -> void:
 		_board.hide()
 	_follow_panel.visible = following != null and not airing
 	_follow_panel.champ = following
+	_follow_panel.bonds = MatchBonds.with(following, _order) if following != null else []
 	var world := get_parent() as ClientWorld
 	if world != null:
 		_follow_panel.cooldowns = world.watch_cooldowns.get(following.get_meta("net_id", 0), {}) if following != null else {}
@@ -276,9 +277,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if replay != null and Keybinds.pressed(event, "spectate_replay_recent"):
-		replay.play_recent()
+		replay.press_key("recent")
 	elif replay != null and Keybinds.pressed(event, "spectate_replay_kill"):
-		replay.play_last_kill()
+		replay.press_key("kill")
 	elif replay != null and Keybinds.pressed(event, "spectate_live"):
 		replay.back_to_live()
 	elif control != null and Keybinds.pressed(event, "spectate_control"):
@@ -374,7 +375,7 @@ func _place_stream() -> void:
 	var push := drop + 10.0 if left < 16 + FOLLOW_SIZE.x + 8 else 16.0
 	_follow_panel.position.y = push
 	if _instant_replay != null:
-		_instant_replay.replay_button.position.y = (push + FOLLOW_SIZE.y) * _panels.scale.y + 8
+		_instant_replay.replay_button.position.y = (push + _follow_panel.height()) * _panels.scale.y + 8
 		_instant_replay.full_button.position = _instant_replay.replay_button.position + Vector2(0, _instant_replay.replay_button.size.y + 4)
 	_objectives.position = Vector2(_panels.size.x - 16.0 - ObjectiveBoard.WIDTH, push)
 	if _objectives.visible:
@@ -419,6 +420,11 @@ func _place_board() -> void:
 
 func corner_width() -> float:
 	return -_minimap.offset_left + 16.0
+
+
+## Where the followed player's panel ends.
+func follow_bottom() -> float:
+	return (_follow_panel.position.y + _follow_panel.height()) * _panels.scale.y if _follow_panel.visible else 0.0
 
 
 ## Room under a graphic in the scoreboard's place, clear of a replay's bar.

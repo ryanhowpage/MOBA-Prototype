@@ -1,11 +1,12 @@
 class_name SpectatorHome
 extends Control
-## The Spectator app's first screen (core/spectator_app.gd): the matches being
-## played on this channel's server, with Watch Live, and every replay on this
-## computer or shared by the server, with Play. Watching opens the normal
-## spectator view (ui/spectator_hud.gd); leaving one comes back here. Between a
-## tournament's matches it can fill the screen with the standings. The Delta Cup
-## button swaps the lists for the Cup's own page (ui/cup_page.gd).
+## The Spectator app's first screen (core/spectator_app.gd). Its tabs are the
+## matches being played on this channel's server, with Watch Live, the Delta
+## Cup's own page (ui/cup_page.gd) and every replay on this computer or shared by
+## the server, with Play. Watching opens the normal spectator view
+## (ui/spectator_hud.gd); leaving one comes back here. The right side says what
+## is ready for a broadcast, with Change Setup to fix it, and has the full-screen
+## scenes for between matches.
 
 const DIRECTORY_PORT := 7780
 const REFRESH_SECONDS := 5.0
@@ -14,9 +15,17 @@ const SHARED_SECONDS := 60.0
 const CONNECT_TIMEOUT := 8.0
 const REPLAY_DIR := "user://replays"
 const MAX_REPLAYS := 30
-const PHASES := {"lobby": "In Lobby", "selection": "First Selection", "draft": "Drafting", "match": "In Match", "results": "Results"}
+const PHASES := {"lobby": "In Lobby", "selection": "First Selection", "draft": "Drafting", "match": "Live", "results": "Results"}
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const WIDTH := 1240.0
+const WIDTH := 1480.0
+const SIDE_W := 368.0
+const LIVE := "Live Matches"
+const CUP := "Delta Cup"
+const REPLAYS := "Replays"
+## Opened by Change Setup, not by a tab.
+const SETUP := "Setup"
+## A Stream Deck asks every second.
+const DECK_SECONDS := 5.0
 const THUMB := 56.0
 
 ## Where the lists come from. Tests point these at their own server.
@@ -26,7 +35,7 @@ static var replay_port := MainMenu.BETA_SERVER_PORT
 ## What each replay file says about itself, by path and size.
 static var _summaries := {}
 ## Leaving a match comes back to the page it was opened from.
-static var _on_cup := false
+static var _page := LIVE
 
 var _net: DedicatedServer
 var _http := HTTPRequest.new()
@@ -52,9 +61,16 @@ var _feed_show: Button
 var _feed_voyagers: Button
 var _standings: StandingsBoard
 var _cup: CupPage
-var _cup_button: Button
-## What the Delta Cup page stands in for.
-var _home_panels: Array[Control] = []
+var _tabs := {}
+var _pages := {}
+var _set_up: Button
+var _ready_obs := ReadyLine.new("OBS")
+var _ready_cams := ReadyLine.new("Webcams")
+var _ready_page := ReadyLine.new("Tournament Page")
+var _ready_deck := ReadyLine.new("Stream Deck")
+## Hears a Stream Deck here, before a match opens core/caster_deck.gd.
+var _deck := PacketPeerUDP.new()
+var _deck_left := 0.0
 var _by_address: Control
 var _address := LineEdit.new()
 var _password := LineEdit.new()
@@ -93,10 +109,12 @@ func _ready() -> void:
 	_net.welcomed.connect(_on_welcomed)
 	_net.rejected.connect(_on_rejected)
 	_net.disconnected.connect(_on_disconnected)
+	_deck.bind(CasterDeck.port, CasterDeck.HOST)
 	_look_for_replays()
 
 
 func _exit_tree() -> void:
+	_deck.close()
 	_stop = true
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
@@ -104,6 +122,11 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	_deck_left -= delta
+	while _deck.is_bound() and _deck.get_available_packet_count() > 0:
+		_deck.get_packet()
+		_deck_left = DECK_SECONDS
+	_ready_deck.show_state(_deck_left > 0.0, "Connected" if _deck_left > 0.0 else "Not found. The keyboard does the same")
 	_next_look -= delta
 	if _next_look <= 0.0:
 		_next_look = REFRESH_SECONDS
@@ -153,54 +176,49 @@ func _build() -> void:
 	_fit.call_deferred(margin)
 
 	page.add_child(_header())
-	var live := _panel("Live Matches", _matches_note, _button("Watch By Address", _toggle_by_address))
+	var columns := HBoxContainer.new()
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("separation", DarkRelay.SP_5)
+	page.add_child(columns)
+	var main := VBoxContainer.new()
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation", DarkRelay.SP_3)
+	columns.add_child(main)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", DarkRelay.SP_2)
+	main.add_child(tabs)
+	for what: String in [LIVE, CUP, REPLAYS]:
+		var tab := _button(what, show_page.bind(what))
+		tab.toggle_mode = true
+		tab.custom_minimum_size = Vector2(160, DarkRelay.H_LG)
+		tab.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
+		tabs.add_child(tab)
+		_tabs[what] = tab
+
+	var live := _panel("", _matches_note, _button("Watch By Address", _toggle_by_address))
 	_by_address = _address_row()
 	live.add_child(_by_address)
-	live.add_child(_matches)
-	page.add_child(live.get_meta("panel"))
-	var replays := _panel("Replays", _replays_note, _button("Open A Replay File", _pick_file))
+	live.add_child(_scroll(_matches))
+	var replays := _panel("", _replays_note, _button("Open A Replay File", _pick_file))
 	_delete_all = _button("Delete All", _ask_delete_all)
 	_delete_all.tooltip_text = "Deletes the replays saved on this computer. The server keeps its own."
 	_replays_note.add_sibling(_delete_all)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	_replays.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_replays)
-	replays.add_child(scroll)
-	var replay_panel: Control = replays.get_meta("panel")
-	replay_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(replay_panel)
-	_obs_on = _button("Link OBS", func() -> void: _obs.set_on(not _obs.on))
-	var obs := _panel("OBS Scenes", _obs_note, _obs_on)
-	_obs_set_up = _button("Set Up Scenes", func() -> void: _obs.set_up())
-	_obs_set_up.tooltip_text = "Makes the scenes Waiting, Draft, Match, Replay, Results and Standings in a collection of their own. Your other scenes are left alone."
-	_obs_on.add_sibling(_obs_set_up)
-	_build_casters()
-	obs.add_child(_casters)
-	page.add_child(obs.get_meta("panel"))
-	_obs.changed.connect(_show_obs)
-	_show_obs()
-
-	_feed_show = _button("Show Standings", _show_standings.bind(true))
-	var event := _panel("Tournament Page", _feed_note, _feed_show)
-	_feed_show.add_sibling(_button("Change Address", func() -> void:
-		_show_cup(true)
-		_cup.set_up(true)))
-	var explain := HowItWorks.instance(get_tree()).menu()
-	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8, and F for the draft, bring them up in the draft and the match too."
-	_feed_voyagers = _button("Voyager Stats", func() -> void: HowItWorks.instance(get_tree()).press(HowItWorks.VOYAGERS))
-	_feed_show.add_sibling(_feed_voyagers)
-	_feed_voyagers.add_sibling(explain)
-	page.add_child(event.get_meta("panel"))
-	_home_panels.assign([live, replays, obs, event].map(func(c: Control) -> Control: return c.get_meta("panel")))
+	replays.add_child(_scroll(_replays))
+	for panel: Control in [live.get_meta("panel"), replays.get_meta("panel")]:
+		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		main.add_child(panel)
 	_cup = CupPage.new(_feed)
 	_cup.watch.connect(func(to: Dictionary, title: String) -> void: _watch(to.host, int(to.port), title, str(to.password)))
 	_cup.standings.connect(_show_standings.bind(true))
 	_cup.said.connect(_say)
-	page.add_child(_cup)
-	_show_cup(_on_cup)
+	main.add_child(_cup)
+	var setup := _build_setup()
+	main.add_child(setup)
+	_pages = {LIVE: live.get_meta("panel"), CUP: _cup, REPLAYS: replays.get_meta("panel"), SETUP: setup}
+	columns.add_child(_build_side())
+	show_page(_page)
+	_obs.changed.connect(_show_obs)
+	_show_obs()
 	_feed.changed.connect(_show_feed)
 	_show_feed()
 	_standings = StandingsBoard.new()
@@ -227,18 +245,86 @@ func _build() -> void:
 	add_child(_standings)
 
 
-## Swaps between the lists and the Delta Cup page.
-func _show_cup(on: bool) -> void:
-	_on_cup = on
-	_cup.visible = on
-	for panel in _home_panels:
-		panel.visible = not on
-	_cup_button.text = "Home" if on else "Delta Cup"
+func _scroll(list: Control) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	return scroll
+
+
+## What a caster sets up once: OBS, the webcams and the tournament's page.
+func _build_setup() -> Control:
+	var setup := VBoxContainer.new()
+	setup.add_theme_constant_override("separation", DarkRelay.SP_3)
+	_obs_on = _button("Link OBS", func() -> void: _obs.set_on(not _obs.on))
+	var obs := _panel("OBS Scenes", _obs_note, _obs_on)
+	_obs_set_up = _button("Set Up Scenes", func() -> void: _obs.set_up())
+	_obs_set_up.tooltip_text = "Makes the scenes Waiting, Draft, Match, Replay, Results and Standings in a collection of their own. Your other scenes are left alone."
+	_obs_on.add_sibling(_obs_set_up)
+	_build_casters()
+	obs.add_child(_casters)
+	setup.add_child(obs.get_meta("panel"))
+	var event := _panel("Tournament Page", _feed_note, _button("Change Address", func() -> void:
+		show_page(CUP)
+		_cup.set_up(true)))
+	setup.add_child(event.get_meta("panel"))
+	var done := _button("Done", func() -> void: show_page(LIVE))
+	done.size_flags_horizontal = Control.SIZE_SHRINK_END
+	setup.add_child(done)
+	return setup
+
+
+func _build_side() -> Control:
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = SIDE_W
+	side.add_theme_constant_override("separation", DarkRelay.SP_4)
+	var state := _side_panel(side, "Ready To Broadcast?")
+	for line: Control in [_ready_obs, _ready_cams, _ready_page, _ready_deck]:
+		state.add_child(line)
+	_set_up = _button("Change Setup", func() -> void: show_page(SETUP))
+	state.add_child(_set_up)
+	var scenes := _side_panel(side, "Between Matches")
+	scenes.add_child(DarkRelay.label("These fill the window until you close them", DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
+	_feed_show = _button("Standings", _show_standings.bind(true))
+	scenes.add_child(_feed_show)
+	_feed_voyagers = _button("Voyager Stats", func() -> void: HowItWorks.instance(get_tree()).press(HowItWorks.VOYAGERS))
+	scenes.add_child(_feed_voyagers)
+	var explain := HowItWorks.instance(get_tree()).menu()
+	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8, and F for the draft, bring them up in the draft and the match too."
+	scenes.add_child(explain)
+	return side
+
+
+func _side_panel(parent: Control, text: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	var box := DarkRelay.window_style()
+	box.set_content_margin_all(DarkRelay.SP_4)
+	panel.add_theme_stylebox_override("panel", box)
+	parent.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", DarkRelay.SP_3)
+	panel.add_child(col)
+	col.add_child(DarkRelay.title_label(text))
+	return col
+
+
+## LIVE, CUP, REPLAYS or SETUP.
+func show_page(what: String) -> void:
+	# Coming back from a match never lands on the setup.
+	_page = what if what != SETUP else LIVE
+	for page in _pages:
+		_pages[page].visible = page == what
+	for tab in _tabs:
+		_tabs[tab].set_pressed_no_signal(tab == what)
 
 
 func _show_feed() -> void:
 	_feed_note.text = _feed.note if _feed.address != "" else "Standings and bracket for your broadcast. Put in the tournament's bracket page"
 	_feed_show.disabled = not _feed.has_event()
+	_ready_page.show_state(_feed.has_event(), _feed.note if _feed.address != "" else "None yet. Only a tournament needs one")
 	if _feed_voyagers != null:
 		_feed_voyagers.tooltip_text = HowItWorks.instance(get_tree()).problem(HowItWorks.VOYAGERS)
 		_feed_voyagers.disabled = _feed_voyagers.tooltip_text != ""
@@ -256,6 +342,12 @@ func _show_obs() -> void:
 	_obs_set_up.visible = _obs.on
 	_obs_set_up.disabled = not _obs.ready_to_switch or _obs.setting_up
 	_casters.visible = _obs.on and _obs.has_cameras
+	_ready_obs.show_state(_obs.on and _obs.ready_to_switch, "Linked, showing %s" % _obs.short_state() if _obs.on and _obs.ready_to_switch \
+			else _obs.note if _obs.on else "Not linked")
+	var on_camera := range(_obs.webcams.size()).filter(func(i: int) -> bool: return _obs.webcams[i] != "")
+	_ready_cams.show_state(_casters.visible and not on_camera.is_empty(), "OBS isn't linked" if not _obs.on \
+			else "None picked" if on_camera.is_empty() or not _casters.visible \
+			else ", ".join(on_camera.map(func(i: int) -> String: return _obs.casters[i] if _obs.casters[i] != "" else "Caster %d" % (i + 1))))
 	for i in _names.size():
 		# The app can change them too; never under the caster's cursor.
 		if not _names[i].has_focus() and _names[i].text.strip_edges() != _obs.casters[i]:
@@ -327,8 +419,7 @@ func _header() -> Control:
 	var who := AccountSession.display_name()
 	if who != "":
 		row.add_child(DarkRelay.label(who, DarkRelay.FS_BODY))
-	_cup_button = _button("Delta Cup", func() -> void: _show_cup(not _on_cup))
-	for b in [_cup_button, _button("Settings", Audio.open_settings), _button("Quit", get_tree().quit)]:
+	for b in [_button("Settings", Audio.open_settings), _button("Quit", get_tree().quit)]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 	return row
@@ -346,7 +437,8 @@ func _panel(text: String, note: Label, action: Button) -> VBoxContainer:
 	col.set_meta("panel", panel)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", DarkRelay.SP_4)
-	head.add_child(DarkRelay.title_label(text))
+	if text != "":
+		head.add_child(DarkRelay.title_label(text))
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head.add_child(note)
@@ -388,11 +480,13 @@ func _button(text: String, action: Callable) -> Button:
 
 
 ## One match or replay: the map, a title over a caption, a few words and a button,
-## with a second one before it if there is one.
-func _row(map: String, title: Control, caption: String, words: String, action: Button, second: Button = null) -> Control:
+## with a second one before it if there is one. `live` lights the row up.
+func _row(map: String, title: Control, caption: String, words: String, action: Button, second: Button = null, live := false) -> Control:
 	var well := PanelContainer.new()
 	var box := DarkRelay.inset_style()
 	box.set_content_margin_all(DarkRelay.SP_2)
+	if live:
+		box.bg_color = DarkRelay.INSET.lerp(DarkRelay.UI_LINE, 0.16)
 	well.add_theme_stylebox_override("panel", box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", DarkRelay.SP_4)
@@ -413,6 +507,8 @@ func _row(map: String, title: Control, caption: String, words: String, action: B
 	under.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	text.add_child(under)
 	row.add_child(text)
+	if live:
+		row.add_child(Dot.new(DarkRelay.BAD))
 	row.add_child(DarkRelay.label(words, DarkRelay.FS_SUB))
 	if second != null:
 		second.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -454,6 +550,7 @@ func show_matches(list: Variant) -> void:
 	if key == _shown_matches:
 		return
 	_shown_matches = key
+	_tabs[LIVE].text = LIVE if rows.is_empty() else "%s (%d)" % [LIVE, rows.size()]
 	_clear(_matches)
 	for m in rows:
 		var fits := int(m.protocol) == DedicatedServer.PROTOCOL_VERSION
@@ -468,7 +565,7 @@ func show_matches(list: Variant) -> void:
 		if m.get("event_match", "") == RankedMatch.UNRANKED:
 			caption += " · Queue match, shown 3 minutes late"
 		_matches.add_child(_row(str(m.map), DarkRelay.title_label(str(m.name).left(48), DarkRelay.FS_SUB), caption,
-			PHASES.get(phase, ""), watch))
+			PHASES.get(phase, ""), watch, null, phase == DedicatedServer.PHASE_MATCH))
 
 
 ## Ranked matches are for their ten players only.
@@ -643,6 +740,7 @@ func _show_replays() -> void:
 	_clear(_replays)
 	_delete_all.visible = not ReplayRecorder.list(REPLAY_DIR).is_empty()
 	var rows := replay_rows()
+	_tabs[REPLAYS].text = REPLAYS if rows.is_empty() else "%s (%d)" % [REPLAYS, rows.size()]
 	_replays_note.text = "Matches recorded on the server and on this computer" if not rows.is_empty() \
 			else "No replays yet. Open a .rrep file, or come back after a recorded match."
 	for r in rows:
@@ -813,3 +911,40 @@ static func _clear(list: Node) -> void:
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
+
+
+## A filled circle: ready, not ready or live.
+class Dot extends Control:
+	var color: Color:
+		set(value):
+			color = value
+			queue_redraw()
+
+	func _init(col: Color) -> void:
+		color = col
+		custom_minimum_size = Vector2(12, 12)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _draw() -> void:
+		draw_circle(size / 2.0, 6.0, color)
+
+
+## One thing a broadcast needs, and how it stands in words.
+class ReadyLine extends HBoxContainer:
+	var note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	var _dot := Dot.new(DarkRelay.TEXT_3)
+
+	func _init(title: String) -> void:
+		add_theme_constant_override("separation", DarkRelay.SP_3)
+		add_child(_dot)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_theme_constant_override("separation", 0)
+		add_child(text)
+		text.add_child(DarkRelay.label(title, DarkRelay.FS_BODY))
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_child(note)
+
+	func show_state(good: bool, words: String) -> void:
+		_dot.color = DarkRelay.GOOD if good else DarkRelay.TEXT_3
+		note.text = words

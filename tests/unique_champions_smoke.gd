@@ -89,6 +89,18 @@ func _run() -> void:
 	var classic := setup.match_lineups([0, 1], red_pick, 5, [], pool)
 	_check(classic[0][0] == red_pick and classic[1].find(red_pick) < 0, "picking a Voyager on red's roster takes it off red")
 
+	print("\n== Random bots on The Delta")
+	var kept := [[null, pool[3], null, pool[9], null], [null, null, null, null, null], [pool[5], null, null, null, null]]
+	var seen := {}
+	var random_ok := true
+	for trial in 40:
+		var lineups := setup.match_lineups([0, 1, 2], red_pick, 3, kept, pool, true)
+		random_ok = random_ok and _unique(lineups) and lineups.all(func(l): return l.size() == 3) \
+			and lineups[0][0] == red_pick and lineups[0][1] == pool[3] and lineups[2][0] == pool[5]
+		seen[lineups[1].map(func(d): return d.resource_path)] = true
+	_check(random_ok, "your pick and your bot picks stay, and nobody plays twice")
+	_check(seen.size() > 30, "the seats left on Auto change every match (%d of 40 red teams differ)" % seen.size())
+
 	print("\n== Real matches")
 	for three in [false, true]:
 		setup.mode = MatchSetup.Mode.THREE_TEAMS if three else MatchSetup.Mode.CLASSIC
