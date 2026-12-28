@@ -22,6 +22,13 @@ const STUFF := [[Color("F2F6FF"), Color("C4D6F8"), Color("3E74D8"), Color("DCE6F
 static var _body: StandardMaterial3D
 
 
+var _build_form := 1
+
+
+func bind_skin_form(form: int) -> void:
+	_build_form = form
+
+
 func _init() -> void:
 	super()
 	shader = preload("res://visuals/fx_kits/skins/truss_master_builder.gdshader")
@@ -430,7 +437,7 @@ func dress(thing, _root: Node3D, rec: Dictionary) -> bool:
 
 func shock(root: Node3D, r: float, cue: String) -> bool:
 	SkinKit.painting = null
-	var f: int = W.form("truss", root)
+	var f: int = _build_form
 	W.hoops(root, CHALK, r, 0.38, Vector2(0.15, 1.0), 0.26, [0.12, 0.5])
 	match cue:
 		"truss_mine_blast":
@@ -467,7 +474,7 @@ func rivet(packet: Node3D) -> void:
 func stuck(root: Node3D, _way: Vector3) -> void:
 	var was := SkinKit.painting
 	SkinKit.painting = null
-	_bits(root, W.form("truss", root), 4, Vector3.ZERO, 2.0, 2.2, 0.15, 0.55)
+	_bits(root, _build_form, 4, Vector3.ZERO, 2.0, 2.2, 0.15, 0.55)
 	SkinKit.painting = was
 
 

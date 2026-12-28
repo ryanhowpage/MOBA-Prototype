@@ -20,8 +20,8 @@ func _init() -> void:
 	shader = preload("res://visuals/fx_kits/skins/corvid_murder_of_crows.gdshader")
 
 
-func _grown(rec: Dictionary) -> void:
-	_form = clampi(int(rec.get("skin_form", 1)), 1, 3)
+func bind_skin_form(form: int) -> void:
+	_form = form
 
 
 ## `count` birds at form 1, more at 2 and 3, never more than forty.
@@ -54,7 +54,6 @@ func _hoop(root: Node3D, r: float, y: float, wide: float, life: float, from := 0
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	_grown(rec)
 	var chest := Vector3(0, 1.1 * sc, 0)
 	match rec.ground:
 		"peck_tracks":
@@ -86,14 +85,12 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
-	_grown(rec)
 	if rec.ground == "scatter_down":
 		_ring(root, 7, 1.15 * sc, 1.2 * sc, 1.5 * sc, 0.6 * sc, 0.85, 1.45, {"wide": Vector2(1.5, 0.55), "delay": 0.1})
 	return true
 
 
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	_grown(rec)
 	_wedge(node, w * 0.85, w * 1.4)
 
 
@@ -116,12 +113,10 @@ func _wedge(node: Node3D, spread: float, size: float) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	_grown(rec)
 	super(ev, u, root, rec)
 
 
 func dash(u, rec: Dictionary) -> bool:
-	_grown(rec)
 	if rec.ground != "strike_mark":
 		return false
 	var f := Dive.new()
@@ -141,7 +136,6 @@ func dash(u, rec: Dictionary) -> bool:
 
 
 func dress(thing, root: Node3D, rec: Dictionary) -> bool:
-	_grown(rec)
 	if rec.ground != "strike_mark":
 		return false
 	var life: float = maxf(thing.duration, 0.5) + 0.25
@@ -151,7 +145,6 @@ func dress(thing, root: Node3D, rec: Dictionary) -> bool:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
-	_grown(rec)
 	match rec.ground:
 		"peck_tracks":
 			_burst(root, 3, Vector3.ZERO, 1.6 * sc, 2.0, 0.6 * sc, 0.55)
@@ -189,7 +182,6 @@ func _pecks(root: Node3D, sc: float, count: int, size: float) -> void:
 
 
 func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
-	_grown(rec)
 	if str(ev.get("pe", "")) != "flock_pop":
 		return false
 	var sc := AbilityFx._scale(target)
@@ -205,7 +197,6 @@ func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 
 ## The basic attack: one crow goes for the face, then more with each form.
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	_grown(rec)
 	var runs := []
 	for i in _form:
 		var p := Vector3([0.0, 0.26, -0.26][i], [0.0, 0.1, 0.05][i], -0.3 * i)
@@ -225,7 +216,6 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 ## All of them leave, and the last few look back first.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_grown(rec)
 	# The birds burst upward at the end of the recall: these are the last of them.
 	FlockFx.fly(root, Night.raven(), COAT, Night.climb(_many(9), 0.5 * sc, 0.9, 2.2 * sc, 6.0, 1.05), 0.6 * sc, {"flap": 0.8, "tail": 0.1, "strength": 0.6})
 	_smoke(root, PuffFx.ring(9, 0.35 * sc, 0.8 * sc, 1.4, 1.2), 0.8, 0.5)
@@ -236,7 +226,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The crows go out of her and the cloak is empty. Then they come back down
 ## and sit round it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_grown(rec)
 	# Her own crows burst out from 0.21 s to 0.99 s: a few more behind them.
 	MomentKit.later(root, 0.24, func() -> void:
 		_burst(root, 4, Vector3(0, 0.9, 0) * sc, 2.4 * sc, 2.6, 0.6 * sc, 0.8)
