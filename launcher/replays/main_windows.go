@@ -15,6 +15,7 @@ import (
 	webview2 "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
 
+	"relaylauncher/internal/instance"
 	"relaylauncher/updater"
 )
 
@@ -48,7 +49,33 @@ func main() {
 		message("Could not find the app's own folder.", windows.MB_OK|windows.MB_ICONERROR)
 		os.Exit(1)
 	}
-	app := NewApp(filepath.Dir(exe))
+	dir := filepath.Dir(exe)
+	// The replacement process starts in the exe folder, and the existing
+	// window may have started anywhere. Resolve drops in the sender.
+	var drop string
+	if len(os.Args) > 1 {
+		drop, err = filepath.Abs(os.Args[1])
+		if err != nil {
+			message("Could not locate the replay.", windows.MB_OK|windows.MB_ICONERROR)
+			return
+		}
+		os.Args[1] = drop
+	}
+	key := instance.Key("replays", dir)
+	release, err := instance.Claim(key, 3000)
+	if err != nil {
+		message("Could not check whether Replays is open.", windows.MB_OK|windows.MB_ICONERROR)
+		return
+	}
+	if release == nil {
+		instance.Focus(key)
+		if drop != "" && !forwardDrop(key, drop) {
+			message("Open this replay from the Replays window once it finishes starting.", windows.MB_OK|windows.MB_ICONINFORMATION)
+		}
+		return
+	}
+	defer release()
+	app := NewApp(dir)
 	updater.CleanOldLauncher()
 	// RELAY_NO_SELF_UPDATE keeps this exe, to try one before it is released.
 	if os.Getenv("RELAY_NO_SELF_UPDATE") == "" {
@@ -82,19 +109,28 @@ func main() {
 	w.Bind("appRefresh", func() { go app.Refresh() })
 	w.Bind("appDelete", func() { go app.DeleteVersions() })
 	hwnd := uintptr(w.Window())
+	defer instance.Mark(hwnd, key)()
 	w.Bind("appOpen", func() {
 		if p := chooseReplay(hwnd); p != "" {
 			go app.OpenFile(p)
 		}
 	})
 	w.SetHtml(pageHTML())
+	ready := make(chan struct{})
 	go func() {
+		defer close(ready)
 		app.Refresh()
-		// A replay dropped on the exe, or opened with it.
-		if len(os.Args) > 1 {
-			app.OpenFile(os.Args[1])
+		if drop != "" {
+			app.OpenFile(drop)
 		}
 	}()
+	go receiveDrops(key, func(path string) {
+		<-ready
+		for app.View().Busy {
+			time.Sleep(100 * time.Millisecond)
+		}
+		app.OpenFile(path)
+	})
 	w.Run()
 }
 

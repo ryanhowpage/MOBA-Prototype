@@ -112,3 +112,35 @@ func TestSpectatorSignIn(t *testing.T) {
 		}
 	}
 }
+
+func TestSpectatorRechecksBeforeInstallAndVerify(t *testing.T) {
+	a, b := installedApp(t)
+	b.version.Store(2)
+	a.Refresh()
+	asSpectator(t)
+	for _, action := range []func(){a.Press, a.Verify} {
+		action()
+		if v := a.View(); v.Busy || v.CanPress || v.Button != "Not Ready Yet" || a.channels["main"].State().Version != "1" {
+			t.Fatalf("incompatible update: %+v", v)
+		}
+	}
+}
+func TestVerifyRecordFailure(t *testing.T) {
+	a, _ := installedApp(t)
+	c := a.channels["main"]
+	record := filepath.Join(c.InstallDir, updater.StateFile)
+	s, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(record, []byte(strings.Replace(string(s), `"1"`, `"0"`, 1)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(record+".tmp", 0755); err != nil {
+		t.Fatal(err)
+	}
+	a.Verify()
+	if v := a.View(); v.Busy || !v.Bad || !strings.Contains(v.Status, "install record") {
+		t.Fatalf("record failure: %+v", v)
+	}
+}

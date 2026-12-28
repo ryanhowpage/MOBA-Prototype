@@ -157,7 +157,7 @@ function renderBuild(v, label) {
 	$("builds").textContent = `Installed: ${v.installed || "Not Installed"}  ·  On The Server: ${v.latest || "Unknown"}`;
 	$("button").textContent = label;
 	$("fill").style.width = percentOf(v) + "%";
-	$("verify").disabled = !!v.busy || button === "Running";
+	$("verify").disabled = !!v.busy || button === "Running" || button === "Not Ready Yet";
 }
 function openMenu(open) {
 	$("menu").hidden = !open;
