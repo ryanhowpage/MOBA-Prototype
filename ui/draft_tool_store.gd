@@ -106,7 +106,7 @@ func _build_sim_list() -> Dictionary:
 	for r in DEFAULT_ROWS:
 		rows.append({"label": r.label, "color": r.color, "ids": []})
 	if _learned == null:
-		return {"name": SIM_LIST, "rows": rows, "auto": true}
+		return {"name": SIM_LIST, "rows": rows}
 	var ranked: Array = []
 	for c in champions:
 		var id := id_of(c)
@@ -121,7 +121,7 @@ func _build_sim_list() -> Dictionary:
 				row = i
 				break
 		rows[row].ids.append(id)
-	return {"name": SIM_LIST, "rows": rows, "auto": true}
+	return {"name": SIM_LIST, "rows": rows}
 
 
 ## Every list's name, Sim Strength first.
@@ -164,7 +164,6 @@ func new_list(name: String, blank := false) -> Dictionary:
 		for r in DEFAULT_ROWS:
 			l.rows.append({"label": r.label, "color": r.color, "ids": []})
 	l.name = free_name(name)
-	l.erase("auto")
 	lists.append(l)
 	save()
 	return l
@@ -176,7 +175,6 @@ func duplicate_list(name: String) -> Dictionary:
 		return {}
 	var l := _copy_list(src)
 	l.name = free_name(name + " Copy")
-	l.erase("auto")
 	lists.append(l)
 	save()
 	return l

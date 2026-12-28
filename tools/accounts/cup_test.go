@@ -293,3 +293,44 @@ func TestCupAdmin(t *testing.T) {
 	f.h.ServeHTTP(w, r)
 	expect(t, w, 403)
 }
+
+func TestCupRejectsEmptyField(t *testing.T) {
+	f := cupFixture(t)
+	f.register(1)
+	f.time = f.time.Add(48 * time.Hour)
+	if _, err := f.s.finalize(); err == nil || f.s.cupFinal() {
+		t.Fatal("finalized without a check-in")
+	}
+}
+
+type checkedBody struct {
+	*strings.Reader
+	check func()
+}
+
+func (b checkedBody) Read(p []byte) (int, error) { b.check(); return b.Reader.Read(p) }
+func TestCupReadsOutsideLock(t *testing.T) {
+	f := cupFixture(t)
+	for _, tc := range []struct{ method, path, ct string }{
+		{"POST", "/cup/v1/teams", "application/json"},
+		{"PUT", "/cup/v1/teams/T12345678", "application/json"},
+		{"PUT", "/cup/v1/teams/T12345678/logo", "image/png"},
+	} {
+		read := false
+		body := checkedBody{strings.NewReader("{}"), func() {
+			read = true
+			if !f.s.cup.mu.TryLock() {
+				t.Error("reading under lock", tc.path)
+			} else {
+				f.s.cup.mu.Unlock()
+			}
+		}}
+		r := httptest.NewRequest(tc.method, tc.path, body)
+		r.ContentLength = 2
+		r.Header.Set("Content-Type", tc.ct)
+		f.h.ServeHTTP(httptest.NewRecorder(), r)
+		if !read {
+			t.Error("body never read", tc.path)
+		}
+	}
+}

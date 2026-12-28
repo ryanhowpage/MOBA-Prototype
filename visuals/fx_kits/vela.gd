@@ -140,9 +140,9 @@ static func sails(root: Node3D, turn: float, tall: float, col: Color, life: floa
 	var mat := ShaderMaterial.new()
 	mat.shader = SAIL
 	var tint := StrandFx.tint(col)
-	mat.set_shader_parameter("deep", tint[0])
-	mat.set_shader_parameter("mid", tint[1])
-	mat.set_shader_parameter("seam", GOLD)
+	mat.set_shader_parameter("deep", SkinKit.toned(tint[0]))
+	mat.set_shader_parameter("mid", SkinKit.toned(tint[1]))
+	mat.set_shader_parameter("seam", SkinKit.toned(GOLD))
 	mat.set_shader_parameter("life", life)
 	mat.set_shader_parameter("open", open)
 	both.mat = mat
@@ -188,15 +188,16 @@ class Sails extends Node3D:
 
 ## Tack's wake: wisps of wind laid along the path she really took. It stops
 ## where the viewer can't see her.
-class Wake extends Node3D:
+class Wake extends SkinKit.Trail:
 	const STEP := 0.55
 	var rider: Node3D
 	var _last := Vector3.INF
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
-		if not AbilityFx._ok(rider) or _t > 1.2 or (_t > 0.1 and rider.get("dashing") != true):
+		if not AbilityFx._ok(rider) or _t > 1.2 or (_dash_watch.over(rider, _t)):
 			queue_free()
 			return
 		var here := Vector3(rider.global_position.x, 0, rider.global_position.z)

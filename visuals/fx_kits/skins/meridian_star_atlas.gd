@@ -14,6 +14,8 @@ const JOINED := [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]]
 
 ## A brass globe turning over their head, with its orbit drawn round them.
 func _globe(root: Node3D, r: float, life: float) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	var on := Heaven.level(root)
 	var size := r * 0.95
 	var at := Vector3(0, 2.35 + size * 0.45, -0.25)
@@ -23,14 +25,18 @@ func _globe(root: Node3D, r: float, life: float) -> void:
 	for s in [-1.0, 1.0]:
 		rings.append([Transform3D(Basis(Vector3.BACK, 0.4 * s) * Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 1.0, 0)), 0.05, 0.13])
 	StrandFx.up(root, StrandFx.hoop(), GOLD, rings, life, {"taper": 0.0, "draw_time": 0.2, "beads": 2.0})
+	SkinKit.painting = previous
 
 
 ## A star pinned to the deck by a gold line.
 func _pin(root: Node3D, at: Vector3, tall: float, life: float) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	StrandFx.up(root, StrandFx.line(), GOLD, [[_line(at, at + Vector3(0, tall, 0)), 0.0, 0.13]], life, {"taper": 0.0, "draw_time": 0.1})
 	var size := minf(tall, 1.3) * 0.5
 	Heaven.play(root, Heaven.star("FFE9A0", 1.3), 1, life, tall + 2.0, func(_i: int, t: float) -> Transform3D:
 		return Transform3D(Heaven.FACING * Basis(Vector3.BACK, 0.3 * sin(t * 6.0)) * Basis.from_scale(Vector3.ONE * size * PropFx.pop(t, life, 0.14, 0.15)), at + Vector3(0, tall, 0)))
+	SkinKit.painting = previous
 
 
 ## A brass dial round them, with a bearing taken off it.
@@ -44,12 +50,15 @@ func _scope(root: Node3D, r: float, life: float) -> void:
 
 ## The dipper laid out over a circle `r` wide, its stars `tall` at the highest.
 func _hill(root: Node3D, r: float, tall: float, life: float) -> void:
+	var previous := SkinKit.painting
+	SkinKit.painting = null
 	var points := []
 	for i in DIPPER.size():
 		var p: Vector2 = DIPPER[i]
 		points.append(Vector3(p.x * r * 0.9, 0.25 + tall * 0.55 * RiseFx.odd(i * 5 + 1), p.y * r * 1.3))
 	Heaven.stars(root, points, JOINED, GOLD, life, 0.24 + 0.09 * r, minf(life * 0.4, 0.3), 0.12)
 	StrandFx.up(root, StrandFx.hoop(), NIGHT, [[Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.1, 0)), 0.0, 0.16], [Transform3D(Basis.from_scale(Vector3(r, 1, r) * 0.93), Vector3(0, 0.1, 0)), 0.04, 0.08]], life, {"swell": Vector2(0.5, 1.0), "taper": 0.0, "beads": 4.0})
+	SkinKit.painting = previous
 
 
 ## Pages that come loose from `at` and turn over on the way down.

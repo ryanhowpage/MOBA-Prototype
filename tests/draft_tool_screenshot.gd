@@ -49,7 +49,7 @@ func _begin() -> void:
 	tool._plan_name.text = "Vs Poke Comps"
 	tool._plan_notes.text = "Ban their engage first; save Corvid for Ban 4 if they show Payload."
 	tool.tier_new()
-	var list := tool.open_list_name()
+	var list := tool._tier_list
 	tool.tier_place("corvid", 0, 2)
 	tool.tier_use_for_ai()
 	tool.show_tab(2)
@@ -70,13 +70,14 @@ func _begin() -> void:
 		tool.show_tab(0)
 		await _shot(sz, "1_planner")
 		tool.show_tab(1)
-		tool.open_tier_list(list)
+		tool._tier_list = list
+		tool._refresh_tiers()
 		await _shot(sz, "2_tiers")
 		tool.show_tab(2)
 		tool._ai_wait = 9999.0
 		await _shot(sz, "3_mock")
 	# Watch AI Vs AI, finished, with Play This Draft.
-	tool.set_watching(true)
+	tool.set_mock_side(DraftToolStore.format_teams(tool.mock.format))
 	tool.set_watch_list(0, list)
 	tool.set_watch_style(1, "counter")
 	while tool.mock_step < tool.mock.steps.size():

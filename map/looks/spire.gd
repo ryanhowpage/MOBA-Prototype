@@ -139,7 +139,7 @@ static func _mass_mat(hull: Color, seam: Color, h: float, bevel: float, lip: flo
 
 
 ## The rim wall round the box of half-extents `half`, on the same line and at
-## the same size as Terrain.rim_wall: four swept runs, a pale line at each
+## the same size as Relay Prime's: four swept runs, a pale line at each
 ## foot, and lit pylons.
 static func rim(parent: Node3D, half: Vector2) -> Node3D:
 	var root := Node3D.new()
@@ -206,9 +206,9 @@ static func base_walls(parent: Node3D) -> void:
 
 # --- Cover -------------------------------------------------------------------
 
-## The cover blocks: swept hull masses on their walking outlines (like
-## Terrain._blocks) with machinery on top: a cable winch on the blocks by the
-## camps, a twin vent fan on the ones past the brush.
+## The cover blocks: swept hull masses on their walking outlines with
+## machinery on top: a cable winch on the blocks by the camps, a twin vent fan
+## on the ones past the brush.
 static func cover(parent: Node3D, blocks: Array[PackedVector2Array], h: float) -> void:
 	if not Game.presentation:
 		return

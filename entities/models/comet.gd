@@ -26,7 +26,6 @@ var _tow: Node3D
 var _tail_bits: Array[Node3D] = []
 var _streamers: Array[MeshInstance3D] = []
 var _coma: MeshInstance3D
-var _coma_mat: ShaderMaterial
 var _shards: Array[Node3D] = []
 var _shard_mat: StandardMaterial3D
 var _orbit := 0.0
@@ -71,14 +70,15 @@ func _build() -> void:
 	part(torus(0.39, 0.42, 32), mat_team, Vector3(0, -0.04, 0), Vector3(8, 0, -6), Vector3(1, 0.6, 1), _spin)
 	_tow = pivot(Vector3(0.29, -0.2, 0.02), _spin)
 	# The coma: a glowing haze cone pouring back off the nucleus, under the
-	# ice tail.
-	_coma_mat = ShaderMaterial.new()
-	_coma_mat.shader = _coma_shader()
-	_coma_mat.set_shader_parameter("tint", accent)
+	# ice tail. ModelFx draws it and the streamers now, but the sculpted mesh
+	# is matched against the list of parts.
+	var coma_mat := ShaderMaterial.new()
+	coma_mat.shader = _coma_shader()
+	coma_mat.set_shader_parameter("tint", accent)
 	var cone := cyl(0.5, 0.3, 1.7, 16)
 	cone.cap_top = false
 	cone.cap_bottom = false
-	_coma = part(cone, _coma_mat, Vector3(0, 0.02, -0.9), Vector3(-90, 0, 0), Vector3.ONE, _core)
+	_coma = part(cone, coma_mat, Vector3(0, 0.02, -0.9), Vector3(-90, 0, 0), Vector3.ONE, _core)
 	# The tail: ice chunks shrinking away behind, each trailing a streamer.
 	_tail = pivot(Vector3(0, 0.04, -0.3), _core)
 	var link := _tail
@@ -136,8 +136,6 @@ func _pose(_delta: float) -> void:
 		var seg: Node3D = _tail_bits[i]
 		seg.rotation = Vector3(0.025 * (1.0 - stream) - 0.01 * stream, sin(time * 3.0 - i * 0.55) * (0.08 + 0.03 * i) * (1.0 - stream * 0.5), 0)
 		seg.position = Vector3(0, 0, -0.2 if i > 0 else 0.0)
-	for st in _streamers:
-		st.scale = Vector3(1, 1.0 + stream * 0.8, 1)
 	# The shards drift in slow orbits. The right one jabs on attacks.
 	for k in _shards.size():
 		var side := -1.0 if k == 0 else 1.0
@@ -150,7 +148,6 @@ func _pose(_delta: float) -> void:
 	_shards[1].position += Vector3(0.15 * follow, 0, -0.24 * punch)
 	_shard_mat.emission_energy_multiplier = 1.1 + windup_blend * 3.0 + attack_kick * 3.0
 	var glow := 2.0 + sin(time * 4.0) * 0.3
-	var coma := 1.0 + sin(time * 2.5) * 0.03
 	var t := cast_t()
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
@@ -168,8 +165,8 @@ func _pose(_delta: float) -> void:
 			_tow.rotation.x += 0.65 * snap
 			glow += 3.0 * ease01((t - 0.04) / 0.06) * w
 		"W":
-			# Coma Shell: the tail curls up and over like a shell, the coma
-			# swells and both shards tuck in.
+			# Coma Shell: the tail curls up and over like a shell and both
+			# shards tuck in.
 			var curl := ease01(t / 0.17) * w
 			_tail.rotation.x = lerpf(_tail.rotation.x, 1.23, curl)
 			_tail.rotation.y = lerpf(_tail.rotation.y, 0.42 * cos(PI * t), curl)
@@ -180,7 +177,6 @@ func _pose(_delta: float) -> void:
 				sh.position.y += 0.18 * curl
 			_core.position.y -= 0.1 * curl
 			_spin.rotation.z += 0.35 * sin(TAU * t) * curl
-			coma += 0.45 * ease01(t / 0.1) * w
 			glow += 2.0 * w
 		"E":
 			# One continuous sweep. Fading the angle would rewind the whole turn.
@@ -210,19 +206,13 @@ func _pose(_delta: float) -> void:
 			_tail.rotation.y = lerpf(_tail.rotation.y, 0.24 * sin(TAU * t - 0.7), burn)
 			_tail.scale.z += 0.76 * burn
 			_tow.rotation.x -= 0.95 * burn
-			for st in _streamers:
-				st.scale.y *= 1.0 + 1.2 * burn
 			for sh in _shards:
 				sh.position = sh.position.lerp(Vector3(sh.position.x * (1.35 - 0.5 * t), 0.0, -0.42), burn)
-			coma += 0.2 * ease01(t / 0.1) * (1.0 - ease01((t - 0.85) / 0.15)) * w
 			glow += 5.0 * w
 	# Pulse flourish: the cracks beat bright in time with the swelling.
 	glow += 2.5 * maxf(0.0, sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	if not dying:
-		_coma.visible = true
-		_coma_mat.set_shader_parameter("fade", 1.0)
 		_crack_mat.emission_energy_multiplier = minf(glow, 7.0) * (0.25 if stunned else 1.0)
-	_coma.scale = Vector3(coma, 1.0 + stream * 0.5, coma) * (1.0 + cast_pulse * 0.15)
 	if stunned:
 		_spin.rotation.z += sin(time * 9.0) * 0.2
 
@@ -253,8 +243,6 @@ func _death_extra(d: float) -> void:
 		var side := -1.0 if i == 0 else 1.0
 		sh.position = sh.position.lerp(Vector3(0.64 * side, -0.27, 0.22 + 0.19 * i), drop)
 		sh.rotation = sh.rotation.lerp(Vector3(0, 0.85 * side, 1.2), drop)
-	_coma.visible = d < 0.5
-	_coma_mat.set_shader_parameter("fade", 1.0 - fall)
 
 
 static var _shader: Shader
@@ -269,13 +257,12 @@ static func _coma_shader() -> Shader:
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 uniform vec4 tint : source_color = vec4(0.6, 0.95, 1.0, 1.0);
-uniform float fade = 1.0;
 void fragment() {
 	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	ALBEDO = tint.rgb;
 	// Fades out toward the open far end and where it meets the nucleus.
 	float along = smoothstep(0.0, 0.55, UV.y) * smoothstep(1.0, 0.8, UV.y);
-	ALPHA = pow(face, 2.5) * 0.35 * fade * along;
+	ALPHA = pow(face, 2.5) * 0.35 * along;
 }
 """
 	return _shader

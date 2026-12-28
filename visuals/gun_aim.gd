@@ -153,7 +153,14 @@ func moving_shot(direction: Vector3, from_event := false) -> void:
 
 ## Puts back what apply() turned, before the model poses again.
 func undo() -> void:
-	for n: Node3D in _turned:
+	# Avoid a keys() allocation on every pose. Never advance the dictionary
+	# iterator past a freed key, even if another part reused its address.
+	for n in _turned:
+		if not is_instance_valid(n):
+			for part in _turned.keys():
+				if is_instance_valid(part):
+					part.transform = _turned[part]
+			break
 		n.transform = _turned[n]
 	_turned.clear()
 	if _model.sculpted != null:

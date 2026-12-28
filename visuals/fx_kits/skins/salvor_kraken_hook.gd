@@ -174,16 +174,10 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 		"ring": [0.9 * sc, 1.1 * sc], "pos": Vector3(0, 0.4 * sc, 0), "dir": Vector3.UP, "spread": 14.0, "speed": 1.2})
 
 
-## Heavy Haul: small arms have hold of their feet.
-func struck(_ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> bool:
+## Scrap Plating: ink sprays off whoever paid for the plate.
+func struck(_ev: Dictionary, _u, _target, root: Node3D, _rec: Dictionary) -> bool:
 	SkinKit.painting = null
-	_ink(root, 7, 0.7, 0.7, 1.2, 0.2, 0.6)
-	var on := AbilityFx.attach_root(target, 0.9)
-	if on == null:
-		return true
-	on.global_basis = Basis.IDENTITY
-	_arms(on, 5, 0.72, Vector3(0.8, 0.8, 0.8), 0.85, 0.0, 0.3)
-	Sea.pool(on, INK, 0.9, 0.85, {"thick": 0.6, "spread": 0.2})
+	_ink(root, 6, 0.6, 0.6, 1.2, 0.3, 0.6)
 	return true
 
 

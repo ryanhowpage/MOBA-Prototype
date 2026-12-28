@@ -16,6 +16,7 @@ static var _ribbon: ArrayMesh
 class Flock extends Node3D:
 	var mats: Array[ShaderMaterial] = []
 	var age := 0.0
+	var life := 1.0
 	## How high it flies off the deck.
 	var tall := 0.0
 
@@ -23,6 +24,10 @@ class Flock extends Node3D:
 		age += delta
 		for m in mats:
 			m.set_shader_parameter("age", age)
+		if age > life:  # all of them have flown off
+			for n: MultiMeshInstance3D in find_children("*", "MultiMeshInstance3D", false, false):
+				RiseFx.stop_drawing(n)
+			set_process(false)
 
 
 ## Flies `runs` of `mesh` under `root`, each about `size` m wide. `paint` is
@@ -60,8 +65,10 @@ static func circle(root: Node3D, mesh: Mesh, paint: Array, count: int, r: float,
 
 
 static func _make(mesh: Mesh, paint: Array, ways: Array, size: float, look: Dictionary, life: float) -> Flock:
+	paint = SkinKit.toned_all(paint)
 	var out := Flock.new()
 	out.name = "Flock"
+	out.life = look.get("life", life)
 	var reach := AABB(ways[0][0].basis.x if not ways.is_empty() else Vector3.ZERO, Vector3.ZERO)
 	for w: Array in ways:
 		var b: Basis = w[0].basis

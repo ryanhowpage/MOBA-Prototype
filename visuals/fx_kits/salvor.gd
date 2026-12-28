@@ -16,7 +16,7 @@ const DUST := [Color("5E6052"), Color("C6C8AE")]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/salvor.gdshader")
-	grounds = ["heavy_haul", "tow_line", "hull_patch", "magclamp", "reel_in"]
+	grounds = ["scrap_plate", "tow_line", "hull_patch", "magclamp", "reel_in"]
 	shapes = ["towhook"]
 
 
@@ -41,9 +41,11 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_dust(root, 8, 0.8 * sc, 0.9 * sc, 2.0, 0.3, 0.7)
 		"reel_in":
 			_dust(root, 9, 0.9 * sc, 1.0 * sc, -1.2, 1.4, 0.6)
-		"heavy_haul":
-			# A turn of cable runs off the winch.
-			StrandFx.up(root, StrandFx.helix(2.0, 0.8), ROPE, [[Transform3D(Basis.from_scale(Vector3(0.62, 1.1, 0.62) * sc), Vector3(0, 0.4, 0) * sc), 0.0, 0.11]], 0.4, {"braid": 40.0, "spin": 8.0, "draw_time": 0.12})
+		"scrap_plate":
+			# Crooked scrap slams on round the hull, its seams still hot.
+			GearFx.tie(root)
+			RiseFx.up(root, RiseFx.plate(), STEEL, HOT, RiseFx.ring(3, 0.95 * sc, Vector3(0.8, 0.62, 0.8) * sc, 0.1, 0.0, 0.5), 0.55, 0.8, 0.93)
+			_sparks(root, Vector3(0, 1.0, 0) * sc, 9, 2.6, 2.8)
 
 
 ## A steel tow hook, eye to the cable, with the magnet lit in its throat.
@@ -141,14 +143,7 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 		"ring": [0.95 * sc, 1.1 * sc], "pos": Vector3(0, 0.6 * sc, 0), "dir": Vector3.UP, "spread": 60.0, "speed": 2.4, "gravity": Vector3(0, -9, 0)})
 
 
-## Heavy Haul: scrap weights chained to their feet drag along.
-func struck(_ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> bool:
-	_dust(root, 7, 0.7, 0.8, 1.4, 0.2, 0.6)
-	var on := AbilityFx.attach_root(target, 0.9)
-	if on == null:
-		return true
-	on.global_basis = Basis.IDENTITY
-	RiseFx.up(on, GearFx.weight(), STEEL, TRIM, RiseFx.ring(4, 0.85, Vector3(0.58, 0.62, 0.58), 0.0, 0.0, 0.3, 0.5), 0.85, 0.2, 0.8)
-	StrandFx.up(on, StrandFx.hoop(), ROPE, [[Transform3D(Basis.from_scale(Vector3(0.66, 1, 0.66)), Vector3(0, 0.22, 0)), 0.0, 0.15],
-		[Transform3D(Basis(Vector3.RIGHT, 0.12) * Basis.from_scale(Vector3(0.6, 1, 0.6)), Vector3(0, 0.36, 0)), 0.03, 0.14]], 0.8, {"braid": 22.0})
+## Scrap Plating: a few flakes are knocked off whoever paid for the plate.
+func struck(_ev: Dictionary, _u, _target, root: Node3D, _rec: Dictionary) -> bool:
+	TossFx.fling(root, TossFx.shard(), STEEL, LAMP, 6, Vector3(0, 1.0, 0), {"out": 2.2, "up": 2.8, "size": 0.2, "life": 0.6, "heat": 0.8})
 	return true

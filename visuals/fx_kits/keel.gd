@@ -184,8 +184,8 @@ class Chain extends MultiMeshInstance3D:
 		if side.length_squared() < 0.5:
 			side = Vector3.RIGHT
 		var face := Basis(side, way.cross(side) * -1.0, way).orthonormalized()
+		var inv := global_transform.affine_inverse()
 		for i in count:
 			var u := (i + 0.5) * PITCH
 			var sag := sin(PI * u / maxf(span, 0.01)) * 0.12 * (1.0 - _t / LIFE)
-			multimesh.set_instance_transform(i, global_transform.affine_inverse()
-					* Transform3D(face * Basis(Vector3.BACK, PI / 2.0 * (i % 2)), a + way * u - Vector3(0, sag, 0)))
+			multimesh.set_instance_transform(i, inv * Transform3D(face * Basis(Vector3.BACK, PI / 2.0 * (i % 2)), a + way * u - Vector3(0, sag, 0)))

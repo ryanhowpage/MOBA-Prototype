@@ -130,7 +130,6 @@ function render(){
  const w=[],six=inSlots.map(r=>by[r.id]);
  const dup=six.filter((x,i)=>x.u&&six.indexOf(x)!==i);if(dup.length)w.push(`Unique items held twice: ${[...new Set(dup.map(x=>x.n))].join(', ')}.`);
  const grp={};six.forEach(x=>{if(x.ug){grp[x.ug]=(grp[x.ug]||0)+1}});Object.entries(grp).forEach(([g,n])=>{if(n>1)w.push(`${n} items from the ${g==='starless'?'Nebula-Touched':g.replace(/_/g,' ')} group in your slots; only one can be held.`)});
- if(six.filter(x=>x.act).length>2)w.push('More than 2 items with an active in your slots; the shop caps actives at 2.');
  $('warns').innerHTML=w.map(t=>`<p class="warn">${esc(t)}</p>`).join('');
  $('lvv').textContent=lv;
 }

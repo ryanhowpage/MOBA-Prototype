@@ -280,9 +280,11 @@ static func crew_support(source, target, amount: float) -> float:
 	var b := _bond("wayfinder_crew", source)
 	if b.is_empty() or not b.members.has(target) or target.hp >= target.max_hp * b.data.params.health_threshold_pct / 100.0:
 		return amount
-	if _fire(b, source, target):
-		return amount * (1.0 + b.data.params.heal_and_shield_bonus_pct / 100.0)
-	return amount
+	# Throttle the cue per recipient, never the healing or shielding.
+	var cues: Dictionary = b.get_or_add("crew_cues", {})
+	if Game.match_time >= cues.get(target, 0.0) and _fire(b, source, target):
+		cues[target] = Game.match_time + 4.0
+	return amount * (1.0 + b.data.params.heal_and_shield_bonus_pct / 100.0)
 
 
 static func fetch_target(c):
@@ -338,7 +340,10 @@ static func blocked(target, attacker, lost: float, blocked_damage: float) -> voi
 	if b.is_empty() or not _near(target, b.b, b.data.params.range_m) or not _fire(b, c, b.b, attacker):
 		return
 	_reflecting = true
+	var was_source = Unit.pending_source
+	Unit.pending_source = "reflect"
 	Game.synergies.bonus_damage(attacker, c, blocked_damage * portion * b.data.params.reflected_pct / 100.0, Unit.DMG_ENERGY)
+	Unit.pending_source = was_source
 	_reflecting = false
 
 
@@ -376,7 +381,7 @@ static func bend_laser(beam) -> void:
 
 
 ## Photon's attack on `target` passed Albedo while Mirror Plate was up: it
-## bounces from his plate to the nearest other enemy for bounce_share of
+## bounces from his plate to the nearest other enemy for `share` of
 ## `amount` plus the bond's bonus. Returns true when it bounced.
 static func plate_bounce(photon, target, amount: float, reach: float, share: float, radius: float) -> bool:
 	var b := _bond("polished_plates", photon)

@@ -116,10 +116,11 @@ func dash(u, rec: Dictionary) -> bool:
 	return true
 
 
-class Wheel extends Node3D:
+class Wheel extends SkinKit.Trail:
 	const STEP := 0.8
 	var target
 	var _last := Vector3.INF
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 	var _ring := Node3D.new()
 	var _n := 0
@@ -132,9 +133,9 @@ class Wheel extends Node3D:
 		OrbitFx.hang(_ring, OrbitFx.scrap(), STEEL, LIT, OrbitFx.ring(9, 1.12 * sc, -0.28 * sc, Vector3(0.75, 0.6, 0.7) * sc, 0.0, 0.3, 0.1, 0.35), 60.0, look)
 		OrbitFx.hang(_ring, OrbitFx.rock(1), ROCK, LIT, OrbitFx.ring(8, 1.2 * sc, 0.0, Vector3.ONE * 0.4 * sc, 0.0, 0.5, 0.1), 60.0, look)
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
-		if not is_instance_valid(target) or not target.is_inside_tree() or _t > 1.5 or (_t > 0.1 and target.get("dashing") != true):
+		if not is_instance_valid(target) or not target.is_inside_tree() or _t > 1.5 or (_dash_watch.over(target, _t)):
 			queue_free()
 			return
 		visible = AbilityFx.viewer_sees(target)

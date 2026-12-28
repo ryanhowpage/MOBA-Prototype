@@ -178,10 +178,6 @@ static func rows() -> Array:
 	return ACTIONS.filter(func(row): return InputMap.has_action(row[0]))
 
 
-static func actions() -> Array:
-	return rows().map(func(row): return row[0])
-
-
 static func label_of(action: String) -> String:
 	return _row(action)[1] if _row(action).size() > 1 else action
 

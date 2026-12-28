@@ -29,6 +29,7 @@ func configure_hauler(at: float) -> void:
 	armor = 40.0
 	energy_resist = 40.0
 	attack_damage = 90.0
+	move_speed = 0.0  # Docked units reject displacement in Unit.knock_to.
 	radius = 1.8
 	bar_width = 4.0
 	bar_height_offset = 4.0

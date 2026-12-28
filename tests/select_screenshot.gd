@@ -61,11 +61,8 @@ func _run() -> void:
 	for f in 5:
 		await get_tree().process_frame
 	await _shot("select_5v5.png")
-	for f in 5:
-		await get_tree().process_frame
-	await _shot("select_5v5.png")
 	var screen := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
-	print("INFO  window %s, %d card columns, %d rows shown" % [screen.size, select._grid.columns, select._visible_rows])
+	print("INFO  window %s, %d card columns" % [screen.size, select._grid.columns])
 	var right_lane: OptionButton = select._bot_controls[1][4]["lane"]
 	_check(screen.encloses(_on_screen(select, right_lane)), "5v5: the last red lane picker is inside the window (%s)" % _on_screen(select, right_lane))
 	_check(screen.encloses(_on_screen(select, select._grid_scroll)), "the Voyager window is inside the window (%s)" % _on_screen(select, select._grid_scroll))

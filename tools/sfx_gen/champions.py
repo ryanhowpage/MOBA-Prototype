@@ -971,18 +971,6 @@ def k_drop(P, d):
     return mix(click * 0.6, at(whistle, 0.03), at(mix(thud, at(latch, 0.06)), fall_d))
 
 
-def k_sonar(P, d):
-    """A tracking sweep (Ground Track): a clean ping that rings out, an echo
-    coming back quieter, and a soft scanning swish."""
-    n = int(SR * d)
-    pv = V(P, 1320, d)
-    ping = pv * perc(len(pv), decay=d * 0.35) * 0.5
-    ev = V(P, 1320, d * 0.6)
-    echo = at(ev * perc(len(ev), decay=d * 0.2) * 0.25, d * 0.35)
-    swish = bandpass(noise(d), 800, 3000) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.2
-    return mix(ping, echo, swish)
-
-
 def k_fortify(P, d):
     """Hardening plates (Dense): plates slamming shut one after another over a
     low braced hum."""
@@ -1329,7 +1317,7 @@ KINDS = {
     "mark_step": (k_blink, 0.4), "nightfall": (k_area, 0.8), "rail_slide": (k_dash, 0.5),
     "slip": (k_dash, 0.32), "image_swap": (k_blink, 0.38), "light_delay": (k_field, 0.8),
     "pet_leap": (k_engage, 0.5), "pet_frenzy": (k_haste, 0.5), "pet_heel": (k_shield, 0.7), "pet_grow": (k_area, 0.6),
-    "supply_drop": (k_drop, 0.75), "sight_boost": (k_sonar, 0.7), "fortify": (k_fortify, 0.55),
+    "supply_drop": (k_drop, 0.75), "fortify": (k_fortify, 0.55),
     "ram": (k_ram, 0.55), "anchor": (k_anchor, 0.8), "gather": (k_gather, 0.6),
     "mirror": (k_mirror, 0.45), "mirror_step": (k_mirror_step, 0.4), "laser": (k_laser, 1.3),
     "mirror_plate": (k_plate, 0.6), "dome": (k_dome, 0.9), "decoy": (k_decoy, 0.5),

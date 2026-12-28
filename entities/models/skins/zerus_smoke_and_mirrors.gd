@@ -37,7 +37,11 @@ func _build() -> void:
 func _reach_for(target: Vector3, weight: float) -> void:
 	var offset := target - arm_r.position
 	var aim := Quaternion(Vector3.DOWN, offset.normalized())
-	arm_r.quaternion = arm_r.quaternion.slerp(aim, weight)
+	# Both poses point away from the relaxed arm. Blend through that
+	# shared reference instead of flipping arcs as the hand passes the hat.
+	var rest := Quaternion.IDENTITY
+	var from := arm_r.quaternion
+	arm_r.quaternion = from.slerp(rest, weight).slerp(rest.slerp(aim, weight), weight)
 	arm_r.scale = Vector3(1, lerpf(arm_r.scale.y, clampf(offset.length() / 0.6, 0.52, 1.18), weight), 1)
 
 
@@ -45,7 +49,9 @@ func _stick(tip: Vector3, w: float) -> void:
 	var hand := hips.transform * torso.transform * arm_l.transform * hand_l.transform
 	var to := hand.affine_inverse() * tip - _cane.position
 	var aim := Quaternion(Vector3.DOWN, to.normalized())
-	_cane.quaternion = _cane.quaternion.slerp(aim, w)
+	# Swing out to the side to pass the vertical without reversing.
+	var out := Quaternion(Vector3.DOWN, Vector3.RIGHT)
+	_cane.quaternion = _cane.quaternion.slerp(out, ease01(w * 2.0)).slerp(aim, ease01(w * 2.0 - 1.0))
 	_cane.scale.y = lerpf(_cane.scale.y, to.length() / 0.75, w)
 
 
@@ -88,8 +94,9 @@ func _pose(delta: float) -> void:
 	_stick(Vector3(0.5, 0.21 * lift * walk + 0.16 * float_w, 0.19 + 0.48 * lag), free)
 	var brim := head.transform * (_hat.position + Vector3(-0.19, 0, 0.1))
 	_reach_for(brim, free * idle_weight() * (1.0 - float_w))
-	_arm(arm_r, Vector3(1.36 + swat, 0, -0.86 + 0.36 * swat), bat * free)
-	_arm(arm_r, Vector3(0.55 * lag, 0, -0.41 - 0.29 * lift), free * walk)
+	var swat_pose := Quaternion.from_euler(Vector3(1.36 + swat, 0, -0.86 + 0.36 * swat))
+	arm_r.quaternion = arm_r.quaternion.slerp(Quaternion.IDENTITY, bat * free).slerp(Quaternion.IDENTITY.slerp(swat_pose, bat * free), bat * free)
+	arm_r.quaternion = arm_r.quaternion.slerp(Quaternion.from_euler(Vector3(0.55 * lag, 0, -0.41 - 0.29 * lift)), free * walk)
 	var ear := head.position + Vector3(-0.2, 0.04, -0.12)
 	_reach_for(ear.lerp(Vector3(-0.64, 0.68 + 0.11 * shock, 0.33), draw), trick)
 	# Borrow the single card in the prop's band, including in the first look.
@@ -146,11 +153,12 @@ func _recall_pose(w: float) -> void:
 	var held := crown + Vector3(0, 0.23 * take, 0)
 	held = held.lerp(Vector3(-0.34, 0.57, 0.5), show)
 	held += Vector3(0.08, 0.51, -0.24) * flick
-	_reach_for(held + Vector3(-0.18 - 0.065 * show, 0, 0), w * (1.0 - grow))
+	_reach_for(held + Vector3(-0.18 - 0.065 * show, 0, 0), w)
 	_arm(arm_l, Vector3(-0.49 - 0.21 * tap, 0, 0.42), w * show)
 	var center := body * held
 	_stick(center + Vector3(0.225, 0.06, 0.04) + Vector3(0.12, 0.65, 0.27) * (1.0 - tap), show * w * (1.0 - flick))
-	_arm(arm_r, Vector3(-2.3 + 2.0 * down, 0, -0.91), grow * w)
+	var open := Quaternion.from_euler(Vector3(-2.3 + 2.0 * down, 0, -0.91))
+	arm_r.quaternion = arm_r.quaternion.slerp(open, grow * w)
 	_arm(arm_l, Vector3(-2.3 + 2.0 * down, 0, 0.91), grow * w)
 	head.rotation.x += w * (0.26 * show - 0.95 * flick + 0.72 * down)
 	_hat.scale = Vector3.ONE * (1.0 - 0.999 * take * w)

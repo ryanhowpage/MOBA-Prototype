@@ -19,6 +19,7 @@
 package updater
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -30,10 +31,12 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -122,12 +125,13 @@ type Progress func(done, total int64, text string)
 
 // Channel is one installable version of the game.
 type Channel struct {
-	ID         string // "main", "beta" or "vtest"
-	Path       string // folder under channels/ on the server; "" means ID. BETA lives at beta-<tester code>.
-	BaseURL    string // server address, ending in "/"
-	InstallDir string
-	ExtraArgs  []string // passed to the game after its own arguments
-	Client     *http.Client
+	ID           string // "main", "beta" or "vtest"
+	Path         string // folder under channels/ on the server; "" means ID. BETA lives at beta-<tester code>.
+	BaseURL      string // server address, ending in "/"
+	InstallDir   string
+	ExtraArgs    []string // passed to the game after its own arguments
+	Client       *http.Client
+	downloadIdle time.Duration // self-update only; no total download limit
 	// Started and Exited, when set, are told about every game Launch starts:
 	// just before it can end, and with its exit code once it has.
 	Started func(c *Channel)
@@ -448,8 +452,21 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 	var last error
 	for attempt := 0; attempt < retries; attempt++ {
 		var got int64
+		var stalled bool
 		last = func() error {
-			resp, err := c.client().Get(url)
+			req, err := http.NewRequest(http.MethodGet, url, nil)
+			if err != nil {
+				return fmt.Errorf("could not download %s (invalid URL)", name)
+			}
+			var idle *time.Timer
+			if c.downloadIdle > 0 {
+				ctx, cancel := context.WithCancel(req.Context())
+				defer cancel()
+				req = req.WithContext(ctx)
+				idle = time.AfterFunc(c.downloadIdle, cancel)
+				defer func() { idle.Stop(); stalled = ctx.Err() != nil }()
+			}
+			resp, err := c.client().Do(req)
 			if err != nil {
 				return fmt.Errorf("could not download %s (network error)", name)
 			}
@@ -459,14 +476,14 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 			}
 			out, err := os.Create(dest)
 			if err != nil {
-				return fmt.Errorf("could not write %s: %v", dest, err)
+				return writeFailure(name, err)
 			}
 			h := sha256.New()
-			w := io.MultiWriter(out, h, counter{done, &got})
+			w := io.MultiWriter(out, h, counter{done, &got, idle, c.downloadIdle})
 			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size+1))
 			cerr := out.Close()
-			if err != nil || cerr != nil {
-				return fmt.Errorf("download of %s was cut off", name)
+			if err := downloadError(name, err, cerr); err != nil {
+				return err
 			}
 			if got != f.Size || hex.EncodeToString(h.Sum(nil)) != f.SHA256 {
 				return fmt.Errorf("%s came down damaged", name)
@@ -478,17 +495,55 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 		}
 		done.Add(-got)
 		os.Remove(dest)
+		if stalled {
+			return last
+		}
+		var failure *diskError
+		if errors.As(last, &failure) {
+			return last
+		}
 		time.Sleep(time.Duration(attempt+1) * 500 * time.Millisecond)
 	}
 	return last
 }
 
+type diskError struct{ error }
+
+func writeFailure(name string, err error) error {
+	// Win32 ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL.
+	if errors.Is(err, syscall.ENOSPC) || runtime.GOOS == "windows" && (errors.Is(err, syscall.Errno(112)) || errors.Is(err, syscall.Errno(39))) {
+		return &diskError{errors.New("your disk is full")}
+	}
+	return &diskError{fmt.Errorf("could not write %s", name)}
+}
+
+func downloadError(name string, err, cerr error) error {
+	if cerr != nil {
+		return writeFailure(name, cerr)
+	}
+	// os.File wraps destination failures in a PathError. The source
+	// (including file://) can also return a PathError, with Op "read".
+	var pe *os.PathError
+	if errors.As(err, &pe) && pe.Op == "write" || errors.Is(err, io.ErrShortWrite) {
+		return writeFailure(name, err)
+	}
+	if err != nil {
+		return fmt.Errorf("download of %s was cut off", name)
+	}
+	return nil
+}
+
 type counter struct {
-	total *atomic.Int64
-	mine  *int64
+	total   *atomic.Int64
+	mine    *int64
+	idle    *time.Timer
+	timeout time.Duration
 }
 
 func (w counter) Write(p []byte) (int, error) {
+	if w.idle != nil && len(p) > 0 {
+		w.idle.Reset(w.timeout)
+	}
 	w.total.Add(int64(len(p)))
 	*w.mine += int64(len(p))
 	return len(p), nil
