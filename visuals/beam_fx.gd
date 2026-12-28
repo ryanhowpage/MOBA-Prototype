@@ -199,7 +199,7 @@ class DelayDraw extends Node3D:
 ## Tachyon's Pre-fire: a hard, thin tracer straight to the target with a
 ## muzzle flash, the shot already there. True when it drew.
 static func prefire(u, t, rec: Dictionary) -> bool:
-	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
+	if not AbilityFx._ok(u) or not AbilityFx.viewer_sees(t):
 		return false
 	var muzzle: Variant = GunShots.muzzle(u)
 	var a: Vector3 = muzzle if muzzle != null else u.global_position + Vector3(0, 1.25, 0)

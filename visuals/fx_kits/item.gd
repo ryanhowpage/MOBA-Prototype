@@ -125,8 +125,9 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			if Game.flat_dist(root.global_position, from) > 0.5:
 				root.global_position = Vector3(from.x, root.global_position.y, from.z)
 				root.visible = root.visible and left_seen
-			# An arrival in the fog stays hidden from the other team.
-			if not Game.viewer_sees_landing(int(u.team), dest):
+			# An arrival in the fog stays hidden from the other team: the server
+			# leaves out where it lands, and takeoff is no place to guess.
+			if not ev.has("px") or not Game.viewer_sees_landing(int(u.team), dest):
 				return
 			# Unseen on ground the viewer can see: the blinker is stealthed, so
 			# where it lands stays secret too.

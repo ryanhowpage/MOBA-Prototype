@@ -140,7 +140,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 ## Leap Second: the minute she steps out of stays standing with its hand
 ## stopped, and breaks; where she comes down the hand is already past.
 func _leap(ev: Dictionary, u, root: Node3D, f: int, sc: float) -> void:
-	var from: Vector3 = u.global_position
+	var from := AbilityFx.cast_origin(ev, u)
 	var to := Vector3(float(ev.get("px", from.x)) - from.x, 0.0, float(ev.get("pz", from.z)) - from.z)
 	var dest := AbilityFx.cast_landing(ev, Vector3(from.x, 0.0, from.z) + to.limit_length(float(ev.get("rng", 5.0))))
 	var frame := Node3D.new()
@@ -166,6 +166,8 @@ func _leap(ev: Dictionary, u, root: Node3D, f: int, sc: float) -> void:
 	tw.tween_property(stopped, "position", Vector3(0, -1.3, 0.4) * sc, 0.25).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.parallel().tween_property(stopped, "scale", Vector3.ONE * 0.01, 0.25).set_ease(Tween.EASE_IN)
 	TossFx.fling(root, TossFx.shard(), Color(HOUR[f]), Color(LIGHT[f][1]), 10 + 4 * f, Vector3(0, 1.1, 0) * sc, {"size": 0.26, "out": 2.4, "up": 2.6, "life": 0.75, "heat": 0.6, "delay": 0.22, "ring": 0.5})
+	if not ev.has("px") or not Game.viewer_sees_landing(u.team, dest):
+		return
 	var b := AbilityFx.spawn_root(dest, 1.0)
 	if b == null:
 		return

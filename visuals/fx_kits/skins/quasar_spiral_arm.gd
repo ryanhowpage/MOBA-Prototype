@@ -244,6 +244,12 @@ class River extends "res://visuals/fx_kits/quasar.gd".Jet:
 		var face := Basis(up.cross(way + Vector3.UP * 0.45).normalized(), up, (way + Vector3.UP * 0.45).normalized())
 		_galaxy.global_transform = Transform3D(face * Basis(Vector3.BACK, spin) * Basis.from_scale(Vector3.ONE * (1.55 if beam.channel else 0.95)), _start() + way * 0.15)
 
+	# Preserve the deck normal as the channel turns. The strip is in local XY.
+	func _place(leg: Node3D, a: Vector3, b: Vector3) -> void:
+		var way := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+		if not way.is_zero_approx():
+			leg.global_transform = Transform3D(Basis(way.cross(Vector3.UP), way, Vector3.UP), a + LIFT)
+
 	func _light() -> void:
 		SkinKit.painting = null
 		var big: bool = beam.channel
@@ -275,6 +281,8 @@ class River extends "res://visuals/fx_kits/quasar.gd".Jet:
 			s.global_transform = Transform3D(Basis(way.cross(Vector3.UP).normalized(), way, Vector3.UP), (a + b) * 0.5 + LIFT)
 			_rays.append(s)
 			_rays.append(RayFx.light(leg, BLUE, [[Vector3.ZERO, Vector3(0, far, 0), w * 0.45]], 600.0 if big else BeamEffect.LINGER, {"foot": 0.02, "tip": 0.05, "flow": -9.0, "boil": 0.8}))
+			if not Game.viewer_sees_landing(beam.team, b):
+				continue
 			var end := AbilityFx.spawn_root(b + LIFT, 0.8)
 			if end != null:
 				AbilityFx.flash(end, Vector3.ZERO, Color(1, 1, 1), w * 1.5, 0.16)
@@ -322,6 +330,8 @@ class Bend extends "res://visuals/fx_kits/quasar.gd".Lens:
 		SkinKit.painting = null
 		if _spent and not was:
 			_ring.visible = false
+			if not Game.viewer_sees_landing(lens.team, lens.global_position):
+				return
 			var root := AbilityFx.spawn_root(lens.global_position, 0.8)
 			if root != null:
 				kit.stars(root, HIGH, 20, 3.6, 0.18, 0.55)

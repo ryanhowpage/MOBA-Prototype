@@ -252,7 +252,8 @@ func _jump(ev: Dictionary, u, rec: Dictionary, sc: float) -> void:
 	# Each end shows only where the viewer sees the ground, and neither points
 	# at the other when that one is in the fog.
 	var sees_to: bool = Game.viewer_sees_landing(u.team, to)
-	var sees_from: bool = far > 0.6 and Game.viewer_sees_landing(u.team, from)
+	var reach := float(ev.get("rng", preload("res://data/spells/jump_drive.tres").cast_range))
+	var sees_from: bool = far > 0.6 and far <= reach and Game.viewer_sees_landing(u.team, from)
 	if sees_to and sees_from and _unseen(u):
 		return  # both ends in plain sight and still unseen: it is stealthed
 	way = way / far if far > 0.3 and sees_to and sees_from else Vector3.RIGHT
