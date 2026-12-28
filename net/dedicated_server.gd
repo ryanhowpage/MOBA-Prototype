@@ -1261,6 +1261,31 @@ func _idle_exit_seconds() -> int:
 	return idle_timeout
 
 
+# Save the note and append the log before acknowledgement. Rebuild the
+# derived HTML off the tick thread, coalescing bursts behind a single writer.
+var _index_task := -1
+var _pending_indexes := {}
+
+
+func _poll_indexes(stopping := false) -> void:
+	if _index_task >= 0:
+		if not stopping and not WorkerThreadPool.is_task_completed(_index_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_index_task)
+		_index_task = -1
+	for dir in _pending_indexes.keys():
+		_pending_indexes.erase(dir)
+		if stopping:
+			PlaytestReports._write_index(dir)
+		else:
+			_index_task = WorkerThreadPool.add_task(PlaytestReports._write_index.bind(dir))
+			break
+
+
+func _exit_tree() -> void:
+	_poll_indexes(true)
+
+
 ## The server tick runs at the end of each frame (process_priority, set in
 ## start_server, puts this node after every unit), so a snapshot already
 ## carries the orders that arrived this frame and the simulation step they
@@ -1269,6 +1294,8 @@ func _idle_exit_seconds() -> int:
 ## away instead of waiting for the next frame's poll. On a client this node
 ## only flushes, so orders sent this frame leave now, not a frame later.
 func _process(delta: float) -> void:
+	if _index_task >= 0 or not _pending_indexes.is_empty():
+		_poll_indexes()
 	if not is_server:
 		_flush()
 		return
@@ -3591,7 +3618,7 @@ func _team_kit_state(team: int) -> Dictionary:
 	var view := -1 if Game.is_eliminated(team) else team
 	return {
 		"sharkbite": _sharkbite_state(view), "coupler": _coupler_state(view),
-		"geyser": _geyser_state(view), "hawser": _hawser_state(view),
+		"orbit_windups": _orbit_windups(view), "geyser": _geyser_state(view), "hawser": _hawser_state(view),
 		"breach_surges": _breach_surges(view),
 		"reactor_effects": _reactor_effects(view),
 		"cells": Game.pool.cell_counts(team) if Game.pool != null else [],
@@ -3622,7 +3649,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(view), "marks": _mark_state(view), "zerus": _zerus_state(view, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "orbit_windups": shared.orbit_windups, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(view), "marks": _mark_state(view), "zerus": _zerus_state(view, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recap": c.last_recap if not c.alive else {},
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
@@ -3965,6 +3992,17 @@ func _coupler_state(team: int) -> Array:
 				continue
 			pairs.append([_id_of(c), _id_of(link.a), _id_of(link.b), link.left])
 	return pairs
+
+
+func _orbit_windups(team: int) -> Dictionary:
+	var winding := {}
+	for c in Game.voyagers:
+		if is_instance_valid(c) and c.alive and c.orbit_windup > 0.0:
+			if team < 0 or c.team == team or Game.can_see(team, c):
+				winding[_id_of(c)] = c.orbit_windup
+	return winding
+
+
 ## Crackline's warning line reaches clients through the kit's fx events
 ## (GeyserFx), filtered by vision like any other event, so only the Steam
 ## Mantle / Blowhole timers ride here.
@@ -5524,7 +5562,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "orbit_windups": _orbit_windups(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
@@ -6532,10 +6570,11 @@ func rpc_playtest_note(text: String, jpg: PackedByteArray, details: Dictionary) 
 	for k in ["Client build", "Client OS"]:
 		if details.has(k):
 			d[k] = str(details[k]).left(120)
-	var path := PlaytestReports.save(body, d, jpg)
+	var path := PlaytestReports.save(body, d, jpg, false)
 	if path == "":
 		_notice.rpc_id(peer_id, "The server couldn't save your playtest note.", Color(1.0, 0.6, 0.5))
 		return
+	_pending_indexes[path.get_base_dir()] = true
 	print("DedicatedServer: playtest note from %s (%s, %s, %s): %s -> %s" % [d.Player, d.get("Voyager", "no Voyager"),
 		d.Map, d.get("Match time", d.Phase), body.replace("\n", " "), path.get_file()])
 	_notice.rpc_id(peer_id, "Playtest note sent. Thanks!", DarkRelay.UI_LINE)

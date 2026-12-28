@@ -327,6 +327,10 @@ func _ready() -> void:
 	cast(t, "Q", t.global_position)
 	await wait(0.6)
 	check(t.max_hp > base_hp, "Dug In adds health before death")
+	var before_cs := foe.cs
+	for build in TrussBuild.of(t, "turret"):
+		build.die(foe)
+	check(foe.cs == before_cs, "destroying a turret does not award minion score")
 	t.die(null)
 	check(t.passive_stacks == 0 and is_equal_approx(t.max_hp, base_hp), "Dug In releases its bonus immediately on death")
 

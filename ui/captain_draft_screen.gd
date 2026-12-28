@@ -106,6 +106,8 @@ func _exit_tree() -> void:
 
 ## Never below the 1280x720 layout: smaller windows shrink it.
 func _layout() -> void:
+	if not is_inside_tree():
+		return
 	var room := RankedClient.instance(get_tree()).overlay.menu_room()
 	_fit.position.y = room
 	var view := _root.size - Vector2(0, room)

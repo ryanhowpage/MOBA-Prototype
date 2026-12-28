@@ -118,8 +118,11 @@ func _recall_pose(w: float) -> void:
 	if w <= 0.0:
 		return
 	# Keep the opening brisk. Spend any extra time admiring the watch.
-	var t := recall_t
-	var left := recall_left
+	# Keep the watch open before packing it even on a shortened recall.
+	# Only the pose clock scales. The actual departure stays authoritative.
+	var speed := maxf(1.0, 6.0 / maxf(0.01, recall_t + recall_left))
+	var t := recall_t * speed
+	var left := recall_left * speed
 	var draw := smoothstep(0.04, 0.84, t)
 	var bend := smoothstep(4.35, 3.42, left) - smoothstep(2.99, 2.25, left)
 	var tuck := smoothstep(4.24, 3.29, left)

@@ -435,13 +435,20 @@ static func ordinal(n: int) -> String:
 static func as_it_stands(page: Dictionary, names: Array, cores: Array, reactors: Array, out: Array, gold: Array) -> Dictionary:
 	if page.is_empty() or names.size() != 3:
 		return {}
+	# A later rematch can have exactly the same teams as a finished lobby.
+	var finished := {}
 	for r in page.rounds:
 		for lobby in r.lobbies:
 			var sides: Array = lobby.teams.map(func(t: Dictionary) -> int: return names.find(str(t.name)))
 			if lobby.teams.size() != 3 or -1 in sides:
 				continue
+			if lobby.get("status", "") == "done":
+				finished = {"round": int(r.round), "lobby": lobby, "sides": sides}
+				continue
 			return {"round": int(r.round), "rows": _projected(page, lobby, int(r.round), sides, cores, reactors, out, gold)}
-	return {}
+	if finished.is_empty():
+		return {}
+	return {"round": finished.round, "rows": _projected(page, finished.lobby, finished.round, finished.sides, cores, reactors, out, gold)}
 
 
 static func _projected(page: Dictionary, lobby: Dictionary, n: int, sides: Array, cores: Array, reactors: Array, out: Array, gold: Array) -> Array:

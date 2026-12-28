@@ -1233,7 +1233,8 @@ func _on_unit_died(u, killer) -> void:
 	# Minion: gold only for the last hit.
 	if killer_champ != null and killer_champ.team != u.team:
 		award_last_hit(killer_champ, u, u.gold_value)
-		killer_champ.cs += 1
+		if u is Minion:
+			killer_champ.cs += 1
 
 	# XP is split between nearby champions of the team that killed the minion.
 	# Sharing a lane costs XP, with a small bonus so it is a trade-off rather

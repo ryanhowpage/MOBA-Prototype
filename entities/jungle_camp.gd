@@ -187,7 +187,7 @@ func _really_up() -> bool:
 	if data != null:
 		return is_alive()
 	for u in Game.units:
-		if is_instance_valid(u) and u is Monster and u.alive and not u.fell and _puppet_camp(u) == self:
+		if is_instance_valid(u) and u is Monster and not u.is_queued_for_deletion() and u.alive and not u.fell and _puppet_camp(u) == self:
 			return true
 	return false
 

@@ -151,7 +151,7 @@ static func wear(m: ChampionModel, skin_id: String, parts := true) -> void:
 	if e.is_empty() or m.sculpted == null:
 		return
 	var body := m.sculpted.body
-	var mesh := _mesh(skin_id, body.mesh)
+	var mesh := _mesh(skin_id, body.mesh) if m.form == 1 else null
 	if e.has("swap%d" % m.form):
 		skin_id += "#%d" % m.form
 	if mesh != null:
