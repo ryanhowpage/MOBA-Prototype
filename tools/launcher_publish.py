@@ -408,8 +408,11 @@ def cmd_build(args, cfg):
         "notes": read_notes(args.notes),
         "files": [{k: f[k] for k in ("path", "size", "sha256")} for f in files],
     }
-    import replay_archive  # here, because it imports this file
-    manifest.update(replay_archive.stamp(REPO))
+    try:
+        import replay_archive  # here, because it imports this file
+        manifest.update(replay_archive.stamp(REPO))
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        print("warning: this build's protocol is unknown (%s)" % e)
     news, pictures = read_news(args.notes)
     if news:
         manifest["news"] = news
@@ -430,6 +433,7 @@ def cmd_build(args, cfg):
         put(cfg, "channels/%s/history/%s.json" % (cp, version), body, "application/json")
         put(cfg, "channels/%s/manifest.json" % cp, body, "application/json", no_cache=True)
         try:
+            import replay_archive
             replay_archive.add(cfg, manifest)
         except (Exception, SystemExit) as e:  # noqa: BLE001
             print("warning: this build is not in the replay archive (%s)" % e)

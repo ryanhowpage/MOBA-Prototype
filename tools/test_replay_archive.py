@@ -83,7 +83,9 @@ class ReplayArchive(unittest.TestCase):
         del old["protocol"], old["commit"]
         folder = "channels/%s/history/" % store.channel_path(self.cfg, "beta")
         store.put(self.cfg, folder + "0.16.4.json", json.dumps(old).encode(), "x")
-        store.put(self.cfg, folder + "0.18.9.json", json.dumps(build("0.18.9", 149, 9)).encode(), "x")
+        new = build("0.18.9", 149, 9)
+        store.put(self.cfg, folder + "0.18.9.json", json.dumps(new).encode(), "x")
+        store.put(self.cfg, store.object_key(new["files"][0]["sha256"]), b"x", "x")
         asked = []
 
         def git(_repo, *args):
@@ -94,6 +96,29 @@ class ReplayArchive(unittest.TestCase):
         self.assertEqual(asked, [("show", "abc1234:net/dedicated_server.gd")])
         index = store.get_json(self.cfg, archive.index_key(self.cfg, "beta"))
         self.assertEqual([(b["version"], b["protocol"]) for b in index["builds"]], [("0.18.9", 149), ("0.16.4", 126)])
+
+    def test_rebuild_leaves_out_builds_the_clean_up_deleted(self):
+        folder = "channels/%s/history/" % store.channel_path(self.cfg, "beta")
+        old, stamped = build("0.16.4", 0, 1), build("0.18.1", 148, 2)
+        del old["protocol"], old["commit"]
+        here = build("0.18.9", 149, 9)
+        for b in (old, stamped, here):
+            store.put(self.cfg, folder + b["version"] + ".json", json.dumps(b).encode(), "x")
+        store.put(self.cfg, store.object_key(here["files"][0]["sha256"]), b"x", "x")
+        said = quiet(archive.cmd_rebuild, mock.Mock(channel="beta", repo=".", dry_run=False), self.cfg)
+        self.assertIn("left out 0.16.4", said)
+        self.assertEqual(self.versions(), ["0.18.9"])
+
+    def test_a_publish_goes_on_without_git(self):
+        with tempfile.TemporaryDirectory() as game:
+            with open(os.path.join(game, "MOBA.exe"), "wb") as f:
+                f.write(b"game")
+            args = mock.Mock(channel="beta", dir=game, exe="MOBA.exe", version="0.18.9", notes=None, exclude=[], dry_run=False)
+            with mock.patch.object(archive, "git", side_effect=FileNotFoundError("git")), \
+                    mock.patch.dict(os.environ, {"RELAY_BUILD_COMMIT": ""}):
+                said = quiet(store.cmd_build, args, self.cfg)
+        self.assertIn("warning: this build's protocol is unknown", said)
+        self.assertIn("Published 0.18.9", said)
 
     def test_the_clean_up_keeps_archived_builds(self):
         old = [build("0.18.%d" % i, 100 + i, 1 + i) for i in range(store.KEEP_BUILDS + 2)]

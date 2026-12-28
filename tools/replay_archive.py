@@ -111,8 +111,14 @@ def add(cfg, manifest):
 
 # ------------------------------------------------------ builds from before this tool
 
+class Pruned(Exception):
+    """A build's files are gone from the storage: only its record is left."""
+
+
 def read_part(cfg, sha, first, last):
     status, out = store.s3_request(cfg, "GET", store.object_key(sha), headers={"range": "bytes=%d-%d" % (first, last)})
+    if status == 404:
+        raise Pruned()
     if status not in (200, 206):
         sys.exit("Could not read a stored build (HTTP %s)." % status)
     return out if status == 206 else out[first:last + 1]
@@ -145,11 +151,15 @@ def baked_commit(cfg, exe):
 
 
 def identify(cfg, repo, manifest):
-    """manifest with its commit and protocol, or None when they can't be found."""
-    if manifest.get("protocol") and manifest.get("commit"):
-        return manifest
+    """manifest with its commit and protocol, or None when they can't be found
+    or the clean-up has deleted the build."""
     exe = next(f for f in manifest["files"] if f["path"] == manifest["exe"])
-    commit = baked_commit(cfg, exe)
+    if manifest.get("protocol") and manifest.get("commit"):
+        return manifest if store.exists(cfg, store.object_key(exe["sha256"])) else None
+    try:
+        commit = baked_commit(cfg, exe)
+    except Pruned:
+        return None
     found = PROTOCOL.search(git(repo, "show", "%s:%s" % (commit.split("-")[0], SERVER))) if commit else None
     return {**manifest, "commit": commit, "protocol": int(found.group(1))} if found else None
 
@@ -163,7 +173,7 @@ def cmd_rebuild(args, cfg):
         known = list(pool.map(lambda m: identify(cfg, args.repo, m), manifests))
     for m, k in zip(manifests, known):
         if k is None:
-            print("  left out %s: its commit or protocol can't be found" % m["version"])
+            print("  left out %s: its files are deleted, or its commit or protocol can't be found" % m["version"])
     builds = merge(old["builds"], [entry(k) for k in known if k], args.channel)
     show(args.channel, builds)
     if args.dry_run:

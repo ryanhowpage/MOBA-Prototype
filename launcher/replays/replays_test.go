@@ -98,6 +98,18 @@ func TestRefusesFilesThatAreNotReplays(t *testing.T) {
 	}
 }
 
+func TestRefusesImpossibleTeams(t *testing.T) {
+	for _, key := range []string{"team_count", "team_size"} {
+		h := cupHeader()
+		h[key] = 1 << 28
+		p := filepath.Join(t.TempDir(), "odd.rrep")
+		writeReplay(t, p, h)
+		if _, err := ReadReplay(p); err == nil {
+			t.Errorf("a replay with a huge %s was read", key)
+		}
+	}
+}
+
 func TestPicksTheBuildThatPlaysAReplay(t *testing.T) {
 	b := func(channel, version, commit string, protocol, day int) Build {
 		return Build{Channel: channel, Version: version, Commit: commit, Protocol: protocol,
@@ -235,6 +247,19 @@ func TestSaysWhyAReplayCannotOpen(t *testing.T) {
 	app.EnterCode("wrong-code")
 	if v := app.View(); !v.Bad || v.Unlocked {
 		t.Fatalf("a wrong code was taken: %+v", v)
+	}
+}
+
+func TestNoCodeIsTakenWhileTheServerIsOutOfReach(t *testing.T) {
+	app, _ := startApp(t, "http://127.0.0.1:1")
+	os.MkdirAll(app.dir, 0o755)
+	for _, channel := range []string{"main", "beta", "vtest"} {
+		os.WriteFile(filepath.Join(app.dir, "archive-"+channel+".json"), []byte(`{"format":1,"builds":[]}`), 0o644)
+	}
+	app.settings.Code = "right-code"
+	app.EnterCode("other-code")
+	if v := app.View(); !v.Bad || app.settings.Code != "right-code" {
+		t.Fatalf("took %q: %+v", app.settings.Code, v)
 	}
 }
 

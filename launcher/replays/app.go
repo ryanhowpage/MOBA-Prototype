@@ -287,7 +287,7 @@ func (a *App) EnterCode(code string) {
 	if !a.claim("Checking the tester code...") {
 		return
 	}
-	if _, wrong, err := fetchBuilds(a.base, code, a.dir); wrong || err != nil {
+	if _, wrong, err := fetchBuilds(a.base, code, ""); wrong || err != nil {
 		text := "That tester code isn't recognized."
 		if !wrong {
 			text = "The update server can't be reached. Try again in a moment."

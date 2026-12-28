@@ -64,7 +64,7 @@ func indexPaths(code string) map[string]string {
 }
 
 // fetchBuilds downloads the lists. Each is saved in cache, and the saved copy
-// stands in for one that can't be reached. The error is the first list that
+// stands in for one that can't be reached; with cache "" only the server counts. The error is the first list that
 // is neither. codeWrong means the server has no DEV list for this code.
 func fetchBuilds(base, code, cache string) (builds []Build, codeWrong bool, err error) {
 	c := &updater.Channel{BaseURL: base, Client: updater.TimedClient(15 * time.Second)}
@@ -81,13 +81,13 @@ func fetchBuilds(base, code, cache string) (builds []Build, codeWrong bool, err 
 		}
 		if ferr != nil {
 			b, rerr := os.ReadFile(saved)
-			if rerr != nil || json.Unmarshal(b, &index) != nil {
+			if cache == "" || rerr != nil || json.Unmarshal(b, &index) != nil {
 				if err == nil {
 					err = ferr
 				}
 				continue
 			}
-		} else if b, merr := json.Marshal(index); merr == nil {
+		} else if b, merr := json.Marshal(index); merr == nil && cache != "" {
 			_ = os.MkdirAll(cache, 0o755)
 			_ = os.WriteFile(saved, b, 0o644)
 		}

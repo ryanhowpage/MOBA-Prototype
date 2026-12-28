@@ -31,6 +31,9 @@ var errNotReplay = errors.New("that file isn't a Relay replay")
 // replay from asking for gigabytes.
 const maxHeader = 1 << 20
 
+// maxTeam is more teams, and more players on one, than any match has.
+const maxTeam = 32
+
 // ReadReplay reads a replay's header.
 func ReadReplay(path string) (Replay, error) {
 	f, err := os.Open(path)
@@ -68,7 +71,7 @@ func ReadReplay(path string) (Replay, error) {
 	if s, _ := h["started_at"].(string); s != "" {
 		r.Started, _ = time.Parse("2006-01-02T15:04:05", s)
 	}
-	if r.Protocol <= 0 {
+	if r.Protocol <= 0 || r.TeamSize < 0 || r.TeamSize > maxTeam || r.TeamCount < 0 || r.TeamCount > maxTeam {
 		return Replay{}, errNotReplay
 	}
 	return r, nil
