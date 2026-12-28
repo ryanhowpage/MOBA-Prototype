@@ -50,9 +50,10 @@ const (
 	// One connection can get stuck far below what the player's line can do. A
 	// game download below slowSpeed for a whole slowWindow continues on a new
 	// one, at most slowSwitches times a file: a slow line gains nothing by it.
-	slowSpeed    = 1_000_000 // bytes a second
-	slowWindow   = 15 * time.Second
-	slowSwitches = 3
+	slowSpeed     = 1_000_000 // bytes a second
+	slowWindow    = 15 * time.Second
+	slowSwitches  = 3
+	silentWindows = 4 // with nothing at all: longer, so a short Wi-Fi drop passes
 )
 
 // ErrNotPublished means the channel has no manifest on the server yet.
@@ -150,8 +151,9 @@ type Channel struct {
 	Needed      []File    // files Check found missing or changed
 	NeededBytes int64
 
-	mu   sync.Mutex
-	proc *os.Process
+	mu       sync.Mutex
+	proc     *os.Process
+	switched atomic.Pointer[http.Client] // replaces a client whose connection got stuck
 }
 
 // ServerPath is the channel's folder under channels/ on the server.
@@ -208,6 +210,9 @@ func BuildName(id string) string {
 }
 
 func (c *Channel) client() *http.Client {
+	if fresh := c.switched.Load(); fresh != nil {
+		return fresh
+	}
 	if c.Client != nil {
 		return c.Client
 	}
@@ -513,10 +518,10 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 	var got int64   // bytes of the file in out and h, kept when a try is cut off
 	var etag string // the server's version of them; "" when the next try must start over
 	var last error
-	client := c.client()
 	switches := 0
 	for attempt := 0; attempt < retries; attempt++ {
 		time.Sleep(time.Duration(attempt) * 500 * time.Millisecond)
+		before := got
 		var stalled bool
 		var slow atomic.Int32
 		last = func() error {
@@ -537,7 +542,7 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 				req.Header.Set("Range", fmt.Sprintf("bytes=%d-", got))
 				req.Header.Set("If-Range", etag)
 			}
-			resp, err := client.Do(req)
+			resp, err := c.client().Do(req)
 			if err != nil {
 				return fmt.Errorf("could not download %s (network error)", name)
 			}
@@ -585,9 +590,10 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 		}
 		if why := slow.Load(); why != 0 {
 			// The old connection is shared and stays open, so leave it behind.
-			client = newClient()
-			defer client.CloseIdleConnections()
-			attempt = -1 // the server answered: this was no failed try
+			c.switched.Store(newClient())
+			if got > before {
+				attempt = -1 // the file moved on: this was no failed try
+			}
 			if why == tooSlow {
 				switches++
 			}
@@ -608,8 +614,9 @@ const (
 	silent
 )
 
-// watchSpeed ends a download that sent too little in one slowWindow, and says
-// why in slow. With maySwitch false only one that sent nothing at all counts.
+// watchSpeed ends a download that sent too little in one slowWindow, or nothing
+// in silentWindows of them, and says why in slow. With maySwitch false only
+// silence counts.
 func (c *Channel) watchSpeed(ctx context.Context, cancel func(), arrived *atomic.Int64, slow *atomic.Int32, maySwitch bool) {
 	window := c.slowWindow
 	if window == 0 {
@@ -617,6 +624,7 @@ func (c *Channel) watchSpeed(ctx context.Context, cancel func(), arrived *atomic
 	}
 	tick := time.NewTicker(window)
 	defer tick.Stop()
+	quiet := 0
 	for {
 		select {
 		case <-ctx.Done():
@@ -624,6 +632,11 @@ func (c *Channel) watchSpeed(ctx context.Context, cancel func(), arrived *atomic
 		case <-tick.C:
 		}
 		n := arrived.Swap(0)
+		if n > 0 {
+			quiet = 0
+		} else if quiet++; quiet < silentWindows {
+			continue
+		}
 		switch {
 		case n == 0:
 			slow.Store(silent)
