@@ -500,6 +500,15 @@ static func _event_seen(ev: Dictionary) -> bool:
 
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary, pose_already_played := false) -> void:
+	# Players receive already clipped stretches. Local matches and spectators
+	# have the whole line and must clip it before the endpoint visibility gate.
+	if ev.get("pe") in ["line", "line_erupt"] and GeyserFx.is_crackline(ev) and not (Game.vision is ClientVision and not Game.spectating):
+		var viewer := Game.viewer_team()
+		var caster = ev.get("unit")
+		if viewer >= 0 and (not is_instance_valid(caster) or caster.team != viewer):
+			for part in GeyserFx.visible_lines(ev, viewer, caster):
+				AbilityFx.passive(part)
+			return
 	if not _event_seen(ev):
 		return
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's

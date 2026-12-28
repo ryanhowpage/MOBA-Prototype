@@ -3178,6 +3178,9 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				continue
 		var u = e.get("unit")
 		if team >= 0 and team != e.team and GeyserFx.is_ground_event(cast):
+			if GeyserFx.is_crackline(cast):
+				seen_fx.append_array(GeyserFx.visible_lines(cast, team, u))
+				continue
 			if not _point_seen(team, Vector3(e.x, 0.0, e.z)):
 				continue
 			# Only the warning survives a hidden or dead caster. Never send

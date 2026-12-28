@@ -73,15 +73,52 @@ static func is_ground_event(ev: Dictionary) -> bool:
 		and ev.get("pe") in ["crack", "erupt", "line", "line_erupt", "jet", "land", "volcano", "ring"]
 
 
-## Both line events carry the original start. Never rebuild a redacted start.
-static func _line_start(ev: Dictionary, u, at: Vector3) -> Vector3:
-	var viewer := Game.viewer_team()
-	if ev.has("sx") and ev.has("sz") and AbilityFx._ok(u) \
-			and (viewer < 0 or viewer == u.team or (u.alive and AbilityFx.viewer_sees(u))):
-		var start := Vector3(ev.sx, 0.0, ev.sz)
-		if Game.viewer_sees_landing(u.team, start):
-			return start
-	return at
+static func is_crackline(ev: Dictionary) -> bool:
+	return is_ground_event(ev) and ev.pe in ["line", "line_erupt"] and ev.has("sx") and ev.has("sz")
+
+
+## Sample the center line every quarter metre. Keep separate runs so a wall
+## between two visible ends never becomes a bridge through fog.
+static func visible_lines(ev: Dictionary, team: int, caster) -> Array:
+	var start := Vector2(ev.sx, ev.sz)
+	var end := Vector2(ev.x, ev.z)
+	var known: bool = is_instance_valid(caster) and caster.alive and Game.can_see(team, caster)
+	var steps := maxi(1, ceili(start.distance_to(end) * 4.0))
+	var runs := []
+	var first := -1
+	var a := start
+	var b := start
+	for i in range(steps + 1):
+		var point := end if i == steps else start.lerp(end, float(i) / steps)
+		# A concealed unit can stand on visible ground. Don't identify its
+		# exact launch point even when the terrain itself is in sight.
+		if i == 0 and not known:
+			point = start.lerp(end, 0.5 / steps)
+		if Game.vision == null or Game.vision.point_seen(team, point):
+			if first < 0:
+				first = i
+				a = point
+			b = point
+			if i < steps:
+				continue
+		if first < 0:
+			continue
+		if known and first == 0 and i == steps and b == end:
+			return [ev]
+		var part := ev.duplicate()
+		for key in ["u", "s", "t", "unit", "src", "tgt"]:
+			part.erase(key)
+		part.sx = a.x
+		part.sz = a.y
+		part.x = b.x
+		part.z = b.y
+		runs.append(part)
+		first = -1
+	return runs
+
+
+static func _line_start(ev: Dictionary, at: Vector3) -> Vector3:
+	return Vector3(ev.get("sx", at.x), 0.0, ev.get("sz", at.z))
 
 
 static func _rng(at: Vector3) -> RandomNumberGenerator:
@@ -170,15 +207,15 @@ static func on_passive(ev: Dictionary, u) -> bool:
 		"erupt":
 			erupt(at, float(ev.get("r", CRACK_R)), rec, 1.0)
 		"line":
-			var from := _line_start(ev, u, at)
+			var from := _line_start(ev, at)
 			var width := float(ev.get("r", LINE_WIDTH))
 			var delay := float(ev.get("dur", LINE_DELAY))
-			if from == at:
+			if from.distance_to(at) < 0.1:
 				crack(at, width * 0.5, delay, rec)
 			else:
 				crackline(from, at, width, delay, rec)
 		"line_erupt":
-			steam_wall(_line_start(ev, u, at), at, float(ev.get("r", LINE_WIDTH)), rec)
+			steam_wall(_line_start(ev, at), at, float(ev.get("r", LINE_WIDTH)), rec)
 		"jet":
 			jet(u, at, float(ev.get("dur", 0.75)), rec)
 		"land":

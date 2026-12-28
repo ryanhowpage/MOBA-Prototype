@@ -447,7 +447,7 @@ func _check_fog_events(srv: DedicatedServer, foe: Champion, clear: Vector3, dark
 		"x":clear.x, "z":clear.z, "px":dark.x, "pz":dark.z, "land_x":dark.x, "land_z":dark.z}
 	var blink := {"fx":cast, "team":foe.team, "unit":foe, "cast_teams":3, "x":clear.x, "z":clear.z}
 	var events := [blink]
-	for pe in ["line", "line_erupt", "jet", "land"]:
+	for pe in ["crack", "erupt", "jet", "land"]:
 		var fx := {"k":"ev", "e":"passive", "st":"passive:geyser", "pe":pe, "u":id,
 			"x":clear.x, "z":clear.z, "sx":dark.x, "sz":dark.z, "dur":0.75, "r":1.5}
 		events.append({"fx":fx, "team":foe.team, "unit":foe, "x":clear.x, "z":clear.z})
@@ -478,11 +478,7 @@ func _check_fog_events(srv: DedicatedServer, foe: Champion, clear: Vector3, dark
 	hidden_event.fx.x = dark.x
 	hidden_event.fx.z = dark.z
 	_check(srv._effects_for(7, blue, [hidden_event]).is_empty(), "unseen ground gets no Geyser warning")
-	var was_alive := foe.alive
-	foe.alive = false
-	var after_death := srv._effects_for(7, blue, [events[2]])
-	_check(after_death.size() == 1 and not after_death[0].has("u") and not after_death[0].has("sx"), "Crackline outlives its caster anonymously")
-	foe.alive = was_alive
+	_check_crackline(srv, foe, id)
 	_check(AbilityFx.cast_origin(cast, foe) == clear and foe.global_position != clear, "blink origin survives a teleport snapshot")
 	var client := ClientWorld.new()
 	client._units[id] = foe
@@ -532,3 +528,75 @@ func _check_fog_events(srv: DedicatedServer, foe: Champion, clear: Vector3, dark
 	mark.refresh()
 	_check(mark.visible and not mark.shadow.visible and not mark.rings[0].visible, "Peak Drop withholds the early warning")
 	area.free()
+
+
+class LineSight:
+	var spans := []
+	var known := false
+
+	func is_visible_to(_team, _unit) -> bool:
+		return known
+
+	func point_seen(_team, point: Vector2) -> bool:
+		for span in spans:
+			if point.x >= span.x and point.x <= span.y:
+				return true
+		return false
+
+
+func _check_crackline(srv: DedicatedServer, foe: Champion, id: int) -> void:
+	var vision = Game.vision
+	var sight := LineSight.new()
+	Game.vision = sight
+	var blue := Game.TEAM_BLUE
+	var alive := foe.alive
+	var force := AbilityFx.force
+	var player = Game.player
+	var watching := Game.spectating
+	var team := Game.spectate_team
+	AbilityFx.force = true
+	for pe in ["line", "line_erupt"]:
+		var fx := {"k":"ev", "e":"passive", "st":"passive:geyser", "pe":pe, "u":id,
+			"sx":0.0, "sz":2.0, "x":10.0, "z":2.0, "dur":0.75, "r":1.5}
+		var events := [{"fx":fx, "team":foe.team, "unit":foe, "x":10.0, "z":2.0}]
+		sight.known = false
+		sight.spans = []
+		_check(srv._effects_for(7, blue, events).is_empty(), pe + " entirely in fog")
+		_check(srv._effects_for(8, foe.team, events) == [fx], pe + " ally sees full line")
+		sight.spans = [Vector2(3, 6)]
+		var parts := srv._effects_for(7, blue, events)
+		_check(parts.size() == 1 and parts[0].sx == 3 and parts[0].x == 6 and parts[0].sz == 2 and parts[0].z == 2
+			and not parts[0].has("u") and parts[0].dur == fx.dur and parts[0].r == fx.r, pe + " visible middle with both ends hidden")
+		if parts.size() == 1:
+			var client_vision := ClientVision.new()
+			Game.vision = client_vision
+			var before := Game.world.get_child_count()
+			FxDirector.play(FxDirector.decode(parts[0], func(_id): return null))
+			_check(Game.world.get_child_count() > before and Game.world.get_child(before).global_position == Vector3(3, 0, 2),
+				pe + " client draws the anonymous server stretch without a caster")
+			Game.vision = sight
+			client_vision.free()
+		for spectator in [false, true]:
+			Game.player = null if spectator else player
+			Game.spectating = spectator
+			Game.spectate_team = blue
+			var count := Game.world.get_child_count()
+			FxDirector.play(FxDirector.decode(fx, func(_id): return foe))
+			_check(Game.world.get_child_count() > count and Game.world.get_child(count).global_position == Vector3(3, 0, 2),
+				"%s draws from visible middle (spectator %s)" % [pe, spectator])
+		Game.player = player
+		Game.spectating = watching
+		Game.spectate_team = team
+		sight.spans = [Vector2(2, 4), Vector2(8, 10)]
+		parts = srv._effects_for(7, blue, events)
+		_check(parts.size() == 2 and parts[0].sx == 2 and parts[0].x == 4 and parts[1].sx == 8 and parts[1].x == 10
+			and not parts[0].has("u") and not parts[1].has("u"), pe + " hidden start and separate stretches")
+		sight.known = true
+		foe.alive = false
+		parts = srv._effects_for(7, blue, events)
+		_check(parts.size() == 2 and not parts[0].has("u") and parts[0].sx == 2, pe + " survives caster death anonymously")
+		foe.alive = alive
+		sight.spans = [Vector2(0, 10)]
+		_check(srv._effects_for(7, blue, events) == [fx] and fx.sx == 0 and fx.x == 10 and fx.u == id, pe + " visible caster and whole line unchanged")
+	Game.vision = vision
+	AbilityFx.force = force

@@ -14,7 +14,7 @@
 			"Hush's Signal Jump trail now starts where she cast it online.",
 			"Siren Song's fish and The Count's bats no longer fly from a hidden ally.",
 			"Quasar's Spiral Arm river stays flat as the beam turns.",
-			"Geyser's ground warnings appear on visible ground even when he is hidden or dead, without revealing his takeoff or Crackline's hidden start.",
+			"Geyser's ground warnings and each visible stretch of Crackline now appear even when Geyser is hidden or dead, without revealing his takeoff or the hidden start of the line.",
 			"Jump Drive no longer draws a streak from a Voyager's last sighting in fog.",
 			"Fixed: Umbra's Eclipse Echo repeats Full Eclipse's cast damage once when the dome ends.",
 			"Fixed: Sharkbite surfaces from Deep Dive before the hit lands, so Parry and reflected damage can reach him.",
