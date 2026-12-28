@@ -215,7 +215,12 @@ static func on_passive(ev: Dictionary, u) -> bool:
 			else:
 				crackline(from, at, width, delay, rec)
 		"line_erupt":
-			steam_wall(_line_start(ev, at), at, float(ev.get("r", LINE_WIDTH)), rec)
+			var from := _line_start(ev, at)
+			var width := float(ev.get("r", LINE_WIDTH))
+			if from.distance_to(at) < 0.1:
+				erupt(at, width * 0.5, rec, 1.0)
+			else:
+				steam_wall(from, at, width, rec)
 		"jet":
 			jet(u, at, float(ev.get("dur", 0.75)), rec)
 		"land":

@@ -18,10 +18,12 @@ func forget() -> void:
 
 
 ## Use the landing itself when the departure is unknown, suppressing the streak.
+## `_was` is only kept while `u` was in sight, so a jump into fog still closes
+## the gate it left from.
 static func left_from(u, to: Vector3) -> Vector3:
 	var here: Vector3 = u.global_position
 	var t = u.get_node_or_null("JumpTrail")
-	if t == null or t._was == Vector3.INF or not AbilityFx.viewer_sees(u):
+	if t == null or t._was == Vector3.INF:
 		return to
 	if Game.flat_dist(here, to) < 0.5:
 		here = t._was
