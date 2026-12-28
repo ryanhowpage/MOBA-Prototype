@@ -8,26 +8,12 @@ import random
 
 import bmesh
 import vm
+from skinkit import curve as smooth
+from skins._wild import blend, ramp, rgb
 from vm import Vector, lerp, smoothstep
 from voyagers import o6kit as k
 
 WHITE = "rgb:FFFFFF"
-
-
-def rgb(h):
-    return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
-
-
-def blend(a, b, t):
-    t = min(max(t, 0.0), 1.0)
-    return tuple(lerp(x, y, t) for x, y in zip(a, b))
-
-
-def ramp(stops, t):
-    """The color at t (0..1) of a list of "RRGGBB"."""
-    t = min(max(t, 0.0), 1.0) * (len(stops) - 1)
-    i = min(int(t), len(stops) - 2)
-    return blend(rgb(stops[i]), rgb(stops[i + 1]), t - i)
 
 
 def put(s, node, bm, paint, ink=True, metal=False, local=None, weights=None, flat=False, ao=True):
@@ -203,18 +189,6 @@ def suckers(line, radii, face, first=.15, last=.95, step=1, size=.62, segs=7):
         disc = vm.lathe([(r * .55, -r * .2), (r, r * .10), (r * .72, r * .42), (r * .30, r * .16)] if segs > 6 else [(r, -r * .1), (r * .62, r * .42)], segs, False, True)
         out.append(vm.moved(disc, k.place(line[i] + f * radii[i] * .92, f) @ vm.rot(x=90)))
     return vm.merge(*out) if out else None
-
-
-def smooth(pts, per=4):
-    if len(pts) < 3:
-        return pts
-    out = []
-    for i in range(len(pts) - 1):
-        a, b, c, d = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
-        for j in range(per):
-            t = j / per
-            out.append(b * 1.0 + (c - a) * (t / 2) + (a * 2 - b * 5 + c * 4 - d) * (t * t / 2) + (b * 3 - a - c * 3 + d) * (t ** 3 / 2))
-    return out + [pts[-1]]
 
 
 # ---------------------------------------------------------------- shells and the sea floor

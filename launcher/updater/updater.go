@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -205,14 +206,58 @@ func (c *Channel) client() *http.Client {
 	return fileAwareClient
 }
 
+// recordMu keeps a check that saves new file dates from undoing the record of
+// an update that finished meanwhile: they run on separate Channel values.
+var recordMu sync.Mutex
+
 // State reads the install record (empty when nothing is installed).
 func (c *Channel) State() State {
+	recordMu.Lock()
+	defer recordMu.Unlock()
+	return c.readState()
+}
+
+func (c *Channel) readState() State {
 	var s State
 	b, err := os.ReadFile(filepath.Join(c.InstallDir, StateFile))
 	if err == nil {
 		_ = json.Unmarshal(b, &s)
 	}
 	return s
+}
+
+// writeState replaces the install record. Call it holding recordMu.
+func (c *Channel) writeState(s State) error {
+	b, _ := json.MarshalIndent(s, "", "\t")
+	tmp := filepath.Join(c.InstallDir, StateFile+".tmp")
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return fmt.Errorf("could not write the install record: %v", err)
+	}
+	if err := os.Rename(tmp, filepath.Join(c.InstallDir, StateFile)); err != nil {
+		return fmt.Errorf("could not write the install record: %v", err)
+	}
+	return nil
+}
+
+// saveDates records the new dates of files whose contents are still what was
+// installed (a copied or restored folder), so the next Check trusts them. If
+// it can't, that Check only reads them again.
+func (c *Channel) saveDates(dated map[string]installedFile) {
+	if len(dated) == 0 {
+		return
+	}
+	recordMu.Lock()
+	defer recordMu.Unlock()
+	s := c.readState()
+	changed := false
+	for p, f := range dated {
+		if s.Files[p].SHA256 == f.SHA256 {
+			s.Files[p], changed = f, true
+		}
+	}
+	if changed {
+		_ = c.writeState(s)
+	}
 }
 
 // InstalledExe is the full path of the installed game, or "".
@@ -243,7 +288,7 @@ func (c *Channel) Running() bool {
 
 // Check fetches the channel's manifest and works out which files need
 // downloading. Files untouched since install are trusted from the record.
-func (c *Channel) Check(progress Progress) error { return c.check(progress, true) }
+func (c *Channel) Check() error { return c.check(nil, true) }
 
 // Verify is Check without trusting the install record: it re-hashes every
 // installed file, so damaged or edited files show up in Needed.
@@ -267,19 +312,22 @@ func (c *Channel) check(progress Progress, trustRecord bool) error {
 	if progress != nil {
 		progress(0, 0, "Checking installed files...")
 	}
-	known := c.State().Files
-	if !trustRecord {
-		known = nil
-	}
+	record := c.State().Files
+	dated := map[string]installedFile{}
 	for i, f := range m.Files {
-		if progress != nil && !trustRecord {
+		if progress != nil {
 			progress(int64(i), int64(len(m.Files)), "Verifying "+f.Path)
 		}
-		if !c.fileMatches(f, known[f.Path]) {
+		known := record[f.Path]
+		found, ok := c.fileMatches(f, known, trustRecord)
+		if !ok {
 			c.Needed = append(c.Needed, f)
 			c.NeededBytes += f.Size
+		} else if known.SHA256 == f.SHA256 && known != found {
+			dated[f.Path] = found
 		}
 	}
+	c.saveDates(dated)
 	c.Manifest = &m
 	return nil
 }
@@ -449,14 +497,21 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 	if name == "" {
 		name = "a file"
 	}
+	out, err := os.Create(dest)
+	if err != nil {
+		return writeFailure(name, err)
+	}
+	h := sha256.New()
+	var got int64   // bytes of the file in out and h, kept when a try is cut off
+	var etag string // the server's version of them; "" when the next try must start over
 	var last error
 	for attempt := 0; attempt < retries; attempt++ {
-		var got int64
+		time.Sleep(time.Duration(attempt) * 500 * time.Millisecond)
 		var stalled bool
 		last = func() error {
-			req, err := http.NewRequest(http.MethodGet, url, nil)
+			req, err := http.NewRequest("GET", url, nil)
 			if err != nil {
-				return fmt.Errorf("could not download %s (invalid URL)", name)
+				return fmt.Errorf("could not download %s (network error)", name)
 			}
 			var idle *time.Timer
 			if c.downloadIdle > 0 {
@@ -466,43 +521,60 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 				idle = time.AfterFunc(c.downloadIdle, cancel)
 				defer func() { idle.Stop(); stalled = ctx.Err() != nil }()
 			}
+			resume := etag != "" && got > 0 && got < f.Size
+			if resume {
+				req.Header.Set("Range", fmt.Sprintf("bytes=%d-", got))
+				req.Header.Set("If-Range", etag)
+			}
 			resp, err := c.client().Do(req)
 			if err != nil {
 				return fmt.Errorf("could not download %s (network error)", name)
 			}
 			defer resp.Body.Close()
-			if resp.StatusCode != 200 {
+			switch {
+			case resume && resp.StatusCode == 206 && strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", got)):
+			case resp.StatusCode == 200: // the whole file
+				done.Add(-got)
+				got = 0
+				h.Reset()
+				if _, err := out.Seek(0, io.SeekStart); err != nil {
+					return writeFailure(name, err)
+				}
+				if err := out.Truncate(0); err != nil {
+					return writeFailure(name, err)
+				}
+				// If-Range takes only a strong ETag.
+				if etag = resp.Header.Get("ETag"); strings.HasPrefix(etag, "W/") {
+					etag = ""
+				}
+			default:
+				if resp.StatusCode < 500 {
+					etag = "" // it won't continue this file
+				}
 				return fmt.Errorf("could not download %s (HTTP %d)", name, resp.StatusCode)
 			}
-			out, err := os.Create(dest)
-			if err != nil {
-				return writeFailure(name, err)
-			}
-			h := sha256.New()
 			w := io.MultiWriter(out, h, counter{done, &got, idle, c.downloadIdle})
-			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size+1))
-			cerr := out.Close()
-			if err := downloadError(name, err, cerr); err != nil {
+			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size-got+1))
+			if err := downloadError(name, err, nil); err != nil {
 				return err
 			}
 			if got != f.Size || hex.EncodeToString(h.Sum(nil)) != f.SHA256 {
+				etag = ""
 				return fmt.Errorf("%s came down damaged", name)
 			}
 			return nil
 		}()
-		if last == nil {
-			return nil
+		var failure *diskError
+		if last == nil || stalled || errors.As(last, &failure) {
+			break
 		}
+	}
+	if err := out.Close(); last == nil {
+		last = downloadError(name, nil, err)
+	}
+	if last != nil {
 		done.Add(-got)
 		os.Remove(dest)
-		if stalled {
-			return last
-		}
-		var failure *diskError
-		if errors.As(last, &failure) {
-			return last
-		}
-		time.Sleep(time.Duration(attempt+1) * 500 * time.Millisecond)
 	}
 	return last
 }
@@ -610,45 +682,67 @@ func SafePath(p string) bool {
 	return first != strings.ToLower(Staging) && first != strings.ToLower(StateFile) && path.Clean(p) == p
 }
 
-func (c *Channel) fileMatches(f File, known installedFile) bool {
+// fileMatches reports whether the installed file is f, and what the record
+// should say about it.
+func (c *Channel) fileMatches(f File, known installedFile, trustRecord bool) (installedFile, bool) {
 	full := filepath.Join(c.InstallDir, filepath.FromSlash(f.Path))
 	info, err := os.Stat(full)
 	if err != nil || info.IsDir() || info.Size() != f.Size {
-		return false
+		return installedFile{}, false
 	}
+	found := installedFile{SHA256: f.SHA256, Size: f.Size, MTime: info.ModTime().UnixNano()}
 	// Trust the record when the file is untouched since we installed it.
-	if known.SHA256 == f.SHA256 && known.Size == f.Size && known.MTime == info.ModTime().UnixNano() {
-		return true
+	if trustRecord && known == found {
+		return found, true
 	}
 	sum, _, err := HashFile(full)
-	return err == nil && sum == f.SHA256
+	return found, err == nil && sum == f.SHA256
 }
 
-// apply moves staged files into place, removes files the old build had and
-// the new one doesn't, and writes the install record.
-func (c *Channel) apply(staging string) error {
+// apply moves staged files into place, writes the install record and removes
+// files the old build had and the new one doesn't. The files it replaces wait
+// in the staging folder: if one of them can't be replaced, all go back, so
+// Play still starts the old build.
+func (c *Channel) apply(staging string) (err error) {
 	m := c.Manifest
 	old := c.State().Files
+	aside := filepath.Join(staging, "old")
+	os.RemoveAll(aside) // left by an update that was cut off
+	if err := os.MkdirAll(aside, 0o755); err != nil {
+		return fmt.Errorf("could not create %s: %v", aside, err)
+	}
+	var undo []func()
+	defer func() {
+		if err != nil {
+			for _, step := range slices.Backward(undo) {
+				step()
+			}
+		}
+	}()
 	// Count how many paths use each object, so the last one can move it.
 	uses := map[string]int{}
 	for _, f := range c.Needed {
 		uses[f.SHA256]++
 	}
-	for _, f := range c.Needed {
+	for i, f := range c.Needed {
 		dest := filepath.Join(c.InstallDir, filepath.FromSlash(f.Path))
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 			return fmt.Errorf("could not create the folder for %s: %v", f.Path, err)
 		}
-		if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
+		kept := filepath.Join(aside, strconv.Itoa(i))
+		if err := os.Rename(dest, kept); err == nil {
+			undo = append(undo, func() { os.Rename(kept, dest) })
+		} else if !os.IsNotExist(err) {
 			return fmt.Errorf("could not replace %s: is the game still open?", f.Path)
 		}
 		src := filepath.Join(staging, f.SHA256)
 		uses[f.SHA256]--
-		var err error
 		if uses[f.SHA256] == 0 {
 			err = os.Rename(src, dest)
+			undo = append(undo, func() { os.Rename(dest, src) })
 		} else {
 			err = copyFile(src, dest)
+			undo = append(undo, func() { os.Remove(dest) })
 		}
 		if err != nil {
 			return fmt.Errorf("could not write %s: %v", f.Path, err)
@@ -662,21 +756,19 @@ func (c *Channel) apply(staging string) error {
 		}
 		files[f.Path] = installedFile{SHA256: f.SHA256, Size: f.Size, MTime: info.ModTime().UnixNano()}
 	}
+	// Windows ignores this; elsewhere the game needs its exec bit.
+	os.Chmod(filepath.Join(c.InstallDir, filepath.FromSlash(m.Exe)), 0o755)
+	s := State{Version: m.Version, Exe: m.Exe, Args: m.Args, Channel: c.ID, Files: files}
+	recordMu.Lock()
+	err = c.writeState(s)
+	recordMu.Unlock()
+	if err != nil {
+		return err
+	}
 	for p := range old {
 		if _, keep := files[p]; !keep && SafePath(p) {
 			os.Remove(filepath.Join(c.InstallDir, filepath.FromSlash(p)))
 		}
-	}
-	// Windows ignores this; elsewhere the game needs its exec bit.
-	os.Chmod(filepath.Join(c.InstallDir, filepath.FromSlash(m.Exe)), 0o755)
-	s := State{Version: m.Version, Exe: m.Exe, Args: m.Args, Channel: c.ID, Files: files}
-	b, _ := json.MarshalIndent(s, "", "\t")
-	tmp := filepath.Join(c.InstallDir, StateFile+".tmp")
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return fmt.Errorf("could not write the install record: %v", err)
-	}
-	if err := os.Rename(tmp, filepath.Join(c.InstallDir, StateFile)); err != nil {
-		return fmt.Errorf("could not write the install record: %v", err)
 	}
 	os.RemoveAll(staging)
 	c.Needed, c.NeededBytes = nil, 0
