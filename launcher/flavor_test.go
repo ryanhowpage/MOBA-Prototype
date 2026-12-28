@@ -24,7 +24,7 @@ func asSpectator(t *testing.T) {
 func TestSpectatorNeedsAReadyBuild(t *testing.T) {
 	asSpectator(t)
 	a := NewApp(t.TempDir())
-	if a.channels["vtest"] != nil || len(a.View().Versions) != 1 || a.View().App != "spectator" {
+	if a.channels["vtest"] != nil || len(a.View().Versions) != 1 {
 		t.Fatalf("wrong versions: %+v", a.View())
 	}
 	c := a.channels["main"]

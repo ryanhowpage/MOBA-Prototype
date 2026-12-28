@@ -202,7 +202,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("tournament_online_smoke"), "--partner"),
 	],
 	# A Delta event game: the server's result file goes through the event
-	# service into /event.js and the stream standings page (no hand edits).
+	# service into the public standings (no hand edits).
 	"event_feed_online": [
 		srv(QUICK_END, "--map=delta", "--team-size=1", "--end-after=8", "--event-match=ci:S1R1A",
 			"--team-names=Nova Nine,Iron Comets,Green Static", "--results-dir={tmp}/results"),

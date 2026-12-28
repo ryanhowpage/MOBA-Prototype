@@ -13,8 +13,14 @@ extends Node
 ## on Waiting, and the casters' cameras where core/obs_looks.gd has them. A scene
 ## the caster changed is never touched, and a camera they moved stays.
 ##
-## Talks obs-websocket 5, like the Relay Stream app (tools/stream_app/obs.go),
-## with the port and password OBS keeps in its own settings file.
+## Talks obs-websocket 5, like the app around the game (launcher/stream/obs.go),
+## with the port and password OBS keeps in its own settings file. That app can
+## start the game with, after "--":
+##   --link-obs           linked for this run
+##   --obs-remote=<file>  the settings file of the app's own streaming engine
+##   --caster=<name>      the first caster's name, when it changed in the app
+##   --caster2=<name>     the second caster's
+## While both are open they tell each other the names through OBS (NAMES).
 
 signal changed
 signal _cameras_read
@@ -28,20 +34,29 @@ const MATCH := "Match"
 const REPLAY := "Replay"
 const RESULTS := "Results"
 const STANDINGS := "Standings"
+## The app's cover over everything (launcher/stream), in the same collection.
+const HIDDEN := "Screen Hidden"
 const SCENES := [WAITING, DRAFT, MATCH, REPLAY, RESULTS, STANDINGS]
 const PICTURE := "The Relay Broadcast Window"
 const SOUND := "The Relay Sound"
 const MIC := "Caster Microphone"
 const PAGE := "Waiting Page"
+## What the app and this call the casters' names in the events they send.
+const NAMES := "relay_casters"
 const CAMERAS := ["Caster 1 Camera", "Caster 2 Camera"]
+## A Discord call's window in place of a caster's webcam. The app makes these
+## (launcher/stream/calls.go), and `webcams` has them as CALL + the window.
+const CALLS := ["Caster 1 Call", "Caster 2 Call"]
+const CALL := "call:"
+const CALL_SOUND := "Caster Call Sound"
 const LEFT := "Set up stopped, as OBS moved to another scene collection. Press Set Up Scenes to finish"
 const RETRY_SECONDS := 3.0
 const ANSWER_SECONDS := 10.0
 ## obs-websocket's numbers: a wrong password, "not ready" (it is switching
-## collections), and the events for scenes, collections and OBS closing.
+## collections), and the events for scenes, collections, sources and OBS closing.
 const WRONG_PASSWORD := 4009
 const NOT_READY := 207
-const EVENTS := 1 | 2 | 4
+const EVENTS := 1 | 2 | 4 | 8
 
 ## OBS's settings for its remote control. Tests point it at their own.
 static var remote_file := ""
@@ -51,6 +66,7 @@ static var picture_kind := "window_capture" if OS.has_feature("windows") else "x
 ## The same for a webcam, and the setting that says which one.
 static var camera_kind := "dshow_input" if OS.has_feature("windows") else "v4l2_input"
 static var camera_field := "video_device_id" if OS.has_feature("windows") else "device_id"
+static var window_field := "window" if OS.has_feature("windows") else "capture_window"
 
 var on := false
 ## Linked, and OBS said which scenes it has.
@@ -77,6 +93,14 @@ var _password := ""
 var _next_id := 0
 var _waiting := {}
 var _moment := ""
+## The last of our scenes that was on, and whether the moment changed since OBS
+## left it for a scene that isn't ours.
+var _ours := ""
+var _missed := false
+## The caster's own choice, which --link-obs leaves alone, and the last name the
+## app handed over.
+var _chosen := false
+var _handed := ["", ""]
 ## {scene: [{box, name}]}: the cameras standing where the app put them.
 var _shown := {}
 var _reading := false
@@ -100,22 +124,44 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)
-	on = bool(cfg.get_value("obs", "on", false))
+	_chosen = bool(cfg.get_value("obs", "on", false))
+	on = _chosen
 	for i in casters.size():
 		casters[i] = str(cfg.get_value("casters", str(i), ""))
+		_handed[i] = str(cfg.get_value("app", ["caster", "caster2"][i], ""))
+	_take(OS.get_cmdline_user_args())
 	note = "" if on else "Off"
+
+
+## Does what the app asks for on the command line.
+func _take(args: PackedStringArray) -> void:
+	for arg in args:
+		var value := arg.substr(arg.find("=") + 1)
+		if arg == "--link-obs":
+			on = true
+		elif arg.begins_with("--obs-remote=") and value.is_absolute_path():
+			remote_file = value
+		elif arg.begins_with("--caster=") or arg.begins_with("--caster2="):
+			var i := 1 if arg.begins_with("--caster2=") else 0
+			value = value.strip_edges().left(40)
+			if value != "" and value != _handed[i]:
+				_handed[i] = value
+				casters[i] = value
+				_save()
 
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("obs", "on", on)
+	cfg.set_value("obs", "on", _chosen)
 	for i in casters.size():
+		cfg.set_value("app", ["caster", "caster2"][i], _handed[i])
 		cfg.set_value("casters", str(i), casters[i])
 	cfg.save(SETTINGS)
 
 
 func set_on(value: bool) -> void:
 	on = value
+	_chosen = value
 	_save()
 	_drop("" if on else "Off")
 	_retry_left = 0.0
@@ -190,10 +236,14 @@ func _switch() -> void:
 		if _ws != ws or setting_up:
 			return
 	scene = str(got.data.get("currentProgramSceneName", ""))
+	_missed = not scene in SCENES
+	if not _missed:
+		_ours = scene
 	# The moment may have changed again while OBS answered: go to the newest.
 	# A collection made before the Standings scene shows it on the last one.
 	if scene in SCENES and _moment in scenes and scene != _moment:
 		_ask("SetCurrentProgramScene", {"sceneName": _moment})
+		_ours = _moment
 	_tell()
 
 
@@ -280,6 +330,13 @@ func _on_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"CurrentProgramSceneChanged":
 			scene = str(data.get("sceneName", ""))
+			if scene in SCENES:
+				# Back where OBS left off, as when the app shows the screen again:
+				# catch up. Another of our scenes is the caster's pick, and stays.
+				if _missed and scene == _ours:
+					_moment = ""
+				_missed = false
+				_ours = scene
 			_tell()
 		"CurrentSceneCollectionChanging":
 			# Names the collection OBS is leaving.
@@ -288,6 +345,17 @@ func _on_event(kind: String, data: Dictionary) -> void:
 		"SceneListChanged", "SceneNameChanged", "SceneCreated", "SceneRemoved", "CurrentSceneCollectionChanged":
 			if not setting_up:
 				_look()
+		"InputSettingsChanged":
+			# A webcam picked in the app, or in OBS.
+			if data.get("inputName", "") in CAMERAS + CALLS and ready_to_switch and not setting_up:
+				_cameras_changed()
+		"CustomEvent":
+			var names = data.get(NAMES)
+			if data.get("from", "") == "app" and names is Array and names.size() == 2:
+				for i in casters.size():
+					_handed[i] = str(names[i]).strip_edges().left(40)
+					_name_caster(i, _handed[i])
+				_tell()
 		"ExitStarted":
 			_drop("OBS isn't open on this computer")
 
@@ -328,6 +396,8 @@ func _tell() -> void:
 	var missing := SCENES.filter(func(s: String) -> bool: return not s in scenes)
 	if missing.size() == SCENES.size():
 		_say("Linked. OBS has no Relay scenes open yet: press Set Up Scenes")
+	elif scene == HIDDEN:
+		_say("Linked. The screen is hidden from the app. Press Show Screen there to bring it back")
 	elif not scene in SCENES:
 		_say("Linked. OBS stays on your scene \"%s\" until you pick one of the Relay scenes" % scene)
 	elif not missing.is_empty():
@@ -342,7 +412,7 @@ func short_state() -> String:
 		return "Off"
 	if not ready_to_switch:
 		return "Not Linked"
-	return scene if scene in SCENES else "Your Scene"
+	return scene if scene in SCENES or scene == HIDDEN else "Your Scene"
 
 
 func _say(text: String) -> void:
@@ -419,17 +489,40 @@ static func cameras(tree: SceneTree, s: String) -> Array:
 
 
 func set_caster(i: int, text: String) -> void:
+	_name_caster(i, text)
+	if _ws != null and ready_to_switch:
+		_call("BroadcastCustomEvent", {"eventData": {NAMES: casters, "from": "game"}})
+
+
+func _name_caster(i: int, text: String) -> void:
 	casters[i] = text.strip_edges().left(40)
 	_save()
 	for list: Array in _shown.values():
 		for cam: Dictionary in list:
-			if cam.who == i:
-				cam.name = casters[i]
+			cam.name = _name_of(cam.who)
+
+
+## What goes under caster `i`'s camera. With only one camera on, the casters
+## sit together in front of it, so it has both names.
+func _name_of(i: int) -> String:
+	if webcams[1 - i] != "":
+		return casters[i]
+	return " & ".join(casters.filter(func(n: String) -> bool: return n != ""))
 
 
 ## Gives caster `i` the webcam `value`, or none.
 func set_webcam(i: int, value: String) -> void:
+	if value.begins_with(CALL):
+		return _tell() # picked in the app, which makes its source
+	var called: bool = webcams[i].begins_with(CALL)
 	await _call("SetInputSettings", {"inputName": CAMERAS[i], "inputSettings": {camera_field: value}})
+	if called:
+		await _call("SetInputSettings", {"inputName": CALLS[i], "inputSettings": {window_field: ""}})
+	await _read_cameras()
+	_tell()
+
+
+func _cameras_changed() -> void:
 	await _read_cameras()
 	_tell()
 
@@ -454,6 +547,7 @@ func _read_once() -> void:
 	var ws := _ws
 	var picked := ["", ""]
 	var list := []
+	var calls := []
 	var found := false
 	if collection == COLLECTION:
 		for i in CAMERAS.size():
@@ -462,21 +556,27 @@ func _read_once() -> void:
 				continue
 			found = true
 			picked[i] = str(got.data.get("inputSettings", {}).get(camera_field, ""))
+			if picked[i] == "":
+				var call := await _call("GetInputSettings", {"inputName": CALLS[i]})
+				var shown := str(call.data.get("inputSettings", {}).get(window_field, ""))
+				if shown != "":
+					picked[i] = CALL + shown
+					calls.append(["Discord Call", picked[i]])
 			var listed := func(value: String) -> bool: return list.any(func(cam: Array) -> bool: return cam[1] == value)
 			# A webcam that is unplugged is only on the list of its own source.
-			if not list.is_empty() and (picked[i] == "" or listed.call(picked[i])):
+			if not list.is_empty() and (picked[i] == "" or picked[i].begins_with(CALL) or listed.call(picked[i])):
 				continue
 			var items := await _call("GetInputPropertiesListPropertyItems", {"inputName": CAMERAS[i], "propertyName": camera_field})
 			for item: Dictionary in items.data.get("propertyItems", []):
 				var value := str(item.get("itemValue", ""))
 				if value != "" and not listed.call(value):
 					list.append([str(item.get("itemName", "")), value])
-			if picked[i] != "" and not listed.call(picked[i]):
+			if picked[i] != "" and not picked[i].begins_with(CALL) and not listed.call(picked[i]):
 				list.append([picked[i], picked[i]])
 	if _ws != ws:
 		return
 	webcams = picked
-	webcam_list = list
+	webcam_list = list + calls
 	has_cameras = found
 	if found:
 		await _place_cameras()
@@ -514,9 +614,10 @@ func _place_cameras() -> void:
 		shown[s] = []
 		var boxes := ObsLooks.boxes(s, used.size(), three)
 		for item: Dictionary in got.data.get("sceneItems", []):
-			var i := CAMERAS.find(item.get("sourceName", ""))
+			var n := str(item.get("sourceName", ""))
+			var i := maxi(CAMERAS.find(n), CALLS.find(n))
 			var order := used.find(i)
-			if i < 0 or order < 0 or order >= boxes.size() or not item.get("sceneItemEnabled", true):
+			if i < 0 or order < 0 or order >= boxes.size() or (n in CALLS) != webcams[i].begins_with(CALL) or not item.get("sceneItemEnabled", true):
 				continue
 			var now := _item_box(item)
 			if not ObsLooks.every_box(s).any(func(b: Rect2) -> bool: return _same(now, _scaled(ObsLooks.picture(b), k))):
@@ -526,12 +627,12 @@ func _place_cameras() -> void:
 				return
 			if not _same(now, want):
 				await _put({"sceneName": s}, int(item.sceneItemId), want, true)
-			shown[s].append({"box": boxes[order], "name": casters[i], "who": i})
+			shown[s].append({"box": boxes[order], "name": _name_of(i), "who": i})
 	if stale.call():
 		return
 	for list: Array in shown.values():
 		for cam: Dictionary in list:
-			cam.name = casters[cam.who]
+			cam.name = _name_of(cam.who)
 	_shown = shown
 
 
@@ -654,7 +755,7 @@ func _set_up() -> String:
 ## Whether the scene `s` still holds only what the app put there, its picture
 ## where it was.
 static func _untouched(s: String, items: Array, size: Vector2) -> bool:
-	var ours := (sources() + looks(s)).map(func(l: Array) -> String: return l[0])
+	var ours := (sources() + looks(s)).map(func(l: Array) -> String: return l[0]) + CALLS + [CALL_SOUND]
 	var seen := []
 	for item: Dictionary in items:
 		var n := str(item.get("sourceName", ""))

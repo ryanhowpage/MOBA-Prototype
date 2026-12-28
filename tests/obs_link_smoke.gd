@@ -5,8 +5,9 @@ extends Node
 ## It checks: off by default; the password handshake; Set Up Scenes makes its own
 ## collection, once, and never while live; each moment of a match gets its scene;
 ## a scene of the caster's own is left alone; a missing scene is skipped; it links
-## again after OBS closes; what it says when OBS isn't there to talk to; and the
-## looks of the scenes: the Waiting page, the casters' cameras in their boxes, an
+## again after OBS closes; what it says when OBS isn't there to talk to; the
+## arguments the app starts the game with; catching up after the app hid the
+## screen; and the looks of the scenes: the Waiting page, the casters' cameras in their boxes, an
 ## older collection that gets them, and changes of the caster's that stay.
 ## With --real-obs it links to the OBS running on this computer instead, sets up
 ## the scenes and goes through every moment. For an OBS without a screen or a
@@ -25,7 +26,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	get_tree().create_timer(60.0, true, false, true).timeout.connect(func() -> void:
+	get_tree().create_timer(90.0, true, false, true).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ObsLink.SETTINGS))
@@ -38,8 +39,8 @@ func _run() -> void:
 		return _finish()
 	add_child(_obs)
 	var file := ProjectSettings.globalize_path("user://obs_link_smoke.json")
-	ObsLink.remote_file = file
 	_check(not _link.on and _link.note == "Off", "off until the caster turns it on")
+	_arguments(file)
 
 	_write(file, false)
 	_link.set_on(true)
@@ -59,6 +60,31 @@ func _run() -> void:
 	_waiting_page()
 	await _follows()
 	_finish()
+
+
+## What the app hands over when it starts the game.
+func _arguments(file: String) -> void:
+	_link._take(["--spectator", "--obs-remote=", "--obs-remote=config.json", "--caster=", "--caster= "])
+	_check(ObsLink.remote_file == "" and _link.casters[0] == "" and not _link.on, "empty arguments change nothing")
+	_link._take(["--link-obs", "--obs-remote=" + file, "--caster= Ana = Example "])
+	_check(ObsLink.remote_file == file and _link.on and _link.casters[0] == "Ana = Example", "the app hands over its settings file and the caster's name (%s)" % [_link.casters])
+	var again := ObsLink.new()
+	_check(not again.on and again.casters[0] == "Ana = Example", "linking for one run is not saved")
+	again.free()
+	_link.set_caster(0, "Typed Here")
+	again = ObsLink.new()
+	again._take(["--link-obs", "--caster=Ana = Example"])
+	_check(again.casters[0] == "Typed Here" and again.on, "a name typed in the game stays")
+	again._take(["--caster=" + "B".repeat(50)])
+	_check(again.casters[0] == "B".repeat(40), "until the app's own name changes")
+	again.free()
+	_link._take(["--caster2=Ben Example"])
+	_check(_link.casters[1] == "Ben Example", "the second caster's name comes over too")
+	_link.set_caster(1, "")
+	_link._handed = ["", ""]
+	_link.set_caster(0, "")
+	_link.set_on(false)
+	_check(not _link.on, "and it can still be turned off")
 
 
 func _moments() -> void:
@@ -139,14 +165,46 @@ func _looks() -> void:
 		and _obs.items.keys().filter(func(s: String) -> bool: return two in _obs.items[s]) == ["Draft", "Standings"], "the cameras are where the looks have them")
 	_check(_link.has_cameras and _link.webcam_list == [["Desk Cam", "desk"], ["Side Cam", "side"]] and _link.webcams == ["", ""], "OBS's webcams are listed, and none is on")
 	_check(ObsLink.cameras(get_tree(), "Draft").is_empty(), "so no board draws a frame")
+	_obs._event("CustomEvent", {ObsLink.NAMES: ["From The App", "Ben"], "from": "app"})
+	await _until(func() -> bool: return _link.casters == ["From The App", "Ben"], 3.0)
+	_check(_link.casters == ["From The App", "Ben"] and _obs.told.is_empty(), "names typed in the app arrive, and aren't sent back (%s)" % [_link.casters])
+	_link.set_caster(1, "")
 	_link.set_caster(0, " Ana ")
+	await _until(func() -> bool: return _obs.told.get(ObsLink.NAMES) == ["Ana", ""], 3.0)
+	_check(_obs.told == {ObsLink.NAMES: ["Ana", ""], "from": "game"}, "the app hears names typed here (%s)" % [_obs.told])
 	await _link.set_webcam(0, "desk")
 	var cams := ObsLink.cameras(get_tree(), "Draft")
 	_check(cams.size() == 1 and cams[0].name == "Ana" and cams[0].box == ObsLooks.boxes("Draft", 1)[0], "one webcam gets one frame with its caster's name (%s)" % [cams])
 	_check(_at("Draft", one) == _box("Draft", 0, 1) and _at("Standings", one) == _box("Standings", 0, 1) and _at("Match", one) == _box("Match", 0, 1), "and stands in it")
+	_link.set_caster(1, "Ben")
+	_check(ObsLink.cameras(get_tree(), "Draft")[0].name == "Ana & Ben" and ObsLink.cameras(get_tree(), "Match")[0].name == "Ana & Ben", "one camera for two casters has both names")
 	await _link.set_webcam(1, "side")
+	_check(ObsLink.cameras(get_tree(), "Draft").map(func(cam: Dictionary) -> String: return cam.name) == ["Ana", "Ben"], "two cameras have one each")
+	_link.set_caster(1, "")
 	_check(_at("Draft", one) == _box("Draft", 0, 2) and _at("Draft", two) == _box("Draft", 1, 2) and _at("Standings", two) == _box("Standings", 1, 2), "a second one makes room")
 	_check(ObsLink.cameras(get_tree(), "Match").size() == 1, "the match keeps to one")
+	_obs.cameras[one] = {ObsLink.camera_field: ""}
+	_obs._event("InputSettingsChanged", {"inputName": one, "inputSettings": {}})
+	await _until(func() -> bool: return _link.webcams[0] == "" and _at("Draft", two) == _box("Draft", 1, 1), 3.0)
+	_check(_link.webcams == ["", "side"], "a webcam changed in the app or in OBS is noticed (%s)" % [_link.webcams])
+	await _link.set_webcam(0, "desk")
+	# The app gives caster 2 a Discord call: its own source, over their webcam.
+	var call: String = ObsLink.CALLS[1]
+	for s in ["Draft", "Standings"]:
+		_obs.items[s].append(call)
+		_obs.move(s, call, _at(s, two))
+	_obs.inputs[call] = true
+	_obs.cameras[call] = {ObsLink.window_field: "Our Call:Chrome:Discord.exe"}
+	_obs.cameras[two] = {ObsLink.camera_field: ""}
+	_obs._event("InputSettingsChanged", {"inputName": two, "inputSettings": {}})
+	await _until(func() -> bool: return _link.webcams[1].begins_with(ObsLink.CALL), 3.0)
+	_check(_link.webcams == ["desk", "call:Our Call:Chrome:Discord.exe"] and _link.webcam_list.size() == 3, "a call counts as the caster's camera (%s)" % [_link.webcam_list])
+	_check(ObsLink.cameras(get_tree(), "Draft").size() == 2 and _at("Draft", call) == _box("Draft", 1, 2), "and gets the frame")
+	await _link.set_webcam(0, "")
+	_check(_at("Draft", call) == _box("Draft", 0, 1) or _at("Draft", call) == _box("Draft", 1, 1), "and moves when it is alone")
+	await _link.set_webcam(1, "side")
+	_check(_link.webcams == ["", "side"] and _obs.cameras[call][ObsLink.window_field] == "", "a webcam picked here ends it")
+	await _link.set_webcam(0, "desk")
 	_net.lobby = {"phase": "draft", "map": "delta"}
 	await _until(func() -> bool: return _obs.program == "Draft", 3.0)
 	_check(_at("Draft", two) == _box("Draft", 1, 2, true), "The Delta's board has other boxes")
@@ -257,6 +315,7 @@ func _follows() -> void:
 	_obs.pick("Results")
 	_net.lobby = {"phase": "draft"}
 	_check(await _until(func() -> bool: return _obs.program == "Draft", 3.0), "picking a Relay scene hands OBS back")
+	await _hidden()
 	_obs.refused = ["GetSceneList"]
 	_obs.add_scene("Extra")
 	await _until(func() -> bool: return not _link.ready_to_switch, 2.0)
@@ -276,6 +335,42 @@ func _follows() -> void:
 	_net.lobby = {"phase": "results"}
 	await _wait(0.4)
 	_check(_obs.program == "Match" and _link.short_state() == "Off", "off means off")
+
+
+## The app covers the screen with a scene of its own, then goes back to the one before.
+func _hidden() -> void:
+	_obs.add_scene(ObsLink.HIDDEN)
+	await _wait(0.3)
+	_obs.pick(ObsLink.HIDDEN)
+	await _wait(0.7)
+	_check("hidden from the app" in _link.note and _link.short_state() == ObsLink.HIDDEN, "a hidden screen says so (%s)" % _link.note)
+	_net.lobby = {"phase": "match"}
+	await _wait(0.8)
+	_check(_obs.program == ObsLink.HIDDEN, "a new moment doesn't uncover it")
+	_obs.pick("Draft")
+	_check(await _until(func() -> bool: return _obs.program == "Match", 3.0), "shown again, it catches up with the match")
+	await _wait(0.7)
+	_obs.pick("Results")
+	await _wait(0.7)
+	_obs.pick(ObsLink.HIDDEN)
+	await _wait(0.7)
+	_obs.pick("Results")
+	await _wait(1.0)
+	_check(_obs.program == "Results", "with no new moment the caster's pick is back")
+	_obs.pick(ObsLink.HIDDEN)
+	await _wait(0.7)
+	_net.lobby = {"phase": "draft"}
+	await _wait(0.3)
+	_obs.pick("Waiting")
+	await _wait(1.0)
+	_check(_obs.program == "Waiting", "and one of our scenes they pick by hand stays")
+	_net.lobby = {"phase": "results"}
+	await _until(func() -> bool: return _obs.program == "Results", 3.0)
+	await _wait(0.7)
+	_net.lobby = {"phase": "draft"}
+	await _until(func() -> bool: return _obs.program == "Draft", 3.0)
+	await _wait(0.7)
+	_obs.remove_scene(ObsLink.HIDDEN)
 
 
 func _real() -> void:
@@ -392,6 +487,8 @@ class FakeObs extends Node:
 	var inputs := {}
 	var settings := {}
 	var cameras := {}
+	## The last event a program asked OBS to pass on.
+	var told := {}
 	## {collection/scene/source: what GetSceneItemList says of it}
 	var _items := {}
 	var _tcp := TCPServer.new()
@@ -543,7 +640,9 @@ class FakeObs extends Node:
 				if d.inputName in ObsLink.CAMERAS:
 					return {"propertyItems": [{"itemName": "Desk Cam", "itemValue": "desk"}, {"itemName": "Side Cam", "itemValue": "side"}]}
 				return {"propertyItems": [{"itemValue": "5\r\nControl Window · The Relay Spectator\r\nGodot"}, {"itemValue": "6\r\nThe Relay Spectator\r\nGodot"}]}
-			"SetInputSettings" when d.inputName in ObsLink.CAMERAS:
+			"BroadcastCustomEvent":
+				told = d.eventData
+			"SetInputSettings" when d.inputName in ObsLink.CAMERAS + ObsLink.CALLS:
 				cameras[d.inputName] = d.inputSettings
 			"SetInputSettings":
 				settings.merge(d.inputSettings, true)

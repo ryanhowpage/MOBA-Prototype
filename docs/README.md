@@ -59,7 +59,6 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 | [Tournament bracket server](../deploy/events/README-bracket.md) | Delta Cup bracket and admin pages |
 | [Launcher](../launcher/README.md) | Launcher app, update channels, publishing |
 | [Player accounts](../tools/accounts/README.md) | Discord sign-in account server |
-| [Broadcast tools](../tools/broadcast/README.md) | Stream overlays and standings page |
 | [Design Tools app](../tools/design_app/README.md) | Ryan's Design Tools desktop app (original spec: [SPEC.md](../tools/design_app/SPEC.md)) |
 | [Relay Keeper bot](../tools/relay_bot/README.md) | Discord bot, relay mailbox, status posts (build updates once a day) |
 | [Bot tuner](../tools/bot_tune.md) | Nightly bot tuning rounds and how to read them |

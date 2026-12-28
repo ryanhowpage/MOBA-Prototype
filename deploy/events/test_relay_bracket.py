@@ -90,7 +90,7 @@ class ServiceTest(unittest.TestCase):
         with response:
             body = response.read().decode()
             self.assertEqual(response.status, status, body)
-            if path in ("/v1/event", "/v1/voyagers", "/event.js", "/v1/health"):
+            if path in ("/v1/event", "/v1/voyagers", "/v1/health"):
                 self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), headers["Origin"])
             elif "/admin/" in path:
                 self.assertIsNone(response.headers.get("Access-Control-Allow-Origin"))
@@ -134,7 +134,7 @@ class ServiceTest(unittest.TestCase):
         self.req("/v1/integrity/" + key, key=None, status=404)
         self.req("/" + file.name, key=None, status=404)
         self.assertEqual(self.req("/v1/admin/event")["results"], [])
-        for url in ["/v1/event", "/event.js", "/", "/v1/admin/event"]:
+        for url in ["/v1/event", "/", "/v1/admin/event"]:
             body = self.req(url, key=None if "admin" not in url else "test-admin", raw=True)
             self.assertNotIn("Private Name", body)
             self.assertNotIn("fast_target", body)
@@ -228,15 +228,14 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(m["games"], ["match_a.json"])
         self.assertEqual([i["file"] for i in state["results"]], ["match_bad.json"])
         self.post("unmatched",dict(file="match_bad.json",action="ignore"))
-        for path in ("/v1/event","/event.js","/v1/health"):
+        for path in ("/v1/event","/v1/health"):
             raw = self.req(path,key=None,raw=True)
             for private in ("password", '"port"', "admin_password", "match_a.json", "test.invalid",
                             self.lobby.calls[0][2]["password"], self.lobby.calls[0][2]["admin_password"]):
                 self.assertNotIn(private,raw)
-        js = self.req("/event.js",raw=True)
-        feed = json.loads(js.removeprefix("window.DELTA_CUP = ").rstrip(";\n"))
-        self.assertEqual(len(feed["stage1"]["teams"]),12)
-        self.assertIn("PI",feed["stage2"])
+        feed = self.req("/v1/event")
+        self.assertEqual(len(feed["standings"]),12)
+        self.assertIn("PI",feed["bracket"])
         self.post("import",self.export,409)
         self.post("recreate", {"match":"S1R1B"})
         self.assertNotEqual(self.lobby.calls[1][2]["password"],self.lobby.calls[-1][2]["password"])
