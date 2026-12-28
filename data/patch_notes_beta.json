@@ -9,6 +9,7 @@
 			"Salvor: New passive, Scrap Plating, replaces Heavy Haul. Each time Salvor or an ally stuns, roots or slows an enemy Voyager within 8 m of Salvor, Salvor gains a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. The same enemy gives at most one plate per second. Salvor's abilities no longer slow by 30% for 1.5 s.",
 			"All three have new icons, effects and sounds.",
 			"Launcher 1.1.2: A game download that gets stuck below 1 MB a second now switches to a new connection by itself and continues where it stopped. A download that is cut off also continues instead of starting over, and an update that fails puts the installed build back.",
+			"New: Smaller updates. The game now comes in parts, so an update without new art or sounds downloads about 18 MB instead of the whole game. New art downloads only the part it belongs to. The first of these updates is one full download.",
 			"New: On The Delta, when a team is knocked out, the two lanes that led to it join into one long side lane through its empty base. Both remaining teams keep sending waves down it, and a wave that breaks through goes on to the enemy towers, gate and core at the other end. Side lane minions are normal ones until that gate falls. The minimap shows the lane in both teams' colors.",
 			"Bots: After a knockout on The Delta, one bot on each team plays the side lane while the others group on the lane both teams share.",
 			"The Delta lesson explains the side lane in its last step.",
