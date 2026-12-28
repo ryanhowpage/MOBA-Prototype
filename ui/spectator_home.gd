@@ -3,7 +3,9 @@ extends Control
 ## The Spectator app's first screen (core/spectator_app.gd): the matches being
 ## played on this channel's server, with Watch Live, and every replay on this
 ## computer or shared by the server, with Play. Watching opens the normal
-## spectator view (ui/spectator_hud.gd); leaving one comes back here.
+## spectator view (ui/spectator_hud.gd); leaving one comes back here. Between a
+## tournament's matches it can fill the screen with the standings. The Delta Cup
+## button swaps the lists for the Cup's own page (ui/cup_page.gd).
 
 const DIRECTORY_PORT := 7780
 const REFRESH_SECONDS := 5.0
@@ -23,6 +25,8 @@ static var replay_host := MainMenu.BETA_SERVER if BuildChannel.is_dev() else ""
 static var replay_port := MainMenu.BETA_SERVER_PORT
 ## What each replay file says about itself, by path and size.
 static var _summaries := {}
+## Leaving a match comes back to the page it was opened from.
+static var _on_cup := false
 
 var _net: DedicatedServer
 var _http := HTTPRequest.new()
@@ -37,6 +41,15 @@ var _obs: ObsLink
 var _obs_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _obs_on: Button
 var _obs_set_up: Button
+var _feed: EventFeed
+var _feed_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+var _feed_show: Button
+var _feed_voyagers: Button
+var _standings: StandingsBoard
+var _cup: CupPage
+var _cup_button: Button
+## What the Delta Cup page stands in for.
+var _home_panels: Array[Control] = []
 var _by_address: Control
 var _address := LineEdit.new()
 var _password := LineEdit.new()
@@ -64,6 +77,7 @@ func _ready() -> void:
 	_http.request_completed.connect(_on_matches)
 	_shared_http.request_completed.connect(_on_shared)
 	_obs = ObsLink.instance(get_tree())
+	_feed = EventFeed.instance(get_tree())
 	_build()
 	_say(MainMenu.notice)
 	MainMenu.notice = ""
@@ -99,7 +113,10 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("main_menu") and is_busy():
+	if event.is_action_pressed("main_menu") and _standings.visible:
+		get_viewport().set_input_as_handled()
+		_show_standings(false)
+	elif event.is_action_pressed("main_menu") and is_busy():
 		get_viewport().set_input_as_handled()
 		_stop_trying()
 
@@ -150,11 +167,39 @@ func _build() -> void:
 	_obs_on = _button("Link OBS", func() -> void: _obs.set_on(not _obs.on))
 	var obs := _panel("OBS Scenes", _obs_note, _obs_on)
 	_obs_set_up = _button("Set Up Scenes", func() -> void: _obs.set_up())
-	_obs_set_up.tooltip_text = "Makes the scenes Waiting, Draft, Match, Replay and Results in a collection of their own. Your other scenes are left alone."
+	_obs_set_up.tooltip_text = "Makes the scenes Waiting, Draft, Match, Replay, Results and Standings in a collection of their own. Your other scenes are left alone."
 	_obs_on.add_sibling(_obs_set_up)
 	page.add_child(obs.get_meta("panel"))
 	_obs.changed.connect(_show_obs)
 	_show_obs()
+
+	_feed_show = _button("Show Standings", _show_standings.bind(true))
+	var event := _panel("Tournament Page", _feed_note, _feed_show)
+	_feed_show.add_sibling(_button("Change Address", func() -> void:
+		_show_cup(true)
+		_cup.set_up(true)))
+	var explain := HowItWorks.instance(get_tree()).menu()
+	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8, and F for the draft, bring them up in the draft and the match too."
+	_feed_voyagers = _button("Voyager Stats", func() -> void: HowItWorks.instance(get_tree()).press(HowItWorks.VOYAGERS))
+	_feed_show.add_sibling(_feed_voyagers)
+	_feed_voyagers.add_sibling(explain)
+	page.add_child(event.get_meta("panel"))
+	_home_panels.assign([live, replays, obs, event].map(func(c: Control) -> Control: return c.get_meta("panel")))
+	_cup = CupPage.new(_feed)
+	_cup.watch.connect(func(to: Dictionary, title: String) -> void: _watch(to.host, int(to.port), title, str(to.password)))
+	_cup.standings.connect(_show_standings.bind(true))
+	_cup.said.connect(_say)
+	page.add_child(_cup)
+	_show_cup(_on_cup)
+	_feed.changed.connect(_show_feed)
+	_show_feed()
+	_standings = StandingsBoard.new()
+	_standings.feed = _feed
+	_standings.mouse_filter = Control.MOUSE_FILTER_STOP
+	_standings.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			_show_standings(false))
+	_standings.hide()
 
 	var foot := HBoxContainer.new()
 	foot.custom_minimum_size.y = DarkRelay.H_MD
@@ -164,14 +209,39 @@ func _build() -> void:
 	foot.add_child(_status)
 	_cancel = _button("Cancel", _stop_trying)
 	_cancel.hide()
+	_cup.redrawn.connect(_show_busy)
 	foot.add_child(_cancel)
 	foot.add_child(DarkRelay.label("Patch %s · Protocol %d" % [BuildInfo.patch(), DedicatedServer.PROTOCOL_VERSION],
 		DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 	page.add_child(foot)
+	add_child(_standings)
+
+
+## Swaps between the lists and the Delta Cup page.
+func _show_cup(on: bool) -> void:
+	_on_cup = on
+	_cup.visible = on
+	for panel in _home_panels:
+		panel.visible = not on
+	_cup_button.text = "Home" if on else "Delta Cup"
+
+
+func _show_feed() -> void:
+	_feed_note.text = _feed.note if _feed.address != "" else "Standings and bracket for your broadcast. Put in the tournament's bracket page"
+	_feed_show.disabled = not _feed.has_event()
+	if _feed_voyagers != null:
+		_feed_voyagers.tooltip_text = HowItWorks.instance(get_tree()).problem(HowItWorks.VOYAGERS)
+		_feed_voyagers.disabled = _feed_voyagers.tooltip_text != ""
+
+
+## Fills the window with the standings. A click or Esc puts them away.
+func _show_standings(on: bool) -> void:
+	_standings.visible = on
+	BroadcastGraphics.fit(_standings, size)
 
 
 func _show_obs() -> void:
-	_obs_note.text = _obs.note if _obs.on else "The app can switch your scenes by itself: draft, match, replay and results"
+	_obs_note.text = _obs.note if _obs.on else "The app can switch your scenes by itself: draft, match, replay, results and standings"
 	_obs_on.text = "Unlink OBS" if _obs.on else "Link OBS"
 	_obs_set_up.visible = _obs.on
 	_obs_set_up.disabled = not _obs.ready_to_switch or _obs.setting_up
@@ -182,6 +252,7 @@ func _fit(margin: MarginContainer) -> void:
 	var side := int(maxf(DarkRelay.SP_6, (size.x - WIDTH) / 2.0))
 	margin.add_theme_constant_override("margin_left", side)
 	margin.add_theme_constant_override("margin_right", side)
+	BroadcastGraphics.fit(_standings, size)
 
 
 func _header() -> Control:
@@ -203,7 +274,8 @@ func _header() -> Control:
 	var who := AccountSession.display_name()
 	if who != "":
 		row.add_child(DarkRelay.label(who, DarkRelay.FS_BODY))
-	for b in [_button("Settings", Audio.open_settings), _button("Quit", get_tree().quit)]:
+	_cup_button = _button("Delta Cup", func() -> void: _show_cup(not _on_cup))
+	for b in [_cup_button, _button("Settings", Audio.open_settings), _button("Quit", get_tree().quit)]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 	return row
@@ -380,7 +452,7 @@ func is_busy() -> bool:
 
 func _show_busy() -> void:
 	_cancel.visible = is_busy()
-	for list in [_matches, _replays]:
+	for list in [_matches, _replays, _cup.rows]:
 		for b in list.find_children("*", "Button", true, false):
 			b.disabled = is_busy() or not b.get_meta("ready", true)
 

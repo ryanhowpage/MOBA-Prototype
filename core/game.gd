@@ -89,6 +89,8 @@ var last_hit_helper := false
 var game_over := false
 ## True once a champion has been killed by an enemy champion this match.
 var first_blood_taken := false
+## The match so far, for broadcasts (core/match_story.gd).
+var story := MatchStory.new()
 ## Fog of war (core/vision.gd). Null means everyone sees everything.
 var vision = null
 ## Per team: the enemy units that team could see at the last Vision.rebuild,
@@ -331,6 +333,7 @@ func reset() -> void:
 	match_time = 0.0
 	game_over = false
 	first_blood_taken = false
+	story = MatchStory.new()
 	reactor_minimap_marks = []
 	team_count = 2
 	eliminated = []
@@ -1129,6 +1132,7 @@ func _on_unit_died(u, killer) -> void:
 		u.stats.note_death()
 		var enemy_kill: bool = killer_champ != null and killer_champ.team != u.team
 		if enemy_kill:
+			story.on_kill(match_time, killer_champ.team)
 			killer_champ.stats.note_kill(match_time)
 			killer_champ.bounty = bounty_rules.bounty_for(killer_champ.stats.spree())
 			if not first_blood_taken:
@@ -1175,6 +1179,7 @@ func _on_unit_died(u, killer) -> void:
 			var actor = TeamSystems._gate_actor(killer)
 			if is_instance_valid(actor) and Game.is_team(actor.team):
 				finisher = actor if actor.is_champion else null
+				story.on_objective(match_time, actor.team, u.unit_name)
 				for c in MatchStats.takedown_champions(u, finisher, u.team, actor.team):
 					c.stats.objectives += 1
 					ReactorPage.on_epic_kill(c, u)
@@ -1196,6 +1201,7 @@ func _on_unit_died(u, killer) -> void:
 	var credited := destroyer_team(u, killer)
 	if u.is_structure:
 		if u is Tower or u is LaneGate:
+			story.on_tower(match_time, credited)
 			for c in MatchStats.takedown_champions(u, killer_champ, u.team):
 				c.stats.towers += 1
 		# Everyone on the team is paid; the champion who landed the last hit
@@ -1324,6 +1330,18 @@ func _setup_input() -> void:
 	_add_key("spectate_director", KEY_O)
 	_add_key("spectate_vision", KEY_V)
 	_add_key("spectate_gold_graph", KEY_I)
+	# The Relay Spectator's stats graphics (ui/broadcast_graphics.gd).
+	_add_key("spectate_stats_team", KEY_T)
+	_add_key("spectate_stats_player", KEY_P)
+	_add_key("spectate_stats_duel", KEY_H)
+	_add_key("spectate_stats_damage", KEY_Y)
+	_add_key("spectate_stats_stands", KEY_N)
+	_add_key("spectate_explain_tower", KEY_F5)
+	_add_key("spectate_explain_ordnance", KEY_F6)
+	_add_key("spectate_explain_pool", KEY_F7)
+	_add_key("spectate_explain_delta", KEY_F8)
+	_add_key("spectate_explain_draft", KEY_F)
+	_add_key("spectate_explain_voyagers", KEY_G)
 	for i in Keybinds.SPECTATE_CAMERAS.size():
 		_add_key(Keybinds.SPECTATE_CAMERAS[i], [KEY_F1, KEY_F2, KEY_F3, KEY_F4][i])
 	_add_key("spectate_replay_recent", KEY_Z)

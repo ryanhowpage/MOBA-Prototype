@@ -108,7 +108,7 @@ func _set_up() -> void:
 	_obs.open_collection("Mine")
 	await _wait(0.3)
 	await _link.set_up()
-	_check(_obs.collection == ObsLink.COLLECTION and _obs.scenes() == ObsLink.SCENES, "Set Up Scenes makes a collection with the five scenes (%s)" % [_obs.scenes()])
+	_check(_obs.collection == ObsLink.COLLECTION and _obs.scenes() == ObsLink.SCENES, "Set Up Scenes makes a collection with the six scenes (%s)" % [_obs.scenes()])
 	_check(_obs.items.values().all(func(list: Array) -> bool: return ObsLink.PICTURE in list and ObsLink.MIC in list), "each has the picture and the microphone")
 	_check(_obs.settings.get("capture_window", _obs.settings.get("window", "")).contains("The Relay Spectator") and not _obs.settings.values().any(func(v) -> bool: return "Control" in str(v)), "it shows the Broadcast Window")
 	var asked := _obs.made
@@ -176,7 +176,7 @@ func _real() -> void:
 	await _link.set_up()
 	print("SAID ", _link.note)
 	_check(_link.collection == ObsLink.COLLECTION and ObsLink.SCENES.all(func(s: String) -> bool: return s in _link.scenes),
-		"the real OBS has the five scenes (%s)" % [_link.scenes])
+		"the real OBS has the six scenes (%s)" % [_link.scenes])
 	for step in [["draft", "Draft"], ["match", "Match"], ["results", "Results"], ["lobby", "Waiting"]]:
 		_net.lobby = {"phase": step[0]}
 		_check(await _until(func() -> bool: return _link.scene == step[1], 5.0), "the real OBS goes to %s" % step[1])

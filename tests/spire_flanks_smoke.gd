@@ -97,7 +97,8 @@ func _blocks() -> void:
 			if _dist_to_poly(cp, poly) < 3.5:
 				clear = false
 				why = "too close to a camp at %s" % cp
-		for cloud in Game.clouds:
+		# The strips beside the camps meet their block on purpose.
+		for cloud in Game.clouds.filter(func(c: PackedVector2Array) -> bool: return absf(c[0].x) > 12.0):
 			for v in cloud:
 				if _dist_to_poly(v, poly) < 2.0:
 					clear = false
