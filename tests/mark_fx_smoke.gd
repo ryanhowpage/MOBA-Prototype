@@ -157,10 +157,13 @@ func _make(kind: String) -> Array:
 		"high_orbit":
 			c.drogue_combat_at = -1000.0
 			return [c, 1]
-		"coil", "magnetar", "truss":
+		"coil", "magnetar", "truss", "salvor":
 			c.passive_stacks = 2
 			c.passive_stack_left = 60.0
 			return [c, 2]
+		"coupler":
+			c.way_time = c.data.passive.ram_ready_time
+			return [c, 3]
 		"strafe":
 			c.last_attack_at = now
 			c.strafe_tally = 30
@@ -182,6 +185,7 @@ func _clear(u: Champion) -> void:
 	u.conduit_until = 0.0
 	u.timed_stats.clear()
 	u.passive_stacks = 0
+	u.way_time = 0.0
 	u.attack_counter = 0
 	u.strafe_tally = 0
 	u.sample_rush_stacks = 0
