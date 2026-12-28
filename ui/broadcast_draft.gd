@@ -13,7 +13,7 @@ extends Control
 ## Two teams (Relay Prime and The Spire sizes): picks down each side (headshot,
 ## Voyager, class, player), the center column with the event line, series
 ## score, turn timer and reserves, the whole turn order as chips, both teams'
-## bans, a dark frame for a caster cam, and under it the fearless locks once a
+## bans, the casters' cameras (a dark frame without the Relay scenes in OBS), and under it the fearless locks once a
 ## series has any.
 ## Three teams (The Delta): a top bar with the event line, the acting team and
 ## the timer, the turn order, two caster cam frames around a rules note, and
@@ -394,6 +394,7 @@ func _paused_banner(cx: float, y: float) -> void:
 	if not state.get("pick_paused", false):
 		return
 	var r := Rect2(cx - 300, y, 600, 44)
+	draw_rect(r, BG)
 	draw_rect(r, Color(GOLD, 0.15))
 	_frame(r, GOLD, 2.0)
 	_text(Vector2(r.position.x, r.position.y + 29), "DRAFT PAUSED · WAITING ON THE REFEREE", 20, GOLD, r.size.x, HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -436,10 +437,17 @@ func _draw_two() -> void:
 		for i in list.size():
 			_ban_tile(Vector2(x0 + i * (side + 18.0), y), side, list[i], true)
 	y += side + 30.0
+	var locks := _locks()
+	if ObsLink.on_our_scene(get_tree()):
+		# OBS lays the cameras over the middle, so the pause goes on the order.
+		_casters(false)
+		_paused_banner(cx, y - 144.0)
+		if not locks.is_empty():
+			_fearless(Rect2(40, 806, CANVAS.x - 80, 234), locks)
+		return
 	_paused_banner(cx, y)
 	if state.get("pick_paused", false):
 		y += 56.0
-	var locks := _locks()
 	var cam_bottom := 780.0 if not locks.is_empty() else CANVAS.y - 40.0
 	if cam_bottom - y > 80.0:
 		var cam := Rect2(cx - 420, y, 840, cam_bottom - y)
@@ -447,6 +455,26 @@ func _draw_two() -> void:
 		_text(Vector2(cam.position.x, cam.get_center().y + 6), "Caster cam", 18, MUT, cam.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	if not locks.is_empty():
 		_fearless(Rect2(40, 806, CANVAS.x - 80, 234), locks)
+
+
+## The frames of the cameras OBS lays over the board (core/obs_looks.gd), and
+## the game's logo where a caster has none.
+func _casters(three: bool) -> void:
+	var cams := ObsLink.cameras(get_tree(), ObsLink.DRAFT)
+	for cam: Dictionary in cams:
+		ObsLooks.draw_frame(self, cam.box, cam.name)
+	for box: Rect2 in free_boxes(cams, three):
+		ObsLooks.draw_empty(self, box)
+
+
+## The boxes that go with those of `cams` and have no camera, as when the caster
+## moved or hid the other one.
+static func free_boxes(cams: Array, three: bool) -> Array:
+	var used := cams.map(func(cam: Dictionary) -> Rect2: return cam.box)
+	var boxes := ObsLooks.boxes(ObsLink.DRAFT, 1, three)
+	if not used.all(func(b: Rect2) -> bool: return b in boxes):
+		boxes = ObsLooks.boxes(ObsLink.DRAFT, 2, three)
+	return boxes.filter(func(b: Rect2) -> bool: return not b in used)
 
 
 func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> void:
@@ -537,7 +565,10 @@ func _draw_three() -> void:
 	# Middle: caster cams around the rules note (or the pause banner).
 	var mid := Rect2(40, 230, CANVAS.x - 80, 330)
 	var panel := Rect2(cx - 320, mid.position.y, 640, mid.size.y)
-	for cam in [Rect2(mid.position, Vector2(panel.position.x - 24 - mid.position.x, mid.size.y)),
+	var with_obs := ObsLink.on_our_scene(get_tree())
+	if with_obs:
+		_casters(true)
+	for cam in [] if with_obs else [Rect2(mid.position, Vector2(panel.position.x - 24 - mid.position.x, mid.size.y)),
 			Rect2(panel.end.x + 24, mid.position.y, mid.end.x - panel.end.x - 24, mid.size.y)]:
 		_dashed(cam, LINE)
 		_text(Vector2(cam.position.x, cam.get_center().y + 6), "Caster cam", 18, MUT, cam.size.x, HORIZONTAL_ALIGNMENT_CENTER)

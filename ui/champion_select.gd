@@ -321,8 +321,9 @@ func _build() -> void:
 		var settings := ConfigFile.new()
 		random_bots = Game.picked_random_bots
 		if DisplayServer.get_name() != "headless":
+			# Not the last match's flag: The Delta always sets that one.
 			settings.load(BOT_SETUP_CONFIG)
-			random_bots = settings.get_value("bots", "random_voyagers", random_bots) == true
+			random_bots = settings.get_value("bots", "random_voyagers", false) == true
 		_random_box = CheckBox.new()
 		_random_box.focus_mode = Control.FOCUS_NONE
 		_random_box.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
@@ -721,7 +722,8 @@ func _set_three_teams() -> void:
 ## The team panels: your team on the left, the others stacked on the right.
 ## Each seat shows a round portrait; each bot seat has a Voyager dropdown
 ## and, on the 5v5 map, a lane dropdown (Top, Mid, Bottom or Jungle).
-## "Auto" keeps the roster's Voyager and the map's usual lane.
+## "Auto" keeps the roster's Voyager (a random one on The Delta) and the map's
+## usual lane.
 func _build_bots() -> void:
 	if _random_box != null and _random_box.get_parent() != null:
 		_random_box.get_parent().remove_child(_random_box)
@@ -814,7 +816,7 @@ func _on_bot_champion(index: int, team: int, slot: int) -> void:
 ## stays the seat's record of its pick, so picking selects an item on it.
 func _open_bot_picker(button: OptionButton, team: int, slot: int) -> void:
 	button.get_popup().hide.call_deferred()
-	if _bot_picker != null or random_bots:
+	if _bot_picker != null or _all_random():
 		return
 	var taken := []
 	for d in _champions:
@@ -849,6 +851,12 @@ func _on_bot_lane(index: int, button: OptionButton, team: int, slot: int) -> voi
 ## True when the match setup plays 3v3v3.
 func _three() -> bool:
 	return setup != null and setup.mode == MatchSetup.Mode.THREE_TEAMS and not online
+
+
+## True when "Random Bot Voyagers" fills every bot seat. The Delta has no such
+## box: each seat there is random until you pick its Voyager.
+func _all_random() -> bool:
+	return random_bots and not _three()
 
 
 ## Teams in the match this screen sets up.
@@ -903,7 +911,7 @@ func _lock_jammer_setup(locked: bool) -> void:
 	for team in _bot_controls:
 		for bot in team:
 			if bot != null:
-				bot.champ.disabled = locked or random_bots
+				bot.champ.disabled = locked or _all_random()
 				bot.lane.disabled = locked
 
 
@@ -1082,9 +1090,11 @@ func _refresh() -> void:
 	_start.disabled = not spire_mode and _filter.empty.visible
 	_board.allies.visible = not spire_mode and not _guided
 	_board.opponents.visible = not spire_mode and not _guided
-	_random_box.visible = not spire_mode
+	_random_box.visible = not spire_mode and not _three()
 	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
 	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
+	if _three():
+		_mode_status.text = "Pick your Voyager. Bots play random Voyagers unless you click a seat and pick one."
 	_header.mode_label.text = "Offline vs Bots · Three teams" if _three() else "Offline vs Bots"
 	if _guided:
 		_header.title.text = "Match %d Of %d  ·  5v5  ·  %s" % [FirstMatches.current, FirstMatches.LAST, MatchSetup.map_title(map_id)]
@@ -1102,7 +1112,11 @@ func _refresh() -> void:
 			if d != null and (d == pick or d.resource_path == pick.resource_path):
 				bot_champions[t][i] = null
 	# Each champion once per match: the same resolution main.gd spawns.
-	var lineups := setup.match_lineups(_teams(), pick, _team_size, bot_champions, _champions)
+	# On The Delta only your picks are known; null seats are random.
+	var lineups := bot_champions.map(func(row): return row.slice(0, _team_size)) if _three() \
+		else setup.match_lineups(_teams(), pick, _team_size, bot_champions, _champions)
+	if _three():
+		lineups[Game.TEAM_BLUE][0] = pick
 	var blue: Array = lineups[Game.TEAM_BLUE]
 	var red: Array = lineups[Game.TEAM_RED]
 	_sync_bot_controls(Game.TEAM_BLUE, blue)
@@ -1110,7 +1124,7 @@ func _refresh() -> void:
 	if _three():
 		_sync_bot_controls(Game.TEAM_GREEN, lineups[Game.TEAM_GREEN])
 	var assigned := {}
-	if not random_bots:
+	if not _all_random():
 		for team in _teams():
 			for chosen in bot_champions[team].slice(0, _team_size):
 				if chosen != null:
@@ -1129,7 +1143,7 @@ func _refresh() -> void:
 		names.append(syn.display_name)
 		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
 		bonds.append("%s (%s)" % [syn.display_name, members])
-	_show_lineup(not random_bots and not bonds.is_empty() and not _guided)
+	_show_lineup(not _all_random() and not bonds.is_empty() and not _guided)
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [DarkRelay.GOLD.to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 
@@ -1215,10 +1229,10 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 		var c = _bot_controls[team][slot]
 		if c == null:
 			continue
-		c.portrait.voyager = null if random_bots else list[slot]
+		c.portrait.voyager = null if _all_random() else list[slot]
 		var b: OptionButton = c["champ"]
-		b.disabled = random_bots
-		if random_bots:
+		b.disabled = _all_random()
+		if _all_random():
 			c.name.text = "Bot %d" % (c.slot + 1)
 			b.set_item_text(0, "Random")
 			b.set_item_icon(0, null)
@@ -1226,9 +1240,10 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 			continue
 		# The button is narrow, so it shows the name alone ("Auto: Lum" was cut
 		# off) and the seat title says whether the bot is on Auto.
-		b.set_item_text(0, list[slot].display_name)
-		b.set_item_metadata(0, list[slot].display_name)
-		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
+		var auto_name: String = list[slot].display_name if list[slot] != null else "Random"
+		b.set_item_text(0, auto_name)
+		b.set_item_metadata(0, auto_name)
+		b.set_item_icon(0, AbilityIcons.portrait(list[slot]) if list[slot] != null else null)
 		var on_auto = bot_champions[team][slot] == null
 		c.name.text = "Bot %d%s" % [c.slot + 1, "  ·  Auto" if on_auto else ""]
 		var cur = bot_champions[team][slot]

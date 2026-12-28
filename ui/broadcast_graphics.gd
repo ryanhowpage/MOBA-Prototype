@@ -9,7 +9,7 @@ extends Node
 ## A graphic leaves by itself after SECONDS, at once when a fight starts (the
 ## caster can switch either off), and when its button is pressed again.
 
-const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage", "gold": "Gold Story", "stands": "As It Stands",
+const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage", "gold": "Gold Story", "stands": "As It Stands", "bonds": "Bonds",
 	"tower": "Tower Bought Back", "ordnance": "Team Ordnance"}
 const ACTIONS := {"team": "spectate_stats_team", "player": "spectate_stats_player", "duel": "spectate_stats_duel",
 	"damage": "spectate_stats_damage", "gold": "spectate_gold_graph", "stands": "spectate_stats_stands"}
@@ -25,9 +25,15 @@ const LOOK_EVERY := 0.25
 const FADE := 0.2
 ## A mechanic that just happened is offered to the caster for this long.
 const OFFER_SECONDS := 30.0
+## When a match with marked bonds explains them to the viewers by itself, in
+## match seconds.
+const BONDS_FROM := 15.0
+const BONDS_TO := 60.0
 const DESIGN := BroadcastCanvas.DESIGN
 
 static var hide_in_fights := true
+## Tests switch this off, to bring graphics up one at a time.
+static var explain_bonds := true
 
 var hud: SpectatorHud
 ## Which graphic is up, or "".
@@ -45,11 +51,13 @@ var rival = null
 var feed: EventFeed
 var _band := StatsBand.new()
 var _stands := StandsPanel.new()
+var _caster := CasterFrame.new()
 var _standings := StandingsBoard.new()
 var _mvp := MatchPlayerBoard.new()
 var _over := CanvasLayer.new()
 var _look_left := 0.0
 var _fighting := false
+var _bonds_said := false
 var _standings_in := -1.0
 
 
@@ -60,6 +68,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
+	layer.add_child(_caster)
 	_band.hud = hud
 	layer.add_child(_band)
 	layer.add_child(_stands)
@@ -68,7 +77,7 @@ func _ready() -> void:
 	_standings.feed = feed
 	_over.add_child(_standings)
 	_over.add_child(_mvp)
-	for board: Control in [_band, _stands, _standings, _mvp]:
+	for board: Control in [_caster, _band, _stands, _standings, _mvp]:
 		board.hide()
 	Game.match_ended.connect(_on_match_ended)
 
@@ -103,6 +112,10 @@ func _look() -> void:
 	if fighting and not _fighting and hide_in_fights and up != "":
 		take_down()
 	_fighting = fighting
+	if explain_bonds and not _bonds_said and not fighting and Game.match_time >= BONDS_FROM and Game.match_time <= BONDS_TO \
+			and up == "" and scene == "" and not hud.watching_replay() and problem("bonds") == "":
+		_bonds_said = true
+		press("bonds")
 	if up == "stands":
 		_stands.table = stands()
 		if _stands.table.is_empty():
@@ -117,8 +130,11 @@ func problem(what: String) -> String:
 		return "The match is over"
 	if what == "stands" and stands().is_empty():
 		return "Only for a tournament's Stage 1 matches, with the Tournament Page set on the home screen"
-	if hud.voyagers().is_empty():
+	var everyone := hud.voyagers()
+	if everyone.is_empty():
 		return "The match hasn't started"
+	if what == "bonds" and MatchBonds.of(everyone).is_empty():
+		return "No rivals or crews in this match"
 	if what == "tower" and hud.stats().get("rebuilt", []).is_empty():
 		return "Nobody has bought back a tower yet"
 	if what == "ordnance" and (Game.map_id != MatchSetup.MAP_PRIME or hud.voyagers().size() < 10 or not hud.stats().has("ordnance")):
@@ -317,16 +333,21 @@ func _place(delta: float) -> void:
 	_fade(_stands, up == "stands" and not airing, delta)
 	_standings.visible = scene == STANDINGS
 	_mvp.visible = scene == PLAYER
-	# Clear of the minimap's corner on both sides, like the scoreboard.
-	var k := clampf(minf((view.x - hud.corner_width() * 2.0) / StatsBand.SIZE.x, 1.0), 0.5, 1.0)
+	_caster.visible = scene == "" and not airing and not hud.match_over() and not ObsLink.cameras(get_tree(), ObsLink.MATCH).is_empty()
+	# Clear of the minimap's corner on both sides, like the scoreboard, and of
+	# the caster's camera.
+	var s := minf(1.0, minf(view.x / DESIGN.x, view.y / DESIGN.y))
+	var box := ObsLooks.MATCH_BOX
+	var corner := maxf(hud.corner_width(), (box.end.x + 12.0) * view.x / DESIGN.x) if _caster.visible else hud.corner_width()
+	var k := clampf(minf((view.x - corner * 2.0) / StatsBand.SIZE.x, 1.0), 0.5, 1.0)
 	_band.size = StatsBand.SIZE
 	_band.scale = Vector2(k, k)
 	_band.position = Vector2((view.x - StatsBand.SIZE.x * k) / 2.0, view.y - StatsBand.SIZE.y * k - hud.bottom_margin())
-	var s := minf(1.0, minf(view.x / DESIGN.x, view.y / DESIGN.y))
 	_stands.size = StandsPanel.SIZE
-	_stands.scale = Vector2(s, s)
-	_stands.position = Vector2(24, 200) * s
-	for board: Control in [_standings, _mvp]:
+	_stands.scale = Vector2(s, s) * (minf(1.0, (box.position.y - 212.0) / StandsPanel.SIZE.y) if _caster.visible else 1.0)
+	# Clear of the followed player's panel, which may have a line for bonds.
+	_stands.position = Vector2(24 * s, maxf(200 * s, hud.follow_bottom() + 8.0))
+	for board: Control in [_caster, _standings, _mvp]:
 		fit(board, view)
 
 

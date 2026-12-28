@@ -34,6 +34,8 @@ func _run() -> void:
 		_finish())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ShotFinder.PATH))
 	_feed()
+	_bonds()
+	BroadcastGraphics.explain_bonds = false
 	_net = DedicatedServer.instance(get_tree())
 	_net.want_spectate = true
 	_net.start_client("127.0.0.1", port)
@@ -73,6 +75,29 @@ func _feed() -> void:
 		"an objective is up or counts down")
 
 
+## Which players share a marked bond, and what it says.
+func _bonds() -> void:
+	var made := []
+	for row in [["summit", 0, "Basecamp"], ["rover", 0, "Nightlamp"], ["capcom", 0, ""], ["beepis", 0, "Zero_K"], ["redshift", 1, "Pitstop"]]:
+		var c := Champion.new()
+		c.data = load("res://data/%s.tres" % row[0])
+		c.unit_name = c.data.display_name
+		c.team = row[1]
+		c.player_name = row[2]
+		made.append(c)
+	var found := MatchBonds.of(made)
+	_check(found.size() == 2 and found[0].kind == "rival" and found[1].kind == "squad", "a crew of three and two rivals are found (%d)" % found.size())
+	if found.size() == 2:
+		_check(MatchBonds.who(found[0]) == "Zero_K vs Pitstop" and MatchBonds.who(found[1]) == "Basecamp, Nightlamp and Capcom", "with their players (%s)" % MatchBonds.who(found[1]))
+		_check(MatchBonds.about(found[0]) == "When one takes down the other, the winner gets 40 gold and 10% move speed for 30 s", "and what they do (%s)" % MatchBonds.about(found[0]))
+		_check(MatchBonds.about(found[1]).contains("20% stronger below 40% health"), "for both kinds (%s)" % MatchBonds.about(found[1]))
+	_check(MatchBonds.with(made[4], made).size() == 1 and MatchBonds.line(MatchBonds.with(made[4], made)[0], made[4]) == "Rival: Zero_K (The Record)", "a player's own line names the other one")
+	made[2].team = 1
+	_check(MatchBonds.of(made).size() == 1, "two of a crew aren't one")
+	for c in made:
+		c.free()
+
+
 func _windows(hud: SpectatorHud) -> void:
 	var world: ClientWorld = hud.get_parent()
 	_check(not hud._help.visible and not hud._status.visible and not hud._top.visible and hud._stream is BroadcastBar,
@@ -89,6 +114,12 @@ func _windows(hud: SpectatorHud) -> void:
 	await _until(func() -> bool: return control._rows.size() >= 2, 5.0)
 	control._rows[1].pressed.emit()
 	_check(hud.following == hud.voyagers()[1], "a click on a player follows them")
+	var teams := Scoreboard.display_teams()
+	_check(control._rows.all(func(r) -> bool: return not r.visible or control._teams[r.champ.team].box == r.get_parent())
+		and control._sides[0].is_ancestor_of(control._teams[teams[0]].box) and control._sides[1].is_ancestor_of(control._teams[teams[-1]].box),
+		"each player is under their team, a team on each side")
+	control._tabs[ControlWindow.CAMERAS].pressed.emit()
+	_check(control._save.is_visible_in_tree() and not control._take_down.is_visible_in_tree(), "a tab shows its own buttons")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(hud._follow_panel.visible and hud._follow_panel.champ == hud.following, "their panel shows")
@@ -132,6 +163,8 @@ func _graphics(hud: SpectatorHud) -> void:
 		await _wait(0.6)
 		_check(g._band.is_visible_in_tree() and g._band.board == what and not hud._board.visible, "%s takes the scoreboard's place" % what)
 		await _shot(what)
+	_check(g.press("bonds") == not MatchBonds.of(hud.voyagers()).is_empty(), "Bonds come up only when there are some")
+	g.take_down()
 	_check(not g.press("tower") and not g.press("ordnance") and g.offer().is_empty(), "nothing to explain before a tower is bought back")
 	var now := int(Game.match_time)
 	var happened := func() -> void:

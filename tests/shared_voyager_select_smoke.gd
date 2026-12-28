@@ -56,6 +56,16 @@ func run() -> void:
 	check(select._board.opponents.get_child_count() == 2 and select._bot_controls[2].size() == 3, "Delta stacks two opposing three-seat rosters")
 	check(not select._bot_controls[2][0].lane.visible, "Delta hides 5v5 lane choices")
 	check(bounds.encloses(on_screen(select, select._bot_controls[2][2].champ)), "Last Delta bot picker fits")
+	check(not select._random_box.visible, "Delta needs no Random Bot Voyagers box")
+	var delta_bots: Array = (select._bot_controls[0] + select._bot_controls[1] + select._bot_controls[2]).filter(func(b): return b != null)
+	check(delta_bots.size() == 8 and delta_bots.all(func(b): return b.champ.text == "Random" and not b.champ.disabled and b.portrait.voyager == null), "Every Delta bot seat starts on Random and can still be picked")
+	var mine: int = select._selected
+	var other := (mine + 1) % select._champions.size()
+	select._open_bot_picker(delta_bots[7].champ, 2, 2)
+	select._bot_picker.pick(other)
+	await settle()
+	check(select.bot_champions[2][2] == select._champions[other] and delta_bots[7].champ.text == select._champions[other].display_name and delta_bots[7].portrait.voyager == select._champions[other], "A Delta bot seat keeps the Voyager you pick")
+	check(delta_bots[6].champ.text == "Random", "The other Delta seats stay random")
 	select._filter.search.text = "does not match any voyager"
 	select._apply_filter()
 	check(select._start.disabled, "An empty normal grid disables Start")

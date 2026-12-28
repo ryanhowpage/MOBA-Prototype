@@ -11,7 +11,7 @@ func _ready() -> void:
 		var fs := 15 if delta_layout else 16
 		var facts_fs := 13 if delta_layout else 15
 		# In the mirrored layout only the towers border the name.
-		for facts in (["4 kills   12.5k   0 towers", "38 kills   128.4k   11 towers"] if delta_layout else ["0", "11"]):
+		for facts in (["4 kills   12.5k   0 towers", "38 kills   128.4k   11 towers"] if delta_layout else ["1 tower", "11 towers"]):
 			var width := SpectatorScoreboard._name_width(font, available, facts, facts_fs)
 			var used := font.get_string_size(facts, HORIZONTAL_ALIGNMENT_LEFT, -1, facts_fs).x
 			for team in ["Iron Comets", "W".repeat(20)]:

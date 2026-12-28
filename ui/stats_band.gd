@@ -7,7 +7,7 @@ extends BroadcastCanvas
 const SIZE := Vector2(1320, 256)
 const HEAD_H := 44.0
 const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage To Voyagers", "gold": "Gold Story",
-	"tower": "Tower Bought Back", "ordnance": "Team Ordnance"}
+	"tower": "Tower Bought Back", "ordnance": "Team Ordnance", "bonds": "Bonds In This Match"}
 const LEFT := HORIZONTAL_ALIGNMENT_LEFT
 const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 const CENTER := HORIZONTAL_ALIGNMENT_CENTER
@@ -33,6 +33,8 @@ func _draw() -> void:
 	head(24, HEAD_H / 2.0, 900, title, 24, DarkRelay.GOLD)
 	if board == "damage":
 		_key(SIZE.x - 24, HEAD_H / 2.0)
+	elif board == "bonds":
+		small(SIZE.x - 524, HEAD_H / 2.0, 500, "Look for these marks next to player names", 18, DarkRelay.TEXT_2, RIGHT)
 	else:
 		small(SIZE.x - 224, HEAD_H / 2.0, 200, BroadcastStats.clock(Game.match_time), 18, DarkRelay.TEXT_2, RIGHT)
 	var rows := BroadcastStats.players(hud.voyagers(), hud.stats())
@@ -51,6 +53,8 @@ func _draw() -> void:
 			_tower(rebuilt)
 		"ordnance":
 			_ordnance()
+		"bonds":
+			_bonds()
 
 
 ## Two numbers with their bars growing out from a label between them.
@@ -408,6 +412,39 @@ func _ordnance() -> void:
 			small(box.position.x + 8, y, box.size.x - 16, words, 20, DarkRelay.TRUE_TEXT if now or not gone else DarkRelay.TEXT_3, CENTER)
 	small(24, SIZE.y - 28, 560, "Each strike works once per match. Lit ones are still to come.", 20, DarkRelay.TRUE_TEXT)
 	small(600, SIZE.y - 28, SIZE.x - 624, said, 20, DarkRelay.TEXT_2, RIGHT)
+
+
+## Each marked bond: its mark, its players and what it does. Room for six.
+func _bonds() -> void:
+	var list := MatchBonds.of(hud.voyagers()).slice(0, 6)
+	var across := list.size() if list.size() <= 2 else 2 if list.size() <= 4 else 3
+	var down := ceili(list.size() / float(across)) if across > 0 else 0
+	var big := down == 1
+	for i in list.size():
+		var b: Dictionary = list[i]
+		var cell := Vector2(SIZE.x / across, (SIZE.y - HEAD_H) / down)
+		var at := Vector2((i % across) * cell.x, HEAD_H + (i / across) * cell.y)
+		var mid := at.y + cell.y / 2.0
+		if i % across > 0:
+			draw_line(Vector2(at.x, mid - cell.y * 0.35), Vector2(at.x, mid + cell.y * 0.35), DarkRelay.HULL_EDGE, 1.0)
+		var tint := MatchBonds.color(b.kind)
+		var r := 24.0 if big else 13.0
+		Champion.BOND_ICONS.draw(self, b.kind, Vector2(at.x + 24.0 + r, mid), r, tint)
+		var x := at.x + 40.0 + r * 2.0
+		# The faces share a third of the cell.
+		var side := minf(84.0 if big else 48.0, cell.x * 0.38 / b.members.size() - 6.0)
+		for c in b.members:
+			face(c, Rect2(x, mid - side / 2.0, side, side), Game.team_color(c.team))
+			x += side + 6.0
+		x += 12.0
+		var w := at.x + cell.x - x - 16.0
+		if big:
+			head(x, mid - 56, w, MatchBonds.title(b), 28, tint.lightened(0.15))
+			small(x, mid - 22, w, MatchBonds.who(b), 20, DarkRelay.TRUE_TEXT)
+			para(x, mid + 2, w, MatchBonds.about(b), 18, DarkRelay.TEXT_2)
+		else:
+			head(x, mid - 34, w, MatchBonds.title(b), 21, tint.lightened(0.15))
+			para(x, mid - 20, w, MatchBonds.about(b), 15, DarkRelay.TEXT_2)
 
 
 static func _count(n: int, thing: String) -> String:

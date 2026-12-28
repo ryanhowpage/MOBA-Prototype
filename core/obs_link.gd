@@ -9,10 +9,15 @@ extends Node
 ## scene, such as a caster desk, it leaves OBS alone. Scenes are found by name,
 ## so a caster can use their own; set_up() makes a collection with all six.
 ##
+## Set Up Scenes also gives each scene its look: the page of core/waiting_page.gd
+## on Waiting, and the casters' cameras where core/obs_looks.gd has them. A scene
+## the caster changed is never touched, and a camera they moved stays.
+##
 ## Talks obs-websocket 5, like the Relay Stream app (tools/stream_app/obs.go),
 ## with the port and password OBS keeps in its own settings file.
 
 signal changed
+signal _cameras_read
 
 const NODE_NAME := "ObsLink"
 const SETTINGS := "user://obs_link.cfg"
@@ -27,6 +32,8 @@ const SCENES := [WAITING, DRAFT, MATCH, REPLAY, RESULTS, STANDINGS]
 const PICTURE := "The Relay Broadcast Window"
 const SOUND := "The Relay Sound"
 const MIC := "Caster Microphone"
+const PAGE := "Waiting Page"
+const CAMERAS := ["Caster 1 Camera", "Caster 2 Camera"]
 const LEFT := "Set up stopped, as OBS moved to another scene collection. Press Set Up Scenes to finish"
 const RETRY_SECONDS := 3.0
 const ANSWER_SECONDS := 10.0
@@ -41,6 +48,10 @@ static var remote_file := ""
 ## How OBS captures a window: its source type. Linux only matters for tests.
 static var picture_kind := "window_capture" if OS.has_feature("windows") else "xcomposite_input"
 
+## The same for a webcam, and the setting that says which one.
+static var camera_kind := "dshow_input" if OS.has_feature("windows") else "v4l2_input"
+static var camera_field := "video_device_id" if OS.has_feature("windows") else "device_id"
+
 var on := false
 ## Linked, and OBS said which scenes it has.
 var ready_to_switch := false
@@ -51,6 +62,14 @@ var scene := ""
 var scenes: Array = []
 var collection := ""
 var setting_up := false
+## Each caster's name for the stream.
+var casters := ["", ""]
+## Each caster's webcam in OBS as OBS calls it, "" for none, and the webcams it
+## knows: [[name, value]].
+var webcams := ["", ""]
+var webcam_list: Array = []
+## Whether OBS has the sources for them, made by Set Up Scenes.
+var has_cameras := false
 
 var _ws: WebSocketPeer = null
 var _retry_left := 0.0
@@ -58,6 +77,12 @@ var _password := ""
 var _next_id := 0
 var _waiting := {}
 var _moment := ""
+## {scene: [{box, name}]}: the cameras standing where the app put them.
+var _shown := {}
+var _reading := false
+var _read_again := false
+var _three := false
+var _page_left := 0.0
 ## The caster opened another collection while the scenes were being made.
 var _left_ours := false
 
@@ -76,14 +101,22 @@ func _init() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)
 	on = bool(cfg.get_value("obs", "on", false))
+	for i in casters.size():
+		casters[i] = str(cfg.get_value("casters", str(i), ""))
 	note = "" if on else "Off"
+
+
+func _save() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("obs", "on", on)
+	for i in casters.size():
+		cfg.set_value("casters", str(i), casters[i])
+	cfg.save(SETTINGS)
 
 
 func set_on(value: bool) -> void:
 	on = value
-	var cfg := ConfigFile.new()
-	cfg.set_value("obs", "on", on)
-	cfg.save(SETTINGS)
+	_save()
 	_drop("" if on else "Off")
 	_retry_left = 0.0
 
@@ -126,7 +159,13 @@ func _process(delta: float) -> void:
 		_drop("OBS didn't accept its own password. Close OBS and open it again" if _ws.get_close_code() == WRONG_PASSWORD
 			else "OBS isn't open on this computer")
 		return
-	var now := moment(get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME))
+	var net: DedicatedServer = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
+	_page_left -= delta / maxf(Engine.time_scale, 0.01)
+	if _page_left <= 0.0 and has_looks():
+		_page_left = 1.0
+		var feed: EventFeed = get_tree().root.get_node_or_null(EventFeed.NODE_NAME)
+		WaitingPage.update(net, feed.data if feed != null else {})
+	var now := moment(net)
 	if now != _moment and ready_to_switch and not setting_up:
 		_moment = now
 		_switch()
@@ -146,6 +185,10 @@ func _switch() -> void:
 	if not got.ok:
 		_look_later()
 		return
+	if _moment == DRAFT and _three != _three_teams():
+		await _place_cameras()
+		if _ws != ws or setting_up:
+			return
 	scene = str(got.data.get("currentProgramSceneName", ""))
 	# The moment may have changed again while OBS answered: go to the newest.
 	# A collection made before the Standings scene shows it on the last one.
@@ -177,6 +220,8 @@ func _drop(why: String) -> void:
 	ready_to_switch = false
 	scene = ""
 	scenes = []
+	collection = ""
+	_shown = {}
 	_moment = ""
 	var asked := _waiting.values()
 	_waiting = {}
@@ -260,6 +305,9 @@ func _look() -> void:
 	collection = str(list.data.get("currentSceneCollectionName", ""))
 	scenes = got.data.get("scenes", []).map(func(s: Dictionary) -> String: return str(s.get("sceneName", "")))
 	scene = str(got.data.get("currentProgramSceneName", ""))
+	await _read_cameras()
+	if _ws != ws:
+		return
 	ready_to_switch = true
 	_tell()
 
@@ -351,6 +399,163 @@ class Reply extends RefCounted:
 		done.emit()
 
 
+# -------------------------------------------------------------- the cameras
+
+## Whether the collection the app made is open, so its looks are on the air.
+func has_looks() -> bool:
+	return _ws != null and collection == COLLECTION
+
+
+## Whether OBS shows one of the scenes the app made.
+static func on_our_scene(tree: SceneTree) -> bool:
+	var link: ObsLink = tree.root.get_node_or_null(NODE_NAME)
+	return link != null and link.has_looks() and link.scene in SCENES
+
+
+## The cameras OBS lays over the app's picture in `s`, as [{box, name}] with the
+## boxes of core/obs_looks.gd, for whoever draws that picture.
+static func cameras(tree: SceneTree, s: String) -> Array:
+	return tree.root.get_node(NODE_NAME)._shown.get(s, []) if on_our_scene(tree) else []
+
+
+func set_caster(i: int, text: String) -> void:
+	casters[i] = text.strip_edges().left(40)
+	_save()
+	for list: Array in _shown.values():
+		for cam: Dictionary in list:
+			if cam.who == i:
+				cam.name = casters[i]
+
+
+## Gives caster `i` the webcam `value`, or none.
+func set_webcam(i: int, value: String) -> void:
+	await _call("SetInputSettings", {"inputName": CAMERAS[i], "inputSettings": {camera_field: value}})
+	await _read_cameras()
+	_tell()
+
+
+## Reads which webcams are picked, in OBS or here, and stands them in their boxes.
+## One reading at a time: a call during another has it read once more, and
+## waits for that. What shows on air only changes once a reading is complete.
+func _read_cameras() -> void:
+	_read_again = true
+	if _reading:
+		await _cameras_read
+		return
+	_reading = true
+	while _read_again:
+		_read_again = false
+		await _read_once()
+	_reading = false
+	_cameras_read.emit()
+
+
+func _read_once() -> void:
+	var ws := _ws
+	var picked := ["", ""]
+	var list := []
+	var found := false
+	if collection == COLLECTION:
+		for i in CAMERAS.size():
+			var got := await _call("GetInputSettings", {"inputName": CAMERAS[i]})
+			if not got.ok:
+				continue
+			found = true
+			picked[i] = str(got.data.get("inputSettings", {}).get(camera_field, ""))
+			var listed := func(value: String) -> bool: return list.any(func(cam: Array) -> bool: return cam[1] == value)
+			# A webcam that is unplugged is only on the list of its own source.
+			if not list.is_empty() and (picked[i] == "" or listed.call(picked[i])):
+				continue
+			var items := await _call("GetInputPropertiesListPropertyItems", {"inputName": CAMERAS[i], "propertyName": camera_field})
+			for item: Dictionary in items.data.get("propertyItems", []):
+				var value := str(item.get("itemValue", ""))
+				if value != "" and not listed.call(value):
+					list.append([str(item.get("itemName", "")), value])
+			if picked[i] != "" and not listed.call(picked[i]):
+				list.append([picked[i], picked[i]])
+	if _ws != ws:
+		return
+	webcams = picked
+	webcam_list = list
+	has_cameras = found
+	if found:
+		await _place_cameras()
+	else:
+		_shown = {}
+
+
+static func _on_delta(net: DedicatedServer) -> bool:
+	return net != null and MatchSetup.teams_on(str(net.lobby.get("map", ""))) > 2
+
+
+func _three_teams() -> bool:
+	return _on_delta(get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME))
+
+
+## Moves the cameras to the boxes for how many there are. One the caster moved
+## or hid is left alone, and gets no frame.
+func _place_cameras() -> void:
+	var ws := _ws
+	_three = _three_teams()
+	var three := _three
+	var picked := webcams
+	# The map or a webcam may change while OBS answers; that call then places them.
+	var stale := func() -> bool: return _ws != ws or _three != three or webcams != picked
+	var used := range(CAMERAS.size()).filter(func(i: int) -> bool: return webcams[i] != "")
+	var video := await _call("GetVideoSettings")
+	if not video.ok:
+		return
+	var k := Vector2(video.data.baseWidth, video.data.baseHeight) / ObsLooks.DESIGN
+	var shown := {}
+	for s: String in [DRAFT, MATCH, STANDINGS]:
+		var got := await _call("GetSceneItemList", {"sceneName": s})
+		if not got.ok:
+			continue
+		shown[s] = []
+		var boxes := ObsLooks.boxes(s, used.size(), three)
+		for item: Dictionary in got.data.get("sceneItems", []):
+			var i := CAMERAS.find(item.get("sourceName", ""))
+			var order := used.find(i)
+			if i < 0 or order < 0 or order >= boxes.size() or not item.get("sceneItemEnabled", true):
+				continue
+			var now := _item_box(item)
+			if not ObsLooks.every_box(s).any(func(b: Rect2) -> bool: return _same(now, _scaled(ObsLooks.picture(b), k))):
+				continue
+			var want := _scaled(ObsLooks.picture(boxes[order]), k)
+			if stale.call():
+				return
+			if not _same(now, want):
+				await _put({"sceneName": s}, int(item.sceneItemId), want, true)
+			shown[s].append({"box": boxes[order], "name": casters[i], "who": i})
+	if stale.call():
+		return
+	for list: Array in shown.values():
+		for cam: Dictionary in list:
+			cam.name = casters[cam.who]
+	_shown = shown
+
+
+static func _scaled(r: Rect2, k: Vector2) -> Rect2:
+	return Rect2(r.position * k, r.size * k)
+
+
+static func _same(a: Rect2, b: Rect2) -> bool:
+	return a.position.distance_to(b.position) < 1.5 and a.size.distance_to(b.size) < 1.5
+
+
+static func _item_box(item: Dictionary) -> Rect2:
+	var t: Dictionary = item.get("sceneItemTransform", {})
+	return Rect2(t.get("positionX", 0.0), t.get("positionY", 0.0), t.get("boundsWidth", 0.0), t.get("boundsHeight", 0.0))
+
+
+## Stands an item in `box`: all of it, or filling the box with its edges cut off.
+func _put(key: Dictionary, item: int, box: Rect2, fill: bool) -> void:
+	await _call("SetSceneItemTransform", key.merged({"sceneItemId": item, "sceneItemTransform": {
+		"positionX": box.position.x, "positionY": box.position.y, "alignment": 5,
+		"boundsType": "OBS_BOUNDS_SCALE_OUTER" if fill else "OBS_BOUNDS_SCALE_INNER", "boundsAlignment": 0,
+		"boundsWidth": box.size.x, "boundsHeight": box.size.y, "cropToBounds": fill}}))
+
+
 # ---------------------------------------------------------- setting up OBS
 
 ## Makes the collection COLLECTION with the six scenes, or opens it and adds
@@ -407,15 +612,26 @@ func _set_up() -> String:
 		have[s.sceneName] = _scene_key(s.sceneName, s)
 	var inputs: Array = made.data.inputs.map(func(i: Dictionary) -> String: return i.inputName)
 	var size := Vector2(video.data.baseWidth, video.data.baseHeight)
+	WaitingPage.make()
+	var kept := PackedStringArray()
 	for s: String in SCENES:
+		var add := sources() + looks(s)
 		if s in have:
-			# An empty one is left from a set up that stopped halfway.
+			# An empty one is left from a set up that stopped halfway, and one
+			# without its look from an older version of this app.
 			var items := await _call("GetSceneItemList", have[s])
 			if not items.ok:
 				return items.why
-			if not items.data.get("sceneItems", []).is_empty():
-				continue
-		var problem := await _make_scene(s, have.get(s, {}), inputs, kinds.data.inputKinds, size)
+			var there: Array = items.data.get("sceneItems", [])
+			if not there.is_empty():
+				var names := there.map(func(i: Dictionary) -> String: return str(i.sourceName))
+				add = looks(s).filter(func(l: Array) -> bool: return not l[0] in names and l[1] in kinds.data.inputKinds)
+				if add.is_empty():
+					continue
+				if not _untouched(s, there, size):
+					kept.append(s)
+					continue
+		var problem := await _make_scene(s, have.get(s, {}), add, inputs, kinds.data.inputKinds, size)
 		if problem != "":
 			return problem
 	if not await _ours_open():
@@ -429,7 +645,25 @@ func _set_up() -> String:
 				await _call("RemoveScene", have[s])
 	if not await _ours_open():
 		return LEFT
-	return await _pick_window()
+	var unseen := await _pick_window()
+	if unseen == "" and not kept.is_empty():
+		return "The scenes are ready. You changed %s, so it stays as you made it" % " and ".join(kept)
+	return unseen
+
+
+## Whether the scene `s` still holds only what the app put there, its picture
+## where it was.
+static func _untouched(s: String, items: Array, size: Vector2) -> bool:
+	var ours := (sources() + looks(s)).map(func(l: Array) -> String: return l[0])
+	var seen := []
+	for item: Dictionary in items:
+		var n := str(item.get("sourceName", ""))
+		if not n in ours or n in seen or not item.get("sceneItemEnabled", true):
+			return false
+		if n == PICTURE and not _same(_item_box(item), Rect2(Vector2.ZERO, size)):
+			return false
+		seen.append(n)
+	return PICTURE in seen
 
 
 ## Whether COLLECTION is still the open one, and has been all along.
@@ -444,8 +678,8 @@ static func _scene_key(s: String, told: Dictionary) -> Dictionary:
 	return {"sceneUuid": told.sceneUuid} if told.has("sceneUuid") else {"sceneName": s}
 
 
-## Makes the scene `s` and fills it, or fills the empty one that `key` names.
-func _make_scene(s: String, key: Dictionary, inputs: Array, kinds: Array, size: Vector2) -> String:
+## Makes the scene `s`, or takes the one that `key` names, and puts `add` in it.
+func _make_scene(s: String, key: Dictionary, add: Array, inputs: Array, kinds: Array, size: Vector2) -> String:
 	if not await _ours_open():
 		return LEFT
 	if key.is_empty():
@@ -453,25 +687,27 @@ func _make_scene(s: String, key: Dictionary, inputs: Array, kinds: Array, size: 
 		if not created.ok:
 			return created.why
 		key = _scene_key(s, created.data)
-	for source: Array in sources():
+	for source: Array in add:
 		if not source[1] in kinds:
 			if source[0] == PICTURE:
 				return "This OBS can't capture windows. Install OBS Studio again from obsproject.com"
 			continue
 		if _left_ours:
 			return LEFT
-		var item: Dictionary
+		var item := {"ok": false}
 		if source[0] in inputs:
 			item = await _call("CreateSceneItem", key.merged({"sourceName": source[0]}))
-		else:
-			item = await _call("CreateInput", key.merged({"inputName": source[0], "inputKind": source[1], "inputSettings": source[2]}))
-			inputs.append(source[0])
+		# OBS still lists a source for a while after the caster removed it.
 		if not item.ok:
-			return item.why
-		if source[0] == PICTURE:
-			await _call("SetSceneItemTransform", key.merged({"sceneItemId": int(item.data.sceneItemId), "sceneItemTransform": {
-				"positionX": 0, "positionY": 0, "alignment": 5, "boundsType": "OBS_BOUNDS_SCALE_INNER", "boundsAlignment": 0,
-				"boundsWidth": size.x, "boundsHeight": size.y}}))
+			item = await _call("CreateInput", key.merged({"inputName": source[0], "inputKind": source[1], "inputSettings": source[2]}))
+		if not item.ok:
+			return "OBS is still clearing away the old %s. Close OBS, open it again and press Set Up Scenes" % source[0] if source[0] in inputs else item.why
+		inputs.append(source[0])
+		if source[0] in [PICTURE, PAGE]:
+			await _put(key, int(item.data.sceneItemId), Rect2(Vector2.ZERO, size), false)
+		elif source[0] in CAMERAS:
+			var boxes := ObsLooks.boxes(s, CAMERAS.size())
+			await _put(key, int(item.data.sceneItemId), _scaled(ObsLooks.picture(boxes[CAMERAS.find(source[0])]), size / ObsLooks.DESIGN), true)
 	return ""
 
 
@@ -486,6 +722,19 @@ static func sources() -> Array:
 			[SOUND, "wasapi_process_output_capture", {"priority": 2}],
 			[MIC, "wasapi_input_capture", {"device_id": "default"}]]
 	return [[PICTURE, picture_kind, {"show_cursor": false}], [MIC, "pulse_input_capture", {"device_id": "default"}]]
+
+
+## What the scene `s` has on top of that, in the same form. A camera shows
+## nothing until the caster picks a webcam for it.
+static func looks(s: String) -> Array:
+	match s:
+		WAITING:
+			return [[PAGE, "browser_source", {"is_local_file": true, "local_file": WaitingPage.file(), "width": 1920, "height": 1080, "css": ""}]]
+		MATCH:
+			return [[CAMERAS[0], camera_kind, {}]]
+		DRAFT, STANDINGS:
+			return CAMERAS.map(func(n: String) -> Array: return [n, camera_kind, {}])
+	return []
 
 
 ## Points the picture and the sound at the Broadcast Window.
