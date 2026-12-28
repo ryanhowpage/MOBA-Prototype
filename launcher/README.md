@@ -72,8 +72,8 @@ your own matches and of work on the game, as the Relay Stream app did. Play
 shows only on a PC where Relay Stream was used, or when the app was started once
 with `-play`; everybody else sees only Cast.
 
-To try a build before it is published, add `-X main.testCopy=1` to its ldflags:
-it is called "Test Copy" and never replaces itself with the published app. Put
+To try a build before it is published, run `./build.sh test`: the copy
+is called "Test Copy" and never replaces itself with the published app. Put
 it next to the installed `RelaySpectator.exe` to use the same games.
 
 ## The Relay Replays
@@ -247,7 +247,7 @@ keys): files are written there, and a launcher with a `launcher.cfg` line
 
 ```
 cd launcher
-./build.sh            # Go 1.26+; writes build/RelayLauncher.exe
+./build.sh            # Go 1.26+ and windres; writes the three Windows apps to build/
 go test ./...         # updater tests (install, incremental update, damaged
                       # downloads, unsafe paths, no update while running)
 ```

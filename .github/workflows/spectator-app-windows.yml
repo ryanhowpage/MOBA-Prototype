@@ -32,17 +32,15 @@ jobs:
           cache-dependency-path: launcher/go.sum
       - name: Build
         working-directory: launcher
-        env: {GOOS: windows, GOARCH: amd64, CGO_ENABLED: "0", GOTOOLCHAIN: go1.27.5}
+        env: {GOTOOLCHAIN: go1.27.5}
         run: |
-          sudo apt-get update -q && sudo apt-get install -qy ffmpeg
-          sh stream/assets.sh
-          test -s stream/overlay/music/idle.ogg
-          go build -trimpath -tags studio -ldflags "-H windowsgui -s -w -X main.flavor=spectator -X main.testCopy=1" -o /tmp/RelaySpectator-Test.exe .
-          sha256sum /tmp/RelaySpectator-Test.exe
+          sudo apt-get update -q && sudo apt-get install -qy ffmpeg llvm-18
+          ./build.sh test
+          sha256sum build/RelaySpectator-Test.exe
       - uses: actions/upload-artifact@v4
         with:
           name: test-copy
-          path: /tmp/RelaySpectator-Test.exe
+          path: launcher/build/RelaySpectator-Test.exe
           retention-days: 1
   open:
     runs-on: windows-latest
