@@ -238,9 +238,24 @@ func _draw() -> void:
 		draw_texture_rect(_art, Rect2(Vector2.ZERO, size), false)
 	else:
 		_draw_ground(scale_x)
+	_draw_side_lane()
 	_draw_marks(scale_x, pits)
 	if guide_path.size() > 1:
 		_draw_guide()
+
+
+## Last team standing on The Delta: a line down the middle of the long side
+## lane, each half in the color of the team that sends waves from that end.
+func _draw_side_lane() -> void:
+	var side := Game.side_lane()
+	if side == null:
+		return
+	var half := side.length() * 0.5
+	for t in [side.team_a, side.team_b]:
+		var pts := PackedVector2Array()
+		for p in BaseWalls.sub_path(side.points, 0.0 if t == side.team_a else half, half if t == side.team_a else side.length()):
+			pts.append(to_map(p))
+		draw_polyline(pts, Color(Game.team_color(t), 0.75), 2.0, true)
 
 
 ## The dashes keep their length around the lane's corners.

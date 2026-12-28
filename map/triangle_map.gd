@@ -69,8 +69,14 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
 	DeltaLook.base_walls(parent)
 	DeltaLook.light(parent)
+	var strips: Array = []
 	for i in lanes.size():
-		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i))
+		strips.append(_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i)))
+	if Game.presentation:
+		var side_strip := SideLaneStrip.new()
+		side_strip.name = "SideLaneStrip"
+		side_strip.strips = strips
+		parent.add_child(side_strip)
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in Game.TEAMS:
@@ -342,9 +348,9 @@ const DECK_PLAZA_RADIUS := 19.2
 ## Lane plating as on the 5v5 map: one unbroken ribbon per lane with round
 ## bends (map/lane_ribbon.gd). The edge strips take the color of the end of
 ## the lane they are nearer, with the signal-white line at the midpoint.
-static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> MeshInstance3D:
 	if not Game.presentation:
-		return  # The dedicated server draws nothing.
+		return null  # The dedicated server draws nothing.
 	var mi := MeshInstance3D.new()
 	mi.name = "LaneStrip%d" % index
 	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
@@ -352,6 +358,7 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 	mi.material_override = DeltaLook.lane_material(lane)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
+	return mi
 
 
 static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:
