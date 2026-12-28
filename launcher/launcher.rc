@@ -1,11 +1,22 @@
-// Windows resources for RelayLauncher.exe: icon (id 1, used for the window
-// too), manifest and version info. Rebuild the .syso with build.sh.
+// build.sh supplies the version and selects the app for each Windows build.
+#define STRINGIFY(x) #x
+#define VERSION_TEXT STRINGIFY_VERSION(APP_VERSION)
+#define STRINGIFY_VERSION(x) STRINGIFY(x)
+#ifdef SPECTATOR
+#define DESCRIPTION "The Relay Spectator"
+#define FILENAME "RelaySpectator.exe"
+#define APPNAME "RelaySpectator"
+#else
+#define DESCRIPTION "The Relay Launcher"
+#define FILENAME "RelayLauncher.exe"
+#define APPNAME "RelayLauncher"
+#endif
 1 ICON "icon.ico"
 1 24 "launcher.manifest"
 
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION VERSION_NUMBERS
+PRODUCTVERSION VERSION_NUMBERS
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -13,12 +24,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "The Relay Launcher"
-      VALUE "FileVersion", "1.0.0"
+      VALUE "FileDescription", DESCRIPTION
+      VALUE "FileVersion", VERSION_TEXT
       VALUE "ProductName", "The Relay"
-      VALUE "ProductVersion", "1.0.0"
-      VALUE "OriginalFilename", "RelayLauncher.exe"
-      VALUE "InternalName", "RelayLauncher"
+      VALUE "ProductVersion", VERSION_TEXT
+      VALUE "OriginalFilename", FILENAME
+      VALUE "InternalName", APPNAME
     END
   END
   BLOCK "VarFileInfo"

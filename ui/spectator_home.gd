@@ -37,6 +37,7 @@ var _matches_note := DarkRelay.label("Looking for matches…", DarkRelay.FS_SMAL
 var _replays_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _status := DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 var _cancel: Button
+var _delete_all: Button
 var _obs: ObsLink
 var _obs_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _obs_on: Button
@@ -154,6 +155,9 @@ func _build() -> void:
 	live.add_child(_matches)
 	page.add_child(live.get_meta("panel"))
 	var replays := _panel("Replays", _replays_note, _button("Open A Replay File", _pick_file))
+	_delete_all = _button("Delete All", _ask_delete_all)
+	_delete_all.tooltip_text = "Deletes the replays saved on this computer. The server keeps its own."
+	_replays_note.add_sibling(_delete_all)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -334,8 +338,9 @@ func _button(text: String, action: Callable) -> Button:
 	return b
 
 
-## One match or replay: the map, a title over a caption, a few words and a button.
-func _row(map: String, title: Control, caption: String, words: String, action: Button) -> Control:
+## One match or replay: the map, a title over a caption, a few words and a button,
+## with a second one before it if there is one.
+func _row(map: String, title: Control, caption: String, words: String, action: Button, second: Button = null) -> Control:
 	var well := PanelContainer.new()
 	var box := DarkRelay.inset_style()
 	box.set_content_margin_all(DarkRelay.SP_2)
@@ -360,6 +365,9 @@ func _row(map: String, title: Control, caption: String, words: String, action: B
 	text.add_child(under)
 	row.add_child(text)
 	row.add_child(DarkRelay.label(words, DarkRelay.FS_SUB))
+	if second != null:
+		second.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(second)
 	action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	action.custom_minimum_size.x = 140.0
 	row.add_child(action)
@@ -455,6 +463,7 @@ func _show_busy() -> void:
 	for list in [_matches, _replays, _cup.rows]:
 		for b in list.find_children("*", "Button", true, false):
 			b.disabled = is_busy() or not b.get_meta("ready", true)
+	_delete_all.disabled = is_busy()
 
 
 func _stop_trying() -> void:
@@ -583,6 +592,7 @@ func replay_rows() -> Array:
 
 func _show_replays() -> void:
 	_clear(_replays)
+	_delete_all.visible = not ReplayRecorder.list(REPLAY_DIR).is_empty()
 	var rows := replay_rows()
 	_replays_note.text = "Matches recorded on the server and on this computer" if not rows.is_empty() \
 			else "No replays yet. Open a .rrep file, or come back after a recorded match."
@@ -600,12 +610,14 @@ func _replay_row(r: Dictionary) -> Control:
 	var caption := MatchSetup.map_title(map) + (" · " + when if when != "" else "")
 	var words := ""
 	var button: Button
+	var delete: Button = null
 	var old: bool = about.has("protocol") and int(about.protocol) != DedicatedServer.PROTOCOL_VERSION
 	if r.path == "":
 		words = "%.1f MB" % (r.bytes / 1048576.0)
 		button = _button("Download And Play", _download.bind(r.name))
 	else:
 		button = _button("Play", _play.bind(r.path))
+		delete = _button("Delete", _ask_delete.bind(r, MatchSetup.map_title(map) + (" · " + when if when != "" else "")))
 	if r.about is Dictionary and about.is_empty():
 		caption += " · This file can't be read"
 	elif old:
@@ -617,7 +629,7 @@ func _replay_row(r: Dictionary) -> Control:
 	if float(about.get("seconds", 0.0)) > 0.0:
 		words = "%d:%02d" % [int(about.seconds) / 60, int(about.seconds) % 60]
 	button.set_meta("ready", not old and not (r.about is Dictionary and about.is_empty()))
-	return _row(map, _teams_title(about, map), caption, words, button)
+	return _row(map, _teams_title(about, map), caption, words, button, delete)
 
 
 ## "Deep Field vs Red Shift", each in its team's color.
@@ -665,6 +677,52 @@ func _play(path: String) -> void:
 	var why := ReplayPlayer.play(get_tree(), path)
 	if why != "":
 		_say(why, true)
+
+
+func _ask_delete(r: Dictionary, title: String) -> void:
+	var question := "Delete this replay?\n%s · %s\nIt goes to your Recycle Bin." % [title, DeleteReplaysPrompt.size_text([r])]
+	if _shared.any(func(s: Dictionary) -> bool: return s.name == r.name):
+		question += "\nThe server has it too, so you can download it again for now."
+	_ask([r], question)
+
+
+## Every replay saved here, the ones too old to play and past the list's end too.
+func _ask_delete_all() -> void:
+	var files := ReplayRecorder.list(REPLAY_DIR)
+	if files.size() == 1:
+		_ask(files, "Delete the only replay on this computer?\nIt takes up %s and goes to your Recycle Bin." % DeleteReplaysPrompt.size_text(files))
+	elif not files.is_empty():
+		_ask(files, "Delete all %d replays on this computer?\nThey take up %s and go to your Recycle Bin.\nReplays on the server stay there." % [
+			files.size(), DeleteReplaysPrompt.size_text(files)])
+
+
+func _ask(files: Array, question: String) -> void:
+	if is_busy() or get_node_or_null("DeletePrompt") != null:
+		return
+	var prompt := DeleteReplaysPrompt.new(files, question)
+	prompt.name = "DeletePrompt"
+	prompt.before = _stop_reading
+	prompt.finished.connect(_deleted)
+	add_child(prompt)
+
+
+## Windows won't delete a file that the list is still being read from.
+func _stop_reading() -> void:
+	if _task < 0:
+		return
+	_stop = true
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_stop = false
+
+
+func _deleted(count: int, failed: int) -> void:
+	if failed > 0:
+		_say("%d replay%s couldn't be deleted. Close any other program that has %s open and try again." % [
+			failed, "" if failed == 1 else "s", "it" if failed == 1 else "them"], true)
+	else:
+		_say("Replay deleted." if count == 1 else "%d replays deleted." % count)
+	_look_for_replays()
 
 
 func _download(file: String) -> void:

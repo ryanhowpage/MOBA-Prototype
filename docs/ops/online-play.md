@@ -198,7 +198,10 @@ The online loading card shows the spells and relics chosen in the current draft.
   replay file (`--replay-dir`, default the server's `user://replays`; files
   end in `.rrep`). Copy them into your own game's replays folder and open
   Play > Online > **Replays**: the list shows the newest first, and a click
-  plays one in the spectator view with every spectator tool. **K** pauses,
+  plays one in the spectator view with every spectator tool. **Delete** beside a
+  replay, or **Delete All**, moves the files on your computer to the Recycle Bin
+  after asking; the Relay Spectator's Replays list has both too, and a server's
+  own recordings are never touched. **K** pauses,
   **J** and **L** go ten seconds back or ahead, **[** and **]** change the
   speed (0.25x to 8x), Esc leaves. Drag the bar at the bottom to any moment;
   its gold stars are the match's Top Plays (`net/top_plays.gd`). A replay plays only on a build with
@@ -299,4 +302,7 @@ The dedicated server adds these fields to each matched player row in the result 
 | --- | --- |
 | `buys` | Pairs of match seconds and item ID. The server samples inventory once per second, so several additions can share a time. Completed recipes count when the result appears. Sales and consumed components have no separate entries. |
 | `gold_by_minute` | Cumulative gold earned at each whole minute, starting at minute one. Subtract adjacent values to get earnings during a minute. |
+| `gold_by_source` | Gold earned per source (`minion`, `camp`, `kill`, `passive` and so on), in whole gold. Sources that paid nothing are left out. `MatchStats.GOLD_SOURCES` lists them all. |
 | `played_by_person` | True if a person controlled the Voyager during the match, even if a bot later took over. |
+
+Each team's entry also has `pool_gold_by_source`: the same, for the gold its shared pool took in.

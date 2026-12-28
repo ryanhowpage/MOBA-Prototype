@@ -290,6 +290,22 @@ func _replays_esc() -> void:
 	menu._show_replays()
 	await _frames(1)
 	_check(menu._replay_box.visible, "Replays screen is open")
+	_check(not menu._replay_delete_all.visible, "with no replays there is no Delete All")
+	DirAccess.make_dir_recursive_absolute(menu.REPLAY_DIR)
+	for i in 3:
+		FileAccess.open("%s/replay_2026-12-0%dT10-00-00_prime.rrep" % [menu.REPLAY_DIR, i + 1], FileAccess.WRITE).store_string("junk")
+	menu._show_replays()
+	await _frames(2)
+	_check(screen.encloses(menu._replay_delete_all.get_parent().get_global_rect()), "the Replays footer fits with Delete All")
+	menu._replay_list.get_child(0).get_child(1).pressed.emit()
+	menu.get_node("DeletePrompt").find_child("Delete", true, false).pressed.emit()
+	await _frames(2)
+	_check(not FileAccess.file_exists(menu.REPLAY_DIR + "/replay_2026-12-03T10-00-00_prime.rrep") and menu._replay_list.get_child_count() == 2,
+		"Delete removes that replay only")
+	menu._replay_delete_all.pressed.emit()
+	menu.get_node("DeletePrompt").find_child("DeleteAll", true, false).pressed.emit()
+	await _frames(2)
+	_check(ReplayRecorder.list(menu.REPLAY_DIR).is_empty() and menu._status.text == "2 Replays Deleted.", "Delete All removes the rest")
 	var esc := InputEventAction.new()
 	esc.action = "main_menu"
 	esc.pressed = true

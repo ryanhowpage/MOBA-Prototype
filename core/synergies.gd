@@ -342,7 +342,7 @@ func has_mark(target, key: String) -> bool:
 
 
 func gold(champ, amount: float) -> void:
-	Game.award_gold(champ, amount, false)
+	Game.award_gold(champ, amount, false, "bond")
 
 
 func arm(champ, ability_name: String, key: String, window_s: float) -> void:
