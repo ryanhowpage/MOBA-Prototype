@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -76,7 +77,9 @@ func TestSlowDownloadSwitchesConnection(t *testing.T) {
 				defer srv.Close()
 				sum := sha256.Sum256(good)
 				c := &Channel{BaseURL: srv.URL + "/", slowWindow: 300 * time.Millisecond}
-				c.Client = newClient()
+				if h2 {
+					c.Client = newClient()
+				}
 				dest := filepath.Join(t.TempDir(), "file")
 				var done atomic.Int64
 				err := c.fetchObject(File{Path: "game", Size: int64(len(good)), SHA256: hex.EncodeToString(sum[:])}, dest, &done)
@@ -93,6 +96,15 @@ func TestSlowDownloadSwitchesConnection(t *testing.T) {
 				}
 				if tc.speeds[0] == crawl && tc.conns > 1 && starts[1] == "" {
 					t.Fatal("started over")
+				}
+				if tc.name == "crawls once" {
+					// The next file goes straight to the good connection.
+					mu.Unlock()
+					err := c.fetchObject(File{Path: "next", Size: int64(len(good)), SHA256: hex.EncodeToString(sum[:])}, dest+"2", &done)
+					mu.Lock()
+					if err != nil || len(conns) != tc.conns {
+						t.Fatalf("next file: %v, %d connections", err, len(conns))
+					}
 				}
 			})
 		}
@@ -130,4 +142,23 @@ func (w *slowWriter) Write(p []byte) (int, error) {
 		}
 	}
 	return sent, nil
+}
+
+// A server that answers and then never sends anything ends in an error.
+func TestSilentServerGivesUp(t *testing.T) {
+	var tries atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tries.Add(1)
+		w.Header().Set("ETag", `"a"`)
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	c := &Channel{BaseURL: srv.URL + "/", slowWindow: 50 * time.Millisecond}
+	var done atomic.Int64
+	err := c.fetchObject(File{Path: "game", Size: 1000, SHA256: strings.Repeat("a", 64)}, filepath.Join(t.TempDir(), "file"), &done)
+	if err == nil || tries.Load() != retries || done.Load() != 0 {
+		t.Fatalf("error %v after %d tries, progress %d", err, tries.Load(), done.Load())
+	}
 }

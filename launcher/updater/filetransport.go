@@ -42,6 +42,7 @@ var fileAwareClient = newClient()
 // newClient has connections of its own, shared with no other client.
 func newClient() *http.Client {
 	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = 30 * time.Second
 	t.RegisterProtocol("file", fileTransport{})
 	return &http.Client{Transport: t}
 }
