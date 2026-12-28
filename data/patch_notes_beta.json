@@ -256,6 +256,7 @@
 			"Systems: Being moved by Ansible's Swap or Redshift's Light Delay now interrupts recalls and other channels.",
 			"Systems: Delayed attacks, abilities, and minion waves now wait for play to resume when a match is paused.",
 			"Systems: Roots and other movement restrictions now stop Flock Strike and Grapnel Launcher from starting a dash after you cast.",
+			"Systems: Bots no longer stand still facing each other when two enemy towers are close together.",
 			"Systems: The game does less work behind the scenes: bots, the match server, menus and Voyager models all run a little lighter, and the download no longer carries about 13 MB of old Voyager bodies and 155 sounds that never played."
 		]},
 		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
