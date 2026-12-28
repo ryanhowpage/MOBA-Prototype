@@ -343,10 +343,11 @@ func _place(delta: float) -> void:
 	_band.size = StatsBand.SIZE
 	_band.scale = Vector2(k, k)
 	_band.position = Vector2((view.x - StatsBand.SIZE.x * k) / 2.0, view.y - StatsBand.SIZE.y * k - hud.bottom_margin())
-	_stands.size = StandsPanel.SIZE
-	_stands.scale = Vector2(s, s) * (minf(1.0, (box.position.y - 212.0) / StandsPanel.SIZE.y) if _caster.visible else 1.0)
 	# Clear of the followed player's panel, which may have a line for bonds.
-	_stands.position = Vector2(24 * s, maxf(200 * s, hud.follow_bottom() + 8.0))
+	var top := maxf(200.0 * s, hud.follow_bottom() + 8.0)
+	_stands.size = StandsPanel.SIZE
+	_stands.scale = Vector2(s, s) * (minf(1.0, (box.position.y - 12.0 - top / s) / StandsPanel.SIZE.y) if _caster.visible else 1.0)
+	_stands.position = Vector2(24 * s, top)
 	for board: Control in [_caster, _standings, _mvp]:
 		fit(board, view)
 
