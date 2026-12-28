@@ -1,6 +1,14 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-28","title":"New passives for Coupler, Photon and Salvor","notes":[
+			"Coupler: New passive, Right Of Way. He walks through minions. After 3 s of moving, his next attack rams its target back 1.5 m for 30 (+5 per level) bonus kinetic damage.",
+			"Coupler: His old passive, Slack, is now part of Hitch Chain (Q). Linked enemies share stuns, roots, slows and knock-ups for 30 / 35 / 40 / 45% of their duration (was 40%). Runaway Train's links use Hitch Chain's rank. Tight Links raises it to 45 / 50 / 55 / 60% (was 55%).",
+			"Photon: New passive, Focal Length. Attacks deal more damage the farther away the target is: none within 2 m, up to 12% at 5.8 m or more.",
+			"Photon: Her old passive, Reflection, is now part of Place Mirror (Q). Attacks that pass a mirror bounce from it for 35 / 40 / 45 / 50% damage (was 50%). Focus still adds a second bounce.",
+			"Salvor: New passive, Scrap Plating, replaces Heavy Haul. Each time Salvor or an ally stuns, roots or slows an enemy Voyager within 8 m of Salvor, Salvor gains a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. The same enemy gives at most one plate per second. Salvor's abilities no longer slow by 30% for 1.5 s.",
+			"All three have new icons, effects and sounds."
+		]},
 		{"date":"2026-12-26","title":"234 more skins: every Voyager now has one in all four tiers","notes":[
 			"New: 98 more skins, so every Voyager now has both a Dock and an Orbit skin. Dock skins add new gear, like Null's Bed Sheet Ghost, Torque's Hand Mixer and Bulkhead's Refrigerator. Orbit skins change the whole outfit, effect colors, recall and death, like Q.U.I.N.N.'s Taco Truck, Lumen's Jellyfish and Wane's Sleep Walker. DEV testers can wear them all; they are not for sale.",
 			"New: 62 more Deep Space skins, so every Voyager now has one of those too. Each has its own model, ability effects, sounds, walk, recall and death, like Coupler's Ghost Train, Bulkhead's Bank Vault, Drogue's Owl Strike and Geyser's Hot Spring Monkey. A banner and a title come with each.",
