@@ -171,7 +171,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	var life := 2.0 if own else 3.0
 	if not own and _ok_kit(src):
 		life = src.abilities["W"].duration
-	var stay := AbilityFx.attach_root(u, life)
+	var stay := AbilityFx.attach_root(u, life) if own else OrbitFx.wear(u, "CoOrbitShield", life, true)
 	if stay == null:
 		return true
 	var count := 3 if own else 7

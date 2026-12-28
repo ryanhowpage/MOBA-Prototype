@@ -22,10 +22,9 @@ static func catalog() -> Dictionary:
 		if d is Dictionary:
 			_catalog = d
 			# What comes with a skin waits for that skin.
-			for id: String in VoyagerSkins.every():
-				if not VoyagerSkins.catalog().has(id):
-					for kind: String in WITH_SKIN:
-						_catalog[kind].erase(id)
+			for id in VoyagerSkins.unfinished():
+				for kind: String in WITH_SKIN:
+					_catalog[kind].erase(id)
 	return _catalog
 
 

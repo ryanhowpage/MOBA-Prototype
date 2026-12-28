@@ -239,7 +239,8 @@ func _kessler() -> void:
 	reset(all)
 	var q: AbilityData = k.abilities["Q"]
 	AbilityRunner.hit(k, e1, 10.0, q)
-	check(k.passive_stacks == 1, "Cascade: an ability hit on a Voyager adds a shard")
+	await frames(2)
+	check(k.passive_stacks == 1, "D25 Cascade: an ability hit on a Voyager adds a shard")
 	var hp1 := e1.hp
 	AbilityRunner.hit(k, e1, 10.0, q)
 	var bonus: float = k.passive_value("amount") + k.passive_value("ap_ratio") * k.ability_power

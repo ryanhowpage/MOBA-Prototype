@@ -37,7 +37,14 @@ func _build() -> void:
 	})
 
 
+var _placement_time := -1.0
+
+
 func _pose(delta: float) -> void:
+	if recalling and _placement_time < 0.0:
+		_placement_time = time - recall_t
+	elif not recalling and recall_w <= 0.0:
+		_placement_time = -1.0
 	if time > 0.0:
 		for piece in _debris:
 			piece.scale = Vector3.ONE
@@ -96,7 +103,11 @@ func _place(i: int, at: Vector3, weight: float, size: float) -> void:
 	var part_node := _debris[i]
 	var radius := 0.9 + 0.15 * (i % 2)
 	var here := part_node.position + part_node.basis.x * radius
-	part_node.rotation.y = lerp_angle(part_node.rotation.y, 0.0, weight)
+	# Choose the turn at the start of this placement, not once per frame.
+	var rate := 0.5 if i % 2 == 0 else -0.4
+	var start := (_placement_time if _placement_time >= 0.0 else time) * rate + i * 1.6
+	var turn := roundf(start / TAU) * TAU
+	part_node.rotation.y = lerpf(part_node.rotation.y, turn, weight)
 	part_node.scale = Vector3.ONE * lerpf(1.0, size, weight)
 	part_node.position = here.lerp(at, weight) - part_node.basis.x * radius
 

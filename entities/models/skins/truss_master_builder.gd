@@ -122,9 +122,9 @@ func _pack_frame(fold: float) -> void:
 	_scaffold.rotation = Vector3(-0.69 * fold, 0, 0)
 	_scaffold.scale = Vector3.ONE * (1.0 - 0.999 * fold)
 	_castle.scale = Vector3.ONE * (1.0 - 0.999 * fold)
-	_castle_top.scale.y = maxf(0.001, 1.0 - 2.0 * fold)
+	_castle_top.scale.y *= maxf(0.001, 1.0 - 2.0 * fold)
 	for i in 4:
-		_towers[i].scale.y = 1.0 - 0.999 * smoothstep(0.09 * i, 0.5 + 0.09 * i, fold)
+		_towers[i].scale.y *= 1.0 - 0.999 * smoothstep(0.09 * i, 0.5 + 0.09 * i, fold)
 	_bucket.rotation = Vector3.ZERO
 
 

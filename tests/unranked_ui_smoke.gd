@@ -46,7 +46,7 @@ func _run() -> void:
 	_client = RankedClient.instance(get_tree())
 	_client.set_process(false)
 	await _open_menu()
-	_menu._show_list(_menu._play_box)
+	_menu._show_list()
 	_give(Ranked.answer({"open": false, "closed": "off"}))
 	_check(not _menu._unranked_button.visible and _menu._online_button.text == "Online", "no Unranked button while its queue is switched off")
 	_check(_client._pause() == INF, "and nothing to ask the service for")

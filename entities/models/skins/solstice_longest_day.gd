@@ -138,10 +138,17 @@ func _pose(delta: float) -> void:
 
 
 func _sleeves(lag: float, left: float, right: float) -> void:
-	var l := clampf(-0.55 * arm_l.rotation.x, -0.4, 1.0)
-	var r := clampf(-0.55 * arm_r.rotation.x, -0.4, 1.0)
-	_sleeve_l.rotation = Vector3(l + lag, 0, -0.3 * arm_l.rotation.z)
-	_sleeve_r.rotation = Vector3(r - lag, 0, -0.3 * arm_r.rotation.z)
+	# The arm's Euler decomposition flips as the hands meet overhead.
+	# Follow its down axis, which stays continuous through that pose.
+	var w := ease01(recall_w)
+	var left_axis := arm_l.basis.y.normalized()
+	var right_axis := arm_r.basis.y.normalized()
+	var l := clampf(-0.55 * asin(clampf(left_axis.z, -1.0, 1.0)), -0.4, 1.0)
+	var r := clampf(-0.55 * asin(clampf(right_axis.z, -1.0, 1.0)), -0.4, 1.0)
+	l = lerpf(clampf(-0.55 * arm_l.rotation.x, -0.4, 1.0), l, w)
+	r = lerpf(clampf(-0.55 * arm_r.rotation.x, -0.4, 1.0), r, w)
+	_sleeve_l.rotation = Vector3(l + lag, 0, 0.3 * lerpf(-arm_l.rotation.z, left_axis.x, w))
+	_sleeve_r.rotation = Vector3(r - lag, 0, 0.3 * lerpf(-arm_r.rotation.z, right_axis.x, w))
 	_sleeve_l_low.rotation = Vector3(0.35 * l + left + 0.12 * move_blend, 0, 0)
 	_sleeve_r_low.rotation = Vector3(0.35 * r + right + 0.12 * move_blend, 0, 0)
 

@@ -52,8 +52,8 @@ func _has_ally() -> bool:
 	var w := _watch()
 	if w == null or not is_instance_valid(w.champ):
 		return false
-	for u in Game.units:
-		if is_instance_valid(u) and u != w.champ and u is Champion and u.team == w.champ.team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u != w.champ and u.team == w.champ.team:
 			return true
 	return false
 
@@ -88,6 +88,11 @@ func _index_at(p: Vector2) -> int:
 		if _slot_rect(i, a.size()).grow(1.0).has_point(p):
 			return i
 	return -1
+
+
+## Leave the unused part of the strip open to world orders.
+func _has_point(point: Vector2) -> bool:
+	return _index_at(point) >= 0
 
 
 func _gui_input(event: InputEvent) -> void:

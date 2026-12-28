@@ -31,7 +31,7 @@ Usage:
   python tools/launcher_publish.py build --channel beta --dir builds/BETA-nebula-touched/MOBA-BETA-windows/MOBA-BETA \
       --exe MOBA-BETA.exe --notes data/patch_notes_beta.json
   python tools/launcher_publish.py build --channel main ... --live-approved   # only on Ryan's go-ahead
-  python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe
+  python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe --version 1.1.0  # match Version in launcher/app.go
   python tools/launcher_publish.py rollback --channel beta --version beta-20261130-1910
   python tools/launcher_publish.py status
 
@@ -47,6 +47,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -225,8 +226,10 @@ def exists(cfg, key):
 
 def get_json(cfg, key):
     status, out = s3_request(cfg, "GET", key)
-    if status != 200:
+    if status == 404:
         return None
+    if status != 200:
+        sys.exit("Could not read %s (HTTP %s)." % (key, status))
     return json.loads(out.decode("utf-8"))
 
 
@@ -376,6 +379,8 @@ def cmd_build(args, cfg):
 
 
 def cmd_launcher(args, cfg):
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", args.version or ""):
+        sys.exit("--version must be a dotted number, for example 1.1.0.")
     folder = args.app
     path = os.path.abspath(args.file)
     if FORBIDDEN_EXE_TEXT in os.path.basename(path):
@@ -384,14 +389,26 @@ def cmd_launcher(args, cfg):
     if args.dry_run:
         print(f)
         return
-    if args.skip_if_same and args.version:
-        have = get_json(cfg, folder + "/latest.json")
-        if have and have.get("version") == args.version:
+    have = get_json(cfg, folder + "/latest.json")
+    if have:
+        current = have["version"]
+        if current == args.version:
+            if not args.skip_if_same and have.get("sha256") != f["sha256"]:
+                sys.exit("A different %s file is already published as %s. Choose a new version."
+                         % (folder, current))
             print("%s %s is already published; nothing to do." % (folder.title(), args.version))
             return
+        try:
+            older = tuple(map(int, (args.version or "").split("."))) < tuple(map(int, current.split(".")))
+        except ValueError:
+            sys.exit("Cannot compare %s versions %r and %r." % (folder, args.version, current))
+        if older and not args.rollback:
+            sys.exit("Refusing to downgrade %s from %s to %s without --rollback." % (folder, current, args.version))
+        if older:
+            print("Rolling back %s from %s to %s." % (folder, current, args.version))
     upload_objects(cfg, [f])
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    latest = {"version": args.version or now, "published": now, "size": f["size"], "sha256": f["sha256"],
+    latest = {"version": args.version, "published": now, "size": f["size"], "sha256": f["sha256"],
               "file": f["path"]}
     put(cfg, folder + "/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
     # Also keep a stable download link for new players.
@@ -458,8 +475,9 @@ def main(argv=None):
     l = sub.add_parser("launcher", help="publish a new launcher exe (players self-update)")
     l.add_argument("--file", required=True)
     l.add_argument("--app", choices=("launcher", "spectator"), default="launcher", help="which app the exe is")
-    l.add_argument("--version")
+    l.add_argument("--version", required=True, help="app version, for example 1.1.0")
     l.add_argument("--dry-run", action="store_true")
+    l.add_argument("--rollback", action="store_true", help="allow an older app version")
     l.add_argument("--skip-if-same", action="store_true",
                    help="do nothing when latest.json already has this --version")
     r = sub.add_parser("rollback", help="serve an earlier published build again")

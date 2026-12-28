@@ -22,6 +22,8 @@ var _buy := Button.new()
 var _build := DarkRelay.label("", DarkRelay.FS_SMALL + 1, DarkRelay.TEXT_3)
 var _path := HBoxContainer.new()
 var _shown := []
+var _recall_hint := HintLine.new()
+var _key_version := Keybinds.version
 static var _texts := {}
 
 
@@ -91,10 +93,9 @@ func _ready() -> void:
 	add_child(HSeparator.new())
 	var foot := HBoxContainer.new()
 	_inset(foot)
-	var hint := HintLine.new()
-	hint.show_text("You get gold from last hits, kills and towers. Press {key:recall} to come back here.", DarkRelay.FS_BODY)
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(hint)
+	_refresh_hint()
+	_recall_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(_recall_hint)
 	var full := LinkButton.new()
 	full.name = "FullShop"
 	full.text = "Show The Full Shop"
@@ -117,7 +118,14 @@ func _inset(row: Control) -> void:
 	add_child(pad)
 
 
+func _refresh_hint() -> void:
+	_key_version = Keybinds.version
+	_recall_hint.show_text("You get gold from last hits, kills and towers. Press {key:recall} to come back here.", DarkRelay.FS_BODY)
+
+
 func _process(_delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_refresh_hint()
 	if is_visible_in_tree():
 		refresh()
 

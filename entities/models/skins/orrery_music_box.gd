@@ -73,6 +73,9 @@ func _balance(yaw: float, rise: float) -> Vector3:
 	return Vector3(-0.11, hip_height + rise, -0.078).rotated(Vector3.UP, yaw)
 
 
+var _planet_turns := PackedFloat32Array()
+
+
 func _recall_pose(w: float) -> void:
 	var casing: Node3D = props["box"]
 	var lid: Node3D = props["box/lid"]
@@ -96,6 +99,7 @@ func _recall_pose(w: float) -> void:
 	for o in _planets:
 		o.visible = hips.visible
 	if w <= 0.0:
+		_planet_turns.clear()
 		return
 	casing.position = up + Vector3.UP.rotated(Vector3.BACK, wobble) * LID
 	casing.rotation.z = wobble
@@ -125,7 +129,12 @@ func _recall_pose(w: float) -> void:
 	_skirt.rotation.x = lerpf(_skirt.rotation.x, -0.46 * fold, w)
 	for i in _planets.size():
 		var o := _planets[i]
-		o.rotation.y = lerp_angle(o.rotation.y, angle + i * TAU / 3.0, w)
+		var goal := angle + i * TAU / 3.0
+		if _planet_turns.size() <= i:
+			_planet_turns.append(snappedf(o.rotation.y - goal, TAU))
+		elif w >= 1.0:
+			_planet_turns[i] = snappedf(o.rotation.y - goal, TAU)
+		o.rotation.y = lerpf(o.rotation.y, goal + _planet_turns[i], w)
 		o.position.y = lerpf(o.position.y, LID + size * (1.15 + 0.22 * i - fold * 0.81), w)
 		o.scale *= size * (1.0 - 0.6 * fold * w)
 

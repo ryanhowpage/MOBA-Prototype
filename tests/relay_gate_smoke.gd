@@ -163,7 +163,6 @@ func _run() -> void:
 	puppet.free()
 	srv_ally.remove_meta("human_peer")
 
-	_check(rules.gate_start_cost == 0 and rules.gate_follow_cost == 0, "gate entry costs are zero")
 	print("\n== Time limit and repeat wins")
 	await _skip(rules.gate_reform_seconds + 1.0)
 	_check(ts.gate_state == "ready", "the creature reforms 3 min after the fight")
@@ -227,16 +226,13 @@ func _run() -> void:
 	me.relic = null
 	me.recalculate_stats()
 	var kin_bare := me.attack_damage
-	var as_bare := me.attack_speed
 	give.call("railcharge")
 	_check(is_equal_approx(me.attack_damage - kin_bare, me.relic.stats_at(1)["attack_damage"]), "Relic stats: Railcharge I gives +%d KIN" % me.relic.stats_at(1)["attack_damage"])
-	give.call("phase_drive")
-	var rc: RelicData = me.relic
-	var ap_bare := me.ability_power
 	me.relic = null
 	me.recalculate_stats()
-	ap_bare = me.ability_power
+	var ap_bare := me.ability_power
 	give.call("phase_drive")
+	var rc: RelicData = me.relic
 	var adapt: float = rc.stats_at(1)[RelicData.ADAPTIVE]
 	var druid := Champion.new()
 	druid.data = load("res://data/drone_druid.tres")

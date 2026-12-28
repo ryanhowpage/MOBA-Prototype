@@ -100,6 +100,19 @@ func _run() -> void:
 	c.hp = 996
 	c._spell_drain(foe, 100)
 	_check(c.mana, 17.5, "Backscatter excludes overheal")
+	_equip(c, [])
+	c.spell_drain = 0.1
+	var turret: AbilityData = load("res://data/truss.tres").abilities[0]
+	var bolt := turret.duplicate() as AbilityData
+	bolt.single_bolt = true
+	var dust: AbilityData = load("res://data/zerus.tres").abilities[0]
+	var charge: AbilityData = load("res://data/comet.tres").abilities[3]
+	for row in [[dust, 10.0], [turret, 10.0], [bolt, 30.0], [charge, 30.0]]:
+		var source: AbilityData = row[0]
+		Unit.pending_source = source
+		c.hp = 500.0
+		c._spell_drain(foe, 300.0)
+		_check(c.hp - 500.0, row[1], "Spell drain " + source.display_name + (" bolt" if source == bolt else ""))
 	Unit.pending_source = null
 	_equip(c, ["crimson_reaver"])
 	c.level = 13

@@ -115,7 +115,7 @@ func _on_unit_died(u, killer) -> void:
 		var victim := short_name(u.unit_name)
 		var text := title_case("%s was executed") % victim
 		if killer != null and is_instance_valid(killer):
-			var who: String = short_name(killer.unit_name) if killer.is_champion else title_case("a " + short_name(killer.unit_name).to_lower())
+			var who: String = short_name(killer.unit_name) if killer.is_champion or killer is Monster else title_case("a " + short_name(killer.unit_name).to_lower())
 			text = title_case("%s killed %s") % [who, victim]
 		# Ending a kill streak: "Beepis Shut Down Kite (+325 Bounty)".
 		var shutdown: int = u.get("last_shutdown") if u.get("last_shutdown") != null else 0

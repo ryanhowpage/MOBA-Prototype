@@ -157,14 +157,6 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 	m.set_count(n, hold, fade)
 
 
-## The Residue motes show on `t` right now (0 with none).
-static func residue_on(t) -> int:
-	if not _ok(t):
-		return 0
-	var m = t.get_node_or_null("ZerusResidue")
-	return m.count if m != null else 0
-
-
 ## Zerus's cracked-glass kill icon over enemy `t`: Crystallize would kill it
 ## now. Only for Zerus's own screen, so the kit calls it from his client.
 static func show_lethal(t, on: bool) -> void:

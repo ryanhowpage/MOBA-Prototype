@@ -11,12 +11,14 @@ const MAX_TIME := 1.5
 var mover: Node3D
 var step := 0.8
 var drop: Callable
+var _skin := SkinKit.painting
 ## How long each piece's root lives.
 var life := 1.0
 var team := -1
 var _dash := false
 var _last := Vector3.INF
 var _n := 0
+var _dash_watch := AbilityFx.DashWatch.new()
 var _t := 0.0
 
 
@@ -53,7 +55,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if _dash and (not AbilityFx._ok(mover) or _t > MAX_TIME or (_t > 0.1 and mover.get("dashing") != true)):
+	if _dash and (not AbilityFx._ok(mover) or _t > MAX_TIME or (_dash_watch.over(mover, _t))):
 		queue_free()
 		return
 	var from := mover.global_position if _dash else global_position
@@ -80,7 +82,7 @@ func _put(at: Vector3, way: Vector3) -> void:
 		return
 	var root := AbilityFx.spawn_root(at, life)
 	if root != null:
-		drop.call(root, way, _n - 1)
+		SkinKit.draw_with(_skin, drop, [root, way, _n - 1])
 
 
 ## A node that rides `height` above `u` while it dashes, with +Z pointing the

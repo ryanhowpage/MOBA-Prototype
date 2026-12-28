@@ -11,11 +11,15 @@ const SHADER := preload("res://visuals/shaders/fx_spray.gdshader")
 class Bits extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	var life := 1.0
 
 	func _process(delta: float) -> void:
 		age += delta
 		if age >= 0.0:
 			mat.set_shader_parameter("age", age)
+		if age > life:  # all of them have shrunk away
+			RiseFx.stop_drawing(self)
+			set_process(false)
 
 
 ## Throws `count` copies of `mesh`, `size` big, from `from` and a ring `r`
@@ -39,6 +43,7 @@ static func burst(root: Node3D, mesh: Mesh, count: int, from: Vector3, r: float,
 	bits.name = "Spray"
 	bits.multimesh = mm
 	bits.age = -delay
+	bits.life = look.get("life", life)
 	var room := (out + toward.length()) * life + r + 0.5
 	bits.custom_aabb = AABB(from - Vector3(room, from.y + 0.5, room), Vector3(room * 2.0, from.y + (up + maxf(toward.y, 0.0)) * life + 1.5, room * 2.0))
 	bits.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -47,7 +52,7 @@ static func burst(root: Node3D, mesh: Mesh, count: int, from: Vector3, r: float,
 	bits.mat.set_shader_parameter("life", life)
 	bits.mat.set_shader_parameter("age", 0.0)
 	for k: String in look:
-		bits.mat.set_shader_parameter(k, look[k])
+		bits.mat.set_shader_parameter(k, SkinKit.toned(look[k]) if look[k] is Color else look[k])
 	bits.material_override = bits.mat
 	root.add_child(bits)
 	return bits

@@ -32,7 +32,6 @@ static func _panes(root: Node3D, count: int, at: Vector3, out: float, up: float,
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	match rec.ground:
 		"grav_well":
@@ -59,7 +58,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	if rec.ground != "mass_shell":
 		return
-	SkinKit.painting = null
 	var f := _f(rec)
 	var sc := AbilityFx._scale(u)
 	var shell := OrbitFx.wear(u, "MassShell", maxf(float(ev.get("dur", 3.0)), 0.3), true)
@@ -71,7 +69,6 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 
 
 static func _fall_down(root: Node3D, f: int, sc: float, speed: float) -> void:
-	SkinKit.painting = null
 	Wild.scatter(root, W.front(f), 5, Vector3(0, 0.8 * sc, 0), speed, 3.0, 0.5 * sc, 0.8)
 	Wild.scatter(root, W.brick(), 14, Vector3(0, 0.9 * sc, 0), speed, 3.6, 0.26 * sc, 0.85)
 	_panes(root, 8 * f, Vector3(0, 1.0 * sc, 0), speed, 3.4)
@@ -86,7 +83,6 @@ static func shell_burst(u, root: Node3D, sc: float, r: float) -> void:
 
 
 func warn(area, tel: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var r: float = area.radius
 	var wait: float = area.delay
@@ -109,7 +105,6 @@ func warn(area, tel: Node3D, rec: Dictionary) -> void:
 
 
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var r: float = area.radius
 	match rec.ground:
@@ -155,7 +150,6 @@ static func well(root: Node3D, r: float, secs: float) -> void:
 
 ## Gravity Hook: his front door goes visiting. The skyline sends a train.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	if f == 3:
 		PropFx.play(node, W.car(), 3, 60.0, w * 5.0, func(i: int, t: float) -> Transform3D:
@@ -166,13 +160,11 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	Wild.swirl(node, W.brick(), 5, w * 0.85, w * 0.85, 0.0, 0.0, w * 0.26, 60.0, 9.0, false)
 	node.add_child(AbilityFx.sprite(Color(1.0, 0.8, 0.4, 0.5), w * 2.0, "dot", Vector3.ZERO))
 	WakeFx.after(node, 0.9, func(root: Node3D, _way: Vector3, _n: int) -> void:
-		SkinKit.painting = null
 		Wild.scatter(root, W.brick(), 2, Vector3(0, 0.8, 0), 0.7, 1.0, 0.17, 0.6))
 
 
 ## It comes home on the washing line, the train on its live wire.
 func tether(shot, rec: Dictionary) -> bool:
-	SkinKit.painting = null
 	if not AbilityFx._ok(shot.caster):
 		return false
 	var f := _f(rec)
@@ -187,7 +179,6 @@ func tether(shot, rec: Dictionary) -> bool:
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground != "gravity_hook":
 		return
-	SkinKit.painting = null
 	var f := _f(rec)
 	Wild.scatter(root, W.brick(), 10, Vector3.ZERO, 2.6, 3.0, 0.24, 0.7)
 	_panes(root, 6 * f, Vector3.ZERO, 2.6, 2.8)
@@ -197,14 +188,12 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## Grav Well's pull: a washing line from each enemy to him.
 func caught(rec: Dictionary, u, src) -> void:
-	SkinKit.painting = null
 	if rec.ground == "grav_well":
 		StrandFx.cord(u, src, 0.35, [], LINE, 0.3)
 
 
 ## Basic attack: a brick wall swung like a shovel.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var reach := clampf(gap - 0.1, 0.9, 1.9)
 	SlashFx.cut(pivot, LAMPLIGHT, 1.9, [[SlashFx.at(0.0, reach, 0.0, -0.25), 0.0, -1.0]], 0.28, {"swell": Vector2(0.85, 1.0), "body": 0.45})
@@ -253,7 +242,6 @@ class Street extends Node3D:
 ## The parcel has been picked up: a few bricks and one lamp's light stay
 ## behind, and the dust of the building site.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	Wild.scatter(root, W.brick(), 7, Vector3(0, 1.4, 0) * sc, 0.9, 0.6, 0.18 * sc, 1.0)
 	_panes(root, 5 * f, Vector3(0, 1.6, 0) * sc, 0.8, 0.8, 0.09)
@@ -266,7 +254,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## Dust rolls out as each floor comes down, the last of them flat on the deck at
 ## 1.17 s. Then letters blow out of the mailbox, and the dust takes the rest.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	for i in 3:
 		_rubble(root, PuffFx.ring(8, 0.6 * sc, 0.65 * sc, 1.4, 0.4, 0.18 + 0.2 * i), 0.7, 0.36)
@@ -274,7 +261,6 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_rubble(root, PuffFx.ring(13, 0.8 * sc, 0.9 * sc, 2.0, 0.4, 1.15), 0.9, 0.42)
 	_panes(root, 5 * f, Vector3(0, 1.3, 0) * sc, 1.6, 1.6, 0.09)
 	MomentKit.later(root, W.AFTER, func() -> void:
-		SkinKit.painting = null
 		_rubble(root, PuffFx.ring(12, 0.6 * sc, 0.9 * sc, 1.2, 0.4), 0.9, 0.5)
 		Wild.scatter(root, W.brick(), 10, Vector3(0, 0.3, 0) * sc, 1.5, 1.6, 0.22 * sc, 1.1, 0.1)
 		Wild.swirl(root, _letter(), 7, 0.3 * sc, 1.3 * sc, 0.5 * sc, 1.7 * sc, 0.26 * sc, 1.4, 2.0, false)

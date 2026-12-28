@@ -147,10 +147,11 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 	var gate_on: bool = Game.mode_rules().relay_gate
 	if gate_on:
 		_pit(parent, relay, layout.pit_radius, "RELAY GATE")
-		var portal := NpcModels.relay_gate()
-		parent.add_child(portal)
-		portal.global_position = relay
-		portal.scale = Vector3.ONE * 0.8
+		if Game.presentation:
+			var portal := NpcModels.relay_gate()
+			parent.add_child(portal)
+			portal.global_position = relay
+			portal.scale = Vector3.ONE * 0.8
 	var pockets: Array = []
 	for i in 3:
 		pockets.append(layout.pocket(i))

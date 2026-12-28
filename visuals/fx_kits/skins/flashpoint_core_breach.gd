@@ -34,7 +34,7 @@ static func _click(i: int, n: int, wait: float) -> float:
 ## `wait` is over, are thrown out by `thrown` m/s.
 func _rods(root: Node3D, count: int, r: float, tall: float, wait: float, life: float, thrown := 0.0) -> void:
 	PropFx.play(root, rod(), count, life, r + 5.0, func(i: int, t: float) -> Transform3D:
-		var a := TAU * (i * 5 % count) / count + 0.2
+		var a := TAU * (i * 11 % count) / count + 0.2
 		var way := Vector3(cos(a), 0, sin(a))
 		var up := smoothstep(0.0, 0.07, t - _click(i, count, wait))
 		if up <= 0.0:

@@ -54,7 +54,6 @@ func _frost(root: Node3D, f: int, r: float, sc: float, life: float) -> void:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	match rec.ground:
 		"graft":
@@ -81,7 +80,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## Verdant Ring: the season sweeps out as far as it heals.
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	if rec.ground != "verdant":
 		return
 	var f := Winter.form(rec)
@@ -112,7 +110,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	var y: Dictionary = YEAR[f]
 	match rec.ground:
@@ -150,7 +147,6 @@ func _tie(src, u, life: float, rope: Array) -> void:
 
 ## Pollinate has no form to go by, so it is what every season has: seeds.
 func pollinate(root: Node3D, r: float) -> void:
-	SkinKit.painting = null
 	PuffFx.burst(root, Color("A8863A"), Color("FFF2C4"), PuffFx.ring(7, 0.35, 0.65, 1.6, 0.9), 0.75, 0.4, {"glow": 0.35, "dense": 0.1})
 	AbilityFx.particles(root, {"tex": "petal", "col": Color("FFD88A"), "pos": Vector3(0, 0.7, 0), "amount": 12, "life": 1.1, "speed": r * 0.9,
 		"dir": Vector3.UP, "spread": 80.0, "damping": r * 0.7, "gravity": Vector3(0, -0.8, 0), "size": 0.17, "spin": true, "once": true})
@@ -159,7 +155,6 @@ func pollinate(root: Node3D, r: float) -> void:
 
 ## Spore Cloud: petals on the haze, fruit in the grass, or a cold leaf fall.
 func fill(field, zone: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	if field.ability == null:
 		return
 	var f := Winter.form(rec)
@@ -192,7 +187,6 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 
 ## Basic attack: one blossom, one fruit, one leaf.
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	var y: Dictionary = YEAR[f]
 	var spin := HandShots.spinner(node, [10.0, 6.0, 14.0][f])
@@ -208,12 +202,10 @@ func bolt(node: Node3D, rec: Dictionary, _u) -> void:
 
 
 func loose(at: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	HandShots.hoop(at, YEAR[Winter.form(rec)].light, 0.28)
 
 
 func landed(root: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	_shed(root, f, 4 + f, Vector3.ZERO, 1.6, 1.3, 0.17, 0.5)
 	HandShots.hoop(root, YEAR[f].light, 0.36, 0.28, 0.0, 0.1)
@@ -225,7 +217,6 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 
 ## The year is over: snow comes down on the place, and one petal with it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Ice.fall(root, 1.2 * sc, 2.4 * sc, 12 + 6 * f, 1.5, 0.14 * sc)
 	_shed(root, f, 6 + 3 * f, Vector3(0, 2.0, 0) * sc, 1.2, 0.6, 0.26 * sc, 1.4)
@@ -236,11 +227,9 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## All the leaves at once. The bud that stays is the model's own; when it goes
 ## with the body (1.6 s), green comes up in a wide ring.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	_shed(root, f, 14 + 5 * f, Vector3(0, 1.4, 0) * sc, 2.0, 1.2, 0.3 * sc, 1.3)
 	MomentKit.later(root, 1.6, func() -> void:
-		SkinKit.painting = null
 		GrowFx.up(root, GrowFx.leaf(), Color("5A7A1E"), Color("C4E45A"), GrowFx.ring(6 + f, 0.95 * sc, Vector3.ONE * 0.26 * sc, 0.6), 1.0, {"soft": true, "glow": 0.5})
 		Winter.sparks(root, Color("FFF0A0"), Vector3(0, 0.25, 0), 8, 0.9))
 	return true

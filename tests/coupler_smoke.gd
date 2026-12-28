@@ -66,6 +66,7 @@ func _ready() -> void:
 		foes.append(voyager("glass", Game.TEAM_RED))
 	test_links()
 	test_slack()
+	test_right_of_way()
 	test_chain()
 	test_buffer()
 	test_drawbar()
@@ -100,16 +101,25 @@ func test_slack() -> void:
 	link(0, 1)
 	link(1, 2)
 	foes[0].apply_stun(2)
-	check(is_equal_approx(foes[1].stun_time, 0.8) and foes[2].stun_time == 0, "external stun copies once to direct partner")
+	check(is_equal_approx(foes[1].stun_time, 0.6) and foes[2].stun_time == 0, "external stun copies once to direct partner")
+	check(foes[1].cc_by == c and foes[1].assist_marks.has(c), "E43 Slack credits Coupler for shared control")
 	foes[0].apply_slow(0.3, 2)
-	check(is_equal_approx(foes[1].slow_pct, 0.3) and is_equal_approx(foes[1].slow_time, 0.8), "copied slow keeps strength")
+	check(is_equal_approx(foes[1].slow_pct, 0.3) and is_equal_approx(foes[1].slow_time, 0.6), "copied slow keeps strength")
 	foes[1].tenacity = 0.25
 	foes[0].apply_root(2)
-	check(is_equal_approx(foes[1].root_until - Game.match_time, 0.6), "copied root respects recipient tenacity")
+	check(is_equal_approx(foes[1].root_until - Game.match_time, 0.45), "copied root respects recipient tenacity")
+	check(foes[1].cc_by == c and not foes[1].cc_was_stun, "E117 Slack root does not trigger stun effects")
 	pick(10, 1)
 	foes[1].tenacity = 0
 	foes[0].apply_knockup(2)
-	check(is_equal_approx(foes[1].airborne_until - Game.match_time, 1.1) and foes[2].airborne_until == 0, "Tight Links copies knock-up once at 55%")
+	check(is_equal_approx(foes[1].airborne_until - Game.match_time, 0.9) and foes[2].airborne_until == 0, "Tight Links copies knock-up once at 45%, 15 points more than rank 1")
+	c.ranks.Q = 4
+	c._refresh_ability("Q")
+	check(is_equal_approx(CouplerKit.share_of(c), 0.6), "Tight Links shares 60% at Hitch Chain's last rank")
+	c.ranks.Q = 0
+	c.talent_picks.clear()
+	c._refresh_ability("Q")
+	check(is_equal_approx(CouplerKit.share_of(c), 0.3), "Runaway Train's links share 30% before Hitch Chain is learned")
 	foes[0].apply_silence(2)
 	foes[0].take_damage(100, ally, Unit.DMG_KINETIC)
 	check(foes[1].silence_time == 0 and foes[1].hp == foes[1].max_hp, "damage and silence stay on original target")
@@ -117,6 +127,51 @@ func test_slack() -> void:
 	foes[1].stun_time = 0
 	foes[0].apply_stun(1)
 	check(foes[1].stun_time == 0 and c.coupler.links.is_empty(), "immunity breaks links before a copy")
+
+## Right Of Way: 3 s of moving readies one attack that rams its target back.
+func test_right_of_way() -> void:
+	reset()
+	var p: PassiveData = c.data.passive
+	check(not Minion.collides_with_minions(c) and Minion.collides_with_minions(ally), "Coupler walks through minions and others don't")
+	RightOfWay.tick(c, 1.0)
+	c.way_time = 0.0
+	RightOfWay.tick(c, 5.0)
+	check(c.way_time == 0.0, "standing still builds nothing")
+	for i in 2:
+		c.position.x += 0.1
+		RightOfWay.tick(c, 1.4)
+	check(not RightOfWay.ready(c), "2.8 s of moving is not enough")
+	c.knocked = true
+	c.position.x += 0.1
+	RightOfWay.tick(c, 1.0)
+	c.knocked = false
+	check(not RightOfWay.ready(c), "being knocked around doesn't count")
+	c.position.x += 0.1
+	RightOfWay.tick(c, 1.0)
+	check(RightOfWay.ready(c), "3 s of moving readies the ram")
+	c.position = Vector3.ZERO
+	var tower := Unit.new()
+	tower.is_structure = true
+	tower.team = Game.TEAM_RED
+	RightOfWay.prepare_attack(c, tower)
+	check(RightOfWay.ready(c) and c.bonus_next_attack == 0.0, "a structure doesn't use the ram up")
+	tower.free()
+	c.way_time = 0.0
+	c._release_attack(foes[0])
+	var plain := foes[0].max_hp - foes[0].hp
+	check(not foes[0].knocked, "a plain attack doesn't move its target")
+	foes[0].hp = foes[0].max_hp
+	c.way_time = p.ram_ready_time
+	c.level = 3
+	c._release_attack(foes[0])
+	check(is_equal_approx(foes[0].max_hp - foes[0].hp, plain + 40.0), "the ram adds 30 (+5 per level) kinetic damage")
+	check(foes[0].knocked and is_equal_approx(foes[0]._knock_target.x, 1.0 + p.ram_distance) and not RightOfWay.ready(c), "it knocks its target 1.5 m back, once")
+	c.level = 1
+	foes[1].belay_time = 2.0
+	c.way_time = p.ram_ready_time
+	c._release_attack(foes[1])
+	check(not foes[1].knocked and not c.way_ramming, "a target that can't be moved stays put")
+
 
 func test_chain() -> void:
 	reset()
@@ -157,6 +212,11 @@ func test_buffer() -> void:
 	pick(15, 1)
 	AbilityRunner.execute(c, c.abilities.W, c.position)
 	check(ally.shield == 60, "Shared Buffer shields a nearby ally for 40%")
+	ally.shield = 0
+	c.heal_shield_power = 0.5
+	AbilityRunner.execute(c, c.abilities.W, c.position)
+	check(is_equal_approx(ally.shield, 90) and ally.assist_marks.has(c), "E46 Shared Buffer uses shield power and grants support credit")
+	c.heal_shield_power = 0
 
 func test_drawbar() -> void:
 	reset()
@@ -172,7 +232,7 @@ func test_drawbar() -> void:
 	rival.coupler.remove(rival, rival.coupler.links.front())
 	rival.free()
 	check(foes[0].max_hp - foes[0].hp == 54 and foes[1].max_hp - foes[1].hp == 54, "Drawbar damages both endpoints")
-	check(is_equal_approx(foes[0].stun_time, 0.5) and is_equal_approx(foes[1].stun_time, 0.2), "Drawbar stun spreads through Slack")
+	check(is_equal_approx(foes[0].stun_time, 0.5) and is_equal_approx(foes[1].stun_time, 0.15), "Drawbar stun spreads down the chain")
 	check(foes[1].knocked and is_equal_approx(foes[1]._knock_target.x, 3), "partner pulled two metres")
 	pick(20, 0)
 	check(c.abilities.E.pull_distance == 3, "Hard Couple pulls three metres")
@@ -186,6 +246,13 @@ func test_drawbar() -> void:
 	check(not c.dashing and foes[1].hp == foes[1].max_hp, "losing Drawbar target mid-dash cancels its impact")
 
 func test_train() -> void:
+	reset()
+	foes[1].parry_time = 1
+	foes[1].parry_stun = 0.5
+	AbilityRunner.execute(c, c.abilities.R, Vector3.RIGHT * 20)
+	check(c.is_stunned() and not c.dashing and c.coupler.train == null and c.coupler.grabbed.is_empty(), "E42 Parry stops the train before departure")
+	check(foes[0].hp == foes[0].max_hp and not foes[0].is_stunned(), "E42 other passengers are unharmed")
+	c.stun_time = 0
 	reset()
 	foes[0].belay_time = 2
 	foes[1].cc_immune_time = 2
@@ -243,6 +310,7 @@ func test_snapshot() -> void:
 	var pairs := net._coupler_state(-1)
 	var replica := voyager("coupler", c.team)
 	replica.puppet = true
+	replica.set_meta("net_id", 41)
 	client._units = {41: replica, 42: foes[0], 43: foes[1]}
 	client._apply_coupler(pairs)
 	check(CouplerKit.links_of(replica).size() == 1 and replica.coupler.links[0].a == foes[0] and replica.coupler.links[0].left == 4, "client restores chain endpoints and remaining lifetime")

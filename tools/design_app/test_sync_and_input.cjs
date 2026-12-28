@@ -146,7 +146,7 @@ test('only the captured finger can move or end a board drag', () => {
   const html = read('pages/board/index.html');
   const listeners = {}, list = [{id:'a',scrap:false},{id:'b',scrap:false}];
   let saves = 0;
-  const ctx = {list, hist:[], snap(){}, save(){ saves++; }, render(){}, drainInbox(){}, selectPlan(){},
+  const ctx = {list, hist:[], snap(){}, save(){ saves++; }, render(){}, drainInbox(){}, selectPlan(){}, savePlan(){},
     CSS:{escape:String}, clamp:(x,min,max)=>Math.max(min,Math.min(x,max)), SPAN:100, fmt:String, band:String,
     getComputedStyle:()=>({getPropertyValue:()=> '104'}),
     B:{addEventListener(k,f){listeners[k]=f;}, getBoundingClientRect:()=>({top:0,left:0,height:600,width:800}),
@@ -224,3 +224,22 @@ test('a poster drag the browser takes over for scrolling changes nothing', () =>
   send('pointerdown', 0); send('pointermove', 20); send('pointerup', 20);
   assert.deepEqual([list[0].x, saves], [70, 1]);
 });
+
+for (const action of ['drag', 'add']) {
+  test(action + ' saves an open plan on its original Voyager', () => {
+    const html = read('pages/board/index.html');
+    const list = [{id:'a'}, {id:'b'}];
+    const ctx = {list, selected:'a', dirty:true, currentPlan:()=>({lore:'A only'}),
+      snap(){}, save(){}, render(){}, drainInbox(){}, view:'board', SPAN:100, hist:[],
+      drag:{pointerId:1, moved:true, o:list[1]}, B:{querySelector:()=>null}, CSS:{escape:String},
+      $:()=>({value:'C', setAttribute(){}, addEventListener(k,fn){ctx.submit=fn;}})};
+    vm.runInNewContext(html.slice(html.indexOf('function savePlan()'), html.indexOf('function selectPlan(')), ctx);
+    const prefix = action === 'drag' ? 'function end(e)' : '$("addf").addEventListener("submit"';
+    vm.runInNewContext(html.split('\n').find(line=>line.startsWith(prefix)), ctx);
+    if (action === 'drag') ctx.end({pointerId:1,type:'pointerup'});
+    else ctx.submit({preventDefault(){}});
+    ctx.savePlan();
+    assert.equal(list[0].plan?.lore, 'A only');
+    assert.equal(list.at(-1).plan, undefined);
+  });
+}

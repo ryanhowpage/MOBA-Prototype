@@ -97,7 +97,8 @@ async function load(force) {
 	if (!r.ok) { $("err").textContent = "Could not load the reports (" + r.status + ")."; return; }
 	const text = await r.text();
 	// Redrawing would wipe a reason being typed, so only when something changed.
-	if (!force && (text === shown || document.activeElement.tagName === "INPUT")) return;
+	if (!force && (text === shown || ["INPUT", "SELECT"].includes(document.activeElement.tagName) ||
+		Array.from($("list").querySelectorAll("input")).some(input => input.value))) return;
 	shown = text;
 	const cases = JSON.parse(text);
 	$("sum").textContent = handled ? "Reports you have handled." : `${plural(cases.length, "player")} waiting. Nothing happens to a player until you press a button here.`;
