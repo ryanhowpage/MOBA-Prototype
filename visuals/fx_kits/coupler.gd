@@ -12,7 +12,7 @@ static var _meshes := {}
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/coupler.gdshader")
-	grounds = ["hitch_plate", "buffer_stops", "drawbar", "rail_bed", "slack_links"]
+	grounds = ["hitch_plate", "buffer_stops", "drawbar", "rail_bed", "slack_links", "cowcatcher", "full_steam"]
 	shapes = ["coupling_hook"]
 
 
@@ -26,6 +26,12 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			CouplerFx.steam(root, 14, 0.7 * sc, 0.8 * sc, 3.4, 0.7, 0.9)
 			StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(rec.color.lerp(LIME, 0.6)), [
 				[Transform3D(Basis.from_scale(Vector3.ONE * 1.3 * sc), Vector3(0, 0.75, 0)), 0.06, 0.34]], 0.5, {"swell": Vector2(0.6, 1.25), "taper": 0.0})
+		"full_steam":
+			# The ram is ready: a puff from the stack and steam at his feet.
+			CouplerFx.steam(root, 8, 0.5 * sc, 0.6 * sc, 2.0, 0.5, 0.7)
+			CouplerFx.smoke(root, Vector3(0, 1.9 * sc, 0), 4, 0.5 * sc)
+		"cowcatcher":
+			CouplerFx.steam(root, 8, 0.5 * sc, 0.8 * sc, 3.0, 0.4, 0.6)
 		"rail_bed":
 			CouplerFx.steam(root, 14, 0.7 * sc, 1.0 * sc, 3.0, 1.0, 1.0)
 			CouplerFx.smoke(root, Vector3(0, 1.8 * sc, 0), 7, 0.8 * sc)
@@ -98,6 +104,20 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 			CouplerFx.sparks(foot, Vector3(0, 1.0, 0), Vector3.UP, 16, 4.5)
 			if rec.ground == "drawbar":
 				CouplerFx.steam(foot, 10, 0.5 * sc, 0.8 * sc, 2.6, 0.7, 0.8)
+
+
+## Right Of Way: the ram. Iron on iron, and everything flies the way they go.
+func struck(_ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
+	if rec.ground != "cowcatcher":
+		return false
+	var way := Vector3.UP
+	if AbilityFx._ok(u):
+		way = Vector3(target.global_position.x - u.global_position.x, 0.0, target.global_position.z - u.global_position.z).normalized() + Vector3.UP * 0.35
+	CouplerFx.sparks(root, Vector3(0, 1.0, 0), way, 20, 6.0)
+	CouplerFx.scatter(root, Vector3(0, 0.9, 0), 5, 0.6, 3.2)
+	CouplerFx.steam(root, 10, 0.5, 0.8, 2.6, 0.5, 0.7)
+	AbilityFx.flash(root, Vector3(0, 1.0, 0), rec.accent, 1.0, 0.16)
+	return true
 
 
 # ------------------------------------------------------------------ parts

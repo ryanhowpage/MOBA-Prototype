@@ -8,11 +8,14 @@ const GLASS_UP := 1.35
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/photon.gdshader")
-	grounds = ["glance", "set_mirror", "focal", "lightstep", "aperture"]
+	grounds = ["glance", "far_lens", "set_mirror", "focal", "lightstep", "aperture"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
+		"far_lens":
+			# Two slivers of lens at the scope; the lens itself is on the target.
+			_glass(root, _halo(2, 0.45 * sc, 1.35 * sc, 0.26 * sc), 0.3, {"spin": 5.0})
 		"set_mirror":
 			# The pane is cut out of light in front of her, then thrown.
 			_glass(root, _halo(6, 0.8 * sc, 1.2 * sc, 0.5 * sc), 0.5, {"gather": 0.5, "spin": 4.0})
@@ -38,6 +41,16 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 	if rec.ground == "focal":
 		_glass(root, _halo(5, 0.72 * sc, 1.05 * sc, 0.3 * sc), life, {"spin": 3.4, "leave": 0.1, "glass": 0.35})
+
+
+## Focal Length at its full bonus: a lens snaps into focus on the target.
+func struck(_ev: Dictionary, _u, target, root: Node3D, rec: Dictionary) -> bool:
+	if rec.ground != "far_lens":
+		return false
+	var s := AbilityFx._scale(target)
+	_hoops(root, [[0.95 * s, 0.75 * s, 0.0], [0.95 * s, 0.5 * s, 0.06]], 0.35, Vector2(1.7, 0.6))
+	_burst(root, Vector3(0, 1.0 * s, 0), 4, 0.2)
+	return true
 
 
 ## Lightstep: the ray that carries her, and the flash where she steps out.
