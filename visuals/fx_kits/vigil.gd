@@ -201,9 +201,9 @@ class Lash extends MultiMeshInstance3D:
 		mm.instance_count = 24
 		mm.visible_instance_count = 0
 		multimesh = mm
-		var mat := DarkRelay.hull_mat(DEEP.lerp(PALE, 0.45))
+		var mat := DarkRelay.hull_mat(SkinKit.toned(DEEP.lerp(PALE, 0.45)))
 		mat.emission_enabled = true
-		mat.emission = Color(LIGHT[1])
+		mat.emission = SkinKit.toned(Color(LIGHT[1]))
 		mat.emission_energy_multiplier = 0.7
 		material_override = mat
 		_tip = to.global_position

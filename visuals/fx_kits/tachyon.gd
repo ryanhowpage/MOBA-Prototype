@@ -128,16 +128,17 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 
 
 ## Gates left standing along a dash.
-class Gates extends Node3D:
+class Gates extends SkinKit.Trail:
 	const GAP := 0.6
 	var unit
 	var _last := Vector3.INF
 	var _count := 0
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
-		if not AbilityFx._ok(unit) or _t > 1.0 or (_t > 0.1 and unit.get("dashing") != true):
+		if not AbilityFx._ok(unit) or _t > 1.0 or (_dash_watch.over(unit, _t)):
 			set_process(false)
 			get_tree().create_timer(0.9, false).timeout.connect(queue_free)
 			return
@@ -154,7 +155,7 @@ class Gates extends Node3D:
 		_count += 1
 		StrandFx.up(self, StrandFx.hoop(), GOLD, [[here * Transform3D(Basis.from_scale(Vector3.ONE * 0.95), Vector3.ZERO), 0.0, 0.3],
 			[here * Transform3D(Basis.from_scale(Vector3.ONE * 0.7), Vector3.ZERO), 0.04, 0.16]], 0.5 + 0.06 * _count, {"swell": Vector2(1.1, 0.35), "taper": 0.0}).custom_aabb = AABB(at - Vector3.ONE * 3.0, Vector3.ONE * 6.0)
-		AbilityFx.particles(self, {"tex": "dot", "col": Color(1.7, 1.35, 0.5, 1.0), "pos": here.origin, "sphere": 0.6, "amount": 9, "life": 0.6,
+		AbilityFx.particles(self, {"tex": "dot", "col": SkinKit.toned(Color(1.7, 1.35, 0.5, 1.0)), "pos": here.origin, "sphere": 0.6, "amount": 9, "life": 0.6,
 			"speed": 0.5, "spread": 180.0, "size": 0.1, "once": true})
 
 

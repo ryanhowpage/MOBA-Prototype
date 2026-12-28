@@ -173,7 +173,7 @@ static func on_ability_hit(caster, target, a: AbilityData, dealt := 1.0) -> void
 	var t := _tier_of(caster, "singularity_lens")
 	if t <= 0 or a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
-	if a.kind in ["area", "field", "engage_dash", "repulse"]:
+	if a.is_area_hit():
 		var r: RelicData = caster.relic
 		var duration := r.at(r.duration, t)
 		target.apply_slow(r.at(r.amount, t) / 100.0, duration)

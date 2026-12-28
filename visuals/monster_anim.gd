@@ -183,7 +183,7 @@ func _beats(u, delta: float) -> void:
 	_rig.position.y = y
 	# Mending: healing back up after a reset glints with rising motes.
 	_mend_cd -= delta
-	if _last_hp >= 0.0 and u.hp > _last_hp + 0.01 and hurt and _mend_cd <= 0.0 and _wind <= 0.0:
+	if _last_hp >= 0.0 and u.hp > _last_hp + 0.01 and hurt and _mend_cd <= 0.0 and _wind <= 0.0 and u.is_visible_in_tree():
 		_mend_cd = 0.35
 		var world = u.get_parent()
 		if world != null:
@@ -443,6 +443,8 @@ func _limbs(c: float, k: float, w: float) -> void:
 ## A glint at the eyes as a classic camp's attack starts winding up, so
 ## the hit can be read before it lands.
 func _glint(u) -> void:
+	if not u.is_visible_in_tree():
+		return
 	var world = u.get_parent()
 	if world == null:
 		return

@@ -50,7 +50,7 @@ func _pose(delta: float) -> void:
 		return
 	var run := minf(stride_scale, 1.0)
 	var action := maxf(maxf(attack_kick, windup_blend), cast_env() if cast_pulse > 0.0 else 0.0)
-	var proud := 0.0 if stunned else 1.0 - ease01(action / 0.26)
+	var proud := (1.0 - _stun_blend) * (1.0 - ease01(action / 0.26))
 	var ft := flourish_t()
 	var display := ease01(flourish() * 1.85)
 	var shake := display * sin(PI * ease01((ft - 0.09) / 0.34))
@@ -137,6 +137,8 @@ func _recall_pose(w: float) -> void:
 
 
 func _death_extra(d: float) -> void:
+	if fx != null:
+		fx.visible = true
 	super(d)
 	position = Vector3.ZERO
 	rotation = Vector3.ZERO

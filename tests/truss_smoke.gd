@@ -52,6 +52,15 @@ func _ready() -> void:
 		t._refresh_ability(k)
 	t.recalculate_stats()
 
+	# Remove Bots detaches the caster before the end-of-frame free.
+	var removed_caster := voyager("truss", Game.TEAM_BLUE, Vector3.ZERO)
+	TrussKit._drop_keystone(removed_caster, t.abilities.R, Vector3.ZERO)
+	var landing := get_child(-1) as Timer
+	remove_child(removed_caster)
+	landing.timeout.emit()
+	check(TrussBuild.of(removed_caster, "pylon").is_empty(), "E119 removed bot leaves no Keystone")
+	removed_caster.free()
+
 	# Q: two turrets at once; a third replaces the oldest.
 	cast(t, "Q", Vector3(-2, 0, 3))
 	await wait(0.05)

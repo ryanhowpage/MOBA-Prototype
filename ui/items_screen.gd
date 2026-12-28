@@ -1237,6 +1237,7 @@ func add_item(it: ItemData) -> void:
 		return
 	_roles[it.id] = SavedBuilds.default_role(it, _roles.values().count("core"))
 	build_ids.append(it.id)
+	_active_row = -1
 	_status.text = ""
 	_refresh_build()
 

@@ -60,6 +60,7 @@ static func circle(root: Node3D, mesh: Mesh, paint: Array, count: int, r: float,
 
 
 static func _make(mesh: Mesh, paint: Array, ways: Array, size: float, look: Dictionary, life: float) -> Flock:
+	paint = SkinKit.toned_all(paint)
 	var out := Flock.new()
 	out.name = "Flock"
 	var reach := AABB(ways[0][0].basis.x if not ways.is_empty() else Vector3.ZERO, Vector3.ZERO)

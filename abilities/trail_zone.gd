@@ -72,7 +72,8 @@ func _ready() -> void:
 	_build_visual()
 	# Its own sound as it catches (Molten Breach's seam sizzle), if it has
 	# one; the online copy plays it too, so everyone who sees it hears it.
-	Audio.play_trail(caster, fx_style, global_position)
+	if not has_meta("restored"):
+		Audio.play_trail(caster, fx_style, global_position)
 
 
 func _exit_tree() -> void:

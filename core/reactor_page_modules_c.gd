@@ -108,7 +108,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 		mult += ReactorPage.value(escort, "escort_link", "bonus_pct")
 	if is_instance_valid(target) and target is Champion and target.team != src.team and target.has_meta(ReactorPage.STATE_META):
 		var marks: Dictionary = ReactorPage.state(target).get("perimeter", {})
-		for owner in marks:
+		for owner in marks.keys():
 			if is_instance_valid(owner) and owner != src and owner.team == src.team and marks[owner] > Game.match_time:
 				mult *= 1.0 + ReactorPage.value(owner, "perimeter", "bonus_pct")
 				break
@@ -193,6 +193,8 @@ static func _ally(champ, other) -> bool:
 
 
 static func _cue(champ, id: String, extra := {}) -> void:
+	if not is_instance_valid(champ) or not champ.is_inside_tree():
+		return
 	var info := {"id": id}
 	info.merge(extra)
 	Game.emit_fx("reactor", champ, null, info)

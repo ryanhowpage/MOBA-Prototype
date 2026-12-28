@@ -461,11 +461,28 @@ func _sync_bones() -> void:
 		part.transform = up.affine_inverse() * ride * straight[j].affine_inverse() * up * kept_base[k]
 		kept_written[k] = part.transform
 	var any := false
+	var all_enabled := _off.is_empty()
+	var parked := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3.ZERO)
+	var anchor_set := false
 	for i in xf.size():
 		var t := xf[i]
-		var drawn := shown[_driver_at[i]] == 1 and not _off.has(i)
-		any = any or (drawn and t.basis.x.length_squared() > 0.0001)
-		if drawn and t.basis.determinant() != 0.0:
+		var drawn := shown[_driver_at[i]] == 1 and (all_enabled or not _off.has(i))
+		# Only inspect individual axes for nearly collapsed transforms.
+		if drawn and absf(t.basis.determinant()) >= 0.000008:
+			skeleton.set_bone_pose(i, t)
+			any = true
+			continue
+		# Ink has a fixed width. Hide tiny pieces inside the body while
+		# preserving thin parts that still extend along another axis.
+		if not drawn or (t.basis.x.length_squared() < 0.0004 and t.basis.y.length_squared() < 0.0004 \
+				and t.basis.z.length_squared() < 0.0004):
+			if not anchor_set:
+				parked.origin = model.hips.position if model.hips != null else xf[0].origin
+				anchor_set = true
+			skeleton.set_bone_pose(i, parked)
+			continue
+		any = true
+		if t.basis.determinant() != 0.0:
 			skeleton.set_bone_pose(i, t)
 			continue
 		var s := t.basis.get_scale()
@@ -473,7 +490,7 @@ func _sync_bones() -> void:
 		# A part shrunk to nothing has no rotation left to read.
 		if s != Vector3.ZERO:
 			skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
-		skeleton.set_bone_pose_scale(i, s if drawn else Vector3.ONE * 0.001)
+		skeleton.set_bone_pose_scale(i, s)
 	# With every pivot hidden, or shrunk to a point, nothing may be left: the
 	# outline doesn't shrink with the mesh and would show as a black dot.
 	if any == _gone:

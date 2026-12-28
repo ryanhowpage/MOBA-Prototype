@@ -84,7 +84,7 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	# Sparks and lime light spitting off its jaws.
 	node.add_child(AbilityFx.sprite(Color(LIME, 0.7), w * 1.3, "dot", Vector3(0, 0, w * 0.5)))
 	AbilityFx.particles(node, {"tex": "spark", "col": LAMP, "pos": Vector3(0, 0, w * 0.6), "amount": 16, "life": 0.35, "speed": 3.0,
-		"dir": Vector3(0, 0.4, -1), "spread": 45.0, "gravity": Vector3(0, -6, 0), "size": 0.07, "local": false})
+		"dir": Vector3(0, 0.4, -1), "spread": 45.0, "gravity": Vector3(0, -6, 0), "size": 0.07, "world": true})
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
@@ -257,12 +257,13 @@ class Drive extends Node3D:
 	var left := 1.0
 	var heavy := false
 	var _next := 0.0
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
 		left -= delta
-		if left <= 0.0 or not AbilityFx._ok(rider) or rider.get("alive") != true or (_t > 0.15 and rider.get("dashing") != true):
+		if left <= 0.0 or not AbilityFx._ok(rider) or rider.get("alive") != true or (_dash_watch.over(rider, _t)):
 			queue_free()
 			return
 		_next -= delta

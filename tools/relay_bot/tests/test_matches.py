@@ -26,6 +26,18 @@ class LobbyTests(unittest.TestCase):
         self.assertEqual(mx.join(st, 11, "P11", 100.0), "waitlist")
         self.assertEqual(mx.join(st, 11, "P11"), "already")
 
+    def test_waitlist_promotion_gets_full_check(self):
+        from unittest.mock import patch
+        st = mx.new_state()
+        fill(st, 12)
+        mx.ready(st, 1)
+        with patch.object(mx.time, "time", return_value=mx.READY_SECONDS - 3):
+            mx.leave(st, 12)
+            self.assertEqual(st["lobby"]["deadline"], mx.READY_SECONDS)
+            mx.leave(st, 2)
+        self.assertEqual(st["lobby"]["ready"], [1])
+        self.assertEqual(st["lobby"]["deadline"], 2 * mx.READY_SECONDS - 3)
+
     def test_leave_promotes_waitlist(self):
         st = mx.new_state()
         fill(st, 12)
@@ -43,6 +55,14 @@ class LobbyTests(unittest.TestCase):
         mx.leave(st, 2)
         self.assertIsNone(st["lobby"]["deadline"])
         self.assertEqual(st["lobby"]["ready"], [])
+
+    def test_retry_after_card_failure(self):
+        st = mx.new_state()
+        fill(st, 10)
+        for uid in range(1, 11):
+            mx.ready(st, uid)
+        self.assertEqual(mx.ready(st, 1), "all_ready")
+        self.assertEqual(len(st["lobby"]["ready"]), 10)
 
     def test_ready_states(self):
         st = mx.new_state()

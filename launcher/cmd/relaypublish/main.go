@@ -5,7 +5,7 @@
 //
 //	RelayPublish.exe [-env FILE] build -channel beta -dir DIR -exe MOBA-BETA.exe [-notes patch_notes_beta.json] [-version V] [-dry-run]
 //	RelayPublish.exe [-env FILE] build -channel main ... -live-approved     (only on Ryan's go-ahead)
-//	RelayPublish.exe [-env FILE] launcher -file RelayLauncher.exe [-version V]
+//	RelayPublish.exe [-env FILE] launcher -file RelayLauncher.exe -version V [-rollback] [-skip-if-same]
 //	RelayPublish.exe [-env FILE] rollback -channel beta -version V
 //	RelayPublish.exe [-env FILE] status
 //	RelayPublish.exe [-env FILE] remove channels/beta/manifest.json ...
@@ -33,6 +33,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -358,9 +359,14 @@ func main() {
 	case "launcher":
 		fs := flag.NewFlagSet("launcher", flag.ExitOnError)
 		file := fs.String("file", "", "RelayLauncher.exe")
-		version := fs.String("version", "", "launcher version")
+		version := fs.String("version", "", "required launcher version, for example 1.1.0")
+		rollback := fs.Bool("rollback", false, "allow an older launcher version")
+		skip := fs.Bool("skip-if-same", false, "skip an already published version")
 		fs.Parse(args)
-		publishLauncher(loadConfig(*envFile), *file, *version)
+		if !appVersion.MatchString(*version) {
+			fail("-version must be a dotted number, for example 1.1.0.")
+		}
+		publishLauncher(loadConfig(*envFile), *file, *version, *rollback, *skip)
 	case "rollback":
 		fs := flag.NewFlagSet("rollback", flag.ExitOnError)
 		channel := fs.String("channel", "", "main or beta")
@@ -427,6 +433,21 @@ func main() {
 	}
 }
 
+// Match tools/launcher_publish.py build_features. The documented command
+// runs from the repo root; the installed tool also lives in builds/Launcher.
+func buildFeatures(channel string) []string {
+	if channel == "main" {
+		return nil
+	}
+	exe, _ := os.Executable()
+	for _, repo := range []string{".", filepath.Join(filepath.Dir(exe), "..", "..")} {
+		if st, err := os.Stat(filepath.Join(repo, "core", "spectator_app.gd")); err == nil && st.Mode().IsRegular() {
+			return []string{"spectator"}
+		}
+	}
+	return nil
+}
+
 func build(envFile, channel, dir, exe, version, notes string, notesCount int, live, dry bool, gameArgs, extra []string) {
 	if channel != "main" && channel != "beta" {
 		fail("-channel must be main or beta")
@@ -460,7 +481,7 @@ func build(envFile, channel, dir, exe, version, notes string, notesCount int, li
 		version = channel + "-" + now.Format("20060102-1504")
 	}
 	m := updater.Manifest{Format: 1, Channel: channel, Version: version, Published: now.Format("2006-01-02T15:04:05Z"),
-		Exe: exe, Args: gameArgs, Notes: readNotes(notes, notesCount)}
+		Exe: exe, Args: gameArgs, Features: buildFeatures(channel), Notes: readNotes(notes, notesCount)}
 	if m.Args == nil {
 		m.Args = []string{}
 	}
@@ -488,7 +509,52 @@ func build(envFile, channel, dir, exe, version, notes string, notesCount int, li
 	fmt.Println("Launcher address:", c.publicBase())
 }
 
-func publishLauncher(c config, file, version string) {
+var appVersion = regexp.MustCompile(`^[0-9]+(\.[0-9]+)+$`)
+
+// Compare numeric components like the Python publisher, without integer overflow.
+func olderVersion(version, current string) bool {
+	a, b := strings.Split(version, "."), strings.Split(current, ".")
+	for i := 0; i < len(a) && i < len(b); i++ {
+		x, y := strings.TrimLeft(a[i], "0"), strings.TrimLeft(b[i], "0")
+		if len(x) != len(y) {
+			return len(x) < len(y)
+		}
+		if x != y {
+			return x < y
+		}
+	}
+	return len(a) < len(b)
+}
+
+// Only a missing manifest means this is the first publication.
+func (c config) shouldPublish(version, sum string, rollback, skip bool) (bool, error) {
+	if !appVersion.MatchString(version) {
+		return false, fmt.Errorf("invalid launcher version %q", version)
+	}
+	status, body, err := c.request("GET", "launcher/latest.json", nil, "", nil, time.Now())
+	if err != nil {
+		return false, err
+	}
+	if status == http.StatusNotFound {
+		return true, nil
+	}
+	var current updater.LauncherRelease
+	if status != http.StatusOK || json.Unmarshal(body, &current) != nil || !appVersion.MatchString(current.Version) {
+		return false, fmt.Errorf("cannot read published launcher version (HTTP %d)", status)
+	}
+	if version == current.Version {
+		if !skip && current.SHA256 != sum {
+			return false, fmt.Errorf("a different launcher file is already published as %s", version)
+		}
+		return false, nil
+	}
+	if !rollback && olderVersion(version, current.Version) {
+		return false, fmt.Errorf("refusing to downgrade from %s to %s without -rollback", current.Version, version)
+	}
+	return true, nil
+}
+
+func publishLauncher(c config, file, version string, rollback, skip bool) {
 	full, _ := filepath.Abs(file)
 	name := filepath.Base(full)
 	if strings.Contains(name, forbiddenExe) {
@@ -498,11 +564,16 @@ func publishLauncher(c config, file, version string) {
 	if err != nil {
 		fail("Could not read %s: %v", full, err)
 	}
+	publish, err := c.shouldPublish(version, sum, rollback, skip)
+	if err != nil {
+		fail("%v", err)
+	}
+	if !publish {
+		fmt.Printf("Launcher %s is already published, nothing to do.\n", version)
+		return
+	}
 	c.uploadObjects([]localFile{{updater.File{Path: name, Size: size, SHA256: sum}, full}})
 	now := time.Now().UTC().Format("2006-01-02T15:04:05Z")
-	if version == "" {
-		version = now
-	}
 	rel := map[string]any{"version": version, "published": now, "size": size, "sha256": sum, "file": name}
 	b, _ := json.MarshalIndent(rel, "", " ")
 	c.put("launcher/latest.json", b, "application/json", "", true)

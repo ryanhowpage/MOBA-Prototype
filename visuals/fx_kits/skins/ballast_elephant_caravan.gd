@@ -109,6 +109,7 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 func dash(u, rec: Dictionary) -> bool:
 	var big: float = 1.25 if rec.ground == "jettison" else 1.0
 	GearFx.wake(u, 0.75, func(root: Node3D, way: Vector3, n: int) -> void:
+		SkinKit.painting = null  # The wake uses this skin's own colors.
 		var side := way.cross(Vector3.UP) * (0.34 if n % 2 == 0 else -0.34)
 		RiseFx.up(root, RiseFx.slab(), STONE, TRIM, [[Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + PI + side.x) * Basis(Vector3.RIGHT, 0.5)
 			* Basis.from_scale(Vector3(0.6, 0.38, 0.6) * big), side), 0.0]], 0.45, 0.5, 0.88)

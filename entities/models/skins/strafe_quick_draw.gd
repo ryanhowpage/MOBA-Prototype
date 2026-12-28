@@ -33,7 +33,7 @@ func _pose(delta: float) -> void:
 	var beat := gait_wave(-0.65)
 	var breath := sin(1.85 * time)
 	var busy := ease01(maxf(windup_blend, maxf(attack_kick, cast_pulse)) * 6.0)
-	var free := 0.0 if stunned else 1.0 - busy
+	var free := (1.0 - _stun_blend) * (1.0 - busy)
 	var rest := (1.0 - run) * free
 	var show := flourish() * free
 	var u := flourish_t()

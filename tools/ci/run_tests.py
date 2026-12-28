@@ -444,7 +444,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 	started: list[subprocess.Popen] = []
 	reason = ""
 	ok = True
-	with open(log_path, "w") as log:
+	with open(log_path, "w", encoding="utf-8") as log:
 		def start(step: dict, idx: int) -> tuple[subprocess.Popen, Path]:
 			args = [a.replace("{port}", str(port)).replace("{tmp}", str(tmp)) for a in step["args"]]
 			if "python" in step:
@@ -461,7 +461,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 			out = tmp / ("step%d.log" % idx)
 			log.write("$ %s\n" % " ".join(cmd))
 			log.flush()
-			with open(out, "w") as f:
+			with open(out, "w", encoding="utf-8") as f:
 				if WINDOWS:
 					p = _windows_step(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
 				else:
@@ -475,7 +475,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 			for idx, step in enumerate(steps):
 				if step["kind"] == "wait":
 					server_out = outs[0][1]
-					while not re.search(step["pattern"], server_out.read_text(errors="replace")):
+					while not re.search(step["pattern"], server_out.read_text(encoding="utf-8", errors="replace")):
 						if background and background[0].poll() is not None:
 							ok, reason = False, "server exited with %s before %r" % (
 								background[0].returncode, step["pattern"])
@@ -494,7 +494,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 				elif step["kind"] == "par":
 					checked.append((proc, step["scene"]))
 				if step["kind"] == "server":
-					while not LISTEN_RE.search(out.read_text(errors="replace")):
+					while not LISTEN_RE.search(out.read_text(encoding="utf-8", errors="replace")):
 						if proc.poll() is not None:
 							ok, reason = False, "server exited with %s before listening" % proc.returncode
 							break
@@ -528,7 +528,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 				_stop(p)
 			for scene, out in outs:
 				log.write("\n===== %s =====\n" % scene)
-				log.write(out.read_text(errors="replace"))
+				log.write(out.read_text(encoding="utf-8", errors="replace"))
 			shutil.rmtree(tmp, ignore_errors=True)
 		elapsed = time.monotonic() - t0
 		log.write("\n===== %s in %.1f s%s =====\n" % ("PASS" if ok else "FAIL", elapsed,
@@ -537,7 +537,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 
 
 def fail_lines(log_path: Path, limit: int = 15) -> str:
-	text = log_path.read_text(errors="replace").splitlines()
+	text = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
 	hits = [l for l in text if l.startswith("FAIL") or "SCRIPT ERROR" in l or "ERROR:" in l]
 	return "\n".join((hits or text)[-limit:])
 
@@ -624,7 +624,7 @@ def main() -> int:
 
 	summary = os.environ.get("GITHUB_STEP_SUMMARY")
 	if summary:
-		with open(summary, "a") as f:
+		with open(summary, "a", encoding="utf-8") as f:
 			f.write("### Tests, shard %s: %d passed, %d failed, %d flaky (%.0f s)\n\n"
 				% (a.shard, len(results) - len(failed), len(failed), len(flaky), wall))
 			for name in failed:

@@ -143,7 +143,7 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 ## Snow left hanging along the shard's path, wherever the viewer can see: an
 ## enemy's throw out of the fog stays hidden.
-class SnowTail extends Node3D:
+class SnowTail extends SkinKit.Trail:
 	const STEP := 0.55
 	var _last := Vector3.INF
 	var _n := 0
@@ -156,7 +156,7 @@ class SnowTail extends Node3D:
 		if n != null:
 			_team = n.team
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		var here := global_position
 		if _last == Vector3.INF:
 			_last = here

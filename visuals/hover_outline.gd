@@ -165,7 +165,7 @@ func set_target(u) -> void:
 ## Gives each mesh its own overlay back, unless something else has changed it
 ## since (a Voyager that falls while outlined has dropped its silhouette).
 func _clear() -> void:
-	for mi in _saved:
+	for mi in _saved.keys():
 		if is_instance_valid(mi) and mi.material_overlay == outline_mat(_saved[mi]):
 			mi.material_overlay = _saved[mi]
 	_saved.clear()

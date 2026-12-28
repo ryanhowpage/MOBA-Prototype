@@ -45,6 +45,7 @@ static func sun(root: Node3D, colors: Array, suns: Array, life: float, look := {
 
 
 static func _made(root: Node3D, colors: Array, tears: Array, life: float, look: Dictionary) -> Rifts:
+	colors = SkinKit.toned_all(colors)
 	if _quad == null:
 		_quad = QuadMesh.new()
 		_quad.size = Vector2(1, 1)

@@ -127,13 +127,11 @@ func _process(delta: float) -> void:
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
 	if not Construct.barriers.is_empty() and Construct.blocks(team, before, global_position, visual_only):
 		Construct.spark_at(global_position, Game.team_color(team))
-		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
-			caster.shark.stick(caster, null, global_position, ability.duration)
-		_done()
+		_stop_flight()
 		return
 	# An enemy Oort's orbiting shard stops it (and breaks).
 	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
-		queue_free()
+		_stop_flight()
 		return
 	if not visual_only and ability != null and ability.display_name == "Tow Line" and LoreBondsB.tow_friend(self, before, global_position):
 		_done()
@@ -227,12 +225,17 @@ func _process(delta: float) -> void:
 		_done()
 		return
 	if _traveled >= max_range:
-		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
-			caster.shark.stick(caster, null, global_position, ability.duration)
-		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
-				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
-			caster.refund_active_cooldown(ability, 0.5)
-		_done()
+		_stop_flight()
+
+
+## Reached range or struck a barrier without another contact.
+func _stop_flight() -> void:
+	if not visual_only and ability != null and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
+		caster.shark.stick(caster, null, global_position, ability.duration)
+	if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
+			and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
+		caster.refund_active_cooldown(ability, 0.5)
+	_done()
 
 
 func _shark_owner_valid() -> bool:

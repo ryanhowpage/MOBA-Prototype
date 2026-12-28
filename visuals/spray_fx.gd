@@ -47,7 +47,7 @@ static func burst(root: Node3D, mesh: Mesh, count: int, from: Vector3, r: float,
 	bits.mat.set_shader_parameter("life", life)
 	bits.mat.set_shader_parameter("age", 0.0)
 	for k: String in look:
-		bits.mat.set_shader_parameter(k, look[k])
+		bits.mat.set_shader_parameter(k, SkinKit.toned(look[k]) if look[k] is Color else look[k])
 	bits.material_override = bits.mat
 	root.add_child(bits)
 	return bits

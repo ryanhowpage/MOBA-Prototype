@@ -101,11 +101,13 @@ func test_slack() -> void:
 	link(1, 2)
 	foes[0].apply_stun(2)
 	check(is_equal_approx(foes[1].stun_time, 0.8) and foes[2].stun_time == 0, "external stun copies once to direct partner")
+	check(foes[1].cc_by == c and foes[1].assist_marks.has(c), "E43 Slack credits Coupler for shared control")
 	foes[0].apply_slow(0.3, 2)
 	check(is_equal_approx(foes[1].slow_pct, 0.3) and is_equal_approx(foes[1].slow_time, 0.8), "copied slow keeps strength")
 	foes[1].tenacity = 0.25
 	foes[0].apply_root(2)
 	check(is_equal_approx(foes[1].root_until - Game.match_time, 0.6), "copied root respects recipient tenacity")
+	check(foes[1].cc_by == c and not foes[1].cc_was_stun, "E117 Slack root does not trigger stun effects")
 	pick(10, 1)
 	foes[1].tenacity = 0
 	foes[0].apply_knockup(2)
@@ -157,6 +159,11 @@ func test_buffer() -> void:
 	pick(15, 1)
 	AbilityRunner.execute(c, c.abilities.W, c.position)
 	check(ally.shield == 60, "Shared Buffer shields a nearby ally for 40%")
+	ally.shield = 0
+	c.heal_shield_power = 0.5
+	AbilityRunner.execute(c, c.abilities.W, c.position)
+	check(is_equal_approx(ally.shield, 90) and ally.assist_marks.has(c), "E46 Shared Buffer uses shield power and grants support credit")
+	c.heal_shield_power = 0
 
 func test_drawbar() -> void:
 	reset()
@@ -186,6 +193,13 @@ func test_drawbar() -> void:
 	check(not c.dashing and foes[1].hp == foes[1].max_hp, "losing Drawbar target mid-dash cancels its impact")
 
 func test_train() -> void:
+	reset()
+	foes[1].parry_time = 1
+	foes[1].parry_stun = 0.5
+	AbilityRunner.execute(c, c.abilities.R, Vector3.RIGHT * 20)
+	check(c.is_stunned() and not c.dashing and c.coupler.train == null and c.coupler.grabbed.is_empty(), "E42 Parry stops the train before departure")
+	check(foes[0].hp == foes[0].max_hp and not foes[0].is_stunned(), "E42 other passengers are unharmed")
+	c.stun_time = 0
 	reset()
 	foes[0].belay_time = 2
 	foes[1].cc_immune_time = 2

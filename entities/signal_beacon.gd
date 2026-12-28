@@ -36,7 +36,7 @@ func _build_visual() -> void:
 
 
 func _simulate(delta: float) -> void:
-	if not alive:
+	if not _tick_status(delta):
 		return
 	life -= delta
 	if life <= 0.0:

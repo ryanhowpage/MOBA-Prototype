@@ -214,7 +214,8 @@ func _build_visual() -> void:
 	_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root.add_child(_shell)
 	_add_rim(_accent)
-	_raise_flash.call_deferred()
+	if not has_meta("restored"):
+		_raise_flash.call_deferred()
 
 
 func _add_rim(col: Color) -> void:

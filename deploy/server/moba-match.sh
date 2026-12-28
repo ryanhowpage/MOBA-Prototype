@@ -24,7 +24,7 @@ ACCOUNTS_REQUIRE_DEV=$(account_setting ACCOUNTS_REQUIRE_DEV)
 export ACCOUNTS_INSTANCE ACCOUNTS_MODE ACCOUNTS_AUDIENCE ACCOUNTS_PUBLIC_URL ACCOUNTS_REQUIRE_DEV
 port=$1
 set --
-# Only decision logging and build checks follow the instance's EXTRA_ARGS. Match
+# Only decision logging, build checks and replay retention follow EXTRA_ARGS. Match
 # ports, replay sharing and lobby options keep their existing settings.
 extra_enabled() {
     awk -v flag="$1" '
@@ -32,17 +32,24 @@ extra_enabled() {
         sub(/^[[:space:]]*EXTRA_ARGS=[[:space:]]*/, "")
         gsub(/^[\"\047]|[\"\047][[:space:]]*$/, "")
         enabled = 0
+        keep = ""
         for (i = 1; i <= NF; i++) {
+            if ($i ~ /^--replay-keep=[0-9]+$/) keep = $i
             if ($i == flag) enabled = 1
             if (flag == "--decision-log" && $i == "--decision-log=true") enabled = 1
             if (flag == "--decision-log" && $i == "--decision-log=false") enabled = 0
         }
     }
-    END { exit !enabled }
+    END {
+        if (flag == "--replay-keep") print keep
+        else exit !enabled
+    }
     ' "/etc/moba/$INST.env"
 }
 if extra_enabled --decision-log; then set -- "$@" --decision-log; fi
 if extra_enabled --build-check; then set -- "$@" --build-check; fi
+keep=$(extra_enabled --replay-keep)
+[ -z "$keep" ] || set -- "$@" "$keep"
 [ "${TOURNAMENT:-false}" != true ] || set -- "$@" --tournament
 [ -z "${SERIES:-}" ] || set -- "$@" "--series=$SERIES"
 [ -z "${TEAM_NAMES:-}" ] || set -- "$@" "--team-names=$TEAM_NAMES"

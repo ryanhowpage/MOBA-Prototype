@@ -62,6 +62,7 @@ type View struct {
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
+	ReplaceCode  bool `json:"replaceCode"`
 	// Crash asks about a crash report; nil when there is nothing to ask.
 	Crash *CrashView `json:"crash"`
 }
@@ -172,6 +173,7 @@ func NewApp(dir string) *App {
 
 func (a *App) setBetaCode(code string) {
 	if code != a.betaCode {
+		a.view.ReplaceCode = false
 		a.revision++
 		for id := range a.rows {
 			if private(id) && id != a.view.Channel {
@@ -235,7 +237,7 @@ func (a *App) EnterCode(code string) {
 		return
 	}
 	defer a.channelMu.Unlock()
-	if a.View().Player.ID != "" {
+	if v := a.View(); v.Player.ID != "" && !v.ReplaceCode {
 		return
 	}
 	code = strings.ToLower(strings.TrimSpace(code))
@@ -480,6 +482,14 @@ func (a *App) Refresh() {
 	})
 	probe := a.probe(c)
 	err := probe.Check(nil)
+	// A missing Voyager Test build says nothing about the DEV tester code.
+	if id == "beta" && errors.Is(err, updater.ErrNotPublished) && a.manualCode != "" {
+		a.update(func(v *View) { v.ReplaceCode = true })
+		if a.syncGrants() {
+			probe = a.probe(c)
+			err = probe.Check(nil)
+		}
+	}
 	useCheck(c, probe)
 	result := describeCheck(c, err, c.Running())
 	a.update(func(v *View) {
@@ -505,6 +515,9 @@ func describeCheck(c *updater.Channel, err error, running bool) checkResult {
 // checked publishes the picked version and its row together, holding mu.
 func (a *App) checked(v *View, c *updater.Channel, result checkResult) {
 	have, running, err := result.have, result.running, result.err
+	if c.ID == "beta" && (err == nil || errors.Is(err, updater.ErrNotPublished)) {
+		v.ReplaceCode = err != nil
+	}
 	a.checkErr[c.ID] = err
 	a.rows[c.ID] = result.row
 	v.Installed = orText(have, "nothing yet")
