@@ -184,8 +184,8 @@ func tick_fields(c, delta: float) -> void:
 				var touched := maxf(before, d) >= inner and AbilityRunner._seg_dist(last, u.global_position, f.pos) <= outer
 				if touched and last.distance_squared_to(u.global_position) > 0.000001 and not f.crossed.has(u):
 					f.crossed[u] = true
-					AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-					add_mark(c, u, a.residue_gain)
+					if AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a):
+						add_mark(c, u, a.residue_gain)
 				f.previous[u] = u.global_position
 			elif within:
 				u.apply_slow(a.slow_pct, 0.15)
@@ -205,7 +205,7 @@ func tick_fields(c, delta: float) -> void:
 	for u in dwell.keys():
 		if not occupied.has(u):
 			dwell.erase(u)
-	for u in occupied:
+	for u in occupied.keys():
 		dwell[u] = float(dwell.get(u, 0.0)) + delta
 		while dwell[u] + 0.0001 >= 1.0:
 			dwell[u] -= 1.0
@@ -278,8 +278,8 @@ func attack_landed(c, t) -> void:
 		empowered = null
 		if not t.alive:
 			return
-		AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
-		add_mark(c, t, a.residue_gain)
+		if AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+			add_mark(c, t, a.residue_gain)
 
 func tick(c, delta: float) -> void:
 	var interrupted: bool = c.is_stunned() or c.is_silenced() or c.is_taunted() or c.knocked or c.in_stasis()
@@ -316,11 +316,11 @@ func tick(c, delta: float) -> void:
 			while not tether.is_empty() and tether.ticks > 0 and Game.match_time >= tether.next:
 				tether.next += 0.5
 				tether.ticks -= 1
-				AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
-				add_mark(c, t, a.residue_gain)
-				if a.slow_pct > 0.0 and t.alive:
-					t.apply_slow(a.slow_pct, 0.5)
-					t.mark_cc(c, 0.5, false)
+				if AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+					add_mark(c, t, a.residue_gain)
+					if a.slow_pct > 0.0 and t.alive:
+						t.apply_slow(a.slow_pct, 0.5)
+						t.mark_cc(c, 0.5, false)
 				if not t.alive or tether.ticks == 0:
 					tether.clear()
 	for u in shells.keys():
@@ -418,13 +418,13 @@ func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Di
 	if caster_seen:
 		state.form = c.zerus_form
 	var a := condensed_e(c)
-	for u in marks:
+	for u in marks.keys():
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			state.marks[id_of.call(u)] = [stacks(u), viewer == c and lethal(c, u, a, stacks(u))]
 	for f in fields:
 		if team < 0 or team == c.team or _field_seen(team, f.pos, f.a.radius, point_seen):
 			state.fields.append([f.a.key, f.pos, f.a.radius, f.end])
-	for u in shells:
+	for u in shells.keys():
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			state.shells[id_of.call(u)] = [shells[u].n, shells[u].at]
 	if caster_seen and not tether.is_empty() and is_instance_valid(tether.target) and (team < 0 or Game.can_see(team, tether.target)):
@@ -459,8 +459,8 @@ func apply_snapshot(c, state: Dictionary, units: Dictionary) -> void:
 func present(c) -> void:
 	var visible_marks := {}
 	var shown := marks.keys()
-	for u in shells:
-		if not marks.has(u):
+	for u in shells.keys():
+		if is_instance_valid(u) and not marks.has(u):
 			shown.append(u)
 	for u in shown:
 		if not is_instance_valid(u) or not u.alive:

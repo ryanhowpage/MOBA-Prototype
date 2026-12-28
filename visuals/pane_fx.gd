@@ -40,6 +40,7 @@ class Panes extends MultiMeshInstance3D:
 ## any of the shader's settings (unfold, gather, fly, glass, edge, tiles,
 ## mirror, snap, leave) and "spin".
 static func up(root: Node3D, mesh: Mesh, colors: Array, pieces: Array, life: float, look := {}) -> Panes:
+	colors = SkinKit.toned_all(colors)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

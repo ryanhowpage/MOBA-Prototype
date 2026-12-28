@@ -67,6 +67,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	super(node, rec, w)
+	SkinKit.painting = null
 	if rec.shape != "coupling_hook":
 		return
 	var f := E.form(rec)
@@ -91,6 +92,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 
 ## Basic attack: a rod drives forward and the blow lands in gold sparks.
 func swung(root: Node3D, rec: Dictionary, gap: float) -> bool:
+	SkinKit.painting = null
 	var f := E.form(rec)
 	var reach := clampf(gap - 0.2, 0.9, 1.8)
 	E.chop(root, GOLD, reach, 0.34, 1 if f == 1 else 2)

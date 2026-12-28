@@ -29,7 +29,7 @@ func label() -> String:
 		parts.append(match_label)
 	var series := int(comp.get("series", 1))
 	if series > 1:
-		parts.append("Game %d" % mini(int(comp.get("games", 0)) + 1, series))
+		parts.append("Game %d" % (int(comp.get("games", 0)) + 1 if teams.size() > 2 else mini(int(comp.get("games", 0)) + 1, series)))
 		parts.append("Best Of %d" % series)
 	return " · ".join(parts)
 

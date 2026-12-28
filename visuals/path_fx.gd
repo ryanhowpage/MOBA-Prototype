@@ -8,6 +8,7 @@ var step := 0.8
 ## draw(root, way, n): `root` stands on the deck in the middle of the last
 ## step, `way` is that step and `n` counts them.
 var draw := Callable()
+var _skin := SkinKit.painting
 ## How long each spot lasts.
 var life := 0.8
 ## A dashing unit to follow until it stops, or null to ride on the parent.
@@ -15,6 +16,7 @@ var unit = null
 var _team := -1
 var _last := Vector3.INF
 var _n := 0
+var _dash_watch := AbilityFx.DashWatch.new()
 var _t := 0.0
 
 
@@ -48,7 +50,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	if unit != null:
-		if not AbilityFx._ok(unit) or _t > 1.5 or (_t > 0.1 and not unit.dashing):
+		if not AbilityFx._ok(unit) or _t > 1.5 or (_dash_watch.over(unit, _t)):
 			queue_free()
 			return
 		global_position = unit.global_position
@@ -68,4 +70,4 @@ func _process(delta: float) -> void:
 		return
 	var root := AbilityFx.spawn_root(spot, life)
 	if root != null:
-		draw.call(root, way, _n)
+		SkinKit.draw_with(_skin, draw, [root, way, _n])

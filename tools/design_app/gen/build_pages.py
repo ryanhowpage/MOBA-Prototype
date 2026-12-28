@@ -267,7 +267,7 @@ def refresh_codex(path, group, dev, live):
                 cards.append(card)
             if group == "voyagers":
                 merge_voyager(card, row)
-                if not card.get("bl") and row.get("bl"):
+                if "bl" in row:
                     card["bl"] = row["bl"]
                 fill_voyager_art(card, replace=False)
             else:
@@ -279,6 +279,9 @@ def refresh_codex(path, group, dev, live):
                     label = label.replace("heal and shield power", "heal & shield power")
                     card["st"].append([value, label, colors.get(label, "u")])
         page["dev"] = dev["commit"]
+        if group == "voyagers":
+            picks = ({"id": pick[1]} for card in cards for build in card.get("bl", []) for pick in build["items"])
+            refresh_item_icons(page.setdefault("ii", {}), picks, replace=False)
         if group == "items":
             refresh_item_icons(page.setdefault("icons", {}), cards, replace=False)
             refresh_item_voyagers(cards, dev["voyagers"])

@@ -1016,12 +1016,14 @@ func open_tier_list(n: String) -> void:
 
 
 func tier_new() -> void:
+	_list_title.release_focus()
 	var l := store.new_list("My Tier List", _start_blank)
 	_tier_list = l.name
 	_refresh_tiers()
 
 
 func tier_duplicate() -> void:
+	_list_title.release_focus()
 	var l := store.duplicate_list(_tier_list)
 	if not l.is_empty():
 		_tier_list = l.name
@@ -1061,6 +1063,7 @@ func copy_share_code() -> void:
 
 
 func paste_code(code: String) -> void:
+	_list_title.release_focus()
 	var n := store.import_code(code)
 	if n == "":
 		set_status("That Isn't A Tier List Code")

@@ -39,6 +39,7 @@ class Orbs extends MultiMeshInstance3D:
 ## `colors`: the outer light, the body, the heart. `look` sets any of the
 ## shader's swell, dawn, dusk, reach, boil and power.
 static func hang(root: Node3D, kind: int, colors: Array, orbs: Array, life: float, look := {}) -> Orbs:
+	colors = SkinKit.toned_all(colors)
 	if _quad == null:
 		_quad = QuadMesh.new()
 		_quad.size = Vector2(1, 1)

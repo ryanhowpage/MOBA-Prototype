@@ -17,6 +17,9 @@ var max_life := 1.5
 var model: ChampionModel = null
 var _data: ChampionData = null
 var _flicker := 0.0
+var _level := 1
+var _name := ""
+var mana_share := -1.0
 
 
 ## Server and offline: an afterimage of `owner` where it stands, for
@@ -24,6 +27,9 @@ var _flicker := 0.0
 func configure(owner, duration: float) -> void:
 	owner_champ = owner
 	_data = owner.data
+	_level = owner.level
+	_name = owner.overhead_name()
+	mana_share = owner.mana_ratio() if owner.uses_mana() else -1.0
 	set_meta("skin", VoyagerSkins.worn(owner))
 	team = owner.team
 	_copy_owner_look(owner.unit_name, owner.radius, owner.bar_width, owner.bar_height_offset)
@@ -35,11 +41,14 @@ func configure(owner, duration: float) -> void:
 
 
 ## Online client: a puppet with `data`'s look (the snapshot sets health).
-func setup_puppet(t: int, data: ChampionData, owner_name: String, duration: float) -> void:
+func setup_puppet(t: int, data: ChampionData, owner_name: String, duration: float, level := 1, label := "", share := -1.0) -> void:
 	team = t
 	_data = data
 	# Champion.apply_data's body and bar sizes.
 	_copy_owner_look(owner_name if owner_name != "" else data.display_name, 0.6, 1.5, 2.7)
+	_level = level
+	_name = label if label != "" else unit_name
+	mana_share = share
 	max_life = duration
 	life = duration
 
@@ -114,6 +123,8 @@ static func swap(owner) -> bool:
 func take_damage(_amount: float, source, _kind: int = DMG_KINETIC) -> float:
 	if not alive or puppet:
 		return 0.0
+	# Sound only: Lag absorbs the hit without taking damage.
+	Game.emit_fx("hit_champion", self)
 	pop(source)
 	return 0.0
 
@@ -140,6 +151,11 @@ func _simulate(delta: float) -> void:
 	life -= delta
 	if life <= 0.0:
 		die(null)
+
+
+func _build_bar() -> void:
+	super._build_bar()
+	Decoy.build_copy_plate(self, _data, _name, _level, mana_share)
 
 
 func _build_visual() -> void:

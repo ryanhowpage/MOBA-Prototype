@@ -26,6 +26,7 @@ class Veil extends MeshInstance3D:
 ## `colors`: its shadow, its body, the threads of wind in it. `look` sets any of
 ## the shader's spin, climb, grain, cover, thick, glow, flare and seed.
 static func raise(root: Node3D, colors: Array, r: float, height: float, life: float, look := {}) -> Veil:
+	colors = SkinKit.toned_all(colors)
 	var out := Veil.new()
 	out.name = "Veil"
 	out.mesh = _wall()

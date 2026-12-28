@@ -46,7 +46,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	TideFx.wave(root, TIDE, 2.4 * sc, 0.95 * sc, 1.15 * sc, 0.75, {"curl": 0.9, "swirl": 1.5, "thick": 0.7})
 	var kit = src.get("abilities") if AbilityFx._ok(src) else null
 	var secs := clampf(kit.W.duration, 0.8, 4.0) if kit is Dictionary and kit.get("W") != null else 2.5
-	var on := AbilityFx.attach_root(u, secs + 0.2)
+	var on := OrbitFx.wear(u, "RocheShield", secs, true)
 	if on != null:
 		StrandFx.up(on, StrandFx.helix(1.3, 0.9), TIDE, [[_tall(0.95 * sc, 1.9 * sc, 0.0), 0.35, 0.42], [_tall(0.95 * sc, 1.9 * sc, TAU / 3.0), 0.42, 0.36], [_tall(0.95 * sc, 1.9 * sc, TAU / 1.5), 0.49, 0.42]], secs - 0.4,
 				{"spin": 2.6, "wriggle": 0.06, "wisp": 0.35, "strength": 0.9})

@@ -231,8 +231,6 @@ func _build_world() -> void:
 	env.fog_light_color = DarkRelay.VOID.lerp(DarkRelay.NEBULA, 0.25)
 	env.fog_density = 0.018
 	env.fog_sky_affect = 0.0
-	env.adjustment_enabled = true
-	env.adjustment_brightness = Display.brightness
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_world.add_child(we)

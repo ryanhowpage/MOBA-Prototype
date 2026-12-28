@@ -516,6 +516,37 @@ func _clear_state() -> void:
 	knocked = false
 	stun_time = 0.0
 	slow_time = 0.0
+	silence_time = 0.0
+	burn_time = 0.0
+	burn_source = null
+	burn_from = null
+	_burn_tick = 0.0
+	shred_time = 0.0
+	shred_stacks = 0
+	shred_pct_per = 0.0
+	blind_time = 0.0
+	sight_cap_time = 0.0
+	grounded_time = 0.0
+	root_until = 0.0
+	airborne_until = 0.0
+	jam_time = 0.0
+	leash_time = 0.0
+	leash_by = null
+	taunt_time = 0.0
+	taunt_by = null
+	drawn_fire_time = 0.0
+	drawn_fire_source = null
+	mark_time = 0.0
+	marked_by = null
+	brand_time = 0.0
+	hunted_time = 0.0
+	hunted_by = null
+	flock_time = 0.0
+	flock_stacks = 0
+	flock_by = null
+	marks_time = 0.0
+	magnet_time = 0.0
+	signal_marks.clear()
 	shield = 0.0
 	_returning = false
 

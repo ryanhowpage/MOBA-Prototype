@@ -187,7 +187,7 @@ func _think_lane_nearby(hp_ratio: float, stay: bool) -> void:
 		elif champ.attack_target == null:
 			champ.stop()
 		return
-	lane = Game.nearest_lane(champ.global_position)
+	lane = DroneDruidKit.nearest_team_lane(champ.team, champ.global_position)
 	_think_lane(hp_ratio)
 
 

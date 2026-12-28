@@ -42,6 +42,9 @@ func _build() -> void:
 const SEA_ARMS := ["arms/a", "arms/b", "arms/c", "arms/d"]
 
 
+var _carry_weight := 0.0
+
+
 func _pose(delta: float) -> void:
 	super(delta)
 	if time <= 0.0:
@@ -49,7 +52,8 @@ func _pose(delta: float) -> void:
 	var action := maxf(maxf(windup_blend, attack_kick), cast_env() if cast_pulse > 0.0 else 0.0)
 	var calm := 1.0 - ease01(action * 3.5)
 	var roll := gait_wave()
-	var carry := move_blend
+	_carry_weight = move_toward(_carry_weight, move_blend, delta * 9.0)
+	var carry := _carry_weight
 	var lean_on := 1.0 - carry
 	var ft := flourish_t()
 	var tap := flourish() * (1.0 - smoothstep(0.41, 0.62, ft))

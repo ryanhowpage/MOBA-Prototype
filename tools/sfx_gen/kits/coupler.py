@@ -103,6 +103,18 @@ def slack(r):
     return room(r, mix(chain(r, 0.18, [(0, 80), (0.18, 30)], 1800, 1.0) * 0.8, at(knuckle(r, 0.7, 0.3), 0.06) * 0.9), "tight")
 
 
+@sound("champions/coupler_passive_ram_ready", "soft")
+def head_of_steam(r):
+    # He has a head of steam up: two quickening beats and the brakes let go.
+    return room(r, mix(chuff(r, 0.8) * 0.7, at(chuff(r, 0.95), 0.13) * 0.9, at(air(r, 0.3, 2300), 0.2) * 0.6), "tight")
+
+
+@sound("champions/coupler_passive_ram", "hit", 2)
+def ram(r):
+    # The whole engine's weight behind one blow, and the spring behind that.
+    return room(r, mix(chuff(r, 1.3) * 0.8, knuckle(r, 1.25, 0.6) * 1.1, boom(r, 0.5, 118, 42, 0.12) * 0.7, at(spring(r, 98, 0.4), 0.04) * 0.6), "deck")
+
+
 @sound("bodies/coupler_loop", "loop", 1, True)
 def engine(r):
     # His engine ticking over: a slow, even beat with a breath of steam between.

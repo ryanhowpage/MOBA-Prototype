@@ -3,7 +3,7 @@ extends CanvasLayer
 ## One overlay for the scene transfer and the build stages. The overlay can
 ## render while its match subtree is disabled during construction.
 
-const TIPS := ["Hold Space To Center The Camera On Your Voyager.", "Use The Minimap To Watch Other Lanes.", "Open The Scoreboard To Inspect Both Teams."]
+const TIPS := ["Hold {key:center_camera} To Center The Camera On Your Voyager.", "Use The Minimap To Watch Other Lanes.", "Open The Scoreboard To Inspect Both Teams."]
 const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://visuals/shaders/fx_beam.gdshader"), preload("res://visuals/shaders/fx_ground.gdshader"),
 	preload("res://visuals/shaders/fx_bubble.gdshader"), preload("res://visuals/shaders/fx_progress_ring.gdshader"), preload("res://visuals/shaders/epoch_clock.gdshader"),
 	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader"),
@@ -114,14 +114,20 @@ func _ready() -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 	for control in [title, stage, bar, tip]:
 		col.add_child(control)
-	tip.text = TIPS[tip_index]
+	_show_tip()
+
+func _show_tip() -> void:
+	if tip_index == 0 and Keybinds.is_unbound("center_camera"):
+		tip.text = "Set A Center Camera Key In Settings."
+	else:
+		tip.text = Tutorial.render_prompt(TIPS[tip_index], null)
 
 func _process(delta: float) -> void:
 	elapsed += delta
 	if elapsed >= 4.0:
 		elapsed = 0.0
 		tip_index = (tip_index + 1) % TIPS.size()
-		tip.text = TIPS[tip_index]
+		_show_tip()
 		if cards:
 			cards.tip_text = tip.text
 			cards.queue_redraw()

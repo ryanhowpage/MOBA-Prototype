@@ -23,6 +23,12 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
 const SOUND_KINDS := ["attack", "monolith_cue", "ruin_recapture", "channel_start", "channel_cancel"]
+## Sound-only events use the existing effect envelope. Only the controlling
+## peer receives personal cues. Positional cues use sight at the instant of
+## the event, before a dying unit can disappear from the next snapshot.
+const PERSONAL_SOUNDS := ["level_up", "skill_learn", "item_buy", "item_sell", "respawn"]
+const POSITIONAL_SOUNDS := ["ward_place", "ward_destroyed", "hit", "hit_champion", "hit_structure", "shield_break"]
+
 ## Events only the server sends, for things puppets can't show on their own:
 ## a lane minion dying (its puppet just vanishes from the snapshot). Offline
 ## the unit already showed them, so _on_fx ignores these.
@@ -594,6 +600,9 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			AbilityFx.impact(ev)
 		"passive":
 			var pu = ev.get("unit")
+			if ev.get("pe") == "paint" and pu is Champion and pu.puppet and pu != Game.player \
+					and is_instance_valid(pu.model) and pu.model.has_method("on_paint"):
+				pu.model.on_paint()
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				pu.passive_alternate = int(ev["ch"]) == 1
 			# Coil's Polarity: other players' Coil shows its charged look from

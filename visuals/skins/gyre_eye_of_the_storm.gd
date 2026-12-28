@@ -17,7 +17,7 @@ func _init() -> void:
 		"R": ["8FB6EA", "FFF3C4"],
 	}
 	moments = ["vortex", "bloom", "dissolve"]
-	stuff = ["air", "water"]
+	stuff = ["air", "drop"]
 	kill = "eye_of_the_storm"
 	body_fx_forms = [
 		{"hide": PUFFS, "fx": _winds(["C9E4FA", "F4FBFF", "FFFFFF00"], 0.35)},

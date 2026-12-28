@@ -12,6 +12,23 @@ OLD = "data:image/png;base64,b2xk"
 
 
 class ArtRefreshTests(unittest.TestCase):
+    def test_codex_refreshes_existing_builds_and_icons(self):
+        from unittest.mock import patch
+        row = dict.fromkeys("n st tal title desc lore back role col cls fac prof pas".split())
+        row.update(ab=[], bl=[{"items": [["Start", "new_item", "New Item"]]}])
+        dev = {"commit": "dev", "voyagers": {"tank": row}}
+        old = {"v": [{"id": "tank", "bl": [{"items": [["Start", "old_item"]]}]}], "ii": {}}
+        with tempfile.TemporaryDirectory() as folder, patch.object(build_pages, "art_uri", return_value="picture"):
+            path = Path(folder, "index.html")
+            path.write_text(MARKER + json.dumps(old) + "</script>", encoding="utf8")
+            build_pages.refresh_codex(path, "voyagers", dev, None)
+            page = build_pages.page_data(path)[3]
+            self.assertEqual(page["v"][0]["bl"], row["bl"])
+            self.assertEqual(page["ii"]["new_item"], "picture")
+            row["bl"] = []
+            build_pages.refresh_codex(path, "voyagers", dev, None)
+            self.assertEqual(build_pages.page_data(path)[3]["v"][0]["bl"], [])
+
     def test_portraits_and_icons_come_from_art(self):
         png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
         with tempfile.TemporaryDirectory() as folder:

@@ -238,6 +238,19 @@ var pings = null
 var practice = null
 
 
+## Match pauses disable the world without pausing the SceneTree.
+## Keep delays independent of the caster, whose lifetime each callback checks.
+func match_timer(seconds: float, physics := false) -> Timer:
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.process_callback = Timer.TIMER_PROCESS_PHYSICS if physics else Timer.TIMER_PROCESS_IDLE
+	timer.timeout.connect(timer.queue_free)
+	world.add_child(timer)
+	# Wave lists start with a zero delay: fire on the next tick.
+	timer.start(maxf(seconds, 0.000001))
+	return timer
+
+
 func _ready() -> void:
 	AccountSession.token()
 	_setup_input()
