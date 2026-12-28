@@ -2,6 +2,13 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
+			"Fixed: Replay loading, lobby settings and online match updates handle incomplete data more reliably.",
+			"Fixed: Custom official and fearless rules no longer carry over to the next lobby or queue match.",
+			"Fixed: Beams reconnect to their caster when the caster comes into view, and hit, heal and stun effects respect stealth.",
+			"Fixed: Breach Surge updates keep other Voyagers' health bars accurate, and eliminated teams on The Delta see enemy forms, links, marks and buffs.",
+			"Fixed: A new player on The Spire no longer inherits the previous player's Reactor page.",
+			"Fixed: Top Plays skips damaged clips, replay summaries keep the winner after long spectator delays, and instant replays preserve the live gold graph.",
+			"Fixed: Starting a charged ability just after an attack no longer cuts that attack short under latency.",
 			"New: The results screen has a Gold tab. It shows where every Voyager's gold came from: Minions, Towers, Jungle, Fights, Objectives and Income, with each team's split.",
 			"New: Point at a player's gold on the results screen to open a card with every source, from Voyager kills and assists to wards and salvage drones.",
 			"New: The Relay Spectator has a Gold Sources graphic. It sets the teams side by side by where their gold came from. Casters bring it up from the Control Window, with M or from a Stream Deck.",

@@ -404,6 +404,7 @@ const ROW_SIZE := 12
 const SNAPSHOT_BYTES := 1000
 const POS_SCALE := 32.0
 const ANGLE_SCALE := 10000.0
+const ROW_WIDTHS := [2, 2, 2, 2, 2, 4, 2, 1, 1, 4, 1]
 const ROW_ALL := 0x7FF
 ## Private state (gold, cooldowns...) goes out every this many ticks: only
 ## the keys that changed, with all of it every PRIVATE_FULL_EVERY sends.
@@ -714,6 +715,7 @@ var top_plays: Array = []
 var top_plays_coming := false
 ## Client: play -> the pieces of its clip so far.
 var _top_play_pieces := {}
+var _next_top_play := 0
 ## Client: seconds the server shows the results before the next lobby.
 var results_time := -1.0
 ## Process id of the server this game started for "Host game", or 0.
@@ -743,6 +745,7 @@ func _reset_world_messages(awaiting: bool) -> void:
 	last_snapshot_tick = 0
 	_loading_events.clear()
 	_top_play_pieces.clear()
+	_next_top_play = 0
 	top_plays = []
 	top_plays_coming = false
 
@@ -987,6 +990,7 @@ func _restore_empty_lobby() -> void:
 			or not _held_seats.is_empty() or not _referees.is_empty() or comp.event_match != "" \
 			or _lobby_defaults.is_empty() or accounts == null or not _takes_queue():
 		return
+	comp.reset_overrides()
 	comp.set_rules(_lobby_defaults)
 	comp.first_team = _lobby_defaults.first_team
 	_selected_first = -1
@@ -2341,6 +2345,7 @@ func _start_ranked(id: String, mode: String) -> bool:
 	ranked.id = id
 	ranked.accounts = accounts
 	add_child(ranked)
+	comp.reset_overrides()
 	comp.draft_format = Competition.FORMAT_STANDARD
 	comp.pauses_always = false
 	comp.spectator_delay = maxf(comp.spectator_delay, ranked.rules.spectator_delay)
@@ -3060,7 +3065,7 @@ func _visible_sources(fx: Dictionary, team: int) -> Dictionary:
 	if team < 0:
 		return fx
 	var out := fx
-	for key in ["src", "u", "s"]:
+	for key in ["src", "u", "s", "t", "dst"]:
 		if not fx.has(key):
 			continue
 		var source = _units_by_id.get(fx[key])
@@ -3148,7 +3153,8 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 		var visible: bool
 		if e.has("cast_teams"):
 			visible = team < 0 or (e.cast_teams & (1 << team)) != 0
-		elif cast.get("e") in ["cast", "buffed", "passive"] and is_instance_valid(u) and u is Champion:
+		elif cast.get("e") in ["cast", "buffed", "passive", "ability_hit", "spell_hit", "band_hit", "healed", "stunned", "shielded"] and is_instance_valid(u) and u is Champion \
+				and (u.alive or cast.e in ["cast", "buffed", "passive"]):
 			visible = Game.can_see(team, u)
 		else:
 			visible = team < 0 or e.get("all", false) or e.team == team or _effect_seen(team, e)
@@ -3203,7 +3209,7 @@ func _effect_seen(team: int, e: Dictionary) -> bool:
 ## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
 func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	var team: int = champ.team
-	var state := _private_state(champ, _tick_sight_caps(team), _tick_team_kit_state(team))
+	var state := _private_state(champ, _tick_sight_caps(-1 if Game.is_eliminated(team) else team), _tick_team_kit_state(team))
 	state["charge_ack"] = p.get("charge_ack", 0)
 	if state.has("druid_brood"):
 		state["druid_shift_ack"] = p.get("druid_shift_ack", 0)
@@ -3580,14 +3586,17 @@ func _tick_team_kit_state(team: int) -> Dictionary:
 # Only team-filtered data belongs here. Viewer-dependent fields such as
 # Zerus must still be computed separately for each recipient.
 func _team_kit_state(team: int) -> Dictionary:
+	# Eliminated players watch the full map, but economy and orders
+	# still belong to their original team.
+	var view := -1 if Game.is_eliminated(team) else team
 	return {
-		"sharkbite": _sharkbite_state(team), "coupler": _coupler_state(team),
-		"geyser": _geyser_state(team), "hawser": _hawser_state(team),
-		"breach_surges": _breach_surges(team),
-		"reactor_effects": _reactor_effects(team),
+		"sharkbite": _sharkbite_state(view), "coupler": _coupler_state(view),
+		"geyser": _geyser_state(view), "hawser": _hawser_state(view),
+		"breach_surges": _breach_surges(view),
+		"reactor_effects": _reactor_effects(view),
 		"cells": Game.pool.cell_counts(team) if Game.pool != null else [],
 		"teleports": _teleport_spots(team),
-		"objectives": ObjectiveTimers.known(team), "jammers": _jammer_states(team),
+		"objectives": ObjectiveTimers.known(team), "jammers": _jammer_states(view),
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {},
 		"walkers": Game.team_systems.walker_markers() if Game.team_systems != null else [],
 	}
@@ -3604,6 +3613,7 @@ static func own_recast(c: Champion, key: String) -> bool:
 func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Dictionary:
 	if shared.is_empty():
 		shared = _team_kit_state(c.team)
+	var view: int = -1 if Game.is_eliminated(c.team) else c.team
 	var inv: Inventory = c.inventory
 	var burst := {}
 	for key in c._burst_until:
@@ -3612,7 +3622,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "marks": _mark_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(view), "marks": _mark_state(view), "zerus": _zerus_state(view, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recap": c.last_recap if not c.alive else {},
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
@@ -3656,9 +3666,9 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		"walkers": shared.walkers,
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
 		"sweep_until": Game.vision.reveal_all_until[c.team] if Game.vision is Vision else 0.0,
-		"caps": _sight_caps(c.team) if caps == null else caps,
+		"caps": _sight_caps(view) if caps == null else caps,
 	}
-	state.merge(_status_buff_state(c.team))
+	state.merge(_status_buff_state(view))
 
 	# Mutable dictionaries must not change the previous private delta baseline.
 	state["timed_stats"] = c.timed_stats.duplicate(true)
@@ -4500,7 +4510,7 @@ static func _sent_to_all(tr: Dictionary, viewers: Array) -> bool:
 	var sent: Dictionary = tr.sent
 	var revision: int = tr.get("revision", 0)
 	for id in viewers:
-		if sent.get(id, -1) != revision:
+		if sent.get(id, -1) != revision or (tr.has("hidden_beam_peers") and tr.hidden_beam_peers.has(id)):
 			return false
 	return true
 
@@ -6738,10 +6748,23 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 		var id := packed.decode_u16(at)
 		at += 2
 		if id & 0x8000:
+			if at + 4 > packed.size():
+				break
 			id = ((id & 0x7FFF) << 16) | packed.decode_u16(at)
 			at += 2
 		var mask := packed.decode_u16(at)
 		at += 2
+		if mask & ~ROW_ALL:
+			break
+		# Most packets have space for a full payload. Only check field
+		# widths near the end, before decoding or touching the cache.
+		if packed.size() - at < 23:
+			var needed := 0
+			for bit in 11:
+				if mask & (1 << bit):
+					needed += ROW_WIDTHS[bit]
+			if at + needed > packed.size():
+				break
 		var r: Array = cache.get(id, [])
 		var whole := mask == ROW_ALL
 		if r.is_empty():
@@ -6942,7 +6965,7 @@ func _top_play(index: int, count: int, part: int, parts: int, bytes: PackedByteA
 		top_plays_coming = false
 		top_plays_changed.emit()
 		return
-	if count > TopPlays.COUNT or index != top_plays.size() or parts > TopPlaysReel.MAX_PIECES:
+	if count > TopPlays.COUNT or index != _next_top_play or index >= count or parts <= 0 or parts > TopPlaysReel.MAX_PIECES:
 		return
 	var got: Array = _top_play_pieces.get_or_add(index, [])
 	if part != got.size():
@@ -6955,10 +6978,10 @@ func _top_play(index: int, count: int, part: int, parts: int, bytes: PackedByteA
 		whole.append_array(b)
 	_top_play_pieces.erase(index)
 	var clip := TopPlays.unpack(whole)
-	if clip.is_empty():
-		return
-	top_plays.append(clip)
-	top_plays_coming = top_plays.size() < count
+	_next_top_play += 1
+	if not clip.is_empty():
+		top_plays.append(clip)
+	top_plays_coming = _next_top_play < count
 	top_plays_changed.emit()
 
 

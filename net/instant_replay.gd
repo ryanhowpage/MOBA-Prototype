@@ -192,8 +192,7 @@ func play() -> void:
 		if not _tape.cut.is_connected(_cut):
 			_tape.cut.connect(_cut)
 		_tape.on_air = true
-		_view = {"who": hud.following, "director": hud.director, "at": hud.cam.looking_at() if hud.cam != null else Vector3.ZERO,
-			"gold": hud.gold_history.duplicate()}
+		_view = {"who": hud.following, "director": hud.director, "at": hud.cam.looking_at() if hud.cam != null else Vector3.ZERO}
 	_sweep()
 	shown = clip
 	_go(shown.from, shown.from)
@@ -316,7 +315,6 @@ func _join() -> void:
 	Engine.time_scale = 1.0
 	if _world() != null:
 		_world().resume_live()
-	hud.gold_history = _view.get("gold", [])
 	_view = {}
 
 
@@ -345,6 +343,8 @@ func kill_line(kill: Dictionary) -> String:
 ## Drawn for a 1920 px wide stream; smaller windows shrink it.
 func _draw_art() -> void:
 	var k := minf(1.0, _art.size.x / 1920.0)
+	if k <= 0.0:
+		return
 	var full := _art.size / k
 	_art.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	_art.draw_rect(Rect2(Vector2(3, 3), full - Vector2(6, 6)), DarkRelay.GOLD, false, 6.0)
@@ -379,6 +379,8 @@ func _draw_art() -> void:
 func _draw_band() -> void:
 	var size := _band.size
 	var k := size.y / 1080.0
+	if k <= 0.0:
+		return
 	var w := size.x / k
 	_band.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	if _still != null:
