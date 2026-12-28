@@ -823,7 +823,7 @@ func _build_tiers() -> Array:
 	_unranked_search.clear_button_enabled = true
 	_unranked_search.focus_mode = Control.FOCUS_CLICK
 	_unranked_search.custom_minimum_size = Vector2(180, DarkRelay.H_SM)
-	_unranked_search.text_changed.connect(func(_t: String) -> void: _refresh_tiers())
+	_unranked_search.text_changed.connect(func(_t: String) -> void: _fill_unranked())
 	uh.add_child(_unranked_search)
 	var chips: Array = []
 	for c in ["All"] + DraftBoard.CLASSES:
@@ -896,6 +896,15 @@ func _refresh_tiers() -> void:
 	var rows: Array = list.get("rows", [])
 	for r in rows.size():
 		_rows_box.add_child(_make_tier_row(list, r, ro))
+	_fill_unranked()
+	_refresh_mock_lists()
+
+
+## The shelf of Voyagers this list doesn't rank yet, as the search and class
+## chips narrow it.
+func _fill_unranked() -> void:
+	var list := store.get_list(_tier_list)
+	var ro := store.is_read_only(_tier_list)
 	for c in _unranked.get_children():
 		_unranked.remove_child(c)
 		c.queue_free()
@@ -907,7 +916,6 @@ func _refresh_tiers() -> void:
 		if q != "" and not d.display_name.to_lower().contains(q):
 			continue
 		_unranked.add_child(_tier_tile(id, -1, -1, ro))
-	_refresh_mock_lists()
 
 
 func _make_tier_row(list: Dictionary, r: int, ro: bool) -> Control:
@@ -1010,18 +1018,15 @@ func tier_place(id: String, row: int, at := -1) -> void:
 		_refresh_tiers.call_deferred()
 
 
-func open_tier_list(n: String) -> void:
-	_tier_list = n
-	_refresh_tiers()
-
-
 func tier_new() -> void:
+	_list_title.release_focus()
 	var l := store.new_list("My Tier List", _start_blank)
 	_tier_list = l.name
 	_refresh_tiers()
 
 
 func tier_duplicate() -> void:
+	_list_title.release_focus()
 	var l := store.duplicate_list(_tier_list)
 	if not l.is_empty():
 		_tier_list = l.name
@@ -1061,17 +1066,13 @@ func copy_share_code() -> void:
 
 
 func paste_code(code: String) -> void:
+	_list_title.release_focus()
 	var n := store.import_code(code)
 	if n == "":
 		set_status("That Isn't A Tier List Code")
 		return
 	_tier_list = n
 	_refresh_tiers()
-
-
-## The open tier list's name (for tests).
-func open_list_name() -> String:
-	return _tier_list
 
 
 # ------------------------------------------------------------ mock draft
@@ -1297,11 +1298,6 @@ func set_mock_side(i: int) -> void:
 		for t in 3:
 			_watch_styles[t].select(DraftAI.STYLES.find(team_ai[t].style))
 	restart_mock()
-
-
-## Turns Watch AI Vs AI on or off (from code and tests).
-func set_watching(on: bool) -> void:
-	set_mock_side(DraftToolStore.format_teams(mock.format) if on else 0)
 
 
 func set_watch_list(team: int, list_name: String) -> void:

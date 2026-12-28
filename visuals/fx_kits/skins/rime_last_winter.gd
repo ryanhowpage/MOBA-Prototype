@@ -26,7 +26,6 @@ static func _breath(root: Node3D, at: Vector3, way: Vector3, far: float, count: 
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	match rec.ground:
 		"ice_lance":
@@ -54,14 +53,12 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## He breathes out: the cold goes the way he aims.
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	if rec.ground in ["ice_lance", "whiteout"]:
 		_breath(root, Vector3(0, 1.35, 0), AbilityFx.aim_dir(ev, u), 1.3 + 0.5 * f, 7 + 4 * f)
 
 
 func warn(area, tel: Node3D, _rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var r: float = area.radius
 	var needles := RiseFx.ring(16, r * 0.62, Vector3(0.24, 0.5, 0.24), 0.35)
 	for i in needles.size():
@@ -70,7 +67,6 @@ func warn(area, tel: Node3D, _rec: Dictionary) -> void:
 
 
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var r: float = area.radius
 	var f := Winter.form(rec)
 	if f == 2:
@@ -90,7 +86,6 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 ## Cryo Field: his bed of frost, low, so the fight on it stays readable. The
 ## later forms lay it out as a pair of wings and edge it in scales.
 func fill(field, zone: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var r: float = field.ability.radius
 	var from: float = field.ability.delay
 	var last := maxf(field.ability.duration, 0.3)
@@ -111,7 +106,6 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 
 ## Frost Shell: scales turn round him while it holds, more rows in each form.
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Winter.scale_ring(root, 5 + f, 0.98 * sc, 0.95 * sc, 0.55 * sc, life, 0.2)
 	if f > 0:
@@ -122,7 +116,6 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 ## Ice Lance: a frozen spear, then one coated in scales, then the dragon's own
 ## head with its wings laid back.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	if f == 2:
 		PropFx.play(node, Ice.serpent_head(), 1, 60.0, 4.0, func(_i: int, t: float) -> Transform3D:
@@ -144,7 +137,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Ice.shatter(root, Vector3.ZERO, 7 + 3 * f, 3.0, 2.4, 0.2 * sc, 0.6)
 	if f > 0:
@@ -156,7 +148,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## The ice his wings closed into, up in the air, breaks and rains down.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Ice.shatter(root, Vector3(0, 1.9, 0) * sc, 14 + 5 * f, 2.2, 1.6, 0.34 * sc, 0.9)
 	Winter.toss(root, Winter.ice_scale(), 6 + 4 * f, Vector3(0, 1.7, 0) * sc, 1.8, 0.8, 0.32 * sc, 1.2)
@@ -168,15 +159,12 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The ice bursts off him and he goes down. Three amber rings: two with the
 ## alarm's blinks on the model, the last after his body is gone.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Winter.form(rec)
 	Ice.shatter(root, Vector3(0, 1.2, 0) * sc, 12 + 4 * f, 2.6, 2.6, 0.24 * sc, 0.9)
 	Winter.toss(root, Winter.ice_scale(), 5 + 5 * f, Vector3(0, 1.1, 0) * sc, 2.2, 2.0, 0.26 * sc, 0.9)
 	MomentKit.later(root, 1.18, func() -> void:
-		SkinKit.painting = null
 		Ice.puffs(root, PuffFx.ring(8, 0.6 * sc, 0.5 * sc, 1.1, 0.2), 0.7, 0.4)
 		Winter.hoops(root, ["B8761E", "FFC868", "FFF6DC"], [[0.12, 1.0 * sc, 0.12, 0.06], [0.12, 1.0 * sc, 0.12, 0.28], [0.12, 1.2 * sc, 0.12, 0.6]], 0.45, {"swell": Vector2(0.3, 1.0)}))
 	MomentKit.later(root, 1.6, func() -> void:
-		SkinKit.painting = null
 		_ice(root, RiseFx.ring(7, 0.6 * sc, Vector3(0.18, 0.35, 0.18) * sc, 0.5), 1.0))
 	return true

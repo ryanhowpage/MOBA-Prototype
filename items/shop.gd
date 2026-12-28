@@ -30,52 +30,6 @@ static var _rules: ShopRules = null
 static var _champion_builds: ChampionBuilds = null
 
 
-# ------------------------------------------------------------ categories
-
-## The shop's category tabs, in rail order.
-const CATEGORIES := ["attack", "ability", "defense", "utility"]
-## Rough gold worth of one point of each stat, used only to sort items into
-## shop categories (never for prices). [category, gold per point].
-const CATEGORY_WEIGHTS := {
-	"attack_damage": ["attack", 35.0], "attack_speed_pct": ["attack", 2500.0],
-	"armor_pen": ["attack", 4000.0], "flat_armor_pen": ["attack", 30.0],
-	"lifesteal": ["attack", 3000.0], "crit_chance": ["attack", 4000.0],
-	"crit_damage": ["attack", 1500.0],
-	"ability_power": ["ability", 20.0], "energy_pen": ["ability", 4000.0],
-	"flat_energy_pen": ["ability", 30.0], "ability_haste": ["ability", 25.0],
-	"max_mana": ["ability", 1.4], "mana_regen": ["ability", 60.0],
-	"spell_crit_chance": ["ability", 4000.0], "spell_crit_damage": ["ability", 1500.0],
-	"spell_drain": ["ability", 3000.0],
-	"max_hp": ["defense", 2.7], "armor": ["defense", 20.0],
-	"energy_resist": ["defense", 18.0], "hp_regen": ["defense", 40.0],
-	"tenacity": ["defense", 2000.0], "max_hp_pct": ["defense", 5000.0],
-	"move_speed": ["utility", 12.0], "heal_shield_power": ["utility", 4000.0],
-}
-
-
-## The shop category tab `item` belongs to: its shop_category if set, else
-## "utility" for boots and items that give no stats, else the category its
-## stats are mostly worth (CATEGORY_WEIGHTS).
-static func category_of(item: ItemData) -> String:
-	if item == null:
-		return "utility"
-	if item.shop_category != "":
-		return item.shop_category
-	if item.unique_group == "boots":
-		return "utility"
-	var worth := {}
-	for f in CATEGORY_WEIGHTS:
-		var w: Array = CATEGORY_WEIGHTS[f]
-		worth[w[0]] = worth.get(w[0], 0.0) + absf(item.stat(f)) * float(w[1])
-	var best := "utility"
-	var best_worth := 0.0
-	for c in CATEGORIES:
-		if worth.get(c, 0.0) > best_worth:
-			best = c
-			best_worth = worth[c]
-	return best
-
-
 # ------------------------------------------------------------ class tabs
 
 ## The shop's class tabs across the top, in order (after All). Voyager
@@ -296,7 +250,6 @@ static func buy(champ, item: ItemData) -> bool:
 		inv.pool_paid[at] = (int(inv.pool_paid[at]) if item.is_consumable() else 0) + pool_share
 	if from_pool > 0:
 		Game.pool.gold[champ.team] -= from_pool
-		Game.pool.changed.emit(champ.team)
 	champ.gold -= price - from_pool
 	inv.notify_changed()
 	return true
@@ -311,7 +264,6 @@ static func _buy_forge_core(champ, item: ItemData) -> bool:
 		from_pool = mini(price, Game.pool.available(champ.team))
 	if from_pool > 0:
 		Game.pool.gold[champ.team] -= from_pool
-		Game.pool.changed.emit(champ.team)
 	champ.gold -= price - from_pool
 	champ.forge_bought += 1
 	champ.forge_offer = ForgeRules.get_rules().roll(champ)
@@ -380,7 +332,6 @@ static func sell(champ, slot: int) -> bool:
 	inv.take_one(slot)
 	if to_pool > 0:
 		Game.pool.gold[champ.team] += to_pool
-		Game.pool.changed.emit(champ.team)
 	champ.gold += value - to_pool
 	inv.notify_changed()
 	return true
@@ -438,7 +389,7 @@ static func enemy_heal_threat(champ) -> int:
 	if champ == null or not is_instance_valid(champ):
 		return 0
 	var n := 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team != champ.team and u.get("data") is ChampionData:
 			if float(u.get("lifesteal") if u.get("lifesteal") != null else 0.0) >= 0.1 or kit_heals(u.data):
 				n += 1
@@ -448,6 +399,15 @@ static func enemy_heal_threat(champ) -> int:
 ## True if a Voyager's abilities heal anyone (ally heals, medkits, drains,
 ## heal-on-cast or a lifesteal buff).
 static func kit_heals(d: ChampionData) -> bool:
+	if not _kit_heals.has(d):
+		_kit_heals[d] = _work_out_kit_heals(d)
+	return _kit_heals[d]
+
+
+static var _kit_heals := {} # ChampionData -> bool, kept: the kit never changes.
+
+
+static func _work_out_kit_heals(d: ChampionData) -> bool:
 	for a in d.abilities:
 		if a == null:
 			continue
@@ -467,7 +427,7 @@ static func enemy_energy_share(champ) -> float:
 		return -1.0
 	var total := 0.0
 	var n := 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team != champ.team and u.get("data") is ChampionData:
 			total += u.data.energy_damage_share()
 			n += 1

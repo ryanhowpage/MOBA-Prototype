@@ -109,7 +109,7 @@ bot_weight = 1.0
 script = ExtResource("t_opt")
 display_name = "Searing Bolt"
 description = "Plasma Bolt also slows by 25% for 1 s and cuts the healing of Voyagers it hits by 40% for 3 s."
-ability_mods = {"W": {"slow_pct": 0.25, "slow_duration": 1.0, "heal_cut_pct": 0.4, "heal_cut_duration": 3.0}}
+ability_mods = {"W": {"slow_pct": 0.25, "slow_duration": 1.0, "heal_cut_pct": 0.4}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_15"]

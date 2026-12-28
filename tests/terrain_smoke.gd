@@ -334,7 +334,7 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 	var reached := 0
 	var far_worst := ""
 	for g in goals:
-		var r := await _walk(me, fountain, g, 2.2)
+		var r := _walk(me, fountain, g, 2.2)
 		if r >= 0.0:
 			reached += 1
 		elif far_worst == "":
@@ -356,7 +356,7 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 			var from := Game.push_out_of_rocks(Game.clamp_to_map(mid + n * side * 3.0), me.radius)
 			var to := Game.push_out_of_rocks(Game.clamp_to_map(mid - n * side * 3.0), me.radius)
 			total += 1
-			if await _walk(me, from, to, (a.distance_to(b) + 30.0) / maxf(from.distance_to(to), 1.0)) >= 0.0:
+			if _walk(me, from, to, (a.distance_to(b) + 30.0) / maxf(from.distance_to(to), 1.0)) >= 0.0:
 				ok += 1
 			elif worst == "":
 				worst = "from %s to %s ended at %s" % [from, to, me.global_position]
@@ -383,7 +383,7 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 			if _inside_wall(from, me.radius + 0.3) or _inside_wall(to, me.radius + 0.3):
 				continue
 			total += 1
-			if await _walk(me, from, to, 6.0) >= 0.0:
+			if _walk(me, from, to, 6.0) >= 0.0:
 				ok += 1
 			elif worst == "":
 				worst = "from %s to %s ended at %s" % [from, to, me.global_position]
@@ -433,7 +433,8 @@ func _keep_cores() -> void:
 
 ## Walks `me` from `from` to `to`. Returns how long it took over the
 ## straight-line time, or -1 if it didn't arrive within `slack` times that
-## (plus 3 s) or went inside a wall or block on the way.
+## (plus 3 s) or went inside a wall or block on the way. Steps only `me`, so
+## the walks don't wait on the match.
 func _walk(me: Champion, from: Vector3, to: Vector3, slack: float) -> float:
 	me.global_position = from
 	me._last_pos = from
@@ -444,10 +445,8 @@ func _walk(me: Champion, from: Vector3, to: Vector3, slack: float) -> float:
 	var t := 0.0
 	var entered := false
 	while t < limit and Game.flat_dist(me.global_position, to) > 0.3:
-		await _wait(0.1)
-		t += 0.1
-		me.hp = me.max_hp
-		_keep_cores()
+		me._process(1.0 / 60.0)
+		t += 1.0 / 60.0
 		if _inside_wall(me.global_position, me.radius):
 			entered = true
 	if Game.flat_dist(me.global_position, to) <= 0.3 and not entered:

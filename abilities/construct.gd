@@ -64,7 +64,6 @@ var _reached := {}
 var _passes_done := 0
 var _root: Node3D
 var _spin: Node3D
-var _beam: MeshInstance3D
 var _col := Color.WHITE
 var _accent := Color.WHITE
 
@@ -247,21 +246,12 @@ func _animate(delta: float) -> void:
 		if _passes_done >= total:
 			duration = minf(duration, _time - delay + 0.2)
 	if _spin != null:
-		_spin.rotation.y += delta * (1.2 if kind in ["star", "waypoint"] else 5.0)
-	if kind in ["link", "lock", "scales"] and _beam != null:
-		if not _target_ok() or caster == null or not is_instance_valid(caster):
-			_beam.visible = false
-		else:
-			_aim_beam(caster.global_position + Vector3(0, 1.1, 0), target.global_position + Vector3(0, 1.1, 0))
+		_spin.rotation.y += delta * 1.2
 	if kind == "homing_beacon" and not _target_ok():
 		queue_free()
 		return
 	if kind in ["flock", "delay", "homing_beacon"] and _target_ok():
 		global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
-	if kind == "delay" and _spin != null:
-		# The ring closes in as the strike gets nearer.
-		var left := clampf(1.0 - _time / maxf(delay + duration, 0.01), 0.0, 1.0)
-		_spin.scale = Vector3.ONE * lerpf(0.45, 1.0, left)
 	if kind == "delay" and not visual_only and not _target_ok():
 		queue_free()
 
@@ -306,6 +296,13 @@ func _finish() -> void:
 				e.mark_cc(src, ability.stun_duration, true)
 				Game.emit_fx("stunned", e, null, {"ability": ability, "source": src})
 	if kind == "delay" and not visual_only and _target_ok():
+		# Finish only the part of Slip already traveled. Its arrival calls
+		# note_slip on this mark before we read the bonus count.
+		if is_instance_valid(caster) and caster.alive and caster.dashing \
+				and caster._dash_arrive.get_method() == &"_slip_land" \
+				and not caster.is_stunned() and not caster.in_stasis():
+			caster.stop_dash()
+			caster._tick_dash(0.0)
 		AbilityRunner.light_delay_land(caster, target, ability, amount, _passes_done)
 	if kind == "star" and AbilityFx.enabled():
 		var root := AbilityFx.spawn_root(global_position, 0.8)
@@ -317,8 +314,6 @@ func _finish() -> void:
 ## Light Delay: one more Slip hit on the target before it lands.
 func note_slip() -> void:
 	_passes_done += 1
-	if AbilityFx.enabled() and _spin != null:
-		_spin.rotation.y += 0.6
 
 
 ## Live constructs of `k` built by `who`.
@@ -589,21 +584,6 @@ func _build_visual() -> void:
 			ring.material_override = DarkRelay.glow_mat(_accent, 1.8)
 			ring.position.y = 0.06
 			_root.add_child(ring)
-		"link", "lock", "scales":
-			_beam = MeshInstance3D.new()
-			var cm2 := CylinderMesh.new()
-			var br := 0.04
-			if kind == "lock":
-				br = 0.08
-			elif kind == "scales":
-				br = 0.03
-			cm2.top_radius = br
-			cm2.bottom_radius = br
-			cm2.height = 1.0
-			_beam.mesh = cm2
-			_beam.material_override = DarkRelay.glow_mat(_col, 3.0)
-			_beam.top_level = true
-			_root.add_child(_beam)
 		"blast":
 			# Blast Wall: armored panels slammed up out of the deck, every
 			# second one a step taller (visuals/truss_model.gd).
@@ -638,58 +618,3 @@ func _build_visual() -> void:
 			var marker := WallMarkerModels.build("waypoint", _col, _accent, tc)
 			_root.add_child(marker)
 			_spin = marker.get_node("Spin")
-		"delay":
-			# Light Delay: a red-shifted ring of light around the target that
-			# closes in, with three streaks pointing at where she will land.
-			_spin = Node3D.new()
-			_spin.position.y = 0.08
-			_root.add_child(_spin)
-			var rim := MeshInstance3D.new()
-			var rt := TorusMesh.new()
-			rt.inner_radius = 1.5
-			rt.outer_radius = 1.65
-			rim.mesh = rt
-			rim.material_override = DarkRelay.glow_mat(_col, 3.0)
-			_spin.add_child(rim)
-			for i in 3:
-				var ang := TAU * i / 3.0
-				var st := _box(Vector3(0.08, 0.04, 0.7), Vector3(cos(ang) * 1.9, 0.0, sin(ang) * 1.9), DarkRelay.glow_mat(_accent, 2.4))
-				st.reparent(_spin, false)
-				st.rotation.y = -ang + PI / 2.0
-			var col := _box(Vector3(0.05, 2.4, 0.05), Vector3(0, 1.2, 0), DarkRelay.glow_mat(Color(_col, 0.8), 2.0))
-			col.reparent(_spin, false)
-		"flock":
-			_spin = Node3D.new()
-			_spin.position.y = 1.1
-			_root.add_child(_spin)
-			for i in 6:
-				var ang := TAU * i / 6.0
-				var dr := KitProps.build("corvid_drone", tc, tc)
-				dr.position = Vector3(cos(ang) * 1.1, sin(ang * 2.0) * 0.25, sin(ang) * 1.1)
-				# Nose along the way the ring turns, banked into it.
-				dr.rotation = Vector3(0, PI - ang, -0.35)
-				_spin.add_child(dr)
-
-
-func _box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	_root.add_child(mi)
-	return mi
-
-
-func _aim_beam(p: Vector3, q: Vector3) -> void:
-	var d := q - p
-	var l := d.length()
-	if l < 0.05:
-		_beam.visible = false
-		return
-	_beam.visible = true
-	var up := d / l
-	var x := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-	var z := x.cross(up).normalized()
-	_beam.global_transform = Transform3D(Basis(x, up * l, z), (p + q) * 0.5)

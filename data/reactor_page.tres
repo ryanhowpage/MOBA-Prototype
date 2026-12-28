@@ -13,7 +13,6 @@ tree = "weapons"
 row = 0
 max_points = 4
 stats = {"adaptive": 2.0}
-icon_hint = "bolt"
 
 [sub_resource type="Resource" id="o_fire_control"]
 script = ExtResource("2_opt")
@@ -25,7 +24,6 @@ tree = "weapons"
 row = 0
 max_points = 4
 stats = {"attack_speed_pct": 0.015}
-icon_hint = "ring"
 
 [sub_resource type="Resource" id="o_brawler"]
 script = ExtResource("2_opt")
@@ -37,7 +35,6 @@ tree = "weapons"
 row = 1
 max_points = 1
 values = {"bonus_pct": 0.04, "range": 3.0}
-icon_hint = "fist"
 
 [sub_resource type="Resource" id="o_breaker_bit"]
 script = ExtResource("2_opt")
@@ -49,7 +46,6 @@ tree = "weapons"
 row = 1
 max_points = 1
 stats = {"flat_armor_pen": 5.0, "flat_energy_pen": 5.0}
-icon_hint = "drill"
 
 [sub_resource type="Resource" id="o_tracer"]
 script = ExtResource("2_opt")
@@ -61,7 +57,6 @@ tree = "weapons"
 row = 1
 max_points = 1
 values = {"reveal": 2.0}
-icon_hint = "eye"
 
 [sub_resource type="Resource" id="o_finisher"]
 script = ExtResource("2_opt")
@@ -73,7 +68,6 @@ tree = "weapons"
 row = 2
 max_points = 4
 values = {"bonus_pct": 0.015, "hp_below": 0.35}
-icon_hint = "skull"
 
 [sub_resource type="Resource" id="o_siege_rounds"]
 script = ExtResource("2_opt")
@@ -85,7 +79,6 @@ tree = "weapons"
 row = 2
 max_points = 4
 values = {"bonus_pct": 0.03}
-icon_hint = "tower"
 
 [sub_resource type="Resource" id="o_siphon_rounds"]
 script = ExtResource("2_opt")
@@ -97,7 +90,6 @@ tree = "weapons"
 row = 3
 max_points = 1
 stats = {"lifesteal": 0.03, "spell_drain": 0.03}
-icon_hint = "drop"
 
 [sub_resource type="Resource" id="o_hot_barrel"]
 script = ExtResource("2_opt")
@@ -109,7 +101,6 @@ tree = "weapons"
 row = 3
 max_points = 1
 values = {"attack_speed_pct": 0.15, "haste": 5.0, "duration": 6.0}
-icon_hint = "flame"
 
 [sub_resource type="Resource" id="o_plating"]
 script = ExtResource("2_opt")
@@ -121,7 +112,6 @@ tree = "hull"
 row = 0
 max_points = 4
 stats = {"max_hp": 20.0}
-icon_hint = "plate"
 
 [sub_resource type="Resource" id="o_insulation"]
 script = ExtResource("2_opt")
@@ -133,7 +123,6 @@ tree = "hull"
 row = 0
 max_points = 4
 stats = {"armor": 2.0, "energy_resist": 2.0}
-icon_hint = "layers"
 
 [sub_resource type="Resource" id="o_repair_drone"]
 script = ExtResource("2_opt")
@@ -146,7 +135,6 @@ row = 1
 max_points = 1
 stats = {"hp_regen": 1.5}
 values = {"out_of_combat_mult": 2.0}
-icon_hint = "drone"
 
 [sub_resource type="Resource" id="o_tenacity_brace"]
 script = ExtResource("2_opt")
@@ -158,7 +146,6 @@ tree = "hull"
 row = 1
 max_points = 1
 stats = {"tenacity": 0.12}
-icon_hint = "brace"
 
 [sub_resource type="Resource" id="o_med_bay"]
 script = ExtResource("2_opt")
@@ -170,7 +157,6 @@ tree = "hull"
 row = 1
 max_points = 1
 values = {"bonus_pct": 0.06}
-icon_hint = "plus"
 
 [sub_resource type="Resource" id="o_reinforced_frame"]
 script = ExtResource("2_opt")
@@ -182,7 +168,6 @@ tree = "hull"
 row = 2
 max_points = 4
 stats = {"max_hp_pct": 0.01}
-icon_hint = "frame"
 
 [sub_resource type="Resource" id="o_shock_dampers"]
 script = ExtResource("2_opt")
@@ -194,7 +179,6 @@ tree = "hull"
 row = 2
 max_points = 4
 values = {"cut_pct": 0.02}
-icon_hint = "wave"
 
 [sub_resource type="Resource" id="o_second_wind"]
 script = ExtResource("2_opt")
@@ -206,7 +190,6 @@ tree = "hull"
 row = 3
 max_points = 1
 values = {"respawn_cut": 0.1}
-icon_hint = "heart"
 
 [sub_resource type="Resource" id="o_grounded"]
 script = ExtResource("2_opt")
@@ -218,7 +201,6 @@ tree = "hull"
 row = 3
 max_points = 1
 values = {"displacement_cut": 0.2}
-icon_hint = "anchor"
 
 [sub_resource type="Resource" id="o_tempo_chip"]
 script = ExtResource("2_opt")
@@ -230,7 +212,6 @@ tree = "systems"
 row = 0
 max_points = 4
 stats = {"ability_haste": 1.5}
-icon_hint = "clock"
 
 [sub_resource type="Resource" id="o_fuel_cell"]
 script = ExtResource("2_opt")
@@ -242,7 +223,6 @@ tree = "systems"
 row = 0
 max_points = 4
 stats = {"max_mana": 15.0, "mana_regen": 0.15}
-icon_hint = "cell"
 
 [sub_resource type="Resource" id="o_thrusters"]
 script = ExtResource("2_opt")
@@ -254,7 +234,6 @@ tree = "systems"
 row = 1
 max_points = 1
 stats = {"move_speed": 0.12}
-icon_hint = "jet"
 
 [sub_resource type="Resource" id="o_fast_recall"]
 script = ExtResource("2_opt")
@@ -266,7 +245,6 @@ tree = "systems"
 row = 1
 max_points = 1
 values = {"recall_cut": 1.5}
-icon_hint = "home"
 
 [sub_resource type="Resource" id="o_ward_runner"]
 script = ExtResource("2_opt")
@@ -278,7 +256,6 @@ tree = "systems"
 row = 1
 max_points = 1
 values = {"ward_life": 30.0}
-icon_hint = "ward"
 
 [sub_resource type="Resource" id="o_spell_battery"]
 script = ExtResource("2_opt")
@@ -290,7 +267,6 @@ tree = "systems"
 row = 2
 max_points = 4
 values = {"spell_cd_cut": 0.025}
-icon_hint = "batt"
 
 [sub_resource type="Resource" id="o_prospector"]
 script = ExtResource("2_opt")
@@ -302,7 +278,6 @@ tree = "systems"
 row = 2
 max_points = 4
 values = {"gold_pct": 0.03}
-icon_hint = "coin"
 
 [sub_resource type="Resource" id="o_pathfinder"]
 script = ExtResource("2_opt")
@@ -314,7 +289,6 @@ tree = "systems"
 row = 3
 max_points = 1
 values = {"move_speed": 0.2}
-icon_hint = "path"
 
 [sub_resource type="Resource" id="o_night_watch"]
 script = ExtResource("2_opt")
@@ -326,7 +300,6 @@ tree = "systems"
 row = 3
 max_points = 1
 values = {"ward_sight": 3.0}
-icon_hint = "scope"
 
 [sub_resource type="Resource" id="o_shortcut"]
 script = ExtResource("2_opt")
@@ -338,7 +311,6 @@ tree = "systems"
 row = 3
 max_points = 1
 values = {"move_speed_pct": 0.2, "duration": 6.0}
-icon_hint = "arrow"
 
 [sub_resource type="Resource" id="o_afterburner"]
 script = ExtResource("2_opt")
@@ -349,7 +321,6 @@ description = "After one of your abilities or spells moves you 2 m or more, your
 group = "Assassin"
 cooldown = 8.0
 values = {"min_move": 2.0, "window": 4.0, "damage": 40.0, "per_level": 8.0}
-icon_hint = "jet"
 
 [sub_resource type="Resource" id="o_clean_exit"]
 script = ExtResource("2_opt")
@@ -360,7 +331,6 @@ description = "Damaging an enemy Voyager below 50% health marks it for 4 s. If i
 group = "Assassin"
 cooldown = 0.0
 values = {"hp_below": 0.5, "mark": 4.0, "heal_pct": 0.1, "move_speed_pct": 0.3, "duration": 3.0}
-icon_hint = "skull"
 
 [sub_resource type="Resource" id="o_lone_signal"]
 script = ExtResource("2_opt")
@@ -371,7 +341,6 @@ description = "+8% damage to enemy Voyagers that have no other enemy Voyager wit
 group = "Assassin"
 cooldown = 0.0
 values = {"bonus_pct": 0.08, "radius": 6.0}
-icon_hint = "eye"
 
 [sub_resource type="Resource" id="o_scavenger"]
 script = ExtResource("2_opt")
@@ -382,7 +351,6 @@ description = "Each takedown on an enemy Voyager or epic monster gives +3 NRG or
 group = "Fighter"
 cooldown = 0.0
 values = {"adaptive": 3.0, "max_stacks": 10.0}
-icon_hint = "coin"
 
 [sub_resource type="Resource" id="o_grinder"]
 script = ExtResource("2_opt")
@@ -393,7 +361,6 @@ description = "Each attack or ability hit on an enemy Voyager makes your damage 
 group = "Fighter"
 cooldown = 0.0
 values = {"per_hit": 0.02, "max_pct": 0.1, "duration": 4.0}
-icon_hint = "fist"
 
 [sub_resource type="Resource" id="o_field_welder"]
 script = ExtResource("2_opt")
@@ -404,7 +371,6 @@ description = "Every 8 s while fighting enemy Voyagers, heal 4% of your max heal
 group = "Fighter"
 cooldown = 8.0
 values = {"every": 8.0, "heal_pct": 0.04, "over": 1.0}
-icon_hint = "plus"
 
 [sub_resource type="Resource" id="o_overload"]
 script = ExtResource("2_opt")
@@ -415,7 +381,6 @@ description = "Hitting one enemy Voyager with 3 separate attacks or abilities wi
 group = "Mage"
 cooldown = 0.0
 values = {"hits": 3.0, "window": 3.0, "damage": 30.0, "per_level": 9.0, "per_target_cd": 20.0}
-icon_hint = "bolt"
 
 [sub_resource type="Resource" id="o_long_fuse"]
 script = ExtResource("2_opt")
@@ -426,7 +391,6 @@ description = "Your abilities deal 7% more damage to enemy Voyagers more than 7 
 group = "Mage"
 cooldown = 0.0
 values = {"bonus_pct": 0.07, "range": 7.0}
-icon_hint = "scope"
 
 [sub_resource type="Resource" id="o_mana_furnace"]
 script = ExtResource("2_opt")
@@ -437,7 +401,6 @@ description = "Every 200 mana you spend charges your next ability on an enemy Vo
 group = "Mage"
 cooldown = 0.0
 values = {"mana_per_charge": 200.0, "max_mana_pct": 0.05}
-icon_hint = "flame"
 
 [sub_resource type="Resource" id="o_kite_jets"]
 script = ExtResource("2_opt")
@@ -448,7 +411,6 @@ description = "Hitting an enemy Voyager with an attack gives +0.4 move speed tha
 group = "Marksman"
 cooldown = 0.0
 values = {"move_speed": 0.4, "fade": 1.5}
-icon_hint = "jet"
 
 [sub_resource type="Resource" id="o_belt_feed"]
 script = ExtResource("2_opt")
@@ -459,7 +421,6 @@ description = "Each attack on the same target gives +6% attack speed, up to 36%.
 group = "Marksman"
 cooldown = 0.0
 values = {"per_attack": 0.06, "max_pct": 0.36, "reset": 3.0}
-icon_hint = "ring"
 
 [sub_resource type="Resource" id="o_sweet_spot"]
 script = ExtResource("2_opt")
@@ -470,7 +431,6 @@ description = "Attacks from the outer 1 m of your attack range deal 8% more dama
 group = "Marksman"
 cooldown = 0.0
 values = {"band": 1.0, "bonus_pct": 0.08}
-icon_hint = "scope"
 
 [sub_resource type="Resource" id="o_bulkhead_seal"]
 script = ExtResource("2_opt")
@@ -481,7 +441,6 @@ description = "When a hit drops you below 35% health, gain 20% tenacity and take
 group = "Tank"
 cooldown = 60.0
 values = {"hp_below": 0.35, "tenacity": 0.2, "cut_pct": 0.12, "duration": 4.0}
-icon_hint = "plate"
 
 [sub_resource type="Resource" id="o_salvage_armor"]
 script = ExtResource("2_opt")
@@ -492,7 +451,6 @@ description = "Each takedown on an enemy Voyager or epic monster gives +25 healt
 group = "Tank"
 cooldown = 0.0
 values = {"max_hp": 25.0, "resist": 2.0, "max_stacks": 10.0}
-icon_hint = "layers"
 
 [sub_resource type="Resource" id="o_decoy_beacon"]
 script = ExtResource("2_opt")
@@ -503,7 +461,6 @@ description = "Enemy Voyagers that attack you deal 6% less damage to your allies
 group = "Tank"
 cooldown = 0.0
 values = {"cut_pct": 0.06, "duration": 3.0}
-icon_hint = "ward"
 
 [sub_resource type="Resource" id="o_ablative_entry"]
 script = ExtResource("2_opt")
@@ -514,7 +471,6 @@ description = "After one of your abilities moves you 3 m or more, gain a 60 (+12
 group = "Engage"
 cooldown = 10.0
 values = {"min_move": 3.0, "shield": 60.0, "per_level": 12.0, "duration": 3.0}
-icon_hint = "plate"
 
 [sub_resource type="Resource" id="o_closing_speed"]
 script = ExtResource("2_opt")
@@ -525,7 +481,6 @@ description = "+0.3 move speed while moving toward a visible enemy Voyager withi
 group = "Engage"
 cooldown = 0.0
 values = {"move_speed": 0.3, "range": 10.0}
-icon_hint = "arrow"
 
 [sub_resource type="Resource" id="o_go_signal"]
 script = ExtResource("2_opt")
@@ -536,7 +491,6 @@ description = "When you damage an enemy Voyager first in a fight (your team hasn
 group = "Engage"
 cooldown = 0.0
 values = {"window": 6.0, "radius": 10.0, "move_speed_pct": 0.25, "duration": 3.0}
-icon_hint = "flame"
 
 [sub_resource type="Resource" id="o_escort_link"]
 script = ExtResource("2_opt")
@@ -547,7 +501,6 @@ description = "You and the nearest allied Voyager within 7 m deal 5% more damage
 group = "Warden"
 cooldown = 0.0
 values = {"range": 7.0, "bonus_pct": 0.05, "move_speed": 0.15, "assist_gold": 25.0}
-icon_hint = "drone"
 
 [sub_resource type="Resource" id="o_bodyguard"]
 script = ExtResource("2_opt")
@@ -558,7 +511,6 @@ description = "15% of the damage dealt to the nearest allied Voyager within 4 m 
 group = "Warden"
 cooldown = 0.0
 values = {"share": 0.15, "range": 4.0}
-icon_hint = "plate"
 
 [sub_resource type="Resource" id="o_perimeter"]
 script = ExtResource("2_opt")
@@ -569,7 +521,6 @@ description = "Enemy Voyagers that come within 6 m of you are shown to your team
 group = "Warden"
 cooldown = 0.0
 values = {"radius": 6.0, "reveal": 3.0, "bonus_pct": 0.05}
-icon_hint = "eye"
 
 [sub_resource type="Resource" id="o_signal_boost"]
 script = ExtResource("2_opt")
@@ -580,7 +531,6 @@ description = "Allied Voyagers within 8 m of you gain +6 ability haste."
 group = "Enchanter"
 cooldown = 0.0
 values = {"radius": 8.0, "haste": 6.0}
-icon_hint = "wave"
 
 [sub_resource type="Resource" id="o_supply_line"]
 script = ExtResource("2_opt")
@@ -591,7 +541,6 @@ description = "When an allied Voyager within 10 m of you takes down an enemy Voy
 group = "Enchanter"
 cooldown = 0.0
 values = {"radius": 10.0, "gold": 15.0}
-icon_hint = "coin"
 
 [sub_resource type="Resource" id="o_power_share"]
 script = ExtResource("2_opt")
@@ -602,7 +551,6 @@ description = "Allied Voyagers within 8 m of you regain 0.5% of their max mana p
 group = "Enchanter"
 cooldown = 0.0
 values = {"radius": 8.0, "mana_pct": 0.005}
-icon_hint = "cell"
 
 [sub_resource type="Resource" id="o_thin_hull"]
 script = ExtResource("2_opt")
@@ -611,7 +559,6 @@ kind = "strain"
 display_name = "Thin Hull"
 description = "-5% max health."
 stats = {"max_hp_pct": -0.05}
-icon_hint = "frame"
 
 [sub_resource type="Resource" id="o_leaky_tank"]
 script = ExtResource("2_opt")
@@ -620,7 +567,6 @@ kind = "strain"
 display_name = "Leaky Tank"
 description = "-20% mana regen. Only for Voyagers that use mana."
 values = {"mana_regen_cut": 0.2}
-icon_hint = "drop"
 
 [sub_resource type="Resource" id="o_loud_engine"]
 script = ExtResource("2_opt")
@@ -629,7 +575,6 @@ kind = "strain"
 display_name = "Loud Engine"
 description = "Enemies see you on their minimap for 2 s after you use a utility spell."
 values = {"reveal": 2.0}
-icon_hint = "wave"
 
 [sub_resource type="Resource" id="o_slow_spool"]
 script = ExtResource("2_opt")
@@ -638,7 +583,6 @@ kind = "strain"
 display_name = "Slow Spool"
 description = "Your utility spell cooldowns are 10% longer."
 values = {"spell_cd_add": 0.1}
-icon_hint = "clock"
 
 [resource]
 script = ExtResource("1_rules")

@@ -11,10 +11,6 @@ extends "res://entities/models/summit.gd"
 ## The small flag hangs on _pennant, the blue rope on _coil and _rope_end (forms
 ## 1 and 2), the great peak on _shell and what is under it on _pack (form 3).
 
-const BLUE := Color(0.25, 0.55, 1.0)
-
-static var _blue_meshes := {}
-
 var _slabs: Array[Node3D] = []
 var _face: Node3D
 var _cloud: Node3D
@@ -177,33 +173,3 @@ func on_revive() -> void:
 		slab.scale = Vector3.ONE
 	if props.has("flag"):
 		props["flag"].visible = false
-
-
-## The axe and rope that fall when they die are the usual red ones, painted in
-## their mesh: gives them a copy in this skin's blue, once.
-func _blue_paint(lying: Node3D) -> void:
-	var gear := lying.get_node_or_null("Gear") as Node3D
-	if gear == null or gear.has_meta("blue"):
-		return
-	gear.set_meta("blue", true)
-	for mi: MeshInstance3D in gear.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh is ArrayMesh:
-			mi.mesh = _blued(mi.mesh)
-
-
-static func _blued(mesh: ArrayMesh) -> ArrayMesh:
-	if _blue_meshes.has(mesh):
-		return _blue_meshes[mesh]
-	var out := ArrayMesh.new()
-	for i in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(i)
-		if arrays[Mesh.ARRAY_COLOR] != null:
-			var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-			for v in paint.size():
-				var c := paint[v]
-				if c.r > c.b * 1.5:
-					paint[v] = Color(BLUE.r * c.r, BLUE.g * c.r, BLUE.b * c.r, c.a)
-			arrays[Mesh.ARRAY_COLOR] = paint
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_blue_meshes[mesh] = out
-	return out

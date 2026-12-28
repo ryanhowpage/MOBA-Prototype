@@ -70,7 +70,9 @@ func configure(port: int) -> bool:
 	return true
 
 
-func _request(path: String, body := "") -> Dictionary:
+## Asks the account service for `path` (or posts `body` to it). Also for other
+## server parts that talk to it (net/ranked_match.gd).
+func fetch(path: String, body := "") -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var http := HTTPRequest.new()
@@ -92,11 +94,6 @@ func _request(path: String, body := "") -> Dictionary:
 	return {"code": result[1], "body": result[3].get_string_from_utf8()}
 
 
-## For other server parts that talk to the account service (net/ranked_match.gd).
-func fetch(path: String, body := "") -> Dictionary:
-	return await _request(path, body)
-
-
 ## True while a match report is still on its way.
 func is_sending() -> bool:
 	return not _busy.is_empty()
@@ -107,7 +104,7 @@ func is_sending() -> bool:
 func _poll(path: String, interval: float) -> void:
 	while is_inside_tree():
 		var wait := minf(interval, 15.0)
-		var reply := await _request(path)
+		var reply := await fetch(path)
 		if not is_inside_tree():
 			return
 		if reply.get("code", 0) == 200:
@@ -197,7 +194,7 @@ func _send_report(path: String) -> void:
 			await get_tree().create_timer(delay, true, false, true).timeout
 		if not is_inside_tree():
 			break
-		var reply := await _request("/v1/matches", body)
+		var reply := await fetch("/v1/matches", body)
 		if not is_inside_tree():
 			break
 		if reply.get("code", 0) in [200, 201]:

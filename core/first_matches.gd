@@ -44,7 +44,7 @@ const NEWS := {
 }
 ## The Start Here card's line for each match.
 const LINES := {1: "Your First Match", 2: "All Voyagers, Talents And The Full Shop",
-	3: "Spells, Relics, The Jammer And Ordnance", 4: "The Reactor, Bot Seats And Lanes"}
+	3: "Spells, Relics And The Jammer", 4: "The Reactor, Bot Seats And Lanes"}
 
 ## Off in headless runs (servers and tests), which start with an empty profile.
 static var enabled := DisplayServer.get_name() != "headless"
@@ -60,8 +60,9 @@ static func stage() -> int:
 		return 0
 	var cfg := _load()
 	if not cfg.has_section_key("profile", "first_match"):
-		_save({"first_match": 1 if _is_new(cfg) else DONE})
-		return stage()
+		var initial := 1 if _is_new(cfg) else DONE
+		_save({"first_match": initial})
+		return 1 if initial == 1 else 0
 	var n = cfg.get_value("profile", "first_match")
 	if not n is int or n < 1 or n > LAST:
 		return 0

@@ -98,7 +98,7 @@ func run() -> void:
 	for name in [
 		"on_ability_hit", "on_attack_landed", "on_damaged", "on_takedown",
 		"on_ally_takedown", "on_epic_kill", "on_self_moved", "on_ability_cast",
-		"on_spell_cast", "on_mana_spent", "on_recall_done", "on_camp_cleared",
+		"on_spell_cast", "on_mana_spent", "on_recall_done",
 		"on_respawn", "tick", "damage_dealt_mult", "damage_taken_mult",
 		"heal_received_mult", "gold_mult", "bonus_gold", "spell_cooldown_mult",
 		"recall_time_delta", "respawn_mult", "ward_life_bonus", "displacement_mult",

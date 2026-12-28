@@ -713,6 +713,11 @@ var extraPage = template.Must(template.New("servers").Parse(`<!doctype html><htm
 
 func (s *service) extraAdmin(w http.ResponseWriter, r *http.Request) error {
 	if _, e := s.adminIdentity(r); e != nil {
+		var p problem
+		if errors.As(e, &p) && p.status == http.StatusUnauthorized {
+			http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
+			return nil
+		}
 		return e
 	}
 	now, rules := s.now().Unix(), s.rules.Extra

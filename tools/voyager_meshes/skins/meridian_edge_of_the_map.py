@@ -141,10 +141,6 @@ def desk(s):
 
 # ------------------------------------------------------------------ the ink
 
-def ink(co, y0=-.06, y1=.08):
-    return sig.mix(INK, INK_LIT, smoothstep(y0, y1, co[1]))
-
-
 def serpent(s, r, wide, body, belly, eye, fins, tail=338.0, lift=0.0):
     """A sea serpent swimming round them. The neck rises in front and looks out."""
     pen = s.on("_serpent")

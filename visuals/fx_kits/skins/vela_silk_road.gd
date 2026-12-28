@@ -9,6 +9,7 @@ const SHINE := {"glow": 1.5, "metal": 0.2}
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
+	SkinKit.painting = null
 	match rec.ground:
 		"heading":
 			_ribbons(root, 0.6 * sc, 1.4 * sc, 0.5, 1.0)
@@ -35,6 +36,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+	SkinKit.painting = null
 	var d := AbilityFx.aim_dir(ev, u)
 	var sc := AbilityFx._scale(u)
 	var turn := atan2(d.x, d.z)
@@ -76,6 +78,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 ## Sail Shot going through someone: a star tile breaks on them and coins fly.
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
+	SkinKit.painting = null
 	if rec.ground != "heading":
 		return
 	Desert.fan(root, Vector3.ZERO, 1.0 * sc, 9, 0.35)
@@ -103,6 +106,7 @@ func _ride(u, turn: float, sc: float) -> void:
 ## Her sails have shut over her like a tent and the coins have rolled out: the
 ## silk is drawn up into the air and the last coin falls over.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
 	# The model spills her coins and folds the sails over her first.
 	MomentKit.later(root, Desert.HIDES - 0.1, func() -> void:
 		_ribbons(root, 0.9 * sc, 2.4 * sc, 0.95, 0.9)
@@ -114,6 +118,7 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 
 ## The rolled carpet is already in the sky: silk and tiles come down after it.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = null
 	RayFx.light(root, Desert.SUN, [RayFx.column(Vector3.ZERO, 1.1 * sc, 11.0)], 0.55, {"flow": -10.0, "floor": 1.2 * sc})
 	StrandFx.up(root, StrandFx.helix(1.4, 0.8), THREAD, [[Transform3D(Basis.from_scale(Vector3(0.8, 5.0, 0.8) * sc)), 0.0, 0.42], [Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.8, 5.0, 0.8) * sc)), 0.06, 0.42]], 0.9, {"spin": 5.0, "climb": 2.5, "wisp": 0.5, "draw_time": 0.25})
 	_mosaic(root, 1.4 * sc, 1.2)

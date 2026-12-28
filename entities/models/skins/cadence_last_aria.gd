@@ -157,13 +157,3 @@ func _death_extra(d: float) -> void:
 	_train_tip.rotation = Vector3(-0.11 * settle, 0, 0)
 	_train.scale = Vector3(1.0 + 0.57 * knees, 1, 1)
 	_hang_braid()
-
-
-func on_revive() -> void:
-	super()
-	hips.scale = Vector3.ONE
-	_lyre.scale = Vector3.ONE
-	if props.has("curtain"):
-		props["curtain"].visible = false
-	if fx != null:
-		fx.visible = true

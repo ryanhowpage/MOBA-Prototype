@@ -162,13 +162,14 @@ WHITEOUT = (
 
 # --- Photon
 
-# In, off the pane, and into someone else.
-REFLECTION = (
-    hex_mirror(58, 84, 34)
-    + line("M14 16L58 78L92 36", "ACC", 11) + edge("M14 16L58 78L92 36", WHITE, 4)
-    + plate("M112 12L106 52L78 28Z", "ACC") + paint("M106 21L88 29L98 36Z", WHITE)
-    + flare(star(58, 78, 22, 0.28))
-)
+# A long brass spyglass, open all the way: the farther off, the better.
+FOCAL_LENGTH = turn(
+    plate("M6 52H34V76H6Z", NAVY) + paint("M10 56H31V62H10Z", "#4a6a94")
+    + plate("M30 46H66V82H30Z", GOLD) + paint("M34 50H62V59H34Z", "#f4dc94")
+    + plate("M62 38H100V90H62Z", GOLD) + paint("M66 43H96V54H66Z", "#f4dc94")
+    + plate("M96 28H112V100H96Z", NAVY)
+    + plate("M112 28Q128 64 112 100Q102 64 112 28Z", "ACC") + flare("M112 42Q118 58 113 70Q107 58 112 42Z"),
+    -40, -2, 4, 0.9)
 
 # The pane itself, hung in its yoke.
 PANE = (
@@ -383,13 +384,13 @@ SOLARSAIL = (
 
 # --- Coupler
 
-# A chain with nothing pulling it tight, yet.
-SLACK = (
-    "".join(link(x, y, a, c, f) for x, y, a, c, f in (
-        (38, 66, 58, STEEL, True), (90, 66, -58, STEEL, True), (64, 90, 0, STEEL, True)))
-    + "".join(link(x, y, a, "ACC") for x, y, a in ((26, 44, 72), (48, 84, 30), (80, 84, -30), (102, 44, -72)))
-    + plate("M8 10H44V32H8Z", STEEL) + plate("M84 10H120V32H84Z", STEEL)
-    + edge("M14 16H36M90 16H112", LIGHT, 4)
+# A railway crossing sign: clear the track.
+RIGHT_OF_WAY = (
+    plate("M57 60H71V118H57Z", STEEL) + paint("M60 64H64V114H60Z", LIGHT)
+    + "".join(turn(plate("M8 40H120V60H8Z", IVORY) + paint("M13 44H115V48H13Z", WHITE)
+                   + plate("M8 40H24V60H8ZM104 40H120V60H104Z", CORAL, 3), a, 0, 0, 0.96) for a in (-32, 32))
+    + disc(38, 92, 13, NAVY) + disc(90, 92, 13, NAVY)
+    + light("M31 92A7 7 0 1 0 45 92A7 7 0 1 0 31 92") + light("M83 92A7 7 0 1 0 97 92A7 7 0 1 0 83 92")
 )
 
 # The hook goes out on its chain.
@@ -470,19 +471,19 @@ HARDOVER = (
 V3 = {
     "cordon_passive": SWORN, "cordon_q": DRAG, "cordon_w": BARRIER, "cordon_e": FIRM, "cordon_r": BASTION,
     "albedo_passive": ALBEDO, "albedo_q": FLASH, "albedo_w": MIRROR, "albedo_e": STEPIN, "albedo_r": WHITEOUT,
-    "photon_passive": REFLECTION, "photon_q": PANE, "photon_w": FOCUS, "photon_e": LIGHTSTEP, "photon_r": LASER,
+    "photon_passive": FOCAL_LENGTH, "photon_q": PANE, "photon_w": FOCUS, "photon_e": LIGHTSTEP, "photon_r": LASER,
     "lodestar_passive": TRUENORTH, "lodestar_q": STARLINE, "lodestar_w": GUIDING, "lodestar_e": POLARIS, "lodestar_r": NORTHSTAR,
     "meridian_passive": MAPPED, "meridian_q": ROUTE, "meridian_w": WAYPOINT, "meridian_e": FENCE, "meridian_r": PRIME,
     "cadence_passive": HARMONY, "cadence_q": CARRIER, "cadence_w": UPTEMPO, "cadence_e": STATIC, "cadence_r": CHANNEL,
     "vela_passive": TRADEWIND, "vela_q": SAILSHOT, "vela_w": UNFURL, "vela_e": TACK, "vela_r": SOLARSAIL,
-    "coupler_passive": SLACK, "coupler_q": HITCH, "coupler_w": BUFFER, "coupler_e": DRAWBAR, "coupler_r": TRAIN,
+    "coupler_passive": RIGHT_OF_WAY, "coupler_q": HITCH, "coupler_w": BUFFER, "coupler_e": DRAWBAR, "coupler_r": TRAIN,
     "hawser_passive": TIPWEIGHT, "hawser_q": WHIPCRACK, "hawser_w": SNAG, "hawser_e": BELAY, "hawser_r": HARDOVER,
 }
 
 # Shift and size for drawings that would touch the frame line.
 FIT = {
     "cordon_e": (4, 0, 1), "albedo_passive": (-2, 0, 0.99), "albedo_w": (3, 0, 1), "albedo_e": (3, 0, 0.94),
-    "albedo_r": (1, 3, 0.96), "photon_passive": (2, 0, 1), "photon_w": (4, 0, 1), "photon_e": (1, 0, 0.97),
+    "albedo_r": (1, 3, 0.96), "photon_w": (4, 0, 1), "photon_e": (1, 0, 0.97),
     "lodestar_passive": (0, 2, 1), "meridian_q": (0, 2, 1), "meridian_e": (0, 0, 0.89),
     "meridian_r": (0, 3, 0.94), "cadence_passive": (0, 2, 1), "cadence_w": (1, 0, 0.96), "vela_passive": (3, 0, 0.97),
     "vela_q": (3, -4, 1), "vela_w": (1, 1, 0.94), "vela_e": (1, 0, 0.94), "vela_r": (0, 4, 1),

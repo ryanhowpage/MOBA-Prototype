@@ -46,7 +46,6 @@ static func _gust(root: Node3D, f: int, count: int, r: float, tall: float, life:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	match rec.ground:
 		"volley_run":
@@ -75,7 +74,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## Drone Volley leaves on a breath of wind, with the strings still in her hand.
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	if rec.ground != "volley_run":
 		return
 	var f := Heroes.form(rec)
@@ -92,7 +90,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 ## Boost Pack: her birds fly laps while it lasts, and the wind stays under her.
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	SkinKit.painting = null
 	if rec.ground != "boost_wash":
 		return
 	var f := Heroes.form(rec)
@@ -106,7 +103,6 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 
 ## Three birds in a wedge, each on its string.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var at := [Vector3(0, 0, w * 0.55), Vector3(-w * 0.72, 0.06, -w * 0.25), Vector3(w * 0.72, 0.06, -w * 0.25)]
 	var runs := []
@@ -117,7 +113,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	FlockFx.fly(node, Heroes.silk_bird(), BIRDS[f], runs, w * (1.25 + 0.1 * f), {"life": 60.0, "bob": 0.0, "strength": 0.0, "flap": 0.5})
 	RayFx.light(node, STRING[f], strings, 60.0, {"tip": 0.8, "taper": 0.5, "flow": 5.0, "boil": 0.3})
 	PathFx.behind(node, 1.3, func(root: Node3D, _way: Vector3, _n: int) -> void:
-		SkinKit.painting = null
 		_down(root, f, 1 + f, Vector3(0, 0.8, 0), 0.4, 0.2, 0.24, 0.8)
 		if f == 2:
 			Heroes.glitter(root, "DDF2FF", 5, Vector3(0, 0.8, 0), 0.4, 0.3, 0.08, 0.7), 1.0)
@@ -125,7 +120,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 
 ## Recoil Blast: every wing beats at once and the wind goes out in a ring.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var r: float = area.radius
 	WaveFx.roll(root, STRING[f], [[r, 0.9, 0.0], [r * 0.96, 0.5, 0.1]], 0.5, {"depth": 0.12, "swell": Vector2(0.15, 1.0), "veil": 0.5})
@@ -143,7 +137,6 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 ## Swarm Barrage: the whole flock circles over the box and dives in turns, down
 ## its strings. In the third form the whale leads them round.
 func fill(field, zone: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var r: float = field.ability.radius
 	var from: float = field.ability.delay
@@ -180,7 +173,6 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	if rec.ground != "volley_run":
 		return
 	# The wedge breaks on them, all feathers, and climbs away for home.
@@ -194,19 +186,16 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## Basic attack: one small bird, very sure of itself.
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	FlockFx.fly(node, Heroes.silk_bird(), BIRDS[f], [[Vector3.ZERO, Vector3(0, 0, 3), Vector3(0, 0, 6), 0.0, 60.0]], 0.5, {"life": 60.0, "bob": 0.0, "strength": 0.0, "flap": 0.6})
 	HandShots.streak(node, STRING[f], 1.2 + 0.2 * f, 0.16)
 
 
 func loose(f_: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	HandShots.hoop(f_, STRING[Heroes.form(rec)], 0.26, 0.2)
 
 
 func landed(root: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	_down(root, f, 3, Vector3(0, 0.1, 0), 0.4, 0.2, 0.18, 0.5)
 	HandShots.burst(root, STRING[f], 5, 0.5, 0.12, 0.24, -0.6)
@@ -216,7 +205,6 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 ## She is up and away on its tail: the whale's whole back passes over, birds
 ## strung out behind it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	Heroes.swim(root, func(t: float) -> Vector3:
 		return Vector3(-0.4 + 1.8 * t, 2.7 + 0.8 * t + 1.6 * t * t, -0.6 - 0.8 * t) * sc, 2.4 * sc, 1.3, 11.0 * sc)
@@ -229,7 +217,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The strings let go; the model's own paper kite glides down to her. The flock comes down to
 ## see, waits round her, and goes up again; the whale turns once overhead.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var strings := []
 	for i in 4:
@@ -241,7 +228,6 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_air(root, PuffFx.ring(6, 0.35 * sc, 0.4 * sc, 0.9, 0.25, 0.62), 0.6)
 	_air(root, PuffFx.ring(9, 0.6 * sc, 0.5 * sc, 1.3, 0.3, 1.06), 0.7)
 	MomentKit.later(root, 1.55, func() -> void:
-		SkinKit.painting = null
 		_fly(root, f, Heroes.Night.climb(5 + 2 * f, 0.9 * sc, 0.4 * sc, 1.4 * sc, 4.6 * sc, 1.1), 0.46 * sc)
 		_down(root, f, 9, Vector3(0, 0.4, 0) * sc, 0.8 * sc, 0.7 * sc, 0.32 * sc, 1.35)
 		Heroes.swim(root, func(t: float) -> Vector3:

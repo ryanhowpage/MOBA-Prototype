@@ -49,10 +49,13 @@ func _cut(root: Node3D, at: Transform3D, delay := 0.0, wide := 2.3, life := 0.42
 
 ## Neon rain: short bright lines that fall in a ring `r` wide.
 func _rain(root: Node3D, count: int, r: float, tall: float, life: float, delay := 0.0) -> void:
+	if delay > 0.0:
+		MomentKit.later(root, delay, func() -> void: _rain(root, count, r, tall, life))
+		return
 	_own()
 	for c in 2:
 		AbilityFx.particles(root, {"tex": "spark", "col": Color([PINK, TEAL][c][1]), "size": 0.10, "amount": maxi(count / 2, 1), "life": life, "ring": [r * 0.35, r], "pos": Vector3(0, tall, 0),
-			"dir": Vector3.DOWN, "spread": 2.0, "speed": tall / maxf(life, 0.1) * 0.95, "gravity": Vector3.ZERO, "once": true, "delay": delay})
+			"dir": Vector3.DOWN, "spread": 2.0, "speed": tall / maxf(life, 0.1) * 0.95, "gravity": Vector3.ZERO, "once": true})
 
 
 ## A shop sign in tube light, facing the camera, that flickers on.

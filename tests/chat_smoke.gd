@@ -169,7 +169,7 @@ func _run_offline() -> void:
 	for k in ["Q", "W", "E", "R"]:
 		if float(me.cooldowns.get(k, 0.0)) > float(cds_before.get(k, 0.0)) + 0.01:
 			cast = true
-	_check(not cast and hud.chat_open(), "typing Q W E R never casts while chat is open")
+	_check(not cast and hud._chat.is_open(), "typing Q W E R never casts while chat is open")
 	await _tap(KEY_TAB)
 	_check(box.scope == Chat.ALL and box.line.has_focus(), "Tab switches to all chat and keeps the cursor")
 	await _tap(KEY_TAB)

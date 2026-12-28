@@ -206,6 +206,7 @@ func _toggle_preview() -> void:
 
 
 func _update_send() -> void:
+	_text.editable = not _sending
 	var n := _text.text.strip_edges().length()
 	_count.text = "%d / %d" % [_text.text.length(), FeedbackReport.MAX_MESSAGE]
 	_send.disabled = _sending or _url == "" or n == 0

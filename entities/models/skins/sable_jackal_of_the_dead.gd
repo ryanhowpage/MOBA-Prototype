@@ -34,8 +34,7 @@ func _pose(delta: float) -> void:
 		hips.scale = Vector3.ONE
 	var walk := minf(stride_scale, 1.0)
 	var quiet := (1.0 - cast_env()) * (1.0 - ease01(maxf(windup_blend, attack_kick) * 1.7))
-	if stunned:
-		quiet = 0.0
+	quiet *= 1.0 - _stun_blend
 	var still := quiet * (1.0 - walk)
 	var judge := flourish() if not dying else 0.0
 	var breath := sin(time * 1.75) if not dying else 0.0

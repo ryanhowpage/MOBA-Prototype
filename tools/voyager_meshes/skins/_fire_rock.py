@@ -171,10 +171,6 @@ def surface(field, center, x, y, reach=.5):
     return Vector((x, y, z))
 
 
-def cone_band(r0, r1, y0, y1, thick, segs=20):
-    return vm.lathe([(r0 + thick, y0), (r1 + thick, y1)], segs)
-
-
 def metal(pen, bm, paint, local=None, flat=False, ink=True):
     """Adds a painted metal piece: `paint` is a color or a function of the point."""
     if pen.place is not None:

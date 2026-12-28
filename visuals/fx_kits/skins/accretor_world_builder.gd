@@ -40,7 +40,6 @@ static func _shoots(root: Node3D, count: int, r: float, size: float, life: float
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	match rec.ground:
 		"gather":
@@ -84,7 +83,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 ## Gather: moons start in from as far out as it reaches. Dense: a crust closes
 ## round him in two courses for as long as he is hardened.
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	SkinKit.painting = null
 	var f := _f(rec)
 	if rec.ground == "gather":
 		var reach := maxf(float(ev.get("rng", 8.0)), 2.0)
@@ -97,7 +95,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	var sc := AbilityFx._scale(u)
 	var coat := OrbitFx.wear(u, "Dense", maxf(float(ev.get("dur", 3.0)), 0.3))
 	coat.on_break = func(at: Node3D) -> void:
-		SkinKit.painting = null
 		Wild.scatter(at, W.crust(f), 9, Vector3(0, 0.8 * sc, 0), 2.4, 2.4, 0.42 * sc, 0.75)
 		_puffs(at, f, PuffFx.ring(9, 0.8 * sc, 0.8 * sc, 1.8, 0.5))
 		if f >= 2:
@@ -108,7 +105,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 
 
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	if rec.ground != "collapse":
 		return
 	# Core Collapse: the moons come down one after another and sink half way in,
@@ -139,7 +135,6 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	if rec.ground != "gather" and rec.ground != "roll":
 		return
 	var f := _f(rec)
@@ -156,7 +151,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 func dash(u, rec: Dictionary) -> bool:
 	if rec.ground != "roll":
 		return false
-	SkinKit.painting = null
 	var f := _f(rec)
 	var sc := AbilityFx._scale(u)
 	var lead := WakeFx.lead(u, 0.95 * sc)
@@ -167,7 +161,6 @@ func dash(u, rec: Dictionary) -> bool:
 				var side := 0.32 if i % 2 == 0 else -0.32
 				return Transform3D(Basis(Vector3.RIGHT, a) * Basis.from_scale(Vector3.ONE * float(set_[3]) * sc * minf(1.0, t / 0.08 + 0.1)), Vector3(side, cos(a) * float(set_[2]), sin(a) * float(set_[2])) * sc))
 	WakeFx.behind(u, 0.8, func(root: Node3D, way: Vector3, n: int) -> void:
-		SkinKit.painting = null
 		var side := way.cross(Vector3.UP)
 		var face := atan2(way.x, way.z)
 		var torn := []
@@ -184,7 +177,6 @@ func dash(u, rec: Dictionary) -> bool:
 
 ## Basic attack: a moon swings round on its orbit and into them.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	var reach := clampf(gap - 0.1, 0.9, 1.9)
 	SlashFx.cut(pivot, DAWN, 2.0, [[SlashFx.at(0.0, reach, 0.0, 0.18), 0.0, 1.0]], 0.28, {"swell": Vector2(0.85, 1.0), "body": 0.45})
@@ -205,7 +197,6 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 ## The marble has shot up out of sight: a gold ring opens where it left, and
 ## what the world shook off comes down.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	W.hoops(root, DAWN, 1.1 * sc, 0.8, Vector2(0.15, 1.0), 0.14, [0.1, 0.7 * sc])
 	RayFx.light(root, DAWN, [RayFx.column(Vector3.ZERO, 0.28 * sc, 9.0)], 0.45, {"floor": 0.8 * sc})
@@ -221,7 +212,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## 1.18 s. The seas run off him and the grass goes brown on the way. The rock
 ## itself goes in a cloud of its own dust.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := _f(rec)
 	_puffs(root, f, PuffFx.ring(7, 0.7 * sc, 0.5 * sc, 1.1, 0.3, 0.38), 0.6, 0.35)
 	_puffs(root, f, PuffFx.ring(10, 0.5 * sc, 0.8 * sc, 1.6, 0.4, 0.88), 0.8, 0.4)
@@ -231,7 +221,6 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	if f == 3:
 		Wild.fall(root, Wild.leaf_mesh("amber"), 14, 0.8 * sc, 1.6 * sc, 1.5, 0.22 * sc, 0.7)
 	MomentKit.later(root, W.AFTER, func() -> void:
-		SkinKit.painting = null
 		_puffs(root, 1, PuffFx.disc(7, 0.3 * sc, 0.7 * sc, 0.5, 0.3), 0.9, 0.55)
 		_puffs(root, 1, PuffFx.ring(10, 0.45 * sc, 0.7 * sc, 1.3, 0.35), 0.9, 0.42)
 		Wild.scatter(root, W.crust(1), 7, Vector3(0, 0.35, 0) * sc, 1.3, 1.4, 0.16 * sc, 0.9, 0.12)
