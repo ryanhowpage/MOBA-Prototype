@@ -13,6 +13,7 @@
 			"The Delta lesson explains the side lane in its last step."
 		]},
 		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
+			"The Delta: The six big fans on the walls near the center now turn slowly. They stand still if you turn off Map Atmosphere in Settings.",
 			"Albedo's mirrors now stay lit for the extra second of Mirror Plate granted by Polished Plate.",
 			"Albedo's White Out tooltip now clearly describes when enemies take damage.",
 			"Albedo: Players caught in Albedo's Flash now see and hear it before their sight shrinks.",
