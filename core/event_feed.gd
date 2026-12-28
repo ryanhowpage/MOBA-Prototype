@@ -3,8 +3,10 @@ extends Node
 ## Reads a tournament's results from the event service (deploy/events) for the
 ## Relay Spectator's Standings scene, As It Stands and Voyager Stats
 ## (ui/standings_board.gd, ui/stands_panel.gd, ui/voyager_stats_board.gd). The caster types the tournament page's address once on
-## the home screen (ui/spectator_home.gd). It only ever asks for the public
-## /v1/event and /v1/voyagers pages and sends nothing about the caster or the match.
+## the Delta Cup page (ui/cup_page.gd). It asks for the public /v1/event and
+## /v1/voyagers pages and sends nothing about the caster or the match. With the caster code typed too it
+## asks for /v1/caster/event instead, which adds each match's address and player
+## password, for Watch Live. The code only ever goes to the address it was typed with.
 ## The static functions turn that page into what the graphics draw.
 
 signal changed
@@ -39,6 +41,10 @@ const SLOTS := {"US1": ["Seed 1", "Seed 1's pick"], "US2": ["Upper seed", "Upper
 	"LF": ["Lower Semifinal winner", "Upper Final loser"]}
 
 var address := ""
+## The caster code for `address`, or "".
+var code := ""
+## The page refused the code: it isn't sent again until typed anew.
+var code_refused := false
 ## The newest /v1/event page, or {} before the first one.
 var data := {}
 ## The newest /v1/voyagers page: {games, voyagers: [totals]}, or {} when the
@@ -50,6 +56,8 @@ var note := ""
 var last_done := ""
 
 var _http := HTTPRequest.new()
+## Whether the request under way carries the caster code.
+var _with_code := false
 var _voyager_http := HTTPRequest.new()
 var _voyagers_left := 0.0
 var _left := 0.0
@@ -70,6 +78,7 @@ func _init() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)
 	address = str(cfg.get_value("event", "address", ""))
+	code = str(cfg.get_value("event", "code", ""))
 	_http.request_completed.connect(_on_page)
 	_voyager_http.request_completed.connect(_on_voyagers)
 	for http: HTTPRequest in [_http, _voyager_http]:
@@ -89,7 +98,7 @@ func _process(delta: float) -> void:
 	if _left <= 0.0:
 		_left = SOON_EVERY if _soon > 0.0 else EVERY
 		if _http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
-			_http.request(address + "/v1/event")
+			_ask()
 	_voyagers_left -= real
 	if _voyagers_left <= 0.0 and has_event():
 		_voyagers_left = VOYAGERS_EVERY
@@ -97,15 +106,27 @@ func _process(delta: float) -> void:
 			_voyager_http.request(address + "/v1/voyagers")
 
 
-## Uses the tournament page at `text`, or none when empty. False when it isn't
-## an address.
-func set_address(text: String) -> bool:
+func _ask() -> void:
+	_with_code = code != "" and not code_refused
+	if _with_code:
+		_http.request(address + "/v1/caster/event", ["Authorization: Bearer " + code])
+	else:
+		_http.request(address + "/v1/event")
+
+
+## Uses the tournament page at `text`, or none when empty, with the caster code
+## `new_code`. False when it isn't an address.
+func set_address(text: String, new_code := "") -> bool:
 	var clean := clean_address(text)
 	if clean == "" and text.strip_edges() != "":
 		return false
 	address = clean
+	# A header can't hold a line break or a space inside the code.
+	code = "".join(new_code.split(" ")).strip_escapes() if clean != "" else ""
+	code_refused = false
 	var cfg := ConfigFile.new()
 	cfg.set_value("event", "address", address)
+	cfg.set_value("event", "code", code)
 	cfg.save(SETTINGS)
 	_http.cancel_request()
 	_voyager_http.cancel_request()
@@ -141,8 +162,19 @@ func expect_result() -> void:
 	_left = minf(_left, 1.0)
 
 
-func _on_page(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var page = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else null
+func _on_page(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if _with_code and result == HTTPRequest.RESULT_SUCCESS and status == 401:
+		code_refused = true
+		_left = 0.0
+		changed.emit()
+		return
+	if _with_code and result == HTTPRequest.RESULT_SUCCESS and status == 404 and not casting():
+		# A page from before the caster code: show what is public. The code is
+		# kept and tried again next time.
+		_with_code = false
+		_http.request.call_deferred(address + "/v1/event")
+		return
+	var page = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and status == 200 else null
 	if not usable(page):
 		note = "The tournament page isn't answering. Trying again" if data.is_empty() else "The tournament page stopped answering. Showing its last results"
 		changed.emit()
@@ -208,6 +240,23 @@ func take(page: Dictionary) -> void:
 static func usable(page: Variant) -> bool:
 	return page is Dictionary and page.get("standings") is Array and page.get("rounds") is Array and page.get("bracket") is Dictionary \
 			and page.standings.all(func(r: Variant) -> bool: return r is Dictionary and r.has("name") and r.has("points"))
+
+
+## Whether the page is read without encryption.
+func in_the_open() -> bool:
+	return address.begins_with("http://")
+
+
+## Whether the addresses and passwords are coming in.
+func casting() -> bool:
+	return data.get("connect") is Dictionary
+
+
+## How to join match `id` as {host, port, password}, or {} when it isn't being
+## played or no code was accepted.
+func way_in(id: String) -> Dictionary:
+	var to = data.connect.get(id) if casting() else null
+	return to if to is Dictionary and str(to.get("host", "")) != "" and int(to.get("port", 0)) in range(1, 65536) else {}
 
 
 ## Whether there are results to show.
