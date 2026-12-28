@@ -77,11 +77,6 @@ def across(r, h, segs=14, bevel=.0):
     return vm.moved(vm.cylinder(r, r, h, segs, bevel), rot(z=90) @ tr(0, -h * .5, 0))
 
 
-def facing(r0, r1, h, segs=16, bevel=.0):
-    """A round boss sticking out along +Z from 0 to h."""
-    return vm.moved(vm.cylinder(r0, r1, h, segs, bevel), rot(x=90))
-
-
 def tooth(w, h, d, tip=(0, 0)):
     """A shark's tooth hanging down -Y from the origin, facing +Z."""
     bm = k.shard([(-w / 2, 0, -d / 2), (w / 2, 0, -d / 2), (-w * .34, 0, d / 2), (w * .34, 0, d / 2),

@@ -296,6 +296,9 @@ class Handler(BaseHTTPRequestHandler):
         except ConnectionError:
             pass  # Client disconnected or the input deadline closed the socket.
 
+    def log_message(self, *_):
+        pass  # The Spectator app asks every 5 seconds; allocations are printed below.
+
     def send_json(self, status, body):
         encoded = json.dumps(body).encode()
         self.send_response(status)

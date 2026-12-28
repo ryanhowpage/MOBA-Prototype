@@ -93,12 +93,6 @@ def dress(s, c):
     s.body(keep=keep, change=change)
 
 
-def stripes(a, b, n):
-    """Upright stripes round an axis."""
-    a, b = si.rgb(a), si.rgb(b)
-    return lambda co: a if math.cos(math.atan2(co[0], co[2]) * n) > 0 else b
-
-
 def apron(s, c):
     p = s.on("_apron", like="hips")
     f = s.form

@@ -16,6 +16,7 @@ import numpy as np
 import vm
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
+from voyagers.o6kit import ribs
 
 HULL = "hull+ink"
 DARK = "trim+ink"
@@ -45,18 +46,6 @@ BODY = k.Skin([(.705, .160, .120), (.655, .268, .170), (.575, .322, .204), (.46,
 def flat(hexa):
     c = tuple(k.srgb(hexa))
     return lambda co: c
-
-
-def ribs(y0, y1, count, r0, r1, deep=.012, n=2.2, depth=1.0):
-    """Bellows between two heights, as loft rings."""
-    out = []
-    for i in range(count):
-        for t, d in ((.0, 0.0), (.5, deep)):
-            u = (i + t) / count
-            r = lerp(r0, r1, u) + d
-            out.append((lerp(y0, y1, u), r, r * depth, n))
-    out.append((y1, r1, r1 * depth, n))
-    return out
 
 
 class Kit:
