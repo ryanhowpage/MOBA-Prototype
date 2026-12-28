@@ -10,6 +10,9 @@ signal match_ended(winner_team)
 ## 3v3v3 (last team standing): `team` lost its core and is out of the match.
 ## `by_team` destroyed it (-1 if no team gets the credit).
 signal team_eliminated(team, by_team)
+## Game.lanes changed during a match: two lanes became the side lane, or a
+## replay went back to before that (see refresh_lanes).
+signal lanes_changed
 ## Something happened that players should see or hear (core/audio.gd listens).
 ## `kind` names it ("cast", "attack", "hit", "level_up", "recall_start" ...),
 ## `unit` is who it happened to or who did it (may be null), `pos` is where.
@@ -86,6 +89,8 @@ var last_hit_helper := false
 var game_over := false
 ## True once a champion has been killed by an enemy champion this match.
 var first_blood_taken := false
+## The match so far, for broadcasts (core/match_story.gd).
+var story := MatchStory.new()
 ## Fog of war (core/vision.gd). Null means everyone sees everything.
 var vision = null
 ## Per team: the enemy units that team could see at the last Vision.rebuild,
@@ -328,6 +333,7 @@ func reset() -> void:
 	match_time = 0.0
 	game_over = false
 	first_blood_taken = false
+	story = MatchStory.new()
 	reactor_minimap_marks = []
 	team_count = 2
 	eliminated = []
@@ -936,6 +942,7 @@ func eliminate_team(t: int, by_team: int) -> void:
 		return
 	eliminated.append(t)
 	var reward := mode_rules().elimination_gold
+	var keep_waves := mode_rules().final_duel_side_lane and eliminated.size() == 1
 	for u in units.duplicate():
 		if not is_instance_valid(u):
 			continue
@@ -945,17 +952,19 @@ func eliminate_team(t: int, by_team: int) -> void:
 			elif u.team == t and u.alive:
 				u.die(null)
 			continue
-		# Its buildings, minions and wards go; so do other teams' minions in the
-		# lanes that lead to it, which have nothing left to push.
+		# Its buildings, minions and wards go. Other teams' minions in the lanes
+		# that lead to it walk on down the side lane (refresh_lanes), or go too
+		# when the mode has none.
 		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy \
 			or u is TrussBuild or u is Pet or u is Decoy or u is ShelterDome)
-		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
+		if not gone and not keep_waves and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:
 			if u is Tower and is_instance_valid(u.ruin):
 				u.ruin.on_tower_destroyed(-1)
 			unregister(u)
 			u.queue_free()
+	refresh_lanes()
 	# Each core still needs both of its core towers down, even the one that
 	# faces the team that is now out (see CoreStructure).
 	team_eliminated.emit(t, by_team)
@@ -1007,6 +1016,7 @@ func set_eliminated_from_server(list: Array) -> void:
 	for t in list:
 		if not eliminated.has(int(t)):
 			eliminated.append(int(t))
+			refresh_lanes()
 			team_eliminated.emit(int(t), -1)
 
 
@@ -1020,6 +1030,55 @@ func destroyer_team(u, killer) -> int:
 	if team_count == 2 and is_team(u.team):
 		return 1 - u.team
 	return -1
+
+
+## Last team standing (ModeRules.final_duel_side_lane): once a team is out,
+## the two lanes that led to it become one long side lane between the teams
+## left. It takes both their places in `lanes`, so lane indexes keep their
+## meaning (each team's minion spawns and map_info lanes). The lanes the map
+## was built with stay in map_info["lanes"], so a replay that goes back in
+## time gets them back. Runs on the server and on every client.
+func refresh_lanes() -> void:
+	var built: Array = map_info.get("lanes", [])
+	if team_count != 3 or built.size() != 3:
+		return
+	var now := built.duplicate()
+	if not eliminated.is_empty() and mode_rules().final_duel_side_lane:
+		var out: int = eliminated[0]
+		var ends := []
+		for i in built.size():
+			if built[i].has_team(out):
+				ends.append(i)
+		var side: Lane = side_lane()
+		if side == null or side.parts != [built[ends[0]], built[ends[1]]]:
+			side = Lane.joined(built[ends[0]], built[ends[1]], out)
+		for i in ends:
+			now[i] = side
+	if now == lanes:
+		return
+	lanes = now
+	for u in units:
+		if is_instance_valid(u) and (u is Minion or u is LaneGate) and u.lane != null:
+			u.lane = live_lane(u.lane)
+	for r in get_tree().get_nodes_in_group("tower_ruins"):
+		if r.lane != null:
+			r.lane = live_lane(r.lane)
+	lanes_changed.emit()
+
+
+## The long side lane while two teams are left on The Delta, or null.
+func side_lane() -> Lane:
+	for l in lanes:
+		if not l.parts.is_empty():
+			return l
+	return null
+
+
+## The lane in play that `l` is part of: the side lane for the two lanes it
+## was joined from, `l` itself otherwise.
+func live_lane(l):
+	var side := side_lane()
+	return side if side != null and side.parts.has(l) else l
 
 
 ## The lane closest to `p`, or null on a map without lanes.
@@ -1073,6 +1132,7 @@ func _on_unit_died(u, killer) -> void:
 		u.stats.note_death()
 		var enemy_kill: bool = killer_champ != null and killer_champ.team != u.team
 		if enemy_kill:
+			story.on_kill(match_time, killer_champ.team)
 			killer_champ.stats.note_kill(match_time)
 			killer_champ.bounty = bounty_rules.bounty_for(killer_champ.stats.spree())
 			if not first_blood_taken:
@@ -1119,6 +1179,7 @@ func _on_unit_died(u, killer) -> void:
 			var actor = TeamSystems._gate_actor(killer)
 			if is_instance_valid(actor) and Game.is_team(actor.team):
 				finisher = actor if actor.is_champion else null
+				story.on_objective(match_time, actor.team, u.unit_name)
 				for c in MatchStats.takedown_champions(u, finisher, u.team, actor.team):
 					c.stats.objectives += 1
 					ReactorPage.on_epic_kill(c, u)
@@ -1140,6 +1201,7 @@ func _on_unit_died(u, killer) -> void:
 	var credited := destroyer_team(u, killer)
 	if u.is_structure:
 		if u is Tower or u is LaneGate:
+			story.on_tower(match_time, credited)
 			for c in MatchStats.takedown_champions(u, killer_champ, u.team):
 				c.stats.towers += 1
 		# Everyone on the team is paid; the champion who landed the last hit
@@ -1268,6 +1330,18 @@ func _setup_input() -> void:
 	_add_key("spectate_director", KEY_O)
 	_add_key("spectate_vision", KEY_V)
 	_add_key("spectate_gold_graph", KEY_I)
+	# The Relay Spectator's stats graphics (ui/broadcast_graphics.gd).
+	_add_key("spectate_stats_team", KEY_T)
+	_add_key("spectate_stats_player", KEY_P)
+	_add_key("spectate_stats_duel", KEY_H)
+	_add_key("spectate_stats_damage", KEY_Y)
+	_add_key("spectate_stats_stands", KEY_N)
+	_add_key("spectate_explain_tower", KEY_F5)
+	_add_key("spectate_explain_ordnance", KEY_F6)
+	_add_key("spectate_explain_pool", KEY_F7)
+	_add_key("spectate_explain_delta", KEY_F8)
+	_add_key("spectate_explain_draft", KEY_F)
+	_add_key("spectate_explain_voyagers", KEY_G)
 	for i in Keybinds.SPECTATE_CAMERAS.size():
 		_add_key(Keybinds.SPECTATE_CAMERAS[i], [KEY_F1, KEY_F2, KEY_F3, KEY_F4][i])
 	_add_key("spectate_replay_recent", KEY_Z)

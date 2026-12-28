@@ -1,13 +1,19 @@
 class_name WatchFeed
 extends RefCounted
 ## What the server adds to the spectators' state (DedicatedServer._watch_state)
-## for a broadcast: every Voyager's ability cooldowns and when the neutral
-## objectives come back. Players never get either. Recordings carry them too.
+## for a broadcast: every Voyager's ability cooldowns, when the neutral
+## objectives come back and the numbers for the stats graphics. Players never
+## get any of it. Recordings carry them too.
 
 const KEYS := ["Q", "W", "E", "R"]
 ## Ticks between two of these. A multiple of RECORD_EVERY and PRIVATE_EVERY, so
 ## the recorder gets them too. Viewers count down by themselves in between.
 const EVERY := 12
+## Ticks between two looks at the numbers behind the broadcast graphics.
+const STATS_EVERY := EVERY * 5
+## Gold samples (MatchStory) in one of them: the whole match goes round and
+## round in pieces, so whoever joins late has it all within a minute.
+const GOLD_PIECE := 16
 ## Sent in place of hundredths of a second for an ability with no rank yet.
 const UNLEARNED := -1
 
@@ -34,6 +40,47 @@ static func carry(before: Dictionary, now: Dictionary) -> Dictionary:
 		out.cooldowns_at = before.cooldowns_at
 	if not now.has("objectives") and before.has("objectives"):
 		out.objectives = before.objectives
+	if now.has("stats"):
+		out.stats = merge_stats(before.get("stats", {}), now.stats)
+	elif before.has("stats"):
+		out.stats = before.stats
+	return out
+
+
+## The numbers behind the broadcast graphics (ui/broadcast_stats.gd):
+##   damage: [net id, kinetic, energy, true] per Voyager, to enemy Voyagers
+##   towers, objectives, moments: see MatchStory
+##   cores, reactors: The Delta's cores destroyed and Reactor captures per team
+##   out_at, rebuilt, ordnance: see MatchStory
+##   gold_from, gold: the piece of the gold samples for `turn`, three per sample
+static func stats(ids: Dictionary, turn: int, cores: Array, reactors: Array) -> Dictionary:
+	var damage := PackedInt32Array()
+	for id in ids:
+		if ids[id].stats != null:
+			damage.append(id)
+			for v in ids[id].stats.damage_to_champions:
+				damage.append(roundi(v))
+	var story := Game.story
+	var pieces := maxi(1, ceili(story.gold.size() / float(GOLD_PIECE)))
+	var from := (turn % pieces) * GOLD_PIECE
+	var gold := PackedInt32Array()
+	for row in story.gold.slice(from, from + GOLD_PIECE):
+		gold.append_array(PackedInt32Array(row))
+	return {"damage": damage, "towers": story.towers.duplicate(), "objectives": story.objectives.duplicate(),
+		"moments": story.moments.duplicate(), "cores": cores.duplicate(), "reactors": reactors.duplicate(),
+		"out_at": story.out_at.duplicate(), "rebuilt": story.rebuilt.duplicate(), "ordnance": story.ordnance.duplicate(true),
+		"gold_from": from, "gold": gold}
+
+
+## `now` (a "stats" part) with every gold sample so far in "samples": {number:
+## [gold per team]}.
+static func merge_stats(before: Dictionary, now: Dictionary) -> Dictionary:
+	var out := now.duplicate()
+	var samples: Dictionary = now.get("samples", before.get("samples", {})).duplicate()
+	var gold: PackedInt32Array = now.get("gold", PackedInt32Array())
+	for i in gold.size() / 3:
+		samples[int(now.get("gold_from", 0)) + i] = [gold[i * 3], gold[i * 3 + 1], gold[i * 3 + 2]]
+	out.samples = samples
 	return out
 
 

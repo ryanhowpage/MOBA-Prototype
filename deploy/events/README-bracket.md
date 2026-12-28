@@ -45,6 +45,7 @@ JSON errors contain an `error` message. Format-engine refusals return 409. Admin
 | --- | --- |
 | GET /v1/health | Health status |
 | GET /v1/event | Public standings, rounds, bracket, pending labels and final places |
+| GET /v1/voyagers | Public totals per Voyager over every scored game: picks, wins, bans, kills, deaths, assists and damage to Voyagers. Voided games and results entered by hand don't count |
 | GET /event.js | Broadcast-compatible window.DELTA_CUP assignment |
 | GET /v1/admin/event | Public event plus teams, match connections and credentials, games, pending_steps, results needing attention and latest 100 audit entries |
 | GET /v1/admin/integrity/{game} | Private order findings for a scored game key, or 404 when unavailable |

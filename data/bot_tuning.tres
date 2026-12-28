@@ -10,6 +10,7 @@ objective_stall_seconds = 60.0
 objective_stall_hp = 0.5
 objective_stall_cooldown = 75.0
 edge_hold_seconds = 8.0
+tower_hold_seconds = 6.0
 lane_cover = true
 lane_cover_max = 2
 lane_cover_range = 60.0
