@@ -1,13 +1,16 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-28","title":"New passives for Coupler, Photon and Salvor","notes":[
+		{"date":"2026-12-28","title":"New passives for Coupler, Photon and Salvor; a side lane on The Delta after a knockout","notes":[
 			"Coupler: New passive, Right Of Way. He walks through minions. After 3 s of moving, his next attack rams its target back 1.5 m for 30 (+5 per level) bonus kinetic damage.",
 			"Coupler: His old passive, Slack, is now part of Hitch Chain (Q). Linked enemies share stuns, roots, slows and knock-ups for 30 / 35 / 40 / 45% of their duration (was 40%). Runaway Train's links use Hitch Chain's rank. Tight Links raises it to 45 / 50 / 55 / 60% (was 55%).",
 			"Photon: New passive, Focal Length. Attacks deal more damage the farther away the target is: none within 2 m, up to 12% at 5.8 m or more.",
 			"Photon: Her old passive, Reflection, is now part of Place Mirror (Q). Attacks that pass a mirror bounce from it for 35 / 40 / 45 / 50% damage (was 50%). Focus still adds a second bounce.",
 			"Salvor: New passive, Scrap Plating, replaces Heavy Haul. Each time Salvor or an ally stuns, roots or slows an enemy Voyager within 8 m of Salvor, Salvor gains a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. The same enemy gives at most one plate per second. Salvor's abilities no longer slow by 30% for 1.5 s.",
-			"All three have new icons, effects and sounds."
+			"All three have new icons, effects and sounds.",
+			"New: On The Delta, when a team is knocked out, the two lanes that led to it join into one long side lane through its empty base. Both remaining teams keep sending waves down it, and a wave that breaks through goes on to the enemy towers, gate and core at the other end. Side lane minions are normal ones until that gate falls. The minimap shows the lane in both teams' colors.",
+			"Bots: After a knockout on The Delta, one bot on each team plays the side lane while the others group on the lane both teams share.",
+			"The Delta lesson explains the side lane in its last step."
 		]},
 		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
 			"Albedo's mirrors now stay lit for the extra second of Mirror Plate granted by Polished Plate.",
