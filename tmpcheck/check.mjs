@@ -1,5 +1,5 @@
 import http from 'node:http'; import fs from 'node:fs'; import crypto from 'node:crypto'
-import {spawn} from 'node:child_process'; import {setTimeout as sleep} from 'node:timers/promises'
+import {spawn,execSync} from 'node:child_process'; import {setTimeout as sleep} from 'node:timers/promises'
 const REAL='https://ewr1.vultrobjects.com/relay-updates/'
 const man=await (await fetch(REAL+'channels/main/manifest.json')).json()
 const big=man.files.reduce((a,b)=>a.size>b.size?a:b), small=man.files.reduce((a,b)=>a.size<b.size?a:b)
@@ -23,8 +23,8 @@ let port=9222
 async function launch(dir,url){ port++
   const env={...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}; if(url) env.RELAY_LAUNCHER_URL=url
   const p=spawn(process.cwd()+'\\'+dir+'\\RelayLauncher.exe',['-preview'],{cwd:dir,env}); let ws,id=0; const wait={}
-  for(let i=0;i<60&&!ws;i++){ await sleep(500); try{ const l=await (await fetch(`http://127.0.0.1:${port}/json`)).json(); const t=l.find(x=>x.type==='page'); if(t){ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise((a,b)=>{ws.onopen=a;ws.onerror=b})} }catch{ws=undefined} }
-  if(!ws) throw Error('no page'); ws.onmessage=m=>{const d=JSON.parse(m.data);wait[d.id]?.(d.result)}
+  for(let i=0;i<60&&!ws;i++){ await sleep(500); try{ const l=await (await fetch(`http://127.0.0.1:${port}/json`)).json(); const t=l.find(x=>x.type==='page'); if(t){ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise((a,b)=>{ws.onopen=a;ws.onerror=b})} }catch(e){ws=undefined; if(i%20==19) say('wait',e.message,e.cause?.code)} }
+  if(!ws){ say('exit code',p.exitCode); console.log(execSync('powershell -c "Get-CimInstance Win32_Process | ? Name -match \'webview|Relay\' | % CommandLine"').toString().slice(0,3000)); execSync('powershell -File tmpcheck/shot.ps1'); throw Error('no page') } ws.onmessage=m=>{const d=JSON.parse(m.data);wait[d.id]?.(d.result)}
   const send=(method,params={})=>new Promise(a=>{wait[++id]=a;ws.send(JSON.stringify({id,method,params}))})
   const js=async e=>(await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true})).result.value
   return {js,button:()=>js("document.getElementById('button').textContent"),
