@@ -123,6 +123,9 @@ static func _nearest_enemy(owner, from: Vector3, r: float):
 
 
 func _ready() -> void:
+	var mates := planets_on(host, owner_unit)
+	if not mates.is_empty():
+		_angle = mates[0]._angle
 	all.append(self)
 	_born = Game.match_time + randf() * 0.001
 	if fx_style == "" and owner_unit != null and is_instance_valid(owner_unit) and ability != null:
@@ -150,11 +153,15 @@ func _process(delta: float) -> void:
 		return
 	var fast := spinning()
 	# Spread evenly with the host's other planets from the same owner.
-	var mates := planets_on(host, owner_unit)
-	var idx := mates.find(self)
-	var n := maxi(mates.size(), 1)
+	var idx := -1
+	var n := 0
+	for p in all:
+		if is_instance_valid(p) and not p.is_queued_for_deletion() and p.host == host and (owner_unit == null or p.owner_unit == owner_unit):
+			if p == self:
+				idx = n
+			n += 1
 	_angle += delta * (FAST_SPIN if fast else SLOW_SPIN)
-	var a := _angle + TAU * float(maxi(idx, 0)) / float(n)
+	var a := _angle + TAU * float(maxi(idx, 0)) / float(maxi(n, 1))
 	var bob := sin(_time * 2.0 + idx) * 0.08
 	global_position = host.global_position + Vector3(cos(a) * ORBIT_R, HEIGHT + bob, sin(a) * ORBIT_R)
 	# Presentation only: planets on a host the viewer can't see would show

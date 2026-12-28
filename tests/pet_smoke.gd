@@ -116,10 +116,6 @@ func _run() -> void:
 	await _binary_lock()
 
 
-func _away() -> Vector3:
-	return Vector3(-20, 0, 0)
-
-
 func _follow() -> void:
 	print("\n== Follow, leash and warp")
 	_place(foe, Vector3(60, 0, 30))

@@ -132,13 +132,46 @@ The online loading card shows the spells and relics chosen in the current draft.
   messages wait on the tape meanwhile, and the match catches up when the moment
   ends or on Back To Live. The match result ends a replay at once.
   **Z**, **X** and **Q** do the same from the keyboard.
+- **Stats graphics and standings:** the caster brings up one graphic at a time
+  (`ui/broadcast_graphics.gd`) from the Control Window's Graphics box, the
+  keyboard or a Stream Deck: Team Stats (**T**), Player Card (**P**), Head To
+  Head (**H**), Damage (**Y**), Gold Story (**I**) and, in Stage 1 matches, As
+  It Stands (**N**). It takes the scoreboard's place, leaves after 12 s or when
+  a fight starts (both can be switched off), and shows the player picked in the
+  Control Window; a right-click on a second player picks who they are compared
+  with. When a team buys back a tower or uses Ordnance, a button lights up for
+  30 s: Tower Bought Back and Team Ordnance explain it over the match. The server counts the damage, objectives and gold since the start
+  (`core/match_story.gd`) and sends them with the watch state, so a caster who
+  joins late has them too. The full-screen Standings and Player Of The Match
+  come up between games. Standings need the tournament's address, typed under
+  Tournament Page on the app's home screen: `core/event_feed.gd` then reads
+  `/v1/event` from the event service every 10 s. Tests: `stats_graphics_smoke`,
+  `broadcast_windows_smoke` (`--shots=FOLDER` saves pictures); the pages in
+  `tests/fixtures/event_pages` come from the real event service (`make.py`).
+- **How It Works:** full-screen graphics explain the game to viewers in
+  drafts and breaks (`ui/how_it_works.gd`, `ui/how_it_works_board.gd`): buying
+  back a tower (**F5**), Team Ordnance (**F6**), the team gold pool (**F7**),
+  The Delta (**F8**) and the pick and ban order (**F** shows the one for the
+  match that is on, The Delta or 5v5; it is asked from `net/draft.gd`, so it
+  can't fall behind the real draft). The How It Works list on the home screen and in the
+  Control Window has them too; the same key or Esc puts one away. Prices and
+  times come from the rules files under `data/`, so a balance change shows by
+  itself, and the pictures are the game's own models (`ui/model_picture.gd`).
+- **Voyager Stats:** **G**, or the button in the Control Window and under
+  Tournament Page on the home screen, shows what the tournament picked and
+  banned so far, with win rates, average K/D/A and damage
+  (`ui/voyager_stats_board.gd`). The event service adds it up from the match
+  servers' result files on `/v1/voyagers`, over scored games only (a voided game
+  or a result typed in by hand doesn't count); the app reads it every 30 s and
+  after each result. An event service from before this has no such page, and the
+  button then says so.
 - **Stream Deck:** during a match the app listens on 127.0.0.1:47834
   (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
   Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:
   a bot series cast from the home screen to the last result with those orders.
 - **OBS link:** the app switches the scenes of the OBS Studio on the same
-  computer (`core/obs_link.gd`, obs-websocket): Waiting, Draft, Match, Replay
-  and Results. Link OBS and Set Up Scenes are on the app's home screen; the
+  computer (`core/obs_link.gd`, obs-websocket): Waiting, Draft, Match, Replay,
+  Results and Standings. Link OBS and Set Up Scenes are on the app's home screen; the
   scenes go in a collection of their own, "The Relay Broadcast". It switches
   only when the moment changes, and never away from a scene of the caster's
   own. It needs OBS 31 or newer with its WebSocket server on. Test:
@@ -148,8 +181,9 @@ The online loading card shows the spells and relics chosen in the current draft.
   close by count most, then allies and missing health) and only cuts to
   another fight once the shot has run 4 s and the new fight is clearly
   bigger; picking a Voyager or panning takes the camera back. **I** shows the
-  gold graph (the net worth lead over the match: one line in 5v5, each team
-  against the average in 3v3v3). **U** hides the whole HUD for a clean shot.
+  gold graph, Gold Story (the net worth lead over the match: one line in 5v5,
+  each team against the average in 3v3v3, where a knocked-out team's line stops
+  and the other two are then compared with each other). **U** hides the whole HUD for a clean shot.
   `--spectator-delay=SECONDS` (up to 600) makes spectators see the match that
   many seconds late, so a stream can't be used to cheat; the lobby and draft
   aren't delayed.

@@ -152,6 +152,7 @@ ONLINE: dict[str, list[dict]] = {
 	"minimap_online": [srv(SERVER), run(t("minimap_smoke"))],
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],
 	"chat_online": [srv(SERVER, "--team-size=2"), run(t("chat_smoke"))],
+	"side_lane_online_smoke": [srv(QUICK_END, "--map=delta", "--knockout-after=8", "--end-after=150"), run(t("side_lane_online_smoke"))],
 	"restart_smoke": [srv(QUICK_END, "--end-after=12"), run(t("restart_smoke"))],
 	"spectator_delay_online": [
 		srv(SERVER, "--admin-password=ref"),
@@ -241,6 +242,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("gun_shots_online_client"), "--voyager=strafe")],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
+	"capcom_rework_online": [run(t("capcom_rework_online"))],
 	"loading_progress_online": [run(t("loading_progress_online"))],
 	"lore_bonds_online": [run(t("lore_bonds_online"))],
 	"reactor_page_online": [srv(SERVER), run(t("reactor_page_online"))],
@@ -273,12 +275,25 @@ EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_
 TIMEOUTS: dict[str, float] = {
 	"jungle_bot_smoke": 420,
 	"lore_bonds_online": 420,  # hosts a server and two clients in one process
-	"lore_bonds_sweep": 420,  # all 55 bonds
+	"lore_bonds_sweep": 420,  # all 65 bonds
 	"sculpted_body_smoke": 900,  # every pose of all 78 sculpted Voyager meshes
 	"skin_recall_smoke": 900,  # the recall and death of every skin that acts them out, in every form
 	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
+}
+
+# Offline tests that only wait on game time. With a fixed simulation step
+# (frames per game second) they run as fast as the machine allows, and CI load
+# changes their runtime without changing attack and movement timing. Not for
+# tests that join a server or measure real time.
+FIXED_FPS: dict[str, int] = {
+	"jungle_bot_smoke": 15,
+	**dict.fromkeys(("ability_fx_smoke", "bot_roster_smoke", "champion_smoke", "delta_tutorial_smoke", "item_fx_smoke",
+		"light_voyagers_smoke", "line_hazard_smoke", "meridian_mirage_rework_smoke", "minion_spread_smoke",
+		"molten_breach_smoke", "practice_range_smoke", "practice_tool_ui_smoke", "prop_look_smoke", "reactor_fx_smoke",
+		"relay_prime_bounds_smoke", "shop_exploits_smoke", "spire_beacon_smoke", "spire_bounds_smoke",
+		"spire_rules_smoke", "team_systems_smoke", "utility_spells_smoke"), 60),
 }
 
 # Tests that are known broken or too slow for every pull request, with why.
@@ -444,24 +459,22 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 	started: list[subprocess.Popen] = []
 	reason = ""
 	ok = True
-	with open(log_path, "w") as log:
+	with open(log_path, "w", encoding="utf-8") as log:
 		def start(step: dict, idx: int) -> tuple[subprocess.Popen, Path]:
 			args = [a.replace("{port}", str(port)).replace("{tmp}", str(tmp)) for a in step["args"]]
 			if "python" in step:
 				cmd = [sys.executable, str(ROOT / step["python"]), *args]
 			else:
 				cmd = [godot, "--headless", "--path", str(ROOT)]
-				# Jungle combat advances per rendered frame. Use a fixed simulation step
-				# so CI load changes runtime without changing attack and movement timing.
-				if name == "jungle_bot_smoke":
-					cmd += ["--fixed-fps", "15"]
+				if name in FIXED_FPS:
+					cmd += ["--fixed-fps", str(FIXED_FPS[name])]
 				cmd.append(step["scene"])
 				if args:
 					cmd += ["--", *args]
 			out = tmp / ("step%d.log" % idx)
 			log.write("$ %s\n" % " ".join(cmd))
 			log.flush()
-			with open(out, "w") as f:
+			with open(out, "w", encoding="utf-8") as f:
 				if WINDOWS:
 					p = _windows_step(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
 				else:
@@ -475,7 +488,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 			for idx, step in enumerate(steps):
 				if step["kind"] == "wait":
 					server_out = outs[0][1]
-					while not re.search(step["pattern"], server_out.read_text(errors="replace")):
+					while not re.search(step["pattern"], server_out.read_text(encoding="utf-8", errors="replace")):
 						if background and background[0].poll() is not None:
 							ok, reason = False, "server exited with %s before %r" % (
 								background[0].returncode, step["pattern"])
@@ -494,7 +507,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 				elif step["kind"] == "par":
 					checked.append((proc, step["scene"]))
 				if step["kind"] == "server":
-					while not LISTEN_RE.search(out.read_text(errors="replace")):
+					while not LISTEN_RE.search(out.read_text(encoding="utf-8", errors="replace")):
 						if proc.poll() is not None:
 							ok, reason = False, "server exited with %s before listening" % proc.returncode
 							break
@@ -528,7 +541,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 				_stop(p)
 			for scene, out in outs:
 				log.write("\n===== %s =====\n" % scene)
-				log.write(out.read_text(errors="replace"))
+				log.write(out.read_text(encoding="utf-8", errors="replace"))
 			shutil.rmtree(tmp, ignore_errors=True)
 		elapsed = time.monotonic() - t0
 		log.write("\n===== %s in %.1f s%s =====\n" % ("PASS" if ok else "FAIL", elapsed,
@@ -537,7 +550,7 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 
 
 def fail_lines(log_path: Path, limit: int = 15) -> str:
-	text = log_path.read_text(errors="replace").splitlines()
+	text = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
 	hits = [l for l in text if l.startswith("FAIL") or "SCRIPT ERROR" in l or "ERROR:" in l]
 	return "\n".join((hits or text)[-limit:])
 
@@ -624,7 +637,7 @@ def main() -> int:
 
 	summary = os.environ.get("GITHUB_STEP_SUMMARY")
 	if summary:
-		with open(summary, "a") as f:
+		with open(summary, "a", encoding="utf-8") as f:
 			f.write("### Tests, shard %s: %d passed, %d failed, %d flaky (%.0f s)\n\n"
 				% (a.shard, len(results) - len(failed), len(failed), len(flaky), wall))
 			for name in failed:

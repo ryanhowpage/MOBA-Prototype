@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.relaymoba.stream",
   "Name": "Relay Stream",
-  "Version": "1.4.0.0",
+  "Version": "1.5.0.0",
   "Author": "Relay",
   "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app and The Relay Spectator on the same PC.",
   "Category": "Relay Stream",
@@ -411,6 +411,108 @@
       "States": [
         {
           "Image": "img/castclean"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castteam",
+      "Name": "Team Stats",
+      "Tooltip": "The Relay Spectator: each team's gold, towers, damage and objectives. Press again to put it away.",
+      "Icon": "img/castteam-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castteam"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castplayer",
+      "Name": "Player Card",
+      "Tooltip": "The Relay Spectator: a card for the player you picked. Press again to put it away.",
+      "Icon": "img/castplayer-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castplayer"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castduel",
+      "Name": "Head To Head",
+      "Tooltip": "The Relay Spectator: the player you picked against a second one. Press again to put it away.",
+      "Icon": "img/castduel-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castduel"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castdamage",
+      "Name": "Damage",
+      "Tooltip": "The Relay Spectator: every player's damage to Voyagers. Press again to put it away.",
+      "Icon": "img/castdamage-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castdamage"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castgold",
+      "Name": "Gold Story",
+      "Tooltip": "The Relay Spectator: the gold lead over the whole match. Press again to put it away.",
+      "Icon": "img/castgold-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castgold"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.caststandings",
+      "Name": "Standings",
+      "Tooltip": "The Relay Spectator: the tournament's standings, full screen. Press again to go back.",
+      "Icon": "img/caststandings-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/caststandings"
         }
       ]
     },

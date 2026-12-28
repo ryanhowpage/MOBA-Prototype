@@ -34,8 +34,8 @@ func _simulate(delta: float) -> void:
 		return
 	var o := Vector2(global_position.x, global_position.z)
 	var blk := SightBlockers.current()
-	for u in Game.units:
-		if not is_instance_valid(u) or not u.alive or not u.is_ward or u.team == team or u is NullBuoy:
+	for u in Game.wards:
+		if not is_instance_valid(u) or not u.alive or u.team == team or u is NullBuoy:
 			continue
 		var p := Vector2(u.global_position.x, u.global_position.z)
 		if o.distance_to(p) <= sight_radius + u.radius and blk.can_see_point(o, p, u.radius):

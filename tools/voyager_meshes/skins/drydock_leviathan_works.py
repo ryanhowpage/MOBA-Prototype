@@ -135,15 +135,6 @@ def steel(co):
     return sea.blend(c, sea.rgb("0E2A44"), 1 - smoothstep(.0, .12, min(f, 1 - f)))
 
 
-def pleat(n, spread=1.0):
-    """The throat's grooves: pale strips with a dark line between."""
-    def paint(co):
-        a = math.atan2(co[0], max(co[2], .001) + .25)
-        f = abs(math.sin(a * n))
-        return sea.blend(sea.rgb("6E8C98"), sea.rgb(PALE), smoothstep(.05, .5, f))
-    return paint
-
-
 def side_plates(rows, segs, front, back, cut):
     """A loft in two pieces: the belly in front of the angle `cut`, the back behind it."""
     out = []

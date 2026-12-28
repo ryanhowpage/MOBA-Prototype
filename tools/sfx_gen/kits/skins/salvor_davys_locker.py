@@ -77,7 +77,7 @@ def reel_in(r, f):
     return room(r, mix(*out), "hangar", 0.2)
 
 
-@forms(ID, "passive_slow_target", "soft", 1, own=(1,), d=0.45)
+@forms(ID, "passive_plate", "soft", 1, own=(1,), d=0.45)
 def weigh(r, f):
     return room(r, mix(coins(r, 0.3, 50, [(0, 1), (0.3, 0.2)]) * 0.9, thud(0.2, 150, 60, 0.05) * 0.7, chain(r, 0.25, 24, 1500, 1.2) * 0.4), "tight")
 

@@ -25,7 +25,6 @@ GUN = flat_tone("363B47", MINION)
 BLACK = flat_tone("23262E", MINION)
 STEEL = flat_tone("7E8798", MINION)
 OCHRE = flat_tone("A9854A", MINION)
-HAZARD = stripes("A9854A", "363B47", MINION, 1.0, 0.17)
 
 
 def hull(sections, w=0.022):

@@ -48,11 +48,6 @@ func _process(delta: float) -> void:
 	_refresh()
 
 
-## Attacks queued on the unit this tally sits over.
-func count() -> int:
-	return _count
-
-
 func _refresh() -> void:
 	var n := DelayedStrike.queued_on(get_parent())
 	if n <= 0:

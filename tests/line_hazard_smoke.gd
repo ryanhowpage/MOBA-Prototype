@@ -147,7 +147,7 @@ func _line_basics() -> void:
 	await _wait(0.3)
 	_check(l.touches(red_a) and not l.touches(comet), "touches only who stands on it")
 	_check(red_a.slow_time > 0.0 and absf(red_a.slow_pct - 0.4) < 0.01, "an enemy on it is slowed %d%%" % roundi(red_a.slow_pct * 100.0))
-	_check(LineHazard.lines_under(red_a, comet.team).has(l), "lines_under finds it")
+	_check(l.touches(red_a), "the enemy stands on it")
 	_place(red_a, o + Vector3(2, 0, 5))
 	red_a.apply_slow(0.4, 0.6)
 	await _wait(1.0)

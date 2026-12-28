@@ -59,7 +59,6 @@ const SP_3 := 12
 const SP_4 := 16
 const SP_5 := 24
 const SP_6 := 32
-const SP_7 := 48
 
 ## Chamfer sizes (corner_detail 1, so corners are cut, not rounded).
 const R_CHIP := 3
@@ -141,24 +140,18 @@ static func inset_style(chamfer := R_CTL) -> StyleBoxFlat:
 
 ## Makes `b` the screen's one primary action: cyan fill, dark text.
 static func make_primary(b: Button) -> void:
-	_style_button(b, Color("4FC3F7"), Color("9BE2FF"), Color("7FD6FF"), Color("3BA9E0"), Color("06121E"))
-
-
-static func _style_button(b: Button, fill: Color, border: Color, hover: Color, pressed: Color, text: Color) -> void:
-	b.add_theme_stylebox_override("normal", _button_box(fill, border))
-	b.add_theme_stylebox_override("hover", _button_box(hover, Color(UI_LINE, 0.8) if fill.a < 0.1 else border.lightened(0.2)))
+	var border := Color("9BE2FF")
+	var pressed := Color("3BA9E0")
+	b.add_theme_stylebox_override("normal", _button_box(Color("4FC3F7"), border))
+	b.add_theme_stylebox_override("hover", _button_box(Color("7FD6FF"), border.lightened(0.2)))
 	b.add_theme_stylebox_override("pressed", _button_box(pressed, border))
 	b.add_theme_stylebox_override("hover_pressed", _button_box(pressed, border))
 	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, text if c != "font_hover_color" or fill.a >= 0.1 else Color.WHITE)
+		b.add_theme_color_override(c, Color("06121E"))
 
-## Relay Prime's lighter map palette (MapLayout.light_palette): a pale steel
-## deck and lane plating so units, towers and ability circles read clearly for
-## spectators, with darker jungle blocks and walls for contrast.
-const LIGHT_DECK := Color("4C5872")       ## Deck plating (the shader brightens it).
-const LIGHT_RIVER := Color("5A4C92")      ## River depth.
-const LIGHT_RIVER_FLOW := Color("9C88E0") ## River current.
-const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95)
+
+const LIGHT_DECK := Color("4C5872")       ## Floor under the model previews (tools, tests).
+const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95) ## Ambient light on the menus' 3D models.
 
 
 ## Dark matte body. `tint` shades it a little so shapes still differ.
@@ -420,11 +413,10 @@ static func ui_theme() -> Theme:
 	t.set_constant("arrow_margin", "OptionButton", SP_3)
 	# Check boxes: the engine's unchecked box is nearly invisible on the dark
 	# panels, so both states get an outlined box in the HUD line color.
-	for type in ["CheckBox"]:
-		t.set_icon("unchecked", type, _check_icon(false, false))
-		t.set_icon("checked", type, _check_icon(true, false))
-		t.set_icon("unchecked_disabled", type, _check_icon(false, true))
-		t.set_icon("checked_disabled", type, _check_icon(true, true))
+	t.set_icon("unchecked", "CheckBox", _check_icon(false, false))
+	t.set_icon("checked", "CheckBox", _check_icon(true, false))
+	t.set_icon("unchecked_disabled", "CheckBox", _check_icon(false, true))
+	t.set_icon("checked_disabled", "CheckBox", _check_icon(true, true))
 	return t
 
 

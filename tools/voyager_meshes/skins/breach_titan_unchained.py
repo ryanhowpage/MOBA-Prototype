@@ -131,11 +131,6 @@ def irons(pen, form, at, r, high, gap, squash=1.0, node=None):
 
 # ------------------------------------------------------------------ the head
 
-def face(p):
-    """The carved helmet: brow, nose guard and cheeks round his own visor."""
-    return k.ell(p, (0, 0, 0), (.165, .170, .180))
-
-
 def head(b, s, form):
     skin, plate, dark = paints(form)
     metal = False

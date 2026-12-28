@@ -26,7 +26,7 @@ newest() { ls -1d "$ROOT"/20* 2>/dev/null | tail -1; }
 running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
 server_pid() { systemctl show -p MainPID --value "$UNIT" 2>/dev/null; }
 cpu_ticks() { awk '{print $14 + $15}' "/proc/$1/stat" 2>/dev/null || echo 0; }
-net_bytes() { awk -F'[: ]+' 'NR > 2 && $2 != "lo" {rx += $3; tx += $11} END {print rx + 0, tx + 0}' /proc/net/dev; }
+net_bytes() { awk 'NR > 2 {sub(/:/, " "); if ($1 != "lo") {rx += $2; tx += $10}} END {printf "%.0f %.0f\n", rx, tx}' /proc/net/dev; }
 
 save_log() {
 	journalctl -u "$UNIT" --since "$(cat "$1/started")" --no-pager -o short-iso > "$1/server.log" 2>/dev/null

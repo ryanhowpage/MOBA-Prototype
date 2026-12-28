@@ -157,7 +157,7 @@ func _order(kind: StringName, value: Variant, c: Champion) -> void:
 		&"cast", &"move":
 			var aim: Vector3 = value.point if kind == &"cast" else value
 			var home: Vector3 = Game.map_info.get(c.team, {}).get("fountain", c.spawn_point)
-			for u in _order_targets:
+			for u in _order_targets.keys():
 				if not is_instance_valid(u) or not u.alive or u.team == c.team:
 					continue
 				if not u.is_champion and (kind != &"move" or not _objective_unit(u)):

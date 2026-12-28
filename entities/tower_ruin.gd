@@ -35,10 +35,15 @@ var _base_model: Node3D
 var _base_team := -1
 var remote_standing := false
 var _was_standing := false
+## StructureDebris.fallen when the rubble here was last seen settled.
+var _settled_at := -1
 
 
 func _ready() -> void:
 	add_to_group("tower_ruins")
+	if not Game.presentation:
+		set_process(false)
+		return
 	# Broken stump while empty; a rebuilt base under a recaptured tower
 	# (models in visuals/npc_models.gd).
 	_ruin_model = NpcModels.tower_ruin("destroyed")
@@ -49,11 +54,13 @@ func _ready() -> void:
 	_label.pixel_size = 0.01
 	_label.outline_size = 8
 	_label.position.y = 2.2
+	_label.modulate = Color(0.85, 0.85, 0.9, 0.85)
 	add_child(_label)
 	_refresh()
 	# The stump waits for the falling tower's dust (StructureDebris); the
-	# next _refresh shows it.
+	# next _refresh shows it, once the ruin has been moved to its place.
 	_ruin_model.visible = false
+	_settled_at = -1
 
 
 func _process(_delta: float) -> void:
@@ -141,7 +148,8 @@ func _finish_recapture(champ, free := false, own_only := false) -> void:
 func place_recaptured(champ, cost: int) -> void:
 	var t := Tower.new()
 	t.configure(champ.team, origin_tier)
-	t.make_recaptured(self, next_strength())
+	var strength := next_strength()
+	t.make_recaptured(self, strength)
 	t.position = position
 	get_parent().add_child(t)
 	# The empty pad was walkable. Units that already took their turn this
@@ -158,6 +166,7 @@ func place_recaptured(champ, cost: int) -> void:
 	_guard_core(t)
 	paid = cost
 	flips += 1
+	Game.story.on_rebuilt(Game.match_time, champ.team, cost, strength, next_cost())
 	Game.emit_fx("ruin_recapture", champ, global_position, {"team": champ.team})
 
 
@@ -183,8 +192,8 @@ func _guard_core(t: Tower) -> void:
 func on_tower_destroyed(destroyer_team: int) -> void:
 	var share := int(round(paid * rules.recaptured_kill_share))
 	var takers := []
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.team == destroyer_team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.team == destroyer_team:
 			takers.append(u)
 	for c in takers:
 		Game.award_gold(c, float(share) / takers.size())
@@ -194,10 +203,8 @@ func on_tower_destroyed(destroyer_team: int) -> void:
 
 
 func _refresh() -> void:
-	if _label == null:
-		return
 	var standing := remote_standing or has_tower()
-	_ruin_model.visible = not standing and not StructureDebris.busy_near(get_tree(), global_position)
+	_ruin_model.visible = not standing and not _crumbling()
 	if standing != _was_standing:
 		# A recaptured tower hides the old tower's rubble; losing it again
 		# brings the rubble back (or new rubble replaces it).
@@ -212,7 +219,21 @@ func _refresh() -> void:
 	if _base_model != null:
 		_base_model.visible = standing
 	_label.visible = not standing
+	if standing:
+		return
 	var free := is_instance_valid(Game.player) and TeamCells.stored(Game.player.team, "power") > 0
 	var price := "Power Cell" if free else "%d g" % cost_for(Game.player)
-	_label.text = "RUIN  %s  [%s]" % [price, Keybinds.labels("interact")]
-	_label.modulate = Color(0.85, 0.85, 0.9, 0.85)
+	var text := "RUIN  %s  [%s]" % [price, Keybinds.labels("interact")]
+	if _label.text != text:
+		_label.text = text
+
+
+## True while the tower that fell here is still crumbling. Settled rubble stays
+## settled, so it looks again only once another structure falls.
+func _crumbling() -> bool:
+	if _settled_at == StructureDebris.fallen:
+		return false
+	if StructureDebris.busy_near(get_tree(), global_position):
+		return true
+	_settled_at = StructureDebris.fallen
+	return false

@@ -367,25 +367,6 @@ def deform(bm, fn):
     return bm
 
 
-def subdivide(bm, levels=1):
-    """Catmull-Clark smoothing of a coarse cage (via a temporary object)."""
-    me = bpy.data.meshes.new("cage")
-    bm.to_mesh(me)
-    ob = bpy.data.objects.new("cage", me)
-    bpy.context.scene.collection.objects.link(ob)
-    mod = ob.modifiers.new("subd", 'SUBSURF')
-    mod.levels = levels
-    mod.render_levels = levels
-    dg = bpy.context.evaluated_depsgraph_get()
-    ev = ob.evaluated_get(dg)
-    out = bmesh.new()
-    out.from_mesh(ev.to_mesh())
-    ev.to_mesh_clear()
-    bpy.data.objects.remove(ob)
-    bpy.data.meshes.remove(me)
-    return out
-
-
 # ---------------------------------------------------------------- weights
 
 def rigid(bone):

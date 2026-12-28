@@ -37,8 +37,6 @@ const BLOOD := Color(1.0, 0.21, 0.29)
 const WAKE := Color(0.35, 0.7, 1.0)
 ## Seconds Jarvis takes to breach up or sink away.
 const SWAP_TIME := 0.45
-## Height of Jarvis's back where Sharkbite stands (hips go this much higher).
-const RIDE_LIFT := 0.92
 ## Jarvis's hover height over the floor.
 const HOVER := 0.5
 ## The sculpted sets (NpcSculpt) for Jarvis, the javelin and the warning fin:
@@ -67,7 +65,6 @@ var _splash_mesh: MeshInstance3D
 var _fin_ring: Node3D     ## The circling warning fin.
 var _javelin: Node3D      ## In the right hand on foot.
 var _sling: Node3D        ## The javelin slung on his back while riding.
-var _teeth: Array[MeshInstance3D] = []
 ## Free to swing (nothing moves them yet): Sharkbite's repo chain with its
 ## hook and his debt tags; Jarvis's nose drill (spins on Z), pectoral fins
 ## (flap on Z), the harpoon's torn line off his fin and his "on loan" tag.
@@ -90,11 +87,8 @@ var _chrome: StandardMaterial3D
 
 
 func _build() -> void:
-	# A long, low prowling stride (the base gait plants the feet for it).
-	stride = 0.7
 	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE", "CR"]
 	death_style = "kneel"
-	var plate := mat_hull
 	_chrome = DarkRelay.hull_mat(CHROME)
 	DarkRelay.add_rim(_chrome, team_color, 0.03, 1.6)
 	_visor_mat = DarkRelay.glow_mat(Color(0.55, 0.95, 1.0), 2.6)
@@ -127,14 +121,13 @@ func _build() -> void:
 	_splash_mesh.visible = false
 	# The warning fin that circles his feet at 70+ Shark Bar.
 	_fin_ring = pivot(Vector3.ZERO)
-	var fin := part(prism(0.04, 0.42, 0.34), _fin_mat, Vector3(0.95, 0.2, 0), Vector3(0, 0, 0), Vector3.ONE, _fin_ring)
-	fin.rotation_degrees = Vector3(0, 0, 0)
+	part(prism(0.04, 0.42, 0.34), _fin_mat, Vector3(0.95, 0.2, 0), Vector3(0, 0, 0), Vector3.ONE, _fin_ring)
 	part(torus(0.92, 0.98, 32), glass_mat(BLOOD, 0.25, 1.2), Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(1, 0.2, 1), _fin_ring)
 	_fin_ring.visible = false
 	var u = get_parent()
 	_target = _form_of(u)
 	_form = _target
-	_apply_form(0.0)
+	_apply_form()
 	_chain = pivot(Vector3(0.196, 0.0, 0.03), hips)
 	_tags = pivot(Vector3(-0.196, 0.0, 0.0), hips)
 	_drill = pivot(Vector3(0, 0.02, 1.9), _body)
@@ -204,8 +197,8 @@ func _build_robot() -> void:
 	part(box(0.19, 0.06, 0.02), mat_trim, Vector3(0, 0.02, 0.112), Vector3.ZERO, Vector3.ONE, head)
 	for i in 6:
 		var x := -0.075 + 0.03 * i
-		_teeth.append(part(prism(0.024, 0.04, 0.012), _tooth_mat, Vector3(x, 0.034, 0.123), Vector3(0, 0, 180), Vector3.ONE, head))
-		_teeth.append(part(prism(0.024, 0.04, 0.012), _tooth_mat, Vector3(x + 0.015, 0.006, 0.123), Vector3.ZERO, Vector3.ONE, head))
+		part(prism(0.024, 0.04, 0.012), _tooth_mat, Vector3(x, 0.034, 0.123), Vector3(0, 0, 180), Vector3.ONE, head)
+		part(prism(0.024, 0.04, 0.012), _tooth_mat, Vector3(x + 0.015, 0.006, 0.123), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.17, 0.014, 0.012), _visor_mat, Vector3(0, 0.02, 0.124), Vector3.ZERO, Vector3.ONE, head)
 	# Three red tally notches on the left forearm.
 	for i in 3:
@@ -393,11 +386,11 @@ func _update_form(delta: float) -> void:
 	var bar := _bar_of(u)
 	var want_fin := 1.0 if bar >= 0.7 and _target < 0.5 and not dying else 0.0
 	_fin_w = move_toward(_fin_w, want_fin, delta * 3.0)
-	_apply_form(delta)
+	_apply_form()
 
 
 ## Shows the shark and lifts the rider by the eased form value.
-func _apply_form(_delta: float) -> void:
+func _apply_form() -> void:
 	var f := ease01(_form)
 	# Breach: Jarvis rises from below the floor with a small overshoot;
 	# dive: he noses down and sinks.
@@ -417,10 +410,6 @@ func _apply_form(_delta: float) -> void:
 	if _fin_ring.visible:
 		_fin_ring.rotation.y = time * 2.6
 		_fin_ring.scale = Vector3(1, _fin_w, 1)
-
-
-func on_attack() -> void:
-	super.on_attack()
 
 
 func on_cast(kind: String) -> void:
@@ -444,7 +433,7 @@ func on_death() -> void:
 	if dying:
 		return
 	_death_riding = _form > 0.5
-	death_style = "crumple" if _death_riding else "short_out"
+	death_style = "crumple" if _death_riding else "kneel"
 	super.on_death()
 
 
@@ -457,7 +446,7 @@ func on_revive() -> void:
 	super.on_revive()
 	_target = 0.0
 	_form = 0.0
-	_apply_form(0.0)
+	_apply_form()
 
 
 ## The move for the current cast: Q/W/E/R on foot, CQ/CW/CE/CR riding.
@@ -489,9 +478,7 @@ func _pose(delta: float) -> void:
 	_pose_robot_foot(key, t, env, still, 1.0 - f)
 	if not dying:
 		_pose_jarvis(key, t, env, run, still, f)
-		_pose_rider(f, run, still)
-	elif not _death_riding:
-		death_style = "kneel"
+		_pose_rider(f, run)
 	# Visor teeth dim on death.
 	if dying:
 		_tooth_mat.emission_energy_multiplier = lerpf(1.6, 0.05, ease01(death_t / 0.8))
@@ -617,7 +604,7 @@ func _point_spear(direction: Vector3, weight: float) -> void:
 
 
 ## Surfer stance on Jarvis's back, blended in by the form value.
-func _pose_rider(f: float, run: float, still: float) -> void:
+func _pose_rider(f: float, run: float) -> void:
 	if f <= 0.0:
 		return
 	# Work in the hull's frame so a dive, lunge or roll carries both boots.
@@ -710,32 +697,6 @@ func _pose_jarvis(key: String, t: float, env: float, run: float, still: float, f
 			_body.rotation.z += 0.13 * shake
 			_body.position.z = (0.92 * bite + 0.22 * crunch) * env
 			_body.rotation.x += -0.19 * open * (1.0 - bite) + 0.11 * crunch
-
-
-## On foot he shorts out: a hard spasm with arms locked out and the head
-## snapped back, a lurch as the legs give, then he pitches forward with a
-## half turn and sinks into the floor like a shark going under.
-func _death_pose(d: float) -> void:
-	if death_style != "short_out" or hips == null:
-		super._death_pose(d)
-		return
-	var jolt := ease01(d / 0.12) * (1.0 - ease01((d - 0.3) / 0.15))
-	var buzz := sin(d * 90.0) * jolt
-	var give := ease01((d - 0.25) / 0.25)
-	var dive := ease01((d - 0.45) / 0.4)
-	var sink := ease01((d - 0.7) / 0.3)
-	torso.rotation = Vector3(-0.35 * jolt + 0.7 * give, 0.12 * buzz, 0.2 * buzz)
-	head.rotation = Vector3(-0.7 * jolt + 0.6 * dive, 0.0, 0.25 * buzz)
-	_arm(arm_l, Vector3(-0.3, 0, 1.5), jolt)
-	_arm(arm_r, Vector3(-0.3, 0, -1.5), jolt)
-	_arm(arm_l, Vector3(-2.4, 0, 0.2), dive)
-	_arm(arm_r, Vector3(-2.4, 0, -0.2), dive)
-	hips.position.y -= hip_height * 0.3 * give
-	leg_l.rotation = Vector3(-0.9 * give, 0, 0.25 * give)
-	leg_r.rotation = Vector3(0.35 * give, 0, -0.1 * give)
-	rotation.y = 0.9 * dive * death_side
-	rotation.x = 1.35 * dive
-	position.y = -0.55 * sink
 
 
 func _death_extra(d: float) -> void:

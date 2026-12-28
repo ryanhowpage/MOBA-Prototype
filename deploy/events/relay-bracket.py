@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Event-box bracket service. Run alongside the tournament lobby directory."""
+import errno
 import hmac
+import ipaddress
 import json
 import logging
 import math
 import os
 import re
 import secrets
+import socket
 import tempfile
 import threading
 import time
@@ -30,6 +33,15 @@ class Error(Exception):
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
+
+
+def auth_address(peer, forwarded):
+    if forwarded and ipaddress.ip_address(peer).is_loopback:
+        try:
+            return str(ipaddress.ip_address(forwarded.rsplit(",", 1)[-1].strip()))
+        except ValueError:
+            pass
+    return peer
 
 
 def now():
@@ -91,6 +103,7 @@ class Bracket:
         self.auth_lock = threading.Lock()
         self.failures = {}
         self.retry = {}
+        self.voyager_games = {}
         self.data.mkdir(parents=True, exist_ok=True)
         self.path = self.data / "state.json"
         self.audit_path = self.data / "audit.jsonl"
@@ -123,6 +136,8 @@ class Bracket:
             self.flush_audit()
 
     def authorize(self, ip, header):
+        if hmac.compare_digest(header.encode(), ("Bearer " + self.key).encode()):
+            return
         moment = time.monotonic()
         with self.auth_lock:
             for addr in list(self.failures):
@@ -133,10 +148,9 @@ class Bracket:
                 attempts.popleft()
             if len(attempts) >= 10:
                 raise Error(429, "Too many authentication failures")
-            if not hmac.compare_digest(header.encode(), ("Bearer " + self.key).encode()):
-                attempts.append(moment)
-                self.failures[ip] = attempts
-                raise Error(401, "Admin authorization required")
+            attempts.append(moment)
+            self.failures[ip] = attempts
+            raise Error(401, "Admin authorization required")
 
     def flush_audit(self):
         entry = self.state.get("last_audit")
@@ -325,6 +339,53 @@ class Bracket:
         del starting[mid]
         self.save("recreate" if recreate else "start", match=mid)
 
+
+    @staticmethod
+    def voyager_game(data):
+        """One result file as {Voyager: [picked, won, banned, kills, deaths, assists, damage]}, by display name."""
+        out = {}
+        bans = data.get("draft") if isinstance(data.get("draft"), dict) else {}
+        for side in bans.get("bans") or []:
+            for name in side:
+                if isinstance(name, str) and name:
+                    out.setdefault(name, [0] * 7)[2] = 1
+        for team in data["teams"]:
+            for player in team.get("players") or []:
+                name = player.get("name")
+                if not isinstance(name, str) or not name:
+                    continue
+                row = out.setdefault(name, [0] * 7)
+                row[0] += 1
+                row[1] += team.get("team") == data.get("winner")
+                for i, key in enumerate(("kills", "deaths", "assists")):
+                    row[3 + i] += number(player.get(key, 0), key)
+                row[6] += sum(number(v, "damage") for v in player.get("damage_to_champions") or [])
+        return out
+
+    def voyagers(self):
+        """Every Voyager picked or banned so far. Voided games and results entered by hand don't count."""
+        total, games = {}, 0
+        for m in self.cup.matches() if self.cup else []:
+            for key in m["games"]:
+                if self.state["processed"].get(key) != m["id"]:
+                    continue
+                if key not in self.voyager_games:
+                    try:
+                        self.voyager_games[key] = self.voyager_game(read_json((self.results / key).read_bytes()))
+                    except OSError:
+                        # Only for now: the next request reads it again.
+                        LOG.warning("Can't read %s for Voyager stats", key)
+                        continue
+                    except (Error, ValueError, TypeError, KeyError, AttributeError):
+                        LOG.warning("No Voyager stats in %s", key)
+                        self.voyager_games[key] = {}
+                rows = self.voyager_games[key]
+                games += bool(rows)
+                for name, row in rows.items():
+                    total[name] = [a + b for a, b in zip(total.get(name, [0] * 7), row)]
+        fields = ("picks", "wins", "bans", "kills", "deaths", "assists", "damage")
+        return {"event": self.state["event"] if self.cup else "", "games": games,
+                "voyagers": [dict(zip(fields, map(round, total[n])), name=n) for n in sorted(total)]}
 
     def parse_game(self, mid, key, data):
         m = self.match(mid)
@@ -649,11 +710,74 @@ def up_next(view):
 
 
 ACTIONS = {"import", "start", "step", "result", "void", "recreate", "live", "unmatched"}
-PUBLIC = {"/v1/health", "/v1/event", "/event.js"}
+PUBLIC = {"/v1/health", "/v1/event", "/v1/voyagers", "/event.js"}
 FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "style.css"}
 
 
+# These services are installed separately. Keep the same limits on both.
+class LimitedHTTPServer(ThreadingHTTPServer):
+    per_address = 20
+    total_limit = 200
+    read_limit = 10
+
+    def __init__(self, *args, **kwargs):
+        self.guard = threading.Lock()
+        self.active = {}
+        self.reading = {}
+        super().__init__(*args, **kwargs)
+
+    def get_request(self):
+        try:
+            return super().get_request()
+        except OSError as exc:
+            if exc.errno in (errno.EMFILE, errno.ENFILE):
+                time.sleep(0.2)
+            raise
+
+    def verify_request(self, request, address):
+        # Reserve before ThreadingHTTPServer starts a worker.
+        with self.guard:
+            if len(self.active) >= self.total_limit:
+                return False
+            if (not ipaddress.ip_address(address[0]).is_loopback
+                    and sum(ip == address[0] for ip in self.active.values()) >= self.per_address):
+                return False
+            self.active[request] = address[0]
+            self.reading[request] = time.monotonic() + self.read_limit
+            return True
+
+    def shutdown_request(self, request):
+        with self.guard:
+            self.active.pop(request, None)
+            self.reading.pop(request, None)
+        super().shutdown_request(request)
+
+    def input_complete(self, request):
+        # Match allocation and bracket actions can take longer than input.
+        with self.guard:
+            return time.monotonic() < self.reading.pop(request, 0)
+
+    def service_actions(self):
+        now = time.monotonic()
+        with self.guard:
+            for request, deadline in list(self.reading.items()):
+                if now >= deadline:
+                    del self.reading[request]
+                    try:
+                        request.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            pass  # Client disconnected or the input deadline closed the socket.
+
     def log_message(self, *_):
         pass  # Never put headers, query strings, or request bodies into access logs.
 
@@ -677,7 +801,9 @@ class Handler(BaseHTTPRequestHandler):
         public = not post and path in PUBLIC
         try:
             if path.startswith("/v1/admin/"):
-                app.authorize(self.client_address[0], self.headers.get("Authorization", ""))
+                forwarded = self.headers.get_all("X-Forwarded-For", [""])[-1]
+                app.authorize(auth_address(self.client_address[0], forwarded),
+                              self.headers.get("Authorization", ""))
             if post:
                 action = path.removeprefix("/v1/admin/")
                 if not path.startswith("/v1/admin/") or action not in ACTIONS:
@@ -691,7 +817,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise Error(413, "Request body is too large")
                 if size and self.headers.get_content_type() != "application/json":
                     raise Error(415, "Expected application/json")
-                data = read_json(self.rfile.read(size)) if size else {}
+                raw = self.rfile.read(size)
+                if not self.server.input_complete(self.connection):
+                    return
+                if len(raw) != size:
+                    raise Error(400, "Incomplete body")
+                data = read_json(raw) if size else {}
                 if not isinstance(data, dict):
                     raise Error(400, "Expected a JSON object")
                 result = app.action(action, data)
@@ -700,6 +831,9 @@ class Handler(BaseHTTPRequestHandler):
                     result = app.integrity(path.removeprefix("/v1/admin/integrity/"))
             elif path == "/v1/health":
                 result = {"ok": True}
+            elif path == "/v1/voyagers":
+                with app.lock:
+                    result = app.voyagers()
             elif path in ("/v1/event", "/event.js", "/v1/admin/event"):
                 with app.lock:
                     result = app.view(path == "/v1/admin/event")
@@ -729,6 +863,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(status, json.dumps(result).encode(), "application/json; charset=utf-8", public)
 
     def do_GET(self):
+        if not self.server.input_complete(self.connection):
+            return
         self.handle_api(False)
 
     def do_POST(self):
@@ -747,7 +883,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     app = Bracket(os.environ)
     stop = threading.Event()
-    with ThreadingHTTPServer(("", int(os.getenv("BRACKET_PORT", "7798"))), Handler) as server:
+    with LimitedHTTPServer(("", int(os.getenv("BRACKET_PORT", "7798"))), Handler) as server:
         server.app = app
         thread = threading.Thread(target=scan_loop, args=(app, stop), daemon=True)
         thread.start()

@@ -151,7 +151,7 @@ bot_weight = 0.8
 script = ExtResource("t_opt")
 display_name = "Sundering Lance"
 description = "Orbital Lance deals 10% of each target's missing health and cuts their healing by 60% for 4 s."
-ability_mods = {"R": {"missing_hp_ratio": 0.1, "heal_cut_pct": 0.6, "heal_cut_duration": 4.0}}
+ability_mods = {"R": {"missing_hp_ratio": 0.1, "heal_cut_pct": 0.6, "heal_cut_duration": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_25"]

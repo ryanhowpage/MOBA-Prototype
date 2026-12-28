@@ -33,8 +33,6 @@ const EMBER := Color("FF7A3D")
 var kind := "tower"
 ## True once the crumble finished (chunks at rest).
 var settled := false
-## The match clock when it fell (replays drop it when they rewind past that).
-var born := Game.match_time
 ## Where every rubble piece rests once settled (the MultiMesh's transforms;
 ## kept here too because a headless MultiMesh stores none).
 var pieces: Array[Transform3D] = []
@@ -49,6 +47,9 @@ var _flying: Array = []
 var _smoke: Node3D
 ## True once the first chunk hit the ground (the settle clatter played).
 var _landed := false
+
+## How many structures have fallen (a TowerRuin looks for rubble when it changes).
+static var fallen := 0
 
 static var _chunk_mesh: Mesh
 static var _chunk_mat: StandardMaterial3D
@@ -102,11 +103,21 @@ static func crumble(world: Node, u) -> StructureDebris:
 	return d
 
 
-## The same rubble with the dust already settled (a replay jumped past the fall).
-static func leave(world: Node, u) -> void:
-	var d := crumble(world, u)
-	if d != null and not d.settled:
-		d._finish()
+## Rebuild from a recorded death even when the structure is long gone.
+## No death event, shell meshes, smoke or impact sounds on a seek.
+static func restore(world: Node, desc: Dictionary) -> void:
+	var d := StructureDebris.new()
+	d.kind = desc.kind
+	world.add_child(d)
+	d.global_position = Vector3(desc.x, 0.0, desc.z)
+	var pillars := [Vector3.ZERO]
+	if d.kind == "gate":
+		var side := Vector3.RIGHT.rotated(Vector3.UP, desc.get("rot", 0.0)) * LaneGate.PYLON_OFFSET
+		pillars = [side, -side]
+	var ruin := d.kind == "tower" and Game.map_id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA]
+	d._build(null, pillars, ruin, Game.team_color(desc.team))
+	d._t = SETTLE_TIME
+	d._finish()
 
 
 ## True while a structure near `pos` is still crumbling (a TowerRuin waits
@@ -140,6 +151,7 @@ static func show_near(tree: SceneTree, pos: Vector3, shown: bool, within := 1.0)
 
 func _ready() -> void:
 	add_to_group("structure_debris")
+	fallen += 1
 
 
 func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) -> void:
@@ -152,11 +164,11 @@ func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) ->
 	add_child(_shell)
 	# The debris node stays unrotated: shell parts and pillars are in
 	# world-aligned offsets from the structure's foot.
-	var inv := Transform3D(Basis.IDENTITY, Vector3(u.global_position.x, 0.0, u.global_position.z)).affine_inverse()
-	var skip = u.get("_range_ring")
+	var inv := global_transform.affine_inverse()
+	var skip = u.get("_range_ring") if u != null else null
 	var top := 0.0
 	var reach := 0.0
-	for mi in u.find_children("*", "MeshInstance3D", true, false):
+	for mi in (u.find_children("*", "MeshInstance3D", true, false) if u != null else []):
 		if not _solid_part(mi, skip, u):
 			continue
 		var copy := MeshInstance3D.new()
@@ -210,6 +222,10 @@ func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) ->
 		_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), start))
 		# Breaks off at a staggered moment during the sink (top pieces first).
 		var delay := SHUDDER + rng.randf_range(0.0, 0.9)
+		# A saved picture needs the resting ring directly, without a simulation.
+		if u == null:
+			start = pillar + out * land_r
+			basis = Basis(Vector3.UP, basis.get_euler().y)
 		_flying.append([i, start, vel, basis, Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized(),
 			rng.randf_range(4.0, 10.0), size, size.y * 0.42, false, delay])
 	# The stump: jagged broken pieces around each pillar's base, already
@@ -238,6 +254,8 @@ func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) ->
 	scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	scorch.position.y = 0.04
 	add_child(scorch)
+	if u == null:
+		return
 	# Smoke and embers while it settles (freed after).
 	_smoke = Node3D.new()
 	_smoke.name = "Smoke"

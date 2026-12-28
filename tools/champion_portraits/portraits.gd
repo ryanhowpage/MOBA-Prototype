@@ -199,7 +199,13 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	if skin != "":
 		id = skin
 	if splash:
-		img.save_jpg(dir.path_join(id + ".jpg"), 0.9)
+		var path := dir.path_join(id + ".jpg")
+		img.save_jpg(path, 0.9)
+		# Left to Godot, a new picture is imported lossless, about 6 times bigger.
+		# The import step fills in the rest of this file.
+		if _out_override == "" and not FileAccess.file_exists(path + ".import"):
+			FileAccess.open(path + ".import", FileAccess.WRITE).store_string(
+					"[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.85\n")
 	else:
 		_border(img, d.color_tint.darkened(0.2), maxi(1, out_size.x / 64))
 		img.save_png(dir.path_join(id + ".png"))
