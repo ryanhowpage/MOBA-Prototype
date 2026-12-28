@@ -90,7 +90,7 @@ var cc_was_stun := false
 ## stun or slow it; allies when they heal or shield it. See note_assist() and
 ## Game._assisters().
 var assist_marks := {}
-## Coupler (CouplerKit): the Couplers that have this unit in a Slack link,
+## Coupler (CouplerKit): the Couplers that have this unit in a chain link,
 ## and true while a copied effect is being applied (so it never copies again).
 var coupler_owners: Array = []
 var coupler_copying := false
@@ -609,6 +609,8 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 	# Bastion Field (relic): crowd-controlling an enemy Voyager shields up nearby allies.
 	if is_instance_valid(src) and src.get("is_champion") == true:
 		Relics.on_cc(src, self)
+		if is_champion and src.team != team:
+			ScrapPlating.on_cc(src, self)
 
 
 ## True once the structures in front of this one are down (see `prerequisite`).

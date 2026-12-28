@@ -454,6 +454,13 @@ var vela_sail_ready := false
 var vela_remote_solar := false # Public Solar Sail appearance on remote puppets.
 var vela_solar_stacks := 0
 var vela_last_pos := Vector3.ZERO
+## Coupler's Right Of Way: seconds of moving toward the ram, where he was last
+## frame, and whether the attack landing right now carries it.
+var way_time := 0.0
+var way_last_pos := Vector3.ZERO
+var way_ramming := false
+## Salvor's Scrap Plating: enemy instance id -> match time it can give a plate again.
+var plate_ready_at := {}
 ## Payload (PayloadKit): Paint spots left in this cast, the cast's serial,
 ## which units a Paint cast already struck, and the Laser Designator hit.
 var payload_paint_left := 0
@@ -601,7 +608,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	projectile_origin_height = 1.3
 	bar_width = 1.5
 	bar_height_offset = 2.7
-	coupler = CouplerKit.new() if d.passive != null and d.passive.effect == "slack" else null
+	coupler = CouplerKit.new() if d.abilities.any(func(a: AbilityData) -> bool: return a.kind == "hitch_chain") else null
 	geyser = GeyserKit.new() if d.passive != null and d.passive.effect == "thin_crust" else null
 	hawser = HawserKit.new() if d.passive != null and d.passive.effect == "tip_weight" else null
 	if d.passive != null and d.passive.effect == "residue":
@@ -697,12 +704,13 @@ func bonus_resists() -> float:
 
 
 ## Bonus Kinetic Resist and Energy Resist right now: timed bonuses (Halo
-## Field, Dense) plus Q.U.I.N.N.'s Treads while moving and Ferrite's Ferrous Skin.
+## Field, Dense) plus Q.U.I.N.N.'s Treads while moving, Ferrite's Ferrous Skin and
+## Salvor's Scrap Plating.
 func bonus_resist() -> float:
 	var b := super.bonus_resist() + ferrous_resist
 	if treads > 0.0 and data != null and data.passive != null and data.passive.effect == "treads":
 		b += treads * data.passive.amount_for(self)
-	return b
+	return b + ScrapPlating.resist(self)
 
 
 ## Q.U.I.N.N.'s Treads: the moving armor builds up over `stack_duration` seconds
@@ -1360,6 +1368,8 @@ func _simulate(delta: float) -> void:
 		RocheKit.tick(self, delta)
 	if VelaKit.owns(self):
 		VelaKit.tick(self, delta)
+	if RightOfWay.owns(self):
+		RightOfWay.tick(self, delta)
 	_tick_charges()
 	_tick_breach_surge()
 	if not alive:
@@ -2508,7 +2518,7 @@ func amplify_bonus() -> float:
 
 
 func _attack_damage_against(t) -> float:
-	return super._attack_damage_against(t) + amplify_bonus()
+	return (super._attack_damage_against(t) + amplify_bonus()) * DuelKits.attack_mult(self, t)
 
 
 # ---------------------------------------------------------- utility spells
@@ -3499,6 +3509,10 @@ func _release_attack(t) -> void:
 		StrafeKit.prepare_attack(self)
 	elif VelaKit.owns(self):
 		VelaKit.prepare_attack(self)
+	elif RightOfWay.owns(self):
+		RightOfWay.prepare_attack(self, t)
+	elif data != null and data.passive != null and data.passive.effect == "focal_length":
+		DuelKits.note_focal(self, t)
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
 	if p != null and p.trigger == "attack_count" and p.effect != "designator" and t != null and not t.is_structure:
@@ -4099,6 +4113,8 @@ func _on_attack_landed(target, amount: float) -> void:
 			_fire_passive(p, target)
 	if amount > 0.0 and VelaKit.owns(self):
 		VelaKit.attack_landed(self, target)
+	if amount > 0.0 and way_ramming:
+		RightOfWay.attack_landed(self, target)
 	if redline_time > 0.0:
 		TorqueKit.attack_landed(self, target)
 	if drogue_blackout:
@@ -4549,6 +4565,8 @@ func _on_death(killer) -> void:
 	if VelaKit.owns(self):
 		VelaKit.reset(self)
 		recalculate_stats()
+	RightOfWay.reset(self)
+	plate_ready_at.clear()
 	if PayloadKit.owns(self):
 		PayloadKit.on_death(self)
 	spin = 0.0
@@ -4931,19 +4949,18 @@ func _tick_light(delta: float) -> void:
 				reveal_radius = 0.0
 
 
-## Reflection (passive "mirror_attack" / "mirror_bounce", Photon): an attack
-## that passed one of this champion's mirrors on its way to `target` bounces
+## Place Mirror (Photon): an attack that passed one of this champion's mirrors on its way to `target` bounces
 ## from the mirror to the nearest other enemy (Voyagers first), and with
-## Focus on again from there, each bounce for bounce_share of `amount`.
+## Focus on again from there, each bounce for mirror_share of `amount`.
 func _mirror_bounce(target, amount: float) -> void:
-	var p: PassiveData = data.passive if data != null else null
-	if p == null or p.trigger != "mirror_attack" or p.effect != "mirror_bounce" or puppet:
+	var q: AbilityData = abilities.get("Q")
+	if q == null or q.kind != "mirror" or puppet:
 		return
 	if target == null or not is_instance_valid(target) or target.team == team or target.is_ward or amount <= 0.0:
 		return
-	var m = Mirror.passed(self, global_position, target.global_position, maxf(0.0, p.mirror_reach - 1.5))
+	var m = Mirror.passed(self, global_position, target.global_position, maxf(0.0, q.mirror_reach - 1.5))
 	if m == null:
-		LoreBondsA.plate_bounce(self, target, amount, p.mirror_reach, p.bounce_share, p.radius)
+		LoreBondsA.plate_bounce(self, target, amount, q.mirror_reach, q.mirror_share, q.mirror_bounce_range)
 		return
 	var bounces := 1 + (mirror_focus_bounces if mirror_focus_time > 0.0 else 0)
 	var from: Vector3 = m.ground()
@@ -4952,11 +4969,11 @@ func _mirror_bounce(target, amount: float) -> void:
 	LightBeam.flash_between(self, global_position, from, style)
 	Game.emit_fx("passive", self, null, {"target": target, "effect": "mirror_bounce"})
 	for i in bounces:
-		var next = _bounce_target(from, p.radius, done)
+		var next = _bounce_target(from, q.mirror_bounce_range, done)
 		if next == null:
 			break
 		LightBeam.flash_between(self, from, next.global_position, style)
-		next.take_damage_as(p, amount * p.bounce_share, self, attack_damage_type)
+		next.take_damage_as(q, amount * q.mirror_share, self, attack_damage_type)
 		done.append(next)
 		from = next.global_position
 
