@@ -192,13 +192,18 @@ func (o openVoyagers) has(id string) bool {
 // open lists the Voyagers everyone can play right now.
 func (p *progression) open(channel string, now int64) openVoyagers {
 	out := openVoyagers{Starters: p.Starters, Rotation: []string{}, New: []string{}, RotationEnds: p.weekEnds(now)}
+	weekStart := out.RotationEnds - 7*86400
 	hidden := map[string]bool{}
 	for _, v := range p.Voyagers {
 		if !v.released(channel, now) {
 			hidden[v.ID] = true
-		} else if !v.added.IsZero() && now < v.added.Unix()+int64(p.NewOpenDays)*86400 {
-			out.New = append(out.New, v.ID)
-			hidden[v.ID] = true
+		} else if !v.added.IsZero() {
+			end := v.added.Unix() + int64(p.NewOpenDays)*86400
+			if now < end {
+				out.New = append(out.New, v.ID)
+			}
+			// The introductory period ends immediately, but the pool is weekly.
+			hidden[v.ID] = weekStart < end
 		}
 	}
 	week := int(p.week(now))
@@ -514,9 +519,15 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult, rew
 		for _, other := range t.Players {
 			// A server from before accounts had levels doesn't say who was a
 			// bot, so its matches pay in full.
-			if t.Team != team && (other.Human == nil || *other.Human) {
+			if t.Team != team && (other.Human == nil || *other.Human || other.Left) {
 				botsOnly = false
 			}
+		}
+	}
+	for _, departed := range m.Replaced {
+		if departed.Team != team {
+			botsOnly = false
+			break
 		}
 	}
 	if botsOnly {
