@@ -235,7 +235,7 @@ keys): files are written there, and a launcher with a `launcher.cfg` line
 
 ```
 cd launcher
-./build.sh            # Go 1.26+; writes build/RelayLauncher.exe
+./build.sh            # Go 1.26+ and windres; writes the three Windows apps to build/
 go test ./...         # updater tests (install, incremental update, damaged
                       # downloads, unsafe paths, no update while running)
 ```

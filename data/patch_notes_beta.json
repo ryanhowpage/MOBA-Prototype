@@ -12,6 +12,7 @@
 			"Salvor: New passive, Scrap Plating, replaces Heavy Haul. Each time Salvor or an ally stuns, roots or slows an enemy Voyager within 8 m of Salvor, Salvor gains a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. The same enemy gives at most one plate per second. Salvor's abilities no longer slow by 30% for 1.5 s.",
 			"All three have new icons, effects and sounds.",
 			"Launcher 1.1.2: A game download that gets stuck below 1 MB a second now switches to a new connection by itself and continues where it stopped. A download that is cut off also continues instead of starting over, and an update that fails puts the installed build back.",
+			"New: Smaller updates. The game now comes in parts, so an update without new art or sounds downloads about 18 MB instead of the whole game. New art downloads only the part it belongs to. The first of these updates is one full download.",
 			"Relay Prime: Brush now crosses the river from wall to wall just before the top and bottom lanes. The Prism Koi stays out of it.",
 			"Relay Prime: Two more Repair Nodes, one in the empty pocket beside the bottom lane and one beside the top lane.",
 			"Relay Prime: The Salvage drone pit is now a scrapyard, with rusty plates, a raised edge and a landing ring for each drone.",
