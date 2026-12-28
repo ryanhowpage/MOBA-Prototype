@@ -190,15 +190,22 @@ static func _find(list: Array, d) -> int:
 ## earlier teams first), then the rosters. An "Auto" slot whose roster champion
 ## already plays elsewhere takes the next free champion from the rosters, then
 ## from `pool` (every champion), so balance stays in the data files.
+## `random_bots` gives every bot a random champion from `pool` instead of the
+## rosters'. With three teams (The Delta) the bot picks still count, and only
+## the seats left on Auto are random.
 func match_lineups(teams: Array, pick: ChampionData, size: int, overrides: Array = [], pool: Array = [], random_bots := false) -> Array:
 	if random_bots:
-		var shuffled := pool.filter(func(d): return d != null and not _same(d, pick))
+		var kept: Array = overrides.map(func(row): return row.slice(0, size)) if teams.size() > 2 else []
+		var shuffled := pool.filter(func(d): return d != null and not _same(d, pick) and not kept.any(func(row): return _find(row, d) >= 0))
 		shuffled.shuffle()
 		overrides = [[], [], []]
 		for t in teams:
 			for slot in size:
 				var human: bool = t == Game.TEAM_BLUE and slot == 0 and pick != null
-				overrides[t].append(null if human or shuffled.is_empty() else shuffled.pop_back())
+				var chosen = kept[t][slot] if t < kept.size() and slot < kept[t].size() else null
+				if chosen == null and not human and not shuffled.is_empty():
+					chosen = shuffled.pop_back()
+				overrides[t].append(chosen)
 	var out := [[], [], []]
 	var fixed := [[], [], []]
 	for t in teams:

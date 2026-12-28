@@ -22,6 +22,7 @@
 			"The Delta: The three ways from the jungles to the Reactor now have brush from wall to wall instead of two small patches. The wide paths from the lanes stay open.",
 			"The Delta: A new brush patch sits behind the middle of each lane, on the strip by the edge of the map.",
 			"The Spire: Brush now grows beside both flank camps, between the cover blocks and the edge of the map.",
+			"Bots: Solo matches on The Delta now give every bot a random Voyager, new each match, instead of the same three teams. You can still click a bot's seat in Voyager select to pick its Voyager yourself.",
 			"Bots: After a knockout on The Delta, one bot on each team plays the side lane while the others group on the lane both teams share.",
 			"The Delta lesson explains the side lane in its last step.",
 			"You can delete replays from the Replays list, in the game and in The Relay Spectator. Delete removes one and Delete All clears every replay saved on your computer. Both ask first, and the files go to your Recycle Bin.",

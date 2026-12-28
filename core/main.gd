@@ -88,7 +88,8 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	var picked_map = select.get("picked_map")
 	Game.picked_map = picked_map if picked_map is String else ""
 	Game.picked_bot_champions = select.bot_champions.duplicate(true)
-	Game.picked_random_bots = select.get("random_bots") == true
+	# The Delta has no usual teams: bots you didn't pick play random Voyagers.
+	Game.picked_random_bots = select.get("random_bots") == true or SETUP.team_count() == 3
 	var prime := SETUP.team_count() == 2 and MatchSetup.two_team_map(team_size, Game.picked_map) == MatchSetup.MAP_PRIME
 	Game.picked_bot_lanes = select.bot_lanes.duplicate(true) if prime else [[], [], []]
 	var ids = select.get("relic_ids")
