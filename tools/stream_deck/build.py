@@ -8,7 +8,7 @@ from PIL import Image
 HERE = pathlib.Path(__file__).resolve().parent
 PLUGIN = HERE / "com.relaymoba.stream.sdPlugin"
 IMG = PLUGIN / "img"
-VERSION = "1.6.0.0"
+VERSION = "1.7.0.0"
 
 # id, name, tooltip. The order is the order in the Stream Deck list.
 ACTIONS = [
