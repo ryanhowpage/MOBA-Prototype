@@ -33,9 +33,6 @@ const MANTLE_SCALD_R := 2.0
 const ZONE_R := 6.0
 const RING_TIMES := [0.5, 1.0, 1.5]
 
-## Crackline starts by caster: instance id -> {"to": far end, "from": start},
-## so the steam wall rises along the same line the warning drew.
-static var _lines := {}
 ## The worn skin's own effects while its event is drawn, when they have
 ## plates() and chips() to put in place of the ice (or null).
 static var _dress: FxKit = null
@@ -71,13 +68,19 @@ static func _ground(ev: Dictionary, u) -> Vector3:
 	return Vector3.ZERO
 
 
-## Crackline's start: the kit sends it ("sx", "sz"); else where Geyser
-## stands; else (unseen caster) the far end, so nothing stretches across the map.
+static func is_ground_event(ev: Dictionary) -> bool:
+	return ev.get("e") == "passive" and ev.get("st") == "passive:geyser" \
+		and ev.get("pe") in ["crack", "erupt", "line", "line_erupt", "jet", "land", "volcano", "ring"]
+
+
+## Both line events carry the original start. Never rebuild a redacted start.
 static func _line_start(ev: Dictionary, u, at: Vector3) -> Vector3:
-	if ev.has("sx") and ev.has("sz"):
-		return Vector3(float(ev.sx), 0.0, float(ev.sz))
-	if AbilityFx._ok(u):
-		return _ground({}, u)
+	var viewer := Game.viewer_team()
+	if ev.has("sx") and ev.has("sz") and AbilityFx._ok(u) \
+			and (viewer < 0 or viewer == u.team or (u.alive and AbilityFx.viewer_sees(u))):
+		var start := Vector3(ev.sx, 0.0, ev.sz)
+		if Game.viewer_sees_landing(u.team, start):
+			return start
 	return at
 
 
@@ -94,7 +97,7 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 	var st := str(ev.get("st", ""))
 	if not st in ["geyser:Q", "geyser:W", "geyser:E", "geyser:R"]:
 		return false
-	if AbilityFx._ok(u):
+	if AbilityFx.viewer_sees(u):
 		var o: Vector3 = u.global_position
 		var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.2)
 		if root != null:
@@ -168,17 +171,14 @@ static func on_passive(ev: Dictionary, u) -> bool:
 			erupt(at, float(ev.get("r", CRACK_R)), rec, 1.0)
 		"line":
 			var from := _line_start(ev, u, at)
-			if AbilityFx._ok(u):
-				_lines[u.get_instance_id()] = {"to": at, "from": from}
-			crackline(from, at, float(ev.get("r", LINE_WIDTH)), float(ev.get("dur", LINE_DELAY)), rec)
+			var width := float(ev.get("r", LINE_WIDTH))
+			var delay := float(ev.get("dur", LINE_DELAY))
+			if from == at:
+				crack(at, width * 0.5, delay, rec)
+			else:
+				crackline(from, at, width, delay, rec)
 		"line_erupt":
-			var from := _line_start(ev, u, at)
-			if AbilityFx._ok(u):
-				var saved: Dictionary = _lines.get(u.get_instance_id(), {})
-				if not saved.is_empty() and Vector2(saved.to.x - at.x, saved.to.z - at.z).length() < 0.6:
-					from = saved.from
-				_lines.erase(u.get_instance_id())
-			steam_wall(from, at, float(ev.get("r", LINE_WIDTH)), rec)
+			steam_wall(_line_start(ev, u, at), at, float(ev.get("r", LINE_WIDTH)), rec)
 		"jet":
 			jet(u, at, float(ev.get("dur", 0.75)), rec)
 		"land":
@@ -328,7 +328,7 @@ static func steam_wall(from: Vector3, to: Vector3, width: float, rec: Dictionary
 ## Blowhole's take-off: a tall column throws him up from where he stood, and
 ## frost gathers at the landing spot (drawn for both teams) for the air time.
 static func jet(u, dest: Vector3, air: float, rec: Dictionary) -> void:
-	if AbilityFx._ok(u):
+	if AbilityFx.viewer_sees(u):
 		var o: Vector3 = u.global_position
 		var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.6)
 		if root != null:

@@ -1031,6 +1031,9 @@ func _on_gone(ids: PackedInt32Array) -> void:
 		if u.is_champion:
 			# Out of sight: keep it (hidden) for the scoreboard.
 			u.set_meta("net_seen", false)
+			var trail := u.get_node_or_null("JumpTrail") as JumpTrail
+			if trail != null:
+				trail.forget()
 			_bind_beam(id, null)
 			_samples_by_id.erase(id)
 		else:

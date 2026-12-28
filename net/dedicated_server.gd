@@ -3177,16 +3177,39 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 			if not _point_seen(team, land):
 				continue
 		var u = e.get("unit")
+		if team >= 0 and team != e.team and GeyserFx.is_ground_event(cast):
+			if not _point_seen(team, Vector3(e.x, 0.0, e.z)):
+				continue
+			# Only the warning survives a hidden or dead caster. Never send
+			# the historical start just because the caster is visible now.
+			var warning := cast.duplicate()
+			if not is_instance_valid(u) or not u.alive or not Game.can_see(team, u):
+				for key in ["u", "s", "t", "sx", "sz"]:
+					warning.erase(key)
+			elif cast.has("sx") and not _point_seen(team, Vector3(cast.sx, 0.0, cast.sz)):
+				warning.erase("sx")
+				warning.erase("sz")
+			seen_fx.append(warning)
+			continue
 		var visible: bool
 		if e.has("cast_teams"):
 			visible = team < 0 or (e.cast_teams & (1 << team)) != 0
-		elif cast.get("e") in ["cast", "buffed", "passive", "ability_hit", "spell_hit", "band_hit", "healed", "stunned", "shielded"] and is_instance_valid(u) and u is Champion \
-				and (u.alive or cast.e in ["cast", "buffed", "passive"]):
+		elif FxDirector.needs_unit_sight(cast.get("e", ""), u):
 			visible = Game.can_see(team, u)
 		else:
 			visible = team < 0 or e.get("all", false) or e.team == team or _effect_seen(team, e)
 		if visible:
 			var payload := cast
+			if team >= 0 and team != e.team and cast.get("e") == "cast" and cast.get("ak") == "blink" and cast.has("land_x"):
+				if not _point_seen(team, Vector3(cast.land_x, 0.0, cast.land_z)):
+					payload = cast.duplicate()
+					for key in ["px", "pz", "land_x", "land_z"]:
+						payload.erase(key)
+			if team >= 0 and cast.get("pe") == "prefire" and cast.has("t"):
+				var victim = _units_by_id.get(cast.t)
+				if not is_instance_valid(victim) or not Game.can_see(team, victim):
+					payload = payload.duplicate()
+					payload.erase("t")
 			if team >= 0 and team != e.team and cast.get("k") == "dstrike" and not _point_seen(team, Vector3(cast.ox, 0.0, cast.oz)):
 				payload = cast.duplicate()
 				payload.ox = cast.x

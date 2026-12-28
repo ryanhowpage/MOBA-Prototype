@@ -106,7 +106,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	if rec.ground == "recoil":
 		super(ev, u, root, rec)
 	elif rec.ground == "lens":
-		var to := AbilityFx.aim_dir(ev, u) * Vector2(float(ev.get("px", 0.0)) - u.global_position.x, float(ev.get("pz", 0.0)) - u.global_position.z).limit_length(float(ev.get("rng", 8.0))).length()
+		var to := _lens_offset(ev, u)
 		if to.length() > 0.6:
 			RayFx.light(root, FOOD[_f(rec)], [[CHEST, to, 0.34]], 0.3, {"tip": 0.1, "taper": 0.0})
 
@@ -254,6 +254,8 @@ class Gulp extends "res://visuals/fx_kits/quasar.gd".Jet:
 					size *= clampf((life - t) / life, 0.0, 1.0)
 				return Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(1, 1.8, 1) * maxf(size, 0.0001)), Vector3(cos(turn) * w * 0.4, u * far, sin(turn) * w * 0.4)), {"glow": 2.0})
 			run.name = "Stars"
+			if not Game.viewer_sees_landing(beam.team, b):
+				continue
 			var end := AbilityFx.spawn_root(b + LIFT, 0.7)
 			if end != null:
 				AbilityFx.flash(end, Vector3.ZERO, Color(FOOD[f][1]), w * 1.4, 0.18)
@@ -294,6 +296,8 @@ class Maw extends "res://visuals/fx_kits/quasar.gd".Lens:
 		_hole.close(0.28)
 		_round.close(0.28)
 		_arms.mat.set_shader_parameter("strength", 0.0)
+		if not Game.viewer_sees_landing(lens.team, lens.global_position):
+			return
 		var root := AbilityFx.spawn_root(lens.global_position, 0.8)
 		if root != null:
 			AbilityFx.flash(root, HIGH, Color(FOOD[f][1]), 1.4, 0.18)

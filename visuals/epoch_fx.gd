@@ -327,7 +327,7 @@ static func wind_up_land(area) -> void:
 static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 	var mine := own(rec)
 	if mine != null and ev.get("st", "") in ["epoch:E", "epoch:R"]:
-		var here := AbilityFx.spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.6)
+		var here := AbilityFx.spawn_root(AbilityFx.cast_origin(ev, u), 1.6)
 		if here != null:
 			mine.cast(here, rec, AbilityFx._scale(u))
 			mine.acted(ev, u, here, rec)
@@ -367,7 +367,7 @@ static func midnight_reach(ev: Dictionary, u) -> float:
 static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> void:
 	# The cast event comes before the blink moves her (as AbilityFx's
 	# generic blink assumes): she is still at the start.
-	var from: Vector3 = u.global_position
+	var from := AbilityFx.cast_origin(ev, u)
 	var rng: float = float(ev.get("rng", 5.0))
 	var to := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
 	var dest := AbilityFx.cast_landing(ev, Vector3(from.x, 0.0, from.z) + to.limit_length(rng))
@@ -397,6 +397,8 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 		lw.tween_property(label, "modulate:a", 0.0, 0.25)
 		AbilityFx.particles(a, {"pos": Vector3(0, 1.0 * sc, 0), "col": SkinKit.toned(IVORY), "amount": 10, "life": 0.4,
 			"speed": 1.2, "size": 0.14, "tex": "square", "once": true, "spread": 180.0, "damping": 12.0, "add": true})
+	if not ev.has("px") or not Game.viewer_sees_landing(u.team, dest):
+		return
 	var b := AbilityFx.spawn_root(dest, 0.8)
 	if b != null:
 		RayFx.light(b, ["0A6E84", "4DF3FF", "F2FFFF"], [RayFx.column(Vector3.ZERO, 0.45, 5.0)], 0.25, {"flow": 12.0, "tip": 0.7})

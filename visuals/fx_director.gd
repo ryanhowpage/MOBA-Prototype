@@ -453,6 +453,11 @@ static func _cast_landing(c: Champion, a: AbilityData, point: Vector3) -> Vector
 
 
 ## Match the server's visibility rules for local games and team-fog spectators.
+static func needs_unit_sight(kind: String, u) -> bool:
+	return kind in ["cast", "buffed", "passive", "ability_hit", "spell_hit", "band_hit", "healed", "stunned", "shielded"] \
+		and is_instance_valid(u) and u is Champion and (u.alive or kind in ["cast", "buffed", "passive"])
+
+
 static func _event_seen(ev: Dictionary) -> bool:
 	var viewer := Game.viewer_team()
 	var kind: String = ev.get("e", "")
@@ -482,6 +487,10 @@ static func _event_seen(ev: Dictionary) -> bool:
 	# These casts already separate the unseen takeoff from the landing.
 	if kind == "cast" and style in ["summit:E", "bivouac:E", "null:R"]:
 		return true
+	if GeyserFx.is_ground_event(ev):
+		return Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z))
+	if needs_unit_sight(kind, u):
+		return Game.can_see(viewer, u)
 	if ev.has("x") and Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z)):
 		return true
 	if (kind == "monolith_cue" and style == "q_hum") or (kind == "npc_move" and ev.get("mv") == "dive") or (ev.get("mv") == "hauler_slam" and u is SalvageHauler):

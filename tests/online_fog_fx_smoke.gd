@@ -231,6 +231,7 @@ func _run() -> void:
 	srv._roster_delta(dummy_peer, srv._roster_for(dummy_peer, [row]))
 	_put(foe, hidden_well)
 	Game.vision.rebuild()
+	_check_fog_events(srv, foe, me.global_position, hidden_well)
 	foe.level += 1
 	foe.stats.gold_earned += 50
 	plan._remember_visible_economy()
@@ -437,3 +438,97 @@ func _check_landing_audio(owner_team: int, visible: Vector3, hidden: Vector3) ->
 	Game.presentation = presentation
 	Audio._listener.global_position = listener_position
 	Audio.enabled = audio_enabled
+
+
+func _check_fog_events(srv: DedicatedServer, foe: Champion, clear: Vector3, dark: Vector3) -> void:
+	var id := srv._id_of(foe)
+	var blue := Game.TEAM_BLUE
+	var cast := {"k":"ev", "e":"cast", "ak":"blink", "st":"epoch:E", "u":id,
+		"x":clear.x, "z":clear.z, "px":dark.x, "pz":dark.z, "land_x":dark.x, "land_z":dark.z}
+	var blink := {"fx":cast, "team":foe.team, "unit":foe, "cast_teams":3, "x":clear.x, "z":clear.z}
+	var events := [blink]
+	for pe in ["line", "line_erupt", "jet", "land"]:
+		var fx := {"k":"ev", "e":"passive", "st":"passive:geyser", "pe":pe, "u":id,
+			"x":clear.x, "z":clear.z, "sx":dark.x, "sz":dark.z, "dur":0.75, "r":1.5}
+		events.append({"fx":fx, "team":foe.team, "unit":foe, "x":clear.x, "z":clear.z})
+	events.append({"fx":{"k":"ev", "e":"buffed", "u":id}, "team":foe.team, "unit":foe, "x":clear.x, "z":clear.z})
+	_check(not Game.can_see(blue, foe) and srv._point_seen(blue, clear) and not srv._point_seen(blue, dark), "fog event fixture")
+	for view in [[7, blue], [8, foe.team], [9, -1], [10, blue]]:
+		var got := srv._effects_for(view[0], view[1], events)
+		var enemy: bool = view[1] == blue
+		_check(got.size() == (5 if enemy else 6), "unit sight beats visible ground for peer %d" % view[0])
+		if got.size() < 5:
+			continue
+		_check(["px", "pz", "land_x", "land_z"].all(func(key): return got[0].has(key) != enemy), "blink coordinates for peer %d" % view[0])
+		for i in range(1, 5):
+			var msg: Dictionary = got[i]
+			var decoded := FxDirector.decode(msg, func(_id): return foe)
+			_check((decoded.get("unit") == null) == enemy and msg.has("sx") != enemy and msg.has("sz") != enemy \
+				and msg.dur == 0.75 and msg.r == 1.5 and msg.x == clear.x and msg.z == clear.z, "Geyser %s for peer %d" % [msg.pe, view[0]])
+	var previous_force := AbilityFx.force
+	AbilityFx.force = true
+	for msg in srv._effects_for(7, blue, events.slice(1, 5)):
+		var count := Game.world.get_child_count()
+		FxDirector.play(FxDirector.decode(msg, func(_id): return null))
+		_check(Game.world.get_child_count() > count, "anonymous %s draws on visible ground" % msg.pe)
+	AbilityFx.force = previous_force
+	var hidden_event: Dictionary = events[1].duplicate(true)
+	hidden_event.x = dark.x
+	hidden_event.z = dark.z
+	hidden_event.fx.x = dark.x
+	hidden_event.fx.z = dark.z
+	_check(srv._effects_for(7, blue, [hidden_event]).is_empty(), "unseen ground gets no Geyser warning")
+	var was_alive := foe.alive
+	foe.alive = false
+	var after_death := srv._effects_for(7, blue, [events[2]])
+	_check(after_death.size() == 1 and not after_death[0].has("u") and not after_death[0].has("sx"), "Crackline outlives its caster anonymously")
+	foe.alive = was_alive
+	_check(AbilityFx.cast_origin(cast, foe) == clear and foe.global_position != clear, "blink origin survives a teleport snapshot")
+	var client := ClientWorld.new()
+	client._units[id] = foe
+	var trail := JumpTrail.new()
+	trail.name = "JumpTrail"
+	foe.add_child(trail)
+	trail._was = clear
+	var seen = foe.get_meta("net_seen", true)
+	client._on_gone(PackedInt32Array([id]))
+	_check(trail._was == Vector3.INF, "gone forgets a jump origin without waiting for another frame")
+	foe.set_meta("net_seen", seen)
+	trail.free()
+	client.free()
+	var river := preload("res://visuals/fx_kits/skins/quasar_spiral_arm.gd").River.new()
+	var leg := Node3D.new()
+	add_child(leg)
+	for angle in [0.0, 0.7, PI, 4.9]:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, angle)
+		river._place(leg, clear, clear + way)
+		_check(leg.global_basis.z.is_equal_approx(Vector3.UP) and leg.global_basis.y.dot(way) > 0.999, "river stays flat through sweep")
+	leg.free()
+	river.free()
+	var old_stealth := foe.stealthed
+	var old_reveal := foe.reveal_radius
+	_put(foe, clear + Vector3.RIGHT * 0.5)
+	foe.stealthed = true
+	foe.reveal_radius = 0.0
+	Game.vision.rebuild()
+	var buff := {"e":"buffed", "unit":foe, "x":foe.global_position.x, "z":foe.global_position.z}
+	_check(srv._point_seen(blue, foe.global_position) and not Game.can_see(blue, foe) and not FxDirector._event_seen(buff), "stealth beats visible ground offline")
+	for view in [[7, blue], [8, foe.team], [9, -1], [10, blue]]:
+		_check(srv._effects_for(view[0], view[1], [events.back()]).is_empty() == (view[1] == blue), "stealth filter for peer %d" % view[0])
+	foe.stealthed = old_stealth
+	foe.reveal_radius = old_reveal
+	_put(foe, dark)
+	Game.vision.rebuild()
+	var area := AreaEffect.new()
+	area.setup(foe, 0.0, 2.0, 4.0)
+	area.position = dark
+	area.fx_style = "summit:R"
+	add_child(area)
+	if area.get_child_count() == 0:
+		AbilityFx.summit_peak_mark(area)
+	var mark = area.get_child(0)
+	_check(not mark.visible, "Peak Drop hidden immediately on creation")
+	area.position = clear
+	mark.refresh()
+	_check(mark.visible and not mark.shadow.visible and not mark.rings[0].visible, "Peak Drop withholds the early warning")
+	area.free()
