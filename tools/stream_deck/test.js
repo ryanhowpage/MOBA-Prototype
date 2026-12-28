@@ -52,7 +52,7 @@ app.listen(0, "127.0.0.1", async () => {
   const fire = (event, id) => s.send(JSON.stringify({ event, context: id, action: "com.relaymoba.stream." + id, payload: {} }));
   const has = (id, ...texts) => texts.forEach(text => assert.ok(shown[id].includes(">" + text + "<"), id + " should say " + text + ": " + (shown[id].match(/<text.*/) || [""])[0]));
   // Every key keeps its own name, whatever it reports.
-  const named = () => manifest.Actions.forEach(a => { const id = a.UUID.split(".").pop(); has(id, ...(a.Name.length <= 8 ? [a.Name] : [a.Name.slice(0, a.Name.lastIndexOf(" ")), a.Name.split(" ").pop()].filter(Boolean))); });
+  const named = () => manifest.Actions.forEach(a => { const id = a.UUID.split(".").pop(); has(id, ...(a.Name.length <= 8 || !a.Name.includes(" ") ? [a.Name] : [a.Name.slice(0, a.Name.lastIndexOf(" ")), a.Name.split(" ").pop()].filter(Boolean))); });
   const page = [];
   const snap = title => page.push("<h2>" + title + "</h2>" + Object.values(shown).join(" "));
   const manifest = JSON.parse(fs.readFileSync(__dirname + "/com.relaymoba.stream.sdPlugin/manifest.json"));
@@ -114,20 +114,23 @@ app.listen(0, "127.0.0.1", async () => {
 
   // The caster keys work without the Relay Stream app.
   refuse = false;
-  watching = { live: true, on_air: false, speed: "0.5x", kills: 0, auto: true, clean: false, fight: "Top Lane, 2 vs 3", cameras: ["Middle", "Leviathan"] };
+  watching = { live: true, on_air: false, speed: "0.5x", kills: 0, auto: true, clean: false, fight: "Top Lane, 2 vs 3", cameras: ["Middle", "Leviathan"], graphic: "player", graphic_left: 8, standings: "ready", match_over: false };
   await wait(1300);
   has("castauto", "On", "Auto", "Camera"); has("castfight", "2 vs 3", "Go To", "Fight"); has("castkill", "No Kills Yet"); has("castspeed", "0.5x"); has("castback", "Live"); has("castcam2", "Leviathan", "Camera 2"); has("castcam3", "Not Saved");
+  has("castplayer", "8 s Left", "Player", "Card"); has("castduel", "Head To", "Head"); has("castdamage", "Damage");
+  assert.ok(shown.castplayer.includes("#7650E8") && !shown.castteam.includes("#7650E8") && !shown.caststandings.includes("#7650E8"), "only the graphic that is up is lit");
   snap("Casting");
   orders.length = 0;
-  for (const what of ["auto", "fight", "kill", "recent", "speed", "back", "clean", "cam1", "cam4"]) {
+  for (const what of ["auto", "fight", "kill", "recent", "speed", "back", "clean", "team", "player", "duel", "damage", "gold", "standings", "cam1", "cam4"]) {
     fire("keyDown", "cast" + what); fire("keyUp", "cast" + what);
     await wait(60);
     assert.equal(castOrders.pop(), what);
   }
   assert.equal(orders.length, 0, "the Relay Stream app hears nothing of it");
-  watching = { ...watching, on_air: true, kills: 2 };
+  watching = { ...watching, on_air: true, kills: 2, graphic: "team", graphic_left: 0, standings: "up", match_over: true };
   await wait(1300);
   has("castback", "Replay On"); assert.ok(!shown.castkill.includes("No Kills"));
+  has("castteam", "Kept Up"); has("caststandings", "Showing"); has("castgold", "Match Over");
   snap("Replay on the air");
   got.length = 0; refuse = true;
   fire("keyDown", "castfight"); await wait(150);
@@ -140,13 +143,15 @@ app.listen(0, "127.0.0.1", async () => {
   got.length = 0; castOrders.length = 0;
   fire("keyDown", "castkill"); await wait(700);
   assert.ok(got.some(m => m.event === "showAlert" && m.context === "castkill"), "a press nobody answers shows");
-  watching = { live: true, on_air: false, speed: "0.5x", kills: 2, auto: true, clean: false, fight: "", cameras: [] };
+  watching = { live: true, on_air: false, speed: "0.5x", kills: 2, auto: true, clean: false, fight: "", cameras: [] }; // an older Spectator
   got.length = 0; castOrders.length = 0;
   fire("keyDown", "castkill"); fire("keyDown", "castspeed"); await wait(700);
   assert.deepEqual(castOrders, ["kill", "speed"]);
   assert.ok(!got.some(m => m.event === "showAlert"), "a Multi Action works with no caster key on the page");
   fire("willAppear", "castauto"); await wait(200);
   has("castauto", "On");
+  fire("willAppear", "castgold"); await wait(200);
+  has("castgold", "Update The App");
   watching = null;
   await wait(4300);
   has("castauto", "No Match Open");

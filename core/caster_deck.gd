@@ -82,6 +82,10 @@ func order(what: String) -> bool:
 			if replay == null or not replay.on_air():
 				return false
 			replay.back_to_live()
+		"team", "player", "duel", "damage", "gold":
+			return hud.graphics.press(what)
+		"standings":
+			return hud.graphics.press_scene(BroadcastGraphics.STANDINGS)
 		_:
 			return false
 	return true
@@ -98,5 +102,11 @@ func state() -> Dictionary:
 		"auto": hud.director,
 		"clean": not hud.visible,
 		"fight": ShotFinder.fight(hud.voyagers()).get("text", ""),
+		# The stats graphic that is up and the seconds it has left (0 when it
+		# is kept up), and whether the Standings scene can be shown or is up.
+		"graphic": hud.graphics.up,
+		"graphic_left": 0 if hud.graphics.keep else ceili(hud.graphics.left),
+		"standings": "up" if hud.graphics.scene == BroadcastGraphics.STANDINGS else "ready" if hud.graphics.feed.has_event() else "",
+		"match_over": hud.match_over(),
 		"cameras": ShotFinder.cameras().map(func(c: Dictionary) -> String: return c.name),
 	}
