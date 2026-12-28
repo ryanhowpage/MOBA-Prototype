@@ -138,9 +138,10 @@ static func dress_mine(u: Node3D) -> Node3D:
 ## trailing green motes and falling amber sparks, riding a faint crackling
 ## arc. It homes on the target as it moves and bursts on arrival. Online,
 ## puppets get the same call from the "truss_bolt" event (fx_director).
-static func bolt(turret, target, to: Vector3) -> void:
-	if turret == null or not is_instance_valid(turret):
+static func bolt(turret, target, _to := Vector3.ZERO) -> void:
+	if not AbilityFx.viewer_sees(turret) or not AbilityFx.viewer_sees(target):
 		return
+	var to: Vector3 = target.global_position
 	turret.set_meta("truss_aim", target)
 	turret.set_meta("truss_fire_ms", Time.get_ticks_msec())
 	var anim := StructureAnim.on(turret.get_node_or_null("TrussLook")) as TrussAnim

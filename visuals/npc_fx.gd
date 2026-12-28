@@ -265,6 +265,8 @@ static func spawn(parent: Node, pos: Vector3, id: String, size := 0.5) -> void:
 static func sentinel_pulse(parent: Node, pos: Vector3, r := 3.0, delay := 0.35) -> void:
 	if not Game.presentation or parent == null or not parent.is_inside_tree():
 		return
+	if not NpcMoveFx.seen_point(null, pos):
+		return
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.global_position = Vector3(pos.x, 0.0, pos.z)

@@ -555,6 +555,27 @@ func _check_crackline(srv: DedicatedServer, foe: Champion, id: int) -> void:
 	var watching := Game.spectating
 	var team := Game.spectate_team
 	AbilityFx.force = true
+	var rec := FxCatalog.recipe("zerus:CW")
+	var start := Vector3(0, 0, 2)
+	var end := Vector3(10, 0, 2)
+	var before_seep := Game.world.get_child_count()
+	ZerusFx.seep(foe, start, end, rec, 10.0)
+	_check(Game.world.get_child_count() == before_seep, "hidden Seep has no launch, trail or arrival")
+	sight.spans = [Vector2(2, 4), Vector2(6, 8)]
+	ZerusFx.seep(foe, start, end, rec, 10.0)
+	_check(Game.world.get_child_count() == before_seep + 2 and Game.world.get_child(before_seep).global_position.x == 3.0
+		and Game.world.get_child(before_seep + 1).global_position.x == 7.0, "Seep draws two seen stretches without its endpoints")
+	sight.spans = [Vector2(8, 10)]
+	before_seep = Game.world.get_child_count()
+	ZerusFx.seep(foe, start, end, rec, 10.0)
+	_check(Game.world.get_child_count() == before_seep + 2 and Game.world.get_child(before_seep + 1).global_position == end,
+		"Seep keeps a seen landing")
+	_check(not RecallFx._seen_at(null, start, true) and RecallFx._seen_at(null, end, true), "unknown online traveler uses ground sight")
+	var before_bolt := Game.world.get_child_count()
+	TrussFx.bolt(player, foe, end)
+	TrussFx.bolt(foe, player, end)
+	_check(Game.world.get_child_count() == before_bolt and not player.has_meta("truss_aim") and not foe.has_meta("truss_aim"),
+		"hidden bolt target or turret cannot set an aim")
 	for pe in ["line", "line_erupt"]:
 		var fx := {"k":"ev", "e":"passive", "st":"passive:geyser", "pe":pe, "u":id,
 			"sx":0.0, "sz":2.0, "x":10.0, "z":2.0, "dur":0.75, "r":1.5}
