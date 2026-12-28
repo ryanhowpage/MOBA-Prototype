@@ -53,11 +53,6 @@ def fade(low, high, a, b, axis=1):
     return lambda co: tuple(lerp(x, y, smoothstep(a, b, co[axis])) for x, y in zip(lo, hi))
 
 
-def both(shape):
-    """`shape()` and its mirror image."""
-    return vm.merge(shape(), vm.moved(shape(), FLIP.copy()))
-
-
 def horn(pts, r, look, rings=0):
     """A curved horn through `pts`, dark at the root, with ridges round it."""
     line = curve([Vector(p) for p in pts], 4)

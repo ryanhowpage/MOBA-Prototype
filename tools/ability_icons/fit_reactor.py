@@ -2,7 +2,7 @@
 each glyph sits centered in its port and, glow included, never crosses the border.
 
     python3 tools/ability_icons/reactor.py . /tmp/raw --raw
-    node tools/ability_icons/render.js /tmp/raw /tmp/rawpng 192
+    node tools/item_icons/render.js /tmp/raw /tmp/rawpng 192
     python3 tools/ability_icons/fit_reactor.py . /tmp/rawpng
 """
 import json

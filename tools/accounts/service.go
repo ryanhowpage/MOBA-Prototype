@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/cipher"
 	"crypto/x509"
@@ -53,7 +55,7 @@ type service struct {
 	vultrAPIKey    string
 	serverFiles    string // where new servers download their setup, "" = GitHub
 	tokenCipher    cipher.AEAD
-	roleRefresh    [64]sync.Mutex
+	roleRefresh    accountLocks
 	cup            *cup
 	prog           *progression
 	social         *social
@@ -76,6 +78,9 @@ func list(s string) map[string]bool {
 	}
 	return out
 }
+func openDB(dir string) (*sql.DB, error) {
+	return sql.Open("sqlite", filepath.Join(dir, "accounts.db")+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+}
 func openService(cfg config) (*service, error) {
 	if e := os.MkdirAll(cfg.dir, 0700); e != nil {
 		return nil, e
@@ -84,7 +89,7 @@ func openService(cfg config) (*service, error) {
 	if e != nil {
 		return nil, e
 	}
-	db, e := sql.Open("sqlite", filepath.Join(cfg.dir, "accounts.db")+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+	db, e := openDB(cfg.dir)
 	if e != nil {
 		return nil, e
 	}
@@ -173,6 +178,27 @@ func respond(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+var zippers = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
+
+// respondZipped answers like respond(w, 200, v), compressed for callers that
+// take gzip once it is long enough to matter.
+func respondZipped(w http.ResponseWriter, r *http.Request, v any) {
+	var b bytes.Buffer
+	_ = json.NewEncoder(&b).Encode(v)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Vary", "Accept-Encoding")
+	if b.Len() < 1024 || !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		_, _ = w.Write(b.Bytes())
+		return
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	z := zippers.Get().(*gzip.Writer)
+	defer zippers.Put(z)
+	z.Reset(w)
+	_, _ = z.Write(b.Bytes())
+	_ = z.Close()
 }
 
 type problem struct {
@@ -276,7 +302,7 @@ func (s *service) routes() http.Handler {
 		k, _ := s.credentials()
 		respond(w, 200, map[string]string{"box_pub": base64.StdEncoding.EncodeToString(k.boxPub[:])})
 	})
-	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/dev-channel": s.devChannel, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/me/matches/{id}": s.matchDetails, "GET /v1/me/settings": s.settings, "PUT /v1/me/settings": s.saveSettings, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "POST /v1/crashes": s.reportCrash, "GET /admin/crashes": s.adminCrashes, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
+	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/dev-channel": s.devChannel, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/me/matches/{id}": s.matchDetails, "GET /v1/me/settings": s.settings, "PUT /v1/me/settings": s.saveSettings, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "POST /v1/crashes": s.reportCrash, "GET /admin/crashes": s.adminCrashes, "GET /admin": s.adminPage, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
 		mux.HandleFunc(route, handle(fn))
 	}
 	s.progressionRoutes(mux)

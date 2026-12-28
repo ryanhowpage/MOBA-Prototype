@@ -455,7 +455,11 @@ func teleport_available() -> bool:
 func teleport_destinations(team: int) -> Array:
 	var out := []
 	var fountain: Vector3 = Game.map_info[team]["fountain"]
+	var seen := []
 	for l in (Game.lanes if rules.teleport_to_towers else []):
+		if l in seen:
+			continue  # The Delta's side lane fills two slots.
+		seen.append(l)
 		var best = null
 		var best_s := -INF
 		for u in l.structures[team]:
@@ -708,6 +712,7 @@ func activate_buff(champ, buff: TeamBuffData, point := Vector3.INF, lane_index :
 			event["lane"] = lane
 			Game.emit_fx("calldown_walker_drop", null, pos, {"duration": buff.warning, "team": t})
 	calldown_events.append(event)
+	Game.story.on_ordnance(Game.match_time, t, buff.id)
 	buff_started.emit(t, buff, champ, event.point)
 	return ""
 

@@ -157,11 +157,7 @@ func (s *service) refreshDev(ctx context.Context, hash string) error {
 	if err != nil {
 		return err
 	}
-	var shard uint32
-	for _, c := range []byte(id) {
-		shard = shard*31 + uint32(c)
-	}
-	lock := &s.roleRefresh[shard%64]
+	lock := s.roleRefresh.of(id)
 	lock.Lock()
 	defer lock.Unlock()
 	var token []byte

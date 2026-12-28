@@ -67,11 +67,6 @@ def tooth(length, w, lean=0.0, thick=.55, segs=5):
     return bm
 
 
-def toothy(length):
-    lo, hi = rgb("C9A868"), rgb("FFFBEC")
-    return lambda co: blend(lo, hi, smoothstep(0, -length * .55, co[1]))
-
-
 def teeth(spots, thick=.55, segs=5):
     """Teeth at (point, direction, length, width) as one (bmesh, paint)."""
     out, tips = [], []

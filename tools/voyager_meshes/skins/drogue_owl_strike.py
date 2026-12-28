@@ -240,12 +240,6 @@ def tail(s):
 
 # ------------------------------------------------------------------ talons
 
-def claw(pen, m, l, r=.017):
-    """A black claw along -Y, hooking toward +Z's far side."""
-    pts = [(0, 0, 0), (0, -l * .40, l * .17), (0, -l * .75, l * .14), (0, -l, -l * .05)]
-    pen.add(vm.tube(pts, r, 7, [r * .80, r, r * .62, r * .06]), "3A3338m", m)
-
-
 def feet(s, name, side):
     thigh, shin = s.b.leg(name, -.46, -.84)
     f = s.on(name, shin)

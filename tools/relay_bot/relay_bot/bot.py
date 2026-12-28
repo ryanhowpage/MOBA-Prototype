@@ -24,8 +24,6 @@ from . import config as cfgmod
 from . import guides as gd
 from . import holds
 from . import layout
-from . import matches as mx
-from .match_board import LobbyView, MatchBoard, MatchView
 from .formatting import (build_announcement, entry_key, format_items, new_entries, note_keys, patch_notes_text, report_text,
                          scrub_mentions, split_post, with_ping)
 from .mailbox import MAX_ATTACH, Mailbox, routed_purpose, scan_ops, scan_outbox
@@ -55,7 +53,6 @@ class RelayKeeper(discord.Client):
         self._last_heartbeat = 0.0
         self._mail_lock = asyncio.Lock()
         self._last_sent: list = []
-        self.matchboard = MatchBoard(self)
         self.guide_files = gd.GuideFiles(f"{cfg.data_dir}/guides", cfg.mailbox_remote, cfg.ssh_key)
         self.guides = gd.Guides(self.guide_files.path)
         register_commands(self)
@@ -63,10 +60,7 @@ class RelayKeeper(discord.Client):
     # -- lifecycle ----------------------------------------------------------
     async def setup_hook(self) -> None:
         self.http_session = aiohttp.ClientSession(headers=UA, timeout=aiohttp.ClientTimeout(total=30))
-        # Persistent buttons: the sign-up board and match cards keep working across restarts.
-        self.add_view(LobbyView(self.matchboard))
-        self.add_view(MatchView(self.matchboard))
-        self.add_dynamic_items(gd.VoyagerMenu, gd.AbilityButton)  # Voyager guides
+        self.add_dynamic_items(gd.VoyagerMenu, gd.AbilityButton)  # Voyager guides keep working across restarts
 
     async def on_ready(self) -> None:
         guild = self.guild
@@ -75,7 +69,7 @@ class RelayKeeper(discord.Client):
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
         await self.adopt_old_posts()
-        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop, self.guides_loop):
+        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.guides_loop):
             if not loop.is_running():
                 loop.start()
 
@@ -339,15 +333,6 @@ class RelayKeeper(discord.Client):
                         await msg.delete()
                         gone += 1
                     result = f"deleted {gone} message(s) in #{ch.name}"
-                elif kind == "match_board":
-                    # Point the matches purpose at a channel and (re)post the sign-up board there.
-                    ch = layout.channel(g, op["channel"])
-                    self.store.set("channel:matches", ch.id)
-                    if op.get("build") in ("live", "dev"):
-                        self.store.set("match:build", op["build"])
-                    async with self.matchboard.lock:
-                        await self.matchboard.refresh(self.matchboard.state(), repost=True)
-                    result = f"board posted in #{ch.name}"
                 elif kind == "guide_board":
                     # Post or update the Voyager guide board (guides.py) from the newest guide files.
                     if not await asyncio.to_thread(self.guide_files.current):
@@ -487,15 +472,6 @@ class RelayKeeper(discord.Client):
             self.ok("builds")
         except Exception as e:
             await self.report("builds", e)
-
-    # -- 5v5 test-match sign-ups -------------------------------------------
-    @tasks.loop(seconds=30)
-    async def match_loop(self) -> None:
-        try:
-            await self.matchboard.tick()
-            self.ok("matches")
-        except Exception as e:
-            await self.report("matches", e)
 
     # -- feedback archive -> mailbox ---------------------------------------
     @tasks.loop(minutes=10)
@@ -664,66 +640,6 @@ def register_commands(bot: RelayKeeper) -> None:
         await inter.response.send_message("Posted.", ephemeral=True)
 
     tree.add_command(botgrp)
-
-    matchgrp = app_commands.Group(name="match", description="5v5 test-match sign-ups",
-                                  default_permissions=discord.Permissions(manage_guild=True))
-    board = bot.matchboard
-
-    @matchgrp.command(name="setup", description="Post the 5v5 sign-up board in a channel")
-    async def match_setup(inter: discord.Interaction, channel: discord.TextChannel):
-        bot.store.set("channel:matches", channel.id)
-        bot._last_heartbeat = 0
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            await board.refresh(board.state(), repost=True)
-        await inter.followup.send(f"Sign-up board posted in {channel.mention}.", ephemeral=True)
-
-    @matchgrp.command(name="start", description="Start the lobby now, even with fewer than 10 players")
-    async def match_start(inter: discord.Interaction):
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            st = board.state()
-            if len(st["lobby"]["players"]) < 2:
-                await inter.followup.send("A match needs at least 2 players.", ephemeral=True)
-                return
-            m = await board.start(inter.guild, st)
-        await inter.followup.send(f"Match {m['n']} started.", ephemeral=True)
-
-    @matchgrp.command(name="end", description="End a running match and free its voice channels")
-    async def match_end(inter: discord.Interaction, number: int):
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            st = board.state()
-            m = mx.end_match(st, number)
-            if m is None:
-                await inter.followup.send(f"No running Match {number}.", ephemeral=True)
-                return
-            board.save(st)
-            await board.close_match(m, "is over")
-            await board.refresh(st)
-        await inter.followup.send(f"Match {number} ended.", ephemeral=True)
-
-    @matchgrp.command(name="reset", description="Empty the current lobby (running matches stay)")
-    async def match_reset(inter: discord.Interaction):
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            st = board.state()
-            st["lobby"] = mx.new_lobby(st["lobby"]["n"])
-            board.save(st)
-            await board.refresh(st)
-        await inter.followup.send("Lobby emptied.", ephemeral=True)
-
-    @matchgrp.command(name="build", description="Which build sign-ups say to play")
-    @app_commands.choices(build=[app_commands.Choice(name="LIVE", value="live"),
-                                 app_commands.Choice(name="DEV", value="dev")])
-    async def match_build(inter: discord.Interaction, build: app_commands.Choice[str]):
-        bot.store.set("match:build", build.value)
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            await board.refresh(board.state())
-        await inter.followup.send(f"Sign-ups now say to play the {build.name} build.", ephemeral=True)
-
-    tree.add_command(matchgrp)
 
 
 def main() -> None:

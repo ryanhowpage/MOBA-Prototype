@@ -1,5 +1,4 @@
 """Integration tests for Part C. Run with python3 -m unittest discover -s deploy/events."""
-import copy
 import importlib.util
 import errno
 import json
@@ -9,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import types
 import unittest
 import time
 from http.client import HTTPConnection
@@ -21,72 +19,7 @@ from urllib.request import Request, urlopen
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-try:
-    import delta_cup
-except ModuleNotFoundError as exc:
-    if exc.name != "delta_cup":
-        raise
-    # Exercise the service boundary before Part A lands. The real engine
-    # runs the same tests, including the entire tournament, when present.
-    delta_cup = types.ModuleType("delta_cup")
-    class EventError(ValueError):
-        pass
-
-    class DeltaCup:
-        def __init__(self, teams):
-            if sorted(t["stage1_draw"] for t in teams) != list(range(1, 13)):
-                raise EventError("Invalid draw")
-            self.teams = teams
-            self.ms = []
-            for i, suffix in enumerate("ABCD"):
-                self.ms.append(self._match("S1R1"+suffix, "stage1", [t["id"] for t in teams[3*i:3*i+3]]))
-            self.ms.append(self._match("PI", "playin", ["T0", "T1"]))
-            self.ms[-1]["status"] = "waiting"
-
-        def _match(self, mid, stage, teams):
-            delta = stage == "stage1"
-            return dict(id=mid, stage=stage, map="delta" if delta else "spire", teams=teams, status="ready",
-                        team_size=3 if delta else 5, series=1 if delta else 3, first_team=0,
-                        start_wins=[0]*len(teams), games=[], wins=[0]*len(teams),
-                        winner=None, placement=None, decided_by=None)
-
-        def matches(self): return copy.deepcopy(self.ms)
-        def ready_matches(self): return [m for m in self.matches() if m["status"] == "ready"]
-        def to_state(self): return copy.deepcopy(vars(self))
-        @classmethod
-        def from_state(cls, state):
-            obj = cls(state["teams"])
-            obj.ms = copy.deepcopy(state["ms"])
-            return obj
-        def phase(self):
-            return {"ready":"playin", "live":"playin", "done":"done", "waiting":"stage1_round1"}[self.ms[-1]["status"]]
-        def _get(self, mid): return next(m for m in self.ms if m["id"] == mid)
-        def mark_started(self, mid): self._get(mid)["status"] = "live"
-        def pending_steps(self): return []
-        def standings(self):
-            return [dict(team=t["id"], name=t["name"], tricode=t["tricode"], place=i+1, points=0,
-                         cores=0, firsts=0, survived=0, rounds=[None]*4, tied=False) for i,t in enumerate(self.teams)]
-        def record_game(self, mid, game):
-            m = self._get(mid)
-            if game["key"] in m["games"]: return False
-            if m["status"] != "live": raise EventError("Match is not live")
-            m["games"].append(game["key"])
-            m["wins"][m["teams"].index(game["winner"])] += 1
-            if max(m["wins"]) > m["series"]//2:
-                self.set_series_winner(mid, game["winner"], "games")
-                m["placement"] = game.get("placement")
-            return True
-        def set_series_winner(self, mid, team_id, reason):
-            self._get(mid).update(winner=team_id, status="done")
-            if self.ms[-1]["status"] == "waiting" and all(m["status"] == "done" for m in self.ms[:-1]):
-                self.ms[-1]["status"] = "ready"
-        def void_game(self, mid, key):
-            m = self._get(mid)
-            m["games"].remove(key)
-            m["status"] = "live"
-    delta_cup.EventError = EventError
-    delta_cup.DeltaCup = DeltaCup
-    sys.modules["delta_cup"] = delta_cup
+import delta_cup
 
 spec = importlib.util.spec_from_file_location("relay_bracket", HERE / "relay-bracket.py")
 app = importlib.util.module_from_spec(spec)
@@ -156,7 +89,7 @@ class ServiceTest(unittest.TestCase):
         with response:
             body = response.read().decode()
             self.assertEqual(response.status, status, body)
-            if path in ("/v1/event", "/event.js", "/v1/health"):
+            if path in ("/v1/event", "/v1/voyagers", "/event.js", "/v1/health"):
                 self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), headers["Origin"])
             elif "/admin/" in path:
                 self.assertIsNone(response.headers.get("Access-Control-Allow-Origin"))
@@ -211,6 +144,38 @@ class ServiceTest(unittest.TestCase):
         file.write_text(json.dumps(report))
         self.post("void", {"match":"S1R1A", "game":key})
         self.req(path, status=404)
+
+    def test_voyager_totals(self):
+        url = "/v1/voyagers"
+        self.assertEqual(self.req(url, key=None), dict(event="", games=0, voyagers=[]))
+        self.post("import", self.export)
+        self.post("start", {"round": 1})
+        matches = {m["id"]: m for m in self.req("/v1/admin/event")["matches"]}
+        def player(name, k, d, a, damage):
+            return dict(name=name, player_name="Private Name", kills=k, deaths=d, assists=a, damage_to_champions=damage)
+        for mid, winner in (("S1R1A", 0), ("S1R1B", 1)):
+            game = self.game(matches[mid], winner)
+            game["teams"][0]["players"] = [player("Lumen", 5, 2, 7, [100, 200.0, 0])]
+            game["teams"][1]["players"] = [player("Keel", 1, 3, 4, [50, 0, 0])]
+            game["draft"] = dict(format="tournament", bans=[["Null", ""], ["Kite"], []], picks=[["Lumen"], ["Keel"], []])
+            (self.results / f"match_{mid}.json").write_text(json.dumps(game))
+        # A game with nothing about its players is no game for these numbers.
+        (self.results / "match_c.json").write_text(json.dumps(self.game(matches["S1R1C"])))
+        self.http.app.scan()
+        # A file that can't be read for a moment counts again once it can.
+        path = self.results / "match_S1R1B.json"
+        path.rename(self.results / "away")
+        self.assertEqual(self.req(url, key=None)["games"], 1)
+        (self.results / "away").rename(path)
+        page = self.req(url, key=None)
+        rows = {r.pop("name"): r for r in page["voyagers"]}
+        self.assertEqual((page["event"], page["games"], sorted(rows)), ("cup", 2, ["Keel", "Kite", "Lumen", "Null"]))
+        self.assertEqual(rows["Lumen"], dict(picks=2, wins=1, bans=0, kills=10, deaths=4, assists=14, damage=600))
+        self.assertEqual(rows["Null"], dict(picks=0, wins=0, bans=2, kills=0, deaths=0, assists=0, damage=0))
+        self.assertNotIn("Private Name", self.req(url, key=None, raw=True))
+        self.post("void", {"match": "S1R1A", "game": "match_S1R1A.json"})
+        page = self.req(url, key=None)
+        self.assertEqual((page["games"], next(r["picks"] for r in page["voyagers"] if r["name"] == "Lumen")), (1, 1))
 
     @unittest.skipUnless(os.environ.get("GODOT"), "Set GODOT to run the game-server copy test")
     def test_server_integrity_copy(self):

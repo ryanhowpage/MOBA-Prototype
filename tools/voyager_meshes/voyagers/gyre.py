@@ -63,16 +63,6 @@ def wisp(points, radii, thin=.6, side=(1, 0, 0), segs=8):
     return k.sweep(points, side, [k.ring_pts(r, r * thin, segs) for r in radii])
 
 
-def curl(cx, cy, r0, r1, a0, a1, n):
-    """Points of a closing spiral (x, y), degrees."""
-    out = []
-    for i in range(n):
-        t = i / (n - 1)
-        a, r = math.radians(lerp(a0, a1, t)), lerp(r0, r1, t)
-        out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    return out
-
-
 def bolt(points, w):
     """A flat lightning bolt through (x, y) points, facing back and front."""
     n = len(points)

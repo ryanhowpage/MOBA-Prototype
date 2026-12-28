@@ -1,7 +1,7 @@
 """Reactor page icons (data/reactor_page.tres): one per tree node, Module and Strain.
 
     python3 tools/ability_icons/reactor.py <repo_root> <svg_out_dir> [id ...]
-    node tools/ability_icons/render.js <svg_out_dir> art/reactor
+    node tools/item_icons/render.js <svg_out_dir> art/reactor
 
 Their own look, apart from the solid Lit Hull item and ability icons: a
 hologram schematic. Glyphs are drawn with the v2 ability icon kit (gen_v2.py and
@@ -176,11 +176,10 @@ def read_options(root):
     return out
 
 
-exec(open(os.path.join(_here, "reactor_glyphs.py")).read())
-# Redrawn glyphs (Dec 21) replace the first set. Same scope as the other glyphs_v3 files.
+# Same scope as the glyphs_v3 files.
 _v3 = {}
 exec(_lit + "\n" + open(os.path.join(_here, "reactor_glyphs_v3.py")).read(), _v3)
-RG.update(_v3["V3"])
+RG = _v3["V3"]
 
 
 if __name__ == "__main__":
