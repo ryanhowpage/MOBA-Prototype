@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor","notes":[
+		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; stats and rules graphics for casters","notes":[
 			"New: Each of Relay Prime's four jungle quarters has its own landmark on its biggest rock, so you can tell them apart: a drill rig on the left, dishes at the top, fuel tanks on the right and containers at the bottom.",
 			"New: The minimap shows Repair Nodes, lit or used, and counts down the last 60 seconds before a camp or a node is back. It only shows what your team has seen, so an enemy who clears a camp unseen doesn't give it away.",
 			"New: On The Delta, when a team is knocked out, the two lanes that led to it join into one long side lane through its empty base. Both remaining teams keep sending waves down it, and a wave that breaks through goes on to the enemy towers, gate and core at the other end. Side lane minions are normal ones until that gate falls. The minimap shows the lane in both teams' colors.",
@@ -18,9 +18,16 @@
 			"The Delta: A new brush patch sits behind the middle of each lane, on the strip by the edge of the map.",
 			"The Spire: Brush now grows beside both flank camps, between the cover blocks and the edge of the map.",
 			"Bots: After a knockout on The Delta, one bot on each team plays the side lane while the others group on the lane both teams share.",
-			"The Delta lesson explains the side lane in its last step."
+			"The Delta lesson explains the side lane in its last step.",
+			"New: Stats graphics in The Relay Spectator. Casters can bring up Team Stats, a Player Card, Head To Head, Damage and Gold Story during a match from the Control Window, the keyboard or a Stream Deck. Each one leaves by itself after 12 seconds or when a fight starts.",
+			"New: Tournament standings in The Relay Spectator. Enter the tournament page on the home screen to show the Stage 1 table or the Stage 2 bracket full screen, and the table as it stands during a Stage 1 match. OBS gets a Standings scene; click Set Up Scenes again to add it.",
+			"New: How It Works graphics in The Relay Spectator. F5 to F8, or the How It Works list, show full-screen pages for viewers about buying back a tower, Team Ordnance, the team gold pool and The Delta. During a match, casters can also explain a tower that was just bought back or the Ordnance a team just used.",
+			"New: Pick And Ban graphics in The Relay Spectator. F shows viewers the order of picks and bans for the draft that is on, on The Delta or in 5v5, with the clock and the series rules.",
+			"New: Voyager Stats in The Relay Spectator. G shows how often each Voyager was picked and banned in the tournament so far, with win rates, average K/D/A and damage.",
+			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin."
 		]},
 		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
+			"The Delta: The six big fans on the walls near the center now turn slowly. They stand still if you turn off Map Atmosphere in Settings.",
 			"Albedo's mirrors now stay lit for the extra second of Mirror Plate granted by Polished Plate.",
 			"Albedo's White Out tooltip now clearly describes when enemies take damage.",
 			"Albedo: Players caught in Albedo's Flash now see and hear it before their sight shrinks.",

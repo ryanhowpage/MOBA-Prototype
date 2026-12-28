@@ -8,7 +8,7 @@ from PIL import Image
 HERE = pathlib.Path(__file__).parent
 PLUGIN = HERE / "com.relaymoba.stream.sdPlugin"
 IMG = PLUGIN / "img"
-VERSION = "1.4.0.0"
+VERSION = "1.5.0.0"
 
 # id, name, tooltip. The order is the order in the Stream Deck list.
 ACTIONS = [
@@ -36,6 +36,12 @@ ACTIONS = [
     ("castspeed", "Replay Speed", "The Relay Spectator: replays at 0.25x, 0.5x or 1x."),
     ("castback", "Back To Live", "The Relay Spectator: ends a replay."),
     ("castclean", "Clean Shot", "The Relay Spectator: hides every panel, or brings them back."),
+    ("castteam", "Team Stats", "The Relay Spectator: each team's gold, towers, damage and objectives. Press again to put it away."),
+    ("castplayer", "Player Card", "The Relay Spectator: a card for the player you picked. Press again to put it away."),
+    ("castduel", "Head To Head", "The Relay Spectator: the player you picked against a second one. Press again to put it away."),
+    ("castdamage", "Damage", "The Relay Spectator: every player's damage to Voyagers. Press again to put it away."),
+    ("castgold", "Gold Story", "The Relay Spectator: the gold lead over the whole match. Press again to put it away."),
+    ("caststandings", "Standings", "The Relay Spectator: the tournament's standings, full screen. Press again to go back."),
     ("castcam1", "Camera 1", "The Relay Spectator: goes to your first saved camera."),
     ("castcam2", "Camera 2", "The Relay Spectator: goes to your second saved camera."),
     ("castcam3", "Camera 3", "The Relay Spectator: goes to your third saved camera."),
