@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Relay Replays</title>
+<style>
+	/* The launcher's look (launcher/ui.html): the game's color tokens, cyan only for things you can press. */
+	@font-face { font-family: Inter; src: url("{{inter.woff2}}") format("woff2"); font-weight: 100 900; }
+	@font-face { font-family: "Chakra Petch"; src: url("{{chakra-petch-bold.woff2}}") format("woff2"); font-weight: 700; }
+	:root {
+		--void: #0B0F1A; --panel: #0E1322; --inset: #121A2B; --edge: #2A3550; --selected: #243050;
+		--text: #E8ECF4; --text-2: #A7B1C6; --text-3: #8B96AE; --act: #4FC3F7; --act-text: #8CD9FF; --bad: #FF8A84;
+	}
+	* { box-sizing: border-box; }
+	[hidden] { display: none !important; }
+	html, body { margin: 0; height: 100%; overflow: hidden; background: var(--void); }
+	body { display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; user-select: none; color: var(--text);
+		font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
+	button, input { font: inherit; color: inherit; }
+	button { cursor: pointer; }
+	button:disabled { cursor: default; opacity: .5; }
+	:focus-visible { outline: 2px solid var(--act-text); outline-offset: 2px; }
+	.bevel { corner-shape: bevel; border: 1px solid var(--edge); border-radius: 8px; }
+	.btn { height: 40px; padding: 0 14px; background: var(--inset); font-weight: 500; white-space: nowrap; }
+	.btn:hover:not(:disabled) { background: var(--selected); }
+	.btn.main { border-color: var(--act); background: var(--act); color: #06121E; font-weight: 600; }
+	.btn.main:hover:not(:disabled) { background: var(--act-text); }
+	header, footer, form { display: flex; align-items: center; gap: 10px; }
+	header img { width: 180px; height: 37px; }
+	h1 { flex: 1; margin: 0; font: 700 22px "Chakra Petch", Inter, sans-serif; color: var(--act-text); }
+	form label { color: var(--text-2); }
+	input { height: 40px; width: 220px; padding: 0 12px; background: var(--void); border: 1px solid var(--edge); border-radius: 4px; }
+	#list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+	#list button { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; align-items: center;
+		width: 100%; min-height: 60px; padding: 8px 16px; text-align: left; background: var(--panel); }
+	#list button:hover:not(:disabled) { background: var(--selected); border-color: var(--act); }
+	#list b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	#list span { grid-column: 1; font-size: 13px; color: var(--text-2); }
+	#list em { grid-column: 2; grid-row: 1 / 3; font-style: normal; font-size: 13px; color: var(--text-2); }
+	#list em.ready { color: var(--act-text); font-weight: 600; }
+	#empty { margin: auto; color: var(--text-3); }
+	#bar { height: 4px; background: var(--inset); }
+	#fill { height: 100%; width: 0; background: var(--act); }
+	#status { flex: 1; min-width: 0; color: var(--text-2); }
+	#status.bad { color: var(--bad); }
+	#version { font-size: 12px; color: var(--text-3); }
+	::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--edge); }
+</style>
+</head>
+<body>
+	<header>
+		<img alt="The Relay" src="{{logo.svg}}">
+		<h1>Replays</h1>
+		<button id="codeBtn" class="bevel btn">Enter Tester Code</button>
+		<button id="refresh" class="bevel btn">Refresh</button>
+		<button id="open" class="bevel btn main">Open A Replay File</button>
+	</header>
+	<form id="codeRow" hidden>
+		<label for="code">Tester code, for replays from DEV</label>
+		<input id="code" autocomplete="off" spellcheck="false" maxlength="40">
+		<button type="submit" class="bevel btn">Unlock</button>
+	</form>
+	<div id="list"></div>
+	<div id="bar" hidden><div id="fill"></div></div>
+	<footer>
+		<div id="status" role="status"></div>
+		<button id="delete" class="bevel btn" hidden></button>
+		<div id="version"></div>
+	</footer>
+<script>
+	const $ = (id) => document.getElementById(id);
+	let shown = "", asked = false, codeOpen = false;
+	function render(v) {
+		$("status").textContent = v.status;
+		$("status").classList.toggle("bad", v.bad);
+		$("version").textContent = "Version " + v.version;
+		$("bar").hidden = !(v.busy && v.percent > 0);
+		$("fill").style.width = v.percent + "%";
+		$("codeBtn").hidden = v.unlocked;
+		$("codeRow").hidden = v.unlocked || !codeOpen;
+		$("delete").hidden = !v.stored;
+		$("delete").textContent = asked ? "Delete " + v.stored + "?" : "Delete Downloaded Versions (" + v.stored + ")";
+		// Only a changed list is drawn again, so a download doesn't move the scroll or the focus.
+		const next = JSON.stringify(v.rows);
+		if (next !== shown) {
+			shown = next;
+			$("list").replaceChildren(...(v.rows || []).map((r) => {
+				const b = document.createElement("button");
+				b.className = "bevel";
+				b.dataset.can = r.can ? "1" : "";
+				for (const [tag, text] of [["b", r.title], ["span", r.detail], ["em", r.state]])
+					b.appendChild(document.createElement(tag)).textContent = text;
+				b.lastChild.classList.toggle("ready", r.state === "Ready");
+				b.addEventListener("click", () => window.appWatch(r.id));
+				return b;
+			}));
+			if (!(v.rows || []).length) {
+				const p = $("list").appendChild(document.createElement("p"));
+				p.id = "empty";
+				p.textContent = "Replays you have on this computer show up here.";
+			}
+		}
+		for (const b of document.querySelectorAll("button")) b.disabled = v.busy || b.dataset.can === "";
+	}
+	window.render = render;
+	$("open").addEventListener("click", () => window.appOpen());
+	$("refresh").addEventListener("click", () => window.appRefresh());
+	$("codeBtn").addEventListener("click", () => { codeOpen = !codeOpen; $("codeRow").hidden = !codeOpen; if (codeOpen) $("code").focus(); });
+	$("codeRow").addEventListener("submit", (e) => { e.preventDefault(); window.appCode($("code").value); });
+	// Asks once more before deleting: the second press within four seconds does it.
+	$("delete").addEventListener("click", () => {
+		if (asked) { asked = false; window.appDelete(); return; }
+		asked = true;
+		window.appView().then(render);
+		setTimeout(() => { asked = false; window.appView().then(render); }, 4000);
+	});
+	document.addEventListener("contextmenu", (e) => e.preventDefault());
+	window.appView && window.appView().then(render);
+</script>
+</body>
+</html>
