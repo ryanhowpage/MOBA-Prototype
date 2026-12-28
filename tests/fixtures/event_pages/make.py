@@ -1,4 +1,4 @@
-"""Writes the /v1/event and /v1/voyagers pages that tests/stats_graphics_smoke.gd reads, by
+"""Writes the /v1/event and /v1/voyagers pages that tests/stats_graphics_smoke.gd and tests/cup_page_smoke.gd read, by
 playing a whole made-up cup through the real event service and format engine
 (deploy/events). Run it again when those pages change:
     python3 tests/fixtures/event_pages/make.py
@@ -29,9 +29,10 @@ draft_rng = random.Random(11)
 pages = {}
 
 with tempfile.TemporaryDirectory() as tmp:
-    app = bracket.Bracket(dict(BRACKET_DATA=tmp, BRACKET_ADMIN_KEY="x", RESULTS_DIR=tmp))
+    app = bracket.Bracket(dict(BRACKET_DATA=tmp, BRACKET_ADMIN_KEY="x", RESULTS_DIR=tmp, EVENT_HOST="127.0.0.1"))
     app.import_event(dict(event="sample", name="Delta Cup", final=True, teams=[
-        dict(id=f"T{i + 1}", name=n, tricode=f"T{i + 1}", color="#336699", stage1_draw=i + 1) for i, n in enumerate(NAMES)]))
+        dict(id=f"T{i + 1}", name=n, tricode=f"T{i + 1}", color="#336699", stage1_draw=i + 1) for i, n in enumerate(NAMES)],
+        times={"UF": "2027-03-13T22:45:00Z", "LR2a": "2027-03-14T17:00:00Z"}))
     cup = app.cup
 
     def save(name):
@@ -105,6 +106,8 @@ with tempfile.TemporaryDirectory() as tmp:
     decide()
     play("UF", games=1)
     save("upper_final_live")
+    app.state["lobbies"]["UF"] = dict(port=7801, password="pw", admin_password="ref", name="UF", live=False, created_at="")
+    pages["upper_final_caster"] = json.loads(json.dumps(app.view(caster=True)))
     play("UF")
     decide()
     save("upper_final_done")
