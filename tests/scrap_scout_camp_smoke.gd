@@ -137,11 +137,10 @@ func _check_camp() -> void:
 	_check(Game.flat_dist(scout.global_position, scout.home) <= scout.leash_radius, "and stays inside its leash")
 	brain.damaged(scout, 10.0, champ)
 	_check(not scout.knocked, "only once per life")
-	# If Monster wires brains, a real hit should scatter the lead too.
-	if "brain" in lead:
-		lead.hp = lead.max_hp * 0.35
-		lead.take_damage(5.0, champ)
-		_check(lead.knocked, "a real hit on a hurt scout scatters it through Monster")
+	# A real hit scatters the lead too.
+	lead.hp = lead.max_hp * 0.35
+	lead.take_damage(5.0, champ)
+	_check(lead.knocked, "a real hit on a hurt scout scatters it through Monster")
 	_check_online(lead)
 	# Kill both and check the camp clears and pays.
 	var gold_before: int = champ.gold

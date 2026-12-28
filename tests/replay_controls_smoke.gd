@@ -1,6 +1,18 @@
 extends Node
 
 
+class TestWorld extends ClientWorld:
+	func rewind_to(_state: ReplayState) -> void:
+		Game.game_over = false
+
+
+class TestPlayer extends ReplayPlayer:
+	var world := TestWorld.new()
+
+	func _world() -> ClientWorld:
+		return world
+
+
 func _ready() -> void:
 	Keybinds.reset_all(false)
 	var failures := 0
@@ -25,5 +37,43 @@ func _ready() -> void:
 		failures += 1
 	player.free()
 	Keybinds.reset_all(false)
+	var replay := TestPlayer.new()
+	replay.net = DedicatedServer.new()
+	replay.net.replaying = true
+	replay.net.match_over.connect(func(_team: int) -> void: Game.game_over = true)
+	replay._veil = ColorRect.new()
+	replay.messages = [[5.0, "_match_over", [1, [42], 10.0, 5.0]], [15.0, "_gone", [PackedInt32Array()]]]
+	replay._index.messages = replay.messages
+	replay._length = 15.0
+	replay.seek(15.0)
+	replay._process(5.0)
+	if not Game.game_over or replay.net.winner_team != 1 or replay.net.final_stats != [42]:
+		print("FAIL seeking past the result loses the winner or stats")
+		failures += 1
+	if not replay.is_paused():
+		print("FAIL playback did not pause at the end")
+		failures += 1
+	replay.seek(10.0)
+	replay._process(5.0)
+	if replay.is_paused() or Engine.time_scale == 0.0:
+		print("FAIL jumping back from the end should resume playback")
+		failures += 1
+	replay.set_paused(true)
+	replay.seek(0.0)
+	if not replay.is_paused():
+		print("FAIL seeking should preserve a viewer pause")
+		failures += 1
+	replay.set_paused(false)
+	replay.seek(15.0)
+	replay._process(5.0)
+	replay.set_paused(not replay.is_paused())
+	if replay.is_paused() or replay.time() != replay.start_time():
+		print("FAIL one press should restart the replay")
+		failures += 1
+	Engine.time_scale = 1.0
+	replay.world.free()
+	replay._veil.free()
+	replay.net.free()
+	replay.free()
 	print("Replay controls: %d failure(s)" % failures)
 	get_tree().quit(1 if failures else 0)

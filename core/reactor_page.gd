@@ -320,7 +320,6 @@ static func on_ability_hit(caster, target, a: AbilityData, dealt: float) -> void
 	ReactorPageNodes.on_ability_hit(caster, target, a, dealt)
 	ReactorPageModulesA.on_ability_hit(caster, target, a, dealt)
 	ReactorPageModulesB.on_ability_hit(caster, target, a, dealt)
-	ReactorPageModulesC.on_ability_hit(caster, target, a, dealt)
 
 
 ## An attack of yours landed on `target` for `dealt`.
@@ -330,7 +329,6 @@ static func on_attack_landed(champ, target, dealt: float) -> void:
 	ReactorPageNodes.on_attack_landed(champ, target, dealt)
 	ReactorPageModulesA.on_attack_landed(champ, target, dealt)
 	ReactorPageModulesB.on_attack_landed(champ, target, dealt)
-	ReactorPageModulesC.on_attack_landed(champ, target, dealt)
 
 
 ## You took `amount` damage (after resists) from `source`.
@@ -340,7 +338,6 @@ static func on_damaged(champ, amount: float, source) -> void:
 	ReactorPageNodes.on_damaged(champ, amount, source)
 	ReactorPageModulesA.on_damaged(champ, amount, source)
 	ReactorPageModulesB.on_damaged(champ, amount, source)
-	ReactorPageModulesC.on_damaged(champ, amount, source)
 
 
 ## You killed (assist false) or helped kill (assist true) enemy Voyager `victim`.
@@ -350,16 +347,13 @@ static func on_takedown(champ, victim, assist: bool) -> void:
 	ReactorPageNodes.on_takedown(champ, victim, assist)
 	ReactorPageModulesA.on_takedown(champ, victim, assist)
 	ReactorPageModulesB.on_takedown(champ, victim, assist)
-	ReactorPageModulesC.on_takedown(champ, victim, assist)
 
 
 ## Allied Voyager `ally` killed enemy Voyager `victim` (called for every other living ally of the killer).
 static func on_ally_takedown(champ, ally, victim) -> void:
 	if not _dispatch(champ, &"on_ally_takedown"):
 		return
-	ReactorPageNodes.on_ally_takedown(champ, ally, victim)
 	ReactorPageModulesA.on_ally_takedown(champ, ally, victim)
-	ReactorPageModulesB.on_ally_takedown(champ, ally, victim)
 	ReactorPageModulesC.on_ally_takedown(champ, ally, victim)
 
 
@@ -367,30 +361,23 @@ static func on_ally_takedown(champ, ally, victim) -> void:
 static func on_epic_kill(champ, monster) -> void:
 	if not _dispatch(champ, &"on_epic_kill"):
 		return
-	ReactorPageNodes.on_epic_kill(champ, monster)
 	ReactorPageModulesA.on_epic_kill(champ, monster)
 	ReactorPageModulesB.on_epic_kill(champ, monster)
-	ReactorPageModulesC.on_epic_kill(champ, monster)
 
 
 ## One of your own abilities or spells moved you `distance` meters (dash, blink, jump; called once when the move ends).
 static func on_self_moved(champ, distance: float, from_spell := false) -> void:
 	if not _dispatch(champ, &"on_self_moved"):
 		return
-	ReactorPageNodes.on_self_moved(champ, distance)
 	ReactorPageModulesA.on_self_moved(champ, distance)
 	ReactorPageModulesB.on_self_moved(champ, distance, from_spell)
-	ReactorPageModulesC.on_self_moved(champ, distance)
 
 
 ## You cast ability `a`.
 static func on_ability_cast(champ, a: AbilityData) -> void:
 	if not _dispatch(champ, &"on_ability_cast"):
 		return
-	ReactorPageNodes.on_ability_cast(champ, a)
 	ReactorPageModulesA.on_ability_cast(champ, a)
-	ReactorPageModulesB.on_ability_cast(champ, a)
-	ReactorPageModulesC.on_ability_cast(champ, a)
 
 
 ## You used utility spell `spell` (SpellData).
@@ -398,19 +385,13 @@ static func on_spell_cast(champ, spell) -> void:
 	if not _dispatch(champ, &"on_spell_cast"):
 		return
 	ReactorPageNodes.on_spell_cast(champ, spell)
-	ReactorPageModulesA.on_spell_cast(champ, spell)
-	ReactorPageModulesB.on_spell_cast(champ, spell)
-	ReactorPageModulesC.on_spell_cast(champ, spell)
 
 
 ## You spent `amount` mana.
 static func on_mana_spent(champ, amount: float) -> void:
 	if not _dispatch(champ, &"on_mana_spent"):
 		return
-	ReactorPageNodes.on_mana_spent(champ, amount)
 	ReactorPageModulesA.on_mana_spent(champ, amount)
-	ReactorPageModulesB.on_mana_spent(champ, amount)
-	ReactorPageModulesC.on_mana_spent(champ, amount)
 
 
 ## Your recall finished.
@@ -418,29 +399,13 @@ static func on_recall_done(champ) -> void:
 	if not _dispatch(champ, &"on_recall_done"):
 		return
 	ReactorPageNodes.on_recall_done(champ)
-	ReactorPageModulesA.on_recall_done(champ)
-	ReactorPageModulesB.on_recall_done(champ)
-	ReactorPageModulesC.on_recall_done(champ)
-
-
-## You took the last hit on a jungle camp or Salvage drone.
-static func on_camp_cleared(champ, camp) -> void:
-	if not _dispatch(champ, &"on_camp_cleared"):
-		return
-	ReactorPageNodes.on_camp_cleared(champ, camp)
-	ReactorPageModulesA.on_camp_cleared(champ, camp)
-	ReactorPageModulesB.on_camp_cleared(champ, camp)
-	ReactorPageModulesC.on_camp_cleared(champ, camp)
 
 
 ## You respawned.
 static func on_respawn(champ) -> void:
 	if not _dispatch(champ, &"on_respawn"):
 		return
-	ReactorPageNodes.on_respawn(champ)
 	ReactorPageModulesA.on_respawn(champ)
-	ReactorPageModulesB.on_respawn(champ)
-	ReactorPageModulesC.on_respawn(champ)
 
 
 ## Server sim, every 0.25 s for each living Voyager with a page.
@@ -465,7 +430,7 @@ static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
 	if not _dispatch(champ, &"damage_taken_mult"):
 		return 1.0
 	# Bodyguard splits the amount left after the protected unit's Reactor reductions.
-	var reduced := ReactorPageNodes.damage_taken_mult(champ, source, amount, kind) * ReactorPageModulesA.damage_taken_mult(champ, source, amount, kind) * ReactorPageModulesB.damage_taken_mult(champ, source, amount, kind)
+	var reduced := ReactorPageNodes.damage_taken_mult(champ, source, amount, kind) * ReactorPageModulesB.damage_taken_mult(champ, source, amount, kind)
 	return reduced * ReactorPageModulesC.damage_taken_mult(champ, source, amount * reduced, kind)
 
 
@@ -473,63 +438,63 @@ static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
 static func heal_received_mult(champ, source) -> float:
 	if not _dispatch(champ, &"heal_received_mult"):
 		return 1.0
-	return ReactorPageNodes.heal_received_mult(champ, source) * ReactorPageModulesA.heal_received_mult(champ, source) * ReactorPageModulesB.heal_received_mult(champ, source) * ReactorPageModulesC.heal_received_mult(champ, source)
+	return ReactorPageNodes.heal_received_mult(champ, source)
 
 
 ## Multiplier on gold from `source_kind` ("camp", "drone", "minion", "champion", ...).
 static func gold_mult(champ, source_kind: String) -> float:
 	if not _dispatch(champ, &"gold_mult"):
 		return 1.0
-	return ReactorPageNodes.gold_mult(champ, source_kind) * ReactorPageModulesA.gold_mult(champ, source_kind) * ReactorPageModulesB.gold_mult(champ, source_kind) * ReactorPageModulesC.gold_mult(champ, source_kind)
+	return ReactorPageNodes.gold_mult(champ, source_kind)
 
 
 ## Flat gold added to a reward (e.g. "assist").
 static func bonus_gold(champ, source_kind: String, victim) -> float:
 	if not _dispatch(champ, &"bonus_gold"):
 		return 0.0
-	return ReactorPageNodes.bonus_gold(champ, source_kind, victim) + ReactorPageModulesA.bonus_gold(champ, source_kind, victim) + ReactorPageModulesB.bonus_gold(champ, source_kind, victim) + ReactorPageModulesC.bonus_gold(champ, source_kind, victim)
+	return ReactorPageModulesC.bonus_gold(champ, source_kind, victim)
 
 
 ## Multiplier on utility spell cooldowns.
 static func spell_cooldown_mult(champ) -> float:
 	if not _dispatch(champ, &"spell_cooldown_mult"):
 		return 1.0
-	return ReactorPageNodes.spell_cooldown_mult(champ) * ReactorPageModulesA.spell_cooldown_mult(champ) * ReactorPageModulesB.spell_cooldown_mult(champ) * ReactorPageModulesC.spell_cooldown_mult(champ)
+	return ReactorPageNodes.spell_cooldown_mult(champ)
 
 
 ## Seconds added to the recall channel (negative = faster).
 static func recall_time_delta(champ) -> float:
 	if not _dispatch(champ, &"recall_time_delta"):
 		return 0.0
-	return ReactorPageNodes.recall_time_delta(champ) + ReactorPageModulesA.recall_time_delta(champ) + ReactorPageModulesB.recall_time_delta(champ) + ReactorPageModulesC.recall_time_delta(champ)
+	return ReactorPageNodes.recall_time_delta(champ)
 
 
 ## Multiplier on the respawn timer.
 static func respawn_mult(champ) -> float:
 	if not _dispatch(champ, &"respawn_mult"):
 		return 1.0
-	return ReactorPageNodes.respawn_mult(champ) * ReactorPageModulesA.respawn_mult(champ) * ReactorPageModulesB.respawn_mult(champ) * ReactorPageModulesC.respawn_mult(champ)
+	return ReactorPageNodes.respawn_mult(champ)
 
 
 ## Seconds added to wards this Voyager places.
 static func ward_life_bonus(champ) -> float:
 	if not _dispatch(champ, &"ward_life_bonus"):
 		return 0.0
-	return ReactorPageNodes.ward_life_bonus(champ) + ReactorPageModulesA.ward_life_bonus(champ) + ReactorPageModulesB.ward_life_bonus(champ) + ReactorPageModulesC.ward_life_bonus(champ)
+	return ReactorPageNodes.ward_life_bonus(champ)
 
 
 ## Multiplier on knock-up and knockback distance on this Voyager.
 static func displacement_mult(champ) -> float:
 	if not _dispatch(champ, &"displacement_mult"):
 		return 1.0
-	return ReactorPageNodes.displacement_mult(champ) * ReactorPageModulesA.displacement_mult(champ) * ReactorPageModulesB.displacement_mult(champ) * ReactorPageModulesC.displacement_mult(champ)
+	return ReactorPageNodes.displacement_mult(champ)
 
 
 ## Flat move speed added right now (conditional speed: off-lane, chasing, fading boosts).
 static func move_speed_bonus(champ) -> float:
 	if not _dispatch(champ, &"move_speed_bonus"):
 		return 0.0
-	return ReactorPageNodes.move_speed_bonus(champ) + ReactorPageModulesA.move_speed_bonus(champ) + ReactorPageModulesB.move_speed_bonus(champ) + ReactorPageModulesC.move_speed_bonus(champ)
+	return ReactorPageNodes.move_speed_bonus(champ) + ReactorPageModulesB.move_speed_bonus(champ) + ReactorPageModulesC.move_speed_bonus(champ)
 
 
 ## Only for teleports chosen by the caster. Forced swaps, recalls and

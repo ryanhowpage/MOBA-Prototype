@@ -48,7 +48,7 @@ func _pose(delta: float) -> void:
 		return
 	var run := minf(stride_scale, 1.0)
 	var action := maxf(snap, windup_blend)
-	var free_w := 0.0 if stunned else 1.0 - ease01(action / 0.26)
+	var free_w := (1.0 - _stun_blend) * (1.0 - ease01(action / 0.26))
 	var tend := free_w * (1.0 - run)
 	var ft := flourish_t()
 	var show := ease01(flourish() * 1.8)

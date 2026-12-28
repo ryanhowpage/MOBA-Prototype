@@ -23,11 +23,15 @@ def read(path):
             values[key.strip()] = value.strip().strip("\"'")
     return text, values
 
-def write(path, text, values):
+def write(path, text, values, preserve=False):
     lines = [line for line in text.splitlines() if line.split("=", 1)[0].strip() not in values]
     lines.extend(f"{k}={v}" for k,v in values.items())
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as f:
         f.write("\n".join(lines) + "\n")
+        if preserve:
+            old = path.stat()
+            os.fchown(f.fileno(), old.st_uid, old.st_gid)
+            os.fchmod(f.fileno(), old.st_mode & 0o777)
     os.replace(f.name, path)
 
 bracket = Path("/etc/moba/bracket.env")
@@ -54,7 +58,7 @@ account = pwd.getpwnam("moba")
 data.mkdir(mode=0o700, parents=True, exist_ok=True)
 os.chown(data, account.pw_uid, account.pw_gid)
 if l.get("LOBBY_EVENT_KEY") != shared:
-    write(lobby, lt, {"LOBBY_EVENT_KEY": shared})
+    write(lobby, lt, {"LOBBY_EVENT_KEY": shared}, preserve=True)
 if fresh or b.get("LOBBY_EVENT_KEY") != shared:
     write(bracket, bt, {"LOBBY_EVENT_KEY": shared, "BRACKET_ADMIN_KEY": admin,
                         "CASTER_KEY": b.get("CASTER_KEY", fresh.get("CASTER_KEY", ""))})

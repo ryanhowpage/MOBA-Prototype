@@ -310,17 +310,6 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
-func _key(k: Key) -> void:
-	for pressed in [true, false]:
-		var e := InputEventKey.new()
-		e.keycode = k
-		e.physical_keycode = k
-		e.pressed = pressed
-		Input.parse_input_event(e)
-		Input.flush_buffered_events()
-		await _frames(1)
-
-
 func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:

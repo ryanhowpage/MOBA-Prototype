@@ -115,7 +115,7 @@ func _on_unit_died(u, killer) -> void:
 		var victim := short_name(u.unit_name)
 		var text := title_case("%s was executed") % victim
 		if killer != null and is_instance_valid(killer):
-			var who: String = short_name(killer.unit_name) if killer.is_champion else title_case("a " + short_name(killer.unit_name).to_lower())
+			var who: String = short_name(killer.unit_name) if killer.is_champion or killer is Monster else title_case("a " + short_name(killer.unit_name).to_lower())
 			text = title_case("%s killed %s") % [who, victim]
 		# Ending a kill streak: "Beepis Shut Down Kite (+325 Bounty)".
 		var shutdown: int = u.get("last_shutdown") if u.get("last_shutdown") != null else 0
@@ -134,6 +134,9 @@ func _on_unit_died(u, killer) -> void:
 
 ## Last team standing: a core fell and its team is out.
 func _on_team_eliminated(t: int, by_team: int) -> void:
+	# First, so the knockout itself stays when the feed has room for one line.
+	if Game.side_lane() != null and Game.eliminated.size() == 1:
+		add_line(title_case("The side lane runs through %s's base") % Game.team_name(t), _team_col(-1), true)
 	var text := title_case("%s team is out") % Game.team_name(t)
 	if Game.is_team(by_team):
 		text += title_case(", core destroyed by %s") % Game.team_name(by_team)

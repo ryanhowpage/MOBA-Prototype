@@ -39,8 +39,8 @@ static func up(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Array,
 	out.tall = reach.end.y
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = SOFT if look.get("soft", false) else SHADER
-	out.mat.set_shader_parameter("low", low)
-	out.mat.set_shader_parameter("high", high)
+	out.mat.set_shader_parameter("low", SkinKit.toned(low))
+	out.mat.set_shader_parameter("high", SkinKit.toned(high))
 	for k: String in look:
 		if k != "soft":
 			out.mat.set_shader_parameter(k, look[k])

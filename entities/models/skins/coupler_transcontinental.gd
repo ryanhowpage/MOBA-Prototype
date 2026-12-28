@@ -33,6 +33,11 @@ func _build() -> void:
 	acts_recall = true
 
 
+# A fractional gear ratio must keep the extra turn after the stride wraps.
+var _wheel_phase := 0.0
+var _last_stride := 0.0
+
+
 func _pose(delta: float) -> void:
 	super(delta)
 	if time <= 0.0:
@@ -43,7 +48,9 @@ func _pose(delta: float) -> void:
 		free = 0.0
 	var cycle := time * (5.2 + 1.8 * form)
 	var puff := pow(maxf(0, sin(cycle)), 4) * (1.0 - pace)
-	var turn := gait_phase * (0.8 + 0.2 * form)
+	_wheel_phase = fposmod(_wheel_phase + angle_difference(_last_stride, gait_phase) * (0.8 + 0.2 * form), TAU)
+	_last_stride = gait_phase
+	var turn := _wheel_phase
 	var stroke := sin(turn) + (3 - form) * 0.09 * sin(3.0 * turn)
 	var drive := stroke * pace + sin(cycle) * 0.22 * (1.0 - pace)
 	var pump := 0.24 * cos(turn) * pace
@@ -165,4 +172,6 @@ func _death_extra(d: float) -> void:
 
 func on_revive() -> void:
 	super()
+	_last_stride = gait_phase
+	_wheel_phase = 0.0
 	_recall_pose(0.0)

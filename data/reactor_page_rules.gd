@@ -19,7 +19,6 @@ const TREES := ["weapons", "hull", "systems"]
 ## Points one tree needs before a Module can be taken.
 @export var module_gate := 10
 @export var module_cost := 1
-@export var max_strains := 1
 @export var page_slots := 10
 ## Every node, Module and Strain (ReactorPageOption).
 @export var options: Array = []

@@ -54,8 +54,6 @@ var _hand_mat: StandardMaterial3D
 var _core_mesh: MeshInstance3D
 var _key_hip: Node3D
 var _key_air: Node3D
-var _watch: MeshInstance3D
-var _ticks: Array[MeshInstance3D] = []
 
 ## Halo state: notches ratcheted by Wind Up (30 degrees each, eased in), the
 ## Midnight timer, and where the hands were when death began.
@@ -154,7 +152,7 @@ func _build() -> void:
 		part(box(0.13, 0.08, 0.13), _ivory, Vector3(0, 0.14, 0), Vector3.ZERO, Vector3.ONE, h)
 		part(box(0.135, 0.02, 0.135), _brass, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3.ONE, h)
 		part(box(0.09, 0.12, 0.1), mat_trim, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3.ONE, h)
-	_watch = part(cyl(0.035, 0.035, 0.02, 14), _hand_mat, Vector3(0.05, 0.0, 0.0), Vector3(0, 0, 90), Vector3.ONE, hand_l)
+	part(cyl(0.035, 0.035, 0.02, 14), _hand_mat, Vector3(0.05, 0.0, 0.0), Vector3(0, 0, 90), Vector3.ONE, hand_l)
 	for i in 2:
 		part(cyl(0.012, 0.012, 0.03, 8), _brass, Vector3(-0.015 + 0.03 * i, -0.09, 0.03), Vector3.ZERO, Vector3.ONE, hand_r)
 
@@ -172,9 +170,8 @@ func _build() -> void:
 	for i in 12:
 		var a := TAU * i / 12.0
 		var big := i % 3 == 0
-		var t := part(box(0.03 if big else 0.018, 0.09 if big else 0.05, 0.02), _dial_mat if big else _brass,
+		part(box(0.03 if big else 0.018, 0.09 if big else 0.05, 0.02), _dial_mat if big else _brass,
 			Vector3(sin(a), cos(a), 0) * (DIAL_R - 0.07), Vector3(0, 0, -rad_to_deg(a)), Vector3.ONE, halo)
-		_ticks.append(t)
 	part(sphere(0.04, 10), _brass, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, halo)
 	halo_minute = pivot(Vector3(0, 0, 0.02), halo)
 	part(box(0.026, MINUTE_LEN, 0.016), _hand_mat, Vector3(0, MINUTE_LEN * 0.5, 0), Vector3.ZERO, Vector3.ONE, halo_minute)

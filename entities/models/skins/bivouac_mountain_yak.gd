@@ -209,8 +209,3 @@ func _death_extra(d: float) -> void:
 	_ear_l.rotation = Vector3(0, 0, -0.53 * slump + 0.23 * land)
 	_ear_r.rotation = Vector3(0, 0, 0.44 * slump)
 	_hang_kettle(Vector3(0.14 * yawn, 0, 0.35 * slump + 0.25 * land))
-
-
-func on_revive() -> void:
-	super()
-	_put_away()

@@ -59,6 +59,7 @@ var cam: CameraRig = null
 var following = null
 
 var _instant_replay: RefereeReplay
+var _panels := Control.new()
 var _top: TopBar
 var _minimap: Minimap
 var _feed: KillFeed
@@ -85,7 +86,6 @@ var _order: Array = []
 var director := false
 var _director_left := 0.0
 var _shot_time := 0.0
-var _shot_score := 0.0
 var _graph: Control
 ## [match seconds, {team: net worth}] samples for the gold graph.
 var gold_history: Array = []
@@ -103,9 +103,12 @@ var _stream_set := false
 
 func _ready() -> void:
 	net = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
+	_panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_panels)
+	_fit_panels()
 	_top = TopBar.new()
 	_top.roster = false
-	add_child(_top)
+	_panels.add_child(_top)
 	var bar := TopBar.bar_size()
 	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -bar.x / 2.0, 0, bar.x / 2.0, bar.y)
 
@@ -115,30 +118,26 @@ func _ready() -> void:
 	_anchor(_status, 0.5, 0.0, 0.5, 0.0, -300, bar.y + 6, 300, bar.y + 28)
 
 	_minimap = Minimap.new()
-	add_child(_minimap)
+	_panels.add_child(_minimap)
 	if Game.lanes.size() > 1:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -246, -246, -16, -16)
 	else:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
-	if net != null and net.replaying:
-		# Clear of the replay's bar.
-		_minimap.offset_top -= ReplayPlayer.STRIP_HEIGHT
-		_minimap.offset_bottom -= ReplayPlayer.STRIP_HEIGHT
 
 	_feed = KillFeed.new()
 	_feed.centered = false
-	add_child(_feed)
+	_panels.add_child(_feed)
 	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 16, -16, 186)
 
 	_board = SpectatorScoreboard.new()
 	_board.voyager_clicked.connect(set_follow)
-	add_child(_board)
+	_panels.add_child(_board)
 
 	_follow_panel = FollowPanel.new()
 	_follow_panel.position = Vector2(16, 16)
-	add_child(_follow_panel)
+	_panels.add_child(_follow_panel)
 	_objectives = ObjectiveBoard.new()
-	add_child(_objectives)
+	_panels.add_child(_objectives)
 
 	_help = _label(13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -150,7 +149,7 @@ func _ready() -> void:
 	_graph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_graph.visible = false
 	_graph.draw.connect(_draw_graph)
-	add_child(_graph)
+	_panels.add_child(_graph)
 	_anchor(_graph, 1.0, 0.0, 1.0, 0.0, -16 - GRAPH_SIZE.x, 196, -16, 196 + GRAPH_SIZE.y)
 
 	_scores = Scoreboard.new()
@@ -224,6 +223,7 @@ func _process(delta: float) -> void:
 		_help.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_help.text = help_text()
 		_help_width = _help.get_minimum_size().x
+	_fit_panels()
 	_place_board()
 	_place_stream()
 	# A replay goes out with the score bar and its own notes only.
@@ -330,6 +330,19 @@ func set_stream_bar(on: bool) -> void:
 	notice(("Stream bar on (%s hides it)" if on else "Stream bar off (%s shows it)") % Keybinds.short_label("spectate_broadcast", "B"), DarkRelay.UI_LINE)
 
 
+## Keep the side panels clear of the clock and leave room for the objectives,
+## feed and graph above a five-row board. The replay strip and stream bar
+## have separate canvas layers, so reserve their actual screen space.
+func _fit_panels() -> void:
+	var room := get_viewport().get_visible_rect().size
+	if net != null and net.replaying:
+		room.y -= ReplayPlayer.STRIP_HEIGHT
+	room = room.max(Vector2.ONE)
+	var fit := 1.0 if _app else minf(1.0, minf(room.x / 1700.0, room.y / 840.0))
+	_panels.scale = Vector2.ONE * fit
+	_panels.size = room / fit
+
+
 ## Feeds the stream bar and keeps it top center, with the match clock bar and
 ## the status line moved down under it while it shows.
 func _place_stream() -> void:
@@ -353,17 +366,17 @@ func _place_stream() -> void:
 		_stream.size = sz
 		_stream.scale = Vector2(k, k)
 		_stream.position = Vector2((w - sz.x * k) / 2.0, 0)
-		drop = sz.y * k + 6.0
+		drop = sz.y * k / _panels.scale.y + 6.0
 		if _app:
 			drop += BroadcastBar.LABEL_H * k
 	# The follow panel and kill feed step down when the bar would cover them.
-	var left := _stream.position.x if _stream_on else INF
+	var left := _stream.position.x / _panels.scale.x if _stream_on else INF
 	var push := drop + 10.0 if left < 16 + FOLLOW_SIZE.x + 8 else 16.0
 	_follow_panel.position.y = push
 	if _instant_replay != null:
-		_instant_replay.replay_button.position.y = push + FOLLOW_SIZE.y + 8
+		_instant_replay.replay_button.position.y = (push + FOLLOW_SIZE.y) * _panels.scale.y + 8
 		_instant_replay.full_button.position = _instant_replay.replay_button.position + Vector2(0, _instant_replay.replay_button.size.y + 4)
-	_objectives.position = Vector2(get_viewport().get_visible_rect().size.x - 16.0 - ObjectiveBoard.WIDTH, push)
+	_objectives.position = Vector2(_panels.size.x - 16.0 - ObjectiveBoard.WIDTH, push)
 	if _objectives.visible:
 		push += _objectives.size.y + 8.0
 	_feed.offset_top = push
@@ -384,7 +397,7 @@ func _place_board() -> void:
 	_board.order = _order
 	_board.following = following
 	var full := SpectatorScoreboard.size_for(Scoreboard.display_teams(), _order)
-	var vp := get_viewport().get_visible_rect().size
+	var vp := _panels.size
 	# The minimap's corner (wider on one-lane maps), kept free on both sides
 	# so the scoreboard stays centered.
 	var corner := corner_width()
@@ -392,7 +405,7 @@ func _place_board() -> void:
 	var s := clampf((vp.x - reserve) / full.x, 0.55, 1.0)
 	_board.size = full
 	_board.scale = Vector2(s, s)
-	var board_top := -full.y * s - bottom_margin()
+	var board_top := -full.y * s - 8.0
 	_board.position = Vector2((vp.x - full.x * s) / 2.0, vp.y + board_top)
 	# Measure the unwrapped line even when the previous window needed wrapping.
 	var available := maxf(1.0, vp.x - 16.0 - corner)
@@ -408,7 +421,7 @@ func corner_width() -> float:
 	return -_minimap.offset_left + 16.0
 
 
-## Room under the scoreboard, clear of a replay's bar.
+## Room under a graphic in the scoreboard's place, clear of a replay's bar.
 func bottom_margin() -> float:
 	return 8.0 + (ReplayPlayer.STRIP_HEIGHT if watching_replay() else 0.0)
 
@@ -497,7 +510,6 @@ func set_director(on: bool) -> void:
 	director = on
 	if graphics != null and on:
 		graphics.picked = null
-	_shot_score = 0.0
 	_shot_time = DIRECTOR_HOLD
 	_director_left = 0.0
 	notice("Auto director %s" % ("on" if on else "off"), DarkRelay.UI_LINE)
@@ -549,7 +561,6 @@ func _direct() -> void:
 			best = c
 			best_score = sc
 	var current := fight_score(following, _order) if following != null and is_instance_valid(following) else 0.0
-	_shot_score = current
 	var cut := false
 	if best != null and best != following:
 		if following == null or current <= 0.0:
@@ -565,7 +576,6 @@ func _direct() -> void:
 	if cut and best != null:
 		following = best
 		_shot_time = 0.0
-		_shot_score = best_score
 
 
 ## Adds a gold graph point every GOLD_EVERY seconds of match time.
@@ -635,8 +645,8 @@ func _voyagers() -> Array:
 	var out: Array = []
 	for t in Scoreboard.display_teams():
 		var team: Array = []
-		for u in Game.units:
-			if is_instance_valid(u) and u.is_champion and u.team == t:
+		for u in Game.voyagers:
+			if is_instance_valid(u) and u.team == t:
 				team.append(u)
 		team.sort_custom(func(a, b) -> bool: return a.get_meta("net_id", 0) < b.get_meta("net_id", 0))
 		out.append_array(team)
@@ -705,10 +715,6 @@ func _draw_graph() -> void:
 			Game.team_color(ahead).lightened(0.25))
 	_graph.draw_string(font, Vector2(plot.end.x - 120, plot.end.y + 10), "±%s" % Scoreboard.fmt_gold(int(peak)),
 		HORIZONTAL_ALIGNMENT_RIGHT, 120, 10, COL_DIM)
-
-
-static func _short(s: String, n: int) -> String:
-	return s if s.length() <= n else s.left(n - 1) + "…"
 
 
 # ------------------------------------------------------------ match end
@@ -781,7 +787,7 @@ func _label(font_size: int) -> Label:
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(l)
+	_panels.add_child(l)
 	return l
 
 

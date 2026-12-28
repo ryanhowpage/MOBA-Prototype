@@ -111,7 +111,7 @@ Discord friends: Find Discord Friends in the game sends the player through Disco
 
 - Reasons: `chat`, `away`, `griefing`, `cheating`, `name`, `other`. A note of up to 300 characters is optional. Ten reports a day per player, and one per player and match.
 - In a match, the game server gives signed-in players its id and the accounts of the others who signed in; only those can be reported. The report names that match, and the page shows how the reported player did, whether they left, and what they typed once the result arrives. If either of them wasn't in it, the report loses the match. A leaver whose seat went to someone else is listed in the result's `replaced`. From the friends list, a report gets the last match the two shared in the past week, if any.
-- Game servers send the typed chat of a match with its result. It is stored apart from the result and deleted after 14 days. If someone in that match was reported, it stays until 30 days after the last of those reports was handled. Chat on the results screen comes after the result, so it isn't in it.
+- Game servers send the typed chat of a match with its result. It is stored apart from the result and deleted after 14 days. If someone in that match was reported, it stays until 30 days after the last of those reports was handled. The game server sends results-screen chat separately, and the service adds it to the same transcript.
 
 ## Account administration
 
@@ -132,7 +132,7 @@ Deleting an account is on the admin page only, because just the running service 
 
 Changes are recorded in `admin.log`. Grant or remove Discord admin IDs in the environment file. The admin flag updates at sign-in. Signing key rotation retains older public keys for existing sessions. The running service loads the new signer within 30 seconds or on SIGHUP. Publish refreshed public keys for game servers before relying on the new signer.
 
-SQLite uses WAL. After 09:00 UTC the service makes an online snapshot for the day and retains the newest 14 in `backups/`. Expired short-lived sign-in rows are cleaned hourly. Refresh records are kept for seven days after expiry for reuse detection. Restore a database snapshot with the service stopped into a clean state directory, retaining the original host keys and keeping the database and key material accessible only to the service user.
+SQLite uses WAL. After 09:00 UTC the service makes an online snapshot for the day and retains the newest 14 in `backups/`, compressed as `accounts-<day>.db.gz` (unpack one with `gunzip -k`; backups from before this change are plain `.db` files). Expired short-lived sign-in rows are cleaned hourly. Refresh records are kept for seven days after expiry for reuse detection. Restore a database snapshot with the service stopped into a clean state directory, retaining the original host keys and keeping the database and key material accessible only to the service user.
 
 ## Ranked
 

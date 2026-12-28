@@ -224,7 +224,7 @@ func _draw_player() -> void:
 	var controls := not full or clips.is_idle() or Time.get_ticks_msec() - _moved_at < REST * 1000.0
 	var x := r.position.x + 14.0
 	var y := r.end.y - (100.0 if controls else 74.0)
-	draw_rect(Rect2(x, y, 3, 48), PostGameScreen.team_color(int(play.team)))
+	draw_rect(Rect2(x, y, 3, 48), Game.team_color(int(play.team)))
 	_text(DarkRelay.display_font(true), Vector2(x + 14, y + 25), play.title, DarkRelay.FS_TITLE, DarkRelay.GOLD)
 	var who := who_of(play)
 	_text(DarkRelay.ui_font(600), Vector2(x + 14, y + 45), who, DarkRelay.FS_BODY, DarkRelay.SIGNAL)
@@ -272,7 +272,7 @@ func _draw_card(i: int) -> void:
 	var x := r.position.x + side + 32.0
 	var room := r.end.x - 14.0 - x
 	_text(DarkRelay.display_font(true), Vector2(x, r.position.y + 42), play.title, DarkRelay.FS_SUB, DarkRelay.GOLD, HORIZONTAL_ALIGNMENT_LEFT, room - 60.0)
-	_text(DarkRelay.ui_font(600), Vector2(x, r.position.y + 66), who_of(play), DarkRelay.FS_BODY, PostGameScreen.team_color(int(play.team)).lightened(0.25), HORIZONTAL_ALIGNMENT_LEFT, room)
+	_text(DarkRelay.ui_font(600), Vector2(x, r.position.y + 66), who_of(play), DarkRelay.FS_BODY, Game.team_color(int(play.team)).lightened(0.25), HORIZONTAL_ALIGNMENT_LEFT, room)
 	_text(get_theme_default_font(), Vector2(x, r.position.y + 90), play.detail, DarkRelay.FS_SMALL, DarkRelay.TEXT_2, HORIZONTAL_ALIGNMENT_LEFT, room)
 	_text(DarkRelay.ui_font(600), Vector2(x, r.position.y + 28), PostGameScreen.clock(play.clock), DarkRelay.FS_SMALL, DarkRelay.TEXT_2, HORIZONTAL_ALIGNMENT_RIGHT, room)
 

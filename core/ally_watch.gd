@@ -55,8 +55,8 @@ func allies() -> Array:
 	if champ == null or not is_instance_valid(champ):
 		return []
 	var out := []
-	for u in Game.units:
-		if is_instance_valid(u) and u != champ and u is Champion and u.team == champ.team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u != champ and u.team == champ.team:
 			out.append(u)
 	return out
 

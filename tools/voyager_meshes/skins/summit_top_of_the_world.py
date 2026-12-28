@@ -18,7 +18,6 @@ from voyagers import o6kit as k
 SNOW, SHADE, ICE, DEEP = "FFFFFF", "A9C6EC", "CDEBFF", "2B4A86"
 ROCK = ("3C4A70", "7083AE", "B2C1DC")
 FLAG, POLE = "FF9A2E", "E9DFC8"
-RED_ROPE = list(range(214, 222))
 
 
 def snow(p, r, at, turn=(0, 0, 0), seed=1, cols=16, drip=.35):

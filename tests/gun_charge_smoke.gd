@@ -149,7 +149,10 @@ func _test_online() -> void:
 	_check(laser.phase == GunCharge.CHARGING, "a puppet's wind-up starts the light")
 	them._windup_left = -1.0
 	them._update_model(DT)
-	_check(laser.phase in [GunCharge.LEAVING, GunCharge.DRAINING], "the end of its wind-up fires it")
+	_check(laser.phase not in [GunCharge.LEAVING, GunCharge.DRAINING], "the end of its wind-up alone doesn't fire it, it may be a cancel")
+	# ClientWorld plays the swing on the server's attack event.
+	them.model.on_attack()
+	_check(laser.phase in [GunCharge.LEAVING, GunCharge.DRAINING], "the attack event fires it")
 	for k in ["Q", "R"]:
 		for i in 60:
 			them._update_model(DT)

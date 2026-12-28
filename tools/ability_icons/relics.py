@@ -4,7 +4,7 @@ Lit Hull style, drawn with the shapes in tools/item_icons/lit_hull.py. Relics ke
 double "spell" rim plus a small gem at the top edge, so they read as their own
 kind of slot next to items and abilities. Accent = the relic's own `color`,
 pushed to neon.
-usage: python3 relics.py <svg_out_dir>   then   node render.js <svg_out_dir> art/relics
+usage: python3 relics.py <svg_out_dir>   then   node ../item_icons/render.js <svg_out_dir> art/relics
 """
 import os
 import sys

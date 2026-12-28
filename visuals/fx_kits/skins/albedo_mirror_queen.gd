@@ -90,9 +90,12 @@ func _around(count: int, r: float, y: float, size: float, step := 0.02) -> Array
 ## middle, and comes back to the first.
 func _star(count: int, r: float, y: float) -> Array:
 	var out := []
+	# A stride of two closes a triangle after just three of six mirrors.
+	var six := [0, 3, 1, 4, 2, 5, 0]
 	var skip := 2 if count % 2 == 1 else (count / 2 - 1 if count > 4 else 1)
 	for i in count + 1:
-		var a := TAU * (i * skip + 0.5) / count
+		var slot: int = six[i] if count == 6 else i * skip
+		var a := TAU * (slot + 0.5) / count
 		out.append(Vector3(sin(a) * r, y, cos(a) * r))
 	return out
 
