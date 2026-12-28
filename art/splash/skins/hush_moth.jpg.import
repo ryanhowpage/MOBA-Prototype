@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/hush_moth.jpg-26c8274a6c6c49d5f582a386e39dbc8
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

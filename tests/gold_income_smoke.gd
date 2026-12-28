@@ -44,11 +44,6 @@ func _champs(team: int) -> Array:
 	return out
 
 
-## What award_gold leaves the champion: all of it (the pool bonus comes on top).
-func _kept(amount: float) -> float:
-	return amount
-
-
 func _zero(cs: Array) -> void:
 	for c in cs:
 		c.gold = 0
@@ -131,12 +126,12 @@ func _run(size: int) -> void:
 	victim.take_damage(9999.0, killer, Unit.DMG_TRUE)
 	await _frames(1)
 	_check(not victim.alive, "the victim died")
-	_check(absf(killer.gold - _kept(r.kill_gold)) <= 1.0, "killer got the kill gold (%d)" % killer.gold)
+	_check(absf(killer.gold - r.kill_gold) <= 1.0, "killer got the kill gold (%d)" % killer.gold)
 	_check(killer.assists == assists_before[0], "killer gets no assist for their own kill")
 	if helpers.is_empty():
 		_check(true, "1v1: no assisters")
 	else:
-		var share := _kept(r.kill_gold * r.assist_gold_share / helpers.size())
+		var share: float = r.kill_gold * r.assist_gold_share / helpers.size()
 		for i in range(1, blue.size()):
 			var c = blue[i]
 			var want := share if helpers.has(c) else 0.0
@@ -164,7 +159,7 @@ func _run(size: int) -> void:
 		victim2.hp = 1.0
 		victim2.take_damage(9999.0, tower, Unit.DMG_TRUE)
 		await _frames(1)
-		_check(absf(blue[1].gold - _kept(r.kill_gold * r.assist_gold_share)) <= 1.0,
+		_check(absf(blue[1].gold - r.kill_gold * r.assist_gold_share) <= 1.0,
 			"the only Voyager who stunned them gets the whole assist share (%d)" % blue[1].gold)
 		_check(blue[0].gold == 0, "a Voyager who didn't fight gets nothing")
 	r.passive_gold = saved_rate

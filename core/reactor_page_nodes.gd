@@ -65,26 +65,6 @@ static func on_takedown(champ, victim, assist: bool) -> void:
 		}, ReactorPage.value(champ, "hot_barrel", "duration"))
 
 
-## Allied Voyager `ally` killed enemy Voyager `victim` (called for every other living ally of the killer).
-static func on_ally_takedown(champ, ally, victim) -> void:
-	pass
-
-
-## Your team killed an epic monster and you took part (relic-gate rules for credit).
-static func on_epic_kill(champ, monster) -> void:
-	pass
-
-
-## One of your own abilities or spells moved you `distance` meters (dash, blink, jump; called once when the move ends).
-static func on_self_moved(champ, distance: float) -> void:
-	pass
-
-
-## You cast ability `a`.
-static func on_ability_cast(champ, a: AbilityData) -> void:
-	pass
-
-
 ## You used utility spell `spell` (SpellData).
 static func on_spell_cast(champ, spell) -> void:
 	if ReactorPage.has(champ, "loud_engine"):
@@ -105,27 +85,12 @@ static func mana_regen_mult(champ) -> float:
 	return 1.0
 
 
-## You spent `amount` mana.
-static func on_mana_spent(champ, amount: float) -> void:
-	pass
-
-
 ## Your recall finished.
 static func on_recall_done(champ) -> void:
 	if ReactorPage.has(champ, "shortcut"):
 		champ.add_timed_stats("reactor_shortcut", {
 			"move_speed_pct": ReactorPage.value(champ, "shortcut", "move_speed_pct"),
 		}, ReactorPage.value(champ, "shortcut", "duration"))
-
-
-## You took the last hit on a jungle camp or Salvage drone.
-static func on_camp_cleared(champ, camp) -> void:
-	pass
-
-
-## You respawned.
-static func on_respawn(champ) -> void:
-	pass
 
 
 ## Server sim, every 0.25 s for each living Voyager with a page.
@@ -183,11 +148,6 @@ static func gold_mult(champ, source_kind: String) -> float:
 	if ReactorPage.has(champ, "prospector") and source_kind in ["camp", "drone"]:
 		return 1.0 + ReactorPage.value(champ, "prospector", "gold_pct")
 	return 1.0
-
-
-## Flat gold added to a reward (e.g. "assist").
-static func bonus_gold(champ, source_kind: String, victim) -> float:
-	return 0.0
 
 
 ## Multiplier on utility spell cooldowns.

@@ -9,32 +9,17 @@ import random
 import bmesh
 import numpy as np
 import vm
+from skins._wild import bare, blend, ramp, rgb
 from vm import Matrix, Vector, lerp, rot, scl, smoothstep, tr
 from voyagers import o6kit as k
 
 LAMP = "FFD27Ag"
 
 
-def rgb(h):
-    return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
-
-
-def blend(a, b, t):
-    t = min(max(t, 0.0), 1.0)
-    return tuple(lerp(x, y, t) for x, y in zip(a, b))
-
-
 def shade(h, by):
     """Color `h` lighter (by > 0) or darker, as "RRGGBB"."""
     c = blend(rgb(h), (1, 1, 1) if by > 0 else (0, 0, 0), abs(by))
     return "".join("%02X" % round(x * 255) for x in c)
-
-
-def ramp(stops, t):
-    """The color at t (0..1) of a list of "RRGGBB"."""
-    t = min(max(t, 0.0), 1.0) * (len(stops) - 1)
-    i = min(int(t), len(stops) - 2)
-    return blend(rgb(stops[i]), rgb(stops[i + 1]), t - i)
 
 
 def rise(low, high, a, b):
@@ -47,16 +32,6 @@ def side(n, off=0.0, x=0.0, y=0.0):
     """A place on a wall: n 0 front, 1 left, 2 back, 3 right, `off` from the
     middle. X runs along the wall and Z out of it."""
     return rot(y=90 * n) @ tr(x, y, off)
-
-
-def bare(pen, bm, color, local=None, flat=False):
-    """Adds a painted piece without the dark outline (small things on others)."""
-    if isinstance(color, str):
-        c = rgb(color)
-        color = lambda co: c
-    if pen.place is not None:
-        local = pen.place @ local if local is not None else pen.place
-    pen.b.add(bm, "rgb:FFFFFF", pen.w, at=pen.at, local=local, flat=flat, color=color)
 
 
 # ---------------------------------------------------------------- buildings

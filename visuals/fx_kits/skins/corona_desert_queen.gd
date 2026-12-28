@@ -69,6 +69,7 @@ func _sunrise(tel: Node3D, r: float, wait: float) -> void:
 
 
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
+	SkinKit.painting = null
 	var r: float = area.radius
 	if rec.key == "corona:W":
 		Desert.heaps(root, [[Vector3.ZERO, Vector3(r * 0.62, r * 0.55, r * 0.62), 0.0]] + Desert.ring_of(9, r * 0.70, Vector3(r * 0.30, r * 0.42, r * 0.30), 0.04), 0.85)

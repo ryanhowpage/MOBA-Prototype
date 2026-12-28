@@ -18,6 +18,9 @@ from dataclasses import dataclass, field
 
 ATTACH_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".zip", ".mp4", ".webm", ".mov"}
 MAX_ATTACH = int(9.5 * 1024 * 1024)
+# The folders the bot reads or writes. The rest of the repo (agents/, gigabytes of pictures and
+# movies) stays off the bot's small disk.
+FOLDERS = ("config", "failed", "feedback", "ops", "outbox", "sent", "status")
 _STAMP = re.compile(r"^(\d{8}-\d{6})-")
 
 
@@ -109,12 +112,37 @@ class Mailbox:
         return subprocess.run(["git", "-C", str(self.path), *args], env=self.env, check=check,
                               capture_output=True, text=True, timeout=120)
 
-    def ensure_clone(self) -> None:
-        if (self.path / ".git").is_dir():
-            return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "clone", "--depth", "50", self.remote, str(self.path)], env=self.env,
+    def _clone(self, path: pathlib.Path) -> None:
+        """A copy with only FOLDERS and none of the other files' contents."""
+        shutil.rmtree(path, ignore_errors=True)  # left over from a clone that was cut short
+        subprocess.run(["git", "clone", "-q", "--depth", "50", "--filter=blob:none", "--sparse",
+                        "-b", self.branch, self.remote, str(path)], env=self.env,
                        check=True, capture_output=True, text=True, timeout=300)
+        subprocess.run(["git", "-C", str(path), "sparse-checkout", "set", *FOLDERS], env=self.env,
+                       check=True, capture_output=True, text=True, timeout=300)
+        # Guessing at renames can download the contents this copy leaves out. It also makes git take
+        # "the last outbox file was posted" for "outbox/ is now called sent/" and stop with a conflict
+        # when a thread adds a file at that moment, which lost the bot's move and posted the file twice.
+        for key in ("merge.renames", "merge.directoryRenames"):
+            subprocess.run(["git", "-C", str(path), "config", key, "false"], check=True, timeout=60)
+
+    def ensure_clone(self) -> None:
+        old = self.path.with_name(self.path.name + ".old")
+        shutil.rmtree(old, ignore_errors=True)
+        if (self.path / ".git").is_dir():
+            if self._git("config", "core.sparseCheckout", check=False).stdout.strip() == "true":
+                return
+            # A full copy from before FOLDERS. Swap it once nothing in it still has to be pushed.
+            if (self._git("status", "--porcelain").stdout.strip()
+                    or self._git("rev-list", f"origin/{self.branch}..HEAD").stdout.strip()):
+                return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        new = self.path.with_name(self.path.name + ".new")
+        self._clone(new)
+        if self.path.exists():
+            self.path.rename(old)
+        new.rename(self.path)
+        shutil.rmtree(old, ignore_errors=True)
 
     def pull(self) -> None:
         self.ensure_clone()
@@ -135,7 +163,8 @@ class Mailbox:
             if self._git("push", "-q", "origin", f"HEAD:{self.branch}", check=False).returncode == 0:
                 return True
             self._git("fetch", "origin", self.branch)
-            self._git("rebase", f"origin/{self.branch}", check=False)
+            if self._git("rebase", f"origin/{self.branch}", check=False).returncode != 0:
+                self._git("rebase", "--abort", check=False)  # or the next push would leave the commit out
         raise RuntimeError("could not push to the mailbox")
 
     # -- folders ------------------------------------------------------------

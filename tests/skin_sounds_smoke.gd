@@ -10,8 +10,8 @@ extends Node3D
 
 const DIR := "res://audio/sfx/skins/"
 ## Sounds a skin can add to a Voyager that has none (or keeps it elsewhere):
-## most passives are quiet, and Quasar's charges and most hums are a skin's own.
-const EXTRA := ["attack", "hit", "loop", "passive", "passive_feed_core"]
+## deaths share the moments/ sounds, most passives are quiet, and Quasar's charges and most hums are a skin's own.
+const EXTRA := ["attack", "death", "hit", "loop", "passive", "passive_feed_core"]
 
 var _failures := 0
 var _played: Array[String] = []

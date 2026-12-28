@@ -87,7 +87,7 @@ func help(_root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 		return false
 	var kit = src.get("abilities") if AbilityFx._ok(src) else null
 	var secs := clampf(kit.E.duration, 0.8, 4.0) if kit is Dictionary and kit.get("E") != null else 2.5
-	var on := AbilityFx.attach_root(u, secs + 0.2)
+	var on := OrbitFx.wear(u, "KesslerShield", secs, true)
 	if on == null:
 		return true
 	BeltFx.ring(on, _plate(), METAL, rec.color, 9, 1.0 * sc, secs, {"speed": 3.0, "from": 3.0, "open": 0.4, "size": 0.5 * sc, "high_at": 1.0 * sc, "rough_y": 0.12, "rough_r": 0.05, "spin": 0.0, "tilt": 0.22, "glow": 0.9})

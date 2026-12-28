@@ -33,14 +33,6 @@ func _release_attack(target) -> void:
 		SalvageHauler.slam(self, target.global_position)
 
 
-## Visual only: the drone's slam (its model has a MonsterAnim, not a
-## CreepAnim).
-func play_strike() -> void:
-	var a := MonsterAnim.of(self)
-	if a != null:
-		a.strike()
-
-
 ## Visual only: the drone's death burst and collapse (HaulerAnim), shown
 ## once. Online the server's "creep_died" event calls this too.
 func show_death() -> void:

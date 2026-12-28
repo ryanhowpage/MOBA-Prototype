@@ -322,10 +322,10 @@ func _pose(delta: float) -> void:
 		_sleeve_r.rotation = Vector3(-0.16 * arm_r.rotation.x - trail, 0, -0.2 * arm_r.rotation.z)
 		_lantern.rotation.x += -0.75 * (arm_r.rotation.x + _staff.rotation.x + torso.rotation.x) + trail
 		_lantern.rotation.z -= 0.75 * (arm_r.rotation.z + _staff.rotation.z)
-	_pose_drones(delta)
+	_pose_drones()
 
 
-func _pose_drones(_delta: float) -> void:
+func _pose_drones() -> void:
 	_drone_ring.position = RING_REST + _ring_off
 	_drone_ring.rotation.y = time * 1.6 + 0.38 * _ring_spin * cast_t()
 	for i in _drones.size():
@@ -504,7 +504,7 @@ func _death_extra(d: float) -> void:
 	_drone_ring.visible = d < 1.0
 	_eye_mat.emission_energy_multiplier = lerpf(2.2, 0.0, clampf(d / 1.0, 0.0, 1.0))
 	_lantern_mat.emission_energy_multiplier = lerpf(2.4, 0.1, clampf(d / 1.0, 0.0, 1.0))
-	_pose_drones(0.0)
+	_pose_drones()
 
 
 func _plant_feet() -> void:

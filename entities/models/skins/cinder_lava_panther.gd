@@ -165,14 +165,3 @@ func _death_extra(d: float) -> void:
 	_blade_mat.emission_energy_multiplier = 2.6 * (1.0 - smoothstep(0.13, 0.42, d))
 	_seam_mat.emission_energy_multiplier = 3.0 * (1.0 - smoothstep(0.32, 0.71, d))
 	_visor_mat.emission_energy_multiplier = 3.5 * (1.0 - smoothstep(0.65, 0.83, d))
-
-
-func on_revive() -> void:
-	super()
-	hips.visible = true
-	hips.scale = Vector3.ONE
-	if fx != null:
-		fx.visible = true
-	var split: Node3D = props["crack"]
-	split.visible = false
-	split.transform = Transform3D.IDENTITY

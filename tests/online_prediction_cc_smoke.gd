@@ -45,6 +45,46 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 
 
+func _test_recast(client: ClientWorld, server: RecordingServer) -> void:
+	var c := NetChampion.new()
+	c.apply_data(load("res://data/meridian.tres"), Game.TEAM_BLUE)
+	c.puppet = true
+	add_child(c)
+	c.net = server
+	client.player = c
+	c.ranks.W = 1
+	c.cooldowns.W = 10.0
+	c.mana = 0.0
+	var closed := server._private_state(c)
+	c._recast_until.W = Game.match_time + 6.0
+	var opened := server._private_state(c)
+	c._recast_until.clear()
+	var peer := {}
+	for state in [closed, closed, opened]:
+		server._private(DedicatedServer._private_changes(peer, state))
+	client._apply_private(server._private_whole)
+	c.grounded_time = 1.0
+	check(not c.cast("W", Vector3.ZERO) and c._recast_until.has("W"), "Grounding blocks the jump but preserves Waypoint")
+	c.grounded_time = 0.0
+	server.last_cast_key = ""
+	check(c.cast("W", Vector3.ZERO) and server.last_cast_key == "W", "Waypoint recast reaches the server on cooldown with no mana")
+	check(c.mana == 0.0 and c.cooldowns.W == 10.0 and not c.can_cast("W"), "A recast spends no mana, keeps the cooldown and closes its window")
+	client._apply_private(opened)
+	var delayed := DedicatedServer._private_changes(peer, opened)
+	server._private(DedicatedServer._private_changes(peer, closed))
+	server._private(delayed)
+	client._apply_private(server._private_whole)
+	check(not c.can_cast("W"), "A late delta cannot reopen a closed window")
+	c.alive = false
+	client._apply_private(opened)
+	check(not c._recast_until.has("W"), "A dead Voyager cannot regain a stale recast")
+	c.alive = true
+	client._apply_private(opened.merged({"match_time": opened.match_time + 6.0}, true))
+	check(not c._recast_until.has("W"), "Expired recasts stay closed")
+	Game.match_time -= 6.0
+	c.free()
+
+
 func _test_charge_snapshots(client: ClientWorld, server: RecordingServer) -> void:
 	var photon := NetChampion.new()
 	photon.apply_data(load("res://data/photon.tres"), Game.TEAM_BLUE)
@@ -189,6 +229,7 @@ func _ready() -> void:
 	check(is_equal_approx(me.armor, base_armor + 40.0), "Private state restores a timed item bonus")
 	client._apply_private(buffed.merged({"timed_stats": {}}, true))
 	check(is_equal_approx(me.armor, base_armor), "A cleared timed bonus leaves the panel")
+	_test_recast(client, client.net)
 	_test_charge_snapshots(client, client.net)
 	client.net.free()
 	client.free()

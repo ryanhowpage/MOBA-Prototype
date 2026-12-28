@@ -3,7 +3,7 @@ extends AccountSideScreen
 ## The main menu's Shop for cosmetics: this week's picks, every skin on its
 ## model, and titles, banners, ward looks and map looks. Skins are bought with
 ## Credits, which are only earned by playing; nothing here takes money. The
-## in-match item shop is ui/shop_window.gd, another thing.
+## in-match item shop is ui/shop_panel.gd, another thing.
 
 signal collection_pressed
 

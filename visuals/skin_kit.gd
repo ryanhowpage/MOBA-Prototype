@@ -223,6 +223,31 @@ static func toned(c: Color) -> Color:
 	return painting.tone(c) if painting != null else c
 
 
+## A delayed draw can run while another effect is being painted. Restore its
+## caller's palette even when this draw used an original, unskinned kit.
+static func draw_with(skin: SkinKit, draw: Callable, args: Array) -> void:
+	var previous := painting
+	painting = skin
+	if draw.is_valid():
+		draw.callv(args)
+	painting = previous
+
+
+## Pieces made after the projectile or dash leaves the caster need the
+## palette from creation, even if another kit is drawing on this frame.
+class Trail extends Node3D:
+	var _skin := SkinKit.painting
+
+	func _process(delta: float) -> void:
+		if SkinKit.painting == _skin:
+			_advance(delta)
+		else:
+			SkinKit.draw_with(_skin, _advance, [delta])
+
+	func _advance(_delta: float) -> void:
+		pass
+
+
 ## The same for a tool's list of colors, given as Colors or "RRGGBB".
 static func toned_all(list: Array) -> Array:
 	if painting == null:

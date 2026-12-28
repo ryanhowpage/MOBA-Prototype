@@ -152,7 +152,7 @@ func _recall_pose(w: float) -> void:
 	var radius := lerpf(1.1 + 0.34 * pulse, 0.67 + 0.16 * sin(PI * rise), point)
 	_core.scale = _core.scale.lerp(Vector3.ONE * radius * (1.0 - 0.997 * wink), w) / hips.scale.x
 	if point * w > 0.48:
-		_core.layers = 1
+		SculptedBody.show_part(_core)
 		_core_mat.emission_energy_multiplier = 12.0
 		if fx != null:
 			fx.visible = false

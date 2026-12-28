@@ -218,31 +218,3 @@ func _next() -> void:
 		_back.stop()
 		_back.modulate.a = 0.0
 		_fading = false)
-
-
-## Jumps straight to clip `i`, `at` seconds in (for screenshots and tests).
-func show_clip(i: int, at := 0.0) -> void:
-	if _clips.is_empty():
-		return
-	_index = posmod(i, _clips.size())
-	_back.stop()
-	_back.modulate.a = 0.0
-	_start(_front, _index)
-	if at > 0.0:
-		_front.stream_position = at
-	_front.modulate.a = 1.0
-	_fading = false
-
-
-func clip_count() -> int:
-	return _clips.size()
-
-
-## Length in seconds of clip `i`, once it has started playing (for tests).
-func clip_length() -> float:
-	return _front.get_stream_length()
-
-
-## The player showing the current clip (for tests).
-func front_player() -> VideoStreamPlayer:
-	return _front

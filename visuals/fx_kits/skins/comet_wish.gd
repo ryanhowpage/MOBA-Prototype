@@ -32,7 +32,6 @@ static func _mist(root: Node3D, f: int, puffs: Array, life := 0.6, thick := 0.3)
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	match rec.ground:
 		"sliver":
@@ -66,7 +65,6 @@ static func _wind(count: int, r: float, tall: float, width: float) -> Array:
 ## Tail Spin: the whole length of his tail goes round, and hooves drum the ring.
 ## Coma Shell's burst: every star he had around him flies off.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var r: float = area.radius
 	if rec.ground == "coma":
@@ -86,7 +84,6 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 
 ## Coma Shell: the wishes people made keep him company while it lasts.
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	Heroes.ring_stars(root, _star(f), 7 + 2 * f, 1.05 * sc, 0.95 * sc, 0.36 * sc, life, 2.4, 0.22)
 	StrandFx.up(root, StrandFx.helix(1.25, 0.7), GLITTER[f], _wind(2, 1.0 * sc, 1.6 * sc, 0.26), life * 1.25, {"spin": 2.4, "wisp": 0.7, "beads": 5.0, "bead_speed": 0.6})
@@ -97,7 +94,6 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 
 ## A wish on its way: a star that spins at the head of a long glitter tail.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	PropFx.play(node, _star(f), 1, HandShots.FLIGHT, 2.0, func(_i: int, t: float) -> Transform3D:
 		return Transform3D(Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, t * 9.0) * Basis.from_scale(Vector3.ONE * w * 1.7), Vector3(0, 0, 0.1)), Heroes.LIT)
@@ -107,14 +103,12 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	RayFx.light(node, GLITTER[f], tails, HandShots.FLIGHT, {"flow": 8.0, "tip": 0.9, "taper": 0.9, "boil": 0.6})
 	node.add_child(AbilityFx.sprite(Color(Color(GLITTER[f][1]), 0.6), w * 1.6, "dot", Vector3.ZERO))
 	PathFx.behind(node, 0.7, func(root: Node3D, _way: Vector3, _n: int) -> void:
-		SkinKit.painting = null
 		Heroes.glitter(root, HOOF[f], 5 + 3 * f, Vector3(0, 0.8, 0), 0.45, -0.4, 0.10, 0.8)
 		if f > 0:
 			Heroes.float_stars(root, _star(f), f, Vector3(0, 0.8, 0), 0.35, 0.1, 0.2, 0.6), 1.0)
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	_stars(root, f, 6 if rec.ground != "longburn" else 10, Vector3.ZERO, 1.2 * sc, 0.5 * sc, 0.34 * sc, 0.75)
 	HandShots.burst(root, GLITTER[f], 7, 1.0 * sc, 0.2, 0.3, 0.0)
@@ -124,7 +118,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 func dash(u, rec: Dictionary) -> bool:
 	if rec.ground != "longburn":
 		return false
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var on := AbilityFx.Follow.new()
 	on.target = u
@@ -146,7 +139,6 @@ func dash(u, rec: Dictionary) -> bool:
 	RayFx.light(on, GLITTER[f], lines, 60.0, {"flow": 9.0, "tip": 0.8, "taper": 0.8, "boil": 0.6})
 	StrandFx.up(on, StrandFx.arc(2.4), GLITTER[f], [[Transform3D(Basis.from_scale(Vector3(0.95, 1, 1.15)), Vector3(0, -0.2, 0.25)), 0.0, 0.36]], 60.0, {"wisp": 0.5})
 	TrackFx.dash(u, 0.62, func(root: Node3D, way: Vector3, n: int) -> void:
-		SkinKit.painting = null
 		Heroes.glitter(root, HOOF[f], 5 + 3 * f, Vector3(0, 0.7, 0), 0.7, -0.4, 0.11, 0.85)
 		if n % 2 == 0:
 			Heroes.float_stars(root, _star(f), 2 + f, Vector3(0, 0.7, 0) - way * 0.2, 0.6, 0.5, 0.28, 0.8), 1.0)
@@ -158,7 +150,6 @@ func dash(u, rec: Dictionary) -> bool:
 func dress(line, root: Node3D, rec: Dictionary) -> bool:
 	if not line is LineHazard:
 		return false
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	var far := maxf(line.length(), 0.4)
 	var wide: float = line.width
@@ -186,7 +177,6 @@ func dress(line, root: Node3D, rec: Dictionary) -> bool:
 
 ## Basic attack: a small star thrown off his brow.
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	PropFx.play(node, _star(f), 1, HandShots.FLIGHT, 1.5, func(_i: int, t: float) -> Transform3D:
 		return Transform3D(Basis(Vector3.RIGHT, -0.8) * Basis(Vector3.BACK, t * 13.0) * Basis.from_scale(Vector3.ONE * 0.38), Vector3.ZERO), Heroes.LIT)
@@ -194,12 +184,10 @@ func bolt(node: Node3D, rec: Dictionary, _u) -> void:
 
 
 func loose(f_: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	HandShots.hoop(f_, GLITTER[Heroes.form(rec)], 0.26, 0.2)
 
 
 func landed(root: Node3D, rec: Dictionary, _u) -> void:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	Heroes.float_stars(root, _star(f), 3 + f, Vector3.ZERO, 0.5, 0.25, 0.18, 0.45)
 	HandShots.burst(root, GLITTER[f], 6, 0.5, 0.13, 0.24, -0.6)
@@ -208,7 +196,6 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 ## He is through the top of the sky. The circle he ran still shines on the
 ## deck, and his tail hangs above it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	Heroes.prints(root, Heroes.hoof(HOOF[f]), Heroes.round_prints(12, 0.95 * sc, 0.5 * sc, 0.35), 1.2, 1.4)
 	RayFx.light(root, GLITTER[f], [[Vector3(0, 1.6, 0) * sc, Vector3(0.3, 6.5, -0.6) * sc, 0.6 * sc, 0.0]], 0.7, {"flow": 6.0, "tip": 0.6, "taper": 0.4, "boil": 0.6})
@@ -220,11 +207,9 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The model folds him into its own paper star, which flutters down and lies
 ## flat at 1.57 s. Glitter falls with it, and then one star goes back up.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	SkinKit.painting = null
 	var f := Heroes.form(rec)
 	Heroes.glitter(root, HOOF[f], 20 + 6 * f, Vector3(0, 1.7, 0) * sc, 0.8 * sc, -1.6 * sc, 0.10, 1.1, 0.5)
 	MomentKit.later(root, 1.6, func() -> void:
-		SkinKit.painting = null
 		_stars(root, f, 8, Vector3(0, 0.15, 0), 1.0 * sc, 0.5 * sc, 0.26 * sc, 1.15)
 		Heroes.hoops(root, GLITTER[f], 1.0 * sc, 0.08, 1, 0.7, 0.0, 0.18, Vector2(0.15, 1.1))
 		PropFx.play(root, _star(f), 1, 1.3, 6.0 * sc, func(_i: int, t: float) -> Transform3D:

@@ -15,10 +15,10 @@ few links glow.
 
 import math
 
-import bmesh
 import vm
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
+from voyagers.o6kit import hazard, prism
 
 HULL = "hull+ink"            # the olive paint
 INKED = "rgb:FFFFFF+ink"     # painted per vertex, like the next three
@@ -84,45 +84,6 @@ def across(r, h, segs=14, bevel=.006):
 def profile(zy, width, w=.006):
     """A plate cut to a side view outline of (z, y) points, `width` across X."""
     return vm.moved(vm.slab(zy, width, w, 1), rot(y=-90))
-
-
-def clip(poly, nx, ny, d):
-    """The part of a convex outline where nx*x + ny*y <= d."""
-    out = []
-    for p, q in zip(poly, poly[1:] + poly[:1]):
-        a, c = nx * p[0] + ny * p[1] - d, nx * q[0] + ny * q[1] - d
-        if a <= 0:
-            out.append(p)
-        if (a < 0 < c) or (c < 0 < a):
-            t = a / (a - c)
-            out.append((lerp(p[0], q[0], t), lerp(p[1], q[1], t)))
-    return out
-
-
-def prism(poly, t):
-    """A thin painted mark: the outline at z = t with its sides down to 0."""
-    bm = bmesh.new()
-    a = [bm.verts.new((x, y, t)) for x, y in poly]
-    c = [bm.verts.new((x, y, 0)) for x, y in poly]
-    bm.faces.new(a)
-    bm.faces.new(list(reversed(c)))
-    for i in range(len(poly)):
-        j = (i + 1) % len(poly)
-        bm.faces.new((a[i], c[i], c[j], a[j]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return bm
-
-
-def hazard(poly, pitch=.07, lean=.8, t=.004, start=0.0):
-    """Slanted warning stripes cut to a convex outline, facing +Z."""
-    us = [x - lean * y for x, y in poly]
-    bits, u = [], min(us) + start
-    while u < max(us):
-        part = clip(clip(poly, 1, -lean, u + pitch * .5), -1, lean, -u)
-        if len(part) > 2:
-            bits.append(prism(part, t))
-        u += pitch
-    return vm.merge(*bits)
 
 
 def streaks(spots, t=.003):

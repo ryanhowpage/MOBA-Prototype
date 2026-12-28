@@ -150,7 +150,7 @@ static func gut_hook(c, a: AbilityData, t) -> void:
 	if crit > 0.0:
 		dmg *= crit
 	AbilityRunner.hit(c, t, dmg, a)
-	c.get_tree().create_timer(maxf(a.stab_delay, 0.01), false).timeout.connect(_second_stab.bind(weakref(c), weakref(t), dmg, a))
+	Game.match_timer(maxf(a.stab_delay, 0.01)).timeout.connect(_second_stab.bind(weakref(c), weakref(t), dmg, a))
 
 
 static func _second_stab(cref: WeakRef, tref: WeakRef, base: float, a: AbilityData) -> void:
@@ -289,7 +289,7 @@ static func tick(c, delta: float) -> void:
 	c.move_target = null
 	_snap(c)
 	if owns(c) and c.hp < c.max_hp:
-		c.hp = minf(c.max_hp, c.hp + c.max_hp * c.data.passive.ride_regen_pct * delta)
+		c.heal(c.max_hp * c.data.passive.ride_regen_pct * delta)
 
 
 # ------------------------------------------------------------------- Bots

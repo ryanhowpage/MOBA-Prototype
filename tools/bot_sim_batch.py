@@ -22,10 +22,16 @@ Options:
   --label TEXT     name for this run on the sim progress dashboard
   --delta          3v3v3 on The Delta: nine random Voyagers a seed, played three
                    times so each team has each base once. An even team wins 33%.
+With --out, each finished match is saved right away to <out>.<id>.partial.jsonl. Run the
+same command again after a stop to play only the missing and failed matches. The file goes
+away once --out is written. The id changes with the settings and the game's files, so a
+rerun on another build starts over and leaves the old matches in their own file.
 Progress goes to sim-progress/<run>.json and the relay dashboard (see sim_progress.py).
 """
 import argparse
+import hashlib
 import json
+import os
 import shlex
 from pathlib import Path
 import subprocess
@@ -46,31 +52,72 @@ def wilson(wins, games, z=1.96):
     return max(0.0, c - h), min(1.0, c + h)
 
 
-def run_one(args, seed, swap, extra_flags=(), rotate=None):
+def read_log(path):
+    """Rows of a one-game-per-line log. Cuts off a last line that was never finished."""
+    rows = []
+    if path.exists():
+        with path.open("rb+") as f:
+            while line := f.readline():
+                if not line.endswith(b"\n"):
+                    f.truncate(f.tell() - len(line))
+                    break
+                rows.append(json.loads(line))
+    return rows
+
+
+def write(path, text):
+    """Replace a file in one step, so a crash never leaves half of it."""
+    temp = path.with_suffix(path.suffix + ".tmp")
+    temp.write_text(text, encoding="utf8")
+    temp.replace(path)
+
+
+def partial_log(args, out):
+    """Where a run keeps its finished matches until `out` is written."""
+    settings = {k: str(v) for k, v in vars(args).items() if k not in ("godot", "jobs", "timeout", "label", "out")}
+    digest = hashlib.sha256(json.dumps(settings, sort_keys=True).encode())
+    for folder, dirs, files in os.walk("."):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for name in sorted(files):
+            path = Path(folder, name)
+            if path.suffix in (".gd", ".tres", ".tscn") or (path.suffix == ".json" and path.parts[0] == "data"):
+                digest.update(path.as_posix().encode() + path.read_bytes())
+    return Path(f"{out}.{digest.hexdigest()[:12]}.partial.jsonl")
+
+
+def run_sim(args, flags):
+    """Plays one match and returns its SIM_JSON summary, or {"error": ...}."""
     cmd = [args.godot, "--headless", "--path", ".", "--fixed-fps", "30",
-           "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes,
-           "--roster-seed=%d" % seed]
-    if swap:
-        cmd.append("--swap-sides")
-    if args.feature:
-        cmd.append("--feature=" + args.feature)
-        if args.solo:
-            cmd.append("--feature-solo")
-    if getattr(args, "decision_log_dir", None):
-        stem = f"seed{seed}" + ("_swap" if swap else "") + (f"_turn{rotate}" if rotate else "")
-        cmd.append(f"--decision-log={args.decision_log_dir.resolve() / (stem + '.dlog')}")
-    cmd.extend(getattr(args, "extra", ()))
-    if rotate is not None:
-        cmd += ["--delta", "--rotate=%d" % rotate]
-    cmd.extend(extra_flags)
+           "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes, *flags]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=args.timeout).stdout
     except subprocess.TimeoutExpired:
-        return {"roster_seed": seed, "swapped": swap, "rotate": rotate or 0, "error": "timeout"}
+        return {"error": "timeout"}
     for line in out.splitlines():
         if line.startswith("SIM_JSON "):
             return json.loads(line[len("SIM_JSON "):])
-    return {"roster_seed": seed, "swapped": swap, "rotate": rotate or 0, "error": "no SIM_JSON line"}
+    return {"error": "no SIM_JSON line", "tail": out[-400:]}
+
+
+def run_one(args, seed, swap, extra_flags=(), rotate=None):
+    flags = ["--roster-seed=%d" % seed]
+    if swap:
+        flags.append("--swap-sides")
+    if args.feature:
+        flags.append("--feature=" + args.feature)
+        if args.solo:
+            flags.append("--feature-solo")
+    if getattr(args, "decision_log_dir", None):
+        stem = f"seed{seed}" + ("_swap" if swap else "") + (f"_turn{rotate}" if rotate else "")
+        flags.append(f"--decision-log={args.decision_log_dir.resolve() / (stem + '.dlog')}")
+    flags.extend(getattr(args, "extra", ()))
+    if rotate is not None:
+        flags += ["--delta", "--rotate=%d" % rotate]
+    flags.extend(extra_flags)
+    r = run_sim(args, flags)
+    if "error" in r:
+        return {"roster_seed": seed, "swapped": swap, "rotate": rotate or 0, "error": r["error"]}
+    return r
 
 
 def main():
@@ -107,7 +154,16 @@ def main():
     seeds = range(args.first, args.first + args.seeds)
     jobs = [(s, False, (), turn) for s in seeds for turn in range(3)] if args.delta \
         else [(s, sw) for s in seeds for sw in (False, True)]
+    log = partial_log(args, args.out) if args.out else None
     results = []
+    if log:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        results = read_log(log)
+        # A job is (seed, swapped), or (seed, False, (), turn) on The Delta.
+        played = {(r["roster_seed"], r["swapped"], r.get("rotate", 0) if args.delta else 0) for r in results}
+        jobs = [j for j in jobs if (j[0], j[1], j[3] if args.delta else 0) not in played]
+        if results:
+            print("Resuming: %d matches already played, %d to go" % (len(results), len(jobs)), flush=True)
     label = args.label or ("featured: " + args.feature if args.feature else "random rosters")
     progress = SimProgress("batch", label, total=len(jobs), jobs=args.jobs,
                            settings={"seeds": args.seeds, "first": args.first, "minutes": args.minutes,
@@ -117,6 +173,9 @@ def main():
         for i, future in enumerate(as_completed(futures)):
             r = future.result()
             results.append(r)
+            if log and "error" not in r:
+                with log.open("a", encoding="utf8") as f:
+                    f.write(json.dumps(r) + "\n")
             tag = "seed %d%s" % (r.get("roster_seed", -1), " swapped" if r.get("swapped") else " turn %d" % r["rotate"] if r.get("rotate") else "")
             if "error" in r:
                 line = "%s: %s" % (tag, r["error"])
@@ -197,9 +256,9 @@ def main():
                                                          100 * row["win_rate"], 100 * row["low"], 100 * row["high"]))
         print("\nITEMS_JSON " + json.dumps(item_table))
     if args.out:
-        with open(args.out, "w") as f:
-            json.dump({"sims": results, "per_team_per_game": means, "side_wins": side_wins, "table": table,
-                       "items": item_table if slots else []}, f, indent=1)
+        write(Path(args.out), json.dumps({"sims": results, "per_team_per_game": means, "side_wins": side_wins,
+                                          "table": table, "items": item_table if slots else []}, indent=1))
+        log.unlink(missing_ok=True)
     return 0
 
 

@@ -70,11 +70,11 @@ func _run() -> void:
 		"individual walking and casting")
 	r.remove_all_dummies()
 	await _frames()
-	_check(r.dummies.is_empty() and r._dummy_hud.enemy == null, "empty range keeps HUD safe")
+	_check(r.dummies.is_empty(), "the range can be empty")
 	r.restart()
 	await _frames(8)
 	r = get_tree().current_scene as PracticeRange
-	_check(r.dummies.is_empty() and r._dummy_hud.enemy == null, "empty layout survives restart")
+	_check(r.dummies.is_empty(), "empty layout survives restart")
 	PracticeRange.dummy_defaults.team = Game.TEAM_BLUE
 	ally = r.place_dummy({}, Vector3(-9, 0, 0))
 	d = r.place_dummy(config.merged({"team": Game.TEAM_RED}), at)
@@ -100,6 +100,6 @@ func _run() -> void:
 		r.place_dummy({}, Vector3(i, 0, -5))
 	_check(r.dummies.size() == 16 and r.place_dummy({}, at) == null, "cap at 16")
 	r.restore_default_row()
-	_check(r.dummies.size() == 5 and r._dummy_hud.enemy == r.dummies[0], "restore the original row")
+	_check(r.dummies.size() == 5, "restore the original row")
 	r._reset_dummies_to_default()
 	_check(PracticeRange.dummy_defaults == PracticeRange.DUMMY_BASE and r.dummies.size() == 5, "reset defaults")

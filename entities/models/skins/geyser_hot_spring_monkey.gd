@@ -164,8 +164,3 @@ func _death_extra(d: float) -> void:
 		fruit.position = _body.transform.affine_inverse() * p
 		fruit.rotation.x = drop * 5.1
 	_frost.visible = false
-
-
-func on_revive() -> void:
-	super()
-	props["bubble"].visible = false

@@ -13,6 +13,6 @@ shop_classes = PackedStringArray("Assassin", "Mage", "Tank", "Warden", "Enchante
 cost = 850
 recipe = ["amplifying_shard", "sapphire_shard"]
 identity = "Energy and mana"
-description = "A flux cell banked against a charge cell.\n\nAdvanced item: builds into Fusion Lattice and Ion Lance."
+description = "A flux cell banked against a charge cell."
 ability_power = 22.0
 max_mana = 300.0

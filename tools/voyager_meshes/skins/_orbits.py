@@ -93,12 +93,6 @@ def wrap(d0, d1, rows, thick=.016, cols=8, cz=0.0, cut=None):
     return sheet(grid, thick)
 
 
-def jagged(seed, deep, cols, v0=.5):
-    """cut() for wrap(): a torn lower edge."""
-    r = np.random.default_rng(seed).uniform(-1, 1, cols + 1)
-    return lambda u, v: float(r[int(round(u * cols))]) * deep * max(0, (v - v0) / (1 - v0))
-
-
 def arc(r, a0, a1, wide, high, n=12, lift=0.0, squash=1.0):
     """A piece of a flat ring round Y, its section a box: `wide` across,
     `high` tall. Angles in degrees, 0 along +X."""
@@ -217,11 +211,6 @@ def visor_line(s, yaw0, yaw1, up, color, r=.177, w=.006, bow=0.0, at=(0, .012, -
         a, e = math.radians(lerp(yaw0, yaw1, t)), math.radians(up + bow * math.sin(math.pi * t))
         pts.append(Vector(at) + Vector((math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e))) * r)
     s.on("head").add(vm.tube(pts, w, 5, [w * (.4 if i in (0, 10) else 1) for i in range(11)]), color)
-
-
-def counts(b):
-    """Triangles so far (before the outline)."""
-    return sum(sum(len(f.verts) - 2 for f in p["bm"].faces) for p in b.pieces)
 
 
 # ------------------------------------------------------------------ cloth

@@ -274,6 +274,8 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 ## arena, see RelayArena.floor_material) and a raised outer lip, so it never
 ## reads as lane or jungle deck. Both are visual only: units walk over them.
 static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay := false) -> void:
+	if not Game.presentation:
+		return
 	var pad := MeshInstance3D.new()
 	var hex := CylinderMesh.new()
 	hex.radial_segments = 6
@@ -301,15 +303,14 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(rim)
 	# Slow motes circling the rim (the marker style of visuals/npc_cue.gd).
-	if Game.presentation:
-		var motes := Node3D.new()
-		motes.name = "PitMotes"
-		motes.position = pos
-		parent.add_child(motes)
-		var p := NpcFx._emit(motes, {"pos": Vector3(0, 0.08, 0), "col": Color(PIT_GLOW, 0.7), "amount": 10, "life": 3.0,
-			"ring": [r * 0.9, r], "speed": 0.12, "dir": Vector3.UP, "spread": 10.0, "size": 0.18, "damping": 0.0})
-		p.tangential_accel_min = 0.3
-		p.tangential_accel_max = 0.45
+	var motes := Node3D.new()
+	motes.name = "PitMotes"
+	motes.position = pos
+	parent.add_child(motes)
+	var p := NpcFx._emit(motes, {"pos": Vector3(0, 0.08, 0), "col": Color(PIT_GLOW, 0.7), "amount": 10, "life": 3.0,
+		"ring": [r * 0.9, r], "speed": 0.12, "dir": Vector3.UP, "spread": 10.0, "size": 0.18, "damping": 0.0})
+	p.tangential_accel_min = 0.3
+	p.tangential_accel_max = 0.45
 
 	var l := Label3D.new()
 	l.text = label

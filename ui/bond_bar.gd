@@ -6,7 +6,6 @@ extends HBoxContainer
 
 const GOLD := DarkRelay.GOLD
 const DIM := Color(DarkRelay.TEXT_2, 0.8)
-const KIND_TEXT := {"proximity": "Proximity bond", "passive": "Passive bond", "combo": "Combo bond"}
 
 const TEMPLATE_NAMES := {"crew": "Crossfire", "echo": "Ult Echo"}
 const ICONS := preload("res://ui/bond_icons.gd")
@@ -21,7 +20,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Shows the bond rows and highlights each combo that recently fired.
+## Shows the bond rows and highlights each bond that recently fired.
 func show_rows(rows: Array, flashes: Dictionary) -> void:
 	visible = not rows.is_empty()
 	if rows.size() != _chips.size():
@@ -40,18 +39,8 @@ func show_rows(rows: Array, flashes: Dictionary) -> void:
 static func tooltip_for(row: Array) -> String:
 	var kind: String = row[1]
 	var on: bool = row[2]
-	if ICONS.SHAPES.has(kind):
-		var status := "Formed" if kind == "squad" else ("Ready" if on else "On cooldown")
-		return "%s\n%s · %s\n%s\n%s" % [row[0], TEMPLATE_NAMES.get(kind, kind.capitalize()), row[5], row[4], status]
-	var state := ""
-	match kind:
-		"combo":
-			state = "Ready" if on else "On cooldown"
-		"proximity":
-			state = "On: %s is close" % row[5] if on else "Off: stay near %s" % row[5]
-		_:
-			state = "On" if on else "Off: in combat"
-	return "%s\n%s with %s\n%s\n%s" % [row[0], KIND_TEXT.get(kind, "Bond"), row[5], row[4], state]
+	var status := "Formed" if kind == "squad" else ("Ready" if on else "On cooldown")
+	return "%s\n%s · %s\n%s\n%s" % [row[0], TEMPLATE_NAMES.get(kind, kind.capitalize()), row[5], row[4], status]
 
 
 ## One bond: kind icon and name, with a tooltip.
@@ -65,15 +54,15 @@ class BondChip extends Control:
 		custom_minimum_size = Vector2(80, H)
 
 	func set_row(r: Array, f: float) -> void:
-		var changed: bool = r != row or f != flash
+		if r == row and f == flash:
+			return
 		row = r
 		flash = f
 		tooltip_text = BondBar.tooltip_for(r)
 		var font := get_theme_default_font()
 		var w := font.get_string_size(str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		custom_minimum_size = Vector2(w + H + 14.0, H)
-		if changed:
-			queue_redraw()
+		queue_redraw()
 
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return DarkRelay.tooltip(for_text)
@@ -90,31 +79,8 @@ class BondChip extends Control:
 		box.bg_color = Color(DarkRelay.UI_BG, 0.85)
 		draw_style_box(box, Rect2(Vector2.ZERO, size))
 		var c := Vector2(H * 0.5 + 3.0, size.y * 0.5)
-		_icon(str(row[1]), c, 6.0, col)
+		BondBar.ICONS.draw(self, str(row[1]), c, 6.0, col)
 		var font := get_theme_default_font()
 		var p := Vector2(H + 6.0, size.y * 0.5 + 5.0)
 		draw_string_outline(font, p, str(row[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0))
 		draw_string(font, p, str(row[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
-
-	func _icon(kind: String, c: Vector2, r: float, col: Color) -> void:
-		if BondBar.ICONS.SHAPES.has(kind):
-			BondBar.ICONS.draw(self, kind, c, r, col)
-			return
-		match kind:
-			"proximity":
-				# Two Voyagers linked within range.
-				draw_arc(c, r, 0.0, TAU, 20, Color(col, 0.6), 1.0)
-				draw_line(c + Vector2(-r * 0.55, 0), c + Vector2(r * 0.55, 0), col, 1.5)
-				draw_circle(c + Vector2(-r * 0.55, 0), 2.2, col)
-				draw_circle(c + Vector2(r * 0.55, 0), 2.2, col)
-			"passive":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, 0),
-						c + Vector2(0, r), c + Vector2(-r * 0.8, 0)]), col)
-			_:
-				# Combo: a four-point spark.
-				var pts := PackedVector2Array()
-				for i in 8:
-					var ang := i * TAU / 8.0 - PI / 2.0
-					var rr := r if i % 2 == 0 else r * 0.35
-					pts.append(c + Vector2(cos(ang), sin(ang)) * rr)
-				draw_colored_polygon(pts, col)

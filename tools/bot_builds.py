@@ -17,19 +17,19 @@ from pathlib import Path
 import re
 import time
 
-from bot_sim_batch import run_one, wilson
+from bot_sim_batch import read_log, run_one, wilson, write
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 CATALOG = "bot_build_candidates.json"
 WEIGHTS = "bot_build_weights.json"
 
-
-def write(path, text):
-    if path.resolve().is_relative_to(DATA):
-        raise ValueError("Choose an output directory outside data/")
-    temp = path.with_suffix(path.suffix + ".tmp")
-    temp.write_text(text, encoding="utf8")
-    temp.replace(path)
+# A focused passive build for each role, kept beside the four generated swaps.
+PASSIVE_PATHS = {
+    "kite": "recon_sidearm fleet_greaves hairtrigger_carbine overclock_rail deadeye_scope hullbreaker_lance armor_breaker",
+    "ion": "apprentice_tome focus_greaves zenith_orb nova_lattice blazing_codex wellspring_orb pulsar_focus",
+    "sharkbite": "leech_coil overcharge_greaves leech_core thermite_codex chrono_charm blazing_codex last_stand_aegis",
+    "hush": "leech_coil overcharge_greaves nightfall_shard void_siphon blazing_codex chrono_charm umbral_lens",
+}
 
 
 def fields(path):
@@ -77,13 +77,6 @@ def candidates():
             return False
         return "active" not in items[item] or sum("active" in items[i] for i in ids) < limit
 
-    # Keep the four generated swaps and add a focused passive build for each role.
-    passive_paths = {
-        "kite": "recon_sidearm fleet_greaves hairtrigger_carbine overclock_rail deadeye_scope hullbreaker_lance armor_breaker",
-        "ion": "apprentice_tome focus_greaves zenith_orb nova_lattice blazing_codex wellspring_orb pulsar_focus",
-        "sharkbite": "leech_coil overcharge_greaves leech_core thermite_codex chrono_charm blazing_codex last_stand_aegis",
-        "hush": "leech_coil overcharge_greaves nightfall_shard void_siphon blazing_codex chrono_charm umbral_lens",
-    }
     result = {}
     for voyager, builds in sorted(paths.items()):
         options = result[voyager] = []
@@ -121,8 +114,8 @@ def candidates():
             count += add(ids[:pos] + [k] + ids[pos+1:], False)
             if count == 4:
                 break
-        if voyager in passive_paths:
-            add(passive_paths[voyager].split(), False)
+        if voyager in PASSIVE_PATHS:
+            add(PASSIVE_PATHS[voyager].split(), False)
     return result
 
 
@@ -175,19 +168,6 @@ def report(catalog, weights, stats):
     return "\n".join(lines) + "\n"
 
 
-def read_log(path):
-    cache = {}
-    if path.exists():
-        with path.open("rb+") as f:
-            while line := f.readline():
-                if not line.endswith(b"\n"):
-                    f.truncate(f.tell() - len(line))
-                    break
-                row = json.loads(line)
-                cache[row["seed"], row["side"]] = row
-    return cache
-
-
 def learn(args, catalog):
     deadline = time.monotonic() + args.hours * 3600
     log = args.out / "games.jsonl"
@@ -199,7 +179,7 @@ def learn(args, catalog):
             raise ValueError("Candidate set or experiment settings changed")
     elif checkpoint.exists() or log.exists() or (args.out / WEIGHTS).exists():
         raise ValueError("Use --resume or a new directory")
-    cache = read_log(log)
+    cache = {(row["seed"], row["side"]): row for row in read_log(log)}
     completed = []
     batch = 0
     weights_path = args.out / WEIGHTS
