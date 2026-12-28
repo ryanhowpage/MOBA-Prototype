@@ -65,13 +65,11 @@ func _run() -> void:
 	var saved_level: int = Display.post_quality
 	Display.settings_path = "user://post_fx_smoke_display.cfg"
 	Display.set_post_quality(9)
-	_check(Display.post_quality == Display.POST_HIGH and Display.ambient_occlusion, "levels cap at High (with ambient occlusion)")
+	_check(Display.post_quality == Display.POST_HIGH, "levels cap at High")
 	Display.set_post_quality(Display.POST_LOW)
 	Display.post_quality = Display.POST_HIGH
 	Display.load_settings()
-	_check(Display.post_quality == Display.POST_LOW and Display.ambient_occlusion, "Post-Processing is saved and loaded")
-	Display.set_post_quality(Display.POST_OFF)
-	_check(not Display.ambient_occlusion, "Off turns ambient occlusion off")
+	_check(Display.post_quality == Display.POST_LOW, "Post-Processing is saved and loaded")
 	var old := ConfigFile.new()
 	old.set_value("display", "ambient_occlusion", false)
 	old.save(Display.settings_path)

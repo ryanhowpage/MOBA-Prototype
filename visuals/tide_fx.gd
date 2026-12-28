@@ -21,7 +21,9 @@ class Wave extends MeshInstance3D:
 	func _process(delta: float) -> void:
 		age += delta
 		mat.set_shader_parameter("age", age)
-		visible = age < life
+		if age >= life:
+			visible = false
+			set_process(false)
 
 
 ## Rolls a wave `tall` meters high from `r_from` to `r_to` meters around `root`

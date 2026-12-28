@@ -96,6 +96,11 @@ def slack(r, form):
     return room(r, mix(chain(r, 0.18, [(0, 80), (0.18, 30)], 1800, 1.0) * 0.8, at(knuckle(r, 0.7, 0.3), 0.06) * 0.9, at(chuff(r, 0.7), 0.07) * 0.5), "tight")
 
 
+@each("passive_ram", "hit", 1, (1,))
+def ram(r, form):
+    return room(r, mix(pistons(r, 0.3, 0.09, 0.07, 1.1) * 0.7, knuckle(r, 1.25, 0.6) * 1.1, at(spring(r, 104, 0.4), 0.05) * 0.6), "deck")
+
+
 @each("fall", "land", 1, (2,))
 def fall(r, form):
     # The wheels lock and shriek, he slides to 0.66 s and jerks to a stop by 0.77 s, sinks with a sigh

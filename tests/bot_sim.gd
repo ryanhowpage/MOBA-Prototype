@@ -23,6 +23,8 @@ extends Node
 ## that arrived, in order (finished combines included), for item timing stats.
 ##   --build-weights=PATH (sim-only provisional scores for teams with learned_builds enabled)
 ##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
+##   --knockout=N (3v3v3: red is knocked out at N game minutes, to look at the
+##   final duel without waiting for one)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
 ##
@@ -104,6 +106,10 @@ var _beacon_open_samples := 0
 var _deaths_outnumbered := 0
 var _outnumbered_by_team := [0, 0, 0]
 var _team_metrics := false
+## 3v3v3: from the first knockout on, how the two lanes that led to the team
+## that is out (the side lane) are played. See _sample_duel.
+var _knockout := -1.0
+var _duel := {}
 ## --trace=S: a line every S game seconds on what each bot is doing.
 var _trace := 0.0
 var _trace_next := 0.0
@@ -162,6 +168,8 @@ func _ready() -> void:
 			_size_set = true
 		elif a.begins_with("--trace-adv="):
 			_trace_adv = a.get_slice("=", 1).to_float()
+		elif a.begins_with("--knockout="):
+			_knockout = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--trace="):
 			_trace = a.get_slice("=", 1).to_float()
 		elif a == "--verbose" or a.begins_with("--verbose="):
@@ -203,7 +211,7 @@ func _start() -> void:
 		get_tree().node_added.connect(_seed_sim_bot)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
-	if _delta and "mode" in setup:
+	if _delta:
 		setup.mode = 1  # MatchSetup.Mode.THREE_TEAMS
 		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
@@ -235,9 +243,9 @@ func _start() -> void:
 		Crits.reset(_simulation_seed)
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
+	Game.team_eliminated.connect(_on_team_out)
 	if Game.team_systems != null:
 		Game.team_systems.drones_spawned.connect(func(_count): _pack_spawned = Game.match_time)
-	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
 		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
 	var decisions: DecisionLog
@@ -284,7 +292,7 @@ func _seed_sim_bot(node: Node) -> void:
 
 ## Team indices playing this match.
 func _teams() -> Array:
-	return Game.teams() if Game.has_method("teams") else [0, 1]
+	return Game.teams()
 
 
 ## --verbose: one line a minute on pools, the gate and each team's call.
@@ -321,6 +329,31 @@ func _record_pack_lifetime() -> void:
 		_pack_spawned = -INF
 
 
+func _on_team_out(t: int, by: int) -> void:
+	if _duel.is_empty():
+		_duel = {"out": t, "by": by, "start_min": snappedf(Game.match_time / 60.0, 0.01), "alive_samples": [0, 0, 0],
+			"side_samples": [0, 0, 0], "side_cs": [0, 0, 0], "side_structures_lost": [0, 0, 0], "other_structures_lost": [0, 0, 0],
+			"level": _avg_by_team("level"), "gold": _avg_by_team("gold_earned")}
+
+
+## True on the plating of a lane the map built toward the team that is out.
+func _on_side(p: Vector3) -> bool:
+	for l in Game.map_info["lanes"]:
+		if l.has_team(_duel.out) and l.distance_to(p) <= l.width * 0.5 + 3.0:
+			# Not inside the base the two lanes of a surviving team share.
+			var home: int = l.enemy_of(_duel.out)
+			return l.team_progress(home, p) > 12.0
+	return false
+
+
+func _sample_duel(champs: Array) -> void:
+	for c in champs:
+		if c.alive and c.team != _duel.out:
+			_duel.alive_samples[c.team] += 1
+			if _on_side(c.global_position):
+				_duel.side_samples[c.team] += 1
+
+
 func _on_unit_died(u, killer) -> void:
 	if u is SalvageDrone and Game.team_systems != null and Game.team_systems.drones_alive() == 0:
 		_record_pack_lifetime()
@@ -344,6 +377,8 @@ func _on_unit_died(u, killer) -> void:
 	if is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
+	if not _duel.is_empty() and u is Minion and kc != null and _on_side(u.global_position):
+		_duel.side_cs[kc.team] += 1
 	if u.is_structure and u.team >= 0 and u.team < 3:
 		if u is Tower:
 			_towers_lost[u.team] += 1
@@ -351,6 +386,8 @@ func _on_unit_died(u, killer) -> void:
 		if _first_structure < 0.0:
 			_first_structure = Game.match_time
 		_structure_log.append({"t": Game.match_time, "team": u.team})
+		if not _duel.is_empty() and u.team != _duel.out:
+			_duel["side_structures_lost" if _on_side(u.global_position) else "other_structures_lost"][u.team] += 1
 	if u.is_champion:
 		var source = u.death_finisher
 		if is_instance_valid(source) and source.is_pet:
@@ -413,7 +450,7 @@ func _live_objectives() -> Array:
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	if ts != null:
 		if ts.drones_alive() > 0:
-			var pit: Vector3 = ts.drone_pit() if ts.has_method("drone_pit") else pits.get("salvage", Vector3.ZERO)
+			var pit: Vector3 = ts.drone_pit()
 			out.append({"key": "drones%d" % ts.drone_packs_spawned, "pos": pit})
 		if ts.gate_state in ["ready", "fight"]:
 			out.append({"key": "gate%d" % (ts.gate_wins[0] + ts.gate_wins[1]) + ts.gate_state, "pos": pits.get("relay", Vector3.ZERO)})
@@ -432,6 +469,10 @@ func _live_objectives() -> Array:
 func _sample() -> void:
 	var now: float = Game.match_time
 	var champs := _champs()
+	if _knockout >= 0.0 and now >= _knockout * 60.0 and Game.team_count == 3 and Game.eliminated.is_empty():
+		Game.eliminate_team(Game.TEAM_RED, Game.TEAM_BLUE)
+	if not _duel.is_empty():
+		_sample_duel(champs)
 	if _trace_adv > 0.0 and now >= _trace_next:
 		_trace_next = now + _trace_adv
 		var alive := [0, 0, 0]
@@ -718,6 +759,9 @@ func _report(wall_s: float) -> String:
 		"won_fights_converted": converted,
 		"tower_deaths": _tower_deaths,
 	}
+	if not _duel.is_empty():
+		_duel["minutes"] = snappedf(minutes - _duel.start_min, 0.01)
+		summary["final_duel"] = _duel
 	if _team_metrics:
 		summary["deaths_outnumbered_by_team"] = _outnumbered_by_team.slice(0, nt)
 	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, deaths_by %s, stray_credited %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
@@ -924,7 +968,7 @@ func _inventories() -> Array:
 		if st != null:
 			row["gold"] = int(st.gold_earned)
 			row["damage_to_voyagers"] = int(st.damage_to_champions_total())
-			row["damage_taken"] = int(st.damage_taken_total())
+			row["damage_taken"] = int(MatchStats._sum(st.damage_taken))
 			row["damage_to_structures"] = int(st.damage_to_structures)
 			row["healing_allies"] = int(st.healing_allies)
 			row["shielding_allies"] = int(st.shielding_allies)

@@ -196,7 +196,7 @@ func _delta() -> void:
 	var r := DELTA.reactor
 	var steps := [["Break A Core", "Its two Core towers have to fall first."],
 		["That Team Is Out", "No more respawns, minions or towers. Each player on the team that did it gets %d gold." % DELTA.elimination_gold],
-		["The Other Two Fight On", "Every wave is super minions, and buildings take %s more damage." % BroadcastStats.percent(DELTA.final_duel_structure_damage_mult - 1.0)]]
+		["The Other Two Fight On", "Super minions on the lane they share, one long side lane through the empty base, and buildings take %s more damage." % BroadcastStats.percent(DELTA.final_duel_structure_damage_mult - 1.0)]]
 	const X := 876.0
 	const W := DESIGN.x - X - EDGE
 	for i in 3:

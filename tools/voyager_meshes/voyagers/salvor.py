@@ -16,6 +16,7 @@ import math
 import vm
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
+from voyagers.o6kit import curve
 
 SUIT = "hull+ink"
 DARK = "trim+ink"
@@ -55,17 +56,6 @@ def fine(rings, step=.030):
         n = max(1, round(abs(b[0] - a[0]) / step))
         out += [tuple(lerp(p, q, i / n) for p, q in zip(a, b)) for i in range(1, n + 1)]
     return out
-
-
-def smooth(pts, n=3):
-    """A curve through every point (Catmull-Rom), n steps between two."""
-    p = [pts[0], *pts, pts[-1]]
-    out = []
-    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
-        for i in range(n):
-            t = i / n
-            out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    return out + [pts[-1]]
 
 
 # ------------------------------------------------------------------ helmet
@@ -364,7 +354,7 @@ def grip(b):
     # From the drum over the shoulder: held by the back at one end, the arm at the other.
     m = b.mat("torso").inverted() @ b.mat("arm_r")
     start = [Vector((-.300, .655, -.330)), Vector((-.305, .735, -.240)), Vector((-.325, .790, -.120))]
-    whole = smooth(start + [m @ p for p in line])
+    whole = curve(start + [m @ p for p in line])
 
     def rule(co):
         t = smoothstep(-.26, -.06, co[2]) if co[1] > .60 else 1.0

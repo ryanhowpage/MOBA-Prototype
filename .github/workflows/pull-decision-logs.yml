@@ -67,7 +67,9 @@ jobs:
           chmod 600 ~/.ssh/mailbox
           ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
           export GIT_SSH_COMMAND="ssh -i ~/.ssh/mailbox -o BatchMode=yes -o IdentitiesOnly=yes"
-          git clone --depth 1 git@github.com:ryanhowpage/relay-mailbox.git mailbox
+          # Only the folder this job writes to: the whole mailbox is gigabytes.
+          git clone -q --depth 1 --filter=blob:none --sparse git@github.com:ryanhowpage/relay-mailbox.git mailbox
+          git -C mailbox sparse-checkout set agents/data/fight-v1-server
 
       - name: Pull new decision logs
         if: steps.ready.outputs.ok == 'true'

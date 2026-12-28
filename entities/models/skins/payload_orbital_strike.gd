@@ -32,7 +32,7 @@ func _pose(delta: float) -> void:
 		_sats.rotation = RING_TILT
 		return
 	_reset_lift()
-	var run := minf(stride_scale, 1.0)
+	var run := minf(stride_scale, 1.0 - idle_weight())
 	var lag := gait_wave(-0.6)
 	var spell := cast_env() if cast_pulse > 0.0 else 0.0
 	var free := 1.0 - ease01(4.0 * maxf(maxf(windup_blend, attack_kick), spell))
@@ -103,7 +103,10 @@ func _recall_pose(w: float) -> void:
 	hips.rotation = hips.rotation.lerp(Vector3.ZERO, w)
 	torso.rotation = torso.rotation.lerp(Vector3(0.14 * check, -0.11 * wave, 0.083 * wave), w)
 	head.rotation = head.rotation.lerp(Vector3(-0.38 * (1.0 - plant) + 0.85 * check - 0.17 * board, 0.43 * check, 0), w)
-	var high := Vector3(0.46 + 0.64 * wave, 0.86, 0.13)
+	var high := Vector3(0.46 + 0.64 * wave, 0.86, 0.32)
+	# Approach the overhead wave via the front so the shoulder never
+	# has to choose between two opposite half turns.
+	_direct(arm_l, Vector3(0.14, 0.0, 1.0), sin(PI * raise * w))
 	_direct(arm_l, high, raise * w)
 	_direct(arm_l, Vector3(0.37, -0.92, 0.24), plant * w)
 	_direct(arm_l, Vector3(-0.46, -0.18, 0.72), check * w)

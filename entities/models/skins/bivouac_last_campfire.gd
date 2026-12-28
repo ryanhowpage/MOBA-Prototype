@@ -208,12 +208,3 @@ func _death_extra(d: float) -> void:
 	_paw_l.rotation.x -= 0.31 * settle
 	_paw_r.rotation.x -= 0.31 * settle
 	_lantern.scale = Vector3.ONE * (1.0 - (-0.18 if form == 3 else 0.71) * settle)
-
-
-func on_revive() -> void:
-	super()
-	props["camp"].visible = false
-	hips.scale = Vector3.ONE
-	_lantern.scale = Vector3.ONE
-	for shade in _shades:
-		shade.scale = Vector3.ONE

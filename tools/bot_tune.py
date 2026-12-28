@@ -13,10 +13,9 @@ import re
 import shutil
 import statistics
 import subprocess
-from tempfile import NamedTemporaryFile
 import time
 
-from bot_sim_batch import run_one, wilson
+from bot_sim_batch import read_log, run_one, wilson, write
 from sim_progress import SimProgress
 
 
@@ -81,19 +80,9 @@ class Games:
         if path.exists() and json.loads(path.read_text()) != manifest:
             raise ValueError("Experiment settings changed. Choose a new output directory.")
         path.write_text(json.dumps(manifest, indent=2))
-        if self.path.exists():
-            with self.path.open("rb+") as f:
-                while True:
-                    start = f.tell()
-                    line = f.readline()
-                    if not line:
-                        break
-                    if not line.endswith(b"\n"):
-                        f.truncate(start)
-                        break
-                    row = json.loads(line)
-                    row["score"] = score(row["game"], row["side"], self.weights)
-                    self.cache[row["candidate"], row["seed"], row["side"]] = row
+        for row in read_log(self.path):
+            row["score"] = score(row["game"], row["side"], self.weights)
+            self.cache[row["candidate"], row["seed"], row["side"]] = row
 
     def play(self, values, seeds):
         ident = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
@@ -294,21 +283,13 @@ def nightly(args, started, settings, current, best, games, rounds, promoted, not
     payload = json.dumps(digest, indent=2, allow_nan=False) + "\n"
     for path in destinations:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile(mode="w", encoding="utf8", dir=path.parent, delete=False) as f:
-            temp = Path(f.name)
-            f.write(payload)
-        try:
-            temp.replace(path)
-        finally:
-            temp.unlink(missing_ok=True)
+        write(path, payload)
 
 
 def save_checkpoint(path, settings, completed, best, rng, stage, promoted, promoted_round):
     state = dict(settings=settings, completed=completed, best=best, rng=rng.getstate(),
                  stage=stage, promoted=promoted, promoted_round=promoted_round)
-    with NamedTemporaryFile(mode="w", encoding="utf8", dir=path.parent, delete=False) as f:
-        json.dump(state, f)
-    Path(f.name).replace(path)
+    write(path, json.dumps(state))
 
 
 def load_checkpoint(args, settings):

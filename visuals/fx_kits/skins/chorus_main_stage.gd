@@ -267,7 +267,7 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 		for s in [-1.0, 1.0]:
 			MomentKit.later(root, 0.05 + 0.30 * i + 0.12 * maxf(s, 0.0), func() -> void:
 				AbilityFx.particles(root, {"tex": "spark", "col": Color(GOLD[1]), "size": 0.16, "amount": 12, "life": 0.45, "pos": Vector3(0.62 * s, 0.9, 0.1) * sc,
-					"dir": Vector3(s, 0.8, 0), "spread": 40.0, "speed": 3.2, "g": Vector3(0, -8, 0), "once": true}))
+					"dir": Vector3(s, 0.8, 0), "spread": 40.0, "speed": 3.2, "gravity": Vector3(0, -8, 0), "once": true}))
 	MomentKit.later(root, gone + 0.25, func() -> void:
 		PuffFx.burst(root, Color("4A4458"), Color("8C86A0"), PuffFx.ring(9, 0.6 * sc, 0.8 * sc, 1.6, 0.5), 0.9, 0.6)
 		_confetti(root, 16, 0.4 * sc, 1.0 * sc, 1.3)

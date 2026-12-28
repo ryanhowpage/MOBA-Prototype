@@ -74,8 +74,14 @@ class Seat extends Control:
 		picture.queue_redraw()
 		queue_redraw()
 
+	func _label_size(px: int) -> int:
+		return maxi(9, roundi(px * unit_scale))
+
+	func _chip_text_width(text: String) -> float:
+		return get_theme_default_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _label_size(11)).x
+
 	func label(at: Vector2, text: String, px: int, color: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-		draw_string(get_theme_default_font(), at, text, align, width, maxi(9, roundi(px * unit_scale)), color)
+		draw_string(get_theme_default_font(), at, text, align, width, _label_size(px), color)
 
 	func _draw() -> void:
 		var s := unit_scale
@@ -83,14 +89,13 @@ class Seat extends Control:
 		var h := size.y
 		var bottom := picture.size.y + 1.0
 		var inset := 9 * s
-		var font := get_theme_default_font()
 		draw_rect(Rect2(0, bottom, w, h - bottom), Palette.CARD)
 		if account.size() > 4:
 			Cosmetics.draw_banner(self, account[4], Rect2(0, bottom, w, (53 + title_h) * s), 0.6)
 		draw_rect(Rect2(0, 0, w, 3 * s), Palette.team_color(team))
 		if data != null:
 			var tag := data.champion_class
-			var tag_w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(11 * s)).x + 9 * s
+			var tag_w := _chip_text_width(tag) + 9 * s
 			draw_rect(Rect2(inset, 8*s, tag_w, 17*s), Color(Palette.BG, 0.86))
 			label(Vector2(inset + 4*s, 21*s), tag, 11, Palette.SOFT)
 			label(Vector2(inset, bottom + 18*s), data.display_name, 17, Palette.TEXT, w - 2*inset)
@@ -128,7 +133,7 @@ class Seat extends Control:
 			label(Vector2(inset, bottom + 64*s), Cosmetics.item_name("title", account[3]), 12, Palette.GOLD, w - 2*inset)
 		var x := inset
 		for spell in spells:
-			var sw := minf(font.get_string_size(spell, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(11*s)).x + 10*s, (w - 2*inset - 4*s) / 2)
+			var sw := minf(_chip_text_width(spell) + 10*s, (w - 2*inset - 4*s) / 2)
 			var chip := Rect2(x, bottom + (55 + title_h)*s, sw, 16*s)
 			draw_rect(chip, Palette.SEAT)
 			draw_rect(chip, Palette.BORDER, false, s)

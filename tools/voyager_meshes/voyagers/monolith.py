@@ -210,10 +210,6 @@ def pillars(p):
         groove(p, pts, (0, 0, 1), .028)
 
 
-def window(w, h, c, z):
-    return [(x, y + 1.15, z) for x, y in k.chamfered(w, h, c)]
-
-
 def middle(p):
     # Sill and the block over the window.
     p(hewn(cut([(-.215, .350), (.215, .350), (.215, .745), (-.215, .745)], -.05, .285, .022), 31, 3), stone(4, STONE), None, INKED, True)

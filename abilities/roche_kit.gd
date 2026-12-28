@@ -65,8 +65,8 @@ static func tick(c, delta: float) -> void:
 	_tick_tether(c, delta)
 
 
-## A cut of Roche's stopped `prevented` healing (or shield gain) on `target`.
-static func on_steal(c, target, prevented: float, shield_gain: bool) -> void:
+## A cut of Roche's stopped `prevented` healing (or shield gain).
+static func on_steal(c, prevented: float, shield_gain: bool) -> void:
 	if prevented <= 0.0 or not c.alive:
 		return
 	if shield_gain:
@@ -169,7 +169,8 @@ static func _tick_tether(c, delta: float) -> void:
 	if t == null:
 		return
 	var a: AbilityData = c.abilities.E
-	if not is_instance_valid(t) or not t.alive or Game.flat_dist(c.global_position, t.global_position) > a.leash_range:
+	if not is_instance_valid(t) or not t.alive or not t.targetable or t.in_stasis() \
+			or Game.flat_dist(c.global_position, t.global_position) > a.leash_range:
 		break_tether(c)
 		return
 	c.roche_combat_at = Game.match_time

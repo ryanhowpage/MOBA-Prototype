@@ -205,7 +205,7 @@ static func slam(at: Vector3, team: int, r: float) -> void:
 
 ## Follows one Drop: the pod comes down on its mark in the last moments, and
 ## slams in when he lands. It asks whether the viewer can see before it draws.
-class Falling extends Node3D:
+class Falling extends SkinKit.Trail:
 	const LEAD := 0.45
 	const HIGH := 12.0
 	var u
@@ -218,7 +218,7 @@ class Falling extends Node3D:
 	var _spot := Vector3.INF
 	var _pod: Node3D
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if u == null or not is_instance_valid(u) or not u.is_inside_tree() or not u.alive or _t > wait + 1.0:
 			queue_free()

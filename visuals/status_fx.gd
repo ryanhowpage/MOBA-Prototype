@@ -208,7 +208,7 @@ const COLORS := {
 	"broadcasting": Color("A8EEFF"),
 	"orbit_spin": Color("D9B36A"),
 	# Sable's Mark and Ferrite's magnetize ride on passive effect events
-	# online (StackMarks / Magnetize note_shown), not snapshot bits.
+	# online (see StackMarks and Magnetize), not snapshot bits.
 	"nightmarked": Color("856FFF"), "magnetized": Color("E0D23A"),
 	# The Overclock Sentinel's amber (NpcFx.SENTINEL family).
 	"river_current": Color("aa88ff"),
@@ -253,6 +253,15 @@ func _process(delta: float) -> void:
 			return
 		_until_scan = _interval - fposmod(-_until_scan, _interval)
 	StatusFx.active(unit, _sample)
+	# A talent or a late snapshot can resize a cached or already active ring.
+	if _sample.has("flaring") or _sample.has("broadcasting"):
+		var id := "flaring" if _sample.has("flaring") else "broadcasting"
+		if _fx.has(id) and not is_equal_approx(_fx[id].get_meta("reach"), _reach(id)):
+			_fx[id].queue_free()
+			_fx.erase(id)
+			if _on.has(id):
+				_fx[id] = _build(id)
+				_show(_fx[id], true)
 	# Counts change with hits, not frames: twenty looks a second are plenty.
 	_until_marks -= maxf(delta, _interval)
 	if _until_marks <= 0.0 or _sample != _on:
@@ -272,6 +281,10 @@ func _process(delta: float) -> void:
 		var want: bool = _sample.has(id)
 		if want == _on.get(id, false):
 			continue
+		# Summit can switch between a standard launch and his own pose.
+		if want and id == "jumping" and _fx.has(id) and FxCatalog.champion_id(unit) == "summit":
+			_fx[id].queue_free()
+			_fx.erase(id)
 		if want and not _fx.has(id):
 			_fx[id] = _build(id)
 		if _fx.has(id):
@@ -613,6 +626,21 @@ func _show(n: Node3D, on: bool) -> void:
 			c.visible = on
 
 
+func _reach(id: String) -> float:
+	if unit.has_meta("status_reach"):
+		return unit.get_meta("status_reach")
+	if id == "broadcasting":
+		return unit.get_meta("broadcast_radius", 10.0)
+	var fa = unit.get("flare_ability")
+	if fa != null:
+		return fa.radius
+	if unit.get("data") != null:
+		for ab in unit.data.abilities:
+			if ab != null and ab.kind == "flare_aura":
+				return ab.radius
+	return 2.5
+
+
 ## Builds the look of status `id` under a new child node.
 func _build(id: String) -> Node3D:
 	var n := Node3D.new()
@@ -657,10 +685,8 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 0.45})
 		"stasis":
 			# Gold motes and hexes orbiting the shell.
-			var p := _emit(n, {"tex": "hex", "col": c, "ring": [0.85 * sc, 0.9 * sc], "pos": chest, "amount": 10,
-				"life": 1.4, "speed": 0.3, "dir": Vector3.UP, "size": 0.32})
-			p.tangential_accel_min = 4.0
-			p.tangential_accel_max = 4.0
+			_emit(n, {"tex": "hex", "col": c, "ring": [0.85 * sc, 0.9 * sc], "pos": chest, "amount": 10,
+				"life": 1.4, "speed": 0.3, "dir": Vector3.UP, "size": 0.32, "swirl": 4.0})
 			_emit(n, {"tex": "dot", "col": c.lightened(0.3), "sphere": 0.9 * sc, "pos": chest, "amount": 14,
 				"life": 1.0, "speed": 0.1, "size": 0.08})
 		"shield", "steam_mantle":
@@ -715,18 +741,14 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 1.3 * sc, "grow_out": true})
 		"empowered":
 			# Bright sparks circling at hand height: the next attack hits harder.
-			var p := _emit(n, {"tex": "spark", "col": c, "ring": [0.55 * sc, 0.6 * sc], "pos": chest, "amount": 20,
-				"life": 0.5, "speed": 0.0, "size": 0.24})
-			p.tangential_accel_min = 9.0
-			p.tangential_accel_max = 9.0
+			_emit(n, {"tex": "spark", "col": c, "ring": [0.55 * sc, 0.6 * sc], "pos": chest, "amount": 20,
+				"life": 0.5, "speed": 0.0, "size": 0.24, "swirl": 9.0})
 		"amplified":
 			_emit(n, {"tex": "ring", "col": c, "pos": Vector3(0, 0.2, 0), "amount": 4, "life": 1.0, "speed": 1.6,
 				"dir": Vector3.UP, "spread": 0.0, "size": 1.4 * sc})
 		"guarded":
 			var p := _emit(n, {"tex": "hex", "col": c, "ring": [0.7 * sc, 0.75 * sc], "pos": chest, "amount": 6,
-				"life": 1.2, "speed": 0.0, "size": 0.38})
-			p.tangential_accel_min = 2.5
-			p.tangential_accel_max = 2.5
+				"life": 1.2, "speed": 0.0, "size": 0.38, "swirl": 2.5})
 			p.scale_amount_curve = null
 		"immune":
 			# A white ring spinning at the feet with glints rising: nothing sticks.
@@ -821,10 +843,8 @@ func _build(id: String) -> Node3D:
 				"life": 1.4, "speed": 0.2, "size": 0.8, "grow": 1.6})
 		"sight_capped":
 			# Dark violet motes drifting close around the head: the dark closes in.
-			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.35 * sc, 0.45 * sc], "pos": head, "amount": 12,
-				"life": 1.2, "speed": 0.05, "size": 0.16})
-			p.tangential_accel_min = 1.5
-			p.tangential_accel_max = 1.5
+			_emit(n, {"tex": "dot", "col": c, "ring": [0.35 * sc, 0.45 * sc], "pos": head, "amount": 12,
+				"life": 1.2, "speed": 0.05, "size": 0.16, "swirl": 1.5})
 		"grounded":
 			# A cast iron weight dragging on a short chain: no dashing.
 			n.add_child(MarkFx.pieces("weight", [Transform3D(Basis.from_scale(Vector3.ONE * 0.62 * sc), Vector3(0.62, 0.0, 0.62) * (unit.radius + 0.45 * sc))],
@@ -848,10 +868,8 @@ func _build(id: String) -> Node3D:
 		"brood_prey":
 			# Drone Druid's Swarm Focus: his brood is hunting you. Leaves
 			# circle in.
-			var p := _emit(n, {"tex": "petal", "col": COLORS["brood"], "ring": [0.6 * sc, 0.7 * sc], "pos": chest, "amount": 10,
-				"life": 0.8, "speed": 0.0, "size": 0.28, "spin": true, "radial": -1.5})
-			p.tangential_accel_min = 4.0
-			p.tangential_accel_max = 4.0
+			_emit(n, {"tex": "petal", "col": COLORS["brood"], "ring": [0.6 * sc, 0.7 * sc], "pos": chest, "amount": 10,
+				"life": 0.8, "speed": 0.0, "size": 0.28, "spin": true, "radial": -1.5, "swirl": 4.0})
 		"fortified":
 			# Takes less damage: four amber armor plates hang round the chest,
 			# turning slowly, with a glint running over them.
@@ -891,19 +909,15 @@ func _build(id: String) -> Node3D:
 		"frosted":
 			# Comet's Coma: frost crystals spiral round the body and a pale
 			# cold mist streams off the shoulders.
-			var p := _emit(n, {"tex": "flake", "col": c, "ring": [0.45 * sc, 0.55 * sc], "pos": chest, "amount": 12,
-				"life": 0.9, "speed": 0.2, "dir": Vector3.UP, "size": 0.2, "spin": true})
-			p.tangential_accel_min = 5.0
-			p.tangential_accel_max = 5.0
+			_emit(n, {"tex": "flake", "col": c, "ring": [0.45 * sc, 0.55 * sc], "pos": chest, "amount": 12,
+				"life": 0.9, "speed": 0.2, "dir": Vector3.UP, "size": 0.2, "spin": true, "swirl": 5.0})
 			_emit(n, {"tex": "smoke", "col": Color(c, 0.35), "sphere": 0.35 * sc, "pos": chest + Vector3(0, 0.4 * sc, 0), "amount": 8,
 				"life": 0.8, "speed": 0.3, "dir": Vector3.DOWN, "size": 0.45, "grow": 1.6})
 		"charged":
 			# Coil's Polarity at 5 charges: violet-white sparks crackle up and
 			# down both arms and a thin arc ring hums around the waist.
-			var p := _emit(n, {"tex": "spark", "col": c, "ring": [0.35 * sc, 0.5 * sc], "pos": chest, "amount": 18,
-				"life": 0.25, "speed": 1.4, "spread": 180.0, "size": 0.14})
-			p.tangential_accel_min = 14.0
-			p.tangential_accel_max = 14.0
+			_emit(n, {"tex": "spark", "col": c, "ring": [0.35 * sc, 0.5 * sc], "pos": chest, "amount": 18,
+				"life": 0.25, "speed": 1.4, "spread": 180.0, "size": 0.14, "swirl": 14.0})
 			_emit(n, {"tex": "bolt", "col": Color(c.lightened(0.3), 0.9), "sphere": 0.45 * sc, "pos": chest, "amount": 6,
 				"life": 0.12, "speed": 0.0, "size": 0.3})
 			_emit(n, {"tex": "ring", "col": Color(c, 0.5), "pos": Vector3(0, 0.9 * sc, 0), "amount": 3, "life": 0.4,
@@ -936,20 +950,16 @@ func _build(id: String) -> Node3D:
 		"spellblade":
 			# Fixation charged: violet glass shards orbit the arm and a blade
 			# of light hangs off the hand, so everyone sees the next hit is loaded.
-			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.45 * sc, 0.5 * sc], "pos": chest, "amount": 10,
-				"life": 0.7, "speed": 0.0, "size": 0.2})
-			p.tangential_accel_min = 7.0
-			p.tangential_accel_max = 7.0
+			_emit(n, {"tex": "shard", "col": c, "ring": [0.45 * sc, 0.5 * sc], "pos": chest, "amount": 10,
+				"life": 0.7, "speed": 0.0, "size": 0.2, "swirl": 7.0})
 			_emit(n, {"tex": "flake", "col": Color(1, 1, 1, 0.8), "box": Vector3(0.12, 0.35, 0.12) * sc,
 				"pos": chest + Vector3(0.45 * sc, -0.2 * sc, 0), "amount": 8, "life": 0.4, "speed": 0.2, "size": 0.12})
 		"rhythm":
 			# Courier's Rhythm charged: two cyan rail rounds circle the gun
 			# hand, one bright and one dim, so everyone sees the next attack
 			# fires twice.
-			var p2 := _emit(n, {"tex": "spark", "col": c, "ring": [0.4 * sc, 0.45 * sc], "pos": chest + Vector3(0, -0.1 * sc, 0),
-				"amount": 2, "life": 0.5, "speed": 0.0, "size": 0.22})
-			p2.tangential_accel_min = 9.0
-			p2.tangential_accel_max = 9.0
+			_emit(n, {"tex": "spark", "col": c, "ring": [0.4 * sc, 0.45 * sc], "pos": chest + Vector3(0, -0.1 * sc, 0),
+				"amount": 2, "life": 0.5, "speed": 0.0, "size": 0.22, "swirl": 9.0})
 			_emit(n, {"tex": "dot", "col": Color(1, 1, 1, 0.85), "box": Vector3(0.08, 0.08, 0.08) * sc,
 				"pos": chest + Vector3(0.45 * sc, -0.15 * sc, 0), "amount": 6, "life": 0.3, "speed": 0.3, "size": 0.09})
 		"dissonant":
@@ -966,10 +976,8 @@ func _build(id: String) -> Node3D:
 		"looping":
 			# Causality Loop: a clock face turning backwards at the feet, its
 			# tick marks orbiting, and orange afterimages trailing the body.
-			var p := _emit(n, {"tex": "frame", "col": c, "ring": [0.62 * sc, 0.66 * sc], "pos": Vector3(0, 0.12, 0),
-				"amount": 12, "life": 0.6, "speed": 0.0, "size": 0.16})
-			p.tangential_accel_min = -9.0
-			p.tangential_accel_max = -9.0
+			_emit(n, {"tex": "frame", "col": c, "ring": [0.62 * sc, 0.66 * sc], "pos": Vector3(0, 0.12, 0),
+				"amount": 12, "life": 0.6, "speed": 0.0, "size": 0.16, "swirl": -9.0})
 			_emit(n, {"tex": "ring", "col": Color(c, 0.6), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.0,
 				"speed": 0.0, "size": 1.5 * sc})
 			_emit(n, {"tex": "dot", "col": Color(c.lightened(0.2), 0.5), "box": Vector3(0.25, 0.6, 0.25) * sc, "pos": chest,
@@ -977,10 +985,8 @@ func _build(id: String) -> Node3D:
 		"fed":
 			# Quasar's core fully fed: a violet star spinning in the chest and
 			# jets of light leaking up and down from it.
-			var p := _emit(n, {"tex": "star", "col": c, "ring": [0.2 * sc, 0.25 * sc], "pos": chest + Vector3(0, 0.2 * sc, 0),
-				"amount": 6, "life": 0.5, "speed": 0.0, "size": 0.22})
-			p.tangential_accel_min = 10.0
-			p.tangential_accel_max = 10.0
+			_emit(n, {"tex": "star", "col": c, "ring": [0.2 * sc, 0.25 * sc], "pos": chest + Vector3(0, 0.2 * sc, 0),
+				"amount": 6, "life": 0.5, "speed": 0.0, "size": 0.22, "swirl": 10.0})
 			_emit(n, {"tex": "spark", "col": c.lightened(0.35), "pos": chest + Vector3(0, 0.2 * sc, 0), "amount": 12,
 				"life": 0.4, "speed": 2.4, "dir": Vector3.UP, "spread": 6.0, "size": 0.1})
 			_emit(n, {"tex": "spark", "col": c.lightened(0.35), "pos": chest + Vector3(0, 0.2 * sc, 0), "amount": 8,
@@ -995,22 +1001,16 @@ func _build(id: String) -> Node3D:
 		"dual":
 			# Solstice in both stances: a gold sun mote and a blue moon mote
 			# chasing each other round her, over a half-gold, half-blue ring.
-			var sun := _emit(n, {"tex": "star", "col": c, "ring": [0.7 * sc, 0.72 * sc], "pos": chest + Vector3(0, 0.3, 0),
-				"amount": 5, "life": 0.5, "speed": 0.0, "size": 0.26})
-			sun.tangential_accel_min = 8.0
-			sun.tangential_accel_max = 8.0
-			var moon := _emit(n, {"tex": "dot", "col": COLORS["night"], "ring": [0.7 * sc, 0.72 * sc], "pos": chest - Vector3(0, 0.1, 0),
-				"amount": 5, "life": 0.5, "speed": 0.0, "size": 0.24})
-			moon.tangential_accel_min = -8.0
-			moon.tangential_accel_max = -8.0
+			_emit(n, {"tex": "star", "col": c, "ring": [0.7 * sc, 0.72 * sc], "pos": chest + Vector3(0, 0.3, 0),
+				"amount": 5, "life": 0.5, "speed": 0.0, "size": 0.26, "swirl": 8.0})
+			_emit(n, {"tex": "dot", "col": COLORS["night"], "ring": [0.7 * sc, 0.72 * sc], "pos": chest - Vector3(0, 0.1, 0),
+				"amount": 5, "life": 0.5, "speed": 0.0, "size": 0.24, "swirl": -8.0})
 			_emit(n, {"tex": "ring", "col": Color(c, 0.55), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 0.9,
 				"speed": 0.0, "size": 1.7 * sc, "grow_out": true})
 		"linked":
 			# Ansible's Paired: small violet signal orbs circle the chest.
 			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.42 * sc, 0.45 * sc], "pos": chest,
-				"amount": 4, "life": 1.0, "speed": 0.0, "size": 0.26})
-			p.tangential_accel_min = 5.0
-			p.tangential_accel_max = 5.0
+				"amount": 4, "life": 1.0, "speed": 0.0, "size": 0.26, "swirl": 5.0})
 			p.scale_amount_curve = null
 		"harmony":
 			# Cadence's Harmony: pale-cyan chevrons stream up in step, like a
@@ -1022,35 +1022,27 @@ func _build(id: String) -> Node3D:
 		"broadcasting":
 			# Cadence's Broadcast: wide signal rings roll out to her reach and an
 			# antenna glint pulses over her head.
-			var reach := 10.0
-			if unit.has_meta("broadcast_radius"):
-				reach = float(unit.get_meta("broadcast_radius"))
+			var reach := _reach(id)
+			n.set_meta("reach", reach)
 			n.add_child(ReachRing.make(c, reach, 1.0))
 			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
 			n.add_child(Pulse.new())
 		"orbit_spin":
 			# Orrery's Spin: brass gear teeth whirl round her waist (her
 			# planets race on their own).
-			var p := _emit(n, {"tex": "square", "col": c, "ring": [0.65 * sc, 0.7 * sc], "pos": chest, "amount": 12,
-				"life": 0.5, "speed": 0.0, "size": 0.14, "spin": true})
-			p.tangential_accel_min = 16.0
-			p.tangential_accel_max = 16.0
+			_emit(n, {"tex": "square", "col": c, "ring": [0.65 * sc, 0.7 * sc], "pos": chest, "amount": 12,
+				"life": 0.5, "speed": 0.0, "size": 0.14, "spin": true, "swirl": 16.0})
 		"river_current":
 			# The river carries you: violet glints swept round the shins.
-			var p := _emit(n, {"tex": "star", "col": c, "ring": [0.5 * sc, 0.7 * sc], "pos": Vector3(0, 0.25 * sc, 0), "amount": 9,
-				"life": 0.8, "speed": 0.1, "size": 0.22})
-			p.tangential_accel_min = 6.0
-			p.tangential_accel_max = 6.0
+			_emit(n, {"tex": "star", "col": c, "ring": [0.5 * sc, 0.7 * sc], "pos": Vector3(0, 0.25 * sc, 0), "amount": 9,
+				"life": 0.8, "speed": 0.1, "size": 0.22, "swirl": 6.0})
 		"overclocked":
 			# Overclock Sentinel buff: two thin amber gear-tooth rings turning
 			# opposite ways at the waist, heat sparks rising off the shoulders.
 			for k in 2:
-				var g := _emit(n, {"tex": "square", "col": c if k == 0 else c.lightened(0.25),
+				_emit(n, {"tex": "square", "col": c if k == 0 else c.lightened(0.25),
 					"ring": [(0.62 + 0.12 * k) * sc, (0.64 + 0.12 * k) * sc], "pos": chest - Vector3(0, 0.15 + 0.12 * k, 0),
-					"amount": 14, "life": 0.45, "speed": 0.0, "size": 0.1, "spin": true})
-				var turn := 14.0 if k == 0 else -14.0
-				g.tangential_accel_min = turn
-				g.tangential_accel_max = turn
+					"amount": 14, "life": 0.45, "speed": 0.0, "size": 0.1, "spin": true, "swirl": 14.0 if k == 0 else -14.0})
 			_emit(n, {"tex": "spark", "col": c.lightened(0.2), "box": Vector3(0.35, 0.05, 0.15) * sc,
 				"pos": chest + Vector3(0, 0.35 * sc, 0), "amount": 8, "life": 0.6, "speed": 1.4, "dir": Vector3.UP,
 				"spread": 15.0, "size": 0.07, "world": true})
@@ -1103,10 +1095,8 @@ func _build(id: String) -> Node3D:
 		"focused":
 			# Photon's Focus: pale-gold shards of light spin fast around her
 			# hands and a thin halo hangs over the head.
-			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.5 * sc, 0.55 * sc], "pos": chest, "amount": 12,
-				"life": 0.5, "speed": 0.0, "size": 0.16, "spin": true})
-			p.tangential_accel_min = 16.0
-			p.tangential_accel_max = 16.0
+			_emit(n, {"tex": "shard", "col": c, "ring": [0.5 * sc, 0.55 * sc], "pos": chest, "amount": 12,
+				"life": 0.5, "speed": 0.0, "size": 0.16, "spin": true, "swirl": 16.0})
 			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": head + Vector3(0, 0.25, 0), "amount": 2, "life": 0.6,
 				"speed": 0.0, "size": 0.6})
 		"reflecting":
@@ -1160,10 +1150,8 @@ func _build(id: String) -> Node3D:
 		"parrying":
 			# Equinox's Parry: a bright blade-edge glint circling at chest
 			# height, crossed light and dark: the next hit is turned aside.
-			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.6 * sc, 0.62 * sc], "pos": chest, "amount": 8,
-				"life": 0.4, "speed": 0.0, "size": 0.32})
-			p.tangential_accel_min = 16.0
-			p.tangential_accel_max = 16.0
+			_emit(n, {"tex": "shard", "col": c, "ring": [0.6 * sc, 0.62 * sc], "pos": chest, "amount": 8,
+				"life": 0.4, "speed": 0.0, "size": 0.32, "swirl": 16.0})
 			_emit(n, {"tex": "spark", "col": Color("2A2F55"), "ring": [0.5 * sc, 0.55 * sc], "pos": chest, "amount": 8,
 				"life": 0.35, "speed": 0.0, "size": 0.14})
 		"jumping":
@@ -1172,19 +1160,13 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.5), 0.5), "ring": [0.3 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0),
 				"amount": 10, "life": 0.9, "speed": 1.2, "dir": Vector3.UP, "spread": 25.0, "size": 0.6, "grow": 1.5})
 			# Summit animates the complete ascent and landing in its own model.
-			if FxCatalog.champion_id(unit) != "summit":
+			if FxCatalog.champion_id(unit) != "summit" or unit.get("jump_origin") == Champion.JumpOrigin.CARRIED:
 				n.add_child(Launch.new())
 		"flaring":
 			# Perihelion's Heat Flare: a ring of fire as wide as the burn,
 			# with embers boiling off her.
-			var reach := 2.5
-			var fa = unit.get("flare_ability")
-			if fa != null:
-				reach = fa.radius
-			elif unit.get("data") != null and unit.data.abilities.size() > 1:
-				for ab in unit.data.abilities:
-					if ab != null and ab.kind == "flare_aura":
-						reach = ab.radius
+			var reach := _reach(id)
+			n.set_meta("reach", reach)
 			n.add_child(ReachRing.make(c, reach))
 			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
 				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})
@@ -1256,6 +1238,8 @@ class Pulse extends Node:
 
 	func _process(delta: float) -> void:
 		_t += delta
+		if not get_parent().get_meta("on", false):
+			return
 		var k := 1.0 + 0.12 * sin(_t * 6.0)
 		for c in get_parent().get_children():
 			if c is MeshInstance3D:
@@ -1320,6 +1304,8 @@ class ReachRing extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
+		if not visible:
+			return
 		for i in _rollers.size():
 			var k := fposmod(_t / PERIOD + 0.5 * i, 1.0)
 			var out := k if _roll > 0.0 else 1.0 - k

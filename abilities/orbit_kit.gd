@@ -40,7 +40,7 @@ static func is_global(a: AbilityData) -> bool:
 static func execute(caster, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	match a.kind:
 		"lock_point":
-			_lock_point(caster, a, point, dir)
+			_lock_point(caster, a, dir)
 		"co_orbit":
 			_co_orbit(caster, a, point)
 		"mooring_line":
@@ -66,7 +66,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 
 ## Where the buoy stops: at the first enemy Voyager within the line's width,
 ## or at cast_range.
-static func lock_point_spot(caster, a: AbilityData, point: Vector3, dir: Vector3) -> Vector3:
+static func lock_point_spot(caster, a: AbilityData, dir: Vector3) -> Vector3:
 	var origin: Vector3 = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 	var reach := a.cast_range
 	var best := reach
@@ -83,8 +83,8 @@ static func lock_point_spot(caster, a: AbilityData, point: Vector3, dir: Vector3
 	return Game.clamp_near(origin, origin + dir * clampf(best, 0.5, reach))
 
 
-static func _lock_point(caster, a: AbilityData, point: Vector3, dir: Vector3) -> void:
-	var spot := lock_point_spot(caster, a, point, dir)
+static func _lock_point(caster, a: AbilityData, dir: Vector3) -> void:
+	var spot := lock_point_spot(caster, a, dir)
 	var zone := AreaEffect.new()
 	zone.setup(caster, AbilityRunner.scaled_damage(caster, a), a.radius, a.delay, a)
 	Game.world.add_child(zone)
@@ -164,14 +164,15 @@ static func mooring_stop(caster, a: AbilityData, point: Vector3, dir: Vector3) -
 
 static func _mooring_line(caster, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	var stop := mooring_stop(caster, a, point, dir)
-	var hit = stop[1]
-	caster.start_dash(stop[0], a.speed, func(): _mooring_arrive(caster, a, hit))
+	var hit: WeakRef = weakref(stop[1]) if stop[1] != null and AbilityRunner.arrival_clear(caster.global_position, stop[0], caster.team) else null
+	caster.start_dash(stop[0], a.speed, func(): _mooring_arrive(caster, a, hit.get_ref() if hit != null else null))
 
 
 static func _mooring_arrive(caster, a: AbilityData, hit) -> void:
 	if not is_instance_valid(caster) or not caster.alive:
 		return
 	if hit != null and is_instance_valid(hit) and hit.alive \
+			and AbilityRunner.arrival_clear(caster.global_position, hit.global_position) \
 			and Game.flat_dist(caster.global_position, hit.global_position) <= caster.radius + hit.radius + a.width + 0.6:
 		AbilityRunner.hit(caster, hit, AbilityRunner.scaled_damage(caster, a), a)
 	plant_mooring(caster, a, Vector3(caster.global_position.x, 0.0, caster.global_position.z))
@@ -349,7 +350,8 @@ static func _launch(c, a: AbilityData) -> void:
 		var best_d := CREW_RANGE
 		for u in Game.units:
 			if is_instance_valid(u) and u != c and u.alive and u.is_champion and u.team == c.team \
-					and Game.flat_dist(u.global_position, c.global_position) <= best_d and u.has_method("start_long_jump"):
+					and u.has_method("start_long_jump") and u.stow_until <= 0.0 and not u.in_stasis() \
+					and u.jump_time <= 0.0 and Game.flat_dist(u.global_position, c.global_position) <= best_d:
 				best_d = Game.flat_dist(u.global_position, c.global_position)
 				crew = u
 	Game.emit_fx("recall_depart", c)
@@ -378,8 +380,8 @@ static func held_fast(c) -> float:
 	if p == null or p.effect != "station_keeping" or not c.alive:
 		return 0.0
 	var n := 0
-	for e in Game.enemies_of(c.team):
-		if is_instance_valid(e) and e.is_champion and e.alive \
+	for e in Game.voyagers:
+		if is_instance_valid(e) and e.alive and e.targetable and e.team != c.team \
 				and Game.flat_dist(e.global_position, c.global_position) <= p.radius + e.radius:
 			n += 1
 	var cap: float = c.passive_value("cap") if c.has_method("passive_value") else p.cap

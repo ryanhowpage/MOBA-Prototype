@@ -8,7 +8,6 @@ const SILT := [Color("7A6A54"), Color("F2E8D2")]
 const AMBER := ["9A4E08", "FFA83A", "FFF2D0"]
 const IVORY := Color("B89A68")
 const IVORY_LIT := Color("FFF8E6")
-const CHAIN := Color("8A5A38")
 
 static var _spear: ArrayMesh
 

@@ -33,6 +33,7 @@ class Strokes extends MultiMeshInstance3D:
 ## radius) across the middle, under `root` over `life` seconds. `look` sets the
 ## shader's draw, cover, power.
 static func sweep(root: Node3D, colors: Array, wide: float, thick: float, strokes: Array, life: float, look := {}) -> Strokes:
+	colors = SkinKit.toned_all(colors)
 	var mesh := crescent(wide, thick)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

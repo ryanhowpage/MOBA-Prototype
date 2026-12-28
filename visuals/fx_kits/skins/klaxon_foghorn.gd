@@ -119,6 +119,7 @@ func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
 
 func dash(u, _rec: Dictionary) -> bool:
 	GearFx.wake(u, 0.8, func(root: Node3D, way: Vector3, n: int) -> void:
+		SkinKit.painting = null  # The wake uses this skin's own colors.
 		_sound(root, Vector3(0, 1.0, 0), way, 1, 0.1, 0.95, 0.95, 0.0, 0.4)
 		var side := way.cross(Vector3.UP)
 		Finds.own(func() -> void:
