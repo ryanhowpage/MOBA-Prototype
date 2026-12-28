@@ -1,13 +1,13 @@
 class_name ObsLink
 extends Node
 ## Lets the Relay Spectator switch the scenes of the OBS Studio on this computer:
-## Waiting, Draft, Match, Replay and Results, as the match goes. Off until the
+## Waiting, Draft, Match, Replay, Results and Standings, as the match goes. Off until the
 ## caster turns it on (ui/spectator_home.gd, ui/control_window.gd).
 ##
 ## The caster stays in charge. The app only switches when the moment changes,
-## and only away from one of its own five scenes: while OBS shows any other
+## and only away from one of its own six scenes: while OBS shows any other
 ## scene, such as a caster desk, it leaves OBS alone. Scenes are found by name,
-## so a caster can use their own; set_up() makes a collection with all five.
+## so a caster can use their own; set_up() makes a collection with all six.
 ##
 ## Talks obs-websocket 5, like the Relay Stream app (tools/stream_app/obs.go),
 ## with the port and password OBS keeps in its own settings file.
@@ -22,7 +22,8 @@ const DRAFT := "Draft"
 const MATCH := "Match"
 const REPLAY := "Replay"
 const RESULTS := "Results"
-const SCENES := [WAITING, DRAFT, MATCH, REPLAY, RESULTS]
+const STANDINGS := "Standings"
+const SCENES := [WAITING, DRAFT, MATCH, REPLAY, RESULTS, STANDINGS]
 const PICTURE := "The Relay Broadcast Window"
 const SOUND := "The Relay Sound"
 const MIC := "Caster Microphone"
@@ -89,6 +90,8 @@ func set_on(value: bool) -> void:
 
 ## What the broadcast shows now, as the name of its scene.
 static func moment(net: DedicatedServer) -> String:
+	if StandingsBoard.showing > 0:
+		return STANDINGS
 	if net == null:
 		return WAITING
 	if net.tape != null and net.tape.on_air:
@@ -145,6 +148,7 @@ func _switch() -> void:
 		return
 	scene = str(got.data.get("currentProgramSceneName", ""))
 	# The moment may have changed again while OBS answered: go to the newest.
+	# A collection made before the Standings scene shows it on the last one.
 	if scene in SCENES and _moment in scenes and scene != _moment:
 		_ask("SetCurrentProgramScene", {"sceneName": _moment})
 	_tell()
@@ -349,7 +353,7 @@ class Reply extends RefCounted:
 
 # ---------------------------------------------------------- setting up OBS
 
-## Makes the collection COLLECTION with the five scenes, or opens it and adds
+## Makes the collection COLLECTION with the six scenes, or opens it and adds
 ## what is missing. Other collections are never changed, and nothing a caster
 ## moved or added in this one is.
 func set_up() -> void:

@@ -96,6 +96,11 @@ var _push_s := -INF
 var _shop_since := INF
 var _squad_since := INF
 var _squad_call := ""
+var _tower_call := -1
+var _tower_structure = null
+var _tower_since := INF
+var _tower_origin := Vector3.ZERO
+var _tower_skip_until := -INF
 var _edge_call := -1
 var _edge_since := INF
 var _edge_held := 0.0
@@ -160,6 +165,9 @@ func _physics_process(delta: float) -> void:
 		_shop_since = INF
 		_edge_since = INF
 		_edge_held = 0.0
+		_tower_call = -1
+		_tower_since = INF
+		_tower_skip_until = -INF
 		_squad_call = ""
 		_outnumbered_until = -INF
 		_recall_opponent = null
@@ -178,6 +186,8 @@ func _physics_process(delta: float) -> void:
 	# set, so give no orders (moves, items, casts) until it lands. Checked
 	# here so no bot's decisions (lane or jungle) run first.
 	_end_edge_hold()
+	if _tower_since != INF and Game.flat_dist(champ.global_position, _tower_origin) > awareness_range:
+		_tower_since = INF
 	if champ.jump_time > 0.0:
 		note = "cast"
 		return
@@ -1160,7 +1170,7 @@ func _pick_enemy():
 		for u in allies:
 			if u.attack_target == e:
 				score -= tune.target_focus_bonus
-		if _in_tower_range(towers, e.global_position, 0.5):
+		if _in_tower_range(towers, e.global_position, 1.0):
 			score += tune.target_tower_penalty
 		if e.attack_target == champ:
 			score -= 1.0
@@ -1471,6 +1481,7 @@ func _lane():
 	if g != null:
 		return g
 	if lane != null:
+		lane = Game.live_lane(lane)
 		return lane
 	return Game.nearest_lane(champ.global_position)
 
@@ -1769,16 +1780,16 @@ func _siege_structure():
 ## Either way only above tune.siege_min_hp health and while the enemy
 ## champions near the structure don't outweigh its side. Returns true if it
 ## gave an order.
-func _try_siege(hp_ratio: float) -> bool:
+func _try_siege(hp_ratio: float, finish_tower: Tower = null) -> bool:
 	if hp_ratio < tune.siege_min_hp:
 		return false
-	var s = _siege_structure()
+	var s = finish_tower if finish_tower != null else _siege_structure()
 	if s == null:
 		return false
 	if s is Tower:
 		var finishing: bool = hp_ratio > 0.5 and (s.hp <= _burst(s, 2.0) \
 				or (tune.siege_finish_seconds > 0.0 and s.hp <= _group_burst_on(s, tune.siege_finish_seconds)))
-		if not finishing and (s.attack_target == champ or _minions_tanking(s) < 2):
+		if not finishing and (finish_tower != null or s.attack_target == champ or _minions_tanking(s) < 2):
 			return false
 	if _odds_at(s.global_position, 12.0, s.team, false) * temperament < tune.siege_odds:
 		return false
@@ -2045,12 +2056,18 @@ func _can_prep(m: Minion, hits: Array, landing: float, damage: float) -> bool:
 ## 3v3v3, late on: the lane its whole team groups on, toward the enemy team
 ## with the fewest structures left (on that lane, if the teams are level;
 ## its outgoing lane if that is level too). Null before group_after_seconds
-## and in two-team matches.
+## and in two-team matches. Once a team is knocked out, one bot plays the long
+## side lane (BotTeamPlan.side_laner) and the rest group on the shared one.
 func _group_lane():
-	# Once a team is knocked out, the lane toward it is empty: group at once.
+	# Once a team is knocked out: group at once.
 	if Game.team_count < 3 or (Game.match_time < group_after_seconds and Game.eliminated.is_empty()):
 		return null
 	var own: Array = Game.map_info[champ.team]["lanes"]
+	var side := Game.side_lane()
+	if side != null:
+		if BotTeamPlan.for_team(champ.team).side_laner == champ:
+			return side
+		return Game.lanes[own[0]] if Game.lanes[own[0]] != side else Game.lanes[own[1]]
 	var weak := _weaker_enemy_team()
 	var best = Game.lanes[own[0]]
 	var best_n := INF
@@ -5425,7 +5442,15 @@ func _try_objective(hp_ratio: float) -> bool:
 	var plan := BotTeamPlan.for_team(champ.team)
 	if plan.due():
 		plan.update(_team_bots())
+	if _tower_call != plan.call_id or _tower_structure != plan.target_structure:
+		_tower_call = plan.call_id
+		_tower_structure = plan.target_structure
+		_tower_since = INF
+		_tower_skip_until = -INF
+	if Game.match_time < _tower_skip_until:
+		return false
 	if not plan.has(champ):
+		_tower_since = INF
 		_squad_call = ""
 		if plan.wave_covers.has(champ) and hp_ratio >= 0.5 and plan.enemies_there == 0:
 			return _farm_side_wave(plan, hp_ratio)
@@ -5471,14 +5496,16 @@ func _try_objective(hp_ratio: float) -> bool:
 			_retreat()
 			return true
 		if odds >= tune.contest_odds or Game.flat_dist(champ.global_position, foe.global_position) < 4.0:
-			_fight(foe, hp_ratio)
-			return true
+			_fight(foe, hp_ratio, true)
+			return Game.match_time >= _tower_skip_until
+		_tower_since = INF
 		# Not good enough yet: hold back at the edge until help arrives.
 		if _edge_timeout(plan):
 			_retreat()
 			return true
 		champ.order_move(_rally_point(p, 11.0))
 		return true
+	_tower_since = INF
 	if d > 16.0:
 		# On the way: deal with an enemy champion that is in the way and beatable.
 		if _enemy_valid() and enemy.is_champion and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0 \
@@ -5530,8 +5557,9 @@ func _try_objective(hp_ratio: float) -> bool:
 func _try_answer_split(hp_ratio: float) -> bool:
 	if not tune.split_answer or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
 		return false
-	# 3v3v3's late group phase plays one lane together (_group_lane).
-	if _group_lane() != null:
+	# 3v3v3's late group phase plays one lane together (_group_lane), but
+	# with a side lane open someone goes back for an attacked structure.
+	if Game.side_lane() == null and _group_lane() != null:
 		return false
 	var plan := BotTeamPlan.for_team(champ.team)
 	if plan.due():
@@ -5756,12 +5784,47 @@ func _rally_point(p: Vector3, back: float) -> Vector3:
 	return Game.clamp_to_map(p + dir * back + side * hold_z * 1.5)
 
 
+## Prefer a nearby exposed Voyager over waiting outside a tower.
+func _safe_trade_target(blocked, hp_ratio: float):
+	var best = null
+	var nearest := INF
+	for e in _visible_enemies():
+		if e == blocked or not e.is_champion or not e.alive or not e.targetable or Game.in_arena(e.global_position):
+			continue
+		var d: float = Game.flat_dist(champ.global_position, e.global_position)
+		if d < nearest and _in_trade_reach(e) and _tower_attack_safe(e, hp_ratio):
+			best = e
+			nearest = d
+	return best
+
+
 ## Abilities on `e` when ready, otherwise attacks.
-func _fight(e, hp_ratio: float) -> void:
+func _fight(e, hp_ratio: float, contesting := false) -> void:
 	if not _tower_attack_safe(e, hp_ratio):
-		champ.order_move(_outside_tower_spot(e))
-		note = "tower_hold"
-		return
+		var other = _safe_trade_target(e, hp_ratio)
+		if other == null:
+			for t in Game.enemy_towers_of(champ.team):
+				if t is Tower and t.alive and t.targetable and _tower_covers(t, e.global_position, 1.0) \
+						and Game.flat_dist(champ.global_position, t.global_position) < tune.siege_range \
+						and _try_siege(hp_ratio, t):
+					_tower_since = INF
+					note = "siege"
+					return
+			# Only skip this bot's objective call. Support casts between
+			# decisions leave the original start time intact.
+			if contesting:
+				if _tower_since == INF:
+					_tower_since = Game.match_time
+					_tower_origin = champ.global_position
+				if Game.match_time - _tower_since >= tune.tower_hold_seconds:
+					_tower_since = INF
+					_tower_skip_until = Game.match_time + tune.give_up_seconds
+					return
+			champ.order_move(_outside_tower_spot(e))
+			note = "tower_hold"
+			return
+		e = other
+	_tower_since = INF
 	enemy = e
 	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
 		_ability_delay = _rng.randf_range(0.5, 1.2)

@@ -172,7 +172,7 @@ def main():
             progress.game(r, line)
 
     decided = [r for r in results if "error" not in r and r.get("winner", -1) >= 0 and r.get("rosters")]
-    side_wins = [0, 0]
+    side_wins = [0, 0, 0]
     stats = {}  # voyager -> {games, wins, minutes}
     for r in decided:
         side_wins[r["winner"]] += 1
