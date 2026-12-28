@@ -32,7 +32,7 @@ func TestSlowDownloadSwitchesConnection(t *testing.T) {
 	trusting.TLSClientConfig = &tls.Config{RootCAs: tlsServer.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs}
 	http.DefaultTransport = trusting
 	t.Cleanup(func() { http.DefaultTransport = usual })
-	const crawl, dead, fast = 1000, 0, -1 // bytes every 10 ms
+	const crawl, dead, fast, drop = 1000, 0, -1, -2 // bytes every 10 ms
 	for _, tc := range []struct {
 		name   string
 		speeds []int // of each connection; the last one repeats
@@ -44,6 +44,7 @@ func TestSlowDownloadSwitchesConnection(t *testing.T) {
 		{"silent more often than it may fail", []int{dead, dead, dead, dead, dead, fast}, `"a"`, 6},
 		{"slow line", []int{crawl}, `"a"`, 1 + slowSwitches},
 		{"can't continue", []int{crawl}, "", 1},
+		{"short drop", []int{drop}, `"a"`, 1},
 		{"fast", []int{fast}, `"a"`, 1},
 	} {
 		for _, h2 := range []bool{false, true} {
@@ -112,7 +113,8 @@ func TestSlowDownloadSwitchesConnection(t *testing.T) {
 }
 
 // slowWriter sends n bytes every 10 ms, everything at once below 0, and only
-// the headers and a first bit for 0.
+// the headers and a first bit for 0. For -2 the line is fast enough but sends
+// nothing for more than a slowWindow in the middle of every write.
 type slowWriter struct {
 	http.ResponseWriter
 	r *http.Request
@@ -120,8 +122,20 @@ type slowWriter struct {
 }
 
 func (w *slowWriter) Write(p []byte) (int, error) {
-	if w.n < 0 {
+	if w.n == -1 {
 		return w.ResponseWriter.Write(p)
+	}
+	if w.n == -2 {
+		half := len(p) / 2
+		w.ResponseWriter.Write(p[:half])
+		w.ResponseWriter.(http.Flusher).Flush()
+		select {
+		case <-w.r.Context().Done():
+			return half, w.r.Context().Err()
+		case <-time.After(700 * time.Millisecond):
+		}
+		n, err := w.ResponseWriter.Write(p[half:])
+		return half + n, err
 	}
 	sent := 0
 	for sent < len(p) {
