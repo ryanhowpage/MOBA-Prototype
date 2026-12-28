@@ -60,10 +60,10 @@ func _menus() -> void:
 	await _frames(40)
 	var menu = get_tree().current_scene
 	print("new player's match: ", FirstMatches.stage())
-	menu._show_list(menu._play_box)
+	menu._show_list()
 	await _shot("1_menu")
 	_set_stage(3)
-	menu._show_list(menu._play_box)
+	menu._show_list()
 	await _shot("1_menu_match3")
 	for n in [1, 2, 3]:
 		await _open_select(n)

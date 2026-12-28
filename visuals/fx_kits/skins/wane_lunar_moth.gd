@@ -6,8 +6,6 @@ const Night := preload("res://visuals/fx_kits/skins/night.gd")
 ## Glow, body and heart of the light she gives off, and of moonlight.
 const MINT := ["1E7A68", "9FF0D8", "F4FFF8"]
 const MOON := ["8E9A6E", "F4ECBC", "FFFFFA"]
-## Behind a tear, its glow, its lip.
-const POOL := ["06201E", "6AD8BC", "F0FFF6"]
 ## Body, second paint and light of a luna moth.
 const LUNA := ["2A6A62", "C8F8E4", "F4ECA8"]
 const HAZE := [Color("1C4A48"), Color("A6E6D4")]

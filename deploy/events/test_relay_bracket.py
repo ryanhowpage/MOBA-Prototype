@@ -1,14 +1,17 @@
 """Integration tests for Part C. Run with python3 -m unittest discover -s deploy/events."""
-import copy
 import importlib.util
+import errno
 import json
+import socket
 import os
 import subprocess
 import sys
 import tempfile
 import threading
-import types
 import unittest
+import time
+from http.client import HTTPConnection
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -16,72 +19,7 @@ from urllib.request import Request, urlopen
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-try:
-    import delta_cup
-except ModuleNotFoundError as exc:
-    if exc.name != "delta_cup":
-        raise
-    # Exercise the service boundary before Part A lands. The real engine
-    # runs the same tests, including the entire tournament, when present.
-    delta_cup = types.ModuleType("delta_cup")
-    class EventError(ValueError):
-        pass
-
-    class DeltaCup:
-        def __init__(self, teams):
-            if sorted(t["stage1_draw"] for t in teams) != list(range(1, 13)):
-                raise EventError("Invalid draw")
-            self.teams = teams
-            self.ms = []
-            for i, suffix in enumerate("ABCD"):
-                self.ms.append(self._match("S1R1"+suffix, "stage1", [t["id"] for t in teams[3*i:3*i+3]]))
-            self.ms.append(self._match("PI", "playin", ["T0", "T1"]))
-            self.ms[-1]["status"] = "waiting"
-
-        def _match(self, mid, stage, teams):
-            delta = stage == "stage1"
-            return dict(id=mid, stage=stage, map="delta" if delta else "spire", teams=teams, status="ready",
-                        team_size=3 if delta else 5, series=1 if delta else 3, first_team=0,
-                        start_wins=[0]*len(teams), games=[], wins=[0]*len(teams),
-                        winner=None, placement=None, decided_by=None)
-
-        def matches(self): return copy.deepcopy(self.ms)
-        def ready_matches(self): return [m for m in self.matches() if m["status"] == "ready"]
-        def to_state(self): return copy.deepcopy(vars(self))
-        @classmethod
-        def from_state(cls, state):
-            obj = cls(state["teams"])
-            obj.ms = copy.deepcopy(state["ms"])
-            return obj
-        def phase(self):
-            return {"ready":"playin", "live":"playin", "done":"done", "waiting":"stage1_round1"}[self.ms[-1]["status"]]
-        def _get(self, mid): return next(m for m in self.ms if m["id"] == mid)
-        def mark_started(self, mid): self._get(mid)["status"] = "live"
-        def pending_steps(self): return []
-        def standings(self):
-            return [dict(team=t["id"], name=t["name"], tricode=t["tricode"], place=i+1, points=0,
-                         cores=0, firsts=0, survived=0, rounds=[None]*4, tied=False) for i,t in enumerate(self.teams)]
-        def record_game(self, mid, game):
-            m = self._get(mid)
-            if game["key"] in m["games"]: return False
-            if m["status"] != "live": raise EventError("Match is not live")
-            m["games"].append(game["key"])
-            m["wins"][m["teams"].index(game["winner"])] += 1
-            if max(m["wins"]) > m["series"]//2:
-                self.set_series_winner(mid, game["winner"], "games")
-                m["placement"] = game.get("placement")
-            return True
-        def set_series_winner(self, mid, team_id, reason):
-            self._get(mid).update(winner=team_id, status="done")
-            if self.ms[-1]["status"] == "waiting" and all(m["status"] == "done" for m in self.ms[:-1]):
-                self.ms[-1]["status"] = "ready"
-        def void_game(self, mid, key):
-            m = self._get(mid)
-            m["games"].remove(key)
-            m["status"] = "live"
-    delta_cup.EventError = EventError
-    delta_cup.DeltaCup = DeltaCup
-    sys.modules["delta_cup"] = delta_cup
+import delta_cup
 
 spec = importlib.util.spec_from_file_location("relay_bracket", HERE / "relay-bracket.py")
 app = importlib.util.module_from_spec(spec)
@@ -111,7 +49,8 @@ class Lobby(BaseHTTPRequestHandler):
 
 class ServiceTest(unittest.TestCase):
     def server(self, handler):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server_type = app.LimitedHTTPServer if handler is app.Handler else ThreadingHTTPServer
+        server = server_type(("127.0.0.1", 0), handler)
         server.daemon_threads = True
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -309,6 +248,11 @@ class ServiceTest(unittest.TestCase):
         self.http.app = app.Bracket(self.env)
         self.assertEqual(self.req("/v1/admin/event")["audit"], state["audit"])
 
+    def test_proxy_identity(self):
+        self.assertEqual(app.auth_address("::1", "192.0.2.3, 192.0.2.4"), "192.0.2.4")
+        self.assertEqual(app.auth_address("192.0.2.1", "192.0.2.4"), "192.0.2.1")
+        self.assertEqual(app.auth_address("127.0.0.1", "bad"), "127.0.0.1")
+
     def test_auth_and_input(self):
         self.post("import",dict(self.export,final=False),409)
         self.post("import",dict(self.export,final=False,allow_draft=True))
@@ -316,6 +260,7 @@ class ServiceTest(unittest.TestCase):
         for i in range(10):
             self.req("/v1/admin/event",key=None if i%2 else "wrong",status=401)
         self.req("/v1/admin/event",key="wrong",status=429)
+        self.req("/v1/admin/event")
         self.req("/v1/health",key=None)
         self.req("/static/../relay-bracket.py",key=None,status=404)
 
@@ -420,6 +365,72 @@ class ServiceTest(unittest.TestCase):
             self.assertEqual(event["bracket"]["GF"]["status"], "done")
             self.assertEqual(sorted(r["final_place"] for r in event["final_places"] if r["final_place"] <= 8),
                              list(range(1, 9)))
+
+
+class RequestLimits(unittest.TestCase):
+    def wait_released(self, server):
+        # EOF may reach the client before the worker finishes shutdown_request.
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            with server.guard:
+                if not server.active:
+                    return
+            time.sleep(0.01)
+        self.fail("connection slot was not released")
+
+    def test_proxy_capacity(self):
+        with app.LimitedHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+            for _ in range(20):
+                self.assertTrue(server.verify_request(object(), ("192.0.2.1", 1)))
+            self.assertFalse(server.verify_request(object(), ("192.0.2.1", 1)))
+            for _ in range(180):
+                self.assertTrue(server.verify_request(object(), ("127.0.0.1", 1)))
+            self.assertFalse(server.verify_request(object(), ("::1", 1)))
+            self.assertFalse(server.verify_request(object(), ("192.0.2.2", 1)))
+
+    def test_limits(self):
+        handler = app.Handler
+        self.assertEqual(handler.timeout, 5)
+        server_type = app.LimitedHTTPServer
+        self.assertEqual(server_type.read_limit, 10)
+        self.assertEqual(server_type.per_address, 20)
+        with server_type(("127.0.0.1", 0), handler) as server:
+            server.app = None
+            server.total_limit = 1
+            server.read_limit = 0.25
+            thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+            thread.start()
+            try:
+                with socket.create_connection(server.server_address, 2) as first:
+                    with socket.create_connection(server.server_address, 2) as extra:
+                        self.assertEqual(extra.recv(1), b"")
+                    # A partial header must end well before the 5 s idle limit.
+                    first.sendall(b"GET /v1/health HTTP/1.0\r\nX-Test: ")
+                    self.assertEqual(first.recv(1), b"")
+                self.wait_released(server)
+                with patch.object(handler, "timeout", 0.1):
+                    server.read_limit = 10
+                    with socket.create_connection(server.server_address, 2) as idle:
+                        self.assertEqual(idle.recv(1), b"")
+                self.wait_released(server)
+                conn = HTTPConnection(*server.server_address, timeout=2)
+                try:
+                    conn.request("GET", "/v1/health")
+                    self.assertEqual(conn.getresponse().status, 200)
+                finally:
+                    conn.close()
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_accept_backoff(self):
+        with app.LimitedHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+            for code in (errno.EMFILE, errno.ENFILE):
+                with patch.object(socket.socket, "accept", side_effect=OSError(code, "limit")), \
+                        patch("time.sleep") as sleep, self.assertRaises(OSError):
+                    server.get_request()
+                sleep.assert_called_once()
+                self.assertGreater(sleep.call_args.args[0], 0)
 
 
 if __name__ == "__main__":

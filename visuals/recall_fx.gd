@@ -169,9 +169,10 @@ func _process(delta: float) -> void:
 	if _on and not _departed:
 		_progress = progress()
 	var target := 1.0 if _on and not _departed else 0.0
+	var was := _fade
 	_fade = move_toward(_fade, target, FADE_RATE * delta)
 	_delta = delta
-	if _built:
+	if _built and (_fade > 0.0 or was > 0.0):
 		_draw()
 
 
@@ -244,16 +245,6 @@ func _draw() -> void:
 	_pad.set_shader_parameter("fade", _fade * 0.8)
 	_ring.set_shader_parameter("progress", p)
 	_ring.set_shader_parameter("alpha", _fade)
-
-
-## How strongly the Voyager's own channel shows now, 0 to 1.
-func channel_level() -> float:
-	return _rite.level if _built and _fade > 0.0 else 0.0
-
-
-## True while the Voyager's own channel layer is drawn.
-func channel_shown() -> bool:
-	return _built and _rite.visible
 
 
 func _stop_sound() -> void:

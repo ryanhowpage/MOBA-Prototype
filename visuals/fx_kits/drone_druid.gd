@@ -171,7 +171,6 @@ func bolt(node: Node3D, _rec: Dictionary, u) -> void:
 	for i in 3:
 		var bug := Node3D.new()
 		bug.position = at[i]
-		bug.rotation.y = 0.0
 		(node if i == 0 else spin).add_child(bug)
 		_bug(bug, brood, 0.42 if i == 0 else 0.3)
 	HandShots.threads(node, StrandFx.tint(_light(brood)), 3, 0.1, 0.85, 0.12, {"wriggle": 0.12, "wriggle_size": 3.0})

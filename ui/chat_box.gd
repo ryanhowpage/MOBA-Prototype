@@ -215,7 +215,7 @@ func _set_open(on: bool) -> void:
 
 
 func _process(_delta: float) -> void:
-	if not _open and not _lines.is_empty():
+	if not _open and not _lines.is_empty() and _shown_count != 0:
 		_refresh()
 
 

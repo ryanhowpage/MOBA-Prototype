@@ -90,8 +90,8 @@ def reel_in(r):
     return cut(room(r, mix(smack(r, 0.06, 400, 4000, 0.012), pull, at(here, 0.38) * 1.1, at(roar, 0.42) * 1.2, at(suckers(r, 0.9, [(0, 40), (0.9, 5)], [(0, 1), (0.9, 0.2)]), 0.5) * 0.7), "hangar", 0.2), 2.0, 0.35)
 
 
-@sound("skins/salvor_kraken_hook_passive_slow_target", "soft", 2)
-def heavy_haul(r):
+@sound("skins/salvor_kraken_hook_passive_plate", "soft", 2)
+def scrap_plating(r):
     return room(r, mix(grab(r, 0.75) * 0.8, slither(r, 0.3, [(0, 1), (0.3, 0)]) * 0.6, at(suckers(r, 0.3, 26, [(0, 1), (0.3, 0.3)]), 0.05) * 0.7), "tight")
 
 

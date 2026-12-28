@@ -63,18 +63,6 @@ func _run() -> void:
 		elif tick == 1:
 			_check(sent.is_empty(), "expired cap survived into the next tick")
 			player.apply_sight_cap(3.5, 5.0)
-	if "--profile" in OS.get_cmdline_user_args():
-		for cached in [false, true]:
-			var start := Time.get_ticks_usec()
-			for tick in 2000:
-				server._caps_by_team.clear()
-				for owner in owners:
-					if cached:
-						server._tick_sight_caps(owner.team)
-					else:
-						DedicatedServer._sight_caps(owner.team)
-			print("cached=%s units=%d usec/ten owners=%.2f" % [
-				cached, Game.units.size(), (Time.get_ticks_usec() - start) / 2000.0])
 	var watch := ClientWorld.new()
 	var puppet := Unit.new()
 	watch._units[7] = puppet

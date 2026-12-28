@@ -58,8 +58,8 @@ func tick(delta: float) -> bool:
 		return false
 	var attackers := 0
 	var defenders := 0
-	for u in Game.units:
-		if not is_instance_valid(u) or not u.is_champion or not u.alive or not u.targetable:
+	for u in Game.voyagers:
+		if not is_instance_valid(u) or not u.alive or not u.targetable:
 			continue
 		if Vector2(u.position.x - position.x, u.position.z - position.z).length_squared() > RULES.ring_radius ** 2:
 			continue

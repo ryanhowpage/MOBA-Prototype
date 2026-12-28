@@ -35,10 +35,6 @@ def flat(hexa):
     return lambda co: c
 
 
-def ring(a, b, n, y=0.0, cz=0.0):
-    return [(a * math.sin(2 * math.pi * i / n), y, cz + b * math.cos(2 * math.pi * i / n)) for i in range(n)]
-
-
 # ------------------------------------------------------------------ head
 
 C = np.array((0.0, .005, 0.0))

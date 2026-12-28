@@ -7,5 +7,5 @@ func _level_players() -> void:
 	for peer in DedicatedServer.instance(get_tree())._peers.values():
 		var c = peer.champ
 		if RocheKit.owns(c):
-			RocheKit.on_steal(c, c, 120.0, false)
+			RocheKit.on_steal(c, 120.0, false)
 			c.roche_combat_at = Game.match_time + 600.0

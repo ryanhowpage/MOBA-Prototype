@@ -31,8 +31,28 @@ func _ready() -> void:
 	var verified := server._admit_account(8, signer.make_ticket(v.port))
 	check(server._account_peer(server._peers, verified.account) == 7, "verifying a new connection preserves the active account until capacity is confirmed")
 	server._replace_account(verified)
-	check(server._peers.is_empty() and server._held_seats.is_empty() and not server.comp.paused, "tournament account handover creates no disconnect hold or pause")
+	check(server._peers.is_empty() and server._held_seats.has("@a_testaccount") and server.comp.paused, "a tournament account handover holds the seat and pauses the match")
 	server.free()
+	for format in ["standard", "tournament"]:
+		var handover := ReplacementServer.new()
+		handover.comp.draft_format = format
+		handover.phase = DedicatedServer.PHASE_DRAFT
+		handover.draft = Draft.new()
+		var d := handover.draft
+		d.setup(handover.draft_rules, 2, 1, ChampionSelect.find_champions(), 0, 123)
+		d.set_human(0, 0, true, 7, "Pilot")
+		var spells := ["jammer", "revive"]
+		check(d.set_spells(0, 0, spells) == "", "draft accepts utility spells")
+		handover._peers[7] = {"account": verified.account, "name": "Pilot", "team": 0, "seat": 0, "champ": null}
+		handover._replace_account(verified)
+		d.tick(0.01)
+		var seat: Dictionary = d.seats[0][0]
+		check(seat.human and seat.peer == 0 and seat.pick == null and seat.spells == spells, format + " replacement keeps the draft turn and spells")
+		d.set_human(0, 0, true, 8, "Pilot")
+		handover._peers[8] = {"account": verified.account, "name": "Pilot", "team": 0, "seat": 0, "champ": null}
+		handover._replace_account(verified, false)
+		check(not seat.human, "switching to spectator still frees the draft seat")
+		handover.free()
 	var now := int(Time.get_unix_time_from_system())
 	v.require_dev = true
 	for value in [false, "true", 1, null]:

@@ -171,28 +171,28 @@ func _tether() -> void:
 	_check(astro.cast("Q", flashpoint.global_position), "Safety Tether cast")
 	await _wait(0.7)
 	var q: AbilityData = astro.abilities["Q"]
-	_check(flashpoint.is_leashed() and flashpoint.leash_by == astro, "the enemy hit is leashed to Astronaut (%.1f s left)" % flashpoint.leash_time)
+	_check(flashpoint.leash_time > 0.0 and flashpoint.leash_by == astro, "the enemy hit is leashed to Astronaut (%.1f s left)" % flashpoint.leash_time)
 	_check(StatusFx.active(flashpoint).has("leashed"), "the leash shows as a status")
 	_check(astro.global_position.distance_to(flashpoint.global_position) < 3.5, "and pulled 4 m in (%.1f m away)" % Game.flat_dist(astro.global_position, flashpoint.global_position))
 	flashpoint.stun_time = 0.0
 	flashpoint.global_position = astro.global_position + Vector3(5.0, 0, 0)
 	await _frames(3)
-	_check(flashpoint.stun_time <= 0.0 and flashpoint.is_leashed(), "within 6 m: no snap")
+	_check(flashpoint.stun_time <= 0.0 and flashpoint.leash_time > 0.0, "within 6 m: no snap")
 	flashpoint.global_position = astro.global_position + Vector3(7.5, 0, 0)
 	await _frames(2)
-	_check(flashpoint.stun_time > q.leash_stun - 0.1 and not flashpoint.is_leashed(), "past 6 m the line snaps: stunned %.2f s (rank 4: %.2f)" % [flashpoint.stun_time, q.leash_stun])
+	_check(flashpoint.stun_time > q.leash_stun - 0.1 and flashpoint.leash_time <= 0.0, "past 6 m the line snaps: stunned %.2f s (rank 4: %.2f)" % [flashpoint.stun_time, q.leash_stun])
 	_check(absf(q.leash_stun - 1.05) < 0.01, "snap stun grows with rank to 1.05 s")
 	# A leash that runs out does nothing.
 	_place(flashpoint, me + Vector3(6, 0, 0))
 	_ready_all()
 	astro.cast("Q", flashpoint.global_position)
 	await _wait(0.7)
-	_check(flashpoint.is_leashed(), "leashed again")
+	_check(flashpoint.leash_time > 0.0, "leashed again")
 	flashpoint.stun_time = 0.0
 	await _wait(q.leash_duration + 0.1)
 	flashpoint.global_position = astro.global_position + Vector3(8.0, 0, 0)
 	await _frames(2)
-	_check(flashpoint.stun_time <= 0.0 and not flashpoint.is_leashed(), "after %.0f s the leash is gone and walking away is safe" % q.leash_duration)
+	_check(flashpoint.stun_time <= 0.0 and flashpoint.leash_time <= 0.0, "after %.0f s the leash is gone and walking away is safe" % q.leash_duration)
 
 
 # ---------------------------------------------------------------- pin

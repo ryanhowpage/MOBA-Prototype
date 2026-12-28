@@ -220,11 +220,14 @@ func _check_match() -> void:
 		var client := ClientWorld.new()
 		var puppet := NetChampion.new()
 		puppet.apply_data(shear_data, shear.team)
+		puppet.set_meta("net_id", 42)
 		client._units[42] = puppet
+		Game.voyagers.append(puppet)
 		client._apply_breach_surges(snapshot)
 		_check(puppet.breach_surge_ends == shear.breach_surge_ends and puppet.breach_surge_ends[0] < puppet.breach_surge_ends[1], "client restores both independent deadlines from snapshot")
 		client._apply_breach_surges({})
 		_check(puppet.breach_surge_ends.is_empty(), "client clears the buff when the server drops it")
+		Game.voyagers.erase(puppet)
 		puppet.free()
 		client.free()
 		shear.remove_meta("net_id")
@@ -313,9 +316,7 @@ func _check_match() -> void:
 	print("\n== Other kills do not reset")
 	shear.cooldowns["R"] = 30.0
 	bloom.global_position = park
-	var dummy = coil if coil.alive else null
-	if glass.has_method("revive_now"):
-		glass.revive_now()
+	glass.revive_now()
 	await _frames(2)
 	if glass.alive:
 		glass.hp = 3.0
@@ -334,8 +335,7 @@ func _check_match() -> void:
 	var salvage: AbilityData = shear_data.abilities[3].at_rank(3, mods)
 	_check(salvage.refund_on_kill >= 1.0, "Salvage Cutter makes Molten Breach refund on an assist")
 	_check(AbilityText.effect(salvage).contains("dies within 3 s"), "the tooltip mentions the assist refund")
-	if coil.has_method("revive_now"):
-		coil.revive_now()
+	coil.revive_now()
 	await _frames(2)
 	shear.cooldowns["R"] = 40.0
 	coil.hp = coil.max_hp

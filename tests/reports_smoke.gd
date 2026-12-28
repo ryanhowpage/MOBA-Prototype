@@ -104,6 +104,12 @@ func _check_server() -> void:
 	_check(net._report_state(6).is_empty() and net._report_state(99).is_empty(), "a guest or spectator doesn't")
 	net._peers = {}
 	net._note_person({"name": "Bix"}, seats[1])
+	var guest := {"id": 8}
+	var bot := {"id": 9}
+	net._mark_report_row(guest)
+	net._mark_report_row(bot)
+	_check(guest == {"id": 8, "human": false, "left": true}, "a departed guest counts without identifying them")
+	_check(bot == {"id": 9, "human": false}, "a bot-only seat never counts as a leaver")
 	net._peers = {5: {"account": "a_1"}}
 	_check(net._report_state(5).people.keys() == [7] and net._match_people[1].gone, "a guest in a leaver's seat isn't taken for them")
 	net._peers = {}

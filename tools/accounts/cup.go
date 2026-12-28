@@ -17,10 +17,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
 	_ "embed"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -162,15 +160,6 @@ func isoNull(v sql.NullInt64) any {
 		return nil
 	}
 	return isoTime(v.Int64)
-}
-func hashToken(t string) string {
-	h := sha256.Sum256([]byte(t))
-	return hex.EncodeToString(h[:])
-}
-func newToken(n int) string {
-	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 // ---- state --------------------------------------------------------------
@@ -506,7 +495,7 @@ func (s *service) register(in teamInput) (map[string]any, error) {
 	if e != nil {
 		return nil, e
 	}
-	token, now := newToken(24), s.now().Unix()
+	token, now := randomToken(24), s.now().Unix()
 	var id string
 	e = s.transact(context.Background(), func(tx *sql.Tx) error {
 		for {
@@ -518,7 +507,7 @@ func (s *service) register(in teamInput) (map[string]any, error) {
 				break
 			}
 		}
-		if _, e := tx.Exec("INSERT INTO cup_teams(id,name,name_key,tricode,color,token_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)", id, in.Name, strings.ToLower(in.Name), in.Tricode, in.Color, hashToken(token), now, now); e != nil {
+		if _, e := tx.Exec("INSERT INTO cup_teams(id,name,name_key,tricode,color,token_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)", id, in.Name, strings.ToLower(in.Name), in.Tricode, in.Color, digest(token), now, now); e != nil {
 			return e
 		}
 		if e := writeRoster(tx, id, in.Players); e != nil {
@@ -540,7 +529,7 @@ func (s *service) authorize(id, token string) (cupTeam, error) {
 	if e != nil {
 		return t, e
 	}
-	if token == "" || hashToken(token) != t.tokenHash {
+	if token == "" || digest(token) != t.tokenHash {
 		return t, refuse(403, "That Edit Link Isn't Valid")
 	}
 	return t, nil
@@ -669,6 +658,12 @@ func (s *service) finalize() (any, error) {
 			field = append(field, id)
 		}
 		rows.Close()
+		if e = rows.Err(); e != nil {
+			return e
+		}
+		if len(field) == 0 {
+			return refuse(409, "No Teams Have Checked In")
+		}
 		draw := make([]int, len(field))
 		for i := range draw {
 			draw[i] = i + 1
@@ -802,14 +797,14 @@ func (s *service) setLogo(id, token string, data []byte) (map[string]any, error)
 	}
 	return s.describeID(id, true)
 }
-func (s *service) serveLogo(w http.ResponseWriter, id string) error {
+func (s *service) readLogo(w http.ResponseWriter, id string) ([]byte, error) {
 	t, e := s.team(id, false)
 	if e != nil || !t.logo.Valid || t.logo.String == "" {
-		return refuse(404, "No Logo")
+		return nil, refuse(404, "No Logo")
 	}
 	b, e := os.ReadFile(filepath.Join(s.logoDir(), id+"."+t.logo.String))
 	if e != nil {
-		return refuse(404, "No Logo")
+		return nil, refuse(404, "No Logo")
 	}
 	ct := "image/png"
 	if t.logo.String == "jpg" {
@@ -818,8 +813,7 @@ func (s *service) serveLogo(w http.ResponseWriter, id string) error {
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
-	_, e = w.Write(b)
-	return e
+	return b, nil
 }
 
 // ---- HTTP: the public signup API (relaymoba.com/tournament) --------------
@@ -858,9 +852,7 @@ func (s *service) cupHandler(w http.ResponseWriter, r *http.Request) {
 		respond(w, 429, map[string]string{"error": "Too Many Requests, Try Again Soon"})
 		return
 	}
-	s.cup.mu.Lock()
 	result, e := s.cupRoute(w, r)
-	s.cup.mu.Unlock()
 	if e != nil {
 		var ce cupError
 		if !errors.As(e, &ce) {
@@ -878,37 +870,34 @@ func (s *service) cupHandler(w http.ResponseWriter, r *http.Request) {
 		respond(w, ce.status, v)
 		return
 	}
-	if result != nil {
+	if logo, ok := result.([]byte); ok {
+		_, _ = w.Write(logo)
+	} else if result != nil {
 		respond(w, 200, result)
 	}
 }
 func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) {
 	path, m := r.URL.Path, r.Method
-	switch {
-	case m == "GET" && path == "/cup/v1/health":
-		return map[string]bool{"ok": true}, nil
-	case m == "GET" && path == "/cup/v1/event":
-		return s.overview(), nil
-	case m == "GET" && path == "/cup/v1/teams":
-		return s.listing()
-	case m == "POST" && path == "/cup/v1/teams":
-		in, e := cupBody(w, r)
+	match := teamPath.FindStringSubmatch(path)
+	var id, sub string
+	if match != nil {
+		id, sub = match[1], match[2]
+	}
+	// Bound network reads before serializing access to signup data.
+	var in teamInput
+	var data []byte
+	var e error
+	teamBody := m == "POST" && path == "/cup/v1/teams" || m == "PUT" && id != "" && sub == ""
+	logoBody := m == "PUT" && sub == "/logo"
+	if teamBody { // a logo may need the server's full read time on a slow line
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Second))
+	}
+	if teamBody {
+		in, e = cupBody(w, r)
 		if e != nil {
 			return nil, e
 		}
-		return s.register(in)
-	}
-	match := teamPath.FindStringSubmatch(path)
-	if match == nil {
-		return nil, refuse(404, "Unknown Endpoint")
-	}
-	id, sub := match[1], match[2]
-	switch {
-	case sub == "/checkin" && m == "POST":
-		return s.checkin(id, bearer(r), false, true)
-	case sub == "/logo" && m == "GET":
-		return nil, s.serveLogo(w, id)
-	case sub == "/logo" && m == "PUT":
+	} else if logoBody {
 		ct := r.Header.Get("Content-Type")
 		if ct != "image/png" && ct != "image/jpeg" {
 			return nil, refuse(415, "Logos Must Be PNG Or JPG", "logo")
@@ -916,10 +905,27 @@ func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) 
 		if r.ContentLength <= 0 || r.ContentLength > logoBytes {
 			return nil, refuse(413, "Logos Must Be 1 MB Or Smaller", "logo")
 		}
-		data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, logoBytes))
+		data, e = io.ReadAll(http.MaxBytesReader(w, r.Body, logoBytes))
 		if e != nil {
 			return nil, refuse(413, "Logos Must Be 1 MB Or Smaller", "logo")
 		}
+	}
+	s.cup.mu.Lock()
+	defer s.cup.mu.Unlock()
+	switch {
+	case m == "GET" && path == "/cup/v1/event":
+		return s.overview(), nil
+	case m == "GET" && path == "/cup/v1/teams":
+		return s.listing()
+	case m == "POST" && path == "/cup/v1/teams":
+		return s.register(in)
+	case match == nil:
+		return nil, refuse(404, "Unknown Endpoint")
+	case sub == "/checkin" && m == "POST":
+		return s.checkin(id, bearer(r), false, true)
+	case sub == "/logo" && m == "GET":
+		return s.readLogo(w, id)
+	case logoBody:
 		return s.setLogo(id, bearer(r), data)
 	case sub != "":
 		return nil, refuse(405, "Method Not Allowed")
@@ -929,10 +935,6 @@ func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) 
 		}
 		return s.describeID(id, true)
 	case m == "PUT":
-		in, e := cupBody(w, r)
-		if e != nil {
-			return nil, e
-		}
 		return s.updateTeam(id, in, bearer(r))
 	case m == "DELETE":
 		if e := s.withdraw(id, bearer(r), false); e != nil {
@@ -946,16 +948,7 @@ func (s *service) cupRoute(w http.ResponseWriter, r *http.Request) (any, error) 
 // ---- HTTP: the admin signup list (/admin/cup, Discord sign-in) -------------
 
 func (s *service) cupAdminPage(w http.ResponseWriter, r *http.Request) error {
-	if _, e := r.Cookie("ra_session"); e != nil {
-		http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-		return nil
-	}
-	if _, e := s.adminIdentity(r); e != nil {
-		var p problem
-		if errors.As(e, &p) && p.status == http.StatusUnauthorized {
-			http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-			return nil
-		}
+	if ok, e := s.adminOnPage(w, r); !ok {
 		return e
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

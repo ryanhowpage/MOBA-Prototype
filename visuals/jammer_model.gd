@@ -253,6 +253,8 @@ func _process(delta: float) -> void:
 	_ring_mat.set_shader_parameter("contested", 1.0 if _contested else 0.0)
 	_ring_mat.set_shader_parameter("ripples", on)
 	_ring_mat.set_shader_parameter("time_s", _t)
+	if _down >= 1.0:  # dead for good
+		set_process(false)
 
 
 func _ease(x: float) -> float:

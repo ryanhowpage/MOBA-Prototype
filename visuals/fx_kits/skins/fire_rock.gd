@@ -173,16 +173,6 @@ static func drill() -> ArrayMesh:
 		PropFx.lathe(st, [[0.27, 0.0, dark], [0.0, 1.0, dark]], 10))
 
 
-## A drill `size` long turning on the way it points: +Z of the node returned.
-static func boring(root: Node3D, size: Vector2, rate := 16.0) -> Node3D:
-	var hub := Node3D.new()
-	root.add_child(hub)
-	var tip := Basis(Vector3.RIGHT, PI / 2.0)
-	PropFx.play(hub, drill(), 1, 60.0, size.y, func(_i: int, t: float) -> Transform3D:
-		return Transform3D(tip * Basis(Vector3.UP, -t * rate) * Basis.from_scale(Vector3(size.x, size.y, size.x)), Vector3.ZERO), {"rough": 0.3, "metal": 0.5})
-	return hub
-
-
 ## A block of cut stone one unit wide, chipped at two corners.
 static func stone(kind := 0) -> ArrayMesh:
 	return PropFx.made("fr_stone%d" % kind, func(st: SurfaceTool) -> void:
