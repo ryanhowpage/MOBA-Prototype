@@ -319,7 +319,19 @@ func (c *Channel) check(progress Progress, trustRecord bool) error {
 	if m.Channel != c.ID {
 		return fmt.Errorf("expected %s manifest, got %q", c.ID, m.Channel)
 	}
-	if err := Validate(&m); err != nil {
+	return c.compare(&m, progress, trustRecord)
+}
+
+// CheckBuild is Check against a build the caller already has the manifest of,
+// in place of the one the channel serves now (the Replays app's old builds).
+func (c *Channel) CheckBuild(m *Manifest) error {
+	c.Manifest, c.Needed, c.NeededBytes = nil, nil, 0
+	return c.compare(m, nil, true)
+}
+
+// compare works out which of m's files are missing or changed here.
+func (c *Channel) compare(m *Manifest, progress Progress, trustRecord bool) error {
+	if err := Validate(m); err != nil {
 		return fmt.Errorf("the %s on the server is broken (%v)", BuildName(c.ID), err)
 	}
 	if progress != nil {
@@ -341,7 +353,7 @@ func (c *Channel) check(progress Progress, trustRecord bool) error {
 		}
 	}
 	c.saveDates(dated)
-	c.Manifest = &m
+	c.Manifest = m
 	return nil
 }
 
