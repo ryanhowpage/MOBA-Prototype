@@ -14,7 +14,7 @@ from lane_env import ROOT, LaneBridge, exit_with, probabilities
 ROSTER = tuple(json.loads(Path(__file__).with_name("lane_roster.json").read_text(encoding="utf8")))
 PAIRS = tuple(f"{blue},{red}" for blue, red in itertools.product(ROSTER, repeat=2))
 TARGET = 8.5
-FARM_ACTIONS = ("last_hit", "Q", "W", "E", "R")
+FARM_ACTIONS = ("last_hit", "Q", "W", "E", "R", "spell_hit")
 METRICS = {
     "cs_per_min": "CS/min",
     "cs": "CS", "gold": "Gold", "xp": "XP", "kills": "Kills",
