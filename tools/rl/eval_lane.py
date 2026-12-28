@@ -13,6 +13,9 @@ from lane_env import ROOT, LaneBridge, exit_with, probabilities
 
 ROSTER = tuple(json.loads(Path(__file__).with_name("lane_roster.json").read_text(encoding="utf8")))
 PAIRS = tuple(f"{blue},{red}" for blue, red in itertools.product(ROSTER, repeat=2))
+# Every pair would take days with a full roster. A ring still gives each Voyager both
+# roles and both sides, against the next one and the one before it.
+EVAL_PAIRS = PAIRS if len(ROSTER) <= 8 else tuple(f"{v},{ROSTER[(i + 1) % len(ROSTER)]}" for i, v in enumerate(ROSTER))
 TARGET = 8.5
 FARM_ACTIONS = ("last_hit", "Q", "W", "E", "R", "spell_hit")
 METRICS = {
@@ -233,8 +236,8 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--minutes", type=float, default=10, help="Shorten only for smoke tests")
-    parser.add_argument("--pairs", choices=PAIRS, nargs="+", default=PAIRS, metavar="BLUE,RED",
-                        help="Evaluate only these ordered roster pairs")
+    parser.add_argument("--pairs", choices=PAIRS, nargs="+", default=EVAL_PAIRS, metavar="BLUE,RED",
+                        help="Evaluate only these ordered roster pairs (default: each Voyager against the next one in the roster)")
     parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     args = parser.parse_args()
     args.pairs = list(dict.fromkeys(args.pairs))

@@ -23,12 +23,24 @@ var _at_ten := {}
 
 
 ## The policy, checked against the inputs and actions of this build. Empty if it doesn't fit.
+## One from a smaller roster reads only the inputs it trained with ("columns") and plays
+## only the Voyagers it knows ("voyagers").
 static func load_model(path: String) -> Dictionary:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	if not data is Dictionary or data.get("format") != 2 or data.get("actions") != ACTIONS or data.get("obs_names") != obs_names:
+	if not data is Dictionary or data.get("format") != 2 or data.get("actions") != ACTIONS or not data.get("obs_names") is Array:
 		return {}
+	# Some names appear twice, so inputs are matched by order, never looked up by name.
+	var columns := PackedInt32Array()
+	for i in obs_names.size():
+		if columns.size() < data.obs_names.size() and data.obs_names[columns.size()] == obs_names[i]:
+			columns.append(i)
+		elif obs_names[i].trim_prefix("own_").trim_prefix("rival_") not in roster:
+			return {}
+	if columns.size() != data.obs_names.size():
+		return {}
+	var voyagers := roster.keys().filter(func(id): return "own_" + id in data.obs_names)
 	var layers := []
-	var width: int = obs_names.size()
+	var width := columns.size()
 	for layer in data.layers:
 		# Each output's incoming weights side by side.
 		var out: int = layer.b.size()
@@ -43,14 +55,14 @@ static func load_model(path: String) -> Dictionary:
 		width = out
 	if width != ACTIONS.size():
 		return {}
-	return {"mean": PackedFloat32Array(data.mean), "std": PackedFloat32Array(data.std), "layers": layers}
+	return {"columns": columns, "voyagers": voyagers, "mean": PackedFloat32Array(data.mean), "std": PackedFloat32Array(data.std), "layers": layers}
 
 
 ## Odds of each action for these inputs.
 static func odds(net: Dictionary, inputs: Array) -> PackedFloat32Array:
-	var x := PackedFloat32Array(inputs)
-	for i in x.size():
-		x[i] = (x[i] - net.mean[i]) / net.std[i]
+	var x := PackedFloat32Array()
+	for i in net.columns.size():
+		x.append((inputs[net.columns[i]] - net.mean[i]) / net.std[i])
 	for index in net.layers.size():
 		var weights: PackedFloat32Array = net.layers[index].w
 		var y: PackedFloat32Array = net.layers[index].b.duplicate()
@@ -81,7 +93,8 @@ func setup(helper: BotAI, opponent: Champion, net: Dictionary, use_policy: bool)
 	lane = helper.lane
 	own_tower = lane.structures[actor.team][0]
 	model = net
-	piloting = use_policy and actor.data in roster.values() and rival.data in roster.values()
+	var known: Array = net.voyagers.map(func(id): return roster[id])
+	piloting = use_policy and actor.data in known and rival.data in known
 	for key in ["last_hit", "Q", "W", "E", "R", "spell_hit"]:
 		no_effect[key] = 0
 	# Its own dice, the same for the same bot, so the rest of the match keeps its own.

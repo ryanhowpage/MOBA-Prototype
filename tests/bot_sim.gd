@@ -1003,7 +1003,10 @@ func _pick_random_rosters() -> bool:
 ## --lane-policy: gives both teams' solo lanes (Middle and Bottom) to Voyagers the
 ## policy trained on, still by --roster-seed. `pool` starts with the two teams.
 func _seat_trained_laners(pool: Array) -> void:
-	var trained := pool.filter(func(d): return LanePolicyPilot.roster.values().has(d))
+	var known: Array = LanePolicyPilot.load_model(_lane_policy).get("voyagers", []).map(func(id): return LanePolicyPilot.roster[id])
+	var trained := pool.filter(func(d): return known.has(d))
+	if trained.size() < 4:
+		return
 	for k in 4:
 		var seat: int = [1, 2, _size + 1, _size + 2][k]
 		var from := pool.find(trained[k])

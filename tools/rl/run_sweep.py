@@ -53,10 +53,16 @@ def summary(name, report):
 
 
 def leaderboard(rows):
+    small = len(ROSTER) <= 8
+    columns = [v.capitalize() for v in ROSTER] if small else ["Lowest five"]
     lines = ["| Variant | CS/min | Rule bot CS/min | Deaths | Towers lost | Games | "
-             + " | ".join(v.capitalize() for v in ROSTER) + " |", "|---|" + "---:|" * (5 + len(ROSTER))]
+             + " | ".join(columns) + " |", "|---|" + "---:|" * (5 + len(columns))]
     for r in rows:
-        voyagers = [f"{r['voyagers'][v]:.2f}" if v in r["voyagers"] else "n/a" for v in ROSTER]
+        if small:
+            voyagers = [f"{r['voyagers'][v]:.2f}" if v in r["voyagers"] else "n/a" for v in ROSTER]
+        else:
+            lowest = sorted(r["voyagers"].items(), key=lambda item: item[1])[:5]
+            voyagers = [", ".join(f"{v.capitalize()} {cs:.2f}" for v, cs in lowest)]
         lines.append(f"| {r['name']} | {r['cs_per_min']:.2f} | {r['rule_cs_per_min']:.2f} | {r['deaths']:.2f} | "
                      f"{r['tower_losses']:.0%} | {r['games']} | " + " | ".join(voyagers) + " |")
     return "\n".join(lines) + "\n"
@@ -202,7 +208,7 @@ def main():
     parser.add_argument("--port", type=int, default=12000)
     parser.add_argument("--steps", type=int, default=3_000_000)
     parser.add_argument("--seed", type=int, default=41)
-    parser.add_argument("--seeds", type=int, default=3, help="Evaluation seeds, 72 games each against the rule bot")
+    parser.add_argument("--seeds", type=int, default=3, help="Evaluation seeds, two games per pair each against the rule bot")
     parser.add_argument("--eval-minutes", type=float, default=10)
     parser.add_argument("--status-minutes", type=float, default=30)
     parser.add_argument("--pairs", nargs="+", help="Evaluate only these pairs (for a short test)")

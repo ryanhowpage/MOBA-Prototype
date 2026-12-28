@@ -230,9 +230,9 @@ def main():
     parser.add_argument("--port", type=int, default=11008)
     parser.add_argument("--seed", type=int, default=17)
     pool = parser.add_mutually_exclusive_group()
-    pool.add_argument("--matchups", nargs="+", choices=PAIRS, default=PAIRS,
+    pool.add_argument("--matchups", nargs="+", choices=PAIRS, default=PAIRS, metavar="BLUE,RED",
                       help="Ordered blue,red pairs to sample per episode (default: all pairs)")
-    pool.add_argument("--matchup", choices=PAIRS,
+    pool.add_argument("--matchup", choices=PAIRS, metavar="BLUE,RED",
                       help="Use one pair and randomize its sides as in earlier runs")
     parser.add_argument("--rule-share", type=float, default=0.3,
                         help="Probability of a rule opponent when snapshots are available")
