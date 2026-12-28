@@ -28,7 +28,7 @@ var _show: Button
 var _form := VBoxContainer.new()
 var _address := LineEdit.new()
 var _code := LineEdit.new()
-var _tabs := HBoxContainer.new()
+var _tabs := HFlowContainer.new()
 var _empty := DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.TEXT_2)
 ## The tab the caster picked, or "" to follow the round being played.
 var _picked := ""
@@ -46,7 +46,6 @@ func _init(feed: EventFeed) -> void:
 	add_child(col)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", DarkRelay.SP_4)
-	head.add_child(DarkRelay.title_label(TITLE))
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head.add_child(_note)
@@ -56,7 +55,8 @@ func _init(feed: EventFeed) -> void:
 	col.add_child(head)
 	_build_form()
 	col.add_child(_form)
-	_tabs.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_tabs.add_theme_constant_override("h_separation", DarkRelay.SP_2)
+	_tabs.add_theme_constant_override("v_separation", DarkRelay.SP_2)
 	for tab in TABS:
 		var b := _button(tab, _pick.bind(tab))
 		b.toggle_mode = true
