@@ -43,6 +43,7 @@ static func known(rows: Array) -> bool:
 
 ## Gold per group (GROUPS order) in `sources`.
 static func totals(sources: Dictionary) -> Array:
+	sources = MatchStats.known_gold(sources)
 	return GROUPS.map(func(g: Array) -> float:
 		return MatchStats._sum(g[2].map(func(key: String) -> float: return float(sources.get(key, 0)))))
 
@@ -50,6 +51,7 @@ static func totals(sources: Dictionary) -> Array:
 ## The sources of one row that paid something: [name, gold, color], by group,
 ## the biggest first in each.
 static func lines(sources: Dictionary) -> Array:
+	sources = MatchStats.known_gold(sources)
 	var out := []
 	for g in GROUPS:
 		var paid: Array = g[2].filter(func(key: String) -> bool: return float(sources.get(key, 0)) > 0.0)

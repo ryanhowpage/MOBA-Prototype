@@ -103,6 +103,16 @@ func move_gold(from: String, to: String, amount: float) -> void:
 	gold_by_source[to] = gold_by_source.get(to, 0.0) + amount
 
 
+## `sources` with any this version doesn't know (from a newer server) counted
+## under "other".
+static func known_gold(sources: Dictionary) -> Dictionary:
+	var out := {}
+	for key in sources:
+		var known: String = key if GOLD_SOURCES.has(key) else "other"
+		out[known] = out.get(known, 0) + sources[key]
+	return out
+
+
 ## `sources` in whole gold, for match records. Empty sources are left out.
 static func whole_gold(sources: Dictionary) -> Dictionary:
 	var out := {}

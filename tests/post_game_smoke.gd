@@ -300,6 +300,8 @@ func _check_gold(pg: PostGameScreen) -> void:
 	var every := MatchStats.GOLD_SOURCES.keys()
 	every.sort()
 	_check(grouped == every and every.all(func(key: String) -> bool: return GoldSources.NAMES.has(key)), "every gold source has a name and one group")
+	_check(GoldSources.lines({"from_the_future": 50, "other": 7}) == [["Other", 57.0, GoldSources.GROUPS[5][1]]] and GoldSources.totals({"from_the_future": 50})[5] == 50.0,
+		"a source from a newer server counts as Other")
 	_check(pg.tab_names() == ["Scoreboard", "Gold"], "the screen has a Gold tab")
 	var cell: Rect2 = pg._gold_rects[0][0]
 	var over := InputEventMouseMotion.new()
