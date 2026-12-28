@@ -15,6 +15,8 @@ static func _enemy(champ, target) -> bool:
 
 
 static func _cue(champ, id: String, target = null) -> void:
+	if not is_instance_valid(champ) or not champ.is_inside_tree():
+		return
 	var info := {"id": id}
 	if is_instance_valid(target):
 		info["target"] = target

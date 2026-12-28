@@ -117,10 +117,14 @@ def update(state):
     state["synergy"] = {}
     for k, (w, g) in tot["duo"].items():
         a, b = k.split("|")
+        if a not in wr or b not in wr:
+            continue
         state["synergy"][k] = shrunk(w, g) - (wr[a] + wr[b]) / 2.0
     state["counter"] = {}
     for k, (w, g) in tot["vs"].items():
         a, b = k.split("|")
+        if a not in wr or b not in wr:
+            continue
         state["counter"][k] = shrunk(w, g) - (0.5 + (wr[a] - wr[b]) / 2.0)
 
 
@@ -185,6 +189,10 @@ def main():
     if os.path.exists(state_path):
         with open(state_path) as f:
             state = json.load(f)
+        if not args.export:
+            state["pool"] = voyagers(".")
+            for name in state["pool"]:
+                state["strength"].setdefault(name, 0.0)
     else:
         state = new_state(voyagers("."))
     if args.export:
@@ -238,9 +246,11 @@ def continuous(args, state, state_path):
     per_batch = 2 * args.drafts
     rng = random.Random(args.seed or int(time.time()))
     next_draft = [0]
-    with open(os.path.join(args.out_dir, "games.jsonl")) as f:
-        for line in f:
-            next_draft[0] = max(next_draft[0], json.loads(line).get("draft", 0) + 1)
+    history = os.path.join(args.out_dir, "games.jsonl")
+    if os.path.exists(history):
+        with open(history) as f:
+            for line in f:
+                next_draft[0] = max(next_draft[0], json.loads(line).get("draft", 0) + 1)
     pending = []      # jobs waiting for a free worker: (draft id, batch, teams, picks, swapped)
     running = [0]
     finished = []

@@ -70,7 +70,27 @@ func TestAdminBrowser(t *testing.T) {
 	}
 	f.s.cfg.admins[a.did] = true
 	expect(t, post("https://elsewhere.invalid"), 403)
-	expect(t, post(f.s.cfg.publicURL), 303)
+	origin := f.s.cfg.publicURL
+	for _, path := range []string{"/admin", "/admin/servers", "/auth/discord/start"} {
+		r := httptest.NewRequest("GET", path, nil)
+		r.AddCookie(session)
+		page := httptest.NewRecorder()
+		f.h.ServeHTTP(page, r)
+		policy := page.Header().Get("Referrer-Policy")
+		if path == "/auth/discord/start" {
+			if policy != "no-referrer" {
+				t.Error("non-admin policy", policy)
+			}
+			continue
+		}
+		if policy != "same-origin" {
+			t.Error(path, policy)
+			origin = "null"
+		}
+	}
+	// A no-referrer form POST uses an opaque origin.
+	expect(t, post("null"), 403)
+	expect(t, post(origin), 303)
 	a, e = f.s.getAccount(f.s.db, a.ID)
 	if e != nil || a.Name != "Admin Pilot" {
 		t.Fatal("admin rename")

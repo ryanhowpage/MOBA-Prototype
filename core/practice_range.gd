@@ -35,7 +35,9 @@ static var gold := 0
 ## Kinetic and Energy Resist of every dummy, and their health multiplier.
 static var dummy_resist := 0.0
 static var dummy_hp_mult := 1.0
-## Item ids the player held when the scene last reloaded (put back on start).
+## Slots (including gaps), stack sizes and the ward survive a scene reload.
+static var carried_counts: Array = []
+static var carried_ward: ItemData
 static var carried_items: Array = []
 ## Bots to put back on start: [team, ChampionData] each.
 static var carried_bots: Array = []
@@ -253,6 +255,8 @@ func _to_main_menu() -> bool:
 func _clear_visit() -> void:
 	_clear_dummy_visit()
 	carried_items = []
+	carried_counts = []
+	carried_ward = null
 	carried_bots = []
 	_clear_voyager_toggles()
 	no_cooldowns = false
@@ -358,9 +362,9 @@ static func _raise_to(c, lv: int) -> void:
 ## Clears every item but the ward.
 func clear_items() -> void:
 	for i in player.inventory.slots.size():
-		player.inventory.slots[i] = null
-	player.recalculate_stats()
-	player.inventory_changed.emit(player)
+		player.inventory.clear_slot(i)
+	player.inventory._undo.clear()
+	player.inventory.notify_changed()
 
 
 func set_dummy_toughness(resist: float, hp_mult: float) -> void:
@@ -389,6 +393,10 @@ func add_bot(team: int, d: ChampionData) -> Champion:
 	_raise_to(c, player.level if player != null else level)
 	var ai := BotAI.new()
 	ai.champ = c
+	ai.fixed_post = PLAYER_HOME.lerp(ENEMY_HOME, 0.5)
+	# More room than the tutorial duel, with both pads outside it.
+	ai.post_reach = 12.0
+	ai.lane_with_wave = true
 	ai.hold_z = BOT_HOLD_Z[side % BOT_HOLD_Z.size()]
 	ai.lane = Game.lanes[0]
 	add_child(ai)
@@ -402,8 +410,7 @@ func clear_bots() -> void:
 	for b in bots:
 		var bot: Champion = b[0]
 		if is_instance_valid(bot):
-			if is_instance_valid(bot.pet):
-				_remove_range_unit(bot.pet)
+			_remove_bot_effects(bot)
 			# Detach now so _exit_tree unregisters the bot before the
 			# bond rebuild and a deferred _spawn_pet sees no parent.
 			bot.queue_free()
@@ -413,6 +420,26 @@ func clear_bots() -> void:
 	bots.clear()
 	if synergies != null:
 		synergies.rebuild()
+
+
+## Abilities put their units, pickups and zones directly on the deck.
+## Detach them immediately so barriers and other registries clear this frame.
+func _remove_bot_effects(bot: Champion) -> void:
+	for node in get_children():
+		var owned: bool = node.get("maker") == bot or node.get("owner_champ") == bot \
+			or node.get("caster") == bot or node.get("owner_unit") == bot or node.get("dropper") == bot
+		# A Mirage decoy can copy another Voyager. Its maker takes priority.
+		if node is Decoy and node.maker == null:
+			owned = node.source == bot
+		elif node is Projectile or node is SignalHop:
+			owned = node.source == bot
+		if not owned:
+			continue
+		if node is Unit:
+			_remove_range_unit(node)
+		else:
+			node.queue_free()
+		remove_child(node)
 
 
 ## Voyagers in play (you and the bots), so the panel can skip them.
@@ -432,9 +459,9 @@ func _carry_over() -> void:
 			gold = player.gold
 	carried_items = []
 	if player != null and is_instance_valid(player) and player.inventory != null:
-		for it in player.inventory.slots:
-			if it != null:
-				carried_items.append(it.id)
+		carried_items = player.inventory.slots.duplicate()
+		carried_counts = player.inventory.counts.duplicate()
+		carried_ward = player.inventory.ward
 	carried_bots = []
 	for b in bots:
 		if is_instance_valid(b[0]):
@@ -444,13 +471,15 @@ func _carry_over() -> void:
 func _restore_items() -> void:
 	if carried_items.is_empty():
 		return
-	var had: int = player.gold
-	for id in carried_items:
-		player.gold = FREE_GOLD
-		player.order_buy(id)
-	player.gold = had
-	player.inventory._undo.clear()
+	var inv := player.inventory
+	inv.slots = carried_items
+	inv.counts = carried_counts
+	inv.ward = carried_ward
 	carried_items = []
+	carried_counts = []
+	carried_ward = null
+	inv._undo.clear()
+	inv.notify_changed()
 
 
 # ----- A: Voyager tools
@@ -555,11 +584,13 @@ func load_build(build_name: String) -> bool:
 		clear_items()
 		var was_free := free_items
 		free_items = true
+		var had := player.gold
 		for id in ChampionBuilds.path_items(path):
 			var item := Shop.get_item(id)
 			if item != null and item.tier == "completed":
-				carried_items.append(id)
-		_restore_items()
+				player.gold = FREE_GOLD
+				player.order_buy(id)
+		player.gold = had
 		free_items = was_free
 		# A practice load must not be refundable for real gold.
 		player.inventory._undo.clear()

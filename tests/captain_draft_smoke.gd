@@ -108,9 +108,16 @@ func _run() -> void:
 		return
 	_check(_says(screen, "K7RQ4M") and screen.room_text().begins_with("Give your code"), "the waiting room shows the code")
 	_check(CaptainDrafts.current == _page.drafts and not CaptainDrafts.playing(), "invites can still pop up here")
+	var invite := Button.new()
+	screen._room.add_child(invite)
+	screen._open_friends(invite)
+	var popups := screen.find_children("*", "PopupMenu", true, false).filter(func(p): return p.visible)
 	_service.foe_joins()
 	await _look()
 	_check(_says(screen, "Driftwood") and _says(screen, "Not Ready"), "the other captain shows up")
+	_check(not popups.is_empty() and is_instance_valid(popups[0]) and popups[0].visible, "D62 invitation survives a room update")
+	if not popups.is_empty() and is_instance_valid(popups[0]):
+		popups[0].hide()
 	_service.state.captains[1].ready = true
 	await _look()
 	await _press(screen, "Ready")
@@ -135,6 +142,17 @@ func _run() -> void:
 	await _look()
 	_check(_service.calls[-1] == ["/K7RQ4M", {"hover": ids[1]}] and screen._lock.text.begins_with("Ban ") and not screen._lock.disabled, "the service hears what you look at")
 	_check(screen.board.steps[1].team == 1 and screen.board.hover == ids[1], "and your step shows it")
+	var overlay := RankedClient.instance(get_tree()).overlay
+	overlay._bar.show()
+	_check(screen._fit.position.y >= overlay.menu_room(), "D59 score clears queue bar")
+	overlay._bar.hide()
+	screen.board._search.grab_focus()
+	var enter := InputEventKey.new()
+	enter.pressed = true
+	enter.keycode = KEY_ENTER
+	screen._input(enter)
+	_check(screen.board._search.has_focus() and not screen._lock.disabled, "D57 search Enter leaves the choice unlocked")
+	screen.board._search.release_focus()
 	_service.slow = 12
 	_service.overlaps.clear()
 	await _press(screen, screen._lock.text)
@@ -160,6 +178,11 @@ func _run() -> void:
 	_check(screen._plans.item_count == 2, "only plans for this format are offered")
 	screen.open_plan("Red Plan")
 	_check(screen.board.extra_team == 1 and _says(screen._plan_panel, "Stay safe"), "the plan opens in your column")
+	screen._fill_plans()
+	_check(screen._plans.get_item_text(screen._plans.selected) == "Red Plan", "D61 active plan stays selected")
+	screen._seen_turn = -1
+	screen._draw_live()
+	_check(screen._plan_panel.is_visible_in_tree(), "D60 plan visible on first refresh of turn")
 	screen.open_plan("")
 	_check(screen._plan_panel == null, "and closes")
 

@@ -88,7 +88,7 @@ func _pose(delta: float) -> void:
 	hips.position.y += 0.135 * hop
 	leg_l.rotation.x += 0.36 * hop
 	leg_r.rotation.x += 0.31 * hop
-	var flap := sin(1.93 * gait_phase - 0.71) * walk
+	var flap := sin(2.0 * gait_phase - 0.71) * walk
 	_cloak.rotation.x = 0.43 * walk + 0.16 * flap + 0.27 * cast_env()
 	_cloak_low.rotation.x = 0.25 * walk + 0.32 * gait_wave(-1.3)
 	_cloak_l.rotation.z = 0.16 + 0.29 * walk + 0.43 * shrug + 0.18 * flap + 0.4 * caw

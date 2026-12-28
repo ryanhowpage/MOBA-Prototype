@@ -90,6 +90,11 @@ func _index_at(p: Vector2) -> int:
 	return -1
 
 
+## Leave the unused part of the strip open to world orders.
+func _has_point(point: Vector2) -> bool:
+	return _index_at(point) >= 0
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:

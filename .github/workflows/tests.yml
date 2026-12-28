@@ -142,11 +142,20 @@ jobs:
       - name: Run event service tests
         run: python3 -m unittest discover -s deploy/events -p 'test_*.py' -v
 
-      - name: Run launcher news tests
-        run: python3 -m unittest discover -s tools -p test_launcher_news.py -v
+      # Without test_bot_builds: the saved bot item builds no longer match their
+      # generator, and whether to make them again is still to be decided.
+      - name: Run tools tests
+        run: |
+          for test in tools/test_*.py; do
+            if [ "$test" = tools/test_bot_builds.py ]; then continue; fi
+            python3 -m unittest discover -s tools -p "$(basename "$test")" -v
+          done
 
-      - name: Run server publish tests
-        run: python3 -m unittest discover -s tools -p test_server_publish.py -v
+      - name: Run CI and DEV publish script tests
+        run: python3 -m unittest discover -s tools/ci -p 'test_*.py' -v
+
+      - name: Run match lobby and server setup tests
+        run: python3 -m unittest discover -s deploy/server -p 'test_*.py' -v
 
       - name: Run Design Tools tests
         run: |

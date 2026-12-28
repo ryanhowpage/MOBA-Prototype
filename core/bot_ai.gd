@@ -52,6 +52,12 @@ var hold_z := 1.5
 var lane = null
 ## How far away it notices enemy champions.
 var awareness_range := 16.0
+## Optional duel post on a deck with no wave or tower to fall back to.
+var fixed_post := Vector3.INF
+## How far from the post it takes a fight, in meters.
+var post_reach := 8.0
+## Lane as usual while its team has minions out, and hold the post otherwise.
+var lane_with_wave := false
 ## 3v3v3: from this match time on it always pushes its wave when healthy
 ## (before it, only while no enemy champion is near). See _pushing().
 @export var push_after_seconds := 600.0
@@ -232,6 +238,25 @@ func _think_common() -> bool:
 		return true
 	if champ.skill_points > 0:
 		_spend_skill_points()
+	if fixed_post != Vector3.INF and not (lane_with_wave and _has_wave()):
+		# Keep the fight near the post. Never chase a departing player home
+		# or enter the lane bot's recall, shopping and fountain routines.
+		if champ.dashing or champ.is_channeling():
+			return true
+		enemy = _pick_enemy()
+		var at_post := Game.flat_dist(champ.global_position, fixed_post) <= 0.1
+		var nearby := _enemy_valid() and Game.flat_dist(enemy.global_position, fixed_post) <= post_reach
+		var duel_hp: float = champ.hp / champ.max_hp
+		if nearby and (duel_hp >= tune.retreat_hp or (at_post and champ.in_attack_range(enemy))):
+			note = "fight"
+			_fight(enemy, duel_hp)
+		elif not at_post:
+			note = "retreat"
+			champ.order_move(fixed_post)
+		else:
+			note = "hold"
+			champ.stop()
+		return true
 	# Item actives never interrupt an attack, so using one doesn't end the
 	# think. Checked first so a stasis can still save a bot that is recalling.
 	if not champ.dashing and not champ.at_fountain():
@@ -1461,6 +1486,13 @@ func _lane():
 	if lane != null:
 		return lane
 	return Game.nearest_lane(champ.global_position)
+
+
+func _has_wave() -> bool:
+	for u in Game.units:
+		if is_instance_valid(u) and u is Minion and u.alive and u.team == champ.team:
+			return true
+	return false
 
 
 ## Stand a little behind the most advanced allied minion on its lane, and

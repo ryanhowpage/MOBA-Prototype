@@ -184,9 +184,10 @@ extends Resource
 ## second (Oort's Glide leaves frost).
 ## mirror:   sets a mirror (abilities/mirror.gd) at the cursor, up to
 ##             cast_range, for `duration` seconds; at most max_mirrors stand at
-##             once (the oldest goes). The caster's attacks that pass one
-##             bounce (PassiveData "mirror_attack"); a laser passing one
-##             branches (Photon's Place Mirror).
+##             once (the oldest goes). The caster's attacks that pass within
+##             mirror_reach of one bounce from it to the nearest other enemy
+##             within mirror_bounce_range (Voyagers first) for mirror_share of
+##             the damage; a laser passing one branches (Photon's Place Mirror).
 ## mirror_step: blinks to the caster's mirror nearest the cursor within
 ##             cast_range and refreshes its timer (Photon's Lightstep).
 ## laser:     after `delay`, a beam cast_range long and `width` wide fires
@@ -898,6 +899,12 @@ var slot: String:
 @export_group("Light and mirrors (BETA)")
 ## mirror: how many of the caster's mirrors can stand at once.
 @export var max_mirrors := 2
+## mirror: share of an attack's damage each bounce deals, how far a bounce
+## reaches and how close the attack's path must pass a mirror's center.
+@export var mirror_share := 0.0
+@export var mirror_share_per_rank := 0.0
+@export var mirror_bounce_range := 6.0
+@export var mirror_reach := 1.5
 ## haste: while it lasts, the caster's attacks bounce this many more times
 ## off a mirror (Photon's Focus).
 @export var mirror_bounces := 0
@@ -926,6 +933,10 @@ var slot: String:
 @export_group("Signal and orbit Voyagers (BETA)")
 ## skillshot: an enemy Voyager hit is revealed for this many seconds.
 @export var reveal_on_hit := 0.0
+## hitch_chain: enemies linked by Coupler share crowd control for this share
+## of its duration, also when Runaway Train linked them.
+@export var cc_share := 0.0
+@export var cc_share_per_rank := 0.0
 ## skillshot: your Linked ally (Ansible's Paired) is healed for this share of
 ## the damage the hit deals.
 @export var link_heal_share := 0.0
@@ -1290,9 +1301,39 @@ func damaging_kind() -> bool:
 	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "rail_slide", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
+## Hits covering a region, including paths and cones. A search radius
+## for picking one victim (or the next bounce) does not make a hit area damage.
+func is_area_hit() -> bool:
+	match kind:
+		"blink":
+			return blink_burst or arrival_burst
+		"skillshot", "pin_down":
+			return pierce
+		"shield":
+			return shield_burst_share > 0.0
+		"dome":
+			return dome_blind
+		"arc_turret":
+			return not single_bolt
+	return kind in [
+		"area", "field", "engage_dash", "repulse", "cone", "wave", "beam", "channel_beam",
+		"laser", "ram", "storm", "long_jump", "delayed_shot", "paint", "waypoint",
+		"meridian_line", "flare_aura", "flashover", "burnout", "slip", "nightfall",
+		"dust_bank", "veil_ring", "inversion", "crystallize", "full_eclipse", "roche_limit",
+		"blast_wall", "tripwire", "keystone", "crackline", "steam_mantle", "blowhole",
+		"cryovolcano", "lock_point", "transfer_orbit", "planet_spin", "pod_spike", "drop",
+		"fin_hop", "chomp", "thrash", "deep_dive", "whipcrack", "hard_over", "runaway_train",
+		"spanner_swing", "redline", "siren_pulse", "red_light", "gather",
+	]
+
+
+## Arc Turret's placement pulse hits an area, its subsequent bolts do not.
+var single_bolt := false
+
+
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["light_delay", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
+	return kind in ["eclipse_step", "light_delay", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
 		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
 
 
@@ -1361,6 +1402,8 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.feedback_damage = feedback_damage + feedback_per_rank * n
 	c.taunt_duration = taunt_duration + taunt_per_rank * n
 	c.replay_share = replay_share + replay_share_per_rank * n
+	c.mirror_share = mirror_share + mirror_share_per_rank * n
+	c.cc_share = cc_share + cc_share_per_rank * n
 	c.build_hp = build_hp + build_hp_per_rank * n
 	c.bolt_damage = bolt_damage + bolt_damage_per_rank * n
 	c.brood_health_pct = brood_health_pct + brood_health_pct_per_rank * n

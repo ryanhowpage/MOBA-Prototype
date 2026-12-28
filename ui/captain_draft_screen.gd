@@ -54,6 +54,7 @@ var _lock: Button
 var _plan := {}
 var _plan_panel: PanelContainer = null
 var _board_game := -1
+var _friend_list: PopupMenu
 
 # Lost connection and leaving.
 var _over: Control
@@ -92,6 +93,7 @@ func _ready() -> void:
 	_offline.offset_top = 2
 	_root.add_child(_offline)
 	drafts.changed.connect(_refresh)
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_layout)
 	_root.resized.connect(_layout)
 	_layout()
 	_refresh()
@@ -104,7 +106,9 @@ func _exit_tree() -> void:
 
 ## Never below the 1280x720 layout: smaller windows shrink it.
 func _layout() -> void:
-	var view := _root.size
+	var room := RankedClient.instance(get_tree()).overlay.menu_room()
+	_fit.position.y = room
+	var view := _root.size - Vector2(0, room)
 	var fit := clampf(minf(view.x / 1280.0, view.y / 720.0), 0.01, 1.0)
 	_fit.scale = Vector2.ONE * fit
 	_fit.size = view / fit
@@ -125,6 +129,8 @@ func _input(event: InputEvent) -> void:
 		else:
 			ask_to_leave()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and _live.visible and _over_kind == "":
+		if get_viewport().gui_get_focus_owner() is LineEdit:
+			return
 		get_viewport().set_input_as_handled()
 		lock_in()
 
@@ -277,6 +283,8 @@ func _refresh() -> void:
 	var picking := phase == "selection"
 	var fresh: bool = s.games.is_empty()
 	_room.visible = phase == "room" or (picking and fresh)
+	if not _room.visible and is_instance_valid(_friend_list):
+		_friend_list.hide()
 	_live.visible = phase == "draft"
 	_after.visible = phase in ["result", "next", "done"] or (picking and not fresh)
 	if phase != _seen_phase:
@@ -457,7 +465,8 @@ func copy_code() -> void:
 func _open_friends(from: Button) -> void:
 	Audio.play_ui("ui_click")
 	var menu := PopupMenu.new()
-	from.add_child(menu)
+	_friend_list = menu
+	_root.add_child(menu)
 	var can: Array = Social.friends.filter(func(f: Dictionary) -> bool: return f.status in ["menu", "lobby", "queue", "practice", "bots", "tutorial"] and f.get("channel", "") == BuildChannel.id())
 	for f: Dictionary in can:
 		menu.add_item(f.name)
@@ -611,7 +620,6 @@ func _draw_live() -> void:
 	for captain in 2:
 		var reserve := float(drafts.captains()[captain].reserve)
 		board.asides[CaptainDrafts.side_of(g, captain)] = "+%s Extra" % _time(reserve) if s.timer == "tournament" else ""
-	board.refresh()
 	if _seen_turn != g.steps.size():
 		_seen_turn = g.steps.size()
 		_draw_plan()
@@ -619,6 +627,7 @@ func _draw_live() -> void:
 			Audio.play_ui("ui_confirm")
 			if not DisplayServer.window_is_focused():
 				DisplayServer.window_request_attention()
+	board.refresh()
 	_draw_turn()
 
 
@@ -699,6 +708,8 @@ func _fill_plans() -> void:
 	for p: Dictionary in store.plans:
 		if p.get("format", "") == drafts.state.format:
 			_plans.add_item(p.name)
+			if p.name == _plan.get("name", ""):
+				_plans.select(_plans.item_count - 1)
 	_plans.disabled = _plans.item_count == 1
 	if _plans.disabled:
 		_plans.tooltip_text = "You Have No Saved Plans For This Format"

@@ -122,7 +122,7 @@ func help(_root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	var f := _f(rec)
 	var kit = src.get("abilities") if AbilityFx._ok(src) else null
 	var secs := clampf(kit.E.duration, 0.8, 4.0) if kit is Dictionary and kit.get("E") != null else 2.5
-	var on := AbilityFx.attach_root(u, secs + 0.2)
+	var on := OrbitFx.wear(u, "KesslerShield", secs, true)
 	if on == null:
 		return true
 	if f == 2:

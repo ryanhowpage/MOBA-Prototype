@@ -8,6 +8,16 @@ extends Node
 ##   godot --headless --path . res://tests/broadcast_overlay_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
+class MeasuredBoard extends BroadcastDraft:
+	var fits := {}
+
+	func _text(at: Vector2, s: String, px: int, col: Color, w := -1.0, al := HORIZONTAL_ALIGNMENT_LEFT, heavy := false) -> void:
+		if s == "FIRST PICK" or s == phase_line():
+			var font := _heavy() if heavy else _font()
+			fits[s] = w < 0 or font.get_string_size(s, al, -1, px).x <= w
+		super._text(at, s, px, col, w, al, heavy)
+
+
 var _failures := 0
 var _rules: DraftRules
 var _pool: Array
@@ -142,6 +152,16 @@ func _test_stream_bar() -> void:
 
 
 func _test_draws() -> void:
+	var board := MeasuredBoard.new()
+	board.size = BroadcastDraft.CANVAS
+	board.comp = {"team_names": ["Nebula Drift Esports", "Nebula Drift Esports", "Nebula Drift Esports"]}
+	board.set_state(_draft(3, 3, true).state_for(-1))
+	add_child(board)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(board.fits.get("FIRST PICK", false), "opening pick label fits")
+	_check(board.fits.get(board.phase_line(), false), "full Delta turn fits with a 20-character team name")
+	board.queue_free()
 	for spec in [[2, 5], [3, 3]]:
 		var d := _draft(spec[0], spec[1], true)
 		for i in 6:

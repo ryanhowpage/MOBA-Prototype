@@ -155,10 +155,10 @@ static func spanner() -> ArrayMesh:
 
 ## Puts `mesh` under `root` at once, lit like a model.
 static func prop(root: Node3D, mesh: Mesh, color: Color, at: Transform3D, glow := 0.0, heat := Color.WHITE) -> MeshInstance3D:
-	var mat := DarkRelay.hull_mat(color)
+	var mat := DarkRelay.hull_mat(SkinKit.toned(color))
 	if glow > 0.0:
 		mat.emission_enabled = true
-		mat.emission = heat
+		mat.emission = SkinKit.toned(heat)
 		mat.emission_energy_multiplier = glow
 	var mi := AbilityFx._mesh(root, mesh, mat, Vector3.ZERO, Vector3.ZERO)
 	mi.transform = at
@@ -231,16 +231,18 @@ static func wake(u, step: float, drop: Callable) -> void:
 
 
 class Wake extends Node3D:
+	var _skin := SkinKit.painting
 	var target: Node3D
 	var step := 0.8
 	var drop: Callable
 	var _last := Vector3.INF
 	var _n := 0
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if not AbilityFx._ok(target) or _t > 1.5 or (_t > 0.1 and target.get("dashing") != true):
+		if not AbilityFx._ok(target) or _t > 1.5 or (_dash_watch.over(target, _t)):
 			queue_free()
 			return
 		var here := Vector3(target.global_position.x, 0.0, target.global_position.z)
@@ -255,7 +257,7 @@ class Wake extends Node3D:
 			return
 		var root := AbilityFx.spawn_root(here - way * 0.5, 1.2)
 		if root != null:
-			drop.call(root, way.normalized(), _n)
+			SkinKit.draw_with(_skin, drop, [root, way.normalized(), _n])
 
 
 ## Hooks on cables lying `r` out all around, that a winch in the middle reels

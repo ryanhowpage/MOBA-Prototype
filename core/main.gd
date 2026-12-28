@@ -543,7 +543,7 @@ func _spawn_wave() -> void:
 			if Game.is_eliminated(Game.lanes[li].enemy_of(team)):
 				continue
 			for i in kinds.size():
-				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false, _physics_wave_timers)
+				var timer := Game.match_timer(i * SPAWN_STAGGER, _physics_wave_timers)
 				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li, mults))
 
 

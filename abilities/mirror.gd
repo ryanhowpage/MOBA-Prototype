@@ -219,7 +219,8 @@ func _build_visual() -> void:
 	_glass = PlacedGear.mat(model, "Pane")
 	_glass.albedo_color = Color(_col, _glass.albedo_color.a)
 	_glass.emission = _col
-	_arrive_flash.call_deferred()
+	if not has_meta("restored"):
+		_arrive_flash.call_deferred()
 
 
 func _arrive_flash() -> void:

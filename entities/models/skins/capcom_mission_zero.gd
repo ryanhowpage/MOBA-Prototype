@@ -160,7 +160,12 @@ func _recall_pose(w: float) -> void:
 	cue = cue.lerp(Vector3(-0.06, 0.4 + 0.08 * fasten, 0.22), touch)
 	cue = cue.lerp(Vector3(-0.29, 0.055, 0.04), attention)
 	var angle := Vector3(-0.68 + 0.43 * beat - 0.63 * zero, 0, -0.31 + 0.12 * count)
-	_reach(arm_r, hand_r, cue, angle.lerp(Vector3.ZERO, touch), lift_hand * w)
+	# Ease the glove position, then solve for its direction. The idle
+	# pose can be almost opposite the overhead count.
+	var weight := lift_hand * w
+	var from := arm_r.transform * hand_r.position
+	var wrist := (arm_r.basis * hand_r.basis).orthonormalized().get_euler()
+	_reach(arm_r, hand_r, from.lerp(cue, weight), wrist.lerp(angle.lerp(Vector3.ZERO, touch), weight), 1.0)
 	var ear := head.transform * Vector3(0.19, -0.02, 0.08)
 	var put := Vector3(0.76, 0.42, 0.24)
 	var left := ear.lerp(put, pull) + Vector3(0, 0.18 * sin(PI * pull), 0)

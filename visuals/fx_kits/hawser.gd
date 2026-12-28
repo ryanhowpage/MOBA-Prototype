@@ -129,8 +129,8 @@ static func _lash(root: Node3D, d: Vector3, reach: float) -> void:
 	PuffFx.burst(root, Color("4F6A70"), Color("DDF4F2"), puffs, 0.7, 0.45)
 	var crack := root.create_tween()
 	crack.tween_interval(0.16)
-	crack.tween_callback(func() -> void:
-		HawserFx.crack(root, Vector3(0, 0.7, 0) + d.rotated(Vector3.UP, -PI / 4.0) * (reach - 0.2), 1.3))
+	var at := Vector3(0, 0.7, 0) + d.rotated(Vector3.UP, -PI / 4.0) * (reach - 0.2)
+	crack.tween_callback(SkinKit.draw_with.bind(SkinKit.painting, HawserFx.crack, [root, at, 1.3]))
 
 
 ## Four barbed flukes on a shank, thrown toward +Z.

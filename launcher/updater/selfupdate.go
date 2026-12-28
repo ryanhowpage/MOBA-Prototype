@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 )
 
 // LauncherRelease is <folder>/latest.json.
@@ -18,14 +19,14 @@ type LauncherRelease struct {
 // differ (folder is where it is published), starts the new one and reports true; the caller should then exit.
 // Windows lets a running exe be renamed but not overwritten, so the old exe
 // is renamed to .old (removed by CleanOldLauncher on the next start).
-func SelfUpdate(baseURL, folder string, progress Progress) (bool, error) {
+func SelfUpdate(baseURL, folder string, timeout time.Duration, progress Progress) (bool, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return false, err
 	}
-	c := &Channel{BaseURL: baseURL}
+	probe := &Channel{BaseURL: baseURL, Client: TimedClient(timeout)}
 	var rel LauncherRelease
-	if err := c.FetchJSON(folder+"/latest.json", &rel); err != nil {
+	if err := probe.FetchJSON(folder+"/latest.json", &rel); err != nil {
 		if errors.Is(err, ErrNotPublished) {
 			return false, nil
 		}
@@ -40,6 +41,7 @@ func SelfUpdate(baseURL, folder string, progress Progress) (bool, error) {
 	if progress != nil {
 		progress(0, 0, "Updating the launcher...")
 	}
+	c := &Channel{BaseURL: baseURL, downloadIdle: 15 * time.Second}
 	fresh := exe + ".new"
 	if err := c.DownloadObject(File{Path: "the launcher", Size: rel.Size, SHA256: rel.SHA256}, fresh); err != nil {
 		return false, err

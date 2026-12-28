@@ -164,14 +164,15 @@ static func mooring_stop(caster, a: AbilityData, point: Vector3, dir: Vector3) -
 
 static func _mooring_line(caster, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	var stop := mooring_stop(caster, a, point, dir)
-	var hit = stop[1]
-	caster.start_dash(stop[0], a.speed, func(): _mooring_arrive(caster, a, hit))
+	var hit: WeakRef = weakref(stop[1]) if stop[1] != null and AbilityRunner.arrival_clear(caster.global_position, stop[0], caster.team) else null
+	caster.start_dash(stop[0], a.speed, func(): _mooring_arrive(caster, a, hit.get_ref() if hit != null else null))
 
 
 static func _mooring_arrive(caster, a: AbilityData, hit) -> void:
 	if not is_instance_valid(caster) or not caster.alive:
 		return
 	if hit != null and is_instance_valid(hit) and hit.alive \
+			and AbilityRunner.arrival_clear(caster.global_position, hit.global_position) \
 			and Game.flat_dist(caster.global_position, hit.global_position) <= caster.radius + hit.radius + a.width + 0.6:
 		AbilityRunner.hit(caster, hit, AbilityRunner.scaled_damage(caster, a), a)
 	plant_mooring(caster, a, Vector3(caster.global_position.x, 0.0, caster.global_position.z))
@@ -349,7 +350,8 @@ static func _launch(c, a: AbilityData) -> void:
 		var best_d := CREW_RANGE
 		for u in Game.units:
 			if is_instance_valid(u) and u != c and u.alive and u.is_champion and u.team == c.team \
-					and Game.flat_dist(u.global_position, c.global_position) <= best_d and u.has_method("start_long_jump"):
+					and u.has_method("start_long_jump") and u.stow_until <= 0.0 and not u.in_stasis() \
+					and u.jump_time <= 0.0 and Game.flat_dist(u.global_position, c.global_position) <= best_d:
 				best_d = Game.flat_dist(u.global_position, c.global_position)
 				crew = u
 	Game.emit_fx("recall_depart", c)

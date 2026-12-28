@@ -49,7 +49,7 @@ func _pose(delta: float) -> void:
 	hips.scale = Vector3.ONE
 	_mallet.position = Vector3(0, -0.02, 0.02)
 	_mallet.rotation = Vector3.ZERO
-	var run := minf(stride_scale, 1.0)
+	var run := minf(stride_scale, 1.0 - idle_weight())
 	var hop := pow(absf(cos(gait_phase)), 1.5) * run
 	var lag := cos(gait_phase * 2.0 - 1.15) * run
 	var sample := ease01(flourish() * 1.9)

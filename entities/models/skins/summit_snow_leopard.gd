@@ -42,8 +42,8 @@ func _pose(delta: float) -> void:
 	var action := maxf(windup_blend, attack_kick)
 	if cast_pulse > 0.0:
 		action = maxf(action, cast_env())
-	var free_w := 1.0 - ease01(action / 0.35)
-	if _act != "" or _r_phase != 0 or stunned or _sw_t < PASSIVE_LAYER:
+	var free_w := (1.0 - _stun_blend) * (1.0 - ease01(action / 0.35))
+	if _act != "" or _r_phase != 0 or _sw_t < PASSIVE_LAYER:
 		free_w = 0.0
 	var walk := minf(stride_scale, 1.0)
 	var ft := flourish_t()

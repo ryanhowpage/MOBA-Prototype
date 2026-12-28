@@ -12,5 +12,5 @@ tier = "component"
 shop_classes = PackedStringArray("Fighter", "Mage", "Warden", "Enchanter")
 cost = 300
 identity = "Mana regen"
-description = "A closed coolant circuit that keeps your ability systems from overheating.\n\nComponent: builds into Reactor Loop, Thermal Cutter and Coolant Halo."
+description = "A closed coolant circuit that keeps your ability systems from overheating."
 mana_regen = 1.0

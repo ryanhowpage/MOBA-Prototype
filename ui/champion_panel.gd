@@ -222,12 +222,18 @@ func _passive_tooltip() -> String:
 		lines.append(body)
 	if p.effect == "flywheel":
 		lines.append("Stored spin: %d / %d" % [roundi(champ.spin), roundi(TorqueKit.cap(champ))])
-	elif p.effect in ["pressurized", "slack", "hive_tending", "equal_measure", "tip_weight", "drawn_fire", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
+	elif p.effect in ["pressurized", "hive_tending", "equal_measure", "tip_weight", "drawn_fire", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
 		lines.append("Now: %s%%" % AbilityText._n(100.0 * champ.passive_value("amount")))
+	elif p.effect == "scrap_plating":
+		lines.append("Now: +%s Kinetic Resist and Energy Resist" % AbilityText._n(ScrapPlating.resist(champ)))
+	elif p.effect == "focal_length":
+		pass  # its description has the numbers
 	elif p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
 	if p.cooldown > 0.0:
 		lines.append("Cooldown %.0fs" % champ.passive_value("cooldown"))
+	if p.effect == "right_of_way":
+		lines.append("Ram ready" if RightOfWay.ready(champ) else "Ram ready after %.1f s of moving" % (p.ram_ready_time - champ.way_time))
 	if p.effect == "high_orbit":
 		lines.append("High Orbit ready" if DrogueKit.orbit_ready(champ) else "High Orbit charging")
 	elif p.effect == "tidal_tithe":
@@ -395,9 +401,9 @@ func _draw_passive(font: Font) -> void:
 		for i in n:
 			var px := r.position.x + 4 + i * (r.size.x - 8) / n
 			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
-	elif p.trigger in ["attack_stacks", "flux"] or p.effect in ["feed_core", "accrete"]:
+	elif p.trigger in ["attack_stacks", "flux"] or p.effect in ["feed_core", "accrete", "scrap_plating"]:
 		# Charges built by attacks (Coil's Polarity), Quasar's Feed charges
-		# and Accretor's debris pieces: pips plus the count, both bright at
+		# Accretor's debris pieces and Salvor's plates: pips plus the count, both bright at
 		# full charge, and a bar for the time left on them.
 		var n := maxi(p.count, 1)
 		var full: bool = champ.passive_stacks >= n
@@ -412,6 +418,14 @@ func _draw_passive(font: Font) -> void:
 			if span > 0.0 and champ.passive_stack_left > 0.0:
 				draw_rect(Rect2(r.position.x + 4, r.end.y - 10, (r.size.x - 8) * clampf(champ.passive_stack_left / span, 0.0, 1.0), 2), COL_PASSIVE)
 		if full:
+			border = COL_STACKS_FULL
+	if p.effect == "right_of_way":
+		# Fills as he moves; bright once the ram is ready.
+		var fill := clampf(champ.way_time / maxf(p.ram_ready_time, 0.1), 0.0, 1.0)
+		var bar := Rect2(r.position.x + 4, r.end.y - 7, r.size.x - 8, 4)
+		draw_rect(bar, Color(0.25, 0.22, 0.32))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * fill, 4)), COL_STACKS_FULL if fill >= 1.0 else COL_PASSIVE)
+		if fill >= 1.0:
 			border = COL_STACKS_FULL
 	if p.has_alternate():
 		# Which of the two alternating effects fires next (Chorus's chords),

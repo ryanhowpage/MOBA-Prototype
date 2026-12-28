@@ -70,6 +70,9 @@ var _max_button: Button
 var _gold_num: Label
 var _builds: OptionButton
 var _checks := {}
+var _key_version := Keybinds.version
+var _key_label: Label
+var _key_buttons := {}
 var _clock: Label
 var _pause_buttons: Array = []
 var _timebar: PanelContainer
@@ -249,6 +252,19 @@ func _place_dummy_at(p: Vector3) -> void:
 # ------------------------------------------------------------ per frame
 
 func _process(delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_key_version = Keybinds.version
+		_key_label.text = Keybinds.labels("practice_panel")
+		var tips := _tips()
+		for button in _key_buttons.keys():
+			if not is_instance_valid(button):
+				_key_buttons.erase(button)
+				continue
+			button.tooltip_text = tips[_key_buttons[button]]
+		_tab.tooltip_text = tips["Practice Tool"]
+		_checks.free_items.tooltip_text = tips["Free Items"]
+		_checks.last_hit_helper.tooltip_text = tips["Last-Hit Helper"]
+		_checks.meter.tooltip_text = tips["Meter"]
 	for k in _pending.keys():
 		_pending[k] -= delta
 		if _pending[k] <= 0.0:
@@ -276,7 +292,7 @@ func _build() -> void:
 	_tab = Button.new()
 	_tab.text = "Practice Tool"
 	_tab.name = "PracticeTab"
-	_tab.tooltip_text = "Open the Practice Tool. Key: %s" % Keybinds.labels("practice_panel")
+	_tab.tooltip_text = _tips()["Practice Tool"]
 	_tab.focus_mode = Control.FOCUS_NONE
 	_tab.position = Vector2(8, TOP)
 	_tab.pressed.connect(show_panel)
@@ -302,12 +318,12 @@ func _build() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var key := DarkRelay.label(Keybinds.labels("practice_panel"), DarkRelay.FS_MICRO, DarkRelay.TEXT_2)
+	_key_label = key
 	key.add_theme_stylebox_override("normal", DarkRelay.inset_style(DarkRelay.R_CHIP))
 	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(key)
 	var hide_button := _small_button("Hide", toggle)
 	hide_button.name = "PracticeHide"
-	hide_button.tooltip_text = "Fold the Practice Tool to a small tab. Key: %s" % Keybinds.labels("practice_panel")
 	head.add_child(hide_button)
 
 	var tabs := HBoxContainer.new()
@@ -414,13 +430,13 @@ func _build_voyager_page(col: VBoxContainer) -> void:
 	grid.add_child(_check("infinite_mana", "Infinite Mana", func(on: bool) -> void: PracticeRange.infinite_mana = on,
 		"Mana stays full"))
 	grid.add_child(_check("free_items", "Free Items", func(on: bool) -> void: practice.set_free_items(on),
-		"The shop (%s) opens anywhere on the deck and you always have the gold for anything" % Keybinds.labels("toggle_shop")))
+		_tips()["Free Items"]))
 	grid.add_child(_check("invulnerable", "Invulnerable", func(on: bool) -> void: _act("set_invulnerable", [on]),
 		"You take no damage"))
 	grid.add_child(_check("lock_health", "Lock Health", func(on: bool) -> void: _act("set_lock_health", [on]),
 		"Damage still lands (and shows on the meter) but your health refills at once"))
 	grid.add_child(_check("last_hit_helper", "Last-Hit Helper", func(on: bool) -> void: Game.last_hit_helper = on,
-		"Marks a minion your next basic attack would kill. Key: %s" % Keybinds.labels("toggle_last_hit_helper")))
+		_tips()["Last-Hit Helper"]))
 	col.add_child(grid)
 
 	col.add_child(_section("Actions"))
@@ -491,7 +507,7 @@ func _build_game_page(col: VBoxContainer) -> void:
 	shown.text = "Show Damage Meter"
 	shown.button_pressed = PracticeMeter.shown
 	shown.focus_mode = Control.FOCUS_NONE
-	shown.tooltip_text = "The meter docked on the right. Key: %s" % Keybinds.labels("practice_meter")
+	shown.tooltip_text = _tips()["Meter"]
 	shown.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	shown.toggled.connect(set_meter_shown)
 	_checks["meter"] = shown
@@ -667,6 +683,10 @@ func _spacer() -> Control:
 ## where the Title Case check reads every string as a label).
 func _tips() -> Dictionary:
 	return {
+		"Practice Tool": "Open the Practice Tool. Key: %s" % Keybinds.labels("practice_panel"),
+		"Free Items": "The shop (%s) opens anywhere on the deck and you always have the gold for anything" % Keybinds.labels("toggle_shop"),
+		"Last-Hit Helper": "Marks a minion your next basic attack would kill. Key: %s" % Keybinds.labels("toggle_last_hit_helper"),
+		"Meter": "The meter docked on the right. Key: %s" % Keybinds.labels("practice_meter"),
 		"-": "One level down",
 		"+": "One level up (skill points to spend as usual)",
 		"Reset": "Gold back to 0",
@@ -699,6 +719,8 @@ func _small_button(text: String, cb: Callable) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = _tips().get(text, "")
+	if text in ["Refill", "Teleport", "Spawn Wave Now", "Place At Cursor", "Spawn Wave", "Hide"]:
+		_key_buttons[b] = text
 	b.custom_minimum_size.y = DarkRelay.H_SM
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.pressed.connect(cb)
