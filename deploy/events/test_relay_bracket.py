@@ -77,9 +77,10 @@ class ServiceTest(unittest.TestCase):
                            stage1_draw=i+1, signup_order=i+1) for i in range(12)]
         self.export = dict(event="cup", name="Delta Cup", final=True, teams=self.teams)
 
-    def req(self, path, data=None, key="test-admin", status=200, raw=False):
+    def req(self, path, data=None, key="test-admin", status=200, raw=False, via=None):
         headers = {"Origin": "https://stream.invalid"}
         if key: headers["Authorization"] = "Bearer "+key
+        if via: headers["X-Forwarded-For"] = via
         if data is not None: headers["Content-Type"] = "application/json"
         request = Request(self.base+path, None if data is None else json.dumps(data).encode(), headers)
         try:
@@ -295,6 +296,42 @@ class ServiceTest(unittest.TestCase):
         self.req("/v1/admin/event")
         self.req("/v1/health",key=None)
         self.req("/static/../relay-bracket.py",key=None,status=404)
+
+    def test_caster_feed(self):
+        self.req("/v1/caster/event", key="", status=401)  # Off until a code is set.
+        with self.assertRaises(ValueError):
+            app.Bracket(dict(self.env, CASTER_KEY="test-admin"))
+        self.http.app = app.Bracket(dict(self.env, CASTER_KEY="cast"))
+        self.post("import", dict(self.export, times={"S1R1A": "2027-03-12T18:00:00-05:00"}))
+        self.post("times", {"round": 1, "time": "2027-03-12"}, status=400)
+        self.post("times", {"match": "S1R1B", "time": "0027-03-13T15:30:00.000Z"}, status=400)
+        self.post("import", self.export)  # Importing again keeps the planned starts.
+        self.post("times", {"match": "S1R1B", "time": "2027-03-13T01:00:00Z"})
+        self.post("start", {"match": "S1R1A"})
+        page = self.req("/v1/caster/event", key="cast")
+        password = self.lobby.calls[0][2]["password"]
+        self.assertEqual(page["connect"], {"S1R1A": dict(host="test.invalid", port=7901, password=password)})
+        self.assertNotIn(self.lobby.calls[0][2]["admin_password"], json.dumps(page))
+        public = self.req("/v1/event", key="")
+        self.assertNotIn(password, json.dumps(public))
+        self.assertNotIn("connect", public)
+        rows = {m["id"]: m for m in public["schedule"]}
+        self.assertEqual(rows["S1R1A"]["time"], "2027-03-12T23:00:00Z")
+        self.assertEqual(rows["S1R1B"]["time"], "2027-03-13T01:00:00Z")
+        self.assertEqual([rows["S1R1A"]["day"], rows["S1R1A"]["clock"]], ["Friday, March 12", "6:00 PM EST"])
+        self.post("times", {"match": "PI", "time": "2027-03-14T16:00:00Z"})  # Clocks changed that night.
+        self.assertIn("12:00 PM EDT", [m["clock"] for m in self.req("/v1/event", key="")["schedule"]])
+        self.assertEqual(rows["S1R1A"]["teams"], ["Team 0", "Team 1", "Team 2"])
+        self.post("times", {"round": 1, "time": ""})
+        self.assertIsNone(self.req("/v1/event", key="")["schedule"][0]["time"])
+        # The caster code opens nothing of the referee's, and its mistakes don't lock them out.
+        self.req("/v1/admin/event", key="cast", status=401)
+        for _ in range(10):
+            self.req("/v1/caster/event", key="wrong", status=401)
+        self.req("/v1/caster/event", key="wrong", status=429)
+        self.req("/v1/caster/event", key="cast")  # The right code still gets in.
+        self.req("/v1/caster/event", key="wrong", status=401, via="192.0.2.4")  # Each caster counts alone behind a proxy.
+        self.req("/v1/admin/event")
 
     def test_unreadable_retry_and_corrupt_state(self):
         self.post("import",self.export)

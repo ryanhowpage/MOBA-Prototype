@@ -4,7 +4,8 @@ extends Control
 ## played on this channel's server, with Watch Live, and every replay on this
 ## computer or shared by the server, with Play. Watching opens the normal
 ## spectator view (ui/spectator_hud.gd); leaving one comes back here. Between a
-## tournament's matches it can fill the screen with the standings.
+## tournament's matches it can fill the screen with the standings. The Delta Cup
+## button swaps the lists for the Cup's own page (ui/cup_page.gd).
 
 const DIRECTORY_PORT := 7780
 const REFRESH_SECONDS := 5.0
@@ -24,6 +25,8 @@ static var replay_host := MainMenu.BETA_SERVER if BuildChannel.is_dev() else ""
 static var replay_port := MainMenu.BETA_SERVER_PORT
 ## What each replay file says about itself, by path and size.
 static var _summaries := {}
+## Leaving a match comes back to the page it was opened from.
+static var _on_cup := false
 
 var _net: DedicatedServer
 var _http := HTTPRequest.new()
@@ -34,17 +37,20 @@ var _matches_note := DarkRelay.label("Looking for matches…", DarkRelay.FS_SMAL
 var _replays_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _status := DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 var _cancel: Button
+var _delete_all: Button
 var _obs: ObsLink
 var _obs_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _obs_on: Button
 var _obs_set_up: Button
 var _feed: EventFeed
 var _feed_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
-var _feed_row: Control
-var _feed_address := LineEdit.new()
 var _feed_show: Button
 var _feed_voyagers: Button
 var _standings: StandingsBoard
+var _cup: CupPage
+var _cup_button: Button
+## What the Delta Cup page stands in for.
+var _home_panels: Array[Control] = []
 var _by_address: Control
 var _address := LineEdit.new()
 var _password := LineEdit.new()
@@ -149,6 +155,9 @@ func _build() -> void:
 	live.add_child(_matches)
 	page.add_child(live.get_meta("panel"))
 	var replays := _panel("Replays", _replays_note, _button("Open A Replay File", _pick_file))
+	_delete_all = _button("Delete All", _ask_delete_all)
+	_delete_all.tooltip_text = "Deletes the replays saved on this computer. The server keeps its own."
+	_replays_note.add_sibling(_delete_all)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -171,17 +180,21 @@ func _build() -> void:
 	_feed_show = _button("Show Standings", _show_standings.bind(true))
 	var event := _panel("Tournament Page", _feed_note, _feed_show)
 	_feed_show.add_sibling(_button("Change Address", func() -> void:
-		_feed_row.visible = not _feed_row.visible
-		if _feed_row.visible:
-			_feed_address.grab_focus()))
-	_feed_row = _feed_address_row()
-	event.add_child(_feed_row)
+		_show_cup(true)
+		_cup.set_up(true)))
 	var explain := HowItWorks.instance(get_tree()).menu()
 	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8, and F for the draft, bring them up in the draft and the match too."
 	_feed_voyagers = _button("Voyager Stats", func() -> void: HowItWorks.instance(get_tree()).press(HowItWorks.VOYAGERS))
 	_feed_show.add_sibling(_feed_voyagers)
 	_feed_voyagers.add_sibling(explain)
 	page.add_child(event.get_meta("panel"))
+	_home_panels.assign([live, replays, obs, event].map(func(c: Control) -> Control: return c.get_meta("panel")))
+	_cup = CupPage.new(_feed)
+	_cup.watch.connect(func(to: Dictionary, title: String) -> void: _watch(to.host, int(to.port), title, str(to.password)))
+	_cup.standings.connect(_show_standings.bind(true))
+	_cup.said.connect(_say)
+	page.add_child(_cup)
+	_show_cup(_on_cup)
 	_feed.changed.connect(_show_feed)
 	_show_feed()
 	_standings = StandingsBoard.new()
@@ -200,6 +213,7 @@ func _build() -> void:
 	foot.add_child(_status)
 	_cancel = _button("Cancel", _stop_trying)
 	_cancel.hide()
+	_cup.redrawn.connect(_show_busy)
 	foot.add_child(_cancel)
 	foot.add_child(DarkRelay.label("Patch %s · Protocol %d" % [BuildInfo.patch(), DedicatedServer.PROTOCOL_VERSION],
 		DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
@@ -207,26 +221,13 @@ func _build() -> void:
 	add_child(_standings)
 
 
-func _feed_address_row() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", DarkRelay.SP_2)
-	_feed_address.placeholder_text = "The Bracket Page's Address"
-	_feed_address.text = _feed.address
-	_feed_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_feed_address.text_submitted.connect(func(_text: String) -> void: _use_feed())
-	row.add_child(_feed_address)
-	row.add_child(_button("Use This Page", _use_feed))
-	row.hide()
-	return row
-
-
-func _use_feed() -> void:
-	if not _feed.set_address(_feed_address.text):
-		_say("That isn't a web address. It looks like bracket.example.org.", true)
-		return
-	_say("")
-	_feed_address.text = _feed.address
-	_feed_row.hide()
+## Swaps between the lists and the Delta Cup page.
+func _show_cup(on: bool) -> void:
+	_on_cup = on
+	_cup.visible = on
+	for panel in _home_panels:
+		panel.visible = not on
+	_cup_button.text = "Home" if on else "Delta Cup"
 
 
 func _show_feed() -> void:
@@ -277,7 +278,8 @@ func _header() -> Control:
 	var who := AccountSession.display_name()
 	if who != "":
 		row.add_child(DarkRelay.label(who, DarkRelay.FS_BODY))
-	for b in [_button("Settings", Audio.open_settings), _button("Quit", get_tree().quit)]:
+	_cup_button = _button("Delta Cup", func() -> void: _show_cup(not _on_cup))
+	for b in [_cup_button, _button("Settings", Audio.open_settings), _button("Quit", get_tree().quit)]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 	return row
@@ -336,8 +338,9 @@ func _button(text: String, action: Callable) -> Button:
 	return b
 
 
-## One match or replay: the map, a title over a caption, a few words and a button.
-func _row(map: String, title: Control, caption: String, words: String, action: Button) -> Control:
+## One match or replay: the map, a title over a caption, a few words and a button,
+## with a second one before it if there is one.
+func _row(map: String, title: Control, caption: String, words: String, action: Button, second: Button = null) -> Control:
 	var well := PanelContainer.new()
 	var box := DarkRelay.inset_style()
 	box.set_content_margin_all(DarkRelay.SP_2)
@@ -362,6 +365,9 @@ func _row(map: String, title: Control, caption: String, words: String, action: B
 	text.add_child(under)
 	row.add_child(text)
 	row.add_child(DarkRelay.label(words, DarkRelay.FS_SUB))
+	if second != null:
+		second.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(second)
 	action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	action.custom_minimum_size.x = 140.0
 	row.add_child(action)
@@ -454,9 +460,10 @@ func is_busy() -> bool:
 
 func _show_busy() -> void:
 	_cancel.visible = is_busy()
-	for list in [_matches, _replays]:
+	for list in [_matches, _replays, _cup.rows]:
 		for b in list.find_children("*", "Button", true, false):
 			b.disabled = is_busy() or not b.get_meta("ready", true)
+	_delete_all.disabled = is_busy()
 
 
 func _stop_trying() -> void:
@@ -585,6 +592,7 @@ func replay_rows() -> Array:
 
 func _show_replays() -> void:
 	_clear(_replays)
+	_delete_all.visible = not ReplayRecorder.list(REPLAY_DIR).is_empty()
 	var rows := replay_rows()
 	_replays_note.text = "Matches recorded on the server and on this computer" if not rows.is_empty() \
 			else "No replays yet. Open a .rrep file, or come back after a recorded match."
@@ -602,12 +610,14 @@ func _replay_row(r: Dictionary) -> Control:
 	var caption := MatchSetup.map_title(map) + (" · " + when if when != "" else "")
 	var words := ""
 	var button: Button
+	var delete: Button = null
 	var old: bool = about.has("protocol") and int(about.protocol) != DedicatedServer.PROTOCOL_VERSION
 	if r.path == "":
 		words = "%.1f MB" % (r.bytes / 1048576.0)
 		button = _button("Download And Play", _download.bind(r.name))
 	else:
 		button = _button("Play", _play.bind(r.path))
+		delete = _button("Delete", _ask_delete.bind(r, MatchSetup.map_title(map) + (" · " + when if when != "" else "")))
 	if r.about is Dictionary and about.is_empty():
 		caption += " · This file can't be read"
 	elif old:
@@ -619,7 +629,7 @@ func _replay_row(r: Dictionary) -> Control:
 	if float(about.get("seconds", 0.0)) > 0.0:
 		words = "%d:%02d" % [int(about.seconds) / 60, int(about.seconds) % 60]
 	button.set_meta("ready", not old and not (r.about is Dictionary and about.is_empty()))
-	return _row(map, _teams_title(about, map), caption, words, button)
+	return _row(map, _teams_title(about, map), caption, words, button, delete)
 
 
 ## "Deep Field vs Red Shift", each in its team's color.
@@ -667,6 +677,52 @@ func _play(path: String) -> void:
 	var why := ReplayPlayer.play(get_tree(), path)
 	if why != "":
 		_say(why, true)
+
+
+func _ask_delete(r: Dictionary, title: String) -> void:
+	var question := "Delete this replay?\n%s · %s\nIt goes to your Recycle Bin." % [title, DeleteReplaysPrompt.size_text([r])]
+	if _shared.any(func(s: Dictionary) -> bool: return s.name == r.name):
+		question += "\nThe server has it too, so you can download it again for now."
+	_ask([r], question)
+
+
+## Every replay saved here, the ones too old to play and past the list's end too.
+func _ask_delete_all() -> void:
+	var files := ReplayRecorder.list(REPLAY_DIR)
+	if files.size() == 1:
+		_ask(files, "Delete the only replay on this computer?\nIt takes up %s and goes to your Recycle Bin." % DeleteReplaysPrompt.size_text(files))
+	elif not files.is_empty():
+		_ask(files, "Delete all %d replays on this computer?\nThey take up %s and go to your Recycle Bin.\nReplays on the server stay there." % [
+			files.size(), DeleteReplaysPrompt.size_text(files)])
+
+
+func _ask(files: Array, question: String) -> void:
+	if is_busy() or get_node_or_null("DeletePrompt") != null:
+		return
+	var prompt := DeleteReplaysPrompt.new(files, question)
+	prompt.name = "DeletePrompt"
+	prompt.before = _stop_reading
+	prompt.finished.connect(_deleted)
+	add_child(prompt)
+
+
+## Windows won't delete a file that the list is still being read from.
+func _stop_reading() -> void:
+	if _task < 0:
+		return
+	_stop = true
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_stop = false
+
+
+func _deleted(count: int, failed: int) -> void:
+	if failed > 0:
+		_say("%d replay%s couldn't be deleted. Close any other program that has %s open and try again." % [
+			failed, "" if failed == 1 else "s", "it" if failed == 1 else "them"], true)
+	else:
+		_say("Replay deleted." if count == 1 else "%d replays deleted." % count)
+	_look_for_replays()
 
 
 func _download(file: String) -> void:

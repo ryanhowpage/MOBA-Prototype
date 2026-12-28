@@ -40,12 +40,9 @@ jobs:
         run: |
           set -euo pipefail
           go test ./...
-          mkdir -p build
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o build/RelayLauncher.exe .
-          ls -l build/RelayLauncher.exe
-          # The Spectator app is the same code with its own name (launcher/flavor.go).
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w -X main.flavor=spectator" -o build/RelaySpectator.exe .
-          ls -l build/RelaySpectator.exe
+          sudo apt-get update
+          sudo apt-get install -y llvm-18
+          ./build.sh
 
       - name: Publish if the version is new
         env:
@@ -67,4 +64,8 @@ jobs:
           test -n "$spectator" || { echo "::error::No SpectatorVersion in launcher/flavor.go"; exit 1; }
           python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher --app spectator \
             --file launcher/build/RelaySpectator.exe --version "$spectator" --skip-if-same
+          replays=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' launcher/replays/app.go)
+          test -n "$replays" || { echo "::error::No Version in launcher/replays/app.go"; exit 1; }
+          python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher --app replays \
+            --file launcher/build/RelayReplays.exe --version "$replays" --skip-if-same
           python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" status

@@ -143,11 +143,18 @@ The online loading card shows the spells and relics chosen in the current draft.
   30 s: Tower Bought Back and Team Ordnance explain it over the match. The server counts the damage, objectives and gold since the start
   (`core/match_story.gd`) and sends them with the watch state, so a caster who
   joins late has them too. The full-screen Standings and Player Of The Match
-  come up between games. Standings need the tournament's address, typed under
-  Tournament Page on the app's home screen: `core/event_feed.gd` then reads
+  come up between games. Standings need the tournament's address, typed once on
+  the app's Delta Cup page: `core/event_feed.gd` then reads
   `/v1/event` from the event service every 10 s. Tests: `stats_graphics_smoke`,
   `broadcast_windows_smoke` (`--shots=FOLDER` saves pictures); the pages in
   `tests/fixtures/event_pages` come from the real event service (`make.py`).
+- **Delta Cup page:** the Delta Cup button on the home screen opens every match
+  of the Cup by round (`ui/cup_page.gd`), with planned starts, scores and Watch
+  Live. The caster types the Cup page's address and the caster code once.
+  `core/event_feed.gd` then reads `/v1/caster/event`, which adds each match's
+  address and player password; the public page never has them. The code is
+  `CASTER_KEY` on the event box (`deploy/events/README-bracket.md`). Test:
+  `cup_page_smoke`.
 - **How It Works:** full-screen graphics explain the game to viewers in
   drafts and breaks (`ui/how_it_works.gd`, `ui/how_it_works_board.gd`): buying
   back a tower (**F5**), Team Ordnance (**F6**), the team gold pool (**F7**),
@@ -191,7 +198,10 @@ The online loading card shows the spells and relics chosen in the current draft.
   replay file (`--replay-dir`, default the server's `user://replays`; files
   end in `.rrep`). Copy them into your own game's replays folder and open
   Play > Online > **Replays**: the list shows the newest first, and a click
-  plays one in the spectator view with every spectator tool. **K** pauses,
+  plays one in the spectator view with every spectator tool. **Delete** beside a
+  replay, or **Delete All**, moves the files on your computer to the Recycle Bin
+  after asking; the Relay Spectator's Replays list has both too, and a server's
+  own recordings are never touched. **K** pauses,
   **J** and **L** go ten seconds back or ahead, **[** and **]** change the
   speed (0.25x to 8x), Esc leaves. Drag the bar at the bottom to any moment;
   its gold stars are the match's Top Plays (`net/top_plays.gd`). A replay plays only on a build with

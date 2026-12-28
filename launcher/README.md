@@ -19,7 +19,9 @@ How installation works:
    patch notes, and every file with its size and SHA-256 hash.
 2. Compares it with what is installed and downloads only the files that changed
    (3 at a time, continuing one that is cut off, and keeping finished ones if
-   an update was interrupted).
+   an update was interrupted). A download below 1 MB a second for 15 seconds
+   continues on a new connection, up to 3 times a file, because one connection
+   can get stuck while the player's line is fine.
 3. Checks every downloaded file's size and hash before using it.
 4. Refuses to swap files while that version of the game is running.
 5. Moves the new files into place, removes files the old build had and the new
@@ -62,6 +64,29 @@ lists the `spectator` feature (`build_features` in `tools/launcher_publish.py`);
 Main does not until Ryan opens LIVE to casters. Raise `SpectatorVersion` in
 `flavor.go` to publish a new one; `Version` is the launcher's and stays as it is.
 
+## The Relay Replays
+
+`RelayReplays.exe` (`replays/`) opens replays of past versions. A replay plays
+only in a build with the network protocol it was recorded with, so the app reads
+the protocol and commit from the `.rrep` file, finds the matching build in the
+replay archive, downloads it once into `replay versions\builds\` next to itself,
+and starts it with the replay. It lists the replays in the game's own folders and
+in any folder a replay was opened from. LIVE replays need nothing else; DEV ones
+need the tester code.
+
+Old builds have no switch for opening a replay. The app writes an `override.cfg`
+next to the build's exe, which makes Godot load one more script
+(`replays/opener.gd`); it waits for the menu and calls `ReplayPlayer.play`. So
+`ReplayPlayer.play(tree, path)` and the node name `ReplayPlayer` must stay. Each
+old build runs with its own data folder (`replay versions\data\`), with a copy of
+the player's screen, sound and key settings, so it can't change the real ones.
+
+The archive is a list per channel, `channels/archive*/index.json`, kept by
+`tools/replay_archive.py`: every LIVE build, and for DEV and Voyager Test the
+newest build of each protocol. Publishing adds each build to it, and `prune` never
+deletes a listed build. `replay_archive.py keep` pins a build for an event. Raise
+`Version` in `replays/app.go` to publish a new app.
+
 ## The update server
 
 The files live in **object storage at Vultr** (the same host as the game
@@ -73,6 +98,7 @@ channels/main/manifest.json            Main (LIVE) build
 channels/beta-<code>/manifest.json     DEV build (private: needs the tester code)
 channels/vtest-<code>/manifest.json    Voyager Test build (same code)
 channels/<channel>/history/<v>.json    every published build, for rollback
+channels/archive*/index.json           which build plays which replays
 objects/<ab>/<sha256>                  each file, stored once by its hash
 launcher/latest.json                   newest launcher (self-update)
 launcher/RelayLauncher.exe             stable download link for new players
@@ -209,7 +235,7 @@ keys): files are written there, and a launcher with a `launcher.cfg` line
 
 ```
 cd launcher
-./build.sh            # Go 1.26+; writes build/RelayLauncher.exe
+./build.sh            # Go 1.26+ and windres; writes the three Windows apps to build/
 go test ./...         # updater tests (install, incremental update, damaged
                       # downloads, unsafe paths, no update while running)
 ```

@@ -1860,9 +1860,12 @@ func _shot_blocked(m: Minion, a: AbilityData, foes: Array) -> bool:
 	return false
 
 
-func _try_ability_last_hit(only_key := "") -> bool:
-	if not tune.ability_last_hits or _ability_delay > 0.0 or Game.match_time < _next_ability_last_hit \
-			or champ.mana < champ.max_mana * tune.ability_last_hit_mana or defers_last_hits():
+## `spend_freely` leaves pace and mana to the caller (the lane trainer, where the policy learns both).
+func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
+	if not tune.ability_last_hits or defers_last_hits():
+		return false
+	if not spend_freely and (_ability_delay > 0.0 or Game.match_time < _next_ability_last_hit \
+			or champ.mana < champ.max_mana * tune.ability_last_hit_mana):
 		return false
 	# Keep one full rotation of learned basics in reserve, even those on cooldown.
 	var reserve := 0.0
@@ -1874,6 +1877,8 @@ func _try_ability_last_hit(only_key := "") -> bool:
 		reserve += a.mana_cost
 		if (only_key.is_empty() or key == only_key) and _farm_damage_spell(a) and champ.can_cast(key):
 			options.append(a)
+	if spend_freely:
+		reserve = 0.0
 	if options.is_empty() or champ.mana < reserve or _in_enemy_tower_range(champ.global_position, champ.radius):
 		return false
 	var foes := _visible_enemies()
