@@ -8,7 +8,7 @@
 			"Systems: You can now sign in, cancel sign-in or sign out while the launcher downloads the game.",
 			"Systems: Opening the launcher twice from the same folder now brings the first window forward and keeps you signed in.",
 			"Systems: If the first update check fails, you can press Try Again without restarting the launcher.",
-			"Systems: If the update server stops answering, the launcher no longer waits on it, and you can still play the game you have installed.",
+			"Systems: If the update server doesn't answer a check for updates, the launcher gives up after a few seconds, and you can still play the game you have installed.",
 			"Systems: The launcher now tells you when your disk is full, instead of saying the download was interrupted.",
 			"Systems: The launcher's warning about its own failed update now stays on screen after it checks for game updates.",
 			"Systems: If the launcher can't save your sign-in, pressing Play again no longer signs you out on every PC."
