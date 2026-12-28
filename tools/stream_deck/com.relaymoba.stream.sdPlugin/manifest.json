@@ -500,6 +500,23 @@
       ]
     },
     {
+      "UUID": "com.relaymoba.stream.castsources",
+      "Name": "Gold Sources",
+      "Tooltip": "The Relay Spectator: where each team's gold came from. Press again to put it away.",
+      "Icon": "img/castsources-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castsources"
+        }
+      ]
+    },
+    {
       "UUID": "com.relaymoba.stream.caststandings",
       "Name": "Standings",
       "Tooltip": "The Relay Spectator: the tournament's standings, full screen. Press again to go back.",

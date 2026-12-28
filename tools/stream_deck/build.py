@@ -41,6 +41,7 @@ ACTIONS = [
     ("castduel", "Head To Head", "The Relay Spectator: the player you picked against a second one. Press again to put it away."),
     ("castdamage", "Damage", "The Relay Spectator: every player's damage to Voyagers. Press again to put it away."),
     ("castgold", "Gold Story", "The Relay Spectator: the gold lead over the whole match. Press again to put it away."),
+    ("castsources", "Gold Sources", "The Relay Spectator: where each team's gold came from. Press again to put it away."),
     ("caststandings", "Standings", "The Relay Spectator: the tournament's standings, full screen. Press again to go back."),
     ("castcam1", "Camera 1", "The Relay Spectator: goes to your first saved camera."),
     ("castcam2", "Camera 2", "The Relay Spectator: goes to your second saved camera."),

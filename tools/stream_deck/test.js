@@ -148,11 +148,11 @@ app.listen(0, "127.0.0.1", async () => {
   watching = { live: true, on_air: false, speed: "0.5x", kills: 0, auto: true, clean: false, fight: "Top Lane, 2 vs 3", cameras: ["Middle", "Leviathan"], graphic: "player", graphic_left: 8, standings: "ready", match_over: false };
   await wait(1300);
   has("castauto", "On", "Auto", "Camera"); has("castfight", "2 vs 3", "Go To", "Fight"); has("castkill", "No Kills Yet"); has("castspeed", "0.5x"); has("castback", "Live"); has("castcam2", "Leviathan", "Camera 2"); has("castcam3", "Not Saved");
-  has("castplayer", "8 s Left", "Player", "Card"); has("castduel", "Head To", "Head"); has("castdamage", "Damage");
+  has("castplayer", "8 s Left", "Player", "Card"); has("castduel", "Head To", "Head"); has("castdamage", "Damage"); has("castsources", "Gold", "Sources");
   assert.ok(shown.castplayer.includes("#7650E8") && !shown.castteam.includes("#7650E8") && !shown.caststandings.includes("#7650E8"), "only the graphic that is up is lit");
   snap("Casting");
   orders.length = 0;
-  for (const what of ["auto", "fight", "kill", "recent", "speed", "back", "clean", "team", "player", "duel", "damage", "gold", "standings", "cam1", "cam4"]) {
+  for (const what of ["auto", "fight", "kill", "recent", "speed", "back", "clean", "team", "player", "duel", "damage", "gold", "sources", "standings", "cam1", "cam4"]) {
     fire("keyDown", "cast" + what); fire("keyUp", "cast" + what);
     await wait(60);
     assert.equal(castOrders.pop(), what);

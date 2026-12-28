@@ -42,7 +42,7 @@ function castFace(id, s) {
     case "castrecent": return replays;
     case "castspeed": return s.speed ? { status: s.speed } : replays;
     case "castback": return s.on_air ? { status: "Replay On", back: COLOR.red } : { status: s.live ? "Live" : "Not Live", dim: true };
-    case "castteam": case "castplayer": case "castduel": case "castdamage": case "castgold":
+    case "castteam": case "castplayer": case "castduel": case "castdamage": case "castgold": case "castsources":
       if (s.graphic === undefined) return { status: "Update The App", dim: true };
       if (s.graphic === id.slice(4)) return { status: s.graphic_left ? `${s.graphic_left} s Left` : "Kept Up", back: COLOR.on };
       return s.match_over ? { status: "Match Over", dim: true } : {};

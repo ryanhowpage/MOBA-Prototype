@@ -2,11 +2,11 @@ class_name StatsBand
 extends BroadcastCanvas
 ## The band along the bottom of the Relay Spectator's broadcast, in the
 ## scoreboard's place while it is up: Team Stats, Player Card, Head To Head,
-## Damage or Gold Story. ui/broadcast_graphics.gd picks which, and for whom.
+## Damage, Gold Story or Gold Sources. ui/broadcast_graphics.gd picks which, and for whom.
 
 const SIZE := Vector2(1320, 256)
 const HEAD_H := 44.0
-const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage To Voyagers", "gold": "Gold Story",
+const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage To Voyagers", "gold": "Gold Story", "sources": "Where The Gold Came From",
 	"tower": "Tower Bought Back", "ordnance": "Team Ordnance", "bonds": "Bonds In This Match"}
 const LEFT := HORIZONTAL_ALIGNMENT_LEFT
 const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
@@ -49,6 +49,8 @@ func _draw() -> void:
 			_damage(rows)
 		"gold":
 			_gold()
+		"sources":
+			_sources()
 		"tower":
 			_tower(rebuilt)
 		"ordnance":
@@ -57,11 +59,13 @@ func _draw() -> void:
 			_bonds()
 
 
-## Two numbers with their bars growing out from a label between them.
-func _mirror(y: float, x: float, w: float, label_w: float, label: String, a: float, b: float, ta: String, tb: String, ca: Color, cb: Color) -> void:
+## Two numbers with their bars growing out from a label between them. A full
+## bar is `most`, or the larger number when that is 0.
+func _mirror(y: float, x: float, w: float, label_w: float, label: String, a: float, b: float, ta: String, tb: String, ca: Color, cb: Color, most := 0.0) -> void:
 	const NUM := 104.0
 	const GAP := 16.0
-	var most := maxf(maxf(a, b), 0.001)
+	if most <= 0.0:
+		most = maxf(maxf(a, b), 0.001)
 	var bar := (w - label_w) / 2.0 - NUM - GAP * 2.0
 	head(x, y, NUM, ta, 27, DarkRelay.TRUE_TEXT if a >= b else DarkRelay.TEXT_2, RIGHT)
 	var left := Rect2(x + NUM + GAP, y - 7, bar, 14)
@@ -109,6 +113,47 @@ func _team(rows: Array) -> void:
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * v / maxf(most, 1), 14)), Color(Game.team_color(t), 1.0 if v == most else TRAIL))
 	for j in lines.size():
 		small(24, 109 + j * 38, label_w - 20, lines[j][0], 19, DarkRelay.TRUE_TEXT)
+
+
+## Each team's gold by where it came from, set out like Team Stats.
+func _sources() -> void:
+	var by := BroadcastStats.gold_sources(hud.stats())
+	var teams: Array = by.keys()
+	var names: Array = MatchStats.GOLD_GROUPS.keys()
+	var totals := {}
+	var most := 1.0
+	for t in teams:
+		totals[t] = "%s gold" % Scoreboard.fmt_gold(int(MatchStats._sum(by[t])))
+		most = maxf(most, by[t].max())
+	if teams.size() == 2:
+		for i in 2:
+			var al := LEFT if i == 0 else RIGHT
+			var x := 24.0 if i == 0 else SIZE.x - 234.0
+			head(x, 134, 210, hud.team_name(teams[i]), 30, team_text(teams[i]), al)
+			small(x, 171, 210, totals[teams[i]], 18, DarkRelay.TEXT_2, al)
+		for i in names.size():
+			var a: int = by[teams[0]][i]
+			var b: int = by[teams[1]][i]
+			_mirror(69 + i * 33, 236, SIZE.x - 472, 150, names[i], a, b, Scoreboard.fmt_gold(a), Scoreboard.fmt_gold(b),
+				Game.team_color(teams[0]), Game.team_color(teams[1]), most)
+		return
+	var label_w := 170.0
+	var col_w := (SIZE.x - 48.0 - label_w) / maxi(teams.size(), 1)
+	for i in teams.size():
+		var t: int = teams[i]
+		var x := 24.0 + label_w + i * col_w
+		head(x, 67, col_w - 140, hud.team_name(t), 26, team_text(t))
+		small(x + col_w - 134, 67, 110, totals[t], 18, DarkRelay.TEXT_2, RIGHT)
+		for j in names.size():
+			var v: int = by[t][j]
+			var top := teams.all(func(o: int) -> bool: return by[o][j] <= v)
+			var y := 99.0 + j * 27.0
+			head(x, y, 84, Scoreboard.fmt_gold(v), 23, DarkRelay.TRUE_TEXT if top else DarkRelay.TEXT_2)
+			var bar := Rect2(x + 92, y - 6, col_w - 116, 12)
+			draw_rect(bar, DarkRelay.INSET)
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * v / most, 12)), Color(Game.team_color(t), 1.0 if top else TRAIL))
+	for j in names.size():
+		small(24, 99 + j * 27, label_w - 20, names[j], 19, DarkRelay.TRUE_TEXT)
 
 
 func _row_of(rows: Array, who) -> Dictionary:

@@ -57,6 +57,18 @@ static func teams(rows: Array, stats: Dictionary) -> Dictionary:
 	return out
 
 
+## {team: [gold per MatchStats.GOLD_GROUPS]} for the teams in play. Empty with
+## a server or replay too old to have it.
+static func gold_sources(stats: Dictionary) -> Dictionary:
+	var out := {}
+	var sent: PackedInt32Array = stats.get("sources", PackedInt32Array())
+	var groups := MatchStats.GOLD_GROUPS.size()
+	if sent.size() == groups * 3:
+		for t in Scoreboard.display_teams():
+			out[t] = Array(sent.slice(t * groups, (t + 1) * groups))
+	return out
+
+
 ## Gold over the whole match as [[match second, {team: gold}]]: the server's
 ## samples up to where this client's own begin, then those.
 static func gold_history(stats: Dictionary, own: Array) -> Array:

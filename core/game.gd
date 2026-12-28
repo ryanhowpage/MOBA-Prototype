@@ -1352,6 +1352,7 @@ func _setup_input() -> void:
 	_add_key("spectate_stats_duel", KEY_H)
 	_add_key("spectate_stats_damage", KEY_Y)
 	_add_key("spectate_stats_stands", KEY_N)
+	_add_key("spectate_stats_sources", KEY_M)
 	_add_key("spectate_explain_tower", KEY_F5)
 	_add_key("spectate_explain_ordnance", KEY_F6)
 	_add_key("spectate_explain_pool", KEY_F7)
