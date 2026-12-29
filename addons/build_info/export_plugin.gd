@@ -46,14 +46,16 @@ func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, 
 	cfg.set_value("build", "exported", Time.get_datetime_string_from_system(true))
 	add_file(BuildInfo.FILE, cfg.encode_to_text().to_utf8_buffer(), false)
 	# The DEV server workflow passes its referee password from a repository
-	# secret; it is baked into that server build only, never into the repo
-	# or a client (the variable is unset for client exports).
+	# secret. Anyone can download that build, so it holds only a salted hash.
+	# The variable is unset for client exports.
 	var admin := OS.get_environment("RELAY_ADMIN_PASSWORD").strip_edges()
 	if admin != "":
 		var adm := ConfigFile.new()
-		adm.set_value("server", "admin_password", admin)
+		var salt := Crypto.new().generate_random_bytes(16).hex_encode()
+		adm.set_value("server", "admin_salt", salt)
+		adm.set_value("server", "admin_hash", preload("res://net/competition.gd").password_hash(admin, salt))
 		add_file("res://server_admin.cfg", adm.encode_to_text().to_utf8_buffer(), false)
-		print("Build info: referee password bundled for the server.")
+		print("Build info: hash of the referee password bundled for the server.")
 	print("Build info: patch %s, build %s, commit %s" % [BuildInfo.patch(), number if number != "" else "-", hash])
 	_bundle_feedback_config(features)
 

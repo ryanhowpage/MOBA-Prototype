@@ -158,6 +158,13 @@ func _test_names_and_passwords() -> void:
 	_check(c.check_password("nope") == "wrong" and c.check_password("") == "wrong", "a wrong password is refused")
 	_check(c.check_password("open sesame") == "", "the right password lets you in")
 	_check(c.check_password("ref") == "admin", "the admin password makes a referee")
+	var baked := Competition.new()
+	_check(not baked.is_admin_password("") and not baked.is_admin_password("x"), "no password, no referee")
+	baked._admin_salt = "salt"
+	baked._admin_hash = Competition.password_hash("ref", "salt")
+	_check(baked.check_password("ref") == "admin", "the hash in the DEV server's build knows its password")
+	_check(baked.check_password("nope") == "" and not baked.is_admin_password("") and not baked.is_admin_password(baked._admin_hash),
+		"the hash itself, an empty and a wrong password make no referee")
 	_check(c.set_rules({"team_names": ["Comets", "Void Eaters"], "draft": "tournament", "series": 3}), "rules change")
 	_check(c.team_names[0] == "Comets" and c.draft_format == "tournament" and c.series_length == 3, "names, format and series are set")
 	_check(not c.set_rules({"series": 4, "draft": "nonsense"}), "bad rules are ignored")
