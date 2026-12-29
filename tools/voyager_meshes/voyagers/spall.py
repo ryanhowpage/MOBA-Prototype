@@ -178,7 +178,7 @@ def head(b, torso):
         brim.append(p + d * (.010 + .018 * f) + Vector((0, -.004 - .006 * f, 0)))
     add(k.sweep(brim, (0, 1, 0), k.ring_pts(.0085, .024, 6), close=True), PAINT_I, color=flat(YELLOW))
     # A black band round the hat holds the lamp.
-    band = [hat(360 * i / 28, .13) + (hat(360 * i / 28, .13) - HAT_C).normalized() * .004 for i in range(24)]
+    band = [hat(360 * i / 28, .13) + (hat(360 * i / 28, .13) - HAT_C).normalized() * .004 for i in range(28)]
     add(k.sweep(band, (0, 1, 0), [(-.013, -.008), (.013, -.008), (.010, .006), (-.010, .006)], close=True), PAINT, color=flat(BLACK))
     p = hat(0, .34)
     lamp = frame(p + Vector((0, .004, .012)), (0, .10, 1), (0, 1, 0))

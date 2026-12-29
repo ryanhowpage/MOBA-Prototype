@@ -11,7 +11,15 @@
 			"Null: Event Void deals 15% of the target's missing health per cast (was 25%). Its base damage is unchanged.",
 			"Strafe: Base KIN is 58 (was 53) and base health is 585 (was 570).",
 			"The item shop in a match is easier to read: clear headings between item groups, bolder item names and prices, and lighter prices for items you can't pay for yet. Long item names are no longer cut off.",
-			"Item details in the shop show each stat in its own box, colored by type (KIN orange, NRG purple, health and healing green, mana blue), and pick out the numbers and the active in the description."
+			"Item details in the shop show each stat in its own box, colored by type (KIN orange, NRG purple, health and healing green, mana blue), and pick out the numbers and the active in the description.",
+			"Fixed: Bulkhead's door frame now shows its bevel on the outside.",
+			"Fixed: Hawser's winch grooves and marlinspike tip now show their shading, and the back of the flag no longer has a stray outline.",
+			"Fixed: Klaxon's fingers now show the same soot as the palms.",
+			"Fixed: Meridian now grips the staff with a right hand on the right wrist.",
+			"Fixed: Regolith's clamp jaws now show dust fading along their length.",
+			"Fixed: Spall's lamp strap now wraps all the way around the helmet.",
+			"Fixed: Vesper's knees now bend as she walks.",
+			"Fixed: the boots of Ansible, Bivouac, Drogue, Kessler, Lagrange, Magnetar, Parsec, Rime, Roche and Vigil no longer fold back over themselves at the ankle."
 		]},
 		{"date":"2026-12-28","title":"Private messages between friends; more brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
 			"Write private messages to your friends: press the bubble beside a friend in the friends list, or Message on their profile. Friends who are offline see them at their next sign-in, and messages are deleted after 30 days.",
