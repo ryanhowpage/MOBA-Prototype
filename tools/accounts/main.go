@@ -121,6 +121,9 @@ func (s *service) maintenance(ctx context.Context) {
 				e = s.dropOldChat(ctx)
 			}
 			if e == nil {
+				e = s.dropOldMessages(ctx)
+			}
+			if e == nil {
 				e = s.tidyDrafts(ctx)
 			}
 			if e == nil {

@@ -68,6 +68,9 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 		Note   string `json:"note"`
 		// Match is the id the game server gave, "" from the friends list.
 		Match string `json:"match"`
+		// Messages: the last messages between the two go along (messages.go).
+		// Such a report is about those, not about a match.
+		Messages bool `json:"messages"`
 	}
 	if e = body(w, r, &in); e != nil {
 		return e
@@ -96,7 +99,9 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 			return fail(429, "too_many", "You've sent a lot of reports today. Try again tomorrow.")
 		}
 		match := in.Match
-		if match == "" {
+		if in.Messages {
+			match = ""
+		} else if match == "" {
 			e = tx.QueryRow(`SELECT id FROM matches
 				WHERE id IN (SELECT match_id FROM match_players WHERE account_id=?1 UNION SELECT match_id FROM match_replaced WHERE account_id=?1)
 				AND id IN (SELECT match_id FROM match_players WHERE account_id=?2 UNION SELECT match_id FROM match_replaced WHERE account_id=?2)
@@ -122,8 +127,15 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 		if n > 0 {
 			return fail(409, "reported", "You already reported this player.")
 		}
-		_, e = tx.Exec("INSERT INTO reports(at,reporter_id,target_id,target_name,channel,reason,note,match_id) SELECT ?,?,id,display_name,?,?,?,? FROM accounts WHERE id=?", now, a.ID, channel, in.Reason, in.Note, match, in.ID)
-		return e
+		res, e := tx.Exec("INSERT INTO reports(at,reporter_id,target_id,target_name,channel,reason,note,match_id) SELECT ?,?,id,display_name,?,?,?,? FROM accounts WHERE id=?", now, a.ID, channel, in.Reason, in.Note, match, in.ID)
+		if e != nil || !in.Messages {
+			return e
+		}
+		report, e := res.LastInsertId()
+		if e != nil {
+			return e
+		}
+		return s.keepMessages(tx, report, a.ID, in.ID)
 	})
 	if e == nil {
 		respond(w, 201, map[string]bool{"ok": true})
@@ -201,6 +213,8 @@ type reportRow struct {
 	Ally    bool   `json:"ally"`
 	Outcome string `json:"outcome"`
 	Handled int64  `json:"handled_at"`
+	// Messages between the two, if the reporter sent them along.
+	Messages []reportLine `json:"messages"`
 }
 
 type reportMatch struct {
@@ -316,7 +330,10 @@ FROM reports r JOIN accounts a ON a.id=r.reporter_id JOIN accounts t ON t.id=r.t
 			return nil, e
 		}
 		seen := map[string]bool{"": true}
-		for _, r := range c.Reports {
+		for i, r := range c.Reports {
+			if c.Reports[i].Messages, e = s.reportedMessages(r.ID); e != nil {
+				return nil, e
+			}
 			if seen[r.Match] {
 				continue
 			}
