@@ -73,6 +73,7 @@ type progression struct {
 	Mastery         masteryRules         `json:"mastery"`
 	SkinCredits     int                  `json:"skin_credits"`
 	Skins           []skin               `json:"skins"`
+	Store           storeRules           `json:"store"`
 	Missions        missionRules         `json:"missions"`
 	Styles          map[string][]string  `json:"styles"`
 	Season          seasonRules          `json:"season"`
@@ -132,7 +133,7 @@ func loadProgression(raw []byte) (*progression, error) {
 		p.rotationByClass[v.Class] = append(p.rotationByClass[v.Class], v.ID)
 	}
 	slices.Sort(p.classes)
-	if e := errors.Join(p.checkRewards(seen), p.checkSeason()); e != nil {
+	if e := errors.Join(p.checkRewards(seen), p.checkSeason(), p.Store.check()); e != nil {
 		return nil, e
 	}
 	// A fixed shuffle, so neighbors in the alphabet don't rotate together.

@@ -800,10 +800,10 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Refraction | Each ability hit on an enemy Voyager takes 1 s off your Q, W and E cooldowns. | | |
-| Q | Phase Knife | Fires a shot up to 8 m that hits the first enemy for 55 / 75 / 95 / 115 (+60% KIN) kinetic damage. Deals +8% of the target's missing health. | 30 | 6 / 5.5 / 5 / 4.5 |
-| W | Slipstream | Dashes up to 5 m toward the cursor. | 40 | 10 / 9 / 8 / 7 |
-| E | Shatter | After 0.2 s, blasts a 2 m circle around you for 75 / 100 / 125 / 150 (+60% KIN) kinetic damage. Deals +6% of the target's missing health. | 35 | 10 / 9.5 / 9 / 8.5 |
-| R | Thousand Edges | Fires a shot up to 9 m that hits every enemy in its line for 160 / 240 / 320 (+100% KIN) kinetic damage. Deals +10% of the target's missing health. | 100 | 80 / 70 / 60 |
+| Q | Phase Knife | Fires a shot up to 8 m that hits the first enemy for 65 / 85 / 105 / 125 (+70% KIN) kinetic damage. Deals +10% of the target's missing health. | 30 | 6 / 5.5 / 5 / 4.5 |
+| W | Slipstream | Dashes up to 5 m toward the cursor. | 40 | 9 / 8 / 7 / 6 |
+| E | Shatter | After 0.2 s, blasts a 2 m circle around you for 85 / 110 / 135 / 160 (+70% KIN) kinetic damage. Deals +8% of the target's missing health. | 35 | 10 / 9.5 / 9 / 8.5 |
+| R | Thousand Edges | Fires a shot up to 9 m that hits every enemy in its line for 180 / 270 / 360 (+100% KIN) kinetic damage. Deals +15% of the target's missing health. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1228,7 +1228,7 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | Q | Blink | Teleports you up to 6 m toward the cursor, instantly. The nearest enemy within 1.5 m of where you land (Voyagers first) takes 50 / 70 / 90 / 110 (+50% KIN) kinetic damage. Shields you for 6% of your max health for 2.5 s. | 40 | 10 / 9 / 8 / 7 |
 | W | Void Edge | Your next attack within 4 s deals 80 / 100 / 120 / 140 (+40% KIN +20% NRG) bonus kinetic damage and resets your attack timer, so it comes out at once. Deals +15% of the target's missing health. | 30 | 8 / 7.5 / 7 / 6.5 |
 | E | Void Cut | Hits every enemy in a cone spanning 30 degrees and reaching 3 m in front of you for 55 / 85 / 115 / 145 (+50% KIN) kinetic damage. Enemies in the center 0.6 m of the cone also take 25 / 40 / 55 / 70 (+15% KIN) true damage. Slows by 30% for 1.5 s. | 40 | 13 / 12 / 11 / 10 |
-| R | Event Void | Dashes up to 7 m, then hits every enemy within 1.5 m of where you land for 160 / 240 / 320 (+80% KIN) kinetic damage. Holds 1/2/3 charges (ranks 1/2/3, levels 6/12/18). Each cast gives 5 s to cast the next, at least 1 s apart. The cooldown starts after the last charge or when that time runs out, and unused charges are lost. All charges return together. Deals +25% of the target's missing health. | 100 | 80 / 75 / 70 |
+| R | Event Void | Dashes up to 7 m, then hits every enemy within 1.5 m of where you land for 160 / 240 / 320 (+80% KIN) kinetic damage. Holds 1/2/3 charges (ranks 1/2/3, levels 6/12/18). Each cast gives 5 s to cast the next, at least 1 s apart. The cooldown starts after the last charge or when that time runs out, and unused charges are lost. All charges return together. Deals +15% of the target's missing health. | 100 | 80 / 75 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1749,7 +1749,7 @@ _The Double Tap._ **Marksman**. Faction: Drifter. Data: `data/strafe.tres`.
 
 Always-moving duelist marksman. Every attack is a three-round burst from one gun, Right then Left; Slide Step reloads both for a double shot, and a permanent Tally makes her the strongest late-game duelist on the roster. Shortest range and lowest health of any marksman: punish her early.
 
-Level 1 stats: HP 570, Mana 300, KIN 53, Attack speed 0.7, Range 4.2, K.Res 23, E.Res 28, Move 3.85.
+Level 1 stats: HP 585, Mana 300, KIN 58, Attack speed 0.7, Range 4.2, K.Res 23, E.Res 28, Move 3.85.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |

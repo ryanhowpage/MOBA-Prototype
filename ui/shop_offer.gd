@@ -5,8 +5,9 @@ extends RefCounted
 ## skins the front page shows this week. Read-only: buying and wearing go
 ## through AccountProgress, and the account service decides.
 
-## Skin tiers 1 to 4 (data/voyager_skins.json, "tier"). None is for sale yet:
-## the Shop shows such a skin with its tag and "Coming Later".
+## Skin tiers 1 to 4 (data/voyager_skins.json, "tier"). They are sold for money
+## where the account service has prices for them (AccountProgress.cents), and
+## show "Coming Later" everywhere else.
 const TIER_NAMES := ["Basic", "Dock", "Orbit", "Deep Space", "Flagship"]
 const TIER_COLORS := [DarkRelay.TEXT_2, DarkRelay.CRIT_SPELL, DarkRelay.ENERGY_TEXT, DarkRelay.GOLD, DarkRelay.KINETIC_TEXT]
 ## What a skin of each tier adds to a Voyager, one line each.
@@ -93,7 +94,7 @@ func offered(state: Dictionary) -> bool:
 
 
 ## {"kind", "text" for the card, "price" in Credits}. Kinds: "worn", "owned",
-## "buy", "season" (a reward), "later" (a tier that isn't for sale yet), "none"
+## "buy", "cash" (money, "text" is the price), "season" (a reward), "later" (a tier that isn't for sale yet), "none"
 ## (not signed in), "with_skin" (comes with a skin) or "locked" (no way to get it right now).
 func status(state: Dictionary) -> Dictionary:
 	if kind == "skin":

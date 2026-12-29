@@ -53,9 +53,11 @@ type service struct {
 	betaCode       string
 	rankedLobbyKey string
 	vultrAPIKey    string
-	serverFiles    string // where new servers download their setup, "" = GitHub
+	paypalApps     map[string]paypalKeys // by channel
+	serverFiles    string                // where new servers download their setup, "" = GitHub
 	tokenCipher    cipher.AEAD
 	roleRefresh    accountLocks
+	paypal         *paypal
 	cup            *cup
 	prog           *progression
 	social         *social
@@ -103,7 +105,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema + reportsSchema + messagesSchema + draftsSchema + profilesSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema + messagesSchema + draftsSchema + profilesSchema + purchasesSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -121,7 +123,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), messenger: newMessenger(), drafts: newDrafts(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), messenger: newMessenger(), drafts: newDrafts(), paypal: newPaypal(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
 		db.Close()
 		return nil, e
@@ -141,6 +143,7 @@ func (s *service) reloadSecrets() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey, s.vultrAPIKey, s.serverFiles = "", "", "", "", "", ""
+	s.paypalApps = nil
 	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
 	if e != nil {
 		return
@@ -156,12 +159,15 @@ func (s *service) reloadSecrets() {
 		Lobby   string `json:"ranked_lobby_key"`
 		Vultr   string `json:"vultr_api_key"`
 		Files   string `json:"server_files"`
+		// One PayPal app for each channel that sells skins.
+		PayPal map[string]paypalKeys `json:"paypal"`
 	}
 	if json.Unmarshal(msg, &v) == nil {
 		s.secret = v.Secret
 		s.betaCode = strings.TrimSpace(v.Code)
 		s.rankedLobbyKey = strings.TrimSpace(v.Lobby)
 		s.vultrAPIKey = strings.TrimSpace(v.Vultr)
+		s.paypalApps = v.PayPal
 		if filesAddress.MatchString(v.Files) {
 			s.serverFiles = v.Files
 		}
@@ -313,6 +319,7 @@ func (s *service) routes() http.Handler {
 	s.messagesRoutes(mux)
 	s.rankedRoutes(mux)
 	s.draftsRoutes(mux)
+	s.purchaseRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -338,6 +345,10 @@ func (s *service) routes() http.Handler {
 			// Everyone in a draft asks once a second, and both captains may
 			// sit in one home.
 			allowed = s.allowAt("drafts:"+remote(r), 300)
+		} else if r.URL.Path == "/v1/me/purchase" || strings.HasPrefix(r.URL.Path, "/v1/paypal/") {
+			// A game asks every few seconds while its player pays, and PayPal
+			// sends all its events from a few addresses.
+			allowed = s.allowAt("purchase:"+remote(r), 120)
 		} else if strings.HasPrefix(r.URL.Path, "/v1/me/matches") {
 			// Clicking through Match History asks once per match.
 			allowed = s.allowAt("matches:"+remote(r), 90)
