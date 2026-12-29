@@ -679,7 +679,7 @@ func (s *service) rewards(q queryAll, a account, st progressState, channel strin
 	}
 	now := s.now().Unix()
 	return map[string]any{
-		"styles": styles, "season": season,
+		"styles": styles, "season": season, "store": s.storeReply(channel),
 		"mastery": map[string]any{"xp": mastery, "ranks": s.prog.Mastery.Ranks, "skin_rank": s.prog.Mastery.SkinRank, "rewards": s.prog.Mastery.Rewards},
 		"missions": map[string]any{"daily": daily, "weekly": weekly, "daily_xp": s.prog.Missions.DailyXP, "weekly_keys": s.prog.Missions.WeeklyKeys, "swaps": swaps,
 			"day_ends": (s.prog.day(now)+1)*86400 + int64(s.prog.DayStarts)*3600, "week_ends": s.prog.weekEnds(now)},

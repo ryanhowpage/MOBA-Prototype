@@ -39,6 +39,10 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/me/badge | Wears a badge the account has: body `{badge}`, or `"none"`. |
 | POST /v1/me/skin | Wears a skin the account has: body `{voyager, skin}`, with `skin` empty for the default look. |
 | POST /v1/me/buy-skin | Opens a basic skin with Credits: body `{skin}`. |
+| POST /v1/me/purchase | Opens a PayPal order for a skin sold for money: body `{skin}`. Answers `{id, url, state}`, with `url` the page to pay on. See Skins for money. |
+| GET /v1/me/purchase | Says where a purchase (`?id=`) stands: `open`, `declined`, `pending`, `paid`, `closed` or `refunded`. The game asks every four seconds while its player pays. |
+| GET /pay/done, GET /pay/canceled | Where PayPal sends the player's browser back to. |
+| POST /v1/paypal/{channel} | PayPal's webhook for `dev` or `main`. Refused without PayPal's signature. |
 | POST /v1/me/style | Wears a title, banner, ward look or map look the account has: body `{kind, id}`, with `id` empty for none. |
 | POST /v1/me/swap-mission | Trades an unfinished daily mission for another: body `{mission}`. `missions.daily_swaps` a day. |
 | POST /v1/me/test-as-new | DEV channel only: body `{on, reset}` shows the account the game as a new player sees it, and can start its DEV progress over. |
@@ -88,6 +92,18 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 - `season` (`season.go`): one free track. All XP earned while it runs also fills it, `tier_xp` a tier, and a reward is handed over the moment its tier is reached. After the last tier every `bonus.xp` gives `bonus.credits`, again and again. One of the `chapters` opens each week and stays open until the season ends: three missions worth `mission_xp` each, and a reward for finishing all three. `starts` sets the first day per channel; a channel without one has no season. For the next season change `id`, `name`, `starts`, `rewards` and `chapters` (with new mission ids); what players won stays theirs.
 - `styles`: every title, banner, ward look and map look, matching `data/cosmetics.json` (names, colors; banner art from `tools/banners/build.py`, map look pictures from `tools/map_looks/capture.tscn`). A title, banner or ward look with the same id as a Deep Space (tier 3) or Flagship (tier 4) skin comes with that skin: it has no entry here, and `stylesOf` in `season.go` gives it to whoever owns the skin.
 - The Creator has every cosmetic of every tier on both channels. A new kind of cosmetic must ask `everyCosmetic` too. Developers and testers wear every skin on DEV.
+
+## Skins for money
+
+`purchases.go` sells skins of tier 1 to 4 through PayPal. The game opens an order, the player pays on PayPal's page, and the skin is handed over when PayPal says it has the money. The service asks PayPal itself every time; what the browser, the game or a webhook says is only a reason to look.
+
+- `store` in `progression.json` holds `open` per channel and the price of each tier in US cents. A channel sells nothing until it is open here and has its own PayPal keys. LIVE is closed.
+- DEV uses PayPal's sandbox: test accounts, no real money, and the skin is only owned on DEV. Testers own every skin on DEV, so turn on Test As A New Player to try a purchase.
+- Set up a sandbox app at developer.paypal.com (Apps & Credentials, Sandbox) with a webhook to `https://accounts.relaymoba.com/v1/paypal/dev` for `Checkout order approved` and `Payment capture completed, pending, declined, denied, refunded, reversed`. Its client ID, secret and webhook ID are the Actions secrets `PAYPAL_SANDBOX_CLIENT_ID`, `PAYPAL_SANDBOX_SECRET` and `PAYPAL_SANDBOX_WEBHOOK_ID`; all three are needed. Run the Deploy accounts workflow after changing them.
+- Refund on PayPal's own site. A full refund or a chargeback takes the skin back, a partial refund doesn't. A chargeback won later doesn't return the skin by itself.
+- Prices are charged as shown: no sales tax is added at checkout.
+- An account's purchases are deleted with it. PayPal keeps its own records of the payments. Orders nobody paid are forgotten after seven days.
+- Before LIVE sells anything: a live PayPal app and its keys in `cmd/seal` and the workflow (`paypal.main`), purchase terms and a refund policy on the website, and a line about purchases on the privacy page.
 
 ## Friends
 
