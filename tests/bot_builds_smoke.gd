@@ -68,12 +68,12 @@ func _run() -> void:
 			for id in ChampionBuilds.path_items(path):
 				if Shop.get_item(str(id)) == null:
 					bad.append("%s/%s: %s" % [key, path.get("name", "?"), id])
-	_check(bad.is_empty(), "every path item is a real item %s" % (bad if not bad.is_empty() else ""))
+	_check(bad.is_empty(), "every path item is a real item %s" % (str(bad) if not bad.is_empty() else ""))
 	var no_data := []
 	for key in builds.builds:
 		if not ResourceLoader.exists("res://data/%s.tres" % key):
 			no_data.append(key)
-	_check(no_data.is_empty(), "every path belongs to a Voyager data file %s" % (no_data if not no_data.is_empty() else ""))
+	_check(no_data.is_empty(), "every path belongs to a Voyager data file %s" % (str(no_data) if not no_data.is_empty() else ""))
 
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]

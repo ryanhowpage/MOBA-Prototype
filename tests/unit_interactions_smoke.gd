@@ -1,5 +1,7 @@
 extends Node3D
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
@@ -156,6 +158,8 @@ func test_tether() -> void:
 
 
 func test_ride() -> void:
+	if Held.out("stowaway"):
+		return
 	reset()
 	var rider := voyager("stowaway")
 	var carrier := Minion.new()

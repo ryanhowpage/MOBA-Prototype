@@ -1,8 +1,7 @@
 extends Node
 ## Smoke test for the Relay Spectator's Delta Cup page (ui/cup_page.gd), from
 ## tests/fixtures/event_pages, against a server that wants a password:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=1 --password=pw &
-##   godot --headless --path . res://tests/cup_page_smoke.tscn -- --port=7777 --spectator
+##   python tools/ci/run_tests.py --only cup_page_smoke
 ## It checks: the page opens on the round being played, names every match, only
 ## opens matches with a caster code, stops sending a refused code, and Watch Live
 ## gets in without typing a password and comes back to the page.
@@ -15,6 +14,8 @@ var _pages := {}
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_begin.call_deferred()
 
 
