@@ -4,7 +4,7 @@ extends Node
 ## (entities/afterimage.gd) as an "afterimage" unit for the client to puppet,
 ## send the "afterimage" passive event, and pop the image when it runs out.
 ## Start a server first, then run:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft --map=prime &
+##   godot --headless --path . res://tests/first_pick_server.tscn -- --port=7777 --quick-draft --map=prime &
 ##   godot --headless --path . res://tests/roadmap_online_client.tscn -- --port=7777
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
