@@ -55,9 +55,10 @@ def build(b, form):
 
 def base(s, form):
     c = s.look
+    # The running shoes replace both landing boots, including cuffs and toe caps.
     keep_pistons = [42, 62]
-    s.body(drop=["shield", "drive", "straps", "flap", "@head", "web", "pad"] + list(range(5, 34)) + [i for i in list(range(36, 54)) + list(range(56, 74)) if i not in keep_pistons and form > 1]
-           + ([36, 37, 38, 39, 40, 45, 46, 47, 48, 53, 56, 57, 58, 59, 60, 65, 66, 67, 68, 73] if form == 1 else []) + [76, 77, 78, 79, 82, 90, 91, 92, 93, 96, 97],
+    s.body(drop=["shield", "drive", "straps", "flap", "@head", "web", "pad"] + list(range(5, 34)) + [i for i in list(range(36, 54)) + list(range(56, 74)) if i not in keep_pistons]
+           + [76, 77, 78, 79, 82, 90, 91, 92, 93, 96, 97],
            change=o.dress({"hull": c["suit"] if form < 3 else idol.sky(.30), "trim": c["dark"], "paint2": c["main"], "accent": c["trim"], "625B6E": c["second"] if form < 3 else idol.sky(.05), "9DA3AD": c["metal"] + "m", "19171E": c["dark"],
                            **{n: c["main"] if form == 1 else c["suit"] if form == 2 else idol.sky(.1) for n in range(5)}, 34: c["skin"] if form == 1 else "C4BFF2" if form == 2 else idol.sky(.30), 54: c["skin"] if form == 1 else "C4BFF2" if form == 2 else idol.sky(.30)}, c["dark"]))
 

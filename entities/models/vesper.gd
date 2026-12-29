@@ -64,7 +64,9 @@ func _build() -> void:
 		"atk_recoil": 1.0, "atk_follow": 2.6,
 		"cast_snap": 1.8, "cast_accent": "recoil", "cast_amp": 0.8,
 	})
-	stride = 0.45
+	# Give the shin time to fold and reverse smoothly as the boot lifts.
+	stride = 0.60
+	step_scale = 1.17
 	part(box(0.2, 0.035, 0.05), mat_core, Vector3(0, 0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.41, 0.04, 0.27), mat_team, Vector3(0, 0.28, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Backpack with an antenna mast.
@@ -102,6 +104,15 @@ func _build() -> void:
 	_knee_l = pivot(Vector3(0, -THIGH, 0), leg_l)
 	_knee_r = pivot(Vector3(0, -THIGH, 0), leg_r)
 	_foot_r = pivot(Vector3(0, THIGH - LEG, 0), _knee_r)
+
+
+## Blend neighboring phases around toe-off and landing. During the planted
+## part of the step the boot still follows the same nearly linear path.
+func leg_pose(offset := 0.0, leg_len := -1.0) -> Vector2:
+	var pose := super(offset, leg_len)
+	var before := super(offset - 0.32, leg_len)
+	var after := super(offset + 0.32, leg_len)
+	return (before + 2.0 * pose + after) * 0.25
 
 
 func _pose(delta: float) -> void:

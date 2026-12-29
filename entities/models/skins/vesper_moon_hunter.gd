@@ -46,7 +46,6 @@ func _build() -> void:
 	_cape = pivot(CAPE_AT, torso)
 	acts_recall = true
 	death_style = "kneel"
-	stride = 0.53
 	foot_lift = 0.14
 	motion_style({
 		"breath_rate": 1.55, "breath": 0.8, "sway_rate": 0.83, "sway": 0.45,
