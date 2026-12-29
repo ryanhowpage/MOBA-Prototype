@@ -423,6 +423,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s = "Dashes %s m away from the cursor." % rng
 			else:
 				s = "Dashes up to %s m toward the cursor." % rng
+			if a.deals_damage():
+				s += " Every enemy you pass through takes %s damage." % dmg
 			if _field(a, "pass_heal", 0.0) > 0.0:
 				s += " Heals %s + %s%% max health for each enemy Voyager or jungle monster you pass through, %s%% of that per lane minion (up to %d)." % [_ranked(a, "pass_heal", "pass_heal_per_rank", rank), _n(a.pass_heal_hp_ratio * 100.0), _n(a.pass_heal_minion_mult * 100.0), a.pass_heal_max]
 			if _field(a, "prefire_next", false):
