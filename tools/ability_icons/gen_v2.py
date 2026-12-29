@@ -175,8 +175,8 @@ if __name__ == "__main__":
     root, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     info = read_data(root)
-    for n, v in EXTRA_INFO.items():
-        info.setdefault(n, v)
+    # Preserve the hand-picked brood and Jarvis colors and damage badges.
+    info.update(EXTRA_INFO)
     for n, (slot, a, dtype) in list(info.items()):
         if n.rsplit("_", 1)[0] in ACCENT_OVERRIDE:
             info[n] = (slot, ACCENT_OVERRIDE[n.rsplit("_", 1)[0]], dtype)

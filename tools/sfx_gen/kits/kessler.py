@@ -16,11 +16,14 @@ def panel(r, d=0.4, amt=1.0):
 
 def blip(r, f=1480, n=3, gap=0.055, sag=0.94):
     """A dead satellite's telemetry, still sending, a little flatter each time. In most of what she does."""
+    # Keep short bursts unchanged. Longer trains reach the sixth beep's
+    # original 10% level on their last beep without reversing polarity.
+    step = min(0.18, 0.9 / max(1, n - 1))
     x = []
     for i in range(n):
         d = 0.038
         g = tone(np.full(n_of(d), f * sag ** i)) + 0.35 * tone(np.full(n_of(d), f * sag ** i * 2.0))
-        x.append(at(drive(g, 2.2) * bell(d, 0.3, 0.7), i * gap) * (1 - 0.18 * i))
+        x.append(at(drive(g, 2.2) * bell(d, 0.3, 0.7), i * gap) * (1 - step * i))
     y = mix(*x)
     return bp(y + white(r, len(y) / SR)[:len(y)] * 0.25 * (np.abs(y) > 0.01), 700, 3600) * 0.6
 

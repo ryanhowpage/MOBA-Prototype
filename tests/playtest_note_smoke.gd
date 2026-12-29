@@ -15,6 +15,8 @@ extends Node
 ## tests/server_smoke.gd.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
+const PLAYTEST_NOTICE := "Playtest: click Send Note"
+
 var _failures := 0
 var _dir := ""
 
@@ -96,10 +98,10 @@ func _run() -> void:
 		return
 	var champ = hud.champ
 	# Learn Q so a stray Q press would cast it.
-	champ.ranks["q"] = 1
+	champ.ranks["Q"] = 1
 	await _frames(5)
 
-	_check(_feed_has(hud, "Playtest: click Send Note") == BuildChannel.is_dev(), "only the DEV client shows the first-match playtest notice")
+	_check(_feed_has(hud, PLAYTEST_NOTICE) == BuildChannel.is_dev(), "only the DEV client shows the first-match playtest notice")
 	hud._show_basics()
 	await _frames(2)
 	_check(hud._help.get_line_count() == 3 and "Basics" in hud._help.text, "Basics fits in three lines at 1280x720")
@@ -139,9 +141,10 @@ func _run() -> void:
 	_check(hud._note.is_open(), "F3 opens the playtest note box")
 	var note: PlaytestNote = hud._note
 	_check(note.line.has_focus(), "the text box has the keyboard")
+	_check(champ.can_cast("Q"), "Q is ready before typing")
 	await _key(KEY_Q, "q".unicode_at(0))
 	_check(note.line.text == "q", "typing goes into the box")
-	_check(float(champ.cooldowns.get("q", 0.0)) <= 0.0, "typing Q doesn't cast the ability")
+	_check(champ.cooldowns["Q"] <= 0.0, "typing Q doesn't cast the ability")
 	await _key(KEY_F1)
 	_check(get_tree().current_scene == main and is_instance_valid(main), "F1 while typing doesn't restart the match")
 	await _key(KEY_ESCAPE)
@@ -233,7 +236,7 @@ func _run() -> void:
 	await _frames(10)
 	var next_hud: Hud = get_tree().current_scene.find_children("*", "Hud", true, false)[0]
 	_check(next_hud._help_expanded and next_hud._basics_tween == null, "the next match restores the F2 preference")
-	_check(not _feed_has(next_hud, "Playtest: press"), "the next match skips the playtest notice")
+	_check(not _feed_has(next_hud, PLAYTEST_NOTICE), "the next match skips the playtest notice")
 
 
 func _motion(at: Vector2) -> InputEventMouseMotion:

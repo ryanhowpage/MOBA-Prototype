@@ -1,4 +1,4 @@
-extends "res://net/server_main.gd"
+extends "res://tests/first_pick_server.gd"
 ## Test-only server (tests/relay_cell_online_server.tscn -- --quick-draft
 ## --map=prime --team-size=5 --port=N) for tests/relay_cell_online_client.tscn:
 ## the real server, plus scripted Relay cells around the first player who

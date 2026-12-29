@@ -1568,6 +1568,13 @@ func _draw_teams(drafting: bool) -> void:
 				box_seat.gui_input.connect(func(e: InputEvent) -> void:
 					if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 						_on_seat_pressed(t, s))
+			elif account.size() >= 3 and seat.peer != 0 and not you and not drafting and Social.is_on() and _phase() == DedicatedServer.PHASE_LOBBY:
+				# Only signed-in players have a card, and a profile.
+				box_seat.tooltip_text += "\nClick to view their profile"
+				box_seat.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+				box_seat.gui_input.connect(func(e: InputEvent) -> void:
+					if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+						Social.open_profile({"name": seat.name}))
 			box.seats.add_child(box_seat)
 
 

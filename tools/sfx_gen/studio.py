@@ -123,14 +123,20 @@ def tone(f, d=None, shape="sine", ph=0.0):
     p = 2 * np.pi * np.cumsum(f) / SR + ph
     if shape == "sine":
         return np.sin(p)
-    # Band-limited saw or square: only partials below 15 kHz.
+    if shape not in ("saw", "square", "tri"):
+        raise ValueError(f"Unknown tone shape: {shape!r}")
+    # Band-limited waveforms: only partials below 15 kHz.
     out = np.zeros(len(p))
     top = int(min(60, 15000 / max(float(np.max(f)), 20.0)))
     for h in range(1, max(2, top + 1)):
-        if shape == "square" and h % 2 == 0:
+        if shape != "saw" and h % 2 == 0:
             continue
-        out += np.sin(p * h) / h
-    return out * 0.6
+        if shape == "tri":
+            # Alternating odd harmonics with inverse-square amplitudes.
+            out += np.sin(p * h) * ((1 if h % 4 == 1 else -1) / (h * h))
+        else:
+            out += np.sin(p * h) / h
+    return out * (8 / np.pi**2 if shape == "tri" else 0.6)
 
 
 def drive(x, amt=2.0):
@@ -526,13 +532,20 @@ def balance(x, most=5.0):
     return y
 
 
-def master(x, lufs=-12.0, top=11000):
+def master(x, lufs=-12.0, top=11000, silent_tail=0.0):
     """The last step for every sound: no rumble below hearing, no shrill top,
     the same loudness as every other sound of its kind."""
     x = balance(lp(hp(x - np.mean(x), 32, 2), top, 1))
     x = x / (np.max(np.abs(x)) + 1e-9)
     for _ in range(4):
         x = limit(x * 10 ** ((lufs - loudness(x)) / 20))
+    if silent_tail:
+        # Keep the authored cutoff and fade. Filters can ring into the rest.
+        end = max(0, len(x) - n_of(silent_tail))
+        fade = min(end, n_of(0.001))
+        x[end - fade:end] *= np.linspace(1, 0, fade)
+        x[end:] = 0
+        return x
     # The tail ends 48 dB under the peak: past that a fight covers it, and a
     # finished sound frees its voice.
     idx = np.nonzero(np.abs(x) > 0.0035)[0]

@@ -207,7 +207,7 @@ func _match_checks() -> void:
 	_events.clear()
 	mon.die(champ)
 	await _frames(2)
-	_check(is_equal_approx(champ.attack_speed, minf(Champion.MAX_ATTACK_SPEED, champ.data.attack_speed * (1.0 + _pct_without_buff(champ) + 0.15))), "the killer gets +15%% attack speed (%.3f -> %.3f)" % [as_before, champ.attack_speed])
+	_check(is_equal_approx(champ.attack_speed, minf(Champion.MAX_ATTACK_SPEED, as_before + champ.data.attack_speed * 0.15)), "the killer gets +15%% attack speed (%.3f -> %.3f)" % [as_before, champ.attack_speed])
 	_check(is_equal_approx(champ.ability_haste, haste_before + 15.0), "and +15 ability haste (%d -> %d)" % [int(haste_before), int(champ.ability_haste)])
 	_check(champ.overclock_time > 89.0 and champ.overclock_time <= 90.0, "overclock_time counts the 90 s (%.1f)" % champ.overclock_time)
 	var grants := _events.filter(func(e): return e.kind == "overclock_granted")
@@ -250,8 +250,3 @@ func _match_checks() -> void:
 		_check(other.overclock_time > 0.0, "a pet's kill gives its Voyager the buff")
 		fake_pet.queue_free()
 	Game.fx.disconnect(_on_fx)
-
-
-## The champion's attack speed bonus from everything but the camp buff.
-func _pct_without_buff(champ) -> float:
-	return champ.attack_speed / champ.data.attack_speed - 1.0 - 0.15 if champ.timed_stats.has(Champion.CAMP_BUFF_KEY) else champ.attack_speed / champ.data.attack_speed - 1.0
