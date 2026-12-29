@@ -10,7 +10,7 @@ as a bust of silver light.
 import math
 
 import vm
-from skins._court import cords, lame, legs, sheet, slim, Cloak, cloak_rule
+from skins._court import cords, lame, legs, sheet, slim, Cloak, layered_cloak
 from skins._spirit import Put, fade, flat, ghost, repaint
 from skinkit import Skin, turned
 from vm import Vector, lerp, rot, scl, smoothstep, tr
@@ -239,7 +239,7 @@ def cloak(s, form):
         return
     look, b = LOOKS[form], s.b
     c = Cloak(top=.70, length=1.02 if form == 2 else 1.34, w0=.22, w1=.30 if form == 2 else .40, back=.245, sweep=.10 if form == 2 else .16, wrap=.10, folds=3, deep=.022)
-    put = Put(s, "torso", cloak_rule(b, "_cloak"))
+    put = Put(s, "_cloak", layered_cloak(b, "_cloak", .65), like="torso")
     out, lining = c.cloth(20, 8)
     put(out, fade(look["seam"], look["cloth"], -.6, .7))
     put(lining, "0F1E44" if form == 2 else "BFD2F2")
