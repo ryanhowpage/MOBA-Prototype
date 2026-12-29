@@ -16,7 +16,7 @@ import (
 
 // Version is this app's own version. Changing it publishes a new one
 // (.github/workflows/publish-launcher-app.yml).
-const Version = "0.1.0"
+const Version = "0.1.1"
 
 const defaultBase = "https://ewr1.vultrobjects.com/relay-updates/"
 
