@@ -54,7 +54,9 @@ func configure(port: int) -> bool:
 		tickets.add_keys(get_tree().current_scene.smoke_public_keys(port))
 		tickets.audiences.append("127.0.0.1")
 	for host in OS.get_environment("ACCOUNTS_AUDIENCE").to_lower().split(",", false):
-		tickets.audiences.append(host.strip_edges())
+		var normalized := AccountTickets.audience_host(host)
+		if not normalized.is_empty():
+			tickets.audiences.append(normalized)
 	if not smoke_keys and FileAccess.file_exists(PINNED):
 		var document = JSON.parse_string(FileAccess.get_file_as_string(PINNED))
 		if document is Dictionary:

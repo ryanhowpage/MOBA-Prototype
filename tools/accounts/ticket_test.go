@@ -74,3 +74,11 @@ func TestTicketAudienceAndLimit(t *testing.T) {
 	f.time = f.time.Add(time.Minute)
 	issue("localhost:7777", session.JWT, 200)
 }
+
+func TestTicketNormalForm(t *testing.T) {
+	for raw, want := range map[string]string{"PLAY.example.:07777": "play.example:7777", "[2001:0DB8:0:0:0:0:0:1]:7": "[2001:db8::1]:7", "[::ffff:c000:201]:7": "[::ffff:192.0.2.1]:7"} {
+		if got, ok := ticketAudience(raw); !ok || got != want {
+			t.Fatal(raw, got)
+		}
+	}
+}
