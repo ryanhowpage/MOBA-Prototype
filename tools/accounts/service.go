@@ -59,6 +59,7 @@ type service struct {
 	cup            *cup
 	prog           *progression
 	social         *social
+	messenger      *messenger
 	drafts         *drafts
 	rules          *rankedRules
 	ranked         *rankedQueue
@@ -102,7 +103,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema + reportsSchema + draftsSchema + profilesSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema + messagesSchema + draftsSchema + profilesSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -120,7 +121,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), drafts: newDrafts(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), messenger: newMessenger(), drafts: newDrafts(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
 		db.Close()
 		return nil, e
@@ -309,6 +310,7 @@ func (s *service) routes() http.Handler {
 	s.socialRoutes(mux)
 	s.profileRoutes(mux)
 	s.reportsRoutes(mux)
+	s.messagesRoutes(mux)
 	s.rankedRoutes(mux)
 	s.draftsRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
@@ -326,6 +328,9 @@ func (s *service) routes() http.Handler {
 		if r.URL.Path == "/v1/social" {
 			// Every open game asks every few seconds, often several in one home.
 			allowed = s.allowAt("social:"+remote(r), 150)
+		} else if r.URL.Path == "/v1/messages" || strings.HasPrefix(r.URL.Path, "/v1/messages/") {
+			// Every open game asks every few seconds, more often with a chat open.
+			allowed = s.allowAt("messages:"+remote(r), 240)
 		} else if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
 			// Clients in the queue ask every few seconds, often two in one home.
 			allowed = s.allowAt("ranked:"+remote(r), 150)

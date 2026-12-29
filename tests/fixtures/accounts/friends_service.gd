@@ -1,6 +1,6 @@
 extends RefCounted
 ## A stand-in for the friends part of the account service (tools/accounts/
-## friends.go) for the friends tests: made-up players and the same answers.
+## friends.go and messages.go) for the friends tests: made-up players and the same answers.
 ## `Social.stand_in = service.answer`.
 
 var friends: Array = []
@@ -10,6 +10,13 @@ var blocked: Array = []
 var recent: Array = []
 var invites: Array = []
 var hidden := false
+## Private messages, oldest first: {id, to, from, at, text}. Us is `me`.
+var me := "a_me"
+var messages: Array = []
+## False plays an older service, without messages.
+var has_messages := true
+var can_read := true
+var unread := {}
 var discord := {"available": true, "linked": false, "synced_at": 0}
 ## Who may open the player's own profile.
 var who := "everyone"
@@ -60,12 +67,39 @@ func fill() -> void:
 	blocked = [person("a_30", "Loudmouth", 1)]
 
 
+func say(from: String, to: String, text: String, at := 0) -> Dictionary:
+	var m := {"id": messages.size() + 1, "from": from, "to": to, "text": text, "at": at if at > 0 else int(Time.get_unix_time_from_system())}
+	messages.append(m)
+	return m
+
+
+func _message_answer(action: String, data: Dictionary) -> Dictionary:
+	var reply := {}
+	match action:
+		"":
+			if data.after < 0:
+				reply = {"messages": [], "unread": unread, "last": messages.size()}
+			else:
+				reply = {"messages": messages.filter(func(m: Dictionary) -> bool: return m.to == me and m.id > data.after).slice(0, 50), "unread": {}}
+				reply.last = reply.messages[-1].id if not reply.messages.is_empty() else data.after
+		"list":
+			var found := messages.filter(func(m: Dictionary) -> bool: return data.id in [m.to, m.from] and m.id < data.get("before", 1 << 30))
+			reply = {"messages": found.slice(-50), "more": found.size() > 50, "can_read": can_read}
+		"send":
+			if not friends.any(func(f: Dictionary) -> bool: return f.id == data.id):
+				return {"code": 403, "data": {"error": "not_friends", "message": "You can only message friends."}}
+			reply = say(me, data.id, data.text)
+	return {"code": 200, "data": JSON.parse_string(JSON.stringify(reply))}
+
+
 func answer(path: String, data: Dictionary) -> Dictionary:
 	await Engine.get_main_loop().process_frame
 	var action := path.trim_prefix("/v1/social").get_slice("?", 0).trim_prefix("/")
 	calls.append([action, data])
 	if not broken.is_empty():
 		return broken
+	if path.begins_with("/v1/messages"):
+		return _message_answer(path.trim_prefix("/v1/messages").get_slice("?", 0).trim_prefix("/"), data) if has_messages else {"code": 404, "data": null}
 	if path.begins_with("/v1/profile"):
 		return _profile(path)
 	if path.begins_with("/v1/me/profile"):

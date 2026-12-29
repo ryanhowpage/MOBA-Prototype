@@ -99,6 +99,16 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 
 Discord friends: Find Discord Friends in the game sends the player through Discord's permission page for `identify relationships.read`, apart from the launcher's sign-in. The service then reads their Discord friends (`GET /users/@me/relationships`), adds the ones who have a Relay account and forgets the rest: ids of people without an account are never stored. It reads the list again every six hours while the player is online. Someone removed or blocked in the game isn't added again. The Discord refresh token is stored encrypted, and Turn Off deletes it. The scope needs the Social SDK switched on for the app in Discord's developer portal (done 2026-12-22). `DISCORD_FRIENDS=off` hides the button. Install the updated relay-accounts-update script on existing boxes before adding this setting.
 
+## Messages
+
+`messages.go` keeps private messages between friends. The game asks `POST /v1/messages` for what is new every few seconds; `/list`, `/send` and `/seen` belong to one chat.
+
+- Friends only. Removing or blocking a friend ends the chat for both, and becoming friends again starts an empty one. Neither is told.
+- 300 characters on one line, four in a row and then one every 1.5 seconds, 1000 a day.
+- Messages are stored encrypted with the service's token key and deleted after 30 days (hourly in `main.go`), or with either account.
+- A report with `messages: true` copies the last 20 between the two into `report_messages`. Nobody can read messages any other way: `/admin/reports` shows only that copy, and it is deleted 30 days after the report was handled.
+- Messages don't depend on `?channel=`. `can_read` is false for a friend whose game never asked for messages, so the sender hears that they need to update.
+
 ## Profiles
 
 `profiles.go` answers with another player's profile. What each player chose in `profile_privacy` holds on both channels. On LIVE every profile is private to others until `open_profiles.main` in `progression.json` is true: turn it on with the LIVE patch that brings Who Can See My Profile, not before. To someone they blocked, a profile looks the same as one set to `me`, so the blocked player isn't told. The Creator's profile has no level and no mastery. Match ids and replay names are never sent, because a scoreboard is only for those who played in the match. The privacy page on the website says what others can see: keep the two the same.

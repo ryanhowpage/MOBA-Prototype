@@ -9,8 +9,9 @@ extends Node
 ## act(), which also answers with the whole list.
 ##
 ## Also owns what shows over any scene: the friends panel (open_panel(),
-## ui/friends_panel.gd), other players' profiles (open_profile(),
-## ui/player_profile.gd) and the pop-up for a new invite or request
+## ui/friends_panel.gd), the chat with a friend (open_chat(),
+## ui/message_window.gd), other players' profiles (open_profile(),
+## ui/player_profile.gd) and the pop-up for a new invite, request or message
 ## (ui/friend_toast.gd). Pop-ups never show in an online draft or match.
 ##
 ## Without a sign-in (no launcher, a server, tests) and in the Spectator app it
@@ -55,6 +56,9 @@ var unreachable := false
 ## Tests answer here (path, data) -> {code, data} instead of the service.
 var stand_in := Callable()
 
+## Private messages between friends.
+var messages := FriendMessages.new()
+
 var _on := false
 var _wait := 0.0
 var _check_left := 0.0
@@ -71,12 +75,14 @@ var _layer: CanvasLayer
 var _panel: FriendsPanel = null
 var _toast: FriendToast = null
 var _report: ReportWindow = null
+var _chat: MessageWindow = null
 var _profile: PlayerProfileWindow = null
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
+	add_child(messages)
 	# A server started from this game has the player's sign-in too.
 	if DisplayServer.get_name() == "headless" or OS.has_feature("dedicated_server") or "--server" in OS.get_cmdline_user_args():
 		return
@@ -92,6 +98,7 @@ func begin() -> void:
 		_layer.layer = LAYER
 		add_child(_layer)
 	set_process(_on)
+	messages.set_process(_on)
 
 
 ## True when there is a friends list to show.
@@ -105,7 +112,7 @@ func _process(delta: float) -> void:
 	if _check_left > 0.0:
 		return
 	_check_left = CHECK_SECONDS
-	if _panel != null or _toast != null or _profile != null:
+	if _panel != null or _toast != null or _chat != null or _profile != null:
 		clear_for_match()
 	if _busy:
 		return
@@ -241,13 +248,14 @@ func invite_problem() -> String:
 	return ""
 
 
-## Takes the panel, an open profile and the pop-up away when an online draft or
-## match starts: they would cover it, and the panel keeps the keys.
+## Takes the panel, the chat, an open profile and the pop-up away when an online
+## draft or match starts: they would cover it and keep the keys.
 func clear_for_match() -> void:
 	if not _playing():
 		return
 	close_profile()
 	close_panel()
+	close_chat()
 	if _toast != null:
 		_toast.queue_free()
 
@@ -270,9 +278,9 @@ func online_count() -> int:
 	return friends.reduce(func(n: int, f: Dictionary) -> int: return n + int(f.status != "offline"), 0)
 
 
-## Requests and invites waiting for an answer.
+## Requests, invites and messages waiting for an answer.
 func waiting_count() -> int:
-	return incoming.size() + invites.size() + draft_invites.size()
+	return incoming.size() + invites.size() + draft_invites.size() + messages.unread_count()
 
 
 ## True when the player with this name is blocked (their chat is hidden).
@@ -333,6 +341,11 @@ func _call(path: String, data: Dictionary) -> String:
 	return NO_ANSWER
 
 
+## Asks another part of the account service. Returns {code, data}.
+func ask(path: String, data: Dictionary) -> Dictionary:
+	return await _request("%s?channel=%s" % [path, BuildChannel.id()], JSON.stringify(data))
+
+
 func _request(path: String, body: String, method := HTTPClient.METHOD_POST) -> Dictionary:
 	if stand_in.is_valid():
 		return await stand_in.call(path, JSON.parse_string(body) if body != "" else {})
@@ -388,6 +401,9 @@ func open_panel() -> void:
 	_panel = FriendsPanel.new()
 	_layer.add_child(_panel)
 	_panel.tree_exited.connect(_on_panel_closed)
+	if _chat != null:
+		_chat.move_to_front()
+		_chat.place()
 	Audio.play_ui("ui_open")
 	_wait = 0.0
 	_check_left = 0.0
@@ -411,6 +427,50 @@ func panel_open() -> bool:
 
 func _on_panel_closed() -> void:
 	_panel = null
+	if _chat != null and _chat.is_inside_tree():
+		_chat.place()
+
+
+## Opens the chat with a friend, in place of any other and of an open profile.
+func open_chat(id: String) -> void:
+	var friend := find(id)
+	if not _on or friend.is_empty() or _playing():
+		return
+	close_profile()
+	if _chat != null:
+		if _chat.who.id == id:
+			_chat.line.grab_focus()
+			return
+		var old := _chat
+		_chat = null
+		_layer.remove_child(old)
+		old.queue_free()
+	if _toast != null and _toast.kind == "message" and _toast.who.id == id:
+		_toast.queue_free()
+	_chat = MessageWindow.new(friend)
+	_layer.add_child(_chat)
+	_chat.tree_exited.connect(_on_chat_closed.bind(_chat))
+	Audio.play_ui("ui_open")
+	messages.changed.emit()
+
+
+func close_chat() -> void:
+	if _chat != null:
+		_chat.queue_free()
+
+
+func _on_chat_closed(window: Control) -> void:
+	if _chat == window:
+		_chat = null
+		messages.changed.emit()
+
+
+## Pops up a friend's message, unless the friends list shows it already or an
+## invite is up.
+func announce_message(friend: Dictionary, text: String) -> void:
+	if _panel != null or (_toast != null and _toast.kind != "message"):
+		return
+	_pop(FriendToast.new("message", friend.merged({"text": text})))
 
 
 ## Pops up what is new: every invite, and requests that came in while the
@@ -443,15 +503,21 @@ func _announce(first: bool) -> void:
 		_known_invites["draft " + i.id] = i.code
 	if fresh.is_empty() or _panel != null:
 		return
+	_pop(FriendToast.new(fresh.kind, fresh.who))
+
+
+func _pop(toast: FriendToast) -> void:
 	if _toast != null:
 		_toast.queue_free()
-	_toast = FriendToast.new(fresh.kind, fresh.who)
+	_toast = toast
 	_layer.add_child(_toast)
 	_toast.tree_exited.connect(_on_toast_gone.bind(_toast))
 	Audio.play_ui("ui_confirm")
 
 
 func _still_waiting(kind: String, who: Dictionary) -> bool:
+	if kind == "message":
+		return messages.unread.has(who.id) and not find(who.id).is_empty()
 	return {"invite": invites, "draft": draft_invites, "request": incoming}[kind].any(func(p: Dictionary) -> bool: return p.id == who.id)
 
 
@@ -571,7 +637,7 @@ func send_report(who: Dictionary, reason: String, note: String, block := false) 
 func _send_report(who: Dictionary, reason: String, note: String) -> String:
 	if not _on:
 		return "Sign In With Discord In The Launcher First."
-	var reply := await _request("/v1/reports?channel=%s" % BuildChannel.id(), JSON.stringify({"id": who.id, "reason": reason, "note": note, "match": who.get("match", "")}))
+	var reply := await _request("/v1/reports?channel=%s" % BuildChannel.id(), JSON.stringify({"id": who.id, "reason": reason, "note": note, "match": who.get("match", ""), "messages": who.get("messages", false) and reason == "chat"}))
 	var data: Dictionary = reply.data if reply.data is Dictionary else {}
 	if reply.code == 201 or data.get("error", "") == "reported":
 		if who.get("match", "") != "":
