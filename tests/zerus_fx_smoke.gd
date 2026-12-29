@@ -103,6 +103,12 @@ func _run() -> void:
 	await _wait(1.6)
 	var later := _residue_on(enemy)
 	_check(later >= 6 and later <= 7, "then fades one stack a second (%d at 5.1 s)" % later)
+	ZerusFx.set_residue(enemy, 0)
+	ZerusFx.set_residue(enemy, 1)
+	_check(enemy.get_node("ZerusResidue") != motes, "same-frame reapply replaces the cleared motes")
+	await _frames(2)
+	_check(_residue_on(enemy) == 1, "the replacement survives deferred deletion")
+	enemy.get_node("ZerusResidue").queue_free()
 	ZerusFx.set_residue(enemy, 1)
 	await _frames(1)
 	_check(_residue_on(enemy) == 1 and (enemy.get_node("ZerusResidue").get_child(0).material_override as StandardMaterial3D).albedo_color.a < 0.9,

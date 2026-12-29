@@ -463,14 +463,20 @@ func apply_snapshot(c, state: Dictionary, units: Dictionary) -> void:
 			shells[t] = {"n": state.shells[id][0], "at": state.shells[id][1]}
 
 func present(c) -> void:
+	var team := Game.viewer_team()
 	var visible_marks := {}
 	var shown := marks.keys()
 	for u in shells.keys():
 		if is_instance_valid(u) and not marks.has(u):
 			shown.append(u)
 	for u in shown:
-		if not is_instance_valid(u) or not u.alive:
+		if not is_instance_valid(u):
 			continue
+		if not u.alive or not Game.can_see(team, u):
+			ZerusFx.set_residue(u, 0)
+			continue
+		# Marks already reflect simulation decay or the viewer's latest snapshot.
+		ZerusFx.set_residue(u, stacks(u), {}, INF)
 		visible_marks[u] = true
 		var label: Label3D = _labels.get(u)
 		if not is_instance_valid(label):
@@ -489,13 +495,13 @@ func present(c) -> void:
 			label.text = "Crystallize ×%d" % shells[u].n
 	for u in _labels.keys():
 		if not visible_marks.has(u):
+			ZerusFx.set_residue(u, 0)
 			if c == Game.player and is_instance_valid(u):
 				ZerusFx.show_lethal(u, false)
 			if is_instance_valid(_labels[u]):
 				_labels[u].queue_free()
 			_labels.erase(u)
 	var active := {}
-	var team := Game.viewer_team()
 	for f in fields:
 		if team >= 0 and team != c.team and Game.vision is Vision and not _field_seen(team, f.pos, f.a.radius, func(t, p): return Game.vision.point_seen(t, Vector2(p.x, p.z))):
 			continue
