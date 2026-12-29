@@ -1,0 +1,32 @@
+# Only on this throwaway branch: a test copy of the Spectator app for Ryan's PC.
+name: Test copy
+on:
+  push:
+    branches: [claude/test-copy-13]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+          cache-dependency-path: launcher/go.sum
+      - working-directory: launcher
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy ffmpeg llvm-18
+          ./build.sh test
+          sha256sum build/RelaySpectator-Test.exe
+      - run: |
+          mkdir out && cp launcher/build/RelaySpectator-Test.exe out/
+          cd tools/stream_deck && (cd com.relaymoba.stream.sdPlugin && grep Version manifest.json)
+          mkdir /tmp/cli && npm i --prefix /tmp/cli @elgato/cli >/dev/null
+          /tmp/cli/node_modules/.bin/streamdeck pack com.relaymoba.stream.sdPlugin --output ../../out --force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-copy
+          path: out/
+          retention-days: 1
