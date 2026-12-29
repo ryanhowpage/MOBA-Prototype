@@ -58,6 +58,9 @@ var _last_ears: Vector3
 var _last_tail: Vector3
 var _last_eye: Vector3
 var _last_lid: float
+## How much of the idle and walking show is on, 0 to 1: it eases out for a cast
+## or a stun and back in after, so nothing jumps.
+var _show := 1.0
 
 
 func _pose(delta: float) -> void:
@@ -78,8 +81,8 @@ func _pose(delta: float) -> void:
 	var run := minf(1.0, stride_scale)
 	var free := (1.0 - maxf(windup_blend, attack_kick)) * (1.0 - _cut_weight)
 	free *= (1.0 - ease01(_brace)) * (1.0 - ease01(_dig))
-	if cast_pulse > 0.0 or stunned:
-		free = 0.0
+	_show = move_toward(_show, 0.0 if stunned or cast_pulse > 0.0 else 1.0, delta * 6.0)
+	free *= ease01(_show)
 	var quiet := idle_weight() * free
 	var sleep := quiet * (1.0 - _open)
 	var awake := quiet * _open
@@ -98,7 +101,7 @@ func _pose(delta: float) -> void:
 	_hull.rotation.y = lerp_angle(_hull.rotation.y, _turn, sleep)
 	_cradle.rotation.x = lerpf(_cradle.rotation.x, 0.0, sleep) - 0.092 * rock
 	_body.rotation.x += 0.092 * rock - 0.036 * breath
-	if free > 0.0:
+	if free > 0.0 and cast_pulse <= 0.0:
 		_pose_legs(_stage(_open, 0.1, 0.85) + 0.14 * ease01(_dig), 0.0)
 	_neck.rotation.x += 0.18 * sin(beat - 1.22) * trot - 0.17 * breath - 0.16 * peek
 	_head.rotation.x += 0.12 * sin(beat - 1.85) * trot + 0.095 * breath - 0.12 * attack_kick

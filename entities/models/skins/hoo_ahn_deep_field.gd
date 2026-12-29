@@ -99,6 +99,9 @@ static func _frame(at: Vector3, face: Vector3, up: Vector3) -> Transform3D:
 var _clock_angle := 0.0
 var _last_light := 2.2
 var _last_star := 0.05
+## How much of the idle and walking show is on, 0 to 1: it eases out for a cast,
+## a stun or a turned shot and back in after, so nothing jumps.
+var _show := 1.0
 
 
 func _pose(delta: float) -> void:
@@ -114,8 +117,8 @@ func _pose(delta: float) -> void:
 		return
 	var free := (1.0 - _cut_weight) * (1.0 - ease01(_brace)) * (1.0 - ease01(windup_blend))
 	free *= 1.0 - ease01(attack_kick * 3.0)
-	if stunned or cast_pulse > 0.0 or _turn_left > 0.0:
-		free = 0.0
+	_show = move_toward(_show, 0.0 if stunned or cast_pulse > 0.0 or _turn_left > 0.0 else 1.0, delta * 6.0)
+	free *= ease01(_show)
 	var rest := idle_weight() * free
 	var walk := minf(stride_scale, 1.0) * free
 	var p := gait_phase
