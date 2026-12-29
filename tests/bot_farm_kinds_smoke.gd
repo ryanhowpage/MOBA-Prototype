@@ -36,6 +36,7 @@ func _run() -> void:
 	for frame in 5:
 		await get_tree().process_frame
 	# Only this test's own units matter.
+	Game.world._wave_timer = INF
 	for brain in get_tree().root.find_children("*", "BotAI", true, false):
 		brain.set_physics_process(false)
 	for u in Game.units.duplicate():
@@ -97,6 +98,9 @@ func _check_farm(id: String, key: String, dist: float, wait: float) -> void:
 		target.global_position = Vector3(dist, 0, 0)
 		# Long enough for the team to see it.
 		await get_tree().create_timer(0.5).timeout
+		# It may have walked at the target meanwhile: cast from where the case says.
+		c.stop()
+		c.global_position = Vector3.ZERO
 		cast = brain._cast_on_wave(target) if lane_case else (brain as JungleAI)._cast_on_monster(target)
 		check(cast, label + ": used in reach")
 		c.attack_target = null
@@ -104,11 +108,11 @@ func _check_farm(id: String, key: String, dist: float, wait: float) -> void:
 		check(target.hp < HP, label + ": hits")
 		target.global_position = Vector3(60, 0, 0)
 		brain.free()
+	for build in TrussBuild.of(c):
+		build.free()
 	minion.free()
 	monster.free()
 	c.free()
-	for build in get_tree().get_nodes_in_group("truss_build"):
-		build.free()
 
 
 ## Short dashes without a stun go to camps; the ones ganks open with do not.
