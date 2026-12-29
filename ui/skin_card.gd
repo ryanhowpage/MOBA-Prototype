@@ -25,14 +25,19 @@ static func make(d: ChampionData, look: String, width: float, with_owner: bool, 
 
 
 ## What the player can do with a look: {"kind": "worn", "owned", "season",
-## "later", "buy" or "none" (not signed in), "text": what the card says}.
+## "later", "buy" (Credits), "cash" (money, with its "cents") or "none" (not
+## signed in), "text": what the card says}.
 static func status(state: Dictionary, d: ChampionData, look: String) -> Dictionary:
 	var skins = state.get("skins")
 	if skins is Dictionary and AccountProgress.worn_skin(d) == look:
 		return {"kind": "worn", "text": "Wearing"}
 	if skins is Dictionary and (look == "" or look in skins.owned):
 		return {"kind": "owned", "text": "Owned"}
-	if int(VoyagerSkins.catalog().get(look, {}).get("tier", 0)) > 0:
+	var tier_of := int(VoyagerSkins.catalog().get(look, {}).get("tier", 0))
+	if tier_of > 0:
+		var cents := AccountProgress.cents(state, tier_of)
+		if cents > 0:
+			return {"kind": "cash", "text": "$%.2f" % (cents / 100.0), "cents": cents}
 		return {"kind": "later", "text": "Coming Later"}
 	if not skins is Dictionary:
 		return {"kind": "none", "text": ""}

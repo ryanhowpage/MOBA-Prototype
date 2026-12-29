@@ -127,6 +127,9 @@ func (s *service) maintenance(ctx context.Context) {
 				e = s.tidyDrafts(ctx)
 			}
 			if e == nil {
+				e = s.dropUnpaid(ctx)
+			}
+			if e == nil {
 				lastHour = hour
 			} else {
 				log.Print("account cleanup failed")

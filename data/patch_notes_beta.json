@@ -157,7 +157,8 @@
 			"Game servers now do much less work per update: minion movement and fog of war run on faster code. Practice and bot matches use it on your own PC too. Nothing about how minions move or what you can see has changed.",
 			"Voyager select has sharper portraits: the cards and team seats use pictures at twice the resolution, The Spire's three choices show the full splash art, and small portraits no longer look jagged.",
 			"New: View other players' profiles. Pick View Profile in the friends list, or click a player's seat in a lobby, to see their badges, most played Voyagers and recent matches.",
-			"Your own Profile has a new setting, Who Can See My Profile: Everyone, Friends or Only Me. It starts on Everyone."
+			"Your own Profile has a new setting, Who Can See My Profile: Everyone, Friends or Only Me. It starts on Everyone.",
+			"New: Buy higher tier skins in the Shop with PayPal, from $5 to $50. This is a test on DEV: it uses PayPal test accounts, no real money moves, and the skins stay on DEV."
 		]},
 		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
 			"The Delta: The six big fans on the walls near the center now turn slowly. They stand still if you turn off Map Atmosphere in Settings.",
