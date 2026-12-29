@@ -461,7 +461,7 @@ def cmd_launcher(args, cfg):
                          % (folder, current))
             # Older publishers wrote latest before the stable link. It may
             # still serve the previous version, even when HEAD succeeds.
-            key = "%s/%s" % (folder, have["file"])
+            key = "%s/%s" % (folder, have.get("file") or f["path"])
             digest = have["sha256"]
             status, body = s3_request(cfg, "GET", key)
             if status not in (200, 404):
