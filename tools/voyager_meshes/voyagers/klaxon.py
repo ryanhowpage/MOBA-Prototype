@@ -13,10 +13,10 @@ tags of the workers it led out.
 
 import math
 
-import bmesh
 import vm
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
+from voyagers.o6kit import hazard, prism
 
 INKED = "rgb:FFFFFF+ink"
 PLAIN = "rgb:FFFFFF"
@@ -82,45 +82,6 @@ def mirrored(pts):
 def across(r, h, segs=14, bevel=.006):
     """A round pin along X, centered."""
     return vm.moved(vm.cylinder(r, r, h, segs, bevel), rot(z=90) @ tr(0, -h * .5, 0))
-
-
-def clip(poly, nx, ny, d):
-    """The part of a convex outline where nx*x + ny*y <= d."""
-    out = []
-    for p, q in zip(poly, poly[1:] + poly[:1]):
-        a, c = nx * p[0] + ny * p[1] - d, nx * q[0] + ny * q[1] - d
-        if a <= 0:
-            out.append(p)
-        if (a < 0 < c) or (c < 0 < a):
-            t = a / (a - c)
-            out.append((lerp(p[0], q[0], t), lerp(p[1], q[1], t)))
-    return out
-
-
-def prism(poly, t):
-    """A thin painted mark: the outline at z = t with its sides down to 0."""
-    bm = bmesh.new()
-    a = [bm.verts.new((x, y, t)) for x, y in poly]
-    c = [bm.verts.new((x, y, 0)) for x, y in poly]
-    bm.faces.new(a)
-    bm.faces.new(list(reversed(c)))
-    for i in range(len(poly)):
-        j = (i + 1) % len(poly)
-        bm.faces.new((a[i], c[i], c[j], a[j]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return bm
-
-
-def hazard(poly, pitch=.07, lean=.8, t=.004, start=0.0):
-    """Slanted warning stripes cut to a convex outline, facing +Z."""
-    us = [x - lean * y for x, y in poly]
-    bits, u = [], min(us) + start
-    while u < max(us):
-        part = clip(clip(poly, 1, -lean, u + pitch * .5), -1, lean, -u)
-        if len(part) > 2:
-            bits.append(prism(part, t))
-        u += pitch
-    return vm.merge(*bits)
 
 
 # ---------------------------------------------------------------- torso
@@ -368,8 +329,8 @@ def fist(f, s):
         (.138, -.800, .128), (.138, -.800, -.128), (-.060, -.800, .125), (-.060, -.800, -.125))], .010), burnt, None, INKED, True)
     for i, z in enumerate((.088, .0, -.088)):
         w = .080
-        f(k.block(.160, .078, w, .010), burnt, tr(.056 * s, -.822, z), INKED, True)          # first joint, across the bottom
-        f(k.block(.074, .126, w, .010), burnt, tr(-.070 * s, -.776, z), INKED, True)         # second joint, up the palm side
+        f(vm.moved(k.block(.160, .078, w, .010), tr(.056 * s, -.822, z)), burnt, None, INKED, True)          # first joint, across the bottom
+        f(vm.moved(k.block(.074, .126, w, .010), tr(-.070 * s, -.776, z)), burnt, None, INKED, True)         # second joint, up the palm side
         f(k.block(.040, .036, w * .8, .006), DARK, tr(-.058 * s, -.700, z), PLAIN, True)     # finger tip in the palm
         f(k.block(.060, .060, w * .82, .012), STEEL, tr(.118 * s, -.832, z) @ rot(z=45), "rgb:FFFFFF+metal+ink", True)  # knuckle
     f(k.bevel(k.sweep([(.060 * s, -.690, .130), (.030 * s, -.740, .158), (-.050 * s, -.768, .160)], (0, .5, 1), k.chamfered(.060, .056, .012)), .004), burnt, None, INKED, True)

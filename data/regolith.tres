@@ -122,7 +122,7 @@ bot_weight = 1.0
 script = ExtResource("t_opt")
 display_name = "Shattered Ground"
 description = "Seismic Charge also cuts the healing of Voyagers it hits by 40% for 3 s."
-ability_mods = {"W": {"heal_cut_pct": 0.4, "heal_cut_duration": 3.0}}
+ability_mods = {"W": {"heal_cut_pct": 0.4}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_15"]
@@ -181,7 +181,7 @@ backstory = "Regolith was a mining frame working the asteroid belt around Anvil,
 description = "Tanky engage. Ram Boost into a group to slow everyone and shield up for each Voyager hit, stun them with Seismic Charge, and run them down behind Ore Plating."
 max_hp = 660.0
 hp_per_level = 105.0
-hp_regen = 1.8
+hp_regen = 2.8
 max_mana = 350.0
 mana_per_level = 25.0
 mana_regen = 3.8

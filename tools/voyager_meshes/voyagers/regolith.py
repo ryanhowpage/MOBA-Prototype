@@ -427,7 +427,7 @@ def jaw(b, name, s):
         right.append(tuple(c - n * half[i]))
     o = right + left[::-1]
     for y in (-.066, .066):
-        p(lying(o, .036, .006), dusty(OCHRE, -.35, .42, .30, 1), tr(0, y, 0), INKED, True)
+        p(lying(o, .036, .006), dusty(OCHRE, -.35, .42, .30, 2), tr(0, y, 0), INKED, True)
     p(vm.cylinder(.040, .040, .190, 12, .006), STEEL, tr(0, -.095, 0), METAL)
     # The steel jaw between the plates, with teeth along its inner edge.
     inner = left if s > 0 else right

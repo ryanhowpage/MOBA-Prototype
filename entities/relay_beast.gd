@@ -79,7 +79,7 @@ func _exit_tree() -> void:
 
 ## Champions in range of the gate, alive and targetable.
 func _fighters() -> Array:
-	return Game.units.filter(func(u): return is_instance_valid(u) and u.alive and u.is_champion and u.targetable and Game.flat_dist(u.global_position, home) <= leash_radius)
+	return Game.voyagers.filter(func(u): return is_instance_valid(u) and u.alive and u.targetable and Game.flat_dist(u.global_position, home) <= leash_radius)
 
 
 func _simulate(delta: float) -> void:
@@ -145,7 +145,8 @@ func _start_slam(at: Vector3) -> void:
 	_slam_at = Vector3(at.x, 0.0, at.z)
 	cancel_attack()
 	face_point(_slam_at)
-	_ring = NpcCue.warning_disc(get_parent(), _slam_at, rules.beast_slam_radius, DarkRelay.NEBULA.lightened(0.2), rules.beast_slam_windup)
+	if Game.presentation and NpcMoveFx.seen_point(self, _slam_at):
+		_ring = NpcCue.warning_disc(get_parent(), _slam_at, rules.beast_slam_radius, DarkRelay.NEBULA.lightened(0.2), rules.beast_slam_windup)
 	# Online clients draw the ring from this event (visuals/fx_director.gd).
 	Game.emit_fx("beast_slam_windup", self, _slam_at, {"radius": rules.beast_slam_radius,
 		"r": rules.beast_slam_radius, "duration": rules.beast_slam_windup})
@@ -159,7 +160,8 @@ func _land_slam() -> void:
 	for f in _fighters():
 		if Game.flat_dist(f.global_position, _slam_at) <= rules.beast_slam_radius + f.radius:
 			f.take_damage(rules.beast_slam_damage, self, DMG_ENERGY)
-	NpcFx.death(get_parent(), _slam_at, "relay_beast", DarkRelay.NEBULA, 1.2)
+	if Game.presentation and NpcMoveFx.seen_point(self, _slam_at):
+		NpcFx.death(get_parent(), _slam_at, "relay_beast", DarkRelay.NEBULA, 1.2)
 	Game.emit_fx("beast_slam", self, _slam_at, {"r": rules.beast_slam_radius})
 	Game.emit_fx("npc_impact", self, _slam_at, {"mv": "slam"})
 

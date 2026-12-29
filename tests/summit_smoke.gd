@@ -34,6 +34,27 @@ func check_peak_snapshot(s: Champion) -> void:
 	client.net.my_team = s.team
 	client._units[1] = puppet
 	var cache := {}
+	# Crew Transfer supplies no cast ability. Receive that snapshot first.
+	var rider := spawn("summit", s.team, Vector3.ZERO)
+	rider.start_long_jump(Vector3.RIGHT, 1.5)
+	var ride := DedicatedServer._quantize_row(1, rider)
+	client._on_snapshot(0, DedicatedServer.unpack_rows(DedicatedServer._pack_row(ride, DedicatedServer.ROW_ALL), cache), {})
+	puppet.model._pose_r(0.31, puppet)
+	check(not rider.hidden_in_peak_drop() and not puppet.hidden_in_peak_drop() and puppet.model._r_phase == 0, "Crew Transfer does not trigger Peak Drop locally or on a puppet")
+	var landings := []
+	var listen := func(kind, who, _pos, _info):
+		if kind == "landed" and who == rider:
+			landings.append(kind)
+	Game.fx.connect(listen)
+	rider._tick_long_jump(1.51)
+	Game.fx.disconnect(listen)
+	check(landings.size() == 1, "Crew Transfer gives Summit the normal landing effect")
+	rider.free()
+	var legacy := cache[1] as Array
+	legacy = legacy.duplicate()
+	legacy[11] = 0
+	client._on_snapshot(0, [legacy], {})
+	check(puppet.hidden_in_peak_drop(), "unmarked recordings keep Summit's original airborne pose")
 	var row := DedicatedServer._quantize_row(1, s)
 	var bytes := DedicatedServer._pack_row(row, DedicatedServer.ROW_ALL)
 	client._on_snapshot(0, DedicatedServer.unpack_rows(bytes, cache), {})

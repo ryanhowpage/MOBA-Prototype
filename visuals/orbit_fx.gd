@@ -44,8 +44,8 @@ static func hang(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Arra
 	out.tall = tall
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = SHADER
-	out.mat.set_shader_parameter("low", low)
-	out.mat.set_shader_parameter("high", high)
+	out.mat.set_shader_parameter("low", SkinKit.toned(low))
+	out.mat.set_shader_parameter("high", SkinKit.toned(high))
 	for k: String in look:
 		out.mat.set_shader_parameter(k, look[k])
 	out.material_override = out.mat
@@ -60,21 +60,25 @@ class Worn extends Node3D:
 	var champ
 	var life := 3.0
 	var shielded := false
+	var _had_shield := false
 	## Called with where it stood (a root at its feet) when it breaks off in sight.
 	var on_break := Callable()
+	var _skin := SkinKit.painting
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
 		# A puppet's shield arrives a moment after the cast does.
-		var gone: bool = shielded and _t > 0.5 and float(champ.get("shield")) <= 0.0
+		var active := shielded and float(champ.get("shield")) > 0.0
+		_had_shield = _had_shield or active
+		var gone := shielded and not active and (_had_shield or _t > 0.5)
 		var up: bool = champ.get("alive") != false
 		if up and _t < life and not gone:
 			return
 		if up and on_break.is_valid() and AbilityFx.viewer_sees(champ):
 			var root := AbilityFx.spawn_root(Vector3(champ.global_position.x, 0, champ.global_position.z), 1.2)
 			if root != null:
-				on_break.call(root)
+				SkinKit.draw_with(_skin, on_break, [root])
 		queue_free()
 
 
@@ -86,6 +90,7 @@ static func wear(u, key: String, life: float, shielded := false) -> Worn:
 	out.champ = u
 	out.life = life
 	out.shielded = shielded
+	out._had_shield = shielded and float(u.get("shield")) > 0.0
 	out.add_to_group("ability_fx")
 	u.add_child(out)
 	return out

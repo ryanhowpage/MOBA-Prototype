@@ -149,7 +149,7 @@ bot_weight = 0.8
 script = ExtResource("t_opt")
 display_name = "Breaker Driver"
 description = "Pneumatic Driver stuns 0.25 s longer and cuts the healing of Voyagers it hits by 60% for 4 s."
-ability_mods = {"R": {"stun_duration": 0.25, "heal_cut_pct": 0.6, "heal_cut_duration": 4.0}}
+ability_mods = {"R": {"stun_duration": 0.25, "heal_cut_pct": 0.6, "heal_cut_duration": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_25"]
@@ -170,7 +170,7 @@ backstory = "Rivet has spent fifteen years in Kestrel's docking bay, riveting hu
 description = "Straightforward melee bruiser. Close in with Shoulder Check, hit hard with Rivet Slam, and Overtime to keep up the pressure."
 max_hp = 640.0
 hp_per_level = 100.0
-hp_regen = 1.8
+hp_regen = 2.8
 max_mana = 320.0
 mana_per_level = 24.0
 mana_regen = 3.6

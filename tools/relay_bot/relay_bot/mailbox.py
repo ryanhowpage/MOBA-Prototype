@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import pathlib
 import re
@@ -16,8 +17,13 @@ import shutil
 import subprocess
 from dataclasses import dataclass, field
 
+log = logging.getLogger("relay_bot.mailbox")
+
 ATTACH_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".zip", ".mp4", ".webm", ".mov"}
 MAX_ATTACH = int(9.5 * 1024 * 1024)
+# The folders the bot reads or writes. The rest of the repo (agents/, gigabytes of pictures and
+# movies) stays off the bot's small disk.
+FOLDERS = ("config", "failed", "feedback", "ops", "outbox", "sent", "status")
 _STAMP = re.compile(r"^(\d{8}-\d{6})-")
 
 
@@ -109,33 +115,80 @@ class Mailbox:
         return subprocess.run(["git", "-C", str(self.path), *args], env=self.env, check=check,
                               capture_output=True, text=True, timeout=120)
 
-    def ensure_clone(self) -> None:
-        if (self.path / ".git").is_dir():
-            return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "clone", "--depth", "50", self.remote, str(self.path)], env=self.env,
+    def _clone(self, path: pathlib.Path) -> None:
+        """A copy with only FOLDERS and none of the other files' contents."""
+        shutil.rmtree(path, ignore_errors=True)  # left over from a clone that was cut short
+        subprocess.run(["git", "clone", "-q", "--depth", "50", "--filter=blob:none", "--sparse",
+                        "-b", self.branch, self.remote, str(path)], env=self.env,
                        check=True, capture_output=True, text=True, timeout=300)
+        subprocess.run(["git", "-C", str(path), "sparse-checkout", "set", *FOLDERS], env=self.env,
+                       check=True, capture_output=True, text=True, timeout=300)
+        # Guessing at renames can download the contents this copy leaves out. It also makes git take
+        # "the last outbox file was posted" for "outbox/ is now called sent/" and stop with a conflict
+        # when a thread adds a file at that moment, which lost the bot's move and posted the file twice.
+        for key in ("merge.renames", "merge.directoryRenames"):
+            subprocess.run(["git", "-C", str(path), "config", key, "false"], check=True, timeout=60)
+
+    def ensure_clone(self) -> None:
+        old = self.path.with_name(self.path.name + ".old")
+        shutil.rmtree(old, ignore_errors=True)
+        if (self.path / ".git").is_dir():
+            if self._git("config", "core.sparseCheckout", check=False).stdout.strip() == "true":
+                return
+            # A full copy from before FOLDERS. Swap it once nothing in it still has to be pushed.
+            if (self._git("status", "--porcelain").stdout.strip()
+                    or self._git("rev-list", f"origin/{self.branch}..HEAD").stdout.strip()):
+                return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        new = self.path.with_name(self.path.name + ".new")
+        self._clone(new)
+        if self.path.exists():
+            self.path.rename(old)
+        new.rename(self.path)
+        shutil.rmtree(old, ignore_errors=True)
 
     def pull(self) -> None:
         self.ensure_clone()
+        # A restart can stop the bot after a post and before its commit. Keep that move.
+        self._commit("Relay Keeper: kept from before a restart")
         self._git("fetch", "origin", self.branch)
-        # The bot commits only its own moves and archives; rebase them on top.
-        r = self._git("rebase", f"origin/{self.branch}", check=False)
-        if r.returncode != 0:
-            self._git("rebase", "--abort", check=False)
-            self._git("reset", "--hard", f"origin/{self.branch}")
+        self._rebase()
+
+    def _commit(self, message: str) -> None:
+        if (self.path / ".git" / "rebase-merge").is_dir():
+            self._git("rebase", "--abort")  # stopped halfway by a restart
+        self._git("add", "-A")
+        if self._git("diff", "--cached", "--quiet", check=False).returncode:
+            self._git("commit", "-q", "-m", message)
+
+    def _rebase(self) -> None:
+        """Put the bot's own moves and archives on top of the threads' commits. Where both changed
+        the same file the bot's side wins, because its post is already out. The other version stays
+        in the history."""
+        r = self._git("rebase", "-X", "theirs", f"origin/{self.branch}", check=False)
+        while r.returncode:
+            # Left over: files one side changed and the other moved or deleted.
+            paths = self._git("diff", "--name-only", "--diff-filter=U", "-z").stdout.split("\0")[:-1]
+            if not paths:
+                self._git("rebase", "--abort", check=False)
+                r.check_returncode()
+            log.warning("Mailbox conflict, the bot's side was kept: %s", ", ".join(paths))
+            for path in paths:
+                if self._git("checkout", "--theirs", "--", path, check=False).returncode:
+                    self._git("rm", "-q", "--", path)
+            self._git("add", "-A")
+            r = self._git("-c", "core.editor=true", "rebase", "--continue", check=False)
 
     def push(self, message: str) -> bool:
-        """Commit everything changed and push. Returns False if nothing changed."""
-        self._git("add", "-A")
-        if self._git("diff", "--cached", "--quiet", check=False).returncode == 0:
+        """Commit changes and retry pending commits even on a quiet poll."""
+        self._commit(message)
+        if not self._git("rev-list", "-1", f"origin/{self.branch}..HEAD").stdout.strip():
             return False
-        self._git("commit", "-q", "-m", message)
         for _ in range(3):
             if self._git("push", "-q", "origin", f"HEAD:{self.branch}", check=False).returncode == 0:
                 return True
             self._git("fetch", "origin", self.branch)
-            self._git("rebase", f"origin/{self.branch}", check=False)
+            self._rebase()
         raise RuntimeError("could not push to the mailbox")
 
     # -- folders ------------------------------------------------------------

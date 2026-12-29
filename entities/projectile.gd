@@ -20,7 +20,6 @@ var color := Color.WHITE
 ## Echoes of this attack ([share, delay, AbilityData]; Unit.attack_echoes)
 ## that hit the target again after it lands.
 var echoes: Array = []
-## Online clients draw the shot but the server deals the damage.
 var strafe_gun := ""
 var strafe_true_shot := false
 ## The empowered attack's ability this shot carries (Beepis E and the like).
@@ -28,6 +27,7 @@ var strafe_true_shot := false
 ## so a shot that fizzles or hits a barrier takes its on-hit with it.
 var empower_ability: AbilityData = null
 var charged_bonus := 0.0
+## Online clients draw the shot but the server deals the damage.
 var visual_only := false
 ## Online: the server says an enemy Oort's belt stopped this drawn attack.
 var belt_stopped := false
@@ -79,7 +79,7 @@ func _ready() -> void:
 		_visual = EpochFx.attack_bolt(self)
 		if AbilityFx.enabled():
 			_rec = AttackFx.look(source)
-			FxKit.of(_rec.key).bolt(_visual, _rec, source)
+			FxKit.for_rec(_rec).bolt(_visual, _rec, source)
 			GunShots.from_muzzle(self, _visual, source)
 		return
 	# Every other Voyager's attack flies in its own look (visuals/attack_fx.gd).
@@ -256,7 +256,7 @@ func _process(delta: float) -> void:
 		if splash_radius > 0.0:
 			_splash_fx()
 		if _look == "epoch":
-			EpochFx.attack_hit(target)
+			EpochFx.attack_hit(target, source if is_instance_valid(source) else null)
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
 		elif _look == "voyager":
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
@@ -273,10 +273,11 @@ func _process(delta: float) -> void:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "double_shot" if follow_up else "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
+		var blocked_by_stasis: bool = target.in_stasis()
 		var can_parry: bool = target.can_parry_hit(src)
 		var dealt: float = target.take_damage(damage, src, damage_type) if follow_up else ItemPassivesA.attack_hit(src, target, damage, damage_type)
 		Unit.pending_crit = Crits.NONE
-		if src != null and not follow_up and not (can_parry and target.parry_time <= 0.0):
+		if src != null and not follow_up and not blocked_by_stasis and not (can_parry and target.parry_time <= 0.0):
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)
 			if charged_bonus > 0.0 and src is Champion:

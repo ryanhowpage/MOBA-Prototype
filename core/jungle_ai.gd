@@ -82,6 +82,9 @@ var _hurt_at := -99.0
 
 ## Last jungle decision withdrew from combat, even when a camp or gank is still assigned.
 var withdrawing := false
+## _next_camp() as _jungle_target worked it out this decision, once _soon_known.
+var _soon = null
+var _soon_known := false
 
 
 func _retreat() -> void:
@@ -93,6 +96,7 @@ func _retreat() -> void:
 
 func _think() -> void:
 	withdrawing = false
+	_soon_known = false
 	var hp_ratio: float = champ.hp / champ.max_hp
 	if champ.hp < _last_hp - 0.5:
 		_hurt_at = Game.match_time
@@ -158,7 +162,7 @@ func _think() -> void:
 		return
 	# Too hurt for any camp that is up: go heal rather than wander into a
 	# lane, where it would only get more hurt and miss camps for longer.
-	var next = _next_camp()
+	var next = _soon if _soon_known else _next_camp()
 	# ...unless it is only a little hurt and a camp it can clear comes back
 	# soon: waiting there beats the walk back from the fountain.
 	var wait_instead: bool = hp_ratio >= tune.wait_for_camp_hp and next != null and not next.shown_up(champ.team) \
@@ -189,7 +193,7 @@ func _think_lane_nearby(hp_ratio: float, stay: bool) -> void:
 		elif champ.attack_target == null:
 			champ.stop()
 		return
-	lane = Game.nearest_lane(champ.global_position)
+	lane = DroneDruidKit.nearest_team_lane(champ.team, champ.global_position)
 	_think_lane(hp_ratio)
 
 
@@ -363,7 +367,7 @@ func _travel_time(p: Vector3) -> float:
 ## no enemy champion is seen within 30 m of `p`.
 func _enemy_farmer_away(p: Vector3) -> bool:
 	var farmer = null
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not (is_instance_valid(u) and u.is_champion and u.team != champ.team) or u.get("stats") == null:
 			continue
 		if farmer == null or u.stats.monsters > farmer.stats.monsters:
@@ -465,12 +469,20 @@ func _camp_too_risky() -> bool:
 ## Whether it expects to clear `monsters` alone, hitting the weakest first,
 ## and keep `clear_health_margin` of its health. When the camp hasn't spawned
 ## yet, `data` (CampData) stands in for it.
-func _can_clear(monsters: Array, data: CampData = null) -> bool:
+func _can_clear(monsters: Array, data: CampData = null, threats := _camp_threats()) -> bool:
 	var cost := _clear_cost(monsters, data)
+	for threat in threats:
+		cost += threat
+	return champ.hp - cost >= champ.max_hp * clear_health_margin
+
+
+## What each enemy Voyager near it could take from it during a clear.
+func _camp_threats() -> Array:
+	var out := []
 	for e in Game.visible_enemies_of(champ.team):
 		if e.is_champion and Game.flat_dist(e.global_position, champ.global_position) <= tune.camp_threat_range:
-			cost += _power(e).y * 3.0
-	return champ.hp - cost >= champ.max_hp * clear_health_margin
+			out.append(_power(e).y * 3.0)
+	return out
 
 
 func _clear_cost(monsters: Array, data: CampData = null) -> float:
@@ -479,7 +491,7 @@ func _clear_cost(monsters: Array, data: CampData = null) -> float:
 	for m in monsters:
 		if is_instance_valid(m) and m.alive:
 			hps.append(m.hp)
-			dps.append(m.damage_after_armor(m.attack_damage, champ) * m.current_attack_speed())
+			dps.append(m.damage_after_resist(m.attack_damage, champ, Unit.DMG_KINETIC) * m.current_attack_speed())
 	if hps.is_empty() and data != null:
 		var mit: float = 100.0 / (100.0 + maxf(0.0, champ.armor))
 		for i in data.count:
@@ -547,10 +559,11 @@ func _jungle_target(hp_ratio: float):
 	var best_score := INF
 	var home_major = null
 	var major_score := INF
+	var threats := _camp_threats()
 	for c in _camps():
 		if not is_instance_valid(c) or not c.shown_up(champ.team) or not _can_take(c):
 			continue
-		if _contested(c.global_position) or not _can_clear(c.monsters.filter(func(m): return is_instance_valid(m) and Game.can_see(champ.team, m)), c.data):
+		if _contested(c.global_position) or not _can_clear(c.monsters.filter(func(m): return is_instance_valid(m) and Game.can_see(champ.team, m)), c.data, threats):
 			continue
 		var score: float = _route_cost(c)
 		if Game.map_info.has("koi") and c.is_major and c.side == champ.team and score < major_score:
@@ -569,8 +582,9 @@ func _jungle_target(hp_ratio: float):
 	if best == null:
 		return null
 	# A camp about to spawn on the way beats a far one that is up: go wait there.
-	var soon = _next_camp()
-	if home_major == null and soon != null and not soon.shown_up(champ.team) and _route_cost(soon) + 2.0 < best_score:
+	_soon = _next_camp()
+	_soon_known = true
+	if home_major == null and _soon != null and not _soon.shown_up(champ.team) and _route_cost(_soon) + 2.0 < best_score:
 		return null
 	camp = best
 	return _weakest(best.monsters)
@@ -590,7 +604,7 @@ func _contested(p: Vector3) -> bool:
 ## Allied champions (itself included) within `r` of `p`.
 func _allies_near(p: Vector3, r: float) -> int:
 	var n := 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team:
 			if u == champ or Game.flat_dist(u.global_position, p) <= r:
 				n += 1
@@ -634,8 +648,9 @@ func _camp_up() -> bool:
 func _next_camp():
 	var best = null
 	var best_t := INF
+	var threats := _camp_threats()
 	for c in _camps():
-		if not is_instance_valid(c) or not _can_take(c) or not _can_clear([], c.data):
+		if not is_instance_valid(c) or not _can_take(c) or not _can_clear([], c.data, threats):
 			continue
 		var t: float = _route_cost(c)
 		if t < best_t:

@@ -45,9 +45,9 @@ func _frames(n := 2) -> void:
 
 
 func _seconds(t: float) -> void:
-	var end := Time.get_ticks_msec() + int(t * 1000.0)
-	while Time.get_ticks_msec() < end:
+	while t > 0.0:
 		await get_tree().process_frame
+		t -= get_process_delta_time()
 
 
 func _key(k: Key) -> void:

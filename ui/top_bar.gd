@@ -50,6 +50,22 @@ static func bar_size() -> Vector2:
 
 
 func _ready() -> void:
+	# A reconnect only receives surviving towers. Count the same starting
+	# positions as LaneMap, TriangleMap and ThreeLaneMap before the first draw.
+	var starting := 0
+	if Game.practice == null:
+		match Game.map_id:
+			MatchSetup.MAP_SPIRE:
+				starting = 4 # two on the lane and two at the core
+			MatchSetup.MAP_DELTA:
+				starting = 4 + preload("res://data/map/triangle.tres").core_towers.size()
+			MatchSetup.MAP_PRIME:
+				var layout := preload("res://data/map/three_lane.tres")
+				starting = layout.core_towers.size()
+				for i in layout.lane_paths.size():
+					starting += layout.lane_tower_distances[i].size() if i < layout.lane_tower_distances.size() else 2
+	for team in Game.teams():
+		_tower_peak[team] = starting
 	custom_minimum_size = bar_size()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

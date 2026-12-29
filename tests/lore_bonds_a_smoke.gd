@@ -1,5 +1,5 @@
 extends Node3D
-## Run res://tests/lore_bonds_a_smoke.tscn headless. Each case forms its bond
+## Run by res://tests/lore_bonds_sweep.tscn. Each case forms its bond
 ## from the shipped resources and exercises the authoritative combat hooks.
 
 const IDS := [
@@ -11,16 +11,10 @@ const IDS := [
 	"lost_light", "tied_off",
 ]
 
-var failures := 0
 var a: Champion
 var b: Champion
 var foe: Champion
 var syn: Synergies
-
-
-func _ready() -> void:
-	if get_tree().current_scene == self or get_parent() == get_tree().root:
-		run.call_deferred()
 
 
 func champ(data: ChampionData, team: int, x: float) -> Champion:
@@ -60,16 +54,6 @@ func run_case(bond_id: String) -> bool:
 	if syn.find_bond(a, bond_id).is_empty():
 		return false
 	return call("_case_" + bond_id)
-
-
-func run() -> void:
-	for id in IDS:
-		var passed := run_case(id)
-		print(("PASS " if passed else "FAIL ") + id)
-		if not passed:
-			failures += 1
-	print("Lane A: %d cases, %d failures" % [IDS.size(), failures])
-	get_tree().quit(0 if failures == 0 else 1)
 
 
 func _case_trust_your_gut() -> bool:

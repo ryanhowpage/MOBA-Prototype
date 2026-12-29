@@ -133,6 +133,7 @@ func _new_bot(champ, slot: int) -> BotAI:
 
 
 func _begin() -> void:
+	_match_hud.lesson_match = true
 	_return_picks()
 	player = Game.player
 	for c in Game.voyagers:
@@ -586,7 +587,10 @@ func _physics_process(delta: float) -> void:
 		if _lesson_wave <= 0.0:
 			_send_wave(24.0)
 	_orders -= delta
-	for c in _spells:
+	for c in _spells.keys():
+		if not is_instance_valid(c):
+			_spells.erase(c)
+			continue
 		_spells[c] -= delta
 	if _orders > 0.0:
 		return

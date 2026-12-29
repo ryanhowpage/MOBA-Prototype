@@ -1,6 +1,8 @@
 import contextlib
 import io
+import errno
 import json
+import socket
 import os
 import subprocess
 import runpy
@@ -22,7 +24,7 @@ class LobbyTests(unittest.TestCase):
         self.dir = Path(temp.name)
         self.lobby = module["Lobby"]({"STATUS_DIR": temp.name, "SYSTEMCTL": "fake-systemctl"})
         self.write_status(7777)
-        self.server = module["ThreadingHTTPServer"](("127.0.0.1", 0), module["Handler"])
+        self.server = module["LimitedHTTPServer"](("127.0.0.1", 0), module["Handler"])
         self.server.lobby = self.lobby
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -49,12 +51,30 @@ class LobbyTests(unittest.TestCase):
         self.write_status(7782, age=11)
         self.assertEqual([m["name"] for m in self.query()[1]["matches"]], ["Match 1"])
 
+    def test_restart_reserves_port(self):
+        self.lobby.cap = 3
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(7782)
+                return subprocess.CompletedProcess(args, 0)
+            state = "activating" if args[-1].endswith("@7781") else "inactive"
+            return subprocess.CompletedProcess(args, 3, stdout=state)
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.lobby.create({"map": "prime", "team_size": 2})["port"], 7782)
+        self.assertFalse((self.dir / "7781.env").exists())
+
+    def test_total_limit(self):
+        self.assertEqual(self.server.total_limit, 200)
+        self.server.total_limit = 1
+        self.assertTrue(self.server.verify_request(object(), ("a", 1)))
+        self.assertFalse(self.server.verify_request(object(), ("b", 2)))
+
     def test_create(self):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.assertEqual(args, ["fake-systemctl", "start", "moba-match@7781"])
                 self.write_status(7781)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query({"map": "delta", "team_size": 3}), (200, {"port": 7781, "name": "Match 2"}))
         self.assertIn('MAP="delta"', (self.dir / "7781.env").read_text())
@@ -65,7 +85,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(7781)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query(body), (200, {"port": 7781, "name": "Match 2"}))
         env = (self.dir / "7781.env").read_text().splitlines()
@@ -88,7 +108,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(int(args[-1].split("@")[1]), players=1)
-            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0)
+            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             ports = [lobby.create(dict(map="delta", team_size=3, event_match=f"cup:round2_{i}"))["port"]
                      for i in range(4)]
@@ -103,7 +123,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(7781)
-            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0)
+            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query(body, "Bearer secret")[0], 200)
         env = {"INST":"event", "IDLE_EXIT":"300"}
@@ -117,13 +137,15 @@ class LobbyTests(unittest.TestCase):
         script = Path(__file__).with_name("moba-match.sh").read_text()
         script = script.replace('cd "/opt/moba/$INST"', ':').replace('/etc/moba/$INST.env', 'event.env')
         script = script.replace('exec /usr/bin/stdbuf -oL -eL ./MOBA.x86_64', "printf '%s\\n'")
-        for flags, enabled in [("--record --build-check --decision-log", True),
+        for flags, enabled in [("--record --build-check --decision-log --replay-keep=500", True),
                                ("--build-check=false --build-checker --no-build-check --decision-log", False)]:
             (self.dir / "event.env").write_text('EXTRA_ARGS="' + flags + '"\n', newline="\n")
             result = subprocess.run(["sh", "-s", "--", "7781"], input=script, cwd=self.dir,
                                     env={**os.environ, **env}, text=True, capture_output=True, check=True)
             args = result.stdout.splitlines()
             self.assertEqual("--build-check" in args, enabled)
+            self.assertEqual([a for a in args if a.startswith("--replay-keep=")],
+                             ["--replay-keep=500"] if enabled else [])
             for arg in ["--decision-log", "--series-wins=1,2", "--start-wins=0,1", "--used-voyagers=glass,torque:drone_druid"]:
                 self.assertIn(arg, args)
 
@@ -154,7 +176,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(7781)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
 
         log = io.StringIO()
         with patch("subprocess.run", side_effect=systemctl), contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
@@ -174,7 +196,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(7781)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
 
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query(ranked, "Bearer test-event-secret"), (200, {"port": 7781, "name": "Match 2"}))
@@ -251,7 +273,7 @@ class LobbyTests(unittest.TestCase):
             if "start" in args:
                 self.assertEqual(args[-1], "moba-match@7782")
                 self.write_status(7782)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query({"map": "prime", "team_size": 2})[1]["port"], 7782)
 
@@ -268,6 +290,61 @@ class LobbyTests(unittest.TestCase):
         body = {"map": "prime", "team_size": 5}
         self.assertEqual(self.query(body)[0], 200)
         self.assertEqual(self.query(body)[0], 429)
+
+
+class RequestLimits(unittest.TestCase):
+    def wait_released(self, server):
+        # EOF may reach the client before the worker finishes shutdown_request.
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            with server.guard:
+                if not server.active:
+                    return
+            time.sleep(0.01)
+        self.fail("connection slot was not released")
+
+    def test_limits(self):
+        handler = module["Handler"]
+        self.assertEqual(handler.timeout, 5)
+        server_type = module["LimitedHTTPServer"]
+        self.assertEqual(server_type.read_limit, 10)
+        self.assertEqual(server_type.per_address, 20)
+        with server_type(("127.0.0.1", 0), handler) as server:
+            server.per_address = 1
+            server.read_limit = 0.25
+            thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+            thread.start()
+            try:
+                with socket.create_connection(server.server_address, 2) as first:
+                    with socket.create_connection(server.server_address, 2) as extra:
+                        self.assertEqual(extra.recv(1), b"")
+                    # A partial header must end well before the 5 s idle limit.
+                    first.sendall(b"GET /v1/health HTTP/1.0\r\nX-Test: ")
+                    self.assertEqual(first.recv(1), b"")
+                self.wait_released(server)
+                with patch.object(handler, "timeout", 0.1):
+                    server.read_limit = 10
+                    with socket.create_connection(server.server_address, 2) as idle:
+                        self.assertEqual(idle.recv(1), b"")
+                self.wait_released(server)
+                conn = HTTPConnection(*server.server_address, timeout=2)
+                try:
+                    conn.request("GET", "/v1/health")
+                    self.assertEqual(conn.getresponse().status, 200)
+                finally:
+                    conn.close()
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_accept_backoff(self):
+        with module["LimitedHTTPServer"](("127.0.0.1", 0), module["Handler"]) as server:
+            for code in (errno.EMFILE, errno.ENFILE):
+                with patch.object(socket.socket, "accept", side_effect=OSError(code, "limit")), \
+                        patch("time.sleep") as sleep, self.assertRaises(OSError):
+                    server.get_request()
+                sleep.assert_called_once()
+                self.assertGreater(sleep.call_args.args[0], 0)
 
 
 if __name__ == "__main__":

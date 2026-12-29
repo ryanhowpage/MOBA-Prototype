@@ -47,7 +47,6 @@ func _run() -> void:
 	select._mode_pick.item_selected.emit(five)
 	for f in 3:
 		await get_tree().process_frame
-	select.jammer_forced = true
 	_check(select._jammer_applies(), "5v5 Relay Prime runs the Jammer pick")
 	var fired := [false, -1]
 	select.confirmed.connect(func(_c, _n):

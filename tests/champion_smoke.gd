@@ -458,7 +458,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		enemy.apply_sight_cap(0.5, 2.0)
 	if pd.effect == "cleave_heal":
 		p.hp = p.max_hp * 0.5
-	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
+	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "hp": p.hp}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
 	if pd.effect == "feeding_time":
 		p.shark.reset(p)
@@ -470,10 +470,16 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		await _wait(1.2)
 		_check(p.zerus.stacks(enemy) > 0, label + ": staying in dust adds Residue")
 		return
-	if pd.effect == "slack":
+	if pd.effect == "right_of_way":
 		var partner := preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		enemy.apply_stun(0.5)
-		_check(partner.stun_time >= 0.19, label + ": Slack copies external stun")
+		_check(partner.stun_time >= 0.5 * p.abilities.Q.cc_share - 0.01, "Hitch Chain's link copies an outside stun")
+		enemy.stun_time = 0.0
+		p.way_time = pd.ram_ready_time
+		var gap := _flat(p.global_position, enemy.global_position)
+		p._release_attack(enemy)
+		await _wait(0.4)
+		_check(p.way_time < pd.ram_ready_time and enemy.hp < before["enemy_hp"] - pd.amount * 0.3 and _flat(p.global_position, enemy.global_position) > gap + pd.ram_distance * 0.5, label + ": the ready attack rams its target back")
 		return
 	if pd.effect == "thin_crust":
 		var health_before_crack: float = enemy.hp
@@ -527,8 +533,6 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				# Pressure Front: measured from an ally under the caster's buff.
 				p.note_buffed(ally, 3.0)
 			enemy.note_dash()
-		"always":
-			pass
 		"flux":
 			p.passive_stacks = 0
 			for i in pd.count:
@@ -565,8 +569,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.note_hunt_hit(enemy, false)
 			p._release_attack(enemy)
 			await _wait(0.6)
-		"mirror_attack":
-			# A mirror on the line to the target: the hit bounces to a second enemy.
+		"always" when pd.effect == "focal_length":
+			# Place Mirror. A mirror on the line to the target: the hit bounces to a second enemy.
 			for m in Mirror.of(p):
 				m.queue_free()
 			await _frames(1)
@@ -582,6 +586,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 					break
 			p._release_attack(enemy)
 			await _wait(0.6)
+		"always":
+			pass
 		"energy_taken":
 			p.take_damage(200.0, enemy, Unit.DMG_ENERGY)
 			await _frames(1)
@@ -608,11 +614,26 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = one and p.passive_stacks == 1 and hp1 - enemy.hp > 12.0
 		"pressurized":
 			ok = p.passive_active and is_equal_approx(p.take_damage(100.0, null, Unit.DMG_TRUE), 85.0)
-		"mirror_bounce":
+		"focal_length":
 			var e2 = before.get("enemy2")
-			ok = e2 != null and e2.hp < before["enemy2_hp"] - 1.0
+			_check(e2 != null and e2.hp < before["enemy2_hp"] - 1.0, "Place Mirror: an attack past a mirror bounces to a second enemy")
 			for m in Mirror.of(p):
 				m.queue_free()
+			_place(enemy, p.global_position + Vector3(p.radius + enemy.radius + pd.focal_near, 0, 0))
+			var close: float = p._attack_damage_against(enemy)
+			_place(enemy, p.global_position + Vector3(p.radius + enemy.radius + pd.focal_far, 0, 0))
+			var far_off: float = p._attack_damage_against(enemy)
+			ok = absf(far_off / close - 1.0 - pd.amount) < 0.001
+		"scrap_plating":
+			var slow := AbilityData.new()
+			slow.slow_pct = 0.2
+			slow.slow_duration = 1.0
+			p.passive_stacks = 0
+			p.plate_ready_at.clear()
+			var resist: float = p.bonus_resist()
+			_place(enemy, p.global_position + Vector3(2.0, 0, 0))
+			AbilityRunner.hit(ally, enemy, 1.0, slow)
+			ok = p.passive_stacks == 1 and absf(p.bonus_resist() - resist - pd.amount) < 0.01
 		"reflect_damage":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
 			var e_hp: float = enemy.hp
@@ -640,8 +661,6 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.second_wind_active and p.shield > 0.0 and p.haste_time > 0.0
 		"shield_self":
 			ok = p.shield > 0.0
-		"heal_self":
-			ok = p.hp > 0.0
 		"cleave_heal":
 			ok = p.hp > before["hp"] + 1.0
 		"chain_shock":
@@ -652,8 +671,6 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = ally.hp > before["ally_hp"]
 		"haste_self":
 			ok = p.haste_time > 0.0
-		"mana_restore":
-			ok = p.mana > before["mana"]
 		"cooldown_refund":
 			ok = p.cooldowns["Q"] < 5.0
 		"mark_target":
@@ -1108,10 +1125,11 @@ func _charge_hit(p, enemy, a: AbilityData, spot: Vector3, hold: float) -> Dictio
 	var hp0: float = enemy.hp
 	p.begin_charge(a.key, spot, hold)
 	var fired_alone := false
-	var until := Time.get_ticks_msec() + int((a.charge_time + 1.0) * 1000.0)
+	var left: float = a.charge_time + 1.0
 	var stun := 0.0
-	while Time.get_ticks_msec() < until:
+	while left > 0.0:
 		await get_tree().process_frame
+		left -= get_process_delta_time()
 		# Keep it in place while charging, so only the charge differs.
 		if p.is_charging():
 			_place(enemy, spot)
@@ -1277,17 +1295,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		await _frames(2)
 		_check(p.release_charge(target), label + ": letting go fires it")
 		_check(not p.is_charging(), label + ": the charge ends when it fires")
-	# A mana-refund passive (Chorus) gives some back on cast.
-	var refund := 0.0
-	if p.data.passive != null and p.data.passive.trigger == "ability_cast" and p.data.passive.effect == "mana_restore":
-		refund = p.data.passive.amount_for(p)
 	if a.is_burst():
 		_check(p.is_burst_recast(a.key) and p.charges_ready(a.key) == a.charges - 1 and p.cooldowns[a.key] == 0.0, label + ": first charge opens the burst window")
 	elif a.kind == "snag":
 		_check(p.cooldowns.W == 0.0 and p.hawser.snag_in_flight and not p.can_cast("W"), label + ": no second throw while the cooldown is deferred")
 	else:
 		_check(p.cooldowns[a.key] > 0.0, label + ": cooldown starts")
-	_check(absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": mana spent")
+	_check(absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost)) < 0.5, label + ": mana spent")
 	match a.kind:
 		"javelin_of_jarvis", "blood_trail":
 			await _wait(0.5)
@@ -1314,11 +1328,12 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false
 			var was_airborne := false
-			var until := Time.get_ticks_msec() + int((a.delay + 0.8) * 1000.0)
-			while Time.get_ticks_msec() < until:
+			var left: float = a.delay + 0.8
+			while left > 0.0:
 				was_stunned = was_stunned or enemy.stun_time > 0.0
 				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			if a.knockup:
 				_check(was_airborne, label + ": knocks the enemy up")
 			if a.deals_damage():
@@ -1354,11 +1369,12 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"field":
 			var was_slowed := false
 			var was_stunned := false
-			var until := Time.get_ticks_msec() + int((a.delay + 1.2) * 1000.0)
-			while Time.get_ticks_msec() < until:
+			var left: float = a.delay + 1.2
+			while left > 0.0:
 				was_slowed = was_slowed or enemy.slow_time > 0.0
 				was_stunned = was_stunned or enemy.stun_time > 0.0
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			if a.damage > 0.0:
 				_check(enemy.hp < hp_before, label + ": burns the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.slow_pct > 0.0:
@@ -1517,17 +1533,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			await _wait(a.build_time + 0.15)
 			var turrets := TrussBuild.of(p, "turret")
 			_check(turrets.size() == 1 and turrets[0].built, label + ": builds a turret")
-			_check(enemy.hp < hp_before, label + ": the build pulse hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
-			var hp_pulse: float = enemy.hp
 			await _wait(a.bolt_interval + 0.2)
-			_check(enemy.hp < hp_pulse, label + ": the turret zaps the enemy (%d -> %d)" % [int(hp_pulse), int(enemy.hp)])
+			_check(enemy.hp < hp_before, label + ": the turret zaps the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			for t in TrussBuild.of(p):
 				t._end(null)
 		"blast_wall":
 			await _wait(a.delay + 0.1)
 			var blasts := Construct.of_kind("blast", p)
 			_check(blasts.size() == 1 and blasts[0]._up, label + ": raises the wall")
-			_check(enemy.hp < hp_before, label + ": the rise hits the enemy on its line (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(enemy.hp >= hp_before and enemy.slow_time > 0.0, label + ": the rise slows the enemy on its line without damage (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if not blasts.is_empty():
 				var bw: Construct = blasts[0]
 				await _wait(0.4)
@@ -1551,7 +1565,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			await _wait(a.delay + 0.2)
 			var pylons := TrussBuild.of(p, "pylon")
 			_check(pylons.size() == 1, label + ": drops the pylon")
-			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(enemy.hp >= hp_before, label + ": the landing deals no damage (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			await _wait(0.3)
 			_check(enemy.slow_time > 0.0, label + ": enemies in the field are slowed")
 			_check(TrussKit.in_field(p, enemy.global_position), label + ": the field covers the landing spot")
@@ -1659,19 +1673,21 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				label + ": covers what is in front of you, not behind")
 		"wave":
 			var was_slowed := 0.0
-			var until := Time.get_ticks_msec() + int((dist / maxf(a.speed, 0.1) + 0.8) * 1000.0)
+			var left: float = dist / maxf(a.speed, 0.1) + 0.8
 			# Watch every frame: an earlier zone may still be slowing the enemy less.
-			while Time.get_ticks_msec() < until and was_slowed < a.slow_pct - 0.01:
+			while left > 0.0 and was_slowed < a.slow_pct - 0.01:
 				if enemy.slow_time > 0.0:
 					was_slowed = maxf(was_slowed, enemy.slow_pct)
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			if a.damage > 0.0 or a.ap_ratio > 0.0:
 				_check(enemy.hp < hp_before, label + ": the wave reaches and hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.silence_duration > 0.0:
 				var silenced: bool = enemy.silence_time > 0.0
-				var until_s := Time.get_ticks_msec() + int((dist / maxf(a.speed, 0.1) + 0.8) * 1000.0)
-				while not silenced and Time.get_ticks_msec() < until_s:
+				var left_s: float = dist / maxf(a.speed, 0.1) + 0.8
+				while not silenced and left_s > 0.0:
 					await get_tree().process_frame
+					left_s -= get_process_delta_time()
 					silenced = enemy.silence_time > 0.0
 				_check(silenced, label + ": the wave silences the enemy")
 			if a.slow_pct > 0.0:
@@ -1688,10 +1704,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			p.resist_bonus_time = 0.0
 		"trail_charge":
 			var was_stunned := false
-			var until := Time.get_ticks_msec() + 1200
-			while Time.get_ticks_msec() < until:
+			var left: float = 1.2
+			while left > 0.0:
 				was_stunned = was_stunned or enemy.stun_time > 0.0
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			_check(enemy.hp < hp_before, label + ": charges into the enemy Voyager and hits it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			_check(was_stunned, label + ": stuns the first Voyager it reaches")
 			_check(_flat(p.global_position, me) > 1.0 and _flat(p.global_position, enemy.global_position) < 2.5, label + ": stops at the Voyager it hit")
@@ -1772,12 +1789,6 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(is_instance_valid(p.supply_beacon) and p.supply_beacon.target == ally, label + ": tags the allied Voyager")
 			if is_instance_valid(p.supply_beacon):
 				p.supply_beacon.queue_free()
-		"sight_boost":
-			var base: float = p.sight_radius
-			_check(p.effective_sight() >= base + a.sight_bonus - 0.01 and ally.effective_sight() >= ally.sight_radius + a.sight_bonus - 0.01,
-				label + ": you and the nearby ally see %s m farther (%.1f m)" % [a.sight_bonus, p.effective_sight()])
-			p.sight_bonus_until = 0.0
-			ally.sight_bonus_until = 0.0
 		"fortify":
 			_check(p.bonus_resist() >= a.resist_buff - 0.01, label + ": +%d Kinetic Resist and Energy Resist" % roundi(p.bonus_resist()))
 			p.resist_bonus_time = 0.0
@@ -1871,7 +1882,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			p.end_beam_channel()
 			_check(not p.is_beam_channeling(), label + ": ending the channel frees her")
 		"replay":
-			_check(p.is_replaying(), label + ": attacks are replayed for %.1f s" % a.duration)
+			_check(p.replay_ability != null and p.loop_time > 0.0, label + ": attacks are replayed for %.1f s" % a.duration)
 			p.loop_time = 0.0
 		"dual_stance":
 			_check(p.stance_name() == "dual", label + ": both stances at once for %.1f s" % a.duration)
@@ -2003,10 +2014,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 					_check(OrbitKit.windup_for(p, r, ally) < r.delay, label + ": Transfer Orbit to that ally winds up faster (%.2f s, normally %.2f s)" % [OrbitKit.windup_for(p, r, ally), r.delay])
 		"mooring_line":
 			var was_airborne := false
-			var until := Time.get_ticks_msec() + 900
-			while Time.get_ticks_msec() < until:
+			var left: float = 0.9
+			while left > 0.0:
 				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
 				await get_tree().process_frame
+				left -= get_process_delta_time()
 			_check(enemy.hp < hp_before, label + ": reels into the enemy and hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			_check(was_airborne, label + ": knocks the enemy up")
 			_check(OrbitKit.moorings_of(p).size() >= 1, label + ": leaves a Mooring buoy")
@@ -2248,8 +2260,11 @@ func _test_leveling(d: ChampionData) -> void:
 		var spent := 0
 		for k in b.ability_order:
 			spent += b.ability_rank(k)
-		spent += b.talent_picks.size() + b.stat_points_spent()
-		_check(not b.has_spendable_point() and spent == b.level - b.skill_points, "bot %s (level %d) spends its points: %d spent, %d left" % [b.data.display_name, b.level, spent, b.skill_points])
+		spent += b.talent_picks.size()
+		for id in b.stat_point_picks:
+			spent += int(b.stat_point_picks[id])
+		var open: bool = b._has_rank_or_talent() or range(StatPointRules.get_rules().options.size()).any(b.can_buy_stat_point)
+		_check(not (b.skill_points > 0 and open) and spent == b.level - b.skill_points, "bot %s (level %d) spends its points: %d spent, %d left" % [b.data.display_name, b.level, spent, b.skill_points])
 		if b.abilities.has("R"):
 			_check(b.ability_rank("R") >= 1, "bot %s learned R" % b.data.display_name)
 

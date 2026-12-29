@@ -69,6 +69,7 @@ func _run() -> void:
 			seen.append(FxDirector.describe(kind, unit, pos, info))
 	Game.fx.connect(grab)
 	beast._start_slam(Vector3(12, 0, 9))
+	_check(is_instance_valid(beast._ring), "a visible offline slam has its warning")
 	beast._land_slam()
 	Game.fx.disconnect(grab)
 	var wind: Dictionary = seen[0] if seen.size() > 0 else {}
@@ -97,11 +98,20 @@ func _run() -> void:
 	Game.vision = vision
 	Game.spectating = true
 	Game.spectate_team = 0
+	beast._start_slam(Vector3(12, 0, 9))
+	_check(beast._ring == null, "offline slam in unseen ground builds no ring")
+	var count := world.get_child_count()
+	NpcFx.sentinel_pulse(world, Vector3(12, 0, 9))
+	_check(world.get_child_count() == count, "an unseen Sentinel pulse builds no warning or wave")
 	FxDirector.play(ev)
 	_check(get_tree().get_nodes_in_group("beast_slam_ring").is_empty(),
 		"a team-fog spectator without sight on the slam sees no ring")
 	Game.spectating = false
 	Game.spectate_team = -1
+	Game.presentation = false
+	beast._start_slam(Vector3(12, 0, 9))
+	_check(beast._ring == null, "dedicated server builds no slam warning")
+	Game.presentation = true
 	Game.vision = null
 	vision.queue_free()
 

@@ -47,17 +47,25 @@ def summary(name, report):
     farming = report["rule_farming"]
     return dict(name=name, games=len(games), cs_per_min=farming["Overall"]["policy"],
                 rule_cs_per_min=farming["Overall"]["rival"],
+                gold_lead=sum(g["policy"]["gold"] - g["rival"]["gold"] for g in games) / len(games),
+                kills=sum(g["policy"]["kills"] for g in games) / len(games),
                 deaths=sum(g["policy"]["deaths"] for g in games) / len(games),
                 tower_losses=sum(map(tower_lost, games)) / len(games),
                 voyagers={v: farming[v]["policy"] for v in ROSTER if v in farming})
 
 
 def leaderboard(rows):
-    lines = ["| Variant | CS/min | Rule bot CS/min | Deaths | Towers lost | Games | "
-             + " | ".join(v.capitalize() for v in ROSTER) + " |", "|---|" + "---:|" * (5 + len(ROSTER))]
+    small = len(ROSTER) <= 8
+    columns = [v.capitalize() for v in ROSTER] if small else ["Lowest five"]
+    lines = ["| Variant | CS/min | Rule bot CS/min | Gold lead | Kills | Deaths | Towers lost | Games | "
+             + " | ".join(columns) + " |", "|---|" + "---:|" * (7 + len(columns))]
     for r in rows:
-        voyagers = [f"{r['voyagers'][v]:.2f}" if v in r["voyagers"] else "n/a" for v in ROSTER]
-        lines.append(f"| {r['name']} | {r['cs_per_min']:.2f} | {r['rule_cs_per_min']:.2f} | {r['deaths']:.2f} | "
+        if small:
+            voyagers = [f"{r['voyagers'][v]:.2f}" if v in r["voyagers"] else "n/a" for v in ROSTER]
+        else:
+            lowest = sorted(r["voyagers"].items(), key=lambda item: item[1])[:5]
+            voyagers = [", ".join(f"{v.capitalize()} {cs:.2f}" for v, cs in lowest)]
+        lines.append(f"| {r['name']} | {r['cs_per_min']:.2f} | {r['rule_cs_per_min']:.2f} | {r['gold_lead']:+.0f} | {r['kills']:.2f} | {r['deaths']:.2f} | "
                      f"{r['tower_losses']:.0%} | {r['games']} | " + " | ".join(voyagers) + " |")
     return "\n".join(lines) + "\n"
 
@@ -73,6 +81,7 @@ class Sweep:
         self.tries = {}
         self.retry_at = {}
         self.reported = None
+        self.evaluations = {}
 
     def jobs(self):
         try:
@@ -114,18 +123,29 @@ class Sweep:
         for name in self.tries:
             if self.tries[name] >= TRIES:
                 stages[name] = "failed"
-        rows = []
-        for name, stage in stages.items():
-            if stage == "done":
-                rows.append(summary(name, json.loads((self.publish / name / "eval-trained.json").read_text())))
-        rows.sort(key=lambda r: -r["cs_per_min"])
         state = dict(stages=stages, running=sorted(running), jobs=self.jobs(), paused=self.stop.exists())
         if state == self.reported:
             return
+        rows = []
+        self.evaluations = {k: v for k, v in self.evaluations.items() if stages.get(k) == "done"}
+        complete = True
+        for name, stage in stages.items():
+            if stage == "done":
+                try:
+                    if name not in self.evaluations:
+                        data = (self.publish / name / "eval-trained.json").read_text(encoding="utf8")
+                        row = summary(name, json.loads(data))
+                        leaderboard([row])  # Validate numeric fields before sorting.
+                        self.evaluations[name] = row
+                    rows.append(self.evaluations[name])
+                except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError) as error:
+                    print(f"Skipping evaluation for {name}: {error}", flush=True)
+                    complete = False
+        rows.sort(key=lambda r: -r["cs_per_min"])
         try:
             write(self.publish / "leaderboard.json", json.dumps(dict(state, rows=rows), indent=1))
             write(self.publish / "leaderboard.md", leaderboard(rows))
-            self.reported = state
+            self.reported = state if complete else None
         except OSError as error:
             print(f"Could not write the leaderboard: {error}", flush=True)
         print(json.dumps(state), flush=True)
@@ -202,7 +222,7 @@ def main():
     parser.add_argument("--port", type=int, default=12000)
     parser.add_argument("--steps", type=int, default=3_000_000)
     parser.add_argument("--seed", type=int, default=41)
-    parser.add_argument("--seeds", type=int, default=3, help="Evaluation seeds, 72 games each against the rule bot")
+    parser.add_argument("--seeds", type=int, default=3, help="Evaluation seeds, two games per pair each against the rule bot")
     parser.add_argument("--eval-minutes", type=float, default=10)
     parser.add_argument("--status-minutes", type=float, default=30)
     parser.add_argument("--pairs", nargs="+", help="Evaluate only these pairs (for a short test)")

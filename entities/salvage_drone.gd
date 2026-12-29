@@ -65,9 +65,3 @@ func model_id() -> String:
 func death_color() -> Color:
 	return NpcModels.LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
 
-
-func _on_death(_killer) -> void:
-	Game.emit_fx("monster_died", self, global_position, {"model": model_id(), "lead": false, "radius": radius})
-	show_death()
-	queue_free()
-

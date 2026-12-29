@@ -136,5 +136,11 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 			_splinters(root, 6, sc)
 
 
+## What Event Void's tears look like (visuals/null_fx.gd): the void, its glow and
+## its lip, `quick` for Quick Collapse. A skin's kit may answer with its own.
+func hole(quick: bool) -> Array:
+	return ["12030F", NullFx.QUICK_SPARK, NullFx.QUICK] if quick else VOID
+
+
 func _splinters(root: Node3D, count: int, sc: float) -> void:
 	TossFx.fling(root, TossFx.shard(), SHARD, LIT, count, Vector3.ZERO, {"size": 0.3 * sc, "out": 3.6, "up": 3.4, "life": 0.7, "heat": 1.0, "metal": 0.1, "deck": -0.95 * sc})

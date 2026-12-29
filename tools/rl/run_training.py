@@ -11,12 +11,13 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from queue import Queue
 
-from eval_lane import PAIRS, ROSTER, markdown, rule_farming
+from eval_lane import EVAL_PAIRS, PAIRS, ROSTER, markdown, rule_farming
 from lane_env import ROOT, exit_with, hold_port
 
 HERE = Path(__file__).resolve().parent
@@ -104,7 +105,17 @@ class Runner:
     def steps(self):
         """Steps held by the last saved checkpoint of the training run."""
         run = Path(self.state.get("run", ""))
-        saved = sorted(run.glob("snapshot-*.json")) if self.state.get("run") else []
+        if not self.state.get("run"):
+            return 0
+        # SavePool writes the PPO archive even before opponent snapshots start.
+        # Read only its JSON metadata, in the same order as train_lane.load_run.
+        for name in ("latest.zip", "previous.zip"):
+            try:
+                with zipfile.ZipFile(run / name) as archive:
+                    return int(json.loads(archive.read("data"))["num_timesteps"])
+            except (OSError, zipfile.BadZipFile, KeyError, ValueError, TypeError):
+                continue
+        saved = sorted(run.glob("snapshot-*.json"))
         return int(saved[-1].stem.split("-")[1]) if saved else 0
 
     def python(self, script, *extra):
@@ -133,7 +144,9 @@ class Runner:
                                   "--port", a.port, "--steps", left, "--rule-share", a.rule_share,
                                   "--save-every", 500_000, "--seed", a.seed, "--parent-port", a.port + 19,
                                   "--critic-warmup", max(0, a.critic_warmup - done),
-                                  "--gamma", a.gamma, "--gae-lambda", a.gae_lambda)
+                                  "--gamma", a.gamma, "--gae-lambda", a.gae_lambda,
+                                  "--lr", a.lr, "--rollout", a.rollout, "--batch", a.batch, "--net", *a.net)
+            command += ["--lr-end", a.lr_end] if a.lr_end is not None else []
             command += ["--reward", a.reward.resolve()] if a.reward else []
             command += ["--focus", *a.focus] if a.focus else []
             command += ["--resume", self.state["run"]] if done else ["--init", a.init.resolve()]
@@ -277,17 +290,22 @@ def main():
     parser.add_argument("--seed", type=int, default=29)
     parser.add_argument("--rule-share", type=float, default=0.6)
     parser.add_argument("--critic-warmup", type=int, default=50_000)
-    parser.add_argument("--focus", nargs="+", choices=ROSTER, default=[])
+    parser.add_argument("--focus", nargs="+", choices=ROSTER, default=[], metavar="VOYAGER")
     parser.add_argument("--reward", type=Path)
     parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument("--gae-lambda", type=float, default=0.95)
+    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--lr-end", type=float)
+    parser.add_argument("--rollout", type=int, default=500)
+    parser.add_argument("--batch", type=int, default=250)
+    parser.add_argument("--net", type=int, nargs=2, default=(64, 32), metavar="UNITS")
     parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--start-seeds", type=int, default=3, help="0 skips the starting policy")
     parser.add_argument("--eval-minutes", type=float, default=10)
     parser.add_argument("--status-minutes", type=float, default=30)
     parser.add_argument("--hang-minutes", type=float, default=10, help="Restart a trainer whose log stands still")
-    parser.add_argument("--pairs", nargs="+", choices=PAIRS, default=PAIRS)
+    parser.add_argument("--pairs", nargs="+", choices=PAIRS, default=EVAL_PAIRS, metavar="BLUE,RED")
     Runner(parser.parse_args()).run()
 
 

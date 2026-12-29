@@ -65,6 +65,7 @@ static func slash(root: Node3D, colors: Array, reach: float, deep: float, from: 
 
 
 static func _add(root: Node3D, colors: Array, mesh: Mesh, strand: float, sweep: float, hold: float, fade: float, delay: float, room: float) -> Ribbon:
+	colors = SkinKit.toned_all(colors)
 	var out := Ribbon.new()
 	out.name = "Ribbon"
 	out.mesh = mesh

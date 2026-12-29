@@ -1,4 +1,5 @@
 """Run with python -m unittest discover -s tools -p test_launcher_news.py."""
+import hashlib
 import json
 import os
 import pathlib
@@ -14,6 +15,62 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
 class LauncherNews(unittest.TestCase):
+    def test_launcher_requires_version(self):
+        with patch.object(publish, "load_config") as config, patch.object(publish, "cmd_launcher"):
+            with self.assertRaises(SystemExit) as failure:
+                publish.main(["launcher", "--file", __file__])
+            self.assertEqual(failure.exception.code, 2)
+            config.assert_not_called()
+
+    def test_invalid_first_app_version(self):
+        from types import SimpleNamespace
+        with patch.object(publish, "get_json", return_value=None), \
+                patch.object(publish, "upload_objects") as upload, patch.object(publish, "put") as put:
+            for app in ("launcher", "spectator"):
+                for version in ("", " ", "1", "1..0", "1.-2", "v1.0", "1.0 "):
+                    args = SimpleNamespace(app=app, file=__file__, dry_run=False, version=version)
+                    with self.subTest(app=app, version=version), self.assertRaises(SystemExit):
+                        publish.cmd_launcher(args, {"endpoint": "local", "bucket": "test"})
+            upload.assert_not_called()
+            put.assert_not_called()
+
+    def test_app_versions(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(app="launcher", file=__file__, dry_run=False,
+                               version="1.0.11", skip_if_same=True, rollback=False)
+        other = b"the app that is already published"
+        published = {"version": "1.1.0", "file": "app.exe", "sha256": hashlib.sha256(other).hexdigest()}
+        with patch.object(publish, "get_json", return_value=published) as manifest, \
+                patch.object(publish, "s3_request", return_value=(200, other)) as stored, \
+                patch.object(publish, "upload_objects") as upload, patch.object(publish, "put"):
+            cfg = {"endpoint": "local", "bucket": "test"}
+            with self.assertRaisesRegex(SystemExit, "--rollback"):
+                publish.cmd_launcher(args, cfg)
+            args.rollback = True
+            publish.cmd_launcher(args, cfg)
+            args.version = "1.1.0"
+            publish.cmd_launcher(args, cfg)
+            args.skip_if_same = False
+            with self.assertRaisesRegex(SystemExit, "different"):
+                publish.cmd_launcher(args, cfg)
+            manifest.return_value["sha256"] = publish.sha256_file(args.file)
+            stored.return_value = (200, pathlib.Path(args.file).read_bytes())
+            publish.cmd_launcher(args, cfg)
+            upload.assert_called_once()
+            args.rollback, args.version = False, "1.10.0"
+            publish.cmd_launcher(args, cfg)
+            self.assertEqual(upload.call_count, 2)
+
+    def test_manifest_read_error(self):
+        with patch.object(publish, "s3_request", side_effect=[(404, b""), (503, b"")]):
+            self.assertIsNone(publish.get_json({}, "manifest"))
+            with self.assertRaisesRegex(SystemExit, "503"):
+                publish.get_json({}, "manifest")
+
+    def test_dev_feature_labels(self):
+        notes = ["New: skins", "Fixed: recall", "Bug fix: late game", "Balance: changes", "Kite: New look."]
+        self.assertEqual(news.features([{"notes": notes}]), [{"title": "Kite", "text": "New look."}])
+
     def test_headline(self):
         self.assertEqual(news.headline({"headline": "Mine", "heading": "No"}), "Mine")
         self.assertEqual(news.headline({"heading": "The Reactor", "title": "New: The Reactor"}), "The Reactor")

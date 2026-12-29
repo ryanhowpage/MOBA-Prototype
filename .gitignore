@@ -25,3 +25,4 @@ server_admin.cfg
 .rl-runs/
 /data/bot_lane_policy.json
 test-logs/
+launcher/try/

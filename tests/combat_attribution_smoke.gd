@@ -40,8 +40,12 @@ func _ready() -> void:
 	objective.free()
 	foe.apply_leash(ion, 1.0, 6.0, 0.5)
 	check(foe.cc_by == ion and not foe.cc_was_stun, "intact leash credits its source")
-	salvor._fire_passive(salvor.data.passive, foe)
-	check(foe.cc_by == salvor and foe.slow_time > 0, "Heavy Haul credits its slow")
+	foe.slow_time = 0.0
+	var slow := AbilityData.new()
+	slow.slow_pct = 0.3
+	slow.slow_duration = 1.0
+	AbilityRunner.hit(salvor, foe, 1, slow)
+	check(foe.cc_by == salvor and foe.slow_time > 0, "an ability credits its slow")
 	ion._fire_passive(ion.data.passive, foe)
 	check(foe.cc_by == ion and foe.cc_was_stun, "Static Charge credits its stun")
 	var hit := AbilityData.new()
@@ -53,20 +57,18 @@ func _ready() -> void:
 	foe.cc_immune_time = 0
 	var syn := Synergies.new()
 	Game.synergies = syn
-	var bond := {"a": ion, "b": partner, "data": load("res://data/synergies/phase_lock.tres"), "ready_at": 0.0}
-	syn.bonds.append(bond)
-	foe.cc_by = ion
-	foe.cc_was_stun = true
-	foe.cc_until = Game.match_time + 2
+	var combo_hits := [0]
+	syn.ability_hit.connect(func(_caster, _target, _ability): combo_hits[0] += 1)
+	AbilityRunner.hit(partner, foe, 1, AbilityData.new())
+	check(combo_hits[0] == 1, "a landed ability reaches the bonds")
 	foe.stasis_time = 1.0
 	syn.on_ability_hit(partner, foe)
-	check(bond.ready_at == 0, "stasis preserves combo cooldown")
+	check(combo_hits[0] == 1, "stasis keeps the hit from the bonds")
 	foe.stasis_time = 0
-	bond.ready_at = 0
 	foe.parry_time = 1
 	var before := foe.hp
 	AbilityRunner.hit(partner, foe, 50, AbilityData.new())
-	check(foe.hp == before and foe.parry_time == 0 and bond.ready_at == 0, "Parry blocks the ability and preserves the combo")
+	check(foe.hp == before and foe.parry_time == 0 and combo_hits[0] == 1, "Parry blocks the ability and keeps it from the bonds")
 	Game.synergies = null
 	syn.free()
 	Game.fx.connect(func(kind, _unit, _pos, _info):

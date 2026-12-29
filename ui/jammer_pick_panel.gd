@@ -27,10 +27,6 @@ signal fog_changed
 
 enum Role { CAPTAIN, TEAMMATE, SPECTATOR }
 
-const RULES_PATH := "res://data/jammer_rules.tres"
-## Used until data/jammer_rules.tres exists (blue-side x, z; same order as the rules).
-const DEFAULT_SPOTS := [Vector2(-2.4, 36), Vector2(-60, 8), Vector2(-36, 2.4), Vector2(-20.3, 20.3), Vector2(-8, 60)]
-const DEFAULT_NAMES := ["South Major Camp", "Top Jungle Hollow", "West Major Camp", "Mid T1-T2", "Bottom Jungle Hollow"]
 ## One line per spot on its card, by spot name (falls back to nothing).
 const RED_NAMES := {
 	"South Major Camp": "North Major Camp", "West Major Camp": "East Major Camp",
@@ -110,22 +106,14 @@ func _init() -> void:
 
 
 func _load_rules() -> void:
-	var spots := PackedVector2Array(DEFAULT_SPOTS)
-	spot_names = PackedStringArray(DEFAULT_NAMES)
-	if ResourceLoader.exists(RULES_PATH):
-		var r = load(RULES_PATH)
-		if r != null:
-			if "spots" in r and r.spots.size() > 0:
-				spots = PackedVector2Array(r.spots)
-				for i in spots.size():
-					var center: Vector3 = r.world(i, Game.TEAM_BLUE)
-					spots[i] = Vector2(center.x, center.z)
-			if "spot_names" in r and r.spot_names.size() == spots.size():
-				spot_names = PackedStringArray(r.spot_names)
-			if "pick_seconds" in r:
-				pick_seconds = float(r.pick_seconds)
-			if "ring_radius" in r:
-				map.ring_radius = float(r.ring_radius)
+	var r := Jammer.RULES
+	spot_names = r.spot_names
+	pick_seconds = r.pick_seconds
+	map.ring_radius = r.ring_radius
+	var spots := PackedVector2Array()
+	for i in r.spots.size():
+		var center := r.world(i, Game.TEAM_BLUE)
+		spots.append(Vector2(center.x, center.z))
 	map.spots = spots
 
 
@@ -380,7 +368,7 @@ func _update_side() -> void:
 		for t in 2:
 			var team_col := Game.team_color(t)
 			if _col_status[t] != null:
-				_col_status[t].text = _status_text(t)
+				_col_status[t].text = "Hidden" if fog >= 0 and fog != t else _status_text(t)
 			for i in _cols[t].size():
 				var chosen: bool = picks[t] == i
 				var lit: bool = not chosen and hovers[t] == i

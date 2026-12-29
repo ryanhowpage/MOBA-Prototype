@@ -30,8 +30,11 @@ for inst in $INST; do
 done
 # Where the update timer gets builds (see update-instance.sh). A rerun without it keeps the box's address.
 if [ -n "${MOBA_FILES:-}" ]; then
-	(umask 027; echo "MOBA_FILES=$MOBA_FILES" > /etc/moba/update.env)
-	chgrp moba /etc/moba/update.env
+	update_tmp=$(mktemp /etc/moba/update.env.XXXXXX)
+	printf 'MOBA_FILES=%s\n' "$MOBA_FILES" > "$update_tmp"
+	chgrp moba "$update_tmp"
+	chmod 640 "$update_tmp"
+	mv -T "$update_tmp" /etc/moba/update.env
 fi
 install -m 644 moba-server@.service /etc/systemd/system/moba-server@.service
 install -m 755 moba-lobby.py /usr/local/bin/moba-lobby
@@ -75,11 +78,15 @@ visudo -cf /etc/sudoers.d/moba-deploy
 usermod -aG systemd-journal moba
 
 if [ -n "$PUBKEY" ]; then
-	install -d -o moba -g moba -m 700 /home/moba/.ssh
-	touch /home/moba/.ssh/authorized_keys
-	grep -qF "$PUBKEY" /home/moba/.ssh/authorized_keys || echo "$PUBKEY" >> /home/moba/.ssh/authorized_keys
-	chown moba:moba /home/moba/.ssh/authorized_keys
-	chmod 600 /home/moba/.ssh/authorized_keys
+	runuser -u moba -- bash -eu -s -- "$PUBKEY" <<'KEY'
+umask 077
+mkdir -p /home/moba/.ssh
+cd /home/moba/.ssh
+chmod 700 .
+touch authorized_keys
+chmod 600 authorized_keys
+grep -qxF -- "$1" authorized_keys || printf '%s\n' "$1" >> authorized_keys
+KEY
 fi
 
 if command -v ufw >/dev/null; then

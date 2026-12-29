@@ -33,6 +33,7 @@ class Waves extends MultiMeshInstance3D:
 ## the circle, centered on +Z. `look` sets any of the shader's swell, waves,
 ## run, depth, harsh, bars, foot, climb, veil, edge, strength.
 static func roll(root: Node3D, colors: Array, rings: Array, life: float, look := {}, arc := TAU) -> Waves:
+	colors = SkinKit.toned_all(colors)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

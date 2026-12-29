@@ -1,6 +1,6 @@
 extends Node
 ## Headless test for a new player's first matches plan (core/first_matches.gd):
-##   godot --headless --path . res://tests/first_matches_smoke.tscn
+##   python tools/ci/run_tests.py --only first_matches_smoke
 ## 1. Who sees it, how it moves from match to match, and what ends it.
 ## 2. The Play menu, both Voyager selects, the shop, the pickers, the match
 ##    guide and the results screen, in each match of the plan and without it.
@@ -15,6 +15,8 @@ var _failures := 0
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_start.call_deferred()
 
 
@@ -142,7 +144,7 @@ func _menu() -> void:
 	add_child(menu)
 	await _frames()
 	_check(menu._main_box.visible and not menu._start_here.is_visible_in_tree(), "nothing opens by itself")
-	menu._show_list(menu._play_box)
+	menu._show_list()
 	await _frames()
 	_check(menu._start_here.is_visible_in_tree() and menu._play_box.get_child(0) == menu._start_here, "Start Here is on top of Play")
 	_check(menu._start_here._line.text == "The Basics, Then Your First Match", "Start Here says what it starts")
@@ -253,6 +255,9 @@ func _match(n: int) -> void:
 		_check(me.relic == me.relic_loadout[0] and not hud._relic_picker.visible, name + ": the first relic is taken")
 	else:
 		_check(me.relic == null and hud._relic_picker.visible and hud._relic_picker.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == "Recommended").size() == 1, name + ": the player picks the relic, one is marked")
+	if n == 0:
+		FirstMatches._save({"first_match": 1})
+		_check(FirstMatches.stage() == 1, "Start Here is available before a regular bot match ends")
 	me.cs = 41
 	Game.end_match(me.team)
 	await _frames(3)
@@ -343,6 +348,13 @@ func _elsewhere() -> void:
 				break
 		var hud: Hud = _find("Hud")
 		_check(hud != null and FirstMatches.current == 0 and _find("SimpleShop") == null and _find("FirstMatchGuide") == null, "%s has the full shop and every choice" % scene.get_file())
+		if place is DeltaTutorial:
+			while Game.offline_loading or place.lesson == null:
+				await _frames(1)
+			place._play_on()
+			Game.end_match(Game.player.team)
+			await _frames(3)
+			_check(FirstMatches.stage() == 1, "finishing the Delta lesson leaves Start Here available")
 		place.queue_free()
 		await _frames(4)
 		Game.reset()

@@ -14,20 +14,30 @@ from godot_rl.core.godot_env import GodotEnv
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def bind_local(listener, port):
+class Falling:
+    """A learning rate that falls evenly from the start of a run to its end. Saved with the run."""
+    def __init__(self, start, end):
+        self.start, self.end = start, end
+
+    def __call__(self, left):
+        return self.end + (self.start - self.end) * left
+
+
+def bind_local(listener, port, backlog=1):
     if os.name != "nt":
         # A just closed run leaves its port waiting on Linux. On Windows the
         # port is free at once, and this option would let two runs share it.
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", port))
-    listener.listen(1)
+    listener.listen(backlog)
 
 
 def hold_port(port):
     """Listen on a local port until this process ends. Raises OSError if another one holds it."""
     listener = socket.socket()
     try:
-        bind_local(listener, port)
+        # Parallel evaluations may all connect before the parent gets to accept.
+        bind_local(listener, port, socket.SOMAXCONN)
     except OSError:
         listener.close()
         raise

@@ -46,6 +46,15 @@ func _ready() -> void:
 		c._refresh_ability(k)
 	check(c.data.faction == "Kestrel" and c.abilities.R.display_name == "Danger Close", "Payload is Kestrel and her R is Danger Close")
 
+	var lens := ChampionModel.create(c.data, Color.BLUE)
+	c.add_child(lens)
+	c.model = lens
+	lens.on_attack()
+	check(lens.get("_paint") == 0.0, "an unpainted shot with a zero counter leaves the mast dark")
+	FxDirector.play(FxDirector.describe("passive", c, c.global_position, {"effect": "paint", "target": t}))
+	check(lens.get("_paint") > 0.0, "confirmed paint flashes the owner's mast")
+	c.model = null
+	lens.free()
 	# Laser Designator: the 3rd landed attack paints; the strike follows the unit.
 	for i in 3:
 		if i == 2:

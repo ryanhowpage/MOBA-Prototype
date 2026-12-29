@@ -1,10 +1,9 @@
 [
-	{"name": "senses", "reward": {"own_tower": -0.002}},
-	{"name": "senses-cs", "reward": {"own_tower": -0.002, "cs": 0.5}},
-	{"name": "senses-cs-safe", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}},
-	{"name": "senses-farm", "reward": {"own_tower": -0.002, "cs": 1.0, "gold": 0.005, "death": -5.0}},
-	{"name": "senses-cs-melee", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"focus": ["rivet", "comet"]}},
-	{"name": "senses-cs-rule", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"rule-share": 0.9}},
-	{"name": "senses-long", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"steps": 6000000}},
-	{"name": "senses-again", "reward": {"own_tower": -0.002}}
+	{"name": "near-1", "reward": {"own_tower": -0.002, "cs": 2.0, "death": -5.0}, "args": {"lr": 0.0001, "lr-end": 1e-06, "rollout": 2000, "batch": 500, "steps": 6000000}},
+	{"name": "far-1", "reward": {"own_tower": -0.002, "cs": 2.0, "death": -5.0}, "args": {"lr": 0.0001, "lr-end": 1e-06, "rollout": 2000, "batch": 500, "steps": 6000000, "gamma": 0.995}},
+	{"name": "near-2", "reward": {"own_tower": -0.002, "cs": 2.0, "death": -5.0}, "args": {"lr": 0.0001, "lr-end": 1e-06, "rollout": 2000, "batch": 500, "steps": 6000000}},
+	{"name": "far-2", "reward": {"own_tower": -0.002, "cs": 2.0, "death": -5.0}, "args": {"lr": 0.0001, "lr-end": 1e-06, "rollout": 2000, "batch": 500, "steps": 6000000, "gamma": 0.995}},
+	{"name": "near-3", "reward": {"own_tower": -0.002, "cs": 2.0, "death": -5.0}, "args": {"lr": 0.0001, "lr-end": 1e-06, "rollout": 2000, "batch": 500, "steps": 6000000}},
+	{"name": "far-3", "reward": {"own_tower": -0.002, "cs": 2.0, "death": -5.0}, "args": {"lr": 0.0001, "lr-end": 1e-06, "rollout": 2000, "batch": 500, "steps": 6000000, "gamma": 0.995}},
+	{"name": "far-rule", "reward": {"own_tower": -0.002, "cs": 2.0, "death": -5.0}, "args": {"lr": 0.0001, "lr-end": 1e-06, "rollout": 2000, "batch": 500, "steps": 6000000, "gamma": 0.995, "rule-share": 0.9}}
 ]

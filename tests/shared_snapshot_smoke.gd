@@ -200,6 +200,61 @@ func _differs(state: Dictionary, old: Dictionary, k) -> bool:
 
 
 ## Every status a minion can have, one at a time, against the full answer.
+func _carrier(m: Minion) -> void:
+	var server := DedicatedServer.new()
+	var rider = Game.units.filter(func(u): return u is Champion and u.team != m.team)[0]
+	var one := {"champ":Game.player, "known":{}}
+	var two := {"champ":Game.player, "known":{}}
+	var spec := {"known":{}}
+	var ally := {"known":{}}
+	var was: Vector3 = Game.player.global_position
+	var old_id = m.get_meta("net_id", 0)
+	m.set_meta("net_id", 77)
+	m.stow_rider = rider
+	server._units_by_id[77] = m
+	server._peers = {1:one, 2:two, 3:{"champ":rider}}
+	server._spectators = {4:{"welcomed":true}}
+	var bit := DedicatedServer.STOW_BIT
+	var away = Game.units.filter(func(u): return u is Champion and u.team == m.team and u != Game.player)[0]
+	var before: Vector3 = away.global_position
+	two.champ = away
+	var correct := true
+	for i in 12:
+		server._tick += 1
+		var riding := i >= 2 and i < 9
+		m.stow_carry_left = 1.0 if riding else 0.0
+		Game.player.global_position = m.global_position + Vector3.RIGHT * (3 if i < 5 else 10)
+		away.global_position = m.global_position + Vector3.RIGHT * (10 if i < 5 else 3)
+		server._build_tick_view()
+		for team in [m.team, -1]:
+			server._team_view[team] = [m]
+			server._visible_ids[team] = {77:true}
+		server._describe_cache[77] = {"id":77}
+		for p in ([one, two] if i % 2 else [two, one]):
+			var view := server._view_changes(p, m.team)
+			var expect: bool = riding and ((p.champ == Game.player) == (i < 5))
+			correct = correct and bool(view.last[77][10] & bit) == expect
+			if i == 5 or (i == 2 and p.champ == Game.player) or (i == 9 and p.champ == away):
+				var row: Array = view.last[77]
+				var expected := DedicatedServer._pack_row(row, 512 if server._tick % DedicatedServer.FULL_EVERY != 0 else DedicatedServer.ROW_ALL)
+				correct = correct and view.packets[0] == expected
+		if i in [1, 11]:
+			correct = correct and one.view == two.view
+		if server._visible_ids[rider.team].has(77):
+			correct = correct and bool(server._view_changes(ally, rider.team).last[77][10] & bit) == riding
+		correct = correct and bool(server._view_changes(spec, -1).last[77][10] & bit) == riding
+	_check(correct, "carrier shimmer splits for nearby peers, clears on exit and rejoins shared history")
+	m.stow_rider = null
+	m.stow_carry_left = 0.0
+	if old_id:
+		m.set_meta("net_id", old_id)
+	else:
+		m.remove_meta("net_id")
+	Game.player.global_position = was
+	away.global_position = before
+	server.free()
+
+
 func _plain_minions() -> void:
 	reparent(get_tree().root)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
@@ -214,6 +269,7 @@ func _plain_minions() -> void:
 	await get_tree().process_frame
 	var minions := Game.units.filter(func(u): return u is Minion)
 	_check(minions.size() >= 3 and minions.all(func(m): return StatusFx.is_plain(m)), "a fresh minion is plain")
+	_carrier(minions[0])
 	var wrong := []
 	var hidden := []
 	var tried := 0

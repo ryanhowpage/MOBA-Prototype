@@ -42,6 +42,7 @@ class Beat extends Node:
 	var left := 3.0
 	var last := 1.0
 	var play := Callable()
+	var _skin := SkinKit.painting
 	var _wait := 0.0
 	var _n := 0
 
@@ -59,7 +60,7 @@ class Beat extends Node:
 			var root := Node3D.new()
 			on.add_child(root)
 			get_tree().create_timer(last, false).timeout.connect(root.queue_free)
-			play.call(root, _n)
+			SkinKit.draw_with(_skin, play, [root, _n])
 		_n += 1
 
 
@@ -71,6 +72,7 @@ class Path extends Node:
 	var step := 0.7
 	var last := 1.0
 	var mark := Callable()
+	var _skin := SkinKit.painting
 	var _from := Vector3.INF
 	var _n := 0
 
@@ -98,7 +100,7 @@ class Path extends Node:
 				var root := AbilityFx.spawn_root(spot, last)
 				if root != null:
 					root.basis = Basis(Vector3.UP, atan2(way.x, way.z))
-					mark.call(root, way, _n)
+					SkinKit.draw_with(_skin, mark, [root, way, _n])
 			_n += 1
 		_from += way * step * steps
 

@@ -17,7 +17,7 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _run() -> void:
-	var base := ShaderKeep.held_count()
+	var base := ShaderKeep._held.size()
 	var a := DarkRelay.glow_mat(Color.RED, 2.0)
 	var b := DarkRelay.glow_mat(Color.BLUE, 4.0)
 	_check(ShaderKeep.feature_key(a) == ShaderKeep.feature_key(b), "Color and energy don't change the feature set")
@@ -31,15 +31,15 @@ func _run() -> void:
 	ShaderKeep.hold(a)
 	ShaderKeep.hold(b)
 	ShaderKeep.hold(a)
-	_check(ShaderKeep.held_count() <= base + 1, "Two materials of one feature set keep one")
+	_check(ShaderKeep._held.size() <= base + 1, "Two materials of one feature set keep one")
 	var rim := StandardMaterial3D.new()
 	rim.cull_mode = BaseMaterial3D.CULL_FRONT
 	rim.grow = true
 	var body := StandardMaterial3D.new()
 	body.next_pass = rim
-	var before := ShaderKeep.held_count()
+	var before := ShaderKeep._held.size()
 	ShaderKeep.hold(body)
-	_check(ShaderKeep.held_count() >= before + 1 and ShaderKeep._held.has(ShaderKeep.feature_key(rim)), "Next passes are kept")
+	_check(ShaderKeep._held.size() >= before + 1 and ShaderKeep._held.has(ShaderKeep.feature_key(rim)), "Next passes are kept")
 
 	var links := get_tree().node_added.get_connections().size()
 	ShaderKeep.watch(get_tree())
@@ -69,7 +69,7 @@ func _run() -> void:
 	_check(failures == errors_before and ShaderKeep._queue.is_empty(), "Geometry freed before the flush is skipped")
 	_check(ShaderKeep._held.has(ShaderKeep.feature_key(late)), "Material set after add_child is kept next frame")
 	_check(ShaderKeep._held.has(ShaderKeep.feature_key(pm)), "Particle mesh material is kept")
-	var held := ShaderKeep.held_count()
+	var held := ShaderKeep._held.size()
 	for i in 50:
 		var fx := MeshInstance3D.new()
 		fx.mesh = BoxMesh.new()
@@ -78,6 +78,6 @@ func _run() -> void:
 		fx.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_check(ShaderKeep.held_count() == held, "Fifty recolored effects keep nothing new")
+	_check(ShaderKeep._held.size() == held, "Fifty recolored effects keep nothing new")
 	print("ALL PASSED" if failures == 0 else "%d FAILED" % failures)
 	get_tree().quit(1 if failures else 0)

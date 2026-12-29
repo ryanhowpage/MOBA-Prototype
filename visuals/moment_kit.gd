@@ -67,11 +67,15 @@ class Paint extends RefCounted:
 ## The paint of recipe `rec` ("passive:<id>").
 static func paint(rec: Dictionary) -> Paint:
 	var id := str(rec.get("key", "")).get_slice(":", 1)
-	if _paints.has(id) and id != "":
-		return _paints[id]
+	var look: String = rec.get("skin", id)
+	if _paints.has(look) and id != "":
+		return _paints[look]
 	var row: Array = STUFF.get(id, PLAIN)
+	var kit := SkinKit.of(rec.get("skin", ""))
+	if kit != null and kit.stuff.size() == 2:
+		row = kit.stuff
 	var p := of(row[0], row[1], rec.color, rec.accent)
-	_paints[id] = p
+	_paints[look] = p
 	return p
 
 
@@ -247,7 +251,7 @@ static func _rays(count: int, r: float, tall: float, delay: float) -> Array:
 static func later(root: Node3D, secs: float, f: Callable) -> void:
 	var tw := root.create_tween()
 	tw.tween_interval(secs)
-	tw.tween_callback(f)
+	tw.tween_callback(SkinKit.draw_with.bind(SkinKit.painting, f, []))
 
 
 ## A cloud of the matter's dust rolling out from a ring `r` wide.

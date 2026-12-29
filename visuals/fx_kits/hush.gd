@@ -59,10 +59,10 @@ static func snow(root: Node3D, panels: Array, life: float, look := {}) -> Snow:
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = SNOW
-	out.mat.set_shader_parameter("mid", CYAN)
-	out.mat.set_shader_parameter("other", VIOLET)
+	out.mat.set_shader_parameter("mid", SkinKit.toned(CYAN))
+	out.mat.set_shader_parameter("other", SkinKit.toned(VIOLET))
 	for k: String in look:
-		out.mat.set_shader_parameter(k, look[k])
+		out.mat.set_shader_parameter(k, SkinKit.toned(look[k]) if look[k] is Color else look[k])
 	out.material_override = out.mat
 	root.add_child(out)
 	return out
@@ -144,7 +144,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 				rings.append([Transform3D(turn * Basis.from_scale(Vector3.ONE * (0.35 + 0.22 * i) * sc), Vector3(0, 1.05 * sc, 0) + aim * (0.6 + 0.5 * i)), 0.04 * i, 0.16])
 			StrandFx.up(root, _ripple(18, 0.35), SIGNAL, rings, 0.35, {"swell": Vector2(0.5, 1.15), "taper": 0.0})
 		"signal_jump":
-			var from := Vector3(u.global_position.x, 0, u.global_position.z)
+			var from := AbilityFx.cast_origin(ev, u)
 			var to := AbilityFx.blink_dest(ev, u.global_position)
 			if not Game.viewer_sees_landing(u.team, to):
 				return

@@ -136,6 +136,12 @@ func _run() -> void:
 	_put(vesper, base + Vector3(8, 0, 0))
 	await _frames(3)
 	var ns: AbilityData = star.abilities.R
+	star._recast_point = base + Vector3.LEFT * 3
+	var aim := base + Vector3.RIGHT * 4
+	AbilityRunner.recast(star, ns, aim)
+	var planted = Game.world.get_child(-1)
+	_check(planted is Construct and planted.kind == "star" and planted.global_position.is_equal_approx(aim), "Second Star follows the new cursor")
+	planted.queue_free()
 	_check(star_bot._north_star_spot(ns, 1.0) == null, "North Star: not with no ally in rally range")
 	_put(glass, base + Vector3(5, 0, 0))
 	glass.hp = glass.max_hp * 0.3

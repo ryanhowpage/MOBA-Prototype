@@ -1,6 +1,6 @@
 # UI Style
 
-_UI wording and style rules. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_UI wording and style rules._
 
 ## UI style
 

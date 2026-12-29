@@ -75,7 +75,9 @@ class SimProgress:
                 d["errors"] += 1
             elif result.get("winner", -1) < 0:
                 d["time_capped"] += 1
-            elif result.get("winner") in (0, 1):
+            elif result.get("winner") in (0, 1, 2):
+                if result["winner"] == 2 and len(d["side_wins"]) == 2:
+                    d["side_wins"].append(0)  # green, on The Delta
                 d["side_wins"][result["winner"]] += 1
             d["last"] = note
             now = time.time()

@@ -2,9 +2,10 @@
 
 From the project root after installing the trained data/bot_fight_policy.json:
   python tools/learned_ab.py --godot /path/to/godot --seeds 60 --jobs 2 --out results
+Run the same command again after a stop to play only the missing trials.
 """
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -12,7 +13,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from bot_sim_batch import run_one, wilson
+from bot_sim_batch import partial_log, read_log, run_one, wilson
 from bot_tune import complete_pairs, team_metrics
 
 
@@ -96,18 +97,31 @@ def main():
     fingerprint = hashlib.sha256(model.read_bytes()).hexdigest()
     trials = [(weight, seed, side) for weight in (0.5, 1.0)
               for seed in range(args.first, args.first + args.seeds) for side in (0, 1)]
+    args.out.mkdir(parents=True, exist_ok=True)
+    log = partial_log(args, args.out / "ab")
+    rows = read_log(log)
+    played = {(r["weight"], r["seed"], r["side"]) for r in rows}
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        rows = list(pool.map(lambda trial: play(args, trial), trials))
+        futures = [pool.submit(play, args, trial) for trial in trials if trial not in played]
+        for future in as_completed(futures):
+            row = future.result()
+            rows.append(row)
+            if "error" not in row["game"]:
+                with log.open("a", encoding="utf8") as f:
+                    f.write(json.dumps(row) + "\n")
+    rows.sort(key=lambda r: (r["weight"], r["seed"], r["side"]))
     if hashlib.sha256(model.read_bytes()).hexdigest() != fingerprint:
+        log.unlink(missing_ok=True)
         parser.exit(1, "The installed model changed during the sweep; discard these trials.\n")
     report = dict(games=draft_games(rows), generated_at_utc=datetime.now(timezone.utc).isoformat(),
                   policy_sha256=fingerprint, first_seed=args.first, seeds=args.seeds, minutes_cap=args.minutes,
                   trials=[dict(weight=w, **summarize([r for r in rows if r["weight"] == w])) for w in (0.5, 1.0)],
                   errors=[dict(weight=r["weight"], seed=r["seed"], side=r["side"], error=r["game"]["error"])
                           for r in rows if "error" in r["game"]])
-    args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "ab.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf8")
     (args.out / "ab_report.md").write_text(markdown(report), encoding="utf8")
+    if not report["errors"]:
+        log.unlink(missing_ok=True)
     return int(bool(report["errors"]))
 
 

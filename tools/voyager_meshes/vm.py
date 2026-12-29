@@ -83,7 +83,8 @@ def superellipse(rx, rz, n, segs, cx=0.0, cz=0.0, phase=0.0):
 
 def loft(rings, segs=20, cap0=0.5, cap1=0.5, axis='y'):
     """A smooth body through cross sections stacked along local +Y (or -Y
-    when the ring heights fall). `rings`: (y, rx, rz, n[, cx, cz]) with rx
+    when the ring heights fall). For axis="z", rotate +Y to +Z about X.
+    `rings`: (y, rx, rz, n[, cx, cz]) with rx
     across X, rz across Z, n the squareness. Ends are closed with a dome that
     bulges by `cap` times the ring's mean radius (0 for flat)."""
     bm = bmesh.new()
@@ -139,6 +140,9 @@ def loft(rings, segs=20, cap0=0.5, cap1=0.5, axis='y'):
             pole = bm.verts.new((cx, r[0], cz))
             for i in range(segs):
                 bm.faces.new((loop[i], loop[(i + 1) % segs], pole))
+    if axis == "z":
+        for v in bm.verts:
+            v.co = (v.co.x, -v.co.z, v.co.y)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return bm
 
@@ -367,25 +371,6 @@ def deform(bm, fn):
     return bm
 
 
-def subdivide(bm, levels=1):
-    """Catmull-Clark smoothing of a coarse cage (via a temporary object)."""
-    me = bpy.data.meshes.new("cage")
-    bm.to_mesh(me)
-    ob = bpy.data.objects.new("cage", me)
-    bpy.context.scene.collection.objects.link(ob)
-    mod = ob.modifiers.new("subd", 'SUBSURF')
-    mod.levels = levels
-    mod.render_levels = levels
-    dg = bpy.context.evaluated_depsgraph_get()
-    ev = ob.evaluated_get(dg)
-    out = bmesh.new()
-    out.from_mesh(ev.to_mesh())
-    ev.to_mesh_clear()
-    bpy.data.objects.remove(ob)
-    bpy.data.meshes.remove(me)
-    return out
-
-
 # ---------------------------------------------------------------- weights
 
 def rigid(bone):
@@ -537,6 +522,8 @@ class Build:
             for v in bm.verts:
                 lco = p["local"] @ v.co
                 w = p["weights"](lco)
+                if not w:
+                    raise ValueError(f"{self.id}: no bone weights for {p['role']} vertex {v.index} at {tuple(lco)}")
                 verts.append(p["place"] @ v.co)
                 n = (nmat @ weighted[v.index]).normalized() if v.index in weighted else None
                 vinfo.append((p["role"], w, p["ao"], p["color"](v.co) if p["color"] else (1.0, 1.0, 1.0), n))

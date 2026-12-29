@@ -172,7 +172,12 @@ static func attach(m: ChampionModel, id: String) -> GunShots:
 func _make() -> void:
 	if not _guns.is_empty():
 		return
-	for gun in ROWS[_model.voyager_id].guns:
+	var skin := SkinKit.of(_model.skin_id)
+	for gun: Dictionary in ROWS[_model.voyager_id].guns:
+		if skin != null:
+			# A skin with effect colors of its own shoots in them too.
+			gun = gun.duplicate()
+			gun.color = skin.tone(gun.color)
 		var mount := Node3D.new()
 		mount.name = "GunMount%d" % _mounts.size()
 		_model.add_child(mount)
@@ -182,7 +187,7 @@ func _make() -> void:
 		var held: Variant = _model.get(name)
 		for f: MeshInstance3D in (held if held is Array else [held]):
 			if _model.voyager_id == "strafe":
-				f.mesh = StrafeGuns.flash_mesh(name == "_flash_r", _guns[0].radius_at(1.0) / f.scale.x)
+				f.mesh = StrafeGuns.flash_mesh(name == "_flash_r", _guns[0].radius_at(1.0) / f.scale.x, _model.skin_id)
 				f.material_override = StrafeGuns.flash_mat()
 				continue
 			# The mesh, not the node: SculptedBody places the node itself.
@@ -192,6 +197,21 @@ func _make() -> void:
 			ball.height *= k
 			f.mesh = ball
 	_follow()
+
+
+## Takes the light out of the guns for good: the model gets a new body, with its
+## own GunShots.
+func leave() -> void:
+	for g in _guns:
+		g.stop()
+	for mount in _mounts:
+		mount.free()
+	_guns.clear()
+	_mounts.clear()
+	for d in _dims:
+		if d[3] >= 0.0 and d[0].emission_energy_multiplier == d[3]:
+			d[0].emission_energy_multiplier = d[2]
+	_dims.clear()
 
 
 static func _bone_of(m: ChampionModel, node: Node3D) -> int:
@@ -257,12 +277,13 @@ static func at_muzzle(u: Variant, root: Node3D, way: Vector3, spot: Vector3, wai
 	var f := PilotFx.aimed(root, way)
 	f.position = f.basis * spot
 	var shooter: WeakRef = weakref(u) if is_instance_valid(u) else WeakRef.new()
+	var skin := SkinKit.painting
 	var place := func() -> void:
 		var unit = shooter.get_ref()
 		var at: Variant = muzzle(unit) if is_instance_valid(unit) and Game.flat_dist(root.global_position, unit.global_position) < 1.0 else null
 		if at != null:
 			f.global_position = at
-		draw.call(f)
+		SkinKit.draw_with(skin, draw, [f])
 	if wait <= 0.0:
 		place.call()
 		return

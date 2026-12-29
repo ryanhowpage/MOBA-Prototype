@@ -14,10 +14,10 @@ at the left hip.
 import math
 
 import bmesh
-import numpy as np
 import vm
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
+from voyagers.o6kit import curve, quilt
 
 # Four painted surfaces; the color of each piece is baked into its vertices.
 P, P0 = "rgb:FFFFFF+ink", "rgb:FFFFFF"
@@ -53,19 +53,6 @@ class Kit:
         if color is not None:
             kw["color"] = flat(color) if isinstance(color, str) else color
         self.b.add(bm, role, self.bone if w is None else w, at=self.at, local=self.base @ (local or tr()), **kw)
-
-
-def quilt(rings, step, puff, n):
-    """Rings (y, rx, rz) with stitched seams every `step`, high to low."""
-    ys = [-r[0] for r in rings]
-    top, low = rings[0][0], rings[-1][0]
-    count = max(1, round((top - low) / step))
-    out = []
-    for i in range(count * 3 + 1):
-        y = lerp(top, low, i / (count * 3))
-        d = -puff if i % 3 == 0 else 0.0
-        out.append((y, float(np.interp(-y, ys, [r[1] for r in rings])) + d, float(np.interp(-y, ys, [r[2] for r in rings])) + d, n))
-    return out
 
 
 def ribs(y0, y1, r0, r1, count, deep=.014, n=2.1):
@@ -304,17 +291,6 @@ def body(b, hips, torso):
     out, back = k.shell([[cloth(i, j) for j in range(n + 1)] for i in range(n + 1)], .008)
     checked(fl, out, (n, n, 2, 2), GOLD, DARK)
     fl(back, P0, HIDE)
-
-
-def curve(pts, n=3):
-    """A curve through every point (Catmull-Rom), n steps between two."""
-    p = [pts[0], *pts, pts[-1]]
-    out = []
-    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
-        for i in range(n):
-            t = i / n
-            out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    return out + [pts[-1]]
 
 
 # ------------------------------------------------------------------ jet frame

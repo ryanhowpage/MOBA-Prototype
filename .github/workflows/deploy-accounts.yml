@@ -4,6 +4,7 @@ on:
     branches: [beta/nebula-touched]
     paths:
       - tools/accounts/**
+      - '!tools/accounts/**/*.md'
       - deploy/accounts/**
       - data/accounts/box.pub
       - .github/workflows/deploy-accounts.yml
@@ -19,6 +20,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/accounts
       - uses: actions/setup-go@v5
         with:
           go-version-file: tools/accounts/go.mod
@@ -27,7 +30,10 @@ jobs:
         working-directory: tools/accounts
         run: |
           go vet ./...
-          go test -race ./...
+          # These step through hours in 5-second ticks: minutes with -race, seconds without.
+          long='^(TestExtraExpiredMatch|TestExtraMonthLimitStops|TestExtraServerLife)$'
+          go test -race -skip "$long" ./...
+          go test -run "$long" .
       - name: Build account service
         working-directory: tools/accounts
         run: |
@@ -48,6 +54,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /tools/*.py
+            /deploy/accounts/
+            /data/accounts/
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           name: accounts-build
@@ -59,6 +71,9 @@ jobs:
           SIGNUP_WEBHOOK: ${{ secrets.SIGNUP_WEBHOOK }}
           RANKED_LOBBY_KEY: ${{ secrets.RANKED_LOBBY_KEY }}
           VULTR_API_KEY: ${{ secrets.VULTR_API_KEY }}
+          PAYPAL_SANDBOX_CLIENT_ID: ${{ secrets.PAYPAL_SANDBOX_CLIENT_ID }}
+          PAYPAL_SANDBOX_SECRET: ${{ secrets.PAYPAL_SANDBOX_SECRET }}
+          PAYPAL_SANDBOX_WEBHOOK_ID: ${{ secrets.PAYPAL_SANDBOX_WEBHOOK_ID }}
           RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
           RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
           RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}

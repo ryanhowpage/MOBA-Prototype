@@ -69,6 +69,8 @@ func _build() -> void:
 		part(box(0.08, 0.95 - (i % 2) * 0.18, 0.02), mat_hull, Vector3(0, -0.45, 0), Vector3.ZERO, Vector3.ONE, p)
 		part(box(0.02, 0.04, 0.025), mat_tint, Vector3(0, -0.9 + (i % 2) * 0.18, 0), Vector3.ZERO, Vector3.ONE, p)
 		_cape.append(p)
+	# The old flat arc between the hands: ModelFx draws the lightning now, but
+	# the sculpted mesh is matched against the list of parts.
 	_arc_mat = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.3), 3.0)
 	_arc = part(box(1.0, 0.025, 0.025), _arc_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self)
 	_hood_tip = pivot(Vector3(0.022, 0.24, -0.15), head)
@@ -169,16 +171,6 @@ func _pose(_delta: float) -> void:
 			_arc_mat.emission_energy_multiplier += 3.0 * w
 	if cast_pulse > 0.0:
 		_feet_on_floor()
-	if not is_inside_tree():
-		return
-	var a := hand_l.global_position
-	var b := hand_r.global_position
-	var mid := (a + b) * 0.5 + Vector3(0, 0.05 * sin(time * 40.0), 0)
-	var span := (b - a).length()
-	if span > 0.01:
-		_arc.look_at_from_position(mid, b, Vector3.UP)
-		_arc.rotate_object_local(Vector3.UP, PI * 0.5)
-	_arc.scale = Vector3(maxf(span, 0.01), 1.0 + absf(sin(time * 47.0)) * 1.5, 1.0)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
@@ -228,15 +220,6 @@ func _death_extra(d: float) -> void:
 	_dish.rotation.y *= 1.0 - out
 	_dish_mat.emission_energy_multiplier *= 1.0 - out
 	_arc_mat.emission_energy_multiplier *= 1.0 - out
-	if d >= 0.7:
-		_arc.transform = Transform3D.IDENTITY
-	_arc.visible = d < 0.7 and sin(d * 90.0) > -0.3 + out
-	_arc.scale.y *= maxf(1.0 - out, 0.01)
 	for i in _cape.size():
 		_cape[i].rotation = Vector3(0.05 * (1.0 - out), 0, 0)
 	_dish.rotation.x = 0.9 * out
-
-
-func on_revive() -> void:
-	_arc.visible = true
-	super.on_revive()

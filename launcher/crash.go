@@ -108,7 +108,7 @@ func (a *App) gameClosed(c *updater.Channel, code int) {
 // watching them. Their exit codes are gone, so only the engine's own crash text
 // counts. A game that still runs is left for later.
 func (a *App) checkLastRuns() {
-	for _, id := range appChannels() {
+	for _, id := range a.channelIDs {
 		if _, ok := a.readRun(id); !ok || a.channels[id].Running() {
 			continue
 		}
@@ -360,6 +360,15 @@ func graphicsCard(log string) string {
 // left out: chat, names and other messages the game prints. An error that
 // repeats is kept once, where it happened last, with a count.
 func errorLines(log string, scrub func(string) string) string {
+	done := map[string]string{} // scrubbing is slow, and errors repeat
+	clean := func(line string) string {
+		s, ok := done[line]
+		if !ok {
+			s = scrub(line)
+			done[line] = s
+		}
+		return s
+	}
 	var blocks []string
 	count := map[string]int{}
 	var crash, block []string
@@ -379,13 +388,13 @@ func errorLines(log string, scrub func(string) string) string {
 		case strings.Contains(line, crashMark) || len(crash) > 0:
 			flush()
 			if crashLine.MatchString(line) || errorMore.MatchString(line) {
-				crash = append(crash, scrub(line))
+				crash = append(crash, clean(line))
 			}
 		case errorStart.MatchString(line):
 			flush()
-			block = []string{scrub(line)}
+			block = []string{clean(line)}
 		case len(block) > 0 && errorMore.MatchString(line):
-			block = append(block, scrub(line))
+			block = append(block, clean(line))
 		default:
 			flush()
 		}

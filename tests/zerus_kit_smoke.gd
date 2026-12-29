@@ -126,16 +126,52 @@ func _ready() -> void:
 
 	enemy._respawn()
 	c.zerus.make_field(c, c.base_abilities.Q.at_rank(1), Vector3.ZERO)
-	c.zerus.add_mark(c, enemy, 2)
+	var cap := int(c.passive_value("count"))
+	c.zerus.add_mark(c, enemy, cap)
 	var vision := FogFixture.new()
 	Game.vision = vision
 	c.set_meta("net_seen", false)
 	var server := DedicatedServer.new()
 	c.set_meta("net_id", 42)
 	enemy.set_meta("net_id", 43)
+	AbilityFx.force = true
+	c.zerus.present(c)
+	check(_residue_on(enemy) == cap, "offline presentation restores marks without an FX event")
+	var motes = enemy.get_node_or_null("ZerusResidue")
+	if motes != null:
+		motes._process(3.5)
+		c.zerus.add_mark(c, enemy, 1)
+		c.zerus.present(c)
+		motes._process(1.0)
+		check(_residue_on(enemy) == cap, "same-count refresh survives the old visual deadline")
 	var delivered := server._zerus_state(enemy.team, enemy)
 	check(delivered.has(42) and delivered[42].marks.has(43), "dedicated server sends the hidden caster’s visible effects")
 	enemy.set_meta("net_seen", false)
+	var unseen := server._zerus_state(c.team, c)
+	check(not unseen[42].marks.has(43), "hidden targets send no Residue counts")
+	var watch := server._watch_state()
+	var replay := ReplayState.new()
+	replay.apply([0.0, "_watch", [watch]])
+	var units := {42: c, 43: enemy}
+	c.puppet = true
+	var feeds := {"player": delivered, "caster": watch.zerus_watch, "replay": replay.watch.zerus_watch}
+	for feed in feeds:
+		c.zerus.apply_snapshot(c, unseen[42], units)
+		c.zerus.present(c)
+		check(_residue_on(enemy) == 0, "fog or a cleared snapshot removes motes immediately")
+		c.zerus.apply_snapshot(c, feeds[feed][42], units)
+		c.zerus.present(c)
+		check(_residue_on(enemy) == cap, "%s snapshot restores motes without events" % feed)
+	Game.spectating = true
+	Game.spectate_team = c.team
+	c.zerus.present(c)
+	check(_residue_on(enemy) == 0, "team fog hides marks from the full replay state")
+	Game.spectate_team = -1
+	c.zerus.present(c)
+	check(_residue_on(enemy) == cap, "all-vision replay restores the same marks")
+	Game.spectating = false
+	c.puppet = false
+	AbilityFx.force = false
 	var event := FxDirector.describe("passive", c, enemy.position, {"effect": "residue", "target": enemy})
 	server._new_fx_events.append(event)
 	var effects := server._collect_effects()
@@ -147,7 +183,7 @@ func _ready() -> void:
 	check(server._effects_for(1, c.team, effects).is_empty(), "a death in unseen terrain sends no effect")
 	enemy.alive = true
 	vision.ground_visible = true
-	check(server._watch_state().has("zerus_watch") and not server._props_state().has("zerus_watch"), "spectator clocks carry Zerus state on the fast channel")
+	check(watch.has("zerus_watch") and not server._props_state().has("zerus_watch"), "spectator clocks carry Zerus state on the fast channel")
 	server.free()
 	var seen := func(_team, _p): return true
 	var id_of := func(u): return u.get_instance_id()
@@ -412,3 +448,8 @@ func check_rings_after_jump(c) -> void:
 	c.zerus.present(c)
 	check(rings.is_empty(), "and rings that are already gone are forgotten")
 	c.zerus.fields.append_array(fields)
+
+
+func _residue_on(t: Node) -> int:
+	var m := t.get_node_or_null("ZerusResidue")
+	return m.count if m != null else 0

@@ -70,7 +70,6 @@ func _run() -> void:
 				stats_ok = false
 		_check(it.icon != null and it.cost == want["cost"] and it.cost >= parts and stats_ok and it.purchasable,
 				"%s: icon, %d g covers its parts (%d g), %s" % [it.display_name, it.cost, parts, it.stat_text()])
-		_check(Shop.category_of(it) == "ability", "%s is in the Ability tab" % it.display_name)
 	var into := Shop.builds_into("galvanic_shard").map(func(x): return x.id)
 	_check(into.has("surge_bracer") and into.has("snare_dynamo"), "Galvanic Shard builds into Surge Bracer and Snare Dynamo")
 

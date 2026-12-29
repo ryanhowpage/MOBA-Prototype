@@ -114,17 +114,24 @@ static func outlinable(u, team: int) -> bool:
 			and u.is_inside_tree() and u.visible and Game.can_see(team, u)
 
 
+## The first active material includes both mesh and surface overrides.
+static func body_material(mi: MeshInstance3D) -> Material:
+	if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		return mi.material_override
+	return mi.get_active_material(0)
+
+
 ## The meshes of `u` that make up its body: opaque, depth-tested and not flat.
 ## Health bars, name plates, range rings and ground discs are left out.
 static func body_meshes(u) -> Array:
 	var out := []
 	for mi in u.find_children("*", "MeshInstance3D", true, false):
-		# layers == 0: a part a blended body stands in for (never drawn).
+		# layers == 0: a part the sculpted mesh stands in for (never drawn).
 		if mi.mesh == null or not mi.is_visible_in_tree() or mi.layers == 0:
 			continue
-		var mat = mi.material_override
-		if mat == null and mi.mesh.get_surface_count() > 0:
-			mat = mi.get_active_material(0)
+		var mat := body_material(mi)
+		if mat is ShaderMaterial:
+			continue
 		if mat is BaseMaterial3D and (mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or mat.no_depth_test):
 			continue
 		var h: float = mi.mesh.get_aabb().size.y * absf(mi.global_basis.get_scale().y)
@@ -165,7 +172,7 @@ func set_target(u) -> void:
 ## Gives each mesh its own overlay back, unless something else has changed it
 ## since (a Voyager that falls while outlined has dropped its silhouette).
 func _clear() -> void:
-	for mi in _saved:
+	for mi in _saved.keys():
 		if is_instance_valid(mi) and mi.material_overlay == outline_mat(_saved[mi]):
 			mi.material_overlay = _saved[mi]
 	_saved.clear()

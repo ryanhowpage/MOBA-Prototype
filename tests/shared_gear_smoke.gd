@@ -55,6 +55,35 @@ func _models() -> void:
 			var team := SharedGear.mat(m, TEAM_PARTS[id])
 			_check(team != null and team.emission.is_equal_approx(RED), "%s shows its team's light" % id)
 		m.free()
+	var plain := _size(SharedGear.vision_ward(RED))
+	for look: String in SharedGear.WARD_SKINS:
+		var id := "ward_" + look
+		var m := SharedGear.vision_ward(RED, look)
+		_check(m.get_meta("npc_sculpt", "") == id, "%s draws its sculpt" % id)
+		var tris := 0
+		var lit := {}
+		for p in NpcSculpt.load_set(id).get_meta("pieces"):
+			lit[p[1]] = true
+			for s in p[2].get_surface_count():
+				tris += p[2].surface_get_array_index_len(s) / 3
+		_check(tris > 0 and tris <= MAX_TRIANGLES, "%s stays within %d triangles (%d)" % [id, MAX_TRIANGLES, tris])
+		_check(lit.has("part:Lens") and lit.has("part:Tip") and SharedGear.mat(m, "Lens").emission.is_equal_approx(RED), "%s shows its team's light" % id)
+		var size := _size(m)
+		_check(absf(size.y - plain.y) < 0.15 and size.x < plain.x + 0.1 and size.z < plain.z + 0.1, "%s is as big as the plain ward (%s, plain %s)" % [id, size, plain])
+
+
+## How much room a ward takes standing, and frees it.
+func _size(ward: Node3D) -> Vector3:
+	add_child(ward)
+	for k in 3:
+		(ward.get_node("Leg%d" % k) as Node3D).rotation.x = deg_to_rad(SharedGear.LEG_SPLAY)
+	var box := AABB()
+	for mi: MeshInstance3D in ward.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh != null:
+			var here := mi.global_transform * mi.mesh.get_aabb()
+			box = here if not box.has_volume() else box.merge(here)
+	ward.queue_free()
+	return box.size
 
 
 func _unit(u: Unit) -> Unit:

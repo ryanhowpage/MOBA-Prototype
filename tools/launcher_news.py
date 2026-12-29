@@ -74,7 +74,9 @@ def features(entries):
     if entries[0].get("heading"):
         named = [(e["heading"], e["notes"][0]) for e in entries if e.get("heading") and e.get("notes")]
     else:
-        named = [m.groups() for m in map(_NAMED.match, entries[0].get("notes", [])) if m]
+        labels = {"new", "fixed", "fix", "fixes", "bug fix", "bug fixes", "balance", "changed", "removed", "added", "updated"}
+        named = [m.groups() for m in map(_NAMED.match, entries[0].get("notes", []))
+                 if m and m.group(1).strip().lower() not in labels]
     for title, text in named:
         if text.startswith("New Voyager") or any(f["title"] == title for f in out):
             continue

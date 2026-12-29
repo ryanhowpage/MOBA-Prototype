@@ -45,6 +45,46 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 
 
+func _test_recast(client: ClientWorld, server: RecordingServer) -> void:
+	var c := NetChampion.new()
+	c.apply_data(load("res://data/meridian.tres"), Game.TEAM_BLUE)
+	c.puppet = true
+	add_child(c)
+	c.net = server
+	client.player = c
+	c.ranks.W = 1
+	c.cooldowns.W = 10.0
+	c.mana = 0.0
+	var closed := server._private_state(c)
+	c._recast_until.W = Game.match_time + 6.0
+	var opened := server._private_state(c)
+	c._recast_until.clear()
+	var peer := {}
+	for state in [closed, closed, opened]:
+		server._private(DedicatedServer._private_changes(peer, state))
+	client._apply_private(server._private_whole)
+	c.grounded_time = 1.0
+	check(not c.cast("W", Vector3.ZERO) and c._recast_until.has("W"), "Grounding blocks the jump but preserves Waypoint")
+	c.grounded_time = 0.0
+	server.last_cast_key = ""
+	check(c.cast("W", Vector3.ZERO) and server.last_cast_key == "W", "Waypoint recast reaches the server on cooldown with no mana")
+	check(c.mana == 0.0 and c.cooldowns.W == 10.0 and not c.can_cast("W"), "A recast spends no mana, keeps the cooldown and closes its window")
+	client._apply_private(opened)
+	var delayed := DedicatedServer._private_changes(peer, opened)
+	server._private(DedicatedServer._private_changes(peer, closed))
+	server._private(delayed)
+	client._apply_private(server._private_whole)
+	check(not c.can_cast("W"), "A late delta cannot reopen a closed window")
+	c.alive = false
+	client._apply_private(opened)
+	check(not c._recast_until.has("W"), "A dead Voyager cannot regain a stale recast")
+	c.alive = true
+	client._apply_private(opened.merged({"match_time": opened.match_time + 6.0}, true))
+	check(not c._recast_until.has("W"), "Expired recasts stay closed")
+	Game.match_time -= 6.0
+	c.free()
+
+
 func _test_charge_snapshots(client: ClientWorld, server: RecordingServer) -> void:
 	var photon := NetChampion.new()
 	photon.apply_data(load("res://data/photon.tres"), Game.TEAM_BLUE)
@@ -189,6 +229,7 @@ func _ready() -> void:
 	check(is_equal_approx(me.armor, base_armor + 40.0), "Private state restores a timed item bonus")
 	client._apply_private(buffed.merged({"timed_stats": {}}, true))
 	check(is_equal_approx(me.armor, base_armor), "A cleared timed bonus leaves the panel")
+	_test_recast(client, client.net)
 	_test_charge_snapshots(client, client.net)
 	client.net.free()
 	client.free()
@@ -273,6 +314,40 @@ func _ready() -> void:
 	salvor.order_move(foe.position)
 	check(salvor.cast("R", foe.position) and salvor.charging_key == "R" and salvor.predict_target != null and salvor._pending_move != null, "Salvor keeps walking while charging R")
 	salvor.free()
+	# The server's swing can beat ours (it picked the target, or the ping is
+	# tiny): its sound is the only one, and our next swing sounds again.
+	me.clear_move_intent()
+	me.net = server
+	me.ranks["Q"] = 0
+	foe.position = me.position + Vector3(1.2, 0, 0)
+	me.attack_target = foe
+	me._attack_echoes.clear()
+	me._pred_started_usec = 0
+	me._predict_windup(0.0)
+	check(me._pred_windup >= 0.0, "a swing in range winds up at once")
+	check(not me.consume_attack_echo(), "a server swing ahead of ours is heard")
+	me._predict_windup(10.0)
+	check(me._attack_echoes.is_empty(), "then ours stays quiet")
+	me._pred_started_usec = 0
+	me._predict_windup(0.0)
+	me._predict_windup(10.0)
+	check(me._attack_echoes.size() == 1 and me.consume_attack_echo(), "the next one sounds first here, and the server's is skipped")
+	me._pred_started_usec = 0
+	check(not me.consume_attack_echo(), "a server swing before we wind up is heard too")
+	me._predict_windup(0.0)
+	check(me._pred_windup < 0.0, "and we don't swing the same one again")
+	# A cadence measured under an attack speed buff ends with the fight.
+	me._server_period = 0.6 / me.current_attack_speed()
+	me._server_windup_usec = Time.get_ticks_usec() - 20000000
+	me._server_winding = false
+	me._windup_left = 0.1
+	me._measure_server_period()
+	check(is_equal_approx(me._attack_period(), 1.0 / me.current_attack_speed()), "after a long break our swings keep our own attack speed")
+	me._windup_left = -1.0
+	me._server_winding = false
+	me.attack_target = null
+	me._pred_started_usec = 0
+	foe.position = Vector3(20, 0, 0)
 	me.clear_move_intent()
 	me.net = null
 	server.free()

@@ -1,7 +1,7 @@
 extends Node
 ## Pictures of the friends list from made-up friends, no service needed: the
-## main menu's button, the panel, a first-time player's panel, the pop-ups
-## and the lobby. Needs a display, not --headless:
+## main menu's button, the panel, a first-time player's panel, the pop-ups,
+## the chat with a friend, the report window and the lobby. Needs a display, not --headless:
 ##   godot --path . --resolution 1600x900 res://tests/friends_screenshot.tscn -- /tmp/shots
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
@@ -57,6 +57,7 @@ func _run() -> void:
 	Social.stand_in = _service.answer
 	Social.begin()
 	Social.set_process(false)
+	Social.messages.set_process(false)
 	_service.fill()
 	var invites := _service.invites
 	_service.invites = []
@@ -85,6 +86,8 @@ func _run() -> void:
 	var scroll: ScrollContainer = panel._list.get_parent().get_parent()
 	scroll.scroll_vertical = 9999
 	await _shot("panel_bottom")
+	scroll.scroll_vertical = 0
+	await _chat()
 	Social.close_panel()
 	await get_tree().process_frame
 
@@ -103,6 +106,44 @@ func _run() -> void:
 	await _lobby()
 	print("RESULT: %s (%d failures)" % ["OK" if _failures == 0 else "FAILED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _chat() -> void:
+	var me := AccountSession.account_id()
+	_service.me = me
+	var now := int(Time.get_unix_time_from_system())
+	_service.say("a_2", me, "gg last night", now - 86400)
+	_service.say(me, "a_2", "gg! that last fight was close", now - 86300)
+	_service.say("a_2", me, "Want to try The Delta later? Quillon said they're in, so we'd only need three more for a full lobby.", now - 1500)
+	_service.say(me, "a_2", "sure, 9?", now - 1400)
+	_service.say("a_2", me, "perfect", now - 1390)
+	_service.unread = {"a_1": 3}
+	Social.messages._last = -1
+	await Social.messages.look()
+	var panel := Social._panel
+	Social.open_chat("a_2")
+	await _shot("chat", 12)
+	var count: Label = null
+	for l in panel._list.find_children("*", "Label", true, false):
+		if l.z_index == 1:
+			count = l
+	_check(count != null and count.text == "3" and is_equal_approx(count.size.x, 20.0) and count.get_global_rect().intersects(count.get_parent().get_global_rect()), "the count sits on Nova Kest's chat button")
+	_check(_inside(Social._chat), "the chat fits the window, beside the panel")
+	_check(Social._chat._list.size.x <= Social._chat._scroll.size.x, "and its messages fit the chat")
+	Social.open_report({"id": "a_2", "name": "Bix", "messages": true})
+	await _shot("chat_report")
+	_check(_inside(Social._report), "the report window is inside the window")
+	Social.close_report()
+	Social.open_chat("a_7")
+	await _shot("chat_offline", 12)
+	Social.close_chat()
+	Social.close_panel()
+	await get_tree().process_frame
+	_service.say("a_2", me, "I'm in the lobby now, come over whenever you're ready and bring whoever is still awake")
+	await Social.messages.look()
+	await _shot("message_popup")
+	_check(Social._toast != null and _inside(Social._toast), "the message pop-up is inside the window")
+	Social._toast.queue_free()
 
 
 func _lobby() -> void:
