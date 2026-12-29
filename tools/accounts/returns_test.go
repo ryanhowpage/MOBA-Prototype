@@ -170,6 +170,20 @@ func TestReturnAfterPartOfTheMoney(t *testing.T) {
 	f.credits(a.JWT, 0)
 }
 
+// The first news of a payment is that part of it went back.
+func TestReturnWhenPartOfTheMoneyIsTheFirstNews(t *testing.T) {
+	f := setup(t, true)
+	p := f.store()
+	a := f.player()
+	got := f.buy(a.JWT, 200)
+	p.set("ORDER1", "COMPLETED", "PARTIALLY_REFUNDED")
+	p.refunded = "4.00"
+	f.event(p, "good", "PAYMENT.CAPTURE.REFUNDED", map[string]string{"id": "REFUND", "custom_id": got.ID}, 200)
+	f.has(a.JWT, true)
+	f.giveBack(a.JWT, 200)
+	f.credits(a.JWT, 600)
+}
+
 // The purchases table that DEV has had since 12/29 gets the new columns once.
 func TestPurchaseColumns(t *testing.T) {
 	db, e := sql.Open("sqlite", filepath.Join(t.TempDir(), "old.db"))

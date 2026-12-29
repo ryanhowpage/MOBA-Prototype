@@ -746,8 +746,10 @@ func (s *service) paypalEvent(w http.ResponseWriter, r *http.Request) error {
 			_, e = s.settle(r.Context(), p.ID, true)
 		case "PAYMENT.CAPTURE.REFUNDED":
 			if p.State != purchasePaid && p.State != purchaseReturned {
-				_, e = s.settle(r.Context(), p.ID, true)
-				break
+				// The first news of a payment can be that part of it went back.
+				if p, e = s.settle(r.Context(), p.ID, true); e != nil || p.State != purchasePaid {
+					break
+				}
 			}
 			var c paypalCapture
 			if e = s.paypalCall(r.Context(), channel, "GET", "/v2/payments/captures/"+url.PathEscape(p.Capture), "", nil, &c); e != nil {
