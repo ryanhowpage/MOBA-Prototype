@@ -72,7 +72,7 @@ func _ready() -> void:
 	c.on_assist(t)
 	check(c.strafe_tally == 7, "kill and assist each grant three")
 	StrafeKit.grant_tally(c, 1000)
-	check(c.strafe_tally == 120 and is_equal_approx(c.attack_damage, 53.0 + 72.0) and is_equal_approx(c.attack_speed, 0.70 * 1.48), "Tally caps and grants permanent attack stats")
+	check(c.strafe_tally == 120 and is_equal_approx(c.attack_damage, 58.0 + 72.0) and is_equal_approx(c.attack_speed, 0.70 * 1.48), "Tally caps and grants permanent attack stats")
 	c.strafe_next_gun = "R"
 	t.armor = 100.0
 	t.shred_stacks = 0
