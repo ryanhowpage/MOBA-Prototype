@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import pathlib
 import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+
+log = logging.getLogger("relay_bot.mailbox")
 
 ATTACH_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".zip", ".mp4", ".webm", ".mov"}
 MAX_ATTACH = int(9.5 * 1024 * 1024)
@@ -146,26 +149,46 @@ class Mailbox:
 
     def pull(self) -> None:
         self.ensure_clone()
+        # A restart can stop the bot after a post and before its commit. Keep that move.
+        self._commit("Relay Keeper: kept from before a restart")
         self._git("fetch", "origin", self.branch)
-        # The bot commits only its own moves and archives; rebase them on top.
-        r = self._git("rebase", f"origin/{self.branch}", check=False)
-        if r.returncode != 0:
-            self._git("rebase", "--abort", check=False)
-            r.check_returncode()
+        self._rebase()
 
-    def push(self, message: str) -> bool:
-        """Commit changes and retry pending commits even on a quiet poll."""
+    def _commit(self, message: str) -> None:
+        if (self.path / ".git" / "rebase-merge").is_dir():
+            self._git("rebase", "--abort")  # stopped halfway by a restart
         self._git("add", "-A")
         if self._git("diff", "--cached", "--quiet", check=False).returncode:
             self._git("commit", "-q", "-m", message)
-        elif not self._git("rev-list", "-1", f"origin/{self.branch}..HEAD").stdout.strip():
+
+    def _rebase(self) -> None:
+        """Put the bot's own moves and archives on top of the threads' commits. Where both changed
+        the same file the bot's side wins, because its post is already out. The other version stays
+        in the history."""
+        r = self._git("rebase", "-X", "theirs", f"origin/{self.branch}", check=False)
+        while r.returncode:
+            # Left over: files one side changed and the other moved or deleted.
+            paths = self._git("diff", "--name-only", "--diff-filter=U", "-z").stdout.split("\0")[:-1]
+            if not paths:
+                self._git("rebase", "--abort", check=False)
+                r.check_returncode()
+            log.warning("Mailbox conflict, the bot's side was kept: %s", ", ".join(paths))
+            for path in paths:
+                if self._git("checkout", "--theirs", "--", path, check=False).returncode:
+                    self._git("rm", "-q", "--", path)
+            self._git("add", "-A")
+            r = self._git("-c", "core.editor=true", "rebase", "--continue", check=False)
+
+    def push(self, message: str) -> bool:
+        """Commit changes and retry pending commits even on a quiet poll."""
+        self._commit(message)
+        if not self._git("rev-list", "-1", f"origin/{self.branch}..HEAD").stdout.strip():
             return False
         for _ in range(3):
             if self._git("push", "-q", "origin", f"HEAD:{self.branch}", check=False).returncode == 0:
                 return True
             self._git("fetch", "origin", self.branch)
-            if self._git("rebase", f"origin/{self.branch}", check=False).returncode != 0:
-                self._git("rebase", "--abort", check=False)  # or the next push would leave the commit out
+            self._rebase()
         raise RuntimeError("could not push to the mailbox")
 
     # -- folders ------------------------------------------------------------
