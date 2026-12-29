@@ -47,6 +47,8 @@ def summary(name, report):
     farming = report["rule_farming"]
     return dict(name=name, games=len(games), cs_per_min=farming["Overall"]["policy"],
                 rule_cs_per_min=farming["Overall"]["rival"],
+                gold_lead=sum(g["policy"]["gold"] - g["rival"]["gold"] for g in games) / len(games),
+                kills=sum(g["policy"]["kills"] for g in games) / len(games),
                 deaths=sum(g["policy"]["deaths"] for g in games) / len(games),
                 tower_losses=sum(map(tower_lost, games)) / len(games),
                 voyagers={v: farming[v]["policy"] for v in ROSTER if v in farming})
@@ -55,15 +57,15 @@ def summary(name, report):
 def leaderboard(rows):
     small = len(ROSTER) <= 8
     columns = [v.capitalize() for v in ROSTER] if small else ["Lowest five"]
-    lines = ["| Variant | CS/min | Rule bot CS/min | Deaths | Towers lost | Games | "
-             + " | ".join(columns) + " |", "|---|" + "---:|" * (5 + len(columns))]
+    lines = ["| Variant | CS/min | Rule bot CS/min | Gold lead | Kills | Deaths | Towers lost | Games | "
+             + " | ".join(columns) + " |", "|---|" + "---:|" * (7 + len(columns))]
     for r in rows:
         if small:
             voyagers = [f"{r['voyagers'][v]:.2f}" if v in r["voyagers"] else "n/a" for v in ROSTER]
         else:
             lowest = sorted(r["voyagers"].items(), key=lambda item: item[1])[:5]
             voyagers = [", ".join(f"{v.capitalize()} {cs:.2f}" for v, cs in lowest)]
-        lines.append(f"| {r['name']} | {r['cs_per_min']:.2f} | {r['rule_cs_per_min']:.2f} | {r['deaths']:.2f} | "
+        lines.append(f"| {r['name']} | {r['cs_per_min']:.2f} | {r['rule_cs_per_min']:.2f} | {r['gold_lead']:+.0f} | {r['kills']:.2f} | {r['deaths']:.2f} | "
                      f"{r['tower_losses']:.0%} | {r['games']} | " + " | ".join(voyagers) + " |")
     return "\n".join(lines) + "\n"
 

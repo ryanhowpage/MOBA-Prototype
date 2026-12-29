@@ -15,24 +15,24 @@ func check(ok: bool, label: String) -> void:
 
 
 ## A policy that nearly always picks `action`.
-func _write_model(action: String, names: Array) -> void:
+func _write_model(action: String, names: Array, actions := Pilot.ACTIONS) -> void:
 	var zeros := func(n: int) -> Array:
 		var row := []
 		row.resize(n)
 		row.fill(0.0)
 		return row
 	var layers := []
-	var widths := [names.size(), 4, 3, Pilot.ACTIONS.size()]
+	var widths := [names.size(), 4, 3, actions.size()]
 	for i in 3:
 		var w := []
 		for _j in widths[i]:
 			w.append(zeros.call(widths[i + 1]))
 		layers.append({"w": w, "b": zeros.call(widths[i + 1])})
-	layers[2].b[Pilot.ACTIONS.find(action)] = 30.0
+	layers[2].b[actions.find(action)] = 30.0
 	var ones: Array = zeros.call(names.size())
 	ones.fill(1.0)
 	var f := FileAccess.open(MODEL, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"format": 2, "actions": Pilot.ACTIONS, "obs_names": names,
+	f.store_string(JSON.stringify({"format": 2, "actions": actions, "obs_names": names,
 		"mean": zeros.call(names.size()), "std": ones, "layers": layers}))
 
 
@@ -78,6 +78,12 @@ func _ready() -> void:
 			"It skips exactly the inputs it lacks")
 	_write_model("retreat", Pilot.obs_names.slice(1))
 	check(Pilot.load_model(MODEL).is_empty(), "A policy that lacks another input is refused")
+	_write_model("retreat", Pilot.obs_names, Pilot.ACTIONS.slice(0, 14))
+	check(not Pilot.load_model(MODEL).is_empty(), "A policy without the newest action loads")
+	_write_model("retreat", Pilot.obs_names, Pilot.ACTIONS.slice(1))
+	check(Pilot.load_model(MODEL).is_empty(), "A policy with other actions is refused")
+	_write_model("normal", Pilot.obs_names)
+	var passing := Pilot.load_model(MODEL)
 	_write_model("retreat", Pilot.obs_names)
 	var model := Pilot.load_model(MODEL)
 	check(not model.is_empty(), "A fitting policy loads")
@@ -110,6 +116,9 @@ func _ready() -> void:
 			var at := Pilot.obs_names.find("enemy_1_dx")
 			seen["%s%d" % [lane.name, team]] = Vector2(obs[at], obs[at + 1])
 			check(obs[Pilot.obs_names.find("enemy_1_hp")] == 1.0 and obs[Pilot.obs_names.find("enemy_2_hp")] == -1.0, "%s, team %d: another lane's minion is left out" % [lane.name, team])
+			pilot.model = passing
+			check(not pilot.think() and pilot.actions == {"retreat": 1, "normal": 1}, "%s, team %d: hands a moment to the normal bot" % [lane.name, team])
+			pilot.model = model
 			var third := _laner("comet", team, other)
 			third.champ.global_position = mine.champ.global_position + Vector3(6, 0, 0)
 			check(pilot.misfit() == "crowd" and not pilot.think(), "%s, team %d: passes while a teammate is close" % [lane.name, team])

@@ -255,7 +255,8 @@ class EvaluationTests(unittest.TestCase):
             sweep = run_sweep.Sweep(SimpleNamespace(work=work, publish=work, jobs=1, only=None,
                                                     variants=run_sweep.HERE / "sweep.json"))
             sweep.variants = [dict(name="a"), dict(name="b")]
-            data = json.dumps(dict(games=[dict(opponent="rule", reason="limit", policy=dict(deaths=0))],
+            data = json.dumps(dict(games=[dict(opponent="rule", reason="limit", policy=dict(deaths=0, kills=1, gold=9),
+                                               rival=dict(gold=4))],
                                    rule_farming=dict(Overall=dict(policy=2, rival=1))))
             for name in ("a", "b"):
                 (work / name).mkdir()
