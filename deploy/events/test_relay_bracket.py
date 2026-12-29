@@ -252,6 +252,34 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(m["status"], "live")
         self.assertEqual(m["password"], self.lobby.calls[0][2]["password"])
 
+    def test_import_requires_lobby_names(self):
+        for invalid in ("a" * 21, "Blue,Red"):
+            self.teams[0]["name"] = invalid
+            self.post("import", self.export, status=400)
+        self.teams[0]["name"] = "O'Brien & Co."
+        self.post("import", self.export)
+
+    def test_pending_start_allows_reads_only(self):
+        self.post("import", self.export)
+        entered, resume = threading.Event(), threading.Event()
+        def wait_for_reply(*args, **kwargs):
+            entered.set()
+            if not resume.wait(5):
+                raise TimeoutError()
+            return urlopen(*args, **kwargs)
+        with patch.object(app, "urlopen", wait_for_reply):
+            worker = threading.Thread(target=self.http.app.action, args=("start", {"match":"S1R1A"}))
+            worker.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                self.req("/v1/event")
+                self.post("start", {"match":"S1R1A"}, status=409)
+            finally:
+                resume.set()
+                worker.join(5)
+        self.assertEqual(len(self.lobby.calls), 1)
+        self.assertIn("S1R1A", self.http.app.state["lobbies"])
+
     def test_assign_void_and_audit_recovery(self):
         self.post("import", self.export)
         self.post("start", {"round": 1})
@@ -402,6 +430,7 @@ class ServiceTest(unittest.TestCase):
                 played.append(picks)
                 if n == 0:
                     self.post("void", {"match":bo3, "game":key})
+                    self.assertEqual(self.http.app.state["selections"][bo3]["1"], m["first_selection"]["1"])
                 if n == 2:
                     self.http.app = app.Bracket(self.env)
                     self.post("recreate", {"match":bo3})

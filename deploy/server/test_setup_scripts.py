@@ -10,6 +10,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ScriptTests(unittest.TestCase):
+    def test_refresh_reads_only_settings_value(self):
+        script = (ROOT / "deploy/server/moba-setup-refresh.sh").read_text()
+        code = script[script.index("settings="):script.index("export MOBA_FILES")]
+        code = code.replace("settings=/etc/moba/update.env", "settings=update.env")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "update.env"
+            path.write_text("OTHER=ignored\nMOBA_FILES=https://files.example\n", newline="\n")
+            for uid, mode, ok in [(0, "640", True), (0, "660", False), (1, "600", False)]:
+                stub = 'stat() { if [[ $2 == %%u ]]; then echo %s; else echo %s; fi; }\n' % (uid, mode)
+                result = subprocess.run(["bash", "-eu", "-c", stub + code + 'echo "$MOBA_FILES/${OTHER-unset}"'],
+                                        cwd=folder, text=True, capture_output=True)
+                self.assertEqual(result.returncode == 0, ok, result.stderr)
+                if ok:
+                    self.assertEqual(result.stdout.strip(), "https://files.example/unset")
+
     def test_capacity(self):
         script = (ROOT / "tools/loadtest/server_capacity.sh").read_text()
         launch = script.split("launch([", 1)[1].split("], log)", 1)[0]

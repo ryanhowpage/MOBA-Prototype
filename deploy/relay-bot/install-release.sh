@@ -11,12 +11,10 @@ PREV=""
 [ -d venv ] || python3 -m venv venv
 venv/bin/pip install -q --disable-pip-version-check -r "$REL/requirements.txt"
 ln -sfn "$REL" current.new && mv -T current.new current
-sudo /usr/bin/install -m 644 /opt/relay-bot/current/deploy/relay-bot.service /etc/systemd/system/relay-bot.service
-sudo /usr/bin/systemctl daemon-reload
 since=$(date '+%Y-%m-%d %H:%M:%S')
 sudo /usr/bin/systemctl restart relay-bot
 for _ in $(seq 45); do
-	if journalctl -u relay-bot --since "$since" --no-pager -q | grep -q "Logged in as"; then
+	if journalctl -u relay-bot --since "$since" --no-pager -q | grep -F "Logged in as" >/dev/null; then
 		echo "Relay Keeper $(basename "$REL") is up."
 		# Keep the five newest releases.
 		ls -1dt releases/*/ | tail -n +6 | xargs -r rm -rf
