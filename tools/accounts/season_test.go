@@ -1,8 +1,14 @@
 package main
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -91,6 +97,81 @@ func TestCreatorHasEveryStyle(t *testing.T) {
 	if v := f.season("GET", mainProgress, boss.JWT, nil); !slices.Contains(v.Styles["title"].Owned, "later") || !slices.Contains(v.Styles["title"].Owned, "ace:rivet") || len(v.Styles["ward"].Owned) != len(v.Styles["ward"].All) || len(v.Styles["map"].Owned) == 0 {
 		t.Fatal(v.Styles)
 	}
+}
+
+// All Cosmetics (admin page) opens what the Creator has, on both channels, and
+// nothing else. Turning it off takes back only what wasn't earned.
+func TestAllCosmetics(t *testing.T) {
+	f := setup(t, true)
+	f.s.cfg.creator = "1234"
+	admin := f.login()
+	a := f.player()
+	act := func(op string) {
+		t.Helper()
+		r := httptest.NewRequest("POST", "/admin/api/"+op, strings.NewReader(url.Values{"id": {a.Account.ID}}.Encode()))
+		r.Header.Set("Origin", f.s.cfg.publicURL)
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: "ra_session", Value: admin.JWT})
+		w := httptest.NewRecorder()
+		clear(f.s.limits)
+		f.h.ServeHTTP(w, r)
+		expect(t, w, 303)
+	}
+	page := func(want string) {
+		t.Helper()
+		r := httptest.NewRequest("GET", "/admin?q="+a.Account.ID, nil)
+		r.AddCookie(&http.Cookie{Name: "ra_session", Value: admin.JWT})
+		w := httptest.NewRecorder()
+		clear(f.s.limits)
+		f.h.ServeHTTP(w, r)
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatal("the admin page doesn't say", want)
+		}
+	}
+	before := f.season("GET", mainProgress, a.JWT, nil)
+	level := f.progress("GET", mainProgress, a.JWT, nil, 200)
+	if _, e := f.s.db.Exec("INSERT INTO owned_items(account_id,channel,kind,item,at) VALUES(?,'main','ward',?,1)", a.Account.ID, before.Styles["ward"].All[0]); e != nil {
+		t.Fatal(e)
+	}
+	page("Turn On All Cosmetics")
+	act("give-cosmetics")
+	act("give-cosmetics")
+	page("Turn Off All Cosmetics")
+	k := f.s.prog.Skins[len(f.s.prog.Skins)-1]
+	put := map[string]string{"voyager": k.Voyager, "skin": k.ID}
+	for _, channel := range []string{"main", "dev"} {
+		v := f.season("GET", "/v1/me/progress?channel="+channel, a.JWT, nil)
+		for _, kind := range styleKinds {
+			for _, id := range v.Styles[kind].All {
+				if !slices.Contains(v.Styles[kind].Owned, id) {
+					t.Fatal(channel, kind, id)
+				}
+			}
+		}
+		if s := f.rewards("POST", "/v1/me/skin?channel="+channel, a.JWT, put, 200); len(s.Skins.Owned) != len(f.s.prog.Skins) || s.Skins.Worn[k.Voyager] != k.ID {
+			t.Fatal(channel, "every skin", len(s.Skins.Owned))
+		}
+	}
+	acc, _ := f.s.getAccount(f.s.db, a.Account.ID)
+	if c, e := f.s.ticketFor(acc, "main"); e != nil || c.Skins[k.Voyager] != k.ID || c.Everything {
+		t.Fatal("the game server is told the skin, and no more", c, e)
+	}
+	if v := f.progress("GET", mainProgress, a.JWT, nil, 200); v.Everything || v.Badge != level.Badge || len(v.Badges) != len(level.Badges) || v.Level != level.Level || len(v.Owned) != len(level.Owned) {
+		t.Fatal("only cosmetics change", v)
+	}
+	act("take-cosmetics")
+	page("Turn On All Cosmetics")
+	if s := f.rewards("GET", mainProgress, a.JWT, nil, 200); len(s.Skins.Owned) != 0 || len(s.Skins.Worn) != 0 {
+		t.Fatal("skins go back", s.Skins)
+	}
+	if v := f.season("GET", mainProgress, a.JWT, nil); len(v.Styles["ward"].Owned) != 1 || len(v.Styles["title"].Owned) != len(before.Styles["title"].Owned) {
+		t.Fatal("what was earned stays", v.Styles)
+	}
+	act("give-cosmetics")
+	if e := f.s.transact(context.Background(), func(tx *sql.Tx) error { return f.s.deleteAccount(tx, acc) }); e != nil {
+		t.Fatal(e)
+	}
+	f.nowhere(a.Account.ID)
 }
 
 type chapterView struct {
