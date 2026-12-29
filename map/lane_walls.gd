@@ -51,6 +51,8 @@ var _nodes := PackedVector2Array()
 ## Shortest walking distance between every pair of waypoints (INF if none),
 ## row-major.
 var _dist := PackedFloat32Array()
+## The same queries in C++ (NativeWalk), or null to answer them here.
+var native = null
 
 ## Share the baked graph across matches. The bake/check scene bypasses
 ## disk reads so it always compares against the actual pathfinding code.
@@ -109,6 +111,9 @@ func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, ro
 		_node_indices.append(i)
 		nearby.append(Rect2(_nodes[i], Vector2.ZERO).grow(ShapeGrid.CELL * 3.0))
 	_near_nodes = ShapeGrid.new(nearby)
+	native = NativeWalk.make(&"WallKernel")
+	if native != null:
+		native.setup(segments, half, blocks, _nodes, _dist)
 
 
 # A point deep inside a solid block may be far from every wall segment.
@@ -128,6 +133,8 @@ func is_empty() -> bool:
 ## `p` moved out of any wall it is inside, for a unit of `radius`. `from`, if
 ## given, decides which face a point exactly on a wall's center line goes to.
 func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
+	if native != null:
+		return native.push_out(p, radius, from)
 	var q := Vector2(p.x, p.z)
 	var rr := half + radius
 	var bi := block_at(q)
@@ -172,6 +179,8 @@ func _first_inside(q: Vector2, rr: float, radius: float) -> int:
 
 ## Index of the block `q` is inside, or -1.
 func block_at(q: Vector2) -> int:
+	if native != null:
+		return native.block_at(q)
 	for i in blocks.size():
 		if _block_boxes[i].has_point(q) and Geometry2D.is_point_in_polygon(q, blocks[i]):
 			return i
@@ -215,6 +224,8 @@ static func _poly_box(poly: PackedVector2Array) -> Rect2:
 ## GRID_REACH + half, so a contact must be present in a traversed cell.
 ## Wider or very long queries fall back to one exhaustive pass.
 func crosses(a: Vector2, b: Vector2, radius := -1.0) -> bool:
+	if native != null:
+		return native.crosses(a, b, radius)
 	var x := floori(a.x / ShapeGrid.CELL)
 	var y := floori(a.y / ShapeGrid.CELL)
 	var dx := b.x - a.x
@@ -306,6 +317,8 @@ func _route_ceiling(a: Vector2, b: Vector2, radius: float) -> float:
 ## Where a unit at `from` should head to reach `to`: `to` itself when the way
 ## is clear of walls, otherwise the first waypoint of the shortest way round.
 func aim(from: Vector3, to: Vector3, radius := 0.5) -> Vector3:
+	if native != null:
+		return native.aim(from, to, radius)
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
 	# A goal inside a solid block: head for the nearest point outside it.

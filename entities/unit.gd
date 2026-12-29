@@ -355,6 +355,10 @@ var _bar_ratio := -1.0
 var _bar_fill_mat: StandardMaterial3D
 ## Walking round lane walls (see _route_aim).
 const ROUTE_RECHECK := 0.75
+## What the C++ kernel answers (WalkKernel.Result): it moved the unit, or the
+## GDScript has to finish the job.
+const NATIVE_DONE := 0
+const NATIVE_HAND_BACK := 1
 var _route_goal := Vector3.INF
 var _route_point = null
 var _route_age := 0.0
@@ -565,6 +569,10 @@ func teleport_to(at: Vector3) -> void:
 func _push_out_of_rocks() -> void:
 	var p := global_position
 	if p == _rock_clear_at and radius == _rock_clear_radius and _clear_version == Game.walk_obstacle_version:
+		return
+	var walk = Game.walk_kernel()
+	if walk != null and not (self is Champion):
+		walk.settle(self, radius)
 		return
 	var out := Game.push_out_of_rocks(p, radius)
 	if out == p:
@@ -1699,6 +1707,13 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	target = Game.push_out_of_rocks(target, radius, global_position)
 	# Behind a lane wall: head for the entryway first.
 	target = _route_aim(target, delta)
+	var walk = Game.walk_kernel()
+	if walk != null and not (self is Champion and self.clutch_time > 0.0):
+		var did: int = walk.move(self, target, radius, current_move_speed() * delta)
+		if did != NATIVE_HAND_BACK:
+			if did == NATIVE_DONE:
+				_bypass_version = -1
+			return
 	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	var d := to.length()
 	if d < 0.001:

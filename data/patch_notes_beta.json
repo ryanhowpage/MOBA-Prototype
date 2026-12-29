@@ -122,7 +122,8 @@
 			"New: Pick And Ban graphics in The Relay Spectator. F shows viewers the order of picks and bans for the draft that is on, on The Delta or in 5v5, with the clock and the series rules.",
 			"New: Voyager Stats in The Relay Spectator. G shows how often each Voyager was picked and banned in the tournament so far, with win rates, average K/D/A and damage.",
 			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin.",
-			"Fixed the spectator scoreboard cutting off (out) when a team is eliminated on The Delta."
+			"Fixed the spectator scoreboard cutting off (out) when a team is eliminated on The Delta.",
+			"Game servers now do much less work per update: minion movement and fog of war run on faster code. Practice and bot matches use it on your own PC too. Nothing about how minions move or what you can see has changed."
 		]},
 		{"date":"2026-12-27","title":"Launcher 1.1.1 with the new name and logo; bug fixes across the whole game: abilities, skins, menus, online matches and replays","notes":[
 			"The Delta: The six big fans on the walls near the center now turn slowly. They stand still if you turn off Map Atmosphere in Settings.",

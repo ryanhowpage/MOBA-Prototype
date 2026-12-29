@@ -37,6 +37,15 @@ var _src: Array = [{}, {}, {}]
 ## Grid cell size in meters for finding nearby sight sources. Any size works;
 ## about the largest sight radius keeps the search to a few cells.
 const CELL := 16.0
+## The C++ side (VisionKernel, native/), which finds who sees whom and keeps
+## this frame's sight sources itself, or null to do it here in GDScript.
+var native = NativeWalk.make(&"VisionKernel")
+# VisionKernel.Flag
+const SOURCE := 1
+const TRUE_SIGHT := 2
+const STRUCTURE := 4
+const STEALTHED := 8
+const EXPOSED := 16
 
 
 func _ready() -> void:
@@ -51,6 +60,9 @@ func _process(_delta: float) -> void:
 func rebuild() -> void:
 	_rebuilds += 1
 	serial = _rebuilds
+	if native != null and (SightBlockers.current().is_empty() or SightBlockers.current().native != null):
+		_rebuild_native()
+		return
 	# Sight sources per team, packed into arrays and bucketed by grid cell so
 	# each unit only checks the sources in nearby cells, not every source.
 	var grids: Array = [{}, {}, {}]
@@ -101,6 +113,78 @@ func rebuild() -> void:
 	# Mirage's Oasis: allies inside are hidden from enemies outside it.
 	VisionDome.filter_seen(seen, _src)
 	_seen = seen
+
+
+## rebuild() with the add-on: gather every living unit, let C++ compare them.
+func _rebuild_native() -> void:
+	var blk := SightBlockers.current()
+	_blk = blk if not blk.is_empty() else null
+	var now: float = Game.match_time
+	var teams := Game.teams()
+	var team_bits := 0
+	for t in teams:
+		team_bits |= 1 << t
+	# Beacons and sweeps are rare: units are only asked about them while one runs.
+	var beacon := false
+	for camp in Game.map_info.get("koi", []):
+		if is_instance_valid(camp) and now < camp.beacon_until:
+			beacon = true
+	var swept := false
+	for t in teams:
+		if now < reveal_all_until[t] or now < reveal_wards_until[t]:
+			swept = true
+	var ids := PackedInt64Array()
+	var unit_teams := PackedInt32Array()
+	var positions := PackedVector2Array()
+	var radii := PackedFloat64Array()
+	var sights := PackedFloat64Array()
+	var reveals := PackedFloat64Array()
+	var flags := PackedByteArray()
+	var forced := PackedByteArray()
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive:
+			continue
+		var at: Vector3 = u.global_position
+		var p := Vector2(at.x, at.z)
+		var flag := 0
+		if u.reveals_fog():
+			flag = SOURCE
+			sights.append(u.effective_sight())
+			if u.true_sight:
+				flag |= TRUE_SIGHT
+		else:
+			sights.append(0.0)
+		if u.stealthed:
+			flag |= STEALTHED
+		if u.is_structure:
+			flag |= STRUCTURE
+		elif u.cloud_exposed_until > now:
+			flag |= EXPOSED
+		var sure := 0
+		if beacon or swept or u.revealed_until > now:
+			for t in teams:
+				if u.is_revealed_to(t) or _swept(u, t) or (beacon and not u.stealthed and PrismKoiCamp.beacon_sees(t, p) \
+						and (_blk == null or flag & EXPOSED or _blk.cloud_at(p) == -1)):
+					sure |= 1 << t
+		ids.append(u.get_instance_id())
+		unit_teams.append(u.team)
+		positions.append(p)
+		radii.append(u.radius)
+		reveals.append(u.reveal_radius)
+		flags.append(flag)
+		forced.append(sure)
+	var seen: Array = native.rebuild(_blk.native if _blk != null else null, ids, unit_teams, positions, radii, sights, reveals, flags, forced, team_bits)
+	_keep_source_positions()
+	VisionDome.filter_seen(seen, _src)
+	_seen = seen
+
+
+## While a concealing dome stands, VisionDome needs the sight sources' positions.
+func _keep_source_positions() -> void:
+	if VisionDome.concealing.is_empty():
+		return
+	for t in _src.size():
+		_src[t] = {"pos": native.source_positions(t)}
 
 
 static func _cell_key(cx: int, cz: int) -> int:
@@ -178,6 +262,8 @@ static func beacon_reveals(team: int, point: Vector2) -> bool:
 func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 	if team < 0 or team >= _src.size():
 		return true
+	if native != null:
+		_keep_source_positions()
 	for dome in VisionDome.concealing:
 		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or dome.team == team:
 			continue
@@ -188,11 +274,13 @@ func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 	if Game.match_time < reveal_all_until[team] or Vision.beacon_reveals(team, p):
 		return true
 	var src: Dictionary = _src[team]
-	if src.is_empty():
+	if src.is_empty() and native == null:
 		return false
 	var cloud := _blk.cloud_at(p) if _blk != null and not _blk.clouds.is_empty() else -1
 	if cloud == -1 and PrismKoiCamp.beacon_sees(team, p):
 		return true
+	if native != null:
+		return native.point_spotted(team, p, radius, cloud)
 	return _spotted(radius, false, 0.0, p, cloud, src.grid, src.pos, src.sight, src.size, src.true_sight,
 		src.flat, src.scloud, src.max_sight)
 
