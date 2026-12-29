@@ -45,6 +45,8 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | POST /v1/social | Bearer session says what the player is doing (`{status, map, size, players, seats, protocol, server, open, full}`) and gets their friends, requests, lobby invites and blocked players back; `full` adds players from recent matches. The game calls it every 4 to 40 seconds. |
 | POST /v1/social/{action} | One change, answered with the same list: `request` (`{name}` or `{id}`), `accept`, `decline`, `cancel`, `remove`, `block`, `unblock`, `invite`, `dismiss` (all `{id}`), `hidden` (`{on}`), `discord` (the answer's `url` is Discord's permission page) and `discord-off`. |
+| GET /v1/profile | Bearer session opens a player's profile for `?channel=` and `?id=` or `?name=` (neither: its own): name, level, badge, title, banner, whether they are friends, and `private`. An open one adds badges, mastery ranks, the five most played Voyagers and the seven newest matches. |
+| POST /v1/me/profile | Sets who may open the caller's profile: body `{who}`, `everyone` (the default), `friends` or `me`. |
 | GET /v1/drafts | Bearer session gets the player's captain drafts: open ones, and finished ones from the last 30 days. |
 | POST /v1/drafts | Starts a captain draft (`{format, best, fearless, timer}`) and answers with it, its six-character `code` included. |
 | POST /v1/drafts/{code} | Says the player is there and what they hover (`{hover}`), and gets the draft back. The game asks once a second. |
@@ -106,6 +108,10 @@ Discord friends: Find Discord Friends in the game sends the player through Disco
 - Messages are stored encrypted with the service's token key and deleted after 30 days (hourly in `main.go`), or with either account.
 - A report with `messages: true` copies the last 20 between the two into `report_messages`. Nobody can read messages any other way: `/admin/reports` shows only that copy, and it is deleted 30 days after the report was handled.
 - Messages don't depend on `?channel=`. `can_read` is false for a friend whose game never asked for messages, so the sender hears that they need to update.
+
+## Profiles
+
+`profiles.go` answers with another player's profile. What each player chose in `profile_privacy` holds on both channels. On LIVE every profile is private to others until `open_profiles.main` in `progression.json` is true: turn it on with the LIVE patch that brings Who Can See My Profile, not before. To someone they blocked, a profile looks the same as one set to `me`, so the blocked player isn't told. The Creator's profile has no level and no mastery. Match ids and replay names are never sent, because a scoreboard is only for those who played in the match. The privacy page on the website says what others can see: keep the two the same.
 
 ## Captain drafts
 

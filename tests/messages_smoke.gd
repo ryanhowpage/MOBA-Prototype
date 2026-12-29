@@ -90,6 +90,7 @@ func _run() -> void:
 	await _check_match()
 	await _check_report()
 	await _check_friends_again()
+	await _check_profile()
 	await _check_ended()
 	print("RESULT: %s (%d failures)" % ["OK" if _failures == 0 else "FAILED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -312,6 +313,28 @@ func _check_friends_again() -> void:
 	_check(Social._chat == null, "Esc closes the chat on the menu, also after a click beside it")
 	Social.close_chat()
 	_service.messages = kept
+	await _frames()
+
+
+func _check_profile() -> void:
+	print("\n== Profiles")
+	Social.open_chat("a_2")
+	await _frames()
+	Social._chat._on_menu(2)
+	await _frames(8)
+	_check(Social._profile != null and not Social._chat.line.has_focus(), "View Profile opens over the chat")
+	var talk := _find(Social._profile, "Message") as Button
+	_check(talk != null, "a friend's profile has Message")
+	Social.close_chat()
+	await _frames()
+	talk.pressed.emit()
+	await _frames(8)
+	_check(Social._profile == null and Social._chat != null and Social._chat.who.id == "a_2", "which opens the chat in its place")
+	Social.close_chat()
+	Social.open_profile({"id": "a_20", "name": "Halcyon"})
+	await _frames(8)
+	_check(_find(Social._profile, "Message") == null, "someone who isn't a friend has none")
+	Social.close_profile()
 	await _frames()
 
 

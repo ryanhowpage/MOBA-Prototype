@@ -163,9 +163,18 @@ func (s *service) history(w http.ResponseWriter, r *http.Request) error {
 	}
 	// The game's Match History asks for details; the launcher's short list doesn't.
 	details := r.URL.Query().Get("details") == "1"
-	rows, e := s.db.Query("SELECT m.id,finished_at,map,team_size,duration_seconds,won,voyager,kills,deaths,assists,protocol,CASE WHEN ? THEN result_json ELSE '' END FROM matches m JOIN match_players p ON p.match_id=m.id WHERE p.account_id=?"+historyChannel+" ORDER BY finished_at DESC,m.id DESC LIMIT ?", details, a.ID, channel, channel, limit)
+	out, e := s.matchRows(a.ID, channel, limit, details)
+	if e == nil {
+		respond(w, 200, out)
+	}
+	return e
+}
+
+// matchRows lists an account's newest matches on a channel ("" for all).
+func (s *service) matchRows(account, channel string, limit int, details bool) ([]map[string]any, error) {
+	rows, e := s.db.Query("SELECT m.id,finished_at,map,team_size,duration_seconds,won,voyager,kills,deaths,assists,protocol,CASE WHEN ? THEN result_json ELSE '' END FROM matches m JOIN match_players p ON p.match_id=m.id WHERE p.account_id=?"+historyChannel+" ORDER BY finished_at DESC,m.id DESC LIMIT ?", details, account, channel, channel, limit)
 	if e != nil {
-		return e
+		return nil, e
 	}
 	defer rows.Close()
 	out := []map[string]any{}
@@ -176,19 +185,16 @@ func (s *service) history(w http.ResponseWriter, r *http.Request) error {
 		var duration float64
 		var won bool
 		if e = rows.Scan(&id, &finished, &world, &size, &duration, &won, &v, &k, &d, &assists, &protocol, &raw); e != nil {
-			return e
+			return nil, e
 		}
 		row := map[string]any{"match_id": id, "finished_at": finished, "map": world, "team_size": size, "duration_seconds": duration, "won": won, "voyager": v, "kills": k, "deaths": d, "assists": assists}
 		if details {
 			row["protocol"] = protocol
-			addOwnRow(row, raw, a.ID)
+			addOwnRow(row, raw, account)
 		}
 		out = append(out, row)
 	}
-	if e = rows.Err(); e == nil {
-		respond(w, 200, out)
-	}
-	return e
+	return out, rows.Err()
 }
 
 // savedMatch is the part of a stored report that Match History shows. Every

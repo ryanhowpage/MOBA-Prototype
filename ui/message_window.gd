@@ -115,7 +115,7 @@ func _build() -> void:
 	_status = DarkRelay.label("", DarkRelay.FS_SMALL)
 	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(_status)
-	var more := _icon_button("Block Or Report")
+	var more := _icon_button("View Profile, Block Or Report")
 	more.text = "…"
 	more.pressed.connect(_open_menu.bind(more))
 	head.add_child(more)
@@ -165,6 +165,7 @@ func _build() -> void:
 	_send.pressed.connect(send)
 	row.add_child(_send)
 	add_child(_menu)
+	_menu.add_item("View Profile", 2)
 	_menu.add_item("Report Messages", 0)
 	_menu.add_item("Block Player", 1)
 	_menu.id_pressed.connect(_on_menu)
@@ -313,6 +314,11 @@ func _open_menu(from: Button) -> void:
 func _on_menu(id: int) -> void:
 	if id == 0:
 		Social.open_report({"id": who.id, "name": who.name, "messages": true})
+		return
+	if id == 2:
+		# Typing doesn't go on under it.
+		line.release_focus()
+		Social.open_profile({"id": who.id, "name": who.name})
 		return
 	var why: String = await Social.act("block", {"id": who.id})
 	if is_inside_tree():

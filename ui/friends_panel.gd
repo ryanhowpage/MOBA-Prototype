@@ -388,17 +388,18 @@ func _talk(f: Dictionary) -> Button:
 	return b
 
 
-## The "…" button: remove, block and report.
+## The "…" button: view profile, remove, block and report.
 func _more(p: Dictionary, friend: bool) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.text = "…"
 	b.custom_minimum_size = Vector2(DarkRelay.H_SM, DarkRelay.H_SM)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.tooltip_text = "Remove, Block Or Report" if friend else "Block Or Report"
+	b.tooltip_text = "View Profile, Remove, Block Or Report" if friend else "View Profile, Block Or Report"
 	b.pressed.connect(func() -> void:
 		_menu_for = p
 		_menu.clear()
+		_menu.add_item("View Profile", 3)
 		if friend:
 			_menu.add_item("Remove Friend", 0)
 		_menu.add_item("Block Player", 1)
@@ -416,6 +417,8 @@ func _on_menu(id: int) -> void:
 		_do("remove", {"id": _menu_for.id}, "%s Is No Longer Your Friend." % _menu_for.name)
 	elif id == 2:
 		Social.open_report({"id": _menu_for.id, "name": _menu_for.name, "messages": Social.messages.shared_with(_menu_for.id)})
+	elif id == 3:
+		Social.open_profile({"id": _menu_for.id, "name": _menu_for.name})
 	else:
 		_do("block", {"id": _menu_for.id}, "%s Is Blocked. Their Requests And Chat Stay Hidden." % _menu_for.name)
 

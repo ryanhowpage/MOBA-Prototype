@@ -103,7 +103,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema + reportsSchema + messagesSchema + draftsSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema + messagesSchema + draftsSchema + profilesSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -308,6 +308,7 @@ func (s *service) routes() http.Handler {
 	}
 	s.progressionRoutes(mux)
 	s.socialRoutes(mux)
+	s.profileRoutes(mux)
 	s.reportsRoutes(mux)
 	s.messagesRoutes(mux)
 	s.rankedRoutes(mux)

@@ -10,7 +10,8 @@ extends Node
 ##
 ## Also owns what shows over any scene: the friends panel (open_panel(),
 ## ui/friends_panel.gd), the chat with a friend (open_chat(),
-## ui/message_window.gd) and the pop-up for a new invite, request or message
+## ui/message_window.gd), other players' profiles (open_profile(),
+## ui/player_profile.gd) and the pop-up for a new invite, request or message
 ## (ui/friend_toast.gd). Pop-ups never show in an online draft or match.
 ##
 ## Without a sign-in (no launcher, a server, tests) and in the Spectator app it
@@ -75,6 +76,7 @@ var _panel: FriendsPanel = null
 var _toast: FriendToast = null
 var _report: ReportWindow = null
 var _chat: MessageWindow = null
+var _profile: PlayerProfileWindow = null
 
 
 func _ready() -> void:
@@ -110,7 +112,7 @@ func _process(delta: float) -> void:
 	if _check_left > 0.0:
 		return
 	_check_left = CHECK_SECONDS
-	if _panel != null or _toast != null or _chat != null:
+	if _panel != null or _toast != null or _chat != null or _profile != null:
 		clear_for_match()
 	if _busy:
 		return
@@ -246,11 +248,12 @@ func invite_problem() -> String:
 	return ""
 
 
-## Takes the panel, the chat and the pop-up away when an online draft or match
-## starts: they would cover it and keep the keys.
+## Takes the panel, the chat, an open profile and the pop-up away when an online
+## draft or match starts: they would cover it and keep the keys.
 func clear_for_match() -> void:
 	if not _playing():
 		return
+	close_profile()
 	close_panel()
 	close_chat()
 	if _toast != null:
@@ -343,10 +346,10 @@ func ask(path: String, data: Dictionary) -> Dictionary:
 	return await _request("%s?channel=%s" % [path, BuildChannel.id()], JSON.stringify(data))
 
 
-func _request(path: String, body: String) -> Dictionary:
+func _request(path: String, body: String, method := HTTPClient.METHOD_POST) -> Dictionary:
 	if stand_in.is_valid():
-		return await stand_in.call(path, JSON.parse_string(body))
-	return await AccountSession.request(self, HTTPClient.METHOD_POST, path, body, REPLY_LIMIT)
+		return await stand_in.call(path, JSON.parse_string(body) if body != "" else {})
+	return await AccountSession.request(self, method, path, body, REPLY_LIMIT)
 
 
 static func _valid(data) -> bool:
@@ -428,11 +431,12 @@ func _on_panel_closed() -> void:
 		_chat.place()
 
 
-## Opens the chat with a friend, in place of any other.
+## Opens the chat with a friend, in place of any other and of an open profile.
 func open_chat(id: String) -> void:
 	var friend := find(id)
 	if not _on or friend.is_empty() or _playing():
 		return
+	close_profile()
 	if _chat != null:
 		if _chat.who.id == id:
 			_chat.line.grab_focus()
@@ -531,6 +535,7 @@ func join_draft(who: Dictionary) -> String:
 	if not scene is MainMenu or _playing() or CaptainDrafts.current != null:
 		return "Go Back To The Main Menu First."
 	forget_draft(who)
+	close_profile()
 	close_panel()
 	scene.open_captain_draft(who.code)
 	return ""
@@ -545,6 +550,59 @@ func dismiss_draft(who: Dictionary) -> void:
 func forget_draft(who: Dictionary) -> void:
 	draft_invites = draft_invites.filter(func(i: Dictionary) -> bool: return i.code != who.code)
 	changed.emit()
+
+
+# -------------------------------------------------------------- profiles
+
+## Opens another player's profile over whatever is on screen: {id, name}, or
+## just {name} from a lobby seat.
+func open_profile(who: Dictionary) -> void:
+	if not _on or _playing():
+		return
+	close_profile()
+	_profile = PlayerProfileWindow.new(who)
+	_layer.add_child(_profile)
+	_profile.tree_exited.connect(_on_profile_closed.bind(_profile))
+	Audio.play_ui("ui_open")
+
+
+func close_profile() -> void:
+	if is_instance_valid(_profile):
+		_profile.queue_free()
+	_profile = null
+
+
+func _on_profile_closed(window: Control) -> void:
+	if _profile == window:
+		_profile = null
+
+
+## Reads a player's profile (tools/accounts/profiles.go), the player's own for
+## {}. Returns {profile, why}: {} and what to tell the player when it failed.
+func fetch_profile(who := {}) -> Dictionary:
+	if not _on:
+		return {"profile": {}, "why": "Sign In With Discord In The Launcher First."}
+	var query := ""
+	if who.get("id", "") != "":
+		query = "&id=" + str(who.id).uri_encode()
+	elif who.get("name", "") != "":
+		query = "&name=" + str(who.name).uri_encode()
+	var reply := await _request("/v1/profile?channel=%s%s" % [BuildChannel.id(), query], "", HTTPClient.METHOD_GET)
+	if reply.code == 200 and PlayerProfileWindow.valid(reply.data):
+		return {"profile": reply.data, "why": ""}
+	var told: bool = reply.code != 200 and reply.data is Dictionary and reply.data.get("message") is String
+	return {"profile": {}, "why": title_case(reply.data.message) if told else NO_ANSWER}
+
+
+## Sets who may open the player's own profile: "everyone", "friends" or "me".
+## Returns "" or what to tell the player.
+func set_profile_who(choice: String) -> String:
+	if not _on:
+		return "Sign In With Discord In The Launcher First."
+	var reply := await _request("/v1/me/profile", JSON.stringify({"who": choice}))
+	if reply.code == 200:
+		return ""
+	return title_case(reply.data.message) if reply.data is Dictionary and reply.data.get("message") is String else NO_ANSWER
 
 
 # ------------------------------------------------------------- reporting
@@ -600,6 +658,7 @@ func join(who: Dictionary) -> String:
 	if _playing():
 		return "Finish Or Leave Your Match First."
 	_join_target = who.server
+	close_profile()
 	close_panel()
 	if _toast != null:
 		_toast.queue_free()
