@@ -26,7 +26,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.1.2"
+const Version = "1.1.3"
 
 // private reports whether a channel needs the tester code. vtest is the
 // Voyager Test channel: DEV plus unreleased Voyagers, for playing them against
@@ -58,7 +58,6 @@ type View struct {
 	Bad      bool         `json:"bad"`
 	Percent  float64      `json:"percent"`
 	Version  string       `json:"version"`
-	App      string       `json:"app"` // "" for the launcher, "spectator" for the Spectator app
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
@@ -99,10 +98,12 @@ type App struct {
 	othersBusy  bool              // checkOthers is running, guarded by mu
 	othersAgain bool              // and should run once more when it's done
 	betaCode    string
-	push        func(View)  // sends the view to the window
-	runMu       sync.Mutex  // guards the last-run record on disk
-	crash       crashReport // what Send Report would send, guarded by mu
-	crashQueue  []pendingCrash
+	push        func(View) // sends the view to the window
+	// launchArgs are added to gameArgs when the game starts, if set.
+	launchArgs func() []string
+	runMu      sync.Mutex  // guards the last-run record on disk
+	crash      crashReport // what Send Report would send, guarded by mu
+	crashQueue []pendingCrash
 	// noCrashReports is Don't Ask Again, guarded by mu.
 	noCrashReports bool
 }
@@ -165,7 +166,7 @@ func NewApp(dir string) *App {
 	if a.channels[p.Channel] != nil && private(p.Channel) && a.betaCode != "" {
 		a.view.Channel = p.Channel
 	}
-	a.view.Version, a.view.App = appVersion(), appFlavor()
+	a.view.Version = appVersion()
 	return a
 }
 
@@ -396,7 +397,12 @@ func (a *App) checkOthersOnce() {
 }
 
 // Start runs the self-update check, then checks the picked channel.
-func (a *App) Start(selfUpdate bool) (restarting bool) {
+func (a *App) Start(selfUpdate bool) bool {
+	return a.start(selfUpdate, nil)
+}
+
+// ready runs once the current executable is safe to read for engine setup.
+func (a *App) start(selfUpdate bool, ready func()) (restarting bool) {
 	a.channelMu.Lock()
 	defer a.channelMu.Unlock()
 	var warning string
@@ -410,6 +416,9 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 		if err != nil {
 			warning = "Could not update this app. Carrying on with this version."
 		}
+	}
+	if ready != nil {
+		ready()
 	}
 	a.accounts.mu.Lock()
 	var msg string
@@ -675,7 +684,7 @@ func (a *App) Press() {
 	// A click authorizes one action. Never turn Play into a download
 	// or a now-unnecessary install into a launch.
 	offlinePlay := play && err != nil && c.InstalledExe() != ""
-	if result.running || (err != nil && !offlinePlay) ||
+	if result.running || (err == nil && !opensHere(c)) || (err != nil && !offlinePlay) ||
 		(play && result.needed) || (!play && !result.needed) {
 		a.update(func(v *View) {
 			a.checked(v, c, result)
@@ -713,7 +722,7 @@ func (a *App) Press() {
 			v.Installed = c.State().Version
 			a.rows[id] = "Up To Date"
 			v.Button = "Play"
-			v.Status = updater.Label(id) + " is up to date. Press Play to start."
+			v.Status = updater.Label(id) + " is up to date. Press " + openWord() + " to start."
 		})
 		return
 	}
@@ -722,6 +731,9 @@ func (a *App) Press() {
 	if a.syncAccountView(msg) {
 		a.Refresh()
 		return
+	}
+	if a.launchArgs != nil {
+		c.ExtraArgs = append(gameArgs(), a.launchArgs()...)
 	}
 	if err := c.Launch(env...); err != nil {
 		a.showRetry(err)
@@ -784,6 +796,11 @@ func (a *App) Verify() {
 		return
 	}
 	useCheck(c, probe)
+	if !opensHere(c) {
+		result := describeCheck(c, nil, false)
+		a.update(func(v *View) { a.checked(v, c, result) })
+		return
+	}
 	damaged := len(c.Needed)
 	a.repair[id] = damaged > 0
 	if damaged > 0 {
@@ -803,7 +820,10 @@ func (a *App) Verify() {
 		delete(a.repair, id)
 	} else if c.UpdateNeeded() {
 		// Files are fine but the record is behind the server: install the record.
-		_ = c.Update(nil)
+		if err := c.Update(nil); err != nil {
+			a.showRetry(err)
+			return
+		}
 	}
 	a.update(func(v *View) {
 		v.Busy, v.CanPress, v.Bad, v.Percent = false, true, false, 100
