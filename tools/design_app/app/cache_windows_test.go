@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -148,6 +149,44 @@ func TestSendToTemporaryMailbox(t *testing.T) {
 		}
 		if err != nil || string(history) != string(data) || !strings.Contains(string(data), "subject: Design request (Two Weeks): "+subject+"\n") {
 			t.Fatal("invalid relay history")
+		}
+	}
+}
+
+func TestOfflineUpgrade(t *testing.T) {
+	seed := fstest.MapFS{
+		"manifest.json":    {Data: []byte(`{"commit":"built","built_at":"2026-12-01T00:00:00Z"}`)},
+		"board/index.html": {Data: []byte("built")},
+		"new/index.html":   {Data: []byte("added")},
+	}
+	for _, year := range []int{2025, 2027} {
+		c := cache{root: t.TempDir()}
+		dir := filepath.Join(c.root, "copy-saved")
+		if err := os.MkdirAll(filepath.Join(dir, "board"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "board/index.html"), []byte("saved"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.activate(dir, snapshot{Commit: "saved", ETag: "old", At: time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.start(seed); err != nil {
+			t.Fatal(err)
+		}
+		want := "built"
+		if year == 2027 {
+			want = "saved"
+		}
+		for name, expected := range map[string]string{"board/index.html": want, "new/index.html": "added"} {
+			got, err := os.ReadFile(filepath.Join(c.root, c.current.Dir, name))
+			if err != nil || string(got) != expected || c.current.Commit != want || c.current.ETag != "" {
+				t.Fatal(year, name, string(got), err, c.current)
+			}
+		}
+		before := c.current.Dir
+		if err := c.start(seed); err != nil || c.current.Dir != before {
+			t.Fatal("replaced complete copy", err)
 		}
 	}
 }

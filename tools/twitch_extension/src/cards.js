@@ -19,6 +19,8 @@
   let open = "";        // slot whose card is showing
   let parts = { n: -1, got: [] };
   let forget = 0;
+  let received = 0, displayed = 0;
+  let pointerX, pointerY;
 
   function kind(slot) {
     if (KINDS[slot]) return KINDS[slot];
@@ -55,6 +57,7 @@
   function show(c, zone) {
     open = c.slot;
     fill(c);
+    card.style.left = card.style.top = "0px";
     card.hidden = false;
     const z = zone.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight, gap = 10;
     const x = Math.min(Math.max(gap, z.left + z.width / 2 - w / 2), innerWidth - w - gap);
@@ -64,6 +67,11 @@
   }
   function hide() { open = ""; card.hidden = true; }
 
+  function remember(e) {
+    pointerX = e.clientX;
+    pointerY = e.clientY;
+  }
+
   function draw() {
     const was = open;
     let still = false;
@@ -71,11 +79,16 @@
       const z = document.createElement("div");
       z.className = "zone";
       ["left", "top", "width", "height"].forEach((side, i) => { z.style[side] = c.box[i] * 100 + "%"; });
-      z.addEventListener("mouseenter", () => show(c, z));
+      z.addEventListener("mousemove", remember);
+      z.addEventListener("mouseenter", e => { remember(e); show(c, z); });
       z.addEventListener("mouseleave", hide);
       return z;
     }));
-    cards.forEach((c, i) => { if (c.slot === was) { still = true; show(c, picture.children[i]); } });
+    if (was) {
+      const zone = document.elementFromPoint(pointerX, pointerY);
+      const i = cards.findIndex((c, i) => c.slot === was && picture.children[i] === zone);
+      if (i >= 0) { still = true; show(cards[i], zone); }
+    }
     if (!still) hide();
   }
 
@@ -106,9 +119,18 @@
     if (parts.n !== m.n) parts = { n: m.n, got: [] };
     parts.got[m.i] = m.d;
     if (parts.got.filter(Boolean).length < m.of) return;
-    const list = await unpack(parts.got.join(""));
+    // Sequence complete arrivals before async unpack. The sender resets n on restart.
+    const order = ++received;
+    const wait = delay * 1000;
+    const data = parts.got.join("");
+    parts = { n: -1, got: [] };
+    const list = await unpack(data);
     // The message beats the video here by the stream's delay.
-    if (Array.isArray(list)) setTimeout(() => take(list), delay * 1000);
+    if (Array.isArray(list)) setTimeout(() => {
+      if (order <= displayed) return;
+      displayed = order;
+      take(list);
+    }, wait);
   }
 
   function fit() {

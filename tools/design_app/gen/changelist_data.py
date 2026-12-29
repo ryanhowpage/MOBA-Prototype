@@ -142,11 +142,11 @@ def build(repo, out, main_ref, fallback):
             if counts[a] == 1 and a not in champs and len(a) > 3 and not (" " not in a and a in STOP):
                 terms.append((a, c))
     terms.sort(key=lambda x: -len(x[0]))
-    pats = [(re.compile(r"\b" + re.escape(t) + r"\b" + NOTAFTER), t, c) for t, c in terms]
+    pats = [(re.compile(r"\b" + re.escape(t) + r"(?!\w)" + NOTAFTER), t, c) for t, c in terms]
     names = {nm for c in champs for nm in [c] + ALIAS.get(c, [])}
 
     def hits(note):
-        m = re.match(r"New Voyager:\s*([A-Z][\w ]+?)[,:(]", note)
+        m = re.match(r"New Voyager:\s*([A-Z][\w. ]+?)[,:(]", note)
         if m:
             nm = m.group(1).strip()
             for c in champs:
@@ -165,17 +165,20 @@ def build(repo, out, main_ref, fallback):
             return []
         return list(found)
 
+    old = json.loads(Path(fallback).read_text(encoding="utf-8")) if fallback and Path(fallback).exists() else {}
     live_entries = json.loads((repo / "data/patch_notes.json").read_text(encoding="utf-8"))["entries"]
     dev_entries = json.loads((repo / "data/patch_notes_beta.json").read_text(encoding="utf-8"))["entries"]
     live = {n for e in live_entries for n in e["notes"]}
     roster_main = main_roster(repo, main_ref) if main_ref else None
+    if roster_main is None and old.get("mainroster"):
+        roster_main = set(old["mainroster"])
     # LIVE notes are edited for release. Match the original wording on that branch.
     promo = git(repo, "show", f"{main_ref}:data/patch_notes_beta.json") if main_ref else None
     if promo:
         live |= {n for e in json.loads(promo)["entries"] for n in e["notes"]}
-    elif fallback and Path(fallback).exists():
+    elif old:
         # No history: keep the LIVE marks the committed copy already worked out.
-        live |= {r["note"] for r in json.loads(Path(fallback).read_text(encoding="utf-8"))["rows"] if r["status"] == "LIVE"}
+        live |= {r["note"] for r in old["rows"] if r["status"] == "LIVE"}
 
     rows, seen = [], set()
     for entries in (live_entries, dev_entries):
@@ -196,9 +199,8 @@ def build(repo, out, main_ref, fallback):
                     rows.append(dict(v=c, date=e["date"], title=e["title"], note=n,
                                      status="LIVE" if n in live and (roster_main is None or c in roster_main) else "DEV", type=typ, shared=len(h)))
 
-    old = json.loads(Path(fallback).read_text(encoding="utf-8")) if fallback and Path(fallback).exists() else {}
     if roster_main is None:
-        roster_main = set(old.get("mainroster", []))
+        roster_main = set()
     main_commits = set((git(repo, "rev-list", main_ref) or "").split()) if main_ref else set()
 
     rel, trail = {}, {}

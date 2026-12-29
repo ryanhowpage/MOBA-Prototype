@@ -163,15 +163,17 @@ async function press(id) {
   if (state.obs === "closed") return tell("start_obs");
   if (SCENES.has(id)) return tell("scene", NAMES[id]);
   if (id === "mic" || id === "game") return tell("sound", id);
-  return tell(id === "step" ? "next_step" : id);
+  await tell(id === "step" ? "next_step" : id);
+  return id === "clip";
 }
 
 const log = e => send({ event: "logMessage", payload: { message: String(e && e.message || e) } });
 
 async function run(context, id) {
   try {
-    await press(id);
-    if (id === "clip" && state) send({ event: "showOk", context });
+    // Hidden multi-action keys can outlive the visible-key polling loop.
+    if (!keys.has(context)) await look();
+    if (await press(id)) send({ event: "showOk", context });
   } catch (e) {
     log(e);
     send({ event: "showAlert", context });

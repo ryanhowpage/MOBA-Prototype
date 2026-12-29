@@ -98,6 +98,17 @@ app.listen(0, "127.0.0.1", async () => {
   await wait(150);
   assert.deepEqual(orders.pop(), { action: "start_obs", value: "" });
 
+  fire("keyDown", "clip");
+  await wait(150);
+  assert.equal(orders.pop().action, "start_obs");
+  assert.ok(!got.some(m => m.event === "showOk"), "starting OBS did not save a clip");
+
+  state = ready;
+  s.send(JSON.stringify({ event: "keyDown", context: "hidden", action: "com.relaymoba.stream.clip", payload: { isInMultiAction: true } }));
+  await wait(200);
+  assert.equal(orders.pop().action, "clip");
+  assert.ok(got.some(m => m.event === "showOk" && m.context === "hidden"));
+
   state = { ...ready, obs: "other" };
   await wait(1300);
   orders.length = 0;
