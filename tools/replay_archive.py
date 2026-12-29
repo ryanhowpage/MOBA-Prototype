@@ -124,19 +124,27 @@ def read_part(cfg, sha, first, last):
     return out if status == 206 else out[first:last + 1]
 
 
-def baked_commit(cfg, exe):
-    """The commit in the build_info.cfg inside a published exe, reading only the
-    few hundred KB that hold it. The game's files (PCK) sit at the end of the exe."""
-    size, sha = exe["size"], exe["sha256"]
-    length, magic = struct.unpack("<Q4s", read_part(cfg, sha, size - 12, size - 1))
-    if magic != b"GDPC":
+def baked_commit(cfg, source):
+    """Read build_info.cfg from a standalone PCK or one embedded in the exe."""
+    size, sha = source["size"], source["sha256"]
+    start, stop = 0, size
+    if not source.get("path", "").lower().endswith(".pck"):
+        if size < 12:
+            return ""
+        length, magic = struct.unpack("<Q4s", read_part(cfg, sha, size - 12, size - 1))
+        if magic != b"GDPC":
+            return ""
+        stop -= 12
+        start = stop - length
+    if start < 0 or stop - start < 40:
         return ""
-    start = size - 12 - length
     head = read_part(cfg, sha, start, start + 39)
-    pack_format, _, _, _, flags, base, listing = struct.unpack("<IIIIIQQ", head[4:40])
-    if pack_format < 3:
+    if head[:4] != b"GDPC":
         return ""
-    names = read_part(cfg, sha, start + listing, size - 13)
+    pack_format, _, _, _, flags, base, listing = struct.unpack("<IIIIIQQ", head[4:40])
+    if pack_format < 3 or not 40 <= listing < stop - start:
+        return ""
+    names = read_part(cfg, sha, start + listing, stop - 1)
     at = names.find(b"build_info.cfg")
     if at < 0:
         return ""
@@ -153,11 +161,19 @@ def baked_commit(cfg, exe):
 def identify(cfg, repo, manifest):
     """manifest with its commit and protocol, or None when they can't be found
     or the clean-up has deleted the build."""
-    exe = next(f for f in manifest["files"] if f["path"] == manifest["exe"])
+    files = {f["path"]: f for f in manifest["files"]}
+    if manifest["exe"] not in files:
+        return None
+    # The exe is often shared by many releases. A missing code or asset
+    # pack makes this particular build unplayable even if its exe survives.
+    for sha in dict.fromkeys(f["sha256"] for f in manifest["files"]):
+        if not store.exists(cfg, store.object_key(sha)):
+            return None
     if manifest.get("protocol") and manifest.get("commit"):
-        return manifest if store.exists(cfg, store.object_key(exe["sha256"])) else None
+        return manifest
+    pack = os.path.splitext(manifest["exe"])[0] + ".pck"
     try:
-        commit = baked_commit(cfg, exe)
+        commit = manifest.get("commit") or baked_commit(cfg, files.get(pack, files[manifest["exe"]]))
     except Pruned:
         return None
     found = PROTOCOL.search(git(repo, "show", "%s:%s" % (commit.split("-")[0], SERVER))) if commit else None

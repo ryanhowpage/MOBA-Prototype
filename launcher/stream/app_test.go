@@ -200,7 +200,7 @@ func TestServer(t *testing.T) {
 	good(`{"cards_secret":"c2VjcmV0LXNlY3JldA==","cards_client":"abcdefghijklmnopqrstuvwxyz0123","cards_channel":"12345"}`)
 	good(`{"task":"Fixing \u003cb\u003e"}`)
 	state = ask("GET", "/api/state", "", host, "").Body.String()
-	if k, ok := e.cardKeys(); !ok || k.secret != "c2VjcmV0LXNlY3JldA==" || strings.Contains(state, "c2VjcmV0") || !strings.Contains(state, `"cards_secret":true`) {
+	if k, problem := e.cardKeys(); problem != "" || k.secret != "c2VjcmV0LXNlY3JldA==" || strings.Contains(state, "c2VjcmV0") || !strings.Contains(state, `"cards_secret":true`) {
 		t.Fatal("the extension secret must be kept and never shown")
 	}
 	js := ask("GET", "/settings.js", "", host, "").Body.String()
@@ -290,5 +290,31 @@ func TestMicHeard(t *testing.T) {
 	}
 	if !hear(srcMic, .1) || hear(srcMic, .001) || hear(srcGameSound, .5) {
 		t.Fatal("only speech into the mic counts")
+	}
+}
+
+func TestClearRunningKey(t *testing.T) {
+	const host = "127.0.0.1:47841"
+	e := playEngine(t, filepath.Join(t.TempDir(), "settings.json"), "")
+	e.set.Uses = usesRelay
+	var sent []string
+	e.obs = dialFake(t, func(request string, d obj) (obj, int) {
+		if request == "SetStreamServiceSettings" {
+			sent = append(sent, d["streamServiceSettings"].(obj)["key"].(string))
+		}
+		return obj{}, 0
+	})
+	h := e.handler(host)
+	for _, body := range []string{`{"stream_key":"test-key"}`, `{"task":"x"}`, `{"stream_key":" "}`} {
+		r := httptest.NewRequest("POST", "/api/settings", strings.NewReader(body))
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if !strings.Contains(w.Body.String(), `"ok":true`) {
+			t.Fatal(w.Body.String())
+		}
+	}
+	if len(sent) != 2 || sent[0] != "test-key" || sent[1] != "" || loadSettings(e.file).StreamKey != "" {
+		t.Fatal("expected one key update and one clear")
 	}
 }

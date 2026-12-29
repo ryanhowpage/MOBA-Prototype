@@ -101,6 +101,9 @@ func whoHas(url string) error {
 	return fmt.Errorf("Another program is using port %d, which this app needs. Close it and try again", appPort)
 }
 
+// Unpacks says whether Run will unpack a newer engine from this exe.
+func (a *App) Unpacks() bool { return a.e.carrier != "" }
+
 // Run starts the connection to OBS, the game's live info, the viewer cards and
 // the Ctrl+Alt+H shortcut. failed hears about a Hide Screen by shortcut that
 // did not work.

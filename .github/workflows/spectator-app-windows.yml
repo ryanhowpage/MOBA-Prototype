@@ -30,7 +30,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          go test ./stream
+          go test ./stream ./replays ./internal/instance
+          # Its other tests use a shell script as the game.
+          go test -run 'TestCaseOnlyRename|TestFailedLauncherStartRestoresOld' ./updater
           mkdir -p try stream/overlay/portraits
           cp ../art/portraits_broadcast/*.png stream/overlay/portraits/
           go build -ldflags "-H windowsgui" -o try/RelayLauncher.exe .

@@ -182,14 +182,19 @@ func (e *engine) setStreamer(uses string) error {
 // runs. OBS has its own.
 func (e *engine) sendKey(c *obsClient) error {
 	set := e.settings()
-	if set.Uses != usesRelay || set.StreamKey == "" {
+	if set.Uses != usesRelay {
 		return nil
 	}
-	key, err := unprotect(set.StreamKey)
-	if err != nil {
-		return errors.New("The saved stream key can't be read. Enter it again in Setup")
+	// An empty key removes the previous key from the running engine.
+	var key string
+	if set.StreamKey != "" {
+		var err error
+		key, err = unprotect(set.StreamKey)
+		if err != nil {
+			return errors.New("The saved stream key can't be read. Enter it again in Setup")
+		}
 	}
-	_, err = c.call("SetStreamServiceSettings", obj{"streamServiceType": "rtmp_common",
+	_, err := c.call("SetStreamServiceSettings", obj{"streamServiceType": "rtmp_common",
 		"streamServiceSettings": obj{"service": "Twitch", "server": "auto", "key": key}})
 	return err
 }

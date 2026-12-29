@@ -397,10 +397,7 @@ func (e *engine) putWebcam(who int, value string, off bool) error {
 		}
 		return errors.New("The other caster has that webcam. Windows gives a webcam to one of them at a time")
 	}
-	if !there {
-		if value == "" {
-			return nil
-		}
+	if !there && value != "" {
 		if err := makeCamera(c, who); err != nil {
 			return err
 		}
@@ -428,8 +425,11 @@ func (e *engine) putWebcam(who int, value string, off bool) error {
 		webcam = ""
 	}
 	// The new one is in before the old one goes, so the frame stays.
-	if _, err := c.call("SetInputSettings", obj{"inputName": castCameras[who], "inputSettings": obj{kind.cameraField: webcam}, "overlay": true}); err != nil {
-		return err
+	// No Camera still has to end a remembered call if the webcam source is gone.
+	if there || value != "" {
+		if _, err := c.call("SetInputSettings", obj{"inputName": castCameras[who], "inputSettings": obj{kind.cameraField: webcam}, "overlay": true}); err != nil {
+			return err
+		}
 	}
 	if !call {
 		if err := setCall(c, who, ""); err != nil {

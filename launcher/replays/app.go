@@ -305,6 +305,11 @@ func (a *App) EnterCode(code string) {
 
 // OpenFile plays a replay from anywhere, and lists its folder from then on.
 func (a *App) OpenFile(path string) {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		a.say(sentence(err.Error()), true)
+		return
+	}
 	r, err := ReadReplay(path)
 	if err != nil {
 		a.say(sentence(err.Error()), true)
@@ -381,11 +386,14 @@ func (a *App) play(r Replay) {
 		}
 		a.showRows()
 	}
+	// Launch calls Started before it starts waiting for exit. Even a crash
+	// immediately after process creation must leave the exit message last.
+	c.Started = func(*updater.Channel) {
+		a.done("The replay is opening in version "+b.Version+". Leave the match there to close it.", false)
+	}
 	if err := a.launch(c, r); err != nil {
 		a.done(sentence(err.Error()), true)
-		return
 	}
-	a.done("The replay is opening in version "+b.Version+". Leave the match there to close it.", false)
 }
 
 // launch starts an installed version with the replay. An override.cfg next to
@@ -456,14 +464,14 @@ func copySettings(data string) {
 // DeleteVersions frees the space the downloaded versions take. They download
 // again when a replay needs them.
 func (a *App) DeleteVersions() {
+	if !a.claim("Deleting the downloaded versions...") {
+		return
+	}
 	a.mu.Lock()
 	open := a.playing != nil
 	a.mu.Unlock()
 	if open {
-		a.say("Close the replay that is open first.", true)
-		return
-	}
-	if !a.claim("Deleting the downloaded versions...") {
+		a.done("Close the replay that is open first.", true)
 		return
 	}
 	err := os.RemoveAll(filepath.Join(a.dir, "builds"))

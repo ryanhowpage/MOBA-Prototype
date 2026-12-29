@@ -397,7 +397,12 @@ func (a *App) checkOthersOnce() {
 }
 
 // Start runs the self-update check, then checks the picked channel.
-func (a *App) Start(selfUpdate bool) (restarting bool) {
+func (a *App) Start(selfUpdate bool) bool {
+	return a.start(selfUpdate, nil)
+}
+
+// ready runs once the current executable is safe to read for engine setup.
+func (a *App) start(selfUpdate bool, ready func()) (restarting bool) {
 	a.channelMu.Lock()
 	defer a.channelMu.Unlock()
 	var warning string
@@ -411,6 +416,9 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 		if err != nil {
 			warning = "Could not update this app. Carrying on with this version."
 		}
+	}
+	if ready != nil {
+		ready()
 	}
 	a.accounts.mu.Lock()
 	var msg string
@@ -676,7 +684,7 @@ func (a *App) Press() {
 	// A click authorizes one action. Never turn Play into a download
 	// or a now-unnecessary install into a launch.
 	offlinePlay := play && err != nil && c.InstalledExe() != ""
-	if result.running || (err != nil && !offlinePlay) ||
+	if result.running || (err == nil && !opensHere(c)) || (err != nil && !offlinePlay) ||
 		(play && result.needed) || (!play && !result.needed) {
 		a.update(func(v *View) {
 			a.checked(v, c, result)
@@ -788,6 +796,11 @@ func (a *App) Verify() {
 		return
 	}
 	useCheck(c, probe)
+	if !opensHere(c) {
+		result := describeCheck(c, nil, false)
+		a.update(func(v *View) { a.checked(v, c, result) })
+		return
+	}
 	damaged := len(c.Needed)
 	a.repair[id] = damaged > 0
 	if damaged > 0 {
@@ -807,7 +820,10 @@ func (a *App) Verify() {
 		delete(a.repair, id)
 	} else if c.UpdateNeeded() {
 		// Files are fine but the record is behind the server: install the record.
-		_ = c.Update(nil)
+		if err := c.Update(nil); err != nil {
+			a.showRetry(err)
+			return
+		}
 	}
 	a.update(func(v *View) {
 		v.Busy, v.CanPress, v.Bad, v.Percent = false, true, false, 100

@@ -498,14 +498,19 @@ function drawStart(s) {
 }
 
 function light(id, cls, text) { $(id).className = cls; $(id).textContent = text; }
-function options(sel, list, value, none, never) {
+function options(sel, list, value, none, never, pausedCall) {
   if (document.activeElement === sel) return;
   const rows = [...(none ? [["", none]] : []), ...(never ? [["-", "Keep Off Stream"]] : []), ...(list || []).map(w => [w.value, w.name])];
   if (value && !rows.some(r => r[0] === value)) rows.push([value, friendly(value) + " (Not Open)"]);
+  if (pausedCall) rows.unshift([null, "Discord Call (Camera Off)"]);
   const key = JSON.stringify([rows, value]);
   if (sel.dataset.key === key) return;
   sel.dataset.key = key;
-  sel.replaceChildren(...rows.map(r => new Option(r[1], r[0], false, r[0] === value)));
+  sel.replaceChildren(...rows.map(([id, name]) => {
+    const option = new Option(name, id ?? "paused-call", false, pausedCall ? id === null : id === value);
+    option.disabled = id === null;
+    return option;
+  }));
 }
 // Reaching for a list of webcams or mics brings it up to date, also on air.
 for (const id of ["webcam0", "webcam1", "webcam-play", "camera", "mic_device"])
@@ -587,7 +592,8 @@ const noWebcam = "OBS finds no webcam on this PC. Check that it is plugged in, a
 function drawCasters(s, ready) {
   for (const i of [0, 1]) {
     const cam = s.webcams[i], can = ready;
-    options($("webcam" + i), can ? [...(s.cameras || []), ...(s.calls || []).map(c => ({value: c.value, name: "Discord: " + c.name}))] : [], can ? cam : "", "No Camera");
+    const pausedCall = can && !cam && s.settings.last_webcams[i].startsWith("call:");
+    options($("webcam" + i), can ? [...(s.cameras || []), ...(s.calls || []).map(c => ({value: c.value, name: "Discord: " + c.name}))] : [], can ? cam : "", "No Camera", false, pausedCall);
     $("webcam" + i).disabled = !can;
     const b = $("camera" + i); b.textContent = cam ? "Camera: On" : "Camera: Off"; b.className = cam ? "on" : ""; b.setAttribute("aria-pressed", !!cam); b.disabled = !can;
     if (!cam || !can) $("cam" + i).hidden = true;
@@ -704,13 +710,14 @@ function drawPlay(s, ready, set) {
   options($("tools"), s.windows, match(s.windows, set.tools), "Found By Itself When Design Tools Opens", true);
   options($("game"), s.windows, match(s.windows, set.game), "Found By Itself When The Game Opens", true);
   options($("demo"), s.windows, match(s.windows, set.demo), "Pick A Window");
-  const tools = s.scene === "Design Tools", shaped = tools ? set.tools : set.claude;
+  const original = set.own_scenes?.find(scene => scene.name === s.scene)?.from ?? s.scene;
+  const tools = original === "Design Tools", shaped = tools ? set.tools : set.claude;
   $("shape").textContent = tools ? "Fit Design Tools To Its Frame" : "Fit Claude Window To Its Frame";
   $("shape").disabled = !shaped || shaped === "-";
   $("alerts-label").textContent = "Alerts box link from Streamlabs or StreamElements" + (s.alerts_link ? " (saved)" : "");
   $("secret-label").textContent = "Extension secret" + (s.cards_secret ? " (saved)" : "");
   const keyed = s.cards_secret && set.cards_client && set.cards_channel;
-  $("cards-note").textContent = !set.cards ? "" : s.cards_note || (!keyed ? "Needs the Twitch extension's client ID, channel number and secret." : s.cards_live ? "Viewers can hover your items and abilities now." : s.cards_good ? "Ready. Twitch took the keys. Cards show while you are live and in a match." : "Checking the keys with Twitch.");
+  $("cards-note").textContent = !set.cards ? "" : s.mode === "cast" ? "Viewer cards are available in Play." : s.cards_note || (!keyed ? "Needs the Twitch extension's client ID, channel number and secret." : s.cards_live ? "Viewers can hover your items and abilities now." : s.cards_good ? "Ready. Twitch took the keys. Cards show while you are live and in a match." : "Checking the keys with Twitch.");
   if (!savingSteps) {
     const fresh = set.steps || [], typing = $("steps").contains(document.activeElement) && document.activeElement.type === "text";
     if (!typing) { if (JSON.stringify(steps) !== JSON.stringify(fresh)) { steps = fresh; drawSteps(); } }

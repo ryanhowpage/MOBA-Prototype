@@ -6,11 +6,14 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"relaylauncher/updater"
 )
 
 // variant writes a value the way Godot's store_var does.
@@ -216,12 +219,7 @@ func TestDownloadsTheVersionOnceAndOpensTheReplayInIt(t *testing.T) {
 	}
 
 	// The archive can be out of reach from now on.
-	t.Setenv("RELAY_LAUNCHER_URL", "file:///nowhere")
-	again := NewApp(filepath.Dir(app.dir))
-	again.Refresh()
-	if v := again.View(); v.Rows[0].State != "Ready" && !v.Bad {
-		t.Fatalf("offline: %+v", v)
-	}
+	checkOfflineReady(t, app)
 
 	app.DeleteVersions()
 	if v := app.View(); v.Bad || v.Stored != "" || !strings.HasSuffix(v.Rows[0].State, "to download") {
@@ -267,10 +265,66 @@ func TestListsTheFolderOfAnOpenedReplay(t *testing.T) {
 	app, _ := startApp(t, server(t, 134))
 	folder := t.TempDir()
 	writeReplay(t, filepath.Join(folder, "cup.rrep"), cupHeader())
-	app.OpenFile(filepath.Join(folder, "cup.rrep"))
+	t.Chdir(folder)
+	app.OpenFile("cup.rrep")
+	t.Chdir(filepath.Dir(folder))
 	again := NewApp(filepath.Dir(app.dir))
 	again.Refresh()
 	if len(again.View().Rows) != 1 {
 		t.Fatalf("%+v", again.View())
+	}
+}
+
+func TestDeleteChecksPlayingAfterClaim(t *testing.T) {
+	app, _ := startApp(t, server(t, 134))
+	dir := filepath.Join(app.dir, "builds")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	app.push = func(v View) {
+		if v.Busy {
+			app.mu.Lock()
+			app.playing = &updater.Channel{}
+			app.mu.Unlock()
+		}
+	}
+	app.DeleteVersions()
+	if _, err := os.Stat(dir); err != nil || app.View().Busy || !app.View().Bad {
+		t.Fatal("deleted an active version or left busy")
+	}
+}
+
+// The end-to-end shell fixture is unavailable on Windows. Install its files
+// without launching them so the offline assertion also runs there.
+func TestOfflineReady(t *testing.T) {
+	app, folder := startApp(t, server(t, 134))
+	h := cupHeader()
+	h["protocol"] = 134
+	writeReplay(t, filepath.Join(folder, "game.rrep"), h)
+	app.Refresh()
+	if len(app.builds) != 1 {
+		t.Fatal("no build")
+	}
+	b := &app.builds[0]
+	c := app.channel(b)
+	if err := c.CheckBuild(b.manifest()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Update(nil); err != nil {
+		t.Fatal(err)
+	}
+	checkOfflineReady(t, app)
+}
+
+func checkOfflineReady(t *testing.T, app *App) {
+	t.Helper()
+	// A missing file returns 404 (unpublished), not a network outage.
+	offline := httptest.NewServer(nil)
+	offline.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", offline.URL)
+	again := NewApp(filepath.Dir(app.dir))
+	again.Refresh()
+	if v := again.View(); len(v.Rows) != 1 || v.Rows[0].State != "Ready" || v.Bad {
+		t.Fatalf("offline: %+v", v)
 	}
 }

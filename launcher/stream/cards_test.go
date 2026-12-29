@@ -150,7 +150,22 @@ func TestCardsCheckedBeforeAStream(t *testing.T) {
 		t.Fatal(what, e.cardsNote)
 	}
 	keys("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
-	go e.runCards(twitch.URL)
+	e.set.Mode = modeCast
+	if k, _ := e.cardKeys(); k != (cardKeys{}) {
+		t.Fatal("Cast must not send even the empty key check")
+	}
+	e.set.Mode = modePlay
+	if _, err := unprotect("!"); err != nil { // Windows protects saved secrets
+		e.set.CardsSecret = "!"
+		go e.runCards(twitch.URL)
+		wait("unreadable secret", func() bool { return strings.Contains(e.cardsNote, "Enter it again") && !e.cardsGood })
+		if sent.Load() != 0 {
+			t.Fatal("tried an unreadable secret")
+		}
+		keys("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
+	} else {
+		go e.runCards(twitch.URL)
+	}
 	wait("wrong keys must say so", func() bool { return strings.Contains(e.cardsNote, "secret") && !e.cardsGood })
 	keys("abcdefghijklmnopqrstuvwxyz0123")
 	wait("new keys are tried at once", func() bool { return e.cardsNote == "" && e.cardsGood })
