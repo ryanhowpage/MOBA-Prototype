@@ -113,7 +113,19 @@ const ACTIONS := [
 	["spectate_pan_right", "Pan Camera Right", "Spectator", "spectate"],
 	["spectate_director", "Auto Director", "Spectator", "spectate"],
 	["spectate_vision", "Vision (All Teams / Each Team)", "Spectator", "spectate"],
-	["spectate_gold_graph", "Gold Graph", "Spectator", "spectate"],
+	["spectate_gold_graph", "Gold Graph (Gold Story In The Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_team", "Team Stats (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_player", "Player Card (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_duel", "Head To Head (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_damage", "Damage (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_sources", "Gold Sources (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_stands", "As It Stands (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_tower", "How It Works: Buy Back A Tower (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_ordnance", "How It Works: Team Ordnance (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_pool", "How It Works: Team Gold Pool (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_delta", "How It Works: The Delta (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_draft", "How It Works: Pick And Ban (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_voyagers", "Voyager Stats (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_camera_1", "Saved Camera 1", "Spectator", "spectate"],
 	["spectate_camera_2", "Saved Camera 2", "Spectator", "spectate"],
 	["spectate_camera_3", "Saved Camera 3", "Spectator", "spectate"],
@@ -176,10 +188,6 @@ static func capture_defaults() -> void:
 ## build doesn't have yet is skipped everywhere).
 static func rows() -> Array:
 	return ACTIONS.filter(func(row): return InputMap.has_action(row[0]))
-
-
-static func actions() -> Array:
-	return rows().map(func(row): return row[0])
 
 
 static func label_of(action: String) -> String:

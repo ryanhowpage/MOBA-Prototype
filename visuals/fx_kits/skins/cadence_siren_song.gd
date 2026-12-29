@@ -89,7 +89,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			Sea.pool(root, WATER, 1.45 * sc, 1.5, {"thick": 0.62})
 			Sea.splash(root, WATER, Vector3(0, 0.15, 0), 1.0 * sc, 14, 0.22)
 			_winds(root, Color(TIDE[1]), Color(ROSE[1]), 0.7 * sc, 1.8 * sc, 0.9)
-			if AbilityFx._ok(src) and src != u:
+			if AbilityFx.viewer_sees(src) and src != u:
 				SwarmFx.fly(src.global_position, u, int(u.team), Sea.fish(), FISH, FIN, 5, 0.75, 0.42, 1.0)
 	return true
 

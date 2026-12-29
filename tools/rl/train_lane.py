@@ -27,7 +27,9 @@ def make_policy(env, seed, log_dir=None, gamma=0.99, gae_lambda=0.95,
                policy_kwargs={"net_arch": list(net), "activation_fn": torch.nn.ReLU})
 
 
-NEW_ACTION_LIKE = "last_hit"
+# The older action whose odds a new one starts from, and how much rarer or more common it is
+# than that. spell_hit does what last_hit does and more, so it takes over from the start.
+NEW_ACTIONS = {"step_up": ("advance", -2.), "spell_hit": ("last_hit", 2.)}
 
 
 def initialize_policy(model, path):
@@ -66,10 +68,11 @@ def initialize_policy(model, path):
         for index, (layer, params) in enumerate(zip(layers, actor["layers"])):
             weights, bias = params["w"], params["b"]
             if index == 2 and new_actions:
-                # A new action starts as a rarer choice wherever the policy already last-hits.
-                like = source["actions"].index(NEW_ACTION_LIKE)
-                weights = np.hstack([weights, np.repeat(weights[:, [like]], len(new_actions), axis=1)])
-                bias = np.append(bias, [bias[like] - 2.] * len(new_actions))
+                # A new action starts out where the policy picks the one it resembles.
+                old, shift = zip(*(NEW_ACTIONS.get(name, ("last_hit", -2.)) for name in new_actions))
+                like = [source["actions"].index(name) for name in old]
+                weights = np.hstack([weights, weights[:, like]])
+                bias = np.append(bias, bias[like] + shift)
             if index == 0:
                 weights = weights / actor["std"][:, None]
                 bias = bias - actor["mean"] @ weights
@@ -227,9 +230,9 @@ def main():
     parser.add_argument("--port", type=int, default=11008)
     parser.add_argument("--seed", type=int, default=17)
     pool = parser.add_mutually_exclusive_group()
-    pool.add_argument("--matchups", nargs="+", choices=PAIRS, default=PAIRS,
+    pool.add_argument("--matchups", nargs="+", choices=PAIRS, default=PAIRS, metavar="BLUE,RED",
                       help="Ordered blue,red pairs to sample per episode (default: all pairs)")
-    pool.add_argument("--matchup", choices=PAIRS,
+    pool.add_argument("--matchup", choices=PAIRS, metavar="BLUE,RED",
                       help="Use one pair and randomize its sides as in earlier runs")
     parser.add_argument("--rule-share", type=float, default=0.3,
                         help="Probability of a rule opponent when snapshots are available")
@@ -285,7 +288,7 @@ def main():
     except OSError:
         raise SystemExit("Another trainer is still running on these ports")
     torch.set_num_threads(1)
-    directory = args.resume or ROOT / ".rl-runs" / datetime.now(timezone.utc).strftime("%Y-%m-%d/%H%M%S")
+    directory = args.resume or ROOT / ".rl-runs" / datetime.now(timezone.utc).strftime(f"%Y-%m-%d/%H%M%S-{args.port}")
     directory.mkdir(parents=True, exist_ok=bool(args.resume))
     if (directory / "STOP").exists():
         parser.error("Remove STOP before resuming")

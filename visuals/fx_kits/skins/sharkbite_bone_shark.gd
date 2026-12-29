@@ -8,7 +8,6 @@ const SILT := [Color("7A6A54"), Color("F2E8D2")]
 const AMBER := ["9A4E08", "FFA83A", "FFF2D0"]
 const IVORY := Color("B89A68")
 const IVORY_LIT := Color("FFF8E6")
-const CHAIN := Color("8A5A38")
 
 static var _spear: ArrayMesh
 
@@ -125,11 +124,12 @@ func dash(u, rec: Dictionary) -> bool:
 	var f := PilotFx.dash(u, 0.0)
 	if f != null:
 		RayFx.light(f, AMBER, [[Vector3(0.18, 0.15, 0.3), Vector3(0.7, 0.35, -2.0), 0.4, 0.0], [Vector3(-0.18, 0.15, 0.3), Vector3(-0.7, 0.35, -2.0), 0.4, 0.0]], 60.0, {"flow": 11.0, "foot": 0.05, "tip": 0.75, "taper": -0.4, "boil": 1.5})
-		PilotFx.path(f, 0.65, func(root: Node3D, way: Vector3, n: int) -> void:
-			var side := way.cross(Vector3.UP)
+		PilotFx.path(f, 0.65, func(root: Node3D, _way: Vector3, n: int) -> void:
+			# PilotFx.path already points local +Z along the dash.
+			var side := Vector3.LEFT
 			PuffFx.burst(root, SILT[0], SILT[1], [[side * 0.2 + Vector3(0, 0.15, 0), side * 1.5 + Vector3(0, 1.2, 0), 0.75, 0.0], [-side * 0.2 + Vector3(0, 0.15, 0), -side * 1.5 + Vector3(0, 1.2, 0), 0.75, 0.02]], 0.7, 0.45, {"rise": -0.3})
 			if n % 2 == 0:
-				Finds.stand(root, _fin(), [[Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3.ONE * 0.75), Vector3.ZERO), 0.02]], 0.4)
+				Finds.stand(root, _fin(), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.75), Vector3.ZERO), 0.02]], 0.4)
 			else:
 				Finds.stand(root, Finds.rib(), [[Transform3D(Basis(Vector3.UP, atan2(side.x, side.z)) * Basis.from_scale(Vector3.ONE * 0.7), side * 0.5), 0.0], [Transform3D(Basis(Vector3.UP, atan2(-side.x, -side.z)) * Basis.from_scale(Vector3.ONE * 0.7), -side * 0.5), 0.0]], 0.45), 1.0)
 	SkinKit.painting = was

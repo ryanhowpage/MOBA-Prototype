@@ -52,6 +52,15 @@ func _ready() -> void:
 		t._refresh_ability(k)
 	t.recalculate_stats()
 
+	# Remove Bots detaches the caster before the end-of-frame free.
+	var removed_caster := voyager("truss", Game.TEAM_BLUE, Vector3.ZERO)
+	TrussKit._drop_keystone(removed_caster, t.abilities.R, Vector3.ZERO)
+	var landing := get_child(-1) as Timer
+	remove_child(removed_caster)
+	landing.timeout.emit()
+	check(TrussBuild.of(removed_caster, "pylon").is_empty(), "E119 removed bot leaves no Keystone")
+	removed_caster.free()
+
 	# Q: two turrets at once; a third replaces the oldest.
 	cast(t, "Q", Vector3(-2, 0, 3))
 	await wait(0.05)
@@ -202,6 +211,11 @@ func _ready() -> void:
 	cast(t, "E", Vector3(10, 0, 10))
 	await wait(t.abilities["E"].arm_time + 0.1)
 	var m: TripwireMine = TripwireMine.of(t)[0]
+	m.blind_time = 0.1
+	m._simulate(0.05)
+	check(is_equal_approx(m.blind_time, 0.05), "Tripwire counts down a blind")
+	m._simulate(0.1)
+	check(m.blind_time == 0.0, "Tripwire recovers when the blind expires")
 	minion.global_position = m.global_position
 	await wait(0.2)
 	check(is_instance_valid(m) and m.alive, "a minion doesn't set off a mine")
@@ -318,6 +332,10 @@ func _ready() -> void:
 	cast(t, "Q", t.global_position)
 	await wait(0.6)
 	check(t.max_hp > base_hp, "Dug In adds health before death")
+	var before_cs := foe.cs
+	for build in TrussBuild.of(t, "turret"):
+		build.die(foe)
+	check(foe.cs == before_cs, "destroying a turret does not award minion score")
 	t.die(null)
 	check(t.passive_stacks == 0 and is_equal_approx(t.max_hp, base_hp), "Dug In releases its bonus immediately on death")
 

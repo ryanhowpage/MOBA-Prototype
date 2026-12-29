@@ -23,6 +23,12 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
 const SOUND_KINDS := ["attack", "monolith_cue", "ruin_recapture", "channel_start", "channel_cancel"]
+## Sound-only events use the existing effect envelope. Only the controlling
+## peer receives personal cues. Positional cues use sight at the instant of
+## the event, before a dying unit can disappear from the next snapshot.
+const PERSONAL_SOUNDS := ["level_up", "skill_learn", "item_buy", "item_sell", "respawn"]
+const POSITIONAL_SOUNDS := ["ward_place", "ward_destroyed", "hit", "hit_champion", "hit_structure", "shield_break"]
+
 ## Events only the server sends, for things puppets can't show on their own:
 ## a lane minion dying (its puppet just vanishes from the snapshot). Offline
 ## the unit already showed them, so _on_fx ignores these.
@@ -119,10 +125,6 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		play(describe(kind, unit, pos, info))
 
 
-## The effect for a Game.fx event as a plain dictionary: e (kind), unit, src
-## (who it came from), tgt (passive target), x/z (where), st (recipe key), ak
-## (ability kind), px/pz (aim point), dur, rng, dl (duration, range, delay).
-## Units stay objects here; encode() turns them into net ids.
 ## The Voyager whose ability `a` is (one of its ranked copies), or null.
 static func owner_of(a) -> Object:
 	if a == null:
@@ -152,6 +154,10 @@ static func burst_info(caster, a: AbilityData, key: String) -> Dictionary:
 	return out
 
 
+## The effect for a Game.fx event as a plain dictionary: e (kind), unit, src
+## (who it came from), tgt (passive target), x/z (where), st (recipe key), ak
+## (ability kind), px/pz (aim point), dur, rng, dl (duration, range, delay).
+## Units stay objects here; encode() turns them into net ids.
 static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dictionary:
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
@@ -291,9 +297,6 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			if info.has("dur"):
 				# Roots that last the ability's duration (Drill Anchor).
 				ev["dur"] = float(info["dur"])
-		if kind == "buffed" and a.kind == "sight_boost":
-			# Ground Track: puppets need the bonus to draw the wider sight.
-			ev["sb"] = a.sight_bonus
 		# A hook that latched onto a wall and pulls its caster there (Tow Line).
 		if kind == "hooked" and info.get("terrain", false):
 			ev["tr"] = true
@@ -450,6 +453,11 @@ static func _cast_landing(c: Champion, a: AbilityData, point: Vector3) -> Vector
 
 
 ## Match the server's visibility rules for local games and team-fog spectators.
+static func needs_unit_sight(kind: String, u) -> bool:
+	return kind in ["cast", "buffed", "passive", "ability_hit", "spell_hit", "band_hit", "healed", "stunned", "shielded"] \
+		and is_instance_valid(u) and u is Champion and (u.alive or kind in ["cast", "buffed", "passive"])
+
+
 static func _event_seen(ev: Dictionary) -> bool:
 	var viewer := Game.viewer_team()
 	var kind: String = ev.get("e", "")
@@ -479,6 +487,10 @@ static func _event_seen(ev: Dictionary) -> bool:
 	# These casts already separate the unseen takeoff from the landing.
 	if kind == "cast" and style in ["summit:E", "bivouac:E", "null:R"]:
 		return true
+	if GeyserFx.is_ground_event(ev):
+		return Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z))
+	if needs_unit_sight(kind, u):
+		return Game.can_see(viewer, u)
 	if ev.has("x") and Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z)):
 		return true
 	if (kind == "monolith_cue" and style == "q_hum") or (kind == "npc_move" and ev.get("mv") == "dive") or (ev.get("mv") == "hauler_slam" and u is SalvageHauler):
@@ -488,6 +500,15 @@ static func _event_seen(ev: Dictionary) -> bool:
 
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary, pose_already_played := false) -> void:
+	# Players receive already clipped stretches. Local matches and spectators
+	# have the whole line and must clip it before the endpoint visibility gate.
+	if ev.get("pe") in ["line", "line_erupt"] and GeyserFx.is_crackline(ev) and not (Game.vision is ClientVision and not Game.spectating):
+		var viewer := Game.viewer_team()
+		var caster = ev.get("unit")
+		if viewer >= 0 and (not is_instance_valid(caster) or caster.team != viewer):
+			for part in GeyserFx.visible_lines(ev, viewer, caster):
+				AbilityFx.passive(part)
+			return
 	if not _event_seen(ev):
 		return
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
@@ -521,9 +542,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
-			if tu != null and is_instance_valid(tu):
-				var to: Vector3 = tt.global_position if AbilityFx.viewer_sees(tt) else Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
-				TrussFx.bolt(tu, tt if AbilityFx.viewer_sees(tt) else null, to)
+			TrussFx.bolt(tu, tt, Vector3(ev.x, 0.0, ev.z) if ev.has("x") and ev.has("z") else Vector3.INF)
 		"truss_wall_spent":
 			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
@@ -583,10 +602,6 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if not pose_already_played:
 				_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
-			var bu = ev.get("unit")
-			# (Offline the unit already has it; applying it again changes nothing.)
-			if ev.has("sb") and bu != null and is_instance_valid(bu) and bu.has_method("apply_sight_bonus"):
-				bu.apply_sight_bonus(float(ev["sb"]), float(ev.get("dur", 0.0)))
 			AbilityFx.buff(ev)
 		"pickup":
 			Pickup.on_event(ev)
@@ -594,6 +609,9 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			AbilityFx.impact(ev)
 		"passive":
 			var pu = ev.get("unit")
+			if ev.get("pe") == "paint" and pu is Champion \
+					and is_instance_valid(pu.model) and pu.model.has_method("on_paint"):
+				pu.model.on_paint()
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				pu.passive_alternate = int(ev["ch"]) == 1
 			# Coil's Polarity: other players' Coil shows its charged look from
@@ -614,12 +632,6 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				var belt = pu.get("belt")
 				if belt != null and is_instance_valid(belt):
 					belt.apply_event(ev)
-			# Sable's mark count on a puppet target (the snapshot says marks are on).
-			var mt = ev.get("tgt")
-			if mt != null and is_instance_valid(mt) and mt.get("puppet") == true:
-				match ev.get("pe", ""):
-					"marks":
-						StackMarks.note_shown(mt, int(ev.get("n", 0)), float(ev.get("dur", 0.0)))
 			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
 			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				if ev.get("pe", "") == "spellblade":

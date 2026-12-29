@@ -59,6 +59,14 @@ func _press(from: Node, text: String) -> bool:
 	return false
 
 
+## The shown button with that text, or null.
+func _button(from: Node, text: String) -> Button:
+	for b: Button in from.find_children("*", "Button", true, false):
+		if b.text == text and b.is_visible_in_tree():
+			return b
+	return null
+
+
 func _says(from: Node, text: String) -> bool:
 	return from.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text.contains(text))
 
@@ -108,9 +116,16 @@ func _run() -> void:
 		return
 	_check(_says(screen, "K7RQ4M") and screen.room_text().begins_with("Give your code"), "the waiting room shows the code")
 	_check(CaptainDrafts.current == _page.drafts and not CaptainDrafts.playing(), "invites can still pop up here")
+	var invite := Button.new()
+	screen._room.add_child(invite)
+	screen._open_friends(invite)
+	var popups := screen.find_children("*", "PopupMenu", true, false).filter(func(p): return p.visible)
 	_service.foe_joins()
 	await _look()
 	_check(_says(screen, "Driftwood") and _says(screen, "Not Ready"), "the other captain shows up")
+	_check(not popups.is_empty() and is_instance_valid(popups[0]) and popups[0].visible, "D62 invitation survives a room update")
+	if not popups.is_empty() and is_instance_valid(popups[0]):
+		popups[0].hide()
 	_service.state.captains[1].ready = true
 	await _look()
 	await _press(screen, "Ready")
@@ -135,6 +150,17 @@ func _run() -> void:
 	await _look()
 	_check(_service.calls[-1] == ["/K7RQ4M", {"hover": ids[1]}] and screen._lock.text.begins_with("Ban ") and not screen._lock.disabled, "the service hears what you look at")
 	_check(screen.board.steps[1].team == 1 and screen.board.hover == ids[1], "and your step shows it")
+	var overlay := RankedClient.instance(get_tree()).overlay
+	overlay._bar.show()
+	_check(screen._fit.position.y >= overlay.menu_room(), "D59 score clears queue bar")
+	overlay._bar.hide()
+	screen.board._search.grab_focus()
+	var enter := InputEventKey.new()
+	enter.pressed = true
+	enter.keycode = KEY_ENTER
+	screen._input(enter)
+	_check(screen.board._search.has_focus() and not screen._lock.disabled, "D57 search Enter leaves the choice unlocked")
+	screen.board._search.release_focus()
 	_service.slow = 12
 	_service.overlaps.clear()
 	await _press(screen, screen._lock.text)
@@ -160,6 +186,11 @@ func _run() -> void:
 	_check(screen._plans.item_count == 2, "only plans for this format are offered")
 	screen.open_plan("Red Plan")
 	_check(screen.board.extra_team == 1 and _says(screen._plan_panel, "Stay safe"), "the plan opens in your column")
+	screen._fill_plans()
+	_check(screen._plans.get_item_text(screen._plans.selected) == "Red Plan", "D61 active plan stays selected")
+	screen._seen_turn = -1
+	screen._draw_live()
+	_check(screen._plan_panel.is_visible_in_tree(), "D60 plan visible on first refresh of turn")
 	screen.open_plan("")
 	_check(screen._plan_panel == null, "and closes")
 
@@ -183,6 +214,26 @@ func _run() -> void:
 		_service.lock(ids[i])
 	await _look()
 	_check(screen._after.visible and _says(screen, "Game 1 Draft Complete") and _says(screen, "Bot Sims") and _says(screen, "Series · First To 2"), "the draft is complete")
+	# Three ways to settle it (docs/guides/draft-tool.md).
+	_check(_says(screen, "Play It Yourselves") and _says(screen, "these six Voyagers") and _button(screen, "Load Into Custom Match") != null and _button(screen, "Watch Bots Play It") != null, "play it, watch bots play it, or say who won")
+	_service.state["match"] = {"by": 1.0, "bots": false, "playing": false}
+	await _look()
+	_check(_says(screen, "Driftwood opened the custom match.") and _button(screen, "Join The Lobby") != null and _button(screen, "Watch Bots Play It").disabled, "the other captain's lobby can be joined, and only that one")
+	_service.state["match"].playing = true
+	await _look()
+	_check(_says(screen, "The match is being played.") and _button(screen, "Join The Match") != null, "a running match says so")
+	_service.state["match"] = {"by": 0.0, "bots": true, "playing": false}
+	await _look()
+	_check(_says(screen, "You opened it. The bots start when one of you presses Watch Bots.") and _button(screen, "Load Into Custom Match").disabled, "so does a bot match")
+	_service.state.you = -1.0
+	await _look()
+	_check(_button(screen, "Watch The Match") != null and _button(screen, "Say Who Won") == null, "someone watching can watch the match but settles nothing")
+	_service.state.you = 0.0
+	_service.state["match"] = null
+	await _look()
+	_check(_button(screen, "Load Into Custom Match") != null and not _button(screen, "Load Into Custom Match").disabled, "a closed lobby opens both ways again")
+
+	await _press(screen, "Say Who Won")
 	await _press(screen, "Driftwood Won")
 	_check(_says(screen, "You said Driftwood won. Waiting for Driftwood to agree."), "you say who won")
 	_service.state.claim = {"by": 1.0, "winner": 0.0}

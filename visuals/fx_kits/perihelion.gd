@@ -52,6 +52,8 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			# The slingshot: one flare throws her out and falls where she lands.
 			var aim := AbilityFx.aim_dir(ev, u) * float(ev.get("rng", 5.0))
 			var way := AbilityFx.cast_landing(ev, root.global_position + aim) - root.global_position
+			if not Game.viewer_sees_landing(u.team, root.global_position + way):
+				way = aim.normalized() * 1.25
 			if way.length_squared() < 0.0001:
 				return
 			var side := way.normalized().cross(Vector3.UP) * 0.5

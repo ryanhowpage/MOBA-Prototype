@@ -172,7 +172,7 @@ class Seen extends Node:
 
 
 ## A band of light left along the way something moved.
-class Ribbon extends Node3D:
+class Ribbon extends SkinKit.Trail:
 	var lead: Node3D
 	var side := 1.0
 	var colors: Array = []
@@ -181,7 +181,7 @@ class Ribbon extends Node3D:
 	var _t := 0.0
 	var _done := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if is_instance_valid(lead) and not lead._done and lead.target != null:
 			var u = lead.target

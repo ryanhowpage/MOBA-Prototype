@@ -138,9 +138,18 @@ static func dress_mine(u: Node3D) -> Node3D:
 ## trailing green motes and falling amber sparks, riding a faint crackling
 ## arc. It homes on the target as it moves and bursts on arrival. Online,
 ## puppets get the same call from the "truss_bolt" event (fx_director).
-static func bolt(turret, target, to: Vector3) -> void:
-	if turret == null or not is_instance_valid(turret):
+## `to` is where the target stood: a bolt that kills hides its target at
+## once, and the turret's own team saw it there when the bolt left.
+static func bolt(turret, target, to := Vector3.INF) -> void:
+	if not AbilityFx.viewer_sees(turret):
 		return
+	if AbilityFx.viewer_sees(target):
+		to = target.global_position
+	else:
+		if to == Vector3.INF or turret.team != Game.viewer_team() or not Game.viewer_sees_landing(-1, to) \
+				or (is_instance_valid(target) and target.alive):
+			return
+		target = null
 	turret.set_meta("truss_aim", target)
 	turret.set_meta("truss_fire_ms", Time.get_ticks_msec())
 	var anim := StructureAnim.on(turret.get_node_or_null("TrussLook")) as TrussAnim
@@ -155,9 +164,11 @@ static func bolt(turret, target, to: Vector3) -> void:
 	# Homes on the target only while the viewer sees it; once it is hidden
 	# (stealth, fog) or gone, the bolt keeps to the last place it was seen.
 	var seen_at := [to + Vector3(0, 0.9, 0)]
+	var tracked: WeakRef = weakref(target) if is_instance_valid(target) else null
 	var chest := func() -> Vector3:
-		if target != null and AbilityFx.viewer_sees(target):
-			seen_at[0] = target.global_position + Vector3(0, 0.9, 0)
+		var unit = tracked.get_ref() if tracked != null else null
+		if AbilityFx.viewer_sees(unit):
+			seen_at[0] = unit.global_position + Vector3(0, 0.9, 0)
 		return seen_at[0]
 	var hit: Vector3 = chest.call()
 	var travel := clampf(muzzle.distance_to(hit) / 22.0, 0.1, 0.3)

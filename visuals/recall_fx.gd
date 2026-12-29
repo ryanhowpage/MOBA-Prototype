@@ -169,9 +169,10 @@ func _process(delta: float) -> void:
 	if _on and not _departed:
 		_progress = progress()
 	var target := 1.0 if _on and not _departed else 0.0
+	var was := _fade
 	_fade = move_toward(_fade, target, FADE_RATE * delta)
 	_delta = delta
-	if _built:
+	if _built and (_fade > 0.0 or was > 0.0):
 		_draw()
 
 
@@ -246,16 +247,6 @@ func _draw() -> void:
 	_ring.set_shader_parameter("alpha", _fade)
 
 
-## How strongly the Voyager's own channel shows now, 0 to 1.
-func channel_level() -> float:
-	return _rite.level if _built and _fade > 0.0 else 0.0
-
-
-## True while the Voyager's own channel layer is drawn.
-func channel_shown() -> bool:
-	return _built and _rite.visible
-
-
 func _stop_sound() -> void:
 	if _sound != null and is_instance_valid(_sound):
 		_sound.queue_free()
@@ -303,7 +294,7 @@ func _on_departed() -> void:
 static func teleport_start(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	var r := _of(u)
-	var is_online: bool = r != null and r.online
+	var is_online := _online(r)
 	if r != null:
 		r.begin_teleport(ev.get("tk", "base"), ev.get("dur", 3.0))
 	var land := Vector3(ev.get("px", ev.get("x", 0.0)), 0.0, ev.get("pz", ev.get("z", 0.0)))
@@ -335,7 +326,7 @@ static func depart(ev: Dictionary) -> void:
 	if r != null:
 		r._on_departed()
 	var pos := Vector3(ev.get("x", 0.0), 0.0, ev.get("z", 0.0))
-	var is_online: bool = r != null and r.online
+	var is_online := _online(r)
 	if not _seen_at(u, pos, is_online):
 		return
 	var rec := recipe_for(u) if AbilityFx._ok(u) else FxCatalog.recipe("")
@@ -362,7 +353,7 @@ static func arrive(ev: Dictionary) -> void:
 	if r != null:
 		r._on_departed()
 	var pos := Vector3(ev.get("x", 0.0), 0.0, ev.get("z", 0.0))
-	var is_online: bool = r != null and r.online
+	var is_online := _online(r)
 	if not _seen_at(u, pos, is_online):
 		return
 	var rec := recipe_for(u) if AbilityFx._ok(u) else FxCatalog.recipe("")
@@ -400,10 +391,16 @@ static func _of(u) -> RecallFx:
 	return u.get_node_or_null("RecallFx") as RecallFx
 
 
-## Whether the local player's team can see `pos`. Online the server already
-## left out what the team can't see, so anything that arrives is seen.
+## Whether this client plays the sounds itself: a caster it doesn't know has no
+## RecallFx to say so, and spectators and replays use the offline vision.
+static func _online(r: RecallFx) -> bool:
+	return Game.vision is ClientVision or (r != null and r.online)
+
+
+## Trust a known online caster's filtered event. Anonymous moments and
+## team spectators still require sight of the event position.
 static func _seen_at(u, pos: Vector3, is_online: bool) -> bool:
-	return is_online or _seen_point(u, pos)
+	return (is_online and not Game.spectating and is_instance_valid(u)) or _seen_point(u, pos)
 
 
 ## Whether the local player's team can see `pos` (always, for `u`'s team).

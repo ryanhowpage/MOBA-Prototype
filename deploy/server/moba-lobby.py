@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """List game instances and allocate one systemd service per extra match."""
+import errno
 import hmac
 import json
 import math
 import os
 import re
+import socket
 import tempfile
 import subprocess
 import threading
@@ -234,7 +236,69 @@ class Lobby:
                               check=False, timeout=3).returncode == 0
 
 
+# These services are installed separately. Keep the same limits on both.
+class LimitedHTTPServer(ThreadingHTTPServer):
+    per_address = 20
+    read_limit = 10
+
+    def __init__(self, *args, **kwargs):
+        self.guard = threading.Lock()
+        self.active = {}
+        self.reading = {}
+        super().__init__(*args, **kwargs)
+
+    def get_request(self):
+        try:
+            return super().get_request()
+        except OSError as exc:
+            if exc.errno in (errno.EMFILE, errno.ENFILE):
+                time.sleep(0.2)
+            raise
+
+    def verify_request(self, request, address):
+        # Reserve before ThreadingHTTPServer starts a worker.
+        with self.guard:
+            if sum(ip == address[0] for ip in self.active.values()) >= self.per_address:
+                return False
+            self.active[request] = address[0]
+            self.reading[request] = time.monotonic() + self.read_limit
+            return True
+
+    def shutdown_request(self, request):
+        with self.guard:
+            self.active.pop(request, None)
+            self.reading.pop(request, None)
+        super().shutdown_request(request)
+
+    def input_complete(self, request):
+        # Match allocation and bracket actions can take longer than input.
+        with self.guard:
+            return time.monotonic() < self.reading.pop(request, 0)
+
+    def service_actions(self):
+        now = time.monotonic()
+        with self.guard:
+            for request, deadline in list(self.reading.items()):
+                if now >= deadline:
+                    del self.reading[request]
+                    try:
+                        request.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            pass  # Client disconnected or the input deadline closed the socket.
+
+    def log_message(self, *_):
+        pass  # The Spectator app asks every 5 seconds; allocations are printed below.
+
     def send_json(self, status, body):
         encoded = json.dumps(body).encode()
         self.send_response(status)
@@ -244,6 +308,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(encoded)
 
     def do_GET(self):
+        if not self.server.input_complete(self.connection):
+            return
         if self.path == "/v1/health":
             self.send_json(200, {"ok": True})
         elif self.path == "/v1/matches":
@@ -263,8 +329,12 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "-1"))
             if not 0 < length <= 2048:
                 raise Refusal(400, "Invalid Body Length")
-            self.connection.settimeout(5)
-            body = json.loads(self.rfile.read(length))
+            raw = self.rfile.read(length)
+            if not self.server.input_complete(self.connection):
+                return
+            if len(raw) != length:
+                raise Refusal(400, "Incomplete Body")
+            body = json.loads(raw)
             if isinstance(body, dict) and {"event_match", "ranked_match"} & body.keys() and not event_auth:
                 raise Refusal(403, "Event Key Required")
             if not event_auth:
@@ -284,6 +354,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("", int(os.environ.get("PORT", 7780))), Handler)
+    server = LimitedHTTPServer(("", int(os.environ.get("PORT", 7780))), Handler)
     server.lobby = Lobby(os.environ)
     server.serve_forever()

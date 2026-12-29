@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !studio
 
 // Off Windows the launcher has no window: it runs the same update logic from
 // the command line, which is how the tests drive it.
@@ -26,7 +26,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "unknown channel", *channel)
 		os.Exit(2)
 	}
-	if err := c.Check(nil); err != nil {
+	if err := c.Check(); err != nil {
 		fmt.Fprintln(os.Stderr, "check:", err)
 		os.Exit(1)
 	}

@@ -26,7 +26,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.1.0"
+const Version = "1.1.2"
 
 // private reports whether a channel needs the tester code. vtest is the
 // Voyager Test channel: DEV plus unreleased Voyagers, for playing them against
@@ -58,10 +58,10 @@ type View struct {
 	Bad      bool         `json:"bad"`
 	Percent  float64      `json:"percent"`
 	Version  string       `json:"version"`
-	App      string       `json:"app"` // "" for the launcher, "spectator" for the Spectator app
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
+	ReplaceCode  bool `json:"replaceCode"`
 	// Crash asks about a crash report; nil when there is nothing to ask.
 	Crash *CrashView `json:"crash"`
 }
@@ -70,7 +70,6 @@ type View struct {
 // button there would do, "" while it isn't known yet.
 type VersionRow struct {
 	ID    string `json:"id"`
-	Label string `json:"label"`
 	State string `json:"state"`
 }
 
@@ -95,15 +94,16 @@ type App struct {
 	channelIDs  []string
 	channels    map[string]*updater.Channel
 	view        View
-	checkErr    map[string]error
 	rows        map[string]string // version list states by channel, guarded by mu
 	othersBusy  bool              // checkOthers is running, guarded by mu
 	othersAgain bool              // and should run once more when it's done
 	betaCode    string
-	push        func(View)  // sends the view to the window
-	runMu       sync.Mutex  // guards the last-run record on disk
-	crash       crashReport // what Send Report would send, guarded by mu
-	crashQueue  []pendingCrash
+	push        func(View) // sends the view to the window
+	// launchArgs are added to gameArgs when the game starts, if set.
+	launchArgs func() []string
+	runMu      sync.Mutex  // guards the last-run record on disk
+	crash      crashReport // what Send Report would send, guarded by mu
+	crashQueue []pendingCrash
 	// noCrashReports is Don't Ask Again, guarded by mu.
 	noCrashReports bool
 }
@@ -142,7 +142,7 @@ func baseURL(dir string) string {
 func NewApp(dir string) *App {
 	a := &App{
 		channelIDs: appChannels(), dir: dir, manifestTimeout: 8 * time.Second, quietInterval: 5 * time.Minute,
-		repair: map[string]bool{}, channels: map[string]*updater.Channel{}, checkErr: map[string]error{}, rows: map[string]string{},
+		repair: map[string]bool{}, channels: map[string]*updater.Channel{}, rows: map[string]string{},
 	}
 	a.accounts = newAccountClient(dir)
 	a.view.Player = a.accounts.Player
@@ -166,12 +166,13 @@ func NewApp(dir string) *App {
 	if a.channels[p.Channel] != nil && private(p.Channel) && a.betaCode != "" {
 		a.view.Channel = p.Channel
 	}
-	a.view.Version, a.view.App = appVersion(), appFlavor()
+	a.view.Version = appVersion()
 	return a
 }
 
 func (a *App) setBetaCode(code string) {
 	if code != a.betaCode {
+		a.view.ReplaceCode = false
 		a.revision++
 		for id := range a.rows {
 			if private(id) && id != a.view.Channel {
@@ -235,7 +236,7 @@ func (a *App) EnterCode(code string) {
 		return
 	}
 	defer a.channelMu.Unlock()
-	if a.View().Player.ID != "" {
+	if v := a.View(); v.Player.ID != "" && !v.ReplaceCode {
 		return
 	}
 	code = strings.ToLower(strings.TrimSpace(code))
@@ -253,7 +254,7 @@ func (a *App) EnterCode(code string) {
 	}) {
 		return
 	}
-	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
+	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), Client: updater.TimedClient(a.manifestTimeout), BaseURL: a.channels["beta"].BaseURL}
 	var m updater.Manifest
 	err := probe.FetchJSON("channels/"+probe.ServerPath()+"/manifest.json", &m)
 	if err == nil && m.Channel != probe.ID {
@@ -302,7 +303,7 @@ func (a *App) snapshot() View {
 	v.Versions = nil
 	for _, id := range a.channelIDs {
 		if !private(id) || a.betaCode != "" {
-			v.Versions = append(v.Versions, VersionRow{id, updater.Label(id), a.rows[id]})
+			v.Versions = append(v.Versions, VersionRow{id, a.rows[id]})
 		}
 	}
 	return v
@@ -376,7 +377,7 @@ func (a *App) checkOthersOnce() {
 		if skip {
 			continue
 		}
-		err := probe.Check(nil)
+		err := probe.Check()
 		state := rowState(probe, err, c.Running())
 		a.mu.Lock()
 		// Revalidate and publish in the same critical section. A transient
@@ -396,19 +397,28 @@ func (a *App) checkOthersOnce() {
 }
 
 // Start runs the self-update check, then checks the picked channel.
-func (a *App) Start(selfUpdate bool) (restarting bool) {
+func (a *App) Start(selfUpdate bool) bool {
+	return a.start(selfUpdate, nil)
+}
+
+// ready runs once the current executable is safe to read for engine setup.
+func (a *App) start(selfUpdate bool, ready func()) (restarting bool) {
 	a.channelMu.Lock()
 	defer a.channelMu.Unlock()
+	var warning string
 	if selfUpdate && a.channels["main"].BaseURL != "" {
 		updater.CleanOldLauncher()
 		a.update(func(v *View) { v.Busy = true; v.Status = "Checking for updates..." })
-		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), nil)
+		ok, err := updater.SelfUpdate(a.channels["main"].BaseURL, releaseFolder(), a.manifestTimeout)
 		if ok {
 			return true
 		}
 		if err != nil {
-			a.update(func(v *View) { v.Status = "Could not update this app. Carrying on with this version." })
+			warning = "Could not update this app. Carrying on with this version."
 		}
+	}
+	if ready != nil {
+		ready()
 	}
 	a.accounts.mu.Lock()
 	var msg string
@@ -420,6 +430,9 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 	a.accounts.mu.Unlock()
 	a.syncAccountView(msg)
 	a.Refresh()
+	if warning != "" {
+		a.update(func(v *View) { v.Status = strings.TrimSpace(v.Status + " " + warning) })
+	}
 	go a.watchGame()
 	go a.watchUpdates(context.Background())
 	return false
@@ -474,7 +487,17 @@ func (a *App) Refresh() {
 		v.Bad = false
 		v.Percent = 0
 	})
-	err := c.Check(nil)
+	probe := a.probe(c)
+	err := probe.Check()
+	// A missing Voyager Test build says nothing about the DEV tester code.
+	if id == "beta" && errors.Is(err, updater.ErrNotPublished) && a.manualCode != "" {
+		a.update(func(v *View) { v.ReplaceCode = true })
+		if a.syncGrants() {
+			probe = a.probe(c)
+			err = probe.Check()
+		}
+	}
+	useCheck(c, probe)
 	result := describeCheck(c, err, c.Running())
 	a.update(func(v *View) {
 		if v.Channel == id {
@@ -499,7 +522,9 @@ func describeCheck(c *updater.Channel, err error, running bool) checkResult {
 // checked publishes the picked version and its row together, holding mu.
 func (a *App) checked(v *View, c *updater.Channel, result checkResult) {
 	have, running, err := result.have, result.running, result.err
-	a.checkErr[c.ID] = err
+	if c.ID == "beta" && (err == nil || errors.Is(err, updater.ErrNotPublished)) {
+		v.ReplaceCode = err != nil
+	}
 	a.rows[c.ID] = result.row
 	v.Installed = orText(have, "nothing yet")
 	v.Busy, v.Bad, v.Percent = false, err != nil, 0
@@ -515,7 +540,13 @@ func (a *App) checked(v *View, c *updater.Channel, result checkResult) {
 		if have != "" {
 			v.Button = "Play Installed"
 		}
-		v.CanPress = have != "" && !running
+		if have == "" {
+			if errors.Is(err, updater.ErrNotPublished) {
+				v.CanPress = false
+			} else {
+				v.Button = "Try Again"
+			}
+		}
 	case running:
 		v.Button = "Running"
 		v.Status = updater.Label(c.ID) + " is running. Updates wait until it closes."
@@ -581,7 +612,7 @@ func (a *App) quietCheck() {
 	}
 	have := probe.State().Version
 	go a.checkOthers()
-	if probe.Check(nil) != nil {
+	if probe.Check() != nil {
 		return
 	}
 	result := describeCheck(probe, nil, c.Running())
@@ -637,11 +668,12 @@ func (a *App) Press() {
 	}
 	play := v0.Button == "Play" || v0.Button == "Play Installed"
 	probe := a.probe(c)
-	check := probe.Check
+	var err error
 	if a.repair[id] {
-		check = probe.Verify
+		err = probe.Verify(nil)
+	} else {
+		err = probe.Check()
 	}
-	err := check(nil)
 	if err == nil {
 		useCheck(c, probe)
 		if len(probe.Needed) == 0 {
@@ -652,7 +684,7 @@ func (a *App) Press() {
 	// A click authorizes one action. Never turn Play into a download
 	// or a now-unnecessary install into a launch.
 	offlinePlay := play && err != nil && c.InstalledExe() != ""
-	if result.running || (err != nil && !offlinePlay) ||
+	if result.running || (err == nil && !opensHere(c)) || (err != nil && !offlinePlay) ||
 		(play && result.needed) || (!play && !result.needed) {
 		a.update(func(v *View) {
 			a.checked(v, c, result)
@@ -664,7 +696,6 @@ func (a *App) Press() {
 	}
 	if err == nil {
 		a.update(func(v *View) {
-			a.checkErr[id] = nil
 			v.Latest, v.Notes, v.News = c.Manifest.Version, c.Manifest.Notes, c.Manifest.News
 		})
 	}
@@ -691,7 +722,7 @@ func (a *App) Press() {
 			v.Installed = c.State().Version
 			a.rows[id] = "Up To Date"
 			v.Button = "Play"
-			v.Status = updater.Label(id) + " is up to date. Press Play to start."
+			v.Status = updater.Label(id) + " is up to date. Press " + openWord() + " to start."
 		})
 		return
 	}
@@ -700,6 +731,9 @@ func (a *App) Press() {
 	if a.syncAccountView(msg) {
 		a.Refresh()
 		return
+	}
+	if a.launchArgs != nil {
+		c.ExtraArgs = append(gameArgs(), a.launchArgs()...)
 	}
 	if err := c.Launch(env...); err != nil {
 		a.showRetry(err)
@@ -744,7 +778,8 @@ func (a *App) Verify() {
 	}) {
 		return
 	}
-	err := c.Verify(func(done, total int64, text string) {
+	probe := a.probe(c)
+	err := probe.Verify(func(done, total int64, text string) {
 		a.update(func(v *View) {
 			if total > 0 {
 				v.Percent = 100 * float64(done) / float64(total)
@@ -758,6 +793,12 @@ func (a *App) Verify() {
 			v.Button = "Play Installed"
 			v.Status = sentence(err.Error())
 		})
+		return
+	}
+	useCheck(c, probe)
+	if !opensHere(c) {
+		result := describeCheck(c, nil, false)
+		a.update(func(v *View) { a.checked(v, c, result) })
 		return
 	}
 	damaged := len(c.Needed)
@@ -779,7 +820,10 @@ func (a *App) Verify() {
 		delete(a.repair, id)
 	} else if c.UpdateNeeded() {
 		// Files are fine but the record is behind the server: install the record.
-		_ = c.Update(nil)
+		if err := c.Update(nil); err != nil {
+			a.showRetry(err)
+			return
+		}
 	}
 	a.update(func(v *View) {
 		v.Busy, v.CanPress, v.Bad, v.Percent = false, true, false, 100

@@ -79,7 +79,7 @@ static func ago(at: float, short := false) -> String:
 		return "Yesterday"
 	if past < DAY * 7.0:
 		return "%d days ago" % int(past / DAY)
-	var d := Time.get_datetime_dict_from_unix_time(int(at))
+	var d := Time.get_datetime_dict_from_unix_time(int(at) + int(Time.get_time_zone_from_system().bias) * 60)
 	return "%s %d" % [["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.month - 1], d.day]
 
 

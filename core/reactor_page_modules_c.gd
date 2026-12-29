@@ -7,26 +7,6 @@ extends RefCounted
 ## keep per-Voyager state in ReactorPage.state(champ). Server-side
 ## simulation only: visuals go through Game.fx (kind "reactor").
 
-## Your ability hit `target` for `dealt` (after resists).
-static func on_ability_hit(caster, target, a: AbilityData, dealt: float) -> void:
-	pass
-
-
-## An attack of yours landed on `target` for `dealt`.
-static func on_attack_landed(champ, target, dealt: float) -> void:
-	pass
-
-
-## You took `amount` damage (after resists) from `source`.
-static func on_damaged(champ, amount: float, source) -> void:
-	pass
-
-
-## You killed (assist false) or helped kill (assist true) enemy Voyager `victim`.
-static func on_takedown(champ, victim, assist: bool) -> void:
-	pass
-
-
 ## Allied Voyager `ally` killed enemy Voyager `victim` (called for every other living ally of the killer).
 static func on_ally_takedown(champ, ally, victim) -> void:
 	if not ReactorPage.has(champ, "supply_line") or not _living(champ):
@@ -35,49 +15,9 @@ static func on_ally_takedown(champ, ally, victim) -> void:
 		return
 	if Game.flat_dist(champ.global_position, ally.global_position) <= ReactorPage.value(champ, "supply_line", "radius"):
 		var gold := ReactorPage.value(champ, "supply_line", "gold")
-		Game.award_gold(champ, gold, false)
-		Game.award_gold(ally, gold, false)
+		Game.award_gold(champ, gold, false, "reactor_page")
+		Game.award_gold(ally, gold, false, "reactor_page")
 		_cue(champ, "supply_line", {"target": ally})
-
-
-## Your team killed an epic monster and you took part (relic-gate rules for credit).
-static func on_epic_kill(champ, monster) -> void:
-	pass
-
-
-## One of your own abilities or spells moved you `distance` meters (dash, blink, jump; called once when the move ends).
-static func on_self_moved(champ, distance: float) -> void:
-	pass
-
-
-## You cast ability `a`.
-static func on_ability_cast(champ, a: AbilityData) -> void:
-	pass
-
-
-## You used utility spell `spell` (SpellData).
-static func on_spell_cast(champ, spell) -> void:
-	pass
-
-
-## You spent `amount` mana.
-static func on_mana_spent(champ, amount: float) -> void:
-	pass
-
-
-## Your recall finished.
-static func on_recall_done(champ) -> void:
-	pass
-
-
-## You took the last hit on a jungle camp or Salvage drone.
-static func on_camp_cleared(champ, camp) -> void:
-	pass
-
-
-## You respawned.
-static func on_respawn(champ) -> void:
-	pass
 
 
 ## Server sim, every 0.25 s for each living Voyager with a page.
@@ -108,7 +48,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 		mult += ReactorPage.value(escort, "escort_link", "bonus_pct")
 	if is_instance_valid(target) and target is Champion and target.team != src.team and target.has_meta(ReactorPage.STATE_META):
 		var marks: Dictionary = ReactorPage.state(target).get("perimeter", {})
-		for owner in marks:
+		for owner in marks.keys():
 			if is_instance_valid(owner) and owner != src and owner.team == src.team and marks[owner] > Game.match_time:
 				mult *= 1.0 + ReactorPage.value(owner, "perimeter", "bonus_pct")
 				break
@@ -134,16 +74,6 @@ static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
 	return 1.0
 
 
-## Multiplier on heals and shields `champ` receives.
-static func heal_received_mult(champ, source) -> float:
-	return 1.0
-
-
-## Multiplier on gold from `source_kind` ("camp", "drone", "minion", "champion", ...).
-static func gold_mult(champ, source_kind: String) -> float:
-	return 1.0
-
-
 ## Flat gold added to a reward (e.g. "assist").
 static func bonus_gold(champ, source_kind: String, victim) -> float:
 	if source_kind == "assist" and ReactorPage.has(champ, "escort_link") and not champ.puppet:
@@ -151,31 +81,6 @@ static func bonus_gold(champ, source_kind: String, victim) -> float:
 			_cue(champ, "escort_link")
 			return ReactorPage.value(champ, "escort_link", "assist_gold")
 	return 0.0
-
-
-## Multiplier on utility spell cooldowns.
-static func spell_cooldown_mult(champ) -> float:
-	return 1.0
-
-
-## Seconds added to the recall channel (negative = faster).
-static func recall_time_delta(champ) -> float:
-	return 0.0
-
-
-## Multiplier on the respawn timer.
-static func respawn_mult(champ) -> float:
-	return 1.0
-
-
-## Seconds added to wards this Voyager places.
-static func ward_life_bonus(champ) -> float:
-	return 0.0
-
-
-## Multiplier on knock-up and knockback distance on this Voyager.
-static func displacement_mult(champ) -> float:
-	return 1.0
 
 
 ## Flat move speed added right now (conditional speed: off-lane, chasing, fading boosts).
@@ -193,6 +98,8 @@ static func _ally(champ, other) -> bool:
 
 
 static func _cue(champ, id: String, extra := {}) -> void:
+	if not is_instance_valid(champ) or not champ.is_inside_tree():
+		return
 	var info := {"id": id}
 	info.merge(extra)
 	Game.emit_fx("reactor", champ, null, info)

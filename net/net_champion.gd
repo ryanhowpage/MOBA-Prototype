@@ -599,6 +599,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 		get_tree().create_timer(wait).timeout.connect(_send_predicted_cast.bind(key, target_point, shift_request, pending))
 	else:
 		_send_predicted_cast(key, target_point, shift_request, pending)
+	if recasting and DedicatedServer.own_recast(self, key):
+		# One free second cast. A refusal restores the window from private state.
+		_recast_until.erase(key)
+		return true
 	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis", "breakout"]):
 		return true # The server sends the form change or recast effect.
 	_show_cast(key, target_point)
@@ -630,6 +634,7 @@ const CHARGE_ANSWER_GRACE := 0.5
 var _charge_sent_usec := 0
 var _charge_aim_sent_usec := 0
 var _charge_confirmed := false
+var _held_charge := {}
 ## A release sent before the server's answer: [key, point], or [].
 var _release_unconfirmed: Array = []
 
@@ -644,13 +649,34 @@ func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	_charge_sent_usec = Time.get_ticks_usec()
 	_charge_confirmed = false
 	_release_unconfirmed = []
-	net.send_cast(key, target_point)
+	# Keep press and release in order when the last swing is still
+	# winding up on the server. Prediction and audio start immediately.
+	var wait := hold_left()
+	if wait > 0.0:
+		_held_charge = {"key": key, "point": target_point}
+		get_tree().create_timer(wait).timeout.connect(_send_held_charge.bind(_held_charge))
+	else:
+		net.send_cast(key, target_point)
 	Audio.play_charge(self, key)
 	return true
 
 
+func _send_held_charge(order: Dictionary) -> void:
+	if net == null or order.is_empty():
+		return
+	if is_same(order, _held_charge):
+		_held_charge = {}
+		_charge_sent_usec = Time.get_ticks_usec()
+	net.send_cast(order.key, order.point)
+	if order.has("release"):
+		net.send_release_charge(order.key, order.release)
+
+
 func update_charge_aim(point: Vector3) -> void:
 	super.update_charge_aim(point)
+	if not _held_charge.is_empty():
+		_held_charge.point = point
+		return
 	var now := Time.get_ticks_usec()
 	if net != null and charging_key != "" and now - _charge_aim_sent_usec >= 100000:
 		_charge_aim_sent_usec = now
@@ -665,7 +691,10 @@ func release_charge(target_point = null) -> bool:
 	charging_key = ""
 	charge_held = 0.0
 	Audio.stop_charge(self)
-	net.send_release_charge(key, p)
+	if _held_charge.is_empty():
+		net.send_release_charge(key, p)
+	else:
+		_held_charge["release"] = p
 	if _charge_confirmed:
 		_show_cast(key, p)
 	else:
@@ -678,6 +707,7 @@ func release_charge(target_point = null) -> bool:
 
 
 func cancel_charge() -> void:
+	_held_charge.clear()
 	charging_key = ""
 	charge_held = 0.0
 	_release_unconfirmed = []
@@ -686,7 +716,7 @@ func cancel_charge() -> void:
 
 ## Drops a charge (or a waiting release) the server never accepted.
 func _check_charge_answer() -> void:
-	if _charge_confirmed or (charging_key == "" and _release_unconfirmed.is_empty()):
+	if not _held_charge.is_empty() or _charge_confirmed or (charging_key == "" and _release_unconfirmed.is_empty()):
 		return
 	var wait := (net.round_trip_ms() / 1000.0 if net != null else 0.2) + CHARGE_ANSWER_GRACE
 	if Time.get_ticks_usec() - _charge_sent_usec > int(wait * 1000000.0):

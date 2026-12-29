@@ -88,8 +88,10 @@ func _process(_delta: float) -> void:
 			_cancel_lost = true
 			entry.append(Time.get_ticks_msec() + 6000)
 			continue
-		var data := JSON.stringify(_answer(raw.get_slice(" ", 0), raw.get_slice(" ", 1), raw.left(end), JSON.parse_string(raw.substr(end + 4)) if length > 0 else {}))
-		socket.put_data(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % [data.length(), data]).to_utf8_buffer())
+		var answer := _answer(raw.get_slice(" ", 0), raw.get_slice(" ", 1), raw.left(end), JSON.parse_string(raw.substr(end + 4)) if length > 0 else {})
+		var data := JSON.stringify(answer)
+		socket.put_data(("HTTP/1.1 %d Answer\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % [
+			403 if answer.has("error") else 200, data.length(), data]).to_utf8_buffer())
 		entry.append(Time.get_ticks_msec() + 1000)
 
 

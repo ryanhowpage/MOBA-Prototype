@@ -81,7 +81,7 @@ static func turret_pulse(t: TrussBuild) -> void:
 	Game.emit_fx("truss_pulse", t, null, {"ability": a, "source": src, "r": a.radius})
 
 
-## Bolt priority: the enemy Voyager that hit Truss within retaliate_window,
+## Bolt priority: the enemy Voyager that hit Truss within 3 s,
 ## then the nearest enemy Voyager, then the nearest enemy, all within
 ## bolt_range and seen by Truss's team. Jungle monsters only count while
 ## they are already fighting Truss's team (a turret never pulls a camp).
@@ -92,7 +92,7 @@ static func bolt_target(t: TrussBuild):
 	var pos: Vector3 = t.global_position
 	if src != null and src.alive and src.get("last_hit_by") != null and is_instance_valid(src.last_hit_by):
 		var h = src.last_hit_by
-		if h.alive and h.targetable and Game.match_time - src.last_hit_at <= (a.retaliate_window if a != null else 3.0) \
+		if h.alive and h.targetable and Game.match_time - src.last_hit_at <= 3.0 \
 				and Game.flat_dist(h.global_position, pos) <= reach + h.radius and Game.can_see(t.team, h):
 			return h
 	var best_champ = null
@@ -132,6 +132,7 @@ static func fire_bolt(t: TrussBuild, target) -> void:
 		dmg *= a.tower_share
 	Game.emit_fx("truss_bolt", t, target.global_position, {"target": target, "ability": a, "source": src})
 	var hit_a := a.duplicate()
+	hit_a.single_bolt = true
 	hit_a.slow_pct = 0.0
 	hit_a.stun_duration = 0.0
 	AbilityRunner.hit(src, target, dmg, hit_a)
@@ -182,7 +183,7 @@ static func wall_rise(wall: Construct) -> void:
 			AbilityRunner.hit(src, u, dmg, hit_a)
 			if not is_instance_valid(u) or not u.alive:
 				continue
-		if u.move_speed > 0.0 and not u.in_stasis():
+		if u.targetable and u.move_speed > 0.0 and not u.in_stasis():
 			var side := signf((p - wall.a).dot(normal))
 			if side == 0.0:
 				side = 1.0
@@ -229,10 +230,10 @@ static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 	Game.emit_fx("truss_keystone", caster, at, {"ability": a, "source": caster, "delay": a.delay, "r": a.field_radius})
 	var world_ref: WeakRef = weakref(Game.world)
 	var caster_ref: WeakRef = weakref(caster)
-	Game.world.get_tree().create_timer(maxf(a.delay, 0.01), false).timeout.connect(func():
+	Game.match_timer(maxf(a.delay, 0.01)).timeout.connect(func():
 		var w = world_ref.get_ref()
 		var c = caster_ref.get_ref()
-		if w == null or w != Game.world or Game.game_over or c == null:
+		if w == null or w != Game.world or Game.game_over or c == null or not c.is_inside_tree():
 			return
 		var p := TrussBuild.new()
 		p.configure(c.team, "pylon", a.build_hp, a.duration)

@@ -181,7 +181,7 @@ static func bristle(root: Node3D, spots: Array, life: float) -> PropFx.Props:
 ## A wave of them that runs from `r0` to `r1` in `run` seconds.
 static func tide(root: Node3D, r0: float, r1: float, tall: float, run: float, up := 0.4, lean := 0.5, delay := 0.0, wide := TAU, turn := 0.0) -> void:
 	var spots := []
-	var rows := clampi(int((r1 - r0) / 0.55) + 1, 2, 9)
+	var rows := clampi(int(absf(r1 - r0) / 0.55) + 1, 2, 9)
 	for j in rows:
 		var k := float(j) / (rows - 1)
 		var r := lerpf(r0, r1, k)

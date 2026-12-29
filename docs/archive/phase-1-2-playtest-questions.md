@@ -1,6 +1,6 @@
 # Phase 1 And 2 Playtest Questions (Archived)
 
-_Early playtest questions from Phases 1 and 2, kept for history. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Early playtest questions from Phases 1 and 2, kept for history._
 
 
 

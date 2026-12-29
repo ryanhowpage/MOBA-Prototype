@@ -41,6 +41,8 @@ func _start() -> void:
 	await _statuses()
 	await _gear()
 	await _bodies()
+	_seasons()
+	await _charged()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -137,7 +139,7 @@ func _landings() -> void:
 	_check(Audio.play_at("champions/rime_r_land", p.global_position, 0.0, "ability_land") == null, "a full group doesn't cut off fresh sounds")
 	await _wait(Audio.TAIL_AFTER + 0.2)
 	_check(Audio.play_at("champions/rime_r_land", p.global_position, 0.0, "ability_land") != null, "but a tail gives way to a new hit")
-	_check(Audio._playing["ability_land"] <= 4 and Audio.voices() <= Audio.MAX_VOICES, "and the group stays capped (%d)" % Audio._playing["ability_land"])
+	_check(Audio._playing["ability_land"] <= 4 and Audio._voices <= Audio.MAX_VOICES, "and the group stays capped (%d)" % Audio._playing["ability_land"])
 	# With every voice busy a voice line is never cut off for a sound.
 	var line := AudioStreamPlayer3D.new()
 	line.stream = Audio.take_of("champions/rime_r")
@@ -462,7 +464,7 @@ func _bodies() -> void:
 	var p = Game.player
 	var b := Audio.bodies
 	_check(b != null and b._hums.size() == BodySounds.HUMS, "body sounds use a fixed set of players")
-	_check(BodySounds.has_hum("comet") and not BodySounds.has_hum("keel"), "a hum plays when its file exists")
+	_check(Audio._sfx(BodySounds._hum_file("comet")) != null and Audio._sfx(BodySounds._hum_file("keel")) == null, "a hum plays when its file exists")
 	Audio._listener.global_position = p.global_position
 	Audio.set_process(false)  # keeps the ears on the player
 	var m: ChampionModel = p.model
@@ -517,7 +519,7 @@ func _bodies() -> void:
 	# enemy who went into the fog while it plays.
 	for f in VoyagerMoments.CHANNELS:
 		var stream: AudioStream = load("res://audio/sfx/moments/chan_%s.wav" % f)
-		_check(stream.get_length() / 1.07 >= Champion.RECALL_TIME - 0.05, "recall channel %s lasts the whole recall (%.1f s)" % [f, stream.get_length()])
+		_check(stream.get_length() / 1.07 >= ModeRules.new().recall_time - 0.05, "recall channel %s lasts the whole recall (%.1f s)" % [f, stream.get_length()])
 	if foe != null:
 		var chan := Audio.play_recall(foe, "chan", foe.global_position, "recall_start")
 		_check(chan != null, "an enemy's recall in sight is heard")

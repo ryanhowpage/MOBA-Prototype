@@ -18,6 +18,6 @@
 		{"id": "fight", "title": "Win A Three-Team Fight", "prompt": "Two teams in the ring freeze the charge. Let {team:1} and {team:2} hurt each other, then step in. Help take down one Voyager from each team."},
 		{"id": "break", "title": "Break Through", "prompt": "Follow your stronger wave down the {team:2} lane. Destroy the tower, then the gate behind it."},
 		{"id": "knockout", "title": "Knock Out {team:2}", "prompt": "Destroy both core towers, then the core. {team:2} is out of the match, and each Voyager on your team earns 250 gold."},
-		{"id": "finish", "title": "Last Team Standing", "prompt": "Two teams are left. Now every wave is made of super minions, and structures take 50% more damage. Destroy the last enemy core to win."}
+		{"id": "finish", "title": "Last Team Standing", "prompt": "Two teams are left. The lanes to {team:2} are now one long side lane through its base. Super minions fill the other lane, and structures take 50% more damage. Destroy the last enemy core to win."}
 	]
 }

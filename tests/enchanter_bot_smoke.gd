@@ -76,7 +76,6 @@ func _run() -> void:
 	var vesper: Champion = units["vesper"]
 	var mono: Champion = units["monolith"]
 	var coil: Champion = units["coil_foe"]
-	var ballast: Champion = units["ballast_foe"]
 	for u in Game.units:
 		if u.is_champion:
 			for k in u.abilities:

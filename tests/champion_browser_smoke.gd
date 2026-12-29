@@ -15,6 +15,11 @@ const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080)]
 var _failures := 0
 
 
+## The text of every label under `box`.
+func _texts(box: Node) -> Array:
+	return box.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+
+
 func _ready() -> void:
 	_begin.call_deferred()
 
@@ -108,7 +113,7 @@ func _wall(br: ChampionBrowser) -> void:
 	br.select(0)
 	for step in [[KEY_DOWN, cols, "Down goes to the card below"], [KEY_RIGHT, cols + 1, "Right goes to the next card"], [KEY_UP, 1, "Up goes to the card above"], [KEY_LEFT, 0, "Left goes to the card before"]]:
 		await _key(step[0])
-		_check(br._selected == step[1] and br._cards[step[1]].is_picked() and br._drawer_name.text == br.champion().display_name.to_upper(), step[2])
+		_check(br._selected == step[1] and br._cards[step[1]]._picked and br._drawer_name.text == br.champion().display_name.to_upper(), step[2])
 	br.select(br.champions().size() - 1)
 	for f in 6:
 		await get_tree().process_frame
@@ -160,7 +165,12 @@ func _run() -> void:
 		await get_tree().process_frame
 		var d: ChampionData = all[i]
 		var problems := []
-		var ident := br.identity_text()
+		for bond in Synergies.load_all():
+			if bond.trigger == "squad" and Synergies.faction_of(d) == bond.faction:
+				_check(_texts(br._bonds).any(func(t: String) -> bool: return t.begins_with(bond.display_name) and t.contains("Squad: " + bond.faction)), "squad listed for " + d.display_name)
+			if bond.trigger == "rival" and d in [bond.champion_a, bond.champion_b]:
+				_check(_texts(br._bonds).any(func(t: String) -> bool: return t.begins_with(bond.display_name) and t.contains("Against ")), "rival listed for " + d.display_name)
+		var ident := "  ".join([br._title.text] + _texts(br._tags))
 		if d.attack_style() not in ["Melee", "Ranged"] or not ident.contains(d.attack_style()):
 			problems.append("attack style")
 		if d.display_name in ["Shear", "Rivet", "Summit"] and d.attack_style() != "Melee":
@@ -168,10 +178,10 @@ func _run() -> void:
 		if d.resource_path == "res://data/drone_druid.tres":
 			for id in ["hidden_swarm", "one_garden"]:
 				var bond: SynergyData = load("res://data/synergies/%s.tres" % id)
-				_check(br.bonds_text().contains(bond.display_name) and bond.description.contains(d.display_name)
+				_check(_texts(br._bonds).any(func(t: String) -> bool: return t.begins_with(bond.display_name + "  ·  With ")) and bond.description.contains(d.display_name)
 						and not bond.description.contains("Druid"), "%s uses Thrum's current name" % bond.display_name)
 		if d.resource_path == "res://data/strafe.tres":
-			_check(br.bonds_text().contains("Her Ride (with Parsec)") and br.bonds_text().contains("Never Stop (with Redshift)"), "Strafe's card lists both bonds and their partners")
+			_check("Her Ride  ·  With Parsec" in _texts(br._bonds) and "Never Stop  ·  With Redshift" in _texts(br._bonds), "Strafe's card lists both bonds and their partners")
 		if br._name.text != d.display_name.to_upper():
 			problems.append("name")
 		if not ident.contains(d.champion_class) or not ident.contains(d.faction) or not ident.contains(ChampionBrowser.damage_profile(d) + " Damage"):
@@ -203,7 +213,7 @@ func _run() -> void:
 					_check(br._key_buttons[slot].text.begins_with(label + "  "), entry.display_name + " shows the form hotkey")
 					_check(br._ability_cost.text.begins_with("Cooldown") and "Mana" not in br._ability_cost.text, entry.display_name + " omits mana")
 					if entry.kind == "thrash":
-						_check("Thrash Harder" in br.shown_talent_names(), "Jarvis W still lists its CW talent")
+						_check("Thrash Harder" in _texts(br._ability_talents), "Jarvis W still lists its CW talent")
 		if d.resource_path == "res://data/drone_druid.tres":
 			var hover := ChampionHoverCard.new()
 			add_child(hover)
@@ -344,7 +354,7 @@ func _run() -> void:
 	_check(br._ranks.visible and br._ranks.columns == 5 and rows.size() >= 3, "Void Edge shows a 4-rank table (%d rows)" % rows.size())
 	_check(rows[0][1] == ["80", "100", "120", "140"], "the table reads Void Edge's damage by rank (%s)" % [rows[0]])
 	_check(rows.any(func(r) -> bool: return r[0] == "Cooldown" and r[1] == ["8 s", "7.5 s", "7 s", "6.5 s"]), "the table has Void Edge's cooldowns")
-	_check("Silencing Edge" in br.shown_talent_names() and "Hungering Edge" in br.shown_talent_names(), "the talents that change Void Edge are listed under it")
+	_check("Silencing Edge" in _texts(br._ability_talents) and "Hungering Edge" in _texts(br._ability_talents), "the talents that change Void Edge are listed under it")
 	_check("[color=" in br._ability_body.text and "80 / 100 / 120 / 140 (+40% KIN +20% NRG)" in br._ability_body.get_parsed_text(), "rank numbers are colored")
 	_check(ChampionBrowser.rank_rows("Slows by 20 / 25 / 30 / 35% for 2 s.", "")[0][1] == ["20%", "25%", "30%", "35%"], "a % written once applies to every rank")
 	var tight := ChampionBrowser.rank_rows("Deals 80/120/160/200 (+40% NRG) energy damage.", "")
@@ -475,7 +485,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	_check(br.champion() == br.champions()[br._shown[10]] and br._part[br._selected] == "Free", "Right goes from your last Voyager to the first free one")
 	br.set_chip("own", "Unowned", true)
 	await get_tree().process_frame
-	_check(br._shown.size() == access.count("Unowned") and br._part[br._selected] == "Unowned" and br._cards[br._selected].is_shut() and br._tiles[br._selected].is_shut(), "the Unowned chip shows only locked Voyagers")
+	_check(br._shown.size() == access.count("Unowned") and br._part[br._selected] == "Unowned" and br._cards[br._selected]._shut and br._tiles[br._selected]._shut, "the Unowned chip shows only locked Voyagers")
 	_check(not br._all_chip.button_pressed, "All goes out while a part is picked")
 	br._all_chip.pressed.emit()
 	_check(br._shown.size() == br.champions().size() and br._all_chip.button_pressed and br._clear.disabled, "All shows every part again")

@@ -22,6 +22,10 @@ func _build() -> void:
 	foot_lift = 0.12
 
 
+var _tumble_angle := 0.0
+var _tumble_turn := 0.0
+
+
 func _pose(delta: float) -> void:
 	if time > 0.0:
 		_reset_grip()
@@ -55,8 +59,14 @@ func _pose(delta: float) -> void:
 	var axis := Basis(Vector3.RIGHT, lerpf(pitch, -0.24, focus)) * Basis(Vector3.BACK, -0.21)
 	var wrist := torso.basis * arm_r.basis * hand_r.basis
 	_driver.quaternion = _driver.quaternion.slerp((wrist.inverse() * axis).get_rotation_quaternion(), free)
-	var spin := Basis(Vector3.RIGHT, TAU * flip)
-	_hammer.basis = Basis.IDENTITY.slerp(spin, focus)
+	# Choose a winding only while the whole turn is visible. A recall
+	# interrupting the flip must not change direction at its halfway point.
+	if focus <= 0.0:
+		_tumble_turn = 0.0
+	elif focus >= 1.0 and recall_w == 0.0:
+		_tumble_turn = roundf(flip)
+	_tumble_angle = TAU * (flip - _tumble_turn) * focus
+	_hammer.basis = Basis(Vector3.RIGHT, _tumble_angle)
 	_hammer.position = _driver.basis.inverse() * wrist.inverse() * Vector3(-0.21 * flight, 0.85 * flight, 0.03 * flight)
 	_sun.rotation = Vector3(time * 1.6 + 2.2 * busy, time * 0.95, 0)
 	for i in 2:
@@ -91,7 +101,12 @@ func _grasp(target: Transform3D, w: float, slide: float = 0.0) -> void:
 		arm.scale.y = lerpf(1.0, clampf(reach.length() / hand.position.length(), 0.72, 1.26), w)
 	var grip := chest * arm_r.transform * hand_r.transform * _driver.transform
 	var local := grip.affine_inverse() * target
+	# Blend the grip separately from the returning idle tumble so its
+	# rotation cannot swap the interpolation arc during cancellation.
+	_hammer.rotation = Vector3.ZERO
 	_hammer.transform = local if w >= 1.0 else _hammer.transform.interpolate_with(local, w)
+	if not dying:
+		_hammer.rotate_object_local(Vector3.RIGHT, _tumble_angle * (1.0 - w))
 
 
 func _recall_pose(w: float) -> void:
@@ -112,7 +127,7 @@ func _recall_pose(w: float) -> void:
 	var size := 1.0 - 0.999 * smoothstep(0.38, 0.02, left)
 	var step_l := maxf(0.0, sin(phase * 2.0)) * tension
 	var step_r := maxf(0.0, -sin(phase * 2.0)) * tension
-	var yaw := Basis(Vector3.UP, turn)
+	var yaw := Basis(Vector3.UP, turn * w)
 	var center := yaw * Vector3(0, 0, -0.15 * tension)
 	center.y = hip_height - 0.09 * tension + 0.045 * inhale + 1.1 * rise
 	hips.position = hips.position.lerp(center, w)
@@ -125,6 +140,8 @@ func _recall_pose(w: float) -> void:
 	leg_r.rotation = leg_r.rotation.lerp(Vector3(-0.46 * step_r + 0.23 * rise, 0, -0.4 * tension), w)
 	var angle := lerpf(-1.32 - 0.22 * tension, -PI, throw_up)
 	var point := Vector3(-0.04, 0.55 + 0.12 * tension - 0.17 * inhale + 0.6 * throw_up, 0.48 - 0.26 * throw_up)
+	# Keep the target in the same turning frame as the hips as the
+	# recall fades. Otherwise the local hammer crosses the slerp seam.
 	var target := Transform3D(yaw * Basis(Vector3.RIGHT, angle), center + yaw * point)
 	_grasp(target, w * wind)
 	hips.scale = Vector3.ONE * lerpf(1.0, size, w)

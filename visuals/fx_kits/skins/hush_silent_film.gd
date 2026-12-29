@@ -117,7 +117,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 				rings.append([Transform3D(turn * Basis.from_scale(Vector3.ONE * (0.35 + 0.2 * i) * sc), Vector3(0, 1.05 * sc, 0) + aim * (0.6 + 0.45 * i)), 0.04 * i, 0.13])
 			StrandFx.up(root, StrandFx.hoop(), GRAY, rings, 0.33, {"swell": Vector2(0.5, 1.15), "taper": 0.0})
 		"signal_jump":
-			var from := Vector3(u.global_position.x, 0, u.global_position.z)
+			var from := AbilityFx.cast_origin(ev, u)
 			var to := AbilityFx.blink_dest(ev, u.global_position)
 			if not Game.viewer_sees_landing(u.team, to):
 				return

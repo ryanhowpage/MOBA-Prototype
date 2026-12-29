@@ -15,6 +15,10 @@ const PLATE := [Color("26365C"), Color("4A2A86"), Color("D8B460")]
 var _f := 0
 
 
+func bind_skin_form(form: int) -> void:
+	_f = form - 1
+
+
 func _init() -> void:
 	super()
 	shader = preload("res://visuals/fx_kits/skins/klaxon_last_trumpet.gdshader")
@@ -76,7 +80,6 @@ func _blown(root: Node3D, count: int, at: Vector3, out: float, up: float, size :
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	_f = Loud.form(rec)
 	match rec.ground:
 		"drawn_fire":
 			_bloom(root, 1.3 * sc, 3 + _f, 0.5)
@@ -98,7 +101,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	_f = Loud.form(rec)
 	match rec.ground:
 		"siren_pulse":
 			var way := AbilityFx.aim_dir(ev, u)
@@ -145,9 +147,7 @@ func _beacon(on: Node3D, life: float, sc: float) -> void:
 
 
 func dash(u, rec: Dictionary) -> bool:
-	_f = Loud.form(rec)
 	GearFx.wake(u, 0.8, func(root: Node3D, way: Vector3, n: int) -> void:
-		_f = Loud.form(rec)
 		_sound(root, Vector3(0, 1.0, 0), way, 1, 0.1, 0.9, 0.9, 0.0, 0.4)
 		_steam(root, PuffFx.ring(4, 0.3, 0.9, 1.1, 0.5), 0.7)
 		if _f > 0 and n % 2 == 0:
@@ -156,7 +156,6 @@ func dash(u, rec: Dictionary) -> bool:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
-	_f = Loud.form(rec)
 	match rec.ground:
 		"siren_pulse":
 			StrandFx.up(root, StrandFx.hoop(), RING[_f], [[Transform3D(Basis.from_scale(Vector3.ONE * sc)), 0.0, 0.3]], 0.4, {"swell": Vector2(1.2, 0.5), "climb": 1.0, "wriggle": [0.1, 0.03, 0.0][_f], "taper": 0.0})
@@ -172,7 +171,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 
 
 func warn(area, tel: Node3D, rec: Dictionary) -> void:
-	_f = Loud.form(rec)
 	_lamps(tel, area.radius, area.delay + 0.4, 0.0)
 
 
@@ -195,7 +193,6 @@ func _lamps(root: Node3D, r: float, life: float, delay: float) -> void:
 
 ## The call goes up: every ring of it rushes in at whoever blew it.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
-	_f = Loud.form(rec)
 	var r: float = area.radius
 	_lamps(root, r, 0.7, 0.0)
 	_bloom(root, r * 0.95, 4 + _f, 0.6, true)
@@ -209,7 +206,6 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 
 ## Basic attack: a short note, blown straight at them.
 func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
-	_f = Loud.form(rec)
 	_sound(pivot, Vector3(0, 0, 0.45), Vector3(0, 0, 1), 3 + _f, maxf(gap - 0.5, 0.6), 0.2, 0.5, 0.04, 0.26)
 	MomentKit.later(pivot, 0.09, func() -> void:
 		var at := Node3D.new()
@@ -222,7 +218,6 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 ## It is gone straight up on one chord: the rings it stood on press down into
 ## the deck and the dust runs out from under them.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_f = Loud.form(rec)
 	var rings := []
 	for i in 5:
 		rings.append([Transform3D(Basis.from_scale(Vector3.ONE * (0.5 + 0.14 * i) * sc), Vector3(0, (3.4 - 0.7 * i) * sc, 0)), 0.03 * i, 0.26])
@@ -237,7 +232,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The last note cracks: each ring comes out smaller and more broken than the
 ## one before, then only breath.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_f = Loud.form(rec)
 	var gone: float = Loud.AT_REST
 	for i in 3:
 		StrandFx.up(root, StrandFx.arc(2.4 - 0.5 * i), RING[_f], [[Transform3D(Basis(Vector3.UP, 1.9 * i) * Basis.from_scale(Vector3.ONE * (1.2 - 0.25 * i) * sc), Vector3(0, (1.5 - 0.35 * i) * sc, 0)), 0.2 + 0.24 * i, 0.22]],

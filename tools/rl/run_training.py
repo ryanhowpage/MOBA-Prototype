@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from queue import Queue
 
-from eval_lane import PAIRS, ROSTER, markdown, rule_farming
+from eval_lane import EVAL_PAIRS, PAIRS, ROSTER, markdown, rule_farming
 from lane_env import ROOT, exit_with, hold_port
 
 HERE = Path(__file__).resolve().parent
@@ -279,7 +279,7 @@ def main():
     parser.add_argument("--seed", type=int, default=29)
     parser.add_argument("--rule-share", type=float, default=0.6)
     parser.add_argument("--critic-warmup", type=int, default=50_000)
-    parser.add_argument("--focus", nargs="+", choices=ROSTER, default=[])
+    parser.add_argument("--focus", nargs="+", choices=ROSTER, default=[], metavar="VOYAGER")
     parser.add_argument("--reward", type=Path)
     parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument("--gae-lambda", type=float, default=0.95)
@@ -294,7 +294,7 @@ def main():
     parser.add_argument("--eval-minutes", type=float, default=10)
     parser.add_argument("--status-minutes", type=float, default=30)
     parser.add_argument("--hang-minutes", type=float, default=10, help="Restart a trainer whose log stands still")
-    parser.add_argument("--pairs", nargs="+", choices=PAIRS, default=PAIRS)
+    parser.add_argument("--pairs", nargs="+", choices=PAIRS, default=EVAL_PAIRS, metavar="BLUE,RED")
     Runner(parser.parse_args()).run()
 
 

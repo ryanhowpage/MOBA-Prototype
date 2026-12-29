@@ -98,12 +98,6 @@ def broken(pen, at, size, r, color, gap=70):
 
 # ------------------------------------------------------------------ rock
 
-def boulder(seed, r, planes=16, rough=.16, k_=.014, cols=12, rows=8):
-    """A faceted stone with radii `r`, for flat shading."""
-    field = k.cut_stone(seed, planes, r, rough, k_)
-    return k.sculpt(field, (0, 0, 0), [360 * i / cols for i in range(cols)], list(np.linspace(-78, 78, rows)), max(r) * 1.7)
-
-
 def crag(seed, r, n=16, w=.014, jitter=.22):
     """A block split off a mountain: crisp flat faces, radii `r`."""
     rng = np.random.default_rng(seed)
@@ -215,8 +209,3 @@ def star(r, inner=.42, points=4, thick=.3):
             bm.faces.new((ring[i], ring[(i + 1) % (points * 2)], tip))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return bm
-
-
-def bolts(pen, spots, r, color, high=.6):
-    for m in spots:
-        pen.add(vm.ellipsoid(r, r, r * high, 7, 4), color, m)

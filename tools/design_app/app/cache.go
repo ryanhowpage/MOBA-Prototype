@@ -84,19 +84,15 @@ func (c *cache) start(seed fs.FS) error {
 		return err
 	}
 	state, err := os.ReadFile(filepath.Join(c.root, "current.json"))
-	if err == nil {
-		if err = json.Unmarshal(state, &c.current); err != nil {
-			return err
+	var saved snapshot
+	if err == nil && json.Unmarshal(state, &saved) == nil &&
+		filepath.IsLocal(saved.Dir) && filepath.Base(saved.Dir) == saved.Dir && strings.HasPrefix(saved.Dir, "copy-") {
+		if page, err := os.Stat(filepath.Join(c.root, saved.Dir, "board", "index.html")); err == nil && page.Mode().IsRegular() {
+			c.current = saved
+			return nil
 		}
-		if !filepath.IsLocal(c.current.Dir) || filepath.Base(c.current.Dir) != c.current.Dir || !strings.HasPrefix(c.current.Dir, "copy-") {
-			return fmt.Errorf("invalid saved page directory")
-		}
-		_, err = os.Stat(filepath.Join(c.root, c.current.Dir, "board", "index.html"))
-		return err
 	}
-	if !os.IsNotExist(err) {
-		return err
-	}
+	// A damaged pointer or a cleaned-up copy can be repaired from the embedded pages.
 	dir, err := os.MkdirTemp(c.root, "copy-")
 	if err != nil {
 		return err

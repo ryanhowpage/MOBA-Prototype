@@ -50,6 +50,9 @@ const (
 	draftPauseMs     = 120_000
 	draftSelectionMs = 30_000
 
+	// A game server tells every 20 seconds that it still has the draft.
+	draftMatchSeconds = 50
+
 	draftRoomPhase   = "room"      // waiting for two ready captains
 	draftSelectPhase = "selection" // First Selection
 	draftDraftPhase  = "draft"
@@ -240,14 +243,23 @@ type draftInvite struct {
 	until int64
 }
 
+// draftMatch is the online lobby or match a drafted game was loaded into.
+type draftMatch struct {
+	By      int  `json:"by"`      // the captain who loaded it
+	Bots    bool `json:"bots"`    // Watch Bots Play It
+	Playing bool `json:"playing"` // past the lobby
+	until   int64
+}
+
 type drafts struct {
 	mu      sync.Mutex // never held while waiting for a room or the database
 	rooms   map[string]*draftRoom
 	invites map[string]map[string]draftInvite // to, from
+	matches map[string]draftMatch             // by code
 }
 
 func newDrafts() *drafts {
-	return &drafts{rooms: map[string]*draftRoom{}, invites: map[string]map[string]draftInvite{}}
+	return &drafts{rooms: map[string]*draftRoom{}, invites: map[string]map[string]draftInvite{}, matches: map[string]draftMatch{}}
 }
 
 func newDraftCode() string {
@@ -545,6 +557,8 @@ type draftView struct {
 	Running bool        `json:"running"` // the clock counts down
 	Parked  bool        `json:"parked"`
 	Claim   *draftClaim `json:"claim"`
+	// Match is there while an online server has the last game loaded.
+	Match *draftMatch `json:"match"`
 }
 
 func seconds(ms int64) float64 { return float64(ms) / 1000 }
@@ -585,6 +599,17 @@ func (r *draftRoom) view(captain int, now int64) draftView {
 			}
 			v.Order = append(v.Order, [2]int{d.game().First ^ t.team, ban})
 		}
+	}
+	return v
+}
+
+func (s *service) viewDraft(r *draftRoom, captain int) draftView {
+	now := s.now()
+	v := r.view(captain, now.UnixMilli())
+	s.drafts.mu.Lock()
+	defer s.drafts.mu.Unlock()
+	if m, ok := s.drafts.matches[r.code]; ok && m.until > now.Unix() && v.Phase == draftResultPhase {
+		v.Match = &m
 	}
 	return v
 }
@@ -740,7 +765,7 @@ func (s *service) answerDraft(w http.ResponseWriter, a account, channel, code, h
 	if captain >= 0 {
 		room.hover[captain] = hover
 	}
-	respond(w, 200, room.view(captain, s.now().UnixMilli()))
+	respond(w, 200, s.viewDraft(room, captain))
 	return nil
 }
 
@@ -864,7 +889,7 @@ func (s *service) draftAction(w http.ResponseWriter, r *http.Request) error {
 	if refused != nil {
 		return refused
 	}
-	respond(w, 200, room.view(captain, s.now().UnixMilli()))
+	respond(w, 200, s.viewDraft(room, captain))
 	return nil
 }
 
@@ -941,6 +966,155 @@ func (s *service) leaveDraft(r *draftRoom, a account) error {
 	}
 	s.advance(r)
 	return s.saveDraft(r)
+}
+
+// ----------------------------------------------------- playing the draft
+
+type draftCaptain struct {
+	Account string `json:"account"`
+	Name    string `json:"name"`
+}
+
+// draftLineup is a drafted game as a game server needs it. Captains, wins,
+// picks and bans are listed Blue first.
+type draftLineup struct {
+	Code     string          `json:"code"`
+	Size     int             `json:"size"`
+	Best     int             `json:"best"`
+	Game     int             `json:"game"`
+	Captains [2]draftCaptain `json:"captains"`
+	Wins     [2]int          `json:"wins"`
+	Picks    [2][]string     `json:"picks"`
+	Bans     [2][]string     `json:"bans"`
+}
+
+func (r *draftRoom) lineup() draftLineup {
+	d := &r.state
+	g := *d.game()
+	out := draftLineup{Code: r.code, Size: draftFormats[d.Format].size, Best: d.Best, Game: len(d.Games), Bans: [2][]string{{}, {}}}
+	picks, wins := d.picks(g), d.wins()
+	for side := range 2 {
+		captain := g.Blue ^ side
+		out.Captains[side] = draftCaptain{r.ids[captain], r.names[captain]}
+		out.Wins[side], out.Picks[side] = wins[captain], picks[captain]
+	}
+	for i, turn := range draftFormats[d.Format].turns() {
+		if turn.ban {
+			side := g.Blue ^ g.First ^ turn.team
+			out.Bans[side] = append(out.Bans[side], g.Steps[i])
+		}
+	}
+	return out
+}
+
+// loadedDraft is a game server's call: a captain in its lobby loaded their
+// drafted game, or (every 20 seconds) it still has that game, or let go of it.
+// The answer is the lineup. Any error means the server should drop the draft,
+// except that it may have been a hiccup when the status is 500 or above.
+func (s *service) loadedDraft(w http.ResponseWriter, r *http.Request) error {
+	if !s.matchServer(remote(r)) {
+		return fail(403, "forbidden", "A registered game server is required.")
+	}
+	var in struct {
+		Code     string `json:"code"`
+		Account  string `json:"account"`
+		Instance string `json:"instance"`
+		Game     int    `json:"game"` // 0 when it was only just loaded
+		Bots     bool   `json:"bots"`
+		Playing  bool   `json:"playing"`
+		Over     bool   `json:"over"`
+	}
+	if e := body(w, r, &in); e != nil {
+		return e
+	}
+	room, e := s.room(in.Code, instanceChannel(in.Instance))
+	if e != nil {
+		return e
+	}
+	defer room.mu.Unlock()
+	captain := room.captain(in.Account)
+	if captain < 0 || in.Account == "" {
+		return fail(403, "watching", "Only the two captains can load their draft.")
+	}
+	if in.Over {
+		s.dropDraftMatch(room.code)
+		respond(w, 200, map[string]bool{"ok": true})
+		return nil
+	}
+	if room.state.Phase != draftResultPhase || in.Game != 0 && in.Game != len(room.state.Games) {
+		return fail(409, "late", "That draft has no game waiting to be played.")
+	}
+	s.drafts.mu.Lock()
+	s.drafts.matches[room.code] = draftMatch{captain, in.Bots, in.Playing, s.now().Unix() + draftMatchSeconds}
+	s.drafts.mu.Unlock()
+	respond(w, 200, room.lineup())
+	return nil
+}
+
+func (s *service) dropDraftMatch(code string) {
+	s.drafts.mu.Lock()
+	defer s.drafts.mu.Unlock()
+	delete(s.drafts.matches, code)
+}
+
+// draftResult is what a match report says about the draft it played.
+type draftResult struct {
+	Code    string
+	Game    int
+	By      string   // the captain's account that loaded it
+	Present []string // accounts that were there when the match started
+}
+
+// settleDraft writes a finished match's winner into its series. With both
+// captains there it counts at once, otherwise the other one has to agree. A
+// repeated report, or one for a game the captains settled themselves, changes
+// nothing.
+func (s *service) settleDraft(m report) error {
+	c := m.CaptainDraft
+	if c == nil || m.Winner < 0 || m.Winner > 1 {
+		return nil
+	}
+	room, e := s.room(c.Code, instanceChannel(m.Instance))
+	var gone problem
+	if errors.As(e, &gone) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	defer room.mu.Unlock()
+	s.dropDraftMatch(room.code)
+	by := room.captain(c.By)
+	if by < 0 || c.By == "" || room.state.Phase != draftResultPhase || c.Game != len(room.state.Games) {
+		return nil
+	}
+	// Whoever was there says it. The captain who loaded it may have left before
+	// the match, and then the result still needs their word.
+	claim := draftMove{Game: c.Game, Winner: room.state.game().Blue ^ m.Winner}
+	there := []int{}
+	for captain, id := range room.ids {
+		if slices.Contains(c.Present, id) {
+			there = append(there, captain)
+		}
+	}
+	if len(there) == 0 {
+		there = append(there, by)
+	}
+	for _, captain := range there {
+		if room.state.Phase != draftResultPhase {
+			break
+		}
+		if e = s.move(room, captain, "result", claim); e != nil {
+			return e
+		}
+	}
+	if e = s.saveDraft(room); e != nil {
+		s.dropRoom(room)
+		if errors.As(e, &gone) {
+			return nil
+		}
+	}
+	return e
 }
 
 // --------------------------------------------------------------- invites
@@ -1101,6 +1275,11 @@ func (s *service) tidyDrafts(ctx context.Context) error {
 			delete(s.drafts.invites, to)
 		}
 	}
+	for code, m := range s.drafts.matches {
+		if m.until <= now {
+			delete(s.drafts.matches, code)
+		}
+	}
 	s.drafts.mu.Unlock()
 	_, e := s.db.ExecContext(ctx, "DELETE FROM drafts WHERE updated_at<=?-CASE WHEN done THEN ? ELSE ? END", now, draftDoneSeconds, draftOpenSeconds)
 	return e
@@ -1111,4 +1290,5 @@ func (s *service) draftsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/drafts", handle(s.createDraft))
 	mux.HandleFunc("POST /v1/drafts/{code}", handle(s.syncDraft))
 	mux.HandleFunc("POST /v1/drafts/{code}/{action}", handle(s.draftAction))
+	mux.HandleFunc("POST /v1/draft-matches", handle(s.loadedDraft))
 }

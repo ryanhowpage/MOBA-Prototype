@@ -75,8 +75,9 @@ func set_human(team: int, seat: int, human: bool, peer := 0, player_name := "") 
 	entry.human = human
 	entry.peer = peer if human else 0
 	entry.name = player_name if human else ""
-	if not human:
+	if not human and not entry.get("reserved", false):
 		entry.spells = []
+		entry.reactor_page = {}
 	changed.emit()
 
 

@@ -1,6 +1,6 @@
 # Utility Spells
 
-_The utility spells and their numbers. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_The utility spells and their numbers._
 
 ## Utility spells
 

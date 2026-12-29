@@ -82,7 +82,8 @@ func _run() -> void:
 	# Team Ordnance is used by clicking the strip: its four actions exist but
 	# ship with no default key (players may bind them in Settings).
 	var click_only := ["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]
-	for a in Keybinds.actions():
+	for row in Keybinds.rows():
+		var a: String = row[0]
 		if a in click_only:
 			continue
 		all_bound = all_bound and InputMap.has_action(a) and not Keybinds.is_unbound(a)
@@ -92,7 +93,8 @@ func _run() -> void:
 		ordnance_ok = ordnance_ok and InputMap.has_action(a) and Keybinds.is_unbound(a)
 	_check(ordnance_ok, "Ordnance actions are registered with no default key")
 	var clashes := []
-	for a in Keybinds.actions():
+	for row in Keybinds.rows():
+		var a: String = row[0]
 		for b in Keybinds.bindings(a):
 			var other := Keybinds.conflict(a, b)
 			if other != "":
@@ -123,20 +125,20 @@ func _run() -> void:
 			"B switches the broadcast overlay, in the Spectator keys")
 	_check(Keybinds.scope_of("spectate_vision") == "spectate" and Keybinds.conflict("spectate_vision", Keybinds.binding("ping")) == "",
 			"spectate keys are their own scope: V is vision and ping without a clash")
-	Keybinds.bind("ping", 0, _ev(KEY_M), false)
+	Keybinds.bind("ping", 0, _ev(KEY_SEMICOLON), false)
 	Keybinds.bind("scoreboard", 0, _ev(KEY_K), false)
 	_check(Keybinds.label("spectate_vision") == "V" and Keybinds.label("spectate_scoreboard") == "Tab",
 			"rebinding the player's ping and scoreboard leaves the spectator's keys alone")
 	var note := Keybinds.bind("spectate_vision", 0, _ev(KEY_J), false)
 	_check(_phys("spectate_vision") == KEY_V and note.contains("reserved for replay controls"),
 			"J is refused with the reason and leaves V bound (%s)" % note)
-	note = Keybinds.bind("spectate_vision", 0, _ev(KEY_M), false)
-	_check(_phys("spectate_vision") == KEY_M and _phys("ping") == KEY_M and note == "",
+	note = Keybinds.bind("spectate_vision", 0, _ev(KEY_SEMICOLON), false)
+	_check(_phys("spectate_vision") == KEY_SEMICOLON and _phys("ping") == KEY_SEMICOLON and note == "",
 			"a spectate key can take a key the player uses (%s)" % note)
-	note = Keybinds.bind("spectate_director", 0, _ev(KEY_M), false)
-	_check(_phys("spectate_director") == KEY_M and _phys("spectate_vision") == KEY_O and note.contains("Vision"),
+	note = Keybinds.bind("spectate_director", 0, _ev(KEY_SEMICOLON), false)
+	_check(_phys("spectate_director") == KEY_SEMICOLON and _phys("spectate_vision") == KEY_O and note.contains("Vision"),
 			"two spectate keys swap like any other (%s)" % note)
-	_check(Keybinds.pressed(_ev(KEY_M), "spectate_director") and not Keybinds.pressed(_ev(KEY_M), "spectate_vision"),
+	_check(Keybinds.pressed(_ev(KEY_SEMICOLON), "spectate_director") and not Keybinds.pressed(_ev(KEY_SEMICOLON), "spectate_vision"),
 			"the swapped key presses the new action")
 	for a in ["ping", "scoreboard", "spectate_vision", "spectate_director"]:
 		Keybinds.reset_action(a, false)
@@ -203,7 +205,8 @@ func _run() -> void:
 	_check(note.contains("Utility Spell 2"), "and names who lost it (%s)" % note)
 	Keybinds.reset_all(false)
 	var any_custom := false
-	for a in Keybinds.actions():
+	for row in Keybinds.rows():
+		var a: String = row[0]
 		any_custom = any_custom or Keybinds.is_customized(a)
 	_check(not any_custom and _phys("spell_1") == KEY_D and _phys("stop") == KEY_S, "reset all restores every default")
 
@@ -254,7 +257,7 @@ func _menu_checks() -> void:
 	await _frames()
 	_check(menu != null and menu.is_inside_tree() and menu.get_parent() == get_tree().root, "Settings opens the Key bindings window")
 	_check(settings.open_keybinds() == menu, "opening it twice keeps one window")
-	_check(menu._rows.size() == Keybinds.actions().size(), "it lists every action (%d)" % menu._rows.size())
+	_check(menu._rows.size() == Keybinds.rows().size(), "it lists every action (%d)" % menu._rows.size())
 	var groups := []
 	for row in Keybinds.rows():
 		if not groups.has(row[2]):

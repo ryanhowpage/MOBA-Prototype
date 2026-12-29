@@ -53,6 +53,8 @@ type report struct {
 		Account, Name string
 		Team          int
 	}
+	// CaptainDraft is set when the match played a captain draft's game.
+	CaptainDraft *draftResult `json:"captain_draft"`
 }
 
 func (s *service) match(w http.ResponseWriter, r *http.Request) error {
@@ -125,6 +127,10 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 		}
 		return s.rateMatch(tx, m)
 	})
+	if e == nil {
+		// After an error here the server sends the report again.
+		e = s.settleDraft(m)
+	}
 	if e == nil {
 		status := 200
 		if created {

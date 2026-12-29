@@ -104,6 +104,11 @@ def slack(r):
     return room(r, mix(chain(r, 0.18, [(0, 60), (0.18, 26)], 1400, 1.6) * 0.7, at(joint(r, 0.8), 0.04) * 0.9, at(whistle(r, 0.4, 587, 0.9), 0.05) * 0.2), "tight", 0.2)
 
 
+@sound(ID + "passive_ram", "hit", 2)
+def ram(r):
+    return room(r, mix(knuckle(r, 1.3, 0.6) * 1.1, at(joint(r, 1.2), 0.03) * 0.8, at(whistle(r, 0.45, 494, 0.8), 0.04) * 0.3, steam(r, 0.4) * 0.5), "deck", 0.2)
+
+
 @sound(ID + "fall", "land")
 def fall(r):
     # The wheels slow, joint by joint; his knees go at 0.75 s, the boiler comes down on

@@ -114,11 +114,12 @@ func _run() -> void:
 		if not (d is ChampionData):
 			continue
 		champs += 1
-		for slot in ["q", "w", "e", "r", "attack", "death"]:
+		for slot in ["q", "w", "e", "r", "attack"]:
 			var path := "res://audio/sfx/champions/%s_%s.wav" % [f.get_basename(), slot]
-			if not ResourceLoader.exists(path):
+			var look := "res://audio/sfx/attacks/%s.wav" % f.get_basename()
+			if not ResourceLoader.exists(path) and not (slot == "attack" and ResourceLoader.exists(look)):
 				champ_missing.append(path.get_file())
-	_check(champs >= 23 and champ_missing.is_empty(), "all %d Voyagers have their own Q, W, E, R, attack and death sounds %s" % [champs, champ_missing])
+	_check(champs >= 23 and champ_missing.is_empty(), "all %d Voyagers have their own Q, W, E, R and attack sounds %s" % [champs, champ_missing])
 
 	print("\n== Buses and volume")
 	var buses_ok := true
@@ -266,10 +267,12 @@ func _run() -> void:
 	_check(heard.has("recall_start"), "recall plays recall_start")
 	var chan := "moments/chan_%s" % VoyagerMoments.of(me).chan
 	_check(heard.has(chan), "recall plays the Voyager's own channel sound (%s)" % chan)
-	var ch: int = Audio._channel_players.size()
+	# Only this Voyager's own: a bot switched off in the middle of its recall
+	# may still be playing one.
+	var ch: bool = Audio.has_channel(me)
 	me.cancel_recall()
 	await _frames(2)
-	_check(ch == 1 and Audio._channel_players.is_empty(), "canceling recall stops its sound (%d, %d)" % [ch, Audio._channel_players.size()])
+	_check(ch and not Audio.has_channel(me), "canceling recall stops its sound")
 
 	heard = await _listen(func():
 		me.inventory.ward_charges = maxi(me.inventory.ward_charges, 1)

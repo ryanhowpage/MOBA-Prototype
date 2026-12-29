@@ -68,12 +68,30 @@ func _any_outline(u) -> bool:
 
 
 func _run() -> void:
+	VoyagerSkins.show_unfinished()
+	for skin in ["gyre_eye_of_the_storm", "ion_storm_caller", "corona_sun_king", "magnetar_black_heart", "chorus_main_stage"]:
+		var d: ChampionData = load("res://data/%s.tres" % VoyagerSkins.every()[skin].voyager)
+		var model := ChampionModel.create(d, Color.BLUE, skin)
+		add_child(model)
+		model.set_form(3)
+		model.update_state(0.1, 0.0, 3.8, false, false)
+		var body := HoverOutline.body_meshes(model)
+		var effects := 0
+		for mi in model.find_children("*", "MeshInstance3D", true, false):
+			if HoverOutline.body_material(mi) is ShaderMaterial:
+				effects += 1
+				_check(mi not in body, "%s effect excluded from outline" % skin)
+		_check(effects > 0 and not body.is_empty(), "%s has shader effects and an outlined body" % skin)
+		model.free()
 	print("\n== Plate stacking")
 	var r := [Rect2(0, 100, 100, 30), Rect2(20, 90, 100, 30), Rect2(400, 100, 100, 30)]
 	var l := PlateStack.lifts(r, 3.0)
 	_check(is_zero_approx(l[0]), "the lowest plate stays put")
 	_check(absf(l[1] - 23.0) < 0.05, "an overlapping plate lifts just clear of it (%s)" % l[1])
 	_check(is_zero_approx(l[2]), "a plate off to the side doesn't move")
+	for dy in [-0.004, 0.0, 0.004]:
+		var close := PlateStack.lifts([Rect2(0, 700, 80, 20), Rect2(0, 700 + dy, 80, 20)])
+		_check(close[0] == 0.0 and close[1] > 20.0, "subpixel jitter keeps plate order")
 	var pile := []
 	for i in 4:
 		pile.append(Rect2(0, 100, 80, 20))

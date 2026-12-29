@@ -97,8 +97,15 @@ void fragment() {
 ## A message to show when the menu opens (set before returning here, for
 ## example "Lost connection to the server.").
 static var notice := ""
+## The captain draft whose match the player is in. The menu opens it again when
+## they come back.
+static var draft_code := ""
+## "host:port" for tests to load captain drafts on, instead of the channel's server.
+static var draft_server := ""
 
 var _net: DedicatedServer = null
+var _key_version := Keybinds.version
+var _settings_button: Button
 var _main_box: VBoxContainer
 var _play_box := VBoxContainer.new()
 var _play_button: Button
@@ -137,6 +144,7 @@ var _password: LineEdit
 ## --record into user://replays (Host game servers write there too).
 var _replay_box: VBoxContainer
 var _replay_list: VBoxContainer
+var _replay_delete_all: Button
 var _host_record: CheckBox
 var _fetch_button: Button
 var _host: Button
@@ -151,6 +159,10 @@ var _single_choice := MatchSetup.MAP_PRIME
 var _status: Label
 var _connect_left := -1.0
 var _connect_target := ""
+## Connecting for this captain draft's screen, which stays open meanwhile and
+## says what went wrong. Its code, "" for every other way to connect.
+var _draft_screen: CaptainDraftScreen = null
+var _draft_join := ""
 ## Seconds Host Game still waits for its own server to answer (-1: not hosting).
 var _host_wait_left := -1.0
 var _menu_center: ScrollContainer
@@ -163,6 +175,7 @@ var _shop: ShopScreen = null
 ## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
 var _art: Control
 var _column: Control
+var _version: Label
 var _space: MenuSpaceFX
 var _title: TextureRect
 ## Window title. It is set here because project.godot's config/name still says
@@ -192,7 +205,8 @@ func _ready() -> void:
 	_build()
 	_load_config()
 	_status.text = notice
-	notice = ""
+	if draft_code == "":
+		notice = ""
 	_setup_net.call_deferred()
 	# F3 playtest notes Discord hasn't had yet (saved offline, or before
 	# they were sent) go out now (core/playtest_relay.gd).
@@ -233,6 +247,10 @@ func _setup_net() -> void:
 				_on_connect(arg.begins_with("--spectate="))
 				return
 	join_friend()
+	if draft_code != "" and not _join_box.visible:
+		open_captain_draft(draft_code, notice)
+	draft_code = ""
+	notice = ""
 
 
 func _build() -> void:
@@ -261,7 +279,8 @@ func _build() -> void:
 	middle.alignment = BoxContainer.ALIGNMENT_CENTER
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.add_child(middle)
-	add_child(_version_label())
+	_version = _version_label()
+	add_child(_version)
 	add_child(_chip)
 	_chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, DarkRelay.SP_4)
 	_chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -277,6 +296,8 @@ func _build() -> void:
 	middle.add_child(col)
 	_art.set("column", col)
 	_column = col
+	col.resized.connect(_fit_corner_labels)
+	_menu_center.resized.connect(_fit_corner_labels)
 
 	# The logo (RelayLogo). _fit_logo sizes and draws it.
 	var title := TextureRect.new()
@@ -326,9 +347,10 @@ func _build() -> void:
 	col.add_child(_main_box)
 	_play_box.add_theme_constant_override("separation", 12)
 	_play_box.hide()
+	add_to_group("first_matches_menu")
 	col.add_child(_play_box)
 	col.add_child(_single_map)
-	_play_button = _button("Play", func(): _show_list(_play_box))
+	_play_button = _button("Play", func(): _show_list())
 	# Play is the screen's one primary action.
 	DarkRelay.make_primary(_play_button)
 	_play_button.add_theme_font_override("font", DarkRelay.display_font(true))
@@ -381,15 +403,15 @@ func _build() -> void:
 	_played_before.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	_played_before.pressed.connect(func() -> void:
 		FirstMatches.skip()
-		_show_list(_play_box))
+		_show_list())
 	_fill_play_box()
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
 	# The shortcut lives in the tooltip, not on the button.
-	var settings := _button("Settings", func() -> void: Audio.open_settings())
-	settings.name = "SettingsButton"
-	settings.tooltip_text = "Video, Audio, Gameplay And Controls (Shortcut: %s)" % Keybinds.labels("audio_settings")
-	_main_box.add_child(settings)
+	_settings_button = _button("Settings", func() -> void: Audio.open_settings())
+	_settings_button.name = "SettingsButton"
+	_settings_tip()
+	_main_box.add_child(_settings_button)
 	_main_box.add_child(_button("Feedback", _open_feedback))
 	# Quit and the Discord icon share the last row so the menu still fits a 720p window.
 	var last_row := HBoxContainer.new()
@@ -570,7 +592,8 @@ func _build() -> void:
 		_replay_box.add_child(_fetch_button)
 	var replay_footer := HBoxContainer.new()
 	_replay_box.add_child(replay_footer)
-	for action in [_button("Open The Replays Folder", func() -> void:
+	_replay_delete_all = _button("Delete All", _ask_delete_all_replays)
+	for action in [_replay_delete_all, _button("Open The Replays Folder", func() -> void:
 			DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
 			OS.shell_open(ProjectSettings.globalize_path(REPLAY_DIR))),
 			_button("Back", _show_join)]:
@@ -655,6 +678,14 @@ func _fit_chip() -> void:
 ## Keeps the logo's glint sweeping across its whole width.
 func _on_title_resized() -> void:
 	(_title.material as ShaderMaterial).set_shader_parameter("width", maxf(_title.size.x, 1.0))
+
+
+## Scrolling moves the buttons through the fixed footer.
+func _fit_corner_labels() -> void:
+	var room := _column.size.y <= _menu_center.size.y
+	_version.visible = room
+	if _art is MenuScene3D:
+		_art._caption.visible = room
 
 
 ## The small, static "Patch 0.16.4 · Protocol 24" line in the bottom-left
@@ -768,7 +799,7 @@ func _single_player_button() -> Button:
 	_single_map.hide()
 	for id: String in SINGLE_MAPS:
 		_single_map.add_child(_map_card(id))
-	_single_map.add_child(_button("Back", func() -> void: _show_list(_play_box)))
+	_single_map.add_child(_button("Back", func() -> void: _show_list()))
 	return b
 
 
@@ -823,17 +854,6 @@ func _on_single_map_picked(id: String) -> void:
 	_on_single_player()
 
 
-## The Play Vs Bots dropdown's map (a MatchSetup.MAP_* id).
-func _single_map_id() -> String:
-	return _single_choice
-
-
-## The Play Vs Bots dropdown's mode (MatchSetup.Mode): three teams on The
-## Delta, otherwise the two-team game.
-func _single_mode() -> MatchSetup.Mode:
-	return MatchSetup.Mode.THREE_TEAMS if _single_map_id() == MatchSetup.MAP_DELTA else MatchSetup.Mode.CLASSIC
-
-
 func _select_single_map(id: String) -> void:
 	if id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]:
 		_single_choice = id
@@ -852,7 +872,14 @@ func _caption(text: String) -> Label:
 	return l
 
 
+func _settings_tip() -> void:
+	_key_version = Keybinds.version
+	_settings_button.tooltip_text = "Video, Audio, Gameplay And Controls (Shortcut: %s)" % Keybinds.labels("audio_settings")
+
+
 func _process(delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_settings_tip()
 	if _host_wait_left >= 0.0:
 		_host_wait_left -= delta
 	if _connect_left >= 0.0:
@@ -860,7 +887,7 @@ func _process(delta: float) -> void:
 		if _connect_left < 0.0 and _hosted_server_starting():
 			_retry_hosted()
 		elif _connect_left < 0.0:
-			_fail("Couldn't Reach %s. Check The Address And Port. The Server May Be On A Newer Version. Update Your Client With The Launcher." % _connect_target)
+			_fail("Couldn't Reach The Online Server. Try Again In A Moment." if _draft_join != "" else "Couldn't Reach %s. Check The Address And Port. The Server May Be On A Newer Version. Update Your Client With The Launcher." % _connect_target)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -871,7 +898,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _join_box.visible:
 			_leave_join()
 		elif _single_map.visible:
-			_show_list(_play_box)
+			_show_list()
 		elif _play_box.visible:
 			_show_main()
 
@@ -879,14 +906,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Opens champion select on the map picked in the Play Vs Bots dropdown.
 func _on_single_player() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
-	_open_offline(_single_map_id())
-
-
-## Picks The Delta (3v3v3: three teams of three, triangle map) in the dropdown
-## and opens champion select.
-func _on_three_teams() -> void:
-	_select_single_mode(MatchSetup.Mode.THREE_TEAMS)
-	_on_single_player()
+	_open_offline(_single_choice)
 
 
 ## Opens champion select for map `id` (a MatchSetup.MAP_* id). Relay Prime
@@ -934,7 +954,6 @@ func open_tutorial() -> void:
 	add_child(picker)
 
 
-## Opens the champion browser over the menu; Back or Esc closes it.
 func _exit_tree() -> void:
 	for n: Node in [_start_here, _played_before]:
 		if n != null and n.get_parent() == null:
@@ -1012,6 +1031,7 @@ func _on_menu_background_changed(_choice: int) -> void:
 	_art.visible = visible_now
 	add_child(_art)
 	move_child(_art, at)
+	_fit_corner_labels()
 
 
 ## Adds an opaque full-window screen (Patch Notes, Items) over the menu and
@@ -1028,12 +1048,8 @@ func _uncover() -> void:
 		return
 	if _collection != null and _collection.visible or _shop != null and _shop.visible:
 		return
-	for n in ["PatchNotes"]:
-		var other := get_node_or_null(n)
-		if other != null and not other.is_queued_for_deletion():
-			return
 	for c in get_children():
-		if (c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen) and not c.is_queued_for_deletion():
+		if (c is PatchNotesScreen or c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
 	_chip.show_state(AccountProgress.current())
@@ -1087,10 +1103,52 @@ func _on_shop_closed() -> void:
 		_shop_button.grab_focus()
 
 
-## Opens the captain draft with this code (a friend's invite, core/social.gd).
-func open_captain_draft(code: String) -> void:
+func _close_covering_screens() -> void:
+	for c in get_children():
+		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen or c is LessonPicker:
+			c.queue_free()
+
+
+## Opens the captain draft with this code (a friend's invite, core/social.gd, or
+## back from its match). `why` shows on it.
+func open_captain_draft(code: String, why := "") -> void:
+	_close_covering_screens()
 	open_collection(CollectionScreen.DRAFT)
-	(_collection.page(CollectionScreen.DRAFT) as DraftTool).join_captain_draft(code)
+	(_collection.page(CollectionScreen.DRAFT) as DraftTool).join_captain_draft(code, why)
+
+
+## Goes to the online server with the open captain draft: loads its last game
+## into the lobby, or joins the lobby or match that already has it. `bots` is
+## Watch Bots Play It, `playing` a match that has started.
+func play_captain_draft(screen: CaptainDraftScreen, bots: bool, playing: bool) -> void:
+	if _net == null:
+		screen.not_connected("Couldn't Reach The Online Server. Try Again In A Moment.")
+		return
+	var server := draft_server if draft_server != "" else "%s:%d" % [BETA_SERVER, BETA_SERVER_PORT] if _is_beta_client() else "%s:%d" % [LIVE_SERVER, LIVE_SERVER_PORT]
+	_cancel_connect()
+	_net.match_name = ""
+	_net.join_password = ""
+	# Watching first: a match that isn't ours must not hand us a bot's seat.
+	_net.want_spectate = bots or not playing
+	_connect_to(server.get_slice(":", 0), int(server.get_slice(":", 1)))
+	if _connect_left < 0.0:
+		screen.not_connected(_status.text)
+		return
+	_draft_screen = screen
+	_draft_join = screen.drafts.code
+	if not playing and screen.drafts.me() >= 0:
+		_net.want_draft = {"code": _draft_join, "play": not bots}
+
+
+## False when we connected for a captain draft that the player left meanwhile.
+func _still_wanted() -> bool:
+	if _draft_join == "":
+		return true
+	if not is_instance_valid(_draft_screen) or _draft_screen.is_queued_for_deletion():
+		_cancel_connect()
+		return false
+	draft_code = _draft_join
+	return true
 
 
 ## Opens the Profile screen (ui/profile_screen.gd) over the menu.
@@ -1139,9 +1197,7 @@ func join_ranked(address: String, match_id: String) -> bool:
 		return _net != null
 	MatchLoading.cancel(self)
 	_cancel_connect()
-	for c in get_children():
-		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
-			c.queue_free()
+	_close_covering_screens()
 	close_collection()
 	if _shop != null:
 		_shop.close()
@@ -1190,16 +1246,15 @@ func _open_feedback() -> void:
 		add_child(form)
 
 
-func _show_list(box: VBoxContainer) -> void:
+func _show_list() -> void:
 	_main_box.hide()
 	_single_map.hide()
-	_play_box.visible = box == _play_box
-	if box == _play_box:
-		_fill_play_box()
+	_play_box.show()
+	_fill_play_box()
 	if _start_here.is_visible_in_tree():
 		_start_here.go.grab_focus()
 	else:
-		box.get_child(0).grab_focus()
+		_play_box.get_child(0).grab_focus()
 
 
 func _leave_join() -> void:
@@ -1207,7 +1262,7 @@ func _leave_join() -> void:
 	_cancel_connect()
 	_join_box.hide()
 	_status.text = ""
-	_show_list(_play_box)
+	_show_list()
 	_online_button.grab_focus()
 
 
@@ -1228,6 +1283,7 @@ func _show_replays() -> void:
 	for c in _replay_list.get_children():
 		c.queue_free()
 	var files := ReplayRecorder.list(REPLAY_DIR)
+	_replay_delete_all.visible = not files.is_empty()
 	if files.is_empty():
 		var empty := _caption("No Replays Yet. Tick \"Record Replays Of Hosted Games\" Before Hosting, Get Them From The DEV Server, Or Copy .rrep Files Into The Replays Folder.")
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1239,13 +1295,46 @@ func _show_replays() -> void:
 		var b := Button.new()
 		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(440, 40)
+		b.custom_minimum_size.y = 40
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var path: String = f.path
 		b.pressed.connect(func() -> void:
 			var why := ReplayPlayer.play(get_tree(), path)
 			if why != "":
 				_status.text = why)
-		_replay_list.add_child(b)
+		var row := HBoxContainer.new()
+		row.add_child(b)
+		var delete := Button.new()
+		delete.text = "Delete"
+		delete.custom_minimum_size = Vector2(90, 40)
+		delete.pressed.connect(_ask_delete_replays.bind([f], "Delete This Replay?\n%s\nIt Goes To Your Recycle Bin." % b.text))
+		row.add_child(delete)
+		_replay_list.add_child(row)
+
+
+## Every replay on this computer, those past the end of the list too.
+func _ask_delete_all_replays() -> void:
+	var files := ReplayRecorder.list(REPLAY_DIR)
+	if files.size() == 1:
+		_ask_delete_replays(files, "Delete The Only Replay On This Computer?\nIt Goes To Your Recycle Bin.")
+	elif not files.is_empty():
+		_ask_delete_replays(files, "Delete All %d Replays On This Computer?\nThey Take Up %s And Go To Your Recycle Bin." % [
+			files.size(), DeleteReplaysPrompt.size_text(files)])
+
+
+func _ask_delete_replays(files: Array, question: String) -> void:
+	if get_node_or_null("DeletePrompt") != null:
+		return
+	var prompt := DeleteReplaysPrompt.new(files, question)
+	prompt.name = "DeletePrompt"
+	prompt.finished.connect(func(count: int, failed: int) -> void:
+		_status.text = "%d Replay%s Couldn't Be Deleted. Close Any Other Program That Has %s Open And Try Again." % [
+			failed, "" if failed == 1 else "s", "It" if failed == 1 else "Them"] if failed > 0 \
+			else "Replay Deleted." if count == 1 else "%d Replays Deleted." % count
+		if _replay_box.visible:
+			_show_replays())
+	add_child(prompt)
 
 
 ## Downloads the BETA server's newest replays (it serves them with
@@ -1271,6 +1360,7 @@ func _fetch_replays() -> void:
 
 
 func _show_join() -> void:
+	_single_map.hide()
 	_play_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
@@ -1365,6 +1455,8 @@ func is_covered() -> bool:
 
 func _connect_to(address: String, port: int, match_id := "") -> void:
 	var spectate := _net.want_spectate
+	_draft_screen = null
+	_draft_join = ""
 	var err := _net.start_client(address, port)
 	if err == OK:
 		_net.expected_match = match_id
@@ -1436,7 +1528,7 @@ func _on_connected() -> void:
 ## The server seated us. Mid-match, `_welcome` follows straight away and
 ## opens the match; otherwise the lobby and draft open.
 func _on_lobby(info: Dictionary) -> void:
-	if _net != null and _net.replaying:
+	if _net != null and _net.replaying or not _still_wanted():
 		return
 	_connect_left = -1.0
 	_host_wait_left = -1.0
@@ -1449,7 +1541,7 @@ func _on_lobby(info: Dictionary) -> void:
 
 
 func _on_welcomed(_champ_id: int, _team: int) -> void:
-	if _net != null and _net.replaying:
+	if _net != null and _net.replaying or not _still_wanted():
 		return
 	_connect_left = -1.0
 	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _fail)
@@ -1458,12 +1550,14 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 func _on_rejected(reason: String) -> void:
 	if reason == DedicatedServer.MATCH_GONE:
 		RankedClient.instance(get_tree()).match_gone(_net.expected_match)
-	_fail("The Server Said: " + reason)
+	_fail(reason if _draft_join != "" else "The Server Said: " + reason)
 
 
 func _on_disconnected() -> void:
 	MatchLoading.cancel(self)
-	if _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
+	if _draft_join != "":
+		_fail("The Online Server Closed The Connection. Try Again In A Moment.")
+	elif _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
 		_retry_hosted()
 	elif _join_box.visible and _connect_left >= 0.0:
 		_fail("Connection Closed Before Joining. The Server May Be On A Newer Version. Update Your Client With The Launcher.")
@@ -1477,7 +1571,14 @@ func show_load_error(message: String) -> void:
 
 func _fail(message: String) -> void:
 	MatchLoading.cancel(self)
+	var screen := _draft_screen if _draft_join != "" else null
+	var for_draft := _draft_join != ""
 	_cancel_connect()
+	if for_draft:
+		draft_code = ""
+		if is_instance_valid(screen):
+			screen.not_connected(message)
+		return
 	_show_join()
 	_status.text = message
 
@@ -1486,6 +1587,8 @@ func _cancel_connect() -> void:
 	MatchLoading.cancel(self)
 	_connect_left = -1.0
 	_host_wait_left = -1.0
+	_draft_screen = null
+	_draft_join = ""
 	if _net != null:
 		_net.leave()
 		_net.stop_local_server()
@@ -1540,5 +1643,5 @@ func _save_config(address: String, port: int) -> void:
 	cfg.set_value("host", "team_size", int(_host_size.value))
 	cfg.set_value("host", "map", _host_map_id())
 	cfg.set_value("host", "record", _host_record.button_pressed)
-	cfg.set_value("single_player", "map", _single_map_id())
+	cfg.set_value("single_player", "map", _single_choice)
 	cfg.save(CONFIG_PATH)

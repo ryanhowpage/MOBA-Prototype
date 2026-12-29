@@ -83,6 +83,39 @@ func _ready() -> void:
 	agent.set_action({"order": 11})
 	check(low == m and c.attack_target == strong, "Hits the weakest or the strongest minion in reach")
 	c.stop()
+	agent.set_action({"order": 1})
+	var advancing = c.attack_move_dest
+	agent.set_action({"order": 12})
+	check(advancing != null and c.attack_move_dest == null and c.move_target != null and c.attack_target == null, "Steps up without attacking")
+	c.stop()
+	c.cooldowns.Q = 0.0
+	c.mana = c.max_mana
+	Game.match_time += 10.0
+	bot._ability_delay = 0.0
+	c._attack_cooldown = 1.0
+	strong.global_position = c.global_position + Vector3.BACK * 30.0
+	agent.rival.global_position = c.global_position + Vector3.LEFT * 4.0
+	Game.vision.rebuild()
+	check(agent._visible_rival(), "The rival is close")
+	agent.set_action({"order": 13})
+	check(c.cooldowns.Q > 0.0 and agent.no_effect.spell_hit == 0, "Takes a minion with a spell while the rival is close")
+	agent.set_action({"order": 13})
+	check(agent.no_effect.spell_hit == 0 and (c.attack_target == m or bot.note == "last_hit_wait"), "Last-hits as usual while no spell is ready")
+	var r: Champion = agent.rival
+	var second := Agent.new()
+	second.weights = agent.weights
+	second.bind_episode(world.bots[1], c, false)
+	r.ranks.Q = 1
+	r.mana = r.max_mana
+	r.skill_points = 0
+	r._attack_cooldown = 1.0
+	ally.global_position = r.global_position + Vector3.RIGHT
+	ally.hp = world.bots[1]._own_hit_damage(ally) + 5.0
+	Game.vision.rebuild()
+	second.set_action({"order": 13})
+	check(r.cooldowns.Q > 0.0 and r._attack_cooldown == 0.0 and r.attack_target == ally, "An empowered attack is ready at once and takes the minion")
+	second.free()
+	c.stop()
 	agent.weights.own_tower = -0.002
 	before = agent._score()
 	var tower: Tower = Game.lanes[0].structures[c.team][0]
@@ -90,6 +123,6 @@ func _ready() -> void:
 	check(is_equal_approx(agent._score() - before, -1.0), "Damage to the actor's own tower costs the configured amount")
 	Game.lanes[0].structures[1 - c.team][0].hp -= 500.0
 	check(is_equal_approx(agent._score() - before, -1.0), "Damage to the rival's tower doesn't")
-	check(Agent.obs_names.size() == 99 and Agent.ACTIONS == ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high"], "Lane schema")
+	check(Agent.obs_names.size() == 87 + 2 * Agent.roster.size() and Agent.ACTIONS == ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high", "step_up", "spell_hit"], "Lane schema")
 	agent.free()
 	get_tree().quit(1 if failures else 0)

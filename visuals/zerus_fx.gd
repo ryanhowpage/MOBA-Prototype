@@ -157,14 +157,6 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 	m.set_count(n, hold, fade)
 
 
-## The Residue motes show on `t` right now (0 with none).
-static func residue_on(t) -> int:
-	if not _ok(t):
-		return 0
-	var m = t.get_node_or_null("ZerusResidue")
-	return m.count if m != null else 0
-
-
 ## Zerus's cracked-glass kill icon over enemy `t`: Crystallize would kill it
 ## now. Only for Zerus's own screen, so the kit calls it from his client.
 static func show_lethal(t, on: bool) -> void:
@@ -346,13 +338,35 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 	var len := d.length()
 	if len < 0.1:
 		return
+	var kit := _kit(rec)
+	var viewer := Game.viewer_team()
+	if viewer < 0 or viewer == u.team or Game.vision == null:
+		_seep_streak(from, dest, rec, kit, hop)
+	else:
+		var line := {"sx":from.x, "sz":from.z, "x":dest.x, "z":dest.z}
+		for part in GeyserFx.visible_lines(line, viewer, u):
+			_seep_streak(Vector3(part.sx, 0, part.sz), Vector3(part.x, 0, part.z), rec, kit, hop)
+	var arrive := AbilityFx.spawn_root(dest, 1.0) if Game.viewer_sees_landing(u.team, dest) else null
+	if arrive != null:
+		kit.glass(arrive, RiseFx.ring(8, 0.95, Vector3(0.3, 0.9, 0.3), 0.4), 0.6)
+		kit.dust(arrive, PuffFx.ring(9, 0.5, 0.9, 2.6, 0.7), 0.8)
+	var leave := AbilityFx.spawn_root(from, 1.0) if AbilityFx.viewer_sees(u) and Game.viewer_sees_landing(u.team, from) else null
+	if leave != null:
+		AbilityFx.burst(leave, Vector3(0, 0.9, 0), rec, 0.8)
+	_done()
+
+
+static func _seep_streak(from: Vector3, dest: Vector3, rec: Dictionary, kit: FxKit, hop: bool) -> void:
+	var d := dest - from
+	var len := d.length()
+	if len < 0.1:
+		return
 	var root := AbilityFx.spawn_root((from + dest) * 0.5, 1.4)
 	if root == null:
 		return
 	var dir := d / len
 	# The streak: rolling dust with violet light inside, laid down as he goes.
 	var start := from - root.global_position
-	var kit := _kit(rec)
 	RayFx.light(root, ["3A1270", "9A4DF0", "EEE0FF"], [[start + Vector3(0, 0.8, 0), d, 1.1, 0.0]], 0.5, {"flow": -8.0, "foot": 0.25, "tip": 0.15})
 	var puffs := []
 	var steps := clampi(int(len / 0.45), 4, 32)
@@ -368,14 +382,6 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 			var q := from.lerp(dest, (float(i) + 0.5) / float(dots)) - root.global_position
 			var dot := AbilityFx.sprite(rec.accent, 0.22, "dot", q + Vector3(0, 0.1, 0))
 			root.add_child(dot)
-	var arrive := AbilityFx.spawn_root(dest, 1.0)
-	if arrive != null:
-		kit.glass(arrive, RiseFx.ring(8, 0.95, Vector3(0.3, 0.9, 0.3), 0.4), 0.6)
-		kit.dust(arrive, PuffFx.ring(9, 0.5, 0.9, 2.6, 0.7), 0.8)
-	var leave := AbilityFx.spawn_root(from, 1.0)
-	if leave != null:
-		AbilityFx.burst(leave, Vector3(0, 0.9, 0), rec, 0.8)
-	_done()
 
 
 # ------------------------------------------------------------- Phase Change

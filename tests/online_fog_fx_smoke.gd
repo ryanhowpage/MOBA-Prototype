@@ -19,6 +19,11 @@ func _ready() -> void:
 	_start.call_deferred()
 
 
+## Zones this test frees early also send their end to whoever saw them.
+func _without_ends(effects: Array) -> Array:
+	return effects.filter(func(fx): return fx.get("k") != "effect_end")
+
+
 func _start() -> void:
 	reparent(get_tree().root)
 	await _run()
@@ -226,6 +231,7 @@ func _run() -> void:
 	srv._roster_delta(dummy_peer, srv._roster_for(dummy_peer, [row]))
 	_put(foe, hidden_well)
 	Game.vision.rebuild()
+	_check_fog_events(srv, foe, me.global_position, hidden_well)
 	foe.level += 1
 	foe.stats.gold_earned += 50
 	plan._remember_visible_economy()
@@ -270,7 +276,7 @@ func _run() -> void:
 		Game.vision.rebuild()
 		for point in [visible, hidden_well]:
 			srv._new_fx_events.append(FxDirector.describe("monolith_cue", foe, point, {"fx_key": "q_hum"}))
-		var cues := srv._effects_for(7, blue, srv._collect_effects())
+		var cues := _without_ends(srv._effects_for(7, blue, srv._collect_effects()))
 		_check(cues.size() == 1 and cues[0].x == visible.x, "well hum follows the landing spot with caster visible=%s" % caster_visible)
 	for style in ["summit:Q", "summit:R", "summit:E", "bivouac:E"]:
 		var data: ChampionData = load("res://data/" + style.get_slice(":", 0) + ".tres")
@@ -298,7 +304,7 @@ func _run() -> void:
 					srv._new_effects.append(zone)
 					events = srv._collect_effects()
 					zone.free()
-				var warnings := srv._effects_for(7, blue, events)
+				var warnings := _without_ends(srv._effects_for(7, blue, events))
 				_check(warnings.size() == (1 if land == visible else 0), "%s warning follows landing vision (%s to %s)" % [style, origin, land])
 				if key == "E" and origin == hidden_well and land == visible:
 					_check(warnings.size() == 1 and warnings[0].k == ("bound_marker" if style == "summit:E" else "bounce_marker"), "hidden leaper sends only its landing marker")
@@ -432,3 +438,186 @@ func _check_landing_audio(owner_team: int, visible: Vector3, hidden: Vector3) ->
 	Game.presentation = presentation
 	Audio._listener.global_position = listener_position
 	Audio.enabled = audio_enabled
+
+
+func _check_fog_events(srv: DedicatedServer, foe: Champion, clear: Vector3, dark: Vector3) -> void:
+	var id := srv._id_of(foe)
+	var blue := Game.TEAM_BLUE
+	var cast := {"k":"ev", "e":"cast", "ak":"blink", "st":"epoch:E", "u":id,
+		"x":clear.x, "z":clear.z, "px":dark.x, "pz":dark.z, "land_x":dark.x, "land_z":dark.z}
+	var blink := {"fx":cast, "team":foe.team, "unit":foe, "cast_teams":3, "x":clear.x, "z":clear.z}
+	var events := [blink]
+	for pe in ["crack", "erupt", "jet", "land"]:
+		var fx := {"k":"ev", "e":"passive", "st":"passive:geyser", "pe":pe, "u":id,
+			"x":clear.x, "z":clear.z, "sx":dark.x, "sz":dark.z, "dur":0.75, "r":1.5}
+		events.append({"fx":fx, "team":foe.team, "unit":foe, "x":clear.x, "z":clear.z})
+	events.append({"fx":{"k":"ev", "e":"buffed", "u":id}, "team":foe.team, "unit":foe, "x":clear.x, "z":clear.z})
+	_check(not Game.can_see(blue, foe) and srv._point_seen(blue, clear) and not srv._point_seen(blue, dark), "fog event fixture")
+	for view in [[7, blue], [8, foe.team], [9, -1], [10, blue]]:
+		var got := srv._effects_for(view[0], view[1], events)
+		var enemy: bool = view[1] == blue
+		_check(got.size() == (5 if enemy else 6), "unit sight beats visible ground for peer %d" % view[0])
+		if got.size() < 5:
+			continue
+		_check(["px", "pz", "land_x", "land_z"].all(func(key): return got[0].has(key) != enemy), "blink coordinates for peer %d" % view[0])
+		for i in range(1, 5):
+			var msg: Dictionary = got[i]
+			var decoded := FxDirector.decode(msg, func(_id): return foe)
+			_check((decoded.get("unit") == null) == enemy and msg.has("sx") != enemy and msg.has("sz") != enemy \
+				and msg.dur == 0.75 and msg.r == 1.5 and msg.x == clear.x and msg.z == clear.z, "Geyser %s for peer %d" % [msg.pe, view[0]])
+	var previous_force := AbilityFx.force
+	AbilityFx.force = true
+	for msg in srv._effects_for(7, blue, events.slice(1, 5)):
+		var count := Game.world.get_child_count()
+		FxDirector.play(FxDirector.decode(msg, func(_id): return null))
+		_check(Game.world.get_child_count() > count, "anonymous %s draws on visible ground" % msg.pe)
+	AbilityFx.force = previous_force
+	var hidden_event: Dictionary = events[1].duplicate(true)
+	hidden_event.x = dark.x
+	hidden_event.z = dark.z
+	hidden_event.fx.x = dark.x
+	hidden_event.fx.z = dark.z
+	_check(srv._effects_for(7, blue, [hidden_event]).is_empty(), "unseen ground gets no Geyser warning")
+	_check_crackline(srv, foe, id)
+	_check(AbilityFx.cast_origin(cast, foe) == clear and foe.global_position != clear, "blink origin survives a teleport snapshot")
+	var client := ClientWorld.new()
+	client._units[id] = foe
+	var trail := JumpTrail.new()
+	trail.name = "JumpTrail"
+	foe.add_child(trail)
+	trail._was = clear
+	var seen = foe.get_meta("net_seen", true)
+	client._on_gone(PackedInt32Array([id]))
+	_check(trail._was == Vector3.INF, "gone forgets a jump origin without waiting for another frame")
+	foe.set_meta("net_seen", seen)
+	trail.free()
+	client.free()
+	var river := preload("res://visuals/fx_kits/skins/quasar_spiral_arm.gd").River.new()
+	var leg := Node3D.new()
+	add_child(leg)
+	for angle in [0.0, 0.7, PI, 4.9]:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, angle)
+		river._place(leg, clear, clear + way)
+		_check(leg.global_basis.z.is_equal_approx(Vector3.UP) and leg.global_basis.y.dot(way) > 0.999, "river stays flat through sweep")
+	leg.free()
+	river.free()
+	var old_stealth := foe.stealthed
+	var old_reveal := foe.reveal_radius
+	_put(foe, clear + Vector3.RIGHT * 0.5)
+	foe.stealthed = true
+	foe.reveal_radius = 0.0
+	Game.vision.rebuild()
+	var buff := {"e":"buffed", "unit":foe, "x":foe.global_position.x, "z":foe.global_position.z}
+	_check(srv._point_seen(blue, foe.global_position) and not Game.can_see(blue, foe) and not FxDirector._event_seen(buff), "stealth beats visible ground offline")
+	for view in [[7, blue], [8, foe.team], [9, -1], [10, blue]]:
+		_check(srv._effects_for(view[0], view[1], [events.back()]).is_empty() == (view[1] == blue), "stealth filter for peer %d" % view[0])
+	foe.stealthed = old_stealth
+	foe.reveal_radius = old_reveal
+	_put(foe, dark)
+	Game.vision.rebuild()
+	var area := AreaEffect.new()
+	area.setup(foe, 0.0, 2.0, 4.0)
+	area.position = dark
+	area.fx_style = "summit:R"
+	add_child(area)
+	if area.get_child_count() == 0:
+		AbilityFx.summit_peak_mark(area)
+	var mark = area.get_child(0)
+	_check(not mark.visible, "Peak Drop hidden immediately on creation")
+	area.position = clear
+	mark.refresh()
+	_check(mark.visible and not mark.shadow.visible and not mark.rings[0].visible, "Peak Drop withholds the early warning")
+	area.free()
+
+
+class LineSight:
+	var spans := []
+	var known := false
+
+	func is_visible_to(_team, _unit) -> bool:
+		return known
+
+	func point_seen(_team, point: Vector2) -> bool:
+		for span in spans:
+			if point.x >= span.x and point.x <= span.y:
+				return true
+		return false
+
+
+func _check_crackline(srv: DedicatedServer, foe: Champion, id: int) -> void:
+	var vision = Game.vision
+	var sight := LineSight.new()
+	Game.vision = sight
+	var blue := Game.TEAM_BLUE
+	var alive := foe.alive
+	var force := AbilityFx.force
+	var player = Game.player
+	var watching := Game.spectating
+	var team := Game.spectate_team
+	AbilityFx.force = true
+	var rec := FxCatalog.recipe("zerus:CW")
+	var start := Vector3(0, 0, 2)
+	var end := Vector3(10, 0, 2)
+	var before_seep := Game.world.get_child_count()
+	ZerusFx.seep(foe, start, end, rec, 10.0)
+	_check(Game.world.get_child_count() == before_seep, "hidden Seep has no launch, trail or arrival")
+	sight.spans = [Vector2(2, 4), Vector2(6, 8)]
+	ZerusFx.seep(foe, start, end, rec, 10.0)
+	_check(Game.world.get_child_count() == before_seep + 2 and Game.world.get_child(before_seep).global_position.x == 3.0
+		and Game.world.get_child(before_seep + 1).global_position.x == 7.0, "Seep draws two seen stretches without its endpoints")
+	sight.spans = [Vector2(8, 10)]
+	before_seep = Game.world.get_child_count()
+	ZerusFx.seep(foe, start, end, rec, 10.0)
+	_check(Game.world.get_child_count() == before_seep + 2 and Game.world.get_child(before_seep + 1).global_position == end,
+		"Seep keeps a seen landing")
+	_check(not RecallFx._seen_at(null, start, true) and RecallFx._seen_at(null, end, true), "unknown online traveler uses ground sight")
+	var before_bolt := Game.world.get_child_count()
+	TrussFx.bolt(player, foe, end)
+	TrussFx.bolt(foe, player, end)
+	_check(Game.world.get_child_count() == before_bolt and not player.has_meta("truss_aim") and not foe.has_meta("truss_aim"),
+		"hidden bolt target or turret cannot set an aim")
+	for pe in ["line", "line_erupt"]:
+		var fx := {"k":"ev", "e":"passive", "st":"passive:geyser", "pe":pe, "u":id,
+			"sx":0.0, "sz":2.0, "x":10.0, "z":2.0, "dur":0.75, "r":1.5}
+		var events := [{"fx":fx, "team":foe.team, "unit":foe, "x":10.0, "z":2.0}]
+		sight.known = false
+		sight.spans = []
+		_check(srv._effects_for(7, blue, events).is_empty(), pe + " entirely in fog")
+		_check(srv._effects_for(8, foe.team, events) == [fx], pe + " ally sees full line")
+		sight.spans = [Vector2(3, 6)]
+		var parts := srv._effects_for(7, blue, events)
+		_check(parts.size() == 1 and parts[0].sx == 3 and parts[0].x == 6 and parts[0].sz == 2 and parts[0].z == 2
+			and not parts[0].has("u") and parts[0].dur == fx.dur and parts[0].r == fx.r, pe + " visible middle with both ends hidden")
+		if parts.size() == 1:
+			var client_vision := ClientVision.new()
+			Game.vision = client_vision
+			var before := Game.world.get_child_count()
+			FxDirector.play(FxDirector.decode(parts[0], func(_id): return null))
+			_check(Game.world.get_child_count() > before and Game.world.get_child(before).global_position == Vector3(3, 0, 2),
+				pe + " client draws the anonymous server stretch without a caster")
+			Game.vision = sight
+			client_vision.free()
+		for spectator in [false, true]:
+			Game.player = null if spectator else player
+			Game.spectating = spectator
+			Game.spectate_team = blue
+			var count := Game.world.get_child_count()
+			FxDirector.play(FxDirector.decode(fx, func(_id): return foe))
+			_check(Game.world.get_child_count() > count and Game.world.get_child(count).global_position == Vector3(3, 0, 2),
+				"%s draws from visible middle (spectator %s)" % [pe, spectator])
+		Game.player = player
+		Game.spectating = watching
+		Game.spectate_team = team
+		sight.spans = [Vector2(2, 4), Vector2(8, 10)]
+		parts = srv._effects_for(7, blue, events)
+		_check(parts.size() == 2 and parts[0].sx == 2 and parts[0].x == 4 and parts[1].sx == 8 and parts[1].x == 10
+			and not parts[0].has("u") and not parts[1].has("u"), pe + " hidden start and separate stretches")
+		sight.known = true
+		foe.alive = false
+		parts = srv._effects_for(7, blue, events)
+		_check(parts.size() == 2 and not parts[0].has("u") and parts[0].sx == 2, pe + " survives caster death anonymously")
+		foe.alive = alive
+		sight.spans = [Vector2(0, 10)]
+		_check(srv._effects_for(7, blue, events) == [fx] and fx.sx == 0 and fx.x == 10 and fx.u == id, pe + " visible caster and whole line unchanged")
+	Game.vision = vision
+	AbilityFx.force = force

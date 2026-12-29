@@ -39,6 +39,11 @@ var _notice := ""
 var _sending := {}
 var _notice_left := 0.0
 var _notice_line: Label
+## Say Who Won was pressed: its card asks which captain.
+var _saying := false
+var _after_small := false
+## On the way to the online server with this draft.
+var _connecting := false
 var _seen_phase := ""
 var _seen_turn := -1
 
@@ -54,6 +59,7 @@ var _lock: Button
 var _plan := {}
 var _plan_panel: PanelContainer = null
 var _board_game := -1
+var _friend_list: PopupMenu
 
 # Lost connection and leaving.
 var _over: Control
@@ -81,6 +87,7 @@ func _ready() -> void:
 	_root.add_child(_fit)
 	for page in [_room, _live, _after]:
 		page.add_theme_constant_override("separation", DarkRelay.SP_3)
+		page.visible = false
 		_fit.add_child(page)
 	_build_live()
 	_selection.visible = false
@@ -92,6 +99,7 @@ func _ready() -> void:
 	_offline.offset_top = 2
 	_root.add_child(_offline)
 	drafts.changed.connect(_refresh)
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_layout)
 	_root.resized.connect(_layout)
 	_layout()
 	_refresh()
@@ -104,7 +112,11 @@ func _exit_tree() -> void:
 
 ## Never below the 1280x720 layout: smaller windows shrink it.
 func _layout() -> void:
-	var view := _root.size
+	if not is_inside_tree():
+		return
+	var room := RankedClient.instance(get_tree()).overlay.menu_room()
+	_fit.position.y = room
+	var view := _root.size - Vector2(0, room)
 	var fit := clampf(minf(view.x / 1280.0, view.y / 720.0), 0.01, 1.0)
 	_fit.scale = Vector2.ONE * fit
 	_fit.size = view / fit
@@ -112,6 +124,13 @@ func _layout() -> void:
 		board.apply_size(_fit.size)
 	if _room.visible and not drafts.state.is_empty():
 		_draw_room()
+	if _after.visible and _after_small != _small() and not drafts.state.is_empty():
+		_draw_after()
+
+
+## The page after a draft is tighter in low windows.
+func _small() -> bool:
+	return _fit.size.y < 800.0
 
 
 func _input(event: InputEvent) -> void:
@@ -125,6 +144,8 @@ func _input(event: InputEvent) -> void:
 		else:
 			ask_to_leave()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and _live.visible and _over_kind == "":
+		if get_viewport().gui_get_focus_owner() is LineEdit:
+			return
 		get_viewport().set_input_as_handled()
 		lock_in()
 
@@ -277,6 +298,8 @@ func _refresh() -> void:
 	var picking := phase == "selection"
 	var fresh: bool = s.games.is_empty()
 	_room.visible = phase == "room" or (picking and fresh)
+	if not _room.visible and is_instance_valid(_friend_list):
+		_friend_list.hide()
 	_live.visible = phase == "draft"
 	_after.visible = phase in ["result", "next", "done"] or (picking and not fresh)
 	if phase != _seen_phase:
@@ -284,9 +307,10 @@ func _refresh() -> void:
 			Audio.play_ui("ui_confirm")
 		_seen_phase = phase
 		_shown_game = -1
+		_saying = false
 		_notice = ""
 	# Redrawing under the mouse loses a press, so only when something changed.
-	var now := var_to_str([phase, s.games, s.claim, s.watching, _shown_game,
+	var now := var_to_str([phase, s.games, s.claim, s.watching, s.you, _shown_game, s.get("match"), _saying, _connecting,
 		drafts.captains().map(func(c: Dictionary) -> Array: return [c.name, c.here, c.ready, c.wins])])
 	if now != _drawn:
 		_drawn = now
@@ -457,7 +481,8 @@ func copy_code() -> void:
 func _open_friends(from: Button) -> void:
 	Audio.play_ui("ui_click")
 	var menu := PopupMenu.new()
-	from.add_child(menu)
+	_friend_list = menu
+	_root.add_child(menu)
 	var can: Array = Social.friends.filter(func(f: Dictionary) -> bool: return f.status in ["menu", "lobby", "queue", "practice", "bots", "tutorial"] and f.get("channel", "") == BuildChannel.id())
 	for f: Dictionary in can:
 		menu.add_item(f.name)
@@ -611,7 +636,6 @@ func _draw_live() -> void:
 	for captain in 2:
 		var reserve := float(drafts.captains()[captain].reserve)
 		board.asides[CaptainDrafts.side_of(g, captain)] = "+%s Extra" % _time(reserve) if s.timer == "tournament" else ""
-	board.refresh()
 	if _seen_turn != g.steps.size():
 		_seen_turn = g.steps.size()
 		_draw_plan()
@@ -619,6 +643,7 @@ func _draw_live() -> void:
 			Audio.play_ui("ui_confirm")
 			if not DisplayServer.window_is_focused():
 				DisplayServer.window_request_attention()
+	board.refresh()
 	_draw_turn()
 
 
@@ -630,7 +655,7 @@ func _draw_turn() -> void:
 	_turn_line.text = "Your Turn To %s" % ("Ban" if ban else "Pick") if mine else "%s Is %s" % [other, "Banning" if ban else "Picking"]
 	_turn_sub.text = _notice if _notice != "" else "%s can't see what you're looking at until you lock it in." % drafts.name_of(_other()) if mine \
 		else "Step %d Of %d" % [drafts.game().steps.size() + 1, board.steps.size()]
-	_turn_sub.add_theme_color_override("font_color", DarkRelay.WARN if _notice != "" else DarkRelay.TEXT_2)
+	_tint(_turn_sub, DarkRelay.WARN if _notice != "" else DarkRelay.TEXT_2)
 	_lock.visible = drafts.me() >= 0
 	_plans.visible = drafts.me() >= 0
 	_lock.disabled = not mine or id == "" or _sending.has("lock")
@@ -645,7 +670,7 @@ func _draw_clock() -> void:
 	_clock.text = _time(now.reserve if extra else left)
 	var mine := drafts.turn() == drafts.me()
 	var low: bool = (now.reserve if extra else left) <= LOW_CLOCK
-	_clock.add_theme_color_override("font_color", DarkRelay.WARN if extra or (low and mine) else DarkRelay.UI_LINE if mine else _color_of(drafts.turn()))
+	_tint(_clock, DarkRelay.WARN if extra or (low and mine) else DarkRelay.UI_LINE if mine else _color_of(drafts.turn()))
 	if extra:
 		var side := CaptainDrafts.side_of(drafts.game(), drafts.turn())
 		board._cols[side].aside.text = "+%s Extra" % _time(now.reserve)
@@ -658,6 +683,13 @@ func _draw_clock() -> void:
 		_turn_sub.text = line
 	elif _notice == "" and _turn_sub.text != "" and not _over_kind == "lost":
 		_draw_turn()
+
+
+## Setting a color lays the label out again, so only when it changed (this
+## runs every frame).
+static func _tint(l: Label, col: Color) -> void:
+	if l.get_theme_color("font_color") != col:
+		l.add_theme_color_override("font_color", col)
 
 
 static func _time(seconds: float) -> String:
@@ -699,6 +731,8 @@ func _fill_plans() -> void:
 	for p: Dictionary in store.plans:
 		if p.get("format", "") == drafts.state.format:
 			_plans.add_item(p.name)
+			if p.name == _plan.get("name", ""):
+				_plans.select(_plans.item_count - 1)
 	_plans.disabled = _plans.item_count == 1
 	if _plans.disabled:
 		_plans.tooltip_text = "You Have No Saved Plans For This Format"
@@ -781,6 +815,7 @@ func _draw_plan() -> void:
 
 func _draw_after() -> void:
 	_clear(_after)
+	_after_small = _small()
 	var s := drafts.state
 	var last: int = s.games.size() - 1
 	var at := _shown_game if _shown_game >= 0 and _shown_game <= last else last
@@ -791,7 +826,7 @@ func _draw_after() -> void:
 	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_after.add_child(pad)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", DarkRelay.SP_3)
+	col.add_theme_constant_override("separation", DarkRelay.SP_2 if _after_small else DarkRelay.SP_3)
 	pad.add_child(col)
 	var title := DarkRelay.title_label(after_title(at), DarkRelay.FS_DISPLAY, DarkRelay.UI_LINE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -805,12 +840,17 @@ func _draw_after() -> void:
 	col.add_child(teams)
 	for captain in [int(g.blue), 1 - int(g.blue)]:
 		teams.add_child(_lineup(g, captain))
+	var line := HBoxContainer.new()
+	col.add_child(line)
+	var settling: bool = s.phase == "result" and at == last
+	var ask := DarkRelay.label("How Do You Want To Settle It?" if settling and drafts.me() >= 0 else "", DarkRelay.FS_BODY, DarkRelay.TEXT_2)
+	ask.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(ask)
 	var verdict := DarkRelay.label(verdict_text(g), DarkRelay.FS_BODY, DarkRelay.TEXT_2)
 	verdict.name = "Verdict"
-	verdict.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	col.add_child(verdict)
-	if s.phase == "result" and at == last:
-		col.add_child(_settle())
+	line.add_child(verdict)
+	if settling:
+		col.add_child(_settle() if drafts.me() >= 0 else _watch_card())
 	if int(s.best) > 1:
 		col.add_child(DarkRelay.label("Series · First To %d" % (int(s.best) / 2 + 1), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		var cards := HBoxContainer.new()
@@ -888,7 +928,7 @@ func _lineup(g: Dictionary, captain: int) -> Control:
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(cell)
 		var who: ChampionData = store.by_id.get(id)
-		var pic := DraftBoard.small_portrait(who, 84)
+		var pic := DraftBoard.small_portrait(who, 48 if _after_small else 84)
 		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cell.add_child(pic)
 		var words := DarkRelay.label(who.display_name if who != null else id.capitalize(), DarkRelay.FS_SMALL)
@@ -910,48 +950,132 @@ func verdict_text(g: Dictionary) -> String:
 	return "Bot Sims %sFavor %s" % ["" if absf(ahead) >= CLEAR else "Slightly ", Game.side_name(Game.TEAM_BLUE if ahead > 0.0 else Game.TEAM_RED)]
 
 
-## Who won: one captain says it, the other one agrees.
+## Three ways to a winner: play it, let bots play it, or say who won.
 func _settle() -> Control:
 	var s := drafts.state
-	var card := _panel(DarkRelay.SP_4)
-	card.name = "Settle"
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", DarkRelay.SP_3)
-	card.add_child(row)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(words)
-	words.add_child(DarkRelay.title_label("Who Won?", DarkRelay.FS_TITLE, DarkRelay.SIGNAL))
-	var line := _wrapped("", DarkRelay.FS_BODY, DarkRelay.TEXT_2, 300)
-	words.add_child(line)
+	row.name = "Settle"
+	row.add_theme_constant_override("separation", DarkRelay.SP_4)
+	var opened = s.get("match")
+	var by := "" if opened == null else "You" if int(opened.by) == drafts.me() else drafts.name_of(int(opened.by))
+	var bots: bool = opened != null and opened.bots
+	var playing: bool = opened != null and opened.playing
+	var count: String = {3: "six", 4: "eight"}.get(DraftToolStore.format_size(s.format), "ten")
+	var line := "Opens a custom match with these %s Voyagers already in their seats. Bring friends, and bots take the empty seats." % count
+	if opened != null and not bots:
+		line = "The match is being played. You can still get in." if playing else "%s opened the custom match. The Voyagers are in their seats." % by
+	var play := _settle_card(row, "Play It Yourselves", line)
+	_play_button(play, "Load Into Custom Match" if opened == null or bots else "Join The Match" if playing else "Join The Lobby", false, opened != null and bots)
+	line = "Bots play both teams in one online match, and you both watch the same game. It takes as long as a real match, about 30 minutes."
+	if bots:
+		line = "The bots are playing it now." if playing else "%s opened it. The bots start when one of you presses Watch Bots." % by
+	var watch := _settle_card(row, "Watch Bots Play It", line)
+	_play_button(watch, "Watch Bots Play It" if not bots else "Watch The Match" if playing else "Join The Lobby", true, opened != null and not bots)
+	_say_card(row)
+	return row
+
+
+## A card of _settle: its title and line. Buttons go in the returned box, under
+## the line.
+func _settle_card(row: Control, title: String, line: String, color := DarkRelay.TEXT_2) -> VBoxContainer:
+	var card := _panel(DarkRelay.SP_4)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size.x = 1
+	row.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", DarkRelay.SP_2)
+	card.add_child(col)
+	col.add_child(DarkRelay.title_label(title, DarkRelay.FS_TITLE, DarkRelay.SIGNAL))
+	var words := _wrapped(line, DarkRelay.FS_BODY, color, 200)
+	words.custom_minimum_size.y = 66
+	words.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(words)
+	return col
+
+
+func _play_button(card: Control, text: String, bots: bool, blocked: bool) -> void:
+	var b := _button("Connecting…" if _connecting else text, play_it.bind(bots), not _after_small)
+	b.name = "WatchBots" if bots else "Play"
+	b.disabled = _connecting or blocked
+	if blocked:
+		b.tooltip_text = "The Other One Is Open Already"
+	if not bots or text != "Watch Bots Play It":
+		DarkRelay.make_primary(b)
+	card.add_child(b)
+
+
+## Goes to the online server with this draft (ui/main_menu.gd).
+func play_it(bots: bool) -> void:
+	var menu := get_tree().current_scene as MainMenu
+	if menu == null or _connecting:
+		return
+	Audio.play_ui("ui_click")
+	_connecting = true
+	var opened = drafts.state.get("match")
+	say("Connecting To The Online Server…")
+	_refresh()
+	menu.play_captain_draft(self, bots, opened != null and opened.playing)
+
+
+## The menu couldn't get there.
+func not_connected(why: String) -> void:
+	_connecting = false
+	_refresh()
+	say(why, true)
+
+
+## Someone watching the draft can watch its match too.
+func _watch_card() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "Settle"
+	var opened = drafts.state.get("match")
+	var card := _settle_card(row, "Who Won?", "The captains settle it." if opened == null else "The match is being played on the online server." if opened.playing else "The captains are in the online lobby.")
+	if opened != null:
+		_play_button(card, "Watch The Match", true, false)
+	return row
+
+
+## Who won: one captain says it, the other one agrees.
+func _say_card(row: Control) -> void:
+	var s := drafts.state
 	var me := drafts.me()
-	if me < 0:
-		line.text = "The captains say who won."
-		return card
 	var other := drafts.name_of(_other())
 	var claim = s.claim
 	var tell := func(winner: int) -> Callable: return func() -> void: _act("result", {"game": s.games.size(), "winner": winner})
-	var buttons: Array = []
+	var line := "Settled it another way? Say who won%s. %s has to agree." % [" and go straight to the next game" if int(s.best) > 1 else "", other]
+	var buttons: Array[Button] = []
+	var big := not _after_small
 	if claim == null:
-		line.text = "Play the game however you like, then say who won. %s has to agree." % other
-		for captain in 2:
-			buttons.append(_button("%s Won" % drafts.name_of(captain), tell.call(captain), true))
+		if _saying:
+			for captain in 2:
+				buttons.append(_button("%s Won" % drafts.name_of(captain), tell.call(captain), big))
+		else:
+			var ask := _button("Say Who Won", func() -> void:
+				Audio.play_ui("ui_click")
+				_saying = true
+				_refresh(), big)
+			ask.name = "SayWhoWon"
+			buttons.append(ask)
 	elif int(claim.by) == me:
-		line.text = "You said %s won. Waiting for %s to agree." % ["you" if int(claim.winner) == me else other, other]
-		buttons.append(_button("Take It Back", tell.call(-1), true))
+		line = "You said %s won. Waiting for %s to agree." % ["you" if int(claim.winner) == me else other, other]
+		buttons.append(_button("Take It Back", tell.call(-1), big))
 	else:
-		line.text = "%s says %s won." % [other, "you" if int(claim.winner) == me else "they"]
-		line.add_theme_color_override("font_color", DarkRelay.WARN)
-		var agree := _button("Agree", tell.call(int(claim.winner)), true)
+		line = "%s says %s won." % [other, "you" if int(claim.winner) == me else "they"]
+		var agree := _button("Agree", tell.call(int(claim.winner)), big)
 		agree.name = "Agree"
 		DarkRelay.make_primary(agree)
 		buttons.append(agree)
-		buttons.append(_button("No, %s Won" % drafts.name_of(1 - int(claim.winner)), tell.call(1 - int(claim.winner)), true))
-	for b: Button in buttons:
-		b.custom_minimum_size.x = 170
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(b)
-	return card
+		buttons.append(_button("No, %s Won" % drafts.name_of(1 - int(claim.winner)), tell.call(1 - int(claim.winner)), big))
+	var card := _settle_card(row, "Keep Drafting" if int(s.best) > 1 else "Say Who Won", line, DarkRelay.WARN if claim != null and int(claim.by) != me else DarkRelay.TEXT_2)
+	var under := HBoxContainer.new()
+	under.add_theme_constant_override("separation", DarkRelay.SP_2)
+	card.add_child(under)
+	for b in buttons:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.tooltip_text = b.text
+		under.add_child(b)
 
 
 ## One game of the series: its picks and who won. Click it to see that draft.
@@ -981,7 +1105,7 @@ func _game_card(i: int, shown: int) -> Control:
 		note = "%s Won" % drafts.name_of(int(s.games[i].winner))
 		color = _color_of(int(s.games[i].winner), s.games[i])
 	elif played:
-		note = "Who Won?"
+		note = "No Result Yet"
 	elif s.phase == "done":
 		note = "Not Needed"
 	elif i > int(s.best) / 2:

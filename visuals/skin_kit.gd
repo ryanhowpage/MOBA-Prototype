@@ -83,12 +83,19 @@ static func of(id: String) -> SkinKit:
 	return _kits[id]
 
 
-## The skin's own ability effects: a kit of its own, or the Voyager's in the
-## skin's tones. Null when it has neither.
-static func effects(id: String) -> FxKit:
+## Kits with delayed callbacks can opt into one immutable instance per
+## recipe form. The callback then keeps its original colors even after growth.
+static var _by_form := {}
+
+
+## The skin's own ability effects or the Voyager's in the skin's tones.
+static func effects(id: String, form := 1) -> FxKit:
 	if not _fx.has(id):
 		var path := FX_DIR + id + ".gd"
 		var fx: FxKit = load(path).new() if id != "" and ResourceLoader.exists(path) else null
+		if fx != null and fx.has_method("bind_skin_form"):
+			_by_form[id] = {1: fx}
+			fx.call("bind_skin_form", 1)
 		var kit := of(id)
 		if kit != null and not kit.tones.is_empty():
 			if fx == null:
@@ -96,7 +103,15 @@ static func effects(id: String) -> FxKit:
 			if fx != null:
 				fx = ToneKit.new(fx, kit)
 		_fx[id] = fx
-	return _fx[id]
+	form = clampi(form, 1, 3)
+	if form == 1 or not _by_form.has(id):
+		return _fx[id]
+	var variants: Dictionary = _by_form[id]
+	if not variants.has(form):
+		var variant: FxKit = variants[1].get_script().new()
+		variant.call("bind_skin_form", form)
+		variants[form] = ToneKit.new(variant, of(id)) if _fx[id] is ToneKit else variant
+	return variants[form]
 
 
 func voyager() -> String:
@@ -178,8 +193,10 @@ static func worn_as(id: String, by) -> String:
 ## The form Voyager `id` shows as far as `by` can tell (see worn_as). A kit
 ## reads it from `rec.skin_form`, for effects that grow with a Flagship skin.
 static func form_shown(id: String, by) -> int:
-	if is_instance_valid(by) and by is Object and by.get("team") != null and _forms.has([id, by.team]):
-		return _forms[[id, by.team]]
+	if is_instance_valid(by) and by is Object and by.get("team") != null:
+		# A known wearer may still be at form one before its first growth update.
+		if _forms.has([id, by.team]) or _in_match.get(id, {}).has(by.team):
+			return form_of(id, by.team)
 	for k: Array in _forms:
 		if k[0] == id:
 			return _forms[k]
@@ -221,6 +238,31 @@ static func dye(rec: Dictionary, by) -> Dictionary:
 ## `c` in the skin being drawn, for the effect tools.
 static func toned(c: Color) -> Color:
 	return painting.tone(c) if painting != null else c
+
+
+## A delayed draw can run while another effect is being painted. Restore its
+## caller's palette even when this draw used an original, unskinned kit.
+static func draw_with(skin: SkinKit, draw: Callable, args: Array) -> void:
+	var previous := painting
+	painting = skin
+	if draw.is_valid():
+		draw.callv(args)
+	painting = previous
+
+
+## Pieces made after the projectile or dash leaves the caster need the
+## palette from creation, even if another kit is drawing on this frame.
+class Trail extends Node3D:
+	var _skin := SkinKit.painting
+
+	func _process(delta: float) -> void:
+		if SkinKit.painting == _skin:
+			_advance(delta)
+		else:
+			SkinKit.draw_with(_skin, _advance, [delta])
+
+	func _advance(_delta: float) -> void:
+		pass
 
 
 ## The same for a tool's list of colors, given as Colors or "RRGGBB".

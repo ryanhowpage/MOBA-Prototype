@@ -1,10 +1,10 @@
 # Online Play
 
-_Hosting, joining, the dedicated server, lobbies and online-only rules. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Hosting, joining, the dedicated server, lobbies and online-only rules._
 
 ## Online play
 
-The December 21 evening promotion put Patch 0.17 on main with protocol 134. DEV moved to protocol 135 for Patch 0.18. Use the same channel for the client and dedicated server. Stowaway, Torque and Klaxon remain on DEV.
+The client and the server must have the same network protocol, so use the same channel (main or DEV) for both. The number is `PROTOCOL_VERSION` in `net/dedicated_server.gd`.
 
 Matches can also run on a dedicated server that friends join. The server runs
 the whole simulation; each game only draws what the server says its team can
@@ -16,12 +16,15 @@ The online loading card shows the spells and relics chosen in the current draft.
 
 - **Join:** Play > Online, type the server's address and port, press Join.
   The live server is **64.177.8.184**, port **7777**; it runs main only.
-  The DEV server is a separate cloud box (port **7778**) that updates once a
-  day. It takes the DEV client only, signed in with Discord through the
+  The DEV server is a separate cloud box (port **7778**) that updates
+  after every merge that changes the game. It takes the DEV client only, signed in with Discord through the
   launcher by someone with the DEV Tester role. For another server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
   bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **A captain draft in the lobby:** the two captains of a live draft can load
+  their game from the Draft Tool ([guide](../guides/draft-tool.md#settle-a-drafted-game)).
+  The lobby has to be empty and the server needs accounts (`--accounts`).
 - **The Delta online:** pick The Delta in Host game or in the lobby (or start
   a server with `--map=delta`) for three teams of up to three. Newcomers
   join the team with the fewest players, so three friends land on three
@@ -119,37 +122,110 @@ The online loading card shows the spells and relics chosen in the current draft.
 - **The Relay Spectator:** the casters' app starts the game with
   `-- --spectator` (`core/spectator_app.gd`). The main window stays clean for
   OBS, and a second one, the **Control Window** (`ui/control_window.gd`, **C**
-  opens it again), has the players, a map to jump on, four saved cameras
-  (**F1** to **F4**, `core/shot_finder.gd`) and the place where a fight is
-  forming. Messages for the caster show there, never on the stream. Every
+  opens it again), has what the viewers see with a team's players on each side,
+  the place where a fight is forming, a map to jump on, and tabs for the stats
+  graphics, instant replay, full-screen scenes and four saved cameras (**F1** to
+  **F4**, `core/shot_finder.gd`). A sign on top says Live, or Replay and how many
+  seconds the viewers are behind. Messages for the caster show there, never on the stream. Every
   spectator also sees the followed Voyager's cooldowns and when each objective
   comes back (`net/watch_feed.gd`). Tests: `broadcast_windows_smoke`,
   `instant_replay_smoke`.
 - **Instant replay:** the app keeps everything a live match sends it on a tape
-  (`net/live_tape.gd`), so the Control Window's bottom row can put any earlier
+  (`net/live_tape.gd`), so the Control Window's Instant Replay tab can put any earlier
   moment on the air in the real 3D match (`net/instant_replay.gd`): Last 10
   Seconds, Last Kill, or a click on the timeline, then Play On Broadcast. Live
   messages wait on the tape meanwhile, and the match catches up when the moment
   ends or on Back To Live. The match result ends a replay at once.
-  **Z**, **X** and **Q** do the same from the keyboard.
+  From the keyboard, **Z** (last 10 seconds) and **X** (last kill) pick, and a
+  second press within 4 s plays; **Q** goes back to live. A Stream Deck's keys
+  play at once.
+- **Bond marks:** the star and the crossed swords next to a name are a squad and
+  two rivals. `ui/match_bonds.gd` names them in the Control Window, the followed
+  player's panel and the scoreboard's tooltips. The Bonds graphic explains them
+  to viewers, by itself in the first minute of a match that has any.
+- **Stats graphics and standings:** the caster brings up one graphic at a time
+  (`ui/broadcast_graphics.gd`) from the Control Window's Graphics tab, the
+  keyboard or a Stream Deck: Team Stats (**T**), Player Card (**P**), Head To
+  Head (**H**), Damage (**Y**), Gold Story (**I**), Gold
+  Sources (**M**: where each team's gold came from) and, in Stage 1 matches, As
+  It Stands (**N**). It takes the scoreboard's place, leaves after 12 s or when
+  a fight starts (both can be switched off), and shows the player picked in the
+  Control Window; a right-click on a second player picks who they are compared
+  with. When a team buys back a tower or uses Ordnance, a button lights up for
+  30 s: Tower Bought Back and Team Ordnance explain it over the match. The server counts the damage, objectives and gold since the start
+  (`core/match_story.gd`) and sends them with the watch state, so a caster who
+  joins late has them too. The full-screen Standings and Player Of The Match
+  come up between games. Standings need the tournament's address, typed once on
+  the app's Delta Cup page: `core/event_feed.gd` then reads
+  `/v1/event` from the event service every 10 s. Tests: `stats_graphics_smoke`,
+  `broadcast_windows_smoke` (`--shots=FOLDER` saves pictures); the pages in
+  `tests/fixtures/event_pages` come from the real event service (`make.py`).
+- **Home screen:** `ui/spectator_home.gd` has tabs for the live matches, the
+  Delta Cup and the replays. The right side says whether OBS, the webcams, the
+  tournament page and a Stream Deck are ready; Change Setup opens the OBS link,
+  its scenes, the casters' names and webcams. Test: `spectator_home_smoke`.
+- **Delta Cup page:** the Delta Cup tab on the home screen opens every match
+  of the Cup by round (`ui/cup_page.gd`), with planned starts, scores and Watch
+  Live. The caster types the Cup page's address and the caster code once.
+  `core/event_feed.gd` then reads `/v1/caster/event`, which adds each match's
+  address and player password; the public page never has them. The code is
+  `CASTER_KEY` on the event box (`deploy/events/README-bracket.md`). Test:
+  `cup_page_smoke`.
+- **How It Works:** full-screen graphics explain the game to viewers in
+  drafts and breaks (`ui/how_it_works.gd`, `ui/how_it_works_board.gd`): buying
+  back a tower (**F5**), Team Ordnance (**F6**), the team gold pool (**F7**),
+  The Delta (**F8**) and the pick and ban order (**F** shows the one for the
+  match that is on, The Delta or 5v5; it is asked from `net/draft.gd`, so it
+  can't fall behind the real draft). The How It Works list on the home screen and in the
+  Control Window has them too; the same key or Esc puts one away. Prices and
+  times come from the rules files under `data/`, so a balance change shows by
+  itself, and the pictures are the game's own models (`ui/model_picture.gd`).
+- **Voyager Stats:** **G**, or the button in the Control Window and under
+  Between Matches on the home screen, shows what the tournament picked and
+  banned so far, with win rates, average K/D/A and damage
+  (`ui/voyager_stats_board.gd`). The event service adds it up from the match
+  servers' result files on `/v1/voyagers`, over scored games only (a voided game
+  or a result typed in by hand doesn't count); the app reads it every 30 s and
+  after each result. An event service from before this has no such page, and the
+  button then says so.
 - **Stream Deck:** during a match the app listens on 127.0.0.1:47834
-  (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
-  Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:
+  (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The
+  app's streaming half isn't needed for them. `cast_series_smoke` is the full rehearsal:
   a bot series cast from the home screen to the last result with those orders.
 - **OBS link:** the app switches the scenes of the OBS Studio on the same
-  computer (`core/obs_link.gd`, obs-websocket): Waiting, Draft, Match, Replay
-  and Results. Link OBS and Set Up Scenes are on the app's home screen; the
+  computer (`core/obs_link.gd`, obs-websocket): Waiting, Draft, Match, Replay,
+  Results and Standings. Link OBS and Set Up Scenes are on the app's home screen; the
   scenes go in a collection of their own, "The Relay Broadcast". It switches
   only when the moment changes, and never away from a scene of the caster's
   own. It needs OBS 31 or newer with its WebSocket server on. Test:
   `obs_link_smoke` (`--real-obs` runs it against an open OBS).
+- **The app around the game** (`launcher/stream`) has two modes, Play and Cast.
+  In Cast it runs the same OBS: Go Live, Record and Hide Screen, which covers
+  everything with a scene of its own, "Screen Hidden", in the same collection.
+  When the screen comes back, the link catches up with the match. It can start
+  the game with `--link-obs` (linked for this run), `--obs-remote=<file>` (the
+  settings file of its own streaming engine) and `--caster=<name>` (the first
+  caster's name) after `--`.
+- **OBS scene looks:** Set Up Scenes also gives each scene its look. Waiting has
+  a browser source over the picture (`core/waiting_page.gd` writes the page to
+  `user://obs_waiting`: a Voyager, the next match and its planned start). Draft
+  and Standings have two webcams and Match has Caster 1's, under
+  "Caster 1 Camera" and "Caster 2 Camera"; the boxes are in
+  `core/obs_looks.gd`, and the app draws their frames and names and moves its
+  own graphics clear of them. No webcam is on until a caster picks one on the
+  home screen. A scene from before the looks gets them only if it still holds
+  exactly what the app put there; a camera moved or hidden in OBS stays that way
+  and gets no frame. Replay is the gold band in `net/instant_replay.gd`. Results
+  shows the match's own results screen, then Standings. Pictures:
+  `obs_looks_screenshot`.
 - **Broadcast tools:** a spectator also has **O**, the auto
   director, which follows the Voyager in the biggest fight (enemy Voyagers
   close by count most, then allies and missing health) and only cuts to
   another fight once the shot has run 4 s and the new fight is clearly
   bigger; picking a Voyager or panning takes the camera back. **I** shows the
-  gold graph (the net worth lead over the match: one line in 5v5, each team
-  against the average in 3v3v3). **U** hides the whole HUD for a clean shot.
+  gold graph, Gold Story (the net worth lead over the match: one line in 5v5,
+  each team against the average in 3v3v3, where a knocked-out team's line stops
+  and the other two are then compared with each other). **U** hides the whole HUD for a clean shot.
   `--spectator-delay=SECONDS` (up to 600) makes spectators see the match that
   many seconds late, so a stream can't be used to cheat; the lobby and draft
   aren't delayed.
@@ -157,7 +233,10 @@ The online loading card shows the spells and relics chosen in the current draft.
   replay file (`--replay-dir`, default the server's `user://replays`; files
   end in `.rrep`). Copy them into your own game's replays folder and open
   Play > Online > **Replays**: the list shows the newest first, and a click
-  plays one in the spectator view with every spectator tool. **K** pauses,
+  plays one in the spectator view with every spectator tool. **Delete** beside a
+  replay, or **Delete All**, moves the files on your computer to the Recycle Bin
+  after asking; the Relay Spectator's Replays list has both too, and a server's
+  own recordings are never touched. **K** pauses,
   **J** and **L** go ten seconds back or ahead, **[** and **]** change the
   speed (0.25x to 8x), Esc leaves. Drag the bar at the bottom to any moment;
   its gold stars are the match's Top Plays (`net/top_plays.gd`). A replay plays only on a build with
@@ -258,4 +337,7 @@ The dedicated server adds these fields to each matched player row in the result 
 | --- | --- |
 | `buys` | Pairs of match seconds and item ID. The server samples inventory once per second, so several additions can share a time. Completed recipes count when the result appears. Sales and consumed components have no separate entries. |
 | `gold_by_minute` | Cumulative gold earned at each whole minute, starting at minute one. Subtract adjacent values to get earnings during a minute. |
+| `gold_by_source` | Gold earned per source (`minion`, `camp`, `kill`, `passive` and so on), in whole gold. Sources that paid nothing are left out. `MatchStats.GOLD_SOURCES` lists them all. |
 | `played_by_person` | True if a person controlled the Voyager during the match, even if a bot later took over. |
+
+Each team's entry also has `pool_gold_by_source`: the same, for the gold its shared pool took in.

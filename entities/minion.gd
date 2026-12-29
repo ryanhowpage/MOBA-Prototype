@@ -73,7 +73,6 @@ var druid_tended_speed := 0.0
 ## Brood Shift passive: less damage from Voyagers until druid_guard_until.
 var druid_guard_until := 0.0
 var druid_guard_pct := 0.0
-var druid_healed_at := -INF
 var druid_buff_until := 0.0
 var druid_buff_hp := 0.0
 var druid_buff_kin := 0.0
@@ -162,18 +161,33 @@ func _tick_status(delta: float) -> bool:
 		attack_target = null
 	return super._tick_status(delta)
 
+func _trample_ready(target) -> bool:
+	_refresh_grid(puppet)
+	# The crowd grid is built once per frame. Pad melee reach by a cell for
+	# movement since then, and check current orders and range before counting.
+	var p: Vector3 = target.global_position
+	var reach: float = target.radius + radius + attack_range + SPREAD_CELL
+	var attackers := 0
+	for x in range(floori((p.x - reach) / SPREAD_CELL), floori((p.x + reach) / SPREAD_CELL) + 1):
+		for z in range(floori((p.z - reach) / SPREAD_CELL), floori((p.z + reach) / SPREAD_CELL) + 1):
+			var cell = _grid.get(Vector2i(x, z))
+			if cell == null:
+				continue
+			for m in cell:
+				if is_instance_valid(m) and m.alive and m.team == team and m.kind == "melee" and m.attack_target == target and m.in_attack_range(target):
+					attackers += 1
+					if attackers == 3:
+						return true
+	return false
+
+
 func _druid_orders() -> bool:
 	if druid_focus_until > 0.0:
 		if Game.match_time < druid_focus_until and is_instance_valid(druid_focus_target) and druid_focus_target.alive and druid_focus_target.targetable and Game.can_see(team, druid_focus_target) and (is_instance_valid(druid_claim_owner) or lane == null or maxf(lane.distance_to(global_position), lane.distance_to(druid_focus_target.global_position)) <= 12.0):
 			attack_target = druid_focus_target
 			attack_target.set_meta("druid_focus_end", Game.match_time + 0.2)
-			if druid_trample and in_attack_range(attack_target):
-				var attackers := 0
-				for m in Game.units:
-					if m is Minion and m.alive and m.team == team and m.kind == "melee" and m.attack_target == attack_target and m.in_attack_range(attack_target):
-						attackers += 1
-				if attackers >= 3:
-					attack_target.apply_slow(druid_trample_slow, 0.25)
+			if druid_trample and in_attack_range(attack_target) and _trample_ready(attack_target):
+				attack_target.apply_slow(druid_trample_slow, 0.25)
 			return true
 		attack_target = null
 		druid_focus_target = null
@@ -228,7 +242,8 @@ func _on_attack_landed(t, amount: float) -> void:
 		t.apply_slow(druid_sting_slow, 1.0)
 	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:
 		for other in Game.visible_enemies_near(team, t.global_position, druid_splash_radius):
-			if other != t and Game.flat_dist(t.global_position, other.global_position) <= druid_splash_radius:
+			if other != t and other.team != Game.TEAM_NEUTRAL and (other.is_champion or other is Minion) \
+					and Game.flat_dist(t.global_position, other.global_position) <= druid_splash_radius:
 				other.take_damage(_attack_damage_against(t) * druid_splash_pct, self, attack_damage_type)
 
 
@@ -391,10 +406,11 @@ func _collide_with_units(delta: float) -> void:
 ## Whether Voyager `c` bumps minions right now: not while dashing, leaping,
 ## knocked, in stasis, ghosted (ghost_time: shots and units pass through) or
 ## stealthed (minions shuffling round an empty spot would give it away), nor
-## while riding inside one (Stowaway's Stow).
+## while riding inside one (Stowaway's Stow). Coupler never does (Right Of Way).
 static func collides_with_minions(c) -> bool:
 	return c.alive and c.scatter_time <= 0.0 and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_left <= 0.0
+		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_left <= 0.0 \
+		and not RightOfWay.owns(c)
 
 
 ## Whether Voyager `c` is held in place (recalling, channeling, winding up
@@ -679,8 +695,8 @@ func _pick_target():
 
 
 func _ally_champion_near(p: Vector3) -> bool:
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == team:
 			if Game.flat_dist(u.global_position, p) <= 9.0:
 				return true
 	return false

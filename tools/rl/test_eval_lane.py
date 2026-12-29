@@ -50,7 +50,7 @@ class EvaluationTests(unittest.TestCase):
         bridge.observation_space = {"obs": SimpleNamespace(shape=(1,))}
         bridge.action_spaces = [{"order": object()}]
         bridge.begin.return_value = dict(obs_names=["x"], actions=["a", "b"], obs=[{"obs": [0]}]*2)
-        pairs = [f"{blue},{red}" for blue in ev.ROSTER for red in ev.ROSTER]
+        pairs = [f"{blue},{red}" for blue in ev.ROSTER[:6] for red in ev.ROSTER[:6]]
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / "snapshot-1.json").write_text(fixture(), encoding="utf8")
             for share in (0., 0.3, 1.):
@@ -123,8 +123,8 @@ class EvaluationTests(unittest.TestCase):
             model.lane_schema = dict(obs_names=names, actions=actions)
             return model
 
-        source = model_for(["x", "y"], ["hold", "last_hit"])
-        target = model_for(["x", "y", "attack_cd"], ["hold", "last_hit", "hit_low"])
+        source = model_for(["x", "y"], ["advance", "last_hit"])
+        target = model_for(["x", "y", "attack_cd"], ["advance", "last_hit", "hit_low", "step_up", "spell_hit"])
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "old.json"
             export(source, path)
@@ -133,6 +133,8 @@ class EvaluationTests(unittest.TestCase):
         new = target.policy.get_distribution(torch.tensor([[0.4, 0.2, 9.]])).distribution.logits[0]
         self.assertAlmostEqual((new[1] - new[0]).item(), (old[1] - old[0]).item(), places=5)
         self.assertAlmostEqual((new[2] - new[1]).item(), -2., places=5)
+        self.assertAlmostEqual((new[3] - new[0]).item(), -2., places=5)
+        self.assertAlmostEqual((new[4] - new[1]).item(), 2., places=5)
 
     def test_initialize_larger_network(self):
         import gymnasium as gym
@@ -264,6 +266,11 @@ class EvaluationTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 run_sweep.load_variants(bad)
 
+    def test_default_pairs_cover_the_roster(self):
+        self.assertLessEqual(len(ev.EVAL_PAIRS), 78)
+        for side in (0, 1):
+            self.assertEqual({pair.split(",")[side] for pair in ev.EVAL_PAIRS}, set(ev.ROSTER))
+
     def test_farming_rates(self):
         def row(side, seconds, cs, enemy_cs):
             return dict(side=side, seconds=seconds, blue="rivet", red="payload", opponent="rule",
@@ -304,7 +311,8 @@ class EvaluationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.json"
             path.write_text(fixture(), encoding="utf8")
-            args = SimpleNamespace(pairs=ev.PAIRS, policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None)
+            pairs = [f"{blue},{red}" for blue in ev.ROSTER[:6] for red in ev.ROSTER[:6]]
+            args = SimpleNamespace(pairs=pairs, policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None)
             report = ev.evaluate(args)
             args.seeds = 1
             args.pairs = ["rivet,rivet", "payload,rivet"]
@@ -314,7 +322,7 @@ class EvaluationTests(unittest.TestCase):
                              {("rivet", "rivet"), ("payload", "rivet")})
         self.assertIn("No finishers", ev.markdown(early))
         self.assertIn("At 10 minutes", ev.markdown(report))
-        expected = 3 * 2 * (len(ev.PAIRS) + len(ev.ROSTER))
+        expected = 3 * 2 * (36 + 6)
         self.assertTrue(all(g["blue"] == g["red"] for g in report["games"] if g["opponent"] == "self"))
         self.assertEqual(len(report["games"]), expected)
         self.assertEqual(len({(g["blue"], g["red"], g["side"], g["opponent"], g["seed"])

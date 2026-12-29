@@ -32,6 +32,8 @@ static func stowed(c) -> bool:
 static func can_carry(m, rider = null) -> bool:
 	if not (m is Minion) or not is_instance_valid(m) or not m.alive or m.kind == "cannon" or m.is_super:
 		return false
+	if rider != null and not Game.can_see(rider.team, m):
+		return false
 	return m.stow_rider == null or m.stow_rider == rider
 
 
@@ -81,7 +83,7 @@ static func burst_minion(c, a: AbilityData, t):
 	for m in Game.units:
 		if not (m is Minion) or not is_instance_valid(m) or not m.alive or m.kind == "cannon" or m.is_super:
 			continue
-		if Game.flat_dist(m.global_position, t.global_position) > a.burst_range + t.radius:
+		if not Game.can_see(c.team, m) or Game.flat_dist(m.global_position, t.global_position) > a.burst_range + t.radius:
 			continue
 		var d: float = Game.flat_dist(c.global_position, m.global_position)
 		if d > a.cast_range + m.radius or d >= best_d:
@@ -150,7 +152,7 @@ static func gut_hook(c, a: AbilityData, t) -> void:
 	if crit > 0.0:
 		dmg *= crit
 	AbilityRunner.hit(c, t, dmg, a)
-	c.get_tree().create_timer(maxf(a.stab_delay, 0.01), false).timeout.connect(_second_stab.bind(weakref(c), weakref(t), dmg, a))
+	Game.match_timer(maxf(a.stab_delay, 0.01)).timeout.connect(_second_stab.bind(weakref(c), weakref(t), dmg, a))
 
 
 static func _second_stab(cref: WeakRef, tref: WeakRef, base: float, a: AbilityData) -> void:
@@ -289,7 +291,7 @@ static func tick(c, delta: float) -> void:
 	c.move_target = null
 	_snap(c)
 	if owns(c) and c.hp < c.max_hp:
-		c.hp = minf(c.max_hp, c.hp + c.max_hp * c.data.passive.ride_regen_pct * delta)
+		c.heal(c.max_hp * c.data.passive.ride_regen_pct * delta)
 
 
 # ------------------------------------------------------------------- Bots

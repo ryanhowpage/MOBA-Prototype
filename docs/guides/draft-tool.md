@@ -28,7 +28,17 @@ Both planner and practice support a single game, best of three or best of five. 
 - **Timers:** Tournament gives 30 seconds a ban, 65 seconds a pick and 60 extra seconds a game for picks. Fast gives 20 and 30. When time runs out, a ban is skipped and a pick locks the Voyager you are looking at, or a random one.
 - **What the other captain sees:** only what you lock in. **My Saved Plans** opens one of your plans beside your picks, for you alone.
 - **Every Voyager** can be drafted, whether or not you have unlocked it.
-- **Who won:** one captain says it and the other agrees. **Save As Plan** keeps a draft in the planner.
+- **Save As Plan** keeps a draft in the planner.
 - **Lost connection:** the timer waits up to two minutes a game for a missing captain. If both leave, it waits for both. The code brings either captain back for 24 hours, also from **Your Drafts**, and finished drafts stay there for 30 days.
+
+### Settle a drafted game
+
+- **Load Into Custom Match** opens the online lobby with the drafted Voyagers in their seats. Captains land on their own side, friends can take the other seats, and bots play the rest. Click a Voyager to move to that seat. There is no second draft: once everyone is ready, you get 30 seconds for spells, a Reactor page and the Jammer spot, then the match starts.
+- **Watch Bots Play It** opens the same lobby with bots in every seat. Press **Watch Bots** when everyone is there. It takes as long as a real match, about 30 minutes.
+- **Say Who Won** skips the match. The other captain has to agree.
+
+After a match the winner is filled in by itself when both captains were there, playing or watching. With only one of them there, the other one has to agree. **Back To The Draft** in the lobby returns to the series.
+
+The draft sets the map, the team size and the rules, so the lobby has no settings until a captain or the lobby leader presses **Remove Draft**. The online server plays one match at a time: if someone else is using it, the draft screen says so and you can try again later.
 
 The [account service](../../tools/accounts/README.md#captain-drafts) runs the draft, so neither game can change the order or the clock.

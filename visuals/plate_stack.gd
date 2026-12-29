@@ -17,9 +17,9 @@ static func lifts(rects: Array, gap := GAP) -> PackedFloat32Array:
 	var order := range(rects.size())
 	# Lowest on screen first; ties keep their order so plates don't swap.
 	order.sort_custom(func(a, b):
-		var ya: float = rects[a].end.y
-		var yb: float = rects[b].end.y
-		return ya > yb or (is_equal_approx(ya, yb) and a < b))
+		var ya := roundi(rects[a].end.y)
+		var yb := roundi(rects[b].end.y)
+		return ya > yb or (ya == yb and a < b))
 	var placed: Array[Rect2] = []
 	for i in order:
 		var r: Rect2 = rects[i]

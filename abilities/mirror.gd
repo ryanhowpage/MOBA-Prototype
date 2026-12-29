@@ -173,7 +173,6 @@ static func place(c, pos: Vector3, life: float, max_count: int, style := "") -> 
 	return m
 
 
-## The client's copy of mirror `id`, or null.
 ## The visual copy (online client) with server id `id`, or null.
 static func visual_by_id(id: int):
 	for m in all:
@@ -219,7 +218,8 @@ func _build_visual() -> void:
 	_glass = PlacedGear.mat(model, "Pane")
 	_glass.albedo_color = Color(_col, _glass.albedo_color.a)
 	_glass.emission = _col
-	_arrive_flash.call_deferred()
+	if not has_meta("restored"):
+		_arrive_flash.call_deferred()
 
 
 func _arrive_flash() -> void:
