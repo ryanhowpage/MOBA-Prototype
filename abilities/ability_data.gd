@@ -1152,7 +1152,7 @@ var slot: String:
 @export var build_hp_per_rank := 0.0
 ## arc_turret: damage of each bolt (+ bolt_ap_ratio x NRG), fired every
 ## bolt_interval seconds at an enemy within bolt_range once it has built
-## for build_time seconds. Its build pulse uses damage / ap_ratio / radius.
+## for build_time seconds.
 @export var bolt_damage := 0.0
 @export var bolt_damage_per_rank := 0.0
 @export var bolt_ap_ratio := 0.0
@@ -1162,7 +1162,7 @@ var slot: String:
 ## arc_turret / tripwire: how many can stand at once (a new one replaces
 ## the oldest). 0 = no limit.
 @export var max_builds := 0
-## arc_turret: multiplies its pulse and bolt damage (Hot Coils adds 0.5).
+## arc_turret: multiplies its bolt damage (Hot Coils adds 0.5).
 @export var build_damage_mult := 1.0
 ## arc_turret: share of its damage that towers take.
 @export var tower_share := 1.0
@@ -1283,13 +1283,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return damaging_kind() and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
+	return damaging_kind() and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0 or bolt_damage > 0.0)
 
 
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "rail_slide", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "tripwire", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "rail_slide", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
 ## Hits covering a region, including paths and cones. A search radius

@@ -3029,7 +3029,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# forward (a new one replaces the oldest) as the fight moves.
 				var turrets := TrussBuild.of(champ, "turret")
 				var stale: bool = turrets.size() >= maxi(a.max_builds, 1) and Game.flat_dist(turrets[0].global_position, champ.global_position) > 8.0
-				if dist <= a.cast_range + a.bolt_range and (turrets.size() < maxi(a.max_builds, 1) or stale or (enemy.is_champion and dist <= a.bolt_range)):
+				if dist <= a.cast_range + a.bolt_range and (turrets.size() < maxi(a.max_builds, 1) or stale):
 					var spot: Vector3 = champ.global_position.lerp(enemy.global_position, 0.45 if not enemy.is_champion else 0.3)
 					if not _in_enemy_tower_range(spot, 1.0):
 						return champ.cast(k, spot)
@@ -3065,7 +3065,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# position when hurt.
 				var bunch := 0
 				for other in _visible_enemies():
-					if other.is_champion and Game.flat_dist(other.global_position, enemy.global_position) <= a.radius:
+					if other.is_champion and Game.flat_dist(other.global_position, enemy.global_position) <= a.field_radius * 0.5:
 						bunch += 1
 				if enemy.is_champion and dist <= a.cast_range and (bunch >= 2 or (hp_ratio < 0.4 and champ.passive_stacks >= 1)):
 					return champ.cast(k, enemy.global_position if bunch >= 2 else champ.global_position.lerp(enemy.global_position, 0.4))
