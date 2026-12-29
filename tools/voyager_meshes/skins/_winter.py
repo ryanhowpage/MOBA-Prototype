@@ -85,7 +85,7 @@ def feathered(pen, side, tiers, m=None, back=True, arm=None):
             ln, a = lerp(l0, l1, t), lerp(a0, a1, t)
             at = Vector((lerp(p0[0], p1[0], t), lerp(p0[1], p1[1], t), z + .004 * (i % 2)))
             f = nw.feather(ln, w, bend=-.05 * ln, cup=.10, ridge=.08, thick=.010)
-            pen.add(vm.moved(f, flip @ tr(*at) @ rot(z=a + 90)), color(ln) if callable(color) else color, m)
+            pen.add(f, color(ln) if callable(color) else color, m @ flip @ tr(*at) @ rot(z=a + 90))
     if arm:
         pts, r, col = arm
         pen.add(vm.tube([Vector((x * side, y, z)) for x, y, z in pts], r, 7, [r * lerp(1.15, .5, i / (len(pts) - 1)) for i in range(len(pts))]), col, m)

@@ -10,7 +10,7 @@ and snow has settled on both shoulders with icicles under it.
 import math
 
 import vm
-from skinkit import Skin
+from skinkit import Skin, rgb
 from skins import _ice as ice
 from vm import Vector, lerp, rot, tr
 from voyagers import o6kit as k
