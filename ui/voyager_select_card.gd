@@ -36,7 +36,8 @@ static func build(d: ChampionData, minimum: Vector2, portrait_side: int, show_st
 	pad.add_child(row)
 
 	var portrait := TextureRect.new()
-	portrait.texture = AbilityIcons.portrait(d)
+	portrait.texture = AbilityIcons.broadcast_portrait(d)
+	portrait.material = AbilityIcons.sharp_material()
 	portrait.custom_minimum_size = Vector2(portrait_side, portrait_side)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

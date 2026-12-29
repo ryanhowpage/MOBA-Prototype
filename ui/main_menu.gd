@@ -211,6 +211,7 @@ func _ready() -> void:
 	# F3 playtest notes Discord hasn't had yet (saved offline, or before
 	# they were sent) go out now (core/playtest_relay.gd).
 	PlaytestRelay.kick(get_tree())
+	AbilityIcons.prefetch_portraits()
 
 
 func _setup_net() -> void:

@@ -38,6 +38,12 @@ func _ready() -> void:
 		var splash := AbilityIcons.splash(d)
 		_check(splash != null and splash.get_width() == 1024,
 			"%s's loading card shows its splash art" % d.display_name)
+	var no_mipmaps := PackedStringArray()
+	for f in DirAccess.get_files_at("res://art/portraits/"):
+		var imp := ConfigFile.new()
+		if f.ends_with(".import") and (imp.load("res://art/portraits/" + f) != OK or not imp.get_value("params", "mipmaps/generate", false)):
+			no_mipmaps.append(f)
+	_check(no_mipmaps.is_empty(), "small portraits are imported with mipmaps/generate=true, so icons stay smooth: %s" % no_mipmaps)
 	for dir in ["res://art/splash/", "res://art/splash/skins/"]:
 		var lossless := PackedStringArray()
 		for f in DirAccess.get_files_at(dir):
