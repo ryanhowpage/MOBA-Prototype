@@ -232,6 +232,15 @@ func set_action(action) -> void:
 	bot._spend_skill_points()
 	if not actor.alive or actor.can_shop():
 		bot._shop()
+	# What the normal bot remembers about a recall ends with the recall or with a death.
+	if not actor.alive:
+		bot._recall_opponent = null
+	if not actor.alive or ACTIONS[index] != "normal":
+		bot._started_recall = false
+	# While an attack charges up, the normal bot keeps its aim on the rival.
+	if ACTIONS[index] == "normal" and actor.alive and actor.is_charging():
+		bot._think()
+		return
 	if not actor.alive or actor.is_channeling() or actor.is_charging():
 		if no_effect.has(ACTIONS[index]):
 			no_effect[ACTIONS[index]] += 1
