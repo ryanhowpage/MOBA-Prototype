@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS progress(account_id TEXT NOT NULL REFERENCES accounts
 CREATE TABLE IF NOT EXISTS progress_ledger(id INTEGER PRIMARY KEY,account_id TEXT NOT NULL REFERENCES accounts(id),channel TEXT NOT NULL,kind TEXT NOT NULL,ref TEXT NOT NULL,at INTEGER NOT NULL,xp INTEGER NOT NULL DEFAULT 0,keys INTEGER NOT NULL DEFAULT 0,credits INTEGER NOT NULL DEFAULT 0,detail TEXT NOT NULL DEFAULT '{}',UNIQUE(account_id,channel,kind,ref));
 CREATE TABLE IF NOT EXISTS owned_items(account_id TEXT NOT NULL REFERENCES accounts(id),channel TEXT NOT NULL,kind TEXT NOT NULL,item TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(account_id,channel,kind,item));
 CREATE TABLE IF NOT EXISTS account_badges(account_id TEXT NOT NULL REFERENCES accounts(id),badge TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,PRIMARY KEY(account_id,badge));
+CREATE TABLE IF NOT EXISTS all_cosmetics(account_id TEXT PRIMARY KEY REFERENCES accounts(id),at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS badge_choice(account_id TEXT PRIMARY KEY REFERENCES accounts(id),badge TEXT NOT NULL);
 `
 
@@ -266,6 +267,7 @@ type queryAll interface {
 type progressState struct {
 	XP, Keys, Credits int
 	AsNew             bool
+	AllCosmetics      bool // given on the admin page
 	Owned             []string
 	Badges            []badge
 	Choice            string
@@ -311,6 +313,9 @@ func (s *service) progress(q queryAll, a account, channel string) (progressState
 		return st, e
 	}
 	s.fillBadges(&st, a, granted)
+	if e = q.QueryRow("SELECT EXISTS(SELECT 1 FROM all_cosmetics WHERE account_id=?)", a.ID).Scan(&st.AllCosmetics); e != nil {
+		return st, e
+	}
 	e = q.QueryRow("SELECT badge FROM badge_choice WHERE account_id=?", a.ID).Scan(&st.Choice)
 	if errors.Is(e, sql.ErrNoRows) {
 		e = nil
@@ -808,6 +813,17 @@ func setBadge(tx *sql.Tx, id, name, note string, give bool, now int64) error {
 		return e
 	}
 	_, e := tx.Exec("INSERT INTO account_badges(account_id,badge,note,at) VALUES(?,?,?,?) ON CONFLICT(account_id,badge) DO UPDATE SET note=excluded.note", id, name, note, now)
+	return e
+}
+
+// setAllCosmetics is the admin action: opens every cosmetic to an account on
+// both channels, or takes that back. What the account earned stays either way.
+func setAllCosmetics(tx *sql.Tx, id string, give bool, now int64) error {
+	if !give {
+		_, e := tx.Exec("DELETE FROM all_cosmetics WHERE account_id=?", id)
+		return e
+	}
+	_, e := tx.Exec("INSERT INTO all_cosmetics(account_id,at) VALUES(?,?) ON CONFLICT DO NOTHING", id, now)
 	return e
 }
 
