@@ -116,13 +116,13 @@ When the war reached the farm decks, Bloom stopped arguing with the people tramp
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | Kestrel's boarding crews | Crack and Go (with Regolith); Hauled Out (with Salvor) |
+| Engage | Kestrel | Kestrel's boarding crews | Crack and Go (with Regolith); Hauled Out (with Salvor); The Hole In The Wall (rival of Hoo-Ahn) |
 
 **In-game lore:** Kestrel's boarding crews used to cut into derelicts for parts. Breach was the one who went through the hole first, and still does.
 
 Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The plating has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.
 
-The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them.
+The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them. There is a fourth that was only ever practice: Kestrel's boarding crews still train on a plan of Halcyon's Fifth Tower, the one breach nobody got through, because in 3508 the siege gun Hoo-Ahn stood in it. Breach has run it eighty times and never won.
 
 **Ties:** Goes through every hole Regolith cracks open; leaves stunned targets for Coil's magnets; Salvor has hauled Breach out of more wrecks than either will admit.
 
@@ -258,7 +258,7 @@ Shift lead Dunya Orlo, the last one it picked up, went to the Shift Assembly, Ke
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Halcyon | Halcyon station security | Marching Beat (with Cadence); Mirror Wall (with Albedo) |
+| Warden | Halcyon | Halcyon station security | Marching Beat (with Cadence); Mirror Wall (with Albedo); The Landing Field (with Hoo-Ahn) |
 
 **In-game lore:** Swore to protect Halcyon's colonists before the station was stranded. When Cordon seals off a corridor, nothing gets through, and lately Cordon has started asking why Kestrel's children don't count as colonists too.
 
@@ -686,7 +686,7 @@ All six keepers lived. The other thirteen elephants died of the cold behind her.
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Halcyon | Halcyon's Fourth Tower | Home On Fumes (with Flyby); Look, Don't Listen (with Photon) |
+| Marksman | Halcyon | Halcyon's Fourth Tower | Fourth And Fifth (with Hoo-Ahn); Home On Fumes (with Flyby); Look, Don't Listen (with Photon) |
 
 **In-game lore:** Maser kept a freezing liner warm for nine hours with a docking beacon, steering it by hand until its crystal cracked. They carry the good half between the prongs of the fork.
 
@@ -1325,7 +1325,7 @@ The voice was a distress call from the back half of the ark Constance, cut loose
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank / Marksman | Halcyon | The door of Halcyon's Fifth Tower | None yet |
+| Tank / Marksman | Halcyon | The door of Halcyon's Fifth Tower | Fourth And Fifth (with Maser); The Landing Field (with Cordon); The Hole In The Wall (rival of Breach) |
 
 **In-game lore:** A walking siege gun that broke a tower, stopped, and stood in the breach for nine hours while the people inside climbed down.
 

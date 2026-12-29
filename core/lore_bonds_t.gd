@@ -1,6 +1,6 @@
 class_name LoreBondsT
 extends Node
-## Bonds of the seventeen Voyagers on Voyager Test. Kits ask the static
+## Bonds of the eighteen Voyagers on Voyager Test. Kits ask the static
 ## functions below at the moment a bond matters; the rest follows the signals.
 ## Rival bonds need nothing here (Synergies pays them).
 
@@ -46,6 +46,12 @@ func _cast(c, a: AbilityData) -> void:
 			_ready_again(first(c, "nine_seconds"), "Take It Back")
 		"Point Of No Return":
 			_constance_calling(first(c, "constance_calling"))
+		"Groundbreaker":
+			_ready_again(first(c, "the_landing_field"), "Hard-Light Barrier")
+		"No Retreat":
+			# Pressing R again to stop counts as a cast too.
+			if c.kit is HooAhnKit and c.kit.quit_at != Game.match_time:
+				_ready_again(first(c, "the_landing_field"), "Hard-Light Barrier")
 
 
 func _ready_again(b: Dictionary, ability: String) -> void:
@@ -75,6 +81,25 @@ func _hit(c, target, a: AbilityData) -> void:
 		_scrap_for_supper(first(c, "scrap_for_supper"), target)
 	elif a.display_name == "Grav Well":
 		_the_other_half(first(c, "the_other_half"), target)
+	elif a.display_name == "Last Call":
+		_fourth_and_fifth(first(c, "fourth_and_fifth"), c, target)
+	elif a.display_name == "Long Pulse":
+		_fourth_and_fifth(second(c, "fourth_and_fifth"), c, target)
+
+
+## Fourth And Fifth: `c`'s long shot hit `target`. The second of the two cracks
+## it, like Blast and Bore.
+func _fourth_and_fifth(b: Dictionary, c, target) -> void:
+	if b.is_empty():
+		return
+	var partner = b.b if b.a == c else b.a
+	if syn.has_mark(target, _key("fourth_and_fifth", c)) and syn.fire(b, c, partner, target):
+		target.get_meta("bond_marks").erase(_key("fourth_and_fifth", c))
+		target.set_meta("cracked_pct", b.data.params.damage_taken_pct)
+		syn.mark(target, "cracked", b.data.params.duration_s)
+		return
+	if partner.alive:
+		syn.mark(target, _key("fourth_and_fifth", partner), b.data.params.window_s)
 
 
 ## Spends the mark that `c`'s partner left on `target` and fires the bond.

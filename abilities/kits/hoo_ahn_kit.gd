@@ -33,6 +33,8 @@ var sights_left := 0.0
 ## No Retreat: seconds left, and the Last Calls it still holds.
 var plant_left := 0.0
 var rounds := 0
+## When it last pulled up early (R again).
+var quit_at := -1.0
 ## Groundbreaker: seconds until it lands, and the ability as it was cast.
 var jump_left := 0.0
 var _slam: AbilityData
@@ -410,6 +412,7 @@ func _pull_up() -> void:
 func recast(a: AbilityData, _point: Vector3) -> bool:
 	if a.key != "R" or not planted():
 		return false
+	quit_at = Game.match_time
 	_pull_up()
 	return true
 

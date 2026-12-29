@@ -1,9 +1,10 @@
 extends Node
-## The bonds of the seventeen Voyagers on Voyager Test, each on a freshly
+## The bonds of the eighteen Voyagers on Voyager Test, each on a freshly
 ## formed team: what fires them, what doesn't, and what they do.
 const IDS := ["thawed_out", "both_doors", "scrap_for_supper", "the_broken_chain", "thirty_nine_rings", "the_other_half",
 	"constance_calling", "painted_target", "orders_refused", "look_dont_listen", "home_on_fumes", "nine_seconds",
-	"three_was_enough", "vault_two_eleven", "the_hibern_light", "the_tenth_sun", "the_empty_wing", "stolen_reels"]
+	"three_was_enough", "vault_two_eleven", "the_hibern_light", "the_tenth_sun", "the_empty_wing", "stolen_reels",
+	"the_landing_field", "fourth_and_fifth", "the_hole_in_the_wall"]
 const STEP := 1.0 / 60.0
 
 var failures := 0
@@ -488,3 +489,80 @@ func the_empty_wing() -> void:
 	b.stun_time = 1.0
 	second.call()
 	check(pair.fires == 2, "a stunned Wingman doesn't shoot")
+
+
+func the_landing_field() -> void:
+	check(b.data.display_name == "Cordon" and b.abilities.W.display_name == "Hard-Light Barrier", "Cordon's barrier is on W")
+	for form in ["Groundbreaker", "No Retreat"]:
+		if form == "No Retreat":
+			a.cooldowns.W = 0.0
+			check(a.cast("W", a.global_position), "Hoo-Ahn unfolds")
+			pass_time(1.0)
+		check(a.abilities.R.display_name == form, form + " is the ultimate of this form")
+		put(b, Vector3.RIGHT * (p.range_m + 1.5))
+		b.cooldowns.W = 9.0
+		var fires: int = pair.fires
+		check(a.cast("R", enemy.position), form + " is cast")
+		check(b.cooldowns.W == 9.0 and pair.fires == fires, form + " too far away does nothing")
+		if form == "No Retreat":
+			a.cast("R", a.global_position)
+		pass_time(1.5)
+		again()
+		put(b, Vector3.RIGHT * (p.range_m - 1.0))
+		b.cooldowns.W = 9.0
+		check(a.cast("R", enemy.position), form + " is cast again")
+		check(b.cooldowns.W == 0.0 and pair.fires == fires + 1, form + " readies Hard-Light Barrier")
+		if form == "No Retreat":
+			b.cooldowns.W = 9.0
+			pass_time(0.5)
+			a.cast("R", a.global_position)
+			check(b.cooldowns.W > 8.0 and pair.fires == fires + 1, "ending No Retreat early doesn't")
+		pass_time(1.5)
+		again()
+		b.cooldowns.W = 9.0
+		check(a.cast("Q", enemy.position), "Q is cast")
+		check(b.cooldowns.W == 9.0, "another ability doesn't")
+		pass_time(1.5)
+		again()
+
+
+func fourth_and_fifth() -> void:
+	a.cooldowns.W = 0.0
+	a.cast("W", a.global_position)
+	pass_time(1.0)
+	var call_: AbilityData = a.abilities.Q
+	var pulse: AbilityData = b.abilities.values().filter(func(x): return x.display_name == "Long Pulse")[0]
+	check(call_.display_name == "Last Call", "Last Call is the Cannon form's Q")
+	again()
+	AbilityRunner.hit(a, enemy, 10.0, call_)
+	AbilityRunner.hit(a, enemy, 10.0, call_)
+	AbilityRunner.hit(b, other, 10.0, pulse)
+	check(pair.fires == 0, "one partner, or two enemies, fires nothing")
+	Game.match_time += p.window_s + 0.01
+	AbilityRunner.hit(b, enemy, 10.0, pulse)
+	check(pair.fires == 0, "too late after the window")
+	var plain := lost(enemy, func() -> void: enemy.take_damage(100.0, a, Unit.DMG_TRUE))
+	AbilityRunner.hit(a, enemy, 10.0, call_)
+	check(pair.fires == 1, "Long Pulse, then Last Call")
+	var more := lost(enemy, func() -> void: enemy.take_damage(100.0, a, Unit.DMG_TRUE))
+	check(is_equal_approx(more, plain * (1.0 + p.damage_taken_pct / 100.0)), "it takes 8%% more damage (%.1f, not %.1f)" % [more, plain])
+	Game.match_time += p.duration_s + 0.01
+	check(is_equal_approx(lost(enemy, func() -> void: enemy.take_damage(100.0, a, Unit.DMG_TRUE)), plain), "for 3 s")
+	AbilityRunner.hit(b, enemy, 10.0, pulse)
+	AbilityRunner.hit(a, enemy, 10.0, call_)
+	check(pair.fires == 1, "not during the cooldown")
+	again()
+	AbilityRunner.hit(a, enemy, 10.0, call_)
+	AbilityRunner.hit(b, enemy, 10.0, pulse)
+	check(pair.fires == 2, "Last Call, then Long Pulse")
+	again()
+	AbilityRunner.hit(b, enemy, 10.0, b.abilities.E)
+	AbilityRunner.hit(a, enemy, 10.0, call_)
+	check(pair.fires == 2, "Maser's other abilities don't count")
+	again()
+	# The real casts, both in a line through the same enemy.
+	check(a.cast("Q", enemy.position), "Last Call is cast")
+	pass_time(0.7)
+	AbilityRunner.execute(b, pulse, enemy.position)
+	pass_time(0.3)
+	check(pair.fires == 3, "cast one after the other they fire it")
