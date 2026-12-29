@@ -310,7 +310,7 @@ func _run() -> void:
 	var bar: InventoryBar = get_tree().root.find_children("*", "InventoryBar", true, false)[0]
 	get_window().size = Vector2i(1280, 720)
 	await _frames(3)
-	_check((bar._slots[3]["label"] as Label).text == "2" and (bar._slots[3]["key"] as Label).text == "4",
+	_check((bar._slots[3]["count"] as Label).text == "2" and (bar._slots[3]["key"] as Label).text == "4",
 			"slot 4 shows its key and the stack (2)")
 	_check((bar._slots[3]["quest_bg"] as Control).visible, "a strip shows the restore running")
 	_check((bar._slots[1]["key"] as Label).text == "2", "an active item shows its slot key")

@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
+			"Item bar: keys, stack counts, ward charges and relic tiers now sit in their own row above the item picture, and the quest progress strip sits below it, so nothing covers the picture.",
 			"Fixed: The violet sheen runs along each feather of Cadence's Black Swan wings in The Last Aria.",
 			"Fixed: The wings of Lumen's Guardian Angel shade from root to tip in forms 2 and 3.",
 			"Fixed: The team color band on Chorus's Cathedral shows at the front and back in forms 1 and 2.",
