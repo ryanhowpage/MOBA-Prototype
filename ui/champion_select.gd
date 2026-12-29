@@ -759,6 +759,7 @@ func _build_bots() -> void:
 			champ_pick.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 			# The button shows the name only; the list shows portraits.
 			champ_pick.add_theme_constant_override("icon_max_width", 16)
+			champ_pick.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			champ_pick.get_popup().add_theme_constant_override("icon_max_width", BOT_PORTRAIT)
 			champ_pick.add_item("Auto")
 			for d in _champions:

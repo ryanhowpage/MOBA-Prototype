@@ -132,6 +132,7 @@
 			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin.",
 			"Fixed the spectator scoreboard cutting off (out) when a team is eliminated on The Delta.",
 			"Game servers now do much less work per update: minion movement and fog of war run on faster code. Practice and bot matches use it on your own PC too. Nothing about how minions move or what you can see has changed.",
+			"Voyager select has sharper portraits: the cards and team seats use pictures at twice the resolution, The Spire's three choices show the full splash art, and small portraits no longer look jagged.",
 			"New: View other players' profiles. Pick View Profile in the friends list, or click a player's seat in a lobby, to see their badges, most played Voyagers and recent matches.",
 			"Your own Profile has a new setting, Who Can See My Profile: Everyone, Friends or Only Me. It starts on Everyone."
 		]},

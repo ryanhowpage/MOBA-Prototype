@@ -108,7 +108,10 @@ func _pool_card(voyager: ChampionData, picked: bool) -> Button:
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)
 	button.add_child(col)
 	var portrait := TextureRect.new()
-	portrait.texture = AbilityIcons.portrait(voyager)
+	# These cards are far bigger than a headshot, so they show the splash art
+	# (its middle square).
+	portrait.texture = AbilityIcons.splash(voyager)
+	portrait.material = AbilityIcons.sharp_material()
 	portrait.custom_minimum_size = Vector2(CARD_W - 4, CARD_W - 4)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

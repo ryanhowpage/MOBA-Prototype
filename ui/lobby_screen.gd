@@ -399,6 +399,7 @@ func _build() -> void:
 
 	_bans = RichTextLabel.new()
 	_bans.bbcode_enabled = true
+	_bans.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_bans.fit_content = true
 	_bans.scroll_active = false
 	_bans.add_theme_font_size_override("normal_font_size", DarkRelay.FS_BODY)
