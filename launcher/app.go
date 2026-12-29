@@ -26,7 +26,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.1.2"
+const Version = "1.1.3"
 
 // private reports whether a channel needs the tester code. vtest is the
 // Voyager Test channel: DEV plus unreleased Voyagers, for playing them against
