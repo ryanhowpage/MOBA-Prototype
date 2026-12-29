@@ -18,7 +18,10 @@ func _ready() -> void:
 	var signer := Signer.new()
 	var v := AccountTickets.new()
 	v.port = 7787
-	v.audiences.append("127.0.0.1")
+	v.audiences = PackedStringArray(["Play.Example.", "2001:0db8:0:0:0:0:0:1"])
+	check(v.accepts_address("play.example:7787") and v.accepts_address("[2001:db8::1]:7787"), "equivalent ticket hosts")
+	check(not v.accepts_address("[2001:db8::2]:7787") and not v.accepts_address("play.example:7788"), "other hosts and ports stay separate")
+	v.audiences = PackedStringArray(["127.0.0.1"])
 	v.add_keys(signer.public_keys())
 	var server := ReplacementServer.new()
 	server.accounts = GameAccountService.new()

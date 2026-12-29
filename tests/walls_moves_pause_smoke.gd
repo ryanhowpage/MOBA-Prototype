@@ -1,5 +1,7 @@
 extends Node3D
 
+const Held := preload("res://tests/held.gd")
+
 var failed := 0
 var world := Node3D.new()
 
@@ -46,6 +48,8 @@ func _clear() -> void:
 func _walls() -> void:
 	for row in [["corvid", "R"], ["corvid", "E"], ["hush", "E"], ["solstice", "E"],
 			["redshift", "R"], ["lagrange", "E"], ["umbra", "E"], ["stowaway", "E"], ["ferrite", "E"]]:
+		if Held.out(row[0]):
+			continue
 		for blocked in [false, true]:
 			if blocked:
 				var wall := Construct.new()
@@ -71,6 +75,8 @@ func _walls() -> void:
 
 
 func _corridor() -> void:
+	if Held.out("stowaway"):
+		return
 	var st := _spawn("stowaway", 0, 0)
 	var corridor := CorridorEffect.new()
 	for side in [0, 1]:

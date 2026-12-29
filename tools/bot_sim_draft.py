@@ -278,6 +278,9 @@ def continuous(args, state, state_path):
             finished = []
             t0 = time.time()
         start_more()
+    # The cutoff can leave the swapped game queued but never started.
+    if finished:
+        end_batch(args, state, state_path, finished, t0)
     return 0
 
 

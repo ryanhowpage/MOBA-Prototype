@@ -1,4 +1,5 @@
 """Run with python -m unittest discover -s tools -p test_launcher_news.py."""
+import hashlib
 import json
 import os
 import pathlib
@@ -37,7 +38,10 @@ class LauncherNews(unittest.TestCase):
         from types import SimpleNamespace
         args = SimpleNamespace(app="launcher", file=__file__, dry_run=False,
                                version="1.0.11", skip_if_same=True, rollback=False)
-        with patch.object(publish, "get_json", return_value={"version": "1.1.0", "sha256": "different"}) as manifest, \
+        other = b"the app that is already published"
+        published = {"version": "1.1.0", "file": "app.exe", "sha256": hashlib.sha256(other).hexdigest()}
+        with patch.object(publish, "get_json", return_value=published) as manifest, \
+                patch.object(publish, "s3_request", return_value=(200, other)) as stored, \
                 patch.object(publish, "upload_objects") as upload, patch.object(publish, "put"):
             cfg = {"endpoint": "local", "bucket": "test"}
             with self.assertRaisesRegex(SystemExit, "--rollback"):
@@ -50,6 +54,7 @@ class LauncherNews(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "different"):
                 publish.cmd_launcher(args, cfg)
             manifest.return_value["sha256"] = publish.sha256_file(args.file)
+            stored.return_value = (200, pathlib.Path(args.file).read_bytes())
             publish.cmd_launcher(args, cfg)
             upload.assert_called_once()
             args.rollback, args.version = False, "1.10.0"

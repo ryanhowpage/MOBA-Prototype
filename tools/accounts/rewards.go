@@ -366,6 +366,20 @@ func (s *service) swapMission(w http.ResponseWriter, r *http.Request) error {
 		}
 		now := s.now().Unix()
 		day := s.prog.day(now)
+		period := daily[i].Period
+		// Completed missions from an older deal are hidden but still occupy their IDs.
+		if period != day {
+			if e = rowsOf(tx, func(r *sql.Rows) error {
+				var id string
+				if err := r.Scan(&id); err != nil {
+					return err
+				}
+				have = append(have, id)
+				return nil
+			}, "SELECT mission FROM missions WHERE account_id=? AND channel=? AND kind='daily' AND period=? AND done_at<>0", a.ID, channel, period); e != nil {
+				return e
+			}
+		}
 		next := deal(s.prog.Missions.Daily, 1, fmt.Sprint(a.ID, channel, "swap", day, ":", left), have)
 		if len(next) == 0 {
 			return fail(409, "no_mission", "You have every daily mission already.")
@@ -373,7 +387,7 @@ func (s *service) swapMission(w http.ResponseWriter, r *http.Request) error {
 		if _, e = tx.Exec("DELETE FROM missions WHERE account_id=? AND channel=? AND kind='daily' AND period=? AND mission=?", a.ID, channel, daily[i].Period, input.Mission); e != nil {
 			return e
 		}
-		if _, e = tx.Exec("INSERT INTO missions(account_id,channel,kind,period,mission) VALUES(?,?,'daily',?,?)", a.ID, channel, day, next[0]); e != nil {
+		if _, e = tx.Exec("INSERT INTO missions(account_id,channel,kind,period,mission) VALUES(?,?,'daily',?,?)", a.ID, channel, period, next[0]); e != nil {
 			return e
 		}
 		_, e = tx.Exec("INSERT INTO progress_ledger(account_id,channel,kind,ref,at) VALUES(?,?,'swap',?,?)", a.ID, channel, fmt.Sprintf("%d:%s", day, input.Mission), now)

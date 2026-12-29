@@ -1,7 +1,7 @@
 extends Node
 ## Smoke test for the Relay Spectator's link to OBS (core/obs_link.gd), against a
 ## stand-in for OBS Studio that speaks obs-websocket 5:
-##   godot --headless --path . res://tests/obs_link_smoke.tscn
+##   python tools/ci/run_tests.py --only obs_link_smoke
 ## It checks: off by default; the password handshake; Set Up Scenes makes its own
 ## collection, once, and never while live; each moment of a match gets its scene;
 ## a scene of the caster's own is left alone; a missing scene is skipped; it links
@@ -22,6 +22,8 @@ var _net: DedicatedServer
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_run.call_deferred()
 
 
@@ -185,8 +187,8 @@ func _looks() -> void:
 	_check(ObsLink.cameras(get_tree(), "Match").size() == 1, "the match keeps to one")
 	_obs.cameras[one] = {ObsLink.camera_field: ""}
 	_obs._event("InputSettingsChanged", {"inputName": one, "inputSettings": {}})
-	await _until(func() -> bool: return _link.webcams[0] == "" and _at("Draft", two) == _box("Draft", 1, 1), 3.0)
-	_check(_link.webcams == ["", "side"], "a webcam changed in the app or in OBS is noticed (%s)" % [_link.webcams])
+	await _until(func() -> bool: return _link.webcams[0] == "" and _at("Draft", two) == _box("Draft", 0, 1), 3.0)
+	_check(_link.webcams == ["", "side"] and _at("Draft", two) == _box("Draft", 0, 1), "a webcam changed in the app or in OBS is noticed (%s)" % [_link.webcams])
 	await _link.set_webcam(0, "desk")
 	# The app gives caster 2 a Discord call: its own source, over their webcam.
 	var call: String = ObsLink.CALLS[1]
@@ -201,7 +203,7 @@ func _looks() -> void:
 	_check(_link.webcams == ["desk", "call:Our Call:Chrome:Discord.exe"] and _link.webcam_list.size() == 3, "a call counts as the caster's camera (%s)" % [_link.webcam_list])
 	_check(ObsLink.cameras(get_tree(), "Draft").size() == 2 and _at("Draft", call) == _box("Draft", 1, 2), "and gets the frame")
 	await _link.set_webcam(0, "")
-	_check(_at("Draft", call) == _box("Draft", 0, 1) or _at("Draft", call) == _box("Draft", 1, 1), "and moves when it is alone")
+	_check(_at("Draft", call) == _box("Draft", 0, 1), "and moves when it is alone")
 	await _link.set_webcam(1, "side")
 	_check(_link.webcams == ["", "side"] and _obs.cameras[call][ObsLink.window_field] == "", "a webcam picked here ends it")
 	await _link.set_webcam(0, "desk")

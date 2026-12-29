@@ -497,6 +497,19 @@ func _champs() -> Array:
 	return Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.alive)
 
 
+func _contest_counts() -> Dictionary:
+	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0, "reactor": 0}
+	for k in _contested:
+		# Keep the historical arena bucket for the Leviathan, now fought at the gate pit.
+		if String(k).begins_with("leviathan"):
+			contests.arena += 1
+			continue
+		for kind in contests:
+			if String(k).begins_with(kind):
+				contests[kind] += 1
+	return contests
+
+
 ## Live neutral objectives as {key, pos}: one key per spawn, so a contest
 ## is counted once per objective spawn.
 func _live_objectives() -> Array:
@@ -744,11 +757,7 @@ func _report(wall_s: float) -> String:
 				converted += 1
 				break
 
-	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0, "reactor": 0}
-	for k in _contested:
-		for kind in contests:
-			if String(k).begins_with(kind):
-				contests[kind] += 1
+	var contests := _contest_counts()
 	var ts = Game.team_systems
 	var deaths_by := {}
 	for kind in _deaths_by:

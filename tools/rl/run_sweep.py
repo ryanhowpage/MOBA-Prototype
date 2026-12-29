@@ -79,6 +79,7 @@ class Sweep:
         self.tries = {}
         self.retry_at = {}
         self.reported = None
+        self.evaluations = {}
 
     def jobs(self):
         try:
@@ -120,18 +121,29 @@ class Sweep:
         for name in self.tries:
             if self.tries[name] >= TRIES:
                 stages[name] = "failed"
-        rows = []
-        for name, stage in stages.items():
-            if stage == "done":
-                rows.append(summary(name, json.loads((self.publish / name / "eval-trained.json").read_text())))
-        rows.sort(key=lambda r: -r["cs_per_min"])
         state = dict(stages=stages, running=sorted(running), jobs=self.jobs(), paused=self.stop.exists())
         if state == self.reported:
             return
+        rows = []
+        self.evaluations = {k: v for k, v in self.evaluations.items() if stages.get(k) == "done"}
+        complete = True
+        for name, stage in stages.items():
+            if stage == "done":
+                try:
+                    if name not in self.evaluations:
+                        data = (self.publish / name / "eval-trained.json").read_text(encoding="utf8")
+                        row = summary(name, json.loads(data))
+                        leaderboard([row])  # Validate numeric fields before sorting.
+                        self.evaluations[name] = row
+                    rows.append(self.evaluations[name])
+                except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError) as error:
+                    print(f"Skipping evaluation for {name}: {error}", flush=True)
+                    complete = False
+        rows.sort(key=lambda r: -r["cs_per_min"])
         try:
             write(self.publish / "leaderboard.json", json.dumps(dict(state, rows=rows), indent=1))
             write(self.publish / "leaderboard.md", leaderboard(rows))
-            self.reported = state
+            self.reported = state if complete else None
         except OSError as error:
             print(f"Could not write the leaderboard: {error}", flush=True)
         print(json.dumps(state), flush=True)

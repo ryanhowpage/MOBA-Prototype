@@ -1,5 +1,7 @@
 extends Node3D
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
@@ -216,6 +218,8 @@ func train() -> void:
 
 
 func taunt() -> void:
+	if Held.out("klaxon"):
+		return
 	var c := spawn("klaxon")
 	var t := spawn("equinox", 1.0, Game.TEAM_RED)
 	t.parry_time = 5.0

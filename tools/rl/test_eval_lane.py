@@ -2,6 +2,7 @@
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -232,6 +233,43 @@ class EvaluationTests(unittest.TestCase):
         loss.backward()
         self.assertGreater(float(layers[2].weight.grad.abs().sum()), 0)
         self.assertEqual(set(networks(model)), {"actor", "critic"})
+
+    def test_pre_warmup_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            runner = run_training.Runner(SimpleNamespace(work=work, steps=700))
+            runner.save(run=tmp, envs=2)
+            with zipfile.ZipFile(work / "latest.zip", "w") as save:
+                save.writestr("data", json.dumps(dict(num_timesteps=700)))
+            with patch.object(run_training.subprocess, "Popen") as launch:
+                runner.train()
+                launch.assert_not_called()
+            self.assertTrue(runner.state["trained"])
+            (work / "latest.zip").replace(work / "previous.zip")
+            (work / "latest.zip").write_bytes(b"truncated")
+            self.assertEqual(runner.steps(), 700)
+
+    def test_report_retries_bad_eval_and_skips_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            sweep = run_sweep.Sweep(SimpleNamespace(work=work, publish=work, jobs=1, only=None,
+                                                    variants=run_sweep.HERE / "sweep.json"))
+            sweep.variants = [dict(name="a"), dict(name="b")]
+            data = json.dumps(dict(games=[dict(opponent="rule", reason="limit", policy=dict(deaths=0))],
+                                   rule_farming=dict(Overall=dict(policy=2, rival=1))))
+            for name in ("a", "b"):
+                (work / name).mkdir()
+                (work / name / "status.json").write_text('{"stage":"done"}')
+                (work / name / "eval-trained.json").write_text(data if name == "a" else "{")
+            board = work / "leaderboard.json"
+            with patch.object(run_sweep, "summary", wraps=run_sweep.summary) as summarize:
+                sweep.report({})
+                self.assertEqual(len(json.loads(board.read_text())["rows"]), 1)
+                (work / "b/eval-trained.json").write_text(data)
+                sweep.report({})
+                self.assertEqual(len(json.loads(board.read_text())["rows"]), 2)
+                sweep.report({})
+                self.assertEqual(summarize.call_count, 2)
 
     def test_sweep_variants(self):
         variants = run_sweep.load_variants(run_sweep.HERE / "sweep.json")

@@ -2350,7 +2350,7 @@ func is_lobby_waiting() -> bool:
 
 ## Where players reach this server.
 func public_address() -> String:
-	var host := str(accounts.tickets.audiences[0])
+	var host := AccountTickets.audience_host(accounts.tickets.audiences[0])
 	return "%s:%d" % ["[%s]" % host if ":" in host else host, port]
 
 

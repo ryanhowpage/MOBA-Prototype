@@ -294,7 +294,10 @@ func _run() -> void:
 	_check(me.inventory.consumable_count(gel.id) == 3, "Ctrl + 4 doesn't drink")
 	await _key(KEY_4)
 	_check(me.inventory.consumable_count(gel.id) == 2 and me.inventory.restore_left(gel.id) > 0.0, "4 drinks it")
-	_check(me.inventory.restores.size() == 2 or me.inventory.restore_left(vial.id) == 0.0, "both restores can run at once")
+	me.mana = 0.0
+	await _key(KEY_2)
+	_check(me.inventory.restores.size() == 2 and me.inventory.restore_left(vial.id) > 0.0 \
+			and me.inventory.restore_left(gel.id) > 0.0, "both restores can run at once")
 	await _key(KEY_3)
 	var burst := Shop.get_item("burst_capacitor")
 	_check(me.inventory.active_cooldown(burst) > 0.0, "3 fires the Burst Capacitor active in slot 3")

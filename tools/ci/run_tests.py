@@ -510,6 +510,8 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 					server_out = outs[0][1]
 					while not re.search(step["pattern"], server_out.read_text(encoding="utf-8", errors="replace")):
 						if background and background[0].poll() is not None:
+							if re.search(step["pattern"], server_out.read_text(encoding="utf-8", errors="replace")):
+								break
 							ok, reason = False, "server exited with %s before %r" % (
 								background[0].returncode, step["pattern"])
 							break
@@ -529,6 +531,8 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 				if step["kind"] == "server":
 					while not LISTEN_RE.search(out.read_text(encoding="utf-8", errors="replace")):
 						if proc.poll() is not None:
+							if LISTEN_RE.search(out.read_text(encoding="utf-8", errors="replace")):
+								break
 							ok, reason = False, "server exited with %s before listening" % proc.returncode
 							break
 						if time.monotonic() > deadline:

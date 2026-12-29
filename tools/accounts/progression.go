@@ -307,6 +307,15 @@ func (s *service) progress(q queryAll, a account, channel string) (progressState
 	if e != nil {
 		return st, e
 	}
+	s.fillBadges(&st, a, granted)
+	e = q.QueryRow("SELECT badge FROM badge_choice WHERE account_id=?", a.ID).Scan(&st.Choice)
+	if errors.Is(e, sql.ErrNoRows) {
+		e = nil
+	}
+	return st, e
+}
+
+func (s *service) fillBadges(st *progressState, a account, granted map[string]string) {
 	// One of one: no admin action can give it.
 	if s.cfg.creator != "" && a.did == s.cfg.creator {
 		st.Badges = append(st.Badges, badge{ID: "creator"})
@@ -322,11 +331,6 @@ func (s *service) progress(q queryAll, a account, channel string) (progressState
 	if s.prog.founder(a) {
 		st.Badges = append(st.Badges, badge{ID: "founder"})
 	}
-	e = q.QueryRow("SELECT badge FROM badge_choice WHERE account_id=?", a.ID).Scan(&st.Choice)
-	if errors.Is(e, sql.ErrNoRows) {
-		e = nil
-	}
-	return st, e
 }
 
 func (st progressState) hasBadge(id string) bool {

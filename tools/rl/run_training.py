@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -104,7 +105,17 @@ class Runner:
     def steps(self):
         """Steps held by the last saved checkpoint of the training run."""
         run = Path(self.state.get("run", ""))
-        saved = sorted(run.glob("snapshot-*.json")) if self.state.get("run") else []
+        if not self.state.get("run"):
+            return 0
+        # SavePool writes the PPO archive even before opponent snapshots start.
+        # Read only its JSON metadata, in the same order as train_lane.load_run.
+        for name in ("latest.zip", "previous.zip"):
+            try:
+                with zipfile.ZipFile(run / name) as archive:
+                    return int(json.loads(archive.read("data"))["num_timesteps"])
+            except (OSError, zipfile.BadZipFile, KeyError, ValueError, TypeError):
+                continue
+        saved = sorted(run.glob("snapshot-*.json"))
         return int(saved[-1].stem.split("-")[1]) if saved else 0
 
     def python(self, script, *extra):
