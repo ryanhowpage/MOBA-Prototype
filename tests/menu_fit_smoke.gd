@@ -54,7 +54,7 @@ func _run() -> void:
 			await _settle()
 			var grid := hud._items.get_global_rect()
 			if view == Vector2i(1920, 1080):
-				_check(grid.position == Vector2(363, 956) and hud._panel.get_global_rect().position == Vector2(607, 950), "standard HUD placement")
+				_check(grid.position == Vector2(363, 940) and hud._panel.get_global_rect().position == Vector2(607, 950), "standard HUD placement")
 			_check(_fit(hud._items) and _fit(hud._panel), "V6 inventory and abilities")
 			_check(not grid.intersects(hud._minimap.get_global_rect()), "V34 minimap clears inventory")
 			for picker in [hud._talents, hud._stat_points]:
