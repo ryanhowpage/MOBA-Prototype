@@ -131,6 +131,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "hook_lunge", 0.0) > 0.0:
 				who = "the first enemy Voyager hit"
 			s = "Throws a hook up to %s m. It deals %s damage to %s and pulls them %s m toward you." % [rng, dmg, who, _n(a.pull_distance)]
+			if _field(a, "pull_meet", false):
+				s = "Throws a hook up to %s m. It deals %s damage to %s. An enemy Voyager and you are pulled together and meet in the middle. Minions and monsters, or anyone you catch while you can't be moved, are pulled %s m toward you instead." % [rng, dmg, who, _n(a.pull_distance)]
 			if _field(a, "hook_lunge", 0.0) > 0.0:
 				s += " You lunge up to %s m toward them." % _n(a.hook_lunge)
 			if _field(a, "hook_terrain", false):

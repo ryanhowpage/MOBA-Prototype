@@ -161,7 +161,7 @@ func _ready() -> void:
 
 
 func valid_matchup(pair: PackedStringArray) -> bool:
-	return pair.size() == 2 and Agent.roster.has(pair[0]) and Agent.roster.has(pair[1])
+	return pair.size() == 2 and Agent.roster.get(pair[0]) != null and Agent.roster.get(pair[1]) != null
 
 
 func reset_episode(reverse_matchup := false) -> void:

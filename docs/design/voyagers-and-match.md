@@ -48,7 +48,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Null | Assassin (melee) | Drifter | Blink: instant teleport that strikes where you land and shields you | Void Edge: empowered next attack that deals more damage to wounded targets | Void Cut: narrow cone strike with a true-damage center line |
 | Rime | Tank (melee) | Drifter | Ice Lance: skillshot that slows | Cryo Field: lingering zone that slows | Frost Shell: shield yourself |
 | Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack | Shoulder Check: dash in, hits where you land; slows | Overtime: speed boost |
-| Salvor | Engage (melee) | Drifter | Tow Line: hook that pulls the first enemy hit, or pulls you to a wall it hits first | Hull Patch: shield yourself, reset your attack, and your next attack roots | Magclamp: circle around you that stuns |
+| Salvor | Engage (melee) | Drifter | Tow Line: hook that pulls you and the first enemy Voyager hit together to meet in the middle, or pulls you to a wall it hits first | Hull Patch: shield yourself, reset your attack, and your next attack roots | Magclamp: circle around you that stuns |
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that stuns | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Hair Trigger: speed boost |
 | Wane | Mage | Halcyon | Lightless Bolt: skillshot | Shade Pool: lingering zone that slows | Starfall Step: instant teleport that bursts where you left |

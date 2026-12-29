@@ -492,6 +492,10 @@ var slot: String:
 @export var pull_distance := 0.0
 ## A dual-ended hook passes through minions and moves its caster on a Voyager hit.
 @export var hook_lunge := 0.0
+## hook: catching an enemy Voyager pulls it and the caster together, each half
+## the way, so they meet in the middle at any distance. Minions and monsters,
+## and anything caught while the caster can't be moved, use pull_distance.
+@export var pull_meet := false
 @export var follow_caster := false
 @export var slow_field_duration := 0.0
 @export var haste_fades := false

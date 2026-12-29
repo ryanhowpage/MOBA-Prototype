@@ -101,7 +101,9 @@ func get_action_space() -> Dictionary:
 static func _load_roster() -> Dictionary:
 	var result := {}
 	for id in preload("res://tools/rl/lane_roster.json").data:
-		result[id] = load("res://data/%s.tres" % id)
+		# Keep both observation columns in training order even on a build without this Voyager.
+		var path := "res://data/%s.tres" % id
+		result[id] = load(path) if ResourceLoader.exists(path) else null
 	return result
 
 

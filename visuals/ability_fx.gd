@@ -1000,6 +1000,13 @@ static func latch(ev: Dictionary) -> void:
 	dash_trail(u, rec)
 
 
+## A hook that also hauls its caster in (Tow Line on a Voyager): the caster's
+## dash trail on the way to the middle.
+static func hauled_in(ev: Dictionary) -> void:
+	var src = ev.get("src")
+	if _ok(src):
+		dash_trail(src, FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev)))
+
 
 ## Burst Seal's foam cone as (length, width). The cast event's reach and
 ## width come first: a remote puppet's abilities lack its talents (Wide Nozzle).
