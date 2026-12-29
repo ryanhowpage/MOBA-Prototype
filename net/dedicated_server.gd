@@ -902,7 +902,7 @@ func start_server() -> Error:
 		_share = ReplayShare.new()
 		_share.name = "ReplayShare"
 		add_child(_share)
-		_share.access_key = comp.admin_password
+		_share.key_check = comp.is_admin_password
 		_share.listen(port, replay_dir)
 	print("DedicatedServer: listening on UDP %d, up to %d players and %d spectators, %d ticks/s, protocol %d, %s %dv%d"
 		% [port, max_players, max_spectators, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
