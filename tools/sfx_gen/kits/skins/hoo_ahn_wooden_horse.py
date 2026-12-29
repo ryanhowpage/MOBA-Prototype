@@ -7,7 +7,7 @@ from kits.skins._harbor import rope
 
 def own(slot, kind="cast", takes=1):
     def add(fn):
-        one = lambda r: tail_off(fn(r))
+        one = lambda r: tail_off(fn(r), 0.15)
         one.__module__ = fn.__module__
         sound("skins/hoo_ahn_wooden_horse_" + slot, kind, takes)(one)
         return fn
@@ -24,10 +24,10 @@ def drum(r, k=1.0, f=88):
     return mix(thud(0.7, f * 1.7, f * 0.55, 0.17) * 1.3, tone(glide(0.6, f * 1.25, f), 0.6) * decay(0.6, 0.17, 0.002) * 0.7, smack(r, 0.05, 160, 1400, 0.012) * 0.7, strike(r, "wood", f * 3.1, 0.12, 0.5, 0.3) * 0.25) * k
 
 
-def bolt(r, f=262, k=1.0):
+def bolt(r, f=262, k=1.0, d=0.5):
     """A bronze bar thrown across a gate: it slides, and it is home."""
     slide = bp(white(r, 0.13), 700, 2600) * bell(0.13, 0.8, 1.3) * 0.35
-    return mix(slide, at(mix(strike(r, "bell", f, 0.5, 0.8, 0.22, 0.02), strike(r, "iron", f * 0.62, 0.3, 0.9, 0.3), thud(0.24, 140, 56, 0.05), smack(r, 0.03, 500, 4600, 0.007) * 0.7), 0.11)) * k
+    return mix(slide, at(mix(strike(r, "bell", f, d, 0.8, 0.22, 0.02), strike(r, "iron", f * 0.62, 0.3, 0.9, 0.3), thud(0.24, 140, 56, 0.05), smack(r, 0.03, 500, 4600, 0.007) * 0.7), 0.11)) * k
 
 
 def creak(r, d, a=70, b=130, k=1.0):
@@ -37,19 +37,19 @@ def creak(r, d, a=70, b=130, k=1.0):
 def shot(r, big=1.0):
     """A bronze throat: a round boom with wood shaking all round it."""
     return mix(thud(0.42 * big, 175, 50, 0.085 * big) * 1.2, burst(r, 0.5 * big, 115, 40, 0.09 * big) * 0.7, strike(r, "bell", 196 / big, 0.45 * big, 0.7, 0.18, 0.02) * 0.5,
-               smack(r, 0.05, 300, 4800, 0.012) * 1.2, at(plank(r, 300, 0.6), 0.03), at(plank(r, 390, 0.4), 0.075))
+               smack(r, 0.05, 300, 4800, 0.012) * 1.2, at(plank(r, 300, 0.6), 0.03), at(plank(r, 390, 0.4), 0.11))
 
 
 def splinters(r, d=0.35, k=1.0):
     return scatter(r, d, 46, lambda q: strike(q, "wood", q.uniform(620, 1700), 0.07, 0.9, 0.35), [(0, 1), (d, 0)]) * 0.6 * k
 
 
-@own("attack", "attack", 3)
+@own("attack", "attack", 2)
 def attack(r):
     return room(r, mix(shot(r, 0.66), at(splinters(r, 0.15, 0.7), 0.02)), "tight")
 
 
-@own("attack_second", "attack", 3)
+@own("attack_second", "attack", 2)
 def attack_cannon(r):
     # A nail as long as a forearm leaves: the string, then the hum of it going.
     hum = whoosh(r, 0.32, 500, 2100, 0.2, 1.6, 0.3, 1.4)
@@ -72,7 +72,7 @@ def passive(r):
     return room(r, bolt(r, 330, 0.7), "tight")
 
 
-@own("q", "cast", 2)
+@own("q", "cast", 1)
 def scattershot(r):
     nails = scatter(r, 0.35, 60, lambda q: strike(q, "bell", q.uniform(1100, 2500), 0.08, 0.9, 0.1, 0.03) * 0.5, [(0, 1), (0.35, 0)])
     return room(r, mix(shot(r, 1.05), at(nails, 0.03) * 0.6, at(splinters(r, 0.4), 0.05), at(cloth(r, 0.2, 0.8), 0.04) * 0.4), "deck")
@@ -90,7 +90,7 @@ def shields(r):
     return room(r, mix(*locks, at(creak(r, 0.4, 60, 105, 0.7), 0.1), at(plank(r, 150, 1.0), 0.32), at(plank(r, 135, 1.0), 0.47)), "deck")
 
 
-@own("walk_shot", "hit", 2)
+@own("walk_shot", "hit", 1)
 def walk_shot(r):
     return room(r, mix(shot(r, 0.44), at(plank(r, 420, 0.4), 0.06)), "tight")
 
@@ -118,12 +118,12 @@ def let_go(r):
 def unfold(r):
     # 0.75 s: the chest opens, the barrel is run out on its ropes, and it stops.
     pulls = [at(rope(r, 0.16, 100 + 14 * i, 170 + 14 * i) * 0.6, 0.12 + 0.17 * i) for i in range(3)]
-    return room(r, mix(creak(r, 0.55, 62, 128, 0.9), *pulls, at(plank(r, 210, 0.8), 0.3), at(wood(r, 0.8, 0.35), 0.66), at(bolt(r, 220), 0.6)), "deck")
+    return room(r, mix(creak(r, 0.55, 62, 128, 0.9), *pulls, at(plank(r, 210, 0.8), 0.3), at(wood(r, 0.8, 0.35), 0.66), at(bolt(r, 220, 1.0, 0.25), 0.6)), "tight")
 
 
 @own("fold")
 def fold(r):
-    return room(r, mix(creak(r, 0.5, 125, 60, 0.9), at(rope(r, 0.3, 170, 100) * 0.6, 0.1), at(wood(r, 0.9, 0.35), 0.58), at(wood(r, 1.0, 0.35), 0.69), at(bolt(r, 262, 0.7), 0.68)), "deck")
+    return room(r, mix(creak(r, 0.5, 125, 60, 0.9), at(rope(r, 0.3, 170, 100) * 0.6, 0.1), at(wood(r, 0.9, 0.35), 0.58), at(wood(r, 1.0, 0.35), 0.69), at(bolt(r, 262, 0.7, 0.25), 0.62)), "tight")
 
 
 @own("cq")
@@ -182,5 +182,5 @@ def death(r):
 @own("fall", "land")
 def fall(r):
     # It kneels at 0.6 s, the hatch falls open at 1.0 and swings, and a rope runs out.
-    run = [at(cloth(r, 0.07, 0.8) * 0.5, 1.16 + 0.045 * i) for i in range(6)]
+    run = [at(cloth(r, 0.07, 0.8) * 0.5, 1.16 + 0.045 * i) for i in range(3)]
     return room(r, mix(at(creak(r, 0.55, 95, 45, 0.8), 0.05), at(mix(wood(r, 1.1, 0.4), thud(0.3, 110, 42, 0.08)), 0.6), at(plank(r, 175, 1.0, 0.3), 1.0), at(creak(r, 0.2, 130, 100, 0.4), 1.06), *run), "deck", 0.1)
