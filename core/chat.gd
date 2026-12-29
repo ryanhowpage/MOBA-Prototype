@@ -17,6 +17,9 @@ extends RefCounted
 
 const TEAM := 0
 const ALL := 1
+## The chat box also writes to a friend outside the match. Those lines go
+## through the account service (core/friend_messages.gd), never the server.
+const FRIEND := 2
 
 ## Longest message, in characters.
 const MAX_TEXT := 150
@@ -45,7 +48,7 @@ static func valid_scope(scope: int) -> bool:
 
 
 static func scope_tag(scope: int) -> String:
-	return "All" if scope == ALL else "Team"
+	return "Friend" if scope == FRIEND else "All" if scope == ALL else "Team"
 
 
 ## The text quick chat line `index` sends, or "" for no such line.
@@ -54,8 +57,8 @@ static func quick_line(index: int) -> String:
 
 
 ## One line of chat as sent: control characters become spaces, runs of
-## spaces shrink to one, and it is cut to MAX_TEXT. "" means send nothing.
-static func clean_text(raw: String) -> String:
+## spaces shrink to one, and it is cut to `longest`. "" means send nothing.
+static func clean_text(raw: String, longest := MAX_TEXT) -> String:
 	var out := ""
 	var space := false
 	for ch in raw:
@@ -67,7 +70,7 @@ static func clean_text(raw: String) -> String:
 			out += " "
 		space = false
 		out += ch
-	return out.left(MAX_TEXT).strip_edges()
+	return out.left(longest).strip_edges()
 
 
 ## The players a message reaches. `teams` maps each player (any key, a peer
@@ -144,5 +147,5 @@ static func command(text: String, players = null) -> String:
 		set_muted(arg, on)
 		return (KillFeed.title_case("%s is muted. /unmute %s turns them back on.") % [arg, arg]) if on else (KillFeed.title_case("%s is unmuted.") % arg)
 	if cmd == "help" or cmd == "?":
-		return KillFeed.title_case("Enter sends. Tab switches Team / All. /mute Name, /unmute Name, /mute all. Click a name to mute or unmute it.")
+		return KillFeed.title_case("Enter sends. Tab switches Team / All / a friend who wrote to you. /mute Name, /unmute Name, /mute all. Click a name to mute or unmute it.")
 	return KillFeed.title_case("Unknown command /%s. Type /help for the list.") % cmd

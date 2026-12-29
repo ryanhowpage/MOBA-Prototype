@@ -1,0 +1,260 @@
+class_name FriendMessages
+extends Node
+## Private messages between friends, the game's side: what the account service
+## has (tools/accounts/messages.go), how many wait unread, and where a new one
+## shows. Social owns it (Social.messages); the chat window is
+## ui/message_window.gd.
+##
+## Every few seconds it asks for what is new. A new message shows
+##   in a match      in the chat box (ui/chat_box.gd listens to `arrived`),
+##                   unless Settings > Gameplay says no. Never during an
+##                   official match, where it could be coaching.
+##   anywhere else   as a pop-up, or as a count while the friends list is open
+## One that can't show yet, such as during Voyager select, waits in `_held`.
+##
+## A service without messages leaves `available` false, and nothing shows.
+
+## Something the friends list or the chat window shows is different.
+signal changed
+## For the match's chat box: a friend ({id, name}) wrote.
+signal arrived(friend: Dictionary, text: String)
+
+const MAX_TEXT := 300
+## Seconds between looks: normally, with the chat window open, and after the
+## service didn't answer.
+const GAP := 8.0
+const OPEN_GAP := 2.5
+const DOWN_GAP := 30.0
+## The service answers with this many new messages at most.
+const PAGE := 50
+## Kept messages that show in the chat box once they may.
+const HELD_SHOWN := 5
+
+var available := false
+## Friend id -> messages they haven't been read.
+var unread := {}
+## Friend id -> {lines, more, can_read, loaded, failed, seen}. A line is
+## {id, me, at, text}, oldest first.
+var chats := {}
+## Friend id -> what the player was typing to them.
+var drafts := {}
+## The friend whose chat window is open, "" for none.
+var open_id := ""
+
+var _last := -1
+var _wait := 0.0
+var _busy := false
+var _held: Array = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	flush()
+	_wait -= delta
+	if _wait <= 0.0 and not _busy:
+		look()
+
+
+## Asks for what is new.
+func look() -> void:
+	if _busy or not Social.is_on():
+		return
+	_busy = true
+	var reply: Dictionary = await Social.ask("/v1/messages", {"after": _last})
+	_busy = false
+	var data = reply.data
+	if reply.code != 200 or not data is Dictionary or not data.get("messages") is Array or not data.get("unread") is Dictionary:
+		_wait = DOWN_GAP if open_id == "" else GAP
+		return
+	var first := not available
+	available = true
+	if _last < 0:
+		for id in data.unread:
+			unread[id] = int(data.unread[id])
+	_last = int(data.get("last", _last))
+	for m in data.messages:
+		if m is Dictionary and m.get("from") is String and m.get("text") is String:
+			_take(m)
+	_wait = 0.0 if data.messages.size() >= PAGE else OPEN_GAP if open_id != "" else GAP
+	if open_id != "":
+		_mark_seen(open_id)
+	if first or not data.messages.is_empty():
+		changed.emit()
+	flush()
+
+
+func chat(id: String) -> Dictionary:
+	if not chats.has(id):
+		chats[id] = {"lines": [], "more": false, "can_read": true, "loaded": false, "failed": false, "seen": 0}
+	return chats[id]
+
+
+## Unread messages from everyone who is still a friend.
+func unread_count() -> int:
+	return Social.friends.reduce(func(n: int, f: Dictionary) -> int: return n + int(unread.get(f.id, 0)), 0)
+
+
+func _take(m: Dictionary) -> void:
+	var c := chat(m.from)
+	var id := int(m.get("id", 0))
+	if id <= int(c.seen):
+		return
+	if c.loaded:
+		_add(c, {"id": id, "me": false, "at": int(m.get("at", 0)), "text": m.text})
+	unread[m.from] = int(unread.get(m.from, 0)) + 1
+	if not _reading(m.from):
+		_held.append(m)
+
+
+## In order and only once: an answer can cross a message on its way.
+static func _add(c: Dictionary, line: Dictionary) -> void:
+	var at: int = c.lines.size()
+	while at > 0 and c.lines[at - 1].id >= line.id:
+		if c.lines[at - 1].id == line.id:
+			return
+		at -= 1
+	c.lines.insert(at, line)
+
+
+## True while the player has this chat in front of them.
+func _reading(id: String) -> bool:
+	return open_id == id and (DisplayServer.get_name() == "headless" or DisplayServer.window_is_focused())
+
+
+func _mark_seen(id: String) -> void:
+	var c := chat(id)
+	if not c.loaded or not _reading(id):
+		return
+	var newest := 0
+	for l in c.lines:
+		if not l.me:
+			newest = maxi(newest, l.id)
+	if newest <= int(c.seen):
+		return
+	c.seen = newest
+	_seen(id, newest)
+
+
+func _seen(id: String, newest: int) -> void:
+	_held = _held.filter(func(m: Dictionary) -> bool: return m.from != id)
+	if unread.erase(id):
+		changed.emit()
+	Social.ask("/v1/messages/seen", {"id": id, "seen": newest})
+
+
+# ---------------------------------------------------------- one friend
+
+## Opens a friend's chat: reads it from the service, or its earlier messages.
+func read(id: String, earlier := false) -> void:
+	var c := chat(id)
+	var body := {"id": id}
+	if earlier and not c.lines.is_empty():
+		body.before = c.lines[0].id
+	var reply: Dictionary = await Social.ask("/v1/messages/list", body)
+	var data = reply.data
+	c.failed = reply.code != 200 or not data is Dictionary or not data.get("messages") is Array
+	if not c.failed:
+		# The first look replaces what was here: it may be from days ago.
+		if not earlier:
+			var newest := int(data.messages[-1].id) if not data.messages.is_empty() else 0
+			c.lines = c.lines.filter(func(l: Dictionary) -> bool: return l.id > newest) if c.loaded else []
+		for m in data.messages:
+			_add(c, {"id": int(m.id), "me": m.from == AccountSession.account_id(), "at": int(m.at), "text": str(m.text)})
+		c.more = data.get("more", false) == true
+		c.can_read = data.get("can_read", true) == true
+		c.loaded = true
+		_mark_seen(id)
+	changed.emit()
+
+
+## Sends a message. Returns "" or what to tell the player.
+func send(id: String, text: String) -> String:
+	text = Chat.clean_text(text, MAX_TEXT)
+	if text == "":
+		return ""
+	var c := chat(id)
+	var before: int = c.lines[-1].id if not c.lines.is_empty() else 0
+	var reply: Dictionary = await Social.ask("/v1/messages/send", {"id": id, "text": text})
+	if reply.code == 200 and reply.data is Dictionary and reply.data.has("id"):
+		if c.loaded:
+			_add(c, {"id": int(reply.data.id), "me": true, "at": int(reply.data.at), "text": str(reply.data.text)})
+		changed.emit()
+		return ""
+	if reply.code == 0 and c.loaded:
+		# The answer got lost: the message may have arrived all the same.
+		await read(id)
+		if c.lines.any(func(l: Dictionary) -> bool: return l.me and l.id > before and l.text == text):
+			return ""
+	if reply.data is Dictionary and reply.data.get("message") is String:
+		return Social.title_case(reply.data.message)
+	return Social.NO_ANSWER
+
+
+## The player answered from the match's chat box, so they read it there.
+func answered(id: String) -> void:
+	if unread.has(id) and _last > 0:
+		chat(id).seen = _last
+		_seen(id, _last)
+
+
+# ------------------------------------------------------- where it shows
+
+## False during an official match: friends could be coaching the player.
+func allowed_here() -> bool:
+	var net := Social._net()
+	if net == null or not net.is_client() or net.replaying or net.lobby.is_empty():
+		return true
+	return net.lobby.get("comp", {}).get("official", false) != true or str(net.lobby.get("phase", "")) in [DedicatedServer.PHASE_LOBBY, DedicatedServer.PHASE_RESULTS]
+
+
+## Shows what came in, if this is a place for it.
+func flush() -> void:
+	if _held.is_empty() or not allowed_here():
+		return
+	if arrived.get_connections().is_empty():
+		if Social._playing():
+			return
+		var m: Dictionary = _held[-1]
+		var who := Social.find(m.from)
+		if not who.is_empty():
+			Social.announce_message(who, m.text)
+	elif not Display.friend_messages:
+		return
+	else:
+		for m in _held.slice(-HELD_SHOWN):
+			var who := Social.find(m.from)
+			if not who.is_empty():
+				arrived.emit(who, m.text)
+	_held.clear()
+
+
+# ----------------------------------------------------------------- text
+
+static func _local(at: int) -> Dictionary:
+	return Time.get_datetime_dict_from_unix_time(at + int(Time.get_time_zone_from_system().bias) * 60)
+
+
+## "8:42 PM".
+static func clock(at: int) -> String:
+	var t := _local(at)
+	return "%d:%02d %s" % [(int(t.hour) + 11) % 12 + 1, t.minute, "AM" if t.hour < 12 else "PM"]
+
+
+## "Today", "Yesterday", "Sunday" or "December 14".
+static func day(at: int, now := -1) -> String:
+	if now < 0:
+		now = int(Time.get_unix_time_from_system())
+	var bias := int(Time.get_time_zone_from_system().bias) * 60
+	var ago := (now + bias) / 86400 - (at + bias) / 86400
+	var t := _local(at)
+	if ago <= 0:
+		return "Today"
+	if ago == 1:
+		return "Yesterday"
+	if ago < 7:
+		return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][t.weekday]
+	return "%s %d" % [["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][int(t.month) - 1], t.day]

@@ -246,6 +246,15 @@ func _ready() -> void:
 		plan.set_pressed_no_signal(FirstMatches.stage() > 0)
 		marks.set_pressed_no_signal(Display.recommended_picks))
 
+	gameplay.add_child(_heading("Friends"))
+	var friends := CheckBox.new()
+	friends.text = "Friends' Messages In Matches"
+	friends.tooltip_text = NewContent.tag_feature("Shows what friends write to you in the match's chat, where you can answer.\nOff, it waits until your match is over. In official matches it always waits.", "friend_messages")
+	friends.set_pressed_no_signal(Display.friend_messages)
+	friends.toggled.connect(Display.set_friend_messages)
+	_check_grid(gameplay).add_child(friends)
+	_refreshers.append(func() -> void: friends.set_pressed_no_signal(Display.friend_messages))
+
 	# Combat text.
 	gameplay.add_child(_heading("Combat Text"))
 	var text_grid := _check_grid(gameplay)

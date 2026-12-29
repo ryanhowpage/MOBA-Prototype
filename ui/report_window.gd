@@ -25,9 +25,11 @@ const THANKS := 2.0
 const PROMISE := "A Person Reads Every Report. They Won't Be Told Who Sent It."
 
 ## {id, name, and from a match: match (its id), voyager (ChampionData or null), team}
+## and messages: true for a friend, whose last private messages can go along.
 var who := {}
 var reason := ""
 var _note: TextEdit
+var _messages: CheckBox
 var _block: CheckBox
 var _send: Button
 var _status: Label
@@ -83,6 +85,14 @@ func _ready() -> void:
 	_note.text_changed.connect(_on_note)
 	col.add_child(_note)
 
+	_messages = CheckBox.new()
+	_messages.text = "Include Our Last 20 Messages"
+	_messages.tooltip_text = "The Person Who Reads The Report Sees Them. Deleted 30 Days After It Is Handled."
+	_messages.focus_mode = Control.FOCUS_NONE
+	_messages.button_pressed = true
+	_messages.hide()
+	col.add_child(_messages)
+
 	_block = CheckBox.new()
 	_block.text = "Block This Player Too"
 	_block.tooltip_text = "Hides Their Chat And Friend Requests. Undo It In Friends."
@@ -104,6 +114,8 @@ func _ready() -> void:
 	DarkRelay.make_primary(_send)
 	_send.disabled = true
 	row.add_child(_send)
+	if who.get("messages", false):
+		(grid.get_node("Reason_chat") as Button).button_pressed = true
 	_center()
 	get_viewport().size_changed.connect(_center)
 
@@ -142,7 +154,9 @@ func _button(text: String, action: Callable) -> Button:
 
 func choose(id: String) -> void:
 	reason = id
+	_messages.visible = id == "chat" and who.get("messages", false)
 	_send.disabled = _sending
+	reset_size()
 
 
 func _on_note() -> void:
@@ -183,7 +197,7 @@ func send() -> void:
 	_send.disabled = true
 	_say("Sending…", DarkRelay.TEXT_2)
 	var block := _block.visible and _block.button_pressed
-	var answer: Dictionary = await Social.send_report(who, reason, _note.text.strip_edges(), block)
+	var answer: Dictionary = await Social.send_report(who.merged({"messages": _messages.visible and _messages.button_pressed}, true), reason, _note.text.strip_edges(), block)
 	if not is_inside_tree():
 		return
 	if answer.refused != "":

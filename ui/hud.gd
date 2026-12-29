@@ -551,6 +551,7 @@ func controls_sections() -> Array:
 			["Tap %s" % _k("ping"), "Quick Ping (Ping An Enemy To Track It)"],
 			["Alt + Left-Click", "Tell Your Team An Ability, Item Or Timer"],
 			[_k("chat_team"), "Team Chat"], [_k("chat_all"), "All Chat"],
+			["Tab In Chat", "Switch To All, Or The Friend Who Wrote To You"],
 			["Click A Name", "Mute In Chat"], [_k("scoreboard") + " (Hold)", "Scoreboard"],
 			[_k("surrender"), "Surrender Vote / Yes"], [_k("surrender_no"), "Vote No"],
 			[_k("main_menu"), "Menu: Settings, Key Bindings, %s, Leave" % ("Pause" if online else "Change Voyager")],
