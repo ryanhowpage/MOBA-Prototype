@@ -1,6 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-29","title":"Easier to read item shop","notes":[
+			"The item shop in a match is easier to read: clear headings between item groups, bolder item names and prices, and lighter prices for items you can't pay for yet. Long item names are no longer cut off.",
+			"Item details in the shop show each stat in its own box, colored by type (KIN orange, NRG purple, health and healing green, mana blue), and pick out the numbers and the active in the description."
+		]},
 		{"date":"2026-12-28","title":"Private messages between friends; more brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
 			"Write private messages to your friends: press the bubble beside a friend in the friends list, or Message on their profile. Friends who are offline see them at their next sign-in, and messages are deleted after 30 days.",
 			"During a match, friends' messages show in the chat box, and Tab in the chat box switches to the friend who wrote to you. Switch this off in Settings > Gameplay. In official matches messages wait until the results are up.",
