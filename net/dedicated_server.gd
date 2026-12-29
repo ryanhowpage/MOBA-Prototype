@@ -340,7 +340,8 @@ signal disconnected
 ##      ends need the same build. No message changed.
 ## 153: a captain draft can be loaded into the lobby (net/loaded_draft.gd):
 ##      rpc_lobby_draft and rpc_lobby_draft_remove, and the lobby's "loaded".
-const PROTOCOL_VERSION := 153
+## 154: Patch 0.19 on LIVE (main only: DEV 153 minus what is held).
+const PROTOCOL_VERSION := 154
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
