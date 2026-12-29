@@ -47,7 +47,10 @@ type progressionVoyager struct {
 }
 
 type progression struct {
-	Enforce        map[string]bool `json:"enforce"`
+	Enforce map[string]bool `json:"enforce"`
+	// OpenProfiles says on which channels others can open a profile. LIVE waits
+	// for the patch that gives its players the setting to close theirs.
+	OpenProfiles   map[string]bool `json:"open_profiles"`
 	FoundersBefore string          `json:"founders_before"`
 	DayStarts      int             `json:"day_starts_utc_hour"`
 	LevelCost      struct {
