@@ -1,10 +1,9 @@
 class_name TrussBuild
 extends Unit
 ## Something Truss builds that enemies can attack (abilities/truss_kit.gd):
-##   "turret"  Arc Turret: builds for build_time seconds, pulses once around
-##             itself, then zaps an enemy within bolt_range every
-##             bolt_interval seconds. No time limit; the oldest is replaced
-##             past max_builds.
+##   "turret"  Arc Turret: builds for build_time seconds, then zaps an enemy
+##             within bolt_range every bolt_interval seconds. No time limit;
+##             the oldest is replaced past max_builds.
 ##   "pylon"   Keystone: stands `life` seconds with a field_radius field
 ##             (TrussKit.tick_field) and ends early if destroyed.
 ## Both have 0 resists, take minion_damage_share from minions, and can't be
@@ -85,7 +84,7 @@ func _simulate(delta: float) -> void:
 		_build_left -= delta
 		if _build_left <= 0.0:
 			built = true
-			TrussKit.turret_pulse(self)
+			TrussKit.turret_ready(self)
 		return
 	_fire_left -= delta * (ability.field_fire_mult if TrussKit.in_field(maker, global_position) and ability != null else 1.0)
 	if _fire_left <= 0.0:

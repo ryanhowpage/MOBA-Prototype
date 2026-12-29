@@ -2,7 +2,7 @@ class_name TrussFx
 extends RefCounted
 ## Looks for Truss's constructs (abilities/truss_kit.gd): the Arc Turret, the
 ## Keystone and its field ring, the Tripwire (models in visuals/truss_model.gd),
-## and the bolt, pulse and blast effects. Team color shows only as light.
+## and the bolt, build and blast effects. Team color shows only as light.
 ## Ground reach shows as NpcCue markers (dashed edge, inward ticks, motes),
 ## not bare circles. Visual only: the server never builds any of this
 ## (Game.presentation is off there).
@@ -242,7 +242,7 @@ static func _bolt_hit(at: Vector3, dir: Vector3, rec: Dictionary) -> void:
 
 
 ## What a construct does all at once, `r` wide. `cue` is the event: the
-## turret's pulse, the mine's blast or the Keystone landing.
+## turret finishing, the mine's blast or the Keystone landing.
 ## `by` is what did it, or anything with its team.
 static func shock(pos: Vector3, r: float, col := ARC, cue := "", by = null) -> void:
 	if not AbilityFx.enabled():
