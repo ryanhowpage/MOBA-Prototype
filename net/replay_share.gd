@@ -7,7 +7,7 @@ extends Node
 ##                            newest first
 ##   GET /replays/<name>   -> that .rrep file
 ## and, only for a request carrying the server's referee password
-## (bundled server_admin.cfg or --admin-password) in an X-Relay-Key header,
+## (its hash in server_admin.cfg, or --admin-password) in an X-Relay-Key header,
 ## the anonymous bot-training decision logs (--decision-log):
 ##   GET /dlogs            -> JSON list [{name, bytes}], newest first
 ##   GET /dlogs/<name>     -> that .dlog file
@@ -37,8 +37,8 @@ var dir := "user://replays"
 var recording_path := ""
 ## The decision log being written right now (left out like recording_path).
 var decisions_path := ""
-## Required in the X-Relay-Key header for /dlogs; empty = /dlogs is off.
-var access_key := ""
+## Whether the X-Relay-Key header may read /dlogs; unset = /dlogs is off.
+var key_check := Callable()
 var _server := TCPServer.new()
 const FILES_PER_FRAME := 4
 var _refresh_at := 0
@@ -191,7 +191,7 @@ func _about(f: Dictionary) -> Dictionary:
 
 
 func _answer_dlogs(c: Dictionary, path: String) -> bool:
-	if not key_matches(access_key, header_value(c.request, "x-relay-key")):
+	if not key_check.is_valid() or not key_check.call(header_value(c.request, "x-relay-key")):
 		return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())
 	if path == "/dlogs" or path == "/dlogs/":
 		if not _ready_lists:
