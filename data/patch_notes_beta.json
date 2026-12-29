@@ -81,6 +81,7 @@
 			"Fixed: Closing account, profile, match history and captain draft screens no longer leaves them trying to resize.",
 			"Fixed: Eliminated teams on The Delta can no longer use Revive.",
 			"Fixed: Lodestar plants Second Star at the new cursor position.",
+			"Fixed: Sharkbite's Blood Trail tooltip now says that the javelin flies past minions and monsters and stops at the first enemy Voyager.",
 			"Fixed: Sharkbite's Javelin travels through Shelter Domes and Truss turrets. An interruption while surfacing stops the follow-up cast.",
 			"Fixed: Stowaway's minion selection and Null's Event Horizon effects respect team vision.",
 			"Fixed: Blast Wall no longer pushes untargetable Voyagers, and offensive Ordnance and Recon Satellite skip them.",
