@@ -175,6 +175,11 @@ func show_state(state: Dictionary, busy: bool, missing: String) -> void:
 			_action.text = "Coming Later"
 			_action.disabled = true
 			_hint.text = "This skin isn't out yet."
+		"cash":
+			_action.text = "Buy For " + now.text
+			_hint.text = "You pay on PayPal, in your browser."
+			if AccountProgress.test_store(state):
+				_hint.text += " This is a test shop: no real money moves."
 		"with_skin":
 			_action.text = "Comes With A Skin"
 			_action.disabled = true
@@ -192,7 +197,7 @@ func show_state(state: Dictionary, busy: bool, missing: String) -> void:
 
 
 func _on_action() -> void:
-	if offer.status(AccountProgress.current()).kind == "buy":
+	if offer.status(AccountProgress.current()).kind in ["buy", "cash"]:
 		buy_pressed.emit()
 	else:
 		wear_pressed.emit()

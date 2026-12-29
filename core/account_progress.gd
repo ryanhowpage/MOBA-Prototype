@@ -12,12 +12,15 @@ extends RefCounted
 ## paid XP), mastery {xp, ranks, skin_rank, rewards}, missions {daily,
 ## weekly, swaps, ...}, skins {all, season_only, owned, worn, credits}, styles
 ## {title, banner, ward, map: {all, owned, worn}}, season {name, ends, tiers,
-## tier_xp, xp, tier, rewards, bonus, mission_xp, chapters} or null.
+## tier_xp, xp, tier, rewards, bonus, mission_xp, chapters} or null, store
+## {cents, test} or null while nothing is sold for money.
 
 ## Seconds between looks for a finished match's XP. The match server's report
 ## can take a moment, and it tries again when the service doesn't answer.
 const RESULT_WAITS := [1.0, 2.0, 4.0, 8.0, 15.0, 30.0]
 const REPLY_LIMIT := 65536
+## The only pages a purchase may open in the browser.
+const PAY_PAGES := ["https://www.paypal.com/", "https://www.sandbox.paypal.com/"]
 
 static var state := {}
 ## Whose state it is, so another account never sees it.
@@ -60,6 +63,37 @@ static func wear_skin(parent: Node, voyager: String, skin: String) -> String:
 ## Opens a basic skin with Credits.
 static func buy_skin(parent: Node, skin: String) -> String:
 	return await _call(parent, HTTPClient.METHOD_POST, "buy-skin", {"skin": skin})
+
+
+## What a skin of this tier costs in US cents, 0 while it isn't sold for money.
+static func cents(s: Dictionary, tier: int) -> int:
+	var store = s.get("store")
+	return int(store.cents.get(str(tier), 0)) if store is Dictionary else 0
+
+
+## True when payments are PayPal's test ones and no money moves (DEV).
+static func test_store(s: Dictionary) -> bool:
+	var store = s.get("store")
+	return store is Dictionary and store.get("test") == true
+
+
+## Asks for a PayPal order for a skin. Returns {"why", "id", "url"}: why it
+## failed or "", and the page to pay on.
+static func start_purchase(parent: Node, skin: String) -> Dictionary:
+	if not AccountSession.signed_in():
+		return {"why": "Sign in with Discord in the launcher first."}
+	var reply := await AccountSession.request(parent, HTTPClient.METHOD_POST, "/v1/me/purchase?channel=" + BuildChannel.id(), JSON.stringify({"skin": skin}))
+	var data = reply.data
+	if reply.code == 200 and data is Dictionary and data.get("id") is String and data.get("url") is String and PAY_PAGES.any(func(page: String) -> bool: return data.url.begins_with(page)):
+		return {"why": "", "id": data.id, "url": data.url}
+	return {"why": data.message if data is Dictionary and data.get("message") is String else "The account service didn't answer. Try again in a moment."}
+
+
+## Where a purchase stands: "open", "declined", "pending", "paid", "closed" or
+## "refunded" (tools/accounts/purchases.go), or "" when nothing answered.
+static func purchase_state(parent: Node, id: String) -> String:
+	var reply := await AccountSession.request(parent, HTTPClient.METHOD_GET, "/v1/me/purchase?channel=%s&id=%s" % [BuildChannel.id(), id.uri_encode()])
+	return str(reply.data.get("state", "")) if reply.code == 200 and reply.data is Dictionary else ""
 
 
 ## Trades an unfinished daily mission for another one.
