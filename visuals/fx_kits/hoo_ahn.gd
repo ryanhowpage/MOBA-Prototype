@@ -293,7 +293,7 @@ func _slam(root: Node3D, u, rec: Dictionary, r: float, center: float, middle: fl
 	center = center if center > 0.0 else r * 0.364
 	middle = middle if middle > 0.0 else r * 0.682
 	var team: int = u.team if AbilityFx._ok(u) else Game.TEAM_NEUTRAL
-	var floor_mat := AbilityFx.ground_decal(root, Vector3.ZERO, rec, r, Color(FIRE[1]), "broken_rings")
+	var floor_mat := AbilityFx.ground_decal(root, Vector3.ZERO, rec, r, line_color(), "broken_rings")
 	floor_mat.set_shader_parameter("inner", center / r)
 	floor_mat.set_shader_parameter("middle", middle / r)
 	floor_mat.set_shader_parameter("team_color", Game.team_color(team))
@@ -414,9 +414,16 @@ func _range(kit: HooAhnKit, look: Dictionary, seen: bool) -> void:
 		ring.queue_free()
 		ring = null
 	if not is_instance_valid(ring):
-		ring = StrandFx.up(kit.c, StrandFx.hoop(), HOT, [[Transform3D(Basis.from_scale(Vector3(reach, 1, reach)), Vector3(0, 0.1, 0)), 0.0, 0.16]], HandShots.FLIGHT, {"taper": 0.0, "wisp": 0.15})
+		var how := range_look()
+		ring = StrandFx.up(kit.c, StrandFx.hoop(), how[0], [[Transform3D(Basis.from_scale(Vector3(reach, 1, reach)), Vector3(0, 0.1, 0)), 0.0, 0.16]], HandShots.FLIGHT, how[1])
 		ring.set_meta("reach", reach)
 		look.range = ring
+
+
+## The colors of the ring Sights Up lays down, and how its line is drawn
+## (StrandFx).
+func range_look() -> Array:
+	return [HOT, {"taper": 0.0, "wisp": 0.15}]
 
 
 ## No Retreat: the lamp throws a long beam over the ground it holds.
@@ -432,9 +439,19 @@ func _beam(kit: HooAhnKit, look: Dictionary, seen: bool) -> void:
 		beam = Node3D.new()
 		beam.name = "LampBeam"
 		kit.c.add_child(beam)
-		RayFx.light(beam, ["6E4A10", "E8B95A", "FFF0C8"], [[Vector3(0, -0.8, 8.0), Vector3(0, 0.8, -8.0), 2.0, 0.0]], HandShots.FLIGHT, {"foot": 0.6, "tip": 0.98, "taper": 0.9, "flow": 0.3, "boil": 0.05}).power = 0.45
+		RayFx.light(beam, beam_colors(), [[Vector3(0, -0.8, 8.0), Vector3(0, 0.8, -8.0), 2.0, 0.0]], HandShots.FLIGHT, {"foot": 0.6, "tip": 0.98, "taper": 0.9, "flow": 0.3, "boil": 0.05}).power = 0.45
 		look.beam = beam
 	beam.global_position = HandShots._drawn(kit.c.model, lamp, Vector3(0, 0, 0.16))
+
+
+## Halo, body and heart of that beam.
+func beam_colors() -> Array:
+	return ["6E4A10", "E8B95A", "FFF0C8"]
+
+
+## What Last Call's line glows in while it aims, and Groundbreaker's rings.
+func line_color() -> Color:
+	return SkinKit.toned(Color(FIRE[1]))
 
 
 ## Last Call's line while it aims, seen by both teams (HooAhnKit.LastCall calls
@@ -451,7 +468,7 @@ func show_line(zone) -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = LINE
 		mat.set_shader_parameter("size", plane.size)
-		mat.set_shader_parameter("color", SkinKit.toned(Color(FIRE[1])))
+		mat.set_shader_parameter("color", line_color())
 		mat.set_shader_parameter("team_color", Game.team_color(zone.team))
 		mat.set_shader_parameter("hostile", 1.0 if AbilityFx.is_hostile(zone.team) else 0.0)
 		lane.material_override = mat
