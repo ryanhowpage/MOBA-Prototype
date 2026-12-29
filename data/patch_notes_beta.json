@@ -42,7 +42,8 @@
 			"Fixed: Longbow Payload's cape now darkens toward the hem.",
 			"Fixed: Before the Bell Tachyon's team color band now wraps around the collar in the first form.",
 			"Fixed: Galaxy Eater Quasar's clothing now shows its color gradients in all three forms.",
-			"Fixed: Crystal Stag Spall's leaves now show their veins and brighten toward the tips."
+			"Fixed: Crystal Stag Spall's leaves now show their veins and brighten toward the tips.",
+			"Fixed: Buying a skin stays quick after earlier payments that never went through, a bought skin can't be returned during a match, and friend chats always load their earlier messages."
 		]},
 		{"date":"2026-12-28","title":"Private messages between friends; more brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
 			"Write private messages to your friends: press the bubble beside a friend in the friends list, or Message on their profile. Friends who are offline see them at their next sign-in, and messages are deleted after 30 days.",

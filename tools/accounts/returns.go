@@ -24,8 +24,18 @@ func (s *service) returnCredits(p purchase) int {
 // returnable is the purchases a player can still return.
 func (s *service) returnable(q queryAll, account, channel string) (map[string]purchase, map[string]int64, error) {
 	found, until := map[string]purchase{}, map[string]int64{}
+	match, e := currentMatch(q, account, channel)
+	if e != nil || match.id != "" {
+		return found, until, e
+	}
+	s.social.mu.Lock()
+	here := s.social.presence[account]
+	s.social.mu.Unlock()
+	if here.channel == channel && here.Status == "match" && here.online(s.now().Unix()) {
+		return found, until, nil
+	}
 	keep := int64(s.prog.Store.ReturnDays) * 86400
-	e := rowsOf(q, func(r *sql.Rows) error {
+	e = rowsOf(q, func(r *sql.Rows) error {
 		var p purchase
 		var paid int64
 		if e := r.Scan(&p.ID, &p.Item, &p.Cents, &p.Back, &paid); e != nil {
@@ -121,8 +131,24 @@ func (s *service) takeReturnCredits(tx *sql.Tx, p purchase, back int) error {
 		return e
 	}
 	var since int64
-	if e := tx.QueryRow("SELECT returned_at FROM purchases WHERE id=?", p.ID).Scan(&since); e != nil {
+	if e := tx.QueryRow("SELECT id FROM progress_ledger WHERE account_id=? AND channel=? AND kind='return_skin' AND ref=?", p.Account, p.Channel, p.ID).Scan(&since); e != nil {
 		return e
+	}
+	// Overlapping returns can cover one another until the last refund.
+	// Ledger IDs order purchases made in the same second.
+	for {
+		var earlier int64
+		e := tx.QueryRow(`SELECT COALESCE(MIN(r.id),?3) FROM progress_ledger r
+            WHERE r.account_id=?1 AND r.channel=?2 AND r.kind='return_skin' AND r.id<?3
+            AND EXISTS (SELECT 1 FROM progress_ledger f WHERE f.account_id=?1 AND f.channel=?2
+                AND f.kind='paypal_refund' AND f.id>?3 AND f.credits<0 AND instr(f.ref,r.ref||':')=1)`, p.Account, p.Channel, since).Scan(&earlier)
+		if e != nil {
+			return e
+		}
+		if earlier == since {
+			break
+		}
+		since = earlier
 	}
 	for {
 		var credits, paid, row int
@@ -130,7 +156,7 @@ func (s *service) takeReturnCredits(tx *sql.Tx, p purchase, back int) error {
 		if e := tx.QueryRow("SELECT credits FROM progress WHERE account_id=? AND channel=?", p.Account, p.Channel).Scan(&credits); e != nil || credits >= 0 {
 			return e
 		}
-		e := tx.QueryRow("SELECT id,ref,-credits FROM progress_ledger WHERE account_id=? AND channel=? AND kind='buy_skin' AND at>=? ORDER BY id DESC LIMIT 1", p.Account, p.Channel, since).Scan(&row, &skin, &paid)
+		e := tx.QueryRow("SELECT id,ref,-credits FROM progress_ledger WHERE account_id=? AND channel=? AND kind='buy_skin' AND id>? ORDER BY id DESC LIMIT 1", p.Account, p.Channel, since).Scan(&row, &skin, &paid)
 		if errors.Is(e, sql.ErrNoRows) {
 			return nil
 		}

@@ -282,3 +282,43 @@ func TestMessagesAfterAnotherReport(t *testing.T) {
 		t.Fatal(n, e)
 	}
 }
+
+func TestMessageSkippedPage(t *testing.T) {
+	f := setup(t, true)
+	a, b := f.as("1", "Ada"), f.as("2", "Bix")
+	f.friends(a, b)
+	first := f.write(a, b, "first")
+	var last int64
+	for range messagePage {
+		last = f.write(a, b, "middle")
+	}
+	if _, e := f.s.db.Exec("UPDATE messages SET text=x'00' WHERE id>?", first); e != nil {
+		t.Fatal(e)
+	}
+	f.write(a, b, "last")
+	if n := f.news(b, first); n.Last != last || len(n.Messages) != 0 {
+		t.Fatal(n)
+	}
+	if n := f.news(b, last); texts(n.Messages) != "last" {
+		t.Fatal(n)
+	}
+	page := f.messages(b, "/list", id(a), 200)
+	if !page.More || texts(page.Messages) != "last" {
+		t.Fatal(page)
+	}
+	if texts(f.messages(b, "/list", fields{"id": a.Account.ID, "before": page.Messages[0].ID}, 200).Messages) != "first" {
+		t.Fatal(page)
+	}
+}
+
+func TestMessageReportWithoutChat(t *testing.T) {
+	f := setup(t, true)
+	a, b := f.as("1", "Ada"), f.as("2", "Bix")
+	with := fields{"id": b.Account.ID, "reason": "chat", "messages": true}
+	f.report(a, with, 201)
+	f.report(a, with, 409)
+	f.friends(a, b)
+	f.write(b, a, "hello")
+	f.report(a, with, 201)
+	f.report(a, with, 409)
+}
