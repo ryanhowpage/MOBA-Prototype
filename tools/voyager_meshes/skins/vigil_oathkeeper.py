@@ -10,7 +10,7 @@ import math
 
 import vm
 from skins import _writing as wr
-from skins._court import Cloak, cloak_rule, legs, lame, sheet, slim
+from skins._court import Cloak, layered_cloak, legs, lame, sheet, slim
 from skins._spirit import Put, fade, flat, ghost, repaint
 from skinkit import Skin, turned
 from vm import Matrix, Vector, lerp, rot, scl, smoothstep, tr
@@ -171,11 +171,13 @@ def cape(s, form):
         c = Cloak(top=.73, length=1.18, w0=.26, w1=.38, back=.245, sweep=.16, wrap=.12, folds=3, deep=.024)
     else:
         c = Cloak(top=.73, length=1.48, w0=.26, w1=.46, back=.245, sweep=.22, wrap=.12, folds=4, deep=.024, hem=lambda u: 1 - .10 * abs(u) ** 2)
-    put = Put(s, "torso", cloak_rule(b, "_cape"))
+    put = Put(s, "_cape", layered_cloak(b, "_cape", .43), like="torso")
     out, lining = c.cloth(22 if form < 3 else 26, 8)
     put(out, fade(look["lining"], look["cape"], -.7, .5) if form < 3 else fade("E0B35A", look["cape"], -.75, -.1))
     put(lining, look["lining"])
-    put(c.strip(.16 if form > 1 else .30, .195 if form > 1 else .350), "team")
+    # Keep the band below the wings during the sword swing.
+    t0, t1 = {1: (.30, .350), 2: (.16, .195), 3: (.38, .415)}[form]
+    put(c.strip(t0, t1), "team")
     put(vm.tube([(-.24, .705, -.17), (-.13, .755, -.215), (.13, .755, -.215), (.24, .705, -.17)], .028, 7), look["cape"])
     if form > 1:
         put(vm.tube(c.edge(1, 24), .011, 5), look["trim"])

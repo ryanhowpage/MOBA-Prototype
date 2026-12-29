@@ -182,7 +182,10 @@ def king(s):
         p.add(vm.torus(.138, .013, 20, 5), gold, tr(0, -.27, 0))
     # The long cloak, its hem in ermine and its lining cold blue.
     cl = court.Cloak(top=.66, length=1.36, w0=.25, w1=.50, back=.20, sweep=.20, wrap=.16, folds=4, deep=.026)
-    c = s.on("torso", court.cloak_rule(s.b, "_cape"))
+    c = s.on("_cape", court.layered_cloak(s.b, "_cape", .85), like="torso")
+    # Clear the parka as the torso twists on attack. Rotate every layer
+    # around the shoulder seam, including the fringe and snowflakes.
+    c.place = c.place @ tr(0, .66, -.20) @ rot(x=10) @ tr(0, -.66, .20)
     out, inn = cl.cloth(30, 9)
     c.add(out, ice.fade("8A56CC", "3C2468", -.70, .60))
     c.add(inn, "7FB8F0")
