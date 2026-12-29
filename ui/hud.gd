@@ -128,6 +128,9 @@ const FEED_MIN_WIDTH := 320.0
 const FEED_CENTER_Y := 0.3
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
+## The open shop ends above the item grid and the Quick Buy bar on top of it:
+## the bar hides when the shop touches it.
+const SHOP_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 6.0 + QuickBuyBar.HEIGHT + 2.0
 
 
 func _ready() -> void:
@@ -318,7 +321,7 @@ func _ready() -> void:
 	_shop.visible = false
 	add_child(_shop)
 	# Down to just above the item bar; _fit_shop keeps it under the score bar.
-	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -210)
+	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -SHOP_BOTTOM)
 	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
@@ -1135,7 +1138,7 @@ func _fit_shop() -> void:
 			cols -= 1
 	_shop.set_columns(cols)
 	var top := TopBar.bar_size().y + 4.0
-	var bottom := minf(-210.0, _minimap.offset_top)
+	var bottom := minf(-SHOP_BOTTOM, _minimap.offset_top)
 	var room := screen.y + bottom - top
 	var height := clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
 	if _shop_height > 0.0:
