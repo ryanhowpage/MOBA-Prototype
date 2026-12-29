@@ -46,12 +46,25 @@ class GuideTests(unittest.IsolatedAsyncioTestCase):
         (self.dir / "banner.png").write_bytes(b"x")
         (self.dir / "index.json").write_text(json.dumps({"banner": "banner.png", "voyagers": voyagers}))
 
+    def upload(self):
+        # Discord closes uploads after sending. Release mock handles before
+        # TemporaryDirectory cleanup on Windows too.
+        async def close_files(*args, **kwargs):
+            for field in ("attachments", "files"):
+                for item in kwargs.get(field, []):
+                    if isinstance(item, discord.File):
+                        item.close()
+            if "file" in kwargs:
+                kwargs["file"].close()
+            return MagicMock(id=9)
+        return AsyncMock(side_effect=close_files)
+
     def interaction(self, **kw):
         inter = MagicMock(client=types.SimpleNamespace(guides=self.guides), **kw)
         inter.response.edit_message = AsyncMock()
         inter.response.defer = AsyncMock()
-        inter.followup.send = AsyncMock()
-        inter.edit_original_response = AsyncMock()
+        inter.followup.send = self.upload()
+        inter.edit_original_response = self.upload()
         return inter
 
     async def test_files_come_from_the_guides_branch(self):
@@ -166,8 +179,8 @@ class GuideTests(unittest.IsolatedAsyncioTestCase):
     async def test_board_is_posted_once_then_updated(self):
         saved = {}
         bot = types.SimpleNamespace(guides=self.guides, store=types.SimpleNamespace(get=saved.get, set=saved.__setitem__))
-        old = MagicMock(edit=AsyncMock())
-        ch = MagicMock(id=5, send=AsyncMock(return_value=MagicMock(id=9)))
+        old = MagicMock(edit=self.upload())
+        ch = MagicMock(id=5, send=self.upload())
         ch.get_partial_message.return_value = old
         self.assertIn("posted", await gd.post_board(bot, ch))
         self.assertIn("updated", await gd.post_board(bot, ch))

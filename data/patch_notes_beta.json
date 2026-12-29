@@ -2,6 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
+			"New matches no longer take ports reserved for restarting matches.",
+			"Tournament brackets keep First Selection for a replay after a referee voids a game and check team names before starting lobbies.",
 			"Visible teleport markers and arrivals now play their sounds online even when the caster is out of sight.",
 			"The Relay Leviathan's slam and the Sentinel's pulse no longer warn you on unseen ground.",
 			"Overlapping Voyager nameplates keep their order when their heights differ by less than a pixel on the same screen row.",

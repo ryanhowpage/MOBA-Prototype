@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -116,6 +117,7 @@ class Bracket:
         self.origins = set(re.split(r"[,\s]+", env.get("BRACKET_ORIGINS", "").strip()))
         self.origins.discard("")
         self.lock = threading.RLock()
+        self.waiting_for_lobby = False
         self.auth_lock = threading.Lock()
         self.failures = {}
         self.retry = {}
@@ -229,6 +231,10 @@ class Bracket:
         teams = require(body, "teams", list)
         times = require(body, "times", dict) if "times" in body else (self.state or {}).get("times", {})
         self.cup = DeltaCup(teams)
+        # Same team name alphabet and limit as the separately installed lobby.
+        for team in teams:
+            if not re.fullmatch(r"[a-zA-Z0-9 ._'&-]{1,20}", team["name"]):
+                raise Error(400, "Invalid lobby team name (up to 20 letters, digits, spaces or ._'&-)")
         ids = {m["id"] for m in self.cup.matches()}
         if not set(times) <= ids:
             raise Error(400, "Unknown match in times")
@@ -238,9 +244,21 @@ class Bracket:
         self.save("import")
         self.retry.clear()
 
+    @contextmanager
+    def lobby_io(self):
+        # Readers may see the last saved bracket. Keep one writer until the
+        # lobby reply is reconciled, including across retries and round starts.
+        self.waiting_for_lobby = True
+        self.lock.release()
+        try:
+            yield
+        finally:
+            self.lock.acquire()
+            self.waiting_for_lobby = False
+
     def listed_lobbies(self, mid):
         try:
-            with urlopen(self.lobby + "/v1/matches", timeout=10) as resp:
+            with self.lobby_io(), urlopen(self.lobby + "/v1/matches", timeout=10) as resp:
                 rows = read_json(resp.read())["matches"]
             return [r for r in rows if r.get("event_match") == self.state["event"] + ":" + mid]
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -357,7 +375,7 @@ class Bracket:
                       {"Authorization": "Bearer " + self.lobby_key, "Content-Type": "application/json"})
         try:
             if info is None:
-                with urlopen(req, timeout=90) as resp:
+                with self.lobby_io(), urlopen(req, timeout=90) as resp:
                     info = read_json(resp.read(65536))
             port = info["port"]
             if type(port) is not int or not 0 < port <= 65535:
@@ -510,7 +528,7 @@ class Bracket:
 
     def scan(self):
         with self.lock:
-            if not self.cup:
+            if self.waiting_for_lobby or not self.cup:
                 return
             for path in sorted(self.results.glob("match_*.json")):
                 key = path.name
@@ -541,6 +559,8 @@ class Bracket:
 
     def action(self, name, body):
         with self.lock:
+            if self.waiting_for_lobby:
+                raise Error(409, "Lobby request in progress. Try again shortly.")
             try:
                 if self.state:
                     self.flush_audit()
@@ -644,10 +664,9 @@ class Bracket:
             override = self.override(m, body, "reopen") if m["status"] == "done" and self.match(mid)["status"] != "done" else ""
             # Decisions made after the voided game used a different result history.
             history = self.state["selections"].get(mid, {})
-            # Game numbers shift after a void, so drop the voided game's
-            # selection and every later one.
+            # The engine keys this selection by the games BEFORE the void.
             for idx in list(history):
-                if int(idx) > m["games"].index(key):
+                if int(idx) > m["games"].index(key) + 1:
                     del history[idx]
             for match_id, history in self.state["selections"].items():
                 match = self.match(match_id)

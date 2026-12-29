@@ -151,14 +151,15 @@ class Mailbox:
         r = self._git("rebase", f"origin/{self.branch}", check=False)
         if r.returncode != 0:
             self._git("rebase", "--abort", check=False)
-            self._git("reset", "--hard", f"origin/{self.branch}")
+            r.check_returncode()
 
     def push(self, message: str) -> bool:
-        """Commit everything changed and push. Returns False if nothing changed."""
+        """Commit changes and retry pending commits even on a quiet poll."""
         self._git("add", "-A")
-        if self._git("diff", "--cached", "--quiet", check=False).returncode == 0:
+        if self._git("diff", "--cached", "--quiet", check=False).returncode:
+            self._git("commit", "-q", "-m", message)
+        elif not self._git("rev-list", "-1", f"origin/{self.branch}..HEAD").stdout.strip():
             return False
-        self._git("commit", "-q", "-m", message)
         for _ in range(3):
             if self._git("push", "-q", "origin", f"HEAD:{self.branch}", check=False).returncode == 0:
                 return True

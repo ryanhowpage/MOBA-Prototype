@@ -63,7 +63,8 @@ def match_options(body):
             value = ":".join(",".join(row) for row in value)
         elif key == "team_names":
             if len(value) > (3 if body["map"] == "delta" else 2) or not all(
-                    isinstance(n, str) and re.fullmatch(r"[a-zA-Z0-9 ._'&-]{0,20}", n) for n in value):
+                    isinstance(n, str) and (not body.get("event_match") or n.strip()) and
+                    re.fullmatch(r"[a-zA-Z0-9 ._'&-]{0,20}", n) for n in value):
                 raise Refusal(400, "Invalid team_names")
             value = ",".join(value)
         elif key == "event_match" and not re.fullmatch(r"[A-Za-z0-9:_-]{1,40}", value):
@@ -232,12 +233,15 @@ class Lobby:
     def active(self, port):
         # Checking state needs no sudo permission.
         ctl = self.systemctl[-1]
-        return subprocess.run([ctl, "is-active", "--quiet", f"moba-match@{port}"],
-                              check=False, timeout=3).returncode == 0
+        state = subprocess.run([ctl, "is-active", f"moba-match@{port}"],
+                               check=False, timeout=3, capture_output=True, text=True)
+        # Auto-restart is activating. Reserve unknown states and probe failures too.
+        return state.stdout.strip() not in ("inactive", "failed")
 
 
 # These services are installed separately. Keep the same limits on both.
 class LimitedHTTPServer(ThreadingHTTPServer):
+    total_limit = 200
     per_address = 20
     read_limit = 10
 
@@ -258,6 +262,8 @@ class LimitedHTTPServer(ThreadingHTTPServer):
     def verify_request(self, request, address):
         # Reserve before ThreadingHTTPServer starts a worker.
         with self.guard:
+            if len(self.active) >= self.total_limit:
+                return False
             if sum(ip == address[0] for ip in self.active.values()) >= self.per_address:
                 return False
             self.active[request] = address[0]
