@@ -5833,6 +5833,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 			_spectators[peer_id].merge({"account": p.account, "issued": p.issued, "progress": p.get("progress", {}), "caster": p.get("caster", false)})
 		if peer_id == _leader:
 			_pick_leader()
+		_restore_empty_lobby()
 		_update_countdown()
 		_broadcast_lobby()
 		print("DedicatedServer: %s moves to the spectators" % p.name)

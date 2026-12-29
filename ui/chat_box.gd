@@ -100,6 +100,9 @@ func _ready() -> void:
 	line.text_submitted.connect(func(_t: String) -> void: _submit())
 	_row.add_child(line)
 	_set_open(false)
+
+
+func _enter_tree() -> void:
 	Social.messages.arrived.connect(_on_friend_wrote)
 
 

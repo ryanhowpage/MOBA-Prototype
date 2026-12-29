@@ -2,6 +2,9 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, a Salvor hook that meets halfway, one fixed ride speed for Slingshot Corridor, and more time in Voyager select","notes":[
+			"Fixed: Friend chat keeps messages that arrive while opening, protects newer drafts and lets you retry loading older messages.",
+			"Fixed: Quick charge taps after an attack now reach the server in order, and leaving or canceling a captain draft clears stale lobby state.",
+			"Fixed: Reopening the same skin purchase no longer starts a second payment check.",
 			"Astronaut: Slingshot Corridor now carries every rider at a fixed 13 m/s (was 3 times the rider's own move speed). Boots, slows and speed boosts no longer change the ride.",
 			"Glass: Phase Knife deals 65 / 85 / 105 / 125 (+70% KIN) kinetic damage plus 10% of the target's missing health (was 55 / 75 / 95 / 115, +60% KIN and 8%).",
 			"Glass: Slipstream's cooldown is 9 / 8 / 7 / 6 s (was 10 / 9 / 8 / 7).",

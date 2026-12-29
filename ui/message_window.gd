@@ -198,7 +198,7 @@ func refresh() -> void:
 	_status.text = "" if _ended else Social.status_text(who)
 	_status.add_theme_color_override("font_color", FriendFace.status_color(status))
 	# Days change at midnight, so the day is part of what is drawn.
-	var drawn := var_to_str([chat.lines, chat.more, chat.loaded, chat.failed, status, who.get("badge", ""), FriendMessages.day(int(Time.get_unix_time_from_system()), 0)])
+	var drawn := var_to_str([chat.lines, chat.more, chat.loaded, chat.failed, status, who.get("badge", ""), Time.get_date_string_from_system()])
 	if drawn == _drawn:
 		return
 	_drawn = drawn
@@ -213,6 +213,8 @@ func _hint_text(chat: Dictionary, status: String) -> String:
 		return "This Chat Has Ended."
 	if not chat.loaded:
 		return "Can't Reach The Account Service. Close This And Try Again." if chat.failed else "Loading…"
+	if chat.earlier_failed:
+		return "Couldn't Load Earlier Messages. Please Try Again."
 	if not chat.can_read:
 		return "%s's Game Doesn't Have Chat Yet. They See This After They Update." % who.name
 	if status == "offline":
@@ -238,7 +240,9 @@ func _draw_lines(chat: Dictionary) -> void:
 		_more.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		_more.pressed.connect(func() -> void:
 			_more.disabled = true
-			Social.messages.read(who.id, true))
+			await Social.messages.read(who.id, true)
+			if is_instance_valid(_more):
+				_more.disabled = false)
 		_list.add_child(_more)
 	var last_day := ""
 	for i in chat.lines.size():
@@ -293,7 +297,7 @@ func send() -> void:
 	var id: String = who.id
 	var why: String = await Social.messages.send(id, text)
 	if not is_inside_tree():
-		if why != "":
+		if why != "" and Social.messages.drafts.get(id, "") == "":
 			Social.messages.drafts[id] = text
 		return
 	_sending = false
