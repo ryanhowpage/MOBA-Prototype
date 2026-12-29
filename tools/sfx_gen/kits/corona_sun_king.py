@@ -71,7 +71,7 @@ def flux_shield(r):
     return room(r, mix(fall_in(r, 0.22, 700, 220) * 0.6, bars * 1.1, at(mix(hum(r, 1.0, 110, [(0, 0), (0.06, 1), (1.0, 0)]), thud(0.25, 130, 60, 0.07) * 0.7), 0.3)), "deck")
 
 
-@sound("skins/corona_sun_king_r", "ult")
+@sound("skins/corona_sun_king_r", "ult", silent_tail=0.1)
 def supernova(r):
     # Light falls into her for 1.1 s; the last tenth of a second is silent.
     d = 1.1
