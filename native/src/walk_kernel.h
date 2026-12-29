@@ -39,6 +39,7 @@ public:
 	int crowd(godot::Node3D *unit, double radius, double delta);
 	/// The minions `unit` may be touching, in the order Minion.crowd_push visits them.
 	godot::Array crowd_near(godot::Node3D *unit, double radius);
+	godot::Array crowd_within(const godot::Vector3 &p, double reach) const;
 	godot::Vector2 crowd_push() const { return pushed; }
 
 protected:

@@ -32,6 +32,14 @@ scons godot_cpp=<path to a second copy> platform=windows use_mingw=yes
 Both libraries go to `addons/relay_native/bin/` and are committed. An exported
 game ships the library as a separate file beside the executable.
 
+The game servers install only the exported `MOBA.x86_64`, so the Linux exports
+also carry the library inside their pack. When the engine finds none beside the
+executable (it prints three error lines about that at startup),
+`core/native_walk.gd` writes the packed copy to `user://native/` and loads it
+from there: the server log then says "Native add-on: loaded". The deploy
+workflows check for that line. `.github/workflows/native-windows.yml` tests the
+Windows library on a Windows machine whenever it changes.
+
 ## Compare whole matches
 
 `tests/native_match_probe.tscn` plays a seeded bot match without drawing, times

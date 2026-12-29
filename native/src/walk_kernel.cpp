@@ -23,6 +23,7 @@ void WalkKernel::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("crowd_drop", "unit"), &WalkKernel::crowd_drop);
 	ClassDB::bind_method(D_METHOD("crowd", "unit", "radius", "delta"), &WalkKernel::crowd);
 	ClassDB::bind_method(D_METHOD("crowd_near", "unit", "radius"), &WalkKernel::crowd_near);
+	ClassDB::bind_method(D_METHOD("crowd_within", "p", "reach"), &WalkKernel::crowd_within);
 	ClassDB::bind_method(D_METHOD("crowd_push"), &WalkKernel::crowd_push);
 }
 
@@ -380,6 +381,24 @@ Array WalkKernel::crowd_near(Node3D *unit, double radius) {
 				if (other && flat_dist(p, other->get_global_position()) < (radius + o.radius) * SPREAD_FILL) {
 					out.push_back(other);
 				}
+			}
+		}
+	}
+	return out;
+}
+
+/// Every bucketed minion no farther than `reach` from `p` along either axis.
+Array WalkKernel::crowd_within(const Vector3 &p, double reach) const {
+	Array out;
+	for (const auto &cell : crowd_cells) {
+		for (const Body &o : cell.second) {
+			Node3D *other = Object::cast_to<Node3D>(ObjectDB::get_instance(o.id));
+			if (!other) {
+				continue;
+			}
+			Vector3 at = other->get_global_position();
+			if (std::abs((double)at.x - p.x) <= reach && std::abs((double)at.z - p.z) <= reach) {
+				out.push_back(other);
 			}
 		}
 	}

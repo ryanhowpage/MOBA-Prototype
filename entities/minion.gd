@@ -168,6 +168,11 @@ func _trample_ready(target) -> bool:
 	var p: Vector3 = target.global_position
 	var reach: float = target.radius + radius + attack_range + SPREAD_CELL
 	var attackers := 0
+	if _grid_native:
+		for m in Game._walk_native.crowd_within(p, reach):
+			if m.alive and m.team == team and m.kind == "melee" and m.attack_target == target and m.in_attack_range(target):
+				attackers += 1
+		return attackers >= 3
 	for x in range(floori((p.x - reach) / SPREAD_CELL), floori((p.x + reach) / SPREAD_CELL) + 1):
 		for z in range(floori((p.z - reach) / SPREAD_CELL), floori((p.z + reach) / SPREAD_CELL) + 1):
 			var cell = _grid.get(Vector2i(x, z))
