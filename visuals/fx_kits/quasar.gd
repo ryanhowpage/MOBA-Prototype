@@ -74,6 +74,14 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	AbilityFx.particles(root, {"tex": "spark", "col": Color(rec.color).lightened(0.3), "pos": Vector3(0, 0.6, 0), "once": true, "amount": 26, "life": 0.55, "speed": r * 3.0, "spread": 180.0, "gravity": Vector3.ZERO, "damping": 4.0, "size": 0.1})
 
 
+func _lens_offset(ev: Dictionary, u) -> Vector3:
+	var aim := AbilityFx.aim_dir(ev, u)
+	if not ev.has("px") or not ev.has("pz"):
+		return aim * 1.25
+	var offset := Vector3(ev.px - u.global_position.x, 0.0, ev.pz - u.global_position.z).limit_length(float(ev.get("rng", 8.0)))
+	return offset if Game.viewer_sees_landing(u.team, u.global_position + offset) else aim * 1.25
+
+
 ## Recoil throws her backward: light closes up around her where she stops.
 func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	if rec.ground == "recoil":
@@ -84,7 +92,7 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 		AbilityFx.spawn_into_world(a, a.from)
 	elif rec.ground == "lens":
 		# Light runs out to where the lens opens.
-		var to := AbilityFx.aim_dir(ev, u) * Vector2(float(ev.get("px", 0.0)) - u.global_position.x, float(ev.get("pz", 0.0)) - u.global_position.z).limit_length(float(ev.get("rng", 8.0))).length()
+		var to := _lens_offset(ev, u)
 		if to.length() > 0.6:
 			RayFx.light(_root, CORE, [[CHEST, to, 0.4]], 0.3, {"tip": 0.1, "taper": 0.0})
 
@@ -160,7 +168,7 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 ## A beam of hers: light gathers into the core, then a jet as wide as what it
 ## hits runs down each leg of the path, wound in two strands of light.
-class Jet extends Node3D:
+class Jet extends SkinKit.Trail:
 	const LIFT := Vector3(0, 1.1, 0)
 	var beam: Node
 	var kit
@@ -180,7 +188,7 @@ class Jet extends Node3D:
 	func _start() -> Vector3:
 		return (beam.points[0] if beam.points.size() > 0 else beam.global_position) + LIFT
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		if not is_instance_valid(beam) or beam.points.size() < 2:
 			return
 		_hole.global_position = _start()
@@ -196,6 +204,8 @@ class Jet extends Node3D:
 		_place(_legs[0], beam.points[0], beam.points[1])
 		_disc.global_transform = Transform3D(_legs[0].global_basis, _legs[0].global_position)
 		_end.global_position = beam.points[1] + LIFT
+		_end.visible = Game.viewer_sees_landing(beam.team, beam.points[1])
+		_end.emitting = _end.visible and not beam.ended
 		if beam.ended:
 			var left := clampf(1.0 - (beam._time - beam._ended_at) / BeamEffect.LINGER, 0.0, 1.0)
 			_end.emitting = false
@@ -231,6 +241,8 @@ class Jet extends Node3D:
 			var round_ := Basis.from_scale(Vector3(w * 0.52, far, w * 0.52))
 			_strands.append(StrandFx.up(leg, StrandFx.helix(maxf(far * 0.32, 1.0)), CORE, [[Transform3D(round_, Vector3.ZERO), 0.0, 0.3], [Transform3D(Basis(Vector3.UP, PI) * round_, Vector3.ZERO), 0.0, 0.3]], life, {"spin": 11.0, "strength": 0.8}))
 			# It bites where it ends, or bends.
+			if not Game.viewer_sees_landing(beam.team, b):
+				continue
 			var end := AbilityFx.spawn_root(b + LIFT, 0.7)
 			if end != null:
 				AbilityFx.flash(end, Vector3.ZERO, rec.accent, w * 1.8, 0.2)
@@ -250,7 +262,7 @@ class Jet extends Node3D:
 
 
 ## Lensing: a black hole that hangs over the spot until a beam bends around it.
-class Lens extends Node3D:
+class Lens extends SkinKit.Trail:
 	const HIGH := Vector3(0, 1.35, 0)
 	var lens: Node
 	var kit
@@ -267,12 +279,14 @@ class Lens extends Node3D:
 			arms.append([Transform3D(Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.UP, TAU * i / 3.0) * Basis.from_scale(Vector3(0.88, 1, 0.88)), Vector3(0, 0.35, 0)), 0.1, 0.24])
 		_arms = StrandFx.up(self, kit._spiral(), CORE, arms, left, {"spin": 2.4, "swell": Vector2(1.0, 1.0), "strength": 0.6, "beads": 2.0})
 
-	func _process(_delta: float) -> void:
+	func _advance(_delta: float) -> void:
 		if _spent or not is_instance_valid(lens) or not lens.used:
 			return
 		_spent = true
 		_hole.close(0.28)
 		_arms.mat.set_shader_parameter("strength", 0.0)
+		if not Game.viewer_sees_landing(lens.team, lens.global_position):
+			return
 		var root := AbilityFx.spawn_root(lens.global_position, 0.8)
 		if root != null:
 			AbilityFx.flash(root, HIGH, rec.accent, 1.8, 0.2)
@@ -281,13 +295,13 @@ class Lens extends Node3D:
 
 ## Waits for her to land (online the jump shows a moment later), then draws the
 ## arrival there, if the viewer can see her.
-class Arrival extends Node3D:
+class Arrival extends SkinKit.Trail:
 	var kit
 	var unit
 	var from := Vector3.ZERO
 	var _t := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if _t > 0.5 or not AbilityFx._ok(unit):
 			queue_free()

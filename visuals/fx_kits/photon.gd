@@ -244,14 +244,14 @@ class Sweep extends Node3D:
 
 
 ## Watches Photon jump to a mirror and draws the ray between the two places.
-class Step extends Node3D:
+class Step extends SkinKit.Trail:
 	## Farther than she can walk in the time this watches.
 	const JUMP := 2.0
 	var who
 	var kit
 	var _t := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if _t > 0.35 or not AbilityFx._ok(who):
 			queue_free()

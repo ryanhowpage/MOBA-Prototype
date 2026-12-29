@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "relay_native_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+
+windows.x86_64 = "res://addons/relay_native/bin/librelay_native.windows.x86_64.dll"
+linux.x86_64 = "res://addons/relay_native/bin/librelay_native.linux.x86_64.so"

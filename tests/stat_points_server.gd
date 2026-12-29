@@ -1,4 +1,4 @@
-extends "res://net/server_main.gd"
+extends "res://tests/first_pick_server.gd"
 ## Test-only server (tests/stat_points_server.tscn) for
 ## tests/stat_points_client.tscn: a normal dedicated server that, a few
 ## seconds (--level-after=SECONDS, default 3) after the match starts, levels

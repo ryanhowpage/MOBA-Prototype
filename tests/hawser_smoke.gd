@@ -169,7 +169,7 @@ func test_belay() -> void:
 	c.hawser.cast(c, c.abilities.E, Vector3.RIGHT)
 	c.knock_to(Vector3.RIGHT * 3, 10)
 	c.apply_leash(a, 2, 2, 1)
-	check(not c.knocked and not c.apply_knockup(1) and not c.is_leashed(), "Belay blocks hostile displacement")
+	check(not c.knocked and not c.apply_knockup(1) and c.leash_time <= 0.0, "Belay blocks hostile displacement")
 	c.apply_stun(1)
 	check(c.is_stunned(), "Belay still allows stun")
 	c.stun_time = 0
@@ -283,12 +283,16 @@ func test_replication() -> void:
 	check(state[41][0] == (HawserKit.BELAY_BIT | HawserKit.SNAG_BIT) and state[41][1] == 42, "spectator snapshot identifies anchor and tether endpoints")
 	var replica := voyager("hawser", Game.TEAM_BLUE)
 	var target := voyager("glass", Game.TEAM_RED)
+	replica.set_meta("net_id", 41)
+	target.set_meta("net_id", 42)
 	client._units = {41: replica, 42: target}
 	client._apply_hawser(state)
 	check(replica.belay_time > 0 and replica.hawser.snagged == target and replica.hard_over_winding(), "client restores Belay, Snag and windup")
 	var previous_vision = Game.vision
 	Game.vision = FogFixture.new()
+	replica.set_meta("net_id", 43)
 	var friendly := net._hawser_state(c.team)
+	replica.set_meta("net_id", 41)
 	client._apply_hawser(friendly)
 	check(replica._recast_until.W == c._recast_until.W and replica.hawser.snagged == null, "friendly snapshot retains recast without revealing a hidden target")
 	Game.vision = previous_vision

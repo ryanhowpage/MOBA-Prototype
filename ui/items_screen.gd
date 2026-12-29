@@ -60,6 +60,7 @@ var _rail_buttons := {}
 var _sections := {}
 ## item id -> Button
 var _tiles := {}
+var _in_build := {}  # item id -> true for each tile styled as in the build
 ## item id -> Label (the buy-order badge on its tile)
 var _badges := {}
 
@@ -1237,6 +1238,7 @@ func add_item(it: ItemData) -> void:
 		return
 	_roles[it.id] = SavedBuilds.default_role(it, _roles.values().count("core"))
 	build_ids.append(it.id)
+	_active_row = -1
 	_status.text = ""
 	_refresh_build()
 
@@ -1399,7 +1401,12 @@ func _refresh_build() -> void:
 	_delete.disabled = edit_index < 0
 	for id in _tiles:
 		var at := build_ids.find(id)
-		_style_tile(_tiles[id], at >= 0)
+		if (at >= 0) != _in_build.has(id):
+			_style_tile(_tiles[id], at >= 0)
+			if at >= 0:
+				_in_build[id] = true
+			else:
+				_in_build.erase(id)
 		(_badges[id] as Label).visible = at >= 0
 		(_badges[id] as Label).text = str(at + 1)
 	_refresh_add_button()

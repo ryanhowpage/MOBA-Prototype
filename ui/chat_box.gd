@@ -6,6 +6,8 @@ extends VBoxContainer
 ## line just closes), Esc cancels, Tab switches Team / All, the quick chat
 ## buttons send a ready-made line, and clicking a name in the log mutes or
 ## unmutes that player. /mute, /unmute and /help work too (Chat.command).
+## A friend's private message (core/friend_messages.gd) shows here too; Tab then
+## also reaches that friend, and the answer goes to them alone.
 ## Closed, the newest lines show for SHOW_TIME seconds and then fade; the log
 ## never takes clicks while closed, so it never gets in the way of the game.
 ## Never touches game state: it emits `send` and the HUD passes it on.
@@ -30,6 +32,8 @@ var log_hidden := false:
 			_refresh()
 
 var scope := Chat.TEAM
+## The friend who last wrote to us, {id, name}: who Chat.FRIEND writes to.
+var friend := {}
 var _log: RichTextLabel
 var _quick: HFlowContainer
 var _row: HBoxContainer
@@ -81,8 +85,8 @@ func _ready() -> void:
 	_scope_button.focus_mode = Control.FOCUS_NONE
 	_scope_button.custom_minimum_size = Vector2(56, 0)
 	_scope_button.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
-	_scope_button.tooltip_text = "Who reads it: your team or every player. Tab switches."
-	_scope_button.pressed.connect(func() -> void: set_scope(Chat.ALL if scope == Chat.TEAM else Chat.TEAM))
+	_scope_button.tooltip_text = "Who reads it: your team, every player, or the friend who wrote to you. Tab switches."
+	_scope_button.pressed.connect(_next_scope)
 	_row.add_child(_scope_button)
 	line = LineEdit.new()
 	line.max_length = Chat.MAX_TEXT
@@ -96,6 +100,11 @@ func _ready() -> void:
 	line.text_submitted.connect(func(_t: String) -> void: _submit())
 	_row.add_child(line)
 	_set_open(false)
+	Social.messages.arrived.connect(_on_friend_wrote)
+
+
+func _exit_tree() -> void:
+	Social.messages.arrived.disconnect(_on_friend_wrote)
 
 
 func is_open() -> bool:
@@ -119,9 +128,42 @@ func close() -> void:
 
 
 func set_scope(s: int) -> void:
-	scope = s if Chat.valid_scope(s) else Chat.TEAM
-	_scope_button.text = Chat.scope_tag(scope)
+	scope = s if Chat.valid_scope(s) or (s == Chat.FRIEND and _can_answer()) else Chat.TEAM
+	_scope_button.text = "To %s" % friend.name if scope == Chat.FRIEND else Chat.scope_tag(scope)
 	_scope_button.add_theme_color_override("font_color", _scope_color(scope))
+
+
+## Team, All, then the friend who wrote last, if any.
+func _next_scope() -> void:
+	set_scope(Chat.ALL if scope == Chat.TEAM else Chat.FRIEND if scope == Chat.ALL and _can_answer() else Chat.TEAM)
+
+
+func _can_answer() -> bool:
+	return not friend.is_empty() and Social.messages.allowed_here()
+
+
+func _on_friend_wrote(from: Dictionary, text: String) -> void:
+	# An answer being typed still goes to the friend it was meant for.
+	if not (_open and scope == Chat.FRIEND):
+		friend = {"id": from.id, "name": from.name}
+	_add_friend_line(from.name, text)
+
+
+func _add_friend_line(who: String, text: String) -> void:
+	_add("[color=#%s][lb]Friend] %s[/color]: %s" % [_scope_color(Chat.FRIEND).to_html(false), Chat.escape(who), Chat.escape(text)])
+
+
+## Private: it never goes through the match server.
+func _answer_friend(text: String) -> void:
+	var to := friend
+	Social.messages.answered(to.id)
+	var why: String = await Social.messages.send(to.id, text)
+	if not is_inside_tree():
+		return
+	if why == "":
+		_add_friend_line("To " + to.name, text)
+	else:
+		add_system(KillFeed.title_case("%s didn't get your message: %s") % [to.name, why], true)
 
 
 ## A chat line from a player (the server's echo of ours included).
@@ -161,7 +203,10 @@ func _add(bb: String) -> void:
 
 
 func _send_quick(index: int) -> void:
-	send.emit(scope, "", index)
+	if scope == Chat.FRIEND:
+		_answer_friend(Chat.quick_line(index))
+	else:
+		send.emit(scope, "", index)
 	close()
 
 
@@ -180,7 +225,10 @@ func _submit() -> void:
 	if answer != "":
 		add_system(answer, true)  # Chat.command cases its own templates
 		return
-	send.emit(s, t, -1)
+	if s == Chat.FRIEND:
+		_answer_friend(t)
+	else:
+		send.emit(s, t, -1)
 
 
 func _on_name_clicked(meta) -> void:
@@ -197,7 +245,7 @@ func _on_name_clicked(meta) -> void:
 
 
 func _scope_color(s: int) -> Color:
-	return DarkRelay.GOLD if s == Chat.ALL else DarkRelay.UI_LINE
+	return DarkRelay.NEBULA.lightened(0.5) if s == Chat.FRIEND else DarkRelay.GOLD if s == Chat.ALL else DarkRelay.UI_LINE
 
 
 func _set_open(on: bool) -> void:
@@ -215,7 +263,7 @@ func _set_open(on: bool) -> void:
 
 
 func _process(_delta: float) -> void:
-	if not _open and not _lines.is_empty():
+	if not _open and not _lines.is_empty() and _shown_count != 0:
 		_refresh()
 
 
@@ -249,7 +297,7 @@ func _input(event: InputEvent) -> void:
 		close()
 	elif event.keycode == KEY_TAB or event.physical_keycode == KEY_TAB:
 		get_viewport().set_input_as_handled()
-		set_scope(Chat.ALL if scope == Chat.TEAM else Chat.TEAM)
+		_next_scope()
 
 
 ## Closed: Enter / Shift+Enter open the box. Open: keys the text box didn't

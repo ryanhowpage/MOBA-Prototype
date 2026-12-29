@@ -31,7 +31,7 @@ func run() error {
 	}
 	var key [32]byte
 	copy(key[:], raw)
-	fields := map[string]string{"discord_client_secret": secret}
+	fields := map[string]any{"discord_client_secret": secret}
 	// Optional: the private Discord channel webhook that gets a message per tournament signup.
 	if hook := strings.TrimSpace(os.Getenv("SIGNUP_WEBHOOK")); hook != "" {
 		fields["signup_webhook"] = hook
@@ -42,6 +42,19 @@ func run() error {
 	// Lets the account service start matches on the ranked match servers.
 	if key := strings.TrimSpace(os.Getenv("RANKED_LOBBY_KEY")); key != "" {
 		fields["ranked_lobby_key"] = key
+	}
+	// Lets the account service rent extra match servers (extra_servers.go).
+	if key := strings.TrimSpace(os.Getenv("VULTR_API_KEY")); key != "" {
+		fields["vultr_api_key"] = key
+	}
+	// Where those servers download their setup and builds, once the repository is private.
+	if files := strings.TrimSpace(os.Getenv("SERVER_FILES")); files != "" {
+		fields["server_files"] = files
+	}
+	// Lets the account service sell skins on DEV with PayPal's test money (purchases.go).
+	app := map[string]string{"client": strings.TrimSpace(os.Getenv("PAYPAL_SANDBOX_CLIENT_ID")), "secret": strings.TrimSpace(os.Getenv("PAYPAL_SANDBOX_SECRET")), "webhook": strings.TrimSpace(os.Getenv("PAYPAL_SANDBOX_WEBHOOK_ID"))}
+	if app["client"] != "" && app["secret"] != "" && app["webhook"] != "" {
+		fields["paypal"] = map[string]any{"dev": app}
 	}
 	plain, e := json.Marshal(fields)
 	if e != nil {

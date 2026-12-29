@@ -5,7 +5,7 @@
 Checks every ItemData in data/items/ against the icon standard:
   1. It has an icon: art/items/<id>.png, referenced as the item's icon.
   2. The PNG is 128x128 RGBA with transparent corners.
-  3. tools/item_icons/glyphs_v2.py (or gen_v2.py) has a glyph for it, and the glyph's tier
+  3. tools/item_icons/ has a glyph for it, and the glyph's tier
      (frame style) matches the item's tier in data.
   4. The glyph stays inside the frame: drawn without the frame, no bright
      pixel reaches the frame line (outer 9 px; the line is at 8..120).
@@ -32,7 +32,7 @@ EDGE = 9
 
 
 def load_glyphs(root):
-    """The v2 (Lit Hull) generator: gen_v2.py + motifs_v2.py + glyphs_v2.py."""
+    """The v2 (Lit Hull) generator: gen_v2.py and the glyph files it loads."""
     ns = {"__file__": f"{root}/tools/item_icons/gen_v2.py"}
     exec(open(f"{root}/tools/item_icons/gen_v2.py").read().rsplit("\nif __name__", 1)[0], ns)
     return ns
@@ -113,7 +113,7 @@ def main():
         bg.alpha_composite(im.convert("RGBA"))
         it["img"] = bg
         if it["id"] not in G:
-            fails.append(f"{tag}: no glyph in glyphs_v2.py")
+            fails.append(f"{tag}: no glyph in tools/item_icons")
         elif G[it["id"]][0] != it["tier"]:
             fails.append(f'{tag}: frame tier {G[it["id"]][0]} but data tier {it["tier"]}')
     for v in shas.values():

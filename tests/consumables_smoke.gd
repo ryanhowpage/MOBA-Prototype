@@ -294,7 +294,10 @@ func _run() -> void:
 	_check(me.inventory.consumable_count(gel.id) == 3, "Ctrl + 4 doesn't drink")
 	await _key(KEY_4)
 	_check(me.inventory.consumable_count(gel.id) == 2 and me.inventory.restore_left(gel.id) > 0.0, "4 drinks it")
-	_check(me.inventory.restores.size() == 2 or me.inventory.restore_left(vial.id) == 0.0, "both restores can run at once")
+	me.mana = 0.0
+	await _key(KEY_2)
+	_check(me.inventory.restores.size() == 2 and me.inventory.restore_left(vial.id) > 0.0 \
+			and me.inventory.restore_left(gel.id) > 0.0, "both restores can run at once")
 	await _key(KEY_3)
 	var burst := Shop.get_item("burst_capacitor")
 	_check(me.inventory.active_cooldown(burst) > 0.0, "3 fires the Burst Capacitor active in slot 3")
@@ -307,7 +310,7 @@ func _run() -> void:
 	var bar: InventoryBar = get_tree().root.find_children("*", "InventoryBar", true, false)[0]
 	get_window().size = Vector2i(1280, 720)
 	await _frames(3)
-	_check((bar._slots[3]["label"] as Label).text == "2" and (bar._slots[3]["key"] as Label).text == "4",
+	_check((bar._slots[3]["count"] as Label).text == "2" and (bar._slots[3]["key"] as Label).text == "4",
 			"slot 4 shows its key and the stack (2)")
 	_check((bar._slots[3]["quest_bg"] as Control).visible, "a strip shows the restore running")
 	_check((bar._slots[1]["key"] as Label).text == "2", "an active item shows its slot key")

@@ -27,6 +27,24 @@ const LOOKS := {
 }
 ## The pieces GearAnim moves; the rest are moved by their own scripts.
 const MOVING := ["scan_probe", "signal_beacon", "supply_pod", "repair_node", "salvage_crate", "recon_satellite"]
+## The skins that bring their own ward, sculpted as "ward_<skin id>". Same size,
+## moving parts and team light as the plain one.
+const WARD_SKINS := [
+	"corona_sun_king", "null_broken_idol", "regolith_dragonworks", "vesper_moon_hunter",
+	"accretor_world_builder", "albedo_mirror_queen", "ansible_first_contact", "astronaut_moon_landing", "ballast_sleeping_giant",
+	"beepis_night_express_mail", "bivouac_last_campfire", "bloom_four_seasons", "breach_titan_unchained", "bulkhead_dragon_gate", "cadence_last_aria",
+	"capcom_mission_zero", "chorus_cathedral", "cinder_torchbearer", "coil_heavyweight", "comet_wish", "cordon_unbroken_line", "corvid_murder_of_crows",
+	"coupler_transcontinental", "crucible_forge_god", "drogue_falling_star", "drone_druid_wild_hunt", "drydock_leviathan_works", "epoch_end_of_days",
+	"equinox_twin_blades", "ferrite_iron_tide", "flashpoint_core_breach", "geyser_old_faithful", "glass_thousand_cuts", "goobler_pickle_king",
+	"gyre_eye_of_the_storm", "hawser_world_anchor", "hush_silent_film", "ion_storm_caller", "keel_ghost_fleet", "kessler_chain_reaction",
+	"kite_sky_whale", "klaxon_last_trumpet", "lagrange_still_point", "lodestar_north_star", "lumen_guardian_angel", "magnetar_black_heart",
+	"meridian_edge_of_the_map", "mirage_oasis", "monolith_city_that_walks", "oort_long_winter", "orrery_grand_design", "parsec_one_giant_leap",
+	"payload_orbital_strike", "perihelion_icarus", "photon_last_light", "quasar_galaxy_eater", "redshift_faster_than_light", "rime_last_winter",
+	"rivet_hammer_of_stars", "roche_tides_of_time", "rover_best_friend", "sable_nightmare", "salvor_davys_locker", "sharkbite_deep_king",
+	"shear_severed_thread", "solstice_longest_day", "spall_mother_lode", "stowaway_thing_in_the_walls", "strafe_double_trouble",
+	"summit_top_of_the_world", "tachyon_before_the_bell", "torque_center_of_the_world", "truss_master_builder", "umbra_total_eclipse",
+	"vela_solar_clipper", "vigil_oathkeeper", "wane_thirteenth_moon", "zerus_smoke_and_mirrors",
+]
 ## How far a ward's legs splay (degrees) once it stands.
 const LEG_SPLAY := 28.0
 ## The pickup radius (m) the Repair Node's pad is modeled for.
@@ -47,9 +65,9 @@ static func build(id: String, team_color: Color) -> Node3D:
 		"supply_pod":
 			return supply_pod(team_color)
 		"power_cell":
-			return relay_cell("power", RelayCell.COL_POWER)
+			return relay_cell("power", TeamCells.COL_POWER)
 		"signal_cell":
-			return relay_cell("signal", RelayCell.COL_SIGNAL)
+			return relay_cell("signal", TeamCells.COL_SIGNAL)
 		"repair_node":
 			return repair_node(RepairNode.PAD_COL)
 		"salvage_crate":
@@ -69,6 +87,8 @@ static func mat(model: Node3D, part: String) -> StandardMaterial3D:
 static func warm(root: Node3D) -> void:
 	for id: String in LOOKS:
 		root.add_child(build(id, Color.WHITE))
+	# The skins' wards share one set of materials, so drawing one is enough.
+	root.add_child(vision_ward(Color.WHITE, WARD_SKINS[0]))
 
 
 # ------------------------------------------------------------ the models
@@ -76,9 +96,12 @@ static func warm(root: Node3D) -> void:
 ## The vision ward (Ward): a white sentry eye between two sensor plates on a
 ## folding tripod. "Head" sweeps, "Lens" flashes on each sensor ping, "Tip" is
 ## the antenna's light and "Leg0" to "Leg2" fold (rotation.x). `look` is the
-## ward look its owner wears (Cosmetics).
+## ward look its owner wears (Cosmetics): new colors, or for one that comes with
+## a skin a sculpt of its own on the same nodes (WARD_SKINS).
 static func vision_ward(team_color: Color, look := "") -> Node3D:
 	var root := _root("vision_ward")
+	if look in WARD_SKINS:
+		root.set_meta("sculpt", "ward_" + look)
 	var colors := Cosmetics.ward_colors(look)
 	if not colors.is_empty():
 		root.set_meta("look", colors + LOOKS["vision_ward"].slice(2))
@@ -157,7 +180,7 @@ static func signal_beacon(team_color: Color) -> Node3D:
 	_part(root, "Foot", PropLook.cyl(0.42, 0.5, 0.22, 6), trim, Vector3(0, 0.11, 0)).set_meta("sharp", true)
 	_part(root, "Mast", PropLook.cyl(0.08, 0.26, 2.2), _paint("signal_beacon"), Vector3(0, 1.3, 0))
 	_part(root, "Team", PropLook.cyl(0.3, 0.3, 0.16), PropLook.team_light(team_color), Vector3(0, 0.5, 0))
-	_part(root, "Lamp", PropLook.ball(0.2), PropLook.light(RelayCell.COL_SIGNAL, ArtDirection.CORE_ENERGY), Vector3(0, 2.52, 0))
+	_part(root, "Lamp", PropLook.ball(0.2), PropLook.light(TeamCells.COL_SIGNAL, ArtDirection.CORE_ENERGY), Vector3(0, 2.52, 0))
 	_part(root, "Cap", PropLook.cyl(0.26, 0.18, 0.1), trim, Vector3(0, 2.86, 0))
 	_detail(root)
 	for k in 4:
@@ -349,7 +372,7 @@ static func _torus(inner: float, outer: float, rings: int, sides: int) -> TorusM
 static func _finish(root: Node3D) -> Node3D:
 	var id: String = root.get_meta("gear")
 	PropLook.soften(root, _look(root)[2])
-	NpcSculpt.apply(root, id, _look(root))
+	NpcSculpt.apply(root, root.get_meta("sculpt", id), _look(root))
 	if root.has_meta("look"):
 		_tint(root)
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):

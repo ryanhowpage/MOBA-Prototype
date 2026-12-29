@@ -1,0 +1,52 @@
+# Loads the Windows C++ library (addons/relay_native) in the real engine on
+# Windows and compares it with the GDScript it copies. The rest of the test
+# suite runs on Linux and never touches the DLL. Runs when the library or its
+# test changes on a branch, or by hand.
+name: C++ add-on (Windows)
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "native/**"
+      - "addons/relay_native/**"
+      - "tests/native_walk_smoke.*"
+      - ".github/workflows/native-windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: native-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.1"
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        run: |
+          mkdir -p ~/godot
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
+          7z e -y -o"$(cygpath -w ~/godot)" "$RUNNER_TEMP/godot.zip" > /dev/null
+          test -f ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe
+
+      - name: Compare the library with the GDScript
+        run: |
+          godot=~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe
+          "$godot" --headless --path . --import > import.log 2>&1 || true
+          "$godot" --headless --audio-driver Dummy --path . res://tests/native_walk_smoke.tscn 2>&1 | tee native.log
+          grep -q "NATIVE WALK: PASS" native.log

@@ -26,8 +26,9 @@ extends Node
 ## 7 (hold): preview the ward's sight at the cursor, cut by walls and
 ##        blocks; let go to place it (uses a charge of your ward-slot item).
 ##        Right-click while holding cancels.
-## F5..F8 (5v5): start a team buff, paid from the team pool first
-## 5: use your relic's active (Relay gate relics)
+## 8: use your relic's active (Relay gate relics)
+## Ordnance 1 to 4 (5v5; no default keys): start a team buff, paid from the
+##        team pool first
 ## V (hold) or Alt + left-click (hold and drag): ping wheel at the cursor,
 ##        on the ground or the minimap; let go on a slice to ping it, or tap
 ##        for a quick "Look here" ping. Right-click or Esc cancels. A ping
@@ -66,10 +67,10 @@ var _ping_target = null
 var _mouse_pos = null
 ## Outlines the unit under the cursor; made on the first frame.
 var _hover: HoverOutline = null
-## The wheel only shows once the press is held this long or the mouse moves
-## this far, so a tap is a quick ping without a flash of the wheel.
 ## The ability being aimed before it casts (core/cast_aim.gd), made on first use.
 var _cast_aim: CastAim = null
+## The wheel only shows once the press is held this long or the mouse moves
+## this far, so a tap is a quick ping without a flash of the wheel.
 const PING_WHEEL_DELAY := 0.15
 const PING_WHEEL_MOVE := 14.0
 
@@ -254,18 +255,10 @@ func _mouse() -> Vector2:
 ## edge arrow is under the cursor, or the minimap spot under it.
 func cast_point(key: String) -> Vector3:
 	var a: AbilityData = champ.abilities.get(key) if champ != null else null
-	if DroneDruidKit.is_spawn(a) and hud != null:
-		var map_point = hud.minimap_point(_mouse())
-		if map_point is Vector3:
-			return map_point
 	if OrbitKit.is_global(a) and hud != null:
-		var m := _mouse()
-		var u = hud.ally_under(m)
+		var u = hud.ally_under(_mouse())
 		if u != null and is_instance_valid(u):
 			return u.global_position
-		var mp = hud.minimap_point(m)
-		if mp is Vector3:
-			return mp
 	# The cursor over the minimap aims at that spot on the map (a skillshot
 	# flies that way, a ground area lands as far toward it as it reaches).
 	if hud != null:
@@ -315,9 +308,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Esc cancels a pending pick (ward preview, base teleport, attack-move)
 	# before it can open Settings.
 	if event.is_action_pressed("main_menu") and (_ward_preview != null or teleport_picking or _awaiting_attack_move):
-		if _ward_preview != null:
-			_ward_preview.queue_free()
-			_ward_preview = null
+		_drop_ward_preview()
 		teleport_picking = false
 		_awaiting_attack_move = false
 		get_viewport().set_input_as_handled()
@@ -327,8 +318,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# buttons (middle, back, forward) can be bound to actions below.
 	# Letting go of the ward key places the ward the preview showed.
 	if event.is_action_released("place_ward") and _ward_preview != null:
-		_ward_preview.queue_free()
-		_ward_preview = null
+		_drop_ward_preview()
 		champ.order_place_ward(cam.mouse_ground_point())
 		return
 	# A click inside the shop or another HUD panel never reaches the world,
@@ -343,8 +333,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.button_index == MOUSE_BUTTON_RIGHT and _ward_preview != null:
-			_ward_preview.queue_free()
-			_ward_preview = null
+			_drop_ward_preview()
 			return
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			_awaiting_attack_move = false
@@ -407,11 +396,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif Keybinds.pressed(event, "recall"):
 		_awaiting_attack_move = false
 		_cancel_aim()
-		if is_instance_valid(champ.carried_cell):
-			if hud != null:
-				hud.notice("Cannot recall while carrying a Relay Cell")
-		else:
-			champ.start_recall()
+		champ.start_recall()
 	elif Keybinds.pressed(event, "base_teleport"):
 		_awaiting_attack_move = false
 		_cancel_aim()
@@ -432,10 +417,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif hud != null:
 			hud.notice("Base Teleport is unavailable on this map")
 	elif Keybinds.pressed(event, "interact"):
-		# 5v5: recapture a ruin or pick up a drone drop (core/team_systems.gd).
+		# Salvage, stored relay cells and ruins (core/team_systems.gd).
 		if Game.team_systems != null:
-			var why: String = Game.team_systems.interact_notice(champ)
-			if hud != null:
+			var why: String = Game.team_systems.interact(champ)
+			if hud != null and why != "":
 				hud.notice(why)
 		elif champ.has_method("order_interact"):
 			champ.order_interact()  # online: the server answers with a notice
@@ -560,7 +545,7 @@ func _process(_delta: float) -> void:
 		calldown_range.global_position = champ.global_position + Vector3.UP * 0.08
 	if is_instance_valid(calldown_ring) and cam != null:
 		calldown_ring.global_position = cam.mouse_ground_point() + Vector3.UP * 0.1
-	if _ward_preview != null and Audio.settings_open():
+	if _ward_preview != null and (Game.game_over or Audio.settings_open()):
 		_drop_ward_preview()
 	if _ping_hold != "" and (Game.game_over or Audio.settings_open()):
 		_cancel_ping()
@@ -625,8 +610,6 @@ func _team_buff_key(event: InputEvent) -> int:
 	return -1
 
 
-## 5v5: start the team buff in HUD slot `index` (F5 = 0). Also used by the
-## HUD's buff buttons.
 var aimed_calldown := -1
 var calldown_ring: MeshInstance3D
 var calldown_range: MeshInstance3D
@@ -646,6 +629,8 @@ func cancel_calldown() -> void:
 		hud._buffs.choosing_lane = false
 
 
+## 5v5: start the team buff in HUD slot `index` (Ordnance 1 = 0). Also used by
+## the HUD's buff buttons.
 func start_team_buff(index: int) -> void:
 	_cancel_aim()
 	if Game.team_systems == null and not champ is NetChampion:

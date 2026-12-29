@@ -151,7 +151,7 @@ bot_weight = 1.0
 script = ExtResource("t_opt")
 display_name = "Shredder Swarm"
 description = "Swarm Barrage slows 20% more and cuts the healing of Voyagers inside by 50%."
-ability_mods = {"R": {"slow_pct": 0.2, "heal_cut_pct": 0.5, "heal_cut_duration": 1.0}}
+ability_mods = {"R": {"slow_pct": 0.2, "heal_cut_pct": 0.5, "heal_cut_duration": -2.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_25"]

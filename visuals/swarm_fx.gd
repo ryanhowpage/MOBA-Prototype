@@ -32,8 +32,8 @@ static func circle(root: Node3D, mesh: Mesh, body: Color, light: Color, count: i
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = SHADER
-	out.mat.set_shader_parameter("body", body)
-	out.mat.set_shader_parameter("light", light)
+	out.mat.set_shader_parameter("body", SkinKit.toned(body))
+	out.mat.set_shader_parameter("light", SkinKit.toned(light))
 	out.mat.set_shader_parameter("life", life)
 	out.mat.set_shader_parameter("wide", wide)
 	for k: String in look:

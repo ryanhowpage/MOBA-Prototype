@@ -1,7 +1,7 @@
 extends Node
 ## Smoke test for settings saved with the player's account
 ## (core/settings_sync.gd), with a stand-in for the account service:
-##   godot --headless --path . res://tests/settings_sync_smoke.tscn
+##   python tools/ci/run_tests.py --only settings_sync_smoke
 ## Two "computers" are two sets of user:// files swapped in and out.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
@@ -47,6 +47,9 @@ class TestSync extends Sync:
 
 
 func _ready() -> void:
+	# The simulated PCs share settings_backup, where sync prunes old copies.
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_run.call_deferred()
 
 
@@ -131,9 +134,7 @@ func _names(id: String) -> Array:
 
 
 func _run() -> void:
-	# Run by hand, this uses the player's own folder: their files wait in
-	# pc_real (kept from an earlier run that stopped halfway) until the end.
-	_swap("a" if DirAccess.dir_exists_absolute("user://pc_real") else "real", "none")
+	_swap("a", "none")
 	_values()
 
 	# Signed out: nothing is asked for.
@@ -270,8 +271,7 @@ func _run() -> void:
 	await _failed_write()
 	_joining()
 	_sign_in("")
-	_swap("a", "real")
-	for d in ["a", "b", "none", "real"]:
+	for d in ["a", "b", "none"]:
 		for f in DirAccess.get_files_at("user://pc_" + d):
 			DirAccess.remove_absolute("user://pc_%s/%s" % [d, f])
 		DirAccess.remove_absolute("user://pc_" + d)

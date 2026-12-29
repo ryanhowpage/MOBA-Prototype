@@ -1,4 +1,4 @@
-extends "res://net/server_main.gd"
+extends "res://tests/first_pick_server.gd"
 ## Test-only server (tests/shop_dead_server.tscn) for
 ## tests/shop_dead_client.tscn: a normal dedicated server that, a few seconds
 ## (--kill-after=SECONDS, default 3) after the match starts, carries every

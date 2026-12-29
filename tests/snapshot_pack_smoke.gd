@@ -39,7 +39,17 @@ func _run() -> void:
 	var bytes := D._pack_row(a, D.ROW_ALL)
 	_check(bytes.size() == 29, "a whole row with a big id packs into %d bytes including appearance" % bytes.size())
 	_check(D._pack_row(_q(12, 1, 1, 0, 100, 100, 1, 0, 0), D.ROW_ALL).size() == 27, "a small id saves two more bytes")
+	for cut in bytes.size():
+		if not D.unpack_rows(bytes.slice(0, cut), cache).is_empty() or not cache.is_empty():
+			_check(false, "short whole row at %d" % cut)
 	var rows := D.unpack_rows(bytes, cache)
+	var changed_row := a.duplicate()
+	changed_row[1] += 32
+	var delta := D._pack_row(changed_row, 1 | 32 | 1024)
+	var saved := cache.duplicate(true)
+	for cut in delta.size():
+		if not D.unpack_rows(delta.slice(0, cut), cache).is_empty() or cache != saved:
+			_check(false, "short delta at %d" % cut)
 	_check(rows.size() == 1, "one row comes back")
 	var r: Array = rows[0]
 	_check(r[0] == 70001 and absf(r[1] + 83.4567) < 0.02 and absf(r[2] - 41.25) < 0.02, "id and position survive (%.3f, %.3f)" % [r[1], r[2]])

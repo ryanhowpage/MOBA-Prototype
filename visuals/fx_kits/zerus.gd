@@ -42,6 +42,16 @@ func wind(root: Node3D, r: float, at: Array, life: float, look := {}, width := 0
 	StrandFx.up(root, StrandFx.hoop(), VIOLET, rings, life, o)
 
 
+## Adds to Inversion collapsing a field `r` wide, and to his change of form
+## (`into` is "condensed" or "shroud"; `root` stays where it happened).
+func drained(_root: Node3D, _r: float) -> void:
+	pass
+
+
+func changed(_u, _root: Node3D, _sc: float, _into: String) -> void:
+	pass
+
+
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"dust_bank":

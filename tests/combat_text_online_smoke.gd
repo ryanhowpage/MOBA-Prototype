@@ -3,7 +3,7 @@ extends Node
 ## Voyager walks to the nearest enemy minion and attacks until the server
 ## has sent it its own damage numbers and a "+N gold" last-hit event. Start a
 ## server first, then run:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
+##   godot --headless --path . res://tests/first_pick_server.tscn -- --port=7777 --quick-draft &
 ##   godot --headless --path . res://tests/combat_text_online_smoke.tscn -- --port=7777
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 

@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
 """Event-box bracket service. Run alongside the tournament lobby directory."""
+import errno
 import hmac
+import ipaddress
 import json
 import logging
 import math
 import os
 import re
 import secrets
+import socket
 import tempfile
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
 
 from delta_cup import DeltaCup, EventError
 
@@ -30,6 +35,15 @@ class Error(Exception):
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
+
+
+def auth_address(peer, forwarded):
+    if forwarded and ipaddress.ip_address(peer).is_loopback:
+        try:
+            return str(ipaddress.ip_address(forwarded.rsplit(",", 1)[-1].strip()))
+        except ValueError:
+            pass
+    return peer
 
 
 def now():
@@ -47,6 +61,17 @@ def number(value, label):
     if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
         raise Error(400, "Invalid " + label)
     return value
+
+
+def start_time(value):
+    """A match's planned start as UTC, from an ISO time that names its zone."""
+    try:
+        at = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if at.tzinfo is None or not 2020 <= at.year <= 2100:  # A mistyped year.
+            raise ValueError
+        return at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (AttributeError, ValueError, OverflowError) as exc:
+        raise Error(400, "A start time needs a date from 2020 to 2100, a time and a time zone") from exc
 
 
 def read_json(raw):
@@ -77,6 +102,10 @@ class Bracket:
         self.key = env.get("BRACKET_ADMIN_KEY", "")
         if not self.key.strip():
             raise ValueError("BRACKET_ADMIN_KEY is required")
+        # Lets casters read match addresses and player passwords, nothing else.
+        self.caster_key = env.get("CASTER_KEY", "").strip()
+        if self.caster_key and hmac.compare_digest(self.caster_key.encode(), self.key.strip().encode()):
+            raise ValueError("CASTER_KEY must differ from BRACKET_ADMIN_KEY")
         self.data = Path(env.get("BRACKET_DATA", "/var/lib/moba/bracket"))
         self.results = Path(env.get("RESULTS_DIR", "/var/lib/moba/results"))
         self.lobby = env.get("LOBBY_URL", "http://127.0.0.1:7780").rstrip("/")
@@ -84,13 +113,15 @@ class Bracket:
         self.host = env.get("EVENT_HOST", "localhost")
         self.delay = int(env.get("SPECTATOR_DELAY", 0))
         self.teams_url = env.get("TEAMS_URL", "")
-        self.subtitle = env.get("BROADCAST_SUBTITLE", "").strip()
+        self.zone = ZoneInfo(env.get("EVENT_ZONE", "").strip() or "America/New_York")
         self.origins = set(re.split(r"[,\s]+", env.get("BRACKET_ORIGINS", "").strip()))
         self.origins.discard("")
         self.lock = threading.RLock()
+        self.waiting_for_lobby = False
         self.auth_lock = threading.Lock()
         self.failures = {}
         self.retry = {}
+        self.voyager_games = {}
         self.data.mkdir(parents=True, exist_ok=True)
         self.path = self.data / "state.json"
         self.audit_path = self.data / "audit.jsonl"
@@ -122,8 +153,15 @@ class Bracket:
                 raise ValueError("Corrupt bracket state.json; restore a backup before starting") from exc
             self.flush_audit()
 
-    def authorize(self, ip, header):
+    def authorize(self, ip, header, caster=False):
+        key = self.caster_key if caster else self.key
+        # The right key always works: a stranger's wrong ones, behind a proxy
+        # where everyone shares one address, mustn't shut anyone out.
+        if key and hmac.compare_digest(header.encode(), ("Bearer " + key).encode()):
+            return
         moment = time.monotonic()
+        # Counted apart, so a caster's typing mistakes can't lock out a referee.
+        ip = (ip, caster)
         with self.auth_lock:
             for addr in list(self.failures):
                 if self.failures[addr][-1] <= moment - 600:
@@ -133,10 +171,9 @@ class Bracket:
                 attempts.popleft()
             if len(attempts) >= 10:
                 raise Error(429, "Too many authentication failures")
-            if not hmac.compare_digest(header.encode(), ("Bearer " + self.key).encode()):
-                attempts.append(moment)
-                self.failures[ip] = attempts
-                raise Error(401, "Admin authorization required")
+            attempts.append(moment)
+            self.failures[ip] = attempts
+            raise Error(401, "Caster code required" if caster else "Admin authorization required")
 
     def flush_audit(self):
         entry = self.state.get("last_audit")
@@ -192,15 +229,36 @@ class Bracket:
             raise EventError("Teams export is not final")
         name = require(body, "name")
         teams = require(body, "teams", list)
+        times = require(body, "times", dict) if "times" in body else (self.state or {}).get("times", {})
         self.cup = DeltaCup(teams)
+        # Same team name alphabet and limit as the separately installed lobby.
+        for team in teams:
+            if not re.fullmatch(r"[a-zA-Z0-9 ._'&-]{1,20}", team["name"]):
+                raise Error(400, "Invalid lobby team name (up to 20 letters, digits, spaces or ._'&-)")
+        ids = {m["id"] for m in self.cup.matches()}
+        if not set(times) <= ids:
+            raise Error(400, "Unknown match in times")
+        times = {mid: start_time(at) for mid, at in times.items()}
         self.state = dict(event=slug, name=name, teams=teams, manual=0, lobbies={},
-                          processed={}, issues={}, selections={})
+                          processed={}, issues={}, selections={}, times=times)
         self.save("import")
         self.retry.clear()
 
+    @contextmanager
+    def lobby_io(self):
+        # Readers may see the last saved bracket. Keep one writer until the
+        # lobby reply is reconciled, including across retries and round starts.
+        self.waiting_for_lobby = True
+        self.lock.release()
+        try:
+            yield
+        finally:
+            self.lock.acquire()
+            self.waiting_for_lobby = False
+
     def listed_lobbies(self, mid):
         try:
-            with urlopen(self.lobby + "/v1/matches", timeout=10) as resp:
+            with self.lobby_io(), urlopen(self.lobby + "/v1/matches", timeout=10) as resp:
                 rows = read_json(resp.read())["matches"]
             return [r for r in rows if r.get("event_match") == self.state["event"] + ":" + mid]
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -239,7 +297,26 @@ class Bracket:
                         side.append(pick)
         return used
 
-    def start(self, m, recreate=False):
+    def overlap(self, m):
+        """Why `m` must wait: the play-in and the upper semifinals never run at the same time. "" when it may start."""
+        others = {x["id"]: x["status"] for x in self.cup.matches()}
+        if m["id"] in ("US1", "US2") and others.get("PI", "done") != "done":
+            return "The play-in isn't finished. The upper semifinals start after it."
+        if m["id"] == "PI" and "live" in (others.get("US1"), others.get("US2")):
+            return "An upper semifinal is being played. The play-in can't run at the same time."
+        return ""
+
+    def override(self, m, body, verb):
+        """The referee's reason for overlapping `m`, or "" when nothing is in its way."""
+        clash = self.overlap(m)
+        reason = body.get("override") or ""
+        if not isinstance(reason, str) or len(reason) > 200:
+            raise Error(400, "Invalid override reason")
+        if clash and not reason.strip():
+            raise EventError(f"{clash} To {verb} it anyway, give a reason.")
+        return reason.strip() if clash else ""
+
+    def start(self, m, recreate=False, override=""):
         if not self.lobby_key:
             raise Error(503, "LOBBY_EVENT_KEY is required to start lobbies")
         if m["status"] != ("live" if recreate else "ready"):
@@ -298,7 +375,7 @@ class Bracket:
                       {"Authorization": "Bearer " + self.lobby_key, "Content-Type": "application/json"})
         try:
             if info is None:
-                with urlopen(req, timeout=90) as resp:
+                with self.lobby_io(), urlopen(req, timeout=90) as resp:
                     info = read_json(resp.read(65536))
             port = info["port"]
             if type(port) is not int or not 0 < port <= 65535:
@@ -323,8 +400,55 @@ class Bracket:
         self.state["lobbies"][mid] = dict(port=port, name=info.get("name", mid), live=live,
                                           password=password, admin_password=admin, created_at=now())
         del starting[mid]
-        self.save("recreate" if recreate else "start", match=mid)
+        self.save("recreate" if recreate else "start", match=mid, **({"override": override} if override else {}))
 
+
+    @staticmethod
+    def voyager_game(data):
+        """One result file as {Voyager: [picked, won, banned, kills, deaths, assists, damage]}, by display name."""
+        out = {}
+        bans = data.get("draft") if isinstance(data.get("draft"), dict) else {}
+        for side in bans.get("bans") or []:
+            for name in side:
+                if isinstance(name, str) and name:
+                    out.setdefault(name, [0] * 7)[2] = 1
+        for team in data["teams"]:
+            for player in team.get("players") or []:
+                name = player.get("name")
+                if not isinstance(name, str) or not name:
+                    continue
+                row = out.setdefault(name, [0] * 7)
+                row[0] += 1
+                row[1] += team.get("team") == data.get("winner")
+                for i, key in enumerate(("kills", "deaths", "assists")):
+                    row[3 + i] += number(player.get(key, 0), key)
+                row[6] += sum(number(v, "damage") for v in player.get("damage_to_champions") or [])
+        return out
+
+    def voyagers(self):
+        """Every Voyager picked or banned so far. Voided games and results entered by hand don't count."""
+        total, games = {}, 0
+        for m in self.cup.matches() if self.cup else []:
+            for key in m["games"]:
+                if self.state["processed"].get(key) != m["id"]:
+                    continue
+                if key not in self.voyager_games:
+                    try:
+                        self.voyager_games[key] = self.voyager_game(read_json((self.results / key).read_bytes()))
+                    except OSError:
+                        # Only for now: the next request reads it again.
+                        LOG.warning("Can't read %s for Voyager stats", key)
+                        continue
+                    except (Error, ValueError, TypeError, KeyError, AttributeError):
+                        LOG.warning("No Voyager stats in %s", key)
+                        self.voyager_games[key] = {}
+                rows = self.voyager_games[key]
+                games += bool(rows)
+                for name, row in rows.items():
+                    total[name] = [a + b for a, b in zip(total.get(name, [0] * 7), row)]
+        fields = ("picks", "wins", "bans", "kills", "deaths", "assists", "damage")
+        return {"event": self.state["event"] if self.cup else "", "games": games,
+                "voyagers": [dict(zip(fields, map(round, total[n])), name=n) for n in sorted(total)]}
 
     def parse_game(self, mid, key, data):
         m = self.match(mid)
@@ -404,7 +528,7 @@ class Bracket:
 
     def scan(self):
         with self.lock:
-            if not self.cup:
+            if self.waiting_for_lobby or not self.cup:
                 return
             for path in sorted(self.results.glob("match_*.json")):
                 key = path.name
@@ -435,6 +559,8 @@ class Bracket:
 
     def action(self, name, body):
         with self.lock:
+            if self.waiting_for_lobby:
+                raise Error(409, "Lobby request in progress. Try again shortly.")
             try:
                 if self.state:
                     self.flush_audit()
@@ -459,8 +585,29 @@ class Bracket:
             for m in ready:
                 self.start(m)
             return
+        if name == "times":
+            at = start_time(body["time"]) if body.get("time") else None
+            if "round" in body:
+                rnd = require(body, "round", int)
+                ids = [m["id"] for m in self.cup.matches() if m["stage"] == "stage1" and m["id"].startswith(f"S1R{rnd}")]
+                if not ids:
+                    raise EventError("Unknown round")
+            else:
+                ids = [self.match(require(body, "match"))["id"]]
+            times = self.state.setdefault("times", {})
+            for i in ids:
+                if at:
+                    times[i] = at
+                else:
+                    times.pop(i, None)
+            self.save("times", matches=ids, time=at)
+            return
         if name in ("start", "recreate"):
-            self.start(self.match(require(body, "match")), recreate=name == "recreate")
+            m = self.match(require(body, "match"))
+            override = ""
+            if name == "start" and m["status"] == "ready":
+                override = self.override(m, body, "start")
+            self.start(m, recreate=name == "recreate", override=override)
             return
         if name == "unmatched":
             key = require(body, "file")
@@ -513,12 +660,13 @@ class Bracket:
         elif name == "void":
             key = require(body, "game")
             self.cup.void_game(mid, key)
+            # Reopening a finished match puts it back in play, so it counts as a start.
+            override = self.override(m, body, "reopen") if m["status"] == "done" and self.match(mid)["status"] != "done" else ""
             # Decisions made after the voided game used a different result history.
             history = self.state["selections"].get(mid, {})
-            # Game numbers shift after a void, so drop the voided game's
-            # selection and every later one.
+            # The engine keys this selection by the games BEFORE the void.
             for idx in list(history):
-                if int(idx) > m["games"].index(key):
+                if int(idx) > m["games"].index(key) + 1:
                     del history[idx]
             for match_id, history in self.state["selections"].items():
                 match = self.match(match_id)
@@ -539,6 +687,8 @@ class Bracket:
         fields = {"match": mid}
         if name == "void":
             fields["game"] = body["game"]
+            if override:
+                fields["override"] = override
         elif name == "live":
             fields["live"] = body["live"]
         elif "winner" in body:
@@ -547,9 +697,19 @@ class Bracket:
             fields["game"] = game["key"]
         self.save(name, **fields)
 
-    def view(self, admin=False):
+    def spoken(self, at):
+        """A start time in the event's own zone: a caster's computer can't work out
+        the clock of a day on the other side of a daylight saving change."""
+        if not at:
+            return dict(day="", clock="")
+        t = datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone(self.zone)
+        return dict(day=f"{t:%A, %B} {t.day}", clock=f"{t.hour % 12 or 12}:{t:%M %p %Z}")
+
+    def view(self, admin=False, caster=False):
         public = dict(event="", name="", phase="setup", updated_at=None, standings=[], rounds=[],
-                      bracket={}, pending=[], final_places=[])
+                      bracket={}, pending=[], final_places=[], schedule=[])
+        if caster:
+            public["connect"] = {}
         matches, steps, teams = [], [], []
         if self.cup:
             s = self.state
@@ -567,6 +727,13 @@ class Bracket:
                 lobby = s["lobbies"].get(mid, {})
                 sides = m["teams"]
                 selection = s["selections"].get(mid, {})
+                public["schedule"].append(dict(id=mid, map=m["map"], team_size=m["team_size"], series=m["series"],
+                    status=m["status"], teams=[by_id.get(t, {}).get("name", "") for t in sides], wins=list(m["wins"]),
+                    winner=by_id.get(m["winner"], {}).get("name", ""), game=len(m["games"]) + 1,
+                    live=lobby.get("live", False), time=s.get("times", {}).get(mid),
+                    **self.spoken(s.get("times", {}).get(mid))))
+                if caster and lobby and m["status"] == "live":
+                    public["connect"][mid] = dict(host=self.host, port=lobby["port"], password=lobby["password"])
                 if m["stage"] == "stage1":
                     rnd = int(mid[3])
                     seats, points = [], {}
@@ -585,7 +752,8 @@ class Bracket:
                         status=m["status"], done=m["status"] == "done", winner=m["winner"], live=lobby.get("live", False),
                         game=len(m["games"]) + 1, first_selection=selection)
                 if admin:
-                    matches.append(dict(m, port=lobby.get("port"), lobby_name=lobby.get("name"),
+                    matches.append(dict(m, wait=self.overlap(m) if m["status"] in ("ready", "done") else "",
+                        port=lobby.get("port"), lobby_name=lobby.get("name"),
                         connect=f"{self.host}:{lobby['port']}" if lobby else None, password=lobby.get("password"),
                         admin_password=lobby.get("admin_password"), created_at=lobby.get("created_at"),
                         live=lobby.get("live", False), first_selection=selection))
@@ -598,62 +766,76 @@ class Bracket:
                           results=list(self.state["issues"].values()) if self.cup else [])
         return public
 
-    def broadcast(self, view):
-        """The stream page's window.DELTA_CUP (tools/broadcast/standings.html), filled from results."""
-        subtitle = " · ".join(x for x in (self.subtitle, phase_label(view["phase"])) if x)
-        live_teams = {seat["name"] for r in view["rounds"] for lobby in r["lobbies"]
-                      if lobby["status"] == "live" for seat in lobby["teams"]}
-        return dict(title=view["name"] or "Delta Cup", subtitle=subtitle, next=up_next(view),
-                    stage1={"teams": [dict(name=r["name"], rounds=r["rounds"], wins=r["firsts"], cores=r["cores"],
-                                           order=r["place"], live=r["name"] in live_teams)
-                                      for r in view["standings"]]},
-                    stage2=view["bracket"])
 
-
-MATCH_NAMES = {"PI": "Spire play-in", "US1": "Upper semifinal 1", "US2": "Upper semifinal 2", "UF": "Upper final",
-               "LR1a": "Lower round 1 A", "LR1b": "Lower round 1 B", "LR2a": "Lower round 2 A",
-               "LR2b": "Lower round 2 B", "LS": "Lower semifinal", "LF": "Lower final", "GF": "Grand final"}
-
-
-def phase_label(phase):
-    if phase.startswith("stage1_round"):
-        return "Stage 1 · Round " + phase[-1]
-    return {"playin": "Spire play-in", "stage2": "Stage 2", "done": "Final results"}.get(phase, "")
-
-
-def up_next(view):
-    """Headline chip: the match on stream, else what is playing, else what is next."""
-    def name(m):
-        label = MATCH_NAMES.get(m["id"], m["id"])
-        return label + (f" · Game {m['game']}" if m.get("series", 1) > 1 and m["status"] != "done" else "")
-    stage1 = [dict(lobby, round=r["round"]) for r in view["rounds"] for lobby in r["lobbies"]]
-    stage2 = [dict(m, id=mid) for mid, m in view["bracket"].items()]
-    for m in stage2:
-        if m["live"] and m["status"] != "done":
-            return {"label": "Live: " + name(m), "time": ""}
-    for lobby in stage1:
-        if lobby["live"] and lobby["status"] != "done":
-            return {"label": f"Live: Round {lobby['round']} · Lobby {lobby['lobby']}", "time": ""}
-    for status, word in (("live", "Live"), ("ready", "Next")):
-        lobby = next((x for x in stage1 if x["status"] == status), None)
-        if lobby:
-            return {"label": f"{word}: Stage 1 · Round {lobby['round']}", "time": ""}
-        m = next((x for x in stage2 if x["status"] == status), None)
-        if m:
-            return {"label": f"{word}: " + name(m), "time": ""}
-    # Seated but waiting on First Selection: still the next series to play.
-    m = next((x for x in stage2 if x["status"] == "waiting" and x["a"] and x["b"]), None)
-    if m:
-        return {"label": "Next: " + name(m), "time": ""}
-    return {"label": "Final results" if view["phase"] == "done" else "", "time": ""}
-
-
-ACTIONS = {"import", "start", "step", "result", "void", "recreate", "live", "unmatched"}
-PUBLIC = {"/v1/health", "/v1/event", "/event.js"}
+ACTIONS = {"import", "times", "start", "step", "result", "void", "recreate", "live", "unmatched"}
+PUBLIC = {"/v1/health", "/v1/event", "/v1/voyagers"}
 FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "style.css"}
 
 
+# These services are installed separately. Keep the same limits on both.
+class LimitedHTTPServer(ThreadingHTTPServer):
+    per_address = 20
+    total_limit = 200
+    read_limit = 10
+
+    def __init__(self, *args, **kwargs):
+        self.guard = threading.Lock()
+        self.active = {}
+        self.reading = {}
+        super().__init__(*args, **kwargs)
+
+    def get_request(self):
+        try:
+            return super().get_request()
+        except OSError as exc:
+            if exc.errno in (errno.EMFILE, errno.ENFILE):
+                time.sleep(0.2)
+            raise
+
+    def verify_request(self, request, address):
+        # Reserve before ThreadingHTTPServer starts a worker.
+        with self.guard:
+            if len(self.active) >= self.total_limit:
+                return False
+            if (not ipaddress.ip_address(address[0]).is_loopback
+                    and sum(ip == address[0] for ip in self.active.values()) >= self.per_address):
+                return False
+            self.active[request] = address[0]
+            self.reading[request] = time.monotonic() + self.read_limit
+            return True
+
+    def shutdown_request(self, request):
+        with self.guard:
+            self.active.pop(request, None)
+            self.reading.pop(request, None)
+        super().shutdown_request(request)
+
+    def input_complete(self, request):
+        # Match allocation and bracket actions can take longer than input.
+        with self.guard:
+            return time.monotonic() < self.reading.pop(request, 0)
+
+    def service_actions(self):
+        now = time.monotonic()
+        with self.guard:
+            for request, deadline in list(self.reading.items()):
+                if now >= deadline:
+                    del self.reading[request]
+                    try:
+                        request.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            pass  # Client disconnected or the input deadline closed the socket.
+
     def log_message(self, *_):
         pass  # Never put headers, query strings, or request bodies into access logs.
 
@@ -676,8 +858,11 @@ class Handler(BaseHTTPRequestHandler):
         app = self.server.app
         public = not post and path in PUBLIC
         try:
-            if path.startswith("/v1/admin/"):
-                app.authorize(self.client_address[0], self.headers.get("Authorization", ""))
+            caster = path.startswith("/v1/caster/")
+            if caster or path.startswith("/v1/admin/"):
+                forwarded = self.headers.get_all("X-Forwarded-For", [""])[-1]
+                app.authorize(auth_address(self.client_address[0], forwarded),
+                              self.headers.get("Authorization", ""), caster)
             if post:
                 action = path.removeprefix("/v1/admin/")
                 if not path.startswith("/v1/admin/") or action not in ACTIONS:
@@ -691,7 +876,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise Error(413, "Request body is too large")
                 if size and self.headers.get_content_type() != "application/json":
                     raise Error(415, "Expected application/json")
-                data = read_json(self.rfile.read(size)) if size else {}
+                raw = self.rfile.read(size)
+                if not self.server.input_complete(self.connection):
+                    return
+                if len(raw) != size:
+                    raise Error(400, "Incomplete body")
+                data = read_json(raw) if size else {}
                 if not isinstance(data, dict):
                     raise Error(400, "Expected a JSON object")
                 result = app.action(action, data)
@@ -700,13 +890,12 @@ class Handler(BaseHTTPRequestHandler):
                     result = app.integrity(path.removeprefix("/v1/admin/integrity/"))
             elif path == "/v1/health":
                 result = {"ok": True}
-            elif path in ("/v1/event", "/event.js", "/v1/admin/event"):
+            elif path == "/v1/voyagers":
                 with app.lock:
-                    result = app.view(path == "/v1/admin/event")
-                    if path == "/event.js":
-                        script = "window.DELTA_CUP = " + json.dumps(app.broadcast(result)) + ";\n"
-                        self.send(200, script.encode(), "application/javascript; charset=utf-8", public)
-                        return
+                    result = app.voyagers()
+            elif path in ("/v1/event", "/v1/admin/event", "/v1/caster/event"):
+                with app.lock:
+                    result = app.view(path == "/v1/admin/event", path == "/v1/caster/event")
             elif path in FILES:
                 file = STATIC / FILES[path]
                 if not file.is_file():
@@ -729,6 +918,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(status, json.dumps(result).encode(), "application/json; charset=utf-8", public)
 
     def do_GET(self):
+        if not self.server.input_complete(self.connection):
+            return
         self.handle_api(False)
 
     def do_POST(self):
@@ -747,7 +938,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     app = Bracket(os.environ)
     stop = threading.Event()
-    with ThreadingHTTPServer(("", int(os.getenv("BRACKET_PORT", "7798"))), Handler) as server:
+    with LimitedHTTPServer(("", int(os.getenv("BRACKET_PORT", "7798"))), Handler) as server:
         server.app = app
         thread = threading.Thread(target=scan_loop, args=(app, stop), daemon=True)
         thread.start()

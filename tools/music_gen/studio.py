@@ -102,17 +102,7 @@ def gm(notes, prog, secs, bank=0, reverb=False):
     y = np.zeros((int(secs * SR), 2), "float32"); L = min(len(x), len(y)); y[:L] = x[:L]; return y
 
 # ---------------------------------------------------------------- synths
-@njit(cache=True)
-def _saw(f, ph, sr):
-    y = np.empty(len(f)); p = ph
-    for i in range(len(f)):
-        d = f[i] / sr; p += d
-        if p >= 1: p -= 1
-        v = 2 * p - 1
-        if p < d: t = p / d; v -= t + t - t * t - 1
-        elif p > 1 - d: t = (p - 1) / d; v -= t * t + t + t + 1
-        y[i] = v
-    return y
+
 @njit(cache=True)
 def _svf(x, fc, q, sr, mode):
     y = np.empty(len(x)); a = 0.; b = 0.; k = 1 / q
@@ -129,39 +119,10 @@ def hp(x, fc, q=.707): return lp(x, fc, q, 1)
 def env(L, a, d, s, r):
     t = np.arange(L) / SR; e = np.where(t < a, t / max(a, 1e-4), s + (1 - s) * np.exp(-(t - a) / d))
     R = min(int(r * SR), L); e[-R:] *= np.linspace(1, 0, R) ** 1.5; return e
-def saws(m, dur, voices=7, det=.12, a=.005, d=.3, s=.7, r=.12, fc=2500, fenv=0, fd=.25, q=.8, width=.9, sub=0., drive=0.):
-    """Detuned saw stack through a swept low-pass; stereo."""
-    L = int((dur + r) * SR); t = np.arange(L) / SR; out = np.zeros((L, 2))
-    for i in range(voices):
-        u = 0 if voices == 1 else 2 * i / (voices - 1) - 1
-        f = hz(m + det * u + .015 * np.sin(2 * np.pi * (.3 + .13 * i) * t + i)); y = _saw(f, rng.random(), SR)
-        p = u * width * (1 if i % 2 else -1); out[:, 0] += y * np.sqrt((1 - p) / 2); out[:, 1] += y * np.sqrt((1 + p) / 2)
-    out /= np.sqrt(voices)
-    if sub: out += sub * np.sin(2 * np.pi * hz(m - 12) * t)[:, None]
-    if drive: out = np.tanh(out * (1 + drive)) / np.tanh(1 + drive)
-    c = np.clip(fc + fenv * np.exp(-t / fd), 30, 18000)
-    return (lp(out, c, q) * env(L, a, d, s, r)[:, None]).astype("float32")
 def sine(m, dur, a=.01, r=.1, drive=0., d=9., s=1.):
     L = int((dur + r) * SR); y = np.sin(2 * np.pi * hz(m) * np.arange(L) / SR)
     if drive: y = np.tanh(y * drive) / np.tanh(drive)
     return (y * env(L, a, d, s, r)).astype("float32")
-def bell(m, dur, bright=1.6, ratio=3.5, d=.6):
-    """Glassy two-operator FM pluck."""
-    L = int(dur * SR); t = np.arange(L) / SR; f = hz(m)
-    y = np.sin(2 * np.pi * f * t + bright * np.exp(-t / (d * .35)) * np.sin(2 * np.pi * f * ratio * t)) + .3 * np.sin(4 * np.pi * f * 1.001 * t) * np.exp(-t / d)
-    return (y * np.exp(-t / d) * np.minimum(1, t / .002) * np.minimum(1, (dur - t) / .02)).astype("float32")
-def kick(f_hi=170, f_lo=47, dec=.32, click=.35, dur=.55):
-    t = np.arange(int(dur * SR)) / SR; f = f_lo + (f_hi - f_lo) * np.exp(-t / .028)
-    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / dec) * np.minimum(1, (dur - t) / .05)
-    c = hp(rng.standard_normal(len(t)), 2500) * np.exp(-t / .004) * click; return np.tanh(1.6 * (y + c)).astype("float32")
-def snare(tone=190, dec=.16, noise=.8, dur=.5):
-    t = np.arange(int(dur * SR)) / SR; b = np.sin(2 * np.pi * (tone * t + 1.2 * np.exp(-t / .012))) * np.exp(-t / .09)
-    w = rng.standard_normal((len(t), 2)); w = hp(lp(w, 9500), 900) * np.exp(-t / dec)[:, None] * noise
-    return (np.tanh(1.5 * (b[:, None] * .8 + w * .7)) * np.minimum(1, (dur - t) / .03)[:, None]).astype("float32")
-def hat(dec=.035, dur=.2, f=7500):
-    t = np.arange(int(dur * SR)) / SR; w = hp(hp(rng.standard_normal((len(t), 2)), f), f) * np.exp(-t / dec)[:, None]; return (w * .5 * np.minimum(1, (dur - t) / .02)[:, None]).astype("float32")
-def riser(dur, lo=300, hi=9000, g=.4):
-    L = int(dur * SR); u = np.linspace(0, 1, L); w = rng.standard_normal((L, 2)); return (lp(w, lo * (hi / lo) ** u, 1.4, 2) * (u ** 2.2 * g * np.minimum(1, (1 - u) * 40))[:, None]).astype("float32")
 def boom(dur=3.5, f=38, g=1.):
     t = np.arange(int(dur * SR)) / SR; y = np.sin(2 * np.pi * np.cumsum(f + 55 * np.exp(-t / .07)) / SR) * np.exp(-t / (dur * .28)); return (np.tanh(1.8 * y) * g * np.minimum(1, (dur - t) / .2)).astype("float32")
 
@@ -175,19 +136,6 @@ def ir(sec=2.4, dark=4500, pre=.02, seed=1):
     y = np.concatenate([np.zeros((int(pre * SR), 2)), y]); return y / np.sqrt((y ** 2).sum(0).mean())
 def rev(x, h, wet=.25):
     w = np.stack([fftconvolve(x[:, c], h[:, c])[:len(x)] for c in (0, 1)], 1); return (x + wet * hp(w.astype("float32"), 160)).astype("float32")
-def delay(x, t, fb=.4, wet=.25, fc=3500):
-    d = int(t * SR); out = x.copy(); y = lp(x, fc)
-    for k in range(1, 7):
-        y = y[:, ::-1] * (fb if k > 1 else 1); 
-        if k * d >= len(x): break
-        out[k * d:] += wet * y[:-k * d]
-    return out
-def duck(L, times, depth=.7, rel=.22):
-    g = np.ones(L); t = np.arange(int(rel * 3 * SR)) / SR; c = 1 - depth * np.exp(-(t / rel) ** 1.6) * np.minimum(1, t / .004)
-    for q in times:
-        i = int(q * SR); k = min(len(c), L - i)
-        if k > 0: g[i:i + k] = np.minimum(g[i:i + k], c[:k])
-    return g[:, None].astype("float32")
 @njit(cache=True)
 def _follow(e, a, r):
     y = np.empty(len(e)); s = 0.

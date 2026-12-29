@@ -366,6 +366,20 @@ func (s *service) swapMission(w http.ResponseWriter, r *http.Request) error {
 		}
 		now := s.now().Unix()
 		day := s.prog.day(now)
+		period := daily[i].Period
+		// Completed missions from an older deal are hidden but still occupy their IDs.
+		if period != day {
+			if e = rowsOf(tx, func(r *sql.Rows) error {
+				var id string
+				if err := r.Scan(&id); err != nil {
+					return err
+				}
+				have = append(have, id)
+				return nil
+			}, "SELECT mission FROM missions WHERE account_id=? AND channel=? AND kind='daily' AND period=? AND done_at<>0", a.ID, channel, period); e != nil {
+				return e
+			}
+		}
 		next := deal(s.prog.Missions.Daily, 1, fmt.Sprint(a.ID, channel, "swap", day, ":", left), have)
 		if len(next) == 0 {
 			return fail(409, "no_mission", "You have every daily mission already.")
@@ -373,7 +387,7 @@ func (s *service) swapMission(w http.ResponseWriter, r *http.Request) error {
 		if _, e = tx.Exec("DELETE FROM missions WHERE account_id=? AND channel=? AND kind='daily' AND period=? AND mission=?", a.ID, channel, daily[i].Period, input.Mission); e != nil {
 			return e
 		}
-		if _, e = tx.Exec("INSERT INTO missions(account_id,channel,kind,period,mission) VALUES(?,?,'daily',?,?)", a.ID, channel, day, next[0]); e != nil {
+		if _, e = tx.Exec("INSERT INTO missions(account_id,channel,kind,period,mission) VALUES(?,?,'daily',?,?)", a.ID, channel, period, next[0]); e != nil {
 			return e
 		}
 		_, e = tx.Exec("INSERT INTO progress_ledger(account_id,channel,kind,ref,at) VALUES(?,?,'swap',?,?)", a.ID, channel, fmt.Sprintf("%d:%s", day, input.Mission), now)
@@ -481,10 +495,11 @@ func (s *service) advanceMissions(tx *sql.Tx, a account, channel, world string, 
 
 // ------------------------------------------------------------------ skins
 
-// everyCosmetic is true for the Creator: every cosmetic of any kind and
-// tier, without a list to keep up to date. Any new kind must ask this too.
+// everyCosmetic is true for the Creator and for accounts with All Cosmetics
+// turned on (admin page): every cosmetic of any kind and tier, without a list
+// to keep up to date. Any new kind must ask this too.
 func (st progressState) everyCosmetic(channel string) bool {
-	return !(channel == "dev" && st.AsNew) && st.hasBadge("creator")
+	return !(channel == "dev" && st.AsNew) && (st.AllCosmetics || st.hasBadge("creator"))
 }
 
 // skinsOf lists the skins the account can wear: bought or given ones, and
@@ -506,8 +521,8 @@ func (s *service) skinsOf(q queryAll, a account, st progressState, channel strin
 	}
 	out := []string{}
 	for _, k := range s.prog.Skins {
-		// Testers wear every skin on DEV, to test them. The Creator has every
-		// cosmetic everywhere, later ones included.
+		// Testers wear every skin on DEV, to test them. The Creator and
+		// All Cosmetics accounts have every one everywhere, later ones included.
 		if given[k.ID] || st.everyCosmetic(channel) || channel == "dev" && st.everything(channel) || k.Tier == 0 && k.Season == "" && s.prog.Mastery.rank(mastery[k.Voyager]) >= s.prog.Mastery.SkinRank {
 			out = append(out, k.ID)
 		}
@@ -595,8 +610,8 @@ func (s *service) wearSkin(w http.ResponseWriter, r *http.Request) error {
 	})
 }
 
-// buySkin spends Credits, which are only ever earned by playing, on a basic
-// skin.
+// buySkin spends Credits, which come from playing or from returned skins, on
+// a basic skin.
 func (s *service) buySkin(w http.ResponseWriter, r *http.Request) error {
 	var input struct{ Skin string }
 	if e := body(w, r, &input); e != nil {
@@ -663,12 +678,16 @@ func (s *service) rewards(q queryAll, a account, st progressState, channel strin
 	if e != nil {
 		return nil, e
 	}
+	returns, e := s.returnsOf(q, a, channel)
+	if e != nil {
+		return nil, e
+	}
 	now := s.now().Unix()
 	return map[string]any{
-		"styles": styles, "season": season,
+		"styles": styles, "season": season, "store": s.storeReply(channel),
 		"mastery": map[string]any{"xp": mastery, "ranks": s.prog.Mastery.Ranks, "skin_rank": s.prog.Mastery.SkinRank, "rewards": s.prog.Mastery.Rewards},
 		"missions": map[string]any{"daily": daily, "weekly": weekly, "daily_xp": s.prog.Missions.DailyXP, "weekly_keys": s.prog.Missions.WeeklyKeys, "swaps": swaps,
 			"day_ends": (s.prog.day(now)+1)*86400 + int64(s.prog.DayStarts)*3600, "week_ends": s.prog.weekEnds(now)},
-		"skins": map[string]any{"all": s.prog.skinIDs(), "season_only": s.prog.seasonSkins(), "owned": owned, "worn": worn, "credits": s.prog.SkinCredits},
+		"skins": map[string]any{"all": s.prog.skinIDs(), "season_only": s.prog.seasonSkins(), "owned": owned, "worn": worn, "credits": s.prog.SkinCredits, "returns": returns},
 	}, nil
 }

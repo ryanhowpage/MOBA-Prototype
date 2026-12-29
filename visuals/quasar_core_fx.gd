@@ -32,6 +32,7 @@ class Hole extends MeshInstance3D:
 ## for `life` seconds, in `colors`: the outer glow, the disc, the hottest light.
 ## `look` sets the shader's open, shut, face, lean, speed and power.
 static func open(root: Node3D, at: Vector3, wide: float, colors: Array, life: float, look := {}) -> Hole:
+	colors = SkinKit.toned_all(colors)
 	if _quad == null:
 		_quad = QuadMesh.new()
 		_quad.size = Vector2(1, 1)

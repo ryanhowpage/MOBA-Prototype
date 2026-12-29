@@ -41,6 +41,8 @@ func _searching() -> int:
 func _queued_text(n: int) -> String:
 	if client.queue_mode() != mode:
 		return super._queued_text(n)
+	if client.unranked().get("server_starting", false) and not client.unranked().get("server_free", true):
+		return "%d player%s searching. Every server is busy, so another one is starting for you. That takes a few minutes. You can play vs bots or use the Practice Range while you wait." % [n, "" if n == 1 else "s"]
 	if not client.unranked().get("server_free", true):
 		return "%d player%s searching. The server is busy, so your match starts when it is free. You can play vs bots or use the Practice Range while you wait." % [n, "" if n == 1 else "s"]
 	return super._queued_text(n)

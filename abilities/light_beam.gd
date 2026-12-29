@@ -50,12 +50,12 @@ func _ready() -> void:
 		fx_style = FxCatalog.key_for(caster, ability)
 	global_position = Vector3(start.x, 0.0, start.z)
 	if AbilityFx.enabled():
-		var rec := FxCatalog.recipe(fx_style, "laser")
+		var rec := FxCatalog.recipe(fx_style, "laser", self)
 		_col = rec.color
 		_accent = rec.accent
 		if delay > 0.0 and not flash_only:
 			_build_telegraph()
-			var kit := FxKit.of(rec.key)
+			var kit := FxKit.for_rec(rec)
 			if kit != null:
 				kit.dress(self, self, rec)
 
@@ -96,7 +96,7 @@ func _fire() -> void:
 	# The cast's main beam sounds its own shot, offline and on a client's copy
 	# (its branches come out at once and stay quiet).
 	if delay > 0.0 and not flash_only and Game.viewer_sees_landing(team, start):
-		Audio.play_landing(fx_style, start)
+		Audio.play_landing(fx_style, start, team)
 	if not visual_only and not flash_only:
 		if branches and ability != null and ability.kind == "laser":
 			LoreBondsA.bend_laser(self)
@@ -115,8 +115,9 @@ func _fire() -> void:
 			a = muzzle
 			b.y = a.y  # level, as the gun points
 			w = GunShots.bore(gun) * 1.5
-		var kit := FxKit.of(fx_style)
-		if kit != null and kit.lit(self, a, b, w, FxCatalog.recipe(fx_style, "laser")):
+		var rec := FxCatalog.recipe(fx_style, "laser", self)
+		var kit := FxKit.for_rec(rec)
+		if kit != null and kit.lit(self, a, b, w, rec):
 			return
 		AbilityFx.beam(a, b, _col, FADE, w)
 		if not flash_only:

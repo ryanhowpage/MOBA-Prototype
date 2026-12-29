@@ -101,7 +101,7 @@ func _process(_delta: float) -> void:
 		_hp[key] = u.hp
 		if last == null or u.hp >= float(last) - 0.5:
 			continue
-		if now < int(_next_hit.get(key, 0)):
+		if not AbilityFx.viewer_sees(u) or now < int(_next_hit.get(key, 0)):
 			continue
 		_next_hit[key] = now + int(HIT_GAP * 1000.0)
 		var id := NpcFx.model_of(u)

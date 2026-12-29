@@ -13,13 +13,12 @@ signal team_buff_pressed(index)
 ## Right-click (or right-drag) on the minimap: move to world point `p`.
 signal minimap_move(p, fresh)
 
+var _mouse_retired := false
 var champ = null
-## The opponent, set by main.gd. The scoreboard lists every champion, so the
-## HUD itself no longer needs it.
-var enemy = null
 ## Set by net/client_world.gd in an online match: the server restarts the
 ## match itself, so the R and F1 hints change.
 var online := false
+var lesson_match := false  ## Stays true when the lesson opens up to normal play.
 
 var _top: TopBar
 ## Settings > Camera: ally portraits (above the minimap or on a screen edge), edge arrows.
@@ -44,7 +43,12 @@ var _combo_flashes := {}
 ## Combo hits seen so far per bond name, to call out new ones.
 var _bond_fires := {}
 var _post_game: PostGameScreen
+var _surrender_notice := []
 var _objective_status := Label.new()
+## Seconds the G prompt shows after your team stores a Signal Cell.
+const SIGNAL_HINT_SECONDS := 10.0
+var _signals_seen := 0
+var _signal_hint_until := 0.0
 var _recall: ProgressBar
 var _help_scroll := ScrollContainer.new()
 var _controls_top := HELP_TOP
@@ -60,6 +64,7 @@ var _talents: TalentPicker
 var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
+var _ordnance_enabled := false
 var _river_current: Label
 ## 5v5: the relic pick window (your relic itself sits in the item grid's
 ## relic slot, ui/inventory_bar.gd).
@@ -123,6 +128,9 @@ const FEED_MIN_WIDTH := 320.0
 const FEED_CENTER_Y := 0.3
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
+## The open shop ends above the item grid and the Quick Buy bar on top of it:
+## the bar hides when the shop touches it.
+const SHOP_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 6.0 + QuickBuyBar.HEIGHT + 2.0
 
 
 func _ready() -> void:
@@ -204,6 +212,7 @@ func _ready() -> void:
 		_bond_banner.hide()
 		_place_feed())
 	Game.bond_callout.connect(_on_bond_callout)
+	add_child(KillFlash.new())
 	_feed = KillFeed.new()
 	add_child(_feed)
 	_place_feed()
@@ -232,6 +241,8 @@ func _ready() -> void:
 		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
 		_buffs.visibility_changed.connect(_place_feed)
+		_talents.visibility_changed.connect(_sync_ordnance)
+		_stat_points.visibility_changed.connect(_sync_ordnance)
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
 		_relic_picker.visibility_changed.connect(_place_feed)
@@ -296,7 +307,11 @@ func _ready() -> void:
 	_help_box.minimum_size_changed.connect(_place_feed)
 	_help_scroll.visibility_changed.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
-	_load_help_state()
+	if FirstMatches.current != 1:
+		_load_help_state()
+	else:
+		# The Next Step card stands in for the Basics reminder.
+		_set_help_expanded(false)
 	# Settings > Camera: the alert key hint shows only while that option is on.
 	Display.camera_option_changed.connect(_on_camera_option_changed)
 
@@ -306,7 +321,7 @@ func _ready() -> void:
 	_shop.visible = false
 	add_child(_shop)
 	# Down to just above the item bar; _fit_shop keeps it under the score bar.
-	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -210)
+	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -SHOP_BOTTOM)
 	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
@@ -314,12 +329,19 @@ func _ready() -> void:
 	_load_shop_size()
 	_quick_buy = QuickBuyBar.new()
 	_quick_buy.shop = _shop
+	_quick_buy.recap = _death_recap
 	# The talent and stat pickers sit in the same spot: the strip waits for them.
 	_quick_buy.blockers = [_talents, _stat_points, _relic_picker]
 	add_child(_quick_buy)
 	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
+	if FirstMatches.current > 0 and Game.practice == null and not online:
+		_refresh_side_panels()
+		var guide := FirstMatchGuide.new()
+		guide.hud = self
+		guide.champ = champ
+		add_child(guide)
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()
@@ -363,8 +385,13 @@ func _ready() -> void:
 ## or a click elsewhere frees it, coming back confines it again) and when the
 ## match ends and the HUD goes (menus, Voyager select).
 ## MouseFence keeps renewing it in fullscreen, where Windows can drop it.
+func retire_mouse() -> void:
+	_confine_mouse(false)
+	_mouse_retired = true
+
+
 func _confine_mouse(on: bool) -> void:
-	if DisplayServer.get_name() == "headless":
+	if _mouse_retired or DisplayServer.get_name() == "headless":
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED if on else Input.MOUSE_MODE_VISIBLE
 
@@ -392,6 +419,8 @@ func _place_top_corners() -> void:
 	_objectives.position.y = 8.0 + drop
 	if _buffs != null:
 		_buffs.position.y = 150.0 + drop
+		_fit_choices(_talents)
+		_fit_choices(_stat_points)
 	var buttons_drop := bar.y if _corner.get_combined_minimum_size().x > room else 0.0
 	_corner.position.y = 10.0 + buttons_drop
 	_controls_top = maxf(HELP_TOP + buttons_drop, bar.y + 8.0 if HELP_WIDTH > room else HELP_TOP)
@@ -525,6 +554,7 @@ func controls_sections() -> Array:
 			["Tap %s" % _k("ping"), "Quick Ping (Ping An Enemy To Track It)"],
 			["Alt + Left-Click", "Tell Your Team An Ability, Item Or Timer"],
 			[_k("chat_team"), "Team Chat"], [_k("chat_all"), "All Chat"],
+			["Tab In Chat", "Switch To All, Or The Friend Who Wrote To You"],
 			["Click A Name", "Mute In Chat"], [_k("scoreboard") + " (Hold)", "Scoreboard"],
 			[_k("surrender"), "Surrender Vote / Yes"], [_k("surrender_no"), "Vote No"],
 			[_k("main_menu"), "Menu: Settings, Key Bindings, %s, Leave" % ("Pause" if online else "Change Voyager")],
@@ -585,9 +615,8 @@ func _refresh_side_panels() -> void:
 	if _help_box.visible != help_on:
 		_help_box.visible = help_on
 		_sync_help_box()
-	for c in [_objectives]:
-		if c != null and is_instance_valid(c):
-			c.visible = not _overlay_open
+	if is_instance_valid(_objectives):
+		_objectives.visible = not _overlay_open and not FirstMatches.hides("timers")
 	if _corner != null:
 		_corner.visible = not _overlay_open
 		_controls_button.visible = not Game.game_over
@@ -677,6 +706,22 @@ func _fit_choices(picker: Control) -> void:
 	picker.scale = Vector2.ONE * clampf(fit, 0.01, 1.0)
 	picker.pivot_offset = Vector2(0.0, picker.size.y)
 	picker.position = Vector2(x, screen.y - bottom - picker.size.y)
+	if _ordnance_enabled:
+		var rect := picker.get_global_rect()
+		var bar := _buffs.get_global_rect()
+		if rect.intersects(bar):
+			var span := _announcement_span(bar.end.x + 8.0, screen.x - 8.0, rect.position.y, rect.end.y)
+			if span.y - span.x >= rect.size.x:
+				picker.position.x = span.x
+		_sync_ordnance()
+
+
+## If neither side has room, give the open choice exclusive use of the space.
+func _sync_ordnance() -> void:
+	var bar := _buffs.get_global_rect()
+	_buffs.visible = _ordnance_enabled and not _overlay_open \
+			and not (_talents.visible and bar.intersects(_talents.get_global_rect())) \
+			and not (_stat_points.visible and bar.intersects(_stat_points.get_global_rect()))
 
 
 func _place_bottom(c: Control, base: Vector2, x: float, fit: float) -> void:
@@ -971,6 +1016,8 @@ func _update_death_recap(dead: bool) -> void:
 	# and the ally portraits and minimap.
 	var span := _announcement_span(8.0, screen.x - 8.0, bottom - h, bottom)
 	for c: Control in [_talents, _stat_points, _quick_buy]:
+		if c == _quick_buy and p.open:
+			continue
 		if c.is_visible_in_tree() and c.get_global_rect().end.y > bottom - h and c.get_global_rect().position.y < bottom:
 			span.x = maxf(span.x, c.get_global_rect().end.x + 8.0)
 	if p.open:
@@ -1092,7 +1139,7 @@ func _fit_shop() -> void:
 			cols -= 1
 	_shop.set_columns(cols)
 	var top := TopBar.bar_size().y + 4.0
-	var bottom := minf(-210.0, _minimap.offset_top)
+	var bottom := minf(-SHOP_BOTTOM, _minimap.offset_top)
 	var room := screen.y + bottom - top
 	var height := clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
 	if _shop_height > 0.0:
@@ -1135,11 +1182,6 @@ func _load_shop_size() -> void:
 		return
 	_shop_cols = clampi(int(Display.setting(cfg, "shop", "columns", 0)), 0, ShopPanel.MAX_COLUMNS)
 	_shop_height = maxf(0.0, float(Display.setting(cfg, "shop", "height", 0.0)))
-
-
-## Back to the default shop size (the shop's Reset Size button, double-click on an edge).
-func reset_shop_size() -> void:
-	_on_shop_resize_dragged(0, 0.0, true)
 
 
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
@@ -1186,7 +1228,12 @@ func _process(_delta: float) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
-		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
+		var enabled: bool = not FirstMatches.hides("ordnance") and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
+		if enabled != _ordnance_enabled:
+			_ordnance_enabled = enabled
+			_fit_choices(_talents)
+			_fit_choices(_stat_points)
+		_sync_ordnance()
 	_update_bonds(_delta)
 	_watch_quest()
 	var dead: bool = not champ.alive and not Game.game_over
@@ -1201,11 +1248,20 @@ func _process(_delta: float) -> void:
 			_place_feed()
 	_respawn.visible = dead
 	_update_death_recap(dead)
-	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
-	if is_instance_valid(champ.carried_cell):
-		var cell = champ.carried_cell
-		var action := "plant" if cell.kind == "signal" else "use at a ruin, allied tower or fountain"
-		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), maxi(0, ceili(cell.time_left)), Keybinds.labels("interact"), action]
+	var status := ""
+	if champ.is_channeling():
+		status = champ.channel_label
+	elif champ.alive and not champ.is_recalling():
+		var action := TeamCells.action_at(champ)
+		var cell_use := TeamCells.prompt(action)
+		var signals := TeamCells.stored(champ.team, "signal")
+		if signals > _signals_seen:
+			_signal_hint_until = Game.match_time + SIGNAL_HINT_SECONDS
+		_signals_seen = signals
+		# A beacon can go down almost anywhere: say so only for a while.
+		if cell_use != "" and (action.action != "plant" or Game.match_time < _signal_hint_until):
+			status = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
+	_objective_status.text = status
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = champ.recall_duration()
@@ -1243,6 +1299,15 @@ func _connect_team_systems() -> void:
 	ts.buff_started.connect(func(t, b, who, point):
 		if b.id != "supply_pod" or Game.viewer_sees_landing(t, point):
 			notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
+	ts.cell_stored.connect(func(t, kind, count, kept):
+		if t == Game.viewer_team():
+			notice(TeamCells.stored_notice(kind, count, kept), TeamCells.color(kind)))
+	ts.cell_spent.connect(func(who, action):
+		if who.team == Game.viewer_team():
+			notice(TeamCells.spent_notice(who, action), TeamCells.color("signal" if action == "plant" else "power")))
+	ts.cell_missed.connect(func(who, kind):
+		if who == Game.player:
+			notice(TeamCells.missed_notice(kind), TeamCells.color(kind)))
 	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 
@@ -1299,9 +1364,6 @@ func _update_bonds(delta: float) -> void:
 		_bond_fires[r[0]] = fires
 		if seen >= 0 and fires > seen:
 			_combo_flashes[r[0]] = 1.2
-			if r[1] == "combo":
-				notice("%s!" % r[0], BondBar.GOLD)
-				Audio.play_ui("ui_confirm", -4.0)
 	var had_bonds := _bonds.visible and _bonds.get_child_count() > 0
 	_bonds.show_rows(rows, _combo_flashes)
 	if _respawn.visible and had_bonds != _bonds.visible:
@@ -1325,8 +1387,6 @@ func ping_wheel_open() -> bool:
 	return _ping_wheel != null and _ping_wheel.visible
 
 
-## World point under screen point `m` if it is over the minimap, else null
-## (so a ping can be dropped on the minimap).
 ## The ally whose portrait or off-screen arrow is under
 ## screen point `m`, or null. Global abilities (Lagrange's W and R) aim there.
 func ally_under(m: Vector2):
@@ -1341,6 +1401,8 @@ func ally_under(m: Vector2):
 	return null
 
 
+## World point under screen point `m` if it is over the minimap, else null
+## (so a ping can be dropped on the minimap).
 func minimap_point(m: Vector2):
 	if _minimap == null or not _minimap.visible or not _minimap.get_global_rect().has_point(m):
 		return null
@@ -1363,7 +1425,7 @@ func announce_under(m: Vector2) -> Dictionary:
 	if _objectives != null and _objectives.is_visible_in_tree():
 		var label := _objectives.label_at(_objectives.get_global_transform().affine_inverse() * m)
 		if label != "":
-			return {"kind": SmartPings.OBJECTIVE, "index": 0, "label": label}
+			return {"kind": SmartPings.OBJECTIVE, "index": 0, "label": SmartPings.objective_request(champ, label)}
 	return {}
 
 
@@ -1371,7 +1433,6 @@ func _on_ping_shown(ping: Dictionary) -> void:
 	notice(Pings.feed_text(ping), Pings.type_info(ping.type).color)
 
 
-## Short message in the centered feed, e.g. why G did nothing.
 ## Announces the utility quest's completion reward in the feed when the quest
 ## item turns into its upgrade. Reads the inventory, so it works online too.
 func _watch_quest() -> void:
@@ -1393,8 +1454,17 @@ func freeze_scores() -> void:
 	_scores.freeze()
 
 
+## Short message in the centered feed, e.g. why G did nothing.
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
-	if _feed != null and text != "":
+	if text == "":
+		return
+	if is_instance_valid(_post_game):
+		_post_game.show_notice(text, col)
+	elif text.ends_with(" team surrendered."):
+		# The deciding notice precedes match_ended. Do not carry a much
+		# earlier elimination through to the results of a three-team game.
+		_surrender_notice = [text, col, Time.get_ticks_msec()]
+	if _feed != null:
 		_feed.add_line(text, col)
 
 
@@ -1428,14 +1498,6 @@ func open_playtest_note() -> void:
 			notice("You can send another playtest note in %d s." % ceili(left), Color(1.0, 0.8, 0.6))
 			return
 	_note.open(PlaytestNote.capture(get_viewport()))
-
-
-func playtest_note_open() -> bool:
-	return _note != null and _note.is_open()
-
-
-func chat_open() -> bool:
-	return _chat != null and _chat.is_open()
 
 
 ## A chat line from the server (net/client_world.gd), ours included.
@@ -1530,7 +1592,9 @@ func minimap_busy() -> bool:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
+	if _portraits != null and _portraits.visible and _portraits._has_point(_portraits.get_global_transform().affine_inverse() * m):
+		return true
+	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	if _quick_buy != null and _quick_buy.mouse_over(m):
@@ -1601,6 +1665,8 @@ func _on_slot_dropped(from: int, to: int) -> void:
 func _on_match_ended(winner_team: int) -> void:
 	_shop.hide()
 	_help_box.hide()
+	if champ != null and is_instance_valid(champ) and Game.practice == null and not lesson_match:
+		FirstMatches.finish(champ.data.resource_path.get_file().get_basename())
 	_show_post_game(winner_team)
 
 
@@ -1641,6 +1707,8 @@ func _show_post_game(winner_team: int) -> void:
 		if not net.replaying and not net.spectating and net.queue_mode() == RankedMatch.RANKED:
 			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
 	_post_game.reporting = Reports.look(net)
+	if not online and FirstMatches.current > 0:
+		_post_game.next_match = FirstMatches.stage()
 	if net != null:
 		for r: Dictionary in rows:
 			for u in Game.units:
@@ -1665,6 +1733,8 @@ func _show_post_game(winner_team: int) -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
 	add_child(_post_game)
+	if not _surrender_notice.is_empty() and Time.get_ticks_msec() - _surrender_notice[2] < 3000:
+		_post_game.show_notice(_surrender_notice[0], _surrender_notice[1])
 	# The Top Plays hide the HUD (ClientWorld.open_clips): what belongs to the
 	# results moves to a layer of its own.
 	if net != null and not net.replaying and (net.top_plays_coming or not net.top_plays.is_empty()):

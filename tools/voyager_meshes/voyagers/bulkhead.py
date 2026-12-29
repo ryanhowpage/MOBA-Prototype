@@ -88,7 +88,7 @@ def door(b, f):
         a, d = Vector((p[0], p[1], .185)), Vector((q[0], q[1], .185))
         n = (d - a).normalized()
         side = Vector((0, 0, 1)).cross(n)
-        flat(k.sweep([a - n * .018, d + n * .018], side, [(u, -v) if side.cross(n).z < 0 else (u, v) for u, v in sec]), JAMB)
+        flat(k.sweep([a - n * .018, d + n * .018], side, sec), JAMB)
     # Safety-orange guards over the four corners, wrapping the door's depth.
     for sx in (-1, 1):
         for sy, yc in ((-1, y0), (1, y1)):

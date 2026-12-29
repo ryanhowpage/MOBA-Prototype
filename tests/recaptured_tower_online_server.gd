@@ -1,4 +1,4 @@
-extends "res://net/server_main.gd"
+extends "res://tests/first_pick_server.gd"
 ## Test-only server (tests/recaptured_tower_online_server.tscn -- --quick-draft
 ## --map=prime --team-size=5 --port=N) for tests/recaptured_tower_online_client.tscn:
 ## the real server, plus a recaptured tower for the first player's team,

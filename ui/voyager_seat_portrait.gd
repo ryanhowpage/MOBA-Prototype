@@ -4,6 +4,7 @@ var voyager: ChampionData:
 	set(value):
 		if voyager != value:
 			voyager = value
+			material = AbilityIcons.sharp_material() if voyager != null else null
 			queue_redraw()
 
 
@@ -28,4 +29,4 @@ func _draw() -> void:
 		var direction := Vector2.RIGHT.rotated(TAU * i / 40.0)
 		points.append(center + direction * (radius - 2))
 		uvs.append(Vector2(0.5, 0.5) + direction * 0.5)
-	draw_colored_polygon(points, Color.WHITE, uvs, AbilityIcons.portrait(voyager))
+	draw_colored_polygon(points, Color.WHITE, uvs, AbilityIcons.broadcast_portrait(voyager))

@@ -39,8 +39,10 @@ func ticketAudience(value string) (string, bool) {
 		if err != nil || !addr.Is6() || addr.Zone() != "" {
 			return "", false
 		}
+		host = addr.String()
 	} else {
-		for _, label := range strings.Split(strings.TrimSuffix(host, "."), ".") {
+		host = strings.TrimSuffix(host, ".")
+		for _, label := range strings.Split(host, ".") {
 			if !hostLabel.MatchString(label) {
 				return "", false
 			}

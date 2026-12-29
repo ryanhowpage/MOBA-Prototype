@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://tools/voyager_meshes/stage.gd"
 ## Renders sculpted NPC meshes for review: for each id the old parts and the
 ## new sculpt side by side (front three-quarter and back), and the pair at
 ## the game camera's height and angle.
@@ -13,59 +13,12 @@ const SCALE := {"minion_melee": 0.45, "minion_caster": 0.4, "minion_cannon": 0.6
 	"major": 1.2, "raider": 0.7, "raider_leader": 0.9, "sentinel": 1.1, "scrap_scout": 0.6,
 	"scrap_scout_leader": 0.8, "prism_koi": 0.9, "salvage_hauler": 1.4, "salvage_drone": 0.7,
 	"salvage_drone_last": 0.8, "relay_beast": 2.5}
-var _out := "/tmp/npc_renders"
-var _ids: Array = []
-var _cam: Camera3D
 
 
 func _ready() -> void:
+	_out = "/tmp/npc_renders"
 	_ids = Catalog.IDS
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("out="):
-			_out = arg.substr(4)
-		elif arg.begins_with("ids="):
-			_ids = Array(arg.substr(4).split(","))
-	DirAccess.make_dir_recursive_absolute(_out)
-	_run.call_deferred()
-
-
-func _stage() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, -35, 0)
-	sun.shadow_enabled = true
-	sun.light_color = Color(0.86, 0.9, 1.0)
-	sun.light_energy = 1.1
-	add_child(sun)
-	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-20, 150, 0)
-	rim.light_color = Color(0.6, 0.7, 1.0)
-	rim.light_energy = 0.45
-	add_child(rim)
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("141A2A")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.58, 0.8)
-	env.ambient_light_energy = 0.75
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX if "TONE_MAPPER_AGX" in Environment else Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.8
-	env.glow_hdr_threshold = 1.0
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	env.ssao_enabled = true
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var floor_mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(200, 200)
-	floor_mi.mesh = pm
-	floor_mi.material_override = DarkRelay.hull_mat(DarkRelay.LIGHT_DECK.darkened(0.45))
-	add_child(floor_mi)
-	_cam = Camera3D.new()
-	_cam.fov = 30.0
-	add_child(_cam)
-	_cam.current = true
+	super()
 
 
 func _shot(name: String) -> void:

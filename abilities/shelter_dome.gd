@@ -18,14 +18,18 @@ static func inflate(caster: Champion, a: AbilityData, point: Vector3) -> void:
 	# Weak refs: a captured node freed before the timer fires logs an error.
 	var world_ref: WeakRef = weakref(world)
 	var caster_ref: WeakRef = weakref(caster)
-	world.get_tree().create_timer(a.delay, false).timeout.connect(func():
+	Game.match_timer(a.delay).timeout.connect(func():
 		var w = world_ref.get_ref()
 		if w == null or w != Game.world or Game.game_over:
+			return
+		# Remove Bots can run while the dome is still inflating.
+		var maker_ref = caster_ref.get_ref()
+		if w is PracticeRange and (maker_ref == null or not maker_ref.is_inside_tree()):
 			return
 		var shell := ShelterDome.new()
 		shell.configure(side, a.radius, shell_hp, a.duration)
 		shell.ability = a
-		shell.maker = caster_ref.get_ref()
+		shell.maker = maker_ref
 		shell.position = w.to_local(point)
 		w.add_child(shell))
 
@@ -80,6 +84,7 @@ func _dress() -> void:
 		canvas = BivouacFx.dress_dome(self, shelter_radius)
 		if canvas != null:
 			canvas.set_meta("shelter_id", get_meta("net_id", 0))
+			canvas.set_meta("shelter_team", team)
 			canvas.visible = is_visible_in_tree()
 			visibility_changed.connect(_sync_visibility)
 

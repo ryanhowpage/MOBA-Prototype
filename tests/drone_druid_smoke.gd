@@ -152,14 +152,53 @@ func _ready() -> void:
 	var cannon: Minion = minions()[2]
 	var other := voyager("glass", Game.TEAM_RED)
 	other.position = foe.position + Vector3.RIGHT
+	var wave_target := Minion.new()
+	wave_target.configure("melee", Game.TEAM_RED)
+	add_child(wave_target)
+	wave_target.position = other.position
+	var wave_hp := wave_target.hp
+	var excluded := [Unit.new(), Unit.new(), Unit.new()]
+	excluded[0].is_ward = true
+	excluded[1].is_monster = true
+	for obj in excluded:
+		obj.team = Game.TEAM_NEUTRAL if obj.is_monster else Game.TEAM_RED
+		obj.hp = 500
+		obj.max_hp = 500
+		add_child(obj)
+		obj.position = other.position
 	var before := other.hp
 	caster._on_attack_landed(foe, 10.0)
 	check(other.hp < before, "Crossfire splashes a second enemy")
+	check(wave_target.hp < wave_hp, "Crossfire splashes enemy minions")
+	wave_target.free()
+	for obj in excluded:
+		check(obj.hp == 500, "Crossfire skips wards, monsters and other objects")
+		obj.free()
 	caster.position = Vector3.RIGHT * 16
 	caster.hp = 50.0
 	Game.match_time += 0.5
 	DroneDruidKit.tick(c, 0.5)
 	check(caster.hp == 50.0 and caster.current_move_speed() == caster.move_speed, "Hive Tending excludes distant minions")
+	var helpers := []
+	for i in 2:
+		var helper := Minion.new()
+		helper.configure("melee", melee.team)
+		add_child(helper)
+		helper.position = foe.position
+		helper.attack_target = foe
+		helpers.append(helper)
+	melee.position = foe.position
+	melee.druid_trample = true
+	melee.druid_trample_slow = 0.15
+	Minion.release_world()
+	melee._druid_orders()
+	check(foe.slow_time == 0.25, "three melee attackers trigger Trample")
+	foe._tick_slows(0.25)
+	helpers[0].position += Vector3.RIGHT * 8
+	melee._druid_orders()
+	check(foe.slow_time == 0.0, "Trample rechecks range when a third attacker moves away")
+	for helper in helpers:
+		helper.free()
 	foe.targetable = false
 	melee._druid_orders()
 	check(melee.druid_focus_target == null, "focus drops an untargetable Voyager")

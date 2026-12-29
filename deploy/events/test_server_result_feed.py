@@ -1,9 +1,9 @@
-"""End to end: a game server's result file -> event service -> /event.js -> stream standings page.
+"""End to end: a game server's result file -> event service -> /v1/event.
 
 Nobody hand-edits the Delta Cup standings on event day: the dedicated server
 writes match_*.json into RESULTS_DIR, relay-bracket.py scores it with the real
-format engine (delta_cup.py) and serves /event.js, and
-tools/broadcast/standings.html renders it. This checks every hop.
+format engine (delta_cup.py) and serves /v1/event, which the Spectator's
+Standings screen reads (core/event_feed.gd). This checks every hop.
 
 Two ways to run it:
   python3 -m unittest discover -s deploy/events -p test_server_result_feed.py
@@ -11,22 +11,16 @@ Two ways to run it:
   python3 deploy/events/test_server_result_feed.py --results DIR --names A,B,C
       Uses the result file a real Godot server just wrote (tools/ci/run_tests.py
       "event_feed_online"), with the team names that server was started with.
-The page check runs when google-chrome (or chromium) is installed, else skips.
 """
 import argparse
 import importlib.util
 import json
-import os
-import re
-import shutil
-import subprocess
 import sys
 import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 HERE = Path(__file__).resolve().parent
@@ -76,14 +70,6 @@ class Lobby(BaseHTTPRequestHandler):
         pass
 
 
-def chrome():
-    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"):
-        path = shutil.which(name)
-        if path:
-            return path
-    return None
-
-
 def expected(result, names):
     """Points per team from a result file: 2/1/0 by placement, +1 Reactor capture, +1 per core."""
     by_slot = {row["team"]: row for row in result["teams"]}
@@ -100,7 +86,8 @@ class FeedTest(unittest.TestCase):
     names = NAMES
 
     def serve(self, handler):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server_type = app.LimitedHTTPServer if handler is app.Handler else ThreadingHTTPServer
+        server = server_type(("127.0.0.1", 0), handler)
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -118,8 +105,7 @@ class FeedTest(unittest.TestCase):
         self.lobby.calls = []
         env = dict(BRACKET_DATA=str(self.root / "state"), BRACKET_ADMIN_KEY="feed-admin",
                    RESULTS_DIR=str(self.results), LOBBY_EVENT_KEY="feed-lobby",
-                   LOBBY_URL=f"http://127.0.0.1:{self.lobby.server_port}",
-                   BROADCAST_SUBTITLE="March 2027 · $5,000 prize pool")
+                   LOBBY_URL=f"http://127.0.0.1:{self.lobby.server_port}")
         self.http = self.serve(app.Handler)
         self.http.app = app.Bracket(env)
         self.base = f"http://127.0.0.1:{self.http.server_port}"
@@ -131,12 +117,12 @@ class FeedTest(unittest.TestCase):
             return json.loads(resp.read())
 
     def feed(self):
-        with urlopen(self.base + "/event.js", timeout=10) as resp:
-            js = resp.read().decode()
-        self.assertTrue(js.startswith("window.DELTA_CUP = "), js[:80])
-        return json.loads(js[len("window.DELTA_CUP = "):].rstrip().rstrip(";"))
+        with urlopen(self.base + "/v1/event", timeout=10) as resp:
+            page = json.loads(resp.read())
+        lobbies = {lobby["id"]: lobby["status"] for r in page["rounds"] for lobby in r["lobbies"] if r["round"] == 1}
+        return page, lobbies
 
-    def test_server_result_reaches_the_stream_page(self):
+    def test_server_result_reaches_the_standings(self):
         others = [f"Team {i}" for i in range(4, 13)]
         teams = [dict(id=f"T{i + 1}", name=n, tricode=f"T{i + 1}", color="#336699", stage1_draw=i + 1)
                  for i, n in enumerate(list(self.names) + others)]
@@ -147,9 +133,9 @@ class FeedTest(unittest.TestCase):
         self.assertEqual(lobby["team_names"], list(self.names))
         self.assertEqual(lobby["map"], "delta")
 
-        before = self.feed()
-        self.assertEqual(before["next"]["label"], "Live: Stage 1 · Round 1")
-        self.assertTrue(all(t["live"] for t in before["stage1"]["teams"]))
+        before, lobbies = self.feed()
+        self.assertEqual(before["phase"], "stage1_round1")
+        self.assertEqual(set(lobbies.values()), {"live"})
 
         if not self.results_dir:
             (self.results / "match_2027-03-13T19-00-00_1_1_g1.json").write_text(json.dumps(SAMPLE))
@@ -162,36 +148,19 @@ class FeedTest(unittest.TestCase):
         admin = json.loads(urlopen(Request(self.base + "/v1/admin/event",
                                            headers={"Authorization": "Bearer feed-admin"}), timeout=10).read())
         self.assertEqual(admin["results"], [], admin["results"])
-        feed = self.feed()
-        rows = {t["name"]: t for t in feed["stage1"]["teams"]}
+        feed, lobbies = self.feed()
+        rows = {t["name"]: t for t in feed["standings"]}
         points = expected(result, self.names)
         for name, pts in points.items():
             self.assertEqual(rows[name]["rounds"][0], pts, name)
-            self.assertFalse(rows[name]["live"], name)
+            self.assertEqual(rows[name]["points"], pts, name)
         winner = result["winner_name"]
-        self.assertEqual(rows[winner]["wins"], 1)
-        self.assertEqual(rows[winner]["order"], 1)
-        self.assertEqual(feed["title"], "Delta Cup")
-        self.assertEqual(feed["subtitle"], "March 2027 · $5,000 prize pool · Stage 1 · Round 1")
-        self.assertEqual(feed["next"]["label"], "Live: Stage 1 · Round 1")  # lobbies B-D still playing
-
-        browser = chrome()
-        if not browser:
-            self.skipTest("no Chrome: skipped the standings.html render check")
-        page = (ROOT / "tools/broadcast/standings.html").as_uri() + "?feed=" + quote(self.base, safe="")
-        with tempfile.TemporaryDirectory() as profile:
-            dom = subprocess.run([browser, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run",
-                                  f"--user-data-dir={profile}", "--virtual-time-budget=8000", "--dump-dom", page],
-                                 capture_output=True, text=True, timeout=90).stdout
-        text = re.sub(r"<[^>]+>", " ", dom)
-        text = re.sub(r"\s+", " ", text)
-        top = max(points, key=points.get)
-        self.assertIn("Live: Stage 1 · Round 1", text)
-        self.assertIn("Stage 1 · Round 1", text)
-        # Rank 1 row: place, winner's name, total points, round 1 points.
-        self.assertRegex(text, r"\b1 %s %d %d\b" % (re.escape(top), points[top], points[top]))
-        for name in self.names:
-            self.assertIn(name, text)
+        self.assertEqual(rows[winner]["firsts"], 1)
+        self.assertEqual(rows[winner]["place"], 1)
+        self.assertEqual(feed["name"], "Delta Cup")
+        # This lobby is done; B to D are still playing.
+        self.assertEqual(lobbies.pop(MATCH), "done")
+        self.assertEqual(set(lobbies.values()), {"live"})
 
 
 def main():

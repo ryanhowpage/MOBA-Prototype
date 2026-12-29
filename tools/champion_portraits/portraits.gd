@@ -4,10 +4,11 @@ extends Node
 ## two rim lights in the Voyager's own color, and a backdrop glowing in that
 ## color behind it (backdrop.gdshader). Three sets, all named after the data
 ## file (data/flashpoint.tres gives flashpoint.png):
-##   art/portraits/<id>.png            128 px headshot: Voyager select cards,
-##                                     bot dropdowns, HUD ally portraits,
-##                                     off-screen arrows, scoreboards
-##   art/portraits_broadcast/<id>.png  256 px headshot: stream draft overlay
+##   art/portraits/<id>.png            128 px headshot: bot dropdowns, HUD
+##                                     ally portraits, off-screen arrows,
+##                                     scoreboards
+##   art/portraits_broadcast/<id>.png  256 px headshot: Voyager select cards
+##                                     and seats, stream draft overlay
 ##   art/splash/<id>.jpg               1024 x 576 hero shot from the knees up:
 ##                                     loading screen cards
 ## Needs a display, not --headless, e.g. under xvfb:
@@ -37,8 +38,11 @@ const RIM := Color(0.62, 0.66, 0.78)
 ## How far the model turns from facing the camera (degrees).
 const YAW := 24.0
 const SPLASH_YAW := 16.0
-## Voyagers whose weapon would cover them at SPLASH_YAW.
-const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0}
+## Voyagers and skins whose weapon would cover them at SPLASH_YAW.
+const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0, "equinox_day_and_night": 0.0}
+## How much of the key and rim light a skin gets, when it is so dark and glossy
+## that the full studio turns it silver.
+const SKIN_LIGHT := {"corvid_raven_court": 0.3}
 
 var _vp: SubViewport
 var _cam: Camera3D
@@ -169,7 +173,7 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 		print("skip ", d.display_name, " (no model)")
 		return false
 	_vp.add_child(m)
-	m.rotation_degrees.y = float(SPLASH_YAWS.get(id, SPLASH_YAW)) if splash else YAW
+	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else YAW
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
 	_settle(m, splash)
@@ -180,6 +184,7 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	else:
 		_frame(m)
 	_light(d, id, aspect, splash)
+	_light_skin(skin)
 	for f in 4:
 		await RenderingServer.frame_post_draw
 	var img := _vp.get_texture().get_image()
@@ -195,10 +200,20 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	if skin != "":
 		id = skin
 	if splash:
-		img.save_jpg(dir.path_join(id + ".jpg"), 0.9)
+		var path := dir.path_join(id + ".jpg")
+		img.save_jpg(path, 0.9)
+		# Left to Godot, a new picture is imported lossless, about 6 times bigger.
+		# The import step fills in the rest of this file.
+		if _out_override == "" and not FileAccess.file_exists(path + ".import"):
+			FileAccess.open(path + ".import", FileAccess.WRITE).store_string(
+					"[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.85\n")
 	else:
 		_border(img, d.color_tint.darkened(0.2), maxi(1, out_size.x / 64))
-		img.save_png(dir.path_join(id + ".png"))
+		var path := dir.path_join(id + ".png")
+		img.save_png(path)
+		# The small set is also drawn at icon size, which needs mipmaps.
+		if which == "portrait" and _out_override == "" and not FileAccess.file_exists(path + ".import"):
+			FileAccess.open(path + ".import", FileAccess.WRITE).store_string("[params]\n\nmipmaps/generate=true\n")
 	print("saved ", which, " ", id)
 	m.queue_free()
 	await get_tree().process_frame
@@ -234,6 +249,23 @@ func _light(d: ChampionData, id: String, aspect: float, splash: bool) -> void:
 	_backdrop.rotation = Vector3.ZERO
 
 
+## A higher tier skin stands in front of its design's own color.
+func _light_skin(skin: String) -> void:
+	var share := float(SKIN_LIGHT.get(skin, 1.0))
+	_key.light_energy = 1.35 * share
+	for r in _rims:
+		r.light_energy = 1.9 * share
+	for end in ["", "_1"]:
+		var path := "res://tools/voyager_meshes/skins/designs/%s%s.json" % [skin, end]
+		if skin != "" and FileAccess.file_exists(path):
+			var bg := Color(str(JSON.parse_string(FileAccess.get_file_as_string(path)).bg))
+			for r in _rims:
+				r.light_color = bg.lerp(Color.WHITE, 0.35)
+			_back_mat.set_shader_parameter("tint", bg)
+			_back_mat.set_shader_parameter("accent", bg.lightened(0.25))
+			_back_mat.set_shader_parameter("glow", 0.8)
+
+
 ## Splash framing: the Voyager from about the knees up, centered, with head
 ## room for the glow. Wide, low bodies (portrait_span) are framed whole.
 func _frame_splash(m: ChampionModel, aspect: float) -> void:
@@ -264,7 +296,9 @@ func _frame_splash(m: ChampionModel, aspect: float) -> void:
 		focus.y = high - span * 0.5
 	var dist := span * 0.5 / tan(deg_to_rad(_cam.fov * 0.5))
 	# A touch below eye level, looking slightly up: a hero angle.
-	_cam.position = focus + Vector3(0, -dist * 0.04, dist + maxf(box.size.z, 0.5) * 0.5)
+	# (A long tail behind doesn't push the camera away.)
+	var deep := maxf(box.size.z, 0.5) if wide else clampf(box.size.z, 0.5, span * 0.8)
+	_cam.position = focus + Vector3(0, -dist * 0.04, dist + deep * 0.5)
 	_cam.look_at(focus)
 	_key.directional_shadow_max_distance = dist + 6.0
 

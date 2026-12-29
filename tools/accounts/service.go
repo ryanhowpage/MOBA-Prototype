@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/cipher"
 	"crypto/x509"
@@ -50,13 +52,20 @@ type service struct {
 	signupWebhook  string
 	betaCode       string
 	rankedLobbyKey string
+	vultrAPIKey    string
+	paypalApps     map[string]paypalKeys // by channel
+	serverFiles    string                // where new servers download their setup, "" = GitHub
 	tokenCipher    cipher.AEAD
-	roleRefresh    [64]sync.Mutex
+	roleRefresh    accountLocks
+	paypal         *paypal
 	cup            *cup
 	prog           *progression
 	social         *social
+	messenger      *messenger
+	drafts         *drafts
 	rules          *rankedRules
 	ranked         *rankedQueue
+	extra          *extraServers
 	limits         map[string]bucket
 	sweep          time.Time
 	crashes        crashSenders
@@ -72,6 +81,9 @@ func list(s string) map[string]bool {
 	}
 	return out
 }
+func openDB(dir string) (*sql.DB, error) {
+	return sql.Open("sqlite", filepath.Join(dir, "accounts.db")+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+}
 func openService(cfg config) (*service, error) {
 	if e := os.MkdirAll(cfg.dir, 0700); e != nil {
 		return nil, e
@@ -80,7 +92,7 @@ func openService(cfg config) (*service, error) {
 	if e != nil {
 		return nil, e
 	}
-	db, e := sql.Open("sqlite", filepath.Join(cfg.dir, "accounts.db")+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+	db, e := openDB(cfg.dir)
 	if e != nil {
 		return nil, e
 	}
@@ -93,7 +105,11 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema + reportsSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema + messagesSchema + draftsSchema + profilesSchema + purchasesSchema); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = addPurchaseColumns(db); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -111,8 +127,12 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), messenger: newMessenger(), drafts: newDrafts(), paypal: newPaypal(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.openExtra(); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -126,7 +146,8 @@ func openService(cfg config) (*service, error) {
 func (s *service) reloadSecrets() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey = "", "", "", ""
+	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey, s.vultrAPIKey, s.serverFiles = "", "", "", "", "", ""
+	s.paypalApps = nil
 	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
 	if e != nil {
 		return
@@ -140,11 +161,20 @@ func (s *service) reloadSecrets() {
 		Webhook string `json:"signup_webhook"`
 		Code    string `json:"relay_beta_code"`
 		Lobby   string `json:"ranked_lobby_key"`
+		Vultr   string `json:"vultr_api_key"`
+		Files   string `json:"server_files"`
+		// One PayPal app for each channel that sells skins.
+		PayPal map[string]paypalKeys `json:"paypal"`
 	}
 	if json.Unmarshal(msg, &v) == nil {
 		s.secret = v.Secret
 		s.betaCode = strings.TrimSpace(v.Code)
 		s.rankedLobbyKey = strings.TrimSpace(v.Lobby)
+		s.vultrAPIKey = strings.TrimSpace(v.Vultr)
+		s.paypalApps = v.PayPal
+		if filesAddress.MatchString(v.Files) {
+			s.serverFiles = v.Files
+		}
 		if strings.HasPrefix(v.Webhook, "https://discord.com/api/webhooks/") {
 			s.signupWebhook = v.Webhook
 		}
@@ -159,6 +189,27 @@ func respond(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+var zippers = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
+
+// respondZipped answers like respond(w, 200, v), compressed for callers that
+// take gzip once it is long enough to matter.
+func respondZipped(w http.ResponseWriter, r *http.Request, v any) {
+	var b bytes.Buffer
+	_ = json.NewEncoder(&b).Encode(v)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Vary", "Accept-Encoding")
+	if b.Len() < 1024 || !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		_, _ = w.Write(b.Bytes())
+		return
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	z := zippers.Get().(*gzip.Writer)
+	defer zippers.Put(z)
+	z.Reset(w)
+	_, _ = z.Write(b.Bytes())
+	_ = z.Close()
 }
 
 type problem struct {
@@ -262,17 +313,25 @@ func (s *service) routes() http.Handler {
 		k, _ := s.credentials()
 		respond(w, 200, map[string]string{"box_pub": base64.StdEncoding.EncodeToString(k.boxPub[:])})
 	})
-	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/dev-channel": s.devChannel, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/me/matches/{id}": s.matchDetails, "GET /v1/me/settings": s.settings, "PUT /v1/me/settings": s.saveSettings, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "POST /v1/crashes": s.reportCrash, "GET /admin/crashes": s.adminCrashes, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
+	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/dev-channel": s.devChannel, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/me/matches/{id}": s.matchDetails, "GET /v1/me/settings": s.settings, "PUT /v1/me/settings": s.saveSettings, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "POST /v1/crashes": s.reportCrash, "GET /admin/crashes": s.adminCrashes, "GET /admin": s.adminPage, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
 		mux.HandleFunc(route, handle(fn))
 	}
 	s.progressionRoutes(mux)
 	s.socialRoutes(mux)
+	s.profileRoutes(mux)
 	s.reportsRoutes(mux)
+	s.messagesRoutes(mux)
 	s.rankedRoutes(mux)
+	s.draftsRoutes(mux)
+	s.purchaseRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		policy := "no-referrer"
+		if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
+			policy = "same-origin"
+		}
+		w.Header().Set("Referrer-Policy", policy)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		auth := strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/v1/auth/")
@@ -280,9 +339,20 @@ func (s *service) routes() http.Handler {
 		if r.URL.Path == "/v1/social" {
 			// Every open game asks every few seconds, often several in one home.
 			allowed = s.allowAt("social:"+remote(r), 150)
+		} else if r.URL.Path == "/v1/messages" || strings.HasPrefix(r.URL.Path, "/v1/messages/") {
+			// Every open game asks every few seconds, more often with a chat open.
+			allowed = s.allowAt("messages:"+remote(r), 240)
 		} else if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
 			// Clients in the queue ask every few seconds, often two in one home.
 			allowed = s.allowAt("ranked:"+remote(r), 150)
+		} else if strings.HasPrefix(r.URL.Path, "/v1/drafts") {
+			// Everyone in a draft asks once a second, and both captains may
+			// sit in one home.
+			allowed = s.allowAt("drafts:"+remote(r), 300)
+		} else if r.URL.Path == "/v1/me/purchase" || strings.HasPrefix(r.URL.Path, "/v1/paypal/") {
+			// A game asks every few seconds while its player pays, and PayPal
+			// sends all its events from a few addresses.
+			allowed = s.allowAt("purchase:"+remote(r), 120)
 		} else if strings.HasPrefix(r.URL.Path, "/v1/me/matches") {
 			// Clicking through Match History asks once per match.
 			allowed = s.allowAt("matches:"+remote(r), 90)

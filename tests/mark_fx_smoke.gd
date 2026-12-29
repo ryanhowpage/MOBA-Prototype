@@ -205,7 +205,7 @@ func _seen(fx: StatusFx, kind: String) -> int:
 		var rack: SignRack = fx.get_node_or_null("SignRack")
 		return 1 if rack != null and kind in rack.up() else 0
 	var marks: MarkFx = fx.get_node_or_null("MarkFx")
-	return marks.count_of(kind) if marks != null else 0
+	return marks._sets[kind].count if marks != null and marks._sets.has(kind) else 0
 
 
 func _run() -> void:
@@ -320,17 +320,24 @@ func _run() -> void:
 	client.free()
 
 	print("\n== Reach rings")
-	for id in ["broadcasting", "dissonant", "drop_marked", "flaring"]:
+	var chorus := _voyager("chorus", Game.TEAM_RED)
+	var perihelion := _voyager("perihelion", Game.TEAM_RED)
+	FxDirector.dress_unit(chorus)
+	FxDirector.dress_unit(perihelion)
+	var radii := {"broadcasting": 10.0, "dissonant": chorus.data.passive.alternate_radius,
+			"drop_marked": 1.6, "flaring": perihelion.abilities.W.radius}
+	for id in radii:
 		if not id in StatusFx.IDS:
 			_check(false, "%s is a status" % id)
 			continue
-		var fx: StatusFx = _foe.get_node("StatusFx")
+		var owner_unit: Champion = {"dissonant": chorus, "flaring": perihelion}.get(id, _foe)
+		var fx: StatusFx = owner_unit.get_node("StatusFx")
 		var n: Node3D = fx._build(id)
 		var ring: Node3D = n.get_node_or_null("ReachRing")
 		_check(ring != null, "%s draws its reach as a line" % id)
 		if ring != null:
 			var box: AABB = ring.get_child(0).mesh.get_aabb()
-			var want: float = {"broadcasting": 10.0, "drop_marked": 1.6}.get(id, box.end.x - 0.13)
+			var want: float = radii[id]
 			_check(absf(box.end.x - 0.13 - want) < 0.05, "%s is %.1f m wide each way" % [id, want])
 		n.free()
 

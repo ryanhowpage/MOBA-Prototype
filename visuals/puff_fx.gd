@@ -7,6 +7,8 @@ extends RefCounted
 
 const SHADER := preload("res://visuals/shaders/fx_puff.gdshader")
 
+static var _quad: QuadMesh
+
 
 ## One cloud: any number of puffs in one draw.
 class Cloud extends MultiMeshInstance3D:
@@ -30,12 +32,15 @@ class Cloud extends MultiMeshInstance3D:
 ## `low` underneath and `high` where the light falls. `thick` is how much they
 ## hide (0 to 1). `look` sets any of the shader's drag, grow, rise, dense, glow.
 static func burst(root: Node3D, low: Color, high: Color, puffs: Array, life: float, thick := 0.7, look := {}) -> Cloud:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1, 1)
+	low = SkinKit.toned(low)
+	high = SkinKit.toned(high)
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_quad.size = Vector2(1, 1)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = quad
+	mm.mesh = _quad
 	mm.instance_count = puffs.size()
 	var drag := maxf(look.get("drag", 3.0), 0.01)
 	var reach := AABB()
@@ -99,6 +104,8 @@ static func disc(count: int, r: float, size: float, drift := 0.0, delay := 0.0) 
 ## the low and high colors given. Set the rest on what it returns. The trail
 ## goes when `target` does, or with the dash if `dashing` is set.
 static func trail(target: Node3D, low: Color, high: Color, step: float) -> Trail:
+	low = SkinKit.toned(low)
+	high = SkinKit.toned(high)
 	var t := Trail.new()
 	t.target = target
 	t.low = low
@@ -127,11 +134,12 @@ class Trail extends Node3D:
 	var each := Callable()
 	var _last := Vector3.INF
 	var _n := 0
+	var _dash_watch := AbilityFx.DashWatch.new()
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if not AbilityFx._ok(target) or not is_instance_valid(keeper) or (dashing and _t > 0.1 and target.get("dashing") != true):
+		if not AbilityFx._ok(target) or not is_instance_valid(keeper) or (dashing and _dash_watch.over(target, _t)):
 			queue_free()
 			return
 		var here := Vector3(target.global_position.x, 0, target.global_position.z)

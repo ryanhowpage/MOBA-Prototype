@@ -7,7 +7,6 @@ const FACE := ["0A6E84", "4DF3FF", "F2FFFF"]
 const BRASS := Color("C9973E")
 const DARK_BRASS := Color("5E431C")
 const IVORY := Color("F4EBD0")
-const GLASS := [Color("1C7F92"), Color("C9FBFF")]
 
 
 func _init() -> void:
@@ -42,6 +41,18 @@ func hoops(root: Node3D, r: float, at: Array, wait: float, life: float, swell :=
 
 func parts(root: Node3D, count: int, at: Vector3, size: float, out: float, up: float, delay := 0.0) -> void:
 	TossFx.fling(root, cog(), BRASS, Color(FACE[1]), count, at, {"size": size, "out": out, "up": up, "life": 0.95, "heat": 0.35, "metal": 0.35, "delay": delay})
+
+
+## For skins: what a clock striking rings with, over the target. True when it
+## stands in for the bell.
+func hour_strikes(_root: Node3D, _sc: float, _n: int) -> bool:
+	return false
+
+
+## For skins: what stays where she skipped from. True when it stands in for the
+## glass.
+func moment_skipped(_root: Node3D, _sc: float) -> bool:
+	return false
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -124,9 +135,9 @@ static func solid_hand(arm: Node3D, long: float, wide := 1.0, hub := 1.0) -> voi
 	var lay := Vector3(-90, 0, 0)
 	var body := AbilityFx._mesh(arm, hand(), metal(IVORY), Vector3.ZERO, lay)
 	body.scale = Vector3(wide * 0.9, long, wide * 0.9)
-	var under := AbilityFx._mesh(arm, hand(), DarkRelay.glow_mat(Color(FACE[1]), 1.8), Vector3(0, -0.05, 0.02), lay)
+	var under := AbilityFx._mesh(arm, hand(), DarkRelay.glow_mat(SkinKit.toned(Color(FACE[1])), 1.8), Vector3(0, -0.05, 0.02), lay)
 	under.scale = Vector3(wide * 1.25, long * 1.05, wide * 0.4)
-	AbilityFx._mesh(arm, AbilityFx._cyl((0.13 * wide + 0.06) * hub, 0.14 * lerpf(hub, 1.0, 0.3)), metal(BRASS), Vector3.ZERO, Vector3.ZERO)
+	AbilityFx._mesh(arm, AbilityFx._cyl((0.13 * wide + 0.06) * hub, 0.14 * lerpf(hub, 1.0, 0.3)), metal(SkinKit.toned(BRASS)), Vector3.ZERO, Vector3.ZERO)
 
 
 static var _made := {}

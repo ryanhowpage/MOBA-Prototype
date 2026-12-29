@@ -52,6 +52,15 @@ func _ready() -> void:
 		t._refresh_ability(k)
 	t.recalculate_stats()
 
+	# Remove Bots detaches the caster before the end-of-frame free.
+	var removed_caster := voyager("truss", Game.TEAM_BLUE, Vector3.ZERO)
+	TrussKit._drop_keystone(removed_caster, t.abilities.R, Vector3.ZERO)
+	var landing := get_child(-1) as Timer
+	remove_child(removed_caster)
+	landing.timeout.emit()
+	check(TrussBuild.of(removed_caster, "pylon").is_empty(), "E119 removed bot leaves no Keystone")
+	removed_caster.free()
+
 	# Q: two turrets at once; a third replaces the oldest.
 	cast(t, "Q", Vector3(-2, 0, 3))
 	await wait(0.05)
@@ -132,7 +141,7 @@ func _ready() -> void:
 	t.last_hit_at = -100.0
 	await wait(0.05)
 
-	# Hot Coils: +50% pulse and bolt damage.
+	# Hot Coils: +50% bolt damage.
 	foe.global_position = tur.global_position + Vector3(3, 0, 0)
 	foe.energy_resist = 0.0
 	before = foe.hp
@@ -202,6 +211,11 @@ func _ready() -> void:
 	cast(t, "E", Vector3(10, 0, 10))
 	await wait(t.abilities["E"].arm_time + 0.1)
 	var m: TripwireMine = TripwireMine.of(t)[0]
+	m.blind_time = 0.1
+	m._simulate(0.05)
+	check(is_equal_approx(m.blind_time, 0.05), "Tripwire counts down a blind")
+	m._simulate(0.1)
+	check(m.blind_time == 0.0, "Tripwire recovers when the blind expires")
 	minion.global_position = m.global_position
 	await wait(0.2)
 	check(is_instance_valid(m) and m.alive, "a minion doesn't set off a mine")
@@ -281,6 +295,48 @@ func _ready() -> void:
 	await wait(0.05)
 	check(Construct.blast_circles().is_empty(), "the walk block ends with the wall")
 
+	# Placing a turret, wall or Keystone never deals damage. An amplified
+	# Truss (Amplifier Array) doesn't sneak any in either.
+	foe.hp = foe.max_hp
+	foe.hp_regen = 0.0
+	foe.global_position = Vector3(-4, 0, 5)
+	t.global_position = Vector3(-8, 0, 5)
+	t.amplify_time = 30.0
+	t.amplify_damage = 40.0
+	check(t.amplify_bonus() > 0.0, "Truss is amplified")
+	before = foe.hp
+	var land := foe.global_position
+	cast(t, "W", land)
+	await wait(t.abilities["W"].delay + 0.1)
+	check(foe.hp == before and foe.slow_time > 0.0 and foe.cc_by == t, "Blast Wall slows without damage (%.0f -> %.0f)" % [before, foe.hp])
+	for w in Construct.of_kind("blast", t):
+		w._finish()
+	t.talent_picks[15] = 1
+	t._refresh_ability("W")
+	foe.global_position = land
+	cast(t, "W", land)
+	await wait(t.abilities["W"].delay + 0.1)
+	check(foe.hp == before and foe.is_stunned(), "Hard Stop stuns without damage (%.0f -> %.0f)" % [before, foe.hp])
+	for w in Construct.of_kind("blast", t):
+		w._finish()
+	t.talent_picks.erase(15)
+	t._refresh_ability("W")
+	foe.global_position = land
+	cast(t, "R", land)
+	await wait(t.abilities["R"].delay + 0.15)
+	check(TrussKit.in_field(t, foe.global_position) and foe.hp == before, "Keystone lands without damage (%.0f -> %.0f)" % [before, foe.hp])
+	for b in TrussBuild.of(t):
+		b._end(null)
+	cast(t, "Q", land + Vector3(1, 0, 0))
+	var idle: TrussBuild = TrussBuild.of(t, "turret")[0]
+	idle._build_left = 0.0
+	idle._simulate(0.0)
+	check(idle.built and foe.hp == before, "a finished turret deals no damage until its first bolt")
+	for b in TrussBuild.of(t):
+		b._end(null)
+	t.amplify_time = 0.0
+	foe.global_position = Vector3(30, 0, 12)
+
 	# Passive: Reinforced Grid raises the cap to 6; losing max health never kills.
 	t.talent_picks[25] = 1
 	check(int(t.passive_value("cap")) == 6, "Reinforced Grid: Dug In stacks up to 6")
@@ -318,6 +374,10 @@ func _ready() -> void:
 	cast(t, "Q", t.global_position)
 	await wait(0.6)
 	check(t.max_hp > base_hp, "Dug In adds health before death")
+	var before_cs := foe.cs
+	for build in TrussBuild.of(t, "turret"):
+		build.die(foe)
+	check(foe.cs == before_cs, "destroying a turret does not award minion score")
 	t.die(null)
 	check(t.passive_stacks == 0 and is_equal_approx(t.max_hp, base_hp), "Dug In releases its bonus immediately on death")
 

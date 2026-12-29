@@ -33,6 +33,7 @@ class Cuts extends MultiMeshInstance3D:
 ## each, in `colors`: the body's tail, the body, the cutting edge. `look` sets
 ## any of the shader's swell, sweep, body, dark and strength.
 static func cut(root: Node3D, colors: Array, wide: float, cuts: Array, life: float, look := {}) -> Cuts:
+	colors = SkinKit.toned_all(colors)
 	var mesh := _ring(wide)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

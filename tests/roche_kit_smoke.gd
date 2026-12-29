@@ -98,7 +98,7 @@ func _ready() -> void:
 	foe.position = Vector3(4, 0, 0)
 
 	# Bank: capped at 150, drains 10/s after 4 s out of combat.
-	RocheKit.on_steal(c, foe, 500.0, false)
+	RocheKit.on_steal(c, 500.0, false)
 	check(near(c.roche_bank, 150.0, 0.01), "Tidal Mass caps at 150")
 	c.roche_pool_heal = 0.0
 	c.roche_combat_at = Game.match_time

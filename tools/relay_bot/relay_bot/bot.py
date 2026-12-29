@@ -24,8 +24,6 @@ from . import config as cfgmod
 from . import guides as gd
 from . import holds
 from . import layout
-from . import matches as mx
-from .match_board import LobbyView, MatchBoard, MatchView
 from .formatting import (build_announcement, entry_key, format_items, new_entries, note_keys, patch_notes_text, report_text,
                          scrub_mentions, split_post, with_ping)
 from .mailbox import MAX_ATTACH, Mailbox, routed_purpose, scan_ops, scan_outbox
@@ -54,8 +52,6 @@ class RelayKeeper(discord.Client):
         self.health: dict[str, str] = {}
         self._last_heartbeat = 0.0
         self._mail_lock = asyncio.Lock()
-        self._last_sent: list = []
-        self.matchboard = MatchBoard(self)
         self.guide_files = gd.GuideFiles(f"{cfg.data_dir}/guides", cfg.mailbox_remote, cfg.ssh_key)
         self.guides = gd.Guides(self.guide_files.path)
         register_commands(self)
@@ -63,10 +59,7 @@ class RelayKeeper(discord.Client):
     # -- lifecycle ----------------------------------------------------------
     async def setup_hook(self) -> None:
         self.http_session = aiohttp.ClientSession(headers=UA, timeout=aiohttp.ClientTimeout(total=30))
-        # Persistent buttons: the sign-up board and match cards keep working across restarts.
-        self.add_view(LobbyView(self.matchboard))
-        self.add_view(MatchView(self.matchboard))
-        self.add_dynamic_items(gd.VoyagerMenu, gd.AbilityButton)  # Voyager guides
+        self.add_dynamic_items(gd.VoyagerMenu, gd.AbilityButton)  # Voyager guides keep working across restarts
 
     async def on_ready(self) -> None:
         guild = self.guild
@@ -75,7 +68,7 @@ class RelayKeeper(discord.Client):
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
         await self.adopt_old_posts()
-        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop, self.guides_loop):
+        for loop in (self.mailbox_loop, self.cleanup_loop, self.builds_loop, self.feedback_loop, self.guides_loop):
             if not loop.is_running():
                 loop.start()
 
@@ -114,30 +107,53 @@ class RelayKeeper(discord.Client):
         self.health[where] = f"ok at {utcnow():%H:%M} UTC"
 
     # -- sending ------------------------------------------------------------
-    async def send_text(self, ch: discord.abc.Messageable, text: str, ping: bool = True) -> list[str]:
+    async def send_text(self, ch: discord.abc.Messageable, text: str, ping: bool = True,
+                        *, sent: list | None = None) -> list[discord.Message]:
         uid = self.ping_id() if ping else None
         mentions = discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(uid)] if uid else False)
-        links = []
-        self._last_sent = []
+        if sent is None:
+            sent = []
         for i, chunk in enumerate(split_post(text, 1990 - 25)):
             msg = await ch.send(with_ping(chunk, uid) if i == 0 else chunk, allowed_mentions=mentions)
-            links.append(msg.jump_url)
-            self._last_sent.append(msg)
-        return links
+            sent.append(msg)
+        return sent
+
+    async def send_once(self, ch: discord.abc.Messageable, text: str) -> tuple[str, str]:
+        """Send a queued text and say where its files go. Raises when trying again is safe and may
+        help. A text Discord refuses, or one it already took part of, is not sent again."""
+        sent = []
+        try:
+            messages = await self.send_text(ch, text, sent=sent) if text else []
+        except Exception as e:
+            refused = isinstance(e, discord.HTTPException) and 400 <= e.status < 500 and e.status != 429
+            if not sent and not refused:
+                raise
+            return "failed", f"{type(e).__name__}: {e}"
+        return "sent", " ".join(m.jump_url for m in messages) or "empty"
 
     async def post_replacing(self, key: str, ch: discord.abc.Messageable, text: str) -> list[str]:
         """Post a version announcement and delete the bot's previous post about the same item
         (Ryan: each channel shows only the latest post per game version / launcher)."""
-        links = await self.send_text(ch, text, ping=False)
-        new = [[m.channel.id, m.id] for m in self._last_sent]
-        for cid, mid in self.store.get(f"lastpost:{key}", []):
+        messages = await self.send_text(ch, text, ping=False)
+        last = f"lastpost:{key}"
+        updates = {f"cleanup:{cid}:{mid}": [cid, mid] for cid, mid in self.store.get(last, [])}
+        updates[last] = [[m.channel.id, m.id] for m in messages]
+        self.store.set_many(updates)
+        return [m.jump_url for m in messages]
+
+    @tasks.loop(minutes=1)
+    async def cleanup_loop(self) -> None:
+        """Retry old announcements independently of publishing their replacements."""
+        for key, (cid, mid) in self.store.items("cleanup:").items():
             try:
                 old_ch = self.get_channel(int(cid)) or await self.fetch_channel(int(cid))
                 await old_ch.get_partial_message(int(mid)).delete()
             except (discord.NotFound, discord.Forbidden):
-                pass  # already gone, or no longer reachable
-        self.store.set(f"lastpost:{key}", new)
-        return links
+                pass
+            except Exception:
+                log.warning("Will retry announcement cleanup for %s", key, exc_info=True)
+                continue
+            self.store.delete("cleanup:" + key)
 
     # Version posts made before the bot tracked them: (store key, channel purpose, first line).
     ADOPT = (("launcher", "builds", "## A new launcher is out"),
@@ -169,14 +185,18 @@ class RelayKeeper(discord.Client):
         async with self._mail_lock:
             try:
                 await asyncio.to_thread(self.mailbox.pull)
-                posted = await self.process_outbox()
-                posted += await self.process_ops()
-                if time.time() - self._last_heartbeat > 1800:
-                    self._last_heartbeat = time.time()
-                    await asyncio.to_thread(self.mailbox.heartbeat, self.health_info())
-                    await asyncio.to_thread(self.mailbox.write_json, "status/channels.json", self.channel_map())
-                msg = f"Relay Keeper: posted {posted} outbox file(s)" if posted else "Relay Keeper: heartbeat"
-                await asyncio.to_thread(self.mailbox.push, msg)
+                posted = 0
+                try:
+                    posted = await self.process_outbox()
+                    posted += await self.process_ops()
+                    if time.time() - self._last_heartbeat > 1800:
+                        self._last_heartbeat = time.time()
+                        await asyncio.to_thread(self.mailbox.heartbeat, self.health_info())
+                        await asyncio.to_thread(self.mailbox.write_json, "status/channels.json", self.channel_map())
+                finally:
+                    # Preserve moves even if a later send fails.
+                    msg = f"Relay Keeper: posted {posted} outbox file(s)" if posted else "Relay Keeper: heartbeat"
+                    await asyncio.to_thread(self.mailbox.push, msg)
                 self.ok("mailbox")
             except Exception as e:  # keep the loop alive
                 await self.report("mailbox", e)
@@ -192,42 +212,40 @@ class RelayKeeper(discord.Client):
                 if target is None:
                     continue  # wait until this purpose has a channel
                 body = post.read_text(encoding="utf-8-sig")
-                links = await self.send_text(target, body, ping=False)
-                dest, note = "sent", " ".join(links) or "empty"
+                messages = await self.send_text(target, body, ping=False)
+                dest, note = "sent", " ".join(m.jump_url for m in messages) or "empty"
             except (OSError, ValueError, discord.HTTPException) as e:
                 dest, note = "failed", f"{type(e).__name__}: {e}"
             self.mailbox.move(post, dest, note)
             self.mailbox.move(sidecar, dest)
             done += 1
-        if holds.hold_until(self.store, "main", utcnow()):
-            # LIVE news waits in outbox/ until the go-live time (holds.py).
-            batch.items = [p for p in batch.items if not holds.has_live_line(p.read_text(encoding="utf-8"))]
         if ch is None:
             return done  # unrouted files wait for the updates channel
-        # Text updates go out as a digest at most once per interval (Ryan, 12-15: once a day).
-        # Attachments (like the daily roadmap PDF) still post as soon as they arrive.
         hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
         last = float(self.store.get("updates:last_post", 0))
-        if batch.statuses and holds.away_until(self.store, utcnow()):
-            # Away mode (holds.py): the newest status checklist posts right away with
-            # Ryan's ping; LIVE:/BETA: items still wait for their digest window.
+        due = time.time() - last >= hours * 3600
+        away = holds.away_until(self.store, utcnow())
+        if not due:
+            batch.items = []
+            if not away:
+                batch.statuses = []
+        # Read each candidate once, including during LIVE holds. Isolate damaged files.
+        texts = {}
+        held = holds.hold_until(self.store, "main", utcnow())
+        for p in batch.items + batch.statuses:
+            try:
+                texts[p] = p.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as e:
+                self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+                done += 1
+        batch.items = [p for p in batch.items if p in texts and not (held and holds.has_live_line(texts[p]))]
+        batch.statuses = [p for p in batch.statuses if p in texts]
+        # Away checklists go out immediately without using the daily digest slot.
+        if batch.statuses:
             for old in batch.statuses[:-1]:
                 self.mailbox.move(old, "sent", "superseded by a newer status")
                 done += 1
             batch.statuses = batch.statuses[-1:]
-            if batch.items and time.time() - last >= hours * 3600:
-                self.store.set("updates:last_post", time.time())
-            else:
-                batch.items = []
-        elif (batch.items or batch.statuses) and time.time() - last >= hours * 3600:
-            self.store.set("updates:last_post", time.time())
-            # Only the newest status checklist matters; older ones are superseded.
-            for old in batch.statuses[:-1]:
-                self.mailbox.move(old, "sent", "superseded by a newer status")
-                done += 1
-            batch.statuses = batch.statuses[-1:]
-        else:
-            batch.items, batch.statuses = [], []
         for f, cap in batch.attachments:
             try:
                 if f.stat().st_size > MAX_ATTACH:
@@ -246,23 +264,20 @@ class RelayKeeper(discord.Client):
                     self.mailbox.move(cap, "failed")
             done += 1
         if batch.items:
-            texts = [p.read_text(encoding="utf-8") for p in batch.items]
-            body = format_items(texts)
-            try:
-                links = await self.send_text(ch, body) if body else []
-                for p in batch.items:
-                    self.mailbox.move(p, "sent", " ".join(links) or "empty")
-            except discord.HTTPException as e:
-                for p in batch.items:
-                    self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+            body = format_items([texts[p] for p in batch.items])
+            # A failed send leaves the files queued and the digest slot open for retry.
+            dest, note = await self.send_once(ch, body)
+            if body:
+                self.store.set("updates:last_post", time.time())
+            for p in batch.items:
+                self.mailbox.move(p, dest, note)
             done += len(batch.items)
         for p in batch.statuses:
-            text = scrub_mentions(p.read_text(encoding="utf-8")).strip()
-            try:
-                links = await self.send_text(ch, text) if text else []
-                self.mailbox.move(p, "sent", " ".join(links) or "empty")
-            except discord.HTTPException as e:
-                self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
+            text = scrub_mentions(texts[p]).strip()
+            dest, note = await self.send_once(ch, text)
+            if text and not away:
+                self.store.set("updates:last_post", time.time())
+            self.mailbox.move(p, dest, note)
             done += 1
         return done
 
@@ -311,7 +326,7 @@ class RelayKeeper(discord.Client):
                     if op.get("key"):
                         links = await self.post_replacing(f"post:{op['key']}", ch, text)
                     else:
-                        links = await self.send_text(ch, text, ping=False)
+                        links = [m.jump_url for m in await self.send_text(ch, text, ping=False)]
                     result = " ".join(links)
                 elif kind == "delete":
                     # Remove the bot's own earlier posts by message id (only messages Relay Keeper wrote).
@@ -327,15 +342,6 @@ class RelayKeeper(discord.Client):
                         await msg.delete()
                         gone += 1
                     result = f"deleted {gone} message(s) in #{ch.name}"
-                elif kind == "match_board":
-                    # Point the matches purpose at a channel and (re)post the sign-up board there.
-                    ch = layout.channel(g, op["channel"])
-                    self.store.set("channel:matches", ch.id)
-                    if op.get("build") in ("live", "dev"):
-                        self.store.set("match:build", op["build"])
-                    async with self.matchboard.lock:
-                        await self.matchboard.refresh(self.matchboard.state(), repost=True)
-                    result = f"board posted in #{ch.name}"
                 elif kind == "guide_board":
                     # Post or update the Voyager guide board (guides.py) from the newest guide files.
                     if not await asyncio.to_thread(self.guide_files.current):
@@ -476,15 +482,6 @@ class RelayKeeper(discord.Client):
         except Exception as e:
             await self.report("builds", e)
 
-    # -- 5v5 test-match sign-ups -------------------------------------------
-    @tasks.loop(seconds=30)
-    async def match_loop(self) -> None:
-        try:
-            await self.matchboard.tick()
-            self.ok("matches")
-        except Exception as e:
-            await self.report("matches", e)
-
     # -- feedback archive -> mailbox ---------------------------------------
     @tasks.loop(minutes=10)
     async def feedback_loop(self) -> None:
@@ -492,20 +489,22 @@ class RelayKeeper(discord.Client):
         if not isinstance(ch, discord.TextChannel):
             return
         try:
-            after_id = self.store.get("feedback:last_id")
-            after = discord.Object(int(after_id)) if after_id else discord.Object(
-                discord.utils.time_snowflake(utcnow() - dt.timedelta(days=7)))
-            sources = [ch] + list(ch.threads)
+            # The old shared cursor is a migration floor only. Each source
+            # advances through its own 500-message page, including skipped bots.
+            floor = self.store.get("feedback:last_id") or discord.utils.time_snowflake(
+                utcnow() - dt.timedelta(days=7))
             lines: dict[str, list[str]] = {}
-            newest = int(after.id)
-            for src in sources:
+            cursors = {}
+            for src in [ch, *ch.threads]:
+                key = f"feedback:source:{src.id}"
+                after = discord.Object(int(self.store.get(key, floor)))
                 async for m in src.history(after=after, limit=500, oldest_first=True):
+                    cursors[key] = str(m.id)
                     # In-game Bug report / Feedback posts come through a webhook
                     # (author.bot is set on those too), so keep them; skip other bots.
                     from_game = m.webhook_id is not None and bool(m.embeds)
                     if m.author.bot and not from_game:
                         continue
-                    newest = max(newest, m.id)
                     where = f" (thread: {src.name})" if src is not ch else ""
                     text = m.content.replace("\n", " / ").strip()
                     if from_game:
@@ -520,7 +519,8 @@ class RelayKeeper(discord.Client):
                     for day, ls in sorted(lines.items()):
                         await asyncio.to_thread(self.mailbox.write, f"feedback/{day}.md", "\n".join(ls) + "\n", True)
                     await asyncio.to_thread(self.mailbox.push, f"Relay Keeper: archive {sum(map(len, lines.values()))} feedback message(s)")
-                self.store.set("feedback:last_id", str(newest))
+            if cursors:
+                self.store.set_many(cursors)
             self.ok("feedback")
         except Exception as e:
             await self.report("feedback", e)
@@ -652,66 +652,6 @@ def register_commands(bot: RelayKeeper) -> None:
         await inter.response.send_message("Posted.", ephemeral=True)
 
     tree.add_command(botgrp)
-
-    matchgrp = app_commands.Group(name="match", description="5v5 test-match sign-ups",
-                                  default_permissions=discord.Permissions(manage_guild=True))
-    board = bot.matchboard
-
-    @matchgrp.command(name="setup", description="Post the 5v5 sign-up board in a channel")
-    async def match_setup(inter: discord.Interaction, channel: discord.TextChannel):
-        bot.store.set("channel:matches", channel.id)
-        bot._last_heartbeat = 0
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            await board.refresh(board.state(), repost=True)
-        await inter.followup.send(f"Sign-up board posted in {channel.mention}.", ephemeral=True)
-
-    @matchgrp.command(name="start", description="Start the lobby now, even with fewer than 10 players")
-    async def match_start(inter: discord.Interaction):
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            st = board.state()
-            if len(st["lobby"]["players"]) < 2:
-                await inter.followup.send("A match needs at least 2 players.", ephemeral=True)
-                return
-            m = await board.start(inter.guild, st)
-        await inter.followup.send(f"Match {m['n']} started.", ephemeral=True)
-
-    @matchgrp.command(name="end", description="End a running match and free its voice channels")
-    async def match_end(inter: discord.Interaction, number: int):
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            st = board.state()
-            m = mx.end_match(st, number)
-            if m is None:
-                await inter.followup.send(f"No running Match {number}.", ephemeral=True)
-                return
-            board.save(st)
-            await board.close_match(m, "is over")
-            await board.refresh(st)
-        await inter.followup.send(f"Match {number} ended.", ephemeral=True)
-
-    @matchgrp.command(name="reset", description="Empty the current lobby (running matches stay)")
-    async def match_reset(inter: discord.Interaction):
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            st = board.state()
-            st["lobby"] = mx.new_lobby(st["lobby"]["n"])
-            board.save(st)
-            await board.refresh(st)
-        await inter.followup.send("Lobby emptied.", ephemeral=True)
-
-    @matchgrp.command(name="build", description="Which build sign-ups say to play")
-    @app_commands.choices(build=[app_commands.Choice(name="LIVE", value="live"),
-                                 app_commands.Choice(name="DEV", value="dev")])
-    async def match_build(inter: discord.Interaction, build: app_commands.Choice[str]):
-        bot.store.set("match:build", build.value)
-        await inter.response.defer(ephemeral=True)
-        async with board.lock:
-            await board.refresh(board.state())
-        await inter.followup.send(f"Sign-ups now say to play the {build.name} build.", ephemeral=True)
-
-    tree.add_command(matchgrp)
 
 
 def main() -> None:

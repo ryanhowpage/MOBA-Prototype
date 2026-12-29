@@ -2,7 +2,7 @@ extends Node
 ## Headless test for the match lighting and the Brightness setting. Run:
 ##   godot --headless --path . res://tests/brightness_smoke.tscn
 ## Checks the Lit Hull match lighting (map/map_look.gd: AgX, key, fill, ambient,
-## glow, SSAO and the Ambient Occlusion setting),
+## glow, SSAO and the Post-Processing setting),
 ## that Display.set_brightness clamps to 70%..140% and saves, that a running
 ## match's environment follows the setting at once, and that the Settings
 ## panel (F10) has a Brightness slider wired to it.
@@ -71,15 +71,15 @@ func _run() -> void:
 		(fills if l.name == "FillLight" else suns).append(l)
 	_check(suns.size() >= 1 and is_equal_approx(suns[0].light_energy, MapLook.KEY_ENERGY), "key light uses the map look's energy")
 	_check(fills.size() == 1 and not fills[0].shadow_enabled, "one shadowless cool fill light")
-	var ao_saved := Display.ambient_occlusion
-	Display.set_ambient_occlusion(true)
-	_check(env.ssao_enabled, "Ambient Occlusion on turns SSAO on in the match")
-	Display.set_ambient_occlusion(false)
-	_check(not env.ssao_enabled, "Ambient Occlusion off turns SSAO off at once")
-	Display.ambient_occlusion = true
+	var post_saved := Display.post_quality
+	Display.set_post_quality(Display.POST_HIGH)
+	_check(env.ssao_enabled, "Post-Processing High turns SSAO on in the match")
+	Display.set_post_quality(Display.POST_OFF)
+	_check(not env.ssao_enabled, "Post-Processing Off turns SSAO off at once")
+	Display.post_quality = Display.POST_HIGH
 	Display.load_settings()
-	_check(not Display.ambient_occlusion, "the Ambient Occlusion setting is saved and loaded")
-	Display.set_ambient_occlusion(ao_saved)
+	_check(Display.post_quality == Display.POST_OFF, "the Post-Processing setting is saved and loaded")
+	Display.set_post_quality(post_saved)
 	if not suns.is_empty():
 		var previous := Display.shadow_quality
 		Display.set_shadow_quality(0)

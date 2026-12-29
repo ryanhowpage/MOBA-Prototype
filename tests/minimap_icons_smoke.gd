@@ -1,6 +1,7 @@
 extends Node
 ## Headless test: the Siege Walker and the captured Salvage Hauler get their
-## own minimap marks (ui/minimap_icons.gd) instead of the shared diamond.
+## own minimap marks (ui/minimap_icons.gd) instead of the shared diamond, and
+## Repair Nodes and countdowns draw.
 ## Run from the project folder:
 ##   godot --headless --path . res://tests/minimap_icons_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
@@ -14,6 +15,9 @@ class Canvas extends Control:
 	func _draw() -> void:
 		MinimapIcons.walker(self, Vector2(20, 20), Game.team_color(Game.TEAM_BLUE))
 		MinimapIcons.hauler(self, Vector2(40, 20), Game.team_color(Game.TEAM_RED))
+		MinimapIcons.repair_node(self, Vector2(10, 10), true)
+		MinimapIcons.repair_node(self, Vector2(54, 10), false)
+		MinimapIcons.countdown(self, get_theme_default_font(), Vector2(30, 10), 12.3)
 		owner_test.drawn += 1
 
 

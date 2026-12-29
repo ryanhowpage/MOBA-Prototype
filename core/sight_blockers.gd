@@ -52,6 +52,8 @@ var _grid := {}
 var _stamp := PackedInt32Array()
 var _query := 0
 var _mask: ImageTexture = null
+## The C++ copy of these shapes (SightKernel), or null to look in GDScript.
+var native = NativeWalk.make(&"SightKernel")
 
 static var _current: SightBlockers = null
 static var _current_key: Array = []
@@ -106,6 +108,8 @@ func _init(segs := PackedVector4Array(), rocks := PackedVector3Array(), cloud_po
 		var c := circles[i]
 		_add_to_grid(-1 - i, Rect2(c.x - c.z, c.y - c.z, c.z * 2.0, c.z * 2.0))
 	_stamp.resize(segments.size() + circles.size())
+	if native != null:
+		native.setup(segments, circles, clouds)
 
 
 ## Closed outline `poly` with every point that lies within `tol` of the
@@ -163,6 +167,8 @@ static func _key(cx: int, cz: int) -> int:
 ## True if a wall, block edge or rock stands on the straight line from `a`
 ## to `b` (ground points, x and z).
 func blocked(a: Vector2, b: Vector2) -> bool:
+	if native != null:
+		return native.blocked(a, b)
 	if segments.is_empty() and circles.is_empty():
 		return false
 	_query += 1
@@ -196,6 +202,8 @@ func blocked(a: Vector2, b: Vector2) -> bool:
 ## center is clear, or the line to either side of it is (a unit half round a
 ## corner is seen).
 func can_see_point(from: Vector2, to: Vector2, radius: float) -> bool:
+	if native != null:
+		return native.can_see_point(from, to, radius)
 	if not blocked(from, to):
 		return true
 	if radius <= 0.05:
@@ -206,6 +214,8 @@ func can_see_point(from: Vector2, to: Vector2, radius: float) -> bool:
 
 ## Index of the cloud `p` stands in, or -1.
 func cloud_at(p: Vector2) -> int:
+	if native != null:
+		return native.cloud_at(p)
 	for i in clouds.size():
 		if _cloud_boxes[i].has_point(p) and Geometry2D.is_point_in_polygon(p, clouds[i]):
 			return i

@@ -338,11 +338,6 @@ static func color_of(kind: String) -> Color:
 	return FxCatalog.recipe(k.fx).color if k.has("fx") else k.hot
 
 
-## How many of mark `kind` are standing on the unit (for tests).
-func count_of(kind: String) -> int:
-	return _sets[kind].count if _sets.has(kind) else 0
-
-
 static func _beats(a: Array, b: Array) -> bool:
 	if (a[4] == Game.player) != (b[4] == Game.player):
 		return a[4] == Game.player

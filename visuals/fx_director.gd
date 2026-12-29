@@ -37,9 +37,10 @@ const POSITIONAL_SOUNDS := ["ward_place", "ward_destroyed", "hit", "hit_champion
 ## effects and sounds match the creature.
 ## The camp monsters' own moves go the same way: the Raider pack's frenzy,
 ## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
+## cell_stored: a cleared major camp's relay cell rises as its team stores it.
 ## belt_stop: Oort's belt stopped a basic attack, so its drawn copy mustn't land.
 const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
-	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed", "red_alert_result", "belt_stop"]
+	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed", "red_alert_result", "belt_stop", "cell_stored"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -118,16 +119,12 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	# from the server's event (play) and our own from the predicted swing.
 	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) \
 			and unit.get("is_champion") == true and not unit.puppet and Game.presentation and Game.can_see(Game.viewer_team(), unit):
-		AttackFx.swing(unit, info.get("target"))
+		AttackFx.swing(unit, info.get("target"), str(info.get("charged", "")))
 	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
 	if kind in FxCatalog.CALLDOWNS or kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
 
 
-## The effect for a Game.fx event as a plain dictionary: e (kind), unit, src
-## (who it came from), tgt (passive target), x/z (where), st (recipe key), ak
-## (ability kind), px/pz (aim point), dur, rng, dl (duration, range, delay).
-## Units stay objects here; encode() turns them into net ids.
 ## The Voyager whose ability `a` is (one of its ranked copies), or null.
 static func owner_of(a) -> Object:
 	if a == null:
@@ -157,6 +154,10 @@ static func burst_info(caster, a: AbilityData, key: String) -> Dictionary:
 	return out
 
 
+## The effect for a Game.fx event as a plain dictionary: e (kind), unit, src
+## (who it came from), tgt (passive target), x/z (where), st (recipe key), ak
+## (ability kind), px/pz (aim point), dur, rng, dl (duration, range, delay).
+## Units stay objects here; encode() turns them into net ids.
 static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dictionary:
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
@@ -170,6 +171,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
 		ev["unit"] = null
+	if kind == "cell_stored":
+		ev["team"] = info.team
+		ev["cell"] = info.cell
 	if kind.begins_with("truss_"):
 		# Truss's constructs (visuals/truss_fx.gd): the bolt's target and the
 		# pulse or blast radius.
@@ -293,9 +297,6 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			if info.has("dur"):
 				# Roots that last the ability's duration (Drill Anchor).
 				ev["dur"] = float(info["dur"])
-		if kind == "buffed" and a.kind == "sight_boost":
-			# Ground Track: puppets need the bonus to draw the wider sight.
-			ev["sb"] = a.sight_bonus
 		# A hook that latched onto a wall and pulls its caster there (Tow Line).
 		if kind == "hooked" and info.get("terrain", false):
 			ev["tr"] = true
@@ -345,6 +346,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
+	if kind == "attack" and info.has("charged"):
+		# The key of the ability that charged this blow. Additive: an older
+		# client ignores it.
+		ev["ck"] = str(info["charged"])
 	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) and unit.get("is_champion") == true:
 		# A Voyager's melee swing and who it hit, for its swing arc online.
 		# Additive: an older client ignores it.
@@ -448,6 +453,11 @@ static func _cast_landing(c: Champion, a: AbilityData, point: Vector3) -> Vector
 
 
 ## Match the server's visibility rules for local games and team-fog spectators.
+static func needs_unit_sight(kind: String, u) -> bool:
+	return kind in ["cast", "buffed", "passive", "ability_hit", "spell_hit", "band_hit", "healed", "stunned", "shielded"] \
+		and is_instance_valid(u) and u is Champion and (u.alive or kind in ["cast", "buffed", "passive"])
+
+
 static func _event_seen(ev: Dictionary) -> bool:
 	var viewer := Game.viewer_team()
 	var kind: String = ev.get("e", "")
@@ -477,6 +487,10 @@ static func _event_seen(ev: Dictionary) -> bool:
 	# These casts already separate the unseen takeoff from the landing.
 	if kind == "cast" and style in ["summit:E", "bivouac:E", "null:R"]:
 		return true
+	if GeyserFx.is_ground_event(ev):
+		return Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z))
+	if needs_unit_sight(kind, u):
+		return Game.can_see(viewer, u)
 	if ev.has("x") and Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z)):
 		return true
 	if (kind == "monolith_cue" and style == "q_hum") or (kind == "npc_move" and ev.get("mv") == "dive") or (ev.get("mv") == "hauler_slam" and u is SalvageHauler):
@@ -486,6 +500,15 @@ static func _event_seen(ev: Dictionary) -> bool:
 
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary, pose_already_played := false) -> void:
+	# Players receive already clipped stretches. Local matches and spectators
+	# have the whole line and must clip it before the endpoint visibility gate.
+	if ev.get("pe") in ["line", "line_erupt"] and GeyserFx.is_crackline(ev) and not (Game.vision is ClientVision and not Game.spectating):
+		var viewer := Game.viewer_team()
+		var caster = ev.get("unit")
+		if viewer >= 0 and (not is_instance_valid(caster) or caster.team != viewer):
+			for part in GeyserFx.visible_lines(ev, viewer, caster):
+				AbilityFx.passive(part)
+			return
 	if not _event_seen(ev):
 		return
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
@@ -506,6 +529,11 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			var viewer := Game.viewer_team()
 			if ev.template == "rescue" and is_instance_valid(ev.get("src")) and (viewer < 0 or ev.src.team == viewer):
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
+		"cell_stored":
+			if Game.world != null:
+				RelayCell.show_stored(Game.world, str(ev.cell), Vector3(float(ev.x), 0.0, float(ev.z)))
+			if int(ev.team) == Game.viewer_team():
+				Audio.play_ui("ui_confirm", -4.0)
 		"relic":
 			RelicFx.play(ev)
 		"reactor":
@@ -514,14 +542,12 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
-			if tu != null and is_instance_valid(tu):
-				var to: Vector3 = tt.global_position if AbilityFx.viewer_sees(tt) else Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
-				TrussFx.bolt(tu, tt if AbilityFx.viewer_sees(tt) else null, to)
+			TrussFx.bolt(tu, tt, Vector3(ev.x, 0.0, ev.z) if ev.has("x") and ev.has("z") else Vector3.INF)
 		"truss_wall_spent":
 			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
 			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
-			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col, ev.e)
+			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col, ev.e, ev.get("unit") if is_instance_valid(ev.get("unit")) else ev.get("src"))
 		"attack":
 			# Online: a minion, monster, tower or fountain turret puppet strikes
 			# when the server says it fired (offline its _release_attack did).
@@ -531,16 +557,13 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if ev.has("gun"):
 				BeamFx.gun_burst(au, str(ev["gun"]))
 			elif ev.get("ml", false) and au != null and is_instance_valid(au) and au.puppet:
-				AttackFx.swing(au, ev.get("tgt"))
+				AttackFx.swing(au, ev.get("tgt"), str(ev.get("ck", "")))
 		"shelter_end":
-			var id := int(ev.get("sid", 0))
-			if id > 0 and Game.world != null:
-				for look in Game.world.get_tree().get_nodes_in_group("bivouac_dome_fx"):
-					if look.get_meta("shelter_id", 0) == id:
-						if ev.st == "r_pop":
-							look.pop()
-						else:
-							look.deflate()
+			for look in _shelter_looks(ev):
+				if ev.st == "r_pop":
+					look.pop()
+				else:
+					look.deflate()
 		"creep_died":
 			_creep_died(ev)
 		"monster_died":
@@ -579,10 +602,6 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if not pose_already_played:
 				_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
-			var bu = ev.get("unit")
-			# (Offline the unit already has it; applying it again changes nothing.)
-			if ev.has("sb") and bu != null and is_instance_valid(bu) and bu.has_method("apply_sight_bonus"):
-				bu.apply_sight_bonus(float(ev["sb"]), float(ev.get("dur", 0.0)))
 			AbilityFx.buff(ev)
 		"pickup":
 			Pickup.on_event(ev)
@@ -590,6 +609,9 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			AbilityFx.impact(ev)
 		"passive":
 			var pu = ev.get("unit")
+			if ev.get("pe") == "paint" and pu is Champion \
+					and is_instance_valid(pu.model) and pu.model.has_method("on_paint"):
+				pu.model.on_paint()
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				pu.passive_alternate = int(ev["ch"]) == 1
 			# Coil's Polarity: other players' Coil shows its charged look from
@@ -610,12 +632,6 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				var belt = pu.get("belt")
 				if belt != null and is_instance_valid(belt):
 					belt.apply_event(ev)
-			# Sable's mark count on a puppet target (the snapshot says marks are on).
-			var mt = ev.get("tgt")
-			if mt != null and is_instance_valid(mt) and mt.get("puppet") == true:
-				match ev.get("pe", ""):
-					"marks":
-						StackMarks.note_shown(mt, int(ev.get("n", 0)), float(ev.get("dur", 0.0)))
 			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
 			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				if ev.get("pe", "") == "spellblade":
@@ -699,6 +715,21 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				AbilityFx.latch(ev)
 			else:
 				AbilityFx.caught(ev)
+
+
+## The dome (or a dome just closing) a "shelter_end" event is about.
+static func _shelter_looks(ev: Dictionary) -> Array:
+	var id := int(ev.get("sid", 0))
+	if id <= 0 or Game.world == null:
+		return []
+	return Game.world.get_tree().get_nodes_in_group("bivouac_dome_fx").filter(func(look): return look.get_meta("shelter_id", 0) == id)
+
+
+## Whose dome a "shelter_end" event is about, or -1 if it was never seen here.
+static func shelter_team(ev: Dictionary) -> int:
+	for look in _shelter_looks(ev):
+		return int(look.get_meta("shelter_team", -1))
+	return -1
 
 
 ## Online, other players' Voyagers are puppets that never cast themselves:

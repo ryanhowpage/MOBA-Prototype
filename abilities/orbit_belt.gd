@@ -371,7 +371,7 @@ func _process(delta: float) -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style)
+	var rec := FxCatalog.recipe(fx_style, "", self)
 	_col = rec.color
 	_root = Node3D.new()
 	_root.name = "OrbitBeltShards"
@@ -405,10 +405,14 @@ func _rebuild_big() -> void:
 
 ## The shards share their meshes and materials. Only the nodes animate.
 func _add_shards(shards: Array, amount: int, size: float) -> void:
+	var rec := FxCatalog.recipe(fx_style, "", self)
+	var kit := FxKit.for_rec(rec)
 	for i in amount:
 		var s := Node3D.new()
 		_root.add_child(s)
-		var ice := KitProps.build("oort_shard", _col, Game.team_color(team))
+		var ice := kit.model("shard", Game.team_color(team), rec) if kit != null else null
+		if ice == null:
+			ice = KitProps.build("oort_shard", _col, Game.team_color(team))
 		ice.scale = Vector3.ONE * size
 		s.add_child(ice)
 		shards.append(s)
@@ -452,7 +456,7 @@ func _bloom(secs: float) -> void:
 		_edge.queue_free()
 	_edge = Node3D.new()
 	_root.add_child(_edge)
-	var rec := FxCatalog.recipe("oort:R")
+	var rec := FxCatalog.recipe("oort:R", "", self)
 	var floor_mat := AbilityFx.ground_decal(_edge, Vector3.ZERO, rec, _big_radius, rec.color, rec.ground)
 	AbilityFx.mark_zone(floor_mat, team, null)
 	floor_mat.set_shader_parameter("edge_color", rec.color.darkened(0.25))

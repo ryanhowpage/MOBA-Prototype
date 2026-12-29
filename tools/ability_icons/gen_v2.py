@@ -2,24 +2,19 @@
 
     python3 tools/ability_icons/gen_v2.py <repo_root> <svg_out_dir> [name ...]
 
-Same 128 px canvas, slot frames (passive octagon, Q/W/E rim, R brackets, spell
-double rim) and damage badge as gen.py: the HUD draws cooldown and rank state
-around them, so those stay. What changes is the glyph:
+128 px canvas; the slot frames (passive octagon, Q/W/E rim, R brackets, spell
+double rim) and damage badge come from gen.py: the HUD draws cooldown and rank
+state around them. The glyphs:
   - bodies are matte paint in the Voyager's spell hue (or steel) lit from the
     top left, with a dark ink outline, a bevel and a drop shadow,
   - white line detail becomes inked steel, not glowing neon,
   - only the energy parts glow: accent lines, sparks, lamps and cores.
-Glyphs are composed in glyphs_v2.py (per ability, drawn for this style) and
-fall back to glyphs.py drawn through the v2 helpers below.
+Glyphs are in glyphs_v3*.py, one file per batch, and four older ones in glyphs.py.
 """
 import os, re, sys
 
 _here = os.path.dirname(os.path.abspath(__file__))
-_src = open(os.path.join(_here, "gen.py")).read()
-# gen.py minus its glyph exec and its main block: frame(), badge(), neon(), read_data().
-exec(_src.split("exec(open(")[0])
-_rd = _src.split("def read_data")[1].split('if __name__')[0]
-exec("def read_data" + _rd)
+exec(open(os.path.join(_here, "gen.py")).read())
 dmg_badge = badge  # the item kit has its own badge(); keep the damage one
 
 INK = "#05070D"
@@ -59,9 +54,6 @@ def defs(a):
 
 
 # ------------------------------------------------------------------ v2 helpers
-# Same names and arguments as gen.py, so every glyph in glyphs.py can be drawn
-# in the new style; glyphs_v2.py adds new compositions with the item motif kit.
-
 def _col(col):
     return {"WHT": "#FFFFFF", "ACC": "ACC"}.get(col, col)
 
@@ -141,17 +133,6 @@ def bevel(el):
 
 exec(open(os.path.join(_here, "..", "item_icons", "motifs_v2.py")).read())
 exec(open(os.path.join(_here, "glyphs.py")).read())
-OLD = dict(GLYPHS)
-V2 = {}
-_v2 = os.path.join(_here, "glyphs_v2.py")
-if os.path.exists(_v2):
-    exec(open(_v2).read())
-for _f in sorted(os.listdir(_here)):
-    if _f.startswith("glyphs_v2_") and _f.endswith(".py"):
-        try:
-            exec(open(os.path.join(_here, _f)).read())
-        except Exception as _e:  # one broken batch file must not stop the others
-            print(f"WARNING: {_f} failed: {_e!r}", file=sys.stderr)
 
 
 # Redrawn icons: one glyphs_v3*.py per batch, each with its own V3 dict. Batches never share names.
@@ -187,18 +168,15 @@ def svg(slot, a, glyph, dtype=""):
 
 
 def all_glyphs():
-    g = dict(OLD)
-    g.update(V2)
-    g.update(V3)
-    return g
+    return {**GLYPHS, **V3}
 
 
 if __name__ == "__main__":
     root, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     info = read_data(root)
-    for n, v in EXTRA_INFO.items():
-        info.setdefault(n, v)
+    # Preserve the hand-picked brood and Jarvis colors and damage badges.
+    info.update(EXTRA_INFO)
     for n, (slot, a, dtype) in list(info.items()):
         if n.rsplit("_", 1)[0] in ACCENT_OVERRIDE:
             info[n] = (slot, ACCENT_OVERRIDE[n.rsplit("_", 1)[0]], dtype)
@@ -214,4 +192,4 @@ if __name__ == "__main__":
         slot, a, dtype = info[n]
         open(os.path.join(out, n + ".svg"), "w").write(svg(slot, a, glyphs[n], dtype))
     missing = [n for n in info if n not in glyphs]
-    print(f"wrote {len(names)} svgs ({sum(1 for n in names if n in V2)} hand-drawn v2); {len(missing)} without a glyph: {' '.join(missing)}")
+    print(f"wrote {len(names)} svgs; {len(missing)} without a glyph: {' '.join(missing)}")

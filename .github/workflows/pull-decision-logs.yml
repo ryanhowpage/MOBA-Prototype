@@ -65,9 +65,12 @@ jobs:
           install -d -m 700 ~/.ssh
           printf '%s\n' "$MAILBOX_KEY" > ~/.ssh/mailbox
           chmod 600 ~/.ssh/mailbox
-          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
-          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mailbox -o BatchMode=yes -o IdentitiesOnly=yes"
-          git clone --depth 1 git@github.com:ryanhowpage/relay-mailbox.git mailbox
+          # GitHub's Ed25519 host key from https://api.github.com/meta (ssh_keys).
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > ~/.ssh/mailbox_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mailbox -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/mailbox_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o IdentitiesOnly=yes"
+          # Only the folder this job writes to: the whole mailbox is gigabytes.
+          git clone -q --depth 1 --filter=blob:none --sparse git@github.com:ryanhowpage/relay-mailbox.git mailbox
+          git -C mailbox sparse-checkout set agents/data/fight-v1-server
 
       - name: Pull new decision logs
         if: steps.ready.outputs.ok == 'true'
@@ -83,7 +86,7 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         run: |
           set -euo pipefail
-          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mailbox -o BatchMode=yes -o IdentitiesOnly=yes"
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mailbox -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/mailbox_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o IdentitiesOnly=yes"
           cd mailbox
           git add -A agents/data/fight-v1-server
           if git diff --cached --quiet; then

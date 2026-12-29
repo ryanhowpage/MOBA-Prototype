@@ -69,7 +69,12 @@ func _run() -> void:
 	_check(ts.activate_buff(me, recon) == "" and pool.gold[t] == 0 and me.gold == 50, "pool pays first, then caller")
 	_check(ts.why_cannot_buff(me, recon) == "Used", "each Ordnance once per team")
 	_check(ts.why_cannot_buff(me, rail).begins_with("Ordnance ready in"), "shared lockout")
+	var hidden = ts._team_champions(1 - t)[1]
+	hidden.targetable = false
+	_check(not ts._strike_target(hidden, {"team": t}), "Ordnance skips untargetable Voyagers")
 	await _skip(recon.sweep_seconds)
+	_check(not ts.scanned_until.has(hidden), "Recon Satellite skips untargetable Voyagers")
+	hidden.targetable = true
 	_check(foe.is_revealed_to(t) and Game.vision.reveal_wards_until[t] > Game.match_time, "recon reveals Voyagers and wards")
 	await _skip(ts.rules.calldown_lockout)
 	_check(not foe.is_revealed_to(t) and Game.vision.reveal_wards_until[t] > Game.match_time, "Voyager scan expires before ward reveal")
@@ -251,5 +256,5 @@ func _bot_cases(ts: TeamSystems, me: Champion) -> void:
 			ts.drone_timer = 1
 		if id == "siege_walker":
 			bot.enemy = null
-		_check(bot._try_team_buff(0.4) and ts.calldown_usage[t].has(id), "bot chooses " + id)
+		_check(bot._try_team_buff() and ts.calldown_usage[t].has(id), "bot chooses " + id)
 	bot.free()

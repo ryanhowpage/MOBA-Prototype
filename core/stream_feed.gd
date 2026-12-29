@@ -1,5 +1,5 @@
 extends Node
-## Live match info for Ryan's stream app (tools/stream_app, "Relay Stream").
+## Live match info for Ryan's stream app (launcher/stream, its Play mode).
 ## Autoloaded as "StreamFeed". Twice a second the client sends one small JSON
 ## packet to PORT on this same computer; if the app isn't open nobody receives
 ## it and nothing else happens. Only what the player's own screen already shows
@@ -7,7 +7,7 @@ extends Node
 ## tooltips of their items and abilities and where those icons sit on screen
 ## (the app hands them to the Twitch extension, tools/twitch_extension). Never
 ## names, accounts, lobby codes or server addresses.
-## Never runs on a dedicated server or headless unless a test starts it.
+## Never runs in the Spectator, on a dedicated server or headless unless a test starts it.
 
 const HOST := "127.0.0.1"
 const PORT := 47833
@@ -37,7 +37,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
 	Game.match_ended.connect(_on_match_ended)
-	if OS.has_feature("dedicated_server") or DisplayServer.get_name() == "headless":
+	if SpectatorApp.on() or OS.has_feature("dedicated_server") or DisplayServer.get_name() == "headless":
 		return
 	start()
 
@@ -123,7 +123,7 @@ func _match_info() -> Dictionary:
 	for t in Game.teams():
 		sizes[t] = 0
 		kills[t] = 0
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and not u.is_pet and sizes.has(u.team):
 			sizes[u.team] += 1
 			kills[u.team] += u.kills

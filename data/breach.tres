@@ -151,7 +151,7 @@ bot_weight = 0.8
 script = ExtResource("t_opt")
 display_name = "Shrapnel"
 description = "Hull Breach hits 1.5 m wider and cuts the healing of Voyagers it hits by 50% for 4 s."
-ability_mods = {"R": {"radius": 1.5, "heal_cut_pct": 0.5, "heal_cut_duration": 4.0}}
+ability_mods = {"R": {"radius": 1.5, "heal_cut_pct": 0.5, "heal_cut_duration": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_25"]
@@ -172,7 +172,7 @@ backstory = "Kestrel's boarding crews were built for one job: cutting into derel
 description = "Front-line engage. Breaching Charge stuns everyone where you land, Shockwave scatters a crowd, and Assault Plating lets you survive the dive."
 max_hp = 660.0
 hp_per_level = 105.0
-hp_regen = 1.8
+hp_regen = 2.8
 max_mana = 350.0
 mana_per_level = 25.0
 mana_regen = 3.8

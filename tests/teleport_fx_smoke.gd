@@ -284,7 +284,11 @@ func _test_online() -> void:
 	var bev := FxDirector.describe("teleport_start", red, red.global_position,
 		{"kind": "base", "dur": 3.0, "point": Vector3(5, 0, 6)})
 	_heard.clear()
+	var original_vision = Game.vision
+	var client := ClientVision.new()
+	Game.vision = client
 	FxDirector.play(FxDirector.decode(FxDirector.encode(bev, func(x): return ids.get(x, 0)), func(i: int): return red if i == 8 else null))
+	Game.vision = original_vision
 	await _wait(1.0)
 	_check(r.teleporting() and r.progress() > 0.25 and _markers().size() == 1, "a client draws the channel and the marker (%.2f)" % r.progress())
 	_check(_heard.has("teleport_lock") and _heard.has("recall_start"), "and plays their sounds itself (%s)" % [_heard])
@@ -293,3 +297,9 @@ func _test_online() -> void:
 	await _wait(0.6)
 	_check(not r.teleporting() and _markers().is_empty(), "the cancel event clears them")
 	r.online = false
+	_heard.clear()
+	Game.vision = client
+	FxDirector.play(FxDirector.decode(FxDirector.encode(bev, func(x): return ids.get(x, 0)), func(_i): return null))
+	Game.vision = original_vision
+	client.free()
+	_check(_heard.has("teleport_lock") and not _heard.has("recall_start"), "an unknown caster plays only the public landing lock")

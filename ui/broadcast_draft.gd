@@ -13,7 +13,7 @@ extends Control
 ## Two teams (Relay Prime and The Spire sizes): picks down each side (headshot,
 ## Voyager, class, player), the center column with the event line, series
 ## score, turn timer and reserves, the whole turn order as chips, both teams'
-## bans, a dark frame for a caster cam, and under it the fearless locks once a
+## bans, the casters' cameras (a dark frame without the Relay scenes in OBS), and under it the fearless locks once a
 ## series has any.
 ## Three teams (The Delta): a top bar with the event line, the acting team and
 ## the timer, the turn order, two caster cam frames around a rules note, and
@@ -34,6 +34,7 @@ const GOLD := Color(0.961, 0.722, 0.29)
 const SLOT_LETTERS := ["A", "B", "C"]
 
 var state: Dictionary = {}
+var _steps := {"steps": [], "labels": []}  # steps() of `state`
 var comp: Dictionary = {}
 var subtitle := ""
 var by_path: Dictionary = {}
@@ -48,12 +49,13 @@ var _hint_left := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## A new draft message (resets the local countdown).
 func set_state(s: Dictionary) -> void:
 	state = s
+	_steps = steps()
 	_since = 0.0
 	queue_redraw()
 
@@ -296,9 +298,8 @@ func _chip(r: Rect2, team: int, kind: String, status: String, letters: bool) -> 
 
 ## The turn order, centered on `cx` with its labels above the chips at `y`.
 func _track(cx: float, y: float, cw: float, cg: float, sg: float, letters: bool) -> void:
-	var st := steps()
-	var list: Array = st.steps
-	var labels: Array = st.labels
+	var list: Array = _steps.steps
+	var labels: Array = _steps.labels
 	if list.is_empty():
 		return
 	var width := 0.0
@@ -325,7 +326,12 @@ func _track(cx: float, y: float, cw: float, cg: float, sg: float, letters: bool)
 				draw_line(Vector2(x - sg / 2.0, y + 2), Vector2(x - sg / 2.0, y + 46), LINE, 1.0)
 			g = e[3]
 			var gw: float = per_group[g] * cw + (per_group[g] - 1) * cg
-			_text(Vector2(x, y + 5), _label_text(labels[g]).to_upper(), 12, MUT, gw, HORIZONTAL_ALIGNMENT_CENTER)
+			var label := _label_text(labels[g]).to_upper()
+			# The single opening chip has free space to its left.
+			if labels[g][0] == "first":
+				_text(Vector2(x + gw - 100, y + 5), label, 12, MUT, 100, HORIZONTAL_ALIGNMENT_RIGHT)
+			else:
+				_text(Vector2(x, y + 5), label, 12, MUT, gw, HORIZONTAL_ALIGNMENT_CENTER)
 		_chip(Rect2(x, y + 16, cw, 30), int(e[0]), str(e[1]), str(e[2]), letters)
 		x += cw
 		x += sg if i + 1 < list.size() and list[i + 1][3] != e[3] else cg
@@ -388,6 +394,7 @@ func _paused_banner(cx: float, y: float) -> void:
 	if not state.get("pick_paused", false):
 		return
 	var r := Rect2(cx - 300, y, 600, 44)
+	draw_rect(r, BG)
 	draw_rect(r, Color(GOLD, 0.15))
 	_frame(r, GOLD, 2.0)
 	_text(Vector2(r.position.x, r.position.y + 29), "DRAFT PAUSED · WAITING ON THE REFEREE", 20, GOLD, r.size.x, HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -430,10 +437,17 @@ func _draw_two() -> void:
 		for i in list.size():
 			_ban_tile(Vector2(x0 + i * (side + 18.0), y), side, list[i], true)
 	y += side + 30.0
+	var locks := _locks()
+	if ObsLink.on_our_scene(get_tree()):
+		# OBS lays the cameras over the middle, so the pause goes on the order.
+		_casters(false)
+		_paused_banner(cx, y - 144.0)
+		if not locks.is_empty():
+			_fearless(Rect2(40, 806, CANVAS.x - 80, 234), locks)
+		return
 	_paused_banner(cx, y)
 	if state.get("pick_paused", false):
 		y += 56.0
-	var locks := _locks()
 	var cam_bottom := 780.0 if not locks.is_empty() else CANVAS.y - 40.0
 	if cam_bottom - y > 80.0:
 		var cam := Rect2(cx - 420, y, 840, cam_bottom - y)
@@ -441,6 +455,26 @@ func _draw_two() -> void:
 		_text(Vector2(cam.position.x, cam.get_center().y + 6), "Caster cam", 18, MUT, cam.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	if not locks.is_empty():
 		_fearless(Rect2(40, 806, CANVAS.x - 80, 234), locks)
+
+
+## The frames of the cameras OBS lays over the board (core/obs_looks.gd), and
+## the game's logo where a caster has none.
+func _casters(three: bool) -> void:
+	var cams := ObsLink.cameras(get_tree(), ObsLink.DRAFT)
+	for cam: Dictionary in cams:
+		ObsLooks.draw_frame(self, cam.box, cam.name)
+	for box: Rect2 in free_boxes(cams, three):
+		ObsLooks.draw_empty(self, box)
+
+
+## The boxes that go with those of `cams` and have no camera, as when the caster
+## moved or hid the other one.
+static func free_boxes(cams: Array, three: bool) -> Array:
+	var used := cams.map(func(cam: Dictionary) -> Rect2: return cam.box)
+	var boxes := ObsLooks.boxes(ObsLink.DRAFT, 1, three)
+	if not used.all(func(b: Rect2) -> bool: return b in boxes):
+		boxes = ObsLooks.boxes(ObsLink.DRAFT, 2, three)
+	return boxes.filter(func(b: Rect2) -> bool: return not b in used)
 
 
 func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> void:
@@ -452,7 +486,6 @@ func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> 
 	_text(at + Vector2(0, 34), sub, 13, col, w, al, true)
 	_text(at + Vector2(0, 74), team_name(team), 40, TXT, w, al, true)
 	var rows: Array = state.teams[team]
-	var picks_done := 0
 	for i in n:
 		var r := Rect2(at.x, at.y + 90 + i * (row_h + 12), w, row_h)
 		var seat: Dictionary = rows[i] if i < rows.size() else {}
@@ -463,7 +496,6 @@ func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> 
 		var tw := w - p - 36
 		var player := str(seat.get("name", ""))
 		if c != null:
-			picks_done += 1
 			draw_rect(r, PANEL)
 			_frame(r, LINE)
 			draw_texture_rect(AbilityIcons.broadcast_portrait(c), pr, false)
@@ -523,7 +555,7 @@ func _draw_three() -> void:
 	var t := _acting_team()
 	var phase := str(state.get("phase", ""))
 	_text(Vector2(CANVAS.x - 760, 46), ("Pick phase" if phase == Draft.PHASE_PICK else "Ban phase" if phase == Draft.PHASE_BAN else "Draft").to_upper(), 14, MUT, 400, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Vector2(CANVAS.x - 760, 80), phase_line(), 32, Game.team_color(t) if t >= 0 else TXT, 400, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	_text(Vector2(CANVAS.x - 1320, 80), phase_line(), 32, Game.team_color(t) if t >= 0 else TXT, 960, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	_timer_box(Rect2(CANVAS.x - 340, 18, 140, 72), "TURN", MUT)
 	var tournament: bool = state.get("tournament", false)
 	_text(Vector2(CANVAS.x - 186, 44), "Picks %ds · bans %ds" % [_rule("tournament_pick_time", 65), _rule("tournament_ban_time", 30)] if tournament else "Standard draft", 13, MUT, 160)
@@ -533,7 +565,10 @@ func _draw_three() -> void:
 	# Middle: caster cams around the rules note (or the pause banner).
 	var mid := Rect2(40, 230, CANVAS.x - 80, 330)
 	var panel := Rect2(cx - 320, mid.position.y, 640, mid.size.y)
-	for cam in [Rect2(mid.position, Vector2(panel.position.x - 24 - mid.position.x, mid.size.y)),
+	var with_obs := ObsLink.on_our_scene(get_tree())
+	if with_obs:
+		_casters(true)
+	for cam in [] if with_obs else [Rect2(mid.position, Vector2(panel.position.x - 24 - mid.position.x, mid.size.y)),
 			Rect2(panel.end.x + 24, mid.position.y, mid.end.x - panel.end.x - 24, mid.size.y)]:
 		_dashed(cam, LINE)
 		_text(Vector2(cam.position.x, cam.get_center().y + 6), "Caster cam", 18, MUT, cam.size.x, HORIZONTAL_ALIGNMENT_CENTER)
@@ -545,8 +580,7 @@ func _draw_three() -> void:
 		"Spectators see each pick when it locks in, never a hover.",
 		"Bans show as each one lands." if tournament else "Bans stay hidden until every team has banned.",
 	]
-	var st := steps()
-	if not st.labels.is_empty() and st.labels[0][0] == "first":
+	if not _steps.labels.is_empty() and _steps.labels[0][0] == "first":
 		lines.append("The opening pick can't be banned.")
 	for i in lines.size():
 		_text(panel.position + Vector2(28, 84 + i * 34), lines[i], 17, TXT, panel.size.x - 56)

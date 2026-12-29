@@ -60,7 +60,7 @@ func _run() -> void:
 	add_child(feed)
 	var raw := ["your team is out", "Blue took the salvage (2 / 3)", "Jammers come online in 30 s",
 			"The Salvage Hauler docks in the river in 30 s: group up",
-			"The Relay gate creature forms in 30 s: group up", "Cannot recall while carrying a Relay Cell",
+			"The Relay gate creature forms in 30 s: group up", "Your team stored a Power Cell (1 / 2)",
 			"Teleport: left-click a lit destination (map or minimap)", "Auto director off",
 			"Spectator delay is on: the match appears in 5 s.", "Playtest note saved in /home/user/notes",
 			SmartPings.feed_text("Kite", "Dragon spawns in 1:20"),
@@ -95,23 +95,27 @@ func _run() -> void:
 				var m := call_re.search(lines[i].strip_edges())
 				if m == null or lines[i].contains("func "):
 					continue
-				var arg := m.get_string(2)
-				var ok := arg.contains("title_case") or not arg.contains("\"")
-				if not ok or arg.begins_with("text,") or arg.begins_with("text "):
-					ok = ok or _text_cased(lines, i)
+				var arg := m.get_string(2).get_slice(",", 0).strip_edges()
+				var ok := _text_cased(lines, i, arg) if arg.is_valid_identifier() else _calls_title_case(arg)
 				_check(ok, "%s:%d cases its text" % [path.get_file(), i + 1])
 
 	print("\n%s (%d failure%s)" % ["ALL PASSED" if _failures == 0 else "FAILED", _failures, "" if _failures == 1 else "s"])
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
-## True when a `text` built above line `at` (in the same function) used title_case.
-func _text_cased(lines: PackedStringArray, at: int) -> bool:
-	for j in range(at, -1, -1):
-		if lines[j].begins_with("func "):
-			return false
-		if lines[j].contains("title_case"):
-			return true
+static func _calls_title_case(expr: String) -> bool:
+	return expr.begins_with("title_case(") or expr.begins_with("KillFeed.title_case(")
+
+
+## Find the latest assignment to this argument, ignoring unrelated cased lines.
+func _text_cased(lines: PackedStringArray, at: int, arg: String) -> bool:
+	var assignment := RegEx.create_from_string("^(?:var\\s+)?" + arg + "\\s*(?::\\s*String\\s*)?:?=\\s*(.*)$")
+	for j in range(at - 1, -1, -1):
+		if lines[j].begins_with("func ") or lines[j].begins_with("static func "):
+			break
+		var match_line := assignment.search(lines[j].strip_edges())
+		if match_line != null:
+			return _calls_title_case(match_line.get_string(1))
 	return false
 
 
