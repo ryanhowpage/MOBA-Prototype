@@ -222,6 +222,14 @@ func _head() -> Control:
 	actions.name = "Actions"
 	actions.add_theme_constant_override("separation", DarkRelay.SP_2)
 	head.add_child(actions)
+	if profile.get("friend", false) and Social.messages.available:
+		var talk := Button.new()
+		talk.text = "Message"
+		talk.focus_mode = Control.FOCUS_NONE
+		talk.custom_minimum_size.y = DarkRelay.H_MD
+		DarkRelay.make_primary(talk)
+		talk.pressed.connect(Social.open_chat.bind(profile.id))
+		actions.add_child(talk)
 	_more = _icon_button("…", "Add, Remove, Block Or Report")
 	_more.visible = not profile.is_empty() and profile.id != AccountSession.account_id()
 	_more.pressed.connect(_open_menu)
@@ -400,7 +408,7 @@ func _open_menu() -> void:
 
 func _on_menu(id: int) -> void:
 	if id == 4:
-		Social.open_report({"id": profile.id, "name": profile.name})
+		Social.open_report({"id": profile.id, "name": profile.name, "messages": Social.messages.shared_with(profile.id)})
 		return
 	Audio.play_ui("ui_click")
 	var why: String = await Social.act(["remove", "request", "unblock", "block"][id], {"id": profile.id})

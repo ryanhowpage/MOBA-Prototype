@@ -75,7 +75,9 @@ func _run() -> void:
 	Social.stand_in = _service.answer
 	Social.begin()
 	Social.set_process(false)
+	Social.messages.set_process(false)
 	await Social.look()
+	await Social.messages.look()
 	await _check_panel()
 	await _check_lobby()
 	await _check_own()

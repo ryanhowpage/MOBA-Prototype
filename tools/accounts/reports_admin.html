@@ -49,6 +49,12 @@ function matchBox(c, m) {
 	box.append(m.chat.length ? chat : el("div", "dim", "No chat from them is saved for this match."));
 	return box;
 }
+function messagesBox(c, r) {
+	if (!r.messages.length) return "";
+	const chat = el("div", "chat", el("div", "dim", "Their last private messages, sent along by " + r.reporter));
+	for (const l of r.messages) chat.append(el("div", "", el("span", "dim", day(l.at) + "  "), el("b", l.target ? "flag" : "", l.target ? c.name : r.reporter), ": " + l.text));
+	return chat;
+}
 function caseBox(c) {
 	const box = el("div", "case");
 	const from = new Set(c.reports.map(r => r.reporter)).size;
@@ -63,8 +69,8 @@ function caseBox(c) {
 	box.append(pills);
 	const said = el("div", "", el("h3", "", "What players said"));
 	for (const r of c.reports) said.append(el("div", "rep", el("b", "", r.reporter), " ",
-		el("span", "dim", `${r.match ? (r.ally ? "same team" : "enemy team") : "no finished match on record together"} · ${REASONS[r.reason] || r.reason} · ${day(r.at)}${r.outcome ? " · " + r.outcome : ""}`),
-		el("div", r.note ? "" : "dim", r.note || "No note")));
+		el("span", "dim", `${r.match ? (r.ally ? "same team" : "enemy team") : (r.messages.length ? "from their private chat" : "no finished match on record together")} · ${REASONS[r.reason] || r.reason} · ${day(r.at)}${r.outcome ? " · " + r.outcome : ""}`),
+		el("div", r.note ? "" : "dim", r.note || "No note"), messagesBox(c, r)));
 	const facts = el("div", "");
 	for (const m of c.matches) facts.append(matchBox(c, m));
 	box.append(el("div", "cols", said, facts));

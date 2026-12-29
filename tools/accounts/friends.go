@@ -130,8 +130,10 @@ func count(q queryOne, query string, args ...any) (n int, e error) {
 }
 
 func dropFriend(tx *sql.Tx, a, b string) error {
-	_, e := tx.Exec("DELETE FROM friends WHERE (account_id=? AND friend_id=?) OR (account_id=? AND friend_id=?)", a, b, b, a)
-	return e
+	if _, e := tx.Exec("DELETE FROM friends WHERE (account_id=? AND friend_id=?) OR (account_id=? AND friend_id=?)", a, b, b, a); e != nil {
+		return e
+	}
+	return endChat(tx, a, b)
 }
 
 func dropRequests(tx *sql.Tx, a, b string) error {
