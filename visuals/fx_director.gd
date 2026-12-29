@@ -542,9 +542,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
-			if tu != null and is_instance_valid(tu):
-				var to: Vector3 = tt.global_position if AbilityFx.viewer_sees(tt) else Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
-				TrussFx.bolt(tu, tt if AbilityFx.viewer_sees(tt) else null, to)
+			TrussFx.bolt(tu, tt, Vector3(ev.x, 0.0, ev.z) if ev.has("x") and ev.has("z") else Vector3.INF)
 		"truss_wall_spent":
 			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":

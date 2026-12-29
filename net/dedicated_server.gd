@@ -672,6 +672,9 @@ var _visible_ids := {}
 var _private_by_team := {}
 ## Server: team -> the SentView its viewers share (_view_changes).
 var _shared_views := {}
+# Carrier rows without the private shimmer bit, indexed by team then unit.
+var _masked_carriers := {}
+const STOW_BIT := 1 << int(StatusFx.FLAGS2["stow_carrying"][0])
 var _caps_by_team := {}
 var _pack_cache := {}
 var _describe_cache := {}
@@ -2869,6 +2872,7 @@ func _id_of(u) -> int:
 ## tick is worked out once per team too (_view_changes), so ten players cost
 ## little more than one. Packed rows are shared as well (_packed_row).
 func _build_tick_view() -> void:
+	_masked_carriers.clear()
 	_rows_now.clear()
 	_caps_by_team.clear()
 	_pack_cache.clear()
@@ -2913,10 +2917,50 @@ func _build_tick_view() -> void:
 			if row.is_empty():
 				row = _quantize_row(id, u)
 				_rows_now[id] = row
+			if t >= 0 and row[10] & STOW_BIT and u is Minion and (not is_instance_valid(u.stow_rider) or u.stow_rider.team != t):
+				var masked := row.duplicate()
+				masked[10] &= ~STOW_BIT
+				if not _masked_carriers.has(t):
+					_masked_carriers[t] = {}
+				_masked_carriers[t][id] = masked
 			_team_view[t].append(u)
 			_visible_ids[t][id] = true
+	if not _masked_carriers.is_empty():
+		_split_carrier_views()
 	if _orders != null:
 		_orders.sample_visibility(_team_view, _units_by_id)
+
+
+## Fork the previous two rows before any teammate advances them. Only
+## players in shimmer range need a private delta history. After two ordinary
+## ticks the normal sharing rule joins them back to the team.
+func _split_carrier_views() -> void:
+	for p in _peers.values():
+		var champ = p.champ
+		if not is_instance_valid(champ) or not _masked_carriers.has(champ.team):
+			continue
+		var near := {}
+		for id in _masked_carriers[champ.team]:
+			var m = _units_by_id.get(id)
+			if is_instance_valid(m) and StatusFx.in_shimmer_range(m, champ):
+				near[id] = true
+		var old: SentView = p.get("view")
+		if near.is_empty():
+			# A tick that left this player out hasn't used its list yet.
+			if old != null and old.age == 0:
+				old.shimmers.clear()
+			continue
+		if old != null and old.age == 0 and old.tick == p.view_tick:
+			old.shimmers = near
+			continue
+		var own := SentView.new()
+		if old != null and old.tick == p.view_tick:
+			own.tick = old.tick
+			own.last = old.last.duplicate()
+			own.last2 = old.last2.duplicate()
+		own.shimmers = near
+		p.view = own
+		p.view_tick = own.tick
 
 
 ## Sends `peer_id` what its team can see: spawn and gone events (reliable),
@@ -2947,6 +2991,7 @@ func _send_spectator_view(peer_id: int, sp: Dictionary, effects: Array) -> void:
 ## the same ticks hold the same SentView and it is worked out only once.
 class SentView:
 	var team := -2
+	var shimmers := {}
 	## The tick it was last brought up to date, and the one before that.
 	var tick := -1
 	var before := -1
@@ -3008,7 +3053,7 @@ func _view_changes(p: Dictionary, team: int) -> SentView:
 			_shared_views[team] = view
 	if view.tick != _tick:
 		_advance_view(view, p.known, team)
-		if view.before == -1 and p.known.is_empty() and (shared == null or shared.tick < _tick - 1):
+		if view.age > 0 and view.before == -1 and p.known.is_empty() and (shared == null or shared.tick < _tick - 1):
 			_shared_views[team] = view
 	p.view = view
 	p.view_tick = _tick
@@ -3034,13 +3079,15 @@ func _advance_view(view: SentView, known: Dictionary, team: int) -> void:
 		# after each mark. The recorder loses no packets and does without, to
 		# keep replays small, unless it shares a caster's view.
 		full = _tick / FULL_EVERY != view.before / FULL_EVERY
+	var masked: Dictionary = _masked_carriers.get(team, {})
 	var last_rows := view.last
 	var last2_rows := view.last2
 	for u in _team_view.get(team, []):
 		var id: int = u.get_meta("net_id")
 		if not known.has(id):
 			view.spawns.append(_describe_once(id, u))
-		var row: Array = _rows_now[id]
+		var hide := not masked.is_empty() and masked.has(id) and not view.shimmers.has(id)
+		var row: Array = masked[id] if hide else _rows_now[id]
 		var last = last_rows.get(id)
 		var last2 = last2_rows.get(id)
 		var mask := ROW_ALL
@@ -3050,13 +3097,16 @@ func _advance_view(view: SentView, known: Dictionary, team: int) -> void:
 			# until the next full row.
 			mask = 0 if row == last and last == last2 else _changed_mask(row, last, last2)
 		if mask != 0:
-			var bytes := _packed_row(row, mask)
+			var bytes := _pack_row(row, mask) if hide else _packed_row(row, mask)
 			if buf.size() + bytes.size() > SNAPSHOT_BYTES:
 				view.packets.append(buf)
 				buf = PackedByteArray()
 			buf.append_array(bytes)
 		last2_rows[id] = last if last != null else row
 		last_rows[id] = row
+	if not view.shimmers.is_empty():
+		view.age = 0
+		view.shimmers.clear()
 	var now_known: Dictionary = _visible_ids.get(team, {})
 	for id in known:
 		if not now_known.has(id):

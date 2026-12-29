@@ -89,6 +89,9 @@ func _run() -> void:
 	_check(is_zero_approx(l[0]), "the lowest plate stays put")
 	_check(absf(l[1] - 23.0) < 0.05, "an overlapping plate lifts just clear of it (%s)" % l[1])
 	_check(is_zero_approx(l[2]), "a plate off to the side doesn't move")
+	for dy in [-0.004, 0.0, 0.004]:
+		var close := PlateStack.lifts([Rect2(0, 700, 80, 20), Rect2(0, 700 + dy, 80, 20)])
+		_check(close[0] == 0.0 and close[1] > 20.0, "subpixel jitter keeps plate order")
 	var pile := []
 	for i in 4:
 		pile.append(Rect2(0, 100, 80, 20))

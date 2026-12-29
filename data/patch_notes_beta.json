@@ -2,6 +2,14 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
+			"Visible teleport markers and arrivals now play their sounds online even when the caster is out of sight.",
+			"The Relay Leviathan's slam and the Sentinel's pulse no longer warn you on unseen ground.",
+			"Overlapping Voyager nameplates keep their order when their heights differ by less than a pixel on the same screen row.",
+			"Flashpoint's Core Breach lightning arcs now follow separate paths.",
+			"Enemy players now receive Stowaway's carrier shimmer only when their own Voyager is close enough to see it.",
+			"Zerus's Seep now shows only the stretches and landing you can see.",
+			"Truss's turret bolts no longer give away a hidden turret or target.",
+			"Status particles no longer trace a Voyager's hidden path when they come back into sight.",
 			"Gravity Hook shows the pull on a visible target even when Monolith is hidden.",
 			"Summit's Rockfall and Peak Drop markers respect fog and warning times from the first frame.",
 			"Blink effects no longer reveal unseen landing spots, including Epoch's Leap Second.",
