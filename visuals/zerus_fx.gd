@@ -20,16 +20,12 @@ extends RefCounted
 ##     "execute"        target = the enemy Crystallize executed.
 ##     "form_shroud"    Zerus bursts out into Shroud Form.
 ##     "form_condensed" Zerus snaps in to Condensed Form.
-## Residue motes need no snapshot bit: each "residue" event sets the count on
-## the enemy, and the motes fade the way the simulation does (4 s, then one
-## stack a second), so puppets online show the same count. The kit can also
-## call set_residue() directly, and show_lethal() for Zerus's own cracked-glass
-## kill icon.
+## Events give immediate feedback. ZerusKit.present pins the count to the
+## visible marks with an infinite hold. Standalone effects still fade.
 
-## How long Residue holds before it starts to fade, and how fast it fades (the
-## simulation's numbers from the v2 design; the kit's own values win when it
-## sends them as "hold" / "fade" on the event).
 const RESIDUE_HOLD := 4.0
+## How long an event's count beats an older snapshot's.
+const TOLD_MSEC := 300
 const RESIDUE_FADE := 1.0
 const RESIDUE_MAX := 6
 ## Residue count at which the motes glow (Crystallize can take them).
@@ -76,6 +72,11 @@ static func is_target_passive(ev: Dictionary) -> bool:
 
 static func passive(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, root: Node3D) -> bool:
 	var t = ev.get("tgt")
+	if _ok(t) and pe in ["residue", "crystallize", "execute"]:
+		# Online an event lands a few frames before the snapshot that agrees
+		# with it: present() waits for that one instead of the older count.
+		var told := int(ev.get("n", ev.get("stacks", 1))) if pe == "residue" else 0
+		t.set_meta("zerus_told", [told, Time.get_ticks_msec() + TOLD_MSEC])
 	match pe:
 		"residue":
 			root.queue_free()
@@ -139,9 +140,12 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 	if not _ok(t):
 		return
 	var m: ResidueMotes = t.get_node_or_null("ZerusResidue")
+	# A clear or an expired timer can precede another mark in the same frame.
+	if m != null and (n <= 0 or m.is_queued_for_deletion()):
+		t.remove_child(m)
+		m.queue_free()
+		m = null
 	if n <= 0:
-		if m != null:
-			m.queue_free()
 		return
 	if m == null:
 		if not AbilityFx.enabled():
@@ -155,6 +159,16 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 		m.add_to_group("ability_fx")
 		t.add_child(m)
 	m.set_count(n, hold, fade)
+
+
+## Shows the marks the simulation or the latest snapshot holds, unless an event
+## that is newer than that snapshot has just said otherwise.
+static func pin_residue(t, n: int) -> void:
+	if not _ok(t):
+		return
+	var told: Array = t.get_meta("zerus_told", [n, 0])
+	if n == told[0] or Time.get_ticks_msec() >= told[1]:
+		set_residue(t, n, {}, INF)
 
 
 ## Zerus's cracked-glass kill icon over enemy `t`: Crystallize would kill it
@@ -464,6 +478,9 @@ class ResidueMotes extends Node3D:
 			_motes.append(m)
 
 	func set_count(n: int, hold: float, fade: float) -> void:
+		# Presentation runs every frame. Leave unchanged, snapshot-driven motes alone.
+		if n == count and hold == INF and _hold == INF:
+			return
 		ensure_motes(n)
 		var grew := n > count
 		count = n

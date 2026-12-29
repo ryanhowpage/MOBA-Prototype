@@ -121,6 +121,17 @@ func _run() -> void:
 				champ_missing.append(path.get_file())
 	_check(champs >= 23 and champ_missing.is_empty(), "all %d Voyagers have their own Q, W, E, R and attack sounds %s" % [champs, champ_missing])
 
+	_check(Audio._attack_hit_skin_sound({}) == "", "unskinned hits keep the Voyager fallback")
+	for skin in ["mirage_oasis", "photon_last_light"]:
+		var base := "skins/%s_hit" % skin
+		_check(Audio._attack_hit_skin_sound({"skin": skin}) == base, "missing form uses " + base)
+		for form in [1, 2, 3]:
+			var expected := base
+			if form == 3 or (form == 2 and skin == "photon_last_light"):
+				expected += "_%d" % form
+			var rec := {"skin": skin, "skin_form": form}
+			_check(Audio._attack_hit_skin_sound(rec) == expected, "launch form %d uses %s" % [form, expected])
+
 	print("\n== Buses and volume")
 	var buses_ok := true
 	for b in Audio.BUSES:

@@ -11,6 +11,7 @@ generator, registered with @sound(name, kind, takes, loop):
   takes  how many versions; the extra ones are <name>_v2.wav, <name>_v3.wav
          and the game picks one at random, never the same twice in a row
   loop   seamless loop (its .wav.import gets loop_mode 2)
+  silent_tail   seconds of authored silence at the end of a one-shot
 
 A higher tier skin's sounds are a kit in kits/skins/, one file per skin, named
 "skins/<skin id>_<slot>" (visuals/skin_kit.gd).
@@ -35,9 +36,10 @@ SOUNDS = {}
 sys.modules.setdefault("build", sys.modules[__name__])
 
 
-def sound(name, kind="cast", takes=1, loop=False):
+def sound(name, kind="cast", takes=1, loop=False, silent_tail=0.0):
     def add(fn):
-        SOUNDS[name] = dict(fn=fn, lufs=LEVEL.get(kind, kind), takes=takes, loop=loop, kit=fn.__module__.split(".")[-1])
+        SOUNDS[name] = dict(fn=fn, lufs=LEVEL.get(kind, kind), takes=takes, loop=loop, silent_tail=silent_tail,
+                            kit=fn.__module__.split(".")[-1])
         return fn
     return add
 
@@ -73,7 +75,10 @@ def make(name):
     s = SOUNDS[name]
     for f in files_of(name, s["takes"]):
         x = s["fn"](studio.rng_for(f))
-        x = studio.master_loop(x, s["lufs"]) if s["loop"] else studio.master(x, s["lufs"])
+        if s["loop"]:
+            x = studio.master_loop(x, s["lufs"])
+        else:
+            x = studio.master(x, s["lufs"], silent_tail=s["silent_tail"])
         path = os.path.join(ROOT, "audio", "sfx", f + ".wav")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         studio.write(path, x)

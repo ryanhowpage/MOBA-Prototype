@@ -31,14 +31,15 @@ func _ready() -> void:
 		for b in d["bones"]:
 			var path := str(b["path"])
 			var live := BlendedBody.find_by_path(m, path)
-			if not (live is Node3D):
+			if not (live is Node3D) or BlendedBody.index_path(m, live) != path:
 				push_error("%s: node %s is not in the live model; re-export the rig" % [id, path])
 				failed = true
-				paths.append(path)
-				inv.append(Transform3D.IDENTITY)
-				continue
+				break
 			paths.append(path)
 			inv.append(BlendedBody.model_xform(m, live).affine_inverse())
+		if paths.size() != d["bones"].size():
+			m.free()
+			continue
 		# (bone, role) -> [vertices, normals, colors, indices]
 		var groups := {}
 		var order := []
@@ -90,6 +91,8 @@ func _ready() -> void:
 		res.set_meta("signature", SculptedBody.signature(m, NpcSculpt.followed_paths(pieces)))
 		var path: String = NpcSculpt.DIR + str(id) + ".res"
 		var err := ResourceSaver.save(res, path, ResourceSaver.FLAG_COMPRESS)
+		if err != OK:
+			failed = true
 		print("npc mesh ", id, " -> ", path, " err=", err, " pieces=", pieces.size(), " tris=", tris)
 		m.free()
 	get_tree().quit(1 if failed else 0)

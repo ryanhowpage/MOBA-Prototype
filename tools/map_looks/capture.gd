@@ -37,8 +37,14 @@ func _run() -> void:
 	await _frames(12)
 	for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		n.visible = false
-	for n in get_tree().root.find_children("*", "FogOverlay", true, false):
-		n.visible = false
+	# Hiding the plane alone leaves walls and rocks shaded by the sight texture.
+	for n in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+		if n is FogOverlay:
+			n.visible = false
+			n.fog_alpha = 0.0  # Also keep newly registered materials clear.
+	for m in FogOverlay.tinted:
+		if is_instance_valid(m):
+			m.set_shader_parameter("fog_alpha", 0.0)
 	get_viewport().get_camera_3d().zoom = 1.5
 	var main := get_tree().current_scene
 	for id: String in ["default"] + Cosmetics.catalog().map.keys():
