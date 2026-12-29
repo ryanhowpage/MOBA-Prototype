@@ -239,7 +239,7 @@ def cloak(s, form):
         return
     look, b = LOOKS[form], s.b
     c = Cloak(top=.70, length=1.02 if form == 2 else 1.34, w0=.22, w1=.30 if form == 2 else .40, back=.245, sweep=.10 if form == 2 else .16, wrap=.10, folds=3, deep=.022)
-    put = Put(s, "torso", cloak_rule(b, "_cloak"))
+    put = Put(s, "_cloak", cloak_rule(b, "_cloak"), like="torso")
     out, lining = c.cloth(20, 8)
     put(out, fade(look["seam"], look["cloth"], -.6, .7))
     put(lining, "0F1E44" if form == 2 else "BFD2F2")

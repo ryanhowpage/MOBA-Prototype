@@ -138,7 +138,7 @@ def small(b, s):
     s.light("_mast", (0, .36, -.168), .26, high=.065)
     pen.add(vm.moved(vm.torus(.232, .014, 24, 5), tr(0, 1.005, 0) @ vm.scl(.30, 1, .30)), "team")
     p = bellows(s, .030, -.215, .205, .150, LEATHER, WALNUT)
-    s.band("_bellows", (0, -.105, 0), .185, (1, .5, .75), thick=.016)
+    s.band("_bellows", (0, -.105, 0), .185, (1, .75), thick=.016)
     pedals(s, -.085, .060, HONEY, GOLD)
     trumpets(s, .118, .34)
     # The wind hose at the side, and a brass candle on each arm.
@@ -206,7 +206,7 @@ def glass(b, s):
     for q, name in ((1, "_wing_l"), (-1, "_wing_r")):
         glass_wing(s.on(name), q)
     bellows(s, .020, -.215, .210, .155, "27407E", GOLD)
-    s.band("_bellows", (0, -.105, 0), .190, (1, .5, .75), thick=.016)
+    s.band("_bellows", (0, -.105, 0), .190, (1, .75), thick=.016)
     pedals(s, -.085, .070, SHADE, GOLD)
     # Round the light: three pointed panes that lean out like a flower.
     for i in range(3):
