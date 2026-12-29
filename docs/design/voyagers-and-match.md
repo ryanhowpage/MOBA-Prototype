@@ -155,7 +155,7 @@ Ally abilities go to the allied Voyager nearest your cursor (within range), or t
 
 **Sight follows terrain:** jungle blocks, lane walls and rocks block line of sight, so the fog takes the shape of the corridors around you instead of a circle, and an enemy around a corner is hidden until the line to them is clear (a unit half round the corner is seen). Towers and cores still see a full circle. Shots, dashes and blinks pass over walls as before; only sight stops. The same rules run on the server, which only sends each team what it sees.
 
-**Static clouds (brush):** the teal patches of haze at lane entryways, river mouths and corridor pockets (24 on Relay Prime, from `clouds` and `river_clouds` in `data/map/three_lane.tres`; 18 on The Delta, from `clouds` and `axis_clouds` in `data/map/triangle.tres`; 8 on The Spire, `BRUSH` and `FLANK_BRUSH` in `map/lane_map.gd`). Anyone standing in one is hidden from enemies outside it, unless they come within touching distance (2.5 m), stand in the same cloud, or have true sight. From inside you see out normally. Attacking or casting from a cloud gives you away for 1 s.
+**Static clouds (brush):** the teal patches of haze at lane entryways, river mouths and corridor pockets (24 on Relay Prime, from `clouds` and `river_clouds` in `data/map/three_lane.tres`; 18 on The Delta, from `clouds` and `axis_clouds` in `data/map/triangle.tres`; 6 on The Spire, `BRUSH` in `map/lane_map.gd`). Anyone standing in one is hidden from enemies outside it, unless they come within touching distance (2.5 m), stand in the same cloud, or have true sight. From inside you see out normally. Attacking or casting from a cloud gives you away for 1 s.
 
 **Reading vision.** A pale line with a dark outline marks the edge of team sight against the gray fog. The ward preview marks the landing spot and traces the visible area with a moving dashed line. Only your team sees the legs unfold and the sight boundary expand when the ward lands.
 
@@ -171,7 +171,7 @@ Sight checks and the fog mask share a simplified outline around each jungle bloc
 
 Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of sight, clouds, and how long a vision update takes) and `res://tests/null_buoy_smoke.tscn` (Null Buoy, ward preview, ward rings, last-seen ghosts). Screenshot the fog with `res://tests/fog_screenshot.tscn` (needs a display; see the file).
 - Waves every 30 s (first at 0:05): 3 melee, 3 casters, plus a cannon every third wave. The Spire adds minions from 3v3 up and sends a cannon every second wave from 4v4 up.
-- On The Spire, each side has two lane towers, a gate, two core towers and a core. Relay Prime has three towers and a gate on each lane, then two core towers and the core. A structure can't be hit until the one in front of it falls.
+- On The Spire, each side has two lane towers, a gate, two core towers and a core. Relay Prime has three towers and a gate on each lane, then two core towers and the core. A structure can't be hit until the one in front of it falls. On The Spire a destroyed gate stands again after 3 minutes.
 - Towers and minions switch to you if you hit the enemy Voyager near them.
 - Gold only for last hits. XP is shared between enemy Voyagers within range of a dying minion.
 - **Passive gold:** Every Voyager earns passive gold while alive or dead, including bots. Base income accrues at 5 gold per 10 seconds. It combines with item income, and each whole coin becomes spendable as soon as it accrues. The server pays it online. The team pool receives no share.

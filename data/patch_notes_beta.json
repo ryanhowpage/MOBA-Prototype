@@ -1,7 +1,13 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, and one fixed ride speed for Slingshot Corridor","notes":[
+		{"date":"2026-12-29","title":"A new Spire that gives the losing team ways back; an item shop that is easier to read; stronger Glass and Strafe, weaker Null, and one fixed ride speed for Slingshot Corridor","notes":[
+			"The Spire has a new map, the Switchback: the lane swings through the middle in an S, the deck is wider, and big blocks and brush fill the ground beside it.",
+			"The Spire: each team has a home yard behind its outer tower with two camps, close to its own base and far from the enemy's. The two shared camps in the middle are gone.",
+			"The Spire: each base wall has two doors that only its own team can walk through. Dashes and blinks still go over them, as over any wall.",
+			"The Spire Beacon opens where the outer tower stood of the team that has lost more towers, and at mid-lane while both have lost as many. The feed says where 45 s before.",
+			"The Spire Beacon's stronger minion waves now go only to a team that has lost more towers than the other. Anyone who takes it still gets the gold.",
+			"The Spire: a destroyed gate stands again after 3 minutes, so super minions stop and the core towers left are guarded. It pays no gold the second time, and in overtime it stays down.",
 			"Astronaut: Slingshot Corridor now carries every rider at a fixed 13 m/s (was 3 times the rider's own move speed). Boots, slows and speed boosts no longer change the ride.",
 			"Glass: Phase Knife deals 65 / 85 / 105 / 125 (+70% KIN) kinetic damage plus 10% of the target's missing health (was 55 / 75 / 95 / 115, +60% KIN and 8%).",
 			"Glass: Slipstream's cooldown is 9 / 8 / 7 / 6 s (was 10 / 9 / 8 / 7).",
