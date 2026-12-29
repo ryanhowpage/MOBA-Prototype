@@ -163,7 +163,7 @@ func _answer_friend(text: String) -> void:
 	if why == "":
 		_add_friend_line("To " + to.name, text)
 	else:
-		add_system("%s Didn't Get Your Message: %s" % [to.name, why], true)
+		add_system(KillFeed.title_case("%s didn't get your message: %s") % [to.name, why], true)
 
 
 ## A chat line from a player (the server's echo of ours included).
