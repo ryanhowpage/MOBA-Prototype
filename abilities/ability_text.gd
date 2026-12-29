@@ -746,7 +746,7 @@ static func _sharkbite_text(a: AbilityData, rank: int, learned: AbilityData, ref
 		"fin_hop":
 			return "Hop up to %s m. Landing within %s m of a unit bounces you %s m farther. Each landing deals %s to nearby enemies and applies %s Bite Mark%s to enemy Voyagers." % [_n(spec.cast_range), _n(spec.radius), _n(spec.jump_range), damage, _n(spec.residue_gain), "" if spec.residue_gain == 1 else "s"]
 		"blood_trail":
-			effect = "Throw up to %s m. Reveal the first enemy Voyager for %s s, apply %s Bite Marks, and gain %s%% move speed toward them." % [_n(spec.cast_range), _n(spec.duration), _n(spec.residue_gain), _n(spec.move_speed_pct * 100)]
+			effect = "Throw up to %s m, past minions and monsters. It stops at the first enemy Voyager. Reveal them for %s s, apply %s Bite Marks, and gain %s%% move speed toward them." % [_n(spec.cast_range), _n(spec.duration), _n(spec.residue_gain), _n(spec.move_speed_pct * 100)]
 		"chomp":
 			effect = "Lunge %s m, then bite a %s m cone spanning %s degrees and consume Bite Marks." % [_n(spec.cast_range), _n(spec.radius), _n(spec.cone_angle)]
 		"thrash":

@@ -165,7 +165,7 @@ duration = 5
 residue_gain = 3
 move_speed_pct = 0.3
 strict_shot_range = true
-kit_text = "Throw a javelin through the first enemy Voyager, reveal and mark them, and gain Shark Bar. Move faster toward your quarry."
+kit_text = "Throw a javelin that flies past minions and monsters and stops at the first enemy Voyager. Reveal and mark them, and gain Shark Bar. Move faster toward your quarry."
 form_variant = SubResource("CR")
 
 [sub_resource type="Resource" id="passive"]
