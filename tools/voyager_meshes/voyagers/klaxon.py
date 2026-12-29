@@ -329,8 +329,8 @@ def fist(f, s):
         (.138, -.800, .128), (.138, -.800, -.128), (-.060, -.800, .125), (-.060, -.800, -.125))], .010), burnt, None, INKED, True)
     for i, z in enumerate((.088, .0, -.088)):
         w = .080
-        f(k.block(.160, .078, w, .010), burnt, tr(.056 * s, -.822, z), INKED, True)          # first joint, across the bottom
-        f(k.block(.074, .126, w, .010), burnt, tr(-.070 * s, -.776, z), INKED, True)         # second joint, up the palm side
+        f(vm.moved(k.block(.160, .078, w, .010), tr(.056 * s, -.822, z)), burnt, None, INKED, True)          # first joint, across the bottom
+        f(vm.moved(k.block(.074, .126, w, .010), tr(-.070 * s, -.776, z)), burnt, None, INKED, True)         # second joint, up the palm side
         f(k.block(.040, .036, w * .8, .006), DARK, tr(-.058 * s, -.700, z), PLAIN, True)     # finger tip in the palm
         f(k.block(.060, .060, w * .82, .012), STEEL, tr(.118 * s, -.832, z) @ rot(z=45), "rgb:FFFFFF+metal+ink", True)  # knuckle
     f(k.bevel(k.sweep([(.060 * s, -.690, .130), (.030 * s, -.740, .158), (-.050 * s, -.768, .160)], (0, .5, 1), k.chamfered(.060, .056, .012)), .004), burnt, None, INKED, True)

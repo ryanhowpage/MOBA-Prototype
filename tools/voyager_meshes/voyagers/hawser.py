@@ -47,9 +47,10 @@ class Pen:
 
     def __call__(self, bm, paint, local=None, role=None, w=None, **kw):
         if len(paint) == 6 and all(c in "0123456789ABCDEF" for c in paint):
-            role, kw["color"] = role or PAINT, hue(paint)
+            role = role or PAINT
+            kw.setdefault("color", hue(paint))
         else:
-            role = paint
+            role = role or paint
         if role in (GLOW, VISOR, "team"):
             kw["ao"] = False
         self.b.add(bm, role, self.w if w is None else w, at=self.at, local=local, **kw)

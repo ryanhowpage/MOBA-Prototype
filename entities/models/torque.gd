@@ -206,9 +206,10 @@ func _spanner_strike() -> void:
 	torso.basis = torso.basis.orthonormalized().slerp(chest, weight)
 	# The common rig adds its own attack lean and twist after _pose.
 	var wind := windup_blend * (1.0 - attack_kick)
-	torso.rotation.x -= weight * (motion.atk_lean * (0.12 * wind + 0.14 * attack_kick) - motion.atk_recoil * 0.12 * attack_kick)
-	torso.rotation.y -= weight * motion.atk_twist * (-0.3 * wind + 0.4 * attack_kick)
-	hips.position.z += weight * motion.atk_recoil * 0.05 * attack_kick
+	if motion != null:
+		torso.rotation.x -= weight * (motion.atk_lean * (0.12 * wind + 0.14 * attack_kick) - motion.atk_recoil * 0.12 * attack_kick)
+		torso.rotation.y -= weight * motion.atk_twist * (-0.3 * wind + 0.4 * attack_kick)
+		hips.position.z += weight * motion.atk_recoil * 0.05 * attack_kick
 	var angle := lerpf(-0.62, 1.68, swing) + 0.16 * follow
 	var tool := Basis(Vector3.UP, 0.305 + 0.45 * sin(PI * swing)) * Basis(Vector3.RIGHT, angle)
 	# Solve for a point on both arms' reach spheres. The left fist
