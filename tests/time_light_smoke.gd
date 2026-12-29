@@ -8,6 +8,8 @@ extends Node
 ##   godot --headless --path . res://tests/time_light_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var _passives: Array = []
 var p = null
@@ -55,6 +57,7 @@ func _match(id: String) -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 	Game.vision = null
+	OpenDeck.clear()
 	p = Game.player
 	ally = null
 	enemy = null

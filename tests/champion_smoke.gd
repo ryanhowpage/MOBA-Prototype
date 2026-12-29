@@ -15,6 +15,8 @@ extends Node
 ##    pick talents and spend leftovers on stats.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 
 
@@ -126,6 +128,7 @@ func _test_champion(d: ChampionData) -> void:
 	game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	var main := get_tree().current_scene
 	var p = game.player
 	_check(p != null and p.data == d and p.is_player, "you play %s" % d.display_name)

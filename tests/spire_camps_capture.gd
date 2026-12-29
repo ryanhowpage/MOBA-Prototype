@@ -1,10 +1,10 @@
 extends Node
-## Takes screenshots of The Spire's flank camps and cover blocks for review
+## Takes screenshots of The Spire's home camps and cover blocks for review
 ## (needs a display, not --headless):
 ##   godot --path . res://tests/spire_camps_capture.tscn -- C:/shots
-## Saves camp_north.png (the north camp's drift jellies up close, with the
-## cover blocks behind), flanks.png (the middle of the map from above: both
-## camps, the Beacon and the eight cover blocks) and camp_fight.png (a
+## Saves camp_north.png (a camp's drift jellies up close, with the
+## cover blocks behind), flanks.png (the middle of the map from above: the
+## camps, the Beacon and the cover blocks) and camp_fight.png (a
 ## Voyager fighting the jellies) into the folder given.
 
 var _dir := "user://"

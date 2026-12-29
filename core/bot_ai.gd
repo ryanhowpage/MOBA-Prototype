@@ -6104,9 +6104,10 @@ func _retreat() -> void:
 ## into the reach of a tower it is not already inside (the nearest such
 ## tower), a point on a ring just past that reach that it can walk to in a
 ## straight line, on open ground: the one whose line to `dest` clears the
-## tower if any, otherwise the one nearest `dest` (never the point it stands
-## on), so each step goes on around the tower. `dest` itself when no tower
-## is in the way, when `dest` is inside the reach, when no ring point is open
+## tower if any, otherwise the one nearest `dest`, as long as it is nearer than
+## the bot is now, so each step goes on around the tower and never back.
+## `dest` itself when no tower is in the way, when `dest` is inside the reach,
+## when no ring point is open or nearer (The Spire's cover beside a tower)
 ## (lane walls flank a tower's reach), or when it already stands inside a
 ## reach: its usual way home is then the quickest way out (stepping out
 ## sideways ran bots into the lane walls beside the tower).
@@ -6147,6 +6148,8 @@ func _tower_detour(dest: Vector3) -> Vector3:
 		if Game.flat_dist(me, p) < 1.0 or _seg_dist(c, me, p) < r - 0.3:
 			continue
 		var clear: bool = _seg_dist(c, p, dest) >= r - 0.3
+		if not clear and Game.flat_dist(p, dest) > Game.flat_dist(me, dest) - 0.5:
+			continue
 		var cost: float = Game.flat_dist(me, p) + Game.flat_dist(p, dest) if clear else Game.flat_dist(p, dest)
 		if (clear and not best_clear) or (clear == best_clear and cost < best_cost):
 			best = p

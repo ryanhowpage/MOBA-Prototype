@@ -407,7 +407,8 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 				var c: Vector3 = bases[t][0]
 				var r: float = bases[t][1]
 				if map == "spire":
-					if absf(p.x) > LaneMap.INNER_X - 0.5:
+					# Flush with the wall's face at most.
+					if absf(p.x) > LaneMap.INNER_X - BaseWalls.THICKNESS * 0.5 + 0.01:
 						bad += 1
 				elif Game.flat_dist(p, c) < r + 0.5:
 					bad += 1

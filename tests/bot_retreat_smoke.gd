@@ -14,6 +14,8 @@ extends Node
 ##    line (BotAI._leave_attacking_monster).
 ## Knobs live in data/bot_tuning.tres. Exits 1 on any failure.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 
 
@@ -82,10 +84,10 @@ func _run() -> void:
 	if foe_tower == null or own_tower == null:
 		return
 	# Everyone else parked far from both towers, away from each other.
-	var park := Vector3(0, 0, 0)
+	var park := Vector3(12, 0, 20)
 	for u in Game.units:
 		if u.is_champion and u != me:
-			var p: Vector3 = Game.push_out_of_rocks(park + Vector3(randf() * 2.0, 0, 30.0 if u.team == team else -30.0), u.radius)
+			var p: Vector3 = Game.push_out_of_rocks((park if u.team == team else -park) + Vector3(randf() * 2.0, 0, 0), u.radius)
 			_put(u, p)
 			u.attack_target = null
 	for u in Game.units:
@@ -110,6 +112,18 @@ func _run() -> void:
 	_check(bot._seg_dist(c, from, w) >= r - 0.3, "the walk to that point stays out of the reach")
 	# Step by step from there: every leg stays out of the reach, it keeps
 	# moving (never handed the point it stands on) and gets clear in a few.
+	# With The Spire's cover beside the tower there may be no way round: then
+	# it goes home past the tower instead of walking to and fro.
+	for i in 20:
+		w = bot._tower_detour(home)
+		if w == home:
+			break
+		_put(me, w)
+		await _frames(1)
+	_check(bot._tower_detour(home) == home, "between a tower and cover it doesn't walk to and fro")
+	OpenDeck.clear()
+	_put(me, from)
+	await _frames(1)
 	var at: Vector3 = from
 	var legs_ok := true
 	var moved := true
@@ -172,7 +186,7 @@ func _run() -> void:
 	_check(not bot._try_wave_clear(), "with escorted wave clear disabled, a nearby Voyager protects the wave")
 	bot.tune.wave_clear_escort_odds = escort_odds
 	me.mana = me.max_mana * 0.1
-	_put(foe, Game.push_out_of_rocks(park + Vector3(0, 0, -30), foe.radius))
+	_put(foe, Game.push_out_of_rocks(-park, foe.radius))
 	await _frames(2)
 	_check(not bot._try_wave_clear(), "below its mana floor it doesn't cast on the wave")
 	for m in wave:
@@ -196,7 +210,7 @@ func _run() -> void:
 	plan._next_update = -INF
 	plan.update(bot._team_bots())
 	_check(plan.answers_split(me), "it keeps the job once it gets there")
-	_put(foe, Game.push_out_of_rocks(park + Vector3(0, 0, -30), foe.radius))
+	_put(foe, Game.push_out_of_rocks(-park, foe.radius))
 	await _frames(2)
 	plan._next_update = -INF
 	plan.update(bot._team_bots())

@@ -117,7 +117,7 @@ func _new_orders(map: String) -> void:
 		var goal: Vector3 = from + dir * rng.randf_range(7, 14)
 		if not Game.spot_clear(from, c.radius + 0.1) or not Game.spot_clear(goal, c.radius + 0.1):
 			continue
-		if Game.walls != null and Game.walls.crosses(Vector2(from.x, from.z), Vector2(goal.x, goal.z), c.radius):
+		if Game.walls != null and Game.walls_for(c.team).crosses(Vector2(from.x, from.z), Vector2(goal.x, goal.z), c.radius):
 			continue
 		var facing := dir.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6))
 		var wall := _raise(from + dir * rng.randf_range(1.5, 4.5), Vector3(-facing.z, 0, facing.x) * 2.5)
@@ -134,7 +134,7 @@ func _new_orders(map: String) -> void:
 		# _voyager, no lane wall in between: its waypoints don't know the Blast
 		# Wall, so a walker can wait there although a longer way is open.
 		var way := INF
-		var behind_wall: bool = Game.walls != null and Game.walls.crosses(Vector2(at.x, at.z), Vector2(spot.x, spot.z), c.radius)
+		var behind_wall: bool = Game.walls != null and Game.walls_for(c.team).crosses(Vector2(at.x, at.z), Vector2(spot.x, spot.z), c.radius)
 		if not c._blast_path.is_empty() and not behind_wall and Game.spot_clear(spot, c.radius + 0.1):
 			way = _shortest(at, spot, c.radius)
 		if way < INF:
@@ -213,7 +213,7 @@ func _voyager(map: String) -> void:
 		var across := Vector3(-facing.z, 0, facing.x) * 2.5
 		if not Game.spot_clear(from, c.radius + 0.1) or not Game.spot_clear(goal, c.radius + 0.1):
 			continue
-		if Game.walls != null and Game.walls.crosses(Vector2(from.x, from.z), Vector2(goal.x, goal.z), c.radius):
+		if Game.walls != null and Game.walls_for(c.team).crosses(Vector2(from.x, from.z), Vector2(goal.x, goal.z), c.radius):
 			continue
 		var plain := _voyager_walk(c, from, goal, null)
 		if not plain.arrived:
@@ -252,7 +252,9 @@ func _shortest(from: Vector3, goal: Vector3, radius: float) -> float:
 	grid.update()
 	for x in size.x:
 		for y in size.y:
-			if not Game.spot_clear(Vector3(low.x + x * CELL, 0, low.y + y * CELL), radius + 0.08):
+			var spot := low + Vector2(x, y) * CELL
+			# A door closed to the walker (The Spire) is no way round either.
+			if not Game.spot_clear(Vector3(spot.x, 0, spot.y), radius + 0.08) or not TeamDoors.clear(Game.player.team, spot, radius + 0.08):
 				grid.set_point_solid(Vector2i(x, y))
 	var ends: Array[Vector2i] = []
 	for p in [from, goal]:
