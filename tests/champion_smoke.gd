@@ -1533,17 +1533,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			await _wait(a.build_time + 0.15)
 			var turrets := TrussBuild.of(p, "turret")
 			_check(turrets.size() == 1 and turrets[0].built, label + ": builds a turret")
-			_check(enemy.hp < hp_before, label + ": the build pulse hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
-			var hp_pulse: float = enemy.hp
 			await _wait(a.bolt_interval + 0.2)
-			_check(enemy.hp < hp_pulse, label + ": the turret zaps the enemy (%d -> %d)" % [int(hp_pulse), int(enemy.hp)])
+			_check(enemy.hp < hp_before, label + ": the turret zaps the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			for t in TrussBuild.of(p):
 				t._end(null)
 		"blast_wall":
 			await _wait(a.delay + 0.1)
 			var blasts := Construct.of_kind("blast", p)
 			_check(blasts.size() == 1 and blasts[0]._up, label + ": raises the wall")
-			_check(enemy.hp < hp_before, label + ": the rise hits the enemy on its line (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(enemy.hp >= hp_before and enemy.slow_time > 0.0, label + ": the rise slows the enemy on its line without damage (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if not blasts.is_empty():
 				var bw: Construct = blasts[0]
 				await _wait(0.4)
@@ -1567,7 +1565,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			await _wait(a.delay + 0.2)
 			var pylons := TrussBuild.of(p, "pylon")
 			_check(pylons.size() == 1, label + ": drops the pylon")
-			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(enemy.hp >= hp_before, label + ": the landing deals no damage (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			await _wait(0.3)
 			_check(enemy.slow_time > 0.0, label + ": enemies in the field are slowed")
 			_check(TrussKit.in_field(p, enemy.global_position), label + ": the field covers the landing spot")
