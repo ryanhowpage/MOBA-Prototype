@@ -1,9 +1,11 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null","notes":[
+		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, and one fixed ride speed for Slingshot Corridor","notes":[
+			"Astronaut: Slingshot Corridor now carries every rider at a fixed 13 m/s (was 3 times the rider's own move speed). Boots, slows and speed boosts no longer change the ride.",
 			"Glass: Phase Knife deals 65 / 85 / 105 / 125 (+70% KIN) kinetic damage plus 10% of the target's missing health (was 55 / 75 / 95 / 115, +60% KIN and 8%).",
 			"Glass: Slipstream's cooldown is 9 / 8 / 7 / 6 s (was 10 / 9 / 8 / 7).",
+			"Glass: Slipstream now deals 40 / 55 / 70 / 85 (+30% KIN) kinetic damage to every enemy Glass passes through, once per dash. Hitting Voyagers with it triggers Refraction.",
 			"Glass: Shatter deals 85 / 110 / 135 / 160 (+70% KIN) kinetic damage plus 8% of the target's missing health (was 75 / 100 / 125 / 150, +60% KIN and 6%).",
 			"Glass: Thousand Edges deals 180 / 270 / 360 (+100% KIN) kinetic damage plus 15% of the target's missing health (was 160 / 240 / 320 and 10%).",
 			"Null: Event Void deals 15% of the target's missing health per cast (was 25%). Its base damage is unchanged.",

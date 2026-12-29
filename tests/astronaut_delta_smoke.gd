@@ -277,7 +277,7 @@ func _corridor(me: Vector3) -> void:
 	if corridor == null:
 		return
 	await _wait(0.4)
-	var ride_time := r.cast_range / (red.move_speed * r.ride_speed_mult) + 0.4
+	var ride_time := r.cast_range / r.ride_speed + 0.4
 	for enemy in [red, green]:
 		_place(enemy, corridor.start + corridor.direction() * 1.0)
 		await _frames(3)
@@ -285,7 +285,8 @@ func _corridor(me: Vector3) -> void:
 		_check(enemy.knocked and corridor.riders.has(enemy), "%s can ride it" % team)
 		await _wait(ride_time)
 		_check(not enemy.knocked and enemy.haste_time <= 0.0, "and %s gets no exit speed boost" % team)
-		_place(enemy, Vector3(-60, 0, 10 if enemy == red else 13))
+		# Wait beside the exit: by blue's base the tower kills it mid-test.
+		_place(enemy, corridor.end + Vector3(0, 0, 5 if enemy == red else -5))
 	corridor.queue_free()
 	await _frames()
 	# Crew Only and Zero-G: neither enemy team gets in, and the pulse hits both.
@@ -300,12 +301,13 @@ func _corridor(me: Vector3) -> void:
 		_place(enemy, corridor.start + corridor.direction() * 1.0)
 	await _frames(4)
 	_check(not red.knocked and not green.knocked and corridor.riders.is_empty(), "Crew Only keeps red and green out")
+	_check(red.alive and green.alive, "both enemies are alive for the pulse")
 	_place(red, corridor.end + Vector3(0, 0, 1.5))
 	_place(green, corridor.end + Vector3(0, 0, -1.5))
 	_place(ally, corridor.start + corridor.direction() * 1.0)
 	await _frames(3)
 	_check(corridor.riders.has(ally), "a blue ally rides it")
-	await _wait(r.cast_range / (ally.move_speed * a.ride_speed_mult) + 0.4)
+	await _wait(r.cast_range / a.ride_speed + 0.4)
 	_check(red.stun_time > 0.0 and green.stun_time > 0.0, "Zero-G freezes red and green at the exit (%.2f, %.2f s)" % [red.stun_time, green.stun_time])
 	_check(ally.stun_time <= 0.0 and ally.haste_time > 0.0, "and the ally comes out hasted, not frozen")
 	corridor.queue_free()

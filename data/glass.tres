@@ -30,8 +30,14 @@ display_name = "Slipstream"
 kind = "dash"
 cooldown = 9.0
 mana_cost = 40.0
+damage = 40.0
+ad_ratio = 0.3
+damage_type = "kinetic"
 cast_range = 5.0
 speed = 20.0
+width = 1.6
+pass_hit = true
+damage_per_rank = 15.0
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_e"]

@@ -3,8 +3,8 @@ extends Node3D
 ## Slingshot Corridor: a one-way lane of light from `start` to `end` that
 ## lasts its ability's `duration`. Any champion who steps into its mouth
 ## (the first MOUTH meters), ally or enemy, rides it to the far end at
-## ride_speed_mult times its move speed, over walls and off-lane space, and
-## can't act until it arrives (it is knocked along, see Unit.knock_to). With
+## ride_speed meters per second (the same for everyone), over walls and
+## off-lane space, and can't act until it arrives (it is knocked along, see Unit.knock_to). With
 ## `allies_only` enemies can't enter. Allies who reach the end get
 ## exit_move_speed_pct for exit_buff_duration seconds, and with
 ## exit_pulse_radius each arrival freezes nearby enemies (once per enemy).
@@ -111,8 +111,7 @@ func _process(delta: float) -> void:
 
 func _board(u) -> void:
 	riders[u] = true
-	var spd: float = u.current_move_speed() * maxf(ability.ride_speed_mult, 1.0)
-	u.knock_to(end, maxf(spd, 6.0), 1.0, u.team != team)
+	u.knock_to(end, ability.ride_speed, 1.0, u.team != team)
 	Game.emit_fx("buffed", u, null, {"ability": ability, "source": caster})
 
 

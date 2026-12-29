@@ -362,6 +362,9 @@ var _dash_arrive := Callable()
 var dash_step := Callable()
 var _dash_heal: AbilityData
 var _dash_healed_units := {}
+## The ability whose dash hits the enemies it passes through (Glass's Slipstream).
+var _dash_hit: AbilityData
+var _dash_hit_units := {}
 ## Frost Shell (expire_slow_pct): the shield ability and when its chill pulses.
 var frost_shell: AbilityData = null
 var frost_shell_at := 0.0
@@ -3218,11 +3221,13 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
-func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null) -> void:
+func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null, hit_ability: AbilityData = null) -> void:
 	klaxon_charge = null
 	_leap_left = 0.0
 	_dash_heal = heal_ability
 	_dash_healed_units.clear()
+	_dash_hit = hit_ability
+	_dash_hit_units.clear()
 	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
 		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
@@ -3442,6 +3447,12 @@ func _tick_dash(delta: float) -> void:
 			_heal_on_dash_path(before)
 			_dash_heal = null
 			_dash_healed_units.clear()
+		if _dash_hit != null:
+			_hit_on_dash_path(before)
+			if not dashing:
+				return
+			_dash_hit = null
+			_dash_hit_units.clear()
 		dashing = false
 		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
 		ReactorPage.on_self_moved(self, Game.flat_dist(_dash_from, global_position))
@@ -3453,9 +3464,29 @@ func _tick_dash(delta: float) -> void:
 		global_position += to / d * step
 		if _dash_heal != null:
 			_heal_on_dash_path(before)
+		if _dash_hit != null:
+			_hit_on_dash_path(before)
+			if not dashing:
+				return
 		face_point(_dash_target)
 		if dash_step.is_valid():
 			dash_step.call()
+
+
+## Hits each enemy the dash passed since `before`, once per dash. A hit can end
+## the dash (reflected damage kills), so callers check `dashing` afterwards.
+func _hit_on_dash_path(before: Vector3) -> void:
+	var a := _dash_hit
+	var base := AbilityRunner.scaled_damage(self, a)
+	for u in Game.enemies_of(team).duplicate():
+		if not (is_instance_valid(u) and u.alive and u.targetable) or u.is_structure or u.is_ward or _dash_hit_units.has(u):
+			continue
+		if AbilityRunner._seg_dist(before, global_position, u.global_position) > a.width * 0.5 + u.radius:
+			continue
+		_dash_hit_units[u] = true
+		AbilityRunner.hit(self, u, base, a)
+		if not dashing:
+			return
 
 
 func _heal_on_dash_path(before: Vector3) -> void:
@@ -4364,6 +4395,8 @@ func _on_stasis() -> void:
 	dashing = false
 	_dash_heal = null
 	_dash_healed_units.clear()
+	_dash_hit = null
+	_dash_hit_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 
@@ -4429,6 +4462,8 @@ func cancel_dash() -> void:
 	_leap_left = 0.0
 	_dash_heal = null
 	_dash_healed_units.clear()
+	_dash_hit = null
+	_dash_hit_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 
@@ -4650,6 +4685,8 @@ func _on_death(killer) -> void:
 	dashing = false
 	_dash_heal = null
 	_dash_healed_units.clear()
+	_dash_hit = null
+	_dash_hit_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 	phase_until = 0.0

@@ -178,7 +178,7 @@ Level 1 stats: HP 610, Mana 360, KIN 52, Attack speed 0.64, Range 4.5, K.Res 30,
 | Q | Safety Tether | Throws a hook up to 9 m. It deals 60 / 95 / 130 / 165 (+50% NRG) energy damage to the first enemy hit and pulls them 4 m toward you. The line holds them for 2 s: if they get more than 6 m from you, it snaps taut and stuns them for 0.75 / 0.85 / 0.95 / 1.05 s. | 50 | 14 / 13 / 12 / 11 |
 | W | Lifeline | Reels the ally nearest the cursor within 8 m 70% of the way to you (stunned or not) and shields them for 60 / 90 / 120 / 150 (+35% NRG) for 3 s. | 60 | 20 / 18 / 16 / 14 |
 | E | Momentum Shot | Fires a shot up to 9 m that deals 40 / 70 / 100 / 130 (+55% NRG) energy damage to the first enemy hit, then continues 3 m onward. If it strikes another enemy, both are stunned for 1.5 / 1.6 / 1.7 / 1.8 s. If it strikes a wall, the first enemy is stunned for 1.5 / 1.6 / 1.7 / 1.8 s. If not, the first enemy is stunned for 0.75 s. | 40 | 13 / 12 / 11 / 10 |
-| R | Slingshot Corridor | Opens a one-way corridor up to 20 / 28 / 36 m long toward the cursor for 10 s, across walls and off-lane space. Any Voyager who steps into its mouth, ally or enemy, rides it to the end at 3x speed and can't act until they exit. Allies exiting gain 25% move speed for 3 s. | 100 | 100 / 85 / 70 |
+| R | Slingshot Corridor | Opens a one-way corridor up to 20 / 28 / 36 m long toward the cursor for 10 s, across walls and off-lane space. Any Voyager who steps into its mouth, ally or enemy, rides it to the end at a fixed 13 m/s and can't act until they exit. Allies exiting gain 25% move speed for 3 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -801,7 +801,7 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | --- | --- | --- | --- | --- |
 | Passive | Refraction | Each ability hit on an enemy Voyager takes 1 s off your Q, W and E cooldowns. | | |
 | Q | Phase Knife | Fires a shot up to 8 m that hits the first enemy for 65 / 85 / 105 / 125 (+70% KIN) kinetic damage. Deals +10% of the target's missing health. | 30 | 6 / 5.5 / 5 / 4.5 |
-| W | Slipstream | Dashes up to 5 m toward the cursor. | 40 | 9 / 8 / 7 / 6 |
+| W | Slipstream | Dashes up to 5 m toward the cursor. Every enemy you pass through takes 40 / 55 / 70 / 85 (+30% KIN) kinetic damage. | 40 | 9 / 8 / 7 / 6 |
 | E | Shatter | After 0.2 s, blasts a 2 m circle around you for 85 / 110 / 135 / 160 (+70% KIN) kinetic damage. Deals +8% of the target's missing health. | 35 | 10 / 9.5 / 9 / 8.5 |
 | R | Thousand Edges | Fires a shot up to 9 m that hits every enemy in its line for 180 / 270 / 360 (+100% KIN) kinetic damage. Deals +15% of the target's missing health. | 100 | 80 / 70 / 60 |
 

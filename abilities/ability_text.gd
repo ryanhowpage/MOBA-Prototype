@@ -241,7 +241,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "ally_heal_share", 0.0) > 0.0:
 				s += " Also heals them for %d%% of the shield." % roundi(a.ally_heal_share * 100.0)
 		"corridor":
-			s = "Opens a one-way corridor up to %s m long toward the cursor for %s s, across walls and off-lane space. Any Voyager who steps into its mouth%s rides it to the end at %sx speed and can't act until they exit." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dur, " (allies only)" if _field(a, "allies_only", false) else ", ally or enemy,", _n(a.ride_speed_mult)]
+			s = "Opens a one-way corridor up to %s m long toward the cursor for %s s, across walls and off-lane space. Any Voyager who steps into its mouth%s rides it to the end at a fixed %s m/s and can't act until they exit." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dur, " (allies only)" if _field(a, "allies_only", false) else ", ally or enemy,", _n(a.ride_speed)]
 			if _field(a, "exit_move_speed_pct", 0.0) > 0.0:
 				s += " Allies exiting gain %d%% move speed for %s s." % [roundi(a.exit_move_speed_pct * 100.0), _n(a.exit_buff_duration)]
 			if _field(a, "exit_pulse_radius", 0.0) > 0.0:
@@ -423,6 +423,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s = "Dashes %s m away from the cursor." % rng
 			else:
 				s = "Dashes up to %s m toward the cursor." % rng
+			if a.deals_damage():
+				s += " Every enemy you pass through takes %s damage." % dmg
 			if _field(a, "pass_heal", 0.0) > 0.0:
 				s += " Heals %s + %s%% max health for each enemy Voyager or jungle monster you pass through, %s%% of that per lane minion (up to %d)." % [_ranked(a, "pass_heal", "pass_heal_per_rank", rank), _n(a.pass_heal_hp_ratio * 100.0), _n(a.pass_heal_minion_mult * 100.0), a.pass_heal_max]
 			if _field(a, "prefire_next", false):
