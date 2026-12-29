@@ -120,24 +120,28 @@ func (f *rankedFixture) begin(players ...int) (string, rosterReply) {
 	return "", rosterReply{}
 }
 
-// DEV ships with unranked open. LIVE stays shut for players and servers.
+// Unranked is open on both channels, ranked on neither.
 func TestUnrankedChannels(t *testing.T) {
 	f := &rankedFixture{fixture: setup(t, true)}
-	if c := f.s.rules.Channels["dev"]; !c.Unranked || c.Open {
-		t.Fatalf("dev ships with %+v", c)
+	for _, channel := range []string{"dev", "main"} {
+		if c := f.s.rules.Channels[channel]; !c.Unranked || c.Open {
+			t.Fatalf("%s ships with %+v", channel, c)
+		}
 	}
 	in := f.login()
 	var got rankedStatusReply
 	w := f.request("GET", "/v1/ranked/me?channel=main", in.JWT, nil)
 	expect(t, w, 200)
-	if json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Open || got.Unranked.Open {
-		t.Fatalf("main must ship closed: %s", w.Body)
+	if json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Open || !got.Unranked.Open {
+		t.Fatalf("main must ship with only unranked open: %s", w.Body)
 	}
-	expect(t, f.request("POST", "/v1/ranked/queue?channel=main", in.JWT, map[string]string{"mode": "unranked"}), 403)
+	expect(t, f.request("POST", "/v1/ranked/queue?channel=main", in.JWT, map[string]string{"mode": "unranked"}), 200)
+	expect(t, f.request("POST", "/v1/ranked/leave?channel=main", in.JWT, nil), 200)
+	expect(t, f.request("POST", "/v1/ranked/queue?channel=main", in.JWT, map[string]string{"mode": "ranked"}), 403)
 	var r serverReply
 	b := f.server("POST", "/v1/ranked/servers", map[string]any{"address": "192.0.2.9:7777", "instance": "main", "idle": true}, 200)
-	if json.Unmarshal(b, &r) != nil || r.Open || r.Wanted || r.Match != "" {
-		t.Fatalf("main servers must get no work: %s", b)
+	if json.Unmarshal(b, &r) != nil || !r.Open || r.Wanted || r.Match != "" {
+		t.Fatalf("main servers must be open with nobody waiting: %s", b)
 	}
 }
 
