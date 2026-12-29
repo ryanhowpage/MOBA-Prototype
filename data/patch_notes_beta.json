@@ -11,7 +11,18 @@
 			"Null: Event Void deals 15% of the target's missing health per cast (was 25%). Its base damage is unchanged.",
 			"Strafe: Base KIN is 58 (was 53) and base health is 585 (was 570).",
 			"The item shop in a match is easier to read: clear headings between item groups, bolder item names and prices, and lighter prices for items you can't pay for yet. Long item names are no longer cut off.",
-			"Item details in the shop show each stat in its own box, colored by type (KIN orange, NRG purple, health and healing green, mana blue), and pick out the numbers and the active in the description."
+			"Item details in the shop show each stat in its own box, colored by type (KIN orange, NRG purple, health and healing green, mana blue), and pick out the numbers and the active in the description.",
+			"Fixed: Whale Fall Drydock's little fish now swim horizontally.",
+			"Fixed: Kraken Hook Salvor's wooden anchor crossbar now runs through its brass rings.",
+			"Fixed: Each petal on Thousand Cuts Glass now shades from base to tip in the second form.",
+			"Fixed: Leviathan Works Drydock's pale tail markings now stay on the tip in the second form.",
+			"Fixed: The highlights on Hot Spring Monkey Geyser's wooden tub now follow the top of each plank.",
+			"Fixed: Mammoth Oort's fur now stays attached at the front and back of the hips.",
+			"Fixed: The red and white stripes on Last Light Photon's coat now line up at the waist in the second form.",
+			"Fixed: Longbow Payload's cape now darkens toward the hem.",
+			"Fixed: Before the Bell Tachyon's team color band now wraps around the collar in the first form.",
+			"Fixed: Galaxy Eater Quasar's clothing now shows its color gradients in all three forms.",
+			"Fixed: Crystal Stag Spall's leaves now show their veins and brighten toward the tips."
 		]},
 		{"date":"2026-12-28","title":"Private messages between friends; more brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
 			"Write private messages to your friends: press the bubble beside a friend in the friends list, or Message on their profile. Friends who are offline see them at their next sign-in, and messages are deleted after 30 days.",

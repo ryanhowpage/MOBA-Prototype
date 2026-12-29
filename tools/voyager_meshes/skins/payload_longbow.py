@@ -57,8 +57,7 @@ def cloak(s):
     rag = lambda u: 1 - .055 * abs(math.sin(u * 7.3 + .6)) - .035 * abs(math.sin(u * 17))
     cl = c.Cloak(top=.665, length=1.38, w0=.225, w1=.520, back=.185, sweep=.23, wrap=.170, folds=4, deep=.026, hem=rag)
     out, lining = cl.cloth(36, 10)
-    here = s.b.mat("torso").inverted() @ s.b.mat("_cape")
-    pen.add(out, lambda co: blend(blend(MOSS, PINE, smoothstep(.55, -.15, (here @ Vector(co)).y)), DEEP, smoothstep(-.30, -.74, (here @ Vector(co)).y) * .7))
+    pen.add(out, lambda co: blend(blend(MOSS, PINE, smoothstep(.55, -.15, co.y)), DEEP, smoothstep(-.30, -.74, co.y) * .7))
     pen.add(lining, LINING)
     pen.add(cl.strip(.78, .806), "team")
     vine = [cl.at(u / 16 - 1, .885 + .022 * math.sin(u * 1.35), .010) for u in range(1, 32)]

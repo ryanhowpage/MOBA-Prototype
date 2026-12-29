@@ -71,7 +71,7 @@ def head(s):
     # A small crown of leaves where the antlers grow.
     for i in range(7):
         a = lerp(-150, 150, i / 6) + 180
-        w.bare(h, vm.moved(w.leaf(.145, .085, .5, .2, 5, .65), tr(math.sin(math.radians(a)) * .075, .185, math.cos(math.radians(a)) * .075 - .02) @ rot(y=a) @ rot(x=-22)), w.leaf_paint(LEAF_D, AMBER if i in (2, 5) else LEAF_L, .145))
+        w.bare(h, w.leaf(.145, .085, .5, .2, 5, .65), w.leaf_paint(LEAF_D, AMBER if i in (2, 5) else LEAF_L, .145), local=tr(math.sin(math.radians(a)) * .075, .185, math.cos(math.radians(a)) * .075 - .02) @ rot(y=a) @ rot(x=-22))
 
 
 def antler(s, q):
@@ -103,11 +103,11 @@ def leaves(s):
             if (i * 5 + row * 3) % 11 == 4:
                 low, high = "8A4A1E", AMBER
             f = tr(c * r * 1.12, y - .02 * abs(e), e * r * .82) @ rot(y=a) @ rot(x=tip)
-            (t.add if row == 0 else lambda *a: w.bare(t, *a))(vm.moved(w.leaf(l, wd, .50, .16, 7, .68, .009, .07), f), w.leaf_paint(low, high, l, "D8F0A0", wd))
+            (t.add if row == 0 else lambda *a, **kw: w.bare(t, *a, **kw))(w.leaf(l, wd, .50, .16, 7, .68, .009, .07), w.leaf_paint(low, high, l, "D8F0A0", wd), local=f)
     # The breastplate: five broad leaves, lapped like scales over the chest.
     for x, y, l, z in ((.085, .56, .25, 20), (-.085, .56, .25, -20), (0, .50, .27, 0), (.075, .40, .20, 12), (-.075, .40, .20, -12)):
         f = tr(x, y, .150 - .04 * abs(x) / .085) @ rot(z=z) @ rot(x=82)
-        w.bare(t, vm.moved(w.leaf(l, .18, .10, .12, 7, .60, .010, .06), f), w.leaf_paint("3A8030", "8CDA54", l, "D8F0A0", .18))
+        w.bare(t, w.leaf(l, .18, .10, .12, 7, .60, .010, .06), w.leaf_paint("3A8030", "8CDA54", l, "D8F0A0", .18), local=f)
     t.add(vm.torus(.040, .010, 14, 5), WOOD_L, tr(0, .625, .172) @ rot(x=80))
     t.add(k.shard([(0, .038, 0), (0, -.038, 0), (.028, 0, 0), (-.028, 0, 0), (0, 0, .024), (0, 0, -.024)], .003), "D8B8FFg", tr(0, .625, .176), flat=True)
     # The skirt: four panels of long leaves.
@@ -122,13 +122,13 @@ def leaves(s):
                 low, high = ((LEAF_D, LEAF), ("4A9A38", LEAF_L))[row]
                 if row and (i * 3 + j) % 5 == 2:
                     low, high = "8A4A1E", AMBER
-                (q.add if row == 0 else lambda *a: w.bare(q, *a))(vm.moved(w.leaf(l, (.17, .13)[row], .08, .14, 7, .72, .009, .07), f), w.leaf_paint(low, high, l, "D8F0A0", .16))
+                (q.add if row == 0 else lambda *a, **kw: w.bare(q, *a, **kw))(w.leaf(l, (.17, .13)[row], .08, .14, 7, .72, .009, .07), w.leaf_paint(low, high, l, "D8F0A0", .16), local=f)
     # Leaf guards on the arms' outsides, and crystal on the pack.
     t.add(vm.merge(*[vm.moved(k.crystal(l, r, 5, w=0), tr(x, y, -.285) @ rot(x=180 - e, z=0) @ rot(y=z)) for x, y, l, r, e, z in ((-.06, .56, .24, .040, 48, 10), (-.10, .50, .17, .030, 25, -25), (.0, .50, .16, .030, 30, 30), (.09, .47, .20, .032, 42, 22))]),
           lambda co: w.ramp((DEEP, MID, HIGH, PALE), (-co[2] - .28) / .2), flat=True)
     tail = s.on("_tail")
     for i, (a, l) in enumerate(((-26, .17), (26, .17), (0, .21))):
-        w.bare(tail, vm.moved(w.leaf(l, .085, -.3, .2, 5, .62, .012), rot(y=180 + a) @ rot(x=38)), w.fade(WOOD if i < 2 else "F0E0C0", WOOD_D if i < 2 else "FFF6E0", 0, l))
+        w.bare(tail, w.leaf(l, .085, -.3, .2, 5, .62, .012), w.fade(WOOD if i < 2 else "F0E0C0", WOOD_D if i < 2 else "FFF6E0", 0, l), local=rot(y=180 + a) @ rot(x=38))
 
 
 def legs(s):
@@ -143,9 +143,9 @@ def legs(s):
             p.add(k.shard(pts, .008), lambda co: w.ramp(("1C1420", "2E2030", "4A3448"), (co[1] + 1.02) / .13), flat=True)
         for i in range(6):
             a = 60 * i + 10
-            w.bare(p, vm.moved(w.leaf(.115, .055, .2, .2, 4, .6), tr(math.sin(math.radians(a)) * .060, -.850, math.cos(math.radians(a)) * .066) @ rot(y=a) @ rot(x=62)), w.fade(WOOD, WOOD_D, 0, .11))
+            w.bare(p, w.leaf(.115, .055, .2, .2, 4, .6), w.fade(WOOD, WOOD_D, 0, .11), local=tr(math.sin(math.radians(a)) * .060, -.850, math.cos(math.radians(a)) * .066) @ rot(y=a) @ rot(x=62))
         for y, l, a in ((-.585, .20, 62), (-.655, .17, 66)):
-            w.bare(p, vm.moved(w.leaf(l, .13, .1, .15, 6, .65, .009, .06), tr(0, y, .078) @ rot(x=a + 14)), w.leaf_paint("3A8030", "8CDA54", l, "D8F0A0", .13))
+            w.bare(p, w.leaf(l, .13, .1, .15, 6, .65, .009, .06), w.leaf_paint("3A8030", "8CDA54", l, "D8F0A0", .13), local=tr(0, y, .078) @ rot(x=a + 14))
 
 
 def rifle(s):
