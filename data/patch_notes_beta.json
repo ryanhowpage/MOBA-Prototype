@@ -110,6 +110,7 @@
 			"Photon: Her old passive, Reflection, is now part of Place Mirror (Q). Attacks that pass a mirror bounce from it for 35 / 40 / 45 / 50% damage (was 50%). Focus still adds a second bounce.",
 			"Salvor: New passive, Scrap Plating, replaces Heavy Haul. Each time Salvor or an ally stuns, roots or slows an enemy Voyager within 8 m of Salvor, Salvor gains a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. The same enemy gives at most one plate per second. Salvor's abilities no longer slow by 30% for 1.5 s.",
 			"All three have new icons, effects and sounds.",
+			"Truss: Arc Turret bolts deal 15 / 23 / 31 / 39 (+10% NRG) energy damage (was 18 / 28 / 38 / 48).",
 			"Voyagers: Every melee Voyager's base health regeneration is up by 1 health per second, because they have to fight up close. That is 44 Voyagers, Hawser and Sharkbite included. Ranged Voyagers are unchanged.",
 			"Launcher 1.1.2: A game download that gets stuck below 1 MB a second now switches to a new connection by itself and continues where it stopped. A download that is cut off also continues instead of starting over, and an update that fails puts the installed build back.",
 			"New: Smaller updates. The game now comes in parts, so an update without new art or sounds downloads about 18 MB instead of the whole game. New art downloads only the part it belongs to. The first of these updates is one full download.",
