@@ -324,10 +324,13 @@ func _run() -> void:
 			break
 	if minion != null:
 		var minion_kind: String = minion.kind
+		# The lane fight goes on around it: keep it alive for the last hit.
+		minion.max_hp = 1000000.0
+		minion.hp = minion.max_hp
 		_teleport(me, minion.global_position + Vector3(1, 0, 0))
 		await _frames(3)
 		heard = await _listen(func():
-			minion.take_damage(99999.0, me))
+			minion.take_damage(minion.max_hp * 100.0, me))
 		# The last-hit coin rides with the "+N gold" popup (tests/combat_text_smoke.gd).
 		_check(heard.has("minions/%s_death" % minion_kind), "last-hitting a minion plays its own death sound %s" % [heard])
 
