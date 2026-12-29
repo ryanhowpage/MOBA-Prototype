@@ -137,14 +137,14 @@ def gown(s, form):
     p = s.on("robe", weights=rule)
     rows = [(.10, .180, .140), (-.02, .205, .165), (-.18, .245, .200), (-.36, .285, .240), (-.56, .325, .280), (-.80, .365, .318)]
     hem = ragged(1.3, (.10, .05, .035)[form - 1], 13)
-    fade = [o.upward([c["low"], c["cloth"]], .15, .95), o.upward(["8A2F6A", c["cloth"], c["low"]], .10, 1.0), o.upward(["C2577E", "5A2F78", c["cloth"], c["low"]], .10, 1.0)][form - 1]
+    fade = [o.upward([c["low"], c["cloth"]], -.80, .10), o.upward(["8A2F6A", c["cloth"], c["low"]], -.80, .10), o.upward(["C2577E", "5A2F78", c["cloth"], c["low"]], -.80, .10)][form - 1]
     p.add(o.robe(rows, 9, .020, cols=48, hem=hem), fade)
     p.add(vm.tube(o.edge_line(rows, 5, .002, cols=48, folds=9, deep=.020, hem=hem), .0095, 5), c["trim"] + "m")
     # Team light near the hem, all the way round.
     p.add(vm.tube([q + Vector((0, .115, 0)) for q in [o.around(d, .352 + .017 * math.sin(math.radians(d) * 9), .305 + .017 * math.sin(math.radians(d) * 9), -.80) for d in range(-180, 181, 8)]], .012, 5), "team")
     t = s.on("torso")
     body = [(.735, .110, .100), (.68, .175, .128), (.58, .212, .152), (.44, .200, .148), (.30, .182, .138), (.16, .182, .140), (.06, .186, .146)]
-    t.add(o.robe(body, 6, .004, cols=28), o.upward([c["cloth"], c["low"] if form == 3 else c["cloth"]], 1.0, 1.7))
+    t.add(o.robe(body, 6, .004, cols=28), o.upward([c["cloth"], c["low"] if form == 3 else c["cloth"]], .06, .735))
     # Sash of rope, a belt of gold coins, a belt of stars.
     if form == 1:
         for y in (.125, .095):
@@ -182,7 +182,7 @@ def cloak(s, form):
     rows = [(.735, .140, .128), (.70, .225, .175), (.63, .300, .205), (.53, .322, .215), (.46 if form == 1 else .50, .326, .215)]
     rag = ragged(4.0, (.085, .05, .02)[form - 1], 11)
     hem = lambda d: rag(d) * min(1, abs(d) / 60) + .150 * smoothstep(66, 24, abs(d))     # parted over the mouth
-    t.add(o.robe(rows, 7, .008, cols=36, hem=hem), o.upward([c["cloth"], c["cloak"]], 1.4, 1.72))
+    t.add(o.robe(rows, 7, .008, cols=36, hem=hem), o.upward([c["cloth"], c["cloak"]], .46, .735))
     t.add(vm.tube(o.edge_line(rows, 4, .002, cols=36, folds=7, deep=.008, hem=hem), .009, 5), c["trim"] + "m")
     t.add(vm.tube([o.around(d, .314 + .005 * math.sin(math.radians(d) * 7), .214, .585) for d in range(52, 309, 9)], .011, 5), "team")
     t.add(vm.tube([o.around(d, .252, .186, .672) for d in range(-60, 61, 8)], .010, 5), "team")
@@ -275,7 +275,7 @@ def mouth(s, form):
 def arms(s, form):
     c = s.look
     for side, q in (("l", 1), ("r", -1)):
-        cloth = o.upward([c["cloth"], c["cloak"]], .9, 1.6) if form < 3 else o.upward(["D8568A", "4A2C78", c["cloth"]], 1.05, 1.55)
+        cloth = o.upward([c["cloth"], c["cloak"]], -.42, .02) if form < 3 else o.upward(["D8568A", "4A2C78", c["cloth"]], -.42, .02)
         rows = dict(r0=.082, r1=(.120, .130, .140)[form - 1])
         o.sleeve(s, "arm_" + side, cloth, c["trim"] + "m", c["lining"], .02, -.42, rows["r0"], rows["r1"], (.10, .09, .10)[form - 1], .008)
         s.band("arm_" + side, (0, -.150, 0), .094, (1, 1.06), thick=.010)

@@ -104,7 +104,7 @@ def ring(pen, n, r, y, size, tilt, colors, seed=0, flat=1.0, team=False):
         out, lin, edge = petal(size[1] * s, size[0] * s, .9)
         inv = m.inverted()
         lo, hi = colors
-        g.put(pen, vm.moved(out, m), lambda co: g.mix(hi, lo, smoothstep(0, size[1], -(inv @ co).y)), "rgb:FFFFFF+bright+ink")
+        g.put(pen, vm.moved(out, m), lambda co, inv=inv: g.mix(hi, lo, smoothstep(0, size[1], -(inv @ co).y)), "rgb:FFFFFF+bright+ink")
         g.put(pen, vm.moved(lin, m), lo)
         pen.add(vm.moved(edge, m), "team" if team and i % 2 == 0 else "FFFFFFn")
 
