@@ -1730,7 +1730,9 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				s.fx_style = fx.get("st", "")
 				s.caster = _units.get(fx.get("src", 0))
 				s.visual_only = true
-				add_child(s)
+				s.hits = int(fx.get("hits", 1))
+				s.talent_pierce = fx.get("tp", false)
+				_add_standing_fx(s, fx)
 				s.global_position = Vector3(fx.x, fx.y, fx.z)
 			"landed":
 				# A circle with no delay fell before the server could send it.
@@ -1829,6 +1831,8 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				if is_instance_valid(copy):
 					if copy is AreaEffect:
 						copy.cancel()
+					elif copy is Skillshot and fx.has("x"):
+						copy.end_at(Vector3(fx.x, 0.0, fx.z))
 					else:
 						copy.queue_free()
 			"beam_source":

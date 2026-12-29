@@ -3210,7 +3210,11 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 		# has since swept out of sight. The recorder uses the same history.
 		if e.fx.get("k") in ["beam_end", "effect_end"]:
 			if tr.sent.has(peer_id):
-				seen_fx.append(e.fx)
+				# Where a shot stopped, only to a team that sees that spot.
+				if e.fx.has("x") and team >= 0 and not _point_seen(team, Vector3(e.fx.x, 0.0, e.fx.z)):
+					seen_fx.append({"k": e.fx.k, "eid": e.fx.eid})
+				else:
+					seen_fx.append(e.fx)
 			continue
 		var revision: int = tr.get("revision", 0) if tr != null else 0
 		if tr != null and tr.sent.get(peer_id, -1) == revision:
@@ -4650,6 +4654,12 @@ func _ground_effect(n) -> Dictionary:
 ## A node can leave between network ticks, so sample its own clock on exit.
 func _effect_exiting(tr: Dictionary) -> void:
 	var n = tr.node
+	if n is Skillshot:
+		# It hit someone or a wall short of its range: clients stop it there.
+		tr.send_end = n._traveled < n.max_range or (n.ability != null and n.ability.kind == "pin_shot")
+		tr.end_x = n.global_position.x
+		tr.end_z = n.global_position.z
+		return
 	# A corridor closes to new riders on time, but only the server knows
 	# when the last rider leaves. Always send its end to previous viewers.
 	tr.send_end = n is CorridorEffect or n._time < tr.expiry or (n is LensEffect and n.used)
@@ -4719,7 +4729,11 @@ func _collect_effects() -> Array:
 				if is_instance_valid(n) and n.is_inside_tree():
 					_effect_exiting(tr) # Queued, but still in the tree this frame.
 				if tr.get("send_end", false):
-					out.append({"tracker": tr, "fx": {"k": "effect_end", "eid": tr.eid}})
+					var stop := {"k": "effect_end", "eid": tr.eid}
+					if tr.has("end_x"):
+						stop["x"] = tr.end_x
+						stop["z"] = tr.end_z
+					out.append({"tracker": tr, "fx": stop})
 			continue
 		if (n is AreaEffect and n._fired) or (n is DelayedStrike and n._landed):
 			continue
@@ -4751,6 +4765,11 @@ func _collect_effects() -> Array:
 					tr.expiry = n.delay + n.duration
 				else:
 					tr.expiry = n.duration
+				n.tree_exiting.connect(_effect_exiting.bind(tr), CONNECT_ONE_SHOT)
+			e.fx.eid = tr.eid
+		elif n is Skillshot:
+			if not tr.has("eid"):
+				tr.eid = n.get_instance_id()
 				n.tree_exiting.connect(_effect_exiting.bind(tr), CONNECT_ONE_SHOT)
 			e.fx.eid = tr.eid
 		live.append(tr)
@@ -4900,9 +4919,18 @@ func _shot_effect(n) -> Dictionary:
 	var range_left: float = n.max_range - n._traveled
 	if range_left <= 0.0:
 		return {}
-	return {"team": n.team, "x": pos.x, "z": pos.z, "fx": {"k": "shot", "team": n.team,
+	var shot := {"k": "shot", "team": n.team,
 		"x": pos.x, "y": pos.y, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
-		"range": range_left, "width": n.width, "st": n.fx_style, "src": _id_of(n.caster)}}
+		"range": range_left, "width": n.width, "st": n.fx_style, "src": _id_of(n.caster)}
+	if n.ability != null and n.ability.kind == "pin_shot":
+		# It flies on past its range with whoever it hits. Its end is always sent.
+		shot.range += n.ability.pin_distance
+	# Additive keys: how many enemies it can still hit, and if by a talent.
+	if n.hits > 1:
+		shot["hits"] = n.hits if n.hits == Skillshot.EVERY else maxi(n.hits - n._hit.size(), 1)
+	if n.talent_pierce:
+		shot["tp"] = true
+	return {"team": n.team, "x": pos.x, "z": pos.z, "fx": shot}
 
 
 ## Champion kills and destroyed structures go to everyone (kill feed).

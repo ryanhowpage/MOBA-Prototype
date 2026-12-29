@@ -1138,6 +1138,12 @@ static func dress_shot(shot) -> void:
 	var gun := not front and GunShots.has_gun(shot.caster)
 	if gun:
 		GunShots.from_muzzle(shot, look, shot.caster)
+	if shot.talent_pierce:
+		PierceFx.dress(look, rec, w)
+	if shot.hits > 1:
+		var punch := PierceFx.Punch.new()
+		punch.rec = rec
+		shot.add_child(punch)
 	# Its footprint on the ground: a streak as wide as what it hits.
 	var streak := ShotStreak.new()
 	streak.shot = shot
