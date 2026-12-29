@@ -47,6 +47,12 @@ var _shielded_ally := false
 var shared_hits = null
 ## Already turned around once by a Mirror Plate (it can't bounce forever).
 var _reflected := false
+## Looks only. How many enemies it can hit (EVERY: all in its way), and
+## whether a talent lets it fly through them, which gives it a look of its
+## own (PierceFx). Online clients get both from the server.
+const EVERY := 99
+var hits := 1
+var talent_pierce := false
 var _fetch_partner: WeakRef
 
 
@@ -61,10 +67,32 @@ func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: Abil
 	speed = spd
 	max_range = rng
 	width = w
+	if ab != null:
+		hits = EVERY if ab.pierce or ab.kind == "wave" else maxi(ab.max_hits, 1)
+		talent_pierce = hits > 1 and _pierces_by_talent(c, ab)
 	if ab != null and ab.display_name == "Winch Line":
 		var ally = LoreBondsA.fetch_target(c)
 		if ally != null:
 			_fetch_partner = weakref(ally)
+
+
+## True if `ab` hits more enemies than it does without `c`'s talents.
+static func _pierces_by_talent(c, ab: AbilityData) -> bool:
+	if not c is Champion:
+		return false
+	var base: AbilityData = c.base_abilities.get(ab.key)
+	return base != null and base.display_name == ab.display_name and base.kind != "wave" and not base.pierce \
+			and (ab.pierce or ab.max_hits > maxi(base.max_hits, 1))
+
+
+## Online: the server's shot is over at `spot` (it hit someone, or a wall
+## stopped it), so this copy stops there too instead of flying on.
+func end_at(spot: Vector3) -> void:
+	var left := Vector3(spot.x - global_position.x, 0.0, spot.z - global_position.z).dot(dir)
+	if left <= 0.05:
+		queue_free()
+	else:
+		max_range = _traveled + left
 
 
 func _exit_tree() -> void:
@@ -109,7 +137,7 @@ func _process(delta: float) -> void:
 	var fetching: bool = is_instance_valid(fetch_ally) and fetch_ally.alive
 	if _pinned != null:
 		step = minf(step, _pin_left)
-	elif hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
+	elif visual_only or hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
 	# Pinned travel checks contacts later, after shields and barriers.
 	var sweep := hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot
@@ -307,6 +335,7 @@ func _reflect(e) -> void:
 	back.setup(e, aim, damage, speed, maxf(max_range, 6.0), width, ab)
 	back.fx_style = fx_style
 	back._reflected = true
+	back.talent_pierce = talent_pierce
 	Game.world.add_child(back)
 	back.global_position = Vector3(e.global_position.x, global_position.y, e.global_position.z) + aim * (e.radius + 0.3)
 	var plate = e.get("reflect_ability")

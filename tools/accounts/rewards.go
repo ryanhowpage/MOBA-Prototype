@@ -495,10 +495,11 @@ func (s *service) advanceMissions(tx *sql.Tx, a account, channel, world string, 
 
 // ------------------------------------------------------------------ skins
 
-// everyCosmetic is true for the Creator: every cosmetic of any kind and
-// tier, without a list to keep up to date. Any new kind must ask this too.
+// everyCosmetic is true for the Creator and for accounts with All Cosmetics
+// turned on (admin page): every cosmetic of any kind and tier, without a list
+// to keep up to date. Any new kind must ask this too.
 func (st progressState) everyCosmetic(channel string) bool {
-	return !(channel == "dev" && st.AsNew) && st.hasBadge("creator")
+	return !(channel == "dev" && st.AsNew) && (st.AllCosmetics || st.hasBadge("creator"))
 }
 
 // skinsOf lists the skins the account can wear: bought or given ones, and
@@ -520,8 +521,8 @@ func (s *service) skinsOf(q queryAll, a account, st progressState, channel strin
 	}
 	out := []string{}
 	for _, k := range s.prog.Skins {
-		// Testers wear every skin on DEV, to test them. The Creator has every
-		// cosmetic everywhere, later ones included.
+		// Testers wear every skin on DEV, to test them. The Creator and
+		// All Cosmetics accounts have every one everywhere, later ones included.
 		if given[k.ID] || st.everyCosmetic(channel) || channel == "dev" && st.everything(channel) || k.Tier == 0 && k.Season == "" && s.prog.Mastery.rank(mastery[k.Voyager]) >= s.prog.Mastery.SkinRank {
 			out = append(out, k.ID)
 		}
