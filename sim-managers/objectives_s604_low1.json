@@ -1,0 +1,1612 @@
+{
+  "activity_pct": {
+    "": 9.9,
+    "ability": 0.5,
+    "all_in": 0.1,
+    "answer_siege": 1.2,
+    "answer_siege_hold": 0.0,
+    "answer_siege_last_hit": 0.1,
+    "answer_siege_last_hit_wait": 0.1,
+    "answer_siege_minions": 0.3,
+    "answer_siege_wave_clear": 0.0,
+    "answer_split": 1.1,
+    "answer_split_duel": 0.3,
+    "answer_split_fight": 0.1,
+    "answer_split_hold": 0.2,
+    "base": 2.8,
+    "cast": 1.5,
+    "clear_ward": 1.1,
+    "dead": 2.0,
+    "disengage": 0.5,
+    "dive_peel": 0.0,
+    "dodge_beast": 0.3,
+    "dodge_splash": 0.0,
+    "fall_back": 0.4,
+    "hold": 15.7,
+    "jammer": 0.8,
+    "last_hit": 2.9,
+    "last_hit_wait": 3.8,
+    "objective": 18.2,
+    "pickup": 0.4,
+    "press": 0.1,
+    "push_ability": 0.2,
+    "push_all_in": 0.2,
+    "push_disengage": 0.0,
+    "push_dive_peel": 0.0,
+    "push_fall_back": 0.0,
+    "push_hold": 4.3,
+    "push_last_hit": 0.6,
+    "push_last_hit_wait": 0.7,
+    "push_monster_leave": 0.0,
+    "push_press": 0.1,
+    "push_push_wave": 0.0,
+    "push_recall": 0.1,
+    "push_retreat": 0.3,
+    "push_shove": 0.6,
+    "push_siege": 3.4,
+    "push_tower_hold": 0.6,
+    "push_tower_step_out": 0.1,
+    "push_trade": 0.4,
+    "push_walk": 7.4,
+    "push_wave": 0.2,
+    "push_wave_clear": 0.0,
+    "recall": 5.4,
+    "recall_shop": 0.0,
+    "retreat": 3.4,
+    "shove": 3.4,
+    "side_wave": 0.7,
+    "siege": 1.5,
+    "support": 0.1,
+    "tower_step_out": 0.1,
+    "trade": 1.3,
+    "wave_clear": 0.1
+  },
+  "avg_cs": [
+    62.6,
+    76.2
+  ],
+  "avg_gold_earned": [
+    7565.0,
+    4234.4
+  ],
+  "avg_level": [
+    12.8,
+    13.6
+  ],
+  "beacon_open_seconds": 0.0,
+  "bond_uptime_s": {},
+  "bonds": {
+    "never_stop": 7
+  },
+  "calldowns": [
+    {},
+    {}
+  ],
+  "deaths_by": {
+    "minion": [
+      0,
+      0
+    ],
+    "monster": [
+      0,
+      0
+    ],
+    "other": [
+      0,
+      0
+    ],
+    "tower": [
+      0,
+      0
+    ],
+    "voyager": [
+      1,
+      12
+    ]
+  },
+  "deaths_outnumbered": 8,
+  "deaths_outnumbered_by_team": [
+    0,
+    8
+  ],
+  "drone_kills": [
+    6,
+    0
+  ],
+  "drone_pack_seconds": [
+    187.13,
+    26.23
+  ],
+  "drone_packs_spawned": 2,
+  "drone_packs_taken": [
+    2,
+    0,
+    0
+  ],
+  "first_camp_kill_s": 36.3666666666672,
+  "first_drone_contest_min": 6.6,
+  "first_structure_min": 10.1,
+  "game_minutes": 33.52,
+  "gate_wins": [
+    4,
+    0,
+    0
+  ],
+  "inventories": [
+    [
+      {
+        "assists": 2,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "pathfinders_pouch"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            72.5,
+            "nanogel_injector"
+          ],
+          [
+            129.5,
+            "nanogel_injector"
+          ],
+          [
+            129.5,
+            "nanogel_injector"
+          ],
+          [
+            129.5,
+            "plasma_ampoule"
+          ],
+          [
+            261.0,
+            "nanogel_injector"
+          ],
+          [
+            261.0,
+            "nanogel_injector"
+          ],
+          [
+            420.5,
+            "swift_boots"
+          ],
+          [
+            420.5,
+            "nanogel_injector"
+          ],
+          [
+            420.5,
+            "nanogel_injector"
+          ],
+          [
+            420.5,
+            "sweep_flare"
+          ],
+          [
+            557.0,
+            "plated_greaves"
+          ],
+          [
+            557.0,
+            "nanogel_injector"
+          ],
+          [
+            557.0,
+            "nanogel_injector"
+          ],
+          [
+            557.0,
+            "sweep_flare"
+          ],
+          [
+            746.5,
+            "scouts_lantern"
+          ],
+          [
+            885.0,
+            "lifeline_rig"
+          ],
+          [
+            885.0,
+            "cloth_vest"
+          ],
+          [
+            885.0,
+            "null_buoy"
+          ],
+          [
+            1237.0,
+            "interceptor_harness"
+          ],
+          [
+            1237.0,
+            "null_buoy"
+          ],
+          [
+            1808.5,
+            "cloth_vest"
+          ],
+          [
+            1808.5,
+            "cloth_vest"
+          ]
+        ],
+        "casts": {
+          "E": 31,
+          "Q": 65,
+          "R": 5,
+          "W": 23
+        },
+        "cc_seconds": 107.8,
+        "cs": 30,
+        "cs_near": 267,
+        "damage_taken": 14759,
+        "damage_to_structures": 4272,
+        "damage_to_voyagers": 15190,
+        "deaths": 1,
+        "gold": 8277,
+        "healing_allies": 0,
+        "items": [
+          "lifeline_rig",
+          "plated_greaves",
+          "cloth_vest",
+          "cloth_vest",
+          "interceptor_harness",
+          "scouts_lantern"
+        ],
+        "kills": 3,
+        "level": 13,
+        "monsters": 0,
+        "shielding_allies": 1320,
+        "voyager": "lagrange",
+        "wards": 32
+      },
+      {
+        "assists": 6,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "iron_buckler"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            58.5,
+            "nanogel_injector"
+          ],
+          [
+            313.0,
+            "swift_boots"
+          ],
+          [
+            313.0,
+            "nanogel_injector"
+          ],
+          [
+            313.0,
+            "nanogel_injector"
+          ],
+          [
+            313.0,
+            "plasma_ampoule"
+          ],
+          [
+            584.5,
+            "plated_greaves"
+          ],
+          [
+            885.0,
+            "ruby_shard"
+          ],
+          [
+            885.0,
+            "focus_crystal"
+          ],
+          [
+            885.0,
+            "trim_fins"
+          ],
+          [
+            1042.5,
+            "charge_beacon"
+          ],
+          [
+            1042.5,
+            "sweep_flare"
+          ],
+          [
+            1588.0,
+            "hull_mesh"
+          ],
+          [
+            1588.0,
+            "trim_fins"
+          ],
+          [
+            1718.5,
+            "inertia_plating"
+          ]
+        ],
+        "casts": {
+          "E": 13,
+          "Q": 134,
+          "R": 5,
+          "W": 38
+        },
+        "cc_seconds": 50.0,
+        "cs": 82,
+        "cs_near": 346,
+        "damage_taken": 12246,
+        "damage_to_structures": 6469,
+        "damage_to_voyagers": 8545,
+        "deaths": 0,
+        "gold": 7075,
+        "healing_allies": 0,
+        "items": [
+          "iron_buckler",
+          "plated_greaves",
+          "charge_beacon",
+          "inertia_plating",
+          "scout_ward"
+        ],
+        "kills": 1,
+        "level": 14,
+        "monsters": 3,
+        "shielding_allies": 0,
+        "voyager": "ferrite",
+        "wards": 23
+      },
+      {
+        "assists": 7,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "apprentice_tome"
+          ],
+          [
+            0.0,
+            "plasma_ampoule"
+          ],
+          [
+            210.0,
+            "nanogel_injector"
+          ],
+          [
+            210.0,
+            "plasma_ampoule"
+          ],
+          [
+            286.0,
+            "swift_boots"
+          ],
+          [
+            286.0,
+            "nanogel_injector"
+          ],
+          [
+            396.5,
+            "nanogel_injector"
+          ],
+          [
+            396.5,
+            "null_buoy"
+          ],
+          [
+            535.5,
+            "plasma_ampoule"
+          ],
+          [
+            535.5,
+            "nanogel_injector"
+          ],
+          [
+            535.5,
+            "plasma_ampoule"
+          ],
+          [
+            535.5,
+            "null_buoy"
+          ],
+          [
+            617.0,
+            "focus_greaves"
+          ],
+          [
+            693.5,
+            "focus_crystal"
+          ],
+          [
+            886.0,
+            "focus_matrix"
+          ],
+          [
+            886.0,
+            "plasma_ampoule"
+          ],
+          [
+            931.0,
+            "chrono_charm"
+          ],
+          [
+            1142.5,
+            "amplifying_shard"
+          ],
+          [
+            1275.5,
+            "flux_battery"
+          ],
+          [
+            1310.0,
+            "wellspring_orb"
+          ],
+          [
+            1508.5,
+            "blazing_codex"
+          ],
+          [
+            1792.0,
+            "fracture_emitter"
+          ],
+          [
+            1792.0,
+            "amplifying_shard"
+          ],
+          [
+            1855.0,
+            "focus_matrix"
+          ],
+          [
+            1987.0,
+            "pulsar_focus"
+          ]
+        ],
+        "casts": {
+          "E": 1,
+          "Q": 140,
+          "R": 5,
+          "W": 56
+        },
+        "cc_seconds": 84.3,
+        "cs": 96,
+        "cs_near": 254,
+        "damage_taken": 10370,
+        "damage_to_structures": 4301,
+        "damage_to_voyagers": 16704,
+        "deaths": 0,
+        "gold": 8028,
+        "healing_allies": 45,
+        "items": [
+          "pulsar_focus",
+          "wellspring_orb",
+          "focus_greaves",
+          "chrono_charm",
+          "fracture_emitter",
+          "blazing_codex",
+          "scout_ward"
+        ],
+        "kills": 2,
+        "level": 13,
+        "monsters": 2,
+        "shielding_allies": 0,
+        "voyager": "kessler",
+        "wards": 24
+      },
+      {
+        "assists": 4,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "duelists_blade"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            75.0,
+            "nanogel_injector"
+          ],
+          [
+            339.5,
+            "swift_boots"
+          ],
+          [
+            339.5,
+            "nanogel_injector"
+          ],
+          [
+            339.5,
+            "nanogel_injector"
+          ],
+          [
+            339.5,
+            "plasma_ampoule"
+          ],
+          [
+            415.5,
+            "nanogel_injector"
+          ],
+          [
+            415.5,
+            "nanogel_injector"
+          ],
+          [
+            556.0,
+            "quick_gloves"
+          ],
+          [
+            556.0,
+            "nanogel_injector"
+          ],
+          [
+            617.5,
+            "fleet_greaves"
+          ],
+          [
+            617.5,
+            "null_buoy"
+          ],
+          [
+            698.5,
+            "nanogel_injector"
+          ],
+          [
+            698.5,
+            "sweep_flare"
+          ],
+          [
+            872.5,
+            "iron_edge"
+          ],
+          [
+            872.5,
+            "sweep_flare"
+          ],
+          [
+            876.5,
+            "quick_gloves"
+          ],
+          [
+            877.0,
+            "autoloader"
+          ],
+          [
+            877.0,
+            "quick_gloves"
+          ],
+          [
+            962.5,
+            "storm_bow"
+          ],
+          [
+            962.5,
+            "sweep_flare"
+          ],
+          [
+            1083.0,
+            "iron_edge"
+          ],
+          [
+            1083.0,
+            "null_buoy"
+          ],
+          [
+            1269.5,
+            "armor_breaker"
+          ],
+          [
+            1518.0,
+            "crimson_reaver"
+          ],
+          [
+            1788.5,
+            "last_stand_aegis"
+          ],
+          [
+            1788.5,
+            "targeting_lens"
+          ],
+          [
+            1989.0,
+            "strider_optics"
+          ]
+        ],
+        "casts": {
+          "E": 25,
+          "Q": 99,
+          "R": 11,
+          "W": 42
+        },
+        "cc_seconds": 13.5,
+        "cs": 88,
+        "cs_near": 233,
+        "damage_taken": 10202,
+        "damage_to_structures": 17194,
+        "damage_to_voyagers": 13390,
+        "deaths": 0,
+        "gold": 8325,
+        "healing_allies": 219,
+        "items": [
+          "strider_optics",
+          "fleet_greaves",
+          "storm_bow",
+          "armor_breaker",
+          "last_stand_aegis",
+          "crimson_reaver",
+          "scout_ward"
+        ],
+        "kills": 5,
+        "level": 13,
+        "monsters": 7,
+        "shielding_allies": 0,
+        "voyager": "vesper",
+        "wards": 24
+      },
+      {
+        "assists": 2,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "iron_buckler"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            181.0,
+            "swift_boots"
+          ],
+          [
+            316.5,
+            "nanogel_injector"
+          ],
+          [
+            316.5,
+            "nanogel_injector"
+          ],
+          [
+            316.5,
+            "plasma_ampoule"
+          ],
+          [
+            385.5,
+            "nanogel_injector"
+          ],
+          [
+            611.5,
+            "plated_greaves"
+          ],
+          [
+            611.5,
+            "nanogel_injector"
+          ],
+          [
+            611.5,
+            "nanogel_injector"
+          ],
+          [
+            611.5,
+            "sweep_flare"
+          ],
+          [
+            778.5,
+            "cloth_vest"
+          ],
+          [
+            778.5,
+            "nanogel_injector"
+          ],
+          [
+            778.5,
+            "nanogel_injector"
+          ],
+          [
+            1718.0,
+            "bulwark_plate"
+          ],
+          [
+            1718.0,
+            "focus_crystal"
+          ]
+        ],
+        "casts": {
+          "E": 8,
+          "Q": 29,
+          "R": 3,
+          "W": 19
+        },
+        "cc_seconds": 16.2,
+        "cs": 17,
+        "cs_near": 198,
+        "damage_taken": 10711,
+        "damage_to_structures": 3851,
+        "damage_to_voyagers": 4178,
+        "deaths": 0,
+        "gold": 6118,
+        "healing_allies": 0,
+        "items": [
+          "iron_buckler",
+          "plated_greaves",
+          "bulwark_plate",
+          "focus_crystal",
+          "scout_ward"
+        ],
+        "kills": 1,
+        "level": 11,
+        "monsters": 24,
+        "shielding_allies": 0,
+        "voyager": "geyser",
+        "wards": 19
+      }
+    ],
+    [
+      {
+        "assists": 0,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "iron_buckler"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            131.0,
+            "swift_boots"
+          ],
+          [
+            226.0,
+            "nanogel_injector"
+          ],
+          [
+            226.0,
+            "nanogel_injector"
+          ],
+          [
+            345.5,
+            "insulated_greaves"
+          ],
+          [
+            468.5,
+            "nanogel_injector"
+          ],
+          [
+            468.5,
+            "nanogel_injector"
+          ],
+          [
+            468.5,
+            "plasma_ampoule"
+          ],
+          [
+            468.5,
+            "sweep_flare"
+          ],
+          [
+            779.5,
+            "iron_edge"
+          ],
+          [
+            779.5,
+            "nanogel_injector"
+          ],
+          [
+            779.5,
+            "nanogel_injector"
+          ],
+          [
+            988.5,
+            "nanogel_injector"
+          ],
+          [
+            1180.0,
+            "breach_knife"
+          ],
+          [
+            1314.0,
+            "focus_crystal"
+          ],
+          [
+            1645.5,
+            "primer_gauntlet"
+          ],
+          [
+            1645.5,
+            "sweep_flare"
+          ],
+          [
+            1710.0,
+            "null_buoy"
+          ],
+          [
+            1773.0,
+            "null_buoy"
+          ],
+          [
+            1996.0,
+            "null_buoy"
+          ]
+        ],
+        "casts": {
+          "E": 46,
+          "Q": 25,
+          "R": 3,
+          "W": 9
+        },
+        "cc_seconds": 0.0,
+        "cs": 91,
+        "cs_near": 266,
+        "damage_taken": 21316,
+        "damage_to_structures": 3439,
+        "damage_to_voyagers": 8167,
+        "deaths": 4,
+        "gold": 4074,
+        "healing_allies": 0,
+        "items": [
+          "iron_buckler",
+          "insulated_greaves",
+          "primer_gauntlet",
+          "plasma_ampoule",
+          "null_buoy",
+          "scout_ward"
+        ],
+        "kills": 1,
+        "level": 13,
+        "monsters": 0,
+        "shielding_allies": 0,
+        "voyager": "perihelion",
+        "wards": 24
+      },
+      {
+        "assists": 0,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "recon_sidearm"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            143.0,
+            "swift_boots"
+          ],
+          [
+            310.0,
+            "nanogel_injector"
+          ],
+          [
+            310.0,
+            "nanogel_injector"
+          ],
+          [
+            310.0,
+            "plasma_ampoule"
+          ],
+          [
+            385.0,
+            "null_buoy"
+          ],
+          [
+            470.0,
+            "nanogel_injector"
+          ],
+          [
+            470.0,
+            "null_buoy"
+          ],
+          [
+            598.0,
+            "nanogel_injector"
+          ],
+          [
+            700.0,
+            "quick_gloves"
+          ],
+          [
+            788.5,
+            "fleet_greaves"
+          ],
+          [
+            788.5,
+            "nanogel_injector"
+          ],
+          [
+            788.5,
+            "nanogel_injector"
+          ],
+          [
+            1049.0,
+            "iron_edge"
+          ],
+          [
+            1049.0,
+            "nanogel_injector"
+          ],
+          [
+            1049.0,
+            "nanogel_injector"
+          ],
+          [
+            1171.0,
+            "autoloader"
+          ],
+          [
+            1171.0,
+            "nanogel_injector"
+          ],
+          [
+            1393.0,
+            "storm_bow"
+          ],
+          [
+            1448.0,
+            "null_buoy"
+          ],
+          [
+            1558.5,
+            "null_buoy"
+          ],
+          [
+            1751.5,
+            "iron_edge"
+          ],
+          [
+            1923.5,
+            "autoloader"
+          ]
+        ],
+        "casts": {
+          "E": 7,
+          "Q": 23,
+          "R": 1,
+          "W": 21
+        },
+        "cc_seconds": 0.0,
+        "cs": 121,
+        "cs_near": 284,
+        "damage_taken": 19261,
+        "damage_to_structures": 6086,
+        "damage_to_voyagers": 4605,
+        "deaths": 2,
+        "gold": 4682,
+        "healing_allies": 144,
+        "items": [
+          "recon_sidearm",
+          "fleet_greaves",
+          "storm_bow",
+          "plasma_ampoule",
+          "null_buoy",
+          "autoloader",
+          "scout_ward"
+        ],
+        "kills": 0,
+        "level": 15,
+        "monsters": 0,
+        "shielding_allies": 0,
+        "voyager": "strafe",
+        "wards": 26
+      },
+      {
+        "assists": 0,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "amplifying_shard"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            65.5,
+            "nanogel_injector"
+          ],
+          [
+            126.5,
+            "nanogel_injector"
+          ],
+          [
+            356.0,
+            "swift_boots"
+          ],
+          [
+            356.0,
+            "nanogel_injector"
+          ],
+          [
+            356.0,
+            "nanogel_injector"
+          ],
+          [
+            468.5,
+            "nanogel_injector"
+          ],
+          [
+            468.5,
+            "nanogel_injector"
+          ],
+          [
+            468.5,
+            "plasma_ampoule"
+          ],
+          [
+            468.5,
+            "null_buoy"
+          ],
+          [
+            539.0,
+            "sweep_flare"
+          ],
+          [
+            691.5,
+            "nanogel_injector"
+          ],
+          [
+            691.5,
+            "nanogel_injector"
+          ],
+          [
+            691.5,
+            "null_buoy"
+          ],
+          [
+            848.0,
+            "focus_crystal"
+          ],
+          [
+            882.5,
+            "focus_greaves"
+          ],
+          [
+            1062.0,
+            "nanogel_injector"
+          ],
+          [
+            1062.0,
+            "nanogel_injector"
+          ],
+          [
+            1062.0,
+            "null_buoy"
+          ],
+          [
+            1207.5,
+            "nanogel_injector"
+          ],
+          [
+            1207.5,
+            "null_buoy"
+          ],
+          [
+            1435.5,
+            "igniter_cell"
+          ],
+          [
+            1435.5,
+            "nanogel_injector"
+          ],
+          [
+            1554.5,
+            "ruby_shard"
+          ]
+        ],
+        "casts": {
+          "E": 15,
+          "Q": 40,
+          "Q+": 25,
+          "R": 1,
+          "W": 24
+        },
+        "cc_seconds": 0.8,
+        "cs": 84,
+        "cs_near": 220,
+        "damage_taken": 18894,
+        "damage_to_structures": 1160,
+        "damage_to_voyagers": 3642,
+        "deaths": 0,
+        "gold": 3712,
+        "healing_allies": 0,
+        "items": [
+          "amplifying_shard",
+          "focus_greaves",
+          "ruby_shard",
+          "plasma_ampoule",
+          "igniter_cell",
+          "scout_ward"
+        ],
+        "kills": 0,
+        "level": 13,
+        "monsters": 0,
+        "shielding_allies": 0,
+        "voyager": "sharkbite",
+        "wards": 27
+      },
+      {
+        "assists": 1,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.0,
+            "scout_fins"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            0.0,
+            "nanogel_injector"
+          ],
+          [
+            161.5,
+            "nanogel_injector"
+          ],
+          [
+            161.5,
+            "nanogel_injector"
+          ],
+          [
+            471.0,
+            "swift_boots"
+          ],
+          [
+            471.0,
+            "trim_fins"
+          ],
+          [
+            471.0,
+            "nanogel_injector"
+          ],
+          [
+            471.0,
+            "nanogel_injector"
+          ],
+          [
+            471.0,
+            "sweep_flare"
+          ],
+          [
+            743.5,
+            "ultralight_thrusters"
+          ],
+          [
+            1012.0,
+            "mending_prism"
+          ],
+          [
+            1012.0,
+            "nanogel_injector"
+          ],
+          [
+            1126.5,
+            "nanogel_injector"
+          ],
+          [
+            1126.5,
+            "nanogel_injector"
+          ],
+          [
+            1126.5,
+            "plasma_ampoule"
+          ],
+          [
+            1261.5,
+            "focus_crystal"
+          ],
+          [
+            1600.5,
+            "care_matrix"
+          ],
+          [
+            1600.5,
+            "nanogel_injector"
+          ],
+          [
+            1600.5,
+            "nanogel_injector"
+          ],
+          [
+            1765.0,
+            "nanogel_injector"
+          ],
+          [
+            1765.0,
+            "plasma_ampoule"
+          ]
+        ],
+        "casts": {
+          "E": 42,
+          "Q": 128,
+          "R": 5,
+          "W": 22
+        },
+        "cc_seconds": 95.5,
+        "cs": 74,
+        "cs_near": 259,
+        "damage_taken": 15480,
+        "damage_to_structures": 2930,
+        "damage_to_voyagers": 5303,
+        "deaths": 1,
+        "gold": 3578,
+        "healing_allies": 327,
+        "items": [
+          "scout_fins",
+          "ultralight_thrusters",
+          "care_matrix",
+          "plasma_ampoule",
+          "scout_ward"
+        ],
+        "kills": 0,
+        "level": 13,
+        "monsters": 0,
+        "shielding_allies": 0,
+        "voyager": "oort",
+        "wards": 23
+      },
+      {
+        "assists": 0,
+        "buys": [
+          [
+            0.0,
+            "scout_ward"
+          ],
+          [
+            0.5,
+            "duelists_blade"
+          ],
+          [
+            0.5,
+            "nanogel_injector"
+          ],
+          [
+            137.5,
+            "swift_boots"
+          ],
+          [
+            347.5,
+            "tungsten_slug"
+          ],
+          [
+            414.5,
+            "sabot_greaves"
+          ],
+          [
+            414.5,
+            "nanogel_injector"
+          ],
+          [
+            510.0,
+            "nanogel_injector"
+          ],
+          [
+            510.0,
+            "nanogel_injector"
+          ],
+          [
+            510.0,
+            "plasma_ampoule"
+          ],
+          [
+            510.0,
+            "sweep_flare"
+          ],
+          [
+            762.0,
+            "iron_edge"
+          ],
+          [
+            762.0,
+            "nanogel_injector"
+          ],
+          [
+            762.0,
+            "nanogel_injector"
+          ],
+          [
+            935.0,
+            "armor_breaker"
+          ],
+          [
+            935.0,
+            "null_buoy"
+          ],
+          [
+            1201.0,
+            "tempo_knife"
+          ],
+          [
+            1229.5,
+            "focus_crystal"
+          ],
+          [
+            1392.5,
+            "cycle_edge"
+          ],
+          [
+            1780.5,
+            "iron_edge"
+          ],
+          [
+            1780.5,
+            "ruby_shard"
+          ],
+          [
+            1780.5,
+            "breach_knife"
+          ],
+          [
+            1780.5,
+            "null_buoy"
+          ],
+          [
+            1917.0,
+            "null_buoy"
+          ],
+          [
+            1998.0,
+            "rending_edge"
+          ]
+        ],
+        "casts": {
+          "E": 4,
+          "Q": 25,
+          "R": 2,
+          "W": 16
+        },
+        "cc_seconds": 0.0,
+        "cs": 11,
+        "cs_near": 47,
+        "damage_taken": 18301,
+        "damage_to_structures": 0,
+        "damage_to_voyagers": 981,
+        "deaths": 5,
+        "gold": 5123,
+        "healing_allies": 0,
+        "items": [
+          "rending_edge",
+          "sabot_greaves",
+          "armor_breaker",
+          "null_buoy",
+          "cycle_edge",
+          "scout_ward"
+        ],
+        "kills": 0,
+        "level": 14,
+        "monsters": 80,
+        "shielding_allies": 0,
+        "voyager": "redshift",
+        "wards": 18
+      }
+    ]
+  ],
+  "jammer_capture_seconds": {
+    "1": 1384.3
+  },
+  "jungle_cs": [
+    36,
+    80
+  ],
+  "jungle_time": {
+    "base": 452,
+    "camp_hit": 2178,
+    "camp_walk": 1552,
+    "dead": 347,
+    "gank": 75,
+    "lane": 103,
+    "objective": 2740,
+    "walk": 165
+  },
+  "jungler_cs": [
+    24,
+    80
+  ],
+  "kill_times": [
+    261.0,
+    789.0,
+    988.0,
+    1201.0,
+    1261.0,
+    1314.0,
+    1402.0,
+    1445.0,
+    1448.0,
+    1499.0,
+    1597.0,
+    1710.0,
+    1781.0
+  ],
+  "kills": [
+    12,
+    1
+  ],
+  "kills_converted": 8,
+  "koi_log": [
+    {
+      "t": 214.566666666657,
+      "team": 1
+    },
+    {
+      "t": 243.666666666655,
+      "team": 0
+    },
+    {
+      "t": 477.800000000165,
+      "team": 0
+    },
+    {
+      "t": 595.800000000115,
+      "team": 1
+    },
+    {
+      "t": 808.466666666589,
+      "team": 1
+    },
+    {
+      "t": 985.833333333094,
+      "team": 1
+    },
+    {
+      "t": 1276.4999999995,
+      "team": 1
+    },
+    {
+      "t": 1678.99999999913,
+      "team": 1
+    }
+  ],
+  "lane_minions_died": [
+    [
+      152,
+      189,
+      193,
+      188,
+      219,
+      174,
+      157
+    ],
+    [
+      160,
+      192,
+      181,
+      197,
+      170,
+      199,
+      120
+    ]
+  ],
+  "lane_minions_unattended": [
+    [
+      28,
+      102,
+      101,
+      112,
+      121,
+      104,
+      85
+    ],
+    [
+      30,
+      66,
+      94,
+      108,
+      70,
+      63,
+      22
+    ]
+  ],
+  "major_camps_taken": [
+    0,
+    10
+  ],
+  "map": "prime",
+  "objective_contests": {
+    "arena": 0,
+    "drones": 2,
+    "gate": 3,
+    "major": 3,
+    "reactor": 0
+  },
+  "objective_contests_total": 11,
+  "objective_fights": 4,
+  "objective_stalls": [
+    1,
+    2
+  ],
+  "objective_team_fights": 1,
+  "reactor_captures": [],
+  "roster_seed": 604,
+  "rosters": [
+    [
+      "lagrange",
+      "ferrite",
+      "kessler",
+      "vesper",
+      "geyser"
+    ],
+    [
+      "perihelion",
+      "strafe",
+      "sharkbite",
+      "oort",
+      "redshift"
+    ]
+  ],
+  "sim": "bot_sim_5v5",
+  "skirmishes": 63,
+  "stray_credited": [
+    0,
+    0
+  ],
+  "structures_left": [
+    25,
+    2
+  ],
+  "structures_lost": [
+    13,
+    25
+  ],
+  "swapped": false,
+  "team_fights": 13,
+  "team_size": 5,
+  "tower_deaths": 0,
+  "towers_lost": [
+    13,
+    21
+  ],
+  "wall_seconds": 1533.7,
+  "winner": 0,
+  "won_fights_converted": 0,
+  "won_team_fights": 0
+}
