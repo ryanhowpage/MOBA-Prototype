@@ -17,7 +17,7 @@ func _init() -> void:
 		"CR": ["8A6BD8", "FFE9B8"],
 		"passive": ["F0C86C", "ECE2FF"],
 	}
-	moments = ["halo", "beam", "eclipse"]
+	moments = ["halo", "pillar", "eclipse"]
 	stuff = ["light", "star"]
 	body_fx_forms = [
 		# Dust turning in the flashlight's beam.

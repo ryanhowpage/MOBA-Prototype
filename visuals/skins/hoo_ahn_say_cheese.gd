@@ -9,7 +9,7 @@ func _init() -> void:
 		"Q": ["EBD2A6", "FFFCF2"],
 		"CQ": ["F2DDB4", "FFFFFF"],
 	}
-	moments = ["stack", "eclipse", "burnout"]
+	moments = ["stack", "blink", "burnout"]
 	stuff = ["light", "tile"]
 	body_fx = {
 		"fx": [
