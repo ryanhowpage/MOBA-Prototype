@@ -85,6 +85,10 @@ func TestProfilePrivacy(t *testing.T) {
 		}
 	}
 	private(false, "everyone at first")
+	live := f.request("GET", "/v1/profile?channel=main&id="+a.Account.ID, b.JWT, nil)
+	if expect(t, live, 200); !strings.Contains(live.Body.String(), `"private":true`) || strings.Contains(live.Body.String(), `"matches"`) {
+		t.Fatal("open on LIVE, where nobody can close theirs yet", live.Body.String())
+	}
 	who("nonsense", 400)
 	who("friends", 200)
 	private(true, "friends only, to a stranger")

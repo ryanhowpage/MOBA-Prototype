@@ -118,6 +118,7 @@ func load_profile() -> void:
 
 func _say(text: String, color: Color) -> void:
 	_status.text = text
+	_status.visible = text != ""
 	_status.add_theme_color_override("font_color", color)
 
 
@@ -130,6 +131,7 @@ func _draw_all() -> void:
 	_body.add_child(_head())
 	_status = DarkRelay.label("", DarkRelay.FS_SUB)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.hide()
 	if profile.is_empty() or profile.get("private", true):
 		var middle := VBoxContainer.new()
 		middle.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -158,6 +160,7 @@ func _draw_all() -> void:
 	var right := _column("Recent Matches", profile.matches.map(_match_row))
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(right)
+	_body.add_child(_status)
 
 
 ## The banner with who they are, their badges and the buttons.

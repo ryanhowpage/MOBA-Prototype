@@ -136,6 +136,11 @@ func _check_panel() -> void:
 	window._on_menu(3)
 	await _frames()
 	_check(Social.NO_ANSWER in _texts(window), "a service that doesn't answer is told")
+	window.load_profile()
+	_check(PlayerProfileWindow.LOADING in _texts(window) or Social.NO_ANSWER in _texts(window), "an open profile says it is loading again")
+	await _frames()
+	_check(window._status.is_visible_in_tree() and window._status.text == Social.NO_ANSWER, "and that it couldn't")
+	_check(window._body.get_combined_minimum_size().y <= PlayerProfileWindow.SIZE.y - 2, "which still fits the window (%s)" % window._body.get_combined_minimum_size())
 	_service.broken = {}
 	Social.close_profile()
 	Social.close_panel()

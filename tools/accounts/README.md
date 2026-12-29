@@ -101,7 +101,7 @@ Discord friends: Find Discord Friends in the game sends the player through Disco
 
 ## Profiles
 
-`profiles.go` answers with another player's profile. What each player chose in `profile_privacy` holds on both channels. To someone they blocked, a profile looks the same as one set to `me`, so the blocked player isn't told. The Creator's profile has no level and no mastery. Match ids and replay names are never sent, because a scoreboard is only for those who played in the match. The privacy page on the website says what others can see: keep the two the same.
+`profiles.go` answers with another player's profile. What each player chose in `profile_privacy` holds on both channels. On LIVE every profile is private to others until `open_profiles.main` in `progression.json` is true: turn it on with the LIVE patch that brings Who Can See My Profile, not before. To someone they blocked, a profile looks the same as one set to `me`, so the blocked player isn't told. The Creator's profile has no level and no mastery. Match ids and replay names are never sent, because a scoreboard is only for those who played in the match. The privacy page on the website says what others can see: keep the two the same.
 
 ## Captain drafts
 

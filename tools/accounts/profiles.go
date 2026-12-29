@@ -76,7 +76,7 @@ func (s *service) profile(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	// Someone who blocked you looks the same as someone who lets nobody in.
-	open := a.ID == me.ID || !barred && (who == profileEveryone || who == profileFriends && friend)
+	open := a.ID == me.ID || s.prog.OpenProfiles[channel] && !barred && (who == profileEveryone || who == profileFriends && friend)
 
 	st, e := s.progress(s.db, a, channel)
 	if e != nil {
