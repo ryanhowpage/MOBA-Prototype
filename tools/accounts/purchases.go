@@ -218,12 +218,19 @@ type paypalOrder struct {
 	Links []paypalLink
 }
 
-// capture is the order's payment, nil while there is none.
+// capture is the order's payment, nil while there is none. One that went
+// through counts before one that was declined.
 func (o paypalOrder) capture() *paypalCapture {
 	if len(o.Units) == 0 || len(o.Units[0].Payments.Captures) == 0 {
 		return nil
 	}
-	return &o.Units[0].Payments.Captures[0]
+	all := o.Units[0].Payments.Captures
+	for i := range all {
+		if all[i].Status != "DECLINED" && all[i].Status != "FAILED" {
+			return &all[i]
+		}
+	}
+	return &all[0]
 }
 
 // payPage is where the player pays. The game opens it in a browser, so it has
@@ -279,6 +286,8 @@ func (s *service) ownsSkin(q queryAll, a account, channel, id string) (bool, err
 	return slices.Contains(owned, id), e
 }
 
+var errHeld = fail(409, "pending", "You already paid for this skin. It unlocks as soon as PayPal releases the payment.")
+
 // startPurchase opens a PayPal order for a skin and answers with the page to
 // pay on.
 func (s *service) startPurchase(w http.ResponseWriter, r *http.Request) error {
@@ -315,9 +324,10 @@ func (s *service) startPurchase(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	if held > 0 {
-		return fail(409, "pending", "You already paid for this skin. It unlocks as soon as PayPal releases the payment.")
+		return errHeld
 	}
-	p, found, e := s.purchaseWhere(s.db, "account_id=? AND channel=? AND item=? AND cents=? AND state IN('open','declined') AND created_at>?", a.ID, channel, k.ID, cents, now-purchaseReuse)
+	// A declined payment uses its order up, so that one isn't offered again.
+	p, found, e := s.purchaseWhere(s.db, "account_id=? AND channel=? AND item=? AND cents=? AND state IN('open','declined') AND capture_id='' AND created_at>?", a.ID, channel, k.ID, cents, now-purchaseReuse)
 	if e != nil {
 		return e
 	}
@@ -329,6 +339,18 @@ func (s *service) startPurchase(w http.ResponseWriter, r *http.Request) error {
 		// If the game gives up waiting, the order is still there for the next try.
 		ctx, stop := context.WithTimeout(context.WithoutCancel(r.Context()), 25*time.Second)
 		defer stop()
+		// An earlier order may have been paid without anyone telling us.
+		state, e := s.paidBefore(ctx, purchase{Account: a.ID, Channel: channel, Item: k.ID})
+		if e != nil {
+			log.Print("earlier purchase could not be checked: ", e)
+			return fail(502, "paypal", "PayPal didn't answer. Try again in a moment.")
+		}
+		if state == purchasePaid {
+			return fail(409, "owned", "You already have this skin.")
+		}
+		if state == purchasePending {
+			return errHeld
+		}
 		if e = s.openOrder(ctx, &p, k); e != nil {
 			log.Print("purchase could not start: ", e)
 			return fail(502, "paypal", "PayPal didn't answer. Try again in a moment.")
@@ -371,6 +393,74 @@ func (s *service) openOrder(ctx context.Context, p *purchase, k skin) error {
 	return nil
 }
 
+// look asks PayPal for a purchase's order and notes the payment if there is
+// one. It never takes money. The caller holds the account's lock.
+func (s *service) look(ctx context.Context, p purchase) (purchase, paypalOrder, error) {
+	var o paypalOrder
+	e := s.paypalCall(ctx, p.Channel, "GET", "/v2/checkout/orders/"+url.PathEscape(p.Order), "", nil, &o)
+	if e != nil {
+		return p, o, e
+	}
+	c := o.capture()
+	if c == nil {
+		return p, o, nil
+	}
+	state := purchaseDeclined
+	switch c.Status {
+	case "COMPLETED", "PARTIALLY_REFUNDED":
+		state = purchasePaid
+	case "PENDING":
+		state = purchasePending
+	case "REFUNDED":
+		state = purchaseRefunded
+	}
+	p, e = s.record(ctx, p, state, c.ID)
+	return p, o, e
+}
+
+// gone is true when PayPal no longer knows an order: nobody paid it in time.
+func gone(e error) bool {
+	var no paypalError
+	return errors.As(e, &no) && no.status == 404
+}
+
+// paidBefore says whether another order of p's account for the same skin is
+// already "paid" or "pending", "" if none is. The caller holds the lock.
+func (s *service) paidBefore(ctx context.Context, p purchase) (string, error) {
+	others, e := s.purchasesWhere(ctx, "account_id=? AND channel=? AND item=? AND id<>? AND state IN('open','declined','pending')", p.Account, p.Channel, p.Item, p.ID)
+	if e != nil {
+		return "", e
+	}
+	for _, o := range others {
+		if o.State != purchasePending {
+			if o, _, e = s.look(ctx, o); e != nil && !gone(e) {
+				return "", e
+			}
+		}
+		if o.State == purchasePaid || o.State == purchasePending {
+			return o.State, nil
+		}
+	}
+	return "", nil
+}
+
+func (s *service) purchasesWhere(ctx context.Context, where string, args ...any) ([]purchase, error) {
+	rows, e := s.db.QueryContext(ctx, "SELECT id,account_id,channel,item,cents,state,order_id,capture_id,url,created_at FROM purchases WHERE "+where, args...)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	out := []purchase{}
+	for rows.Next() {
+		var p purchase
+		if e = rows.Scan(&p.ID, &p.Account, &p.Channel, &p.Item, &p.Cents, &p.State, &p.Order, &p.Capture, &p.URL, &p.Created); e != nil {
+			return nil, e
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 // settle asks PayPal where a purchase stands, takes the money when the player
 // has agreed to pay, and hands over the skin. Safe to call any number of
 // times. A declined one is only tried again when the player came back.
@@ -392,55 +482,44 @@ func (s *service) settle(ctx context.Context, id string, again bool) (purchase, 
 	if p.State != purchaseOpen && p.State != purchasePending && !(p.State == purchaseDeclined && again) {
 		return p, nil
 	}
-	path := "/v2/checkout/orders/" + url.PathEscape(p.Order)
-	var o paypalOrder
-	if e = s.paypalCall(ctx, p.Channel, "GET", path, "", nil, &o); e != nil {
+	before := p.State
+	p, o, e := s.look(ctx, p)
+	if e != nil || o.capture() != nil || o.Status != "APPROVED" {
 		return p, e
 	}
-	refused := false
-	if o.capture() == nil && o.Status == "APPROVED" {
-		a, e := s.getAccount(s.db, p.Account)
+	a, e := s.getAccount(s.db, p.Account)
+	if e != nil {
+		return p, e
+	}
+	owned, e := s.ownsSkin(s.db, a, p.Channel, p.Item)
+	if e != nil {
+		return p, e
+	}
+	if !owned {
+		// Two orders for one skin: only one of them is ever charged.
+		state, e := s.paidBefore(ctx, p)
 		if e != nil {
 			return p, e
 		}
-		owned, e := s.ownsSkin(s.db, a, p.Channel, p.Item)
-		if e != nil {
-			return p, e
-		}
-		if owned {
-			return s.record(ctx, p, purchaseClosed, "")
-		}
-		e = s.paypalCall(ctx, p.Channel, "POST", path+"/capture", "", []byte("{}"), &paypalOrder{})
-		var no paypalError
-		if errors.As(e, &no) && no.status == 422 {
-			log.Print("purchase not captured: ", no.issue)
-			refused = true
-		} else if e != nil {
-			return p, e
-		}
-		// An order can only be captured once, so asking again always tells
-		// what really happened.
-		o = paypalOrder{}
-		if e = s.paypalCall(ctx, p.Channel, "GET", path, "", nil, &o); e != nil {
-			return p, e
-		}
+		owned = state != ""
 	}
-	c := o.capture()
-	if c == nil {
-		if refused {
-			return s.record(ctx, p, purchaseDeclined, "")
-		}
-		return p, nil
+	if owned {
+		return s.record(ctx, p, purchaseClosed, "")
 	}
-	switch c.Status {
-	case "COMPLETED", "PARTIALLY_REFUNDED":
-		return s.record(ctx, p, purchasePaid, c.ID)
-	case "PENDING":
-		return s.record(ctx, p, purchasePending, c.ID)
-	case "REFUNDED":
-		return s.record(ctx, p, purchaseRefunded, c.ID)
+	e = s.paypalCall(ctx, p.Channel, "POST", "/v2/checkout/orders/"+url.PathEscape(p.Order)+"/capture", "", []byte("{}"), &paypalOrder{})
+	var no paypalError
+	refused := errors.As(e, &no) && no.status == 422
+	if refused {
+		log.Print("purchase not captured: ", no.issue)
+	} else if e != nil {
+		return p, e
 	}
-	return s.record(ctx, p, purchaseDeclined, c.ID)
+	// An order can only be captured once, so asking again always tells what
+	// really happened.
+	if p, o, e = s.look(ctx, p); e == nil && o.capture() == nil && refused && before != purchaseDeclined {
+		return s.record(ctx, p, purchaseDeclined, "")
+	}
+	return p, e
 }
 
 // record moves a purchase to a state and gives or takes the skin with it.
@@ -555,9 +634,12 @@ func (s *service) payDone(w http.ResponseWriter, r *http.Request) error {
 	case purchasePending:
 		return payPage(w, 200, "Payment On Its Way", "PayPal is still checking your payment. The skin unlocks by itself once it is through. You can close this tab.", "")
 	case purchaseClosed:
-		return payPage(w, 200, "You Already Have This Skin", "You weren't charged. Close this tab and go back to the game.", "")
+		return payPage(w, 200, "You Already Have This Skin", "You weren't charged for it again. Close this tab and go back to the game.", "")
 	case purchaseRefunded:
 		return payPage(w, 200, "This Purchase Was Refunded", "You can close this tab.", "")
+	}
+	if p.Capture != "" {
+		return payPage(w, 200, "The Payment Didn't Go Through", "You weren't charged. Close this tab and try again from the game.", "")
 	}
 	return payPage(w, 200, "The Payment Didn't Go Through", "You weren't charged. You can pick another way to pay.", p.URL)
 }
@@ -665,8 +747,34 @@ func (s *service) fromPaypal(r *http.Request, channel string, raw []byte) (bool,
 	return v.Status == "SUCCESS", e
 }
 
+// dropUnpaid forgets old orders nobody paid. PayPal is asked a last time about
+// each open one, so a payment we never heard of still brings its skin.
 func (s *service) dropUnpaid(ctx context.Context) error {
-	_, e := s.db.ExecContext(ctx, "DELETE FROM purchases WHERE state IN('open','declined','closed') AND created_at<?", s.now().Unix()-purchaseKept)
+	old := s.now().Unix() - purchaseKept
+	if _, e := s.db.ExecContext(ctx, "DELETE FROM purchases WHERE state='closed' AND created_at<?", old); e != nil {
+		return e
+	}
+	list, e := s.purchasesWhere(ctx, "state IN('open','declined') AND created_at<? ORDER BY created_at LIMIT 50", old)
+	if e != nil {
+		return e
+	}
+	for _, p := range list {
+		if e = s.dropOrder(ctx, p); e != nil {
+			log.Print("old purchase could not be checked: ", e)
+			return nil // PayPal is away; next hour is soon enough
+		}
+	}
+	return nil
+}
+
+func (s *service) dropOrder(ctx context.Context, p purchase) error {
+	lock := s.paypal.buying.of(p.Account)
+	lock.Lock()
+	defer lock.Unlock()
+	if _, _, e := s.look(ctx, p); e != nil && !gone(e) {
+		return e
+	}
+	_, e := s.db.ExecContext(ctx, "DELETE FROM purchases WHERE id=? AND state IN('open','declined')", p.ID)
 	return e
 }
 

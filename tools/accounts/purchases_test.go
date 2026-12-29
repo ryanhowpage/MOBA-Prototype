@@ -353,3 +353,83 @@ func TestPurchasePayPage(t *testing.T) {
 		}
 	}
 }
+
+// Two orders for one skin, opened an hour apart, and the first payment is held
+// or its answer got lost: the second must never be charged as well.
+func TestPurchaseNeverTwice(t *testing.T) {
+	for _, first := range []string{"PENDING", "COMPLETED"} {
+		f := setup(t, true)
+		p := f.store()
+		a := f.player()
+		one := f.buy(a.JWT, 200)
+		f.time = f.time.Add(time.Hour)
+		two := f.buy(a.JWT, 200)
+		if first == "PENDING" {
+			p.capture = "PENDING"
+			p.set("ORDER1", "APPROVED", "")
+			f.page("/pay/done?token=ORDER1", 200, "Payment On Its Way")
+		} else {
+			p.set("ORDER1", "COMPLETED", "COMPLETED") // taken, and nobody told us
+		}
+		p.captures = 0
+		p.set("ORDER2", "APPROVED", "")
+		f.page("/pay/done?token=ORDER2", 200, "weren&#39;t charged for it again")
+		if p.captures != 0 {
+			t.Fatal(first, ": charged a second time")
+		}
+		f.bought(a.JWT, two.ID, "closed")
+		p.set("ORDER1", "COMPLETED", "COMPLETED")
+		f.bought(a.JWT, one.ID, "paid")
+		f.has(a.JWT, true)
+	}
+}
+
+// A payment nobody told us about is found before a new order is opened, and
+// before an old one is forgotten.
+func TestPurchaseLostPayment(t *testing.T) {
+	f := setup(t, true)
+	p := f.store()
+	a := f.player()
+	f.buy(a.JWT, 200)
+	p.set("ORDER1", "COMPLETED", "COMPLETED")
+	f.time = f.time.Add(time.Hour)
+	f.buy(a.JWT, 409)
+	f.has(a.JWT, true)
+	if len(p.orders) != 1 {
+		t.Fatal("a second order was opened")
+	}
+
+	f = setup(t, true)
+	p = f.store()
+	a = f.player()
+	f.buy(a.JWT, 200)
+	p.set("ORDER1", "COMPLETED", "COMPLETED")
+	f.time = f.time.Add(8 * 24 * time.Hour)
+	p.down = true
+	if e := f.s.dropUnpaid(t.Context()); e != nil {
+		t.Fatal(e)
+	}
+	p.down = false
+	if e := f.s.dropUnpaid(t.Context()); e != nil {
+		t.Fatal(e)
+	}
+	var paid int
+	if e := f.s.db.QueryRow("SELECT COUNT(*) FROM owned_items WHERE account_id=? AND item=?", a.Account.ID, oneSkin).Scan(&paid); e != nil || paid != 1 {
+		t.Fatal("paid, and the purchase was forgotten", paid, e)
+	}
+}
+
+// PayPal can answer a capture with a payment that is itself declined. That
+// order is used up, so the next try gets a new one.
+func TestPurchaseDeadOrder(t *testing.T) {
+	f := setup(t, true)
+	p := f.store()
+	a := f.player()
+	one := f.buy(a.JWT, 200)
+	p.capture = "DECLINED"
+	p.set("ORDER1", "APPROVED", "")
+	f.page("/pay/done?token=ORDER1", 200, "Go Through")
+	if two := f.buy(a.JWT, 200); two.ID == one.ID {
+		t.Fatal("sent back to an order that can't be paid any more")
+	}
+}
