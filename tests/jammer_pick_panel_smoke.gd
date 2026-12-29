@@ -24,6 +24,9 @@ func _run() -> void:
 	await get_tree().process_frame
 	var map := panel.map
 	_check(map.spots.size() == 5 and panel.spot_names.size() == 5, "five Jammer spots with names")
+	panel.set_time_left(30.0)
+	panel.set_time_left(15.0)
+	_check(is_equal_approx(panel._timer_bar.value, 0.5), "the timer bar follows a clock longer than the usual one")
 	for i in map.spots.size():
 		var b := map.spot_world(0, i)
 		var r := map.spot_world(1, i)
