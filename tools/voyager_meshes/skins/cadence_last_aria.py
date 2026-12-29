@@ -20,7 +20,7 @@ from skins import _loud as loud
 from skins import _night_wings as nw
 from skins import _silk as silk
 from skins._loud import blend, fade, put, ramp, rgb
-from vm import Matrix, Vector, lerp, rot, smoothstep, tr
+from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import cadence, o6kit as k
 
 IVORY, CREAM, PEARL = "FFF8EA", "EFE0C6", "FFFDF6"
@@ -278,7 +278,6 @@ def wing(s, q):
     pen = s.on("_wing_l" if q > 0 else "_wing_r")
     arm = silk.smooth([(0, 0, 0), (.075, .115, -.050), (.155, .230, -.065), (.225, .250, -.050), (.262, .200, -.035)], 4)
     flip = vm.scl(q, 1, 1)
-    add = lambda bm, fn, m, kind="+ink": put(pen, vm.moved(bm, flip @ m), lambda co: fn(back @ Vector(co)), None, kind)
     n = len(arm) - 1
     # Flight feathers, then two rows that cover their roots.
     for row, (count, l0, l1, w, z, first) in enumerate(((10, .40, .74, .088, -.012, .10), (9, .24, .36, .076, .006, .05), (8, .13, .19, .062, .020, .0))):
@@ -290,9 +289,9 @@ def wing(s, q):
             for face in (0,):
                 bm, fn = quill(ln, w, bend=-.05, shape=nw.POINT if row == 0 else nw.ROUND, sheen=("5A48A0", SHEEN, "6E5AB8")[row])
                 m = tr(p.x, p.y, p.z + z) @ rot(z=turn) @ rot(y=8)
-                back = (flip @ m).inverted()
-                add(bm, fn, m)
-    back = Matrix.Identity(4)
+                # Paint runs at save time, after the wing has been simplified.
+                place = flip @ m
+                put(pen, vm.moved(bm, place), lambda co, paint=fn, inv=place.inverted(): paint(inv @ co))
     put(pen, vm.moved(vm.tube(arm, .024, 6, [lerp(.030, .017, i / n) for i in range(n + 1)]), flip), RAVEN)
     # The team light along the wrist, seen from behind and the side.
     pts = [Vector((p.x * q, p.y + .006, p.z - .030)) for p in arm[5:]]
