@@ -32,6 +32,24 @@ CREATE INDEX IF NOT EXISTS purchase_account ON purchases(account_id,channel,item
 CREATE INDEX IF NOT EXISTS purchase_capture ON purchases(capture_id);
 `
 
+// addPurchaseColumns brings a table from before skins could be returned up to
+// date: worn is 1 once the skin was in an online match, credits what returning
+// it paid, back the cents PayPal sent back so far.
+func addPurchaseColumns(db *sql.DB) error {
+	for _, col := range []string{"worn", "credits", "back", "returned_at"} {
+		var there bool
+		if e := db.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('purchases') WHERE name=?)", col).Scan(&there); e != nil {
+			return e
+		}
+		if !there {
+			if _, e := db.Exec("ALTER TABLE purchases ADD COLUMN " + col + " INTEGER NOT NULL DEFAULT 0"); e != nil {
+				return e
+			}
+		}
+	}
+	return nil
+}
+
 // A purchase goes through these states.
 const (
 	purchaseOpen     = "open"     // the player hasn't paid yet
@@ -40,6 +58,7 @@ const (
 	purchasePaid     = "paid"
 	purchaseClosed   = "closed"   // they got the skin another way first; not charged
 	purchaseRefunded = "refunded" // the money went back, and so did the skin
+	purchaseReturned = "returned" // the player gave the skin back for Credits (returns.go)
 )
 
 const (
@@ -53,9 +72,16 @@ type storeRules struct {
 	Open map[string]bool `json:"open"`
 	// Cents is the price in US dollars of each skin tier.
 	Cents map[int]int `json:"cents"`
+	// PerDollar is how many Credits a returned skin pays for each dollar.
+	PerDollar int `json:"credits_per_dollar"`
+	// ReturnDays is how long a skin can be returned.
+	ReturnDays int `json:"return_days"`
 }
 
 func (r storeRules) check() error {
+	if r.PerDollar < 0 || r.ReturnDays < 0 {
+		return errors.New("invalid returns")
+	}
 	for tier, cents := range r.Cents {
 		if tier < 1 || cents < 100 {
 			return fmt.Errorf("invalid price for tier %d", tier)
@@ -104,7 +130,7 @@ func (s *service) storeReply(channel string) any {
 	if !s.selling(channel) {
 		return nil
 	}
-	return map[string]any{"cents": s.prog.Store.Cents, "test": channel != "main"}
+	return map[string]any{"cents": s.prog.Store.Cents, "test": channel != "main", "credits_per_dollar": s.prog.Store.PerDollar, "return_days": s.prog.Store.ReturnDays}
 }
 
 func dollars(cents int) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
@@ -249,13 +275,13 @@ func (o paypalOrder) payPage() string {
 
 type purchase struct {
 	ID, Account, Channel, Item, State, Order, Capture, URL string
-	Cents                                                  int
+	Cents, Credits, Back                                   int
 	Created                                                int64
 }
 
 func (s *service) purchaseWhere(q queryOne, where string, args ...any) (purchase, bool, error) {
 	var p purchase
-	e := q.QueryRow("SELECT id,account_id,channel,item,cents,state,order_id,capture_id,url,created_at FROM purchases WHERE "+where+" ORDER BY created_at DESC LIMIT 1", args...).Scan(&p.ID, &p.Account, &p.Channel, &p.Item, &p.Cents, &p.State, &p.Order, &p.Capture, &p.URL, &p.Created)
+	e := q.QueryRow("SELECT id,account_id,channel,item,cents,state,order_id,capture_id,url,created_at,credits,back FROM purchases WHERE "+where+" ORDER BY created_at DESC LIMIT 1", args...).Scan(&p.ID, &p.Account, &p.Channel, &p.Item, &p.Cents, &p.State, &p.Order, &p.Capture, &p.URL, &p.Created, &p.Credits, &p.Back)
 	if errors.Is(e, sql.ErrNoRows) {
 		return p, false, nil
 	}
@@ -291,7 +317,11 @@ var errHeld = fail(409, "pending", "You already paid for this skin. It unlocks a
 // startPurchase opens a PayPal order for a skin and answers with the page to
 // pay on.
 func (s *service) startPurchase(w http.ResponseWriter, r *http.Request) error {
-	var input struct{ Skin string }
+	var input struct {
+		Skin string
+		// Agree is the box about getting the skin at once and no money back.
+		Agree bool
+	}
 	if e := body(w, r, &input); e != nil {
 		return e
 	}
@@ -308,6 +338,9 @@ func (s *service) startPurchase(w http.ResponseWriter, r *http.Request) error {
 	out := slices.ContainsFunc(s.prog.Voyagers, func(v progressionVoyager) bool { return v.ID == k.Voyager && v.released(channel, now) })
 	if !ok || cents == 0 || k.Season != "" || !out {
 		return fail(404, "unknown_skin", "That skin isn't for sale.")
+	}
+	if !input.Agree {
+		return fail(409, "agree", "Agree to the terms first. If you don't see them, update the game in the launcher.")
 	}
 	lock := s.paypal.buying.of(a.ID)
 	lock.Lock()
@@ -445,7 +478,7 @@ func (s *service) paidBefore(ctx context.Context, p purchase) (string, error) {
 }
 
 func (s *service) purchasesWhere(ctx context.Context, where string, args ...any) ([]purchase, error) {
-	rows, e := s.db.QueryContext(ctx, "SELECT id,account_id,channel,item,cents,state,order_id,capture_id,url,created_at FROM purchases WHERE "+where, args...)
+	rows, e := s.db.QueryContext(ctx, "SELECT id,account_id,channel,item,cents,state,order_id,capture_id,url,created_at,credits,back FROM purchases WHERE "+where, args...)
 	if e != nil {
 		return nil, e
 	}
@@ -453,7 +486,7 @@ func (s *service) purchasesWhere(ctx context.Context, where string, args ...any)
 	out := []purchase{}
 	for rows.Next() {
 		var p purchase
-		if e = rows.Scan(&p.ID, &p.Account, &p.Channel, &p.Item, &p.Cents, &p.State, &p.Order, &p.Capture, &p.URL, &p.Created); e != nil {
+		if e = rows.Scan(&p.ID, &p.Account, &p.Channel, &p.Item, &p.Cents, &p.State, &p.Order, &p.Capture, &p.URL, &p.Created, &p.Credits, &p.Back); e != nil {
 			return nil, e
 		}
 		out = append(out, p)
@@ -536,6 +569,9 @@ func (s *service) record(ctx context.Context, p purchase, state, capture string)
 		case purchasePaid:
 			return s.giveCosmetic(tx, p.Account, p.Channel, "skin", p.Item, "paypal", p.ID)
 		case purchaseRefunded:
+			if p.State == purchaseReturned {
+				return s.takeReturnCredits(tx, p, p.Cents)
+			}
 			other, e := count(tx, "SELECT COUNT(*) FROM purchases WHERE account_id=? AND channel=? AND item=? AND state='paid'", p.Account, p.Channel, p.Item)
 			if e != nil || other > 0 || p.State != purchasePaid {
 				return e
@@ -576,8 +612,10 @@ func (s *service) myPurchase(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// refund takes the skin back after the money went back.
-func (s *service) refund(ctx context.Context, id string) error {
+// refund takes the skin back after the money went back, or the Credits the
+// player got for returning it. cents is how much went back so far, -1 for all.
+// Part of the money leaves the player the skin, but returning it pays less.
+func (s *service) refund(ctx context.Context, id string, cents int) error {
 	p, found, e := s.purchaseWhere(s.db, "id=?", id)
 	if e != nil || !found {
 		return e
@@ -588,8 +626,11 @@ func (s *service) refund(ctx context.Context, id string) error {
 	if p, found, e = s.purchaseWhere(s.db, "id=?", id); e != nil || !found || p.State == purchaseRefunded {
 		return e
 	}
-	_, e = s.record(ctx, p, purchaseRefunded, "")
-	return e
+	if cents < 0 || cents >= p.Cents {
+		_, e = s.record(ctx, p, purchaseRefunded, "")
+		return e
+	}
+	return s.transact(ctx, func(tx *sql.Tx) error { return s.takeReturnCredits(tx, p, cents) })
 }
 
 // --------------------------------------------------- the browser's way back
@@ -635,6 +676,8 @@ func (s *service) payDone(w http.ResponseWriter, r *http.Request) error {
 		return payPage(w, 200, "Payment On Its Way", "PayPal is still checking your payment. The skin unlocks by itself once it is through. You can close this tab.", "")
 	case purchaseClosed:
 		return payPage(w, 200, "You Already Have This Skin", "You weren't charged for it again. Close this tab and go back to the game.", "")
+	case purchaseReturned:
+		return payPage(w, 200, "You Returned This Skin", "You can close this tab.", "")
 	case purchaseRefunded:
 		return payPage(w, 200, "This Purchase Was Refunded", "You can close this tab.", "")
 	}
@@ -702,17 +745,24 @@ func (s *service) paypalEvent(w http.ResponseWriter, r *http.Request) error {
 		case "CHECKOUT.ORDER.APPROVED", "PAYMENT.CAPTURE.COMPLETED", "PAYMENT.CAPTURE.PENDING", "PAYMENT.CAPTURE.DECLINED", "PAYMENT.CAPTURE.DENIED":
 			_, e = s.settle(r.Context(), p.ID, true)
 		case "PAYMENT.CAPTURE.REFUNDED":
-			if p.State != purchasePaid {
+			if p.State != purchasePaid && p.State != purchaseReturned {
 				_, e = s.settle(r.Context(), p.ID, true)
 				break
 			}
-			// Part of the money back leaves the player the skin.
 			var c paypalCapture
-			if e = s.paypalCall(r.Context(), channel, "GET", "/v2/payments/captures/"+url.PathEscape(p.Capture), "", nil, &c); e == nil && c.Status == "REFUNDED" {
-				e = s.refund(r.Context(), p.ID)
+			if e = s.paypalCall(r.Context(), channel, "GET", "/v2/payments/captures/"+url.PathEscape(p.Capture), "", nil, &c); e != nil {
+				break
+			}
+			if c.Status == "REFUNDED" {
+				e = s.refund(r.Context(), p.ID, -1)
+			} else if c.Status == "PARTIALLY_REFUNDED" {
+				var cents int
+				if cents, e = s.refundedCents(r.Context(), channel, v.Resource.ID); e == nil {
+					e = s.refund(r.Context(), p.ID, cents)
+				}
 			}
 		case "PAYMENT.CAPTURE.REVERSED":
-			e = s.refund(r.Context(), p.ID)
+			e = s.refund(r.Context(), p.ID, -1)
 		}
 		if e != nil {
 			// PayPal sends it again for three days.

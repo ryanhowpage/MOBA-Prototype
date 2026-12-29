@@ -610,8 +610,8 @@ func (s *service) wearSkin(w http.ResponseWriter, r *http.Request) error {
 	})
 }
 
-// buySkin spends Credits, which are only ever earned by playing, on a basic
-// skin.
+// buySkin spends Credits, which come from playing or from returned skins, on
+// a basic skin.
 func (s *service) buySkin(w http.ResponseWriter, r *http.Request) error {
 	var input struct{ Skin string }
 	if e := body(w, r, &input); e != nil {
@@ -678,12 +678,16 @@ func (s *service) rewards(q queryAll, a account, st progressState, channel strin
 	if e != nil {
 		return nil, e
 	}
+	returns, e := s.returnsOf(q, a, channel)
+	if e != nil {
+		return nil, e
+	}
 	now := s.now().Unix()
 	return map[string]any{
 		"styles": styles, "season": season, "store": s.storeReply(channel),
 		"mastery": map[string]any{"xp": mastery, "ranks": s.prog.Mastery.Ranks, "skin_rank": s.prog.Mastery.SkinRank, "rewards": s.prog.Mastery.Rewards},
 		"missions": map[string]any{"daily": daily, "weekly": weekly, "daily_xp": s.prog.Missions.DailyXP, "weekly_keys": s.prog.Missions.WeeklyKeys, "swaps": swaps,
 			"day_ends": (s.prog.day(now)+1)*86400 + int64(s.prog.DayStarts)*3600, "week_ends": s.prog.weekEnds(now)},
-		"skins": map[string]any{"all": s.prog.skinIDs(), "season_only": s.prog.seasonSkins(), "owned": owned, "worn": worn, "credits": s.prog.SkinCredits},
+		"skins": map[string]any{"all": s.prog.skinIDs(), "season_only": s.prog.seasonSkins(), "owned": owned, "worn": worn, "credits": s.prog.SkinCredits, "returns": returns},
 	}, nil
 }

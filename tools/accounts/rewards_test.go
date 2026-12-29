@@ -20,8 +20,12 @@ type rewardsReply struct {
 		}
 	}
 	Skins struct {
-		Owned []string
-		Worn  map[string]string
+		Owned   []string
+		Worn    map[string]string
+		Returns map[string]struct {
+			Credits int
+			Until   int64
+		}
 	}
 	Last struct {
 		Missions   []string

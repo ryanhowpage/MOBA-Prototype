@@ -30,6 +30,7 @@ type paypalFake struct {
 	refuse   bool   // the next captures fail like a declined card
 	capture  string // the state a new payment gets
 	last     map[string]any
+	refunded string // what "PayPal sent back so far" is, for part of the money
 	webhook  string
 }
 
@@ -89,6 +90,8 @@ func (p *paypalFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(r.URL.Path, "/v2/payments/captures/CAP-"):
 		id = strings.TrimPrefix(r.URL.Path, "/v2/payments/captures/CAP-")
 		respond(w, 200, map[string]string{"id": "CAP-" + id, "status": p.orders[id].capture})
+	case strings.HasPrefix(r.URL.Path, "/v2/payments/refunds/"):
+		respond(w, 200, map[string]any{"seller_payable_breakdown": map[string]any{"total_refunded_amount": map[string]string{"currency_code": "USD", "value": p.refunded}}})
 	case p.orders[id] == nil:
 		w.WriteHeader(404)
 	case strings.HasSuffix(r.URL.Path, "/capture"):
@@ -126,7 +129,7 @@ type purchaseReply struct{ ID, URL, State string }
 
 func (f *fixture) buy(token string, code int) purchaseReply {
 	f.t.Helper()
-	w := f.request("POST", buyPath, token, map[string]string{"skin": oneSkin})
+	w := f.request("POST", buyPath, token, map[string]any{"skin": oneSkin, "agree": true})
 	expect(f.t, w, code)
 	var out purchaseReply
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
@@ -218,14 +221,16 @@ func TestPurchaseNotForSale(t *testing.T) {
 	p := f.store()
 	a := f.player()
 	for id, code := range map[string]int{"vesper_plain": 404, "nothing": 404, "": 404} {
-		expect(t, f.request("POST", buyPath, a.JWT, map[string]string{"skin": id}), code)
+		expect(t, f.request("POST", buyPath, a.JWT, map[string]any{"skin": id, "agree": true}), code)
 	}
-	expect(t, f.request("POST", buyPath, "", map[string]string{"skin": oneSkin}), 401)
+	// The box about no money back has to be ticked.
+	expect(t, f.request("POST", buyPath, a.JWT, map[string]string{"skin": oneSkin}), 409)
+	expect(t, f.request("POST", buyPath, "", map[string]any{"skin": oneSkin, "agree": true}), 401)
 	// LIVE is closed, even with keys.
 	live := "/v1/me/purchase?channel=main"
-	expect(t, f.request("POST", live, a.JWT, map[string]string{"skin": oneSkin}), 404)
+	expect(t, f.request("POST", live, a.JWT, map[string]any{"skin": oneSkin, "agree": true}), 404)
 	f.s.paypalApps["main"] = f.s.paypalApps["dev"]
-	expect(t, f.request("POST", live, a.JWT, map[string]string{"skin": oneSkin}), 404)
+	expect(t, f.request("POST", live, a.JWT, map[string]any{"skin": oneSkin, "agree": true}), 404)
 	var state struct{ Store *struct{ Test bool } }
 	for path, open := range map[string]bool{mainProgress: false, devState: true} {
 		state.Store = nil
