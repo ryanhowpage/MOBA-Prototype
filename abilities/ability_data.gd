@@ -59,7 +59,7 @@ extends Resource
 ##             cast_range long and `width` wide, for `duration` seconds. Any
 ##             champion who steps into its mouth, ally or enemy (allies only
 ##             with `allies_only`), rides it to the far end at
-##             `ride_speed_mult` times its move speed and can't act until it
+##             `ride_speed` meters per second and can't act until it
 ##             gets there. See abilities/corridor_effect.gd.
 ## ally_link: links the ally nearest the cursor within cast_range for
 ##             `duration` seconds (max_links allies with a talent): they take
@@ -539,8 +539,9 @@ var slot: String:
 @export var pin_stun := 0.0
 ## pin_shot: towers count as a wall to pin against.
 @export var pin_on_towers := false
-## corridor: riders move at this many times their move speed.
-@export var ride_speed_mult := 3.0
+## corridor: every rider moves this many meters per second, whatever their
+## own move speed, slows or boosts.
+@export var ride_speed := 13.0
 ## corridor: only allied champions can enter.
 @export var allies_only := false
 ## corridor: allies who reach the far end get this much move speed for
