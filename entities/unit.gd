@@ -374,6 +374,8 @@ var _bypass_group := PackedInt32Array()
 var _blast_path := PackedVector2Array()
 var _blast_index := 0
 var _blast_wait := false
+## Where the last step was heading, to tell a new order from a runner.
+var _blast_goal := Vector3.INF
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
@@ -1739,6 +1741,7 @@ func _move_toward(target: Vector3, delta: float) -> void:
 		var steer := _bypass_direction(start, heading, d, target, hit)
 		if not _blast_path.is_empty():
 			_bypass_goal = destination
+			_blast_goal = destination
 			_route_goal = Vector3.INF
 			_follow_blast_path(delta)
 			return
@@ -1814,6 +1817,11 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 ## Keep the chosen end when the runner changes direction behind the wall.
 ## The final straight is steered live. A clear direct order cancels the detour.
 func _blast_still_useful(target: Vector3) -> bool:
+	# No runner moves this far in one step: it is a new order, so plan again.
+	var jumped := target.distance_to(_blast_goal) > 1.0
+	_blast_goal = target
+	if jumped:
+		return false
 	if target.distance_to(_bypass_goal) < 0.1:
 		return true
 	var goal := Vector2(target.x, target.z)
@@ -1915,8 +1923,22 @@ func _plan_blast_path(a: Vector2, dir: Vector2, distance: float) -> void:
 				if dist < closest and not grid.is_point_solid(cell):
 					closest = dist
 					finish = cell
+	# Pressed into a corner, every cell around can be inside the clearance
+	# margin. Step out to the nearest free one first.
+	var begin := Vector2i.ZERO
+	if grid.is_point_solid(begin):
+		var closest := INF
+		for x in range(-3, 4):
+			for y in range(-3, 4):
+				var cell := Vector2i(x, y)
+				var dist := Vector2(cell).length_squared()
+				if dist < closest and not grid.is_point_solid(cell):
+					closest = dist
+					begin = cell
 	grid.set_point_solid(Vector2i.ZERO, false)
-	var path := grid.get_point_path(Vector2i.ZERO, finish)
+	var path := grid.get_point_path(begin, finish)
+	if begin != Vector2i.ZERO and not path.is_empty():
+		path.insert(0, a)
 	_blast_index = 0
 	_blast_wait = path.size() < 2
 	if _blast_wait:

@@ -21,6 +21,7 @@ const TURNS_ALLOWED := 1
 ## Slack over the shortest way, for steering clearance.
 const DETOUR_ALLOWED := 1.25
 const CELL := 0.3
+const NEW_ORDERS := 150
 
 var _failures := 0
 var _rng := RandomNumberGenerator.new()
@@ -60,6 +61,7 @@ func _map(map: String) -> void:
 	_rng.seed = 1
 	_voyager(map)
 	_chase(map)
+	_new_orders(map)
 	_minions(map)
 
 
@@ -96,6 +98,59 @@ func _chase(map: String) -> void:
 	wall.free()
 	_check(result.turns <= 2 and result.arrived, "%s: chase past Blast Wall, %d reversals, caught %s" % [
 		map, result.turns, result.arrived])
+
+
+## A new move order halfway round the wall counts at once: nobody walks on to
+## the old end of the wall first.
+func _new_orders(map: String) -> void:
+	var c = Game.player
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var runs := 0
+	var wrong := 0
+	var note := ""
+	for attempt in NEW_ORDERS * 100:
+		if runs >= NEW_ORDERS:
+			break
+		var from := Vector3(rng.randf_range(-55, 55), 0, rng.randf_range(-55, 55))
+		var dir := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
+		var goal: Vector3 = from + dir * rng.randf_range(7, 14)
+		if not Game.spot_clear(from, c.radius + 0.1) or not Game.spot_clear(goal, c.radius + 0.1):
+			continue
+		if Game.walls != null and Game.walls.crosses(Vector2(from.x, from.z), Vector2(goal.x, goal.z), c.radius):
+			continue
+		var facing := dir.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6))
+		var wall := _raise(from + dir * rng.randf_range(1.5, 4.5), Vector3(-facing.z, 0, facing.x) * 2.5)
+		c.global_position = from
+		c._route_goal = Vector3.INF
+		c._route_point = null
+		c._bypass_version = -1
+		for i in rng.randi_range(5, 40):
+			c._move_toward(goal, STEP)
+			c._push_out_of_rocks()
+		var at: Vector3 = c.global_position
+		var spot := at + Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(5, 10)
+		# Only orders given during a detour, to a spot with a way there. As in
+		# _voyager, no lane wall in between: its waypoints don't know the Blast
+		# Wall, so a walker can wait there although a longer way is open.
+		var way := INF
+		var behind_wall: bool = Game.walls != null and Game.walls.crosses(Vector2(at.x, at.z), Vector2(spot.x, spot.z), c.radius)
+		if not c._blast_path.is_empty() and not behind_wall and Game.spot_clear(spot, c.radius + 0.1):
+			way = _shortest(at, spot, c.radius)
+		if way < INF:
+			var r := _walk(c, func(): c._move_toward(spot, STEP),
+				func(): return Game.flat_dist(c.global_position, spot) < 0.15, 14.0, wall)
+			var plain := _voyager_walk(c, at, spot, null)
+			runs += 1
+			# Going round, or waiting for the wall to drop, whichever is sooner.
+			var allowed: float = minf(way / c.current_move_speed() * DETOUR_ALLOWED, WALL_TIME + plain.time) + 0.5
+			if not r.arrived or r.time > allowed:
+				wrong += 1
+				note = "(%.1f, %.1f) to (%.1f, %.1f): %.1f s, allowed %.1f" % [at.x, at.z, spot.x, spot.z, r.time, allowed]
+		c._blast_path.clear()
+		wall.free()
+	_check(runs == NEW_ORDERS, "%s: %d new orders halfway round a Blast Wall" % [map, runs])
+	_check(wrong == 0, "%s: %d of %d new orders are followed late or not at all (last bad: %s)" % [map, wrong, runs, note])
 
 
 func _raise(at: Vector3, across: Vector3) -> Construct:
