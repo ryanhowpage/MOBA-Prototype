@@ -294,7 +294,7 @@ func _on_departed() -> void:
 static func teleport_start(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	var r := _of(u)
-	var is_online: bool = Game.vision is ClientVision
+	var is_online := _online(r)
 	if r != null:
 		r.begin_teleport(ev.get("tk", "base"), ev.get("dur", 3.0))
 	var land := Vector3(ev.get("px", ev.get("x", 0.0)), 0.0, ev.get("pz", ev.get("z", 0.0)))
@@ -326,7 +326,7 @@ static func depart(ev: Dictionary) -> void:
 	if r != null:
 		r._on_departed()
 	var pos := Vector3(ev.get("x", 0.0), 0.0, ev.get("z", 0.0))
-	var is_online: bool = Game.vision is ClientVision
+	var is_online := _online(r)
 	if not _seen_at(u, pos, is_online):
 		return
 	var rec := recipe_for(u) if AbilityFx._ok(u) else FxCatalog.recipe("")
@@ -353,7 +353,7 @@ static func arrive(ev: Dictionary) -> void:
 	if r != null:
 		r._on_departed()
 	var pos := Vector3(ev.get("x", 0.0), 0.0, ev.get("z", 0.0))
-	var is_online: bool = Game.vision is ClientVision
+	var is_online := _online(r)
 	if not _seen_at(u, pos, is_online):
 		return
 	var rec := recipe_for(u) if AbilityFx._ok(u) else FxCatalog.recipe("")
@@ -389,6 +389,12 @@ static func _of(u) -> RecallFx:
 	if u == null or not is_instance_valid(u):
 		return null
 	return u.get_node_or_null("RecallFx") as RecallFx
+
+
+## Whether this client plays the sounds itself: a caster it doesn't know has no
+## RecallFx to say so, and spectators and replays use the offline vision.
+static func _online(r: RecallFx) -> bool:
+	return Game.vision is ClientVision or (r != null and r.online)
 
 
 ## Trust a known online caster's filtered event. Anonymous moments and

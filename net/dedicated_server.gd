@@ -2944,9 +2944,12 @@ func _split_carrier_views() -> void:
 			var m = _units_by_id.get(id)
 			if is_instance_valid(m) and StatusFx.in_shimmer_range(m, champ):
 				near[id] = true
-		if near.is_empty():
-			continue
 		var old: SentView = p.get("view")
+		if near.is_empty():
+			# A tick that left this player out hasn't used its list yet.
+			if old != null and old.age == 0:
+				old.shimmers.clear()
+			continue
 		if old != null and old.age == 0 and old.tick == p.view_tick:
 			old.shimmers = near
 			continue
