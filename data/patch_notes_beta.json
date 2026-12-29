@@ -6,7 +6,7 @@
 			"Tournament brackets keep First Selection for a replay after a referee voids a game and check team names before starting lobbies.",
 			"Fixed: The Residue motes on a marked enemy now last as long as the stacks do, and show again when the enemy comes back into sight.",
 			"Fixed: Residue motes no longer disappear when Zerus adds a stack at the moment the old ones end.",
-			"Mirage’s The Oasis and Photon’s The Last Light now play the correct attack hit sound for the form that fired the shot.",
+			"Fixed: Mirage’s The Oasis and Photon’s The Last Light now play the correct attack hit sound for the form that fired the shot.",
 			"Swapping a saved daily mission no longer stops new missions from filling open slots later that day.",
 			"Long friends lists load faster, and a slow Discord role check has more time to finish sign-in.",
 			"Leaving after a match offer appears now counts as declining it. Leaving before the offer arrives still keeps your queue penalty clear.",
