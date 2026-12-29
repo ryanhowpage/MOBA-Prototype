@@ -36,7 +36,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
-| Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
+| Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash that cuts every enemy it passes through | Shatter: circle around you that deals more damage to wounded targets |
 | Q.U.I.N.N. (formerly Rover) | Tank (melee) | Home | Dozer Push charges through enemies and knocks them aside | Dust Cloud slows enemies in its area | Winch Line hooks an enemy and pulls them closer. Drill Anchor roots Q.U.I.N.N. and nearby enemies, reducing damage taken by Q.U.I.N.N. |
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
 | Ion | Mage | Drifter | Arc Pulse: wide, slow skillshot that stuns, then slows | Static Field: lingering zone that slows | Static Fan: 60-degree cone blast in front of you |

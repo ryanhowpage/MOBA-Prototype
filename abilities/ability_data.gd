@@ -2,7 +2,8 @@ class_name AbilityData
 extends Resource
 ## One ability. `kind` picks the behavior; the other fields tune it.
 ## skillshot: a straight projectile that hits the first enemy unit it touches.
-## dash:      moves the caster toward the cursor, up to cast_range.
+## dash:      moves the caster toward the cursor, up to cast_range. With `pass_hit`,
+##            it hits every enemy it passes through.
 ## area:      a circle at the cursor that deals damage after `delay` seconds.
 ## empower:   the next auto-attack within `duration` seconds deals bonus damage.
 ## shield:    absorbs damage for `duration` seconds (caster only).
@@ -1087,6 +1088,8 @@ var slot: String:
 @export var pass_heal_minion_mult := 1.0
 @export var pass_heal_radius := 1.0
 @export var pass_heal_max := 6
+## dash: hits every enemy within half of `width` of the path, once per dash.
+@export var pass_hit := false
 @export var cast_range_per_rank := 0.0
 @export var leash_stun_per_rank := 0.0
 @export var pin_stun_per_rank := 0.0
@@ -1289,7 +1292,7 @@ func deals_damage() -> bool:
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "tripwire", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "rail_slide", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "tripwire", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "rail_slide", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind) or (kind == "dash" and pass_hit)
 
 
 ## Hits covering a region, including paths and cones. A search radius
@@ -1304,6 +1307,8 @@ func is_area_hit() -> bool:
 			return shield_burst_share > 0.0
 		"dome":
 			return dome_blind
+		"dash":
+			return pass_hit
 		"arc_turret":
 			return not single_bolt
 	return kind in [

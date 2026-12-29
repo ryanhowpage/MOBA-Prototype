@@ -801,7 +801,7 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | --- | --- | --- | --- | --- |
 | Passive | Refraction | Each ability hit on an enemy Voyager takes 1 s off your Q, W and E cooldowns. | | |
 | Q | Phase Knife | Fires a shot up to 8 m that hits the first enemy for 65 / 85 / 105 / 125 (+70% KIN) kinetic damage. Deals +10% of the target's missing health. | 30 | 6 / 5.5 / 5 / 4.5 |
-| W | Slipstream | Dashes up to 5 m toward the cursor. | 40 | 9 / 8 / 7 / 6 |
+| W | Slipstream | Dashes up to 5 m toward the cursor. Every enemy you pass through takes 40 / 55 / 70 / 85 (+30% KIN) kinetic damage. | 40 | 9 / 8 / 7 / 6 |
 | E | Shatter | After 0.2 s, blasts a 2 m circle around you for 85 / 110 / 135 / 160 (+70% KIN) kinetic damage. Deals +8% of the target's missing health. | 35 | 10 / 9.5 / 9 / 8.5 |
 | R | Thousand Edges | Fires a shot up to 9 m that hits every enemy in its line for 180 / 270 / 360 (+100% KIN) kinetic damage. Deals +15% of the target's missing health. | 100 | 80 / 70 / 60 |
 

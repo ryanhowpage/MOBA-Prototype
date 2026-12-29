@@ -875,7 +875,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var arrive := Callable()
 			if a.trail_duration > 0.0:
 				arrive = func(): AbilityRunner.lay_trail(caster, origin, a)
-			caster.start_dash(dest, a.speed, arrive, a if a.pass_heal > 0.0 or a.pass_heal_hp_ratio > 0.0 else null)
+			caster.start_dash(dest, a.speed, arrive, a if a.pass_heal > 0.0 or a.pass_heal_hp_ratio > 0.0 else null,
+				a if a.deals_damage() else null)
 			if a.prefire_next and "prefire_ready" in caster:
 				caster.prefire_ready = true
 				caster._attack_cooldown = 0.0
