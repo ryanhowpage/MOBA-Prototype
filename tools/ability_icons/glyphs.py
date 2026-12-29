@@ -105,7 +105,7 @@ GLYPHS["truss_passive"] = (
     + zap("M18,40 L30,52 L26,56 L40,64") + zap("M110,40 L98,52 L102,56 L88,64")
     + lamp(18, 38, 4) + lamp(110, 38, 4))
 
-# Icons with no slot of their own in data/: name -> (slot, accent, damage badge).
+# Hand-picked overrides and extra icons: name -> (slot, accent, damage badge).
 EXTRA_INFO = {}
 # The Drone Druid's brood spells: green Bramble melee, amber Hornet ranged, copper Carapace cannon.
 for _b, _acc in ((1, "#8CFF5A"), (2, "#FFC23A"), (3, "#FF8A4A")):

@@ -99,7 +99,7 @@ async function syncOnce() {
       changed = true;
     }
     await cache.put(new URL('manifest.json', scope).href,
-      new Response(text, {headers: {'Content-Type': 'application/json'}}));
+      new Response(text, {headers: {'Content-Type': 'application/json', 'X-Manifest-Id': await sha256(new TextEncoder().encode(text))}}));
     active = next;
   } finally {
     // Reclaim failed staging writes or retired pages. Cleanup failure must
@@ -109,17 +109,31 @@ async function syncOnce() {
   return {commit: next.commit, built_at: next.built_at, changed};
 }
 
+// Always read the committed header: another worker can sync the same cache.
+// Older manifests without a content ID must be read on every lookup.
+let index;
 async function cachedPage(url) {
   const cache = await caches.open(CACHE);
-  const manifest = await cachedManifest(cache);
-  const path = Object.keys(manifest?.files || {}).find(p => new URL(p, scope).href === url);
-  if (!path) return null;
-  // A sync may retire the previous page between reading its key and match.
-  const info = manifest.files[path];
-  const hit = await cache.match(pageKey(path, info));
-  if (hit) return hit;
-  const current = (await cachedManifest(cache))?.files[path];
-  return current && cache.match(pageKey(path, current));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await cache.match(new URL('manifest.json', scope).href);
+    if (!response) return null;
+    const id = response.headers.get('X-Manifest-Id');
+    if (!id || index?.id !== id) {
+      let manifest;
+      try { manifest = await response.json(); } catch { return null; }
+      const pages = new Map();
+      for (const [path, info] of Object.entries(manifest?.files || {})) {
+        pages.set(new URL(path, scope).href, pageKey(path, info));
+      }
+      index = {id, pages};
+    }
+    const target = index.pages.get(url);
+    if (!target) return null;
+    const hit = await cache.match(target);
+    if (hit) return hit;
+    // A sync may retire a page between reading its key and matching it.
+  }
+  return null;
 }
 
 async function status() {

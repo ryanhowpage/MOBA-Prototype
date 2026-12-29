@@ -582,8 +582,12 @@ func champion_sound(champ, slot: String, id := "") -> String:
 func skin_sound(skin: String, slot: String, id: String, team: int) -> String:
 	if skin == "":
 		return ""
+	return _skin_sound_for_form(skin, slot, SkinKit.form_of(id, team))
+
+
+func _skin_sound_for_form(skin: String, slot: String, shown: int) -> String:
 	var name := "skins/%s_%s" % [skin, slot]
-	for form in range(SkinKit.form_of(id, team), 1, -1):
+	for form in range(shown, 1, -1):
 		if _sfx("%s_%d" % [name, form]) != null:
 			return "%s_%d" % [name, form]
 	return name if _sfx(name) != null else ""
@@ -2003,6 +2007,12 @@ func play_announcer(line: String) -> void:
 # from the Voyager's data file, so they work the same online with no new
 # messages. Each falls back to the older sound when its file is missing.
 
+## Use the projectile's launch form even if its owner has since changed.
+func _attack_hit_skin_sound(rec: Dictionary) -> String:
+	var skin := str(rec.get("skin", ""))
+	return _skin_sound_for_form(skin, "hit", int(rec.get("skin_form", 1))) if skin != "" else ""
+
+
 ## Attack sounds a Voyager may switch between (forms, guns): such Voyagers
 ## keep their own champions/ files so every shot of theirs still matches.
 const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left", "attack_second"]
@@ -2034,8 +2044,8 @@ func play_attack_hit(target, rec: Dictionary) -> void:
 		return
 	# A Voyager's own (attacks/hit_<id>), else the one for its shot's shape.
 	var own := "attacks/hit_" + str(rec.get("key", "")).trim_prefix("passive:")
-	var worn := "skins/%s_hit" % str(rec.get("skin", ""))
-	if _sfx(worn) != null:
+	var worn := _attack_hit_skin_sound(rec)
+	if worn != "":
 		own = worn
 	var has_own := _sfx(own) != null
 	var p := play_at(own if has_own else "attacks/hit_" + str(rec.get("shape", "")), target.global_position, 0.0, "attack_spark")

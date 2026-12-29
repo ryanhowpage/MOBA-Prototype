@@ -30,6 +30,13 @@ func _ready() -> void:
 	Game.presentation = false
 	Game.world = self
 	c = voyager("sharkbite", Game.TEAM_BLUE)
+	var rider := ChampionModel.create(c.data, Color.BLUE)
+	add_child(rider)
+	rider.set("_form", 1.0)
+	rider.on_death()
+	rider.on_revive()
+	check(rider.hips.position.y < rider.hip_height + 0.1, "revive poses Sharkbite on foot immediately")
+	rider.free()
 	foe = voyager("glass", Game.TEAM_RED)
 	second = voyager("glass", Game.TEAM_RED)
 	second.position = Vector3.RIGHT * 20
@@ -77,7 +84,13 @@ func _ready() -> void:
 	check(is_equal_approx(c.mana, 40.0), "Hungry increases an 18-bar hit to 22.5")
 	c.talent_picks.clear()
 	k.bar = 0
+	var dome := ShelterDome.new()
+	dome.configure(foe.team, 0.5, 500.0, 4.0)
+	add_child(dome)
+	dome.position = Vector3.RIGHT * 1.5
 	shoot(c.abilities.Q, foe.position)
+	check(k.stuck == foe and dome.hp == dome.max_hp, "Javelin sweeps through a Shelter Dome to the Voyager behind it")
+	dome.free()
 	check(c.mana == 18 and StackMarks.count(c, foe) == 1 and k.stuck == foe, "Q hits and sticks to the first Voyager")
 	check(c.cast("Q", foe.position), "Q recasts during the stick window")
 	c._tick_dash(1)
@@ -168,6 +181,34 @@ func _ready() -> void:
 	test_wall_and_sync()
 	test_resource_items()
 	test_chomp_and_invalid_cast()
+	var surfacer := voyager("sharkbite", Game.TEAM_BLUE)
+	var parrier := voyager("glass", Game.TEAM_RED)
+	surfacer.position = Vector3(12, 0, 12)
+	parrier.position = surfacer.position + Vector3.RIGHT
+	parrier.parry_time = 1.0
+	parrier.parry_stun = 0.5
+	surfacer.shark.gain_amount(surfacer, 100)
+	check(surfacer.cast("Q", parrier.position) and surfacer.is_stunned() and not surfacer.dashing and surfacer.cooldowns.Q == 0, "parrying the surface stops Chomp before it spends cooldown")
+	surfacer.stun_time = 0
+	parrier.parry_time = 1.0
+	surfacer.shark.cast(surfacer, surfacer.abilities.E, parrier.position)
+	var delay: float = surfacer.abilities.E.delay
+	surfacer.shark.tick(surfacer, delay)
+	check(surfacer.in_stasis() and parrier.parry_time > 0, "Deep Dive waits for stasis to end")
+	surfacer._tick_status(delay)
+	check(not surfacer.in_stasis() and surfacer.is_stunned() and parrier.parry_time == 0, "Parry stuns Sharkbite on the surfacing frame")
+	var mirror := voyager("albedo", Game.TEAM_RED)
+	mirror.position = parrier.position
+	surfacer.stun_time = 0
+	surfacer.shield = 0
+	var dive_hp := surfacer.hp
+	surfacer.shark.cast(surfacer, surfacer.abilities.E, mirror.position)
+	surfacer.shark.tick(surfacer, delay)
+	surfacer._tick_status(delay)
+	check(surfacer.hp < dive_hp, "Albedo reflects Deep Dive damage back to Sharkbite")
+	mirror.free()
+	surfacer.free()
+	parrier.free()
 	test_parry_fog_and_freed_pull()
 	test_nightfall_shard()
 	test_parried_cash_and_stasis_pull()

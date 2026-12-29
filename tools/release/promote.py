@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PROGRESSION = "tools/accounts/progression.json"
 SKINS = "data/voyager_skins.json"
+COSMETICS = "data/cosmetics.json"  # titles, banners and wards that come with a skin
 NEW = "data/new_content.json"
 BUILDS = "data/items/champion_builds.tres"
 BOT_BUILDS = "data/bot_build_candidates.json"
@@ -101,6 +102,7 @@ def hold(ids: list[str]) -> None:
 	git("rm", "-q", "--", *files)
 	any_id = "|".join(ids)
 	cut_lines(SKINS, r'"voyager": "(%s)"' % any_id)
+	cut_lines(COSMETICS, r'^\s*"(%s)_\w+": ' % any_id)
 	cut_lines(NEW, r'"kind": "voyager", "name": "(%s)"' % "|".join(map(re.escape, names)))
 	cut_lines(BUILDS, r'^"(%s)": ' % any_id)
 	for i in ids:
@@ -116,7 +118,7 @@ def hold(ids: list[str]) -> None:
 
 def named_in() -> list[str]:
 	"""The shared data files with a line for each Voyager."""
-	return [p for p in [SKINS, NEW, BUILDS, BOT_BUILDS, TALENTS] if (ROOT / p).exists()]
+	return [p for p in [SKINS, COSMETICS, NEW, BUILDS, BOT_BUILDS, TALENTS] if (ROOT / p).exists()]
 
 
 def missing_on_dev() -> list[str]:
@@ -129,7 +131,8 @@ def leftovers(ids: list[str]) -> list[str]:
 	"""What would still let a held Voyager show up in the LIVE game."""
 	out = ["file: " + f for f in own_files(ids)]
 	for path in named_in():
-		if re.search(r"\b(%s)\b" % "|".join(ids), read(path), re.I):
+		names = r"\b(%s)_|" % "|".join(ids) if path == COSMETICS else ""
+		if re.search(names + r"\b(%s)\b" % "|".join(ids), read(path), re.I):
 			out.append("still named in " + path)
 	for path in [p for p in named_in() if p.endswith(".json")] + [NOTES]:
 		json.loads(read(path))

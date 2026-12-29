@@ -1,4 +1,4 @@
-extends "res://net/server_main.gd"
+extends "res://tests/first_pick_server.gd"
 ## Test-only server (tests/forge_core_server.tscn) for
 ## tests/forge_core_client.tscn: a normal dedicated server that, a few
 ## seconds (--fill-after=SECONDS, default 3) after the match starts, gives

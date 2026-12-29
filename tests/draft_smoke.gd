@@ -66,6 +66,14 @@ func _all_unique(d: Draft) -> bool:
 func _test_spire() -> void:
 	var d := preload("res://net/spire_draft.gd").new()
 	d.setup(_rules, 2, 2, _pool, 0, 123)
+	var entry: Dictionary = d.seats[0][0]
+	entry.reactor_page = {"slot": 1}
+	entry.reserved = true
+	d.set_human(0, 0, false)
+	_check(not entry.reactor_page.is_empty(), "Spire substitute keeps the reserved loadout")
+	entry.reserved = false
+	d.set_human(0, 0, false)
+	_check(entry.reactor_page.is_empty(), "Spire releases the previous player's reactor page")
 	d.set_human(0, 0, true)
 	d.set_human(0, 1, true)
 	d.start()

@@ -531,10 +531,10 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 	var etag string // the server's version of them; "" when the next try must start over
 	var last error
 	switches := 0
+	var furthest int64
 	for attempt := 0; attempt < retries; attempt++ {
 		time.Sleep(time.Duration(attempt) * 500 * time.Millisecond)
-		before := got
-		var stalled bool
+		var stalled, resumed bool
 		var slow atomic.Int32
 		last = func() error {
 			req, err := http.NewRequest("GET", url, nil)
@@ -561,6 +561,7 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 			defer resp.Body.Close()
 			switch {
 			case resume && resp.StatusCode == 206 && strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", got)):
+				resumed = true
 			case resp.StatusCode == 200: // the whole file
 				done.Add(-got)
 				got = 0
@@ -582,8 +583,9 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 				return fmt.Errorf("could not download %s (HTTP %d)", name, resp.StatusCode)
 			}
 			var arrived atomic.Int64
-			if etag != "" && c.downloadIdle == 0 {
-				go c.watchSpeed(ctx, cancel, &arrived, &slow, switches < slowSwitches)
+			// Silence must time out even when the server cannot resume.
+			if c.downloadIdle == 0 && req.URL.Scheme != "file" {
+				go c.watchSpeed(ctx, cancel, &arrived, &slow, etag != "" && switches < slowSwitches)
 			}
 			w := io.MultiWriter(out, h, counter{done, &got, &arrived, idle, c.downloadIdle})
 			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size-got+1))
@@ -603,7 +605,10 @@ func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
 		if why := slow.Load(); why != 0 {
 			// The old connection is shared and stays open, so leave it behind.
 			c.switched.Store(newClient())
-			if got > before {
+			// Restarting at zero is not progress, even if a server
+			// advertises an ETag but ignores the Range request.
+			if etag != "" && got > furthest && (furthest == 0 || resumed) {
+				furthest = got
 				attempt = -1 // the file moved on: this was no failed try
 			}
 			if why == tooSlow {
@@ -858,8 +863,16 @@ func (c *Channel) apply(staging string) (err error) {
 	if err != nil {
 		return err
 	}
+	// On Windows the old spelling can still point to the newly installed file.
+	var names map[string]bool
+	if runtime.GOOS == "windows" {
+		names = make(map[string]bool, len(files))
+		for p := range files {
+			names[strings.ToUpper(p)] = true
+		}
+	}
 	for p := range old {
-		if _, keep := files[p]; !keep && SafePath(p) {
+		if _, keep := files[p]; !keep && SafePath(p) && (names == nil || !names[strings.ToUpper(p)]) {
 			os.Remove(filepath.Join(c.InstallDir, filepath.FromSlash(p)))
 		}
 	}

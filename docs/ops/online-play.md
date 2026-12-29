@@ -1,10 +1,10 @@
 # Online Play
 
-_Hosting, joining, the dedicated server, lobbies and online-only rules. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Hosting, joining, the dedicated server, lobbies and online-only rules._
 
 ## Online play
 
-The December 21 evening promotion put Patch 0.17 on main with protocol 134. DEV moved to protocol 135 for Patch 0.18. Use the same channel for the client and dedicated server. Stowaway, Torque and Klaxon remain on DEV.
+The client and the server must have the same network protocol, so use the same channel (main or DEV) for both. The number is `PROTOCOL_VERSION` in `net/dedicated_server.gd`.
 
 Matches can also run on a dedicated server that friends join. The server runs
 the whole simulation; each game only draws what the server says its team can
@@ -16,12 +16,15 @@ The online loading card shows the spells and relics chosen in the current draft.
 
 - **Join:** Play > Online, type the server's address and port, press Join.
   The live server is **64.177.8.184**, port **7777**; it runs main only.
-  The DEV server is a separate cloud box (port **7778**) that updates once a
-  day. It takes the DEV client only, signed in with Discord through the
+  The DEV server is a separate cloud box (port **7778**) that updates
+  after every merge that changes the game. It takes the DEV client only, signed in with Discord through the
   launcher by someone with the DEV Tester role. For another server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
   bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **A captain draft in the lobby:** the two captains of a live draft can load
+  their game from the Draft Tool ([guide](../guides/draft-tool.md#settle-a-drafted-game)).
+  The lobby has to be empty and the server needs accounts (`--accounts`).
 - **The Delta online:** pick The Delta in Host game or in the lobby (or start
   a server with `--map=delta`) for three teams of up to three. Newcomers
   join the team with the fewest players, so three friends land on three
@@ -143,7 +146,8 @@ The online loading card shows the spells and relics chosen in the current draft.
 - **Stats graphics and standings:** the caster brings up one graphic at a time
   (`ui/broadcast_graphics.gd`) from the Control Window's Graphics tab, the
   keyboard or a Stream Deck: Team Stats (**T**), Player Card (**P**), Head To
-  Head (**H**), Damage (**Y**), Gold Story (**I**) and, in Stage 1 matches, As
+  Head (**H**), Damage (**Y**), Gold Story (**I**), Gold
+  Sources (**M**: where each team's gold came from) and, in Stage 1 matches, As
   It Stands (**N**). It takes the scoreboard's place, leaves after 12 s or when
   a fight starts (both can be switched off), and shows the player picked in the
   Control Window; a right-click on a second player picks who they are compared
@@ -185,8 +189,8 @@ The online loading card shows the spells and relics chosen in the current draft.
   after each result. An event service from before this has no such page, and the
   button then says so.
 - **Stream Deck:** during a match the app listens on 127.0.0.1:47834
-  (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
-  Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:
+  (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The
+  app's streaming half isn't needed for them. `cast_series_smoke` is the full rehearsal:
   a bot series cast from the home screen to the last result with those orders.
 - **OBS link:** the app switches the scenes of the OBS Studio on the same
   computer (`core/obs_link.gd`, obs-websocket): Waiting, Draft, Match, Replay,
@@ -195,6 +199,13 @@ The online loading card shows the spells and relics chosen in the current draft.
   only when the moment changes, and never away from a scene of the caster's
   own. It needs OBS 31 or newer with its WebSocket server on. Test:
   `obs_link_smoke` (`--real-obs` runs it against an open OBS).
+- **The app around the game** (`launcher/stream`) has two modes, Play and Cast.
+  In Cast it runs the same OBS: Go Live, Record and Hide Screen, which covers
+  everything with a scene of its own, "Screen Hidden", in the same collection.
+  When the screen comes back, the link catches up with the match. It can start
+  the game with `--link-obs` (linked for this run), `--obs-remote=<file>` (the
+  settings file of its own streaming engine) and `--caster=<name>` (the first
+  caster's name) after `--`.
 - **OBS scene looks:** Set Up Scenes also gives each scene its look. Waiting has
   a browser source over the picture (`core/waiting_page.gd` writes the page to
   `user://obs_waiting`: a Voyager, the next match and its planned start). Draft

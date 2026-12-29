@@ -247,7 +247,7 @@ class AllStealth extends AllFog:
 		return true
 
 
-## Only the ground on one side of x = 2.5 is seen, and no unit.
+## Only one side of x = 2.5 is seen, with the units that stand on it.
 class HalfFog extends AllFog:
 	var side := 1.0
 
@@ -256,6 +256,9 @@ class HalfFog extends AllFog:
 
 	func point_seen(_team: int, at: Vector2) -> bool:
 		return (at.x - 2.5) * side > 0.0
+
+	func is_visible_to(_team: int, u) -> bool:
+		return point_seen(_team, Vector2(u.global_position.x, u.global_position.z))
 
 
 ## Stands in for a Voyager that Jump Drive just moved.

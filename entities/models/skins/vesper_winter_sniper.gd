@@ -29,7 +29,6 @@ func _build() -> void:
 		_tail.append(on)
 	acts_recall = true
 	death_style = "kneel"
-	stride = 0.43
 	foot_lift = 0.19
 	motion_style({
 		"breath_rate": 1.35, "breath": 0.35, "sway": 0.0,
@@ -78,7 +77,7 @@ func _pose(delta: float) -> void:
 	_ear_l.rotation = Vector3(-0.56 * action - 0.43 * run, 0.81 * listen, -0.44 * listen)
 	_ear_r.rotation = Vector3(-0.67 * action - 0.56 * run - 0.48 * listen, 0.36 * listen, 0.29 * f)
 	_cape.rotation = Vector3(0.09 + 0.54 * run + 0.13 * hit, 0, 0.14 * gait_wave(-0.66))
-	_cape_low.rotation = Vector3(0.12 + 0.22 * run + 0.15 * absf(gait_wave(-1.1)), 0, 0.21 * gait_wave(-1.3))
+	_cape_low.rotation = Vector3(0.12 + 0.22 * run + 0.15 * pow(gait_wave(-1.1), 2.0), 0, 0.21 * gait_wave(-1.3))
 	for i in _tail.size():
 		_tail[i].rotation = Vector3(0.09 * run + 0.05 * hit, (0.26 - 0.22 * run) + 0.19 * gait_wave(-0.6 * i) + 0.07 * f, 0)
 	_icicles.rotation.x = -_gun.rotation.x * 0.25 + 0.10 * hit

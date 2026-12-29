@@ -920,6 +920,8 @@ func _on_watch(state: Dictionary) -> void:
 		_apply_flyby(state.flyby)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
+	if state.has("orbit_windups"):
+		_apply_orbit_windups(state.orbit_windups)
 	if state.has("geyser"):
 		_apply_geyser(state.geyser)
 	if state.has("hawser"):
@@ -1043,7 +1045,12 @@ func _apply_breach_surges(state: Dictionary) -> void:
 		var ends: PackedFloat64Array = state.get(id, PackedFloat64Array())
 		if ends != u.breach_surge_ends:
 			u.breach_surge_ends = ends.duplicate()
+			var health: float = u.hp
+			var maximum: float = u.max_hp
 			u.recalculate_stats()
+			if u != player:
+				u.max_hp = maximum
+				u.hp = health
 			u.sync_breach_surge_look()
 
 
@@ -1058,6 +1065,9 @@ func _on_gone(ids: PackedInt32Array) -> void:
 		if u.is_champion:
 			# Out of sight: keep it (hidden) for the scoreboard.
 			u.set_meta("net_seen", false)
+			var trail := u.get_node_or_null("JumpTrail") as JumpTrail
+			if trail != null:
+				trail.forget()
 			_bind_beam(id, null)
 			_samples_by_id.erase(id)
 		else:
@@ -1400,6 +1410,8 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_flyby(me.flyby)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
+	if me.has("orbit_windups"):
+		_apply_orbit_windups(me.orbit_windups)
 	if me.has("geyser"):
 		_apply_geyser(me.geyser)
 	if me.has("hawser"):
@@ -1778,7 +1790,9 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				s.fx_style = fx.get("st", "")
 				s.caster = _units.get(fx.get("src", 0))
 				s.visual_only = true
-				add_child(s)
+				s.hits = int(fx.get("hits", 1))
+				s.talent_pierce = fx.get("tp", false)
+				_add_standing_fx(s, fx)
 				s.global_position = Vector3(fx.x, fx.y, fx.z)
 			"landed":
 				# A circle with no delay fell before the server could send it.
@@ -1877,6 +1891,8 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				if is_instance_valid(copy):
 					if copy is AreaEffect:
 						copy.cancel()
+					elif copy is Skillshot and fx.has("x"):
+						copy.end_at(Vector3(fx.x, 0.0, fx.z))
 					else:
 						copy.queue_free()
 			"beam_source":
@@ -2476,6 +2492,15 @@ func _apply_coupler(pairs: Array) -> void:
 			CouplerFx.orphan_links.append({"a": a, "b": b, "left": row[3]})
 	if not pairs.is_empty():
 		CouplerFx.ensure_drawer()
+
+
+func _apply_orbit_windups(winding: Dictionary) -> void:
+	for id in _voyager_ids():
+		var c = _units[id]
+		if c != player:
+			c.orbit_windup = float(winding.get(id, 0.0))
+
+
 func _apply_geyser(state: Dictionary) -> void:
 	for id in _voyager_ids():
 		var c = _units[id]
@@ -2850,8 +2875,17 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 	_reload_match()
 
 
+var _cues_retired := false
+
+
+func retire_match_state() -> void:
+	super()
+	if not _cues_retired:
+		_cues_retired = true
+		Audio.discard_match_cues()
+
+
 func _exit_tree() -> void:
-	Audio.discard_match_cues()
 	if _effects_paused:
 		_effects_paused = false
 		child_entered_tree.disconnect(_freeze_effect)

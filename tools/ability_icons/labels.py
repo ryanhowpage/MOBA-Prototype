@@ -1,28 +1,32 @@
 """Print the contact sheet layout (JSON) for the icons present in <pngdir>."""
 import sys, os, re, json
+from pathlib import Path
+from gen import champion_id
+
 root, pngdir = sys.argv[1], sys.argv[2]
 have = set(os.listdir(pngdir))
 rows = []
 for f in sorted(os.listdir(f"{root}/data")):
-    s = open(f"{root}/data/{f}").read() if f.endswith(".tres") else ""
+    s = Path(root, "data", f).read_text(encoding="utf8") if f.endswith(".tres") else ""
     if 'script_class="ChampionData"' not in s:
         continue
     cid = f[:-5]
     name = re.search(r'^display_name = "(.*)"', s.split("[resource]")[1], re.M).group(1)
-    items = []
+    items = {}
     for sub in s.split("[sub_resource")[1:]:
-        k = re.search(r'^key = "(.)"', sub, re.M)
+        k = re.search(r'^key = "([A-Z]{1,2})"', sub, re.M)
         dn = re.search(r'^display_name = "(.*)"', sub, re.M)
         if not k and not re.search(r'^trigger = ', sub, re.M):
             continue
-        slot = k.group(1).lower() if k else "passive"
-        items.append((0 if slot == "passive" else 1 + "qwer".index(slot), {"file": f"{cid}_{slot}.png", "label": f"{'P' if slot == 'passive' else slot.upper()} · {dn.group(1)}"}))
-    items = [i for _, i in sorted(items, key=lambda t: t[0]) if i["file"] in have]
+        slot = k.group(1) if k else "P"
+        icon = champion_id(cid, slot, sub)
+        items[icon] = ("PQWER".find(slot[-1]), {"file": f"{icon}.png", "label": f"{slot} · {dn.group(1)}"})
+    items = [i for _, i in sorted(items.values(), key=lambda t: t[0]) if i["file"] in have]
     if items:
         rows.append({"title": name, "items": items})
 sp = []
 for f in sorted(os.listdir(f"{root}/data/spells")):
-    s = open(f"{root}/data/spells/{f}").read()
+    s = Path(root, "data", "spells", f).read_text(encoding="utf8")
     sid = re.search(r'^id = "(.*)"', s, re.M).group(1)
     dn = re.search(r'^display_name = "(.*)"', s, re.M).group(1)
     if f"spell_{sid}.png" in have:

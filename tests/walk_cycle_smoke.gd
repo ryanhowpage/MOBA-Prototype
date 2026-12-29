@@ -42,7 +42,8 @@ func _ready() -> void:
 		var data: ChampionData = load("res://data/%s.tres" % n)
 		for speed in SPEEDS:
 			_walk(n, data, speed)
-		_smooth(n, data, 3.8)
+			if n == "vesper" or is_equal_approx(speed, 3.8):
+				_smooth(n, data, speed)
 		_stop(n, data)
 		if n in ["accretor", "capcom", "bivouac", "coil"]:
 			_cast_and_revive(n, data)

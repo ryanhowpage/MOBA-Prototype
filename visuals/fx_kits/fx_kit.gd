@@ -59,7 +59,7 @@ static func of(key: String) -> FxKit:
 ## The kit that draws recipe `rec`: its skin's own (SkinKit.effects), else its
 ## Voyager's.
 static func for_rec(rec: Dictionary) -> FxKit:
-	var own: FxKit = SkinKit.effects(rec.skin) if rec.has("skin") else null
+	var own: FxKit = SkinKit.effects(rec.skin, int(rec.get("skin_form", 1))) if rec.has("skin") else null
 	return own if own != null else of(rec.get("key", ""))
 
 

@@ -66,23 +66,12 @@ static func _build_turret(caster, a: AbilityData, at: Vector3) -> void:
 	Game.emit_fx("truss_build", t, null, {"role": "turret", "ability": a, "source": caster})
 
 
-## The build pulse: damage to enemies around the finished turret.
-static func turret_pulse(t: TrussBuild) -> void:
-	AirlockKit.at_origin(t.global_position, _pulse.bind(t))
-
-
-static func _pulse(t: TrussBuild) -> void:
-	var a := t.ability
+## The turret is finished: sparks at its feet, no damage.
+static func turret_ready(t: TrussBuild) -> void:
 	var src = t.maker if is_instance_valid(t.maker) else null
-	if a == null or src == null:
+	if t.ability == null or src == null:
 		return
-	var dmg := AbilityRunner.scaled_damage(src, a) * a.build_damage_mult
-	for e in Game.enemies_of(t.team):
-		if e.is_ward or not e.alive:
-			continue
-		if Game.flat_dist(e.global_position, t.global_position) <= a.radius + e.radius:
-			AbilityRunner.hit(src, e, dmg * (a.tower_share if e.is_structure else 1.0), a)
-	Game.emit_fx("truss_pulse", t, null, {"ability": a, "source": src, "r": a.radius})
+	Game.emit_fx("truss_pulse", t, null, {"ability": t.ability, "source": src, "r": 0.8})
 
 
 ## Bolt priority: the enemy Voyager that hit Truss within 3 s,
@@ -160,8 +149,8 @@ static func _raise_wall(caster, a: AbilityData, at: Vector3, dir: Vector3) -> vo
 	Game.world.add_child(wall)
 
 
-## The rise: enemies on the line take the damage and the slow (Hard Stop:
-## a stun instead); every unit on it, allies and Truss too, is pushed to
+## The rise: enemies on the line are slowed (Hard Stop: stunned instead)
+## without taking damage; every unit on it, allies and Truss too, is pushed to
 ## the nearer side.
 static func wall_rise(wall: Construct) -> void:
 	AirlockKit.at_origin((wall.a + wall.b) * 0.5, _wall_hits.bind(wall))
@@ -172,11 +161,6 @@ static func _wall_hits(wall: Construct) -> void:
 	var src = wall.caster if (wall.caster != null and is_instance_valid(wall.caster)) else null
 	if a == null:
 		return
-	var hit_a := a
-	if a.stun_duration > 0.0:
-		hit_a = a.duplicate()
-		hit_a.slow_pct = 0.0
-	var dmg := AbilityRunner.scaled_damage(src, a) if src != null else a.damage
 	var line := wall.b - wall.a
 	line.y = 0.0
 	var normal := Vector3(-line.z, 0.0, line.x).normalized()
@@ -188,16 +172,29 @@ static func _wall_hits(wall: Construct) -> void:
 		if wall.seg_dist(p) > reach or AirlockKit.blocked(null, u):
 			continue
 		if u.team != wall.team and u.targetable and src != null:
-			AbilityRunner.hit(src, u, dmg, hit_a)
-			if not is_instance_valid(u) or not u.alive:
-				continue
-		if u.move_speed > 0.0 and not u.in_stasis():
+			_rise_control(src, u, a)
+		if u.targetable and u.move_speed > 0.0 and not u.in_stasis():
 			var side := signf((p - wall.a).dot(normal))
 			if side == 0.0:
 				side = 1.0
 			var off := (p - wall.a).dot(normal)
 			var push := normal * side * (reach + 0.1 - absf(off))
 			u.knock_to(p + push, 14.0, 1.0, u.team != wall.team)
+
+
+## The rise's crowd control. It isn't a damaging hit, so on-hit effects stay
+## out of it; a parry blocks it, and Singularity Lens still adds its slow.
+static func _rise_control(src, u, a: AbilityData) -> void:
+	if u.in_stasis() or u.can_parry_hit(src):
+		return
+	if a.stun_duration > 0.0:
+		if u.apply_stun(a.stun_duration):
+			Game.emit_fx("stunned", u, null, {"ability": a})
+		u.mark_cc(src, a.stun_duration, true)
+	else:
+		u.apply_slow(a.slow_pct, a.slow_duration)
+		u.mark_cc(src, a.slow_duration, false)
+	Relics.on_ability_hit(src, u, a, 0.0)
 
 
 # ------------------------------------------------------------ E Tripwire
@@ -253,15 +250,7 @@ static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 		p.ability = a
 		p.position = w.to_local(Game.push_out_of_rocks(at, 0.8))
 		w.add_child(p)
-		AirlockKit.at_origin(p.global_position, _pylon_impact.bind(p, c, a))
-		Game.emit_fx("truss_keystone_land", p, null, {"ability": a, "source": c, "r": a.radius}))
-
-
-static func _pylon_impact(p: TrussBuild, caster, a: AbilityData) -> void:
-	var dmg := AbilityRunner.scaled_damage(caster, a)
-	for e in Game.enemies_of(caster.team):
-		if not e.is_ward and e.alive and Game.flat_dist(e.global_position, p.global_position) <= a.radius + e.radius:
-			AbilityRunner.hit(caster, e, dmg, a)
+		Game.emit_fx("truss_keystone_land", p, null, {"ability": a, "source": c, "r": 1.6}))
 
 
 ## Every 0.25 s while a pylon stands: slow enemies in its field. The slow

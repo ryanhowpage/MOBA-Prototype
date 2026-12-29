@@ -7,6 +7,7 @@ extends PanelContainer
 
 signal buy_pressed
 signal wear_pressed
+signal return_pressed
 
 var offer: ShopOffer
 var _stage := Control.new()
@@ -19,6 +20,8 @@ var _line: Label
 var _extras: Label
 var _hint: Label
 var _action: Button
+## Only on a paid skin that can still go back for Credits.
+var _return: Button
 
 
 func _init() -> void:
@@ -56,6 +59,12 @@ func _init() -> void:
 	DarkRelay.make_primary(_action)
 	_action.pressed.connect(_on_action)
 	col.add_child(_action)
+	_return = Button.new()
+	_return.name = "ShopReturn"
+	_return.custom_minimum_size.y = DarkRelay.H_MD
+	_return.pressed.connect(func() -> void: return_pressed.emit())
+	_return.hide()
+	col.add_child(_return)
 
 
 func _wrapped(col: Node, font_size: int, color: Color) -> Label:
@@ -157,6 +166,10 @@ func show_state(state: Dictionary, busy: bool, missing: String) -> void:
 	_action.show()
 	_action.disabled = busy
 	_hint.text = ""
+	var back := AccountProgress.return_credits(state, offer.id) if offer.kind == "skin" else 0
+	_return.visible = back > 0
+	_return.disabled = busy
+	_return.text = "Return For %d Credits" % back
 	match now.kind:
 		"none":
 			_action.hide()
@@ -167,6 +180,8 @@ func show_state(state: Dictionary, busy: bool, missing: String) -> void:
 		"owned":
 			_action.text = "Wear"
 			_hint.text = "This is yours."
+			if back > 0:
+				_hint.text += " You can return it until you wear it in an online match, or until %s." % _day(state.skins.returns[offer.id].until)
 		"season":
 			_action.text = now.text
 			_action.disabled = true
@@ -175,6 +190,11 @@ func show_state(state: Dictionary, busy: bool, missing: String) -> void:
 			_action.text = "Coming Later"
 			_action.disabled = true
 			_hint.text = "This skin isn't out yet."
+		"cash":
+			_action.text = "Buy For " + now.text
+			_hint.text = "You pay on PayPal, in your browser."
+			if AccountProgress.test_store(state):
+				_hint.text += " This is a test shop: no real money moves."
 		"with_skin":
 			_action.text = "Comes With A Skin"
 			_action.disabled = true
@@ -191,8 +211,15 @@ func show_state(state: Dictionary, busy: bool, missing: String) -> void:
 	_hint.visible = _hint.text != ""
 
 
+## "January 12", in the player's own time.
+static func _day(unix: float) -> String:
+	const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+	var d := Time.get_datetime_dict_from_unix_time(int(unix) + int(Time.get_time_zone_from_system().bias) * 60)
+	return "%s %d" % [MONTHS[d.month - 1], d.day]
+
+
 func _on_action() -> void:
-	if offer.status(AccountProgress.current()).kind == "buy":
+	if offer.status(AccountProgress.current()).kind in ["buy", "cash"]:
 		buy_pressed.emit()
 	else:
 		wear_pressed.emit()

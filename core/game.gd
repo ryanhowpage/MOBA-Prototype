@@ -162,6 +162,10 @@ var _circle_version := -1
 const WALK_CELL_RADIUS := 0.8
 const WALK_CELL_REACH := WALK_CELL_RADIUS + 0.71
 var _clear_cells := {}
+## The C++ walking kernel (NativeWalk), or null to walk in GDScript. `_walk` is
+## the same one while it holds the current obstacles; ask walk_kernel() for it.
+var _walk_native = NativeWalk.make(&"WalkKernel")
+var _walk = null
 
 func invalidate_walk_obstacles() -> void:
 	_clear_cells.clear()
@@ -197,6 +201,19 @@ func _refresh_walk_circles() -> void:
 	# Truss's Blast Wall blocks walking for everyone while it stands.
 	if not Construct.barriers.is_empty():
 		_walk_circles.append_array(Construct.blast_circles())
+	_walk = null
+	if _walk_native != null and (walls == null or walls.get("native") != null):
+		_walk_native.set_world(_walk_circles, obstacles.size(), map_bounds, arena_rect,
+			null if walls == null else walls.native, LaneGate.PYLON_WALK_RADIUS, LaneGate.PYLON_OFFSET)
+		_walk = _walk_native
+
+
+## The C++ walking kernel, holding the obstacles as they are now, or null when
+## GDScript does the walking.
+func walk_kernel():
+	if _circle_version != walk_obstacle_version:
+		_refresh_walk_circles()
+	return _walk
 
 
 const ROCK_GRID_REACH := 3.0
@@ -535,6 +552,9 @@ func in_arena(p: Vector3) -> bool:
 ## (where the unit stands), if given, picks the wall face a point on a wall's
 ## center line goes to.
 func push_out_of_rocks(p: Vector3, radius := 0.0, from = null, include_towers := true) -> Vector3:
+	var native = walk_kernel()
+	if native != null:
+		return native.push_out(p, radius, from, include_towers)
 	if radius <= WALK_CELL_RADIUS and _clear_walk_cell(p):
 		return p
 	_refresh_walk_circles()
@@ -587,7 +607,9 @@ func _walk_bounds(p: Vector3, radius: float, arena: bool) -> Vector3:
 ## True if a disk of `radius` at `p` is clear of walls, blocks, rocks and
 ## towers and inside the map (or the Relay gate arena, if `p` is in it).
 func spot_clear(p: Vector3, radius := 0.0) -> bool:
-	_refresh_walk_circles()
+	var native = walk_kernel()
+	if native != null:
+		return native.spot_clear(p, radius)
 	return _walk_point_clear(p, radius, true, in_arena(p))
 
 
@@ -623,7 +645,9 @@ func _resolve_walk_constraints(p: Vector3, radius: float, from, include_towers: 
 ## One step of walking from `from` to `to` for a unit of `radius`, sliding
 ## along any rock or lane wall in the way instead of stopping at it.
 func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
-	_refresh_walk_circles()
+	var native = walk_kernel()
+	if native != null:
+		return native.slide(from, to, radius)
 	if _walk_circles.is_empty() and walls == null:
 		return _walk_bounds(to, radius, in_arena(from))
 	if radius <= WALK_CELL_RADIUS and _clear_walk_cell(to):
@@ -673,7 +697,9 @@ func steer_radius(c: Vector3, radius: float) -> float:
 
 
 func near_structure(p: Vector3, radius: float) -> bool:
-	_refresh_walk_circles()
+	var native = walk_kernel()
+	if native != null:
+		return native.near_structure(p, radius)
 	var i := _first_rock_inside(p, radius)
 	return i >= obstacles.size() and i < _walk_circles.size()
 
@@ -681,7 +707,9 @@ func near_structure(p: Vector3, radius: float) -> bool:
 ## Local steering considers structures, not terrain rocks. The midpoint
 ## query covers the next few metres within the existing grid padding.
 func structure_ahead(a: Vector2, dir: Vector2, distance: float, radius: float, skip := -1) -> int:
-	_refresh_walk_circles()
+	var native = walk_kernel()
+	if native != null:
+		return native.structure_ahead(a, dir, distance, radius, skip)
 	if _walk_circles.size() == obstacles.size():
 		return -1
 	_ensure_rock_grid()
@@ -715,6 +743,7 @@ func structure_ahead(a: Vector2, dir: Vector2, distance: float, radius: float, s
 
 ## Connected footprints act as one barrier for a walker of this size.
 func structure_group(hit: int, radius: float) -> PackedInt32Array:
+	_ensure_rock_grid()
 	var group := PackedInt32Array([hit])
 	var k := 0
 	while k < group.size():
@@ -1237,7 +1266,8 @@ func _on_unit_died(u, killer) -> void:
 	# Minion: gold only for the last hit.
 	if killer_champ != null and killer_champ.team != u.team:
 		award_last_hit(killer_champ, u, u.gold_value)
-		killer_champ.cs += 1
+		if u is Minion:
+			killer_champ.cs += 1
 
 	# XP is split between nearby champions of the team that killed the minion.
 	# Sharing a lane costs XP, with a small bonus so it is a trade-off rather
@@ -1356,6 +1386,7 @@ func _setup_input() -> void:
 	_add_key("spectate_stats_duel", KEY_H)
 	_add_key("spectate_stats_damage", KEY_Y)
 	_add_key("spectate_stats_stands", KEY_N)
+	_add_key("spectate_stats_sources", KEY_M)
 	_add_key("spectate_explain_tower", KEY_F5)
 	_add_key("spectate_explain_ordnance", KEY_F6)
 	_add_key("spectate_explain_pool", KEY_F7)

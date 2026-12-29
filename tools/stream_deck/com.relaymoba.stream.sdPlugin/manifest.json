@@ -2,9 +2,9 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.relaymoba.stream",
   "Name": "Relay Stream",
-  "Version": "1.5.0.0",
+  "Version": "1.7.0.0",
   "Author": "Relay",
-  "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app and The Relay Spectator on the same PC.",
+  "Description": "Runs your stream of The Relay from your Stream Deck. Works with The Relay Spectator on the same PC, for playing and for casting.",
   "Category": "Relay Stream",
   "CategoryIcon": "img/category",
   "Icon": "img/plugin",
@@ -496,6 +496,23 @@
       "States": [
         {
           "Image": "img/castgold"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castsources",
+      "Name": "Gold Sources",
+      "Tooltip": "The Relay Spectator: where each team's gold came from. Press again to put it away.",
+      "Icon": "img/castsources-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castsources"
         }
       ]
     },

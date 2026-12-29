@@ -109,6 +109,11 @@ func _run() -> void:
 	_check(greens.all(func(c): return c.gold - gold_before[c] >= 250), "every green Voyager got 250 gold")
 	_check(blues.all(func(c): return c.gold == gold_before[c]), "blue got nothing")
 	_check(reds.all(func(c): return not c.alive), "red's Voyagers are down")
+	reds[0].spells = [load("res://data/spells/revive.tres")]
+	reds[0].spell_cooldowns[0] = 0.0
+	_check(not reds[0].can_use_spell(0), "eliminated players and bots cannot cast Revive")
+	reds[0].revive_now()
+	_check(not reds[0].alive, "direct Revive cannot bypass elimination")
 	_check(_team_units(Game.TEAM_RED, func(u): return u.alive and (u.is_structure or u is Minion)).is_empty(), "red's buildings and minions are off the map")
 	_check(Game.enemy_teams(Game.TEAM_BLUE) == [Game.TEAM_GREEN] and Game.alive_teams() == [Game.TEAM_BLUE, Game.TEAM_GREEN], "blue's only enemy team is green")
 	_check(Game.enemies_of(Game.TEAM_BLUE).all(func(u): return u.team != Game.TEAM_RED), "nothing red is left to target")

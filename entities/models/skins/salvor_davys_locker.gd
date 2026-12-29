@@ -165,6 +165,11 @@ func _recall_pose(w: float) -> void:
 		fx.visible = w * pull < 0.9
 
 
+func on_death() -> void:
+	_heap_parts(true)
+	super.on_death()
+
+
 func _death_extra(d: float) -> void:
 	# Fall around the hips so the spilled gold stays in floor space.
 	var fall := ease01((d - 0.07) / 0.37)
@@ -184,8 +189,6 @@ func _death_extra(d: float) -> void:
 	_bow.scale = Vector3.ONE * (1.0 - 0.54 * fall)
 	super(d)
 	var heap: Node3D = props["coins"]
-	if heap.visible and d < 0.38:
-		_heap_parts(true)
 	var fill := 0.44 * ease01((d - 0.38) / 0.16) + 0.34 * ease01((d - 0.55) / 0.13) + 0.22 * ease01((d - 0.69) / 0.14)
 	heap.visible = fill > 0.0
 	heap.position = Vector3(0.22 + 0.5 * fill, 0.22 * (1.0 - ease01(fill * 2.3)), -0.32 + 0.43 * fill)

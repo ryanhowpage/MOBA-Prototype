@@ -3,7 +3,7 @@ extends Node
 ## server: the numbers sent to spectators (net/watch_feed.gd, core/match_story.gd),
 ## a tournament's pages (core/event_feed.gd, from tests/fixtures/event_pages,
 ## which the real event service made) and the scenes drawn from them.
-##   godot --headless --path . res://tests/stats_graphics_smoke.tscn
+##   python tools/ci/run_tests.py --only stats_graphics_smoke
 ## With a display, `-- --shots=FOLDER` also saves a picture of each scene. The
 ## graphics over a match are checked by tests/broadcast_windows_smoke.gd.
 
@@ -13,6 +13,8 @@ var _shots := ""
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			_shots = a.get_slice("=", 1)
@@ -169,6 +171,13 @@ func _wire() -> void:
 	state.apply([1.1, "_watch", [{"match_time": 700.1}]])
 	_check(state.watch.stats.samples.size() == story.gold.size() and state.watch.stats.cores == [0, 1, 0], "and a jump in a replay keeps it")
 	_check(WatchFeed.merge_stats({}, state.watch.stats).samples.size() == story.gold.size(), "which a spectator reads the same way")
+	var stats := MatchStats.new()
+	stats.note_gold("minion", 40.4)
+	stats.note_gold("structure", 100.0)
+	stats.note_gold("ruin", 33.0)
+	var paid := WatchFeed.stats({7: {"stats": stats, "team": 1}, 8: {"stats": stats, "team": 1}, 9: {"stats": null, "team": 0}}, 0, [0, 0, 0], [0, 0, 0])
+	_check(BroadcastStats.gold_sources(paid) == {0: [0, 0, 0, 0, 0, 0], 1: [80, 266, 0, 0, 0, 0]}, "each team's gold arrives by where it came from (%s)" % [BroadcastStats.gold_sources(paid)])
+	_check(BroadcastStats.gold_sources({}).is_empty(), "and an older server's has none")
 	var own := [[705.0, {0: 9, 1: 8}]]
 	var history := BroadcastStats.gold_history(have, own)
 	_check(history.size() == story.gold.size() + 1 and history[1][0] == 10.0 and history.back() == own[0], "the graph goes on from the server's gold to this client's")
@@ -203,6 +212,10 @@ func _stands() -> void:
 	var names := ["Green Static", "Deep Field", "Pulse"]
 	var t := EventFeed.as_it_stands(page, names, [0, 0, 1], [0, 1, 0], [], [10000, 20000, 15000])
 	_check(t.round == 4 and t.rows.size() == 12, "the match on screen is found by its teams")
+	var repeat := page.duplicate(true)
+	repeat.rounds[0].lobbies.push_front({"status": "done", "teams": names.map(func(n): return {"name": n})})
+	var projected := EventFeed.as_it_stands(repeat, names, [0, 0, 1], [0, 1, 0], [], [10000, 20000, 15000])
+	_check(projected == t, "a finished meeting does not mask a live rematch")
 	var points := func(table: Dictionary, team: String) -> int: return table.rows.filter(func(r: Dictionary) -> bool: return r.name == team)[0].points
 	var was := func(team: String) -> int: return int(page.standings.filter(func(r: Dictionary) -> bool: return r.name == team)[0].points)
 	_check(points.call(t, "Deep Field") == was.call("Deep Field") + 5 and points.call(t, "Pulse") == was.call("Pulse") + 3 and points.call(t, "Green Static") == was.call("Green Static"),

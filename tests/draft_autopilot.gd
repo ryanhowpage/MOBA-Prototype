@@ -7,6 +7,8 @@ extends Node
 ## those two utility spell ids once the draft starts. Bots draft at random,
 ## so an enemy bot can take `champion` before our turn: tests compare
 ## against `locked`, the champion we actually locked, not `champion`.
+## Single-client tests that require a particular Voyager should instead run
+## tests/first_pick_server.tscn (or extend its script) with --quick-draft.
 
 var net: DedicatedServer
 ## Resource path of the champion to pick.

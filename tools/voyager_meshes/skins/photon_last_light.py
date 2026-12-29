@@ -113,7 +113,7 @@ def skirt(s, paint, lining, edge, hem):
         w, yaws, fold = panel(s, node)
         pen = s.on(node, w, "hips")
         grid = lambda hs: [[SKIRT.around(a, y, fold(a, y))[0] for y in hs] for a in yaws]
-        pen.add(k.shell(grid(rows(ys) if paint is stripe else ys), .012)[0], paint if paint is not stripe else lambda co, d=(s.b.mat(node).inverted() @ s.b.mat("hips") @ Vector((0, 0, 0))).y: SKIRT_STRIPE((co[0], co[1] - d, co[2])))
+        pen.add(k.shell(grid(rows(ys) if paint is stripe else ys), .012)[0], paint)
         pen.add(k.shell(grid(ys[::2]), .012)[1], lining + "n")
         at = [SKIRT.around(a, hem + .055, fold(a, hem + .055) + .008) for a in yaws]
         pen.add(vm.ribbon([p for p, _ in at], [n for _, n in at], .024, .008), "team")
@@ -193,7 +193,6 @@ def hand_lamp(s):
 # ------------------------------------------------------------------ 2, the lamp room
 
 stripe = hb.stripes(WHITE, RED, STRIPE, 1, .02)
-SKIRT_STRIPE = hb.stripes(WHITE, RED, STRIPE, 1, .02)
 
 
 def lamp_room(s):

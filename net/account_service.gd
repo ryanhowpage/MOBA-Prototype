@@ -10,6 +10,9 @@ var mode := "off"
 var url := AccountSession.DEFAULT_URL
 var instance_name := ""
 var _busy := {}
+# A rejected payload stays on disk for recovery after a restart. A
+# successful unrelated submission must not keep resending it meanwhile.
+var _rejected := {}
 ## Voyager ids that need a Voyager Key this week. Empty until the account
 ## service has answered, and while unlocks are off for this channel: then
 ## everyone can play everything.
@@ -33,7 +36,7 @@ func configure(port: int) -> bool:
 			require_dev = true
 		elif arg.begins_with("--accounts-url="):
 			url = arg.trim_prefix("--accounts-url=")
-		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path in ["res://tests/account_server.tscn", "res://tests/ranked_server.tscn"]:
+		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path in ["res://tests/account_server.tscn", "res://tests/ranked_server.tscn", "res://tests/loaded_draft_server.tscn"]:
 			smoke_keys = true
 	if mode not in ["off", "optional", "required"]:
 		push_error("Unknown accounts mode")
@@ -51,7 +54,9 @@ func configure(port: int) -> bool:
 		tickets.add_keys(get_tree().current_scene.smoke_public_keys(port))
 		tickets.audiences.append("127.0.0.1")
 	for host in OS.get_environment("ACCOUNTS_AUDIENCE").to_lower().split(",", false):
-		tickets.audiences.append(host.strip_edges())
+		var normalized := AccountTickets.audience_host(host)
+		if not normalized.is_empty():
+			tickets.audiences.append(normalized)
 	if not smoke_keys and FileAccess.file_exists(PINNED):
 		var document = JSON.parse_string(FileAccess.get_file_as_string(PINNED))
 		if document is Dictionary:
@@ -171,6 +176,7 @@ func submit(result: Dictionary) -> void:
 	if DirAccess.rename_absolute(path + ".tmp", path) != OK:
 		push_error("Cannot finalize pending account match report")
 		return
+	_rejected.erase(path)
 	_send_report(path)
 
 
@@ -183,7 +189,7 @@ func _retry_pending() -> void:
 
 
 func _send_report(path: String) -> void:
-	if _busy.has(path):
+	if _busy.has(path) or _rejected.has(path):
 		return
 	_busy[path] = true
 	var body := FileAccess.get_file_as_string(path)
@@ -196,6 +202,9 @@ func _send_report(path: String) -> void:
 			break
 		var reply := await fetch("/v1/matches", body)
 		if not is_inside_tree():
+			break
+		if reply.get("code", 0) in [400, 413, 422]:
+			_rejected[path] = true
 			break
 		if reply.get("code", 0) in [200, 201]:
 			if DirAccess.remove_absolute(path) == OK:

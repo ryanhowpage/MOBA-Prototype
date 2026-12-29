@@ -267,6 +267,13 @@ func _run() -> void:
 		shop._select(target, -1)
 		await _frames(2)
 		_check(shop._d_preview.visible and shop._d_preview.text.begins_with("After buying:"), "the details show the preview")
+		var stats := shop.selected.stat_text().split(", ", false)
+		var boxes := shop._d_stats.get_children().map(func(l: Label) -> String: return l.text)
+		_check(boxes == Array(stats), "every stat has its own box: %s" % [boxes])
+		var cut := shop._tiles.values().filter(func(t: Dictionary) -> bool:
+			var l: Label = t["name"]
+			return l.is_visible_in_tree() and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x > l.size.x)
+		_check(cut.is_empty(), "no item name is cut off: %s" % [cut.map(func(t: Dictionary) -> String: return t["name"].text)])
 		var tile: Button = shop._tiles[target.id]["button"]
 		tile.mouse_entered.emit()
 		_check(tile.tooltip_text.contains("After buying:"), "hovering a tile adds the preview to its tooltip")
@@ -394,6 +401,17 @@ func _run() -> void:
 	await _frames(3)
 	var rect := shop.get_global_rect()
 	_check(get_viewport().get_visible_rect().size.x == 800.0 and rect.position.x >= 0.0 and rect.end.x <= 800.0, "the shop fits an 800 px window, including its left resize grip")
+	var kept_height: float = hud._shop_height
+	hud._shop_height = 5000.0  # dragged as tall as it goes
+	for at in [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080)]:
+		win.size = at
+		await _frames(3)
+		hud._minimap.offset_top = -100.0  # a short map, like The Spire's strip
+		hud._fit_shop()
+		await _frames(1)
+		_check(not hud._quick_buy.get_global_rect().intersects(shop.get_global_rect()), "the open shop stays clear of the Quick Buy bar at %s (%s, %s)" % [at, hud._quick_buy.get_global_rect(), shop.get_global_rect()])
+	hud._shop_height = kept_height
+	hud._place_minimap()
 	win.size = original_size
 
 	shop._select(ruby, -1)

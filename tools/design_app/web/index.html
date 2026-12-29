@@ -175,26 +175,27 @@ function stamp(m) {
 }
 let installing = null;
 function install() {
-  // (Re)registers the worker and waits until it controls this page. A failed first
+  // (Re)registers the worker and waits for an active worker. A failed first
   // install (offline, mid-publish) rejects here instead of hanging, and the next
   // Sync tries again.
   if (!('serviceWorker' in navigator)) return Promise.reject(new Error('This browser cannot keep an offline copy.'));
   if (navigator.serviceWorker.controller) return Promise.resolve();
   if (installing) return installing;
   installing = navigator.serviceWorker.register('sw.js').then(reg => new Promise((resolve, reject) => {
-    if (navigator.serviceWorker.controller) return resolve();
-    navigator.serviceWorker.addEventListener('controllerchange', resolve, {once: true});
+    if (navigator.serviceWorker.controller || reg.active) return resolve(reg.active);
+    navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), {once: true});
     const worker = reg.installing || reg.waiting;
-    if (!worker) return reg.active ? resolve() : reject(new Error('Offline copy did not install. Press Sync to try again.'));
+    if (!worker) return reject(new Error('Offline copy did not install. Press Sync to try again.'));
     worker.addEventListener('statechange', () => {
+      if (worker.state === 'activated') resolve(worker);
       if (worker.state === 'redundant') reject(new Error('Could not download the tools (offline or DEV still publishing). Press Sync to try again.'));
     });
   })).finally(() => { installing = null; });
   return installing;
 }
 async function ask(message) {
-  await install();
-  const worker = navigator.serviceWorker.controller;
+  const active = await install();
+  const worker = navigator.serviceWorker.controller || active;
   if (!worker) throw new Error('Offline copy is still installing. Try again in a moment.');
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();

@@ -21,8 +21,8 @@ func _init() -> void:
 	shader = preload("res://visuals/fx_kits/skins/drone_druid_wild_hunt.gdshader")
 
 
-func _grown(rec: Dictionary) -> void:
-	_form = clampi(int(rec.get("skin_form", 1)), 1, 3)
+func bind_skin_form(form: int) -> void:
+	_form = form
 
 
 ## `count` wolves running laps on the deck round `root`.
@@ -42,7 +42,6 @@ func _hoop(root: Node3D, brood: int, r: float, wide: float, life: float) -> void
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	_grown(rec)
 	var brood := _brood(rec)
 	match rec.ground:
 		"broodshift":
@@ -60,7 +59,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	_grown(rec)
 	if not rec.ground in ["overrun", "crossfire", "bombard"]:
 		super(ev, u, root, rec)
 		return
@@ -98,7 +96,6 @@ func _harden(root: Node3D, brood: int, r: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	_grown(rec)
 	var brood := _brood(rec)
 	# Jaws: two rows of short bright cuts that meet.
 	var cuts := []
@@ -112,7 +109,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## Basic attack: one small wolf off the end of the staff, leaves behind it.
 func bolt(node: Node3D, rec: Dictionary, u) -> void:
-	_grown(rec)
 	var brood := _out(u)
 	Shapes.runner(node, 0.5, PACKS[brood]).pace = 11.0
 	if _form > 2:
@@ -132,7 +128,6 @@ func landed(root: Node3D, _rec: Dictionary, u) -> void:
 
 ## The hunt rides past, and he leaves with it.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_grown(rec)
 	# He leapt after his two wolves: the rest of the pack circles up behind them.
 	var n := 1 + 2 * _form
 	Shapes.hunt(root, n, 1.2, func(i: int, t: float) -> Vector4:
@@ -146,7 +141,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 
 ## The wolves come and sit down round the mask, and fade with it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_grown(rec)
 	# His own two wolves run in and sit by him, so no others come while he lies
 	# there: leaves as the mask lands, and the pack runs on when he is gone.
 	MomentKit.later(root, 0.5, func() -> void: Shapes.leaves(root, Vector3(0, 0.9, 0) * sc, 4 * _form, 1.3, 1.2, 0.24, 1.4))

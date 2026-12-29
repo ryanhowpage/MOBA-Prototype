@@ -245,6 +245,8 @@ func set_form(f: int) -> void:
 	f = clampi(f, 1, kit.forms)
 	if f == form or not SculptedBody.has_mesh(VoyagerSkins.mesh_of(voyager_id, skin_id, f)):
 		return
+	if gun_aim != null:
+		gun_aim.undo()
 	var old := sculpted
 	var now := SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id, f), old)
 	if now == null:

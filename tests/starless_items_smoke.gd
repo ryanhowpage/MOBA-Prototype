@@ -188,6 +188,25 @@ func _run() -> void:
 	foe.armor = saved_armor
 	_check(absf((before - foe.hp) - 100.0 * hollow.param("bonus_pct", 0.25)) < 0.5, "Hollow Signal: the isolated bonus is %d%% of the landed hit through 100 Kinetic Resist (%.1f)" % [int(hollow.param("bonus_pct", 0.25) * 100), before - foe.hp])
 
+	for item in [lens, hollow]:
+		var totals := []
+		_reset(foe)
+		inv.slots[0] = Shop.get_item("zerus_blade")
+		inv.slots[1] = null
+		inv._energy_burst_cooldown = 0.0
+		inv.on_damage_dealt(foe, 250.0, Unit.DMG_ENERGY)
+		var burst: float = foe.max_hp - foe.hp
+		for slot in [0, 1]:
+			_reset(foe)
+			inv.slots[slot] = item
+			inv.slots[1 - slot] = Shop.get_item("zerus_blade")
+			inv._energy_burst_cooldown = 0.0
+			_arm(inv, item)
+			inv.on_damage_dealt(foe, 250.0, Unit.DMG_ENERGY)
+			totals.append(foe.max_hp - foe.hp)
+		_check(burst > 0 and is_equal_approx(totals[0], totals[1]) and absf(totals[0] - burst - 250.0 * item.param("bonus_pct", 0.2)) < 0.5, item.display_name + " uses the main hit in either slot")
+	inv.slots[1] = null
+
 	print("\n== Pet hits")
 	inv.slots[0] = lens
 	_reset(foe)

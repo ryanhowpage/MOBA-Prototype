@@ -1,10 +1,7 @@
 extends Node
 ## Smoke test for the Spectator app's home screen (ui/spectator_home.gd),
 ## against a server that has just recorded a match and shares it:
-##   godot --headless --path . res://tests/quick_end_server.tscn -- --port=7777 --quick-draft --end-after=20 \
-##     --record --replay-dir=/tmp/relay_share --replay-share &
-##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --stay=25
-##   godot --headless --path . res://tests/spectator_home_smoke.tscn -- --port=7777 --spectator
+##   python tools/ci/run_tests.py --only spectator_home_smoke
 ## It checks: the menu opens the home screen; the match list leaves out ranked
 ## matches and won't offer another version's; the server's replay is listed with
 ## its map, downloads, plays as a spectator and leaving it comes back to the
@@ -19,6 +16,8 @@ var _shots := ""
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_begin.call_deferred()
 
 

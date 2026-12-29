@@ -1,9 +1,7 @@
 extends Node
 ## Smoke test for the Relay Spectator's Broadcast and Control windows
-## (ui/spectator_hud.gd, ui/control_window.gd). Start a server with nobody on
-## it, then this:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
-##   godot --headless --path . res://tests/broadcast_windows_smoke.tscn -- --port=7777 --spectator
+## (ui/spectator_hud.gd, ui/control_window.gd). The runner starts a local server:
+##   python tools/ci/run_tests.py --only broadcast_windows_smoke
 ## It watches a match of bots and checks: the broadcast carries no hints or
 ## messages, only the one bar; the server sends every Voyager's cooldowns and
 ## the objectives; the Control Window follows players, moves to saved cameras
@@ -19,6 +17,8 @@ var _shots := ""
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_run.call_deferred()
 
 
@@ -158,11 +158,25 @@ func _graphics(hud: SpectatorHud) -> void:
 	_check(await _until(func() -> bool: return not hud.stats().get("samples", {}).is_empty(), 15.0) and int(hud.stats().samples[0][0]) > 0, "and the gold since the start")
 	# Bots far apart: no fight takes a graphic down while they are checked.
 	BroadcastGraphics.hide_in_fights = false
-	for what in ["team", "player", "duel", "damage", "gold"]:
+	_check(BroadcastStats.gold_sources(hud.stats()).size() == Scoreboard.display_teams().size(), "and where each team's gold came from")
+	for what in ["team", "player", "duel", "damage", "gold", "sources"]:
 		_check(g.press(what) and g.up == what, "%s comes up" % what)
 		await _wait(0.6)
 		_check(g._band.is_visible_in_tree() and g._band.board == what and not hud._board.visible, "%s takes the scoreboard's place" % what)
 		await _shot(what)
+	control._tabs[ControlWindow.GRAPHICS].pressed.emit()
+	for size: Vector2i in [control.min_size, ControlWindow.START_SIZE]:
+		control.size = size
+		await _wait(0.3)
+		var low := 0.0
+		var wide := 0.0
+		for b: Control in control._graphics.values() + [control._keep, control._hide_in_fights, control._picked, control._up_note]:
+			low = maxf(low, b.get_global_rect().end.y)
+			wide = maxf(wide, b.get_global_rect().end.x)
+		_check(low <= control.size.y - 16.0 and wide <= control.size.x - 16.0, "every graphic's button fits a %d x %d Control Window (%d, %d)" % [size.x, size.y, wide, low])
+		if _shots != "":
+			await RenderingServer.frame_post_draw
+			control.get_texture().get_image().save_png(_shots.path_join("control_graphics_%d.png" % size.x))
 	_check(g.press("bonds") == not MatchBonds.of(hud.voyagers()).is_empty(), "Bonds come up only when there are some")
 	g.take_down()
 	_check(not g.press("tower") and not g.press("ordnance") and g.offer().is_empty(), "nothing to explain before a tower is bought back")

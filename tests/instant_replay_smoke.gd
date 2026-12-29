@@ -62,6 +62,7 @@ func _recent(hud: SpectatorHud) -> void:
 	_check(not replay.on_air(), "picking a moment doesn't put it on the air")
 	control._speeds[2].pressed.emit()
 	var was := Game.match_time
+	var history := hud.gold_history.duplicate(true)
 	control._air.pressed.emit()
 	_check(replay.on_air() and Game.match_time < was - 8.0, "the match goes back (%.1f to %.1f)" % [was, Game.match_time])
 	await _until(func() -> bool: return replay._landing < 0.0, 5.0)
@@ -79,6 +80,7 @@ func _recent(hud: SpectatorHud) -> void:
 		"the Control Window says so, and how far behind (%s)" % control._sign.text())
 	await _until(func() -> bool: return not replay.on_air(), 20.0)
 	_check(not replay.on_air(), "it goes back to live by itself")
+	_check(not history.is_empty() and hud.gold_history.has(history.back()), "the live gold graph survives a replay")
 	_live(hud, was)
 	_check(hud.following == who, "with the camera where it was")
 	await _wait(0.5)

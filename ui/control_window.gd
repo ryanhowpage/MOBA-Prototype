@@ -260,19 +260,22 @@ func _build_graphics(box: Control) -> void:
 		var b := _button(grid, func() -> void: hud.graphics.press(what), true)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_graphics[what] = b
-	_take_down = _button(grid, func() -> void: hud.graphics.take_down())
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_take_down = _button(foot, func() -> void: hud.graphics.take_down())
 	_take_down.text = "Take Down"
-	_keep = _button(grid, func() -> void: hud.graphics.set_keep(not hud.graphics.keep), true)
+	_keep = _button(foot, func() -> void: hud.graphics.set_keep(not hud.graphics.keep), true)
 	_keep.text = "Keep Up"
 	_keep.tooltip_text = "Graphics stay until you take them down, instead of leaving after %d seconds." % int(BroadcastGraphics.SECONDS)
-	_hide_in_fights = _button(grid, func() -> void: BroadcastGraphics.hide_in_fights = not BroadcastGraphics.hide_in_fights, true)
-	for b: Button in [_take_down, _keep, _hide_in_fights]:
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", DarkRelay.SP_3)
+	_hide_in_fights = _button(foot, func() -> void: BroadcastGraphics.hide_in_fights = not BroadcastGraphics.hide_in_fights, true)
 	_picked.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_picked.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	foot.add_child(_picked)
+	# Both lines share what the buttons leave, and say it all in a tooltip.
+	_up_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_up_note.size_flags_stretch_ratio = 1.5
+	_up_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_up_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	foot.add_child(_up_note)
 	box.add_child(foot)
 
@@ -291,6 +294,9 @@ func _show_graphics() -> void:
 			else "%s against %s" % [SpectatorHud._name_of(who), SpectatorHud._name_of(g.opponent())]
 	_up_note.text = "" if g.up == "" and offer.is_empty() else "%s. Explain it?" % offer[1] if g.up == "" else "%s stays up" % BroadcastGraphics.TITLES[g.up] if g.keep \
 			else "%s goes away in %d s" % [BroadcastGraphics.TITLES[g.up], ceili(g.left)]
+	for note: Label in [_picked, _up_note]:
+		note.tooltip_text = note.text
+		note.mouse_filter = Control.MOUSE_FILTER_PASS
 	_take_down.disabled = g.up == ""
 	_keep.set_pressed_no_signal(g.keep)
 	_hide_in_fights.text = "Hide In Fights: %s" % ("On" if BroadcastGraphics.hide_in_fights else "Off")

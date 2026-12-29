@@ -202,7 +202,9 @@ func _process(delta: float) -> void:
 	_order = _voyagers()
 	if following != null and not is_instance_valid(following):
 		following = null
-	_sample_gold(delta)
+	# Instant replays show old scores. Keep the live graph on its own clock.
+	if replay == null or not replay.on_air():
+		_sample_gold(delta)
 	if director:
 		_shot_time += delta
 		_director_left -= delta
@@ -767,6 +769,8 @@ func rewound() -> void:
 	if graphics != null:
 		graphics.rewound()
 	_feed.clear_lines()
+	if replay != null and replay.on_air():
+		return
 	while not gold_history.is_empty() and float(gold_history.back()[0]) > Game.match_time:
 		gold_history.pop_back()
 	_gold_left = 0.0

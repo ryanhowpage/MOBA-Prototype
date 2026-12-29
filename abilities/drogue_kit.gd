@@ -128,8 +128,8 @@ static func pod_spike(c, a: AbilityData, dir: Vector3) -> void:
 		if AbilityRunner._seg_dist(start, end, p) > a.width * 0.5 + e.radius:
 			continue
 		var from_behind := behind(e, start)
-		AbilityRunner.hit(c, e, dmg, a)
-		if from_behind and a.back_hit_share > 0.0:
+		var landed := AbilityRunner.hit(c, e, dmg, a)
+		if landed and from_behind and a.back_hit_share > 0.0:
 			Game.match_timer(BACK_HIT_DELAY).timeout.connect(_back_hit.bind(weakref(c), weakref(e), dmg * a.back_hit_share, a))
 
 

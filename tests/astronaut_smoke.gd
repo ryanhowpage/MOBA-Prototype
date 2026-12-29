@@ -404,7 +404,7 @@ func _corridor() -> void:
 	await _wait(0.4)
 	_check(astro.knocked and corridor.riders.has(astro), "Astronaut rides it from his own feet")
 	_check(not astro.can_cast("Q"), "and can't act while riding")
-	await _wait(r.cast_range / (astro.move_speed * r.ride_speed_mult) + 0.3)
+	await _wait(r.cast_range / r.ride_speed + 0.3)
 	_check(not astro.knocked and Game.flat_dist(astro.global_position, corridor.end) < 1.7, "he comes out at the far end")
 	_check(astro.haste_time > 0.0 and astro.current_move_speed() > astro.move_speed * 1.2, "allies leaving get 25%% move speed (%.1f -> %.1f)" % [astro.move_speed, astro.current_move_speed()])
 	# Immune enemies cannot board; the same enemy can ride when immunity ends.
@@ -414,12 +414,25 @@ func _corridor() -> void:
 	_check(not flashpoint.knocked and not corridor.riders.has(flashpoint), "an immune enemy stays outside the corridor")
 	flashpoint.cc_immune_time = 0.0
 	coil.global_position = flashpoint.global_position
+	# A slowed rider and a fast one travel at the same fixed speed.
+	flashpoint.slow_pct = 0.6
+	flashpoint.slow_time = 5.0
+	coil.apply_haste(0.5, 0.0, 5.0)
+	_check(flashpoint.current_move_speed() < coil.current_move_speed() * 0.5, "one rider is slowed, the other hasted")
 	await _frames(3)
 	_check(flashpoint.knocked and corridor.riders.has(flashpoint), "an enemy who steps in rides it too")
 	_check(coil.knocked, "second enemy boards before cleansing")
+	var from_slow: Vector3 = flashpoint.global_position
+	var from_fast: Vector3 = coil.global_position
+	var t0: float = corridor._time
+	await _wait(0.5)
+	var took: float = corridor._time - t0
+	var slow_spd := Game.flat_dist(from_slow, flashpoint.global_position) / took
+	var fast_spd := Game.flat_dist(from_fast, coil.global_position) / took
+	_check(absf(slow_spd - r.ride_speed) < 0.7 and absf(fast_spd - r.ride_speed) < 0.7, "both ride at the fixed %.0f m/s (%.2f and %.2f)" % [r.ride_speed, slow_spd, fast_spd])
 	coil.cleanse(1.0)
 	_check(not coil.knocked, "cleanse stops an enemy corridor ride")
-	await _wait(r.cast_range / (flashpoint.move_speed * r.ride_speed_mult) + 0.3)
+	await _wait(r.cast_range / r.ride_speed + 0.3)
 	_check(not flashpoint.knocked and flashpoint.haste_time <= 0.0, "enemies get no speed boost at the end")
 	corridor.queue_free()
 	await _frames()
@@ -484,7 +497,7 @@ func _talents() -> void:
 	await _frames(3)
 	_check(not flashpoint.knocked and not corridor.riders.has(flashpoint), "Crew Only: an enemy can't get in")
 	flashpoint.global_position = Vector3(0, 0, 8)
-	var coil_stun := await _max_stun(coil, r.cast_range / (astro.move_speed * r.ride_speed_mult) + 0.6)
+	var coil_stun := await _max_stun(coil, r.cast_range / r.ride_speed + 0.6)
 	_check(coil_stun > 0.8, "Zero-G: Astronaut's exit freezes an enemy beside it (%.2f s)" % coil_stun)
 	coil.stun_time = 0.0
 	bloom.cleanse(2.0)
@@ -493,7 +506,7 @@ func _talents() -> void:
 	_check(bloom.knocked and corridor.riders.has(bloom), "an immune ally steps in and rides")
 	bloom.cleanse(1.0)
 	_check(bloom.knocked, "cleanse preserves an allied corridor ride")
-	await _wait(r.cast_range / (bloom.move_speed * r.ride_speed_mult) + 0.4)
+	await _wait(r.cast_range / r.ride_speed + 0.4)
 	_check(coil.stun_time <= 0.0, "each enemy is frozen once per corridor")
 	corridor.queue_free()
 	# Backstop: pins against a tower.

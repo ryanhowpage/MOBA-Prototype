@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -113,10 +114,10 @@ class Bracket:
         self.delay = int(env.get("SPECTATOR_DELAY", 0))
         self.teams_url = env.get("TEAMS_URL", "")
         self.zone = ZoneInfo(env.get("EVENT_ZONE", "").strip() or "America/New_York")
-        self.subtitle = env.get("BROADCAST_SUBTITLE", "").strip()
         self.origins = set(re.split(r"[,\s]+", env.get("BRACKET_ORIGINS", "").strip()))
         self.origins.discard("")
         self.lock = threading.RLock()
+        self.waiting_for_lobby = False
         self.auth_lock = threading.Lock()
         self.failures = {}
         self.retry = {}
@@ -230,6 +231,10 @@ class Bracket:
         teams = require(body, "teams", list)
         times = require(body, "times", dict) if "times" in body else (self.state or {}).get("times", {})
         self.cup = DeltaCup(teams)
+        # Same team name alphabet and limit as the separately installed lobby.
+        for team in teams:
+            if not re.fullmatch(r"[a-zA-Z0-9 ._'&-]{1,20}", team["name"]):
+                raise Error(400, "Invalid lobby team name (up to 20 letters, digits, spaces or ._'&-)")
         ids = {m["id"] for m in self.cup.matches()}
         if not set(times) <= ids:
             raise Error(400, "Unknown match in times")
@@ -239,9 +244,21 @@ class Bracket:
         self.save("import")
         self.retry.clear()
 
+    @contextmanager
+    def lobby_io(self):
+        # Readers may see the last saved bracket. Keep one writer until the
+        # lobby reply is reconciled, including across retries and round starts.
+        self.waiting_for_lobby = True
+        self.lock.release()
+        try:
+            yield
+        finally:
+            self.lock.acquire()
+            self.waiting_for_lobby = False
+
     def listed_lobbies(self, mid):
         try:
-            with urlopen(self.lobby + "/v1/matches", timeout=10) as resp:
+            with self.lobby_io(), urlopen(self.lobby + "/v1/matches", timeout=10) as resp:
                 rows = read_json(resp.read())["matches"]
             return [r for r in rows if r.get("event_match") == self.state["event"] + ":" + mid]
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -358,7 +375,7 @@ class Bracket:
                       {"Authorization": "Bearer " + self.lobby_key, "Content-Type": "application/json"})
         try:
             if info is None:
-                with urlopen(req, timeout=90) as resp:
+                with self.lobby_io(), urlopen(req, timeout=90) as resp:
                     info = read_json(resp.read(65536))
             port = info["port"]
             if type(port) is not int or not 0 < port <= 65535:
@@ -511,7 +528,7 @@ class Bracket:
 
     def scan(self):
         with self.lock:
-            if not self.cup:
+            if self.waiting_for_lobby or not self.cup:
                 return
             for path in sorted(self.results.glob("match_*.json")):
                 key = path.name
@@ -542,6 +559,8 @@ class Bracket:
 
     def action(self, name, body):
         with self.lock:
+            if self.waiting_for_lobby:
+                raise Error(409, "Lobby request in progress. Try again shortly.")
             try:
                 if self.state:
                     self.flush_audit()
@@ -645,10 +664,9 @@ class Bracket:
             override = self.override(m, body, "reopen") if m["status"] == "done" and self.match(mid)["status"] != "done" else ""
             # Decisions made after the voided game used a different result history.
             history = self.state["selections"].get(mid, {})
-            # Game numbers shift after a void, so drop the voided game's
-            # selection and every later one.
+            # The engine keys this selection by the games BEFORE the void.
             for idx in list(history):
-                if int(idx) > m["games"].index(key):
+                if int(idx) > m["games"].index(key) + 1:
                     del history[idx]
             for match_id, history in self.state["selections"].items():
                 match = self.match(match_id)
@@ -748,58 +766,9 @@ class Bracket:
                           results=list(self.state["issues"].values()) if self.cup else [])
         return public
 
-    def broadcast(self, view):
-        """The stream page's window.DELTA_CUP (tools/broadcast/standings.html), filled from results."""
-        subtitle = " · ".join(x for x in (self.subtitle, phase_label(view["phase"])) if x)
-        live_teams = {seat["name"] for r in view["rounds"] for lobby in r["lobbies"]
-                      if lobby["status"] == "live" for seat in lobby["teams"]}
-        return dict(title=view["name"] or "Delta Cup", subtitle=subtitle, next=up_next(view),
-                    stage1={"teams": [dict(name=r["name"], rounds=r["rounds"], wins=r["firsts"], cores=r["cores"],
-                                           order=r["place"], live=r["name"] in live_teams)
-                                      for r in view["standings"]]},
-                    stage2=view["bracket"])
-
-
-MATCH_NAMES = {"PI": "Spire play-in", "US1": "Upper semifinal 1", "US2": "Upper semifinal 2", "UF": "Upper final",
-               "LR1a": "Lower round 1 A", "LR1b": "Lower round 1 B", "LR2a": "Lower round 2 A",
-               "LR2b": "Lower round 2 B", "LS": "Lower semifinal", "LF": "Lower final", "GF": "Grand final"}
-
-
-def phase_label(phase):
-    if phase.startswith("stage1_round"):
-        return "Stage 1 · Round " + phase[-1]
-    return {"playin": "Spire play-in", "stage2": "Stage 2", "done": "Final results"}.get(phase, "")
-
-
-def up_next(view):
-    """Headline chip: the match on stream, else what is playing, else what is next."""
-    def name(m):
-        label = MATCH_NAMES.get(m["id"], m["id"])
-        return label + (f" · Game {m['game']}" if m.get("series", 1) > 1 and m["status"] != "done" else "")
-    stage1 = [dict(lobby, round=r["round"]) for r in view["rounds"] for lobby in r["lobbies"]]
-    stage2 = [dict(m, id=mid) for mid, m in view["bracket"].items()]
-    for m in stage2:
-        if m["live"] and m["status"] != "done":
-            return {"label": "Live: " + name(m), "time": ""}
-    for lobby in stage1:
-        if lobby["live"] and lobby["status"] != "done":
-            return {"label": f"Live: Round {lobby['round']} · Lobby {lobby['lobby']}", "time": ""}
-    for status, word in (("live", "Live"), ("ready", "Next")):
-        lobby = next((x for x in stage1 if x["status"] == status), None)
-        if lobby:
-            return {"label": f"{word}: Stage 1 · Round {lobby['round']}", "time": ""}
-        m = next((x for x in stage2 if x["status"] == status), None)
-        if m:
-            return {"label": f"{word}: " + name(m), "time": ""}
-    # Seated but waiting on First Selection: still the next series to play.
-    m = next((x for x in stage2 if x["status"] == "waiting" and x["a"] and x["b"]), None)
-    if m:
-        return {"label": "Next: " + name(m), "time": ""}
-    return {"label": "Final results" if view["phase"] == "done" else "", "time": ""}
-
 
 ACTIONS = {"import", "times", "start", "step", "result", "void", "recreate", "live", "unmatched"}
-PUBLIC = {"/v1/health", "/v1/event", "/v1/voyagers", "/event.js"}
+PUBLIC = {"/v1/health", "/v1/event", "/v1/voyagers"}
 FILES = {"/": "bracket.html", "/admin": "admin.html", "/static/style.css": "style.css"}
 
 
@@ -924,13 +893,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/v1/voyagers":
                 with app.lock:
                     result = app.voyagers()
-            elif path in ("/v1/event", "/event.js", "/v1/admin/event", "/v1/caster/event"):
+            elif path in ("/v1/event", "/v1/admin/event", "/v1/caster/event"):
                 with app.lock:
                     result = app.view(path == "/v1/admin/event", path == "/v1/caster/event")
-                    if path == "/event.js":
-                        script = "window.DELTA_CUP = " + json.dumps(app.broadcast(result)) + ";\n"
-                        self.send(200, script.encode(), "application/javascript; charset=utf-8", public)
-                        return
             elif path in FILES:
                 file = STATIC / FILES[path]
                 if not file.is_file():

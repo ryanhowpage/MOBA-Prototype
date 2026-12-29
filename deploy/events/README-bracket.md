@@ -20,9 +20,8 @@ Edit `/etc/moba/bracket.env` and restart `relay-bracket.service` after changes. 
 | RESULTS_DIR | /var/lib/moba/results |
 | EVENT_HOST | Public game hostname displayed with the lobby port. Defaults to localhost for local testing. |
 | SPECTATOR_DELAY | 0 seconds |
-| BRACKET_ORIGINS | Comma- or whitespace-separated origins permitted to read the public JSON and JS feeds |
+| BRACKET_ORIGINS | Comma- or whitespace-separated origins permitted to read the public JSON feeds |
 | TEAMS_URL | Optional signup service teams.json URL |
-| BROADCAST_SUBTITLE | Optional line under the title on the stream standings page (the current stage is added after it) |
 
 ## Event day
 
@@ -32,7 +31,7 @@ Edit `/etc/moba/bracket.env` and restart `relay-bracket.service` after changes. 
 4. The service scans finished game files every five seconds. It matches team names even when sides have swapped. Remakes do not score. Check an unmatched result against the team names, then assign it to the correct match or ignore it. An unreadable file is retried for 60 seconds. Repair it before assigning, or enter the missing game manually.
 5. The play-in and the upper semifinals never run at the same time. An upper semifinal can't start until the play-in is finished, and the play-in can't start while an upper semifinal is live. The match card says what it is waiting for. If you have to overlap them, press Start Anyway and give a reason. Voiding a game that would reopen one of them beside the other asks for a reason too. Reasons are kept in Recent Activity.
 6. Use Void to undo a game before dependent matches start. Use Set Winner with a reason for a referee decision or forfeit. Recreate Lobby replaces a crashed live lobby’s credentials and preserves bracket results. If the lobby response was lost, retry the same action so the service can reconcile with the directory.
-7. The public bracket is at `/`. The broadcast feed is at `/event.js`; the stream standings page (tools/broadcast/standings.html) reads it, so nobody edits standings by hand. Only the referee and caster feeds expose lobby credentials.
+7. The public bracket is at `/`. The Relay Spectator reads `/v1/event` for its Standings screen, so nobody edits standings by hand. Only the referee and caster feeds expose lobby credentials.
 8. Give each caster the page's https address and the CASTER_KEY (an address with a port is read over plain http, so the code and passwords would travel unencrypted). They type both once on the Relay Spectator's Delta Cup page and then watch any match with one click. Set Time on a match (or `times` in teams.json, `{"US1": "2027-03-13T15:30:00-05:00"}`) puts its planned start on that page. If the code gets out, change CASTER_KEY, restart the service and recreate the lobbies being played.
 
 Use **Integrity Report** beside a recorded game on the Referee Desk to inspect order counts by category and timestamped examples for each seat. These are leads for review. Network batching and chance predictions can produce them. Manual results and games without a report show an unavailable message.
@@ -50,7 +49,6 @@ JSON errors contain an `error` message. Format-engine refusals return 409. Admin
 | GET /v1/health | Health status |
 | GET /v1/event | Public standings, rounds, bracket, schedule (every match with its teams, score and planned start; no addresses), pending labels and final places |
 | GET /v1/voyagers | Public totals per Voyager over every scored game: picks, wins, bans, kills, deaths, assists and damage to Voyagers. Voided games and results entered by hand don't count |
-| GET /event.js | Broadcast-compatible window.DELTA_CUP assignment |
 | GET /v1/caster/event | Needs `Authorization: Bearer <CASTER_KEY>`. The public event plus `connect`: host, port and player password of each match being played |
 | GET /v1/admin/event | Public event plus teams, match connections and credentials, games, pending_steps, results needing attention and latest 100 audit entries |
 | GET /v1/admin/integrity/{game} | Private order findings for a scored game key, or 404 when unavailable |

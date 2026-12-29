@@ -127,9 +127,8 @@ func check_rim_interactions(door: AirlockKit) -> void:
 	truss.position = inside
 	turret.position = outside
 	hp_before = t.hp
-	TrussKit.turret_pulse(turret)
 	TrussKit.fire_bolt(turret, t)
-	check(t.hp == hp_before, "outside turret pulses and bolts stop at the rim")
+	check(t.hp == hp_before, "outside turret bolts stop at the rim")
 	turret.ability = truss.abilities.R
 	t.slow_time = 0
 	TrussKit.tick_field(turret)

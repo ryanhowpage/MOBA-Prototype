@@ -103,7 +103,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 		return false
 	if rec.cue != "shielded":
 		return true
-	if AbilityFx._ok(src) and u != src:
+	if AbilityFx.viewer_sees(src) and u != src:
 		var from: Vector3 = src.global_position - root.global_position + Vector3(0, 1.1, 0)
 		var side := from.cross(Vector3.UP).normalized()
 		var runs := []

@@ -77,7 +77,7 @@ jobs:
           rel=release
           mkdir -p $rel/deploy
           cp -r tools/relay_bot/relay_bot tools/relay_bot/requirements.txt $rel/
-          cp deploy/relay-bot/relay-bot.service deploy/relay-bot/install-release.sh $rel/deploy/
+          cp deploy/relay-bot/install-release.sh $rel/deploy/
           find $rel -name __pycache__ -prune -exec rm -rf {} +
           tar -czf relay-bot.tgz -C $rel .
 

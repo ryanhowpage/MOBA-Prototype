@@ -29,7 +29,8 @@ def make_policy(env, seed, log_dir=None, gamma=0.99, gae_lambda=0.95,
 
 # The older action whose odds a new one starts from, and how much rarer or more common it is
 # than that. spell_hit does what last_hit does and more, so it takes over from the start.
-NEW_ACTIONS = {"step_up": ("advance", -2.), "spell_hit": ("last_hit", 2.)}
+# normal starts common enough for a trained policy to find out when the normal bot plays better.
+NEW_ACTIONS = {"step_up": ("advance", -2.), "spell_hit": ("last_hit", 2.), "normal": ("spell_hit", -0.5)}
 
 
 def initialize_policy(model, path):
@@ -70,7 +71,7 @@ def initialize_policy(model, path):
             if index == 2 and new_actions:
                 # A new action starts out where the policy picks the one it resembles.
                 old, shift = zip(*(NEW_ACTIONS.get(name, ("last_hit", -2.)) for name in new_actions))
-                like = [source["actions"].index(name) for name in old]
+                like = [source["actions"].index(name if name in source["actions"] else "last_hit") for name in old]
                 weights = np.hstack([weights, weights[:, like]])
                 bias = np.append(bias, bias[like] + shift)
             if index == 0:
@@ -230,9 +231,9 @@ def main():
     parser.add_argument("--port", type=int, default=11008)
     parser.add_argument("--seed", type=int, default=17)
     pool = parser.add_mutually_exclusive_group()
-    pool.add_argument("--matchups", nargs="+", choices=PAIRS, default=PAIRS,
+    pool.add_argument("--matchups", nargs="+", choices=PAIRS, default=PAIRS, metavar="BLUE,RED",
                       help="Ordered blue,red pairs to sample per episode (default: all pairs)")
-    pool.add_argument("--matchup", choices=PAIRS,
+    pool.add_argument("--matchup", choices=PAIRS, metavar="BLUE,RED",
                       help="Use one pair and randomize its sides as in earlier runs")
     parser.add_argument("--rule-share", type=float, default=0.3,
                         help="Probability of a rule opponent when snapshots are available")

@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS progress(account_id TEXT NOT NULL REFERENCES accounts
 CREATE TABLE IF NOT EXISTS progress_ledger(id INTEGER PRIMARY KEY,account_id TEXT NOT NULL REFERENCES accounts(id),channel TEXT NOT NULL,kind TEXT NOT NULL,ref TEXT NOT NULL,at INTEGER NOT NULL,xp INTEGER NOT NULL DEFAULT 0,keys INTEGER NOT NULL DEFAULT 0,credits INTEGER NOT NULL DEFAULT 0,detail TEXT NOT NULL DEFAULT '{}',UNIQUE(account_id,channel,kind,ref));
 CREATE TABLE IF NOT EXISTS owned_items(account_id TEXT NOT NULL REFERENCES accounts(id),channel TEXT NOT NULL,kind TEXT NOT NULL,item TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(account_id,channel,kind,item));
 CREATE TABLE IF NOT EXISTS account_badges(account_id TEXT NOT NULL REFERENCES accounts(id),badge TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,PRIMARY KEY(account_id,badge));
+CREATE TABLE IF NOT EXISTS all_cosmetics(account_id TEXT PRIMARY KEY REFERENCES accounts(id),at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS badge_choice(account_id TEXT PRIMARY KEY REFERENCES accounts(id),badge TEXT NOT NULL);
 `
 
@@ -47,7 +48,10 @@ type progressionVoyager struct {
 }
 
 type progression struct {
-	Enforce        map[string]bool `json:"enforce"`
+	Enforce map[string]bool `json:"enforce"`
+	// OpenProfiles says on which channels others can open a profile. LIVE waits
+	// for the patch that gives its players the setting to close theirs.
+	OpenProfiles   map[string]bool `json:"open_profiles"`
 	FoundersBefore string          `json:"founders_before"`
 	DayStarts      int             `json:"day_starts_utc_hour"`
 	LevelCost      struct {
@@ -69,6 +73,7 @@ type progression struct {
 	Mastery         masteryRules         `json:"mastery"`
 	SkinCredits     int                  `json:"skin_credits"`
 	Skins           []skin               `json:"skins"`
+	Store           storeRules           `json:"store"`
 	Missions        missionRules         `json:"missions"`
 	Styles          map[string][]string  `json:"styles"`
 	Season          seasonRules          `json:"season"`
@@ -128,7 +133,7 @@ func loadProgression(raw []byte) (*progression, error) {
 		p.rotationByClass[v.Class] = append(p.rotationByClass[v.Class], v.ID)
 	}
 	slices.Sort(p.classes)
-	if e := errors.Join(p.checkRewards(seen), p.checkSeason()); e != nil {
+	if e := errors.Join(p.checkRewards(seen), p.checkSeason(), p.Store.check()); e != nil {
 		return nil, e
 	}
 	// A fixed shuffle, so neighbors in the alphabet don't rotate together.
@@ -263,6 +268,7 @@ type queryAll interface {
 type progressState struct {
 	XP, Keys, Credits int
 	AsNew             bool
+	AllCosmetics      bool // given on the admin page
 	Owned             []string
 	Badges            []badge
 	Choice            string
@@ -307,6 +313,18 @@ func (s *service) progress(q queryAll, a account, channel string) (progressState
 	if e != nil {
 		return st, e
 	}
+	s.fillBadges(&st, a, granted)
+	if e = q.QueryRow("SELECT EXISTS(SELECT 1 FROM all_cosmetics WHERE account_id=?)", a.ID).Scan(&st.AllCosmetics); e != nil {
+		return st, e
+	}
+	e = q.QueryRow("SELECT badge FROM badge_choice WHERE account_id=?", a.ID).Scan(&st.Choice)
+	if errors.Is(e, sql.ErrNoRows) {
+		e = nil
+	}
+	return st, e
+}
+
+func (s *service) fillBadges(st *progressState, a account, granted map[string]string) {
 	// One of one: no admin action can give it.
 	if s.cfg.creator != "" && a.did == s.cfg.creator {
 		st.Badges = append(st.Badges, badge{ID: "creator"})
@@ -322,11 +340,6 @@ func (s *service) progress(q queryAll, a account, channel string) (progressState
 	if s.prog.founder(a) {
 		st.Badges = append(st.Badges, badge{ID: "founder"})
 	}
-	e = q.QueryRow("SELECT badge FROM badge_choice WHERE account_id=?", a.ID).Scan(&st.Choice)
-	if errors.Is(e, sql.ErrNoRows) {
-		e = nil
-	}
-	return st, e
 }
 
 func (st progressState) hasBadge(id string) bool {
@@ -804,8 +817,19 @@ func setBadge(tx *sql.Tx, id, name, note string, give bool, now int64) error {
 	return e
 }
 
+// setAllCosmetics is the admin action: opens every cosmetic to an account on
+// both channels, or takes that back. What the account earned stays either way.
+func setAllCosmetics(tx *sql.Tx, id string, give bool, now int64) error {
+	if !give {
+		_, e := tx.Exec("DELETE FROM all_cosmetics WHERE account_id=?", id)
+		return e
+	}
+	_, e := tx.Exec("INSERT INTO all_cosmetics(account_id,at) VALUES(?,?) ON CONFLICT DO NOTHING", id, now)
+	return e
+}
+
 func (s *service) progressionRoutes(mux *http.ServeMux) {
-	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin, "POST /v1/me/style": s.wearStyle, "POST /v1/me/swap-mission": s.swapMission} {
+	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin, "POST /v1/me/return-skin": s.returnSkin, "POST /v1/me/style": s.wearStyle, "POST /v1/me/swap-mission": s.swapMission} {
 		mux.HandleFunc(route, handle(fn))
 	}
 }

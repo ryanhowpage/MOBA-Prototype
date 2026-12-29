@@ -14,7 +14,7 @@ every frame. It covers:
 - **Cast**: `cast_snap` (hold; 2.5 = old, lower holds longer) and a body
   beat on every cast (`cast_accent`, `cast_amp`).
 
-**Who does it:** Astra makes the motion passes and Neon reviews them. Parts, pivots
+**Who does it:** Astra makes the motion passes and a Claude thread reviews them. Parts, pivots
 and rest transforms belong to the 3D models (Claude threads, `tools/voyager_meshes`).
 
 Rules the layer keeps:

@@ -19,8 +19,8 @@ func _init() -> void:
 	shader = preload("res://visuals/fx_kits/skins/strafe_double_trouble.gdshader")
 
 
-func _grown(rec: Dictionary) -> void:
-	_form = clampi(int(rec.get("skin_form", 1)), 1, 3)
+func bind_skin_form(form: int) -> void:
+	_form = form
 
 
 func _brass(root: Node3D, count: int, at: Vector3, up: float, size := 0.26, side := 0.0, delay := 0.0) -> void:
@@ -49,7 +49,6 @@ func _lines(ahead: Node3D, sc: float, n: int, long: float, step := 0.05) -> void
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	_grown(rec)
 	var chest := Vector3(0, 1.1, 0.1) * sc
 	match rec.ground:
 		"slide_step":
@@ -91,7 +90,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
-	_grown(rec)
 	var sc := AbilityFx._scale(u)
 	if rec.ground in ["pin_down", "true_shot"]:
 		var ahead := PilotFx.aimed(root, u.global_basis.z)
@@ -115,7 +113,6 @@ func _hands(root: Node3D, sc: float, big: float, life: float) -> void:
 
 ## Slide Step: cards slip out of her sleeves the whole way.
 func dash(u, rec: Dictionary) -> bool:
-	_grown(rec)
 	if rec.ground != "slide_step":
 		return false
 	var f := PilotFx.dash(u, 0.12)
@@ -133,7 +130,6 @@ func dash(u, rec: Dictionary) -> bool:
 
 ## Pin Down lands: the lines go through, and a card is nailed to them.
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
-	_grown(rec)
 	var way := Vector3(0, 0, 1)
 	if AbilityFx._ok(src) and AbilityFx._ok(u):
 		way = u.global_position - src.global_position
@@ -159,7 +155,6 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 
 ## Pin Down in flight: two gold slugs, and a card spinning between them.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
-	_grown(rec)
 	var back := Vector3(0, 0, -1)
 	var rays := []
 	for s: float in [1.0, -1.0]:
@@ -175,7 +170,6 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 
 ## She is not at the table: five cards face up where she stood.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_grown(rec)
 	_steam(root, PuffFx.ring(11, 0.4 * sc, 0.95 * sc, 1.6, 1.4), 1.1, 0.6)
 	_brass(root, 4 * _form, Vector3(0, 1.0, 0) * sc, 4.0)
 	_hoop(root, 1.2 * sc, 0.25, 0.18, 0.5)
@@ -188,7 +182,6 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 
 ## The deck goes up out of her coat. One card stays, an ace, and the hat is on it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_grown(rec)
 	# Brass flies as she spins, the deck goes as she grabs at the hat. The ace
 	# and the hat on it are the model's own.
 	_brass(root, 4 * _form, Vector3(0, 0.9, 0) * sc, 4.0)

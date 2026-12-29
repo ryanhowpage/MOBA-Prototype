@@ -23,10 +23,16 @@ class Store:
         return json.loads(row[0]) if row else default
 
     def set(self, key: str, value) -> None:
-        with self._lock:
-            self._db.execute("INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
-                             (key, json.dumps(value)))
-            self._db.commit()
+        self.set_many({key: value})
+
+    def set_many(self, values: dict) -> None:
+        with self._lock, self._db:
+            self._db.executemany("INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+                                 [(key, json.dumps(value)) for key, value in values.items()])
+
+    def delete(self, key: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM kv WHERE k = ?", (key,))
 
     def items(self, prefix: str) -> dict:
         with self._lock:

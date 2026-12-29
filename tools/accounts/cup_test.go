@@ -334,3 +334,20 @@ func TestCupReadsOutsideLock(t *testing.T) {
 		}
 	}
 }
+
+func TestCupSignupOrder(t *testing.T) {
+	f := cupFixture(t)
+	f.register(1)
+	f.register(2)
+	if _, e := f.s.db.Exec("UPDATE cup_teams SET final_slot=seq,draw=3-seq; INSERT INTO cup_meta VALUES('final','1')"); e != nil {
+		t.Fatal(e)
+	}
+	v, e := f.s.export()
+	if e != nil {
+		t.Fatal(e)
+	}
+	teams := v.(map[string]any)["teams"].([]map[string]any)
+	if len(teams) != 2 || teams[0]["name"] != "Team 2" || teams[0]["signup_order"] != 2 || teams[1]["signup_order"] != 1 {
+		t.Fatal(teams)
+	}
+}

@@ -37,7 +37,7 @@ static func carbon() -> Image:
 			# Each tow is rounded across its width.
 			var across := sin(PI * (w if over else u))
 			var v := 0.8 + 0.14 * across + (0.04 if over else 0.0)
-			v += (wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N) - 0.5) * 0.06
+			v += (wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N, 8, 8) - 0.5) * 0.06
 			_put(img, x, y, v)
 	return img
 
@@ -81,10 +81,10 @@ static func linen() -> Image:
 			var over := ((x / T + y / T) % 2) == 0
 			var thread := warp if over else weft
 			var v := 0.8 + 0.12 * thread
-			var s := wrap_noise(slub, 32, x * 32.0 / N, (y / T) * 2.0 * T / N * 4.0)
+			var s := wrap_noise(slub, 32, x * 32.0 / N, (y / T) * 8.0 * T / N, 32, 8)
 			if s > 0.78 and not over:
 				v += 0.06
-			v += (wrap_noise(lat, 16, x * 2.0 / N, y * 2.0 / N) - 0.5) * 0.12
+			v += (wrap_noise(lat, 16, x * 2.0 / N, y * 2.0 / N, 2, 2) - 0.5) * 0.12
 			_put(img, x, y, v)
 	return img
 
@@ -94,15 +94,17 @@ static func linen() -> Image:
 static func canvas() -> Image:
 	var img := Image.create(N, N, true, Image.FORMAT_L8)
 	var lat := _lattice(53)
-	const T := 6
+	const THREADS := 42.0  # An even number of threads closes the alternating weave.
 	var patches := [Rect2i(28, 36, 74, 58), Rect2i(150, 140, 60, 80)]
 	for y in N:
 		for x in N:
-			var over := ((x / T + y / T) % 2) == 0
-			var thread := sin(PI * float((x if over else y) % T) / T)
+			var tx := x * THREADS / N
+			var ty := y * THREADS / N
+			var over := (int(tx) + int(ty)) % 2 == 0
+			var thread := sin(PI * fposmod(tx if over else ty, 1.0))
 			var v := 0.82 + 0.08 * thread
 			var g := wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
-				+ wrap_noise(lat, 16, x * 4.0 / N + 7.0, y * 4.0 / N + 2.0) * 0.4
+				+ wrap_noise(lat, 16, x * 4.0 / N, y * 4.0 / N, 4, 4, 7, 2) * 0.4
 			v += (g - 0.5) * 0.18
 			if g > 0.72:
 				v -= 0.08  # Grime.
@@ -176,7 +178,7 @@ static func brushed() -> Image:
 		streak.append(rng.randf_range(-0.05, 0.05))
 	for y in N:
 		for x in N:
-			var v := 0.86 + streak[y] + (wrap_noise(lat, 16, x * 2.0 / N, y * 16.0 / N) - 0.5) * 0.08
+			var v := 0.86 + streak[y] + (wrap_noise(lat, 16, x * 2.0 / N, y * 16.0 / N, 2, 16) - 0.5) * 0.08
 			if (x % 128) < 2:
 				v = 0.58  # Panel seam.
 			_put(img, x, y, v)
@@ -245,7 +247,7 @@ static func scale() -> Image:
 			var v := 0.98 - r * 0.22
 			if r > 0.66:
 				v = 0.66
-			v += (wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N) - 0.5) * 0.06
+			v += (wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N, 8, 8) - 0.5) * 0.06
 			_put(img, x, y, v)
 	return img
 
@@ -271,7 +273,7 @@ static func plates() -> Image:
 			var sy := mini(y % P, P - y % P)
 			var seam := mini(sx, sy)
 			var g := wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
-				+ wrap_noise(lat, 16, x * 4.0 / N + 3.0, y * 4.0 / N + 5.0) * 0.4
+				+ wrap_noise(lat, 16, x * 4.0 / N, y * 4.0 / N, 4, 4, 3, 5) * 0.4
 			var v := ArtDirection.DETAIL_MEAN + tone[row] + (g - 0.5) * 0.1
 			if seam < 2:
 				v *= 0.5
@@ -284,17 +286,21 @@ static func plates() -> Image:
 
 
 ## Value noise on an n x n lattice that wraps, so the texture tiles.
-static func wrap_noise(lat: PackedFloat32Array, n: int, x: float, y: float) -> float:
+## Wrap at the sampled span, which can be a smaller rectangle within the lattice.
+static func wrap_noise(lat: PackedFloat32Array, n: int, x: float, y: float,
+		span_x := 0, span_y := 0, start_x := 0, start_y := 0) -> float:
 	var ix := int(floor(x))
 	var iy := int(floor(y))
 	var fx := x - ix
 	var fy := y - iy
 	fx = fx * fx * (3.0 - 2.0 * fx)
 	fy = fy * fy * (3.0 - 2.0 * fy)
-	var x0 := posmod(ix, n)
-	var x1 := posmod(ix + 1, n)
-	var y0 := posmod(iy, n)
-	var y1 := posmod(iy + 1, n)
+	var w := span_x if span_x > 0 else n
+	var h := span_y if span_y > 0 else n
+	var x0 := start_x + posmod(ix, w)
+	var x1 := start_x + posmod(ix + 1, w)
+	var y0 := start_y + posmod(iy, h)
+	var y1 := start_y + posmod(iy + 1, h)
 	var a := lerpf(lat[y0 * n + x0], lat[y0 * n + x1], fx)
 	var b := lerpf(lat[y1 * n + x0], lat[y1 * n + x1], fx)
 	return lerpf(a, b, fy)

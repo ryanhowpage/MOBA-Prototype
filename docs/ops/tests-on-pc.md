@@ -41,8 +41,6 @@ variable `TESTS_ON_PC` is `true`.
   because the Astra lanes work on the same PC. `RELAY_TEST_THREADS=12` in `.env`
   gives them 12 of its 16 threads, but that saved only two minutes. Tests are silent.
 - On half the processor the whole suite takes about 24 minutes (measured Dec 22).
-- The check of the stream standings page is skipped there: the test only looks for
-  Chrome under its Linux names.
 - **PC off or busy?** Set `TESTS_ON_PC` to `false`: new runs go back to GitHub's
   machines, which then cost money.
 

@@ -20,6 +20,9 @@ const REACTOR_DIR := "res://art/reactor/"
 const BADGE := 48
 
 static var _cache := {}
+static var _sharp: ShaderMaterial
+## Headshots being read ahead (prefetch_portraits) and not yet drawn.
+static var _asked := {}
 
 
 ## The icon for one of `d`'s abilities: an AbilityData (found by its key) or
@@ -105,9 +108,31 @@ static func small(tex: Texture2D, side: int, part := Rect2(0, 0, 1, 1)) -> Textu
 	return _cache[key]
 
 
-## Voyager `d`'s 256 px broadcast headshot (art/portraits_broadcast/, made by
-## tools/champion_portraits with `-- broadcast`), for the broadcast draft
-## board; the 128 px portrait when there is none.
+## The material for a control that draws a large picture small, such as
+## broadcast_portrait() on a Voyager select card (ui/sharp_picture.gdshader).
+## Shared, so controls that use it still draw together.
+static func sharp_material() -> ShaderMaterial:
+	if _sharp == null:
+		_sharp = ShaderMaterial.new()
+		_sharp.shader = load("res://ui/sharp_picture.gdshader")
+	return _sharp
+
+
+## Starts reading every Voyager's 256 px headshot in the background, so that
+## Voyager select opens without a wait. The main menu calls it.
+static func prefetch_portraits() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for file in ResourceLoader.list_directory(BROADCAST_DIR):
+		var path := BROADCAST_DIR + file
+		if file.ends_with(".png") and not _asked.has(path) and not _cache.has("broadcast:" + file.get_basename()) \
+				and ResourceLoader.load_threaded_request(path) == OK:
+			_asked[path] = true
+
+
+## Voyager `d`'s 256 px headshot (art/portraits_broadcast/, made by
+## tools/champion_portraits with `-- broadcast`), for Voyager select and the
+## broadcast draft board; the 128 px portrait when there is none.
 static func broadcast_portrait(d: ChampionData) -> Texture2D:
 	if d == null:
 		return null
@@ -115,6 +140,10 @@ static func broadcast_portrait(d: ChampionData) -> Texture2D:
 	var key := "broadcast:" + id
 	if not _cache.has(key):
 		var path := BROADCAST_DIR + id + ".png"
+		if _asked.erase(path):
+			_cache[key] = ResourceLoader.load_threaded_get(path)
+			if _cache[key] != null:
+				return _cache[key]
 		_cache[key] = load(path) if id != "" and ResourceLoader.exists(path) else portrait(d)
 	return _cache[key]
 

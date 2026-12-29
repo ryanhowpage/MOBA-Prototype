@@ -711,13 +711,17 @@ func (s *service) export() (any, error) {
 	rows.Close()
 	teams := []map[string]any{}
 	for i, t := range list {
+		signup := i + 1
+		if final {
+			signup = int(t.finalSlot.Int64) // assigned in signup order before the draw
+		}
 		r := s.roster(t.ID)
 		var captain any
 		if len(r) > 0 {
 			captain = r[0].IGN
 		}
 		cut := min(len(r), rosterMin)
-		teams = append(teams, map[string]any{"id": t.ID, "name": t.Name, "tricode": t.Tricode, "color": t.Color, "logo": logoPath(t), "signup_order": i + 1, "stage1_draw": nullInt(t.draw), "captain": captain, "players": r[:cut], "subs": r[cut:], "checked_in": t.checkedIn.Valid})
+		teams = append(teams, map[string]any{"id": t.ID, "name": t.Name, "tricode": t.Tricode, "color": t.Color, "logo": logoPath(t), "signup_order": signup, "stage1_draw": nullInt(t.draw), "captain": captain, "players": r[:cut], "subs": r[cut:], "checked_in": t.checkedIn.Valid})
 	}
 	return map[string]any{"event": s.cup.cfg.Slug, "name": s.cup.cfg.Name, "final": final, "generated_at": isoTime(s.now().Unix()), "teams": teams}, nil
 }

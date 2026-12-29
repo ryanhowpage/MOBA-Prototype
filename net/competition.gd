@@ -55,10 +55,12 @@ var start_wins: Array = [0, 0, 0]
 var _event_args := {}
 var series_over := false
 var used_voyagers: Array = [[], [], []]
+var _launch_official = null
 var _official_override = null
 var official: bool:
 	get:
 		return draft_format == FORMAT_TOURNAMENT if _official_override == null else bool(_official_override)
+var _launch_fearless = null
 var _fearless_override = null
 var fearless: bool:
 	get:
@@ -70,6 +72,8 @@ var pause_budget := 300.0
 var pause_min := 30.0
 var password := ""
 var admin_password := ""
+var _admin_salt := ""
+var _admin_hash := ""  # of the password baked into this build
 var event_match := ""
 var first_team := -1
 ## Two-team tournaments: the team holding First Selection (0 or 1, -1 not
@@ -105,8 +109,10 @@ func read_arg(key: String, value: String) -> bool:
 			spectator_delay = clampf(value.to_float(), 0.0, 600.0)
 		"official", "no-official":
 			_official_override = key == "official"
+			_launch_official = _official_override
 		"fearless", "no-fearless":
 			_fearless_override = key == "fearless"
+			_launch_fearless = _fearless_override
 		"pauses":
 			pauses_always = true
 		"build-check":
@@ -154,20 +160,34 @@ static func clean_name(raw: String) -> String:
 	return out.strip_edges().left(MAX_NAME_LENGTH).strip_edges()
 
 
-## Applies the referee password baked into this build (the DEV server's
-## export reads it from a repository secret), unless --admin-password set one.
+## Applies the hash of the referee password baked into this build (the DEV
+## server's export reads the password from a repository secret), unless
+## --admin-password set one.
 func load_bundled_admin_password() -> void:
 	if admin_password != "" or not FileAccess.file_exists(ADMIN_FILE):
 		return
 	var cfg := ConfigFile.new()
 	if cfg.load(ADMIN_FILE) == OK:
-		admin_password = str(cfg.get_value("server", "admin_password", ""))
+		_admin_salt = str(cfg.get_value("server", "admin_salt", ""))
+		_admin_hash = str(cfg.get_value("server", "admin_hash", ""))
+
+
+static func password_hash(given: String, salt: String) -> String:
+	return (salt + given).sha256_text()
+
+
+func is_admin_password(given: String) -> bool:
+	if given == "":
+		return false
+	if admin_password != "":
+		return ReplayShare.key_matches(admin_password, given)
+	return ReplayShare.key_matches(_admin_hash, password_hash(given, _admin_salt))
 
 
 ## Who may join: "" for a player or spectator, "admin" for a referee, or
 ## "wrong" when the server has a password and `given` isn't it.
 func check_password(given: String) -> String:
-	if admin_password != "" and given == admin_password:
+	if is_admin_password(given):
 		return "admin"
 	if password != "" and given != password:
 		return "wrong"
@@ -177,6 +197,12 @@ func check_password(given: String) -> String:
 ## Wins a team needs to take the series.
 func wins_needed() -> int:
 	return ceili(series_length / 2.0)
+
+
+## Keep explicit launch options separate from temporary lobby choices.
+func reset_overrides() -> void:
+	_official_override = _launch_official
+	_fearless_override = _launch_fearless
 
 
 ## Applies lobby rules from a referee or the lobby leader: any of
@@ -191,7 +217,7 @@ func set_rules(rules: Dictionary) -> bool:
 	if rules.has("draft") and str(rules.draft) in FORMATS and str(rules.draft) != draft_format:
 		draft_format = str(rules.draft)
 		changed = true
-	if rules.has("series") and int(rules.series) in SERIES_LENGTHS and int(rules.series) != series_length:
+	if rules.get("series") is int and rules.series in SERIES_LENGTHS and rules.series != series_length:
 		series_length = int(rules.series)
 		reset_series()
 		changed = true
@@ -201,7 +227,7 @@ func set_rules(rules: Dictionary) -> bool:
 	if rules.get("fearless") is bool and rules.fearless != fearless:
 		_fearless_override = rules.fearless
 		changed = true
-	if rules.has("pauses") and bool(rules.pauses) != pauses_always:
+	if rules.get("pauses") is bool and rules.pauses != pauses_always:
 		pauses_always = bool(rules.pauses)
 		changed = true
 	if rules.has("team_names") and rules.team_names is Array:

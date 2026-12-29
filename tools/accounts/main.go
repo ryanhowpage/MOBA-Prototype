@@ -121,7 +121,13 @@ func (s *service) maintenance(ctx context.Context) {
 				e = s.dropOldChat(ctx)
 			}
 			if e == nil {
+				e = s.dropOldMessages(ctx)
+			}
+			if e == nil {
 				e = s.tidyDrafts(ctx)
+			}
+			if e == nil {
+				e = s.dropUnpaid(ctx)
 			}
 			if e == nil {
 				lastHour = hour
@@ -231,7 +237,7 @@ func run() error {
 			}
 		}
 	}()
-	server := &http.Server{Addr: *addr, Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
+	server := &http.Server{Addr: *addr, Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 	errs := make(chan error, 2)
 	var challengeServer *http.Server
 	if *addr != "" {

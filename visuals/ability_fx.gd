@@ -312,13 +312,16 @@ static func cast(ev: Dictionary) -> void:
 	var own: Array = _own_pictures.get(st.get_slice(":", 0), [])
 	if not own.is_empty() and _own_fx(own[0].bind(ev, u, rec), ev, u, rec):
 		return
-	var origin: Vector3 = u.global_position
+	var origin: Vector3 = cast_origin(ev, u) if ak == "blink" and not str(ev.get("st", "")).begins_with("spell:") else u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
 	if root == null:
 		return
 	cast_form(root, rec, _scale(u))
 	var kit := FxKit.for_rec(rec)
 	if kit != null:
+		# A redacted forward blink still has its takeoff, never a fallback arrival.
+		if ak == "blink" and not ev.has("px") and rec.ground in ["signal_jump", "blink_door", "starfall"]:
+			return
 		kit.acted(ev, u, root, rec)
 		if not kit.plain:
 			if ak in ["dash", "engage_dash", "ally_dash", "ram"]:
@@ -580,6 +583,9 @@ static func passive(ev: Dictionary) -> void:
 	if EpochFx.on_passive(ev, null):
 		return
 	var u = ev.get("unit")
+	if GeyserFx.is_ground_event(ev):
+		GeyserFx.on_passive(ev, u)
+		return
 	# Coupler's victim-side events draw on the victim, even with Coupler
 	# unseen (online he may not exist on this client yet).
 	if CouplerFx.is_target_passive(ev):
@@ -1197,6 +1203,12 @@ static func dress_shot(shot) -> void:
 	var gun := not front and GunShots.has_gun(shot.caster)
 	if gun:
 		GunShots.from_muzzle(shot, look, shot.caster)
+	if shot.talent_pierce:
+		PierceFx.dress(look, rec, w)
+	if shot.hits > 1:
+		var punch := PierceFx.Punch.new()
+		punch.rec = rec
+		shot.add_child(punch)
 	# Its footprint on the ground: a streak as wide as what it hits.
 	var streak := ShotStreak.new()
 	streak.shot = shot
@@ -1531,6 +1543,8 @@ static func _summit_kit(rec: Dictionary) -> FxKit:
 ## The Summit-only methods are outside ToneKit's normal dispatch. Only
 ## recolor the base kit. A custom kit supplies its own colors.
 static func _draw_summit(rec: Dictionary, piece: StringName, args: Array) -> void:
+	if rec.has("skin_form"):
+		args[0].set_meta("skin_form", rec.skin_form)
 	var kit := _summit_kit(rec)
 	var wrapped := FxKit.for_rec(rec)
 	var skin: SkinKit = wrapped.skin if wrapped is ToneKit and kit == FxKit.of("summit") else null
@@ -1592,6 +1606,7 @@ static func summit_rockfall_mark(area) -> void:
 	s["pos"] = Vector3(0, 2.2, 0)
 	s["amount"] = clampi(int(r * 6.0), 12, 30)
 	particles(mark, s)
+	mark.refresh()
 	var tree := mark.get_tree()
 	if tree == null:
 		return
@@ -1860,6 +1875,7 @@ static func summit_peak_mark(area) -> void:
 	mark.shadow = shadow
 	var own := _still_ring(mark, Vector3(0, 0.03, 0), Game.team_color(area.team), r, 0.03)
 	mark.own_ring = own
+	mark.refresh()
 
 
 ## Peak Drop's landing: an axe-first impact that drives a ring of snowcapped
@@ -2179,14 +2195,13 @@ static func singularity_drag(parent: Node3D, rec: Dictionary, r: float, delay: f
 ## hook's hit (impact), so it plays online for puppets too; Astra's code may
 ## also call it directly, but only once per catch.
 static func gravity_hook_pull(caster, target) -> void:
-	if not _ok(caster) or not _ok(target):
+	if not _ok(target):
 		return
 	var rec := FxCatalog.recipe("monolith:E", "hook", caster)
-	var lunge := FxCatalog.recipe("monolith:E/lunge", "hook", caster)
 	var tsc := _scale(target)
-	var csc := _scale(caster)
 	# The taut line, a hard flash where it bit, and a ring folding in on them.
-	StrandFx.cord(caster, target, 0.45, StrandFx.tint(rec.color), [], 0.42)
+	if viewer_sees(caster):
+		StrandFx.cord(caster, target, 0.45, StrandFx.tint(rec.color), [], 0.42)
 	var bite := spawn_root(target.global_position + Vector3(0, 1.0 * tsc, 0), 0.8)
 	if bite != null:
 		flash(bite, Vector3.ZERO, rec.accent, 1.2 * tsc, 0.2)
@@ -2218,6 +2233,10 @@ static func gravity_hook_pull(caster, target) -> void:
 		t2["amount"] = 18
 		particles(pull, t2)
 		pull.add_child(sprite(Color(rec.color, 0.8), 1.1 * tsc, "dot", Vector3.ZERO))
+	if not viewer_sees(caster):
+		return
+	var csc := _scale(caster)
+	var lunge := FxCatalog.recipe("monolith:E/lunge", "hook", caster)
 	# The lunge: Monolith's own trail for the short dive toward the target.
 	var dive := Follow.new()
 	dive.target = caster
@@ -2685,7 +2704,7 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 
 
 ## Builds a CPUParticles3D from a spec (NpcFx._emit keys, plus the sprite
-## kinds in SPRITES and "spin") under `parent`.
+## kinds in SPRITES, "spin" and a start "delay" in seconds) under `parent`.
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var kind: String = s.get("tex", "dot")
 	s = s.duplicate()
@@ -2702,6 +2721,11 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 		p.angle_max = 360.0
 		p.angular_velocity_min = -240.0
 		p.angular_velocity_max = 240.0
+	var delay := float(s.get("delay", 0.0))
+	if delay > 0.0 and p.emitting:
+		p.emitting = false
+		p.ready.connect(func():
+			p.create_tween().tween_callback(p.restart).set_delay(delay), CONNECT_ONE_SHOT)
 	if parent != null:
 		parent.add_child(p)
 	return p
@@ -2932,6 +2956,11 @@ class DashWatch extends RefCounted:
 ## Keep the local estimate for older events and isolated effect stages.
 static func cast_landing(ev: Dictionary, fallback: Vector3) -> Vector3:
 	return Vector3(ev.land_x, 0.0, ev.land_z) if ev.has("land_x") and ev.has("land_z") else fallback
+
+
+## The teleport snapshot may have moved the puppet before its cast arrives.
+static func cast_origin(ev: Dictionary, u) -> Vector3:
+	return Vector3(ev.get("x", u.global_position.x), 0.0, ev.get("z", u.global_position.z))
 
 
 ## Where a blink lands, on the deck. Cast from where the event says: online, a
@@ -3493,6 +3522,9 @@ class SummitMark extends Node3D:
 	var own_ring: MeshInstance3D
 
 	func _process(_delta: float) -> void:
+		refresh()
+
+	func refresh() -> void:
 		if area == null or not is_instance_valid(area):
 			return
 		visible = not area._fired and Game.viewer_sees_landing(area.team, area.global_position)

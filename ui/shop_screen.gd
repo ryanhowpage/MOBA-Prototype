@@ -1,9 +1,10 @@
 class_name ShopScreen
 extends AccountSideScreen
 ## The main menu's Shop for cosmetics: this week's picks, every skin on its
-## model, and titles, banners, ward looks and map looks. Skins are bought with
-## Credits, which are only earned by playing; nothing here takes money. The
-## in-match item shop is ui/shop_panel.gd, another thing.
+## model, and titles, banners, ward looks and map looks. Basic skins are bought
+## with Credits, which are only earned by playing. Higher tiers cost money where
+## they are sold, paid on PayPal's page in the browser. The in-match item shop
+## is ui/shop_panel.gd, another thing.
 
 signal collection_pressed
 

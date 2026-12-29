@@ -1,5 +1,7 @@
 extends Node3D
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
@@ -21,6 +23,13 @@ func run() -> void:
 	wraps()
 	recalls()
 	transitions()
+	if not Held.out("torque"):
+		dragon_recall()
+	print("RESULT failures ", failures)
+	get_tree().quit(int(failures > 0))
+
+
+func dragon_recall() -> void:
 	var dragon := make("torque_drill_dragon")
 	var bit: Node3D = dragon.get("_bit")
 	var peak := 0.0
@@ -33,8 +42,6 @@ func run() -> void:
 			peak = maxf(peak, rad_to_deg(old.angle_to(bit.quaternion)))
 	check(peak < 42.0, "E118 Drill Dragon recall through idle brake (%.1f degrees)" % peak)
 	dragon.free()
-	print("RESULT failures ", failures)
-	get_tree().quit(int(failures > 0))
 
 
 func make(id: String, form := 1) -> ChampionModel:
@@ -130,6 +137,8 @@ func transitions() -> void:
 		["truss_master_builder", 3, "_castle_top", -1],
 		["truss_master_builder", 3, "_towers", 0],
 	]:
+		if row[0] == "torque_drill_dragon" and Held.out("torque"):
+			continue
 		var m := make(row[0], row[1])
 		var part: Node3D = m.get(row[2]) if row[3] < 0 else m.get(row[2])[row[3]]
 		var peak := 0.0

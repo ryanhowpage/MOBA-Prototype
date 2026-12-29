@@ -6,9 +6,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const read = path => fs.readFileSync(__dirname + '/' + path, 'utf8').replaceAll('\r\n', '\n');
 
-function worker() {
+function worker(stores = new Map()) {
   const scope = 'https://example.invalid/tools/';
-  const stores = new Map(), listeners = {}, downloads = [];
+  const listeners = {}, downloads = [];
   let files, failure, drops = 0;
   const caches = {
     async open(name) {
@@ -30,7 +30,7 @@ function worker() {
   };
   const ctx = {
     self: {registration: {scope}, addEventListener(type, fn) { listeners[type] = fn; }},
-    caches, URL, Response, crypto: webcrypto,
+    caches, URL, Response, TextEncoder, crypto: webcrypto,
     async fetch(url) {
       const path = String(url.url || url).slice(scope.length);
       downloads.push(path);
@@ -243,3 +243,27 @@ for (const action of ['drag', 'add']) {
     assert.equal(list.at(-1).plan, undefined);
   });
 }
+
+test('another worker can republish different files at the same commit', async () => {
+  const stores = new Map(), a = worker(stores), b = worker(stores);
+  a.publish('one', {'a/index.html': 'first'});
+  await a.sync();
+  assert.equal(await a.page('a/'), 'first');
+  b.publish('one', {'a/index.html': 'first', 'b/index.html': 'second'});
+  await b.sync();
+  assert.equal(await a.page('b/'), 'second');
+});
+
+test('hard reload can sync through an active registration without a controller', async () => {
+  const html = read('web/index.html');
+  const active = {postMessage(message, [port]) {
+    assert.equal(message, 'sync');
+    port.onmessage({data: {ok: true, result: 'synced'}});
+  }};
+  const ctx = {
+    navigator: {serviceWorker: {controller: null, register: async () => ({active})}},
+    MessageChannel: class { constructor() { this.port1 = this.port2 = {}; } }
+  };
+  vm.runInNewContext(html.slice(html.indexOf('let installing'), html.indexOf('async function syncPages')), ctx);
+  assert.equal(await ctx.ask('sync'), 'synced');
+});

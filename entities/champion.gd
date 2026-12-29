@@ -388,6 +388,9 @@ var _dash_arrive := Callable()
 var dash_step := Callable()
 var _dash_heal: AbilityData
 var _dash_healed_units := {}
+## The ability whose dash hits the enemies it passes through (Glass's Slipstream).
+var _dash_hit: AbilityData
+var _dash_hit_units := {}
 ## Frost Shell (expire_slow_pct): the shield ability and when its chill pulses.
 var frost_shell: AbilityData = null
 var frost_shell_at := 0.0
@@ -1109,6 +1112,8 @@ func _apply_xray() -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell or mi.layers == 0:
 			continue
+		if HoverOutline.body_material(mi) is ShaderMaterial:
+			continue
 		mi.material_overlay = _xray_mats[col]
 
 
@@ -1160,6 +1165,14 @@ func shark_kit() -> SharkbiteKit:
 
 
 var _airlock_view_left := 0.0
+
+func _tick_status(delta: float) -> bool:
+	var can_act := super._tick_status(delta)
+	# Resolve Deep Dive after stasis releases targetability, including on its final frame.
+	if shark != null and shark.dive_a != null and alive and not in_stasis():
+		shark.land_dive(self)
+	return can_act
+
 
 func _process(delta: float) -> void:
 	if Game.presentation and not puppet:
@@ -2429,6 +2442,9 @@ func cast(key: String, target_point: Vector3) -> bool:
 		if AbilityRunner.why_no_target(self, inactive_abilities[key], target_point) != "":
 			return false
 		shark.surface(self)
+		# Surfacing can trigger a parry or lethal retaliation.
+		if not can_cast(key):
+			return true
 	var a: AbilityData = abilities[key]
 	# The surface burst killed the only target: Jarvis is out, Last Bite stays ready.
 	if surfacing and a.kind == "last_bite" and SharkbiteKit.bite_target(self, target_point, a.cast_range) == null:
@@ -2778,6 +2794,8 @@ func why_cannot_spell(index: int) -> String:
 	if Game.match_time < s.usable_from:
 		return "%s unlocks at %d:%02d" % [s.display_name, int(s.usable_from) / 60, int(s.usable_from) % 60]
 	if s.kind == "revive":
+		if Game.is_eliminated(team):
+			return "Your team has been eliminated"
 		return "" if not alive else "Revive works only while you're dead"
 	if not alive:
 		return "You're dead"
@@ -2840,7 +2858,7 @@ func start_spell_cooldown(index: int) -> void:
 
 ## Revive: back to life in the fountain at once.
 func revive_now() -> void:
-	if alive:
+	if alive or Game.is_eliminated(team):
 		return
 	respawn_left = 0.0
 	_respawn()
@@ -3433,11 +3451,13 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
-func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null) -> void:
+func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null, hit_ability: AbilityData = null) -> void:
 	klaxon_charge = null
 	_leap_left = 0.0
 	_dash_heal = heal_ability
 	_dash_healed_units.clear()
+	_dash_hit = hit_ability
+	_dash_hit_units.clear()
 	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
 		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
@@ -3660,6 +3680,12 @@ func _tick_dash(delta: float) -> void:
 			_heal_on_dash_path(before)
 			_dash_heal = null
 			_dash_healed_units.clear()
+		if _dash_hit != null:
+			_hit_on_dash_path(before)
+			if not dashing:
+				return
+			_dash_hit = null
+			_dash_hit_units.clear()
 		dashing = false
 		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
 		ReactorPage.on_self_moved(self, Game.flat_dist(_dash_from, global_position))
@@ -3671,9 +3697,29 @@ func _tick_dash(delta: float) -> void:
 		global_position += to / d * step
 		if _dash_heal != null:
 			_heal_on_dash_path(before)
+		if _dash_hit != null:
+			_hit_on_dash_path(before)
+			if not dashing:
+				return
 		face_point(_dash_target)
 		if dash_step.is_valid():
 			dash_step.call()
+
+
+## Hits each enemy the dash passed since `before`, once per dash. A hit can end
+## the dash (reflected damage kills), so callers check `dashing` afterwards.
+func _hit_on_dash_path(before: Vector3) -> void:
+	var a := _dash_hit
+	var base := AbilityRunner.scaled_damage(self, a)
+	for u in Game.enemies_of(team).duplicate():
+		if not (is_instance_valid(u) and u.alive and u.targetable) or u.is_structure or u.is_ward or _dash_hit_units.has(u):
+			continue
+		if AbilityRunner._seg_dist(before, global_position, u.global_position) > a.width * 0.5 + u.radius:
+			continue
+		_dash_hit_units[u] = true
+		AbilityRunner.hit(self, u, base, a)
+		if not dashing:
+			return
 
 
 func _heal_on_dash_path(before: Vector3) -> void:
@@ -4683,6 +4729,8 @@ func _on_stasis() -> void:
 	dashing = false
 	_dash_heal = null
 	_dash_healed_units.clear()
+	_dash_hit = null
+	_dash_hit_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 
@@ -4705,7 +4753,7 @@ func _tick_slow_aura(delta: float) -> void:
 		var elapsed := float(_aura_exposure.get(e, -1.0))
 		var now := elapsed + delta if elapsed >= 0.0 else 0.0
 		var tier := mini(floori(now + 0.00001), p.slow_aura_steps)
-		if e.is_champion and (elapsed < 0.0 or tier > floori(elapsed + 0.00001)):
+		if e.is_champion and (elapsed < 0.0 or tier > floori(elapsed + 0.00001)) and Game.can_see(team, e):
 			Game.emit_fx("passive", self, null, {"effect": "horizon_tick_%d" % (tier + 1), "target": e})
 		_aura_exposure[e] = now
 		e.proximity_slows[self] = p.slow_pct + tier * p.slow_aura_step
@@ -4751,6 +4799,8 @@ func cancel_dash() -> void:
 	_leap_left = 0.0
 	_dash_heal = null
 	_dash_healed_units.clear()
+	_dash_hit = null
+	_dash_hit_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 
@@ -5022,6 +5072,8 @@ func _on_death(killer) -> void:
 	dashing = false
 	_dash_heal = null
 	_dash_healed_units.clear()
+	_dash_hit = null
+	_dash_hit_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 	phase_until = 0.0

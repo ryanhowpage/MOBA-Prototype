@@ -211,7 +211,8 @@ async def run_step(bot, g: discord.Guild, step: dict) -> str:
             r = await g.create_role(name=step["name"], reason="Relay Keeper layout", **kw)
             return f"role {r.name} created"
         if "color" in step or "hoist" in step or "mentionable" in step:
-            await r.edit(reason="Relay Keeper layout", **kw)
+            changes = {k: v for k, v in kw.items() if ("color" if k == "colour" else k) in step}
+            await r.edit(reason="Relay Keeper layout", **changes)
             return f"role {r.name} updated"
         return f"role {r.name} exists"
     raise ValueError(f"unknown step {do!r}")

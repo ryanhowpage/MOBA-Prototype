@@ -61,8 +61,22 @@ settings next to itself, starts the game with `-- --spectator`, which opens on
 live matches and replays (`core/spectator_app.gd`, `ui/spectator_home.gd`), and
 updates itself from `spectator/latest.json`. It opens only builds whose manifest
 lists the `spectator` feature (`build_features` in `tools/launcher_publish.py`);
-Main does not until Ryan opens LIVE to casters. Raise `SpectatorVersion` in
-`flavor.go` to publish a new one; `Version` is the launcher's and stays as it is.
+Main does not until Ryan opens LIVE to casters. Publishing it is on
+hold until Ryan opens the new app to casters: `publish-launcher-app.yml` says how.
+After that, raise `SpectatorVersion` in `flavor.go` to publish a new one;
+`Version` is the launcher's and stays as it is.
+
+The Spectator is also the stream app: built with `-tags studio` it carries
+`stream/` (see its README) and its window shows that package's page
+(`studio_windows.go`), with the launcher's part bound in. It has two modes.
+**Cast** runs the stream of a match you spectate. **Play** runs the stream of
+your own matches and of work on the game, as the Relay Stream app did. Play
+shows only on a PC where Relay Stream was used, or when the app was started once
+with `-play`; everybody else sees only Cast.
+
+To try a build before it is published, run `./build.sh test`: the copy
+is called "Test Copy" and never replaces itself with the published app. Put
+it next to the installed `RelaySpectator.exe` to use the same games.
 
 ## The Relay Replays
 
@@ -248,9 +262,10 @@ The window is an HTML page (`ui.html`) shown through Microsoft Edge WebView2,
 which comes with Windows 10 and 11. On a PC without it the launcher offers
 Microsoft's installer. The page is laid out at 1120x680 and zoomed to the
 window, which follows the Windows display scale and shrinks on small screens.
-`page.go` writes the files in `assets/` into the page: Latin subsets of the
-game's fonts (made with `pyftsubset` from `art/fonts/`), the logo, and the art
-shown when a build has no pictures of its own.
+`page.go` writes these files into the page: from `shared/`, Latin subsets of the
+game's fonts (made with `pyftsubset` from `art/fonts/`) and `page.js`, the
+news, account and crash question code that the Spectator's page loads too; from
+`assets/`, the logo and the art shown when a build has no pictures of its own.
 
 To try a launcher before it is released, run `RelayLauncher.exe -preview`: it
 skips updating itself to the published one.

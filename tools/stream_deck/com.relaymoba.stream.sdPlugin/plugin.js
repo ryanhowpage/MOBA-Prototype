@@ -1,9 +1,9 @@
 "use strict";
-// Relay Stream's Stream Deck plugin. Stream Deck starts this file and talks to
-// it over a WebSocket; this file asks the Relay Stream app on the same PC what
-// is going on and tells it what a key press should do. The caster keys (ids
-// that begin with "cast") do the same with The Relay Spectator
-// (core/caster_deck.gd in the game). It never talks to anything else.
+// The Stream Deck plugin. Stream Deck starts this file and talks to it over a
+// WebSocket; this file asks the stream app on the same PC (launcher/stream)
+// what is going on and tells it what a key press should do. The caster keys
+// (ids that begin with "cast") do the same with the game while it is casting
+// (core/caster_deck.gd). It never talks to anything else.
 const fs = require("node:fs");
 const path = require("node:path");
 const dgram = require("node:dgram");
@@ -16,6 +16,7 @@ const HOLD_MS = 1000;
 const ANSWER_MS = 500; // how long the Spectator has to answer a press
 const isCast = id => id.startsWith("cast");
 const SCENES = new Set(["starting", "gameplay", "claude", "both", "demo", "tools", "break", "ending"]);
+const PLAY_ONLY = new Set([...SCENES, "match", "clip", "step"]); // nothing to show or do in Cast mode
 
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^-+/, "")] = process.argv[i + 1];
@@ -41,7 +42,7 @@ function castFace(id, s) {
     case "castrecent": return replays;
     case "castspeed": return s.speed ? { status: s.speed } : replays;
     case "castback": return s.on_air ? { status: "Replay On", back: COLOR.red } : { status: s.live ? "Live" : "Not Live", dim: true };
-    case "castteam": case "castplayer": case "castduel": case "castdamage": case "castgold":
+    case "castteam": case "castplayer": case "castduel": case "castdamage": case "castgold": case "castsources":
       if (s.graphic === undefined) return { status: "Update The App", dim: true };
       if (s.graphic === id.slice(4)) return { status: s.graphic_left ? `${s.graphic_left} s Left` : "Kept Up", back: COLOR.on };
       return s.match_over ? { status: "Match Over", dim: true } : {};
@@ -87,6 +88,7 @@ function answered(press, ok) {
 // What a key looks like now, for svg() in face.js.
 function face(id, s) {
   if (!s) return { status: "App Closed", dim: true };
+  if (s.mode === "cast" && PLAY_ONLY.has(id)) return { status: "Casting", dim: true };
   const match = s.game.info && s.game.info.match;
   if (id === "match") {
     const me = match && match.me;
@@ -139,11 +141,19 @@ async function tell(action, value = "") {
   if (!answer.ok) throw new Error(answer.error);
 }
 
-// The app notes where it is each time it runs.
+// The app notes where it is each time it runs. Relay Stream is the older app,
+// for a PC that doesn't have the new one yet.
+function findApp() {
+  for (const [folder, name] of [["RelaySpectator", /^relayspectator.*\.exe$/i], ["RelayStream", /^relaystream.*\.exe$/i]]) {
+    try {
+      const exe = fs.readFileSync(path.join(process.env.LOCALAPPDATA || "", folder, "app-path.txt"), "utf8").trim();
+      if (name.test(path.basename(exe)) && fs.existsSync(exe)) return exe;
+    } catch {} // that app never ran here
+  }
+  throw new Error("The app was not found. Open it once by hand");
+}
 function openApp() {
-  const file = path.join(process.env.LOCALAPPDATA || "", "RelayStream", "app-path.txt");
-  const exe = fs.readFileSync(file, "utf8").trim();
-  if (path.basename(exe).toLowerCase() !== "relaystream.exe" && !/^relaystream.*\.exe$/i.test(path.basename(exe))) throw new Error("Not the app: " + exe);
+  const exe = findApp();
   spawn(exe, { detached: true, stdio: "ignore" }).on("error", e => log(e)).unref();
 }
 
@@ -153,15 +163,17 @@ async function press(id) {
   if (state.obs === "closed") return tell("start_obs");
   if (SCENES.has(id)) return tell("scene", NAMES[id]);
   if (id === "mic" || id === "game") return tell("sound", id);
-  return tell(id === "step" ? "next_step" : id);
+  await tell(id === "step" ? "next_step" : id);
+  return id === "clip";
 }
 
 const log = e => send({ event: "logMessage", payload: { message: String(e && e.message || e) } });
 
 async function run(context, id) {
   try {
-    await press(id);
-    if (id === "clip" && state) send({ event: "showOk", context });
+    // Hidden multi-action keys can outlive the visible-key polling loop.
+    if (!keys.has(context)) await look();
+    if (await press(id)) send({ event: "showOk", context });
   } catch (e) {
     log(e);
     send({ event: "showAlert", context });

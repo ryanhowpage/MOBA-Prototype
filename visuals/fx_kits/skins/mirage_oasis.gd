@@ -19,8 +19,8 @@ const PALM := Color("2FA893")
 var now := 0
 
 
-func _form(rec: Dictionary) -> void:
-	now = clampi(int(rec.get("skin_form", 1)), 1, 3) - 1
+func bind_skin_form(form: int) -> void:
+	now = form - 1
 
 
 ## Hot air in this form's colors.
@@ -93,7 +93,6 @@ func _grow(root: Node3D, sc: float, big := 1.0) -> void:
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
-	_form(rec)
 	super(root, rec, sc)
 	match rec.ground:
 		"heat_haze", "twinned", "heat_fade":
@@ -108,7 +107,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
-	_form(rec)
 	if rec.ground == "twinned":
 		rec["quiet"] = true
 		var at := AbilityFx.spawn_root(_between(u), 1.3)
@@ -131,7 +129,6 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 
 
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	_form(rec)
 	_veil(root, [[0.7 * sc, 2.2 * sc, 0.0, 0.75], [1.0 * sc, 1.1 * sc, 0.1, 0.5]], life + 0.3)
 	var dust: Color = DRY[1] if now == 0 else POOL[2]
 	AbilityFx.particles(root, {"tex": "smoke" if now == 0 else "dot", "col": Color(dust, 0.4 if now == 0 else 0.8), "add": now > 0, "ring": [0.2, 0.6 * sc], "pos": Vector3(0, 0.15, 0), "amount": 16 + 4 * now, "life": 0.7,
@@ -159,7 +156,6 @@ func vanish(root: Node3D) -> void:
 func dress(dome, root: Node3D, rec: Dictionary) -> bool:
 	if not dome is VisionDome:
 		return false
-	_form(rec)
 	var r: float = dome.radius
 	var last := maxf(dome.duration, 0.4)
 	_veil(root, [[r * 0.97, 1.5, 0.0, 0.8]], last, 30.0)
@@ -190,7 +186,6 @@ func dress(dome, root: Node3D, rec: Dictionary) -> bool:
 ## Basic attack: a spark of the lantern in blown dust, then in a twist of
 ## water, then a small gold star with both round it.
 func bolt(node: Node3D, rec: Dictionary, _u) -> void:
-	_form(rec)
 	OrbFx.hang(node, OrbFx.SUN, LINE[0] if now == 0 else LINE[2], [[Vector3(0, 0, 0.2), 0.13 + 0.03 * now, 0.0]], HandShots.FLIGHT, {"boil": 1.0, "reach": 2.2})
 	HandShots.streak(node, LINE[now], 1.0 + 0.15 * now, 0.34, Vector3(0, 0, 0.2))
 	for i in 1 + now:
@@ -199,13 +194,11 @@ func bolt(node: Node3D, rec: Dictionary, _u) -> void:
 
 
 func loose(at: Node3D, rec: Dictionary, _u) -> void:
-	_form(rec)
 	for i in 1 + mini(now, 1):
 		HandShots.hoop(at, LINE[now], 0.32 + 0.12 * i, 0.28, 0.1 + 0.12 * i)
 
 
 func landed(root: Node3D, rec: Dictionary, _u) -> void:
-	_form(rec)
 	if now == 0:
 		PuffFx.burst(root, DRY[0], DRY[1], HandShots.puffs(6, 0.32, 1.5, 0.7), 0.45, 0.4, {"dense": 0.15})
 	else:
@@ -215,7 +208,6 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 
 ## They have walked in through a wall. The palace wavers once, and it is air.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_form(rec)
 	_veil(root, [[0.7 * sc, 2.6 * sc, 0.0, 1.1], [1.1 * sc, 1.7 * sc, 0.07, 0.7]], 1.2)
 	_sand(root, 7, 0.5 * sc, 0.7 * sc, 0.7)
 	if now > 0:
@@ -226,15 +218,12 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## The water dries up as they reach for it. When the leaf is down, dust turns once round
 ## where it lay.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	_form(rec)
 	var form := now
 	MomentKit.later(root, DRIES, func() -> void:
-		now = form
 		if form > 0:
 			_ripples(root, 1.0 * sc, 3)
 		_veil(root, [[0.7 * sc, 1.9 * sc, 0.0, 0.8]], 0.9))
 	MomentKit.later(root, AFTER, func() -> void:
-		now = form
 		PuffFx.burst(root, DRY[0], DRY[1], PuffFx.ring(9, 0.6 * sc, 0.6 * sc, -0.3, 0.4), 1.1, 0.4, {"dense": 0.15})
 		_devil(root, 0.7 * sc, 0.9 * sc, 1.1))
 	return true

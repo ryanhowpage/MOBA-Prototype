@@ -2,6 +2,7 @@
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -50,7 +51,7 @@ class EvaluationTests(unittest.TestCase):
         bridge.observation_space = {"obs": SimpleNamespace(shape=(1,))}
         bridge.action_spaces = [{"order": object()}]
         bridge.begin.return_value = dict(obs_names=["x"], actions=["a", "b"], obs=[{"obs": [0]}]*2)
-        pairs = [f"{blue},{red}" for blue in ev.ROSTER for red in ev.ROSTER]
+        pairs = [f"{blue},{red}" for blue in ev.ROSTER[:6] for red in ev.ROSTER[:6]]
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / "snapshot-1.json").write_text(fixture(), encoding="utf8")
             for share in (0., 0.3, 1.):
@@ -233,6 +234,44 @@ class EvaluationTests(unittest.TestCase):
         self.assertGreater(float(layers[2].weight.grad.abs().sum()), 0)
         self.assertEqual(set(networks(model)), {"actor", "critic"})
 
+    def test_pre_warmup_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            runner = run_training.Runner(SimpleNamespace(work=work, steps=700))
+            runner.save(run=tmp, envs=2)
+            with zipfile.ZipFile(work / "latest.zip", "w") as save:
+                save.writestr("data", json.dumps(dict(num_timesteps=700)))
+            with patch.object(run_training.subprocess, "Popen") as launch:
+                runner.train()
+                launch.assert_not_called()
+            self.assertTrue(runner.state["trained"])
+            (work / "latest.zip").replace(work / "previous.zip")
+            (work / "latest.zip").write_bytes(b"truncated")
+            self.assertEqual(runner.steps(), 700)
+
+    def test_report_retries_bad_eval_and_skips_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            sweep = run_sweep.Sweep(SimpleNamespace(work=work, publish=work, jobs=1, only=None,
+                                                    variants=run_sweep.HERE / "sweep.json"))
+            sweep.variants = [dict(name="a"), dict(name="b")]
+            data = json.dumps(dict(games=[dict(opponent="rule", reason="limit", policy=dict(deaths=0, kills=1, gold=9),
+                                               rival=dict(gold=4))],
+                                   rule_farming=dict(Overall=dict(policy=2, rival=1))))
+            for name in ("a", "b"):
+                (work / name).mkdir()
+                (work / name / "status.json").write_text('{"stage":"done"}')
+                (work / name / "eval-trained.json").write_text(data if name == "a" else "{")
+            board = work / "leaderboard.json"
+            with patch.object(run_sweep, "summary", wraps=run_sweep.summary) as summarize:
+                sweep.report({})
+                self.assertEqual(len(json.loads(board.read_text())["rows"]), 1)
+                (work / "b/eval-trained.json").write_text(data)
+                sweep.report({})
+                self.assertEqual(len(json.loads(board.read_text())["rows"]), 2)
+                sweep.report({})
+                self.assertEqual(summarize.call_count, 2)
+
     def test_sweep_variants(self):
         variants = run_sweep.load_variants(run_sweep.HERE / "sweep.json")
         with tempfile.TemporaryDirectory() as tmp:
@@ -265,6 +304,11 @@ class EvaluationTests(unittest.TestCase):
             bad.write_text('[{"name": "x", "reward": {"towr": 1}}]')
             with self.assertRaises(SystemExit):
                 run_sweep.load_variants(bad)
+
+    def test_default_pairs_cover_the_roster(self):
+        self.assertLessEqual(len(ev.EVAL_PAIRS), 78)
+        for side in (0, 1):
+            self.assertEqual({pair.split(",")[side] for pair in ev.EVAL_PAIRS}, set(ev.ROSTER))
 
     def test_farming_rates(self):
         def row(side, seconds, cs, enemy_cs):
@@ -306,7 +350,8 @@ class EvaluationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.json"
             path.write_text(fixture(), encoding="utf8")
-            args = SimpleNamespace(pairs=ev.PAIRS, policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None)
+            pairs = [f"{blue},{red}" for blue in ev.ROSTER[:6] for red in ev.ROSTER[:6]]
+            args = SimpleNamespace(pairs=pairs, policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None)
             report = ev.evaluate(args)
             args.seeds = 1
             args.pairs = ["rivet,rivet", "payload,rivet"]
@@ -316,7 +361,7 @@ class EvaluationTests(unittest.TestCase):
                              {("rivet", "rivet"), ("payload", "rivet")})
         self.assertIn("No finishers", ev.markdown(early))
         self.assertIn("At 10 minutes", ev.markdown(report))
-        expected = 3 * 2 * (len(ev.PAIRS) + len(ev.ROSTER))
+        expected = 3 * 2 * (36 + 6)
         self.assertTrue(all(g["blue"] == g["red"] for g in report["games"] if g["opponent"] == "self"))
         self.assertEqual(len(report["games"]), expected)
         self.assertEqual(len({(g["blue"], g["red"], g["side"], g["opponent"], g["seed"])

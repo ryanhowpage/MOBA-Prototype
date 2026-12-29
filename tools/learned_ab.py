@@ -120,7 +120,8 @@ def main():
                           for r in rows if "error" in r["game"]])
     (args.out / "ab.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf8")
     (args.out / "ab_report.md").write_text(markdown(report), encoding="utf8")
-    log.unlink(missing_ok=True)
+    if not report["errors"]:
+        log.unlink(missing_ok=True)
     return int(bool(report["errors"]))
 
 

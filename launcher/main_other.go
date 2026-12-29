@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !studio
 
 // Off Windows the launcher has no window: it runs the same update logic from
 // the command line, which is how the tests drive it.

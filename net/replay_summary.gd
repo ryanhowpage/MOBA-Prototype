@@ -4,9 +4,9 @@ extends RefCounted
 ## (map, teams, build, when) and, from the end of the recording, how long the
 ## match was and who won. Reading one unpacks only its last few chunks.
 
-## The results come at most this many chunks (ReplayRecorder.CHUNK_SECONDS)
-## before the end of the file.
-const LAST_CHUNKS := 24
+## A delayed viewer can extend the results phase by up to ten minutes.
+## Retain only offsets so the extra window does not pin compressed snapshots.
+const LAST_CHUNKS := 24 + int(600.0 / ReplayRecorder.CHUNK_SECONDS)
 
 
 ## The file's header with "seconds", "winner" (-1: the recording stopped before
@@ -17,17 +17,22 @@ static func read(path: String) -> Dictionary:
 	var out := _header(f)
 	if out.is_empty():
 		return {}
-	var chunks: Array[Dictionary] = []
+	var offsets: Array[int] = []
 	while f.get_position() < f.get_length():
+		var offset := f.get_position()
 		var c = f.get_var()
-		if not (c is Dictionary and c.get("size") is int and c.get("data") is PackedByteArray):
+		if not ReplayRecorder.valid_chunk(c):
 			break
-		chunks.append(c)
-		if chunks.size() > LAST_CHUNKS:
-			chunks.pop_front()
+		offsets.append(offset)
+		if offsets.size() > LAST_CHUNKS:
+			offsets.pop_front()
 	out.merge({"seconds": 0.0, "winner": -1, "kills": []}, true)
-	chunks.reverse()
-	for c in chunks:
+	offsets.reverse()
+	for offset in offsets:
+		f.seek(offset)
+		var c = f.get_var()
+		if not ReplayRecorder.valid_chunk(c):
+			continue
 		var raw: PackedByteArray = c.data.decompress(c.size, FileAccess.COMPRESSION_ZSTD)
 		var list = bytes_to_var(raw) if raw.size() == c.size else null
 		if not list is Array:

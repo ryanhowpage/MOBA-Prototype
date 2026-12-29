@@ -2,7 +2,7 @@ class_name TrussFx
 extends RefCounted
 ## Looks for Truss's constructs (abilities/truss_kit.gd): the Arc Turret, the
 ## Keystone and its field ring, the Tripwire (models in visuals/truss_model.gd),
-## and the bolt, pulse and blast effects. Team color shows only as light.
+## and the bolt, build and blast effects. Team color shows only as light.
 ## Ground reach shows as NpcCue markers (dashed edge, inward ticks, motes),
 ## not bare circles. Visual only: the server never builds any of this
 ## (Game.presentation is off there).
@@ -138,9 +138,18 @@ static func dress_mine(u: Node3D) -> Node3D:
 ## trailing green motes and falling amber sparks, riding a faint crackling
 ## arc. It homes on the target as it moves and bursts on arrival. Online,
 ## puppets get the same call from the "truss_bolt" event (fx_director).
-static func bolt(turret, target, to: Vector3) -> void:
-	if turret == null or not is_instance_valid(turret):
+## `to` is where the target stood: a bolt that kills hides its target at
+## once, and the turret's own team saw it there when the bolt left.
+static func bolt(turret, target, to := Vector3.INF) -> void:
+	if not AbilityFx.viewer_sees(turret):
 		return
+	if AbilityFx.viewer_sees(target):
+		to = target.global_position
+	else:
+		if to == Vector3.INF or turret.team != Game.viewer_team() or not Game.viewer_sees_landing(-1, to) \
+				or (is_instance_valid(target) and target.alive):
+			return
+		target = null
 	turret.set_meta("truss_aim", target)
 	turret.set_meta("truss_fire_ms", Time.get_ticks_msec())
 	var anim := StructureAnim.on(turret.get_node_or_null("TrussLook")) as TrussAnim
@@ -233,7 +242,7 @@ static func _bolt_hit(at: Vector3, dir: Vector3, rec: Dictionary) -> void:
 
 
 ## What a construct does all at once, `r` wide. `cue` is the event: the
-## turret's pulse, the mine's blast or the Keystone landing.
+## turret finishing, the mine's blast or the Keystone landing.
 ## `by` is what did it, or anything with its team.
 static func shock(pos: Vector3, r: float, col := ARC, cue := "", by = null) -> void:
 	if not AbilityFx.enabled():

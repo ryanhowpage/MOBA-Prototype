@@ -1,4 +1,6 @@
 extends Node3D
+
+const Held := preload("res://tests/held.gd")
 ## Run headless with res://tests/check27_effects_smoke.tscn.
 var failures := 0
 
@@ -107,6 +109,8 @@ func aims(u: Rider) -> void:
 	for id in ["payload", "vela", "torque", "cinder", "oort", "geyser", "gyre", "parsec", "summit",
 			"truss", "mirage", "photon", "quasar", "drogue", "zerus", "lagrange", "lodestar",
 			"accretor", "albedo", "corvid", "goobler", "orrery", "redshift", "solstice", "tachyon", "wane"]:
+		if Held.out(id):
+			continue
 		var data: ChampionData = load("res://data/" + id + ".tres")
 		for a: AbilityData in data.abilities:
 			var instant := a.kind in ["overwatch", "unfurl", "clutch", "flashover", "belt_grow",

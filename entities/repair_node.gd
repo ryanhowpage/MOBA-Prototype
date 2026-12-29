@@ -113,7 +113,7 @@ func _process(delta: float) -> void:
 		if Game.flat_dist(u.global_position, global_position) > pickup_radius + u.radius:
 			continue
 		# A Voyager on full health and mana walks over it without using it up.
-		if u.hp >= u.max_hp and (u.max_mana <= 0.0 or u.mana >= u.max_mana):
+		if u.hp >= u.max_hp and (u.shark != null or u.max_mana <= 0.0 or u.mana >= u.max_mana):
 			continue
 		take(u)
 		return
@@ -124,7 +124,7 @@ func take(champ) -> void:
 	ready_at = Game.match_time + respawn
 	_note_seen()
 	champ.heal(champ.max_hp * heal_pct)
-	if champ.max_mana > 0.0:
+	if champ.shark == null and champ.max_mana > 0.0:
 		champ.mana = minf(champ.max_mana, champ.mana + champ.max_mana * heal_pct)
 
 

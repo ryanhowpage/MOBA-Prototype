@@ -178,7 +178,7 @@ Level 1 stats: HP 610, Mana 360, KIN 52, Attack speed 0.64, Range 4.5, K.Res 30,
 | Q | Safety Tether | Throws a hook up to 9 m. It deals 60 / 95 / 130 / 165 (+50% NRG) energy damage to the first enemy hit and pulls them 4 m toward you. The line holds them for 2 s: if they get more than 6 m from you, it snaps taut and stuns them for 0.75 / 0.85 / 0.95 / 1.05 s. | 50 | 14 / 13 / 12 / 11 |
 | W | Lifeline | Reels the ally nearest the cursor within 8 m 70% of the way to you (stunned or not) and shields them for 60 / 90 / 120 / 150 (+35% NRG) for 3 s. | 60 | 20 / 18 / 16 / 14 |
 | E | Momentum Shot | Fires a shot up to 9 m that deals 40 / 70 / 100 / 130 (+55% NRG) energy damage to the first enemy hit, then continues 3 m onward. If it strikes another enemy, both are stunned for 1.5 / 1.6 / 1.7 / 1.8 s. If it strikes a wall, the first enemy is stunned for 1.5 / 1.6 / 1.7 / 1.8 s. If not, the first enemy is stunned for 0.75 s. | 40 | 13 / 12 / 11 / 10 |
-| R | Slingshot Corridor | Opens a one-way corridor up to 20 / 28 / 36 m long toward the cursor for 10 s, across walls and off-lane space. Any Voyager who steps into its mouth, ally or enemy, rides it to the end at 3x speed and can't act until they exit. Allies exiting gain 25% move speed for 3 s. | 100 | 100 / 85 / 70 |
+| R | Slingshot Corridor | Opens a one-way corridor up to 20 / 28 / 36 m long toward the cursor for 10 s, across walls and off-lane space. Any Voyager who steps into its mouth, ally or enemy, rides it to the end at a fixed 13 m/s and can't act until they exit. Allies exiting gain 25% move speed for 3 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -800,10 +800,10 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Refraction | Each ability hit on an enemy Voyager takes 1 s off your Q, W and E cooldowns. | | |
-| Q | Phase Knife | Fires a shot up to 8 m that hits the first enemy for 55 / 75 / 95 / 115 (+60% KIN) kinetic damage. Deals +8% of the target's missing health. | 30 | 6 / 5.5 / 5 / 4.5 |
-| W | Slipstream | Dashes up to 5 m toward the cursor. | 40 | 10 / 9 / 8 / 7 |
-| E | Shatter | After 0.2 s, blasts a 2 m circle around you for 75 / 100 / 125 / 150 (+60% KIN) kinetic damage. Deals +6% of the target's missing health. | 35 | 10 / 9.5 / 9 / 8.5 |
-| R | Thousand Edges | Fires a shot up to 9 m that hits every enemy in its line for 160 / 240 / 320 (+100% KIN) kinetic damage. Deals +10% of the target's missing health. | 100 | 80 / 70 / 60 |
+| Q | Phase Knife | Fires a shot up to 8 m that hits the first enemy for 65 / 85 / 105 / 125 (+70% KIN) kinetic damage. Deals +10% of the target's missing health. | 30 | 6 / 5.5 / 5 / 4.5 |
+| W | Slipstream | Dashes up to 5 m toward the cursor. Every enemy you pass through takes 40 / 55 / 70 / 85 (+30% KIN) kinetic damage. | 40 | 9 / 8 / 7 / 6 |
+| E | Shatter | After 0.2 s, blasts a 2 m circle around you for 85 / 110 / 135 / 160 (+70% KIN) kinetic damage. Deals +8% of the target's missing health. | 35 | 10 / 9.5 / 9 / 8.5 |
+| R | Thousand Edges | Fires a shot up to 9 m that hits every enemy in its line for 180 / 270 / 360 (+100% KIN) kinetic damage. Deals +15% of the target's missing health. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1228,7 +1228,7 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | Q | Blink | Teleports you up to 6 m toward the cursor, instantly. The nearest enemy within 1.5 m of where you land (Voyagers first) takes 50 / 70 / 90 / 110 (+50% KIN) kinetic damage. Shields you for 6% of your max health for 2.5 s. | 40 | 10 / 9 / 8 / 7 |
 | W | Void Edge | Your next attack within 4 s deals 80 / 100 / 120 / 140 (+40% KIN +20% NRG) bonus kinetic damage and resets your attack timer, so it comes out at once. Deals +15% of the target's missing health. | 30 | 8 / 7.5 / 7 / 6.5 |
 | E | Void Cut | Hits every enemy in a cone spanning 30 degrees and reaching 3 m in front of you for 55 / 85 / 115 / 145 (+50% KIN) kinetic damage. Enemies in the center 0.6 m of the cone also take 25 / 40 / 55 / 70 (+15% KIN) true damage. Slows by 30% for 1.5 s. | 40 | 13 / 12 / 11 / 10 |
-| R | Event Void | Dashes up to 7 m, then hits every enemy within 1.5 m of where you land for 160 / 240 / 320 (+80% KIN) kinetic damage. Holds 1/2/3 charges (ranks 1/2/3, levels 6/12/18). Each cast gives 5 s to cast the next, at least 1 s apart. The cooldown starts after the last charge or when that time runs out, and unused charges are lost. All charges return together. Deals +25% of the target's missing health. | 100 | 80 / 75 / 70 |
+| R | Event Void | Dashes up to 7 m, then hits every enemy within 1.5 m of where you land for 160 / 240 / 320 (+80% KIN) kinetic damage. Holds 1/2/3 charges (ranks 1/2/3, levels 6/12/18). Each cast gives 5 s to cast the next, at least 1 s apart. The cooldown starts after the last charge or when that time runs out, and unused charges are lost. All charges return together. Deals +15% of the target's missing health. | 100 | 80 / 75 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1628,7 +1628,7 @@ Level 1 stats: HP 600, Mana 100, KIN 62, Attack speed 0.7, Range 2.4, K.Res 26, 
 | Q | Javelin of Jarvis | Throw up to 9 m, apply 1 Bite Mark, and stick for 4 s. Recast to dash to the javelin and apply one more mark if you reach an impaled Voyager. Deals 60 / 90 / 120 / 150 (+50% NRG) energy damage. | 0 | 9 / 8.5 / 8 / 7.5 |
 | W | Circling | Camouflage for 1.5 s, revealed within 2 m, and gain 30% move speed for 2.5 s. Your next attack within 4 s lunges up to 3 m, deals 40 / 65 / 90 / 115 (+40% NRG) energy damage and applies 2 Bite Marks. | 0 | 13 / 12 / 11 / 10 |
 | E | Fin Hop | Hop up to 4.5 m. Landing within 0.8 m of a unit bounces you 2.5 m farther. Each landing deals 40 / 60 / 80 / 100 (+30% NRG) energy damage to nearby enemies and applies 1 Bite Mark to enemy Voyagers. | 0 | 14 / 13 / 12 / 11 |
-| R | Blood Trail | Throw up to 12 m. Reveal the first enemy Voyager for 5 s, apply 3 Bite Marks, and gain 30% move speed toward them. Deals 100 / 150 / 200 (+40% NRG) energy damage. | 0 | 100 / 85 / 70 |
+| R | Blood Trail | Throw up to 12 m, past minions and monsters. It stops at the first enemy Voyager. Reveal them for 5 s, apply 3 Bite Marks, and gain 30% move speed toward them. Deals 100 / 150 / 200 (+40% NRG) energy damage. | 0 | 100 / 85 / 70 |
 | Q | Chomp _(Alternate form of Javelin of Jarvis)_ | Lunge 3 m, then bite a 2 m cone spanning 90 degrees and consume Bite Marks. Deals 70 / 100 / 130 / 160 (+60% NRG) energy damage. | 0 | 9 / 8.5 / 8 / 7.5 |
 | W | Thrash _(Alternate form of Circling)_ | Thrash within 2.5 m. Stun Voyagers carrying at least 2 marks for 0.75 s, or slow other targets by 35% for 1 s. Consume marks. Gain a 60 / 90 / 120 / 150 (+5% bonus health) shield for 2 s. Deals 50 / 80 / 110 / 140 (+40% NRG) energy damage. | 0 | 13 / 12 / 11 / 10 |
 | E | Deep Dive _(Alternate form of Fin Hop)_ | Become untargetable and invulnerable for 0.5 s, then surface up to 5 m away. Knock up enemies within 2 m for 0.5 s and consume marks. Deals 60 / 90 / 120 / 150 (+40% NRG) energy damage. | 0 | 14 / 13 / 12 / 11 |
@@ -1749,7 +1749,7 @@ _The Double Tap._ **Marksman**. Faction: Drifter. Data: `data/strafe.tres`.
 
 Always-moving duelist marksman. Every attack is a three-round burst from one gun, Right then Left; Slide Step reloads both for a double shot, and a permanent Tally makes her the strongest late-game duelist on the roster. Shortest range and lowest health of any marksman: punish her early.
 
-Level 1 stats: HP 570, Mana 300, KIN 53, Attack speed 0.7, Range 4.2, K.Res 23, E.Res 28, Move 3.85.
+Level 1 stats: HP 585, Mana 300, KIN 58, Attack speed 0.7, Range 4.2, K.Res 23, E.Res 28, Move 3.85.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
@@ -1885,14 +1885,14 @@ Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.66, Range 5, K.Res 20, E
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Dug In | Truss gains bonus health and NRG near his constructs, stacking with each one. Each Arc Turret and Blast Wall within 6 m gives a stack and Keystone gives 2 (Tripwire mines don't count), up to 4 stacks. Each stack is +25 (+3 per level) max health and +6 (+0.8 per level) NRG. A lost stack lingers for 2 s. Truss also rebuilds tower ruins for 25% less gold and 25% faster. | | |
-| Q | Arc Turret | Builds an Arc Turret up to 7 m away. After 0.5 s it pulses for 55 / 85 / 115 / 145 (+50% NRG) energy damage within 2 m, then zaps an enemy within 6 m every 1 s for 18 / 28 / 38 / 48 (+10% NRG) energy damage, aiming first at an enemy Voyager that hit you. It has 230 / 270 / 310 / 350 health, takes half damage from minions and stays until destroyed. Up to 2 stand at once; another replaces the oldest. It deals 50% damage to structures. | 60 | 10 / 9.5 / 9 / 8.5 |
-| W | Blast Wall | After 0.4 s, slams up a 5 m wall up to 8 m away, across your aim, for 4 s. Enemies on its line take 50 / 80 / 110 / 140 (+40% NRG) energy damage and are slowed by 30% for 1 s; everyone on it is pushed to the nearer side. It blocks walking, dashes and blinks for everyone, you and allies included, and stops the first skillshot that reaches it. Attacks pass. | 70 | 16 / 15 / 14 / 13 |
+| Q | Arc Turret | Builds an Arc Turret up to 7 m away. After 0.5 s it starts zapping an enemy within 6 m every 1 s for 15 / 23 / 31 / 39 (+10% NRG) energy damage, aiming first at an enemy Voyager that hit you. It has 230 / 270 / 310 / 350 health, takes half damage from minions and stays until destroyed. Up to 2 stand at once; another replaces the oldest. It deals 50% damage to structures. | 60 | 10 / 9.5 / 9 / 8.5 |
+| W | Blast Wall | After 0.4 s, slams up a 5 m wall up to 8 m away, across your aim, for 4 s. Enemies on its line are slowed by 30% for 1 s; everyone on it is pushed to the nearer side. It blocks walking, dashes and blinks for everyone, you and allies included, and stops the first skillshot that reaches it. Attacks pass. | 70 | 16 / 15 / 14 / 13 |
 | E | Tripwire | Throws a mine up to 8 m. It arms after 1 s and hides from enemies. An enemy Voyager or large monster within 1.2 m sets it off for 65 / 95 / 125 / 155 (+55% NRG) energy damage in 2 m and a 40% slow for 1.5 s. Holds 2 charges; up to 3 mines, each lasting 60 s. | 50 | 12 / 11 / 10 / 9 |
-| R | Keystone | Drops a Keystone pylon up to 8 m away. After 1 s it lands for 160 / 240 / 320 (+65% NRG) energy damage within 3 m, then stands for 8 s with a 7 m field. Enemies in the field are slowed by 20%. Your constructs in the field can't be damaged, turrets fire twice as fast, and walls and mines placed in it arm at once. The pylon has 600 / 900 / 1200 health; destroying it ends the field. | 100 | 110 / 95 / 80 |
+| R | Keystone | Drops a Keystone pylon up to 8 m away. After 1 s it lands and stands for 8 s with a 7 m field. Enemies in the field are slowed by 20%. Your constructs in the field can't be damaged, turrets fire twice as fast, and walls and mines placed in it arm at once. The pylon has 600 / 900 / 1200 health; destroying it ends the field. | 100 | 110 / 95 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Extra Turret**: Arc Turret: up to 3 stand at once.<br>**Hot Coils**: Arc Turret deals 50% more damage with its pulse and bolts (75% to structures). |
+| 10 | **Extra Turret**: Arc Turret: up to 3 stand at once.<br>**Hot Coils**: Arc Turret's bolts deal 50% more damage (75% to structures). |
 | 15 | **Long Wall**: Blast Wall is 7 m long.<br>**Hard Stop**: Blast Wall's rise stuns for 0.75 s instead of slowing. |
 | 20 | **Mine Layer**: Tripwire holds 3 charges, and up to 5 mines can be out.<br>**Wide Blast**: Tripwire's blast radius is 3 m. |
 | 25 | **Hardpoint**: Keystone lasts 3 s longer.<br>**Reinforced Grid**: Dug In stacks up to 6. |

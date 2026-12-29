@@ -623,6 +623,8 @@ func _retire(scene: Node) -> void:
 	# Keep the match attached. Removing its root here would synchronously
 	# deliver EXIT_TREE to every descendant in the handoff frame.
 	scene.process_mode = Node.PROCESS_MODE_DISABLED
+	if scene.has_method("retire_match_state"):
+		scene.retire_match_state()
 	_cut_outside_signals(scene)
 	scene.name = "RetiredMatch"
 	tree.current_scene = null
@@ -694,6 +696,8 @@ static func _cut_outside_signals(scene: Node) -> void:
 static func _quiet_match_node(n: Node) -> void:
 	if n.process_mode != Node.PROCESS_MODE_INHERIT and n.process_mode != Node.PROCESS_MODE_DISABLED:
 		n.process_mode = Node.PROCESS_MODE_DISABLED
+	if n is Hud:
+		n.retire_mouse()
 	if n is MatchLoading:
 		n.cancelled = true
 	if n is CanvasLayer:

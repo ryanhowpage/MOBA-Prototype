@@ -20,16 +20,12 @@ extends RefCounted
 ##     "execute"        target = the enemy Crystallize executed.
 ##     "form_shroud"    Zerus bursts out into Shroud Form.
 ##     "form_condensed" Zerus snaps in to Condensed Form.
-## Residue motes need no snapshot bit: each "residue" event sets the count on
-## the enemy, and the motes fade the way the simulation does (4 s, then one
-## stack a second), so puppets online show the same count. The kit can also
-## call set_residue() directly, and show_lethal() for Zerus's own cracked-glass
-## kill icon.
+## Events give immediate feedback. ZerusKit.present pins the count to the
+## visible marks with an infinite hold. Standalone effects still fade.
 
-## How long Residue holds before it starts to fade, and how fast it fades (the
-## simulation's numbers from the v2 design; the kit's own values win when it
-## sends them as "hold" / "fade" on the event).
 const RESIDUE_HOLD := 4.0
+## How long an event's count beats an older snapshot's.
+const TOLD_MSEC := 300
 const RESIDUE_FADE := 1.0
 const RESIDUE_MAX := 6
 ## Residue count at which the motes glow (Crystallize can take them).
@@ -76,6 +72,11 @@ static func is_target_passive(ev: Dictionary) -> bool:
 
 static func passive(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, root: Node3D) -> bool:
 	var t = ev.get("tgt")
+	if _ok(t) and pe in ["residue", "crystallize", "execute"]:
+		# Online an event lands a few frames before the snapshot that agrees
+		# with it: present() waits for that one instead of the older count.
+		var told := int(ev.get("n", ev.get("stacks", 1))) if pe == "residue" else 0
+		t.set_meta("zerus_told", [told, Time.get_ticks_msec() + TOLD_MSEC])
 	match pe:
 		"residue":
 			root.queue_free()
@@ -139,9 +140,12 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 	if not _ok(t):
 		return
 	var m: ResidueMotes = t.get_node_or_null("ZerusResidue")
+	# A clear or an expired timer can precede another mark in the same frame.
+	if m != null and (n <= 0 or m.is_queued_for_deletion()):
+		t.remove_child(m)
+		m.queue_free()
+		m = null
 	if n <= 0:
-		if m != null:
-			m.queue_free()
 		return
 	if m == null:
 		if not AbilityFx.enabled():
@@ -155,6 +159,16 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 		m.add_to_group("ability_fx")
 		t.add_child(m)
 	m.set_count(n, hold, fade)
+
+
+## Shows the marks the simulation or the latest snapshot holds, unless an event
+## that is newer than that snapshot has just said otherwise.
+static func pin_residue(t, n: int) -> void:
+	if not _ok(t):
+		return
+	var told: Array = t.get_meta("zerus_told", [n, 0])
+	if n == told[0] or Time.get_ticks_msec() >= told[1]:
+		set_residue(t, n, {}, INF)
 
 
 ## Zerus's cracked-glass kill icon over enemy `t`: Crystallize would kill it
@@ -338,13 +352,35 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 	var len := d.length()
 	if len < 0.1:
 		return
+	var kit := _kit(rec)
+	var viewer := Game.viewer_team()
+	if viewer < 0 or viewer == u.team or Game.vision == null:
+		_seep_streak(from, dest, rec, kit, hop)
+	else:
+		var line := {"sx":from.x, "sz":from.z, "x":dest.x, "z":dest.z}
+		for part in GeyserFx.visible_lines(line, viewer, u):
+			_seep_streak(Vector3(part.sx, 0, part.sz), Vector3(part.x, 0, part.z), rec, kit, hop)
+	var arrive := AbilityFx.spawn_root(dest, 1.0) if Game.viewer_sees_landing(u.team, dest) else null
+	if arrive != null:
+		kit.glass(arrive, RiseFx.ring(8, 0.95, Vector3(0.3, 0.9, 0.3), 0.4), 0.6)
+		kit.dust(arrive, PuffFx.ring(9, 0.5, 0.9, 2.6, 0.7), 0.8)
+	var leave := AbilityFx.spawn_root(from, 1.0) if AbilityFx.viewer_sees(u) and Game.viewer_sees_landing(u.team, from) else null
+	if leave != null:
+		AbilityFx.burst(leave, Vector3(0, 0.9, 0), rec, 0.8)
+	_done()
+
+
+static func _seep_streak(from: Vector3, dest: Vector3, rec: Dictionary, kit: FxKit, hop: bool) -> void:
+	var d := dest - from
+	var len := d.length()
+	if len < 0.1:
+		return
 	var root := AbilityFx.spawn_root((from + dest) * 0.5, 1.4)
 	if root == null:
 		return
 	var dir := d / len
 	# The streak: rolling dust with violet light inside, laid down as he goes.
 	var start := from - root.global_position
-	var kit := _kit(rec)
 	RayFx.light(root, ["3A1270", "9A4DF0", "EEE0FF"], [[start + Vector3(0, 0.8, 0), d, 1.1, 0.0]], 0.5, {"flow": -8.0, "foot": 0.25, "tip": 0.15})
 	var puffs := []
 	var steps := clampi(int(len / 0.45), 4, 32)
@@ -360,14 +396,6 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 			var q := from.lerp(dest, (float(i) + 0.5) / float(dots)) - root.global_position
 			var dot := AbilityFx.sprite(rec.accent, 0.22, "dot", q + Vector3(0, 0.1, 0))
 			root.add_child(dot)
-	var arrive := AbilityFx.spawn_root(dest, 1.0)
-	if arrive != null:
-		kit.glass(arrive, RiseFx.ring(8, 0.95, Vector3(0.3, 0.9, 0.3), 0.4), 0.6)
-		kit.dust(arrive, PuffFx.ring(9, 0.5, 0.9, 2.6, 0.7), 0.8)
-	var leave := AbilityFx.spawn_root(from, 1.0)
-	if leave != null:
-		AbilityFx.burst(leave, Vector3(0, 0.9, 0), rec, 0.8)
-	_done()
 
 
 # ------------------------------------------------------------- Phase Change
@@ -450,6 +478,9 @@ class ResidueMotes extends Node3D:
 			_motes.append(m)
 
 	func set_count(n: int, hold: float, fade: float) -> void:
+		# Presentation runs every frame. Leave unchanged, snapshot-driven motes alone.
+		if n == count and hold == INF and _hold == INF:
+			return
 		ensure_motes(n)
 		var grew := n > count
 		count = n

@@ -17,14 +17,47 @@ apt-get install -y -q git python3 python3-venv ufw unattended-upgrades
 id relaybot >/dev/null 2>&1 || useradd --create-home --shell /bin/bash relaybot
 install -d -o relaybot -g relaybot -m 755 /opt/relay-bot /opt/relay-bot/releases
 install -d -o relaybot -g relaybot -m 700 /etc/relay-bot /var/lib/relay-bot
-install -d -o relaybot -g relaybot -m 700 /home/relaybot/.ssh
-printf '%s\n%s\n' "$DEPLOY_KEY" "$ADMIN_KEY" > /home/relaybot/.ssh/authorized_keys
-chown relaybot:relaybot /home/relaybot/.ssh/authorized_keys
-chmod 600 /home/relaybot/.ssh/authorized_keys
+runuser -u relaybot -- bash -eu -s -- "$DEPLOY_KEY" "$ADMIN_KEY" <<'KEYS'
+umask 077
+mkdir -p /home/relaybot/.ssh
+cd /home/relaybot/.ssh
+chmod 700 .
+touch authorized_keys
+chmod 600 authorized_keys
+for key in "$@"; do
+	grep -qxF -- "$key" authorized_keys || printf '%s\n' "$key" >> authorized_keys
+done
+KEYS
 
-# The deploy user may restart the bot and read its log, nothing else.
+# Keep this first-boot copy in sync with relay-bot.service.
+cat > /etc/systemd/system/relay-bot.service <<'UNIT'
+[Unit]
+Description=Relay Keeper Discord bot for Ryan's Relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=relaybot
+Group=relaybot
+WorkingDirectory=/opt/relay-bot/current
+EnvironmentFile=/etc/relay-bot/env
+ExecStart=/opt/relay-bot/venv/bin/python -m relay_bot
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/relay-bot
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable relay-bot.service
+
+# The deploy user may restart the bot and read its log.
 cat > /etc/sudoers.d/relay-bot <<'SUDO'
-relaybot ALL=(root) NOPASSWD: /usr/bin/systemctl restart relay-bot, /usr/bin/systemctl stop relay-bot, /usr/bin/systemctl start relay-bot, /usr/bin/systemctl daemon-reload, /usr/bin/install -m 644 /opt/relay-bot/current/deploy/relay-bot.service /etc/systemd/system/relay-bot.service
+relaybot ALL=(root) NOPASSWD: /usr/bin/systemctl restart relay-bot
 SUDO
 chmod 440 /etc/sudoers.d/relay-bot
 visudo -cf /etc/sudoers.d/relay-bot

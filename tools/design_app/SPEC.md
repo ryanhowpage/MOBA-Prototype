@@ -104,4 +104,4 @@ Windows-only: the web shell exposes no bridge, so the button never appears and n
 
 PR to `beta/nebula-touched` with the app, the three button edits, `build_pages.py`, the
 workflow, `tools/design_app/README.md` (how to run, where files live) and a Go test for the
-manifest diff + sha check. Neon reviews; Claude does the final check and ships the exe to Ryan's PC.
+manifest diff + sha check. A Claude thread reviews; CI publishes the exe.

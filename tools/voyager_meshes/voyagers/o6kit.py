@@ -407,9 +407,18 @@ def boot(b, name, bone, foot_y, role, sole="rgb:17191A+ink", toe=None, w=1.0, le
     """A tall boot on a leg node: `foot_y` is the floor in the leg's space,
     `top` how high the shaft goes."""
     f = foot_y
+    # Low shafts end inside the shin trim. Keep the ankle width and close
+    # the opening around narrower legs without flaring through the trim.
+    low = top <= .22
+    ankle = (.125 + top) / 2 if low else .22
+    rx, rz = (.066, .072) if low else (.080, .084)
     rings = [(f + .018, .066 * w, .128 * length, 2.8, 0, .040), (f + .035, .074 * w, .137 * length, 2.8, 0, .040), (f + .075, .073 * w, .122 * length, 2.5, 0, .030),
-             (f + .125, .064 * w * shaft, .084 * shaft, 2.3, 0, .008), (f + .22, .066 * w * shaft, .072 * w * shaft, 2.2, 0, -.004), (f + top, .080 * w * shaft, .084 * w * shaft, 2.2)]
-    b.add(vm.loft(rings, segs, cap0=0, cap1=None), role, bone, at=name)
+             (f + .125, .064 * w * shaft, .084 * shaft, 2.3, 0, .008), (f + ankle, .066 * w * shaft, .072 * w * shaft, 2.2, 0, -.004), (f + top, rx * w * shaft, rz * w * shaft, 2.2)]
+    # Some open calves stop up to .020 above the cuff (Roche). Tuck a
+    # short neck under the calf so the strap never bridges empty space.
+    if low:
+        rings.append((f + top + .025, min(.053, .066 * w * shaft), min(.059, .072 * w * shaft), 2.2))
+    b.add(vm.loft(rings, segs, cap0=0, cap1=0 if low else None), role, bone, at=name)
     b.add(vm.loft([(f, .074 * w, .140 * length, 3.0, 0, .040), (f + .024, .080 * w, .146 * length, 3.0, 0, .040)], segs, cap0=0, cap1=0), sole, bone, at=name)
     if toe:
         b.add(vm.sphere_patch(.076 * w, -88, 88, 3, 80, 10, 5, ry=.055, rz=.090 * length, center=(0, f + .022, .040 + .058 * length)), toe, bone, at=name)

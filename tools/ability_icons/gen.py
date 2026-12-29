@@ -7,6 +7,7 @@
     (violet); utility abilities have none.
 """
 import os, re, colorsys
+from pathlib import Path
 
 VOID, HULL, LINE, WHITE = "#0B0F1A", "#141D30", "#2A3550", "#F2F6FF"
 KINETIC, ENERGY = "#FFB070", "#B48CFF"
@@ -58,13 +59,27 @@ def badge(dtype):
     return ""
 
 
+def champion_id(cid, slot, sub):
+    """Match AbilityIcons.champion_id while keeping the original key for frames."""
+    if slot == "P":
+        return f"{cid}_passive"
+    suffix = slot.lower()
+    brood = re.search(r"^brood_slot = (\d+)", sub, re.M)
+    if brood and int(brood[1]) > 0:
+        suffix += str(int(brood[1]))
+    kind = re.search(r'^kind = "([^"]+)"', sub, re.M)
+    if kind and kind[1] in ("wick", "seep", "crystallize", "chomp", "thrash", "deep_dive", "last_bite"):
+        suffix = "c" + suffix
+    return f"{cid}_{suffix}"
+
+
 def read_data(root):
     """{name: (slot, accent, damage_type)} for every champion ability and spell in the repo."""
     info = {}
     for f in sorted(os.listdir(f"{root}/data")):
         if not f.endswith(".tres"):
             continue
-        s = open(f"{root}/data/{f}").read()
+        s = Path(root, "data", f).read_text(encoding="utf8")
         if 'script_class="ChampionData"' not in s:
             continue
         cid = f[:-5]
@@ -87,11 +102,11 @@ def read_data(root):
                 dtype = "kinetic"
             if dtype == "" and kind and kind.group(2) == "bonus_damage":
                 dtype = "kinetic"
-            info[f"{cid}_{slot.lower() if slot != 'P' else 'passive'}"] = ("P" if slot == "P" else slot, a, dtype)
+            info[champion_id(cid, slot, sub)] = (slot, a, dtype)
     for f in sorted(os.listdir(f"{root}/data/spells")):
         if not f.endswith(".tres"):
             continue
-        s = open(f"{root}/data/spells/{f}").read()
+        s = Path(root, "data", "spells", f).read_text(encoding="utf8")
         sid = re.search(r'^id = "(.*)"', s, re.M).group(1)
         m = re.search(r"^color = Color\(([^)]*)\)", s, re.M)
         a = neon(*[float(x) for x in m.group(1).split(",")[:3]])

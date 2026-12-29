@@ -1,5 +1,7 @@
 extends Node3D
 
+const Held := preload("res://tests/held.gd")
+
 var failed := 0
 var world := Node3D.new()
 
@@ -46,6 +48,8 @@ func _clear() -> void:
 func _walls() -> void:
 	for row in [["corvid", "R"], ["corvid", "E"], ["hush", "E"], ["solstice", "E"],
 			["redshift", "R"], ["lagrange", "E"], ["umbra", "E"], ["stowaway", "E"], ["ferrite", "E"]]:
+		if Held.out(row[0]):
+			continue
 		for blocked in [false, true]:
 			if blocked:
 				var wall := Construct.new()
@@ -71,6 +75,8 @@ func _walls() -> void:
 
 
 func _corridor() -> void:
+	if Held.out("stowaway"):
+		return
 	var st := _spawn("stowaway", 0, 0)
 	var corridor := CorridorEffect.new()
 	for side in [0, 1]:
@@ -118,14 +124,13 @@ func _channels() -> void:
 func _pause() -> void:
 	var c := _spawn("truss", 0, -3)
 	var t := _spawn("glass", 1, 0)
-	var hp := t.hp
 	_check(c.cast("R", t.position), "Keystone")
 	Game.paused = true
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	await get_tree().create_timer(c.abilities.R.delay + 0.2).timeout
-	_check(t.hp == hp, "Keystone frozen")
+	_check(TrussBuild.of(c, "pylon").is_empty(), "Keystone frozen")
 	Game.paused = false
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	await get_tree().create_timer(c.abilities.R.delay + 0.2).timeout
-	_check(t.hp < hp, "Keystone resumed")
+	_check(TrussBuild.of(c, "pylon").size() == 1, "Keystone resumed")
 	_clear()

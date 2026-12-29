@@ -86,6 +86,25 @@ func _run() -> void:
 	lobby._refresh()
 	await _shot("lobby_seats.png")
 	_check(bounds.encloses(lobby._ready_btn.get_global_rect()), "lobby: Ready is inside the window")
+	# A captain draft loaded into the lobby (net/loaded_draft.gd).
+	var plain: Dictionary = net.lobby.duplicate(true)
+	var drafted := [["coil", "kessler", "oort", "rivet", "cadence"], ["tachyon", "salvor", "flashpoint", "hush", "bulkhead"]]
+	net.lobby.loaded = {"code": "K7RQ4M", "best": 5, "game": 2, "names": ["Ryan", "Driftwood"], "wins": [1, 0], "can_remove": true,
+		"voyagers": drafted.map(func(row: Array) -> Array: return row.map(_path))}
+	net.lobby.merge({"admin": true, "countdown": -1.0}, true)
+	net.lobby.seats[1][1].ready = false
+	lobby._refresh()
+	await _shot("lobby_loaded.png")
+	_check(bounds.encloses(lobby._remove_draft.get_global_rect()) and bounds.encloses(lobby._team_boxes[1].panel.get_global_rect()), "loaded draft: Remove Draft and both teams are inside the window")
+	for row in net.lobby.seats:
+		for seat in row:
+			seat.merge({"peer": 0, "ready": false, "name": ""}, true)
+	net.spectating = true
+	net.lobby.merge({"spectator": true, "can_watch_bots": true, "team": -1, "seat": -1, "spectators": ["Ryan", "Driftwood"]}, true)
+	lobby._refresh()
+	await _shot("lobby_loaded_watch.png")
+	net.spectating = false
+	net.lobby = plain
 	net.lobby.phase = DedicatedServer.PHASE_DRAFT
 	net.draft_state.spire = true
 	net.draft_state.shared = false

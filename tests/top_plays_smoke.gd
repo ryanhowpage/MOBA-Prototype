@@ -248,6 +248,11 @@ func _early_parts() -> void:
 	net._top_play(0, 0, 0, 0, PackedByteArray())
 	net._match_over(0, [], 30, 100, true)
 	_check(not net.top_plays_coming, "W46: empty reel before result")
+	net._welcome(1, 0)
+	net._match_over(0, [], 30, 100, true)
+	net._top_play(0, 2, 0, 1, PackedByteArray())
+	net._top_play(1, 2, 0, 1, bytes)
+	_check(net.top_plays.size() == 1 and not net.top_plays_coming, "a damaged clip does not block later plays")
 	net.free()
 
 

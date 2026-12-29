@@ -137,5 +137,5 @@ def swing(s, node, names):
             w = max(0.0, math.cos(yaw - a)) ** 2.5
             if w > .02:
                 out[bone] = w
-        return out
+        return out or {s.b.bone(node): 1.0}
     return rule

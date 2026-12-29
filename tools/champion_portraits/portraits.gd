@@ -4,10 +4,11 @@ extends Node
 ## two rim lights in the Voyager's own color, and a backdrop glowing in that
 ## color behind it (backdrop.gdshader). Three sets, all named after the data
 ## file (data/flashpoint.tres gives flashpoint.png):
-##   art/portraits/<id>.png            128 px headshot: Voyager select cards,
-##                                     bot dropdowns, HUD ally portraits,
-##                                     off-screen arrows, scoreboards
-##   art/portraits_broadcast/<id>.png  256 px headshot: stream draft overlay
+##   art/portraits/<id>.png            128 px headshot: bot dropdowns, HUD
+##                                     ally portraits, off-screen arrows,
+##                                     scoreboards
+##   art/portraits_broadcast/<id>.png  256 px headshot: Voyager select cards
+##                                     and seats, stream draft overlay
 ##   art/splash/<id>.jpg               1024 x 576 hero shot from the knees up:
 ##                                     loading screen cards
 ## Needs a display, not --headless, e.g. under xvfb:
@@ -214,7 +215,11 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 					"[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.85\n")
 	else:
 		_border(img, d.color_tint.darkened(0.2), maxi(1, out_size.x / 64))
-		img.save_png(dir.path_join(id + ".png"))
+		var path := dir.path_join(id + ".png")
+		img.save_png(path)
+		# The small set is also drawn at icon size, which needs mipmaps.
+		if which == "portrait" and _out_override == "" and not FileAccess.file_exists(path + ".import"):
+			FileAccess.open(path + ".import", FileAccess.WRITE).store_string("[params]\n\nmipmaps/generate=true\n")
 	print("saved ", which, " ", id)
 	m.queue_free()
 	await get_tree().process_frame

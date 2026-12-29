@@ -1356,12 +1356,14 @@ func _fill_skins() -> void:
 	var now := SkinCard.status(state, d, _look)
 	_skin_act.visible = now.kind != "worn"
 	_skin_hint.text = "How %s has always looked." % d.display_name if _look == "" else VoyagerSkins.line(_look)
-	_skin_action.visible = now.kind != "later"
+	_skin_action.visible = now.kind not in ["later", "cash"]
 	_skin_action.disabled = _busy
 	match now.kind:
 		"later":
 			_skin_action.disabled = true
 			_skin_hint.text = now.text
+		"cash":
+			_skin_hint.text = "In the Shop for %s." % now.text
 		"worn":
 			_skin_action.text = "Wearing"
 			_skin_action.disabled = true
@@ -1591,7 +1593,10 @@ func _fill_bonds(d: ChampionData) -> void:
 	_free_children(_bonds)
 	var rows := []
 	for bond in _all_bonds:
-		if SynergyData._same(d, bond.champion_a) or SynergyData._same(d, bond.champion_b):
+		if bond.trigger == "squad":
+			if Synergies.faction_of(d) == bond.faction:
+				rows.append(bond)
+		elif SynergyData._same(d, bond.champion_a) or SynergyData._same(d, bond.champion_b):
 			rows.append(bond)
 	rows.sort_custom(func(x, y) -> bool: return x.display_name < y.display_name)
 	if rows.is_empty():
@@ -1601,14 +1606,16 @@ func _fill_bonds(d: ChampionData) -> void:
 		var partner: ChampionData = bond.champion_b if SynergyData._same(d, bond.champion_a) else bond.champion_a
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", DarkRelay.SP_3)
-		var pic := AbilityIcons.rect(AbilityIcons.portrait(partner), 56)
+		var squad: bool = bond.trigger == "squad"
+		var relation := "Squad: %s" % bond.faction if squad else ("Against " if bond.trigger == "rival" else "With ") + partner.display_name
+		var pic := AbilityIcons.rect(AbilityIcons.portrait(d if squad else partner), 56)
 		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(pic)
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_theme_constant_override("separation", 2)
 		row.add_child(v)
-		var nm := _label("%s  ·  With %s" % [bond.display_name, partner.display_name], DarkRelay.FS_BODY, DarkRelay.SIGNAL)
+		var nm := _label("%s  ·  %s" % [bond.display_name, relation], DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 		nm.add_theme_font_override("font", DarkRelay.ui_font(700))
 		v.add_child(nm)
 		var what := _wrapped(DarkRelay.FS_SMALL, COL_DIM)

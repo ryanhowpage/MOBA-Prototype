@@ -75,7 +75,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			StrandFx.up(root, StrandFx.hoop(), PALE, hoops, 0.4, {"swell": Vector2(0.4, 1.2), "taper": 0.0, "wisp": 0.7})
 			Night.wings(root, wing_mesh(), at - aim * 0.9, 1.15 * sc, 0.45, 1.3, 0.1, 0.12, atan2(aim.x, aim.z))
 		"signal_jump":
-			var from := Vector3(u.global_position.x, 0, u.global_position.z)
+			var from := AbilityFx.cast_origin(ev, u)
 			var to := AbilityFx.blink_dest(ev, u.global_position)
 			if not Game.viewer_sees_landing(u.team, to):
 				return

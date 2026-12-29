@@ -70,6 +70,16 @@ def legs(b, soft=.10, hold=.80, top=.04, low=-.24):
     return rule
 
 
+def layered_cloak(b, pivot, swing):
+    """Share one shoulder-pivot transform across cloth, lining and embroidery.
+
+    Different triangulations must agree even between rows. A uniform blend
+    keeps their offsets intact and lets the pivot drive the hem by leverage.
+    """
+    weights = {b.bone("torso"): 1 - swing, b.bone(pivot): swing}
+    return lambda co: weights
+
+
 def cloak_rule(b, pivot, up0=.28, up1=.54):
     """Weights for a cloak drawn in torso coordinates: the collar stays on the
     shoulders, the cloth swings on `pivot` and follows the legs a little."""

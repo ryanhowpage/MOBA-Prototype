@@ -135,7 +135,7 @@ func (f *fixture) request(method, path, token string, data any) *httptest.Respon
 	r := httptest.NewRequest(method, path, &b)
 	f.ip++
 	r.RemoteAddr = fmt.Sprintf("192.0.2.%d:1234", f.ip)
-	if strings.HasPrefix(path, "/v1/matches") {
+	if strings.HasPrefix(path, "/v1/matches") || path == "/v1/draft-matches" {
 		r.RemoteAddr = "127.0.0.1:1234"
 	}
 	if token != "" {

@@ -51,12 +51,30 @@ class LobbyTests(unittest.TestCase):
         self.write_status(7782, age=11)
         self.assertEqual([m["name"] for m in self.query()[1]["matches"]], ["Match 1"])
 
+    def test_restart_reserves_port(self):
+        self.lobby.cap = 3
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(7782)
+                return subprocess.CompletedProcess(args, 0)
+            state = "activating" if args[-1].endswith("@7781") else "inactive"
+            return subprocess.CompletedProcess(args, 3, stdout=state)
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.lobby.create({"map": "prime", "team_size": 2})["port"], 7782)
+        self.assertFalse((self.dir / "7781.env").exists())
+
+    def test_total_limit(self):
+        self.assertEqual(self.server.total_limit, 200)
+        self.server.total_limit = 1
+        self.assertTrue(self.server.verify_request(object(), ("a", 1)))
+        self.assertFalse(self.server.verify_request(object(), ("b", 2)))
+
     def test_create(self):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.assertEqual(args, ["fake-systemctl", "start", "moba-match@7781"])
                 self.write_status(7781)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query({"map": "delta", "team_size": 3}), (200, {"port": 7781, "name": "Match 2"}))
         self.assertIn('MAP="delta"', (self.dir / "7781.env").read_text())
@@ -67,7 +85,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(7781)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query(body), (200, {"port": 7781, "name": "Match 2"}))
         env = (self.dir / "7781.env").read_text().splitlines()
@@ -90,7 +108,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(int(args[-1].split("@")[1]), players=1)
-            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0)
+            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             ports = [lobby.create(dict(map="delta", team_size=3, event_match=f"cup:round2_{i}"))["port"]
                      for i in range(4)]
@@ -105,7 +123,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(7781)
-            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0)
+            return subprocess.CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query(body, "Bearer secret")[0], 200)
         env = {"INST":"event", "IDLE_EXIT":"300"}
@@ -158,7 +176,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(7781)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
 
         log = io.StringIO()
         with patch("subprocess.run", side_effect=systemctl), contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
@@ -178,7 +196,7 @@ class LobbyTests(unittest.TestCase):
         def systemctl(args, **kwargs):
             if "start" in args:
                 self.write_status(7781)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
 
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query(ranked, "Bearer test-event-secret"), (200, {"port": 7781, "name": "Match 2"}))
@@ -255,7 +273,7 @@ class LobbyTests(unittest.TestCase):
             if "start" in args:
                 self.assertEqual(args[-1], "moba-match@7782")
                 self.write_status(7782)
-            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0, stdout="inactive\n")
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query({"map": "prime", "team_size": 2})[1]["port"], 7782)
 

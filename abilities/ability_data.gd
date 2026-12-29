@@ -2,7 +2,8 @@ class_name AbilityData
 extends Resource
 ## One ability. `kind` picks the behavior; the other fields tune it.
 ## skillshot: a straight projectile that hits the first enemy unit it touches.
-## dash:      moves the caster toward the cursor, up to cast_range.
+## dash:      moves the caster toward the cursor, up to cast_range. With `pass_hit`,
+##            it hits every enemy it passes through.
 ## area:      a circle at the cursor that deals damage after `delay` seconds.
 ## empower:   the next auto-attack within `duration` seconds deals bonus damage.
 ## shield:    absorbs damage for `duration` seconds (caster only).
@@ -59,7 +60,7 @@ extends Resource
 ##             cast_range long and `width` wide, for `duration` seconds. Any
 ##             champion who steps into its mouth, ally or enemy (allies only
 ##             with `allies_only`), rides it to the far end at
-##             `ride_speed_mult` times its move speed and can't act until it
+##             `ride_speed` meters per second and can't act until it
 ##             gets there. See abilities/corridor_effect.gd.
 ## ally_link: links the ally nearest the cursor within cast_range for
 ##             `duration` seconds (max_links allies with a talent): they take
@@ -588,8 +589,9 @@ var slot: String:
 @export var pin_stun := 0.0
 ## pin_shot: towers count as a wall to pin against.
 @export var pin_on_towers := false
-## corridor: riders move at this many times their move speed.
-@export var ride_speed_mult := 3.0
+## corridor: every rider moves this many meters per second, whatever their
+## own move speed, slows or boosts.
+@export var ride_speed := 13.0
 ## corridor: only allied champions can enter.
 @export var allies_only := false
 ## corridor: allies who reach the far end get this much move speed for
@@ -1138,6 +1140,8 @@ var slot: String:
 @export var pass_heal_minion_mult := 1.0
 @export var pass_heal_radius := 1.0
 @export var pass_heal_max := 6
+## dash: hits every enemy within half of `width` of the path, once per dash.
+@export var pass_hit := false
 @export var cast_range_per_rank := 0.0
 @export var leash_stun_per_rank := 0.0
 @export var pin_stun_per_rank := 0.0
@@ -1205,7 +1209,7 @@ var slot: String:
 @export var build_hp_per_rank := 0.0
 ## arc_turret: damage of each bolt (+ bolt_ap_ratio x NRG), fired every
 ## bolt_interval seconds at an enemy within bolt_range once it has built
-## for build_time seconds. Its build pulse uses damage / ap_ratio / radius.
+## for build_time seconds.
 @export var bolt_damage := 0.0
 @export var bolt_damage_per_rank := 0.0
 @export var bolt_ap_ratio := 0.0
@@ -1215,7 +1219,7 @@ var slot: String:
 ## arc_turret / tripwire: how many can stand at once (a new one replaces
 ## the oldest). 0 = no limit.
 @export var max_builds := 0
-## arc_turret: multiplies its pulse and bolt damage (Hot Coils adds 0.5).
+## arc_turret: multiplies its bolt damage (Hot Coils adds 0.5).
 @export var build_damage_mult := 1.0
 ## arc_turret: share of its damage that towers take.
 @export var tower_share := 1.0
@@ -1336,13 +1340,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return damaging_kind() and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
+	return damaging_kind() and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0 or bolt_damage > 0.0)
 
 
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return "damage" in kit_flags or kind in ["close_pass", "escape_velocity", "flame_trench", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "rail_slide"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return "damage" in kit_flags or kind in ["close_pass", "escape_velocity", "flame_trench", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "dash", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "arc_turret", "tripwire", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "rail_slide"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
 ## Hits covering a region, including paths and cones. A search radius
@@ -1359,6 +1363,8 @@ func is_area_hit() -> bool:
 			return shield_burst_share > 0.0
 		"dome":
 			return dome_blind
+		"dash":
+			return pass_hit
 		"arc_turret":
 			return not single_bolt
 	return kind in [

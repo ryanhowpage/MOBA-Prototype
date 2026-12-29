@@ -1,6 +1,6 @@
 extends Node
 ## Smoke test for menu, lobby and Settings fixes (bug bucket 13):
-##   godot --headless --path . res://tests/menus_lobby_settings_smoke.tscn
+##   python tools/ci/run_tests.py --only menus_lobby_settings_smoke
 ## Checks: the Settings panel fits (or scrolls) inside a 1280x720 window with
 ## the in-match row showing; the online lobby says "3v3v3" (not "3v3") on The
 ## Delta in its title and team-size picker; the Voyagers browser lists bonds
@@ -26,6 +26,8 @@ var _failures := 0
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_run.call_deferred()
 
 

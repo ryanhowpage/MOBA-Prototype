@@ -39,16 +39,24 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/me/badge | Wears a badge the account has: body `{badge}`, or `"none"`. |
 | POST /v1/me/skin | Wears a skin the account has: body `{voyager, skin}`, with `skin` empty for the default look. |
 | POST /v1/me/buy-skin | Opens a basic skin with Credits: body `{skin}`. |
+| POST /v1/me/purchase | Opens a PayPal order for a skin sold for money: body `{skin, agree}`, with `agree` true once the player ticked the box about no money back. Answers `{id, url, state}`, with `url` the page to pay on. See Skins for money. |
+| POST /v1/me/return-skin | Gives a skin bought for money back for Credits: body `{skin}`. |
+| GET /v1/me/purchase | Says where a purchase (`?id=`) stands: `open`, `declined`, `pending`, `paid`, `closed`, `returned` or `refunded`. The game asks every four seconds while its player pays. |
+| GET /pay/done, GET /pay/canceled | Where PayPal sends the player's browser back to. |
+| POST /v1/paypal/{channel} | PayPal's webhook for `dev` or `main`. Refused without PayPal's signature. |
 | POST /v1/me/style | Wears a title, banner, ward look or map look the account has: body `{kind, id}`, with `id` empty for none. |
 | POST /v1/me/swap-mission | Trades an unfinished daily mission for another: body `{mission}`. `missions.daily_swaps` a day. |
 | POST /v1/me/test-as-new | DEV channel only: body `{on, reset}` shows the account the game as a new player sees it, and can start its DEV progress over. |
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | POST /v1/social | Bearer session says what the player is doing (`{status, map, size, players, seats, protocol, server, open, full}`) and gets their friends, requests, lobby invites and blocked players back; `full` adds players from recent matches. The game calls it every 4 to 40 seconds. |
 | POST /v1/social/{action} | One change, answered with the same list: `request` (`{name}` or `{id}`), `accept`, `decline`, `cancel`, `remove`, `block`, `unblock`, `invite`, `dismiss` (all `{id}`), `hidden` (`{on}`), `discord` (the answer's `url` is Discord's permission page) and `discord-off`. |
+| GET /v1/profile | Bearer session opens a player's profile for `?channel=` and `?id=` or `?name=` (neither: its own): name, level, badge, title, banner, whether they are friends, and `private`. An open one adds badges, mastery ranks, the five most played Voyagers and the seven newest matches. |
+| POST /v1/me/profile | Sets who may open the caller's profile: body `{who}`, `everyone` (the default), `friends` or `me`. |
 | GET /v1/drafts | Bearer session gets the player's captain drafts: open ones, and finished ones from the last 30 days. |
 | POST /v1/drafts | Starts a captain draft (`{format, best, fearless, timer}`) and answers with it, its six-character `code` included. |
 | POST /v1/drafts/{code} | Says the player is there and what they hover (`{hover}`), and gets the draft back. The game asks once a second. |
 | POST /v1/drafts/{code}/{action} | One change, answered with the draft: `join`, `ready` (`{ready}`), `choose` (`{choice}`), `lock` (`{game, step, id}`), `result` (`{game, winner}`), `invite` (`{id}`), and `leave` and `dismiss`, answered with `ok`. |
+| POST /v1/draft-matches | Allowlisted game servers say they have a captain draft's game: `{code, account, instance, game, bots, playing}`, with `account` the captain who loaded it, or `over` when they let it go. Answers with the lineup, Blue first. |
 | POST /v1/reports | Bearer session with `?channel=` reports a player: `{name or id, reason, note, match}`, with `match` the id the game server gave its players, or empty. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
@@ -84,7 +92,21 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 - `skins`: every skin the game has, matching `data/voyager_skins.json` (`tests/voyager_unlock_smoke.gd` checks it). Tier 0 skins open at mastery rank `skin_rank` with their Voyager, or for `skin_credits` Credits. A skin with a `season` is won in that season only, never by mastery or Credits. Never rename an id.
 - `season` (`season.go`): one free track. All XP earned while it runs also fills it, `tier_xp` a tier, and a reward is handed over the moment its tier is reached. After the last tier every `bonus.xp` gives `bonus.credits`, again and again. One of the `chapters` opens each week and stays open until the season ends: three missions worth `mission_xp` each, and a reward for finishing all three. `starts` sets the first day per channel; a channel without one has no season. For the next season change `id`, `name`, `starts`, `rewards` and `chapters` (with new mission ids); what players won stays theirs.
 - `styles`: every title, banner, ward look and map look, matching `data/cosmetics.json` (names, colors; banner art from `tools/banners/build.py`, map look pictures from `tools/map_looks/capture.tscn`). A title, banner or ward look with the same id as a Deep Space (tier 3) or Flagship (tier 4) skin comes with that skin: it has no entry here, and `stylesOf` in `season.go` gives it to whoever owns the skin.
-- The Creator has every cosmetic of every tier on both channels. A new kind of cosmetic must ask `everyCosmetic` too. Developers and testers wear every skin on DEV.
+- The Creator has every cosmetic of every tier on both channels, and so does any account with All Cosmetics turned on (admin page, or `give-cosmetics`). It adds no badge, Voyagers, Keys or level, and turning it off leaves what the account earned. A new kind of cosmetic must ask `everyCosmetic` too. Developers and testers wear every skin on DEV.
+
+## Skins for money
+
+`purchases.go` sells skins of tier 1 to 4 through PayPal. The game opens an order, the player pays on PayPal's page, and the skin is handed over when PayPal says it has the money. The service asks PayPal itself every time; what the browser, the game or a webhook says is only a reason to look.
+
+- `store` in `progression.json` holds `open` per channel and the price of each tier in US cents. A channel sells nothing until it is open here and has its own PayPal keys. LIVE is closed.
+- DEV uses PayPal's sandbox: test accounts, no real money, and the skin is only owned on DEV. Testers own every skin on DEV, so turn on Profile > Play As A New Player to try a purchase.
+- Set up a sandbox app at developer.paypal.com (Apps & Credentials, Sandbox) with a webhook to `https://accounts.relaymoba.com/v1/paypal/dev` for `Checkout order approved` and `Payment capture completed, pending, declined, denied, refunded, reversed`. Its client ID, secret and webhook ID are the Actions secrets `PAYPAL_SANDBOX_CLIENT_ID`, `PAYPAL_SANDBOX_SECRET` and `PAYPAL_SANDBOX_WEBHOOK_ID`; all three are needed. Run the Deploy accounts workflow after changing them.
+- Players don't get money back in the game. `returns.go` lets them return a skin for Credits instead: `store.credits_per_dollar` for each dollar paid, within `store.return_days`, and only if it was never in an online match (match reports say which skin each player wore).
+- If money goes back after a return, the Credits go back too. When they are spent, the newest skins bought with Credits since the return go, and what is still missing leaves the balance below zero. Part of the money takes the same part of the Credits.
+- Refund on PayPal's own site. A full refund or a chargeback takes the skin back, a partial refund doesn't. A chargeback won later doesn't return the skin by itself.
+- Prices are charged as shown: no sales tax is added at checkout.
+- An account's purchases are deleted with it. PayPal keeps its own records of the payments. Orders nobody paid are forgotten after seven days.
+- Before LIVE sells anything: a live PayPal app and its keys in `cmd/seal` and the workflow (`paypal.main`), purchase terms and a refund policy on the website, and a line about purchases on the privacy page.
 
 ## Friends
 
@@ -94,7 +116,21 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 - A blocked player isn't told. Their requests are stored but never shown.
 - Friends don't depend on `?channel=`, but levels, badges and invites do.
 
-Discord friends: Find Discord Friends in the game sends the player through Discord's permission page for `identify relationships.read`, apart from the launcher's sign-in. The service then reads their Discord friends (`GET /users/@me/relationships`), adds the ones who have a Relay account and forgets the rest: ids of people without an account are never stored. It reads the list again every six hours while the player is online. Someone removed or blocked in the game isn't added again. The Discord refresh token is stored encrypted, and Turn Off deletes it. The scope needs the Social SDK switched on for the app in Discord's developer portal (done 2026-12-22). `DISCORD_FRIENDS=off` hides the button; a box's updater refuses new settings in `accounts.env`, so change `discordFriendsDefault` instead.
+Discord friends: Find Discord Friends in the game sends the player through Discord's permission page for `identify relationships.read`, apart from the launcher's sign-in. The service then reads their Discord friends (`GET /users/@me/relationships`), adds the ones who have a Relay account and forgets the rest: ids of people without an account are never stored. It reads the list again every six hours while the player is online. Someone removed or blocked in the game isn't added again. The Discord refresh token is stored encrypted, and Turn Off deletes it. The scope needs the Social SDK switched on for the app in Discord's developer portal (done 2026-12-22). `DISCORD_FRIENDS=off` hides the button. Install the updated relay-accounts-update script on existing boxes before adding this setting.
+
+## Messages
+
+`messages.go` keeps private messages between friends. The game asks `POST /v1/messages` for what is new every few seconds; `/list`, `/send` and `/seen` belong to one chat.
+
+- Friends only. Removing or blocking a friend ends the chat for both, and becoming friends again starts an empty one. Neither is told.
+- 300 characters on one line, four in a row and then one every 1.5 seconds, 1000 a day.
+- Messages are stored encrypted with the service's token key and deleted after 30 days (hourly in `main.go`), or with either account.
+- A report with `messages: true` copies the last 20 between the two into `report_messages`. Nobody can read messages any other way: `/admin/reports` shows only that copy, and it is deleted 30 days after the report was handled.
+- Messages don't depend on `?channel=`. `can_read` is false for a friend whose game never asked for messages, so the sender hears that they need to update.
+
+## Profiles
+
+`profiles.go` answers with another player's profile. What each player chose in `profile_privacy` holds on both channels. On LIVE every profile is private to others until `open_profiles.main` in `progression.json` is true: turn it on with the LIVE patch that brings Who Can See My Profile, not before. To someone they blocked, a profile looks the same as one set to `me`, so the blocked player isn't told. The Creator's profile has no level and no mastery. Match ids and replay names are never sent, because a scoreboard is only for those who played in the match. The privacy page on the website says what others can see: keep the two the same.
 
 ## Captain drafts
 
@@ -103,6 +139,8 @@ Discord friends: Find Discord Friends in the game sends the player through Disco
 - The order has to match the game's tournament draft: `testdata/draft_order.json` is checked by `drafts_test.go` and by `tests/captain_draft_smoke.gd`. Change bans or timers in `data/draft_rules.gd` and here together.
 - Drafts live in the `drafts` table and are saved on every change, so a restart only gives the current turn its time back. An open draft is kept for 24 hours after its last change, a finished one for 30 days.
 - A captain who is silent for ten seconds lost the connection: the clock waits up to two minutes a game for them. When both are gone it waits until both are back.
+- A game server that loads a drafted game (`net/loaded_draft.gd`) repeats `/v1/draft-matches` every 20 seconds. The draft's `match` tells everyone in it that a lobby or match is open, and goes away after 50 seconds without news. It is only kept in memory.
+- The match report's `captain_draft` (`{code, game, by, present}`) settles the game: at once when both captains are in `present`, otherwise as the claim of the one who was there. It is taken out before the report is stored.
 - Both captains need the same `?channel=`; on `dev` they need the DEV Tester role, like the queues.
 
 ## Player reports
@@ -125,6 +163,8 @@ admin rename ACCOUNT DISPLAY NAME
 admin signout ACCOUNT
 admin give-badge ACCOUNT developer|contributor [WORK]
 admin take-badge ACCOUNT developer|contributor
+admin give-cosmetics ACCOUNT
+admin take-cosmetics ACCOUNT
 admin rotate-key
 ```
 

@@ -248,12 +248,12 @@ static func apply_nebula_hit(target, a: AbilityData) -> void:
 ## drain heals the caster, burn and wounds land on the target, and a hit on
 ## a champion can give back part of the cooldown. `base` is the hit's damage
 ## before resists, `dealt` what landed.
-static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: float) -> void:
+static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: float, field: FieldEffect = null) -> void:
 	if a == null or target == null or not is_instance_valid(target):
 		return
 	var champ_hit: bool = target.is_champion
 	DuelKits.on_hit(src, target, a, dealt)
-	EclipseKits.on_hit(src, target, a, dealt)
+	EclipseKits.on_hit(src, target, a, dealt, field)
 	if a.drain_pct > 0.0 and champ_hit and dealt > 0.0 and src != null and src.has_method("heal"):
 		src.heal(dealt * a.drain_pct, src)
 		Game.emit_fx("buffed", src, null, {"ability": a, "source": src})
@@ -537,7 +537,7 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 		caster.start_dash(caster._dash_origin, a.speed)
 		return true
 	if a.kind == "beacon":
-		execute(caster, a, caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position)
+		execute(caster, a, point)
 		return true
 	if a.kind == "waypoint":
 		jump_to_waypoint(caster, a)
@@ -964,7 +964,8 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 			var arrive := Callable()
 			if a.trail_duration > 0.0:
 				arrive = func(): AbilityRunner.lay_trail(caster, origin, a)
-			caster.start_dash(dest, a.speed, arrive, a if a.pass_heal > 0.0 or a.pass_heal_hp_ratio > 0.0 else null)
+			caster.start_dash(dest, a.speed, arrive, a if a.pass_heal > 0.0 or a.pass_heal_hp_ratio > 0.0 else null,
+				a if a.deals_damage() else null)
 			if a.prefire_next and "prefire_ready" in caster:
 				caster.prefire_ready = true
 				caster._attack_cooldown = 0.0

@@ -1,5 +1,7 @@
 extends Node3D
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
@@ -36,6 +38,8 @@ func make(id: String, form := 1) -> ChampionModel:
 
 func deaths() -> void:
 	for id in ["ansible_first_contact","ion_plasma_peacock","torque_drill_dragon"]:
+		if id == "torque_drill_dragon" and Held.out("torque"):
+			continue
 		for form in range(1,SkinKit.of(id).forms+1):
 			var m := make(id,form)
 			var body: bool = id == "torque_drill_dragon"

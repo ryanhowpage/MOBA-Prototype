@@ -85,7 +85,7 @@ func _run() -> void:
 	var ward_s: Dictionary = hud._items._slots[-1]
 	if p.inventory.ward != null:
 		_check((ward_s["icon"] as TextureRect).texture == p.inventory.ward.icon, "ward slot shows %s's icon" % p.inventory.ward.display_name)
-		_check((ward_s["label"] as Label).text.contains("/"), "ward slot still shows charges: %s" % (ward_s["label"] as Label).text)
+		_check((ward_s["count"] as Label).text.contains("/"), "ward slot still shows charges: %s" % (ward_s["count"] as Label).text)
 	_finish()
 
 

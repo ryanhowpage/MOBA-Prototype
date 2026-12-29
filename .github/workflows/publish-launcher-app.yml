@@ -41,7 +41,8 @@ jobs:
           set -euo pipefail
           go test ./...
           sudo apt-get update
-          sudo apt-get install -y llvm-18
+          sudo apt-get install -y llvm-18 ffmpeg
+          GOOS=windows CGO_ENABLED=0 go vet -tags studio .
           ./build.sh
 
       - name: Publish if the version is new
@@ -60,10 +61,13 @@ jobs:
           fi
           python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher \
             --file launcher/build/RelayLauncher.exe --version "$version" --skip-if-same
-          spectator=$(sed -n 's/^const SpectatorVersion = "\(.*\)"$/\1/p' launcher/flavor.go)
-          test -n "$spectator" || { echo "::error::No SpectatorVersion in launcher/flavor.go"; exit 1; }
-          python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher --app spectator \
-            --file launcher/build/RelaySpectator.exe --version "$spectator" --skip-if-same
+          # HELD: the Spectator app now carries the stream app, and casters keep the
+          # published 0.1.1 until Ryan says otherwise (12/28: "keep it with me for
+          # now"). To release it, uncomment these lines and raise SpectatorVersion.
+          # spectator=$(sed -n 's/^const SpectatorVersion = "\(.*\)"$/\1/p' launcher/flavor.go)
+          # test -n "$spectator" || { echo "::error::No SpectatorVersion in launcher/flavor.go"; exit 1; }
+          # python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher --app spectator \
+          #   --file launcher/build/RelaySpectator.exe --version "$spectator" --skip-if-same
           replays=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' launcher/replays/app.go)
           test -n "$replays" || { echo "::error::No Version in launcher/replays/app.go"; exit 1; }
           python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher --app replays \

@@ -470,7 +470,10 @@ static func sees_stow(m) -> bool:
 			if is_instance_valid(c) and c.is_champion and c.team == viewer and c.get("stow_left") != null \
 					and c.stow_left > 0.0 and Game.flat_dist(c.global_position, m.global_position) <= 1.0:
 				return true
-	var me = Game.player
+	return in_shimmer_range(m, Game.player)
+
+
+static func in_shimmer_range(m, me) -> bool:
 	return me != null and is_instance_valid(me) and me.alive \
 		and Game.flat_dist(me.global_position, m.global_position) <= STOW_SHIMMER_RANGE + m.radius
 
@@ -1214,7 +1217,19 @@ func _build(id: String) -> Node3D:
 
 
 func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
-	return AbilityFx.particles(parent, s)
+	var p := AbilityFx.particles(parent, s)
+	if not p.local_coords:
+		# A hidden emitter retains its old world positions. Clear them before
+		# the first frame back in sight, even if the status ended in fog.
+		p.visibility_changed.connect(_reset_trail.bind(p))
+	return p
+
+
+func _reset_trail(p: CPUParticles3D) -> void:
+	if p.is_visible_in_tree():
+		var active_now := p.emitting
+		p.restart()
+		p.emitting = active_now
 
 
 ## Lifts the unit's model while its status is on (airborne) and sets it

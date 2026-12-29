@@ -472,6 +472,11 @@ static func _cast_landing(c: Champion, a: AbilityData, point: Vector3) -> Vector
 
 
 ## Match the server's visibility rules for local games and team-fog spectators.
+static func needs_unit_sight(kind: String, u) -> bool:
+	return kind in ["cast", "buffed", "passive", "ability_hit", "spell_hit", "band_hit", "healed", "stunned", "shielded"] \
+		and is_instance_valid(u) and u is Champion and (u.alive or kind in ["cast", "buffed", "passive"])
+
+
 static func _event_seen(ev: Dictionary) -> bool:
 	var viewer := Game.viewer_team()
 	var kind: String = ev.get("e", "")
@@ -501,6 +506,10 @@ static func _event_seen(ev: Dictionary) -> bool:
 	# These casts already separate the unseen takeoff from the landing.
 	if kind == "cast" and style in ["summit:E", "bivouac:E", "null:R"]:
 		return true
+	if GeyserFx.is_ground_event(ev):
+		return Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z))
+	if needs_unit_sight(kind, u):
+		return Game.can_see(viewer, u)
 	if ev.has("x") and Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z)):
 		return true
 	if (kind == "monolith_cue" and style == "q_hum") or (kind == "npc_move" and ev.get("mv") == "dive") or (ev.get("mv") == "hauler_slam" and u is SalvageHauler):
@@ -510,6 +519,15 @@ static func _event_seen(ev: Dictionary) -> bool:
 
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary, pose_already_played := false) -> void:
+	# Players receive already clipped stretches. Local matches and spectators
+	# have the whole line and must clip it before the endpoint visibility gate.
+	if ev.get("pe") in ["line", "line_erupt"] and GeyserFx.is_crackline(ev) and not (Game.vision is ClientVision and not Game.spectating):
+		var viewer := Game.viewer_team()
+		var caster = ev.get("unit")
+		if viewer >= 0 and (not is_instance_valid(caster) or caster.team != viewer):
+			for part in GeyserFx.visible_lines(ev, viewer, caster):
+				AbilityFx.passive(part)
+			return
 	if not _event_seen(ev):
 		return
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
@@ -546,9 +564,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
-			if tu != null and is_instance_valid(tu):
-				var to: Vector3 = tt.global_position if AbilityFx.viewer_sees(tt) else Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
-				TrussFx.bolt(tu, tt if AbilityFx.viewer_sees(tt) else null, to)
+			TrussFx.bolt(tu, tt, Vector3(ev.x, 0.0, ev.z) if ev.has("x") and ev.has("z") else Vector3.INF)
 		"truss_wall_spent":
 			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
@@ -615,7 +631,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			AbilityFx.impact(ev)
 		"passive":
 			var pu = ev.get("unit")
-			if ev.get("pe") == "paint" and pu is Champion and pu.puppet and pu != Game.player \
+			if ev.get("pe") == "paint" and pu is Champion \
 					and is_instance_valid(pu.model) and pu.model.has_method("on_paint"):
 				pu.model.on_paint()
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:

@@ -118,6 +118,7 @@ const ACTIONS := [
 	["spectate_stats_player", "Player Card (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_stats_duel", "Head To Head (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_stats_damage", "Damage (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_sources", "Gold Sources (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_stats_stands", "As It Stands (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_explain_tower", "How It Works: Buy Back A Tower (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_explain_ordnance", "How It Works: Team Ordnance (Relay Spectator)", "Spectator", "spectate"],

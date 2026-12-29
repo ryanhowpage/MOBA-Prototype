@@ -30,6 +30,7 @@ module.exports = {
   castduel: '<path d="M34 60h28M48 46l14 14l-14 14M110 60h-28M96 46l-14 14l14 14"/>',
   castdamage: '<path d="M44 92v-24M62 92v-56M80 92v-40M98 92v-16"/>',
   castgold: '<path d="M34 84l22-20l16 12l34-42M88 34h18v18"/>',
+  castsources: '<path d="M72 30v60M62 40h-22M62 60h-30M62 80h-12M82 40h12M82 60h22M82 80h30"/>',
   caststandings: '<path d="M36 38h8M58 38h50M36 62h8M58 62h50M36 86h8M58 86h50"/>',
   castcam1: '<path d="M46 44h14l6-10h12l6 10h14v42h-52z"/><path d="M72 54v22"/>',
   castcam2: '<path d="M46 44h14l6-10h12l6 10h14v42h-52z"/><path d="M66 56h12v10h-12v10h12"/>',

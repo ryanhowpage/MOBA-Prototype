@@ -13,6 +13,7 @@ signal team_buff_pressed(index)
 ## Right-click (or right-drag) on the minimap: move to world point `p`.
 signal minimap_move(p, fresh)
 
+var _mouse_retired := false
 var champ = null
 ## Set by net/client_world.gd in an online match: the server restarts the
 ## match itself, so the R and F1 hints change.
@@ -127,6 +128,9 @@ const FEED_MIN_WIDTH := 320.0
 const FEED_CENTER_Y := 0.3
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
+## The open shop ends above the item grid and the Quick Buy bar on top of it:
+## the bar hides when the shop touches it.
+const SHOP_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 6.0 + QuickBuyBar.HEIGHT + 2.0
 
 
 func _ready() -> void:
@@ -317,7 +321,7 @@ func _ready() -> void:
 	_shop.visible = false
 	add_child(_shop)
 	# Down to just above the item bar; _fit_shop keeps it under the score bar.
-	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -210)
+	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -SHOP_BOTTOM)
 	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
@@ -381,8 +385,13 @@ func _ready() -> void:
 ## or a click elsewhere frees it, coming back confines it again) and when the
 ## match ends and the HUD goes (menus, Voyager select).
 ## MouseFence keeps renewing it in fullscreen, where Windows can drop it.
+func retire_mouse() -> void:
+	_confine_mouse(false)
+	_mouse_retired = true
+
+
 func _confine_mouse(on: bool) -> void:
-	if DisplayServer.get_name() == "headless":
+	if _mouse_retired or DisplayServer.get_name() == "headless":
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED if on else Input.MOUSE_MODE_VISIBLE
 
@@ -545,6 +554,7 @@ func controls_sections() -> Array:
 			["Tap %s" % _k("ping"), "Quick Ping (Ping An Enemy To Track It)"],
 			["Alt + Left-Click", "Tell Your Team An Ability, Item Or Timer"],
 			[_k("chat_team"), "Team Chat"], [_k("chat_all"), "All Chat"],
+			["Tab In Chat", "Switch To All, Or The Friend Who Wrote To You"],
 			["Click A Name", "Mute In Chat"], [_k("scoreboard") + " (Hold)", "Scoreboard"],
 			[_k("surrender"), "Surrender Vote / Yes"], [_k("surrender_no"), "Vote No"],
 			[_k("main_menu"), "Menu: Settings, Key Bindings, %s, Leave" % ("Pause" if online else "Change Voyager")],
@@ -1129,7 +1139,7 @@ func _fit_shop() -> void:
 			cols -= 1
 	_shop.set_columns(cols)
 	var top := TopBar.bar_size().y + 4.0
-	var bottom := minf(-210.0, _minimap.offset_top)
+	var bottom := minf(-SHOP_BOTTOM, _minimap.offset_top)
 	var room := screen.y + bottom - top
 	var height := clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
 	if _shop_height > 0.0:

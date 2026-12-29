@@ -1,6 +1,6 @@
 # Lane self-play
 
-Only the headless lane scene uses the bridge, and only with `--rl-port`. Long runs go on PC2, beside its bot sims, and on PC3, with `run_sweep.py` or `run_training.py`. Do not train on the main PC. No policy is loaded in matches.
+Only the headless lane scene uses the bridge, and only with `--rl-port`. Long runs go on PC2, beside its bot sims, and on PC3, with `run_sweep.py` or `run_training.py`. Do not train on the main PC. No policy is loaded in the matches players see.
 
 ## Setup
 
@@ -50,7 +50,15 @@ Create an empty STOP file inside the run directory to save and exit on the next 
 
 The GDScript TCP and AIController3D subset comes from [Godot RL Agents](https://github.com/edbeeching/godot_rl_agents_plugin/tree/998c357a0cd09b37f40a36d70c7867fc9f682338) (MIT, license alongside sync.gd). The training subset omits editor registration, globally named classes, inference, demo recording, sensors and C#. The scene drives Sync after six physics ticks or on termination. Reset supplies the seed and rule team and returns both schemas. Terminal observations precede reset.
 
-core/rl_lane_controller.gd uses the ordered Voyager IDs in `tools/rl/lane_roster.json` to build the 99 inputs (including own and rival Voyager identity, own attack range in 20 m units, own move speed in 10 m/s units, the attack cooldown in seconds, the own tower's health share and, for the four nearest enemy minions, how many own attacks they still take divided by 5 and who is hitting them) and fourteen actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. The last_hit action shares the rule bot's attack forecast, walk-up, wait and miss roll. When the rival is hidden or out of range, Q/W/E may secure a minion with the selected key under the rule bot's farming checks. R never targets minions. `hit_low` and `hit_high` attack the enemy minion in reach with the least or the most health right away, to prepare a last hit or push. `advance` attacks whatever comes in reach on the way, `step_up` walks the same path without attacking. `spell_hit` secures a minion with a farming spell, also while the rival is close, or with one that empowers and refreshes the attack, and does what `last_hit` does while no spell can; pace and mana are up to the policy. Reward uses own CS, earned gold and cumulative XP differences, kills, deaths, structure damage, damage taken from towers and health lost by the own outer tower (`own_tower`, off by default) with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, two ReLU hidden layers (64 and 32 units unless `--net` says otherwise) and a categorical softmax head.
+core/rl_lane_controller.gd uses the ordered Voyager IDs in `tools/rl/lane_roster.json` to build the inputs (99 for the first six Voyagers, 243 for all 78; including own and rival Voyager identity, own attack range in 20 m units, own move speed in 10 m/s units, the attack cooldown in seconds, the own tower's health share and, for the four nearest enemy minions, how many own attacks they still take divided by 5 and who is hitting them) and fifteen actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. The last_hit action shares the rule bot's attack forecast, walk-up, wait and miss roll. When the rival is hidden or out of range, Q/W/E may secure a minion with the selected key under the rule bot's farming checks. R never targets minions. `hit_low` and `hit_high` attack the enemy minion in reach with the least or the most health right away, to prepare a last hit or push. `advance` attacks whatever comes in reach on the way, `step_up` walks the same path without attacking. `spell_hit` secures a minion with a farming spell, also while the rival is close, or with one that empowers and refreshes the attack, and does what `last_hit` does while no spell can. `normal` leaves the moment to the normal bot, which decides when to trade, back off or go for a kill; pace and mana are up to the policy. Reward uses own CS, earned gold and cumulative XP differences, kills, deaths, structure damage, damage taken from towers and health lost by the own outer tower (`own_tower`, off by default) with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, two ReLU hidden layers (64 and 32 units unless `--net` says otherwise) and a categorical softmax head.
+
+## Try a policy in full matches
+
+`match_test.py` plays 5v5 bot matches in which one team's solo lanes (Middle and Bottom) use an exported policy for the first ten minutes, and compares each of those seats with the same seat when neither team uses it. A draft takes three matches with the same dice: policy on blue, on red, on neither. The policy only plays while the match looks like its training: one against one near the lane, with both outer towers up. The normal bot does everything else, such as shopping, recalls and helping its team. The code is in `tests/lane_policy_pilot.gd`, which is not part of the exported game. `--minutes 10.1` compares only the laning and takes about a quarter of the time.
+
+```sh
+python tools/rl/match_test.py --godot GODOT --policy bot_lane_policy.json --out DIR --seeds 200 --jobs 8
+```
 
 ## Evaluate a format 2 export
 
@@ -63,9 +71,11 @@ python tools/rl/eval_lane.py --policy data/bot_lane_policy.json --seeds 10 --see
 python -m unittest discover -s tools/rl -p test_eval_lane.py
 ```
 
-For each seed, the six-Voyager roster plays 84 games. All 36 ordered pairs
-face the rule bot on both seats. The six mirror pairs also face the same
-exported actor on both seats. Use `--pairs payload,rivet comet,comet` to
+By default each Voyager meets the next one in the roster, and both seats of a
+pair play the rule bot: 156 games per seed for 78 Voyagers, two per Voyager. A
+roster of eight or fewer plays every ordered pair instead, so scores from before
+the full roster (12/28) are not comparable. A mirror pair, such as
+`comet,comet`, also plays the same exported actor on both seats. Use `--pairs payload,rivet comet,comet` to
 evaluate only those two ordered pairs. Compare Payload blue vs Rivet red
 with Rivet blue vs Payload red to follow Payload across sides. Actions are
 sampled with independent seeded streams for focal and rival roles. Seeds

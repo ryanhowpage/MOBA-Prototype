@@ -1,5 +1,6 @@
 {
   "enforce": {"main": false, "dev": true},
+  "open_profiles": {"main": false, "dev": true},
   "founders_before": "",
   "day_starts_utc_hour": 9,
   "level_cost": {"first": 100, "step": 35, "max": 400},
@@ -20,6 +21,7 @@
     {"rank": 1, "credits": 50}, {"rank": 2, "credits": 100}, {"rank": 4, "title": "adept"}, {"rank": 5, "title": "ace", "credits": 300}
   ]},
   "skin_credits": 500,
+  "store": {"open": {"main": false, "dev": true}, "cents": {"1": 500, "2": 1000, "3": 2000, "4": 5000}, "credits_per_dollar": 100, "return_days": 14},
   "skins": [
     {"id": "accretor_rust_belt", "voyager": "accretor", "tier": 0},
     {"id": "airlock_emergency_exit", "voyager": "airlock", "tier": 0},

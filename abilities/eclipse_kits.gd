@@ -257,6 +257,7 @@ static func _full_eclipse(c, a: AbilityData) -> void:
 	c.eclipse_dome_cap_ratio = a.eclipse_cap_hp_ratio
 	var field := FieldEffect.new()
 	field.setup(c, 0.0, a)
+	field.echo_damage = base
 	Game.world.add_child(field)
 	field.global_position = at
 
@@ -294,20 +295,23 @@ static func field_tick(field, tick: float) -> void:
 					done[u] = true
 					u.cleanse(0.0)
 					Game.emit_fx("buffed", u, null, {"ability": a, "source": c})
-			if a.end_burst and c.alive and field._next_tick + FieldEffect.TICK > a.delay + a.duration + 0.001 \
-					and not field.has_meta("burst"):
-				field.set_meta("burst", true)
-				var base := AbilityRunner.scaled_damage(c, a)
-				for e in Game.enemies_of(field.team):
-					if is_instance_valid(e) and e.alive and not e.is_structure and not e.is_ward \
-							and Game.flat_dist(field.global_position, e.global_position) <= a.radius + e.radius:
-						AbilityRunner.hit(c, e, base, a)
 		"debris_field":
 			var live: Array = c.get_meta("debris_fields", [])
 			if not live.has(field):
 				live = live.filter(func(f): return is_instance_valid(f))
 				live.append(field)
 				c.set_meta("debris_fields", live)
+
+
+static func eclipse_echo(field: FieldEffect) -> void:
+	var c = field.caster
+	if not is_instance_valid(c) or not c.alive:
+		return
+	var a := field.ability
+	for e in Game.enemies_of(field.team):
+		if is_instance_valid(e) and e.alive and not e.is_structure and not e.is_ward \
+				and Game.flat_dist(field.global_position, e.global_position) <= a.radius + e.radius:
+			AbilityRunner.hit(c, e, field.echo_damage, a)
 
 
 ## Debris Field: healing or shield its cut stopped on `target` goes, split
@@ -340,7 +344,7 @@ static func _debris_splash(k, target, prevented: float, shield_gain: bool) -> vo
 # ------------------------------------------------------------ Kessler
 
 ## AbilityRunner.apply_talent_hit hook: Cascade shards.
-static func on_hit(src, target, a: AbilityData, _dealt: float) -> void:
+static func on_hit(src, target, a: AbilityData, _dealt: float, field: FieldEffect = null) -> void:
 	if a == null or not is_kessler(src) or src.puppet or target == null or not is_instance_valid(target):
 		return
 	if not target.is_champion or target.team == src.team:
@@ -356,12 +360,9 @@ static func on_hit(src, target, a: AbilityData, _dealt: float) -> void:
 		Game.emit_fx("passive", src, null, {"effect": "cascade_spend", "target": target})
 	if field_tick:
 		# Debris Field: one shard per cast per Voyager, however many ticks.
-		var seen: Dictionary = src.get_meta("debris_seen", {})
-		var key: int = target.get_instance_id()
-		if float(seen.get(key, -1.0)) > Game.match_time:
+		if field == null or field.shard_targets.has(target.get_instance_id()):
 			return
-		seen[key] = Game.match_time + a.delay + a.duration + 0.1
-		src.set_meta("debris_seen", seen)
+		field.shard_targets[target.get_instance_id()] = true
 	gain_shard(src)
 
 

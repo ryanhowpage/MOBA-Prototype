@@ -130,6 +130,11 @@ func _recall_pose(w: float) -> void:
 
 
 func _death_extra(d: float) -> void:
+	# The normal pose stops swinging these when dying. Don't freeze the
+	# last idle swing into the death pose if a recall interrupted it.
+	_boot.rotation = Vector3.ZERO
+	_chain.rotation = Vector3.ZERO
+	_tags.rotation = Vector3.ZERO
 	var sink := ease01((d - 0.16) / 0.31)
 	var sit := ease01((d - 0.28) / 0.28)
 	var curl := ease01((d - 0.43) / 0.25)

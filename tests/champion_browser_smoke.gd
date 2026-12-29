@@ -165,6 +165,11 @@ func _run() -> void:
 		await get_tree().process_frame
 		var d: ChampionData = all[i]
 		var problems := []
+		for bond in Synergies.load_all():
+			if bond.trigger == "squad" and Synergies.faction_of(d) == bond.faction:
+				_check(_texts(br._bonds).any(func(t: String) -> bool: return t.begins_with(bond.display_name) and t.contains("Squad: " + bond.faction)), "squad listed for " + d.display_name)
+			if bond.trigger == "rival" and d in [bond.champion_a, bond.champion_b]:
+				_check(_texts(br._bonds).any(func(t: String) -> bool: return t.begins_with(bond.display_name) and t.contains("Against ")), "rival listed for " + d.display_name)
 		var ident := "  ".join([br._title.text] + _texts(br._tags))
 		if d.attack_style() not in ["Melee", "Ranged"] or not ident.contains(d.attack_style()):
 			problems.append("attack style")

@@ -79,7 +79,7 @@ func _fill() -> void:
 	for board: Control in [_board, _voyagers]:
 		BroadcastGraphics.fit(board, get_viewport().get_visible_rect().size)
 	var feed := EventFeed.instance(get_tree())
-	_board.title = str(feed.data.name) if feed.has_event() else "The Relay"
+	_board.title = str(feed.data.get("name", "The Relay")) if feed.has_event() else "The Relay"
 	var in_match := get_tree().current_scene is ClientWorld
 	var net := DedicatedServer.instance(get_tree())
 	# The first ban is the first team's.
