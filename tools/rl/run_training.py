@@ -263,7 +263,8 @@ class Runner:
         run = Path(self.state["run"])
         policy = self.work / "bot_lane_policy.json"
         if not policy.exists():
-            subprocess.run(self.python("export_lane_policy.py", run / "latest.zip", "--output", policy),
+            subprocess.run(self.python("export_lane_policy.py", run / "latest.zip", "--fallback", run / "previous.zip",
+                                       "--output", policy),
                            cwd=ROOT, check=True)
         write(self.args.publish / policy.name, policy.read_text())
         after = self.evaluate("trained", policy, self.args.seeds)

@@ -271,7 +271,7 @@ func (s settings) withoutChanges(scene string) settings {
 
 // editScene saves a change only after OBS accepts it. moved says which
 // parts to put in their place; the others stay where OBS has them.
-func (e *engine) editScene(scene string, change func(settings, *obsClient) (settings, error), moved func(source string) bool) error {
+func (e *engine) editScene(scene, sourceScene string, change func(settings, *obsClient) (settings, error), moved func(source string) bool) error {
 	e.turn.Lock()
 	defer e.turn.Unlock()
 	c, err := e.client()
@@ -280,7 +280,11 @@ func (e *engine) editScene(scene string, change func(settings, *obsClient) (sett
 	}
 	e.work.Lock()
 	defer e.work.Unlock()
-	next, err := change(e.settings(), c)
+	current := e.settings()
+	if err := current.editable(sourceScene); err != nil {
+		return err
+	}
+	next, err := change(current, c)
 	if err != nil {
 		return err
 	}
@@ -323,7 +327,7 @@ func (e *engine) movePart(o order) error {
 	if o.W < 40 || o.H < 40 || o.X < 0 || o.Y < 0 || o.X+o.W > 1920.5 || o.Y+o.H > 1080.5 {
 		return errors.New("It has to fit in the picture")
 	}
-	return e.editScene(o.Scene, func(s settings, _ *obsClient) (settings, error) {
+	return e.editScene(o.Scene, o.Scene, func(s settings, _ *obsClient) (settings, error) {
 		return s.withPart(o.Scene, o.Source, func(p *spot) { p.X, p.Y, p.W, p.H = o.X, o.Y, o.W, o.H }), nil
 	}, func(source string) bool { return source == o.Source })
 }
@@ -335,7 +339,7 @@ func (e *engine) switchPart(o order) error {
 	if !slices.Contains(parts, o.Source) {
 		return errors.New("That can't be switched")
 	}
-	return e.editScene(o.Scene, func(s settings, _ *obsClient) (settings, error) {
+	return e.editScene(o.Scene, o.Scene, func(s settings, _ *obsClient) (settings, error) {
 		return s.withPart(o.Scene, o.Source, func(p *spot) { p.Off = !o.On }), nil
 	}, func(string) bool { return false })
 }
@@ -344,7 +348,7 @@ func (e *engine) resetScene(scene string) error {
 	if err := e.settings().editable(scene); err != nil {
 		return err
 	}
-	return e.editScene(scene, func(s settings, _ *obsClient) (settings, error) { return s.withoutChanges(scene), nil }, func(string) bool { return true })
+	return e.editScene(scene, scene, func(s settings, _ *obsClient) (settings, error) { return s.withoutChanges(scene), nil }, func(string) bool { return true })
 }
 
 // newScene copies a scene.
@@ -356,7 +360,7 @@ func (e *engine) newScene(name, copyOf string) error {
 	if err := e.settings().editable(copyOf); err != nil {
 		return err
 	}
-	return e.editScene(name, func(s settings, c *obsClient) (settings, error) {
+	return e.editScene(name, copyOf, func(s settings, c *obsClient) (settings, error) {
 		list, err := c.call("GetSceneList", nil)
 		if err != nil {
 			return s, err

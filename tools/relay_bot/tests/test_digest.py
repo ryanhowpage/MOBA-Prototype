@@ -102,13 +102,17 @@ class DigestTests(unittest.IsolatedAsyncioTestCase):
 
         channel.history = history(range(2, 503))
         thread.history = history([900])
+        bot.mailbox.push_pending.side_effect = [RuntimeError("offline"), True]
         await RelayKeeper.feedback_loop.coro(bot)
         self.assertEqual(bot.store.get("feedback:source:2"), "501")
         self.assertEqual(bot.store.get("feedback:source:3"), "900")
+        bot.report.assert_awaited_once()
+        bot.report.reset_mock()
         await RelayKeeper.feedback_loop.coro(bot)
         bot.report.assert_not_awaited()
         self.assertEqual(bot.store.get("feedback:source:2"), "502")
         self.assertIn("[link](502)", bot.mailbox.write.call_args.args[1])
+        self.assertNotIn("[link](900)", bot.mailbox.write.call_args.args[1])
 
     async def test_role_edit_keeps_unspecified_fields(self):
         role = Mock(edit=AsyncMock())

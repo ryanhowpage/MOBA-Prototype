@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"relaylauncher/updater"
 )
@@ -278,14 +279,14 @@ func (a *App) channel(b *Build) *updater.Channel {
 }
 
 // EnterCode unlocks DEV and Voyager Test replays with a tester code.
-func (a *App) EnterCode(code string) {
+func (a *App) EnterCode(code string) bool {
 	code = strings.ToLower(strings.TrimSpace(code))
 	if !updater.ValidCode(code) {
 		a.say("That tester code isn't recognized.", true)
-		return
+		return false
 	}
 	if !a.claim("Checking the tester code...") {
-		return
+		return false
 	}
 	if _, wrong, err := fetchBuilds(a.base, code, ""); wrong || err != nil {
 		text := "That tester code isn't recognized."
@@ -293,7 +294,7 @@ func (a *App) EnterCode(code string) {
 			text = "The update server can't be reached. Try again in a moment."
 		}
 		a.done(text, true)
-		return
+		return false
 	}
 	a.mu.Lock()
 	a.settings.Code = code
@@ -301,18 +302,23 @@ func (a *App) EnterCode(code string) {
 	a.mu.Unlock()
 	a.load()
 	a.done("DEV replays are unlocked.", false)
+	return true
 }
 
 // OpenFile plays a replay from anywhere, and lists its folder from then on.
 func (a *App) OpenFile(path string) {
+	// Another action can claim the app even after the drop queue saw it idle.
+	for !a.claim("Opening the replay...") {
+		time.Sleep(100 * time.Millisecond)
+	}
 	path, err := filepath.Abs(path)
 	if err != nil {
-		a.say(sentence(err.Error()), true)
+		a.done(sentence(err.Error()), true)
 		return
 	}
 	r, err := ReadReplay(path)
 	if err != nil {
-		a.say(sentence(err.Error()), true)
+		a.done(sentence(err.Error()), true)
 		return
 	}
 	folder := filepath.Dir(path)
@@ -326,9 +332,6 @@ func (a *App) OpenFile(path string) {
 		a.saveSettings()
 	}
 	a.mu.Unlock()
-	if !a.claim("Opening the replay...") {
-		return
-	}
 	a.load()
 	a.play(r)
 }

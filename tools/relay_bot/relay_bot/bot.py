@@ -518,8 +518,11 @@ class RelayKeeper(discord.Client):
                     await asyncio.to_thread(self.mailbox.pull)
                     for day, ls in sorted(lines.items()):
                         await asyncio.to_thread(self.mailbox.write, f"feedback/{day}.md", "\n".join(ls) + "\n", True)
-                    await asyncio.to_thread(self.mailbox.push, f"Relay Keeper: archive {sum(map(len, lines.values()))} feedback message(s)")
-            if cursors:
+                    await asyncio.to_thread(self.mailbox._commit, f"Relay Keeper: archive {sum(map(len, lines.values()))} feedback message(s)")
+                    # A quiet mailbox poll retries this commit if the push fails.
+                    self.store.set_many(cursors)
+                    await asyncio.to_thread(self.mailbox.push_pending)
+            elif cursors:
                 self.store.set_many(cursors)
             self.ok("feedback")
         except Exception as e:
