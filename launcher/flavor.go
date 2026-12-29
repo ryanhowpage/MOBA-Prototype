@@ -14,8 +14,9 @@ var spectator atomic.Bool
 
 func init() { spectator.Store(flavor == "spectator") }
 
-// SpectatorVersion is the Spectator app's own version. Changing it publishes a
-// new one (.github/workflows/publish-launcher-app.yml).
+// SpectatorVersion is the Spectator app's own version. Changing it publishes
+// nothing for now: Ryan holds the new app back from casters
+// (.github/workflows/publish-launcher-app.yml).
 const SpectatorVersion = "0.1.1"
 
 // spectatorFeature is in the manifest of every build that has the spectator
@@ -24,9 +25,13 @@ const spectatorFeature = "spectator"
 
 const notReadyText = "This version can't open in the Spectator app yet. Pick another version on the left."
 
+// testCopy is set (-X main.testCopy=1) on a build made for trying out: it says
+// so in its title and never replaces itself with the published app.
+var testCopy string
+
 func isSpectator() bool { return spectator.Load() }
 
-// appFlavor names the app to the page and in crash reports: "" or "spectator".
+// appFlavor names the app in crash reports: "" or "spectator".
 func appFlavor() string {
 	if isSpectator() {
 		return "spectator"
@@ -43,6 +48,9 @@ func appTitle() string {
 }
 
 func appVersion() string {
+	if testCopy != "" {
+		return "Test Copy"
+	}
 	if isSpectator() {
 		return SpectatorVersion
 	}
@@ -80,4 +88,12 @@ func gameArgs() []string {
 		return []string{"--spectator"}
 	}
 	return nil
+}
+
+// openWord is what the button that starts the game says on the page.
+func openWord() string {
+	if isSpectator() {
+		return "Open Spectator"
+	}
+	return "Play"
 }

@@ -40,6 +40,7 @@ func TestSlowDownloadSwitchesConnection(t *testing.T) {
 		conns  int
 	}{
 		{"crawls once", []int{crawl, fast}, `"a"`, 2},
+		{"silent without ETag", []int{dead, fast}, "", 2},
 		{"goes silent", []int{dead, fast}, `"a"`, 2},
 		{"silent more often than it may fail", []int{dead, dead, dead, dead, dead, fast}, `"a"`, 6},
 		{"slow line", []int{crawl}, `"a"`, 1 + slowSwitches},
@@ -174,5 +175,28 @@ func TestSilentServerGivesUp(t *testing.T) {
 	err := c.fetchObject(File{Path: "game", Size: 1000, SHA256: strings.Repeat("a", 64)}, filepath.Join(t.TempDir(), "file"), &done)
 	if err == nil || tries.Load() != retries || done.Load() != 0 {
 		t.Fatalf("error %v after %d tries, progress %d", err, tries.Load(), done.Load())
+	}
+}
+
+func TestSilentWithoutETagHasBoundedRetries(t *testing.T) {
+	var tries atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := tries.Add(1)
+		if r.Header.Get("Range") != "" {
+			t.Error("resumed without a validator")
+		}
+		w.Write(make([]byte, n))
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(2 * time.Second):
+			t.Error("silent connection was not canceled")
+		}
+	}))
+	defer srv.Close()
+	c := Channel{BaseURL: srv.URL + "/", slowWindow: 50 * time.Millisecond}
+	err := c.DownloadObject(File{Path: "game", Size: 1000, SHA256: strings.Repeat("a", 64)}, filepath.Join(t.TempDir(), "game"))
+	if err == nil || tries.Load() != retries {
+		t.Fatalf("error %v after %d tries", err, tries.Load())
 	}
 }

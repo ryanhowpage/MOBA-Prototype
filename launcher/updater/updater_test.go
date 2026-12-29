@@ -346,3 +346,32 @@ func TestLauncherDownloadIdle(t *testing.T) {
 		})
 	}
 }
+
+func TestCaseOnlyRename(t *testing.T) {
+	b, c := setup(t)
+	b.publish("beta", "1", map[string]string{"Game.exe": "game", "Data/Map.pck": "old"})
+	mustUpdate(t, c)
+	b.publish("beta", "2", map[string]string{"Game.exe": "game", "data/map.pck": "new"})
+	mustUpdate(t, c)
+	if read(t, c, "data/map.pck") != "new" {
+		t.Fatal("case-only rename lost new file")
+	}
+}
+
+func TestFailedLauncherStartRestoresOld(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "app.exe")
+	for path, body := range map[string]string{exe: "original", exe + ".new": "invalid executable"} {
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ok, err := replaceLauncher(exe, exe+".new"); ok || err == nil {
+		t.Fatal("unexpected start")
+	}
+	if data, err := os.ReadFile(exe); err != nil || string(data) != "original" {
+		t.Fatal("original missing", err)
+	}
+	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
+		t.Fatal("backup left behind")
+	}
+}
