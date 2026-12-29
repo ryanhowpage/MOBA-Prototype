@@ -476,7 +476,7 @@ func present(c) -> void:
 			ZerusFx.set_residue(u, 0)
 			continue
 		# Marks already reflect simulation decay or the viewer's latest snapshot.
-		ZerusFx.set_residue(u, stacks(u), {}, INF)
+		ZerusFx.pin_residue(u, stacks(u))
 		visible_marks[u] = true
 		var label: Label3D = _labels.get(u)
 		if not is_instance_valid(label):

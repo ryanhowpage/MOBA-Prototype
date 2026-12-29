@@ -24,6 +24,8 @@ extends RefCounted
 ## visible marks with an infinite hold. Standalone effects still fade.
 
 const RESIDUE_HOLD := 4.0
+## How long an event's count beats an older snapshot's.
+const TOLD_MSEC := 300
 const RESIDUE_FADE := 1.0
 const RESIDUE_MAX := 6
 ## Residue count at which the motes glow (Crystallize can take them).
@@ -70,6 +72,11 @@ static func is_target_passive(ev: Dictionary) -> bool:
 
 static func passive(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, root: Node3D) -> bool:
 	var t = ev.get("tgt")
+	if _ok(t) and pe in ["residue", "crystallize", "execute"]:
+		# Online an event lands a few frames before the snapshot that agrees
+		# with it: present() waits for that one instead of the older count.
+		var told := int(ev.get("n", ev.get("stacks", 1))) if pe == "residue" else 0
+		t.set_meta("zerus_told", [told, Time.get_ticks_msec() + TOLD_MSEC])
 	match pe:
 		"residue":
 			root.queue_free()
@@ -152,6 +159,16 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 		m.add_to_group("ability_fx")
 		t.add_child(m)
 	m.set_count(n, hold, fade)
+
+
+## Shows the marks the simulation or the latest snapshot holds, unless an event
+## that is newer than that snapshot has just said otherwise.
+static func pin_residue(t, n: int) -> void:
+	if not _ok(t):
+		return
+	var told: Array = t.get_meta("zerus_told", [n, 0])
+	if n == told[0] or Time.get_ticks_msec() >= told[1]:
+		set_residue(t, n, {}, INF)
 
 
 ## Zerus's cracked-glass kill icon over enemy `t`: Crystallize would kill it

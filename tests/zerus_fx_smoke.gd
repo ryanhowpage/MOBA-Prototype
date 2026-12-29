@@ -165,6 +165,18 @@ func _run() -> void:
 		await _frames(2)
 		_check(_made > before, "%s draws its effect (%d)" % [k, _made - before])
 	Game.vision = null
+	ZerusFx.set_residue(enemy, 0)
+	p.zerus.marks[enemy] = {"n": 1, "fade": INF}
+	_passive(p, "residue", enemy, {"n": 2})
+	p.zerus.present(p)
+	_check(_residue_on(enemy) == 2, "a new stack's event isn't undone by the snapshot before it (%d)" % _residue_on(enemy))
+	await _wait(0.4)
+	p.zerus.present(p)
+	_check(_residue_on(enemy) == 1, "after a moment the snapshot's count wins (%d)" % _residue_on(enemy))
+	_passive(p, "crystallize", enemy, {"n": 1})
+	p.zerus.present(p)
+	_check(_residue_on(enemy) == 0, "Crystallize takes the motes at once (%d)" % _residue_on(enemy))
+	p.zerus.marks.clear()
 	p.zerus.cast(p, p.base_abilities.Q.form_variant, enemy.position)
 	p.zerus.present(p)
 	var thread := _find_class(get_tree().root, "WickThread")
