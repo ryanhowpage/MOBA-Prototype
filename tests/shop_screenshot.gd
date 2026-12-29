@@ -62,4 +62,12 @@ func _run() -> void:
 	menu.open_shop(ShopScreen.SKINS)
 	(menu._shop.page(ShopScreen.SKINS) as ShopBrowsePage).open_offer("epoch_five_to_midnight")
 	await _shot("shop_tier", 50)
+	AccountProgress.state.store = {"cents": {"2": 1000.0, "4": 5000.0}, "test": true}
+	menu._shop.refresh()
+	var sold: ShopBrowsePage = menu._shop.page(ShopScreen.SKINS)
+	await _shot("shop_money")
+	sold._ask()
+	await _shot("shop_money_ask")
+	sold._prompt.show_waiting("")
+	await _shot("shop_money_waiting")
 	get_tree().quit()

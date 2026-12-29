@@ -119,7 +119,7 @@ func has_art() -> bool:
 func show_state(state: Dictionary) -> void:
 	var now := offer.status(state)
 	_price.text = now.text
-	_price.add_theme_color_override("font_color", {"worn": DarkRelay.GOOD, "owned": DarkRelay.GOOD, "season": DarkRelay.GOLD,
+	_price.add_theme_color_override("font_color", {"worn": DarkRelay.GOOD, "owned": DarkRelay.GOOD, "season": DarkRelay.GOLD, "cash": DarkRelay.SIGNAL,
 		"buy": DarkRelay.CRIT_SPELL if int(state.get("credits", 0)) >= now.price else DarkRelay.TEXT_2}.get(now.kind, DarkRelay.TEXT_3))
 
 

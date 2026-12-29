@@ -1356,12 +1356,14 @@ func _fill_skins() -> void:
 	var now := SkinCard.status(state, d, _look)
 	_skin_act.visible = now.kind != "worn"
 	_skin_hint.text = "How %s has always looked." % d.display_name if _look == "" else VoyagerSkins.line(_look)
-	_skin_action.visible = now.kind != "later"
+	_skin_action.visible = now.kind not in ["later", "cash"]
 	_skin_action.disabled = _busy
 	match now.kind:
 		"later":
 			_skin_action.disabled = true
 			_skin_hint.text = now.text
+		"cash":
+			_skin_hint.text = "In the Shop for %s." % now.text
 		"worn":
 			_skin_action.text = "Wearing"
 			_skin_action.disabled = true
