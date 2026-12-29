@@ -105,7 +105,7 @@ func tick(delta: float) -> void:
 		_enter_final()
 	elif not shared and (time_left <= 0.0 or active_slots().is_empty()):
 		shared = true
-		time_left = rules.pick_time
+		time_left = rules.spire_pool_time
 		changed.emit()
 	elif updated:
 		changed.emit()
