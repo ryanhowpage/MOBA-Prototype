@@ -13,6 +13,8 @@ signal team_eliminated(team, by_team)
 ## Game.lanes changed during a match: two lanes became the side lane, or a
 ## replay went back to before that (see refresh_lanes).
 signal lanes_changed
+## `team`'s fallen gate stands again (LaneGate.rebuild; not on online clients).
+signal gate_rebuilt(team)
 ## Something happened that players should see or hear (core/audio.gd listens).
 ## `kind` names it ("cast", "attack", "hit", "level_up", "recall_start" ...),
 ## `unit` is who it happened to or who did it (may be null), `pos` is where.
@@ -38,7 +40,7 @@ const TEAM_NAMES := ["Blue", "Red", "Green"]
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
 const MAP_HALF_X := 65.6  # The Spire: end walls behind the walled bases and fountain pads (map/lane_map.gd)
-const MAP_HALF_Z := 17.5  # The Spire: 35 m between the clamp lines (was 22), room beside the lane
+const MAP_HALF_Z := 17.5  # The Practice Range's deck, 35 m between the clamp lines (The Spire's own: LaneMap.HALF)
 
 ## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set
 ## by the match setup before anything spawns.
@@ -216,6 +218,12 @@ func walk_kernel():
 	return _walk
 
 
+## The walls a unit of `team` finds its way round: Game.walls, plus the doors
+## that are closed to it (map/team_doors.gd).
+func walls_for(team: int):
+	return walls if team_walls.is_empty() else team_walls[clampi(team, 0, TEAM_NEUTRAL)]
+
+
 const ROCK_GRID_REACH := 3.0
 ## Walls lining the lanes (map/lane_walls.gd, filled by map/terrain.gd), or
 ## null. Like the rocks they block walking only; units walking to a point
@@ -224,6 +232,12 @@ var walls = null:
 	set(value):
 		walls = value
 		invalidate_walk_obstacles()
+## Doors only one team walks through (map/team_doors.gd): {"team", "a", "b"}
+## on the ground plane. Empty on maps without them.
+var team_doors: Array[Dictionary] = []
+## With doors: the walls as each team finds them (index by team, neutral
+## included), every other team's doors closed. See walls_for().
+var team_walls: Array = []
 ## Static clouds (the map's brush), as polygons on the ground plane, filled
 ## by map/terrain.gd from MapLayout.clouds. Units inside one are hidden from
 ## enemies outside it (core/vision.gd, core/sight_blockers.gd).
@@ -328,6 +342,8 @@ func clear_world_references() -> void:
 	lanes = []
 	map_info = {}
 	walls = null
+	team_doors = []
+	team_walls = []
 	pool = null
 	rules = null
 	team_systems = null

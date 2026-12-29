@@ -340,7 +340,9 @@ signal disconnected
 ##      ends need the same build. No message changed.
 ## 153: a captain draft can be loaded into the lobby (net/loaded_draft.gd):
 ##      rpc_lobby_draft and rpc_lobby_draft_remove, and the lobby's "loaded".
-const PROTOCOL_VERSION := 153
+## 154: The Spire's new map (LaneMap), so both ends need the same build, and
+##      the Beacon's "site" in its state (CaptureReactor.state_dict).
+const PROTOCOL_VERSION := 154
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
@@ -1088,13 +1090,15 @@ func attach_world(w) -> void:
 	w.child_entered_tree.connect(_on_world_child)
 	Pings.ensure().pinged.connect(_on_ping_placed)
 	Pings.ensure().stroked.connect(_on_stroke_placed)
+	if not Game.gate_rebuilt.is_connected(_on_gate_rebuilt):
+		Game.gate_rebuilt.connect(_on_gate_rebuilt)
 	var reactor := Game.reactor()
 	if reactor != null:
-		reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
+		reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(reactor.rules, reactor.site), ThreeLaneMap.PIT_GLOW))
 		reactor.captured.connect(func(t): _reactor_captures[t] += 1)
 		reactor.captured.connect(func(t): Game.story.on_objective(Game.match_time, t, reactor.rules.display_name))
-		reactor.captured.connect(func(t): _notice_all(CaptureReactor.capture_notice(t, reactor.rules), Game.team_color(t)))
-		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
+		reactor.captured.connect(func(t): _notice_all(CaptureReactor.capture_notice(t, reactor.rules, reactor.waves_left[t] > 0), Game.team_color(t)))
+		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules, reactor.site), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
 		_connect_objective_sounds(ts)
@@ -4307,6 +4311,10 @@ func _notice_champ(champ, text: String, color: Color) -> void:
 	for peer_id in _team_peers(champ.team):
 		if _peers[peer_id].champ == champ:
 			_notice.rpc_id(peer_id, text, color)
+
+
+func _on_gate_rebuilt(t: int) -> void:
+	_notice_all(LaneGate.rebuilt_notice(t), Game.team_color(t))
 
 
 func _notice_all(text: String, color: Color) -> void:

@@ -60,6 +60,10 @@ func _start() -> void:
 		for n in get_tree().get_nodes_in_group(g):
 			if n is Node3D:
 				n.visible = false
+	# The Spire's Beacon moves during the match: the minimap marks it live.
+	var beacon := Game.reactor()
+	if beacon != null and not beacon.sites.is_empty():
+		beacon.visible = false
 	# Calmer snow on the Spire, so the brush and cover stand out.
 	var deck := get_tree().root.find_child("SpireDeck", true, false) as MeshInstance3D
 	if deck != null:

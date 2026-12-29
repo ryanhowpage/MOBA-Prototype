@@ -2,13 +2,13 @@ extends Node
 ## Headless test for The Spire's edge. Run from the project folder:
 ##   godot --headless --path . res://tests/spire_bounds_smoke.tscn
 ## Checks the rim wall stands all round the deck just outside the line movement
-## is clamped to (Game.map_half, a 115.2 x 22 m box since the lengthening) and Game.map_bounds is its
+## is clamped to (Game.map_half, a 131.2 x 44 m box) and Game.map_bounds is its
 ## inner face; that points past it are unwalkable (move orders stop at the
 ## edge); that dashes, blinks, leaps, knockbacks, pulls and even a direct
 ## teleport past the edge end inside; that every Voyager's Q, W, E and R cast
 ## outward across the narrow side leaves nobody outside; that bots and minions
 ## path normally in a bot match and never leave the deck; and that the
-## Practice Range (the Spire's deck) has the same wall. Add
+## Practice Range (a narrower deck like the Spire's) has the same wall. Add
 ## `-- names=null,hush` to sweep only some Voyagers.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
@@ -197,7 +197,7 @@ func _longer_layout() -> void:
 	print("\n== The longer Spire")
 	var s := LaneMap.LENGTH_SCALE
 	_check(is_equal_approx(s, 1.2), "the lane is 20%% longer (scale %.2f)" % s)
-	_check(is_equal_approx(Game.map_half.x, 65.6) and is_equal_approx(Game.map_half.y, 17.5), "the deck is %.1f x %.1f m (was 96 x 22; 122 x 35 before the walled bases)" % [Game.map_half.x * 2.0, Game.map_half.y * 2.0])
+	_check(is_equal_approx(Game.map_half.x, 65.6) and is_equal_approx(Game.map_half.y, 22.0), "the deck is %.1f x %.1f m (was 131.2 x 35 with the straight lane)" % [Game.map_half.x * 2.0, Game.map_half.y * 2.0])
 	# Each fountain's pad (FOUNTAIN_RADIUS round it) is wholly inside the
 	# walls, and so inside map_bounds.
 	var pads_ok := true
@@ -217,15 +217,16 @@ func _longer_layout() -> void:
 		if not is_equal_approx(red[k].x, want[k] * s) or not is_equal_approx(blue[k].x, -want[k] * s):
 			ok = false
 			print("  %s at %s / %s" % [k, blue[k], red[k]])
-	var towers := {"outer": 14.0, "inner": 28.0, "core": 42.0}
+	var towers := {"outer": LaneMap.OUTER, "inner": Vector2(-28.0 * s, 0.0), "core": Vector2(-42.0 * s, 0.0)}
 	for k in towers:
-		if not is_equal_approx(red[k].global_position.x, towers[k] * s) or not is_equal_approx(blue[k].global_position.x, -towers[k] * s):
+		var want_at := Vector3(towers[k].x, 0.0, towers[k].y)
+		if not blue[k].global_position.is_equal_approx(want_at) or not red[k].global_position.is_equal_approx(-want_at):
 			ok = false
 			print("  %s at %s / %s" % [k, blue[k].global_position, red[k].global_position])
 	for ct in red["core_towers"]:
 		if not is_equal_approx(ct.global_position.x, 37.0 * s):
 			ok = false
-	_check(ok, "fountains, spawns, towers and cores sit at the old spots x %.1f" % s)
+	_check(ok, "fountains, spawns, inner towers and cores sit at the old spots x %.1f, the outer towers on their bends" % s)
 	var spread := true
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		for ct in Game.map_info[t]["core_towers"]:
@@ -233,7 +234,8 @@ func _longer_layout() -> void:
 				spread = false
 	_check(spread, "the core towers stand %.1f m either side of the lane, in the larger base" % LaneMap.CORE_TOWER_Z)
 	var lane0: Lane = Game.lanes[0]
-	_check(absf(lane0.points[0].z) < 0.01 and absf(lane0.points[lane0.points.size() - 1].z) < 0.01, "the lane stays centered across the wider deck")
+	_check(absf(lane0.points[0].z) < 0.01 and absf(lane0.points[lane0.points.size() - 1].z) < 0.01, "the lane leaves both bases on the center line")
+	_check(lane0.length() > 110.0 and lane0.distance_to(Vector3.ZERO) < 0.01, "and swings through the middle in an S (%.0f m)" % lane0.length())
 	var lane: Lane = Game.lanes[0]
 	_check(is_equal_approx(lane.points[0].x, -39.0 * s) and is_equal_approx(lane.points[lane.points.size() - 1].x, 39.0 * s), "the minion lane runs spawn to spawn (%.1f m)" % (39.0 * s * 2.0))
 	_check(Game.floor_size.x >= Game.map_half.x * 2.0 + 40.0, "the nebula floor reaches well past the deck (%.0f m)" % Game.floor_size.x)
@@ -246,11 +248,11 @@ func _unwalkable() -> void:
 	var hx: float = Game.map_half.x
 	var hz: float = Game.map_half.y
 	var me: Champion = Game.player
-	var outside := [Vector3(-hx - 6.0, 0, 4.0), Vector3(10.0, 0, hz + 8.0), Vector3(-20.0, 0, -hz - 4.0), Vector3(-hx - 40.0, 0, hz + 40.0), Vector3(0.0, 0, -hz - 60.0)]
+	var outside := [Vector3(-hx - 6.0, 0, 4.0), Vector3(12.0, 0, hz + 8.0), Vector3(-16.0, 0, -hz - 4.0), Vector3(-hx - 40.0, 0, hz + 40.0), Vector3(0.0, 0, -hz - 60.0)]
 	for p in outside:
 		_check(_on_map(Game.clamp_to_map(p)), "clamp_to_map brings %s inside" % [p])
 	# Walk from inside toward each point: the order stops at the edge.
-	var starts := [Vector3(-hx + 6.0, 0, 4.0), Vector3(10.0, 0, 0.0), Vector3(-20.0, 0, 2.0), Vector3(-hx + 8.0, 0, hz - 6.0), Vector3(0.0, 0, 0.0)]
+	var starts := [Vector3(-hx + 6.0, 0, 4.0), Vector3(12.0, 0, 6.0), Vector3(-16.0, 0, -6.0), Vector3(-hx + 8.0, 0, hz - 6.0), Vector3(0.0, 0, 0.0)]
 	for i in outside.size():
 		_place(me, starts[i])
 		me.order_move(outside[i])

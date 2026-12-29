@@ -363,6 +363,8 @@ func _physics_process(delta: float) -> void:
 	# The Spire's Beacon: no team systems there to tick it.
 	if Game.team_systems == null and Game.reactor() != null:
 		Game.reactor().tick(delta)
+	if Game.mode_rules().gate_rebuild_seconds > 0.0:
+		LaneGate.tick_rebuilds(self)
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
 		_wave_timer = WAVE_INTERVAL

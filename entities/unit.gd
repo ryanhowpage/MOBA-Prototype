@@ -414,6 +414,8 @@ func _process(delta: float) -> void:
 		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true:
 			_collide_with_units(delta)
 			_push_out_of_rocks()
+			if not Game.team_doors.is_empty():
+				TeamDoors.stop(self)
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither.
 	if Game.presentation and _apply_fog():
@@ -1707,7 +1709,17 @@ func walk_destination(point: Vector3) -> Vector3:
 	return Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
 
 
+## One step of walking to `target`, held at any door closed to this team.
 func _move_toward(target: Vector3, delta: float) -> void:
+	if Game.team_doors.is_empty():
+		_walk_step(target, delta)
+		return
+	var from := global_position
+	_walk_step(target, delta)
+	TeamDoors.stop(self, from)
+
+
+func _walk_step(target: Vector3, delta: float) -> void:
 	# A spot inside a rock is reached at the rock's edge.
 	target = Game.push_out_of_rocks(target, radius, global_position)
 	# A lane waypoint can move behind the wall during a detour. Keep
@@ -1902,9 +1914,10 @@ func _plan_blast_path(a: Vector2, dir: Vector2, distance: float) -> void:
 		if box.grow(r).has_point(center):
 			nearby.append(c)
 			_blast_disk(grid, center, r)
-	if Game.walls != null:
-		var r: float = Game.walls.half + radius + 0.06
-		for seg in Game.walls.segments:
+	var walls = Game.walls_for(team)
+	if walls != null:
+		var r: float = walls.half + radius + 0.06
+		for seg in walls.segments:
 			var u := Vector2(seg.x, seg.y)
 			var v := Vector2(seg.z, seg.w)
 			if not box.grow(r).intersects(Rect2(u, v - u).abs(), true):
@@ -1970,7 +1983,8 @@ func _blast_segment_clear(a: Vector2, b: Vector2, nearby: PackedVector3Array) ->
 		var p := Vector2(c.x, c.y)
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < c.z + radius + 0.04:
 			return false
-	return Game.walls == null or not Game.walls.crosses(a, b, radius + 0.04)
+	var walls = Game.walls_for(team)
+	return walls == null or not walls.crosses(a, b, radius + 0.04)
 
 
 func _follow_blast_path(delta: float) -> void:
@@ -2006,7 +2020,8 @@ func _bypass_clear(a: Vector2, dir: Vector2, side: float) -> bool:
 	# A rock just beyond the apex can otherwise trap the walker on exit.
 	var entry := edge - dir * minf(1.4, maxf(0.0, (edge - a).dot(dir)))
 	var exit := edge + dir * 1.4
-	if Game.walls != null and (Game.walls.crosses(a, entry, radius) or Game.walls.crosses(entry, exit, radius)):
+	var walls = Game.walls_for(team)
+	if walls != null and (walls.crosses(a, entry, radius) or walls.crosses(entry, exit, radius)):
 		return false
 	return Game.spot_clear(Vector3(edge.x, 0.0, edge.y), radius) \
 		and Game.spot_clear(Vector3(entry.x, 0.0, entry.y), radius) \
@@ -2023,7 +2038,7 @@ func _tangent(a: Vector2, i: int, side: float) -> Vector2:
 
 
 ## Where to walk this frame to reach `target`: the target itself, or a
-## waypoint round a lane wall (Game.walls). The answer is kept until the
+## waypoint round a lane wall (Game.walls_for its team). The answer is kept until the
 ## target moves, the waypoint is reached, or a moment passes, so the check
 ## costs almost nothing on most frames.
 func _route_aim(target: Vector3, delta: float) -> Vector3:
@@ -2048,7 +2063,7 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 	var toward := target
 	if Game.map_info.has("koi") and has_meta("route_bot") and get_meta("route_bot").get_ref() != null:
 		toward = PrismKoiCamp.route_via(team, global_position, target, radius)
-	var aim: Vector3 = Game.walls.aim(global_position, toward, radius)
+	var aim: Vector3 = Game.walls_for(team).aim(global_position, toward, radius)
 	_route_point = null if aim == target else aim
 	_route_distance = Game.flat_dist(global_position, aim)
 	return aim

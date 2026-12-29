@@ -1,12 +1,15 @@
 extends Node
 ## Headless test for The Spire Beacon (data/spire_beacon.tres), the capture
-## objective at The Spire's mid-lane. Run from the project folder:
+## objective of The Spire. Run from the project folder:
 ##   godot --headless --path . res://tests/spire_beacon_smoke.tscn
 ## 1. A Spire match has the Beacon at mid-lane, closed with a public timer
 ##    until it opens; Relay Prime has none and The Delta keeps its Reactor.
-## 2. One team alone in the ring captures it: gold for every Voyager, two
-##    empowered waves, and the holder's light beam. Two teams freeze it.
+## 2. One team alone in the ring captures it: gold for every Voyager and the
+##    holder's light beam. Two teams freeze it.
 ## 3. While held it reveals enemies near it.
+##    Level on towers, the captor gets only the gold. Once a team has lost more
+##    towers, the Beacon opens where its outer tower stood and that team alone
+##    gets the waves.
 ## 4. Bots call it as their team objective; its online state round-trips
 ##    and a visual-only copy plays the open and capture sounds.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
@@ -126,7 +129,7 @@ func _spire() -> void:
 	_check(paid, "every blue Voyager gets %d gold" % r.gold_each)
 	_check(_fx.any(func(e): return e[0] == "reactor_captured" and e[1].get("sound") == "beacon_captured"), "with its own capture sound")
 	_check(b._beam.visible, "the holder's light beam shines")
-	_check(b.waves_left[Game.TEAM_BLUE] == r.waves, "blue's next %d waves are empowered" % r.waves)
+	_check(b.waves_left[Game.TEAM_BLUE] == 0, "level on towers, blue gets no stronger waves")
 
 	print("-- reveal")
 	var red = _champs(Game.TEAM_RED)[0]
@@ -140,6 +143,37 @@ func _spire() -> void:
 	_check(sources.has(Vector4(b.global_position.x, b.global_position.z, r.reveal_radius, 512.0)), "held beacon lights its true-sight radius on the fog overlay")
 	_check(not far.is_revealed_to(Game.TEAM_BLUE), "one farther away is not")
 	_check(not _champs(Game.TEAM_BLUE)[0].is_revealed_to(Game.TEAM_RED), "the holder's own Voyagers are not revealed")
+
+	print("-- the team behind")
+	var outer: Tower = Game.map_info[Game.TEAM_BLUE]["outer"]
+	var outer_spot := outer.global_position
+	outer.take_damage(1e6, _champs(Game.TEAM_RED)[0])
+	await _frames(3)
+	_check(CaptureReactor.trailing_team() == Game.TEAM_BLUE, "blue is behind once its outer tower falls")
+	_check(Game.flat_dist(b.global_position, Vector3.ZERO) < 0.1, "the Beacon stays put until the warning")
+	var lines := []
+	var on_soon := func(): lines.append(CaptureReactor.soon_notice(r, b.site))
+	b.opening_soon.connect(on_soon)
+	Game.match_time = b.opens_at - r.warning_seconds - 0.1
+	_run_for(b, 0.5)
+	b.opening_soon.disconnect(on_soon)
+	_check(b.site == Game.TEAM_BLUE and Game.flat_dist(b.global_position, outer_spot) < 0.1, "with the warning it moves to where that tower stood")
+	_check(Game.map_info["pits"]["reactor"].is_equal_approx(b.global_position), "and so does its minimap mark")
+	_check(lines.size() == 1 and lines[0].contains("on Blue's Side"), "the feed says where (%s)" % [lines])
+	Game.match_time = b.opens_at - 0.1
+	_run_for(b, 0.5)
+	plan._next_update = -INF
+	plan.update([])
+	_check(b.state == "ready" and plan.objective == "reactor" and Game.flat_dist(plan.pos, outer_spot) < 0.1, "bots go there too")
+	_place(b, [Game.TEAM_RED])
+	_run_for(b, r.capture_seconds + 0.5)
+	_check(b.last_captor == Game.TEAM_RED and b.waves_left[Game.TEAM_RED] == 0, "the team ahead can take it, but gets no stronger waves")
+	Game.match_time = b.opens_at - 0.1
+	_run_for(b, 0.5)
+	_place(b, [Game.TEAM_BLUE])
+	_run_for(b, r.capture_seconds + 0.5)
+	_check(b.last_captor == Game.TEAM_BLUE and b.waves_left[Game.TEAM_BLUE] == r.waves, "blue's next %d waves are empowered" % r.waves)
+	_check(CaptureReactor.capture_notice(Game.TEAM_BLUE, r, true).contains("Stronger Waves"), "and the feed says so")
 
 	print("-- empowered waves")
 	for u in Game.units.duplicate():
@@ -160,10 +194,12 @@ func _spire() -> void:
 	var copy := CaptureReactor.new()
 	copy.setup(r)
 	copy.visual_only = true
+	copy.sites = b.sites
 	Game.world.add_child(copy)
 	_fx.clear()
 	copy.apply_state(b.state_dict())
-	_check(copy.state == "ready", "online state round-trips")
+	_check(copy.state == "ready" and copy.site == b.site, "online state round-trips")
+	_check(copy.global_position.is_equal_approx(b.global_position), "a client copy stands where the server's does")
 	_check(_fx.any(func(e): return e[0] == "reactor_open" and e[1].get("sound") == "beacon_open"), "a client copy plays the open sound")
 	_fx.clear()
 	copy.apply_state({"s": "reforming", "c": [0, 0, 0], "p": [], "at": Game.match_time + 100.0, "last": Game.TEAM_RED})

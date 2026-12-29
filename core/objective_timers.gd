@@ -12,7 +12,7 @@ extends RefCounted
 ## announced to every team, so those timers are public.
 ##
 ## Each entry is a plain dictionary, so it can go over the wire as it is:
-## {"kind": "camp" | "drones" | "gate" | "reactor", "side": the camp's team side (-1 if
+## {"kind": "camp" | "drones" | "gate" | "lane_gate" | "reactor", "side": the camp's team side (-1 if
 ## none), "name": the camp's display name, "cell": the relay cell it drops
 ## ("" if none or it alternates), "at": the match second it comes back}.
 
@@ -36,6 +36,11 @@ static func known(team: int) -> Array:
 	var reactor := Game.reactor()
 	if reactor != null and reactor.state != "ready":
 		out.append({"kind": "reactor", "side": -1, "name": reactor.rules.display_name, "cell": "", "at": ceilf(reactor.opens_at)})
+	# Gates that stand again (The Spire). Everyone sees one fall.
+	for lane in Game.lanes:
+		for t in Game.teams():
+			if lane.gate_back_at[t] > Game.match_time and not Game.in_overtime():
+				out.append({"kind": "lane_gate", "side": t, "name": "Your Gate" if t == team else "Enemy Gate", "cell": "", "at": ceilf(lane.gate_back_at[t])})
 	var ts = Game.team_systems
 	if ts != null:
 		if ts.jammers_enabled and Game.match_time >= Jammer.RULES.active_at - Jammer.RULES.warning_seconds and Game.match_time < Jammer.RULES.active_at:
