@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -456,5 +457,39 @@ func TestDiscordFriends(t *testing.T) {
 	resync()
 	if f.sync(a, inMenu).Discord.Linked {
 		t.Fatal("a revoked permission stays linked")
+	}
+}
+
+type cardReads struct {
+	*sql.DB
+	reads int
+}
+
+func (q *cardReads) Query(query string, args ...any) (*sql.Rows, error) {
+	q.reads++
+	return q.DB.Query(query, args...)
+}
+func (q *cardReads) QueryRow(query string, args ...any) *sql.Row {
+	q.reads++
+	return q.DB.QueryRow(query, args...)
+}
+func TestFriendCardsBatch(t *testing.T) {
+	f := setup(t, true)
+	people := make([]socialPerson, maxFriends)
+	for i := range people {
+		n := fmt.Sprint("friend", i)
+		people[i].ID = n
+		if _, e := f.s.db.Exec("INSERT INTO accounts(id,discord_id,discord_username,avatar,display_name,display_name_lower,created_at,last_login_at) VALUES(?1,?1,?1,'',?1,?1,1,1)", n); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if _, e := f.s.db.Exec("INSERT INTO account_badges VALUES('friend0','developer','',1),('friend0','contributor','Sound',1); INSERT INTO badge_choice VALUES('friend0','contributor')"); e != nil {
+		t.Fatal(e)
+	}
+	q := &cardReads{DB: f.s.db}
+	for range 2 {
+		if e := f.s.addCards(q, people, "dev"); e != nil || q.reads != 1 || people[0].Note != "Sound" || people[0].Badge != "contributor" || people[len(people)-1].Level == 0 {
+			t.Fatal(q.reads, people[0], e)
+		}
 	}
 }

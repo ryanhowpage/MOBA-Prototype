@@ -4,6 +4,12 @@
 		{"date":"2026-12-28","title":"More brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
 			"New matches no longer take ports reserved for restarting matches.",
 			"Tournament brackets keep First Selection for a replay after a referee voids a game and check team names before starting lobbies.",
+			"Swapping a saved daily mission no longer stops new missions from filling open slots later that day.",
+			"Long friends lists load faster, and a slow Discord role check has more time to finish sign-in.",
+			"Leaving after a match offer appears now counts as declining it. Leaving before the offer arrives still keeps your queue penalty clear.",
+			"Late results from expired ranked matches no longer change ratings if a player has deleted their account.",
+			"Matchmaking handles server handoff timeouts and clock changes more reliably.",
+			"Join tickets now recognize equivalent IPv6 addresses and server names with a trailing dot.",
 			"Visible teleport markers and arrivals now play their sounds online even when the caster is out of sight.",
 			"The Relay Leviathan's slam and the Sentinel's pulse no longer warn you on unseen ground.",
 			"Overlapping Voyager nameplates keep their order when their heights differ by less than a pixel on the same screen row.",
