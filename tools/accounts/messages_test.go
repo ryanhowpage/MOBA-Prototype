@@ -265,3 +265,20 @@ func TestReportedMessages(t *testing.T) {
 		t.Fatal("then gone, but not the report")
 	}
 }
+
+// A report from the friends list a moment ago doesn't keep the messages out of
+// the next one.
+func TestMessagesAfterAnotherReport(t *testing.T) {
+	f := setup(t, true)
+	a, b := f.as("1", "Ada"), f.as("2", "Bix")
+	f.friends(a, b)
+	f.write(b, a, "nasty")
+	f.report(a, fields{"id": b.Account.ID, "reason": "cheating"}, 201)
+	with := fields{"id": b.Account.ID, "reason": "chat", "messages": true}
+	f.report(a, with, 201)
+	f.report(a, with, 409)
+	f.report(a, fields{"id": b.Account.ID, "reason": "cheating"}, 409)
+	if n, e := count(f.s.db, "SELECT COUNT(*) FROM report_messages"); e != nil || n != 1 {
+		t.Fatal(n, e)
+	}
+}

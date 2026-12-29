@@ -93,6 +93,12 @@ func chat(id: String) -> Dictionary:
 	return chats[id]
 
 
+## True for a friend, and for a former one who wrote since the game started:
+## a report can still take those messages along.
+func shared_with(id: String) -> bool:
+	return available and (chats.has(id) or not Social.find(id).is_empty())
+
+
 ## Unread messages from everyone who is still a friend.
 func unread_count() -> int:
 	return Social.friends.reduce(func(n: int, f: Dictionary) -> int: return n + int(unread.get(f.id, 0)), 0)
@@ -154,19 +160,24 @@ func read(id: String, earlier := false) -> void:
 	var body := {"id": id}
 	if earlier and not c.lines.is_empty():
 		body.before = c.lines[0].id
+	var had: int = c.lines[-1].id if not c.lines.is_empty() else 0
 	var reply: Dictionary = await Social.ask("/v1/messages/list", body)
 	var data = reply.data
 	c.failed = reply.code != 200 or not data is Dictionary or not data.get("messages") is Array
 	if not c.failed:
-		# The first look replaces what was here: it may be from days ago.
+		# The first look replaces what was here: it may be from days ago, or
+		# from before the two became friends again. Only what came in while it
+		# was on its way stays.
 		if not earlier:
-			var newest := int(data.messages[-1].id) if not data.messages.is_empty() else 0
+			var newest := maxi(had, int(data.messages[-1].id) if not data.messages.is_empty() else 0)
 			c.lines = c.lines.filter(func(l: Dictionary) -> bool: return l.id > newest) if c.loaded else []
 		for m in data.messages:
 			_add(c, {"id": int(m.id), "me": m.from == AccountSession.account_id(), "at": int(m.at), "text": str(m.text)})
 		c.more = data.get("more", false) == true
 		c.can_read = data.get("can_read", true) == true
 		c.loaded = true
+		if c.lines.is_empty():
+			unread.erase(id)
 		_mark_seen(id)
 	changed.emit()
 

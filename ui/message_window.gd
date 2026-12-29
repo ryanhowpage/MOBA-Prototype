@@ -78,8 +78,10 @@ func place() -> void:
 	position = Vector2(maxf(gap, right - WIDTH), room.y - gap - size.y).round()
 
 
+## Esc closes the chat, so on the menu and in a lobby it never leaves the screen
+## under it. In a match it does that only while the player types here.
 func _input(event: InputEvent) -> void:
-	if (event.is_action_pressed("main_menu") or event.is_action_pressed("ui_cancel")) and (line.has_focus() or Social.panel_open()):
+	if (event.is_action_pressed("main_menu") or event.is_action_pressed("ui_cancel")) and (line.has_focus() or Social.panel_open() or Social.messages.arrived.get_connections().is_empty()):
 		get_viewport().set_input_as_handled()
 		close()
 	elif event is InputEventMouseButton and event.pressed and not get_global_rect().has_point(event.position):

@@ -120,7 +120,9 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 				match = ""
 			}
 		}
-		n, e = count(tx, "SELECT COUNT(*) FROM reports WHERE reporter_id=?1 AND target_id=?2 AND (match_id<>'' AND match_id=?3 OR match_id='' AND at>?4)", a.ID, in.ID, match, now-sameReport)
+		n, e = count(tx, "SELECT COUNT(*) FROM reports WHERE reporter_id=?1 AND target_id=?2 AND (match_id<>'' AND match_id=?3 OR match_id='' AND at>?4)"+
+			// An earlier report without their messages doesn't keep these out.
+			" AND (NOT ?5 OR EXISTS(SELECT 1 FROM report_messages m WHERE m.report_id=reports.id))", a.ID, in.ID, match, now-sameReport, in.Messages)
 		if e != nil {
 			return e
 		}

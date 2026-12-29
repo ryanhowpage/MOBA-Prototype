@@ -89,6 +89,7 @@ func _run() -> void:
 	await _check_popup()
 	await _check_match()
 	await _check_report()
+	await _check_friends_again()
 	await _check_ended()
 	print("RESULT: %s (%d failures)" % ["OK" if _failures == 0 else "FAILED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -288,6 +289,32 @@ func _check_report() -> void:
 	await _frames()
 
 
+func _check_friends_again() -> void:
+	print("\n== Friends again")
+	Social.open_chat("a_2")
+	await _frames()
+	_check(not _m.chat("a_2").lines.is_empty(), "a chat with messages in it")
+	Social.close_chat()
+	await _frames()
+	# Removed and added again: the service starts an empty chat.
+	var kept := _service.messages
+	_service.messages = []
+	_m.unread["a_2"] = 1
+	Social.open_chat("a_2")
+	await _frames()
+	_check(_m.chat("a_2").lines.is_empty() and not _m.unread.has("a_2"), "friends again starts an empty chat")
+	Social._chat.line.release_focus()
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	get_viewport().push_input(esc)
+	await _frames()
+	_check(Social._chat == null, "Esc closes the chat on the menu, also after a click beside it")
+	Social.close_chat()
+	_service.messages = kept
+	await _frames()
+
+
 func _check_ended() -> void:
 	print("\n== The end of a chat")
 	Social.open_chat("a_2")
@@ -296,6 +323,7 @@ func _check_ended() -> void:
 	await _frames(8)
 	var w := Social._chat
 	_check(w != null and not w.line.editable and w._hint.text == "This Chat Has Ended.", "removed as a friend: no more writing")
+	_check(_m.shared_with("a_2") and not _m.shared_with("a_20"), "a report can still take their messages along, but not a stranger's")
 	_check(_m.unread_count() == int(_m.unread.get("a_1", 0)), "and nothing of theirs counts")
 	Social.set_process(true)
 	_server(DedicatedServer.PHASE_DRAFT)
