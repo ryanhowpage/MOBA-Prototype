@@ -267,6 +267,13 @@ func _run() -> void:
 		shop._select(target, -1)
 		await _frames(2)
 		_check(shop._d_preview.visible and shop._d_preview.text.begins_with("After buying:"), "the details show the preview")
+		var stats := shop.selected.stat_text().split(", ", false)
+		var boxes := shop._d_stats.get_children().map(func(l: Label) -> String: return l.text)
+		_check(boxes == Array(stats), "every stat has its own box: %s" % [boxes])
+		var cut := shop._tiles.values().filter(func(t: Dictionary) -> bool:
+			var l: Label = t["name"]
+			return l.is_visible_in_tree() and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x > l.size.x)
+		_check(cut.is_empty(), "no item name is cut off: %s" % [cut.map(func(t: Dictionary) -> String: return t["name"].text)])
 		var tile: Button = shop._tiles[target.id]["button"]
 		tile.mouse_entered.emit()
 		_check(tile.tooltip_text.contains("After buying:"), "hovering a tile adds the preview to its tooltip")

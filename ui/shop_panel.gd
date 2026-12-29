@@ -43,6 +43,10 @@ extends PanelContainer
 ## Shop rules decide what is allowed (own fountain or dead, gold, free slots).
 
 const TILE_SIZE := Vector2(196, 30)
+const TILE_ICON := 24
+## The widest an item name can be beside a four-digit price; longer ones are
+## written a size smaller.
+const TILE_NAME_W := 119.0
 const RAIL_WIDTH := 108
 ## Stat tabs on the left rail: [label, key, ItemData fields]. A tab matches
 ## an item that gives any of its fields; "active" matches items with an
@@ -67,8 +71,9 @@ const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "compon
 const COL_OK := DarkRelay.GOOD
 const COL_GOLD := DarkRelay.GOLD
 const COL_BAD := Color(1.0, 0.45, 0.4)
-## A price you can't pay yet: grey, so gold always means "you can buy this".
-const COL_CANT := DarkRelay.TEXT_3
+## A price you can't pay yet: grey, so gold always means "you can buy this",
+## but light enough to read.
+const COL_CANT := DarkRelay.TEXT_2
 const COL_DIM := DarkRelay.TEXT_2
 const COL_FLEX := Color(1.0, 0.7, 0.42)
 const REC_ICON := 40
@@ -173,10 +178,12 @@ var _d_empty: Label
 var _d_icon: TextureRect
 var _d_name: Label
 var _d_info: Label
-var _d_stats: Label
+var _d_stats: HFlowContainer
+## What a consumable does, in place of stats.
+var _d_restore: Label
 ## "Your stats after buying": current -> after, for the selected item.
 var _d_preview: Label
-var _d_desc: Label
+var _d_desc: RichTextLabel
 var _d_tree_title: Label
 var _d_tree: BuildTree
 var _d_back: Button
@@ -192,9 +199,9 @@ var _forge_texts: Array = []
 ## Recommended build for the current champion (Shop.champion_paths).
 var _rec_paths: Array = []
 var _rec_index := 0
-var _rec_tag: Label
+var _rec_tag: RichTextLabel
 var _rec_row: HFlowContainer
-var _rec_relic: Label
+var _rec_relic: RichTextLabel
 var _rec_path_buttons: Array = []
 ## [{item, button, price}] for the picks of the shown path.
 var _rec_picks: Array = []
@@ -280,8 +287,7 @@ func _ready() -> void:
 		var items := Shop.items_by_tier(tier)
 		if items.is_empty():
 			continue
-		# Small caps tier header (COMPLETED, ADVANCED...).
-		var title := DarkRelay.caps_label(TIER_TITLES.get(tier, tier.capitalize()), DarkRelay.TEXT_2)
+		var title := _section_head(TIER_TITLES.get(tier, tier.capitalize()))
 		catalog.add_child(title)
 		var grid := GridContainer.new()
 		grid.columns = _columns
@@ -477,6 +483,69 @@ func _wrapped(font_size: int, width := DETAILS_WIDTH) -> Label:
 	return l
 
 
+## Text with bold and colored parts, wrapped at `width`.
+func _rich(font_size: int, width := DETAILS_WIDTH) -> RichTextLabel:
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(width, 0)
+	l.add_theme_font_size_override("normal_font_size", font_size)
+	l.add_theme_font_size_override("bold_font_size", font_size)
+	l.add_theme_font_size_override("italics_font_size", font_size)
+	l.add_theme_color_override("default_color", TooltipFormat.COL_BODY)
+	return l
+
+
+## A heading over a group of items or details: the display font, then a line
+## to the right edge, with room above so groups stand apart.
+func _section_head(t: String) -> MarginContainer:
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_top", DarkRelay.SP_2)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", DarkRelay.SP_2)
+	pad.add_child(row)
+	row.add_child(DarkRelay.title_label(t, DarkRelay.FS_BODY, DarkRelay.SIGNAL))
+	var rule := HSeparator.new()
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(rule)
+	return pad
+
+
+## The color of one stat line ("+40 KIN"), the same as in tooltips.
+static func stat_color(text: String) -> Color:
+	var t := text.to_lower()
+	if t.ends_with(" kin") or t.contains("kinetic"):
+		return DarkRelay.KINETIC_TEXT
+	if t.contains("nrg") or t.contains("energy"):
+		return DarkRelay.ENERGY_TEXT
+	if t.contains("health") or t.contains("heal") or t.contains("lifesteal"):
+		return DarkRelay.HEAL_TEXT
+	if t.contains("mana"):
+		return DarkRelay.MANA
+	return DarkRelay.SIGNAL
+
+
+## One stat of the selected item in its own small box.
+func _stat_chip(t: String) -> Label:
+	var col := stat_color(t)
+	var l := DarkRelay.label(t, DarkRelay.FS_SMALL, col)
+	l.add_theme_font_override("font", DarkRelay.ui_font(700))
+	var box := DarkRelay.inset_style(DarkRelay.R_CHIP)
+	box.border_color = Color(col, 0.4)
+	box.set_border_width_all(1)
+	box.set_content_margin_all(2)
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	l.add_theme_stylebox_override("normal", box)
+	return l
+
+
 func _button(t: String) -> Button:
 	var b := Button.new()
 	b.text = t
@@ -516,18 +585,18 @@ func _make_tile(it: ItemData) -> Button:
 	# One line per tile: name on the left, price on the right.
 	var box := HBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 3)
 	b.add_child(box)
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 3
-	box.offset_right = -6
+	box.offset_left = 2
+	box.offset_right = -4
 	if it.icon != null:
 		var icon := TextureRect.new()
 		icon.texture = it.icon
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(TILE_SIZE.y - 4, TILE_SIZE.y - 4)
+		icon.custom_minimum_size = Vector2(TILE_ICON, TILE_ICON)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(icon)
 	# 13 px so long names fit beside a four-digit price in three columns.
@@ -536,6 +605,11 @@ func _make_tile(it: ItemData) -> Button:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_FILL
 	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var name_font := DarkRelay.ui_font(600)
+	name_label.add_theme_font_override("font", name_font)
+	if name_font.get_string_size(it.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SMALL).x > TILE_NAME_W:
+		name_label.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL - 1)
 	box.add_child(name_label)
 	var price_label := DarkRelay.label("", DarkRelay.FS_BODY)
 	price_label.add_theme_font_override("font", DarkRelay.ui_font(700))
@@ -574,19 +648,26 @@ func _build_details() -> void:
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)
 	head.add_child(names)
-	_d_name = _wrapped(20, DETAILS_WIDTH - DETAIL_ICON - 8)
+	_d_name = _wrapped(DarkRelay.FS_TITLE, DETAILS_WIDTH - DETAIL_ICON - 8)
+	_d_name.add_theme_font_override("font", DarkRelay.display_font(true))
 	names.add_child(_d_name)
 	_d_info = _wrapped(13, DETAILS_WIDTH - DETAIL_ICON - 8)
 	_d_info.add_theme_color_override("font_color", COL_DIM)
 	names.add_child(_d_info)
-	_d_stats = _wrapped(15)
-	_d_stats.add_theme_color_override("font_color", COL_OK)
+	_d_stats = HFlowContainer.new()
+	_d_stats.add_theme_constant_override("h_separation", 4)
+	_d_stats.add_theme_constant_override("v_separation", 4)
 	_d_box.add_child(_d_stats)
-	_d_preview = _wrapped(13)
-	_d_preview.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
+	_d_restore = _wrapped(DarkRelay.FS_BODY)
+	_d_restore.add_theme_color_override("font_color", COL_OK)
+	_d_box.add_child(_d_restore)
+	_d_preview = _wrapped(DarkRelay.FS_SMALL)
+	_d_preview.add_theme_color_override("font_color", DarkRelay.SHIELD_TEXT)
+	_d_preview.add_theme_constant_override("line_spacing", 0)
 	_d_box.add_child(_d_preview)
 
-	_d_price = _wrapped(18)
+	_d_price = _wrapped(DarkRelay.FS_SUB)
+	_d_price.add_theme_font_override("font", DarkRelay.ui_font(700))
 	_d_price.add_theme_color_override("font_color", COL_GOLD)
 	_d_box.add_child(_d_price)
 	_d_reason = _wrapped(14)
@@ -612,8 +693,8 @@ func _build_details() -> void:
 	_pin.pressed.connect(_on_pin_pressed)
 	_d_box.add_child(_pin)
 
-	_d_tree_title = DarkRelay.label("Build path", DarkRelay.FS_BODY)
-	_d_tree_title.add_theme_color_override("font_color", COL_DIM)
+	_d_tree_title = _wrapped(DarkRelay.FS_BODY)
+	_d_tree_title.add_theme_font_override("font", DarkRelay.display_font())
 	_d_box.add_child(_d_tree_title)
 	_d_tree = BuildTree.new()
 	_d_tree.champ = champ
@@ -626,7 +707,7 @@ func _build_details() -> void:
 	_d_back.pressed.connect(func() -> void: _select(build_target, -1))
 	_d_box.add_child(_d_back)
 
-	_d_desc = _wrapped(13)
+	_d_desc = _rich(DarkRelay.FS_BODY - 1)
 	_d_box.add_child(_d_desc)
 
 
@@ -937,7 +1018,7 @@ func _on_tree_clicked(it: ItemData) -> void:
 func _show_details() -> void:
 	var has := selected != null
 	_d_empty.visible = not has
-	for c in [_d_name, _d_info, _d_stats, _d_preview, _d_desc, _d_tree_title, _d_tree,
+	for c in [_d_name, _d_info, _d_stats, _d_restore, _d_preview, _d_desc, _d_tree_title, _d_tree,
 			_d_price, _d_reason, _buy, _sell, _d_back, _pin]:
 		c.visible = has
 	_d_icon.visible = has and selected.icon != null
@@ -960,12 +1041,20 @@ func _show_details() -> void:
 	if selected.identity != "":
 		info += "\n" + selected.identity
 	_d_info.text = info
-	_d_stats.text = selected.stat_text() if not selected.is_consumable() else selected.restore_text()
-	_d_stats.visible = _d_stats.text != ""
-	_d_desc.text = selected.description
+	for c in _d_stats.get_children():
+		_d_stats.remove_child(c)
+		c.queue_free()
+	if not selected.is_consumable():
+		for part in selected.stat_text().split(", ", false):
+			_d_stats.add_child(_stat_chip(part))
+	_d_stats.visible = _d_stats.get_child_count() > 0
+	_d_restore.text = selected.restore_text() if selected.is_consumable() else ""
+	_d_restore.visible = _d_restore.text != ""
+	var desc := selected.description
 	if selected.active != null and selected_slot >= 0:
 		var key := Hud._k("item_slot_%d" % (selected_slot + 1))
-		_d_desc.text = selected.description.replace("its slot's key", key)
+		desc = desc.replace("its slot's key", key)
+	_d_desc.text = description_bbcode(desc)
 	_d_desc.visible = selected.description != ""
 
 	# Consumables have no recipe tree.
@@ -980,6 +1069,20 @@ func _show_details() -> void:
 	_d_back.visible = root != selected
 	_d_back.text = "Back To %s" % root.display_name
 	_refresh()
+
+
+## An item's description with its numbers, damage types and "Active" labels
+## picked out as in tooltips. The flavor paragraph on top is dimmed.
+static func description_bbcode(text: String) -> String:
+	var paras := text.strip_edges().split("\n\n", false)
+	var out := PackedStringArray()
+	for i in paras.size():
+		var flavor := i == 0 and paras.size() > 1
+		for line in paras[i].split("\n"):
+			out.append(TooltipFormat._line(("~ " if flavor else "") + line))
+		if i < paras.size() - 1:
+			out.append("")
+	return "\n".join(out)
 
 
 func _process(delta: float) -> void:
@@ -1466,7 +1569,6 @@ func _build_recommended(parent: VBoxContainer) -> void:
 	head.add_theme_constant_override("separation", 6)
 	parent.add_child(head)
 	var title := DarkRelay.title_label("Recommended For %s" % champ.data.display_name, DarkRelay.FS_SUB)
-	title.add_theme_color_override("font_color", COL_DIM)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	for i in _rec_paths.size():
@@ -1482,14 +1584,12 @@ func _build_recommended(parent: VBoxContainer) -> void:
 		pb.pressed.connect(_show_path.bind(i))
 		head.add_child(pb)
 		_rec_path_buttons.append(pb)
-	_rec_tag = _wrapped(13)
-	_rec_tag.add_theme_color_override("font_color", COL_DIM)
+	_rec_tag = _rich(DarkRelay.FS_SMALL)
 	parent.add_child(_rec_tag)
 	_rec_row = HFlowContainer.new()
 	_rec_row.add_theme_constant_override("h_separation", 6)
 	parent.add_child(_rec_row)
-	_rec_relic = _wrapped(13)
-	_rec_relic.add_theme_color_override("font_color", COL_DIM)
+	_rec_relic = _rich(DarkRelay.FS_SMALL)
 	parent.add_child(_rec_relic)
 	_show_path(0)
 
@@ -1502,7 +1602,7 @@ func _show_path(index: int) -> void:
 		c.queue_free()
 	_rec_picks.clear()
 	var path: Dictionary = _rec_paths[_rec_index]
-	_rec_tag.text = "%s: %s" % [path.get("name", "Path %d" % (_rec_index + 1)), path.get("tag", "")]
+	_rec_tag.text = _named_line(path.get("name", "Path %d" % (_rec_index + 1)), path.get("tag", ""))
 	for pick in ChampionBuilds.starting_picks(path):
 		_add_pick("Starting Buy", pick, COL_DIM)
 	var core: Array = path.get("core", [])
@@ -1517,9 +1617,15 @@ func _show_path(index: int) -> void:
 		var relic_path := "res://data/relics/%s.tres" % path["relic"][0]
 		var relic = load(relic_path) if ResourceLoader.exists(relic_path) else null
 		var relic_name: String = relic.display_name if relic != null else str(path["relic"][0])
-		_rec_relic.text = "Relic: %s. %s" % [relic_name, path["relic"][1]]
+		_rec_relic.text = _named_line("Relic: %s" % relic_name, path["relic"][1])
 	if _suggest != null and champ != null and champ.inventory != null:
 		_refresh()
+
+
+## "Name  what it does": the name bold and white, the rest dimmer.
+static func _named_line(title: String, text: String) -> String:
+	return "[b][color=#%s]%s[/color][/b]   [color=#%s]%s[/color]" % [DarkRelay.SIGNAL.to_html(false), TooltipFormat._esc(title),
+		COL_DIM.to_html(false), TooltipFormat._esc(text)]
 
 
 ## One pick: a small caption over the item's icon. `pick` is [item id, reason].
@@ -1554,6 +1660,7 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 	box.add_child(b)
 	# Under the icon: the price now (gold if you can pay, red if not) or Owned.
 	var price := DarkRelay.label("", DarkRelay.FS_SMALL)
+	price.add_theme_font_override("font", DarkRelay.ui_font(700))
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(price)
 	_rec_picks.append({"item": it, "button": b, "price": price})

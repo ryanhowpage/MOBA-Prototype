@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-29","title":"Stronger Glass and Strafe, weaker Null, and one fixed ride speed for Slingshot Corridor","notes":[
+		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, and one fixed ride speed for Slingshot Corridor","notes":[
 			"Astronaut: Slingshot Corridor now carries every rider at a fixed 13 m/s (was 3 times the rider's own move speed). Boots, slows and speed boosts no longer change the ride.",
 			"Glass: Phase Knife deals 65 / 85 / 105 / 125 (+70% KIN) kinetic damage plus 10% of the target's missing health (was 55 / 75 / 95 / 115, +60% KIN and 8%).",
 			"Glass: Slipstream's cooldown is 9 / 8 / 7 / 6 s (was 10 / 9 / 8 / 7).",
@@ -9,7 +9,9 @@
 			"Glass: Shatter deals 85 / 110 / 135 / 160 (+70% KIN) kinetic damage plus 8% of the target's missing health (was 75 / 100 / 125 / 150, +60% KIN and 6%).",
 			"Glass: Thousand Edges deals 180 / 270 / 360 (+100% KIN) kinetic damage plus 15% of the target's missing health (was 160 / 240 / 320 and 10%).",
 			"Null: Event Void deals 15% of the target's missing health per cast (was 25%). Its base damage is unchanged.",
-			"Strafe: Base KIN is 58 (was 53) and base health is 585 (was 570)."
+			"Strafe: Base KIN is 58 (was 53) and base health is 585 (was 570).",
+			"The item shop in a match is easier to read: clear headings between item groups, bolder item names and prices, and lighter prices for items you can't pay for yet. Long item names are no longer cut off.",
+			"Item details in the shop show each stat in its own box, colored by type (KIN orange, NRG purple, health and healing green, mana blue), and pick out the numbers and the active in the description."
 		]},
 		{"date":"2026-12-28","title":"Private messages between friends; more brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
 			"Write private messages to your friends: press the bubble beside a friend in the friends list, or Message on their profile. Friends who are offline see them at their next sign-in, and messages are deleted after 30 days.",
