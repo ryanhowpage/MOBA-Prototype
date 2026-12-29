@@ -1,7 +1,7 @@
 extends "res://addons/godot_rl_agents/controller/ai_controller_3d.gd"
 ## Only attached by the headless lane scene. One instance survives all resets.
 ## tests/lane_policy_pilot.gd plays a trained policy through it in full bot matches.
-const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high", "step_up", "spell_hit"]
+const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high", "step_up", "spell_hit", "normal"]
 static var roster := _load_roster()
 static var obs_names := _observation_names()
 
@@ -222,7 +222,11 @@ func set_action(action) -> void:
 	if rule:
 		return
 	# The learner's helper does not run BotAI._physics_process.
-	bot._ability_delay -= Game.match_time - last_decision
+	var waited := Game.match_time - last_decision
+	bot._ability_delay -= waited
+	bot._support_delay -= waited
+	bot._ward_delay -= waited
+	bot._buff_delay -= waited
 	last_decision = Game.match_time
 	var index := int(action.order)
 	bot._spend_skill_points()
@@ -274,6 +278,10 @@ func give_order(index: int) -> void:
 			# last-hits as usual while no spell can: the policy can't see when one could.
 			if not _spell_hit() and not _last_hit():
 				no_effect[key] += 1
+		14:
+			# The normal bot's own decision: when to trade, back off or fight for a kill.
+			if actor.jump_time <= 0.0:
+				bot._think()
 		_:
 			if not _cast(key):
 				no_effect[key] += 1

@@ -24,10 +24,10 @@ var _at_ten := {}
 
 ## The policy, checked against the inputs and actions of this build. Empty if it doesn't fit.
 ## One from a smaller roster reads only the inputs it trained with ("columns") and plays
-## only the Voyagers it knows ("voyagers").
+## only the Voyagers it knows ("voyagers"). An older one may lack the newest actions.
 static func load_model(path: String) -> Dictionary:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	if not data is Dictionary or data.get("format") != 2 or data.get("actions") != ACTIONS or not data.get("obs_names") is Array:
+	if not data is Dictionary or data.get("format") != 2 or not data.get("actions") is Array or data.actions != ACTIONS.slice(0, data.actions.size()) or not data.get("obs_names") is Array:
 		return {}
 	# Some names appear twice, so inputs are matched by order, never looked up by name.
 	var columns := PackedInt32Array()
@@ -53,7 +53,7 @@ static func load_model(path: String) -> Dictionary:
 				weights[j * width + i] = layer.w[i][j]
 		layers.append({"w": weights, "b": PackedFloat32Array(layer.b)})
 		width = out
-	if width != ACTIONS.size():
+	if width != data.actions.size():
 		return {}
 	return {"columns": columns, "voyagers": voyagers, "mean": PackedFloat32Array(data.mean), "std": PackedFloat32Array(data.std), "layers": layers}
 
@@ -150,6 +150,8 @@ func think() -> bool:
 			break
 	piloted += 1
 	actions[ACTIONS[index]] = int(actions.get(ACTIONS[index], 0)) + 1
+	if ACTIONS[index] == "normal":
+		return false
 	bot.note = "lane_policy"
 	give_order(index)
 	return true
