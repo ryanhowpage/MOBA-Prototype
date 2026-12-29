@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -228,7 +229,7 @@ func TestCancelCrossesOffer(t *testing.T) {
 	f.ask(true)
 	f.queueUnranked(0, 1, 2)
 	since := f.me(0).Queue.Since
-	f.wait(190*time.Second, true)
+	f.wait(time.Duration(f.s.rules.Unranked.BotsAfterSeconds)*time.Second, true)
 	f.call(0, "POST", "accept", nil, 200)
 	got := f.call(1, "POST", "leave", map[string]string{"reason": "cancel"}, 200)
 	if got.Queue.State != "idle" || got.Unranked.Penalty != "" || got.Queue.Note == "kept" {
@@ -282,9 +283,16 @@ func TestUnrankedServerHeld(t *testing.T) {
 		t.Fatal("a full lobby kept the match away from its server")
 	}
 
+	if len(f.roster(got).Seats) != 2 || f.ready() != got {
+		t.Fatal("missing seats or wrong match")
+	}
+
 	f = unrankedSetup(t, 2)
 	f.queueUnranked(0, 1)
 	f.wait(190*time.Second, true)
+	if !f.ask(false).Held {
+		t.Fatal("no hold to release")
+	}
 	f.call(0, "POST", "leave", nil, 200)
 	if f.ask(true).Held {
 		t.Fatal("a broken offer lets the server go")
@@ -467,4 +475,47 @@ func TestQueueMatchEarns(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestCancelAfterOfferShown(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	f.ask(true)
+	f.queueUnranked(0, 1)
+	f.wait(190*time.Second, true)
+	if f.me(0).Queue.State != "found" {
+		t.Fatal("missing offer")
+	}
+	got := f.call(0, "POST", "leave", map[string]string{"reason": "cancel"}, 200)
+	if got.Unranked.Penalty != "skip" {
+		t.Fatal(got)
+	}
+}
+func TestUnrankedRosterAfterTimeout(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	// The timeout has cleared the assignment but finishStart has not yet cancelled the row.
+	if _, e := f.s.db.Exec("INSERT INTO ranked_matches(id,channel,season,state,created_at) VALUES('late','dev',?,'starting',1)", normalSeason); e != nil {
+		t.Fatal(e)
+	}
+	f.server("GET", "/v1/ranked/matches/late", nil, 404)
+}
+
+func TestUnrankedHandoffDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := &queueServer{channel: "dev", address: "local", seen: time.Now().Unix(), idle: true}
+		s := &service{now: time.Now, ranked: &rankedQueue{servers: map[string]*queueServer{"local": server}}}
+		offer := &rankedOffer{channel: "dev", mode: modeUnranked}
+		if _, e := s.startUnrankedMatch(offer, "missed"); e == nil || server.match != "" || server.handoff != nil {
+			t.Fatal("timeout retained an assignment")
+		}
+		server.idle, server.seen = true, time.Now().Unix()
+		go func() {
+			time.Sleep(15*time.Second - time.Nanosecond)
+			if e := s.takeUnranked("taken"); e != nil {
+				t.Error(e)
+			}
+		}()
+		if address, e := s.startUnrankedMatch(offer, "taken"); e != nil || address != "local" {
+			t.Fatal(address, e)
+		}
+	})
 }

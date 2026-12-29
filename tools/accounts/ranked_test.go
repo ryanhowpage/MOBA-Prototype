@@ -692,3 +692,30 @@ func TestNormalMatchesSeedRanked(t *testing.T) {
 		t.Fatal("only full account matches count")
 	}
 }
+
+func TestExpiredMatchMissingPlayer(t *testing.T) {
+	f := rankedSetup(t, 10)
+	match := f.play()
+	f.time = f.time.Add(4 * time.Minute)
+	f.tick()
+	a, e := f.s.getAccount(f.s.db, f.id[1])
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = f.s.transact(context.Background(), func(tx *sql.Tx) error { return f.s.deleteAccount(tx, a) }); e != nil {
+		t.Fatal(e)
+	}
+	f.report(match, 0, nil)
+	if n, e := count(f.s.db, "SELECT COUNT(*) FROM ranked_results WHERE match_id=?", match); e != nil || n != 0 {
+		t.Fatal(n, e)
+	}
+}
+func TestQueueClockRollback(t *testing.T) {
+	f := setup(t, false)
+	for _, id := range []string{"a", "b"} {
+		f.s.ranked.waiting[rankedKey("dev", id)] = &rankedEntry{accounts: []string{id}, channel: "dev", mode: modeRanked, since: 600, rating: 1500}
+	}
+	if !f.s.offerMatch("dev", modeRanked, 1, 0) {
+		t.Fatal("equal ratings should still match")
+	}
+}
