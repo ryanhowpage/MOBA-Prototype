@@ -371,6 +371,11 @@ var _bypass_version := -1
 var _bypass_goal := Vector3.INF
 var _bypass_radius := -1.0
 var _bypass_group := PackedInt32Array()
+var _blast_path := PackedVector2Array()
+var _blast_index := 0
+var _blast_wait := false
+## Where the last step was heading, to tell a new order from a runner.
+var _blast_goal := Vector3.INF
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
@@ -1705,7 +1710,17 @@ func walk_destination(point: Vector3) -> Vector3:
 func _move_toward(target: Vector3, delta: float) -> void:
 	# A spot inside a rock is reached at the rock's edge.
 	target = Game.push_out_of_rocks(target, radius, global_position)
+	# A lane waypoint can move behind the wall during a detour. Keep
+	# following the chosen side while the original order is unchanged.
+	if not _blast_path.is_empty():
+		if _bypass_version == Game.walk_obstacle_version and _bypass_radius == radius \
+				and global_position.distance_to(_bypass_from) < 1.0 and _blast_still_useful(target):
+			_follow_blast_path(delta)
+			return
+		_blast_path.clear()
+		_bypass_version = -1
 	# Behind a lane wall: head for the entryway first.
+	var destination := target
 	target = _route_aim(target, delta)
 	var walk = Game.walk_kernel()
 	if walk != null and not (self is Champion and self.clutch_time > 0.0):
@@ -1724,6 +1739,12 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	var hit := Game.structure_ahead(start, heading, d, radius)
 	if hit >= 0:
 		var steer := _bypass_direction(start, heading, d, target, hit)
+		if not _blast_path.is_empty():
+			_bypass_goal = destination
+			_blast_goal = destination
+			_route_goal = Vector3.INF
+			_follow_blast_path(delta)
+			return
 		dir = Vector3(steer.x, 0.0, steer.y)
 		target = global_position + dir * d
 	else:
@@ -1754,6 +1775,13 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 		_bypass_group = Game.structure_group(hit, radius)
 		_bypass_version = Game.walk_obstacle_version
 		_bypass_radius = radius
+		if self is Champion and not Construct.barriers.is_empty():
+			# Game appends Blast Wall circles after all other structures.
+			var first := Game._walk_circles.size() - Construct.blast_circles().size()
+			for i in _bypass_group:
+				if i >= first:
+					_plan_blast_path(a, dir, d)
+					return Vector2.ZERO
 		var center := Vector2.ZERO
 		for i in _bypass_group:
 			var circle := Game._walk_circles[i]
@@ -1784,6 +1812,184 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 			var v := Vector2(c.x, c.y) - a
 			aim = _tangent(a, other, -1.0 if v.cross(aim) < 0.0 else 1.0)
 	return aim
+
+
+## Keep the chosen end when the runner changes direction behind the wall.
+## The final straight is steered live. A clear direct order cancels the detour.
+func _blast_still_useful(target: Vector3) -> bool:
+	# No runner moves this far in one step: it is a new order, so plan again.
+	var jumped := target.distance_to(_blast_goal) > 1.0
+	_blast_goal = target
+	if jumped:
+		return false
+	if target.distance_to(_bypass_goal) < 0.1:
+		return true
+	var goal := Vector2(target.x, target.z)
+	var here := Vector2(global_position.x, global_position.z)
+	if _blast_segment_clear(here, goal, Game._walk_circles):
+		return false
+	if _blast_wait:
+		return target.distance_to(_bypass_goal) < 1.0
+	var exit := _blast_path[-1]
+	# A runner can move behind the rounded tip. Continue around it if
+	# the original exit still connects to the runner on the far side.
+	if Game.structure_ahead(exit, exit.direction_to(goal), exit.distance_to(goal), radius) < 0:
+		return true
+	var old := Vector2(_bypass_goal.x, _bypass_goal.z)
+	return _blast_segment_clear(old, goal, Game._walk_circles)
+
+
+## Paint each nearby obstacle in horizontal spans. No per-cell world queries.
+func _blast_disk(grid: AStarGrid2D, center: Vector2, r: float) -> void:
+	var p := (center - grid.offset) / grid.cell_size
+	var size := r / grid.cell_size.x
+	for y in range(ceili(p.y - size), floori(p.y + size) + 1):
+		var dx := sqrt(maxf(0.0, size * size - (y - p.y) * (y - p.y)))
+		var left := ceili(p.x - dx)
+		grid.fill_solid_region(Rect2i(left, y, floori(p.x + dx) - left + 1, 1))
+
+
+## Clip rows against the same inward half-planes as Game.inside_bounds.
+func _blast_clip(grid: AStarGrid2D, box: Rect2, point: Vector2, normal: Vector2) -> void:
+	var corner := box.get_center() - normal.sign() * box.size * 0.5
+	if normal.dot(corner - point) >= radius + 0.045:
+		return
+	var limit := (radius + 0.045 - normal.dot(grid.offset - point)) / grid.cell_size.x
+	var left := grid.region.position.x
+	var right := grid.region.end.x
+	for y in range(grid.region.position.y, grid.region.end.y):
+		var cut := limit - y * normal.y
+		if absf(normal.x) < 0.000001:
+			if cut > 0.0:
+				grid.fill_solid_region(Rect2i(left, y, right - left, 1))
+		elif normal.x > 0.0:
+			var end := clampi(ceili(cut / normal.x), left, right)
+			if end > left:
+				grid.fill_solid_region(Rect2i(left, y, end - left, 1))
+		else:
+			var start := clampi(floori(cut / normal.x) + 1, left, right)
+			if start < right:
+				grid.fill_solid_region(Rect2i(start, y, right - start, 1))
+
+
+## Search both ends together, including terrain on the approach and exit.
+func _plan_blast_path(a: Vector2, dir: Vector2, distance: float) -> void:
+	const CELL := 0.25
+	const PAD := Vector2i(21, 21)
+	const REACH := 14.0
+	var goal := a + dir * minf(distance, REACH)
+	var end := Vector2i(((goal - a) / CELL).round())
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(end.min(Vector2i.ZERO) - PAD, end.abs() + PAD * 2 + Vector2i.ONE)
+	grid.cell_size = Vector2.ONE * CELL
+	grid.offset = a
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.update()
+	var box := Rect2(a + Vector2(grid.region.position) * CELL, Vector2(grid.region.size) * CELL)
+	if Game.in_arena(global_position):
+		for normal in [Vector2.RIGHT, Vector2.DOWN]:
+			_blast_clip(grid, box, Game.arena_rect.position, normal)
+			_blast_clip(grid, box, Game.arena_rect.end, -normal)
+	else:
+		for i in Game._bounds_inward.size():
+			_blast_clip(grid, box, Game.map_bounds[i], Game._bounds_inward[i])
+	var nearby := PackedVector3Array()
+	for c in Game._walk_circles:
+		var center := Vector2(c.x, c.y)
+		var r := c.z + radius + 0.045
+		if box.grow(r).has_point(center):
+			nearby.append(c)
+			_blast_disk(grid, center, r)
+	if Game.walls != null:
+		var r: float = Game.walls.half + radius + 0.06
+		for seg in Game.walls.segments:
+			var u := Vector2(seg.x, seg.y)
+			var v := Vector2(seg.z, seg.w)
+			if not box.grow(r).intersects(Rect2(u, v - u).abs(), true):
+				continue
+			var count := maxi(1, ceili(u.distance_to(v) / 0.5))
+			for k in count + 1:
+				_blast_disk(grid, u.lerp(v, float(k) / count), r)
+	# A snapped goal can be inside the clearance margin.
+	var finish := end
+	if grid.is_point_solid(end):
+		var closest := INF
+		for x in range(end.x - 3, end.x + 4):
+			for y in range(end.y - 3, end.y + 4):
+				var cell := Vector2i(x, y)
+				var dist := grid.get_point_position(cell).distance_squared_to(goal)
+				if dist < closest and not grid.is_point_solid(cell):
+					closest = dist
+					finish = cell
+	# Pressed into a corner, every cell around can be inside the clearance
+	# margin. Step out to the nearest free one first.
+	var begin := Vector2i.ZERO
+	if grid.is_point_solid(begin):
+		var closest := INF
+		for x in range(-3, 4):
+			for y in range(-3, 4):
+				var cell := Vector2i(x, y)
+				var dist := Vector2(cell).length_squared()
+				if dist < closest and not grid.is_point_solid(cell):
+					closest = dist
+					begin = cell
+	grid.set_point_solid(Vector2i.ZERO, false)
+	var path := grid.get_point_path(begin, finish)
+	if begin != Vector2i.ZERO and not path.is_empty():
+		path.insert(0, a)
+	_blast_index = 0
+	_blast_wait = path.size() < 2
+	if _blast_wait:
+		# A sealed passage. Approach the obstruction once, then wait for
+		# the obstacle version to change instead of trying wedged angles.
+		var stop := a
+		for i in range(1, int(minf(distance, REACH) / 0.1) + 1):
+			var p := a + dir * (i * 0.1)
+			if not Game.spot_clear(Vector3(p.x, 0, p.y), radius + 0.045):
+				break
+			stop = p
+		_blast_path.append(stop)
+		return
+	# Skip grid turns wherever the full segment clears the terrain.
+	var at := 0
+	while at < path.size() - 1:
+		var next := path.size() - 1
+		while next > at + 1 and not _blast_segment_clear(path[at], path[next], nearby):
+			next -= 1
+		_blast_path.append(path[next])
+		at = next
+	# Release steering on the last straight so a moving goal stays live.
+	if _blast_path.size() > 1:
+		_blast_path.remove_at(_blast_path.size() - 1)
+
+
+func _blast_segment_clear(a: Vector2, b: Vector2, nearby: PackedVector3Array) -> bool:
+	for c in nearby:
+		var p := Vector2(c.x, c.y)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < c.z + radius + 0.04:
+			return false
+	return Game.walls == null or not Game.walls.crosses(a, b, radius + 0.04)
+
+
+func _follow_blast_path(delta: float) -> void:
+	_bypass_from = global_position
+	var p := _blast_path[_blast_index]
+	var target := Vector3(p.x, global_position.y, p.y)
+	if _blast_wait and global_position.distance_to(target) < 0.001:
+		return
+	var dir := global_position.direction_to(target)
+	var speed := current_move_speed()
+	if self is Champion and self.clutch_time > 0.0 and TorqueKit.toward_enemy(self, dir):
+		speed *= 1.0 + self.abilities.W.move_speed_pct
+	global_position = Game.slide_past_rocks(global_position, global_position.move_toward(target, speed * delta), radius)
+	face_point(global_position + dir)
+	if not _blast_wait and global_position.distance_to(target) < 0.001:
+		_blast_index += 1
+		if _blast_index == _blast_path.size():
+			_blast_path.clear()
+			_bypass_version = -1
 
 
 func _bypass_clear(a: Vector2, dir: Vector2, side: float) -> bool:
