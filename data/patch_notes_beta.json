@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, and one fixed ride speed for Slingshot Corridor","notes":[
+		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, a Salvor hook that meets halfway, and one fixed ride speed for Slingshot Corridor","notes":[
 			"Astronaut: Slingshot Corridor now carries every rider at a fixed 13 m/s (was 3 times the rider's own move speed). Boots, slows and speed boosts no longer change the ride.",
 			"Glass: Phase Knife deals 65 / 85 / 105 / 125 (+70% KIN) kinetic damage plus 10% of the target's missing health (was 55 / 75 / 95 / 115, +60% KIN and 8%).",
 			"Glass: Slipstream's cooldown is 9 / 8 / 7 / 6 s (was 10 / 9 / 8 / 7).",
@@ -9,6 +9,7 @@
 			"Glass: Shatter deals 85 / 110 / 135 / 160 (+70% KIN) kinetic damage plus 8% of the target's missing health (was 75 / 100 / 125 / 150, +60% KIN and 6%).",
 			"Glass: Thousand Edges deals 180 / 270 / 360 (+100% KIN) kinetic damage plus 15% of the target's missing health (was 160 / 240 / 320 and 10%).",
 			"Null: Event Void deals 15% of the target's missing health per cast (was 25%). Its base damage is unchanged.",
+			"Salvor: Tow Line now pulls Salvor and the enemy Voyager it catches together, so they meet in the middle at any distance (was a 5 m pull toward Salvor). Minions, monsters and wall hooks work as before. If Salvor is stunned, rooted, grounded, knocked back or charging Reel In when the hook lands, the enemy is pulled 5 m as before.",
 			"Strafe: Base KIN is 58 (was 53) and base health is 585 (was 570).",
 			"Fixed: 21 Voyagers' bots now use their damage abilities on minion waves, last hits and jungle camps, among them Torque, Geyser, Klaxon, Quasar, Payload and Truss. Before, these bots only used basic attacks on them.",
 			"Fixed: Ion, Sable and Summit bots now also use their cone abilities on waves and camps, and jungle bots playing Perihelion, Rivet or Redshift dash into camps when no enemy Voyager is near.",
