@@ -116,6 +116,7 @@ func _run() -> void:
 		for m in [old, new]:
 			m.rotation_degrees.y = 180.0 + 28.0
 		_settle([old, new], 2)
+		_look(Vector3(0, 1.05, 0), 2.6, Vector3(0, 0.3, 1))
 		await _shot(id + "_back")
 		# Game camera: CameraRig.BASE_OFFSET (0, 17, 11) at zoom 1, fov 50.
 		for m in [old, new]:

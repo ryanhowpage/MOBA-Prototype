@@ -275,7 +275,7 @@ def tail(s):
         n = len(line) - 1
         rad = [sea_lerp(r, i / n) for i in range(n + 1)]
         bm = vm.tube(line, .1, 16, rad)
-        p.add(bm, lambda co: sea.blend(steel((co[0], co[2], co[1])), sea.rgb(PALE), .85 * smoothstep(.45, .9, (co[2] + .10) / .12) if node == "_tail_b" and co[2] > .02 else 0))
+        p.add(bm, lambda co, node=node: sea.blend(steel((co[0], co[2], co[1])), sea.rgb(PALE), .85 * smoothstep(.45, .9, (co[2] + .10) / .12) if node == "_tail_b" and co[2] > .02 else 0))
         for i in (1, n - 1):
             d = (line[min(i + 1, n)] - line[i - 1]).normalized()
             q = Vector((0, 1, 0)).rotation_difference(d).to_matrix().to_4x4()

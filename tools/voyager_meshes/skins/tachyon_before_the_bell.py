@@ -112,7 +112,7 @@ def starter(b, s):
         bm, look = loud.checks(lambda u, v, h=hang: h(u, lerp(.84, 1.0, v)), 8, 2, WHITE, INK, .014)
         put(tail, bm, look, None, "+ink", True)
     put(pen, vm.lathe([(.098, .655), (.120, .690), (.140, .770), (.132, .775), (.108, .700)], 18, False, False), fade([AMBER, SUN], .65, .77), tr(0, 0, -.015) @ vm.scl(1, 1, .92))
-    s.band("torso", (0, .672, -.010), .150, (1, .5, .80), thick=.013)
+    s.band("torso", (0, .672, -.010), .150, (1, .80), thick=.013)
     m = tr(.115, .560, .150) @ rot(y=14)
     for i in range(10):
         put(pen, k.shard([(-.014, 0, 0), (.014, 0, 0), (.010, .042, .006), (-.010, .042, .006), (0, .02, .012)], .001), (SUN, WHITE)[i % 2], m @ rot(z=36 * i) @ tr(0, .014, 0), "+ink", True)

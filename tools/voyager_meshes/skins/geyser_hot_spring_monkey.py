@@ -47,7 +47,7 @@ def tub(s):
         grid, _ = k.shell(cols, .004)
         c0, c1 = blend(rgb(CEDAR), rgb(HONEY), wood[i]), rgb(WET)
 
-        def grain(co, c0=c0, i=i):
+        def grain(co, c0=c0, i=i, top=top):
             c = blend(c1, c0, smoothstep(LOW - .02, .30, co[1]))
             c = blend(c, rgb("F4CC92"), .55 * smoothstep(top - .03, top, co[1]))
             return blend(c, c1, .35 * smoothstep(.1, .6, noise.noise(Vector((co[0] * 34, co[1] * 5 + i * 3, co[2] * 34)))))
