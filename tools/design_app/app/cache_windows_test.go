@@ -190,3 +190,68 @@ func TestOfflineUpgrade(t *testing.T) {
 		}
 	}
 }
+
+// DEV can drop a page or picture that this build still holds. Putting it back
+// at every start would make every start download and reload the pages.
+func TestSyncedCopyStaysAsSynced(t *testing.T) {
+	seed := fstest.MapFS{
+		"manifest.json":     {Data: []byte(`{"commit":"built","built_at":"2026-12-01T00:00:00Z"}`)},
+		"board/index.html":  {Data: []byte("built")},
+		"art/retired.webp":  {Data: []byte("old")},
+		"review/index.html": {Data: []byte("review")},
+	}
+	c := cache{root: t.TempDir()}
+	if err := c.start(seed); err != nil {
+		t.Fatal(err)
+	}
+	// What a sync leaves behind: a new copy without the retired picture.
+	dir := filepath.Join(c.root, "copy-synced")
+	for _, name := range []string{"board", "review"} {
+		if err := os.MkdirAll(filepath.Join(dir, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name, "index.html"), []byte("synced"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := c.activate(dir, snapshot{Commit: "synced", ETag: "v2", At: time.Now(), Seed: c.current.Seed}); err != nil {
+		t.Fatal(err)
+	}
+	again := cache{root: c.root}
+	if err := again.start(seed); err != nil || again.current.Dir != "copy-synced" || again.current.ETag != "v2" {
+		t.Fatal("a synced copy was changed", again.current, err)
+	}
+	// A lost tab still comes back.
+	os.Remove(filepath.Join(dir, "review", "index.html"))
+	if err := again.start(seed); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(c.root, again.current.Dir, "review", "index.html")); string(got) != "review" {
+		t.Fatalf("lost tab: %q", got)
+	}
+}
+
+func TestFailedRepairStillOpens(t *testing.T) {
+	seed := fstest.MapFS{
+		"manifest.json":    {Data: []byte(`{"commit":"built","built_at":"2026-12-01T00:00:00Z"}`)},
+		"board/index.html": {Data: []byte("built")},
+		"new/index.html":   {Data: []byte("added")},
+	}
+	c := cache{root: t.TempDir()}
+	dir := filepath.Join(c.root, "copy-saved")
+	// A folder sits where the new page should go.
+	for _, name := range []string{"board", "new/index.html"} {
+		if err := os.MkdirAll(filepath.Join(dir, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "board/index.html"), []byte("saved"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.activate(dir, snapshot{Commit: "saved", At: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.start(seed); err != nil || c.current.Dir != "copy-saved" {
+		t.Fatal("a usable copy did not open", c.current, err)
+	}
+}
