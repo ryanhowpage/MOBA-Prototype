@@ -38,22 +38,6 @@
 			]
 		},
 		{
-			"date": "2026-12-28",
-			"patch": "0.18",
-			"group": "Systems",
-			"heading": "Accounts and matchmaking",
-			"title": "Systems: Accounts and matchmaking",
-			"order": 3,
-			"notes": [
-				"Swapping a saved daily mission no longer stops new missions from filling open slots later that day.",
-				"Long friends lists load faster, and a slow Discord role check has more time to finish sign-in.",
-				"Leaving after a match offer appears now counts as declining it. Leaving before the offer arrives still keeps your queue penalty clear.",
-				"Late results from expired ranked matches no longer change ratings if a player has deleted their account.",
-				"Matchmaking handles server handoff timeouts and clock changes more reliably.",
-				"Join tickets now recognize equivalent IPv6 addresses and server names with a trailing dot."
-			]
-		},
-		{
 			"date": "2026-12-27",
 			"patch": "0.18",
 			"group": "New",
