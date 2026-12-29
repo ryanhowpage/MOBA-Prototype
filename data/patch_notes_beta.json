@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, and one fixed ride speed for Slingshot Corridor","notes":[
+		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, one fixed ride speed for Slingshot Corridor, and more time in Voyager select","notes":[
 			"Astronaut: Slingshot Corridor now carries every rider at a fixed 13 m/s (was 3 times the rider's own move speed). Boots, slows and speed boosts no longer change the ride.",
 			"Glass: Phase Knife deals 65 / 85 / 105 / 125 (+70% KIN) kinetic damage plus 10% of the target's missing health (was 55 / 75 / 95 / 115, +60% KIN and 8%).",
 			"Glass: Slipstream's cooldown is 9 / 8 / 7 / 6 s (was 10 / 9 / 8 / 7).",
@@ -15,6 +15,8 @@
 			"Fixed: Torque's bot no longer uses Clutch to chase Voyagers too far away to catch.",
 			"The item shop in a match is easier to read: clear headings between item groups, bolder item names and prices, and lighter prices for items you can't pay for yet. Long item names are no longer cut off.",
 			"Item details in the shop show each stat in its own box, colored by type (KIN orange, NRG purple, health and healing green, mana blue), and pick out the numbers and the active in the description.",
+			"Voyager select online: you now have 30 seconds after the last pick to change your spells and Reactor page and place the Jammer (was 10, and 15 for the Jammer).",
+			"The Spire: you have 20 seconds to choose from your own three Voyagers (was 10) and 45 seconds to confirm one from the team pool (was 30).",
 			"Launcher 1.1.3: an update that cannot start puts the previous launcher back, a download that stalls gives up and says so even when it can't be continued, and Verify Game Files says when it could not save its result.",
 			"Launcher 1.1.3: updates no longer lose game files whose names changed only between capital and small letters.",
 			"Relay Replays 0.1.1: you can change a saved tester code, opening the app again brings its window forward and passes on the replays you dropped, and the error message stays when a game closes right away.",
