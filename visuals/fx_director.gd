@@ -300,6 +300,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# A hook that latched onto a wall and pulls its caster there (Tow Line).
 		if kind == "hooked" and info.get("terrain", false):
 			ev["tr"] = true
+		elif kind == "hooked" and info.get("meet", false):
+			# A hook hauling its caster in too (Tow Line on a Voyager).
+			ev["mt"] = true
 		elif kind == "signal_marked":
 			ev["st"] = "hush:W_mark"
 			ev["dur"] = info.dur
@@ -715,6 +718,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				AbilityFx.latch(ev)
 			else:
 				AbilityFx.caught(ev)
+				if ev.get("mt", false):
+					AbilityFx.hauled_in(ev)
 
 
 ## The dome (or a dome just closing) a "shelter_end" event is about.

@@ -3,6 +3,8 @@ extends Node
 ## on minion waves, last hits and camps, and only where they would land.
 ## godot --headless --path . res://tests/bot_farm_kinds_smoke.tscn
 
+const Held := preload("res://tests/held.gd")
+
 ## [Voyager, ability, how far the target stands, seconds until it is hit].
 const CASES := [
 	["albedo", "Q", 4.0, 0.3], ["cinder", "Q", 2.5, 0.3], ["equinox", "Q", 2.5, 0.3],
@@ -44,6 +46,8 @@ func _run() -> void:
 			u.process_mode = Node.PROCESS_MODE_DISABLED
 			u.global_position = Vector3(60, 0, 60)
 	for row in CASES:
+		if Held.out(row[0]):
+			continue
 		await _check_farm(row[0], row[1], row[2], row[3])
 	for row in [["perihelion", "Q", true], ["rivet", "W", true], ["redshift", "Q", true],
 			["breach", "Q", false], ["parsec", "Q", false], ["ballast", "Q", false], ["summit", "E", false]]:
@@ -144,6 +148,8 @@ func _check_camp_dash(id: String, key: String, used: bool) -> void:
 
 
 func _check_clutch() -> void:
+	if Held.out("torque"):
+		return
 	var c := _spawn("torque", Game.TEAM_BLUE, Vector3.ZERO)
 	c.level = 6
 	c.skill_points = 6

@@ -2,7 +2,8 @@ class_name Skillshot
 extends Node3D
 ## A straight projectile that hits the first enemy minion or champion in its
 ## path, applying its ability's stun or slow. Structures are ignored. A hook
-## also pulls the enemy it hits toward the caster. A grapple flies past
+## also pulls the enemy it hits toward the caster (with pull_meet, both meet in
+## the middle). A grapple flies past
 ## minions; the first enemy champion it hits pulls the caster to it, and a
 ## miss refunds half its item cooldown. With `pierce` it keeps going and hits
 ## every enemy in its path once. A hook with a leash (Safety Tether) also
