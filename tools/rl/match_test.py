@@ -30,7 +30,7 @@ TEAMS = (0, 1, -1)  # which team uses the policy, -1 for neither
 def mean_ci(values):
     """Mean and the half width of its 95% interval."""
     if len(values) < 2:
-        return (values[0] if values else 0.0), math.inf
+        return (values[0] if values else 0.0), None
     return statistics.mean(values), 1.96 * statistics.stdev(values) / math.sqrt(len(values))
 
 
@@ -93,8 +93,12 @@ def summarize(rows):
                           for v, r in sorted(voyagers.items())})
 
 
+def interval(value, spec):
+    return f"±{value:{spec}}" if value is not None else "n/a"
+
+
 def report(s):
-    won = (f"Teams with the trained laners won {s['wins']} of {s['decided']} games: {s['win_rate']:.1%} ± {s['win_ci']:.1%} "
+    won = (f"Teams with the trained laners won {s['wins']} of {s['decided']} games: {s['win_rate']:.1%} {interval(s['win_ci'], '.1%')} "
            "(50% means no effect, only drafts with a winner on both sides count). ") if s["decided"] else "No draft has a winner in both games. "
     lines = ["# Trained lane bots in full matches", "",
              f"{s['drafts']} drafts, each played with the policy on blue and on red, {s['seeds']} of them also on neither team. {won}The policy made "
@@ -104,7 +108,7 @@ def report(s):
     lines += ["", "| Solo laners | Trained | Same seat, no policy in the match | Difference | 95% | Change for the normal bot facing it | 95% |",
              "|---|---:|---:|---:|---:|---:|---:|"]
     for m, r in s["metrics"].items():
-        lines.append(f"| {METRICS[m]} | {r['policy']:.1f} | {r['normal']:.1f} | {r['diff']:+.1f} | ±{r['ci']:.1f} | {r['rival_diff']:+.1f} | ±{r['rival_ci']:.1f} |")
+        lines.append(f"| {METRICS[m]} | {r['policy']:.1f} | {r['normal']:.1f} | {r['diff']:+.1f} | {interval(r['ci'], '.1f')} | {r['rival_diff']:+.1f} | {interval(r['rival_ci'], '.1f')} |")
     lines += ["", "| Voyager | Seats | CS trained | CS normal | Gold trained | Gold normal |", "|---|---:|---:|---:|---:|---:|"]
     for v, r in s["voyagers"].items():
         lines.append(f"| {v} | {r['seats']} | {r['cs']:.1f} | {r['normal_cs']:.1f} | {r['gold']:.0f} | {r['normal_gold']:.0f} |")
@@ -156,7 +160,7 @@ def main():
                 f.flush()
                 print(f"seed {row['roster_seed']} team {row['policy_team']}: {row.get('error', 'winner %s' % row.get('winner'))}", flush=True)
             result = summarize(rows)
-            write(args.out / "result.json", json.dumps(result, indent=1))
+            write(args.out / "result.json", json.dumps(result, indent=1, allow_nan=False))
             if result["drafts"]:
                 write(args.out / "report.md", report(result))
     print("Paused by STOP" if todo else "Done", flush=True)

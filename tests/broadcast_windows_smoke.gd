@@ -1,9 +1,7 @@
 extends Node
 ## Smoke test for the Relay Spectator's Broadcast and Control windows
-## (ui/spectator_hud.gd, ui/control_window.gd). Start a server with nobody on
-## it, then this:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
-##   godot --headless --path . res://tests/broadcast_windows_smoke.tscn -- --port=7777 --spectator
+## (ui/spectator_hud.gd, ui/control_window.gd). The runner starts a local server:
+##   python tools/ci/run_tests.py --only broadcast_windows_smoke
 ## It watches a match of bots and checks: the broadcast carries no hints or
 ## messages, only the one bar; the server sends every Voyager's cooldowns and
 ## the objectives; the Control Window follows players, moves to saved cameras
@@ -19,6 +17,8 @@ var _shots := ""
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_run.call_deferred()
 
 

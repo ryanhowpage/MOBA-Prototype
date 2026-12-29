@@ -20,7 +20,7 @@ class TestProfile extends ProfileScreen:
 const Fixture := preload("res://tests/fixtures/accounts/test_signer.gd")
 
 ## Free for now on the made-up account: the week's eight, then the new one.
-const FREE := ["comet", "torque", "bloom", "ion", "kite", "zerus", "keel", "umbra", "klaxon"]
+const FREE := ["comet", "salvor", "bloom", "ion", "kite", "zerus", "keel", "umbra", "vigil"]
 var _dir := "user://"
 var _failures := 0
 

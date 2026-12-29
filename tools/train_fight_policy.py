@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 
+from bot_sim_batch import decision_log_stem
 from decision_log_dump import chunk_rows, records
 
 try:
@@ -192,7 +193,7 @@ def main():
     if args.sim_json:
         for game in json.loads(args.sim_json.read_text())["sims"]:
             if "error" not in game:
-                stem = f"seed{game['roster_seed']}" + ("_swap" if game["swapped"] else "")
+                stem = decision_log_stem(game["roster_seed"], game["swapped"], game.get("rotate"))
                 sim_results[stem] = dict(winner=game["winner"], seconds=game["game_minutes"]*60, leaver=False)
     paths = sorted({p.resolve() for arg in args.logs for p in (arg.glob("*.dlog") if arg.is_dir() else [arg])})
     games, seen = [], set()

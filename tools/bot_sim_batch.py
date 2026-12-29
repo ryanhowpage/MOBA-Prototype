@@ -99,6 +99,10 @@ def run_sim(args, flags):
     return {"error": "no SIM_JSON line", "tail": out[-400:]}
 
 
+def decision_log_stem(seed, swap, rotate=None):
+    return f"seed{seed}" + ("_swap" if swap else "") + (f"_turn{rotate}" if rotate else "")
+
+
 def run_one(args, seed, swap, extra_flags=(), rotate=None):
     flags = ["--roster-seed=%d" % seed]
     if swap:
@@ -108,7 +112,7 @@ def run_one(args, seed, swap, extra_flags=(), rotate=None):
         if args.solo:
             flags.append("--feature-solo")
     if getattr(args, "decision_log_dir", None):
-        stem = f"seed{seed}" + ("_swap" if swap else "") + (f"_turn{rotate}" if rotate else "")
+        stem = decision_log_stem(seed, swap, rotate)
         flags.append(f"--decision-log={args.decision_log_dir.resolve() / (stem + '.dlog')}")
     flags.extend(getattr(args, "extra", ()))
     if rotate is not None:

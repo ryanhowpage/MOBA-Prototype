@@ -28,7 +28,7 @@ static func draft() -> Dictionary:
 		service.begin(0)
 		service.choose("blue")
 		service.choose("first")
-		var bans := ["vela", "vesper", "comet", "", "roche", "torque", "zerus", "lagrange", "bivouac", "photon"]
+		var bans := ["vela", "vesper", "comet", "", "roche", "rime", "zerus", "lagrange", "bivouac", "photon"]
 		var left := [BLUE.duplicate(), RED.duplicate()]
 		while service.state.phase == "draft":
 			service.lock(bans.pop_front() if service.state.order[service.state.games[-1].steps.size()][1] == 1.0 else left[service.turn()].pop_front())

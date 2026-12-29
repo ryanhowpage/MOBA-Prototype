@@ -1,6 +1,6 @@
 extends Node
 ## Headless test for a new player's first matches plan (core/first_matches.gd):
-##   godot --headless --path . res://tests/first_matches_smoke.tscn
+##   python tools/ci/run_tests.py --only first_matches_smoke
 ## 1. Who sees it, how it moves from match to match, and what ends it.
 ## 2. The Play menu, both Voyager selects, the shop, the pickers, the match
 ##    guide and the results screen, in each match of the plan and without it.
@@ -15,6 +15,8 @@ var _failures := 0
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_start.call_deferred()
 
 
