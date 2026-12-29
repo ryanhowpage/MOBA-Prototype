@@ -178,6 +178,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# Truss's constructs (visuals/truss_fx.gd): the bolt's target and the
 		# pulse or blast radius.
 		ev["tgt"] = info.get("target")
+		if kind == "truss_bolt" and is_instance_valid(ev.tgt) and ev.tgt.is_monster:
+			ev["monster"] = true
 		ev["r"] = float(info.get("r", 0.0))
 	if kind == "relic":
 		# Relay gate relic cues (visuals/relic_fx.gd): relic id, cue, other unit, radius.
@@ -425,6 +427,21 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if p is Vector3 and not (kind == "cast" and ev.get("st") == "summit:R"):
 		ev["px"] = p.x
 		ev["pz"] = p.z
+	if kind == "cast" and info.has("witnesses"):
+		ev["left"] = info.left
+		ev["witnesses"] = info.witnesses
+	if impact_only(ev):
+		ev.unit = null
+		ev.src = null
+		if is_instance_valid(ev.tgt):
+			ev.x = ev.tgt.global_position.x
+			ev.z = ev.tgt.global_position.z
+			ev["tt"] = ev.tgt.team
+		else:
+			# A missing target must never fall back to the caster position.
+			ev.x = 0.0
+			ev.z = 0.0
+			ev.erase("pe")
 	return ev
 
 
@@ -461,6 +478,17 @@ static func needs_unit_sight(kind: String, u) -> bool:
 		and is_instance_valid(u) and u is Champion and (u.alive or kind in ["cast", "buffed", "passive"])
 
 
+## These cues have no caster-side component. They must also work after
+## the victim has despawned (in particular a shattered afterimage).
+static func impact_only(ev: Dictionary) -> bool:
+	return ev.get("e") == "passive" and ev.get("pe") in ["decoy_feedback", "image_pop", "route_toll"]
+
+
+static func target_passive(ev: Dictionary) -> bool:
+	return impact_only(ev) or CouplerFx.is_target_passive(ev) or ZerusFx.is_target_passive(ev) \
+		or (ev.get("st") == "passive:sharkbite" and ev.get("pe") in ["javelin_stick", "mark", "cash", "execute"])
+
+
 static func _event_seen(ev: Dictionary) -> bool:
 	var viewer := Game.viewer_team()
 	var kind: String = ev.get("e", "")
@@ -476,7 +504,7 @@ static func _event_seen(ev: Dictionary) -> bool:
 	var u = ev.get("unit")
 	var style: String = ev.get("st", "")
 	var pe: String = ev.get("pe", "")
-	if CouplerFx.is_target_passive(ev) or ZerusFx.is_target_passive(ev) or (style == "passive:sharkbite" and pe in ["javelin_stick", "mark", "cash", "execute"]):
+	if target_passive(ev):
 		var victim = ev.get("tgt")
 		if is_instance_valid(victim) and victim.alive:
 			return Game.can_see(viewer, victim)
@@ -501,8 +529,32 @@ static func _event_seen(ev: Dictionary) -> bool:
 	return is_instance_valid(u) and Game.can_see(viewer, u)
 
 
+## Never forward a hidden endpoint, the requested aim or the audience mask.
+static func jump_for(ev: Dictionary, team: int, arrived: bool) -> Dictionary:
+	var departed: bool = team < 0 or (int(ev.witnesses) & (1 << team)) != 0
+	if not arrived:
+		if not departed:
+			return {}
+		return {"k": "ev", "e": "jump_depart", "x": ev.left.x, "z": ev.left.z}
+	var out := ev.duplicate()
+	for key in ["witnesses", "px", "pz", "land_x", "land_z"]:
+		out.erase(key)
+	if not departed:
+		out["left"] = Vector3(ev.x, 0, ev.z)
+	return out
+
+
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary, pose_already_played := false) -> void:
+	if ev.has("witnesses"):
+		ev = jump_for(ev, Game.viewer_team(), _event_seen(ev))
+		if ev.is_empty():
+			return
+	if ev.get("e") == "jump_depart":
+		var at := Vector3(ev.x, 0, ev.z)
+		if Game.viewer_sees_landing(-1, at):
+			preload("res://visuals/fx_kits/spell.gd").departure(at)
+		return
 	# Players receive already clipped stretches. Local matches and spectators
 	# have the whole line and must clip it before the endpoint visibility gate.
 	if ev.get("pe") in ["line", "line_erupt"] and GeyserFx.is_crackline(ev) and not (Game.vision is ClientVision and not Game.spectating):
@@ -513,6 +565,23 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				AbilityFx.passive(part)
 			return
 	if not _event_seen(ev):
+		# Ordinary blinks announce before moving. Draw only the visible
+		# landing, with no pose, takeoff or direction back into fog.
+		if ev.get("e") == "cast" and ev.get("ak") == "blink" and ev.has("land_x"):
+			var caster = ev.get("unit")
+			var land := AbilityFx.cast_landing(ev, Vector3.INF)
+			if is_instance_valid(caster) and not caster.stealthed and Game.viewer_sees_landing(caster.team, land):
+				var rec := FxCatalog.recipe(ev.st, "blink", caster)
+				if rec.ground in ["blink_door", "signal_jump", "starfall"]:
+					var kit := FxKit.for_rec(rec)
+					var root := AbilityFx.spawn_root(land, 1.6)
+					if kit != null and root != null:
+						var arrival := ev.duplicate()
+						arrival.x = land.x
+						arrival.z = land.z
+						arrival.px = land.x
+						arrival.pz = land.z
+						kit.acted(arrival, caster, root, rec)
 		return
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
@@ -545,7 +614,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
-			TrussFx.bolt(tu, tt, Vector3(ev.x, 0.0, ev.z) if ev.has("x") and ev.has("z") else Vector3.INF)
+			TrussFx.bolt(tu, tt, Vector3(ev.x, 0.0, ev.z) if ev.has("x") and ev.has("z") else Vector3.INF, ev.get("monster", false))
 		"truss_wall_spent":
 			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":

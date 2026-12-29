@@ -128,7 +128,7 @@ func _higher_tier(d: ChampionData, id: String) -> void:
 		# In the middle of a stride, as it happens in a match.
 		for i in 20:
 			m.update_state(1.0 / 60.0, 3.0, 3.75, false, false)
-		if id in ["vesper_moon_hunter", "corona_sun_king"] and f > 1 and m.gun_aim != null:
+		if id == "vesper_moon_hunter" and f > 1 and m.gun_aim != null:
 			var before := m.torso.transform
 			m.gun_aim._keep(m.torso)
 			m.torso.rotate_y(0.2)

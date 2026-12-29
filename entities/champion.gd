@@ -2621,13 +2621,24 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 		start_spell_cooldown(index)
 	var was_source = Unit.pending_source
 	Unit.pending_source = s
+	# Jump Drive announces after moving. Record actual sight before it leaves.
+	var left := global_position
+	var witnesses := 0
+	if s.id == "jump_drive":
+		for side in Game.team_count:
+			if Game.can_see(side, self):
+				witnesses |= 1 << side
 	last_spell_error = SpellRunner.run(self, s, target_point, done)
 	Unit.pending_source = was_source
 	if last_spell_error != "":
 		return false
 	seen_spells[index] = true
 	ReactorPage.on_spell_cast(self, s)
-	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index, "point": target_point})
+	var info := {"ability": s, "key": "spell", "spell": s, "slot": index, "point": target_point}
+	if s.id == "jump_drive":
+		info["left"] = left
+		info["witnesses"] = witnesses
+	Game.emit_fx("cast", self, null, info)
 	expose_from_cloud()
 	if model != null and alive:
 		model.cast_key = ""
