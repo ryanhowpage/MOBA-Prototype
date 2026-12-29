@@ -1121,7 +1121,8 @@ func open_captain_draft(code: String, why := "") -> void:
 ## into the lobby, or joins the lobby or match that already has it. `bots` is
 ## Watch Bots Play It, `playing` a match that has started.
 func play_captain_draft(screen: CaptainDraftScreen, bots: bool, playing: bool) -> void:
-	if _net == null or _draft_join != "":
+	if _net == null:
+		screen.not_connected("Couldn't Reach The Online Server. Try Again In A Moment.")
 		return
 	var server := draft_server if draft_server != "" else "%s:%d" % [BETA_SERVER, BETA_SERVER_PORT] if _is_beta_client() else "%s:%d" % [LIVE_SERVER, LIVE_SERVER_PORT]
 	_cancel_connect()

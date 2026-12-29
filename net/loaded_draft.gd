@@ -184,7 +184,8 @@ func clear() -> void:
 
 ## Every frame, from the server.
 func tick(delta: float) -> void:
-	if not is_loaded():
+	# Once it is decided the report tells the service, and nobody is playing it.
+	if not is_loaded() or server.phase == DedicatedServer.PHASE_RESULTS:
 		return
 	_keep_in -= delta
 	if _keep_in <= 0.0 and not _asking:

@@ -1088,13 +1088,23 @@ func (s *service) settleDraft(m report) error {
 	if by < 0 || c.By == "" || room.state.Phase != draftResultPhase || c.Game != len(room.state.Games) {
 		return nil
 	}
-	winner := room.state.game().Blue ^ m.Winner
-	claim := draftMove{Game: c.Game, Winner: winner}
-	if e = s.move(room, by, "result", claim); e != nil {
-		return e
+	// Whoever was there says it. The captain who loaded it may have left before
+	// the match, and then the result still needs their word.
+	claim := draftMove{Game: c.Game, Winner: room.state.game().Blue ^ m.Winner}
+	there := []int{}
+	for captain, id := range room.ids {
+		if slices.Contains(c.Present, id) {
+			there = append(there, captain)
+		}
 	}
-	if room.state.Phase == draftResultPhase && slices.Contains(c.Present, room.ids[1-by]) {
-		if e = s.move(room, 1-by, "result", claim); e != nil {
+	if len(there) == 0 {
+		there = append(there, by)
+	}
+	for _, captain := range there {
+		if room.state.Phase != draftResultPhase {
+			break
+		}
+		if e = s.move(room, captain, "result", claim); e != nil {
 			return e
 		}
 	}

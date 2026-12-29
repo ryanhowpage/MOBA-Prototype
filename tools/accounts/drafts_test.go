@@ -633,3 +633,20 @@ func TestDraftMatchLaterAndAlone(t *testing.T) {
 	d.code = "ZZZZZZ"
 	d.played(0, 1, 0, 1)
 }
+
+// The captain who loaded the draft left before the match: the one who played
+// can't settle it alone.
+func TestDraftMatchLoaderGone(t *testing.T) {
+	f := setup(t, true)
+	d := f.duel(fields{"format": "t3", "best": 5, "fearless": true, "timer": "none"})
+	d.start()
+	g := d.draft().Games[0]
+	d.load(0, 200, nil)
+	m := fields{"match_id": newUUID(), "instance": "beta", "map": "prime", "finished_at": f.time.UTC().Format(time.RFC3339), "team_size": 3, "duration_seconds": 1500,
+		"winner": 0, "protocol": 1, "teams": []any{fields{"team": 0, "players": []any{}}},
+		"captain_draft": fields{"code": d.code, "game": 1, "by": d.who[0].Account.ID, "present": []string{d.who[1].Account.ID}}}
+	expect(t, f.request("POST", "/v1/matches", "", m), 201)
+	if v := d.look(0); v.Phase != draftResultPhase || v.Claim == nil || v.Claim.By != 1 || v.Claim.Winner != g.Blue {
+		t.Fatal("the other captain has to agree", v)
+	}
+}

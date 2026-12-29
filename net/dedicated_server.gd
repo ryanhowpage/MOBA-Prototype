@@ -984,9 +984,10 @@ func _read_args() -> void:
 
 ## A temporary custom lobby must not take a shared server out of the queue.
 func _restore_empty_lobby() -> void:
-	if phase == PHASE_LOBBY and not _account_replacement and _peers.is_empty() \
+	if captain_draft.is_loaded() and phase == PHASE_LOBBY and not _account_replacement and _peers.is_empty() \
 			and not _spectators.keys().any(func(id: int) -> bool: return captain_draft.side_of(_account_of(id)) >= 0):
 		captain_draft.clear()
+		_stop_countdown()  # whoever still watches didn't ask for another match
 	if phase == PHASE_SELECTION and ranked == null and not _account_replacement \
 			and _peers.is_empty() and _spectators.is_empty() and _held_seats.is_empty():
 		_selection.clear()
