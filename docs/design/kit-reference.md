@@ -1593,14 +1593,14 @@ Level 1 stats: HP 560, Mana 300, KIN 64, Attack speed 0.7, Range 1.7, K.Res 26, 
 
 _Salvage tug pilot._ **Engage**. Faction: Drifter. Data: `data/salvor.tres`.
 
-Pick-off engage. Tow Line hooks an enemy in, or latches onto a wall and hauls you to it. Hull Patch shields you and your next attack roots, Magclamp stuns around you, and holding Reel In charges a longer stun on everyone it pulls.
+Pick-off engage. Tow Line hauls you and an enemy Voyager together to meet in the middle, or latches onto a wall and hauls you to it. Hull Patch shields you and your next attack roots, Magclamp stuns around you, and holding Reel In charges a longer stun on everyone it pulls.
 
 Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.3, K.Res 32, E.Res 32, Move 3.7.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Scrap Plating | Each time you or an ally stuns, roots or slows an enemy Voyager within 8 m of you, you bolt on a plate: 4 Kinetic Resist and Energy Resist for 6 s, up to 5 plates. A new plate restarts the 6 s. The same enemy gives at most one plate per second. | | |
-| Q | Tow Line | Throws a hook up to 9 m. It deals 60 / 90 / 120 / 150 (+35% NRG) energy damage to the first enemy hit and pulls them 5 m toward you. If it hits a wall first, it pulls you to the wall instead. | 55 | 12.5 / 12 / 11.5 / 11 |
+| Q | Tow Line | Throws a hook up to 9 m. It deals 60 / 90 / 120 / 150 (+35% NRG) energy damage to the first enemy hit. An enemy Voyager and you are pulled together and meet in the middle. Minions and monsters, or anyone you catch while you can't be moved, are pulled 5 m toward you instead. If it hits a wall first, it pulls you to the wall instead. | 55 | 12.5 / 12 / 11.5 / 11 |
 | W | Hull Patch | Shields you for 160 / 200 / 240 / 280 (+30% NRG) for 3 s. Resets your auto-attack, and your next attack within 4 s roots its target for 1 s. | 45 | 16 / 15.5 / 15 / 14.5 |
 | E | Magclamp | After 0.25 s, blasts a 2 m circle around you for 60 / 85 / 110 / 135 (+30% NRG) energy damage. Stuns for 0.8 s. | 45 | 12 / 11.5 / 11 / 10.5 |
 | R | Reel In | Hold to charge for up to 1.5 s, then let go (it fires by itself at full charge). Hits every enemy within 7 m of you for 160 / 240 / 320 (+50% NRG) energy damage and pulls them up to 6 m in to you. A tap deals 50% of the damage, a full charge all of it. Stuns for 0.25 s on a tap, up to 1 / 1.25 / 1.5 s at full charge. | 100 | 100 / 90 / 80 |

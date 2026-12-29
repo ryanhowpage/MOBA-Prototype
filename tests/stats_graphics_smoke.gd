@@ -7,6 +7,16 @@ extends Node
 ## With a display, `-- --shots=FOLDER` also saves a picture of each scene. The
 ## graphics over a match are checked by tests/broadcast_windows_smoke.gd.
 
+const Held := preload("res://tests/held.gd")
+
+class PortraitProbe extends VoyagerStatsBoard:
+	var drawn := []
+
+	func _portrait(voyager: String, r: Rect2) -> void:
+		super._portrait(voyager, r)
+		drawn.append(voyager)
+
+
 var _failures := 0
 var _pages := {}
 var _shots := ""
@@ -141,9 +151,21 @@ func _voyager_stats(how: HowItWorks) -> void:
 	await _draw(how._voyagers, "voyagers")
 	var rows := EventFeed.voyager_table(feed.voyagers)
 	_check(rows.size() > 10 and rows[0].seen >= rows[1].seen and rows.all(func(r: Dictionary) -> bool: return r.seen <= 1.0 and r.won <= 1.0), "most picked or banned first")
-	_check(rows.all(func(r: Dictionary) -> bool: return how._voyagers._known.has(r.name)), "every name has its portrait")
-	var one: Dictionary = EventFeed.voyager_table({"games": 4.0, "voyagers": [
-		{"name": "A", "picks": 2.0, "wins": 1.0, "bans": 1.0, "kills": 5.0, "deaths": 2.0, "assists": 8.0, "damage": 3000.0}]})[0]
+	var absent := Held.ids().filter(Held.out).map(func(id: String) -> String: return id.capitalize())
+	for row in rows:
+		if row.name not in absent:
+			_check(how._voyagers._known.has(row.name), "%s has its portrait" % row.name)
+	var sample := {"games": 4.0, "voyagers": [
+		{"name": "A", "picks": 2.0, "wins": 1.0, "bans": 1.0, "kills": 5.0, "deaths": 2.0, "assists": 8.0, "damage": 3000.0}]}
+	var one: Dictionary = EventFeed.voyager_table(sample)[0]
+	var probe := PortraitProbe.new()
+	probe.feed = EventFeed.new()
+	probe.feed.voyagers = sample
+	add_child(probe)
+	await _draw(probe, "voyagers_unknown")
+	_check(not probe._known.has("A") and "A" in probe.drawn, "an unknown Voyager gets a row without a portrait")
+	probe.feed.free()
+	probe.free()
 	_check([one.seen, one.picked, one.banned, one.won, one.kda, one.damage] == [0.75, 0.5, 0.25, 0.5, [2.5, 1.0, 4.0], 1500], "shares and averages add up")
 	feed._on_voyagers(HTTPRequest.RESULT_SUCCESS, 200, [], '{"games": 1, "voyagers": [{"name": 5}]}'.to_utf8_buffer())
 	feed._on_voyagers(HTTPRequest.RESULT_SUCCESS, 502, [], [])

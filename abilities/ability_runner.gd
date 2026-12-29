@@ -181,8 +181,16 @@ static func reel_ally(caster, t, a: AbilityData) -> void:
 	Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
 
 
+## True if a hook can move `caster` now: nothing holds it in place.
+static func can_be_hauled(caster) -> bool:
+	return caster.has_method("start_dash") and not caster.knocked and not caster.is_stunned() \
+			and not caster.in_stasis() and not caster.is_rooted() and not caster.is_grounded()
+
+
 ## Pulls `target` toward the caster by the hook's pull_distance, stopping at
-## melee range.
+## melee range. With pull_meet (Tow Line), an enemy Voyager and the caster each
+## travel half the gap instead. A caster charging an ability stays put, since
+## being moved would drop the charge.
 static func pull(caster, target, a: AbilityData) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.alive or not target.alive:
 		return
@@ -190,10 +198,14 @@ static func pull(caster, target, a: AbilityData) -> void:
 	var stop: float = caster.radius + target.radius + (0.0 if a.hook_lunge > 0.0 else 0.3)
 	var gap: float = to.length() - stop
 	var dist := minf(a.pull_distance, gap)
-	Game.emit_fx("hooked", target, null, {"ability": a, "source": caster})
+	if a.pull_meet and target.is_champion and gap > 0.1 and can_be_hauled(caster) and not caster.is_charging():
+		dist = gap * 0.5
+		Game.emit_fx("hooked", target, null, {"ability": a, "source": caster, "meet": true})
+		caster.start_dash(caster.global_position - to.normalized() * dist, maxf(a.speed, 12.0))
+	else:
+		Game.emit_fx("hooked", target, null, {"ability": a, "source": caster})
 	var lunge := minf(a.hook_lunge, gap - dist)
-	if lunge > 0.05 and caster.has_method("start_dash") and not caster.knocked \
-			and not caster.is_stunned() and not caster.in_stasis() and not caster.is_rooted() and not caster.is_grounded():
+	if lunge > 0.05 and can_be_hauled(caster):
 		caster.start_dash(caster.global_position - to.normalized() * lunge, maxf(a.speed, 12.0))
 		Game.emit_fx("monolith_cue", caster, null, {"fx_key": "e_lunge"})
 	if dist <= 0.05:

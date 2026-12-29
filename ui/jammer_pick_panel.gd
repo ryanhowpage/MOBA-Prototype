@@ -142,8 +142,10 @@ func set_placed(done: bool) -> void:
 		_refresh()
 
 
-## Time left on the pick, in seconds.
+## Time left on the pick, in seconds. Online the clock runs as long as the
+## loadout time, so the bar is full at the longest time seen.
 func set_time_left(left: float) -> void:
+	pick_seconds = maxf(pick_seconds, left)
 	_timer_bar.value = clampf(left / maxf(pick_seconds, 0.01), 0.0, 1.0)
 
 

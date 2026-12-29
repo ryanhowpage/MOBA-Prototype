@@ -67,7 +67,9 @@ func _run() -> void:
 	_check(draft.jammer_spots[0] == 0 and draft.jammer_spots[1] in range(5), "bot fallback")
 	draft.jammer_spots = [-1, -1]
 	draft._enter_final()
-	draft.tick(15.1)
+	draft.tick(draft.jammer_left - 0.1)
+	_check(draft.jammer_spots[0] == -1 and not draft.is_done(), "the captain has the whole clock")
+	draft.tick(0.2)
 	_check(draft.jammer_spots[0] in range(5), "human timeout fallback")
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var match_scene := OfflineMatch.new()
