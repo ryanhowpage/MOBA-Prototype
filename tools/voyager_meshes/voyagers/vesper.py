@@ -286,8 +286,7 @@ def pack(b, torso):
 # ------------------------------------------------------------------ limbs
 
 def leg(b, name, side):
-    # Put the bend just above the knee pivots at -.45 so they ride the shin.
-    thigh, shin = b.leg(name, -.4499, -.82)
+    thigh, shin = b.leg(name, -.45, -.82)
     # The model script folds her knees itself, so nothing here has to keep her
     # ankles above the floor in the kneel: the fit's floor is out of the way.
     b.bones[shin]["floor"] = -LEG
