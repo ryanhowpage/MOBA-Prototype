@@ -77,6 +77,8 @@ func _check_farm(id: String, key: String, dist: float, wait: float) -> void:
 		u.max_hp = HP
 		u.hp = HP
 		u.global_position = Vector3(60, 0, 0)
+	# Truss's turrets only shoot a monster that is fighting his team.
+	monster.attack_target = c
 	if id == "orrery":
 		PlanetOrbiter.grant(c, c, 1, 20.0)
 	# A pet or planets need a moment to take their places.

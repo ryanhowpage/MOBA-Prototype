@@ -686,7 +686,7 @@ func _cast_on_monster(m) -> bool:
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate():
 			continue
-		if a.damage > 0.0 and _wave_in_range(a, m, dist):
+		if _farms(a) and _wave_in_range(a, m, dist):
 			return champ.cast(k, _wave_point(a, m))
 		match a.kind:
 			"empower":

@@ -5741,6 +5741,11 @@ func _allied_minions_near(p: Vector3, r: float) -> int:
 	return n
 
 
+## True if `a` hurts what it hits, itself or through the turret it builds.
+func _farms(a: AbilityData) -> bool:
+	return a.damage > 0.0 or a.bolt_damage > 0.0
+
+
 ## True if `a`, aimed at `m` from `dist` meters away, would hit it.
 func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
 	if a.kind == "skillshot":
@@ -5779,7 +5784,7 @@ func _cast_on_wave(m) -> bool:
 		if not champ.can_cast(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
-		if a.is_ultimate() or a.damage <= 0.0:
+		if a.is_ultimate() or not _farms(a):
 			continue
 		if _wave_in_range(a, m, dist):
 			return champ.cast(k, _wave_point(a, m))
