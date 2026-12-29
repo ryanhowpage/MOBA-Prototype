@@ -36,7 +36,7 @@ func configure(port: int) -> bool:
 			require_dev = true
 		elif arg.begins_with("--accounts-url="):
 			url = arg.trim_prefix("--accounts-url=")
-		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path in ["res://tests/account_server.tscn", "res://tests/ranked_server.tscn"]:
+		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path in ["res://tests/account_server.tscn", "res://tests/ranked_server.tscn", "res://tests/loaded_draft_server.tscn"]:
 			smoke_keys = true
 	if mode not in ["off", "optional", "required"]:
 		push_error("Unknown accounts mode")

@@ -285,10 +285,11 @@ func _build_captain() -> Array:
 	return [Control.new(), captain]
 
 
-## Opens the captain draft with this code (a friend's invite).
-func join_captain_draft(code: String) -> void:
+## Opens the captain draft with this code (a friend's invite, or back from its
+## match). `why` shows on it.
+func join_captain_draft(code: String, why := "") -> void:
 	show_tab(TABS.find("Captain Draft"))
-	captain.join(code)
+	captain.join(code, why)
 
 
 func _button(text: String, cb: Callable) -> Button:

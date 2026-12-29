@@ -56,6 +56,8 @@ var team_count := 2
 var team_size := 1
 ## Every champion that may be drafted (ChampionData).
 var pool: Array = []
+## Seconds of the final look when it isn't the rules' (preset), else -1.
+var _final_time := -1.0
 ## seats[team][seat] = {human: bool, peer: int, name: String,
 ## pick: ChampionData or null, hover: ChampionData or null,
 ## spells: Array of spell ids (empty = class pair)}
@@ -129,6 +131,7 @@ func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 	jammer_spots = [-1, -1]
 	jammer_hovers = [-1, -1]
 	jammer_left = 0.0
+	_final_time = -1.0
 	rules = draft_rules
 	_learned = null
 	if rules != null and rules.bot_learned_draft:
@@ -157,6 +160,18 @@ func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 	_build_turns(posmod(first_team, team_count))
 	turn = -1
 	phase = PHASE_WAITING
+
+
+## Takes picks and bans made somewhere else (net/loaded_draft.gd), as
+## [team][seat] and [team][ban]. Call it between setup() and start(), which then
+## goes straight to the final look, `seconds` long.
+func preset(given_picks: Array, given_bans: Array, seconds: float) -> void:
+	turns.clear()
+	_final_time = seconds
+	for t in team_count:
+		for s in team_size:
+			seats[t][s].pick = given_picks[t][s]
+		bans[t] = given_bans[t].duplicate()
 
 
 ## Pick order for `teams` teams of `size`, starting with team 0: snake order,
@@ -584,9 +599,9 @@ func _enter_turn(i: int) -> void:
 func _enter_final() -> void:
 	pick_paused_at_timeout = false
 	phase = PHASE_FINAL
+	time_left = _final_time if _final_time >= 0.0 else rules.final_time if rules != null else 0.0
 	if jammer_enabled:
-		jammer_left = JAMMER.pick_seconds
-	time_left = rules.final_time if rules != null else 0.0
+		jammer_left = maxf(JAMMER.pick_seconds, _final_time)
 	_bot_wait.clear()
 	changed.emit()
 

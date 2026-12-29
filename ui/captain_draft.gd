@@ -255,9 +255,11 @@ func create() -> void:
 	await _go(_start_status, drafts.create.bind(format, best, _fearless.button_pressed and best > 1, timer))
 
 
-func join(code: String) -> void:
+func join(code: String, note := "") -> void:
 	if CaptainDrafts.clean(code).length() == 6:
 		await _go(_join_status, drafts.join.bind(code))
+		if note != "" and screen != null:
+			screen.say(note, true)
 
 
 func _go(line: Label, call: Callable) -> void:

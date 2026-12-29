@@ -77,6 +77,7 @@ var _start_btn: Button
 var _spire_panel := preload("res://ui/spire_select.gd").new()
 ## Middle of the lobby before the draft: who is ready, what happens next.
 var _waiting: Control
+var _waiting_head: Label
 var _waiting_count: Label
 var _waiting_mode: Label
 var _waiting_hint: Label
@@ -103,6 +104,8 @@ var _key_busy := false
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
 var _spectate_btn: Button
 var _friends_btn: Button
+var _leave_btn: Button
+var _remove_draft: Button
 ## "Spectating: ..." line under the status.
 var _watchers: Label
 ## Competition row: draft format, series, team names, series reset.
@@ -523,7 +526,8 @@ func _build() -> void:
 	_friends_btn.tooltip_text = "See which friends are online and invite them to this lobby"
 	_friends_btn.hide()
 	buttons.add_child(_friends_btn)
-	buttons.add_child(_button("Leave  (Esc)", _leave, false))
+	_leave_btn = _button("Leave  (Esc)", _leave, false)
+	buttons.add_child(_leave_btn)
 	_first_sel.hide()
 	_first_sel.chosen.connect(func(choice: String) -> void: net.send_first_selection(choice))
 	add_child(_first_sel)
@@ -556,7 +560,8 @@ func _dropdown(width: float) -> OptionButton:
 
 
 ## The card in the middle of the lobby before the draft starts: the ready
-## count, the match's map, size and draft, and what starts the draft.
+## count, the match's map, size and draft, and what starts the draft. With a
+## captain draft loaded (net/loaded_draft.gd), its series and Remove Draft.
 func _build_waiting(mid: VBoxContainer) -> void:
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -568,13 +573,21 @@ func _build_waiting(mid: VBoxContainer) -> void:
 	var sb := VoyagerSelectLayout.seat_style(false)
 	sb.set_content_margin_all(28)
 	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 18)
+	stack.add_child(panel)
+	center.add_child(stack)
+	_remove_draft = _button("Remove Draft", func() -> void: net.send_draft_remove(), false)
+	_remove_draft.custom_minimum_size.y = 36
+	_remove_draft.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_remove_draft.tooltip_text = "Go back to a normal lobby, where everyone drafts"
+	stack.add_child(_remove_draft)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	panel.add_child(col)
-	var head := DarkRelay.title_label("Waiting For The Draft", 24, VoyagerSelectLayout.TITLE)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(head)
+	_waiting_head = DarkRelay.title_label("", 24, VoyagerSelectLayout.TITLE)
+	_waiting_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_waiting_head)
 	_waiting_count = DarkRelay.title_label("", 40, VoyagerSelectLayout.TEXT)
 	_waiting_count.name = "ReadyCount"
 	_waiting_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -608,6 +621,19 @@ func _draw_waiting(show: bool) -> void:
 	_waiting_count.text = "%d of %d ready" % [ready, players]
 	_waiting_count.add_theme_color_override("font_color",
 		COL_GOOD if players > 0 and ready == players else VoyagerSelectLayout.TEXT)
+	var loaded := _loaded()
+	_waiting_head.text = "Waiting For The Draft" if loaded.is_empty() else "Captain Draft Loaded"
+	_waiting_mode.get_parent().move_child(_waiting_mode, 2 if loaded.is_empty() else 1)
+	_waiting_mode.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT if loaded.is_empty() else VoyagerSelectLayout.TEXT)
+	_remove_draft.visible = loaded.get("can_remove", false)
+	if not loaded.is_empty():
+		_waiting_mode.text = loaded_line(loaded)
+		_waiting_count.visible = players > 0
+		_waiting_hint.text = "There is no second draft. You get %d seconds to choose spells, your Reactor page%s, then the match starts. The result goes back to your series." % [
+			LoadedDraft.CHOOSE, " and the Jammer spot" if JammerRules.enabled(str(l.get("map", "")), int(l.get("team_size", 0)), 2) else ""] if players > 0 or not net.spectating \
+			else "There is no second draft. Press Watch Bots and bots play both teams while you all watch the same game. The result goes back to your series."
+		return
+	_waiting_count.visible = true
 	var size: int = l.get("team_size", 0)
 	var map_id := str(l.get("map", ""))
 	var draft_kind := "Tournament draft" if l.get("comp", {}).get("draft") == "tournament" else "Standard draft"
@@ -625,6 +651,22 @@ func _draw_waiting(show: bool) -> void:
 	if not net.spectating:
 		hints.append("Click an open seat to move there.")
 	_waiting_hint.text = "\n".join(hints)
+
+
+## The captain draft loaded into this lobby, or {}.
+func _loaded() -> Dictionary:
+	return net.lobby.get("loaded", {}) if _phase() == DedicatedServer.PHASE_LOBBY else {}
+
+
+## "Ryan vs Driftwood · Game 2 Of 5 · Ryan leads 1-0"
+static func loaded_line(loaded: Dictionary) -> String:
+	var parts := ["%s vs %s" % loaded.names]
+	if int(loaded.best) > 1:
+		parts.append("Game %d Of %d" % [loaded.game, loaded.best])
+		var wins: Array = loaded.wins
+		if wins[0] + wins[1] > 0:
+			parts.append("Tied %d-%d" % wins if wins[0] == wins[1] else "%s leads %d-%d" % [loaded.names[0 if wins[0] > wins[1] else 1], wins.max(), wins.min()])
+	return "  ·  ".join(parts)
 
 
 func _build_comp_row(col: VBoxContainer) -> void:
@@ -738,7 +780,7 @@ func _send_team_names() -> void:
 func _draw_comp() -> void:
 	var c: Dictionary = net.lobby.get("comp", {})
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
-	_comp_row.visible = lobby_phase and not c.is_empty() and not _from_queue()
+	_comp_row.visible = lobby_phase and not c.is_empty() and not _from_queue() and _loaded().is_empty()
 	_selection_row.visible = _comp_row.visible and c.get("draft") == "tournament" and net.lobby.get("team_count") == 2
 	if _selection_row.visible:
 		var holder := int(net.lobby.get("selection_team", -1))
@@ -1110,7 +1152,7 @@ func _cycle_map() -> void:
 
 func _draw_settings() -> void:
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
-	_settings_row.visible = lobby_phase and not _from_queue()
+	_settings_row.visible = lobby_phase and not _from_queue() and _loaded().is_empty()
 	if not lobby_phase:
 		return
 	var leader := _is_leader()
@@ -1219,8 +1261,10 @@ func _back_to_menu(notice: String) -> void:
 
 # ------------------------------------------------------------ state helpers
 
-## "Blue team", or the team's tournament name.
+## "Blue team", the team's tournament name, or the captain's team.
 func _team_title(t: int) -> String:
+	if t < _loaded().get("names", []).size():
+		return "%s's Team" % _loaded().names[t]
 	var n := Game.team_name(t)
 	return n + " Team" if n == Game.side_name(t) else n
 
@@ -1322,7 +1366,9 @@ func _refresh() -> void:
 	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and ((l.get("admin", false) and not l.get("referees", []).is_empty() if l.get("comp", {}).get("draft") == "tournament" else _is_leader()) or watch_bots)
 	_start_btn.text = "Watch Bots" if watch_bots else "Start Now"
 	_start_btn.disabled = watch_bots and bool(l.get("watch_bots", false))
-	_start_btn.tooltip_text = ("Start a match where every seat is a bot, with the full draft, and watch it" if watch_bots
+	_leave_btn.text = "Back To The Draft  (Esc)" if MainMenu.draft_code != "" else "Leave  (Esc)"
+	_start_btn.tooltip_text = "Start the match now" if not _loaded().is_empty() \
+		else ("Start a match where every seat is a bot, with the full draft, and watch it" if watch_bots
 		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
 	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and _is_leader()
 	_lock_btn.visible = drafting and not watching and not spire and (not jam or _jammer_captain())
@@ -1419,6 +1465,7 @@ func _my_spectator_name(names: Array) -> String:
 func _draw_teams(drafting: bool) -> void:
 	var l := net.lobby
 	var seats: Array = l.get("seats", [])
+	var drafted: Array = _loaded().get("voyagers", [])
 	var st := net.draft_state
 	var active := {}
 	# Team -> "BANNING" or "PICKING" while one of its seats has to act.
@@ -1480,6 +1527,11 @@ func _draw_teams(drafting: bool) -> void:
 			elif not drafting:
 				line = "Click to take this seat" if _phase() == DedicatedServer.PHASE_LOBBY and not you and not _from_queue() else ""
 			var parts := VoyagerSelectLayout.seat(you)
+			if t < drafted.size() and s < drafted[t].size():
+				# The Voyager is what you choose here, so it comes first.
+				picked = _by_path.get(drafted[t][s])
+				line = "%s  ·  %s" % [who, line if seat.peer != 0 else "Open"]
+				who = _name_of(drafted[t][s])
 			parts.portrait.voyager = picked
 			parts.name.text = who
 			parts.sub.text = line
@@ -1510,7 +1562,7 @@ func _draw_teams(drafting: bool) -> void:
 					box_seat.tooltip_text += "\n" + Cosmetics.item_name("title", account[3])
 			var can_move: bool = not drafting and not _from_queue() and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
 			if can_move:
-				box_seat.tooltip_text = "Move to this seat"
+				box_seat.tooltip_text = "Move to this seat" if drafted.is_empty() else "Play %s" % who
 				box_seat.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 				box_seat.gui_input.connect(func(e: InputEvent) -> void:
 					if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -1866,7 +1918,7 @@ func _update_banner() -> void:
 		DedicatedServer.PHASE_LOBBY:
 			var cd: float = l.get("countdown", -1.0)
 			if cd >= 0.0:
-				_status.text = "Draft starts in %d..." % ceili(cd)
+				_status.text = ("Draft starts in %d..." if _loaded().is_empty() else "Starting in %d...") % ceili(cd)
 			elif _status.text != _notice_text:
 				# Only a server notice stays up in the lobby. Every other line
 				# (the countdown, draft, Jammer, loading and results hints of a
@@ -1876,6 +1928,13 @@ func _update_banner() -> void:
 				_status.text = "" if _from_queue() else "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
 			if net.spectating and _status.text.begins_with("Press Ready"):
 				_status.text = "You're spectating. The match opens when the players start."
+			if cd < 0.0 and _status.text != _notice_text:
+				if not _loaded().is_empty():
+					_status.text = "Click the Voyager you want to play. Bots play the rest." if not net.spectating \
+						else "You're spectating. Click a free Voyager to play it." if not l.get("can_watch_bots", false) \
+						else "Press Watch Bots when everyone is here to watch."
+				elif MainMenu.draft_code != "":
+					_status.text = "The captain draft isn't loaded here any more. Back To The Draft takes you to your series."
 		DedicatedServer.PHASE_DRAFT:
 			if _notice_left > 0.0:
 				_status.text = _notice_text
@@ -1903,6 +1962,8 @@ func _update_banner() -> void:
 					_status.text = "Click a Voyager, then press Lock In  (Enter)" if act != null else ""
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
+					if int(st.get("turns", 1)) == 0 and not net.spectating:
+						_status.text = "Choose your spells and your Reactor page. The match loads in %d s" % secs
 					if _jammer_on():
 						if net.spectating:
 							_status.text = "Both captains are placing their Jammers, live"

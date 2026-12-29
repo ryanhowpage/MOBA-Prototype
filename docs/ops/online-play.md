@@ -22,6 +22,9 @@ The online loading card shows the spells and relics chosen in the current draft.
   bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **A captain draft in the lobby:** the two captains of a live draft can load
+  their game from the Draft Tool ([guide](../guides/draft-tool.md#settle-a-drafted-game)).
+  The lobby has to be empty and the server needs accounts (`--accounts`).
 - **The Delta online:** pick The Delta in Host game or in the lobby (or start
   a server with `--map=delta`) for three teams of up to three. Newcomers
   join the team with the fewest players, so three friends land on three

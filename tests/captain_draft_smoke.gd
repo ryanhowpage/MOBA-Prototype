@@ -59,6 +59,14 @@ func _press(from: Node, text: String) -> bool:
 	return false
 
 
+## The shown button with that text, or null.
+func _button(from: Node, text: String) -> Button:
+	for b: Button in from.find_children("*", "Button", true, false):
+		if b.text == text and b.is_visible_in_tree():
+			return b
+	return null
+
+
 func _says(from: Node, text: String) -> bool:
 	return from.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text.contains(text))
 
@@ -206,6 +214,26 @@ func _run() -> void:
 		_service.lock(ids[i])
 	await _look()
 	_check(screen._after.visible and _says(screen, "Game 1 Draft Complete") and _says(screen, "Bot Sims") and _says(screen, "Series · First To 2"), "the draft is complete")
+	# Three ways to settle it (docs/guides/draft-tool.md).
+	_check(_says(screen, "Play It Yourselves") and _says(screen, "these six Voyagers") and _button(screen, "Load Into Custom Match") != null and _button(screen, "Watch Bots Play It") != null, "play it, watch bots play it, or say who won")
+	_service.state["match"] = {"by": 1.0, "bots": false, "playing": false}
+	await _look()
+	_check(_says(screen, "Driftwood opened the custom match.") and _button(screen, "Join The Lobby") != null and _button(screen, "Watch Bots Play It").disabled, "the other captain's lobby can be joined, and only that one")
+	_service.state["match"].playing = true
+	await _look()
+	_check(_says(screen, "The match is being played.") and _button(screen, "Join The Match") != null, "a running match says so")
+	_service.state["match"] = {"by": 0.0, "bots": true, "playing": false}
+	await _look()
+	_check(_says(screen, "You opened it. The bots start when one of you presses Watch Bots.") and _button(screen, "Load Into Custom Match").disabled, "so does a bot match")
+	_service.state.you = -1.0
+	await _look()
+	_check(_button(screen, "Watch The Match") != null and _button(screen, "Say Who Won") == null, "someone watching can watch the match but settles nothing")
+	_service.state.you = 0.0
+	_service.state["match"] = null
+	await _look()
+	_check(_button(screen, "Load Into Custom Match") != null and not _button(screen, "Load Into Custom Match").disabled, "a closed lobby opens both ways again")
+
+	await _press(screen, "Say Who Won")
 	await _press(screen, "Driftwood Won")
 	_check(_says(screen, "You said Driftwood won. Waiting for Driftwood to agree."), "you say who won")
 	_service.state.claim = {"by": 1.0, "winner": 0.0}

@@ -34,7 +34,7 @@ static func seat(name: String) -> Dictionary:
 func open(format := "t5", best := 5, fearless := true, timer := "tournament") -> void:
 	state = {"code": "K7RQ4M", "format": format, "best": float(best), "fearless": fearless, "timer": timer, "phase": "room", "you": 0.0,
 		"captains": [seat("Ryan")], "watching": [], "holder": 0.0, "choice": "", "chooser": -1.0, "options": [], "games": [], "order": [],
-		"left": 0.0, "running": false, "parked": false, "claim": null}
+		"left": 0.0, "running": false, "parked": false, "claim": null, "match": null}
 
 
 func foe_joins() -> void:

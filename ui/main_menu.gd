@@ -97,6 +97,11 @@ void fragment() {
 ## A message to show when the menu opens (set before returning here, for
 ## example "Lost connection to the server.").
 static var notice := ""
+## The captain draft whose match the player is in. The menu opens it again when
+## they come back.
+static var draft_code := ""
+## "host:port" for tests to load captain drafts on, instead of the channel's server.
+static var draft_server := ""
 
 var _net: DedicatedServer = null
 var _key_version := Keybinds.version
@@ -154,6 +159,10 @@ var _single_choice := MatchSetup.MAP_PRIME
 var _status: Label
 var _connect_left := -1.0
 var _connect_target := ""
+## Connecting for this captain draft's screen, which stays open meanwhile and
+## says what went wrong. Its code, "" for every other way to connect.
+var _draft_screen: CaptainDraftScreen = null
+var _draft_join := ""
 ## Seconds Host Game still waits for its own server to answer (-1: not hosting).
 var _host_wait_left := -1.0
 var _menu_center: ScrollContainer
@@ -196,7 +205,8 @@ func _ready() -> void:
 	_build()
 	_load_config()
 	_status.text = notice
-	notice = ""
+	if draft_code == "":
+		notice = ""
 	_setup_net.call_deferred()
 	# F3 playtest notes Discord hasn't had yet (saved offline, or before
 	# they were sent) go out now (core/playtest_relay.gd).
@@ -237,6 +247,10 @@ func _setup_net() -> void:
 				_on_connect(arg.begins_with("--spectate="))
 				return
 	join_friend()
+	if draft_code != "" and not _join_box.visible:
+		open_captain_draft(draft_code, notice)
+	draft_code = ""
+	notice = ""
 
 
 func _build() -> void:
@@ -873,7 +887,7 @@ func _process(delta: float) -> void:
 		if _connect_left < 0.0 and _hosted_server_starting():
 			_retry_hosted()
 		elif _connect_left < 0.0:
-			_fail("Couldn't Reach %s. Check The Address And Port. The Server May Be On A Newer Version. Update Your Client With The Launcher." % _connect_target)
+			_fail("Couldn't Reach The Online Server. Try Again In A Moment." if _draft_join != "" else "Couldn't Reach %s. Check The Address And Port. The Server May Be On A Newer Version. Update Your Client With The Launcher." % _connect_target)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1095,11 +1109,46 @@ func _close_covering_screens() -> void:
 			c.queue_free()
 
 
-## Opens the captain draft with this code (a friend's invite, core/social.gd).
-func open_captain_draft(code: String) -> void:
+## Opens the captain draft with this code (a friend's invite, core/social.gd, or
+## back from its match). `why` shows on it.
+func open_captain_draft(code: String, why := "") -> void:
 	_close_covering_screens()
 	open_collection(CollectionScreen.DRAFT)
-	(_collection.page(CollectionScreen.DRAFT) as DraftTool).join_captain_draft(code)
+	(_collection.page(CollectionScreen.DRAFT) as DraftTool).join_captain_draft(code, why)
+
+
+## Goes to the online server with the open captain draft: loads its last game
+## into the lobby, or joins the lobby or match that already has it. `bots` is
+## Watch Bots Play It, `playing` a match that has started.
+func play_captain_draft(screen: CaptainDraftScreen, bots: bool, playing: bool) -> void:
+	if _net == null:
+		screen.not_connected("Couldn't Reach The Online Server. Try Again In A Moment.")
+		return
+	var server := draft_server if draft_server != "" else "%s:%d" % [BETA_SERVER, BETA_SERVER_PORT] if _is_beta_client() else "%s:%d" % [LIVE_SERVER, LIVE_SERVER_PORT]
+	_cancel_connect()
+	_net.match_name = ""
+	_net.join_password = ""
+	# Watching first: a match that isn't ours must not hand us a bot's seat.
+	_net.want_spectate = bots or not playing
+	_connect_to(server.get_slice(":", 0), int(server.get_slice(":", 1)))
+	if _connect_left < 0.0:
+		screen.not_connected(_status.text)
+		return
+	_draft_screen = screen
+	_draft_join = screen.drafts.code
+	if not playing and screen.drafts.me() >= 0:
+		_net.want_draft = {"code": _draft_join, "play": not bots}
+
+
+## False when we connected for a captain draft that the player left meanwhile.
+func _still_wanted() -> bool:
+	if _draft_join == "":
+		return true
+	if not is_instance_valid(_draft_screen) or _draft_screen.is_queued_for_deletion():
+		_cancel_connect()
+		return false
+	draft_code = _draft_join
+	return true
 
 
 ## Opens the Profile screen (ui/profile_screen.gd) over the menu.
@@ -1406,6 +1455,8 @@ func is_covered() -> bool:
 
 func _connect_to(address: String, port: int, match_id := "") -> void:
 	var spectate := _net.want_spectate
+	_draft_screen = null
+	_draft_join = ""
 	var err := _net.start_client(address, port)
 	if err == OK:
 		_net.expected_match = match_id
@@ -1477,7 +1528,7 @@ func _on_connected() -> void:
 ## The server seated us. Mid-match, `_welcome` follows straight away and
 ## opens the match; otherwise the lobby and draft open.
 func _on_lobby(info: Dictionary) -> void:
-	if _net != null and _net.replaying:
+	if _net != null and _net.replaying or not _still_wanted():
 		return
 	_connect_left = -1.0
 	_host_wait_left = -1.0
@@ -1490,7 +1541,7 @@ func _on_lobby(info: Dictionary) -> void:
 
 
 func _on_welcomed(_champ_id: int, _team: int) -> void:
-	if _net != null and _net.replaying:
+	if _net != null and _net.replaying or not _still_wanted():
 		return
 	_connect_left = -1.0
 	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _fail)
@@ -1499,12 +1550,14 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 func _on_rejected(reason: String) -> void:
 	if reason == DedicatedServer.MATCH_GONE:
 		RankedClient.instance(get_tree()).match_gone(_net.expected_match)
-	_fail("The Server Said: " + reason)
+	_fail(reason if _draft_join != "" else "The Server Said: " + reason)
 
 
 func _on_disconnected() -> void:
 	MatchLoading.cancel(self)
-	if _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
+	if _draft_join != "":
+		_fail("The Online Server Closed The Connection. Try Again In A Moment.")
+	elif _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
 		_retry_hosted()
 	elif _join_box.visible and _connect_left >= 0.0:
 		_fail("Connection Closed Before Joining. The Server May Be On A Newer Version. Update Your Client With The Launcher.")
@@ -1518,7 +1571,14 @@ func show_load_error(message: String) -> void:
 
 func _fail(message: String) -> void:
 	MatchLoading.cancel(self)
+	var screen := _draft_screen if _draft_join != "" else null
+	var for_draft := _draft_join != ""
 	_cancel_connect()
+	if for_draft:
+		draft_code = ""
+		if is_instance_valid(screen):
+			screen.not_connected(message)
+		return
 	_show_join()
 	_status.text = message
 
@@ -1527,6 +1587,8 @@ func _cancel_connect() -> void:
 	MatchLoading.cancel(self)
 	_connect_left = -1.0
 	_host_wait_left = -1.0
+	_draft_screen = null
+	_draft_join = ""
 	if _net != null:
 		_net.leave()
 		_net.stop_local_server()

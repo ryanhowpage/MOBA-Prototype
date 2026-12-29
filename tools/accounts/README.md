@@ -49,6 +49,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/drafts | Starts a captain draft (`{format, best, fearless, timer}`) and answers with it, its six-character `code` included. |
 | POST /v1/drafts/{code} | Says the player is there and what they hover (`{hover}`), and gets the draft back. The game asks once a second. |
 | POST /v1/drafts/{code}/{action} | One change, answered with the draft: `join`, `ready` (`{ready}`), `choose` (`{choice}`), `lock` (`{game, step, id}`), `result` (`{game, winner}`), `invite` (`{id}`), and `leave` and `dismiss`, answered with `ok`. |
+| POST /v1/draft-matches | Allowlisted game servers say they have a captain draft's game: `{code, account, instance, game, bots, playing}`, with `account` the captain who loaded it, or `over` when they let it go. Answers with the lineup, Blue first. |
 | POST /v1/reports | Bearer session with `?channel=` reports a player: `{name or id, reason, note, match}`, with `match` the id the game server gave its players, or empty. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
@@ -103,6 +104,8 @@ Discord friends: Find Discord Friends in the game sends the player through Disco
 - The order has to match the game's tournament draft: `testdata/draft_order.json` is checked by `drafts_test.go` and by `tests/captain_draft_smoke.gd`. Change bans or timers in `data/draft_rules.gd` and here together.
 - Drafts live in the `drafts` table and are saved on every change, so a restart only gives the current turn its time back. An open draft is kept for 24 hours after its last change, a finished one for 30 days.
 - A captain who is silent for ten seconds lost the connection: the clock waits up to two minutes a game for them. When both are gone it waits until both are back.
+- A game server that loads a drafted game (`net/loaded_draft.gd`) repeats `/v1/draft-matches` every 20 seconds. The draft's `match` tells everyone in it that a lobby or match is open, and goes away after 50 seconds without news. It is only kept in memory.
+- The match report's `captain_draft` (`{code, game, by, present}`) settles the game: at once when both captains are in `present`, otherwise as the claim of the one who was there. It is taken out before the report is stored.
 - Both captains need the same `?channel=`; on `dev` they need the DEV Tester role, like the queues.
 
 ## Player reports

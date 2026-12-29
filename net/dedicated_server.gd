@@ -338,7 +338,9 @@ signal disconnected
 ##      dropped guest gets its own seat back.
 ## 152: the maps changed (more brush, six Repair Nodes on Relay Prime), so both
 ##      ends need the same build. No message changed.
-const PROTOCOL_VERSION := 152
+## 153: a captain draft can be loaded into the lobby (net/loaded_draft.gd):
+##      rpc_lobby_draft and rpc_lobby_draft_remove, and the lobby's "loaded".
+const PROTOCOL_VERSION := 153
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
@@ -539,6 +541,8 @@ var _selected_first := -1
 ## The draft that First Selection paused started as Watch Bots.
 var _selection_bots_only := false
 var accounts: GameAccountService
+## The captain draft loaded into the lobby, if there is one.
+var captain_draft := LoadedDraft.new(self)
 ## The match from a queue this server plays, ranked (--ranked-match=ID) or
 ## unranked (--unranked-queue), or null.
 var ranked: RankedMatch = null
@@ -983,6 +987,10 @@ func _read_args() -> void:
 
 ## A temporary custom lobby must not take a shared server out of the queue.
 func _restore_empty_lobby() -> void:
+	if captain_draft.is_loaded() and phase == PHASE_LOBBY and not _account_replacement and _peers.is_empty() \
+			and not _spectators.keys().any(func(id: int) -> bool: return captain_draft.side_of(_account_of(id)) >= 0):
+		captain_draft.clear()
+		_stop_countdown()  # whoever still watches didn't ask for another match
 	if phase == PHASE_SELECTION and ranked == null and not _account_replacement \
 			and _peers.is_empty() and _spectators.is_empty() and _held_seats.is_empty():
 		_selection.clear()
@@ -1375,6 +1383,7 @@ func _flush() -> void:
 
 func _server_tick(delta: float) -> void:
 	_kick_silent_peers(delta)
+	captain_draft.tick(delta)
 	if ranked != null:
 		_ranked_process(delta)
 	if not _spec_queue.is_empty():
@@ -1768,7 +1777,7 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 	if peer_id == 0:
 		return
 	var delay_only := rules.size() == 1 and rules.has("spectator_delay")
-	if phase == PHASE_RESULTS or (phase != PHASE_LOBBY and not delay_only):
+	if phase == PHASE_RESULTS or (phase != PHASE_LOBBY and not delay_only) or _draft_locks_lobby(peer_id):
 		return
 	if (rules.has("spectator_delay") or rules.has("fearless") or rules.has("official")) and not _referees.has(peer_id):
 		return
@@ -1847,7 +1856,7 @@ func _draft_first_team() -> int:
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_series_reset() -> void:
 	var peer_id := _admin_sender()
-	if peer_id == 0 or phase != PHASE_LOBBY:
+	if peer_id == 0 or phase != PHASE_LOBBY or _draft_locks_lobby(peer_id):
 		return
 	comp.reset_series()
 	_broadcast_lobby()
@@ -2105,7 +2114,8 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"selection": _selection_state(), "order_fixed": comp.first_team >= 0,
 		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
 		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots, "ranked": ranked.id if ranked != null else "",
-		"queue_mode": ranked.mode if ranked != null else "", "report": _report_state(peer_id)}
+		"queue_mode": ranked.mode if ranked != null else "", "report": _report_state(peer_id),
+		"loaded": captain_draft.state(_account_of(peer_id), _is_admin(peer_id))}
 
 
 ## Who a signed-in player can report: {match, people: {net id: [account, name]}}.
@@ -2198,9 +2208,13 @@ func _broadcast_lobby() -> void:
 		_send(RECORDER_ID, &"_lobby", [_lobby_state(RECORDER_ID)])
 
 
-## A free seat for a newcomer: on the team with fewest players, lowest seat.
+## A free seat for a newcomer: on the team with fewest players, lowest seat. A
+## captain whose draft is loaded gets one on their own side while there is one.
 ## Returns [team, seat], or [] when every seat has a player.
-func _free_seat_for_newcomer() -> Array:
+func _free_seat_for_newcomer(account := "") -> Array:
+	var side := captain_draft.side_of(account)
+	if side >= 0 and _seats[side].has(0):
+		return [side, _seats[side].find(0)]
 	var best: Array = []
 	var best_humans := 999
 	for t in _seats.size():
@@ -2234,6 +2248,23 @@ func _free_seat(team: int, seat: int, peer_id: int) -> void:
 
 func _human_count() -> int:
 	return _peers.size()
+
+
+func has_players() -> bool:
+	return not _peers.is_empty()
+
+
+func has_referee() -> bool:
+	return not _referees.is_empty()
+
+
+## True while the lobby counts down to a match.
+func is_starting() -> bool:
+	return _countdown >= 0.0 or _watch_bots
+
+
+func _account_of(peer_id: int) -> String:
+	return str(_peers.get(peer_id, _spectators.get(peer_id, {})).get("account", ""))
 
 
 func _pick_leader() -> void:
@@ -2659,6 +2690,9 @@ func _begin_draft() -> void:
 	if ranked != null:
 		champions = ranked.pool(champions)
 	draft.setup(draft_rules, team_count(), seats_per_team(), champions, first)
+	if captain_draft.is_loaded():
+		# Watching bots, there is nothing to choose.
+		captain_draft.fill(draft, captain_draft.choose_time if _human_count() > 0 else draft_rules.final_time)
 	if tournament and team_count() == 3:
 		_first_team = 0
 	elif not tournament or comp.first_team < 0:
@@ -2671,6 +2705,7 @@ func _begin_draft() -> void:
 	draft.changed.connect(func() -> void: _draft_dirty = true)
 	draft.finished.connect(_on_draft_finished, CONNECT_DEFERRED)
 	phase = PHASE_DRAFT
+	captain_draft.touch()
 	print("DedicatedServer: draft starts (%d players)" % _human_count())
 	_broadcast_lobby()
 	draft.start()
@@ -2756,6 +2791,7 @@ func _begin_drafted_match() -> void:
 	_surrender_result = false
 	_surrender_shown = {}
 	comp.on_match_start()
+	captain_draft.note_present((_peers.keys() + _spectators.keys()).map(_account_of))
 	Game.paused = false
 	draft = null
 	phase = PHASE_MATCH
@@ -4923,6 +4959,8 @@ func _on_match_ended(team: int) -> void:
 		restart_idle_clock()
 	if series_line != "":
 		_notice_everyone(series_line, Game.team_color(team))
+	elif captain_draft.is_loaded():
+		_notice_everyone("The result goes back to the captain draft.", Game.team_color(team))
 	var result_rows := rows.duplicate(true)
 	_economy.annotate(result_rows, Game.units)
 	var result := _result_info(team, result_rows)
@@ -4953,6 +4991,8 @@ func _on_match_ended(team: int) -> void:
 		var seated := _report_accounts.values()
 		report["replaced"] = _match_people.filter(func(who: Dictionary) -> bool: return who.gone and not who.account in seated).map(
 			func(who: Dictionary) -> Dictionary: return {"account": who.account, "name": who.voyager, "team": who.team})
+		if captain_draft.is_loaded():
+			report["captain_draft"] = captain_draft.report()
 		if not _match_chat.is_empty():
 			report["chat"] = _match_chat.duplicate()
 		# Match History (ui/match_history_screen.gd) offers it while the server has it.
@@ -5121,6 +5161,7 @@ func _back_to_lobby() -> void:
 	world = null
 	_load_left = -1.0
 	phase = PHASE_LOBBY
+	captain_draft.clear()
 	_shared_views.clear()
 	for peer_id in _peers:
 		var p: Dictionary = _peers[peer_id]
@@ -5312,7 +5353,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 			if not peer.has("account") and peer.get("guest_proof") == guest_proof:
 				previous = id
 				break
-	var seat := _free_seat_for_newcomer()
+	var seat := _free_seat_for_newcomer(account)
 	if previous != 0:
 		seat = [_peers[previous].team, _peers[previous].seat]
 	var held_name := "@" + account if not account.is_empty() else _held_name_for(PlayerProfile.sanitize(player_name))
@@ -5768,7 +5809,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 		_broadcast_lobby()
 		print("DedicatedServer: %s moves to the spectators" % p.name)
 	elif not on and _spectators.has(peer_id) and not _only_watches(peer_id):
-		var seat := _free_seat_for_newcomer()
+		var seat := _free_seat_for_newcomer(_account_of(peer_id))
 		if seat.is_empty():
 			_notice.rpc_id(peer_id, "Every seat has a player.", DarkRelay.UI_LINE)
 			return
@@ -5822,6 +5863,69 @@ func rpc_lobby_start() -> void:
 	_broadcast_lobby()
 
 
+## A captain, here as a spectator, loads their drafted game into the lobby
+## (net/loaded_draft.gd), or comes in after the other captain did. `play` seats
+## them on their own side. Whoever can't is told why and sent back.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_lobby_draft(code: String, play: bool) -> void:
+	if not is_server:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _spend_lobby_token(_spectators.get(peer_id, {})) or _only_watches(peer_id):
+		return
+	var why := await captain_draft.open(code.to_upper().left(6), _account_of(peer_id), not play)
+	if not _spectators.has(peer_id):
+		_restore_empty_lobby()  # they left while the service answered
+		_broadcast_lobby()
+		return
+	if why != "":
+		_disconnect_account(peer_id, why)
+		return
+	if not play:
+		_broadcast_lobby()
+		return
+	var seat := _free_seat_for_newcomer(_account_of(peer_id))
+	if seat.is_empty():
+		_disconnect_account(peer_id, "Every seat has a player.")
+	else:
+		_spectator_to_player(peer_id, seat)
+
+
+## Remove Draft: either captain, or whoever runs the lobby.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_lobby_draft_remove() -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	var entry: Dictionary = _peers.get(peer_id, _spectators.get(peer_id, {}))
+	if not is_server or phase != PHASE_LOBBY or not _spend_lobby_token(entry) \
+			or not captain_draft.state(_account_of(peer_id), _is_admin(peer_id)).get("can_remove", false):
+		return
+	remove_captain_draft("%s removed the captain draft." % _sender_name(peer_id))
+
+
+func remove_captain_draft(why: String) -> void:
+	captain_draft.clear()
+	_stop_countdown()
+	_broadcast_lobby()
+	_notice_everyone(why, DarkRelay.UI_LINE)
+
+
+## Nobody is ready for a match that just changed.
+func _stop_countdown() -> void:
+	_forced_start = false
+	_watch_bots = false
+	for id in _peers:
+		_peers[id].ready = false
+	_update_countdown()
+
+
+## A loaded captain draft sets the map, the size and the rules.
+func _draft_locks_lobby(peer_id: int) -> bool:
+	if not captain_draft.is_loaded() or phase != PHASE_LOBBY:
+		return false
+	_notice.rpc_id(peer_id, LoadedDraft.LOCKED, DarkRelay.UI_LINE)
+	return true
+
+
 ## The lobby leader picks the next match's map (a MatchSetup.MAP_* id) and
 ## champions per team. Everyone's Ready clears, so nobody starts a match they
 ## didn't agree to; players keep their team, and their seat where it still
@@ -5829,7 +5933,7 @@ func rpc_lobby_start() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_settings(map: String, size: int) -> void:
 	var peer_id := _admin_sender()
-	if peer_id == 0 or phase != PHASE_LOBBY:
+	if peer_id == 0 or phase != PHASE_LOBBY or _draft_locks_lobby(peer_id):
 		return
 	if apply_lobby_settings(map, size):
 		var n := seats_per_team()
@@ -5951,7 +6055,7 @@ static func _card_of(p: Dictionary, d: ChampionData = null) -> Array:
 func _apply_locks(peer_id: int) -> void:
 	var p: Dictionary = _peers[peer_id]
 	var locks := {}
-	if accounts != null and draft != null and not draft.has_method("choices") and comp.event_match == "" and _referees.is_empty():
+	if accounts != null and draft != null and not draft.has_method("choices") and comp.event_match == "" and _referees.is_empty() and not captain_draft.is_loaded():
 		locks = accounts.locks_for(p.get("progress", {}))
 	draft.set_locked(p.team, p.seat, locks)
 	_voyager_locks.rpc_id(peer_id, PackedStringArray(locks.keys()))
@@ -6407,6 +6511,10 @@ func _notification(what: int) -> void:
 var _join_generation := 0
 const MATCH_GONE := "That match is no longer running."
 var expected_match := ""
+## A captain draft to load once we are in the lobby: {code, play}. Set it after
+## start_client, with want_spectate on. No lobby shows before it is loaded.
+var want_draft := {}
+var _draft_asked := false
 var _join_ticket := ""
 ## host:port of the server we joined, for a fresh ticket (refresh_ticket).
 var _joined := ""
@@ -6454,6 +6562,8 @@ func leave() -> void:
 		return
 	_join_generation += 1
 	expected_match = ""
+	want_draft = {}
+	_draft_asked = false
 	_join_ticket = ""
 	replaying = false
 	if multiplayer.multiplayer_peer != null and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
@@ -6563,6 +6673,7 @@ func send_lobby_rules(rules: Dictionary) -> void: rpc_lobby_rules.rpc_id(1, rule
 func send_first_selection(choice: String) -> void: rpc_first_selection.rpc_id(1, choice)
 func send_series_reset() -> void: rpc_series_reset.rpc_id(1)
 func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
+func send_draft_remove() -> void: rpc_lobby_draft_remove.rpc_id(1)
 func send_start() -> void: rpc_lobby_start.rpc_id(1)
 func send_lobby_settings(map: String, size: int) -> void: rpc_lobby_settings.rpc_id(1, map, size)
 func send_jammer_spot(spot: int) -> void: rpc_draft_jammer.rpc_id(1, spot, true)
@@ -6734,9 +6845,28 @@ func rpc_use_spell(index: int, pos: Vector2) -> void:
 
 # ------------------------------------------------- server -> client messages
 
+## Asks the lobby for the captain draft we came to load, and holds back what
+## the lobby says until it is there.
+func _waits_for_draft(info: Dictionary) -> bool:
+	if want_draft.is_empty():
+		return false
+	if info.get("phase", "") != PHASE_LOBBY:
+		rejected.emit(LoadedDraft.PLAYING)
+		return true
+	var there: bool = info.get("loaded", {}).get("code", "") == want_draft.code and info.get("spectator", false) != want_draft.play
+	if there:
+		want_draft = {}
+	elif not _draft_asked:
+		_draft_asked = true
+		rpc_lobby_draft.rpc_id(1, want_draft.code, want_draft.play)
+	return not there
+
+
 @rpc("authority", "call_remote", "reliable")
 func _lobby(info: Dictionary) -> void:
 	if tape != null and tape.holds(&"_lobby", [info]):
+		return
+	if _waits_for_draft(info):
 		return
 	lobby = info
 	if info.get("results_left", -1.0) >= 0.0:
