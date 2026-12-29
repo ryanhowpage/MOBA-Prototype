@@ -3,7 +3,7 @@ extends Node
 ## server: the numbers sent to spectators (net/watch_feed.gd, core/match_story.gd),
 ## a tournament's pages (core/event_feed.gd, from tests/fixtures/event_pages,
 ## which the real event service made) and the scenes drawn from them.
-##   godot --headless --path . res://tests/stats_graphics_smoke.tscn
+##   python tools/ci/run_tests.py --only stats_graphics_smoke
 ## With a display, `-- --shots=FOLDER` also saves a picture of each scene. The
 ## graphics over a match are checked by tests/broadcast_windows_smoke.gd.
 
@@ -13,6 +13,8 @@ var _shots := ""
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			_shots = a.get_slice("=", 1)

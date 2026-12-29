@@ -213,7 +213,7 @@ ONLINE: dict[str, list[dict]] = {
 	],
 	"tournament_online_smoke": [
 		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--build-check", "--series=3", "--password=pw",
-			"--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
+			"--pause-seconds=10", "--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
 		par(t("tournament_online_smoke"), "--results-dir={tmp}/results", "--check-orders={tmp}/replays"),
 		wait(r"tournament start refused for empty seats"),
 		run(t("tournament_online_smoke"), "--partner"),
@@ -335,6 +335,8 @@ def all_tests() -> dict[str, list[dict]]:
 	for name in EXTRA_OFFLINE:
 		if (ROOT / "tests" / (name + ".tscn")).exists():
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]
+	if "playtest_note_smoke" in tests:
+		tests["playtest_note_smoke"].append({"kind": "run", "scene": t("playtest_note_smoke"), "args": ["--channel=dev"]})
 	tests.update(ONLINE)
 	for name in SKIP:
 		tests.pop(name, None)
