@@ -421,6 +421,40 @@ def wiretap_ghost_in_the_wires():
     save("wiretap_ghost_in_the_wires", defs, body)
 
 
+def hoo_ahn_deep_field():
+    """The First Star: the mirror opens, and there it is, still lit."""
+    defs = (grad("sky", [(0, "#0a0718", 1), (0.6, "#22164a", 1), (1, "#5a3a7a", 1)]) + grad("gold", GOLD) + grad("hex", [(0, "#fff0b0", 1), (0.5, "#dca440", 1), (1, "#7a4c1c", 1)]) + glow("lit", "#fff6dc", 1.0) + glow("haze", "#a884ff", 0.8) + glow("warm", "#ffd890", 1.0) + grad("ray", [(0, "#fffbe8", 0.95), (1, "#ffe0a0", 0.0)]) + grad("hill", [(0, "#2a1c48", 1), (1, "#0c0818", 1)]) + grad("tent", [(0, "#f0c050", 1), (1, "#b07820", 1)]))
+    r = random.Random(41)
+    body = stars(211, 190, "#f4ecff") + circle(320, 84, 260, "url(#haze)", opacity=.7)
+    # Galaxies, each as far away as the one before it was.
+    def galaxy(x, y, q, tilt, c, core):
+        arms = ""
+        for k_ in range(2):
+            pts = [(math.cos(k_ * math.pi + t * 4.6) * q * (.14 + .86 * t), math.sin(k_ * math.pi + t * 4.6) * q * .42 * (.14 + .86 * t)) for t in (i / 16 for i in range(17))]
+            arms += "".join(line(f"M{a[0]:.1f} {a[1]:.1f}L{b_[0]:.1f} {b_[1]:.1f}", c, q * .15 * (1.15 - i / 16), opacity=.9 - i * .04) for i, (a, b_) in enumerate(zip(pts, pts[1:])))
+        return group(oval(0, 0, q * 1.1, q * .48, c, opacity=.16) + arms + oval(0, 0, q * .24, q * .16, core), x, y, tilt)
+    for a in [(70, 48, 34, -24, "#c8a4ff", "#fff4d8"), (158, 104, 22, 30, "#ffd890", "#fffbe8"), (116, 146, 13, -50, "#e0c8ff", "#fff"), (572, 60, 38, 22, "#ffd890", "#fffbe8"), (490, 112, 20, -34, "#c8a4ff", "#fff4d8"), (532, 150, 12, 40, "#e0c8ff", "#fff"), (204, 30, 14, 12, "#c8a4ff", "#fff"), (440, 26, 15, -18, "#ffd890", "#fff"), (28, 118, 12, 60, "#ffd890", "#fff"), (616, 126, 14, -12, "#c8a4ff", "#fff")]:
+        body += galaxy(*a)
+    # Eighteen mirrors in a ring, every one of them turned the same way.
+    def cell(x, y, q):
+        pts = [(x + math.cos(math.tau * i / 6 + math.pi / 6) * q, y + math.sin(math.tau * i / 6 + math.pi / 6) * q) for i in range(6)]
+        small = [(x + (a - x) * .74, y + (b_ - y) * .74 - 1) for a, b_ in pts]
+        return path(poly(pts), "url(#hex)", stroke="#3a2060", stroke_width=2) + path(poly(small), "#ffe9a8", opacity=.35)
+    q = 17.2
+    for u in range(-2, 3):
+        for v in range(-2, 3):
+            if abs(u + v) <= 2 and (u, v) != (0, 0):
+                body += cell(320 + q * 1.732 * (u + v / 2), 84 + q * 1.5 * v, q - .8)
+    # The star it was built for.
+    body += circle(320, 84, 78, "url(#lit)") + group(path(star(4, 58, 6.5), "#ffffff") + path(star(4, 30, 6, -45), "#fff4d0"), 320, 84) + circle(320, 84, 7, "#ffffff")
+    # Its light, all the way down to a tent in a back garden.
+    body += path("M317 92L300 172H340L323 92Z", "url(#ray)", opacity=.85)
+    body += path("M0 200V186Q90 160 190 172Q270 180 320 170Q380 160 460 174Q560 184 640 164V200Z", "url(#hill)")
+    body += circle(320, 172, 46, "url(#warm)", opacity=.9) + path("M294 186L318 154L342 186Z", "url(#tent)", stroke="#5a3818", stroke_width=1.6) + path("M318 154L310 186H326Z", "#fff0b0") + line("M322 160L338 142", "#d8c0a0", 6) + line("M334 146L341 138", "#f4e4c8", 8)
+    body += "".join(line(f"M{x} {y}v{-h}", "#140e24", 1.6) for x, y, h in [(r.uniform(0, 640), 190, r.uniform(6, 14)) for _ in range(70)] if abs(x - 320) > 44)
+    save("hoo_ahn_deep_field", defs, body)
+
+
 BANNERS = (sapper_issue_number_one, stoker_walking_volcano, gemini_binary_star, broadside_ship_of_the_line, airlock_every_door, retrograde_rewound,
            launchpad_olympus, compactor_star_press, flyby_ugly_duckling, torpor_queen_of_dreams, tardigrade_kaiju, matriarch_never_forgets,
-           wingman_pegasus, maser_music_of_the_spheres, infall_event_horizon, knell_thousand_lanterns, wiretap_ghost_in_the_wires)
+           wingman_pegasus, maser_music_of_the_spheres, infall_event_horizon, knell_thousand_lanterns, wiretap_ghost_in_the_wires, hoo_ahn_deep_field)

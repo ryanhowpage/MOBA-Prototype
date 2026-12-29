@@ -447,6 +447,33 @@ def wiretap_pirate_radio():
     save("wiretap_pirate_radio", defs, body)
 
 
+def hoo_ahn_wooden_horse():
+    """Beware Of Gifts: the gate is open, the ribbon is tied, and its shadow is not a horse's."""
+    defs = (grad("sky", [(0, "#1c1838", 1), (0.6, "#5a3a5c", 1), (1, "#c8785a", 1)]) + grad("wall", [(0, "#8a6a5a", 1), (1, "#4a3440", 1)]) + grad("wood", [(0, "#e8c08a", 1), (1, "#a8703c", 1)]) + grad("dark", [(0, "#9a6434", 1), (1, "#5a3420", 1)]) + grad("brass", GOLD) + grad("hall", [(0, "#ffe8a8", 1), (1, "#ffb04a", 1)]) + glow("lamp", "#ffd890", 1.0) + grad("floor", [(0, "#a86a4a", 1), (1, "#4a2c30", 1)]))
+    body = stars(77, 90, "#ffeedd") + circle(320, 120, 250, "url(#lamp)", opacity=.55)
+    # The city's wall, a tower on each side, and small windows still awake.
+    body += box(-10, 66, 660, 100, "url(#wall)") + "".join(box(x, 54, 18, 14, "#8a6a5a") for x in range(-6, 650, 32)) + "".join(line(f"M{x} {y}h22", "#3a2834", 1.2, opacity=.5) for y in (84, 100, 116, 132, 148) for x in range((y // 16 % 2) * 18 - 8, 650, 38))
+    body += "".join(box(x, 14, 66, 152, "url(#wall)", stroke="#3a2834", stroke_width=2) + "".join(box(x - 5 + i * 20, 2, 14, 16, "#8a6a5a") for i in range(4)) + box(x + 27, 40, 12, 24, "#ffd070", 6) + circle(x + 33, 52, 22, "url(#lamp)", opacity=.7) for x in (160, 414))
+    # The gate stands open, and it is warm inside.
+    body += path("M226 166V74Q226 34 320 34Q414 34 414 74V166Z", "url(#hall)", stroke="#3a2834", stroke_width=5)
+    for s_ in (-1, 1):
+        x = 320 + s_ * 94
+        body += path(f"M{x} 166V62L{x - s_ * 26} 74V178Z", "url(#dark)", stroke="#2c1a18", stroke_width=2) + "".join(line(f"M{x} {y}L{x - s_ * 26} {y + 9}", "url(#brass)", 5) for y in (82, 116, 150))
+    # The floor, and what the light behind the horse makes of it.
+    body += path("M0 200V164H640V200Z", "url(#floor)") + path("M282 170L250 206H390L358 170Z", "#ffd890", opacity=.35)
+    body += path("M288 176H352L372 206H268Z", "#241420", opacity=.7) + path("M312 180H328L336 206H304Z", "#0c060c", opacity=.9)
+    # The horse, square on, small wheels, a very large ribbon.
+    legs = "".join(box(x, 128, 15, 40, "url(#dark)", 2) + circle(x + 7.5, 170, 9, "url(#brass)", stroke="#4a2c14", stroke_width=2) + circle(x + 7.5, 170, 2.6, "#4a2c14") for x in (281, 344))
+    barrel = path("M272 92Q272 74 320 74Q368 74 368 92V126Q368 142 320 142Q272 142 272 126Z", "url(#wood)", stroke="#5a3420", stroke_width=2) + "".join(line(f"M{x} 77V140", "#8a5a30", 1.6, opacity=.8) for x in (286, 302, 338, 354)) + line("M273 98H367M273 124H367", "url(#brass)", 4.5) + "".join(circle(x, y, 1.6, "#6a3c14") for x in (280, 296, 344, 360) for y in (98, 124))
+    neck = path("M296 92L302 50H338L344 92Z", "url(#wood)", stroke="#5a3420", stroke_width=2) + path("M298 60L302 28Q320 18 338 28L342 60L332 84H308Z", "url(#wood)", stroke="#5a3420", stroke_width=2) + path("M302 30L298 10L312 24ZM338 30L342 10L328 24Z", "url(#dark)", stroke="#5a3420", stroke_width=1.4) + path("M314 20Q320 10 326 20L324 52Q320 60 316 52Z", "#d8b47a", stroke="#8a6434", stroke_width=1.2)
+    neck += path("M304 46Q309 41 314 47Q309 50 304 46ZM336 46Q331 41 326 47Q331 50 336 46Z", "#2c1a14") + circle(310, 46, 1.7, "#ffd870") + circle(330, 46, 1.7, "#ffd870") + circle(314, 74, 2, "#5a3420") + circle(326, 74, 2, "#5a3420")
+    bow = path("M320 108Q290 88 284 102Q282 120 320 110Q358 120 356 102Q350 88 320 108Z", "#c070d8", stroke="#6a3488", stroke_width=1.6) + path("M316 110L300 138L310 135L314 144L322 112ZM324 110L340 138L330 135L326 144L318 112Z", "#a858c4", stroke="#6a3488", stroke_width=1.4) + circle(320, 108, 6, "#e0a0f0", stroke="#6a3488", stroke_width=1.4)
+    body += legs + barrel + neck + bow
+    # Two torches, and nobody on guard.
+    body += "".join(box(x - 3, 118, 6, 48, "#4a2c20") + path(f"M{x} 92Q{x + 11} 108 {x + 6} 119H{x - 6}Q{x - 11} 108 {x} 92Z", "#ffb040") + path(f"M{x} 102Q{x + 5} 111 {x + 3} 118H{x - 3}Q{x - 5} 111 {x} 102Z", "#fff0b0") + circle(x, 108, 40, "url(#lamp)", opacity=.7) for x in (122, 518))
+    save("hoo_ahn_wooden_horse", defs, body)
+
+
 BANNERS = (sapper_siege_engineer, stoker_salamander, gemini_comedy_and_tragedy, broadside_nutcracker, airlock_moon_gate, retrograde_ouroboros,
            launchpad_turtle_island, compactor_mimic, flyby_hummingbird, torpor_ghost_orchid, tardigrade_pangolin, matriarch_coral_reef,
-           wingman_manta_ray, maser_electric_eel, infall_nautilus, knell_lily_of_the_valley, wiretap_pirate_radio)
+           wingman_manta_ray, maser_electric_eel, infall_nautilus, knell_lily_of_the_valley, wiretap_pirate_radio, hoo_ahn_wooden_horse)

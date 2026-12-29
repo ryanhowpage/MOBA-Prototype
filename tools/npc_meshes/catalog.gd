@@ -37,7 +37,7 @@ const IDS := [
 	"ward_tachyon_before_the_bell", "ward_torque_center_of_the_world", "ward_truss_master_builder", "ward_umbra_total_eclipse",
 	"ward_vela_solar_clipper", "ward_vigil_oathkeeper", "ward_wane_thirteenth_moon", "ward_zerus_smoke_and_mirrors",
 	"ward_airlock_every_door", "ward_broadside_ship_of_the_line", "ward_compactor_star_press", "ward_flyby_ugly_duckling",
-	"ward_gemini_binary_star", "ward_infall_event_horizon", "ward_knell_thousand_lanterns", "ward_launchpad_olympus",
+	"ward_gemini_binary_star", "ward_hoo_ahn_deep_field", "ward_infall_event_horizon", "ward_knell_thousand_lanterns", "ward_launchpad_olympus",
 	"ward_maser_music_of_the_spheres", "ward_matriarch_never_forgets", "ward_retrograde_rewound", "ward_sapper_issue_number_one",
 	"ward_stoker_walking_volcano", "ward_tardigrade_kaiju", "ward_torpor_queen_of_dreams", "ward_wingman_pegasus",
 	"ward_wiretap_ghost_in_the_wires",
