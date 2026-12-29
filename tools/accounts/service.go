@@ -109,6 +109,10 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
+	if e = addPurchaseColumns(db); e != nil {
+		db.Close()
+		return nil, e
+	}
 	if _, e = db.Exec(cupSchema); e != nil {
 		db.Close()
 		return nil, e

@@ -39,8 +39,9 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/me/badge | Wears a badge the account has: body `{badge}`, or `"none"`. |
 | POST /v1/me/skin | Wears a skin the account has: body `{voyager, skin}`, with `skin` empty for the default look. |
 | POST /v1/me/buy-skin | Opens a basic skin with Credits: body `{skin}`. |
-| POST /v1/me/purchase | Opens a PayPal order for a skin sold for money: body `{skin}`. Answers `{id, url, state}`, with `url` the page to pay on. See Skins for money. |
-| GET /v1/me/purchase | Says where a purchase (`?id=`) stands: `open`, `declined`, `pending`, `paid`, `closed` or `refunded`. The game asks every four seconds while its player pays. |
+| POST /v1/me/purchase | Opens a PayPal order for a skin sold for money: body `{skin, agree}`, with `agree` true once the player ticked the box about no money back. Answers `{id, url, state}`, with `url` the page to pay on. See Skins for money. |
+| POST /v1/me/return-skin | Gives a skin bought for money back for Credits: body `{skin}`. |
+| GET /v1/me/purchase | Says where a purchase (`?id=`) stands: `open`, `declined`, `pending`, `paid`, `closed`, `returned` or `refunded`. The game asks every four seconds while its player pays. |
 | GET /pay/done, GET /pay/canceled | Where PayPal sends the player's browser back to. |
 | POST /v1/paypal/{channel} | PayPal's webhook for `dev` or `main`. Refused without PayPal's signature. |
 | POST /v1/me/style | Wears a title, banner, ward look or map look the account has: body `{kind, id}`, with `id` empty for none. |
@@ -98,8 +99,10 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 `purchases.go` sells skins of tier 1 to 4 through PayPal. The game opens an order, the player pays on PayPal's page, and the skin is handed over when PayPal says it has the money. The service asks PayPal itself every time; what the browser, the game or a webhook says is only a reason to look.
 
 - `store` in `progression.json` holds `open` per channel and the price of each tier in US cents. A channel sells nothing until it is open here and has its own PayPal keys. LIVE is closed.
-- DEV uses PayPal's sandbox: test accounts, no real money, and the skin is only owned on DEV. Testers own every skin on DEV, so turn on Test As A New Player to try a purchase.
+- DEV uses PayPal's sandbox: test accounts, no real money, and the skin is only owned on DEV. Testers own every skin on DEV, so turn on Profile > Play As A New Player to try a purchase.
 - Set up a sandbox app at developer.paypal.com (Apps & Credentials, Sandbox) with a webhook to `https://accounts.relaymoba.com/v1/paypal/dev` for `Checkout order approved` and `Payment capture completed, pending, declined, denied, refunded, reversed`. Its client ID, secret and webhook ID are the Actions secrets `PAYPAL_SANDBOX_CLIENT_ID`, `PAYPAL_SANDBOX_SECRET` and `PAYPAL_SANDBOX_WEBHOOK_ID`; all three are needed. Run the Deploy accounts workflow after changing them.
+- Players don't get money back in the game. `returns.go` lets them return a skin for Credits instead: `store.credits_per_dollar` for each dollar paid, within `store.return_days`, and only if it was never in an online match (match reports say which skin each player wore).
+- If money goes back after a return, the Credits go back too. When they are spent, the newest skins bought with Credits since the return go, and what is still missing leaves the balance below zero. Part of the money takes the same part of the Credits.
 - Refund on PayPal's own site. A full refund or a chargeback takes the skin back, a partial refund doesn't. A chargeback won later doesn't return the skin by itself.
 - Prices are charged as shown: no sales tax is added at checkout.
 - An account's purchases are deleted with it. PayPal keeps its own records of the payments. Orders nobody paid are forgotten after seven days.

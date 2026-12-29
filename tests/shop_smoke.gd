@@ -209,7 +209,7 @@ func _check_tiers(menu: MainMenu) -> void:
 
 ## The same skin where the account service has prices, up to PayPal's page.
 func _check_money(p: ShopBrowsePage) -> void:
-	AccountProgress.state.store = {"cents": {"4": 5000.0}, "test": true}
+	AccountProgress.state.store = {"cents": {"4": 5000.0}, "test": true, "credits_per_dollar": 100.0, "return_days": 14.0}
 	p._show_state()
 	_check(_action(p).text == "Buy For $50.00" and not _action(p).disabled and "test shop" in p._preview._hint.text, "a higher tier skin has its price in dollars")
 	p.set_chip(1)
@@ -218,6 +218,11 @@ func _check_money(p: ShopBrowsePage) -> void:
 	await _settle()
 	var ask := p._prompt
 	_check(ask.cash and ask._yes.text == "Continue To PayPal" and "no real money" in ask._about.text and not ask.waiting_for(p._preview.offer), "it asks before opening PayPal")
+	_check("14 days for 5000 Credits" in ask._about.text and "no money back" in ask._about.text and ask._yes.disabled, "it says the return rules and waits for the box")
+	var window: Control = ask._head.get_parent().get_parent()
+	_check(window.size.y < 660.0, "the window fits a 720 pixel tall screen (%d)" % window.size.y)
+	ask._agree.button_pressed = true
+	_check(not ask._yes.disabled, "the ticked box lets you pay")
 	# Nothing answers here: no page opens and it can be tried again.
 	await p._buy()
 	_check(ask.visible and ask._error.visible and not ask._yes.disabled and ask._pay_page == "", "a failed order says why")
@@ -229,6 +234,20 @@ func _check_money(p: ShopBrowsePage) -> void:
 	AccountProgress.state.skins.owned.append(SKIN)
 	_check(await p._pay_news(p._preview.offer, "paid") and ask._yes.text == "Wear It Now" and not ask._about.visible, "a paid skin can be worn at once")
 	ask.hide()
+	_check(not p._preview._return.visible, "a skin that can't be returned has no return button")
+	AccountProgress.state.skins.returns = {SKIN: {"credits": 5000.0, "until": Time.get_unix_time_from_system() + 86400.0}}
+	p._show_state()
+	_check(p._preview._return.visible and p._preview._return.text == "Return For 5000 Credits" and "until you wear it" in p._preview._hint.text, "a paid skin can go back for Credits")
+	p._preview._return.pressed.emit()
+	await _settle()
+	_check(ask.visible and ask.returning and not ask._agree.visible and not ask._yes.disabled and "no money goes back" in ask._about.text, "it asks before returning")
+	await p._buy()
+	_check(ask.visible and ask._error.visible and not ask._yes.disabled, "a failed return says why")
+	ask.hide()
+	AccountProgress.state.skins.returns[SKIN].until = 1.0
+	p._show_state()
+	_check(not p._preview._return.visible, "too late to return it: the button is gone")
+	AccountProgress.state.skins.returns = {}
 	AccountProgress.state.skins.owned.erase(SKIN)
 	AccountProgress.state.store = null
 	p._show_state()

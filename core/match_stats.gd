@@ -281,6 +281,7 @@ static func row_of(c) -> Dictionary:
 		"id": c.get_meta("net_id") if c.has_meta("net_id") else c.get_instance_id(),
 		"team": c.team, "name": c.unit_name,
 		"champion": c.data.resource_path if c.data != null else "",
+		"skin": str(c.get_meta("skin", "")),
 		"class": c.data.champion_class if c.data != null else "",
 		"level": c.level, "kills": c.kills, "deaths": c.deaths, "assists": c.assists,
 		"cs": c.cs, "monsters": s.monsters, "gold": c.gold, "gold_earned": int(s.gold_earned),

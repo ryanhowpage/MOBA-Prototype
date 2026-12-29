@@ -10,10 +10,11 @@ extends RefCounted
 ## this channel), open {starters, rotation, rotation_ends, new}, locked (what
 ## a new player needs a Key for), owned, everything, badges, badge {id, note}, as_new, last (the newest match that
 ## paid XP), mastery {xp, ranks, skin_rank, rewards}, missions {daily,
-## weekly, swaps, ...}, skins {all, season_only, owned, worn, credits}, styles
+## weekly, swaps, ...}, skins {all, season_only, owned, worn, credits, returns}, styles
 ## {title, banner, ward, map: {all, owned, worn}}, season {name, ends, tiers,
 ## tier_xp, xp, tier, rewards, bonus, mission_xp, chapters} or null, store
-## {cents, test} or null while nothing is sold for money.
+## {cents, test, credits_per_dollar, return_days} or null while nothing is sold
+## for money.
 
 ## Seconds between looks for a finished match's XP. The match server's report
 ## can take a moment, and it tries again when the service doesn't answer.
@@ -65,6 +66,18 @@ static func buy_skin(parent: Node, skin: String) -> String:
 	return await _call(parent, HTTPClient.METHOD_POST, "buy-skin", {"skin": skin})
 
 
+## Gives a skin that was bought for money back for Credits.
+static func return_skin(parent: Node, skin: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "return-skin", {"skin": skin})
+
+
+## How many Credits returning this skin pays right now, 0 when it can't be returned.
+static func return_credits(s: Dictionary, skin: String) -> int:
+	var skins = s.get("skins")
+	var back = skins.get("returns") if skins is Dictionary else null
+	return int(back[skin].credits) if back is Dictionary and back.has(skin) and back[skin].until > Time.get_unix_time_from_system() else 0
+
+
 ## What a skin of this tier costs in US cents, 0 while it isn't sold for money.
 static func cents(s: Dictionary, tier: int) -> int:
 	var store = s.get("store")
@@ -77,20 +90,21 @@ static func test_store(s: Dictionary) -> bool:
 	return store is Dictionary and store.get("test") == true
 
 
-## Asks for a PayPal order for a skin. Returns {"why", "id", "url"}: why it
+## Asks for a PayPal order for a skin, once the player agreed to the terms in
+## ShopBuyPrompt. Returns {"why", "id", "url"}: why it
 ## failed or "", and the page to pay on.
 static func start_purchase(parent: Node, skin: String) -> Dictionary:
 	if not AccountSession.signed_in():
 		return {"why": "Sign in with Discord in the launcher first."}
-	var reply := await AccountSession.request(parent, HTTPClient.METHOD_POST, "/v1/me/purchase?channel=" + BuildChannel.id(), JSON.stringify({"skin": skin}))
+	var reply := await AccountSession.request(parent, HTTPClient.METHOD_POST, "/v1/me/purchase?channel=" + BuildChannel.id(), JSON.stringify({"skin": skin, "agree": true}))
 	var data = reply.data
 	if reply.code == 200 and data is Dictionary and data.get("id") is String and data.get("url") is String and PAY_PAGES.any(func(page: String) -> bool: return data.url.begins_with(page)):
 		return {"why": "", "id": data.id, "url": data.url}
 	return {"why": data.message if data is Dictionary and data.get("message") is String else "The account service didn't answer. Try again in a moment."}
 
 
-## Where a purchase stands: "open", "declined", "pending", "paid", "closed" or
-## "refunded" (tools/accounts/purchases.go), or "" when nothing answered.
+## Where a purchase stands: "open", "declined", "pending", "paid", "closed",
+## "returned" or "refunded" (tools/accounts/purchases.go), or "" when nothing answered.
 static func purchase_state(parent: Node, id: String) -> String:
 	var reply := await AccountSession.request(parent, HTTPClient.METHOD_GET, "/v1/me/purchase?channel=%s&id=%s" % [BuildChannel.id(), id.uri_encode()])
 	return str(reply.data.get("state", "")) if reply.code == 200 and reply.data is Dictionary else ""

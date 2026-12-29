@@ -829,7 +829,7 @@ func setAllCosmetics(tx *sql.Tx, id string, give bool, now int64) error {
 }
 
 func (s *service) progressionRoutes(mux *http.ServeMux) {
-	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin, "POST /v1/me/style": s.wearStyle, "POST /v1/me/swap-mission": s.swapMission} {
+	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin, "POST /v1/me/return-skin": s.returnSkin, "POST /v1/me/style": s.wearStyle, "POST /v1/me/swap-mission": s.swapMission} {
 		mux.HandleFunc(route, handle(fn))
 	}
 }

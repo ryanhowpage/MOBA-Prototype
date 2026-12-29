@@ -108,6 +108,7 @@ func _ready() -> void:
 	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_preview.buy_pressed.connect(_ask)
 	_preview.wear_pressed.connect(func() -> void: _wear(_preview.offer))
+	_preview.return_pressed.connect(func() -> void: _prompt.ask_return(_preview.offer, AccountProgress.return_credits(AccountProgress.current(), _preview.offer.id)))
 	row.add_child(_preview)
 	_prompt = ShopBuyPrompt.new()
 	_prompt.confirmed.connect(_buy)
@@ -211,13 +212,16 @@ func _ask() -> void:
 	if now.kind == "buy" and int(state.credits) >= now.price:
 		_prompt.ask(_preview.offer, now.price, int(state.credits))
 	elif now.kind == "cash":
-		_prompt.ask_cash(_preview.offer, now.text, AccountProgress.test_store(state))
+		_prompt.ask_cash(_preview.offer, now.text, int(state.store.get("credits_per_dollar", 0)) * AccountProgress.cents(state, _preview.offer.tier()) / 100, int(state.store.get("return_days", 0)), AccountProgress.test_store(state))
 
 
 func _buy() -> void:
 	var o := _prompt.offer
 	if _prompt.cash:
 		await _pay(o)
+		return
+	if _prompt.returning:
+		await _give_back(o)
 		return
 	_prompt.show_busy(true, "")
 	var ok := await _run(AccountProgress.buy_skin.bind(self, o.id))
@@ -235,6 +239,28 @@ func _buy() -> void:
 	if ok:
 		Audio.play_ui("ui_confirm")
 		_prompt.show_bought()
+	else:
+		_prompt.show_busy(false, why)
+
+
+## Returns a paid skin for Credits.
+func _give_back(o: ShopOffer) -> void:
+	_prompt.show_busy(true, "")
+	var ok := await _run(AccountProgress.return_skin.bind(self, o.id))
+	if not is_inside_tree():
+		return
+	# The answer can get lost after the skin went back.
+	var why := _status.text
+	if not ok and await AccountProgress.refresh(self) and is_inside_tree():
+		ok = o.status(AccountProgress.current()).kind not in ["owned", "worn"]
+		_show_state()
+		changed.emit()
+	if not is_inside_tree():
+		return
+	_say("")
+	if ok:
+		Audio.play_ui("ui_confirm")
+		_prompt.hide()
 	else:
 		_prompt.show_busy(false, why)
 
