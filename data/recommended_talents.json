@@ -11,7 +11,6 @@
 	"goobler": {"10": "Slingshot Pass"},
 	"gyre": {"10": "Wide Front", "15": "Long Weather", "20": "Calm Eye", "25": "Raging Spot"},
 	"hawser": {"10": "Weighted Tip", "15": "Barbed Snag", "20": "Long Belay", "25": "Rope Burn"},
-	"klaxon": {"10": "Shrill Siren", "15": "Hard Brace", "20": "Pile On", "25": "Full Alarm"},
 	"lodestar": {"10": "Long Light", "15": "Steady Hand", "20": "Wide Ward", "25": "Fixed Point"},
 	"magnetar": {"10": "Strong Field", "15": "Rebound", "20": "Big Attract", "25": "Wide Core"},
 	"meridian": {"10": "Paved Road", "15": "Survey Speed", "20": "Long Fence", "25": "Safe Harbor"},
@@ -23,9 +22,7 @@
 	"sable": {"10": "Deep Cut", "15": "Twin Throw", "20": "Far Step", "25": "Reaper's Hour"},
 	"sharkbite": {"10": "Barbed Javelin", "15": "Hungry", "20": "Thrash Harder", "25": "Blood Frenzy"},
 	"solstice": {"20": "Twilight Flare"},
-	"stowaway": {"10": "Long Ride", "15": "Barbed Hook", "20": "Far Leap", "25": "Second Breakout"},
 	"strafe": {"10": "Steady Hands", "15": "Coolant", "20": "Quick Tally", "25": "Endless Mag"},
-	"torque": {"10": "Long Spanner", "15": "Hard Shift", "20": "Torque Wrench", "25": "Red Zone"},
 	"truss": {"10": "Hot Coils", "15": "Hard Stop", "20": "Wide Blast", "25": "Hardpoint"},
 	"vela": {"10": "Broad Reach", "15": "Second Reef", "20": "Halyard", "25": "Windward"}
 }
