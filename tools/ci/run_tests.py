@@ -52,6 +52,7 @@ TIMES_FILE = Path(__file__).with_name("test_times.json")
 LISTEN_RE = re.compile(r"ServerMain: maps warmed up")
 
 SERVER = "res://net/server.tscn"
+FIRST_PICK = "res://tests/first_pick_server.tscn"
 QUICK_END = "res://tests/quick_end_server.tscn"
 
 
@@ -157,7 +158,7 @@ ONLINE: dict[str, list[dict]] = {
 	],
 	"server_smoke": [srv(SERVER), run(t("server_smoke"))],
 	"client_smoke": [srv(SERVER), run(t("client_smoke"), "--champion=res://data/beepis.tres")],
-	"combat_text_online_smoke": [srv(SERVER), run(t("combat_text_online_smoke"))],
+	"combat_text_online_smoke": [srv(FIRST_PICK), run(t("combat_text_online_smoke"))],
 	"delta_online_smoke": [srv(SERVER, "--map=delta"), run(t("delta_online_smoke"))],
 	"map_choice_smoke": [srv(SERVER, "--map=spire", "--team-size=5"),
 		run(t("map_choice_smoke"), "--expect-map=spire", "--expect-size=5")],
@@ -212,7 +213,7 @@ ONLINE: dict[str, list[dict]] = {
 	],
 	"tournament_online_smoke": [
 		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--build-check", "--series=3", "--password=pw",
-			"--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
+			"--pause-seconds=10", "--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
 		par(t("tournament_online_smoke"), "--results-dir={tmp}/results", "--check-orders={tmp}/replays"),
 		wait(r"tournament start refused for empty seats"),
 		run(t("tournament_online_smoke"), "--partner"),
@@ -227,13 +228,13 @@ ONLINE: dict[str, list[dict]] = {
 		py("deploy/events/test_server_result_feed.py", "--results={tmp}/results",
 			"--names=Nova Nine,Iron Comets,Green Static"),
 	],
-	"lagrange_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"))],
-	"lagrange_mooring_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"), "--only=E")],
+	"lagrange_online": [srv(FIRST_PICK, "--map=prime"), run(t("lagrange_online_client"))],
+	"lagrange_mooring_online": [srv(FIRST_PICK, "--map=prime"), run(t("lagrange_online_client"), "--only=E")],
 	"jammer_pick_online": [srv(SERVER, "--map=prime", "--team-size=5"), run(t("jammer_pick_online_client"))],
-	"passive_hud_online": [srv(SERVER, "--map=prime"),
+	"passive_hud_online": [srv(FIRST_PICK, "--map=prime"),
 		run(t("passive_hud_online_client"), "--champion=res://data/beepis.tres")],
-	"roadmap_online": [srv(SERVER, "--map=prime"), run(t("roadmap_online_client"))],
-	"relay_prime_online": [srv(SERVER, "--map=prime", "--team-size=5"), run(t("relay_prime_online_client"))],
+	"roadmap_online": [srv(FIRST_PICK, "--map=prime"), run(t("roadmap_online_client"))],
+	"relay_prime_online": [srv(FIRST_PICK, "--map=prime", "--team-size=5"), run(t("relay_prime_online_client"))],
 	"spire_beacon_online": [srv(SERVER, "--map=spire", "--team-size=1"), run(t("spire_beacon_online_client"))],
 	"reactor_watch": [srv(t("reactor_watch_server")), bg(t("client_smoke"), "--stay=40"),
 		run(t("reactor_watch_client"))],
@@ -334,6 +335,8 @@ def all_tests() -> dict[str, list[dict]]:
 	for name in EXTRA_OFFLINE:
 		if (ROOT / "tests" / (name + ".tscn")).exists():
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]
+	if "playtest_note_smoke" in tests:
+		tests["playtest_note_smoke"].append({"kind": "run", "scene": t("playtest_note_smoke"), "args": ["--channel=dev"]})
 	tests.update(ONLINE)
 	for name in SKIP:
 		tests.pop(name, None)
