@@ -459,6 +459,23 @@ def cmd_launcher(args, cfg):
             if not args.skip_if_same and have.get("sha256") != f["sha256"]:
                 sys.exit("A different %s file is already published as %s. Choose a new version."
                          % (folder, current))
+            # Older publishers wrote latest before the stable link. It may
+            # still serve the previous version, even when HEAD succeeds.
+            key = "%s/%s" % (folder, have["file"])
+            digest = have["sha256"]
+            status, body = s3_request(cfg, "GET", key)
+            if status not in (200, 404):
+                sys.exit("Could not check %s (HTTP %s)." % (key, status))
+            if status == 404 or hashlib.sha256(body).hexdigest() != digest:
+                source = path
+                if digest != f["sha256"]:
+                    # A rebuild with --skip-if-same may have different bytes.
+                    status, source = s3_request(cfg, "GET", object_key(digest))
+                    if status != 200 or hashlib.sha256(source).hexdigest() != digest:
+                        sys.exit("Cannot restore %s from the published object." % key)
+                put(cfg, key, source, "application/octet-stream", body_sha=digest, no_cache=True)
+                print("Restored %s for %s." % (key, current))
+                return
             print("%s %s is already published; nothing to do." % (folder.title(), args.version))
             return
         try:
@@ -473,9 +490,9 @@ def cmd_launcher(args, cfg):
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     latest = {"version": args.version, "published": now, "size": f["size"], "sha256": f["sha256"],
               "file": f["path"]}
-    put(cfg, folder + "/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
     # Also keep a stable download link for new players.
     put(cfg, "%s/%s" % (folder, f["path"]), path, "application/octet-stream", body_sha=f["sha256"], no_cache=True)
+    put(cfg, folder + "/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
     print("Published %s %s. Download link: %s%s/%s" % (folder, f["sha256"][:12], public_base(cfg), folder, f["path"]))
 
 
