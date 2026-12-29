@@ -599,9 +599,15 @@ func _enter_turn(i: int) -> void:
 func _enter_final() -> void:
 	pick_paused_at_timeout = false
 	phase = PHASE_FINAL
-	time_left = _final_time if _final_time >= 0.0 else rules.final_time if rules != null else 0.0
+	if _final_time >= 0.0:
+		time_left = _final_time
+	elif rules != null:
+		time_left = rules.final_time if _any_human() else minf(rules.final_time, rules.final_time_bots)
+	else:
+		time_left = 0.0
 	if jammer_enabled:
-		jammer_left = maxf(JAMMER.pick_seconds, _final_time)
+		# The captain has as long as everyone else has for their loadout.
+		jammer_left = maxf(JAMMER.pick_seconds, time_left)
 	_bot_wait.clear()
 	changed.emit()
 

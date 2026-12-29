@@ -41,7 +41,9 @@ The online loading card shows the spells and relics chosen in the current draft.
   Voyager to show your team what you want, and Lock in (Enter or
   double-click) on your turn. Every Voyager can be in a match once. Bots draft
   for empty seats; when your timer runs out you get the Voyager you were
-  hovering, or a random one. Timers and ban counts are in
+  hovering, or a random one. After the last pick everyone has 30 s to settle
+  spells, Reactor page and Jammer spot. On The Spire you get 20 s with your own
+  three Voyagers, then 45 s to confirm one from the team pool. Timers and ban counts are in
   `data/draft_rules.tres`.
 - **Your name:** the top of the Online screen holds your in-game name
   (3 to 16 letters, digits, spaces, `-`, `_` or `.`), checked as you type and

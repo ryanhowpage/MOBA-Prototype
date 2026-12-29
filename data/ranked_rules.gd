@@ -18,8 +18,8 @@ extends Resource
 ## Seconds for each single ban. The order is the tournament one.
 @export var ban_time := 20.0
 @export var pick_time := 30.0
-## Seconds everyone sees the finished draft before the match loads.
-@export var final_time := 10.0
+## Seconds to settle loadouts after the draft, before the match loads.
+@export var final_time := 30.0
 ## A player may drop out of the draft this long. Then the match is called off.
 @export var draft_grace := 45.0
 

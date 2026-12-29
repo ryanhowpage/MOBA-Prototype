@@ -1908,6 +1908,12 @@ func _draw_loadout_summary(drafting: bool) -> void:
 	_loadout_summary.visible = not lines.is_empty()
 
 
+## The status line between the finished draft and the match.
+func _final_line(secs: int) -> String:
+	return ("Draft complete. The match loads in %d s" if net.spectating \
+		else "Choose your spells and your Reactor page. The match loads in %d s") % secs
+
+
 func _update_banner() -> void:
 	if net == null:
 		return
@@ -1952,7 +1958,7 @@ func _update_banner() -> void:
 			var st := net.draft_state
 			var secs := ceili(_time_left)
 			if st.get("spire", false):
-				_status.text = "Draft complete" if st.get("phase") == Draft.PHASE_FINAL else ""
+				_status.text = _final_line(secs) if st.get("phase") == Draft.PHASE_FINAL else ""
 				return
 			var act = _my_action()
 			match st.get("phase", ""):
@@ -1969,14 +1975,12 @@ func _update_banner() -> void:
 				Draft.PHASE_PICK:
 					_status.text = "Click a Voyager, then press Lock In  (Enter)" if act != null else ""
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
-					_status.text = "Draft complete. The match loads in %d s" % secs
-					if int(st.get("turns", 1)) == 0 and not net.spectating:
-						_status.text = "Choose your spells and your Reactor page. The match loads in %d s" % secs
+					_status.text = _final_line(secs)
 					if _jammer_on():
 						if net.spectating:
 							_status.text = "Both captains are placing their Jammers, live"
 						elif _jammer_placed:
-							_status.text = "Your team Jammer is placed."
+							_status.text = "Your team Jammer is placed. The match loads in %d s" % secs
 						elif _jammer_captain():
 							_status.text = "Pick a spot on your half, then press Place Jammer  (Enter)"
 						else:

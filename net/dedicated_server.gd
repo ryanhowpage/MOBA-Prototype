@@ -2696,7 +2696,7 @@ func _begin_draft() -> void:
 	draft.setup(draft_rules, team_count(), seats_per_team(), champions, first)
 	if captain_draft.is_loaded():
 		# Watching bots, there is nothing to choose.
-		captain_draft.fill(draft, captain_draft.choose_time if _human_count() > 0 else draft_rules.final_time)
+		captain_draft.fill(draft, captain_draft.choose_time if _human_count() > 0 else minf(draft_rules.final_time, draft_rules.final_time_bots))
 	if tournament and team_count() == 3:
 		_first_team = 0
 	elif not tournament or comp.first_team < 0:

@@ -6,7 +6,7 @@ extends Resource
 ##
 ## The draft runs in this order: every team bans at the same time (hidden
 ## until all bans are in), then teams pick in snake order (for two teams:
-## 1, 2 2, 1 1, 2 2 ...; for three: A B C C B A A B C), then a short final look.
+## 1, 2 2, 1 1, 2 2 ...; for three: A B C C B A A B C), then a final look to settle loadouts.
 ## Every champion can be in a match only once, across all teams.
 
 @export_group("Lobby")
@@ -36,9 +36,15 @@ extends Resource
 ## Seconds for each pick turn. A team picking two in a row shares one timer,
 ## and each of its seats locks on its own.
 @export var pick_time := 30.0
-@export var spire_personal_time := 10.0
-## Seconds everyone sees the finished draft before the match loads.
-@export var final_time := 10.0
+## The Spire: seconds to choose from your own three Voyagers, then seconds to
+## confirm one from the team's pool.
+@export var spire_personal_time := 20.0
+@export var spire_pool_time := 45.0
+## Seconds between the finished draft and the match loading, when players
+## settle their spells, Reactor page and Jammer spot.
+@export var final_time := 30.0
+## The same with only bots in the draft: nobody has anything to choose.
+@export var final_time_bots := 10.0
 ## Bots wait this long before locking, so their picks can be followed on
 ## screen. 0 picks instantly.
 @export var bot_pick_delay := 1.0
