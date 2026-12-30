@@ -84,7 +84,12 @@ func _run() -> void:
 	_check(not brains.is_empty(), "the match has bots")
 	if brains.is_empty():
 		return
-	await _frames(3)
+	# A bot picks its path when it first shops, a moment into the match, and not
+	# all in the same frame. One that never picks fails the check below.
+	for i in 300:
+		if brains.all(func(b) -> bool: return b._build_picked):
+			break
+		await get_tree().physics_frame
 
 	print("\n== Picking a path")
 	var on_path := 0
