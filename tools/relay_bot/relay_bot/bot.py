@@ -4,7 +4,7 @@ Runs 24/7 on its own server. Every minute it pulls the relay-mailbox repo and
 posts what threads left in outbox/; every few minutes it checks the launcher's
 update server for new LIVE/DEV builds and launcher versions and announces
 them; it archives the feedback channel to the mailbox; and it answers
-/download, /patchnotes, /status and /bot.
+/download, /patchnotes, /status, /bot and the owner's private /todo.
 """
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from . import guides as gd
 from . import holds
 from . import layout
 from . import matches as mx
+from . import todo as td
 from .match_board import LobbyView, MatchBoard, MatchView
 from .formatting import (build_announcement, entry_key, format_items, new_entries, note_keys, patch_notes_text, report_text,
                          scrub_mentions, split_post, with_ping)
@@ -58,7 +59,9 @@ class RelayKeeper(discord.Client):
         self.matchboard = MatchBoard(self)
         self.guide_files = gd.GuideFiles(f"{cfg.data_dir}/guides", cfg.mailbox_remote, cfg.ssh_key)
         self.guides = gd.Guides(self.guide_files.path)
+        self.todo = td.Todo(self, td.TodoFiles(f"{cfg.data_dir}/todo", cfg.mailbox_remote, cfg.ssh_key))
         register_commands(self)
+        td.register(self, self.tree, self.todo)
 
     # -- lifecycle ----------------------------------------------------------
     async def setup_hook(self) -> None:
@@ -75,7 +78,8 @@ class RelayKeeper(discord.Client):
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
         await self.adopt_old_posts()
-        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop, self.guides_loop):
+        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop, self.guides_loop,
+                     self.todo_loop):
             if not loop.is_running():
                 loop.start()
 
@@ -276,6 +280,21 @@ class RelayKeeper(discord.Client):
         except Exception as e:  # keep the loop alive; report a repeating problem only once
             if self.health.get("guides", "ok").startswith("ok"):
                 await self.report("guides", e)
+
+    # -- the owner's private checklist (todo.py) ----------------------------
+    @tasks.loop(seconds=60)
+    async def todo_loop(self) -> None:
+        failed = None
+        for step in (lambda: self.todo.sync(asyncio.to_thread), lambda: self.todo.morning(utcnow()),
+                     lambda: self.todo.reminders(utcnow())):
+            try:  # one by one: with GitHub down, the DMs still go out from the last copy
+                await step()
+            except Exception as e:  # keep the loop alive; report a repeating problem only once
+                failed = failed or e
+        if failed is None:
+            self.ok("todo")
+        elif self.health.get("todo", "ok").startswith("ok"):
+            await self.report("todo", failed)
 
     # -- mailbox: server actions requested by threads -----------------------
     async def process_ops(self) -> int:
