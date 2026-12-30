@@ -26,6 +26,7 @@ main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
 | `/patchnotes [LIVE/DEV]` | Notes of the current build (DEV for the DEV Tester role only). |
 | `/status` | Current LIVE build (and DEV for the DEV Tester role), launcher date. |
 | `/bot channel`, `/bot health`, `/bot test` | Manage-server only: pick where each kind of post goes, see loop health, post a test. |
+| `/todo add`, `/todo list`, `/todo done` | The server owner's private checklist (`relay_bot/todo.py`). Only the owner can use it and only they see the answers. A DM at 8:05 AM ET lists what is due and what is open, and an item with a time gets a DM at that time. The checklist itself is in a private web app: a scheduled job copies data both ways through the mailbox branches `todo-list` (written by the job) and `todo-adds` (written by the bot). |
 
 The bot never pings anyone except Ryan (the server owner) on update posts, and
 it strips `@everyone`, `@here` and mentions from thread text.
