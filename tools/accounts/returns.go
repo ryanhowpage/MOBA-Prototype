@@ -24,18 +24,8 @@ func (s *service) returnCredits(p purchase) int {
 // returnable is the purchases a player can still return.
 func (s *service) returnable(q queryAll, account, channel string) (map[string]purchase, map[string]int64, error) {
 	found, until := map[string]purchase{}, map[string]int64{}
-	match, e := currentMatch(q, account, channel)
-	if e != nil || match.id != "" {
-		return found, until, e
-	}
-	s.social.mu.Lock()
-	here := s.social.presence[account]
-	s.social.mu.Unlock()
-	if here.channel == channel && here.Status == "match" && here.online(s.now().Unix()) {
-		return found, until, nil
-	}
 	keep := int64(s.prog.Store.ReturnDays) * 86400
-	e = rowsOf(q, func(r *sql.Rows) error {
+	e := rowsOf(q, func(r *sql.Rows) error {
 		var p purchase
 		var paid int64
 		if e := r.Scan(&p.ID, &p.Item, &p.Cents, &p.Back, &paid); e != nil {
@@ -48,6 +38,19 @@ func (s *service) returnable(q queryAll, account, channel string) (map[string]pu
 		return nil
 	}, "SELECT id,item,cents,back,paid_at FROM purchases WHERE account_id=? AND channel=? AND state='paid' AND worn=0 AND paid_at>? AND EXISTS(SELECT 1 FROM owned_items o WHERE o.account_id=purchases.account_id AND o.channel=purchases.channel AND o.kind='skin' AND o.item=purchases.item)", account, channel, s.now().Unix()-keep)
 	return found, until, e
+}
+
+// playing is true while the player is in an online match: which skin they wear
+// is only known once it ends.
+func (s *service) playing(q queryOne, account, channel string) (bool, error) {
+	match, e := currentMatch(q, account, channel)
+	if e != nil || match.id != "" {
+		return true, e
+	}
+	s.social.mu.Lock()
+	defer s.social.mu.Unlock()
+	here := s.social.presence[account]
+	return here.channel == channel && here.Status == "match" && here.online(s.now().Unix()), nil
 }
 
 // returnsOf is what the game shows: how many Credits each skin pays, until when.
@@ -75,6 +78,13 @@ func (s *service) returnSkin(w http.ResponseWriter, r *http.Request) error {
 	lock.Lock()
 	defer lock.Unlock()
 	return s.change(w, r, func(tx *sql.Tx, a account, channel string) error {
+		busy, e := s.playing(tx, a.ID, channel)
+		if e != nil {
+			return e
+		}
+		if busy {
+			return fail(409, "no_return", "You can return a skin once your match is over.")
+		}
 		found, _, e := s.returnable(tx, a.ID, channel)
 		if e != nil {
 			return e
