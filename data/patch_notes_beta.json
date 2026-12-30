@@ -8,6 +8,7 @@
 			"The Spire Beacon opens where the outer tower stood of the team that has lost more towers, and at mid-lane while both have lost as many. The feed says where 45 s before.",
 			"The Spire Beacon's stronger minion waves now go only to a team that has lost more towers than the other. Anyone who takes it still gets the gold.",
 			"The Spire: a destroyed gate stands again after 3 minutes, so super minions stop and the core towers left are guarded. It pays no gold the second time, and in overtime it stays down.",
+			"Bots on The Spire now spread out the same way on both sides.",
 			"Fixed: Friend chat keeps messages that arrive while it opens and never overwrites a newer draft, and loading earlier messages can be tried again.",
 			"Fixed: A quick charge tap right after an attack reaches the server in order. Leaving a captain draft no longer brings it back later.",
 			"Fixed: Blast Wall uses up Parry and stuns Truss, and units find their way around it on long moves.",
