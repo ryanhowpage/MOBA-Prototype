@@ -546,8 +546,16 @@ static func jump_for(ev: Dictionary, team: int, arrived: bool) -> Dictionary:
 
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary, pose_already_played := false) -> void:
+	var landed := false
 	if ev.has("witnesses"):
-		ev = jump_for(ev, Game.viewer_team(), _event_seen(ev))
+		# In a local match this comes right after the jump, before Vision has
+		# looked again: go by the ground where they stand now.
+		var jumper = ev.get("unit")
+		var arrived := _event_seen(ev)
+		if is_instance_valid(jumper) and not jumper.puppet and not jumper.stealthed:
+			arrived = Game.viewer_sees_landing(jumper.team, jumper.global_position)
+		ev = jump_for(ev, Game.viewer_team(), arrived)
+		landed = arrived
 		if ev.is_empty():
 			return
 	if ev.get("e") == "jump_depart":
@@ -564,7 +572,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			for part in GeyserFx.visible_lines(ev, viewer, caster):
 				AbilityFx.passive(part)
 			return
-	if not _event_seen(ev):
+	if not landed and not _event_seen(ev):
 		# Ordinary blinks announce before moving. Draw only the visible
 		# landing, with no pose, takeoff or direction back into fog.
 		if ev.get("e") == "cast" and ev.get("ak") == "blink" and ev.has("land_x"):
