@@ -2522,6 +2522,10 @@ func rewind_to(state: ReplayState) -> void:
 	_on_effects(state.remaining_effects(), true)
 	for d in state.rubble.values():
 		StructureDebris.restore(self, d)
+	# The Beacon may stand on a fallen tower's spot by now.
+	var beacon := Game.reactor()
+	if beacon != null and beacon.site >= 0:
+		StructureDebris.show_near(get_tree(), beacon.global_position, false)
 	Game.invalidate_walk_obstacles()
 	if _spec_hud != null and _clips == null:
 		_spec_hud.rewound()

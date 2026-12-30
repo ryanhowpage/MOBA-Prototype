@@ -117,6 +117,26 @@ func _doors() -> void:
 		foe.global_position = inside
 		TeamDoors.stop(foe, out)
 		_check(absf(foe.global_position.x) < absf(mid.x), "%s: a long step can't skip it" % name)
+		# Sent into the door itself, from all over the map: up to its face.
+		var spot := Vector3(mid.x - signf(mid.x) * 0.1, 0, mid.y)
+		var sent := 0
+		var stuck := PackedStringArray()
+		for x in range(-28, 29, 14):
+			for z in range(-18, 19, 9):
+				var from := Vector3(x, 0, z)
+				if not Game.spot_clear(from, foe.radius + 0.1):
+					continue
+				sent += 1
+				foe.global_position = from
+				foe._route_goal = Vector3.INF
+				foe._route_point = null
+				for i in 3000:
+					foe._move_toward(spot, STEP)
+					if Game.flat_dist(foe.global_position, spot) < Game.walls.half + foe.radius + 0.1:
+						break
+				if Game.flat_dist(foe.global_position, spot) >= Game.walls.half + foe.radius + 0.1:
+					stuck.append(str(from))
+		_check(sent > 10 and stuck.is_empty(), "%s: enemies sent into it from %d spots walk up to its face (stuck: %s)" % [name, sent, ", ".join(stuck)])
 	_check(SightBlockers.current().can_see_point(Vector2(-31, -13.5), Vector2(-36, -13.5), 0.1), "a door doesn't block sight")
 	var m := Minion.new()
 	m.configure("melee", Game.TEAM_RED)

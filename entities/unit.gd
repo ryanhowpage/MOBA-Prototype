@@ -1706,7 +1706,8 @@ func _on_death(_killer) -> void:
 # -------------------------------------------------------------- movement
 
 func walk_destination(point: Vector3) -> Vector3:
-	return Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
+	var goal: Vector3 = Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
+	return goal if Game.team_doors.is_empty() else TeamDoors.goal_outside(team, goal, radius)
 
 
 ## One step of walking to `target`, held at any door closed to this team.
@@ -1722,6 +1723,8 @@ func _move_toward(target: Vector3, delta: float) -> void:
 func _walk_step(target: Vector3, delta: float) -> void:
 	# A spot inside a rock is reached at the rock's edge.
 	target = Game.push_out_of_rocks(target, radius, global_position)
+	if not Game.team_doors.is_empty():
+		target = TeamDoors.goal_outside(team, target, radius)
 	# A lane waypoint can move behind the wall during a detour. Keep
 	# following the chosen side while the original order is unchanged.
 	if not _blast_path.is_empty():

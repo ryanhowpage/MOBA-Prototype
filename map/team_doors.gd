@@ -66,6 +66,23 @@ static func stop(unit, from = null) -> void:
 		unit.global_position = Vector3(p.x, unit.global_position.y, p.y)
 
 
+## `p` (where a unit of `team` wants to walk), moved out of any door closed to
+## it, to the side of the door it is on. A spot inside one can't be reached, and
+## the way there would be a straight line into the first wall.
+static func goal_outside(team: int, p: Vector3, radius: float) -> Vector3:
+	var q := Vector2(p.x, p.z)
+	var reach: float = Game.walls.half + radius + 0.02
+	for d in Game.team_doors:
+		if d.team == team:
+			continue
+		var on := Geometry2D.get_closest_point_to_segment(q, d.a, d.b)
+		if q.distance_to(on) >= reach:
+			continue
+		var side: Vector2 = (d.b - d.a).normalized().orthogonal()
+		q = on + side * (reach if (q - on).dot(side) >= 0.0 else -reach)
+	return Vector3(q.x, p.y, q.y)
+
+
 ## True if a unit of `team` standing at `p` (`radius` wide) is clear of every
 ## door closed to it.
 static func clear(team: int, p: Vector2, radius: float) -> bool:

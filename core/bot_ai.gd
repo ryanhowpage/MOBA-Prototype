@@ -6149,7 +6149,7 @@ func _tower_detour(dest: Vector3) -> Vector3:
 		if Game.flat_dist(me, p) < 1.0 or _seg_dist(c, me, p) < r - 0.3:
 			continue
 		var clear: bool = _seg_dist(c, p, dest) >= r - 0.3
-		if not clear and Game.flat_dist(p, dest) > Game.flat_dist(me, dest) - 0.5:
+		if not clear and Game.flat_dist(p, dest) > Game.flat_dist(me, dest) - 0.1:
 			continue
 		var cost: float = Game.flat_dist(me, p) + Game.flat_dist(p, dest) if clear else Game.flat_dist(p, dest)
 		if (clear and not best_clear) or (clear == best_clear and cost < best_cost):

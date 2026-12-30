@@ -142,6 +142,23 @@ func _run() -> void:
 		steps += 1
 	_check(moved and legs_ok, "each step goes on around the tower without entering its reach")
 	_check(steps < 20 and bot._seg_dist(c, at, home) >= r - 0.3, "in %d steps it has a clear line home" % steps)
+	# From off the middle too, where some steps round gain only a little.
+	var cut := PackedStringArray()
+	for deg in range(-90, 91, 3):
+		for past in [0.2, 0.6, 1.2, 2.0, 3.0]:
+			var start: Vector3 = c + back.rotated(Vector3.UP, deg_to_rad(deg)) * (r + past)
+			if Game.flat_dist(Game.clamp_to_map(start), start) > 0.01:
+				continue
+			at = start
+			for i in 20:
+				_put(me, at)
+				w = bot._tower_detour(home)
+				if w == home:
+					break
+				at = w
+			if bot._seg_dist(c, at, at.move_toward(home, 6.0)) < r - 0.3:
+				cut.append("%d° %.1f m" % [deg, past])
+	_check(cut.is_empty(), "from any side of the tower it never gives up the way round (gave up from: %s)" % ", ".join(cut))
 	_put(me, Game.push_out_of_rocks(c + back * (r * 0.5), me.radius))
 	await _frames(2)
 	_check(bot._tower_detour(home) == home, "inside the reach, it takes its usual way home (the quickest way out)")
