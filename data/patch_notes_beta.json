@@ -2,6 +2,10 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, a Salvor hook that meets halfway, one fixed ride speed for Slingshot Corridor, and more time in Voyager select","notes":[
+			"Fixed: Friend chat keeps messages that arrive while it opens and never overwrites a newer draft, and loading earlier messages can be tried again.",
+			"Fixed: A quick charge tap right after an attack reaches the server in order. Leaving a captain draft no longer brings it back later.",
+			"Fixed: Blast Wall uses up Parry and stuns Truss, and units find their way around it on long moves.",
+			"Fixed: Momentum Shot, piercing shots, Snag, Truss's turret bolts, Jump Drive, Zerus's Residue and Summit's Top of the World skin show their effects correctly.",
 			"Astronaut: Slingshot Corridor now carries every rider at a fixed 13 m/s (was 3 times the rider's own move speed). Boots, slows and speed boosts no longer change the ride.",
 			"Glass: Phase Knife deals 65 / 85 / 105 / 125 (+70% KIN) kinetic damage plus 10% of the target's missing health (was 55 / 75 / 95 / 115, +60% KIN and 8%).",
 			"Glass: Slipstream's cooldown is 9 / 8 / 7 / 6 s (was 10 / 9 / 8 / 7).",

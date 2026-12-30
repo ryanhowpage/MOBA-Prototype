@@ -1916,8 +1916,10 @@ func _plan_blast_path(a: Vector2, dir: Vector2, distance: float) -> void:
 	var finish := end
 	if grid.is_point_solid(end):
 		var closest := INF
-		for x in range(end.x - 3, end.x + 4):
-			for y in range(end.y - 3, end.y + 4):
+		# A long order can put the intermediate goal deep inside a blocker.
+		var span := PAD.x if distance > REACH else 3
+		for x in range(end.x - span, end.x + span + 1):
+			for y in range(end.y - span, end.y + span + 1):
 				var cell := Vector2i(x, y)
 				var dist := grid.get_point_position(cell).distance_squared_to(goal)
 				if dist < closest and not grid.is_point_solid(cell):

@@ -54,6 +54,7 @@ var _reflected := false
 const EVERY := 99
 var hits := 1
 var talent_pierce := false
+var voyager_targets_only := false
 var _fetch_partner: WeakRef
 
 
@@ -70,6 +71,10 @@ func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: Abil
 	width = w
 	if ab != null:
 		hits = EVERY if ab.pierce or ab.kind == "wave" else maxi(ab.max_hits, 1)
+		# Double Snag grants another recast, not another impact.
+		if ab.kind == "snag":
+			hits = 1
+		voyager_targets_only = ab.kind in ["grapple", "hitch_chain", "blood_trail"] or ab.hook_lunge > 0.0
 		talent_pierce = hits > 1 and _pierces_by_talent(c, ab)
 	if ab != null and ab.display_name == "Winch Line":
 		var ally = LoreBondsA.fetch_target(c)

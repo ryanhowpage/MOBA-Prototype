@@ -523,6 +523,32 @@ static var _streak_cache := {}
 
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).
 static func passive(ev: Dictionary) -> void:
+	if FxDirector.impact_only(ev):
+		var target = ev.get("tgt")
+		var at := Vector3(ev.x, 0.0, ev.z)
+		if _ok(target) and target.alive:
+			if not viewer_sees(target):
+				return
+			at = target.global_position
+		var impact := spawn_root(at, 1.4)
+		if impact == null:
+			return
+		var recipe := FxCatalog.recipe(FxCatalog.passive_key(ev.st, ev.pe))
+		var size := _scale(target) if _ok(target) else 1.0
+		match ev.pe:
+			"decoy_feedback":
+				FxKit.script_for(recipe).feedback(impact, size)
+				SkinKit.painting = null
+			"route_toll":
+				flash(impact, Vector3.UP * size, recipe.color, 0.7 * size, 0.2)
+				burst(impact, Vector3.UP * size, recipe, 0.4)
+				shock_ring(impact, Vector3.UP * 0.06, recipe.accent, 0.8 * size, 0.3, 0.06)
+			"image_pop":
+				var kit := FxKit.for_rec(recipe)
+				if kit == null or not kit.struck(ev, null, target, impact, recipe):
+					flash(impact, Vector3.UP, recipe.color, 1.2, 0.25)
+					burst(impact, Vector3.UP, recipe, 1.0)
+		return
 	if EpochFx.on_passive(ev, null):
 		return
 	var u = ev.get("unit")
@@ -787,29 +813,6 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			root.queue_free()
 			heal_cue(u, rec, t, 0.6)
 			return true
-		"decoy_feedback":
-			# Mirage's Feedback ticks on whoever hit the decoy: a lick of glare.
-			root.queue_free()
-			if viewer_sees(t):
-				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.8)
-				if g != null:
-					FxKit.script_for(rec).feedback(g, _scale(t))
-					SkinKit.painting = null
-			return true
-		"route_toll":
-			# Meridian's Toll ticks on the enemy, not on the Voyager (who may be
-			# far away): a small spark on whoever paid.
-			root.queue_free()
-			if _ok(t):
-				var tsc := _scale(t)
-				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * tsc, 0), 0.8)
-				if hit != null:
-					flash(hit, Vector3.ZERO, rec.color, 0.7 * tsc, 0.2)
-					burst(hit, Vector3.ZERO, rec, 0.4)
-				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.6)
-				if g != null:
-					shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
-			return true
 		"shield_allies":
 			# The kit's cast() and help() are the whole picture.
 			return true
@@ -877,15 +880,6 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 					shock_ring(g, Vector3.ZERO, rec.accent, 0.9, 0.35, 0.05)
 			if pe == "image_swap":
 				nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 0.9 * sc, 0.35)
-			return true
-		"image_pop":
-			# An attack wasted on the afterimage: it shatters into streaks.
-			if _ok(t):
-				var hit := spawn_root(t.global_position + Vector3(0, 1.0, 0), 0.8)
-				if hit != null:
-					flash(hit, Vector3.ZERO, rec.color, 1.2, 0.25)
-					burst(hit, Vector3.ZERO, rec, 1.0)
-			root.queue_free()
 			return true
 		"spellblade":
 			# Fixation charges: violet glass crawls up the arm in a quick spiral

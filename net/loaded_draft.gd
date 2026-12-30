@@ -96,15 +96,20 @@ func open(want: String, account: String, bots: bool) -> String:
 	if not server.is_inside_tree():
 		return NO_ANSWER
 	var answer = JSON.parse_string(str(reply.get("body", "")))
-	if not answer is Dictionary or int(reply.get("code", 0)) != 200:
+	if int(reply.get("code", 0)) != 200:
 		return str(answer.get("message", NO_ANSWER)) if answer is Dictionary else NO_ANSWER
 	# Someone may have sat down, or loaded a draft, in the meantime.
 	why = refusal(want, account)
-	if why != "" or is_loaded():
+	if is_loaded() and code == want:
 		return why
-	var lineup := read(answer)
+	var lineup: Array[Dictionary] = []
+	if why == "" and answer is Dictionary:
+		lineup = read(answer)
 	if lineup.is_empty():
-		return NO_VOYAGER
+		_tell(want, account, {"over": true})
+		if why != "":
+			return why
+		return NO_VOYAGER if answer is Dictionary else NO_ANSWER
 	code = want
 	sides = lineup
 	best = int(answer.best)

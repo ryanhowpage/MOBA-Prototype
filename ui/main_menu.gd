@@ -1576,7 +1576,6 @@ func _fail(message: String) -> void:
 	var for_draft := _draft_join != ""
 	_cancel_connect()
 	if for_draft:
-		draft_code = ""
 		if is_instance_valid(screen):
 			screen.not_connected(message)
 		return
@@ -1589,6 +1588,8 @@ func _cancel_connect() -> void:
 	_connect_left = -1.0
 	_host_wait_left = -1.0
 	_draft_screen = null
+	if _draft_join != "":
+		draft_code = ""
 	_draft_join = ""
 	if _net != null:
 		_net.leave()

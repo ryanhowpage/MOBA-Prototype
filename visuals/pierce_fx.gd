@@ -160,17 +160,24 @@ static func burst(at: Vector3, dir: Vector3, rec: Dictionary, w: float) -> void:
 ## the viewer can see. Looks only: online the server decides who is hit.
 class Punch extends Node:
 	var rec: Dictionary
-	var _was := Vector3.INF
+	var _was: Vector3
 	var _through := {}
+
+	func _ready() -> void:
+		var shot := get_parent() as Skillshot
+		_was = shot.global_position - shot.dir * shot._traveled
 
 	func _process(_delta: float) -> void:
 		var shot := get_parent() as Skillshot
 		if shot == null or shot.is_queued_for_deletion():
 			return
 		var now := shot.global_position
-		var from := now if _was == Vector3.INF else _was
+		var from := _was
 		_was = now
+		var crossed := []
 		for e in Game.enemies_of(shot.team):
+			if shot.voyager_targets_only and not e.is_champion:
+				continue
 			if e.is_structure or e.is_ward or _through.has(e.get_instance_id()):
 				continue
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
@@ -181,6 +188,10 @@ class Punch extends Node:
 			# Behind its middle now, and it was not a frame ago.
 			if past < 0.0 or past > from.distance_to(now) + 0.3 or (to + shot.dir * past).length() > shot.width * 0.5 + e.radius:
 				continue
+			crossed.append(e)
+		if crossed.size() > 1:
+			crossed.sort_custom(func(a, b): return (a.global_position - b.global_position).dot(shot.dir) < 0.0)
+		for e in crossed:
 			_through[e.get_instance_id()] = true
 			if _through.size() >= shot.hits and shot.hits < Skillshot.EVERY:
 				return

@@ -279,6 +279,9 @@ func _pay(o: ShopOffer) -> void:
 			_show_state()
 		return
 	_prompt.show_waiting(order.url)
+	# Reopening PayPal can return the same order. Its poll is still running.
+	if _paying == order.id:
+		return
 	_paying = order.id
 	var ends := Time.get_ticks_msec() + int(PAY_WAIT * 1000)
 	while _paying == order.id and Time.get_ticks_msec() < ends:
