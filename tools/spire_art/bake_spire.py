@@ -11,8 +11,11 @@ frost.png   Where frost and snow lie on the deck, 10 pixels a meter over the
 clouds.png  A tiling bank of cloud for the cloud sea below.
 
 The numbers in LAYOUT copy map/lane_map.gd and map/terrain.gd: bake again when
-the deck, the base plazas or the cover blocks move. Everything is pure noise
-from a fixed seed, so the same numbers give the same pictures.
+the deck, the lane, the base plazas or the cover blocks move. Everything is
+pure noise from a fixed seed, so the same numbers give the same pictures.
+
+frost_range.png is the Practice Range's own copy, from when it shared The
+Spire's deck (35 m wide with a straight lane). Nothing bakes it any more.
 """
 import sys
 from pathlib import Path
@@ -21,14 +24,23 @@ import numpy as np
 from PIL import Image
 
 LAYOUT = {
-    "deck_half": (65.6, 17.5),   # Game.MAP_HALF_X, MAP_HALF_Z
+    "deck_half": (65.6, 22.0),   # LaneMap.HALF
     "rim": 1.5,                  # Terrain.RIM_INSET + RIM_THICK
     "inset": 0.5,                # Terrain.RIM_INSET
     "base_x": 50.4,              # LaneMap.CORE_X
     "plaza": 15.2,               # LaneMap.BASE_PLAZA_RADIUS
     "lane_half": 3.5,
-    # LaneMap.COVER_BLOCKS as center x, z and half size, grown by half a wall.
-    "cover": [(-9.5, 9.0, 2.4, 1.7), (-25.0, 13.5, 2.0, 1.6)],
+    # LaneMap.LANE_HALF from blue's fountain; red's half is it turned round.
+    "lane": [(-58.1, 0), (-35.0, 0), (-32.3, 0.7), (-30.4, 2.4), (-24.6, 9.4), (-22.0, 11.0), (-9.5, 11.0), (-7.0, 9.6)],
+    # LaneMap.cover_blocks on blue's half; red's are them turned round.
+    "cover": [
+        [(-24.5, -1.5), (-19.0, 5.0), (-10.5, 5.0), (-6.5, 0.0), (-9.5, -3.2), (-23.0, -3.2)],
+        [(-9.0, -16.5), (-5.5, -16.5), (-5.5, -9.0), (-9.0, -9.0)],
+        [(-25.0, -18.5), (-21.5, -18.5), (-21.5, -14.6), (-25.0, -14.6)],
+        [(-23.0, 17.2), (-18.5, 17.2), (-18.5, 19.6), (-23.0, 19.6)],
+        [(-33.0, -7.6), (-27.8, -7.6), (-27.8, -5.6), (-33.0, -5.6)],
+    ],
+    "wall_half": 0.4,            # half of BaseWalls.THICKNESS, round the blocks
 }
 WIND = np.array([0.9457, 0.3251])  # SpireShaders.WIND_GLSL
 PER_M = 10
@@ -51,6 +63,23 @@ def step(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def turned(pts):
+    return [(-x, -z) for x, z in pts]
+
+
+def edge_distance(px, pz, pts, closed):
+    """Distance to the polyline `pts`; inside a closed one it is negative."""
+    best = np.full(px.shape, np.inf)
+    inside = np.zeros(px.shape, bool)
+    for (ax, az), (bx, bz) in zip(pts, pts[1:] + (pts[:1] if closed else [])):
+        dx, dz = bx - ax, bz - az
+        t = np.clip(((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz), 0, 1)
+        best = np.minimum(best, np.hypot(px - ax - t * dx, pz - az - t * dz))
+        if closed and az != bz:
+            inside ^= ((az > pz) != (bz > pz)) & (px < dx * (pz - az) / dz + ax)
+    return np.where(inside, -best, best) if closed else best
+
+
 def frost():
     hx, hz = LAYOUT["deck_half"]
     ex, ez = hx + LAYOUT["rim"], hz + LAYOUT["rim"]
@@ -65,19 +94,16 @@ def frost():
     # Snow banked along the rim wall and trailing off behind the cover blocks.
     wall = np.minimum(hx + LAYOUT["inset"] - abs(px), hz + LAYOUT["inset"] - abs(pz))
     drift = 1 - step(0, 2.6, wall + (n2 - 0.5) * 2.4)
-    for cx, cz, bx, bz in LAYOUT["cover"]:
-        for sx in (1, -1):
-            for sz in (1, -1):
-                rx, rz = px - cx * sx, pz - cz * sz
-                tail = np.clip(rx * WIND[0] + rz * WIND[1] - 0.8, 0, 4.6)
-                dx = abs(rx - WIND[0] * tail) - bx * (1 - tail * 0.17)
-                dz = abs(rz - WIND[1] * tail) - bz * (1 - tail * 0.17)
-                d = np.hypot(np.maximum(dx, 0), np.maximum(dz, 0)) + np.minimum(np.maximum(dx, dz), 0)
-                lee = (1 - step(-0.1, 1.2, d + (n2 - 0.5) * 2.2 + crumb)) * (1 - tail * 0.11)
-                drift = np.maximum(drift, lee)
+    for poly in LAYOUT["cover"] + [turned(p) for p in LAYOUT["cover"]]:
+        # The block dragged down the wind, thinning out as it goes.
+        for tail in np.linspace(0, 4.6, 12):
+            d = edge_distance(px - WIND[0] * tail, pz - WIND[1] * tail, poly, True) - LAYOUT["wall_half"] + tail * 0.3
+            lee = (1 - step(-0.1, 1.2, d + (n2 - 0.5) * 2.2 + crumb)) * (1 - tail * 0.11)
+            drift = np.maximum(drift, lee)
     base = np.minimum(np.hypot(px - LAYOUT["base_x"], pz), np.hypot(px + LAYOUT["base_x"], pz))
     heated = 1 - step(LAYOUT["plaza"] - 4, LAYOUT["plaza"] + 0.5, base)
-    lane = 1 - step(LAYOUT["lane_half"], LAYOUT["lane_half"] + 3, abs(pz))
+    path = LAYOUT["lane"] + turned(LAYOUT["lane"])[::-1]
+    lane = 1 - step(LAYOUT["lane_half"], LAYOUT["lane_half"] + 3, edge_distance(px, pz, path, False))
     amount = np.clip(flow + crumb * 0.16 + drift * 0.36 - heated * 0.8 - 0.2 * lane, 0, 1)
     sz_, sx_ = np.gradient(flow, 1 / PER_M)
     out = np.stack([amount, 0.5 + np.clip(sx_, -0.5, 0.5), 0.5 + np.clip(sz_, -0.5, 0.5)], axis=-1)

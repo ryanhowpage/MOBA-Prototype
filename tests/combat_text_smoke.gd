@@ -245,7 +245,7 @@ func _check_match() -> void:
 	_check(ct._popups.size() == 0, "numbers fade away")
 
 	print("\n== Network")
-	var target := _minion(Game.TEAM_RED, Vector3(6, 0, 30))
+	var target := _minion(Game.TEAM_RED, Vector3(4, 0, 30)) # short of the brush at x = 5.5
 	await _frames()
 	var buf := PackedInt32Array()
 	CombatText.pack(buf, CombatText.KIND_DAMAGE, Unit.DMG_ENERGY, 0, 5, 42.0, target.global_position)

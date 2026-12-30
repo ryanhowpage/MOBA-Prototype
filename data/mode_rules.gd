@@ -55,6 +55,11 @@ extends Resource
 ## Extra gold every Voyager starts with, on top of ShopRules.starting_gold.
 @export var starting_gold_bonus := 0
 
+## Seconds after a gate falls until it stands again, at full health and worth
+## no gold, so super minions stop and the core towers left are guarded again.
+## 0: gates stay down. Never during overtime.
+@export var gate_rebuild_seconds := 0.0
+
 @export_group("Waves")
 ## Extra lane minions in each wave, by team size (index 0 unused, 1 = 1v1,
 ## and so on; sizes past the end use the last entry). The extras alternate

@@ -88,7 +88,7 @@ func _draw() -> void:
 	for i in list.size():
 		var e: Dictionary = list[i]
 		var y := 22.0 + i * ROW_H + 13.0
-		var col := Game.team_color(int(e["side"])).lightened(0.25) if str(e.get("kind")) == "camp" and Game.is_team(int(e.get("side", -1))) \
+		var col := Game.team_color(int(e["side"])).lightened(0.25) if str(e.get("kind")) in ["camp", "lane_gate"] and Game.is_team(int(e.get("side", -1))) \
 			else ThreeLaneMap.PIT_GLOW.lightened(0.3)
 		_text(font, Vector2(10, y), ObjectiveTimers.label(e, champ.team), 13, col, HORIZONTAL_ALIGNMENT_LEFT)
 		var left := float(e["at"]) - Game.match_time

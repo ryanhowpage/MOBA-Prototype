@@ -1271,15 +1271,21 @@ func _process(_delta: float) -> void:
 		_recall.value = champ.channel_time - champ.channel_left
 
 
+func _on_gate_rebuilt(t: int) -> void:
+	notice(LaneGate.rebuilt_notice(t), Game.team_color(t))
+
+
 ## 5v5: announce Salvage drone events in the feed.
 func _connect_team_systems() -> void:
 	# The capture objective (The Delta's Reactor, The Spire's Beacon). Offline
 	# only: online the server sends these lines as notices.
 	var reactor := Game.reactor()
 	if reactor != null and not reactor.visual_only:
-		reactor.opened.connect(func(): notice(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
-		reactor.captured.connect(func(t): notice(CaptureReactor.capture_notice(t, reactor.rules), Game.team_color(t)))
-		reactor.opening_soon.connect(func(): notice(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
+		reactor.opened.connect(func(): notice(CaptureReactor.open_notice(reactor.rules, reactor.site), ThreeLaneMap.PIT_GLOW))
+		reactor.captured.connect(func(t): notice(CaptureReactor.capture_notice(t, reactor.rules, reactor.waves_left[t] > 0), Game.team_color(t)))
+		reactor.opening_soon.connect(func(): notice(CaptureReactor.soon_notice(reactor.rules, reactor.site), ThreeLaneMap.PIT_GLOW))
+	if not Game.gate_rebuilt.is_connected(_on_gate_rebuilt):
+		Game.gate_rebuilt.connect(_on_gate_rebuilt)
 	var ts = Game.team_systems
 	if ts == null:
 		return

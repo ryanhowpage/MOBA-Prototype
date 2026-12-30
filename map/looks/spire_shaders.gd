@@ -20,8 +20,8 @@ vec3 face_detail(vec3 wp, vec3 n) {
 }
 """
 
-## The deck: two rows of long hull plates each side of the lane with a riveted
-## girder between them and a drain channel along the lane. Frost lies in long
+## The deck: rows of long hull plates running the length of the map with a
+## riveted girder between them. Frost lies in long
 ## streaks down the wind, snow banks up along the rim wall and in the lee of
 ## the cover blocks, and the heated base plazas stay bare inside their team
 ## ring.
@@ -39,6 +39,7 @@ uniform vec2 red_base = vec2(50.0, 0.0);
 uniform float plaza_radius = 15.0;
 // Half-extents of the walkable deck in x and z.
 uniform vec2 deck_half = vec2(65.6, 17.5);
+// Half the straight lane's width, or below 0 when the lane bends.
 uniform float lane_half = 3.5;
 // How much frost lies where, and its slope (tools/spire_art/bake_spire.py).
 uniform sampler2D frost_map : hint_default_black, filter_linear_mipmap, repeat_disable;
@@ -70,10 +71,14 @@ void fragment() {
 		z0 = 12.05;
 		z1 = 15.2;
 		if (a.y > 15.2) { z0 = 15.2; z1 = 19.2; off = 0.5; row = 5.0; }
+		if (a.y > 19.2) { z0 = 19.2; z1 = 24.0; off = 0.0; row = 7.0; }
 	} else if (a.y > 11.35) {
 		len = 5.6; z0 = 11.35; z1 = 12.05; row = 3.0;
 	} else if (a.y > 8.2) {
 		z0 = 8.2; z1 = 11.35; off = 0.5; row = 2.0;
+	} else if (lane_half < 0.0) {
+		// No straight lane down the middle: plate it over in two rows.
+		if (a.y < 4.1) { z0 = 0.0; z1 = 4.1; off = 0.5; row = 6.0; } else { z0 = 4.1; }
 	}
 	float qx = a.x / len + off;
 	vec2 cell = vec2(floor(qx) * sign(p.x), row * sign(p.y));
@@ -119,15 +124,6 @@ void fragment() {
 	col = mix(col, seam_col, bolt * 0.75);
 	col = mix(col, seam_col, seam * 0.9);
 
-	// Drain channel along the lane: a dark trough with rungs.
-	float ditch = (1.0 - aa_step(lane_half + 1.02, a.y));
-	float rung = aa_soft_line(0.06, 0.1, abs(fract(a.x / 0.7) - 0.5) * 0.7);
-	rung = mix(0.2, rung, aa_detail(p, 1.0 / 0.7));
-	vec3 trough = mix(seam_col, hull_col * 0.6, rung * 0.8);
-	col = mix(col, trough, ditch);
-	slope *= 1.0 - ditch;
-	seam *= 1.0 - ditch;
-
 	// Broad tone and brushed wear.
 	vec3 dt = ml_plane(p * 1.3 + h * 17.0);
 	col *= dt.x;
@@ -171,7 +167,9 @@ void fragment() {
 
 ## The lane: pale plating worn smooth down the middle by the waves, tread
 ## plates down both sides, frost only in the corners, and the team strips in a
-## dark curb along each edge.
+## dark curb along each edge, with a drain channel outside it. The mesh
+## (SpireLook.lane_mesh) follows the lane round its bends: UV is meters along
+## it from the middle and meters across it, TANGENT points along it.
 const LANE := """
 shader_type spatial;
 render_mode shadows_disabled;
@@ -184,19 +182,24 @@ uniform vec3 red_col : source_color;
 uniform vec3 mid_col : source_color;
 uniform float edge_glow = 3.0;
 uniform float half_width = 3.5;
+uniform vec3 trough_col : source_color;
+uniform vec3 trough_seam : source_color;
 uniform sampler2D frost_map : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform vec2 frost_size = vec2(134.2, 38.0);
 varying vec3 world_pos;
+varying vec2 heading;
 #NOISE
 #AA
 #DETAIL
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	heading = TANGENT.xz;
 }
 
 void fragment() {
-	vec2 w = world_pos.xz;
+	vec2 ground = world_pos.xz;
+	vec2 w = UV;
 	vec2 a = abs(w);
 	float edge = a.y;
 	// Three strips: wide plates in the middle, shorter tread plates outside.
@@ -220,12 +223,12 @@ void fragment() {
 	float bev = aa_smooth(0.05, 0.09, e) * (1.0 - aa_smooth(0.14, 0.2, e));
 	vec2 slope = (ex < ez ? vec2((fx < len * 0.5 ? -1.0 : 1.0) * sign(w.x), 0.0)
 		: vec2(0.0, (side > 0.5 ? -1.0 : 1.0) * sign(w.y))) * bev * 0.4;
-	vec3 dt = ml_plane(w * 1.3);
+	vec3 dt = ml_plane(ground * 1.3);
 	col *= dt.x;
 	col = mix(col, hull_col * 1.25, dt.y * 0.25);
 	col = mix(col, seam_col, seam * 0.8);
 	// Frost creeps in from the curbs.
-	float f = texture(frost_map, w / frost_size + 0.5).r + 0.2;
+	float f = texture(frost_map, ground / frost_size + 0.5).r + 0.2;
 	float frost = smoothstep(0.5, 0.95, f * 0.75 + smoothstep(1.6, half_width, edge) * 0.42);
 	col = mix(col, frost_col, frost * 0.5);
 	// A dark curb along each edge, with the team strip glowing in it.
@@ -237,7 +240,16 @@ void fragment() {
 	float fade = smoothstep(0.0, 6.0, a.x);
 	vec3 glow = team * strip * fade * edge_glow;
 	// Center line so you can read how far the wave has pushed.
-	glow += mid_col * aa_soft_line(0.05, 0.1, a.x) * 0.9;
+	glow += mid_col * aa_soft_line(0.05, 0.1, a.x) * 0.9 * (1.0 - aa_step(half_width, edge));
+	// Drain channel outside the curb: a dark trough with rungs.
+	float ditch = aa_step(half_width, edge);
+	float rung = aa_soft_line(0.06, 0.1, abs(fract(a.x / 0.7) - 0.5) * 0.7);
+	rung = mix(0.2, rung, aa_detail(w, 1.0 / 0.7));
+	col = mix(col, mix(trough_seam, trough_col * 0.6, rung * 0.8) * dt.x, ditch);
+	slope *= 1.0 - ditch;
+	frost *= 1.0 - ditch;
+	vec2 dir = normalize(heading);
+	slope = dir * slope.x + vec2(-dir.y, dir.x) * slope.y;
 	ALBEDO = col;
 	ROUGHNESS = 0.55 + dt.z + frost * 0.2;
 	METALLIC = 0.25 * (1.0 - frost);

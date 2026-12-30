@@ -239,6 +239,9 @@ func _draw() -> void:
 	else:
 		_draw_ground(scale_x)
 	_draw_side_lane()
+	# Doors only one team walks through (The Spire's base walls).
+	for d in Game.team_doors:
+		draw_line(to_map(Vector3(d.a.x, 0, d.a.y)), to_map(Vector3(d.b.x, 0, d.b.y)), Color(Game.team_color(d.team), 0.9), 2.5)
 	_draw_marks(scale_x, pits)
 	if guide_path.size() > 1:
 		_draw_guide()
@@ -322,6 +325,12 @@ func _draw_returns() -> void:
 func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	# Objective pits.
 	var markers := pit_markers(pits)
+	var beacon := Game.reactor()
+	if beacon != null and not beacon.sites.is_empty():
+		# The Spire's Beacon moves, so the painted map doesn't show it.
+		var at := to_map(beacon.global_position)
+		draw_circle(at, beacon.rules.radius * scale_x, Color(ThreeLaneMap.PIT_GLOW, 0.3))
+		_diamond(at, 4.5, ThreeLaneMap.PIT_GLOW.lightened(0.25))
 	for spot in markers:
 		draw_arc(to_map(spot), markers[spot] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
 	# Jungle camps: a mark per camp kind (ui/camp_icons.gd), filled while up.

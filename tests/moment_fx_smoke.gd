@@ -12,6 +12,8 @@ extends Node
 ## 6. An enemy dying or leveling up in the fog of war draws nothing.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var _made: Array = []
 
@@ -89,6 +91,7 @@ func _run() -> void:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	while Game.player == null:
 		await _frames(1)
 	for n in get_tree().current_scene.get_children():

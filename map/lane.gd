@@ -20,6 +20,9 @@ var structures := [[], [], []]
 ## Per team: true once that team's gate on this lane is destroyed, so the
 ## other team's minions spawn stronger here.
 var gate_down := [false, false, false]
+## Per team: match time its fallen gate stands again (0: never;
+## ModeRules.gate_rebuild_seconds, LaneGate.rebuild).
+var gate_back_at := [0.0, 0.0, 0.0]
 ## The two lanes this one was joined from (see joined()); empty for a lane
 ## the map was built with.
 var parts: Array = []

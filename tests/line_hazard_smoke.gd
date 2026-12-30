@@ -13,6 +13,8 @@ extends Node
 ##    a client draws it visual-only (no effect), and fences show to both teams.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var comet
 var magnetar
@@ -109,6 +111,7 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames()
+	OpenDeck.clear()
 	comet = _champ(Game.TEAM_BLUE, "comet.tres")
 	magnetar = _champ(Game.TEAM_BLUE, "magnetar.tres")
 	meridian = _champ(Game.TEAM_BLUE, "meridian.tres")

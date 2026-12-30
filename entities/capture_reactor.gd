@@ -10,6 +10,10 @@ extends Node3D
 ## every Voyager on that team gets gold, its pool gets gold and its next few
 ## minion waves come out stronger.
 ##
+## On The Spire it opens beside the team that is behind, and only that team
+## gets the waves (ReactorRules.opens_by_trailing_team,
+## waves_for_trailing_team_only).
+##
 ## While a captor holds it, enemy units near it are revealed
 ## (ReactorRules.reveal_radius; The Spire's Beacon).
 ##
@@ -36,6 +40,11 @@ var present: Array = []
 var opens_at := 0.0
 ## Last team to capture it (-1 before the first capture).
 var last_captor := -1
+## Which spot it stands on: a team's (`sites`), or -1 for its usual place.
+var site := -1
+## Where it goes for each team that falls behind, by team, and its usual place
+## at -1 (the map fills it; ReactorRules.opens_by_trailing_team).
+var sites := {}
 ## Captures per team this match.
 var captures := [0, 0, 0]
 ## Per team: empowered minion waves still to spawn from a capture.
@@ -94,6 +103,7 @@ func tick(delta: float) -> void:
 			if rules.warning_seconds > 0.0 and _warned_for != opens_at and opens_at > Game.match_time \
 					and opens_at - Game.match_time <= rules.warning_seconds:
 				_warned_for = opens_at
+				_pick_site()
 				opening_soon.emit()
 			if Game.match_time >= opens_at:
 				state = "ready"
@@ -106,6 +116,44 @@ func tick(delta: float) -> void:
 		_reveal_near()
 	if Game.presentation:
 		_refresh_visuals()
+
+
+## Moves to where it opens next (ReactorRules.opens_by_trailing_team).
+func _pick_site() -> void:
+	if rules.opens_by_trailing_team:
+		_move_to(trailing_team())
+
+
+## Stands on `to`'s spot (-1: its usual place). Rubble there makes way for it.
+func _move_to(to: int) -> void:
+	if to == site or not sites.has(to):
+		return
+	if Game.presentation and is_inside_tree():
+		StructureDebris.show_near(get_tree(), global_position, true)
+		StructureDebris.show_near(get_tree(), sites[to], false)
+	site = to
+	global_position = sites[to]
+	if Game.map_info.has("pits"):
+		Game.map_info["pits"]["reactor"] = global_position
+
+
+## Towers `team` has lost, of the ones the map gave it.
+static func towers_lost(team: int) -> int:
+	var info: Dictionary = Game.map_info.get(team, {})
+	var lost := 0
+	# A destroyed tower is freed, and a freed one reads as null.
+	for tower in ([info["outer"], info["inner"]] if info.has("inner") else []) + info.get("core_towers", []):
+		if not is_instance_valid(tower) or not tower.alive:
+			lost += 1
+	return lost
+
+
+## The team that has lost more towers than the other (two-team maps), or -1.
+static func trailing_team() -> int:
+	if Game.team_count != 2:
+		return -1
+	var gap := towers_lost(Game.TEAM_BLUE) - towers_lost(Game.TEAM_RED)
+	return -1 if gap == 0 else (Game.TEAM_BLUE if gap > 0 else Game.TEAM_RED)
 
 
 func _tick_capture(delta: float) -> void:
@@ -171,7 +219,7 @@ func _capture(t: int) -> void:
 	last_captor = t
 	captures[t] += 1
 	charge = [0.0, 0.0, 0.0]
-	waves_left[t] = rules.waves
+	waves_left[t] = rules.waves if not rules.waves_for_trailing_team_only or trailing_team() == t else 0
 	for u in Game.voyagers:
 		if is_instance_valid(u) and u.team == t:
 			Game.award_gold(u, rules.gold_each, false, "reactor")
@@ -223,22 +271,31 @@ func status_text() -> String:
 	return "%s ready\nstand in the ring to capture" % name
 
 
+## "at mid-lane", or "on Blue's side" from a team's spot (`at`, see `site`).
+static func where_text(r: ReactorRules, at := -1) -> String:
+	if Game.is_team(at):
+		return "on %s's side" % Game.team_name(at)
+	return r.where if r != null else "at the center"
+
+
 ## Feed line shortly before it opens.
-static func soon_notice(r: ReactorRules) -> String:
-	return KillFeed.title_case("The %s comes online %s in %d s: group up" % [r.display_name, r.where, int(r.warning_seconds)])
+static func soon_notice(r: ReactorRules, at := -1) -> String:
+	return KillFeed.title_case("The %s comes online %s in %d s: group up" % [r.display_name, where_text(r, at), int(r.warning_seconds)])
 
 
 ## Feed line when it opens.
-static func open_notice(r: ReactorRules = null) -> String:
+static func open_notice(r: ReactorRules = null, at := -1) -> String:
 	var name := r.display_name if r != null else "Reactor"
-	var where := r.where if r != null else "at the center"
+	var where := where_text(r, at)
 	return KillFeed.title_case("The %s is online %s: hold its ring alone to capture it" % [name, where])
 
 
 ## Feed line when `t` captures it.
-## Kept short so it fits on one line of the kill feed.
-static func capture_notice(t: int, r: ReactorRules) -> String:
-	return KillFeed.title_case("%s captured the %s (+%d gold)") % [Game.team_name(t), r.display_name, r.gold_each]
+## Kept short so it fits on one line of the kill feed. `waves`: it also got the
+## stronger waves (said only where not every captor does).
+static func capture_notice(t: int, r: ReactorRules, waves := false) -> String:
+	var extra := ", stronger waves" if waves and r.waves_for_trailing_team_only else ""
+	return KillFeed.title_case("%s captured the %s (+%d gold" + extra + ")") % [Game.team_name(t), r.display_name, r.gold_each]
 
 
 static func _clock(t: float) -> String:
@@ -251,11 +308,12 @@ static func _clock(t: float) -> String:
 ## What a client needs to draw it (sent in the player's private state).
 func state_dict() -> Dictionary:
 	return {"s": state, "c": [snappedf(charge[0], 0.1), snappedf(charge[1], 0.1), snappedf(charge[2], 0.1)],
-		"p": present.duplicate(), "at": opens_at, "last": last_captor}
+		"p": present.duplicate(), "at": opens_at, "last": last_captor, "site": site}
 
 
 func apply_state(d: Dictionary) -> void:
 	var was := state
+	_move_to(int(d.get("site", site)))
 	state = d.get("s", state)
 	# The server's open and capture sounds don't travel; play them here.
 	if visual_only and rules != null and state != was:
