@@ -49,9 +49,10 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 		var spin := Node3D.new()
 		spin.name = "Field"
 		root.add_child(spin)
-		# The field's reach: an amber marker (dashed edge crawling, inward
-		# ticks, motes circling) with the team's lit ring just inside it.
-		NpcCue.marker(spin, field_r, Color(AMBER, 0.8), 10, 0.08, 0.1)
+		# The field's reach in its team's color, so a friendly one never reads as
+		# a warning: a marker (dashed edge crawling, inward ticks, motes
+		# circling) with the team's lit ring just inside it.
+		NpcCue.marker(spin, field_r, Color(team_col, 0.8), 10, 0.08, 0.1)
 		var band := ArtDirection.team_ring(team, team_col, field_r - 0.45)
 		band.position.y = 0.07
 		spin.add_child(band)

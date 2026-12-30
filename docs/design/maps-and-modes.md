@@ -29,7 +29,7 @@ Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark
 | The Delta | Embers, warm light shafts, ripples in coolant puddles and scrap gulls over the jungle |
 | The Spire | Wind streaks, frost, cold light shafts and sky whales in the cloud sea below the deck |
 
-A dashed rim with inward chevrons marks tower range and jungle camps. During Leviathan, Salvage Hauler and Sentinel wind-ups, the fill spreads toward the toothed rim as the hit approaches.
+A dashed rim with inward chevrons marks tower range and jungle camps. A tower's rim shows only while your own living Voyager is within 6 m of it or inside it, online and offline. During Leviathan, Salvage Hauler and Sentinel wind-ups, the fill spreads toward the toothed rim as the hit approaches.
 
 > **Maps and modes.** One client plays every mode. The main menu's **Play** >
 > **Play Vs Bots** shows three map buttons, each with its mode under the name:

@@ -11,6 +11,8 @@ extends Node3D
 ## The most signs on one side; the first in the list win.
 const PER_SIDE := 4
 const SIZE := 0.80
+## Minions get smaller signs, so a marked wave doesn't bury the Voyagers in it.
+const MINION_SIZE := 0.55
 const STEP := Vector2(0.76, 0.76)
 ## How far they hang toward the camera, clear of raised arms and weapons.
 const NEAR := 1.1
@@ -77,9 +79,10 @@ func _process(delta: float) -> void:
 	var eye := cam.global_position
 	var base: Vector3 = unit.global_position + Vector3(0, minf(1.25 * sc, top - 1.25), 0)
 	var any := false
+	var share := MINION_SIZE if unit is Minion else 1.0
 	for key in _signs:
 		var s: Sign = _signs[key]
-		s.step(delta, sc, 0.82 if _count[s.side] > 2 else 1.0)
+		s.step(delta, sc, (0.82 if _count[s.side] > 2 else 1.0) * share)
 		if s.visible:
 			# Along the screen's axes, so they line up beside the body whichever
 			# way it turns, then straight toward the camera.

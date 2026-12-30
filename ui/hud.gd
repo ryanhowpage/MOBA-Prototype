@@ -123,9 +123,15 @@ const FEED_WIDTH := 404.0
 const CHAT_HEIGHT := 280.0
 ## Narrowest the announcements get to stay clear of the controls reminder.
 const FEED_MIN_WIDTH := 320.0
-## Where the middle of the announcements sits, as a share of the window's
-## height from the top (the upper third).
+## Width of the announcements right under the score bar, where the longest
+## objective line fits on one row.
+const FEED_WIDE := 620.0
+## Where the middle of the announcements sits when the window is too narrow for
+## them under the score bar, as a share of its height from the top.
 const FEED_CENTER_Y := 0.3
+## A card right under the score bar (the tutorial's lesson): the announcements
+## go below it. Whoever sets it calls _place_feed when it changes size.
+var top_card: Control
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
 ## The open shop ends above the item grid and the Quick Buy bar on top of it:
@@ -761,9 +767,23 @@ func _place_portraits() -> void:
 				_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
 
 
-## Announcements sit centered across the screen in its upper third (their
-## middle at FEED_CENTER_Y of the height, under the top bar), with room for the
-## corner HUD. When the controls reminder (top right) would overlap them, they
+## Half the width of the announcements under the score bar: FEED_WIDE, or less
+## to clear the timers and team buffs (left) and the corner buttons (right).
+## Under FEED_WIDTH / 2 there is no room for them there.
+func _feed_half_width(screen: Vector2) -> float:
+	var half := FEED_WIDE / 2.0
+	var top := TopBar.bar_size().y + 8.0
+	for c: Control in [_objectives, _buffs]:
+		if c != null and c.visible and c.get_rect().position.y < top + FEED_HEIGHT:
+			half = minf(half, screen.x / 2.0 - c.get_rect().end.x - 8.0)
+	if _corner != null and _corner.get_rect().end.y > top:
+		half = minf(half, _corner.get_rect().end.x - _corner.get_combined_minimum_size().x - 8.0 - screen.x / 2.0)
+	return half
+
+
+## Announcements sit centered right under the score bar, clear of the fight in
+## the middle of the screen, with room for the corner HUD. A window too narrow
+## for that has them in its upper third (their middle at FEED_CENTER_Y). When the controls reminder (top right) would overlap them, they
 ## get narrower; on a window too narrow even for that they drop back to the
 ## middle of the screen, under the controls box, as before.
 func _place_feed() -> void:
@@ -807,9 +827,14 @@ func _place_feed() -> void:
 	_help_scroll.scale = Vector2.ONE
 	if _help_scroll.is_inside_tree():
 		_help_scroll.position = Vector2(screen.x - 16.0 - HELP_WIDTH, _controls_top)
-	var half_width := minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
+	var half_width := _feed_half_width(screen)
+	var high := half_width >= FEED_WIDTH / 2.0
+	if not high:
+		half_width = minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
 	var half_height := FEED_HEIGHT / 2.0
-	var center_y := screen.y * FEED_CENTER_Y
+	# 0 is raised to the first line under the score bar below.
+	var center_y := 0.0 if high else screen.y * FEED_CENTER_Y
+	_feed.alignment = BoxContainer.ALIGNMENT_BEGIN if high else BoxContainer.ALIGNMENT_CENTER
 	if _help_scroll != null and _help_scroll.visible:
 		var room := _help_scroll.get_rect().position.x - 8.0 - screen.x / 2.0
 		if room < half_width:
@@ -818,6 +843,8 @@ func _place_feed() -> void:
 			else:
 				center_y = screen.y / 2.0
 	var top_limit := TopBar.bar_size().y + 8.0
+	if is_instance_valid(top_card) and top_card.is_visible_in_tree():
+		top_limit = maxf(top_limit, top_card.get_rect().end.y + 8.0)
 	center_y = maxf(center_y, top_limit + half_height)
 	var top := center_y - half_height
 	var bottom := center_y + half_height

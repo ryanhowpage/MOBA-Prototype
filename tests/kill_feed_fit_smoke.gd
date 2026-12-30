@@ -105,7 +105,7 @@ func _run(title: String, mode: int, size: int) -> void:
 			_check(lines_h <= feed.size.y + 1.0, "%s: every line fits in the feed's height" % tag)
 			_check(inside, "%s: every line ends inside the feed and the window" % tag)
 			if not expanded and sz.y >= 720 and sz.x >= 900:
-				_check(is_equal_approx(r.size.x, Hud.FEED_WIDTH) and r.get_center().y <= sz.y * 0.34, "%s: collapsed Controls leave room for the full feed" % tag)
+				_check(r.size.x >= Hud.FEED_WIDTH - 0.5 and r.size.x <= Hud.FEED_WIDE + 0.5 and r.get_center().y <= sz.y * 0.34, "%s: collapsed Controls leave room for the full feed" % tag)
 			hud.set_process(false)
 			hud._respawn.show()
 			await _frames(2)
