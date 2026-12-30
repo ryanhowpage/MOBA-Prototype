@@ -274,6 +274,8 @@ func _build_bar() -> void:
 static func build_copy_plate(unit: Unit, copied: ChampionData, label: String, level: int, share: float) -> void:
 	var plate := Champion.make_plate_label(unit, Vector3(0, unit.bar_height_offset + Champion.NAME_RISE, 0), 40)
 	plate.text = "%s  Lv %d" % [label, level]
+	unit.set_meta("plate", plate)
+	unit.add_to_group(Champion.COPIES)
 	if share < 0.0:
 		return
 	var root := Node3D.new()

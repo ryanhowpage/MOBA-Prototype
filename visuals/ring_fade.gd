@@ -35,14 +35,15 @@ func step(ring: Node3D, reach: float, delta: float) -> void:
 
 
 ## True while a Voyager of the viewer's team and an enemy Voyager the viewer
-## can see are both within `reach` (and MARGIN) of `at`.
+## can see are both within `reach` (and MARGIN) of `at`. A copy counts as a
+## Voyager, or the ring would tell which one is real.
 static func fight_near(at: Vector3, reach: float) -> bool:
 	var team := Game.viewer_team()
 	if team < 0:
 		return false
 	var ours := false
 	var theirs := false
-	for u in Game.voyagers:
+	for u in Game.voyagers + (Engine.get_main_loop() as SceneTree).get_nodes_in_group(Champion.COPIES):
 		if not is_instance_valid(u) or not u.alive or Game.flat_dist(u.global_position, at) > reach + MARGIN:
 			continue
 		if u.team == team:

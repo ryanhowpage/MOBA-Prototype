@@ -1055,6 +1055,33 @@ func plate_screen_rect(cam: Camera3D):
 	return [Rect2(s0.x - w * ppw * 0.5, s0.y - top * ppw, w * ppw, (top + bottom) * ppw), ppw]
 
 
+## Decoys and afterimages with a plate (Decoy.build_copy_plate). What this
+## screen does for a Voyager's plate it does for theirs, or an enemy could tell
+## the copy by it.
+const COPIES := &"voyager_copies"
+
+
+## Grows a copy's plate with the camera's distance as _update_plate_scale does,
+## and lets minion bars step back behind it like behind a Voyager.
+static func _fit_copy_plate(u, cam: Camera3D) -> void:
+	var plate: Label3D = u.get_meta("plate")
+	var k := clampf(cam.global_position.distance_to(u.global_position) / PLATE_REF_DIST, 1.0, PLATE_MAX_SCALE)
+	if not is_equal_approx(k, u.plate_scale):
+		u.plate_scale = k
+		plate.scale = Vector3.ONE * k
+		plate.position.y = u.bar_height_offset + NAME_RISE * k
+	var c: Vector3 = u.global_position + Vector3(0, u.bar_height_offset, 0)
+	if not u.visible or not u.alive or cam.is_position_behind(c):
+		return
+	var s0 := cam.unproject_position(c)
+	var ppw := s0.distance_to(cam.unproject_position(c + cam.global_basis.y))
+	var name_size: Vector3 = plate.get_aabb().size * k
+	var w: float = maxf(name_size.x, u.bar_width * k) * ppw
+	var top := s0.y - (NAME_RISE * k + name_size.y * 0.5) * ppw
+	var feet := maxf(cam.unproject_position(u.global_position).y, s0.y + 0.28 * k * ppw)
+	screen_rects.append(Rect2(s0.x - w * 0.5, top, w, feet - top))
+
+
 ## Once a frame: lifts Voyager plates that would overlap on screen so every
 ## name stays readable (visuals/plate_stack.gd). Plates glide to their new
 ## height instead of jumping.
@@ -1082,6 +1109,9 @@ static func _stack_plates(vp: Viewport, delta: float) -> void:
 		var feet: float = maxf(cam.unproject_position(champs[i].global_position).y, r.end.y)
 		screen_rects.append(Rect2(r.position.x, top, r.size.x, feet - top))
 		champs[i].plate_lift_target = lifts[i] / scales[i]
+	if cam != null:
+		for u in cam.get_tree().get_nodes_in_group(COPIES):
+			_fit_copy_plate(u, cam)
 	for u in Game.voyagers:
 		if is_instance_valid(u):
 			var t: float = u.plate_lift_target

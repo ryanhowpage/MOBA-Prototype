@@ -68,6 +68,15 @@ func _bars(me: Champion, foe: Champion) -> void:
 	var copy := Afterimage.spawn(me, 5.0)
 	await _frames(2)
 	_check(copy.voyager_bar and copy.bar_width == me.bar_width and _marks(copy) == _marks(me), "a copy's bar matches the real one's")
+	var plate: Label3D = copy.get_meta("plate")
+	_check(is_equal_approx(copy.plate_scale, me.plate_scale) and is_equal_approx(plate.position.y, copy.bar_height_offset + Champion.NAME_RISE * me.plate_scale),
+			"and grows with the camera's distance like the real one's")
+	var spot := me.global_position
+	me.global_position += Vector3(0, 0, 40)
+	await _frames(2)
+	var over := get_viewport().get_camera_3d().unproject_position(copy._bar_root.global_position)
+	_check(Champion.screen_rects.any(func(r: Rect2) -> bool: return r.has_point(over)), "minion bars step back behind a copy too")
+	me.global_position = spot
 	copy.queue_free()
 	me.apply_slow(0.3, 1.0)
 	_check(me.is_slowed() and me._status_text() == "", "a slow isn't spelled out by the name")
@@ -134,6 +143,13 @@ func _wards(me: Champion, foe: Champion) -> void:
 	for i in 60:
 		fade.step(ring, 8.0, 0.02)
 	_check(is_equal_approx(ring.transparency, RingFade.FAINT), "the ring steps back in a fight")
+	var copy := Afterimage.spawn(foe, 5.0)
+	foe.global_position = at + Vector3(60, 0, 0)
+	await _frames(4)
+	_check(RingFade.fight_near(at, 8.0), "a copy counts as a fight, so the ring can't tell it from the real one")
+	copy.queue_free()
+	await _frames(2)
+	foe.global_position = at + Vector3(4, 0, 0)
 	foe.alive = false
 	for i in 60:
 		fade.step(ring, 8.0, 0.02)

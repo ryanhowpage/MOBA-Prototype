@@ -129,6 +129,9 @@ const FEED_WIDE := 620.0
 ## Where the middle of the announcements sits when the window is too narrow for
 ## them under the score bar, as a share of its height from the top.
 const FEED_CENTER_Y := 0.3
+## A card right under the score bar (the tutorial's lesson): the announcements
+## go below it. Whoever sets it calls _place_feed when it changes size.
+var top_card: Control
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
 ## The open shop ends above the item grid and the Quick Buy bar on top of it:
@@ -840,6 +843,8 @@ func _place_feed() -> void:
 			else:
 				center_y = screen.y / 2.0
 	var top_limit := TopBar.bar_size().y + 8.0
+	if is_instance_valid(top_card) and top_card.is_visible_in_tree():
+		top_limit = maxf(top_limit, top_card.get_rect().end.y + 8.0)
 	center_y = maxf(center_y, top_limit + half_height)
 	var top := center_y - half_height
 	var bottom := center_y + half_height

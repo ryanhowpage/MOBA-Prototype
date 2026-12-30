@@ -707,8 +707,6 @@ func _ally_champion_near(p: Vector3) -> bool:
 	return false
 
 
-## Optional practice aid: the health bar turns white when the player's next
-## auto-attack would kill it. Off unless Game.last_hit_helper is on.
 ## How see-through a hurt minion's bar gets behind a Voyager's plate or body.
 const BAR_BACK := 0.65
 ## Frames between two looks at whether a Voyager is in front.
@@ -745,6 +743,8 @@ func _behind_voyager() -> bool:
 	return false
 
 
+## Optional practice aid: the health bar turns white when the player's next
+## auto-attack would kill it. Off unless Game.last_hit_helper is on.
 func _bar_color() -> Color:
 	var p = Game.player
 	if Game.last_hit_helper and p != null and is_instance_valid(p) and p.team != team:
