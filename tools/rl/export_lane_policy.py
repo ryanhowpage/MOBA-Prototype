@@ -27,9 +27,20 @@ def export(model, path):
     return data
 
 
+def load_checkpoint(checkpoint, fallback):
+    try:
+        return PPO.load(checkpoint, device="cpu")
+    except Exception:
+        if fallback is None or not fallback.is_file():
+            raise
+        print(f"Cannot load {checkpoint.name}, using {fallback.name}", flush=True)
+        return PPO.load(fallback, device="cpu")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoint", type=Path)
+    parser.add_argument("--fallback", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "data/bot_lane_policy.json")
     args = parser.parse_args()
-    export(PPO.load(args.checkpoint, device="cpu"), args.output)
+    export(load_checkpoint(args.checkpoint, args.fallback), args.output)

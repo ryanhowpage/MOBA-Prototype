@@ -255,7 +255,9 @@ func TestNoCodeIsTakenWhileTheServerIsOutOfReach(t *testing.T) {
 		os.WriteFile(filepath.Join(app.dir, "archive-"+channel+".json"), []byte(`{"format":1,"builds":[]}`), 0o644)
 	}
 	app.settings.Code = "right-code"
-	app.EnterCode("other-code")
+	if app.EnterCode("other-code") {
+		t.Fatal("old unlock counted as a new success")
+	}
 	if v := app.View(); !v.Bad || app.settings.Code != "right-code" {
 		t.Fatalf("took %q: %+v", app.settings.Code, v)
 	}
@@ -326,5 +328,31 @@ func checkOfflineReady(t *testing.T, app *App) {
 	again.Refresh()
 	if v := again.View(); len(v.Rows) != 1 || v.Rows[0].State != "Ready" || v.Bad {
 		t.Fatalf("offline: %+v", v)
+	}
+}
+
+func TestOpenFileWaitsForClaim(t *testing.T) {
+	app, _ := startApp(t, server(t, 134))
+	if !app.claim("refreshing") {
+		t.Fatal("already busy")
+	}
+	finished := make(chan struct{})
+	go func() {
+		app.OpenFile(filepath.Join(app.dir, "missing.rrep"))
+		close(finished)
+	}()
+	select {
+	case <-finished:
+		t.Fatal("lost the request while busy")
+	case <-time.After(150 * time.Millisecond):
+	}
+	app.done("", false)
+	select {
+	case <-finished:
+		if v := app.View(); !v.Bad || v.Busy {
+			t.Fatalf("missing replay was not reported: %+v", v)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("did not resume")
 	}
 }

@@ -69,7 +69,14 @@
 	</footer>
 <script>
 	const $ = (id) => document.getElementById(id);
-	let shown = "", asked = false, codeOpen = false, codePending = false;
+	let shown = "", asked = false, codeOpen = false, codeAttempt = 0;
+	window.codeAccepted = (attempt) => {
+		if (attempt !== codeAttempt) return;
+		codeOpen = false;
+		$("codeRow").hidden = true;
+		$("code").value = "";
+	};
+	$("code").addEventListener("input", () => ++codeAttempt);
 	function render(v) {
 		$("status").textContent = v.status;
 		$("status").classList.toggle("bad", v.bad);
@@ -77,11 +84,6 @@
 		$("bar").hidden = !(v.busy && v.percent > 0);
 		$("fill").style.width = v.percent + "%";
 		$("codeBtn").textContent = v.unlocked ? "Change Tester Code" : "Enter Tester Code";
-		if (v.unlocked && !v.busy && !v.bad && codePending) {
-			codeOpen = false;
-			$("code").value = "";
-		}
-		if (!v.busy) codePending = false;
 		$("codeRow").hidden = !codeOpen;
 		$("delete").hidden = !v.stored;
 		$("delete").textContent = asked ? "Delete " + v.stored + "?" : "Delete Downloaded Versions (" + v.stored + ")";
@@ -111,7 +113,7 @@
 	$("open").addEventListener("click", () => window.appOpen());
 	$("refresh").addEventListener("click", () => window.appRefresh());
 	$("codeBtn").addEventListener("click", () => { codeOpen = !codeOpen; $("codeRow").hidden = !codeOpen; if (codeOpen) $("code").focus(); });
-	$("codeRow").addEventListener("submit", (e) => { e.preventDefault(); codePending = true; window.appCode($("code").value); });
+	$("codeRow").addEventListener("submit", (e) => { e.preventDefault(); window.appCode($("code").value, ++codeAttempt); });
 	// Asks once more before deleting: the second press within four seconds does it.
 	$("delete").addEventListener("click", () => {
 		if (asked) { asked = false; window.appDelete(); return; }

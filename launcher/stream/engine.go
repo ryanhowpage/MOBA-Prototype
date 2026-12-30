@@ -795,6 +795,11 @@ func (e *engine) toggleLive() error {
 		_, err = c.call("StopStream", nil)
 		return err
 	}
+	// A settings save can persist a key (including a clear) that the engine
+	// refused. Never start using the previous key.
+	if err := e.sendKey(c); err != nil {
+		return err
+	}
 	service, err := c.call("GetStreamServiceSettings", nil)
 	if err != nil {
 		return err

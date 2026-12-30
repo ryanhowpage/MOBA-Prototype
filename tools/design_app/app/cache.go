@@ -148,7 +148,7 @@ func (c *cache) start(seed fs.FS) (err error) {
 		if err != nil {
 			return err
 		}
-		if len(missing) == 0 {
+		if len(missing) == 0 && !c.current.At.Before(m.Built) {
 			if !checked {
 				next := c.current
 				next.Seed = m.Commit

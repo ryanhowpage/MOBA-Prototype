@@ -26,3 +26,20 @@ func TestStartRepairsSavedPages(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineSameFiles(t *testing.T) {
+	c := cache{root: t.TempDir()}
+	for _, year := range []string{"2025", "2027", "2026"} {
+		seed := fstest.MapFS{
+			"manifest.json":    {Data: []byte(`{"commit":"` + year + `","built_at":"` + year + `-01-01T00:00:00Z"}`)},
+			"board/index.html": {Data: []byte(year)},
+		}
+		if err := c.start(seed); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(c.root, c.current.Dir, "board/index.html"))
+	if err != nil || string(got) != "2027" || c.current.Commit != "2027" {
+		t.Fatal(string(got), c.current, err)
+	}
+}
