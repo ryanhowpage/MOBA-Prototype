@@ -301,6 +301,9 @@ func _process(delta: float) -> void:
 func _hang_signs(marks: Array) -> void:
 	var list := []
 	for id in SIGNS:
+		# A minion being seen changes nothing for anyone in the fight.
+		if id == "revealed" and unit is Minion:
+			continue
 		if _sample.has(id):
 			list.append([id, SIGNS[id][0], SIGNS[id][1], COLORS[id], MarkFx.LASTS])
 	list.append_array(marks)
@@ -972,7 +975,7 @@ func _build(id: String) -> Node3D:
 			var d = unit.get("data")
 			if d != null and d.passive != null and d.passive.alternate_radius > 0.0:
 				reach = d.passive.alternate_radius
-			n.add_child(ReachRing.make(c, reach))
+			n.add_child(ReachRing.make(c, reach).quiet_for(unit))
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
 			n.add_child(Pulse.new())
@@ -1027,7 +1030,7 @@ func _build(id: String) -> Node3D:
 			# antenna glint pulses over her head.
 			var reach := _reach(id)
 			n.set_meta("reach", reach)
-			n.add_child(ReachRing.make(c, reach, 1.0))
+			n.add_child(ReachRing.make(c, reach, 1.0).quiet_for(unit))
 			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
 			n.add_child(Pulse.new())
 		"orbit_spin":
@@ -1170,7 +1173,7 @@ func _build(id: String) -> Node3D:
 			# with embers boiling off her.
 			var reach := _reach(id)
 			n.set_meta("reach", reach)
-			n.add_child(ReachRing.make(c, reach))
+			n.add_child(ReachRing.make(c, reach).quiet_for(unit))
 			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
 				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})
 			_emit(n, {"tex": "spark", "col": Color("FFF0B0"), "box": Vector3(0.3, 0.5, 0.3) * sc, "pos": chest, "amount": 10,
@@ -1272,12 +1275,22 @@ class ReachRing extends Node3D:
 	var _roll := 0.0
 	var _t := 0.0
 	var _rollers := []
+	var _reach := 0.0
+	var _fade: RingFade
+
+	## An ally's reach can't hurt the viewer, so it steps back in a fight. An
+	## enemy's stays at full strength: it says where not to stand.
+	func quiet_for(u) -> ReachRing:
+		if Game.viewer_team() >= 0 and u.team == Game.viewer_team():
+			_fade = RingFade.new()
+		return self
 
 	static func make(c: Color, reach: float, roll := 0.0) -> ReachRing:
 		var r := ReachRing.new()
 		r.name = "ReachRing"
 		r.position.y = 0.08
 		r._roll = roll
+		r._reach = reach
 		r._line(c, reach, 0.8)
 		if roll != 0.0:
 			for i in 2:
@@ -1321,6 +1334,8 @@ class ReachRing extends Node3D:
 		_t += delta
 		if not visible:
 			return
+		if _fade != null:
+			_fade.step(self, _reach, delta)
 		for i in _rollers.size():
 			var k := fposmod(_t / PERIOD + 0.5 * i, 1.0)
 			var out := k if _roll > 0.0 else 1.0 - k

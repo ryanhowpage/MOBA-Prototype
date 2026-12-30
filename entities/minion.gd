@@ -709,6 +709,42 @@ func _ally_champion_near(p: Vector3) -> bool:
 
 ## Optional practice aid: the health bar turns white when the player's next
 ## auto-attack would kill it. Off unless Game.last_hit_helper is on.
+## How see-through a hurt minion's bar gets behind a Voyager's plate or body.
+const BAR_BACK := 0.65
+## Frames between two looks at whether a Voyager is in front.
+const BAR_LOOK_EVERY := 6
+var _bar_back := false
+
+
+## An unhurt minion shows no bar, so a wave in a fight isn't a wall of them. A
+## hurt one shows it, faint while a Voyager's plate or body is over it.
+func _update_bar() -> void:
+	if _bar_root == null:
+		return
+	_bar_root.visible = shield > 0.0 or hp < max_hp * 0.995
+	if not _bar_root.visible:
+		return
+	super._update_bar()
+	if (Engine.get_process_frames() + get_instance_id()) % BAR_LOOK_EVERY != 0:
+		return
+	var back := _behind_voyager()
+	if back != _bar_back:
+		_bar_back = back
+		for part in _bar_root.get_children():
+			(part as GeometryInstance3D).transparency = BAR_BACK if back else 0.0
+
+
+func _behind_voyager() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or Champion.screen_rects.is_empty():
+		return false
+	var at := cam.unproject_position(_bar_root.global_position)
+	for r in Champion.screen_rects:
+		if r.has_point(at):
+			return true
+	return false
+
+
 func _bar_color() -> Color:
 	var p = Game.player
 	if Game.last_hit_helper and p != null and is_instance_valid(p) and p.team != team:

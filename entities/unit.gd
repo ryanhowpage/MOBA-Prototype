@@ -346,6 +346,14 @@ var bar_height_offset := 2.0
 ## name plates) above every minion and monster bar, so a crowd of minions
 ## never cuts through a Voyager's name.
 var bar_priority := 0
+## Voyagers and their copies: a taller bar on a solid backing, marked off in
+## steps of health (_mark_bar), so it reads at a glance in a fight.
+var voyager_bar := false
+## Extra size on this screen only (your own Voyager's bar).
+var bar_grow := 1.0
+var _bar_marks: MeshInstance3D
+## The most health `_bar_marks` was drawn for.
+var _marked_hp := -1.0
 ## Scales the overhead bar so it keeps a readable size when the camera is far.
 var plate_scale := 1.0
 var _bar_root: Node3D
@@ -2103,12 +2111,13 @@ func _build_bar() -> void:
 	_bar_root.position = Vector3(0, bar_height_offset, 0)
 
 	var bg := MeshInstance3D.new()
-	bg.mesh = bar_quad(Vector2(bar_width + 0.08, 0.2))
-	bg.material_override = bar_mat(Color(0, 0, 0, 0.75), bar_priority)
+	var tall := VOYAGER_BAR_HEIGHT if voyager_bar else 0.13
+	bg.mesh = bar_quad(Vector2(bar_width + 0.08, tall + 0.07))
+	bg.material_override = bar_mat(Color(0, 0, 0, 0.92 if voyager_bar else 0.75), bar_priority)
 	_bar_root.add_child(bg)
 
 	_bar_fill = MeshInstance3D.new()
-	_bar_fill.mesh = bar_quad(Vector2(bar_width, 0.13))
+	_bar_fill.mesh = bar_quad(Vector2(bar_width, tall))
 	_bar_fill_mat = make_overlay_mat(team_color.lightened(0.15), bar_priority + 1)
 	_bar_fill.material_override = _bar_fill_mat
 	_bar_root.add_child(_bar_fill)
@@ -2120,6 +2129,46 @@ func _build_bar() -> void:
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
 
+	if voyager_bar:
+		_bar_marks = MeshInstance3D.new()
+		_bar_marks.name = "BarMarks"
+		_bar_marks.material_override = bar_mat(Color(0, 0, 0, 0.8), bar_priority + 3)
+		_bar_root.add_child(_bar_marks)
+
+
+## A Voyager's health bar, in meters.
+const VOYAGER_BAR_WIDTH := 1.7
+const VOYAGER_BAR_HEIGHT := 0.2
+## Health between two marks on it, and between two full-height marks. Past
+## BAR_FINE_MAX only the big ones are drawn, so they never crowd together.
+const BAR_STEP := 250
+const BAR_BIG_STEP := 1000
+const BAR_FINE_MAX := 4000.0
+
+
+## Draws the marks for the current max_hp: a short one every BAR_STEP health,
+## a full-height one every BAR_BIG_STEP. A longer row of marks is a tougher
+## Voyager, and what is left can be counted.
+func _mark_bar() -> void:
+	_marked_hp = max_hp
+	var step := BAR_STEP if max_hp <= BAR_FINE_MAX else BAR_BIG_STEP
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	var at := step
+	while at < max_hp - 1.0:
+		any = true
+		var big := at % BAR_BIG_STEP == 0
+		var half := 0.016 if big else 0.009
+		var x := bar_width * (at / max_hp - 0.5)
+		var top := VOYAGER_BAR_HEIGHT * 0.5
+		var low := -top if big else 0.0
+		for v in [[-half, top], [half, top], [half, low], [-half, top], [half, low], [-half, low]]:
+			st.set_normal(Vector3.BACK)
+			st.add_vertex(Vector3(x + v[0], v[1], 0.0))
+		at += step
+	_bar_marks.mesh = st.commit() if any else null
+
 
 func _bar_fill_ratio(health_ratio: float) -> float:
 	return health_ratio
@@ -2129,13 +2178,15 @@ func _update_bar() -> void:
 	if _bar_root == null:
 		return
 	if Game.camera != null and is_instance_valid(Game.camera):
-		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
+		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale * bar_grow), _bar_root.global_transform.origin)
 	var health_ratio := clampf(hp / max_hp, 0.0, 1.0)
 	var r := _bar_fill_ratio(health_ratio)
 	if r != _bar_ratio:
 		_bar_ratio = r
 		_bar_fill.scale.x = maxf(r, 0.001)
 		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	if _bar_marks != null and max_hp != _marked_hp:
+		_mark_bar()
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col

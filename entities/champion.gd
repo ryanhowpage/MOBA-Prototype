@@ -420,6 +420,19 @@ var _range_ring: MeshInstance3D
 ## The lit team ring on the ground (ArtDirection.team_ring); follows the
 ## model's visibility (hidden inside a Stow, while dead).
 var _team_ring: MeshInstance3D
+## Only on your own screen, only on your own Voyager: a white ring inside the
+## team ring and a white frame round a larger health bar (_mark_own).
+var _own_ring: MeshInstance3D
+var _own_frame: MeshInstance3D
+const OWN_BAR_SCALE := 1.12
+## How far the mana bar and the cooldown line hang under the health bar.
+const MANA_DROP := -0.2
+const CD_DROP := 0.42
+## How far the name stands over the middle of the health bar.
+const NAME_RISE := 0.44
+## Where Voyagers' plates and bodies are on screen this frame, so minion health
+## bars can step back behind them (Minion._behind_voyager).
+static var screen_rects: Array[Rect2] = []
 ## Gold shell shown while in stasis.
 var _stasis_shell: MeshInstance3D
 var _body_mat: StandardMaterial3D
@@ -611,7 +624,8 @@ func apply_data(d: ChampionData, t: int) -> void:
 	mana = max_mana
 	radius = 0.6
 	projectile_origin_height = 1.3
-	bar_width = 1.5
+	bar_width = VOYAGER_BAR_WIDTH
+	voyager_bar = true
 	bar_height_offset = 2.7
 	coupler = CouplerKit.new() if d.abilities.any(func(a: AbilityData) -> bool: return a.kind == "hitch_chain") else null
 	geyser = GeyserKit.new() if d.passive != null and d.passive.effect == "thin_crust" else null
@@ -847,8 +861,8 @@ func _build_capsule() -> void:
 
 
 func _build_overlays() -> void:
-	_name_label = _make_label(Vector3(0, bar_height_offset + 0.35, 0), 40)
-	_cd_label = _make_label(Vector3(0, bar_height_offset - 0.35, 0), 34)
+	_name_label = _make_label(Vector3(0, bar_height_offset + NAME_RISE, 0), 40)
+	_cd_label = _make_label(Vector3(0, bar_height_offset - CD_DROP, 0), 34)
 	_cd_label.modulate = Color(1, 0.85, 0.5)
 
 	# Attack range (hold the range key): the Lit Hull marker style, a dashed
@@ -900,7 +914,7 @@ func _build_bar() -> void:
 	_sync_bond_plates()
 	# A thinner mana bar just under the health bar, in the same billboard.
 	_mana_root = Node3D.new()
-	_mana_root.position = Vector3(0, -0.16, 0)
+	_mana_root.position = Vector3(0, MANA_DROP, 0)
 	_bar_root.add_child(_mana_root)
 	_mana_fill = build_mana_fill(_mana_root, bar_width, bar_priority, SharkbiteKit.BAR_COLOR if shark != null else DarkRelay.MANA)
 	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
@@ -922,6 +936,7 @@ func _update_bar() -> void:
 	super._update_bar()
 	if _bar_root != null:
 		_bar_root.visible = alive and not hidden_in_peak_drop()
+	_mark_own(self == Game.player and not Game.spectating)
 	if _mana_root == null:
 		return
 	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
@@ -931,6 +946,24 @@ func _update_bar() -> void:
 	if r != _mana_shown:
 		_mana_shown = r
 		set_mana_fill(_mana_fill, bar_width, r)
+
+
+## Shows or hides what marks your own Voyager.
+func _mark_own(own: bool) -> void:
+	if _bar_root == null or (_own_ring == null and not own):
+		return
+	if _own_ring == null:
+		_own_ring = ArtDirection.team_ring(Game.TEAM_BLUE, Color.WHITE, radius - 0.02)
+		_own_ring.name = "OwnRing"
+		add_child(_own_ring)
+		_own_frame = MeshInstance3D.new()
+		_own_frame.name = "OwnFrame"
+		_own_frame.mesh = bar_quad(Vector2(bar_width + 0.16, VOYAGER_BAR_HEIGHT + 0.15))
+		_own_frame.material_override = bar_mat(Color.WHITE, bar_priority - 1)
+		_bar_root.add_child(_own_frame)
+	_own_frame.visible = own
+	_own_ring.visible = own and alive and _team_ring != null and _team_ring.visible
+	bar_grow = OWN_BAR_SCALE if own else 1.0
 
 
 static func set_mana_fill(fill: MeshInstance3D, width: float, r: float) -> void:
@@ -993,9 +1026,9 @@ func _update_plate_scale() -> void:
 func _place_plate() -> void:
 	var k := plate_scale
 	if _name_label != null:
-		_name_label.position.y = bar_height_offset + 0.35 * k + plate_lift
+		_name_label.position.y = bar_height_offset + NAME_RISE * k + plate_lift
 	if _cd_label != null:
-		_cd_label.position.y = bar_height_offset - 0.35 * k + plate_lift
+		_cd_label.position.y = bar_height_offset - CD_DROP * k + plate_lift
 	if _bar_root != null:
 		_bar_root.position.y = bar_height_offset + plate_lift
 
@@ -1015,10 +1048,10 @@ func plate_screen_rect(cam: Camera3D):
 	var k := plate_scale
 	var name_size: Vector3 = _name_label.get_aabb().size * k
 	var w := maxf(name_size.x, bar_width * k)
-	var top := 0.35 * k + name_size.y * 0.5
-	var bottom := 0.25 * k
+	var top := NAME_RISE * k + name_size.y * 0.5
+	var bottom := 0.28 * k
 	if _cd_label != null and _cd_label.text != "":
-		bottom = 0.35 * k + _cd_label.get_aabb().size.y * k * 0.5
+		bottom = CD_DROP * k + _cd_label.get_aabb().size.y * k * 0.5
 	return [Rect2(s0.x - w * ppw * 0.5, s0.y - top * ppw, w * ppw, (top + bottom) * ppw), ppw]
 
 
@@ -1041,7 +1074,13 @@ static func _stack_plates(vp: Viewport, delta: float) -> void:
 			rects.append(info[0])
 			scales.append(info[1])
 	var lifts := PlateStack.lifts(rects)
+	screen_rects.clear()
 	for i in champs.size():
+		# The lifted plate, down to the feet.
+		var r: Rect2 = rects[i]
+		var top: float = r.position.y - lifts[i]
+		var feet: float = maxf(cam.unproject_position(champs[i].global_position).y, r.end.y)
+		screen_rects.append(Rect2(r.position.x, top, r.size.x, feet - top))
 		champs[i].plate_lift_target = lifts[i] / scales[i]
 	for u in Game.voyagers:
 		if is_instance_valid(u):
@@ -1281,8 +1320,6 @@ func _status_text() -> String:
 		return "  SILENCED"
 	if is_rooted():
 		return "  ROOTED"
-	if is_slowed():
-		return "  slowed"
 	if is_guarded():
 		return "  guarded"
 	if is_jammed():

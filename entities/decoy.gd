@@ -88,6 +88,7 @@ func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	xp_value = 0
 	unit_name = src.unit_name
 	bar_width = src.bar_width
+	voyager_bar = src.voyager_bar
 	bar_height_offset = src.bar_height_offset
 	bar_priority = src.bar_priority
 	_level = src.level
@@ -194,7 +195,8 @@ func setup_puppet(t: int, d: ChampionData, hp_max: float, level := 1, label := "
 	# bar don't give the copy away online.
 	radius = 0.6
 	unit_name = d.display_name if d != null else "Voyager"
-	bar_width = 1.5
+	bar_width = VOYAGER_BAR_WIDTH
+	voyager_bar = true
 	bar_height_offset = 2.7
 	bar_priority = 10
 	_level = level
@@ -270,12 +272,12 @@ func _build_bar() -> void:
 
 ## Both types of copy keep the name, level and resource shown at spawn.
 static func build_copy_plate(unit: Unit, copied: ChampionData, label: String, level: int, share: float) -> void:
-	var plate := Champion.make_plate_label(unit, Vector3(0, unit.bar_height_offset + 0.35, 0), 40)
+	var plate := Champion.make_plate_label(unit, Vector3(0, unit.bar_height_offset + Champion.NAME_RISE, 0), 40)
 	plate.text = "%s  Lv %d" % [label, level]
 	if share < 0.0:
 		return
 	var root := Node3D.new()
-	root.position.y = -0.16
+	root.position.y = Champion.MANA_DROP
 	unit._bar_root.add_child(root)
 	var color := SharkbiteKit.BAR_COLOR if copied != null and copied.resource_kind == "shark_bar" else DarkRelay.MANA
 	var fill := Champion.build_mana_fill(root, unit.bar_width, unit.bar_priority, color)
