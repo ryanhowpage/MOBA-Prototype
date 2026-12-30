@@ -1731,6 +1731,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				s.caster = _units.get(fx.get("src", 0))
 				s.visual_only = true
 				s.hits = int(fx.get("hits", 1))
+				s.voyager_targets_only = fx.get("vo", false)
 				s.talent_pierce = fx.get("tp", false)
 				_add_standing_fx(s, fx)
 				s.global_position = Vector3(fx.x, fx.y, fx.z)

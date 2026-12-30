@@ -181,8 +181,12 @@ static func wall_rise(wall: Construct) -> void:
 ## The rise's crowd control. It isn't a damaging hit, so on-hit effects stay
 ## out of it; a parry blocks it, and Singularity Lens still adds its slow.
 static func _rise_control(src, u, a: AbilityData) -> void:
-	if u.in_stasis() or u.can_parry_hit(src):
+	if u.in_stasis():
 		return
+	if u.can_parry_hit(src):
+		u.take_damage_as(a, 0.0, src)
+		return
+	Relics.on_ability_hit(src, u, a, 0.0)
 	if a.stun_duration > 0.0:
 		if u.apply_stun(a.stun_duration):
 			Game.emit_fx("stunned", u, null, {"ability": a})
@@ -190,7 +194,6 @@ static func _rise_control(src, u, a: AbilityData) -> void:
 	else:
 		u.apply_slow(a.slow_pct, a.slow_duration)
 		u.mark_cc(src, a.slow_duration, false)
-	Relics.on_ability_hit(src, u, a, 0.0)
 
 
 # ------------------------------------------------------------ E Tripwire

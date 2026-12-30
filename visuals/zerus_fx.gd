@@ -72,23 +72,24 @@ static func is_target_passive(ev: Dictionary) -> bool:
 
 static func passive(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, root: Node3D) -> bool:
 	var t = ev.get("tgt")
+	var slot := residue_slot(t, ev.get("unit"))
 	if _ok(t) and pe in ["residue", "crystallize", "execute"]:
 		# Online an event lands a few frames before the snapshot that agrees
 		# with it: present() waits for that one instead of the older count.
 		var told := int(ev.get("n", ev.get("stacks", 1))) if pe == "residue" else 0
-		t.set_meta("zerus_told", [told, Time.get_ticks_msec() + TOLD_MSEC])
+		t.set_meta("zerus_told" + slot, [told, Time.get_ticks_msec() + TOLD_MSEC])
 	match pe:
 		"residue":
 			root.queue_free()
 			if _ok(t):
 				var n := int(ev.get("n", ev.get("stacks", 1)))
-				set_residue(t, n, rec, float(ev.get("hold", RESIDUE_HOLD)), float(ev.get("fade", RESIDUE_FADE)))
+				set_residue(t, n, rec, float(ev.get("hold", RESIDUE_HOLD)), float(ev.get("fade", RESIDUE_FADE)), slot)
 			return true
 		"residue_full":
 			# The sixth stack: all motes lit and a bright ring around them.
 			root.queue_free()
 			if _ok(t):
-				set_residue(t, int(ev.get("n", RESIDUE_MAX)), rec, float(ev.get("hold", RESIDUE_HOLD)), float(ev.get("fade", RESIDUE_FADE)))
+				set_residue(t, int(ev.get("n", RESIDUE_MAX)), rec, float(ev.get("hold", RESIDUE_HOLD)), float(ev.get("fade", RESIDUE_FADE)), slot)
 				var tsc := _scale(t)
 				var hit := AbilityFx.attach_root(t, 0.8)
 				if hit != null:
@@ -98,12 +99,12 @@ static func passive(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, r
 		"crystallize":
 			root.queue_free()
 			if _ok(t):
-				crystal_shell(t, rec, int(ev.get("n", RESIDUE_GLOW_AT)), float(ev.get("dur", SHELL_DELAY)))
+				crystal_shell(t, rec, int(ev.get("n", RESIDUE_GLOW_AT)), float(ev.get("dur", SHELL_DELAY)), slot)
 			return true
 		"execute":
 			root.queue_free()
 			if _ok(t):
-				set_residue(t, 0)
+				clear_residue(t, slot)
 				show_lethal(t, false)
 				execute_at(t.global_position, rec, _scale(t))
 			return true
@@ -134,12 +135,25 @@ static func cast(ev: Dictionary, u, rec: Dictionary, root: Node3D) -> void:
 
 # ------------------------------------------------------------------- Residue
 
-## Shows `n` Residue motes on enemy `t` (0 clears them). Each call resets the
-## fade timer, so the motes hold `hold` seconds, then lose one every `fade`.
-static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESIDUE_FADE) -> void:
+## Keep the original node name for the first caster on each target.
+static func residue_slot(t, caster) -> String:
+	if not _ok(t) or not is_instance_valid(caster):
+		return ""
+	var id: int = caster.get_instance_id()
+	if not t.has_meta("zerus_first"):
+		t.set_meta("zerus_first", id)
+	return "" if t.get_meta("zerus_first") == id else "_" + str(id)
+
+
+static func clear_residue(t, slot: String) -> void:
+	set_residue(t, 0, {}, RESIDUE_HOLD, RESIDUE_FADE, slot)
+
+
+## Each caster owns its own motes and snapshot grace period.
+static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESIDUE_FADE, slot := "") -> void:
 	if not _ok(t):
 		return
-	var m: ResidueMotes = t.get_node_or_null("ZerusResidue")
+	var m: ResidueMotes = t.get_node_or_null("ZerusResidue" + slot)
 	# A clear or an expired timer can precede another mark in the same frame.
 	if m != null and (n <= 0 or m.is_queued_for_deletion()):
 		t.remove_child(m)
@@ -153,7 +167,8 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 		if rec.is_empty():
 			rec = FxCatalog.recipe("passive:zerus/residue")
 		m = ResidueMotes.new()
-		m.name = "ZerusResidue"
+		m.name = "ZerusResidue" + slot
+		m.height = 0.0 if slot.is_empty() else 0.32
 		m.rec = rec
 		m.sc = _scale(t)
 		m.add_to_group("ability_fx")
@@ -163,12 +178,12 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 
 ## Shows the marks the simulation or the latest snapshot holds, unless an event
 ## that is newer than that snapshot has just said otherwise.
-static func pin_residue(t, n: int) -> void:
+static func pin_residue(t, n: int, slot := "") -> void:
 	if not _ok(t):
 		return
-	var told: Array = t.get_meta("zerus_told", [n, 0])
+	var told: Array = t.get_meta("zerus_told" + slot, [n, 0])
 	if n == told[0] or Time.get_ticks_msec() >= told[1]:
-		set_residue(t, n, {}, INF)
+		set_residue(t, n, {}, INF, RESIDUE_FADE, slot)
 
 
 ## Zerus's cracked-glass kill icon over enemy `t`: Crystallize would kill it
@@ -202,12 +217,12 @@ static func show_lethal(t, on: bool) -> void:
 ## Crystallize on enemy `t`: spears of black glass with violet light in their
 ## edges close over it, then after `delay` shatter into dust and splinters.
 ## More Residue (`n`) means more and bigger splinters.
-static func crystal_shell(t, rec: Dictionary, n: int, delay := SHELL_DELAY) -> void:
+static func crystal_shell(t, rec: Dictionary, n: int, delay := SHELL_DELAY, slot := "") -> void:
 	var sc := _scale(t)
 	var root := AbilityFx.attach_root(t, delay + 1.2)
 	if root == null:
 		return
-	set_residue(t, 0)
+	clear_residue(t, slot)
 	var shell := Node3D.new()
 	shell.name = "CrystalShell"
 	root.add_child(shell)
@@ -356,7 +371,7 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 	var viewer := Game.viewer_team()
 	if viewer < 0 or viewer == u.team or Game.vision == null:
 		_seep_streak(from, dest, rec, kit, hop)
-	else:
+	elif not hop or Game.viewer_sees_landing(u.team, dest):
 		var line := {"sx":from.x, "sz":from.z, "x":dest.x, "z":dest.z}
 		for part in GeyserFx.visible_lines(line, viewer, u):
 			_seep_streak(Vector3(part.sx, 0, part.sz), Vector3(part.x, 0, part.z), rec, kit, hop)
@@ -467,10 +482,11 @@ class ResidueMotes extends Node3D:
 	var _hold := 4.0
 	var _fade := 1.0
 	var _quiet := 0.0
+	var height := 0.0
 	var _spin := 0.0
 
 	func ensure_motes(n: int) -> void:
-		position = Vector3(0, 1.15 * sc, 0)
+		position = Vector3(0, (1.15 + height) * sc, 0)
 		while _motes.size() < n:
 			var m := AbilityFx.sprite(rec.color, 0.26 * sc, "dot", Vector3.ZERO)
 			m.visible = false

@@ -318,3 +318,39 @@ func TestClearRunningKey(t *testing.T) {
 		t.Fatal("expected one key update and one clear")
 	}
 }
+
+func TestRefusedKeyBlocksStart(t *testing.T) {
+	e := playEngine(t, filepath.Join(t.TempDir(), "settings.json"), "")
+	e.set.Uses = usesRelay
+	var sends atomic.Int32
+	e.obs, e.obsState = dialFake(t, func(request string, d obj) (obj, int) {
+		switch request {
+		case "SetStreamServiceSettings":
+			sends.Add(1)
+			return obj{}, 500
+		case "GetStreamServiceSettings", "StartStream":
+			t.Error("continued after refusing the saved key")
+		}
+		return obj{}, 0
+	}), obsReady
+	for range 2 {
+		if e.toggleLive() == nil {
+			t.Fatal("accepted a refused clear")
+		}
+	}
+	if sends.Load() != 2 {
+		t.Fatal("did not retry")
+	}
+}
+
+func TestEditRechecksSource(t *testing.T) {
+	e := playEngine(t, filepath.Join(t.TempDir(), "settings.json"), "")
+	e.obs, e.obsState = dialFake(t, func(string, obj) (obj, int) { return obj{}, 0 }), obsReady
+	err := e.editScene("copy", "deleted", func(s settings, _ *obsClient) (settings, error) {
+		t.Fatal("edited a missing scene")
+		return s, nil
+	}, nil)
+	if err == nil || err.Error() != "No such scene" {
+		t.Fatal(err)
+	}
+}

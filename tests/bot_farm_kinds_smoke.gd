@@ -91,6 +91,7 @@ func _check_farm(id: String, key: String, dist: float, wait: float) -> void:
 		await get_tree().physics_frame
 	for lane_case in [true, false]:
 		var target: Unit = minion if lane_case else monster
+		target.hp = HP
 		var label := "%s's %s on a %s" % [c.data.display_name, c.abilities[key].display_name, "minion" if lane_case else "monster"]
 		var brain: BotAI = BotAI.new() if lane_case else JungleAI.new()
 		brain.champ = c
@@ -112,8 +113,8 @@ func _check_farm(id: String, key: String, dist: float, wait: float) -> void:
 		check(target.hp < HP, label + ": hits")
 		target.global_position = Vector3(60, 0, 0)
 		brain.free()
-	for build in TrussBuild.of(c):
-		build.free()
+		for build in TrussBuild.of(c):
+			build.free()
 	minion.free()
 	monster.free()
 	c.free()

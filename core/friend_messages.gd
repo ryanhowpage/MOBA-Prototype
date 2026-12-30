@@ -33,7 +33,7 @@ const HELD_SHOWN := 5
 var available := false
 ## Friend id -> messages they haven't been read.
 var unread := {}
-## Friend id -> {lines, more, can_read, loaded, failed, seen}. A line is
+## Friend id -> {lines, more, can_read, loaded, loading, failed, earlier_failed, seen}. A line is
 ## {id, me, at, text}, oldest first.
 var chats := {}
 ## Friend id -> what the player was typing to them.
@@ -45,11 +45,13 @@ var _last := -1
 var _wait := 0.0
 var _busy := false
 var _held: Array = []
+var _unknown: Array = []
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
+	Social.changed.connect(_retry_unknown)
 
 
 func _process(delta: float) -> void:
@@ -89,7 +91,7 @@ func look() -> void:
 
 func chat(id: String) -> Dictionary:
 	if not chats.has(id):
-		chats[id] = {"lines": [], "more": false, "can_read": true, "loaded": false, "failed": false, "seen": 0}
+		chats[id] = {"lines": [], "more": false, "can_read": true, "loaded": false, "loading": 0, "failed": false, "earlier_failed": false, "seen": 0}
 	return chats[id]
 
 
@@ -109,11 +111,14 @@ func _take(m: Dictionary) -> void:
 	var id := int(m.get("id", 0))
 	if id <= int(c.seen):
 		return
-	if c.loaded:
+	if c.loaded or c.loading > 0:
 		_add(c, {"id": id, "me": false, "at": int(m.get("at", 0)), "text": m.text})
 	unread[m.from] = int(unread.get(m.from, 0)) + 1
 	if not _reading(m.from):
-		_held.append(m)
+		if Social.find(m.from).is_empty():
+			_hold_unknown(m)
+		else:
+			_held.append(m)
 
 
 ## In order and only once: an answer can cross a message on its way.
@@ -146,6 +151,7 @@ func _mark_seen(id: String) -> void:
 
 
 func _seen(id: String, newest: int) -> void:
+	_unknown = _unknown.filter(func(m: Dictionary) -> bool: return m.from != id)
 	_held = _held.filter(func(m: Dictionary) -> bool: return m.from != id)
 	if unread.erase(id):
 		changed.emit()
@@ -161,16 +167,18 @@ func read(id: String, earlier := false) -> void:
 	if earlier and not c.lines.is_empty():
 		body.before = c.lines[0].id
 	var had: int = c.lines[-1].id if not c.lines.is_empty() else 0
+	c.loading += 1
 	var reply: Dictionary = await Social.ask("/v1/messages/list", body)
+	c.loading -= 1
 	var data = reply.data
 	c.failed = reply.code != 200 or not data is Dictionary or not data.get("messages") is Array
+	c.earlier_failed = earlier and c.failed
 	if not c.failed:
 		# The first look replaces what was here: it may be from days ago, or
 		# from before the two became friends again. Only what came in while it
 		# was on its way stays.
 		if not earlier:
-			var newest := maxi(had, int(data.messages[-1].id) if not data.messages.is_empty() else 0)
-			c.lines = c.lines.filter(func(l: Dictionary) -> bool: return l.id > newest) if c.loaded else []
+			c.lines = c.lines.filter(func(l: Dictionary) -> bool: return l.id > had)
 		for m in data.messages:
 			_add(c, {"id": int(m.id), "me": m.from == AccountSession.account_id(), "at": int(m.at), "text": str(m.text)})
 		c.more = data.get("more", false) == true
@@ -191,7 +199,7 @@ func send(id: String, text: String) -> String:
 	var before: int = c.lines[-1].id if not c.lines.is_empty() else 0
 	var reply: Dictionary = await Social.ask("/v1/messages/send", {"id": id, "text": text})
 	if reply.code == 200 and reply.data is Dictionary and reply.data.has("id"):
-		if c.loaded:
+		if c.loaded or c.loading > 0:
 			_add(c, {"id": int(reply.data.id), "me": true, "at": int(reply.data.at), "text": str(reply.data.text)})
 		changed.emit()
 		return ""
@@ -222,25 +230,47 @@ func allowed_here() -> bool:
 	return net.lobby.get("comp", {}).get("official", false) != true or str(net.lobby.get("phase", "")) in [DedicatedServer.PHASE_LOBBY, DedicatedServer.PHASE_RESULTS]
 
 
+func _hold_unknown(m: Dictionary) -> void:
+	_unknown.append(m)
+	if _unknown.size() > PAGE:
+		_unknown.pop_front()
+
+
+## The messages poll can beat the friends list. Retry only on a refresh.
+func _retry_unknown() -> void:
+	if _unknown.is_empty():
+		return
+	var waiting := _unknown
+	_unknown = []
+	var found := []
+	for m in waiting:
+		if Social.find(m.from).is_empty():
+			_unknown.append(m)
+		else:
+			found.append(m)
+	_held = found + _held
+
+
 ## Shows what came in, if this is a place for it.
 func flush() -> void:
 	if _held.is_empty() or not allowed_here():
 		return
-	if arrived.get_connections().is_empty():
-		if Social._playing():
-			return
-		var m: Dictionary = _held[-1]
-		var who := Social.find(m.from)
-		if not who.is_empty():
-			Social.announce_message(who, m.text)
-	elif not Display.friend_messages:
+	var popup := arrived.get_connections().is_empty()
+	if (popup and Social._playing()) or (not popup and not Display.friend_messages):
 		return
-	else:
-		for m in _held.slice(-HELD_SHOWN):
-			var who := Social.find(m.from)
-			if not who.is_empty():
-				arrived.emit(who, m.text)
+	var ready_lines := []
+	for m in _held:
+		var who := Social.find(m.from)
+		if who.is_empty():
+			_hold_unknown(m)
+		else:
+			ready_lines.append([who, m.text])
 	_held.clear()
+	for pair in ready_lines.slice(-1 if popup else -HELD_SHOWN):
+		if popup:
+			Social.announce_message(pair[0], pair[1])
+		else:
+			arrived.emit(pair[0], pair[1])
 
 
 # ----------------------------------------------------------------- text

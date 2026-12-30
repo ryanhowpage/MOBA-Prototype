@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -10,11 +11,21 @@ import (
 
 // One local message per invocation. The mutex owner is the only reader.
 // A second copy can arrive while the first is still checking for updates.
-func dropPipe(key string) string { return "\\\\.\\pipe\\" + key }
+func dropPipe(key string) string {
+	var session uint32
+	if windows.ProcessIdToSessionId(uint32(os.Getpid()), &session) != nil {
+		return ""
+	}
+	return "\\\\.\\pipe\\" + key + "-" + strconv.FormatUint(uint64(session), 10)
+}
 
 func forwardDrop(key, path string) bool {
+	name := dropPipe(key)
+	if name == "" {
+		return false
+	}
 	for range 50 {
-		f, err := os.OpenFile(dropPipe(key), os.O_WRONLY, 0)
+		f, err := os.OpenFile(name, os.O_WRONLY, 0)
 		if err == nil {
 			_, err = f.WriteString(path)
 			f.Close()
@@ -26,7 +37,11 @@ func forwardDrop(key, path string) bool {
 }
 
 func receiveDrops(key string, open func(string)) {
-	name, _ := windows.UTF16PtrFromString(dropPipe(key))
+	path := dropPipe(key)
+	if path == "" {
+		return
+	}
+	name, _ := windows.UTF16PtrFromString(path)
 	buf := make([]byte, 128<<10)
 	pipe, err := windows.CreateNamedPipe(name, windows.PIPE_ACCESS_INBOUND|windows.FILE_FLAG_FIRST_PIPE_INSTANCE,
 		windows.PIPE_TYPE_MESSAGE|windows.PIPE_READMODE_MESSAGE|windows.PIPE_REJECT_REMOTE_CLIENTS, 1, 0, uint32(len(buf)), 0, nil)
@@ -34,6 +49,13 @@ func receiveDrops(key string, open func(string)) {
 		return
 	}
 	defer windows.CloseHandle(pipe)
+	queue := make(chan string, 16)
+	defer close(queue)
+	go func() {
+		for path := range queue {
+			open(path)
+		}
+	}()
 	for {
 		if err := windows.ConnectNamedPipe(pipe, nil); err != nil && err != windows.ERROR_PIPE_CONNECTED && err != windows.ERROR_NO_DATA {
 			return
@@ -44,7 +66,7 @@ func receiveDrops(key string, open func(string)) {
 		if err == nil && n > 0 {
 			path := string(buf[:n])
 			if filepath.IsAbs(path) {
-				open(path)
+				queue <- path
 			}
 		}
 	}

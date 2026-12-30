@@ -140,13 +140,15 @@ static func dress_mine(u: Node3D) -> Node3D:
 ## puppets get the same call from the "truss_bolt" event (fx_director).
 ## `to` is where the target stood: a bolt that kills hides its target at
 ## once, and the turret's own team saw it there when the bolt left.
-static func bolt(turret, target, to := Vector3.INF) -> void:
+static func bolt(turret, target, to := Vector3.INF, monster := false) -> void:
 	if not AbilityFx.viewer_sees(turret):
 		return
 	if AbilityFx.viewer_sees(target):
 		to = target.global_position
 	else:
-		if to == Vector3.INF or turret.team != Game.viewer_team() or not Game.viewer_sees_landing(-1, to) \
+		var viewer := Game.viewer_team()
+		var neutral: bool = target.is_monster if is_instance_valid(target) else monster
+		if to == Vector3.INF or (viewer >= 0 and turret.team != viewer and not neutral) or not Game.viewer_sees_landing(-1, to) \
 				or (is_instance_valid(target) and target.alive):
 			return
 		target = null

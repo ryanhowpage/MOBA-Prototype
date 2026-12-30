@@ -92,8 +92,10 @@ func (p *paypalFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]string{"id": "CAP-" + id, "status": p.orders[id].capture})
 	case strings.HasPrefix(r.URL.Path, "/v2/payments/refunds/"):
 		respond(w, 200, map[string]any{"seller_payable_breakdown": map[string]any{"total_refunded_amount": map[string]string{"currency_code": "USD", "value": p.refunded}}})
-	case p.orders[id] == nil:
+	case p.orders[id] != nil && p.orders[id].status == "unavailable":
 		w.WriteHeader(404)
+	case p.orders[id] == nil:
+		respond(w, 404, map[string]string{"name": "RESOURCE_NOT_FOUND"})
 	case strings.HasSuffix(r.URL.Path, "/capture"):
 		o := p.orders[id]
 		if o.status != "APPROVED" || p.refuse {
@@ -436,5 +438,77 @@ func TestPurchaseDeadOrder(t *testing.T) {
 	f.page("/pay/done?token=ORDER1", 200, "Go Through")
 	if two := f.buy(a.JWT, 200); two.ID == one.ID {
 		t.Fatal("sent back to an order that can't be paid any more")
+	}
+}
+
+func TestPurchaseFinalState(t *testing.T) {
+	f := setup(t, true)
+	p := f.store()
+	a := f.player()
+	one := f.buy(a.JWT, 200)
+	stale, ok, e := f.s.purchaseWhere(f.s.db, "id=?", one.ID)
+	if e != nil || !ok {
+		t.Fatal(e)
+	}
+	p.set("ORDER1", "APPROVED", "")
+	f.page("/pay/done?token=ORDER1", 200, "Thank You!")
+	f.giveBack(a.JWT, 200)
+	for _, state := range []string{purchaseReturned, purchaseRefunded} {
+		if state == purchaseRefunded {
+			f.moneyBack(p, "ORDER1", "")
+		}
+		if e := f.s.dropOrder(t.Context(), stale); e != nil {
+			t.Fatal(e)
+		}
+		f.bought(a.JWT, one.ID, state)
+		got, e := f.s.record(t.Context(), stale, purchasePaid, "CAP-ORDER1")
+		if e != nil || got.State != state {
+			t.Fatal(got.State, e)
+		}
+		f.has(a.JWT, false)
+	}
+}
+
+func TestPurchaseEarlierOrders(t *testing.T) {
+	for _, status := range []string{"missing", "VOIDED", "COMPLETED", "APPROVED", "unknown"} {
+		t.Run(status, func(t *testing.T) {
+			f := setup(t, true)
+			p := f.store()
+			a := f.player()
+			f.buy(a.JWT, 200)
+			switch status {
+			case "missing":
+				delete(p.orders, "ORDER1")
+			case "COMPLETED":
+				p.set("ORDER1", status, "DECLINED")
+			default:
+				p.set("ORDER1", status, "")
+			}
+			next := purchase{Account: a.Account.ID, Channel: "dev", Item: oneSkin}
+			if state, e := f.s.paidBefore(t.Context(), next); e != nil || state != "" {
+				t.Fatal(state, e)
+			}
+			p.down = true
+			_, e := f.s.paidBefore(t.Context(), next)
+			if (e != nil) != (status == "APPROVED" || status == "unknown") {
+				t.Fatal(status, e)
+			}
+		})
+	}
+}
+
+func TestPurchaseOrderRetry(t *testing.T) {
+	f := setup(t, true)
+	p := f.store()
+	a := f.player()
+	f.buy(a.JWT, 200)
+	p.set("ORDER1", "unavailable", "")
+	next := purchase{Account: a.Account.ID, Channel: "dev", Item: oneSkin}
+	if _, e := f.s.paidBefore(t.Context(), next); e == nil {
+		t.Fatal("expected a retry")
+	}
+	p.set("ORDER1", "COMPLETED", "COMPLETED")
+	if state, e := f.s.paidBefore(t.Context(), next); e != nil || state != purchasePaid {
+		t.Fatal(state, e)
 	}
 }

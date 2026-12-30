@@ -67,6 +67,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	var f := clampi(int(rec.get("skin_form", 1)), 1, 3)
 	match rec.ground:
 		"cairn", "gale":
+			root.set_meta("skin_form", f)
 			second_wind(root, sc)
 		"peak":
 			_plume(root, PuffFx.ring(12, 0.5 * sc, 0.8 * sc, 2.6, 0.9), 0.8)

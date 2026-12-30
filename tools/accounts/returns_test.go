@@ -200,7 +200,73 @@ func TestPurchaseColumns(t *testing.T) {
 		}
 	}
 	var sum int
-	if e = db.QueryRow("SELECT worn+credits+back+returned_at FROM purchases").Scan(&sum); e != nil || sum != 0 {
+	if e = db.QueryRow("SELECT worn+credits+back+returned_at+unpayable FROM purchases").Scan(&sum); e != nil || sum != 0 {
 		t.Fatal(sum, e)
+	}
+}
+
+func TestReturnTwoRefunds(t *testing.T) {
+	for _, orders := range [][2]string{{"ORDER1", "ORDER2"}, {"ORDER2", "ORDER1"}} {
+		t.Run(orders[0], func(t *testing.T) {
+			f := setup(t, true)
+			p := f.store()
+			a := f.player()
+			f.paid(p, a.JWT, "ORDER1")
+			f.giveBack(a.JWT, 200)
+			f.rewards("POST", "/v1/me/buy-skin?channel=dev", a.JWT, map[string]string{"skin": "vesper_plain"}, 200)
+			f.time = f.time.Add(time.Minute)
+			f.paid(p, a.JWT, "ORDER2")
+			f.giveBack(a.JWT, 200)
+			f.moneyBack(p, orders[0], "")
+			f.credits(a.JWT, 500)
+			if len(f.rewards("GET", devState, a.JWT, nil, 200).Skins.Owned) != 1 {
+				t.Fatal("covered skin")
+			}
+			f.moneyBack(p, orders[1], "")
+			f.credits(a.JWT, 0)
+			if len(f.rewards("GET", devState, a.JWT, nil, 200).Skins.Owned) != 0 {
+				t.Fatal("remaining skin")
+			}
+		})
+	}
+}
+
+func TestReturnDuringMatch(t *testing.T) {
+	f := setup(t, true)
+	p := f.store()
+	a := f.player()
+	f.paid(p, a.JWT, "ORDER1")
+	if _, e := f.s.db.Exec("INSERT INTO ranked_matches(id,channel,season,state,created_at) VALUES('m','dev',1,'live',1)"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := f.s.db.Exec("INSERT INTO ranked_seats(match_id,account_id,team,seat) VALUES('m',?,0,0)", a.Account.ID); e != nil {
+		t.Fatal(e)
+	}
+	f.giveBack(a.JWT, 409)
+	if _, e := f.s.db.Exec("UPDATE ranked_matches SET channel='main' WHERE id='m'"); e != nil {
+		t.Fatal(e)
+	}
+	f.s.social.presence[a.Account.ID] = presence{Status: "match", channel: "dev", at: f.time.Unix()}
+	f.giveBack(a.JWT, 409)
+	f.time = f.time.Add(151 * time.Second)
+	f.giveBack(a.JWT, 200)
+}
+
+func TestReturnEarlierSkin(t *testing.T) {
+	f := setup(t, true)
+	p := f.store()
+	a := f.player()
+	f.paid(p, a.JWT, "ORDER1")
+	if _, e := f.s.db.Exec("INSERT INTO progress(account_id,channel,credits) VALUES(?,'dev',500) ON CONFLICT(account_id,channel) DO UPDATE SET credits=500", a.Account.ID); e != nil {
+		t.Fatal(e)
+	}
+	f.rewards("POST", "/v1/me/buy-skin?channel=dev", a.JWT, map[string]string{"skin": "vesper_plain"}, 200)
+	f.giveBack(a.JWT, 200)
+	if _, e := f.s.db.Exec("UPDATE progress SET credits=0 WHERE account_id=?", a.Account.ID); e != nil {
+		t.Fatal(e)
+	}
+	f.moneyBack(p, "ORDER1", "")
+	if len(f.rewards("GET", devState, a.JWT, nil, 200).Skins.Owned) != 1 {
+		t.Fatal("earlier skin")
 	}
 }

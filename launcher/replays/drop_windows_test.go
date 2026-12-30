@@ -27,3 +27,26 @@ func TestForwardReplay(t *testing.T) {
 		}
 	}
 }
+
+func TestBusyReceiverQueuesDrops(t *testing.T) {
+	dir := t.TempDir()
+	key := instance.Key("replays", dir)
+	paths := make(chan string)
+	go receiveDrops(key, func(path string) { paths <- path })
+	names := []string{"one.rrep", "two.rrep", "three.rrep"}
+	for _, name := range names {
+		if !forwardDrop(key, filepath.Join(dir, name)) {
+			t.Fatal("listener stalled while opening first file")
+		}
+	}
+	for _, name := range names {
+		select {
+		case got := <-paths:
+			if got != filepath.Join(dir, name) {
+				t.Fatal(got)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("lost replay")
+		}
+	}
+}

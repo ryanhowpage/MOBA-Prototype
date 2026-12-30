@@ -3295,6 +3295,11 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 			visible = Game.can_see(team, u)
 		else:
 			visible = team < 0 or e.get("all", false) or e.team == team or _effect_seen(team, e)
+		if cast.has("witnesses"):
+			var jump := FxDirector.jump_for(cast, team, visible)
+			if not jump.is_empty():
+				seen_fx.append(jump)
+			continue
 		if visible:
 			var payload := cast
 			if team >= 0 and team != e.team and cast.get("e") == "cast" and cast.get("ak") == "blink" and cast.has("land_x"):
@@ -4811,22 +4816,10 @@ func _collect_effects() -> Array:
 			var marked = ev.get("tgt")
 			e["team"] = marked.team if is_instance_valid(marked) else -1
 			e["unit"] = marked
-		elif CouplerFx.is_target_passive(ev):
-			# Coupler's shared crowd control, Drawbar pulls and Runaway Train impacts
-			# show where the victim is seen, even with Coupler in fog. The kit
-			# emits them at the victim's position, so Coupler's spot never leaks.
+		elif FxDirector.target_passive(ev):
 			var victim = ev.get("tgt")
 			e["visible_target"] = victim
-			e["target_team"] = victim.team if victim != null and is_instance_valid(victim) else -1
-		elif ev.get("st") == "passive:sharkbite" and ev.get("pe") in ["javelin_stick", "mark", "cash", "execute"]:
-			var target = ev.get("tgt")
-			e["visible_target"] = target
-			e["target_team"] = target.team if is_instance_valid(target) else -1
-		elif ZerusFx.is_target_passive(ev):
-			e["visible_target"] = ev.get("tgt")
-			var vt = ev.get("tgt")
-			# The victim's own team always sees what happens to them, even alone in fog.
-			e["target_team"] = vt.team if vt != null and is_instance_valid(vt) else -1
+			e["target_team"] = victim.team if is_instance_valid(victim) else ev.get("tt", -1)
 		elif (ev.e == "npc_move" and ev.get("mv") == "dive") or (
 				ev.e in ["npc_move", "npc_impact"] and ev.get("mv") == "hauler_slam" and u is SalvageHauler):
 			# Only sight of the landing spot can reveal a distant fighter.
@@ -4925,16 +4918,19 @@ func _shot_effect(n) -> Dictionary:
 			"fx": {"k": "hop", "team": n.team, "x": pos.x, "y": pos.y, "z": pos.z, "dst": hop_dst,
 				"speed": n.speed, "st": n.fx_style, "heal": n.mode == "heal"}}
 	var range_left: float = n.max_range - n._traveled
+	if n.ability != null and n.ability.kind == "pin_shot":
+		range_left += n.ability.pin_distance
+		if n._pinned != null:
+			range_left = minf(range_left, n._pin_left)
 	if range_left <= 0.0:
 		return {}
 	var shot := {"k": "shot", "team": n.team,
 		"x": pos.x, "y": pos.y, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
 		"range": range_left, "width": n.width, "st": n.fx_style, "src": _id_of(n.caster)}
-	if n.ability != null and n.ability.kind == "pin_shot":
-		# It flies on past its range with whoever it hits. Its end is always sent.
-		shot.range += n.ability.pin_distance
 	# Additive keys: how many enemies it can still hit, and if by a talent.
 	if n.hits > 1:
+		if n.voyager_targets_only:
+			shot["vo"] = true
 		shot["hits"] = n.hits if n.hits == Skillshot.EVERY else maxi(n.hits - n._hit.size(), 1)
 	if n.talent_pierce:
 		shot["tp"] = true
@@ -5841,6 +5837,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 			_spectators[peer_id].merge({"account": p.account, "issued": p.issued, "progress": p.get("progress", {}), "caster": p.get("caster", false)})
 		if peer_id == _leader:
 			_pick_leader()
+		_restore_empty_lobby()
 		_update_countdown()
 		_broadcast_lobby()
 		print("DedicatedServer: %s moves to the spectators" % p.name)
