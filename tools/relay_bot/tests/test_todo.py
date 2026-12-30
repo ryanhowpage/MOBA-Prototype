@@ -15,6 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from discord import app_commands  # noqa: E402
 
+from relay_bot import bot as botmod  # noqa: E402
 from relay_bot import todo as td  # noqa: E402
 from relay_bot.store import Store  # noqa: E402
 
@@ -135,6 +136,44 @@ class SyncTests(unittest.IsolatedAsyncioTestCase):
         self.todo.files.push_requests = good
         await self.todo.sync(run_now)
         self.assertEqual(len(self.requests()), 1)
+
+    async def test_a_bot_stopped_during_the_push_sends_it_after_the_restart(self):
+        class Stopped(BaseException):
+            pass
+        self.todo.request(do="add", list="todo", text="x", due="")
+        self.todo.files.push_requests = MagicMock(side_effect=Stopped)
+        with self.assertRaises(Stopped):
+            await self.todo.sync(run_now)
+        self.todo = td.Todo(self.bot, td.TodoFiles(self.dir / "todo", str(self.remote)))
+        await self.todo.sync(run_now)
+        self.assertEqual(len(self.requests()), 1)
+
+    async def test_reminders_go_out_while_github_is_down(self):
+        now = dt.datetime.now(td.ZONE)
+        self.todo.data = dict(DATA, items=[{"id": "a", "list": "todo", "text": "Oven off", "due": now.date().isoformat(),
+                                            "time": f"{now:%H:%M}"}])
+        self.todo.files.pull = MagicMock(side_effect=OSError("down"))
+        bot = types.SimpleNamespace(todo=self.todo, health={}, ok=MagicMock(), report=AsyncMock())
+        await botmod.RelayKeeper.todo_loop.coro(bot)
+        self.assertIn("Oven off", self.user.send.await_args.args[0])
+        bot.report.assert_awaited_once()
+        bot.ok.assert_not_called()
+
+    async def test_odd_values_in_the_list_file(self):
+        self.publish(dict(DATA, applied=None, items=[{"id": 3, "list": "todo", "text": "Milk", "qty": 2, "due": None,
+                                                      "time": None}, {"list": "todo"}, "x"]))
+        await self.todo.sync(run_now)
+        self.assertIn("- Milk (2)", td.list_text(self.todo.data, [], WED))
+        self.assertEqual(len(self.todo.data["items"]), 1)
+
+    async def test_a_failed_owner_lookup_is_tried_again(self):
+        self.todo.data = dict(DATA, items=[{"id": "a", "list": "todo", "text": "x", "due": "2026-12-30", "time": "15:30"}])
+        self.bot.get_user = lambda _id: None
+        self.bot.fetch_user = AsyncMock(side_effect=[OSError("down"), self.user])
+        now = dt.datetime(2026, 12, 30, 20, 31, tzinfo=dt.timezone.utc)
+        with self.assertRaises(OSError):
+            await self.todo.reminders(now)
+        self.assertEqual(await self.todo.reminders(now), 1)
 
     async def test_one_morning_dm_a_day(self):
         self.todo.data = DATA

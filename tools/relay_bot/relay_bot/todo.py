@@ -99,6 +99,18 @@ def due_label(due: str, today: dt.date) -> str:
     return ("overdue since " if day < today else "") + f"{day:%a, %b} {day.day}"
 
 
+def tidy(data: dict) -> dict:
+    """list.json with every field as the type the rest of this file expects. The job on the other side
+    may write null or a bare number, and one odd item must not stop the whole list."""
+    def words(row: dict, *keys: str) -> dict:
+        return dict(row, **{k: "" if row.get(k) is None else str(row[k]) for k in keys})
+    items = [words(i, "id", "list", "text", "qty", "due", "time") for i in data.get("items") or [] if isinstance(i, dict)]
+    lists = [words(ls, "id", "name", "kind") for ls in data.get("lists") or [] if isinstance(ls, dict)]
+    return dict(data, applied=[str(a) for a in data.get("applied") or []],
+                items=[i for i in items if i["id"] and i["text"].strip()],
+                lists=[ls for ls in lists if ls["id"] and ls["name"].strip()])
+
+
 def still_pending(pending: list[dict], data: dict) -> list[dict]:
     applied = set(data.get("applied", []))
     return [r for r in pending if r["id"] not in applied]
@@ -196,7 +208,7 @@ class TodoFiles(Mailbox):
         data = json.loads(self._git("show", f"FETCH_HEAD:{LIST_FILE}").stdout)
         if not isinstance(data, dict):
             raise ValueError("list.json must hold an object")
-        return data
+        return tidy(data)
 
     def push_requests(self, pending: list[dict]) -> None:
         """Replace the requests branch with one commit that holds what is still pending."""
@@ -247,12 +259,10 @@ class Todo:
             self.store.set(PENDING_KEY, left)
             self.store.set("todo:unsent", True)
         if self.store.get("todo:unsent"):
-            self.store.set("todo:unsent", False)
-            try:
-                await to_thread(self.files.push_requests, left)
-            except Exception:
-                self.store.set("todo:unsent", True)
-                raise
+            await to_thread(self.files.push_requests, left)
+            # Only now: a bot that is stopped during the push sends it again after the restart.
+            if self.pending == left:  # else a command added one meanwhile, for the next pass
+                self.store.set("todo:unsent", False)
 
     async def morning(self, now: dt.datetime) -> bool:
         """Send the morning DM once a day. True if one went out."""
@@ -262,6 +272,7 @@ class Todo:
         owner_id = self.bot.ping_id()
         if not self.data or owner_id is None:
             return False
+        user = self.bot.get_user(owner_id) or await self.bot.fetch_user(owner_id)
         self.store.set("todo:last_dm", local.date().isoformat())  # first, so an error can't send it twice
         text = morning_text(self.data, self.pending, local.date())
         if text is None:
@@ -269,7 +280,6 @@ class Todo:
         when = synced_at(self.data)
         if when and now - when > dt.timedelta(hours=STALE_HOURS):
             text += f"\n-# The app last synced <t:{int(when.timestamp())}:R>, so this may be out of date."
-        user = self.bot.get_user(owner_id) or await self.bot.fetch_user(owner_id)
         await user.send(text)
         return True
 
@@ -288,9 +298,9 @@ class Todo:
             keep.append(key)
             if key in sent or now - when > REMIND_LATE:
                 continue
+            user = self.bot.get_user(owner_id) or await self.bot.fetch_user(owner_id)
             self.store.set("todo:reminded", sorted(sent | {key}))  # first, so an error can't repeat it
             sent.add(key)
-            user = self.bot.get_user(owner_id) or await self.bot.fetch_user(owner_id)
             await user.send(clip([f"**Reminder:** {discord.utils.escape_markdown(item['text'])}"]))
             count += 1
         if sent != set(keep) & sent:

@@ -284,14 +284,17 @@ class RelayKeeper(discord.Client):
     # -- the owner's private checklist (todo.py) ----------------------------
     @tasks.loop(seconds=60)
     async def todo_loop(self) -> None:
-        try:
-            await self.todo.sync(asyncio.to_thread)
-            await self.todo.morning(utcnow())
-            await self.todo.reminders(utcnow())
+        failed = None
+        for step in (lambda: self.todo.sync(asyncio.to_thread), lambda: self.todo.morning(utcnow()),
+                     lambda: self.todo.reminders(utcnow())):
+            try:  # one by one: with GitHub down, the DMs still go out from the last copy
+                await step()
+            except Exception as e:  # keep the loop alive; report a repeating problem only once
+                failed = failed or e
+        if failed is None:
             self.ok("todo")
-        except Exception as e:  # keep the loop alive; report a repeating problem only once
-            if self.health.get("todo", "ok").startswith("ok"):
-                await self.report("todo", e)
+        elif self.health.get("todo", "ok").startswith("ok"):
+            await self.report("todo", failed)
 
     # -- mailbox: server actions requested by threads -----------------------
     async def process_ops(self) -> int:
