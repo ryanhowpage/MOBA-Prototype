@@ -37,6 +37,8 @@ class BeamDraw extends Node3D:
 	var _band: Array[MeshInstance3D] = []
 	var _edge: Array[MeshInstance3D] = []
 	var _aim_mat: StandardMaterial3D
+	## Points along the beam that light the ground (FxLights).
+	var _lit: Array[Node3D] = []
 
 	func build() -> void:
 		var tc := Game.team_color(beam.team)
@@ -62,6 +64,12 @@ class BeamDraw extends Node3D:
 			var other := band.duplicate() as MeshInstance3D
 			add_child(other)
 			_edge.append(other)
+		for i in 3:
+			var lit := Node3D.new()
+			lit.top_level = true
+			add_child(lit)
+			_lit.append(lit)
+			FxLights.glow(lit, rec.color, 2.0, 0.7)
 		_update()
 
 	func _process(_delta: float) -> void:
@@ -93,6 +101,11 @@ class BeamDraw extends Node3D:
 				_edge[i].global_transform = Transform3D(basis * thin, (a + b) * 0.5 - side + Vector3(0, 0.05, 0))
 			_edge[i].visible = _band[i].visible
 		_aim_mat.albedo_color.a = 0.55 if charging else 0.25
+		for i in _lit.size():
+			_lit[i].visible = not charging and pts.size() > 1
+			if _lit[i].visible:
+				var at := (i + 0.5) / _lit.size() * (pts.size() - 1)
+				_lit[i].global_position = pts[int(at)].lerp(pts[int(at) + 1], at - int(at))
 
 
 # ------------------------------------------------------------------ lenses
