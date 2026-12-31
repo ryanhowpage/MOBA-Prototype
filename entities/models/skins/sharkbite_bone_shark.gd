@@ -15,6 +15,7 @@ var _spine_c: Node3D  ## ... to the end that carries the tail fin.
 
 func _build() -> void:
 	super()
+	_built_in_gear = true
 	_chin = pivot(Vector3(0, 0.012, -0.02), head)
 	_chin.rotation.x = 0.16
 	_ribs_l = pivot(Vector3(0.02, 0.47, -0.145), torso)
@@ -34,18 +35,6 @@ func _build() -> void:
 		"atk_lean": 0.22, "atk_twist": 0.06, "atk_follow": 5.5,
 		"cast_snap": 3.2, "cast_accent": "twist", "cast_amp": 0.08,
 	})
-
-
-## The bone Jarvis and javelins are in the sculpted body, so the default ones
-## stay empty. The wake keeps its own ring.
-func setup(champion_tint: Color, team_col: Color) -> void:
-	super(champion_tint, team_col)
-	if sculpted == null:
-		return
-	for root in [_shark, _javelin, _sling]:
-		for mi in root.find_children("*", "MeshInstance3D", true, false):
-			if mi != _wake:
-				mi.mesh = null
 
 
 func _pose(delta: float) -> void:

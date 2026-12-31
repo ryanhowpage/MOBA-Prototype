@@ -14,6 +14,7 @@
 			"Mender Pylon: its circle now has a green healing edge instead of the orange edge that means damage.",
 			"Mirror Plate: its glow no longer ends in a square edge.",
 			"A Voyager in stasis is now visible inside a clear gold shell.",
+			"Fixed: Sharkbite's Deep King skin no longer writes a warning to the game's log when it loads.",
 			"The Featured page of the Shop shows its main skin as a live 3D model instead of a blurry picture.",
 			"The Spire's drawing in the menu now shows the new map.",
 			"The Settings window keeps one size when you switch tabs.",
