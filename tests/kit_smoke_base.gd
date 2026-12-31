@@ -126,6 +126,9 @@ func run(seconds: float, step := STEP) -> void:
 		for z in KitZone.active.duplicate():
 			if is_instance_valid(z) and not z.is_queued_for_deletion():
 				z._process(step)
+		for n in get_children():
+			if (n is AreaEffect or n is Projectile) and not n.is_queued_for_deletion():
+				n._process(step)
 		t += step
 
 
