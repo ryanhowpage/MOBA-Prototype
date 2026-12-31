@@ -45,6 +45,7 @@ script = ExtResource("2_abil")
 key = "E"
 display_name = "Hair Trigger"
 kind = "kit"
+radius = 0.0
 cooldown = 16.0
 mana_cost = 45.0
 cast_range = 0.0

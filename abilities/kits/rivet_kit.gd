@@ -124,7 +124,7 @@ func died(_killer) -> void:
 # -------------------------------------------------------------------- bots
 
 func bot_keeps(ai, key: String) -> bool:
-	return key == "W" and ai.enemy.is_champion and c.in_attack_range(ai.enemy) and marks_on(ai.enemy, MARK) < 3
+	return key == "W" and ai._enemy_valid() and ai.enemy.is_champion and c.in_attack_range(ai.enemy) and marks_on(ai.enemy, MARK) < 3
 
 
 func bot(ai, _hp_ratio: float) -> bool:
