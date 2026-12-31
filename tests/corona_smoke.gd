@@ -105,6 +105,9 @@ func test_flare() -> void:
 	again(Vector3(5, 0, 0))
 	c.cast("E", Vector3.ZERO)
 	run(0.5)
+	c.apply_fright(foe, 1.0)
+	check(not c.can_cast("E"), "a frightened Corona can't press it again")
+	c.fright_time = 0.0
 	check(c.can_cast("E") and c.cast("E", Vector3.ZERO), "pressed again it flares early")
 	check(foe.hp == 2000.0 and c.shield <= 0.0 and not c.can_cast("E"), "3 m around her, and the shield is spent")
 	again(Vector3(3, 0, 0))

@@ -3783,7 +3783,7 @@ func _kits_state(team: int) -> Dictionary:
 		if u.fright_time > 0.0 or u.sleep_time > 0.0:
 			states[_id_of(u)] = [snappedf(u.fright_time, 0.01), snappedf(u.sleep_time, 0.01)]
 		if u is KitProp and not u.info.is_empty():
-			props[_id_of(u)] = u.info
+			props[_id_of(u)] = u.info.duplicate()
 		if not u is Champion:
 			continue
 		if u.carry != null:

@@ -2552,6 +2552,8 @@ func rewind_to(state: ReplayState) -> void:
 			continue
 		if u is Champion:
 			_settle_champion(u, state.rows.get(id, []))
+			if u.kit != null:
+				u.kit.rewound()
 			continue
 		var d: Dictionary = state.units.get(id, {})
 		if d.is_empty() or d.kind not in REWIND_KEEPS:

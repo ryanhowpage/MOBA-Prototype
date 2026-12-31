@@ -1401,7 +1401,7 @@ func _simulate(delta: float) -> void:
 		kit.tick(delta)
 	if safe_until > 0.0 and Game.match_time >= safe_until and not puppet:
 		safe_until = 0.0
-		if alive and not in_stasis() and scatter_time <= 0.0 and veil_time <= 0.0 and not (carry != null and carry.hides()):
+		if alive and may_be_targeted():
 			targetable = true
 	if alive and not puppet and not reactor_page.is_empty():
 		_reactor_elapsed += delta
@@ -2213,9 +2213,16 @@ func hard_over_winding() -> bool:
 ## the locks a kit puts on itself, so a roll or a hold can be let go early.
 func _kit_recast_open(key: String) -> bool:
 	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and VoyagerKit.recasts(self, abilities[key]) \
-		and alive and (not in_stasis() or kit.recast_in_stasis(key)) and not knocked and not is_stunned() and not is_silenced() and not is_taunted() \
+		and alive and (not in_stasis() or kit.recast_in_stasis(key)) and not knocked and not is_stunned() and not is_silenced() and not is_taunted() and not is_frightened() \
 		and not (carry != null and carry.locks()) and not (is_grounded() and abilities[key].recast_moves_caster()) \
 		and kit.can_use(key, abilities[key])
+
+
+## Nothing keeps this Voyager from being aimed at any more. Whatever ends one of
+## these asks here first, because another may still be running.
+func may_be_targeted() -> bool:
+	return stasis_time <= 0.0 and scatter_time <= 0.0 and veil_time <= 0.0 and safe_until <= Game.match_time \
+		and not (carry != null and carry.hides())
 
 
 ## Pressing any ability lets a carried Voyager out once that is allowed.
@@ -5346,7 +5353,7 @@ func _tick_light(delta: float) -> void:
 	if veil_time > 0.0:
 		veil_time = maxf(0.0, veil_time - delta)
 		if veil_time <= 0.0:
-			targetable = scatter_time <= 0.0 and stasis_time <= 0.0
+			targetable = may_be_targeted()
 			if phase_until <= 0.0:
 				stealthed = false
 				reveal_radius = 0.0

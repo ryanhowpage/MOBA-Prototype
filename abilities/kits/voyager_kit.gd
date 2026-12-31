@@ -529,6 +529,11 @@ func apply_public(_state: Dictionary, _unit_of: Callable) -> void:
 	pass
 
 
+## A replay jumped: what comes next is the picture at that moment, not news.
+func rewound() -> void:
+	pass
+
+
 ## The owner's client just showed the cast of `_key`, before the server answered:
 ## a second press that must be ready at once can open here (_recast_until).
 func cast_shown(_key: String) -> void:

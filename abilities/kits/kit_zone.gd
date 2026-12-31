@@ -292,12 +292,23 @@ func seen_by(viewer: int) -> bool:
 	return viewer < 0 or viewer == team or always_seen or Game.vision == null or Game.vision.point_seen(viewer, Vector2(global_position.x, global_position.z), radius)
 
 
+## For a zone worn by its host: never a way to see a hidden one.
+func host_seen_by(viewer: int) -> bool:
+	return viewer < 0 or viewer == team or (is_instance_valid(host) and Game.can_see(viewer, host))
+
+
 func describe(viewer: int, id_of: Callable) -> Array:
 	var on: bool = host != null and is_instance_valid(host) and (viewer < 0 or viewer == host.team or Game.can_see(viewer, host))
 	return [kit_id, kind, id_of.call(caster) if is_instance_valid(caster) and (viewer < 0 or viewer == team or Game.can_see(viewer, caster)) else 0, team,
 		snappedf(global_position.x, 0.01), snappedf(global_position.z, 0.01), snappedf(radius, 0.01),
 		snappedf(left, 0.01), snappedf(total, 0.01), snappedf(dir.x, 0.001), snappedf(dir.z, 0.001),
-		id_of.call(host) if on else 0, info]
+		id_of.call(host) if on else 0, info_for(viewer)]
+
+
+## `info` as `viewer` may know it. A copy: a delayed spectator gets the row later,
+## and by then the zone has moved on.
+func info_for(_viewer: int) -> Dictionary:
+	return info.duplicate()
 
 
 ## The client's side of describe().
@@ -334,11 +345,12 @@ static func rows(viewer: int, id_of: Callable) -> Dictionary:
 static func apply_rows(got: Dictionary, parent: Node, unit_of: Callable) -> void:
 	var have := {}
 	for z in active.duplicate():
-		if not z.visual_only or z.serial == 0:
+		# One on its way out is gone already: jumping back in a replay needs a new one.
+		if not z.visual_only or z.serial == 0 or z.is_queued_for_deletion():
 			continue
 		if got.has(z.serial):
 			have[z.serial] = z
-		elif not z.is_queued_for_deletion():
+		else:
 			z.finish()
 	for id in got:
 		var z: KitZone = have.get(id)

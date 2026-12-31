@@ -377,7 +377,10 @@ func test_sleep() -> void:
 	Unit.pending_source = "dot"
 	foe.take_damage(10.0, c)
 	Unit.pending_source = null
-	check(foe.is_asleep(), "damage over time doesn't wake")
+	Unit.pending_source = "item_dot"
+	foe.take_damage(10.0, c)
+	Unit.pending_source = null
+	check(foe.is_asleep(), "damage over time doesn't wake, an item's burn neither")
 	foe.take_damage(10.0, ally)
 	check(not foe.is_asleep() and woke == [[foe, ally]], "a hit wakes and pays the bonus once")
 	check(not foe.apply_sleep(c, 2.0), "no second sleep right away")
@@ -449,6 +452,19 @@ func test_carry() -> void:
 
 ## What the batch review found: friends' grabs, taunts, blinks and deaths.
 func test_carry_edges() -> void:
+	clear(foe, Vector3(4, 0, 2))
+	var gone := voyager("glass", c.team, Vector3(2, 0, 2))
+	Carry.walk(foe, gone, PackedVector3Array([Vector3(4, 0, 2), Vector3(8, 0, 2)]), 2.0)
+	gone.free()
+	run(0.05, [foe])
+	check(foe.carry == null and not foe.pad_locked(), "whoever walks them along leaves the game: they are let go")
+	clear(foe, Vector3(1, 0, 0))
+	foe.veil_time = 1.0
+	foe.enter_stasis(0.2)
+	run(0.4, [foe])
+	check(not foe.in_stasis() and not foe.targetable, "a veil outlasts a shorter stasis")
+	run(0.8, [foe])
+	check(foe.targetable, "and ends by itself")
 	clear(foe, Vector3(1, 0, 0))
 	clear(c, Vector3.ZERO)
 	clear(ally, Vector3(-1, 0, 0))
@@ -596,6 +612,14 @@ func test_online() -> void:
 	var zone := RingZone.new()
 	zone.kind = "ring"
 	zone.place(c, Vector3(1, 0, 1), 3.0)
+	var rows := KitZone.rows(c.team, func(_u): return 0)
+	KitZone.apply_rows(rows, self, func(_i): return null)
+	var copies := func(): return KitZone.active.filter(func(z): return z.visual_only and not z.is_queued_for_deletion())
+	var old: KitZone = copies.call()[0]
+	old.queue_free()
+	KitZone.apply_rows(rows, self, func(_i): return null)
+	check(copies.call().size() == 1 and copies.call()[0] != old, "a zone cleared by a jump in a replay is made anew at once")
+	copies.call()[0].free()
 	var sent: Dictionary = bytes_to_var(var_to_bytes(server._kits_state(c.team)))
 	var told := []
 	var listen := func(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
