@@ -100,10 +100,11 @@ func bed_floor(_rec: Dictionary) -> Array:
 
 
 func bed(node: Node3D, half: float, far: float, secs: float, _rec: Dictionary) -> void:
+	# Small enough that both edges of the trench stay in sight.
 	var piles := []
-	for s in spots(half, far, 4, 2, 0.34):
+	for s in spots(half, far, 6, 2, 0.34):
 		var odd := RiseFx.odd(piles.size() * 5)
-		piles.append([Transform3D(Basis(Vector3.UP, odd * TAU) * Basis.from_scale(Vector3(1.0 + 0.6 * odd, 0.20 + 0.14 * odd, 0.8 + 0.4 * odd)), s[0]), 0.1 + 0.15 * s[1]])
+		piles.append([Transform3D(Basis(Vector3.UP, odd * TAU) * Basis.from_scale(Vector3(0.55 + 0.25 * odd, 0.16 + 0.10 * odd, 0.45 + 0.2 * odd)), s[0]), 0.1 + 0.15 * s[1]])
 	Deep.stand(node, _drift(), piles, secs, 0.2, 0.3, {"rough": 0.9})
 
 
