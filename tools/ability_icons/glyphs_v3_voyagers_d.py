@@ -246,15 +246,14 @@ SPORES = (
     + dot(58, 66, 8, IVORY) + dot(82, 74, 7, IVORY)
 )
 
-# Bark strips woven into a shield.
+# A hedge grown across the lane, and the shot it stops.
 WEAVE = turn(
-    plate("M64 6L112 18V62Q108 98 64 122Q20 98 16 62V18Z", WOOD)
-    + "".join(plate(d, c, 3) for d, c in (
-        ("M22 22L50 15V42H22Z", BARK), ("M54 14L64 11L74 14V42H54Z", "#c98a52"), ("M78 15L106 22V42H78Z", BARK),
-        ("M22 46H50V70H24Q22 64 22 58Z", "#c98a52"), ("M54 46H74V70H54Z", BARK), ("M78 46H106V58Q106 64 104 70H78Z", "#c98a52"),
-        ("M25 74H50V103Q32 92 25 74Z", BARK), ("M54 74H74V108L64 115L54 108Z", "#c98a52"), ("M78 74H103Q96 92 78 103Z", BARK)))
-    + edge("M27 26L44 22M58 20V38M28 51V62M59 80V100", RAY, 4)
-    + leaf(90, 44, 40, 0.7, "ACC"), 0, 0, 0, 0.92)
+    line("M20 116Q24 88 18 66M44 118Q40 86 48 58M70 118Q76 88 68 58M98 116Q92 86 100 66", WOOD, 9)
+    + line("M12 104Q40 90 64 104T114 98", BARK, 8)
+    + "".join(leaf(x, y, a, k, c) for x, y, a, k, c in (
+        (16, 84, -34, 0.72, LEAF), (112, 84, 34, 0.72, LEAF), (34, 80, -14, 0.84, "ACC"), (92, 80, 16, 0.84, LEAF), (64, 78, 0, 0.92, LEAF),
+        (24, 112, -52, 0.7, "ACC"), (102, 112, 52, 0.7, "ACC"), (48, 108, -24, 0.78, LEAF), (80, 108, 24, 0.78, "ACC")))
+    + edge("M64 6V20M46 10L54 22M82 10L74 22", RAY, 6), 0, 0, 0, 0.78)
 
 # A full wreath around the cure.
 VERDANT = (
