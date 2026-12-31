@@ -262,6 +262,7 @@ var _shaft_spots: Array[Vector3] = []
 var _puddle_spots: Array[Vector3] = []
 var _ripples: MultiMesh
 var _ripple_age := PackedFloat32Array()
+var _ripple_strength := PackedFloat32Array()
 var _ripple_next := 0
 var _ripple_live := 0
 ## Polygons (ground plane) the ripples stay in: the river, or coolant puddles.
@@ -544,6 +545,7 @@ func _build_ripples() -> void:
 	mmi.name = "Ripples"
 	_ripples = mmi.multimesh
 	_ripple_age.resize(RIPPLE_POOL)
+	_ripple_strength.resize(RIPPLE_POOL)
 	for i in RIPPLE_POOL:
 		_ripple_age[i] = -1.0
 		_ripples.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
@@ -618,6 +620,7 @@ func _spawn_ripple(at: Vector3, size: float, strength: float) -> void:
 	_ripple_age[i] = 0.0
 	_ripples.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size, 1.0, size)), Vector3(at.x, 0.03, at.z)))
 	_ripples.set_instance_custom_data(i, Color(0.0, strength, 0, 0))
+	_ripple_strength[i] = strength
 	_ripples.visible_instance_count = RIPPLE_POOL
 
 
@@ -647,9 +650,8 @@ func _update_ripples(delta: float) -> void:
 			_ripples.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
 		_ripple_age[i] = age
-		var cd := _ripples.get_instance_custom_data(i)
-		cd.r = age
-		_ripples.set_instance_custom_data(i, cd)
+		# Kept here, not read back: a read makes the game wait for the renderer.
+		_ripples.set_instance_custom_data(i, Color(age, _ripple_strength[i], 0, 0))
 	if _ripple_live == 0:
 		_ripples.visible_instance_count = 0
 
