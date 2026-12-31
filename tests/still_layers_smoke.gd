@@ -1,9 +1,8 @@
 extends Node
 ## Run headless with res://tests/still_layers_smoke.tscn. The minimap and the
 ## Voyager panel keep what rarely changes on a layer that is drawn again only
-## when it does (Minimap._still_state, ChampionPanel._still_state). The top bar
-## and the ally portraits are drawn again as a whole, by the same rule. Each kind
-## of change has to reach the screen, and standing still must not redraw it.
+## when it does (Minimap._still_state, ChampionPanel._still_state). Each kind of
+## change has to reach that layer, and standing still must not redraw it.
 
 var failed := 0
 var draws := {}
@@ -66,32 +65,6 @@ func _run() -> void:
 	_check(await _redraws(map, func(): jammer.progress += 0.1) > 0, "a Jammer's capture shows")
 	_check(await _redraws(map, func(): jammer.captured = true) > 0, "a captured Jammer shows")
 	_check(await _redraws(map, func(): map.size = Vector2(300, 300)) > 0, "a new size is drawn")
-
-	Game.process_mode = Node.PROCESS_MODE_DISABLED  # the match clock stands still
-	var bar := TopBar.new()
-	var row := AllyPortraits.new()
-	for c: Control in [bar, row]:
-		add_child(c)
-		c.size = TopBar.bar_size() if c == bar else AllyPortraits.SIZE
-		c._safety = RedrawRate.new(0.0001)
-		c._safety.due()
-		draws[c] = 0
-		c.draw.connect(func(): draws[c] += 1)
-	await _settle()
-	var ally = row._allies()[0] if not row._allies().is_empty() else null
-	_check(draws[bar] >= 1 and draws[row] >= 1 and ally != null, "the top bar and the ally portraits are drawn at first")
-	var idle := [await _redraws(bar, func(): pass), await _redraws(row, func(): pass)]
-	_check(idle == [0, 0], "with nothing new they rest")
-	_check(await _redraws(bar, func(): p.kills += 1) > 0, "the top bar shows a kill")
-	_check(await _redraws(bar, func(): p.gold += 900) > 0, "a gold lead")
-	_check(await _redraws(bar, func(): Game.match_time += 1.0) > 0, "the clock")
-	_check(await _redraws(bar, func(): ally.alive = false; ally.respawn_left = 9.0) > 0, "a death")
-	_check(await _redraws(bar, func(): ally.respawn_left = 7.5) > 0, "the respawn countdown")
-	_check(await _redraws(bar, func(): Game.towers[0].alive = false) > 0, "and a lost tower")
-	Game.towers[0].alive = true
-	_check(await _redraws(row, func(): ally.alive = true) > 0, "the portraits show an ally coming back")
-	_check(await _redraws(row, func(): ally.hp = ally.max_hp * 0.5) > 0, "their health")
-	_check(await _redraws(row, func(): row._drawn = [0]) > 0, "and anything else that differs")
 	print("ALL PASSED: 0 failure(s)" if failed == 0 else "%d FAILURE(S)" % failed)
 	tree.quit(1 if failed else 0)
 

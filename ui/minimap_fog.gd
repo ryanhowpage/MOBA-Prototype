@@ -45,11 +45,9 @@ func update(delta: float, half: Vector2) -> bool:
 		_h = maxi(1, ceili(half.y * 2.0 / cell))
 		_img = Image.create(_w, _h, false, Image.FORMAT_RGBA8)
 		texture = null
-	# One pixel a cell: shaded until something sees it, then clear.
-	var shade := PackedByteArray([FOG.r8, FOG.g8, FOG.b8, FOG.a8]).decode_s32(0)
-	var cells := PackedInt32Array()
-	cells.resize(_w * _h)
-	cells.fill(shade)
+	var lit := PackedByteArray()
+	lit.resize(_w * _h)
+	lit.fill(0)
 	var blk := SightBlockers.current()
 	var walls := blk.has_walls()
 	var has_clouds := not blk.clouds.is_empty()
@@ -70,7 +68,7 @@ func update(delta: float, half: Vector2) -> bool:
 		for z in range(z0, z1 + 1):
 			for x in range(x0, x1 + 1):
 				var i := z * _w + x
-				if cells[i] == 0:
+				if lit[i] == 1:
 					continue
 				var p := Vector2(-half.x + (x + 0.5) * cw, -half.y + (z + 0.5) * ch)
 				var d := p.distance_to(o)
@@ -83,7 +81,7 @@ func update(delta: float, half: Vector2) -> bool:
 							continue
 					if walls and blk.blocked(o, p):
 						continue
-				cells[i] = 0
+				lit[i] = 1
 	# Beacon sight follows the river, except inside static clouds.
 	for camp in Game.map_info.get("koi", []):
 		if not is_instance_valid(camp) or camp.owner_team != vt or Game.match_time >= camp.beacon_until:
@@ -91,20 +89,29 @@ func update(delta: float, half: Vector2) -> bool:
 		for z in _h:
 			for x in _w:
 				var i := z * _w + x
-				if cells[i] == 0:
+				if lit[i] == 1:
 					continue
 				var p := Vector2(-half.x + (x + 0.5) * cw, -half.y + (z + 0.5) * ch)
 				if camp.in_half(p) and (not has_clouds or blk.cloud_at(p) == -1):
-					cells[i] = 0
+					lit[i] = 1
 	if "reveal_all_until" in Game.vision and Game.match_time < Game.vision.reveal_all_until[vt]:
-		cells.fill(0)
+		lit.fill(1)
 	for dome in VisionDome.hidden_discs(vt):
 		for z in range(maxi(0, floori((dome.y - dome.z + half.y) / ch)), mini(_h, ceili((dome.y + dome.z + half.y) / ch))):
 			for x in range(maxi(0, floori((dome.x - dome.z + half.x) / cw)), mini(_w, ceili((dome.x + dome.z + half.x) / cw))):
 				var p := Vector2(-half.x + (x + 0.5) * cw, -half.y + (z + 0.5) * ch)
 				if p.distance_squared_to(Vector2(dome.x, dome.y)) <= dome.z * dome.z:
-					cells[z * _w + x] = shade
-	_img.set_data(_w, _h, false, Image.FORMAT_RGBA8, cells.to_byte_array())
+					lit[z * _w + x] = 0
+	var data := PackedByteArray()
+	data.resize(_w * _h * 4)
+	var fog_px := PackedByteArray([FOG.r8, FOG.g8, FOG.b8, FOG.a8])
+	for i in _w * _h:
+		if lit[i] == 0:
+			data[i * 4] = fog_px[0]
+			data[i * 4 + 1] = fog_px[1]
+			data[i * 4 + 2] = fog_px[2]
+			data[i * 4 + 3] = fog_px[3]
+	_img.set_data(_w, _h, false, Image.FORMAT_RGBA8, data)
 	if texture == null:
 		texture = ImageTexture.create_from_image(_img)
 	else:

@@ -64,8 +64,6 @@ var _rate := RedrawRate.new(30.0)
 var _still := Control.new()
 var _still_drawn := []
 var _still_rate := RedrawRate.new(2.0)
-## How often to look whether it differs: looking takes longer than drawing the marks.
-var _still_look := RedrawRate.new(10.0)
 
 
 func _init() -> void:
@@ -97,11 +95,10 @@ func _process(delta: float) -> void:
 		_end_stroke()
 	if _rate.due(_dragging_camera or _steering or _drawing):
 		queue_redraw()
-		if _still_look.due():
-			var state := _still_state()
-			if state != _still_drawn or _still_rate.due():
-				_still_drawn = state
-				_still.queue_redraw()
+		var state := _still_state()
+		if state != _still_drawn or _still_rate.due():
+			_still_drawn = state
+			_still.queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -421,19 +418,8 @@ func _ruin_shows(ruin) -> bool:
 ## Everything that moves: units, pings, the camera box.
 func _draw_marks() -> void:
 	var champs := []
-	# Minions are most of the units, so what _visible and their dot need is worked out once.
-	var seen_by := Game.viewer_team()
-	if seen_by >= 0 and champ != null and is_instance_valid(champ):
-		seen_by = champ.team
-	var dots := []
-	for t in Game.TEAMS:
-		dots.append(Game.team_color(t).lightened(0.15))
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
-			continue
-		if u is Minion and u.team < dots.size() and not (u is SiegeWalker or u is AlliedHauler):
-			if Game.can_see(seen_by, u):
-				DrawShapes.circle(self, to_map(u.global_position), 2.2, dots[u.team])
 			continue
 		if u.is_champion or u is Decoy:
 			champs.append(u)
@@ -449,7 +435,7 @@ func _draw_marks() -> void:
 		elif u.is_structure:
 			var r := Rect2(p - Vector2(5, 5), Vector2(10, 10))
 			draw_rect(r, col.darkened(0.2))
-			DrawShapes.frame(self, r, Color(0, 0, 0), 1.0)
+			draw_rect(r, Color(0, 0, 0), false, 1.0)
 			# Health shown as a thin bar under the tower.
 			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
 			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), DarkRelay.SIGNAL)
@@ -505,7 +491,7 @@ func _draw_marks() -> void:
 		var f := _move_mark_left / MOVE_MARK_SECONDS
 		draw_arc(_move_mark, 3.0 + 5.0 * f, 0.0, TAU, 16, Color(0.5, 1.0, 0.5, f), 1.5)
 	_draw_sweep()
-	DrawShapes.frame(self, Rect2(Vector2.ZERO, size), Color(DarkRelay.UI_LINE, 0.7), 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(DarkRelay.UI_LINE, 0.7), false, 2.0)
 
 
 func champ_team() -> int:
@@ -566,7 +552,10 @@ static func _face_mesh() -> ArrayMesh:
 
 
 func _diamond(on: CanvasItem, p: Vector2, r: float, col: Color) -> void:
-	DrawShapes.diamond(on, p, r, col, Color(0, 0, 0))
+	var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
+	on.draw_colored_polygon(pts, col)
+	pts.append(pts[0])
+	on.draw_polyline(pts, Color(0, 0, 0), 1.0)
 
 
 ## Your team's pings (core/pings.gd): a ring pulsing out from the spot and
@@ -623,8 +612,8 @@ func _draw_camera_box() -> void:
 			return
 		var g := origin + dir * (-origin.y / dir.y)
 		pts.append(to_map(g))
-	for i in 4:
-		draw_line(pts[i], pts[(i + 1) % 4], Color(1, 1, 1, 0.8), 1.0)
+	pts.append(pts[0])
+	draw_polyline(pts, Color(1, 1, 1, 0.8), 1.0)
 
 
 ## Sensor-screen sweep: a faint line that crosses the map every few seconds.

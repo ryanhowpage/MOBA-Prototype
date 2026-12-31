@@ -15,7 +15,6 @@ var player: ReplayPlayer
 ## Where the handle is while it's dragged, or -1.
 var _drag := -1.0
 var _hover := Vector2(-1, -1)
-var _rate := RedrawRate.new(30.0)
 
 
 func _ready() -> void:
@@ -26,8 +25,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _rate.due(_drag >= 0.0):
-		queue_redraw()
+	queue_redraw()
 
 
 func track() -> Rect2:
@@ -105,7 +103,7 @@ func _draw() -> void:
 	var b := button_rect()
 	var tint := DarkRelay.UI_LINE if b.grow(4.0).has_point(_hover) else DarkRelay.SIGNAL
 	if player.is_paused():
-		DrawShapes.corners(self, PackedVector2Array([b.position + Vector2(8, 5), b.position + Vector2(23, 14), b.position + Vector2(8, 23)]), tint)
+		draw_colored_polygon(PackedVector2Array([b.position + Vector2(8, 5), b.position + Vector2(23, 14), b.position + Vector2(8, 23)]), tint)
 	else:
 		draw_rect(Rect2(b.position + Vector2(7, 6), Vector2(5, 16)), tint)
 		draw_rect(Rect2(b.position + Vector2(16, 6), Vector2(5, 16)), tint)
@@ -121,7 +119,7 @@ func _draw() -> void:
 		var near := c.distance_to(_hover) <= STAR + 4.0
 		draw_line(Vector2(c.x, t.position.y), Vector2(c.x, t.end.y), DarkRelay.GOLD, 2.0)
 		draw_colored_polygon(star(c, STAR + (2.0 if near else 0.0)), DarkRelay.GOLD)
-	DrawShapes.circle(self, Vector2(x, mid), 7.0, DarkRelay.SIGNAL)
+	draw_circle(Vector2(x, mid), 7.0, DarkRelay.SIGNAL)
 	draw_string(font, Vector2(t.end.x + 16, mid + 5), "%sx" % player.speed_text() if not player.is_paused() else "Paused",
 		HORIZONTAL_ALIGNMENT_LEFT, 60, DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 	draw_string(font, Vector2(t.end.x + 88, mid + 5), "J  L  10 s     [  ]  Speed     K  Pause", HORIZONTAL_ALIGNMENT_LEFT,

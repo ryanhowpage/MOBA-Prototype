@@ -44,8 +44,6 @@ var _row_hits: Array = []
 var _item_hits: Array = []
 
 
-## Thirty redraws a second: numbers and bars that nobody can tell from more.
-var _rate := RedrawRate.new(30.0)
 var _panel: StyleBoxFlat
 
 
@@ -68,8 +66,7 @@ static func size_for(teams: Array, voyagers: Array) -> Vector2:
 
 
 func _process(_delta: float) -> void:
-	if _rate.due():
-		queue_redraw()
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -279,7 +276,7 @@ func _portrait(font: Font, c, r: Rect2, col: Color) -> void:
 	var tex: Texture2D = AbilityIcons.portrait(c.data) if c.data != null else null
 	if tex != null:
 		draw_texture_rect(tex, r, false, Color(1, 1, 1) if c.alive else Color(0.35, 0.35, 0.4))
-	DrawShapes.frame(self, r, Color(col, 0.9), 2.0 if c == following else 1.0)
+	draw_rect(r, Color(col, 0.9), false, 2.0 if c == following else 1.0)
 	if not c.alive and c.respawn_left > 0.0:
 		draw_string(font, Vector2(r.position.x, r.get_center().y + 6), str(int(ceilf(c.respawn_left))),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, Color(1, 1, 1))
@@ -309,7 +306,7 @@ func _spells(font: Font, c, at: Vector2) -> void:
 		if icon == null:
 			draw_string(font, Vector2(r.position.x, r.position.y + 12), sp.short_name.left(1), HORIZONTAL_ALIGNMENT_CENTER, 16, 10,
 				sp.color.lightened(0.4) if left <= 0.0 else COL_DIM)
-		DrawShapes.frame(self, r, Color(sp.color, 0.7), 1.0)
+		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
 
 
 func _item(font: Font, c, slot: int, r: Rect2) -> void:
@@ -322,7 +319,7 @@ func _item(font: Font, c, slot: int, r: Rect2) -> void:
 		else:
 			draw_string(font, Vector2(r.position.x, r.position.y + r.size.y * 0.7), it.display_name.left(2),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 10, Color(1, 1, 1))
-	DrawShapes.frame(self, r, Color(0.35, 0.37, 0.45), 1.0)
+	draw_rect(r, Color(0.35, 0.37, 0.45), false, 1.0)
 
 
 ## A bar filling from the middle outward (left team: from the right edge).
@@ -333,12 +330,12 @@ func _bar(r: Rect2, ratio: float, col: Color, from_right: bool) -> void:
 
 
 func _coin(at: Vector2) -> void:
-	DrawShapes.circle(self, at, 6.0, COL_GOLD)
-	DrawShapes.circle(self, at, 3.0, COL_GOLD.darkened(0.45))
+	draw_circle(at, 6.0, COL_GOLD)
+	draw_circle(at, 3.0, COL_GOLD.darkened(0.45))
 
 
 func _tower_glyph(at: Vector2, col: Color) -> void:
-	DrawShapes.corners(self, PackedVector2Array([at + Vector2(0, -7), at + Vector2(6, 6), at + Vector2(-6, 6)]), col.lightened(0.2))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(6, 6), at + Vector2(-6, 6)]), col.lightened(0.2))
 
 
 static func _short(s: String, n: int) -> String:
