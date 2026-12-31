@@ -136,8 +136,12 @@ func _update(delta: float) -> void:
 			s.wanted = false
 		else:
 			s.age += delta
-			s.at = s.node.global_transform * s.offset
-			s.wanted = s.node.is_visible_in_tree() and (s.life <= 0.0 or s.age < s.life) \
+			# Once it is hidden the light fades where it was last seen: following
+			# it would show the way it went into the fog.
+			var drawn := s.node.is_visible_in_tree()
+			if drawn:
+				s.at = s.node.global_transform * s.offset
+			s.wanted = drawn and (s.life <= 0.0 or s.age < s.life) \
 				and (cam == null or Game.flat_dist(s.at, middle) < SIGHT)
 		live.append(s)
 	# Lit ones come first among equals, so lights don't jump back and forth.

@@ -48,6 +48,10 @@ func _run() -> void:
 	lights._process(0.1)
 	_check(is_equal_approx(_on(lights)[0].global_position.x, 6.0), "the light follows its effect")
 	a.visible = false
+	a.global_position.x = 12.0
+	lights._process(0.05)
+	_check(_on(lights).size() == 1 and is_equal_approx(_on(lights)[0].global_position.x, 6.0), "a hidden effect's light fades where it was last seen")
+	a.global_position.x = 6.0
 	lights._process(1.0)
 	_check(_on(lights).is_empty(), "an effect that isn't drawn, as in the fog, gives no light")
 	a.visible = true

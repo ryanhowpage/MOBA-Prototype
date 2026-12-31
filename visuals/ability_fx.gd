@@ -2048,7 +2048,8 @@ static func spawn_into_world(n: Node3D, pos: Vector3) -> bool:
 
 ## Effects cast no shadow: a prop's shadow would look like something solid on
 ## the ground. A look that wants one (the dropship) sets the meta "shadows".
-static func _cast_none(n: Node3D) -> void:
+## `n` has no type here, because it can be freed before this deferred call.
+static func _cast_none(n) -> void:
 	if not is_instance_valid(n):
 		return
 	for gi: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
