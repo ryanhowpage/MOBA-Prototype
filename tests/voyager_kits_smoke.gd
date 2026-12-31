@@ -223,7 +223,7 @@ func clear(u: Champion, at: Vector3) -> void:
 
 func test_hooks() -> void:
 	var k: ProbeKit = c.kit
-	check(k != null and k.c == c and ally.kit == null, "only a Voyager with a kit file has a kit")
+	check(k != null and k.c == c and VoyagerKit.script_of("beepis") == null, "only a Voyager with a kit file has a kit")
 	check(c.cast("Q", Vector3(2, 0, 0)) and k.log == ["cast Q"], "a cast reaches the kit")
 	check(c.can_cast("Q"), "the second press is open")
 	k.locked = true
