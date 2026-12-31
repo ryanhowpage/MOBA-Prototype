@@ -2,7 +2,8 @@ extends Node
 ## Renders every Voyager's portrait art from its in-game model (the sculpted
 ## mesh when it has one) in a lit studio: a warm key light with soft shadows,
 ## two rim lights in the Voyager's own color, and a backdrop glowing in that
-## color behind it (backdrop.gdshader). Three sets, all named after the data
+## color behind it (backdrop.gdshader), dressed in the menus' close-up
+## materials (visuals/voyager_finish.gd). Three sets, all named after the data
 ## file (data/flashpoint.tres gives flashpoint.png):
 ##   art/portraits/<id>.png            128 px headshot: bot dropdowns, HUD
 ##                                     ally portraits, off-screen arrows,
@@ -37,6 +38,8 @@ const SUPERSAMPLE := 2
 const RIM := Color(0.62, 0.66, 0.78)
 ## How far the model turns from facing the camera (degrees).
 const YAW := 24.0
+## Voyagers whose weapon would cover them at YAW.
+const YAWS := {"equinox": 0.0, "photon": -30.0, "sable": -30.0}
 const SPLASH_YAW := 16.0
 ## Voyagers and skins whose weapon would cover them at SPLASH_YAW.
 const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0, "equinox_day_and_night": 0.0}
@@ -122,6 +125,7 @@ func _build_studio() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.08
+	VoyagerFinish.reflect(env)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_vp.add_child(we)
@@ -172,8 +176,9 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	if m == null:
 		print("skip ", d.display_name, " (no model)")
 		return false
+	VoyagerFinish.close_up(m)
 	_vp.add_child(m)
-	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else YAW
+	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else float(YAWS.get(id, YAW))
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
 	_settle(m, splash)
@@ -185,7 +190,7 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 		_frame(m)
 	_light(d, id, aspect, splash)
 	_light_skin(skin)
-	for f in 4:
+	for f in 2:
 		await RenderingServer.frame_post_draw
 	var img := _vp.get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
@@ -258,7 +263,10 @@ func _light_skin(skin: String) -> void:
 	for end in ["", "_1"]:
 		var path := "res://tools/voyager_meshes/skins/designs/%s%s.json" % [skin, end]
 		if skin != "" and FileAccess.file_exists(path):
-			var bg := Color(str(JSON.parse_string(FileAccess.get_file_as_string(path)).bg))
+			var design: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if not design.has("bg"):
+				continue
+			var bg := Color(str(design["bg"]))
 			for r in _rims:
 				r.light_color = bg.lerp(Color.WHITE, 0.35)
 			_back_mat.set_shader_parameter("tint", bg)
