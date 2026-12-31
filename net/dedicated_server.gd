@@ -6426,6 +6426,8 @@ func rpc_interact() -> void:
 	var c = _order_champ()
 	if c == null:
 		return
+	if KitZone.use_near(c):
+		return
 	var why := "Nothing to interact with here"
 	if Game.team_systems != null:
 		why = Game.team_systems.interact(c)

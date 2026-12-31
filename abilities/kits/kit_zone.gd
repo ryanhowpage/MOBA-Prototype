@@ -30,6 +30,10 @@ var info := {}
 ## Both teams see it wherever it is; else enemies need sight of its center.
 var always_seen := false
 var visual_only := false
+## True for one that blocks walking for everyone with its walk_circles(), as a
+## Blast Wall does. Set it in _init(), so clients' copies block too.
+var solid := false
+var _solid_row := []
 
 
 ## Puts the zone into the match. Set the fields first, with kit_id for a zone a
@@ -45,6 +49,8 @@ func place(owner: Champion, at: Vector3, seconds: float) -> KitZone:
 	serial = _serial
 	owner.get_parent().add_child(self)
 	global_position = Vector3(at.x, 0.0, at.z)
+	if solid:
+		Game.invalidate_walk_obstacles()
 	return self
 
 
@@ -59,6 +65,8 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	active.erase(self)
+	if solid and Game != null:
+		Game.invalidate_walk_obstacles()
 
 
 func _process(delta: float) -> void:
@@ -92,11 +100,75 @@ func present(_delta: float) -> void:
 ## Ends it. Override to add a last effect, then call super.
 func finish() -> void:
 	queue_free()
+	if solid:
+		Game.invalidate_walk_obstacles()
 
 
 ## True when `t` stands in it.
 func holds(t) -> bool:
 	return Game.flat_dist(global_position, t.global_position) <= radius + t.radius
+
+
+## solid: the circles (x, z, radius) that block walking. They may read only what
+## describe() sends.
+func walk_circles() -> PackedVector3Array:
+	return PackedVector3Array()
+
+
+static func solid_circles() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for z in active:
+		if z.solid and not z.is_queued_for_deletion():
+			out.append_array(z.walk_circles())
+	return out
+
+
+## What the interact key does here for `champ`, shown as a prompt ("Take the
+## shaft"), or "" for nothing. It also runs on clients.
+func use_text(_champ) -> String:
+	return ""
+
+
+## `champ` pressed the interact key while use_text() offered something.
+func use(_champ) -> void:
+	pass
+
+
+## A bot near it decides. Return true when it used it or walks to it.
+func bot(_ai) -> bool:
+	return false
+
+
+## The nearest zone that offers `champ` something, or null.
+static func usable_by(champ) -> KitZone:
+	var best: KitZone = null
+	var best_d := INF
+	for z in active:
+		if z.is_queued_for_deletion() or z.use_text(champ) == "":
+			continue
+		var d := Game.flat_dist(z.global_position, champ.global_position)
+		if d < best_d:
+			best = z
+			best_d = d
+	return best
+
+
+## The interact key, before anything else it does. True when a zone took it.
+static func use_near(champ) -> bool:
+	if active.is_empty() or not champ.can_start_interaction():
+		return false
+	var z := usable_by(champ)
+	if z == null or z.visual_only:
+		return false
+	z.use(champ)
+	return true
+
+
+static func bots(ai) -> bool:
+	for z in active.duplicate():
+		if not z.visual_only and not z.is_queued_for_deletion() and z.bot(ai):
+			return true
+	return false
 
 
 ## True makes `by`'s basic attack on `target` miss, judged as it is fired.
@@ -138,6 +210,11 @@ func sync(row: Array, unit_of: Callable) -> void:
 	total = row[8]
 	dir = Vector3(row[9], 0.0, row[10])
 	info = row[12]
+	if solid:
+		var now := [row[4], row[5], row[9], row[10], info]
+		if now != _solid_row:
+			_solid_row = now
+			Game.invalidate_walk_obstacles()
 
 
 ## Every zone team `viewer` may see, by serial.

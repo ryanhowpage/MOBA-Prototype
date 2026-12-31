@@ -226,6 +226,9 @@ func _think_common() -> bool:
 		return true
 	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
 		return true
+	if not KitZone.active.is_empty() and champ.can_start_interaction() and KitZone.bots(self):
+		note = "ability"
+		return true
 	if champ.is_charging():
 		var a: AbilityData = champ.abilities[champ.charging_key]
 		if a.kind == "ram" and _enemy_valid() and Game.can_see(champ.team, enemy):
