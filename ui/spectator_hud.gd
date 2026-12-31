@@ -529,6 +529,9 @@ func set_director(on: bool) -> void:
 
 ## Hides every panel for a clean shot, or brings them back.
 func set_hud_hidden(hide_it: bool) -> void:
+	# The match ending hides the HUD itself and puts it back afterwards.
+	if MatchEnding.playing != null:
+		return
 	visible = not hide_it
 	if not hide_it:
 		notice("HUD shown (%s hides it)" % Keybinds.label("spectate_hide_hud"), DarkRelay.UI_LINE)

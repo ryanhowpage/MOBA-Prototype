@@ -1507,6 +1507,9 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Nothing opens unseen behind the match ending.
+	if MatchEnding.playing != null:
+		return
 	if Keybinds.pressed(event, "toggle_controls"):
 		toggle_controls()
 		get_viewport().set_input_as_handled()
