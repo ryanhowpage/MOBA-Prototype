@@ -437,7 +437,7 @@ func _advance_swing(delta: float, winding: bool) -> void:
 			_swing_left = melee_left
 		_swing_weight = clampf(1.0 - _swing_left / span, 0.0, 1.0)
 		# A puppet's snapshot can clear the flag before its attack event.
-		if melee_left < 0.0 and _swing_weight >= 1.0:
+		if melee_left < 0.0 and _swing_weight >= 0.7:
 			_contact_hold = 0.05
 	elif _swing_weight > 0.0:
 		_contact_hold = maxf(0.0, _contact_hold - delta)
@@ -603,9 +603,11 @@ func on_cast(kind: String) -> void:
 
 
 const DEATH_BLEND_SECONDS := 0.21
-var _death_from: Dictionary[Node3D, Transform3D] = {}
-var _death_offset: Dictionary[Node3D, Quaternion] = {}
-var _death_restore: Dictionary[Node3D, Transform3D] = {}
+# Untyped keys: a part that is freed in mid blend may still be in here, and
+# a typed dictionary stops the whole loop at a freed key.
+var _death_from = {}
+var _death_offset = {}
+var _death_restore = {}
 
 
 # Save local joints, before reset_gait and the action resets. Kept props
@@ -639,8 +641,8 @@ func _blend_death() -> void:
 	for n in _death_from:
 		if not is_instance_valid(n):
 			continue
-		var a := _death_from[n]
-		var b := n.transform
+		var a: Transform3D = _death_from[n]
+		var b: Transform3D = n.transform
 		if a.is_equal_approx(b) and not _death_offset.has(n):
 			continue
 		_death_restore[n] = b
@@ -653,7 +655,8 @@ func _blend_death() -> void:
 			if not _death_offset.has(n):
 				var live := a.basis.orthonormalized().get_rotation_quaternion()
 				_death_offset[n] = target.inverse() * live
-			var correction := _death_offset[n].slerp(Quaternion.IDENTITY, t)
+			var offset: Quaternion = _death_offset[n]
+			var correction := offset.slerp(Quaternion.IDENTITY, t)
 			b.basis = Basis(target * correction) * Basis.from_scale(b.basis.get_scale())
 		b.origin = a.origin.lerp(b.origin, t)
 		n.transform = b
