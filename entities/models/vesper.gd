@@ -230,7 +230,8 @@ func _prone(depth: float) -> void:
 	var mount := Vector3(-0.10, 0.62, hips.position.z + 0.765 - 0.032 * recoil)
 	var carry := chest * _gun.transform
 	var level := ease01(depth / 0.21)
-	carry.basis = carry.basis.slerp(Basis.IDENTITY, level)
+	# Rounding from frame to frame leaves it a hair off, and slerp wants it exact.
+	carry.basis = carry.basis.orthonormalized().slerp(Basis.IDENTITY, level)
 	carry.origin = carry.origin.lerp(mount, plant)
 	carry.origin.y = maxf(carry.origin.y, 0.62)
 	_gun.transform = chest.affine_inverse() * carry
