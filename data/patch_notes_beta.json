@@ -166,12 +166,13 @@
 			"Performance: The minimap and your Voyager's panel redraw only the parts that changed, and look the same.",
 			"Performance: The match server spends less time on monsters, towers and other structures.",
 			"Performance: Online matches take less work from your computer each time the server sends an update.",
+			"Performance: Checking which status signs to show over Voyagers, minions, monsters and wards takes about 45% less work, and the signs look the same.",
 			"Systems: Headings, captions, stat names, counts and short labels now use Title Case on every screen, for example Gold Even, 3 Of 10 Ready and Damage To Voyagers. Full sentences, like ability and item descriptions, stay as they were.",
 			"Systems: Titles, buttons and big numbers (damage, cooldowns, gold, the clock) now use Relay Gate, a font drawn for The Relay with corners cut like the Gate's posts. Tooltips and other long text keep the old font.",
 			"Systems: Item stats read +20% Attack Speed and +10 Ability Haste in the shop, in tooltips and in Items And Builds.",
 			"Systems: Jungle camps, Salvage Drones, the Signal Beacon and other units have capitalized names (Hull Crawler, Scrap Mites, Raider Pack), and so do Voyager titles (Lighthouse Keeper).",
 			"Systems: Hits on Voyagers now sound like what they hit: hull plate, ice, stone, crystal, thin metal, energy, cloth or a suit. Each kind of lane minion has its own sound when hit, too.",
-			"Systems: The sounds you hear most (hits, minions, basic attacks, towers, last-hit coins) have up to eight versions instead of one to three, and most Q, W and E abilities have two or three."
+			"Systems: The sounds you hear most (hits, minions, basic attacks, towers, last-hit coins) have up to eight versions instead of one to three, and most abilities have two or three."
 		]},
 		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
 			"Voyager health bars are taller and easier to read, with a solid dark backing and a mark for every 250 health (a longer mark at every 1000).",

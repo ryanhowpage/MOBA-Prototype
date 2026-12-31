@@ -42,6 +42,7 @@ OFTEN = [
     (r"hit_structure|cannon_shot|tower_shot", 5), (r"crit_\w+|stun_hit|tower_shot_\w+", 4),
     (r"attacks/(?!hit_)\w+", 5), (r"attacks/hit_\w+", 3),
     (r"champions/\w+_c?q", 3), (r"champions/\w+_c?[we]", 2), (r"champions/\w+_[qwe]_land", 2),
+    (r"champions/\w+_(c?r|r_land|r_release|r_condense|[rwe]\d)", 2),
     (r"champions/\w+_[qwer]_impact", 3), (r"champions/beepis_passive_double_shot", 4),
     (r"champions/beepis_passive_double_shot_fire", 4), (r"champions/bloom_passive_heal_near_target", 3),
     (r"monsters/\w+_hit", 3),
