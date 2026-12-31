@@ -307,7 +307,7 @@ func _string_cable(tip: Vector3, show: bool) -> void:
 ## Death: the mast camera droops forward, the blade and solar deck sag, and
 ## the tow hook slips off the winch and dangles on its cable.
 func _death_extra(d: float) -> void:
-	# The frame stops on its tyres. Compress the suspension instead
+	# Compress the suspension before rolling over instead
 	# of letting the generic power-down bury the front axle and blade.
 	position.y = 0.0
 	rotation = Vector3.ZERO
@@ -318,7 +318,7 @@ func _death_extra(d: float) -> void:
 	for b in _bogies:
 		b.position.y = -0.16 + sink
 	var wobble := sin(d * 20.0) * (1.0 - ease01(d / 0.82))
-	_dish.rotation = Vector3(0.69 * sag, -0.51 * sag, 0)
+	_dish.rotation = _dish.rotation.lerp(Vector3(0.69, -0.51, 0), sag)
 	_antenna.rotation = Vector3(-0.71 * sag, 0, 0.25 * wobble)
 	_pennants.rotation = Vector3(0.42 * sag, 0.32 * wobble, -0.36 * sag)
 	head.rotation.y *= 1.0 - sag
@@ -333,3 +333,13 @@ func _death_extra(d: float) -> void:
 	_hook.position = tip + Vector3(0.0, -0.3 * drop, -0.08 * drop + wobble * 0.07 * drop)
 	_hook.rotation.x = -0.55 * wobble * drop
 	_string_cable(tip, drop > 0.05)
+	if skin_id == "rover_best_friend":
+		return
+	# Rock onto the outside tyres, then drop the mast sideways as the axle lands.
+	var topple := ease01((d - 0.14) / 0.48)
+	var bounce := sin(PI * ease01((d - 0.62) / 0.18))
+	var angle := PI * 0.5 * topple - 0.12 * bounce
+	_body.rotation.z = angle
+	_body.position.x = -0.66 * topple
+	_body.position.y = (0.58 - sink) * cos(angle) + 0.707 * sin(angle) + 0.035 * bounce
+	_fade_glow(1.0 - sag)
