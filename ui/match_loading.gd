@@ -294,6 +294,7 @@ func warm(rows: Array) -> bool:
 		_warm_mesh(stage, mat)
 	for mix in MAT_MIXES:
 		_warm_mesh(stage, mix_material(mix))
+	ShaderWarm.shared(stage)
 	# What recalls, deaths and Reactor Modules are drawn with.
 	MomentKit.warm(stage)
 	_warm_utilities(stage, looks)
@@ -338,6 +339,7 @@ static func _warm_voyager(root: Node3D, data: ChampionData, seen: Dictionary, so
 	if Audio.enabled:
 		Audio.warm_voyager_sounds(id, data.abilities, sounds)
 	_warm_signature(root, id)
+	ShaderWarm.voyager(root, id)
 	if data.attack_range >= 3.0 and not seen.has("attack projectile"):
 		seen["attack projectile"] = true
 		var shot := Projectile.new()
@@ -521,6 +523,9 @@ static func mix_material(mix: Dictionary) -> StandardMaterial3D:
 		m.billboard_keep_scale = mix.get("keep_scale", mix.billboard == BaseMaterial3D.BILLBOARD_PARTICLES)
 	if mix.get("vcol", false):
 		m.vertex_color_use_as_albedo = true
+	if mix.get("grow", false):
+		m.grow = true
+		m.grow_amount = 0.01
 	if mix.get("no_depth", false):
 		m.no_depth_test = true
 	if mix.get("emission", false):
