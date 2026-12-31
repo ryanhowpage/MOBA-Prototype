@@ -39,6 +39,7 @@ var _last_left := Vector3.ZERO
 var _last_right := Vector3.ZERO
 var _last_boot_l := Vector3.ZERO
 var _last_boot_r := Vector3.ZERO
+var _busy := 0.0  ## How much an ability holds her body, 0 to 1.
 
 
 func _pose(delta: float) -> void:
@@ -55,7 +56,10 @@ func _pose(delta: float) -> void:
 	if time <= 0.0 or dying:
 		return
 	var fly := ease01(minf(stride_scale, 1.0))
-	var action := maxf(ease01(maxf(attack_kick, windup_blend) / 0.38), cast_env())
+	# Follows the ability instead of jumping to it, and stays for the whole
+	# swing: the cast's pulse is over long before she lets go.
+	_busy = move_toward(_busy, maxf(cast_env() if cast_pulse > 0.0 else 0.0, hold_w if hold == "swing" else 0.0), delta * 12.0)
+	var action := maxf(ease01(maxf(attack_kick, windup_blend) / 0.38), ease01(_busy))
 	var free := 1.0 - action
 	var t := fposmod(time, 3.2)
 	var dash := ease01((t - 0.42) / 0.19) - 1.85 * ease01((t - 1.24) / 0.23) + 0.85 * ease01((t - 2.31) / 0.18)

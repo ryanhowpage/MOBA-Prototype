@@ -20,6 +20,9 @@ var _ring_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
 var _rings: Array[Node3D] = []
 var _wings: Array[Node3D] = []
+## How far she banks on Delta-V, 0 to 1, and the seconds since she began.
+var _bank := 0.0
+var _bank_t := 0.0
 var _orbit := 0.0
 var _fall_start := Vector3.ZERO
 
@@ -141,8 +144,14 @@ func _pose(delta: float) -> void:
 		rate += c.x
 		glow += c.y
 	if time > 0.0 and not dying:
-		if hold == "swing" and hold_w > 0.0:
-			_swing_bank(ease01(hold_w), hold_t)
+		# A cast can arrive before its hold, or alone in the preview, so the
+		# cast's pulse banks her too. Release also casts W: never bank on
+		# that pulse. One weight for both, so neither can jump.
+		var pulse := cast_key == "W" and cast_pulse > 0.4 and not (act == "fling" and act_t < cast_len)
+		_bank = move_toward(_bank, 1.0 if pulse or (hold == "swing" and _kit_holds) else 0.0, delta * 8.0)
+		_bank_t = _bank_t + delta if _bank > 0.0 else 0.0
+		if _bank > 0.0:
+			_swing_bank(ease01(_bank), _bank_t)
 		if act == "fling" and act_t < 0.25:
 			_push_off(act_t)
 	if dying:
@@ -217,11 +226,6 @@ func _cast_pose() -> Vector2:
 			_wing_pose(0.73 * w + _wings[1].rotation.y * (1.0 - w), -0.14 * w, -0.22 * w)
 			return Vector2(7.0, 2.4) * w
 		"W":
-			# A cast can arrive before its hold, or alone in the preview.
-			# Release also casts W. Never bank a second time on that pulse.
-			if time > 0.0 and not (hold == "swing" and hold_w > 0.0) \
-					and not (act in ["swing", "fling"] and act_t < cast_len):
-				_swing_bank(w, t * cast_len)
 			return Vector2(10.0, 3.5) * w
 		"E":
 			# Rotate the tucked pilot around her belt, not around the floor.

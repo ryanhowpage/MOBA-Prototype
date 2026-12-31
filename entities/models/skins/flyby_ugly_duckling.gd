@@ -46,6 +46,7 @@ var _rest_head := Vector3.ZERO
 var _rest_chest := Vector3.ZERO
 var _rest_wings: Array[Vector3] = []
 var _rest_orbit := 0.0
+var _busy := 0.0  ## How much an ability holds her body, 0 to 1.
 
 
 func _pose(delta: float) -> void:
@@ -61,7 +62,10 @@ func _pose(delta: float) -> void:
 		return
 	var run := minf(stride_scale, 1.0)
 	var calm := idle_weight()
-	var cast := cast_env() if cast_pulse > 0.0 else 0.0
+	# Follows the ability instead of jumping to it, and stays for the whole
+	# swing: the cast's pulse is over long before she lets go.
+	_busy = move_toward(_busy, maxf(cast_env() if cast_pulse > 0.0 else 0.0, hold_w if hold == "swing" else 0.0), delta * 12.0)
+	var cast := ease01(_busy)
 	var loose := 1.0 - ease01(maxf(cast, maxf(attack_kick, windup_blend)) * 1.65)
 	var ft := flourish_t()
 	var look := ease01(flourish() * 2.0) * loose
