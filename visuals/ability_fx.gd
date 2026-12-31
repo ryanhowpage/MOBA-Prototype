@@ -14,7 +14,7 @@ extends RefCounted
 ##
 ## Particles are CPUParticles3D (cheap at these counts, and they work in every
 ## renderer); zones, rings, shells and beams use the shaders in
-## visuals/shaders/. Team color marks who owns a shot (its halo) and a lasting
+## visuals/shaders/. Team color marks who owns a shot (its wake) and a lasting
 ## zone (its rim); damage zones keep their yellow (stuns) or orange rim so a
 ## telegraph always reads the same way.
 
@@ -1099,7 +1099,7 @@ static func passive_idle(champ, key: String) -> Node3D:
 # ------------------------------------------------------------ effect nodes
 
 ## Draws a Skillshot (or hook or grapple): its head in the recipe's shape, a
-## team-colored halo, a world-space trail in its motif, a muzzle flash and,
+## team-colored wake, a world-space trail in its motif, a muzzle flash and,
 ## for hooks and grapples, the tether back to the caster.
 static func dress_shot(shot) -> void:
 	var rec := FxCatalog.recipe(shot.fx_style, shot.ability.kind if shot.ability != null else "skillshot", shot)
@@ -1121,7 +1121,7 @@ static func dress_shot(shot) -> void:
 	var kit := FxKit.for_rec(rec)
 	var front: bool = kit != null and rec.shape in kit.fronts
 	if front:
-		# A wide wave front: the team halo is a glowing band along its foot
+		# A wide wave front: the team's mark is a glowing band along its foot
 		# instead of one huge disc, so it reads as a wall, not a ball.
 		_front_halo(look, tc, w, hostile)
 	else:
