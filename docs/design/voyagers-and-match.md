@@ -35,7 +35,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Drogue | Assassin (melee) | Drifter | Pod Spike: short line strike that hits again from behind | Radar Blackout: unseen, next attack slows | Ripcord: shake off slows and dash. Drop lands on one enemy Voyager from out of sight |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
-| Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
+| Flashpoint | Mage | Kestrel | Vent Flare: delayed circle that leaves a scorch mark | Plasma Bolt: skillshot that sets scorch marks on fire | Heat Shield: shield yourself and dump your heat as a ring of steam that pushes enemies away |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash that cuts every enemy it passes through | Shatter: circle around you that deals more damage to wounded targets |
 | Q.U.I.N.N. (formerly Rover) | Tank (melee) | Home | Dozer Push charges through enemies and knocks them aside | Dust Cloud slows enemies in its area | Winch Line hooks an enemy and pulls them closer. Drill Anchor roots Q.U.I.N.N. and nearby enemies, reducing damage taken by Q.U.I.N.N. |
 | Regolith | Engage (melee) | Kestrel | Burrow: dig under and come up beneath them, knocking everyone there up | Seismic Charge: bury charges, set them all off at once | Ore Wall: spend your ore on a wall and a shield |

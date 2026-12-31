@@ -111,7 +111,7 @@ def core_meltdown_land_open(r):
     return fit(room(r, mix(smack(r, 0.12, 200, 7500, 0.022), burst(r, 1.2, 125, 28, 0.32) * 1.1, drop(2.0, 230, 27, 0.7, 0.34) * 1.4, hum(1.4, glide(1.4, 330, 82), [(0, 1), (1.4, 0)], 1.0) * 0.6, *[at(shield(r, f, 0.9, 0.7), 0.05 * i) * 0.5 for i, f in enumerate((262, 196, 147))], at(counter(r, 1.0, 60, 5, 0.7), 0.25) * 0.4), "hangar", 0.2), 2.1)
 
 
-@sound(ID + "_passive", "soft", 2)
+@sound(ID + "_overheat", "soft")
 def residual_heat(r):
     return fit(room(r, mix(counter(r, 0.34, 40, 12, 0.7), hum(0.3, 175, [(0, 0), (0.03, 1), (0.3, 0)]) * 0.5), "tight"), 0.38)
 

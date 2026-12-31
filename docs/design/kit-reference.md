@@ -743,23 +743,23 @@ Level 1 stats: HP 650, Mana 330, KIN 60, Attack speed 0.65, Range 1.5, K.Res 32,
 
 _Reactor technician._ **Mage**. Faction: Kestrel. Data: `data/flashpoint.tres`.
 
-Burst mage who wins lanes with poke. Land Plasma Bolt, follow with Vent Flare where the target is going, and Heat Shield when they dive you.
+Burst mage who runs hot. Land Vent Flare, fire Plasma Bolt through its scorch mark to set the ground on fire, and dump your heat with Heat Shield before it burns you or when they dive you.
 
 Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.7, Range 5, K.Res 20, E.Res 30, Move 3.8.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Residual Heat | Hitting an enemy Voyager with an ability scorches them for 15 (+3 per level after 1) (+15% NRG) bonus energy damage (once every 3 s). | | |
+| Passive | Residual Heat | Each ability adds 25 heat, up to 100. Heat fades by 8 per second after 3 s without a cast. Your abilities deal up to 20% more damage and are up to 20% larger, depending on heat. At 100 you overheat: abilities other than Heat Shield cost you 6% of your current health. Vent Flare leaves a scorch mark for 4 s that Plasma Bolt sets on fire. | | |
 | Q | Vent Flare | After 0.7 s, blasts a 2 m circle at the cursor (up to 9 m away) for 85 / 125 / 165 / 205 (+60% NRG) energy damage. | 35 | 5 / 4.75 / 4.5 / 4.25 |
-| W | Plasma Bolt | Fires a shot up to 10 m that hits the first enemy for 80 / 115 / 150 / 185 (+50% NRG) energy damage. | 35 | 7 |
-| E | Heat Shield | Shields you for 80 / 115 / 150 / 185 (+30% NRG) for 2.5 s. | 60 | 14 / 13 / 12 / 11 |
+| W | Plasma Bolt | Fires a shot up to 10 m that hits the first enemy for 80 / 115 / 150 / 185 (+50% NRG) energy damage. If it passes over the scorch mark of a Vent Flare, that spot catches fire for 3 s and burns enemies in it for 20 / 30 / 40 / 50 (+12% NRG) energy damage per second. | 35 | 7 |
+| E | Heat Shield | Shields you for 60 / 85 / 110 / 135 (+25% NRG) for 2.5 s and dumps all your heat as a ring of steam. The ring reaches 2 to 4 m and pushes enemies back 1 to 3.5 m, depending on the heat spent. | 60 | 14 / 13 / 12 / 11 |
 | R | Core Meltdown | After 1 s, blasts a 3.2 m circle at the cursor (up to 9 m away) for 240 / 360 / 480 (+90% NRG) energy damage. Stuns for 1 s. | 120 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Quick Vent**: Vent Flare goes off 0.3 s sooner.<br>**Lingering Flame**: Vent Flare also burns everyone it hits for 40% of its damage over 3 s. |
 | 15 | **Superheated Bolt**: Plasma Bolt flies through every enemy in its line.<br>**Searing Bolt**: Plasma Bolt also slows by 25% for 1 s and cuts the healing of Voyagers it hits by 40% for 3 s. |
-| 20 | **Cooling Vent**: Heat Shield also gives you 35% move speed for 2.5 s.<br>**Thermal Feedback**: Heat Shield absorbs 50 more damage and its cooldown is 4 s shorter. |
+| 20 | **Cooling Vent**: Heat Shield also gives you 35% move speed for 2.5 s.<br>**Thermal Feedback**: Heat Shield refunds up to 4 s of its cooldown, depending on the heat spent. |
 | 25 | **Chain Reaction**: Core Meltdown holds 2 charges.<br>**Total Meltdown**: Core Meltdown covers 1 m more and stuns 0.5 s longer. |
 
 <a id="geyser"></a>
