@@ -522,11 +522,12 @@ static func extra_flags(u) -> int:
 	return f
 
 
-## True when neither snapshot status word has anything to say about minion `m`
-## beyond the basics (alive, targetable, winding up, teleport parity): most
-## minions, most of the time, so the server can skip asking about each status.
+## True when neither snapshot status word has anything to say about `m`, a unit
+## that is no Voyager or pet, beyond the basics (alive, targetable, winding up,
+## teleport parity, its kind's own mode): most minions, monsters and structures,
+## most of the time, so the server can skip asking about each status.
 ## tests/shared_snapshot_smoke.gd checks it against the full answer.
-static func is_plain(m: Minion) -> bool:
+static func is_plain(m: Unit) -> bool:
 	return m.alive and not m.knocked and m.stun_time <= 0.0 and m.slow_time <= 0.0 and m.proximity_slows.is_empty() \
 		and m.silence_time <= 0.0 and m.blind_time <= 0.0 and m.stasis_time <= 0.0 \
 		and m.haste_time <= 0.0 and m.jam_time <= 0.0 and m.burn_time <= 0.0 and m.guard_time <= 0.0 \
@@ -560,10 +561,11 @@ static func extra_flags2(u) -> int:
 static func apply_extra_flags2(u, flags2: int, defer_jump := false) -> void:
 	if u.is_champion:
 		u.net_passive_active = (flags2 & PRESSURIZED_BIT) != 0
-	for id in FLAGS2:
-		var field: String = FLAGS2[id][1]
-		if field in u and not (defer_jump and field == "jump_time"):
-			u.set(field, 1.0 if flags2 & (1 << int(FLAGS2[id][0])) else 0.0)
+	# The fields this kind of unit has are worked out once: this runs for every
+	# unit in every snapshot.
+	for field in _flag_fields(u):
+		if not (defer_jump and field[1] == &"jump_time"):
+			u.set(field[1], 1.0 if flags2 & field[2] else 0.0)
 
 
 ## Sets a puppet's status timers from snapshot `flags` (client side). Only
