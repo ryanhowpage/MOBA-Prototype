@@ -4202,30 +4202,6 @@ func _try_clear_ward() -> bool:
 func _try_support() -> bool:
 	if _try_homing_beacon():
 		return true
-	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
-		if not champ.can_cast("W"):
-			return false
-		var best = null
-		var best_score := 0.0
-		var threats := _visible_enemies()
-		for ally in Game.voyagers:
-			if not is_instance_valid(ally) or not ally.alive or not ally.is_champion or ally.team != champ.team or ally == champ:
-				continue
-			if ally.hp >= ally.max_hp * 0.6 or Game.flat_dist(champ.global_position, ally.global_position) > champ.abilities.W.cast_range:
-				continue
-			var focus := 0
-			for threat in threats:
-				if threat.is_champion and threat.attack_target == ally:
-					focus += 1
-			if focus == 0 and not _under_fire(ally):
-				continue
-			var score: float = focus + 1.0 - ally.hp / ally.max_hp
-			if score > best_score:
-				best_score = score
-				best = ally
-		if best != null:
-			return champ.cast("W", best.global_position)
-		return _under_fire(champ) and champ.cast("W", champ.global_position)
 	if CrewPassives.has_effect(champ, "harmony") and _try_harmony():
 		return true
 	for k in champ.ability_order:

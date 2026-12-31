@@ -16,6 +16,7 @@ extends Node3D
 ## walk=0.6,4,-2 has the enemy walk that far (x and z) after that many seconds.
 ## size= is the size of one picture, 560x380 unless given.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
+## chord=1 puts Chorus on Dissonance before each cast.
 ## aid= names the keys that are meant for an ally (kit abilities can't be told apart).
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
 ## names= also takes a higher tier skin's id; level= sets the level, for its forms.
@@ -31,6 +32,7 @@ var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
 var _ally := "rivet"
 var _aid: PackedStringArray = []
+var _chord := false
 var _gap := 4.4
 var _cols := 6
 var _last := 0.0
@@ -60,6 +62,8 @@ func _ready() -> void:
 			_walk = a.substr(5).split_floats(",")
 		elif a.begins_with("level="):
 			_level = a.substr(6).to_int()
+		elif a == "chord=1":
+			_chord = true
 		elif a.begins_with("aid="):
 			_aid = a.substr(4).split(",")
 		elif a.begins_with("ally="):
@@ -313,6 +317,7 @@ func _film(id: String) -> void:
 				aim = Vector3(1.5, 0, 0.2)
 			if ride != null:
 				aim = ride.global_position
+			p.passive_alternate = _chord
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
 			if p.is_charging():

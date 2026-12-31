@@ -26,7 +26,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Bivouac | Tank (melee) | Home | Burst Seal: foam line that hits every enemy in it; slows | Patch: shield an ally (or yourself) | Bounce: leap in, knocks up enemies where you land |
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Pressure Leak: lingering zone that slows |
 | Capcom | Enchanter | Home | Drop Crate cycles Heal, Shield, and Speed | Comms Burst silences enemies in a line | Homing Beacon delivers crates to a tagged ally |
-| Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
+| Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally, or on Dissonance hurt whoever hits them | Feedback: skillshot that slows |
 | Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: dash up to 4 m toward the cursor, reset your attack timer and empower your next attack |
 | Truss | Mage | Halcyon | Arc Turret: build a turret that zaps nearby enemies until destroyed (up to 2) | Blast Wall: a wall that blocks walking, dashes and blinks for everyone and stops the first skillshot | Tripwire: throw a hidden mine (2 charges) that slows. R Keystone: a pylon whose field slows enemies and powers up his constructs; passive Dug In: bonus health and NRG near his constructs, and 25% cheaper and faster paid ruin rebuilds |
 | Epoch | Mage | Home | Second Hand: sets a clock on the first hit | Wind Up: adds time and a chime | Leap Second: blinks clear. Midnight strikes nearby clocks |

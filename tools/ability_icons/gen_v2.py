@@ -187,6 +187,9 @@ if __name__ == "__main__":
         m = re.match(r"(.+)_c([qwer])$", n)
         if m and n not in info and f"{m.group(1)}_{m.group(2)}" in info:
             info[n] = info[f"{m.group(1)}_{m.group(2)}"]
+        # A kit's other picture of an ability ("<id>_<slot>_<state>", see VoyagerKit.icon_of).
+        elif n not in info and n.rsplit("_", 1)[0] in info:
+            info[n] = info[n.rsplit("_", 1)[0]]
     names = sys.argv[3:] or [n for n in info if n in glyphs]
     for n in names:
         slot, a, dtype = info[n]

@@ -82,6 +82,14 @@ PATCHNOTE = (
            + plate("M50 50H78V78H50Z", WHITE, 3) + cross(64, 64, 11, CORAL), -28, 0, 0, 0.74)
 )
 
+# The same note on Dissonance: cracked, and it stings whoever touches it.
+HARSHNOTE = (
+    plate("M54 8H70Q74 26 94 34Q120 46 108 82Q100 60 70 54V92Q70 116 42 116Q14 114 16 92Q20 72 54 76Z", CORAL)
+    + paint("M59 13H64V44H59ZM22 92Q26 79 46 80Q30 86 28 104Q22 100 22 92Z", WHITE)
+    + edge("M50 52L66 60L54 70L72 80", INK, 6)
+    + line("M20 18L34 30L22 42L36 54", AMBER, 7) + line("M88 92L102 100L94 110L110 118", AMBER, 7)
+)
+
 # A speaker that has started to squeal.
 FEEDBACK = (
     plate("M12 12H70V114H12Z", VIOLET) + edge("M18 106V18H62", WHITE, 4)
@@ -269,7 +277,7 @@ GIANT = (
 )
 
 V3 = {
-    "chorus_passive": HARMONICS, "chorus_q": UPLINK, "chorus_w": PATCHNOTE, "chorus_e": FEEDBACK, "chorus_r": BROADCAST,
+    "chorus_passive": HARMONICS, "chorus_q": UPLINK, "chorus_w": PATCHNOTE, "chorus_w_harsh": HARSHNOTE, "chorus_e": FEEDBACK, "chorus_r": BROADCAST,
     "lumen_passive": TRIAGE, "lumen_q": GLINT, "lumen_w": MENDBEAM, "lumen_e": HALO, "lumen_r": REBOOT,
     "ansible_passive": PAIRED, "ansible_q": PING, "ansible_w": SPLIT, "ansible_e": SWAP, "ansible_r": QUANTUM,
     "ion_passive": CHARGE, "ion_q": ARCPULSE, "ion_w": FIELD, "ion_e": FAN, "ion_r": STORM,
