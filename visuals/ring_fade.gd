@@ -13,6 +13,8 @@ const MARGIN := 3.0
 const LOOK_EVERY := 0.25
 const FADE_TIME := 0.4
 
+## How see-through this one gets.
+var faint := FAINT
 var _until_look := 0.0
 var _fight := false
 var _faint := 0.0
@@ -23,10 +25,10 @@ func step(ring: Node3D, reach: float, delta: float) -> void:
 	if _until_look <= 0.0:
 		_until_look = LOOK_EVERY
 		_fight = fight_near(ring.global_position, reach)
-	var want := FAINT if _fight else 0.0
+	var want := faint if _fight else 0.0
 	if _faint == want:
 		return
-	_faint = move_toward(_faint, want, FAINT * delta / FADE_TIME)
+	_faint = move_toward(_faint, want, faint * delta / FADE_TIME)
 	if ring is GeometryInstance3D:
 		ring.transparency = _faint
 	for part in ring.get_children():

@@ -733,10 +733,10 @@ func _update_bar() -> void:
 
 func _behind_voyager() -> bool:
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or Champion.screen_rects.is_empty():
+	if cam == null or PlateStack.screen_rects.is_empty():
 		return false
 	var at := cam.unproject_position(_bar_root.global_position)
-	for r in Champion.screen_rects:
+	for r in PlateStack.screen_rects:
 		if r.has_point(at):
 			return true
 	return false
