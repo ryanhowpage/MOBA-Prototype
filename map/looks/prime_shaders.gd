@@ -151,7 +151,6 @@ void fragment() {
 	col = mix(col, hull_col * (0.98 + 0.2 * (g1.r - 0.5)) * mix(0.78, 1.08, smoothstep(0.0, 2.6, d.w + g1.r)), pad * 0.85);
 	col *= 1.0 - 0.6 * aa_line(abs(d.w - 3.3), 0.07);
 
-	float worn = surf(SURF_PLATE, p, 5.0, floor((p.x + p.y) * 0.2946) * 0.37, dx, dy).z * 2.0;
 	// Each jungle has its own growth: `growth_a` above the middle lane and
 	// `growth_b` below it, thickest in the lee of the walls.
 	float on_deck = aa_step(0.5, d.z);
@@ -204,7 +203,9 @@ void fragment() {
 	float along = (p.x + p.y) * 0.70710678;
 	float joint = abs(fract(along / 2.4) - 0.5) * 2.4;
 	vec3 coping = hull_col * (1.28 + 0.22 * hash(vec2(floor(along / 2.4), sign(side))) + 0.25 * (g1.r - 0.5));
-	coping *= mix(1.0, worn, 1.2);
+	if (bank > 0.0) {
+		coping *= mix(1.0, surf(SURF_PLATE, p, 5.0, floor((p.x + p.y) * 0.2946) * 0.37, dx, dy).z * 2.0, 1.2);
+	}
 	coping *= 1.0 - 0.65 * aa_line(1.2 - joint, 0.05);
 	col = mix(col, coping, bank);
 	col *= 1.0 - 0.75 * aa_line(abs(rd - 1.27), 0.06);

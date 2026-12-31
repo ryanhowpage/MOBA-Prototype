@@ -19,7 +19,7 @@ REACH = 7.0      # meters a wall can darken
 DISTS = (0.16, 0.33, 0.5, 0.75, 1.1, 1.5, 2.0, 2.8, 3.8, 5.0, 6.6)
 DARKEST = 0.2
 GLOW = 1.0
-BRIGHTEST = 0.4  # the most a glow can add
+BRIGHTEST = 0.26  # the most a glow can add
 
 
 def heights(path, half):

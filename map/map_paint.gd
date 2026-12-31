@@ -18,7 +18,7 @@ extends RefCounted
 const SURFACES := preload("res://art/map/surfaces.png")
 
 const GLSL := """
-uniform sampler2DArray surfaces : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform sampler2DArray surfaces : filter_linear_mipmap, repeat_enable, hint_default_white;
 const float SURF_PLATE = 0.0;
 const float SURF_ROAD = 1.0;
 const float SURF_BROKEN = 2.0;
