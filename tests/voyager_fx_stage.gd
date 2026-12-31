@@ -13,6 +13,7 @@ extends Node3D
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## last= films that many seconds of each (for things that stand a while) and
 ## again= presses the key a second time after that many seconds.
+## walk=0.6,4,-2 has the enemy walk that far (x and z) after that many seconds.
 ## size= is the size of one picture, 560x380 unless given.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
@@ -32,6 +33,7 @@ var _gap := 4.4
 var _cols := 6
 var _last := 0.0
 var _again := 0.0
+var _walk: PackedFloat64Array = []
 var _level := 0
 var _enemy_view := false
 var _frames_too := false
@@ -52,6 +54,8 @@ func _ready() -> void:
 			_last = a.substr(5).to_float()
 		elif a.begins_with("again="):
 			_again = a.substr(6).to_float()
+		elif a.begins_with("walk="):
+			_walk = a.substr(5).split_floats(",")
 		elif a.begins_with("level="):
 			_level = a.substr(6).to_int()
 		elif a.begins_with("ally="):
@@ -325,6 +329,8 @@ func _film(id: String) -> void:
 				at += 1
 				if _again > 0.0 and at == roundi(_again * 30.0) and not key in ["P", "A"]:
 					p.cast(key, enemy.global_position)
+				if _walk.size() == 3 and at == roundi(_walk[0] * 30.0):
+					enemy.order_move(enemy.global_position + Vector3(_walk[1], 0, _walk[2]))
 				if _frames_too:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, look, row_key, at], 0.92)
@@ -335,7 +341,7 @@ func _film(id: String) -> void:
 		for n in get_tree().get_nodes_in_group("ability_fx"):
 			n.queue_free()
 		for n in get_children():
-			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome:
+			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome or n is KitZone:
 				n.queue_free()
 		for c in [p, ally, enemy] + extras:
 			c.queue_free()
