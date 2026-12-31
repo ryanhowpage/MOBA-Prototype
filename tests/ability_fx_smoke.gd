@@ -1059,6 +1059,7 @@ func _test_statuses() -> void:
 	minion.configure("melee", u.team)
 	u.get_parent().add_child(minion)
 	minion.global_position = Vector3(-4, 0, 4)
+	Offstage.enabled = false  # the test camera may drift off it
 	minion.set_process(false)
 	await _wait(0.6)
 	var minion_sfx: StatusFx = minion.get_node_or_null("StatusFx")
