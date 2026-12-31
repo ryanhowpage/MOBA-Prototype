@@ -96,6 +96,9 @@ func _make(kind: String) -> Array:
 			_item(_me, "fracture_emitter")
 			_me.inventory.passives_b._fault_hits[_foe.get_instance_id()] = [now - 90.0, now]
 			return [_foe, 1]
+		"cold":
+			_voyager("rime", _me.team).kit.chill(_foe, 1)
+			return [_foe, 1]
 		"overlay":
 			_foe.set_meta("target_overlay", {_me.get_instance_id(): {"team": _me.team, "end_time": far, "amp": 0.1}})
 			return [_foe, 1]
@@ -175,6 +178,7 @@ func _make(kind: String) -> Array:
 func _clear(u: Champion) -> void:
 	u.remove_meta(StackMarks.META)
 	u.remove_meta("target_overlay")
+	u.remove_meta(VoyagerKit.MARKS)
 	u.marks_time = 0.0
 	u.flock_stacks = 0
 	u.flock_by = null

@@ -30,6 +30,8 @@ const KINDS := {
 	# Items on an enemy: Hullbreaker Lance, Fracture Emitter, Hairtrigger Carbine.
 	"split": {"src": "", "ring": true, "low": Color("4A3F3A"), "high": Color("B59A86"), "hot": Color("FF9A2E")},
 	"fault": {"src": "", "ring": true, "low": Color("3A2468"), "high": Color("9C7BEA"), "hot": Color("D9B8FF")},
+	# Rime's cold: chilled, slowed. The next step freezes.
+	"cold": {"src": "rime", "ring": true, "low": Color("4A7F9C"), "high": Color("D8F6FF"), "hot": Color("7FE9FF")},
 	"overlay": {"src": "", "ring": true, "low": Color("4A4636"), "high": Color("E8DDB0"), "hot": Color("FFE45C")},
 	# Signs of what the unit suffers.
 	"dead_air": {"src": "hush", "sign": "nosignal", "side": 1, "fx": "hush:W_mark", "brief": true},
@@ -442,6 +444,17 @@ class MarkSet extends Node3D:
 						t.origin.y = 0.40 * t.basis.y.length()
 						spikes.append([t, i])
 				_layer("spike", spikes, {"glow": 1.5, "rim": 0.2})
+			"cold":
+				# Frost growing up round the feet: half the ring for each step.
+				var frost := []
+				for i in full:
+					for j in 4:
+						var a := TAU / full * (i + (j - 1.5) * 0.23) + PI * 0.5
+						var tall: float = [0.55, 0.95, 0.8, 0.5][j] * (1.0 + 0.25 * i)
+						var t := _stand(a, 1.0, Vector3(0.62, tall, 0.62), 0.32)
+						t.origin.y = 0.40 * t.basis.y.length()
+						frost.append([t, i])
+				_layer("spike", frost, {"glow": 0.8, "rim": 0.25})
 			"overlay":
 				# A target box standing round it: its enemies hit it harder.
 				var corners := []

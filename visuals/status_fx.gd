@@ -20,9 +20,6 @@ extends Node3D
 ## Every status this draws, in drawing order. Roadmap Voyagers: Causality
 ## Loop replaying Tachyon's attacks (looping), Quasar's full core (fed), and
 ## Solstice's Night and dual stances (night, dual).
-## Set on a unit whose own ability draws what holds it, so the golden stasis
-## shell stays away.
-const OWN_SHELL := &"own_shell"
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
@@ -36,6 +33,9 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"eclipsed", "shield_locked", "drop_marked", "brood", "brood_prey", "fortified", "reinforced", "surging",
 	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle",
 	"frightened", "asleep"]
+## Set on a unit whose own ability draws what holds it, so the golden stasis
+## shell stays away.
+const OWN_SHELL := &"own_shell"
 
 ## Statuses that come in stacks: MarkFx draws them, with their count.
 const MARKS := ["nightmarked", "flocked", "shredded"]
