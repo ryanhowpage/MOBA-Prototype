@@ -293,23 +293,23 @@ Level 1 stats: HP 560, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 23, E
 
 _Boarding juggernaut._ **Engage**. Faction: Kestrel. Data: `data/breach.tres`.
 
-Front-line engage. Breaching Charge stuns everyone where you land, Shockwave scatters a crowd, and Assault Plating lets you survive the dive.
+Front-line engage. A straight run-up feeds Breaching Charge, Assault Plating is a door that stops shots, and Hull Breach carries an enemy through a wall.
 
 Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.3, K.Res 32, E.Res 32, Move 3.65.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Momentum | Casting an ability grants a shield of 30 (+8 per level after 1) (+3% max health) for 2 s (8 s cooldown). | | |
+| Passive | Momentum | Walking in a straight line builds momentum, up to full after 2.5 s. Your next Breaching Charge or Hull Breach uses it to go up to 30% farther and deal up to 30% more damage. Turning sharply, stopping or being slowed, stunned or rooted loses it. Enemies see the glow build. | | |
 | Q | Breaching Charge | Dashes up to 7.5 m, then hits every enemy within 1.6 m of where you land for 70 / 95 / 120 / 145 (+40% NRG) energy damage. Stuns for 1 s. | 50 | 11 / 10.5 / 10 / 9.5 |
 | W | Shockwave | Hits every enemy within 2.6 m of you for 65 / 85 / 105 / 125 (+30% NRG) energy damage and knocks them 2.5 m away. | 45 | 11 / 10.5 / 10 / 9.5 |
-| E | Assault Plating | Shields you for 160 / 205 / 250 / 295 (+30% NRG) for 3 s. | 50 | 15 / 14.5 / 14 / 13.5 |
-| R | Hull Breach | Dashes up to 12 m, then hits every enemy within 3 m of where you land for 180 / 270 / 360 (+50% NRG) energy damage. Stuns for 1 / 1.25 / 1.5 s. | 100 | 100 / 90 / 80 |
+| E | Assault Plating | Braces a door in front of you for 2.5 s. It stops shots from the front 100 degrees until it has soaked 160 / 230 / 300 / 370 (+30% NRG) damage. Melee attacks and anything from behind go through. You walk 15% slower while braced. Press again to shove the door forward 2 m, dealing 50 / 75 / 100 / 125 (+30% NRG) energy damage and ending it. | 50 | 15 / 14.5 / 14 / 13.5 |
+| R | Hull Breach | After 0.4 s, charges up to 12 m. You grab the first enemy Voyager you hit and carry them along. When you reach a wall, both of you crash through it if it is at most 3 m thick. At the end every enemy within 3 m takes 180 / 270 / 360 (+50% NRG) energy damage and is stunned for 1 / 1.25 / 1.5 s. The outer map edge, towers and gates stop you. | 100 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Double Breach**: Breaching Charge holds 2 charges, but its cooldown is 3 s longer.<br>**Wide Charge**: Breaching Charge hits everyone within 0.8 m more of where you land. |
 | 15 | **Implosion**: Shockwave pulls enemies 2.5 m in toward you instead of knocking them away.<br>**Concussive Wave**: Shockwave also silences everyone it hits for 1.25 s. |
-| 20 | **Momentum Plating**: Assault Plating also gives you 30% move speed and 20% attack speed for 3 s.<br>**Siege Plating**: Assault Plating absorbs 60 more damage and its cooldown is 4 s shorter. |
+| 20 | **Momentum Plating**: Assault Plating no longer slows you, and momentum builds while braced.<br>**Siege Plating**: Assault Plating soaks 80 more damage and its cooldown is 4 s shorter. |
 | 25 | **Full Breach**: Kills and assists on enemy Voyagers reset Hull Breach's cooldown.<br>**Shrapnel**: Hull Breach hits 1.5 m wider and cuts the healing of Voyagers it hits by 50% for 4 s. |
 
 <a id="bulkhead"></a>
@@ -318,7 +318,7 @@ Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.3, K.Res 32,
 
 _Living blast door._ **Warden**. Faction: Halcyon. Data: `data/bulkhead.tres`.
 
-Peeling warden. Knock divers off your carry with Blast Door, shield them with Seal Off, and slow the whole fight with Pressure Leak.
+Peeling warden. Blast Door knocks divers off your carry, Seal Off stops the next dash or hook at them, and Decompression shuts the way for everyone but your team.
 
 Level 1 stats: HP 660, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 33, E.Res 30, Move 3.7.
 
@@ -326,16 +326,16 @@ Level 1 stats: HP 660, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 33,
 | --- | --- | --- | --- | --- |
 | Passive | Reinforced | Casting an ability shields you and allies within 4 m for 25 (+6 per level after 1) (+10% NRG) for 2 s (6 s cooldown). | | |
 | Q | Blast Door | Hits every enemy within 2.2 m of you for 60 / 85 / 110 / 135 (+30% NRG) energy damage and knocks them 3 m away. | 50 | 12 / 11.5 / 11 / 10.5 |
-| W | Seal Off | Shields the ally nearest the cursor within 7 m (or you) for 100 / 130 / 160 / 190 (+50% NRG) for 2.5 s. | 45 | 12 / 11.5 / 11 / 10.5 |
+| W | Seal Off | Seals the ally nearest the cursor within 7 m (or you) for 4 s with a shield of 70 / 95 / 120 / 145 (+35% NRG). The first enemy dash, pull or push that touches them during that time is stopped, and an enemy who dashed into them is slowed by 40% for 1 s. | 45 | 12 / 11.5 / 11 / 10.5 |
 | E | Pressure Leak | Creates a 2.6 m zone at the cursor (up to 7 m away) that lasts 3 s. Enemies inside take 29 / 35 / 41 / 47 (+18% NRG) energy damage per second. Slows enemies inside by 45%. | 55 | 14 / 13.5 / 13 / 12.5 |
-| R | Decompression | Creates a 4 m zone around you that lasts 4 / 4.5 / 5 s. Enemies inside take 33 / 50 / 67 (+22% NRG) energy damage per second. Slows enemies inside by 50%. | 100 | 90 / 80 / 70 |
+| R | Decompression | You become a blast door 7 m wide for 3 / 3.5 / 4 s. Allies and their shots pass. Enemies and their shots don't. You can slide forward and back at 60% speed and take 30% less damage, but can't attack. Press again to open early: enemies within 3 m in front take 130 / 200 / 270 (+50% NRG) energy damage and are pushed 3 m away. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Pressure Door**: Blast Door also stuns everyone it hits for 0.75 s.<br>**Swing Door**: Blast Door holds 2 charges. |
-| 15 | **Hard Seal**: Seal Off also shields you and lasts 1 s longer.<br>**Clean Seal**: Seal Off also removes stuns, slows and silences from its target. |
+| 15 | **Hard Seal**: Seal Off stops one more dash, pull or push and lasts 1 s longer.<br>**Clean Seal**: Seal Off also removes stuns, slows and silences from its target. |
 | 20 | **Quarantine**: Pressure Leak also stuns each enemy inside once, for 1 s.<br>**Wide Pressure Leak**: Pressure Leak covers 1 m more and can be placed 2 m farther away. |
-| 25 | **Bulkhead Protocol**: Decompression covers 1.5 m more and lasts 2 s longer.<br>**Blast Seal**: Decompression also stuns each enemy inside once, for 1.25 s. |
+| 25 | **Bulkhead Protocol**: The door is 3 m wider and lasts 1 s longer.<br>**Blast Seal**: Opening the door also stuns everyone it hits for 1 s. |
 
 <a id="cadence"></a>
 

@@ -210,11 +210,13 @@ SHOCKWAVE = (
     + "".join(plate(f"M{x} 62H{x + 15}V84Q{x + 15} 92 {x + 7.5} 92T{x} 84Z", STEEL, 3) for x in (32, 47, 62, 77))
 )
 
-# The boarding cuirass with its chevrons.
+# A door braced against the fire coming at it.
 ASSAULT = (
-    plate("M10 58Q12 26 44 22L52 44L34 68ZM118 58Q116 26 84 22L76 44L94 68Z", COAL) + edge("M19 48Q22 34 38 30", "ACC", 6)
-    + plate("M34 40L50 26H78L94 40V82L64 112L34 82Z", STEEL) + paint("M39 43L52 31H63V104L39 80Z", WHITE)
-    + "".join(plate(f"M42 {y}L64 {y + 13}L86 {y}V{y + 11}L64 {y + 24}L42 {y + 11}Z", "ACC", 3) for y in (42, 58, 74))
+    edge("M118 34H92M118 64H96M118 94H92", INK, 15) + edge("M118 34H94M118 64H98M118 94H94", HOT, 7)
+    + edge("M88 26L98 16M90 46L104 50M90 82L104 78M88 102L98 112", "#ffffff", 5)
+    + plate("M10 50L40 58V70L10 78Z", COAL) + edge("M12 64H36", "ACC", 5)
+    + plate("M36 22L52 10H78L88 22V106L78 118H52L36 106Z", STEEL) + paint("M42 26L54 16H62V112H54L42 102Z", WHITE)
+    + "".join(plate(f"M48 {y}L64 {y + 11}L80 {y}V{y + 11}L64 {y + 22}L48 {y + 11}Z", "ACC", 3) for y in (30, 52, 74))
 )
 
 # A hole blown clean through the hull.
@@ -264,13 +266,14 @@ PRESSURE_LEAK = (
     + plate("M20 66H34V102H20Z", ORANGE) + plate("M94 66H108V102H94Z", ORANGE)
 )
 
-# A viewport blows out into the void.
+# One wide blast door across the whole way, sliding forward and back.
 DECOMPRESSION = (
-    plate("M30 14H98L114 30V98L98 114H30L14 98V30Z", STEEL) + edge("M21 92V33L33 21H92", WHITE, 5)
-    + plate("M40 28H88L100 40V88L88 100H40L28 88V40Z", "ACC") + paint("M34 60V43L43 34H66Z", "#ffffff")
-    + edge("M30 44L48 52M54 30L58 44M94 34L78 46M98 66L84 64M36 96L48 78M62 98V84", INK, 4)
-    + plate("M60 36L70 46L84 40L82 56L94 66L78 73L76 90L62 81L47 90L46 74L34 64L47 55L45 40Z", INK) + edge("M60 38L70 48L83 42M35 64L48 56L46 42", "#ffffff", 3)
-    + bolts((26, 40), (102, 40), (26, 88), (64, 21))
+    plate("M6 40L18 28H110L122 40V88L110 100H18L6 88Z", STEEL) + edge("M14 80V44L22 36H100", WHITE, 5)
+    + edge("M64 28V100", INK, 6)
+    + hazard(12, 72, 104, 16, 7, ORANGE)
+    + plate("M22 46H54V62H22ZM74 46H106V62H74Z", "ACC", 3) + edge("M28 51H42M80 51H94", "#ffffff", 4)
+    + plate("M64 2L82 20H72V26H56V20H46Z", "ACC", 3) + plate("M64 126L82 108H72V102H56V108H46Z", "ACC", 3)
+    + bolts((14, 94), (114, 94), (114, 34))
 )
 
 # --- Ballast

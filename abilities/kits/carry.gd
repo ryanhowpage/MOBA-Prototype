@@ -59,6 +59,8 @@ static func start(who: Champion, by, how: int, seconds: float, at_seat := Vector
 	# grab makes them let go first (controlled, below).
 	if not hostile and riders.any(func(u): return u.carry.mode == INSIDE):
 		return null
+	if hostile and how != CLING and not KitZone.active.is_empty() and KitZone.guarded(who, "carry"):
+		return null
 	var k := Carry.new()
 	k.rider = who
 	k.host = by
