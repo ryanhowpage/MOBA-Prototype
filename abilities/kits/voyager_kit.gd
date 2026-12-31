@@ -363,6 +363,12 @@ func bot(_ai, _hp_ratio: float) -> bool:
 	return false
 
 
+## Heals, shields and saves for allies, asked at the bot's pace for those: also
+## while it retreats, never at the fountain. Return true when it cast.
+func bot_support(_ai) -> bool:
+	return false
+
+
 ## A decision made before the bot thinks about anything else, also while
 ## move_locked() (steering a roll, letting go early).
 func bot_urgent(_ai) -> bool:

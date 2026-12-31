@@ -5492,6 +5492,8 @@ func veil(seconds: float) -> void:
 func _on_lethal(killer) -> bool:
 	if kit != null and kit.survive(killer):
 		return true
+	if KitZone.saved(self, killer):
+		return true
 	for u in Game.voyagers:
 		if is_instance_valid(u) and u.team == team and u.has_method("try_shimmer_save") \
 				and u.try_shimmer_save(self, killer):
