@@ -140,6 +140,11 @@ func _pose(delta: float) -> void:
 		var c := _cast_pose()
 		rate += c.x
 		glow += c.y
+	if time > 0.0 and not dying:
+		if hold == "swing" and hold_w > 0.0:
+			_swing_bank(ease01(hold_w), hold_t)
+		if act == "fling" and act_t < 0.25:
+			_push_off(act_t)
 	if dying:
 		rate *= 1.0 - ease01(death_t / 0.63)
 	else:
@@ -157,6 +162,39 @@ func _wing_pose(sweep: float, flare: float, bank: float) -> void:
 		var side := -1.0 if i == 0 else 1.0
 		_wings[i].rotation.y = side * sweep
 		_wings[i].rotation.z += side * flare + bank
+
+
+## The kit advances around +X toward +Z and faces the tangent, so the
+## tether always pulls toward local -X. Trail the boots outside the turn.
+func _swing_bank(w: float, seconds: float) -> void:
+	var load_up := ease01(seconds / 0.15)
+	var dip := sin(PI * clampf(seconds / 0.6, 0.0, 1.0))
+	hips.position = hips.position.lerp(Vector3(-0.15, 1.13 + 0.11 * dip, 0.04), w)
+	hips.rotation.z += (0.34 + 0.18 * load_up) * w
+	torso.rotation = torso.rotation.lerp(Vector3(0.26, -0.32, 0.41 + 0.12 * dip), w)
+	head.rotation = head.rotation.lerp(Vector3(-0.18, 0.24, -0.39), w)
+	_arm(arm_r, Vector3(-1.35, -0.42, -1.23), w)
+	_arm(arm_l, Vector3(0.96, 0.0, 0.92), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-0.67, 0.0, -0.12), w)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(0.53 + 0.18 * dip, 0.0, 0.27), w)
+	_wing_pose(lerpf(_wings[1].rotation.y, 0.42 + 0.23 * load_up, w), 0.24 * w, -0.31 * w)
+
+
+## The inside hand lets go, both wings drive down and the trailing leg
+## straightens behind her. Blend over the last frames of the bank.
+func _push_off(seconds: float) -> void:
+	var drive := ease01(seconds / 0.075)
+	var w := drive * (1.0 - ease01((seconds - 0.1) / 0.15))
+	var beat := sin(PI * seconds / 0.25)
+	hips.position = hips.position.lerp(Vector3(0.06, 1.15, 0.33), w)
+	hips.rotation.z = lerpf(hips.rotation.z, -0.18, w)
+	torso.rotation = torso.rotation.lerp(Vector3(0.85, 0.13, -0.17), w)
+	head.rotation = head.rotation.lerp(Vector3(-0.63, 0, 0.1), w)
+	_arm(arm_r, Vector3(0.78, 0, -0.81), w)
+	_arm(arm_l, Vector3(-1.94, 0, 0.31), w)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.04, w)
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.72, w)
+	_wing_pose(lerpf(_wings[1].rotation.y, 0.81, w), (0.54 - 0.96 * drive) * beat, 0.15 * w)
 
 
 ## Return extra thruster speed and glow. Complete rotations about the hips
@@ -179,15 +217,11 @@ func _cast_pose() -> Vector2:
 			_wing_pose(0.73 * w + _wings[1].rotation.y * (1.0 - w), -0.14 * w, -0.22 * w)
 			return Vector2(7.0, 2.4) * w
 		"W":
-			# A single hard downbeat, then a sprinter's split stance.
-			_wing_pose(-0.32 * w + _wings[1].rotation.y * (1.0 - w), (0.47 - 0.69 * push) * w, 0)
-			torso.rotation += Vector3(0.42, 0.28, 0.17) * w
-			head.rotation.x -= 0.28 * w
-			_arm(arm_l, Vector3(-1.18, 0.1, 0.44), w)
-			_arm(arm_r, Vector3(1.02, 0, -0.55), w)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.52, w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.69, w)
-			hips.position.y = lerpf(hips.position.y, 0.92 + 0.085 * push, w)
+			# A cast can arrive before its hold, or alone in the preview.
+			# Release also casts W. Never bank a second time on that pulse.
+			if time > 0.0 and not (hold == "swing" and hold_w > 0.0) \
+					and not (act in ["swing", "fling"] and act_t < cast_len):
+				_swing_bank(w, t * cast_len)
 			return Vector2(10.0, 3.5) * w
 		"E":
 			# Rotate the tucked pilot around her belt, not around the floor.
