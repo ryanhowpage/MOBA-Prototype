@@ -61,7 +61,6 @@
 			"Performance: Monsters, minions and drifting particles rest while they are off your screen. That takes a good share of the work off your processor, and nothing on screen looks different.",
 			"Performance: Towers, bases, wards, health bars and minions' status signs rest while they are off your screen too.",
 			"Performance: The minimap, the top bar, ally portraits and the spectator's boards take much less work to draw, and look the same.",
-			"Performance: Online matches take a little less work from your computer to know what your team sees and which minions stand near you.",
 			"Systems: Headings, captions, stat names, counts and short labels now use Title Case on every screen, for example Gold Even, 3 Of 10 Ready and Damage To Voyagers. Full sentences, like ability and item descriptions, stay as they were.",
 			"Systems: Titles, buttons and big numbers (damage, cooldowns, gold, the clock) now use Relay Gate, a font drawn for The Relay with corners cut like the Gate's posts. Tooltips and other long text keep the old font.",
 			"Systems: Item stats read +20% Attack Speed and +10 Ability Haste in the shop, in tooltips and in Items And Builds.",
