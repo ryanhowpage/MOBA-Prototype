@@ -2743,6 +2743,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 	for k in cast_order:
 		if not champ.can_cast(k):
 			continue
+		if champ.kit != null and champ.kit.bot_holds(k, self):
+			continue
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate() and not enemy.is_champion:
 			continue
