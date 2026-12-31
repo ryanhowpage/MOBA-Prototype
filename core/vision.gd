@@ -179,9 +179,9 @@ func _rebuild_native() -> void:
 	_seen = seen
 
 
-## While a concealing dome stands, VisionDome needs the sight sources' positions.
+## While a concealing dome or a cloud stands, VisionDome needs the sight sources' positions.
 func _keep_source_positions() -> void:
-	if VisionDome.concealing.is_empty():
+	if VisionDome.concealing.is_empty() and VisionDome.veils.is_empty():
 		return
 	for t in _src.size():
 		_src[t] = {"pos": native.source_positions(t)}
@@ -265,7 +265,7 @@ func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 	if native != null:
 		_keep_source_positions()
 	for dome in VisionDome.concealing:
-		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or VisionDome.spares(dome, team):
+		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or dome.team == team:
 			continue
 		var center := Vector2(dome.global_position.x, dome.global_position.z)
 		var radius_squared: float = dome.radius * dome.radius

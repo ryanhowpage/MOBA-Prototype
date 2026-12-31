@@ -2616,6 +2616,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if data != null and data.passive != null and data.passive.effect == "supply_cycle":
 		AbilityRunner.manifest_drop(self, data.passive.bonus_crate_radius)
 	Unit.pending_source = was_source
+	if kit != null:
+		kit.cast_done(a, target_point)
 	if a.swaps_stance:
 		swap_stance()
 	if a.kind == "pet_heel":

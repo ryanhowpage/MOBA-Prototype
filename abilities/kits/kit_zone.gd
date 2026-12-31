@@ -65,12 +65,12 @@ func set_veil(sight: float) -> void:
 func _enter_tree() -> void:
 	active.append(self)
 	if inner_sight > 0.0:
-		VisionDome.concealing.append(self)
+		VisionDome.veils.append(self)
 
 
 func _exit_tree() -> void:
 	active.erase(self)
-	VisionDome.concealing.erase(self)
+	VisionDome.veils.erase(self)
 
 
 func _process(delta: float) -> void:

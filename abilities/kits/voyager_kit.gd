@@ -133,6 +133,12 @@ func cast(_a: AbilityData, _point: Vector3, _dir: Vector3) -> void:
 	pass
 
 
+## Any of this Voyager's abilities, of whatever kind, was just cast at `_point`:
+## for a kit that adds to one that runs by its own kind.
+func cast_done(_a: AbilityData, _point: Vector3) -> void:
+	pass
+
+
 ## A second press while Champion._recast_until (open_recast) is running.
 ## Return false when it can't happen now; the window then stays open.
 func recast(_a: AbilityData, _point: Vector3) -> bool:

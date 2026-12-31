@@ -18,9 +18,11 @@ const TICK := 0.25
 ## Least sight an enemy inside a White Out keeps, so it can still fight.
 const MIN_SIGHT := 1.5
 
-## Every live dome that hides allies (not visual copies), for Vision. A kit's
-## cloud (KitZone.set_veil) is in here too: it hides the Voyagers of every team.
+## Every live dome that hides allies (not visual copies), for Vision.
 static var concealing: Array = []
+## Every kit's cloud (KitZone.set_veil): it hides the Voyagers of every team in
+## it, but not the ground, so the cloud itself shows.
+static var veils: Array = []
 
 var caster = null
 var team := 0
@@ -119,15 +121,6 @@ func _tick() -> void:
 				u.heal(given, src)
 
 
-## True when `t` sees into `dome` from anywhere: it is the team's own, and no veil.
-static func spares(dome, t: int) -> bool:
-	return dome.team == t and not is_veil(dome)
-
-
-static func is_veil(dome) -> bool:
-	return dome is KitZone
-
-
 static func hidden_discs(team: int, sources = null) -> PackedVector3Array:
 	var discs := PackedVector3Array()
 	if concealing.is_empty() or Game.vision == null or team < 0:
@@ -135,7 +128,7 @@ static func hidden_discs(team: int, sources = null) -> PackedVector3Array:
 	if sources == null:
 		sources = Game.vision.sight_sources(team)
 	for dome in concealing:
-		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or spares(dome, team):
+		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or dome.team == team:
 			continue
 		var p := Vector2(dome.global_position.x, dome.global_position.z)
 		if not sources.any(func(u): return p.distance_squared_to(Vector2(u.global_position.x, u.global_position.z)) <= dome.radius * dome.radius):
@@ -148,6 +141,9 @@ static func hidden_discs(team: int, sources = null) -> PackedVector3Array:
 ## has no sight source inside the same dome. `src` is Vision's per-team
 ## packed sight sources ({"pos": PackedVector2Array, ...}).
 static func filter_seen(seen: Array, src: Array) -> void:
+	for veil in veils:
+		if is_instance_valid(veil) and not veil.is_queued_for_deletion():
+			_filter_veil(veil, seen, src)
 	if concealing.is_empty():
 		return
 	for dome in concealing:
@@ -155,9 +151,6 @@ static func filter_seen(seen: Array, src: Array) -> void:
 			continue
 		var c := Vector2(dome.global_position.x, dome.global_position.z)
 		var r2: float = dome.radius * dome.radius
-		if is_veil(dome):
-			_filter_veil(dome, seen, src, c, r2)
-			continue
 		for t in range(seen.size()):
 			if t == dome.team or not (t in Game.teams()):
 				continue
@@ -176,7 +169,9 @@ static func filter_seen(seen: Array, src: Array) -> void:
 ## A veil hides the Voyagers in it, copies of them too, from every enemy team.
 ## Only someone inside sees them, `inner_sight` meters far. Attacking and
 ## casting give them away for a moment (Unit.expose_from_cloud).
-static func _filter_veil(veil, seen: Array, src: Array, c: Vector2, r2: float) -> void:
+static func _filter_veil(veil, seen: Array, src: Array) -> void:
+	var c := Vector2(veil.global_position.x, veil.global_position.z)
+	var r2: float = veil.radius * veil.radius
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive or not (u.is_champion or u.voyager_bar) or u.cloud_exposed_until > Game.match_time:
 			continue
