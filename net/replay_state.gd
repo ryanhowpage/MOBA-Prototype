@@ -57,6 +57,8 @@ func _remember_effects(batch: Array) -> void:
 							standing.remove_at(i)
 							break
 			"ev":
+				if fx.get("e") == "passive" and fx.get("pe") in ["belt_lend", "belt_grow", "belt_break"]:
+					_remember_belt(fx, now)
 				# Someone took the crate or debris, or pulled it away.
 				if fx.get("e", "") == "pickup":
 					_forget_standing("pick", [fx.get("pid", 0)])
@@ -71,6 +73,32 @@ func _remember_effects(batch: Array) -> void:
 				_stand(fx, now, INF if fx.get("until_end", false) else float(fx.dur))
 			"lens", "field", "storm", "cons", "trail", "line", "dome", "area", "planet", "tangle":
 				_stand(fx, now, float(fx.get("dur", 5.0 if fx.k == "lens" else 0.0)) + float(fx.get("delay", 0.0)))
+
+
+## Keep belt events on the same pause-aware clock as other lasting FX.
+## Clipped events already have a remaining duration when unpacked.
+func _remember_belt(fx: Dictionary, now: float) -> void:
+	var life := float(fx.get("dur", 0.0))
+	if fx.pe == "belt_break":
+		if not fx.has("dur"):
+			life = preload("res://data/oort.tres").passive.regrow_time
+			# Breaks on the expanded ring expire with it, never as small seeds.
+			for entry in standing:
+				if entry.fx.get("u") == fx.u and entry.fx.get("pe") == "belt_grow":
+					life = entry.end - now
+					break
+	else:
+		# A new loan or ring replaces the old one.
+		_forget_belt(fx.u, fx.pe)
+	_stand(fx, now, life)
+
+
+func _forget_belt(id: int, which := "") -> void:
+	for i in range(standing.size() - 1, -1, -1):
+		var fx: Dictionary = standing[i].fx
+		if fx.get("u") == id and fx.get("pe") in ["belt_lend", "belt_grow", "belt_break"]:
+			if which == "" or fx.pe == which:
+				standing.remove_at(i)
 
 
 func _stand(fx: Dictionary, now: float, life: float) -> void:
@@ -150,6 +178,8 @@ func apply(m: Array) -> void:
 					rubble.erase(Vector2(d.x, d.z))
 		"_died":
 			var victim: Dictionary = units.get(args[0], {})
+			if victim.get("kind") == "champion":
+				_forget_belt(args[0])
 			if victim.get("kind", "") in ["tower", "gate", "core"]:
 				rubble[Vector2(victim.x, victim.z)] = victim
 		"_effects":
@@ -157,6 +187,8 @@ func apply(m: Array) -> void:
 				_remember_effects(args[0])
 		"_gone":
 			for id in args[0]:
+				if units.get(id, {}).get("kind") == "champion":
+					_forget_belt(id)
 				units.erase(id)
 				spawned_at.erase(id)
 				rows.erase(id)
