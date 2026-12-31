@@ -252,6 +252,8 @@ func _process(delta: float) -> void:
 		if _until_scan > 0.0:
 			return
 		_until_scan = _interval - fposmod(-_until_scan, _interval)
+		if Offstage.away(unit.global_position) and Offstage.in_match(self):
+			return
 	StatusFx.active(unit, _sample)
 	# A talent or a late snapshot can resize a cached or already active ring.
 	if _sample.has("flaring") or _sample.has("broadcasting"):

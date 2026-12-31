@@ -108,8 +108,9 @@ func _tripwire() -> void:
 func _wall() -> void:
 	if delay > 0.0:
 		delay -= _dt
-		pose("Crown", Vector3.ZERO, Vector3(0, -0.6, 0))
-		return
+		if delay > 0.0 or _late <= 0.0:
+			pose("Crown", Vector3.ZERO, Vector3(0, -0.6, 0))
+			return
 	if not _moves.has("rise"):
 		play("rise", RISE_TIME)
 	var p := progress("rise")
