@@ -123,6 +123,8 @@ var mat_team: StandardMaterial3D   ## Team-colored glow strips.
 ## The sculpted mesh (art/voyager_meshes/<id>.res, built in Blender) that
 ## replaces every part, if this Voyager has one; null otherwise.
 var sculpted: SculptedBody
+## The see-through copies of a Voyager that leaves after-images, or null.
+var after_images: AfterImages
 ## The light of a shot running through the open parts of this Voyager's gun
 ## (GunShots.ROWS); null for everyone else and on the server.
 var gun_shots: GunShots
@@ -227,6 +229,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 			ArtDirection.add_lods(mi.mesh)
 	if skin_id != "":
 		VoyagerSkins.wear(self, skin_id)
+	after_images = AfterImages.attach(self)
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
@@ -250,6 +253,8 @@ func set_form(f: int) -> void:
 		return
 	form = f
 	sculpted = now
+	# The copies hang on the old skeleton and go with it.
+	after_images = null
 	old.skeleton.free()
 	if fx != null:
 		fx.free()
@@ -259,6 +264,7 @@ func set_form(f: int) -> void:
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
 	VoyagerSkins.wear(self, skin_id, false)
+	after_images = AfterImages.attach(self)
 	_on_form()
 
 
@@ -413,6 +419,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	fit_robe()
 	if sculpted != null:
 		sculpted.sync()
+	if after_images != null:
+		after_images.sync()
 	if gun_shots != null:
 		gun_shots.update(delta, winding_up)
 	if fx != null:

@@ -133,7 +133,7 @@ say which shared files you touched and why.
   each champion's colors in its own hue. Ground zones get a team band from
   `AbilityFx.mark_zone` (thin for allies, thick with teeth for enemies) and
   a rim for what they do (hazard dashes for hard crowd control, dots for
-  slows, solid for damage); skillshots get a team halo and a ground streak. A
+  slows, solid for damage, thin green with pluses for healing); skillshots get a team halo and a ground streak. A
   Voyager's card color (`color_tint`) matches its spell hue, and its
   `color_mark` pattern must differ from every other Voyager in the same hue
   family; `tests/voyager_colors_smoke.gd` checks both. Status

@@ -39,8 +39,11 @@ var hits := {}
 var used_mirrors: Array = []
 var _time := 0.0
 var _fired := false
-var _tele: MeshInstance3D
-var _tele_mat: StandardMaterial3D
+## The warning on the ground: its root, the fill that spreads as it charges,
+## and every material with the alpha it starts at.
+var _tele: Node3D
+var _tele_fill: MeshInstance3D
+var _tele_mats: Array = []
 var _col := Color(1.0, 0.95, 0.6)
 var _accent := Color.WHITE
 
@@ -63,10 +66,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if _tele != null:
-		# The telegraph brightens as it charges.
+		# The light spreads from the middle and reaches the edges as it fires.
 		var k := clampf(_time / maxf(delay, 0.01), 0.0, 1.0)
-		_tele_mat.emission_energy_multiplier = 0.8 + k * 3.0
-		_tele.scale = Vector3(0.4 + k * 0.8, 1.0, 1.0)
+		_tele_fill.scale = Vector3(maxf(k, 0.02), 1.0, 1.0)
 	if not _fired and _time >= delay:
 		_fire()
 	if _fired and _time >= delay + FADE:
@@ -91,7 +93,9 @@ func _fire() -> void:
 	_fired = true
 	if _tele != null:
 		# The strip that shows what it hits fades out with the light.
-		_tele.create_tween().tween_property(_tele_mat, "albedo_color:a", 0.0, FADE)
+		var tw := _tele.create_tween().set_parallel()
+		for m: StandardMaterial3D in _tele_mats:
+			tw.tween_property(m, "albedo_color:a", 0.0, FADE)
 		_tele = null
 	# The cast's main beam sounds its own shot, offline and on a client's copy
 	# (its branches come out at once and stay quiet).
@@ -221,21 +225,39 @@ static func flash_between(c, a: Vector3, b: Vector3, style: String) -> void:
 	Game.world.add_child(f)
 
 
+## The line warning every hazard line uses (LineHazard): a faint strip as wide
+## as the beam hits, between rails in the team's color, thicker for enemies.
 func _build_telegraph() -> void:
-	# A thin team-colored strip on the ground along the whole beam.
 	var len := length()
 	if len < 0.1:
 		return
-	_tele = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(width, 0.04, len)
-	_tele.mesh = bm
-	_tele_mat = DarkRelay.glow_mat(Game.team_color(team).lerp(_col, 0.5), 0.8)
-	_tele_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_tele_mat.albedo_color.a = 0.45
-	_tele.material_override = _tele_mat
-	_tele.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tele = Node3D.new()
 	add_child(_tele)
 	var d := direction()
 	_tele.rotation.y = atan2(d.x, d.z)
-	_tele.position = Vector3(d.x, 0.0, d.z) * len * 0.5 + Vector3(0, 0.07, 0)
+	_tele.position = Vector3(d.x, 0.0, d.z) * len * 0.5
+	var hostile := AbilityFx.is_hostile(team)
+	var tc: Color = Game.team_color(team)
+	_tele_quad(Vector2(width, len), Vector3(0, 0.04, 0), tc.lerp(_col, 0.35), 0.1, 0.7)
+	_tele_fill = _tele_quad(Vector2(width, len), Vector3(0, 0.05, 0), tc.lerp(_col, 0.35), 0.2, 0.9)
+	var rail := 0.14 if hostile else 0.06
+	for s in [-1.0, 1.0]:
+		_tele_quad(Vector2(rail, len), Vector3(s * (width - rail) * 0.5, 0.06, 0), tc, 0.85, 1.6)
+	# A cap where it ends, so its reach can be read too.
+	_tele_quad(Vector2(width, rail), Vector3(0, 0.06, (len - rail) * 0.5), tc, 0.85, 1.6)
+
+
+func _tele_quad(size: Vector2, pos: Vector3, col: Color, alpha: float, energy: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	mi.mesh = pm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := DarkRelay.glow_mat(col, energy)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color.a = alpha
+	mi.material_override = m
+	mi.position = pos
+	_tele.add_child(mi)
+	_tele_mats.append(m)
+	return mi

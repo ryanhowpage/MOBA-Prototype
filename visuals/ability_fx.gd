@@ -29,6 +29,7 @@ const FERRITE := preload("res://visuals/fx_kits/ferrite.gd")
 const STUN_EDGE := Color(1.0, 0.85, 0.2)
 const DAMAGE_EDGE := Color(1.0, 0.45, 0.2)
 const SLOW_EDGE := Color("3FD6E8")
+const HEAL_EDGE := Color("5CF08C")
 ## Skillshot heads are drawn at least this wide, so thin shots stay visible.
 const MIN_SHOT_WIDTH := 0.75
 ## Glow budget (visual overhaul): effect particles are never wider than
@@ -197,7 +198,8 @@ static func is_hostile(team: int) -> bool:
 
 
 ## The rim that says what a zone does: [color, style]. Hard crowd control gets
-## crawling hazard dashes, slows get dots, damage alone a solid rim.
+## crawling hazard dashes, slows get dots, damage alone a solid rim, and a zone
+## that only heals allies a thin green one.
 static func rim_for(a) -> Array:
 	if a != null:
 		if a.stun_duration > 0.0 or a.silence_duration > 0.0 or a.pull_distance > 0.0 or a.knockback > 0.0 \
@@ -205,11 +207,13 @@ static func rim_for(a) -> Array:
 			return [STUN_EDGE, 1]
 		if a.slow_pct > 0.0:
 			return [SLOW_EDGE, 2]
+		if a.ally_heal_max_hp_pct > 0.0 and a.damage <= 0.0 and a.ad_ratio <= 0.0 and a.ap_ratio <= 0.0:
+			return [HEAL_EDGE, 3]
 	return [DAMAGE_EDGE, 0]
 
 
 ## Online: gives a puppet zone's stand-in ability `a` the fields that make
-## rim_for pick rim style `style` (1 hazard dashes, 2 slow dots, 0 solid).
+## rim_for pick rim style `style` (1 hazard dashes, 2 slow dots, 3 heal, 0 solid).
 ## Visual only: puppet zones never apply them.
 static func apply_rim(a, style: int) -> void:
 	if a == null:
@@ -219,6 +223,12 @@ static func apply_rim(a, style: int) -> void:
 			a.stun_duration = maxf(a.stun_duration, 1.0)
 		2:
 			a.slow_pct = maxf(a.slow_pct, 0.1)
+		3:
+			a.ally_heal_max_hp_pct = maxf(a.ally_heal_max_hp_pct, 0.01)
+			# A blank ability deals damage by default.
+			a.damage = 0.0
+			a.ad_ratio = 0.0
+			a.ap_ratio = 0.0
 
 
 ## Marks a ground decal with its caster's team band (pulsing with ticks when
@@ -2683,7 +2693,8 @@ static func tex(kind: String) -> Texture2D:
 			var p := Vector2((x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0)
 			var d := _sdf(kind, p)
 			var core := clampf(0.5 - d / 0.05, 0.0, 1.0)
-			var glow := 0.4 * exp(-maxf(d, 0.0) * 9.0)
+			# The glow is gone by the edge of the picture, or its corners show as a square.
+			var glow := 0.4 * exp(-maxf(d, 0.0) * 9.0) * (1.0 - smoothstep(0.8, 0.98, maxf(absf(p.x), absf(p.y))))
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(maxf(core, glow), 0.0, 1.0)))
 	var t := ImageTexture.create_from_image(img)
 	_tex[kind] = t
