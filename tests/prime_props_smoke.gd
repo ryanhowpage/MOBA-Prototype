@@ -53,15 +53,24 @@ func _props(group: Node) -> void:
 		var index: Variant = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 		triangles += ((index as PackedInt32Array).size() if index != null else verts.size()) / 3
 		for v in verts:
-			points[v.snappedf(0.1)] = true
+			points[v.snappedf(0.2)] = true
 	_check(group.get_child_count() <= MESHES and triangles <= TRIANGLES, "merged into %d meshes, %d triangles" % [group.get_child_count(), triangles])
+	var areas: Array[Rect2] = []
+	for poly in drawn:
+		var area := Rect2(poly[0], Vector2.ZERO)
+		for p in poly:
+			area = area.expand(p)
+		areas.append(area.grow(2.0))
 	var far := 0.0
 	var high := 0.0
 	var on_way := 0
 	for v: Vector3 in points:
 		var p := Vector2(v.x, v.z)
 		var gap := INF
-		for poly in drawn:
+		for i in drawn.size():
+			if not areas[i].has_point(p):
+				continue
+			var poly := drawn[i]
 			if Geometry2D.is_point_in_polygon(p, poly):
 				gap = 0.0
 				break
@@ -82,4 +91,7 @@ func _on_the_way(p: Vector2) -> bool:
 			return true
 	if absf(p.x - p.y) * 0.70710678 < LAYOUT.river_width * 0.5:
 		return true
-	return (LAYOUT.minor_camps + LAYOUT.major_camps + LAYOUT.extra_camps).any(func(c: Vector2) -> bool: return p.distance_to(c) < 2.4)
+	for c in LAYOUT.minor_camps + LAYOUT.major_camps + LAYOUT.extra_camps:
+		if p.distance_to(c) < 2.4:
+			return true
+	return false

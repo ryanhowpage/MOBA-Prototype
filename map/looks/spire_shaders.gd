@@ -427,7 +427,7 @@ void fragment() {
 
 ## `code` with the wind helpers pasted in and every map token filled.
 static func shader(code: String) -> Shader:
-	return Terrain._shader(code.replace("#WIND", WIND_GLSL).replace("#BLOCKPAINT", MapLook.paint("spire", true)).replace("#PAINT", MapLook.paint("spire")))
+	return MapLight.light(Terrain._shader(code.replace("#WIND", WIND_GLSL).replace("#BLOCKPAINT", MapLook.paint("spire", true)).replace("#PAINT", MapLook.paint("spire"))), "spire")
 
 
 ## The scenery shader: `play` parts stand on the deck and take the fog of war.

@@ -99,7 +99,7 @@ vec2 plate_edge(vec2 lp, vec2 size, vec2 ax, vec2 ay, float w) {
 
 
 static func _shader(code: String) -> Shader:
-	return Terrain._shader(code.replace("#FOLD", FOLD_GLSL).replace("#BLOCKPAINT", MapLook.paint("delta", true)).replace("#PAINT", MapLook.paint("delta")))
+	return MapLight.light(Terrain._shader(code.replace("#FOLD", FOLD_GLSL).replace("#BLOCKPAINT", MapLook.paint("delta", true)).replace("#PAINT", MapLook.paint("delta"))), "delta")
 
 
 # --- Floor -----------------------------------------------------------------------

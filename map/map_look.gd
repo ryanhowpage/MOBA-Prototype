@@ -69,12 +69,13 @@ vec3 ml_detail(vec3 wp, vec3 n) {
 ## give a map's floors and blocks more than one tone. Paste with
 ## code.replace("#PAINT", MapLook.paint(map)), then multiply the surface color
 ## by map_paint(world_pos.xz). Team colors stay out of it: no pool is a team's
-## blue, red or green.
+## blue, red or green. The map's light, worked out ahead of time, comes with it
+## (MapLight).
 const PAINT_GLSL := """
 vec3 map_paint(vec2 p) {
 	float broad = sin(p.x * 0.115 + 1.3 * sin(p.y * 0.071)) * sin(p.y * 0.127 + 1.1 * sin(p.x * 0.083) + 1.7);
 	float small = sin(p.x * 0.31 + 2.0 * sin(p.y * 0.19)) * sin(p.y * 0.27 + 0.6);
-	return mix(COOL, WARM, smoothstep(-0.5, 0.6, broad * 0.7 + small * 0.3)) * LIFT;
+	return mix(COOL, WARM, smoothstep(-0.5, 0.6, broad * 0.7 + small * 0.3)) * LIFT * mix(vec3(1.0), baked_light(p), BAKED);
 }
 """
 ## [cool pool, warm pool, blocks' lift] per map. The lift raises blocks and
@@ -89,8 +90,9 @@ const PAINT := {
 ## PAINT_GLSL in `map`'s colors, for its ground or (`block`) its blocks and walls.
 static func paint(map: String, block := false) -> String:
 	var tones: Array = PAINT[map]
-	return PAINT_GLSL.replace("COOL", _vec3(tones[0])).replace("WARM", _vec3(tones[1])) \
-		.replace("LIFT", _vec3(tones[2] if block else Vector3.ONE))
+	return MapLight.glsl(map) + PAINT_GLSL.replace("COOL", _vec3(tones[0])).replace("WARM", _vec3(tones[1])) \
+		.replace("LIFT", _vec3(tones[2] if block else Vector3.ONE)) \
+		.replace("BAKED", "0.4" if block else "1.0")
 
 
 static func _vec3(v: Vector3) -> String:

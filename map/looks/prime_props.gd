@@ -13,7 +13,7 @@ extends RefCounted
 ## cost next to nothing to draw. tests/prime_props_smoke.gd checks all of it.
 
 const WALL_DEPTH := 0.42
-const FLOOR_DEPTH := 0.95
+const FLOOR_DEPTH := 1.15
 const FLOOR_TALL := 0.62
 const CHUNK := 30.0
 ## Clear of a lane's edge and of a camp's middle (m).

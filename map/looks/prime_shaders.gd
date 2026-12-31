@@ -809,5 +809,5 @@ static func shader(code: String) -> Shader:
 	if not _cache.has(code):
 		var s := Shader.new()
 		s.code = ShaderAA.code(code.replace("#PRIME", COMMON).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("prime", true)).replace("#PAINT", MapLook.paint("prime")).replace("#FOG", FogOverlay.FOG_GLSL))
-		_cache[code] = s
+		_cache[code] = MapLight.light(s, "prime")
 	return _cache[code]
