@@ -91,7 +91,7 @@ func _draw() -> void:
 		var col := Game.team_color(kill.team)
 		var mark := Rect2(x_at(kill.at) - 1.5, BAR_Y - 6, 3, BAR_H + 12)
 		draw_rect(mark, DarkRelay.TEXT_3 if unseen else col)
-		var text := "Not seen yet" if unseen else "%s kill" % (kill.player if str(kill.player) != "" else kill.name)
+		var text := "Not Seen Yet" if unseen else "%s Kill" % (kill.player if str(kill.player) != "" else kill.name)
 		if unseen and hidden:
 			continue
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
@@ -104,7 +104,7 @@ func _draw() -> void:
 	if airing:
 		_flag(font, "Viewers Are Here", here, minf(here + 1.5, size.x - live_w - 4.0), DarkRelay.GOLD)
 	else:
-		draw_string(font, Vector2(0, 15), "Viewers are here too", HORIZONTAL_ALIGNMENT_RIGHT, size.x - live_w - 8.0, 13, DarkRelay.TEXT_2)
+		draw_string(font, Vector2(0, 15), "Viewers Are Here Too", HORIZONTAL_ALIGNMENT_RIGHT, size.x - live_w - 8.0, 13, DarkRelay.TEXT_2)
 
 
 ## A named line on the bar at `x`, its words to the left of `right`. Returns

@@ -266,18 +266,18 @@ func status_text() -> String:
 	var name := rules.display_name if rules != null else "Reactor"
 	match state:
 		"closed":
-			return "%s\nopens at %s" % [name, _clock(opens_at)]
+			return "%s\nOpens At %s" % [name, _clock(opens_at)]
 		"reforming":
-			return "%s\nrecharges in %d s" % [name, ceili(opens_in())]
+			return "%s\nRecharges In %d s" % [name, ceili(opens_in())]
 	if present.size() >= 2:
-		return "%s contested" % name
+		return "%s Contested" % name
 	var lead := -1
 	for t in Game.teams():
 		if charge[t] > 0.0 and (lead < 0 or charge[t] > charge[lead]):
 			lead = t
 	if lead >= 0:
 		return "%s %s %d%%" % [name, Game.team_name(lead).to_lower(), floori(100.0 * charge[lead] / rules.capture_seconds)]
-	return "%s ready\nstand in the ring to capture" % name
+	return "%s Ready\nStand In The Ring To Capture" % name
 
 
 ## "at mid-lane", or "on Blue's side" from a team's spot (`at`, see `site`).

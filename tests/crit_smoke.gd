@@ -97,7 +97,7 @@ func _check_data() -> void:
 			recipe_ok = recipe_ok and c != null
 			parts += c.cost if c != null else 0
 		_check(recipe_ok and parts < it.cost or it.recipe.is_empty(), "%s recipe is real and cheaper than the item" % id)
-	_check(Shop.get_item("targeting_lens").stat_text().contains("crit chance") and Shop.get_item("nova_lattice").stat_text().contains("spell crit damage"), "item text names crit stats")
+	_check(Shop.get_item("targeting_lens").stat_text().contains("Crit Chance") and Shop.get_item("nova_lattice").stat_text().contains("Spell Crit Damage"), "item text names crit stats")
 	var builds: Dictionary = Shop.rules().recommended_builds
 	_check(builds["Marksman"].has("overclock_rail") and builds["Marksman"].has("hairtrigger_carbine"), "Marksman build has attack crit items")
 	_check(builds["Assassin"].has("overclock_rail") and builds["Fighter"].has("hairtrigger_carbine"), "Assassin and Fighter builds have attack crit items")

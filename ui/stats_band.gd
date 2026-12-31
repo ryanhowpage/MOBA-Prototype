@@ -88,7 +88,7 @@ func _team(rows: Array) -> void:
 			var al := LEFT if i == 0 else RIGHT
 			var x := 24.0 if i == 0 else SIZE.x - 234.0
 			head(x, 134, 210, hud.team_name(t), 30, team_text(t), al)
-			small(x, 171, 210, _count(by[t].kills, "kill"), 18, DarkRelay.TEXT_2, al)
+			small(x, 171, 210, _count(by[t].kills, "Kill"), 18, DarkRelay.TEXT_2, al)
 		for i in lines.size():
 			var a: int = by[teams[0]][lines[i][1]]
 			var b: int = by[teams[1]][lines[i][1]]
@@ -102,7 +102,7 @@ func _team(rows: Array) -> void:
 		var t: int = teams[i]
 		var x := 24.0 + label_w + i * col_w
 		head(x, 70, col_w - 90, hud.team_name(t), 26, team_text(t))
-		small(x + col_w - 100, 70, 76, _count(by[t].kills, "kill"), 18, DarkRelay.TEXT_2, RIGHT)
+		small(x + col_w - 100, 70, 76, _count(by[t].kills, "Kill"), 18, DarkRelay.TEXT_2, RIGHT)
 		for j in lines.size():
 			var v: int = by[t][lines[j][1]]
 			var most: int = teams.map(func(o: int) -> int: return by[o][lines[j][1]]).max()
@@ -123,7 +123,7 @@ func _sources() -> void:
 	var totals := {}
 	var most := 1.0
 	for t in teams:
-		totals[t] = "%s gold" % Scoreboard.fmt_gold(int(MatchStats._sum(by[t])))
+		totals[t] = "%s Gold" % Scoreboard.fmt_gold(int(MatchStats._sum(by[t])))
 		most = maxf(most, by[t].max())
 	if teams.size() == 2:
 		for i in 2:
@@ -369,7 +369,7 @@ func _gold_side(lines: Dictionary, history: Array, teams: Array) -> void:
 		head(x, 122, w, "Gold Even", 36)
 	else:
 		var ahead: int = teams[0] if now > 0.0 else teams[1]
-		small(x, 82, w, "%s lead by" % hud.team_name(ahead), 18, DarkRelay.TRUE_TEXT)
+		small(x, 82, w, "%s Lead By" % hud.team_name(ahead), 18, DarkRelay.TRUE_TEXT)
 		head(x, 126, w, Scoreboard.fmt_gold(int(absf(now))), 58, team_text(ahead))
 	# How far behind the team ahead has been, or the most it has led by.
 	var sign_now := 1.0 if now >= 0.0 else -1.0
@@ -382,8 +382,8 @@ func _gold_side(lines: Dictionary, history: Array, teams: Array) -> void:
 			best = i
 	var behind: float = -line[worst] * sign_now
 	var at := worst if behind >= Scoreboard.EVEN_GOLD else best
-	small(x, 180, w, ("Were %s behind" if at == worst else "Most so far: %s") % Scoreboard.fmt_gold(int(absf(line[at]))))
-	small(x, 206, w, "at %s" % BroadcastStats.clock(history[at][0]))
+	small(x, 180, w, ("Were %s Behind" if at == worst else "Most So Far: %s") % Scoreboard.fmt_gold(int(absf(line[at]))))
+	small(x, 206, w, "At %s" % BroadcastStats.clock(history[at][0]))
 
 
 # ------------------------------------------------- mechanics, as they happen
@@ -397,27 +397,27 @@ func _tower(r: Array) -> void:
 		draw_texture_rect(ModelPicture.of(self, what, Game.team_color(r[1])), box, false)
 	picture.call("ruin", Rect2(18, mid - 82, 164, 164))
 	head(192, mid - 18, 200, "A Tower Fell", 30)
-	small(192, mid + 18, 210, "Any team can buy it", 19)
+	small(192, mid + 18, 210, "Any Team Can Buy It", 19)
 	_arrow(Vector2(432, mid))
 	if r[2] > 0:
 		head(470, mid - 14, 150, str(r[2]), 64, DarkRelay.GOLD, CENTER)
-		small(470, mid + 38, 150, "gold", 22, DarkRelay.GOLD, CENTER)
+		small(470, mid + 38, 150, "Gold", 22, DarkRelay.GOLD, CENTER)
 	else:
 		head(470, mid - 14, 150, "Free", 50, DarkRelay.GOLD, CENTER)
-		small(470, mid + 38, 150, "with a Power Cell", 18, DarkRelay.GOLD, CENTER)
+		small(470, mid + 38, 150, "With A Power Cell", 18, DarkRelay.GOLD, CENTER)
 	_arrow(Vector2(658, mid))
 	picture.call("tower", Rect2(680, mid - 98, 196, 196))
 	head(872, mid - 18, 200, "%d%% Strength" % r[3], 30, team_text(r[1]))
-	small(872, mid + 18, 196, "Now %s's tower" % hud.team_name(r[1]), 19)
+	small(872, mid + 18, 196, "Now %s's Tower" % hud.team_name(r[1]), 19)
 	draw_line(Vector2(1084, HEAD_H + 34), Vector2(1084, SIZE.y - 34), DarkRelay.HULL_EDGE, 1.0)
 	var teams: Array = Scoreboard.display_teams()
 	var step := 40.0 if teams.size() == 2 else 32.0
 	var y := mid - step * (teams.size() + 1) / 2.0
-	small(1108, y, 190, "Team gold left", 19)
+	small(1108, y, 190, "Team Gold Left", 19)
 	for i in teams.size():
 		small(1108, y + step * (i + 1), 118, hud.team_name(teams[i]), 20, DarkRelay.TRUE_TEXT)
 		head(1230, y + step * (i + 1), 68, str(Game.pool.available(teams[i])) if Game.pool != null else "–", 28, team_text(teams[i]), RIGHT)
-	small(1108, y + step * (teams.size() + 1), 190, "Next price here: %d" % r[4], 19, DarkRelay.GOLD)
+	small(1108, y + step * (teams.size() + 1), 190, "Next Price Here: %d" % r[4], 19, DarkRelay.GOLD)
 
 
 func _arrow(at: Vector2) -> void:

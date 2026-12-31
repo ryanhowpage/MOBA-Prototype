@@ -47,7 +47,7 @@ func display(state: Dictionary, team: int, seat: int) -> void:
 	var locked: bool = state.confirmed or state.phase != Draft.PHASE_PICK
 	_heading.text = "Your team's pool for The Spire. Confirm your Voyager." if state.shared else "Your personal pool for The Spire. The other Voyagers are hidden this match."
 	if state.phase in [Draft.PHASE_FINAL, Draft.PHASE_DONE]:
-		_heading.text = "Draft complete"
+		_heading.text = "Draft Complete"
 	elif team < 0:
 		_heading.text = "Team Pool" if state.shared else "Personal Pools"
 	elif selected != null:

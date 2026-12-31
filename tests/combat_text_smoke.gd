@@ -194,7 +194,7 @@ func _check_match() -> void:
 	var texts := _texts(ct)
 	var gold_text := ""
 	for t in texts:
-		if str(t).ends_with(" gold"):
+		if str(t).ends_with(" Gold"):
 			gold_text = t
 	var paid: int = me.gold - gold0
 	_check(gold_text != "" and int(gold_text.trim_prefix("+")) == paid, "a minion last hit shows \"%s\" (gold went up %d)" % [gold_text, paid])
@@ -203,14 +203,14 @@ func _check_match() -> void:
 	var red_m2 := _minion(Game.TEAM_RED, Vector3(1, 0, 33))
 	await _frames()
 	red_m2.take_damage(99999.0, foe, Unit.DMG_KINETIC)
-	_check(not _texts(ct).any(func(t): return str(t).ends_with(" gold")), "someone else's last hit shows no gold")
+	_check(not _texts(ct).any(func(t): return str(t).ends_with(" Gold")), "someone else's last hit shows no gold")
 	_clear(ct)
 	Display.gold_popups = false
 	var red_m3 := _minion(Game.TEAM_RED, Vector3(1, 0, 34))
 	await _frames()
 	_heard.clear()
 	red_m3.take_damage(99999.0, me, Unit.DMG_KINETIC)
-	_check(not _texts(ct).any(func(t): return str(t).ends_with(" gold")) and _heard.has("last_hit_coin"), "with gold popups off, only the coin sound plays")
+	_check(not _texts(ct).any(func(t): return str(t).ends_with(" Gold")) and _heard.has("last_hit_coin"), "with gold popups off, only the coin sound plays")
 	Display.gold_popups = true
 	_clear(ct)
 	foe.hp = 10.0
@@ -218,7 +218,7 @@ func _check_match() -> void:
 	foe.take_damage(99999.0, me, Unit.DMG_TRUE)
 	var champ_gold := ""
 	for t in _texts(ct):
-		if str(t).ends_with(" gold"):
+		if str(t).ends_with(" Gold"):
 			champ_gold = t
 	_check(champ_gold != "" and int(champ_gold.trim_prefix("+")) == me.gold - gold0, "a Voyager takedown shows its kill gold (%s)" % champ_gold)
 	_clear(ct)
@@ -252,7 +252,7 @@ func _check_match() -> void:
 	CombatText.pack(buf, CombatText.KIND_GOLD, 0, 0, 999, 21.0, Vector3(9, 0, 9))
 	ct.show_packed(buf, func(id: int): return target if id == 5 else null)
 	var net_texts := _texts(ct)
-	_check(net_texts.has("42") and net_texts.has("+21 gold"), "packed events from the server draw the same numbers %s" % [net_texts])
+	_check(net_texts.has("42") and net_texts.has("+21 Gold"), "packed events from the server draw the same numbers %s" % [net_texts])
 	_clear(ct)
 	# The server queues each player only their own events.
 	var ds := DedicatedServer.new()

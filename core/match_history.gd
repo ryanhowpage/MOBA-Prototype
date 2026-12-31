@@ -70,15 +70,15 @@ static func mode_text(m: Dictionary) -> String:
 static func ago(at: float, short := false) -> String:
 	var past := Time.get_unix_time_from_system() - at
 	if past < 60.0:
-		return "Just now"
+		return "Just Now"
 	if past < DAY and short:
-		return "%dh ago" % int(past / 3600.0) if past >= 3600.0 else "%dm ago" % int(past / 60.0)
+		return "%dh Ago" % int(past / 3600.0) if past >= 3600.0 else "%dm Ago" % int(past / 60.0)
 	if past < DAY:
-		return ProfileScreen.time_left(past) + " ago"
+		return Social.title_case(ProfileScreen.time_left(past)) + " Ago"
 	if past < DAY * 2.0:
 		return "Yesterday"
 	if past < DAY * 7.0:
-		return "%d days ago" % int(past / DAY)
+		return "%d Days Ago" % int(past / DAY)
 	var d := Time.get_datetime_dict_from_unix_time(int(at) + int(Time.get_time_zone_from_system().bias) * 60)
 	return "%s %d" % [["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.month - 1], d.day]
 

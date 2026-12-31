@@ -271,7 +271,7 @@ options = [SubResource("option_6"), SubResource("option_7")]
 [resource]
 script = ExtResource("1_champ")
 display_name = "Thrum"
-title = "Keeper of the Swarm"
+title = "Keeper Of The Swarm"
 champion_class = "Enchanter"
 secondary_class = "Mage"
 faction = "Drifter"

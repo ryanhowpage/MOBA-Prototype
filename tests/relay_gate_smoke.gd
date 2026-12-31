@@ -1,5 +1,5 @@
 extends Node
-## Headless test for the 5v5 Relay gate and relics. Run from the project folder:
+## Headless test for the 5v5 Relay Gate and relics. Run from the project folder:
 ##   godot --headless --path . res://tests/relay_gate_smoke.tscn
 ## Checks the 18:00 on-map fight, rewards, reform and relic effects.
 

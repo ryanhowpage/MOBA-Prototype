@@ -115,8 +115,8 @@ func _draw_team(t: Dictionary, y: float) -> void:
 
 
 func _team_totals(kills: int, gold: float, towers: int) -> String:
-	return "%d %s   ·   %s gold   ·   %d %s" % [kills, "kill" if kills == 1 else "kills",
-		PostGameScreen.fmt(gold), towers, "tower takedown" if towers == 1 else "tower takedowns"]
+	return "%d %s   ·   %s Gold   ·   %d %s" % [kills, "Kill" if kills == 1 else "Kills",
+		PostGameScreen.fmt(gold), towers, "Tower Takedown" if towers == 1 else "Tower Takedowns"]
 
 
 func _draw_row(r: Dictionary, xs: PackedFloat32Array, y: float, i: int) -> void:

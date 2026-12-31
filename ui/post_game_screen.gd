@@ -73,17 +73,17 @@ const COLUMNS := [
 
 ## Readable names for MVP reasons (MvpRules metric names).
 const REASONS := {
-	"kda": "KDA", "kill_participation": "Kill participation", "damage": "Damage to Voyagers",
-	"frontline": "Damage soaked", "support": "Healing and shielding allies",
-	"objectives": "Towers and objectives", "gold": "Gold earned", "farm": "Farm",
-	"crowd_control": "Crowd control", "vision": "Vision",
+	"kda": "KDA", "kill_participation": "Kill Participation", "damage": "Damage To Voyagers",
+	"frontline": "Damage Soaked", "support": "Healing And Shielding Allies",
+	"objectives": "Towers And Objectives", "gold": "Gold Earned", "farm": "Farm",
+	"crowd_control": "Crowd Control", "vision": "Vision",
 }
 
 static var _voyagers := {}  # resource path -> ChampionData or null
 
 var rows: Array = []
 var winner_team := -1
-## The viewer's champion id (net id online, instance id offline), for "(you)".
+## The viewer's champion id (net id online, instance id offline), for "(You)".
 var me_id := -1
 var my_team := 0
 var map_name := ""
@@ -488,7 +488,7 @@ static func _text_w(font: Font, text: String, fs: int) -> float:
 
 func _scoreboard_hint() -> String:
 	var action := "spectate_scoreboard" if my_team < 0 else "scoreboard"
-	return "Hold %s: items and spells   " % Keybinds.label(action)
+	return "Hold %s: Items And Spells   " % Keybinds.label(action)
 
 
 func _draw() -> void:
@@ -513,13 +513,13 @@ func _draw() -> void:
 		_draw_xp(font, h - FOOT_H - XP_H)
 	var hint := _scoreboard_hint().strip_edges()
 	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
-		hint = "Space: next play      " + hint
+		hint = "Space: Next Play      " + hint
 	elif not _gold_rects.is_empty() and ranked_text == "":
-		hint += "      Point at gold to see where it came from"
+		hint += "      Point At Gold To See Where It Came From"
 	if online:
 		if not _replaying:
-			hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon")
-		hint += "      Esc opens the menu"
+			hint += "      " + ("Back To The Main Menu Soon" if from_queue else "Next Draft In %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back To The Lobby Soon")
+		hint += "      Esc Opens The Menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(_w - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	var noticed: bool = Time.get_ticks_msec() < _notice[2]
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), _notice[0] if noticed else hint, 14, _notice[1] if noticed else COL_DIM)
@@ -606,7 +606,7 @@ func _draw_xp(font: Font, y: float) -> void:
 	x += _text_w(bold, gain, 18) + 14.0
 	var won := PackedStringArray()
 	if up:
-		won.append("Level up!")
+		won.append("Level Up!")
 	var season: Dictionary = _xp.get("season", {})
 	if season.get("tier", 0) > season.get("tier_before", 0):
 		won.append("Season Tier %d" % season.tier)
@@ -615,10 +615,10 @@ func _draw_xp(font: Font, y: float) -> void:
 	var chapters = _xp.get("chapters")
 	if chapters is Array:
 		for chapter: Dictionary in chapters:
-			won.append("Chapter done: %s" % chapter.name)
+			won.append("Chapter Done: %s" % chapter.name)
 	var missions: int = _xp.get("missions", []).size()
 	if missions > 0:
-		won.append("%d Mission%s done" % [missions, "" if missions == 1 else "s"])
+		won.append("%d Mission%s Done" % [missions, "" if missions == 1 else "s"])
 	var mastery: Dictionary = _xp.get("mastery", {})
 	if mastery.get("rank", 0) > mastery.get("rank_before", 0):
 		won.append("Mastery %d" % mastery.rank)
@@ -668,7 +668,7 @@ func _draw_hero(font: Font) -> void:
 		_text(big, Vector2(x, 144), n, 34, col)
 		x += _text_w(big, n, 34) + 10
 		_text(DarkRelay.ui_font(700), Vector2(x, 131), team_name(t), 13, col)
-		var under := "kills  ·  winner" if t == winner_team else "kills"
+		var under := "Kills  ·  Winner" if t == winner_team else "Kills"
 		_text(font, Vector2(x, 146), under, 12, COL_DIM)
 		x += maxf(_text_w(DarkRelay.ui_font(700), team_name(t), 13), _text_w(font, under, 12)) + (18 if _team_ids().size() > 2 else 26)
 	_draw_mvp(font, mvp)
@@ -706,14 +706,14 @@ func _draw_hero_art(r: Dictionary) -> void:
 func _draw_mvp(font: Font, r: Dictionary) -> void:
 	var x := MVP_X
 	if r.is_empty():
-		_text(font, Vector2(x, 92), "No MVP this match", DarkRelay.FS_SUB, COL_DIM)
+		_text(font, Vector2(x, 92), "No MVP This Match", DarkRelay.FS_SUB, COL_DIM)
 		return
 	var bold := DarkRelay.ui_font(700)
 	draw_rect(Rect2(x, 23, 42, 19), COL_GOLD)
 	_text(bold, Vector2(x, 37), "MVP", 12, DarkRelay.VOID, HORIZONTAL_ALIGNMENT_CENTER, 42)
 	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, Game.team_color(int(r.team)).lightened(0.3))
 	var head := DarkRelay.display_font(true)
-	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
+	var name_text: String = r.name + ("  (You)" if _is_me(r) else "")
 	var name_fs := 34
 	while name_fs > 14 and _text_w(head, name_text, name_fs) > _w - 20.0 - x:
 		name_fs -= 2
@@ -733,7 +733,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 		cx += w + 8
 	for other in rows:
 		if other.get("ace", false):
-			var ace: String = "%s%s" % [other.name, "  (you)" if _is_me(other) else ""]
+			var ace: String = "%s%s" % [other.name, "  (You)" if _is_me(other) else ""]
 			var aw := _text_w(bold, ace, 13)
 			var chip := Rect2(_w - 20 - aw - 58, 22, aw + 58, 24)
 			draw_rect(chip, Color(DarkRelay.VOID, 0.82))
@@ -806,7 +806,7 @@ func _draw_team_head(font: Font, t: int, team_rows: Array, y: float) -> void:
 	var bold := DarkRelay.ui_font(700)
 	_text(bold, Vector2(20, y + 21), team_name(t), DarkRelay.FS_BODY, Game.team_color(t).lightened(0.3))
 	_text(font, Vector2(20 + _text_w(bold, team_name(t), DarkRelay.FS_BODY) + 16, y + 21),
-		"%s gold   ·   %s damage   ·   %d tower takedowns" % [fmt(gold), fmt(dmg), towers], 12, COL_DIM)
+		"%s Gold   ·   %s Damage   ·   %d Tower Takedowns" % [fmt(gold), fmt(dmg), towers], 12, COL_DIM)
 
 
 ## A row's background, portrait, name, badges and report flag.
@@ -824,16 +824,16 @@ func _draw_who(font: Font, r: Dictionary, y: float, i: int) -> void:
 	var c0: Array = COLUMNS[0]
 	draw_voyager(self, r.get("champion", ""), Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
 	var badge := "MVP" if r.get("mvp", false) else ("ACE" if r.get("ace", false) else "")
-	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
+	var name_text: String = r.name + ("  (You)" if _is_me(r) else "")
 	var card: Array = r.get("card", [])
 	var account: String = card[0] if card.size() >= 3 and BadgeIcon.known(card[0]) else ""
 	var room: float = c0[2] - 38.0 - (36.0 if badge != "" else 0.0) - (24.0 if account != "" else 0.0)
 	var name_font := DarkRelay.ui_font(600)
-	# The row is highlighted too, so a long name goes without "(you)".
+	# The row is highlighted too, so a long name goes without "(You)".
 	if _text_w(name_font, name_text, 15) > room:
 		name_text = r.name
 	if player != "":
-		_text(font, Vector2(c0[1] + 38, y + 29), player + (" (left)" if r.get("left", false) else ""), DarkRelay.FS_MICRO, COL_DIM, HORIZONTAL_ALIGNMENT_LEFT, room)
+		_text(font, Vector2(c0[1] + 38, y + 29), player + (" (Left)" if r.get("left", false) else ""), DarkRelay.FS_MICRO, COL_DIM, HORIZONTAL_ALIGNMENT_LEFT, room)
 		var person: Dictionary = r.get("person", {})
 		if reporting and not _is_me(r) and not person.is_empty():
 			var flag := Rect2(_w - 40, y + 5, 24, 24)
@@ -952,30 +952,30 @@ static func breakdown(r: Dictionary) -> String:
 	if card.size() >= 3:
 		var title := BadgeIcon.title(card[0], card[1])
 		if card[2] > 0:
-			lines.append("Account level %d" % card[2])
+			lines.append("Account Level %d" % card[2])
 		if title != "":
 			lines.append(title)
 		if card.size() > 3 and Cosmetics.item_name("title", card[3]) != "":
 			lines.append(Cosmetics.item_name("title", card[3]))
-	lines.append("Damage to Voyagers: %s  (%s kinetic, %s energy, %s true)" % [
+	lines.append("Damage To Voyagers: %s  (%s Kinetic, %s Energy, %s True)" % [
 		fmt(column_value(r, "damage")), fmt(r.damage_to_champions[0]), fmt(r.damage_to_champions[1]), fmt(r.damage_to_champions[2])])
-	lines.append("Total damage: %s   To structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])
-	lines.append("Damage taken: %s  (%s kinetic, %s energy, %s true)   Mitigated: %s" % [
+	lines.append("Total Damage: %s   To Structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])
+	lines.append("Damage Taken: %s  (%s Kinetic, %s Energy, %s True)   Mitigated: %s" % [
 		fmt(column_value(r, "taken")), fmt(r.damage_taken[0]), fmt(r.damage_taken[1]), fmt(r.damage_taken[2]), fmt(r.damage_mitigated)])
-	lines.append("Healing: %s (%s on allies)   Shielding: %s (%s on allies)" % [
+	lines.append("Healing: %s (%s On Allies)   Shielding: %s (%s On Allies)" % [
 		fmt(r.healing), fmt(r.healing_allies), fmt(r.shielding), fmt(r.shielding_allies)])
-	lines.append("Minions: %d   Monsters: %d   Gold earned: %s" % [r.cs, r.monsters, fmt(r.gold_earned)])
-	lines.append("Towers: %d   Objectives: %d   Wards placed: %d   Wards destroyed: %d" % [
+	lines.append("Minions: %d   Monsters: %d   Gold Earned: %s" % [r.cs, r.monsters, fmt(r.gold_earned)])
+	lines.append("Towers: %d   Objectives: %d   Wards Placed: %d   Wards Destroyed: %d" % [
 		r.towers, r.objectives, r.wards_placed, r.wards_destroyed])
-	var extras := "Largest spree: %d   Largest multi-kill: %d   Time dead: %s" % [
+	var extras := "Largest Spree: %d   Largest Multi-Kill: %d   Time Dead: %s" % [
 		r.largest_spree, r.largest_multi_kill, clock(r.time_dead)]
 	if r.get("first_blood", false):
-		extras += "   First blood"
+		extras += "   First Blood"
 	lines.append(extras)
 	var parts: Dictionary = r.get("parts", {})
 	var bits := []
 	for m in parts:
 		if parts[m] > 0.0:
 			bits.append("%s %.1f" % [REASONS.get(m, m), parts[m]])
-	lines.append("MVP score %.1f: %s" % [r.get("score", 0.0), ", ".join(bits)])
+	lines.append("MVP Score %.1f: %s" % [r.get("score", 0.0), ", ".join(bits)])
 	return "\n".join(lines)

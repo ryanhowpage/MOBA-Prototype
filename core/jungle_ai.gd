@@ -512,7 +512,7 @@ func _clear_cost(monsters: Array, data: CampData = null) -> float:
 	# Weakest first: each one takes hp / mine seconds while all still alive hit back.
 	var order: Array = range(hps.size())
 	order.sort_custom(func(a, b): return hps[a] < hps[b])
-	# The Raider pack's Pack Frenzy: each kill speeds up the survivors' attacks.
+	# The Raider Pack's Pack Frenzy: each kill speeds up the survivors' attacks.
 	var frenzy := RaiderBrain.FRENZY_ATTACK_SPEED if _camp_model(monsters, data) == "raider" else 0.0
 	var incoming := 0.0
 	for x in dps:

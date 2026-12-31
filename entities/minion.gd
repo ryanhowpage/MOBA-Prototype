@@ -257,7 +257,7 @@ func configure(k: String, t: int) -> void:
 	team = t
 	lane_dir = 1.0 if t == Game.TEAM_BLUE else -1.0
 	sight_radius = 7.0
-	unit_name = k.capitalize() + " minion"
+	unit_name = k.capitalize() + " Minion"
 	match k:
 		"melee":
 			max_hp = 455.0
@@ -308,7 +308,7 @@ func make_super(hp_mult: float, dmg_mult: float) -> void:
 	max_hp *= hp_mult
 	hp = max_hp
 	attack_damage *= dmg_mult
-	unit_name = "Super " + unit_name.to_lower()
+	unit_name = "Super " + unit_name
 	gold_value = int(gold_value * 1.5)
 
 

@@ -5,13 +5,13 @@ extends PanelContainer
 
 const WIDTH := 350.0
 const STEPS := [
-	{"title": "Learn An Ability", "text": "Press {key:level_ability_q} or click a gold arrow above your abilities.", "after": "learn an ability"},
-	{"title": "Buy Your First Item", "text": "Press {key:toggle_shop}, or click *Buy Next* above your items.", "after": "buy your first item"},
-	{"title": "Walk To The %s Lane", "text": "Right-click the ground to walk. Follow the gold line on the minimap.", "after": "walk to the %s lane"},
-	{"title": "Get Three Last Hits", "text": "Right-click an enemy minion when its health is almost gone. The last hit gives you gold.", "after": "get three last hits"},
-	{"title": "Go Back And Buy", "text": "When you are hurt or have enough gold, press {key:recall} to go home. Then buy your next item.", "after": "go back and buy"},
-	{"title": "Break A Tower", "text": "Stay behind your minions and hit the tower with your team. Step away when it aims at you.", "after": "break a tower"},
-	{"title": "Destroy The Enemy Core", "text": "Push a lane with your team. Break the towers on the way, then the core.", "after": "destroy the enemy core"},
+	{"title": "Learn An Ability", "text": "Press {key:level_ability_q} or click a gold arrow above your abilities."},
+	{"title": "Buy Your First Item", "text": "Press {key:toggle_shop}, or click *Buy Next* above your items."},
+	{"title": "Walk To The %s Lane", "text": "Right-click the ground to walk. Follow the gold line on the minimap."},
+	{"title": "Get Three Last Hits", "text": "Right-click an enemy minion when its health is almost gone. The last hit gives you gold."},
+	{"title": "Go Back And Buy", "text": "When you are hurt or have enough gold, press {key:recall} to go home. Then buy your next item."},
+	{"title": "Break A Tower", "text": "Stay behind your minions and hit the tower with your team. Step away when it aims at you."},
+	{"title": "Destroy The Enemy Core", "text": "Push a lane with your team. Break the towers on the way, then the core."},
 ]
 
 var lane := "Top"
@@ -77,6 +77,6 @@ func show_step(n: int, done: Array) -> void:
 	_text.show_text(s.text)
 	_after.visible = n + 1 < STEPS.size()
 	if _after.visible:
-		var next: String = STEPS[n + 1].after
-		_after.text = "After this: " + (next % lane.to_lower() if "%s" in next else next)
+		var next: String = STEPS[n + 1].title
+		_after.text = "After This: " + (next % lane if "%s" in next else next)
 	reset_size.call_deferred()

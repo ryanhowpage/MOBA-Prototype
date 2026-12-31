@@ -1,7 +1,7 @@
 class_name NpcModels
 extends RefCounted
 ## Visual models for everything that is not a champion: lane creeps, neutral
-## jungle monsters and the objectives (Salvage drones, the Relay gate and its
+## jungle monsters and the objectives (Salvage drones, the Relay Gate and its
 ## beast, tower ruins). Presentation only: each builder returns a Node3D to add
 ## under a unit in its `_build_visual()`. Nothing here touches the simulation.
 ##
@@ -20,7 +20,7 @@ extends RefCounted
 
 ## Gold glow of the Salvage drone that carries the payout.
 const LOOT := Color("FFC857")
-## Hot white-cyan of the Relay gate's field.
+## Hot white-cyan of the Relay Gate's field.
 const RELAY := Color("8FF3FF")
 ## Hull tint of neutral creatures: the hull pushed toward the nebula.
 const WILD_HULL := Color("221B36")
@@ -206,7 +206,7 @@ static func _siege_crawler(tc: Color) -> Node3D:
 
 ## A neutral jungle monster. `model_id` comes from CampData.model_id:
 ## "minor_a" (shardback mites), "minor_b" (drift jellies), "minor_c" (scrap
-## hounds), "major" (the hollow warden), "raider" (the Raider pack,
+## hounds), "major" (the hollow warden), "raider" (the Raider Pack,
 ## visuals/raider_model.gd) or "sentinel" (the Overclock Sentinel buff camp,
 ## visuals/sentinel_model.gd). `leader` is the big first monster of
 ## a minor camp: same creature, more crystal and armor.
@@ -685,7 +685,7 @@ static func _drone(is_last: bool, accent: Color) -> Rig:
 	return rig
 
 
-## The Relay gate: a tall ring portal on two pylons over a hex dais, with a
+## The Relay Gate: a tall ring portal on two pylons over a hex dais, with a
 ## swirling field inside. About 6 m wide at scale 1, facing +Z.
 static func relay_gate() -> Node3D:
 	var rig := Rig.new()
@@ -741,7 +741,7 @@ static func relay_gate() -> Node3D:
 	return rig
 
 
-## Draws the Relay gate's field as one smooth swirl (fx_gate_field shader) in
+## Draws the Relay Gate's field as one smooth swirl (fx_gate_field shader) in
 ## place of the flat rig discs. Runs after the sculpt swap, which matches the
 ## rig by its original parts.
 static func _gate_field(field: Node3D) -> void:

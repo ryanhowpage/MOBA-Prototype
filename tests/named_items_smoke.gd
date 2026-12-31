@@ -82,7 +82,7 @@ func _check_data() -> void:
 		_check(completed.has(it), "%s is in the shop's completed row" % it.display_name)
 		_check(Shop.rules().recommended_builds[BOT_CLASS[id]].has(id), "%s bots buy %s" % [BOT_CLASS[id], it.display_name])
 	var cloak := Shop.get_item("codito_cloak")
-	_check(cloak.stat_text().contains("15% energy pen"), "Codito's Cloak reads 15%% energy pen (%s)" % cloak.stat_text())
+	_check(cloak.stat_text().contains("15% Energy Pen"), "Codito's Cloak reads 15%% energy pen (%s)" % cloak.stat_text())
 	var mask := Shop.get_item("mask_of_marples")
 	_check(mask.armor > 0.0 and mask.energy_resist > 0.0, "Mask of Marples gives both resists")
 

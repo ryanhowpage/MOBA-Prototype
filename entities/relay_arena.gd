@@ -1,6 +1,6 @@
 class_name RelayArena
 extends Node3D
-## Visual only: the Relay gate arena, a separate square deck off the edge of
+## Visual only: the Relay Gate arena, a separate square deck off the edge of
 ## the 5v5 map with an exit portal on each team's side. Also tells Game where
 ## the arena is (Game.arena_rect), so movement there stays inside it. The
 ## fight itself runs in core/team_systems.gd.
@@ -28,7 +28,7 @@ func spawn_point(team: int) -> Vector3:
 
 ## The Relay floor: a violet plate with rings, spokes and a pulse running out
 ## from the middle, darker toward the rim (a shallow pit) with a bright band
-## just inside the edge. Used for the arena's floor and the Relay gate pit on
+## just inside the edge. Used for the arena's floor and the Relay Gate pit on
 ## Relay Prime, so both read as "the Relay" and never as lane or jungle deck.
 const FLOOR_SHADER := """
 shader_type spatial;
