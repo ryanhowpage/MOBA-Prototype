@@ -31,10 +31,10 @@ def shutter(r, f=190):
 
 @sound("attacks/klaxon", "attack", 3)
 def attack(r):
-    # A hammer fist, and the horns rattle in their mounts.
-    hit = mix(thump(0.3, 150, 50, 0.09) * 1.1, strike(r, "plate", 235, 0.35, 0.7, 0.4) * 0.8, smack(r, 0.05, 400, 5000, 0.01) * 0.8)
-    toot = horn(r, 0.12, 210 * r.uniform(0.95, 1.06), [(0, 0.8), (0.12, 0)]) * 0.35
-    return room(r, mix(whoosh(r, 0.17, 140, 680, 0.8, 1.0, 0.7) * 0.7, at(hit, 0.035), at(toot, 0.05), at(strike(r, "bell", 620, 0.3, 0.5, 0.08), 0.045) * 0.25), "deck")
+    # A hammer fist that knocks a short honk out of the horns on his shoulders.
+    hit = mix(thump(0.2, 165, 60, 0.05) * 1.0, strike(r, "plate", 390, 0.16, 0.8, 0.2) * 0.6, smack(r, 0.05, 400, 5000, 0.01) * 0.8)
+    toot = horn(r, 0.24, 290 * r.uniform(0.92, 1.08), [(0, 0.2), (0.03, 1), (0.15, 0.7), (0.24, 0)]) * 0.95
+    return room(r, mix(whoosh(r, 0.17, 140, 680, 0.8, 1.0, 0.7) * 0.7, at(hit, 0.035), at(toot, 0.05), at(strike(r, "bell", 840, 0.25, 0.6, 0.08), 0.045) * 0.4), "deck")
 
 
 @sound("champions/klaxon_q")

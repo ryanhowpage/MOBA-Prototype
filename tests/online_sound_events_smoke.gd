@@ -89,7 +89,7 @@ func _ready() -> void:
 	check(heard == ["hit"], "range and despawn")
 	for child in Audio.get_children():
 		if child.has_meta("mix_key"):
-			check(is_equal_approx(child.volume_db, float(Audio.MIX.hit[0]) - 6.0), "lane volume")
+			check(absf(child.volume_db - (float(Audio.MIX.hit[0]) - 6.0)) <= Audio.VOLUME_SPREAD + 0.01, "lane volume")
 	var ts := TeamSystems.new()
 	server._connect_objective_sounds(ts)
 	for team in [0, 1, -1]:

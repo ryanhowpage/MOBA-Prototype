@@ -235,7 +235,7 @@ static func for_unit(u: Node3D) -> StatusFx:
 	var s := StatusFx.new()
 	s.name = "StatusFx"
 	s.unit = u
-	if u is Minion or u is Monster:
+	if u is Minion or u is Monster or u is Ward:
 		s._interval = NPC_INTERVAL
 		# A stride coprime with 17 spreads even a single small wave across the interval.
 		s._until_scan = NPC_INTERVAL * _phase / 17.0
@@ -300,12 +300,13 @@ func _process(delta: float) -> void:
 ## Hangs the signs of the statuses in _sample and of `marks` (MarkFx.signs).
 func _hang_signs(marks: Array) -> void:
 	var list := []
-	for id in SIGNS:
-		# A minion being seen changes nothing for anyone in the fight.
-		if id == "revealed" and unit is Minion:
-			continue
-		if _sample.has(id):
-			list.append([id, SIGNS[id][0], SIGNS[id][1], COLORS[id], MarkFx.LASTS])
+	if not _sample.is_empty():
+		for id in SIGNS:
+			# A minion being seen changes nothing for anyone in the fight.
+			if id == "revealed" and unit is Minion:
+				continue
+			if _sample.has(id):
+				list.append([id, SIGNS[id][0], SIGNS[id][1], COLORS[id], MarkFx.LASTS])
 	list.append_array(marks)
 	if _signs == null:
 		if list.is_empty():
@@ -331,96 +332,86 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 			on["brood"] = true
 	elif u.is_champion and u.get_meta("druid_focus_end", 0.0) > Game.match_time:
 		on["brood_prey"] = true
-	if u.is_stunned():
-		on["stun"] = true
-	if u.is_slowed():
-		on["slow"] = true
-	if u.is_silenced():
-		on["silence"] = true
-	if u.in_stasis():
-		on["stasis"] = true
+	# Most units have no status most of the time: is_plain answers for all of
+	# these at once, so only a unit with one of them is asked one by one.
+	var plain := is_plain(u)
+	if not plain:
+		if u.is_stunned():
+			on["stun"] = true
+		if u.is_slowed():
+			on["slow"] = true
+		if u.is_silenced():
+			on["silence"] = true
+		if u.in_stasis():
+			on["stasis"] = true
+		if u.burn_time > 0.0:
+			on["burn"] = true
+		if u.jam_time > 0.0:
+			on["jammed"] = true
+		if u.haste_time > 0.0:
+			on["haste"] = true
+		if u.revealed_until > Game.match_time:
+			on["revealed"] = true
+		if u.guard_time > 0.0:
+			on["guarded"] = true
+		# What Truss builds is always immune: nothing to point out.
+		if u.cc_immune_time > 0.0 and not u is TrussBuild:
+			on["immune"] = true
+		if u.blind_time > 0.0:
+			on["blinded"] = true
+		if u.leash_time > 0.0:
+			on["leashed"] = true
+		if u.sight_cap_time > 0.0:
+			on["sight_capped"] = true
+		if u.grounded_time > 0.0:
+			on["grounded"] = true
+		if u.shred_time > 0.0:
+			on["shredded"] = true
+		if u.mark_time > 0.0:
+			on["marked"] = true
+		if u.brand_time > 0.0:
+			on["branded"] = true
+		if u.flock_stacks > 0.0:
+			on["flocked"] = true
+		if u.scatter_time > 0.0:
+			on["scattered"] = true
+		if u.hunted_time > 0.0:
+			on["hunted"] = true
 	if u.shield > 0.0:
 		on["shield"] = true
-	if u.burn_time > 0.0:
-		on["burn"] = true
-	if (u is Champion and u.wounded_time > 0.0) or (u.has_method("heal_cut_pct") and not u.puppet and u.heal_cut_pct() > 0.0):
-		on["wounds"] = true
-	if u.jam_time > 0.0:
-		on["jammed"] = true
-	if u.haste_time > 0.0 or (u.is_champion and u.timed_stats.has("hot_mags")):
-		on["haste"] = true
-	if u.revealed_until > Game.match_time:
-		on["revealed"] = true
-	if u is Champion and u.empower_time > 0.0:
-		on["empowered"] = true
-	# Vigil's Fixation charge. Puppets learn it from the passive's effect
-	# events (FxDirector.play keeps a "spellblade_until" match time on them).
-	if (u is Champion and u.spellblade_time > 0.0) or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
-		on["spellblade"] = true
-	# Beepis's Courier's Rhythm charge; puppets keep a "rhythm_until" time
-	# from the passive's events (FxDirector.play), like Vigil's charge.
-	if (u is Champion and u.double_shot_time > 0.0) or (u.has_meta("rhythm_until") and float(u.get_meta("rhythm_until")) > Game.match_time):
-		on["rhythm"] = true
-	if u is Champion and u.amplify_time > 0.0:
-		on["amplified"] = true
-	# Online these come from the server's buff bits (DedicatedServer._status_buff_state).
-	var sx: int = int(u.get_meta("sx", 0)) if u.puppet else 0
-	if u.damage_cut_time > 0.0 or sx & SX_FORTIFIED:
-		on["fortified"] = true
-	if u.resist_bonus_time > 0.0 or sx & SX_REINFORCED:
-		on["reinforced"] = true
-	if (u is Champion and u.surge_time > 0.0) or sx & SX_SURGING:
-		on["surging"] = true
-	if u.guard_time > 0.0:
-		on["guarded"] = true
-	# What Truss builds is always immune: nothing to point out.
-	if u.cc_immune_time > 0.0 and not u is TrussBuild:
-		on["immune"] = true
-	if u is Champion and u.hot_time > 0.0:
-		on["regen"] = true
-	if u.blind_time > 0.0:
-		on["blinded"] = true
-	if u.leash_time > 0.0:
-		on["leashed"] = true
-	if u.sight_cap_time > 0.0:
-		on["sight_capped"] = true
-	if u.grounded_time > 0.0:
-		on["grounded"] = true
-	if u.shred_time > 0.0:
-		on["shredded"] = true
-	if u.mark_time > 0.0:
-		on["marked"] = true
-	if u.brand_time > 0.0:
-		on["branded"] = true
-	if u.flock_stacks > 0.0:
-		on["flocked"] = true
-	if u.scatter_time > 0.0:
-		on["scattered"] = true
-	if u is Pet and u.frenzy_time > 0.0:
-		on["frenzied"] = true
-	if u.hunted_time > 0.0:
-		on["hunted"] = true
-	if u is Pet and u.grow_time > 0.0:
-		on["enlarged"] = true
-	# Chorus: her next chord is Dissonance (it hurts enemies close to her).
-	# Online, puppets learn this from her passive's effect events.
-	if u is Champion and u.passive_alternate:
-		on["dissonant"] = true
 	# Rooted is a match time, so puppets show it from the "rooted" effect event.
 	if u.root_until > Game.match_time:
 		on["rooted"] = true
 	# Airborne too: puppets show it from the "knocked_up" effect event.
 	if u.airborne_until > Game.match_time:
 		on["airborne"] = true
-	# Coil's Polarity at full charges: every attack shocks the crowd.
-	# Puppets (online): from the shock effect events, see FxDirector.
-	if u is Champion and (u.charged_until > Game.match_time or _charged_stacks(u)):
-		on["charged"] = true
-	for f in _flag_fields(u):
-		if float(u.get(f[1])) > 0.0:
-			on[f[0]] = true
-	if u.is_champion and u.timed_stats.has("twin_overclock"):
-		on["overclocked"] = true
+	# Online these come from the server's buff bits (DedicatedServer._status_buff_state).
+	var sx: int = int(u.get_meta("sx", 0)) if u.puppet else 0
+	if u.damage_cut_time > 0.0 or sx & SX_FORTIFIED:
+		on["fortified"] = true
+	if u.resist_bonus_time > 0.0 or sx & SX_REINFORCED:
+		on["reinforced"] = true
+	if sx & SX_SURGING:
+		on["surging"] = true
+	# Vigil's Fixation charge. Puppets learn it from the passive's effect
+	# events (FxDirector.play keeps a "spellblade_until" match time on them).
+	if u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time:
+		on["spellblade"] = true
+	# Beepis's Courier's Rhythm charge; puppets keep a "rhythm_until" time
+	# from the passive's events (FxDirector.play), like Vigil's charge.
+	if u.has_meta("rhythm_until") and float(u.get_meta("rhythm_until")) > Game.match_time:
+		on["rhythm"] = true
+	if u is Champion:
+		_active_voyager(u, on)
+	elif u is Pet:
+		if u.frenzy_time > 0.0:
+			on["frenzied"] = true
+		if u.grow_time > 0.0:
+			on["enlarged"] = true
+	if not plain or (u is Champion and not _is_plain_voyager(u)):
+		for f in _flag_fields(u):
+			if float(u.get(f[1])) > 0.0:
+				on[f[0]] = true
 	# A full healing block (Full Eclipse) shows as its own look, not as wounds.
 	if on.has("eclipsed"):
 		on.erase("wounds")
@@ -430,6 +421,45 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 	if on.has("stow_carrying") and u is Minion and not sees_stow(u):
 		on.erase("stow_carrying")
 	return on
+
+
+## The statuses only a Voyager can have, outside the FLAGS2 table.
+static func _active_voyager(u: Champion, on: Dictionary) -> void:
+	if u.wounded_time > 0.0 or (not u.puppet and u.heal_cut_pct() > 0.0):
+		on["wounds"] = true
+	if u.timed_stats.has("hot_mags"):
+		on["haste"] = true
+	if u.empower_time > 0.0:
+		on["empowered"] = true
+	if u.spellblade_time > 0.0:
+		on["spellblade"] = true
+	if u.double_shot_time > 0.0:
+		on["rhythm"] = true
+	if u.amplify_time > 0.0:
+		on["amplified"] = true
+	if u.surge_time > 0.0:
+		on["surging"] = true
+	if u.hot_time > 0.0:
+		on["regen"] = true
+	# Chorus: her next chord is Dissonance (it hurts enemies close to her).
+	# Online, puppets learn this from her passive's effect events.
+	if u.passive_alternate:
+		on["dissonant"] = true
+	# Coil's Polarity at full charges: every attack shocks the crowd.
+	# Puppets (online): from the shock effect events, see FxDirector.
+	if u.charged_until > Game.match_time or _charged_stacks(u):
+		on["charged"] = true
+	if u.timed_stats.has("twin_overclock"):
+		on["overclocked"] = true
+
+
+## True when none of the FLAGS2 fields only a Voyager has is set. A new one
+## needs a line here; tests/status_flags_smoke.gd tries every field alone.
+static func _is_plain_voyager(u: Champion) -> bool:
+	return u.red_light_time <= 0.0 and u.coma_frost <= 0.0 and u.mirror_focus_time <= 0.0 and u.reflect_time <= 0.0 \
+		and u.ghost_time <= 0.0 and u.veil_time <= 0.0 and u.loop_time <= 0.0 and u.fed_full <= 0.0 \
+		and u.night_stance <= 0.0 and u.dual_time <= 0.0 and u.jump_time <= 0.0 and u.flare_time <= 0.0 \
+		and u.heal_block_time <= 0.0 and u.shield_lock_time <= 0.0 and u.clutch_time <= 0.0 and u.stow_left <= 0.0
 
 
 ## Stowaway's carrier shimmer shows to her team (and spectators), and to an
