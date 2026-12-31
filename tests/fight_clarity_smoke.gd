@@ -6,6 +6,9 @@ extends Node
 ## 3. Minions show a bar when hurt, shielded or marked for a last hit, smaller signs and no "revealed" eye.
 ## 4. A tower's range ring shows only while you are near it.
 ## 5. An allied ward's sight ring fades while Voyagers fight near it.
+## 6. In a crowd your own bar stays put, the others (copies too) stack clear of
+##    each other, and names that don't fit hide until there is room.
+## 7. What Truss builds shows no crowd control immunity.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
@@ -38,6 +41,7 @@ func _start() -> void:
 	Game.vision.reveal_all_until[me.team] = 1.0e9
 	await _own(me)
 	await _bars(me, foe)
+	await _crowd(me, foe)
 	await _minions(me)
 	await _towers(me)
 	await _wards(me, foe)
@@ -69,13 +73,13 @@ func _bars(me: Champion, foe: Champion) -> void:
 	await _frames(2)
 	_check(copy.voyager_bar and copy.bar_width == me.bar_width and _marks(copy) == _marks(me), "a copy's bar matches the real one's")
 	var plate: Label3D = copy.get_meta("plate")
-	_check(is_equal_approx(copy.plate_scale, me.plate_scale) and is_equal_approx(plate.position.y, copy.bar_height_offset + Champion.NAME_RISE * me.plate_scale),
+	_check(is_equal_approx(copy.plate_scale, me.plate_scale) and is_equal_approx(plate.position.y, copy.bar_height_offset + Champion.NAME_RISE * me.plate_scale + copy.plate_lift),
 			"and grows with the camera's distance like the real one's")
 	var spot := me.global_position
 	me.global_position += Vector3(0, 0, 40)
 	await _frames(2)
 	var over := get_viewport().get_camera_3d().unproject_position(copy._bar_root.global_position)
-	_check(Champion.screen_rects.any(func(r: Rect2) -> bool: return r.has_point(over)), "minion bars step back behind a copy too")
+	_check(PlateStack.screen_rects.any(func(r: Rect2) -> bool: return r.has_point(over)), "minion bars step back behind a copy too")
 	me.global_position = spot
 	copy.queue_free()
 	me.apply_slow(0.3, 1.0)
@@ -84,6 +88,49 @@ func _bars(me: Champion, foe: Champion) -> void:
 
 func _marks(u) -> int:
 	return u._bar_marks.mesh.surface_get_array_len(0) / 6
+
+
+func _crowd(me: Champion, foe: Champion) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var mates := []
+	for u in Game.voyagers:
+		if u.team == me.team and u != me and mates.size() < 2:
+			mates.append(u)
+	var spot := me.global_position
+	foe.global_position = spot + Vector3(0.3, 0, 0.4)
+	mates[0].global_position = spot + Vector3(-0.3, 0, 0.6)
+	mates[1].global_position = spot + Vector3(0.1, 0, -0.3)
+	var copy := Afterimage.spawn(foe, 30.0)
+	copy.global_position = spot + Vector3(0.5, 0, 0.1)
+	var all := [me, foe, mates[0], mates[1], copy]
+	for u in all:
+		u.set_process(false)
+	for i in 60:
+		PlateStack.step(get_viewport(), 0.05)
+	_check(me.plate_lift == 0.0, "your own bar stays put in a crowd")
+	var bars := []
+	for u in all:
+		var r = PlateStack.bar_rect(u, cam)
+		bars.append(Rect2(r[0].position - Vector2(0, u.plate_lift * r[1]), r[0].size))
+	var clear := true
+	for i in bars.size():
+		for j in i:
+			clear = clear and not bars[i].intersects(bars[j])
+	_check(clear, "no two bars overlap, a copy's included")
+	_check(all.any(func(u) -> bool: return not u.plate_name_on and PlateStack.name_label(u).modulate.a == 0.0), "names without room are hidden")
+	copy.queue_free()
+	for i in 3:
+		all[i + 1].global_position = spot + Vector3(200, 0, 40 * (i + 1))
+	for i in 60:
+		PlateStack.step(get_viewport(), 0.05)
+	_check(me.plate_name_on and me._name_label.modulate.a == 1.0, "and come back when there is room")
+	for u in all:
+		if is_instance_valid(u):
+			u.set_process(true)
+	var turret := TrussBuild.new()
+	turret.configure(me.team, "turret", 100.0)
+	_check(turret.cc_immune_time > 0.0 and not StatusFx.active(turret).has("immune"), "a Truss turret shows no immunity")
+	turret.free()
 
 
 func _minions(me: Champion) -> void:

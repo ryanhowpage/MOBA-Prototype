@@ -175,7 +175,7 @@ const COLORS := {
 	"steam_mantle": Color("8FF0FF"),
 	"shield": Color("DDF3FF"), "burn": Color("FF9E1F"), "wounds": Color("B3125B"), "jammed": Color("FF3FD0"),
 	"haste": Color("6CFFD0"), "revealed": Color("FFBE3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
-	"guarded": Color("6FFFF5"), "immune": Color("FFFFFF"), "regen": Color("5CFFD6"), "blinded": Color("8A90B8"),
+	"guarded": Color("6FFFF5"), "immune": Color("9A86FF"), "regen": Color("5CFFD6"), "blinded": Color("8A90B8"),
 	"leashed": Color("FFB347"),
 	"sight_capped": Color("5B3FD0"), "grounded": Color("FFDB3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
 	"frenzied": Color("FFC93C"), "hunted": Color("FF4F9F"), "enlarged": Color("FFD13A"),
@@ -373,7 +373,8 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 		on["surging"] = true
 	if u.guard_time > 0.0:
 		on["guarded"] = true
-	if u.cc_immune_time > 0.0:
+	# What Truss builds is always immune: nothing to point out.
+	if u.cc_immune_time > 0.0 and not u is TrussBuild:
 		on["immune"] = true
 	if u is Champion and u.hot_time > 0.0:
 		on["regen"] = true
@@ -482,7 +483,7 @@ static func extra_flags(u) -> int:
 		f |= FLAG_REVEALED
 	if u.guard_time > 0.0:
 		f |= FLAG_GUARDED
-	if u.cc_immune_time > 0.0:
+	if u.cc_immune_time > 0.0 and not u is TrussBuild:
 		f |= FLAG_IMMUNE
 	if u.leash_time > 0.0:
 		f |= FLAG_LEASHED
@@ -757,7 +758,8 @@ func _build(id: String) -> Node3D:
 				"life": 1.2, "speed": 0.0, "size": 0.38, "swirl": 2.5})
 			p.scale_amount_curve = null
 		"immune":
-			# A white ring spinning at the feet with glints rising: nothing sticks.
+			# A tilted violet hoop turning around the body with glints rising: nothing
+			# sticks. Off the ground, where a white ring marks your own Voyager.
 			var spin := AbilityFx.Spin.new()
 			spin.rate = 4.0
 			n.add_child(spin)
@@ -766,9 +768,10 @@ func _build(id: String) -> Node3D:
 			t.inner_radius = unit.radius + 0.3
 			t.outer_radius = unit.radius + 0.38
 			ring.mesh = t
-			ring.material_override = DarkRelay.glow_mat(c, 2.5)
-			ring.position.y = 0.1
-			ring.scale.y = 0.2
+			ring.material_override = DarkRelay.glow_mat(c, 1.2)
+			ring.position = chest
+			ring.rotation.x = 0.32
+			ring.scale.y = 0.5
 			spin.add_child(ring)
 			_emit(n, {"tex": "spark", "col": c, "ring": [0.5 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0), "amount": 14,
 				"life": 0.6, "speed": 2.0, "dir": Vector3.UP, "spread": 5.0, "size": 0.1})

@@ -1,6 +1,13 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-31","title":"Steadier health bars in team fights, and signs that stay out of the way","notes":[
+			"Health bars stay close to their Voyagers when a fight bunches up. Only the bars stack now, and a name hides while there is no room for it.",
+			"Your own health bar never moves. The others make room for it.",
+			"The health bars and names of decoys and afterimages now make room in a crowd exactly like a real Voyager's.",
+			"Immunity to crowd control now shows as a violet hoop around the body instead of a white ring at the feet, so the only white ring is your own. What Truss builds no longer shows it.",
+			"The text over the Reactor and the Spire Beacon is smaller, and it fades while Voyagers fight there."
+		]},
 		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
 			"Voyager health bars are taller and easier to read, with a solid dark backing and a mark for every 250 health (a longer mark at every 1000).",
 			"Your own Voyager now has a white ring inside its team ring, and a slightly larger health bar with a white frame. Only you see them.",
