@@ -29,10 +29,11 @@ kit_text = "Place a candle that heals {heal} every second. Holds {candles}. {sha
 - `kind = "kit"` sends the ability to the kit file. Any other kind runs as it always has, so a plain skillshot needs no code. Don't add new kinds.
 - `kit_flags`: `damage` (it deals damage), `moves` (it moves the caster, so Grounded blocks it), `recast_moves` (its second press does), `area` (it hits everyone in an area, for item effects that care), `at_cursor` (it lands on a spot, not in a direction). For the aim drawn while the key is held: `aim_line` (a strip `width` wide out to `cast_range`), `aim_cone` (`cone_angle`), `aim_back` (turned around). `at_cursor` draws a circle of `radius`. For anything else, `static func aim_shapes(a)` returns the shapes.
 - `hold_free` in `kit_flags`, with a `charge_time`: a tap casts as usual, and holding the key that long calls `held(a, point)` for no mana and no cooldown, also while the ability is on cooldown. `can_hold(key)` says when there is something to hold for; otherwise a press casts at once.
+- `farm` in `kit_flags`: bots also use it on waves and camps, like a skillshot (`aim_line`), a cone (`aim_cone`), or a field or area (`at_cursor`).
 - `innate` in `kit_flags`: known from level 1, never leveled. Give it `rank_levels = PackedInt32Array(1)`, and the other abilities the points it leaves over.
 - `cost_label = "{cost%} Health"` replaces the mana cost in the tooltip and on the key.
 - Talents raise kit numbers by name in `ability_mods`, like any field: `ability_mods = {"Q": {"candles": 1}}`.
-- Passives have `kit_nums` too: a number, or `[value, per level after 1]`. Read with `pnum("glow")`. Talents raise them in `passive_mods`.
+- Passives have `kit_nums` too: a number, or `[value, per level after 1]`. Read with `pnum("glow")`. Talents raise them in `passive_mods`. A passive with `effect = "kit"` calls `passive_fired(t)` when its trigger goes off (every `count`-th attack, for one).
 - Tooltips fill in `{name}` and `{name%}` in `kit_text` and in the passive's `description`, for kit numbers and for fields.
 
 ## Casting
@@ -57,7 +58,7 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 - Mana and cooldown are already spent when `cast` runs. `can_use` greys the key out, `why_not` refuses one cast with a reason, `can_pay` and `pay` handle costs that aren't mana.
 - `AbilityRunner.hit` applies damage, the ability's slow, stun and the rest, and the hooks for items and talents. Use it for every ability hit.
 - The shared effect nodes (`Skillshot`, `AreaEffect`, `ConeEffect`, `FieldEffect`, `Construct`...) can be used from a kit and already sync.
-- `open_recast` and `close_recast` control the second press; clients are told.
+- `open_recast` and `close_recast` control the second press; clients are told. `recast_in_stasis(key)` lets it work while the Voyager's own ability holds it in stasis.
 - `casts_in_dash(key)` returning true lets that key be cast in the middle of a dash, which goes on.
 - `shot_hit(shot, target)` hears of each enemy one of its skillshots hits, and of a wall (target null) when the ability has the `stops_at_walls` flag.
 - `set_marks(target, kind, n, full, seconds)` and `marks_on(target, kind)` put its own marks on another unit. `kind` is a row in `MarkFx.KINDS`, which draws them for both teams, online too.
@@ -132,6 +133,7 @@ z.place(c, point, 8.0)
 
 - `simulate(delta)` holds the rules (server and offline). `present(delta)` draws, everywhere there is a picture. `finish()` ends it.
 - It syncs by itself. The kit needs `static func make_zone(kind) -> KitZone` so clients build the right class. Put small extra state in `info`.
+- `unsteady(u)` returning true says the zone moves `u` about by itself, so that player's client doesn't walk ahead of the server.
 - `always_seen = true` shows it to both teams. Otherwise enemies need sight of the spot.
 - `host` makes it move with a unit.
 - `solid = true` (set in `_init`) with `walk_circles()` blocks walking for everyone, like a Blast Wall. Shots and dashes pass.
@@ -154,7 +156,6 @@ Enemies can break a `KitProp` (`abilities/kits/kit_prop.gd`) with basic attacks,
 ## Bots
 
 `bot(ai, hp_ratio)` is asked before the usual ability code. Return true after casting. `ai.enemy`, `ai._enemy_valid()` and `ai._predict(seconds)` give the target. `bot_support(ai)` is for heals, shields and saves: it is asked at the pace bots help each other, also while they retreat. `bot_urgent(ai)` runs before anything else, also while `move_locked()`: use it to let go early or steer.
-
 `bot_keeps(ai, key)` keeps a built-in ability (a dash, a skillshot) for later when the usual code is about to cast it.
 
 ## Checks To Write

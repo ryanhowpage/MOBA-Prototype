@@ -433,6 +433,8 @@ var slot: String:
 ## its aim (AbilityRangePreview). "looks_<kind>" keeps the cast effect and sound
 ## of a built-in kind ("looks_haste"; see look_kind). "stops_at_walls" ends a
 ## skillshot at the first wall (VoyagerKit.shot_hit hears of it).
+## "farm": bots also use it on waves and camps, like the plain kind its aim
+## is closest to (see farm_kind).
 @export var kit_flags := PackedStringArray()
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
@@ -1397,6 +1399,18 @@ func look_kind() -> String:
 		if f.begins_with("looks_"):
 			return f.trim_prefix("looks_")
 	return kind
+
+
+## The kind bots farm with it as: its own, or for a kit ability with the flag
+## "farm" the plain kind it aims like.
+func farm_kind() -> String:
+	if not is_kit() or not "farm" in kit_flags:
+		return kind
+	if "aim_line" in kit_flags:
+		return "skillshot"
+	if "aim_cone" in kit_flags:
+		return "cone"
+	return "field" if duration > 0.0 else "area"
 
 
 ## A kit number (kit_nums) at this copy's rank.

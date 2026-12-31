@@ -1493,23 +1493,23 @@ Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.2, K.Res 32,
 
 _Cryo-pod survivor._ **Tank**. Faction: Drifter. Data: `data/rime.tres`.
 
-Slowing tank. Ice Lance and Cryo Field make enemies crawl, and Frost Shell keeps you up while your team catches them.
+Freezing tank. Every hit adds a step of cold: chilled, slowed, frozen. Ice Lance leaves a pillar in their way, Cryo Field turns the floor to ice, and Frost Shell takes a blow for you before it shatters.
 
 Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.64, Range 1.3, K.Res 36, E.Res 32, Move 3.6.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Frostbite | Every 3rd auto-attack slows the target by 35% for 1.5 s. | | |
-| Q | Ice Lance | Fires a shot up to 8 m that hits the first enemy for 70 / 95 / 120 / 145 (+40% NRG) energy damage. Slows by 50% for 2 s. | 35 | 8 / 7.5 / 7 / 6.5 |
-| W | Cryo Field | Creates a 2.4 m zone at the cursor (up to 7 m away) that lasts 3 s. Enemies inside take 34 / 46 / 58 / 70 (+23% NRG) energy damage per second. Slows enemies inside by 40%. | 60 | 14 / 13.5 / 13 / 12.5 |
-| E | Frost Shell | Shields you for 160 / 215 / 270 / 325 (+30% NRG) for 3 s. | 50 | 15 / 14.5 / 14 / 13.5 |
+| Passive | Frostbite | Every 3rd attack and every ability hit adds a step of cold to enemies for 4 s. Chilled: frost shows on them. Slowed: 25% slower. Frozen: stunned for 0.75 s, then they can't be frozen again for 6 s. | | |
+| Q | Ice Lance | Fires a lance up to 8 m that hits the first enemy for 70 / 95 / 120 / 145 (+40% NRG) energy damage. An ice pillar 1.2 m wide then stands behind them, or where the lance ran out, for 3 s. Nobody can walk through it. | 35 | 8 / 7.5 / 7 / 6.5 |
+| W | Cryo Field | Freezes a 3 m circle of floor up to 7 m away for 3 s. Everyone on it, friend or foe, keeps sliding the way they were moving and turns slowly. You walk on it as usual. Enemies on it take 34 / 46 / 58 / 70 (+23% NRG) energy damage per second and gain a step of cold every 1.5 s. | 60 | 14 / 13.5 / 13 / 12.5 |
+| E | Frost Shell | Freezes you into a block of ice for 1.25 s. You can't act and can't be hurt or moved. Then it shatters: enemies within 3 m take 60 / 90 / 120 / 150 (+30% NRG) energy damage and gain a step of cold, and you get a shield of 80 / 110 / 140 / 170 (+20% NRG) for 2.5 s. Press again to shatter it early. | 50 | 15 / 14.5 / 14 / 13.5 |
 | R | Deep Freeze | After 0.6 s, blasts a 3 m circle at the cursor (up to 8 m away) for 150 / 225 / 300 (+50% NRG) energy damage. Stuns for 1.75 s. | 100 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Glacial Lance**: Ice Lance flies through every enemy in its line.<br>**Frozen Lance**: Ice Lance also stuns the enemy it hits for 0.5 s. |
-| 15 | **Flash Freeze**: Cryo Field also stuns each enemy inside once, for 0.75 s.<br>**Blizzard**: Cryo Field covers 0.8 m more and lasts 1 s longer. |
-| 20 | **Ice Skates**: Frost Shell also gives you 30% move speed for 3 s.<br>**Frozen Core**: Frost Shell absorbs 60 more damage and its cooldown is 3 s shorter. |
+| 10 | **Glacial Lance**: Ice Lance flies through every enemy in its line.<br>**Frozen Lance**: Ice Lance adds two steps of cold instead of one. |
+| 15 | **Flash Freeze**: Enemies on Cryo Field gain a step of cold every 1 s.<br>**Blizzard**: Cryo Field covers 0.8 m more and lasts 1 s longer. |
+| 20 | **Ice Skates**: Shattering Frost Shell gives you 30% move speed for 3 s.<br>**Frozen Core**: Frost Shell's shield absorbs 60 more damage and its cooldown is 3 s shorter. |
 | 25 | **Absolute Zero**: Deep Freeze stuns 0.75 s longer.<br>**Ice Age**: Deep Freeze covers 1.2 m more and can be cast 3 m farther away. |
 
 <a id="rivet"></a>

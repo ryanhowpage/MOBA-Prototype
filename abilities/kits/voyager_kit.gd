@@ -193,6 +193,12 @@ func close_recast(key: String) -> void:
 	c._recast_until.erase(key)
 
 
+## True lets an open second press of `key` work while this Voyager is in stasis
+## (its own ability put it there). Checked on clients too.
+func recast_in_stasis(_key: String) -> bool:
+	return false
+
+
 ## Costs other than mana (health). Checked on clients too.
 func can_pay(_a: AbilityData) -> bool:
 	return true
@@ -299,6 +305,12 @@ func attack_released(_t) -> void:
 
 ## The attack landed for `amount` after resists (0 when it was parried).
 func attack_landed(_t, _amount: float) -> void:
+	pass
+
+
+## The passive's trigger went off on `t`, for a passive with the effect "kit"
+## (every `count`-th attack, say; Champion keeps the count and shows it).
+func passive_fired(_t) -> void:
 	pass
 
 

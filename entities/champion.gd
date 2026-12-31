@@ -1245,7 +1245,7 @@ func _process(delta: float) -> void:
 		_model_held = not _model_held
 		model.visible = not _model_held
 	if _stasis_shell != null:
-		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
+		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0 and not has_meta(StatusFx.OWN_SHELL)
 	if _team_ring != null and alive:
 		# Airborne (long jumps, Drop, carried passengers): the ring would sit
 		# on the ground where the Voyager left, so it hides until landing.
@@ -2281,7 +2281,7 @@ func hard_over_winding() -> bool:
 ## the locks a kit puts on itself, so a roll or a hold can be let go early.
 func _kit_recast_open(key: String) -> bool:
 	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and VoyagerKit.recasts(self, abilities[key]) \
-		and alive and not in_stasis() and not knocked and not is_stunned() and not is_silenced() and not is_taunted() \
+		and alive and (not in_stasis() or kit.recast_in_stasis(key)) and not knocked and not is_stunned() and not is_silenced() and not is_taunted() \
 		and not (carry != null and carry.locks()) and not (is_grounded() and abilities[key].recast_moves_caster()) \
 		and kit.can_use(key, abilities[key])
 
@@ -3283,6 +3283,9 @@ func _fire_passive(p: PassiveData, target) -> void:
 	var amt := p.amount_for(self)
 	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
 	match eff:
+		"kit":
+			if t_ok and kit != null:
+				kit.passive_fired(target)
 		"designator":
 			if t_ok:
 				PayloadKit.paint_target(self, target)

@@ -32,6 +32,8 @@ const KINDS := {
 	"fault": {"src": "", "ring": true, "low": Color("3A2468"), "high": Color("9C7BEA"), "hot": Color("D9B8FF")},
 	# Rivets driven into an enemy: at three, the next dash nails it down.
 	"driven": {"src": "rivet", "ring": true, "low": Color("4B4F58"), "high": Color("C9C4B0"), "hot": Color("F2701E")},
+	# Rime's cold: chilled, slowed. The next step freezes.
+	"cold": {"src": "rime", "ring": true, "low": Color("4A7F9C"), "high": Color("D8F6FF"), "hot": Color("7FE9FF")},
 	"overlay": {"src": "", "ring": true, "low": Color("4A4636"), "high": Color("E8DDB0"), "hot": Color("FFE45C")},
 	# Signs of what the unit suffers.
 	"dead_air": {"src": "hush", "sign": "nosignal", "side": 1, "fx": "hush:W_mark", "brief": true},
@@ -452,6 +454,17 @@ class MarkSet extends Node3D:
 				for i in full:
 					studs.append([_stand(TAU * (i + 0.5) / full, 1.0, Vector3(0.62, 1.35, 0.62), -0.45), i])
 				_layer("stud", studs, {"glow": 1.6, "rim": 0.1})
+			"cold":
+				# Frost growing up round the feet: half the ring for each step.
+				var frost := []
+				for i in full:
+					for j in 4:
+						var a := TAU / full * (i + (j - 1.5) * 0.23) + PI * 0.5
+						var tall: float = [0.55, 0.95, 0.8, 0.5][j] * (1.0 + 0.25 * i)
+						var t := _stand(a, 1.0, Vector3(0.62, tall, 0.62), 0.32)
+						t.origin.y = 0.40 * t.basis.y.length()
+						frost.append([t, i])
+				_layer("spike", frost, {"glow": 0.8, "rim": 0.25})
 			"overlay":
 				# A target box standing round it: its enemies hit it harder.
 				var corners := []
