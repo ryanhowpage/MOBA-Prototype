@@ -437,7 +437,7 @@ func owed_health() -> float:
 ## is {"shape": "strip", "disc" or "fan", "size": Vector2(width, length), or
 ## (radius, 0) for a disc, or (degrees, length) for a fan, "yaw": radians from
 ## the aim, "at": meters along that direction where it starts (a disc: its
-## center, and -1 follows the cursor)}.
+## center), and -1 follows the cursor}.
 static func aim_shapes(_a: AbilityData) -> Array:
 	return []
 

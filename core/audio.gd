@@ -1418,8 +1418,9 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 
 ## A kit's own moment (VoyagerKit.moment): champions/<id>_<name>.wav, if any.
 func play_kit_moment(ev: Dictionary, pos: Vector3) -> void:
-	var own := "champions/%s_%s" % [str(ev.get("st", "")).trim_prefix("passive:").get_slice(":", 0), ev.get("pe", "")]
-	if _sfx(own) != null and (int(ev.get("tm", -1)) == Game.viewer_team() or _heard_at(ev.get("unit"), pos)):
+	var by = ev.get("unit")
+	var own := _ability_part("%s:%s" % [str(ev.get("st", "")).trim_prefix("passive:").get_slice(":", 0), ev.get("pe", "")], "", by)
+	if own != "" and (int(ev.get("tm", -1)) == Game.viewer_team() or _heard_at(by, pos)):
 		play_at(own, pos, 0.0, "ability_land")
 
 
