@@ -31,11 +31,15 @@ const SHAPES := {
 		"neutral": [Vector2(0.575, 0.64)],
 	},
 	MatchSetup.MAP_SPIRE: {
-		"box": Vector2(2.2, 0.0),
+		# The Switchback: down round the first bend, up through the Beacon and
+		# round the second (LaneMap.LANE_HALF).
+		"box": Vector2(2.2, 0.8),
 		"river": [],
-		"lanes": [[Vector2(0, 0), Vector2(2.2, 0)]],
-		"bases": [Vector2(0, 0), Vector2(2.2, 0)],
-		"neutral": [Vector2(1.1, 0)],
+		"lanes": [[Vector2(0, 0.4), Vector2(0.3, 0.4), Vector2(0.38, 0.45), Vector2(0.58, 0.75), Vector2(0.66, 0.8),
+			Vector2(0.82, 0.8), Vector2(0.9, 0.75), Vector2(1.3, 0.05), Vector2(1.38, 0), Vector2(1.54, 0),
+			Vector2(1.62, 0.05), Vector2(1.82, 0.35), Vector2(1.9, 0.4), Vector2(2.2, 0.4)]],
+		"bases": [Vector2(0, 0.4), Vector2(2.2, 0.4)],
+		"neutral": [Vector2(1.1, 0.4)],
 	},
 }
 
