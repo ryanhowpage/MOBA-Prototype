@@ -9,7 +9,9 @@ extends RefCounted
 ## housings: iron frames round fire brick, a raised coping round the roof and
 ## one of four sets of machinery (vats, stacks, a turbine, a cooling yard).
 ## Brush is steam rising from floor vents. Past the rim the deck drops away
-## in a buttressed apron over smoke and slow rivers of melt.
+## in a buttressed apron over smoke and slow rivers of melt. Floors, roofs and
+## machinery wear painted scale, ash, clinker and cold slag (MapPaint), and
+## DeltaProps sets the litter of the furnaces along the walls.
 ##
 ## Only looks: collision, pathing and vision come from the layout and are not
 ## touched. Faces start on the walking outline and only lean inward
@@ -46,6 +48,18 @@ const AMBIENT := Color(0.71, 0.66, 0.69)
 const FILL := Color(0.62, 0.6, 0.82)
 const SPACE := Color("100C0C")
 
+## Painted wear (MapPaint): scale on old plates, ash and clinker, cold slag.
+const SCALE := Color("5C4B3D")
+const ASH := Color("877E72")
+const SLAG := Color("3A3331")
+
+## art/map/delta_field.png: how far each ground point is from the nearest wall,
+## lane and camp (tools/map_look/bake_delta.py). It covers one of the map's six
+## matching wedges, this many meters wide and deep; FOLD_GLSL's field_at() folds
+## the ground onto it.
+const FIELD: Texture2D = preload("res://art/map/delta_field.png")
+const FIELD_SIZE := Vector2(88.0, 55.0)
+
 ## Radius of the paved ring round the center.
 const HUB_RADIUS := 10.5
 
@@ -73,6 +87,11 @@ static func light(parent: Node3D) -> void:
 ## are 120 degrees apart (TriangleLayout.turn).
 const FOLD_GLSL := """
 const vec2 KEY_DIR = vec2(-0.616, -0.788);
+uniform sampler2D field : filter_linear, repeat_disable, hint_default_white;
+// From fold(p). x: meters outside the nearest wall, y: meters inside a block,
+// z: meters outside the nearest lane, w: meters from a camp's middle, each up
+// to 6 m.
+vec4 field_at(vec2 q) { return texture(field, vec2(abs(q.x), q.y) / vec2(88.0, 55.0)) * 6.0; }
 vec2 fold(vec2 p, out vec2 ft, out vec2 fn) {
 	float a = p.y;
 	float b = dot(p, vec2(0.8660254, -0.5));
@@ -99,7 +118,30 @@ vec2 plate_edge(vec2 lp, vec2 size, vec2 ax, vec2 ay, float w) {
 
 
 static func _shader(code: String) -> Shader:
-	return Terrain._shader(code.replace("#FOLD", FOLD_GLSL).replace("#BLOCKPAINT", MapLook.paint("delta", true)).replace("#PAINT", MapLook.paint("delta")))
+	return Terrain._shader(code.replace("#FOLD", FOLD_GLSL).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("delta", true)).replace("#PAINT", MapLook.paint("delta")))
+
+
+## A material of one of the shaders here, with the painted surfaces and the
+## distance picture they read.
+static func _painted(code: String, params: Dictionary, fogged := false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader(code)
+	m.set_shader_parameter("field", FIELD)
+	MapPaint.dress(m)
+	for k in params:
+		m.set_shader_parameter(k, params[k])
+	if fogged:
+		Terrain._register_fog(m)
+	return m
+
+
+## Names the layout FIELD was baked from: anything that moves a block, wall,
+## lane or camp changes it (tests/delta_props_smoke).
+static func layout_key(layout: TriangleLayout) -> String:
+	var parts := [layout.corner_reach, layout.corner_cut, layout.lane_width, layout.wall_thickness, layout.blocks,
+		layout.lane_paths, layout.lane_tower_distances, layout.base_wall_center, layout.base_wall_radius,
+		layout.base_choke_width, layout.minor_camps, layout.major_camps, FIELD_SIZE]
+	return var_to_str(parts).md5_text()
 
 
 # --- Floor -----------------------------------------------------------------------
@@ -121,11 +163,16 @@ uniform float hub_radius = 10.5;
 // How far out the lanes' inner edge and the deck's edge are.
 uniform float lane_in = 36.0;
 uniform float deck_edge = 53.0;
+uniform vec3 scale_col : source_color;
+uniform vec3 ash_col : source_color;
+uniform vec3 slag_col : source_color;
+// Seamless noises, read instead of worked out (art/map/grain.png).
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable, hint_default_white;
 varying vec3 world_pos;
 #PAINT
+#SURF
 #NOISE
 #AA
-#DETAIL
 #FOLD
 
 void vertex() {
@@ -137,6 +184,12 @@ void fragment() {
 	vec2 ft;
 	vec2 fn;
 	vec2 q = fold(p, ft, fn);
+	vec4 d = field_at(q);
+	float broad = texture(grain, p * 0.019).r;
+	float mid = texture(grain, p * 0.041 + 0.3).r;
+	float fine = texture(grain, p * 0.17).r;
+	vec2 dx = dFdx(p);
+	vec2 dy = dFdy(p);
 	float r = length(p);
 	// Nearest base, and where p is round it.
 	vec2 base = blue_base;
@@ -152,7 +205,7 @@ void fragment() {
 	float tone = 1.0;
 	float grate = 0.0;
 	float ember = 0.0;
-	vec2 gp = q;
+	float plated = 0.0;
 	// The six channels: to each base along the line where two lanes' plates
 	// meet, and to each pocket down the middle.
 	float spine = 0.8660254 * q.y - 0.5 * abs(q.x);
@@ -174,7 +227,6 @@ void fragment() {
 		vec2 rd = c / max(cr, 0.001);
 		edge = plate_edge(lp, vec2(arc, ring_w), vec2(-rd.y, rd.x), rd, 0.05);
 		tone = in_plaza ? 1.16 : 0.94;
-		gp = c;
 	} else if (ray < 1.5 && q.y < lane_in) {
 		// Channel: cross slabs either side of a slotted ember grate.
 		vec2 lp = vec2(ray, mod(along, 2.8));
@@ -196,6 +248,7 @@ void fragment() {
 		}
 		float row = floor(q.y / size.y);
 		vec2 g = vec2(q.x / size.x + mod(row, 2.0) * 0.5, q.y / size.y);
+		plated = 1.0;
 		// Which lane's third this is, so no two thirds repeat.
 		cell = floor(g) + fn * 37.0;
 		vec2 lp = fract(g) * size;
@@ -224,15 +277,70 @@ void fragment() {
 	float h = hash(cell);
 	vec3 col = hull_col * tone * (0.9 + 0.2 * h);
 	// Heat stains: broad soot, and patches gone brown from the furnace.
-	float soot = fbm(p * 0.075);
+	float soot = 0.22 + 0.5 * broad;
 	col *= 0.74 + 0.46 * soot;
-	float scorch = smoothstep(0.5, 0.78, noise(p * 0.11 + 9.0) * 0.7 + noise(p * 0.43) * 0.3);
+	float scorch = smoothstep(0.5, 0.78, 0.12 + mid * 0.76);
 	col = mix(col, col * vec3(1.1, 0.98, 0.88), scorch * 0.7);
-	vec3 dt = ml_plane(gp * 0.9 + h * 17.0);
-	col *= dt.x;
-	col = mix(col, hull_col * 1.55, dt.y * 0.22);
+	// Painted wear, turned and shifted plate by plate: scale and scratches, and
+	// a few plates that split in the heat, with ash in the cracks.
+	vec2 tilt = vec2(0.0);
+	float jungle = in_plaza ? 0.0 : 1.0;
+	float clear_floor = smoothstep(0.4, 1.2, d.x) * smoothstep(3.0, 4.0, d.w) * plated;
+	col *= 0.94;
+	if (fract(h * 7.7) > 0.84 && clear_floor > 0.5) {
+		lay(col, tilt, surf(SURF_BROKEN, p, 5.0, h, dx, dy), 1.0, ash_col * 0.7, 0.5);
+	} else {
+		lay(col, tilt, surf(SURF_PLATE, p, 6.5, h, dx, dy), 1.0, scale_col, mix(0.12, 0.7, smoothstep(0.4, 0.9, fract(h * 5.3))) * jungle);
+	}
+	// Plates by the channels have tempered to straw and bronze.
+	float temper = (1.0 - smoothstep(0.4, 3.4, ray + (fine - 0.5) * 2.0)) * step(1.5, ray) * jungle * step(q.y, lane_in);
+	col = mix(col, col * vec3(1.3, 1.08, 0.74), temper * 0.6);
 	col += hull_col * edge.y * (edge.y > 0.0 ? 0.42 : 0.34);
 	col = mix(col, seam_col, edge.x * 0.8);
+
+	// Camp pads: a round cast hearth plate, scorched in the middle.
+	float pad = 1.0 - smoothstep(3.22, 3.36, d.w);
+	col = mix(col, hull_col * mix(0.62, 1.02, smoothstep(0.0, 2.8, d.w + fine - 0.4)), pad * 0.7);
+	col *= 1.0 - 0.5 * (1.0 - smoothstep(0.03, 0.14, abs(d.w - 3.3)));
+
+	// Cold slag: spills of dark crust in the open jungle, a vein still warm.
+	float open_floor = plated * step(q.y, lane_in) * smoothstep(1.0, 2.4, d.z) * smoothstep(3.5, 4.6, d.w);
+	float pool = (1.0 - mid) * 0.8 + fine * 0.1;
+	float slag = smoothstep(0.665, 0.69, pool) * step(0.5, open_floor);
+	float vein = 0.0;
+	if (slag > 0.01) {
+		vec4 s = surf(SURF_ROCK, p, 4.2, 0.37, dx, dy);
+		float lip = 1.0 - smoothstep(0.69, 0.72, pool);
+		col = mix(col, surf_tone(slag_col * (1.0 + 0.5 * lip), s.z), slag * 0.9);
+		tilt = mix(tilt, s.xy * 1.4, slag);
+		vein = s.w * slag;
+	}
+	// Pale ash, thickest in the lee of the walls, with clinker swept against
+	// them and round the camps.
+	float on_deck = aa_step(0.3, d.z);
+	float lee = 1.0 - smoothstep(0.5, 3.6, d.x);
+	float dusty = smoothstep(0.5, 0.78, mid * 0.56 + fine * 0.14 + 0.06 + lee * 0.24) * jungle * smoothstep(3.0, 4.2, d.w) * smoothstep(0.4, 1.6, d.z) * (1.0 - grate);
+	if (dusty > 0.01) {
+		vec4 s = surf(SURF_GROWTH, p, 6.0, 0.31, dx, dy);
+		float soft = dusty * (0.35 * fine + 0.1);
+		col = mix(col, ash_col * 0.62, soft);
+		float on = s.w * smoothstep(0.2, 0.7, dusty) * 0.62;
+		col = mix(col, surf_tone(ash_col * 0.72, s.z), on);
+		tilt = mix(tilt, s.xy, on);
+	}
+	float swept = (1.0 - smoothstep(0.35, 1.9, d.x + (fine - 0.4) * 1.8)) * on_deck * jungle;
+	swept = max(swept, (1.0 - smoothstep(0.1, 0.9, abs(d.w - 3.6) + (fine - 0.35) * 1.3)) * 0.75 * jungle);
+	swept = max(swept, smoothstep(deck_edge - 3.6, deck_edge - 0.9, q.y + (fine - 0.5) * 1.8) * 0.9 * jungle);
+	swept *= 1.0 - grate;
+	if (swept > 0.01) {
+		vec4 s = surf(SURF_RUBBLE, p, 3.4, 0.73, dx, dy);
+		float on = swept * mix(0.5, 1.0, step(0.02, s.w));
+		col = mix(col, surf_tone(mix(hull_col * 0.66, ash_col * 0.8, s.w), s.z), on);
+		tilt = mix(tilt, s.xy, on);
+	}
+	// The walls' shade, and a step under the lane's edge.
+	col *= mix(0.45, 1.0, smoothstep(0.02, 0.5, d.x)) * mix(0.72, 1.0, smoothstep(0.2, 3.0, d.x));
+	col *= mix(0.55, 1.0, smoothstep(0.0, 0.5, d.z));
 
 	// The base ring, as on every map: a team-colored line where the plaza ends.
 	float ring = aa_soft_line(0.05, 0.16, abs(br - plaza_radius));
@@ -245,19 +353,17 @@ void fragment() {
 	// Only here and there does the melt under the grate still glow.
 	float glow = smoothstep(0.55, 0.95, noise(vec2(along * 0.28 - TIME * 0.1, 3.0 + cell.x)));
 	ALBEDO = col * map_paint(world_pos.xz);
-	ROUGHNESS = 0.7 + dt.z;
+	ROUGHNESS = 0.7;
 	METALLIC = 0.35;
-	EMISSION = ember_col * ember * glow * 0.2 + team * ring * 0.9;
+	NORMAL = normalize((VIEW_MATRIX * vec4(tilt.x * 0.9, 1.0, tilt.y * 0.9, 0.0)).xyz);
+	EMISSION = ember_col * (ember * glow * 0.2 + vein * 0.12) + team * ring * 0.9;
 }
 """
 
 
 static func deck_material(layout: TriangleLayout) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = _shader(DECK_SHADER)
-	m.set_shader_parameter("hull_col", DECK)
-	m.set_shader_parameter("seam_col", DECK_SEAM)
-	m.set_shader_parameter("ember_col", EMBER)
+	var m := _painted(DECK_SHADER, {"hull_col": DECK, "seam_col": DECK_SEAM, "ember_col": EMBER,
+		"scale_col": SCALE, "ash_col": ASH, "slag_col": SLAG, "grain": PrimeLook.GRAIN})
 	var cols := ["blue_col", "red_col", "green_col"]
 	var bases := ["blue_base", "red_base", "green_base"]
 	for t in Game.TEAMS:
@@ -285,11 +391,12 @@ uniform vec2 mid_point = vec2(0.0);
 uniform vec2 axis = vec2(1.0, 0.0);
 uniform float edge_glow = 3.0;
 uniform float half_width = 4.5;
+uniform vec3 dust_col : source_color;
 varying vec3 world_pos;
 #PAINT
+#SURF
 #NOISE
 #AA
-#DETAIL
 #FOLD
 
 void vertex() {
@@ -326,9 +433,20 @@ void fragment() {
 	// Worn paler where the waves walk.
 	float path = 1.0 - smoothstep(0.4, 2.3, abs(l.y));
 	col *= 1.0 + 0.09 * path;
-	vec3 dt = ml_plane(l * vec2(0.8, 1.1) + h * 13.0);
-	col *= dt.x;
-	col = mix(col, hull_col * 1.25, dt.y * 0.3);
+	// Painted wear along the way of travel, shifted slab by slab.
+	vec2 dx = dFdx(l);
+	vec2 dy = dFdy(l);
+	vec2 tilt = vec2(0.0);
+	col *= 0.96;
+	lay(col, tilt, surf_along(SURF_ROAD, l, 7.5, h, dx, dy), 1.0, dust_col, 0.35);
+	// Ash and grit gather along the curbs.
+	float grit = (1.0 - smoothstep(0.0, 1.2, half_width - 0.5 - abs(l.y) + (noise(world_pos.xz * 1.1) - 0.4) * 1.5));
+	if (grit > 0.01) {
+		vec4 s = surf_along(SURF_RUBBLE, l, 3.4, 0.41, dx, dy);
+		float on = grit * mix(0.25, 0.9, step(0.02, s.w));
+		col = mix(col, surf_tone(hull_col * mix(0.78, 1.08, s.w), s.z), on);
+		tilt = mix(tilt, s.xy, on);
+	}
 	vec2 fe = min(lp, size - lp);
 	float bolt = shoulder * aa_soft_line(0.07, 0.11, length(fe - vec2(0.34, 0.34)));
 	col = mix(col, seam_col, bolt * 0.55);
@@ -343,8 +461,14 @@ void fragment() {
 	vec3 glow = team * strip * fade * edge_glow;
 	glow += mid_col * aa_soft_line(0.06, 0.12, abs(side)) * 0.9;
 	ALBEDO = col * map_paint(world_pos.xz);
-	ROUGHNESS = 0.58 + dt.z;
+	ROUGHNESS = 0.6;
 	METALLIC = 0.2;
+	// The slab's own directions on the ground, from the ribbon's UVs.
+	vec2 gx = dFdx(world_pos.xz);
+	vec2 gy = dFdy(world_pos.xz);
+	vec2 way = normalize((gx * dy.y - gy * dx.y) * sign(dx.x * dy.y - dx.y * dy.x) + vec2(1e-7));
+	vec2 n = (way * tilt.x + vec2(-way.y, way.x) * tilt.y) * 0.8;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n.x, 1.0, n.y, 0.0)).xyz);
 	EMISSION = glow;
 }
 """
@@ -353,8 +477,7 @@ void fragment() {
 static func lane_material(lane: Lane) -> ShaderMaterial:
 	var mid := lane.point_at(lane.length() * 0.5)
 	var axis := (lane.points[lane.points.size() - 1] - lane.points[0]).normalized()
-	var m := ShaderMaterial.new()
-	m.shader = _shader(LANE_SHADER)
+	var m := _painted(LANE_SHADER, {"dust_col": Color("8A7A66")})
 	m.set_shader_parameter("hull_col", LANE)
 	m.set_shader_parameter("seam_col", LANE_SEAM)
 	m.set_shader_parameter("a_col", Game.team_color(lane.team_a))
@@ -379,22 +502,27 @@ uniform vec3 brick_col : source_color;
 uniform vec3 coping_col : source_color;
 uniform vec3 ember_col : source_color;
 uniform float height = 1.6;
+uniform vec3 scale_col : source_color;
+uniform vec3 ash_col : source_color;
 varying vec3 world_pos;
 #BLOCKPAINT
-varying vec3 wnormal;
+#SURF
 #NOISE
 #AA
-#DETAIL
 #FOG
 #FOLD
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
 	vec2 p = world_pos.xz;
+	// Where the paint is read: unrolled down the sides, flat on top.
+	vec2 at = COLOR.r + COLOR.b > 0.5 ? p : vec2(UV.x, -UV.y * 1.3);
+	vec2 dx = dFdx(at);
+	vec2 dy = dFdy(at);
+	vec2 tilt = vec2(0.0);
 	float roof = step(0.5, COLOR.r);
 	float coping = step(0.5, COLOR.b);
 	float recess = COLOR.g;
@@ -413,10 +541,20 @@ void fragment() {
 		col = iron_col * (0.68 + 0.2 * hash(floor(g) + fn * 9.0)) * (0.74 + 0.5 * noise(p * 0.4));
 		col += iron_col * edge.y * 0.5;
 		col = mix(col, seam_col, edge.x * 0.8);
+		lay(col, tilt, surf(SURF_PLATE, at, 4.5, hash(floor(g) + fn * 9.0), dx, dy), 1.0, scale_col, 0.55);
+		// Ash has drifted into the lee of the coping.
+		float swept = 1.0 - smoothstep(0.8, 2.3, field_at(q).y + (noise(p * 0.9) - 0.5) * 1.6);
+		if (swept > 0.01) {
+			vec4 s = surf(SURF_RUBBLE, at, 3.4, 0.73, dx, dy);
+			float on = swept * mix(0.45, 0.9, step(0.02, s.w));
+			col = mix(col, surf_tone(mix(iron_col * 0.62, ash_col * 0.62, s.w), s.z), on);
+			tilt = mix(tilt, s.xy, on);
+		}
 	} else if (coping > 0.5) {
 		float f = fract(UV.x / 3.2);
 		col = coping_col * (0.88 + 0.2 * hash(vec2(floor(UV.x / 3.2), 2.0)));
 		col = mix(col, seam_col, aa_soft_line(0.012, 0.03, min(f, 1.0 - f)) * 0.75);
+		lay(col, tilt, surf(SURF_PLATE, at, 3.0, 0.23, dx, dy), 1.0, scale_col, 0.4);
 	} else {
 		// Fire brick between iron ribs; hot panels are louvered instead.
 		vec2 b = vec2(UV.x / 0.62, y / 0.24);
@@ -434,15 +572,22 @@ void fragment() {
 		// The rounded top edge catches the light.
 		col = mix(col, coping_col, smoothstep(height - 0.3, height - 0.16, y) * 0.34);
 		col *= mix(0.5, 1.0, smoothstep(0.0, 0.5, y));
+		lay(col, tilt, surf(SURF_PLATE, at, 4.0, 0.17, dx, dy), 1.0, scale_col, 0.35);
+		// Soot licks up from the hot panels, and runs down from the edge.
+		float streak = noise(vec2(UV.x * 3.1, y * 0.35));
+		col *= 1.0 - 0.45 * smoothstep(0.55, 0.85, streak) * smoothstep(0.1, height, y);
+		col = mix(col, ash_col * 0.5, 0.5 * smoothstep(0.6, 0.85, noise(vec2(UV.x * 0.8, 4.0))) * (1.0 - smoothstep(0.1, 0.6, y)));
+		tilt = vec2(0.0);
 	}
-	vec3 dt = ml_detail(world_pos * 1.1, wnormal);
-	col *= dt.x;
-	col = mix(col, coping_col * 1.1, dt.y * 0.22);
+	col *= 0.94;
 	float fog = fog_amount(p);
 	float flick = 0.7 + 0.3 * noise(vec2(TIME * 0.6, floor(UV.x / 2.4) * 7.0));
 	ALBEDO = fog_shade(col * map_paint(world_pos.xz), fog);
-	ROUGHNESS = 0.68 + dt.z;
+	ROUGHNESS = 0.68;
 	METALLIC = 0.25;
+	if (roof > 0.5) {
+		NORMAL = normalize((VIEW_MATRIX * vec4(tilt.x, 1.0, tilt.y, 0.0)).xyz);
+	}
 	EMISSION = ember_col * glow * flick * 1.1 * (1.0 - fog * 0.9);
 }
 """
@@ -461,15 +606,13 @@ static func blocks(root: Node3D, layout: TriangleLayout, polys: Array[PackedVect
 	var pad: float = Game.walls.half if Game.walls != null else 0.0
 	var drawn := Terrain.drawn_blocks(polys, pad)
 	var h := layout.block_height
-	var m := ShaderMaterial.new()
-	m.shader = _shader(BLOCK_SHADER)
+	var m := _painted(BLOCK_SHADER, {"scale_col": SCALE, "ash_col": ASH}, true)
 	m.set_shader_parameter("iron_col", IRON)
 	m.set_shader_parameter("seam_col", IRON_SEAM)
 	m.set_shader_parameter("brick_col", BRICK)
 	m.set_shader_parameter("coping_col", COPING)
 	m.set_shader_parameter("ember_col", EMBER)
 	m.set_shader_parameter("height", h)
-	Terrain._register_fog(m)
 	var group := Node3D.new()
 	group.name = "JungleBlocks"
 	root.add_child(group)
@@ -481,6 +624,7 @@ static func blocks(root: Node3D, layout: TriangleLayout, polys: Array[PackedVect
 		mi.material_override = m
 		group.add_child(mi)
 	_machinery(root, layout, h)
+	DeltaProps.build(root, layout, drawn)
 
 
 static func _block_mesh(poly: PackedVector2Array, h: float, bev: float, index: int) -> Mesh:
@@ -556,13 +700,15 @@ uniform vec3 ember_col : source_color;
 uniform bool fogged = true;
 // Turns per second round the mesh's own upright axis (the roof fans).
 uniform float spin = 0.0;
+// The vertex alpha that means cold: 1 on the machinery, 0 on DeltaProps.
+uniform float cold = 1.0;
+uniform vec3 scale_col : source_color;
 varying vec3 world_pos;
 // Where the paint is read: the part at rest, so it turns with the part.
 varying vec3 paint_pos;
 varying vec3 wnormal;
+#SURF
 #NOISE
-#AA
-#DETAIL
 #FOG
 
 void vertex() {
@@ -576,19 +722,20 @@ void vertex() {
 }
 
 void fragment() {
-	float heat = clamp(1.0 - COLOR.a, 0.0, 1.0);
+	float heat = clamp(abs(cold - COLOR.a), 0.0, 1.0);
 	// Edge samples can push a color a hair below zero, which pow() can't take.
 	vec3 base = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
-	vec3 dt = ml_detail(paint_pos * 1.7, wnormal);
-	vec3 col = base * dt.x * (0.82 + 0.3 * noise(paint_pos.xz * 1.3 + paint_pos.y));
-	col = mix(col, base * 1.9, dt.y * 0.35);
+	vec2 at = abs(wnormal.y) > 0.6 ? paint_pos.xz : vec2(paint_pos.x + paint_pos.z, paint_pos.y);
+	vec3 col = base * 0.94 * (0.82 + 0.3 * noise(paint_pos.xz * 1.3 + paint_pos.y));
+	vec2 unused = vec2(0.0);
+	lay(col, unused, surf(SURF_PLATE, at, 3.0, 0.17, dFdx(at), dFdy(at)), 1.0 - heat, scale_col, 0.45);
 	float fog = fogged ? fog_amount(world_pos.xz) : 0.0;
 	// Melt: a dark crust drifting over the glow.
 	vec2 mp = world_pos.xz + vec2(TIME * 0.05, -TIME * 0.035);
 	float crack = abs(noise(mp * 1.9 + noise(mp * 3.7) * 0.8) - 0.5) * 2.0;
 	float lit = heat * (0.1 + 0.9 * (1.0 - smoothstep(0.02, 0.42, crack)));
 	ALBEDO = fog_shade(col * (1.0 - heat * 0.5), fog);
-	ROUGHNESS = 0.55 + dt.z;
+	ROUGHNESS = 0.6;
 	METALLIC = 0.3;
 	EMISSION = ember_col * lit * 1.1 * (1.0 - fog * 0.9);
 }
@@ -598,13 +745,7 @@ static var _part_meshes := {}
 
 
 static func part_material(fogged := true) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = _shader(PART_SHADER)
-	m.set_shader_parameter("ember_col", EMBER)
-	m.set_shader_parameter("fogged", fogged)
-	if fogged:
-		Terrain._register_fog(m)
-	return m
+	return _painted(PART_SHADER, {"ember_col": EMBER, "scale_col": SCALE, "fogged": fogged}, fogged)
 
 
 ## The machinery on every roof. Each wedge block has its own set, drawn once
