@@ -30,15 +30,15 @@ const MATCHES := {"PI": "Spire Play-In", "US1": "Upper Semifinal 1", "US2": "Upp
 	"LR1a": "Lower Round 1", "LR1b": "Lower Round 1", "UF": "Upper Final", "LR2a": "Lower Round 2",
 	"LR2b": "Lower Round 2", "LS": "Lower Semifinal", "LF": "Lower Final", "GF": "Grand Final"}
 ## What winning each one means, for the headline.
-const MEANING := {"PI": "take the last bracket spot", "US1": "reach the Upper Final", "US2": "reach the Upper Final",
-	"LR1a": "stay alive", "LR1b": "stay alive", "UF": "reach the Grand Final", "LR2a": "reach the Lower Semifinal",
-	"LR2b": "reach the Lower Semifinal", "LS": "reach the Lower Final", "LF": "reach the Grand Final"}
+const MEANING := {"PI": "Take The Last Bracket Spot", "US1": "Reach The Upper Final", "US2": "Reach The Upper Final",
+	"LR1a": "Stay Alive", "LR1b": "Stay Alive", "UF": "Reach The Grand Final", "LR2a": "Reach The Lower Semifinal",
+	"LR2b": "Reach The Lower Semifinal", "LS": "Reach The Lower Final", "LF": "Reach The Grand Final"}
 ## Who plays there while the teams aren't known.
-const SLOTS := {"US1": ["Seed 1", "Seed 1's pick"], "US2": ["Upper seed", "Upper seed"], "UF": ["Semifinal 1 winner", "Semifinal 2 winner"],
-	"GF": ["Upper Final winner", "Lower Final winner"], "PI": ["8th place", "Challenger"],
-	"LR1a": ["Seed 5", "Seed 5's pick"], "LR1b": ["Lower seed", "Lower seed"], "LR2a": ["Lower Round 1 winner", "Semifinal 2 loser"],
-	"LR2b": ["Lower Round 1 winner", "Semifinal 1 loser"], "LS": ["Lower Round 2 winner", "Lower Round 2 winner"],
-	"LF": ["Lower Semifinal winner", "Upper Final loser"]}
+const SLOTS := {"US1": ["Seed 1", "Seed 1's Pick"], "US2": ["Upper Seed", "Upper Seed"], "UF": ["Semifinal 1 Winner", "Semifinal 2 Winner"],
+	"GF": ["Upper Final Winner", "Lower Final Winner"], "PI": ["8th Place", "Challenger"],
+	"LR1a": ["Seed 5", "Seed 5's Pick"], "LR1b": ["Lower Seed", "Lower Seed"], "LR2a": ["Lower Round 1 Winner", "Semifinal 2 Loser"],
+	"LR2b": ["Lower Round 1 Winner", "Semifinal 1 Loser"], "LS": ["Lower Round 2 Winner", "Lower Round 2 Winner"],
+	"LF": ["Lower Semifinal Winner", "Upper Final Loser"]}
 
 var address := ""
 ## The caster code for `address`, or "".
@@ -383,17 +383,17 @@ static func headline(page: Dictionary, last: String) -> String:
 		var won := winner(page, m)
 		if won == "":
 			return ""
-		return "%s win %s" % [won, str(page.name)] if last == "GF" else "%s %s" % [won, MEANING[last]]
+		return "%s Win %s" % [won, str(page.name)] if last == "GF" else "%s %s" % [won, MEANING[last]]
 	var rows := table(page, last)
 	var climber := {}
 	for r in rows:
 		if r.hot and r.move > int(climber.get("move", 0)):
 			climber = r
 	if not climber.is_empty():
-		return "%s climb to %s" % [climber.name, ordinal(climber.place)]
+		return "%s Climb To %s" % [climber.name, ordinal(climber.place)]
 	if rows.is_empty() or rows[0].points == 0:
 		return ""
-	return "%s lead with %d points" % [rows[0].name, rows[0].points]
+	return "%s Lead With %d Points" % [rows[0].name, rows[0].points]
 
 
 ## The name of the team that won bracket match `m`, or "" while it's open.

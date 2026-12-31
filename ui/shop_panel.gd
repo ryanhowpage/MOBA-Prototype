@@ -103,17 +103,17 @@ const SORTS := [["Sort: Default", "tier"], ["Price: Low To High", "price_up"],
 ## "int", "dec1", "dec2" or "pct" (shown as a percentage).
 const PREVIEW_STATS := [
 	["attack_damage", "KIN", "int"], ["ability_power", "NRG", "int"],
-	["attack_speed", "Attack speed", "dec2"], ["crit_chance", "Crit chance", "pct"],
-	["crit_damage", "Crit damage", "pct"], ["spell_crit_chance", "Spell crit chance", "pct"],
-	["spell_crit_damage", "Spell crit damage", "pct"],
-	["armor_pen", "Kinetic pen", "pct"], ["flat_armor_pen", "Kinetic pen (flat)", "int"],
-	["energy_pen", "Energy pen", "pct"], ["flat_energy_pen", "Energy pen (flat)", "int"],
-	["lifesteal", "Lifesteal", "pct"], ["spell_drain", "Spell drain", "pct"],
-	["ability_haste", "Ability haste", "int"], ["max_hp", "Health", "int"],
+	["attack_speed", "Attack Speed", "dec2"], ["crit_chance", "Crit Chance", "pct"],
+	["crit_damage", "Crit Damage", "pct"], ["spell_crit_chance", "Spell Crit Chance", "pct"],
+	["spell_crit_damage", "Spell Crit Damage", "pct"],
+	["armor_pen", "Kinetic Pen", "pct"], ["flat_armor_pen", "Kinetic Pen (Flat)", "int"],
+	["energy_pen", "Energy Pen", "pct"], ["flat_energy_pen", "Energy Pen (Flat)", "int"],
+	["lifesteal", "Lifesteal", "pct"], ["spell_drain", "Spell Drain", "pct"],
+	["ability_haste", "Ability Haste", "int"], ["max_hp", "Health", "int"],
 	["armor", "Kinetic Resist", "int"], ["energy_resist", "Energy Resist", "int"],
 	["tenacity", "Tenacity", "pct"], ["max_mana", "Mana", "int"],
 	["hp_regen", "Health/s", "dec1"], ["mana_regen", "Mana/s", "dec1"],
-	["move_speed", "Move speed", "dec2"], ["heal_shield_power", "Heal and shield power", "pct"],
+	["move_speed", "Move Speed", "dec2"], ["heal_shield_power", "Heal And Shield Power", "pct"],
 ]
 ## Drag handles: how close to the left or bottom edge a press starts a resize.
 const GRIP := 9.0
@@ -319,7 +319,7 @@ func _ready() -> void:
 	var spacer2 := Control.new()
 	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer2)
-	var hint := DarkRelay.label("Green: owned   Left-click: details   Right-click: buy   Pin: quick buy", DarkRelay.FS_BODY)
+	var hint := DarkRelay.label("Green: Owned   Left-Click: Details   Right-Click: Buy   Pin: Quick Buy", DarkRelay.FS_BODY)
 	hint.add_theme_color_override("font_color", COL_DIM)
 	footer.add_child(hint)
 
@@ -719,7 +719,7 @@ func _build_forge_offer() -> void:
 	_forge_box.visible = false
 	_d_box.add_child(_forge_box)
 	_d_box.move_child(_forge_box, 0)
-	var title := DarkRelay.label("Forge Core: pick one stat to keep", DarkRelay.FS_BODY)
+	var title := DarkRelay.label("Forge Core: Pick One Stat To Keep", DarkRelay.FS_BODY)
 	title.add_theme_color_override("font_color", COL_GOLD)
 	_forge_box.add_child(title)
 	for i in 2:
@@ -774,7 +774,7 @@ func _build_filters(parent: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 8)
 	parent.add_child(row)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search items or stats (e.g. NRG, lifesteal)"
+	_search.placeholder_text = "Search Items Or Stats (e.g. NRG, Lifesteal)"
 	_search.clear_button_enabled = true
 	_search.custom_minimum_size = Vector2(320, 30)
 	_search.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
@@ -920,7 +920,7 @@ func apply_filters() -> void:
 	_no_match.visible = (on or tabbed) and shown == 0
 	_no_match.text = "No items match. Clear the search or a filter." if on else "No items for this class with this stat. Pick another tab."
 	_clear.disabled = not (on or tabbed)
-	_match_count.text = "%d of %d items" % [shown, _tiles.size()] if on or tabbed else ""
+	_match_count.text = "%d Of %d Items" % [shown, _tiles.size()] if on or tabbed else ""
 
 
 func clear_filters() -> void:
@@ -1031,13 +1031,13 @@ func _show_details() -> void:
 
 	_d_icon.texture = selected.icon
 	_d_name.text = selected.display_name
-	var info := "%s item" % TIER_TITLES.get(selected.tier, selected.tier).trim_suffix("s")
+	var info := "%s Item" % TIER_TITLES.get(selected.tier, selected.tier).trim_suffix("s")
 	if selected.ward_slot:
-		info += " (ward slot)"
+		info += " (Ward Slot)"
 	if selected.unique:
-		info += ", limit one"
+		info += ", Limit One"
 	if selected.is_consumable() and selected.effect != "forge_core":
-		info += ", stacks to %d in one slot" % selected.max_stack
+		info += ", Stacks To %d In One Slot" % selected.max_stack
 	if selected.identity != "":
 		info += "\n" + selected.identity
 	_d_info.text = info
@@ -1062,7 +1062,7 @@ func _show_details() -> void:
 	var tree_shown := not root.is_consumable() and \
 			(not root.recipe.is_empty() or not Shop.builds_into(root.id).is_empty())
 	_d_tree_title.visible = tree_shown
-	_d_tree_title.text = "Build path" if root == selected else "Build path of %s" % root.display_name
+	_d_tree_title.text = "Build Path" if root == selected else "Build Path Of %s" % root.display_name
 	_d_tree.visible = tree_shown
 	_d_tree.highlight = selected if root != selected else null
 	_d_tree.show_item(root if tree_shown else null)
@@ -1118,15 +1118,15 @@ func _refresh(force := true) -> void:
 	_refresh_forge()
 	_gold.text = "Gold %d" % champ.gold
 	if spendable > champ.gold:
-		_gold.text += "  + pool %d" % (spendable - champ.gold)
+		_gold.text += "  + Pool %d" % (spendable - champ.gold)
 	if not champ.alive:
-		_status.text = "Shopping while you respawn"
+		_status.text = "Shopping While You Respawn"
 		_font_color(_status, COL_OK)
 	elif at_base:
-		_status.text = "At your fountain"
+		_status.text = "At Your Fountain"
 		_font_color(_status, COL_OK)
 	else:
-		_status.text = "Buy only at your fountain"
+		_status.text = "Buy Only At Your Fountain"
 		_font_color(_status, COL_BAD)
 
 	for id in _tiles:
@@ -1179,7 +1179,7 @@ func _refresh(force := true) -> void:
 				if reason == "Not enough gold":
 					_suggest.text += " (Save Up)"
 				else:
-					_suggest.text += " (%s)" % reason.capitalize()
+					_suggest.text += " (%s)" % Social.title_case(reason)
 		elif step == next:
 			_suggest.text = "Buy Next: %s (%d)" % [next.display_name, Shop.buy_price(champ, next)]
 		else:
@@ -1202,18 +1202,18 @@ func _refresh(force := true) -> void:
 
 	var sel_price := Shop.buy_price(champ, selected)
 	if not selected.purchasable:
-		_d_price.text = "Not sold in the shop"
+		_d_price.text = "Not Sold In The Shop"
 	elif sel_price <= 0:
 		_d_price.text = "Free"
 	elif sel_price < selected.cost:
-		_d_price.text = "Costs %d (total %d)" % [sel_price, selected.cost]
+		_d_price.text = "Costs %d (Total %d)" % [sel_price, selected.cost]
 	else:
 		_d_price.text = "Costs %d" % sel_price
 	var why := Shop.why_cannot_buy(champ, selected)
-	_d_reason.text = why
+	_d_reason.text = Social.title_case(why)
 	_d_reason.visible = why != ""
 	var rows := preview_lines(selected)
-	_d_preview.text = "After buying:\n" + "\n".join(rows) if not rows.is_empty() else ""
+	_d_preview.text = "After Buying:\n" + "\n".join(rows) if not rows.is_empty() else ""
 	_d_preview.visible = not rows.is_empty()
 	_buy.disabled = why != ""
 
@@ -1244,7 +1244,7 @@ func _on_tile_hovered(b: Button, it: ItemData, base_tip: String) -> void:
 	var rows := preview_lines(it)
 	var tip := base_tip
 	if not rows.is_empty():
-		tip += "\n\nAfter buying:\n" + "\n".join(rows)
+		tip += "\n\nAfter Buying:\n" + "\n".join(rows)
 	b.tooltip_text = tip
 
 

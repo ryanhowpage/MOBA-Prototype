@@ -619,7 +619,7 @@ func _draw_waiting(show: bool) -> void:
 				players += 1
 				if seat.get("ready", false):
 					ready += 1
-	_waiting_count.text = "%d of %d ready" % [ready, players]
+	_waiting_count.text = "%d Of %d Ready" % [ready, players]
 	_waiting_count.add_theme_color_override("font_color",
 		COL_GOOD if players > 0 and ready == players else VoyagerSelectLayout.TEXT)
 	var loaded := _loaded()
@@ -637,11 +637,11 @@ func _draw_waiting(show: bool) -> void:
 	_waiting_count.visible = true
 	var size: int = l.get("team_size", 0)
 	var map_id := str(l.get("map", ""))
-	var draft_kind := "Tournament draft" if l.get("comp", {}).get("draft") == "tournament" else "Standard draft"
+	var draft_kind := "Tournament Draft" if l.get("comp", {}).get("draft") == "tournament" else "Standard Draft"
 	_waiting_mode.text = "%s  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id), draft_kind]
 	var hints: PackedStringArray = []
 	if _from_queue():
-		_waiting_count.text = "%d of %d here" % [players, 2 * size] if _is_ranked() else "%d player%s here" % [players, "" if players == 1 else "s"]
+		_waiting_count.text = "%d Of %d Here" % [players, 2 * size] if _is_ranked() else "%d Player%s Here" % [players, "" if players == 1 else "s"]
 		_waiting_mode.text = net.queue_mode().capitalize() + "  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
 		_waiting_hint.text = "The draft starts when everyone is here." + ("\nNames of other players show once the match loads." if _is_ranked() else "")
 		return
@@ -666,7 +666,7 @@ static func loaded_line(loaded: Dictionary) -> String:
 		parts.append("Game %d Of %d" % [loaded.game, loaded.best])
 		var wins: Array = loaded.wins
 		if wins[0] + wins[1] > 0:
-			parts.append("Tied %d-%d" % wins if wins[0] == wins[1] else "%s leads %d-%d" % [loaded.names[0 if wins[0] > wins[1] else 1], wins.max(), wins.min()])
+			parts.append("Tied %d-%d" % wins if wins[0] == wins[1] else "%s Leads %d-%d" % [loaded.names[0 if wins[0] > wins[1] else 1], wins.max(), wins.min()])
 	return "  ·  ".join(parts)
 
 
@@ -697,7 +697,7 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_series_pick.item_selected.connect(func(i: int) -> void:
 		net.send_lobby_rules({"series": _series_pick.get_item_metadata(i)}))
 	_comp_row.add_child(_series_pick)
-	_comp_row.add_child(DarkRelay.label("  Team names", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
+	_comp_row.add_child(DarkRelay.label("  Team Names", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for t in 3:
 		var e := LineEdit.new()
 		e.custom_minimum_size = Vector2(130, 32)
@@ -787,7 +787,7 @@ func _draw_comp() -> void:
 		var holder := int(net.lobby.get("selection_team", -1))
 		if bool(net.lobby.get("order_fixed", false)) or holder < 0:
 			# The referee or event fixed the draft order: no First Selection step.
-			_pick_info.text = "%s drafts first" % Game.team_name(int(net.lobby.first_team))
+			_pick_info.text = "%s Drafts First" % Game.team_name(int(net.lobby.first_team))
 			_pick_info.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(int(net.lobby.first_team)).lightened(0.3))
 		else:
 			_pick_info.text = "First Selection: %s chooses a side or the draft order" % Game.team_name(holder)
@@ -824,7 +824,7 @@ func _draw_comp() -> void:
 		var score: Array = []
 		for t in teams:
 			score.append("%s %d" % [_team_bb(t, _team_title(t)), int(wins[t])])
-		var head := "Series over" if c.get("series_over", false) else "Game %d of Bo%d" % [int(c.get("games", 0)) + 1, series]
+		var head := "Series Over" if c.get("series_over", false) else "Game %d Of Bo%d" % [int(c.get("games", 0)) + 1, series]
 		parts.append(head + "    " + "  –  ".join(score))
 	if c.get("fearless", false) and c.get("draft") == "tournament":
 		parts.append("Fearless")
@@ -832,7 +832,7 @@ func _draw_comp() -> void:
 	if not refs.is_empty():
 		parts.append("Referee: " + ", ".join(refs))
 	if c.get("password", false):
-		parts.append("Password set")
+		parts.append("Password Set")
 	_comp_info.text = "[center]%s[/center]" % "      ·      ".join(parts)
 	_comp_info.visible = not parts.is_empty()
 
@@ -1096,13 +1096,13 @@ func _draw_jammer_lines() -> void:
 			head.text = "Your Jammer" if t == mine else "Enemy Jammer"
 		var spot: int = _jammer.picks[t]
 		if not shown:
-			line.text = ("Hidden in %s View" % Game.side_name(1 - t)) if net.spectating else "Hidden until 8:30"
+			line.text = ("Hidden In %s View" % Game.side_name(1 - t)) if net.spectating else "Hidden Until 8:30"
 		elif spot >= 0:
-			line.text = _jammer.spot_name(spot, t) + ("" if _jammer_placed or net.spectating else "  (not final)")
+			line.text = _jammer.spot_name(spot, t) + ("" if _jammer_placed or net.spectating else "  (Not Final)")
 		elif net.spectating or not _jammer_captain():
-			line.text = "Captain is choosing…"
+			line.text = "Captain Is Choosing…"
 		else:
-			line.text = "Not placed"
+			line.text = "Not Placed"
 		line.add_theme_color_override("font_color", VoyagerSelectLayout.DIM if not shown else VoyagerSelectLayout.TEXT)
 
 
@@ -1336,9 +1336,9 @@ func _refresh() -> void:
 	if net.match_name != "" and net.match_name != "Match":
 		_title.text = net.match_name + "  ·  " + _title.text
 	var draft_kind := "Tournament" if l.get("comp", {}).get("draft") == "tournament" else "Standard"
-	_header.mode_label.text = net.queue_mode().capitalize() if _from_queue() else ("Online draft · " + draft_kind) if drafting else "Online lobby"
+	_header.mode_label.text = net.queue_mode().capitalize() if _from_queue() else ("Online Draft · " + draft_kind) if drafting else "Online Lobby"
 	if drafting and bool(net.draft_state.get("spire", false)):
-		_header.mode_label.text = "The Spire · " + ("Team pool" if net.draft_state.get("shared", false) else "Personal pools")
+		_header.mode_label.text = "The Spire · " + ("Team Pool" if net.draft_state.get("shared", false) else "Personal Pools")
 	_draw_settings()
 	_draw_comp()
 	var spire: bool = drafting and bool(net.draft_state.get("spire", false))
@@ -1438,7 +1438,7 @@ func _broadcast_subtitle() -> String:
 	var l := net.lobby
 	var parts: Array = [MatchSetup.map_name(l.get("team_size", 0), str(l.get("map", "")))]
 	var c: Dictionary = l.get("comp", {})
-	parts.append("Tournament draft" if c.get("draft", "") == "tournament" else "Draft")
+	parts.append("Tournament Draft" if c.get("draft", "") == "tournament" else "Draft")
 	var series: int = int(c.get("series", 1))
 	if series > 1:
 		parts.append("Game %d · Bo%d" % [int(c.get("games", 0)) + 1, series])
@@ -1450,7 +1450,7 @@ func _draw_spectators() -> void:
 	var names: Array = net.lobby.get("spectators", [])
 	var text := "Spectating: " + ", ".join(names) if not names.is_empty() else ""
 	if net.spectating:
-		text = "You are spectating" + (" (with %s)" % ", ".join(names.filter(
+		text = "You Are Spectating" + (" (With %s)" % ", ".join(names.filter(
 			func(n): return n != _my_spectator_name(names))) if names.size() > 1 else "")
 	_watchers.text = text
 	_watchers.visible = text != ""
@@ -1584,13 +1584,13 @@ func _draw_bans() -> void:
 	for t in bans.size():
 		var names := PackedStringArray()
 		for b in bans[t]:
-			names.append("hidden" if b == "?" else ("—" if b == "" else _ban_text(b)))
+			names.append("Hidden" if b == "?" else ("—" if b == "" else _ban_text(b)))
 		var col := VoyagerSelectLayout.team_color(t)
 		var now := ""
 		if t in _banning_teams(net.draft_state):
-			now = "  [color=#%s]· banning now[/color]" % VoyagerSelectLayout.GOLD.to_html(false)
-		parts.append("[b][color=#%s]%s bans[/color][/b]  %s%s" % [col.to_html(false), Game.team_name(t),
-			"   ".join(names) if not names.is_empty() else "none", now])
+			now = "  [color=#%s]· Banning Now[/color]" % VoyagerSelectLayout.GOLD.to_html(false)
+		parts.append("[b][color=#%s]%s Bans[/color][/b]  %s%s" % [col.to_html(false), Game.team_name(t),
+			"   ".join(names) if not names.is_empty() else "None", now])
 	_bans.text = "[center]%s[/center]" % "          ".join(parts)
 
 
@@ -1724,7 +1724,7 @@ func _draw_reserves() -> void:
 		var secs := ceili(float(_reserve_left[t]))
 		var clock := "%d:%02d" % [secs / 60, secs % 60]
 		if t == using:
-			clock = "[color=#%s]%s in use[/color]" % [VoyagerSelectLayout.GOLD.to_html(false), clock]
+			clock = "[color=#%s]%s In Use[/color]" % [VoyagerSelectLayout.GOLD.to_html(false), clock]
 		parts.append("%s %s" % [_team_bb(t, _team_title(t)), clock])
 	_reserve_line.text = "Reserve    %s" % "      ".join(parts)
 

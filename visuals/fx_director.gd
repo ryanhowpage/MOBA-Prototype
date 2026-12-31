@@ -35,8 +35,8 @@ const POSITIONAL_SOUNDS := ["ward_place", "ward_destroyed", "hit", "hit_champion
 ## Jungle monsters send their death (the puppet just leaves the snapshot),
 ## spawn and aggro the same way, with their model id ("mid") so the client's
 ## effects and sounds match the creature.
-## The camp monsters' own moves go the same way: the Raider pack's frenzy,
-## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
+## The camp monsters' own moves go the same way: the Raider Pack's frenzy,
+## the Sentinel's pulse, a Scrap Scout's scatter and the Overclock buff.
 ## cell_stored: a cleared major camp's relay cell rises as its team stores it.
 ## belt_stop: Oort's belt stopped a basic attack, so its drawn copy mustn't land.
 const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
@@ -182,7 +182,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["monster"] = true
 		ev["r"] = float(info.get("r", 0.0))
 	if kind == "relic":
-		# Relay gate relic cues (visuals/relic_fx.gd): relic id, cue, other unit, radius.
+		# Relay Gate relic cues (visuals/relic_fx.gd): relic id, cue, other unit, radius.
 		var rr = info.get("relic")
 		ev["rid"] = rr.id if rr is RelicData else str(info.get("rid", ""))
 		ev["rk"] = str(info.get("cue", ""))

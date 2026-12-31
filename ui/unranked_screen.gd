@@ -31,7 +31,7 @@ func party_hint() -> String:
 func _show_state() -> void:
 	super._show_state()
 	if is_inside_tree():
-		_subtitle.text = "Bots fill in after %s" % RankedClient.long_wait(float(client.unranked().get("bots_after", 180))) if client.available(mode) else ""
+		_subtitle.text = "Bots Fill In After %s" % Social.title_case(RankedClient.long_wait(float(client.unranked().get("bots_after", 180)))) if client.available(mode) else ""
 
 
 func _searching() -> int:

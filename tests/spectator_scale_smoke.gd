@@ -8,7 +8,7 @@ class ResultsProbe extends PostGameScreen:
 	var footer := ""
 
 	func _text(_font: Font, _at: Vector2, text: String, _fs: int, _col: Color, _align := HORIZONTAL_ALIGNMENT_LEFT, _width := -1.0) -> void:
-		if "items and spells" in text:
+		if "Items And Spells" in text:
 			footer = text
 
 

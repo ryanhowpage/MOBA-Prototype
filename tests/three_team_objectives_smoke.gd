@@ -2,7 +2,7 @@ extends Node
 ## Headless test for the 3v3v3 objectives (step 4). Run from the project folder:
 ##   godot --headless --path . res://tests/three_team_objectives_smoke.tscn
 ## Starts a 3v3v3 match with bots off and checks: no Salvage drones and no
-## Relay gate, base teleport and pool items still open on schedule, lanes and
+## Relay Gate, base teleport and pool items still open on schedule, lanes and
 ## camps pay the Delta's higher gold; a destroyed tower
 ## leaves a ruin any team can take; a team's base teleport reaches ruins it
 ## holds on both of its lanes; a team's one major camp drops a Power Cell and
@@ -58,7 +58,7 @@ func _run() -> void:
 	var pits: Dictionary = Game.map_info["pits"]
 	_check(ts != null and Game.pool != null, "3v3v3 has team systems and a team pool")
 
-	print("\n== No Salvage drones or Relay gate on The Delta")
+	print("\n== No Salvage drones or Relay Gate on The Delta")
 	_check(not ts.drones_on and ts.drone_timer == INF and not pits.has("pockets"), "drones are off: no pack is scheduled and there are no pockets")
 	_check(ts.gate_state == "off" and ts.arena == null and not pits.has("relay"), "The Delta has no Leviathan")
 	_check(not pits.has("hauler") and not ts.hauler_unlocked, "The Delta has no Salvage Hauler")

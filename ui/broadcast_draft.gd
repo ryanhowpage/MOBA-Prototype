@@ -216,7 +216,7 @@ func steps() -> Dictionary:
 func _label_text(l: Array) -> String:
 	match str(l[0]):
 		"first":
-			return "First pick"
+			return "First Pick"
 		"ban":
 			return "Bans %d" % int(l[1])
 	return "Picks %d" % int(l[1])
@@ -226,12 +226,12 @@ func _label_text(l: Array) -> String:
 func phase_line() -> String:
 	var phase := str(state.get("phase", ""))
 	if phase == Draft.PHASE_FINAL or phase == Draft.PHASE_DONE:
-		return "Draft complete"
+		return "Draft Complete"
 	if phase == Draft.PHASE_WAITING or phase == "":
-		return "Draft starting"
+		return "Draft Starting"
 	var t := _acting_team()
 	if phase == Draft.PHASE_BAN:
-		return "All teams ban" if t < 0 else "%s · Ban" % team_name(t)
+		return "All Teams Ban" if t < 0 else "%s · Ban" % team_name(t)
 	if t < 0:
 		return "Picking"
 	var rows: Array = state.get("teams", [])
@@ -239,7 +239,7 @@ func phase_line() -> String:
 	for seat in rows[t]:
 		if str(seat.get("pick", "")) != "":
 			done += 1
-	return "%s · Pick %d of %d" % [team_name(t), mini(done + 1, rows[t].size()), rows[t].size()]
+	return "%s · Pick %d Of %d" % [team_name(t), mini(done + 1, rows[t].size()), rows[t].size()]
 
 
 func _seat_now(team: int, seat: int) -> bool:
@@ -364,7 +364,7 @@ func _reserve_bar(at: Vector2, w: float, team: int) -> void:
 	var full := maxf(1.0, _reserve_full())
 	var r := reserve_now(team)
 	var active := _reserve_counts(team) and time_now() <= 0.0 and r > 0.0
-	_text(at + Vector2(0, 14), "In reserve" if active else "Reserve", 13, GOLD if active else MUT, w / 2.0)
+	_text(at + Vector2(0, 14), "In Reserve" if active else "Reserve", 13, GOLD if active else MUT, w / 2.0)
 	_text(at + Vector2(w / 2.0, 14), clock(r), 16, TXT, w / 2.0, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	draw_rect(Rect2(at + Vector2(0, 22), Vector2(w, 6)), DarkRelay.HULL)
 	draw_rect(Rect2(at + Vector2(0, 22), Vector2(w * clampf(r / full, 0.0, 1.0), 6)), GOLD if active else col)
@@ -417,7 +417,7 @@ func _draw_two() -> void:
 		var wins: Array = comp.get("series_wins", [0, 0, 0])
 		_text(Vector2(cx - 220, y + 50), str(wins[0]), 56, Game.team_color(0), 120, HORIZONTAL_ALIGNMENT_RIGHT, true)
 		_text(Vector2(cx - 100, y + 22), "GAME %d" % (int(comp.get("games", 0)) + 1), 13, MUT, 200, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(Vector2(cx - 100, y + 46), "Best of %d" % series, 20, MUT, 200, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(cx - 100, y + 46), "Best Of %d" % series, 20, MUT, 200, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(Vector2(cx + 100, y + 50), str(wins[1]), 56, Game.team_color(1), 120, HORIZONTAL_ALIGNMENT_LEFT, true)
 		y += 76.0
 	var tournament: bool = state.get("tournament", false)
@@ -452,7 +452,7 @@ func _draw_two() -> void:
 	if cam_bottom - y > 80.0:
 		var cam := Rect2(cx - 420, y, 840, cam_bottom - y)
 		_dashed(cam, LINE)
-		_text(Vector2(cam.position.x, cam.get_center().y + 6), "Caster cam", 18, MUT, cam.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(cam.position.x, cam.get_center().y + 6), "Caster Cam", 18, MUT, cam.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	if not locks.is_empty():
 		_fearless(Rect2(40, 806, CANVAS.x - 80, 234), locks)
 
@@ -482,7 +482,7 @@ func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> 
 	var w := 460.0
 	draw_rect(Rect2(at, Vector2(w, 8)), col)
 	var al := HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
-	var sub := ("%s side" % Game.side_name(team)).to_upper()
+	var sub := ("%s Side" % Game.side_name(team)).to_upper()
 	_text(at + Vector2(0, 34), sub, 13, col, w, al, true)
 	_text(at + Vector2(0, 74), team_name(team), 40, TXT, w, al, true)
 	var rows: Array = state.teams[team]
@@ -506,7 +506,7 @@ func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> 
 			draw_rect(r, Color(0.102, 0.102, 0.078))
 			_frame(r, GOLD, 2.0)
 			_text(Vector2(pr.position.x, pr.get_center().y + 7), "PICKING", 18, GOLD, pr.size.x, HORIZONTAL_ALIGNMENT_CENTER, true)
-			_text(Vector2(tx, r.position.y + row_h * 0.45), "Hover hidden until lock-in", 14, MUT, tw, al)
+			_text(Vector2(tx, r.position.y + row_h * 0.45), "Hover Hidden Until Lock-In", 14, MUT, tw, al)
 			_text(Vector2(tx, r.position.y + row_h * 0.45 + 22), player, 14, col, tw, al)
 		else:
 			_dashed(r, LINE)
@@ -533,7 +533,7 @@ func _fearless(r: Rect2, locks: Dictionary) -> void:
 	for team: int in [0, 1]:
 		var x0 := r.position.x + 24 + team * (half + 40)
 		var y0 := r.position.y + 64
-		_text(Vector2(x0, y0 + 14), "%s · locked for this series" % team_name(team), 13, Game.team_color(team), half, HORIZONTAL_ALIGNMENT_LEFT, true)
+		_text(Vector2(x0, y0 + 14), "%s · Locked For This Series" % team_name(team), 13, Game.team_color(team), half, HORIZONTAL_ALIGNMENT_LEFT, true)
 		var list: Array = locks.get(team, [])
 		for i in mini(list.size(), 20):
 			var c := _champ(list[i])
@@ -554,13 +554,13 @@ func _draw_three() -> void:
 	_logo(Vector2(40, 28), subtitle)
 	var t := _acting_team()
 	var phase := str(state.get("phase", ""))
-	_text(Vector2(CANVAS.x - 760, 46), ("Pick phase" if phase == Draft.PHASE_PICK else "Ban phase" if phase == Draft.PHASE_BAN else "Draft").to_upper(), 14, MUT, 400, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(CANVAS.x - 760, 46), ("Pick Phase" if phase == Draft.PHASE_PICK else "Ban Phase" if phase == Draft.PHASE_BAN else "Draft").to_upper(), 14, MUT, 400, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(Vector2(CANVAS.x - 1320, 80), phase_line(), 32, Game.team_color(t) if t >= 0 else TXT, 960, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	_timer_box(Rect2(CANVAS.x - 340, 18, 140, 72), "TURN", MUT)
 	var tournament: bool = state.get("tournament", false)
-	_text(Vector2(CANVAS.x - 186, 44), "Picks %ds · bans %ds" % [_rule("tournament_pick_time", 65), _rule("tournament_ban_time", 30)] if tournament else "Standard draft", 13, MUT, 160)
+	_text(Vector2(CANVAS.x - 186, 44), "Picks %ds · Bans %ds" % [_rule("tournament_pick_time", 65), _rule("tournament_ban_time", 30)] if tournament else "Standard Draft", 13, MUT, 160)
 	if tournament:
-		_text(Vector2(CANVAS.x - 186, 64), "%ds reserve per team" % roundi(_reserve_full()), 13, MUT, 160)
+		_text(Vector2(CANVAS.x - 186, 64), "%ds Reserve Per Team" % roundi(_reserve_full()), 13, MUT, 160)
 	_track(cx, 128, 40, 6, 18, true)
 	# Middle: caster cams around the rules note (or the pause banner).
 	var mid := Rect2(40, 230, CANVAS.x - 80, 330)
@@ -571,7 +571,7 @@ func _draw_three() -> void:
 	for cam in [] if with_obs else [Rect2(mid.position, Vector2(panel.position.x - 24 - mid.position.x, mid.size.y)),
 			Rect2(panel.end.x + 24, mid.position.y, mid.end.x - panel.end.x - 24, mid.size.y)]:
 		_dashed(cam, LINE)
-		_text(Vector2(cam.position.x, cam.get_center().y + 6), "Caster cam", 18, MUT, cam.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(cam.position.x, cam.get_center().y + 6), "Caster Cam", 18, MUT, cam.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_rect(panel, PANEL)
 	_frame(panel, LINE)
 	_text(panel.position + Vector2(28, 40), "HOW THIS DRAFT WORKS", 13, MUT, -1, HORIZONTAL_ALIGNMENT_LEFT, true)
@@ -643,7 +643,7 @@ func _delta_team(team: int, r: Rect2, tournament: bool) -> void:
 			draw_rect(card, Color(0.102, 0.102, 0.078))
 			_frame(card, GOLD, 2.0)
 			_text(Vector2(card.position.x, card.get_center().y - 10), "PICKING", 22, GOLD, cw, HORIZONTAL_ALIGNMENT_CENTER, true)
-			_text(Vector2(card.position.x, card.get_center().y + 16), "Hover hidden until lock-in", 13, MUT, cw, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(Vector2(card.position.x, card.get_center().y + 16), "Hover Hidden Until Lock-In", 13, MUT, cw, HORIZONTAL_ALIGNMENT_CENTER)
 			_text(Vector2(card.position.x, card.get_center().y + 38), player, 13, col, cw, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_dashed(card, LINE)

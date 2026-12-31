@@ -164,7 +164,7 @@ func _run() -> void:
 	for m in camp.monsters:
 		if is_instance_valid(m) and m.alive:
 			m.take_damage(99999.0, player)
-	# Bot routes can leave different minor camps untouched. Scrap scouts have
+	# Bot routes can leave different minor camps untouched. Scrap Scouts have
 	# a shorter respawn. Check the exact delay before the next frame ticks it.
 	var delay := camp.time_to_spawn()
 	_check(not camp.is_alive() and delay > 0.0 and is_equal_approx(delay, camp.data.respawn_seconds),

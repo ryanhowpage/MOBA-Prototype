@@ -18,7 +18,7 @@ func _start() -> void:
 	get_tree().current_scene = null
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
-	Game.picked_team_size = 5  # Relay Prime: the Relay gate and relics
+	Game.picked_team_size = 5  # Relay Prime: the Relay Gate and relics
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(30)
 	var hud: Hud = get_tree().root.find_children("*", "Hud", true, false)[0]

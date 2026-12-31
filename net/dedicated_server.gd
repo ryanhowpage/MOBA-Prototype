@@ -210,7 +210,7 @@ signal disconnected
 ## 55: "afterimage" units (Redshift) and FLAGS2 "nightmarked" (Sable) and
 ##     "magnetized" (Ferrite).
 ## 56: The Delta's capture reactor: "reactor" in the player's private state
-##     (CaptureReactor.state_dict); no Salvage drones or Relay gate there.
+##     (CaptureReactor.state_dict); no Salvage drones or Relay Gate there.
 ## 57: "bonds" in the player's own state: their pair synergies as
 ##     Synergies.hud_rows (on, combo hits, stats while on) for the HUD.
 ## 58: Lyra renamed to Cadence: her champion id, model, fx and sound keys are
@@ -2878,7 +2878,7 @@ func _take_control(peer_id: int) -> void:
 	# Set once, at the start: a Voyager never changes looks mid-match.
 	if not champ.has_meta("skin") and champ.data != null:
 		champ.set_meta("skin", p.get("progress", {}).get("skins", {}).get(champ.data.resource_path.get_file().get_basename(), ""))
-	# A person picks their own relic after a Relay gate win (Relics.award).
+	# A person picks their own relic after a Relay Gate win (Relics.award).
 	champ.set_meta("human_peer", peer_id)
 	if _match_id != "":
 		_note_person(p, champ)
@@ -6399,7 +6399,7 @@ func rpc_relic_active() -> void:
 
 
 ## Picks relic `index` from the loadout during the pick window after a
-## first Relay gate win.
+## first Relay Gate win.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_pick_relic(index: int) -> void:
 	if _orders != null:

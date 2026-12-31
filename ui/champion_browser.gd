@@ -836,7 +836,7 @@ func _layout() -> void:
 		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB if big else DarkRelay.FS_BODY)
 	_search.add_theme_font_size_override("font_size", DarkRelay.FS_SUB if big else DarkRelay.FS_BODY)
 	_search.custom_minimum_size.x = clampf(size.x * 0.23, 180.0, 370.0)
-	_search.placeholder_text = "Search Voyagers, abilities or factions" if _search.custom_minimum_size.x >= 350.0 else "Search Voyagers"
+	_search.placeholder_text = "Search Voyagers, Abilities Or Factions" if _search.custom_minimum_size.x >= 350.0 else "Search Voyagers"
 	_open.custom_minimum_size = Vector2(230, 60) if big else Vector2(180, 56)
 	_to_page.custom_minimum_size = Vector2(260, 60) if big else Vector2(190, 56)
 	_to_page.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if big else DarkRelay.FS_SUB)
@@ -1258,7 +1258,7 @@ static func _next_free() -> String:
 	if left <= 0.0:
 		return ""
 	var days := ceili(left / 86400.0)
-	return "New ones in %d days" % days if days > 1 else "New ones within a day"
+	return "New Ones In %d Days" % days if days > 1 else "New Ones Within A Day"
 
 
 func _show_own() -> void:

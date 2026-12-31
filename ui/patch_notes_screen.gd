@@ -68,7 +68,7 @@ func _ready() -> void:
 	if not beta.is_empty():
 		_section("DEV BUILD", COL_BETA)
 		_add_entries(beta, "beta")
-		_section("Main game", DarkRelay.UI_LINE)
+		_section("Main Game", DarkRelay.UI_LINE)
 	_add_entries(main, "main")
 	if beta.is_empty() and main.is_empty():
 		_list.add_child(DarkRelay.label("No patch notes in this build.", DarkRelay.FS_SUB, COL_DIM))
@@ -205,10 +205,10 @@ func _build_rail(parent: Control) -> void:
 	var title := DarkRelay.title_label("Patch Notes", DarkRelay.FS_DISPLAY)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	var build := DarkRelay.label("This build: %s" % BuildInfo.player_label(), DarkRelay.FS_SMALL, COL_DIM)
+	var build := DarkRelay.label("This Build: %s" % BuildInfo.player_label(), DarkRelay.FS_SMALL, COL_DIM)
 	build.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(build)
-	col.add_child(DarkRelay.label("Up / Down to change day", DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+	col.add_child(DarkRelay.label("Up / Down To Change Day", DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 	_nav_scroll = ScrollContainer.new()
 	_nav_scroll.name = "Days"
 	_nav_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -386,7 +386,7 @@ func _day_card(card: Dictionary) -> Button:
 	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(big)
 	var n := _change_count(card.sections)
-	var line := "%s%s · %d change%s" % [(nice_date(card.date) + " · ") if patch != "" else "", "DEV" if card.section == "beta" else "Main", n, "" if n == 1 else "s"]
+	var line := "%s%s · %d Change%s" % [(nice_date(card.date) + " · ") if patch != "" else "", "DEV" if card.section == "beta" else "Main", n, "" if n == 1 else "s"]
 	var small := DarkRelay.label(line, DarkRelay.FS_SMALL, COL_DIM)
 	small.clip_text = true
 	small.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -584,7 +584,7 @@ func _show_hero(card: Dictionary) -> void:
 	var featured: ChampionData = faces[0] if not faces.is_empty() else _first_named(sections)
 	_splash.texture = AbilityIcons.splash(featured) if featured != null else null
 	var patch := _patch_of(card.entries)
-	_hero_kicker.text = ("DEV build" if card.section == "beta" else "Main game").to_upper()
+	_hero_kicker.text = ("DEV Build" if card.section == "beta" else "Main Game").to_upper()
 	_hero_title.text = ("Patch " + patch) if patch != "" else nice_date(card.date)
 	# Released patches name what they touch; DEV days carry a summary title.
 	var titles: Array = []

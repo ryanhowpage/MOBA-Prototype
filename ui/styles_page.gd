@@ -72,7 +72,7 @@ func _show_styles(state: Dictionary) -> void:
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", DarkRelay.SP_2)
 		head.add_child(DarkRelay.title_label(HEADS[kind], DarkRelay.FS_SUB))
-		head.add_child(DarkRelay.label("%d of %d" % [known.filter(func(id: String) -> bool: return id in mine.owned).size(), known.size()], DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+		head.add_child(DarkRelay.label("%d Of %d" % [known.filter(func(id: String) -> bool: return id in mine.owned).size(), known.size()], DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 		_styles.add_child(head)
 		var about := _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 		about.text = ABOUT[kind]

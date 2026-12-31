@@ -1,6 +1,6 @@
 class_name RelicData
 extends Resource
-## A relic won at the Relay gate (5v5). One per champion class, but any
+## A relic won at the Relay Gate (5v5). One per champion class, but any
 ## player may pick any relic. Before the match each player chooses 3 as their
 ## loadout; on a win they pick 1 of those, and later wins upgrade it (tier 1
 ## to 3). Files live in data/relics/; effects are in core/relics.gd, keyed by

@@ -1,8 +1,8 @@
 class_name CampFx
 extends Node
-## Effects for the Relay Prime jungle camps (Overclock Sentinel, Raider pack,
-## Scrap scouts): a monster's attack, hit, spawn and aggro, the Sentinel's
-## Overclock pulse, a Scrap scout's scatter dash and the Overclock buff
+## Effects for the Relay Prime jungle camps (Overclock Sentinel, Raider Pack,
+## Scrap Scouts): a monster's attack, hit, spawn and aggro, the Sentinel's
+## Overclock pulse, a Scrap Scout's scatter dash and the Overclock buff
 ## landing on a Voyager. Presentation only; the looks live in
 ## visuals/npc_fx.gd and the sounds in core/audio.gd (play_monster).
 ##

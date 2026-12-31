@@ -15,7 +15,7 @@ extends RefCounted
 ## objective or calldown never reads as one team's.
 
 ## Objectives (Reactor, Spire Beacon, Relay arena edge): weathered ancient
-## alloy, the Relay gate's look.
+## alloy, the Relay Gate's look.
 const OBJECTIVE := NpcLook.RELAY_GATE
 ## Small team gear (beacons, buoys, probes, pods, walker, dummies): the pale
 ## station ceramic of the structures.

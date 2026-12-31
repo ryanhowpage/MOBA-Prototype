@@ -50,7 +50,7 @@ func run() -> void:
 		check(false, "our champion never arrived")
 		return finish()
 	check(Game.map_id == MatchSetup.MAP_PRIME,
-		"playing a Relay gate map (%s)" % Game.map_id)
+		"playing a Relay Gate map (%s)" % Game.map_id)
 	await _check_arena()
 	finish()
 

@@ -230,7 +230,7 @@ func _ready() -> void:
 	_anchor(_objectives, 0.0, 0.0, 0.0, 0.0, 16, 8, 16 + ObjectiveTimersPanel.WIDTH, 144)
 	if Game.map_info.has("koi"):
 		_river_current = Label.new()
-		_river_current.text = "≋  River Current   +30% move speed"
+		_river_current.text = "≋  River Current   +30% Move Speed"
 		_river_current.modulate = Color("cdb4ff")
 		_river_current.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_river_current.visible = false
@@ -504,7 +504,7 @@ func _refresh_help_text() -> void:
 	if _basics_tween != null:
 		_help.text = _keep_hints_whole([
 			"Basics   Right-Click: Move / Attack",
-			"%s: Abilities   %s: Learn a Rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
+			"%s: Abilities   %s: Learn A Rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
 					_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
 			"%s: Shop   %s: Recall" % [_k("toggle_shop"), _k("recall")],
 		])

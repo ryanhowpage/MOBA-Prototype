@@ -280,7 +280,7 @@ func _run(size: int) -> void:
 	var tip := ""
 	if not pg._row_rects.is_empty():
 		tip = pg.get_tooltip((pg._row_rects[0][0] as Rect2).get_center())
-	_check("Damage to Voyagers" in tip and "kinetic" in tip and "MVP score" in tip, "hovering a row shows its breakdown")
+	_check("Damage To Voyagers" in tip and "kinetic" in tip and "MVP score" in tip, "hovering a row shows its breakdown")
 	await _check_gold(pg)
 	Input.action_press("scoreboard")
 	await _frames(2)

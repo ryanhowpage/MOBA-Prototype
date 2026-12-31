@@ -24,7 +24,7 @@ static func spawn_offset(fountain: Vector3, along: float) -> Vector3:
 
 func configure(t: int) -> void:
 	team = t
-	unit_name = "Fountain turret"
+	unit_name = "Fountain Turret"
 	is_structure = true
 	targetable = false
 	sight_radius = RULES.fountain_turret_range + 1.0

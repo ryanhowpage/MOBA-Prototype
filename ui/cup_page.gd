@@ -302,7 +302,7 @@ static func teams(page: Dictionary, m: Dictionary) -> Array:
 			if names[i] == "":
 				names[i] = EventFeed.SLOTS[id][mini(i, 1)]
 	elif names.is_empty() or "" in names:
-		names = ["Teams set by the standings"]
+		names = ["Teams Set By The Standings"]
 	return names
 
 
@@ -317,5 +317,5 @@ static func score(m: Dictionary) -> String:
 			var tally: Array = m.wins.map(func(n: Variant) -> int: return int(n))
 			tally.sort()
 			tally.reverse()
-			return ("%s won" % won if won != "" else "Finished") + (" %d to %d" % [tally[0], tally[1]] if wins != "" and tally.size() == 2 else "")
-	return "Not started"
+			return ("%s Won" % won if won != "" else "Finished") + (" %d To %d" % [tally[0], tally[1]] if wins != "" and tally.size() == 2 else "")
+	return "Not Started"

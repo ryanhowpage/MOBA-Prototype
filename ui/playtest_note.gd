@@ -61,7 +61,7 @@ func is_open() -> bool:
 ## Opens the box with the screenshot taken as the key was pressed (may be empty).
 func open(jpg: PackedByteArray) -> void:
 	_jpg = jpg
-	_shot_label.text = "screenshot taken" if not jpg.is_empty() else "no screenshot"
+	_shot_label.text = "Screenshot Taken" if not jpg.is_empty() else "No Screenshot"
 	line.text = ""
 	visible = true
 	line.grab_focus()

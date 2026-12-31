@@ -1,6 +1,6 @@
 class_name RelayBeast
 extends Monster
-## The creature at the Relay gate pit (objective B, 5v5). Fixed health
+## The creature at the Relay Gate pit (objective B, 5v5). Fixed health
 ## whoever comes. It fights the nearest champion of either team, and every
 ## few seconds slams: a ring shows on the ground for a moment (the wind-up),
 ## then everyone inside it takes damage. Whichever team lands the killing
@@ -39,7 +39,7 @@ func configure_beast(r: TeamRules) -> void:
 	rules = r
 	team = Game.TEAM_NEUTRAL
 	is_monster = true
-	unit_name = "Relay leviathan"
+	unit_name = "Relay Leviathan"
 	_model_id = "relay_beast"  # death burst (Monster._on_death)
 	max_hp = r.beast_hp
 	hp = max_hp

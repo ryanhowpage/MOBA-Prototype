@@ -99,7 +99,7 @@ func _run() -> void:
 	await _shot("cup-upper.png")
 	cup._pick("Lower Bracket")
 	words = _text(cup.rows)
-	_check(words.contains("Lower Semifinal") and words.contains("Lower Round 2 winner"), "teams not known yet say where they come from (%s)" % words)
+	_check(words.contains("Lower Semifinal") and words.contains("Lower Round 2 Winner"), "teams not known yet say where they come from (%s)" % words)
 	await _shot("cup-lower.png")
 	cup._pick("Round 4")
 	_check(_text(cup.rows).contains("Round 4, Lobby A") and cup.rows.find_children("*", "Button", true, false).size() == 4, "a round shows its four lobbies")

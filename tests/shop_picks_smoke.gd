@@ -266,7 +266,7 @@ func _run() -> void:
 				"owned parts are subtracted (%s +%s)" % [label, change.get(field, 0.0)])
 		shop._select(target, -1)
 		await _frames(2)
-		_check(shop._d_preview.visible and shop._d_preview.text.begins_with("After buying:"), "the details show the preview")
+		_check(shop._d_preview.visible and shop._d_preview.text.begins_with("After Buying:"), "the details show the preview")
 		var stats := shop.selected.stat_text().split(", ", false)
 		var boxes := shop._d_stats.get_children().map(func(l: Label) -> String: return l.text)
 		_check(boxes == Array(stats), "every stat has its own box: %s" % [boxes])
@@ -276,7 +276,7 @@ func _run() -> void:
 		_check(cut.is_empty(), "no item name is cut off: %s" % [cut.map(func(t: Dictionary) -> String: return t["name"].text)])
 		var tile: Button = shop._tiles[target.id]["button"]
 		tile.mouse_entered.emit()
-		_check(tile.tooltip_text.contains("After buying:"), "hovering a tile adds the preview to its tooltip")
+		_check(tile.tooltip_text.contains("After Buying:"), "hovering a tile adds the preview to its tooltip")
 		await _shot("5_stat_preview.png")
 		_check(shop.preview_lines(part).is_empty() == false, "an unowned part still previews")
 	# Health with an item max health % already held: preview matches the real buy.
