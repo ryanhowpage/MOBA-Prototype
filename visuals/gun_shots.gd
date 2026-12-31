@@ -337,7 +337,9 @@ static func fit(look: Node3D, shooter: Variant) -> void:
 			n.scale_amount_max *= halo
 			n.emission_sphere_radius *= halo
 		elif n is MeshInstance3D and n.mesh is QuadMesh:
-			n.scale *= halo
+			# The wake sits round the nose, wherever that is now.
+			n.scale *= maxf(halo, 0.5)
+			n.position *= sqrt(k)
 		elif n is Node3D:
 			n.transform = Transform3D(Basis.from_scale(Vector3(k, k, sqrt(k))), Vector3.ZERO) * n.transform
 
