@@ -45,6 +45,7 @@
 			"The Featured page of the Shop shows its main skin as a live 3D model instead of a blurry picture.",
 			"The Spire's drawing in the menu now shows the new map.",
 			"The Settings window keeps one size when you switch tabs.",
+			"Replays: Oort's ice shards no longer disappear when you jump to another moment in a replay. This also fixes Top Plays and the instant replays on a broadcast.",
 			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same.",
 			"Performance: The minimap and your Voyager's panel redraw only the parts that changed, and look the same.",
 			"Performance: The match server spends less time on monsters, towers and other structures.",
