@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-HALF = {"prime": 84.0, "delta": 84.0, "spire": 84.0}
+HALF = {"prime": 84.0, "delta": 84.0, "spire": 72.0}
 N = 1024
 WAYS = 16
 REACH = 7.0      # meters a wall can darken

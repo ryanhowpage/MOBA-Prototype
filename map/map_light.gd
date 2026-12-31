@@ -13,7 +13,7 @@ extends RefCounted
 ## usual amount. Without a picture nothing changes.
 
 ## Meters from the middle to the picture's edge.
-const HALF := {"prime": 84.0, "delta": 84.0, "spire": 84.0}
+const HALF := {"prime": 84.0, "delta": 84.0, "spire": 72.0}
 
 const GLSL := """
 uniform sampler2D map_light : filter_linear_mipmap, repeat_disable, hint_default_transparent;
