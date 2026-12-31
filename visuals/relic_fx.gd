@@ -1,6 +1,6 @@
 class_name RelicFx
 extends RefCounted
-## Visual cues for Relay gate relics (core/relics.gd), in each relic's own
+## Visual cues for Relay Gate relics (core/relics.gd), in each relic's own
 ## color. Every relic effect sends one Game.fx "relic" event with info
 ## {relic, cue, target, r}; FxDirector.describe packs it as rid (relic id),
 ## rk (cue), tgt and r, so online clients draw the same as offline.

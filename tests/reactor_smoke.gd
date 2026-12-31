@@ -91,7 +91,7 @@ func _run() -> void:
 	var before: float = r.charge[Game.TEAM_BLUE]
 	r.tick(5.0)
 	_check(r.present.size() == 2 and absf(r.charge[Game.TEAM_BLUE] - before) < 0.01 and r.charge[Game.TEAM_RED] == 0.0, "blue and red in the ring: nobody charges")
-	_check(r.status_text().contains("contested"), "the label says contested")
+	_check(r.status_text().contains("Contested"), "the label says contested")
 
 	print("\n== Leaks")
 	_place(ts, [])

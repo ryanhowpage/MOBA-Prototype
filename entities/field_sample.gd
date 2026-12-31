@@ -33,7 +33,7 @@ static func drop(champ, radius: float) -> FieldSample:
 
 
 ## A random spot on the map within `radius` of `center`, clear of rocks and
-## walls, out of the Relay gate arena.
+## walls, out of the Relay Gate arena.
 static func spot_near(center: Vector3, radius: float) -> Vector3:
 	var p := center
 	for i in 8:

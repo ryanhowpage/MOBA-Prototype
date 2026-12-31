@@ -1,6 +1,6 @@
 class_name RelicPicker
 extends PanelContainer
-## 5v5: after your team's first Relay gate win, offers the 3 relics of your
+## 5v5: after your team's first Relay Gate win, offers the 3 relics of your
 ## loadout, each with its icon, to pick one (click it). If you don't pick in time the first is
 ## chosen for you. Hidden otherwise. Picking goes through
 ## Champion.order_pick_relic.

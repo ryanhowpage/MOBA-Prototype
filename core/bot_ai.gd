@@ -16,7 +16,7 @@ extends Node
 ## sides near a spot, towers included), so it trades, goes all in, stays or
 ## backs off by how the whole fight looks, not just its own health. With its
 ## team (BotTeamPlan) it groups for the neutral objectives: the Salvage
-## drones, the Relay gate and its major camps, and fights the enemy team
+## drones, the Relay Gate and its major camps, and fights the enemy team
 ## there while the odds allow. The numbers live in data/bot_tuning.tres.
 ##
 ## It listens to its team's pings (core/pings.gd, data/ping_rules.tres): the
@@ -5474,7 +5474,7 @@ func _edge_timeout(plan: BotTeamPlan) -> bool:
 
 
 ## Plays its part in the team's objective call (BotTeamPlan): walks to the
-## Salvage pit, Relay gate or a major camp under attack, fights the enemy
+## Salvage pit, Relay Gate or a major camp under attack, fights the enemy
 ## team there while the odds allow (its team backs off when they don't),
 ## and otherwise takes the objective. Returns true while it is busy with it.
 func _try_objective(hp_ratio: float) -> bool:
@@ -5949,7 +5949,7 @@ func _do_drones(plan: BotTeamPlan) -> bool:
 	return true
 
 
-## The Relay gate: gathers its group there and goes in together; once a
+## The Relay Gate: gathers its group there and goes in together; once a
 ## fight is running, follows its team (or the enemy's) in.
 func _do_gate(plan: BotTeamPlan) -> bool:
 	var beast = Game.team_systems.beast

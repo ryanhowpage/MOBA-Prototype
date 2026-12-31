@@ -1,5 +1,5 @@
 extends Node
-## Headless test for the Raider pack camp. Run from the project folder:
+## Headless test for the Raider Pack camp. Run from the project folder:
 ##   godot --headless --path . res://tests/raider_camp_smoke.tscn
 ## Checks the camp data, that the camp spawns a captain and two raiders with
 ## their own model and animations (and that every other jungle model gets
@@ -47,7 +47,7 @@ func _run() -> void:
 	_check(d != null, "raider_pack_camp.tres loads")
 	if d == null:
 		return
-	_check(d.model_id == "raider" and d.display_name == "Raider pack", "it is the Raider pack (model %s)" % d.model_id)
+	_check(d.model_id == "raider" and d.display_name == "Raider Pack", "it is the Raider Pack (model %s)" % d.model_id)
 	_check(d.count == 3 and d.lead_scale > 1.0, "three raiders, the first one a bigger captain")
 	var minor: CampData = load("res://data/map/minor_camp.tres")
 	var pack_gold := d.gold * (d.count - 1 + d.lead_scale)
@@ -151,7 +151,7 @@ func _run() -> void:
 	var cw := preload("res://tests/client_world_fixture.gd").new()
 	add_child(cw)
 	var p = cw._make_unit({"kind": "monster", "team": Game.TEAM_NEUTRAL, "radius": captain.radius, "max_hp": captain.max_hp,
-		"name": "Raider pack", "model": "raider", "lead": true, "x": 0.0, "z": 0.0, "id": 1})
+		"name": "Raider Pack", "model": "raider", "lead": true, "x": 0.0, "z": 0.0, "id": 1})
 	_check(p is Monster and p.model_id() == "raider" and p.is_lead(), "a client puppet takes the Raider model")
 	if p is Node:
 		p.free()

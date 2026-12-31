@@ -241,11 +241,11 @@ func _process(delta: float) -> void:
 	if world != null:
 		_follow_panel.cooldowns = world.watch_cooldowns.get(following.get_meta("net_id", 0), {}) if following != null else {}
 		_objectives.rows = world.watch_objectives if not airing else []
-	var shot := "following " + _name_of(following) if following != null else "free camera"
+	var shot := "Following " + _name_of(following) if following != null else "Free Camera"
 	if director:
-		shot = "auto director" + (", " + _name_of(following) if following != null else "")
+		shot = "Auto Director" + (", " + _name_of(following) if following != null else "")
 	var delay := net.display_spectator_delay if net != null else 0.0
-	var delay_text := "off" if delay == 0.0 else "%s s" % str(delay).trim_suffix(".0")
+	var delay_text := "Off" if delay == 0.0 else "%s s" % str(delay).trim_suffix(".0")
 	_status.text = "Spectating   %s   Vision: %s   Delay: %s" % [shot, vision_label(), delay_text]
 	var half := _status.get_minimum_size().x * 0.5
 	_status.offset_left = -half
@@ -321,7 +321,7 @@ func help_text() -> String:
 	var first: String = k.call(Keybinds.SPECTATE_FOLLOW[0])
 	var last: String = k.call(Keybinds.SPECTATE_FOLLOW[Keybinds.SPECTATE_FOLLOW.size() - 1])
 	var pan := "/".join(["spectate_pan_up", "spectate_pan_left", "spectate_pan_down", "spectate_pan_right"].map(k))
-	return "%s-%s or click a row: follow   %s: free camera   %s: pan   Ctrl+Shift+wheel: zoom   %s: auto director   %s: vision   %s: gold graph   %s: hide HUD   %s: stream bar   %s: scoreboard   Esc opens the menu" % [
+	return "%s-%s Or Click A Row: Follow   %s: Free Camera   %s: Pan   Ctrl+Shift+Wheel: Zoom   %s: Auto Director   %s: Vision   %s: Gold Graph   %s: Hide HUD   %s: Stream Bar   %s: Scoreboard   Esc Opens The Menu" % [
 		first, last, k.call("spectate_free_camera"), pan, k.call("spectate_director"), k.call("spectate_vision"),
 		k.call("spectate_gold_graph"), k.call("spectate_hide_hud"), k.call("spectate_broadcast"), k.call("spectate_scoreboard")]
 
@@ -637,7 +637,7 @@ func cycle_vision() -> void:
 
 
 func vision_label() -> String:
-	return "all teams" if Game.spectate_team < 0 else Game.team_name(Game.spectate_team)
+	return "All Teams" if Game.spectate_team < 0 else Game.team_name(Game.spectate_team)
 
 
 ## A line in the kill feed (server notices, vision changes).
@@ -687,7 +687,7 @@ func _draw_graph() -> void:
 	box.bg_color.a = 0.84
 	_graph.draw_style_box(box, Rect2(Vector2.ZERO, GRAPH_SIZE))
 	var teams: Array = Scoreboard.display_teams()
-	var title := "Gold lead" if teams.size() == 2 else "Gold against the average"
+	var title := "Gold Lead" if teams.size() == 2 else "Gold Against The Average"
 	_graph.draw_string(font, Vector2(12, 20), title, HORIZONTAL_ALIGNMENT_LEFT, 200, 14, Color(1, 1, 1))
 	var lines := gold_lines()
 	var plot := Rect2(12, 30, GRAPH_SIZE.x - 24, GRAPH_SIZE.y - 42)

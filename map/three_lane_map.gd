@@ -4,7 +4,7 @@ extends RefCounted
 ## square with blue's base in the bottom-left corner and red's in the top-right,
 ## three lanes (top, middle, bottom) with a row of towers (three on Relay
 ## Prime) and a gate per team on each, two core towers and a core per base, a river from corner to corner
-## with the Salvage drone pit on one side and the Relay gate pit on the other,
+## with the Salvage drone pit on one side and the Relay Gate pit on the other,
 ## and four jungle quadrants of three minor camps and one major camp each.
 ##
 ##   (-z is up on screen)       red base
@@ -136,7 +136,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 			c.side = t
 			c.cell_kind = layout.major_camp_cells[i] if i < layout.major_camp_cells.size() else ""
 			camps.append(c)
-		# Extra camps (Overclock Sentinel, Raider pack, Scrap scouts) in the
+		# Extra camps (Overclock Sentinel, Raider Pack, Scrap Scouts) in the
 		# strips outside the old side lanes; a buff camp gives a timed buff.
 		for i in mini(layout.extra_camps.size(), layout.extra_camp_data.size()):
 			if layout.extra_camp_data[i] != null:
@@ -276,7 +276,7 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 
 
 ## An objective pit: a sunken hex pad with a glowing neutral rim and a label.
-## The Relay gate's pit (`relay`) gets the Relay floor (the same plate as the
+## The Relay Gate's pit (`relay`) gets the Relay floor (the same plate as the
 ## arena, see RelayArena.floor_material), the Salvage drones' pit a scrapyard
 ## floor (PrimeLook.salvage_material), and both a raised outer lip, so they
 ## never read as lane or jungle deck. All visual only: units walk over them.
@@ -344,7 +344,7 @@ static func _pit_lip(parent: Node3D, pos: Vector3, r: float, node_name: String) 
 	lip.mesh = ring
 	lip.position = pos + Vector3(0, 0.02, 0)
 	lip.scale.y = 0.45
-	# Lit Hull: the Relay gate's weathered alloy (visuals/npc_look.gd) with
+	# Lit Hull: the Relay Gate's weathered alloy (visuals/npc_look.gd) with
 	# an ink outline, not the old dark hull.
 	var lip_mat := ArtDirection.paint_mat(NpcLook.RELAY_GATE[1].lerp(NpcLook.RELAY_GATE[0], 0.45))
 	ArtDirection.add_ink(lip_mat, 0.03)

@@ -82,7 +82,7 @@ func _draw() -> void:
 	var score := "%d/%d/%d" % [champ.kills, champ.deaths, champ.assists]
 	draw_string(DarkRelay.display_font(), Vector2(16, 149), score, HORIZONTAL_ALIGNMENT_LEFT, 104, 18, DarkRelay.SIGNAL)
 	var items_x := SIZE.x - 14.0 - Inventory.ITEM_SLOTS * (ITEM + 4.0) + 4.0
-	draw_string(small, Vector2(100, 148), "%s gold" % Scoreboard.fmt_gold(Scoreboard.net_worth(champ)), HORIZONTAL_ALIGNMENT_LEFT, items_x - 104, 14, DarkRelay.GOLD)
+	draw_string(small, Vector2(100, 148), "%s Gold" % Scoreboard.fmt_gold(Scoreboard.net_worth(champ)), HORIZONTAL_ALIGNMENT_LEFT, items_x - 104, 14, DarkRelay.GOLD)
 	for slot in Inventory.ITEM_SLOTS:
 		_item(Rect2(items_x + slot * (ITEM + 4.0), 128, ITEM, ITEM), slot)
 	var bond_x := 16.0

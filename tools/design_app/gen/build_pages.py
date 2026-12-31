@@ -210,7 +210,12 @@ CHANGE_LABELS = {"n": "name", "st": "stats", "cls": "class", "r": "recipe", "t":
 def changed_fields(before, after):
     """Plain names of the fields that differ between LIVE and DEV, or None."""
     return [CHANGE_LABELS.get(key, key) for key in sorted(after)
-            if key != "s" and before.get(key) != after[key]] or None
+            if key != "s" and _folded(before.get(key)) != _folded(after[key])] or None
+
+
+def _folded(value):
+    """A field without its letter case: "+20 health" and "+20 Health" are the same stat."""
+    return json.dumps(value, sort_keys=True).lower()
 
 
 def build_creator_voyager(card, row):
@@ -232,7 +237,7 @@ def build_creator_voyager(card, row):
 
 def build_creator_items(items, rows, live_rows):
     """Bring the Build Creator's shop up to DEV: new items, stats, costs, text, recipes and class tags."""
-    colors = {label: color for card in items for _, label, color in card["st"]}
+    colors = {label.lower(): color for card in items for _, label, color in card["st"]}
     existing = {card["id"]: card for card in items}
     items[:] = [existing.get(ident) or dict(id=ident) for ident in rows]
     for card in items:
@@ -242,8 +247,8 @@ def build_creator_items(items, rows, live_rows):
         card["c"] = row["category"]
         card["st"] = []
         for value, label in row["st"]:
-            label = label.replace("heal and shield power", "heal & shield power")
-            card["st"].append([value, label, colors.get(label, "u")])
+            label = label.replace("Heal And Shield Power", "Heal & Shield Power").replace("heal and shield power", "heal & shield power")
+            card["st"].append([value, label, colors.get(label.lower(), "u")])
         card["act"] = row["act"]["cd"] if row["act"] else None
         card["noslot"] = row["ward"] or card["id"] == "forge_core"
         before = None if live_rows is None else live_rows.get(card["id"])

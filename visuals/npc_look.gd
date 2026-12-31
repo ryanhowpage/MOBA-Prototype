@@ -2,7 +2,7 @@ class_name NpcLook
 extends RefCounted
 ## The "Lit Hull" look (core/art_direction.gd) for everything that is not a
 ## Voyager: lane minions, jungle monsters, the Leviathan, Salvage Hauler and
-## drones, towers, gates, cores, fountain turrets, Jammers and the Relay gate.
+## drones, towers, gates, cores, fountain turrets, Jammers and the Relay Gate.
 ## Bodies get matte paint with surface detail and a dark ink outline instead
 ## of the old near-black hull with a glowing team edge; box parts get Soft
 ## rounding. Team color stays only as light: the lit ground ring under a
@@ -25,7 +25,7 @@ const MINION := [Color("98A1B3"), Color("373E4D"), 0.45, 0.05]
 const STRUCTURE := [Color("AEB4BF"), Color("3A404C"), 0.3, 0.035]
 ## A destroyed tower's stump: the station ceramic, scorched.
 const RUIN := [Color("5E5A58"), Color("242226"), 0.2, 0.035]
-## The Relay gate: weathered ancient alloy.
+## The Relay Gate: weathered ancient alloy.
 const RELAY_GATE := [Color("7E8696"), Color("2A2F3A"), 0.3, 0.035]
 ## Salvage drones and the Hauler: Kestrel-style industrial ochre, scuffed.
 const SALVAGE := [Color("A88A55"), Color("3B3632"), 0.2, 0.035]
@@ -33,7 +33,7 @@ const SALVAGE := [Color("A88A55"), Color("3B3632"), 0.2, 0.035]
 ## hues that stay clear of the team blue, red and green.
 const WILD := {
 	"minor_a": [Color("9C7458"), Color("3A2C28"), 0.45, 0.034],     # Shardback: rust shell
-	"minor_b": [Color("8A7AAE"), Color("3A3150"), 0.9, 0.05],       # Drift jelly: lilac bell
+	"minor_b": [Color("8A7AAE"), Color("3A3150"), 0.9, 0.05],       # Drift Jelly: lilac bell
 	"minor_c": [Color("8C8576"), Color("37332E"), 0.3, 0.05],       # Scrap hound: weathered scrap
 	"major": [Color("6E6488"), Color("2A2436"), 0.45, 0.035],       # Hollow warden: dusk violet
 	"prism_koi": [Color("D7D3E0"), Color("4A4560"), 0.9, 0.026],

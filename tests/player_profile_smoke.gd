@@ -179,7 +179,7 @@ func _check_lobby() -> void:
 					box = box.get_parent()
 				return box
 		return null
-	_click(seat.call("Ryan (you)"))
+	_click(seat.call("Ryan (You)"))
 	_click(seat.call("Guest"))
 	_check(Social._profile == null, "your own seat and a guest's open nothing")
 	_click(seat.call("Bix"))

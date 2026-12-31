@@ -96,7 +96,7 @@ func _side(rows: Array, games: int) -> void:
 		head(AT + 26, y + 38, 260, board[0], 28)
 		small(AT + 286, y + 38, WIDE - 312, "Picked %d+ Times" % least, 18, DarkRelay.TEXT_2, RIGHT)
 		if best.is_empty():
-			small(AT + 26, y + 180, WIDE - 52, "Nobody yet", 22, DarkRelay.TEXT_2, CENTER)
+			small(AT + 26, y + 180, WIDE - 52, "Nobody Yet", 22, DarkRelay.TEXT_2, CENTER)
 		for i in mini(best.size(), 3):
 			var mid := y + 110.0 + i * 82.0
 			_portrait(best[i].name, Rect2(AT + 26, mid - 32, 64, 64))
@@ -107,6 +107,6 @@ func _side(rows: Array, games: int) -> void:
 	var used := rows.filter(func(r: Dictionary) -> bool: return r.picks > 0).size()
 	head(AT + 26, y + 64, 200, str(used), 76, DarkRelay.GOLD)
 	small(AT + 170, y + 50, WIDE - 196, "Voyagers Picked", 26, DarkRelay.TRUE_TEXT)
-	small(AT + 170, y + 86, WIDE - 196, "out of %d" % maxi(_known.size(), used), 22)
+	small(AT + 170, y + 86, WIDE - 196, "Out Of %d" % maxi(_known.size(), used), 22)
 	draw_rect(Rect2(AT + 26, y + 124, WIDE - 52, 12), DarkRelay.VOID)
 	draw_rect(Rect2(AT + 26, y + 124, (WIDE - 52) * used / maxi(_known.size(), used), 12), DarkRelay.GOLD)

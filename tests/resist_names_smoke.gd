@@ -37,7 +37,7 @@ func _check_tooltips() -> void:
 	_check(vest.stat_text().contains("+20 Kinetic Resist"), "Flak Vest reads +20 Kinetic Resist (%s)" % vest.stat_text())
 	var weave := Shop.get_item("faraday_weave")
 	_check(weave.stat_text().contains("Energy Resist"), "Faraday Weave reads Energy Resist (%s)" % weave.stat_text())
-	_check(Shop.get_item("tungsten_slug").stat_text().contains("kinetic pen"), "Tungsten Slug reads kinetic pen")
+	_check(Shop.get_item("tungsten_slug").stat_text().contains("Kinetic Pen"), "Tungsten Slug reads kinetic pen")
 	for it in Shop.all_items():
 		var s: String = it.stat_text()
 		_check(_old_names(s).is_empty(), "%s tooltip has no old resist names" % it.display_name)

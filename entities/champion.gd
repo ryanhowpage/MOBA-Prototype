@@ -202,7 +202,7 @@ var synergy_stats := {}
 ## Short stat bonuses by name -> {"stats": {}, "until": match time} (relics).
 var timed_stats := {}
 
-## Relay gate relics (5v5, core/relics.gd). The 3 RelicData chosen before the
+## Relay Gate relics (5v5, core/relics.gd). The 3 RelicData chosen before the
 ## match, the one held (null until a win) and its tier (1-3).
 var relic_loadout: Array = []
 var relic = null
@@ -1736,7 +1736,7 @@ const JUNGLE_BASE_RADIUS := 16.0
 
 ## True when this champion stands in the jungle: off every lane (more than
 ## half the lane's width plus 1 m from its center line, the same test the
-## jungle bot smoke uses), outside every team's base and the Relay gate
+## jungle bot smoke uses), outside every team's base and the Relay Gate
 ## arena. Always false on a map without lanes.
 func in_jungle() -> bool:
 	if Game.lanes.is_empty():
@@ -3820,7 +3820,7 @@ func start_phase(seconds: float) -> void:
 	reveal_radius = 2.5
 
 
-## Takes relic `index` (0-2) from the loadout after a first Relay gate win.
+## Takes relic `index` (0-2) from the loadout after a first Relay Gate win.
 func order_pick_relic(index: int) -> bool:
 	if relic != null or relic_loadout.is_empty():
 		return false

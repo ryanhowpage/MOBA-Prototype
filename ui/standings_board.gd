@@ -61,7 +61,7 @@ static func _table_line(page: Dictionary) -> String:
 		var lobbies: Array = r.lobbies
 		if not lobbies.is_empty() and lobbies.all(func(l: Dictionary) -> bool: return l.get("status", "") == "done"):
 			over = int(r.round)
-	return "Stage 1 · After Round %d of 4" % over if over > 0 else "Stage 1 · Round 1 of 4"
+	return "Stage 1 · After Round %d Of 4" % over if over > 0 else "Stage 1 · Round 1 Of 4"
 
 
 # ----------------------------------------------------------------- stage 1
@@ -127,7 +127,7 @@ func _just_finished(just: Dictionary, y: float, tight: bool) -> float:
 		head(1312, mid, 60, EventFeed.ordinal(r.place), 26, DarkRelay.GOLD if i == 0 else DarkRelay.TEXT_2)
 		small(1382, mid if tight else top + 31, 350, r.name, 23, DarkRelay.TRUE_TEXT)
 		if not tight:
-			small(1382, top + 60, 370, "%d bonus from cores and the Reactor" % r.bonus if r.bonus > 0 else "No bonus")
+			small(1382, top + 60, 370, "%d Bonus From Cores And The Reactor" % r.bonus if r.bonus > 0 else "No Bonus")
 		head(1746, mid, 100, "+%d" % r.points, 34, DarkRelay.TRUE_TEXT, RIGHT)
 	return y + h + (24.0 if tight else 28.0)
 
@@ -146,7 +146,7 @@ func _up_next(next: Dictionary, y: float, tight: bool) -> void:
 		var mid := top + row / 2.0
 		draw_line(Vector2(1312, top), Vector2(1846, top), DarkRelay.HULL_EDGE, 1.0)
 		head(1312, mid, 30, next.rows[i][0], 24, DarkRelay.UI_LINE)
-		small(1346, mid, 500, next.rows[i][1] if next.rows[i][1] != "" else "Teams to come", 20, DarkRelay.TRUE_TEXT)
+		small(1346, mid, 500, next.rows[i][1] if next.rows[i][1] != "" else "Teams To Come", 20, DarkRelay.TRUE_TEXT)
 
 
 # ----------------------------------------------------------------- stage 2

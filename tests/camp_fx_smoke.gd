@@ -1,6 +1,6 @@
 extends Node
 ## Headless test for the Relay Prime camp sounds and effects (Overclock
-## Sentinel, Raider pack, Scrap scouts). Run from the project folder:
+## Sentinel, Raider Pack, Scrap Scouts). Run from the project folder:
 ##   godot --headless --path . res://tests/camp_fx_smoke.tscn
 ## Checks every monster sound file loads, then starts a match and, for each
 ## model id, checks its attack, hit, aggro, death and spawn play its own
@@ -126,7 +126,7 @@ func _run() -> void:
 	_heard.clear()
 	Game.emit_fx("scout_scatter", sc, sc.global_position, {})
 	await _frames(2)
-	_check("monsters/scrap_scout_scatter" in _heard, "a Scrap scout's scatter sounds")
+	_check("monsters/scrap_scout_scatter" in _heard, "a Scrap Scout's scatter sounds")
 
 	print("\n== Creatures without sounds")
 	var old := _monster(world, "minor_a", spot)

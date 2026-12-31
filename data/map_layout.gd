@@ -6,7 +6,7 @@ extends Resource
 ## turn around the map's center, so the map is mirrored. Edit
 ## data/map/three_lane.tres to move things or retune them.
 
-@export var display_name := "Three lanes"
+@export var display_name := "Three Lanes"
 ## Half the side of the playable square, in meters.
 @export var map_half := 58.0
 ## Size of the nebula floor and fog plane (bigger than the playable square).
@@ -67,7 +67,7 @@ extends Resource
 @export var koi_spots := PackedVector2Array()
 @export var koi_camp: CampData
 @export var river_width := 10.0
-## Salvage drones (objective A) and the Relay gate (objective B), each in a
+## Salvage drones (objective A) and the Relay Gate (objective B), each in a
 ## pit on the river.
 @export var salvage_pit := Vector2(24, 24)
 @export var relay_pit := Vector2(-24, -24)
@@ -79,7 +79,7 @@ extends Resource
 @export var major_camps := PackedVector2Array()
 @export var minor_camp: CampData
 @export var major_camp: CampData
-## More camps (Relay Prime: the Overclock Sentinel, Raider pack and Scrap
+## More camps (Relay Prime: the Overclock Sentinel, Raider Pack and Scrap
 ## scouts in the strips outside the old side lanes), in blue's two quadrants
 ## like minor_camps; red's are the mirror image. extra_camp_data[i] is the
 ## kind of camp at extra_camps[i] (a buff camp gives the last hitter its
