@@ -137,6 +137,7 @@ z.place(c, point, 8.0)
 - `solid = true` (set in `_init`) with `walk_circles()` blocks walking for everyone, like a Blast Wall. Shots and dashes pass.
 - `use_text(champ)` offers something on the interact key (G) and is the prompt, `use(champ)` does it, and `bot(ai)` lets every bot decide about it.
 - `throws_off(by, target)` returning true makes a basic attack miss. It is asked as the attack is fired. Check the attacker, the target and the distance, and call the kit's `moment` so players see the miss.
+- `guards(u, what)` returning true keeps `u` where it is when an enemy would push, pull or carry it off. `stops_dash(who, from, to)` returning true ends an enemy's dash on the spot. Both run on the server only.
 - `stops_shot(from, to, damage, attack)` returning true stops an enemy skillshot or basic attack crossing it, like a wall that isn't there to walk into. It also runs on clients, for the picture of the shot, so change nothing when `visual_only`.
 - `saves(u, killer)` returning true keeps `u` alive at 1 health when a hit would knock it out.
 - `shelters(u)` returning true tells hurt allied bots inside to stay there instead of running home.

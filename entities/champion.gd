@@ -3683,6 +3683,10 @@ func _tick_dash(delta: float) -> void:
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
 	var step := _dash_speed * delta
+	if not KitZone.active.is_empty() and KitZone.dash_stopped(self, before, before.move_toward(_dash_target, step)):
+		cancel_dash()
+		global_position = Game.push_out_of_rocks(before, radius, _dash_from)
+		return
 	if klaxon_charge != null:
 		var finish := global_position.move_toward(_dash_target, step)
 		if KlaxonKit.charge_step(self, finish):

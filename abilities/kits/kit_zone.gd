@@ -199,6 +199,32 @@ static func shot_stopped(shot_team: int, from: Vector3, to: Vector3, damage: flo
 	return false
 
 
+## True keeps `u` where it is as an enemy is about to push or pull it ("push") or
+## grab and carry it ("carry"). A client is never asked.
+func guards(_u, _what: String) -> bool:
+	return false
+
+
+static func guarded(u, what: String) -> bool:
+	for z in active.duplicate():
+		if not z.visual_only and not z.is_queued_for_deletion() and z.guards(u, what):
+			return true
+	return false
+
+
+## True ends enemy Voyager `who`'s dash at `from`, before this frame takes it to
+## `to`. What it would have done on arrival is lost, as after a knock.
+func stops_dash(_who, _from: Vector3, _to: Vector3) -> bool:
+	return false
+
+
+static func dash_stopped(who, from: Vector3, to: Vector3) -> bool:
+	for z in active.duplicate():
+		if not z.visual_only and z.team != who.team and not z.is_queued_for_deletion() and z.stops_dash(who, from, to):
+			return true
+	return false
+
+
 ## `u`, on any team, is about to be knocked out by `killer`. True keeps it alive
 ## at 1 health.
 func saves(_u, _killer) -> bool:

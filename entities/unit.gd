@@ -1775,6 +1775,8 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
+	if hostile and not KitZone.active.is_empty() and KitZone.guarded(self, "push"):
+		return
 	wrench_stun = 0.0
 	wrench_source = null
 	hawser_landing.clear()
