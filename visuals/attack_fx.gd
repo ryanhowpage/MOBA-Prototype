@@ -7,7 +7,7 @@ extends RefCounted
 ## others.
 ##
 ## A ranged attack flies as a small shaped bolt built from the Voyager's
-## passive recipe (visuals/fx_catalog.gd), with a thin team halo for whose
+## passive recipe (visuals/fx_catalog.gd), with a thin team wake for whose
 ## shot it is and a short trail in its particle motif. A melee attack draws
 ## the path of its weapon in front of the attacker: a sideways slash, a chop
 ## from above, a thrust or a flat bash (STYLES). Either one lands with a small
@@ -46,6 +46,7 @@ const CHEST_Y := 1.2
 const HEIGHTS := {"breach": 1.5, "comet": 0.95, "drydock": 1.5, "geyser": 0.6, "hush": 1.0, "rover": 0.6, "torque": 1.1}
 ## How much bigger than they are drawn the hits of HandShots land.
 const HIT_SIZE := 1.35
+const SWING_SHADER := preload("res://visuals/shaders/fx_swing.gdshader")
 static var _arc_cache := {}
 
 
@@ -97,9 +98,7 @@ static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 	var hostile := AbilityFx.is_hostile(team)
 	# Fainter behind a bolt of the Voyager's own, so its shape shows.
 	var faint := 0.6 if rec.hand else 1.0
-	var halo := AbilityFx.sprite(Color(tc, (0.55 if hostile else 0.4) * faint), HEAD_W * (1.9 if hostile else 1.5), "dot", Vector3.ZERO)
-	(halo.material_override as StandardMaterial3D).billboard_keep_scale = true  # it grows with the bolt
-	head.add_child(halo)
+	ShotLook.wake(head, tc, HEAD_W, hostile, faint)
 	return head
 
 
@@ -157,13 +156,18 @@ static func hit(target, rec: Dictionary, src = null, way := Vector3.ZERO) -> voi
 			return
 	for accent in [false, true]:
 		var s := AbilityFx.motif_spec(rec, "burst", 1.0, accent)
-		s["amount"] = 9 if accent else 20
+		s["amount"] = 7 if accent else 12
+		if way != Vector3.ZERO and not rec.get("nrg", false):
+			# Thrown on the way the blow went.
+			s["dir"] = (Vector3(way.x, 0, way.z).normalized() + Vector3(0, 0.35, 0)).normalized()
+			s["spread"] = 70.0
+			s["speed"] = float(s["speed"]) * 1.3
 		s["life"] = minf(float(s["life"]), 0.5)
 		AbilityFx.particles(root, s)
 	AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.95, 0.18)
 	if not rec.get("nrg", false):
 		# Kinetic shape language: a few white spark streaks.
-		AbilityFx.kinetic_streaks(root, Vector3.ZERO, Vector3.ZERO, 0.6, 6)
+		AbilityFx.kinetic_streaks(root, Vector3.ZERO, way, 0.6, 6)
 
 
 ## A melee attack by `u` at `target`: the path of its weapon in front of `u`
@@ -200,7 +204,7 @@ static func swing(u, target, charged := "") -> void:
 				_sweep(pivot, rec, gap)
 	root.get_tree().create_timer(SWING_LIFE + 0.6, false).timeout.connect(root.queue_free)
 	if target != null and is_instance_valid(target):
-		hit(target, rec)
+		hit(target, rec, null, dir)
 		charged_hit(u, target, charged)
 
 
@@ -227,7 +231,7 @@ static func _sweep(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 	var tilt := 0.0 if nrg else 22.0 * (1.0 if absi(hash(rec.key)) % 2 == 0 else -1.0)
 	# A chop stands the crescent on edge; its bright end leads downward.
 	pivot.rotation_degrees.z = 78.0 if rec.style == "chop" else tilt
-	var mi := _streak(pivot, _arc(0.2 if nrg else 0.1), rec)
+	var mi := _streak(pivot, crescent(0.42 if nrg else 0.26), rec)
 	mi.scale = Vector3(reach, 1.0, reach)
 	var half := deg_to_rad(SWING_DEG * 0.5)
 	# Set the start by hand too: a tween first moves on the next frame.
@@ -240,8 +244,10 @@ static func _sweep(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 ## A straight stab: a thin blade of light that shoots out to the target.
 static func _thrust(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 	var reach := clampf(gap - 0.3, 0.9, 2.8)
-	var mi := _streak(pivot, _lance(), rec)
-	mi.scale = Vector3(0.8 if rec.nrg else 0.55, 1.0, reach * 0.45)
+	var mi := ShotLook.stab(pivot, rec.color.lerp(rec.accent, 0.25), 0.24 if rec.nrg else 0.17, reach * 0.45,
+			{"heat": 0.6, "boil": 0.9 if rec.nrg else 0.2, "point": 0.35 if rec.nrg else 1.0, "power": 1.15})
+	var m: ShaderMaterial = mi.material_override
+	mi.create_tween().tween_method(func(k: float) -> void: m.set_shader_parameter("power", k), 1.15, 0.0, SWING_LIFE).set_ease(Tween.EASE_IN)
 	mi.create_tween().tween_property(mi, "scale:z", reach, SWING_LIFE * 0.45) \
 			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	_motes(pivot, rec, reach * 0.9)
@@ -251,7 +257,7 @@ static func _thrust(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 ## the target and spreads where it lands.
 static func _bash(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 	var reach := clampf(gap - 0.45, 0.8, 1.8)
-	var mi := _streak(pivot, _front(), rec)
+	var mi := _streak(pivot, front(not rec.nrg), rec, true)
 	mi.position.z = reach * 0.5
 	mi.scale = Vector3.ONE * 0.34
 	var tw := mi.create_tween().set_parallel()
@@ -261,23 +267,27 @@ static func _bash(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 	_motes(pivot, rec, reach)
 
 
-## `mesh` in the Voyager's attack color, glowing and gone after SWING_LIFE.
-static func _streak(parent: Node3D, mesh: Mesh, rec: Dictionary) -> MeshInstance3D:
+## `mesh` in the Voyager's attack color, frayed away after SWING_LIFE.
+static func _streak(parent: Node3D, mesh: Mesh, rec: Dictionary, round := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	var c: Color = rec.color.lerp(rec.accent, 0.25)
-	m.albedo_color = Color(c.r * 1.6, c.g * 1.6, c.b * 1.6, 1.0)
+	var m := streak_mat(rec.color.lerp(rec.accent, 0.25), rec.accent, rec.nrg, round)
 	mi.material_override = m
 	parent.add_child(mi)
-	mi.create_tween().tween_property(m, "albedo_color:a", 0.0, SWING_LIFE).from(1.0).set_ease(Tween.EASE_IN)
+	mi.create_tween().tween_method(func(k: float) -> void: m.set_shader_parameter("gone", k), 0.0, 1.0, SWING_LIFE).set_ease(Tween.EASE_IN)
 	return mi
+
+
+## Brushed light in `col` with a `hot` edge, for crescent() or, `round`, front().
+static func streak_mat(col: Color, hot: Color, soft: bool, round := false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SWING_SHADER
+	m.set_shader_parameter("color", col)
+	m.set_shader_parameter("hot", hot.lerp(Color.WHITE, 0.45))
+	m.set_shader_parameter("soft", 1.0 if soft else 0.0)
+	m.set_shader_parameter("front", 1.0 if round else 0.0)
+	return m
 
 
 ## Energy attacks also shed a few motes `z` meters ahead.
@@ -291,77 +301,51 @@ static func _motes(pivot: Node3D, rec: Dictionary, z: float) -> void:
 
 
 ## A flat crescent of `width` (fraction of the radius) in the XZ plane,
-## centered on +Z, bright at its leading (-X) edge and fading behind it.
-static func _arc(width: float) -> ArrayMesh:
+## centered on +Z, its leading end toward -X. UV.x runs back along it and UV.y
+## in from its outer edge.
+static func crescent(width: float) -> ArrayMesh:
 	var key := "arc:%.2f" % width
 	if _arc_cache.has(key):
 		return _arc_cache[key]
 	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 14
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var n := 16
 	var half := deg_to_rad(SWING_DEG * 0.5)
-	for i in n:
-		var t0 := float(i) / float(n)
-		var t1 := float(i + 1) / float(n)
-		var a0 := lerpf(-half, half, t0)
-		var a1 := lerpf(-half, half, t1)
-		# Thickest mid-swing, tapering to points at both ends.
-		var w0 := width * sin(PI * t0)
-		var w1 := width * sin(PI * t1)
-		var c0 := Color(1, 1, 1, pow(1.0 - t0, 1.5))
-		var c1 := Color(1, 1, 1, pow(1.0 - t1, 1.5))
-		var o0 := Vector3(sin(a0), 0, cos(a0))
-		var o1 := Vector3(sin(a1), 0, cos(a1))
-		var i0 := o0 * (1.0 - w0)
-		var i1 := o1 * (1.0 - w1)
-		for v in [[o0, c0], [i0, c0], [o1, c1], [o1, c1], [i0, c0], [i1, c1]]:
-			st.set_color(v[1])
-			st.add_vertex(v[0])
+	for i in n + 1:
+		var t := float(i) / float(n)
+		var a := lerpf(-half, half, t)
+		# Thickest behind its leading end, tapering to points.
+		var w := width * pow(sin(PI * pow(t, 0.8)), 0.8) if i > 0 and i < n else 0.0
+		var o := Vector3(sin(a), 0, cos(a))
+		st.set_uv(Vector2(t, 0.0))
+		st.add_vertex(o)
+		st.set_uv(Vector2(t, 1.0))
+		st.add_vertex(o * (1.0 - w))
 	var mesh := st.commit()
 	_arc_cache[key] = mesh
 	return mesh
 
 
-## A thin blade from the origin to z = 1, as two crossed strips so it shows
-## from any side: bright and pointed at the tip, fading toward the attacker.
-static func _lance() -> ArrayMesh:
-	if _arc_cache.has("lance"):
-		return _arc_cache["lance"]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in [Vector3(0.16, 0, 0), Vector3(0, 0.09, 0)]:
-		var tail := Vector3(0, 0, 0.12)
-		var wide := Vector3(0, 0, 0.74)
-		var tip := Vector3(0, 0, 1.0)
-		for v in [[tail, 0.0], [wide + side, 0.0], [wide, 0.9], [tail, 0.0], [wide, 0.9], [wide - side, 0.0],
-				[tip, 1.0], [wide, 0.9], [wide + side, 0.0], [tip, 1.0], [wide - side, 0.0], [wide, 0.9]]:
-			st.set_color(Color(1, 1, 1, v[1]))
-			st.add_vertex(v[0])
-	var mesh := st.commit()
-	_arc_cache["lance"] = mesh
-	return mesh
-
-
-## A shallow round shell of radius 1 bulging toward +Z, clear in the middle
-## and bright at the rim: the front that a bash pushes ahead of it.
-static func _front() -> ArrayMesh:
-	if _arc_cache.has("front"):
-		return _arc_cache["front"]
+## A shallow shell of radius 1 bulging toward +Z, round or (`sharp`) six-sided:
+## the front that a bash pushes ahead of it. UV.y is 0 at its rim.
+static func front(sharp: bool) -> ArrayMesh:
+	var key := "front:%s" % sharp
+	if _arc_cache.has(key):
+		return _arc_cache[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 24
-	# Radius, depth and opacity of each ring from the middle out.
-	var rings := [[0.0, 0.3, 0.1], [0.55, 0.22, 0.22], [0.88, 0.06, 0.85], [1.0, -0.04, 0.0]]
+	# Radius and depth of each ring from the middle out.
+	var rings := [[0.0, 0.3], [0.55, 0.22], [0.88, 0.06], [1.0, -0.04]]
 	for r in rings.size() - 1:
 		for i in n:
-			var quad := []
-			for c in [[r, i], [r + 1, i], [r + 1, i + 1], [r, i], [r + 1, i + 1], [r, i + 1]]:
+			for c: Array in [[r, i], [r + 1, i], [r + 1, i + 1], [r, i], [r + 1, i + 1], [r, i + 1]]:
 				var a := TAU * float(c[1]) / float(n)
-				var ring: Array = rings[c[0]]
-				quad.append([Vector3(cos(a) * ring[0], sin(a) * ring[0], ring[1]), ring[2]])
-			for v in quad:
-				st.set_color(Color(1, 1, 1, v[1]))
-				st.add_vertex(v[0])
+				var far: float = rings[c[0]][0]
+				st.set_uv(Vector2(float(c[1]) / float(n), 1.0 - far))
+				if sharp:
+					far *= cos(PI / 6.0) / cos(fposmod(a, PI / 3.0) - PI / 6.0)
+				st.add_vertex(Vector3(cos(a) * far, sin(a) * far, rings[c[0]][1]))
 	var mesh := st.commit()
-	_arc_cache["front"] = mesh
+	_arc_cache[key] = mesh
 	return mesh
