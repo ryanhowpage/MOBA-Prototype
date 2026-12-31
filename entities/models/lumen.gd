@@ -83,6 +83,9 @@ func _build() -> void:
 	_tag = pivot(Vector3(-0.31, -0.25, -0.03), _drone)
 
 
+var _beam_yaw := 0.0
+
+
 func _pose(_delta: float) -> void:
 	var bob := sin(time * 2.4) * 0.07
 	_drone.position.y = HOVER + bob
@@ -207,6 +210,29 @@ func _pose(_delta: float) -> void:
 			_fins[0].rotation.z -= 0.8 * up * env
 			_fins[1].rotation.z += 0.8 * up * env
 			spread *= 1.0 + 1.6 * up * env
+	if time > 0.0 and not dying and hold == "beam" and hold_w > 0.0:
+		# Keep the needle on the current patient, including a redirected beam.
+		# Reuse the last heading through the release when the zone is gone.
+		var beam := (kit as LumenKit).beam() if kit is LumenKit else null
+		if is_instance_valid(beam) and is_instance_valid(beam.host) and is_inside_tree():
+			var target := to_local(beam.host.global_position)
+			if target.x * target.x + target.z * target.z > 0.001:
+				_beam_yaw = atan2(target.x, target.z)
+			else:
+				_beam_yaw = 0.0
+		elif hold_t <= _delta or kit == null:
+			_beam_yaw = cast_yaw
+		var lean := ease01(hold_w)
+		var reach := Vector3(sin(_beam_yaw), 0.0, cos(_beam_yaw))
+		var bank_angle := -0.32 * reach.x
+		_drone.position = _drone.position.lerp(Vector3(0, HOVER + 0.08 + bob * 0.4, 0) + 0.31 * reach, lean)
+		_drone.rotation = _drone.rotation.lerp(Vector3(0.34, _beam_yaw, bank_angle), lean)
+		_tool_l.rotation.x = lerpf(_tool_l.rotation.x, -0.81, lean)
+		_tool_r.rotation.x = lerpf(_tool_r.rotation.x, -0.45, lean)
+		_ring_pivot.rotation.z = lerpf(_ring_pivot.rotation.z, -0.34 - bank_angle, lean)
+		_fins[0].rotation.z = lerpf(_fins[0].rotation.z, 0.43 + bank_angle, lean)
+		_fins[1].rotation.z = lerpf(_fins[1].rotation.z, -0.43 + bank_angle, lean)
+		tilt = lerpf(tilt, 0.55, lean)
 	for i in _motes.size():
 		var m: Node3D = _motes[i]
 		m.rotation = Vector3(0.5 * sin(i * 2.1) + tilt, _mote_spin + TAU * i / 3.0, 0.35 * cos(i * 1.7))
