@@ -128,7 +128,7 @@ Level 1 stats: HP 720, Mana 350, KIN 56, Attack speed 0.62, Range 1.3, K.Res 34,
 | Q | Flash | Hits every enemy in a cone spanning 70 degrees and reaching 5.5 m in front of you for 60 / 95 / 130 / 165 (+30% NRG +5% max health) energy damage. Voyagers hit see at most 2 m for 1 s. | 45 | 9 / 8.5 / 8 / 7.5 |
 | W | Mirror Plate | For 2 s, the next enemy skillshot that reaches you flies back at whoever threw it. Shields you for 70 / 100 / 130 / 160 (+8% of your bonus health) for 2 s. | 40 | 14 / 13 / 12 / 11 |
 | E | Step In | Shields both you and the ally nearest the cursor within 8 m for 70 / 95 / 120 / 145 (+4% max health) for 2.5 s. Can target an allied minion too, and you dash to whoever you shield. | 50 | 15 / 14 / 13 / 12 |
-| R | White Out | Raises a 3 m dome around you for 4 s. Enemies inside can't see out of it, take 100 / 175 / 250 (+40% NRG +6% max health) energy damage when it goes up. Slows enemies inside by 25%. | 100 | 100 / 85 / 70 |
+| R | White Out | Raises a 3 m dome around you for 4 s. Enemies inside can't see out of it and take 100 / 175 / 250 (+40% NRG +6% max health) energy damage when it goes up. Slows enemies inside by 25%. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -378,7 +378,7 @@ Level 1 stats: HP 545, Mana 420, KIN 47, Attack speed 0.65, Range 5, K.Res 22, E
 | Q | Drop Crate | Calls the next crate to a spot up to 9 m away; it lands after 0.75 s and stays 10 s. The first allied Voyager to touch it gets it: heal 120 / 145 / 170 / 195 (+30% NRG), shield 125 / 150 / 175 / 200 (+30% NRG) for 2.5 s, or +30% move speed for 2.5 s. Crates cycle heal, shield, speed. | 50 | 8 / 7.5 / 7 / 6.5 |
 | W | Comms Burst | Fires a shot up to 8 m that hits every enemy in its line for 70 / 100 / 130 / 160 (+35% NRG) energy damage. Silences for 0.75 s (no casting). | 55 | 9 |
 | E | Homing Beacon | Tag an ally (or yourself) for 4 s. Every crate you drop lands on them and opens at once. | 40 | 16 / 15 / 14 / 13 |
-| R | Resupply | Drops one crate of each type around you at once, all 2x as strong: heal 180 / 260 / 340 (+30% NRG), shield 200 / 280 / 360 (+30% NRG) for 3 s, and +60% move speed for 3 s. The first allied Voyager to touch each crate gets it. When they land, allies within 7 m receive 25% of all three effects. | 100 | 80 / 70 / 60 |
+| R | Resupply | Drops one crate of each type around you at once, all 2x as strong: heal 180 / 260 / 340 (+60% NRG), shield 200 / 280 / 360 (+60% NRG) for 3 s, and +60% move speed for 3 s. The first allied Voyager to touch each crate gets it. When they land, allies within 7 m receive 25% of all three effects. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -835,7 +835,7 @@ Level 1 stats: HP 560, Mana 320, KIN 50, Attack speed 0.66, Range 4, K.Res 28, E
 | 10 | **Wide Orbit**: Intercept Course reaches 9 m.<br>**Slingshot Pass**: Intercept Course hits twice, looping round the target; the second hit deals 50% damage. |
 | 15 | **Flare Feed**: Solar Flare also heals Goobler for 25% of the Pickler's ram damage.<br>**Radiation Burn**: Solar Flare rams apply wounds (40% less healing) for 2 s. |
 | 20 | **Ablative Plating**: The Pickler has 20% more health and takes 30% less damage from towers.<br>**Orbital Swap**: Docking Burn can be cast again within 3 s to swap places with the Pickler. |
-| 25 | **Slow Collapse**: Red Giant lasts 11 s.<br>**Accretion**: A Voyager takedown during Red Giant resets the time left to 8 s. |
+| 25 | **Slow Collapse**: Red Giant lasts 11 s.<br>**Accretion**: Takedowns during Red Giant refresh its time left to 8 s. |
 
 <a id="gyre"></a>
 
