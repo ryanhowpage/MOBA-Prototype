@@ -72,7 +72,7 @@ static func light(parent: Node3D) -> void:
 ## the ground, for shading edges by the key light. The lanes' outward normals
 ## are 120 degrees apart (TriangleLayout.turn).
 const FOLD_GLSL := """
-const vec2 KEY_DIR = vec2(-0.5, 0.866);
+const vec2 KEY_DIR = vec2(-0.616, -0.788);
 vec2 fold(vec2 p, out vec2 ft, out vec2 fn) {
 	float a = p.y;
 	float b = dot(p, vec2(0.8660254, -0.5));
@@ -99,7 +99,7 @@ vec2 plate_edge(vec2 lp, vec2 size, vec2 ax, vec2 ay, float w) {
 
 
 static func _shader(code: String) -> Shader:
-	return Terrain._shader(code.replace("#FOLD", FOLD_GLSL))
+	return Terrain._shader(code.replace("#FOLD", FOLD_GLSL).replace("#BLOCKPAINT", MapLook.paint("delta", true)).replace("#PAINT", MapLook.paint("delta")))
 
 
 # --- Floor -----------------------------------------------------------------------
@@ -122,6 +122,7 @@ uniform float hub_radius = 10.5;
 uniform float lane_in = 36.0;
 uniform float deck_edge = 53.0;
 varying vec3 world_pos;
+#PAINT
 #NOISE
 #AA
 #DETAIL
@@ -243,7 +244,7 @@ void fragment() {
 
 	// Only here and there does the melt under the grate still glow.
 	float glow = smoothstep(0.55, 0.95, noise(vec2(along * 0.28 - TIME * 0.1, 3.0 + cell.x)));
-	ALBEDO = col;
+	ALBEDO = col * map_paint(world_pos.xz);
 	ROUGHNESS = 0.7 + dt.z;
 	METALLIC = 0.35;
 	EMISSION = ember_col * ember * glow * 0.2 + team * ring * 0.9;
@@ -274,7 +275,6 @@ static func deck_material(layout: TriangleLayout) -> ShaderMaterial:
 ## are the same marks, in the same places, as on every map.
 const LANE_SHADER := """
 shader_type spatial;
-render_mode shadows_disabled;
 
 uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
@@ -286,6 +286,7 @@ uniform vec2 axis = vec2(1.0, 0.0);
 uniform float edge_glow = 3.0;
 uniform float half_width = 4.5;
 varying vec3 world_pos;
+#PAINT
 #NOISE
 #AA
 #DETAIL
@@ -341,7 +342,7 @@ void fragment() {
 	float fade = smoothstep(0.0, 6.0, abs(side));
 	vec3 glow = team * strip * fade * edge_glow;
 	glow += mid_col * aa_soft_line(0.06, 0.12, abs(side)) * 0.9;
-	ALBEDO = col;
+	ALBEDO = col * map_paint(world_pos.xz);
 	ROUGHNESS = 0.58 + dt.z;
 	METALLIC = 0.2;
 	EMISSION = glow;
@@ -379,6 +380,7 @@ uniform vec3 coping_col : source_color;
 uniform vec3 ember_col : source_color;
 uniform float height = 1.6;
 varying vec3 world_pos;
+#BLOCKPAINT
 varying vec3 wnormal;
 #NOISE
 #AA
@@ -438,7 +440,7 @@ void fragment() {
 	col = mix(col, coping_col * 1.1, dt.y * 0.22);
 	float fog = fog_amount(p);
 	float flick = 0.7 + 0.3 * noise(vec2(TIME * 0.6, floor(UV.x / 2.4) * 7.0));
-	ALBEDO = fog_shade(col, fog);
+	ALBEDO = fog_shade(col * map_paint(world_pos.xz), fog);
 	ROUGHNESS = 0.68 + dt.z;
 	METALLIC = 0.25;
 	EMISSION = ember_col * glow * flick * 1.1 * (1.0 - fog * 0.9);
@@ -1017,7 +1019,9 @@ static func clouds(root: Node3D, polys: Array[PackedVector2Array]) -> void:
 # --- Walls and rim ----------------------------------------------------------------------
 
 static func wall_material(h: float, t: float) -> ShaderMaterial:
-	return Terrain.wall_material(IRON.lightened(0.04), IRON_SEAM, EMBER.darkened(0.45), h, t)
+	var m := Terrain.wall_material(IRON.lightened(0.04), IRON_SEAM, EMBER.darkened(0.45), h, t)
+	m.set_shader_parameter("lift", MapLook.PAINT.delta[2])
+	return m
 
 
 ## Repaints the shared base walls (map/base_walls.gd) in furnace iron. The

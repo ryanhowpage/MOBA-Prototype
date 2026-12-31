@@ -44,6 +44,7 @@ uniform float map_half = 58.0;
 uniform float corner_pull = 0.0;
 uniform float river_corner_round = 0.0;
 varying vec3 world_pos;
+#PAINT
 #PRIME
 #AA
 
@@ -193,7 +194,7 @@ void fragment() {
 	float pulse = step(0.82, hash(cell + 3.7)) * beat * beat * beat * beat;
 	emit += glow_col * channel * pulse * 0.4 * (1.0 - in_plaza);
 
-	ALBEDO = col;
+	ALBEDO = col * map_paint(world_pos.xz);
 	ROUGHNESS = rough + 0.2 * (g1.r - 0.5);
 	METALLIC = 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(world_tilt.x, 1.0, world_tilt.y, 0.0)).xyz);
@@ -207,7 +208,6 @@ void fragment() {
 ## lane spans the river as a bridge, with a joint at each bank.
 const LANE := """
 shader_type spatial;
-render_mode shadows_disabled;
 
 uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
@@ -218,6 +218,7 @@ uniform float half_width = 4.5;
 uniform float river_half = 5.0;
 uniform float edge_glow = 3.0;
 varying vec3 world_pos;
+#PAINT
 #PRIME
 #AA
 
@@ -296,7 +297,7 @@ void fragment() {
 	dir *= sign(dot(vec2(dFdx(l.x), dFdy(l.x)), vec2(dot(px, dir), dot(py, dir))) + 1e-9);
 	vec2 cross_dir = vec2(-dir.y, dir.x);
 	vec2 n = dir * tilt.x + cross_dir * tilt.y;
-	ALBEDO = col;
+	ALBEDO = col * map_paint(world_pos.xz);
 	ROUGHNESS = 0.58 + 0.2 * (g1.r - 0.5);
 	METALLIC = 0.2;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n.x, 1.0, n.y, 0.0)).xyz);
@@ -376,6 +377,7 @@ uniform vec3 glow_col : source_color;
 uniform float height = 1.0;
 uniform float lip_y = 0.8;
 varying vec3 world_pos;
+#BLOCKPAINT
 #PRIME
 #AA
 #FOG
@@ -411,7 +413,7 @@ void fragment() {
 
 	float slit = step(0.62, hash(vec2(id, 5.9))) * recess * aa_soft_line(0.035, 0.06, abs(y - height * 0.58)) * step(0.3, f) * step(f, 0.72);
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = fog_shade(col, fog);
+	ALBEDO = fog_shade(col * map_paint(world_pos.xz), fog);
 	ROUGHNESS = 0.6;
 	METALLIC = 0.3;
 	EMISSION = glow_col * slit * 1.1 * (1.0 - fog * 0.9);
@@ -431,6 +433,7 @@ uniform vec3 glow_col : source_color;
 uniform float height = 1.6;
 uniform float lip_y = 1.3;
 varying vec3 world_pos;
+#BLOCKPAINT
 #PRIME
 #AA
 #FOG
@@ -477,7 +480,7 @@ void fragment() {
 
 	float slit = step(0.7, hash(vec2(id, 9.1))) * recess * aa_soft_line(0.04, 0.07, abs(y - height * 0.56)) * step(0.3, f) * step(f, 0.72);
 	float fog = fog_amount(p);
-	ALBEDO = fog_shade(col, fog);
+	ALBEDO = fog_shade(col * map_paint(world_pos.xz), fog);
 	ROUGHNESS = 0.66;
 	METALLIC = 0.25;
 	EMISSION = glow_col * slit * 1.2 * (1.0 - top) * (1.0 - fog * 0.9);
@@ -493,6 +496,7 @@ shader_type spatial;
 uniform float fogged = 1.0;
 uniform float glow_energy = 1.0;
 varying vec3 world_pos;
+#BLOCKPAINT
 varying vec3 world_n;
 #PRIME
 #FOG
@@ -511,7 +515,7 @@ void fragment() {
 	vec3 col = paint * (0.72 + 0.5 * g.r);
 	col *= 1.0 - 0.14 * (1.0 - g.a) * (1.0 - shine);
 	float fog = fogged > 0.5 ? fog_amount(world_pos.xz) : 0.0;
-	ALBEDO = fog_shade(col, fog);
+	ALBEDO = fog_shade(col * map_paint(world_pos.xz), fog);
 	ROUGHNESS = mix(0.85, 0.3, shine);
 	METALLIC = 0.1;
 	EMISSION = paint * shine * glow_energy * (1.0 - fog * 0.9);
@@ -725,6 +729,6 @@ static var _cache := {}
 static func shader(code: String) -> Shader:
 	if not _cache.has(code):
 		var s := Shader.new()
-		s.code = ShaderAA.code(code.replace("#PRIME", COMMON).replace("#FOG", FogOverlay.FOG_GLSL))
+		s.code = ShaderAA.code(code.replace("#PRIME", COMMON).replace("#BLOCKPAINT", MapLook.paint("prime", true)).replace("#PAINT", MapLook.paint("prime")).replace("#FOG", FogOverlay.FOG_GLSL))
 		_cache[code] = s
 	return _cache[code]

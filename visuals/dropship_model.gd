@@ -47,6 +47,7 @@ static func _part(root: Node3D, title: String, mesh: Mesh, mat: Material, at: Tr
 	mi.name = title
 	mi.transform = at
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.set_meta("shadows", true)
 	return mi
 
 

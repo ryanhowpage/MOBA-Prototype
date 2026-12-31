@@ -46,13 +46,15 @@ def rail_spike_hit(r):
 
 @sound("champions/beepis_w")
 def thruster_burst(r):
-    # Both packs light and throw the courier forward for a quarter second.
+    # Both packs light and throw the courier forward for a quarter second,
+    # and the ship's three-note beep goes by with the jets.
+    beeps = mix(*[at(bp(tone(np.full(n_of(0.09), f)), 600, 5200) * decay(0.09, 0.04, 0.003), 0.03 + 0.085 * i) for i, f in enumerate((1318.5, 1568.0, 2093.0))])
     push = mix(ignite(r, 0.3, 0.6) * 1.2, thud(0.25, 160, 60, 0.06))
     d = 0.62
     jet = gas(r, d, 2100, 0.8, [(0, 0), (0.02, 1), (0.25, 0.8), (d, 0)], 0.25) * 0.9
     roar = fire(r, d, 0.5, [(0, 0.4), (0.05, 1), (0.27, 0.8), (d, 0)], 0.2) * 1.1
-    hum = coils(r, 0.4, 900, 300, [(0, 0.6), (0.4, 0)]) * 0.3
-    return room(r, mix(push, jet, roar, hum, whoosh(r, 0.42, 500, 2400, 0.35) * 0.6), "deck")
+    hum = coils(r, 0.4, 500, 1500, [(0, 0.6), (0.4, 0)]) * 0.3
+    return room(r, mix(push * 0.8, jet * 0.8, roar * 0.55, hum, beeps * 0.7, whoosh(r, 0.42, 500, 2400, 0.35) * 0.9), "deck")
 
 
 @sound("champions/beepis_e")

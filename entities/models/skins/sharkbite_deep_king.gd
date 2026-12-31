@@ -28,6 +28,7 @@ var _big_bits: Array[Node3D] = []
 
 func _build() -> void:
 	super()
+	_built_in_gear = true
 	_chin = pivot(Vector3(0, 0.0, 0.0), head)
 	_chin.rotation.x = 0.16
 	_crew_ring = pivot(Vector3(0, 0.1, 0), hips)
@@ -51,18 +52,6 @@ func _build() -> void:
 	acts_recall = true
 	stride = 0.56
 	foot_lift = 0.14
-
-
-## The skin's Jarvis and javelins are in the sculpted body, so the default ones
-## stay empty. The wake keeps its own ring.
-func setup(champion_tint: Color, team_col: Color) -> void:
-	super(champion_tint, team_col)
-	if sculpted == null:
-		return
-	for root in [_shark, _javelin, _sling]:
-		for mi in root.find_children("*", "MeshInstance3D", true, false):
-			if mi != _wake:
-				mi.mesh = null
 
 
 func _pose(delta: float) -> void:

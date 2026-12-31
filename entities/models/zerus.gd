@@ -238,12 +238,24 @@ func _update_form(delta: float) -> void:
 	_apply_form()
 
 
+var _condensed_windup := 0.0
+
+
+func _setup_attack(data: ChampionData) -> void:
+	_condensed_windup = data.windup_fraction / (data.attack_speed * (1.0 + data.form_attack_speed_pct))
+
+
 func _set_target(want: float) -> void:
 	if want == _target:
 		return
 	_target = want
+	melee_windup = _condensed_windup if want > 0.5 else 0.0
 	_burst_t = 0.0
 	_burst_in = want > 0.5
+
+
+func _strike_variant() -> bool:
+	return _next_right if _preview_hit else _last_right
 
 
 func on_attack() -> void:
@@ -351,8 +363,8 @@ func _pose(delta: float) -> void:
 	else:
 		var cock := arm_r if _next_right else arm_l
 		var cs := -1.0 if _next_right else 1.0
-		var arm := arm_r if _last_right else arm_l
-		var side := -1.0 if _last_right else 1.0
+		var arm := arm_r if _strike_variant() else arm_l
+		var side := -1.0 if _strike_variant() else 1.0
 		_arm(cock, Vector3(-1.35, 0, -0.88 * cs), draw)
 		_arm(arm, Vector3(-1.68 + 0.48 * arc, 0, (0.08 + 1.18 * arc) * side), strike)
 		torso.rotation.y += 0.38 * (side * arc - cs * draw)

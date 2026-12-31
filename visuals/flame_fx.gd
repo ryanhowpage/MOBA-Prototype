@@ -9,6 +9,8 @@ extends RefCounted
 const SHADER := preload("res://visuals/shaders/fx_flame.gdshader")
 ## Light on the deck. It stays inside the fire, so it never looks like a wider hit.
 const GLOW := 0.38
+## A fire at least this tall also lights the ground around it (FxLights).
+const LIT_TALL := 0.9
 
 static var _quad: QuadMesh
 
@@ -89,6 +91,9 @@ static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed 
 	fire.mat.set_shader_parameter("hot", Color(colors[2]))
 	fire.material_override = fire.mat
 	root.add_child(fire)
+	if fire.tall >= LIT_TALL:
+		var wide := maxf(reach.size.x, reach.size.z) * 0.5
+		FxLights.flash(fire, Vector3(reach.get_center().x, 0, reach.get_center().z), Color(colors[1]), wide, life, 0.8)
 	if embers:
 		_embers(fire, colors, tongues, life, bed)
 	return fire

@@ -164,7 +164,7 @@ func _death_extra(d: float) -> void:
 		spark.scale *= 1.0 - slack
 	torso.rotation = Vector3(0.17 * look + 0.89 * knees + 0.59 * fold, -0.21 * fold, 0.14 * drop)
 	head.rotation = Vector3(-0.29 + 0.56 * look + 0.62 * drop - 0.58 * fold, 0.44 * look + 0.63 * fold, 0.14 * drop)
-	arm_l.rotation = Vector3(-2.24 + 0.87 * look + 1.34 * slack - 0.75 * knees - 0.63 * fold, -0.21 * look, 0.18 + 0.56 * fold)
+	arm_l.rotation = Vector3(-2.24 + 0.87 * look + 1.34 * slack - 1.24 * knees - 0.98 * fold, -0.21 * look, 0.18 + 0.56 * fold)
 	arm_r.rotation = Vector3(-0.94 + 0.89 * slack - 0.87 * knees - 0.58 * fold, -0.52, -0.21 - 0.46 * fold)
 	leg_l.rotation = Vector3(1.19 * knees + 0.24 * fold, 0, 0.24 * knees)
 	leg_r.rotation = Vector3(1.19 * knees + 0.24 * fold, 0, -0.24 * knees)
@@ -174,9 +174,10 @@ func _death_extra(d: float) -> void:
 	_loom.rotation.z = 0.52 * drop if form == 3 else 0.0
 	_shuttle.position.x = 0.2 * (1.0 - drop)
 	_thread_l.position = torso.transform * arm_l.transform * Vector3(0, -0.60, 0)
-	_thread_l.rotation = Vector3.ZERO
+	# The loose ends trail sideways once the hand and knees land.
+	_thread_l.rotation = Vector3(0, 0, 1.53 * knees)
 	_thread_r.position = Vector3(-0.20, 0.12, -0.06)
-	_thread_r.rotation = Vector3.ZERO
+	_thread_r.rotation = Vector3(0, 0, -1.53 * knees)
 	_thread_l2.rotation = Vector3.ZERO
 	_thread_r2.rotation = Vector3.ZERO
 	_tape_l.rotation = Vector3(-0.16 - 0.59 * knees, 0, 0)
@@ -189,7 +190,7 @@ func _death_extra(d: float) -> void:
 	_tail_r.rotation = Vector3.ZERO
 	var fall := ease01((d - 0.29) / 0.42)
 	curl.visible = true
-	curl.position = (hips.transform * _thread_l.position).lerp(Vector3(0.54, 0, 0.66), fall)
+	curl.position = (hips.transform * _thread_l.position).lerp(Vector3(0.54, -_floor_lift(d), 0.66), fall)
 	curl.rotation = Vector3(1.37 * (1.0 - fall), TAU * fall, 0)
 	curl.scale = Vector3.ONE * (0.002 + 1.34 * fall)
 	if fx != null:

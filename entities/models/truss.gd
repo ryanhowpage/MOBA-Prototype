@@ -214,7 +214,7 @@ func _open_plates(amount: float, reach: float) -> void:
 
 
 func _death_extra(d: float) -> void:
-	# Replace the generic root sink with a short bounce and a roll onto the claw.
+	# Keep the floor disc level as the thrusters cut out.
 	position.y = 0.0
 	rotation.x = 0.0
 	rotation.z = 0.0
@@ -235,4 +235,16 @@ func _death_extra(d: float) -> void:
 	var phase := lerp_angle((time - d * DEATH_TIME) * 3.1, 0.0, ease01(d / 0.73))
 	_beacon.rotation.y = phase + 1.14 * (1.0 - pow(1.0 - minf(d / 0.46, 1.0), 2.0))
 	_thrust_mat.emission_energy_multiplier = 1.6 * (1.0 - drop)
-	_open_plates(ease01((d - 0.31) / 0.14), 0.1)
+	if skin_id == "truss_master_builder" or skin_id == "truss_toy_blocks":
+		_open_plates(ease01((d - 0.31) / 0.14), 0.1)
+		return
+	# The impact shears the band apart and folds the gantry behind the shell.
+	var split := ease01((d - 0.31) / 0.24)
+	_open_plates(split, 0.48)
+	_body.position = Vector3(-0.14 * roll, lerpf(_body.position.y, 0.296, roll), 0)
+	_hull.rotation = Vector3(0.08 * roll, 0.31 * roll, 0.09 * ring)
+	_hull.scale.y = 1.0 - 0.48 * roll
+	_frame.rotation.x = -1.94 * roll
+	_claw.rotation = Vector3(-0.22 * roll, -0.93 * split, -0.47 * split)
+	_driver.rotation = Vector3(-0.19 * roll, 0.98 * split, 0.54 * split)
+	_fade_glow(1.0 - ease01(d / 0.44))

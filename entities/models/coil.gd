@@ -15,9 +15,9 @@ func _box() -> void:
 	var hit := ease01(attack_kick * 1.55)
 	var follow := sin(PI * attack_kick)
 	var load_up := windup_blend * (1.0 - ease01(attack_kick * 3.0))
-	var side := 1.0 if _punch_left else -1.0
-	var striking := arm_l if _punch_left else arm_r
-	var chamber := arm_r if _punch_left else arm_l
+	var side := 1.0 if _strike_variant() else -1.0
+	var striking := arm_l if _strike_variant() else arm_r
+	var chamber := arm_r if _strike_variant() else arm_l
 	_arm(chamber, Vector3(0.18, 0, -0.57 * side), load_up)
 	_arm(striking, Vector3(-1.29, 0, 0.11 * side), load_up)
 	_arm(striking, Vector3(-1.78 + 0.26 * follow, 0, -0.34 * side), hit)
@@ -125,6 +125,10 @@ func _build() -> void:
 	_chain = pivot(Vector3(-0.26, 0.08, 0.07), hips)
 	_scrap_l = pivot(Vector3(0, 0.36, 0), hand_l)
 	_scrap_r = pivot(Vector3(0, 0.36, 0), hand_r)
+
+
+func _strike_variant() -> bool:
+	return _punch_left != _preview_hit
 
 
 func on_attack() -> void:
