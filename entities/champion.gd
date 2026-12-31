@@ -1322,14 +1322,15 @@ func exclude_model_displacement(offset: Vector3) -> void:
 	_model_last_pos += offset
 
 
+## Out of everyone's sight inside someone else or under the ground.
+func _swallowed() -> bool:
+	return carry != null and carry.hides() and not carry.diving()
+
+
 ## Feeds the model what it needs to animate. Speed comes from how far the
 ## champion moved on screen, so it also works for online puppets that never
 ## run the simulation; for those, the end of a wind-up stands in for the
 ## attack release and the start of a dash for a cast.
-func _swallowed() -> bool:
-	return carry != null and carry.hides()
-
-
 func _update_model(delta: float) -> void:
 	# Measure speed and advance the pose over the same interval as the move.
 	if model_interpolation_delta > 0.0:
@@ -1472,7 +1473,7 @@ func _simulate(delta: float) -> void:
 		kit.tick(delta)
 	if safe_until > 0.0 and Game.match_time >= safe_until and not puppet:
 		safe_until = 0.0
-		if alive and not in_stasis() and scatter_time <= 0.0 and veil_time <= 0.0 and not _swallowed():
+		if alive and not in_stasis() and scatter_time <= 0.0 and veil_time <= 0.0 and not (carry != null and carry.hides()):
 			targetable = true
 	if alive and not puppet and not reactor_page.is_empty():
 		_reactor_elapsed += delta

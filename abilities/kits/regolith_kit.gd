@@ -10,6 +10,9 @@ extends VoyagerKit
 const SCATTER := 1.8
 ## Digs this short and this long take Burrow's shortest and longest time.
 const DIG_SHORT := 1.0
+## The start of a dig, in which the body is still seen going head first into
+## the deck. Nothing can hit it any more.
+const DIVE := 0.22
 const DIG_LONG := 7.0
 const WALL_THICK := 0.42
 const GOLDEN_ANGLE := 2.4
@@ -45,23 +48,23 @@ func _dig(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	var seconds := a.num("under")
 	if a.num("under_far") > 0.0:
 		seconds = lerpf(seconds, a.num("under_far"), clampf(inverse_lerp(DIG_SHORT, DIG_LONG, Game.flat_dist(from, to)), 0.0, 1.0))
-	var way := Carry.tunnel(c, PackedVector3Array([from, to]), seconds)
+	var way := Carry.tunnel(c, PackedVector3Array([from, to]), seconds, DIVE)
 	if way == null:
 		return
 	way.on_end = func(why: String) -> void:
 		if why == "time":
 			_surface(a, from)
 	c.note_dash()
-	_mound(a.key, from, to, seconds, a.radius)
+	_mound(a.key, from, to, seconds, a.radius, DIVE)
 
 
-func _mound(key: String, from: Vector3, to: Vector3, seconds: float, burst: float) -> void:
+func _mound(key: String, from: Vector3, to: Vector3, seconds: float, burst: float, dive := 0.0) -> void:
 	var z := Mound.new()
 	z.kind = "mound"
 	z.kit_id = id()
 	z.radius = burst
 	z.always_seen = true
-	z.info = {"x": snappedf(to.x, 0.01), "z": snappedf(to.z, 0.01), "k": key}
+	z.info = {"x": snappedf(to.x, 0.01), "z": snappedf(to.z, 0.01), "k": key, "d": dive}
 	z.place(c, from, seconds)
 
 
@@ -395,7 +398,7 @@ class Mound extends KitZone:
 
 	## Where the digger is now.
 	func front() -> Vector3:
-		return global_position.lerp(exit(), clampf(1.0 - left / maxf(total, 0.01), 0.0, 1.0))
+		return global_position.lerp(exit(), clampf(1.0 - left / maxf(total - info.get("d", 0.0), 0.01), 0.0, 1.0))
 
 	func present(delta: float) -> void:
 		RegolithFx.mound(self, delta)

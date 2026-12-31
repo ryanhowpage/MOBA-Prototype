@@ -40,6 +40,8 @@ func _hold(a: AbilityData, t) -> void:
 	z.slow = a.num("yank_slow")
 	z.slow_seconds = a.num("yank_slow_seconds")
 	z.place(c, t.global_position, a.num("hold"))
+	# Nothing to see or hear of its own: he braces against the line.
+	moment("hooked", "Q", t)
 
 
 ## The Drag Lines that hold someone now.
