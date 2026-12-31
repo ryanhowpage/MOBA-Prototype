@@ -253,7 +253,7 @@ func _run() -> void:
 		a.position.y -= ally.plate_lift * ra[1]
 		b.position.y -= enemy.plate_lift * re[1]
 		_check(not a.intersects(b), "two Voyagers standing together have plates that don't overlap (lifts %.2f, %.2f)" % [ally.plate_lift, enemy.plate_lift])
-		_check(is_equal_approx(ally._name_label.position.y, ally.bar_height_offset + 0.35 * ally.plate_scale + ally.plate_lift), "the name plate moved with the lift")
+		_check(is_equal_approx(ally._name_label.position.y, ally.bar_height_offset + Champion.NAME_RISE * ally.plate_scale + ally.plate_lift), "the name plate moved with the lift")
 	var lifted = ally if ally.plate_lift > enemy.plate_lift else enemy
 	_put(lifted, spot + Vector3(0, 0, -30))
 	await get_tree().create_timer(0.6).timeout

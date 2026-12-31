@@ -114,7 +114,9 @@ func cleanMessage(raw string) string {
 	}, raw)), " ")
 }
 
-func (s *service) readMessages(q queryAll, to func(from string) string, query string, args ...any) ([]message, error) {
+func (s *service) readMessages(q queryAll, to func(from string) string, query string, args ...any) ([]message, int64, int, error) {
+	var last int64
+	scanned := 0
 	out := []message{}
 	e := rowsOf(q, func(r *sql.Rows) error {
 		var m message
@@ -122,6 +124,8 @@ func (s *service) readMessages(q queryAll, to func(from string) string, query st
 		if e := r.Scan(&m.ID, &m.From, &m.At, &sealed); e != nil {
 			return e
 		}
+		last = m.ID
+		scanned++
 		plain, e := s.tokenCipher.Open(nil, nil, sealed, messageSeal(m.From, to(m.From)))
 		if e != nil {
 			// One that can't be opened must not keep the others back.
@@ -132,7 +136,7 @@ func (s *service) readMessages(q queryAll, to func(from string) string, query st
 		out = append(out, m)
 		return nil
 	}, query, args...)
-	return out, e
+	return out, last, scanned, e
 }
 
 // between tells who a message between two accounts went to.
@@ -207,10 +211,11 @@ func (s *service) newMessages(w http.ResponseWriter, r *http.Request) error {
 LEFT JOIN message_marks k ON k.account_id=?1 AND k.other_id=m.from_id WHERE m.to_id=?1 AND m.id>COALESCE(k.read_id,0) AND m.at>=?2 GROUP BY m.from_id`, a.ID, s.oldestMessage())
 		})
 	} else {
-		list, e = s.readMessages(s.db, func(string) string { return a.ID }, `SELECT m.id,m.from_id,m.at,m.text FROM messages m JOIN friends f ON f.account_id=?1 AND f.friend_id=m.from_id
+		var scanned int
+		list, last, scanned, e = s.readMessages(s.db, func(string) string { return a.ID }, `SELECT m.id,m.from_id,m.at,m.text FROM messages m JOIN friends f ON f.account_id=?1 AND f.friend_id=m.from_id
 LEFT JOIN message_marks k ON k.account_id=?1 AND k.other_id=m.from_id WHERE m.to_id=?1 AND m.id>?2 AND m.id>COALESCE(k.start_id,0) ORDER BY m.id LIMIT ?3`, a.ID, in.After, messagePage)
-		if len(list) > 0 {
-			last = list[len(list)-1].ID
+		if scanned == 0 {
+			last = in.After
 		}
 	}
 	if e != nil {
@@ -269,16 +274,28 @@ func (s *service) listMessages(me, friend string, before int64) (any, error) {
 	if before <= 0 {
 		before = 1 << 62
 	}
-	list, e := s.readMessages(s.db, between(me, friend), `SELECT id,from_id,at,text FROM (
+	list := []message{}
+	// Older clients page from the first readable message.
+	more := false
+	for {
+		limit := messagePage + 1
+		batch, last, scanned, e := s.readMessages(s.db, between(me, friend), `SELECT id,from_id,at,text FROM (
 SELECT * FROM (SELECT * FROM messages WHERE from_id=?1 AND to_id=?2 AND id<?3 ORDER BY id DESC LIMIT ?4)
 UNION ALL SELECT * FROM (SELECT * FROM messages WHERE from_id=?2 AND to_id=?1 AND id<?3 ORDER BY id DESC LIMIT ?4))
-WHERE at>=?5 AND id>COALESCE((SELECT start_id FROM message_marks WHERE account_id=?1 AND other_id=?2),0) ORDER BY id DESC LIMIT ?4`, me, friend, before, messagePage+1, s.oldestMessage())
-	if e != nil {
-		return nil, e
-	}
-	more := len(list) > messagePage
-	if more {
-		list = list[:messagePage]
+WHERE at>=?5 AND id>COALESCE((SELECT start_id FROM message_marks WHERE account_id=?1 AND other_id=?2),0) ORDER BY id DESC LIMIT ?4`, me, friend, before, limit, s.oldestMessage())
+		if e != nil {
+			return nil, e
+		}
+		more = scanned > messagePage
+		list = batch
+		if more && len(list) > 0 && list[len(list)-1].ID == last {
+			list = list[:len(list)-1]
+		}
+		if !more || len(list) > 0 {
+			break
+		}
+		// No readable cursor on this page. Include the lookahead row again.
+		before = last + 1
 	}
 	for i, j := 0, len(list)-1; i < j; i, j = i+1, j-1 {
 		list[i], list[j] = list[j], list[i]
@@ -331,13 +348,13 @@ func (s *service) dropOldMessages(ctx context.Context) error {
 	return e
 }
 
-// keepMessages copies the last messages between a reporter and the player
-// they report into the report, also after either ended the chat.
-func (s *service) keepMessages(tx *sql.Tx, report int64, reporter, target string) error {
-	list, e := s.readMessages(tx, between(reporter, target), "SELECT id,from_id,at,text FROM messages WHERE ((from_id=?1 AND to_id=?2) OR (from_id=?2 AND to_id=?1)) AND at>=?3 ORDER BY id DESC LIMIT ?4", reporter, target, s.oldestMessage(), reportMessages)
-	if e != nil || len(list) == 0 {
-		return e
-	}
+// reportChat includes recent messages even after either player ended the chat.
+func (s *service) reportChat(tx *sql.Tx, reporter, target string) ([]message, error) {
+	list, _, _, e := s.readMessages(tx, between(reporter, target), "SELECT id,from_id,at,text FROM messages WHERE ((from_id=?1 AND to_id=?2) OR (from_id=?2 AND to_id=?1)) AND at>=?3 ORDER BY id DESC LIMIT ?4", reporter, target, s.oldestMessage(), reportMessages)
+	return list, e
+}
+
+func (s *service) keepMessages(tx *sql.Tx, report int64, target string, list []message) error {
 	lines := make([]reportLine, len(list))
 	for i, m := range list {
 		lines[len(list)-1-i] = reportLine{m.At, m.From == target, m.Text}

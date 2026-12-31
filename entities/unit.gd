@@ -364,6 +364,14 @@ var bar_height_offset := 2.0
 ## name plates) above every minion and monster bar, so a crowd of minions
 ## never cuts through a Voyager's name.
 var bar_priority := 0
+## Voyagers and their copies: a taller bar on a solid backing, marked off in
+## steps of health (_mark_bar), so it reads at a glance in a fight.
+var voyager_bar := false
+## Extra size on this screen only (your own Voyager's bar).
+var bar_grow := 1.0
+var _bar_marks: MeshInstance3D
+## The most health `_bar_marks` was drawn for.
+var _marked_hp := -1.0
 ## Scales the overhead bar so it keeps a readable size when the camera is far.
 var plate_scale := 1.0
 var _bar_root: Node3D
@@ -435,6 +443,8 @@ func _process(delta: float) -> void:
 		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true and get("carry") == null:
 			_collide_with_units(delta)
 			_push_out_of_rocks()
+			if not Game.team_doors.is_empty():
+				TeamDoors.stop(self)
 		if not AirlockKit.doors.is_empty() and was_alive and alive:
 			global_position = AirlockKit.clip(before, global_position)
 	# Fog first: a unit the fog hides this frame skips its health bar. The
@@ -1927,12 +1937,25 @@ func _on_death(_killer) -> void:
 # -------------------------------------------------------------- movement
 
 func walk_destination(point: Vector3) -> Vector3:
-	return Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
+	var goal: Vector3 = Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
+	return goal if Game.team_doors.is_empty() else TeamDoors.goal_outside(team, goal, radius)
 
 
+## One step of walking to `target`, held at any door closed to this team.
 func _move_toward(target: Vector3, delta: float) -> void:
+	if Game.team_doors.is_empty():
+		_walk_step(target, delta)
+		return
+	var from := global_position
+	_walk_step(target, delta)
+	TeamDoors.stop(self, from)
+
+
+func _walk_step(target: Vector3, delta: float) -> void:
 	# A spot inside a rock is reached at the rock's edge.
 	target = Game.push_out_of_rocks(target, radius, global_position)
+	if not Game.team_doors.is_empty():
+		target = TeamDoors.goal_outside(team, target, radius)
 	# A lane waypoint can move behind the wall during a detour. Keep
 	# following the chosen side while the original order is unchanged.
 	if not _blast_path.is_empty():
@@ -2126,9 +2149,10 @@ func _plan_blast_path(a: Vector2, dir: Vector2, distance: float) -> void:
 		if box.grow(r).has_point(center):
 			nearby.append(c)
 			_blast_disk(grid, center, r)
-	if Game.walls != null:
-		var r: float = Game.walls.half + radius + 0.06
-		for seg in Game.walls.segments:
+	var walls = Game.walls_for(team)
+	if walls != null:
+		var r: float = walls.half + radius + 0.06
+		for seg in walls.segments:
 			var u := Vector2(seg.x, seg.y)
 			var v := Vector2(seg.z, seg.w)
 			if not box.grow(r).intersects(Rect2(u, v - u).abs(), true):
@@ -2140,8 +2164,10 @@ func _plan_blast_path(a: Vector2, dir: Vector2, distance: float) -> void:
 	var finish := end
 	if grid.is_point_solid(end):
 		var closest := INF
-		for x in range(end.x - 3, end.x + 4):
-			for y in range(end.y - 3, end.y + 4):
+		# A long order can put the intermediate goal deep inside a blocker.
+		var span := PAD.x if distance > REACH else 3
+		for x in range(end.x - span, end.x + span + 1):
+			for y in range(end.y - span, end.y + span + 1):
 				var cell := Vector2i(x, y)
 				var dist := grid.get_point_position(cell).distance_squared_to(goal)
 				if dist < closest and not grid.is_point_solid(cell):
@@ -2194,7 +2220,8 @@ func _blast_segment_clear(a: Vector2, b: Vector2, nearby: PackedVector3Array) ->
 		var p := Vector2(c.x, c.y)
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < c.z + radius + 0.04:
 			return false
-	return Game.walls == null or not Game.walls.crosses(a, b, radius + 0.04)
+	var walls = Game.walls_for(team)
+	return walls == null or not walls.crosses(a, b, radius + 0.04)
 
 
 func _follow_blast_path(delta: float) -> void:
@@ -2230,7 +2257,8 @@ func _bypass_clear(a: Vector2, dir: Vector2, side: float) -> bool:
 	# A rock just beyond the apex can otherwise trap the walker on exit.
 	var entry := edge - dir * minf(1.4, maxf(0.0, (edge - a).dot(dir)))
 	var exit := edge + dir * 1.4
-	if Game.walls != null and (Game.walls.crosses(a, entry, radius) or Game.walls.crosses(entry, exit, radius)):
+	var walls = Game.walls_for(team)
+	if walls != null and (walls.crosses(a, entry, radius) or walls.crosses(entry, exit, radius)):
 		return false
 	return Game.spot_clear(Vector3(edge.x, 0.0, edge.y), radius) \
 		and Game.spot_clear(Vector3(entry.x, 0.0, entry.y), radius) \
@@ -2247,7 +2275,7 @@ func _tangent(a: Vector2, i: int, side: float) -> Vector2:
 
 
 ## Where to walk this frame to reach `target`: the target itself, or a
-## waypoint round a lane wall (Game.walls). The answer is kept until the
+## waypoint round a lane wall (Game.walls_for its team). The answer is kept until the
 ## target moves, the waypoint is reached, or a moment passes, so the check
 ## costs almost nothing on most frames.
 func _route_aim(target: Vector3, delta: float) -> Vector3:
@@ -2272,7 +2300,7 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 	var toward := target
 	if Game.map_info.has("koi") and has_meta("route_bot") and get_meta("route_bot").get_ref() != null:
 		toward = PrismKoiCamp.route_via(team, global_position, target, radius)
-	var aim: Vector3 = Game.walls.aim(global_position, toward, radius)
+	var aim: Vector3 = Game.walls_for(team).aim(global_position, toward, radius)
 	_route_point = null if aim == target else aim
 	_route_distance = Game.flat_dist(global_position, aim)
 	return aim
@@ -2307,12 +2335,13 @@ func _build_bar() -> void:
 	_bar_root.position = Vector3(0, bar_height_offset, 0)
 
 	var bg := MeshInstance3D.new()
-	bg.mesh = bar_quad(Vector2(bar_width + 0.08, 0.2))
-	bg.material_override = bar_mat(Color(0, 0, 0, 0.75), bar_priority)
+	var tall := VOYAGER_BAR_HEIGHT if voyager_bar else 0.13
+	bg.mesh = bar_quad(Vector2(bar_width + 0.08, tall + 0.07))
+	bg.material_override = bar_mat(Color(0, 0, 0, 0.92 if voyager_bar else 0.75), bar_priority)
 	_bar_root.add_child(bg)
 
 	_bar_fill = MeshInstance3D.new()
-	_bar_fill.mesh = bar_quad(Vector2(bar_width, 0.13))
+	_bar_fill.mesh = bar_quad(Vector2(bar_width, tall))
 	_bar_fill_mat = make_overlay_mat(team_color.lightened(0.15), bar_priority + 1)
 	_bar_fill.material_override = _bar_fill_mat
 	_bar_root.add_child(_bar_fill)
@@ -2324,6 +2353,46 @@ func _build_bar() -> void:
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
 
+	if voyager_bar:
+		_bar_marks = MeshInstance3D.new()
+		_bar_marks.name = "BarMarks"
+		_bar_marks.material_override = bar_mat(Color(0, 0, 0, 0.8), bar_priority + 3)
+		_bar_root.add_child(_bar_marks)
+
+
+## A Voyager's health bar, in meters.
+const VOYAGER_BAR_WIDTH := 1.7
+const VOYAGER_BAR_HEIGHT := 0.2
+## Health between two marks on it, and between two full-height marks. Past
+## BAR_FINE_MAX only the big ones are drawn, so they never crowd together.
+const BAR_STEP := 250
+const BAR_BIG_STEP := 1000
+const BAR_FINE_MAX := 4000.0
+
+
+## Draws the marks for the current max_hp: a short one every BAR_STEP health,
+## a full-height one every BAR_BIG_STEP. A longer row of marks is a tougher
+## Voyager, and what is left can be counted.
+func _mark_bar() -> void:
+	_marked_hp = max_hp
+	var step := BAR_STEP if max_hp <= BAR_FINE_MAX else BAR_BIG_STEP
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	var at := step
+	while at < max_hp - 1.0:
+		any = true
+		var big := at % BAR_BIG_STEP == 0
+		var half := 0.016 if big else 0.009
+		var x := bar_width * (at / max_hp - 0.5)
+		var top := VOYAGER_BAR_HEIGHT * 0.5
+		var low := -top if big else 0.0
+		for v in [[-half, top], [half, top], [half, low], [-half, top], [half, low], [-half, low]]:
+			st.set_normal(Vector3.BACK)
+			st.add_vertex(Vector3(x + v[0], v[1], 0.0))
+		at += step
+	_bar_marks.mesh = st.commit() if any else null
+
 
 func _bar_fill_ratio(health_ratio: float) -> float:
 	return health_ratio
@@ -2333,13 +2402,15 @@ func _update_bar() -> void:
 	if _bar_root == null:
 		return
 	if Game.camera != null and is_instance_valid(Game.camera):
-		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
+		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale * bar_grow), _bar_root.global_transform.origin)
 	var health_ratio := clampf(hp / max_hp, 0.0, 1.0)
 	var r := _bar_fill_ratio(health_ratio)
 	if r != _bar_ratio:
 		_bar_ratio = r
 		_bar_fill.scale.x = maxf(r, 0.001)
 		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	if _bar_marks != null and max_hp != _marked_hp:
+		_mark_bar()
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col

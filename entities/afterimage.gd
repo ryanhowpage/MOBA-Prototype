@@ -45,7 +45,7 @@ func setup_puppet(t: int, data: ChampionData, owner_name: String, duration: floa
 	team = t
 	_data = data
 	# Champion.apply_data's body and bar sizes.
-	_copy_owner_look(owner_name if owner_name != "" else data.display_name, 0.6, 1.5, 2.7)
+	_copy_owner_look(owner_name if owner_name != "" else data.display_name, 0.6, VOYAGER_BAR_WIDTH, 2.7)
 	_level = level
 	_name = label if label != "" else unit_name
 	mana_share = share
@@ -59,6 +59,7 @@ func _copy_owner_look(n: String, r: float, bw: float, bh: float) -> void:
 	bar_width = bw
 	bar_height_offset = bh
 	bar_priority = 10
+	voyager_bar = true
 	sight_radius = 0.0
 	targetable = true
 	attack_damage = 0.0

@@ -707,11 +707,50 @@ func _ally_champion_near(p: Vector3) -> bool:
 	return false
 
 
-## Optional practice aid: the health bar turns white when the player's next
-## auto-attack would kill it. Off unless Game.last_hit_helper is on.
-func _bar_color() -> Color:
+## How see-through a hurt minion's bar gets behind a Voyager's plate or body.
+const BAR_BACK := 0.65
+## Frames between two looks at whether a Voyager is in front.
+const BAR_LOOK_EVERY := 6
+var _bar_back := false
+
+
+## Hide healthy bars unless a shield or a last-hit cue needs to be seen.
+func _update_bar() -> void:
+	if _bar_root == null:
+		return
+	_bar_root.visible = shield > 0.0 or hp < max_hp * 0.995 or _show_last_hit()
+	if not _bar_root.visible:
+		return
+	super._update_bar()
+	if (Engine.get_process_frames() + get_instance_id()) % BAR_LOOK_EVERY != 0:
+		return
+	var back := _behind_voyager()
+	if back != _bar_back:
+		_bar_back = back
+		for part in _bar_root.get_children():
+			(part as GeometryInstance3D).transparency = BAR_BACK if back else 0.0
+
+
+func _behind_voyager() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or Champion.screen_rects.is_empty():
+		return false
+	var at := cam.unproject_position(_bar_root.global_position)
+	for r in Champion.screen_rects:
+		if r.has_point(at):
+			return true
+	return false
+
+
+## The helper highlights enemies the player's next auto-attack would kill.
+func _show_last_hit() -> bool:
+	if not Game.last_hit_helper:
+		return false
 	var p = Game.player
-	if Game.last_hit_helper and p != null and is_instance_valid(p) and p.team != team:
-		if hp <= p.damage_after_resist(p.attack_damage + p.bonus_next_attack, self, p.attack_damage_type):
-			return Color(1, 1, 1)
-	return team_color.lightened(0.15)
+	if not is_instance_valid(p) or p.team == team:
+		return false
+	return hp <= p.damage_after_resist(p.attack_damage + p.bonus_next_attack, self, p.attack_damage_type)
+
+
+func _bar_color() -> Color:
+	return Color.WHITE if _show_last_hit() else super._bar_color()

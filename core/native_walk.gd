@@ -46,8 +46,11 @@ static func _write_whole(path: String, bytes: PackedByteArray) -> bool:
 	var f := FileAccess.open(part, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_buffer(bytes)
+	var written := f.store_buffer(bytes)
 	f.close()
+	if not written or FileAccess.get_file_as_bytes(part) != bytes:
+		DirAccess.remove_absolute(part)
+		return false
 	return DirAccess.rename_absolute(part, path) == OK
 
 

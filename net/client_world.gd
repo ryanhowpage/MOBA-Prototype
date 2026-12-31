@@ -718,7 +718,6 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.radius, d.max_hp, d.life)
 		"tower":
 			u = Tower.new()
-			u.show_range_ring = false
 			u.configure(team, int(d.get("tier", 0)))
 			u.is_recaptured = bool(d.get("recaptured", false))
 		"fountain_turret":
@@ -1791,6 +1790,7 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				s.caster = _units.get(fx.get("src", 0))
 				s.visual_only = true
 				s.hits = int(fx.get("hits", 1))
+				s.voyager_targets_only = fx.get("vo", false)
 				s.talent_pierce = fx.get("tp", false)
 				_add_standing_fx(s, fx)
 				s.global_position = Vector3(fx.x, fx.y, fx.z)
@@ -2731,6 +2731,10 @@ func rewind_to(state: ReplayState) -> void:
 	_on_effects(state.remaining_effects(), true)
 	for d in state.rubble.values():
 		StructureDebris.restore(self, d)
+	# The Beacon may stand on a fallen tower's spot by now.
+	var beacon := Game.reactor()
+	if beacon != null and beacon.site >= 0:
+		StructureDebris.show_near(get_tree(), beacon.global_position, false)
 	Game.invalidate_walk_obstacles()
 	if _spec_hud != null and _clips == null:
 		_spec_hud.rewound()

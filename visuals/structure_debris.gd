@@ -131,6 +131,12 @@ static func busy_near(tree: SceneTree, pos: Vector3, within := 1.0) -> bool:
 	return false
 
 
+## True if rubble lies near `pos`.
+static func any_near(tree: SceneTree, pos: Vector3, within := 1.0) -> bool:
+	return tree.get_nodes_in_group("structure_debris").any(func(d) -> bool:
+		return d is StructureDebris and not d.is_queued_for_deletion() and Game.flat_dist(d.global_position, pos) < within)
+
+
 ## Shows or hides the rubble near `pos` (a recaptured tower standing on its
 ## ruin hides it; the ruin emptying again shows it).
 static func show_near(tree: SceneTree, pos: Vector3, shown: bool, within := 1.0) -> void:

@@ -9,6 +9,15 @@ func _hit(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
 		_hits.append(info.amount)
 
 
+class ChatErrors extends Logger:
+	var count := 0
+
+	func _log_error(_fn: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, _kind: int, _trace: Array[ScriptBacktrace]) -> void:
+		var message := code + rationale
+		if "disconnect" in message and "_on_friend_wrote" in message:
+			count += 1
+
+
 func _run() -> void:
 	Game.picked_champion = load("res://data/flashpoint.tres")
 	Game.last_hit_helper = true
@@ -87,11 +96,21 @@ func _run() -> void:
 	_check(p.ranks.Q <= 2 and p.ranks.W <= 2 and p.ranks.E <= 2 and p.ranks.R == 0
 		and p.ranks.Q + p.ranks.W + p.ranks.E == 4 and p.skill_points == 0
 		and p.talent_picks.is_empty() and p.stat_point_picks.is_empty(), "level 4 rank caps and budget")
+	var errors := ChatErrors.new()
+	OS.add_logger(errors)
 	r.restart()
 	await _frames(8)
 	r = _range()
 	p = r.player
 	_check(p.level == 4 and PracticeRange.level == 4, "restart retains level 4")
+	var box: ChatBox
+	for child in r.get_children():
+		if child is Hud:
+			box = child._chat
+	_check(box != null and Social.messages.arrived.is_connected(box._on_friend_wrote), "friend chat connected after restart")
+	if box != null:
+		Social.messages.arrived.emit({"id": "test", "name": "Friend"}, "Restart message")
+		_check(box._log.get_parsed_text().count("Restart message") == 1, "friend message appears once after restart")
 	r.set_gold(20)
 	p.gold += 5
 	r.add_gold(75)
@@ -242,6 +261,8 @@ func _run() -> void:
 	PracticePanel.place_team = Game.TEAM_BLUE
 	r.leave_match()
 	await _frames(8)
+	OS.remove_logger(errors)
+	_check(errors.count == 0, "no duplicate friend chat disconnect on restart or leave")
 	_check(Game.last_hit_helper, "Leave restores the normal helper preference after reset and swaps")
 	_check(PracticeRange.level == 1 and PracticeRange.gold == 0 and not PracticeRange.free_items
 		and not PracticeRange.infinite_mana and not PracticeRange.no_cooldowns, "Leave Match clears the visit")

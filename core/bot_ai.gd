@@ -1689,6 +1689,14 @@ func _has_wave() -> bool:
 	return false
 
 
+## Lane normals and the Beacon diagonal are map-relative. The Spire's
+## opposing slots are a half turn apart, unlike base-relative rally offsets.
+func _map_hold_z() -> float:
+	if champ.team == Game.TEAM_RED and Game.map_id == MatchSetup.MAP_SPIRE and Game.practice == null:
+		return -hold_z
+	return hold_z
+
+
 ## Stand a little behind the most advanced allied minion on its lane, and
 ## never inside the enemy tower's reach. Distances are measured along the
 ## lane from its own base, so this works on bent lanes too.
@@ -1721,13 +1729,14 @@ func _hold_position() -> Vector3:
 	s = clampf(s, 0.0, l.length())
 	var p: Vector3 = l.team_point(t, s)
 	var n: Vector3 = l.normal_at(l.progress(p))
-	var spot := Game.clamp_to_map(p + n * hold_z)
+	var offset := _map_hold_z()
+	var spot := Game.clamp_to_map(p + n * offset)
 	while not _tower_safe(spot, champ.radius + 0.5):
 		if s <= 0.0:
 			return champ.spawn_point
 		s = maxf(0.0, s - 1.0)
 		p = l.team_point(t, s)
-		spot = Game.clamp_to_map(p + l.normal_at(l.progress(p)) * hold_z)
+		spot = Game.clamp_to_map(p + l.normal_at(l.progress(p)) * offset)
 	return spot
 
 
@@ -2417,7 +2426,7 @@ func _tower_hold() -> Vector3:
 	if s <= 0.0:
 		return champ.spawn_point
 	var p: Vector3 = l.team_point(champ.team, maxf(0.0, s - 2.0))
-	return Game.clamp_to_map(p + l.normal_at(l.progress(p)) * hold_z)
+	return Game.clamp_to_map(p + l.normal_at(l.progress(p)) * _map_hold_z())
 
 
 ## Stay committed across small HP fluctuations and enemies crossing vision range.
@@ -5760,7 +5769,8 @@ func _try_objective(hp_ratio: float) -> bool:
 			return _do_gate(plan)
 		"reactor":
 			# Stand in the ring (spread out a little) to charge it.
-			var spot := Game.push_out_of_rocks(p + Vector3(hold_z, 0.0, -hold_z) * 0.8, champ.radius)
+			var offset := _map_hold_z()
+			var spot := Game.push_out_of_rocks(p + Vector3(offset, 0.0, -offset) * 0.8, champ.radius)
 			if Game.flat_dist(champ.global_position, spot) > 1.0 and not champ.is_winding_up():
 				champ.order_move(spot)
 			elif _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < champ.attack_range + 1.0:
@@ -6295,9 +6305,10 @@ func _retreat() -> void:
 ## into the reach of a tower it is not already inside (the nearest such
 ## tower), a point on a ring just past that reach that it can walk to in a
 ## straight line, on open ground: the one whose line to `dest` clears the
-## tower if any, otherwise the one nearest `dest` (never the point it stands
-## on), so each step goes on around the tower. `dest` itself when no tower
-## is in the way, when `dest` is inside the reach, when no ring point is open
+## tower if any, otherwise the one nearest `dest`, as long as it is nearer than
+## the bot is now, so each step goes on around the tower and never back.
+## `dest` itself when no tower is in the way, when `dest` is inside the reach,
+## when no ring point is open or nearer (The Spire's cover beside a tower)
 ## (lane walls flank a tower's reach), or when it already stands inside a
 ## reach: its usual way home is then the quickest way out (stepping out
 ## sideways ran bots into the lane walls beside the tower).
@@ -6338,6 +6349,8 @@ func _tower_detour(dest: Vector3) -> Vector3:
 		if Game.flat_dist(me, p) < 1.0 or _seg_dist(c, me, p) < r - 0.3:
 			continue
 		var clear: bool = _seg_dist(c, p, dest) >= r - 0.3
+		if not clear and Game.flat_dist(p, dest) > Game.flat_dist(me, dest) - 0.1:
+			continue
 		var cost: float = Game.flat_dist(me, p) + Game.flat_dist(p, dest) if clear else Game.flat_dist(p, dest)
 		if (clear and not best_clear) or (clear == best_clear and cost < best_cost):
 			best = p

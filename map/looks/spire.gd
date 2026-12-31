@@ -13,7 +13,7 @@ extends RefCounted
 ## more than a Voyager's shoulder; tall scenery stands only past the far (-z)
 ## wall, where the camera never looks through it. Shaders: SpireShaders.
 ##
-## The Practice Range plays on this deck too (LaneMap.edge and _ground).
+## The Practice Range plays on a deck like it (LaneMap.edge and _ground).
 
 ## Cold blue-gray deck, a step under the lane.
 const DECK := Color("47525F")
@@ -36,6 +36,8 @@ const CLOUD_CREST := Color("42546A")
 ## Baked by tools/spire_art/bake_spire.py: where frost lies on the deck, and
 ## a tiling cloud bank.
 const FROST_MAP: Texture2D = preload("res://art/maps/spire/frost.png")
+## The same for the Practice Range's narrower deck and straight lane.
+const RANGE_FROST_MAP: Texture2D = preload("res://art/maps/spire/frost_range.png")
 const BANKS: Texture2D = preload("res://art/maps/spire/clouds.png")
 const CLOUD_Y := -38.0
 const CLOUD_SIZE := Vector2(560.0, 400.0)
@@ -72,8 +74,9 @@ static func _node(parent: Node3D, nm: String, mesh: Mesh, mat: Material, shadow 
 
 # --- Floors ------------------------------------------------------------------
 
-## The cloud sea far below and the lane plating (`lane_size`, along x).
-static func ground(parent: Node3D, lane_size: Vector2) -> void:
+## The cloud sea far below and the lane plating along `points`, `width` wide,
+## on a deck of half-extents `half` that lies under the frost map `frost`.
+static func ground(parent: Node3D, points: PackedVector3Array, width: float, half: Vector2, frost: Texture2D = FROST_MAP) -> void:
 	if not Game.presentation:
 		return
 	var sea := PlaneMesh.new()
@@ -81,22 +84,75 @@ static func ground(parent: Node3D, lane_size: Vector2) -> void:
 	var clouds := _node(parent, "SpireClouds", sea, _mat(SpireShaders.shader(SpireShaders.CLOUDS),
 		{"deep_col": CLOUD_DEEP, "mid_col": CLOUD_MID, "crest_col": CLOUD_CREST, "bank_map": BANKS}))
 	clouds.position.y = CLOUD_Y
-	var strip := PlaneMesh.new()
-	strip.size = lane_size
-	var lane := _node(parent, "SpireLane", strip, _mat(SpireShaders.shader(SpireShaders.LANE), {
+	var lane := _node(parent, "SpireLane", lane_mesh(points, width * 0.5 + DRAIN), _mat(SpireShaders.shader(SpireShaders.LANE), {
 		"hull_col": LANE, "seam_col": LANE_SEAM, "frost_col": FROST, "mid_col": DarkRelay.SIGNAL,
+		"trough_col": DECK, "trough_seam": DECK_SEAM,
 		"blue_col": Game.team_color(Game.TEAM_BLUE), "red_col": Game.team_color(Game.TEAM_RED),
-		"half_width": lane_size.y * 0.5, "frost_map": FROST_MAP,
+		"half_width": width * 0.5, "frost_map": frost, "frost_size": plate_size(half),
 	}))
 	lane.position.y = 0.01
 
 
+## The whole plated area of a deck, out to the rim wall's outer face.
+static func plate_size(half: Vector2) -> Vector2:
+	return (half + Vector2.ONE * (Terrain.RIM_INSET + Terrain.RIM_THICK)) * 2.0
+
+
+## How far the drain channel runs out past each edge of the lane.
+const DRAIN := 1.02
+## The plating rounds each bend of the lane off, starting this far from it.
+const BEND := 2.8
+
+
+## The lane's plating: a ribbon `half` wide each side of `points`, its bends
+## rounded. UV is meters along it from its middle and meters across it, and
+## the tangent runs along it, so the shader lays its plates with the lane.
+static func lane_mesh(points: PackedVector3Array, half: float) -> Mesh:
+	var line := PackedVector3Array([points[0]])
+	for i in range(1, points.size() - 1):
+		var v := points[i]
+		var a := v.move_toward(points[i - 1], minf(BEND, v.distance_to(points[i - 1]) * 0.5))
+		var b := v.move_toward(points[i + 1], minf(BEND, v.distance_to(points[i + 1]) * 0.5))
+		for k in 9:
+			line.append(a.lerp(v, k / 8.0).lerp(v.lerp(b, k / 8.0), k / 8.0))
+	line.append(points[points.size() - 1])
+	# Two neighboring bends can share a point.
+	for i in range(line.size() - 1, 0, -1):
+		if line[i].distance_to(line[i - 1]) < 0.001:
+			line.remove_at(i)
+	var length := 0.0
+	for i in line.size() - 1:
+		length += line[i].distance_to(line[i + 1])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var along := -length * 0.5
+	for i in line.size():
+		var before := (line[i] - line[maxi(i - 1, 0)]).normalized()
+		var after := (line[mini(i + 1, line.size() - 1)] - line[i]).normalized()
+		var dir := (before + after).normalized()
+		var across := Vector3(-dir.z, 0.0, dir.x) * (half / maxf(0.5, dir.dot(after if i == 0 else before)))
+		if i > 0:
+			along += line[i].distance_to(line[i - 1])
+		for s in [-1.0, 1.0]:
+			st.set_normal(Vector3.UP)
+			st.set_tangent(Plane(dir.x, 0.0, dir.z, 1.0))
+			st.set_uv(Vector2(along, s * half))
+			st.add_vertex(line[i] + across * s)
+		if i > 0:
+			var n := i * 2
+			for k in [n - 2, n, n + 1, n - 2, n + 1, n - 1]:
+				st.add_index(k)
+	return st.commit()
+
+
 ## The deck plating over the whole walled area (`half`: Game.map_half), out
 ## to the rim wall's outer face, on a slab braced from below.
-static func deck(parent: Node3D, half: Vector2, base_x: float, plaza: float, lane_half: float) -> void:
+## `lane_half`: half the width of a lane straight down the middle, for the
+## plates to line up beside, or below 0 when the lane bends.
+static func deck(parent: Node3D, half: Vector2, base_x: float, plaza: float, lane_half: float, frost: Texture2D = FROST_MAP) -> void:
 	if not Game.presentation:
 		return
-	var size := (half + Vector2.ONE * (Terrain.RIM_INSET + Terrain.RIM_THICK)) * 2.0
+	var size := plate_size(half)
 	var plane := PlaneMesh.new()
 	plane.size = size
 	var m := _mat(SpireShaders.shader(SpireShaders.DECK), {
@@ -104,7 +160,7 @@ static func deck(parent: Node3D, half: Vector2, base_x: float, plaza: float, lan
 		"blue_col": Game.team_color(Game.TEAM_BLUE), "red_col": Game.team_color(Game.TEAM_RED),
 		"blue_base": Vector2(-base_x, 0.0), "red_base": Vector2(base_x, 0.0),
 		"plaza_radius": plaza, "deck_half": half, "lane_half": lane_half,
-		"frost_map": FROST_MAP, "frost_size": size,
+		"frost_map": frost, "frost_size": size,
 	})
 	_node(parent, "SpireDeck", plane, m).position.y = 0.004
 	var kit := SpireKit.new()
@@ -207,8 +263,8 @@ static func base_walls(parent: Node3D) -> void:
 # --- Cover -------------------------------------------------------------------
 
 ## The cover blocks: swept hull masses on their walking outlines with
-## machinery on top: a cable winch on the blocks by the camps, a twin vent fan
-## on the ones past the brush.
+## machinery on top: a cable winch on the big ones, a twin vent fan on the
+## rest.
 static func cover(parent: Node3D, blocks: Array[PackedVector2Array], h: float) -> void:
 	if not Game.presentation:
 		return
@@ -237,9 +293,9 @@ static func machine_spots(blocks: Array[PackedVector2Array], h: float) -> Dictio
 	for poly in blocks:
 		var r := _bounds(poly)
 		var c := r.get_center()
-		# Mirrored with the block, so both teams see the same thing.
-		var yaw := 0.0 if c.x < 0.0 else PI
-		tops["Winch" if absf(c.x) < 15.0 else "Vents"].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, h, c.y)))
+		# Along the block, and turned with it, so both teams see the same.
+		var yaw := (0.0 if c.x < 0.0 else PI) + (PI * 0.5 if r.size.y > r.size.x * 1.2 else 0.0)
+		tops["Winch" if r.get_area() > 20.0 else "Vents"].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, h, c.y)))
 	return tops
 
 

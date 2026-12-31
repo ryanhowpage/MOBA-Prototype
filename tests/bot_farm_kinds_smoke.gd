@@ -91,6 +91,7 @@ func _check_farm(id: String, key: String, dist: float, wait: float) -> void:
 		await get_tree().physics_frame
 	for lane_case in [true, false]:
 		var target: Unit = minion if lane_case else monster
+		target.hp = HP
 		var label := "%s's %s on a %s" % [c.data.display_name, c.abilities[key].display_name, "minion" if lane_case else "monster"]
 		var brain: BotAI = BotAI.new() if lane_case else JungleAI.new()
 		brain.champ = c
@@ -112,8 +113,8 @@ func _check_farm(id: String, key: String, dist: float, wait: float) -> void:
 		check(target.hp < HP, label + ": hits")
 		target.global_position = Vector3(60, 0, 0)
 		brain.free()
-	for build in TrussBuild.of(c):
-		build.free()
+		for build in TrussBuild.of(c):
+			build.free()
 	minion.free()
 	monster.free()
 	c.free()
@@ -130,10 +131,12 @@ func _check_camp_dash(id: String, key: String, used: bool) -> void:
 	monster.configure(load("res://data/map/minor_camp.tres"), false)
 	Game.world.add_child(monster)
 	monster.process_mode = Node.PROCESS_MODE_DISABLED
-	monster.global_position = Vector3(3, 0, 0)
+	# Along the lane: beside it, The Spire's cover would hide the enemy.
+	var lane: Vector3 = Vector3(7.0, 0, -9.6).normalized()
+	monster.global_position = lane * 3.0
 	var brain := JungleAI.new()
 	brain.champ = c
-	var foe := _spawn("glass", Game.TEAM_RED, Vector3(10, 0, 0))
+	var foe := _spawn("glass", Game.TEAM_RED, lane * 10.0)
 	foe.process_mode = Node.PROCESS_MODE_DISABLED
 	await get_tree().create_timer(0.3).timeout
 	var label := "%s's %s on a camp" % [c.data.display_name, c.abilities[key].display_name]

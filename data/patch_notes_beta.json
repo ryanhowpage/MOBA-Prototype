@@ -1,7 +1,30 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-29","title":"An item shop that is easier to read; stronger Glass and Strafe, weaker Null, a Salvor hook that meets halfway, one fixed ride speed for Slingshot Corridor, and more time in Voyager select","notes":[
+		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
+			"Voyager health bars are taller and easier to read, with a solid dark backing and a mark for every 250 health (a longer mark at every 1000).",
+			"Your own Voyager now has a white ring inside its team ring, and a slightly larger health bar with a white frame. Only you see them.",
+			"Fixed: The last-hit helper now shows a white health bar over a full-health enemy minion if your next basic attack would kill it.",
+			"Minions show a health bar only once they are hurt or shielded, and it fades while a Voyager is in front of it.",
+			"Status signs over minions are about half the size, and minions no longer show the revealed eye.",
+			"Announcements now sit right under the score bar, where most fit on one line, instead of over the fight. Narrow windows keep them where they were.",
+			"The sight rings of your team's wards and the reach rings of your allies' effects fade while Voyagers fight near them.",
+			"Truss: Keystone's field edge is now in its team's color instead of amber.",
+			"A tower's range ring now shows only while you are close to that tower, and it shows online too.",
+			"The word \"slowed\" no longer appears beside a Voyager's name. The drips and the dragging ring still show it."
+		]},
+		{"date":"2026-12-29","title":"A new Spire that gives the losing team ways back; an item shop that is easier to read; stronger Glass and Strafe, weaker Null, a Salvor hook that meets halfway, one fixed ride speed for Slingshot Corridor, and more time in Voyager select","notes":[
+			"The Spire has a new map, the Switchback: the lane swings through the middle in an S, the deck is wider, and big blocks and brush fill the ground beside it.",
+			"The Spire: each team has a home yard behind its outer tower with two camps, close to its own base and far from the enemy's. The two shared camps in the middle are gone.",
+			"The Spire: each base wall has two doors that only its own team can walk through. Dashes and blinks still go over them, as over any wall.",
+			"The Spire Beacon opens where the outer tower stood of the team that has lost more towers, and at mid-lane while both have lost as many. The feed says where 45 s before.",
+			"The Spire Beacon's stronger minion waves now go only to a team that has lost more towers than the other. Anyone who takes it still gets the gold.",
+			"The Spire: a destroyed gate stands again after 3 minutes, so super minions stop and the core towers left are guarded. It pays no gold the second time, and in overtime it stays down.",
+			"Bots on The Spire now spread out the same way on both sides.",
+			"Fixed: Friend chat keeps messages that arrive while it opens and never overwrites a newer draft, and loading earlier messages can be tried again.",
+			"Fixed: A quick charge tap right after an attack reaches the server in order. Leaving a captain draft no longer brings it back later.",
+			"Fixed: Blast Wall uses up Parry and stuns Truss, and units find their way around it on long moves.",
+			"Fixed: Momentum Shot, piercing shots, Snag, Truss's turret bolts, Jump Drive, Zerus's Residue and Summit's Top of the World skin show their effects correctly.",
 			"Astronaut: Slingshot Corridor now carries every rider at a fixed 13 m/s (was 3 times the rider's own move speed). Boots, slows and speed boosts no longer change the ride.",
 			"Glass: Phase Knife deals 65 / 85 / 105 / 125 (+70% KIN) kinetic damage plus 10% of the target's missing health (was 55 / 75 / 95 / 115, +60% KIN and 8%).",
 			"Glass: Slipstream's cooldown is 9 / 8 / 7 / 6 s (was 10 / 9 / 8 / 7).",
@@ -42,7 +65,8 @@
 			"Fixed: Longbow Payload's cape now darkens toward the hem.",
 			"Fixed: Before the Bell Tachyon's team color band now wraps around the collar in the first form.",
 			"Fixed: Galaxy Eater Quasar's clothing now shows its color gradients in all three forms.",
-			"Fixed: Crystal Stag Spall's leaves now show their veins and brighten toward the tips."
+			"Fixed: Crystal Stag Spall's leaves now show their veins and brighten toward the tips.",
+			"Fixed: Buying a skin stays quick after earlier payments that never went through, a bought skin can't be returned during a match, and friend chats always load their earlier messages."
 		]},
 		{"date":"2026-12-28","title":"Private messages between friends; more brush on all three maps, jungle landmarks and minimap countdowns; a side lane on The Delta after a knockout; new passives for Coupler, Photon and Salvor; see where your gold came from; stats and rules graphics for casters; a launcher that fixes slow downloads by itself","notes":[
 			"Write private messages to your friends: press the bubble beside a friend in the friends list, or Message on their profile. Friends who are offline see them at their next sign-in, and messages are deleted after 30 days.",

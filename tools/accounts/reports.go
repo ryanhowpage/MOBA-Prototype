@@ -99,7 +99,12 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 			return fail(429, "too_many", "You've sent a lot of reports today. Try again tomorrow.")
 		}
 		match := in.Match
+		var chat []message
 		if in.Messages {
+			chat, e = s.reportChat(tx, a.ID, in.ID)
+			if e != nil {
+				return e
+			}
 			match = ""
 		} else if match == "" {
 			e = tx.QueryRow(`SELECT id FROM matches
@@ -122,7 +127,7 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 		}
 		n, e = count(tx, "SELECT COUNT(*) FROM reports WHERE reporter_id=?1 AND target_id=?2 AND (match_id<>'' AND match_id=?3 OR match_id='' AND at>?4)"+
 			// An earlier report without their messages doesn't keep these out.
-			" AND (NOT ?5 OR EXISTS(SELECT 1 FROM report_messages m WHERE m.report_id=reports.id))", a.ID, in.ID, match, now-sameReport, in.Messages)
+			" AND (NOT ?5 OR EXISTS(SELECT 1 FROM report_messages m WHERE m.report_id=reports.id))", a.ID, in.ID, match, now-sameReport, len(chat) > 0)
 		if e != nil {
 			return e
 		}
@@ -130,14 +135,14 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 			return fail(409, "reported", "You already reported this player.")
 		}
 		res, e := tx.Exec("INSERT INTO reports(at,reporter_id,target_id,target_name,channel,reason,note,match_id) SELECT ?,?,id,display_name,?,?,?,? FROM accounts WHERE id=?", now, a.ID, channel, in.Reason, in.Note, match, in.ID)
-		if e != nil || !in.Messages {
+		if e != nil || len(chat) == 0 {
 			return e
 		}
 		report, e := res.LastInsertId()
 		if e != nil {
 			return e
 		}
-		return s.keepMessages(tx, report, a.ID, in.ID)
+		return s.keepMessages(tx, report, in.ID, chat)
 	})
 	if e == nil {
 		respond(w, 201, map[string]bool{"ok": true})

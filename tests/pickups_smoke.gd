@@ -19,6 +19,8 @@ extends Node
 ##    and decoded) removes it.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var capcom
 var accretor
@@ -103,6 +105,7 @@ func _run() -> void:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	setup.blue_team = old_blue
 	setup.red_team = old_red
 	for n in get_tree().root.find_children("*", "BotAI", true, false):

@@ -1089,6 +1089,12 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 		if _heard_at(info.get("target"), pos):
 			_play_epoch_clock(unit, pe, pos, info)
 		return
+	if FxDirector.impact_only({"e": "passive", "pe": pe}):
+		var target = info.get("target")
+		if is_instance_valid(target):
+			pos = target.global_position
+		_play_impact(unit, voice_id(unit), pe, target, pos)
+		return
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	if pe == "off" and voice_id(unit) == "bivouac":
@@ -1115,6 +1121,22 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 		if p != null and pe == "feed_core":
 			# Quasar in a skin that sings: each charge is a step above the last.
 			p.pitch_scale = pow(2.0, 5.0 / 12.0 * maxi(int(unit.get("passive_stacks")) - 1, 0))
+
+
+## A passive that shows only on its target (FxDirector.impact_only): heard where
+## the target is seen, even with Voyager `id` in fog. Online `unit` is null.
+func _play_impact(unit, id: String, pe: String, target, pos: Vector3) -> void:
+	if not _heard_at(target, pos):
+		return
+	var slot := "passive_" + pe
+	var own := champion_sound(unit, slot)
+	if own == "":
+		var skin := SkinKit.worn_as(id, null)
+		own = _skin_sound_for_form(skin, slot, SkinKit.form_shown(id, null)) if skin != "" else ""
+	if own == "":
+		own = "champions/%s_%s" % [id, slot]
+	if _sfx(own) != null:
+		play_at(own, pos, 0.0, "passive_proc")
 
 
 ## Her Strike the Hour clock ticking or chiming, in the sounds of the skin
@@ -1464,6 +1486,9 @@ func play_net_event(ev: Dictionary) -> void:
 	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 		if _heard_at(ev.get("tgt"), event_pos):
 			_play_epoch_clock(ev.get("unit"), ev.pe, event_pos, ev)
+		return
+	if FxDirector.impact_only(ev):
+		_play_impact(ev.get("unit"), str(ev.get("st", "")).trim_prefix("passive:"), str(ev.pe), ev.get("tgt"), event_pos)
 		return
 	if ev.get("e") == "shelter_end":
 		if _heard_at(ev.get("unit"), event_pos):

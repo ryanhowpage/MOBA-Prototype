@@ -19,6 +19,8 @@ extends Node
 ##    effect event survives encode() / decode() unchanged.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 const Held := preload("res://tests/held.gd")
 
 ## Statuses only a pet carries: checked on a pet instead of a champion.
@@ -577,6 +579,7 @@ func _start_match(d: ChampionData) -> Node:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	var main := get_tree().current_scene
 	for n in main.get_children():
 		if n is BotAI:

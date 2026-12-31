@@ -100,11 +100,16 @@ func _ready() -> void:
 	line.text_submitted.connect(func(_t: String) -> void: _submit())
 	_row.add_child(line)
 	_set_open(false)
+
+
+func _enter_tree() -> void:
 	Social.messages.arrived.connect(_on_friend_wrote)
 
 
 func _exit_tree() -> void:
-	Social.messages.arrived.disconnect(_on_friend_wrote)
+	# MatchLoading cuts outside signals before freeing the retired match.
+	if Social.messages.arrived.is_connected(_on_friend_wrote):
+		Social.messages.arrived.disconnect(_on_friend_wrote)
 
 
 func is_open() -> bool:

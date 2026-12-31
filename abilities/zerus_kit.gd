@@ -473,10 +473,11 @@ func present(c) -> void:
 		if not is_instance_valid(u):
 			continue
 		if not u.alive or not Game.can_see(team, u):
-			ZerusFx.set_residue(u, 0)
+			ZerusFx.clear_residue(u, ZerusFx.residue_slot(u, c))
 			continue
 		# Marks already reflect simulation decay or the viewer's latest snapshot.
-		ZerusFx.pin_residue(u, stacks(u))
+		var slot := ZerusFx.residue_slot(u, c)
+		ZerusFx.pin_residue(u, stacks(u), slot)
 		visible_marks[u] = true
 		var label: Label3D = _labels.get(u)
 		if not is_instance_valid(label):
@@ -484,7 +485,7 @@ func present(c) -> void:
 			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			label.pixel_size = 0.009
 			label.font_size = 22
-			label.position.y = u.bar_height_offset + 0.45
+			label.position.y = u.bar_height_offset + (0.45 if slot.is_empty() else 0.8)
 			u.add_child(label)
 			_labels[u] = label
 		var can_execute: bool = lethal_marks.get(u, false) if c.puppet else (c == Game.player and lethal(c, u, condensed_e(c), stacks(u)))
@@ -495,7 +496,7 @@ func present(c) -> void:
 			label.text = "Crystallize ×%d" % shells[u].n
 	for u in _labels.keys():
 		if not visible_marks.has(u):
-			ZerusFx.set_residue(u, 0)
+			ZerusFx.clear_residue(u, ZerusFx.residue_slot(u, c))
 			if c == Game.player and is_instance_valid(u):
 				ZerusFx.show_lethal(u, false)
 			if is_instance_valid(_labels[u]):

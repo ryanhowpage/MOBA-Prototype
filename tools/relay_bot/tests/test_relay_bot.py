@@ -389,7 +389,7 @@ class ImportTests(unittest.TestCase):
             b = botmod.RelayKeeper(config.load())
             cleanup.callback(b.store._db.close)
             names = {c.name for c in b.tree.get_commands()}
-            self.assertEqual(names, {"download", "patchnotes", "status", "bot"})
+            self.assertEqual(names, {"download", "patchnotes", "status", "bot", "todo"})
 
 
 class RetiredMatchBoardTests(unittest.IsolatedAsyncioTestCase):

@@ -182,6 +182,9 @@ class Mailbox:
     def push(self, message: str) -> bool:
         """Commit changes and retry pending commits even on a quiet poll."""
         self._commit(message)
+        return self.push_pending()
+
+    def push_pending(self) -> bool:
         if not self._git("rev-list", "-1", f"origin/{self.branch}..HEAD").stdout.strip():
             return False
         for _ in range(3):

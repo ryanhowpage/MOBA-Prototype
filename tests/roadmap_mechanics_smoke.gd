@@ -17,6 +17,8 @@ extends Node
 ##    an afterimage as kind "afterimage" with its owner's data.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 
 
@@ -54,6 +56,7 @@ func _match(id: String) -> Array:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	var main := get_tree().current_scene
 	for n in main.get_children():
 		if n is BotAI:

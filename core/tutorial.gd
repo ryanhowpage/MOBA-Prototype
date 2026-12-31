@@ -46,6 +46,9 @@ func _prepare_session(hud: Hud) -> void:
 	shop = hud._shop
 	lesson = TutorialPanel.new()
 	add_child(lesson)
+	hud.top_card = lesson.card
+	lesson.card.resized.connect(hud._place_feed)
+	lesson.card.visibility_changed.connect(hud._place_feed)
 	lesson.skip.pressed.connect(advance)
 	lesson.exit_button.pressed.connect(_to_main_menu)
 	lesson.proceed.pressed.connect(_continue)

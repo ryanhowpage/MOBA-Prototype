@@ -21,6 +21,8 @@ extends Node
 ##    corridor reach the client, and so do Sample Rush stacks.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var astro
 var bloom
@@ -121,6 +123,7 @@ func _run() -> void:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	# Check base stats and kit effects without Reactor bonuses.
 	for u in Game.units:
 		if u is Champion:

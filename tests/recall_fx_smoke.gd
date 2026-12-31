@@ -17,6 +17,8 @@ extends Node
 ##    the spawn message, and a client counts a puppet's recall down.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var _events: Array = []
 var _heard: Array = []
@@ -121,6 +123,7 @@ func _start_match() -> Node:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	var main := get_tree().current_scene
 	for n in main.get_children():
 		if n is BotAI:

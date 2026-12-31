@@ -340,13 +340,16 @@ signal disconnected
 ##      ends need the same build. No message changed.
 ## 153: a captain draft can be loaded into the lobby (net/loaded_draft.gd):
 ##      rpc_lobby_draft and rpc_lobby_draft_remove, and the lobby's "loaded".
+## 154: The Spire's new map (LaneMap), so both ends need the same build, and
+##      the Beacon's "site" in its state (CaptureReactor.state_dict).
 ## 200: Voyager Test only: Sapper, Gemini (the twin unit), Airlock, Launchpad and
 ##      Flyby state and effects. Far above DEV's numbers so the two never look
 ##      compatible; take DEV's next free number when these Voyagers join DEV.
 ## 203: DEV's 151 joins Voyager Test, and Hoo-Ahn's two forms.
 ## 204: DEV's 152 joins Voyager Test.
 ## 205: DEV's 153 joins Voyager Test.
-const PROTOCOL_VERSION := 205
+## 206: DEV's 154 joins Voyager Test, and 32 Voyagers play reworked abilities.
+const PROTOCOL_VERSION := 206
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
@@ -1094,13 +1097,15 @@ func attach_world(w) -> void:
 	w.child_entered_tree.connect(_on_world_child)
 	Pings.ensure().pinged.connect(_on_ping_placed)
 	Pings.ensure().stroked.connect(_on_stroke_placed)
+	if not Game.gate_rebuilt.is_connected(_on_gate_rebuilt):
+		Game.gate_rebuilt.connect(_on_gate_rebuilt)
 	var reactor := Game.reactor()
 	if reactor != null:
-		reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
+		reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(reactor.rules, reactor.site), ThreeLaneMap.PIT_GLOW))
 		reactor.captured.connect(func(t): _reactor_captures[t] += 1)
 		reactor.captured.connect(func(t): Game.story.on_objective(Game.match_time, t, reactor.rules.display_name))
-		reactor.captured.connect(func(t): _notice_all(CaptureReactor.capture_notice(t, reactor.rules), Game.team_color(t)))
-		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
+		reactor.captured.connect(func(t): _notice_all(CaptureReactor.capture_notice(t, reactor.rules, reactor.waves_left[t] > 0), Game.team_color(t)))
+		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules, reactor.site), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
 		_connect_objective_sounds(ts)
@@ -3297,6 +3302,11 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 			visible = Game.can_see(team, u)
 		else:
 			visible = team < 0 or e.get("all", false) or e.team == team or _effect_seen(team, e)
+		if cast.has("witnesses"):
+			var jump := FxDirector.jump_for(cast, team, visible)
+			if not jump.is_empty():
+				seen_fx.append(jump)
+			continue
 		if visible:
 			var payload := cast
 			if team >= 0 and team != e.team and cast.get("e") == "cast" and cast.get("ak") == "blink" and cast.has("land_x"):
@@ -4475,6 +4485,10 @@ func _notice_champ(champ, text: String, color: Color) -> void:
 			_notice.rpc_id(peer_id, text, color)
 
 
+func _on_gate_rebuilt(t: int) -> void:
+	_notice_all(LaneGate.rebuilt_notice(t), Game.team_color(t))
+
+
 func _notice_all(text: String, color: Color) -> void:
 	for peer_id in _peers:
 		if _peers[peer_id].champ != null:
@@ -4980,24 +4994,10 @@ func _collect_effects() -> Array:
 			var marked = ev.get("tgt")
 			e["team"] = marked.team if is_instance_valid(marked) else -1
 			e["unit"] = marked
-		elif CouplerFx.is_target_passive(ev) or (ev.e == "passive" and ((ev.get("st") == "passive:flyby"
-				and ev.get("pe") in ["kick", "kick_hit", "kick_land", "assist_hit"]) or (ev.get("st") == "passive:sapper"
-				and ev.get("pe") in ["hammer", "charge_stuck", "charge_blow", "demo_plant", "demo_tick", "demo_drop", "demo_blow"]))):
-			# Coupler's shared crowd control, Drawbar pulls and Runaway Train impacts
-			# show where the victim is seen, even with Coupler in fog. The kit
-			# emits them at the victim's position, so Coupler's spot never leaks.
+		elif FxDirector.target_passive(ev):
 			var victim = ev.get("tgt")
 			e["visible_target"] = victim
-			e["target_team"] = victim.team if victim != null and is_instance_valid(victim) else -1
-		elif ev.get("st") == "passive:sharkbite" and ev.get("pe") in ["javelin_stick", "mark", "cash", "execute"]:
-			var target = ev.get("tgt")
-			e["visible_target"] = target
-			e["target_team"] = target.team if is_instance_valid(target) else -1
-		elif ZerusFx.is_target_passive(ev):
-			e["visible_target"] = ev.get("tgt")
-			var vt = ev.get("tgt")
-			# The victim's own team always sees what happens to them, even alone in fog.
-			e["target_team"] = vt.team if vt != null and is_instance_valid(vt) else -1
+			e["target_team"] = victim.team if is_instance_valid(victim) else ev.get("tt", -1)
 		elif (ev.e == "npc_move" and ev.get("mv") == "dive") or (
 				ev.e in ["npc_move", "npc_impact"] and ev.get("mv") == "hauler_slam" and u is SalvageHauler):
 			# Only sight of the landing spot can reveal a distant fighter.
@@ -5098,16 +5098,19 @@ func _shot_effect(n) -> Dictionary:
 			"fx": {"k": "hop", "team": n.team, "x": pos.x, "y": pos.y, "z": pos.z, "dst": hop_dst,
 				"speed": n.speed, "st": n.fx_style, "heal": n.mode == "heal"}}
 	var range_left: float = n.max_range - n._traveled
+	if n.ability != null and n.ability.kind == "pin_shot":
+		range_left += n.ability.pin_distance
+		if n._pinned != null:
+			range_left = minf(range_left, n._pin_left)
 	if range_left <= 0.0:
 		return {}
 	var shot := {"k": "shot", "team": n.team,
 		"x": pos.x, "y": pos.y, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
 		"range": range_left, "width": n.width, "st": n.fx_style, "src": _id_of(n.caster)}
-	if n.ability != null and n.ability.kind == "pin_shot":
-		# It flies on past its range with whoever it hits. Its end is always sent.
-		shot.range += n.ability.pin_distance
 	# Additive keys: how many enemies it can still hit, and if by a talent.
 	if n.hits > 1:
+		if n.voyager_targets_only:
+			shot["vo"] = true
 		shot["hits"] = n.hits if n.hits == Skillshot.EVERY else maxi(n.hits - n._hit.size(), 1)
 	if n.talent_pierce:
 		shot["tp"] = true
@@ -6014,6 +6017,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 			_spectators[peer_id].merge({"account": p.account, "issued": p.issued, "progress": p.get("progress", {}), "caster": p.get("caster", false)})
 		if peer_id == _leader:
 			_pick_leader()
+		_restore_empty_lobby()
 		_update_countdown()
 		_broadcast_lobby()
 		print("DedicatedServer: %s moves to the spectators" % p.name)

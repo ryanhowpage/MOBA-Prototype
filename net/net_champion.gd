@@ -649,6 +649,8 @@ var _charge_sent_usec := 0
 var _charge_aim_sent_usec := 0
 var _charge_confirmed := false
 var _held_charge := {}
+## Completed taps still waiting for the swing, in input order.
+var _held_taps: Array[Dictionary] = []
 ## A release sent before the server's answer: [key, point], or [].
 var _release_unconfirmed: Array = []
 
@@ -670,6 +672,8 @@ func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 		_held_charge = {"key": key, "point": target_point}
 		get_tree().create_timer(wait).timeout.connect(_send_held_charge.bind(_held_charge))
 	else:
+		# The hold can expire before the timer runs at the end of the frame.
+		_send_taps()
 		net.send_cast(key, target_point)
 	Audio.play_charge(self, key)
 	return true
@@ -678,12 +682,24 @@ func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 func _send_held_charge(order: Dictionary) -> void:
 	if net == null or order.is_empty():
 		return
-	if is_same(order, _held_charge):
+	if order.has("release"):
+		_send_taps(order)
+	elif is_same(order, _held_charge):
+		_send_taps()
 		_held_charge = {}
 		_charge_sent_usec = Time.get_ticks_usec()
-	net.send_cast(order.key, order.point)
-	if order.has("release"):
-		net.send_release_charge(order.key, order.release)
+		net.send_cast(order.key, order.point)
+
+
+func _send_taps(through: Dictionary = {}) -> void:
+	while not _held_taps.is_empty():
+		var tap: Dictionary = _held_taps.pop_front()
+		_charge_sent_usec = Time.get_ticks_usec()
+		net.send_cast(tap.key, tap.point)
+		net.send_release_charge(tap.key, tap.release)
+		tap.clear()  # its timer may still be pending
+		if is_same(tap, through):
+			break
 
 
 func update_charge_aim(point: Vector3) -> void:
@@ -709,6 +725,8 @@ func release_charge(target_point = null) -> bool:
 		net.send_release_charge(key, p)
 	else:
 		_held_charge["release"] = p
+		_held_taps.append(_held_charge)
+		_held_charge = {}
 	if _charge_confirmed:
 		_show_cast(key, p)
 	else:
@@ -730,7 +748,7 @@ func cancel_charge() -> void:
 
 ## Drops a charge (or a waiting release) the server never accepted.
 func _check_charge_answer() -> void:
-	if not _held_charge.is_empty() or _charge_confirmed or (charging_key == "" and _release_unconfirmed.is_empty()):
+	if not _held_charge.is_empty() or not _held_taps.is_empty() or _charge_confirmed or (charging_key == "" and _release_unconfirmed.is_empty()):
 		return
 	var wait := (net.round_trip_ms() / 1000.0 if net != null else 0.2) + CHARGE_ANSWER_GRACE
 	if Time.get_ticks_usec() - _charge_sent_usec > int(wait * 1000000.0):

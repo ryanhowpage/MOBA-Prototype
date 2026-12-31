@@ -49,9 +49,10 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 		var spin := Node3D.new()
 		spin.name = "Field"
 		root.add_child(spin)
-		# The field's reach: an amber marker (dashed edge crawling, inward
-		# ticks, motes circling) with the team's lit ring just inside it.
-		NpcCue.marker(spin, field_r, Color(AMBER, 0.8), 10, 0.08, 0.1)
+		# The field's reach in its team's color, so a friendly one never reads as
+		# a warning: a marker (dashed edge crawling, inward ticks, motes
+		# circling) with the team's lit ring just inside it.
+		NpcCue.marker(spin, field_r, Color(team_col, 0.8), 10, 0.08, 0.1)
 		var band := ArtDirection.team_ring(team, team_col, field_r - 0.45)
 		band.position.y = 0.07
 		spin.add_child(band)
@@ -140,13 +141,15 @@ static func dress_mine(u: Node3D) -> Node3D:
 ## puppets get the same call from the "truss_bolt" event (fx_director).
 ## `to` is where the target stood: a bolt that kills hides its target at
 ## once, and the turret's own team saw it there when the bolt left.
-static func bolt(turret, target, to := Vector3.INF) -> void:
+static func bolt(turret, target, to := Vector3.INF, monster := false) -> void:
 	if not AbilityFx.viewer_sees(turret):
 		return
 	if AbilityFx.viewer_sees(target):
 		to = target.global_position
 	else:
-		if to == Vector3.INF or turret.team != Game.viewer_team() or not Game.viewer_sees_landing(-1, to) \
+		var viewer := Game.viewer_team()
+		var neutral: bool = target.is_monster if is_instance_valid(target) else monster
+		if to == Vector3.INF or (viewer >= 0 and turret.team != viewer and not neutral) or not Game.viewer_sees_landing(-1, to) \
 				or (is_instance_valid(target) and target.alive):
 			return
 		target = null
