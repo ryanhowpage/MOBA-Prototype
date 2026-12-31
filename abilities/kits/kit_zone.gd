@@ -117,6 +117,12 @@ func simulate(_delta: float) -> void:
 	pass
 
 
+## `who` cast `a` somewhere in the match. Server and offline only, and also
+## while the zone's own Voyager is dead. Called before the cast is carried out.
+func voyager_cast(_who: Champion, _a: AbilityData, _point: Vector3) -> void:
+	pass
+
+
 ## Its picture, everywhere there is one.
 func present(_delta: float) -> void:
 	pass

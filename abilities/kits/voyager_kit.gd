@@ -656,8 +656,11 @@ static func _short(v: float) -> String:
 	return String.num(v, 2).trim_suffix(".0")
 
 
-## Tells every living Voyager's kit that `who` cast `a`.
+## Tells every zone and every living Voyager's kit that `who` cast `a`.
 static func note_cast(who: Champion, a: AbilityData, point: Vector3) -> void:
+	for z in KitZone.active:
+		if not z.visual_only and not z.is_queued_for_deletion():
+			z.voyager_cast(who, a, point)
 	for u in Game.units:
 		if u is Champion and u != who and u.kit != null and u.alive:
 			u.kit.voyager_cast(who, a, point)
