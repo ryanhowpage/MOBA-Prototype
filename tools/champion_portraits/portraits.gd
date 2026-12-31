@@ -2,7 +2,8 @@ extends Node
 ## Renders every Voyager's portrait art from its in-game model (the sculpted
 ## mesh when it has one) in a lit studio: a warm key light with soft shadows,
 ## two rim lights in the Voyager's own color, and a backdrop glowing in that
-## color behind it (backdrop.gdshader). Three sets, all named after the data
+## color behind it (backdrop.gdshader), dressed in the menus' close-up
+## materials (visuals/voyager_finish.gd). Three sets, all named after the data
 ## file (data/flashpoint.tres gives flashpoint.png):
 ##   art/portraits/<id>.png            128 px headshot: bot dropdowns, HUD
 ##                                     ally portraits, off-screen arrows,
@@ -37,12 +38,24 @@ const SUPERSAMPLE := 2
 const RIM := Color(0.62, 0.66, 0.78)
 ## How far the model turns from facing the camera (degrees).
 const YAW := 24.0
+## Voyagers whose weapon would cover them at YAW.
+const YAWS := {"equinox": 0.0, "photon": 0.0, "sable": 0.0}
 const SPLASH_YAW := 16.0
 ## Voyagers and skins whose weapon would cover them at SPLASH_YAW.
 const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0, "equinox_day_and_night": 0.0}
-## How much of the key and rim light a skin gets, when it is so dark and glossy
-## that the full studio turns it silver.
-const SKIN_LIGHT := {"corvid_raven_court": 0.3}
+## Skins whose idle animation covers the face or puts the best part away: they
+## stand as they were sculpted.
+const RESTS := [
+	"albedo_mirror_queen", "bivouac_last_campfire", "cadence_siren_song", "coil_heavyweight",
+	"drogue_owl_strike", "equinox_twin_blades", "goobler_pickle_king", "gyre_whirling_dancer",
+	"hawser_world_anchor", "hush_silent_film", "ion_plasma_peacock", "meridian_star_atlas",
+	"parsec_moon_rabbit", "payload_orbital_strike", "redshift_neon_ronin", "rivet_hammer_of_stars",
+	"shear_samurai", "spall_mother_lode", "tachyon_before_the_bell", "torque_center_of_the_world",
+	"umbra_total_eclipse", "wane_lunar_moth",
+]
+## How much of the key and rim light a skin gets, when it is so white that the
+## full studio burns it out, or so dark and glossy that it turns silver.
+const SKIN_LIGHT := {"corvid_raven_court": 0.3, "shear_barber": 0.62, "shear_cold_cut": 0.75, "rover_red_planet": 0.8, "roche_koi_pond": 0.8}
 
 var _vp: SubViewport
 var _cam: Camera3D
@@ -122,6 +135,7 @@ func _build_studio() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.08
+	VoyagerFinish.reflect(env)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_vp.add_child(we)
@@ -172,11 +186,12 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	if m == null:
 		print("skip ", d.display_name, " (no model)")
 		return false
+	VoyagerFinish.close_up(m)
 	_vp.add_child(m)
-	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else YAW
+	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else float(YAWS.get(id, YAW))
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
-	_settle(m, splash)
+	_settle(m, 0 if RESTS.has(skin) else 30)
 	var aspect := float(out_size.x) / float(out_size.y)
 	_cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	if splash:
@@ -185,7 +200,7 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 		_frame(m)
 	_light(d, id, aspect, splash)
 	_light_skin(skin)
-	for f in 4:
+	for f in 2:
 		await RenderingServer.frame_post_draw
 	var img := _vp.get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
@@ -220,9 +235,12 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	return true
 
 
-## Runs the model's clock so it breathes into its idle stance.
-func _settle(m: ChampionModel, _splash: bool) -> void:
-	for f in 30:
+## Runs the model's clock so it breathes into its idle stance. 0 frames keep
+## the sculpted one (RESTS).
+func _settle(m: ChampionModel, frames: int) -> void:
+	if frames == 0:
+		m.update_state(0.0, 0.0, 1.0, false, false)
+	for f in frames:
 		m.update_state(1.0 / 60.0, 0.0, 1.0, false, false)
 
 
@@ -258,7 +276,10 @@ func _light_skin(skin: String) -> void:
 	for end in ["", "_1"]:
 		var path := "res://tools/voyager_meshes/skins/designs/%s%s.json" % [skin, end]
 		if skin != "" and FileAccess.file_exists(path):
-			var bg := Color(str(JSON.parse_string(FileAccess.get_file_as_string(path)).bg))
+			var design: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if not design.has("bg"):
+				continue
+			var bg := Color(str(design["bg"]))
 			for r in _rims:
 				r.light_color = bg.lerp(Color.WHITE, 0.35)
 			_back_mat.set_shader_parameter("tint", bg)
