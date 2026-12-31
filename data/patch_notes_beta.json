@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-31","title":"Better swings and deaths, steadier health bars and cleaner visuals: full melee swings, bodies that rest on the floor, true after-images, clearer warnings and healing circles, sharper menus, Title Case labels, lane shadows and ability light, and a game that runs lighter","notes":[
+			"Match End: Matches now end with a short scene. The camera goes to the losing team's core as the base comes down, then to the winning team in front of its own core, with everyone's names. It takes seven seconds and leads into Victory or Defeat. Press Space or Esc, or click Skip, to go straight to the results.",
 			"Graphics: Lanes now show shadows. Voyagers, minions and towers stand on the ground instead of floating over it, and the sun has moved so you see more of each shadow.",
 			"Graphics: Abilities and fires now light up the ground around them. Voyagers stay as dark as before, so they stand out more. An effect hidden by fog of war gives no light. You can turn it off with Ability Light under Settings > Video.",
 			"Graphics: The floors and blocks of all three maps have a new coat of paint, with warmer and cooler patches of color instead of one flat tone.",

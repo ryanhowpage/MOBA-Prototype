@@ -1803,6 +1803,13 @@ func _on_unit_died(u, killer) -> void:
 
 
 func _on_match_ended(winner: int) -> void:
+	# The match ending plays it with the winners.
+	if not MatchEnding.wanted(get_tree()):
+		play_result(winner)
+
+
+## The announcer and the music for the match's result.
+func play_result(winner: int) -> void:
 	if not enabled:
 		return
 	var won: bool = Game.player == null or winner == Game.player.team

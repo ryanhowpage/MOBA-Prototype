@@ -726,7 +726,11 @@ var top_plays_coming := false
 var _top_play_pieces := {}
 var _next_top_play := 0
 ## Client: seconds the server shows the results before the next lobby.
-var results_time := -1.0
+var results_time := -1.0:
+	set(v):
+		results_time = v
+		_results_from = Time.get_ticks_msec()
+var _results_from := 0
 ## Process id of the server this game started for "Host game", or 0.
 var hosted_pid := 0
 
@@ -5064,6 +5068,12 @@ func _send_top_plays(delta: float) -> void:
 		_send(id, &"_top_play", piece)
 	for id in _spectators:
 		_send(id, &"_top_play", piece)
+
+
+## Client: seconds of the results left now. The match ending uses up some of
+## them before the results open.
+func results_left() -> float:
+	return maxf(0.0, results_time - (Time.get_ticks_msec() - _results_from) / 1000.0) if results_time > 0.0 else results_time
 
 
 func _is_delayed(peer_id: int) -> bool:

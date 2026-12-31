@@ -78,6 +78,8 @@ var net: DedicatedServer
 var _status: Label
 var _help: Label
 var _post_game: PostGameScreen
+## The match has ended: its ending or the results are showing.
+var _over := false
 var _final_rows: Array = []
 var _match_label := ""
 ## Voyagers in number key order (team by team), rebuilt every frame.
@@ -190,7 +192,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var can_rewind := not _app and net != null and _post_game == null and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
+	var can_rewind := not _app and net != null and not _over and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
 	if can_rewind and _instant_replay == null:
 		_instant_replay = RefereeReplay.new()
 		_instant_replay.net = net
@@ -353,7 +355,7 @@ func _place_stream() -> void:
 	_stream.comp = c
 	if not _stream_set:
 		_stream_on = _app or StreamBar.wanted(c)
-	if _stream is BroadcastBar and _post_game == null:
+	if _stream is BroadcastBar and not _over:
 		# The series moves on to its next game with the result.
 		_match_label = _stream.label()
 	# The Tab scoreboard and the post-game screen go over the bar.
@@ -440,7 +442,7 @@ func watching_replay() -> bool:
 
 
 func match_over() -> bool:
-	return _post_game != null
+	return _over
 
 
 ## Every player's post-game row, or [] before the match is over.
@@ -731,6 +733,20 @@ func _on_match_ended(winner_team: int) -> void:
 	var rows: Array = net.final_stats if net != null and not net.final_stats.is_empty() \
 		else MatchStats.summary_rows(winner_team)
 	_final_rows = rows
+	_over = true
+	var ending := MatchEnding.begin(get_tree(), winner_team)
+	if ending == null:
+		_show_post_game(winner_team, rows)
+		return
+	var shown := visible
+	hide()
+	ending.finished.connect(func(results: bool) -> void:
+		visible = shown
+		if results:
+			_show_post_game(winner_team, rows))
+
+
+func _show_post_game(winner_team: int, rows: Array) -> void:
 	_post_game = PostGameScreen.new()
 	_post_game.winner_team = winner_team
 	_post_game.online = true
@@ -762,6 +778,7 @@ func freeze_scores() -> void:
 
 ## A replay jumped to another moment: what this HUD gathered after it is gone.
 func rewound() -> void:
+	_over = false
 	if _post_game != null:
 		_post_game.get_parent().queue_free()
 		_post_game = null
