@@ -15,7 +15,7 @@ extends RefCounted
 const WALL_DEPTH := 0.42
 const FLOOR_DEPTH := 1.15
 const FLOOR_TALL := 0.62
-const CHUNK := 30.0
+const CHUNK := 45.0
 ## Clear of a lane's edge and of a camp's middle (m).
 const LANE_GAP := 0.35
 const CAMP_GAP := 4.1

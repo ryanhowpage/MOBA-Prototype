@@ -11,7 +11,7 @@ extends Node
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const LAYOUT := preload("res://data/map/three_lane.tres")
-const MESHES := 130
+const MESHES := 45
 const TRIANGLES := 260000
 
 var _failures := 0
