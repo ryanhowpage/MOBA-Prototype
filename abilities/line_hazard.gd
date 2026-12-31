@@ -202,6 +202,7 @@ func _build_visual() -> void:
 	add_child(_root)
 	# Local +Z runs along the line, +X across it.
 	_root.rotation.y = atan2(dir.x, dir.z)
+	FxLights.line(_root, _col, len, width, 0.7)
 	# A Voyager's own effects draw the line; the rails still show its width.
 	var kit := FxKit.for_rec(rec)
 	var own := kit != null and kit.dress(self, _root, rec)

@@ -57,6 +57,9 @@ static func attach(world: Node, is_online := false) -> FxDirector:
 	d.name = "FxDirector"
 	d.online = is_online
 	world.add_child(d)
+	var lights := FxLights.new()
+	lights.name = "FxLights"
+	world.add_child(lights)
 	if is_online:
 		# Monster puppets' hits (the server sends no hit events): visuals/camp_fx.gd.
 		var camp := CampFx.new()

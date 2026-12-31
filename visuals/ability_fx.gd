@@ -41,6 +41,8 @@ const MAX_FLASH := 1.0
 const MAX_GROW := 1.6
 const WIDE_PILLAR := 0.6
 const WIDE_PILLAR_GAIN := 0.3
+## A flash at least this wide lights the ground (FxLights).
+const LIT_FLASH := 1.0
 ## Dashes that draw their own landing, so they leave no ground-pattern wake.
 const OWN_LANDING_DASHES := ["bivouac:E", "summit:E"]
 
@@ -1134,6 +1136,7 @@ static func dress_shot(shot) -> void:
 		EpochFx.second_hand_head(look, rec, w)
 	else:
 		_shape(look, rec, w)
+	_cast_none.call_deferred(head)
 	var tc := Game.team_color(shot.team)
 	var kit := FxKit.for_rec(rec)
 	var front: bool = kit != null and rec.shape in kit.fronts
@@ -1149,6 +1152,7 @@ static func dress_shot(shot) -> void:
 	var gun := not front and GunShots.has_gun(shot.caster)
 	if gun:
 		GunShots.from_muzzle(shot, look, shot.caster)
+	FxLights.glow(look, rec.color, w * 0.6, 0.8)
 	if shot.talent_pierce:
 		PierceFx.dress(look, rec, w)
 	if shot.hits > 1:
@@ -1236,6 +1240,7 @@ static func dress_cone(cone) -> void:
 	if root == null:
 		return
 	root.rotation.y = cone.rotation.y
+	FxLights.flash(root, Vector3(0, 0, length * 0.55), rec.color, length * 0.5, 0.5)
 	var kit := FxKit.for_rec(rec)
 	var own := kit != null and kit.cone(cone, root, rec)
 	# The wedge: a triangle fan on the ground, local +Z forward.
@@ -1330,6 +1335,7 @@ static func dress_area(area) -> void:
 	area.add_child(tel)
 	tel.mat = ground_decal(tel, Vector3.ZERO, rec, area.radius, STUN_EDGE if stuns else DAMAGE_EDGE, rec.ground if rec.ground != "" else "rings")
 	mark_zone(tel.mat, area.team, area.ability)
+	FxLights.glow(tel, rec.color, area.radius, 0.45)
 	tel.mat.set_shader_parameter("progress", 0.0)
 	if area.fx_style == "monolith:R":
 		singularity_drag(tel, rec, area.radius, area.delay)
@@ -1378,6 +1384,7 @@ static func area_land(area) -> void:
 		shock_ring(root, Vector3.ZERO, rec.color, r * 1.15, 0.45, 0.08)
 	var gm := ground_flash(root, rec, r, rec.accent)
 	mark_zone(gm, area.team, area.ability)
+	FxLights.flash(root, Vector3.ZERO, rec.color, r, 0.6)
 	if rec.form != "kit":
 		gm.set_shader_parameter("edge_color", rec.accent)
 	var kit := FxKit.for_rec(rec)
@@ -1420,6 +1427,7 @@ static func dress_field(field) -> void:
 	z.mat = ground_decal(z, Vector3.ZERO, rec, r, Game.team_color(field.team), rec.ground if rec.ground != "" else "dots")
 	mark_zone(z.mat, field.team, field.ability)
 	z.mat.set_shader_parameter("intensity", 0.8)
+	FxLights.glow(z, rec.color, r, 0.7)
 	var s := motif_spec(rec, "aura", 1.0)
 	s.erase("ring")
 	s["ring"] = [0.0, r * 0.95]
@@ -2034,7 +2042,18 @@ static func spawn_into_world(n: Node3D, pos: Vector3) -> bool:
 	n.add_to_group("ability_fx")
 	w.add_child(n)
 	n.global_position = pos
+	_cast_none.call_deferred(n)
 	return true
+
+
+## Effects cast no shadow: a prop's shadow would look like something solid on
+## the ground. A look that wants one (the dropship) sets the meta "shadows".
+static func _cast_none(n: Node3D) -> void:
+	if not is_instance_valid(n):
+		return
+	for gi: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		if not gi.has_meta("shadows"):
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A self-freeing effect root riding on unit `u` (auras, buffs).
@@ -2045,6 +2064,7 @@ static func attach_root(u, life: float) -> Node3D:
 	n.name = "FxOn"
 	n.add_to_group("ability_fx")
 	u.add_child(n)
+	_cast_none.call_deferred(n)
 	n.get_tree().create_timer(life, false).timeout.connect(n.queue_free)
 	return n
 
@@ -2352,6 +2372,8 @@ static func burst(root: Node3D, pos: Vector3, rec: Dictionary, sc := 1.0) -> voi
 ## A bright billboard flash that swells and fades.
 static func flash(root: Node3D, pos: Vector3, col: Color, size: float, life := 0.3) -> void:
 	col = SkinKit.toned(col)
+	if size >= LIT_FLASH:
+		FxLights.flash(root, pos, col, size, life + 0.15, clampf(size * 0.5, 0.4, 0.9))
 	particles(root, {"pos": pos, "col": col.lightened(0.3), "amount": 1, "life": life, "speed": 0.0,
 		"size": size, "grow_out": true, "once": true, "flash": true})
 
@@ -2463,6 +2485,7 @@ static func pillar(root: Node3D, pos: Vector3, col: Color, height: float, radius
 	mi.material_override = m
 	mi.position = pos + Vector3(0, height * 0.5, 0)
 	root.add_child(mi)
+	FxLights.flash(root, pos, col, radius * 2.0, life + 0.1, 0.8)
 	var tw := mi.create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3(0.25, 1.0, 0.25), life).set_ease(Tween.EASE_IN)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, life)
@@ -2487,6 +2510,7 @@ static func nova(root: Node3D, pos: Vector3, col: Color, radius: float, life := 
 	mi.position = pos
 	mi.scale = Vector3.ONE * radius * 0.35
 	root.add_child(mi)
+	FxLights.flash(root, pos, col, radius, life + 0.1, 0.8)
 	var tw := mi.create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3.ONE * radius, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
@@ -2507,6 +2531,7 @@ static func beam(a: Vector3, b: Vector3, col: Color, life := 0.35, width := 0.1)
 	var root := spawn_root((a + b) * 0.5, life + 0.1)
 	if root == null:
 		return
+	FxLights.flash(root, Vector3.ZERO, col, len * 0.5, life + 0.1, 0.7)
 	var mi := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = width

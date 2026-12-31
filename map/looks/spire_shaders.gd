@@ -46,6 +46,7 @@ uniform sampler2D frost_map : hint_default_black, filter_linear_mipmap, repeat_d
 // The deck plate's size.
 uniform vec2 frost_size = vec2(134.2, 38.0);
 varying vec3 world_pos;
+#PAINT
 #NOISE
 #AA
 #DETAIL
@@ -157,7 +158,7 @@ void fragment() {
 	vec2 lp2 = vec2(abs(fract(a.x / 11.2) - 0.5) * 11.2, a.y - 11.7);
 	float lamp = 1.0 - aa_smooth(0.07, 0.13, length(lp2));
 
-	ALBEDO = col;
+	ALBEDO = col * map_paint(world_pos.xz);
 	ROUGHNESS = clamp(rough, 0.0, 1.0);
 	METALLIC = metal;
 	NORMAL = normalize((VIEW_MATRIX * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);
@@ -172,7 +173,6 @@ void fragment() {
 ## it from the middle and meters across it, TANGENT points along it.
 const LANE := """
 shader_type spatial;
-render_mode shadows_disabled;
 
 uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
@@ -187,6 +187,7 @@ uniform vec3 trough_seam : source_color;
 uniform sampler2D frost_map : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform vec2 frost_size = vec2(134.2, 38.0);
 varying vec3 world_pos;
+#PAINT
 varying vec2 heading;
 #NOISE
 #AA
@@ -250,7 +251,7 @@ void fragment() {
 	frost *= 1.0 - ditch;
 	vec2 dir = normalize(heading);
 	slope = dir * slope.x + vec2(-dir.y, dir.x) * slope.y;
-	ALBEDO = col;
+	ALBEDO = col * map_paint(world_pos.xz);
 	ROUGHNESS = 0.55 + dt.z + frost * 0.2;
 	METALLIC = 0.25 * (1.0 - frost);
 	NORMAL = normalize((VIEW_MATRIX * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);
@@ -277,6 +278,7 @@ uniform float snow = 0.55;
 // Paint the recessed panels instead (long walls swept without them).
 uniform float painted = 0.0;
 varying vec3 world_pos;
+#BLOCKPAINT
 varying vec3 wnormal;
 #NOISE
 #AA
@@ -333,7 +335,7 @@ void fragment() {
 	col = mix(col, frost_col * (0.92 + 0.14 * sn), cover * 0.85);
 	float lip = face * aa_soft_line(0.02, 0.045, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = fog_shade(col, fog);
+	ALBEDO = fog_shade(col * map_paint(world_pos.xz), fog);
 	ROUGHNESS = mix(0.6 + dt.z, 0.92, cover);
 	METALLIC = 0.4 * (1.0 - cover);
 	EMISSION = glow_col * lip * lip_energy * (1.0 - fog * 0.9);
@@ -425,7 +427,7 @@ void fragment() {
 
 ## `code` with the wind helpers pasted in and every map token filled.
 static func shader(code: String) -> Shader:
-	return Terrain._shader(code.replace("#WIND", WIND_GLSL))
+	return Terrain._shader(code.replace("#WIND", WIND_GLSL).replace("#BLOCKPAINT", MapLook.paint("spire", true)).replace("#PAINT", MapLook.paint("spire")))
 
 
 ## The scenery shader: `play` parts stand on the deck and take the fog of war.
