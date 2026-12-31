@@ -93,7 +93,7 @@ Every Voyager on DEV: class, faction, level 1 stats, passive, abilities and tale
 
 _The Gathering Orbit._ **Tank**. Faction: Kestrel. Data: `data/accretor.tres`.
 
-Tank that grows in long fights. Enemy abilities near you knock debris loose; walk over it (or Gather it, hitting enemies along the way) to stack shields, harden with Dense, Roll in to knock enemies back, and Core Collapse a group into a stun.
+Tank that grows in long fights. Enemy abilities near you knock debris loose; walk over it (or Gather it, hitting enemies along the way) to stack shields, pack the pieces into your plating with Dense, Roll in to knock enemies back, and Core Collapse a group into a stun while the debris around you crashes in on them.
 
 Level 1 stats: HP 720, Mana 350, KIN 57, Attack speed 0.64, Range 1.3, K.Res 35, E.Res 32, Move 3.6.
 
@@ -101,14 +101,14 @@ Level 1 stats: HP 720, Mana 350, KIN 57, Attack speed 0.64, Range 1.3, K.Res 35,
 | --- | --- | --- | --- | --- |
 | Passive | Accrete | Enemy ability hits near you knock debris loose. Walking over a piece shields you for 3% of your max health for 4 s, stacking up to 6 pieces. | | |
 | Q | Gather | Pulls all your debris within 8 m to you. Each piece deals 45 / 60 / 75 / 90 (+3% max health) kinetic damage to every enemy along its path, and you collect it as it arrives. | 40 | 8 / 7.5 / 7 / 6.5 |
-| W | Dense | Gives you +30 / 35 / 40 / 45 Kinetic Resist and Energy Resist for 3 s. | 45 | 14 / 13.5 / 13 / 12.5 |
+| W | Dense | Packs up to 6 debris pieces you are carrying into your plating. Gives 12 / 14 / 16 / 18 Kinetic Resist and Energy Resist for 3 s, plus 5 more for each piece packed. Packed pieces are used up and their shield ends. | 45 | 14 / 13.5 / 13 / 12.5 |
 | E | Roll | Charges up to 5 m toward the cursor, hitting every enemy in your path for 40 / 60 / 80 / 100 (+2% max health) kinetic damage and knocking them 2.5 m back. | 50 | 12 / 11 / 10 / 9 |
-| R | Core Collapse | Hits every enemy within 4.5 m of you and pulls them up to 3 m in to you. Stuns for 1.25 s. | 100 | 100 / 85 / 70 |
+| R | Core Collapse | Pulls every enemy within 4.5 m up to 3 m in to you and stuns them for 1.25 s. Every debris piece within 8 m is dragged in too and bursts on arrival, dealing 25 / 40 / 55 (+1% max health) kinetic damage to enemies within 2 m of you, for up to 6 pieces. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Wide Net**: Gather reaches debris 3 m farther away.<br>**Heavy Debris**: Gather's debris deals 2% more of your max health. |
-| 15 | **Bedrock**: Dense gives 10 more Kinetic Resist and Energy Resist.<br>**Hard Set**: Dense lasts 1.5 s longer. |
+| 15 | **Bedrock**: Each piece Dense packs gives 2 more Kinetic Resist and Energy Resist.<br>**Hard Set**: Dense lasts 1.5 s longer. |
 | 20 | **Long Roll**: Roll goes 2 m farther.<br>**Bowling Ball**: Roll knocks enemies 1.5 m farther. |
 | 25 | **Deep Gravity**: Core Collapse reaches 1.2 m farther.<br>**Crush Depth**: Core Collapse stuns 0.35 s longer. |
 
@@ -443,24 +443,24 @@ Level 1 stats: HP 550, Mana 300, KIN 66, Attack speed 0.7, Range 1.8, K.Res 25, 
 
 _Magnetic brawler._ **Fighter**. Faction: Drifter. Data: `data/coil.tres`.
 
-Close-range brawler who builds charge. Spin in with Magnet Spin to slow everyone nearby, stun them with Polar Slam behind its shield, dash into punching range with Charged Fist, and at 5 Polarity charges every hit shocks the whole crowd.
+Close-range brawler who builds charge. Spin in with Magnet Spin to slow everyone nearby, stun them with Polar Slam behind its shield, dash into punching range with Charged Fist, and at 5 Polarity charges every hit shocks the whole crowd. Magnetic Collapse drags in everyone you shocked and throws the rest away.
 
 Level 1 stats: HP 640, Mana 320, KIN 64, Attack speed 0.7, Range 1.4, K.Res 28, E.Res 32, Move 3.75.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Polarity | Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level after 1) (+20% KIN) energy damage. | | |
+| Passive | Polarity | Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level after 1) (+20% KIN) energy damage and magnetizes them for Magnetic Collapse. | | |
 | Q | Magnet Spin | Hits every enemy within 2.5 m of you for 50 / 75 / 100 / 125 (+50% KIN) kinetic damage. Slows by 35% for 1.5 s. | 45 | 9 / 8.5 / 8 / 7.5 |
 | W | Polar Slam | After 0.25 s, blasts a 2.5 m circle around you for 45 / 60 / 75 / 90 (+40% KIN +30% NRG) kinetic damage. Stuns for 0.75 s. Shields you for 60 / 85 / 110 / 135 (+8% of your bonus health) for 2.5 s. | 45 | 12 / 11.5 / 11 / 10.5 |
 | E | Charged Fist | Dash up to 4 m toward the cursor. Your next attack within 4 s deals 55 / 75 / 95 / 115 (+50% KIN) bonus kinetic damage and resets your attack timer, so it comes out at once. | 35 | 9 / 8.5 / 8 / 7.5 |
-| R | Magnetic Collapse | Hits every enemy within 6 m of you for 120 / 180 / 240 (+60% KIN +35% NRG) kinetic damage and pulls them up to 5 m in to you. Stuns for 1 s. | 100 | 90 / 80 / 70 |
+| R | Magnetic Collapse | Deals 120 / 180 / 240 (+60% KIN +35% NRG) kinetic damage to every enemy within 6 m. Enemies Polarity has shocked in the last 6 s are pulled up to 5 m in to you and stunned for 1.25 s. Everyone else is thrown 4 m away. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Overcharged Spin**: Magnet Spin also stuns everyone it hits for 0.5 s.<br>**Wide Spin**: Magnet Spin reaches 1 m farther. |
 | 15 | **Pull In**: Polar Slam first pulls every enemy within 4 m in to you, then lands.<br>**Shock Slam**: Polar Slam stuns 0.25 s longer. |
 | 20 | **Magnetized Fist**: Charged Fist also stuns its target for 0.75 s.<br>**Siphon Fist**: Charged Fist heals you for 60% of the damage it deals to Voyagers. |
-| 25 | **Magnet Reach**: Magnetic Collapse reaches 2 m farther.<br>**Polarity Flip**: Kills and assists on enemy Voyagers reset Magnetic Collapse's cooldown. |
+| 25 | **Magnet Reach**: Magnetic Collapse reaches 2 m farther and Polarity's mark lasts 4 s longer.<br>**Polarity Flip**: Kills and assists on enemy Voyagers reset Magnetic Collapse's cooldown. |
 
 <a id="comet"></a>
 
@@ -468,7 +468,7 @@ Level 1 stats: HP 640, Mana 320, KIN 64, Attack speed 0.7, Range 1.4, K.Res 28, 
 
 _The Long Tail._ **Engage**. Faction: Drifter. Data: `data/comet.tres`.
 
-Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, spin divers away with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you.
+Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, fling enemies the way you are flying with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you.
 
 Level 1 stats: HP 640, Mana 350, KIN 58, Attack speed 0.66, Range 1.4, K.Res 32, E.Res 32, Move 3.75.
 
@@ -477,14 +477,14 @@ Level 1 stats: HP 640, Mana 350, KIN 58, Attack speed 0.66, Range 1.4, K.Res 32,
 | Passive | Coma | Moving 3 s in a straight line builds frost. Your next ability slows 25% more (an ability with no slow slows 25% for 1.5 s). | | |
 | Q | Ice Shard | Fires a shot up to 9 m that hits the first enemy for 80 / 115 / 150 / 185 (+45% NRG) energy damage. Slows by 30% for 1.5 s. | 50 | 8 / 7.5 / 7 / 6.5 |
 | W | Coma Shell | Shields you for 100 / 140 / 180 / 220 (+40% NRG) for 3 s. When it ends, enemies within 2.5 m of you are slowed by 25% for 1.5 s. | 55 | 14 / 13 / 12 / 11 |
-| E | Tail Spin | Hits every enemy within 2.5 m of you for 50 / 80 / 110 / 140 (+30% NRG) energy damage and knocks them 2 m away. | 45 | 10 / 9.25 / 8.5 / 7.75 |
+| E | Tail Spin | Swings your tail through the half circle on the side you aim at, reaching 3 m. Enemies take 50 / 80 / 110 / 140 (+30% NRG) energy damage and are flung in the direction you are moving: 1.5 m when standing still, up to 4 m at full Coma or during Long Burn. Can be used during Long Burn without ending it. | 45 | 10 / 9.25 / 8.5 / 7.75 |
 | R | Long Burn | Charges up to 24 m toward the cursor. The first enemy Voyager you reach takes 120 / 180 / 240 (+50% NRG) energy damage and the charge stops there. The path you covered freezes for 4 s, slowing enemies on it by 45%. Stuns for 1 / 1.25 / 1.5 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Hailstorm**: Ice Shard goes through the first enemy and hits a second.<br>**Long Shard**: Ice Shard reaches 12 m. |
 | 15 | **Permafrost**: Coma Shell's chill reaches 3.5 m.<br>**Thick Ice**: Coma Shell shields for 60 more. |
-| 20 | **Wide Tail**: Tail Spin reaches 3.3 m.<br>**Snowball**: Tail Spin knocks enemies 3 m away. |
+| 20 | **Wide Tail**: Tail Spin reaches 3.8 m.<br>**Snowball**: Tail Spin flings enemies up to 1.5 m farther. |
 | 25 | **Endless Tail**: Long Burn's frozen path lasts 6 s.<br>**Glacier**: Long Burn stuns 0.5 s longer. |
 
 <a id="cordon"></a>
@@ -793,21 +793,21 @@ Level 1 stats: HP 670, Mana 350, KIN 58, Attack speed 0.64, Range 1.4, K.Res 32,
 
 _Phase-knife thrower._ **Assassin**. Faction: Drifter. Data: `data/glass.tres`.
 
-Skirmishing assassin. Poke with Phase Knife, Slipstream in, and Shatter around you to finish anyone already hurt.
+Skirmishing assassin. Land Phase Knife, slip through it to pull it out and throw again, and Shatter around you to finish anyone already hurt.
 
 Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22, E.Res 30, Move 3.95.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Refraction | Each ability hit on an enemy Voyager takes 1 s off your Q, W and E cooldowns. | | |
-| Q | Phase Knife | Fires a shot up to 8 m that hits the first enemy for 65 / 85 / 105 / 125 (+70% KIN) kinetic damage. Deals +10% of the target's missing health. | 30 | 6 / 5.5 / 5 / 4.5 |
+| Q | Phase Knife | Throws a knife up to 8 m that sticks in the first enemy or wall it hits for 4 s, dealing 65 / 85 / 105 / 125 (+60% KIN) kinetic damage plus 10% of the target's missing health. Slipping through the knife pulls it out: enemies within 1.5 m take 50% of that damage again, and Slipstream's cooldown is reset. Only one knife can be out, and a knife in someone moves with them. | 30 | 6 / 5.5 / 5 / 4.5 |
 | W | Slipstream | Dashes up to 5 m toward the cursor. Every enemy you pass through takes 40 / 55 / 70 / 85 (+30% KIN) kinetic damage. | 40 | 9 / 8 / 7 / 6 |
 | E | Shatter | After 0.2 s, blasts a 2 m circle around you for 85 / 110 / 135 / 160 (+70% KIN) kinetic damage. Deals +8% of the target's missing health. | 35 | 10 / 9.5 / 9 / 8.5 |
 | R | Thousand Edges | Fires a shot up to 9 m that hits every enemy in its line for 180 / 270 / 360 (+100% KIN) kinetic damage. Deals +15% of the target's missing health. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Phase Return**: Hitting an enemy Voyager with Phase Knife gives back half its cooldown.<br>**Serrated Knife**: Phase Knife also slows by 20% for 1 s and cuts the healing of Voyagers it hits by 40% for 3 s. |
+| 10 | **Phase Return**: Pulling the knife out also gives back half of Phase Knife's cooldown.<br>**Serrated Knife**: Phase Knife also slows by 20% for 1 s and cuts the healing of Voyagers it hits by 40% for 3 s. |
 | 15 | **Double Slip**: Slipstream holds 2 charges.<br>**Long Slip**: Slipstream reaches 2.5 m farther. |
 | 20 | **Splinter**: Shatter covers 0.8 m more and slows everyone it hits by 35% for 1 s.<br>**Sharp Edges**: Shatter deals 4% more of each target's missing health. |
 | 25 | **Endless Edges**: Kills and assists on enemy Voyagers reset Thousand Edges' cooldown.<br>**Razor Storm**: Thousand Edges is 1.5 m wider and flies 3 m farther. |
@@ -1518,23 +1518,23 @@ Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.64, Range 1.3, K.Res 36,
 
 _Dockworker._ **Fighter**. Faction: Kestrel. Data: `data/rivet.tres`.
 
-Straightforward melee bruiser. Close in with Shoulder Check, hit hard with Rivet Slam, and Overtime to keep up the pressure.
+Straightforward melee bruiser. Drive rivets in with Rivet Slam and every third attack, nail the target down with Shoulder Check at three of them, and keep swinging to stretch Overtime.
 
 Level 1 stats: HP 640, Mana 320, KIN 64, Attack speed 0.7, Range 1.4, K.Res 28, E.Res 32, Move 3.75.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Work Hardened | Every 3rd auto-attack drives home a rivet for bonus damage. | | |
-| Q | Rivet Slam | Your next attack within 4 s deals 55 / 80 / 105 / 130 (+60% KIN) bonus kinetic damage and resets your attack timer, so it comes out at once. | 30 | 7 / 6.5 / 6 / 5.5 |
+| Passive | Work Hardened | Every 3rd auto-attack drives home a rivet for bonus damage. Rivets stay in for 8 s (see Rivet Slam). | | |
+| Q | Rivet Slam | Your next attack within 4 s deals 55 / 80 / 105 / 130 (+60% KIN) bonus kinetic damage, comes out at once and drives in a rivet for 8 s. The passive's third attack drives one in too. At 3 rivets, your next Shoulder Check or Pneumatic Driver on that target nails them down: rooted for 1 s, or stunned for 1 s if there is a wall within 2 m, and the rivets are used up. | 30 | 7 / 6.5 / 6 / 5.5 |
 | W | Shoulder Check | Dashes up to 5 m, then hits every enemy within 1.4 m of where you land for 50 / 70 / 90 / 110 (+40% KIN) kinetic damage. Slows by 40% for 1.5 s. | 45 | 9 / 8.5 / 8 / 7.5 |
-| E | Overtime | Gives you +30% move speed and +30% attack speed for 3 / 3.5 / 4 / 4.5 s. | 40 | 15 / 14 / 13 / 12 |
+| E | Overtime | Gives you 20% move speed and 30% attack speed for 2 s. Every attack on an enemy Voyager adds 0.6 / 0.7 / 0.8 / 0.9 s, up to 7 s in all. When it ends after 5 s or more, you need a break: 20% slower attacks for 2 s. | 40 | 15 / 14 / 13 / 12 |
 | R | Pneumatic Driver | Dashes up to 6 m, then hits every enemy within 1.6 m of where you land for 190 / 270 / 350 (+100% KIN) kinetic damage. Stuns for 1.25 s. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Stunning Slam**: Rivet Slam also stuns its target for 0.6 s.<br>**Reclaimer Slam**: Rivet Slam heals you for 50% of the damage it deals to Voyagers. |
 | 15 | **Double Check**: Shoulder Check holds 2 charges.<br>**Body Check**: Shoulder Check reaches 2 m farther and hits 0.6 m wider. |
-| 20 | **Third Wind**: Overtime also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from you.<br>**Double Shift**: Overtime lasts 2 s longer. |
+| 20 | **Third Wind**: Overtime also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from you.<br>**Double Shift**: Overtime can last 2 s longer and has no break at the end. |
 | 25 | **Hydraulic Driver**: Kills and assists on enemy Voyagers reset Pneumatic Driver's cooldown.<br>**Breaker Driver**: Pneumatic Driver stuns 0.25 s longer and cuts the healing of Voyagers it hits by 60% for 4 s. |
 
 <a id="roche"></a>
@@ -1703,16 +1703,16 @@ Level 1 stats: HP 590, Mana 320, KIN 58, Attack speed 0.68, Range 5.5, K.Res 24,
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Fracture | Each attack reduces the target's Kinetic Resist by 5% for 4 s, stacking up to 4 times (20%). | | |
+| Passive | Fracture | Each attack cracks the target: 5% less Kinetic Resist for 4 s, up to 4 cracks (20%). | | |
 | Q | Crystal Shot | Fires a shot up to 9 m that hits every enemy in its line for 50 / 80 / 110 / 140 (+90% KIN) kinetic damage. Adds 1 stack of Kinetic Resist shred (5% each, up to 4) for 4 s. | 45 | 8 / 7.5 / 7 / 6.5 |
 | W | Kickback | Dashes up to 3.5 m toward the cursor. Gives +30% attack speed for 2.5 s. | 30 | 14 / 13 / 12 / 11 |
-| E | Hot Seam | Gives you +10% move speed and +30 / 40 / 50 / 60% attack speed for 4 s. | 40 | 16 / 15 / 14 / 13 |
+| E | Hot Seam | For 4 s you attack 20% / 25% / 30% / 35% faster, and your attacks on a target with 4 cracks splinter: up to 3 enemies in a cone behind them, 4 m long, take 40% / 50% / 60% / 70% of the attack's damage and get a crack. | 40 | 16 / 15 / 14 / 13 |
 | R | Mother Lode | After 0.8 s, blasts a 3 m circle at the cursor (up to 10 m away) for 150 / 250 / 350 (+100% KIN) kinetic damage. Adds 4 stacks of Kinetic Resist shred (5% each, up to 4) for 5 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Deep Cracks**: Crystal Shot reduces Kinetic Resist for 2 s longer.<br>**Fast Cuts**: Crystal Shot's cooldown is 1.5 s shorter. |
-| 15 | **Big Kick**: Kickback reaches 1.5 m farther.<br>**Run Hot**: Hot Seam gives 20% more move speed. |
+| 15 | **Big Kick**: Kickback reaches 1.5 m farther.<br>**Run Hot**: Hot Seam also gives 20% move speed. |
 | 20 | **Split Seam**: Crystal Shot applies the Kinetic Resist reduction twice per hit.<br>**Sharp Crystal**: Crystal Shot deals 50 more damage. |
 | 25 | **Rich Vein**: Mother Lode covers 1 m more.<br>**Strike It Rich**: Kills and assists reset Kickback. |
 
