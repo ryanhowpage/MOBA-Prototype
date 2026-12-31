@@ -4,6 +4,7 @@
 		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
 			"Voyager health bars are taller and easier to read, with a solid dark backing and a mark for every 250 health (a longer mark at every 1000).",
 			"Your own Voyager now has a white ring inside its team ring, and a slightly larger health bar with a white frame. Only you see them.",
+			"Fixed: The last-hit helper now shows a white health bar over a full-health enemy minion if your next basic attack would kill it.",
 			"Minions show a health bar only once they are hurt or shielded, and it fades while a Voyager is in front of it.",
 			"Status signs over minions are about half the size, and minions no longer show the revealed eye.",
 			"Announcements now sit right under the score bar, where most fit on one line, instead of over the fight. Narrow windows keep them where they were.",
