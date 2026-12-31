@@ -1354,7 +1354,10 @@ func _update_model(delta: float) -> void:
 	_model_primed = true
 	if dashing or knocked or is_stunned() or in_stasis() or is_recalling() or jump_time > 0.0 or not alive:
 		moving = 0.0
-	if alive and in_stasis() and jump_time <= 0.0:
+	var pose := VoyagerKit.pose_for(self)
+	model.kit = kit
+	model.set_hold(pose)
+	if alive and in_stasis() and jump_time <= 0.0 and pose == "":
 		return
 	var winding := is_winding_up()
 	if puppet:

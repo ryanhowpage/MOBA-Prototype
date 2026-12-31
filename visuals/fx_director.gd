@@ -611,6 +611,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		_play_calldown(ev)
 		return
 	CampFx.on_event(ev)
+	_tell_model(ev)
 	match ev.get("e", ""):
 		"bond":
 			LoreBondsA.draw_relay(ev)
@@ -844,6 +845,22 @@ static func _puppet_cast_pose(ev: Dictionary) -> void:
 	var st: String = ev.get("st", "")
 	m.cast_key = puppet_cast_key(st)
 	m.on_cast(ev.get("ak", ""))
+
+
+## Poses that follow more than the cast itself: where it was aimed, and what the
+## Voyager's kit showed (ChampionModel.cast_yaw and act).
+static func _tell_model(ev: Dictionary) -> void:
+	var kind: String = ev.get("e", "")
+	if kind != "cast" and kind != "kit":
+		return
+	var u = ev.get("unit") if kind == "cast" else ev.get("src")
+	if not is_instance_valid(u) or not (u is Champion) or not is_instance_valid(u.model):
+		return
+	if kind == "kit":
+		u.model.on_act(str(ev.get("pe", "")))
+	elif ev.has("px") and ev.has("pz"):
+		var way := Vector2(float(ev.px) - u.global_position.x, float(ev.pz) - u.global_position.z)
+		u.model.cast_yaw = wrapf(atan2(way.x, way.y) - u.rotation.y, -PI, PI) if way.length() > 0.05 else 0.0
 
 
 ## The model's cast key ("Q", "CQ", ...) from a cast effect key: "solstice:Q/night"

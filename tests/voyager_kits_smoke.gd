@@ -192,6 +192,7 @@ func _ready() -> void:
 	for u in [c, ally, foe]:
 		u.set_physics_process(false)
 	test_hooks()
+	test_model_poses()
 	test_numbers()
 	test_screens()
 	test_zone()
@@ -255,6 +256,23 @@ func test_hooks() -> void:
 	var old: float = c.max_hp
 	c.recalculate_stats()
 	check(is_equal_approx(c.max_hp, c.data.max_hp + c.data.hp_per_level * (c.level - 1) + 100.0) or c.max_hp != old, "add_stats() counts")
+
+
+## What a model hears from a kit besides casts: moments, and a pose it is held in.
+func test_model_poses() -> void:
+	var m := ChampionModel.new()
+	m.on_act("shove")
+	m.set_hold("door")
+	m.update_state(0.05, 0.0, 0.0, false, false)
+	check(m.act == "shove" and is_equal_approx(m.act_t, 0.05), "a model hears a kit's moment")
+	check(m.hold == "door" and m.hold_w > 0.0 and m.hold_w < 1.0, "and eases into the pose it is held in")
+	m.update_state(0.2, 0.0, 0.0, false, false)
+	m.set_hold("")
+	m.update_state(0.05, 0.0, 0.0, false, false)
+	check(m.hold == "door" and m.hold_w > 0.5 and m.hold_w < 1.0, "and out of it")
+	m.on_death()
+	check(m.act == "" and m.hold_w == 0.0, "death ends both")
+	m.free()
 
 
 func test_numbers() -> void:

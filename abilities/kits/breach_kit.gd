@@ -455,6 +455,9 @@ class Door extends KitZone:
 	var soak := 1.0
 	var looks = null
 
+	func pose_of(u) -> String:
+		return "door" if u == caster else ""
+
 	func half_width() -> float:
 		return radius * sin(deg_to_rad(float(info.get("arc", 100.0)) * 0.5))
 

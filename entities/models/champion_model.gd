@@ -49,6 +49,23 @@ var cast_kind := ""
 ## Key of the last ability cast ("Q", "W", ...; "" for items and spells),
 ## set just before on_cast, for models whose spells share a kind.
 var cast_key := ""
+## Where the last cast was aimed, in radians from where the body faces (left is
+## positive), for a pose that has a side.
+var cast_yaw := 0.0
+## What a kit showed last besides its casts (VoyagerKit.moment: "shove",
+## "recall"...), and the seconds since then. The same on every client.
+var act := ""
+var act_t := INF
+## What a kit holds the body in right now ("door", "prone"; VoyagerKit.held_pose
+## and KitZone.pose_of): its name, which stays while hold_w fades from 1 back to
+## 0, and the seconds since it began.
+var hold := ""
+var hold_w := 0.0
+var hold_t := 0.0
+var _held := false
+## The Voyager's own kit (abilities/kits/<id>_kit.gd) or null, for poses that
+## follow a number it shows to everyone.
+var kit: RefCounted = null
 var stunned := false
 var _stun_blend := 0.0
 var _stun_clock := 0.0
@@ -389,6 +406,9 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	windup_blend = move_toward(windup_blend, 1.0 if is_winding else 0.0, delta * (8.0 if is_winding else 5.0))
 	attack_kick = move_toward(attack_kick, 0.0, delta * (motion.atk_follow if motion != null else 4.0))
 	cast_pulse = move_toward(cast_pulse, 0.0, delta / cast_len)
+	act_t += delta
+	hold_t += delta
+	hold_w = move_toward(hold_w, 1.0 if _held else 0.0, delta * 8.0)
 	stunned = is_stunned and not dying
 	if dying:
 		cast_pulse = 0.0
@@ -459,11 +479,31 @@ func on_cast(kind: String) -> void:
 		gun_shots.cast(cast_key)
 
 
+## The kit showed something of its own (see `act`).
+func on_act(what: String) -> void:
+	if not dying:
+		act = what
+		act_t = 0.0
+
+
+## Called every frame before update_state with what the kit holds the body in, or
+## "" for nothing.
+func set_hold(what: String) -> void:
+	_held = what != "" and not dying
+	if _held and (what != hold or hold_w <= 0.0):
+		hold = what
+		hold_t = 0.0
+
+
 ## The champion died: play the death animation from the start.
 func on_death() -> void:
 	if dying:
 		return
 	dying = true
+	act = ""
+	act_t = INF
+	_held = false
+	hold_w = 0.0
 	reset_gait()
 	death_t = 0.0
 	if gun_shots != null:

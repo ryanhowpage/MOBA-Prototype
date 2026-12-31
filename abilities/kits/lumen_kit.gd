@@ -405,6 +405,9 @@ class Beam extends KitZone:
 	var _ticks := 0
 	var _hopped := false
 
+	func pose_of(u) -> String:
+		return "beam" if u == caster else ""
+
 	func simulate(_delta: float) -> void:
 		var k := kit() as LumenKit
 		if k == null:
@@ -480,6 +483,9 @@ class Beam extends KitZone:
 ## Mass Reboot's clock on `host`: they can't be knocked out while it runs.
 class Clock extends KitZone:
 	var fallen := false
+
+	func pose_of(u) -> String:
+		return "collapsed" if u == host and info.get("d", 0) == 1 else ""
 
 	func saves(u, _killer) -> bool:
 		if u != host:
