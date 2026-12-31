@@ -84,7 +84,7 @@ func _build() -> void:
 		var r := 0.17 - i * 0.05
 		part(torus(r - 0.02, r, 12), mat_tint, Vector3(0, 0, 0.1 + i * 0.18), Vector3(90 + 14, 0, 0), Vector3.ONE, _drill)
 
-	# Shockwave ring for Seismic Charge and Ram Boost landings.
+	# Shockwave ring for Seismic Charge and the ways out of the ground.
 	_ring_mat = DarkRelay.glow_mat(tint, 2.5)
 	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ring = part(torus(0.9, 1.0, 32), _ring_mat, Vector3(0, 0.05, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
@@ -140,8 +140,8 @@ func _pose(_delta: float) -> void:
 	_jaw_a.rotation.y = open
 	_jaw_b.rotation.y = -open
 
-	# Cast: the shockwave ring for the landings (Ram Boost, Seismic Charge,
-	# Core Drill); Ore Plating has none.
+	# Cast: the shockwave ring for coming out of the ground (Burrow, Core
+	# Drill) and for Seismic Charge; Ore Wall has none.
 	_ring.visible = cast_pulse > 0.0 and cast_key != "E"
 	if _ring.visible:
 		var grow := 1.0 - cast_pulse
@@ -177,7 +177,7 @@ func _pose(_delta: float) -> void:
 	var recoil := sin(PI * ease01((t - 0.19) / 0.39)) * env
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Ram Boost: head down in a charging stride, the drill rammed out
+			# Burrow: head down in a charging stride, the drill rammed out
 			# ahead and turned in to the centre line, the clamp tucked back.
 			var go := ease01(t / 0.18)
 			_body.rotation.x += (0.39 - 0.11 * recoil) * go * env
@@ -213,7 +213,7 @@ func _pose(_delta: float) -> void:
 			_leg_l.position.y += 0.05 * down * env
 			_leg_r.position.y += 0.05 * down * env
 		"E":
-			# Ore Plating: both arms swing in and forward into a guard in
+			# Ore Wall: both arms swing in and forward into a guard in
 			# front of the hull, the clamp jaws snapped shut, the rig hunched
 			# low and braced.
 			var guard := ease01(t / 0.19)

@@ -85,7 +85,23 @@ def mine_blast(r):
 
 
 @sound("champions/vesper_e")
-def hair_trigger(r):
+def lie_down(r):
+    # Knees, then elbows (0.16 s), then the bipod's two feet on the deck at 0.36 s, and the coils wake.
+    down = mix(cloth(r, 0.3, 0.8) * 0.7, at(thud(0.2, 150, 70, 0.05), 0.08), at(thud(0.25, 125, 55, 0.06), 0.2) * 1.1, at(strike(r, "plate", 380, 0.2, 0.6, 0.3), 0.2) * 0.4)
+    feet = mix(at(strike(r, "plate", 700, 0.14, 0.8, 0.25), 0.34), at(strike(r, "plate", 640, 0.16, 0.8, 0.3), 0.39), at(strike(r, "steel", 1650, 0.22, 0.8, 0.12), 0.39) * 0.5)
+    breath = bp(white(r, 0.5), 500, 2600) * line(0.5, (0, 0), (0.12, 1), (0.5, 0)) * 0.3
+    wake = mix(at(coils(r, 0.16, 11, 300, 1900), 0.42) * 0.7, at(zap(r, 0.6, glide(0.6, 95, 190), [(0, 0), (0.25, 0.8), (0.6, 0)]), 0.4) * 0.5)
+    return room(r, mix(down, feet, at(breath, 0.45), wake), "deck")
+
+
+@sound("champions/vesper_vent")
+def vent(r):
+    # Everything holding her blows off with the heat.
+    return room(r, mix(gas(r, 0.8, 3000, 0.7, [(0, 1), (0.8, 0)]), smack(r, 0.06, 500, 9000, 0.01), at(zap(r, 0.5, glide(0.5, 180, 420), [(0, 0.8), (0.5, 0)]), 0.02) * 0.6), "deck")
+
+
+@sound("champions/vesper_up")
+def get_up(r):
     # Up off her knee (0.09 s): bipod folded, breech open, and all the coils idling hot.
     snap = mix(strike(r, "plate", 540, 0.16, 0.8, 0.3), at(strike(r, "plate", 720, 0.14, 0.8, 0.25), 0.05), at(strike(r, "steel", 1760, 0.2, 0.9, 0.12), 0.09) * 0.6)
     runs = mix(*[at(coils(r, 0.09 - 0.012 * i, 9, 400 * 1.13 ** i, 2300 * 1.13 ** i), 0.08 + 0.125 * i) * (0.6 + 0.1 * i) for i in range(5)])

@@ -502,7 +502,7 @@ static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_cha
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
-	if VoyagerKit.runs(caster, a):
+	if VoyagerKit.recasts(caster, a):
 		if caster.kit.recast(a, point):
 			ReactorPage.on_ability_cast(caster, a)
 			return true

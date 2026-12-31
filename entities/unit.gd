@@ -1075,6 +1075,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		shield -= absorbed
 		dmg -= absorbed / mult
 		LoreBondsA.blocked(self, src, absorbed, absorbed / (mult * shield_mult))
+		if self is Champion and self.kit != null:
+			self.kit.shield_took(absorbed)
 	dmg /= shield_mult
 	if pending_source is AbilityData and pending_source.kind == "controlled_demolition" and (self is Tower or self is LaneGate or self is CoreStructure) and src is Champion and not SapperKit.minion_near(src, self):
 		dmg = minf(dmg, maxf(0, hp - 1.0))
@@ -1832,6 +1834,8 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
+	if hostile and not KitZone.active.is_empty() and KitZone.guarded(self, "push"):
+		return
 	flyby_flight.clear()
 	wrench_stun = 0.0
 	wrench_source = null
@@ -2022,11 +2026,9 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 		_bypass_group = Game.structure_group(hit, radius)
 		_bypass_version = Game.walk_obstacle_version
 		_bypass_radius = radius
-		if self is Champion and not Construct.barriers.is_empty():
-			# Game appends Blast Wall circles after all other structures.
-			var first := Game._walk_circles.size() - Construct.blast_circles().size()
+		if self is Champion and Game._raised_from < Game._walk_circles.size():
 			for i in _bypass_group:
-				if i >= first:
+				if i >= Game._raised_from:
 					_plan_blast_path(a, dir, d)
 					return Vector2.ZERO
 		var center := Vector2.ZERO

@@ -620,6 +620,8 @@ var jump_origin := JumpOrigin.LEGACY
 var _jump_ability: AbilityData
 var jump_dest := Vector3.ZERO
 var _dash_from := Vector3.ZERO
+## Meters the dash covered before bend_dash turned it.
+var _dash_run := 0.0
 ## Roadmap Voyagers (BETA): Sable's marks can be paused while Dead of Night
 ## spends them; Ferrite's Ferrous Skin resists and Polarity Shield window.
 var marks_paused := false
@@ -1295,7 +1297,7 @@ func _process(delta: float) -> void:
 		_model_held = not _model_held
 		model.visible = not _model_held
 	if _stasis_shell != null:
-		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0 \
+		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0 and not has_meta(StatusFx.OWN_SHELL) \
 				and (flyby == null or flyby.loop_left <= 0.0)  # she is out in her orbit
 	if _team_ring != null and alive:
 		# Airborne (long jumps, Drop, carried passengers): the ring would sit
@@ -1381,7 +1383,7 @@ func exclude_model_displacement(offset: Vector3) -> void:
 ## run the simulation; for those, the end of a wind-up stands in for the
 ## attack release and the start of a dash for a cast.
 func _swallowed() -> bool:
-	return carry != null and carry.mode == Carry.INSIDE
+	return carry != null and carry.hides()
 
 
 func _update_model(delta: float) -> void:
@@ -1958,6 +1960,8 @@ func order_move(p: Vector3) -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = walk_destination(p)
+	if kit != null and not puppet:
+		kit.move_ordered(move_target)
 	decision_order.emit(&"move", move_target)
 
 
@@ -2343,8 +2347,8 @@ func hard_over_winding() -> bool:
 ## True while a kit's second press is open and nothing stops it. Checked before
 ## the locks a kit puts on itself, so a roll or a hold can be let go early.
 func _kit_recast_open(key: String) -> bool:
-	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and abilities[key].is_kit() \
-		and alive and not in_stasis() and not knocked and not is_stunned() and not is_silenced() and not is_taunted() and not is_frightened() \
+	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and VoyagerKit.recasts(self, abilities[key]) \
+		and alive and (not in_stasis() or kit.recast_in_stasis(key)) and not knocked and not is_stunned() and not is_silenced() and not is_taunted() and not is_frightened() \
 		and not (carry != null and carry.locks()) and not (is_grounded() and abilities[key].recast_moves_caster()) \
 		and kit.can_use(key, abilities[key])
 
@@ -2365,7 +2369,9 @@ func can_cast(key: String) -> bool:
 		return false
 	if zerus != null and zerus.winding_up():
 		return false
-	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+		return false
+	if dashing and not (kit != null and kit.casts_in_dash(key)):
 		return false
 	if is_taunted() or is_frightened():
 		return false
@@ -2392,6 +2398,12 @@ func can_cast(key: String) -> bool:
 		return false
 	if a.kind in ["pet_leap", "pet_grow"] and not pet_up() and not a.has_meta(&"tape"):
 		return false
+	return can_spend(key) or can_hold(key)
+
+
+## Its cooldown is ready and there is mana for it.
+func can_spend(key: String) -> bool:
+	var a: AbilityData = abilities[key]
 	if a.is_burst():
 		if _burst_until.has(key) and not is_burst_recast(key):
 			return false
@@ -2399,6 +2411,18 @@ func can_cast(key: String) -> bool:
 	if a.charges > 1:
 		return charges.get(key, 0) > 0 and mana >= a.mana_cost
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
+
+
+## Holding the key to a full charge would do something for free right now, on
+## cooldown or not (kit_flags "hold_free").
+func can_hold(key: String) -> bool:
+	return kit != null and abilities.has(key) and abilities[key].hold_is_free() and kit.can_hold(key)
+
+
+## Pressing the key starts a charge. One that is only held for its free half
+## goes off at once while there is nothing to hold it for.
+func _starts_charge(key: String) -> bool:
+	return abilities[key].is_charged() and (not abilities[key].hold_is_free() or can_hold(key))
 
 
 func burst_window_left(key: String) -> float:
@@ -2539,7 +2563,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 			_notify_cast(key, a, target_point)
 		_record_cast_order(target_point, a)
 		cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
-		if VoyagerKit.runs(self, a):
+		if VoyagerKit.recasts(self, a):
 			if not kit.keeps_recast(a):
 				_recast_until.erase(key)
 		elif not PayloadKit.keeps_recast(self, a) and not StowawayKit.keeps_recast(self, a):
@@ -2548,7 +2572,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	# Surface damage can kill a target that was valid when the cast began.
 	if not surfacing and AbilityRunner.why_no_target(self, a, target_point) != "":
 		return false
-	if a.is_charged():
+	if _starts_charge(key):
 		return begin_charge(key, target_point)
 	return _fire(key, a, target_point)
 
@@ -2605,6 +2629,16 @@ func release_charge(target_point = null) -> bool:
 		Game.emit_fx("charge_end", self, null, {"ability": abilities.get(key), "key": key, "fired": false})
 		return false
 	var a: AbilityData = abilities[key]
+	if a.hold_is_free():
+		var full := held >= a.charge_time and can_hold(key)
+		var fires := full or can_spend(key)
+		Game.emit_fx("charge_end", self, null, {"ability": a, "key": key, "fired": fires})
+		if full:
+			cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
+			expose_from_cloud()
+			kit.held(a, charge_point)
+			return true
+		return fires and _fire(key, a, charge_point)
 	Game.emit_fx("charge_end", self, null, {"ability": a, "key": key, "fired": true})
 	return _fire(key, a.charged(held), charge_point)
 
@@ -2690,6 +2724,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if data != null and data.passive != null and data.passive.effect == "supply_cycle":
 		AbilityRunner.manifest_drop(self, data.passive.bonus_crate_radius)
 	Unit.pending_source = was_source
+	if kit != null:
+		kit.cast_done(a, target_point)
 	if a.swaps_stance:
 		swap_stance()
 	if a.kind == "pet_heel":
@@ -2725,7 +2761,7 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	expose_from_cloud()
 	if model != null:
 		model.cast_key = key
-		model.on_cast(a.kind)
+		model.on_cast(a.look_kind())
 
 
 func _record_cast_order(point: Vector3, ability: AbilityData) -> void:
@@ -3330,6 +3366,9 @@ func _fire_passive(p: PassiveData, target) -> void:
 	var amt := p.amount_for(self)
 	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
 	match eff:
+		"kit":
+			if t_ok and kit != null:
+				kit.passive_fired(target)
 		"designator":
 			if t_ok:
 				PayloadKit.paint_target(self, target)
@@ -3392,6 +3431,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
 					continue
 				e.take_damage_as(p, amt, self, p.damage_type_id())
+				if kit != null and is_instance_valid(e) and e.alive:
+					kit.passive_hit(e)
 		"shield_allies", "heal_allies":
 			for u in Game.voyagers:
 				if not (is_instance_valid(u) and u.alive and u.team == team):
@@ -3540,12 +3581,24 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
 	_dash_from = global_position
+	_dash_run = 0.0
 	dashing = true
 	_dash_target = AbilityRunner.dash_landing(self, dest)
 	_dash_speed = spd
 	_dash_arrive = on_arrive
 	attack_target = null
 	move_target = null
+
+
+## Turns the dash under way toward `point`. It keeps its speed, what it does on
+## arrival and the meters it still had to go, and counts as one dash.
+func bend_dash(point: Vector3) -> void:
+	if not dashing:
+		return
+	var rest := Game.flat_dist(global_position, _dash_target)
+	_dash_run += Game.flat_dist(_dash_from, global_position)
+	_dash_from = global_position
+	_dash_target = AbilityRunner.dash_landing(self, global_position + AbilityRunner.cast_direction(self, point) * rest)
 
 
 ## Parsec Jump: leave the ground for `seconds` (in stasis, so untargetable
@@ -3739,6 +3792,10 @@ func _tick_dash(delta: float) -> void:
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
 	var step := _dash_speed * delta
+	if not KitZone.active.is_empty() and KitZone.dash_stopped(self, before, before.move_toward(_dash_target, step)):
+		cancel_dash()
+		global_position = Game.push_out_of_rocks(before, radius, _dash_from)
+		return
 	if klaxon_charge != null:
 		var finish := global_position.move_toward(_dash_target, step)
 		if KlaxonKit.charge_step(self, finish):
@@ -3765,8 +3822,9 @@ func _tick_dash(delta: float) -> void:
 			_dash_hit = null
 			_dash_hit_units.clear()
 		dashing = false
-		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
-		ReactorPage.on_self_moved(self, Game.flat_dist(_dash_from, global_position))
+		var covered := _dash_run + Game.flat_dist(_dash_from, global_position)
+		DuelKits.on_dash_end(self, covered)
+		ReactorPage.on_self_moved(self, covered)
 		if _dash_arrive.is_valid():
 			var cb := _dash_arrive
 			_dash_arrive = Callable()
@@ -4335,6 +4393,8 @@ func attack_reach_bonus() -> float:
 	if hawser != null and not is_borrower():
 		return HawserKit.reach(self, "E" if belay_time > 0.0 else "attack") - data.attack_range
 	var r := VelaKit.reach_bonus(self)
+	if kit != null:
+		r += kit.reach_bonus()
 	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
 		return r + attack_range * empower_ability.empower_range_pct
 	return r
@@ -4434,6 +4494,11 @@ func _tick_heal_cuts() -> void:
 	if not puppet:
 		heal_block_time = block
 		shield_lock_time = lock
+
+
+func effective_sight() -> float:
+	var s := super()
+	return s + kit.sight_bonus() if kit != null and sight_cap_time <= 0.0 else s
 
 
 ## Shield gains are cut by the strongest shield cut (Unit.grant_shield).
@@ -5640,6 +5705,8 @@ func veil(seconds: float) -> void:
 ## Lethal damage on this champion: an allied Mirage's Shimmer may save it.
 func _on_lethal(killer) -> bool:
 	if kit != null and kit.survive(killer):
+		return true
+	if KitZone.saved(self, killer):
 		return true
 	for u in Game.voyagers:
 		if is_instance_valid(u) and u.team == team and u.has_method("try_shimmer_save") \

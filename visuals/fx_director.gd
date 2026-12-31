@@ -273,7 +273,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# Stuns on hit often name only the ability (AbilityRunner's
 			# on-hit stun): find whose it is, so its own stun cue plays.
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
-		ev["ak"] = a.kind
+		ev["ak"] = a.look_kind()
 		ev["dur"] = a.duration
 		if kind == "ability_hit" and a.damage_type_id() == Unit.DMG_KINETIC and a.deals_damage():
 			# Kinetic hits throw white spark streaks (AbilityFx.kinetic_streaks).

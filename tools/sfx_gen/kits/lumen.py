@@ -54,11 +54,24 @@ def glint_hit(r):
     return room(r, mix(smack(r, 0.05, 1500, 10000, 0.008), thump(0.16, 200, 80, 0.045), shards(r, 0.35, [(0, 90), (0.35, 10)], 2200, None, 0.7, "glass"), strike(r, "glass", 880, 0.4, 0.7, 0.3) * 0.5), "deck")
 
 
+@sound("champions/lumen_bounce", "soft")
+def glint_bounces(r):
+    # The star rings off the wall and is away again.
+    return room(r, mix(strike(r, "glass", 1318.5, 0.4, 0.8, 0.3) * 0.7, smack(r, 0.03, 2500, 11000, 0.005) * 0.6, tone(glide(0.3, 1760, 2637, 0.6)) * decay(0.3, 0.07, 0.003) * 0.4), "deck", 0.2)
+
+
 @sound("champions/lumen_w")
 def nanite_mend(r):
-    # It banks over and the nanites stream across; two beeps say the pulse is back.
-    d = 1.0
-    return room(r, mix(fans(r, 0.45, glide(0.45, 190, 300)) * 0.6, whoosh(r, 0.4, 900, 3200, 0.5, 1.2, 0.2) * 0.4, nanites(r, d, [(0, 0.2), (0.3, 1), (d, 0)]) * 1.4, swell(r, 1.1, (293.7, 440, 554.4), [(0, 0), (0.35, 1), (1.1, 0)], 1300) * 0.9, at(monitor(r, 1108.7, 0.09, 2, 0.15, 1.189), 0.42) * 0.8), "deck", 0.2)
+    # The beam takes hold and hums; a slow pulse says how the ally is doing.
+    d = 2.0
+    hum = mix(*[tone(np.full(n_of(d), f) * (1 + 0.002 * np.sin(2 * math.pi * 4 * tt(d)))) * g for f, g in ((293.7, 0.5), (440.0, 0.35), (880.0, 0.12))]) * line(d, (0, 0), (0.12, 1), (1.2, 0.7), (d, 0))
+    return room(r, mix(fans(r, 0.4, glide(0.4, 190, 290)) * 0.5, tone(glide(0.25, 440, 1174.7, 0.5)) * decay(0.25, 0.09, 0.004) * 0.5, hum * 0.5, nanites(r, d, [(0, 0.2), (0.2, 0.9), (d, 0)]) * 1.0, at(monitor(r, 1108.7, 0.09, 2, 0.8, 1.189), 0.35) * 0.6), "deck", 0.2)
+
+
+@sound("champions/lumen_snap")
+def beam_cut(r):
+    # The light is cut off short: a crackle, and the hum drops away.
+    return room(r, mix(smack(r, 0.05, 1200, 9000, 0.008) * 0.8, tone(glide(0.28, 880, 180, 0.5)) * decay(0.28, 0.08) * 0.6, shards(r, 0.3, [(0, 70), (0.3, 6)], 2400, None, 0.6, "glass") * 0.6, nanites(r, 0.3, [(0, 1), (0.3, 0)]) * 0.6), "deck")
 
 
 @sound("champions/lumen_e")
@@ -71,14 +84,28 @@ def halo_field(r):
 
 @sound("champions/lumen_r", "ult")
 def mass_reboot(r):
-    # Down for a blink, then a relay throws and everything comes back up: fans, light, every monitor at once.
-    off = mix(tone(glide(0.2, 587, 110)) * decay(0.2, 0.09) * 0.6, fans(r, 0.22, glide(0.22, 220, 60), [(0, 1), (0.22, 0)]) * 0.8)
-    relay = mix(strike(r, "plate", 520, 0.15, 0.95, 0.25), thump(0.35, 160, 55, 0.1) * 1.3, smack(r, 0.04, 800, 7000, 0.006))
-    d = 2.1
-    lit = mix(fans(r, d, line(d, (0, 80), (0.5, 330), (1.0, 290), (d, 200)), [(0, 0), (0.3, 1), (1.1, 0.6), (d, 0)]) * 0.7, swell(r, d, (146.8, 293.7, 440, 554.4, 659.3), [(0, 0), (0.35, 1), (1.1, 0.7), (d, 0)], 2100) * 1.4,
-              nanites(r, 1.7, [(0, 0), (0.4, 1), (1.7, 0)], 220) * 1.2, at(halo(r, 880, 1.4), 0.2) * 0.8)
-    beeps = mix(*[at(monitor(r, f, 0.09), 0.3 + 0.1 * i) for i, f in enumerate((587.3, 880, 1108.7, 1318.5))])
-    return cut(room(r, mix(off, at(mix(relay, lit, beeps * 0.9), 0.22)), "cave", 0.24), 2.95, 0.7)
+    # Down for a blink, a relay throws at 0.5 s, and then a clock runs for as long as it covers them.
+    off = mix(tone(glide(0.4, 587, 110)) * decay(0.4, 0.16) * 0.6, fans(r, 0.42, glide(0.42, 220, 60), [(0, 1), (0.42, 0)]) * 0.8)
+    relay = mix(strike(r, "plate", 520, 0.15, 0.95, 0.25), thump(0.35, 160, 55, 0.1) * 1.3, smack(r, 0.04, 800, 7000, 0.006), halo(r, 587.3, 1.0, 0.6) * 0.6)
+    ticks = mix(*[at(mix(strike(r, "glass", 1318.5 if i % 2 else 1046.5, 0.12, 0.7, 0.1), strike(r, "steel", 900, 0.06, 0.6, 0.06) * 0.5), 0.75 + 0.25 * i) * (0.35 + 0.05 * i) for i in range(9)])
+    hold = swell(r, 2.4, (146.8, 220, 293.7), [(0, 0), (0.3, 0.8), (2.0, 1), (2.4, 0)], 1300)
+    return cut(room(r, mix(off, at(mix(relay, hold * 0.8), 0.48), ticks), "cave", 0.2), 3.0, 0.3)
+
+
+@sound("champions/lumen_collapse")
+def collapse(r):
+    # Someone goes down on standby: the power drains out and the monitor keeps a slow count.
+    return room(r, mix(tone(glide(0.6, 523, 70, 0.6)) * decay(0.6, 0.2, 0.004) * 0.7, thump(0.3, 140, 50, 0.09), fans(r, 0.6, glide(0.6, 200, 40), [(0, 1), (0.6, 0)]) * 0.7, at(monitor(r, 740, 0.09, 2, 0.3), 0.3) * 0.7), "deck", 0.2)
+
+
+@sound("champions/lumen_reboot", "ult")
+def reboot(r):
+    # Everything comes back up: fans, light, every monitor at once.
+    d = 1.7
+    lit = mix(fans(r, d, line(d, (0, 80), (0.4, 330), (0.9, 290), (d, 200)), [(0, 0), (0.2, 1), (0.9, 0.6), (d, 0)]) * 0.7, swell(r, d, (146.8, 293.7, 440, 554.4, 659.3), [(0, 0), (0.2, 1), (0.9, 0.7), (d, 0)], 2100) * 1.4,
+              nanites(r, 1.4, [(0, 0), (0.3, 1), (1.4, 0)], 220) * 1.2, at(halo(r, 880, 1.2), 0.1) * 0.8)
+    beeps = mix(*[at(monitor(r, f, 0.09), 0.1 + 0.08 * i) for i, f in enumerate((587.3, 880, 1108.7, 1318.5))])
+    return cut(room(r, mix(thump(0.35, 150, 55, 0.1) * 1.2, smack(r, 0.04, 800, 7000, 0.006), lit, beeps * 0.9), "cave", 0.24), 2.2, 0.6)
 
 
 @sound("champions/lumen_fall", "land")

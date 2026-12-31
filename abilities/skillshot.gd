@@ -182,6 +182,10 @@ func _advance_shot(delta: float) -> void:
 		Construct.spark_at(global_position, Game.team_color(team))
 		_stop_flight()
 		return
+	if not KitZone.active.is_empty() and KitZone.shot_stopped(team, before, global_position, damage, visual_only):
+		Construct.spark_at(global_position, Game.team_color(team))
+		_stop_flight()
+		return
 	# An enemy Oort's orbiting shard stops it (and breaks).
 	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
 		_stop_flight()
@@ -270,6 +274,8 @@ func _advance_shot(delta: float) -> void:
 				if ability != null and ability.refund_per_extra_hit > 0.0 and _hit.values().has(true) and is_instance_valid(caster) and caster.has_method("refund_cooldown_share"):
 					caster.refund_cooldown_share(ability, ability.refund_per_extra_hit)
 			_hit[e] = can_proc
+			if landed and is_instance_valid(caster) and caster is Champion and caster.kit != null:
+				caster.kit.shot_hit(self, e)
 			if snag or ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				_done()
 				return
@@ -278,6 +284,11 @@ func _advance_shot(delta: float) -> void:
 	if not visual_only and ability != null and ability.kind == "hook" and ability.hook_terrain \
 			and _hits_wall(global_position, width * 0.5):
 		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)
+		_done()
+		return
+	if not visual_only and ability != null and "stops_at_walls" in ability.kit_flags and _hits_wall(global_position, 0.0):
+		if is_instance_valid(caster) and caster is Champion and caster.kit != null:
+			caster.kit.shot_hit(self, null)
 		_done()
 		return
 	if hit_door or _traveled >= max_range:

@@ -525,7 +525,7 @@ const RECIPES := {
 	"keel:R": ["58FFD4", "FFCD54", "cable", "fleet", "kit", ""],
 	"passive:keel": ["62F1C8", "FFF0A5", "cable", "escort", "kit", ""],
 
-	"kite:Q": ["C2FF6A", "FFD26A", "drones", "volley_run", "kit", "drone_trio"],
+	"kite:Q": ["C2FF6A", "FFD26A", "drones", "volley_run", "kit", "survey_drone"],
 	"kite:W": ["AFFF40", "FF4098", "drones", "boost_wash", "kit", ""],
 	"kite:E": ["E0FF6A", "FFFFFF", "drones", "recoil_ring", "kit", ""],
 	"kite:R": ["C2FF6A", "FFD26A", "drones", "strafe_box", "kit", ""],

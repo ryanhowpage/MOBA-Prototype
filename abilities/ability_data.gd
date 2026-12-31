@@ -456,7 +456,11 @@ var slot: String:
 ## (its second press does), "area" (it hits everyone in an area) and
 ## "at_cursor" (it lands on a spot). "innate" is known from level 1 and takes no
 ## skill points. "aim_line", "aim_cone" and "aim_back" draw
-## its aim (AbilityRangePreview).
+## its aim (AbilityRangePreview). "looks_<kind>" keeps the cast effect and sound
+## of a built-in kind ("looks_haste"; see look_kind). "stops_at_walls" ends a
+## skillshot at the first wall (VoyagerKit.shot_hit hears of it).
+## "farm": bots also use it on waves and camps, like the plain kind its aim
+## is closest to (see farm_kind).
 @export var kit_flags := PackedStringArray()
 ## Airlock: displacement distances, Chill Cut and Pressure Drop talent bonuses.
 @export var push_distance := 0.0
@@ -732,7 +736,7 @@ var slot: String:
 @export var stance_ability_power := 0.0
 @export var stance_cdr_pct := 0.0
 ## engage_dash: plus this much more shield for each enemy Voyager within
-## `radius` of where it lands (Regolith's Ram Boost).
+## `radius` of where it lands.
 @export var self_shield_per_target := 0.0
 @export var self_shield_per_target_per_rank := 0.0
 ## area (cast_range 0, landing on the caster): first pulls every enemy within
@@ -1306,6 +1310,12 @@ func is_charged() -> bool:
 	return charge_time > 0.0
 
 
+## kit_flags "hold_free": a tap casts it as usual, and holding the key for all of
+## charge_time does something else for no mana and no cooldown (VoyagerKit.held).
+func hold_is_free() -> bool:
+	return charge_time > 0.0 and "hold_free" in kit_flags
+
+
 ## 0 to 1: how full a charge held for `held` seconds is.
 func charge_fraction(held: float) -> float:
 	if charge_time <= 0.0:
@@ -1420,6 +1430,27 @@ func is_burst() -> bool:
 ## Run by the Voyager's own file in abilities/kits/ (kind "kit").
 func is_kit() -> bool:
 	return kind == "kit"
+
+
+## The kind whose cast effect this plays: its own, or for a kit ability the one
+## named by its "looks_<kind>" flag.
+func look_kind() -> String:
+	for f in kit_flags:
+		if f.begins_with("looks_"):
+			return f.trim_prefix("looks_")
+	return kind
+
+
+## The kind bots farm with it as: its own, or for a kit ability with the flag
+## "farm" the plain kind it aims like.
+func farm_kind() -> String:
+	if not is_kit() or not "farm" in kit_flags:
+		return kind
+	if "aim_line" in kit_flags:
+		return "skillshot"
+	if "aim_cone" in kit_flags:
+		return "cone"
+	return "field" if duration > 0.0 else "area"
 
 
 ## A kit number (kit_nums) at this copy's rank.

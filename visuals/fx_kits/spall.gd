@@ -160,3 +160,35 @@ func struck(_ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 		[Transform3D(RiftFx.turned((to + Vector3(0, 0.9, 0.5)).normalized()) * Basis.from_scale(Vector3(0.13, 0.42, 0.13) * sc), at), 0.02]], 0.45)
 	_chips(root, 6, at, 0.2 * sc, 2.6, 2.6, {"life": 0.6})
 	return true
+
+
+## Hot Seam's splinters: the far side of the target blows out in crystal, as wide
+## and as long as it hurts.
+func moment(what: String, ev: Dictionary, _u, _target, root: Node3D, _rec: Dictionary) -> void:
+	if what != "splinter":
+		return
+	var way := Vector3(float(ev.get("px", 1.0)), 0, float(ev.get("pz", 0.0))).normalized()
+	splinter(root, way, float(ev.get("r", 4.0)), deg_to_rad(float(ev.get("n", 60)) * 0.5))
+
+
+func moment_life(_what: String) -> float:
+	return 1.2
+
+
+## Shards thrown out along `way`, `half` to each side, to `r` meters: pieces of
+## [Transform3D, delay] for a crystal that lies along its flight.
+static func _spray(way: Vector3, r: float, half: float) -> Array:
+	var out := []
+	for row in 3:
+		var many := 2 + row * 2
+		for i in many:
+			var dir := way.rotated(Vector3.UP, lerpf(-half, half, (i + 0.5) / many))
+			var long := r * 0.34
+			out.append([Transform3D(RiftFx.turned((dir + Vector3(0, 0.16, 0)).normalized()) * Basis.from_scale(Vector3(0.16, long, 0.16)), dir * (r * (row + 1) / 3.0 - long) + Vector3(0, 0.75 - 0.2 * row, 0)), 0.04 * row])
+	return out
+
+
+func splinter(root: Node3D, way: Vector3, r: float, half: float) -> void:
+	_crystal(root, _spray(way, r, half), 0.38)
+	FlameFx.light(root, SEAM, [[Vector3(0, 0.9, 0), 0.5, 1.5, 0.0, way]], 0.25)
+	_chips(root, 10, Vector3(0, 0.9, 0) + way * 0.5, 0.22, 5.0, 1.6, {"aim": way})

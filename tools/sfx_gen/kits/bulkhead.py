@@ -44,13 +44,26 @@ def leak(r):
     return room(r, mix(door(r, 0.7, 0.3) * 0.4, strain, at(mix(smack(r, 0.09, 500, 6000, 0.02), strike(r, "plate", 260, 0.5, 0.9, 0.5) * 0.7, thump(0.3, 130, 55, 0.08)), 0.48), at(jet, 0.48)), "deck")
 
 
+@sound("champions/bulkhead_sealed", "land")
+def sealed(r):
+    # Something runs into the seal: the hatch takes it and the wheel jumps a tooth.
+    return room(r, mix(door(r, 0.78, 0.6) * 1.1, smack(r, 0.06, 500, 7000, 0.012), at(strike(r, "steel", 720, 0.4, 0.8, 0.3), 0.05) * 0.5, at(gas(r, 0.3, 2600, 0.8, [(0, 1), (0.3, 0)]), 0.04) * 0.4), "deck")
+
+
 @sound("champions/bulkhead_r", "ult")
 def decompression(r):
-    # Three warning clanks as the door comes up, then the whole room's air goes.
-    d = 2.8
-    wind = mix(sweep_filter(pink(r, d), slow(r, d, 2, 350, 900), 1.2) * 1.4, sweep_filter(white(r, d), slow(r, d, 3, 1500, 3200), 5.0) * 0.35, bp(pink(r, d), 60, 200) * 1.1)
-    return room(r, mix(bolts(r, 3, 0.06) * 0.8, piston(r, 0.25) * 0.8, at(mix(door(r, 1.25, 1.4), boom(r, 1.1, 90, 30, 0.3)), 0.2) * 1.1,
-                       at(wind * line(d, (0, 0), (0.12, 1), (1.4, 0.75), (d, 0)), 0.22) * 0.9, at(groan(r, 1.4, 44, 0.8, None, (140, 330, 760)), 0.5) * 0.5), "hangar", 0.16)
+    # Three warning clanks, then the panels run out to both sides, one after the other, and lock.
+    panels = mix(*[at(mix(piston(r, 0.18) * 0.7, at(door(r, 0.95 + 0.12 * i, 0.8), 0.1)), 0.16 + 0.11 * i) * (0.8 + 0.1 * i) for i in range(4)])
+    hum = swell(r, 1.4, [65.4, 98, 131], [(0, 0), (0.2, 1), (1.4, 0)], 480) * 0.5
+    return room(r, mix(bolts(r, 3, 0.06) * 0.8, panels, at(boom(r, 0.9, 90, 32, 0.24), 0.5) * 0.9, at(bolts(r, 4, 0.04), 0.66) * 0.9, at(hum, 0.5)), "hangar", 0.16)
+
+
+@sound("champions/bulkhead_open", "ult_land")
+def opened(r):
+    # The door is thrown open and the whole room's air goes out over it.
+    d = 1.5
+    wind = mix(sweep_filter(pink(r, d), glide(d, 1600, 320, 0.7), 1.1) * 1.8, sweep_filter(white(r, d), slow(r, d, 3, 1500, 3200), 5.0) * 0.3, bp(pink(r, d), 60, 200) * 1.1)
+    return room(r, mix(smack(r, 0.1, 400, 7000, 0.016), door(r, 1.25, 1.2) * 1.1, boom(r, 1.0, 105, 32, 0.24), at(wind * line(d, (0, 0), (0.06, 1), (0.5, 0.55), (d, 0)), 0.02) * 0.9), "hangar", 0.18)
 
 
 @sound("champions/bulkhead_fall", "land")

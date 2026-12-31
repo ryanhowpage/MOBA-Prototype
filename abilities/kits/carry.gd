@@ -17,6 +17,9 @@ const RIDE := 1
 const CLING := 2
 ## Walked along `path` by an enemy: visible, can't act.
 const PATH := 3
+## On its own way out of sight along `path` (a tunnel): hidden, untargetable,
+## can't act. Nobody carries it: `host` is the rider. Start with tunnel().
+const TUNNEL := 4
 
 var rider: Champion
 var host = null
@@ -35,7 +38,7 @@ var max_jump := INF
 ## Called once with (reason): "time", "leave", "host", "rider", "jump",
 ## "fountain", "broken" or whatever finish() was given.
 var on_end := Callable()
-## PATH: the points to walk through, in order, over `total` seconds.
+## PATH and TUNNEL: the points to pass through, in order, over `total` seconds.
 var path := PackedVector3Array()
 var _host_at := Vector3.ZERO
 var _done := false
@@ -44,7 +47,7 @@ var _done := false
 ## Puts `who` on `by`. Set more fields on what it returns. Null when `who` is
 ## already carried, dead or can't be moved.
 static func start(who: Champion, by, how: int, seconds: float, at_seat := Vector3.ZERO) -> Carry:
-	if not is_instance_valid(who) or not is_instance_valid(by) or who == by or not who.alive or not by.alive \
+	if not is_instance_valid(who) or not is_instance_valid(by) or (who == by) != (how == TUNNEL) or not who.alive or not by.alive \
 			or who.carry != null or who.in_stasis() or who.moved_by_others() or seconds <= 0.0:
 		return null
 	# Nobody rides someone who is being carried: no chains, no circles.
@@ -55,6 +58,8 @@ static func start(who: Champion, by, how: int, seconds: float, at_seat := Vector
 	# A friend can't pick up someone who is holding somebody inside. An enemy's
 	# grab makes them let go first (controlled, below).
 	if not hostile and riders.any(func(u): return u.carry.mode == INSIDE):
+		return null
+	if hostile and how != CLING and not KitZone.active.is_empty() and KitZone.guarded(who, "carry"):
 		return null
 	var k := Carry.new()
 	k.rider = who
@@ -76,7 +81,7 @@ static func start(who: Champion, by, how: int, seconds: float, at_seat := Vector
 	for u in riders:
 		if k.locks() and u.carry != null and u.carry.host == who:
 			u.carry.finish("host")
-	if how == INSIDE:
+	if k.hides():
 		who.targetable = false
 	k.follow()
 	Game.emit_fx("carry", who, null, {"target": by, "mode": how, "dur": seconds})
@@ -93,18 +98,37 @@ static func walk(who: Champion, by, points: PackedVector3Array, seconds: float) 
 	return k
 
 
+## Sends `who` through `points` over `seconds`, out of sight and out of reach.
+static func tunnel(who: Champion, points: PackedVector3Array, seconds: float) -> Carry:
+	if points.size() < 2:
+		return null
+	var k := start(who, who, TUNNEL, seconds)
+	if k != null:
+		k.path = points
+	return k
+
+
 ## Everyone `u` is carrying right now.
 static func riders_of(u) -> Array:
 	var out := []
 	for other in Game.units:
-		if other is Champion and other.carry != null and other.carry.host == u and other.carry.mode != PATH:
+		if other is Champion and other.carry != null and other.carry.host == u and not other.carry.has_path():
 			out.append(other)
 	return out
 
 
 ## Can't walk, attack or cast.
 func locks() -> bool:
-	return mode == INSIDE or mode == PATH
+	return mode == INSIDE or has_path()
+
+
+func has_path() -> bool:
+	return mode == PATH or mode == TUNNEL
+
+
+## No body and no bars, and nothing can aim at it.
+func hides() -> bool:
+	return mode == INSIDE or mode == TUNNEL
 
 
 func can_leave() -> bool:
@@ -113,11 +137,11 @@ func can_leave() -> bool:
 
 ## Damage from `src` reaches the rider.
 func lets_in(src) -> bool:
-	return mode != INSIDE or (only_by != null and src == only_by)
+	return not hides() or (only_by != null and src == only_by)
 
 
 func seat_point() -> Vector3:
-	if mode == PATH:
+	if has_path():
 		var at := (1.0 - left / total) * (path.size() - 1)
 		var i := mini(int(at), path.size() - 2)
 		return path[i].lerp(path[i + 1], at - i)
@@ -126,7 +150,7 @@ func seat_point() -> Vector3:
 
 
 func follow() -> void:
-	if not path.is_empty() or mode != PATH:
+	if not path.is_empty() or not has_path():
 		var p := seat_point()
 		rider.global_position = Vector3(p.x, rider.global_position.y, p.z)
 		rider._last_pos = rider.global_position
@@ -136,7 +160,7 @@ func tick(delta: float) -> void:
 	if not rider.alive:
 		finish("rider")
 		return
-	if mode != PATH:
+	if not has_path():
 		if not is_instance_valid(host) or not host.alive or (host.in_stasis() and mode == CLING):
 			finish("host")
 			return
@@ -148,7 +172,7 @@ func tick(delta: float) -> void:
 			return
 		_host_at = host.global_position
 	left = maxf(0.0, left - delta)
-	if left <= 0.0 and mode == PATH:
+	if left <= 0.0 and has_path():
 		follow()
 	if left <= 0.0:
 		finish("time")
@@ -171,7 +195,7 @@ func finish(reason := "") -> void:
 	if is_instance_valid(rider):
 		if rider.carry == self:
 			rider.carry = null
-		if mode == INSIDE and rider.alive and not rider.in_stasis() and rider.scatter_time <= 0.0:
+		if hides() and rider.alive and not rider.in_stasis() and rider.scatter_time <= 0.0:
 			rider.targetable = true
 		rider.global_position = Game.push_out_of_rocks(Game.clamp_to_map(rider.global_position), rider.radius, rider.global_position)
 		rider._last_pos = rider.global_position

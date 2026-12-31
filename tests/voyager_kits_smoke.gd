@@ -184,7 +184,7 @@ func _ready() -> void:
 	Game.world = self
 	VoyagerKit._scripts["kit_probe"] = ProbeKit
 	c = voyager("kit_probe", Game.TEAM_BLUE, Vector3.ZERO)
-	ally = voyager("glass", Game.TEAM_BLUE, Vector3(-4, 0, 0))
+	ally = voyager("vela", Game.TEAM_BLUE, Vector3(-4, 0, 0))
 	foe = voyager("glass", Game.TEAM_RED, Vector3(4, 0, 0))
 	for k in c.ability_order:
 		c.ranks[k] = 2
@@ -223,7 +223,7 @@ func clear(u: Champion, at: Vector3) -> void:
 
 func test_hooks() -> void:
 	var k: ProbeKit = c.kit
-	check(k != null and k.c == c and ally.kit == null, "only a Voyager with a kit file has a kit")
+	check(k != null and k.c == c and VoyagerKit.script_of("beepis") == null, "only a Voyager with a kit file has a kit")
 	check(c.cast("Q", Vector3(2, 0, 0)) and k.log == ["cast Q"], "a cast reaches the kit")
 	check(c.can_cast("Q"), "the second press is open")
 	k.locked = true
@@ -240,7 +240,7 @@ func test_hooks() -> void:
 	ally.ranks["Q"] = 1
 	ally._refresh_ability("Q")
 	ally.cast("Q", Vector3(0, 0, 5))
-	check("saw glass Q" in k.log, "a kit hears other Voyagers' casts")
+	check("saw vela Q" in k.log, "a kit hears other Voyagers' casts")
 	before = c.hp
 	c.armor = 0.0
 	var dealt := c.take_damage(100.0, foe)

@@ -88,6 +88,11 @@ func _make(kind: String) -> Array:
 		"shred":
 			_foe.apply_shred(0.05, 3, 4, 60.0)
 			return [_foe, 3]
+		"driven", "magnetized":
+			var src := _voyager("rivet" if kind == "driven" else "coil", Game.TEAM_BLUE)
+			var n := 2 if kind == "driven" else 1
+			src.kit.set_marks(_foe, kind, n, 3 if kind == "driven" else 1, 60.0)
+			return [_foe, n]
 		"split":
 			var it := _item(_me, "hullbreaker_lance")
 			_foe.add_timed_stats(ItemPassivesA.SPLIT, {"armor": -2.0 * it.param("armor", 0.0)}, 60.0)
@@ -95,6 +100,16 @@ func _make(kind: String) -> Array:
 		"fault":
 			_item(_me, "fracture_emitter")
 			_me.inventory.passives_b._fault_hits[_foe.get_instance_id()] = [now - 90.0, now]
+			return [_foe, 1]
+		"cold":
+			_voyager("rime", _me.team).kit.chill(_foe, 1)
+			return [_foe, 1]
+		"static":
+			_voyager("ion", _me.team).kit.charge(_foe, 3)
+			return [_foe, 3]
+		"spark":
+			var ion := _voyager("ion", _me.team)
+			ion.kit.give_spark(_foe, ion.abilities.W)
 			return [_foe, 1]
 		"overlay":
 			_foe.set_meta("target_overlay", {_me.get_instance_id(): {"team": _me.team, "end_time": far, "amp": 0.1}})
@@ -173,8 +188,11 @@ func _make(kind: String) -> Array:
 
 
 func _clear(u: Champion) -> void:
+	if u.has_meta(VoyagerKit.MARKS):
+		u.remove_meta(VoyagerKit.MARKS)
 	u.remove_meta(StackMarks.META)
 	u.remove_meta("target_overlay")
+	u.remove_meta(VoyagerKit.MARKS)
 	u.marks_time = 0.0
 	u.flock_stacks = 0
 	u.flock_by = null

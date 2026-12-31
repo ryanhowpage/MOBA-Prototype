@@ -266,6 +266,17 @@ func struck(_ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 	return true
 
 
+## A full load opens an eye over them; a spark that jumps sheds a feather.
+func _climb(root: Node3D, sc: float) -> void:
+	super(root, sc)
+	_eye(root, Transform3D(Basis(Vector3.RIGHT, -0.6) * Basis.from_scale(Vector3.ONE * 0.42 * sc), Vector3(0, 2.6, 0) * sc), 0.5)
+
+
+func _jump(root: Node3D, from: Vector3, to: Vector3, big: float) -> void:
+	super(root, from, to, big)
+	_molt(root, 3, to, 0.7 * big, 0.4 * big, 0.6, 0.8)
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	_own()
 	if rec.ground == "static_field":

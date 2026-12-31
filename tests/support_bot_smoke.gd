@@ -122,28 +122,29 @@ func _run() -> void:
 	_check(vesper.harmony_time > 0.0, "and Vesper gets Harmony")
 	vesper.attack_target = null
 
-	print("\n== Team shield ultimate")
+	print("\n== Ring around allies in a fight")
 	_put(cordon, base + Vector3(0, 0, 2.0))
 	_put(mirage, base + Vector3(-1.0, 0, -1.0))
 	await _frames(1)
-	var bastion: AbilityData = cordon.abilities["R"]
 	vesper.hp = vesper.max_hp * 0.8
 	vesper.assist_marks.clear()
 	coil.attack_target = vesper
 	vesper.note_assist(coil)
-	var t = cor._ally_shield_pick(bastion)
-	_check(t == null, "Bastion Protocol waits with one ally poked (picked %s)" % _name(t))
+	var t = null
+	_check(not cordon.kit._bot_ring(cor), "Bastion Protocol waits with one ally poked")
 	ballast.attack_target = cordon
 	cordon.note_assist(ballast)
 	_put(ballast, base + Vector3(1.5, 0, 3.0))
 	await _frames(1)
-	t = cor._ally_shield_pick(bastion)
-	_check(t != null, "and goes out with two allies under fire (picked %s)" % _name(t))
+	_check(cordon.kit._bot_ring(cor), "and goes out with two allies under fire")
+	cordon.cooldowns["R"] = 0.0
+	cordon.mana = cordon.max_mana
 	vesper.hp = vesper.max_hp * 0.3
 	cordon.assist_marks.clear()
 	ballast.attack_target = null
-	t = cor._ally_shield_pick(bastion)
-	_check(t != null, "or one nearly dead ally under fire (picked %s)" % _name(t))
+	_check(cordon.kit._bot_ring(cor), "or around one nearly dead ally under fire")
+	for z in KitZone.active.duplicate():
+		z.finish()
 	_put(ballast, far + Vector3(0, 0, 30))
 
 	print("\n== Shimmer")

@@ -327,7 +327,7 @@ func current_move_speed() -> float:
 func can_predict_move() -> bool:
 	return predict_target != null and alive and attack_target == null and not dashing and not Game.paused \
 		and not is_stunned() and not in_stasis() and channel_left <= 0.0 and recall_left < 0.0 \
-		and move_speed > 0.0 and not _held_in_place()
+		and move_speed > 0.0 and not _held_in_place() and not KitZone.shifts(self)
 
 
 ## Roots, taunts and Transfer Orbit's wind-up hold us on the server, so the
@@ -576,7 +576,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	_cancel_predicted_swing()
 	var surfacing := shark != null and shark.ready_to_surface(self)
 	var a: AbilityData = inactive_abilities[key] if surfacing else abilities.get(key)
-	if a != null and a.is_charged():
+	if a != null and (_starts_charge(key) if not surfacing else a.is_charged()):
 		return begin_charge(key, target_point)
 	var recasting: bool = not surfacing and _recast_until.get(key, 0.0) > Game.match_time
 	if a != null and a.kind == "snag" and not recasting:
@@ -728,7 +728,8 @@ func release_charge(target_point = null) -> bool:
 		_held_taps.append(_held_charge)
 		_held_charge = {}
 	if _charge_confirmed:
-		_show_cast(key, p)
+		if not abilities[key].hold_is_free() or can_spend(key):
+			_show_cast(key, p)
 	else:
 		# Not accepted yet: show the cast when the server says it fired.
 		_release_unconfirmed = [key, p]
@@ -770,7 +771,7 @@ func server_charge_event(ev: Dictionary) -> void:
 	if not _release_unconfirmed.is_empty() and _release_unconfirmed[0] == key:
 		var p: Vector3 = _release_unconfirmed[1]
 		_release_unconfirmed = []
-		if fired:
+		if fired and (not abilities[key].hold_is_free() or can_spend(key)):
 			_show_cast(key, p)
 		return
 	if charging_key == "" or charging_key != key:
@@ -778,7 +779,8 @@ func server_charge_event(ev: Dictionary) -> void:
 	charging_key = ""
 	charge_held = 0.0
 	Audio.stop_charge(self)
-	if fired:
+	# Held all the way: a free hold spends nothing, and the kit draws it.
+	if fired and not abilities[key].hold_is_free():
 		_show_cast(key, charge_point)
 
 
@@ -814,6 +816,8 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		_hot_mags_expected_usec = Time.get_ticks_usec() + int((hold_left() + net.round_trip_ms() / 1000.0 + 0.25) * 1000000.0)
 	if a.kind == "brood_shift":
 		DroneDruidKit.shift(self, (druid_brood + 1) % 3)
+	if kit != null:
+		kit.cast_shown(key)
 	if zerus != null:
 		# Let the server's form transition select the cast sound and effects.
 		return

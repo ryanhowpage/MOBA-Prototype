@@ -1316,6 +1316,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		brood_minion.global_position = me
 		if a.key == "E":
 			await _wait(0.3)  # Update team vision after placing the target.
+	if a.is_kit():
+		await _test_kit_cast([p, ally, enemy], a, label, target)
+		return
 	var perm_before: float = p.permanent_max_hp
 	var max_hp_before: float = p.max_hp
 	if a.is_kit():
@@ -2252,6 +2255,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(enemy.drop_marked_until > Game.match_time, label + ": the target sees the warning")
 			await _wait(a.flight_time + 0.4)
 			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"kit":
+			# Rules of its own (abilities/kits/): tested in tests/<id>_smoke.tscn.
+			_check(p.kit != null and ResourceLoader.exists("res://tests/%s_smoke.tscn" % p.data.id()), label + ": its kit has a test of its own")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 
@@ -2267,8 +2273,9 @@ func _test_kit_cast(who: Array, a: AbilityData, label: String, target: Vector3) 
 		await _frames(2)
 		p.release_charge(target)
 	await _wait(0.5)
-	for i in 10:
-		if not p.kit.move_locked():
+	# An ability may put its own Voyager in stasis for a while.
+	for i in 40:
+		if not p.in_stasis() and not p.kit.move_locked():
 			break
 		await _wait(0.1)
 	for u in who:

@@ -20,6 +20,9 @@ const MIN_SIGHT := 1.5
 
 ## Every live dome that hides allies (not visual copies), for Vision.
 static var concealing: Array = []
+## Every kit's cloud (KitZone.set_veil): it hides the Voyagers of every team in
+## it, but not the ground, so the cloud itself shows.
+static var veils: Array = []
 
 var caster = null
 var team := 0
@@ -147,6 +150,9 @@ static func hidden_discs(team: int, sources = null) -> PackedVector3Array:
 ## has no sight source inside the same dome. `src` is Vision's per-team
 ## packed sight sources ({"pos": PackedVector2Array, ...}).
 static func filter_seen(seen: Array, src: Array) -> void:
+	for veil in veils:
+		if is_instance_valid(veil) and not veil.is_queued_for_deletion():
+			_filter_veil(veil, seen, src)
 	if concealing.is_empty():
 		return
 	for dome in concealing:
@@ -167,6 +173,31 @@ static func filter_seen(seen: Array, src: Array) -> void:
 				var p := Vector2(u.global_position.x, u.global_position.z)
 				if p.distance_squared_to(c) <= r2 and not AirlockKit.separated(dome.global_position, u.global_position):
 					seen[t].erase(u.get_instance_id())
+
+
+## A veil hides the Voyagers in it, copies of them too, from every enemy team.
+## Only someone inside sees them, `inner_sight` meters far. Attacking and
+## casting give them away for a moment (Unit.expose_from_cloud).
+static func _filter_veil(veil, seen: Array, src: Array) -> void:
+	var c := Vector2(veil.global_position.x, veil.global_position.z)
+	var r2: float = veil.radius * veil.radius
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive or not (u.is_champion or u.voyager_bar) or u.cloud_exposed_until > Game.match_time:
+			continue
+		var p := Vector2(u.global_position.x, u.global_position.z)
+		if p.distance_squared_to(c) > r2:
+			continue
+		var reach: float = veil.inner_sight + u.radius
+		for t in seen.size():
+			if t == u.team or not (t in Game.teams()) or u.is_revealed_to(t):
+				continue
+			var near := false
+			for q in src[t].get("pos", PackedVector2Array()) if t < src.size() and not src[t].is_empty() else PackedVector2Array():
+				if q.distance_squared_to(c) <= r2 and q.distance_squared_to(p) <= reach * reach:
+					near = true
+					break
+			if not near:
+				seen[t].erase(u.get_instance_id())
 
 
 static func _has_source_inside(src: Array, t: int, c: Vector2, r2: float) -> bool:

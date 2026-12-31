@@ -33,6 +33,9 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"eclipsed", "shield_locked", "drop_marked", "brood", "brood_prey", "fortified", "reinforced", "surging",
 	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle",
 	"frightened", "asleep"]
+## Set on a unit whose own ability draws what holds it, so the golden stasis
+## shell stays away.
+const OWN_SHELL := &"own_shell"
 
 ## Statuses that come in stacks: MarkFx draws them, with their count.
 const MARKS := ["nightmarked", "flocked", "shredded"]
@@ -444,6 +447,8 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 	# A full healing block (Full Eclipse) shows as its own look, not as wounds.
 	if on.has("eclipsed"):
 		on.erase("wounds")
+	if on.has("stasis") and u.has_meta(OWN_SHELL):
+		on.erase("stasis")
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")

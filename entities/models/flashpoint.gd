@@ -23,6 +23,8 @@ var _vent_mat: StandardMaterial3D
 var _halo: MeshInstance3D
 var _flames: Array[Node3D] = []
 var _halo_spin := 0.0
+## Residual Heat from 0 to 1 (FlashpointFx.heat): the ball and the vents glow with it.
+var heat := 0.0
 ## The quilted heat flaps on each hip and the cut coolant hoses under the pack
 ## hang from these: turn them to swing them.
 var _flap_l: Node3D
@@ -99,9 +101,9 @@ func _pose(_delta: float) -> void:
 	var t := cast_t()
 	var w := ease01(t / 0.19) * cast_env()
 	var after := sin(PI * ease01((t - 0.16) / 0.58))
-	var s := 1.0 + draw * 0.3 + sin(time * 9.0) * 0.05
+	var s := 1.0 + draw * 0.3 + sin(time * 9.0) * 0.05 + 0.4 * heat
 	var halo_s := 1.0 + 0.15 * draw
-	var vent := 1.0 + 5.0 * w + windup_blend
+	var vent := 1.0 + 5.0 * w + windup_blend + 4.0 * heat
 	var jet := 0.0
 	var flat := 0.0
 	var pace := minf(stride_scale, 1.0)
@@ -175,7 +177,7 @@ func _pose(_delta: float) -> void:
 			jet = w * (0.68 + 0.44 * pressure)
 			vent += 8.0 * swell
 	_ball.scale = Vector3.ONE * s
-	_ball_mat.emission_energy_multiplier = 2.5 + windup_blend * 2.0 + attack_kick * 2.0 + cast_pulse * 3.0
+	_ball_mat.emission_energy_multiplier = 2.5 + windup_blend * 2.0 + attack_kick * 2.0 + cast_pulse * 3.0 + 3.0 * heat
 	# The halo stands upright and turns; Heat Shield lays it down flat.
 	_halo_spin = fmod(time * 2.0 + TAU * ease01(t), TAU)
 	# Chest out, proud: the vents puff and the heat halo spreads.
@@ -191,6 +193,15 @@ func _pose(_delta: float) -> void:
 		fl.scale = Vector3(1.0, maxf(jet, 0.05) * (1.0 + sin(time * 37.0) * 0.12), 1.0)
 	if cast_pulse > 0.0:
 		_feet_on_floor()
+
+
+## What the back vents hang from, and where their mouths are in it.
+func stacks() -> Node3D:
+	return torso
+
+
+func stack_tops() -> Array:
+	return _flames.map(func(f: Node3D) -> Vector3: return f.position)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg
