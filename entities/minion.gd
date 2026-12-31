@@ -714,12 +714,11 @@ const BAR_LOOK_EVERY := 6
 var _bar_back := false
 
 
-## An unhurt minion shows no bar, so a wave in a fight isn't a wall of them. A
-## hurt one shows it, faint while a Voyager's plate or body is over it.
+## Hide healthy bars unless a shield or a last-hit cue needs to be seen.
 func _update_bar() -> void:
 	if _bar_root == null:
 		return
-	_bar_root.visible = shield > 0.0 or hp < max_hp * 0.995
+	_bar_root.visible = shield > 0.0 or hp < max_hp * 0.995 or _show_last_hit()
 	if not _bar_root.visible:
 		return
 	super._update_bar()
@@ -743,11 +742,15 @@ func _behind_voyager() -> bool:
 	return false
 
 
-## Optional practice aid: the health bar turns white when the player's next
-## auto-attack would kill it. Off unless Game.last_hit_helper is on.
-func _bar_color() -> Color:
+## The helper highlights enemies the player's next auto-attack would kill.
+func _show_last_hit() -> bool:
+	if not Game.last_hit_helper:
+		return false
 	var p = Game.player
-	if Game.last_hit_helper and p != null and is_instance_valid(p) and p.team != team:
-		if hp <= p.damage_after_resist(p.attack_damage + p.bonus_next_attack, self, p.attack_damage_type):
-			return Color(1, 1, 1)
-	return team_color.lightened(0.15)
+	if not is_instance_valid(p) or p.team == team:
+		return false
+	return hp <= p.damage_after_resist(p.attack_damage + p.bonus_next_attack, self, p.attack_damage_type)
+
+
+func _bar_color() -> Color:
+	return Color.WHITE if _show_last_hit() else super._bar_color()

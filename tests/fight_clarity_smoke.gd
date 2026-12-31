@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --path . res://tests/fight_clarity_smoke.tscn
 ## 1. Only your own Voyager wears the white ring and bar frame, and not while spectating.
 ## 2. Voyagers and their copies share one bar, marked every 250 health.
-## 3. Minions show a bar only once hurt or shielded, smaller signs and no "revealed" eye.
+## 3. Minions show a bar when hurt, shielded or marked for a last hit, smaller signs and no "revealed" eye.
 ## 4. A tower's range ring shows only while you are near it.
 ## 5. An allied ward's sight ring fades while Voyagers fight near it.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
@@ -109,6 +109,27 @@ func _minions(me: Champion) -> void:
 		rack = r
 	_check(rack == null or not rack.up().has("revealed"), "a revealed minion hangs no eye")
 	m.queue_free()
+
+	var saved_helper := Game.last_hit_helper
+	var enemy := Minion.new()
+	enemy.configure("melee", 1 - me.team)
+	Game.world.add_child(enemy)
+	Game.last_hit_helper = false
+	enemy._update_bar()
+	_check(not enemy._bar_root.visible, "an unhurt enemy shows no bar with the helper off")
+	Game.last_hit_helper = true
+	enemy._update_bar()
+	_check(not enemy._bar_root.visible, "the helper leaves the bar hidden if the enemy survives one hit")
+	enemy.max_hp = 1.0
+	enemy.hp = enemy.max_hp
+	enemy._update_bar()
+	_check(enemy._bar_root.visible and enemy._bar_fill_mat.albedo_color == Color.WHITE,
+			"the helper marks a full-health enemy in white when one hit would kill it")
+	Game.last_hit_helper = false
+	enemy._update_bar()
+	_check(not enemy._bar_root.visible, "turning the helper off hides the full-health target's bar")
+	Game.last_hit_helper = saved_helper
+	enemy.queue_free()
 
 
 func _towers(me: Champion) -> void:
