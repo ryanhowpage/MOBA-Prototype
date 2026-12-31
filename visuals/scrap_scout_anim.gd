@@ -35,7 +35,7 @@ func _on_strike() -> void:
 
 func _pose(c: float, k: float, walk: float) -> void:
 	var u = _rig.get_parent()
-	var dt := get_process_delta_time()
+	var dt := _step
 	var speed := 0.0
 	if u is Unit:
 		if _prev != null and dt > 0.0:
