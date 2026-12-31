@@ -1468,24 +1468,24 @@ Level 1 stats: HP 550, Mana 290, KIN 63, Attack speed 0.72, Range 1.6, K.Res 25,
 
 _Asteroid-mining mech._ **Engage**. Faction: Kestrel. Data: `data/regolith.tres`.
 
-Tanky engage. Ram Boost into a group to slow everyone and shield up for each Voyager hit, stun them with Seismic Charge, and run them down behind Ore Plating.
+Tanky engage. Dig under a fight and come up in the middle of it, set off the Seismic Charges you left behind, and cut off the way out with a wall of the ore you picked up. Core Drill opens a shaft your team can follow you through.
 
 Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.2, K.Res 32, E.Res 32, Move 3.7.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Ore Reserves | Dropping below 35% health grants a 60 (+15 per level after 1) (+8% max health) shield for 4 s (45 s cooldown). | | |
-| Q | Ram Boost | Dashes up to 7 m, then hits every enemy within 1.8 m of where you land for 75 / 105 / 135 / 165 (+40% NRG) energy damage. Slows by 40% for 1.5 s. Shields you for 30 / 40 / 50 / 60 for each enemy Voyager it hits, for 3 s. Shields you for 40 / 55 / 70 / 85 (+10% of your bonus health) for 3 s. | 60 | 14 / 13 / 12 / 11 |
-| W | Seismic Charge | After 0.35 s, blasts a 2.6 m circle around you for 50 / 75 / 100 / 125 (+30% NRG) energy damage. Stuns for 0.6 s. | 35 | 8 |
-| E | Ore Plating | Shields you for 140 / 185 / 230 / 275 (+30% NRG) for 3 s. Gives +30% move speed for 3 s. | 50 | 16 / 15 / 14 / 13 |
-| R | Core Drill | Dashes up to 9 m, then hits every enemy within 3.4 m of where you land for 160 / 240 / 320 (+60% NRG) energy damage. Stuns for 1.25 / 1.5 / 1.75 s. | 100 | 90 / 80 / 70 |
+| Passive | Ore Reserves | Your abilities break ore out of the ground: one piece each, two if they hit an enemy Voyager. Pieces lie there for 8 s. Walk over one to gain a shield of 10 (+2 per level) plus 1% of your max health for 5 s, which stacks and refreshes, and to store it as ore, up to 6. | | |
+| Q | Burrow | Dig under and come up to 7 m away, 0.5 to 0.9 s later depending on the distance. Nothing can hit you underground, but everyone sees the earth move. Enemies within 1.8 m of where you come up take 75 / 105 / 135 / 165 (+40% NRG) energy damage and are knocked up for 0.6 s. | 60 | 14 / 13 / 12 / 11 |
+| W | Seismic Charge | Tap to bury a charge at your feet for 10 s, up to 3 at once. Hold for 0.3 s to set them all off, for free and at any time. Enemies within 2.6 m of a charge take 50 / 75 / 100 / 125 (+30% NRG) energy damage and are slowed by 40% for 1.5 s. An enemy hit by two or more at once is stunned for 1 s. | 35 | 8 |
+| E | Ore Wall | Spend all your ore to raise a wall across the spot you aim at, up to 5 m away. It is 3 m wide and stands for 2.5 s, plus 0.5 m and 0.25 s for each ore. Nobody can walk through it. You also gain a 60 / 85 / 110 / 135 (+20% NRG) shield for 3 s. | 50 | 16 / 15 / 14 / 13 |
+| R | Core Drill | Drill a shaft to a spot up to 12 m away and ride through it in 1 s, out of reach. You burst out at the end: enemies within 3.4 m take 160 / 240 / 320 (+60% NRG) energy damage and are thrown up for 1 s. The shaft stays open for 5 s. Allied Voyagers can press interact at either end to travel through it in 0.6 s. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Double Ram**: Ram Boost holds 2 charges, but its cooldown is 3 s longer.<br>**Long Boost**: Ram Boost reaches 2.5 m farther. |
-| 15 | **Tremor**: Seismic Charge covers 0.8 m more and stuns 0.15 s longer.<br>**Shattered Ground**: Seismic Charge also cuts the healing of Voyagers it hits by 40% for 3 s. |
-| 20 | **Ore Rush**: Ore Plating's move speed is 20% higher.<br>**Dense Ore**: Ore Plating also shields you for 8% of your max health for 2.5 s. |
-| 25 | **Deep Core**: Core Drill hits everyone within 1.2 m more of where you land.<br>**Drill Through**: Core Drill's cooldown is 30 s shorter. |
+| 10 | **Double Burrow**: Burrow holds 2 charges, but its cooldown is 3 s longer.<br>**Long Tunnel**: Burrow reaches 2.5 m farther. |
+| 15 | **Tremor**: Seismic Charge covers 0.8 m more and its stun lasts 0.25 s longer.<br>**Shattered Ground**: Seismic Charge also cuts the healing of Voyagers it hits by 40% for 3 s. |
+| 20 | **Ore Rush**: Raising Ore Wall also gives you 30% move speed for 3 s.<br>**Dense Ore**: You can store 3 more ore. |
+| 25 | **Deep Core**: Core Drill hits everyone within 1.2 m more of where you burst out.<br>**Drill Through**: Core Drill's cooldown is 30 s shorter. |
 
 <a id="rime"></a>
 
