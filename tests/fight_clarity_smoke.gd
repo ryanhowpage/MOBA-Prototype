@@ -108,6 +108,8 @@ func _crowd(me: Champion, foe: Champion) -> void:
 	var all := [me, foe, mates[0], mates[1], copy]
 	for u in all:
 		u.set_process(false)
+		if u is Champion:
+			u._update_plate_scale()
 	for i in 60:
 		PlateStack.step(get_viewport(), 0.05)
 	_check(me.plate_lift == 0.0, "your own bar stays put in a crowd")
@@ -128,11 +130,27 @@ func _crowd(me: Champion, foe: Champion) -> void:
 	_check(all.any(func(u) -> bool: return not u.plate_name_on and PlateStack.name_label(u).modulate.a == 0.0), "names without room are hidden")
 	copy.free()
 	all.pop_back()
+	mates[0].stow_left = 1.0
+	_check(mates[0].hidden_in_peak_drop() and PlateStack.bar_rect(mates[0], cam) == null, "nothing makes room for a Voyager hidden in a Stow")
+	mates[0].stow_left = 0.0
 	for i in 3:
 		all[i + 1].global_position = spot + Vector3(200, 0, 40 * (i + 1))
 	for i in 60:
 		PlateStack.step(get_viewport(), 0.05)
 	_check(me.plate_name_on and me._name_label.modulate.a == 1.0, "and come back when there is room")
+	foe.global_position = spot + Vector3(4, 0, -4)
+	foe._update_plate_scale()
+	var under := 0
+	for i in 60:
+		var twin := Afterimage.spawn(foe, 30.0)
+		twin.set_process(false)
+		twin.global_position = foe.global_position
+		foe.plate_lift_target = 0.0
+		for j in 3:
+			PlateStack.step(get_viewport(), 0.05)
+		under += int(twin.plate_lift_target < foe.plate_lift_target)
+		twin.free()
+	_check(under > 10 and under < 50, "a copy's bar goes under its Voyager's as often as over (%d of 60)" % under)
 	for u in all:
 		u.set_process(true)
 	var turret := TrussBuild.new()

@@ -37,6 +37,8 @@ static func name_label(u) -> Label3D:
 static func bar_rect(u, cam: Camera3D):
 	if name_label(u) == null or not u.is_inside_tree() or not u.visible or not u.alive:
 		return null
+	if u is Champion and u.hidden_in_peak_drop():
+		return null  # its bar isn't drawn, so nothing makes room for it
 	var c: Vector3 = u.global_position + Vector3(0, u.bar_height_offset, 0)
 	if cam.is_position_behind(c):
 		return null
@@ -75,7 +77,15 @@ static func step(vp: Viewport, delta: float) -> void:
 	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
 	if cam == null:
 		return
-	var all: Array = Game.voyagers + cam.get_tree().get_nodes_in_group(Champion.COPIES)
+	# Ties go to the first in line. A copy starts right on its Voyager, so with
+	# Voyagers always first the raised bar would be the copy's every time.
+	var under := []
+	var over := []
+	for u in cam.get_tree().get_nodes_in_group(Champion.COPIES):
+		if u.plate_side == 0:
+			_start_copy(u)
+		(under if u.plate_side > 0 else over).append(u)
+	var all: Array = under + Game.voyagers + over
 	var shown := []
 	var rects := []
 	var ups := []
@@ -103,6 +113,23 @@ static func step(vp: Viewport, delta: float) -> void:
 	for u in all:
 		if is_instance_valid(u) and name_label(u) != null:
 			_glide(u, delta)
+
+
+## A new copy starts with the plate as it is over the Voyager it stands on, so
+## it doesn't glide or fade into place beside one that is there already.
+static func _start_copy(u) -> void:
+	u.plate_side = 1 if randf() < 0.5 else -1
+	if name_label(u) == null:
+		return
+	for v in Game.voyagers:
+		if is_instance_valid(v) and v.team == u.team and v.visible and Game.flat_dist(v.global_position, u.global_position) < 0.5:
+			u.plate_lift = v.plate_lift
+			u.plate_lift_target = v.plate_lift_target
+			u.plate_name = v.plate_name
+			u.plate_name_on = v.plate_name_on
+			_place_copy(u)
+			_show_name(u)
+			return
 
 
 ## Shows each name with nothing over it. Names are placed from the bottom of
@@ -141,9 +168,13 @@ static func _glide(u, delta: float) -> void:
 	var want := 1.0 if u.plate_name_on else 0.0
 	if u.plate_name != want:
 		u.plate_name = move_toward(u.plate_name, want, NAME_FADE * delta)
-		var l := name_label(u)
-		l.modulate.a = u.plate_name
-		l.outline_modulate.a = u.plate_name
+		_show_name(u)
+
+
+static func _show_name(u) -> void:
+	var l := name_label(u)
+	l.modulate.a = u.plate_name
+	l.outline_modulate.a = u.plate_name
 
 
 ## Grows a copy's plate with the camera's distance as Champion._update_plate_scale does.
