@@ -1949,9 +1949,11 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 			if champ.mana - a.mana_cost < reserve or not _wave_in_range(a, m, dist):
 				continue
 			var kind := a.farm_kind()
+			# A kit line without a speed strikes at once.
+			var flies := kind == "skillshot" and (a.speed > 0.0 or not a.is_kit())
 			var landing := a.delay
 			var damage := AbilityRunner.scaled_damage(champ, a)
-			if kind == "skillshot":
+			if flies:
 				if a.speed <= 0.0:
 					continue
 				landing = a.projectile_windup + maxf(0.0, dist - m.radius - a.width * 0.5) / a.speed
@@ -1967,7 +1969,7 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 			var left := _predicted_hp(m, landing, hits)
 			if left <= 0.0 or left > champ.damage_after_resist(damage, m, a.damage_type_id()):
 				continue
-			if _in_enemy_tower_range(m.global_position, m.radius) or (kind == "skillshot" and _shot_blocked(m, a, foes)):
+			if _in_enemy_tower_range(m.global_position, m.radius) or (flies and _shot_blocked(m, a, foes)):
 				continue
 			var rank := 2 if m.kind == "cannon" else (1 if m.kind == "caster" else 0)
 			if tune.last_hit_lookahead and _predicted_hp(m, _attack_lands_in(m), hits) <= 0.0:
