@@ -319,6 +319,21 @@ var coupler: CouplerKit
 var geyser: GeyserKit
 var hawser: HawserKit
 var zerus: ZerusKit
+## This Voyager's own rules (abilities/kits/<id>_kit.gd), or null.
+var kit: VoyagerKit
+## Set while something else moves this Voyager: swallowed, riding, clinging or
+## walked along a path (abilities/kits/carry.gd).
+var carry: Carry
+## More damage dealt for a while (apply_damage_boost).
+var damage_boost := 0.0
+var damage_boost_until := 0.0
+## A death before worth_until pays only this share of kill gold and XP.
+var worth_share := 1.0
+var worth_until := 0.0
+## The model is hidden because someone swallowed this Voyager.
+var _model_held := false
+## Just called back to life: untargetable until this match time (revive_at).
+var safe_until := 0.0
 var inactive_cooldowns := {}
 var inactive_abilities := {}
 var dual_time := 0.0
@@ -619,6 +634,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	sight_radius = d.sight_radius
 	windup_fraction = d.windup_fraction
 	projectile_speed = d.projectile_speed
+	kit = VoyagerKit.make(self)
 	recalculate_stats()
 	hp = max_hp
 	mana = max_mana
@@ -634,10 +650,10 @@ func apply_data(d: ChampionData, t: int) -> void:
 		zerus = ZerusKit.new()
 	eclipse_kit = d.passive != null and d.passive.effect in ["penumbra", "cascade"]
 	for a in d.abilities:
-		if a.form_variant != null and (shark == null or a.key == "R"):
+		if a.form_variant != null and (shark == null or a.key == "R") and (kit == null or kit.splits_cooldown(a.key)):
 			inactive_cooldowns[a.key] = 0.0
 		base_abilities[a.key] = a
-		ranks[a.key] = 1 if a.key == "R" and d.free_ult_rank else 0
+		ranks[a.key] = d.starting_rank(a)
 		ability_order.append(a.key)
 		cooldowns[a.key] = 0.0
 		_refresh_ability(a.key)
@@ -1203,6 +1219,10 @@ func _process(delta: float) -> void:
 		_name_label.visible = alive and not hidden_in_peak_drop()
 		# Stacking reads label bounds even before the next visibility update.
 		var status := _status_text()
+		if kit != null and alive:
+			var extra := kit.plate_text()
+			if extra != "":
+				status = "  %s%s" % [extra, status]
 		if _plate_level != level or _plate_status != status or _plate_player != player_name or _plate_unit != unit_name or _name_label.text.is_empty():
 			_plate_player = player_name
 			_plate_unit = unit_name
@@ -1217,6 +1237,11 @@ func _process(delta: float) -> void:
 	if model != null and alive and StowawayKit.owns(self) and (stow_left > 0.0) == model.visible:
 		# Inside a minion (Stow): the carrier's shimmer shows instead.
 		model.visible = stow_left <= 0.0
+	if kit != null:
+		kit.present(delta)
+	if model != null and alive and _swallowed() != _model_held:
+		_model_held = not _model_held
+		model.visible = not _model_held
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
 	if _team_ring != null and alive:
@@ -1277,6 +1302,9 @@ func teleport_to(at: Vector3) -> void:
 	# teleports are not blinks.
 	if not puppet and not Construct.barriers.is_empty() and alive and Game.flat_dist(global_position, at) <= 12.0:
 		at = Construct.clip_blink(global_position, at)
+	# A blink takes a rider off; nobody is pulled back into the seat.
+	if carry != null and not puppet and not carry.locks():
+		carry.finish("leave")
 	super.teleport_to(at)
 	reset_model_motion()
 
@@ -1296,6 +1324,10 @@ func exclude_model_displacement(offset: Vector3) -> void:
 ## champion moved on screen, so it also works for online puppets that never
 ## run the simulation; for those, the end of a wind-up stands in for the
 ## attack release and the start of a dash for a cast.
+func _swallowed() -> bool:
+	return carry != null and carry.mode == Carry.INSIDE
+
+
 func _update_model(delta: float) -> void:
 	# Measure speed and advance the pose over the same interval as the move.
 	if model_interpolation_delta > 0.0:
@@ -1345,10 +1377,12 @@ func _status_text() -> String:
 	if in_stasis():
 		return "  STASIS"
 	if is_stunned():
-		return "  STUNNED"
+		return "  ASLEEP" if sleep_time > 0.0 else "  STUNNED"
+	if is_frightened():
+		return "  FRIGHTENED"
 	if is_silenced():
 		return "  SILENCED"
-	if is_rooted():
+	if root_held():
 		return "  ROOTED"
 	if is_guarded():
 		return "  guarded"
@@ -1425,9 +1459,16 @@ func accrue_passive_gold(amount: float, from_item := false) -> void:
 
 var _reactor_elapsed := 0.0
 
+
 func _simulate(delta: float) -> void:
 	if Game.game_over:
 		return
+	if kit != null and not puppet:
+		kit.tick(delta)
+	if safe_until > 0.0 and Game.match_time >= safe_until and not puppet:
+		safe_until = 0.0
+		if alive and not in_stasis() and scatter_time <= 0.0 and veil_time <= 0.0 and not _swallowed():
+			targetable = true
 	if alive and not puppet and not reactor_page.is_empty():
 		_reactor_elapsed += delta
 		while _reactor_elapsed >= 0.25:
@@ -1578,6 +1619,16 @@ func _simulate(delta: float) -> void:
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
 		mana = minf(max_mana, mana + max_mana * 0.12 * delta)
 
+	if carry != null and not puppet:
+		if knocked and carry.locks():
+			knocked = false
+		carry.tick(delta)
+		if carry != null and carry.locks():
+			_tick_status(delta)
+			return
+	if kit != null and not puppet and kit.move_locked():
+		_tick_status(delta)
+		return
 	if hawser != null and not puppet:
 		var winding := hard_over_winding()
 		hawser.tick(self, delta)
@@ -1681,6 +1732,11 @@ func _simulate(delta: float) -> void:
 			beam_channel_left = 0.0
 
 	super._simulate(delta)
+	if carry != null and not puppet:
+		# On someone's back or wing: attacks and casts, but no walking.
+		move_target = null
+		attack_move_dest = null
+		carry.follow()
 	if stow_until > 0.0:
 		# Riding a minion: no walking or attacking until she leaves it.
 		attack_target = null
@@ -1697,12 +1753,16 @@ func can_bump_enemy_wave(enemy_team: int) -> bool:
 ## can push through a wave, slowed, but never stands inside one. While held
 ## in place (Minion.voyager_anchored) the minions step around it instead.
 func _collide_with_units(delta: float) -> void:
+	if pad_locked():
+		return
 	if Minion.collides_with_minions(self) and not Minion.voyager_anchored(self):
 		Minion.apply_crowd_push(self, Minion.crowd_push(self), delta)
 
 
 func current_move_speed() -> float:
 	var s := super.current_move_speed()
+	if kit != null:
+		s *= kit.move_mult()
 	if shark != null:
 		s *= shark.move_mult(self)
 	if timed_stats.has("twin_overclock"):
@@ -1719,6 +1779,18 @@ func current_move_speed() -> float:
 ## On the fountain pad: it heals here and the shop is open. Measured from the
 ## pad's center, since Voyagers spawn a little to one side of it.
 func at_fountain() -> bool:
+	return _on_own_pad()
+
+
+## True when `p` is on the fountain pad of any team but `side`.
+static func on_enemy_pad(side: int, p: Vector3) -> bool:
+	for t in Game.teams():
+		if t != side and Game.map_info.get(t, {}).has("fountain") and Game.flat_dist(p, Game.map_info[t].fountain) <= FOUNTAIN_RADIUS + 1.0:
+			return true
+	return false
+
+
+func _on_own_pad() -> bool:
 	var center: Vector3 = Game.map_info.get(team, {}).get("fountain", spawn_point)
 	if Game.flat_dist(center, spawn_point) > FOUNTAIN_RADIUS:
 		center = spawn_point  # a practice dummy, or any unit with its own home
@@ -1795,6 +1867,11 @@ var _order_after_dash = null
 
 
 func order_move(p: Vector3) -> void:
+	if carry != null and not carry.locks() and carry.leave_after >= 0.0:
+		if not carry.press():
+			return
+	if pad_locked():
+		return
 	if jump_time > 0.0 and DrogueKit.owns(self):
 		return
 	if dashing:
@@ -1817,6 +1894,8 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
+	if pad_locked():
+		return
 	if alive and dashing and t != null:
 		_order_after_dash = {"kind": "attack", "value": t}
 		return
@@ -1838,6 +1917,8 @@ func order_attack(t) -> void:
 
 
 func stop() -> void:
+	if pad_locked():
+		return
 	decision_order.emit(&"hold", null)
 	stop_motion()
 
@@ -1857,6 +1938,11 @@ func stop_motion() -> void:
 ## walk on once it dies or leaves range. Given mid-dash, it starts when the
 ## dash ends.
 func order_attack_move(p: Vector3) -> void:
+	if carry != null and not carry.locks() and carry.leave_after >= 0.0:
+		if not carry.press():
+			return
+	if pad_locked():
+		return
 	if jump_time > 0.0 and DrogueKit.owns(self):
 		return
 	if alive and dashing:
@@ -1960,7 +2046,7 @@ func order_swap_slots(a: int, b: int) -> bool:
 ## Uses one of consumable `item_id` from its item slot. It doesn't interrupt
 ## attacks, recall or channels.
 func order_use_consumable(item_id: String) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := Shop.get_item(item_id)
 	var ok := inventory != null and it != null and inventory.use_consumable(it)
@@ -2019,7 +2105,7 @@ func _ward_far_side(here: Vector3, dest: Vector3, max_reach: float):
 ## Places a ward at `p` (pulled in to the item's place_range) using one charge
 ## of the ward-slot item. Placing more than its max_active removes the oldest.
 func order_place_ward(p: Vector3) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	if not alive or dashing or is_stunned() or in_stasis() or knocked or inventory == null or Game.world == null:
 		return false
@@ -2053,7 +2139,7 @@ func order_place_ward(p: Vector3) -> bool:
 ## Plants a Null Buoy from consumable `item_id` at `p` (pulled in to the
 ## item's place_range). Placing more than its max_active removes the oldest.
 func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := Shop.get_item(item_id)
 	if in_stasis() or knocked or Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
@@ -2104,11 +2190,11 @@ func recall_duration() -> float:
 
 
 func start_recall() -> void:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return
 	if not alive or dashing or recall_left >= 0.0 or stow_left > 0.0:
 		return
-	if in_stasis() or is_stunned() or knocked or is_taunted() or is_silenced():
+	if in_stasis() or is_stunned() or knocked or is_taunted() or is_frightened() or carry != null or is_silenced():
 		return
 	if is_charging() or scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or jump_time > 0.0 \
 			or (zerus != null and zerus.winding_up()):
@@ -2135,9 +2221,9 @@ func cancel_recall() -> void:
 
 func can_start_interaction() -> bool:
 	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
-		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced() \
+		and not is_stunned() and not in_stasis() and not is_taunted() and not is_frightened() and carry == null and not is_silenced() \
 		and not is_charging() and scatter_time <= 0.0 and beam_channel_left <= 0.0 and orbit_windup <= 0.0 \
-		and jump_time <= 0.0 and stow_left <= 0.0 and not hard_over_winding() and (zerus == null or not zerus.winding_up())
+		and jump_time <= 0.0 and stow_left <= 0.0 and not pad_locked() and not hard_over_winding() and (zerus == null or not zerus.winding_up())
 
 
 ## Starts a channel of `seconds`; `on_done` runs if nothing interrupts it
@@ -2145,7 +2231,7 @@ func can_start_interaction() -> bool:
 ## A teleport passes `teleport` ("base" or "transit") and where it lands
 ## (`dest`), so its animation can play there too.
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	if not can_start_interaction():
 		return false
@@ -2172,25 +2258,56 @@ func is_recalling() -> bool:
 
 # ------------------------------------------------------------- abilities
 
+## Held by something: a carry, or its own kit (a channel, a roll).
+func pad_locked() -> bool:
+	return moved_by_others() or (kit != null and kit.move_locked())
+
+
+## True while a carry holds this Voyager. Its own kit's lock (a channel, a
+## roll) doesn't count: crowd control reaches it and may end it.
+func moved_by_others() -> bool:
+	return carry != null and carry.locks()
+
+
 func hard_over_winding() -> bool:
 	return hawser != null and hawser.windup > 0.0
 
 
+## True while a kit's second press is open and nothing stops it. Checked before
+## the locks a kit puts on itself, so a roll or a hold can be let go early.
+func _kit_recast_open(key: String) -> bool:
+	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and abilities[key].is_kit() \
+		and alive and not in_stasis() and not knocked and not is_stunned() and not is_silenced() and not is_taunted() \
+		and not (carry != null and carry.locks()) and not (is_grounded() and abilities[key].recast_moves_caster()) \
+		and kit.can_use(key, abilities[key])
+
+
+## Pressing any ability lets a carried Voyager out once that is allowed.
+func can_leave_carry() -> bool:
+	return alive and carry != null and carry.locks() and carry.can_leave()
+
+
 func can_cast(key: String) -> bool:
+	if can_leave_carry():
+		return abilities.has(key)
+	if _kit_recast_open(key):
+		return true
+	if kit != null and abilities.has(key) and not (kit.can_use(key, abilities[key]) and kit.can_pay(abilities[key])):
+		return false
 	if key == "W" and hawser != null and hawser.snag_in_flight:
 		return false
 	if zerus != null and zerus.winding_up():
 		return false
 	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
 		return false
-	if is_taunted():
+	if is_taunted() or is_frightened():
 		return false
 	if stow_left > 0.0 and key == "Q":
 		return false
 	if (ranks.get(key, 0) <= 0 and abilities[key].kind != "brood_shift") or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
-	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return false
 	if shark != null and shark.ready_to_surface(self):
 		var other: AbilityData = inactive_abilities[key]
@@ -2313,6 +2430,8 @@ var cast_counts := {}
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
+	if can_leave_carry():
+		return carry.press()
 	var surfacing := shark != null and shark.ready_to_surface(self)
 	if surfacing:
 		if AbilityRunner.why_no_target(self, inactive_abilities[key], target_point) != "":
@@ -2342,7 +2461,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 			_notify_cast(key, a, target_point)
 		_record_cast_order(target_point, a)
 		cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
-		if not PayloadKit.keeps_recast(self, a) and not StowawayKit.keeps_recast(self, a):
+		if VoyagerKit.runs(self, a):
+			if not kit.keeps_recast(a):
+				_recast_until.erase(key)
+		elif not PayloadKit.keeps_recast(self, a) and not StowawayKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
 	# Surface damage can kill a target that was valid when the cast began.
@@ -2429,7 +2551,7 @@ func _clear_charge() -> void:
 func _tick_charge(delta: float) -> void:
 	if charging_key == "":
 		return
-	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing or is_taunted() \
+	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing or is_taunted() or is_frightened() \
 			or (is_grounded() and abilities[charging_key].is_mobility()):
 		cancel_charge()
 		return
@@ -2454,6 +2576,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	cancel_attack()
 	var paid := burst_mana_cost(key, a)
 	mana -= paid
+	if kit != null:
+		kit.pay(a)
 	if paid > 0.0 and data.resource_kind in ["", "mana"]:
 		ReactorPage.on_mana_spent(self, paid)
 	if a.is_burst():
@@ -2476,6 +2600,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		Game.synergies.on_ability_cast(self, a)
 	ReactorPage.on_ability_cast(self, a)
 	_notify_cast(key, a, target_point)
+	VoyagerKit.note_cast(self, a, target_point)
 	if a.kind == "engage_dash" and a.recast_window > 0.0:
 		_dash_origin = global_position
 	_recast_point = target_point
@@ -2510,7 +2635,7 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	seen_abilities[key] = true
 	cast_counts[key] = int(cast_counts.get(key, 0)) + 1
 	if a.kind != "phase_change":
-		var cast_key := "C" + key if zerus_form == "condensed" or shark_form == "jarvis" else key
+		var cast_key := "C" + key if zerus_form == "condensed" or shark_form == "jarvis" or (kit != null and kit.second_form() and a.key in ["Q", "E", "R"]) else key
 		if a.brood_slot > 0:
 			cast_key += str(a.brood_slot)
 		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
@@ -2537,10 +2662,10 @@ func active_item(index: int) -> ItemData:
 ## Item actives work while silenced (they are not abilities), but not while
 ## dead, stunned, knocked or dashing.
 func can_use_active(index: int) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := active_item(index)
-	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned() or stow_left > 0.0:
+	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned() or is_frightened() or stow_left > 0.0:
 		return false
 	return inventory.active_cooldown(it) <= 0.0
 
@@ -2637,11 +2762,15 @@ func spell_cooldown(index: int) -> float:
 ## abilities: silence doesn't stop them, and System Purge works while
 ## stunned. Revive works only while dead; every other spell only while alive.
 func why_cannot_spell(index: int) -> String:
+	var s := spell(index)
+	# A cleanse ends a forced walk (Carry.PATH), so it works during one.
+	var walked := carry != null and carry.mode == Carry.PATH
+	if pad_locked() and not (walked and s != null and s.kind == "cleanse"):
+		return "Not while held" if carry != null else "Not during this ability"
 	if hard_over_winding():
 		return "Winding up Hard Over"
 	if alert_time > 0.0:
 		return "Winding up Red Alert"
-	var s := spell(index)
 	if s == null:
 		return "No spell on that key"
 	if spell_cooldown(index) > 0.0:
@@ -2662,6 +2791,8 @@ func why_cannot_spell(index: int) -> String:
 		return "In stasis"
 	if is_stunned() and s.kind != "cleanse":
 		return "Stunned"
+	if is_frightened() and s.kind != "cleanse":
+		return "Frightened"
 	if s.kind == "blink" and is_grounded():
 		return "Grounded"
 	if is_channeling() and s.kind == "transit":
@@ -2867,6 +2998,12 @@ func picked_talents() -> Array:
 	return out
 
 
+## True while a Voyager with two forms is in the second one: abilities with a
+## form_variant use that variant.
+func in_second_form() -> bool:
+	return zerus_form == "condensed" or shark_form == "jarvis" or (kit != null and kit.second_form())
+
+
 func _refresh_ability(key: String) -> void:
 	if key in ["CQ", "CW", "CE", "CR"]:
 		key = key.substr(1)
@@ -2877,7 +3014,7 @@ func _refresh_ability(key: String) -> void:
 	if base.form_variant != null:
 		var other: AbilityData = base.form_variant
 		var other_key := "C" + key
-		if zerus_form == "condensed" or shark_form == "jarvis":
+		if in_second_form():
 			other = base
 			other_key = key
 			base = base.alternate_form()
@@ -2901,6 +3038,8 @@ func _refresh_ability(key: String) -> void:
 	var a: AbilityData = base.at_rank(ranks.get(key, 0), mods)
 	if a.brood_cooldown_cut > 0.0:
 		a.cooldown *= 1.0 - a.brood_cooldown_cut
+	if kit != null:
+		kit.tune(a)
 	var old: AbilityData = abilities.get(key)
 	abilities[key] = a
 	if a.is_burst():
@@ -2920,7 +3059,7 @@ func _refresh_ability(key: String) -> void:
 ## Talents picked so far that change ability `key`, lowest tier first.
 func talents_for(key: String) -> Array:
 	var base: AbilityData = base_abilities.get(key)
-	if (zerus_form == "condensed" or shark_form == "jarvis") and base != null and base.form_variant != null:
+	if in_second_form() and base != null and base.form_variant != null:
 		key = "C" + key
 	var out := []
 	for opt in picked_talents():
@@ -2933,6 +3072,8 @@ func talents_for(key: String) -> Array:
 
 ## Called by AbilityRunner when one of this champion's abilities damages `target`.
 func on_ability_hit(target) -> void:
+	if kit != null and is_instance_valid(target):
+		kit.ability_hit(target)
 	note_flock_hit(target)
 	_flux_hit(target)
 	_roadmap_hit(target, true)
@@ -2987,6 +3128,8 @@ func _heal_near_target(p: PassiveData, target) -> void:
 
 ## Called by Game when this champion kills an enemy champion.
 func on_takedown(victim) -> void:
+	if kit != null:
+		kit.takedown(victim)
 	if StrafeKit.owns(self):
 		StrafeKit.takedown(self)
 	if stow_mark_target != null:
@@ -3017,6 +3160,8 @@ func on_takedown(victim) -> void:
 ## Called by Game when this champion assists on an enemy champion's death.
 ## Passives on the takedown trigger fire too when they set include_assists.
 func on_assist(victim) -> void:
+	if kit != null:
+		kit.takedown(victim)
 	if StrafeKit.owns(self):
 		StrafeKit.takedown(self)
 	if stow_mark_target != null:
@@ -3335,9 +3480,9 @@ func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null)
 
 
 ## Also true while Stowaway rides inside a minion (stow_left, a puppet's
-## "stowed" flag): out of enemy sight, off the minimap, no bars or name.
+## "stowed" flag) or is held inside another Voyager: no bars or name.
 func hidden_in_peak_drop() -> bool:
-	if stow_left > 0.0:
+	if stow_left > 0.0 or _swallowed():
 		return true
 	return jump_time > 0.0 and jump_origin != JumpOrigin.CARRIED and abilities.get("R") != null and abilities.R.warning_lead > 0.0
 
@@ -3880,6 +4025,8 @@ func recalculate_stats() -> void:
 			b[k] = float(b.get(k, 0.0)) + float(opt.stats[k]) * n
 		for k in opt.stats_pct:
 			pct[k] = float(pct.get(k, 0.0)) + float(opt.stats_pct[k]) * n
+	if kit != null:
+		kit.add_stats(b)
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
 	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0)) + permanent_max_hp
@@ -3939,6 +4086,8 @@ func recalculate_stats() -> void:
 		attack_damage *= 1.0 + stacks * r.cast_buff_ad_pct
 		move_speed *= 1.0 + stacks * r.cast_buff_move_pct
 		lifesteal += stacks * r.cast_buff_lifesteal
+	if kit != null:
+		kit.final_stats(b)
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
@@ -4198,8 +4347,10 @@ func shield_gain_mult() -> float:
 func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
 	if hawser != null:
 		dmg = hawser.attack(self, t, dmg)
+	if kit != null:
+		dmg = kit.attack_damage(t, dmg)
+		kit.attack_released(t)
 	super._deliver_attack(t, dmg, instant, echoes, empowered, crit)
-
 
 func _attack_info(t, info: Dictionary) -> void:
 	super._attack_info(t, info)
@@ -4216,6 +4367,29 @@ func _attack_info(t, info: Dictionary) -> void:
 			info["charged"] = str(key)
 
 
+## A kit that plants itself (VoyagerKit.planted) stands as still as a root.
+func is_rooted() -> bool:
+	return root_held() or (kit != null and alive and kit.planted())
+
+
+func current_attack_speed() -> float:
+	var s := super.current_attack_speed()
+	return s if kit == null else kit.attack_rate(s)
+
+
+func attack_ready(t) -> bool:
+	return kit == null or kit.can_attack(t)
+
+
+## This attack was thrown off (KitZone.throws_off), so nothing that rides on it
+## lands either. `now`: it would have landed at once, with no shot to follow.
+func discard_lost_attack(now: bool) -> void:
+	if now:
+		_discard_parried_attack()
+	else:
+		_instant_parried = true
+
+
 func _discard_parried_attack() -> void:
 	_instant_parried = true
 	_charged_bonus = 0.0
@@ -4228,6 +4402,10 @@ func _on_attack_landed(target, amount: float) -> void:
 	_charged_bonus = 0.0
 	Relics.on_attack_landed(self, target, amount)
 	ReactorPage.on_attack_landed(self, target, amount)
+	if kit != null and is_instance_valid(target):
+		kit.attack_landed(target, amount)
+	if is_instance_valid(target) and target.team != team:
+		VoyagerKit.note_ally_attack(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
 	# Read the crit before any attack proc below deals damage of its own:
@@ -4328,9 +4506,6 @@ func _spellblade_hit(target) -> void:
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 	if amount > 0.0 and TorqueKit.owns(self):
 		spin_combat_at = Game.match_time
-	if shark != null and amount > 0.0:
-		shark.combat(self, target)
-		shark.hit_landed(self, target)
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
 		DrogueKit.note_combat(self, target)
 	if not is_instance_valid(target) or not target.is_proc_target(true):
@@ -4428,6 +4603,8 @@ func _on_any_unit_died(u, killer) -> void:
 		if u == self and get_meta("net_died_seen", true):
 			_start_death_anim()
 		return
+	if kit != null and u != self:
+		kit.unit_died(u, killer, killer == self)
 	_kill_reset_check(u, killer)
 	if _refund_watch.has(u):
 		var w: Array = _refund_watch[u]
@@ -4443,6 +4620,7 @@ func _on_any_unit_died(u, killer) -> void:
 
 
 func _on_stunned() -> void:
+	_kit_controlled("sleep" if sleep_time > 0.0 else "stun")
 	# A stun (or knock-up) cancels Red Alert's windup: it never goes off.
 	KlaxonKit.cancel_alert(self)
 	if TorqueKit.owns(self):
@@ -4456,12 +4634,32 @@ func _on_stunned() -> void:
 		inventory.on_hard_cc()
 
 
+## Tells this Voyager's kit, and anyone it holds or rides, that it lost control.
+func _kit_controlled(what: String) -> void:
+	if kit != null and not puppet:
+		kit.controlled(what)
+
+
+func _on_fright() -> void:
+	_kit_controlled("fright")
+	KlaxonKit.cancel_alert(self)
+	if hawser != null:
+		hawser.cancel_windup()
+	cancel_recall()
+	cancel_charge()
+	end_beam_channel()
+	if inventory != null and not puppet:
+		inventory.on_hard_cc()
+
+
 func _on_rooted() -> void:
+	_kit_controlled("root")
 	if inventory != null and not puppet:
 		inventory.on_hard_cc()
 
 
 func _on_stasis() -> void:
+	_kit_controlled("stasis")
 	KlaxonKit.cancel_alert(self)
 	klaxon_charge = null
 	if hawser != null:
@@ -4525,6 +4723,7 @@ func _on_shield_expired(left: float) -> void:
 
 
 func _on_knocked() -> void:
+	_kit_controlled("knock")
 	KlaxonKit.cancel_alert(self)
 	if hawser != null:
 		hawser.cancel_windup()
@@ -4561,11 +4760,33 @@ func _incoming_kind_mult(kind: int) -> float:
 	return inventory.incoming_mult(kind) if inventory != null else 1.0
 
 
+## Deals `pct` more damage for `seconds` (the stronger boost and the longer
+## time win).
+func apply_damage_boost(pct: float, seconds: float) -> void:
+	if not alive or pct <= 0.0 or seconds <= 0.0:
+		return
+	damage_boost = maxf(pct, damage_boost if Game.match_time < damage_boost_until else 0.0)
+	damage_boost_until = maxf(damage_boost_until, Game.match_time + seconds)
+
+
+func owed_health() -> float:
+	return kit.owed_health() if kit != null else 0.0
+
+
+## The share of the usual kill gold and XP this Voyager's death pays now.
+func worth_mult() -> float:
+	return worth_share if Game.match_time < worth_until else 1.0
+
+
 ## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).
 func outgoing_damage_mult(target) -> float:
 	if data == null:
 		return 1.0
 	var mult: float = DuelKits.outgoing_mult(self, target)
+	if kit != null:
+		mult *= kit.outgoing_mult(target)
+	if Game.match_time < damage_boost_until:
+		mult *= 1.0 + damage_boost
 	if shark != null:
 		mult *= shark.outgoing_mult(self, target)
 	if inventory != null:
@@ -4637,6 +4858,10 @@ func preview_damage(amount: float, src: Unit, kind: int) -> float:
 
 
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	if carry != null and not carry.lets_in(source):
+		return 0.0
+	if kit != null and alive:
+		amount = kit.incoming(source, amount, kind)
 	var active := passive_active
 	var dealt := super.take_damage(amount * (1.0 - data.passive.amount) if active else amount, source, kind)
 	if dealt > 0.0:
@@ -4644,7 +4869,6 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if active and not passive_active:
 		Game.emit_fx("passive", self, null, {"effect": "off"})
 	return dealt
-
 
 func _on_damaged(_amount: float, _source) -> void:
 	if shark != null and _amount > 0.0:
@@ -4664,6 +4888,10 @@ func _on_damaged(_amount: float, _source) -> void:
 	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
 		last_hit_by = hitter
 		last_hit_at = Game.match_time
+		if hitter is Champion:
+			VoyagerKit.note_ally_hit(self, hitter, _amount)
+	if kit != null:
+		kit.damaged(_amount, hitter)
 	if _amount > 0.0 and health_damage_taken.has_connections():
 		health_damage_taken.emit(_amount, hitter)
 	Relics.on_damaged(self, _amount, hitter)
@@ -4677,6 +4905,12 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if carry != null:
+		carry.finish("rider")
+	for rider in Carry.riders_of(self):
+		rider.carry.finish("host")
+	if kit != null:
+		kit.died(killer)
 	sample_rush_left = 0.0
 	sample_rush_stacks = 0
 	if shark != null:
@@ -4729,6 +4963,10 @@ func _on_death(killer) -> void:
 		remove_meta("ride_pilot")
 	if has_meta("ride_passenger"):
 		remove_meta("ride_passenger")
+	fright_time = 0.0
+	sleep_time = 0.0
+	sleep_immune_until = 0.0
+	_sleep_wake = Callable()
 	taunt_time = 0.0
 	parry_time = 0.0
 	StackMarks.clear(self)
@@ -4786,6 +5024,9 @@ func _on_death(killer) -> void:
 	sight_cap_time = 0.0
 	blind_time = 0.0
 	shred_time = 0.0
+	energy_cut_time = 0.0
+	energy_cut_share = 0.0
+	damage_boost_until = 0.0
 	shred_stacks = 0
 	shred_pct_per = 0.0
 	grounded_time = 0.0
@@ -4850,6 +5091,23 @@ func _shown_when_seen() -> bool:
 	return alive or is_dying()
 
 
+## Brings this dead Voyager back at `at` instead of at the fountain, with a
+## share of its health and mana. It can't be targeted for `safe` seconds.
+func revive_at(at: Vector3, hp_share: float, mana_share: float, safe := 0.0) -> void:
+	if alive or puppet:
+		return
+	var home := spawn_point
+	spawn_point = at
+	_respawn()
+	spawn_point = home
+	respawn_left = 0.0
+	hp = maxf(1.0, max_hp * hp_share)
+	mana = max_mana * mana_share
+	if safe > 0.0:
+		safe_until = Game.match_time + safe
+		targetable = false
+
+
 func _respawn() -> void:
 	signal_marks.clear()
 	if clocks != null:
@@ -4860,8 +5118,15 @@ func _respawn() -> void:
 	teleport_to(spawn_point)
 	_last_pos = spawn_point
 	visible = true
+	# Whatever hid them (inside someone, just called back) ended with the death.
+	if carry != null:
+		carry.finish("rider")
+	safe_until = 0.0
+	targetable = true
 	Game.emit_fx("respawn", self)
 	ReactorPage.on_respawn(self)
+	if kit != null:
+		kit.respawned()
 	if pet != null and is_instance_valid(pet) and not puppet:
 		pet.rebuild(1.0)
 
@@ -5225,6 +5490,8 @@ func veil(seconds: float) -> void:
 
 ## Lethal damage on this champion: an allied Mirage's Shimmer may save it.
 func _on_lethal(killer) -> bool:
+	if kit != null and kit.survive(killer):
+		return true
 	for u in Game.voyagers:
 		if is_instance_valid(u) and u.team == team and u.has_method("try_shimmer_save") \
 				and u.try_shimmer_save(self, killer):

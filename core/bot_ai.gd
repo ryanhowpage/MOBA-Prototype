@@ -219,7 +219,10 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
-	if champ.hard_over_winding():
+	if champ.kit != null and champ.alive and champ.kit.bot_urgent(self):
+		note = "ability"
+		return true
+	if champ.pad_locked() or champ.hard_over_winding():
 		return true
 	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
 		return true
@@ -329,6 +332,9 @@ func _think_common() -> bool:
 		return true
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
+		return true
+	if champ.kit != null and champ.kit.bot(self, hp_ratio):
+		note = "ability"
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
@@ -1165,6 +1171,11 @@ func _pick_enemy():
 			continue
 		var d: float = Game.flat_dist(champ.global_position, e.global_position)
 		if d > awareness_range:
+			continue
+		# Leave a sleeping Voyager asleep, unless this bot can finish it.
+		if e.is_asleep() and e.sleep_time > 0.3 and _burst(e, 2.0) < e.hp + e.shield:
+			if champ.attack_target == e:
+				champ.attack_target = null
 			continue
 		var reach: float = champ.attack_range + champ.radius + e.radius
 		# Effective HP favors squishier targets. In reach, also prioritize
@@ -3533,7 +3544,7 @@ func _eclipse_ally(r: float, only_cc: bool):
 			continue
 		if Game.flat_dist(champ.global_position, u.global_position) > r + u.radius:
 			continue
-		if u.is_stunned() or u.is_rooted() or u.is_silenced() or (not only_cc and u.is_slowed()):
+		if u.is_stunned() or u.root_held() or u.is_silenced() or (not only_cc and u.is_slowed()):
 			return u
 	return null
 
@@ -3725,7 +3736,7 @@ func _cc_allies_in(r: float) -> int:
 			continue
 		if Game.flat_dist(u.global_position, champ.global_position) > r + u.radius or not _enemy_champion_near(u, 6.0):
 			continue
-		if u.is_stunned() or u.is_rooted():
+		if u.is_stunned() or u.root_held():
 			return 1
 		if u.is_slowed():
 			slowed += 1
@@ -4716,7 +4727,7 @@ func _roche_tide_pick(a: AbilityData):
 		var fire := _under_fire(u)
 		var ratio: float = u.hp / maxf(u.max_hp, 1.0)
 		var score := 0.0
-		if fire and (u.is_stunned() or u.is_rooted() or u.is_silenced()):
+		if fire and (u.is_stunned() or u.root_held() or u.is_silenced()):
 			score = 3.0 - ratio
 		elif fire and ratio < 0.7:
 			score = 2.0 - ratio
@@ -4781,7 +4792,7 @@ func _roche_limit_worth(a: AbilityData) -> bool:
 				and Game.flat_dist(champ.global_position, u.global_position) <= a.radius:
 			if u != champ:
 				allies += 1
-			if u.is_stunned() or u.is_rooted() or u.is_silenced():
+			if u.is_stunned() or u.root_held() or u.is_silenced():
 				disabled += 1
 	if disabled >= 2:
 		return true
@@ -4890,7 +4901,7 @@ func _ally_shield_pick(a: AbilityData):
 			allies.append(u)
 	if a.removes_slows or a.cleanses:
 		for u in allies:
-			if (u.is_stunned() or u.is_rooted() or u.is_silenced() or (a.removes_slows and u.is_slowed())) \
+			if (u.is_stunned() or u.root_held() or u.is_silenced() or (a.removes_slows and u.is_slowed())) \
 					and _under_fire(u) and _enemy_champion_near(u, 6.0):
 				return u
 	if CrewPassives.has_effect(champ, "lethal_decoy"):

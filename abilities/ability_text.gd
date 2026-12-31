@@ -59,6 +59,8 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 
 static func cost_text(a: AbilityData, rank := 0, uses_mana := true) -> String:
 	var cooldown := "Cooldown %s s" % _ranked(a, "cooldown", "cooldown_per_rank", rank)
+	if a.cost_label != "":
+		return "%s    %s" % [VoyagerKit.cost_of(a, rank), cooldown]
 	if not uses_mana or a.kind in SharkbiteKit.KINDS:
 		return cooldown
 	return "Mana %s    %s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), cooldown]
@@ -72,6 +74,8 @@ static func summary(a: AbilityData) -> String:
 ## The sentence(s) saying what the ability does, with its numbers.
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null, refill_jarvis := false) -> String:
 	if a != null and not a.kit_text.is_empty():
+		if not short and a.is_kit():
+			return VoyagerKit.text_of(a, rank, learned)
 		if not short and a.kind in SharkbiteKit.KINDS:
 			return _sharkbite_text(a, rank, learned, refill_jarvis)
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
@@ -805,6 +809,8 @@ static func _and_list(parts: PackedStringArray) -> String:
 static func passive_text(p, champ = null) -> String:
 	if p == null:
 		return ""
+	if p is PassiveData and not p.kit_nums.is_empty():
+		return VoyagerKit.passive_text_of(p, champ)
 	if p.get("effect") == "feeding_time":
 		var r: Dictionary = p.shark_rules
 		var duration: float = champ.passive_value("duration") if champ is Champion else p.duration

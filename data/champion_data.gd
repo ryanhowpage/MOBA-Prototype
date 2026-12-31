@@ -130,6 +130,12 @@ func class_and_style() -> String:
 	return "%s · %s" % [champion_class, attack_style()]
 
 
+## The rank `a` has before any skill point is spent: 1 for an ability that needs
+## none ("innate" in its kit_flags) and for an ultimate with free_ult_rank.
+func starting_rank(a: AbilityData) -> int:
+	return 1 if "innate" in a.kit_flags or (a.key == "R" and free_ult_rank) else 0
+
+
 ## Abilities in the order shown by the browser and draft hover card.
 func inspection_entries() -> Array:
 	var entries := []
@@ -145,3 +151,8 @@ func inspection_entries() -> Array:
 		if ability != null:
 			entries.append(ability)
 	return entries
+
+
+## "glass" for data/glass.tres: the id files, icons and effects are named by.
+func id() -> String:
+	return resource_path.get_file().get_basename()

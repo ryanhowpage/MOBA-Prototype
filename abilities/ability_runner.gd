@@ -374,6 +374,10 @@ static func is_area_hit(a: AbilityData) -> bool:
 ## Why `a` would do nothing for `caster` aimed at `point`, or "" if it can go.
 ## Ally-only kinds need an ally in range.
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
+	if VoyagerKit.runs(caster, a):
+		var no: String = caster.kit.why_not(a, point)
+		if no != "":
+			return no
 	if a == null:
 		return "Nothing to use"
 	if a.brood_slot > 0 and a.key == "E" and DroneDruidKit.focus_target(caster, point) == null:
@@ -457,6 +461,11 @@ static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_cha
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if VoyagerKit.runs(caster, a):
+		if caster.kit.recast(a, point):
+			ReactorPage.on_ability_cast(caster, a)
+			return true
+		return false
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -846,6 +855,9 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	var origin: Vector3 = caster.global_position
 	var dir := cast_direction(caster, point)
 	caster.face_point(origin + dir)
+	if VoyagerKit.runs(caster, a):
+		caster.kit.cast(a, point, dir)
+		return
 
 	match a.kind:
 		"siren_pulse", "red_light", "all_hands", "red_alert":

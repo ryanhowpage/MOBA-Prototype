@@ -31,6 +31,8 @@ var charged_bonus := 0.0
 var visual_only := false
 ## Online: the server says an enemy Oort's belt stopped this drawn attack.
 var belt_stopped := false
+## Fired into a zone that throws attacks off (KitZone.throws_off): no damage.
+var lost := false
 ## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
 ## for any other shot; higher draws a bigger, hotter bolt), and at the cap
 ## the splash it deals around the target (meters, share of its damage).
@@ -266,7 +268,7 @@ func _process(delta: float) -> void:
 				StrafeGuns.hit(_visual, GunShots.landing(_visual.global_position, target), to)
 		elif _look == "bolt" and AbilityFx.enabled() and Game.world != null and AbilityFx.viewer_sees(target):
 			NpcFx.hit(Game.world, target.global_position, color, 0.5 + 0.1 * maxi(ramp_stage, 0))
-		if visual_only:
+		if visual_only or lost:
 			queue_free()
 			return
 		var src = source if (source != null and is_instance_valid(source)) else null

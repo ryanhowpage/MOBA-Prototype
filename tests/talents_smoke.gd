@@ -133,7 +133,7 @@ func _changes_passive(d: ChampionData, opt: TalentOption) -> bool:
 	if d.passive == null or opt.passive_mods.is_empty():
 		return false
 	for f in opt.passive_mods:
-		var cur = d.passive.get(f)
+		var cur = d.passive.kit_nums.get(f, d.passive.get(f))
 		if cur == null or typeof(cur) == TYPE_BOOL or float(opt.passive_mods[f]) == 0.0:
 			return false
 	return true

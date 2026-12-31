@@ -326,7 +326,7 @@ static func _lower_to(c: Champion, lv: int) -> void:
 	c.skill_points = lv - c.talent_picks.size()
 	var learned := c.ranks.duplicate()
 	for key in c.ability_order:
-		c.ranks[key] = 1 if key == "R" and c.data.free_ult_rank else 0
+		c.ranks[key] = c.data.starting_rank(c.base_abilities[key])
 	for unlock in range(1, lv + 1):
 		for key in c.ability_order:
 			while c.skill_points > 0 and c.ranks[key] < learned[key] and c.next_rank_level(key) == unlock:
@@ -548,7 +548,7 @@ func reset_skills() -> void:
 	player.stat_point_picks.clear()
 	player.skill_points = player.level
 	for key in player.ranks:
-		player.ranks[key] = 1 if key == "R" and player.data.free_ult_rank else 0
+		player.ranks[key] = player.data.starting_rank(player.base_abilities[key])
 		player._refresh_ability(key)
 	player.recalculate_stats()
 

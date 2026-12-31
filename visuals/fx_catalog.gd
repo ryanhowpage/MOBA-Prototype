@@ -719,6 +719,9 @@ static func key_for(caster, a, info := {}) -> String:
 		return "item:" + str(info["item"].id)
 	if a is SpellData:
 		return "spell:" + a.id
+	# A borrowed ability (Wiretap's Playback) keeps the look of its owner.
+	if a is AbilityData and a.has_meta(&"fx_key"):
+		return str(a.get_meta(&"fx_key"))
 	if a == null or caster == null or not is_instance_valid(caster):
 		return ""
 	if caster.get("abilities") is Dictionary:
@@ -756,6 +759,9 @@ static func form_key(caster, champ: String, k: String) -> String:
 		return champ + ":C" + k
 	if k.length() == 1 and k in "QWE" and caster.get("zerus_form") == "condensed" \
 			and RECIPES.has(champ + ":C" + k):
+		return champ + ":C" + k
+	var kit = caster.get("kit")
+	if kit is VoyagerKit and kit.second_form() and RECIPES.has(champ + ":C" + k):
 		return champ + ":C" + k
 	return champ + ":" + k
 
