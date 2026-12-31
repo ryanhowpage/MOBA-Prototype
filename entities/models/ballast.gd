@@ -3,11 +3,10 @@ extends ChampionModel
 ## strapped to its back, towering over its small head. Olive load lights run
 ## along the container's edges and flash on a cast; attacks are a heavy
 ## right-hand shove. Idle: he hitches the load higher with a shrug. Each spell
-## has its own hand-made pose, all built round the container: a head-down
-## sled-push drive (Q Heave); one hand hauling it up high, the other fist on his chest (W
-## Ballast Plating); bowing to shrug it off onto the deck behind him (E Dead
-## Weight); and heaving it overhead, hurling it ahead and charging after it
-## (R Jettison). On death the container slides off and tips over.
+## has its own hand-made pose, all built round the container: heaving it
+## overhead and hurling it ahead (Q Heave); one hand hauling it up high, the
+## other fist on his chest (W Ballast Plating, R Jettison); and bowing to shrug
+## it off onto the deck behind him (E Dead Weight). On death the container slides off and tips over.
 
 var _crate: Node3D
 var _load_mat: StandardMaterial3D
@@ -133,22 +132,7 @@ func _cast_pose() -> float:
 	var t := cast_t()
 	var w := cast_env()
 	match cast_key:
-		"Q":
-			# Heave: drives off head-down in a long stride, both fists low
-			# and forward like a sled push, the container pitching forward.
-			var go := ease01(t / 0.18)
-			var kick := sin(PI * ease01((t - 0.16) / 0.51))
-			torso.rotation.x += (0.61 - 0.14 * kick) * go * w
-			hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, go * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.65, go * w)
-			_arm(arm_l, Vector3(-1.0, 0.0, -0.2), go * w)
-			_arm(arm_r, Vector3(-1.0, 0.0, 0.2), go * w)
-			head.rotation.x -= 0.45 * go * w
-			_crate.rotation.x += (0.26 - 0.14 * kick) * go * w
-			_crate.position.z += 0.1 * go * w
-			return 1.0 + 3.0 * go * w
-		"W":
+		"W", "R":
 			# Ballast Plating: the left hand reaches back over the shoulder
 			# and hauls the container up high behind his head while the right
 			# fist thumps his chest; he stands tall, turned a little to the
@@ -185,9 +169,9 @@ func _cast_pose() -> float:
 			var deck := Transform3D(Basis(Vector3.RIGHT, -0.09 * thud), Vector3(0.0, 0.65 + 0.08 * thud, -0.96))
 			_crate.transform = _crate.transform.interpolate_with(frame.affine_inverse() * deck, drop * w)
 			return 1.0 + 4.0 * thud * w + drop * w
-		"R":
-			# Jettison: heaves the whole container up over his head and
-			# hurls it out ahead, then charges after it head-down.
+		"Q":
+			# Heave: brings the whole container up over his head and hurls it
+			# out ahead, leaning after it.
 			var heave := ease01(t / 0.1)
 			var hurl := ease01((t - 0.095) / 0.105)
 			var charge := ease01((t - 0.19) / 0.18)

@@ -193,24 +193,24 @@ Level 1 stats: HP 610, Mana 360, KIN 52, Attack speed 0.64, Range 4.5, K.Res 30,
 
 _Cargo hauler._ **Tank**. Faction: Drifter. Data: `data/ballast.tres`.
 
-Sticky tank that gets stronger the more resists you build. Heave into a target to slow them, root everyone nearby with Ballast Plating, and cleave through crowds with Second Haul to heal up.
+Tank who drops real cargo and blows it up. Heave a crate into the way, set one down on a crowd with Dead Weight, then burst them all with Jettison. Ballast Plating pins everyone near you, and Second Haul heals you off a crowd.
 
 Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.65, Range 1.3, K.Res 36, E.Res 32, Move 3.6.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Second Haul | Every 4th auto-attack also hits every enemy within 1.5 m of the target for the full damage of the attack and heals you for 20 (+6 per level after 1) (+1% max health) for each enemy it hits. | | |
-| Q | Heave | Dashes up to 6 m, then hits every enemy within 1.8 m of where you land for 75 / 95 / 115 / 135 (+30% NRG +40% bonus K.Res and E.Res) energy damage. Slows by 45% for 2 s. | 50 | 13 / 12.5 / 12 / 11.5 |
+| Q | Heave | Throws a crate up to 6 m. Enemies within 1.8 m of where it lands take 75 / 95 / 115 / 135 (+30% NRG +40% bonus K.Res and E.Res) energy damage and are slowed by 45% for 2 s. Press again within 3 s to haul yourself to it. The crate stands for 8 s and blocks walking. You can have 3 crates at once. | 50 | 13 / 12.5 / 12 / 11.5 |
 | W | Ballast Plating | Shields you for 170 / 230 / 290 / 350 (+30% NRG +60% bonus K.Res and E.Res) for 3 s. Roots every enemy within 3 m of you for 0.75 s: they can't move or dash, but can still attack and cast. You gain 10 max health for the rest of the match for each enemy Voyager it roots. | 50 | 15 / 14.5 / 14 / 13.5 |
-| E | Dead Weight | Creates a 2.6 m zone around you that lasts 3 s. Enemies inside take 40 / 52 / 64 / 76 (+23% NRG) energy damage per second. Slows enemies inside by 35%. | 45 | 13 / 12.5 / 12 / 11.5 |
-| R | Jettison | Dashes up to 9 m, then hits every enemy within 2.4 m of where you land for 150 / 225 / 300 (+40% NRG +60% bonus K.Res and E.Res) energy damage. Stuns for 0.75 s. Slows by 60% for 2.5 s. | 100 | 90 / 80 / 70 |
+| E | Dead Weight | Sets a crate down where you stand for 8 s. Enemies within 2.6 m of it take 40 / 52 / 64 / 76 (+23% NRG) energy damage per second and are slowed by 35% for the first 3 s. You move 20% faster for 3 s without the load. Walk back over the crate to pick it up and get 30% of the cooldown back. | 45 | 13 / 12.5 / 12 / 11.5 |
+| R | Jettison | Every crate you have out blinks for 0.6 s, then bursts. Enemies within 2.4 m of a crate take 150 / 225 / 300 (+40% NRG +60% bonus K.Res and E.Res) energy damage, are knocked up for 0.75 s and slowed by 60% for 2 s. Each further crate that hits the same enemy deals 30% of the damage. With no crate out, you set one down at your feet first. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Heavy Landing**: Heave also stuns everyone it hits for 0.6 s.<br>**Big Heave**: Heave reaches 2 m farther and its cooldown is 2 s shorter. |
+| 10 | **Heavy Landing**: Heave's crate also stuns everyone it lands on for 0.6 s.<br>**Big Heave**: Heave reaches 2 m farther and its cooldown is 2 s shorter. |
 | 15 | **Shifting Cargo**: Ballast Plating also gives you 30% move speed for 2.5 s.<br>**Reinforced Hold**: Ballast Plating absorbs 80 more damage and lasts 1 s longer. |
 | 20 | **Undertow**: Dead Weight covers 0.8 m more and slows 15% more.<br>**Crushing Weight**: Enemy Voyagers in Dead Weight have their healing cut by 40% and take 17 more damage per second. |
-| 25 | **Full Throttle**: Jettison also gives you 40% move speed for 3 s.<br>**Express Freight**: Jettison reaches 3 m farther and its cooldown is 25 s shorter. |
+| 25 | **Full Throttle**: Each crate that bursts gives you 15% move speed for 3 s, up to 45%.<br>**Express Freight**: You can have 5 crates at once, and Jettison's cooldown is 25 s shorter. |
 
 <a id="beepis"></a>
 
