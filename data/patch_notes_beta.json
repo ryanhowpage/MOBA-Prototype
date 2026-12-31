@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-31","title":"Labels, headings and stats now use Title Case everywhere","notes":[
+		{"date":"2026-12-31","title":"Less work for your graphics card in fights, and Title Case on every label","notes":[
+			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same.",
 			"Systems: Headings, captions, stat names, counts and short labels now use Title Case on every screen, for example Gold Even, 3 Of 10 Ready and Damage To Voyagers. Full sentences, like ability and item descriptions, stay as they were.",
 			"Systems: Item stats read +20% Attack Speed and +10 Ability Haste in the shop, in tooltips and in Items And Builds.",
 			"Systems: Jungle camps, Salvage Drones, the Signal Beacon and other units have capitalized names (Hull Crawler, Scrap Mites, Raider Pack), and so do Voyager titles (Lighthouse Keeper)."
