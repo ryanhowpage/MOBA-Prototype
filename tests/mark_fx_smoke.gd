@@ -88,6 +88,11 @@ func _make(kind: String) -> Array:
 		"shred":
 			_foe.apply_shred(0.05, 3, 4, 60.0)
 			return [_foe, 3]
+		"driven", "magnetized":
+			var src := _voyager("rivet" if kind == "driven" else "coil", Game.TEAM_BLUE)
+			var n := 2 if kind == "driven" else 1
+			src.kit.set_marks(_foe, kind, n, 3 if kind == "driven" else 1, 60.0)
+			return [_foe, n]
 		"split":
 			var it := _item(_me, "hullbreaker_lance")
 			_foe.add_timed_stats(ItemPassivesA.SPLIT, {"armor": -2.0 * it.param("armor", 0.0)}, 60.0)
@@ -176,6 +181,8 @@ func _make(kind: String) -> Array:
 
 
 func _clear(u: Champion) -> void:
+	if u.has_meta(VoyagerKit.MARKS):
+		u.remove_meta(VoyagerKit.MARKS)
 	u.remove_meta(StackMarks.META)
 	u.remove_meta("target_overlay")
 	u.remove_meta(VoyagerKit.MARKS)
