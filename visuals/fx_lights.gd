@@ -22,7 +22,7 @@ const ENERGY := 12.0
 const HEIGHT := 1.1
 ## Where several lights overlap they are dimmed to this much together, so a
 ## full team fight doesn't bleach the floor or hide a zone's edge.
-const BUDGET := 1.6
+const BUDGET := 1.3
 ## Closer than this, two effects share one light (meters).
 const MERGE := 1.4
 ## Farther than this from the middle of the view, nothing is lit (meters).
