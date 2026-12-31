@@ -45,7 +45,11 @@ func _run() -> void:
 		_check(PostFx.GRADES.has(id), "%s has its own color grade" % id)
 		var gray := PostFx.graded(Color(0.5, 0.5, 0.5), id)
 		mids[id] = gray
-		_check(_diff(gray, Color(0.5, 0.5, 0.5)) < 0.035, "%s keeps mid gray close (%s)" % [id, gray])
+		# PUNCH lifts mid gray by 0.04 on purpose; the rest is the map's own tint.
+		var lifted := 0.5 + PostFx.PUNCH * (0.5 - PostFx.PIVOT)
+		_check(_diff(gray, Color(lifted, lifted, lifted)) < 0.035, "%s keeps mid gray close (%s)" % [id, gray])
+		var lane := PostFx.graded(Color(0.6, 0.58, 0.55), id).get_luminance() - PostFx.graded(Color(0.25, 0.24, 0.26), id).get_luminance()
+		_check(lane > 0.36, "%s sets a dark Voyager further off a pale lane (%.2f, 0.33 before)" % [id, lane])
 		_check(_diff(PostFx.graded(Color.BLACK, id), Color.BLACK) < 0.03, "%s keeps black near black" % id)
 		_check(_diff(PostFx.graded(Color.WHITE, id), Color.WHITE) < 0.045, "%s keeps white near white" % id)
 		for t in Game.TEAMS:
