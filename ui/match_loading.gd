@@ -328,7 +328,7 @@ func _skins_worn() -> PackedStringArray:
 			out.append(str(entry[18]))
 	var once := PackedStringArray()
 	for skin_id in out:
-		if skin_id != "" and not once.has(skin_id):
+		if VoyagerSkins.catalog().has(skin_id) and not once.has(skin_id):
 			once.append(skin_id)
 	return once
 

@@ -344,7 +344,13 @@ static func scoreboard_in(list: Array) -> Array:
 	for m in list:
 		if String(m[1]) != "_roster" or not (m[2] is Array) or m[2].is_empty() or not (m[2][0] is Dictionary):
 			continue
-		var roster := DedicatedServer.merge_roster([], m[2][0])
+		var full = m[2][0].get("full")
+		if not (full is Array):
+			continue
+		# A damaged recording can hold anything, and an exported game closes
+		# when a loop is given what a failed function returns.
+		var roster: Array = full.filter(func(r) -> bool:
+			return r is Array and r.size() > 2 and r[1] is int and r[2] is String)
 		if not roster.is_empty():
 			return roster
 	return []

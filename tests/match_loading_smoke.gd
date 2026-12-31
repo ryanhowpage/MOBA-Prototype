@@ -133,6 +133,14 @@ func _skins_on_the_scoreboard() -> void:
 	stage.free()
 	screen.free()
 	net.free()
+	var good := [1, 0, "res://data/comet.tres"]
+	var broken := []
+	for full in [null, 5, [5], ["abc"], [null], [[]], [[1]], [[1, 0, 7]], [[1, null, "x"]]]:
+		if not ReplayPlayer.scoreboard_in([[0.0, "_roster", [{"full": full}]]]).is_empty():
+			broken.append(full)
+	_check(broken.is_empty(), "A damaged recording's scoreboard has no broken rows %s" % [broken])
+	_check(ReplayPlayer.scoreboard_in([[0.0, "_roster", [{"diff": [[1, 2, 3]]}]], [1.0, "_roster", [{"full": [5, good]}]]]) == [good],
+		"and keeps the good ones")
 
 
 func _utility_effects() -> void:
