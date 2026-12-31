@@ -45,6 +45,7 @@ static func build(root: Node3D, layout: MapLayout, drawn: Array[PackedVector2Arr
 	var group := Node3D.new()
 	group.name = "WallProps"
 	root.add_child(group)
+	MapPaint.props(group)
 	var paints := [metal, stone, growth]
 	for key: Vector3i in chunks:
 		var mesh := PrimeLook._solid_mesh(chunks[key])

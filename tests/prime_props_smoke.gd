@@ -37,6 +37,11 @@ func _run() -> void:
 	_check(group != null, "props stand along the walls")
 	if group != null:
 		_props(group)
+	if group != null:
+		MapPaint.show_detail(false)
+		_check(not (group as Node3D).visible, "Settings > Map Detail off hides them")
+		MapPaint.show_detail(true)
+		_check((group as Node3D).visible, "and on shows them")
 	_check(MapPaint.SURFACES.get_layers() == 6, "the painted surfaces have six layers (%d)" % MapPaint.SURFACES.get_layers())
 	world.free()
 	Game.reset()

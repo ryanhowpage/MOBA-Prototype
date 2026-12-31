@@ -19,6 +19,8 @@ const SURFACES := preload("res://art/map/surfaces.png")
 
 const GLSL := """
 uniform sampler2DArray surfaces : filter_linear_mipmap, repeat_enable, hint_default_white;
+// Settings > Map Detail: 0 leaves every surface plain.
+global uniform float map_detail;
 const float SURF_PLATE = 0.0;
 const float SURF_ROAD = 1.0;
 const float SURF_BROKEN = 2.0;
@@ -28,6 +30,9 @@ const float SURF_ROCK = 5.0;
 // xy: tilt along p's axes, z: painted tone (0.5 neutral), w: second color.
 // `size` is the tile's width in meters; quarter turns come from `id`.
 vec4 surf_turned(float layer, vec2 p, float size, vec2 shift, vec2 cs, vec2 dx, vec2 dy) {
+	if (map_detail < 0.5) {
+		return vec4(0.0, 0.0, 0.5, 0.0);
+	}
 	mat2 r = mat2(vec2(cs.x, cs.y), vec2(-cs.y, cs.x));
 	vec4 s = textureGrad(surfaces, vec3(r * p / size + shift, layer), r * dx / size, r * dy / size);
 	return vec4(transpose(r) * (s.xy * 2.0 - 1.0), s.z, s.w);
@@ -51,6 +56,22 @@ void lay(inout vec3 col, inout vec2 tilt, vec4 s, float m, vec3 second, float co
 	tilt += s.xy * m;
 }
 """
+
+
+## Nodes in this group are props: Settings > Map Detail hides them.
+const PROPS := "map_props"
+
+
+static func props(root: Node3D) -> void:
+	root.add_to_group(PROPS)
+	root.visible = Display.map_detail
+
+
+static func show_detail(on: bool) -> void:
+	RenderingServer.global_shader_parameter_set("map_detail", 1.0 if on else 0.0)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		tree.set_group(PROPS, "visible", on)
 
 
 static func dress(m: ShaderMaterial) -> void:

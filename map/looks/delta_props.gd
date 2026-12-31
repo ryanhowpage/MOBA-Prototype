@@ -53,6 +53,7 @@ static func build(root: Node3D, layout: TriangleLayout, drawn: Array[PackedVecto
 	var group := Node3D.new()
 	group.name = "WallProps"
 	root.add_child(group)
+	MapPaint.props(group)
 	var m := DeltaLook.part_material()
 	m.set_shader_parameter("cold", 0.0)
 	for key: Vector2i in chunks:

@@ -58,6 +58,7 @@ static func build(root: Node3D, drawn: Array[PackedVector2Array], h: float, winc
 	group.name = "SpireProps"
 	group.add_to_group(SpireLook.NO_MINIMAP)
 	root.add_child(group)
+	MapPaint.props(group)
 	for key: Vector2i in kits:
 		SpireLook._node(group, "Props%d_%d" % [key.x, key.y], kits[key].commit(), mat, true)
 

@@ -106,6 +106,10 @@ var map_atmosphere := true
 ## Settings (F10) > Ability Light: abilities light up the ground around them
 ## (visuals/fx_lights.gd). On by default; off saves a little on slower cards.
 var ability_light := true
+## Settings (F10) > Map Detail: painted wear on every map's floors and walls
+## (map/map_paint.gd) and the props along the walls. On by default; off gives
+## slower graphics cards the plain floors.
+var map_detail := true
 var ui_scale := UI_SCALE_AUTO
 ## Settings > Video > FPS And Ping Counter (ui/perf_counter.gd).
 var perf_counter := true
@@ -406,6 +410,12 @@ func set_map_atmosphere(on: bool) -> void:
 	save_settings()
 
 
+func set_map_detail(on: bool) -> void:
+	map_detail = on
+	MapPaint.show_detail(on)
+	save_settings()
+
+
 func set_ability_light(on: bool) -> void:
 	ability_light = on
 	ability_light_changed.emit(on)
@@ -538,6 +548,8 @@ func load_settings() -> void:
 	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
 	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
 	ability_light = bool(setting(cfg, "display", "ability_light", true))
+	map_detail = bool(setting(cfg, "display", "map_detail", true))
+	MapPaint.show_detail(map_detail)
 	perf_counter = bool(setting(cfg, "display", "perf_counter", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
@@ -583,6 +595,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "menu_background", menu_background)
 	cfg.set_value("display", "map_atmosphere", map_atmosphere)
 	cfg.set_value("display", "ability_light", ability_light)
+	cfg.set_value("display", "map_detail", map_detail)
 	cfg.set_value("display", "perf_counter", perf_counter)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
