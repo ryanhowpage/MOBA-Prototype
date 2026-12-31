@@ -43,9 +43,9 @@ const YAWS := {"equinox": 0.0, "photon": -30.0, "sable": -30.0}
 const SPLASH_YAW := 16.0
 ## Voyagers and skins whose weapon would cover them at SPLASH_YAW.
 const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0, "equinox_day_and_night": 0.0}
-## How much of the key and rim light a skin gets, when it is so dark and glossy
-## that the full studio turns it silver.
-const SKIN_LIGHT := {"corvid_raven_court": 0.3}
+## How much of the key and rim light a skin gets, when it is so white that the
+## full studio burns it out, or so dark and glossy that it turns silver.
+const SKIN_LIGHT := {"corvid_raven_court": 0.3, "shear_barber": 0.62, "shear_cold_cut": 0.75, "rover_red_planet": 0.8, "roche_koi_pond": 0.8}
 
 var _vp: SubViewport
 var _cam: Camera3D
