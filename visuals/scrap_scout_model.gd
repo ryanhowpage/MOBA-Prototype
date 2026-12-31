@@ -1,6 +1,6 @@
 class_name ScrapScoutModel
 extends RefCounted
-## Model for the Scrap scouts jungle camp (data/map/scrap_scouts_camp.tres,
+## Model for the Scrap Scouts jungle camp (data/map/scrap_scouts_camp.tres,
 ## model_id "scrap_scout"): a small, skittish two-legged scavenger drone with
 ## a bird-like stance. A dish-antenna head with one amber sensor eye sits on a
 ## short neck, a hooked salvage claw hangs under the chest, and a satchel of

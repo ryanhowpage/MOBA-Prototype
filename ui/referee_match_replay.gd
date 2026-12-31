@@ -37,7 +37,7 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := Label.new()
-	title.text = "  Match Replay    •    Drag to pan, scroll to zoom"
+	title.text = "  Match Replay    •    Drag To Pan, Scroll To Zoom"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	header.add_child(_status)
@@ -148,7 +148,7 @@ func _receive(request: int, duration: float, packet: PackedByteArray) -> void:
 	if _requested_at != _cursor:
 		return
 	if not timeline.load_chunk(packet):
-		_status.text = "Recording unavailable"
+		_status.text = "Recording Unavailable"
 		_failed = true
 		_playing = false
 		_toggle.text = "Retry"

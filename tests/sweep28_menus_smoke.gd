@@ -102,7 +102,7 @@ func _drag() -> void:
 
 func _summary() -> void:
 	var table := MatchTable.new()
-	_check(table.has_method("_team_totals") and table.call("_team_totals", 1, 9.0, 1) == "1 kill   ·   9 gold   ·   1 tower takedown" and table.call("_team_totals", 0, 9.0, 2) == "0 kills   ·   9 gold   ·   2 tower takedowns", "W44: singular and plural team totals")
+	_check(table.has_method("_team_totals") and table.call("_team_totals", 1, 9.0, 1) == "1 Kill   ·   9 Gold   ·   1 Tower Takedown" and table.call("_team_totals", 0, 9.0, 2) == "0 Kills   ·   9 Gold   ·   2 Tower Takedowns", "W44: singular and plural team totals")
 	table.free()
 
 

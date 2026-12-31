@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bmx2o2h8nndw8"
-path="res://.godot/imported/ChakraPetch-SemiBold.ttf-535ea597f1ed6b8661034c192d57d8ed.fontdata"
+uid="uid://cdfhbjm5x6hoi"
+path="res://.godot/imported/RelayGate-SemiBold.ttf-5a3eddd50936ba47b109e79618b7416e.fontdata"
 
 [deps]
 
-source_file="res://art/fonts/ChakraPetch-SemiBold.ttf"
-dest_files=["res://.godot/imported/ChakraPetch-SemiBold.ttf-535ea597f1ed6b8661034c192d57d8ed.fontdata"]
+source_file="res://art/fonts/RelayGate-SemiBold.ttf"
+dest_files=["res://.godot/imported/RelayGate-SemiBold.ttf-5a3eddd50936ba47b109e79618b7416e.fontdata"]
 
 [params]
 

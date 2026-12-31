@@ -122,7 +122,7 @@ func _draw() -> void:
 	draw_circle(Vector2(x, mid), 7.0, DarkRelay.SIGNAL)
 	draw_string(font, Vector2(t.end.x + 16, mid + 5), "%sx" % player.speed_text() if not player.is_paused() else "Paused",
 		HORIZONTAL_ALIGNMENT_LEFT, 60, DarkRelay.FS_BODY, DarkRelay.SIGNAL)
-	draw_string(font, Vector2(t.end.x + 88, mid + 5), "J  L  10 s     [  ]  speed     K  pause", HORIZONTAL_ALIGNMENT_LEFT,
+	draw_string(font, Vector2(t.end.x + 88, mid + 5), "J  L  10 s     [  ]  Speed     K  Pause", HORIZONTAL_ALIGNMENT_LEFT,
 		RIGHT - 94, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 
 

@@ -24,9 +24,13 @@ const AMBIENT := Color(0.62, 0.66, 0.8)
 const AMBIENT_ENERGY := 0.7
 const KEY_COLOR := Color(1.0, 0.95, 0.88)
 const KEY_ENERGY := 1.4
+## The key light comes from behind the scene, so every shadow falls toward the
+## player, clear of the body that casts it, on the lanes too.
+const KEY_ANGLES := Vector3(-52, -142, 0)
 ## A faint cool fill from the opposite side, so shadowed faces keep their shape.
 const FILL_COLOR := Color(0.55, 0.62, 0.9)
-const FILL_ENERGY := 0.25
+const FILL_ENERGY := 0.5
+const FILL_ANGLES := Vector3(-38, -20, 0)
 
 ## Triplanar surface detail for the plated hull shaders. Paste with
 ## code.replace("#DETAIL", MapLook.DETAIL_GLSL) (MapLook.shader does it), after
@@ -59,6 +63,38 @@ vec3 ml_detail(vec3 wp, vec3 n) {
 	return ml_plane(wp.zy) * w.x + ml_plane(wp.xz) * w.y + ml_plane(wp.xy) * w.z;
 }
 """
+
+
+## Painted ground: large pools of warm and cool color, several lanes wide, that
+## give a map's floors and blocks more than one tone. Paste with
+## code.replace("#PAINT", MapLook.paint(map)), then multiply the surface color
+## by map_paint(world_pos.xz). Team colors stay out of it: no pool is a team's
+## blue, red or green.
+const PAINT_GLSL := """
+vec3 map_paint(vec2 p) {
+	float broad = sin(p.x * 0.115 + 1.3 * sin(p.y * 0.071)) * sin(p.y * 0.127 + 1.1 * sin(p.x * 0.083) + 1.7);
+	float small = sin(p.x * 0.31 + 2.0 * sin(p.y * 0.19)) * sin(p.y * 0.27 + 0.6);
+	return mix(COOL, WARM, smoothstep(-0.5, 0.6, broad * 0.7 + small * 0.3)) * LIFT;
+}
+"""
+## [cool pool, warm pool, blocks' lift] per map. The lift raises blocks and
+## walls out of near-black so their shapes show; the ground isn't lifted.
+const PAINT := {
+	"prime": [Vector3(0.5, 0.52, 1.0), Vector3(1.42, 1.18, 0.98), Vector3(1.9, 1.6, 2.3)],
+	"spire": [Vector3(0.66, 0.66, 0.88), Vector3(1.26, 1.2, 1.1), Vector3(1.3, 1.32, 1.4)],
+	"delta": [Vector3(0.7, 0.58, 0.6), Vector3(1.36, 1.1, 0.86), Vector3(1.7, 1.4, 1.25)],
+}
+
+
+## PAINT_GLSL in `map`'s colors, for its ground or (`block`) its blocks and walls.
+static func paint(map: String, block := false) -> String:
+	var tones: Array = PAINT[map]
+	return PAINT_GLSL.replace("COOL", _vec3(tones[0])).replace("WARM", _vec3(tones[1])) \
+		.replace("LIFT", _vec3(tones[2] if block else Vector3.ONE))
+
+
+static func _vec3(v: Vector3) -> String:
+	return "vec3(%.3f, %.3f, %.3f)" % [v.x, v.y, v.z]
 
 
 ## `code` with the anti-aliasing helpers and the detail functions pasted in
@@ -94,7 +130,7 @@ static func apply_environment(env: Environment, sun: DirectionalLight3D) -> void
 static func fill_light() -> DirectionalLight3D:
 	var fill := DirectionalLight3D.new()
 	fill.name = "FillLight"
-	fill.rotation_degrees = Vector3(-35, 150, 0)
+	fill.rotation_degrees = FILL_ANGLES
 	fill.light_color = FILL_COLOR
 	fill.light_energy = FILL_ENERGY
 	fill.shadow_enabled = false

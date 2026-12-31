@@ -87,6 +87,8 @@ shader_type spatial;
 uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
 uniform vec3 glow_col : source_color;
+// Brings a map's walls up with its painted blocks (MapLook.PAINT).
+uniform vec3 lift = vec3(1.0);
 uniform float height = 1.0;
 // Height of the glowing lip under the rounded top edge (MapSculpt.lip_y).
 uniform float lip_y = 0.8;
@@ -133,7 +135,7 @@ void fragment() {
 	float edge = smoothstep(0.55, 1.0, COLOR.b);
 	float lip = (1.0 - top) * aa_soft_line(0.02, 0.045, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = fog_shade(col, fog);
+	ALBEDO = fog_shade(col * lift, fog);
 	ROUGHNESS = 0.6 + dt.z;
 	METALLIC = 0.45;
 	EMISSION = glow_col * (edge * 1.4 + lip * 0.7) * (1.0 - fog * 0.9);

@@ -211,12 +211,14 @@ func star(rec: Dictionary) -> Array:
 	return STAR[_f(rec)]
 
 
-## Afterglow: her own star, small, over their head, with its field round it.
+## Afterglow: her own star, small, circling them, with its field round it.
 func glow_look(root: Node3D, life: float, sc: float, rec: Dictionary) -> void:
 	var f := _f(rec)
-	OrbFx.hang(root, OrbFx.ECLIPSE if f == 2 else OrbFx.SUN, STAR[f], [[Vector3(0, 3.4, 0) * sc, [0.18, 0.26, 0.22][f] * sc, 0.0]], life, {"dawn": 0.2, "boil": 2.6})
-	StrandFx.up(root, StrandFx.hoop(), LINES[f], [[Transform3D(Basis(Vector3.RIGHT, 0.35) * Basis.from_scale(Vector3.ONE * 0.45 * sc), Vector3(0, 3.4, 0) * sc), 0.1, 0.12],
-			[Transform3D(Basis.from_scale(Vector3.ONE * 0.75 * sc), Vector3(0, 0.25, 0)), 0.0, 0.16]], life, {"spin": 1.8, "beads": 2.0, "bead_speed": 1.2, "taper": 0.0, "wriggle": 0.02})
+	var seat := glow_seat(root, sc)
+	OrbFx.hang(seat, OrbFx.ECLIPSE if f == 2 else OrbFx.SUN, STAR[f], [[Vector3.ZERO, [0.18, 0.26, 0.22][f] * sc, 0.0]], life, {"dawn": 0.2, "boil": 2.6})
+	var line := {"spin": 1.8, "beads": 2.0, "bead_speed": 1.2, "taper": 0.0, "wriggle": 0.02}
+	StrandFx.up(seat, StrandFx.hoop(), LINES[f], [[Transform3D(Basis(Vector3.RIGHT, 0.35) * Basis.from_scale(Vector3.ONE * 0.36 * sc)), 0.1, 0.12]], life, line)
+	StrandFx.up(root, StrandFx.hoop(), LINES[f], [[Transform3D(Basis.from_scale(Vector3.ONE * 0.75 * sc), Vector3(0, 0.25, 0)), 0.0, 0.16]], life, line)
 
 
 ## Flux Shield's flare: the bars fly out to the edge; a black hole's fall in

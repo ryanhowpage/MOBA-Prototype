@@ -145,7 +145,7 @@ const MONSTER_MIX := {
 ## two of a Voyager's death (its body vanishing). Kept out of MIX, whose
 ## every key is a file.
 const MOMENT_MIX := {"attack_spark": [-16.0, 0.06, 4], "death_vanish": [-4.0, 0.0, 3],
-	# Relay gate relics share one row, and so do item passives (they go off a lot).
+	# Relay Gate relics share one row, and so do item passives (they go off a lot).
 	"relic": [-4.0, 0.03, 3], "item_proc": [-5.0, 0.06, 3],
 	# An ability's own landing (champions/<id>_<key>_land) and its hit on a
 	# body (_impact), and a Voyager's body and gear dropping as it dies
@@ -1228,7 +1228,7 @@ func play_stun(unit, st: String, pos: Vector3) -> void:
 	play_at(own if own != "" else "stun_hit", pos, 0.0, "stun_hit")
 
 
-## A Relay gate relic's cue (visuals/relic_fx.gd): audio/sfx/relics/<cue>.wav.
+## A Relay Gate relic's cue (visuals/relic_fx.gd): audio/sfx/relics/<cue>.wav.
 func play_relic(cue: String, unit, pos: Vector3) -> void:
 	if _heard(unit) and _sfx("relics/" + cue) != null:
 		play_at("relics/" + cue, pos, 0.0, "relic")
@@ -1601,9 +1601,9 @@ func play_net_event(ev: Dictionary) -> void:
 
 
 ## The Relay Prime camp events (offline from Game.fx, online from the
-## server): a monster spawning or noticing its attacker, the Raider pack's
+## server): a monster spawning or noticing its attacker, the Raider Pack's
 ## Pack Frenzy stacking up, the Sentinel's
-## Overclock pulse, a Scrap scout's scatter dash, and the Overclock buff
+## Overclock pulse, a Scrap Scout's scatter dash, and the Overclock buff
 ## landing on a Voyager (heard by everyone who sees them).
 func play_camp_event(kind: String, unit, pos: Vector3) -> void:
 	match kind:

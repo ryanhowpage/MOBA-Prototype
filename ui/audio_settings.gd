@@ -197,6 +197,12 @@ func _ready() -> void:
 	atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 	atmosphere.toggled.connect(Display.set_map_atmosphere)
 	_toggle_row(video, atmosphere)
+	var light := CheckBox.new()
+	light.text = "Ability Light"
+	light.tooltip_text = NewContent.tag_feature("Abilities light up the ground around them in their own color. Turn off for more frames on slower graphics cards.", "ability_light")
+	light.set_pressed_no_signal(Display.ability_light)
+	light.toggled.connect(Display.set_ability_light)
+	_toggle_row(video, light)
 	video.add_child(_heading("Cursor"))
 	_add_cursor_rows(video)
 	video.add_child(_heading("Troubleshooting"))
@@ -218,6 +224,7 @@ func _ready() -> void:
 		_shadows.select(Display.shadow_quality)
 		_post_quality.select(Display.post_quality)
 		atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+		light.set_pressed_no_signal(Display.ability_light)
 		bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
 		percent.text = "%d%%" % Display.render_scale
 		counter.set_pressed_no_signal(Display.perf_counter)
@@ -779,16 +786,18 @@ func set_open(open: bool) -> void:
 	Audio.play_ui("ui_open" if open else "ui_close")
 
 
-## Sizes the panel to the open tab (up to PANEL_SIZE) so short tabs don't
-## leave a big empty box, then centers it.
+## Sizes the panel to its tallest tab (up to PANEL_SIZE), so it keeps one size
+## while you switch tabs, then centers it.
 func _fit() -> void:
 	var view := _panel.get_viewport_rect().size
-	var want := 532.0
-	var page := _tabs.get_current_tab_control() as ScrollContainer
-	if page != null and page.get_child_count() > 0:
+	var want := 300.0
+	for i in _tabs.get_tab_count():
+		var page := _tabs.get_tab_control(i) as ScrollContainer
+		if page == null or page.get_child_count() == 0:
+			continue
 		var content := (page.get_child(0) as Control).get_combined_minimum_size().y
 		var chrome := _panel.get_combined_minimum_size().y - page.get_combined_minimum_size().y
-		want = clampf(content + chrome + 8.0, 300.0, PANEL_SIZE.y)
+		want = maxf(want, minf(content + chrome + 8.0, PANEL_SIZE.y))
 	_panel.size = Vector2(PANEL_SIZE.x, want).min(view - Vector2.ONE * SCREEN_MARGIN * 2.0)
 	_panel.position = (view - _panel.size) * 0.5
 

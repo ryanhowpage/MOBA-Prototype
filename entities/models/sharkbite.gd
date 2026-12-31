@@ -54,6 +54,8 @@ var _swap_up := true
 ## Fin warning strength (0..1), eased from the Shark Bar.
 var _fin_w := 0.0
 
+## Some skins include Jarvis and both javelins in their own body mesh.
+var _built_in_gear := false
 var _shark: Node3D        ## Whole of Jarvis (moves up and down for breach/dive).
 var _body: Node3D         ## Hull, pitches and rolls.
 var _jaw: Node3D          ## Lower jaw, opens on X.
@@ -143,8 +145,18 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	super.setup(champion_tint, team_col)
 	if sculpted == null:
 		return
-	for prop in [[_shark, "shark_jarvis"], [_javelin, "shark_javelin"], [_sling, "shark_javelin"], [_fin_ring, "shark_fin"]]:
-		NpcSculpt.apply(prop[0], prop[1], PROP_LOOK)
+	if _built_in_gear:
+		# Keep the skin's bone drivers and the wake, without fitting default
+		# meshes to a rig that can have extra pivots (Deep King's crown).
+		for root in [_shark, _javelin, _sling]:
+			for mi in root.find_children("*", "MeshInstance3D", true, false):
+				if mi != _wake:
+					mi.mesh = null
+	else:
+		NpcSculpt.apply(_shark, "shark_jarvis", PROP_LOOK)
+		NpcSculpt.apply(_javelin, "shark_javelin", PROP_LOOK)
+		NpcSculpt.apply(_sling, "shark_javelin", PROP_LOOK)
+	NpcSculpt.apply(_fin_ring, "shark_fin", PROP_LOOK)
 	# Seen up close and one at a time, so no early drop to lighter LODs.
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		mi.lod_bias = 1.0

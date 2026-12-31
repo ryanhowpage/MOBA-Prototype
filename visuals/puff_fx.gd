@@ -62,6 +62,7 @@ static func burst(root: Node3D, low: Color, high: Color, puffs: Array, life: flo
 	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cloud.mat = ShaderMaterial.new()
 	cloud.mat.shader = SHADER
+	cloud.mat.set_shader_parameter("sheet", MoteLook.SHEET)
 	cloud.mat.set_shader_parameter("low", low)
 	cloud.mat.set_shader_parameter("high", high)
 	for k: String in look:

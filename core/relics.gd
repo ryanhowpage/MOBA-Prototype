@@ -1,6 +1,6 @@
 class_name Relics
 extends RefCounted
-## Relics won at the Relay gate (5v5): loading the eight data files, default
+## Relics won at the Relay Gate (5v5): loading the eight data files, default
 ## loadouts for bots, awarding and upgrading, and every relic's effect. The
 ## simulation calls the on_* hooks below (ability hits, shields and heals
 ## given, attacks, damage taken, takedowns); each does nothing unless the
@@ -57,7 +57,7 @@ static func default_loadout(champion_class: String) -> Array:
 	return out
 
 
-## A win at the Relay gate for `champ`: upgrades the relic they hold, or
+## A win at the Relay Gate for `champ`: upgrades the relic they hold, or
 ## (with none yet) offers their loadout to pick from. Bots pick their first.
 static func award(champ, pick_seconds: float) -> void:
 	if champ.relic != null:
@@ -280,7 +280,7 @@ static func use_active(champ) -> String:
 	if champ.pad_locked():
 		return "Launching"
 	if champ.relic == null:
-		return "No relic yet: win one at the Relay gate"
+		return "No relic yet: win one at the Relay Gate"
 	if not champ.relic.active:
 		return "%s is passive" % champ.relic.display_name
 	if not champ.alive or champ.is_stunned() or champ.in_stasis():

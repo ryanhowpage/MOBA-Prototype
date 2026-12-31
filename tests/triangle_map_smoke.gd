@@ -5,7 +5,7 @@ extends Node
 ## the settled layout: a base at each corner, one lane per edge joining the
 ## two bases at its ends, two towers and a gate per team on each of its lanes,
 ## core towers and a core per base, one jungle zone per team (three minor camps
-## and a major camp) nearer its own base, the Relay gate at the center, and a
+## and a major camp) nearer its own base, the Relay Gate at the center, and a
 ## drone pocket between each pair of jungles. Prints PASS/FAIL; exits 1 on failure.
 
 const LAYOUT: TriangleLayout = preload("res://data/map/triangle.tres")
@@ -126,7 +126,7 @@ func _run(info: Dictionary) -> void:
 
 	print("\n== Objectives")
 	var pits: Dictionary = info["pits"]
-	_check(not pits.has("relay") and _flat(pits["center"]).length() < 0.01 and Game.mode_rules().relay_gate == false, "no Relay gate on The Delta; the center is marked")
+	_check(not pits.has("relay") and _flat(pits["center"]).length() < 0.01 and Game.mode_rules().relay_gate == false, "no Relay Gate on The Delta; the center is marked")
 	_check(not Game.mode_rules().salvage_drones and not pits.has("pockets") and not pits.has("salvage"), "no Salvage drone pockets on The Delta (drones are off)")
 
 	print("\n== Size")

@@ -183,9 +183,12 @@ func test_burrow() -> void:
 	fresh(FAR, Vector3(6.5, 0, 1.0))
 	var mana := c.mana
 	check(c.cast("Q", Vector3(6, 0, 0)), "Burrow goes")
-	check(not c.targetable and c.hidden_in_peak_drop() and c.pad_locked(), "they are out of reach underground")
+	check(not c.targetable and not c.hidden_in_peak_drop() and c.pad_locked(), "out of reach at once, but still seen diving in")
 	check(near(c.cooldowns.Q, 14.0, 0.1) and near(mana - c.mana, 60.0, 0.1), "14 s cooldown and 60 mana")
 	run(0.2)
+	check(near(c.global_position.x, 0.0, 0.05), "on the spot")
+	run(0.04)
+	check(c.hidden_in_peak_drop() and not c.targetable, "then they are out of sight")
 	var before := c.hp
 	c.take_damage(100.0, foe)
 	check(c.hp == before, "nothing hurts them there")

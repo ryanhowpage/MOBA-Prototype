@@ -144,7 +144,7 @@ func _draw_two(font: Font, teams: Array, gold: Array, kills: Array, towers: Arra
 		draw_string(font, Vector2(_x(side, 90, 130), 23), gold_text, al, 130, 15,
 			COL_GOLD if lead <= 0 else COL_GOLD.lightened(0.2))
 		_tower_glyph(Vector2(_x(side, 236, 12) + 6, 18), col)
-		var tower_text := "%d tower%s" % [towers[t], "" if towers[t] == 1 else "s"]
+		var tower_text := "%d Tower%s" % [towers[t], "" if towers[t] == 1 else "s"]
 		draw_string(font, Vector2(_x(side, 254, 90), 23), tower_text, al, 90, 15, Color(1, 1, 1))
 		# Towers are the last fact, aligned toward the middle on either side.
 		var edge := cx - MID / 2.0 - 10.0
@@ -210,7 +210,7 @@ func _draw_three(font: Font, teams: Array, gold: Array, kills: Array, towers: Ar
 		var x0 := gap + i * (bw + gap)
 		var out := Game.eliminated.has(t)
 		draw_rect(Rect2(x0, 6, bw, 24), Color(col, 0.14))
-		var facts := "%d kills   %s   %d towers" % [kills[t], Scoreboard.fmt_gold(gold[t]), towers[t]]
+		var facts := "%d Kills   %s   %d Towers" % [kills[t], Scoreboard.fmt_gold(gold[t]), towers[t]]
 		var name_w := _name_width(font, bw - 16.0, facts, 13)
 		var name_text := _fit_header(font, Game.team_name(t), out, 15, name_w)
 		draw_string(font, Vector2(x0 + 8, 23), name_text, HORIZONTAL_ALIGNMENT_LEFT, name_w, 15, col.lightened(0.3))

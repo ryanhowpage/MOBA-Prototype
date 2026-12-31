@@ -18,13 +18,11 @@ extends RefCounted
 static var _dot: Texture2D
 static var _spark: Texture2D
 static var _smoke: Texture2D
-## Materials by [sprite, additive], shared by every emitter: never change one.
-static var _mats := {}
 
 ## Relay Prime camps (model ids "sentinel", "raider", "scrap_scout"): each
 ## creature's glow, so its idle motes, hits, attacks and death read apart.
 ## Sentinel: hot overclock amber. Raiders: red-orange visor with steel
-## sparks. Scrap scouts: rust orange with a pale-blue electrical fizz.
+## sparks. Scrap Scouts: rust orange with a pale-blue electrical fizz.
 const SENTINEL := Color("FF9A3C")
 const SENTINEL_CORE := Color("FFE2A8")
 const RAIDER := Color("FF6A2B")  # RaiderModel.EMBER
@@ -184,7 +182,7 @@ static func attack(parent: Node, pos: Vector3, id: String, fwd: Vector3, size :=
 			_emit(root, {"pos": Vector3(0, 0.5, 0), "col": nc.lightened(0.3), "amount": 8, "life": 0.3, "sphere": 0.1,
 				"dir": fwd, "spread": 40.0, "speed": 4.0, "size": 0.12, "tex": "shard", "gravity": Vector3(0, -9, 0), "once": true})
 		"minor_b":
-			# Drift jelly: a stinging pulse of spores pushed forward.
+			# Drift Jelly: a stinging pulse of spores pushed forward.
 			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": nc.lightened(0.35), "amount": 14, "life": 0.5, "sphere": 0.15,
 				"dir": fwd, "spread": 30.0, "speed": 3.0, "size": 0.09, "damping": 4.0, "once": true})
 			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": Color(nc.lightened(0.2), 0.8), "amount": 10, "life": 0.3,
@@ -299,7 +297,7 @@ static func sentinel_pulse(parent: Node, pos: Vector3, r := 3.0, delay := 0.35) 
 	tw.tween_callback(root.queue_free)
 
 
-## A Scrap scout's scatter dash starting at `pos`: a puff of dust, a chirp
+## A Scrap Scout's scatter dash starting at `pos`: a puff of dust, a chirp
 ## of sparks and a short trail of bits left behind.
 static func scout_scatter(parent: Node, pos: Vector3, size := 0.5) -> void:
 	var root := Node3D.new()
@@ -518,63 +516,34 @@ static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 		p.emission_ring_radius = s["ring"][1]
 		p.emission_ring_height = 0.02
 		p.emission_ring_axis = s.get("ring_axis", Vector3.UP)
-	# Size over life: shrink to nothing, or grow (smoke, flashes).
-	var curve := Curve.new()
+	# One blob that grows and fades is a flash.
+	var kind: String = s.get("tex", "dot")
+	var flash: bool = s.get("grow_out", false) and p.amount == 1 and kind == "dot"
 	if s.get("grow_out", false):
-		curve.add_point(Vector2(0, 0.3))
-		curve.add_point(Vector2(1, 1.0))
+		p.scale_amount_curve = MoteLook.size_curve("flash")
 	elif s.has("grow"):
-		curve.max_value = s["grow"]
-		curve.add_point(Vector2(0, 1.0))
-		curve.add_point(Vector2(1, s["grow"]))
+		p.scale_amount_curve = MoteLook.size_curve("grow", s["grow"])
 	else:
-		curve.add_point(Vector2(0, 1.0))
-		curve.add_point(Vector2(1, 0.0))
-	p.scale_amount_curve = curve
+		p.scale_amount_curve = MoteLook.size_curve("fade")
 	p.scale_amount_min = 0.7
 	p.scale_amount_max = 1.0
-	if s.get("tex", "dot") == "shard":
+	if kind == "shard":
 		p.angle_min = 0.0
 		p.angle_max = 360.0
 		p.angular_velocity_min = -540.0
 		p.angular_velocity_max = 540.0
+	if p.one_shot and p.amount > 1:
+		# They don't all go out together.
+		p.lifetime_randomness = 0.35
 	# Color: full at birth, fading out.
-	var col: Color = s.get("col", DarkRelay.SIGNAL)
-	var ramp := Gradient.new()
-	ramp.set_color(0, col)
-	ramp.set_color(1, Color(col, 0.0))
-	p.color_ramp = ramp
-	var q := QuadMesh.new()
-	var sz: float = s.get("size", 0.1)
-	var stretch := {"spark": 3.0, "shard": 0.45}
-	q.size = Vector2(sz, sz * stretch.get(s.get("tex", "dot"), 1.0))
-	q.material = _mat(_texture(s.get("tex", "dot")), s.get("add", true))
-	p.mesh = q
+	p.color_ramp = MoteLook.ramp(s.get("col", DarkRelay.SIGNAL), flash)
+	MoteLook.dress(p, "flash" if flash else kind, s.get("size", 0.1), s.get("add", true))
 	# The dedicated server never draws: an emitter that never starts costs
 	# nothing per frame (callers still get a node to place or free).
 	p.emitting = Game.presentation
 	if parent != null:
 		parent.add_child(p)
 	return p
-
-
-static func _mat(tex: Texture2D, additive: bool) -> StandardMaterial3D:
-	var key := [tex, additive]
-	if _mats.has(key):
-		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if additive:
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.billboard_keep_scale = true
-	m.albedo_texture = tex
-	if additive:
-		m.albedo_color = Color(1.6, 1.6, 1.6)  # pushes additive glow past the bloom threshold
-	_mats[key] = m
-	return m
 
 
 static func _texture(kind: String) -> Texture2D:

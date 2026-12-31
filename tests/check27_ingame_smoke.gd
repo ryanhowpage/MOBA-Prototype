@@ -49,10 +49,10 @@ func run() -> void:
 	for mode in ["high_contrast", "red_green"]:
 		TeamColors.use(mode)
 		var side := 1 if mode == "high_contrast" else 2
-		var row := {"kind": "camp", "name": "Hull crawler", "side": side, "at": Game.match_time + 65.0}
+		var row := {"kind": "camp", "name": "Hull Crawler", "side": side, "at": Game.match_time + 65.0}
 		net.objective_timers = [row]
 		var local := ObjectiveTimers.label(row, 0)
-		var classic := "Red Hull crawler" if side == 1 else "Green Hull crawler"
+		var classic := "Red Hull Crawler" if side == 1 else "Green Hull Crawler"
 		check(SmartPings.feed_text("Red", "Red Alert (R) ready in 1:05") == "Red  Red Alert (R) ready in 1:05", "D53 skill names")
 		check(SmartPings.objective_request(net, local) == classic, "D53 wire label")
 		check(SmartPings.describe(net, SmartPings.OBJECTIVE, 0, classic) == local + " in 1:05", "D53 canonical request")

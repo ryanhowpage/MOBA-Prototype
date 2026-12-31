@@ -247,7 +247,8 @@ static func _flat(col: Color) -> StandardMaterial3D:
 	return m
 
 
-## Mass Reboot: a clock face over the ally's health bar. Its twelve strokes go
+## Mass Reboot: a clock on the ally's left, where what helps them hangs, clear
+## of the health bar. Its face is soft light, not a plate. Its twelve strokes go
 ## out one by one until it ends. Someone who collapsed has a cross on it, and
 ## the light that will lift them winds up round the body.
 func clock_look(z: LumenKit.Clock, _delta: float) -> void:
@@ -257,20 +258,11 @@ func clock_look(z: LumenKit.Clock, _delta: float) -> void:
 	var look: Dictionary = z.get_meta("look", {})
 	if look.is_empty():
 		var face := Node3D.new()
-		face.position = Vector3(0, 3.8, 0) * sc
+		face.position = Vector3(-1.15, 1.35, 0.35) * sc
 		face.basis = Basis(Vector3.RIGHT, -0.6)
 		z.add_child(face)
-		var back := MeshInstance3D.new()
-		var plate := CylinderMesh.new()
-		plate.top_radius = 0.56
-		plate.bottom_radius = 0.56
-		plate.height = 0.02
-		plate.radial_segments = 24
-		back.mesh = plate
-		back.basis = Basis(Vector3.RIGHT, PI / 2.0)
-		back.position.z = -0.05
-		back.material_override = _flat(Color(0.03, 0.08, 0.09, 0.8))
-		face.add_child(back)
+		face.add_child(AbilityFx.sprite(Color(_tick_color(), 0.35), 1.5, "dot", Vector3(0, 0, -0.06)))
+		StrandFx.up(face, StrandFx.hoop(), light(), [[Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3.ONE * 0.58)), 0.0, 0.14]], z.left + 0.2, {"taper": 0.0, "beads": 3.0, "bead_speed": 0.8})
 		look.strokes = []
 		var lit := _flat(_tick_color())
 		for i in 12:
@@ -285,7 +277,7 @@ func clock_look(z: LumenKit.Clock, _delta: float) -> void:
 	for i in 12:
 		look.strokes[i].visible = gone * 12.0 < i + 1
 	look.hand.rotation.z = -TAU * gone
-	look.face.scale = Vector3.ONE * sc * clampf((z.total - z.left) / 0.15, 0.05, 1.0)
+	look.face.scale = Vector3.ONE * 0.72 * sc * clampf((z.total - z.left) / 0.15, 0.05, 1.0)
 	if z.info.get("d", 0) == 1 and not look.has("down"):
 		look.down = true
 		look.hand.visible = false

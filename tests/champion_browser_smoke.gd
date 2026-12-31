@@ -250,7 +250,7 @@ func _run() -> void:
 	var with_story := all.filter(func(d) -> bool: return d.backstory.length() > 200).size()
 	_check(with_story == all.size(), "every Voyager has a backstory on file (%d of %d)" % [with_story, all.size()])
 	var narrators := all.filter(func(d) -> bool: return d.story_role == "Narrator").map(func(d): return d.display_name)
-	var mains := all.filter(func(d) -> bool: return d.story_role == "Main character").map(func(d): return d.display_name)
+	var mains := all.filter(func(d) -> bool: return d.story_role == "Main Character").map(func(d): return d.display_name)
 	_check(narrators == ["Astronaut"], "Astronaut is the one narrator (%s)" % [narrators])
 	_check(mains.size() == 5, "five main characters (%s)" % [mains])
 
@@ -498,7 +498,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	br.select(at.call("comet"))
 	_check(br._open.text == "Keep With 1 Key", "a free one can be kept with a Key")
 	br.select(at.call("epoch"))
-	_check(br._open.visible and br._open.text == "Open With 1 Key" and br._mastery.text.begins_with("Mastery 1 of 5"), "a locked one shows the Key button and your mastery")
+	_check(br._open.visible and br._open.text == "Open With 1 Key" and br._mastery.text.begins_with("Mastery 1 Of 5"), "a locked one shows the Key button and your mastery")
 	br._open.pressed.emit()
 	_check(br._open.text == "Spend 1 Key On Epoch?", "the first press asks before it spends")
 	br.select(at.call("rivet"))
@@ -600,7 +600,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	await _key(KEY_ESCAPE)
 	_check(not screen.visible, "a Reactor left open in Items And Builds doesn't take the Voyagers tab's Esc")
 	AccountProgress.state.open.rotation_ends = Time.get_unix_time_from_system() + 2.5 * 86400.0
-	_check(ChampionBrowser._next_free() == "New ones in 3 days", "the Free heading says when they change (%s)" % ChampionBrowser._next_free())
+	_check(ChampionBrowser._next_free() == "New Ones In 3 Days", "the Free heading says when they change (%s)" % ChampionBrowser._next_free())
 	OS.set_environment("RELAY_SESSION_TOKEN", "")
 	OS.set_environment("RELAY_ACCOUNTS_URL", url)
 	AccountSession._loaded = false

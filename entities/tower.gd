@@ -80,7 +80,7 @@ func _refresh_range_ring() -> void:
 func make_recaptured(r, strength: float) -> void:
 	is_recaptured = true
 	ruin = r
-	unit_name = "Recaptured tower"
+	unit_name = "Recaptured Tower"
 	max_hp *= strength
 	hp = max_hp
 	attack_damage *= strength

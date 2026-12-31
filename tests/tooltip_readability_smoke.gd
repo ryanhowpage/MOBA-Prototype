@@ -215,7 +215,7 @@ func _turn_banner() -> void:
 	var label: Label = lobby._turn_label
 	_check(lobby._turn_banner.visible and label.text.begins_with("RED TEAM IS BANNING"), "tournament ban: the banner names the banning team (%s)" % label.text)
 	_check(label.text.contains("20 s"), "the banner shows the timer")
-	_check(lobby._bans.text.contains("banning now"), "the bans line marks the banning team")
+	_check(lobby._bans.text.contains("Banning Now"), "the bans line marks the banning team")
 	var red_box: Dictionary = lobby._team_boxes[1]
 	_check((red_box.panel.get_theme_stylebox("panel") as StyleBoxFlat).border_width_top >= 2, "the banning team's column is lit")
 	st.banning_team = Game.TEAM_BLUE

@@ -153,7 +153,7 @@ func _start_match() -> void:
 	player.player_name = PlayerProfile.player_name()
 	player.set_meta("ward_look", AccountProgress.worn_style("ward"))
 	Game.player = player
-	# Relay gate relic loadouts: yours from champion select, bots by class.
+	# Relay Gate relic loadouts: yours from champion select, bots by class.
 	for team_list in rosters:
 		for c in team_list:
 			c.relic_loadout = Relics.default_loadout(c.data.champion_class)
@@ -408,6 +408,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 	MapAtmosphere.attach(self, Game.map_id, map_info,
 		THREE_LANE.river_width * 0.5 if Game.map_id == MatchSetup.MAP_PRIME else 0.0)
 	MapSkin.apply(self, AccountProgress.worn_style("map"))
+	FxLights.mark_ground(self)
 
 
 func _team_size() -> int:
@@ -592,12 +593,11 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 ## the whole picture on top.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.rotation_degrees = MapLook.KEY_ANGLES
 	sun.shadow_enabled = Display.shadow_quality != 0
 	Display.shadows_enabled_changed.connect(sun.set_shadow)
-	# The camera never sees more than ~60 m of ground, so spend the shadow
-	# map there: sharper shadow edges with less stair-stepping.
-	sun.directional_shadow_max_distance = 70.0
+	if Game.presentation:
+		SunShadow.fit(sun)
 	add_child(sun)
 
 	var env := Environment.new()

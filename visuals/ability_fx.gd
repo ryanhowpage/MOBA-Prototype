@@ -14,7 +14,7 @@ extends RefCounted
 ##
 ## Particles are CPUParticles3D (cheap at these counts, and they work in every
 ## renderer); zones, rings, shells and beams use the shaders in
-## visuals/shaders/. Team color marks who owns a shot (its halo) and a lasting
+## visuals/shaders/. Team color marks who owns a shot (its wake) and a lasting
 ## zone (its rim); damage zones keep their yellow (stuns) or orange rim so a
 ## telegraph always reads the same way.
 
@@ -29,6 +29,7 @@ const FERRITE := preload("res://visuals/fx_kits/ferrite.gd")
 const STUN_EDGE := Color(1.0, 0.85, 0.2)
 const DAMAGE_EDGE := Color(1.0, 0.45, 0.2)
 const SLOW_EDGE := Color("3FD6E8")
+const HEAL_EDGE := Color("5CF08C")
 ## Skillshot heads are drawn at least this wide, so thin shots stay visible.
 const MIN_SHOT_WIDTH := 0.75
 ## Glow budget (visual overhaul): effect particles are never wider than
@@ -40,6 +41,8 @@ const MAX_FLASH := 1.0
 const MAX_GROW := 1.6
 const WIDE_PILLAR := 0.6
 const WIDE_PILLAR_GAIN := 0.3
+## A flash at least this wide lights the ground (FxLights).
+const LIT_FLASH := 1.0
 ## Dashes that draw their own landing, so they leave no ground-pattern wake.
 const OWN_LANDING_DASHES := ["bivouac:E", "summit:E"]
 
@@ -199,19 +202,23 @@ static func is_hostile(team: int) -> bool:
 
 
 ## The rim that says what a zone does: [color, style]. Hard crowd control gets
-## crawling hazard dashes, slows get dots, damage alone a solid rim.
+## crawling hazard dashes, slows get dots, damage alone a solid rim, and a zone
+## that only heals allies a thin green one.
 static func rim_for(a) -> Array:
 	if a != null:
 		if a.stun_duration > 0.0 or a.silence_duration > 0.0 or a.pull_distance > 0.0 or a.knockback > 0.0 \
 				or a.leash_stun > 0.0 or a.exit_pulse_stun > 0.0:
 			return [STUN_EDGE, 1]
-		if a.slow_pct > 0.0:
+		# Rime's ice does no damage: its steps of cold slow and then freeze.
+		if a.slow_pct > 0.0 or a.num("cold_every") > 0.0:
 			return [SLOW_EDGE, 2]
+		if a.ally_heal_max_hp_pct > 0.0 and a.damage <= 0.0 and a.ad_ratio <= 0.0 and a.ap_ratio <= 0.0:
+			return [HEAL_EDGE, 3]
 	return [DAMAGE_EDGE, 0]
 
 
 ## Online: gives a puppet zone's stand-in ability `a` the fields that make
-## rim_for pick rim style `style` (1 hazard dashes, 2 slow dots, 0 solid).
+## rim_for pick rim style `style` (1 hazard dashes, 2 slow dots, 3 heal, 0 solid).
 ## Visual only: puppet zones never apply them.
 static func apply_rim(a, style: int) -> void:
 	if a == null:
@@ -221,6 +228,12 @@ static func apply_rim(a, style: int) -> void:
 			a.stun_duration = maxf(a.stun_duration, 1.0)
 		2:
 			a.slow_pct = maxf(a.slow_pct, 0.1)
+		3:
+			a.ally_heal_max_hp_pct = maxf(a.ally_heal_max_hp_pct, 0.01)
+			# A blank ability deals damage by default.
+			a.damage = 0.0
+			a.ad_ratio = 0.0
+			a.ap_ratio = 0.0
 
 
 ## Marks a ground decal with its caster's team band (pulsing with ticks when
@@ -529,31 +542,14 @@ static func kit_moment(ev: Dictionary) -> void:
 static func kinetic_streaks(root: Node3D, pos: Vector3, push: Vector3, sc := 1.0, n := 10) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "KineticStreaks"
-	if not _streak_cache.has("mesh"):
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.025, 0.26, 0.025)
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1.0, 0.98, 0.92)
-		m.emission_enabled = true
-		m.emission = Color(1.0, 0.97, 0.88)
-		m.emission_energy_multiplier = 1.6
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.vertex_color_use_as_albedo = true
-		bm.material = m
-		_streak_cache["mesh"] = bm
-		var fade := Gradient.new()
-		fade.set_color(0, Color(1, 1, 1, 1))
-		fade.set_color(1, Color(1, 1, 1, 0))
-		_streak_cache["fade"] = fade
-	p.mesh = _streak_cache["mesh"]
-	p.color_ramp = _streak_cache["fade"]
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	MoteLook.dress(p, "spark", 0.085, true)
+	p.color_ramp = MoteLook.ramp(Color(1.0, 0.96, 0.86))
+	p.scale_amount_curve = MoteLook.size_curve("fade")
+	p.lifetime_randomness = 0.35
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.amount = n
-	p.lifetime = 0.35
-	p.particle_flag_align_y = true
+	p.lifetime = 0.4
 	var flat := Vector3(push.x, 0.0, push.z)
 	if flat.length_squared() > 0.0001:
 		p.direction = (flat.normalized() + Vector3(0, 0.45, 0)).normalized()
@@ -572,9 +568,6 @@ static func kinetic_streaks(root: Node3D, pos: Vector3, push: Vector3, sc := 1.0
 	p.emitting = true
 	root.add_child(p)
 	return p
-
-
-static var _streak_cache := {}
 
 
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).
@@ -1171,7 +1164,7 @@ static func passive_idle(champ, key: String) -> Node3D:
 # ------------------------------------------------------------ effect nodes
 
 ## Draws a Skillshot (or hook or grapple): its head in the recipe's shape, a
-## team-colored halo, a world-space trail in its motif, a muzzle flash and,
+## team-colored wake, a world-space trail in its motif, a muzzle flash and,
 ## for hooks and grapples, the tether back to the caster.
 static func dress_shot(shot) -> void:
 	var rec := FxCatalog.recipe(shot.fx_style, shot.ability.kind if shot.ability != null else "skillshot", shot)
@@ -1188,21 +1181,22 @@ static func dress_shot(shot) -> void:
 		EpochFx.second_hand_head(look, rec, w)
 	else:
 		_shape(look, rec, w)
+	_cast_none.call_deferred(head)
 	var tc := Game.team_color(shot.team)
 	var kit := FxKit.for_rec(rec)
 	var front: bool = kit != null and rec.shape in kit.fronts
 	if front:
-		# A wide wave front: the team halo is a glowing band along its foot
+		# A wide wave front: the team's mark is a glowing band along its foot
 		# instead of one huge disc, so it reads as a wall, not a ball.
 		_front_halo(look, tc, w, hostile)
 	else:
-		# Team halo behind the head: whose shot is this. Brighter for enemies.
-		look.add_child(sprite(Color(tc, 0.8 if hostile else 0.55), w * (2.2 if hostile else 1.7), "dot", Vector3.ZERO))
-		look.add_child(sprite(Color(1, 1, 1, 0.7), w * 0.7, "dot", Vector3.ZERO))
+		# The team's wake round the head: whose shot is this. Brighter for enemies.
+		ShotLook.wake(look, tc, w, hostile)
 	# Out of an open gun: as thick as the barrel, from the muzzle.
 	var gun := not front and GunShots.has_gun(shot.caster)
 	if gun:
 		GunShots.from_muzzle(shot, look, shot.caster)
+	FxLights.glow(look, rec.color, w * 0.6, 0.8)
 	if shot.talent_pierce:
 		PierceFx.dress(look, rec, w)
 	if shot.hits > 1:
@@ -1290,6 +1284,7 @@ static func dress_cone(cone) -> void:
 	if root == null:
 		return
 	root.rotation.y = cone.rotation.y
+	FxLights.flash(root, Vector3(0, 0, length * 0.55), rec.color, length * 0.5, 0.5)
 	var kit := FxKit.for_rec(rec)
 	var own := kit != null and kit.cone(cone, root, rec)
 	# The wedge: a triangle fan on the ground, local +Z forward.
@@ -1384,6 +1379,7 @@ static func dress_area(area) -> void:
 	area.add_child(tel)
 	tel.mat = ground_decal(tel, Vector3.ZERO, rec, area.radius, STUN_EDGE if stuns else DAMAGE_EDGE, rec.ground if rec.ground != "" else "rings")
 	mark_zone(tel.mat, area.team, area.ability)
+	FxLights.glow(tel, rec.color, area.radius, 0.45)
 	tel.mat.set_shader_parameter("progress", 0.0)
 	if area.fx_style == "monolith:R":
 		singularity_drag(tel, rec, area.radius, area.delay)
@@ -1432,6 +1428,7 @@ static func area_land(area) -> void:
 		shock_ring(root, Vector3.ZERO, rec.color, r * 1.15, 0.45, 0.08)
 	var gm := ground_flash(root, rec, r, rec.accent)
 	mark_zone(gm, area.team, area.ability)
+	FxLights.flash(root, Vector3.ZERO, rec.color, r, 0.6)
 	if rec.form != "kit":
 		gm.set_shader_parameter("edge_color", rec.accent)
 	var kit := FxKit.for_rec(rec)
@@ -1474,6 +1471,7 @@ static func dress_field(field) -> void:
 	z.mat = ground_decal(z, Vector3.ZERO, rec, r, Game.team_color(field.team), rec.ground if rec.ground != "" else "dots")
 	mark_zone(z.mat, field.team, field.ability)
 	z.mat.set_shader_parameter("intensity", 0.8)
+	FxLights.glow(z, rec.color, r, 0.7)
 	var s := motif_spec(rec, "aura", 1.0)
 	s.erase("ring")
 	s["ring"] = [0.0, r * 0.95]
@@ -2088,7 +2086,19 @@ static func spawn_into_world(n: Node3D, pos: Vector3) -> bool:
 	n.add_to_group("ability_fx")
 	w.add_child(n)
 	n.global_position = pos
+	_cast_none.call_deferred(n)
 	return true
+
+
+## Effects cast no shadow: a prop's shadow would look like something solid on
+## the ground. A look that wants one (the dropship) sets the meta "shadows".
+## `n` has no type here, because it can be freed before this deferred call.
+static func _cast_none(n) -> void:
+	if not is_instance_valid(n):
+		return
+	for gi: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		if not gi.has_meta("shadows"):
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A self-freeing effect root riding on unit `u` (auras, buffs).
@@ -2099,6 +2109,7 @@ static func attach_root(u, life: float) -> Node3D:
 	n.name = "FxOn"
 	n.add_to_group("ability_fx")
 	u.add_child(n)
+	_cast_none.call_deferred(n)
 	n.get_tree().create_timer(life, false).timeout.connect(n.queue_free)
 	return n
 
@@ -2406,6 +2417,8 @@ static func burst(root: Node3D, pos: Vector3, rec: Dictionary, sc := 1.0) -> voi
 ## A bright billboard flash that swells and fades.
 static func flash(root: Node3D, pos: Vector3, col: Color, size: float, life := 0.3) -> void:
 	col = SkinKit.toned(col)
+	if size >= LIT_FLASH:
+		FxLights.flash(root, pos, col, size, life + 0.15, clampf(size * 0.5, 0.4, 0.9))
 	particles(root, {"pos": pos, "col": col.lightened(0.3), "amount": 1, "life": life, "speed": 0.0,
 		"size": size, "grow_out": true, "once": true, "flash": true})
 
@@ -2517,6 +2530,7 @@ static func pillar(root: Node3D, pos: Vector3, col: Color, height: float, radius
 	mi.material_override = m
 	mi.position = pos + Vector3(0, height * 0.5, 0)
 	root.add_child(mi)
+	FxLights.flash(root, pos, col, radius * 2.0, life + 0.1, 0.8)
 	var tw := mi.create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3(0.25, 1.0, 0.25), life).set_ease(Tween.EASE_IN)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, life)
@@ -2541,6 +2555,7 @@ static func nova(root: Node3D, pos: Vector3, col: Color, radius: float, life := 
 	mi.position = pos
 	mi.scale = Vector3.ONE * radius * 0.35
 	root.add_child(mi)
+	FxLights.flash(root, pos, col, radius, life + 0.1, 0.8)
 	var tw := mi.create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3.ONE * radius, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
@@ -2561,6 +2576,7 @@ static func beam(a: Vector3, b: Vector3, col: Color, life := 0.35, width := 0.1)
 	var root := spawn_root((a + b) * 0.5, life + 0.1)
 	if root == null:
 		return
+	FxLights.flash(root, Vector3.ZERO, col, len * 0.5, life + 0.1, 0.7)
 	var mi := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = width
@@ -2706,7 +2722,6 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 ## Builds a CPUParticles3D from a spec (NpcFx._emit keys, plus the sprite
 ## kinds in SPRITES, "spin" and a start "delay" in seconds) under `parent`.
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
-	var kind: String = s.get("tex", "dot")
 	s = s.duplicate()
 	if s.has("col"):
 		s["col"] = SkinKit.toned(s["col"])
@@ -2714,8 +2729,6 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	if s.has("grow"):
 		s["grow"] = minf(float(s["grow"]), MAX_GROW)
 	var p := NpcFx._emit(null, s)
-	if kind in SPRITES:
-		(p.mesh as QuadMesh).material = NpcFx._mat(tex(kind), s.get("add", true))
 	if s.get("spin", false):
 		p.angle_min = 0.0
 		p.angle_max = 360.0
@@ -2747,8 +2760,10 @@ static func tex(kind: String) -> Texture2D:
 			var p := Vector2((x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0)
 			var d := _sdf(kind, p)
 			var core := clampf(0.5 - d / 0.05, 0.0, 1.0)
-			var glow := 0.4 * exp(-maxf(d, 0.0) * 9.0)
+			# The glow is gone by the edge of the picture, or its corners show as a square.
+			var glow := 0.4 * exp(-maxf(d, 0.0) * 9.0) * (1.0 - smoothstep(0.8, 0.98, maxf(absf(p.x), absf(p.y))))
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(maxf(core, glow), 0.0, 1.0)))
+	img.generate_mipmaps()
 	var t := ImageTexture.create_from_image(img)
 	_tex[kind] = t
 	return t
@@ -2846,32 +2861,26 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 	var hot := DarkRelay.glow_mat(c, 2.2)
 	var core := DarkRelay.glow_mat(rec.accent.lerp(Color.WHITE, 0.3), 2.6)
 	match rec.shape:
-		"lance", "spear":
-			var len := 2.0 if rec.shape == "spear" else 1.4
-			_mesh(head, _cyl(w * (0.1 if rec.shape == "spear" else 0.16), len), hot, Vector3.ZERO, Vector3(90, 0, 0))
-			_mesh(head, _cyl(w * 0.04, len * 1.05), core, Vector3.ZERO, Vector3(90, 0, 0))
-			var tip := PrismMesh.new()
-			tip.size = Vector3(w * 0.35, w * 0.6, w * 0.35)
-			_mesh(head, tip, core, Vector3(0, 0, len * 0.5 + w * 0.25), Vector3(90, 0, 0))
+		"lance":
+			ShotLook.comet(head, c, w * 0.34, 1.9, {"heat": 0.9, "boil": 0.25, "point": 0.8}, Vector3(0, 0, 0.9))
+		"spear":
+			ShotLook.comet(head, c, w * 0.17, 2.5, {"heat": 0.6, "boil": 0.15}, Vector3(0, 0, 1.05))
+			ShotLook.comet(head, rec.accent, w * 0.36, w * 1.5, {"heat": 1.0, "boil": 0.0, "point": 1.0}, Vector3(0, 0, 1.25))
 		"bolt":
-			var cap := CapsuleMesh.new()
-			cap.radius = w * 0.35
-			cap.height = w * 2.2
-			_mesh(head, cap, hot, Vector3.ZERO, Vector3(90, 0, 0))
-			var s := {"tex": "bolt", "col": rec.accent, "amount": 6, "life": 0.12, "sphere": w * 0.5,
-				"speed": 0.0, "size": w * 0.9, "spin": true}
+			ShotLook.comet(head, c, w * 0.42, w * 3.4, {"heat": 0.9, "boil": 1.3, "flow": 9.0}, Vector3(0, 0, w * 1.1))
+			var s := {"tex": "bolt", "col": rec.accent, "amount": 5, "life": 0.12, "sphere": w * 0.4,
+				"speed": 0.0, "size": w * 0.8, "spin": true}
 			particles(head, s)
 		"knife":
-			var blade := PrismMesh.new()
-			blade.size = Vector3(w * 0.5, w * 1.6, w * 0.08)
-			_mesh(head, blade, hot, Vector3.ZERO, Vector3(90, 0, 0))
-			_mesh(head, _box(Vector3(w * 0.06, w * 0.06, w * 1.4)), core, Vector3.ZERO, Vector3.ZERO)
+			ShotLook.comet(head, c, w * 0.34, w * 2.6, {"heat": 1.0, "boil": 0.1, "point": 1.0}, Vector3(0, 0, w * 0.9))
 		"wave":
-			var sph := SphereMesh.new()
-			sph.radius = 0.5
-			sph.height = 1.0
-			_mesh(head, sph, hot, Vector3.ZERO, Vector3.ZERO).scale = Vector3(w * 2.6, w * 0.25, w * 0.5)
-			_mesh(head, sph, core, Vector3(0, 0, w * 0.1), Vector3.ZERO).scale = Vector3(w * 1.8, w * 0.12, w * 0.25)
+			var front := MeshInstance3D.new()
+			front.mesh = AttackFx.crescent(0.42)
+			front.material_override = AttackFx.streak_mat(c, rec.accent, true)
+			front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			front.position.z = -w * 1.1
+			front.scale = Vector3(w * 1.6, 1.0, w * 1.6)
+			head.add_child(front)
 		"claw":
 			var tip := PrismMesh.new()
 			tip.size = Vector3(w * 0.5, w * 0.7, w * 0.3)
@@ -2882,32 +2891,14 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			var spin := Spin.new()
 			spin.rate = 12.0
 			head.add_child(spin)
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = w * 0.55
-			cyl.bottom_radius = w * 0.55
-			cyl.height = w * 0.08
-			_mesh(spin, cyl, hot, Vector3.ZERO, Vector3.ZERO)
-			_mesh(spin, _box(Vector3(w * 1.2, w * 0.1, w * 0.12)), core, Vector3.ZERO, Vector3.ZERO)
+			_mesh(spin, AttackFx.front(false), AttackFx.streak_mat(c, rec.accent, false, true), Vector3.ZERO, Vector3(-90, 0, 0)) \
+					.scale = Vector3(w * 0.62, w * 0.62, w * 0.4)
+			ShotLook.comet(head, c, w * 0.4, w * 2.2, {"heat": 0.3, "boil": 0.8, "power": 0.6}, Vector3(0, 0, w * 0.45))
 		"star":
-			var spin := Spin.new()
-			spin.axis = Vector3(0, 0, 1)
-			spin.rate = 6.0
-			head.add_child(spin)
-			var sph := SphereMesh.new()
-			sph.radius = w * 0.25
-			sph.height = w * 0.5
-			_mesh(spin, sph, core, Vector3.ZERO, Vector3.ZERO)
-			for k in 4:
-				_mesh(spin, _box(Vector3(w * 0.08, w * 1.1, w * 0.08)), hot, Vector3.ZERO, Vector3(0, 0, k * 45.0))
+			ShotLook.comet(head, c, w * 0.42, w * 2.6, {"heat": 0.8, "boil": 0.9}, Vector3(0, 0, w * 0.5))
+			particles(head, {"tex": "star", "col": rec.accent, "amount": 3, "life": 0.25, "speed": 0.0, "size": w * 0.95, "spin": true})
 		_:  # orb
-			var sph := SphereMesh.new()
-			sph.radius = w * 0.45
-			sph.height = w * 0.9
-			_mesh(head, sph, hot, Vector3.ZERO, Vector3.ZERO)
-			var inner := SphereMesh.new()
-			inner.radius = w * 0.22
-			inner.height = w * 0.44
-			_mesh(head, inner, core, Vector3.ZERO, Vector3.ZERO)
+			ShotLook.comet(head, c, w * 0.62, w * 2.3, {"heat": 0.6, "boil": 0.8}, Vector3(0, 0, w * 0.62))
 
 
 static func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3) -> MeshInstance3D:

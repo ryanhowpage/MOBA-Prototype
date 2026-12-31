@@ -251,10 +251,10 @@ func _stands() -> void:
 func _bracket() -> void:
 	var page: Dictionary = _pages.upper_final_done
 	var won := EventFeed.winner(page, page.bracket.UF)
-	_check(won != "" and EventFeed.headline(page, "UF") == won + " reach the Grand Final", "the headline says what the win means")
+	_check(won != "" and EventFeed.headline(page, "UF") == won + " Reach The Grand Final", "the headline says what the win means")
 	_check(EventFeed.sides(page, "GF") == [won, ""], "the finalist is named before the other one is known")
 	_check(EventFeed.sides(page, "LF")[1] != "" and EventFeed.sides(page, "LF")[1] != won, "and who dropped down")
-	_check(EventFeed.headline(_pages.over, "GF").ends_with(" win Delta Cup"), "the cup has a winner")
+	_check(EventFeed.headline(_pages.over, "GF").ends_with(" Win Delta Cup"), "the cup has a winner")
 	for id in EventFeed.MATCHES:
 		if not StandingsBoard.PLACES.has(id) or not EventFeed.SLOTS.has(id) or not page.bracket.has(id):
 			_check(false, "%s has a card" % id)

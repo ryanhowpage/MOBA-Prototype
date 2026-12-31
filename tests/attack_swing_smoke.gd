@@ -109,6 +109,15 @@ func _in_skins(id: String, target: Champion) -> void:
 	u.queue_free()
 
 
+## Whether anything of the streak `mi` is still drawn.
+func _shown(mi: MeshInstance3D) -> bool:
+	var m := mi.material_override as ShaderMaterial
+	if m.shader == ShotLook.SHADER:
+		return float(m.get_shader_parameter("power")) > 0.0
+	var gone: Variant = m.get_shader_parameter("gone")
+	return gone == null or float(gone) < 1.0
+
+
 func _swing(id: String, target: Champion) -> String:
 	var u := _voyager(id, Game.TEAM_BLUE, Vector3.ZERO)
 	Game.player = u
@@ -134,7 +143,7 @@ func _swing(id: String, target: Champion) -> String:
 	var first := mi.transform
 	var far := 0.0
 	var until := Time.get_ticks_msec() + 5000
-	while is_instance_valid(mi) and (mi.material_override as StandardMaterial3D).albedo_color.a > 0.0 and Time.get_ticks_msec() < until:
+	while is_instance_valid(mi) and _shown(mi) and Time.get_ticks_msec() < until:
 		far = maxf(far, (mi.global_transform * mi.mesh.get_aabb()).end.dot(ahead) if style == "thrust" else 0.0)
 		if style == "bash":
 			far = maxf(far, mi.position.z)

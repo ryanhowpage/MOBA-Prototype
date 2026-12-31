@@ -123,7 +123,7 @@ func _show_rank(you: Dictionary, ranks: Array) -> void:
 	_pips.visible = not placed and not you.is_empty()
 	if placed:
 		_progress.ratio = RankedClient.step_progress(ranks, you)
-		_progress_text.text = "%d points to %s" % [ceili(RankedClient.points_to_next(ranks, you)), RankIcon.title(rank, int(you.step) - 1) if you.step > 1 else RankIcon.title(rank + 1, 3 if rank + 1 < ranks.size() - 1 else 0)] if _progress.visible else "The last rank. The ten highest ratings are on the board."
+		_progress_text.text = "%d Points To %s" % [ceili(RankedClient.points_to_next(ranks, you)), RankIcon.title(rank, int(you.step) - 1) if you.step > 1 else RankIcon.title(rank + 1, 3 if rank + 1 < ranks.size() - 1 else 0)] if _progress.visible else "The last rank. The ten highest ratings are on the board."
 	elif not you.is_empty():
 		var left := int(you.placements_left)
 		_progress_text.text = "%d placement match%s to go. Your rank shows after the last one." % [left, "" if left == 1 else "es"]
@@ -138,7 +138,7 @@ func _show_rank(you: Dictionary, ranks: Array) -> void:
 		_progress_text.text = ""
 	var matches := int(you.get("matches", 0))
 	var wins := int(you.get("wins", 0))
-	_record.text = "%d won, %d lost (%d%%)" % [wins, matches - wins, roundi(100.0 * wins / matches)] if matches > 0 else ""
+	_record.text = "%d Won, %d Lost (%d%%)" % [wins, matches - wins, roundi(100.0 * wins / matches)] if matches > 0 else ""
 	_show_ladder(ranks, rank)
 
 
@@ -156,7 +156,7 @@ func _show_ladder(ranks: Array, mine: int) -> void:
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(title)
 		var from := int(ranks[i].get("from", 0))
-		row.add_child(DarkRelay.label("%d and up" % from if from > 0 else "Under %d" % int(ranks[1].get("from", 0)), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		row.add_child(DarkRelay.label("%d And Up" % from if from > 0 else "Under %d" % int(ranks[1].get("from", 0)), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		_ladder.add_child(row)
 
 

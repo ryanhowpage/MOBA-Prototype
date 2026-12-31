@@ -309,7 +309,7 @@ func _fill_player() -> void:
 	_mvp.team_name = hud.team_name(int(r.team))
 	_mvp.title = str(feed.data.name) if feed.has_event() else "The Relay"
 	_mvp.under = hud.match_label()
-	_mvp.line = "In on %d of %s's %d kills" % [r.kills + r.assists, _mvp.team_name, kills] if kills > 0 else ""
+	_mvp.line = "In On %d Of %s's %d Kills" % [r.kills + r.assists, _mvp.team_name, kills] if kills > 0 else ""
 
 
 func _on_match_ended(_winner: int) -> void:

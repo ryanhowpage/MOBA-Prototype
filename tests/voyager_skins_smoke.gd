@@ -142,6 +142,11 @@ func _higher_tier(d: ChampionData, id: String) -> void:
 			m.set_form(f)
 		m.update_state(1.0 / 60.0, 3.0, 3.75, false, false)
 		var what := id if f == 1 else "%s form %d" % [id, f]
+		if id in ["sharkbite_deep_king", "sharkbite_bone_shark"]:
+			for prop in ["_shark", "_javelin", "_sling"]:
+				_check(not m.get(prop).has_meta("npc_sculpt"), "%s: no default sculpt on %s" % [what, prop])
+			_check(m.get("_wake").mesh != null and m.get("_fin_ring").get_meta("npc_sculpt", "") == "shark_fin",
+					"%s: keeps the wake and warning fin" % what)
 		_check(m.sculpted != null and m.form == f and (f == 1 or m.sculpted.body.mesh != first), "%s: its mesh is there and fits the model (tools/voyager_meshes/skin.sh)" % what)
 		if m.sculpted != null:
 			var mesh := m.sculpted.body.mesh as ArrayMesh

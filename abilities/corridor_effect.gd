@@ -179,6 +179,7 @@ func _build_visual() -> void:
 	var holder := Node3D.new()
 	add_child(holder)
 	holder.rotation.y = atan2(d.x, d.z)
+	FxLights.line(holder, col, len, width, 0.5, Vector3(0, 0, len * 0.5))
 	var kit := FxKit.for_rec(r)
 	if kit != null:
 		kit.dress(self, holder, r)

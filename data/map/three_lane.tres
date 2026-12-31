@@ -11,7 +11,7 @@
 
 [resource]
 script = ExtResource("1_layout")
-display_name = "Three lanes"
+display_name = "Three Lanes"
 map_half = 69.6
 floor_size = 264.0
 fountain = Vector2(-77.99, 77.99)

@@ -18,7 +18,8 @@ uniform float fade = 1.0;
 uniform vec4 team_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float hostile = 0.0;
 // What the zone does, drawn as the rim's pattern: 0 solid (damage),
-// 1 hazard dashes (hard crowd control), 2 dots (slow).
+// 1 hazard dashes (hard crowd control), 2 dots (slow), 3 a thin line with
+// small pluses along it (heals allies).
 uniform int rim_style = 0;
 
 float hash(vec2 p) {

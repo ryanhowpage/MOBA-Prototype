@@ -232,9 +232,9 @@ func _fill_rows(rows: Array, total: float) -> void:
 		line.add_child(name_l)
 		var hits := int(r.get("hits", 0))
 		var crits := int(r.get("crits", 0))
-		var sub := "%d hit%s" % [hits, "" if hits == 1 else "s"]
+		var sub := "%d Hit%s" % [hits, "" if hits == 1 else "s"]
 		if crits > 0:
-			sub += " · %d crit%s" % [crits, "" if crits == 1 else "s"]
+			sub += " · %d Crit%s" % [crits, "" if crits == 1 else "s"]
 		var support := float(r.get("heal", 0.0)) + float(r.get("shield", 0.0))
 		if support > 0.0:
 			sub += " · +%d" % roundi(support)

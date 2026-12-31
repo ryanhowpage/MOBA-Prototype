@@ -27,7 +27,7 @@ func recast(a: AbilityData, _point: Vector3) -> bool:
 	if out.is_empty():
 		return false
 	c.face_point(out[0].global_position)
-	call_back(out[0])
+	call_back(out[0], true)
 	return true
 
 
@@ -66,15 +66,16 @@ func settle(at: Vector3) -> void:
 		call_back(out[0])
 
 
-## Sends `z` home, hitting enemies on the way.
-func call_back(z: Drone) -> void:
+## Sends `z` home, hitting enemies on the way. `asked` when Kite called it: only
+## then does she beckon.
+func call_back(z: Drone, asked := false) -> void:
 	var q: AbilityData = c.abilities.Q
 	z.state = Drone.BACK
 	z.follow = null
 	z.volley = q
 	z.damage = AbilityRunner.scaled_damage(c, q) * q.num("recall_share")
 	z.left = 10.0
-	moment("recall", "Q", null, z.global_position)
+	moment("recall" if asked else "home", "Q", null, z.global_position)
 
 
 func _boost(a: AbilityData, point: Vector3, dir: Vector3) -> void:

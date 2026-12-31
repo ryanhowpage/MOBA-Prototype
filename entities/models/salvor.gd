@@ -208,13 +208,14 @@ func _death_extra(d: float) -> void:
 	var drop := ease01((d - 0.1) / 0.5)
 	# A floor point next to where he falls, carried into hand space through
 	# the fall itself so the hook lands on the ground, not in the air.
-	var floor_pt := Vector3(-0.66, 0.405, 0.5 + 0.3 * drop)
-	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
+	var clearance := 0.668 if skin_id == "salvor_magnet_fisher" else 0.405
+	var floor_pt := Vector3(-0.66, clearance, 0.5 + 0.3 * drop)
+	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, -_floor_lift(d), position.z))
 	floor_pt = ground * floor_pt
 	var hand_world := transform * _hand_tf()
 	var rest := Vector3(0.0, -0.075, 0.24)
 	var cargo := (hand_world * rest).lerp(floor_pt, drop)
-	cargo.y = maxf(cargo.y, 0.405)
+	cargo.y = maxf(cargo.y, clearance - _floor_lift(d))
 	_set_hook(hand_world.affine_inverse() * cargo)
 	_hook.basis = Basis.IDENTITY.slerp(hand_world.basis.orthonormalized().inverse(), drop)
 	_scale.rotation *= 1.0 - drop

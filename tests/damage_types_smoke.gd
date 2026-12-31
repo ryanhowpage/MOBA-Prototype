@@ -126,7 +126,7 @@ func _check_data() -> void:
 	_check(Shop.get_item("insulated_greaves").unique_group == "boots", "Insulated Thrusters are boots")
 	_check(Shop.builds_into("faraday_weave").size() >= 4, "Faraday Weave builds into %d items" % Shop.builds_into("faraday_weave").size())
 	var fe := Shop.get_item("fracture_emitter")
-	_check(fe.energy_pen > 0.0 and fe.armor_pen == 0.0 and fe.stat_text().contains("energy pen"), "Fracture Emitter gives energy pen, not armor pen")
+	_check(fe.energy_pen > 0.0 and fe.armor_pen == 0.0 and fe.stat_text().contains("Energy Pen"), "Fracture Emitter gives energy pen, not armor pen")
 	var adjusted := ["iron_buckler", "last_stand_aegis", "interceptor_harness", "hardlight_cocoon"]
 	var with_er := adjusted.filter(func(id): return Shop.get_item(id).energy_resist > 0.0)
 	_check(with_er.size() == adjusted.size(), "defensive items with armor also give energy resist: %s" % str(with_er))

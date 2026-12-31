@@ -137,14 +137,26 @@ func flux_look(z: CoronaKit.Flux, rec: Dictionary, _delta: float) -> void:
 	z.get_meta("floor").set_shader_parameter("intensity", lerpf(0.35, 1.0, 1.0 - z.left / z.total))
 
 
-## Afterglow on an enemy Voyager: a small sun over their head and loops of
-## plasma round them, until the next ability sets it off.
+## Afterglow on an enemy Voyager: a small sun circling them at the chest and
+## loops of plasma round them, until the next ability sets it off.
 func glow_look(root: Node3D, life: float, sc: float, rec: Dictionary) -> void:
-	OrbFx.hang(root, OrbFx.SUN, star(rec), [[Vector3(0, 3.4, 0) * sc, 0.2 * sc, 0.0]], life, {"dawn": 0.2, "boil": 2.4})
+	OrbFx.hang(glow_seat(root, sc), OrbFx.SUN, star(rec), [[Vector3.ZERO, 0.2 * sc, 0.0]], life, {"dawn": 0.2, "boil": 2.4})
 	var turns := []
 	for i in 3:
 		turns.append([Transform3D(Basis(Vector3.UP, TAU * i / 3.0) * Basis.from_scale(Vector3(1.0, 1.9, 1.0) * sc * 0.72), Vector3(0, 0.1, 0)), 0.06 * i, 0.15])
 	StrandFx.up(root, field_line(), star(rec), turns, life, {"spin": 1.6, "beads": 2.0, "bead_speed": 1.5, "taper": 0.3, "draw_time": 0.25})
+
+
+## Where Afterglow's little star hangs: it goes round them at the chest, well
+## under the health bar.
+func glow_seat(root: Node3D, sc: float) -> Node3D:
+	var turn := AbilityFx.Spin.new()
+	turn.rate = 1.9
+	root.add_child(turn)
+	var seat := Node3D.new()
+	seat.position = Vector3(0.95, 1.05, 0) * sc
+	turn.add_child(seat)
+	return seat
 
 
 func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:

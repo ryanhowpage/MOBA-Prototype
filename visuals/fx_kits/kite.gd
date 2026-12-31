@@ -155,7 +155,7 @@ func thrust_colors(_rec: Dictionary) -> Array:
 
 
 func moment(what: String, _ev: Dictionary, _u, _target, root: Node3D, rec: Dictionary) -> void:
-	if what != "recall":
+	if what != "recall" and what != "home":
 		return
 	# It drops its load of light and turns for home.
 	StrandFx.up(root, StrandFx.hoop(), drone_light(rec), [[Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(0, HIGH, 0)), 0.0, 0.2]], 0.35, {"taper": 0.0, "swell": Vector2(0.3, 1.0)})

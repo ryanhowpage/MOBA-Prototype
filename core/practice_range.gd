@@ -84,6 +84,7 @@ func _start_match() -> void:
 	if not await loading.step(30, "Building Arena"):
 		return
 	_build_arena()
+	FxLights.mark_ground(self)
 	if not await loading.step(54, "Preparing Training Dummies"):
 		return
 

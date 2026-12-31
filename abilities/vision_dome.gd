@@ -225,6 +225,8 @@ func _build_visual() -> void:
 	var m := AbilityFx.ground_decal(holder, Vector3.ZERO, rec, radius, tc, rec.ground if rec.ground != "" else "rings")
 	AbilityFx.mark_zone(m, team, ability)
 	m.set_shader_parameter("spin", 0.4 if conceal else 1.2)
+	if not conceal:
+		FxLights.glow(_root, rec.color, radius, 0.5)
 	# A Voyager's own effects draw what stands in it; the ground's team band
 	# and the rim stay, so everyone sees where it ends and whose it is.
 	var kit := FxKit.for_rec(rec)

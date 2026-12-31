@@ -120,15 +120,12 @@ func _build_bolt() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	var stage := maxi(ramp_stage, 0)
-	var r := 0.12 + 0.05 * stage
-	var hot := color.lerp(Color(1.0, 0.95, 0.85), 0.3 * stage)
-	_add_part(_shot_mesh("bolt", func(): return _sphere(0.11)), _shot_mat("slug%d" % stage, hot, 2.4 + 0.6 * stage),
-		Vector3.ZERO, Vector3(1, 1, 2.4) * (r / 0.11))
-	_add_part(_shot_mesh("core", func(): return _sphere(0.06)), _shot_mat("core", Color(1, 1, 1), 3.0),
-		Vector3(0, 0, -0.1 * r / 0.11), Vector3(1, 1, 1.6) * (r / 0.11))
+	var hot := color.lerp(Color(1.0, 0.95, 0.85), 0.12 * stage)
+	_comet(hot, 0.20 + 0.06 * stage, 1.25 + 0.40 * stage, {"heat": 0.35 + 0.2 * stage, "power": 1.0 + 0.12 * stage, "boil": 0.8 + 0.15 * stage},
+		0.2 + 0.05 * stage)
 	if AbilityFx.enabled():
-		AbilityFx.particles(_visual, {"pos": Vector3(0, 0, 0.15), "col": Color(hot.lightened(0.2), 0.9), "amount": 8 + 6 * stage,
-			"life": 0.22 + 0.04 * stage, "speed": 0.4, "spread": 30.0, "dir": Vector3(0, 0, 1), "size": minf(0.08 + 0.03 * stage, 0.2),
+		AbilityFx.particles(_visual, {"pos": Vector3(0, 0, 0.3), "col": Color(hot.lightened(0.2), 0.9), "amount": 5 + 4 * stage,
+			"life": 0.26 + 0.04 * stage, "speed": 1.1 + 0.3 * stage, "spread": 55.0, "dir": Vector3(0, 0, 1), "size": minf(0.05 + 0.012 * stage, 0.2),
 			"tex": "spark", "world": true})
 
 
@@ -143,19 +140,17 @@ var _visual: Node3D = null
 var _start_dist := -1.0
 ## Height of the cannon shell's lob at mid-flight, in meters.
 const SHELL_ARC := 0.9
-## Shared meshes and materials for minion shots, keyed by look and color.
+## Shared mesh and paint of the cannon's shell.
 static var _shot_cache := {}
 
 
-## A caster's bolt (a stretched team-color dart with a white core) or a
-## cannon's shell (a dark slug with a glowing team band and a hot tail).
-## Built along -Z; the shot turns to face where it flies.
+## A caster's bolt (a comet in its team's color) or a cannon's shell (a dark
+## slug burning in one). Built along -Z; the shot turns to face where it flies.
 func _build_minion_shot() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	if _look == "caster":
-		_add_part(_shot_mesh("bolt", func(): return _sphere(0.11)), _shot_mat("bolt", color, 3.5), Vector3.ZERO, Vector3(1, 1, 2.6))
-		_add_part(_shot_mesh("core", func(): return _sphere(0.06)), _shot_mat("core", Color(1, 1, 1), 4.0), Vector3(0, 0, -0.08), Vector3(1, 1, 1.8))
+		_comet(color, 0.17, 0.95, {"heat": 0.45, "boil": 0.7}, 0.22)
 	else:
 		if not _shot_cache.has("shell"):
 			# Lit Hull: the minions' fleet paint with an ink edge.
@@ -169,16 +164,13 @@ func _build_minion_shot() -> void:
 			cap.radial_segments = 10
 			cap.rings = 2
 			return cap)
-		var band_mesh := _shot_mesh("band_mesh", func():
-			var band := TorusMesh.new()
-			band.inner_radius = 0.12
-			band.outer_radius = 0.16
-			band.rings = 12
-			band.ring_segments = 6
-			return band)
 		_add_part(shell_mesh, _shot_cache["shell"], Vector3.ZERO, Vector3.ONE, Vector3(90, 0, 0))
-		_add_part(band_mesh, _shot_mat("band", color, 3.0), Vector3(0, 0, -0.06), Vector3.ONE, Vector3(90, 0, 0))
-		_add_part(_shot_mesh("tail", func(): return _sphere(0.12)), _shot_mat("tail", color.lightened(0.35), 4.0), Vector3(0, 0, 0.26), Vector3(0.8, 0.8, 1.8))
+		_comet(color, 0.36, 1.5, {"heat": 0.55, "boil": 1.3, "power": 1.1}, 0.36)
+
+
+## A comet in `c` that flies with the shot, its nose `ahead` meters in front.
+func _comet(c: Color, half: float, long: float, look: Dictionary, ahead: float) -> void:
+	ShotLook.comet(_visual, c, half, long, look, Vector3(0, 0, -ahead)).rotation.y = PI
 
 
 func _add_part(mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot_deg := Vector3.ZERO) -> void:
@@ -192,26 +184,10 @@ func _add_part(mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot_
 	_visual.add_child(mi)
 
 
-static func _sphere(r: float) -> SphereMesh:
-	var sp := SphereMesh.new()
-	sp.radius = r
-	sp.height = r * 2.0
-	sp.radial_segments = 10
-	sp.rings = 5
-	return sp
-
-
 static func _shot_mesh(key: String, make: Callable) -> Mesh:
 	if not _shot_cache.has(key):
 		_shot_cache[key] = make.call()
 	return _shot_cache[key]
-
-
-static func _shot_mat(key: String, c: Color, energy: float) -> Material:
-	var k := "%s:%s" % [key, c.to_html()]
-	if not _shot_cache.has(k):
-		_shot_cache[k] = DarkRelay.glow_mat(c, energy)
-	return _shot_cache[k]
 
 
 ## Turns the minion shot along its flight and lifts the cannon's shell on

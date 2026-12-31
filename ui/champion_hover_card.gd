@@ -17,7 +17,7 @@ const COL_KEY_OFF := DarkRelay.TEXT_3
 
 var preview: ChampionPreview
 ## How to step through the abilities, shown at the bottom of the card.
-var hint := "Scroll to see each ability"
+var hint := "Scroll To See Each Ability"
 var _data: ChampionData
 var _anchor_rect: Rect2
 ## Index into _entries() of the ability on show. Kept when the hover moves to
@@ -109,7 +109,7 @@ func show_for(data: ChampionData, anchor: Rect2) -> void:
 		_name.text = data.display_name
 		_new_row.visible = NewContent.is_new_voyager(data)
 		_class.text = "%s · %s" % [data.class_and_style(), data.faction] if data.title == "" \
-			else "%s · %s · %s" % [data.title.capitalize(), data.class_and_style(), data.faction]
+			else "%s · %s · %s" % [data.title, data.class_and_style(), data.faction]
 		_blurb.text = data.description
 		var sb := DarkRelay.panel_style(Color(data.color_tint, 0.9), 2)
 		sb.bg_color = DarkRelay.HULL.darkened(0.25)
@@ -176,7 +176,7 @@ func _draw_ability() -> void:
 	var e = entries[_slot]
 	if e is AbilityData:
 		var a: AbilityData = e
-		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (ultimate)" if a.key == "R" else ""]
+		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (Ultimate)" if a.key == "R" else ""]
 		_ability_body.text = AbilityText.effect(a)
 		_ability_cost.text = AbilityText.cost_text(a)
 	else:

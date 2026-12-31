@@ -531,6 +531,7 @@ func _build_visual() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_root.visible = _up or delay <= 0.0
+	FxLights.glow(_root, _col, radius, 0.5)
 	var kit := FxKit.for_rec(rec)
 	if kit != null and kit.dress(self, _root, rec):
 		return

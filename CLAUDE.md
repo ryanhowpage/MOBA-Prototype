@@ -30,12 +30,18 @@ file holds the rules every contributor, human or agent, follows in the code.
   capital letter, short words included: "Quit To Desktop", "Open The Replays
   Folder", "Add To Build". This covers Button, CheckBox, CheckButton and
   dropdown (OptionButton) text, labels set in code or scenes, and data names
-  that show on buttons (talents, stat choices, build names). Body text,
-  tooltips and status lines elsewhere stay in normal sentence case. The main
+  that show on buttons (talents, stat choices, build names). Headings, captions,
+  stat names and stat lines ("+20% Attack Speed"), counts ("3 Of 10 Ready"),
+  unit and camp names, Voyager titles, key hints and the few-word reasons beside a
+  button ("Not Enough Gold") follow the same rule. Units
+  (s, m, g) and "vs" stay lowercase. Full sentences (tooltip and ability text,
+  status lines, instructions) stay in normal sentence case. Announcements in
+  the feed and chat use `KillFeed.title_case`, which keeps short words lowercase. The main
   menu goes further: everything on it is Title Case (captions, tooltips, text
   box hints, status and error lines, key art captions, the version line).
   `tests/button_title_case_smoke.tscn` scans the code and opens the menus to
-  check it; run it when you add or rename a button or main menu text.
+  check it; run it when you add or rename a button or main menu text, and
+  `tests/label_title_case_smoke.tscn` for any other label.
 - **Positionless.** No role select, no role-locked items, spells or economy. Never
   write code that assumes a champion is a "support", "jungler" or "carry".
   Champion *classes* (engage, warden, enchanter, mage, marksman, fighter, tank,
@@ -127,7 +133,7 @@ say which shared files you touched and why.
   each champion's colors in its own hue. Ground zones get a team band from
   `AbilityFx.mark_zone` (thin for allies, thick with teeth for enemies) and
   a rim for what they do (hazard dashes for hard crowd control, dots for
-  slows, solid for damage); skillshots get a team halo and a ground streak. A
+  slows, solid for damage, thin green with pluses for healing); skillshots get a wake in the team's color and a ground streak. A
   Voyager's card color (`color_tint`) matches its spell hue, and its
   `color_mark` pattern must differ from every other Voyager in the same hue
   family; `tests/voyager_colors_smoke.gd` checks both. Status

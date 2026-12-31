@@ -3,12 +3,12 @@ story roles and one-line lore updates. Backstories come from backstories_*.py.""
 
 STORY_ROLES = {
 	"astronaut": "Narrator",
-	"cordon": "Main character",
-	"flashpoint": "Main character",
-	"beepis": "Main character",
-	"lumen": "Main character",
-	"null": "Main character",
-	"strafe": "The free agent",
+	"cordon": "Main Character",
+	"flashpoint": "Main Character",
+	"beepis": "Main Character",
+	"lumen": "Main Character",
+	"null": "Main Character",
+	"strafe": "The Free Agent",
 }
 
 LORE = {

@@ -204,7 +204,7 @@ static func moorings_of(caster) -> Array:
 ## an allied Voyager or tower within ALLY_SNAP of it, else the own Mooring
 ## whose sight radius holds it (Lagrange then lands at `point`), else the
 ## allied Voyager, allied tower or own Mooring nearest it. Never the caster,
-## dead allies, recalling allies, allies in the fountain or in the Relay gate
+## dead allies, recalling allies, allies in the fountain or in the Relay Gate
 ## arena. Null when there is none.
 static func orbit_target(caster, point: Vector3):
 	var best = null

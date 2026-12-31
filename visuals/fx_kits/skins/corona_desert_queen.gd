@@ -130,10 +130,10 @@ func star(_rec: Dictionary) -> Array:
 	return Desert.SUN
 
 
-## Afterglow: a gold sun disc turns over them while they glow.
+## Afterglow: a gold sun disc circles them while they glow.
 func glow_look(root: Node3D, life: float, sc: float, _rec: Dictionary) -> void:
-	PropFx.play(root, Desert.sun(), 1, life, 4.0, func(_i: int, t: float) -> Transform3D:
-		return Transform3D(Basis(Vector3.UP, t * 1.8) * Basis.from_scale(Vector3.ONE * maxf(0.34 * sc * PropFx.pop(t, life), 0.001)), Vector3(0, 3.4, 0) * sc), SHINE)
+	PropFx.play(glow_seat(root, sc), Desert.sun(), 1, life, 4.0, func(_i: int, t: float) -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, t * 1.8) * Basis.from_scale(Vector3.ONE * maxf(0.34 * sc * PropFx.pop(t, life), 0.001)), Vector3.ZERO), SHINE)
 	var bands := []
 	for i in 2:
 		bands.append([Transform3D(Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(0.78, 1.8, 0.78) * sc), Vector3(0, 0.05, 0)), 0.05 * i, 0.16])

@@ -65,9 +65,14 @@ func _pose(_delta: float) -> void:
 	if time == 0.0:
 		return
 
-	var hit := ease01(attack_kick / 0.86)
+	# A spent driver hangs longer after contact. Keep the hit on release.
+	var spent := 0.0
+	if not dying and act == "break" and act_t < 2.0:
+		spent = ease01(act_t / 0.12) * (1.0 - ease01((act_t - 1.72) / 0.28))
+	var swing := lerpf(attack_kick, attack_kick * (2.0 - attack_kick), spent)
+	var hit := ease01(swing / 0.86)
 	var load_arm := windup_blend * (1.0 - ease01(attack_kick / 0.38))
-	var follow := sin(PI * ease01((0.91 - attack_kick) / 0.62))
+	var follow := sin(PI * ease01((0.91 - swing) / 0.62))
 	var t := cast_t()
 	var drive := ease01(t / 0.19) * cast_env()
 	var calm := (1.0 - hit) * (1.0 - load_arm) * (1.0 - drive)
@@ -97,7 +102,7 @@ func _pose(_delta: float) -> void:
 	torso.rotation.y -= 0.24 * load_arm
 	# Plant the right boot under the advancing shoulder. The rear leg
 	# swings back by the hip travel so its foot stays under the start.
-	var plant := hit * (0.6 + 0.4 * attack_kick) * (1.0 - move_blend) * (1.0 - cast_env())
+	var plant := hit * (0.6 + 0.4 * swing) * (1.0 - move_blend) * (1.0 - cast_env())
 	hips.position.z += 0.4 * plant
 	hips.position.y -= 0.05 * plant
 	leg_l.rotation.x += asin(0.4 * plant / hip_height)
@@ -175,6 +180,26 @@ func _pose(_delta: float) -> void:
 			torso.rotation.y += 0.16 * slam
 			_apron.rotation.x -= 0.23 * lift + 0.19 * settle
 			piston += 3.0 * slam + 6.0 * pump
+	if spent > 0.0:
+		# The shoulders and back slump together. The heavy end dips last.
+		var sag := spent * calm
+		var drop := sag * (1.0 - ease01((act_t - 0.24) / 0.36))
+		torso.rotation.x += 0.09 * sag + 0.33 * drop
+		head.rotation.x += 0.22 * drop
+		_arm(arm_l, Vector3(-0.36, 0.0, 0.24), sag)
+		arm_r.rotation.x += 0.26 * sag + 0.54 * drop
+		_driver.rotation.x += 0.41 * drop * ease01((act_t - 0.08) / 0.15)
+		_apron.rotation.x -= 0.16 * drop
+	if not dying and act == "nail" and cast_key == "W" and act_t < 0.3:
+		# Come straight off the trailing shoulder and drive the die down.
+		var blow := ease01(act_t / 0.095) * (1.0 - ease01((act_t - 0.14) / 0.16))
+		var rebound := sin(PI * ease01((act_t - 0.095) / 0.13))
+		torso.rotation = torso.rotation.lerp(Vector3(0.48 - 0.13 * rebound, 0.28, -0.11), blow)
+		head.rotation = head.rotation.lerp(Vector3(-0.16, -0.25, 0), blow)
+		_arm(arm_r, Vector3(-1.09 - 0.34 * rebound, -0.16, -0.1), blow)
+		_arm(arm_l, Vector3(0.62, 0, 0.72), blow)
+		_driver.rotation = _driver.rotation.lerp(Vector3(0.26 - 0.21 * rebound, 0, 0), blow)
+		_apron.rotation.x -= 0.22 * blow
 	_piston_mat.emission_energy_multiplier = piston
 
 

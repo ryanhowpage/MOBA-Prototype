@@ -123,8 +123,26 @@ func _pose(delta: float) -> void:
 	if not dying:
 		_kneel = move_toward(_kneel, 1.0 - smoothstep(0.0, 1.5, gait_speed), delta / KNEEL_TIME)
 	var kneel := ease01(_kneel)
-	if cast_key == "E" and cast_pulse > 0.0:  # Hair Trigger pops up out of it
-		kneel *= 1.0 - ease01(cast_t() / 0.19) * cast_env()
+	var depth := 0.0
+	if time > 0.0 and not dying:
+		var rising := act == "up" and act_t < 0.4
+		var elapsed := act_t
+		# Online the replicated state can arrive ahead of the moment.
+		if kit is VesperKit and kit.state == VesperKit.GETTING_UP and not rising:
+			rising = true
+			elapsed = cast_t() * cast_len
+		if rising:
+			# A second press can reverse the descent before the elbows land.
+			var start := clampf((hold_t - elapsed) / 0.4, 0.0, 1.0)
+			depth = start * (1.0 - elapsed / 0.4)
+			_kneel = 1.0 - ease01((elapsed - 0.21) / 0.19)
+			kneel = _kneel
+		elif hold == "prone" and hold_w > 0.0:
+			depth = minf(hold_t / 0.4, 1.0) * hold_w
+		elif cast_key == "E" and cast_pulse > 0.0 and kit == null and act != "up":
+			# A standalone cast preview has no kit to maintain the hold.
+			depth = ease01(cast_t() / 0.55) * cast_env()
+		kneel = lerpf(kneel, 1.0, ease01(depth / 0.32))
 	_fold(kneel)
 	# Load the front knee, then let the chest take the kick. Keep the
 	# barrel clear of the ground as the hips pass through the crouch.
@@ -163,12 +181,59 @@ func _pose(delta: float) -> void:
 	_mine.scale = Vector3.ONE
 	var blink_rate := 1.2
 	_left_hold = 1.0
-	if cast_pulse > 0.0:
+	if cast_pulse > 0.0 and cast_key != "E":
 		blink_rate = _cast_pose()
+	if depth > 0.0:
+		_prone(depth)
 	hold_gun()
 	var blink := 1.0 if fmod(time * blink_rate, 1.0) < 0.2 else 0.2
 	_mine_mat.emission_energy_multiplier = 3.0 * blink
 	_mine.visible = move_blend < 0.5 or (cast_key == "W" and cast_pulse > 0.0)
+
+
+## Tuck the leading boot back, brace on the forearms, then slide the
+## legs out behind. Work in model space so breathing never tips the barrel.
+func _prone(depth: float) -> void:
+	var tuck := ease01((depth - 0.12) / 0.36)
+	var plant := ease01((depth - 0.18) / 0.58)
+	var flat := ease01((depth - 0.46) / 0.54)
+	var recoil := ease01((1.0 - attack_kick) / 0.24) * ease01(attack_kick / 0.76)
+	var breath := sin(time * 1.7) * flat
+	var thigh := 1.32 * flat
+	var shin := 1.53 + 0.035 * flat
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.0, tuck) + thigh
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.0, tuck) + thigh
+	leg_l.rotation.z = 0.21 * flat
+	leg_r.rotation.z = -0.28 * flat
+	# As the front thigh swings under her, fold its shin far enough
+	# to keep the boot above the floor.
+	var floor_y := lerpf(hips.position.y, 0.09 + THIGH * cos(thigh), tuck)
+	var bend := acos(clampf((floor_y - 0.08 - THIGH * cos(leg_l.rotation.x)) / (LEG - THIGH), 0.0, 1.0))
+	_knee_l.rotation.x = maxf(lerpf(_knee_l.rotation.x, shin - thigh, tuck), bend - leg_l.rotation.x)
+	_knee_r.rotation.x = lerpf(_knee_r.rotation.x, shin - thigh, tuck)
+	_foot_r.rotation.x = lerpf(_foot_r.rotation.x, 0.0, flat)
+	hips.position.y = floor_y
+	hips.position.z -= 0.31 * flat + 0.042 * recoil * plant
+	hips.rotation = hips.rotation.lerp(Vector3.ZERO, plant)
+	torso.rotation = torso.rotation.lerp(Vector3(0.96 + 0.29 * flat - 0.024 * breath,
+			0.0, -0.065), plant)
+	head.rotation = head.rotation.lerp(Vector3(-0.89 - 0.22 * flat, -0.09, 0.15), plant)
+	# The shared recoil layer pitches the chest after _pose. Anticipate
+	# that pitch at the mount so the bipod stays down during shots.
+	var pitch := 0.12 * attack_kick
+	if cast_pulse > 0.0:
+		pitch += 0.14 * 0.8 * sin(PI * clampf(cast_t() / 0.4, 0.0, 1.0))
+	var chest := hips.transform * Transform3D(Basis.from_euler(torso.rotation - Vector3(pitch, 0, 0)), torso.position)
+	var mount := Vector3(-0.10, 0.62, hips.position.z + 0.765 - 0.032 * recoil)
+	var carry := chest * _gun.transform
+	var level := ease01(depth / 0.21)
+	carry.basis = carry.basis.slerp(Basis.IDENTITY, level)
+	carry.origin = carry.origin.lerp(mount, plant)
+	carry.origin.y = maxf(carry.origin.y, 0.62)
+	_gun.transform = chest.affine_inverse() * carry
+	_bipod.rotation.x = lerpf(_bipod.rotation.x, 0.0, plant)
+	_scarf.rotation.x = lerpf(_scarf.rotation.x, 0.19 + 0.18 * recoil, flat)
+	_antenna.rotation.x += plant * (0.31 * sin(PI * flat) + 0.16 * recoil)
 
 
 ## Folds the legs into the kneel by `k` (0 standing, 1 down on one knee).
@@ -248,21 +313,6 @@ func _cast_pose() -> float:
 			else:
 				_mine.scale *= 0.01 + 0.99 * replace
 			return 8.0
-		"E":
-			# Hair Trigger: pops up out of the kneel with the cannon snapped
-			# upright at port arms, bipod folded, the charge line strobing.
-			var pop := ease01(t / 0.19)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.35, pop * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.25, pop * w)
-			torso.rotation.x -= 0.15 * pop * w
-			_gun.rotation.x = lerpf(_gun.rotation.x, -1.07 + 0.09 * sin(10.0 * t), pop * w)
-			_gun.rotation.z -= 0.52 * pop * w
-			torso.rotation.z += 0.24 * pop * w
-			_gun.position = _gun.position.lerp(Vector3(-0.05, 0.45, 0.18), pop * w)
-			_bipod.rotation.x = lerpf(_bipod.rotation.x, -1.3, pop * w)
-			head.rotation.y += sin(t * 10.0) * 0.34 * pop * w
-			_charge_mat.emission_energy_multiplier += 5.0 * float(fmod(time * 10.0, 1.0) < 0.5) * w
-			return 3.0
 		"R":
 			# Orbital Lance: stays braced on her knee, swings the cannon up at the sky and
 			# fires the uplink (big kick, bipod snapped open), then tracks the
@@ -311,7 +361,7 @@ func _death_extra(d: float) -> void:
 	position.y += maxf(0.0, 0.08 - minf(left.y, right.y))
 	# Let the stock slip outwards before the barrel hits the floor. Express
 	# the landing in the ground frame so the gun stops following her fall.
-	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
+	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, -_floor_lift(d), position.z))
 	var shoulder := transform * hips.transform * torso.transform
 	var slip := ease01((d - 0.16) / 0.48)
 	var bounce := sin(PI * clampf((d - 0.7) / 0.13, 0.0, 1.0))
@@ -320,7 +370,7 @@ func _death_extra(d: float) -> void:
 	var socket := Vector3(-0.12, -0.11, -0.10)
 	var anchor := _gun.transform * socket
 	var rest := Transform3D(Basis.from_euler(Vector3(-0.035 * bounce, -0.5, 1.48)),
-			Vector3(-0.36, 0.145 + 0.05 * bounce, -0.74))
+			Vector3(-0.36, 0.328 + 0.05 * bounce, -0.74))
 	var target := shoulder.affine_inverse() * ground * rest
 	# The inverse shoulder transform carries the inverse model scale.
 	var turn := _gun.basis.get_rotation_quaternion().slerp(target.basis.get_rotation_quaternion(), slip)

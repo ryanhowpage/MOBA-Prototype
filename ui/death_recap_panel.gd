@@ -142,9 +142,9 @@ func _draw_strip() -> void:
 	var x := PAD + 58.0 + 12.0
 	draw_string(font, Vector2(x, 28), "Killed By", HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	_fit(DarkRelay.display_font(true), Vector2(x, 51), by[0], 156, DarkRelay.FS_TITLE, col)
-	var sub := "%s damage" % commas(recap.total)
+	var sub := "%s Damage" % commas(recap.total)
 	if not killer.is_empty() and killer.total < recap.total:
-		sub = "%s of %s damage" % [commas(killer.total), commas(recap.total)]
+		sub = "%s Of %s Damage" % [commas(killer.total), commas(recap.total)]
 	_fit(font, Vector2(x, 71), sub, 156, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	x += 166.0
 	# The killer's own hits; everyone else's are in the full recap.
@@ -170,9 +170,9 @@ func _draw_full() -> void:
 	var title := DarkRelay.display_font(true)
 	draw_string(title, Vector2(PAD, 30), "Death Recap", HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_TITLE, DarkRelay.SIGNAL)
 	var after := PAD + title.get_string_size("Death Recap", HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_TITLE).x + 12.0
-	var sum := "%s damage" % commas(recap.total)
+	var sum := "%s Damage" % commas(recap.total)
 	if recap.seconds >= 0.1:
-		sum += " in %.1f s" % recap.seconds
+		sum += " In %.1f s" % recap.seconds
 	draw_string(DarkRelay.ui_font(), Vector2(after, 28), sum, HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	var most := 1
 	for r in recap.rows:

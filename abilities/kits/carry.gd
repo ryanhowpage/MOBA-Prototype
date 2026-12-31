@@ -40,6 +40,9 @@ var max_jump := INF
 var on_end := Callable()
 ## PATH and TUNNEL: the points to pass through, in order, over `total` seconds.
 var path := PackedVector3Array()
+## TUNNEL: the first seconds, in which they dive in where they stand: in sight,
+## but already out of reach. Part of `total`.
+var dive := 0.0
 var _host_at := Vector3.ZERO
 var _done := false
 
@@ -98,13 +101,15 @@ static func walk(who: Champion, by, points: PackedVector3Array, seconds: float) 
 	return k
 
 
-## Sends `who` through `points` over `seconds`, out of sight and out of reach.
-static func tunnel(who: Champion, points: PackedVector3Array, seconds: float) -> Carry:
+## Sends `who` through `points` over `seconds`, out of reach, and out of sight
+## after `dive_time`.
+static func tunnel(who: Champion, points: PackedVector3Array, seconds: float, dive_time := 0.0) -> Carry:
 	if points.size() < 2:
 		return null
 	var k := start(who, who, TUNNEL, seconds)
 	if k != null:
 		k.path = points
+		k.dive = dive_time
 	return k
 
 
@@ -131,6 +136,11 @@ func hides() -> bool:
 	return mode == INSIDE or mode == TUNNEL
 
 
+## Still on the way in, with the body in sight.
+func diving() -> bool:
+	return total - left < dive
+
+
 func can_leave() -> bool:
 	return leave_after >= 0.0 and total - left >= leave_after
 
@@ -142,7 +152,7 @@ func lets_in(src) -> bool:
 
 func seat_point() -> Vector3:
 	if has_path():
-		var at := (1.0 - left / total) * (path.size() - 1)
+		var at := clampf(1.0 - left / (total - dive), 0.0, 1.0) * (path.size() - 1)
 		var i := mini(int(at), path.size() - 2)
 		return path[i].lerp(path[i + 1], at - i)
 	# A host against the map's edge can turn its wing side out over it.
@@ -207,7 +217,10 @@ func finish(reason := "") -> void:
 # ------------------------------------------------------------------ online
 
 func describe(id_of: Callable, host_seen: bool) -> Array:
-	return [id_of.call(host) if host_seen and is_instance_valid(host) else 0, mode, snappedf(left, 0.01), snappedf(total, 0.01), can_leave()]
+	var row := [id_of.call(host) if host_seen and is_instance_valid(host) else 0, mode, snappedf(left, 0.01), snappedf(total, 0.01), can_leave()]
+	if dive > 0.0:
+		row.append(dive)
+	return row
 
 
 ## A client's copy: it only answers locks(), can_leave() and the timer.
@@ -219,5 +232,6 @@ static func from_row(who: Champion, row: Array, unit_of: Callable) -> Carry:
 	k.left = row[2]
 	k.total = row[3]
 	k.leave_after = 0.0 if row[4] else -1.0
+	k.dive = row[5] if row.size() > 5 else 0.0
 	k._done = true
 	return k

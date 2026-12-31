@@ -161,6 +161,26 @@ func _pose(_delta: float) -> void:
 				slit += 6.0 * w
 				wisp_a = 0.35 + 0.5 * w
 				wisp_pull = screw * w
+	if time > 0.0 and not dying and act == "follow" and act_t < 0.3:
+		# Already through the door: lead with the blade, plant, then draw
+		# the trailing foot and cloth through after the shoulders.
+		var guard := 1.0 - ease01((act_t - 0.115) / 0.185)
+		var land := ease01(act_t / 0.095)
+		var plant := sin(PI * ease01(act_t / 0.26)) * (1.0 - move_blend)
+		hips.scale = hips.scale.lerp(Vector3.ONE, guard)
+		hips.position.y = lerpf(hips.position.y, hip_height, guard)
+		hips.position.z += 0.16 * plant
+		leg_l.rotation.x += 0.32 * plant
+		leg_r.rotation.x -= 0.36 * (1.0 - land) * (1.0 - move_blend)
+		leg_r.position.y += 0.09 * (1.0 - land) * (1.0 - move_blend)
+		torso.rotation = torso.rotation.lerp(Vector3(0.16 + 0.26 * land, 0.53, -0.14), guard)
+		head.rotation.y -= 0.46 * guard
+		_arm(arm_r, Vector3(-2.72 + 0.31 * land, -0.34, -0.18), guard)
+		_arm(arm_l, Vector3(0.71, 0.0, 0.64), guard)
+		_blade.rotation.x = lerpf(_blade.rotation.x, -0.48, guard)
+		_tail_l.rotation.x += 0.87 * guard
+		_tail_r.rotation.x += 1.13 * guard
+		_tags.rotation.z -= 0.46 * plant
 	_slit_mat.emission_energy_multiplier = slit
 	_wisp_mat.albedo_color.a = wisp_a
 	for i in _wisps.size():
@@ -174,14 +194,19 @@ func _pose(_delta: float) -> void:
 			var a := time * 9.0 + i * 1.3
 			p = p.lerp(Vector3(-0.3 + cos(a) * 0.25, 0.9 + sin(a) * 0.25, 0.3 + t * 0.5), wisp_pull)
 		_wisps[i].position = p
-		if time == 0.0:
-			_wisps[i].scale = Vector3.ONE * (1.0 - t)
+		# Each one swells as it leaves the body and thins out before its loop
+		# starts over, so it never jumps back in plain sight.
+		var fresh := 1.0 - t if time == 0.0 else ease01(t / 0.2) * (1.0 - ease01((t - 0.5) / 0.48))
+		_wisps[i].scale = Vector3.ONE * maxf(fresh, 0.001)
 		_wisps[i].visible = true
 
 
 ## Death: the blade folds back flat along the forearm and the wisps scatter
 ## outward and thin away.
 func _death_extra(d: float) -> void:
+	if skin_id == "null_shadow_puppet":
+		# Roll the puppet bar parallel to the ground as the strings go slack.
+		torso.rotation.y = 1.47 * ease01((d - 0.18) / 0.49)
 	var k := ease01(d / 0.6)
 	_tail_l.rotation *= 1.0 - k
 	_tail_r.rotation *= 1.0 - k

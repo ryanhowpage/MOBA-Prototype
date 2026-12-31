@@ -221,16 +221,16 @@ func _death_extra(d: float) -> void:
 	var fold := ease01((d - 0.04) / 0.39)
 	var inhale := sin(PI * ease01(d / 0.54))
 	var drop := ease01((d - 0.39) / 0.29)
-	var fall := ease01((d - 0.22) / 0.44)
-	position.y = -0.28 * fall
-	rotation.x = 0.35 * fall
-	rotation.z = 0.25 * fall * death_side
 	_body.position.x *= 1.0 - fold
 	_body.rotation = _body.rotation.lerp(Vector3(-0.11 * inhale, 0, 0), fold)
 	_snout.rotation = _snout.rotation.lerp(Vector3(-0.31 * inhale + 0.74 * drop,
 			0.32 * drop * death_side, 0.18 * drop), ease01(d / 0.18))
 	_jaw.rotation.x = 0.06 + 0.4 * sin(PI * ease01((d - 0.16) / 0.52))
-	_wings(1.08, -0.32, fold)
+	_wings(-0.38, -0.42, fold)
 	_tail.rotation = _tail.rotation.lerp(Vector3(-0.42, -0.22, 0), fold)
 	_tail_b.rotation = _tail_b.rotation.lerp(Vector3(-0.18, -0.24, 0), drop)
 	_tail_c.rotation = _tail_c.rotation.lerp(Vector3(0, -0.35, 0), ease01((d - 0.45) / 0.32))
+	# Fold the tail against the chassis before the back lands.
+	_tail.rotation.y -= 1.22 * ease01(d / 0.34)
+	if form == 3:
+		position.y += 0.075 * ease01((d - 0.23) / 0.25)

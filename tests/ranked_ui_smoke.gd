@@ -208,7 +208,7 @@ func _check_draft() -> void:
 	get_tree().root.add_child(lobby)
 	await _frames(2)
 	lobby._refresh()
-	_check(not lobby._ready_btn.visible and not lobby._start_btn.visible and not lobby._spectate_btn.visible and lobby._waiting_count.text == "10 of 10 here" and not lobby._settings_row.visible and not lobby._comp_row.visible, "nothing to press while the ten arrive")
+	_check(not lobby._ready_btn.visible and not lobby._start_btn.visible and not lobby._spectate_btn.visible and lobby._waiting_count.text == "10 Of 10 Here" and not lobby._settings_row.visible and not lobby._comp_row.visible, "nothing to press while the ten arrive")
 	net.lobby.seats[0][0].peer = 0
 	lobby._refresh()
 	await _frames(2)

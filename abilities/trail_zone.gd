@@ -181,6 +181,7 @@ func _build_visual() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_root.rotation.y = atan2(dir.x, dir.z)
+	FxLights.line(_root, rec.color, length, width, 0.6)
 	var kit := FxKit.for_rec(rec)
 	if kit != null:
 		kit.trail(self, _root, rec)

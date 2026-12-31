@@ -109,10 +109,10 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 		var far := sqrt(fposmod(i * 0.618 + 0.13, 1.0))
 		# The first bank rolls out from the middle; the rest keep it topped up.
 		var wait := 0.12 * far if i < 15 else maxf(last - hang * 0.6, 0.0) * (i - 15.0) / maxf(n - 15.0, 1.0)
-		puffs.append([way * r * 0.82 * far + Vector3(0, 0.35 + 0.35 * RiseFx.odd(i), 0),
+		puffs.append([way * r * 0.82 * far + Vector3(0, 0.45 + 0.65 * RiseFx.odd(i), 0),
 			way.cross(Vector3.UP) * 1.1 + way * (1.6 if i < 15 else 0.2),
 			r * (0.42 + 0.16 * RiseFx.odd(i * 5)) * (1.0 - 0.3 * maxf(way.z, 0.0) * far), from + wait])
-	_dust(zone, puffs, hang, 0.68, {"rise": 0.12, "grow": 1.35, "drag": 1.2})
+	_dust(zone, puffs, hang, 0.8, {"rise": 0.12, "grow": 1.35, "drag": 1.2})
 	# Grit blown round the edge.
 	var gusts := []
 	for i in 3:

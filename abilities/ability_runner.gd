@@ -794,6 +794,10 @@ static func _repulse(caster, a: AbilityData) -> void:
 			LoreBondsB.setup_target(caster, e, "hook_and_haul")
 	var ring := AreaEffect.new()
 	ring.setup(caster, 0.0, a.radius, 0.0, null)
+	if a.is_kit():
+		# Its rim says that it moves people, on every client.
+		ring.ability = AbilityData.new()
+		AbilityFx.apply_rim(ring.ability, 1 if a.knockback != 0.0 else AbilityFx.rim_for(a)[1])
 	ring.fx_style = FxCatalog.key_for(caster, a)
 	ring.visual_only = true
 	Game.world.add_child(ring)

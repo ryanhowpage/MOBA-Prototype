@@ -149,15 +149,13 @@ func _pose(_delta: float) -> void:
 				s *= 0.02 + 0.98 * refill
 			halo_s *= minf(1.0, s + 0.04)
 		"E":
-			# Arc around the faceplate, catch the shield and let its rim settle.
-			_arm(arm_l, Vector3(-2.82, -0.08, -0.21), w)
-			_arm(arm_r, Vector3(-2.82, 0.08, 0.21), w)
-			_plasma.position = _plasma.position.lerp(Vector3(0, 1.38 - 0.08 * after, 0.15), w)
-			_plasma.position.z += sin(PI * w) * 0.36
-			flat = w
-			head.rotation.x -= 0.26 * w
-			halo_s += (2.86 + 0.38 * after) * w
-			s += 0.28 * w
+			# Keep the core low as the halo opens into the steam ring.
+			if time > 0.0:
+				flat = ease01(t / 0.19) * w
+				_plasma.position.y -= 0.14 * flat
+				_plasma.position.z += 0.08 * flat
+				halo_s += (2.86 + 0.38 * after) * w
+				s += 0.28 * w
 		"R":
 			# Let the coils open with the growing core, then shake under pressure.
 			var pressure := ease01(t / 0.74)
@@ -176,6 +174,12 @@ func _pose(_delta: float) -> void:
 			halo_s += (2.15 + 1.06 * (1.0 - pressure)) * w
 			jet = w * (0.68 + 0.44 * pressure)
 			vent += 8.0 * swell
+	if time > 0.0:
+		# Cast-only previews have no kit event. Use the same stroke for both.
+		if act == "steam" and act_t < 0.5 and (cast_pulse <= 0.0 or cast_key == "E"):
+			_vent_stroke(act_t)
+		elif cast_key == "E" and cast_pulse > 0.0:
+			_vent_stroke(t * cast_len)
 	_ball.scale = Vector3.ONE * s
 	_ball_mat.emission_energy_multiplier = 2.5 + windup_blend * 2.0 + attack_kick * 2.0 + cast_pulse * 3.0 + 3.0 * heat
 	# The halo stands upright and turns; Heat Shield lays it down flat.
@@ -202,6 +206,25 @@ func stacks() -> Node3D:
 
 func stack_tops() -> Array:
 	return _flames.map(func(f: Node3D) -> Vector3: return f.position)
+
+
+## The chest snaps open first. The cuffs sweep wide on the way down,
+## then the hanging hoses whip forward as the arms come back to the core.
+func _vent_stroke(sec: float) -> void:
+	var brace := ease01(sec / 0.065) * ease01((0.35 - sec) / 0.22)
+	var sweep := ease01((sec - 0.012) / 0.078) * ease01((0.46 - sec) / 0.28)
+	var flare := sin(PI * ease01(sec / 0.16))
+	var rebound := sin(PI * ease01((sec - 0.14) / 0.31))
+	var trail := sin(TAU * ease01((sec - 0.035) / 0.465))
+	torso.rotation.x += -0.24 * brace + 0.13 * rebound
+	head.rotation.x += 0.17 * brace - 0.08 * rebound
+	var back := 0.88 - 0.32 * rebound
+	var spread := 0.68 + 0.39 * flare
+	_arm(arm_l, Vector3(back, 0.0, spread), sweep)
+	_arm(arm_r, Vector3(back, 0.0, -spread), sweep)
+	_flap_l.rotation.z += 0.41 * sweep + 0.13 * trail
+	_flap_r.rotation.z -= 0.41 * sweep + 0.13 * trail
+	_hoses.rotation.x += 0.62 * trail
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg

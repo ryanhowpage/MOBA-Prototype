@@ -174,15 +174,7 @@ func _cast_pose() -> float:
 		"Q":
 			# Ram: shield squared to the front, prow helmet ducked behind it,
 			# pitched low into a sprinting charge with the thrusters lit.
-			var go := ease01(t / 0.16)
-			torso.rotation.x += 0.63 * go * w
-			head.rotation.x -= 0.25 * go * w
-			hips.position.y -= 0.075 * go * w
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, go * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, go * w)
-			_arm(arm_l, Vector3(-1.96, 0.0, -0.41), go * w)
-			_arm(arm_r, Vector3(0.6, 0.0, -0.2), go * w)
-			_shield.rotation.z = -PI * 0.5 * go * w
+			_ram_pose(ease01(t / 0.16) * w)
 			return 1.2 * w
 		"W":
 			# Provoke: shield up in front, the right fist hammers it twice,
@@ -200,6 +192,10 @@ func _cast_pose() -> float:
 			hips.position.y -= 0.06 * raise * w
 			return 0.6 * bang * w
 		"E":
+			if act == "bend" and act_t < cast_len:
+				_ram_pose(w)
+				_bend_ram(w)
+				return 1.2 * w
 			# Hop: a quick knee dip and a short thruster hop, knees tucked,
 			# arms out for balance.
 			var dip := ease01(t / 0.04) * (1.0 - ease01((t - 0.04) / 0.04))
@@ -210,6 +206,8 @@ func _cast_pose() -> float:
 			leg_r.position.y += 0.08 * air * w
 			_arm(arm_l, Vector3(-0.9, 0.0, 0.8), air * w)
 			_arm(arm_r, Vector3(-0.6, 0.0, -0.9), air * w)
+			if act == "drag" and act_t < 0.25:
+				_drag_hop(w)
 			return (0.4 + 1.0 * air) * w
 		"R":
 			# Parsec Jump: a deep crouch, then he blasts straight up and out of
@@ -227,6 +225,45 @@ func _cast_pose() -> float:
 			head.rotation.x -= 0.4 * launch * w
 			return (0.6 * crouch + 1.7 * launch) * w
 	return 0.0
+
+
+func _ram_pose(weight: float) -> void:
+	torso.rotation.x += 0.63 * weight
+	head.rotation.x -= 0.25 * weight
+	hips.position.y -= 0.075 * weight
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, weight)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, weight)
+	_arm(arm_l, Vector3(-1.96, 0.0, -0.41), weight)
+	_arm(arm_r, Vector3(0.6, 0.0, -0.2), weight)
+	_shield.rotation.z = -PI * 0.5 * weight
+
+
+## The outside boot catches the turn. Lead with the visor, then drive the
+## hatch around with the shoulder. Keep the shield locked to the fist.
+func _bend_ram(w: float) -> void:
+	var plant := ease01(act_t / 0.04) * (1.0 - ease01((act_t - 0.08) / 0.07)) * w
+	var turn := ease01((act_t - 0.015) / 0.075) * (1.0 - ease01((act_t - 0.09) / 0.1)) * w
+	var yaw := clampf(cast_yaw, -1.35, 1.35)
+	var boot := leg_r if yaw >= 0.0 else leg_l
+	boot.rotation.x = lerpf(boot.rotation.x, 0.0, plant)
+	boot.position.y = lerpf(boot.position.y, hip_height - hips.position.y, plant)
+	head.rotation.y += 0.32 * yaw * plant
+	torso.rotation.y += 0.72 * yaw * turn
+	torso.rotation.z -= 0.23 * yaw * plant
+	arm_l.rotation.y += 0.28 * yaw * turn
+	arm_r.rotation.z -= 0.45 * plant
+	_pack.rotation.z += 0.16 * yaw * turn
+
+
+## Reach out on takeoff, then pull the free fist behind the ribs as he rises.
+func _drag_hop(w: float) -> void:
+	var reach := ease01(act_t / 0.055) * (1.0 - ease01((act_t - 0.15) / 0.10)) * w
+	var haul := ease01((act_t - 0.045) / 0.10)
+	torso.rotation.y += (0.36 - 0.85 * haul) * reach
+	torso.rotation.x += (0.18 - 0.38 * haul) * reach
+	head.rotation.y -= (0.25 - 0.58 * haul) * reach
+	_arm(arm_r, Vector3(lerpf(-1.56, 1.08, haul), -0.18, -0.58 - 0.46 * sin(PI * haul)), reach)
+	_pack.rotation.x -= 0.22 * haul * reach
 
 
 ## Death: the jump pack coughs, the thrusters sputter in short bursts and

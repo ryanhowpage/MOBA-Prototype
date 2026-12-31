@@ -242,7 +242,7 @@ func _check_transport(server: DedicatedServer, client: DedicatedServer) -> void:
 		server._rec = null
 		hud.full_button.pressed.emit()
 		await get_tree().create_timer(0.4).timeout
-		check(hud._full._failed and hud._full._toggle.text == "Retry" and hud._full._status.text == "Recording unavailable", "missing recording reaches the retry state")
+		check(hud._full._failed and hud._full._toggle.text == "Retry" and hud._full._status.text == "Recording Unavailable", "missing recording reaches the retry state")
 		server._rec = recording
 		hud._full._toggle.pressed.emit()
 		await get_tree().create_timer(0.4).timeout

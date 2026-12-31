@@ -1,7 +1,7 @@
 extends Node
 ## Headless test: HUD prompts follow remapped keys instead of hardcoded
 ## defaults (team buff strip, talent and stat point pickers, champion panel
-## level-up hints, the Relay gate notice).
+## level-up hints, the Relay Gate notice).
 ## Run from the project folder:
 ##   godot --headless --path . res://tests/hud_keybind_labels_smoke.tscn
 ## 1. Defaults still read as before ("Ctrl+1", "Ctrl + 1-4", "F5").
@@ -93,7 +93,7 @@ func _run() -> void:
 	shop.free()
 	for path in ["res://ui/post_game_screen.gd", "res://ui/spectator_hud.gd"]:
 		var source := FileAccess.get_file_as_string(path)
-		_check(source.contains("Esc opens the menu"), "V54 menu hint in " + path)
+		_check(source.contains("Esc Opens The Menu"), "V54 menu hint in " + path)
 
 	print("\n== No hardcoded keys left")
 	for path in NO_HARDCODED:

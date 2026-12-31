@@ -103,7 +103,7 @@ func _button(row: Node, action: Callable) -> Button:
 
 
 func ask(o: ShopOffer, price: int, credits: int) -> void:
-	_open(o, [["You have", "%d Credits" % credits, DarkRelay.SIGNAL], ["Price", "%d Credits" % price, DarkRelay.CRIT_SPELL], ["Left after", "%d Credits" % (credits - price), DarkRelay.SIGNAL]], "Buy")
+	_open(o, [["You Have", "%d Credits" % credits, DarkRelay.SIGNAL], ["Price", "%d Credits" % price, DarkRelay.CRIT_SPELL], ["Left After", "%d Credits" % (credits - price), DarkRelay.SIGNAL]], "Buy")
 
 
 ## Asks before opening PayPal. `price` is written out, like "$5.00", and
@@ -128,7 +128,7 @@ func ask_cash(o: ShopOffer, price: String, credits: int, days: int, test: bool) 
 
 ## Asks before a paid skin goes back for `credits` Credits.
 func ask_return(o: ShopOffer, credits: int) -> void:
-	_open(o, [["You get", "%d Credits" % credits, DarkRelay.CRIT_SPELL]], "Return It")
+	_open(o, [["You Get", "%d Credits" % credits, DarkRelay.CRIT_SPELL]], "Return It")
 	returning = true
 	_head.text = "Return This Skin?"
 	_about.text = "The skin leaves your account right away, and no money goes back. Credits buy basic skins only."
@@ -146,7 +146,7 @@ func _open(o: ShopOffer, sums: Array, yes: String) -> void:
 	_head.text = "Buy This Skin?"
 	_art.custom_minimum_size.y = ART_H
 	_art.texture = AbilityIcons.splash(o.voyager, o.id)
-	_name.text = "%s for %s" % [o.title(), o.voyager.display_name]
+	_name.text = "%s For %s" % [o.title(), o.voyager.display_name]
 	_sums.show()
 	AccountPage._free_children(_sums)
 	for sum in sums:

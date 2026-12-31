@@ -68,6 +68,21 @@ var _tip_icon: Texture2D = null
 ## Match time the Module's cooldown ends (from its "reactor" cue).
 var _module_ready_at := 0.0
 var _rate := RedrawRate.new(60.0)
+## What rarely changes, on a layer of its own under the rest: the frame, the
+## level ring's base, the stats and the gold. It is drawn again only when
+## _still_state() differs, and four times a second in case something else
+## about it changed.
+var _still := Control.new()
+var _still_drawn := []
+var _still_rate := RedrawRate.new(4.0)
+
+
+func _init() -> void:
+	_still.show_behind_parent = true
+	_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_still.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_still.draw.connect(_draw_still)
+	add_child(_still)
 
 
 func _ready() -> void:
@@ -115,6 +130,10 @@ func _process(delta: float) -> void:
 	_callout_left = maxf(0.0, _callout_left - delta)
 	if _rate.due():
 		queue_redraw()
+		var state := _still_state()
+		if state != _still_drawn or _still_rate.due():
+			_still_drawn = state
+			_still.queue_redraw()
 
 
 func _ability_rect(i: int) -> Rect2:
@@ -215,7 +234,7 @@ func _gui_input(event: InputEvent) -> void:
 func _passive_tooltip() -> String:
 	var p: PassiveData = champ.data.passive
 	if p == null:
-		return "No passive"
+		return "No Passive"
 	var lines := PackedStringArray()
 	lines.append("[Passive] %s" % p.display_name)
 	var body := AbilityText.passive_text(p, champ)
@@ -300,10 +319,32 @@ func _has_champ() -> bool:
 	return champ != null and is_instance_valid(champ)
 
 
-func _draw() -> void:
-	draw_style_box(_frame, Rect2(Vector2.ZERO, size))
+## The numbers _draw_still shows.
+func _still_state() -> Array:
+	if not _has_champ():
+		return []
+	return [champ, champ.attack_damage, champ.ability_power, champ.armor, champ.energy_resist, champ.attack_speed, champ.ability_haste,
+		champ.move_speed, Crits.attack_chance(champ), champ.kills, champ.deaths, champ.assists, champ.cs, champ.gold,
+		champ.inventory.item_passive_gold() if champ.inventory != null else 0.0,
+		champ.spell_crit_chance, champ.crit_damage, champ.spell_crit_damage, champ.lifesteal, champ.armor_pen, champ.energy_pen,
+		champ.flat_armor_pen, champ.flat_energy_pen, champ.tenacity, _starless_ready(champ),
+		champ.pace() if champ.has_method("uses_pace") and champ.uses_pace() else 0.0]
+
+
+func _draw_still() -> void:
+	_still.draw_style_box(_frame, Rect2(Vector2.ZERO, size))
 	# The stats grid's own well, left of the level badge.
-	draw_style_box(_well, Rect2(6, 6, LEFT - 4, size.y - 12))
+	_still.draw_style_box(_well, Rect2(6, 6, LEFT - 4, size.y - 12))
+	if not _has_champ():
+		return
+	var font := get_theme_default_font()
+	_still.draw_circle(LEVEL_CENTER, 36.0, DarkRelay.VOID)
+	_still.draw_arc(LEVEL_CENTER, 36.0, 0.0, TAU, 48, DarkRelay.HULL_EDGE, 5.0, true)
+	_draw_economy(font)
+	_draw_stats(font)
+
+
+func _draw() -> void:
 	if not _has_champ():
 		return
 	var font := get_theme_default_font()
@@ -321,8 +362,6 @@ func _draw() -> void:
 	_draw_module()
 	_draw_bars(font)
 	_draw_pet(font)
-	_draw_economy(font)
-	_draw_stats(font)
 	if not champ.alive:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.1, 0.1, 0.55))
 		# Revive still works while dead: draw its box again on top.
@@ -333,8 +372,6 @@ func _draw() -> void:
 
 func _draw_level(font: Font) -> void:
 	var c := LEVEL_CENTER
-	draw_circle(c, 36.0, DarkRelay.VOID)
-	draw_arc(c, 36.0, 0.0, TAU, 48, DarkRelay.HULL_EDGE, 5.0, true)
 	var frac := 1.0
 	if champ.level < Champion.max_level():
 		frac = clampf(champ.xp / maxf(champ.xp_to_next(), 1.0), 0.0, 1.0)
@@ -738,10 +775,10 @@ func _draw_economy(font: Font) -> void:
 	var w := BARS_RIGHT - x
 	var gold_text := str(champ.gold)
 	# A coin, then the amount in the display font.
-	draw_circle(Vector2(x + 7, 70), 7.0, Color("E0A920"))
-	draw_circle(Vector2(x + 6, 69), 4.5, Color("FFE27A"))
+	_still.draw_circle(Vector2(x + 7, 70), 7.0, Color("E0A920"))
+	_still.draw_circle(Vector2(x + 6, 69), 4.5, Color("FFE27A"))
 	var dfont := DarkRelay.display_font(true)
-	_text(dfont, Vector2(x + 18, 77), gold_text, 20, COL_GOLD, w - 18, HORIZONTAL_ALIGNMENT_LEFT)
+	_text_on(_still, dfont, Vector2(x + 18, 77), gold_text, 20, COL_GOLD, w - 18, HORIZONTAL_ALIGNMENT_LEFT)
 	var gx := 18.0 + dfont.get_string_size(gold_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 8.0
 	# Passive income per interval, base plus items (the utility quest starter).
 	var r := Shop.rules()
@@ -754,7 +791,7 @@ func _draw_economy(font: Font) -> void:
 			# Five-digit gold leaves less room: keep the amount, drop the interval.
 			if font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > w - gx:
 				txt = "+" + amount
-			_text(font, Vector2(x + gx, 76), txt, 12, DarkRelay.TEXT_2 if bonus <= 0.0 else Color(1.0, 0.95, 0.6), maxf(w - gx, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+			_text_on(_still, font, Vector2(x + gx, 76), txt, 12, DarkRelay.TEXT_2 if bonus <= 0.0 else Color(1.0, 0.95, 0.6), maxf(w - gx, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_stats(font: Font) -> void:
@@ -774,11 +811,11 @@ func _draw_stats(font: Font) -> void:
 			vcol = DarkRelay.KINETIC_TEXT
 		elif i == 1:
 			vcol = DarkRelay.ENERGY_TEXT
-		_text(font, p, rows[i][0], DarkRelay.FS_MICRO, DarkRelay.TEXT_3, 34, HORIZONTAL_ALIGNMENT_LEFT)
-		_text(DarkRelay.ui_font(600), p, rows[i][1], 12, vcol, 58, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(font, Vector2(x, 25), "%d/%d/%d" % [champ.kills, champ.deaths, champ.assists], DarkRelay.FS_SMALL, COL_TEXT, 70, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(font, Vector2(x, 25), "CS %d" % champ.cs, 12, DarkRelay.TEXT_2, LEFT - 24, HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_line(Vector2(x, 31), Vector2(LEFT - 8, 31), DarkRelay.HULL_EDGE, 1.0)
+		_text_on(_still, font, p, rows[i][0], DarkRelay.FS_MICRO, DarkRelay.TEXT_3, 34, HORIZONTAL_ALIGNMENT_LEFT)
+		_text_on(_still, DarkRelay.ui_font(600), p, rows[i][1], 12, vcol, 58, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text_on(_still, font, Vector2(x, 25), "%d/%d/%d" % [champ.kills, champ.deaths, champ.assists], DarkRelay.FS_SMALL, COL_TEXT, 70, HORIZONTAL_ALIGNMENT_LEFT)
+	_text_on(_still, font, Vector2(x, 25), "CS %d" % champ.cs, 12, DarkRelay.TEXT_2, LEFT - 24, HORIZONTAL_ALIGNMENT_RIGHT)
+	_still.draw_line(Vector2(x, 31), Vector2(LEFT - 8, 31), DarkRelay.HULL_EDGE, 1.0)
 	# Spell crit chance, and crit multipliers once items raise them (the
 	# attack crit chance is in the grid above).
 	var crit_on: bool = champ.spell_crit_chance > 0.0 or champ.crit_damage > 0.0 or champ.spell_crit_damage > 0.0
@@ -804,7 +841,7 @@ func _draw_stats(font: Font) -> void:
 			extra.append("Ten %d%%" % roundi(champ.tenacity * 100.0))
 		if _starless_ready(champ):
 			extra.append("STARLESS")
-		_text(font, Vector2(x, 114), "  ".join(extra), 11, COL_DIM, LEFT - 20, HORIZONTAL_ALIGNMENT_LEFT)
+		_text_on(_still, font, Vector2(x, 114), "  ".join(extra), 11, COL_DIM, LEFT - 20, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## True when a Nebula-Touched item's Starless hit is ready (offline: the
@@ -829,8 +866,13 @@ func _text(font: Font, pos: Vector2, s: String, font_size: int, col: Color, widt
 		draw_multiline_string_outline(font, pos - Vector2(0, font_size), s, align, width, font_size, 2, 4, Color(0, 0, 0))
 		draw_multiline_string(font, pos - Vector2(0, font_size), s, align, width, font_size, 2, col)
 		return
-	draw_string_outline(font, pos, s, align, width, font_size, 4, Color(0, 0, 0))
-	draw_string(font, pos, s, align, width, font_size, col)
+	_text_on(self, font, pos, s, font_size, col, width, align)
+
+
+static func _text_on(on: CanvasItem, font: Font, pos: Vector2, s: String, font_size: int, col: Color, width: float, align: HorizontalAlignment) -> void:
+	on.draw_string_outline(font, pos, s, align, width, font_size, 4, Color(0, 0, 0))
+	on.draw_string(font, pos, s, align, width, font_size, col)
+
 
 ## A keycap chip (Q, W, D, P...) on the top-left corner of a slot, just
 ## outside the icon art.

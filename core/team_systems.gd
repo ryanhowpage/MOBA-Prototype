@@ -18,13 +18,13 @@ signal pool_items_unlocked(team)
 ## `champ` started team buff `buff` (TeamBuffData) for `team`.
 signal buff_started(team, buff, champ, point)
 
-## The Relay gate's creature has formed: a fight can start.
+## The Relay Gate's creature has formed: a fight can start.
 const GATE_FIRST_SPAWN := 1080.0
 signal hauler_notice(message: String)
 signal gate_ready()
 ## `team` started a Relay Leviathan fight with the first hit.
 signal gate_fight_started(team, champ)
-## A Relay gate fight ended: `winner` is the team that landed the killing
+## A Relay Gate fight ended: `winner` is the team that landed the killing
 ## blow, or -1 if time ran out.
 signal gate_fight_ended(winner)
 ## A neutral objective is coming up in TeamRules.objective_warning_seconds:
@@ -37,7 +37,7 @@ signal cell_stored(team, kind, count, kept)
 signal cell_spent(champ, action)
 ## `champ` finished a channel, but a teammate had spent the last `kind` cell.
 signal cell_missed(champ, kind)
-## `team` won a late Relay gate fight and starts the Leviathan siege.
+## `team` won a late Relay Gate fight and starts the Leviathan siege.
 signal siege_started(team)
 
 var rules: TeamRules
@@ -90,7 +90,7 @@ var pod_heals: Array = []
 var scanned_until := {}
 var calldown_last_seen: Array = [{}, {}, {}]
 
-## Relay gate (objective B): "closed" until 18:00,
+## Relay Gate (objective B): "closed" until 18:00,
 ## then "ready" (creature formed), "fight" (90 s) and "reforming" (3 min).
 ## "off" for good on modes without the gate (ModeRules.relay_gate).
 var gate_state := "closed"
@@ -350,12 +350,12 @@ func second_pack_passed() -> bool:
 
 
 ## Match time of the second drone pack on the schedule (drones off: when the
-## Relay gate and base teleport open).
+## Relay Gate and base teleport open).
 func second_pack_time() -> float:
 	return rules.drones_first_spawn + rules.drones_respawn
 
 
-## "11:00": when the Relay gate and base teleport open without drones.
+## "11:00": when the Relay Gate and base teleport open without drones.
 func _open_clock() -> String:
 	var t := int(second_pack_time())
 	return "%d:%02d" % [t / 60, t % 60]
@@ -469,7 +469,7 @@ func teleport_destinations(team: int) -> Array:
 					best_s = s
 					best = u
 		if best != null:
-			out.append({"pos": _arrival_point(best.global_position, fountain), "target": best, "label": "%s tower" % l.name})
+			out.append({"pos": _arrival_point(best.global_position, fountain), "target": best, "label": "%s Tower" % l.name})
 	for r in (held_ruins(team) if rules.teleport_to_ruins else []):
 		out.append({"pos": _arrival_point(r.global_position, fountain), "target": r.tower, "label": "Ruin"})
 	for b in team_beacons(team):
@@ -910,7 +910,7 @@ func _team_champions(t: int) -> Array:
 	return Game.voyagers.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == t)
 
 
-# -------------------------------------------------------------- Relay gate
+# -------------------------------------------------------------- Relay Gate
 
 func _tick_hauler() -> void:
 	if Game.match_time >= allied_expires:
@@ -1045,11 +1045,11 @@ static func soon_notice(kind: String, seconds: float, team_count := 2) -> String
 		"hauler":
 			return "The Salvage Hauler docks in the river in %d s: group up" % s
 		"gate":
-			return "The Relay gate creature forms in %d s: group up" % s
+			return "The Relay Gate creature forms in %d s: group up" % s
 	return ""
 
 
-## Feed line when `w` wins a Relay gate fight (`ts.gate_wins` already counts it).
+## Feed line when `w` wins a Relay Gate fight (`ts.gate_wins` already counts it).
 static func gate_won_notice(w: int, ts) -> String:
 	var won := 0
 	for n in ts.gate_wins:
@@ -1089,13 +1089,13 @@ static func siege_notice(t: int, r: TeamRules) -> String:
 func gate_status_text() -> String:
 	match gate_state:
 		"closed":
-			return "Relay Leviathan\nforms at 18:00"
+			return "Relay Leviathan\nForms At 18:00"
 		"ready":
-			return "Relay Leviathan ready"
+			return "Relay Leviathan Ready"
 		"fight":
 			return "Relay Leviathan: %d s" % ceili(gate_fight_ends_at - Game.match_time)
 		"reforming":
-			return "Relay gate\nreforms in %d s" % ceili(gate_reform_at - Game.match_time)
+			return "Relay Gate\nReforms In %d s" % ceili(gate_reform_at - Game.match_time)
 	return ""
 
 
