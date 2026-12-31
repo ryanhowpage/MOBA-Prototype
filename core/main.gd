@@ -595,9 +595,8 @@ func _build_environment() -> void:
 	sun.rotation_degrees = Vector3(-55, -30, 0)
 	sun.shadow_enabled = Display.shadow_quality != 0
 	Display.shadows_enabled_changed.connect(sun.set_shadow)
-	# The camera never sees more than ~60 m of ground, so spend the shadow
-	# map there: sharper shadow edges with less stair-stepping.
-	sun.directional_shadow_max_distance = 70.0
+	if Game.presentation:
+		SunShadow.fit(sun)
 	add_child(sun)
 
 	var env := Environment.new()
