@@ -138,6 +138,12 @@ static func rows(u) -> Array:
 			if marks[id].end_time > Game.match_time:
 				out.append(["overlay", 1, 1, marks[id].end_time - Game.match_time, instance_from_id(id)])
 				break
+	if u.has_meta(VoyagerKit.MARKS):
+		var kit_marks: Dictionary = u.get_meta(VoyagerKit.MARKS)
+		for id in kit_marks:
+			var m: Dictionary = kit_marks[id]
+			if m.until > Game.match_time and is_instance_valid(m.src):
+				out.append([m.kind, m.n, m.full, m.until - Game.match_time, m.src])
 	if u is Champion:
 		_item_rows(u, out)
 		_own_rows(u, out)

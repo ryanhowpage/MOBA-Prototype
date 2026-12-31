@@ -58,6 +58,10 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 - `AbilityRunner.hit` applies damage, the ability's slow, stun and the rest, and the hooks for items and talents. Use it for every ability hit.
 - The shared effect nodes (`Skillshot`, `AreaEffect`, `ConeEffect`, `FieldEffect`, `Construct`...) can be used from a kit and already sync.
 - `open_recast` and `close_recast` control the second press; clients are told.
+- `casts_in_dash(key)` returning true lets that key be cast in the middle of a dash, which goes on.
+- `shot_hit(shot, target)` hears of each enemy one of its skillshots hits, and of a wall (target null) when the ability has the `stops_at_walls` flag.
+- `set_marks(target, kind, n, full, seconds)` and `marks_on(target, kind)` put its own marks on another unit. `kind` is a row in `MarkFx.KINDS`, which draws them for both teams, online too.
+- The flag `looks_haste` (or another built-in kind) gives a kit ability that kind's cast effect. `{names}` in `kit_text` are filled in for built-in kinds too.
 - `move_locked()` returning true stops orders, attacks and casts, and the usual walking. Move the Voyager in `tick`. An open second press still works, so a roll can be ended early.
 - `can_use`, `can_pay`, `why_not` and `move_locked` also run on the player's client. They may only read what `apply_public` or `apply_private` set.
 
@@ -150,6 +154,9 @@ Enemies can break a `KitProp` (`abilities/kits/kit_prop.gd`) with basic attacks,
 ## Bots
 
 `bot(ai, hp_ratio)` is asked before the usual ability code. Return true after casting. `ai.enemy`, `ai._enemy_valid()` and `ai._predict(seconds)` give the target. `bot_support(ai)` is for heals, shields and saves: it is asked at the pace bots help each other, also while they retreat. `bot_urgent(ai)` runs before anything else, also while `move_locked()`: use it to let go early or steer.
+`bot_holds(key, ai)` keeps a built-in ability (a dash, a skillshot) for later when the usual code is about to cast it.
+
+`bot(ai, hp_ratio)` is asked before the usual ability code. Return true after casting. `ai.enemy`, `ai._enemy_valid()` and `ai._predict(seconds)` give the target. `bot_urgent(ai)` runs before anything else, also while `move_locked()`: use it to let go early or steer.
 
 ## Checks To Write
 

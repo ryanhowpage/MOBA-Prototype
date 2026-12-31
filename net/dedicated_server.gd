@@ -4125,7 +4125,7 @@ func _mark_state(team: int) -> Dictionary:
 			continue
 		# Most minions and monsters carry no mark, so skip building their rows.
 		if not u.is_champion and u.marks_time <= 0.0 and u.flock_stacks <= 0 and u.shred_time <= 0.0 \
-				and u.signal_marks.is_empty() and not u.has_meta("target_overlay"):
+				and u.signal_marks.is_empty() and not u.has_meta("target_overlay") and not u.has_meta(VoyagerKit.MARKS):
 			continue
 		var rows := MarkFx.rows(u)
 		if rows.is_empty():
