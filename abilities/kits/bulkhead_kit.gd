@@ -160,6 +160,8 @@ func bot_urgent(ai) -> bool:
 
 
 func bot_support(ai) -> bool:
+	if _bot_shut(ai):
+		return true
 	if not c.can_cast("W"):
 		return false
 	var reach: float = c.abilities["W"].cast_range
@@ -191,7 +193,8 @@ func bot(ai, _hp_ratio: float) -> bool:
 	return _bot_shut(ai)
 
 
-## Between the biggest group of enemies and friends who are hurt.
+## Between the biggest group of enemies and friends who are hurt: two of them,
+## or one when two or more enemies come together.
 func _bot_shut(ai) -> bool:
 	if shut() or not c.can_cast("R"):
 		return false
@@ -212,9 +215,9 @@ func _bot_shut(ai) -> bool:
 	var hurt := 0
 	for u in Game.units:
 		if u is Champion and is_instance_valid(u) and u != c and u.alive and u.team == c.team and u.hp < u.max_hp * 0.6 \
-				and Game.flat_dist(u.global_position, here) <= 9.0 and (u.global_position - here).dot(way) < 0.0:
+				and Game.flat_dist(u.global_position, here) <= 9.0 and (u.global_position - here).dot(way) < 1.0:
 			hurt += 1
-	return hurt >= 2 and c.cast("R", at)
+	return hurt >= (1 if most > 1 else 2) and c.cast("R", at)
 
 
 # -------------------------------------------------------- shown on clients

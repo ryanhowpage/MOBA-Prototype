@@ -271,6 +271,9 @@ func test_bot() -> void:
 	check(not c.kit._bot_shut(ai), "no door while its friends are fine")
 	var third := voyager("rivet", Game.TEAM_BLUE, Vector3(-4, 0, 1))
 	ally.hp = ally.max_hp * 0.4
+	put(foe2, PARKED)
+	check(not c.kit._bot_shut(ai), "nor for one hurt friend against one enemy")
+	put(foe2, Vector3(5, 0, -1))
 	third.hp = third.max_hp * 0.4
 	check(c.kit._bot_shut(ai) and c.kit.door.dir.x > 0.9, "a door between two hurt friends and the enemy")
 	put(foe, Vector3(2, 0, 1))
