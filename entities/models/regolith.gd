@@ -297,6 +297,10 @@ func _death_extra(d: float) -> void:
 	scale = Vector3.ONE
 	var turn := deg_to_rad(50.0) * ease01((d - 0.09) / 0.55)
 	rotation = Vector3(-angle, turn, 0)
+	# The heavy tools fold toward the treads as the chassis hits its back.
+	var fold := ease01((d - 0.43) / 0.36)
+	_drill_arm.rotation.x += 0.81 * fold
+	_clamp_arm.rotation.x += 0.72 * fold
 	var depth := 0.81 if skin_id == "regolith_dump_truck" else 0.58
 	position.y = maxf(0.28 * sin(angle), depth * sin(angle) - 0.63 * cos(angle)) + 0.055 * hit
 	_body.position.x *= 1.0 - sag
