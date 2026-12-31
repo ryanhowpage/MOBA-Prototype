@@ -2168,6 +2168,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(enemy.drop_marked_until > Game.match_time, label + ": the target sees the warning")
 			await _wait(a.flight_time + 0.4)
 			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"kit":
+			# Rules of its own (abilities/kits/): tested in tests/<id>_smoke.tscn.
+			_check(p.kit != null and ResourceLoader.exists("res://tests/%s_smoke.tscn" % p.data.id()), label + ": its kit has a test of its own")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 
