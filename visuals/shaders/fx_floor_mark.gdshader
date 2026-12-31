@@ -39,12 +39,14 @@ float ridge(vec2 p) {
 	return 1.0 - abs(noise(p) * 2.0 - 1.0);
 }
 
-// How far p is from the nearest edge between broken plates.
-float plate_edge(vec2 p) {
+// Broken plates: how far p is from the nearest edge between two, and a number
+// of its plate's own.
+vec2 plate(vec2 p) {
 	vec2 cell = floor(p);
 	vec2 f = fract(p);
 	float a = 8.0;
 	float b = 8.0;
+	float own = 0.0;
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 g = vec2(float(x), float(y));
@@ -53,12 +55,13 @@ float plate_edge(vec2 p) {
 			if (d < a) {
 				b = a;
 				a = d;
+				own = hash(cell + g + 113.0);
 			} else {
 				b = min(b, d);
 			}
 		}
 	}
-	return b - a;
+	return vec2(b - a, own);
 }
 
 void fragment() {
@@ -77,7 +80,7 @@ void fragment() {
 	float ragged = r + (noise(p * 1.3) - 0.5) * 0.5 + (noise(p * 4.0) - 0.5) * 0.2;
 	float body = (1.0 - smoothstep(0.5, 0.95, ragged + worn * 0.6)) * (1.0 - smoothstep(0.85, 1.0, r));
 	float shown = smoothstep(0.0, 0.15, age) * (1.0 - worn * worn) * look.a;
-	float heat = exp(-age * 1.5);
+	float heat = 1.0 - smoothstep(0.2, 1.8, age);
 	vec3 col;
 	float alpha;
 	if (mark.x < 0.5) {
@@ -89,14 +92,14 @@ void fragment() {
 		float reach = r + (0.5 - streak) * 0.75 + worn * 0.6;
 		float soot = (1.0 - smoothstep(0.55, 0.85, reach)) * (1.0 - smoothstep(0.88, 1.0, r));
 		float flake = smoothstep(0.35, 0.6, noise(p * 3.4) * 0.6 + noise(p * 8.0) * 0.4);
-		soot *= (1.0 - 0.3 * r) * (0.7 + 0.3 * flake);
-		float ember = pow(ridge(p * 1.9), 9.0) * smoothstep(0.35, 0.7, noise(p * 3.1 + 9.0)) * soot * heat;
-		col = mix(vec3(0.014, 0.011, 0.010), look.rgb, clamp(ember * 1.4, 0.0, 1.0));
+		soot *= (1.0 - 0.2 * r) * (0.7 + 0.3 * flake);
+		float ember = smoothstep(1.0 - 0.14 * heat, 1.02, ridge(p * 1.9)) * smoothstep(0.45, 0.6, noise(p * 5.5 + 9.0)) * soot * step(0.01, heat);
+		col = mix(vec3(0.014, 0.011, 0.010), look.rgb * look.rgb, clamp(ember * 1.6, 0.0, 1.0));
 		alpha = max(soot * 0.82, ember * 0.8);
 	} else if (mark.x < 1.5) {
 		// Broken plates: dark gaps that thin out toward the edge, over dust.
 		vec2 bent = p * 1.15 + vec2(noise(p * 2.3), noise(p * 2.3 + 31.0)) * 0.45;
-		float gap = plate_edge(bent);
+		float gap = plate(bent).x;
 		float wide = 0.11 * (1.0 - 0.75 * r);
 		float aa = fwidth(gap) + 0.004;
 		float keep = smoothstep(0.3, 0.45, noise(p * 0.9 + 70.0) + 0.35 * (1.0 - r)) * smoothstep(0.02, 0.3, body);
@@ -110,15 +113,16 @@ void fragment() {
 	} else {
 		// Frost that creeps out over the floor and thaws from its edge.
 		float grown = 1.0 - smoothstep(0.0, 0.25, r - 0.35 - age * 1.8);
-		// Ice in flat facets with pale seams, coarse sheets over fine ones.
+		// Ice in flat facets, some clearer than others, with pale seams.
 		vec2 bent = p + vec2(noise(p * 1.4), noise(p * 1.4 + 23.0)) * 0.5;
-		float big = plate_edge(bent * 1.05);
-		float small = plate_edge(bent * 2.9 + 40.0);
-		float seam = max(1.0 - smoothstep(0.02, 0.07, big), 0.55 * (1.0 - smoothstep(0.02, 0.10, small)));
-		float sheet = smoothstep(0.35, 0.65, noise(floor(bent * 1.05 + 0.5) * 3.7 + p * 0.9));
+		vec2 big = plate(bent * 1.05);
+		vec2 small = plate(bent * 2.4 + 40.0);
+		float seam = (1.0 - smoothstep(0.02, 0.09, big.x)) * (0.4 + 0.6 * noise(p * 2.6));
+		float facet = 0.6 * big.y + 0.4 * small.y;
 		float rime = body * grown;
-		col = mix(vec3(0.34, 0.47, 0.56), look.rgb * 0.75, 0.2) * (0.8 + 0.5 * seam);
-		alpha = rime * (0.17 + 0.10 * sheet + 0.26 * seam);
+		col = mix(vec3(0.42, 0.62, 0.78), look.rgb, 0.15) * (0.7 + 0.5 * facet);
+		col = mix(col, vec3(0.80, 0.92, 1.0), seam * 0.7);
+		alpha = rime * (0.16 + 0.34 * facet * facet + 0.30 * seam);
 	}
 	ALBEDO = col;
 	ALPHA = clamp(alpha * shown, 0.0, 0.75);
