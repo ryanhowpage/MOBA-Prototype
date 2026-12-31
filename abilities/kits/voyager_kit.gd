@@ -166,6 +166,12 @@ func move_locked() -> bool:
 	return false
 
 
+## True lets `key` be cast in the middle of a dash, which goes on. It also runs
+## on clients.
+func casts_in_dash(_key: String) -> bool:
+	return false
+
+
 ## Opens `key` for a free second press for `seconds`.
 func open_recast(key: String, seconds: float) -> void:
 	c._recast_until[key] = Game.match_time + seconds
@@ -287,6 +293,46 @@ func attack_landed(_t, _amount: float) -> void:
 ## One of this Voyager's abilities hit `t`.
 func ability_hit(_t) -> void:
 	pass
+
+
+## A built-in passive of this Voyager damaged `t` (chain_shock, each enemy).
+func passive_hit(_t) -> void:
+	pass
+
+
+## One of this Voyager's skillshots hit `t`, or a wall when `t` is null (only
+## with the "stops_at_walls" flag). shot.ability says which one, and
+## shot.caster is `c` unless an enemy threw it back.
+func shot_hit(_shot: Skillshot, _t) -> void:
+	pass
+
+
+# ------------------------------------------------------ marks on other units
+
+## A unit's marks from kits: "<kind>/<caster>" -> {kind, src, n, full, until}.
+const MARKS := "kit_marks"
+
+
+## Puts `n` marks of `kind` (a row in MarkFx.KINDS, which draws them for both
+## teams, online too) from this Voyager on `t` for `seconds`. Zero takes them off.
+func set_marks(t, kind: String, n: int, full: int, seconds: float) -> void:
+	var all: Dictionary = t.get_meta(MARKS, {})
+	var id := "%s/%d" % [kind, c.get_instance_id()]
+	all.erase(id)
+	if n > 0:
+		all[id] = {"kind": kind, "src": c, "n": n, "full": full, "until": Game.match_time + seconds}
+	if not all.is_empty():
+		t.set_meta(MARKS, all)
+	elif t.has_meta(MARKS):
+		t.remove_meta(MARKS)
+
+
+## How many of this Voyager's marks of `kind` are on `t` now.
+func marks_on(t, kind: String) -> int:
+	if t == null or not is_instance_valid(t) or not t.alive or not t.has_meta(MARKS):
+		return 0
+	var m: Dictionary = t.get_meta(MARKS).get("%s/%d" % [kind, c.get_instance_id()], {})
+	return int(m.n) if not m.is_empty() and m.until > Game.match_time else 0
 
 
 ## Multiplies all damage this Voyager deals to `t`.
@@ -413,6 +459,14 @@ func bot_hurry() -> bool:
 ## kind (skillshot, dash). bot() and bot_urgent() may still cast it.
 func bot_keeps(_ai, _key: String) -> bool:
 	return false
+
+
+## Enemy Voyagers the bot can see and hit within `r` of it, nearest first.
+func bot_foes(ai, r: float) -> Array:
+	var out: Array = ai._visible_enemies().filter(func(u) -> bool:
+		return u.is_champion and u.alive and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= r + u.radius)
+	out.sort_custom(func(x, y) -> bool: return Game.flat_dist(c.global_position, x.global_position) < Game.flat_dist(c.global_position, y.global_position))
+	return out
 
 
 # -------------------------------------------------------- shown on clients

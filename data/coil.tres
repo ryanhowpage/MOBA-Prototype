@@ -67,7 +67,14 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Magnetic Collapse"
-kind = "repulse"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "looks_repulse")
+kit_nums = {
+"mark_time": 6.0,
+"pull": 5.0,
+"push": 4.0
+}
+kit_text = "Deals {damage} (+{ad_ratio%} KIN +{ap_ratio%} NRG) kinetic damage to every enemy within {radius} m. Enemies Polarity has shocked in the last {mark_time} s are pulled up to {pull} m in to you and stunned for {stun_duration} s. Everyone else is thrown {push} m away."
 cooldown = 90.0
 mana_cost = 100.0
 damage = 120.0
@@ -77,15 +84,14 @@ damage_type = "kinetic"
 cast_range = 0.0
 speed = 18.0
 radius = 6.0
-stun_duration = 1.0
-knockback = -5.0
+stun_duration = 1.25
 damage_per_rank = 60.0
 cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Polarity"
-description = "Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level after 1) (+20% KIN) energy damage."
+description = "Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level after 1) (+20% KIN) energy damage and magnetizes them for Magnetic Collapse."
 trigger = "attack_stacks"
 effect = "chain_shock"
 count = 5
@@ -156,8 +162,8 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Magnet Reach"
-description = "Magnetic Collapse reaches 2 m farther."
-ability_mods = {"R": {"radius": 2.0}}
+description = "Magnetic Collapse reaches 2 m farther and Polarity's mark lasts 4 s longer."
+ability_mods = {"R": {"radius": 2.0, "mark_time": 4.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
@@ -182,7 +188,7 @@ title = "Magnetic brawler"
 faction = "Drifter"
 lore = "Wears a salvaged containment coil wrapped around both arms. Every punch winds the coil tighter, until the charge has nowhere to go but into whoever is standing close."
 backstory = "Coil worked the magnetic docking clamps on the relay buoys until a power surge during the Darkening fused a containment coil around both arms. Coil can no longer switch it off completely, which makes doorways awkward and loose metal dangerous. Neither station wanted a walking magnet on its docks, so Coil went to the Drifters, who did not mind.\n\nEvery punch winds the coil tighter, until the charge has nowhere to go but into whoever is standing close. Coil and Salvor work the same debris fields, and Salvor taught Coil how to time a pull so a wreck comes free in one piece. It works just as well on people. Coil fights for whichever station needs someone dragged into the open."
-description = "Close-range brawler who builds charge. Spin in with Magnet Spin to slow everyone nearby, stun them with Polar Slam behind its shield, dash into punching range with Charged Fist, and at 5 Polarity charges every hit shocks the whole crowd."
+description = "Close-range brawler who builds charge. Spin in with Magnet Spin to slow everyone nearby, stun them with Polar Slam behind its shield, dash into punching range with Charged Fist, and at 5 Polarity charges every hit shocks the whole crowd. Magnetic Collapse drags in everyone you shocked and throws the rest away."
 max_hp = 640.0
 hp_per_level = 100.0
 hp_regen = 2.8

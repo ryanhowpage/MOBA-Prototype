@@ -2302,7 +2302,9 @@ func can_cast(key: String) -> bool:
 		return false
 	if zerus != null and zerus.winding_up():
 		return false
-	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+		return false
+	if dashing and not (kit != null and kit.casts_in_dash(key)):
 		return false
 	if is_taunted() or is_frightened():
 		return false
@@ -2650,7 +2652,7 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	expose_from_cloud()
 	if model != null:
 		model.cast_key = key
-		model.on_cast(a.kind)
+		model.on_cast(a.look_kind())
 
 
 func _record_cast_order(point: Vector3, ability: AbilityData) -> void:
@@ -3315,6 +3317,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
 					continue
 				e.take_damage_as(p, amt, self, p.damage_type_id())
+				if kit != null and is_instance_valid(e) and e.alive:
+					kit.passive_hit(e)
 		"shield_allies", "heal_allies":
 			for u in Game.voyagers:
 				if not (is_instance_valid(u) and u.alive and u.team == team):

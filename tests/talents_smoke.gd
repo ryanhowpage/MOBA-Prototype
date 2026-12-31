@@ -95,10 +95,7 @@ func _check_data() -> void:
 						continue
 					for f in opt.ability_mods[key]:
 						var v = opt.ability_mods[key][f]
-						# A kit number may be one value or one per rank.
-						var cur = base.kit_nums.get(f, probe.get(f))
-						if cur is Array:
-							cur = float(cur[0])
+						var cur = base.num_at(f, 4) if base.kit_nums.has(f) else probe.get(f)
 						if cur == null:
 							problems.append("%s: AbilityData has no field %s" % [opt.display_name, f])
 						elif (typeof(cur) == TYPE_BOOL) != (typeof(v) == TYPE_BOOL):

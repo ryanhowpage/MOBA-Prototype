@@ -30,6 +30,8 @@ const KINDS := {
 	# Items on an enemy: Hullbreaker Lance, Fracture Emitter, Hairtrigger Carbine.
 	"split": {"src": "", "ring": true, "low": Color("4A3F3A"), "high": Color("B59A86"), "hot": Color("FF9A2E")},
 	"fault": {"src": "", "ring": true, "low": Color("3A2468"), "high": Color("9C7BEA"), "hot": Color("D9B8FF")},
+	# Rivets driven into an enemy: at three, the next dash nails it down.
+	"driven": {"src": "rivet", "ring": true, "low": Color("4B4F58"), "high": Color("C9C4B0"), "hot": Color("F2701E")},
 	"overlay": {"src": "", "ring": true, "low": Color("4A4636"), "high": Color("E8DDB0"), "hot": Color("FFE45C")},
 	# Signs of what the unit suffers.
 	"dead_air": {"src": "hush", "sign": "nosignal", "side": 1, "fx": "hush:W_mark", "brief": true},
@@ -37,6 +39,8 @@ const KINDS := {
 	"censer": {"src": "", "sign": "spark4", "side": 1, "hot": Color("FFD98A")},
 	"less_k_res": {"src": "", "sign": "noward", "side": 1, "hot": Color("FFB257"), "brief": true},
 	"less_e_res": {"src": "", "sign": "noward", "side": 1, "hot": Color("C38CFF"), "brief": true},
+	# Shocked by Polarity: Magnetic Collapse will drag it in.
+	"magnetized": {"src": "coil", "sign": "magnet", "side": 1, "fx": "passive:coil/chain_shock", "brief": true},
 	"slow_hands": {"src": "", "sign": "slowblade", "side": 1, "hot": Color("7FE0FF")},
 	# Signs of what helps it.
 	"bond": {"src": "", "sign": "link", "side": -1, "hot": Color("FFC75A"), "brief": true},
@@ -138,6 +142,12 @@ static func rows(u) -> Array:
 			if marks[id].end_time > Game.match_time:
 				out.append(["overlay", 1, 1, marks[id].end_time - Game.match_time, instance_from_id(id)])
 				break
+	if u.has_meta(VoyagerKit.MARKS):
+		var kit_marks: Dictionary = u.get_meta(VoyagerKit.MARKS)
+		for id in kit_marks:
+			var m: Dictionary = kit_marks[id]
+			if m.until > Game.match_time and is_instance_valid(m.src):
+				out.append([m.kind, m.n, m.full, m.until - Game.match_time, m.src])
 	if u is Champion:
 		_item_rows(u, out)
 		_own_rows(u, out)
@@ -436,6 +446,12 @@ class MarkSet extends Node3D:
 						t.origin.y = 0.40 * t.basis.y.length()
 						spikes.append([t, i])
 				_layer("spike", spikes, {"glow": 1.5, "rim": 0.2})
+			"driven":
+				# Hot rivets as long as a forearm, leaning in on it from the deck.
+				var studs := []
+				for i in full:
+					studs.append([_stand(TAU * (i + 0.5) / full, 1.0, Vector3(0.62, 1.35, 0.62), -0.45), i])
+				_layer("stud", studs, {"glow": 1.6, "rim": 0.1})
 			"overlay":
 				# A target box standing round it: its enemies hit it harder.
 				var corners := []

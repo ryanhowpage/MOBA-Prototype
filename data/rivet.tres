@@ -11,6 +11,13 @@ script = ExtResource("2_abil")
 key = "Q"
 display_name = "Rivet Slam"
 kind = "empower"
+kit_nums = {
+"hold": 1.0,
+"rivet_time": 8.0,
+"rivets": 3,
+"wall": 2.0
+}
+kit_text = "Your next attack within {duration} s deals {damage} (+{ad_ratio%} KIN) bonus kinetic damage, comes out at once and drives in a rivet for {rivet_time} s. The passive's third attack drives one in too. At {rivets} rivets, your next Shoulder Check or Pneumatic Driver on that target nails them down: rooted for {hold} s, or stunned for {hold} s if there is a wall within {wall} m, and the rivets are used up."
 cooldown = 7.0
 mana_cost = 30.0
 damage = 55.0
@@ -42,14 +49,22 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Overtime"
-kind = "haste"
+kind = "kit"
+kit_flags = PackedStringArray("looks_haste")
+kit_nums = {
+"break_after": 5.0,
+"break_pct": 0.2,
+"break_time": 2.0,
+"extend": [0.6, 0.7, 0.8, 0.9],
+"max_time": 7.0
+}
+kit_text = "Gives you {move_speed_pct%} move speed and {attack_speed_pct%} attack speed for {duration} s. Every attack on an enemy Voyager adds {extend} s, up to {max_time} s in all. When it ends after {break_after} s or more, you need a break: {break_pct%} slower attacks for {break_time} s."
 cooldown = 15.0
 mana_cost = 40.0
 cast_range = 0.0
-duration = 3.0
-move_speed_pct = 0.3
+duration = 2.0
+move_speed_pct = 0.2
 attack_speed_pct = 0.3
-duration_per_rank = 0.5
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_r"]
@@ -72,7 +87,7 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Work Hardened"
-description = "Every 3rd auto-attack drives home a rivet for bonus damage."
+description = "Every 3rd auto-attack drives home a rivet for bonus damage. Rivets stay in for 8 s (see Rivet Slam)."
 trigger = "attack_count"
 effect = "bonus_damage"
 count = 3.0
@@ -129,8 +144,8 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Double Shift"
-description = "Overtime lasts 2 s longer."
-ability_mods = {"E": {"duration": 2.0}}
+description = "Overtime can last 2 s longer and has no break at the end."
+ability_mods = {"E": {"max_time": 2.0, "break_pct": -0.2}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -167,7 +182,7 @@ title = "Dockworker"
 faction = "Kestrel"
 lore = "Fifteen years in Kestrel's docking bay, fixing everything with one hammer. Rivet doesn't see why fighting should need a different tool."
 backstory = "Rivet has spent fifteen years in Kestrel's docking bay, riveting hull plates on freighters that Halcyon then refused to let through the Relay. When the fighting started, the dock crews walked to the corridor with the tools they had. Rivet's was a pneumatic rivet driver the size of a door, and it turned out to be enough.\n\nRivet doesn't see why fighting should need a different tool, and still clocks in at the docks every morning, war or not. Shear has worked the same shift for ten years and the two still argue about whose tool is louder. Bloom patches Rivet's dents with moss after every fight, and Rivet pretends to complain about it."
-description = "Straightforward melee bruiser. Close in with Shoulder Check, hit hard with Rivet Slam, and Overtime to keep up the pressure."
+description = "Straightforward melee bruiser. Drive rivets in with Rivet Slam and every third attack, nail the target down with Shoulder Check at three of them, and keep swinging to stretch Overtime."
 max_hp = 640.0
 hp_per_level = 100.0
 hp_regen = 2.8
