@@ -406,6 +406,12 @@ func present(_delta: float) -> void:
 	pass
 
 
+## The picture ability `key` shows right now (a file name in art/abilities/
+## without ".png"), when its state changes what it does. "" is its usual one.
+func icon_of(_key: String) -> String:
+	return ""
+
+
 ## A few words behind the name plate ("4/5"), or "".
 func plate_text() -> String:
 	return ""
