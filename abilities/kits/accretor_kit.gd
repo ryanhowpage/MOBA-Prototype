@@ -70,7 +70,9 @@ func damaged(_amount: float, src) -> void:
 func bot(ai, hp_ratio: float) -> bool:
 	if c.can_cast("R") and _bot_collapse(ai, hp_ratio):
 		return true
-	if c.can_cast("W") and c.passive_stacks >= 3 and Game.match_time - _hit_at <= BOT_UNDER_FIRE:
+	# Three pieces make it strong. Hurt, he doesn't wait for that many.
+	var wanted := 3 if hp_ratio > 0.6 else 1 if hp_ratio > 0.4 else 0
+	if c.can_cast("W") and c.passive_stacks >= wanted and Game.match_time - _hit_at <= BOT_UNDER_FIRE:
 		return c.cast("W", c.global_position)
 	return false
 
