@@ -31,6 +31,10 @@ func move_locked() -> bool:
 	return is_swinging()
 
 
+func held_pose() -> String:
+	return "swing" if is_swinging() else ""
+
+
 # ----------------------------------------------------------------- casting
 
 static func can_hold(u) -> bool:

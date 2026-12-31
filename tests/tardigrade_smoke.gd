@@ -48,7 +48,7 @@ func fresh(rank := 1, picks := {}) -> void:
 	for u in [c, ally, foe, foe2]:
 		if not u.alive:
 			u.revive_at(Vector3.ZERO, 1.0, 1.0)
-		if u.kit != null:
+		if u.kit is TardigradeKit:
 			u.kit._drop_all()
 			u.kit.husk = 0.0
 		if u.carry != null:

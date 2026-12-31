@@ -7,6 +7,7 @@ extends VoyagerKit
 
 func cast(a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 	var t: Champion = AbilityRunner.ally_target(c, point, a.cast_range)
+	LoreBondsT.patched(c, t, a)
 	var amount := a.num("shield") + a.num("shield_nrg") * c.ability_power + a.num("shield_health") * c.bonus_health()
 	var given := AbilityRunner.ally_amount(c, t, amount)
 	_shield(a, t, given)
