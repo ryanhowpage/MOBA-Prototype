@@ -66,11 +66,13 @@ func _users() -> void:
 		a.free()
 		b.free()
 	# Their shots are drawn by their own effects kit, as one flock of three.
-	for id in ["corvid:Q", "kite:Q"]:
+	# Kite's Drone Volley sends one of her own survey drones out, which stays.
+	var flocks := {"corvid:Q": 3, "kite:Q": 1}
+	for id in flocks:
 		var head := Node3D.new()
 		add_child(head)
 		AbilityFx._shape(head, FxCatalog.recipe(id), 0.6)
-		_check(_flown(head) == 3, "%s flies three drones" % id)
+		_check(_flown(head) == flocks[id], "%s flies %d" % [id, flocks[id]])
 		head.free()
 	var plain := Node3D.new()
 	add_child(plain)
