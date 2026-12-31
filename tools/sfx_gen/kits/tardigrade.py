@@ -106,6 +106,18 @@ def flop(r):
     return room(r, mix(slap, folds, at(rubble(r, 0.4, 330, [(0, 22), (0.4, 4)]), 0.03) * 0.5, at(grunt(r, 0.2, 66, 0.5), 0.05)), "deck")
 
 
+@sound("champions/tardigrade_slick", "land")
+def slick(r):
+    # The ball goes through his own puddle: one long sheet of water thrown up.
+    return room(r, mix(splash(r, 0.7, 1.5), whoosh(r, 0.5, 420, 1500, 0.35, 0.7) * 0.5, at(glug(r, 240), 0.05) * 0.5), "deck")
+
+
+@sound("champions/tardigrade_lap", "soft")
+def lap(r):
+    # A handful of the puddle scooped up.
+    return room(r, mix(splash(r, 0.35, 0.9), at(glug(r, 330), 0.08) * 0.7), "tight")
+
+
 @sound("champions/tardigrade_r", "ult")
 def curl(r):
     # He tucks in leg by leg and starts to turn, faster and faster.

@@ -177,6 +177,11 @@ func moment(what: String, ev: Dictionary, _u, target, root: Node3D, rec: Diction
 			StrandFx.up(on, StrandFx.hoop(), StrandFx.tint(rec.color), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.95 * sc), Vector3(0, 0.1, 0)), 0.0, 0.26]],
 				life, {"swell": Vector2(1.35, 1.0), "taper": 0.0, "beads": 8.0, "bead_speed": -0.8})
 			_dust(root, PuffFx.ring(8, 0.6, 0.6, 1.8, 0.7), 0.55)
+		"lap":
+			# He drinks out of his own puddle: it jumps up round him.
+			_drops(root, 16, Vector3(0, 0.1, 0), {"out": 1.2, "up": 4.2, "ring": 0.9, "size": 0.2})
+		"slick":
+			_drops(root, 20, Vector3(0, 0.1, 0), {"out": 3.2, "up": 3.0, "ring": 0.6, "size": 0.2})
 		"passive":
 			# He dries out: the dust drops off him in a sheet.
 			var puffs := PuffFx.ring(12, 0.55, 0.7, 0.7, -0.4)
@@ -194,6 +199,45 @@ func moment(what: String, ev: Dictionary, _u, target, root: Node3D, rec: Diction
 			for i in 3:
 				hoops.append([Transform3D(Basis.from_scale(Vector3.ONE * 1.2), Vector3(0, 0.15 + 0.4 * i, 0)), 0.07 * i, 0.24])
 			StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(rec.accent), hoops, 0.7, {"swell": Vector2(0.4, 1.3), "climb": 1.2, "taper": 0.0})
+
+
+## The puddle he leaves: a sheet of water as wide as it counts, rings running
+## out over it, and a drop now and then. It hurts nobody, so it has no teeth.
+func puddle_look(z: TardigradeKit.Puddle, rec: Dictionary, delta: float) -> void:
+	var look: Dictionary = z.get_meta("look", {})
+	if look.is_empty():
+		var sheet := CylinderMesh.new()
+		sheet.top_radius = z.radius
+		sheet.bottom_radius = z.radius
+		sheet.height = 0.02
+		sheet.radial_segments = 40
+		sheet.rings = 1
+		look.water = StandardMaterial3D.new()
+		look.water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.water.albedo_color = puddle_color()
+		look.water.roughness = 0.08
+		look.water.metallic_specular = 0.9
+		AbilityFx._mesh(z, sheet, look.water, Vector3(0, 0.035, 0), Vector3.ZERO)
+		look.rings = AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, Color(rec.accent), "wet_ring")
+		AbilityFx.mark_zone(look.rings, z.team, null)
+		look.rings.set_shader_parameter("hostile", 0.0)
+		look.rings.set_shader_parameter("edge_color", Color(rec.accent))
+		look.next = 0.0
+		z.set_meta("look", look)
+	var on := clampf((z.total - z.left) / 0.25, 0.0, 1.0) * clampf(z.left / 0.6, 0.0, 1.0)
+	look.water.albedo_color.a = puddle_color().a * on
+	look.rings.set_shader_parameter("fade", 0.8 * on)
+	look.next -= delta
+	if look.next <= 0.0 and z.left > 0.8:
+		look.next = 0.7
+		var spray := Node3D.new()
+		z.add_child(spray)
+		_drops(spray, 3, Vector3(0, 0.05, 0), {"out": z.radius * 0.6, "up": 1.6, "ring": z.radius * 0.5, "size": 0.11})
+		spray.create_tween().tween_callback(spray.queue_free).set_delay(1.2)
+
+
+func puddle_color() -> Color:
+	return Color(WATER, 0.55)
 
 
 ## The lunge and the roll leave dust; the hop leaves none in the air.

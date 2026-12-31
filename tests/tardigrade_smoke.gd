@@ -36,13 +36,15 @@ func run(seconds: float) -> void:
 		for u in [c, ally, foe, foe2]:
 			u._simulate(STEP)
 		for n in get_children():
-			if n is AreaEffect and not n.is_queued_for_deletion():
+			if (n is AreaEffect or n is KitZone) and not n.is_queued_for_deletion():
 				n._process(STEP)
 		t += STEP
 
 
 ## Everyone healthy, still and out of the way but `c`, his spells ready.
 func fresh(rank := 1, picks := {}) -> void:
+	for z in KitZone.active.duplicate():
+		z.free()
 	for u in [c, ally, foe, foe2]:
 		if not u.alive:
 			u.revive_at(Vector3.ZERO, 1.0, 1.0)
@@ -95,6 +97,7 @@ func _ready() -> void:
 	test_hang_on()
 	test_soak()
 	test_belly_flop()
+	test_puddle()
 	test_cannonball()
 	test_talents()
 	test_cut_short()
@@ -254,8 +257,65 @@ func test_belly_flop() -> void:
 	check(foe.hp == foe.max_hp, "nothing lands while he is in the air")
 	run(0.3)
 	check(near(c.global_position.x, 5.0, 0.02), "he hops 5 m at most (%.2f)" % c.global_position.x)
-	check(near(foe.max_hp - foe.hp, 110.0 + 60.0) and near(foe.slow_pct, 0.35), "it deals 110 and 3%% of max health and slows (%.1f)" % (foe.max_hp - foe.hp))
+	check(near(foe.max_hp - foe.hp, 110.0 + 60.0) and near(foe.slow_pct, 0.25), "it deals 110 and 3%% of max health and slows (%.1f)" % (foe.max_hp - foe.hp))
 	check(foe2.hp == foe2.max_hp and c.shield == 0.0, "nobody outside 2 m is hit, and there is no shield")
+
+
+func test_puddle() -> void:
+	fresh(1)
+	c.cast("E", Vector3(4, 0, 0))
+	run(0.3)
+	check(kit.puddles().is_empty(), "no puddle before he lands")
+	run(0.3)
+	var z: TardigradeKit.Puddle = kit.puddle()
+	check(z != null and near(z.radius, 2.0) and near(z.global_position.x, 4.0, 0.02), "he lands in a 2 m puddle")
+	c.hp = 1000.0
+	var rest := idle_gain()
+	c.cast("W", Vector3.ZERO)
+	c.global_position.x = -6.0
+	run(2.1)
+	var gain := c.hp - 1000.0 - rest
+	check(near(gain, 130.0 * 1.3, 0.03), "Soak started in it heals 30%% more, wherever he drinks (%.1f)" % gain)
+	run(0.5)
+	check(kit.puddles().size() == 1, "it lies there for 5 s")
+	run(0.5)
+	check(kit.puddles().is_empty(), "and dries up")
+	fresh(1)
+	c.cast("E", Vector3(4, 0, 0))
+	run(0.6)
+	c.global_position = Vector3.ZERO
+	c.cast("R", Vector3(9, 0, 0))
+	run(0.1)
+	check(kit.slick == 0.0, "Cannonball starts dry")
+	run(0.8)
+	check(near(kit.slick, 0.25) and near(kit.roll_speed(), lerpf(3.6, 7.0, kit.roll_age / 3.0) * 1.25, 0.01), "and is 25% faster once it has been through")
+	run(1.0)
+	check(near(kit.slick, 0.25) and kit.puddle() == null, "for the rest of the roll")
+	kit._stop_roll(false)
+	run(0.1)
+	c.cooldowns["R"] = 0.0
+	c.mana = c.max_mana
+	c.cast("R", Vector3(90, 0, 0))
+	run(0.1)
+	check(kit.slick == 0.0, "the next roll starts dry again")
+	fresh(1)
+	c.cast("E", Vector3(4, 0, 0))
+	run(0.1)
+	c.apply_stun(0.5)
+	run(1.0)
+	check(kit.puddles().is_empty(), "a hop that is stopped leaves none")
+	fresh(1)
+	c.passive_cooldown_left = 99.0
+	c.cast("E", Vector3(4, 0, 0))
+	run(0.6)
+	c.die(foe)
+	run(1.0)
+	check(kit.puddles().size() == 1, "it stays when he dies")
+	var id_of := func(u): return u.get_instance_id() if u != null and is_instance_valid(u) else 0
+	KitZone.apply_rows(KitZone.rows(-1, id_of), self, func(id): return instance_from_id(id) if id != 0 else null)
+	var copies := KitZone.active.filter(func(k): return k.visual_only)
+	check(copies.size() == 1 and copies[0] is TardigradeKit.Puddle and near(copies[0].radius, 2.0), "a client gets it too")
+	fresh(1)
 
 
 func test_cannonball() -> void:
@@ -327,7 +387,7 @@ func test_talents() -> void:
 	foe.global_position = Vector3(3, 0, 2.9)
 	c.cast("E", Vector3(3, 0, 0))
 	run(0.6)
-	check(foe.hp < foe.max_hp, "Splash Zone lands 0.75 m wider")
+	check(foe.hp < foe.max_hp and near(kit.puddle().radius, 2.75), "Splash Zone lands 0.75 m wider, puddle and all")
 	fresh(1, {20: 1})
 	c.cast("W", Vector3.ZERO)
 	c.hp = 1000.0
@@ -434,7 +494,21 @@ func test_bot() -> void:
 	foe2.global_position = Vector3(4, 0, 1)
 	ai.enemy = foe
 	c.hp = 1000.0
-	check(kit.bot(ai, 0.5) and kit.soak > 0.0, "a hurt bot drinks")
+	check(kit.bot(ai, 0.5) and kit.soak <= 0.0 and c.dashing, "a hurt bot flops first")
+	kit.bot(ai, 0.5)
+	check(kit.soak <= 0.0, "waits until it is down")
+	run(0.6)
+	check(kit.bot(ai, 0.5) and kit.soak > 0.0 and kit.puddle() != null, "and drinks in its puddle")
+	fresh()
+	foe.global_position = Vector3(4, 0, 0)
+	foe2.global_position = Vector3(4, 0, 1)
+	c.cooldowns["E"] = 9.0
+	check(kit.bot(ai, 0.5) and kit.soak > 0.0, "with no flop ready it just drinks")
+	var z := TardigradeKit.Puddle.new()
+	z.radius = 1.0
+	z.place(c, Vector3(3, 0, 1), 5.0)
+	check(near(kit._across(Vector3(8, 0, 1)).z, 8.06 * 0.316, 0.05) and kit._across(Vector3(0, 0, -8)) == Vector3(0, 0, -8), "it aims Cannonball over a puddle on the way")
+	z.free()
 	check(kit.bot(ai, 0.5) and kit.rolling, "a bot rolls at two enemies")
 	run(0.2)
 	var t := 0.0

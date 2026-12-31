@@ -48,8 +48,8 @@ key = "E"
 display_name = "Belly Flop"
 kind = "kit"
 kit_flags = PackedStringArray("damage", "moves", "at_cursor", "area")
-kit_nums = {"air": 0.45, "shield": 0.0, "shield_time": 2.5}
-kit_text = "Hop up to {cast_range} m and land on your stomach. Every enemy within {radius} m takes {damage} (+{max_hp_ratio%} max health) kinetic damage and is slowed by {slow_pct%} for {slow_duration} s."
+kit_nums = {"air": 0.45, "puddle": 5.0, "soak_more": 0.3, "roll_more": 0.25, "shield": 0.0, "shield_time": 2.5}
+kit_text = "Hop up to {cast_range} m and land on your stomach. Every enemy within {radius} m takes {damage} (+{max_hp_ratio%} max health) kinetic damage and is slowed by {slow_pct%} for {slow_duration} s. You leave a {radius} m puddle for {puddle} s. Starting Soak in it heals {soak_more%} more, and rolling Cannonball through it makes you {roll_more%} faster for the rest of the roll."
 cooldown = 14.0
 mana_cost = 45.0
 damage = 50.0
@@ -58,7 +58,7 @@ max_hp_ratio = 0.03
 damage_type = "kinetic"
 cast_range = 5.0
 radius = 2.0
-slow_pct = 0.35
+slow_pct = 0.25
 slow_duration = 1.25
 cooldown_per_rank = -1.0
 
@@ -132,7 +132,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Splash Zone"
-description = "Belly Flop lands 0.75 m wider."
+description = "Belly Flop and its puddle are 0.75 m wider."
 ability_mods = {"E": {"radius": 0.75}}
 bot_weight = 0.9
 
@@ -178,7 +178,7 @@ title = "The Water Bear"
 faction = "Home"
 lore = "A 400 kg water bear thawed out of the Wayfinder's reserve ice. He clings to one enemy at a time, drinks the crew's water, and curls into a dried-out ball instead of dying."
 backstory = "In April 2019 the lander Beresheet crashed in the Sea of Serenity on Earth's Moon with a few thousand tardigrades aboard (eight-legged animals half a millimeter long, which can dry out completely and come back to life in water). Some fell into a crack that led to a warm salt pool under the plain. They bred there for 1,792 years with nothing to eat them, and each generation was a little larger than the last.\n\nIn 3811 the ice mine at Serenity Well cut the Wayfinder's reserve water from that pool, and tank three was loaded as a solid block. It stayed frozen until November 2, 3812, when Bivouac thawed it for cleaning at Anvil and found 400 kg of animal asleep inside. Tardigrade ate eleven days of rations, slept against the galley heater, and on November 9 stood on a leaking air hatch for two hours until Summit could weld it shut. Capcom has since added him to the crew list as cargo."
-description = "Sticky tank who hangs on to one enemy and refuses to die. Grab a target with Hang On, stay in the fight with Soak, and roll through their team with Cannonball. A killing blow only dries you out: protect the ball for 3 s and you are back."
+description = "Sticky tank who hangs on to one enemy and refuses to die. Grab a target with Hang On, flop down and Soak in your own puddle, and roll through their team with Cannonball. A killing blow only dries you out: protect the ball for 3 s and you are back."
 max_hp = 720.0
 hp_per_level = 112.0
 hp_regen = 2.0

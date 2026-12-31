@@ -5,7 +5,8 @@ extends VoyagerKit
 ## keeps its own health in his health bar; he uncurls if it lasts.
 ## Q Hang On: a lunge that grabs the first enemy Voyager and clings (Carry).
 ## W Soak: heals over time and blocks part of every hit.
-## E Belly Flop: a hop that lands on everyone under it.
+## E Belly Flop: a hop that lands on everyone under it and leaves a puddle. Soak
+## started in it heals more, and Cannonball rolls faster once it is wet.
 ## R Cannonball: a straight roll that speeds up, then bursts open.
 
 ## Seconds between two scratches, and between two gulps.
@@ -44,6 +45,8 @@ var _landing: AreaEffect
 var rolling := false
 var roll_dir := Vector3.FORWARD
 var roll_age := 0.0
+## How much faster his own puddle made this roll.
+var slick := 0.0
 var _r: AbilityData
 var _shoved := {}
 ## Clients: what he is doing, as sent, and when Dry Spell is ready again.
@@ -69,6 +72,9 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			_w = a
 			soak = a.duration
 			_gulp = (a.num("heal") + a.num("missing") * maxf(0.0, c.max_hp - c.hp)) * BEAT / a.duration
+			if puddle() != null:
+				_gulp *= 1.0 + num("E", "soak_more")
+				moment("lap", "W", c, Vector3.INF, {"dur": a.duration})
 			_gulps = roundi(a.duration / BEAT)
 			_gulp_in = 0.0
 		"E":
@@ -81,6 +87,7 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			rolling = true
 			roll_dir = dir
 			roll_age = 0.0
+			slick = 0.0
 			_shoved.clear()
 			c.stop_motion()
 			c.attack_target = null
@@ -233,7 +240,23 @@ func _flop(a: AbilityData) -> void:
 	if is_instance_valid(_landing):
 		_landing.global_position = Vector3(c.global_position.x, 0.0, c.global_position.z)
 		_landing.land()
+		var z := Puddle.new()
+		z.kind = "puddle"
+		z.radius = a.radius
+		z.place(c, c.global_position, a.num("puddle"))
 	_landing = null
+
+
+## His own puddle, if he stands in one now.
+func puddle() -> Puddle:
+	for z in puddles():
+		if z.holds(c):
+			return z
+	return null
+
+
+func puddles() -> Array:
+	return KitZone.active.filter(func(z): return z is Puddle and not z.visual_only and z.caster == c and not z.is_queued_for_deletion())
 
 
 func _stop_hop() -> void:
@@ -252,13 +275,16 @@ func _tick_roll(delta: float) -> void:
 	to = Game.push_out_of_rocks(Game.clamp_to_map(to), c.radius, from)
 	c.global_position = Vector3(to.x, from.y, to.z)
 	c.face_point(c.global_position + roll_dir)
+	if slick <= 0.0 and not is_guest() and puddle() != null:
+		slick = num("E", "roll_more")
+		moment("slick", "R", c)
 	_shove()
 	if (to - from).dot(roll_dir) < step * WALL_SHARE or roll_age >= _r.duration or c.is_rooted() or c.is_grounded():
 		_stop_roll(true)
 
 
 func roll_speed() -> float:
-	return lerpf(_r.num("speed_start"), _r.num("speed_end"), clampf(roll_age / _r.duration, 0.0, 1.0)) * (1.0 + _r.num("faster"))
+	return lerpf(_r.num("speed_start"), _r.num("speed_end"), clampf(roll_age / _r.duration, 0.0, 1.0)) * (1.0 + _r.num("faster")) * (1.0 + slick)
 
 
 func _shove() -> void:
@@ -404,8 +430,16 @@ func bot(ai, hp_ratio: float) -> bool:
 	if c.at_fountain():
 		return false
 	var fighting: bool = ai._enemy_valid() and ai.enemy.is_champion and Game.flat_dist(ai.enemy.global_position, c.global_position) < 8.0
-	if fighting and hp_ratio < 0.6 and not is_soaking() and c.can_cast("W") and c.cast("W", c.global_position):
-		return true
+	if fighting and hp_ratio < 0.6 and not is_soaking() and c.can_cast("W"):
+		if is_instance_valid(_landing):
+			return true  # He drinks as soon as he is down.
+		# Flop first, then drink in the puddle.
+		var wet: bool = held == null and hp_ratio >= 0.3 and puddle() == null and c.can_cast("E") \
+				and c.mana >= c.abilities["E"].mana_cost + c.abilities["W"].mana_cost
+		if wet and _bot_flop(ai):
+			return true
+		if c.cast("W", c.global_position):
+			return true
 	if held != null:
 		return false
 	if hp_ratio < 0.3 and fighting:
@@ -415,19 +449,36 @@ func bot(ai, hp_ratio: float) -> bool:
 		var crowd := _foes(10.0)
 		if crowd.size() >= 2:
 			var mid: Vector3 = (crowd[0].global_position + crowd[1].global_position) * 0.5
-			if not ai._in_enemy_tower_range(mid, c.radius) and c.cast("R", mid):
+			if not ai._in_enemy_tower_range(mid, c.radius) and c.cast("R", _across(mid)):
 				return true
 	if c.can_cast("Q"):
 		var prey := _threat(c.abilities["Q"].cast_range + c.radius)
 		if prey != null and (not ai._in_enemy_tower_range(prey.global_position, c.radius) or ai._tower_dive_ok(prey, hp_ratio)) \
 				and c.cast("Q", prey.global_position):
 			return true
-	if fighting and c.can_cast("E"):
-		var spot: Vector3 = ai._predict(c.abilities["E"].num("air"))
-		var a: AbilityData = c.abilities["E"]
-		if Game.flat_dist(spot, c.global_position) <= a.cast_range + a.radius * 0.6 and not ai._in_enemy_tower_range(spot, c.radius):
-			return c.cast("E", spot)
-	return false
+	return fighting and c.can_cast("E") and _bot_flop(ai)
+
+
+func _bot_flop(ai) -> bool:
+	var a: AbilityData = c.abilities["E"]
+	var spot: Vector3 = ai._predict(a.num("air"))
+	return Game.flat_dist(spot, c.global_position) <= a.cast_range + a.radius * 0.6 and not ai._in_enemy_tower_range(spot, c.radius) and c.cast("E", spot)
+
+
+## Where to aim Cannonball to reach `to`: over his puddle, when it lies on the
+## way and the roll still ends close enough.
+func _across(to: Vector3) -> Vector3:
+	var here := c.global_position
+	var far := Game.flat_dist(here, to)
+	for z in puddles():
+		var way: Vector3 = z.global_position - here
+		way.y = 0.0
+		if z.holds(c) or way.length() >= far:
+			continue
+		var end := here + way.normalized() * far
+		if Game.flat_dist(end, to) <= c.abilities["R"].radius * 0.6:
+			return end
+	return to
 
 
 ## Enemy Voyagers his team can see within `reach`, nearest first.
@@ -545,3 +596,19 @@ func _show_roll(delta: float) -> void:
 		var p := Audio.play_at(Audio.champion_sound(c, "roll"), here, 0.0, "champions/tardigrade_roll")
 		if p != null:
 			p.pitch_scale *= lerpf(0.8, 1.5, clampf(roll_age / 3.0, 0.0, 1.0))
+
+
+static func make_zone(_what: String) -> KitZone:
+	return Puddle.new()
+
+
+## What Belly Flop leaves on the floor. It does nothing by itself: Soak and
+## Cannonball ask for it.
+class Puddle extends KitZone:
+	func present(delta: float) -> void:
+		var rec: Dictionary = get_meta("rec", {})
+		if rec.is_empty():
+			rec = FxCatalog.recipe("tardigrade:W", "", self)
+			set_meta("rec", rec)
+		FxKit.script_for(rec).puddle_look(self, rec, delta)
+		SkinKit.painting = null

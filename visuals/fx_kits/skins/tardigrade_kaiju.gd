@@ -205,6 +205,10 @@ func _drops(root: Node3D, count: int, at: Vector3, opts := {}) -> void:
 	TossFx.fling(root, drop(), Color("7E8C8C"), Color("F2F6F0"), count, at, {"size": 0.17, "heat": 0.3, "out": 1.8, "up": 2.8, "gravity": 9.0, "life": 0.75, "rough": 0.1, "metal": 0.0, "spin": 0.5}.merged(opts, true))
 
 
+func puddle_color() -> Color:
+	return Color(Color("8FA09E"), 0.5)
+
+
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	SkinKit.painting = null
 	if not is_instance_valid(u):

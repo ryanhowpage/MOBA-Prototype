@@ -134,6 +134,10 @@ func _drops(root: Node3D, count: int, at: Vector3, opts := {}) -> void:
 	TossFx.fling(root, drop(), Color("A89C78"), Color("FFF6DC"), count, at, {"size": 0.16, "heat": 0.35, "out": 1.8, "up": 2.8, "gravity": 9.0, "life": 0.75, "rough": 0.1, "metal": 0.0, "spin": 0.5}.merged(opts, true))
 
 
+func puddle_color() -> Color:
+	return Color(Color("A89C78"), 0.55)
+
+
 ## Soak: a slow round of scales opens and shuts over him with every gulp.
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	SkinKit.painting = null
