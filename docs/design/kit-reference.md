@@ -918,21 +918,21 @@ Level 1 stats: HP 560, Mana 300, KIN 62, Attack speed 0.7, Range 1.3, K.Res 22, 
 
 _Signal pirate._ **Mage**. Faction: Drifter. Data: `data/ion.tres`.
 
-Disruptive mage. Arc Pulse slows and stuns the first enemy hit, Static Field slows a whole area, Static Fan blasts everyone in front of you, and Ion Storm rolls a slow wall of static through a fight that all but freezes everyone it touches.
+Disruptive mage. Every ability hit leaves a static charge, and at 4 charges Arc Pulse stuns. Static Field sends sparks between enemies who leave it, Static Fan passes charges to whoever stands behind, and Ion Storm rolls a slow wall of static through a fight that all but freezes everyone it touches.
 
 Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.68, Range 5, K.Res 20, E.Res 30, Move 3.8.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Static Charge | Hitting an enemy Voyager with an ability stuns them for 0.5 s (8 s cooldown). | | |
-| Q | Arc Pulse | Fires a shot up to 9 m that hits the first enemy for 70 / 105 / 140 / 175 (+65% NRG) energy damage. Stuns for 0.6 s. Then slows by 40% for 1.5 s after the stun ends. | 45 | 8 / 7.5 / 7 / 6.5 |
-| W | Static Field | Creates a 2.4 m zone at the cursor (up to 8 m away) that lasts 3.5 s. Enemies inside take 51 / 68 / 85 / 102 (+40% NRG) energy damage per second. Slows enemies inside by 35%. | 65 | 12 / 11.5 / 11 / 10.5 |
-| E | Static Fan | Hits every enemy in a cone spanning 60 degrees and reaching 6 m in front of you for 80 / 120 / 160 / 200 (+60% NRG) energy damage. | 50 | 10 / 9.5 / 9 / 8.5 |
+| Passive | Static Charge | Your ability hits add a static charge to enemy Voyagers for 6 s, up to 4. At 4 charges your next Arc Pulse stuns them for 1.25 s and uses the charges up. They can't be charged again for 4 s. | | |
+| Q | Arc Pulse | Fires a shot up to 9 m that hits the first enemy for 70 / 105 / 140 / 175 (+65% NRG) energy damage and slows them by 30% for 1 s. It stuns only an enemy Voyager with all their static charges, and uses them up. | 45 | 8 / 7.5 / 7 / 6.5 |
+| W | Static Field | Creates a 2.4 m field up to 8 m away for 4 s. It deals 40 / 55 / 70 / 85 (+32% NRG) energy damage per second and slows by 20%. It adds a static charge to an enemy Voyager when it catches them, and another every 1 s inside. One who leaves it carries a spark for 3 s. The spark jumps once to the next enemy Voyager within 3 m, dealing 50 / 75 / 100 / 125 (+30% NRG) energy damage and adding a charge to both. | 65 | 12 / 11.5 / 11 / 10.5 |
+| E | Static Fan | Hits every enemy in a 60 degree cone, 6 m long, for 80 / 120 / 160 / 200 (+60% NRG) energy damage. Every enemy Voyager hit behind a charged one gets as many static charges as the one in front has. | 50 | 10 / 9.5 / 9 / 8.5 |
 | R | Ion Storm | Sends a 6 m wide wave 14 m forward at 8 m/s. It passes through enemies, hitting each one once for 200 / 300 / 400 (+60% NRG) energy damage. Slows by 99% for 1 s. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Arc Chain**: Arc Pulse flies through every enemy in its line, stunning each one.<br>**Overload**: Arc Pulse stuns 0.4 s longer. |
+| 10 | **Arc Chain**: Arc Pulse flies through every enemy in its line and stuns each fully charged one.<br>**Overload**: Static Charge's stun lasts 0.3 s longer. |
 | 15 | **Static Storm**: Static Field also silences enemies while they stand in it.<br>**Storm Front**: Static Field covers 0.8 m more and lasts 1 s longer. |
 | 20 | **Wide Fan**: Static Fan widens to a 90-degree cone.<br>**Static Shield**: Static Fan shields you for 4% of your max health for each enemy Voyager it hits for 2.5 s. |
 | 25 | **Lingering Static**: Ion Storm's slow lasts 0.5 s longer.<br>**Grid Collapse**: Ion Storm's wave is 2 m wider and travels 4 m farther. |

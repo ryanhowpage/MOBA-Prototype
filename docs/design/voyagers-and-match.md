@@ -39,7 +39,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash that cuts every enemy it passes through | Shatter: circle around you that deals more damage to wounded targets |
 | Q.U.I.N.N. (formerly Rover) | Tank (melee) | Home | Dozer Push charges through enemies and knocks them aside | Dust Cloud slows enemies in its area | Winch Line hooks an enemy and pulls them closer. Drill Anchor roots Q.U.I.N.N. and nearby enemies, reducing damage taken by Q.U.I.N.N. |
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
-| Ion | Mage | Drifter | Arc Pulse: wide, slow skillshot that stuns, then slows | Static Field: lingering zone that slows | Static Fan: 60-degree cone blast in front of you |
+| Ion | Mage | Drifter | Arc Pulse: wide, slow skillshot that stuns a fully charged target | Static Field: lingering zone whose sparks jump between enemies | Static Fan: 60-degree cone that passes charges to those behind |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
 | Keel | Warden (melee) | Halcyon | Tow Cable: pull an ally toward you; they take less damage | Brace: shield an ally and yourself | Anchor Drop: delayed knock-up with a slowing shockwave |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Boost Pack: speed boost | Recoil Blast: knock nearby enemies away |
