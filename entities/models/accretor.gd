@@ -157,8 +157,14 @@ func _pose(delta: float) -> void:
 			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - set * w), 0, -0.32 * set * w)
 			torso.rotation.x += 0.28 * set * w
 			head.rotation.x += 0.3 * set * w
-			_arm(arm_l, Vector3(-1.15 + 0.17 * grind, 0.0, -0.46), set * w)
-			_arm(arm_r, Vector3(-1.15 - 0.17 * grind, 0.0, 0.46), set * w)
+			if time > 0.0:
+				# Cup the load at the core, then bed each side into the pauldrons.
+				var press := ease01((t - 0.14) / 0.33)
+				var pack := ease01((t - 0.21) / 0.34)
+				_arm(arm_l, Vector3(-1.45 - 0.79 * press, -0.89 + 0.27 * press, -0.16), set * w)
+				_arm(arm_r, Vector3(-1.45 - 0.79 * pack, 0.89 - 0.27 * pack, 0.16), set * w)
+				torso.rotation.x -= 0.34 * press * w
+				_tilt.position.y += 0.18 * pack * w
 			for pl in _plates:
 				pl.scale = Vector3.ONE * (1.0 + 0.4 * set * w)
 			g = 1.0 - 0.15 * set * w
@@ -205,6 +211,17 @@ func _pose(delta: float) -> void:
 		_tilt.rotation.x += 0.22 * attack_kick - 0.12 * windup_blend
 		arm_l.rotation.z += 0.29 * f
 		arm_r.rotation.z -= 0.29 * f
+		if not dying and act == "crush" and act_t < 0.3:
+			# Each incoming piece knocks the chest back. The disk and
+			# hanging weight overshoot as the scoops close again.
+			var kick := ease01(act_t / 0.055) * (1.0 - ease01((act_t - 0.055) / 0.16))
+			var rock := sin(PI * ease01((act_t - 0.065) / 0.235))
+			torso.rotation.x += -0.41 * kick + 0.14 * rock
+			head.rotation.x += 0.21 * kick
+			arm_l.rotation.z += 0.63 * kick
+			arm_r.rotation.z -= 0.63 * kick
+			_tilt.rotation.x += 0.31 * kick - 0.24 * rock
+			_boot.rotation.x -= 0.57 * rock
 	_disk.scale = Vector3(g, thick, g)
 	for i in _rocks.size():
 		var y := ((i % 2) * 0.05 - 0.02) + sin(time * 2.0 + i) * 0.03 * thick
