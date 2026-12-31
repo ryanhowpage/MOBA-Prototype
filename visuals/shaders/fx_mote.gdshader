@@ -91,6 +91,8 @@ void fragment() {
 		// Melts into the deck where it touches it.
 		col *= mix(0.40, 1.45, t.g);
 		a *= smoothstep(0.0, 0.22, abs(high));
+		// Dark smoke thins out as it ages, so it never sits on a fight.
+		a *= mix(1.0, 0.75 - 0.45 * gone, solid);
 		ALBEDO = col * a;
 		ALPHA = a * mix(0.55, 1.0, solid);
 	} else {
