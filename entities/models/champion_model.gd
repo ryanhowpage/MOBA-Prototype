@@ -62,7 +62,7 @@ var act_t := INF
 var hold := ""
 var hold_w := 0.0
 var hold_t := 0.0
-var _held := false
+var _kit_holds := false
 ## The Voyager's own kit (abilities/kits/<id>_kit.gd) or null, for poses that
 ## follow a number it shows to everyone.
 var kit: RefCounted = null
@@ -408,7 +408,7 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	cast_pulse = move_toward(cast_pulse, 0.0, delta / cast_len)
 	act_t += delta
 	hold_t += delta
-	hold_w = move_toward(hold_w, 1.0 if _held else 0.0, delta * 8.0)
+	hold_w = move_toward(hold_w, 1.0 if _kit_holds else 0.0, delta * 8.0)
 	stunned = is_stunned and not dying
 	if dying:
 		cast_pulse = 0.0
@@ -489,8 +489,8 @@ func on_act(what: String) -> void:
 ## Called every frame before update_state with what the kit holds the body in, or
 ## "" for nothing.
 func set_hold(what: String) -> void:
-	_held = what != "" and not dying
-	if _held and (what != hold or hold_w <= 0.0):
+	_kit_holds = what != "" and not dying
+	if _kit_holds and (what != hold or hold_w <= 0.0):
 		hold = what
 		hold_t = 0.0
 
@@ -502,7 +502,7 @@ func on_death() -> void:
 	dying = true
 	act = ""
 	act_t = INF
-	_held = false
+	_kit_holds = false
 	hold_w = 0.0
 	reset_gait()
 	death_t = 0.0
