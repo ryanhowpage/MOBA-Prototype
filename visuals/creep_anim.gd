@@ -40,6 +40,7 @@ var _dying := -1.0          ## Seconds into the death collapse, or -1.
 var _t := randf() * 10.0
 var _last_pos = null        ## Vector3 of the unit last frame, or null.
 var _base_scale := Vector3.ONE
+var _missed := 0.0          ## Seconds it rested out of view (Offstage).
 
 
 func _ready() -> void:
@@ -119,6 +120,11 @@ func _process(delta: float) -> void:
 		return
 	# Walk: how fast it actually moved (puppets glide between snapshots too).
 	var pos: Vector3 = u.global_position
+	if Offstage.away(pos) and Offstage.in_match(self):
+		_missed += delta
+		return
+	delta += _missed
+	_missed = 0.0
 	var speed := 0.0
 	if _last_pos != null and delta > 0.0:
 		speed = Game.flat_dist(pos, _last_pos) / delta

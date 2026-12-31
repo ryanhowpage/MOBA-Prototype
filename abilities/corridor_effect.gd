@@ -37,7 +37,7 @@ var _frozen := {}
 ## wall or the map's edge, its end inside its own mouth) can't re-board its
 ## rider every frame and hold them in place for the whole duration.
 var _landed := {}
-var _strip_mat: StandardMaterial3D
+var _lane: LaneLook
 
 
 func setup(c, from: Vector3, dir: Vector3, a: AbilityData) -> void:
@@ -166,7 +166,6 @@ func _pulse(at: Vector3) -> void:
 func _build_visual() -> void:
 	var r := FxCatalog.recipe(fx_style, "corridor", self)
 	var col: Color = r.color
-	var team_col: Color = Game.team_color(team)
 	var len := length()
 	var d := direction()
 	var holder := Node3D.new()
@@ -176,31 +175,12 @@ func _build_visual() -> void:
 	var kit := FxKit.for_rec(r)
 	if kit != null:
 		kit.dress(self, holder, r)
-	# The lane itself: a faint glowing strip, brighter at the edges.
-	var strip := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(width, len)
-	strip.mesh = plane
-	strip.position = Vector3(0, 0.06, len * 0.5)
-	_strip_mat = DarkRelay.glow_mat(col, 1.2)
-	_strip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_strip_mat.albedo_color.a = 0.18
-	_strip_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	strip.material_override = _strip_mat
-	holder.add_child(strip)
-	var edge_mat := DarkRelay.glow_mat(team_col, 2.6)
-	for s in [-1.0, 1.0]:
-		var edge := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(0.08, 0.1, len)
-		edge.mesh = b
-		edge.position = Vector3(s * width * 0.5, 0.08, len * 0.5)
-		edge.material_override = edge_mat
-		holder.add_child(edge)
+	# The lane itself: light that runs the way it carries you, between the rails.
+	_lane = LaneLook.lay(holder, width, len, Vector3(0, 0.06, len * 0.5), col, team, {"body": 0.7, "flow": 5.0})
 
 
 func _animate() -> void:
-	if _strip_mat == null:
+	if _lane == null:
 		return
 	var fade := clampf(minf(_time * 4.0, (duration - _time) * 2.0), 0.0, 1.0)
-	_strip_mat.albedo_color.a = 0.18 * fade
+	_lane.fade(lerpf(0.35, 1.0, fade))

@@ -193,7 +193,7 @@ class Ribbon extends SkinKit.Trail:
 					if _line != null:
 						_line.multimesh.mesh = StrandFx.strip(_pts)
 					else:
-						_line = StrandFx.up(self, StrandFx.strip(_pts), colors, [[Transform3D.IDENTITY, 0.0, 0.8]], 60.0, {"taper": 0.5})
+						_line = StrandFx.up(self, StrandFx.strip(_pts), colors, [[Transform3D.IDENTITY, 0.0, 0.8]], 60.0, {"taper": 1.0})
 						_line.custom_aabb = AABB(at - Vector3.ONE * 8.0, Vector3.ONE * 16.0)
 			return
 		_done += delta
