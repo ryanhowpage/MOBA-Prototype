@@ -369,6 +369,11 @@ func incoming(_src, amount: float, _kind: int) -> float:
 	return amount
 
 
+## A shield on this Voyager took `amount` of a hit.
+func shield_took(_amount: float) -> void:
+	pass
+
+
 ## Health was lost, after resists and shields.
 func damaged(_amount: float, _src) -> void:
 	pass
