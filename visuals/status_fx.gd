@@ -696,7 +696,11 @@ func _build(id: String) -> Node3D:
 				"life": 1.4, "speed": 0.3, "dir": Vector3.UP, "size": 0.32, "swirl": 4.0})
 			_emit(n, {"tex": "dot", "col": c.lightened(0.3), "sphere": 0.9 * sc, "pos": chest, "amount": 14,
 				"life": 1.0, "speed": 0.1, "size": 0.08})
-		"shield", "steam_mantle":
+		"steam_mantle":
+			# Steam curling off him. The shield under it has the shell.
+			_emit(n, {"tex": "smoke", "col": Color(0.86, 0.95, 1.0, 0.34), "add": false, "ring": [0.5 * sc, 0.75 * sc], "pos": Vector3(0, 0.5 * sc, 0),
+				"amount": 14, "life": 1.0, "speed": 0.9, "dir": Vector3.UP, "size": 0.6, "grow": 2.0, "world": true})
+		"shield":
 			# A thin hex-lined shell.
 			var mi := MeshInstance3D.new()
 			var sph := SphereMesh.new()

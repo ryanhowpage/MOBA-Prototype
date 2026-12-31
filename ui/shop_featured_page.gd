@@ -6,7 +6,7 @@ extends AccountPage
 signal offer_picked(offer: ShopOffer)
 
 var _hero := PanelContainer.new()
-var _hero_art: TextureRect
+var _hero_model: ChampionPreview
 var _hero_price: Label
 var _row := HBoxContainer.new()
 var _ends: Label
@@ -84,9 +84,31 @@ func _build_hero(o: ShopOffer) -> void:
 	var style := DarkRelay.panel_style(o.voyager.color_tint, 1, DarkRelay.R_PANEL)
 	style.set_content_margin_all(2)
 	_hero.add_theme_stylebox_override("panel", style)
-	_hero_art = ProfileScreen._banner_art(0)
-	_hero_art.texture = AbilityIcons.splash(o.voyager, o.id)
-	_hero.add_child(_hero_art)
+	# The skin itself, turning, sharp at any size: a stored picture is stretched here.
+	var glow := TextureRect.new()
+	var light := Gradient.new()
+	var tone: Color = o.voyager.color_tint
+	light.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	light.colors = PackedColorArray([DarkRelay.HULL.lerp(tone, 0.42), DarkRelay.HULL.lerp(tone, 0.14), DarkRelay.HULL])
+	var halo := GradientTexture2D.new()
+	halo.gradient = light
+	halo.width = 512
+	halo.height = 256
+	halo.fill = GradientTexture2D.FILL_RADIAL
+	halo.fill_from = Vector2(0.66, 0.45)
+	halo.fill_to = Vector2(1.12, 0.45)
+	glow.texture = halo
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.add_child(glow)
+	var stage := Control.new()
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.add_child(stage)
+	_hero_model = ChampionPreview.new()
+	stage.add_child(_hero_model)
+	_hero_model.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hero_model.anchor_left = 0.32
+	_hero_model.show_champion(o.voyager, o.id)
 	# Dark on the left, behind the words.
 	var shade := TextureRect.new()
 	var g := Gradient.new()

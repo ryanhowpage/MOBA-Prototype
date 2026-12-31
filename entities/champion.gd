@@ -874,10 +874,15 @@ func _build_overlays() -> void:
 	shell.height = (radius + 0.45) * 2.0
 	_stasis_shell.mesh = shell
 	_stasis_shell.position.y = 1.0
-	var shell_mat := DarkRelay.glow_mat(Color(1.0, 0.86, 0.45), 1.6)
-	shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shell_mat.albedo_color.a = 0.35
+	# Clear in the middle with a bright rim, so you can see who is frozen inside.
+	var shell_mat := ShaderMaterial.new()
+	shell_mat.shader = AbilityFx.BUBBLE_SHADER
+	shell_mat.set_shader_parameter("color", Color(1.0, 0.8, 0.3))
+	shell_mat.set_shader_parameter("alpha", 1.25)
+	shell_mat.set_shader_parameter("hex", 1.6)
+	shell_mat.set_shader_parameter("power", 1.5)
 	_stasis_shell.material_override = shell_mat
+	_stasis_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_stasis_shell.visible = false
 	add_child(_stasis_shell)
 
