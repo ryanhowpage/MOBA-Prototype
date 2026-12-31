@@ -95,6 +95,9 @@ func sync() -> void:
 		if model.dying:
 			strength *= 1.0 - ChampionModel.ease01(model.death_t / 0.4)
 		strength *= lerpf(0.35, 1.0, clampf(Vector2(at.position.x, at.position.z).length() / 0.3, 0.0, 1.0))
+		if _turn == "none":
+			# A skin's script shrinks the pivot to put the after-image away.
+			strength *= clampf(at.scale.x, 0.0, 1.0)
 		copy.visible = at.visible and strength > 0.01 and model.sculpted.body.visible
 		if not copy.visible:
 			continue

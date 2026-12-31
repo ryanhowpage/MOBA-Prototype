@@ -253,6 +253,8 @@ func set_form(f: int) -> void:
 		return
 	form = f
 	sculpted = now
+	# The copies hang on the old skeleton and go with it.
+	after_images = null
 	old.skeleton.free()
 	if fx != null:
 		fx.free()
@@ -262,6 +264,7 @@ func set_form(f: int) -> void:
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
 	VoyagerSkins.wear(self, skin_id, false)
+	after_images = AfterImages.attach(self)
 	_on_form()
 
 

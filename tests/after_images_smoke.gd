@@ -26,8 +26,22 @@ func _ready() -> void:
 		add_child(m)
 		_check(m.after_images == null, "%s keeps its own after-images" % skin)
 		m.free()
+	_forms_check("tachyon_before_the_bell")
 	print("RESULT: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## A skin that changes form puts a new body on: the copies must be of that one.
+func _forms_check(skin: String) -> void:
+	var m := ChampionModel.create(load("res://data/%s.tres" % skin.get_slice("_", 0)), Color(0.3, 0.55, 1.0), skin)
+	add_child(m)
+	for form in [2, 3]:
+		m.set_form(form)
+		for i in 5:
+			m.update_state(1.0 / 60.0, 5.0, 5.0, false, false)
+		_check(m.form == form and m.after_images != null and m.after_images._copies.all(func(c): return is_instance_valid(c) and c.mesh == m.sculpted.body.mesh),
+			"%s: form %d has copies of its own body" % [skin, form])
+	m.free()
 
 
 func _copies_check(id: String, skin: String) -> void:
