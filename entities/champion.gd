@@ -609,6 +609,8 @@ var jump_origin := JumpOrigin.LEGACY
 var _jump_ability: AbilityData
 var jump_dest := Vector3.ZERO
 var _dash_from := Vector3.ZERO
+## Meters the dash covered before bend_dash turned it.
+var _dash_run := 0.0
 ## Roadmap Voyagers (BETA): Sable's marks can be paused while Dead of Night
 ## spends them; Ferrite's Ferrous Skin resists and Polarity Shield window.
 var marks_paused := false
@@ -1890,6 +1892,8 @@ func order_move(p: Vector3) -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = walk_destination(p)
+	if kit != null and not puppet:
+		kit.move_ordered(move_target)
 	decision_order.emit(&"move", move_target)
 
 
@@ -2276,7 +2280,7 @@ func hard_over_winding() -> bool:
 ## True while a kit's second press is open and nothing stops it. Checked before
 ## the locks a kit puts on itself, so a roll or a hold can be let go early.
 func _kit_recast_open(key: String) -> bool:
-	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and abilities[key].is_kit() \
+	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and VoyagerKit.recasts(self, abilities[key]) \
 		and alive and not in_stasis() and not knocked and not is_stunned() and not is_silenced() and not is_taunted() \
 		and not (carry != null and carry.locks()) and not (is_grounded() and abilities[key].recast_moves_caster()) \
 		and kit.can_use(key, abilities[key])
@@ -2461,7 +2465,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 			_notify_cast(key, a, target_point)
 		_record_cast_order(target_point, a)
 		cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
-		if VoyagerKit.runs(self, a):
+		if VoyagerKit.recasts(self, a):
 			if not kit.keeps_recast(a):
 				_recast_until.erase(key)
 		elif not PayloadKit.keeps_recast(self, a) and not StowawayKit.keeps_recast(self, a):
@@ -2612,6 +2616,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if data != null and data.passive != null and data.passive.effect == "supply_cycle":
 		AbilityRunner.manifest_drop(self, data.passive.bonus_crate_radius)
 	Unit.pending_source = was_source
+	if kit != null:
+		kit.cast_done(a, target_point)
 	if a.swaps_stance:
 		swap_stance()
 	if a.kind == "pet_heel":
@@ -3455,12 +3461,24 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
 	_dash_from = global_position
+	_dash_run = 0.0
 	dashing = true
 	_dash_target = AbilityRunner.dash_landing(self, dest)
 	_dash_speed = spd
 	_dash_arrive = on_arrive
 	attack_target = null
 	move_target = null
+
+
+## Turns the dash under way toward `point`. It keeps its speed, what it does on
+## arrival and the meters it still had to go, and counts as one dash.
+func bend_dash(point: Vector3) -> void:
+	if not dashing:
+		return
+	var rest := Game.flat_dist(global_position, _dash_target)
+	_dash_run += Game.flat_dist(_dash_from, global_position)
+	_dash_from = global_position
+	_dash_target = AbilityRunner.dash_landing(self, global_position + AbilityRunner.cast_direction(self, point) * rest)
 
 
 ## Parsec Jump: leave the ground for `seconds` (in stasis, so untargetable
@@ -3677,8 +3695,9 @@ func _tick_dash(delta: float) -> void:
 			_dash_hit = null
 			_dash_hit_units.clear()
 		dashing = false
-		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
-		ReactorPage.on_self_moved(self, Game.flat_dist(_dash_from, global_position))
+		var covered := _dash_run + Game.flat_dist(_dash_from, global_position)
+		DuelKits.on_dash_end(self, covered)
+		ReactorPage.on_self_moved(self, covered)
 		if _dash_arrive.is_valid():
 			var cb := _dash_arrive
 			_dash_arrive = Callable()
@@ -4239,6 +4258,8 @@ func attack_reach_bonus() -> float:
 	if hawser != null:
 		return HawserKit.reach(self, "E" if belay_time > 0.0 else "attack") - data.attack_range
 	var r := VelaKit.reach_bonus(self)
+	if kit != null:
+		r += kit.reach_bonus()
 	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
 		return r + attack_range * empower_ability.empower_range_pct
 	return r
@@ -4336,6 +4357,11 @@ func _tick_heal_cuts() -> void:
 	if not puppet:
 		heal_block_time = block
 		shield_lock_time = lock
+
+
+func effective_sight() -> float:
+	var s := super()
+	return s + kit.sight_bonus() if kit != null and sight_cap_time <= 0.0 else s
 
 
 ## Shield gains are cut by the strongest shield cut (Unit.grant_shield).

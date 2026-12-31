@@ -50,6 +50,13 @@ static func runs(who, a: AbilityData) -> bool:
 	return who is Champion and who.kit != null and a != null and a.is_kit()
 
 
+## True when the kit of `who` runs the second press of `a`: every "kit" ability,
+## and one of any other kind with "kit_recast" in its kit_flags. The first press
+## of such an ability stays as its kind has it.
+static func recasts(who, a: AbilityData) -> bool:
+	return who is Champion and who.kit != null and a != null and (a.is_kit() or "kit_recast" in a.kit_flags)
+
+
 # ----------------------------------------------------------- as a guest
 
 func is_guest() -> bool:
@@ -123,6 +130,12 @@ func num(key: String, field: String) -> float:
 ## Runs one of the kit's abilities. `a` is at the caster's rank with talents;
 ## `dir` is the flat direction to the cursor. Mana and cooldown are spent.
 func cast(_a: AbilityData, _point: Vector3, _dir: Vector3) -> void:
+	pass
+
+
+## Any of this Voyager's abilities, of whatever kind, was just cast at `_point`:
+## for a kit that adds to one that runs by its own kind.
+func cast_done(_a: AbilityData, _point: Vector3) -> void:
 	pass
 
 
@@ -229,7 +242,22 @@ func planted() -> bool:
 	return false
 
 
+## Meters added to how far it attacks. It also runs on clients.
+func reach_bonus() -> float:
+	return 0.0
+
+
+## Meters added to how far it sees. It also runs on its team's clients.
+func sight_bonus() -> float:
+	return 0.0
+
+
 # -------------------------------------------------------------- simulation
+
+## Its player (or bot) ordered it to walk to `_to`, also while planted().
+func move_ordered(_to: Vector3) -> void:
+	pass
+
 
 ## Every simulated frame, alive or dead, before movement and attacks.
 func tick(_delta: float) -> void:
@@ -375,6 +403,18 @@ func bot_urgent(_ai) -> bool:
 	return false
 
 
+## True asks bot_urgent() every frame instead of at each decision, for a window
+## shorter than the bot takes to think (the middle of a dash).
+func bot_hurry() -> bool:
+	return false
+
+
+## True holds `key` back from the usual ability code, which knows it only by its
+## kind (skillshot, dash). bot() and bot_urgent() may still cast it.
+func bot_keeps(_ai, _key: String) -> bool:
+	return false
+
+
 # -------------------------------------------------------- shown on clients
 
 ## What everyone who sees this Voyager may know, sent each snapshot. Keep it
@@ -388,6 +428,12 @@ func public_state(_team: int, _id_of: Callable) -> Dictionary:
 ## The client's side of public_state. `unit_of` turns an id back into a unit
 ## (or null). It gets {} once when the state stops being sent.
 func apply_public(_state: Dictionary, _unit_of: Callable) -> void:
+	pass
+
+
+## The owner's client just showed the cast of `_key`, before the server answered:
+## a second press that must be ready at once can open here (_recast_until).
+func cast_shown(_key: String) -> void:
 	pass
 
 

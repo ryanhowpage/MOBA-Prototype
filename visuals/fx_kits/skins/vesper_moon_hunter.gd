@@ -106,6 +106,10 @@ func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 	PuffFx.burst(root, MIST[0], MIST[1], PuffFx.ring(9, r * 0.35, r * 0.5, 2.4, 1.0, 0.06), 0.9, 0.35)
 
 
+func through(root: Node3D, way: Vector3) -> void:
+	_burn_line(root, way, MOONLIGHT)
+
+
 ## Hair Trigger: the two hounds run round her for as long as it lasts.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	LightBeasts.pack(root, 2, 1.3 * sc, life, 1.12 * sc)

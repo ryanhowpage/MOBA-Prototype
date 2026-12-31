@@ -30,6 +30,8 @@ var info := {}
 ## Both teams see it wherever it is; else enemies need sight of its center.
 var always_seen := false
 var visual_only := false
+## A cloud of its own (set_veil): how far those inside see.
+var inner_sight := 0.0
 
 
 ## Puts the zone into the match. Set the fields first, with kit_id for a zone a
@@ -53,12 +55,22 @@ func kit() -> VoyagerKit:
 	return VoyagerKit.of(caster, kit_id)
 
 
+## Makes the zone a cloud: Voyagers of every team in it can't be seen from
+## outside, and those inside see `sight` meters (the kit caps their sight). Call
+## it before the zone is added, on clients too (in _init).
+func set_veil(sight: float) -> void:
+	inner_sight = sight
+
+
 func _enter_tree() -> void:
 	active.append(self)
+	if inner_sight > 0.0:
+		VisionDome.veils.append(self)
 
 
 func _exit_tree() -> void:
 	active.erase(self)
+	VisionDome.veils.erase(self)
 
 
 func _process(delta: float) -> void:
