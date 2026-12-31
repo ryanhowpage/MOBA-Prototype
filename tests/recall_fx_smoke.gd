@@ -50,6 +50,16 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 
 
+## Waits until `c`'s recall is over (2 s at most), then a few frames for its
+## effects. A fixed number of frames can pass before a 0.05 s recall ends.
+func _recall_over(c: Champion) -> void:
+	for i in 400:
+		if c.recall_left < 0.0:
+			break
+		await _wait(0.005)
+	await _frames(5)
+
+
 func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if kind in FxDirector.KINDS:
 		_events.append(FxDirector.describe(kind, unit, pos, info))
@@ -191,7 +201,7 @@ func _test_finish() -> void:
 	_heard.clear()
 	var before := _made.size()
 	p.recall_left = 0.05
-	await _frames(10)
+	await _recall_over(p)
 	var dep := _event("recall_depart", p)
 	var arr := _event("recall_done", p)
 	_check(Game.flat_dist(p.global_position, p.spawn_point) < 0.5, "the recall takes the Voyager to its fountain")
@@ -222,7 +232,7 @@ func _test_fog() -> void:
 	_check(r.showing() and not r.is_visible_in_tree(), "its recall is hidden from the player")
 	var before := _made.size()
 	enemy.recall_left = 0.05
-	await _frames(10)
+	await _recall_over(enemy)
 	var made := _names(before)
 	_check(not made.has("RecallDepart") and not made.has("RecallArrive"), "its departure and arrival don't show (%s)" % [made])
 	# A visible enemy recalling is seen.
@@ -234,7 +244,7 @@ func _test_fog() -> void:
 	_check(Game.can_see(p.team, enemy) and r.showing() and r.is_visible_in_tree(), "an enemy recalling in sight shows it")
 	before = _made.size()
 	enemy.recall_left = 0.05
-	await _frames(10)
+	await _recall_over(enemy)
 	_check(_names(before).has("RecallDepart"), "and its departure flash shows")
 
 

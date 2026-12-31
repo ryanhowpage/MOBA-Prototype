@@ -56,6 +56,7 @@ var _hip_gun: Node3D
 var _hand_gun: Node3D
 var _mallet: Node3D
 var _hand_panel: Node3D
+var _death_props: Dictionary[Node3D, bool] = {}
 var _stack: Node3D
 ## Things that hang and swing (turn them; they rest at zero): the camp lantern
 ## on the canister's left side, the coil of guy line on the left hip and the
@@ -257,6 +258,10 @@ func _pad(mesh: Mesh, pos: Vector3, scl: Vector3, parent: Node3D, weight: float)
 	var mi := part(mesh, _mat_suit, pos, Vector3.ZERO, scl, parent)
 	_pads.append([mi, scl, weight])
 	return mi
+
+
+func _strike_variant() -> bool:
+	return (_next_swing if _preview_hit else _kick_swing) == 0
 
 
 func on_attack() -> void:
@@ -499,7 +504,7 @@ func _attack_pose() -> void:
 			torso.rotation.y += 0.45 * wu
 	if k > 0.0:
 		var strike := ease01(k * 1.6)
-		if _kick_swing == 0:
+		if _strike_variant():
 			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.19 + 0.52 * follow, 0, 0.21), strike)
 			torso.rotation.x += 0.31 * strike
 			torso.rotation.y += 0.24 * strike
@@ -530,6 +535,14 @@ func _stretch_cord(a: Vector3, b: Vector3) -> void:
 	_cord.basis = Basis(x, up * d.length(), x.cross(up))
 
 
+# Keep the active cast props through the first half of the entry blend.
+func on_death() -> void:
+	if not dying:
+		for prop: Node3D in [_hand_gun, _hip_gun, _mallet, _hand_panel, _ring_hand, _ring_chest]:
+			_death_props[prop] = prop.visible
+	super()
+
+
 ## Death: the suit deflates, Bivouac drops to the knees, then sits back on the
 ## floor leaning on the canister with the legs out in front.
 func _death_pose(d: float) -> void:
@@ -553,6 +566,9 @@ func _death_pose(d: float) -> void:
 	_mallet.visible = true
 	_hand_gun.visible = false
 	_hip_gun.visible = true
+	if d * DEATH_TIME < 0.06:
+		for prop in _death_props:
+			prop.visible = _death_props[prop]
 
 
 ## One last rattle as the canister catches the falling suit.
@@ -567,3 +583,16 @@ func _death_extra(d: float) -> void:
 	_lantern.rotation = Vector3(0.42 * brace + 1.2 * rattle, 0, -0.3 * sin(PI * d))
 	_tarp.rotation = Vector3(0.32 * brace - rattle, 0, 0)
 	_rope.rotation = Vector3(0.26 * brace + 0.65 * rattle, 0, 0)
+	# The canister gives way under the seated suit. The shoulders hit last.
+	var side := -1.0 if skin_id == "bivouac_pillow_fort" else 1.0
+	var flop := ease01((d - 0.43) / 0.36)
+	var knock := sin(PI * ease01((d - 0.79) / 0.15))
+	hips.position.y += 0.1 * sin(PI * ease01((d - 0.18) / 0.33))
+	hips.position.y = lerpf(hips.position.y, 0.62 if side < 0.0 else 0.437, flop) + 0.055 * knock
+	hips.rotation.z = side * (1.52 * flop - 0.11 * knock)
+	hips.position.x = -0.34 * flop * side
+	torso.rotation = torso.rotation.lerp(Vector3(0.16, 0, 0), flop)
+	head.rotation = head.rotation.lerp(Vector3(0.12, -0.41, 0), flop)
+	_arm(arm_l, Vector3(-1.19, 0, 0.13), flop)
+	_arm(arm_r, Vector3(-1.14, 0, 0.18), flop)
+	_fade_glow(1.0 - ease01(d / 0.56))
