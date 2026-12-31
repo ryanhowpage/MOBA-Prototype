@@ -34,7 +34,7 @@ const GRADES := {
 ## darker, black and white stay. Voyagers are darker than the lanes, so they
 ## stand out more, and so do bright effects.
 const PUNCH := 0.2
-const PIVOT := 0.3
+const PIVOT := 0.4
 ## Extra color for the grayer tones; strong colors (teams, effects) stay.
 const VIBRANCE := 0.2
 ## Lookup table size per side.
