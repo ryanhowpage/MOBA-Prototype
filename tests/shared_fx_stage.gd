@@ -4,11 +4,12 @@ extends Node3D
 ##     --fixed-fps 60 res://tests/shared_fx_stage.tscn -- sets=motes,shots out=/tmp/fx
 ## Sets: motes (a burst of every particle family in AbilityFx.MOTIFS), npc
 ## (hits, muzzle flashes and deaths), shots (minion, tower and plain ability
-## shots in flight), swings (melee attacks) and puffs (clouds). Writes
+## shots in flight), swings (melee attacks), puffs (clouds) and teams (the same
+## skillshots from an ally, left, and an enemy, right). Writes
 ## <set>.png, a row per moment. tests/voyager_fx_stage.tscn shows one Voyager's
 ## own effects.
 
-const MOMENTS := {"motes": [3, 9, 20], "npc": [3, 10, 26], "shots": [14, 22], "swings": [2, 5, 9], "puffs": [5, 14, 28]}
+const MOMENTS := {"motes": [3, 9, 20], "npc": [3, 10, 26], "shots": [14, 22], "swings": [2, 5, 9], "puffs": [5, 14, 28], "teams": [16, 24, 32]}
 const SIZE := Vector2i(1500, 620)
 
 var _out := "user://fx_stage"
@@ -196,3 +197,26 @@ func _puffs() -> void:
 			root.position = _spot(i, 4, Vector2(3.2, 3.4)) - Vector3(0, 0, 1.6)
 			PuffFx.burst(root, Color(c[0]), Color(c[1]), PuffFx.ring(9, 0.5, 0.9, 1.6, 0.8), 0.8, 0.7, look)
 			i += 1
+
+
+## The same skillshots from both teams, to tell whose is whose at a glance.
+func _teams() -> void:
+	_look(13.0)
+	AbilityFx.viewer_team = Game.TEAM_BLUE
+	var i := 0
+	for key: String in ["vela:Q", "beepis:Q", "flashpoint:W", "sharkbite:Q", "photon:Q", "comet:Q", "lodestar:Q"]:
+		for side in 2:
+			var shot := Skillshot.new()
+			shot.visual_only = true
+			shot.fx_style = key
+			var who := Champion.new()
+			var id := key.get_slice(":", 0)
+			who.apply_data(load("res://data/%s.tres" % id), Game.TEAM_BLUE if side == 0 else Game.TEAM_RED)
+			who.set_process(false)
+			who.visible = false
+			_stage.add_child(who)
+			var a: AbilityData = who.abilities[key.get_slice(":", 1)]
+			shot.setup(who, Vector3(1 - 2 * side, 0, 0), 0.0, 9.0, 30.0, a.width, a)
+			_stage.add_child(shot)
+			shot.global_position = Vector3(-9.0 + 18.0 * side, 1.0, -5.0 + 1.75 * i)
+		i += 1

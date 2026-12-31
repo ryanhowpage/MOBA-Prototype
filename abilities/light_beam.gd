@@ -39,11 +39,9 @@ var hits := {}
 var used_mirrors: Array = []
 var _time := 0.0
 var _fired := false
-## The warning on the ground: its root, the fill that spreads as it charges,
-## and every material with the alpha it starts at.
+## The warning on the ground, and the lane whose light spreads as it charges.
 var _tele: Node3D
-var _tele_fill: MeshInstance3D
-var _tele_mats: Array = []
+var _tele_lane: LaneLook
 var _col := Color(1.0, 0.95, 0.6)
 var _accent := Color.WHITE
 
@@ -68,7 +66,7 @@ func _process(delta: float) -> void:
 	if _tele != null:
 		# The light spreads from the middle and reaches the edges as it fires.
 		var k := clampf(_time / maxf(delay, 0.01), 0.0, 1.0)
-		_tele_fill.scale = Vector3(maxf(k, 0.02), 1.0, 1.0)
+		_tele_lane.set_look("charge", k)
 	if not _fired and _time >= delay:
 		_fire()
 	if _fired and _time >= delay + FADE:
@@ -93,9 +91,7 @@ func _fire() -> void:
 	_fired = true
 	if _tele != null:
 		# The strip that shows what it hits fades out with the light.
-		var tw := _tele.create_tween().set_parallel()
-		for m: StandardMaterial3D in _tele_mats:
-			tw.tween_property(m, "albedo_color:a", 0.0, FADE)
+		_tele.create_tween().tween_method(_tele_lane.fade, 1.0, 0.0, FADE)
 		_tele = null
 	# The cast's main beam sounds its own shot, offline and on a client's copy
 	# (its branches come out at once and stay quiet).
@@ -225,8 +221,8 @@ static func flash_between(c, a: Vector3, b: Vector3, style: String) -> void:
 	Game.world.add_child(f)
 
 
-## The line warning every hazard line uses (LineHazard): a faint strip as wide
-## as the beam hits, between rails in the team's color, thicker for enemies.
+## The line warning: light in the ability's color that charges up from the
+## middle, as wide as the beam hits, between rails in the team's color.
 func _build_telegraph() -> void:
 	var len := length()
 	if len < 0.1:
@@ -236,28 +232,5 @@ func _build_telegraph() -> void:
 	var d := direction()
 	_tele.rotation.y = atan2(d.x, d.z)
 	_tele.position = Vector3(d.x, 0.0, d.z) * len * 0.5
-	var hostile := AbilityFx.is_hostile(team)
-	var tc: Color = Game.team_color(team)
-	_tele_quad(Vector2(width, len), Vector3(0, 0.04, 0), tc.lerp(_col, 0.35), 0.1, 0.7)
-	_tele_fill = _tele_quad(Vector2(width, len), Vector3(0, 0.05, 0), tc.lerp(_col, 0.35), 0.2, 0.9)
-	var rail := 0.14 if hostile else 0.06
-	for s in [-1.0, 1.0]:
-		_tele_quad(Vector2(rail, len), Vector3(s * (width - rail) * 0.5, 0.06, 0), tc, 0.85, 1.6)
-	# A cap where it ends, so its reach can be read too.
-	_tele_quad(Vector2(width, rail), Vector3(0, 0.06, (len - rail) * 0.5), tc, 0.85, 1.6)
-
-
-func _tele_quad(size: Vector2, pos: Vector3, col: Color, alpha: float, energy: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = size
-	mi.mesh = pm
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := DarkRelay.glow_mat(col, energy)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color.a = alpha
-	mi.material_override = m
-	mi.position = pos
-	_tele.add_child(mi)
-	_tele_mats.append(m)
-	return mi
+	_tele_lane = LaneLook.lay(_tele, width, len, Vector3(0, 0.05, 0), _col, team,
+			{"charge": 0.0, "cap": 1.0, "flow": 6.0, "curved": LaneLook.curve_of(ability)})
