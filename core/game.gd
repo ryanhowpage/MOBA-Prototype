@@ -470,8 +470,10 @@ func visible_enemies_of(team: int) -> Array:
 	var key: int = vision.serial
 	if _visible_key[team] != key:
 		var seen := []
+		var ids: Dictionary = vision.seen_ids(team)
 		for u in units:
-			if is_instance_valid(u) and u.team != team and vision.is_visible_to(team, u):
+			if is_instance_valid(u) and u.team != team and ids.has(u.get_instance_id()) \
+					and not (u is Champion and u.hidden_in_peak_drop()):
 				seen.append(u)
 		_visible_cache[team] = seen
 		_visible_key[team] = key
