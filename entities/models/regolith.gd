@@ -270,8 +270,8 @@ func _fittings(pace: float, stamp: float, transfer: float) -> void:
 ## fall open.
 func _death_extra(d: float) -> void:
 	var sag := ease01(d / 0.6)
-	_drill_arm.rotation.x = 0.4 * sag
-	_clamp_arm.rotation.x = 0.35 * sag
+	_drill_arm.rotation.x = lerpf(_drill_arm.rotation.x, 0.4, sag)
+	_clamp_arm.rotation.x = lerpf(_clamp_arm.rotation.x, 0.35, sag)
 	_clamp_arm.rotation.z = -0.25 * sag
 	_jaw_a.rotation.y = 0.6 * sag
 	_jaw_b.rotation.y = -0.6 * sag
@@ -288,3 +288,18 @@ func _death_extra(d: float) -> void:
 	_lantern.rotation = Vector3(-0.4 * sag, 0.0, 0.38 * sin(TAU * sag))
 	_chain.rotation.x = -0.35 * sag
 	_body.position.y = lerpf(_body.position.y, 0.62, sag)
+	if skin_id == "regolith_bone_digger":
+		return
+	# The heels catch. Roll the chassis and both legs back over that edge.
+	var fall := ease01((d - 0.16) / 0.51)
+	var hit := sin(PI * ease01((d - 0.67) / 0.16))
+	var angle := PI * 0.5 * fall - 0.09 * hit
+	scale = Vector3.ONE
+	var turn := deg_to_rad(50.0) * ease01((d - 0.09) / 0.55)
+	rotation = Vector3(-angle, turn, 0)
+	var depth := 0.81 if skin_id == "regolith_dump_truck" else 0.58
+	position.y = maxf(0.28 * sin(angle), depth * sin(angle) - 0.63 * cos(angle)) + 0.055 * hit
+	_body.position.x *= 1.0 - sag
+	_body.rotation *= 1.0 - sag
+	_ore.rotation.z *= 1.0 - sag
+	_fade_glow(1.0 - sag)

@@ -493,7 +493,7 @@ func _pose_e() -> void:
 func _death_extra(d: float) -> void:
 	_scatter = ease01((d - 0.08) / 0.72)
 	var slump := ease01(d / 0.72)
-	_staff.rotation = _staff.rotation.lerp(Vector3(0.84, 0.0, 0.69), slump)
+	_staff.rotation = _staff.rotation.lerp(Vector3(-0.48, 0.0, 1.35), slump)
 	_lantern.rotation = Vector3(-0.63 * slump, 0, -0.52 * slump)
 	_hood_tail.rotation = Vector3(0.14 * slump, 0, 0)
 	_panel_f.rotation.x = -0.32 * slump
@@ -501,10 +501,19 @@ func _death_extra(d: float) -> void:
 	_charms.rotation = Vector3(-0.29 * slump, 0, 0)
 	_sleeve_l.rotation = Vector3(0.23 * slump, 0, 0)
 	_sleeve_r.rotation = Vector3(0.16 * slump, 0, 0)
+	# Let the hem fold over the shins. The loose drones scatter in the
+	# horizontal plane even when the root pitches forward.
+	rotation.x *= 0.44
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.52, slump)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.52, slump)
+	_robe.rotation.x = -0.94 * slump
 	_drone_ring.visible = d < 1.0
 	_eye_mat.emission_energy_multiplier = lerpf(2.2, 0.0, clampf(d / 1.0, 0.0, 1.0))
 	_lantern_mat.emission_energy_multiplier = lerpf(2.4, 0.1, clampf(d / 1.0, 0.0, 1.0))
 	_pose_drones()
+	var level := _drone_ring.basis.inverse() * basis.inverse() * _drone_ring.basis
+	for drone in _drones:
+		drone.position = level * drone.position
 
 
 func _plant_feet() -> void:

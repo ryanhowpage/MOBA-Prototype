@@ -1340,6 +1340,10 @@ func _update_model(delta: float) -> void:
 		_xray_checked = false
 	if model.acts_recall:
 		model.set_recall(is_recalling(), recall_left, recall_duration())
+	if model.melee_windup > 0.0 and winding:
+		if not model.winding_up:
+			model.melee_windup = windup_fraction / current_attack_speed() if puppet else _windup_left
+		model.melee_left = -1.0 if puppet else _windup_left
 	model.update_state(delta, moving, 0.0, winding, is_stunned())
 
 

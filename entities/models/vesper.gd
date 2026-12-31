@@ -311,7 +311,7 @@ func _death_extra(d: float) -> void:
 	position.y += maxf(0.0, 0.08 - minf(left.y, right.y))
 	# Let the stock slip outwards before the barrel hits the floor. Express
 	# the landing in the ground frame so the gun stops following her fall.
-	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
+	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, -_floor_lift(d), position.z))
 	var shoulder := transform * hips.transform * torso.transform
 	var slip := ease01((d - 0.16) / 0.48)
 	var bounce := sin(PI * clampf((d - 0.7) / 0.13, 0.0, 1.0))
@@ -320,7 +320,7 @@ func _death_extra(d: float) -> void:
 	var socket := Vector3(-0.12, -0.11, -0.10)
 	var anchor := _gun.transform * socket
 	var rest := Transform3D(Basis.from_euler(Vector3(-0.035 * bounce, -0.5, 1.48)),
-			Vector3(-0.36, 0.145 + 0.05 * bounce, -0.74))
+			Vector3(-0.36, 0.328 + 0.05 * bounce, -0.74))
 	var target := shoulder.affine_inverse() * ground * rest
 	# The inverse shoulder transform carries the inverse model scale.
 	var turn := _gun.basis.get_rotation_quaternion().slerp(target.basis.get_rotation_quaternion(), slip)
