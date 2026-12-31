@@ -10,7 +10,10 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Drag Line"
-kind = "skillshot"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "aim_line", "farm")
+kit_nums = {"hold": 2.0, "leash": 3.0, "snap": 8.0, "pull_speed": 18.0, "yank_slow": 0.5, "yank_slow_seconds": 1.0}
+kit_text = "Fires a line up to {cast_range} m that hooks the first enemy for {damage} (+{ap_ratio%} NRG) energy damage and marks the spot they stand on for {hold} s. If they move more than {leash} m from that spot, they are yanked back to it once and slowed by {yank_slow%} for {yank_slow_seconds} s. A dash or blink that ends more than {snap} m away breaks the line."
 cooldown = 9.0
 mana_cost = 35.0
 damage = 50.0
@@ -19,8 +22,6 @@ damage_type = "energy"
 cast_range = 8.0
 speed = 16.0
 width = 0.9
-slow_pct = 0.5
-slow_duration = 2.0
 damage_per_rank = 25.0
 cooldown_per_rank = -0.5
 
@@ -60,15 +61,17 @@ stun_per_rank = 0.1
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Bastion Protocol"
-kind = "ally_shield"
+kind = "kit"
+kit_flags = PackedStringArray("area", "at_cursor")
+kit_nums = {"stun": [1.0, 1.25, 1.5], "shield_seconds": 4.0}
+kit_text = "Draws a ring {radius} m around the cursor, up to {cast_range} m away, for {duration} s. Allied Voyagers inside, Cordon included, get a shield of {damage} (+{ap_ratio%} NRG) for {shield_seconds} s the first time they are in it. Each enemy Voyager who crosses the edge, in or out, is stunned for {stun} s, once."
 cooldown = 85.0
 mana_cost = 120.0
 damage = 140.0
 ap_ratio = 0.5
-cast_range = 8.0
-duration = 4.0
-also_caster = true
-ally_radius = 7.0
+cast_range = 6.0
+radius = 6.0
+duration = 5.0
 damage_per_rank = 80.0
 cooldown_per_rank = -10.0
 
@@ -145,14 +148,14 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Last Bastion"
-description = "Bastion Protocol also removes stuns, slows and silences from everyone it shields."
+description = "Allies who enter Bastion Protocol also lose stuns, slows and silences."
 ability_mods = {"R": {"cleanses": true}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Fortress"
-description = "Bastion Protocol absorbs 120 more damage."
+description = "Bastion Protocol's shield absorbs 120 more damage."
 ability_mods = {"R": {"damage": 120.0}}
 bot_weight = 0.8
 
@@ -172,7 +175,7 @@ faction = "Halcyon"
 lore = "Swore to protect Halcyon's colonists before the station was stranded. When Cordon seals off a corridor, nothing gets through, and lately Cordon has started asking why Kestrel's children don't count as colonists too."
 backstory = "Halcyon's security corps swear on the Evacuation Charter: protect the colonists, whatever happens to the station. Most officers treat it as a formality. Cordon memorized it before the station was stranded, and has kept it to the letter for every year since. When Cordon seals a corridor, nothing gets through.\n\nThe war has made the oath complicated. When the gate opens and can carry only one station's people home, the Charter says protect the colonists, and Cordon has started to ask why Kestrel's children are not colonists too. Cordon has not said this to the Charter Council yet. Lumen knows, and so does Bulkhead, and both have decided to stand where Cordon stands."
 story_role = "Main character"
-description = "Protective melee warden. Drag Line slows a target for your team, Hard-Light Barrier shields you and an ally, and Stand Firm stuns anyone who stays close."
+description = "Protective melee warden. Drag Line yanks back whoever walks away from it, Hard-Light Barrier shields you and an ally, Stand Firm stuns anyone who stays close, and nobody crosses Bastion Protocol's edge unpunished."
 max_hp = 640.0
 hp_per_level = 100.0
 hp_regen = 2.7

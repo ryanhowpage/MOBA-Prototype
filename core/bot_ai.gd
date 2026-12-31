@@ -228,6 +228,9 @@ func _think_common() -> bool:
 		return true
 	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
 		return true
+	if not KitZone.active.is_empty() and champ.can_start_interaction() and KitZone.bots(self):
+		note = "ability"
+		return true
 	if champ.is_charging():
 		var a: AbilityData = champ.abilities[champ.charging_key]
 		if a.kind == "ram" and _enemy_valid() and Game.can_see(champ.team, enemy):
@@ -1877,8 +1880,9 @@ const NO_LAST_HIT_KINDS := ["arc_turret", "flare_aura", "lock_point", "paint", "
 
 
 func _farm_damage_spell(a: AbilityData) -> bool:
+	var kind := a.farm_kind()
 	return not a.is_ultimate() and a.damage > 0.0 \
-		and (a.kind in ["skillshot", "area", "field"] or (a.kind in FARM_KINDS and not a.kind in NO_LAST_HIT_KINDS)) \
+		and (kind in ["skillshot", "area", "field"] or (kind in FARM_KINDS and not kind in NO_LAST_HIT_KINDS)) \
 		and a.cooldown <= tune.ability_last_hit_max_cd and a.charges == 1 and not a.is_charged() and not a.is_burst() \
 		and not a.is_mobility() and not a.recast_moves_caster() and a.self_shield <= 0.0 and a.pass_heal <= 0.0 \
 		and a.stun_duration <= 0.0 and a.root_duration <= 0.0 and a.silence_duration <= 0.0 and a.taunt_duration <= 0.0 \
@@ -1944,25 +1948,28 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 		for a in options:
 			if champ.mana - a.mana_cost < reserve or not _wave_in_range(a, m, dist):
 				continue
+			var kind := a.farm_kind()
+			# A kit line without a speed strikes at once.
+			var flies := kind == "skillshot" and (a.speed > 0.0 or not a.is_kit())
 			var landing := a.delay
 			var damage := AbilityRunner.scaled_damage(champ, a)
-			if a.kind == "skillshot":
+			if flies:
 				if a.speed <= 0.0:
 					continue
 				landing = a.projectile_windup + maxf(0.0, dist - m.radius - a.width * 0.5) / a.speed
-			elif a.kind == "bounce_signal":
+			elif kind == "bounce_signal":
 				landing = dist / maxf(a.speed, 0.1)
-			elif a.kind == "pet_leap" and champ.pet_up():
+			elif kind == "pet_leap" and champ.pet_up():
 				# The pet crouches, then leaps from where it stands.
 				landing += Game.flat_dist(champ.pet.global_position, m.global_position) / Pet.LEAP_SPEED
-			elif a.kind == "field":
+			elif kind == "field":
 				damage *= FieldEffect.TICK
 			if hits == null:
 				hits = _allied_attacks(m, attackers) if tune.last_hit_lookahead else []
 			var left := _predicted_hp(m, landing, hits)
 			if left <= 0.0 or left > champ.damage_after_resist(damage, m, a.damage_type_id()):
 				continue
-			if _in_enemy_tower_range(m.global_position, m.radius) or (a.kind == "skillshot" and _shot_blocked(m, a, foes)):
+			if _in_enemy_tower_range(m.global_position, m.radius) or (flies and _shot_blocked(m, a, foes)):
 				continue
 			var rank := 2 if m.kind == "cannon" else (1 if m.kind == "caster" else 0)
 			if tune.last_hit_lookahead and _predicted_hp(m, _attack_lands_in(m), hits) <= 0.0:
@@ -4195,30 +4202,6 @@ func _try_clear_ward() -> bool:
 func _try_support() -> bool:
 	if _try_homing_beacon():
 		return true
-	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
-		if not champ.can_cast("W"):
-			return false
-		var best = null
-		var best_score := 0.0
-		var threats := _visible_enemies()
-		for ally in Game.voyagers:
-			if not is_instance_valid(ally) or not ally.alive or not ally.is_champion or ally.team != champ.team or ally == champ:
-				continue
-			if ally.hp >= ally.max_hp * 0.6 or Game.flat_dist(champ.global_position, ally.global_position) > champ.abilities.W.cast_range:
-				continue
-			var focus := 0
-			for threat in threats:
-				if threat.is_champion and threat.attack_target == ally:
-					focus += 1
-			if focus == 0 and not _under_fire(ally):
-				continue
-			var score: float = focus + 1.0 - ally.hp / ally.max_hp
-			if score > best_score:
-				best_score = score
-				best = ally
-		if best != null:
-			return champ.cast("W", best.global_position)
-		return _under_fire(champ) and champ.cast("W", champ.global_position)
 	if CrewPassives.has_effect(champ, "harmony") and _try_harmony():
 		return true
 	for k in champ.ability_order:
@@ -5793,13 +5776,14 @@ func _farms(a: AbilityData) -> bool:
 
 ## True if `a`, aimed at `m` from `dist` meters away, would hit it.
 func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
-	if a.kind == "skillshot":
+	var kind := a.farm_kind()
+	if kind == "skillshot":
 		return dist <= a.cast_range
-	if a.kind in ["area", "field"]:
+	if kind in ["area", "field"]:
 		return dist <= (a.radius + m.radius - 0.2 if a.cast_range <= 0.0 else a.cast_range + a.radius * 0.5)
-	if not a.kind in FARM_KINDS:
+	if not kind in FARM_KINDS:
 		return false
-	match a.kind:
+	match kind:
 		"flare_aura":
 			return dist <= a.radius + m.radius - 0.2
 		"planet_align":
@@ -5818,7 +5802,7 @@ func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
 
 
 func _wave_point(a: AbilityData, m) -> Vector3:
-	return champ.global_position if a.cast_range <= 0.0 and a.kind != "skillshot" else m.global_position
+	return champ.global_position if a.cast_range <= 0.0 and a.farm_kind() != "skillshot" else m.global_position
 
 
 ## An ability that damages waves (never an ultimate, dash or charge)

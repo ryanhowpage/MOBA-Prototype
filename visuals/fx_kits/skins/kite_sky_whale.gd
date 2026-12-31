@@ -88,30 +88,24 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	AbilityFx.flash(root, from, Color(STRING[f][1]), 0.8 * sc, 0.14)
 
 
-## Boost Pack: her birds fly laps while it lasts, and the wind stays under her.
-func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	if rec.ground != "boost_wash":
-		return
+func drone_body(node: Node3D, rec: Dictionary, size: float) -> void:
 	var f := Heroes.form(rec)
-	_lap(root, f, 3 + 2 * f, 1.0 * sc, 1.0 * sc, 0.8 * sc, 0.42 * sc, 1.0, life)
-	StrandFx.up(root, StrandFx.hoop(), STRING[f], [[Transform3D(Basis.from_scale(Vector3.ONE * 0.66 * sc), Vector3(0, 0.12, 0)), 0.0, 0.24 * sc]], life, {"taper": 0.0, "spin": 6.0, "wisp": 0.7})
-	if f == 2:
-		Heroes.swim(root, func(t: float) -> Vector3:
-			var a := t * 2.2
-			return Vector3(sin(a) * 1.15, 0.55 + 0.12 * sin(t * 3.0), cos(a) * 1.15) * sc, 0.9 * sc, life, 3.0 * sc)
+	FlockFx.fly(node, Heroes.silk_bird(), BIRDS[f], [[Vector3.ZERO, Vector3(0, 0, 0.02), Vector3(0, 0, 0.04), 0.0, 3600.0]], size * (1.1 + 0.1 * f), {"life": 3600.0, "bob": 0.0, "strength": 0.0, "flap": 0.5})
 
 
-## Three birds in a wedge, each on its string.
+func drone_light(rec: Dictionary) -> Array:
+	return STRING[Heroes.form(rec)]
+
+
+func thrust_colors(rec: Dictionary) -> Array:
+	return STRING[Heroes.form(rec)]
+
+
+## One bird on its string.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	var f := Heroes.form(rec)
-	var at := [Vector3(0, 0, w * 0.55), Vector3(-w * 0.72, 0.06, -w * 0.25), Vector3(w * 0.72, 0.06, -w * 0.25)]
-	var runs := []
-	var strings := []
-	for i in 3:
-		runs.append([at[i], at[i] + Vector3(0, 0, 3), at[i] + Vector3(0, 0, 6), 0.0, 60.0])
-		strings.append([at[i] - Vector3(0, 0, w * 0.3), Vector3(-at[i].x * 0.6, 0.05, -w * (4.6 if i == 0 else 3.8)), w * (0.26 + 0.06 * f), 0.0])
-	FlockFx.fly(node, Heroes.silk_bird(), BIRDS[f], runs, w * (1.25 + 0.1 * f), {"life": 60.0, "bob": 0.0, "strength": 0.0, "flap": 0.5})
-	RayFx.light(node, STRING[f], strings, 60.0, {"tip": 0.8, "taper": 0.5, "flow": 5.0, "boil": 0.3})
+	drone_body(node, rec, w * 1.7)
+	RayFx.light(node, STRING[f], [[Vector3(0, 0, -w * 0.4), Vector3(0, 0.05, -w * 5.0), w * (0.3 + 0.06 * f), 0.0]], 60.0, {"tip": 0.8, "taper": 0.5, "flow": 5.0, "boil": 0.3})
 	PathFx.behind(node, 1.3, func(root: Node3D, _way: Vector3, _n: int) -> void:
 		_down(root, f, 1 + f, Vector3(0, 0.8, 0), 0.4, 0.2, 0.24, 0.8)
 		if f == 2:
@@ -175,9 +169,8 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground != "volley_run":
 		return
-	# The wedge breaks on them, all feathers, and climbs away for home.
+	# All feathers. The bird stays up there on its string.
 	var f := Heroes.form(rec)
-	_fly(root, f, Heroes.Night.away(3 + f, Vector3(0, 0.1, 0), 1.5 * sc, 2.8 * sc, 0.6), 0.5 * sc)
 	_down(root, f, 8, Vector3(0, 0.2, 0), 0.9 * sc, 0.4 * sc, 0.3 * sc, 0.9)
 	Heroes.hoops(root, STRING[f], 0.95 * sc, -0.2, 2, 0.35, 0.0, 0.2, Vector2(0.2, 1.1))
 	AbilityFx.flash(root, Vector3.ZERO, Color(STRING[f][1]), 1.2 * sc, 0.16)

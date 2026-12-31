@@ -1245,7 +1245,7 @@ func _process(delta: float) -> void:
 		_model_held = not _model_held
 		model.visible = not _model_held
 	if _stasis_shell != null:
-		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
+		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0 and not has_meta(StatusFx.OWN_SHELL)
 	if _team_ring != null and alive:
 		# Airborne (long jumps, Drop, carried passengers): the ring would sit
 		# on the ground where the Voyager left, so it hides until landing.
@@ -1327,7 +1327,7 @@ func exclude_model_displacement(offset: Vector3) -> void:
 ## run the simulation; for those, the end of a wind-up stands in for the
 ## attack release and the start of a dash for a cast.
 func _swallowed() -> bool:
-	return carry != null and carry.mode == Carry.INSIDE
+	return carry != null and carry.hides()
 
 
 func _update_model(delta: float) -> void:
@@ -2281,7 +2281,7 @@ func hard_over_winding() -> bool:
 ## the locks a kit puts on itself, so a roll or a hold can be let go early.
 func _kit_recast_open(key: String) -> bool:
 	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and VoyagerKit.recasts(self, abilities[key]) \
-		and alive and not in_stasis() and not knocked and not is_stunned() and not is_silenced() and not is_taunted() \
+		and alive and (not in_stasis() or kit.recast_in_stasis(key)) and not knocked and not is_stunned() and not is_silenced() and not is_taunted() \
 		and not (carry != null and carry.locks()) and not (is_grounded() and abilities[key].recast_moves_caster()) \
 		and kit.can_use(key, abilities[key])
 
@@ -2302,7 +2302,9 @@ func can_cast(key: String) -> bool:
 		return false
 	if zerus != null and zerus.winding_up():
 		return false
-	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+		return false
+	if dashing and not (kit != null and kit.casts_in_dash(key)):
 		return false
 	if is_taunted() or is_frightened():
 		return false
@@ -2324,6 +2326,12 @@ func can_cast(key: String) -> bool:
 		return false
 	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
 		return false
+	return can_spend(key) or can_hold(key)
+
+
+## Its cooldown is ready and there is mana for it.
+func can_spend(key: String) -> bool:
+	var a: AbilityData = abilities[key]
 	if a.is_burst():
 		if _burst_until.has(key) and not is_burst_recast(key):
 			return false
@@ -2331,6 +2339,18 @@ func can_cast(key: String) -> bool:
 	if a.charges > 1:
 		return charges.get(key, 0) > 0 and mana >= a.mana_cost
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
+
+
+## Holding the key to a full charge would do something for free right now, on
+## cooldown or not (kit_flags "hold_free").
+func can_hold(key: String) -> bool:
+	return kit != null and abilities.has(key) and abilities[key].hold_is_free() and kit.can_hold(key)
+
+
+## Pressing the key starts a charge. One that is only held for its free half
+## goes off at once while there is nothing to hold it for.
+func _starts_charge(key: String) -> bool:
+	return abilities[key].is_charged() and (not abilities[key].hold_is_free() or can_hold(key))
 
 
 func burst_window_left(key: String) -> float:
@@ -2474,7 +2494,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	# Surface damage can kill a target that was valid when the cast began.
 	if not surfacing and AbilityRunner.why_no_target(self, a, target_point) != "":
 		return false
-	if a.is_charged():
+	if _starts_charge(key):
 		return begin_charge(key, target_point)
 	return _fire(key, a, target_point)
 
@@ -2531,6 +2551,16 @@ func release_charge(target_point = null) -> bool:
 		Game.emit_fx("charge_end", self, null, {"ability": abilities.get(key), "key": key, "fired": false})
 		return false
 	var a: AbilityData = abilities[key]
+	if a.hold_is_free():
+		var full := held >= a.charge_time and can_hold(key)
+		var fires := full or can_spend(key)
+		Game.emit_fx("charge_end", self, null, {"ability": a, "key": key, "fired": fires})
+		if full:
+			cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
+			expose_from_cloud()
+			kit.held(a, charge_point)
+			return true
+		return fires and _fire(key, a, charge_point)
 	Game.emit_fx("charge_end", self, null, {"ability": a, "key": key, "fired": true})
 	return _fire(key, a.charged(held), charge_point)
 
@@ -2650,7 +2680,7 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	expose_from_cloud()
 	if model != null:
 		model.cast_key = key
-		model.on_cast(a.kind)
+		model.on_cast(a.look_kind())
 
 
 func _record_cast_order(point: Vector3, ability: AbilityData) -> void:
@@ -3253,6 +3283,9 @@ func _fire_passive(p: PassiveData, target) -> void:
 	var amt := p.amount_for(self)
 	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
 	match eff:
+		"kit":
+			if t_ok and kit != null:
+				kit.passive_fired(target)
 		"designator":
 			if t_ok:
 				PayloadKit.paint_target(self, target)
@@ -3315,6 +3348,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
 					continue
 				e.take_damage_as(p, amt, self, p.damage_type_id())
+				if kit != null and is_instance_valid(e) and e.alive:
+					kit.passive_hit(e)
 		"shield_allies", "heal_allies":
 			for u in Game.voyagers:
 				if not (is_instance_valid(u) and u.alive and u.team == team):
@@ -4530,6 +4565,9 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if shark != null and amount > 0.0:
+		shark.combat(self, target)
+		shark.hit_landed(self, target)
 	if amount > 0.0 and TorqueKit.owns(self):
 		spin_combat_at = Game.match_time
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":

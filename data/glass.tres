@@ -14,7 +14,7 @@ kind = "skillshot"
 cooldown = 6.0
 mana_cost = 30.0
 damage = 65.0
-ad_ratio = 0.7
+ad_ratio = 0.6
 damage_type = "kinetic"
 cast_range = 8.0
 speed = 28.0
@@ -22,6 +22,9 @@ width = 0.45
 missing_hp_ratio = 0.1
 damage_per_rank = 20.0
 cooldown_per_rank = -0.5
+kit_text = "Throws a knife up to {cast_range} m that sticks in the first enemy or wall it hits for {stay} s, dealing {damage} (+{ad_ratio%} KIN) kinetic damage plus {missing_hp_ratio%} of the target's missing health. Slipping through the knife pulls it out: enemies within {burst} m take {burst_share%} of that damage again, and Slipstream's cooldown is reset. Only one knife can be out, and a knife in someone moves with them."
+kit_nums = {"stay": 4.0, "burst": 1.5, "burst_share": 0.5, "back": 0.0}
+kit_flags = PackedStringArray("stops_at_walls")
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -86,8 +89,8 @@ amount = 1.0
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Phase Return"
-description = "Hitting an enemy Voyager with Phase Knife gives back half its cooldown."
-ability_mods = {"Q": {"refund_on_hit": 0.5}}
+description = "Pulling the knife out also gives back half of Phase Knife's cooldown."
+ability_mods = {"Q": {"back": 0.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
@@ -169,7 +172,7 @@ title = "Phase-knife thrower"
 faction = "Drifter"
 lore = "Throws knives tuned to slip half out of phase, so Kinetic Resist barely slows them. Glass grew up in the corridor and has never set foot on either station."
 backstory = "Glass was born on Buoy Seven to a Drifter buoy crew and grew up in the corridor, maintaining relays. When a buoy phase-slipped during the Darkening, Glass was standing too close. Parts of Glass came back slightly out of step with everything else, and the shoulder plates and knives are crystal that grew where the slip touched.\n\nThe knives slip half out of phase, so Kinetic Resist barely slows them, and they hurt more the more broken their target already is. Glass has never set foot on either station and does not intend to. Glass insists that Null was a crewmate on that buoy, the one who did not come back. Null has never confirmed it, but they trained together in the corridor, and fight like they have done it for years."
-description = "Skirmishing assassin. Poke with Phase Knife, Slipstream in, and Shatter around you to finish anyone already hurt."
+description = "Skirmishing assassin. Land Phase Knife, slip through it to pull it out and throw again, and Shatter around you to finish anyone already hurt."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 2.5

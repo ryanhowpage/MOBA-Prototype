@@ -126,6 +126,28 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	Desert.wheel(root, Desert.sun(), 4, 0.95 * sc, 2.25 * sc, 0.17 * sc, life, 1.3, SHINE)
 
 
+func star(_rec: Dictionary) -> Array:
+	return Desert.SUN
+
+
+## Afterglow: a gold sun disc turns over them while they glow.
+func glow_look(root: Node3D, life: float, sc: float, _rec: Dictionary) -> void:
+	PropFx.play(root, Desert.sun(), 1, life, 4.0, func(_i: int, t: float) -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, t * 1.8) * Basis.from_scale(Vector3.ONE * maxf(0.34 * sc * PropFx.pop(t, life), 0.001)), Vector3(0, 3.4, 0) * sc), SHINE)
+	var bands := []
+	for i in 2:
+		bands.append([Transform3D(Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(0.78, 1.8, 0.78) * sc), Vector3(0, 0.05, 0)), 0.05 * i, 0.16])
+	StrandFx.up(root, StrandFx.helix(0.8, 0.72), Desert.SUN, bands, life, {"spin": 2.0, "wisp": 0.5, "draw_time": 0.3})
+
+
+## Flux Shield's flare: the lotus of rays snaps open and throws the sand off.
+func flare_out(root: Node3D, _rec: Dictionary, r: float, strong: float) -> void:
+	Desert.stand(root, Desert.ray(), 14, r * 0.72, Vector3(0.7, 0.7 + 0.5 * strong, 0.7), 0.55, 1.0, 0.0, 0.0, SHINE)
+	Desert.puff(root, 14, r * 0.35, 1.1, 5.0, 0.6)
+	Desert.grains(root, 26 + roundi(30 * strong), r * 0.35, 4.6, 0.7)
+	StrandFx.up(root, StrandFx.hoop(), Desert.SUN, [[Transform3D(Basis.from_scale(Vector3.ONE * r * 0.96), Vector3(0, 0.2, 0)), 0.0, 0.32]], 0.5, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, u, _src) -> void:
 	if rec.key != "corona:Q" and AbilityFx._ok(u):
 		Desert.grains(root, 18, 0.35 * sc, 3.0, 0.6, Vector3.ZERO)
