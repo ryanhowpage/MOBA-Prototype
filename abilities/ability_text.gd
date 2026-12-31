@@ -74,7 +74,7 @@ static func summary(a: AbilityData) -> String:
 ## The sentence(s) saying what the ability does, with its numbers.
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null, refill_jarvis := false) -> String:
 	if a != null and not a.kit_text.is_empty():
-		if not short and a.is_kit():
+		if a.kit_text.contains("{") or (not short and a.is_kit()):
 			return VoyagerKit.text_of(a, rank, learned)
 		if not short and a.kind in SharkbiteKit.KINDS:
 			return _sharkbite_text(a, rank, learned, refill_jarvis)

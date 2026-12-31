@@ -430,7 +430,9 @@ var slot: String:
 ## (its second press does), "area" (it hits everyone in an area) and
 ## "at_cursor" (it lands on a spot). "innate" is known from level 1 and takes no
 ## skill points. "aim_line", "aim_cone" and "aim_back" draw
-## its aim (AbilityRangePreview).
+## its aim (AbilityRangePreview). "looks_<kind>" keeps the cast effect and sound
+## of a built-in kind ("looks_haste"; see look_kind). "stops_at_walls" ends a
+## skillshot at the first wall (VoyagerKit.shot_hit hears of it).
 @export var kit_flags := PackedStringArray()
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
@@ -1386,6 +1388,15 @@ func is_burst() -> bool:
 ## Run by the Voyager's own file in abilities/kits/ (kind "kit").
 func is_kit() -> bool:
 	return kind == "kit"
+
+
+## The kind whose cast effect this plays: its own, or for a kit ability the one
+## named by its "looks_<kind>" flag.
+func look_kind() -> String:
+	for f in kit_flags:
+		if f.begins_with("looks_"):
+			return f.trim_prefix("looks_")
+	return kind
 
 
 ## A kit number (kit_nums) at this copy's rank.
