@@ -803,7 +803,7 @@ func _score(about: Dictionary) -> String:
 	if int(about.winner) >= kills.size():
 		return ""
 	var first = kills.pop_at(int(about.winner))
-	return " to ".join(([first] + kills).map(func(n) -> String: return str(int(n))))
+	return " To ".join(([first] + kills).map(func(n) -> String: return str(int(n))))
 
 
 ## A replay's UTC stamp ("2026-12-23T21-44-31") as local time: "Dec 23, 4:44 PM".

@@ -498,7 +498,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	br.select(at.call("comet"))
 	_check(br._open.text == "Keep With 1 Key", "a free one can be kept with a Key")
 	br.select(at.call("epoch"))
-	_check(br._open.visible and br._open.text == "Open With 1 Key" and br._mastery.text.begins_with("Mastery 1 of 5"), "a locked one shows the Key button and your mastery")
+	_check(br._open.visible and br._open.text == "Open With 1 Key" and br._mastery.text.begins_with("Mastery 1 Of 5"), "a locked one shows the Key button and your mastery")
 	br._open.pressed.emit()
 	_check(br._open.text == "Spend 1 Key On Epoch?", "the first press asks before it spends")
 	br.select(at.call("rivet"))

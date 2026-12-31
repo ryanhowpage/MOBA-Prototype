@@ -1503,7 +1503,7 @@ func _draw_teams(drafting: bool) -> void:
 			elif seat.peer == 0 and l.get("comp", {}).get("draft") == "tournament":
 				who = "Open"
 			if you:
-				who += " (you)"
+				who += " (You)"
 			var line := ""
 			var spells := ""
 			var picked = null

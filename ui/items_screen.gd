@@ -349,7 +349,7 @@ func _build_browser() -> Control:
 	tools.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.add_child(tools)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search Items Or Stats (e.g. NRG, Lifesteal)"
+	_search.placeholder_text = "Search Items Or Stats (e.g. NRG)"
 	_search.clear_button_enabled = true
 	_search.focus_mode = Control.FOCUS_CLICK
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -862,8 +862,9 @@ func _show_details() -> void:
 	var stats := selected.stat_text() if not selected.is_consumable() else selected.restore_text()
 	var long_lines := PackedStringArray()
 	if stats != "":
-		for part in stats.split(", "):
-			if part.length() > CHIP_MAX_CHARS:
+		# A consumable's line is a sentence, so it stays in one piece.
+		for part in [stats] if selected.is_consumable() else stats.split(", "):
+			if part.length() > CHIP_MAX_CHARS or selected.is_consumable():
 				long_lines.append(part)
 			else:
 				_d_stats.add_child(_chip(part, COL_OK))

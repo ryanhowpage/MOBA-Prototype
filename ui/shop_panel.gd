@@ -774,7 +774,7 @@ func _build_filters(parent: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 8)
 	parent.add_child(row)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search Items Or Stats (e.g. NRG, Lifesteal)"
+	_search.placeholder_text = "Search Items Or Stats (e.g. NRG)"
 	_search.clear_button_enabled = true
 	_search.custom_minimum_size = Vector2(320, 30)
 	_search.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)

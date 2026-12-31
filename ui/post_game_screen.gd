@@ -83,7 +83,7 @@ static var _voyagers := {}  # resource path -> ChampionData or null
 
 var rows: Array = []
 var winner_team := -1
-## The viewer's champion id (net id online, instance id offline), for "(you)".
+## The viewer's champion id (net id online, instance id offline), for "(You)".
 var me_id := -1
 var my_team := 0
 var map_name := ""
@@ -713,7 +713,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 	_text(bold, Vector2(x, 37), "MVP", 12, DarkRelay.VOID, HORIZONTAL_ALIGNMENT_CENTER, 42)
 	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, Game.team_color(int(r.team)).lightened(0.3))
 	var head := DarkRelay.display_font(true)
-	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
+	var name_text: String = r.name + ("  (You)" if _is_me(r) else "")
 	var name_fs := 34
 	while name_fs > 14 and _text_w(head, name_text, name_fs) > _w - 20.0 - x:
 		name_fs -= 2
@@ -733,7 +733,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 		cx += w + 8
 	for other in rows:
 		if other.get("ace", false):
-			var ace: String = "%s%s" % [other.name, "  (you)" if _is_me(other) else ""]
+			var ace: String = "%s%s" % [other.name, "  (You)" if _is_me(other) else ""]
 			var aw := _text_w(bold, ace, 13)
 			var chip := Rect2(_w - 20 - aw - 58, 22, aw + 58, 24)
 			draw_rect(chip, Color(DarkRelay.VOID, 0.82))
@@ -824,12 +824,12 @@ func _draw_who(font: Font, r: Dictionary, y: float, i: int) -> void:
 	var c0: Array = COLUMNS[0]
 	draw_voyager(self, r.get("champion", ""), Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
 	var badge := "MVP" if r.get("mvp", false) else ("ACE" if r.get("ace", false) else "")
-	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
+	var name_text: String = r.name + ("  (You)" if _is_me(r) else "")
 	var card: Array = r.get("card", [])
 	var account: String = card[0] if card.size() >= 3 and BadgeIcon.known(card[0]) else ""
 	var room: float = c0[2] - 38.0 - (36.0 if badge != "" else 0.0) - (24.0 if account != "" else 0.0)
 	var name_font := DarkRelay.ui_font(600)
-	# The row is highlighted too, so a long name goes without "(you)".
+	# The row is highlighted too, so a long name goes without "(You)".
 	if _text_w(name_font, name_text, 15) > room:
 		name_text = r.name
 	if player != "":

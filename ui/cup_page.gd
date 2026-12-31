@@ -306,9 +306,9 @@ static func teams(page: Dictionary, m: Dictionary) -> Array:
 	return names
 
 
-## "Live, 1 to 0", "Nova Nine won 2 to 1", "Not started".
+## "Live, 1 To 0", "Nova Nine Won 2 To 1", "Not Started".
 static func score(m: Dictionary) -> String:
-	var wins := " to ".join(m.wins.map(func(n: Variant) -> String: return str(int(n)))) if int(m.series) > 1 else ""
+	var wins := " To ".join(m.wins.map(func(n: Variant) -> String: return str(int(n)))) if int(m.series) > 1 else ""
 	match str(m.status):
 		"live":
 			return "Live" + (", " + wins if wins != "" else "")

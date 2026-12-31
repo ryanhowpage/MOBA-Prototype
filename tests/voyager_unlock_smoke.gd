@@ -236,9 +236,9 @@ func _ward_head(ward: Ward) -> Color:
 
 func _test_mastery() -> void:
 	var state := {"mastery": {"xp": {"vesper": 1900.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0}}
-	_check(ProfileScreen.mastery_text(state, "vesper") == "Mastery 3 of 5  ·  1,900 / 4,000 XP" and ProfileScreen.mastery_text(state, "rime").begins_with("Mastery 0"), "mastery line")
+	_check(ProfileScreen.mastery_text(state, "vesper") == "Mastery 3 Of 5  ·  1,900 / 4,000 XP" and ProfileScreen.mastery_text(state, "rime").begins_with("Mastery 0"), "mastery line")
 	state.mastery.rewards = [{"rank": 1.0, "credits": 50.0}, {"rank": 3.0, "title": "", "credits": 0.0}, {"rank": 5.0, "title": "ace", "credits": 300.0}]
-	_check(ProfileScreen.mastery_text(state, "rime").ends_with("Next: 50 Credits") and ProfileScreen.mastery_reward(state.mastery, 3, "rime") == "Their Skin" and ProfileScreen.mastery_reward(state.mastery, 5, "rivet") == "the title Rivet Ace and 300 Credits", "what the next mastery rank gives")
+	_check(ProfileScreen.mastery_text(state, "rime").ends_with("Next: 50 Credits") and ProfileScreen.mastery_reward(state.mastery, 3, "rime") == "Their Skin" and ProfileScreen.mastery_reward(state.mastery, 5, "rivet") == "The Title Rivet Ace And 300 Credits", "what the next mastery rank gives")
 	_check(ProfileScreen.mastery_text({}, "vesper") == "" and ProfileScreen.time_left(90000) == "1 day" and ProfileScreen.time_left(7300) == "2 hours" and ProfileScreen.time_left(5) == "1 minute", "no mastery without an answer, and time left")
 
 

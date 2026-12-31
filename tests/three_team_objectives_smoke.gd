@@ -123,7 +123,7 @@ func _run() -> void:
 	var dests := ts.teleport_destinations(Game.TEAM_BLUE)
 	var reach_both := ruins.all(func(r): return dests.any(func(d): return d.label == "Ruin" and Game.flat_dist(d.pos, r.global_position) < 4.0))
 	_check(reach_both, "blue's teleport reaches both ruins (%d destinations)" % dests.size())
-	var tower_dests := dests.filter(func(d): return d.label.ends_with("tower"))
+	var tower_dests := dests.filter(func(d): return d.label.ends_with("Tower"))
 	_check(tower_dests.size() == 2, "blue's teleport also reaches a tower on each of its two lanes (%d)" % tower_dests.size())
 	ts.rules.teleport_to_towers = false
 	ts.rules.teleport_to_ruins = false
