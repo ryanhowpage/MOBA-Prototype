@@ -196,22 +196,24 @@ func _pose(_delta: float) -> void:
 		leg_l.rotation.x -= 0.32 * wind * env
 		leg_r.rotation.x += 0.3 * wind * env
 		hips.position.y -= 0.06 * wind * env
-	elif cast_pulse > 0.0 and cast_key == "R":
-		# Magnetic Collapse: curls in tight with the forearms crossed over
-		# the chest, then bursts open into a wide X, up on its toes with the
-		# chest out and head back as the field throws everything out.
-		var curl := ease01(t / 0.06) * (1.0 - ease01((t - 0.08) / 0.06))
-		var burst := ease01((t - 0.08) / 0.08)
-		var k := env * (1.0 + 0.12 * sin(TAU * t))
-		# The curl crosses the forearms out in front of the chest, not
-		# through it.
-		_arm(arm_l, Vector3(lerpf(-1.36, -2.62 + 0.33 * sin(TAU * t), burst), 0.0, lerpf(-0.35, 1.15, burst)), ease01(t / 0.06) * env)
-		_arm(arm_r, Vector3(lerpf(-2.04, -2.62 + 0.33 * sin(TAU * t), burst), 0.0, lerpf(0.35, -1.15, burst)), ease01(t / 0.06) * env)
-		torso.rotation.x += (0.4 * curl - 0.32 * burst) * k
-		head.rotation.x += (0.35 * curl - 0.45 * burst) * k
-		hips.position.y += (0.035 * burst - 0.07 * curl) * k
-		leg_l.rotation.z = 0.16 * burst * k
-		leg_r.rotation.z = -0.16 * burst * k
+	elif time > 0.0 and cast_pulse > 0.0 and cast_key == "R":
+		# Gather the field between staggered cuffs. The chest opens first,
+		# then both heavy fists sweep out level and carry past the shoulders.
+		var secs := t * cast_len
+		var gather := ease01(secs / 0.085) * env
+		var release := ease01((secs - 0.075) / 0.21)
+		var spread := ease01((secs - 0.095) / 0.205)
+		var settle := ease01((secs - 0.3) / 0.16)
+		var reach := lerpf(-0.35, 1.5 - 0.26 * settle, spread)
+		var lift := -1.92 + 0.44 * settle
+		_arm(arm_l, Vector3(lerpf(-1.31, lift, spread), 0, reach), gather)
+		_arm(arm_r, Vector3(lerpf(-2.08, lift, spread), 0, -reach), gather)
+		torso.rotation.x += (0.38 - 0.69 * release + 0.18 * settle) * gather
+		head.rotation.x -= (0.18 - 0.32 * release) * gather
+		var plant := (0.42 - 0.24 * release) * gather * idle_weight()
+		leg_l.rotation.z += plant
+		leg_r.rotation.z -= plant
+		hips.position.y -= hip_height * (1.0 - cos(plant))
 	else:
 		var clap := ease01(cast_pulse * 1.5)
 		arm_l.rotation.z -= clap * 0.45
