@@ -107,8 +107,9 @@ var map_atmosphere := true
 ## (visuals/fx_lights.gd). On by default; off saves a little on slower cards.
 var ability_light := true
 ## Settings (F10) > Map Detail: painted wear on every map's floors and walls
-## (map/map_paint.gd) and the props along the walls. On by default; off gives
-## slower graphics cards the plain floors.
+## (map/map_paint.gd) and the props along the walls. Off gives slower graphics
+## cards the plain floors. On by default, except on graphics built into the
+## processor (it adds 6% to 8% to a fight's graphics work).
 var map_detail := true
 var ui_scale := UI_SCALE_AUTO
 ## Settings > Video > FPS And Ping Counter (ui/perf_counter.gd).
@@ -548,7 +549,8 @@ func load_settings() -> void:
 	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
 	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
 	ability_light = bool(setting(cfg, "display", "ability_light", true))
-	map_detail = bool(setting(cfg, "display", "map_detail", true))
+	map_detail = bool(setting(cfg, "display", "map_detail",
+		RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU))
 	MapPaint.show_detail(map_detail)
 	perf_counter = bool(setting(cfg, "display", "perf_counter", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
