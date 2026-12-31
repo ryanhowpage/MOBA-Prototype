@@ -221,7 +221,8 @@ func puddle_look(z: TardigradeKit.Puddle, rec: Dictionary, delta: float) -> void
 		look.rings = AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, Color(rec.accent), "wet_ring")
 		AbilityFx.mark_zone(look.rings, z.team, null)
 		look.rings.set_shader_parameter("hostile", 0.0)
-		look.rings.set_shader_parameter("edge_color", Color(rec.accent))
+		# It hurts nobody, so its rim is only wet, not a warning.
+		look.rings.set_shader_parameter("edge_color", Color(puddle_color(), 1.0).lightened(0.35))
 		look.next = 0.0
 		z.set_meta("look", look)
 	var on := clampf((z.total - z.left) / 0.25, 0.0, 1.0) * clampf(z.left / 0.6, 0.0, 1.0)
