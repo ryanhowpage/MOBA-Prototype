@@ -36,7 +36,7 @@ Every item and relic on DEV with its price, recipe, stats and effect, in the wor
 
 | Item | Cost | Built from | Stats | For | Effect and details |
 | --- | --- | --- | --- | --- | --- |
-| Coolant Loop | 300 |  | +1.0 mana/s | Mana regen | A closed coolant circuit that keeps your ability systems from overheating. Component: builds into Reactor Loop, Thermal Cutter and Coolant Halo. |
+| Coolant Loop | 300 |  | +1.0 mana/s | Mana regen | A closed coolant circuit that keeps your ability systems from overheating. |
 | Faraday Weave | 300 |  | +20 Energy Resist | Energy Resist | Conductive mesh that bleeds stray charge into the hull. Energy Resist reduces energy damage: most Energy-scaling abilities, towers and caster minions. |
 | Flak Vest | 300 |  | +20 Kinetic Resist | Kinetic Resist | Layered weave that turns shrapnel. |
 | Mag Boots | 300 |  | +0.40 move speed | Move faster | Magnetic soles that grip the relay deck at a run. You can carry one pair of boots. |
@@ -61,18 +61,18 @@ Every item and relic on DEV with its price, recipe, stats and effect, in the wor
 
 | Item | Cost | Built from | Stats | For | Effect and details |
 | --- | --- | --- | --- | --- | --- |
-| Autoloader | 750 | Vibro Knife, Servo Gloves | +12 KIN, +15% attack speed | Kinetic and attack speed | A servo feed that chambers the next shot early. Advanced item: builds into Pulse Repeater and Burst Capacitor. |
-| Tempo Knife | 750 | Vibro Knife, Tempo Chip | +12 KIN, +12 ability haste | Kinetic and ability haste | A vibro knife synced to your ability cycle. Advanced item: builds into Cycle Edge and Quantum Shiv. |
+| Autoloader | 750 | Vibro Knife, Servo Gloves | +12 KIN, +15% attack speed | Kinetic and attack speed | A servo feed that chambers the next shot early. |
+| Tempo Knife | 750 | Vibro Knife, Tempo Chip | +12 KIN, +12 ability haste | Kinetic and ability haste | A vibro knife synced to your ability cycle. |
 | Care Matrix | 800 | Mending Prism, Tempo Chip | +10 ability haste, +0.5 mana/s, +6% heal and shield power | Support mid-step | A small matrix that times repair pulses. |
 | Charged Edge | 800 | Vibro Knife, Charge Cell | +15 KIN, +250 mana | Kinetic and mana | A vibro blade with a spare cell in the grip. Advanced item: builds into Arc Driver. |
-| Focus Matrix | 800 | Flux Cell, Tempo Chip | +22 NRG, +12 ability haste | Energy and ability haste | A flux cell wired through a tempo chip. Advanced item: builds into Chrono Spindle, Amplifier Array, Pulsar Focus, Stasis Projector and Zenith Orb. |
-| Hull Mesh | 800 | Flak Vest, Vital Cell | +175 health, +18 Kinetic Resist | Kinetic Resist and health | Layered plate over a life-support cell. Advanced item: builds into Hullplate Armor, Failsafe Barrier and Interceptor Harness. |
-| Ion Mesh | 800 | Faraday Weave, Vital Cell | +175 health, +18 Energy Resist | Energy Resist and health | A charged weave stitched over a life-support cell. Advanced item: builds into Faraday Shroud. |
+| Focus Matrix | 800 | Flux Cell, Tempo Chip | +22 NRG, +12 ability haste | Energy and ability haste | A flux cell wired through a tempo chip. |
+| Hull Mesh | 800 | Flak Vest, Vital Cell | +175 health, +18 Kinetic Resist | Kinetic Resist and health | Layered plate over a life-support cell. |
+| Ion Mesh | 800 | Faraday Weave, Vital Cell | +175 health, +18 Energy Resist | Energy Resist and health | A charged weave stitched over a life-support cell. |
 | Reactor Loop | 800 | Flux Cell, Coolant Loop | +20 NRG, +1.2 mana/s | Energy and mana regen | A flux cell plumbed into a coolant circuit. Advanced item: builds into Coolant Halo. |
 | Sight Rail | 800 | Targeting Lens, Servo Gloves | +15% attack speed, +12% crit chance | Crit and attack speed | A rail-mounted sight with a fast trigger. |
 | Trigger Assembly | 800 | Targeting Lens, Vibro Knife | +12 KIN, +12% crit chance | Crit and Kinetic | A heavy trigger group tuned for clean hits. |
-| Breach Knife | 850 | Vibro Knife, Vital Cell | +12 KIN, +175 health | Kinetic and health | A boarding knife with its own suit battery. Advanced item: builds into Scrambler Blade, Riot Gauntlet, Polarity Edge, Grapnel Launcher and Thermal Cutter. |
-| Flux Battery | 850 | Flux Cell, Charge Cell | +22 NRG, +300 mana | Energy and mana | A flux cell banked against a charge cell. Advanced item: builds into Fusion Lattice and Ion Lance. |
+| Breach Knife | 850 | Vibro Knife, Vital Cell | +12 KIN, +175 health | Kinetic and health | A boarding knife with its own suit battery. |
+| Flux Battery | 850 | Flux Cell, Charge Cell | +22 NRG, +300 mana | Energy and mana | A flux cell banked against a charge cell. |
 | Galvanic Shard | 850 | Flux Cell, Vital Cell | +20 NRG, +175 health | Power with a body behind it | A ruby-cored capacitor shard; the charge keeps the casing warm and the wearer standing. Advanced item: builds into Surge Bracer and Snare Dynamo. |
 
 ## Completed Items (110)
