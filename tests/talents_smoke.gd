@@ -95,7 +95,7 @@ func _check_data() -> void:
 						continue
 					for f in opt.ability_mods[key]:
 						var v = opt.ability_mods[key][f]
-						var cur = probe.get(f)
+						var cur = probe.num(f) if probe.kit_nums.has(f) else probe.get(f)
 						if cur == null:
 							problems.append("%s: AbilityData has no field %s" % [opt.display_name, f])
 						elif (typeof(cur) == TYPE_BOOL) != (typeof(v) == TYPE_BOOL):
@@ -107,7 +107,7 @@ func _check_data() -> void:
 					var with := base.at_rank(4, mods)
 					var changed := false
 					for f in mods:
-						if plain.get(f) != with.get(f):
+						if plain.get(f) != with.get(f) or plain.num(f) != with.num(f):
 							changed = true
 					if not changed:
 						problems.append("%s: does nothing to %s" % [opt.display_name, key])
