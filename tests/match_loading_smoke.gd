@@ -110,6 +110,31 @@ func _jammer_materials() -> void:
 	jammer.free()
 
 
+## The skins the loading screen prepares effects for come from the scoreboard.
+func _skins_on_the_scoreboard() -> void:
+	var net := DedicatedServer.new()
+	var plain := []
+	plain.resize(19)
+	plain.fill("")
+	var dressed := plain.duplicate()
+	dressed[18] = "gyre_eye_of_the_storm"
+	net.last_roster = [plain, dressed, dressed.duplicate(), plain.slice(0, 18)]
+	var screen := MatchLoading.new()
+	add_child(screen)
+	screen.connection = net
+	var worn := screen._skins_worn()
+	_check(worn == PackedStringArray(["gyre_eye_of_the_storm"]), "Each skin on the scoreboard is prepared once %s" % [worn])
+	var stage := Node3D.new()
+	add_child(stage)
+	ShaderWarm.skin(stage, worn[0] if not worn.is_empty() else "")
+	var paths := stage.get_children().map(func(mi): return mi.material_override.shader.resource_path)
+	_check("res://visuals/fx_kits/skins/weather_rain.gdshader" in paths and "res://visuals/skins/cloud.gdshader" in paths,
+		"With the effects it shares with other skins")
+	stage.free()
+	screen.free()
+	net.free()
+
+
 func _utility_effects() -> void:
 	var paths := MatchPrefetch.paths([], MatchSetup.MAP_PRIME)
 	for id in ["spell", "item"]:
@@ -142,6 +167,7 @@ func _utility_effects() -> void:
 
 func _run() -> void:
 	_utility_effects()
+	_skins_on_the_scoreboard()
 	var previews := Node3D.new()
 	add_child(previews)
 	var seen := {}

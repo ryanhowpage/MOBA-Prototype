@@ -325,23 +325,29 @@ func _feed_start() -> void:
 ## screen to prepare. The recording's first scoreboard comes after the match
 ## has opened, so a live match's way of finding them has nothing yet.
 static func lineups(tree: SceneTree) -> Array:
-	var p := tree.root.get_node_or_null(NODE_NAME) as ReplayPlayer
-	return [] if p == null else lineups_in(p.messages)
-
-
-static func lineups_in(list: Array) -> Array:
 	var rows := []
+	for entry in scoreboard(tree):
+		var team := clampi(int(entry[1]), 0, Game.TEAMS.size() - 1)
+		while rows.size() <= team:
+			rows.append([])
+		rows[team].append(DedicatedServer.load_champion(entry[2]))
+	return rows
+
+
+## The first scoreboard in the replay being opened, or [].
+static func scoreboard(tree: SceneTree) -> Array:
+	var p := tree.root.get_node_or_null(NODE_NAME) as ReplayPlayer
+	return [] if p == null else scoreboard_in(p.messages)
+
+
+static func scoreboard_in(list: Array) -> Array:
 	for m in list:
 		if String(m[1]) != "_roster" or not (m[2] is Array) or m[2].is_empty() or not (m[2][0] is Dictionary):
 			continue
-		for entry in DedicatedServer.merge_roster([], m[2][0]):
-			var team := clampi(int(entry[1]), 0, Game.TEAMS.size() - 1)
-			while rows.size() <= team:
-				rows.append([])
-			rows[team].append(DedicatedServer.load_champion(entry[2]))
-		if not rows.is_empty():
-			break
-	return rows
+		var roster := DedicatedServer.merge_roster([], m[2][0])
+		if not roster.is_empty():
+			return roster
+	return []
 
 
 func _first_picture() -> float:
