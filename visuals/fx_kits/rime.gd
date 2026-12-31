@@ -76,6 +76,8 @@ func pillar_look(z: KitZone, rec: Dictionary) -> void:
 	_grow(z, RiseFx.ring(7, r * 0.85, Vector3(0.24, 0.5, 0.24), 0.5, 0.04), life, VIOLET)
 	var floor_mat := AbilityFx.ground_decal(z, Vector3.ZERO, rec, r + 0.25, ICE, "ice_lance")
 	AbilityFx.mark_zone(floor_mat, z.team, null)
+	# It blocks the way and hurts nobody, so its rim is ice, not a warning.
+	floor_mat.set_shader_parameter("edge_color", Color(ICE))
 
 
 ## The pillar breaks when its time is up.

@@ -79,8 +79,26 @@ func strip_look(z: CrucibleKit.Strip, rec: Dictionary, _delta: float) -> void:
 					MoltenFx.drops(root, 7, z.dir * z.length() * (i - 1) * 0.33 + Vector3(0, 0.2, 0), 0.5, 1.2, 3.4, 0.11, 0.8)
 				PuffFx.burst(root, STEAM, STEAM_LIT, spots.map(func(q: Array) -> Array: return [q[0], Vector3(0, 0.9, 0), 0.7, 0.05]), 0.8, 0.35)
 		strip_dress(z, rec, z.left)
+		_strip_fire(z, z.left)
 	strip.fade(clampf(z.left / 0.35, 0.0, 1.0))
 	strip.mat.set_shader_parameter("heat", clampf(0.25 + 0.75 * z.left / z.total, 0.0, 1.0))
+
+
+## The metal burns as long as it lies there: low flames that go out one by one
+## as its crust closes, and steam off the middle.
+func _strip_fire(z: CrucibleKit.Strip, life: float) -> void:
+	var side := Vector3(z.dir.z, 0, -z.dir.x)
+	for part in 3:
+		var tongues := []
+		for i in 4:
+			var n := part * 4 + i
+			var k := (fposmod(n * 0.618, 1.0) * 0.9 + 0.05) * z.length()
+			tongues.append([z.dir * k + side * z.radius * (1.2 * RiseFx.odd(n * 3) - 0.6), 0.6 + 0.2 * RiseFx.odd(n), 0.95 + 0.5 * RiseFx.odd(n * 7), 0.05 * i])
+		FlameFx.light(z, metal(), tongues, maxf(life * (1.0 - 0.27 * part), 0.3))
+	var steam := []
+	for i in 5:
+		steam.append([z.dir * z.length() * (i + 0.5) / 5.0 + Vector3(0, 0.15, 0), Vector3(0, 0.7, 0), 0.55, maxf(life - 1.0, 0.0) * i / 5.0])
+	PuffFx.burst(z, STEAM, STEAM_LIT, steam, 1.1, 0.22)
 
 
 ## What stands along the strip for `life` seconds: glass here, in the metal's

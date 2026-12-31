@@ -259,7 +259,7 @@ func ring_look(z: BloomKit.Ring) -> void:
 		look.beat = 0
 		z.set_meta("look", look)
 	var stands := _stands(z, 0.35, 0.4)
-	look.floor.set_shader_parameter("fade", 0.75 * stands)
+	look.floor.set_shader_parameter("fade", 0.45 * stands)
 	look.beds.scale.y = maxf(stands, 0.01)
 	if look.has("heart"):
 		look.heart.set_shader_parameter("progress", z.trampled())
@@ -282,10 +282,15 @@ func _bed(root: Node3D, r: float, heart: float, life: float, rec: Dictionary) ->
 		var at := Vector3(sin(turn), 0, cos(turn)) * far
 		var wait := 0.35 * far / r
 		if i % 3 != 1:
-			beds += GrowFx.flower(at, 0.26 + 0.14 * RiseFx.odd(i), 5, 0.95, wait, turn)
-		for k in 2:
+			beds += GrowFx.flower(at, 0.36 + 0.2 * RiseFx.odd(i), 5, 0.8, wait, turn)
+		for k in 3:
 			var way := Basis(Vector3.UP, turn + 2.2 * k + 0.8)
-			grass.append([Transform3D(way * Basis.from_scale(Vector3.ONE * (0.32 + 0.2 * RiseFx.odd(i + k * 9))), at + way.z * 0.14), wait, 0.7])
+			grass.append([Transform3D(way * Basis.from_scale(Vector3.ONE * (0.5 + 0.35 * RiseFx.odd(i + k * 9))), at + way.z * 0.14), wait, 0.4])
+	# A low hedge of leaves closes the real edge.
+	for i in 44:
+		var turn := TAU * i / 44.0
+		var out := Vector3(sin(turn), 0, cos(turn))
+		grass.append([Transform3D(Basis(Vector3.UP, turn + (0.9 if i % 2 == 0 else -0.9)) * Basis.from_scale(Vector3.ONE * (0.55 + 0.3 * RiseFx.odd(i * 5))), out * r * 0.97), 0.35, 0.3])
 	_lasting_petals(root, beds, life, rec)
 	_lasting_leaves(root, grass, life, rec, {"soft": true, "veins": 0.6, "glow": 0.5})
 

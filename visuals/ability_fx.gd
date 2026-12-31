@@ -203,7 +203,8 @@ static func rim_for(a) -> Array:
 		if a.stun_duration > 0.0 or a.silence_duration > 0.0 or a.pull_distance > 0.0 or a.knockback > 0.0 \
 				or a.leash_stun > 0.0 or a.exit_pulse_stun > 0.0:
 			return [STUN_EDGE, 1]
-		if a.slow_pct > 0.0:
+		# Rime's ice does no damage: its steps of cold slow and then freeze.
+		if a.slow_pct > 0.0 or a.num("cold_every") > 0.0:
 			return [SLOW_EDGE, 2]
 	return [DAMAGE_EDGE, 0]
 

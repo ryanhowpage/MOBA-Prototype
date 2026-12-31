@@ -131,7 +131,11 @@ func line_look(z: CordonKit.Line, rec: Dictionary, delta: float) -> void:
 		pulls.pull_distance = 1.0
 		look.floor = AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, Color(LIGHT[1]), "drag_cuff")
 		AbilityFx.mark_zone(look.floor, z.team, pulls)
-		_posts(z, [[Transform3D(Basis.from_scale(Vector3(0.34, 0.55, 0.34)), Vector3.ZERO), 0.0]], z.total + 0.3)
+		look.floor.set_shader_parameter("intensity", 0.4)
+		# A post in the spot, and a low fence of light as far out as they may go.
+		_posts(z, [[Transform3D(Basis.from_scale(Vector3(0.4, 0.85, 0.4)), Vector3.ZERO), 0.0]], z.total + 0.3)
+		_posts(z, RiseFx.ring(9, z.radius, Vector3(0.2, 0.62, 0.2), 0.0, 0.06, 0.0), z.total + 0.1)
+		StrandFx.up(z, StrandFx.hoop(), light(), [[Transform3D(Basis.from_scale(Vector3(z.radius, 1, z.radius)), Vector3(0, 0.5, 0)), 0.1, 0.14]], z.total, {"taper": 0.0, "beads": 9.0, "bead_speed": 0.7})
 		look.cord = null
 		look.age = 0.0
 		z.set_meta("look", look)

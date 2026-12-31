@@ -44,6 +44,9 @@ func _collapse(a: AbilityData) -> void:
 			_throw(e, at, a)
 	var ring := AreaEffect.new()
 	ring.setup(c, 0.0, a.radius, 0.0, null)
+	# Its rim says that it moves people, on every client.
+	ring.ability = AbilityData.new()
+	AbilityFx.apply_rim(ring.ability, 1)
 	ring.fx_style = FxCatalog.key_for(c, a)
 	ring.visual_only = true
 	Game.world.add_child(ring)
