@@ -27,14 +27,16 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Seal Off"
-kind = "ally_shield"
+kind = "kit"
+kit_nums = {"guards": 1, "reach": 0.8, "caught_slow": 0.4, "caught_seconds": 1.0}
+kit_text = "Seals the ally nearest the cursor within {cast_range} m (or you) for {duration} s with a shield of {damage} (+{ap_ratio%} NRG). The first enemy dash, pull or push that touches them during that time is stopped, and an enemy who dashed into them is slowed by {caught_slow%} for {caught_seconds} s."
 cooldown = 12.0
 mana_cost = 45.0
-damage = 100.0
-ap_ratio = 0.5
+damage = 70.0
+ap_ratio = 0.35
 cast_range = 7.0
-duration = 2.5
-damage_per_rank = 30.0
+duration = 4.0
+damage_per_rank = 25.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -60,19 +62,20 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Decompression"
-kind = "field"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area")
+kit_nums = {"width": 7.0, "slide": 0.6, "cut": 0.3, "reach": 3.0}
+kit_text = "You become a blast door {width} m wide for {duration} s. Allies and their shots pass. Enemies and their shots don't. You can slide forward and back at {slide%} speed and take {cut%} less damage, but can't attack. Press again to open early: enemies within {reach} m in front take {damage} (+{ap_ratio%} NRG) energy damage and are pushed {knockback} m away."
 cooldown = 90.0
 mana_cost = 100.0
-damage = 33.0
-ap_ratio = 0.22
+damage = 130.0
+ap_ratio = 0.5
 damage_type = "energy"
 cast_range = 0.0
-radius = 4.0
-delay = 0.2
-duration = 4.0
-slow_pct = 0.5
-slow_duration = 0.6
-damage_per_rank = 17.0
+speed = 16.0
+knockback = 3.0
+duration = 3.0
+damage_per_rank = 70.0
 cooldown_per_rank = -10.0
 duration_per_rank = 0.5
 
@@ -111,8 +114,8 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Hard Seal"
-description = "Seal Off also shields you and lasts 1 s longer."
-ability_mods = {"W": {"also_caster": true, "duration": 1.0}}
+description = "Seal Off stops one more dash, pull or push and lasts 1 s longer."
+ability_mods = {"W": {"guards": 1, "duration": 1.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_15_2"]
@@ -149,15 +152,15 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Bulkhead Protocol"
-description = "Decompression covers 1.5 m more and lasts 2 s longer."
-ability_mods = {"R": {"radius": 1.5, "duration": 2.0}}
+description = "The door is 3 m wider and lasts 1 s longer."
+ability_mods = {"R": {"width": 3.0, "duration": 1.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Blast Seal"
-description = "Decompression also stuns each enemy inside once, for 1.25 s."
-ability_mods = {"R": {"stun_duration": 1.25}}
+description = "Opening the door also stuns everyone it hits for 1 s."
+ability_mods = {"R": {"stun_duration": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_25"]
@@ -175,7 +178,7 @@ title = "Living blast door"
 faction = "Halcyon"
 lore = "A construction frame built to seal hull breaches, piloted by a colonist who refused to evacuate. Bulkhead closes the gap so others don't have to."
 backstory = "In Year 4, Halcyon's reactor deck breached and the automatic doors failed. A construction worker named Oda walked a door-frame loader into the gap and held it there for forty minutes while the deck evacuated. Halcyon named the frame class after what Oda did. The corps that grew from it still seals breaches, and Bulkhead is Oda's callsign and Oda's frame.\n\nOda refused to evacuate then, and refuses to step back now. The frame stands at the front of every Halcyon line, closing gaps so others don't have to. Cordon trained Bulkhead's pilots and still checks the frame's seals before every shift. Keel's escorts like to travel with Bulkhead in front, because nothing gets past a door that will not open."
-description = "Peeling warden. Knock divers off your carry with Blast Door, shield them with Seal Off, and slow the whole fight with Pressure Leak."
+description = "Peeling warden. Blast Door knocks divers off your carry, Seal Off stops the next dash or hook at them, and Decompression shuts the way for everyone but your team."
 max_hp = 660.0
 hp_per_level = 100.0
 hp_regen = 2.7
