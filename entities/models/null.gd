@@ -174,8 +174,10 @@ func _pose(_delta: float) -> void:
 			var a := time * 9.0 + i * 1.3
 			p = p.lerp(Vector3(-0.3 + cos(a) * 0.25, 0.9 + sin(a) * 0.25, 0.3 + t * 0.5), wisp_pull)
 		_wisps[i].position = p
-		if time == 0.0:
-			_wisps[i].scale = Vector3.ONE * (1.0 - t)
+		# Each one swells as it leaves the body and thins out before its loop
+		# starts over, so it never jumps back in plain sight.
+		var fresh := 1.0 - t if time == 0.0 else ease01(t / 0.2) * (1.0 - ease01((t - 0.5) / 0.48))
+		_wisps[i].scale = Vector3.ONE * maxf(fresh, 0.001)
 		_wisps[i].visible = true
 
 

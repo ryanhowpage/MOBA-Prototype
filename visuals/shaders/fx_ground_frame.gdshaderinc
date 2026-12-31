@@ -27,6 +27,14 @@ void fragment() {
 	} else if (rim_style == 2) {
 		float c = length(vec2((fract(seg * 1.5 - t * 0.4) - 0.5) * 0.18, (r - outer + edge_width * 0.5) / max(edge_width, 0.01)));
 		rim = (1.0 - smoothstep(0.35, 0.5, c)) * step(r, outer);
+	} else if (rim_style == 3) {
+		rim *= step(outer - edge_width * 0.45, r);
+		// Eight pluses just inside the line, standing upright round the rim.
+		float part = 6.2831853 / 8.0;
+		vec2 q = vec2((fract(a / part + t * 0.03) - 0.5) * part * r, r - outer + 0.13);
+		vec2 d = abs(q);
+		float plus = max(step(d.x, 0.016) * step(d.y, 0.055), step(d.y, 0.016) * step(d.x, 0.055));
+		rim = max(rim, plus);
 	}
 	// A cast stamp (edge_width 0) has no rim of any style.
 	if (edge_width == 0.0) { rim = 0.0; }

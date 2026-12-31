@@ -9,7 +9,14 @@ const PARTS := {"light": ["halo"]}
 
 static func build(_id: String, r: Node3D, _m: ChampionModel) -> void:
 	SkinProps._part(r, ChampionModel.sphere(0.034, 14), SkinProps._glow("FFF6DE", 3.0))
-	SkinProps._part(r, ChampionModel.sphere(0.06, 16), SkinProps._ghost("FFE3A8", 0.42))
+	# Soft light, not shells: spheres inside each other showed as flat discs.
+	_shine(r, "FFE3A8", 0.34, 0.8)
 	var halo := SkinProps._pivot(r, "halo", Vector3.ZERO)
-	SkinProps._part(halo, ChampionModel.sphere(0.11, 18), SkinProps._ghost("FFDCA0", 0.16))
-	SkinProps._part(halo, ChampionModel.sphere(0.2, 18), SkinProps._ghost("FFDCA0", 0.06))
+	_shine(halo, "FFDCA0", 0.95, 0.42)
+
+
+## A round glow that faces the camera and fades out to its edge.
+static func _shine(at: Node3D, hex: String, size: float, alpha: float) -> void:
+	var glow := AbilityFx.sprite(Color(Color(hex), alpha), size, "dot", Vector3.ZERO)
+	(glow.material_override as StandardMaterial3D).billboard_keep_scale = true
+	at.add_child(glow)

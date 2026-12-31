@@ -133,6 +133,11 @@ func _ready() -> void:
 	plain.visual_only = true
 	add_child(plain)
 	zones.append([plain, 0, "damage field"])
+	var heal := FieldEffect.new()
+	heal.ability = Shop.get_item("mender_pylon").active
+	heal.visual_only = true
+	add_child(heal)
+	zones.append([heal, 3, "Mender Pylon"])
 	for z in zones:
 		net._new_effects.append(z[0])
 	var msgs: Array = net._collect_effects()
