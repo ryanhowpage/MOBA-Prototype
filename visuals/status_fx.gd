@@ -561,10 +561,11 @@ static func extra_flags2(u) -> int:
 static func apply_extra_flags2(u, flags2: int, defer_jump := false) -> void:
 	if u.is_champion:
 		u.net_passive_active = (flags2 & PRESSURIZED_BIT) != 0
-	for id in FLAGS2:
-		var field: String = FLAGS2[id][1]
-		if field in u and not (defer_jump and field == "jump_time"):
-			u.set(field, 1.0 if flags2 & (1 << int(FLAGS2[id][0])) else 0.0)
+	# The fields this kind of unit has are worked out once: this runs for every
+	# unit in every snapshot.
+	for field in _flag_fields(u):
+		if not (defer_jump and field[1] == &"jump_time"):
+			u.set(field[1], 1.0 if flags2 & field[2] else 0.0)
 
 
 ## Sets a puppet's status timers from snapshot `flags` (client side). Only
