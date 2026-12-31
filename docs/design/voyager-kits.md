@@ -128,6 +128,7 @@ z.place(c, point, 8.0)
 - It syncs by itself. The kit needs `static func make_zone(kind) -> KitZone` so clients build the right class. Put small extra state in `info`.
 - `always_seen = true` shows it to both teams. Otherwise enemies need sight of the spot.
 - `host` makes it move with a unit.
+- `voyager_cast(who, a, point)` hears every cast in the match, also after the zone's own Voyager died.
 - `throws_off(by, target)` returning true makes a basic attack miss. It is asked as the attack is fired. Check the attacker, the target and the distance, and call the kit's `moment` so players see the miss.
 
 Enemies can break a `KitProp` (`abilities/kits/kit_prop.gd`) with basic attacks, one hit each. Place it with `prop.place(c, point, seconds, hits)`. Override `build()`, `simulate(delta)`, `present(delta)` and `ended(killer)`, and give the kit `static func make_prop(kind) -> KitProp`. It pays nothing.
