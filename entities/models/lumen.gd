@@ -242,3 +242,14 @@ func _death_extra(d: float) -> void:
 		m.rotation.z *= 1.0 - settle
 	for i in _fins.size():
 		_fins[i].rotation.z = (0.48 if i == 0 else -0.48) * fall
+	if skin_id == "lumen_lucky_goldfish":
+		return
+	# Face down. The loose ring rocks on its rim, then settles around the hull.
+	var pitch := 1.56 * ease01((d - 0.06) / 0.51) - 0.12 * rebound
+	_drone.rotation = Vector3(pitch, 0.29 * fall, 0)
+	_drone.position.y += (0.22 if skin_id == "lumen_jellyfish" else 0.164) * ease01(d / 0.48)
+	var rim := 0.68 * sin(PI * ease01((d - 0.03) / 0.69))
+	_ring_pivot.rotation = Vector3(rim - pitch, 0, -0.21 * (1.0 - fall))
+	_ring_pivot.position = _drone.basis.inverse() * Vector3(0, -0.02 - (_drone.position.y - 0.075) * settle, 0)
+	_eye.scale.z *= 1.0 - 0.99 * ease01(d / 0.31)
+	_fade_glow(1.0 - ease01(d / 0.34))

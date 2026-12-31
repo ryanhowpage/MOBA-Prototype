@@ -90,6 +90,10 @@ func _build() -> void:
 var _next_left := true
 
 
+func _strike_variant() -> bool:
+	return _next_left != _preview_hit
+
+
 func on_attack() -> void:
 	super.on_attack()
 	_next_left = not _next_left
@@ -106,9 +110,9 @@ func _pose(_delta: float) -> void:
 	var blade_len := 1.0 + windup_blend * 0.6 + attack_kick * 0.4
 	if time > 0.0 and not dying:
 		arm_r.rotation.x = step * 0.4
-		var incoming := arm_l if _next_left else arm_r
-		var outgoing := arm_r if _next_left else arm_l
-		var side := 1.0 if _next_left else -1.0
+		var incoming := arm_l if _strike_variant() else arm_r
+		var outgoing := arm_r if _strike_variant() else arm_l
+		var side := 1.0 if _strike_variant() else -1.0
 		var attack_weight := 1.0 - cast_env()
 		var stance := 1.0 - move_blend
 		var draw := attack_weight * windup_blend * (1.0 - ease01(attack_kick / 0.29))
@@ -246,7 +250,7 @@ func _flight(t: float, w: float, f: float) -> void:
 	var brace := ease01(attack_kick / 0.75) * (1.0 - cast_env())
 	pitch += 0.64 * brace
 	spread += 0.42 * brace
-	bank += (0.22 if _next_left else -0.22) * brace
+	bank += (0.22 if _strike_variant() else -0.22) * brace
 	var call := ease01(t / 0.19) * w if cast_pulse > 0.0 else 0.0
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":

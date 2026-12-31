@@ -105,6 +105,10 @@ func _knife(k: Node3D, s: float) -> void:
 	part(box(0.03, 0.08 * s, 0.035 * s), _pad_mat, Vector3(0, -0.32 * s, 0.035 * s), Vector3(-40, 0, 0), Vector3.ONE, k)
 
 
+func _strike_variant() -> bool:
+	return _swing_right != _preview_hit
+
+
 func on_attack() -> void:
 	super.on_attack()
 	_swing_right = not _swing_right
@@ -145,10 +149,10 @@ func _pose(delta: float) -> void:
 			sculpted.stiff.erase(arm_l)
 			sculpted.stiff.erase(arm_r)
 	if trailing:
-		var side := -1.0 if _swing_right else 1.0
+		var side := -1.0 if _strike_variant() else 1.0
 		# The final sixth of the decaying blend outlasts the attack kick.
 		# Ignore that tail so it cannot start a second, wrong-handed draw.
-		var draw := ease01((windup_blend - 0.18) / 0.52) if winding_up or attack_kick <= 0.0 else 0.0
+		var draw := ease01((windup_blend - 0.18) / 0.52) if attack_kick <= 0.0 else 0.0
 		var free := 1.0 - cast_env()
 		var hit := ease01(attack_kick / 0.68) * (1.0 - draw)
 		if hit * free > 0.0:
@@ -291,13 +295,14 @@ func _cast_pose() -> float:
 ## Death: she curls up and the suit's lights go out one by one (pads, then
 ## thread, then the eyes).
 func _death_extra(d: float) -> void:
-	var curl := ease01(d / 0.6)
+	var custom := skin_id == "stowaway_thing_in_the_walls"
+	var curl := ease01(d / 0.6) if custom else ease01(d / 0.47)
 	# Curl through the shoulders while keeping the hood opening facing out.
-	var settle := ease01((d - 0.34) / 0.53)
-	torso.rotation = Vector3(0.54 * curl, 0.18 * curl, 0.42 * settle)
-	head.rotation = Vector3(-0.74 * curl, 0.26 * curl, -0.24 * settle)
+	var settle := ease01((d - 0.34) / 0.53) if custom else ease01((d - 0.19) / 0.54)
+	torso.rotation = Vector3(lerpf(0.14, 0.54, curl), 0.04 * curl, 0)
+	head.rotation = head.rotation.lerp(Vector3(-0.31, 0.26, -0.04), curl)
 	hips.position.y = lerpf(hips.position.y, 0.23, settle)
-	_hood_tip.rotation = Vector3(0.42 * curl, 0.18 * settle, 0.33 * settle)
+	_hood_tip.rotation = Vector3(0.42 * curl, lerpf(-0.38 * head.rotation.y, 0.18, settle), 0.33 * settle)
 	_tarp.rotation = Vector3(0, 0.21 * settle, 0)
 	_tag.rotation = Vector3(0, 0, 0.28 * settle)
 	_arm(arm_l, Vector3(-1.02, 0.0, -0.22), curl)
@@ -310,3 +315,20 @@ func _death_extra(d: float) -> void:
 	_thread_mat.emission_energy_multiplier = 1.5 * (1.0 - ease01((d - 0.3) / 0.4))
 	_eye_mat.emission_energy_multiplier = 3.0 * (1.0 - ease01((d - 0.6) / 0.4))
 	_hang(0.87 * curl, -0.53 * curl)
+	if custom:
+		_hood_tip.rotation.y = 0.18 * settle
+		return
+	# Roll the tucked knees and shoulder together. The upper hand trails the fall.
+	var tilt := PI * 0.5 * settle
+	var knock := sin(PI * ease01((d - 0.73) / 0.16))
+	hips.rotation = Vector3(0, 0.18 * settle, tilt - 0.08 * knock)
+	hips.position.y = lerpf(hip_height, 0.33, curl) + 0.04 * knock
+	var brace := sin(PI * ease01(d / 0.53))
+	hips.position.y += 0.12 * brace - 0.035 * sin(PI * settle)
+	if skin_id == "stowaway_scarecrow" or skin_id == "stowaway_suitcase_monster":
+		hips.position.y += 0.085 * curl
+	hips.position.x = -0.35 * settle
+	leg_l.rotation = Vector3(-0.98 * curl, 0, 0.12 * curl)
+	leg_r.rotation = Vector3(-1.18 * curl, 0, -0.1 * curl)
+	arm_l.rotation.z += 0.48 * sin(PI * settle)
+	_fade_glow(1.0 - curl)

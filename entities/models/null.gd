@@ -184,6 +184,9 @@ func _pose(_delta: float) -> void:
 ## Death: the blade folds back flat along the forearm and the wisps scatter
 ## outward and thin away.
 func _death_extra(d: float) -> void:
+	if skin_id == "null_shadow_puppet":
+		# Roll the puppet bar parallel to the ground as the strings go slack.
+		torso.rotation.y = 1.47 * ease01((d - 0.18) / 0.49)
 	var k := ease01(d / 0.6)
 	_tail_l.rotation *= 1.0 - k
 	_tail_r.rotation *= 1.0 - k

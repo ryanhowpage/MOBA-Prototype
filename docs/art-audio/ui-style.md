@@ -4,7 +4,7 @@ _UI wording and style rules._
 
 ## UI style
 
-Use Inter for body text and Chakra Petch for headings and large numbers. The main menu highlights Play. Quit uses the same button frame as the other menu actions so it stays legible over the live scene. The shop underlines the selected class tab and dims prices the player cannot afford.
+Use Relay Gate, the game's own font (`DarkRelay.display_font()`, drawn by `tools/game_font/relayfont.py`), for headings, buttons and large numbers, and Inter for tooltips and other body text. The main menu highlights Play. Quit uses the same button frame as the other menu actions so it stays legible over the live scene. The shop underlines the selected class tab and dims prices the player cannot afford.
 
 **Settings > Video > Menu Background** offers **Live 3D Scene** and **Fight Clips**. The menu buttons and selection controls appear first. The 3D backdrop and selection pedestal fade in when ready. Opening the Voyager browser, Patch Notes or Items pauses rendering of the covered menu scene. The live scene opens with the last Voyager you played and cycles through featured Voyagers. Choose Fight Clips to reduce graphics load.
 

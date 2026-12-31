@@ -145,7 +145,7 @@ func _spill(coin: Node3D, t: float, end: Vector3, spins: float) -> void:
 	coin.visible = t > 0.0
 	coin.scale = Vector3.ONE * 1.64
 	coin.position = Vector3(0, 0.075, 0.12).lerp(end, travel)
-	coin.position.y = 0.013 + 0.062 * cos(tip * PI * 0.5) + 0.16 * sin(PI * ease01(t / 0.35))
+	coin.position.y = 0.013 - _floor_lift(death_t) + 0.062 * cos(tip * PI * 0.5) + 0.16 * sin(PI * ease01(t / 0.35))
 	coin.rotation = Vector3(-PI * 0.5 * tip, 0.45 * sin(t * 22.0) * (1.0 - tip), spins * travel)
 
 
@@ -167,7 +167,7 @@ func _death_extra(d: float) -> void:
 	_arm(arm_l, Vector3(-0.37 - 0.89 * sit, 0, 0.48 + 0.78 * sit), 1.0)
 	_arm(arm_r, Vector3(-1.05 - 0.24 * back, 0.47 - 1.06 * sit, -0.23 - 0.68 * sit), 1.0)
 	_rifle.rotation.x = 0.79 + 0.48 * back
-	_scarf.rotation = Vector3(0.48 * spin, 0, 0)
+	_scarf.rotation = Vector3(0.48 * spin - 0.86 * back, 0, 1.44 * back)
 	_plume.rotation = Vector3(0.32 * back, 0, 0)
 	_bells.rotation = Vector3(0.19 * land, 0, 0)
 	_coat_l.rotation.x = -1.24 * sit

@@ -227,3 +227,41 @@ func _death_extra(d: float) -> void:
 	_lantern.rotation = _lantern.rotation.lerp(Vector3(0.2 - 0.43 * swing, 0.0, 0.5 + 0.32 * swing), slip)
 	_sun.scale = Vector3.ONE * lerpf(1.0, 0.2, ease01(d / 0.9))
 	_arcs.rotation = Vector3(0, _arc_spin, 0)
+	if skin_id == "corona_sun_king":
+		return
+	# Knees give first. Send the feet behind her as the shoulders pitch
+	# forward, then let the lantern hand slide out beside the hood.
+	var fold := ease01(d / 0.51)
+	var fall := ease01((d - 0.24) / 0.49)
+	var impact := sin(PI * ease01((d - 0.73) / 0.15))
+	# Roll the pelvis with the hem so waist-mounted panels follow it too.
+	var pitch := 1.69 * fold
+	hips.rotation.x = pitch
+	leg_l.rotation = Vector3(-0.18 * fold, 0, 0.18 * fold)
+	leg_r.rotation = Vector3(-0.21 * fold, 0, -0.14 * fold)
+	# Leave room for the wide sun hat and the ball in the left hand.
+	var beach := skin_id == "corona_sun_block"
+	var reach := 1.42 if beach else 1.63
+	torso.rotation.x = reach * fall - pitch - 0.08 * impact
+	head.rotation = Vector3(0.12 * fall, -0.63 * fall, 0)
+	arm_l.rotation = arm_l.rotation.lerp(Vector3(0.14 if beach else -0.18, 0, 0.79), fall)
+	arm_r.rotation = arm_r.rotation.lerp(Vector3(-0.52, 0, -1.30), fall)
+	_fade_glow(1.0 - ease01(d / 0.72))
+
+
+func fit_robe() -> void:
+	super()
+	if not dying or skin_id in ["corona_sun_king", "corona_desert_queen"]:
+		return
+	# The flared hem follows the shins, then spreads flat on contact.
+	var settle := ease01((death_t - 0.08) / 0.43)
+	# Match the support height of the rigid glass panels or the sun hat.
+	var hem := -0.10
+	if skin_id == "corona_stained_glass":
+		hem = -0.21
+	elif skin_id == "corona_sun_block":
+		hem = -0.03
+	# Lift the trailing edge over the heels until the chest lands.
+	var trail := sin(PI * ease01((death_t - 0.13) / 0.58))
+	_robe.rotation.x = hem * settle + 0.16 * trail
+	_robe.scale = _robe.scale.lerp(Vector3(1.24, 1.0, 0.39), settle)
