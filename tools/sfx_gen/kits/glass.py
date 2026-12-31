@@ -38,8 +38,8 @@ def attack(r):
 @sound("champions/glass_q")
 def phase_knife(r):
     # One knife off the fan, sidearm, with its echoes behind it.
-    fly = mix(whoosh(r, 0.35, 1400, 5200, 0.18, 3.0, 0.1), strike(r, "glass", 2637, 0.35, 0.6, 0.12) * 0.2)
-    return room(r, mix(knife(r, 2349, 0.3, 0.12) * 0.7, thud(0.1, 200, 110, 0.025) * 0.6, at(phased(fly, 0.03, 3, 0.6, 1.08), 0.02) * 1.4), "deck")
+    fly = mix(whoosh(r, 0.35, 1400, 5200, 0.18, 3.0, 0.1), strike(r, "glass", 1318.5, 0.35, 0.6, 0.2) * 0.8)
+    return room(r, mix(knife(r, 1174.7, 0.4, 0.25) * 1.0, thud(0.1, 200, 110, 0.025) * 0.6, at(phased(fly, 0.03, 3, 0.6, 1.08), 0.02) * 1.4), "deck")
 
 
 @sound("champions/glass_q_impact", "hit", 2)

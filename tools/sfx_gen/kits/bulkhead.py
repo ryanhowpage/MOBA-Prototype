@@ -19,7 +19,7 @@ def bolts(r, n=4, gap=0.05):
 
 @sound("attacks/bulkhead", "attack", 3)
 def attack(r):
-    return room(r, mix(piston(r, 0.12) * 0.7, at(door(r, 0.72, 0.4), 0.035)), "deck")
+    return room(r, mix(piston(r, 0.12) * 1.2, at(door(r, 0.72, 0.4), 0.035) * 0.8, at(gas(r, 0.3, line(0.3, (0, 3400), (0.3, 1500)), 0.8, [(0, 0), (0.02, 1), (0.12, 0.5), (0.3, 0)]), 0.07) * 0.9), "deck")
 
 
 @sound("champions/bulkhead_q")
