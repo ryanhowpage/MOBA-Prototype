@@ -32,7 +32,8 @@ file holds the rules every contributor, human or agent, follows in the code.
   dropdown (OptionButton) text, labels set in code or scenes, and data names
   that show on buttons (talents, stat choices, build names). Headings, captions,
   stat names and stat lines ("+20% Attack Speed"), counts ("3 Of 10 Ready"),
-  unit and camp names, Voyager titles and key hints follow the same rule. Units
+  unit and camp names, Voyager titles, key hints and the few-word reasons beside a
+  button ("Not Enough Gold") follow the same rule. Units
   (s, m, g) and "vs" stay lowercase. Full sentences (tooltip and ability text,
   status lines, instructions) stay in normal sentence case. Announcements in
   the feed and chat use `KillFeed.title_case`, which keeps short words lowercase. The main

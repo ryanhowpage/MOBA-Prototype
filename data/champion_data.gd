@@ -26,7 +26,7 @@ extends Resource
 ## writes it here.
 @export_multiline var backstory := ""
 ## The Voyager's part in the main story: "" (wider cast), "Narrator"
-## (Astronaut) or "Main character". Shown on the Voyagers screen.
+## (Astronaut) or "Main Character". Shown on the Voyagers screen.
 @export var story_role := ""
 ## How the champion plays, in a sentence or two, for the pick screen.
 @export var free_ult_rank := false

@@ -11,81 +11,81 @@ Every Voyager on DEV: class, faction, level 1 stats, passive, abilities and tale
 | [Accretor](#accretor) | The Gathering Orbit | Tank | Kestrel | Accrete | Core Collapse |
 | [Albedo](#albedo) | The Polished Sail | Tank | Halcyon | Albedo | White Out |
 | [Ansible](#ansible) | The Paired Signal | Enchanter | Drifter | Paired | Quantum Pair |
-| [Astronaut](#astronaut) | Visitor from Home | Warden | Home | Field Samples | Slingshot Corridor |
-| [Ballast](#ballast) | Cargo hauler | Tank | Drifter | Second Haul | Jettison |
-| [Beepis](#beepis) | Courier pilot | Marksman | Drifter | Courier's Rhythm | Long Haul |
+| [Astronaut](#astronaut) | Visitor From Home | Warden | Home | Field Samples | Slingshot Corridor |
+| [Ballast](#ballast) | Cargo Hauler | Tank | Drifter | Second Haul | Jettison |
+| [Beepis](#beepis) | Courier Pilot | Marksman | Drifter | Courier's Rhythm | Long Haul |
 | [Bivouac](#bivouac) | The Shelter Specialist | Tank | Home | Pressurized | Inflate |
-| [Bloom](#bloom) | Hydroponics botanist | Enchanter | Kestrel | Pollinate | Verdant Ring |
-| [Breach](#breach) | Boarding juggernaut | Engage | Kestrel | Momentum | Hull Breach |
-| [Bulkhead](#bulkhead) | Living blast door | Warden | Halcyon | Reinforced | Decompression |
-| [Cadence](#cadence) | Signal-keeper | Enchanter | Halcyon | Harmony | Open Channel |
-| [Capcom](#capcom) | Voice of mission control | Enchanter | Home | Manifest | Resupply |
-| [Chorus](#chorus) | Comms-array AI | Enchanter | Halcyon | Harmonics | Broadcast |
+| [Bloom](#bloom) | Hydroponics Botanist | Enchanter | Kestrel | Pollinate | Verdant Ring |
+| [Breach](#breach) | Boarding Juggernaut | Engage | Kestrel | Momentum | Hull Breach |
+| [Bulkhead](#bulkhead) | Living Blast Door | Warden | Halcyon | Reinforced | Decompression |
+| [Cadence](#cadence) | Signal-Keeper | Enchanter | Halcyon | Harmony | Open Channel |
+| [Capcom](#capcom) | Voice Of Mission Control | Enchanter | Home | Manifest | Resupply |
+| [Chorus](#chorus) | Comms-Array AI | Enchanter | Halcyon | Harmonics | Broadcast |
 | [Cinder](#cinder) | The White-Hot Courier | Assassin | Drifter | Afterburn | Burnout |
-| [Coil](#coil) | Magnetic brawler | Fighter | Drifter | Polarity | Magnetic Collapse |
+| [Coil](#coil) | Magnetic Brawler | Fighter | Drifter | Polarity | Magnetic Collapse |
 | [Comet](#comet) | The Long Tail | Engage | Drifter | Coma | Long Burn |
-| [Cordon](#cordon) | Station security officer | Warden | Halcyon | Sworn Guard | Bastion Protocol |
-| [Corona](#corona) | Solar physicist | Mage | Kestrel | Afterglow | Supernova |
+| [Cordon](#cordon) | Station Security Officer | Warden | Halcyon | Sworn Guard | Bastion Protocol |
+| [Corona](#corona) | Solar Physicist | Mage | Kestrel | Afterglow | Supernova |
 | [Corvid](#corvid) | The Scattered Eye | Assassin | Kestrel | Flock Mark | Flock Strike |
 | [Coupler](#coupler) | The Freight Link | Engage / Tank | Halcyon | Right Of Way | Runaway Train |
-| [Crucible](#crucible) | Foundry warden | Warden | Kestrel | Heat Sink | Crucible |
+| [Crucible](#crucible) | Foundry Warden | Warden | Kestrel | Heat Sink | Crucible |
 | [Drogue](#drogue) | The Drop-Pod Jumper | Assassin | Drifter | High Orbit | Drop |
 | [Drydock](#drydock) | The Mobile Yard | Tank | Kestrel | Running Repairs | Dry Dock |
 | [Epoch](#epoch) | The Master Clock | Mage | Home | Strike the Hour | Midnight |
-| [Equinox](#equinox) | Balance-sworn duelist | Fighter | Halcyon | Equal Measure | Even Scales |
+| [Equinox](#equinox) | Balance-Sworn Duelist | Fighter | Halcyon | Equal Measure | Even Scales |
 | [Ferrite](#ferrite) | The Iron Hull | Engage | Kestrel | Ferrous Skin | Slam |
-| [Flashpoint](#flashpoint) | Reactor technician | Mage | Kestrel | Residual Heat | Core Meltdown |
+| [Flashpoint](#flashpoint) | Reactor Technician | Mage | Kestrel | Residual Heat | Core Meltdown |
 | [Geyser](#geyser) | The Ice Moon | Engage / Warden | Drifter | Thin Crust | Cryovolcano |
-| [Glass](#glass) | Phase-knife thrower | Assassin | Drifter | Refraction | Thousand Edges |
+| [Glass](#glass) | Phase-Knife Thrower | Assassin | Drifter | Refraction | Thousand Edges |
 | [Goobler](#goobler) | Debris Field Wrangler | Fighter | Drifter | Binary Lock | Red Giant |
 | [Gyre](#gyre) | The Eye | Warden | Kestrel | Pressure Front | Great Red Spot |
 | [Hawser](#hawser) | The Mooring Rigger | Fighter / Warden | Halcyon | Tip Weight | Hard Over |
-| [Hush](#hush) | Static listener | Assassin | Halcyon | Dead Signal | Dropout |
-| [Ion](#ion) | Signal pirate | Mage | Drifter | Static Charge | Ion Storm |
-| [Keel](#keel) | Escort captain | Warden | Halcyon | Full Escort | Last Line |
+| [Hush](#hush) | Static Listener | Assassin | Halcyon | Dead Signal | Dropout |
+| [Ion](#ion) | Signal Pirate | Mage | Drifter | Static Charge | Ion Storm |
+| [Keel](#keel) | Escort Captain | Warden | Halcyon | Full Escort | Last Line |
 | [Kessler](#kessler) | The Cascade | Mage | Kestrel | Cascade | Kessler Syndrome |
-| [Kite](#kite) | Drone handler | Marksman | Drifter | Wingwash | Swarm Barrage |
+| [Kite](#kite) | Drone Handler | Marksman | Drifter | Wingwash | Swarm Barrage |
 | [Klaxon](#klaxon) | The Alarm | Engage / Tank | Kestrel | Drawn Fire | Red Alert |
 | [Lagrange](#lagrange) | The Still Point | Engage | Halcyon | Station Keeping | Transfer Orbit |
 | [Lodestar](#lodestar) | The Fixed Star | Enchanter | Halcyon | True North | North Star |
-| [Lumen](#lumen) | Medical drone AI | Enchanter | Halcyon | Triage Protocol | Mass Reboot |
+| [Lumen](#lumen) | Medical Drone AI | Enchanter | Halcyon | Triage Protocol | Mass Reboot |
 | [Magnetar](#magnetar) | The Collapsed Star | Mage | Kestrel | Flux | Neutron Core |
-| [Meridian](#meridian) | Chief cartographer | Warden | Halcyon | Mapped | Prime Meridian |
-| [Mirage](#mirage) | Keeper of the Glare | Enchanter | Drifter | Shimmer | Oasis |
-| [Monolith](#monolith) | Walking station core | Tank | Kestrel | Dense Core | Singularity |
-| [Null](#null) | Void stalker | Assassin | Drifter | Reset | Event Void |
+| [Meridian](#meridian) | Chief Cartographer | Warden | Halcyon | Mapped | Prime Meridian |
+| [Mirage](#mirage) | Keeper Of The Glare | Enchanter | Drifter | Shimmer | Oasis |
+| [Monolith](#monolith) | Walking Station Core | Tank | Kestrel | Dense Core | Singularity |
+| [Null](#null) | Void Stalker | Assassin | Drifter | Reset | Event Void |
 | [Oort](#oort) | The Icebelt Hauler | Warden | Drifter | Belt | Heliopause |
 | [Orrery](#orrery) | The Wound Model | Enchanter | Halcyon | Model | Grand Orrery |
-| [Parsec](#parsec) | Long-haul jumper | Engage | Drifter | Distance | Parsec Jump |
+| [Parsec](#parsec) | Long-Haul Jumper | Engage | Drifter | Distance | Parsec Jump |
 | [Payload](#payload) | The Orbital Spotter | Marksman | Kestrel | Laser Designator | Danger Close |
 | [Perihelion](#perihelion) | The Sun-Grazer | Fighter | Kestrel | Perihelion | Orbit Lock |
-| [Photon](#photon) | Lighthouse keeper | Marksman | Halcyon | Focal Length | Laser |
-| [Q.U.I.N.N.](#rover) | Home's first explorer | Tank | Home | Treads | Drill Anchor |
+| [Photon](#photon) | Lighthouse Keeper | Marksman | Halcyon | Focal Length | Laser |
+| [Q.U.I.N.N.](#rover) | Home's First Explorer | Tank | Home | Treads | Drill Anchor |
 | [Quasar](#quasar) | The Hungry Core | Mage | Drifter | Feed | Quasar |
 | [Redshift](#redshift) | The Afterimage | Assassin | Drifter | Lag | Light Delay |
-| [Regolith](#regolith) | Asteroid-mining mech | Engage | Kestrel | Ore Reserves | Core Drill |
-| [Rime](#rime) | Cryo-pod survivor | Tank | Drifter | Frostbite | Deep Freeze |
+| [Regolith](#regolith) | Asteroid-Mining Mech | Engage | Kestrel | Ore Reserves | Core Drill |
+| [Rime](#rime) | Cryo-Pod Survivor | Tank | Drifter | Frostbite | Deep Freeze |
 | [Rivet](#rivet) | Dockworker | Fighter | Kestrel | Work Hardened | Pneumatic Driver |
 | [Roche](#roche) | The Tidal Limit | Enchanter | Halcyon | Tidal Tithe | Roche Limit |
 | [Sable](#sable) | The Night Watch | Assassin | Halcyon | Mark | Dead of Night |
-| [Salvor](#salvor) | Salvage tug pilot | Engage | Drifter | Scrap Plating | Reel In |
+| [Salvor](#salvor) | Salvage Tug Pilot | Engage | Drifter | Scrap Plating | Reel In |
 | [Sharkbite](#sharkbite) | The Repo Shark | Fighter / Assassin | Drifter | Blood in the Water | Blood Trail |
-| [Shear](#shear) | Hull-cutter | Fighter | Kestrel | Molten Edge | Molten Rush |
-| [Solstice](#solstice) | Keeper of the Long Calendar | Mage | Halcyon | Season | Solstice |
-| [Spall](#spall) | Crystal-round miner | Marksman | Kestrel | Fracture | Mother Lode |
+| [Shear](#shear) | Hull-Cutter | Fighter | Kestrel | Molten Edge | Molten Rush |
+| [Solstice](#solstice) | Keeper Of The Long Calendar | Mage | Halcyon | Season | Solstice |
+| [Spall](#spall) | Crystal-Round Miner | Marksman | Kestrel | Fracture | Mother Lode |
 | [Stowaway](#stowaway) | The Hidden Passenger | Assassin | Drifter | Free Ride | Breakout |
 | [Strafe](#strafe) | The Double Tap | Marksman | Drifter | Twin Rhythm + Tally | Overclock |
 | [Summit](#summit) | The Highpoint Surveyor | Engage | Home | Second Wind | Peak Drop |
 | [Tachyon](#tachyon) | The Early Shot | Marksman | Kestrel | Pre-Fire | Causality Loop |
-| [Thrum](#thrum) | Keeper of the Swarm | Enchanter / Mage | Drifter | Hive Tending | Sprout |
+| [Thrum](#thrum) | Keeper Of The Swarm | Enchanter / Mage | Drifter | Hive Tending | Sprout |
 | [Torque](#torque) | The Drill Rig | Fighter / Tank | Kestrel | Flywheel | Redline |
-| [Truss](#truss) | Field engineer | Mage | Halcyon | Dug In | Keystone |
+| [Truss](#truss) | Field Engineer | Mage | Halcyon | Dug In | Keystone |
 | [Umbra](#umbra) | The Eclipse | Warden | Drifter | Penumbra | Full Eclipse |
-| [Vela](#vela) | Solar-wind Gunner | Marksman | Halcyon | Trade Wind | Solar Sail |
-| [Vesper](#vesper) | Sentry gunner | Marksman | Halcyon | Steady Aim | Orbital Lance |
-| [Vigil](#vigil) | Breach guard | Fighter | Halcyon | Fixation | Let It Take Me |
-| [Wane](#wane) | Night navigator | Mage | Halcyon | Dark Adaptation | Nightfall |
-| [Zerus](#zerus) | Shroud skimmer | Mage | Drifter | Residue | Phase Change |
+| [Vela](#vela) | Solar-Wind Gunner | Marksman | Halcyon | Trade Wind | Solar Sail |
+| [Vesper](#vesper) | Sentry Gunner | Marksman | Halcyon | Steady Aim | Orbital Lance |
+| [Vigil](#vigil) | Breach Guard | Fighter | Halcyon | Fixation | Let It Take Me |
+| [Wane](#wane) | Night Navigator | Mage | Halcyon | Dark Adaptation | Nightfall |
+| [Zerus](#zerus) | Shroud Skimmer | Mage | Drifter | Residue | Phase Change |
 
 <a id="accretor"></a>
 
@@ -166,7 +166,7 @@ Level 1 stats: HP 560, Mana 420, KIN 45, Attack speed 0.63, Range 6, K.Res 26, E
 
 ## Astronaut
 
-_Visitor from Home._ **Warden**. Faction: Home. Data: `data/astronaut.tres`.
+_Visitor From Home._ **Warden**. Faction: Home. Data: `data/astronaut.tres`.
 
 A rescuer who catches enemies and moves his team. Leash a target with Safety Tether, stun it against a wall or a second enemy with Momentum Shot, reel a stranded ally home with Lifeline, and open Slingshot Corridor to fling your team across the map. Collect field samples to power everything up.
 
@@ -191,7 +191,7 @@ Level 1 stats: HP 610, Mana 360, KIN 52, Attack speed 0.64, Range 4.5, K.Res 30,
 
 ## Ballast
 
-_Cargo hauler._ **Tank**. Faction: Drifter. Data: `data/ballast.tres`.
+_Cargo Hauler._ **Tank**. Faction: Drifter. Data: `data/ballast.tres`.
 
 Sticky tank that gets stronger the more resists you build. Heave into a target to slow them, root everyone nearby with Ballast Plating, and cleave through crowds with Second Haul to heal up.
 
@@ -216,7 +216,7 @@ Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.65, Range 1.3, K.Res 36,
 
 ## Beepis
 
-_Courier pilot._ **Marksman**. Faction: Drifter. Data: `data/beepis.tres`.
+_Courier Pilot._ **Marksman**. Faction: Drifter. Data: `data/beepis.tres`.
 
 Mobile ranged damage. Poke with Rail Spike, reposition with Thruster Burst, and use Charged Slug to finish a trade or a last hit.
 
@@ -266,7 +266,7 @@ Level 1 stats: HP 690, Mana 350, KIN 55, Attack speed 0.62, Range 1.4, K.Res 35,
 
 ## Bloom
 
-_Hydroponics botanist._ **Enchanter**. Faction: Kestrel. Data: `data/bloom.tres`.
+_Hydroponics Botanist._ **Enchanter**. Faction: Kestrel. Data: `data/bloom.tres`.
 
 Sustain enchanter. Heal with Graft, shield with Bark Weave, and choke a lane or a chokepoint with Spore Cloud.
 
@@ -291,7 +291,7 @@ Level 1 stats: HP 560, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 23, E
 
 ## Breach
 
-_Boarding juggernaut._ **Engage**. Faction: Kestrel. Data: `data/breach.tres`.
+_Boarding Juggernaut._ **Engage**. Faction: Kestrel. Data: `data/breach.tres`.
 
 Front-line engage. Breaching Charge stuns everyone where you land, Shockwave scatters a crowd, and Assault Plating lets you survive the dive.
 
@@ -316,7 +316,7 @@ Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.3, K.Res 32,
 
 ## Bulkhead
 
-_Living blast door._ **Warden**. Faction: Halcyon. Data: `data/bulkhead.tres`.
+_Living Blast Door._ **Warden**. Faction: Halcyon. Data: `data/bulkhead.tres`.
 
 Peeling warden. Knock divers off your carry with Blast Door, shield them with Seal Off, and slow the whole fight with Pressure Leak.
 
@@ -341,7 +341,7 @@ Level 1 stats: HP 660, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 33,
 
 ## Cadence
 
-_Signal-keeper._ **Enchanter**. Faction: Halcyon. Data: `data/cadence.tres`.
+_Signal-Keeper._ **Enchanter**. Faction: Halcyon. Data: `data/cadence.tres`.
 
 An enchanter who keeps a crew in step. Carrier bounces between allies and enemies, healing one and hurting the other; Uptempo speeds a group; Static silences a line; and Open Channel makes every spell reach the whole team nearby. Two different spells on an ally give Harmony.
 
@@ -366,7 +366,7 @@ Level 1 stats: HP 545, Mana 440, KIN 44, Attack speed 0.64, Range 6, K.Res 25, E
 
 ## Capcom
 
-_Voice of mission control._ **Enchanter**. Faction: Home. Data: `data/capcom.tres`.
+_Voice Of Mission Control._ **Enchanter**. Faction: Home. Data: `data/capcom.tres`.
 
 Ranged enchanter. Call crates to your allies with Drop Crate (heal, shield, speed, in turn), silence a line of enemies with Comms Burst, guide supply drops to a teammate with Homing Beacon, and Resupply the whole team at once.
 
@@ -391,7 +391,7 @@ Level 1 stats: HP 545, Mana 420, KIN 47, Attack speed 0.65, Range 5, K.Res 22, E
 
 ## Chorus
 
-_Comms-array AI._ **Enchanter**. Faction: Halcyon. Data: `data/chorus.tres`.
+_Comms-Array AI._ **Enchanter**. Faction: Halcyon. Data: `data/chorus.tres`.
 
 Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals, and Feedback slows from range.
 
@@ -441,7 +441,7 @@ Level 1 stats: HP 550, Mana 300, KIN 66, Attack speed 0.7, Range 1.8, K.Res 25, 
 
 ## Coil
 
-_Magnetic brawler._ **Fighter**. Faction: Drifter. Data: `data/coil.tres`.
+_Magnetic Brawler._ **Fighter**. Faction: Drifter. Data: `data/coil.tres`.
 
 Close-range brawler who builds charge. Spin in with Magnet Spin to slow everyone nearby, stun them with Polar Slam behind its shield, dash into punching range with Charged Fist, and at 5 Polarity charges every hit shocks the whole crowd.
 
@@ -491,7 +491,7 @@ Level 1 stats: HP 640, Mana 350, KIN 58, Attack speed 0.66, Range 1.4, K.Res 32,
 
 ## Cordon
 
-_Station security officer._ **Warden**. Faction: Halcyon. Data: `data/cordon.tres`.
+_Station Security Officer._ **Warden**. Faction: Halcyon. Data: `data/cordon.tres`.
 
 Protective melee warden. Drag Line slows a target for your team, Hard-Light Barrier shields you and an ally, and Stand Firm stuns anyone who stays close.
 
@@ -516,7 +516,7 @@ Level 1 stats: HP 640, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 30,
 
 ## Corona
 
-_Solar physicist._ **Mage**. Faction: Kestrel. Data: `data/corona.tres`.
+_Solar Physicist._ **Mage**. Faction: Kestrel. Data: `data/corona.tres`.
 
 Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it.
 
@@ -591,7 +591,7 @@ Level 1 stats: HP 680, Mana 350, KIN 60, Attack speed 0.63, Range 1.4, K.Res 33,
 
 ## Crucible
 
-_Foundry warden._ **Warden**. Faction: Kestrel. Data: `data/crucible.tres`.
+_Foundry Warden._ **Warden**. Faction: Kestrel. Data: `data/crucible.tres`.
 
 Anti-dive warden. Heat Sink shields you when an enemy dashes near you, Quench stuns anyone who just dashed, and Crucible makes a zone where nobody can dash or blink.
 
@@ -691,7 +691,7 @@ Level 1 stats: HP 545, Mana 420, KIN 50, Attack speed 0.65, Range 5.3, K.Res 22,
 
 ## Equinox
 
-_Balance-sworn duelist._ **Fighter**. Faction: Halcyon. Data: `data/equinox.tres`.
+_Balance-Sworn Duelist._ **Fighter**. Faction: Halcyon. Data: `data/equinox.tres`.
 
 Comeback duelist. Strongest when he's behind: Balance Cut heals him while he's lower, Parry turns an attack back on its owner, and Even Scales drags a healthier Voyager down to his level.
 
@@ -741,7 +741,7 @@ Level 1 stats: HP 650, Mana 330, KIN 60, Attack speed 0.65, Range 1.5, K.Res 32,
 
 ## Flashpoint
 
-_Reactor technician._ **Mage**. Faction: Kestrel. Data: `data/flashpoint.tres`.
+_Reactor Technician._ **Mage**. Faction: Kestrel. Data: `data/flashpoint.tres`.
 
 Burst mage who wins lanes with poke. Land Plasma Bolt, follow with Vent Flare where the target is going, and Heat Shield when they dive you.
 
@@ -791,7 +791,7 @@ Level 1 stats: HP 670, Mana 350, KIN 58, Attack speed 0.64, Range 1.4, K.Res 32,
 
 ## Glass
 
-_Phase-knife thrower._ **Assassin**. Faction: Drifter. Data: `data/glass.tres`.
+_Phase-Knife Thrower._ **Assassin**. Faction: Drifter. Data: `data/glass.tres`.
 
 Skirmishing assassin. Poke with Phase Knife, Slipstream in, and Shatter around you to finish anyone already hurt.
 
@@ -891,7 +891,7 @@ Level 1 stats: HP 620, Mana 320, KIN 62, Attack speed 0.68, Range 3, K.Res 27, E
 
 ## Hush
 
-_Static listener._ **Assassin**. Faction: Halcyon. Data: `data/hush.tres`.
+_Static Listener._ **Assassin**. Faction: Halcyon. Data: `data/hush.tres`.
 
 Pick-off assassin. Dead Signal adds energy damage whenever an ability hits an isolated enemy Voyager. Dead Air silences, slows and exposes enemies to Dead Signal. Signal Jump strikes the nearest enemy on landing and resets on a quick takedown. Dropout dashes toward the cursor and limits the sight of enemies at the landing point.
 
@@ -916,7 +916,7 @@ Level 1 stats: HP 560, Mana 300, KIN 62, Attack speed 0.7, Range 1.3, K.Res 22, 
 
 ## Ion
 
-_Signal pirate._ **Mage**. Faction: Drifter. Data: `data/ion.tres`.
+_Signal Pirate._ **Mage**. Faction: Drifter. Data: `data/ion.tres`.
 
 Disruptive mage. Arc Pulse slows and stuns the first enemy hit, Static Field slows a whole area, Static Fan blasts everyone in front of you, and Ion Storm rolls a slow wall of static through a fight that all but freezes everyone it touches.
 
@@ -941,7 +941,7 @@ Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.68, Range 5, K.Res 20, E
 
 ## Keel
 
-_Escort captain._ **Warden**. Faction: Halcyon. Data: `data/keel.tres`.
+_Escort Captain._ **Warden**. Faction: Halcyon. Data: `data/keel.tres`.
 
 Escort captain. Full Escort speeds and shields every ally Keel reaches, Tow Cable pulls a caught ally out, Brace shields, Anchor Drop knocks up, and Last Line takes the team's damage.
 
@@ -991,7 +991,7 @@ Level 1 stats: HP 540, Mana 400, KIN 50, Attack speed 0.66, Range 5.5, K.Res 20,
 
 ## Kite
 
-_Drone handler._ **Marksman**. Faction: Drifter. Data: `data/kite.tres`.
+_Drone Handler._ **Marksman**. Faction: Drifter. Data: `data/kite.tres`.
 
 Hit-and-run marksman. Slow with Drone Volley, keep your distance with Boost Pack, and knock divers away with Recoil Blast.
 
@@ -1091,7 +1091,7 @@ Level 1 stats: HP 570, Mana 420, KIN 46, Attack speed 0.62, Range 6, K.Res 27, E
 
 ## Lumen
 
-_Medical drone AI._ **Enchanter**. Faction: Halcyon. Data: `data/lumen.tres`.
+_Medical Drone AI._ **Enchanter**. Faction: Halcyon. Data: `data/lumen.tres`.
 
 Ranged healer. Keep allies alive with Nanite Mend and Halo Field, and slow chasers with Glint.
 
@@ -1141,7 +1141,7 @@ Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.66, Range 5.2, K.Res 23,
 
 ## Meridian
 
-_Chief cartographer._ **Warden**. Faction: Halcyon. Data: `data/meridian.tres`.
+_Chief Cartographer._ **Warden**. Faction: Halcyon. Data: `data/meridian.tres`.
 
 Route warden who scales with Pace, his bonus move speed. Draw Route gives allies on it less damage and Mapped speed, and every line he draws tolls enemies standing on it each second. Waypoint marks a way out and, when he blinks to it, both ends send out a slowing shockwave joined by a new route. Fence stops enemy dashes, and Prime Meridian draws a long line that cleanses and shields allies who cross it, slows enemies on it and hits them with a burst of energy damage.
 
@@ -1166,7 +1166,7 @@ Level 1 stats: HP 620, Mana 360, KIN 55, Attack speed 0.65, Range 1.7, K.Res 30,
 
 ## Mirage
 
-_Keeper of the Glare._ **Enchanter**. Faction: Drifter. Data: `data/mirage.tres`.
+_Keeper Of The Glare._ **Enchanter**. Faction: Drifter. Data: `data/mirage.tres`.
 
 Decoy enchanter. Heat Haze shields an ally, and a shielded ally who would die leaves a decoy and vanishes instead. Double makes a moving copy of an ally that taunts nearby enemies, attacks Voyagers first and deals Feedback to anything that hits it, Heat Fade lets shots pass through her, and Oasis hides and heals allies inside it.
 
@@ -1191,7 +1191,7 @@ Level 1 stats: HP 560, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 23, E
 
 ## Monolith
 
-_Walking station core._ **Tank**. Faction: Kestrel. Data: `data/monolith.tres`.
+_Walking Station Core._ **Tank**. Faction: Kestrel. Data: `data/monolith.tres`.
 
 Gravity tank that keeps enemies close. Gravity Hook drags them in, Grav Well follows him, slowing and pulling enemies close, Mass Shell soaks damage, speeds you in and bursts, and Singularity drags a crowd together before it crushes them.
 
@@ -1216,7 +1216,7 @@ Level 1 stats: HP 720, Mana 350, KIN 56, Attack speed 0.6, Range 1.3, K.Res 36, 
 
 ## Null
 
-_Void stalker._ **Assassin**. Faction: Drifter. Data: `data/null.tres`.
+_Void Stalker._ **Assassin**. Faction: Drifter. Data: `data/null.tres`.
 
 Melee assassin. Blink onto a wounded target, finish them with Void Edge, and cut down anyone who follows with Void Cut.
 
@@ -1291,7 +1291,7 @@ Level 1 stats: HP 575, Mana 420, KIN 46, Attack speed 0.62, Range 5.5, K.Res 27,
 
 ## Parsec
 
-_Long-haul jumper._ **Engage**. Faction: Drifter. Data: `data/parsec.tres`.
+_Long-Haul Jumper._ **Engage**. Faction: Drifter. Data: `data/parsec.tres`.
 
 Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Ram and Hop chain into Provoke's taunt, and every dash leaves him harder to kill for a moment.
 
@@ -1366,7 +1366,7 @@ Level 1 stats: HP 640, Mana 300, KIN 63, Attack speed 0.67, Range 1.4, K.Res 31,
 
 ## Photon
 
-_Lighthouse keeper._ **Marksman**. Faction: Halcyon. Data: `data/photon.tres`.
+_Lighthouse Keeper._ **Marksman**. Faction: Halcyon. Data: `data/photon.tres`.
 
 Mirror marksman. Place Mirror sets panes her attacks bounce off for extra hits, Focus speeds her attacks and doubles the bounces, Lightstep blinks her to a mirror, and Laser fires a long charged beam that branches at every mirror it passes.
 
@@ -1391,7 +1391,7 @@ Level 1 stats: HP 590, Mana 320, KIN 58, Attack speed 0.68, Range 5.8, K.Res 24,
 
 ## Q.U.I.N.N.
 
-_Home's first explorer._ **Tank**. Faction: Home. Data: `data/rover.tres`.
+_Home's First Explorer._ **Tank**. Faction: Home. Data: `data/rover.tres`.
 
 Tank that's toughest on the move. Dozer Push through enemies to knock them aside, slow them in a Dust Cloud, drag one back with Winch Line, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage.
 
@@ -1466,7 +1466,7 @@ Level 1 stats: HP 550, Mana 290, KIN 63, Attack speed 0.72, Range 1.6, K.Res 25,
 
 ## Regolith
 
-_Asteroid-mining mech._ **Engage**. Faction: Kestrel. Data: `data/regolith.tres`.
+_Asteroid-Mining Mech._ **Engage**. Faction: Kestrel. Data: `data/regolith.tres`.
 
 Tanky engage. Ram Boost into a group to slow everyone and shield up for each Voyager hit, stun them with Seismic Charge, and run them down behind Ore Plating.
 
@@ -1491,7 +1491,7 @@ Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.2, K.Res 32,
 
 ## Rime
 
-_Cryo-pod survivor._ **Tank**. Faction: Drifter. Data: `data/rime.tres`.
+_Cryo-Pod Survivor._ **Tank**. Faction: Drifter. Data: `data/rime.tres`.
 
 Slowing tank. Ice Lance and Cryo Field make enemies crawl, and Frost Shell keeps you up while your team catches them.
 
@@ -1591,7 +1591,7 @@ Level 1 stats: HP 560, Mana 300, KIN 64, Attack speed 0.7, Range 1.7, K.Res 26, 
 
 ## Salvor
 
-_Salvage tug pilot._ **Engage**. Faction: Drifter. Data: `data/salvor.tres`.
+_Salvage Tug Pilot._ **Engage**. Faction: Drifter. Data: `data/salvor.tres`.
 
 Pick-off engage. Tow Line hauls you and an enemy Voyager together to meet in the middle, or latches onto a wall and hauls you to it. Hull Patch shields you and your next attack roots, Magclamp stuns around you, and holding Reel In charges a longer stun on everyone it pulls.
 
@@ -1645,7 +1645,7 @@ Level 1 stats: HP 600, Mana 100, KIN 62, Attack speed 0.7, Range 2.4, K.Res 26, 
 
 ## Shear
 
-_Hull-cutter._ **Fighter**. Faction: Kestrel. Data: `data/shear.tres`.
+_Hull-Cutter._ **Fighter**. Faction: Kestrel. Data: `data/shear.tres`.
 
 Melee finisher. Slow a crowd with Spin Cut, dash through enemies with Cutting Torch Dash to heal, stun targets with Finishing Cut, and hold Molten Rush to charge through a team fight, leaving a burning seam. Kills with it refresh it.
 
@@ -1670,7 +1670,7 @@ Level 1 stats: HP 620, Mana 320, KIN 59, Attack speed 0.7, Range 1.4, K.Res 28, 
 
 ## Solstice
 
-_Keeper of the Long Calendar._ **Mage**. Faction: Halcyon. Data: `data/solstice.tres`.
+_Keeper Of The Long Calendar._ **Mage**. Faction: Halcyon. Data: `data/solstice.tres`.
 
 Stance mage. Day hits harder; Night slows and roots. Twilight blinks, bursts where she lands and swaps between them, and Solstice puts her in both at once.
 
@@ -1695,7 +1695,7 @@ Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.67, Range 5, K.Res 20, E
 
 ## Spall
 
-_Crystal-round miner._ **Marksman**. Faction: Kestrel. Data: `data/spall.tres`.
+_Crystal-Round Miner._ **Marksman**. Faction: Kestrel. Data: `data/spall.tres`.
 
 Tank-breaking marksman. Basic attacks and Crystal Shot reduce Kinetic Resist. Hot Seam lets him stack the reduction faster, and Mother Lode applies it to a whole group.
 
@@ -1820,7 +1820,7 @@ Level 1 stats: HP 590, Mana 320, KIN 55, Attack speed 0.7, Range 5.2, K.Res 23, 
 
 ## Thrum
 
-_Keeper of the Swarm._ **Enchanter / Mage**. Faction: Drifter. Data: `data/drone_druid.tres`.
+_Keeper Of The Swarm._ **Enchanter / Mage**. Faction: Drifter. Data: `data/drone_druid.tres`.
 
 Raise a brood of lane minions, strengthen the wave and command it to focus an enemy Voyager.
 
@@ -1876,7 +1876,7 @@ Level 1 stats: HP 660, Mana 320, KIN 64, Attack speed 0.65, Range 1.6, K.Res 30,
 
 ## Truss
 
-_Field engineer._ **Mage**. Faction: Halcyon. Data: `data/truss.tres`.
+_Field Engineer._ **Mage**. Faction: Halcyon. Data: `data/truss.tres`.
 
 Construct mage. Build a turret, a wall and hidden mines, then drop a Keystone to power them up and fight stronger inside your position.
 
@@ -1926,7 +1926,7 @@ Level 1 stats: HP 640, Mana 360, KIN 56, Attack speed 0.65, Range 1.8, K.Res 32,
 
 ## Vela
 
-_Solar-wind Gunner._ **Marksman**. Faction: Halcyon. Data: `data/vela.tres`.
+_Solar-Wind Gunner._ **Marksman**. Faction: Halcyon. Data: `data/vela.tres`.
 
 Long-range kiting marksman. The faster she goes, the better she shoots: bonus attack speed gives her move speed, moving charges an empowered Full Sail shot, and Solar Sail stretches her range and speeds her up with every hit. Catch her standing still.
 
@@ -1951,7 +1951,7 @@ Level 1 stats: HP 590, Mana 320, KIN 56, Attack speed 0.68, Range 5.6, K.Res 24,
 
 ## Vesper
 
-_Sentry gunner._ **Marksman**. Faction: Halcyon. Data: `data/vesper.tres`.
+_Sentry Gunner._ **Marksman**. Faction: Halcyon. Data: `data/vesper.tres`.
 
 Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and Hair Trigger to shred anyone who reaches you.
 
@@ -1976,7 +1976,7 @@ Level 1 stats: HP 600, Mana 320, KIN 60, Attack speed 0.68, Range 6, K.Res 24, E
 
 ## Vigil
 
-_Breach guard._ **Fighter**. Faction: Halcyon. Data: `data/vigil.tres`.
+_Breach Guard._ **Fighter**. Faction: Halcyon. Data: `data/vigil.tres`.
 
 Duelist. Every ability charges her next crystal-arm attack with max-health true damage that heals her. Let It Take Me turns a duel into a slugfest, at a price.
 
@@ -2001,7 +2001,7 @@ Level 1 stats: HP 650, Mana 320, KIN 64, Attack speed 0.68, Range 1.4, K.Res 32,
 
 ## Wane
 
-_Night navigator._ **Mage**. Faction: Halcyon. Data: `data/wane.tres`.
+_Night Navigator._ **Mage**. Faction: Halcyon. Data: `data/wane.tres`.
 
 Fog mage. Poke with Lightless Bolt, slow fights with Shade Pool, slip out with Starfall Step, and cast Nightfall to shrink every enemy's sight so your team fights from the dark.
 
@@ -2026,7 +2026,7 @@ Level 1 stats: HP 540, Mana 400, KIN 52, Attack speed 0.66, Range 5.5, K.Res 20,
 
 ## Zerus
 
-_Shroud skimmer._ **Mage**. Faction: Drifter. Data: `data/zerus.tres`.
+_Shroud Skimmer._ **Mage**. Faction: Drifter. Data: `data/zerus.tres`.
 
 Control space in Shroud Form, then switch to Condensed Form to chase enemies and shatter their Residue.
 

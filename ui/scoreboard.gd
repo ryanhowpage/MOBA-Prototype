@@ -323,7 +323,7 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 	var player := Reports.player_of(c)
 	if player != "":
 		# Who plays it, over the class: the respawn timer still shows.
-		var shown := player if c.player_name != "" else player + " (left)"
+		var shown := player if c.player_name != "" else player + " (Left)"
 		sub = shown if c.alive else shown + "  ·  " + sub
 		var person := Reports.person_on(c)
 		if reporting and not me and not person.is_empty():
