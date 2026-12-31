@@ -417,8 +417,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif hud != null:
 			hud.notice("Base Teleport is unavailable on this map")
 	elif Keybinds.pressed(event, "interact"):
-		# Salvage, stored relay cells and ruins (core/team_systems.gd).
-		if Game.team_systems != null:
+		# What a kit put on the ground, then salvage, stored relay cells and ruins (core/team_systems.gd).
+		if not champ.has_method("order_interact") and KitZone.use_near(champ):
+			pass
+		elif Game.team_systems != null:
 			var why: String = Game.team_systems.interact(champ)
 			if hud != null and why != "":
 				hud.notice(why)
