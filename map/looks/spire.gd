@@ -59,6 +59,9 @@ static func _mat(shader: Shader, params: Dictionary) -> ShaderMaterial:
 	m.shader = shader
 	for k in params:
 		m.set_shader_parameter(k, params[k])
+	if "surfaces" in shader.code:
+		m.set_shader_parameter("rust_col", P_RUST)
+		MapPaint.dress(m)
 	return m
 
 
@@ -284,6 +287,7 @@ static func cover(parent: Node3D, blocks: Array[PackedVector2Array], h: float) -
 	var pm := _scenery_mat(true)
 	_many(root, "Winch", _winch(), tops["Winch"], pm, true).add_to_group(NO_MINIMAP)
 	_many(root, "Vents", _vents(), tops["Vents"], pm, true).add_to_group(NO_MINIMAP)
+	SpireProps.build(root, Terrain.drawn_blocks(blocks, pad), h, tops["Winch"], tops["Vents"], pm)
 
 
 ## Where the machinery stands on the blocks (`h` tall): "Winch" and "Vents",
