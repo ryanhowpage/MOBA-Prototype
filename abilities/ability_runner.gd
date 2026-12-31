@@ -941,7 +941,7 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 			AirlockKit.cast(caster, a, point, dir)
 		"flame_trench", "pad_down", "ignition", "go_for_launch":
 			caster.launchpad.cast(caster, a, point, dir)
-		"close_pass", "delta_v", "retroburn", "escape_velocity":
+		"close_pass", "retroburn", "escape_velocity":
 			caster.flyby.cast(caster, a, point, dir, facing)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":
 			caster.coupler.cast(caster, a, point, dir)

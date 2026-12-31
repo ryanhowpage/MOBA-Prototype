@@ -74,6 +74,14 @@ def close_pass_hit(r):
 
 
 @sound(NAME + "w")
+def swing(r):
+    # Round the flower for 0.6 s: one long hum that climbs, a string at each quarter.
+    d = 0.64
+    hum = buzz(r, d, line(d, (0, 95), (0.15, 80), (0.6, 150), (d, 156)), [(0, 0.4), (0.12, 1), (0.56, 1), (d, 0)])
+    return cut(room(r, mix(hum * 1.3, *[at(string(r, i, 0.35), 0.15 * i) * (0.5 + 0.1 * i) for i in range(4)], whoosh(r, 0.55, 420, 2300, 0.8, 1.5, 0.4) * 0.7), "deck", 0.1), 0.72, 0.12)
+
+
+@sound(NAME + "fling")
 def delta_v(r):
     # Three beats at 0, 0.24 and 0.48 s, each a string higher, and then a blur.
     out = []

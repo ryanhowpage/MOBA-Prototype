@@ -79,6 +79,19 @@ def close_pass_hit(r):
 
 
 @by_form(ID + "w", "cast", (1, 2))
+def swing(r, f):
+    # Round them for 0.6 s, the water turning with her.
+    d = 0.64
+    swirl = sweep_filter(pink(r, d), 600 + 600 * tt(d) / d + 300 * np.sin(2 * np.pi * tt(d) / 0.3), 1.2) * line(d, (0, 0.3), (0.5, 1), (d, 0)) * 2.0
+    x = [swirl, suck(r, 0.55, 200, 1500, 1.8) * 0.5]
+    if f == 1:
+        x += [at(feet(r), 0.11 * i) * 0.6 for i in range(5)] + [at(honk(r, 540, 0.14), 0.02) * 0.7]
+    else:
+        x += [at(wing(r, 1.3 + 0.15 * i, 0.24), 0.17 * i) * 0.9 for i in range(3)] + [at(ripple(r, 0.3, 560), 0.3) * 0.5]
+    return cut(room(r, mix(*x), "deck", 0.1), 0.72, 0.1)
+
+
+@by_form(ID + "fling", "cast", (1, 2))
 def delta_v(r, f):
     # Three stages at 0, 0.24 and 0.48 s, each surer than the last.
     out = []

@@ -80,7 +80,9 @@ func own(ev: Dictionary, u, rec: Dictionary) -> bool:
 		"flyby:W":
 			if not AbilityFx._ok(u):
 				return false
-			_burns(u, maxf(float(ev.get("dur", 3.0)), 0.8))
+			var f := _at(u.global_position, AbilityFx.aim_dir(ev, u), 1.4)
+			if f != null:
+				off(f, false)
 			return true
 		"flyby:E":
 			if not AbilityFx._ok(u):
@@ -93,6 +95,24 @@ func own(ev: Dictionary, u, rec: Dictionary) -> bool:
 		"passive:flyby":
 			return _event(ev, u)
 	return false
+
+
+## Delta-V: the swing round `target`, then the flight out of it on three burns.
+func moment(what: String, ev: Dictionary, u, target, _root: Node3D, rec: Dictionary) -> void:
+	form = rec.get("skin_form", 1)
+	match what:
+		"swing":
+			if AbilityFx._ok(target):
+				_loop(u, target, float(ev.get("dur", 0.6)))
+				FlybyFx.hold(u, target, float(ev.get("dur", 0.6)), StrandFx.tint(rec.accent))
+		"fling":
+			if not AbilityFx._ok(u) or not AbilityFx.viewer_sees(u):
+				return
+			var f := _at(u.global_position, Vector3(float(ev.get("px", 0.0)), 0.0, float(ev.get("pz", 1.0))), 1.4)
+			if f != null:
+				off(f, false)
+			_burns(u, maxf(float(ev.get("dur", 3.0)), 0.8))
+			AbilityFx.dash_trail(u, rec)
 
 
 func _at(where: Vector3, way: Vector3, life: float) -> Node3D:

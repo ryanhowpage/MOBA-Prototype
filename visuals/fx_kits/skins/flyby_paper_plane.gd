@@ -6,13 +6,16 @@ extends "res://visuals/fx_kits/flyby.gd"
 const PENCIL := ["C48A24", "FFDC7A", "FFF8E0"]
 
 
-func own(ev: Dictionary, u, _rec: Dictionary) -> bool:
-	if str(ev.get("st", "")) != "flyby:W" or not AbilityFx._ok(u):
-		return false
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	if what != "fling" or not AbilityFx._ok(u) or not AbilityFx.viewer_sees(u):
+		super.moment(what, ev, u, target, root, rec)
+		return
+	FlybyFx._take_off(u, Vector3(float(ev.get("px", 0.0)), 0.0, float(ev.get("pz", 1.0))), false)
+	AbilityFx.dash_trail(u, rec)
 	var secs := maxf(float(ev.get("dur", 3.0)), 0.8)
 	var on := PilotFx.held(u, secs)
 	if on == null:
-		return true
+		return
 	var paint := SkinKit.painting
 	for i in 3:
 		var wait := 0.24 * i
@@ -27,7 +30,6 @@ func own(ev: Dictionary, u, _rec: Dictionary) -> bool:
 		else:
 			# The tween belongs to `on`, so it ends with it.
 			on.create_tween().tween_callback(light).set_delay(wait)
-	return true
 
 
 func _slip(f: AbilityFx.Follow, heavy: bool) -> void:

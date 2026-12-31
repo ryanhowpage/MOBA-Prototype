@@ -53,6 +53,20 @@ def close_pass_hit(r):
 
 
 @sound("champions/flyby_w")
+def delta_v_swing(r):
+    # Off, caught, and once round them in 0.6 s: the rings dip into the turn
+    # and climb all the way round it, under the pull that holds her there.
+    d = 0.66
+    go = mix(smack(r, 0.05, 600, 7000, 0.008) * 0.5, jet(r, 0.24, 0.7, [(0, 0), (0.015, 1), (0.24, 0)]))
+    f = line(d, (0, WHEEL * 1.2), (0.15, WHEEL * 0.8), (0.4, WHEEL * 1.25), (0.6, WHEEL * 1.75), (d, WHEEL * 1.8))
+    ring = mix(tone(f), 0.45 * tone(f * 2.76, ph=0.5)) * line(d, (0, 0.2), (0.15, 0.7), (0.56, 1), (d, 0)) * 0.4
+    catch = at(strike(r, "steel", WHEEL * 1.335, 0.45, 0.6, 0.8), 0.13) * 0.4
+    air = mix(at(whoosh(r, 0.3, 420, 1700, 0.5, 1.5, 0.4), 0.08), at(whoosh(r, 0.32, 600, 2900, 0.6, 1.5, 0.4), 0.32))
+    hold = gravity(r, d, 62, [(0, 0), (0.15, 0.8), (0.55, 1), (d, 0)]) * 0.45
+    return room(r, mix(go * 0.7, ring, catch, air * 0.9, hold), "deck", 0.1)
+
+
+@sound("champions/flyby_fling")
 def delta_v(r):
     # Three stages light at 0, 0.24 and 0.48 s, each harder than the last,
     # and the spent casings ring off the deck.

@@ -29,19 +29,19 @@ flyby_overshoot = 1.5
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Delta-V"
-kind = "delta_v"
+kind = "kit"
+kit_flags = PackedStringArray("moves", "recast_moves")
+kit_nums = {"swing": 0.6, "pull": 0.15, "turns": 1.0, "gap": 0.3, "fling": 4.0}
+kit_text = "Swing around the Voyager nearest the cursor within {cast_range} m, friend or foe, for up to {swing} s. Let go by pressing again, or wait, and fly off {fling} m in the direction you face at that moment. You leave with {attack_speed_pct%} attack speed and {move_speed_pct%} move speed for {duration} s. Swinging around an enemy counts as a near pass for Gravity Assist."
 damage = 0
-damage_per_rank = 0
-bonus_ad_ratio = 0
-damage_type = "kinetic"
 cooldown = 15
 cooldown_per_rank = -1
-cast_range = 0
+cast_range = 5
 mana_cost = 40
-kit_text = "Gain move speed and attack speed."
+speed = 18
 duration = 3
 move_speed_pct = 0.25
-attack_speed_pct = 0.2
+attack_speed_pct = 0.3
 attack_speed_pct_per_rank = 0.1
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -93,7 +93,7 @@ flyby_land_stun = 0.5
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Gravity Assist"
-description = "Passing close to an enemy Voyager on Close Pass or Escape Velocity grants fading move speed and empowers your next attack."
+description = "Passing close to an enemy Voyager on Close Pass, Escape Velocity or Delta-V grants fading move speed and empowers your next attack."
 trigger = "always"
 effect = "gravity_assist"
 amount = 30
@@ -126,14 +126,14 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Extended Burn"
-description = "Delta-V lasts 4.5 s."
+description = "Delta-V's speed lasts 1.5 s longer."
 bot_weight = 1.0
 ability_mods = {"W": {"duration": 1.5}}
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Burn Shield"
-description = "Take 10% less damage during Delta-V."
+description = "Take 10% less damage during Delta-V's swing and speed."
 bot_weight = 1.0
 ability_mods = {"W": {"damage_cut_pct": 0.1}}
 

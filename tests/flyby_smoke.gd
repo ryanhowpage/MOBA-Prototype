@@ -1,5 +1,7 @@
 extends Node3D
 
+const STEP := 1.0 / 60.0
+
 var c: Champion
 var foes: Array[Champion] = []
 var ally: Champion
@@ -21,6 +23,7 @@ func voyager(id: String, team: int) -> Champion:
 
 func reset() -> void:
 	c.flyby = FlybyKit.new()
+	c.kit._stop()
 	c.cancel_dash()
 	c.rotation.y = 0
 	c.position = Vector3.ZERO
@@ -35,6 +38,7 @@ func reset() -> void:
 	c.damage_cut_time = 0
 	c._hastes.clear()
 	c._refresh_haste()
+	ally.position = Vector3.BACK * 40
 	for k in c.ability_order:
 		c.ranks[k] = 1
 		c._refresh_ability(k)
@@ -64,7 +68,11 @@ func _ready() -> void:
 	c = voyager("flyby", Game.TEAM_BLUE)
 	for i in 2:
 		foes.append(voyager("glass", Game.TEAM_RED))
+	ally = voyager("rivet", Game.TEAM_BLUE)
+	ally.position = Vector3.BACK * 40
 	test_pass()
+	test_swing()
+	test_swing_bot()
 	test_burns()
 	test_kick()
 	test_second()
@@ -108,21 +116,167 @@ func test_pass() -> void:
 	c.flyby.tick(c,4)
 	check(c.flyby.assist_left == 0, "empowered attack expires")
 
-func test_burns() -> void:
+## Runs her kit alone for `seconds`.
+func swing(seconds: float) -> void:
+	var t := 0.0
+	while t < seconds - 0.0001:
+		Game.match_time += STEP
+		c.kit.tick(STEP)
+		t += STEP
+
+func start_swing(point: Vector3) -> bool:
+	c.kit._stop()
+	return c.cast("W", point)
+
+func test_swing() -> void:
+	var foe := foes[0]
 	for rank in [1,2,3,4]:
 		reset()
 		c.ranks.W = rank
 		c._refresh_ability("W")
-		c.cast("W", c.position)
-		check(is_equal_approx(c.haste_attack_pct,0.2+0.1*(rank-1)) and is_equal_approx(c.haste_move_pct,0.25) and c.haste_time == 3, "Delta-V rank and duration")
+		check(start_swing(foe.position) and c.kit.around == foe and c.kit.is_swinging(), "Delta-V takes hold of an enemy")
+		check(c.haste_time == 0 and c.pad_locked() and not c.can_cast("Q"), "no speed yet, and nothing else can be cast")
+		swing(0.7)
+		check(not c.kit.is_swinging() and c.dashing, "after 0.6 s she lets go by herself")
+		check(is_equal_approx(c.current_haste_move_pct(),0.25) and is_equal_approx(c.haste_attack_pct,0.3+0.1*(rank-1)), "speed of rank %d (%.2f move, %.2f attack)" % [rank, c.current_haste_move_pct(), c.haste_attack_pct])
+	reset()
+	start_swing(foe.position)
+	swing(0.1)
+	check(c.flyby.assist_left == 0, "no near pass before she is close")
+	swing(0.1)
+	check(c.flyby.assist_left == 4, "swinging around an enemy arms Gravity Assist")
+	var gap := Game.flat_dist(c.position, foe.position)
+	check(is_equal_approx(gap, c.radius + foe.radius + 0.3), "she circles close by them (%.2f m)" % gap)
+	check(c.can_cast("W"), "the second press is open")
+	var from := c.position
+	var way: Vector3 = c.kit.heading()
+	var mana := c.mana
+	check(absf(way.dot((from - foe.position).normalized())) < 0.05, "she faces along the circle")
+	check(c.cast("W", Vector3(0,0,-9)) and not c.kit.is_swinging() and c.mana == mana, "pressing again lets go, for free")
+	c._tick_dash(1)
+	check(c.position.distance_to(from + way * 4) < 0.05, "and she flies 4 m the way she faced, not toward the cursor")
+	check(not c.can_cast("W"), "once")
+	# A friend, and who is picked.
+	reset()
+	ally.position = Vector3.BACK * 4
+	check(start_swing(ally.position) and c.kit.around == ally, "the cursor on a friend picks the friend")
+	swing(0.7)
+	check(c.flyby.assist_left == 0 and c.haste_time > 0, "a friend gives speed and no near pass")
+	reset()
+	foe.position.x = 5.3
+	foes[1].position.x = 9
+	ally.position = Vector3.BACK * 40
+	c.mana = 100
+	check(not start_swing(foe.position) and c.mana == 100 and c.cooldowns.W == 0, "nobody within 5 m: nothing is spent")
+	reset()
+	foe.targetable = false
+	foes[1].position.x = 9
+	check(not start_swing(foe.position), "not around someone untargetable")
+	# What ends it.
+	for what in ["stun", "root", "ground", "death"]:
+		reset()
+		start_swing(foe.position)
+		swing(0.2)
+		match what:
+			"stun": c.apply_stun(1)
+			"root": c.apply_root(1)
+			"ground": c.apply_grounded(1)
+			"death": c.die(foe)
+		swing(STEP)
+		check(not c.kit.is_swinging() and not c.dashing and is_zero_approx(c.haste_attack_pct), what + " stops the swing without the flight or the speed")
+		if what == "death":
+			c.revive_now()
+		c.cleanse(0)
+		c.grounded_time = 0
+	reset()
+	start_swing(foe.position)
+	swing(0.2)
+	foe.position.x += 20
+	swing(STEP)
+	check(not c.kit.is_swinging() and c.dashing and c.position.x < 8, "someone who blinks away doesn't take her along")
+	reset()
+	start_swing(foe.position)
+	swing(0.2)
+	foe.alive = false
+	swing(STEP)
+	foe.alive = true
+	check(not c.kit.is_swinging() and c.dashing, "she flies off when they die")
+	# Talents.
 	reset()
 	pick(15,0)
-	c.cast("W",c.position)
-	check(c.haste_time == 4.5, "Extended Burn lasts 4.5 seconds")
+	start_swing(foe.position)
+	swing(0.7)
+	check(is_equal_approx(c.haste_time, 4.5), "Extended Burn: the speed lasts 1.5 s longer")
 	reset()
 	pick(15,1)
-	c.cast("W",c.position)
-	check(is_equal_approx(c.damage_cut,0.1) and c.damage_cut_time == 3, "Burn Shield lasts for Delta-V")
+	start_swing(foe.position)
+	check(is_equal_approx(c.damage_cut,0.1) and is_equal_approx(c.damage_cut_time,0.6), "Burn Shield covers the swing")
+	swing(0.7)
+	check(is_equal_approx(c.damage_cut,0.1) and is_equal_approx(c.damage_cut_time,3), "and the speed after it")
+	# A wall in the way.
+	reset()
+	var wall := Construct.new()
+	wall.kind = "blast"
+	wall.team = foe.team
+	wall.a = Vector3(3,0,-0.6)
+	wall.b = Vector3(3,0,-9)
+	wall._up = true
+	Construct.barriers.append(wall)
+	start_swing(foe.position)
+	var crossed := false
+	for k in 40:
+		var was := c.position
+		swing(STEP)
+		crossed = crossed or c.position.x > 3.01 or was.distance_to(c.position) > 1.0
+	check(not crossed, "she doesn't swing through a wall")
+	Construct.barriers.erase(wall)
+	wall.free()
+	# What a client is told.
+	reset()
+	start_swing(foe.position)
+	var id_of := func(u): return u.get_instance_id() if u != null else 0
+	var unit_of := func(id): return instance_from_id(id)
+	var client := FlybySwingKit.new()
+	client.c = c
+	client.apply_public(c.kit.public_state(-1, id_of), unit_of)
+	check(client.move_locked() and client.around == foe, "a client knows she is swinging, and around whom")
+	client.apply_public({}, unit_of)
+	check(not client.is_swinging(), "and when she lets go")
+
+func test_swing_bot() -> void:
+	var ai := BotAI.new()
+	ai.champ = c
+	add_child(ai)
+	ai.set_physics_process(false)
+	reset()
+	foes[0].hp = 100
+	foes[1].position = Vector3.RIGHT * 7
+	ai.enemy = foes[0]
+	check(c.kit.bot_swing(ai) and c.kit.around == foes[0], "the bot swings around an enemy to reach the one behind")
+	for k in 40:
+		c.kit.bot_urgent(ai)
+		if not c.kit.is_swinging():
+			break
+		swing(STEP)
+	c._tick_dash(1)
+	check(Game.flat_dist(c.position, foes[1].position) < 3.0, "and lands by them (%.1f m)" % Game.flat_dist(c.position, foes[1].position))
+	reset()
+	c.hp = c.max_hp * 0.3
+	c.spawn_point = Vector3.LEFT * 30
+	ally.position = Vector3.LEFT * 3
+	check(c.kit.bot_urgent(ai) and c.kit.around == ally, "hurt, it swings around a friend")
+	for k in 40:
+		c.kit.bot_urgent(ai)
+		if not c.kit.is_swinging():
+			break
+		swing(STEP)
+	c._tick_dash(1)
+	check(c.position.x < -4, "and leaves toward home (%.1f)" % c.position.x)
+	reset()
+	c.kit._stop()
+	ai.queue_free()
+
+func test_burns() -> void:
 	for option in [0,1]:
 		reset()
 		pick(20,option)
@@ -324,7 +478,7 @@ func test_talent_tooltips() -> void:
 	pick(20, 0)
 	pick(25, 0)
 	check(tooltip("Q").contains("within 6 m"), "Close Shave range in Q tooltip")
-	check(tooltip("W").contains("4.5 s"), "Extended Burn duration in W tooltip")
+	check(tooltip("W").contains("4.5 s") and tooltip("W").contains("0.6 s") and not tooltip("W").contains("{"), "Extended Burn duration in W tooltip: " + tooltip("W"))
 	check(tooltip("E").contains("2 charges"), "Double Burn charges in E tooltip")
 	check(tooltip("R").contains("kick them 8 m"), "Hyperbolic distance in R tooltip")
 	pick(10, 1)
@@ -334,6 +488,5 @@ func test_talent_tooltips() -> void:
 	c.ranks.E = 3
 	c._refresh_ability("E")
 	check(AbilityText.passive_text(c.data.passive, c).contains("35%"), "Updraft speed in passive tooltip")
-	check(tooltip("W").contains("10%"), "Burn Shield mitigation in W tooltip")
 	check(tooltip("E").contains("140 / 170 / [200] / 230"), "Thick Shield applies once to each rank")
 	check(tooltip("R").contains("recast within 3 s"), "Second Orbit window in R tooltip")

@@ -205,11 +205,12 @@ GLYPHS.update({
   RING(60, 52, 12, 2.6, "WHT") + DOT(60, 52, 4)
   + arrow(14, 82, 112, 66, 4, "ACC", 11)
   + L('<path d="M24,96 L52,92 M30,106 L60,100"/>', 2.2, "WHT"),
-# Delta-V: a delta triangle with a plus, speed lines behind.
+# Delta-V: a delta flying off its ring around somebody.
 "flyby_w":
-  HALO(70, 60, 28) + S('<path d="M70,22 L104,90 L36,90 Z"/>', 3.4)
-  + L('<path d="M70,48 L70,74 M57,61 L83,61"/>', 4, "WHT")
-  + L('<path d="M10,52 L28,52 M14,68 L30,68 M10,84 L26,84"/>', 2.6, "ACC"),
+  HALO(56, 72, 26) + F('<circle cx="54" cy="62" r="8"/>', "WHT") + F('<path d="M38,90 Q38,74 54,74 Q70,74 70,90 Z"/>', "WHT")
+  + L('<path d="M84,54 A34,34 0 1 1 62,43"/>', 4, "ACC")
+  + S('<path d="M116,12 L104,56 L92,40 L74,30 Z"/>', 3.4)
+  + L('<path d="M92,40 L104,25"/>', 3, "WHT"),
 # Retroburn: a back-flip arc with a thruster puff and a silver shield.
 "flyby_e":
   L('<path d="M98,92 Q100,30 52,28 Q24,30 22,60"/>', 3.4, "ACC") + L('<path d="M14,52 L22,62 L32,52"/>', 3.4, "ACC")

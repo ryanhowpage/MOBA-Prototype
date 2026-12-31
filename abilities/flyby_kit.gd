@@ -65,10 +65,6 @@ func attack(c, u) -> void:
 
 func cast(c, a: AbilityData, point: Vector3, dir: Vector3, facing: Vector3) -> void:
 	match a.kind:
-		"delta_v":
-			c.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
-			if a.damage_cut_pct > 0:
-				c.apply_damage_cut(a.damage_cut_pct, a.duration)
 		"retroburn":
 			c.start_dash(HawserKit.clear_destination(c, c.global_position - dir * a.cast_range), a.speed)
 		"close_pass", "escape_velocity":

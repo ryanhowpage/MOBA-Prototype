@@ -31,6 +31,15 @@ func dash(u, rec: Dictionary) -> bool:
 	return true
 
 
+## Delta-V, from her kit: the swing round `target`, and the flight out of it.
+func moment(what: String, ev: Dictionary, u, target, _root: Node3D, _rec: Dictionary) -> void:
+	match what:
+		"swing":
+			FlybyFx.swing(u, target, float(ev.get("dur", 0.6)))
+		"fling":
+			FlybyFx.fling(u, Vector3(float(ev.get("px", 0.0)), 0.0, float(ev.get("pz", 1.0))), float(ev.get("dur", 3.0)))
+
+
 ## Close Pass and the way in of Escape Velocity: plasma streams off her, and
 ## her wing tips and boots draw lines that hang in the air behind her.
 func _slip(f: AbilityFx.Follow, heavy: bool) -> void:

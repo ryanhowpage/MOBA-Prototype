@@ -93,7 +93,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			return a.kit_text + detail + " Deals %s kinetic damage (+%d%% bonus KIN)." % [_ranked(a, "damage", "damage_per_rank", rank), roundi(a.bonus_ad_ratio * 100)]
 		if not short and a.kind in ["flame_trench", "pad_down", "ignition", "go_for_launch"]:
 			return _launchpad_text(a, rank, learned)
-		if not short and a.kind in ["close_pass", "delta_v", "retroburn", "escape_velocity"]:
+		if not short and a.kind in ["close_pass", "retroburn", "escape_velocity"]:
 			return _flyby_text(a, rank, learned)
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
 			var hit := "%s (+%s%% bonus health) kinetic damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
@@ -852,11 +852,6 @@ static func _flyby_text(a: AbilityData, rank: int, learned: AbilityData) -> Stri
 	match a.kind:
 		"close_pass":
 			return "Dash through an enemy within %s m, stopping %s m beyond them. Deal %s and slow them by %s%% for %s s." % [_n(v.cast_range), _n(a.flyby_overshoot), dmg, _n(100*a.slow_pct), _n(a.slow_duration)]
-		"delta_v":
-			var text := "For %s s gain %s%% move speed and %s%% attack speed (+%s percentage points per additional rank)." % [_n(v.duration), _n(100*a.move_speed_pct), _n(100*a.attack_speed_pct), _n(100*a.attack_speed_pct_per_rank)]
-			if v.damage_cut_pct > 0:
-				text += " Burn Shield reduces incoming damage by %s%%." % _n(v.damage_cut_pct * 100)
-			return text
 		"retroburn":
 			var shield_bonus := v.self_shield - a.self_shield - a.self_shield_per_rank * maxi(0, rank - 1) if learned != null else 0.0
 			var text := "Flip %s m away from your aim. Shield yourself for %s (+%s%% bonus health) for %s s." % [_n(v.cast_range), _ranked(a, "self_shield", "self_shield_per_rank", rank, shield_bonus), _n(100*a.bonus_hp_ratio), _n(v.duration)]
@@ -947,7 +942,7 @@ static func passive_text(p, champ = null) -> String:
 		return "Allied Voyagers landing from your launches take %s%% less damage for %s s. Their next attack during that time slows its target by %s%% for %s s." % [_n(p.amount * 100), _n(p.duration), _n(p.slow_pct * 100), _n(p.launch_slow_duration)]
 	if p.get("effect") == "gravity_assist":
 		var speed: float = champ.passive_value("move_speed_pct") if champ != null else p.move_speed_pct
-		return "When Close Pass, Escape Velocity or its loop passes within %s m of an enemy Voyager, gain %s%% move speed fading over %s s. Your next attack within %s s deals %s (+%s per level, +%s%% bonus KIN) bonus kinetic damage." % [_n(p.radius), _n(speed * 100), _n(p.duration), _n(p.flyby_attack_window), _n(p.amount), _n(p.amount_per_level), _n(p.flyby_kin_ratio*100)]
+		return "When Close Pass, Escape Velocity or its loop passes within %s m of an enemy Voyager, gain %s%% move speed fading over %s s. Your next attack within %s s deals %s (+%s per level, +%s%% bonus KIN) bonus kinetic damage. Swinging around an enemy with Delta-V counts as a pass." % [_n(p.radius), _n(speed * 100), _n(p.duration), _n(p.flyby_attack_window), _n(p.amount), _n(p.amount_per_level), _n(p.flyby_kin_ratio*100)]
 	if p.get("effect") == "flywheel" and champ is Champion:
 		return "Stores %s%% of health lost to enemy Voyagers and towers as spin, up to %s%% of max health. Spanner Swing and Lug Wrench release it on hit. Spin drains 5%% per second after %s s out of combat." % [_n(p.amount * 100), _n(100.0 * TorqueKit.cap(champ) / maxf(1.0, champ.max_hp)), _n(p.out_of_combat)]
 	if p.get("effect") == "thin_crust":

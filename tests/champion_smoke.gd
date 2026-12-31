@@ -2267,6 +2267,10 @@ func _test_kit_cast(who: Array, a: AbilityData, label: String, target: Vector3) 
 		await _frames(2)
 		p.release_charge(target)
 	await _wait(0.5)
+	for i in 10:
+		if not p.kit.move_locked():
+			break
+		await _wait(0.1)
 	for u in who:
 		if u.carry != null:
 			u.carry.finish("test")

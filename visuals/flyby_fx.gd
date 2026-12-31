@@ -11,6 +11,7 @@ extends RefCounted
 ##
 ## Hooks (keyed on the recipe or the champion id "flyby"):
 ##   AbilityFx.cast     cast() for flyby:Q, flyby:W, flyby:E and flyby:R
+##   FxKit.moment       swing() and fling() for Delta-V (abilities/kits/flyby_kit.gd)
 ##   AbilityFx.passive  on_passive() for the kit's events (abilities/flyby_kit.gd):
 ##                      assist, assist_hit, orbit_loop (dur), kick (dur, px/pz),
 ##                      kick_land (wall), kick_hit (target = "tgt")
@@ -48,7 +49,9 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 			AbilityFx.dash_trail(u, rec)
 			return true
 		"flyby:W":
-			_stages(u, maxf(float(ev.get("dur", 3.0)), 0.8))
+			# Off to whoever she swings around. The swing and the flight out of
+			# it are moments of her kit (swing() and fling()).
+			_take_off(u, AbilityFx.aim_dir(ev, u), false)
 			return true
 		"flyby:E":
 			_burn(u, AbilityFx.aim_dir(ev, u))
@@ -83,6 +86,34 @@ static func _across(f: Node3D, hoops: Array, life: float, width := 0.22) -> void
 	for h: Array in hoops:
 		at.append([Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(h[1], 1, h[1])), Vector3(0, 0.95, h[0])), h[2], width])
 	StrandFx.up(f, StrandFx.hoop(), PALE, at, life, {"swell": Vector2(0.4, 1.1), "taper": 0.0})
+
+
+## Delta-V's swing: a cord of light holds her to `t` for `secs`, or until she
+## lets go, over the ring she flies round them.
+static func swing(u, t, secs: float) -> void:
+	if not AbilityFx._ok(t):
+		return
+	orbit_loop(u, t, secs)
+	hold(u, t, secs, PLASMA)
+
+
+## The cord itself, for skins too.
+static func hold(u, t, secs: float, colors: Array) -> void:
+	if not AbilityFx._ok(u):
+		return
+	var line := StrandFx.cord(u, t, secs + 0.18, colors, [], 0.34)
+	if line != null:
+		line.min_life = 0.2
+		line.held = func() -> bool: return is_instance_valid(u) and u.kit is FlybySwingKit and u.kit.is_swinging()
+
+
+## Delta-V lets go: her thrusters blast the deck and all three stages light.
+static func fling(u, way: Vector3, secs: float) -> void:
+	if not AbilityFx._ok(u) or not AbilityFx.viewer_sees(u):
+		return
+	_take_off(u, way, false)
+	_stages(u, maxf(secs, 0.8))
+	AbilityFx.dash_trail(u, FxCatalog.recipe("flyby:W", "", u))
 
 
 ## Delta-V: three stages light one after another, each longer and brighter,
