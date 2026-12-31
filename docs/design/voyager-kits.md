@@ -129,6 +129,9 @@ z.place(c, point, 8.0)
 - `always_seen = true` shows it to both teams. Otherwise enemies need sight of the spot.
 - `host` makes it move with a unit.
 - `throws_off(by, target)` returning true makes a basic attack miss. It is asked as the attack is fired. Check the attacker, the target and the distance, and call the kit's `moment` so players see the miss.
+- `stops_shot(from, to, damage, attack)` returning true stops an enemy skillshot or basic attack crossing it, like a wall that isn't there to walk into. It also runs on clients, for the picture of the shot, so change nothing when `visual_only`.
+- `saves(u, killer)` returning true keeps `u` alive at 1 health when a hit would knock it out.
+- `shelters(u)` returning true tells hurt allied bots inside to stay there instead of running home.
 
 Enemies can break a `KitProp` (`abilities/kits/kit_prop.gd`) with basic attacks, one hit each. Place it with `prop.place(c, point, seconds, hits)`. Override `build()`, `simulate(delta)`, `present(delta)` and `ended(killer)`, and give the kit `static func make_prop(kind) -> KitProp`. It pays nothing.
 
@@ -142,7 +145,7 @@ Enemies can break a `KitProp` (`abilities/kits/kit_prop.gd`) with basic attacks,
 
 ## Bots
 
-`bot(ai, hp_ratio)` is asked before the usual ability code. Return true after casting. `ai.enemy`, `ai._enemy_valid()` and `ai._predict(seconds)` give the target. `bot_urgent(ai)` runs before anything else, also while `move_locked()`: use it to let go early or steer.
+`bot(ai, hp_ratio)` is asked before the usual ability code. Return true after casting. `ai.enemy`, `ai._enemy_valid()` and `ai._predict(seconds)` give the target. `bot_support(ai)` is for heals, shields and saves: it is asked at the pace bots help each other, also while they retreat. `bot_urgent(ai)` runs before anything else, also while `move_locked()`: use it to let go early or steer.
 
 ## Checks To Write
 

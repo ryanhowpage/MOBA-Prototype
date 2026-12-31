@@ -310,6 +310,10 @@ func _process(delta: float) -> void:
 				and Construct.blocks(source.team, before, global_position, visual_only, true):
 			Construct.spark_at(global_position, color)
 			queue_free()
+		elif not KitZone.active.is_empty() and source != null and is_instance_valid(source) and not source.is_structure \
+				and KitZone.shot_stopped(source.team, before, global_position, damage, visual_only, true):
+			Construct.spark_at(global_position, color)
+			queue_free()
 
 
 ## A tower bolt at the ramp cap: hits the other enemy Voyagers, pets and

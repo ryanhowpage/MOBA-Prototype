@@ -124,6 +124,47 @@ static func attack_lost(by, target) -> bool:
 	return false
 
 
+## True stops an enemy's shot on its way from `from` to `to` this frame: a
+## skillshot, or a basic attack in flight (`attack`), never a tower's bolt.
+## `damage` is what it carries, before resists. On clients the zone is
+## visual_only and only stops the picture of the shot, so change nothing there.
+func stops_shot(_from: Vector3, _to: Vector3, _damage: float, _attack: bool) -> bool:
+	return false
+
+
+static func shot_stopped(shot_team: int, from: Vector3, to: Vector3, damage: float, visual: bool, attack := false) -> bool:
+	for z in active.duplicate():
+		if z.visual_only == visual and z.team != shot_team and not z.is_queued_for_deletion() and z.stops_shot(from, to, damage, attack):
+			return true
+	return false
+
+
+## `u`, on any team, is about to be knocked out by `killer`. True keeps it alive
+## at 1 health.
+func saves(_u, _killer) -> bool:
+	return false
+
+
+static func saved(u, killer) -> bool:
+	for z in active.duplicate():
+		if not z.visual_only and not z.is_queued_for_deletion() and z.saves(u, killer):
+			return true
+	return false
+
+
+## True when a hurt ally `u` standing in it does better to stay than to run.
+## Bots ask before they retreat.
+func shelters(_u) -> bool:
+	return false
+
+
+static func shelter_for(u) -> KitZone:
+	for z in active:
+		if not z.visual_only and z.team == u.team and not z.is_queued_for_deletion() and z.holds(u) and z.shelters(u):
+			return z
+	return null
+
+
 func seen_by(viewer: int) -> bool:
 	return viewer < 0 or viewer == team or always_seen or Game.vision == null or Game.vision.point_seen(viewer, Vector2(global_position.x, global_position.z), radius)
 
