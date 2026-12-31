@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-31","title":"Less work for your graphics card in fights","notes":[
+		{"date":"2026-12-31","title":"The game has its own font, and less work for your graphics card in fights","notes":[
+			"Titles, buttons and big numbers (damage, cooldowns, gold, the clock) now use Relay Gate, a font drawn for The Relay with corners cut like the Gate's posts. Tooltips and other long text keep the old font.",
 			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same."
 		]},
 		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
