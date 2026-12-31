@@ -251,7 +251,7 @@ Level 1 stats: HP 690, Mana 350, KIN 55, Attack speed 0.62, Range 1.4, K.Res 35,
 | --- | --- | --- | --- | --- |
 | Passive | Pressurized | While above 60% health, take 15% less damage. | | |
 | Q | Burst Seal | Fires a shot up to 6 m that hits every enemy in its line for 60 / 90 / 120 / 150 (+40% NRG +4% bonus health) energy damage. Slows by 30% for 1.5 s. | 45 | 9 / 8.5 / 8 / 7.5 |
-| W | Patch | Shields the ally nearest the cursor within 7 m (or you) for 110 / 150 / 190 / 230 (+40% NRG +6% bonus health) for 2.5 s. | 50 | 13 / 12.5 / 12 / 11.5 |
+| W | Patch | Puts a pressurized bubble on the ally nearest the cursor within 7 m (or you) for 4 s. It shields them for 80 / 105 / 130 / 155 (+30% NRG +5% bonus health), and while they are above 60% health they take 15% less damage, like you do. Dropping below 60% pops the bubble's bonus. | 50 | 13 / 12.5 / 12 / 11.5 |
 | E | Bounce | Leaps up to 5 m, then hits every enemy within 2 m of where you land for 30 energy damage. Knocks up for 0.5 s (they can't move, attack or cast). | 50 | 14 / 13 / 12 / 11 |
 | R | Inflate | After 0.3 s, raises a 5 m dome around you for 5 s. It has 600 / 900 / 1200 health plus 25% of your bonus health. Allied Voyagers inside take 30% less damage. Breaking it pushes enemies to its edge over 1 s. | 100 | 110 / 95 / 80 |
 
@@ -268,24 +268,24 @@ Level 1 stats: HP 690, Mana 350, KIN 55, Attack speed 0.62, Range 1.4, K.Res 35,
 
 _Hydroponics botanist._ **Enchanter**. Faction: Kestrel. Data: `data/bloom.tres`.
 
-Sustain enchanter. Heal with Graft, shield with Bark Weave, and choke a lane or a chokepoint with Spore Cloud.
+Sustain enchanter. Plant a Graft before an ally needs it, stop shots with the Bark Weave hedge, and choke a lane or a chokepoint with Spore Cloud.
 
 Level 1 stats: HP 560, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 23, E.Res 30, Move 3.8.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Pollinate | Whenever you heal or shield an ally or damage an enemy, every allied Voyager within 6 m of them heals for 20 (+4 per level) + 10% NRG, raised by heal and shield power. Each ally can be healed by it once every 1.5 s, and its own heals never set it off again. You also gain 1% heal and shield power per level. | | |
-| Q | Graft | Heals the ally nearest the cursor within 7 m (or you) for 60 / 80 / 100 / 120 (+40% NRG). | 50 | 10 / 9.5 / 9 / 8.5 |
+| Q | Graft | Grafts a bud onto the ally nearest the cursor within 7 m (or you). After 3 s it blooms and heals them for 85 / 115 / 145 / 175 (+55% NRG). If they drop below 35% health first, it blooms at once for 60% of that. | 50 | 10 / 9.5 / 9 / 8.5 |
 | W | Spore Cloud | Creates a 2.2 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 23 / 29 / 35 / 41 (+23% NRG) energy damage per second. Slows enemies inside by 30%. Damage also grows 2% for every 1% heal and shield power. | 55 | 12 / 11.5 / 11 / 10.5 |
-| E | Bark Weave | Shields the ally nearest the cursor within 7 m (or you) for 85 / 115 / 145 / 175 (+50% NRG) for 2.5 s. | 55 | 13 / 12.5 / 12 / 11.5 |
-| R | Verdant Ring | Heals you and every ally within 8 m of you for 200 / 300 / 400 (+60% NRG) over 5 s. | 130 | 100 / 90 / 80 |
+| E | Bark Weave | Grows a 4 m hedge up to 7 m away, across your aim, for 3 / 3.5 / 4 / 4.5 s. It stops enemy shots until it has soaked 150 / 220 / 290 / 360 (+60% NRG) damage. Everyone can walk through it, and enemies who do are slowed by 25% for 1 s. | 55 | 13 / 12.5 / 12 / 11.5 |
+| R | Verdant Ring | Plants a 6 m ring of green on the ground around you for 5 s. Allied Voyagers inside heal 45 / 65 / 85 (+14% NRG) every second. An enemy Voyager standing at the center for 1.5 s without being hit tramples it and ends it. | 130 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Rapid Graft**: Graft holds 2 charges.<br>**Shared Roots**: Graft also heals you when you cast it on an ally. |
 | 15 | **Choking Spores**: Enemy Voyagers in Spore Cloud have their healing cut by 50% and take 12 more damage per second.<br>**Spreading Spores**: Spore Cloud covers 0.8 m more and lasts 1.5 s longer. |
-| 20 | **Thornweave**: Bark Weave also removes stuns, slows and silences from its target.<br>**Sapflow**: Bark Weave also gives its target 25% move speed for 2.5 s. |
-| 25 | **Overgrowth**: Verdant Ring reaches 4 m farther and removes stuns, slows and silences from everyone it heals.<br>**Evergreen**: Verdant Ring heals 100 more (plus 30% NRG). |
+| 20 | **Thornweave**: Enemies who walk through Bark Weave are also rooted for 0.75 s, once each.<br>**Sapflow**: Allies who walk through Bark Weave gain 25% move speed for 2.5 s. |
+| 25 | **Overgrowth**: Verdant Ring is 2 m wider and removes stuns, slows and silences from allies when planted.<br>**Evergreen**: Verdant Ring lasts 2 s longer and can't be trampled. |
 
 <a id="breach"></a>
 
@@ -393,7 +393,7 @@ Level 1 stats: HP 545, Mana 420, KIN 47, Attack speed 0.65, Range 5, K.Res 22, E
 
 _Comms-array AI._ **Enchanter**. Faction: Halcyon. Data: `data/chorus.tres`.
 
-Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals, and Feedback slows from range.
+Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals on Resonance and strikes back on Dissonance, and Feedback slows from range.
 
 Level 1 stats: HP 520, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 18, E.Res 30, Move 3.8.
 
@@ -401,14 +401,14 @@ Level 1 stats: HP 520, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 18, E
 | --- | --- | --- | --- | --- |
 | Passive | Harmonics | Your casts alternate between two chords. Resonance shields you and allies within 7 m for 3 s. Dissonance deals energy damage to enemy Voyagers within 7 m. Both are worth 40 (+7 per level) + 25% NRG. 1 s cooldown. | | |
 | Q | Uplink | Gives the ally nearest the cursor within 8 m (or you) +30% move speed and +30% attack speed for 4 / 4.5 / 5 / 5.5 s. | 35 | 8 / 7 / 6 / 5 |
-| W | Patch Note | Heals the ally nearest the cursor within 7 m (or you) for 105 / 140 / 175 / 210 (+40% NRG). | 50 | 10 / 9.5 / 9 / 8.5 |
+| W | Patch Note | On Resonance: heals the ally nearest the cursor within 7 m (or you) for 105 / 140 / 175 / 210 (+40% NRG). On Dissonance: puts a harsh note on them for 4 s. The next 3 hits from enemy Voyagers each deal 30 / 45 / 60 / 75 (+20% NRG) energy damage back to the attacker, and the ally heals for half of that. | 50 | 10 / 9.5 / 9 / 8.5 |
 | E | Feedback | Fires a shot up to 9 m that hits the first enemy for 65 / 85 / 105 / 125 (+45% NRG) energy damage. Slows by 40% for 1.5 s. | 35 | 8 / 7.5 / 7 / 6.5 |
 | R | Broadcast | Heals every allied Voyager for 180 / 270 / 360 (+60% NRG). Heals 25% more for each allied Voyager who is dead. Removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps. | 140 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Harmony Run**: Uplink also speeds you up when you cast it on an ally.<br>**Overdrive**: Uplink gives 15% more move speed and 20% more attack speed. |
-| 15 | **Clean Patch**: Patch Note also removes stuns, slows and silences from its target.<br>**Hotfix**: Patch Note holds 2 charges. |
+| 15 | **Clean Patch**: Patch Note also removes stuns, slows and silences from its target on both chords.<br>**Hotfix**: Patch Note holds 2 charges. |
 | 20 | **Distortion**: Feedback flies through every enemy in its line and slows 15% more.<br>**Echo**: Hitting an enemy Voyager with Feedback gives back half its cooldown. |
 | 25 | **Fortissimo**: Broadcast also gives every ally 30% move speed for 4 s.<br>**Encore**: Broadcast's cooldown is 30 s shorter. |
 
@@ -1093,24 +1093,24 @@ Level 1 stats: HP 570, Mana 420, KIN 46, Attack speed 0.62, Range 6, K.Res 27, E
 
 _Medical drone AI._ **Enchanter**. Faction: Halcyon. Data: `data/lumen.tres`.
 
-Ranged healer. Keep allies alive with Nanite Mend and Halo Field, and slow chasers with Glint.
+Ranged healer. Send Glint through your allies and off a wall into the enemy, hold Nanite Mend's beam where nobody can step into it, and save Mass Reboot for the moment your team would fall.
 
 Level 1 stats: HP 560, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 23, E.Res 30, Move 3.95.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Triage Protocol | Every ability you cast releases nanites that heal you and allies within 6 m. Voyagers below 25% health are healed 150% more. | | |
-| Q | Glint | Fires a shot up to 9 m that hits the first enemy for 60 / 90 / 120 / 150 (+50% NRG) energy damage. Slows by 50% for 1.5 s. | 30 | 6 / 5.75 / 5.5 / 5.25 |
-| W | Nanite Mend | Heals the ally nearest the cursor within 7 m (or you) for 90 / 120 / 150 / 180 (+40% NRG). | 55 | 10 / 9.5 / 9 / 8.5 |
+| Q | Glint | Fires a glint up to 9 m that bounces off terrain once and flies 6 m more. The first enemy hit takes 60 / 90 / 120 / 150 (+50% NRG) energy damage and is slowed by 35% for 1.5 s. Each allied Voyager it passes heals for 35 / 50 / 65 / 80 (+20% NRG). | 30 | 6 / 5.75 / 5.5 / 5.25 |
+| W | Nanite Mend | Holds a beam of light on the ally nearest the cursor within 7 m for up to 2.5 s, healing 45 / 60 / 75 / 90 (+20% NRG) every second. You can walk at 80% speed but not attack. The beam breaks if they get more than 8 m away or an enemy Voyager stands in it. Press again to stop. On yourself it heals half as much. | 55 | 10 / 9.5 / 9 / 8.5 |
 | E | Halo Field | Shields both you and the ally nearest the cursor within 7 m for 100 / 130 / 160 / 190 (+50% NRG) for 2.5 s. Shielded Voyagers also get +10 / 15 / 20 / 25 Kinetic Resist and Energy Resist while it lasts. | 55 | 13 / 12.5 / 12 / 11.5 |
-| R | Mass Reboot | Heals you and every ally within 12 m of you for 200 / 300 / 400 (+60% NRG) over 3 s. | 150 | 90 / 80 / 70 |
+| R | Mass Reboot | After 0.5 s, for 2.5 s, allied Voyagers within 12 m can't be knocked out. Anyone who would be collapses, can't act or be hit, and gets back up when it ends with 25% / 35% / 45% health. Everyone still standing at the end heals for 120 / 190 / 260 (+40% NRG). | 150 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Prism Glint**: Glint flies through every enemy in its line.<br>**Blinding Glint**: Glint also silences the enemy it hits for 1 s. |
-| 15 | **Mend Overflow**: Nanite Mend also heals every ally within 4 m of its target.<br>**Rapid Mend**: Nanite Mend holds 2 charges. |
+| 15 | **Mend Overflow**: Nanite Mend also heals every ally within 4 m of its target.<br>**Rapid Mend**: Nanite Mend can jump to a second ally within 5 m without breaking, once per cast. Press it again with the cursor on them. |
 | 20 | **Purifying Halo**: Halo Field also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from its target.<br>**Halo Thrusters**: Halo Field also gives its target 30% move speed for 2.5 s. |
-| 25 | **Hard Reboot**: Mass Reboot also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from everyone it heals.<br>**Overclocked Reboot**: Mass Reboot's cooldown is 30 s shorter. |
+| 25 | **Hard Reboot**: Mass Reboot also removes stuns, roots, slows and silences from everyone it covers.<br>**Overclocked Reboot**: Mass Reboot's cooldown is 30 s shorter. |
 
 <a id="magnetar"></a>
 
