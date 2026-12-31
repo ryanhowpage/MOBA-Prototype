@@ -2635,6 +2635,7 @@ func _settle_champion(c: Champion, row: Array) -> void:
 func _clear_effects() -> void:
 	_samples.clear()
 	_drop = null
+	FloorMarks.clear()
 	for n in get_children():
 		if n is LastSeen:
 			n.forget()

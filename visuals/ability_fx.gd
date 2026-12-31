@@ -1340,6 +1340,7 @@ static func dress_area(area) -> void:
 static func area_land(area) -> void:
 	if not area.show_all and not Game.viewer_sees_landing(area.team, area.global_position):
 		return
+	FloorMarks.zone(FxCatalog.recipe(area.fx_style, "area", area), area.team, area.global_position, area.radius, area.show_all)
 	match area.fx_style:
 		"summit:Q":
 			summit_rockfall_land(area)
@@ -3118,6 +3119,7 @@ class FieldGlow extends Node3D:
 	var field: Node
 	var mat: ShaderMaterial
 	var motes: CPUParticles3D
+	var _marked := false
 
 	func _process(_delta: float) -> void:
 		if mat == null or field == null or not is_instance_valid(field) or field.ability == null:
@@ -3131,6 +3133,10 @@ class FieldGlow extends Node3D:
 		var left: float = d + field.ability.duration - t
 		if left < 0.4:
 			mat.set_shader_parameter("fade", clampf(left / 0.4, 0.0, 1.0))
+			if not _marked:
+				# What it did to the floor shows as it goes.
+				_marked = true
+				FloorMarks.zone(FxCatalog.recipe(field.fx_style, "field", field), field.team, field.global_position, field.ability.radius)
 		if motes != null and on and not motes.emitting and left > 0.3:
 			motes.emitting = true
 
