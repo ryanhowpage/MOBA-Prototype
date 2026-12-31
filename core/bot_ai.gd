@@ -185,6 +185,8 @@ func _physics_process(delta: float) -> void:
 	_ward_delay -= delta
 	_buff_delay -= delta
 	if not due:
+		if champ.kit != null and champ.kit.bot_hurry():
+			champ.kit.bot_urgent(self)
 		return
 	# In the air on a long jump (Drogue's Drop, Summit's leap): the landing is
 	# set, so give no orders (moves, items, casts) until it lands. Checked
@@ -1883,6 +1885,12 @@ func _farm_damage_spell(a: AbilityData) -> bool:
 		and not a.knockup and not a.knock_aside and a.knockback == 0.0 and a.pull_distance == 0.0 and a.pull_in_radius <= 0.0
 
 
+## True when the Voyager's own kit decides about `key`: a second press it runs is
+## open, or it asks to hold the ability back (VoyagerKit.bot_keeps).
+func _kit_keeps(key: String) -> bool:
+	return champ.kit != null and (champ._kit_recast_open(key) or champ.kit.bot_keeps(self, key))
+
+
 ## Skip shots that would hit another unit before reaching the chosen minion.
 func _shot_blocked(m: Minion, a: AbilityData, foes: Array) -> bool:
 	if a.pierce and a.pierce_falloff <= 0.0:
@@ -1912,7 +1920,7 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 		if a.is_ultimate() or champ.ranks.get(key, 0) <= 0:
 			continue
 		reserve += a.mana_cost
-		if (only_key.is_empty() or key == only_key) and _farm_damage_spell(a) and champ.can_cast(key):
+		if (only_key.is_empty() or key == only_key) and _farm_damage_spell(a) and champ.can_cast(key) and not _kit_keeps(key):
 			options.append(a)
 	if spend_freely:
 		reserve = 0.0
@@ -2741,7 +2749,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 		if _leap_away(enemy):
 			return true
 	for k in cast_order:
-		if not champ.can_cast(k):
+		if not champ.can_cast(k) or _kit_keeps(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate() and not enemy.is_champion:
@@ -4199,7 +4207,7 @@ func _try_support() -> bool:
 	if CrewPassives.has_effect(champ, "harmony") and _try_harmony():
 		return true
 	for k in champ.ability_order:
-		if not champ.can_cast(k):
+		if not champ.can_cast(k) or _kit_keeps(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
 		match a.kind:
@@ -5803,7 +5811,7 @@ func _wave_point(a: AbilityData, m) -> Vector3:
 func _cast_on_wave(m) -> bool:
 	var dist: float = Game.flat_dist(champ.global_position, m.global_position)
 	for k in champ.ability_order:
-		if not champ.can_cast(k):
+		if not champ.can_cast(k) or _kit_keeps(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate() or not _farms(a):

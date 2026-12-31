@@ -265,7 +265,7 @@ func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 	if native != null:
 		_keep_source_positions()
 	for dome in VisionDome.concealing:
-		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or dome.team == team:
+		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or VisionDome.spares(dome, team):
 			continue
 		var center := Vector2(dome.global_position.x, dome.global_position.z)
 		var radius_squared: float = dome.radius * dome.radius
