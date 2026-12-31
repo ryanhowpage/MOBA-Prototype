@@ -129,7 +129,7 @@ func tick(step := STEP) -> void:
 		if is_instance_valid(u) and not u.is_queued_for_deletion():
 			u._simulate(step)
 	for n in get_children():
-		if (n is AreaEffect or n is ConeEffect) and not n.visual_only and not n.is_queued_for_deletion():
+		if (n is Projectile or (n is AreaEffect or n is ConeEffect) and not n.visual_only) and not n.is_queued_for_deletion():
 			n._process(step)
 	for list in [KitZone.active.duplicate(), Skillshot.live.duplicate(), Pickup.live.values()]:
 		for n in list:
