@@ -1,6 +1,6 @@
 # MOBA Prototype: project guide
 
-A positionless MOBA (5v5, 3v3v3 and The Spire) built in Godot 4.7 with GDScript. The design document
+A positionless MOBA (5v5, 3v3v3 and The Spire) built in Godot 4.8 with GDScript. The design document
 lives in Claude ("MOBA Game Design Document" in the MOBA Project folder). This
 file holds the rules every contributor, human or agent, follows in the code.
 

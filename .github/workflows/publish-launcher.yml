@@ -96,7 +96,7 @@ concurrency:
   cancel-in-progress: ${{ inputs.mode != 'rollback' && (inputs.channel || github.event.inputs.channel) != 'main' && github.ref_name != 'main' }}
 
 env:
-  GODOT_VERSION: "4.7.1"
+  GODOT_VERSION: "4.8"
 
 jobs:
   rollback:
