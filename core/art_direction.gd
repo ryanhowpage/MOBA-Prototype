@@ -123,6 +123,9 @@ const SURFACE_TILE := {
 	"brushed": 0.6, "hex": 0.4, "scale": 0.3,
 }
 
+## Stains for parts of one flat color (VoyagerFinish.wear): metal, and the rest.
+const WEAR := ["worn", "soft"]
+
 ## Fallback for a Voyager with no faction yet.
 const NEUTRAL := [Color("8A93A8"), Color("3A4152"), Color("E8ECF4"), 0.45]
 
@@ -214,11 +217,11 @@ static func add_detail(m: StandardMaterial3D, kind := "plates") -> void:
 ## The shared, tileable detail texture (loaded once). The default is wide plates
 ## with their own shade, thin dark seams, soft grime and light chips along seams.
 static func detail_texture(kind := "plates") -> ImageTexture:
-	if not SURFACE_TILE.has(kind):
+	if not SURFACE_TILE.has(kind) and not kind in WEAR:
 		kind = "plates"
 	if _detail_tex.has(kind):
 		return _detail_tex[kind]
-	# Drawn ahead by tools/surface_art_bake.
+	# Drawn ahead by tools/surface_art_bake (WEAR by tools/voyager_finish).
 	var img: Image = load("res://art/surfaces/%s.png" % kind).get_image()
 	img.generate_mipmaps()
 	_detail_tex[kind] = ImageTexture.create_from_image(img)

@@ -150,6 +150,48 @@ func beam(a: Vector3, b: Vector3, w: float, h: float, col: Color) -> void:
 	box_at(Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5), Vector3(w, d.length(), h), col)
 
 
+## A round tube through `pts`, `r` thick, with `sides` sides and open ends.
+func tube(pts: PackedVector3Array, r: float, col: Color, sides: int) -> void:
+	var paint := Color(col, 0.0)
+	var rings: Array[PackedVector3Array] = []
+	var outs: Array[PackedVector3Array] = []
+	for i in pts.size():
+		var dir := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var x := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
+		var y := x.cross(dir)
+		var ring := PackedVector3Array()
+		var out := PackedVector3Array()
+		for k in sides:
+			out.append(x * cos(TAU * k / sides) + y * sin(TAU * k / sides))
+			ring.append(pts[i] + out[k] * r)
+		rings.append(ring)
+		outs.append(out)
+	for i in pts.size() - 1:
+		for k in sides:
+			var j := (k + 1) % sides
+			var n := outs[i][k] + outs[i][j] + outs[i + 1][k] + outs[i + 1][j]
+			_tri(rings[i][k], rings[i][j], rings[i + 1][j], n, paint, [outs[i][k], outs[i][j], outs[i + 1][j]])
+			_tri(rings[i][k], rings[i + 1][j], rings[i + 1][k], n, paint, [outs[i][k], outs[i + 1][j], outs[i + 1][k]])
+
+
+## A smooth sheet over a grid of points (rows of equal size), facing up.
+func sheet(rows: Array[PackedVector3Array], col: Color) -> void:
+	var paint := Color(col, 0.0)
+	var up: Array[PackedVector3Array] = []
+	for i in rows.size():
+		var line := PackedVector3Array()
+		for k in rows[i].size():
+			var a := rows[mini(i + 1, rows.size() - 1)][k] - rows[maxi(i - 1, 0)][k]
+			var b := rows[i][mini(k + 1, rows[i].size() - 1)] - rows[i][maxi(k - 1, 0)]
+			var n := a.cross(b).normalized()
+			line.append(n if n.y >= 0.0 else -n)
+		up.append(line)
+	for i in rows.size() - 1:
+		for k in rows[i].size() - 1:
+			_tri(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], Vector3.UP, paint, [up[i][k], up[i][k + 1], up[i + 1][k + 1]])
+			_tri(rows[i][k], rows[i + 1][k + 1], rows[i + 1][k], Vector3.UP, paint, [up[i][k], up[i + 1][k + 1], up[i + 1][k]])
+
+
 func commit() -> Mesh:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)

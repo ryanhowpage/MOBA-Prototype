@@ -67,6 +67,7 @@ static func material(code: String, params: Dictionary, fogged := false) -> Shade
 	m.set_shader_parameter("grain", GRAIN)
 	m.set_shader_parameter("field", FIELD)
 	m.set_shader_parameter("field_half", FIELD_HALF)
+	MapPaint.dress(m)
 	for k in params:
 		m.set_shader_parameter(k, params[k])
 	if fogged:
@@ -163,13 +164,18 @@ static func build(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2Ar
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout.terrain_seed
 	var solid := material(PrimeShaders.SOLID, {}, true)
+	var stone := material(PrimeShaders.SOLID, {"surface": 5.0, "second_col": CRYSTAL}, true)
 	var outside := material(PrimeShaders.SOLID, {"fogged": 0.0})
+	var far_stone := material(PrimeShaders.SOLID, {"fogged": 0.0, "surface": 5.0, "second_col": CRYSTAL, "grown": 1.6})
 	_deck(root, layout)
 	_rim(root, layout)
 	_arms(root, layout, outside)
-	_blocks(root, layout, blocks, solid)
-	_stones(root, rng, layout, solid)
-	_asteroids(root, rng, layout, outside)
+	_blocks(root, layout, blocks, solid, stone)
+	_stones(root, rng, layout, stone)
+	var pad: float = Game.walls.half if Game.walls != null else 0.0
+	PrimeProps.build(root, layout, Terrain.drawn_blocks(blocks, pad), solid, stone,
+		material(PrimeShaders.SOLID, {"surface": 4.0, "second_col": Color("4E4A55")}, true))
+	_asteroids(root, rng, layout, far_stone)
 	Terrain._lights(root, layout)
 	_gas(root, clouds)
 
@@ -284,7 +290,7 @@ const ROCK_RISE := 0.7
 const ROCK_STEP := 1.45
 
 
-static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2Array], solid: Material) -> void:
+static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2Array], solid: Material, stone: Material) -> void:
 	var pad: float = Game.walls.half if Game.walls != null else 0.0
 	var h := layout.block_height
 	var max_inset: float = pad * 0.85 if pad > 0.0 else 0.34
@@ -341,7 +347,7 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 		_mesh(group, MapSculpt._commit(st), m, "Block%d" % i, true)
 		var top_mesh := _solid_mesh(top)
 		if top_mesh != null:
-			_mesh(tops, top_mesh, solid, "Top%d" % i, true)
+			_mesh(tops, top_mesh, stone if rocky else solid, "Top%d" % i, true)
 
 
 static func is_rock(poly: PackedVector2Array) -> bool:
