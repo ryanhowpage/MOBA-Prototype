@@ -372,6 +372,16 @@ var _bar_marks: MeshInstance3D
 var _marked_hp := -1.0
 ## Scales the overhead bar so it keeps a readable size when the camera is far.
 var plate_scale := 1.0
+## Voyagers and their copies: meters the bar and name are raised to clear
+## another one's bar, where that is heading, and how far the name is faded in
+## (PlateStack).
+var plate_lift := 0.0
+var plate_lift_target := 0.0
+var plate_name := 1.0
+var plate_name_on := true
+## Copies only: 1 or -1 once PlateStack has seen it, a coin flip for whether its
+## bar goes under or over the real one's when they stand together.
+var plate_side := 0
 var _bar_root: Node3D
 var _bar_fill: MeshInstance3D
 ## The share of the bar `_bar_fill` last drew.

@@ -1,5 +1,5 @@
 extends Node
-## Headless soak for bots and the Relay gate. Run from the project folder:
+## Headless soak for bots and the Relay Gate. Run from the project folder:
 ##   godot --headless --path . res://tests/relay_gate_bots.tscn
 ## At 18:00, bots with no entry fee gather and fight the on-map creature.
 
@@ -54,7 +54,7 @@ func _run() -> void:
 				damaged = true
 		if ts.gate_wins[0] + ts.gate_wins[1] > 0:
 			break
-	_check(started, "bots start a Relay gate fight")
+	_check(started, "bots start a Relay Gate fight")
 	_check(entered >= 2, "bots gather at the on-map Leviathan")
 	_check(damaged or ts.gate_wins[0] + ts.gate_wins[1] > 0, "bots damage the creature")
 	print("  wins: blue %d, red %d; relics: %s" % [ts.gate_wins[0], ts.gate_wins[1], ", ".join(Game.units.filter(func(u): return u.is_champion and u.relic != null).map(func(u): return "%s %s" % [u.unit_name, u.relic.display_name]))])

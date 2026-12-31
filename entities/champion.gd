@@ -202,7 +202,7 @@ var synergy_stats := {}
 ## Short stat bonuses by name -> {"stats": {}, "until": match time} (relics).
 var timed_stats := {}
 
-## Relay gate relics (5v5, core/relics.gd). The 3 RelicData chosen before the
+## Relay Gate relics (5v5, core/relics.gd). The 3 RelicData chosen before the
 ## match, the one held (null until a win) and its tier (1-3).
 var relic_loadout: Array = []
 var relic = null
@@ -445,9 +445,6 @@ const MANA_DROP := -0.2
 const CD_DROP := 0.42
 ## How far the name stands over the middle of the health bar.
 const NAME_RISE := 0.44
-## Where Voyagers' plates and bodies are on screen this frame, so minion health
-## bars can step back behind them (Minion._behind_voyager).
-static var screen_rects: Array[Rect2] = []
 ## Gold shell shown while in stasis.
 var _stasis_shell: MeshInstance3D
 var _body_mat: StandardMaterial3D
@@ -895,10 +892,15 @@ func _build_overlays() -> void:
 	shell.height = (radius + 0.45) * 2.0
 	_stasis_shell.mesh = shell
 	_stasis_shell.position.y = 1.0
-	var shell_mat := DarkRelay.glow_mat(Color(1.0, 0.86, 0.45), 1.6)
-	shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shell_mat.albedo_color.a = 0.35
+	# Clear in the middle with a bright rim, so you can see who is frozen inside.
+	var shell_mat := ShaderMaterial.new()
+	shell_mat.shader = AbilityFx.BUBBLE_SHADER
+	shell_mat.set_shader_parameter("color", Color(1.0, 0.8, 0.3))
+	shell_mat.set_shader_parameter("alpha", 1.25)
+	shell_mat.set_shader_parameter("hex", 1.6)
+	shell_mat.set_shader_parameter("power", 1.5)
 	_stasis_shell.material_override = shell_mat
+	_stasis_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_stasis_shell.visible = false
 	add_child(_stasis_shell)
 
@@ -1016,9 +1018,6 @@ const PLATE_MAX_SCALE := 2.6
 var _xray_checked := false
 var _xray_dropped := false
 static var _xray_mats := {}
-## World units the overhead stack is raised to clear another Voyager's plate.
-var plate_lift := 0.0
-var plate_lift_target := 0.0
 static var _stack_frame := -1
 
 
@@ -1040,7 +1039,7 @@ func _update_plate_scale() -> void:
 
 
 ## Puts the name plate, health bar and cooldown line at their height, plus
-## plate_lift (raised by _stack_plates when another Voyager's plate is in the way).
+## plate_lift (raised by PlateStack when another Voyager's bar is in the way).
 func _place_plate() -> void:
 	var k := plate_scale
 	if _name_label != null:
@@ -1051,91 +1050,16 @@ func _place_plate() -> void:
 		_bar_root.position.y = bar_height_offset + plate_lift
 
 
-## The overhead stack's rectangle on screen (name plate down to the cooldown
-## line) before any lift, and pixels per world unit there. Null if off camera.
+## The bars' rectangle on screen before any lift, and pixels per meter of lift
+## there. Null if off camera.
 func plate_screen_rect(cam: Camera3D):
-	if _name_label == null or not is_inside_tree() or not visible or not alive:
-		return null
-	var c := global_position + Vector3(0, bar_height_offset, 0)
-	if cam.is_position_behind(c):
-		return null
-	var s0 := cam.unproject_position(c)
-	var ppw := s0.distance_to(cam.unproject_position(c + cam.global_basis.y))
-	if ppw <= 0.001:
-		return null
-	var k := plate_scale
-	var name_size: Vector3 = _name_label.get_aabb().size * k
-	var w := maxf(name_size.x, bar_width * k)
-	var top := NAME_RISE * k + name_size.y * 0.5
-	var bottom := 0.28 * k
-	if _cd_label != null and _cd_label.text != "":
-		bottom = CD_DROP * k + _cd_label.get_aabb().size.y * k * 0.5
-	return [Rect2(s0.x - w * ppw * 0.5, s0.y - top * ppw, w * ppw, (top + bottom) * ppw), ppw]
+	return PlateStack.bar_rect(self, cam)
 
 
 ## Decoys and afterimages with a plate (Decoy.build_copy_plate). What this
-## screen does for a Voyager's plate it does for theirs, or an enemy could tell
-## the copy by it.
+## screen does for a Voyager's plate it does for theirs (PlateStack), or an
+## enemy could tell the copy by it.
 const COPIES := &"voyager_copies"
-
-
-## Grows a copy's plate with the camera's distance as _update_plate_scale does,
-## and lets minion bars step back behind it like behind a Voyager.
-static func _fit_copy_plate(u, cam: Camera3D) -> void:
-	var plate: Label3D = u.get_meta("plate")
-	var k := clampf(cam.global_position.distance_to(u.global_position) / PLATE_REF_DIST, 1.0, PLATE_MAX_SCALE)
-	if not is_equal_approx(k, u.plate_scale):
-		u.plate_scale = k
-		plate.scale = Vector3.ONE * k
-		plate.position.y = u.bar_height_offset + NAME_RISE * k
-	var c: Vector3 = u.global_position + Vector3(0, u.bar_height_offset, 0)
-	if not u.visible or not u.alive or cam.is_position_behind(c):
-		return
-	var s0 := cam.unproject_position(c)
-	var ppw := s0.distance_to(cam.unproject_position(c + cam.global_basis.y))
-	var name_size: Vector3 = plate.get_aabb().size * k
-	var w: float = maxf(name_size.x, u.bar_width * k) * ppw
-	var top := s0.y - (NAME_RISE * k + name_size.y * 0.5) * ppw
-	var feet := maxf(cam.unproject_position(u.global_position).y, s0.y + 0.28 * k * ppw)
-	screen_rects.append(Rect2(s0.x - w * 0.5, top, w, feet - top))
-
-
-## Once a frame: lifts Voyager plates that would overlap on screen so every
-## name stays readable (visuals/plate_stack.gd). Plates glide to their new
-## height instead of jumping.
-static func _stack_plates(vp: Viewport, delta: float) -> void:
-	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
-	var champs := []
-	var rects := []
-	var scales := []
-	for u in Game.voyagers:
-		if not is_instance_valid(u):
-			continue
-		var info = u.plate_screen_rect(cam) if cam != null else null
-		if info == null:
-			u.plate_lift_target = 0.0
-		else:
-			champs.append(u)
-			rects.append(info[0])
-			scales.append(info[1])
-	var lifts := PlateStack.lifts(rects)
-	screen_rects.clear()
-	for i in champs.size():
-		# The lifted plate, down to the feet.
-		var r: Rect2 = rects[i]
-		var top: float = r.position.y - lifts[i]
-		var feet: float = maxf(cam.unproject_position(champs[i].global_position).y, r.end.y)
-		screen_rects.append(Rect2(r.position.x, top, r.size.x, feet - top))
-		champs[i].plate_lift_target = lifts[i] / scales[i]
-	if cam != null:
-		for u in cam.get_tree().get_nodes_in_group(COPIES):
-			_fit_copy_plate(u, cam)
-	for u in Game.voyagers:
-		if is_instance_valid(u):
-			var t: float = u.plate_lift_target
-			if not is_equal_approx(u.plate_lift, t):
-				u.plate_lift = t if absf(u.plate_lift - t) < 0.01 else lerpf(u.plate_lift, t, clampf(delta * 14.0, 0.0, 1.0))
-				u._place_plate()
 
 
 ## Lets the local player see their own and allied Voyagers through towers
@@ -1210,7 +1134,7 @@ func _process(delta: float) -> void:
 	_update_plate_scale()
 	if _stack_frame != Engine.get_process_frames():
 		_stack_frame = Engine.get_process_frames()
-		_stack_plates(get_viewport(), delta)
+		PlateStack.step(get_viewport(), delta)
 	if _xray_dropped and alive:
 		_xray_dropped = false
 		_xray_checked = false
@@ -1373,6 +1297,10 @@ func _update_model(delta: float) -> void:
 		_xray_checked = false
 	if model.acts_recall:
 		model.set_recall(is_recalling(), recall_left, recall_duration())
+	if model.melee_windup > 0.0 and winding:
+		if not model.winding_up:
+			model.melee_windup = windup_fraction / current_attack_speed() if puppet else _windup_left
+		model.melee_left = -1.0 if puppet else _windup_left
 	model.update_state(delta, moving, 0.0, winding, is_stunned())
 
 
@@ -1809,7 +1737,7 @@ const JUNGLE_BASE_RADIUS := 16.0
 
 ## True when this champion stands in the jungle: off every lane (more than
 ## half the lane's width plus 1 m from its center line, the same test the
-## jungle bot smoke uses), outside every team's base and the Relay gate
+## jungle bot smoke uses), outside every team's base and the Relay Gate
 ## arena. Always false on a map without lanes.
 func in_jungle() -> bool:
 	if Game.lanes.is_empty():
@@ -4022,7 +3950,7 @@ func start_phase(seconds: float) -> void:
 	reveal_radius = 2.5
 
 
-## Takes relic `index` (0-2) from the loadout after a first Relay gate win.
+## Takes relic `index` (0-2) from the loadout after a first Relay Gate win.
 func order_pick_relic(index: int) -> bool:
 	if relic != null or relic_loadout.is_empty():
 		return false

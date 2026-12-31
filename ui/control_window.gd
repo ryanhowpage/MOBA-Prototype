@@ -291,7 +291,7 @@ func _show_graphics() -> void:
 		_graphics[what].tooltip_text = why
 	var who = g.subject()
 	_picked.text = "" if who == null else "%s is picked. For Head To Head, right-click a second player" % SpectatorHud._name_of(who) if g.rival == null \
-			else "%s against %s" % [SpectatorHud._name_of(who), SpectatorHud._name_of(g.opponent())]
+			else "%s Against %s" % [SpectatorHud._name_of(who), SpectatorHud._name_of(g.opponent())]
 	_up_note.text = "" if g.up == "" and offer.is_empty() else "%s. Explain it?" % offer[1] if g.up == "" else "%s stays up" % BroadcastGraphics.TITLES[g.up] if g.keep \
 			else "%s goes away in %d s" % [BroadcastGraphics.TITLES[g.up], ceili(g.left)]
 	for note: Label in [_picked, _up_note]:
@@ -413,7 +413,7 @@ func _show_state(airing: bool) -> void:
 	if hud.watching_replay():
 		_sign.show_state("Recorded Match", "", DarkRelay.UI_LINE)
 	elif airing:
-		_sign.show_state("Replay", "%d s behind live" % roundi(hud.replay.behind()), DarkRelay.GOLD, true)
+		_sign.show_state("Replay", "%d s Behind Live" % roundi(hud.replay.behind()), DarkRelay.GOLD, true)
 	elif hud.match_over():
 		_sign.show_state("Match Over", "", DarkRelay.UI_LINE)
 	else:
@@ -573,7 +573,7 @@ class TeamHead extends Control:
 			if is_instance_valid(u) and u.is_champion and u.team == team:
 				kills += u.kills
 		var small := DarkRelay.ui_font(600)
-		var tally := ("Out · " if out else "") + "%d kill%s" % [kills, "" if kills == 1 else "s"]
+		var tally := ("Out · " if out else "") + "%d Kill%s" % [kills, "" if kills == 1 else "s"]
 		var w := small.get_string_size(tally, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		var font := DarkRelay.display_font(true)
 		draw_string(font, Vector2(10, 22), FollowPanel._fit(font, Game.team_name(team), 18, size.x - w - 30), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, DarkRelay.TRUE_TEXT)
@@ -645,7 +645,7 @@ class PlayerRow extends Button:
 			draw_rect(Rect2(x, y + 38, w, 7), DarkRelay.INSET)
 			draw_rect(Rect2(x, y + 38, w * clampf(champ.hp / maxf(champ.max_hp, 1.0), 0.0, 1.0), 7), FollowPanel.COL_HP)
 		else:
-			draw_string(small, Vector2(x, y + 46), "Out" if out else "Back in %d s" % ceili(maxf(champ.respawn_left, 0.0)), HORIZONTAL_ALIGNMENT_LEFT, w, 13, DarkRelay.TEXT_2)
+			draw_string(small, Vector2(x, y + 46), "Out" if out else "Back In %d s" % ceili(maxf(champ.respawn_left, 0.0)), HORIZONTAL_ALIGNMENT_LEFT, w, 13, DarkRelay.TEXT_2)
 		var each := w / maxf(1.0, bonds.size())
 		for i in bonds.size():
 			var tint := MatchBonds.color(bonds[i].kind)

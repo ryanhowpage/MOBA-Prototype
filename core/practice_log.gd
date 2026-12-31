@@ -11,8 +11,8 @@ extends RefCounted
 ## that lands outside an ability (passives, burns, on-hit procs from items
 ## while no attack is landing, zones left behind).
 
-const OTHER := "Passive, items and other"
-const ATTACKS := "Basic attacks"
+const OTHER := "Passive, Items And Other"
+const ATTACKS := "Basic Attacks"
 
 const COMBO_GAP := 3.0
 const RECENT := 10.0

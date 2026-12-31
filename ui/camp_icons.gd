@@ -8,9 +8,9 @@ extends RefCounted
 ## Each camp monster thread adds its own case to draw(), keyed by the camp's
 ## model id (JungleCamp.model_id, else its CampData.model_id).
 
-## The Raider pack's ember, the same as their visors (RaiderModel.EMBER).
+## The Raider Pack's ember, the same as their visors (RaiderModel.EMBER).
 const RAIDER := Color("FF6A2B")
-## Scrap scouts' amber, the same as their sensor eyes (ScrapScoutModel.SENSOR).
+## Scrap Scouts' amber, the same as their sensor eyes (ScrapScoutModel.SENSOR).
 const SCOUT := Color("FFA040")
 ## The Overclock Sentinel's hot amber, the same as its core (SentinelModel.OVERCLOCK).
 const SENTINEL := Color("FF9A3C")
@@ -30,11 +30,16 @@ static func id_of(camp) -> String:
 	return ""
 
 
+## Whether `camp` is up, as far as the viewer's team knows.
+static func is_up(camp) -> bool:
+	return camp.shown_up(Game.viewer_team()) if camp.has_method("shown_up") else camp.is_alive()
+
+
 ## Draws `camp`'s mark on `canvas` (a CanvasItem, the minimap) at `c`, as
 ## the viewer's team knows it (JungleCamp.shown_up), so an enemy clearing a
 ## camp in fog doesn't empty its icon.
 static func draw(canvas: CanvasItem, c: Vector2, camp) -> void:
-	var up: bool = camp.shown_up(Game.viewer_team()) if camp.has_method("shown_up") else camp.is_alive()
+	var up := is_up(camp)
 	match id_of(camp):
 		"prism_koi":
 			var color := Color("b476ff")
@@ -55,7 +60,7 @@ static func draw(canvas: CanvasItem, c: Vector2, camp) -> void:
 				canvas.draw_arc(c, r, 0.0, TAU, 10, Color(Game.neutral_color(), 0.35), 1.0)
 
 
-## Scrap scouts: a small upward chevron (a scout's arrowhead) in amber.
+## Scrap Scouts: a small upward chevron (a scout's arrowhead) in amber.
 static func _scout(canvas: CanvasItem, c: Vector2, up: bool) -> void:
 	var pts := PackedVector2Array([c + Vector2(0, -3.5), c + Vector2(3.2, 2.6), c + Vector2(0, 1.0), c + Vector2(-3.2, 2.6)])
 	if up:
@@ -67,7 +72,7 @@ static func _scout(canvas: CanvasItem, c: Vector2, up: bool) -> void:
 		canvas.draw_polyline(pts, Color(SCOUT, 0.4), 1.0)
 
 
-## Raider pack: two crossed cleavers in ember.
+## Raider Pack: two crossed cleavers in ember.
 static func _raider(canvas: CanvasItem, c: Vector2, up: bool) -> void:
 	var a := [c + Vector2(-3.0, -3.0), c + Vector2(3.0, 3.0)]
 	var b := [c + Vector2(3.0, -3.0), c + Vector2(-3.0, 3.0)]

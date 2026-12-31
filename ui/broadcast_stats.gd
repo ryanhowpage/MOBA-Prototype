@@ -122,15 +122,15 @@ static func best_moments(stats: Dictionary, most := MOST_NAMED) -> Array:
 static func player_line(r: Dictionary, rows: Array, team_name: String) -> String:
 	var took_part: int = r.kills + r.assists
 	if r.team_kills >= 4 and r.part >= 0.7:
-		return "In on %d of %s's %d kills" % [took_part, team_name, r.team_kills]
-	for q in [["damage", "Most damage in the match"], ["gold", "Most gold in the match"], ["kills", "Most kills in the match"], ["cs", "Most CS in the match"]]:
+		return "In On %d Of %s's %d Kills" % [took_part, team_name, r.team_kills]
+	for q in [["damage", "Most Damage In The Match"], ["gold", "Most Gold In The Match"], ["kills", "Most Kills In The Match"], ["cs", "Most CS In The Match"]]:
 		if r[q[0]] > 0 and rows.all(func(o: Dictionary) -> bool: return o == r or o[q[0]] < r[q[0]]):
 			return q[1]
 	if r.deaths == 0 and took_part >= 3:
-		return "%d takedowns without dying" % took_part
+		return "%d Takedowns Without Dying" % took_part
 	if r.team_kills > 0 and took_part > 0:
-		return "In on %d of %s's %d kills" % [took_part, team_name, r.team_kills]
-	return "%s of %s's damage" % [percent(r.share), team_name] if r.damage > 0 else ""
+		return "In On %d Of %s's %d Kills" % [took_part, team_name, r.team_kills]
+	return "%s Of %s's Damage" % [percent(r.share), team_name] if r.damage > 0 else ""
 
 
 static func percent(v: float) -> String:

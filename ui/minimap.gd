@@ -57,6 +57,21 @@ var _art: Texture2D = null
 var _fog := MinimapFog.new()
 var _fog_on := false
 var _rate := RedrawRate.new(30.0)
+## What rarely changes, on a layer of its own under the moving marks: the
+## ground, doors, pits, camps, the fog's shade, Repair Nodes, Jammers, ruins
+## and fountains. It is drawn again only when _still_state() differs, and twice
+## a second in case something else about it changed.
+var _still := Control.new()
+var _still_drawn := []
+var _still_rate := RedrawRate.new(2.0)
+
+
+func _init() -> void:
+	_still.show_behind_parent = true
+	_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_still.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_still.draw.connect(_draw_still)
+	add_child(_still)
 
 
 func _ready() -> void:
@@ -80,6 +95,10 @@ func _process(delta: float) -> void:
 		_end_stroke()
 	if _rate.due(_dragging_camera or _steering or _drawing):
 		queue_redraw()
+		var state := _still_state()
+		if state != _still_drawn or _still_rate.due():
+			_still_drawn = state
+			_still.queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -231,20 +250,51 @@ static func pit_markers(pits: Dictionary) -> Dictionary:
 
 
 func _draw() -> void:
+	_draw_marks()
+	if guide_path.size() > 1:
+		_draw_guide()
+
+
+## Everything _draw_still shows that can change during a match.
+func _still_state() -> Array:
+	var team := Game.viewer_team()
+	var now := Game.match_time
+	var out := [size, _art, team, _fog_on, _fog.texture, Game.map_info, Game.team_doors.size(), Game.lanes.size(),
+		Game.side_lane() != null, Game.neutral_color()]
+	for t in Game.TEAMS:
+		out.append(Game.team_color(t))
+	var beacon := Game.reactor()
+	if beacon != null and not beacon.sites.is_empty():
+		out.append(beacon.global_position)
+	for camp in Game.map_info.get("camps", []):
+		if is_instance_valid(camp):
+			out.append(CampIcons.is_up(camp))
+			out.append(MinimapIcons.count_of(camp.back_in(team)))
+	for node in Game.map_info.get("repair_nodes", []):
+		if is_instance_valid(node):
+			var left: float = node.known_for(team) - now
+			out.append(left <= 0.0)
+			out.append(MinimapIcons.count_of(left))
+	for jammer in Game.jammers:
+		out.append_array([now < Jammer.RULES.active_at - Jammer.RULES.warning_seconds, jammer.active, jammer.enemy_unlocked,
+			jammer.captured, jammer.progress, jammer.team, jammer.position])
+	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
+		out.append(_ruin_shows(ruin))
+	return out
+
+
+func _draw_still() -> void:
 	var scale_x := size.x / (world_half.x * 2.0)
-	var pits: Dictionary = Game.map_info.get("pits", {})
 	if _art != null:
 		# The painted map already shows the deck, river, lanes, rocks and walls.
-		draw_texture_rect(_art, Rect2(Vector2.ZERO, size), false)
+		_still.draw_texture_rect(_art, Rect2(Vector2.ZERO, size), false)
 	else:
 		_draw_ground(scale_x)
 	_draw_side_lane()
 	# Doors only one team walks through (The Spire's base walls).
 	for d in Game.team_doors:
-		draw_line(to_map(Vector3(d.a.x, 0, d.a.y)), to_map(Vector3(d.b.x, 0, d.b.y)), Color(Game.team_color(d.team), 0.9), 2.5)
-	_draw_marks(scale_x, pits)
-	if guide_path.size() > 1:
-		_draw_guide()
+		_still.draw_line(to_map(Vector3(d.a.x, 0, d.a.y)), to_map(Vector3(d.b.x, 0, d.b.y)), Color(Game.team_color(d.team), 0.9), 2.5)
+	_draw_places(scale_x, Game.map_info.get("pits", {}))
 
 
 ## Last team standing on The Delta: a line down the middle of the long side
@@ -258,7 +308,7 @@ func _draw_side_lane() -> void:
 		var pts := PackedVector2Array()
 		for p in BaseWalls.sub_path(side.points, 0.0 if t == side.team_a else half, half if t == side.team_a else side.length()):
 			pts.append(to_map(p))
-		draw_polyline(pts, Color(Game.team_color(t), 0.75), 2.0, true)
+		_still.draw_polyline(pts, Color(Game.team_color(t), 0.75), 2.0, true)
 
 
 ## The dashes keep their length around the lane's corners.
@@ -285,23 +335,23 @@ func _draw_guide() -> void:
 ## The drawn map, when there is no painted art (the practice range and the
 ## lessons): flat ground, lanes, rocks and walls.
 func _draw_ground(scale_x: float) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
+	_still.draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
 	# Lanes, drawn along their paths.
 	for l in Game.lanes:
 		var pts := PackedVector2Array()
 		for p in l.points:
 			pts.append(to_map(p))
-		draw_polyline(pts, COL_LANE, maxf(2.0, l.width * scale_x))
+		_still.draw_polyline(pts, COL_LANE, maxf(2.0, l.width * scale_x))
 		for p in pts:
-			draw_circle(p, maxf(1.0, l.width * scale_x * 0.5), COL_LANE)
+			_still.draw_circle(p, maxf(1.0, l.width * scale_x * 0.5), COL_LANE)
 	# Rocks that block walking (map/terrain.gd).
 	for o in Game.obstacles:
-		draw_circle(to_map(Vector3(o.x, 0, o.y)), maxf(1.5, o.z * scale_x), Color("2E2C40"))
+		_still.draw_circle(to_map(Vector3(o.x, 0, o.y)), maxf(1.5, o.z * scale_x), Color("2E2C40"))
 	# Lane walls (map/lane_walls.gd); the gaps between them are the jungle entries.
 	if Game.walls != null:
 		var ww := maxf(1.5, Game.walls.half * 2.0 * scale_x)
 		for w in Game.walls.segments:
-			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
+			_still.draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 
 
 ## Repair Nodes (lit or used), and the seconds until each empty camp and used
@@ -314,51 +364,59 @@ func _draw_returns() -> void:
 		if is_instance_valid(node):
 			var p := to_map(node.global_position)
 			var left: float = node.known_for(team) - Game.match_time
-			MinimapIcons.repair_node(self, p, left <= 0.0)
-			MinimapIcons.countdown(self, font, p, left)
+			MinimapIcons.repair_node(_still, p, left <= 0.0)
+			MinimapIcons.countdown(_still, font, p, left)
 	for camp in Game.map_info.get("camps", []):
 		if is_instance_valid(camp):
-			MinimapIcons.countdown(self, font, to_map(camp.global_position), camp.back_in(team))
+			MinimapIcons.countdown(_still, font, to_map(camp.global_position), camp.back_in(team))
 
 
-## Everything over the ground: pits, camps, fog, units, pings, the camera box.
-func _draw_marks(scale_x: float, pits: Dictionary) -> void:
+## What stands still over the ground: pits, camps, the fog's shade, Repair
+## Nodes, Jammers, ruins and fountains.
+func _draw_places(scale_x: float, pits: Dictionary) -> void:
 	# Objective pits.
 	var markers := pit_markers(pits)
 	var beacon := Game.reactor()
 	if beacon != null and not beacon.sites.is_empty():
 		# The Spire's Beacon moves, so the painted map doesn't show it.
 		var at := to_map(beacon.global_position)
-		draw_circle(at, beacon.rules.radius * scale_x, Color(ThreeLaneMap.PIT_GLOW, 0.3))
-		_diamond(at, 4.5, ThreeLaneMap.PIT_GLOW.lightened(0.25))
+		_still.draw_circle(at, beacon.rules.radius * scale_x, Color(ThreeLaneMap.PIT_GLOW, 0.3))
+		_diamond(_still, at, 4.5, ThreeLaneMap.PIT_GLOW.lightened(0.25))
 	for spot in markers:
-		draw_arc(to_map(spot), markers[spot] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
+		_still.draw_arc(to_map(spot), markers[spot] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
 	# Jungle camps: a mark per camp kind (ui/camp_icons.gd), filled while up.
 	for camp in Game.map_info.get("camps", []):
 		if not is_instance_valid(camp):
 			continue
-		CampIcons.draw(self, to_map(camp.global_position), camp)
+		CampIcons.draw(_still, to_map(camp.global_position), camp)
 	# Fog of war: unseen ground is shaded, under every mark but the camps'.
 	if _fog_on and _fog.texture != null:
 		# A lighter shade over the painted art, so unseen ground still shows it.
-		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, ART_FOG if _art != null else 1.0))
+		_still.draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, ART_FOG if _art != null else 1.0))
 	_draw_returns()
 	for jammer in Game.jammers:
 		if Game.match_time < Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
 			continue
 		if not jammer.active and not jammer.enemy_unlocked and not jammer.captured and Game.viewer_team() not in [-1, jammer.team]:
 			continue
-		JammerModel.draw_minimap(self, to_map(jammer.position), Game.team_color(jammer.team),
+		JammerModel.draw_minimap(_still, to_map(jammer.position), Game.team_color(jammer.team),
 			jammer.progress, Game.team_color(1 - jammer.team), jammer.captured)
 	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
-		if ruin.visible and not ruin.remote_standing and not ruin.has_tower():
-			draw_arc(to_map(ruin.global_position), 4.0, 0, TAU, 12, Color.LIGHT_GRAY, 1.5)
+		if _ruin_shows(ruin):
+			_still.draw_arc(to_map(ruin.global_position), 4.0, 0, TAU, 12, Color.LIGHT_GRAY, 1.5)
 	# Fountains.
 	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})
 		if info.has("fountain"):
-			draw_circle(to_map(info["fountain"]), Champion.FOUNTAIN_RADIUS * scale_x, Color(Game.team_color(t), 0.25))
+			_still.draw_circle(to_map(info["fountain"]), Champion.FOUNTAIN_RADIUS * scale_x, Color(Game.team_color(t), 0.25))
 
+
+func _ruin_shows(ruin) -> bool:
+	return ruin.visible and not ruin.remote_standing and not ruin.has_tower()
+
+
+## Everything that moves: units, pings, the camera box.
+func _draw_marks() -> void:
 	var champs := []
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
@@ -373,7 +431,7 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 		var p := to_map(u.global_position)
 		var col := Game.team_color(u.team)
 		if u is CoreStructure:
-			_diamond(p, 8.0, col)
+			_diamond(self, p, 8.0, col)
 		elif u.is_structure:
 			var r := Rect2(p - Vector2(5, 5), Vector2(10, 10))
 			draw_rect(r, col.darkened(0.2))
@@ -386,11 +444,11 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 		elif u is AlliedHauler:
 			MinimapIcons.hauler(self, p, col)
 		elif u is SignalBeacon:
-			_diamond(p, 5.0, col)
+			_diamond(self, p, 5.0, col)
 		elif "is_ward" in u and u.is_ward:
-			_diamond(p, 4.0, TeamColors.own_ward() if u.team == champ_team() else col)
+			_diamond(self, p, 4.0, TeamColors.own_ward() if u.team == champ_team() else col)
 		else:
-			draw_circle(p, 2.2, col.lightened(0.15))
+			DrawShapes.circle(self, p, 2.2, col.lightened(0.15))
 
 	if champ is NetChampion:
 		for walker in champ.walker_markers:
@@ -415,8 +473,8 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 		for m in Game.reactor_minimap_marks:
 			if m is Array and m.size() >= 3 and _show_reactor_mark(int(m[2])):
 				var mp := to_map(Vector3(float(m[0]), 0.0, float(m[1])))
-				draw_circle(mp, 5.0, Color(0, 0, 0, 0.8))
-				draw_circle(mp, 4.0, Game.team_color(int(m[2])))
+				DrawShapes.circle(self, mp, 5.0, Color(0, 0, 0, 0.8))
+				DrawShapes.circle(self, mp, 4.0, Game.team_color(int(m[2])))
 	if champ != null and is_instance_valid(champ) and champ.alive:
 		_champ_mark(champ, true)
 
@@ -447,20 +505,20 @@ func _champ_mark(c, is_me: bool) -> void:
 	if tex != null:
 		# Settings > Gameplay > Minimap Portraits: the Voyager's face in a
 		# team-colored ring (white ring for you).
-		draw_circle(p, PORTRAIT_RADIUS + 2.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
+		DrawShapes.circle(self, p, PORTRAIT_RADIUS + 2.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 		if is_me and TeamColors.is_pale(Game.team_color(c.team)):
 			draw_arc(p, PORTRAIT_RADIUS + 1.75, 0.0, TAU, 24, Color(0, 0, 0), 1.0)
-		draw_circle(p, PORTRAIT_RADIUS + 1.5, Game.team_color(c.team))
-		if _circle.is_empty():
-			_fill_circle()
-		draw_colored_polygon(Transform2D(0.0, p) * _circle, Color(1, 1, 1), _uvs, tex)
+		DrawShapes.circle(self, p, PORTRAIT_RADIUS + 1.5, Game.team_color(c.team))
+		if _face == null:
+			_face = _face_mesh()
+		draw_mesh(_face, tex, Transform2D(0.0, p))
 		return
-	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
+	DrawShapes.circle(self, p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	var col := Game.team_color(c.team)
 	var pale := TeamColors.is_pale(col)
 	if is_me and pale:
-		draw_circle(p, 5.8, Color(0, 0, 0))
-	draw_circle(p, 5.0, col)
+		DrawShapes.circle(self, p, 5.8, Color(0, 0, 0))
+	DrawShapes.circle(self, p, 5.0, col)
 	var font := get_theme_default_font()
 	draw_string(font, p + Vector2(-6, 4), c.unit_name.substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, Color(0, 0, 0) if pale else Color(1, 1, 1))
 
@@ -468,9 +526,8 @@ func _champ_mark(c, is_me: bool) -> void:
 ## Radius (px) of a Voyager portrait on the minimap.
 const PORTRAIT_RADIUS := 8.0
 const _CIRCLE_SIDES := 18
-## The portrait's outline around zero, and where each point is on the picture.
-static var _circle := PackedVector2Array()
-static var _uvs := PackedVector2Array()
+## The portrait's round cut-out, around zero.
+static var _face: ArrayMesh
 
 
 ## Voyager `c`'s small portrait (AbilityIcons.portrait), or null. Decoys show
@@ -484,20 +541,23 @@ func _portrait_of(c) -> Texture2D:
 	return AbilityIcons.portrait(d) if d is ChampionData else null
 
 
-static func _fill_circle() -> void:
+static func _face_mesh() -> ArrayMesh:
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
 	for i in _CIRCLE_SIDES:
 		var a := TAU * i / _CIRCLE_SIDES
 		var d := Vector2(cos(a), sin(a))
-		_circle.append(d * PORTRAIT_RADIUS)
+		points.append(d * PORTRAIT_RADIUS)
 		# A little zoomed in, so the face fills the circle.
-		_uvs.append(Vector2(0.5, 0.45) + d * 0.42)
+		uvs.append(Vector2(0.5, 0.45) + d * 0.42)
+	return DrawShapes.mesh(points, uvs)
 
 
-func _diamond(p: Vector2, r: float, col: Color) -> void:
+func _diamond(on: CanvasItem, p: Vector2, r: float, col: Color) -> void:
 	var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
-	draw_colored_polygon(pts, col)
+	on.draw_colored_polygon(pts, col)
 	pts.append(pts[0])
-	draw_polyline(pts, Color(0, 0, 0), 1.0)
+	on.draw_polyline(pts, Color(0, 0, 0), 1.0)
 
 
 ## Your team's pings (core/pings.gd): a ring pulsing out from the spot and
@@ -513,8 +573,8 @@ func _draw_pings() -> void:
 		var fade := clampf(ping.left / 0.5, 0.0, 1.0)
 		var wave := fmod(ping.left, 0.8) / 0.8
 		draw_arc(p, 5.0 + 9.0 * (1.0 - wave), 0.0, TAU, 20, Color(col, wave * fade), 2.0)
-		draw_circle(p, 5.0, Color(0, 0, 0, 0.8 * fade))
-		draw_circle(p, 4.0, Color(col, fade))
+		DrawShapes.circle(self, p, 5.0, Color(0, 0, 0, 0.8 * fade))
+		DrawShapes.circle(self, p, 4.0, Color(col, fade))
 		var letter: String = "!" if ping.type == Pings.DANGER else "?" if ping.type == Pings.MISSING \
 			else Pings.type_info(ping.type).text.substr(0, 1)
 		draw_string(font, p + Vector2(-5, 4), letter, HORIZONTAL_ALIGNMENT_CENTER, 10, 9, Color(0, 0, 0, fade))

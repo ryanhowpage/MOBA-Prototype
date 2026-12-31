@@ -27,7 +27,7 @@ signal defeated(killer, source)
 
 enum Kind { STATIONARY, MOVING, SHIELDED, HEALING, FIGHTER }
 
-const NAMES := ["Stationary", "Moving", "Shielded", "Healing", "Fights back"]
+const NAMES := ["Stationary", "Moving", "Shielded", "Healing", "Fights Back"]
 ## Color per kind: its target bands' light and a lean in its paint. Kept
 ## 30 deg of hue from every team color (the team reads from its ring and
 ## band): gray, teal, pale ice, lime, amber.

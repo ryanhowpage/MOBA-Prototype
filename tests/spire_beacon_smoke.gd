@@ -114,7 +114,7 @@ func _spire() -> void:
 	print("-- contest and capture")
 	_place(b, [Game.TEAM_BLUE, Game.TEAM_RED])
 	_run_for(b, 5.0)
-	_check(b.charge[0] == 0.0 and b.charge[1] == 0.0 and b.status_text().contains("contested"), "two teams in the ring freeze it")
+	_check(b.charge[0] == 0.0 and b.charge[1] == 0.0 and b.status_text().contains("Contested"), "two teams in the ring freeze it")
 	_place(b, [Game.TEAM_BLUE])
 	var gold0 := []
 	for c in _champs(Game.TEAM_BLUE):

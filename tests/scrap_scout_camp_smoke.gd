@@ -1,5 +1,5 @@
 extends Node
-## Headless test for the Scrap scouts jungle camp. Run from the project folder:
+## Headless test for the Scrap Scouts jungle camp. Run from the project folder:
 ##   godot --headless --path . res://tests/scrap_scout_camp_smoke.tscn
 ## Checks the camp data (data/map/scrap_scouts_camp.tres), that its model
 ## builds with every part its animation poses, that a camp spawns its two
@@ -44,7 +44,7 @@ func _check_data() -> void:
 	if d == null:
 		return
 	_check(d.model_id == "scrap_scout", "model id is scrap_scout")
-	_check(d.display_name == "Scrap scouts", "display name is Scrap scouts")
+	_check(d.display_name == "Scrap Scouts", "display name is Scrap Scouts")
 	_check(d.count == 2 and d.lead_scale > 1.0, "two scouts, the first one bigger")
 	_check(d.respawn_seconds < 120.0, "respawns faster than a minor camp")
 	_check(d.gold > 0 and d.xp > 0.0, "pays gold and XP")
@@ -103,12 +103,12 @@ func _check_camp() -> void:
 	camp._timer = 0.0
 	await _frames(3)
 	_check(camp.monsters.size() == 2, "camp spawns 2 scouts")
-	_check(CampIcons.id_of(camp) == "scrap_scout", "minimap reads the camp as Scrap scouts")
+	_check(CampIcons.id_of(camp) == "scrap_scout", "minimap reads the camp as Scrap Scouts")
 	if camp.monsters.size() < 2:
 		return
 	var lead: Monster = camp.monsters[0]
 	var scout: Monster = camp.monsters[1]
-	_check(lead.unit_name == "Scrap scouts" and lead.is_monster and lead.team == Game.TEAM_NEUTRAL, "scouts are neutral monsters")
+	_check(lead.unit_name == "Scrap Scouts" and lead.is_monster and lead.team == Game.TEAM_NEUTRAL, "scouts are neutral monsters")
 	_check(is_equal_approx(lead.max_hp, d.max_hp * d.lead_scale) and is_equal_approx(scout.max_hp, d.max_hp), "lead has lead_scale health")
 	_check(lead.gold_value > scout.gold_value and scout.gold_value == d.gold, "lead pays more gold")
 
@@ -164,8 +164,8 @@ func _check_online(lead: Monster) -> void:
 	var cw := preload("res://tests/client_world_fixture.gd").new()
 	add_child(cw)
 	var p = cw._make_unit({"kind": "monster", "team": Game.TEAM_NEUTRAL, "radius": lead.radius, "max_hp": lead.max_hp,
-		"name": "Scrap scouts", "model": "scrap_scout", "lead": true, "x": 0.0, "z": 0.0, "id": 1})
-	_check(p is Monster and p.model_id() == "scrap_scout" and p.is_lead(), "a client puppet takes the Scrap scout model")
+		"name": "Scrap Scouts", "model": "scrap_scout", "lead": true, "x": 0.0, "z": 0.0, "id": 1})
+	_check(p is Monster and p.model_id() == "scrap_scout" and p.is_lead(), "a client puppet takes the Scrap Scout model")
 	if p is Node:
 		p.free()
 	cw.free()

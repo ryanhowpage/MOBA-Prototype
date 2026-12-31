@@ -349,7 +349,7 @@ func _build_browser() -> Control:
 	tools.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.add_child(tools)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search items or stats (e.g. NRG, lifesteal)"
+	_search.placeholder_text = "Search Items Or Stats (e.g. NRG)"
 	_search.clear_button_enabled = true
 	_search.focus_mode = Control.FOCUS_CLICK
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -705,7 +705,7 @@ func _build_creator() -> Control:
 	var curve_labels := HBoxContainer.new()
 	inner.add_child(curve_labels)
 	curve_labels.add_child(DarkRelay.label("0 g", 12, COL_HINT))
-	var mid := DarkRelay.label("Gold spent as each item completes", 12, COL_HINT)
+	var mid := DarkRelay.label("Gold Spent As Each Item Completes", 12, COL_HINT)
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	curve_labels.add_child(mid)
@@ -720,7 +720,7 @@ func _build_creator() -> Control:
 
 	var total_row := HBoxContainer.new()
 	col.add_child(total_row)
-	var tl := DarkRelay.label("Total cost", DarkRelay.FS_BODY, COL_DIM)
+	var tl := DarkRelay.label("Total Cost", DarkRelay.FS_BODY, COL_DIM)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	total_row.add_child(tl)
 	_total = DarkRelay.title_label("", DarkRelay.FS_TITLE + 2, COL_GOLD)
@@ -798,7 +798,7 @@ func _apply_filters() -> void:
 		var n: int = per_tier.get(tier, 0)
 		_sections[tier].box.visible = n > 0
 		_sections[tier].head.text = "%s  %d" % [TIER_TITLES[tier], n]
-	_count.text = "%d items" % shown
+	_count.text = "%d Items" % shown
 
 
 ## Orders the tiles in each tier by cost or by name.
@@ -842,28 +842,29 @@ func _show_details() -> void:
 		return
 	_d_icon.texture = selected.icon
 	_d_name.text = selected.display_name
-	_d_cost.text = ("%d g" % selected.cost) if selected.purchasable else "Not sold"
+	_d_cost.text = ("%d g" % selected.cost) if selected.purchasable else "Not Sold"
 	var info := PackedStringArray()
-	info.append("%s item" % TIER_TITLES.get(selected.tier, selected.tier.capitalize()).trim_suffix("s"))
+	info.append("%s Item" % TIER_TITLES.get(selected.tier, selected.tier.capitalize()).trim_suffix("s"))
 	if selected.identity != "":
 		info.append(selected.identity)
 	if selected.ward_slot:
-		info.append("goes in the ward slot")
+		info.append("Goes In The Ward Slot")
 	if selected.unique:
-		info.append("limit one")
+		info.append("Limit One")
 	if selected.is_consumable():
-		info.append("stacks to %d in one slot" % selected.max_stack)
+		info.append("Stacks To %d In One Slot" % selected.max_stack)
 	if selected.unique_group != "":
-		info.append("one %s item at a time" % selected.unique_group)
+		info.append("One %s Item At A Time" % selected.unique_group.capitalize())
 	var classes := Shop.classes_of(selected)
 	if not classes.is_empty():
-		info.append("shop tabs: " + ("all classes" if classes.size() == Shop.CLASSES.size() else ", ".join(classes)))
+		info.append("Shop Tabs: " + ("All Classes" if classes.size() == Shop.CLASSES.size() else ", ".join(classes)))
 	_d_info.text = " · ".join(info)
 	var stats := selected.stat_text() if not selected.is_consumable() else selected.restore_text()
 	var long_lines := PackedStringArray()
 	if stats != "":
-		for part in stats.split(", "):
-			if part.length() > CHIP_MAX_CHARS:
+		# A consumable's line is a sentence, so it stays in one piece.
+		for part in [stats] if selected.is_consumable() else stats.split(", "):
+			if part.length() > CHIP_MAX_CHARS or selected.is_consumable():
 				long_lines.append(part)
 			else:
 				_d_stats.add_child(_chip(part, COL_OK))
@@ -1037,7 +1038,7 @@ func _build_picker() -> void:
 	col.add_child(head)
 	head.add_child(DarkRelay.title_label("Choose A Voyager", DarkRelay.FS_TITLE))
 	_picker_search = LineEdit.new()
-	_picker_search.placeholder_text = "Search Voyagers or classes"
+	_picker_search.placeholder_text = "Search Voyagers Or Classes"
 	_picker_search.clear_button_enabled = true
 	_picker_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_picker_search.text_changed.connect(func(_t: String) -> void: _filter_picker())
@@ -1556,7 +1557,7 @@ func _fill_stat_grid(stats: String) -> void:
 	if stats == "":
 		return
 	for part in stats.split(", "):
-		# "+1425 health" -> "1425" over "Health".
+		# "+1425 Health" -> "1425" over "Health".
 		var cut := part.find(" ")
 		var value := part.substr(0, cut).trim_prefix("+")
 		var what := part.substr(cut + 1)
@@ -1612,7 +1613,7 @@ func _refresh_relic() -> void:
 	var r: RelicData = _relics[_relic_pick.selected - 1] if _relic_pick.selected > 0 else null
 	_relic_icon.texture = AbilityIcons.relic(r) if r != null else null
 	_relic_icon.visible = r != null
-	_relic_note.text = "Relic · " + (r.effect_text_at(0).split("\n")[0] if r != null else "none chosen")
+	_relic_note.text = "Relic · " + (r.effect_text_at(0).split("\n")[0] if r != null else "None Chosen")
 	_relic_note.tooltip_text = r.text_at(0) if r != null else ""
 	_relic_note.mouse_filter = Control.MOUSE_FILTER_PASS
 

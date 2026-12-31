@@ -109,6 +109,9 @@ var _hot_mags_expected_usec := 0
 ## The server's swing came first, so the one we are winding up was already
 ## heard and drawn: finish it in silence.
 var _swing_heard := false
+## Until when (usec) the server's next attack event is the echo of a melee
+## swing the model already finished; see consume_model_swing.
+var _model_swung_until_usec := 0
 
 
 func _process(delta: float) -> void:
@@ -173,6 +176,12 @@ func _predict_windup(delta: float) -> void:
 		if _pred_windup < 0.0:
 			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
 			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
+			# The weapon follows through now. Waiting for the server's event would
+			# pull it back first and then strike a second time.
+			if model != null and model.melee_windup > 0.0 and not _swing_heard and not is_stunned() \
+					and attack_target != null and is_instance_valid(attack_target):
+				model.on_attack()
+				_model_swung_until_usec = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.25) * 1000000.0)
 			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self) and not _swing_heard:
 				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
@@ -283,6 +292,14 @@ func consume_attack_echo() -> bool:
 		return false
 	_attack_echoes.pop_front()
 	return true
+
+
+## True (once) if the server's attack event is the echo of a melee swing our
+## model already finished (see _predict_windup).
+func consume_model_swing() -> bool:
+	var ours := Time.get_ticks_usec() < _model_swung_until_usec
+	_model_swung_until_usec = 0
+	return ours
 
 
 ## True (once) if the server's cast effect `st` is the echo of a cast we
@@ -942,7 +959,7 @@ func order_team_buff(index: int, point := Vector3.INF, lane_index := -1) -> void
 func order_relic_active() -> String:
 	var why := ""
 	if relic == null:
-		why = "No relic yet: win one at the Relay gate"
+		why = "No relic yet: win one at the Relay Gate"
 	elif not relic.active:
 		why = "%s is passive" % relic.display_name
 	elif relic_ready_at > Game.match_time:

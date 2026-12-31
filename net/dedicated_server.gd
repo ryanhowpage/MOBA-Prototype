@@ -210,7 +210,7 @@ signal disconnected
 ## 55: "afterimage" units (Redshift) and FLAGS2 "nightmarked" (Sable) and
 ##     "magnetized" (Ferrite).
 ## 56: The Delta's capture reactor: "reactor" in the player's private state
-##     (CaptureReactor.state_dict); no Salvage drones or Relay gate there.
+##     (CaptureReactor.state_dict); no Salvage drones or Relay Gate there.
 ## 57: "bonds" in the player's own state: their pair synergies as
 ##     Synergies.hud_rows (on, combo hits, stats while on) for the HUD.
 ## 58: Lyra renamed to Cadence: her champion id, model, fx and sound keys are
@@ -2878,7 +2878,7 @@ func _take_control(peer_id: int) -> void:
 	# Set once, at the start: a Voyager never changes looks mid-match.
 	if not champ.has_meta("skin") and champ.data != null:
 		champ.set_meta("skin", p.get("progress", {}).get("skins", {}).get(champ.data.resource_path.get_file().get_basename(), ""))
-	# A person picks their own relic after a Relay gate win (Relics.award).
+	# A person picks their own relic after a Relay Gate win (Relics.award).
 	champ.set_meta("human_peer", peer_id)
 	if _match_id != "":
 		_note_person(p, champ)
@@ -2943,17 +2943,27 @@ func _build_tick_view() -> void:
 		teams_wanted[-1] = true
 	if teams_wanted.is_empty():
 		return
+	# Game.can_see for every unit and team, with the lookup it ends in up front.
+	var seen := {}
 	for t in teams_wanted:
 		_team_view[t] = []
 		_visible_ids[t] = {}
+		if t >= 0 and Game.vision is Vision:
+			seen[t] = Game.vision.seen_ids(t)
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.has_meta("net_id"):
 			continue
 		var id: int = u.get_meta("net_id")
 		var row := []
 		for t in teams_wanted:
-			if t >= 0 and u.team != t and not (u.alive and Game.can_see(t, u)):
-				continue
+			if t >= 0 and u.team != t:
+				if not u.alive:
+					continue
+				if not seen.has(t):
+					if not Game.can_see(t, u):
+						continue
+				elif not seen[t].has(u.get_instance_id()) or (u is Champion and u.hidden_in_peak_drop()):
+					continue
 			if row.is_empty():
 				row = _quantize_row(id, u)
 				_rows_now[id] = row
@@ -3421,12 +3431,12 @@ func _private_needs_reliable(out: Dictionary) -> bool:
 ## shield are whole points, rounded up so a living unit never shows 0. Mana
 ## is the share of a champion's mana left, in 1/255ths (0 for other units).
 static func _quantize_row(id: int, u) -> Array:
-	if u is Minion and StatusFx.is_plain(u):
-		var m := u as Minion
+	if (u is Minion or not (u is Champion or u is Pet)) and StatusFx.is_plain(u):
+		var m := u as Unit
 		var at := m.global_position
 		return [id, roundi(at.x * POS_SCALE), roundi(at.z * POS_SCALE),
 			roundi(wrapf(m.rotation.y, -PI, PI) * ANGLE_SCALE), _points(m.hp), maxi(1, roundi(m.max_hp)),
-			FLAG_ALIVE | (FLAG_TARGETABLE if m.targetable else 0) | (FLAG_WINDING_UP if m.is_winding_up() else 0),
+			FLAG_ALIVE | (FLAG_TARGETABLE if m.targetable else 0) | (FLAG_WINDING_UP if m.is_winding_up() else 0) | (0 if u is Minion else _mode_flag(m)),
 			_points(m.shield), 0, 0, StatusFx.TELEPORT_PARITY_BIT if m.teleport_parity else 0, 0]
 	return _full_row(id, u)
 
@@ -3682,16 +3692,23 @@ func _describe(u) -> Dictionary:
 	return d
 
 
+## FLAG_UNIT_MODE if `u` is in the one special state its kind has, or 0.
+static func _mode_flag(u) -> int:
+	var on := false
+	if u is Monster:
+		on = (u.model_id() == "prism_koi" and Game.match_time < u.koi_flee_until) \
+			or (u is RelayBeast and u.enraged) or (u is SalvageDrone and u.is_last)
+	elif u is Tower:
+		on = u.overload_time > 0.0
+	elif u is Champion:
+		on = u.second_wind_active
+	elif u is ScanProbe:
+		on = u.sight_radius > 0.0
+	return FLAG_UNIT_MODE if on else 0
+
+
 static func _flags_of(u) -> int:
-	var f := 0
-	if u is Monster and u.model_id() == "prism_koi" and Game.match_time < u.koi_flee_until:
-		f |= FLAG_UNIT_MODE
-	if u is Champion and u.second_wind_active:
-		f |= FLAG_UNIT_MODE
-	if u is RelayBeast and u.enraged:
-		f |= FLAG_UNIT_MODE
-	if u is SalvageDrone and u.is_last:
-		f |= FLAG_UNIT_MODE
+	var f := _mode_flag(u)
 	if u.alive:
 		f |= FLAG_ALIVE
 	if u.targetable:
@@ -3708,8 +3725,6 @@ static func _flags_of(u) -> int:
 		f |= FLAG_BLINDED
 	if u.in_stasis():
 		f |= FLAG_STASIS
-	if (u is ScanProbe and u.sight_radius > 0.0) or (u is Tower and u.overload_time > 0.0):
-		f |= FLAG_UNIT_MODE
 	f |= StatusFx.extra_flags(u)
 	if u.is_champion:
 		if u.is_recalling():
@@ -6467,7 +6482,7 @@ func rpc_relic_active() -> void:
 
 
 ## Picks relic `index` from the loadout during the pick window after a
-## first Relay gate win.
+## first Relay Gate win.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_pick_relic(index: int) -> void:
 	if _orders != null:

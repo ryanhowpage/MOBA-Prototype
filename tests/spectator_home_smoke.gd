@@ -69,7 +69,7 @@ func _match_list() -> void:
 	_check(buttons.size() == 3, "ranked matches and broken rows are left out (%d shown)" % buttons.size())
 	_check(buttons[0].text == "Watch Live" and not buttons[0].disabled, "a match on this version can be watched")
 	_check(buttons[1].disabled, "a match on another version can't")
-	_check(_text(home._matches).contains("shown 3 minutes late"), "a queue match says how late it is")
+	_check(_text(home._matches).contains("Shown 3 Minutes Late"), "a queue match says how late it is")
 	home.show_matches(null)
 	_check(home._matches.get_child_count() == 0 and home._matches_note.text.contains("isn't answering"), "a silent match list says so")
 	home.show_matches([ours])
@@ -119,7 +119,7 @@ func _replay() -> void:
 		_check(false, "leaving a replay comes back to the home screen")
 		return
 	home = _home()
-	_check(await _until(func() -> bool: return _text(home._replays).contains(" won "), 10.0), "the list shows who won (%s)" % _text(home._replays))
+	_check(await _until(func() -> bool: return _text(home._replays).contains(" Won "), 10.0), "the list shows who won (%s)" % _text(home._replays))
 	_check(_row_button(home, "Play") != null, "the downloaded replay is ready to play")
 	if _shots != "":
 		home.show_matches([{"port": _port, "name": "Match 1", "phase": "match", "map": "prime", "team_size": 5, "players": 1,

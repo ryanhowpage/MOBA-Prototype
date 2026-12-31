@@ -35,7 +35,7 @@ func finish() -> void:
 
 func _beacon():
 	for u in Game.units:
-		if is_instance_valid(u) and u.team == net.my_team and u.unit_name == "Signal beacon":
+		if is_instance_valid(u) and u.team == net.my_team and u.unit_name == "Signal Beacon":
 			return u
 	return null
 

@@ -123,6 +123,10 @@ var _motion_written: Array[Transform3D] = []
 const DEATH_TIME := 1.6
 var dying := false
 var death_t := 0.0
+const DeathFloor := preload("res://entities/models/death_floor_data.gd")
+var _floor_curve: Array = []
+var _land_on_pack := false
+const PACK_FALL := ["salvor", "klaxon", "drogue", "astronaut", "vesper"]
 var death_style := "back"
 ## How far a "kneel" death tips forward (radians). A robe that would tear over
 ## the folded legs needs less (0.7).
@@ -140,6 +144,8 @@ var mat_team: StandardMaterial3D   ## Team-colored glow strips.
 ## The sculpted mesh (art/voyager_meshes/<id>.res, built in Blender) that
 ## replaces every part, if this Voyager has one; null otherwise.
 var sculpted: SculptedBody
+## The see-through copies of a Voyager that leaves after-images, or null.
+var after_images: AfterImages
 ## The light of a shot running through the open parts of this Voyager's gun
 ## (GunShots.ROWS); null for everyone else and on the server.
 var gun_shots: GunShots
@@ -214,6 +220,7 @@ static func create(data: ChampionData, team_col: Color, skin_id := "") -> Champi
 	var script: Script = load(path)
 	var m: ChampionModel = script.new()
 	m.voyager_id = id
+	m._setup_attack(data)
 	m.skin_id = skin_id
 	m.setup(data.color_tint, team_col)
 	return m
@@ -244,6 +251,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 			ArtDirection.add_lods(mi.mesh)
 	if skin_id != "":
 		VoyagerSkins.wear(self, skin_id)
+	after_images = AfterImages.attach(self)
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
@@ -267,6 +275,8 @@ func set_form(f: int) -> void:
 		return
 	form = f
 	sculpted = now
+	# The copies hang on the old skeleton and go with it.
+	after_images = null
 	old.skeleton.free()
 	if fx != null:
 		fx.free()
@@ -276,6 +286,7 @@ func set_form(f: int) -> void:
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
 	VoyagerSkins.wear(self, skin_id, false)
+	after_images = AfterImages.attach(self)
 	_on_form()
 
 
@@ -369,13 +380,127 @@ func idle_weight() -> float:
 	return _idle_mix
 
 
+func _setup_attack(data: ChampionData) -> void:
+	if data.attack_style() == "Melee":
+		melee_windup = data.windup_fraction / maxf(data.attack_speed, 0.01)
+
+
+# Alternating models read the upcoming variant during the synthetic contact
+# pose. Only a real attack event advances their committed sequence.
+var _preview_hit := false
+
+
+## Seconds from the rising edge to contact. Puppets only send a winding
+## flag, so latch their period once. Local champions supply the real clock.
+var melee_windup := 0.0
+var melee_left := -1.0
+var _swing_left := 0.0
+var _swing_weight := 0.0
+var _contact_hold := 0.0
+var _swing_released := false
+var _swing_returning := false
+var _swing_joints: Array[Node3D] = []
+var _swing_from: Array[Transform3D] = []
+var _swing_posed: Array[Transform3D] = []
+
+
+## Take one snapshot of the drawn pose. Interpolate joints, not attack_kick:
+## many skins use intermediate kick values for the *return* trip.
+func _capture_swing() -> void:
+	_swing_joints.assign(find_children("*", "Node3D", true, false))
+	_swing_from.resize(_swing_joints.size())
+	_swing_posed.resize(_swing_joints.size())
+	for i in _swing_joints.size():
+		_swing_from[i] = _swing_joints[i].transform
+
+
+func _advance_swing(delta: float, winding: bool) -> void:
+	if not _swing_joints.is_empty():
+		# Restore the unblended pose before _motion_undo and the next _pose.
+		for i in _swing_joints.size():
+			if is_instance_valid(_swing_joints[i]):
+				var shown := _swing_joints[i].transform
+				if not shown.is_equal_approx(_swing_posed[i]):
+					_swing_joints[i].transform = _swing_posed[i]
+				if not winding and not _swing_released and not _swing_returning:
+					_swing_from[i] = shown
+	if dying or melee_windup <= 0.0:
+		_contact_hold = 0.0
+		_swing_released = false
+		_swing_returning = false
+		_swing_weight = 0.0
+		_swing_joints.clear()
+		return
+	var span := minf(0.1, melee_windup * 0.5)
+	if winding and not winding_up:
+		_swing_released = false
+		_contact_hold = 0.0
+		_swing_left = melee_windup
+		_swing_returning = false
+		_swing_weight = 0.0
+		_swing_joints.clear()
+	elif winding and not _swing_released:
+		_swing_left -= delta
+	if _swing_released:
+		# An early event finishes the same stroke. Ignore stale winding
+		# snapshots until the flag falls, even during follow-through.
+		if _swing_weight < 1.0:
+			_swing_weight = minf(1.0, _swing_weight + delta / span)
+		elif not winding:
+			_swing_released = false
+			_swing_weight = 0.0
+	elif winding:
+		if melee_left >= 0.0:
+			_swing_left = melee_left
+		_swing_weight = clampf(1.0 - _swing_left / span, 0.0, 1.0)
+		# A puppet's snapshot can clear the flag before its attack event.
+		if melee_left < 0.0 and _swing_weight >= 0.7:
+			_contact_hold = 0.05
+	elif _swing_weight > 0.0:
+		_contact_hold = maxf(0.0, _contact_hold - delta)
+		if _contact_hold > 0.0:
+			return
+		if not _swing_returning:
+			_swing_returning = true
+			_swing_weight = 0.0
+		_swing_weight = move_toward(_swing_weight, 1.0, delta / 0.14)
+		if _swing_weight == 1.0:
+			_swing_weight = 0.0
+	if _swing_weight <= 0.0 or _swing_weight >= 1.0:
+		_swing_joints.clear()
+	elif _swing_joints.is_empty():
+		_capture_swing()
+
+
+func _blend_swing() -> void:
+	# The weapon gains reach as the arm extends. Ease the rotation out
+	# slightly so the tip does not cover most of its arc in the last frame.
+	var weight := _swing_weight
+	if not _swing_returning:
+		weight += 0.4 * weight * (1.0 - weight)
+	for i in _swing_joints.size():
+		var joint := _swing_joints[i]
+		if not is_instance_valid(joint):
+			continue
+		var pose := joint.transform
+		_swing_posed[i] = pose
+		if pose.is_equal_approx(_swing_from[i]):
+			continue
+		if pose.basis.determinant() > 0.0 and _swing_from[i].basis.determinant() > 0.0:
+			joint.transform = _swing_from[i].interpolate_with(pose, weight)
+
+
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	time += delta
+	if dying and not _death_restore.is_empty():
+		_undo_death_blend()
 	if gun_aim != null:
 		gun_aim.undo()
 	if sculpted != null:
 		sculpted.unbend()
+	if melee_windup > 0.0 or _swing_weight > 0.0 or _swing_released:
+		_advance_swing(delta, is_winding)
 	_motion_undo()
 	# Stop travel and show the stun immediately. Give the idle and walk
 	# poses a tenth of a second to settle so ornaments do not teleport.
@@ -403,8 +528,10 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		if speed > 0.01:
 			gait_phase = fmod(gait_phase + PI * speed * delta / step_length(), TAU)
 	winding_up = is_winding and not dying
+	is_winding = winding_up and not _swing_released
 	windup_blend = move_toward(windup_blend, 1.0 if is_winding else 0.0, delta * (8.0 if is_winding else 5.0))
-	attack_kick = move_toward(attack_kick, 0.0, delta * (motion.atk_follow if motion != null else 4.0))
+	if not _swing_released or _swing_weight >= 1.0:
+		attack_kick = move_toward(attack_kick, 0.0, delta * (motion.atk_follow if motion != null else 4.0))
 	cast_pulse = move_toward(cast_pulse, 0.0, delta / cast_len)
 	act_t += delta
 	hold_t += delta
@@ -414,6 +541,10 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		cast_pulse = 0.0
 		attack_kick = 0.0
 		windup_blend = 0.0
+	var kick := attack_kick
+	_preview_hit = (is_winding and _swing_weight > 0.0) or _contact_hold > 0.0
+	if _preview_hit:
+		attack_kick = 1.0
 	_pose(delta)
 	if stunned and hips != null and head != null:
 		head.rotation.x += 0.24
@@ -423,6 +554,9 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_recall_pose(ease01(recall_w))
 	if not dying:
 		_motion()
+	attack_kick = kick
+	if not _swing_joints.is_empty():
+		_blend_swing()
 	if gun_aim != null:
 		gun_aim.apply(delta)
 	if dying:
@@ -430,9 +564,14 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_death_pose(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
 		_death_extra(death_t)
+		position.y += _floor_lift(death_t)
 	fit_robe()
+	if dying and not _death_from.is_empty():
+		_blend_death()
 	if sculpted != null:
 		sculpted.sync()
+	if after_images != null:
+		after_images.sync()
 	if gun_shots != null:
 		gun_shots.update(delta, winding_up)
 	if fx != null:
@@ -461,6 +600,10 @@ func reset_gait() -> void:
 
 ## The auto-attack just released (the shot left or the hit landed).
 func on_attack() -> void:
+	_preview_hit = false
+	if melee_windup > 0.0 and (winding_up or _contact_hold > 0.0):
+		_contact_hold = 0.0
+		_swing_released = true
 	attack_kick = 1.0
 	if gun_shots != null:
 		gun_shots.attacked()
@@ -495,15 +638,81 @@ func set_hold(what: String) -> void:
 		hold_t = 0.0
 
 
+const DEATH_BLEND_SECONDS := 0.21
+# Untyped keys: a part that is freed in mid blend may still be in here, and
+# a typed dictionary stops the whole loop at a freed key.
+var _death_from = {}
+var _death_offset = {}
+var _death_restore = {}
+
+
+# Save local joints, before reset_gait and the action resets. Kept props
+# get their elbow bend again in sync(), so start with the unbent pose.
+func _capture_death_pose() -> void:
+	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0:
+		return
+	if sculpted != null:
+		sculpted.unbend()
+	for n: Node3D in find_children("*", "Node3D", true, false):
+		if n.get_class() == "Node3D" or n is MeshInstance3D:
+			_death_from[n] = n.transform
+
+
+# Undo before aim and additive poses read last frame's transforms.
+func _undo_death_blend() -> void:
+	if sculpted != null:
+		sculpted.unbend()
+	for n in _death_restore:
+		if is_instance_valid(n):
+			n.transform = _death_restore[n]
+	_death_restore.clear()
+
+
+func _blend_death() -> void:
+	var t := death_t * DEATH_TIME / DEATH_BLEND_SECONDS
+	if t >= 1.0:
+		_death_from.clear()
+		_death_offset.clear()
+		return
+	for n in _death_from:
+		if not is_instance_valid(n):
+			continue
+		var a: Transform3D = _death_from[n]
+		var b: Transform3D = n.transform
+		if a.is_equal_approx(b) and not _death_offset.has(n):
+			continue
+		_death_restore[n] = b
+		# Scale is also a visibility switch. Keep the destination scale
+		# and avoid extracting a rotation from a collapsed joint.
+		if absf(a.basis.determinant()) > 0.000001 and absf(b.basis.determinant()) > 0.000001:
+			# Fade a fixed correction. Recomputing the shortest arc each
+			# frame flips spinning parts (Astronaut's spool) at half a turn.
+			var target := b.basis.orthonormalized().get_rotation_quaternion()
+			if not _death_offset.has(n):
+				var live := a.basis.orthonormalized().get_rotation_quaternion()
+				_death_offset[n] = target.inverse() * live
+			var offset: Quaternion = _death_offset[n]
+			var correction := offset.slerp(Quaternion.IDENTITY, t)
+			b.basis = Basis(target * correction) * Basis.from_scale(b.basis.get_scale())
+		b.origin = a.origin.lerp(b.origin, t)
+		n.transform = b
+
+
 ## The champion died: play the death animation from the start.
 func on_death() -> void:
 	if dying:
 		return
+	_capture_death_pose()
 	dying = true
 	act = ""
 	act_t = INF
 	_kit_holds = false
 	hold_w = 0.0
+
+
+	var look := VoyagerSkins.mesh_of(voyager_id, skin_id, form)
+	_floor_curve = DeathFloor.MM.get(look, DeathFloor.EMPTY)
+	_land_on_pack = voyager_id in PACK_FALL and VoyagerSkins.entry(voyager_id, skin_id).get("tier", 0) < 3
 	reset_gait()
 	death_t = 0.0
 	if gun_shots != null:
@@ -518,6 +727,9 @@ func on_death() -> void:
 func on_revive() -> void:
 	if not dying:
 		return
+	_undo_death_blend()
+	_death_from.clear()
+	_death_offset.clear()
 	_fade_glow(1.0)
 	dying = false
 	if gun_aim != null:
@@ -1120,6 +1332,16 @@ func _motion_body_fidget(n: Node3D, f: String, fa: float, ft: float) -> void:
 
 # ------------------------------------------------------------------ death
 
+## Millimetres measured on the posed mesh offline. The root starts at its
+## authored height every frame in _death_pose, so seeking never accumulates lift.
+func _floor_lift(d: float) -> float:
+	if _floor_curve.is_empty():
+		return 0.0
+	var f := d * (_floor_curve.size() - 1)
+	var i := mini(int(f), _floor_curve.size() - 2)
+	return lerpf(_floor_curve[i], _floor_curve[i + 1], f - i) * 0.001
+
+
 ## Poses the fall at progress `d` (0..1) over whatever _pose set this frame.
 ## The model pivots on its feet (its origin), so falls land on the floor.
 ## Override for a Voyager whose body falls in its own way.
@@ -1216,6 +1438,14 @@ func _death_pose(d: float) -> void:
 			if head != null:
 				head.rotation.x = -0.4 * b
 			rotation.x = -1.4 * b
+			# Packs, horns and the open parachute hold these shoulders up.
+			# Roll onto the load with the heels trailing down, not skyward.
+			if _land_on_pack:
+				leg_l.rotation.x += 0.86 * b
+				leg_r.rotation.x += 0.81 * b
+				torso.rotation.x = 0.17 * b
+				head.rotation.x = 0.22 * b
+				rotation.x = -1.31 * b
 
 
 ## A Voyager's own flourish while it dies (sparks out, cracks, drops a part).

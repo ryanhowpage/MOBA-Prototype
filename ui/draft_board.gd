@@ -731,7 +731,7 @@ func _refresh_team(t: int) -> void:
 	var parts: Array = []
 	for k in cls:
 		parts.append(k + (" ×%d" % cls[k] if cls[k] > 1 else ""))
-	col.classes.text = ", ".join(parts) if not parts.is_empty() else "Nothing picked yet"
+	col.classes.text = ", ".join(parts) if not parts.is_empty() else "Nothing Picked Yet"
 	col.bar.value = 1.0 - energy / maxf(1.0, picks.size()) if not picks.is_empty() else 0.5
 	var bond_names: Array = []
 	for s in Synergies.bonds_for(champs):

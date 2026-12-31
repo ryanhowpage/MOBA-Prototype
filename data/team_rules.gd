@@ -103,10 +103,10 @@ extends Resource
 
 @export_group("Objective warnings")
 ## Every team gets a feed line this many seconds before a Salvage drone pack
-## spawns and before the Relay gate creature forms (0: no warning).
+## spawns and before the Relay Gate creature forms (0: no warning).
 @export var objective_warning_seconds := 0.0
 
-@export_group("Relay gate")
+@export_group("Relay Gate")
 @export var gate_use_range := 4.5
 ## How long a fight lasts before the creature disappears without a winner.
 @export var gate_fight_seconds := 90.0

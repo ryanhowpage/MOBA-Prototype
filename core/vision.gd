@@ -291,6 +291,13 @@ func is_visible_to(team: int, u) -> bool:
 	return not (u is Champion and u.hidden_in_peak_drop()) and _seen[team].has(u.get_instance_id())
 
 
+## Instance ids of the units on other teams that `team` sees now, the dictionary
+## behind is_visible_to, for loops over every unit. A Voyager in it can still be
+## hidden (Champion.hidden_in_peak_drop). Read it only.
+func seen_ids(team: int) -> Dictionary:
+	return _seen[team]
+
+
 ## Units on `team` that currently reveal the fog (for drawing it).
 func sight_sources(team: int) -> Array:
 	var out := []

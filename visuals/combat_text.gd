@@ -224,7 +224,7 @@ func _style(p: Dictionary, kind: int, dmg_type: int, taken: bool) -> void:
 	var n := int(round(float(p.amount)))
 	match kind:
 		KIND_GOLD:
-			l.text = "+%d gold" % n
+			l.text = "+%d Gold" % n
 			l.modulate = DarkRelay.GOLD_TEXT
 			l.font_size = SIZE_GOLD
 		KIND_HEAL:

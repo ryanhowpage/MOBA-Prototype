@@ -130,7 +130,7 @@ static func default_role(it: ItemData, core_count: int) -> String:
 
 ## Preserve the player's buy order inside each group.
 static func make_path(build_name: String, ids: Array, relic := "", roles: Dictionary = {}) -> Dictionary:
-	var path := {"name": build_name, "tag": "Your build", "start": [], "core": [], "flex": [], "consumables": []}
+	var path := {"name": build_name, "tag": "Your Build", "start": [], "core": [], "flex": [], "consumables": []}
 	for id in ids:
 		var it := Shop.get_item(id)
 		if it == null:

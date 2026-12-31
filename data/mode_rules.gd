@@ -42,7 +42,7 @@ extends Resource
 ## it awards) from the mode (The Delta).
 @export var relay_gate := true
 ## The capture reactor at the map's center (data/reactor_rules.gd), or null
-## for none. The Delta's replaces the Relay gate.
+## for none. The Delta's replaces the Relay Gate.
 @export var reactor: ReactorRules = null
 
 @export_group("Pace")

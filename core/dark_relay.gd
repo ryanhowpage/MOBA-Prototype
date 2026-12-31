@@ -25,7 +25,7 @@ const TRUE_TEXT := Color("F4F6FA")    ## True damage numbers.
 const HURT_TEXT := Color("FF5A52")    ## Damage your own Voyager takes.
 const HEAL_TEXT := Color("6BF08A")    ## Heals.
 const SHIELD_TEXT := Color("BFE6FF")  ## Shields.
-const GOLD_TEXT := Color("FFD54F")    ## "+N gold" on a last hit.
+const GOLD_TEXT := Color("FFD54F")    ## "+N Gold" on a last hit.
 
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)
@@ -91,14 +91,19 @@ static func ui_font(weight := 500) -> Font:
 	return _fonts[key]
 
 
-## Chakra Petch (OFL, art/fonts): titles and numbers you glance at (timer,
-## gold, cooldowns, level). SemiBold by default, Bold with `bold`.
+## Relay Gate, our own font (drawn by tools/game_font/relayfont.py): titles,
+## buttons and numbers you glance at (timer, gold, cooldowns, level, damage).
+## SemiBold by default, Bold with `bold`. Digits are all one width. Inter fills
+## in the characters it doesn't have, such as accented letters in names.
 static func display_font(bold := false) -> Font:
 	var key := "display_bold" if bold else "display"
 	if not _fonts.has(key):
-		var f: Font = load("res://art/fonts/ChakraPetch-Bold.ttf" if bold else "res://art/fonts/ChakraPetch-SemiBold.ttf")
-		if f == null:
+		var base: Font = load("res://art/fonts/RelayGate-Bold.ttf" if bold else "res://art/fonts/RelayGate-SemiBold.ttf")
+		if base == null:
 			return ui_font(700)
+		var f := FontVariation.new()
+		f.base_font = base
+		f.fallbacks = [ui_font(700 if bold else 600)]
 		_fonts[key] = f
 	return _fonts[key]
 
@@ -289,6 +294,9 @@ static func ui_theme() -> Theme:
 	var t := Theme.new()
 	# Inter everywhere by default; screens that set their own size keep it.
 	t.default_font = ui_font()
+	# Buttons and dropdowns are in the display face; a dropdown's list isn't.
+	for type in ["Button", "OptionButton"]:
+		t.set_font("font", type, display_font())
 	t.default_font_size = FS_BODY
 	t.set_font("bold_font", "RichTextLabel", ui_font(700))
 	t.set_font("normal_font", "RichTextLabel", ui_font(450))

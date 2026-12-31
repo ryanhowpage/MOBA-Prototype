@@ -291,6 +291,10 @@ func on_cast(kind: String) -> void:
 				_r_seen_jump = false
 
 
+func _strike_variant() -> bool:
+	return (_next_swing if _preview_hit else _swing) == 0
+
+
 func on_attack() -> void:
 	super.on_attack()
 	_swing = _next_swing
@@ -456,7 +460,7 @@ func _attack_pose() -> void:
 		_axe.rotation = _axe.rotation.lerp(Vector3(2.4, -1.57, 0), wb)
 		torso.rotation.y -= 0.5 * wb
 	if k > 0.0:
-		if _swing == 0:
+		if _strike_variant():
 			_arm(arm_r, Vector3(-1.12 + 0.24 * follow, -0.5 + 0.42 * follow, -0.16), k)
 			_axe.rotation.x = lerpf(_axe.rotation.x, 3.16 - 0.24 * follow, k)
 			torso.rotation.x += 0.33 * k + 0.09 * follow

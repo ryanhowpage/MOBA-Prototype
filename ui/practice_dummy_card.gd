@@ -126,7 +126,7 @@ func _show_head() -> void:
 	if dummy == null or not is_instance_valid(dummy):
 		return
 	_title.text = "Dummy: %s" % PracticePanel.dummy_name(dummy.kind)
-	_sub.text = ("Ally" if dummy.team == Game.TEAM_BLUE else "Enemy") + " dummy"
+	_sub.text = ("Ally" if dummy.team == Game.TEAM_BLUE else "Enemy") + " Dummy"
 
 
 func _apply_now() -> void:

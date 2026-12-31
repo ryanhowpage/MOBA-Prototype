@@ -180,7 +180,7 @@ const COLORS := {
 	"steam_mantle": Color("8FF0FF"),
 	"shield": Color("DDF3FF"), "burn": Color("FF9E1F"), "wounds": Color("B3125B"), "jammed": Color("FF3FD0"),
 	"haste": Color("6CFFD0"), "revealed": Color("FFBE3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
-	"guarded": Color("6FFFF5"), "immune": Color("FFFFFF"), "regen": Color("5CFFD6"), "blinded": Color("8A90B8"),
+	"guarded": Color("6FFFF5"), "immune": Color("9A86FF"), "regen": Color("5CFFD6"), "blinded": Color("8A90B8"),
 	"leashed": Color("FFB347"),
 	"sight_capped": Color("5B3FD0"), "grounded": Color("FFDB3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
 	"frenzied": Color("FFC93C"), "hunted": Color("FF4F9F"), "enlarged": Color("FFD13A"),
@@ -383,7 +383,8 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 		on["surging"] = true
 	if u.guard_time > 0.0:
 		on["guarded"] = true
-	if u.cc_immune_time > 0.0:
+	# What Truss builds is always immune: nothing to point out.
+	if u.cc_immune_time > 0.0 and not u is TrussBuild:
 		on["immune"] = true
 	if u is Champion and u.hot_time > 0.0:
 		on["regen"] = true
@@ -494,7 +495,7 @@ static func extra_flags(u) -> int:
 		f |= FLAG_REVEALED
 	if u.guard_time > 0.0:
 		f |= FLAG_GUARDED
-	if u.cc_immune_time > 0.0:
+	if u.cc_immune_time > 0.0 and not u is TrussBuild:
 		f |= FLAG_IMMUNE
 	if u.leash_time > 0.0:
 		f |= FLAG_LEASHED
@@ -534,11 +535,12 @@ static func extra_flags(u) -> int:
 	return f
 
 
-## True when neither snapshot status word has anything to say about minion `m`
-## beyond the basics (alive, targetable, winding up, teleport parity): most
-## minions, most of the time, so the server can skip asking about each status.
+## True when neither snapshot status word has anything to say about `m`, a unit
+## that is no Voyager or pet, beyond the basics (alive, targetable, winding up,
+## teleport parity, its kind's own mode): most minions, monsters and structures,
+## most of the time, so the server can skip asking about each status.
 ## tests/shared_snapshot_smoke.gd checks it against the full answer.
-static func is_plain(m: Minion) -> bool:
+static func is_plain(m: Unit) -> bool:
 	return m.alive and not m.knocked and m.stun_time <= 0.0 and m.sleep_time <= 0.0 and m.fright_time <= 0.0 and m.slow_time <= 0.0 and m.proximity_slows.is_empty() \
 		and m.silence_time <= 0.0 and m.blind_time <= 0.0 and m.stasis_time <= 0.0 \
 		and m.haste_time <= 0.0 and m.jam_time <= 0.0 and m.burn_time <= 0.0 and m.guard_time <= 0.0 \
@@ -572,10 +574,11 @@ static func extra_flags2(u) -> int:
 static func apply_extra_flags2(u, flags2: int, defer_jump := false) -> void:
 	if u.is_champion:
 		u.net_passive_active = (flags2 & PRESSURIZED_BIT) != 0
-	for id in FLAGS2:
-		var field: String = FLAGS2[id][1]
-		if field in u and not (defer_jump and field == "jump_time"):
-			u.set(field, 1.0 if flags2 & (1 << int(FLAGS2[id][0])) else 0.0)
+	# The fields this kind of unit has are worked out once: this runs for every
+	# unit in every snapshot.
+	for field in _flag_fields(u):
+		if not (defer_jump and field[1] == &"jump_time"):
+			u.set(field[1], 1.0 if flags2 & field[2] else 0.0)
 
 
 ## Sets a puppet's status timers from snapshot `flags` (client side). Only
@@ -707,7 +710,11 @@ func _build(id: String) -> Node3D:
 				"life": 1.4, "speed": 0.3, "dir": Vector3.UP, "size": 0.32, "swirl": 4.0})
 			_emit(n, {"tex": "dot", "col": c.lightened(0.3), "sphere": 0.9 * sc, "pos": chest, "amount": 14,
 				"life": 1.0, "speed": 0.1, "size": 0.08})
-		"shield", "steam_mantle":
+		"steam_mantle":
+			# Steam curling off him. The shield under it has the shell.
+			_emit(n, {"tex": "smoke", "col": Color(0.86, 0.95, 1.0, 0.34), "add": false, "ring": [0.5 * sc, 0.75 * sc], "pos": Vector3(0, 0.5 * sc, 0),
+				"amount": 14, "life": 1.0, "speed": 0.9, "dir": Vector3.UP, "size": 0.6, "grow": 2.0, "world": true})
+		"shield":
 			# A thin hex-lined shell.
 			var mi := MeshInstance3D.new()
 			var sph := SphereMesh.new()
@@ -769,7 +776,8 @@ func _build(id: String) -> Node3D:
 				"life": 1.2, "speed": 0.0, "size": 0.38, "swirl": 2.5})
 			p.scale_amount_curve = null
 		"immune":
-			# A white ring spinning at the feet with glints rising: nothing sticks.
+			# A tilted violet hoop turning around the body with glints rising: nothing
+			# sticks. Off the ground, where a white ring marks your own Voyager.
 			var spin := AbilityFx.Spin.new()
 			spin.rate = 4.0
 			n.add_child(spin)
@@ -778,9 +786,10 @@ func _build(id: String) -> Node3D:
 			t.inner_radius = unit.radius + 0.3
 			t.outer_radius = unit.radius + 0.38
 			ring.mesh = t
-			ring.material_override = DarkRelay.glow_mat(c, 2.5)
-			ring.position.y = 0.1
-			ring.scale.y = 0.2
+			ring.material_override = DarkRelay.glow_mat(c, 1.2)
+			ring.position = chest
+			ring.rotation.x = 0.32
+			ring.scale.y = 0.5
 			spin.add_child(ring)
 			_emit(n, {"tex": "spark", "col": c, "ring": [0.5 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0), "amount": 14,
 				"life": 0.6, "speed": 2.0, "dir": Vector3.UP, "spread": 5.0, "size": 0.1})

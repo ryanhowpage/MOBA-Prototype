@@ -254,7 +254,12 @@ func _death_extra(d: float) -> void:
 	_core.position = _core.position.lerp(Vector3(0, 0.36, 0), fall)
 	_core.position.y += 0.09 * bounce
 	_core.rotation = _core.rotation.lerp(Vector3.ZERO, fall)
-	_spin.rotation = _spin.rotation.lerp(Vector3(0.22, 0, -0.78), fall)
+	if skin_id == "comet_ski_jump":
+		# Both skis slide out together instead of balancing on one tip.
+		rotation = rotation.lerp(Vector3.ZERO, fall)
+		_spin.rotation = _spin.rotation.lerp(Vector3.ZERO, fall)
+	else:
+		_spin.rotation = _spin.rotation.lerp(Vector3(0.22, 0, -0.78), fall)
 	_tow.rotation = _tow.rotation.lerp(Vector3(-1.25 + 0.5 * bounce, 0, 0.35), fall)
 	_tail.rotation = _tail.rotation.lerp(Vector3(0, -0.46, 0), fall)
 	_tail.scale = Vector3.ONE

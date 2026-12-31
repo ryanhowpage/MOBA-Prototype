@@ -26,7 +26,7 @@ extends Node
 ## 7 (hold): preview the ward's sight at the cursor, cut by walls and
 ##        blocks; let go to place it (uses a charge of your ward-slot item).
 ##        Right-click while holding cancels.
-## 8: use your relic's active (Relay gate relics)
+## 8: use your relic's active (Relay Gate relics)
 ## Ordnance 1 to 4 (5v5; no default keys): start a team buff, paid from the
 ##        team pool first
 ## V (hold) or Alt + left-click (hold and drag): ping wheel at the cursor,

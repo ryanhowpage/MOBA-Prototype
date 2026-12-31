@@ -62,12 +62,18 @@ static func repair_node(canvas: CanvasItem, p: Vector2, lit: bool) -> void:
 		canvas.draw_polyline(pts, Color(RepairNode.PAD_COL, 0.4), 1.0)
 
 
-## Seconds left, under a mark at `p`. Nothing when `left` is unknown (below
-## zero) or longer than COUNT_FROM.
+## The number countdown() shows for `left` seconds, or 0 for none: when `left`
+## is unknown (below zero) or longer than COUNT_FROM.
+static func count_of(left: float) -> int:
+	return ceili(left) if left > 0.0 and left <= COUNT_FROM else 0
+
+
+## Seconds left, under a mark at `p` (count_of).
 static func countdown(canvas: CanvasItem, font: Font, p: Vector2, left: float) -> void:
-	if left <= 0.0 or left > COUNT_FROM:
+	var seconds := count_of(left)
+	if seconds == 0:
 		return
-	var text := str(ceili(left))
+	var text := str(seconds)
 	var at := p + Vector2(-12, 12)
 	canvas.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 24, 9, 3, Color(DarkRelay.VOID, 0.95))
 	canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 24, 9, Color(1, 1, 1, 0.9))

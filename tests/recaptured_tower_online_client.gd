@@ -35,7 +35,7 @@ func finish() -> void:
 
 func _recaptured():
 	for u in Game.units:
-		if is_instance_valid(u) and u is Tower and u.team == net.my_team and u.unit_name == "Recaptured tower":
+		if is_instance_valid(u) and u is Tower and u.team == net.my_team and u.unit_name == "Recaptured Tower":
 			return u
 	return null
 
@@ -67,6 +67,6 @@ func run() -> void:
 	if t == null:
 		return finish()
 	check(t.is_recaptured, "its puppet is flagged is_recaptured")
-	check(t.unit_name == "Recaptured tower" and _lane_towers() == Game.units.filter(func(u): return is_instance_valid(u) and u is Tower and u.team == net.my_team and u.unit_name == "Tower").size(),
+	check(t.unit_name == "Recaptured Tower" and _lane_towers() == Game.units.filter(func(u): return is_instance_valid(u) and u is Tower and u.team == net.my_team and u.unit_name == "Tower").size(),
 		"the top bar counts only lane towers, not the recaptured one (%d)" % _lane_towers())
 	finish()

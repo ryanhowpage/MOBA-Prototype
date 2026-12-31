@@ -42,7 +42,7 @@ func _start() -> void:
 	Game.player._last_pos = Game.player.global_position
 	await _frames(20)
 	await _shot("jungle.png")
-	# The Relay gate in its pit, then a fight in the arena.
+	# The Relay Gate in its pit, then a fight in the arena.
 	var ts: TeamSystems = Game.team_systems
 	Game.match_time = TeamSystems.GATE_FIRST_SPAWN
 	Game.player.global_position = ts._gate_pos() + Vector3(3, 0, 3)

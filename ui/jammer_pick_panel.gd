@@ -224,13 +224,13 @@ func _refresh() -> void:
 	map.hovers = hovers.duplicate()
 	if spectating:
 		map.half_labels = [
-			"%s half" % Game.side_name(0) if map.shown_teams.has(0) else "Hidden from %s" % Game.side_name(1),
-			"%s half" % Game.side_name(1) if map.shown_teams.has(1) else "Hidden from %s" % Game.side_name(0)]
+			"%s Half" % Game.side_name(0) if map.shown_teams.has(0) else "Hidden From %s" % Game.side_name(1),
+			"%s Half" % Game.side_name(1) if map.shown_teams.has(1) else "Hidden From %s" % Game.side_name(0)]
 		_detail.text = "Each team captures the other team's Jammer ring to unlock its Ordnance. Once per match, no respawn."
 	else:
 		map.half_labels = ["", ""]
-		map.half_labels[local_team] = "Your half"
-		map.half_labels[1 - local_team] = "Enemy half"
+		map.half_labels[local_team] = "Your Half"
+		map.half_labels[1 - local_team] = "Enemy Half"
 		_detail.text = "The enemy captures your Jammer's %d m ring to unlock their Ordnance. Once per match, no respawn." % int(map.ring_radius)
 	map.queue_redraw()
 	var key := role * 10 + (fog + 1)
@@ -258,7 +258,7 @@ func _build_side() -> void:
 	if role == Role.SPECTATOR:
 		_build_spectator_side()
 		return
-	_side.add_child(DarkRelay.label("Jammer spots on your half", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
+	_side.add_child(DarkRelay.label("Jammer Spots On Your Half", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for i in spot_names.size():
 		var card := Button.new()
 		card.focus_mode = Control.FOCUS_NONE
@@ -332,7 +332,7 @@ func _build_spectator_side() -> void:
 			sb.set_corner_radius_all(DarkRelay.R_CTL)
 			sb.corner_detail = 1
 			hidden.add_theme_stylebox_override("panel", sb)
-			var l := DarkRelay.label("Hidden while viewing %s's fog" % Game.side_name(fog), 14, VoyagerSelectLayout.DIM)
+			var l := DarkRelay.label("Hidden While Viewing %s's Fog" % Game.side_name(fog), 14, VoyagerSelectLayout.DIM)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
