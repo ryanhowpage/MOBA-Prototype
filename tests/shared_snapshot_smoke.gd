@@ -1,6 +1,6 @@
 extends Node
 ## Run headless with res://tests/shared_snapshot_smoke.tscn. Teammates share one
-## snapshot (DedicatedServer.SentView), plain minions skip the status questions
+## snapshot (DedicatedServer.SentView), plain units skip the status questions
 ## (StatusFx.is_plain) and a player's own data is compared once per send. Each
 ## has to send exactly what working it out separately would.
 
@@ -270,12 +270,36 @@ func _plain_minions() -> void:
 	var minions := Game.units.filter(func(u): return u is Minion)
 	_check(minions.size() >= 3 and minions.all(func(m): return StatusFx.is_plain(m)), "a fresh minion is plain")
 	_carrier(minions[0])
+	_plain(minions, "minion")
+	# Every other kind of unit that is no Voyager: what the map holds, one of each.
+	var kinds := {}
+	for u in Game.units:
+		if not (u is Champion or u is Minion):
+			kinds[u.get_script().resource_path] = u
+	for path in ["relay_beast", "salvage_drone", "scan_probe", "signal_beacon", "ward", "pet", "monster"]:
+		var file := "res://entities/%s.gd" % path
+		if not kinds.has(file):
+			var u: Unit = load(file).new()
+			u.team = Game.TEAM_NEUTRAL
+			get_tree().current_scene.add_child(u)
+			u.set_process(false)
+			kinds[file] = u
+	_check(kinds.size() >= 10, "%d kinds of unit to try" % kinds.size())
+	for file in kinds:
+		_plain([kinds[file]], file.get_file().get_basename())
+	var rest: Array = kinds.values().filter(func(u): return not u is Pet)
+	_check(rest.any(func(u): return u is Tower and StatusFx.is_plain(u)) and rest.any(func(u): return u is Monster and StatusFx.is_plain(u)), "towers and monsters at rest are plain")
+
+
+## The quick row of each unit in `units` is the full one, also after changing
+## any one of its fields.
+func _plain(units: Array, what: String) -> void:
 	var wrong := []
 	var hidden := []
 	var tried := 0
-	for m in minions:
+	for m in units:
 		if DedicatedServer._quantize_row(7, m) != DedicatedServer._full_row(7, m):
-			wrong.append(m.kind)
+			wrong.append(what)
 		for prop in m.get_property_list():
 			var f: String = prop.name
 			if not prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE or not prop.type in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT] or f in ["team", "is_champion"]:
@@ -291,5 +315,5 @@ func _plain_minions() -> void:
 				if StatusFx.is_plain(m) and full[10] != plain[10] and f != "teleport_parity":
 					hidden.append(f)
 			m.set(f, was)
-	_check(tried >= 60, "%d fields change a minion's row" % tried)
-	_check(wrong.is_empty() and hidden.is_empty(), "no status is missed on a minion %s %s" % [wrong, hidden])
+	_check(tried >= 20 * units.size(), "%d fields change the row of a %s" % [tried, what])
+	_check(wrong.is_empty() and hidden.is_empty(), "no status is missed on a %s %s %s" % [what, wrong, hidden])
