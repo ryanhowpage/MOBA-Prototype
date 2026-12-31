@@ -338,7 +338,7 @@ static func edge(parent: Node3D, half := Vector2(Game.MAP_HALF_X, Game.MAP_HALF_
 	# below it, so the ground beside the lane reads as solid floor and the open
 	# sky starts only outside the wall. The lane strip draws on top.
 	SpireLook.deck(parent, half, CORE_X, BASE_PLAZA_RADIUS, LANE_WIDTH * 0.5 if straight_lane else -1.0, frost)
-	SpireLook.rim(parent, half)
+	SpireLook.rim(parent, half, frost != SpireLook.RANGE_FROST_MAP)
 
 
 ## Size of the nebula floor. Bigger than the playable area so the camera

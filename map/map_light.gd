@@ -33,3 +33,14 @@ static func light(shader: Shader, map: String) -> Shader:
 	if Game.presentation and ResourceLoader.exists(path):
 		shader.set_default_texture_parameter("map_light", load(path))
 	return shader
+
+
+## Leaves `m` without a map's light: a deck elsewhere that borrows the map's
+## shaders (the Practice Range, with The Spire's) has none of its walls or lanes.
+static func dark(m: ShaderMaterial) -> void:
+	if _none == null:
+		_none = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+	m.set_shader_parameter("map_light", _none)
+
+
+static var _none: ImageTexture

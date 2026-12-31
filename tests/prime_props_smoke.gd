@@ -87,7 +87,7 @@ func _props(group: Node) -> void:
 			on_way += 1
 	_check(far <= PrimeProps.FLOOR_DEPTH + 0.1, "no piece reaches more than %.2f m from its wall (%.2f)" % [PrimeProps.FLOOR_DEPTH, far])
 	_check(high <= PrimeProps.FLOOR_TALL + 0.1, "pieces away from the wall stay low (%.2f m)" % high)
-	_check(on_way == 0, "none on a lane, in the river or on a camp's pad (%d points)" % on_way)
+	_check(on_way == 0, "none on a lane, in the river, in a brush or on a camp's pad (%d points)" % on_way)
 
 
 func _on_the_way(p: Vector2) -> bool:
@@ -98,5 +98,8 @@ func _on_the_way(p: Vector2) -> bool:
 		return true
 	for c in LAYOUT.minor_camps + LAYOUT.major_camps + LAYOUT.extra_camps:
 		if p.distance_to(c) < 2.4:
+			return true
+	for poly in Game.clouds:
+		if Geometry2D.is_point_in_polygon(p, poly):
 			return true
 	return false

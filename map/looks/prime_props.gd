@@ -8,7 +8,7 @@ extends RefCounted
 ## Pure presentation. Everything hugs a wall: tall pieces stay within
 ## WALL_DEPTH of it and the rest within FLOOR_DEPTH and under FLOOR_TALL, so a
 ## prop never looks like something that blocks walking and never hides a unit.
-## Nothing stands on a lane, in the river or on a camp's pad. Pieces are merged
+## Nothing stands on a lane, in the river, in a brush or on a camp's pad. Pieces are merged
 ## into a few large meshes while the map loads (CHUNK meters square), so they
 ## cost next to nothing to draw. tests/prime_props_smoke.gd checks all of it.
 
@@ -16,9 +16,10 @@ const WALL_DEPTH := 0.42
 const FLOOR_DEPTH := 1.15
 const FLOOR_TALL := 0.62
 const CHUNK := 45.0
-## Clear of a lane's edge and of a camp's middle (m).
+## Clear of a lane's edge, of a camp's middle and of a brush (m).
 const LANE_GAP := 0.35
 const CAMP_GAP := 4.1
+const BRUSH_GAP := 0.9
 ## A wall facing away from the camera more than this hides its own foot.
 const HIDDEN := -0.6
 
@@ -31,11 +32,16 @@ const STEM := Color("8E8398")
 enum { METAL, STONE, GROWTH }
 
 static var _grain: Image
+## The brush outlines, BRUSH_GAP bigger all round.
+static var _brush: Array[PackedVector2Array] = []
 
 
 ## Fills `root` with the props of every block in `drawn` (outlines as drawn).
 static func build(root: Node3D, layout: MapLayout, drawn: Array[PackedVector2Array], metal: Material, stone: Material, growth: Material) -> void:
 	_grain = PrimeLook.GRAIN.get_image()
+	_brush.clear()
+	for poly in Game.clouds:
+		_brush.append_array(Geometry2D.offset_polygon(poly, BRUSH_GAP))
 	var chunks := {}
 	for i in drawn.size():
 		var rng := RandomNumberGenerator.new()
@@ -72,7 +78,7 @@ static func clear(p: Vector2, layout: MapLayout) -> bool:
 	for c: Vector2 in layout.minor_camps + layout.major_camps + layout.extra_camps:
 		if p.distance_to(c) < CAMP_GAP:
 			return false
-	return true
+	return not _brush.any(func(poly: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, poly))
 
 
 ## How wild the floor is at `p`, 0 to 1: the DECK shader's own patches.
