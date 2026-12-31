@@ -277,17 +277,25 @@ def ui_error():
     return mix(a, at(a, 0.11))
 
 
+## Extra takes (<name>_v2.wav ...) of the ones you hear over and over.
+TAKES = {"last_hit_coin": 5, "gold": 3, "ui_click": 3, "ward_place": 2, "ward_destroyed": 2}
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])
     out = os.path.join(root, "audio", "sfx")
     os.makedirs(out, exist_ok=True)
     import build
+    import studio
     owned = build.owned()
     for name, fn in S.items():
         if (only and name not in only) or name in owned:  # kits/ makes that one now
             continue
         write(os.path.join(out, name + ".wav"), fn())
+        for i in range(2, TAKES.get(name, 1) + 1):
+            f = "%s_v%d" % (name, i)
+            write(os.path.join(out, f + ".wav"), studio.vary(studio.rng_for(f), fn(), i))
         print("wrote", name)
 
 

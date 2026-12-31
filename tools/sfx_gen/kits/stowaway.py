@@ -24,7 +24,7 @@ def stab(r, f=2600):
 
 @sound("attacks/stowaway", "attack", 3)
 def attack(r):
-    return room(r, mix(stab(r, 2500 * r.uniform(0.9, 1.12)), cloth(r, 0.14, 0.7) * 0.4), "tight")
+    return room(r, mix(stab(r, 2500 * r.uniform(0.9, 1.12)) * 0.8, cloth(r, 0.14, 0.7) * 0.4, at(knock(r, 1, 330 * r.uniform(0.9, 1.12)), 0.03) * 0.9), "tight")
 
 
 @sound("champions/stowaway_q")

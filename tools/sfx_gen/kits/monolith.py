@@ -42,8 +42,8 @@ def well_hum(r):
 @sound("champions/monolith_w")
 def shell(r):
     # The slab turns edge on, and blocks lock round it.
-    locks = mix(*[at(slab(r, 0.6 + 0.09 * i, 0.4) * (0.6 + 0.1 * i), 0.1 + 0.11 * i) for i in range(4)])
-    return room(r, mix(grind(r, 0.55), locks, at(tone(glide(0.9, 116, 174)) * bell(0.9, 0.5, 1), 0.3) * 0.35), "hangar", 0.14)
+    locks = mix(*[at(slab(r, 0.6 + 0.09 * i, 0.4) * (0.4 + 0.05 * i), 0.1 + 0.11 * i) for i in range(4)])
+    return room(r, mix(grind(r, 0.75) * 1.3, locks, at(tone(glide(1.1, 116, 232)) * bell(1.1, 0.6, 1), 0.2) * 0.9, at(tone(glide(1.1, 175, 349)) * bell(1.1, 0.7, 1), 0.25) * 0.4), "hangar", 0.14)
 
 
 @sound("champions/monolith_w_burst", "land")
