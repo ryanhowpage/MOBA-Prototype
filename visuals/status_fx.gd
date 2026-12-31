@@ -20,6 +20,9 @@ extends Node3D
 ## Every status this draws, in drawing order. Roadmap Voyagers: Causality
 ## Loop replaying Tachyon's attacks (looping), Quasar's full core (fed), and
 ## Solstice's Night and dual stances (night, dual).
+## Set on a unit whose own ability draws what holds it, so the golden stasis
+## shell stays away.
+const OWN_SHELL := &"own_shell"
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
@@ -430,6 +433,8 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 	# A full healing block (Full Eclipse) shows as its own look, not as wounds.
 	if on.has("eclipsed"):
 		on.erase("wounds")
+	if on.has("stasis") and u.has_meta(OWN_SHELL):
+		on.erase("stasis")
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")

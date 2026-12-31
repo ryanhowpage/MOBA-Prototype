@@ -69,6 +69,19 @@ func _exit_tree() -> void:
 		Game.invalidate_walk_obstacles()
 
 
+## True while the floor of this zone moves `_u` about by itself, so a client
+## must not walk ahead of the server on it. Also asked on clients.
+func unsteady(_u) -> bool:
+	return false
+
+
+static func shifts(u) -> bool:
+	for z in active:
+		if z.unsteady(u):
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	if Game.paused:
 		return

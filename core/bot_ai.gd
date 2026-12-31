@@ -1878,8 +1878,9 @@ const NO_LAST_HIT_KINDS := ["arc_turret", "flare_aura", "lock_point", "paint", "
 
 
 func _farm_damage_spell(a: AbilityData) -> bool:
+	var kind := a.farm_kind()
 	return not a.is_ultimate() and a.damage > 0.0 \
-		and (a.kind in ["skillshot", "area", "field"] or (a.kind in FARM_KINDS and not a.kind in NO_LAST_HIT_KINDS)) \
+		and (kind in ["skillshot", "area", "field"] or (kind in FARM_KINDS and not kind in NO_LAST_HIT_KINDS)) \
 		and a.cooldown <= tune.ability_last_hit_max_cd and a.charges == 1 and not a.is_charged() and not a.is_burst() \
 		and not a.is_mobility() and not a.recast_moves_caster() and a.self_shield <= 0.0 and a.pass_heal <= 0.0 \
 		and a.stun_duration <= 0.0 and a.root_duration <= 0.0 and a.silence_duration <= 0.0 and a.taunt_duration <= 0.0 \
@@ -1939,25 +1940,26 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 		for a in options:
 			if champ.mana - a.mana_cost < reserve or not _wave_in_range(a, m, dist):
 				continue
+			var kind := a.farm_kind()
 			var landing := a.delay
 			var damage := AbilityRunner.scaled_damage(champ, a)
-			if a.kind == "skillshot":
+			if kind == "skillshot":
 				if a.speed <= 0.0:
 					continue
 				landing = a.projectile_windup + maxf(0.0, dist - m.radius - a.width * 0.5) / a.speed
-			elif a.kind == "bounce_signal":
+			elif kind == "bounce_signal":
 				landing = dist / maxf(a.speed, 0.1)
-			elif a.kind == "pet_leap" and champ.pet_up():
+			elif kind == "pet_leap" and champ.pet_up():
 				# The pet crouches, then leaps from where it stands.
 				landing += Game.flat_dist(champ.pet.global_position, m.global_position) / Pet.LEAP_SPEED
-			elif a.kind == "field":
+			elif kind == "field":
 				damage *= FieldEffect.TICK
 			if hits == null:
 				hits = _allied_attacks(m, attackers) if tune.last_hit_lookahead else []
 			var left := _predicted_hp(m, landing, hits)
 			if left <= 0.0 or left > champ.damage_after_resist(damage, m, a.damage_type_id()):
 				continue
-			if _in_enemy_tower_range(m.global_position, m.radius) or (a.kind == "skillshot" and _shot_blocked(m, a, foes)):
+			if _in_enemy_tower_range(m.global_position, m.radius) or (kind == "skillshot" and _shot_blocked(m, a, foes)):
 				continue
 			var rank := 2 if m.kind == "cannon" else (1 if m.kind == "caster" else 0)
 			if tune.last_hit_lookahead and _predicted_hp(m, _attack_lands_in(m), hits) <= 0.0:
@@ -5790,13 +5792,14 @@ func _farms(a: AbilityData) -> bool:
 
 ## True if `a`, aimed at `m` from `dist` meters away, would hit it.
 func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
-	if a.kind == "skillshot":
+	var kind := a.farm_kind()
+	if kind == "skillshot":
 		return dist <= a.cast_range
-	if a.kind in ["area", "field"]:
+	if kind in ["area", "field"]:
 		return dist <= (a.radius + m.radius - 0.2 if a.cast_range <= 0.0 else a.cast_range + a.radius * 0.5)
-	if not a.kind in FARM_KINDS:
+	if not kind in FARM_KINDS:
 		return false
-	match a.kind:
+	match kind:
 		"flare_aura":
 			return dist <= a.radius + m.radius - 0.2
 		"planet_align":
@@ -5815,7 +5818,7 @@ func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
 
 
 func _wave_point(a: AbilityData, m) -> Vector3:
-	return champ.global_position if a.cast_range <= 0.0 and a.kind != "skillshot" else m.global_position
+	return champ.global_position if a.cast_range <= 0.0 and a.farm_kind() != "skillshot" else m.global_position
 
 
 ## An ability that damages waves (never an ultimate, dash or charge)
