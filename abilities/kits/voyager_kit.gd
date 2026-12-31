@@ -415,6 +415,14 @@ func bot_urgent(_ai) -> bool:
 	return false
 
 
+## Enemy Voyagers the bot can see and hit within `r` of it, nearest first.
+func bot_foes(ai, r: float) -> Array:
+	var out: Array = ai._visible_enemies().filter(func(u) -> bool:
+		return u.is_champion and u.alive and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= r + u.radius)
+	out.sort_custom(func(x, y) -> bool: return Game.flat_dist(c.global_position, x.global_position) < Game.flat_dist(c.global_position, y.global_position))
+	return out
+
+
 ## True makes the bot keep `key` for later when it is about to cast it at
 ## `ai.enemy` by the ability's built-in kind.
 func bot_holds(_key: String, _ai) -> bool:
