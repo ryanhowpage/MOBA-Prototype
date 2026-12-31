@@ -104,6 +104,13 @@ func _make(kind: String) -> Array:
 		"cold":
 			_voyager("rime", _me.team).kit.chill(_foe, 1)
 			return [_foe, 1]
+		"static":
+			_voyager("ion", _me.team).kit.charge(_foe, 3)
+			return [_foe, 3]
+		"spark":
+			var ion := _voyager("ion", _me.team)
+			ion.kit.give_spark(_foe, ion.abilities.W)
+			return [_foe, 1]
 		"overlay":
 			_foe.set_meta("target_overlay", {_me.get_instance_id(): {"team": _me.team, "end_time": far, "amp": 0.1}})
 			return [_foe, 1]

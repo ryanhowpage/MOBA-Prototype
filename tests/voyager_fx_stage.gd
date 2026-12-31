@@ -176,6 +176,16 @@ func _own_passive(p: Champion, enemy: Champion) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(p.global_position + Vector3(1.5, 0, 0.5))
 			Game.emit_fx("passive", p, null, {"effect": "accrete"})
+		"kit":
+			if p.kit is IonKit:
+				# Three charges and a spark, the fourth, then the stun.
+				p.kit.charge(enemy, 3)
+				p.kit.give_spark(enemy, p.abilities["W"])
+				get_tree().create_timer(0.5).timeout.connect(func() -> void: p.kit.charge(enemy, 1))
+				get_tree().create_timer(1.0).timeout.connect(func() -> void: AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"]))
+			elif p.kit is RimeKit:
+				for i in 3:
+					get_tree().create_timer(0.02 + 0.4 * i).timeout.connect(func() -> void: p.kit.chill(enemy, 1))
 
 
 func _film(id: String) -> void:
@@ -301,7 +311,7 @@ func _film(id: String) -> void:
 			# An aura passive helps an ally, the rest go off on an enemy.
 			if stance == "night":
 				p.swap_stance()
-			elif id != "epoch":
+			elif id != "epoch" and p.data.passive.effect != "kit":
 				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 			_own_passive(p, enemy)
 			if p.data.passive.effect == "spellblade":
