@@ -1490,7 +1490,8 @@ func play_net_event(ev: Dictionary) -> void:
 			return
 		if _heard(target):
 			var quieter := -6.0 if ev.get("st") == "lane" else 0.0
-			if ev.e in ["hit", "hit_champion"]:
+			# A target already gone (a decoy's last hit) keeps the event's plain sound.
+			if ev.e in ["hit", "hit_champion"] and is_instance_valid(target):
 				play_hit(target, event_pos, quieter)
 			else:
 				play_at(ev.e, event_pos, quieter)

@@ -103,6 +103,9 @@ func _hits() -> void:
 	_check(Audio.hit_sound(w) == "minions/walker_hit", "and so has the Siege Walker")
 	w.free()
 	_check(Audio.hit_sound(null) == "hit", "a target already gone falls back to the plain hit")
+	_heard.clear()
+	Audio.play_net_event({"e": "hit_champion", "unit": null, "x": foe.global_position.x, "z": foe.global_position.z})
+	_check(_heard == ["hit_champion"], "online, a Voyager already gone still sounds like a Voyager %s" % [_heard])
 
 
 func _landings() -> void:
