@@ -4504,6 +4504,9 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if shark != null and amount > 0.0:
+		shark.combat(self, target)
+		shark.hit_landed(self, target)
 	if amount > 0.0 and TorqueKit.owns(self):
 		spin_combat_at = Game.match_time
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
@@ -5491,6 +5494,8 @@ func veil(seconds: float) -> void:
 ## Lethal damage on this champion: an allied Mirage's Shimmer may save it.
 func _on_lethal(killer) -> bool:
 	if kit != null and kit.survive(killer):
+		return true
+	if KitZone.saved(self, killer):
 		return true
 	for u in Game.voyagers:
 		if is_instance_valid(u) and u.team == team and u.has_method("try_shimmer_save") \

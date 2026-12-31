@@ -312,7 +312,7 @@ func _think_common() -> bool:
 	# Heals, shields and buffs on allies come before everything else that
 	# moves it (retreating, pings, objective calls, pushes), so a bot keeps
 	# its team alive in the fights those lead to, not only while laning.
-	if _support_delay <= 0.0 and not champ.at_fountain() and _try_support():
+	if _support_delay <= 0.0 and not champ.at_fountain() and ((champ.kit != null and champ.kit.bot_support(self)) or _try_support()):
 		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
 		note = "support"
 		return true
@@ -2274,12 +2274,27 @@ func _needs_retreat(hp_ratio: float) -> bool:
 func _try_disengage(hp_ratio: float) -> bool:
 	if not _needs_retreat(hp_ratio) or champ.at_fountain():
 		return false
-	if _recovering:
+	var shelter := KitZone.shelter_for(champ)
+	if shelter != null:
+		note = "shelter"
+		_hold_shelter(shelter)
+	elif _recovering:
 		_recall_when_clear()
 	else:
 		note = "retreat"
 		_retreat()
 	return true
+
+
+## Hurt, but standing in something that heals it: stay well inside and hit back
+## at whoever comes into reach.
+func _hold_shelter(zone: KitZone) -> void:
+	if _enemy_valid() and champ.in_attack_range(enemy):
+		champ.order_attack(enemy)
+	elif Game.flat_dist(champ.global_position, zone.global_position) > zone.radius * 0.6:
+		champ.order_move(zone.global_position)
+	else:
+		champ.stop()
 
 
 ## Use the same safety check for healing, shopping and objective recalls.

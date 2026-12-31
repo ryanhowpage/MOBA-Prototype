@@ -1137,6 +1137,10 @@ func _clear(u) -> void:
 func _set_status(u, id: String, on: bool) -> void:
 	var t := 3.0 if on else 0.0
 	match id:
+		"frightened":
+			u.fright_time = t
+		"asleep":
+			u.sleep_time = t
 		"steam_mantle":
 			if on and u.geyser == null:
 				u.geyser = GeyserKit.new()
