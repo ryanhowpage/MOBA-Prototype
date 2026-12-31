@@ -18,6 +18,9 @@ const GLIDE := 12.0
 const NAME_FADE := 8.0
 ## Free pixels a hidden name needs around it before it comes back.
 const NAME_ROOM := 6.0
+## Meters a line of plate text stands. A billboard label's own box is no help:
+## it is as tall as the text is wide.
+const TEXT_HEIGHT := 0.22
 
 ## Where Voyagers' bars, names and bodies are on screen this frame, so minion
 ## health bars can step back behind them (Minion._behind_voyager).
@@ -50,9 +53,8 @@ static func bar_rect(u, cam: Camera3D):
 	var bottom := 0.28 * k * ppm
 	var cd: Label3D = u._cd_label if u is Champion else null
 	if cd != null and cd.text != "":
-		var size: Vector3 = cd.get_aabb().size * u.plate_scale * ppm
-		w = maxf(w, size.x)
-		bottom = Champion.CD_DROP * u.plate_scale * up + size.y * 0.5
+		w = maxf(w, cd.get_aabb().size.x * u.plate_scale * ppm)
+		bottom = (Champion.CD_DROP * up + TEXT_HEIGHT * 0.5 * ppm) * u.plate_scale
 	return [Rect2(s0.x - w * 0.5, s0.y - top, w, top + bottom), up]
 
 
@@ -63,8 +65,8 @@ static func _name_rect(u, cam: Camera3D, up: float, lift: float) -> Rect2:
 	var ppm := s0.distance_to(cam.unproject_position(c + cam.global_basis.y))
 	var size: Vector3 = name_label(u).get_aabb().size * u.plate_scale * ppm
 	var mid: float = s0.y - Champion.NAME_RISE * u.plate_scale * up - lift
-	# The letters are lower than the label's box.
-	return Rect2(s0.x - size.x * 0.5, mid - size.y * 0.3, size.x, size.y * 0.6)
+	var high: float = TEXT_HEIGHT * u.plate_scale * ppm
+	return Rect2(s0.x - size.x * 0.5, mid - high * 0.5, size.x, high)
 
 
 ## Once a frame: sets every plate's lift and which names show.

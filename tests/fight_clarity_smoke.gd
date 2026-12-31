@@ -91,6 +91,9 @@ func _marks(u) -> int:
 
 
 func _crowd(me: Champion, foe: Champion) -> void:
+	# Gaps are in pixels, so this needs a real screen (headless starts tiny).
+	get_tree().root.size = Vector2i(1600, 900)
+	await _frames(2)
 	var cam := get_viewport().get_camera_3d()
 	var mates := []
 	for u in Game.voyagers:
@@ -117,16 +120,21 @@ func _crowd(me: Champion, foe: Champion) -> void:
 		for j in i:
 			clear = clear and not bars[i].intersects(bars[j])
 	_check(clear, "no two bars overlap, a copy's included")
+	var top := 0
+	for i in bars.size():
+		if bars[i].position.y < bars[top].position.y:
+			top = i
+	_check(all[top].plate_name_on, "the bar on top keeps its name")
 	_check(all.any(func(u) -> bool: return not u.plate_name_on and PlateStack.name_label(u).modulate.a == 0.0), "names without room are hidden")
-	copy.queue_free()
+	copy.free()
+	all.pop_back()
 	for i in 3:
 		all[i + 1].global_position = spot + Vector3(200, 0, 40 * (i + 1))
 	for i in 60:
 		PlateStack.step(get_viewport(), 0.05)
 	_check(me.plate_name_on and me._name_label.modulate.a == 1.0, "and come back when there is room")
 	for u in all:
-		if is_instance_valid(u):
-			u.set_process(true)
+		u.set_process(true)
 	var turret := TrussBuild.new()
 	turret.configure(me.team, "turret", 100.0)
 	_check(turret.cc_immune_time > 0.0 and not StatusFx.active(turret).has("immune"), "a Truss turret shows no immunity")
