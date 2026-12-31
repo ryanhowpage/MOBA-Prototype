@@ -157,6 +157,8 @@ var obstacles := PackedVector3Array():
 ## near it. Units wider than ROCK_GRID_REACH test every rock.
 var _rock_grid: ShapeGrid = null
 var _walk_circles := PackedVector3Array()
+## Where the walls Voyagers raise (Blast Wall, solid kit zones) begin in it.
+var _raised_from := 0
 var walk_obstacle_version := 0
 var _circle_version := -1
 # A one-metre cell, including its corners, fits within 0.708 m of its
@@ -200,9 +202,12 @@ func _refresh_walk_circles() -> void:
 			continue
 		var pos: Vector3 = jammer.position
 		_walk_circles.append(Vector3(pos.x, pos.z, jammer.FOOTPRINT))
-	# Truss's Blast Wall blocks walking for everyone while it stands.
+	# A raised wall blocks walking for everyone while it stands. These stay last.
+	_raised_from = _walk_circles.size()
 	if not Construct.barriers.is_empty():
 		_walk_circles.append_array(Construct.blast_circles())
+	if not KitZone.active.is_empty():
+		_walk_circles.append_array(KitZone.solid_circles())
 	_walk = null
 	if _walk_native != null and (walls == null or walls.get("native") != null):
 		_walk_native.set_world(_walk_circles, obstacles.size(), map_bounds, arena_rect,
