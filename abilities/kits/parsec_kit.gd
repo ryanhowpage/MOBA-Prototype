@@ -17,11 +17,11 @@ func pay(a: AbilityData) -> void:
 		"Q":
 			_ram = true
 		"E":
-			_held = held()
+			_held = provoked()
 
 
 ## Everyone who is taunted by him and stands within reach of a Hop.
-func held() -> Array:
+func provoked() -> Array:
 	var reach := num("E", "drag_radius")
 	return Game.units.filter(func(u): return is_instance_valid(u) and u.alive and u.team != c.team and u.is_taunted() and u.taunt_by == c \
 			and Game.flat_dist(u.global_position, c.global_position) <= reach + u.radius)
@@ -106,7 +106,7 @@ func bot_urgent(ai) -> bool:
 
 ## Drags whoever Provoke holds back toward his own side.
 func bot(ai, _hp_ratio: float) -> bool:
-	if not c.can_cast("E") or c.dashing or not held().any(func(u): return u.is_champion):
+	if not c.can_cast("E") or c.dashing or not provoked().any(func(u): return u.is_champion):
 		return false
 	var home := c.spawn_point
 	for u in Game.voyagers:

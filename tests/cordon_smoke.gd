@@ -264,5 +264,5 @@ func test_bot() -> void:
 	run(STEP)
 	var z: KitZone = zones("ring")[0]
 	check(z.holds(ally) and z.holds(c) and not z.holds(foe), "with them inside and the enemy outside")
-	check(BotAI._kit_farms(c.abilities.Q), "it farms with Drag Line")
+	check(c.abilities.Q.farm_kind() == "skillshot", "it farms with Drag Line")
 	ai.queue_free()

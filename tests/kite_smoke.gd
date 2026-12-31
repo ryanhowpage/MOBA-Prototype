@@ -224,5 +224,5 @@ func test_bot() -> void:
 	fresh(FAR, Vector3(7, 0, 0))
 	foe.hp = 700.0
 	check(c.kit._bot_boost(ai) and zones("thrust")[0].dir.x > 0.9, "and toward a fight it is winning")
-	check(BotAI._kit_farms(c.abilities.Q), "it farms with Drone Volley")
+	check(c.abilities.Q.farm_kind() == "skillshot", "it farms with Drone Volley")
 	ai.queue_free()

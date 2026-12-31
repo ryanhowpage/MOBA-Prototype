@@ -231,5 +231,5 @@ func test_bot() -> void:
 	for k in diver.cooldowns:
 		diver.cooldowns[k] = 5.0
 	check(not CrucibleKit._can_dash(diver), "with the dash used up they are not")
-	check(BotAI._kit_farms(c.abilities.Q), "it farms with Ladle Sweep")
+	check(c.abilities.Q.farm_kind() == "skillshot", "it farms with Ladle Sweep")
 	ai.queue_free()

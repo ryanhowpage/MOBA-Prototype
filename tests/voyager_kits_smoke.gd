@@ -184,7 +184,7 @@ func _ready() -> void:
 	Game.world = self
 	VoyagerKit._scripts["kit_probe"] = ProbeKit
 	c = voyager("kit_probe", Game.TEAM_BLUE, Vector3.ZERO)
-	ally = voyager("glass", Game.TEAM_BLUE, Vector3(-4, 0, 0))
+	ally = voyager("vela", Game.TEAM_BLUE, Vector3(-4, 0, 0))
 	foe = voyager("glass", Game.TEAM_RED, Vector3(4, 0, 0))
 	for k in c.ability_order:
 		c.ranks[k] = 2
