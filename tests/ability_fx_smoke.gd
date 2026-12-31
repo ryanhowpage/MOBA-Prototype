@@ -669,6 +669,9 @@ func _test_prepared() -> void:
 	ShaderWarm.shared(stage)
 	for d in ChampionSelect.find_champions():
 		ShaderWarm.voyager(stage, d.resource_path.get_file().get_basename())
+	var skins := VoyagerSkins.catalog().keys()
+	for id in skins:
+		ShaderWarm.skin(stage, id)
 	var drawn := {}
 	var exact := true
 	for mi: MeshInstance3D in stage.get_children():
@@ -678,6 +681,9 @@ func _test_prepared() -> void:
 				mi.mesh.surface_get_primitive_type(0) == Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	_check(exact, "a prepared shader's mesh has the vertex data its row names")
 	var missing := _looks.keys().filter(func(path): return not drawn.has(path))
+	var unused := Array(ResourceLoader.list_directory(ShaderWarm.SKINS)).filter(func(file):
+		return file.get_extension() == "gdshader" and not drawn.has(ShaderWarm.SKINS + file))
+	_check(unused.is_empty(), "every skin's own effect shader is prepared for a skin that draws it %s" % [unused])
 	_check(_looks.size() > 80 and missing.is_empty(), "the loading screen prepares every effect shader seen (%d; missing %s)" % [_looks.size(), missing])
 	_check(not ShaderWarm.covers(ShaderWarm.DIR + "fx_swing.gdshader", Mesh.ARRAY_FORMAT_VERTEX), "a shader on another kind of mesh is noticed")
 	_check(_unprepared.is_empty(), "on the kind of mesh each was drawn on (a new one needs a row in ShaderWarm) %s" % [_unprepared.keys()])
