@@ -33,8 +33,8 @@ func _start() -> void:
 	Game.eliminate_team(Game.TEAM_RED, Game.TEAM_BLUE)
 	_check(Scoreboard.respawn_label(Game.TEAM_RED, 4.2) == "Eliminated", "Tab shows an eliminated Voyager has no respawn")
 	_check(Scoreboard.respawn_label(Game.TEAM_RED, 0.0, "s") == "Eliminated", "follow panel keeps the eliminated label at zero")
-	_check(Scoreboard.respawn_label(Game.TEAM_GREEN, 4.2) == "respawn 5", "Tab keeps the surviving team's countdown")
-	_check(Scoreboard.respawn_label(Game.TEAM_GREEN, 4.2, "s") == "respawn 5s", "follow panel keeps the surviving team's countdown")
+	_check(Scoreboard.respawn_label(Game.TEAM_GREEN, 4.2) == "Respawn 5", "Tab keeps the surviving team's countdown")
+	_check(Scoreboard.respawn_label(Game.TEAM_GREEN, 4.2, "s") == "Respawn 5s", "follow panel keeps the surviving team's countdown")
 	_finish()
 
 

@@ -10,11 +10,11 @@ extends RefCounted
 const COLORS: Array[Color] = [Color("C08A12"), Color("8069E0"), Color("17A08A"), Color("E0662B"), Color("C95BB5"), Color("7D8AA5")]
 ## What the card calls each source.
 const NAMES := {
-	"minion": "Minions", "structure": "Towers and gates", "ruin": "Recaptured towers", "camp": "Jungle camps",
-	"kill": "Voyager kills", "bounty": "Bounties", "assist": "Assists", "drone": "Salvage drones",
+	"minion": "Minions", "structure": "Towers And Gates", "ruin": "Recaptured Towers", "camp": "Jungle Camps",
+	"kill": "Voyager Kills", "bounty": "Bounties", "assist": "Assists", "drone": "Salvage Drones",
 	"hauler": "Salvage Hauler", "jammer": "Jammers", "leviathan": "Relay Leviathan", "siege_walker": "Siege Walkers",
-	"reactor": "The Reactor", "elimination": "Teams knocked out", "passive": "Passive income", "item": "Items",
-	"ability": "Own passive", "ward": "Wards", "pet": "Pets", "bond": "Bonds", "reactor_page": "Reactor Modules", "other": "Other",
+	"reactor": "The Reactor", "elimination": "Teams Knocked Out", "passive": "Passive Income", "item": "Items",
+	"ability": "Own Passive", "ward": "Wards", "pet": "Pets", "bond": "Bonds", "reactor_page": "Reactor Modules", "other": "Other",
 }
 ## The Gold tab's columns: the total, the bar, then one per group.
 const GOLD_X := 232.0
@@ -95,7 +95,7 @@ static func draw_table(screen: PostGameScreen, font: Font, y: float) -> void:
 				team[i] += per_row[r.id][i]
 		var title := PostGameScreen.team_name(t)
 		screen._text(caps, Vector2(20, y + 21), title, DarkRelay.FS_BODY, Game.team_color(t).lightened(0.3))
-		screen._text(font, Vector2(36 + PostGameScreen._text_w(caps, title, DarkRelay.FS_BODY), y + 21), "%s gold" % PostGameScreen.fmt(gold), 12, DarkRelay.TEXT_2)
+		screen._text(font, Vector2(36 + PostGameScreen._text_w(caps, title, DarkRelay.FS_BODY), y + 21), "%s Gold" % PostGameScreen.fmt(gold), 12, DarkRelay.TEXT_2)
 		for i in team.size():
 			screen._text(font, Vector2(GROUPS_X + i * GROUP_W, y + 21), "%d%%" % roundi(100.0 * team[i] / maxf(1.0, MatchStats._sum(team))), 12, DarkRelay.TEXT_2, right, GROUP_W)
 		y += PostGameScreen.TEAM_H

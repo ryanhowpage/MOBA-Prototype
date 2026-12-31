@@ -80,8 +80,8 @@ func _lead(gold: Array) -> Array:
 	order.sort_custom(func(a: int, b: int) -> bool: return gold[a] > gold[b])
 	var ahead: int = gold[order[0]] - gold[order[1]]
 	if ahead < Scoreboard.EVEN_GOLD:
-		return ["Gold even", DarkRelay.TEXT_2]
-	return ["+%s gold" % Scoreboard.fmt_gold(ahead), Game.team_color(order[0]).lightened(0.25)]
+		return ["Gold Even", DarkRelay.TEXT_2]
+	return ["+%s Gold" % Scoreboard.fmt_gold(ahead), Game.team_color(order[0]).lightened(0.25)]
 
 
 ## One team: its color on the outer edge, the name and series squares, and its

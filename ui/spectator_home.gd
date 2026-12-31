@@ -342,11 +342,11 @@ func _show_obs() -> void:
 	_obs_set_up.visible = _obs.on
 	_obs_set_up.disabled = not _obs.ready_to_switch or _obs.setting_up
 	_casters.visible = _obs.on and _obs.has_cameras
-	_ready_obs.show_state(_obs.on and _obs.ready_to_switch, "Linked, showing %s" % _obs.short_state() if _obs.on and _obs.ready_to_switch \
-			else _obs.note if _obs.on else "Not linked")
+	_ready_obs.show_state(_obs.on and _obs.ready_to_switch, "Linked, Showing %s" % _obs.short_state() if _obs.on and _obs.ready_to_switch \
+			else _obs.note if _obs.on else "Not Linked")
 	var on_camera := range(_obs.webcams.size()).filter(func(i: int) -> bool: return _obs.webcams[i] != "")
-	_ready_cams.show_state(_casters.visible and not on_camera.is_empty(), "OBS isn't linked" if not _obs.on \
-			else "None picked" if on_camera.is_empty() or not _casters.visible \
+	_ready_cams.show_state(_casters.visible and not on_camera.is_empty(), "OBS Isn't Linked" if not _obs.on \
+			else "None Picked" if on_camera.is_empty() or not _casters.visible \
 			else ", ".join(on_camera.map(func(i: int) -> String: return _obs.casters[i] if _obs.casters[i] != "" else "Caster %d" % (i + 1))))
 	for i in _names.size():
 		# The app can change them too; never under the caster's cursor.
@@ -560,10 +560,10 @@ func show_matches(list: Variant) -> void:
 		watch.set_meta("ready", fits)
 		if fits:
 			DarkRelay.make_primary(watch)
-		var caption := "%s · %s · %d of %d players" % [MatchSetup.map_title(str(m.map)),
+		var caption := "%s · %s · %d Of %d Players" % [MatchSetup.map_title(str(m.map)),
 			MatchSetup.size_label(clampi(int(m.team_size), 1, 5), str(m.map)), int(m.players), int(m.max_players)]
 		if m.get("event_match", "") == RankedMatch.UNRANKED:
-			caption += " · Queue match, shown 3 minutes late"
+			caption += " · Queue Match, Shown 3 Minutes Late"
 		_matches.add_child(_row(str(m.map), DarkRelay.title_label(str(m.name).left(48), DarkRelay.FS_SUB), caption,
 			PHASES.get(phase, ""), watch, null, phase == DedicatedServer.PHASE_MATCH))
 
@@ -770,9 +770,9 @@ func _replay_row(r: Dictionary) -> Control:
 	elif old:
 		caption += " · Recorded on patch %s, too old for this version" % str(about.get("build", "?"))
 	elif int(about.get("winner", -1)) >= 0:
-		caption += " · %s won %s" % [_team(about, int(about.winner)), _score(about)]
+		caption += " · %s Won %s" % [_team(about, int(about.winner)), _score(about)]
 	elif about.has("winner"):
-		caption += " · Stopped before the end"
+		caption += " · Stopped Before The End"
 	if float(about.get("seconds", 0.0)) > 0.0:
 		words = "%d:%02d" % [int(about.seconds) / 60, int(about.seconds) % 60]
 	button.set_meta("ready", not old and not (r.about is Dictionary and about.is_empty()))
@@ -803,7 +803,7 @@ func _score(about: Dictionary) -> String:
 	if int(about.winner) >= kills.size():
 		return ""
 	var first = kills.pop_at(int(about.winner))
-	return " to ".join(([first] + kills).map(func(n) -> String: return str(int(n))))
+	return " To ".join(([first] + kills).map(func(n) -> String: return str(int(n))))
 
 
 ## A replay's UTC stamp ("2026-12-23T21-44-31") as local time: "Dec 23, 4:44 PM".

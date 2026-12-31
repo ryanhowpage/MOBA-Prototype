@@ -66,7 +66,7 @@ func _captain(watch: bool) -> void:
 	var l := _net.lobby
 	_check(l.map == "prime" and l.team_size == 5 and l.comp.draft == "standard" and l.comp.team_names == ["Alpha Pilot", "Bravo Pilot", ""], "the draft sets the map, size and team names")
 	await _frames(3)
-	_check(_says("Captain Draft Loaded") and _says("Alpha Pilot vs Bravo Pilot  ·  Game 1 Of 5  ·  Bravo Pilot leads 1-0") and _says("There is no second draft."), "the lobby says what it is")
+	_check(_says("Captain Draft Loaded") and _says("Alpha Pilot vs Bravo Pilot  ·  Game 1 Of 5  ·  Bravo Pilot Leads 1-0") and _says("There is no second draft."), "the lobby says what it is")
 	_check(_says("Alpha Pilot's Team") and _says("Coil") and _says("Bulkhead") and _button("Remove Draft") != null and not _says("Team Size"), "every seat shows its Voyager, and the settings are gone")
 	if watch:
 		_check(l.spectator and _says("Press Watch Bots when everyone is here to watch."), "we watch")

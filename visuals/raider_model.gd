@@ -1,6 +1,6 @@
 class_name RaiderModel
 extends RefCounted
-## The Raider pack's creature (model id "raider"): a lean, hunched bipedal
+## The Raider Pack's creature (model id "raider"): a lean, hunched bipedal
 ## scavenger robot in a tattered plate cloak, a hot ember-orange slit visor,
 ## a jagged scrap cleaver on its right arm and a hook claw on its left. The
 ## captain (the camp's lead) is broader, with spiked pauldrons, a horned

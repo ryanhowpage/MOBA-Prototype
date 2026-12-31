@@ -64,6 +64,9 @@ var _core: MeshInstance3D = null
 var _lights: Array[StandardMaterial3D] = []
 var _motes: CPUParticles3D = null
 var _label: Label3D = null
+## The words step back while Voyagers fight at the objective: its ring and
+## light already show who holds it.
+var _label_fade := RingFade.new()
 ## Beacon look: the light beam that shines in the holder's color while it is held.
 var _beam: MeshInstance3D = null
 var _beam_mat: StandardMaterial3D = null
@@ -84,6 +87,12 @@ func _ready() -> void:
 	if Game.presentation:
 		_build_visuals()
 		_refresh_visuals()
+
+
+## Presentation only: fades the words while Voyagers fight here.
+func _process(delta: float) -> void:
+	if _label != null:
+		_label_fade.step(_label, rules.radius if rules != null else 6.0, delta)
 
 
 # ------------------------------------------------------------ simulation
@@ -257,18 +266,18 @@ func status_text() -> String:
 	var name := rules.display_name if rules != null else "Reactor"
 	match state:
 		"closed":
-			return "%s\nopens at %s" % [name, _clock(opens_at)]
+			return "%s\nOpens At %s" % [name, _clock(opens_at)]
 		"reforming":
-			return "%s\nrecharges in %d s" % [name, ceili(opens_in())]
+			return "%s\nRecharges In %d s" % [name, ceili(opens_in())]
 	if present.size() >= 2:
-		return "%s contested" % name
+		return "%s Contested" % name
 	var lead := -1
 	for t in Game.teams():
 		if charge[t] > 0.0 and (lead < 0 or charge[t] > charge[lead]):
 			lead = t
 	if lead >= 0:
 		return "%s %s %d%%" % [name, Game.team_name(lead).to_lower(), floori(100.0 * charge[lead] / rules.capture_seconds)]
-	return "%s ready\nstand in the ring to capture" % name
+	return "%s Ready\nStand In The Ring To Capture" % name
 
 
 ## "at mid-lane", or "on Blue's side" from a team's spot (`at`, see `site`).
@@ -351,13 +360,14 @@ func _build_visuals() -> void:
 	else:
 		_motes = PropLook.motes(self, DarkRelay.NEBULA, {"pos": Vector3(0, 0.8, 0), "ring": [0.4, 0.8], "amount": 12, "speed": 0.6, "life": 2.4, "size": 0.1})
 	_label = Label3D.new()
-	_label.font_size = 64
-	_label.outline_size = 10
+	_label.font_size = 42
+	_label.outline_size = 8
 	_label.pixel_size = 0.01
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	_label.position.y = 6.4 if beacon else 4.2
 	add_child(_label)
+	_label_fade.faint = 0.6
 
 
 ## The Beacon's motes and the light beam that climbs from its crystal in the

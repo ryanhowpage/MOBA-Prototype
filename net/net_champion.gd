@@ -949,7 +949,7 @@ func order_team_buff(index: int, point := Vector3.INF, lane_index := -1) -> void
 func order_relic_active() -> String:
 	var why := ""
 	if relic == null:
-		why = "No relic yet: win one at the Relay gate"
+		why = "No relic yet: win one at the Relay Gate"
 	elif not relic.active:
 		why = "%s is passive" % relic.display_name
 	elif relic_ready_at > Game.match_time:

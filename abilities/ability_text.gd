@@ -16,7 +16,7 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 	var lines := PackedStringArray()
 	var head := "[%s] %s" % [a.key, a.display_name]
 	if a.key == "R":
-		head += "  (ultimate)"
+		head += "  (Ultimate)"
 	lines.append(head)
 	var learned: AbilityData = null
 	if champ != null and champ.get("abilities") is Dictionary:

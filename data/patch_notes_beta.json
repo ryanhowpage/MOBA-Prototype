@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-31","title":"Better swings and deaths, and cleaner visuals: full melee swings, bodies that rest on the floor, true after-images, clearer warnings, and less work for your graphics card","notes":[
+		{"date":"2026-12-31","title":"Better swings and deaths, steadier health bars and cleaner visuals: full melee swings, bodies that rest on the floor, true after-images, clearer warnings and healing circles, sharper menus, Title Case labels, and a game that runs lighter","notes":[
 			"Melee Voyagers now swing their weapon into the hit. It used to jump from the wind-up to the hit in a single frame. Attack speed and damage timing are the same.",
 			"Fallen Voyagers now rest on the floor instead of sinking into it. Skins that bury themselves or melt away still do.",
 			"Voyagers who fall while walking, attacking or casting now go down from the pose they were in, without snapping upright first.",
@@ -13,6 +13,11 @@
 			"Photon: the ultimate's warning is now a light strip that fills as it charges, with edges in the team's color, instead of a solid white slab.",
 			"Mender Pylon: its circle now has a green healing edge instead of the orange edge that means damage.",
 			"Mirror Plate: its glow no longer ends in a square edge.",
+			"Health bars stay close to their Voyagers when a fight bunches up. Only the bars stack now, and a name hides while there is no room for it.",
+			"Your own health bar never moves. The others make room for it.",
+			"The health bars and names of decoys and afterimages now make room in a crowd exactly like a real Voyager's.",
+			"Immunity to crowd control now shows as a violet hoop around the body instead of a white ring at the feet, so the only white ring is your own. What Truss builds no longer shows it.",
+			"The text over the Reactor and the Spire Beacon is smaller, and it fades while Voyagers fight there.",
 			"A Voyager in stasis is now visible inside a clear gold shell.",
 			"Fixed: Sharkbite's Deep King skin no longer writes a warning to the game's log when it loads.",
 			"The Featured page of the Shop shows its main skin as a live 3D model instead of a blurry picture.",
@@ -21,7 +26,10 @@
 			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same.",
 			"Performance: The minimap and your Voyager's panel redraw only the parts that changed, and look the same.",
 			"Performance: The match server spends less time on monsters, towers and other structures.",
-			"Performance: Online matches take less work from your computer each time the server sends an update."
+			"Performance: Online matches take less work from your computer each time the server sends an update.",
+			"Systems: Headings, captions, stat names, counts and short labels now use Title Case on every screen, for example Gold Even, 3 Of 10 Ready and Damage To Voyagers. Full sentences, like ability and item descriptions, stay as they were.",
+			"Systems: Item stats read +20% Attack Speed and +10 Ability Haste in the shop, in tooltips and in Items And Builds.",
+			"Systems: Jungle camps, Salvage Drones, the Signal Beacon and other units have capitalized names (Hull Crawler, Scrap Mites, Raider Pack), and so do Voyager titles (Lighthouse Keeper)."
 		]},
 		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
 			"Voyager health bars are taller and easier to read, with a solid dark backing and a mark for every 250 health (a longer mark at every 1000).",

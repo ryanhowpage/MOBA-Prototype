@@ -36,7 +36,7 @@ func _process(_delta: float) -> void:
 	if key == _shown_key:
 		return
 	_shown_key = key
-	_side.text = "%d point%s" % [champ.skill_points, "" if champ.skill_points == 1 else "s"]
+	_side.text = "%d Point%s" % [champ.skill_points, "" if champ.skill_points == 1 else "s"]
 	var options: Array = StatPointRules.get_rules().options
 	for i in _cards.size():
 		var card: PickCard = _cards[i]

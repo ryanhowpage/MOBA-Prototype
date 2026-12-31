@@ -76,7 +76,7 @@ func _recent(hud: SpectatorHud) -> void:
 	_check(not hud._board.visible and not hud._minimap.visible and hud._stream.visible, "viewers see the score bar and no panels")
 	_check(_net.tape.index.packed.size() > kept + 10, "the match keeps recording")
 	_check(Game.match_time < was - 5.0, "nothing live shows during a replay (%.1f)" % Game.match_time)
-	_check(control._sign.text().begins_with("Replay, ") and control._sign.text().ends_with(" s behind live") and control._back.visible and control._pages[ControlWindow.REPLAY].visible,
+	_check(control._sign.text().begins_with("Replay, ") and control._sign.text().ends_with(" s Behind Live") and control._back.visible and control._pages[ControlWindow.REPLAY].visible,
 		"the Control Window says so, and how far behind (%s)" % control._sign.text())
 	await _until(func() -> bool: return not replay.on_air(), 20.0)
 	_check(not replay.on_air(), "it goes back to live by itself")

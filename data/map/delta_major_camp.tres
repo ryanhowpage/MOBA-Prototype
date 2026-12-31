@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_camp")
 model_id = "major"
-display_name = "Hull crawler"
+display_name = "Hull Crawler"
 count = 1
 lead_scale = 1.0
 max_hp = 1900.0

@@ -284,7 +284,7 @@ func _first(hud: Hud, me: Champion, guide: FirstMatchGuide, simple: SimpleShop) 
 	_check(guide.card.step == 0 and guide.card._count.text == "1 Of 7", "the first step is learning an ability")
 	me.order_level_ability("Q")
 	await get_tree().create_timer(0.3).timeout
-	_check(guide.card.step == 1 and guide.card._after.text == "After this: walk to the top lane" and guide._glow.visible, "then the first item, with Buy Next framed")
+	_check(guide.card.step == 1 and guide.card._after.text == "After This: Walk To The Top Lane" and guide._glow.visible, "then the first item, with Buy Next framed")
 	_check(guide._lane_label.visible and hud._minimap.guide_path.size() > 2, "the lane is on the minimap")
 	_check(simple._name.text == "Arc Cutter" and simple._buy.text == "Buy For 450" and simple._path.get_child_count() == 4, "the shop offers Arc Cutter and the next four items")
 	_check(guide.card.modulate.a == 1.0, "a big window shows the shop and the Next Step card side by side")
