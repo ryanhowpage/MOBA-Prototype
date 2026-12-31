@@ -3,7 +3,8 @@ extends VoyagerKit
 ## Knell, the Bell Keeper. Allies who fall near her leave a light (Light Left
 ## On); she rings them back to life over it (Call Back). Toll is a ring of sound
 ## that spreads out from her, Candle a small flame allies are safer beside.
-## Carry Them is a plain ally_shield. Numbers: data/knell.tres.
+## Carry Them is a shield that lasts for as long as whoever wears it stands in
+## one of those lights. Numbers: data/knell.tres.
 
 ## How close to the cursor a light has to be for Call Back to mean it, and not
 ## the living ally standing a little farther away.
@@ -22,6 +23,21 @@ var _again := {}
 ## Second Toll: when it rings, and the Toll it repeats.
 var _echo_at := INF
 var _echo: AbilityData = null
+## Carry Them: ally -> Held (on clients too, for the picture).
+var held := {}
+
+
+## One ally under Carry Them.
+class Held:
+	var a: AbilityData
+	## What is left of her shield, and what it was.
+	var own := 0.0
+	var full := 1.0
+	## When it ends even in the light (match time).
+	var ends := 0.0
+	## When the shield they already had would have ended.
+	var older := 0.0
+	var lit := false
 
 
 func is_ringing() -> bool:
@@ -47,6 +63,8 @@ func cast(a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 				_echo_at = Game.match_time + a.num("echo_delay")
 		"W":
 			_set_candle(a, point)
+		"E":
+			_carry(a, point)
 		"R":
 			var at := light_at(point)
 			if at != null:
@@ -90,6 +108,80 @@ func _set_candle(a: AbilityData, point: Vector3) -> void:
 	z.cut = a.num("cut")
 	z.warmth = a.num("warmth")
 	z.place(c, at, a.duration, int(a.num("hits")))
+
+
+# -------------------------------------------------------------- Carry Them
+
+func _carry(a: AbilityData, point: Vector3) -> void:
+	var main = AbilityRunner.ally_target(c, point, a.cast_range)
+	LoreBondsA.buff_target(c, main, a)
+	LoreBondsT.patched(c, main, a)
+	var who := AbilityRunner.ally_recipients(c, main, a)
+	who.append_array(CrewPassives.broadcast_allies(c, who))
+	for u in who:
+		_shed(u)
+		var before: float = u.shield
+		var h := Held.new()
+		h.older = Game.match_time + (u.shield_time if before > 0.0 else 0.0)
+		AbilityRunner._give_shield(u, AbilityRunner.ally_amount(c, u, AbilityRunner.scaled_damage(c, a)), a.duration, c)
+		h.a = a
+		h.own = u.shield - before
+		h.full = maxf(h.own, 1.0)
+		h.ends = Game.match_time + a.duration
+		h.lit = in_light(u, a.num("light"))
+		if h.own > 0.0:
+			held[u] = h
+		c.note_ally_shield(u)
+		c.note_buffed(u, a.duration)
+		AbilityRunner._ally_extras(u, a)
+		CrewPassives.on_buff(c, u, a)
+		Game.emit_fx("buffed", u, null, {"ability": a, "source": c})
+
+
+## True beside her Candle, or within `near` of a light an ally left.
+func in_light(u, near: float) -> bool:
+	return lit_at(u.global_position, u.radius, near)
+
+
+func lit_at(at: Vector3, r: float, near: float) -> bool:
+	for z in lights():
+		if Game.flat_dist(at, z.global_position) <= near + r:
+			return true
+	for k in Game.units:
+		if is_instance_valid(k) and k is Candle and k.alive and k.owner_champ == c and Game.flat_dist(at, k.global_position) <= k.reach() + r:
+			return true
+	return false
+
+
+## Her shields fade on everyone who stands in the dark.
+func _tick_held(delta: float) -> void:
+	for u in held.keys():
+		if not is_instance_valid(u) or not u.alive:
+			held.erase(u)
+			continue
+		var h: Held = held[u]
+		# What enemies broke is gone; another shield on top isn't hers.
+		h.own = minf(h.own, maxf(0.0, u.shield - u.rescue_shield))
+		h.lit = in_light(u, h.a.num("light"))
+		if not h.lit:
+			var gone := minf(h.own, h.full / maxf(h.a.num("fade"), 0.01) * delta)
+			h.own -= gone
+			u.shield -= gone
+		if h.own <= 0.001 or Game.match_time >= h.ends:
+			_shed(u)
+
+
+## Her part of the shield on `u` ends. What they had before it runs out when it
+## would have.
+func _shed(u) -> void:
+	var h: Held = held.get(u)
+	if h == null:
+		return
+	held.erase(u)
+	u.shield = maxf(0.0, u.shield - h.own)
+	# A longer time than hers came with another shield, given since.
+	if u.shield_time > 0.0 and u.shield_time <= h.ends - Game.match_time + 0.1:
+		u.shield_time = maxf(0.001, h.older - Game.match_time)
 
 
 # --------------------------------------------------------------- Call Back
@@ -195,6 +287,7 @@ func controlled(what: String) -> void:
 # -------------------------------------------------------------- simulation
 
 func tick(delta: float) -> void:
+	_tick_held(delta)
 	if not c.alive:
 		return
 	if is_ringing():
@@ -246,7 +339,7 @@ func bot_urgent(_ai) -> bool:
 
 
 func bot(ai, hp_ratio: float) -> bool:
-	return _bot_call_back(ai) or _bot_candle() or _bot_toll(ai, hp_ratio) or _bot_heal(ai) or _bot_touch(ai, hp_ratio)
+	return _bot_call_back(ai) or _bot_candle() or _bot_carry(ai) or _bot_toll(ai, hp_ratio) or _bot_heal(ai) or _bot_touch(ai, hp_ratio)
 
 
 ## Rings when nobody can stop her (no enemy Voyager within 8 m of the light) or
@@ -302,6 +395,25 @@ func _bot_candle() -> bool:
 	return most > 0 and c.cast("W", best)
 
 
+## Shields an ally under fire: first one standing in a light, then one with a
+## light within reach of a short run, then whoever needs it most.
+func _bot_carry(ai) -> bool:
+	if not c.can_cast("E"):
+		return false
+	var a: AbilityData = c.abilities.E
+	var near := a.num("light")
+	for more in [0.0, c.move_speed * a.num("fade") * 0.6]:
+		var best: Champion = null
+		for u in _allies():
+			if Game.flat_dist(u.global_position, c.global_position) <= a.cast_range + u.radius and (best == null or u.hp / u.max_hp < best.hp / best.max_hp) \
+					and u.hp < u.max_hp * 0.85 and ai._under_fire(u) and lit_at(u.global_position, u.radius + more, near):
+				best = u
+		if best != null:
+			return c.cast("E", best.global_position)
+	var any = ai._ally_shield_pick(a)
+	return any != null and c.cast("E", any.global_position)
+
+
 func _bot_toll(ai, hp_ratio: float) -> bool:
 	if not c.can_cast("Q"):
 		return false
@@ -338,18 +450,35 @@ func _in_a_fight(u: Champion) -> bool:
 
 # -------------------------------------------------------- shown on clients
 
-func public_state(_team: int, _id_of: Callable) -> Dictionary:
-	return {"l": snappedf(ring_left, 0.01), "t": ring_total} if is_ringing() else {}
+func public_state(team: int, id_of: Callable) -> Dictionary:
+	var out := {"l": snappedf(ring_left, 0.01), "t": ring_total} if is_ringing() else {}
+	var row := []
+	for u in held:
+		if is_instance_valid(u) and (team < 0 or u.team == team or Game.can_see(team, u)):
+			row.append_array([id_of.call(u), snappedf(held[u].own / held[u].full, 0.02), int(held[u].lit)])
+	if not row.is_empty():
+		out["h"] = row
+	return out
 
 
-func apply_public(state: Dictionary, _unit_of: Callable) -> void:
+func apply_public(state: Dictionary, unit_of: Callable) -> void:
 	ring_left = state.get("l", 0.0)
 	ring_total = state.get("t", 1.0)
+	var row: Array = state.get("h", [])
+	held.clear()
+	for i in range(0, row.size(), 3):
+		var u = unit_of.call(row[i])
+		if u != null:
+			var h := Held.new()
+			h.own = row[i + 1]
+			h.lit = row[i + 2] == 1
+			held[u] = h
 
 
-func present(_delta: float) -> void:
+func present(delta: float) -> void:
 	if c.model != null and "ringing" in c.model:
 		c.model.ringing = is_ringing()
+	KnellFx.carried(self, delta)
 
 
 static func make_zone(what: String) -> KitZone:

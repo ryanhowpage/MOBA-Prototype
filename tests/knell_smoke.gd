@@ -43,6 +43,7 @@ func put(u: Champion, at: Vector3) -> void:
 	u.stun_time = 0.0
 	u.damage_cut_time = 0.0
 	u.shield = 0.0
+	u.shield_time = 0.0
 	u.haste_time = 0.0
 	u.sleep_immune_until = 0.0
 	u.worth_until = 0.0
@@ -73,6 +74,7 @@ func fresh(a := FAR, f := -FAR) -> void:
 	put(foe, f)
 	c.kit._echo_at = INF
 	c.kit._again.clear()
+	c.kit.held.clear()
 
 
 func talent(tier: int, pick: int) -> void:
@@ -215,14 +217,83 @@ func test_candle() -> void:
 
 
 func test_carry_them() -> void:
+	var mult: float = Game.mode_rules().ally_heal_shield_mult
 	fresh(Vector3(5, 0, 0))
 	check(c.cast("E", ally.global_position), "Carry Them")
-	check(near(ally.shield, 125.0 * Game.mode_rules().ally_heal_shield_mult), "it shields for 80 + 45%% NRG (%.1f)" % ally.shield)
+	check(near(ally.shield, 125.0 * mult), "it shields for 80 + 45%% NRG (%.1f)" % ally.shield)
 	check(near(ally.current_haste_move_pct(), 0.2, 0.01), "and speeds them up by 20%")
-	run(1.6)
-	check(near(ally.current_haste_move_pct(), 0.0, 0.01) and ally.shield > 0.0, "the speed ends after 1.5 s")
+	run(0.75)
+	check(near(ally.shield, 62.5 * mult, 2.5), "in the dark half of it is gone after 0.75 s (%.1f)" % ally.shield)
+	run(0.8)
+	check(ally.shield <= 0.0 and c.kit.held.is_empty(), "and all of it after 1.5 s")
+	check(near(ally.current_haste_move_pct(), 0.0, 0.01), "the speed ends after 1.5 s")
+	# By the Candle.
+	fresh(Vector3(5, 0, 0))
+	c.cast("W", Vector3(5, 0, 0))
+	c.cast("E", ally.global_position)
+	run(5.8)
+	check(near(ally.shield, 125.0 * mult), "beside her Candle it stays whole")
+	run(0.4)
+	check(ally.shield <= 0.0, "for 6 s")
+	fresh(Vector3(5, 0, 0))
+	c.cast("W", Vector3(5, 0, 0))
+	c.cast("E", ally.global_position)
+	run(0.5)
+	ally.global_position.x = 12.0
+	run(0.75)
+	ally.global_position.x = 5.0
 	run(1.0)
-	check(ally.shield <= 0.0, "the shield ends after 2.5 s")
+	check(near(ally.shield, 62.5 * mult, 3.0), "stepping back in stops the fading (%.1f)" % ally.shield)
+	ally.take_damage(20.0, foe, Unit.DMG_TRUE)
+	run(0.1)
+	check(near(ally.shield, 62.5 * mult - 18.0, 3.5), "damage breaks it as any shield (%.1f)" % ally.shield)
+	candle().take_damage(1.0, foe)
+	for i in 3:
+		strike(candle())
+	run(1.6)
+	check(ally.shield <= 0.0, "it fades once the Candle is out")
+	# By a fallen ally's light, and hers to keep when she dies.
+	var third := voyager("oort", Game.TEAM_BLUE, FAR)
+	fresh(Vector3(5, 0, 0))
+	put(third, Vector3(5, 0, 2))
+	third.die(foe)
+	run(0.1)
+	c.cast("E", ally.global_position)
+	run(3.0)
+	check(near(ally.shield, 125.0 * mult), "a fallen ally's light holds it too")
+	third.revive_now()
+	run(1.6)
+	check(ally.shield <= 0.0, "until they are back")
+	Game.units.erase(third)
+	third.free()
+	fresh(Vector3(5, 0, 0))
+	c.cast("E", ally.global_position)
+	c.die(foe)
+	run(1.6)
+	check(ally.shield <= 0.0, "it fades the same after her death")
+	fresh(Vector3(5, 0, 0))
+	c.cast("E", ally.global_position)
+	ally.die(foe)
+	run(0.1)
+	check(c.kit.held.is_empty(), "nothing is left on an ally who dies")
+	fresh(Vector3(5, 0, 0))
+	c.cast("E", ally.global_position)
+	ally.apply_stun(1.0)
+	run(0.75)
+	check(near(ally.shield, 62.5 * mult, 2.5), "a stun changes nothing")
+	# On top of another shield.
+	fresh(Vector3(5, 0, 0))
+	ally.grant_shield(50.0, 3.0, ally)
+	c.cast("E", ally.global_position)
+	run(1.7)
+	check(near(ally.shield, 50.0, 1.0) and near(ally.shield_time, 1.3, 0.1), "a shield they had before stays, for its own time (%.1f, %.1f s)" % [ally.shield, ally.shield_time])
+	fresh(Vector3(5, 0, 0))
+	c.cast("E", ally.global_position)
+	ally.add_shield(200.0, 8.0, ally)
+	run(1.7)
+	check(near(ally.shield, 200.0, 1.0) and ally.shield_time > 6.0, "one they get after it does too (%.1f)" % ally.shield)
+	fresh()
+	check(c.cast("E", FAR) and c.shield > 0.0, "with nobody in reach she shields herself")
 
 
 func test_light() -> void:
@@ -412,9 +483,9 @@ func test_talents() -> void:
 	talent(10, 1)
 	fresh(Vector3(4, 0, 0))
 	c.cast("E", ally.global_position)
-	run(3.3)
-	check(ally.shield > 0.0, "Firm Grip: the shield lasts 1 s longer")
-	run(0.3)
+	run(2.4)
+	check(ally.shield > 0.0, "Firm Grip: the shield takes 1 s longer to fade")
+	run(0.2)
 	check(ally.shield <= 0.0, "and no more than that")
 	talent(15, 0)
 	fresh(FAR, Vector3(4, 0, 0))
@@ -497,6 +568,12 @@ func test_online() -> void:
 	client.apply_public({}, unit_of)
 	check(not client.is_ringing(), "and when she stops")
 	c.kit._stop_ringing()
+	ally.revive_now()
+	put(ally, Vector3(4, 0, 0))
+	c.cast("E", ally.global_position)
+	run(0.75)
+	client.apply_public(c.kit.public_state(Game.TEAM_BLUE, id_of), unit_of)
+	check(client.held.has(ally) and near(client.held[ally].own, 0.5, 0.05) and not client.held[ally].lit, "a client knows whom she carries and how much is left")
 	c.cast("W", Vector3(3, 0, 0))
 	var w := candle()
 	var made := KnellKit.make_prop("candle")
@@ -551,6 +628,16 @@ func test_bot() -> void:
 	fresh(Vector3(3, 0, 0), Vector3(6, 0, 0))
 	ally.take_damage(50.0, foe)
 	check(c.kit._bot_candle() and candle() != null, "it sets the candle by an ally in a fight")
+	fresh(Vector3(-5, 0, 0), Vector3(6, 0, 0))
+	put(c, Vector3.ZERO)
+	c.cast("W", Vector3(-5, 0, 0))
+	run(0.1)
+	for u in [c, ally]:
+		u.take_damage(400.0 if u == ally else 900.0, foe)
+	check(c.kit._bot_carry(ai) and ally.shield > 0.0 and c.shield <= 0.0, "it carries the ally in candlelight, not the more hurt one in the dark")
+	fresh(Vector3(-5, 0, 0), Vector3(6, 0, 0))
+	ally.take_damage(1200.0, foe)
+	check(c.kit._bot_carry(ai) and ally.shield > 0.0, "with no light about, whoever needs it")
 	fresh(Vector3(3, 0, 0), Vector3(4, 0, 0))
 	check(c.kit._bot_toll(ai, 1.0), "it tolls with an enemy in reach")
 	fresh(Vector3(3, 0, 0), Vector3(5, 0, 0))

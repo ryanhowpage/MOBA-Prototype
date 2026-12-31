@@ -182,6 +182,32 @@ static func candle(z: KnellKit.Candle, _delta: float) -> void:
 	SkinKit.painting = null
 
 
+## Carry Them: the ribbon round everyone she shields. It shrinks toward the
+## ground as the shield fades in the dark.
+static func carried(k: KnellKit, delta: float) -> void:
+	var on: Dictionary = k.c.get_meta("carried", {})
+	for u in on.keys():
+		if not is_instance_valid(u) or not is_instance_valid(on[u]):
+			on.erase(u)
+		elif not k.held.has(u):
+			on[u].queue_free()
+			on.erase(u)
+	for u in k.held:
+		if not on.has(u) and AbilityFx._ok(u):
+			var root := AbilityFx.attach_root(u, 7.0)
+			if root == null:
+				continue
+			var rec := FxCatalog.recipe("knell:E", "", k.c)
+			FxKit.script_for(rec).aura(root, rec, 6.5, AbilityFx._scale(u))
+			SkinKit.painting = null
+			on[u] = root
+		if on.has(u):
+			var h = k.held[u]
+			var to := Vector3.ONE if h.lit else Vector3.ONE * lerpf(0.35, 0.9, clampf(h.own / h.full, 0.0, 1.0))
+			on[u].scale = on[u].scale.lerp(to, minf(1.0, delta * 10.0))
+	k.c.set_meta("carried", on)
+
+
 ## Light Left On: a small flame over a column of light. While Knell rings, a
 ## large ring fills round it that both teams see.
 func light_look(z: KnellKit.Light, rec: Dictionary) -> void:
