@@ -296,7 +296,7 @@ func _relay_nodes() -> void:
 	_check(pit != null, "the Relay Gate pit has its own floor")
 	if pit != null:
 		var m := pit.material_override as ShaderMaterial
-		_check(m != null and m.shader != null and m.shader.code == RelayArena.FLOOR_SHADER, "the pit floor uses the Relay floor shader")
+		_check(m != null and m.shader != null and m.shader.code == RelayArena.floor_material(1.0).shader.code, "the pit floor uses the Relay floor shader")
 		var relay: Vector3 = Game.map_info["pits"]["relay"]
 		_check(Game.flat_dist(pit.global_position, relay) < 0.1, "the pit floor sits on the Relay Gate pit")
 	_check(get_tree().root.find_child("RelayPitEdge", true, false) != null, "the Relay Gate pit has a raised edge")

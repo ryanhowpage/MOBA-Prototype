@@ -59,6 +59,9 @@ static func _mat(shader: Shader, params: Dictionary) -> ShaderMaterial:
 	m.shader = shader
 	for k in params:
 		m.set_shader_parameter(k, params[k])
+	if "surfaces" in shader.code:
+		m.set_shader_parameter("rust_col", P_RUST)
+		MapPaint.dress(m)
 	return m
 
 
@@ -91,6 +94,8 @@ static func ground(parent: Node3D, points: PackedVector3Array, width: float, hal
 		"half_width": width * 0.5, "frost_map": frost, "frost_size": plate_size(half),
 	}))
 	lane.position.y = 0.01
+	if frost == RANGE_FROST_MAP:
+		MapLight.dark(lane.material_override)
 
 
 ## The whole plated area of a deck, out to the rim wall's outer face.
@@ -162,6 +167,8 @@ static func deck(parent: Node3D, half: Vector2, base_x: float, plaza: float, lan
 		"plaza_radius": plaza, "deck_half": half, "lane_half": lane_half,
 		"frost_map": frost, "frost_size": size,
 	})
+	if frost == RANGE_FROST_MAP:
+		MapLight.dark(m)
 	_node(parent, "SpireDeck", plane, m).position.y = 0.004
 	var kit := SpireKit.new()
 	# The slab's edge: a deep fascia under the wall with a lit seam round it.
@@ -197,7 +204,7 @@ static func _mass_mat(hull: Color, seam: Color, h: float, bevel: float, lip: flo
 ## The rim wall round the box of half-extents `half`, on the same line and at
 ## the same size as Relay Prime's: four swept runs, a pale line at each
 ## foot, and lit pylons.
-static func rim(parent: Node3D, half: Vector2) -> Node3D:
+static func rim(parent: Node3D, half: Vector2, lit := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = "RimWall"
 	parent.add_child(root)
@@ -207,6 +214,8 @@ static func rim(parent: Node3D, half: Vector2) -> Node3D:
 	var t := Terrain.RIM_THICK
 	var m := _mass_mat(WALL, WALL_SEAM, h, MapSculpt.wall_bevel(t), 0.5, 0.52)
 	m.set_shader_parameter("painted", 1.0)
+	if not lit:
+		MapLight.dark(m)
 	var mid := half + Vector2.ONE * (Terrain.RIM_INSET + t * 0.5)
 	var loop := PackedVector2Array([Vector2(-mid.x, mid.y), Vector2(mid.x, mid.y), Vector2(mid.x, -mid.y), Vector2(-mid.x, -mid.y)])
 	var frames: Array = []
@@ -284,6 +293,7 @@ static func cover(parent: Node3D, blocks: Array[PackedVector2Array], h: float) -
 	var pm := _scenery_mat(true)
 	_many(root, "Winch", _winch(), tops["Winch"], pm, true).add_to_group(NO_MINIMAP)
 	_many(root, "Vents", _vents(), tops["Vents"], pm, true).add_to_group(NO_MINIMAP)
+	SpireProps.build(root, Terrain.drawn_blocks(blocks, pad), h, tops["Winch"], tops["Vents"], pm)
 
 
 ## Where the machinery stands on the blocks (`h` tall): "Winch" and "Vents",

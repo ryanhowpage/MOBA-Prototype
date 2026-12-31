@@ -110,6 +110,7 @@ func _build_stage() -> void:
 	env.glow_strength = 1.0
 	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	VoyagerFinish.reflect(env)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_stage.add_child(we)
@@ -279,6 +280,7 @@ func show_voyager(data: ChampionData, accent := DarkRelay.UI_LINE, skin := "") -
 	_model = ChampionModel.create(data, team_color, skin)
 	if _model == null:
 		return
+	VoyagerFinish.close_up(_model)
 	_stage.add_child(_model)
 	_model.position.y = 0.4
 	_frame_model()

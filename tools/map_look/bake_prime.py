@@ -50,16 +50,18 @@ def near(xs, ys, pts, pad):
             slice(np.searchsorted(xs, x0), np.searchsorted(xs, x1)))
 
 
-def field(d):
-    half = d["rect"]
-    c = (np.arange(SIZE) + 0.5) / SIZE * 2 * half - half
-    gx, gy = np.meshgrid(c, c)
+def field(d, cx=None, cy=None):
+    """Distances at the points cx by cy (the whole square map if not given)."""
+    if cx is None:
+        half = d["rect"]
+        cx = cy = (np.arange(SIZE) + 0.5) / SIZE * 2 * half - half
+    gx, gy = np.meshgrid(cx, cy)
     out = np.full(gx.shape, REACH)
     ins = np.zeros(gx.shape)
     lane = np.full(gx.shape, REACH)
     camp = np.full(gx.shape, REACH)
     for poly in d["blocks"]:
-        s = near(c, c, poly, REACH)
+        s = near(cx, cy, poly, REACH)
         px, py = gx[s], gy[s]
         dist = np.full(px.shape, 1e9)
         inside = np.zeros(px.shape, bool)
@@ -71,14 +73,14 @@ def field(d):
         out[s] = np.minimum(out[s], np.where(inside, 0.0, dist))
         ins[s] = np.maximum(ins[s], np.where(inside, dist, 0.0))
     for w in d["walls"]:
-        s = near(c, c, [w[:2], w[2:]], REACH + 1)
+        s = near(cx, cy, [w[:2], w[2:]], REACH + 1)
         out[s] = np.minimum(out[s], np.maximum(seg_dist(gx[s], gy[s], w[:2], w[2:]) - d["wall_half"], 0))
     for line in d["lanes"]:
         for a, b in zip(line, line[1:]):
-            s = near(c, c, [a, b], REACH + d["lane_half"])
+            s = near(cx, cy, [a, b], REACH + d["lane_half"])
             lane[s] = np.minimum(lane[s], strip_dist(gx[s], gy[s], a, b, d["lane_half"]))
     for p in d["camps"]:
-        s = near(c, c, [p], REACH + 1)
+        s = near(cx, cy, [p], REACH + 1)
         camp[s] = np.minimum(camp[s], np.hypot(gx[s] - p[0], gy[s] - p[1]))
     px = np.stack([out, ins, lane, camp], -1)
     return (np.clip(px / REACH, 0, 1) * 255 + 0.5).astype(np.uint8)
@@ -135,4 +137,5 @@ def main():
         f.write("\n")
 
 
-main()
+if __name__ == "__main__":
+    main()

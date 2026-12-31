@@ -73,11 +73,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 t = texture(sheet, vec3(UV, float(cell)));
 	bool cloud = cell >= CLOUDS;
+	// A small puff keeps its billows but not a hard edge.
+	vec4 t = texture(sheet, vec3(UV, float(cell)), cloud ? 1.2 : 0.0);
 	// It burns away along its grain instead of only turning clear.
 	float burn = gone * gone * (cloud ? 0.85 : 0.55);
-	float a = t.a * smoothstep(burn - 0.30, burn + 0.05, t.b + 0.02) * COLOR.a;
+	float soft = cloud ? 0.30 : 0.05;
+	float a = (cloud ? t.a * t.a * 0.8 : t.a) * smoothstep(burn - 0.30 - soft * 0.5, burn + soft, t.b + 0.02) * COLOR.a;
 	if (a < 0.004) {
 		discard;
 	}
@@ -89,6 +91,8 @@ void fragment() {
 		// Melts into the deck where it touches it.
 		col *= mix(0.40, 1.45, t.g);
 		a *= smoothstep(0.0, 0.22, abs(high));
+		// Dark smoke thins out as it ages, so it never sits on a fight.
+		a *= mix(1.0, 0.75 - 0.45 * gone, solid);
 		ALBEDO = col * a;
 		ALPHA = a * mix(0.55, 1.0, solid);
 	} else {

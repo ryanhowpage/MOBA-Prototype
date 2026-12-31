@@ -63,7 +63,7 @@ func _draw() -> void:
 	var tex: Texture2D = AbilityIcons.portrait(champ.data) if champ.data != null else null
 	if tex != null:
 		draw_texture_rect(tex, face, false, Color.WHITE if champ.alive else Color(0.36, 0.36, 0.42))
-	draw_rect(face, Color(col, 0.9), false, 1.0)
+	DrawShapes.frame(self, face, Color(col, 0.9), 1.0)
 	if not champ.alive and champ.respawn_left > 0.0:
 		_text(DarkRelay.display_font(true), Vector2(face.position.x, face.get_center().y + 14), str(ceili(champ.respawn_left)), 40, DarkRelay.SIGNAL, face.size.x)
 	var x := face.end.x + 14.0
@@ -104,7 +104,7 @@ func _ability(r: Rect2, key: String) -> void:
 		draw_texture_rect(icon, r, false, Color.WHITE if cooldowns.is_empty() or (state is String and state == "") else Color(0.32, 0.34, 0.42))
 	if state is String and state != "":
 		_text(DarkRelay.display_font(true), Vector2(r.position.x, r.get_center().y + 9), state, 24, DarkRelay.SIGNAL, r.size.x)
-	draw_rect(r, DarkRelay.UI_LINE if state is String and state == "" else DarkRelay.HULL_EDGE, false, 1.0)
+	DrawShapes.frame(self, r, DarkRelay.UI_LINE if state is String and state == "" else DarkRelay.HULL_EDGE, 1.0)
 	_text(DarkRelay.ui_font(700), Vector2(r.position.x + 3, r.end.y - 3), key, 11, DarkRelay.SIGNAL)
 
 
@@ -115,7 +115,7 @@ func _item(r: Rect2, slot: int) -> void:
 		draw_texture_rect(it.icon, r.grow(-1), false)
 	elif it != null:
 		draw_string(DarkRelay.ui_font(), Vector2(r.position.x, r.get_center().y + 4), it.display_name.left(2), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, DarkRelay.SIGNAL)
-	draw_rect(r, DarkRelay.HULL_EDGE, false, 1.0)
+	DrawShapes.frame(self, r, DarkRelay.HULL_EDGE, 1.0)
 
 
 func _bar(r: Rect2, ratio: float, col: Color) -> void:
