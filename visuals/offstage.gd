@@ -1,9 +1,8 @@
 class_name Offstage
 extends Node
-## Lets what the camera can't see rest: jungle camps, minions, structures and
-## wards with their health bars and status signs, and drifting particles, used
-## to be posed and simulated every frame for nobody. Presentation only, and
-## nothing on screen looks different. Voyagers never rest.
+## Lets what the camera can't see rest: jungle camps, minions and drifting
+## particles far outside the view used to be posed and simulated every frame
+## for nobody. Presentation only, and nothing on screen looks different.
 ##
 ## Animators ask away() and skip the frame, keeping the seconds they missed;
 ## back in view they catch up in one step. Looping particles (NpcFx._emit)
@@ -22,10 +21,8 @@ const MARGIN := 10.0
 const BELOW := -3.0
 ## Past this distance a corner of the screen counts as the horizon (meters).
 const FAR := 250.0
-## The particles are looked at again after this long, or at once when the view has moved AHEAD.
+## The particles are looked at again after this long, or at once when the view moves.
 const LOOK := 0.1
-## Particles wake this many meters before the view reaches them, so they need no look on every frame it moves.
-const AHEAD := 4.0
 ## The looping particles that may rest.
 const LOOPS := &"offstage_loops"
 
@@ -42,7 +39,6 @@ static var _seen_with := Vector3.ZERO
 var _resting := {}
 var _until_look := 0.0
 var _looked_at := Rect2()
-var _looked_on := false
 
 
 func _ready() -> void:
@@ -81,17 +77,14 @@ func _process(delta: float) -> void:
 	# Measured again here: the camera has moved since the animators asked.
 	_frame = Engine.get_process_frames()
 	_find_view()
-	var on := enabled and _on
-	if _until_look > 0.0 and on == _looked_on and _looked_at.encloses(_view):
+	if _until_look > 0.0 and _looked_at.is_equal_approx(_view):
 		return
 	_until_look = LOOK
-	_looked_on = on
-	_looked_at = _view.grow(AHEAD)
+	_looked_at = _view
 	var resting := {}
 	for p: CPUParticles3D in get_tree().get_nodes_in_group(LOOPS):
 		var id := p.get_instance_id()
-		var at := p.global_position
-		if on and p.emitting and p.local_coords and not _looked_at.has_point(Vector2(at.x, at.z)) and in_match(p):
+		if p.emitting and p.local_coords and away(p.global_position) and in_match(p):
 			# Showing hidden particles starts them again, so say it each time.
 			p.set_process_internal(false)
 			resting[id] = true

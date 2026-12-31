@@ -125,10 +125,10 @@ func _rebuild_native() -> void:
 	for t in teams:
 		team_bits |= 1 << t
 	# Beacons and sweeps are rare: units are only asked about them while one runs.
-	var beacon := 0  # one bit for each team that has one
+	var beacon := false
 	for camp in Game.map_info.get("koi", []):
-		if is_instance_valid(camp) and now < camp.beacon_until and Game.is_team(camp.owner_team):
-			beacon |= 1 << camp.owner_team
+		if is_instance_valid(camp) and now < camp.beacon_until:
+			beacon = true
 	var swept := false
 	for t in teams:
 		if now < reveal_all_until[t] or now < reveal_wards_until[t]:
@@ -161,9 +161,9 @@ func _rebuild_native() -> void:
 		elif u.cloud_exposed_until > now:
 			flag |= EXPOSED
 		var sure := 0
-		if beacon != 0 or swept or u.revealed_until > now:
+		if beacon or swept or u.revealed_until > now:
 			for t in teams:
-				if u.is_revealed_to(t) or _swept(u, t) or (beacon & (1 << t) and not u.stealthed and PrismKoiCamp.beacon_sees(t, p) \
+				if u.is_revealed_to(t) or _swept(u, t) or (beacon and not u.stealthed and PrismKoiCamp.beacon_sees(t, p) \
 						and (_blk == null or flag & EXPOSED or _blk.cloud_at(p) == -1)):
 					sure |= 1 << t
 		ids.append(u.get_instance_id())

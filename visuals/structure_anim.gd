@@ -35,8 +35,6 @@ var _levels := {}
 var _turns := {}
 var _moves := {}       ## Name -> [seconds played, seconds it takes].
 var _hp := -1.0
-## Seconds it rested out of the camera's view (Offstage).
-var _missed := 0.0
 var _last_pos = null   ## Vector3 of the model last frame, or null.
 
 
@@ -63,16 +61,6 @@ func _process(delta: float) -> void:
 	if model == null or not model.is_visible_in_tree():
 		_last_pos = null
 		return
-	if Offstage.away(model.global_position) and Offstage.in_match(self):
-		_missed += delta
-		return
-	if _missed > FLINCH_TIME:
-		# A hit nobody saw is over by now.
-		var h = host()
-		if h is Unit:
-			_hp = h.hp
-	delta += _missed
-	_missed = 0.0
 	step(delta)
 
 
