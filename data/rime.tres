@@ -10,7 +10,10 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Ice Lance"
-kind = "skillshot"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "aim_line", "farm")
+kit_text = "Fires a lance up to {cast_range} m that hits the first enemy for {damage} (+{ap_ratio%} NRG) energy damage. An ice pillar {pillar_width} m wide then stands behind them, or where the lance ran out, for {pillar_time} s. Nobody can walk through it."
+kit_nums = {"cold_steps": 1.0, "pillar_width": 1.2, "pillar_time": 3.0}
 cooldown = 8.0
 mana_cost = 35.0
 damage = 70.0
@@ -19,8 +22,6 @@ damage_type = "energy"
 cast_range = 8.0
 speed = 18.0
 width = 0.8
-slow_pct = 0.5
-slow_duration = 2.0
 damage_per_rank = 25.0
 cooldown_per_rank = -0.5
 
@@ -28,18 +29,19 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Cryo Field"
-kind = "field"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "at_cursor", "farm")
+kit_text = "Freezes a {radius} m circle of floor up to {cast_range} m away for {duration} s. Everyone on it, friend or foe, keeps sliding the way they were moving and turns slowly. You walk on it as usual. Enemies on it take {damage} (+{ap_ratio%} NRG) energy damage per second and gain a step of cold every {cold_every} s."
+kit_nums = {"cold_every": 1.5, "grip": 4.0}
 cooldown = 14.0
 mana_cost = 60.0
 damage = 34.0
 ap_ratio = 0.23
 damage_type = "energy"
 cast_range = 7.0
-radius = 2.4
+radius = 3.0
 delay = 0.5
 duration = 3.0
-slow_pct = 0.4
-slow_duration = 0.6
 damage_per_rank = 12.0
 cooldown_per_rank = -0.5
 
@@ -47,13 +49,17 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Frost Shell"
-kind = "shield"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area")
+kit_text = "Freezes you into a block of ice for {hold} s. You can't act and can't be hurt or moved. Then it shatters: enemies within {radius} m take {damage} (+{ap_ratio%} NRG) energy damage and gain a step of cold, and you get a shield of {shield} (+{shield_nrg%} NRG) for {shield_time} s. Press again to shatter it early."
+kit_nums = {"cold_steps": 1.0, "hold": 1.25, "press_after": 0.2, "shield": [80.0, 110.0, 140.0, 170.0], "shield_nrg": 0.2, "shield_time": 2.5, "skates": 0.0, "skates_time": 3.0}
 cooldown = 15.0
 mana_cost = 50.0
-damage = 160.0
+damage = 60.0
 ap_ratio = 0.3
-duration = 3.0
-damage_per_rank = 55.0
+damage_type = "energy"
+radius = 3.0
+damage_per_rank = 30.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_r"]
@@ -76,12 +82,11 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Frostbite"
-description = "Every 3rd auto-attack slows the target by 35% for 1.5 s."
+description = "Every 3rd attack and every ability hit adds a step of cold to enemies for {lasts} s. Chilled: frost shows on them. Slowed: {slow%} slower. Frozen: stunned for {freeze} s, then they can't be frozen again for {again} s."
 trigger = "attack_count"
-effect = "slow_target"
+effect = "kit"
 count = 3.0
-duration = 1.5
-slow_pct = 0.35
+kit_nums = {"lasts": 4.0, "slow": 0.25, "slow_beat": 0.2, "freeze": 0.75, "again": 6.0}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -93,8 +98,8 @@ bot_weight = 0.8
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Frozen Lance"
-description = "Ice Lance also stuns the enemy it hits for 0.5 s."
-ability_mods = {"Q": {"stun_duration": 0.5}}
+description = "Ice Lance adds two steps of cold instead of one."
+ability_mods = {"Q": {"cold_steps": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_10"]
@@ -105,8 +110,8 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Flash Freeze"
-description = "Cryo Field also stuns each enemy inside once, for 0.75 s."
-ability_mods = {"W": {"stun_duration": 0.75}}
+description = "Enemies on Cryo Field gain a step of cold every 1 s."
+ability_mods = {"W": {"cold_every": -0.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
@@ -124,15 +129,15 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Ice Skates"
-description = "Frost Shell also gives you 30% move speed for 3 s."
-ability_mods = {"E": {"move_speed_pct": 0.3, "buff_duration": 3.0}}
+description = "Shattering Frost Shell gives you 30% move speed for 3 s."
+ability_mods = {"E": {"skates": 0.3}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Frozen Core"
-description = "Frost Shell absorbs 60 more damage and its cooldown is 3 s shorter."
-ability_mods = {"E": {"damage": 60.0, "cooldown": -3.0}}
+description = "Frost Shell's shield absorbs 60 more damage and its cooldown is 3 s shorter."
+ability_mods = {"E": {"shield": 60.0, "cooldown": -3.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -168,7 +173,7 @@ title = "Cryo-pod survivor"
 faction = "Drifter"
 lore = "Thawed out of a cryo pod found drifting in the corridor, with no record of which ship it came from. Rime is still cold to the touch."
 backstory = "Rime was thawed out of a cryo pod found drifting near Buoy Eleven, with no record of which ship it came from. Neither station has lost a pod; neither station built one like it. The thaw failed halfway. Rime walks and talks but runs cold enough to frost the deck, and ice keeps growing back no matter how often it is chipped off.\n\nRime does not remember the ship, and is not sure the name is real. Ion found the pod and spends nights scanning the nebula for the ship that left it. Rime rides Ballast's hold on long runs to keep the medical freight cold, and Glass has learned that anything Rime freezes shatters nicely."
-description = "Slowing tank. Ice Lance and Cryo Field make enemies crawl, and Frost Shell keeps you up while your team catches them."
+description = "Freezing tank. Every hit adds a step of cold: chilled, slowed, frozen. Ice Lance leaves a pillar in their way, Cryo Field turns the floor to ice, and Frost Shell takes a blow for you before it shatters."
 max_hp = 700.0
 hp_per_level = 112.0
 hp_regen = 3.0

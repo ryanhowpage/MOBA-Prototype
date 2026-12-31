@@ -185,6 +185,8 @@ func _physics_process(delta: float) -> void:
 	_ward_delay -= delta
 	_buff_delay -= delta
 	if not due:
+		if champ.kit != null and champ.kit.bot_hurry():
+			champ.kit.bot_urgent(self)
 		return
 	# In the air on a long jump (Drogue's Drop, Summit's leap): the landing is
 	# set, so give no orders (moves, items, casts) until it lands. Checked
@@ -315,7 +317,7 @@ func _think_common() -> bool:
 	# Heals, shields and buffs on allies come before everything else that
 	# moves it (retreating, pings, objective calls, pushes), so a bot keeps
 	# its team alive in the fights those lead to, not only while laning.
-	if _support_delay <= 0.0 and not champ.at_fountain() and _try_support():
+	if _support_delay <= 0.0 and not champ.at_fountain() and ((champ.kit != null and champ.kit.bot_support(self)) or _try_support()):
 		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
 		note = "support"
 		return true
@@ -1878,12 +1880,19 @@ const NO_LAST_HIT_KINDS := ["arc_turret", "flare_aura", "lock_point", "paint", "
 
 
 func _farm_damage_spell(a: AbilityData) -> bool:
+	var kind := a.farm_kind()
 	return not a.is_ultimate() and a.damage > 0.0 \
-		and (a.kind in ["skillshot", "area", "field"] or (a.kind in FARM_KINDS and not a.kind in NO_LAST_HIT_KINDS)) \
+		and (kind in ["skillshot", "area", "field"] or (kind in FARM_KINDS and not kind in NO_LAST_HIT_KINDS)) \
 		and a.cooldown <= tune.ability_last_hit_max_cd and a.charges == 1 and not a.is_charged() and not a.is_burst() \
 		and not a.is_mobility() and not a.recast_moves_caster() and a.self_shield <= 0.0 and a.pass_heal <= 0.0 \
 		and a.stun_duration <= 0.0 and a.root_duration <= 0.0 and a.silence_duration <= 0.0 and a.taunt_duration <= 0.0 \
 		and not a.knockup and not a.knock_aside and a.knockback == 0.0 and a.pull_distance == 0.0 and a.pull_in_radius <= 0.0
+
+
+## True when the Voyager's own kit decides about `key`: a second press it runs is
+## open, or it asks to hold the ability back (VoyagerKit.bot_keeps).
+func _kit_keeps(key: String) -> bool:
+	return champ.kit != null and (champ._kit_recast_open(key) or champ.kit.bot_keeps(self, key))
 
 
 ## Skip shots that would hit another unit before reaching the chosen minion.
@@ -1915,7 +1924,7 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 		if a.is_ultimate() or champ.ranks.get(key, 0) <= 0:
 			continue
 		reserve += a.mana_cost
-		if (only_key.is_empty() or key == only_key) and _farm_damage_spell(a) and champ.can_cast(key):
+		if (only_key.is_empty() or key == only_key) and _farm_damage_spell(a) and champ.can_cast(key) and not _kit_keeps(key):
 			options.append(a)
 	if spend_freely:
 		reserve = 0.0
@@ -1939,25 +1948,28 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 		for a in options:
 			if champ.mana - a.mana_cost < reserve or not _wave_in_range(a, m, dist):
 				continue
+			var kind := a.farm_kind()
+			# A kit line without a speed strikes at once.
+			var flies := kind == "skillshot" and (a.speed > 0.0 or not a.is_kit())
 			var landing := a.delay
 			var damage := AbilityRunner.scaled_damage(champ, a)
-			if a.kind == "skillshot":
+			if flies:
 				if a.speed <= 0.0:
 					continue
 				landing = a.projectile_windup + maxf(0.0, dist - m.radius - a.width * 0.5) / a.speed
-			elif a.kind == "bounce_signal":
+			elif kind == "bounce_signal":
 				landing = dist / maxf(a.speed, 0.1)
-			elif a.kind == "pet_leap" and champ.pet_up():
+			elif kind == "pet_leap" and champ.pet_up():
 				# The pet crouches, then leaps from where it stands.
 				landing += Game.flat_dist(champ.pet.global_position, m.global_position) / Pet.LEAP_SPEED
-			elif a.kind == "field":
+			elif kind == "field":
 				damage *= FieldEffect.TICK
 			if hits == null:
 				hits = _allied_attacks(m, attackers) if tune.last_hit_lookahead else []
 			var left := _predicted_hp(m, landing, hits)
 			if left <= 0.0 or left > champ.damage_after_resist(damage, m, a.damage_type_id()):
 				continue
-			if _in_enemy_tower_range(m.global_position, m.radius) or (a.kind == "skillshot" and _shot_blocked(m, a, foes)):
+			if _in_enemy_tower_range(m.global_position, m.radius) or (flies and _shot_blocked(m, a, foes)):
 				continue
 			var rank := 2 if m.kind == "cannon" else (1 if m.kind == "caster" else 0)
 			if tune.last_hit_lookahead and _predicted_hp(m, _attack_lands_in(m), hits) <= 0.0:
@@ -2267,12 +2279,27 @@ func _needs_retreat(hp_ratio: float) -> bool:
 func _try_disengage(hp_ratio: float) -> bool:
 	if not _needs_retreat(hp_ratio) or champ.at_fountain():
 		return false
-	if _recovering:
+	var shelter := KitZone.shelter_for(champ)
+	if shelter != null:
+		note = "shelter"
+		_hold_shelter(shelter)
+	elif _recovering:
 		_recall_when_clear()
 	else:
 		note = "retreat"
 		_retreat()
 	return true
+
+
+## Hurt, but standing in something that heals it: stay well inside and hit back
+## at whoever comes into reach.
+func _hold_shelter(zone: KitZone) -> void:
+	if _enemy_valid() and champ.in_attack_range(enemy):
+		champ.order_attack(enemy)
+	elif Game.flat_dist(champ.global_position, zone.global_position) > zone.radius * 0.6:
+		champ.order_move(zone.global_position)
+	else:
+		champ.stop()
 
 
 ## Use the same safety check for healing, shopping and objective recalls.
@@ -2744,7 +2771,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 		if _leap_away(enemy):
 			return true
 	for k in cast_order:
-		if not champ.can_cast(k):
+		if not champ.can_cast(k) or _kit_keeps(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate() and not enemy.is_champion:
@@ -4175,34 +4202,10 @@ func _try_clear_ward() -> bool:
 func _try_support() -> bool:
 	if _try_homing_beacon():
 		return true
-	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
-		if not champ.can_cast("W"):
-			return false
-		var best = null
-		var best_score := 0.0
-		var threats := _visible_enemies()
-		for ally in Game.voyagers:
-			if not is_instance_valid(ally) or not ally.alive or not ally.is_champion or ally.team != champ.team or ally == champ:
-				continue
-			if ally.hp >= ally.max_hp * 0.6 or Game.flat_dist(champ.global_position, ally.global_position) > champ.abilities.W.cast_range:
-				continue
-			var focus := 0
-			for threat in threats:
-				if threat.is_champion and threat.attack_target == ally:
-					focus += 1
-			if focus == 0 and not _under_fire(ally):
-				continue
-			var score: float = focus + 1.0 - ally.hp / ally.max_hp
-			if score > best_score:
-				best_score = score
-				best = ally
-		if best != null:
-			return champ.cast("W", best.global_position)
-		return _under_fire(champ) and champ.cast("W", champ.global_position)
 	if CrewPassives.has_effect(champ, "harmony") and _try_harmony():
 		return true
 	for k in champ.ability_order:
-		if not champ.can_cast(k):
+		if not champ.can_cast(k) or _kit_keeps(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
 		match a.kind:
@@ -5773,13 +5776,14 @@ func _farms(a: AbilityData) -> bool:
 
 ## True if `a`, aimed at `m` from `dist` meters away, would hit it.
 func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
-	if a.kind == "skillshot":
+	var kind := a.farm_kind()
+	if kind == "skillshot":
 		return dist <= a.cast_range
-	if a.kind in ["area", "field"]:
+	if kind in ["area", "field"]:
 		return dist <= (a.radius + m.radius - 0.2 if a.cast_range <= 0.0 else a.cast_range + a.radius * 0.5)
-	if not a.kind in FARM_KINDS:
+	if not kind in FARM_KINDS:
 		return false
-	match a.kind:
+	match kind:
 		"flare_aura":
 			return dist <= a.radius + m.radius - 0.2
 		"planet_align":
@@ -5798,7 +5802,7 @@ func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
 
 
 func _wave_point(a: AbilityData, m) -> Vector3:
-	return champ.global_position if a.cast_range <= 0.0 and a.kind != "skillshot" else m.global_position
+	return champ.global_position if a.cast_range <= 0.0 and a.farm_kind() != "skillshot" else m.global_position
 
 
 ## An ability that damages waves (never an ultimate, dash or charge)
@@ -5806,7 +5810,7 @@ func _wave_point(a: AbilityData, m) -> Vector3:
 func _cast_on_wave(m) -> bool:
 	var dist: float = Game.flat_dist(champ.global_position, m.global_position)
 	for k in champ.ability_order:
-		if not champ.can_cast(k):
+		if not champ.can_cast(k) or _kit_keeps(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate() or not _farms(a):

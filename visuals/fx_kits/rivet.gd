@@ -85,6 +85,32 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 			_rivets(root, Vector3.ZERO, 5)
 
 
+## Overtime venting on for as long as he keeps hitting, the break after a long
+## one, and the rivets nailing a target to the deck (or to the wall, `n` 1).
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	match what:
+		"vent":
+			if target != null:
+				AbilityFx.aura(target, rec, clampf(float(ev.get("dur", 2.0)), 0.5, 2.0), "haste")
+		"break":
+			# The pressure is gone: it all sighs out low round his boots.
+			_steam(root, PuffFx.ring(12, 0.4, 1.25, 1.3, 0.2), 1.3, 0.55)
+			_rivets(root, Vector3(0, 1.0, 0), 3, 1.4, 1.6, 0.2)
+		"nail":
+			var sc := AbilityFx._scale(target) if target != null else 1.0
+			var last := float(ev.get("dur", 1.0))
+			RiseFx.up(root, GearFx.rivet(), STEEL, HOT, RiseFx.ring(3, 0.8 * sc, Vector3(0.95, 1.15, 0.95) * sc, -0.35, 0.0, 0.5), last + 0.2, 0.7, 0.70)
+			_buckle(root, 6, 1.05 * sc, Vector3(0.6, 0.45, 0.6) * sc, 0.6, last)
+			_steam(root, PuffFx.ring(10, 0.5 * sc, 1.0 * sc, 2.8, 0.7), 0.7)
+			_rivets(root, Vector3(0, 0.6, 0), 9, 3.2, 4.0)
+			if int(ev.get("n", 0)) > 0:
+				StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(CREAM), [[Transform3D(Basis.from_scale(Vector3.ONE * 1.4 * sc), Vector3(0, 0.9, 0)), 0.0, 0.4], [Transform3D(Basis.from_scale(Vector3.ONE * 1.2 * sc), Vector3(0, 1.5, 0)), 0.05, 0.3]], 0.45, {"swell": Vector2(1.3, 0.8)})
+
+
+func moment_life(what: String) -> float:
+	return 2.6 if what == "nail" else 1.6
+
+
 func dash(u, _rec: Dictionary) -> bool:
 	GearFx.wake(u, 0.7, func(root: Node3D, way: Vector3, n: int) -> void:
 		var side := way.cross(Vector3.UP) * (0.3 if n % 2 == 0 else -0.3)

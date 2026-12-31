@@ -468,17 +468,16 @@ static func caught(ev: Dictionary) -> void:
 
 
 ## A kit's own moment (VoyagerKit.moment): FxKit.moment draws it where it
-## happened.
+## happened, in the look of the skin its Voyager wears.
 static func kit_moment(ev: Dictionary) -> void:
-	var rec := FxCatalog.recipe(ev.get("st", ""), "", ev.get("src"))
-	var kit := FxKit.for_rec(rec)
-	if kit == null:
-		return
-	var root := spawn_root(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), kit.moment_life(str(ev.get("pe", ""))))
-	if root == null:
-		return
-	var tgt = ev.get("tgt")
-	kit.moment(str(ev.get("pe", "")), ev, ev.get("src"), tgt if _ok(tgt) and viewer_sees(tgt) else null, root, rec)
+	var rec := FxCatalog.recipe(ev.get("st", ""), "", _from(ev))
+	var kit := FxKit.script_for(rec)
+	if kit != null:
+		var root := spawn_root(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), kit.moment_life(str(ev.get("pe", ""))))
+		var tgt = ev.get("tgt")
+		if root != null:
+			kit.moment(str(ev.get("pe", "")), ev, ev.get("src"), tgt if _ok(tgt) and viewer_sees(tgt) else null, root, rec)
+	SkinKit.painting = null
 
 
 ## Kinetic shape language: a spray of thin white-hot spark streaks, each

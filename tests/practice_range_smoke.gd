@@ -423,7 +423,7 @@ func _run() -> void:
 	await get_tree().create_timer(0.5).timeout
 	r.meter.reset()
 	await get_tree().create_timer(1.0).timeout
-	_check(_row(r.meter, "W: Plasma Bolt").get("damage", 0.0) > 0.0,
+	_check(_row(r.meter, PracticeLog.OTHER).get("damage", 0.0) > 0.0,
 		"Flashpoint's burning scorch mark burns a dummy (%s)" % ", ".join(r.meter.view_rows("session").map(func(row): return row[0])))
 
 	r = await _swap_named(r, "Albedo")

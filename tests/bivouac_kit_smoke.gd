@@ -169,10 +169,13 @@ func _ready() -> void:
 	check(is_equal_approx(enemy.slow_pct, 0.3) and is_equal_approx(far.slow_time, 1.5), "both enemies receive the specified slow")
 	await check_burst_seal_interrupts(c, enemy)
 	AbilityRunner.execute(c, c.abilities.W, ally.position)
-	check(is_equal_approx(ally.shield, 142.0) and c.shield == 0.0, "Patch shields the ally nearest the cursor")
+	check(is_equal_approx(ally.shield, 105.0) and c.shield == 0.0, "Patch shields the ally nearest the cursor")
 	ally.position = Vector3.BACK * 10.0
 	AbilityRunner.execute(c, c.abilities.W, ally.position)
-	check(is_equal_approx(c.shield, 142.0), "Patch falls back to self outside range")
+	check(is_equal_approx(c.shield, 105.0), "Patch falls back to self outside range")
+	# The rest measures damage without its bubbles.
+	for z in KitZone.active.duplicate():
+		z.finish()
 	first_hp = far.hp
 	AbilityRunner.execute(c, c.abilities.E, Vector3.RIGHT * 9.0)
 	c._tick_dash(0.225)
@@ -258,10 +261,10 @@ func _ready() -> void:
 	natural.deflated.connect(func(): ending.append("deflate"))
 	natural._simulate(5)
 	check(ending == ["pop","deflate"] and not enemy.knocked, "expiry deflates without knockback")
-	for row in [[10,0,"Q","slow_pct",0.45],[10,1,"Q","cast_range",8.0],[10,1,"Q","width",1.6],[15,0,"W","self_shield_share",0.5],[15,1,"W","cooldown",10.0],[20,0,"E","stun_duration",0.85],[20,1,"E","cast_range",7.0],[25,0,"R","dome_hp_mult",1.5],[25,1,"R","radius",6.5],[25,1,"R","duration",6.0]]:
+	for row in [[10,0,"Q","slow_pct",0.45],[10,1,"Q","cast_range",8.0],[10,1,"Q","width",1.6],[15,0,"W","own_share",0.5],[15,1,"W","cooldown",10.0],[20,0,"E","stun_duration",0.85],[20,1,"E","cast_range",7.0],[25,0,"R","dome_hp_mult",1.5],[25,1,"R","radius",6.5],[25,1,"R","duration",6.0]]:
 		c.talent_picks[row[0]] = row[1]
 		c._refresh_ability(row[2])
-		check(is_equal_approx(c.abilities[row[2]].get(row[3]), row[4]), "level %d option %d sets %s to %s" % [row[0],row[1]+1,row[3],row[4]])
+		check(is_equal_approx(c.abilities[row[2]].num(row[3], c.abilities[row[2]].get(row[3]) if row[3] in c.abilities[row[2]] else 0.0), row[4]), "level %d option %d sets %s to %s" % [row[0],row[1]+1,row[3],row[4]])
 	var bot := BotAI.new()
 	bot.champ = c
 	bot.enemy = enemy
@@ -271,7 +274,7 @@ func _ready() -> void:
 	ally.shield = 0.0
 	ally.position = Vector3.BACK * 2.0
 	enemy.attack_target = ally
-	check(bot._try_support() and ally.shield > 0.0, "bot Patches the focused ally below 60%")
+	check(c.kit.bot_support(bot) and ally.shield > 0.0, "bot Patches the focused ally")
 	enemy.attack_target = null
 	c.cooldowns.E = 10.0
 	c.cooldowns.R = 10.0

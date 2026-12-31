@@ -1418,8 +1418,14 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 
 ## A kit's own moment (VoyagerKit.moment): champions/<id>_<name>.wav, if any.
 func play_kit_moment(ev: Dictionary, pos: Vector3) -> void:
-	var own := _ability_part("%s:%s" % [str(ev.get("st", "")).trim_prefix("passive:").get_slice(":", 0), ev.get("pe", "")], "", ev.get("src"))
-	if own != "" and (int(ev.get("tm", -1)) == Game.viewer_team() or _heard_at(ev.get("unit"), pos)):
+	var id := str(ev.get("st", "")).trim_prefix("passive:").get_slice(":", 0)
+	var src = ev.get("src")
+	var side := int(src.team) if is_instance_valid(src) else int(ev.get("tm", -1))
+	# The skin's own sound for it, else the Voyager's.
+	var own := skin_sound(SkinKit.worn_by_team(id, side), str(ev.get("pe", "")), id, side) if side >= 0 else ""
+	if own == "":
+		own = "champions/%s_%s" % [id, ev.get("pe", "")]
+	if _sfx(own) != null and (int(ev.get("tm", -1)) == Game.viewer_team() or _heard_at(ev.get("unit"), pos)):
 		play_at(own, pos, 0.0, "ability_land")
 
 

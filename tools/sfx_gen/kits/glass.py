@@ -47,6 +47,13 @@ def phase_knife_hit(r):
     return room(r, mix(thud(0.2, 180, 66, 0.05), phased(mix(smack(r, 0.04, 900, 9000, 0.007), knife(r, 1760, 0.3, 0.14)), 0.022, 3), shards(r, 0.35, None, 2800, None, 0.5, "glass") * 0.8), "tight")
 
 
+@sound("champions/glass_pull")
+def knife_pulled(r):
+    # Drawn out of the crystal it stuck in, and the hole breaks behind it.
+    draw = mix(whoosh(r, 0.22, 900, 6400, 0.7, 3.0, 0.1), strike(r, "steel", 1568, 0.3, 0.7, 0.15) * 0.3)
+    return room(r, mix(draw * 0.9, at(phased(knife(r, 2794, 0.32, 0.16), 0.02), 0.1) * 0.8, at(pane(r, 0.45, 1750, 0.7), 0.14) * 0.7), "deck")
+
+
 @sound("champions/glass_w")
 def slipstream(r):
     # The fan shuts, and a pane is left standing at every step.

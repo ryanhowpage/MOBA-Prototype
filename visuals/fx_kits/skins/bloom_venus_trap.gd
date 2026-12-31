@@ -83,13 +83,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	_own()
 	match rec.ground:
-		"heartwood":
-			# Bloom's shield: a trap closes softly round the ally. Its seam faces
-			# the camera, so who is inside stays in sight.
-			_shell(root, sc)
-			Wild.stand(root, Wild.leaf_mesh(), Wild.ring(8, 0.8 * sc, Vector3.ONE * 0.6 * sc, 1.05, 0.05), 1.3)
-			_sap(root, 0.85 * sc, 1.7 * sc, 1.1, 0.15)
-			_tie(src, u, 0.55, [Color("3A5A22"), Color("8CB440"), Color("E2F25A")])
 		"graft":
 			Wild.bite(root, Wild.ring(5, 0.85 * sc, Vector3.ONE * 0.5 * sc, 0.55, 0.08), 1.1, 0.4)
 			_sap(root, 0.6 * sc, 1.9 * sc, 1.0, 0.1)
@@ -108,13 +101,39 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	return true
 
 
-## A trap as tall as they are that shuts round the ally and lets go again.
-static func _shell(root: Node3D, sc: float) -> void:
-	for side: float in [1.0, -1.0]:
-		var half := PropFx.made("wild_jaw_%dfalse" % side, func(st: SurfaceTool) -> void: Wild.trap_half(st, side, 1.0, 1.25))
-		PropFx.play(root, half, 1, 1.3, 3.0 * sc, func(_i: int, t: float) -> Transform3D:
-			var open := 1.35 - 1.05 * smoothstep(0.05, 0.28, t) + 0.12 * sin(minf(t, 0.8) * 9.0) * exp(-3.0 * t) + 1.1 * smoothstep(0.85, 1.2, t)
-			return Transform3D(Basis(Vector3.BACK, -side * open) * Basis.from_scale(Vector3(1.0, 1.0, 0.85) * 1.55 * sc * PropFx.pop(t, 1.3, 0.16, 0.3)), Vector3(0.10 * side, 0.02, -0.12) * sc))
+## The bud is a small trap that waits with its jaws shut.
+func _shut_bud(root: Node3D, size: float, life: float, _rec: Dictionary) -> void:
+	_own()
+	Wild.bite(root, [[Transform3D(Basis.from_scale(Vector3.ONE * size * 1.1), Vector3.ZERO), 0.0]], life, 0.2)
+	Wild.stand(root, Wild.leaf_mesh(), Wild.ring(5, 0.12, Vector3.ONE * size * 0.6, 0.9), life)
+
+
+## A hedge of traps on thorny stems, chewing at whatever flies in.
+func _hedge_body(root: Node3D, half: float, life: float, _rec: Dictionary) -> void:
+	_own()
+	var rows := _hedge_rows(half)
+	GrowFx.up(root, GrowFx.vine(), Color("3A5A22"), Color("8CB440"), rows[0], life, {"glow": 0.3, "rough": 0.9})
+	GrowFx.up(root, GrowFx.leaf(), Color("2F6A24"), Color("A8D848"), rows[1], life, {"veins": 0.8, "glow": 0.3, "sway": 0.05})
+	var traps := []
+	for i in 7:
+		traps.append([Transform3D(Basis(Vector3.UP, PI * (i % 2)) * Basis.from_scale(Vector3.ONE * (0.5 + 0.12 * RiseFx.odd(i))), Vector3(lerpf(-half + 0.3, half - 0.3, i / 6.0), 0.62 + 0.2 * RiseFx.odd(i * 3), 0.12 * (i % 2 * 2 - 1))), 0.05 * i])
+	Wild.bite(root, traps, life, 0.35, 0.6)
+
+
+## A bed of traps, opening and shutting for as long as it stands.
+func _bed(root: Node3D, r: float, heart: float, life: float, _rec: Dictionary) -> void:
+	_own()
+	var traps := []
+	var leaves := []
+	for i in 18:
+		var far := lerpf(heart + 0.5, r * 0.93, sqrt((i + 0.5) / 18.0))
+		var turn := i * 2.39996
+		var at := Vector3(sin(turn), 0, cos(turn)) * far
+		traps.append([Transform3D(Basis(Vector3.UP, 0.7 * sin(turn * 3.0)) * Basis.from_scale(Vector3.ONE * (0.42 + 0.2 * RiseFx.odd(i))), at + Vector3(0, 0.05, 0)), 0.35 * far / r])
+		for k in 3:
+			leaves.append([Transform3D(Basis(Vector3.UP, turn + 2.1 * k) * Basis(Vector3.RIGHT, 1.1) * Basis.from_scale(Vector3.ONE * (0.42 + 0.2 * RiseFx.odd(i + k * 9))), at), 0.35 * far / r])
+	Wild.bite(root, traps, life, 0.4, 0.75)
+	Wild.stand(root, Wild.leaf_mesh(), leaves, life)
 
 
 func pollinate(root: Node3D, r: float) -> void:
