@@ -144,6 +144,8 @@ var mat_team: StandardMaterial3D   ## Team-colored glow strips.
 ## The sculpted mesh (art/voyager_meshes/<id>.res, built in Blender) that
 ## replaces every part, if this Voyager has one; null otherwise.
 var sculpted: SculptedBody
+## Dressed for a menu's close view (VoyagerFinish.close_up).
+var close_view := false
 ## The see-through copies of a Voyager that leaves after-images, or null.
 var after_images: AfterImages
 ## The light of a shot running through the open parts of this Voyager's gun
@@ -251,6 +253,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 			ArtDirection.add_lods(mi.mesh)
 	if skin_id != "":
 		VoyagerSkins.wear(self, skin_id)
+	VoyagerFinish.wear(self)
 	after_images = AfterImages.attach(self)
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
@@ -286,6 +289,9 @@ func set_form(f: int) -> void:
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
 	VoyagerSkins.wear(self, skin_id, false)
+	VoyagerFinish.wear(self)
+	if close_view:
+		VoyagerFinish.close_up(self)
 	after_images = AfterImages.attach(self)
 	_on_form()
 

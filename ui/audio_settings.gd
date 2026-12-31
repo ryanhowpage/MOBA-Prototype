@@ -197,6 +197,12 @@ func _ready() -> void:
 	atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 	atmosphere.toggled.connect(Display.set_map_atmosphere)
 	_toggle_row(video, atmosphere)
+	var detail := CheckBox.new()
+	detail.text = "Map Detail"
+	detail.tooltip_text = NewContent.tag_feature("Cracks, rust, rubble and growth on the map's floors and walls, and pipes, plants and machinery along the walls. Turn off for more frames on slower graphics cards.", "map_detail")
+	detail.set_pressed_no_signal(Display.map_detail)
+	detail.toggled.connect(Display.set_map_detail)
+	_toggle_row(video, detail)
 	var light := CheckBox.new()
 	light.text = "Ability Light"
 	light.tooltip_text = NewContent.tag_feature("Abilities light up the ground around them in their own color. Turn off for more frames on slower graphics cards.", "ability_light")
@@ -224,6 +230,7 @@ func _ready() -> void:
 		_shadows.select(Display.shadow_quality)
 		_post_quality.select(Display.post_quality)
 		atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+		detail.set_pressed_no_signal(Display.map_detail)
 		light.set_pressed_no_signal(Display.ability_light)
 		bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
 		percent.text = "%d%%" % Display.render_scale

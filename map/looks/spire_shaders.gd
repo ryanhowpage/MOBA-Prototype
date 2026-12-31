@@ -2,7 +2,8 @@ class_name SpireShaders
 extends RefCounted
 ## Shader code for The Spire's look (map/looks/spire.gd): frozen deck, worn
 ## lane, snow-topped walls and cover, painted scenery and the cloud sea far
-## below. Pasted through Terrain._shader (#NOISE, #AA, #DETAIL, #FOG).
+## below. Pasted through Terrain._shader (#NOISE, #AA, #DETAIL, #FOG),
+## with the painted surfaces of MapPaint at #SURF.
 ##
 ## The wind blows one way over the whole map (WIND, the same heading as the
 ## drifting frost in visuals/map_atmosphere.gd), so frost streaks, the drifts
@@ -12,12 +13,6 @@ const WIND_GLSL := """
 const vec2 WIND = vec2(0.9457, 0.3251);
 // Ground point p in wind space: x downwind, y across.
 vec2 to_wind(vec2 p) { return vec2(dot(p, WIND), dot(p, vec2(-WIND.y, WIND.x))); }
-// Brushed wear on the face that points most along one axis (ml_detail blends
-// all three; hull parts are boxes, so one is enough and costs a third).
-vec3 face_detail(vec3 wp, vec3 n) {
-	vec3 a = abs(n);
-	return ml_plane(a.y >= max(a.x, a.z) ? wp.xz : (a.x > a.z ? wp.zy : wp.xy));
-}
 """
 
 ## The deck: rows of long hull plates running the length of the map with a
@@ -32,6 +27,7 @@ uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
 uniform vec3 frost_col : source_color;
 uniform vec3 lamp_col : source_color;
+uniform vec3 rust_col : source_color;
 uniform vec3 blue_col : source_color;
 uniform vec3 red_col : source_color;
 uniform vec2 blue_base = vec2(-50.0, 0.0);
@@ -49,7 +45,7 @@ varying vec3 world_pos;
 #PAINT
 #NOISE
 #AA
-#DETAIL
+#SURF
 #WIND
 
 void vertex() {
@@ -115,6 +111,20 @@ void fragment() {
 			col *= 1.0 + 0.1 * (1.0 - aa_step(1.12, r));
 		}
 	}
+	// Painted wear, turned and shifted plate by plate. A few plates have split
+	// in the cold.
+	vec2 dx = dFdx(p);
+	vec2 dy = dFdy(p);
+	bool blue_half = p.x < 0.0;
+	float db = distance(p, blue_half ? blue_base : red_base);
+	float plaza = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, db);
+	float hp = hash(cell * 3.1 + 1.7);
+	col *= 0.89;
+	if (hp > 0.86 && plaza < 0.5 && row != 3.0) {
+		lay(col, slope, surf(SURF_BROKEN, p, 6.0, hp, dx, dy), 0.75, frost_col * 0.55, 0.5);
+	} else {
+		lay(col, slope, surf(SURF_PLATE, p, 6.5, hp, dx, dy), 1.0, rust_col, mix(0.15, 0.6, fract(hp * 5.3)));
+	}
 	// Girder: lighter steel with rivet pairs.
 	col = mix(col, hull_col * 1.28, girder);
 	vec2 rp = vec2(abs(fract(a.x / 1.4) - 0.5) * 1.4, abs(abs(a.y - 11.7) - 0.2));
@@ -125,31 +135,51 @@ void fragment() {
 	col = mix(col, seam_col, bolt * 0.75);
 	col = mix(col, seam_col, seam * 0.9);
 
-	// Broad tone and brushed wear.
-	vec3 dt = ml_plane(p * 1.3 + h * 17.0);
-	col *= dt.x;
-	col = mix(col, hull_col * 1.4, dt.y * 0.2);
-	rough += dt.z;
-
 	// Base plazas: heated, so the plating is bare and a step lighter.
-	bool blue_half = p.x < 0.0;
 	vec3 team = blue_half ? blue_col : red_col;
-	float db = distance(p, blue_half ? blue_base : red_base);
-	float plaza = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, db);
 
 	// Frost in long streaks down the wind, snow banked along the rim wall and
 	// behind the cover blocks.
 	vec3 ice = texture(frost_map, p / frost_size + 0.5).rgb;
 	float amount = ice.r + seam * 0.05;
 	float haze = smoothstep(0.42, 0.76, amount);
-	float snow = smoothstep(0.735, 0.8, amount);
+	// Brush strokes laid down the wind tear the snow's edge and model its top.
+	vec2 g = to_wind(p);
+	vec4 gust = surf_turned(SURF_ROAD, g, 6.0, vec2(0.31, 0.77), vec2(1.0, 0.0), dFdx(g), dFdy(g));
+	float snow = smoothstep(0.735, 0.8, amount + (gust.z - 0.5) * 0.12);
 	col = mix(col, frost_col * 0.7, haze * 0.26);
-	col = mix(col, frost_col * (0.78 + 0.24 * ice.r), snow * 0.68);
+	// Sheets of refrozen melt, veined and cracked, out on the open deck.
+	float sheet = smoothstep(0.66, 0.74, noise(g * vec2(0.085, 0.16) + 31.0) + (gust.z - 0.5) * 0.12) * (1.0 - plaza) * (1.0 - snow);
+	if (sheet > 0.01) {
+		vec4 s = surf(SURF_ROCK, p, 7.0, 0.19, dx, dy);
+		col = mix(col, surf_tone(mix(col, frost_col * 0.25, 0.6), mix(0.5, s.z, 0.85)), sheet);
+		slope = mix(slope, s.xy * 0.35, sheet * 0.7);
+		rough = mix(rough, 0.55, sheet);
+		metal = mix(metal, 0.3, sheet);
+	}
+	// Hoarfrost: feathered crystals creeping out from the snow.
+	float creep = smoothstep(0.5, 0.72, amount) * (1.0 - plaza) * (1.0 - snow);
+	if (creep > 0.01) {
+		vec4 s = surf(SURF_GROWTH, p, 5.0, 0.31, dx, dy);
+		float on = s.w * creep * 0.42;
+		col = mix(col, surf_tone(frost_col * 0.74, s.z), on);
+		slope = mix(slope, s.xy, on);
+	}
+	vec3 bank = surf_tone(frost_col * (0.78 + 0.24 * ice.r), mix(0.5, gust.z, 0.6));
+	col = mix(col, bank, snow * 0.66);
+	// Chips of ice and grit lie where the drifts end.
+	float chips = smoothstep(0.6, 0.74, amount) * (1.0 - 0.85 * snow) * (1.0 - plaza);
+	if (chips > 0.01) {
+		vec4 s = surf(SURF_RUBBLE, p, 3.6, 0.73, dx, dy);
+		float on = smoothstep(0.1, 0.4, s.w) * chips * 0.75;
+		col = mix(col, surf_tone(mix(hull_col, frost_col * 0.95, s.w), mix(0.5, s.z, 0.8)), on);
+		slope = mix(slope, s.xy, on);
+	}
 	rough = mix(rough, 0.92, snow);
 	metal *= 1.0 - snow;
 	// Drifts are soft and rounded: bend the light with the frost's own slope.
 	vec2 sg = ice.gb - 0.5;
-	slope = mix(slope, -sg * 0.85, snow);
+	slope = mix(slope, -sg * 0.85 + gust.x * WIND * 0.5 + gust.y * vec2(-WIND.y, WIND.x) * 0.5, snow * 0.8);
 	slope -= sg * haze * (1.0 - snow) * 0.25;
 
 	col = mix(col, col * 1.22 + team * 0.025, plaza);
@@ -191,7 +221,7 @@ varying vec3 world_pos;
 varying vec2 heading;
 #NOISE
 #AA
-#DETAIL
+#SURF
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -224,14 +254,24 @@ void fragment() {
 	float bev = aa_smooth(0.05, 0.09, e) * (1.0 - aa_smooth(0.14, 0.2, e));
 	vec2 slope = (ex < ez ? vec2((fx < len * 0.5 ? -1.0 : 1.0) * sign(w.x), 0.0)
 		: vec2(0.0, (side > 0.5 ? -1.0 : 1.0) * sign(w.y))) * bev * 0.4;
-	vec3 dt = ml_plane(ground * 1.3);
-	col *= dt.x;
-	col = mix(col, hull_col * 1.25, dt.y * 0.25);
+	// Painted wear along the lane, shifted plate by plate, dusted with frost.
+	vec2 dx = dFdx(w);
+	vec2 dy = dFdy(w);
+	col *= 0.96;
+	lay(col, slope, surf_along(SURF_ROAD, w, 7.5, h, dx, dy), 1.0, frost_col, 0.16);
 	col = mix(col, seam_col, seam * 0.8);
 	// Frost creeps in from the curbs.
 	float f = texture(frost_map, ground / frost_size + 0.5).r + 0.2;
 	float frost = smoothstep(0.5, 0.95, f * 0.75 + smoothstep(1.6, half_width, edge) * 0.42);
 	col = mix(col, frost_col, frost * 0.5);
+	// Ice chips kicked aside by the waves, in patches along the curbs.
+	float chips = smoothstep(1.7, 2.9, edge) * (1.0 - step(half_width - 0.5, edge)) * smoothstep(0.45, 0.7, noise(vec2(w.x * 0.21, sign(w.y) * 9.0)));
+	if (chips > 0.01) {
+		vec4 s = surf_along(SURF_RUBBLE, w, 3.4, 0.41, dx, dy);
+		float on = step(0.02, s.w) * chips * 0.7;
+		col = mix(col, surf_tone(mix(hull_col * 0.75, frost_col * 1.25, s.w), s.z), on);
+		slope = mix(slope, s.xy, on);
+	}
 	// A dark curb along each edge, with the team strip glowing in it.
 	float curb = aa_smooth(half_width - 0.46, half_width - 0.4, edge);
 	col *= 1.0 - 0.74 * curb;
@@ -246,13 +286,13 @@ void fragment() {
 	float ditch = aa_step(half_width, edge);
 	float rung = aa_soft_line(0.06, 0.1, abs(fract(a.x / 0.7) - 0.5) * 0.7);
 	rung = mix(0.2, rung, aa_detail(w, 1.0 / 0.7));
-	col = mix(col, mix(trough_seam, trough_col * 0.6, rung * 0.8) * dt.x, ditch);
+	col = mix(col, mix(trough_seam, trough_col * 0.6, rung * 0.8) * 0.93, ditch);
 	slope *= 1.0 - ditch;
 	frost *= 1.0 - ditch;
 	vec2 dir = normalize(heading);
 	slope = dir * slope.x + vec2(-dir.y, dir.x) * slope.y;
 	ALBEDO = col * map_paint(world_pos.xz);
-	ROUGHNESS = 0.55 + dt.z + frost * 0.2;
+	ROUGHNESS = 0.55 + frost * 0.2;
 	METALLIC = 0.25 * (1.0 - frost);
 	NORMAL = normalize((VIEW_MATRIX * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);
 	EMISSION = glow;
@@ -269,6 +309,7 @@ uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
 uniform vec3 frost_col : source_color;
 uniform vec3 glow_col : source_color;
+uniform vec3 rust_col : source_color;
 uniform float height = 1.6;
 // Height of the lit lip under the rounded top edge (MapSculpt.lip_y).
 uniform float lip_y = 1.3;
@@ -282,7 +323,7 @@ varying vec3 world_pos;
 varying vec3 wnormal;
 #NOISE
 #AA
-#DETAIL
+#SURF
 #FOG
 #WIND
 
@@ -318,12 +359,15 @@ void fragment() {
 	vec2 gr = abs(fract(world_pos.xz / 1.6) - 0.5) * 1.6;
 	float gseam = aa_soft_line(0.02, 0.05, min(gr.x, gr.y));
 	col = mix(col, mix(hull_col * 1.25, seam_col, gseam * 0.6), top);
-	vec3 dt = face_detail(world_pos * 1.4, wnormal);
-	col *= dt.x;
-	col = mix(col, hull_col * 2.0, dt.y * 0.25);
+	// Painted wear: panel by panel down the sides, in one sheet over the top.
+	vec2 at = top > 0.5 ? world_pos.xz : vec2(UV.x, -y);
+	vec2 tilt = vec2(0.0);
+	col *= 0.94;
+	lay(col, tilt, surf(SURF_PLATE, at, 4.5, top > 0.5 ? 0.17 : hash(vec2(plate_id, 7.7)), dFdx(at), dFdy(at)), 1.0, rust_col, mix(0.45, 0.3, top));
 	// Snow on the top and over the rounded edge, streaked down the wind.
 	vec2 g = to_wind(world_pos.xz);
-	float sn = noise(g * vec2(0.6, 1.6) + 9.0) * 0.85 + dt.z * 0.75 + 0.075;
+	vec4 gust = surf_turned(SURF_ROAD, g, 5.0, vec2(0.13, 0.57), vec2(1.0, 0.0), dFdx(g), dFdy(g));
+	float sn = noise(g * vec2(0.6, 1.6) + 9.0) * 0.85 + (gust.z - 0.5) * 0.5 + 0.075;
 	float up = clamp(wnormal.y, 0.0, 1.0);
 	float cover = smoothstep(1.0 - snow - 0.1, 1.0 - snow + 0.12, sn + (up - 1.0) * 0.8) * step(0.2, up);
 	// Icicles: short pale fingers under the top edge; frost climbs from the foot.
@@ -332,12 +376,22 @@ void fragment() {
 	float climb = face * (1.0 - smoothstep(0.0, 0.55, y + (fing - 0.5) * 0.4));
 	col *= mix(0.7, 1.0, smoothstep(0.0, 0.4, y) * face + top);
 	col = mix(col, frost_col * 0.7, clamp(ice * 0.6 + climb * 0.45, 0.0, 1.0));
-	col = mix(col, frost_col * (0.92 + 0.14 * sn), cover * 0.85);
+	// Feathers of hoarfrost creep on from the snow's edge.
+	float creep = top * (1.0 - cover) * smoothstep(1.0 - snow - 0.32, 1.0 - snow, sn);
+	if (creep > 0.01) {
+		vec4 s = surf(SURF_GROWTH, world_pos.xz, 4.0, 0.31, dFdx(world_pos.xz), dFdy(world_pos.xz));
+		col = mix(col, surf_tone(frost_col * 0.6, s.z), s.w * creep * 0.6);
+	}
+	col = mix(col, surf_tone(frost_col * (0.92 + 0.14 * sn), mix(0.5, gust.z, 0.7)), cover * 0.85);
+	tilt = mix(tilt, gust.x * WIND + gust.y * vec2(-WIND.y, WIND.x), cover * 0.8);
 	float lip = face * aa_soft_line(0.02, 0.045, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = fog_shade(col * map_paint(world_pos.xz), fog);
-	ROUGHNESS = mix(0.6 + dt.z, 0.92, cover);
+	ROUGHNESS = mix(0.6, 0.92, cover);
 	METALLIC = 0.4 * (1.0 - cover);
+	if (top > 0.5) {
+		NORMAL = normalize((VIEW_MATRIX * vec4(wnormal + vec3(tilt.x, 0.0, tilt.y) * 0.8, 0.0)).xyz);
+	}
 	EMISSION = glow_col * lip * lip_energy * (1.0 - fog * 0.9);
 }
 """
@@ -350,6 +404,7 @@ shader_type spatial;
 
 uniform vec3 frost_col : source_color;
 uniform vec3 haze_col : source_color;
+uniform vec3 rust_col : source_color;
 uniform float haze_depth = 7.0;
 uniform float glow_energy = 1.6;
 uniform float snow = 0.6;
@@ -358,7 +413,7 @@ varying vec3 wnormal;
 varying vec4 paint;
 #NOISE
 #AA
-#DETAIL
+#SURF
 #WIND
 #PLAYFOG
 
@@ -371,11 +426,20 @@ void vertex() {
 void fragment() {
 	vec3 col = pow(max(paint.rgb, vec3(0.00001)), vec3(2.2));
 	float glow = paint.a;
-	vec3 dt = face_detail(world_pos * 1.4, wnormal);
-	vec3 body = col * dt.x;
-	body = mix(body, col * 1.7, dt.y * 0.3);
+	vec3 side = abs(wnormal);
+	vec2 at = side.y >= max(side.x, side.z) ? world_pos.xz : (side.x > side.z ? world_pos.zy : world_pos.xy);
+	vec3 body = col * 0.94;
+	vec2 unused = vec2(0.0);
+	vec4 s = surf(SURF_PLATE, at, 3.5, 0.17, dFdx(at), dFdy(at));
+	// Snow and ice (the only paints this blue) keep a clean, softer surface.
+	float icy = smoothstep(0.1, 0.13, paint.b - paint.r);
+	if (icy > 0.5) {
+		vec2 g = to_wind(world_pos.xz);
+		s = surf_turned(SURF_ROAD, g, 4.0, vec2(0.13, 0.57), vec2(1.0, 0.0), dFdx(g), dFdy(g));
+	}
+	lay(body, unused, s, 1.0, rust_col, 0.3 * (1.0 - icy));
 	float sn = noise(to_wind(world_pos.xz) * vec2(0.6, 1.8) + world_pos.y);
-	float cover = smoothstep(1.0 - snow, 1.1 - snow, sn * 0.75 + (wnormal.y - 1.0) * 0.8) * step(0.3, wnormal.y) * (1.0 - glow);
+	float cover = smoothstep(1.0 - snow, 1.1 - snow, sn * 0.75 + (s.z - 0.5) * 0.3 + (wnormal.y - 1.0) * 0.8) * step(0.3, wnormal.y) * (1.0 - glow);
 	float haze = 1.0 - exp(min(world_pos.y + 2.0, 0.0) / haze_depth);
 	cover *= 1.0 - haze;
 	body = mix(body, frost_col * (0.9 + 0.15 * sn), cover * 0.85);
@@ -427,7 +491,7 @@ void fragment() {
 
 ## `code` with the wind helpers pasted in and every map token filled.
 static func shader(code: String) -> Shader:
-	return Terrain._shader(code.replace("#WIND", WIND_GLSL).replace("#BLOCKPAINT", MapLook.paint("spire", true)).replace("#PAINT", MapLook.paint("spire")))
+	return MapLight.light(Terrain._shader(code.replace("#WIND", WIND_GLSL).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("spire", true)).replace("#PAINT", MapLook.paint("spire"))), "spire")
 
 
 ## The scenery shader: `play` parts stand on the deck and take the fog of war.

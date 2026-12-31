@@ -1,0 +1,352 @@
+{
+	"accretor": {
+		"white": "paint"
+	},
+	"albedo": {
+		"var:_mirror": "glass",
+		"var:_visor": "glass"
+	},
+	"ansible": {
+		"var:_hand_mat": "leather",
+		"var:_visor_mat": "glass",
+		"white": "paint"
+	},
+	"astronaut": {
+		"hull+ink": "twill",
+		"rgb:23262D": "rubber",
+		"rgb:7A4A2C+ink": "leather",
+		"rgb:E8842F": "canvas"
+	},
+	"ballast": {
+		"hull+ink": "twill",
+		"rgb:15191C+metal+ink": "glass",
+		"rgb:1D1B19": "rubber",
+		"rgb:54382A+ink": "leather",
+		"rgb:A07E48+ink": "canvas"
+	},
+	"beepis": {
+		"hull+ink": "twill"
+	},
+	"bivouac": {
+		"var:_mat_soft+ao+ink": "twill",
+		"var:_mat_suit+ao+ink": "twill",
+		"white": "canvas"
+	},
+	"bloom": {
+		"hull+ink": "linen",
+		"paint2+ink": "twill",
+		"trim": "leather",
+		"trim+ink": "leather",
+		"white": "twill"
+	},
+	"breach": {
+		"rgb:1C1B1C": "rubber",
+		"rgb:5A4434+ink": "leather",
+		"rgb:6B6156+ink": "twill"
+	},
+	"bulkhead": {
+		"rgb:191A1C": "rubber",
+		"rgb:232427+ink": "rubber"
+	},
+	"cadence": {
+		"rgb:0C2029+metal": "glass",
+		"rgb:1F5160": "canvas",
+		"rgb:1F5160+ink": "canvas"
+	},
+	"capcom": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"white": "twill"
+	},
+	"chorus": {
+		"white": "paint"
+	},
+	"cinder": {
+		"hull+ink": "twill"
+	},
+	"coil": {
+		"rgb:1A191E": "rubber",
+		"rgb:2C1B34+metal": "glass",
+		"rgb:4F4257+ink": "twill",
+		"rgb:5E3752": "linen",
+		"rgb:9A5C86+ink": "canvas"
+	},
+	"comet": {
+		"white": "frost"
+	},
+	"cordon": {
+		"white": "paint"
+	},
+	"corona": {
+		"hull": "linen",
+		"hull+ink": "linen",
+		"white": "linen"
+	},
+	"corvid": {
+		"hull+ink": "twill"
+	},
+	"coupler": {
+		"white": "paint"
+	},
+	"crucible": {
+		"hull": "leather",
+		"hull+ink": "leather",
+		"rgb:191614": "rubber",
+		"rgb:4A3024+ink": "leather",
+		"rgb:7A6E63+ink": "leather",
+		"rgb:C6C1B4+ink": "canvas",
+		"white": "leather"
+	},
+	"drogue": {
+		"hull": "canvas",
+		"hull+ink": "canvas",
+		"white": "canvas"
+	},
+	"drone_druid": {
+		"hull": "linen",
+		"hull+ink": "linen",
+		"white": "linen"
+	},
+	"drydock": {
+		"white": "paint"
+	},
+	"epoch": {
+		"hull": "linen",
+		"hull+ink": "linen",
+		"rgb:1D1A22+ink": "leather",
+		"rgb:1F6F6A+ink": "linen",
+		"rgb:EFE2C4+ink": "linen",
+		"var:_hand_mat": "leather"
+	},
+	"equinox": {
+		"rgb:6E4A33+ink": "leather"
+	},
+	"flashpoint": {
+		"hull+ink": "twill",
+		"rgb:1C1917": "rubber"
+	},
+	"geyser": {
+		"white": "frost"
+	},
+	"glass": {
+		"hull+ink": "twill"
+	},
+	"goobler": {
+		"hull": "canvas",
+		"hull+ink": "canvas",
+		"white": "canvas"
+	},
+	"gyre": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"rgb:23272E": "rubber",
+		"rgb:6E4030": "leather",
+		"rgb:6E4030+ink": "leather",
+		"rgb:B4502B": "leather",
+		"white": "twill"
+	},
+	"hawser": {
+		"hull+ink": "canvas",
+		"white": "canvas"
+	},
+	"hush": {
+		"hull+ink": "linen",
+		"white": "linen"
+	},
+	"ion": {
+		"hull": "linen",
+		"hull+ink": "linen",
+		"rgb:0A0D14+metal": "glass",
+		"white": "linen"
+	},
+	"keel": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"rgb:17191A+ink": "rubber",
+		"rgb:1D5258+metal+ink": "glass",
+		"rgb:2A231F+ink": "leather",
+		"rgb:2F8079+ink": "twill",
+		"rgb:4A3326": "leather",
+		"rgb:DDD6C4": "canvas",
+		"rgb:DDD6C4+ink": "twill"
+	},
+	"kessler": {
+		"hull+ink": "twill"
+	},
+	"klaxon": {
+		"white": "paint"
+	},
+	"lagrange": {
+		"accent+ink": "canvas",
+		"white": "paint"
+	},
+	"lodestar": {
+		"var:_hand_mat": "leather",
+		"white": "paint"
+	},
+	"lumen": {
+		"white": "paint"
+	},
+	"magnetar": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"rgb:171A24": "rubber",
+		"rgb:232735+ink": "leather",
+		"rgb:C6CCDA+ink": "twill"
+	},
+	"meridian": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"white": "twill"
+	},
+	"mirage": {
+		"hull": "linen",
+		"hull+ink": "linen",
+		"var:_veil_mat": "linen",
+		"white": "linen!"
+	},
+	"monolith": {
+		"white": "paint"
+	},
+	"null": {
+		"hull+ink": "twill"
+	},
+	"oort": {
+		"white": "quilt"
+	},
+	"orrery": {
+		"white": "paint"
+	},
+	"parsec": {
+		"hull+ink": "twill",
+		"rgb:19171E+ink": "rubber"
+	},
+	"payload": {
+		"accent+ink": "canvas",
+		"hull+ink": "twill",
+		"rgb:1D1F1C": "rubber"
+	},
+	"perihelion": {
+		"hull+ink": "twill"
+	},
+	"photon": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"rgb:E9C668": "linen",
+		"var:_visor_mat": "glass"
+	},
+	"pickler": {
+		"white": "paint"
+	},
+	"quasar": {
+		"hull": "linen",
+		"hull+ink": "linen",
+		"white": "linen"
+	},
+	"redshift": {
+		"hull+ink": "twill"
+	},
+	"regolith": {
+		"white": "paint"
+	},
+	"rivet": {
+		"hull+ink": "linen",
+		"rgb:1B1A19": "rubber",
+		"rgb:3A2C22+ink": "leather",
+		"rgb:4B4640+ink": "twill",
+		"rgb:6B452B+ink": "leather",
+		"rgb:8A5A1C+metal+ink": "glass",
+		"rgb:A9733F": "leather"
+	},
+	"roche": {
+		"hull": "canvas",
+		"hull+ink": "canvas",
+		"var:_visor_mat": "glass",
+		"white": "canvas"
+	},
+	"rover": {
+		"white": "paint"
+	},
+	"sable": {
+		"hull+ink": "twill",
+		"white": "canvas!"
+	},
+	"salvor": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"rgb:191D1D+ink": "rubber",
+		"rgb:7A4B2C+ink": "leather"
+	},
+	"shear": {
+		"hull+ink": "twill",
+		"paint2+ink": "canvas",
+		"trim+ink": "twill",
+		"white": "canvas"
+	},
+	"solstice": {
+		"hull": "linen",
+		"hull+ink": "linen",
+		"white": "linen"
+	},
+	"spall": {
+		"hull": "canvas",
+		"hull+ink": "canvas"
+	},
+	"stowaway": {
+		"hull": "linen",
+		"hull+ink": "linen",
+		"white": "linen"
+	},
+	"strafe": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"white": "twill"
+	},
+	"summit": {
+		"hull": "canvas",
+		"hull+ink": "canvas",
+		"rgb:1C1D21": "rubber",
+		"rgb:EAD9B2+ink": "canvas"
+	},
+	"tachyon": {
+		"hull+ink": "twill",
+		"rgb:3B3066": "glass",
+		"rgb:4A3E78+ink": "leather"
+	},
+	"torque": {
+		"white": "paint"
+	},
+	"truss": {
+		"rgb:D9612B+ink": "rubber"
+	},
+	"umbra": {
+		"white": "paint"
+	},
+	"vela": {
+		"hull": "twill",
+		"hull+ink": "twill",
+		"rgb:1E2731": "rubber",
+		"rgb:EDB945+ink": "canvas"
+	},
+	"vesper": {
+		"hull": "canvas",
+		"hull+ink": "canvas",
+		"rgb:17191A+ink": "rubber",
+		"rgb:4A3326+ink": "leather"
+	},
+	"vigil": {
+		"rgb:12161A": "rubber",
+		"rgb:3A444B+ink": "twill",
+		"rgb:5B4636+ink": "leather",
+		"rgb:D9D2C0+ink": "canvas",
+		"white": "paint"
+	},
+	"wane": {
+		"white": "linen"
+	},
+	"zerus": {
+		"hull+ink": "twill",
+		"rgb:5B4030+ink": "leather",
+		"trim+ink": "leather"
+	}
+}

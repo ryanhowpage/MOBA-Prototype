@@ -215,12 +215,13 @@ func _build_world() -> void:
 	sky_mat.set_shader_parameter("haze", DarkRelay.NEBULA)
 	sky_mat.set_shader_parameter("haze2", DarkRelay.UI_LINE)
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = DarkRelay.LIGHT_AMBIENT
 	env.ambient_light_energy = 0.5
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	# Metal and visors mirror a studio (the sky's cube pass), not the nebula.
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if VoyagerFinish.enabled else Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.85
@@ -325,6 +326,7 @@ func _add_flank(i: int) -> void:
 	m.position = FLANK_POS[i] + Vector3(0, 0.34, 0)
 	# Turned a little toward the featured Voyager.
 	m.rotation_degrees.y = 28.0 if i == 0 else -32.0
+	VoyagerFinish.close_up(m)
 	set_lod_bias(m, FAR_LOD_BIAS)
 	_world.add_child(m)
 	m.update_state(0.0, 0.0, 1.0, false, false)
@@ -383,6 +385,7 @@ func _set_hero(d: ChampionData) -> void:
 	_hero = ChampionModel.create(d, Game.team_color(Game.TEAM_BLUE))
 	if _hero == null:
 		return
+	VoyagerFinish.close_up(_hero)
 	_hero_pivot.add_child(_hero)
 	_hero.rotation_degrees.y = -14.0
 	_hero.update_state(0.0, 0.0, 1.0, false, false)
@@ -551,7 +554,7 @@ render_mode use_half_res_pass;
 uniform vec4 base : source_color;
 uniform vec4 haze : source_color;
 uniform vec4 haze2 : source_color;
-
+""" + VoyagerFinish.STUDIO + """
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
 	p *= 17.0;
@@ -578,7 +581,10 @@ void sky() {
 	vec3 d = normalize(EYEDIR);
 	vec3 col;
 	float n;
-	if (AT_HALF_RES_PASS || AT_CUBEMAP_PASS) {
+	if (AT_CUBEMAP_PASS) {
+		COLOR = studio(d);
+	} else {
+	if (AT_HALF_RES_PASS) {
 		n = fbm(d * 2.2 + vec3(3.1, 0.0, 1.7));
 		float n2 = fbm(d * 4.5 + vec3(9.0, 2.0, 5.0));
 		// Haze sits low along the horizon band and thins out overhead.
@@ -601,6 +607,7 @@ void sky() {
 		float star = step(0.9965, s) * (0.4 + 0.6 * hash(cell + 7.0));
 		col += vec3(0.85, 0.9, 1.0) * star * (1.0 - smoothstep(0.5, 0.8, n) * 0.6);
 		COLOR = col;
+	}
 	}
 }
 """
