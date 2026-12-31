@@ -2068,6 +2068,10 @@ func _on_effects(effects: Array, restoring := false) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if restoring and ev.get("pe") in ["belt_lend", "belt_grow", "belt_break"]:
+					if ev.get("unit") is Champion and is_instance_valid(ev.unit.belt):
+						ev.unit.belt.restore_event(ev)
+					continue
 				if FrameLog.active:
 					FrameLog.note_event(ev)
 				if ev.e in ["cast", "channel_cancel"]:
@@ -2518,6 +2522,11 @@ func rewind_to(state: ReplayState) -> void:
 	if not state.watch.is_empty():
 		_on_watch(state.watch)
 	_on_snapshot(state.tick, state.rows.values(), {})
+	# Belt roots are world children so they follow the borrower's fog.
+	# Rebuild only for active puppets, never the frozen end-screen roster.
+	for u in _units.values():
+		if u is Champion and is_instance_valid(u.belt):
+			u.belt.rewind()
 	# Units must exist before following zones resolve their recorded targets.
 	_on_effects(state.remaining_effects(), true)
 	for d in state.rubble.values():

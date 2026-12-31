@@ -51,10 +51,12 @@ void fragment() {
 		left *= smoothstep(0.0, 0.05, u);
 	}
 	left *= 1.0 - gone * gone;
-	float a = clamp(body * 0.85 + edge, 0.0, 1.0) * left * keep * color.a;
+	// A sweep is thin and gone in a blink, so it burns brighter than a front.
+	float burn = mix(1.35, 1.0, front);
+	float a = clamp((body * 0.85 + edge) * burn, 0.0, 1.0) * left * keep * color.a;
 	if (a < 0.004) {
 		discard;
 	}
-	ALBEDO = (color.rgb * body * 1.5 + hot.rgb * edge * 1.7 * (1.0 - 0.6 * gone)) * left * keep * color.a;
+	ALBEDO = (color.rgb * body * 1.5 + hot.rgb * edge * 1.7 * (1.0 - 0.6 * gone)) * burn * left * keep * color.a;
 	ALPHA = a * 0.6;
 }

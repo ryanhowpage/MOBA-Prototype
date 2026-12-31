@@ -52,6 +52,8 @@ var _calm := 0.0            ## Seconds since it last looked busy.
 var _last_hp := -1.0
 var _mend_cd := 0.0
 var _gait := 0.0            ## Walk cycle phase (radians), runs with speed.
+var _missed := 0.0          ## Seconds it rested out of view (Offstage).
+var _step := 0.0            ## Seconds this pose covers, the rest included.
 
 ## Seconds the entrance takes.
 const ENTER_TIME := 0.9
@@ -146,6 +148,13 @@ func _process(delta: float) -> void:
 	if not (u is Unit):
 		return
 	var pos: Vector3 = u.global_position
+	if Offstage.away(pos) and Offstage.in_match(self):
+		_missed += delta
+		_last_hp = u.hp
+		return
+	delta += _missed
+	_missed = 0.0
+	_step = delta
 	var speed := 0.0
 	if _last_pos != null and delta > 0.0:
 		speed = Game.flat_dist(pos, _last_pos) / delta

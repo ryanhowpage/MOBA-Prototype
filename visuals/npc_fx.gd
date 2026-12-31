@@ -541,6 +541,7 @@ static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	# The dedicated server never draws: an emitter that never starts costs
 	# nothing per frame (callers still get a node to place or free).
 	p.emitting = Game.presentation
+	Offstage.rest_loop(p)
 	if parent != null:
 		parent.add_child(p)
 	return p

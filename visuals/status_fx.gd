@@ -1202,7 +1202,7 @@ func _build(id: String) -> Node3D:
 		"jumping":
 			# Parsec Jump: the body rockets out of sight; only a thruster
 			# trail is left where he took off.
-			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.5), 0.5), "ring": [0.3 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0),
+			_emit(n, {"tex": "smoke", "add": false, "col": Color(c.lerp(Color(0.72, 0.74, 0.78), 0.85), 0.35), "ring": [0.3 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0),
 				"amount": 10, "life": 0.9, "speed": 1.2, "dir": Vector3.UP, "spread": 25.0, "size": 0.6, "grow": 1.5})
 			# Summit animates the complete ascent and landing in its own model.
 			if FxCatalog.champion_id(unit) != "summit" or unit.get("jump_origin") == Champion.JumpOrigin.CARRIED:
