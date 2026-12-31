@@ -87,14 +87,16 @@ func strip_look(z: CrucibleKit.Strip, rec: Dictionary, _delta: float) -> void:
 ## The metal burns as long as it lies there: low flames that go out one by one
 ## as its crust closes, and steam off the middle.
 func _strip_fire(z: CrucibleKit.Strip, life: float) -> void:
-	var side := Vector3(z.dir.z, 0, -z.dir.x)
+	var mid := Node3D.new()
+	mid.transform = Transform3D(Basis.looking_at(-z.dir), z.dir * z.length() * 0.5)
+	z.add_child(mid)
 	for part in 3:
 		var tongues := []
 		for i in 4:
 			var n := part * 4 + i
-			var k := (fposmod(n * 0.618, 1.0) * 0.9 + 0.05) * z.length()
-			tongues.append([z.dir * k + side * z.radius * (1.2 * RiseFx.odd(n * 3) - 0.6), 0.6 + 0.2 * RiseFx.odd(n), 0.95 + 0.5 * RiseFx.odd(n * 7), 0.05 * i])
-		FlameFx.light(z, metal(), tongues, maxf(life * (1.0 - 0.27 * part), 0.3))
+			var k := fposmod(n * 0.618, 1.0) * 0.9 - 0.45
+			tongues.append([Vector3(z.radius * (1.2 * RiseFx.odd(n * 3) - 0.6), 0, k * z.length()), 0.6 + 0.2 * RiseFx.odd(n), 0.95 + 0.5 * RiseFx.odd(n * 7), 0.05 * i])
+		FlameFx.light(mid, metal(), tongues, maxf(life * (1.35 - 0.35 * part), 0.3), Vector2(z.radius, z.length() * 0.5), part == 0)
 	var steam := []
 	for i in 5:
 		steam.append([z.dir * z.length() * (i + 0.5) / 5.0 + Vector3(0, 0.15, 0), Vector3(0, 0.7, 0), 0.55, maxf(life - 1.0, 0.0) * i / 5.0])
