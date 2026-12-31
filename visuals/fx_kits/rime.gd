@@ -21,8 +21,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"ice_lance", "floe":
 			_grow(root, RiseFx.ring(6, 0.7 * sc, Vector3(0.26, 0.8, 0.26) * sc, 0.45), 0.55)
 		"frost_shell":
-			# A shell of ice closes over the shoulders.
-			_grow(root, RiseFx.ring(9, 0.95 * sc, Vector3(0.5, 1.7, 0.42) * sc, -0.16), 0.9, VIOLET)
+			# The cold rushes in; the block itself is block_look().
+			_grow(root, RiseFx.ring(9, 1.15 * sc, Vector3(0.3, 0.7, 0.3) * sc, -0.5), 0.35, VIOLET)
 		"whiteout":
 			_grow(root, RiseFx.ring(8, 0.9 * sc, Vector3(0.4, 1.4, 0.4) * sc, 0.4), 0.8, VIOLET)
 		_:
@@ -60,6 +60,68 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 ## Shards stand guard around the feet while the shell holds.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	_grow(root, RiseFx.ring(8, 0.85 * sc, Vector3(0.26, 0.62, 0.26) * sc, 0.3, 0.3), life, VIOLET)
+
+
+## Ice Lance's pillar: one thick crystal with shards round its foot, as wide as
+## what nobody can walk through, inside a ring of its team's color.
+func pillar_look(z: KitZone, rec: Dictionary) -> void:
+	if z.has_meta("look"):
+		return
+	z.set_meta("look", true)
+	var r := z.radius
+	var life := z.left + 0.1
+	_grow(z, [[Transform3D(Basis(Vector3.UP, 0.4) * Basis.from_scale(Vector3(r * 2.0, 2.3, r * 2.0)), Vector3.ZERO), 0.0],
+		[Transform3D(Basis(Vector3.UP, 1.7) * Basis(Vector3.RIGHT, 0.2) * Basis.from_scale(Vector3(r * 1.1, 1.5, r * 1.1)), Vector3(-r * 0.45, 0, r * 0.2)), 0.05],
+		[Transform3D(Basis(Vector3.UP, 4.1) * Basis(Vector3.RIGHT, 0.2) * Basis.from_scale(Vector3(r * 1.0, 1.2, r * 1.0)), Vector3(r * 0.5, 0, r * 0.15)), 0.08]], life)
+	_grow(z, RiseFx.ring(7, r * 0.85, Vector3(0.24, 0.5, 0.24), 0.5, 0.04), life, VIOLET)
+	var floor_mat := AbilityFx.ground_decal(z, Vector3.ZERO, rec, r + 0.25, ICE, "ice_lance")
+	AbilityFx.mark_zone(floor_mat, z.team, null)
+
+
+## The pillar breaks when its time is up.
+func pillar_gone(z: KitZone, _rec: Dictionary) -> void:
+	var root := AbilityFx.spawn_root(z.global_position, 0.8)
+	if root != null:
+		_chips(root, 9, z.radius, 0.45)
+
+
+## Frost Shell: a block of ice shut round them, and on the deck the ring it
+## will shatter in, filling up as its time runs out.
+func block_look(z: KitZone, rec: Dictionary) -> void:
+	var look: Dictionary = z.get_meta("look", {})
+	if look.is_empty():
+		var sc := AbilityFx._scale(z.host) if z.host != null and is_instance_valid(z.host) else 1.0
+		var life := z.left + 0.2
+		_grow(z, RiseFx.ring(6, 0.62 * sc, Vector3(0.95, 2.5, 0.8) * sc, -0.10, 0.0, 0.25), life)
+		_grow(z, RiseFx.ring(9, 0.95 * sc, Vector3(0.42, 1.0, 0.42) * sc, 0.25, 0.05), life, VIOLET)
+		look.floor = AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, ICE, "frost_shell")
+		AbilityFx.mark_zone(look.floor, z.team, null)
+		z.set_meta("look", look)
+	look.floor.set_shader_parameter("progress", clampf(1.0 - z.left / maxf(z.total, 0.01), 0.05, 1.0))
+
+
+## Spikes thrown out flat from the middle.
+func _chips(root: Node3D, count: int, r: float, tall: float) -> void:
+	_grow(root, RiseFx.ring(count, r, Vector3(tall * 0.5, tall, tall * 0.5), 0.95), 0.45)
+	PuffFx.burst(root, Color("7FB4D8"), Color("EAF8FF"), PuffFx.ring(count, r * 0.6, r * 0.7, r * 1.6, 0.4), 0.6, 0.35)
+
+
+func moment(what: String, ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> void:
+	match what:
+		"shatter":
+			var r: float = ev.get("r", 3.0)
+			_grow(root, RiseFx.ring(12, r * 0.45, Vector3(0.4, 1.0, 0.4), 0.8), 0.45)
+			_chips(root, 18, r * 0.85, 0.8)
+			AbilityFx.flash(root, Vector3(0, 1.0, 0), ICE, 1.6, 0.18)
+		"freeze":
+			# Ice shuts round whoever took the last step of cold.
+			var sc := AbilityFx._scale(target) if target != null else 1.0
+			_grow(root, RiseFx.ring(7, 0.62 * sc, Vector3(0.5, 1.7, 0.45) * sc, -0.12), maxf(float(ev.get("dur", 0.75)), 0.3))
+			_grow(root, RiseFx.ring(8, 0.9 * sc, Vector3(0.24, 0.5, 0.24) * sc, 0.5), 0.6, VIOLET)
+
+
+func moment_life(_what: String) -> float:
+	return 1.6
 
 
 ## A spear of ice with three splinters, raising spikes along its path.

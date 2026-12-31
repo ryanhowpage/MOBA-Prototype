@@ -101,6 +101,26 @@ def static_charge(r):
     return room(r, mix(bolt(r, 0.05, 0.8, 3) * 0.8, cage, dial(r, 0.3, 2600, 1300, [(0, 0.8), (0.3, 0)]) * 0.4), "deck")
 
 
+@sound("champions/ion_stun", "hit")
+def full_load(r):
+    # Four charges go off at once: a clap, then the cage holds them.
+    d = 0.75
+    cage = arc(r, d, 1.0, [(0, 1), (0.5, 0.6), (d, 0)]) * (0.4 + 0.6 * (np.sin(2 * math.pi * 23 * tt(d)) > 0))
+    return room(r, mix(bolt(r, 0.14, 1.5, 7), boom(r, 0.4, 150, 48, 0.1) * 0.9, at(cage, 0.05) * 0.8, at(static(r, 0.5, [(0, 0.8), (0.5, 0)], 90), 0.1) * 0.6), "deck")
+
+
+@sound("champions/ion_full", "soft")
+def charged_up(r):
+    # The last charge settles: the crackle climbs and the dial finds its station.
+    return room(r, mix(static(r, 0.4, [(0, 0.3), (0.35, 1), (0.4, 0)], 130), dial(r, 0.36, 700, 3400, [(0, 0.3), (0.3, 1), (0.36, 0)]) * 0.5, at(bolt(r, 0.05, 0.6, 3), 0.33) * 0.7), "tight")
+
+
+@sound("champions/ion_spark", "soft")
+def spark_jump(r):
+    # One spark lets go of someone and finds the next.
+    return room(r, mix(bolt(r, 0.07, 0.6, 4), at(bolt(r, 0.06, 0.8, 3), 0.07), at(static(r, 0.22, None, 100), 0.08) * 0.6, thump(0.1, 260, 120, 0.03) * 0.5), "tight")
+
+
 @sound("champions/ion_fall", "land")
 def fall(r):
     # The arc sputters, the radio loses its station, and he goes down on his side at 1.05 s.

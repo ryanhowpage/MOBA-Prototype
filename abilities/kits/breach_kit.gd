@@ -351,7 +351,7 @@ func bot_urgent(ai) -> bool:
 
 ## Breaching Charge waits for a run-up, unless there is no room left for one or
 ## it would finish somebody.
-func bot_holds(key: String, ai) -> bool:
+func bot_keeps(ai, key: String) -> bool:
 	return key == "Q" and shown < STEPS * 0.6 and ai.enemy.is_champion and ai.enemy.hp > ai.enemy.max_hp * 0.25 \
 			and Game.flat_dist(c.global_position, ai.enemy.global_position) > 3.5
 

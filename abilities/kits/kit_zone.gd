@@ -30,6 +30,8 @@ var info := {}
 ## Both teams see it wherever it is; else enemies need sight of its center.
 var always_seen := false
 var visual_only := false
+## A cloud of its own (set_veil): how far those inside see.
+var inner_sight := 0.0
 ## True for one that blocks walking for everyone with its walk_circles(), as a
 ## Blast Wall does. Set it in _init(), so clients' copies block too.
 var solid := false
@@ -59,14 +61,37 @@ func kit() -> VoyagerKit:
 	return VoyagerKit.of(caster, kit_id)
 
 
+## Makes the zone a cloud: Voyagers of every team in it can't be seen from
+## outside, and those inside see `sight` meters (the kit caps their sight). Call
+## it before the zone is added, on clients too (in _init).
+func set_veil(sight: float) -> void:
+	inner_sight = sight
+
+
 func _enter_tree() -> void:
 	active.append(self)
+	if inner_sight > 0.0:
+		VisionDome.veils.append(self)
 
 
 func _exit_tree() -> void:
 	active.erase(self)
+	VisionDome.veils.erase(self)
 	if solid and Game != null:
 		Game.invalidate_walk_obstacles()
+
+
+## True while the floor of this zone moves `_u` about by itself, so a client
+## must not walk ahead of the server on it. Also asked on clients.
+func unsteady(_u) -> bool:
+	return false
+
+
+static func shifts(u) -> bool:
+	for z in active:
+		if z.unsteady(u):
+			return true
+	return false
 
 
 func _process(delta: float) -> void:

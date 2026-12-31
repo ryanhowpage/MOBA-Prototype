@@ -348,10 +348,10 @@ func test_online() -> void:
 func test_bot() -> void:
 	var ai := bot_for(c, foe)
 	fresh(Vector3(9, 0, 0))
-	check(c.kit.bot_holds("Q", ai), "the bot keeps Breaching Charge until it has a run-up")
+	check(c.kit.bot_keeps(ai, "Q"), "the bot keeps Breaching Charge until it has a run-up")
 	check(c.kit._bot_run_up(ai, 1.0) and c.move_target != null, "and walks at them from far out")
 	c.kit._set_momentum(0.7)
-	check(not c.kit.bot_holds("Q", ai), "at 60% it charges")
+	check(not c.kit.bot_keeps(ai, "Q"), "at 60% it charges")
 	fresh(Vector3(6, 0, 0))
 	check(not c.kit._bot_breach(ai, 1.0), "no Hull Breach with no friends near the end")
 	put(ally, Vector3(11, 0, 3))

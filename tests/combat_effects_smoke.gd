@@ -106,7 +106,7 @@ func _field_parry() -> void:
 	check(eq.hp == hp and eq.parry_time == 0.0 and ion.is_stunned()
 			and not eq.is_stunned() and not eq.is_slowed(), "Parry blocks the whole Static Field tick")
 	field._tick()
-	check(eq.hp < hp and eq.is_slowed() and eq.is_stunned(), "next tick can trigger Static Charge")
+	check(eq.hp < hp and eq.is_slowed() and not eq.is_stunned(), "the next tick hurts and slows")
 	field.free()
 	eq.free()
 	ion.free()
@@ -143,6 +143,7 @@ func _stun_cues() -> void:
 			cues.append(kind)
 	Game.fx.connect(listen)
 	var a: AbilityData = ion.abilities.Q.duplicate()
+	a.stun_duration = 0.6
 	t.cc_immune_time = 2.0
 	AbilityRunner.apply_on_hit(t, a, ion)
 	a.knockup = true

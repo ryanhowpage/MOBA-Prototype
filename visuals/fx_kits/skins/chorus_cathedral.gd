@@ -46,6 +46,11 @@ func _tune(root: Node3D, f: int, count: int, r: float, high: float, size: float,
 		Loud.stand(root, Loud.note(GLASS[(k + f) % 5][1], 0.6, k == 1), spots, life, {"climb": high * 0.35 / life, "sway": 0.15})
 
 
+## Dissonance keeps to this skin's own pink.
+func sour() -> Array:
+	return PINK
+
+
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	var f := Loud.form(rec)
 	match rec.ground:

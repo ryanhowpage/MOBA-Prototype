@@ -93,7 +93,7 @@ Every Voyager on DEV: class, faction, level 1 stats, passive, abilities and tale
 
 _The Gathering Orbit._ **Tank**. Faction: Kestrel. Data: `data/accretor.tres`.
 
-Tank that grows in long fights. Enemy abilities near you knock debris loose; walk over it (or Gather it, hitting enemies along the way) to stack shields, harden with Dense, Roll in to knock enemies back, and Core Collapse a group into a stun.
+Tank that grows in long fights. Enemy abilities near you knock debris loose; walk over it (or Gather it, hitting enemies along the way) to stack shields, pack the pieces into your plating with Dense, Roll in to knock enemies back, and Core Collapse a group into a stun while the debris around you crashes in on them.
 
 Level 1 stats: HP 720, Mana 350, KIN 57, Attack speed 0.64, Range 1.3, K.Res 35, E.Res 32, Move 3.6.
 
@@ -101,14 +101,14 @@ Level 1 stats: HP 720, Mana 350, KIN 57, Attack speed 0.64, Range 1.3, K.Res 35,
 | --- | --- | --- | --- | --- |
 | Passive | Accrete | Enemy ability hits near you knock debris loose. Walking over a piece shields you for 3% of your max health for 4 s, stacking up to 6 pieces. | | |
 | Q | Gather | Pulls all your debris within 8 m to you. Each piece deals 45 / 60 / 75 / 90 (+3% max health) kinetic damage to every enemy along its path, and you collect it as it arrives. | 40 | 8 / 7.5 / 7 / 6.5 |
-| W | Dense | Gives you +30 / 35 / 40 / 45 Kinetic Resist and Energy Resist for 3 s. | 45 | 14 / 13.5 / 13 / 12.5 |
+| W | Dense | Packs up to 6 debris pieces you are carrying into your plating. Gives 12 / 14 / 16 / 18 Kinetic Resist and Energy Resist for 3 s, plus 5 more for each piece packed. Packed pieces are used up and their shield ends. | 45 | 14 / 13.5 / 13 / 12.5 |
 | E | Roll | Charges up to 5 m toward the cursor, hitting every enemy in your path for 40 / 60 / 80 / 100 (+2% max health) kinetic damage and knocking them 2.5 m back. | 50 | 12 / 11 / 10 / 9 |
-| R | Core Collapse | Hits every enemy within 4.5 m of you and pulls them up to 3 m in to you. Stuns for 1.25 s. | 100 | 100 / 85 / 70 |
+| R | Core Collapse | Pulls every enemy within 4.5 m up to 3 m in to you and stuns them for 1.25 s. Every debris piece within 8 m is dragged in too and bursts on arrival, dealing 25 / 40 / 55 (+1% max health) kinetic damage to enemies within 2 m of you, for up to 6 pieces. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Wide Net**: Gather reaches debris 3 m farther away.<br>**Heavy Debris**: Gather's debris deals 2% more of your max health. |
-| 15 | **Bedrock**: Dense gives 10 more Kinetic Resist and Energy Resist.<br>**Hard Set**: Dense lasts 1.5 s longer. |
+| 15 | **Bedrock**: Each piece Dense packs gives 2 more Kinetic Resist and Energy Resist.<br>**Hard Set**: Dense lasts 1.5 s longer. |
 | 20 | **Long Roll**: Roll goes 2 m farther.<br>**Bowling Ball**: Roll knocks enemies 1.5 m farther. |
 | 25 | **Deep Gravity**: Core Collapse reaches 1.2 m farther.<br>**Crush Depth**: Core Collapse stuns 0.35 s longer. |
 
@@ -251,7 +251,7 @@ Level 1 stats: HP 690, Mana 350, KIN 55, Attack speed 0.62, Range 1.4, K.Res 35,
 | --- | --- | --- | --- | --- |
 | Passive | Pressurized | While above 60% health, take 15% less damage. | | |
 | Q | Burst Seal | Fires a shot up to 6 m that hits every enemy in its line for 60 / 90 / 120 / 150 (+40% NRG +4% bonus health) energy damage. Slows by 30% for 1.5 s. | 45 | 9 / 8.5 / 8 / 7.5 |
-| W | Patch | Shields the ally nearest the cursor within 7 m (or you) for 110 / 150 / 190 / 230 (+40% NRG +6% bonus health) for 2.5 s. | 50 | 13 / 12.5 / 12 / 11.5 |
+| W | Patch | Puts a pressurized bubble on the ally nearest the cursor within 7 m (or you) for 4 s. It shields them for 80 / 105 / 130 / 155 (+30% NRG +5% bonus health), and while they are above 60% health they take 15% less damage, like you do. Dropping below 60% pops the bubble's bonus. | 50 | 13 / 12.5 / 12 / 11.5 |
 | E | Bounce | Leaps up to 5 m, then hits every enemy within 2 m of where you land for 30 energy damage. Knocks up for 0.5 s (they can't move, attack or cast). | 50 | 14 / 13 / 12 / 11 |
 | R | Inflate | After 0.3 s, raises a 5 m dome around you for 5 s. It has 600 / 900 / 1200 health plus 25% of your bonus health. Allied Voyagers inside take 30% less damage. Breaking it pushes enemies to its edge over 1 s. | 100 | 110 / 95 / 80 |
 
@@ -268,24 +268,24 @@ Level 1 stats: HP 690, Mana 350, KIN 55, Attack speed 0.62, Range 1.4, K.Res 35,
 
 _Hydroponics botanist._ **Enchanter**. Faction: Kestrel. Data: `data/bloom.tres`.
 
-Sustain enchanter. Heal with Graft, shield with Bark Weave, and choke a lane or a chokepoint with Spore Cloud.
+Sustain enchanter. Plant a Graft before an ally needs it, stop shots with the Bark Weave hedge, and choke a lane or a chokepoint with Spore Cloud.
 
 Level 1 stats: HP 560, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 23, E.Res 30, Move 3.8.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Pollinate | Whenever you heal or shield an ally or damage an enemy, every allied Voyager within 6 m of them heals for 20 (+4 per level) + 10% NRG, raised by heal and shield power. Each ally can be healed by it once every 1.5 s, and its own heals never set it off again. You also gain 1% heal and shield power per level. | | |
-| Q | Graft | Heals the ally nearest the cursor within 7 m (or you) for 60 / 80 / 100 / 120 (+40% NRG). | 50 | 10 / 9.5 / 9 / 8.5 |
+| Q | Graft | Grafts a bud onto the ally nearest the cursor within 7 m (or you). After 3 s it blooms and heals them for 85 / 115 / 145 / 175 (+55% NRG). If they drop below 35% health first, it blooms at once for 60% of that. | 50 | 10 / 9.5 / 9 / 8.5 |
 | W | Spore Cloud | Creates a 2.2 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 23 / 29 / 35 / 41 (+23% NRG) energy damage per second. Slows enemies inside by 30%. Damage also grows 2% for every 1% heal and shield power. | 55 | 12 / 11.5 / 11 / 10.5 |
-| E | Bark Weave | Shields the ally nearest the cursor within 7 m (or you) for 85 / 115 / 145 / 175 (+50% NRG) for 2.5 s. | 55 | 13 / 12.5 / 12 / 11.5 |
-| R | Verdant Ring | Heals you and every ally within 8 m of you for 200 / 300 / 400 (+60% NRG) over 5 s. | 130 | 100 / 90 / 80 |
+| E | Bark Weave | Grows a 4 m hedge up to 7 m away, across your aim, for 3 / 3.5 / 4 / 4.5 s. It stops enemy shots until it has soaked 150 / 220 / 290 / 360 (+60% NRG) damage. Everyone can walk through it, and enemies who do are slowed by 25% for 1 s. | 55 | 13 / 12.5 / 12 / 11.5 |
+| R | Verdant Ring | Plants a 6 m ring of green on the ground around you for 5 s. Allied Voyagers inside heal 45 / 65 / 85 (+14% NRG) every second. An enemy Voyager standing at the center for 1.5 s without being hit tramples it and ends it. | 130 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Rapid Graft**: Graft holds 2 charges.<br>**Shared Roots**: Graft also heals you when you cast it on an ally. |
 | 15 | **Choking Spores**: Enemy Voyagers in Spore Cloud have their healing cut by 50% and take 12 more damage per second.<br>**Spreading Spores**: Spore Cloud covers 0.8 m more and lasts 1.5 s longer. |
-| 20 | **Thornweave**: Bark Weave also removes stuns, slows and silences from its target.<br>**Sapflow**: Bark Weave also gives its target 25% move speed for 2.5 s. |
-| 25 | **Overgrowth**: Verdant Ring reaches 4 m farther and removes stuns, slows and silences from everyone it heals.<br>**Evergreen**: Verdant Ring heals 100 more (plus 30% NRG). |
+| 20 | **Thornweave**: Enemies who walk through Bark Weave are also rooted for 0.75 s, once each.<br>**Sapflow**: Allies who walk through Bark Weave gain 25% move speed for 2.5 s. |
+| 25 | **Overgrowth**: Verdant Ring is 2 m wider and removes stuns, slows and silences from allies when planted.<br>**Evergreen**: Verdant Ring lasts 2 s longer and can't be trampled. |
 
 <a id="breach"></a>
 
@@ -393,7 +393,7 @@ Level 1 stats: HP 545, Mana 420, KIN 47, Attack speed 0.65, Range 5, K.Res 22, E
 
 _Comms-array AI._ **Enchanter**. Faction: Halcyon. Data: `data/chorus.tres`.
 
-Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals, and Feedback slows from range.
+Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals on Resonance and strikes back on Dissonance, and Feedback slows from range.
 
 Level 1 stats: HP 520, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 18, E.Res 30, Move 3.8.
 
@@ -401,14 +401,14 @@ Level 1 stats: HP 520, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 18, E
 | --- | --- | --- | --- | --- |
 | Passive | Harmonics | Your casts alternate between two chords. Resonance shields you and allies within 7 m for 3 s. Dissonance deals energy damage to enemy Voyagers within 7 m. Both are worth 40 (+7 per level) + 25% NRG. 1 s cooldown. | | |
 | Q | Uplink | Gives the ally nearest the cursor within 8 m (or you) +30% move speed and +30% attack speed for 4 / 4.5 / 5 / 5.5 s. | 35 | 8 / 7 / 6 / 5 |
-| W | Patch Note | Heals the ally nearest the cursor within 7 m (or you) for 105 / 140 / 175 / 210 (+40% NRG). | 50 | 10 / 9.5 / 9 / 8.5 |
+| W | Patch Note | On Resonance: heals the ally nearest the cursor within 7 m (or you) for 105 / 140 / 175 / 210 (+40% NRG). On Dissonance: puts a harsh note on them for 4 s. The next 3 hits from enemy Voyagers each deal 30 / 45 / 60 / 75 (+20% NRG) energy damage back to the attacker, and the ally heals for half of that. | 50 | 10 / 9.5 / 9 / 8.5 |
 | E | Feedback | Fires a shot up to 9 m that hits the first enemy for 65 / 85 / 105 / 125 (+45% NRG) energy damage. Slows by 40% for 1.5 s. | 35 | 8 / 7.5 / 7 / 6.5 |
 | R | Broadcast | Heals every allied Voyager for 180 / 270 / 360 (+60% NRG). Heals 25% more for each allied Voyager who is dead. Removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps. | 140 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Harmony Run**: Uplink also speeds you up when you cast it on an ally.<br>**Overdrive**: Uplink gives 15% more move speed and 20% more attack speed. |
-| 15 | **Clean Patch**: Patch Note also removes stuns, slows and silences from its target.<br>**Hotfix**: Patch Note holds 2 charges. |
+| 15 | **Clean Patch**: Patch Note also removes stuns, slows and silences from its target on both chords.<br>**Hotfix**: Patch Note holds 2 charges. |
 | 20 | **Distortion**: Feedback flies through every enemy in its line and slows 15% more.<br>**Echo**: Hitting an enemy Voyager with Feedback gives back half its cooldown. |
 | 25 | **Fortissimo**: Broadcast also gives every ally 30% move speed for 4 s.<br>**Encore**: Broadcast's cooldown is 30 s shorter. |
 
@@ -443,24 +443,24 @@ Level 1 stats: HP 550, Mana 300, KIN 66, Attack speed 0.7, Range 1.8, K.Res 25, 
 
 _Magnetic brawler._ **Fighter**. Faction: Drifter. Data: `data/coil.tres`.
 
-Close-range brawler who builds charge. Spin in with Magnet Spin to slow everyone nearby, stun them with Polar Slam behind its shield, dash into punching range with Charged Fist, and at 5 Polarity charges every hit shocks the whole crowd.
+Close-range brawler who builds charge. Spin in with Magnet Spin to slow everyone nearby, stun them with Polar Slam behind its shield, dash into punching range with Charged Fist, and at 5 Polarity charges every hit shocks the whole crowd. Magnetic Collapse drags in everyone you shocked and throws the rest away.
 
 Level 1 stats: HP 640, Mana 320, KIN 64, Attack speed 0.7, Range 1.4, K.Res 28, E.Res 32, Move 3.75.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Polarity | Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level after 1) (+20% KIN) energy damage. | | |
+| Passive | Polarity | Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level after 1) (+20% KIN) energy damage and magnetizes them for Magnetic Collapse. | | |
 | Q | Magnet Spin | Hits every enemy within 2.5 m of you for 50 / 75 / 100 / 125 (+50% KIN) kinetic damage. Slows by 35% for 1.5 s. | 45 | 9 / 8.5 / 8 / 7.5 |
 | W | Polar Slam | After 0.25 s, blasts a 2.5 m circle around you for 45 / 60 / 75 / 90 (+40% KIN +30% NRG) kinetic damage. Stuns for 0.75 s. Shields you for 60 / 85 / 110 / 135 (+8% of your bonus health) for 2.5 s. | 45 | 12 / 11.5 / 11 / 10.5 |
 | E | Charged Fist | Dash up to 4 m toward the cursor. Your next attack within 4 s deals 55 / 75 / 95 / 115 (+50% KIN) bonus kinetic damage and resets your attack timer, so it comes out at once. | 35 | 9 / 8.5 / 8 / 7.5 |
-| R | Magnetic Collapse | Hits every enemy within 6 m of you for 120 / 180 / 240 (+60% KIN +35% NRG) kinetic damage and pulls them up to 5 m in to you. Stuns for 1 s. | 100 | 90 / 80 / 70 |
+| R | Magnetic Collapse | Deals 120 / 180 / 240 (+60% KIN +35% NRG) kinetic damage to every enemy within 6 m. Enemies Polarity has shocked in the last 6 s are pulled up to 5 m in to you and stunned for 1.25 s. Everyone else is thrown 4 m away. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Overcharged Spin**: Magnet Spin also stuns everyone it hits for 0.5 s.<br>**Wide Spin**: Magnet Spin reaches 1 m farther. |
 | 15 | **Pull In**: Polar Slam first pulls every enemy within 4 m in to you, then lands.<br>**Shock Slam**: Polar Slam stuns 0.25 s longer. |
 | 20 | **Magnetized Fist**: Charged Fist also stuns its target for 0.75 s.<br>**Siphon Fist**: Charged Fist heals you for 60% of the damage it deals to Voyagers. |
-| 25 | **Magnet Reach**: Magnetic Collapse reaches 2 m farther.<br>**Polarity Flip**: Kills and assists on enemy Voyagers reset Magnetic Collapse's cooldown. |
+| 25 | **Magnet Reach**: Magnetic Collapse reaches 2 m farther and Polarity's mark lasts 4 s longer.<br>**Polarity Flip**: Kills and assists on enemy Voyagers reset Magnetic Collapse's cooldown. |
 
 <a id="comet"></a>
 
@@ -468,7 +468,7 @@ Level 1 stats: HP 640, Mana 320, KIN 64, Attack speed 0.7, Range 1.4, K.Res 28, 
 
 _The Long Tail._ **Engage**. Faction: Drifter. Data: `data/comet.tres`.
 
-Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, spin divers away with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you.
+Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, fling enemies the way you are flying with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you.
 
 Level 1 stats: HP 640, Mana 350, KIN 58, Attack speed 0.66, Range 1.4, K.Res 32, E.Res 32, Move 3.75.
 
@@ -477,14 +477,14 @@ Level 1 stats: HP 640, Mana 350, KIN 58, Attack speed 0.66, Range 1.4, K.Res 32,
 | Passive | Coma | Moving 3 s in a straight line builds frost. Your next ability slows 25% more (an ability with no slow slows 25% for 1.5 s). | | |
 | Q | Ice Shard | Fires a shot up to 9 m that hits the first enemy for 80 / 115 / 150 / 185 (+45% NRG) energy damage. Slows by 30% for 1.5 s. | 50 | 8 / 7.5 / 7 / 6.5 |
 | W | Coma Shell | Shields you for 100 / 140 / 180 / 220 (+40% NRG) for 3 s. When it ends, enemies within 2.5 m of you are slowed by 25% for 1.5 s. | 55 | 14 / 13 / 12 / 11 |
-| E | Tail Spin | Hits every enemy within 2.5 m of you for 50 / 80 / 110 / 140 (+30% NRG) energy damage and knocks them 2 m away. | 45 | 10 / 9.25 / 8.5 / 7.75 |
+| E | Tail Spin | Swings your tail through the half circle on the side you aim at, reaching 3 m. Enemies take 50 / 80 / 110 / 140 (+30% NRG) energy damage and are flung in the direction you are moving: 1.5 m when standing still, up to 4 m at full Coma or during Long Burn. Can be used during Long Burn without ending it. | 45 | 10 / 9.25 / 8.5 / 7.75 |
 | R | Long Burn | Charges up to 24 m toward the cursor. The first enemy Voyager you reach takes 120 / 180 / 240 (+50% NRG) energy damage and the charge stops there. The path you covered freezes for 4 s, slowing enemies on it by 45%. Stuns for 1 / 1.25 / 1.5 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Hailstorm**: Ice Shard goes through the first enemy and hits a second.<br>**Long Shard**: Ice Shard reaches 12 m. |
 | 15 | **Permafrost**: Coma Shell's chill reaches 3.5 m.<br>**Thick Ice**: Coma Shell shields for 60 more. |
-| 20 | **Wide Tail**: Tail Spin reaches 3.3 m.<br>**Snowball**: Tail Spin knocks enemies 3 m away. |
+| 20 | **Wide Tail**: Tail Spin reaches 3.8 m.<br>**Snowball**: Tail Spin flings enemies up to 1.5 m farther. |
 | 25 | **Endless Tail**: Long Burn's frozen path lasts 6 s.<br>**Glacier**: Long Burn stuns 0.5 s longer. |
 
 <a id="cordon"></a>
@@ -493,24 +493,24 @@ Level 1 stats: HP 640, Mana 350, KIN 58, Attack speed 0.66, Range 1.4, K.Res 32,
 
 _Station security officer._ **Warden**. Faction: Halcyon. Data: `data/cordon.tres`.
 
-Protective melee warden. Drag Line slows a target for your team, Hard-Light Barrier shields you and an ally, and Stand Firm stuns anyone who stays close.
+Protective melee warden. Drag Line yanks back whoever walks away from it, Hard-Light Barrier shields you and an ally, Stand Firm stuns anyone who stays close, and nobody crosses Bastion Protocol's edge unpunished.
 
 Level 1 stats: HP 640, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 30, E.Res 30, Move 3.7.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Sworn Guard | Hitting an enemy Voyager with an ability shields you and allies within 6 m for 20 (+6 per level after 1) (+3% max health) for 2.5 s (8 s cooldown). | | |
-| Q | Drag Line | Fires a shot up to 8 m that hits the first enemy for 50 / 75 / 100 / 125 (+40% NRG) energy damage. Slows by 50% for 2 s. | 35 | 9 / 8.5 / 8 / 7.5 |
+| Q | Drag Line | Fires a line up to 8 m that hooks the first enemy for 50 / 75 / 100 / 125 (+40% NRG) energy damage and marks the spot they stand on for 2 s. If they move more than 3 m from that spot, they are yanked back to it once and slowed by 50% for 1 s. A dash or blink that ends more than 8 m away breaks the line. | 35 | 9 / 8.5 / 8 / 7.5 |
 | W | Hard-Light Barrier | Shields both you and the ally nearest the cursor within 8 m for 105 / 140 / 175 / 210 (+30% NRG) for 2.5 s. | 40 | 12 / 11.5 / 11 / 10.5 |
 | E | Stand Firm | After 0.6 s, blasts a 2.4 m circle around you for 40 / 60 / 80 / 100 (+30% NRG) energy damage. Stuns for 1 / 1.1 / 1.2 / 1.3 s. | 55 | 15 |
-| R | Bastion Protocol | Shields both you and the ally nearest the cursor within 8 m, and every ally within 7 m of them for 140 / 220 / 300 (+50% NRG) for 4 s. | 120 | 85 / 75 / 65 |
+| R | Bastion Protocol | Draws a ring 6 m around the cursor, up to 6 m away, for 5 s. Allied Voyagers inside, Cordon included, get a shield of 140 / 220 / 300 (+50% NRG) for 4 s the first time they are in it. Each enemy Voyager who crosses the edge, in or out, is stunned for 1 / 1.25 / 1.5 s, once. | 120 | 85 / 75 / 65 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Stun Line**: Drag Line also stuns the enemy it hits for 0.5 s.<br>**Long Line**: Drag Line flies 3 m farther and its cooldown is 1.5 s shorter. |
 | 15 | **Prism Barrier**: Hard-Light Barrier also removes stuns, slows and silences from you and its target.<br>**Reinforced Barrier**: Hard-Light Barrier absorbs 50 more damage and lasts 1 s longer. |
 | 20 | **Hold the Line**: Stand Firm covers 0.8 m more and stuns 0.25 s longer.<br>**Quick Response**: Stand Firm goes off 0.3 s sooner and its cooldown is 3 s shorter. |
-| 25 | **Last Bastion**: Bastion Protocol also removes stuns, slows and silences from everyone it shields.<br>**Fortress**: Bastion Protocol absorbs 120 more damage. |
+| 25 | **Last Bastion**: Allies who enter Bastion Protocol also lose stuns, slows and silences.<br>**Fortress**: Bastion Protocol's shield absorbs 120 more damage. |
 
 <a id="corona"></a>
 
@@ -518,23 +518,23 @@ Level 1 stats: HP 640, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 30,
 
 _Solar physicist._ **Mage**. Faction: Kestrel. Data: `data/corona.tres`.
 
-Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it.
+Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it. Two abilities on the same Voyager light them up for your whole team, and Flux Shield hits back when it ends.
 
 Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.68, Range 5, K.Res 20, E.Res 30, Move 3.8.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Afterglow | Your abilities sear enemy Voyagers for 17 (+4.7 per level after 1) (+18% NRG) bonus energy damage. | | |
+| Passive | Afterglow | Two of your abilities hitting the same enemy Voyager within 4 s make them glow for 4 s. Your whole team sees a glowing Voyager through fog and brush, and your next ability on them deals 25 (+7 per level) (+25% NRG) bonus energy damage. | | |
 | Q | Sunspot | Creates a 2 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 52 / 64 / 76 / 88 (+29% NRG) energy damage per second. Slows enemies inside by 15%. | 45 | 10 / 9.5 / 9 / 8.5 |
 | W | Coronal Drop | After 1 s, blasts a 2.2 m circle at the cursor (up to 9 m away) for 110 / 150 / 190 / 230 (+60% NRG) energy damage. Stuns for 1 s. | 65 | 14 / 13.5 / 13 / 12.5 |
-| E | Flux Shield | Shields you for 100 / 135 / 170 / 205 (+40% NRG) for 3 s. | 50 | 15 / 14.5 / 14 / 13.5 |
+| E | Flux Shield | Shields you for 100 / 135 / 170 / 205 (+40% NRG) for 2 s. When it ends or breaks, it flares: enemies within 3 m take 40 / 60 / 80 / 100 (+20% NRG) energy damage plus 50% of the damage it soaked. Press again to flare early. | 50 | 15 / 14.5 / 14 / 13.5 |
 | R | Supernova | After 1.2 s, blasts a 4.5 m circle around you for 220 / 330 / 440 (+80% NRG) energy damage. Stuns for 1.5 s. | 120 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Double Sunspot**: Sunspot holds 2 charges.<br>**Scorching Sunspot**: Sunspot slows 20% more and deals 17 more damage per second. |
 | 15 | **Quick Drop**: Coronal Drop lands 0.4 s sooner.<br>**Long Drop**: Coronal Drop can be cast 3 m farther away and covers 0.5 m more. |
-| 20 | **Solar Wind**: Flux Shield also gives you 30% move speed for 2.5 s.<br>**Flux Overload**: Flux Shield absorbs 60 more damage and its cooldown is 3 s shorter. |
+| 20 | **Solar Wind**: Flux Shield also gives you 30% move speed for 2 s.<br>**Flux Overload**: Flux Shield absorbs 60 more damage and its cooldown is 3 s shorter. |
 | 25 | **Hypernova**: Supernova lands at the cursor, up to 8 m away, instead of around you.<br>**Stellar Remnant**: Supernova also burns everyone it hits for 40% of its damage over 3 s. |
 
 <a id="corvid"></a>
@@ -593,21 +593,21 @@ Level 1 stats: HP 680, Mana 350, KIN 60, Attack speed 0.63, Range 1.4, K.Res 33,
 
 _Foundry warden._ **Warden**. Faction: Kestrel. Data: `data/crucible.tres`.
 
-Anti-dive warden. Heat Sink shields you when an enemy dashes near you, Quench stuns anyone who just dashed, and Crucible makes a zone where nobody can dash or blink.
+Anti-dive warden. Ladle Sweep pours metal nobody can dash through, Forge Ward throws back whoever dashes at your ally, Quench stuns anyone who just dashed, and Crucible makes a zone where nobody can dash or blink.
 
 Level 1 stats: HP 720, Mana 360, KIN 56, Attack speed 0.64, Range 1.5, K.Res 34, E.Res 30, Move 3.65.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Heat Sink | When an enemy Voyager dashes or blinks within 6 m of you, you gain an 80 (+10 per level after 1) (+20% NRG) shield for 3 s (10 s cooldown). | | |
-| Q | Ladle Sweep | Hits every enemy within 2.5 m of you for 65 / 95 / 125 / 155 (+40% NRG) energy damage and knocks them 2 m away. | 45 | 10 / 9.5 / 9 / 8.5 |
-| W | Forge Ward | Shields the ally nearest the cursor within 7 m (or you) for 85 / 125 / 165 / 205 (+35% NRG) for 3 s. | 55 | 13 |
+| Q | Ladle Sweep | Pours a strip of molten metal 5 m long in front of you after 0.25 s, dealing 65 / 95 / 125 / 155 (+40% NRG) energy damage to enemies on it. The strip stays for 3 s. Enemies who walk on it are slowed by 25%, and enemies who dash into it stop at its edge. | 45 | 10 / 9.5 / 9 / 8.5 |
+| W | Forge Ward | Wards the ally nearest the cursor within 7 m (or you) for 4 s with a shield of 60 / 90 / 120 / 150 (+25% NRG). The first enemy Voyager who dashes or blinks to within 2.5 m of them is thrown 3 m back and takes 40 / 60 / 80 / 100 (+25% NRG) energy damage. | 55 | 13 |
 | E | Quench | Fires a shot up to 8 m that hits the first enemy for 55 / 85 / 115 / 145 (+40% NRG) energy damage. Slows by 30% for 1.5 s. Stuns for 1 / 1.15 / 1.3 / 1.45 s instead if the target dashed or blinked in the last 2 s. | 50 | 12 |
 | R | Crucible | Creates a 4 m zone around you that lasts 4 / 4.5 / 5 s. Slows enemies inside by 20%. Enemies inside are grounded: no dashes or blinks. | 100 | 110 / 95 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Wide Sweep**: Ladle Sweep knocks enemies 1 m farther.<br>**Thick Ward**: Forge Ward shields for 40 more. |
+| 10 | **Wide Sweep**: Ladle Sweep's strip is 2 m longer.<br>**Thick Ward**: Forge Ward's shield absorbs 40 more damage. |
 | 15 | **Twin Ward**: Forge Ward also shields every ally within 3 m of the target.<br>**Wide Quench**: Quench is 50% wider. |
 | 20 | **Slag Field**: Crucible also slows 20% more.<br>**Long Memory**: Quench stuns anyone who dashed in the last 3 s, not 2 s. |
 | 25 | **Molten Core**: Crucible lasts 1.5 s longer and covers 1 m more.<br>**Through and Through**: Quench flies through enemies, hitting each one in its line. |
@@ -793,21 +793,21 @@ Level 1 stats: HP 670, Mana 350, KIN 58, Attack speed 0.64, Range 1.4, K.Res 32,
 
 _Phase-knife thrower._ **Assassin**. Faction: Drifter. Data: `data/glass.tres`.
 
-Skirmishing assassin. Poke with Phase Knife, Slipstream in, and Shatter around you to finish anyone already hurt.
+Skirmishing assassin. Land Phase Knife, slip through it to pull it out and throw again, and Shatter around you to finish anyone already hurt.
 
 Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22, E.Res 30, Move 3.95.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Refraction | Each ability hit on an enemy Voyager takes 1 s off your Q, W and E cooldowns. | | |
-| Q | Phase Knife | Fires a shot up to 8 m that hits the first enemy for 65 / 85 / 105 / 125 (+70% KIN) kinetic damage. Deals +10% of the target's missing health. | 30 | 6 / 5.5 / 5 / 4.5 |
+| Q | Phase Knife | Throws a knife up to 8 m that sticks in the first enemy or wall it hits for 4 s, dealing 65 / 85 / 105 / 125 (+60% KIN) kinetic damage plus 10% of the target's missing health. Slipping through the knife pulls it out: enemies within 1.5 m take 50% of that damage again, and Slipstream's cooldown is reset. Only one knife can be out, and a knife in someone moves with them. | 30 | 6 / 5.5 / 5 / 4.5 |
 | W | Slipstream | Dashes up to 5 m toward the cursor. Every enemy you pass through takes 40 / 55 / 70 / 85 (+30% KIN) kinetic damage. | 40 | 9 / 8 / 7 / 6 |
 | E | Shatter | After 0.2 s, blasts a 2 m circle around you for 85 / 110 / 135 / 160 (+70% KIN) kinetic damage. Deals +8% of the target's missing health. | 35 | 10 / 9.5 / 9 / 8.5 |
 | R | Thousand Edges | Fires a shot up to 9 m that hits every enemy in its line for 180 / 270 / 360 (+100% KIN) kinetic damage. Deals +15% of the target's missing health. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Phase Return**: Hitting an enemy Voyager with Phase Knife gives back half its cooldown.<br>**Serrated Knife**: Phase Knife also slows by 20% for 1 s and cuts the healing of Voyagers it hits by 40% for 3 s. |
+| 10 | **Phase Return**: Pulling the knife out also gives back half of Phase Knife's cooldown.<br>**Serrated Knife**: Phase Knife also slows by 20% for 1 s and cuts the healing of Voyagers it hits by 40% for 3 s. |
 | 15 | **Double Slip**: Slipstream holds 2 charges.<br>**Long Slip**: Slipstream reaches 2.5 m farther. |
 | 20 | **Splinter**: Shatter covers 0.8 m more and slows everyone it hits by 35% for 1 s.<br>**Sharp Edges**: Shatter deals 4% more of each target's missing health. |
 | 25 | **Endless Edges**: Kills and assists on enemy Voyagers reset Thousand Edges' cooldown.<br>**Razor Storm**: Thousand Edges is 1.5 m wider and flies 3 m farther. |
@@ -918,21 +918,21 @@ Level 1 stats: HP 560, Mana 300, KIN 62, Attack speed 0.7, Range 1.3, K.Res 22, 
 
 _Signal pirate._ **Mage**. Faction: Drifter. Data: `data/ion.tres`.
 
-Disruptive mage. Arc Pulse slows and stuns the first enemy hit, Static Field slows a whole area, Static Fan blasts everyone in front of you, and Ion Storm rolls a slow wall of static through a fight that all but freezes everyone it touches.
+Disruptive mage. Every ability hit leaves a static charge, and at 4 charges Arc Pulse stuns. Static Field sends sparks between enemies who leave it, Static Fan passes charges to whoever stands behind, and Ion Storm rolls a slow wall of static through a fight that all but freezes everyone it touches.
 
 Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.68, Range 5, K.Res 20, E.Res 30, Move 3.8.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Static Charge | Hitting an enemy Voyager with an ability stuns them for 0.5 s (8 s cooldown). | | |
-| Q | Arc Pulse | Fires a shot up to 9 m that hits the first enemy for 70 / 105 / 140 / 175 (+65% NRG) energy damage. Stuns for 0.6 s. Then slows by 40% for 1.5 s after the stun ends. | 45 | 8 / 7.5 / 7 / 6.5 |
-| W | Static Field | Creates a 2.4 m zone at the cursor (up to 8 m away) that lasts 3.5 s. Enemies inside take 51 / 68 / 85 / 102 (+40% NRG) energy damage per second. Slows enemies inside by 35%. | 65 | 12 / 11.5 / 11 / 10.5 |
-| E | Static Fan | Hits every enemy in a cone spanning 60 degrees and reaching 6 m in front of you for 80 / 120 / 160 / 200 (+60% NRG) energy damage. | 50 | 10 / 9.5 / 9 / 8.5 |
+| Passive | Static Charge | Your ability hits add a static charge to enemy Voyagers for 6 s, up to 4. At 4 charges your next Arc Pulse stuns them for 1.25 s and uses the charges up. They can't be charged again for 4 s. | | |
+| Q | Arc Pulse | Fires a shot up to 9 m that hits the first enemy for 70 / 105 / 140 / 175 (+65% NRG) energy damage and slows them by 30% for 1 s. It stuns only an enemy Voyager with all their static charges, and uses them up. | 45 | 8 / 7.5 / 7 / 6.5 |
+| W | Static Field | Creates a 2.4 m field up to 8 m away for 4 s. It deals 40 / 55 / 70 / 85 (+32% NRG) energy damage per second and slows by 20%. It adds a static charge to an enemy Voyager when it catches them, and another every 1 s inside. One who leaves it carries a spark for 3 s. The spark jumps once to the next enemy Voyager within 3 m, dealing 50 / 75 / 100 / 125 (+30% NRG) energy damage and adding a charge to both. | 65 | 12 / 11.5 / 11 / 10.5 |
+| E | Static Fan | Hits every enemy in a 60 degree cone, 6 m long, for 80 / 120 / 160 / 200 (+60% NRG) energy damage. Every enemy Voyager hit behind a charged one gets as many static charges as the one in front has. | 50 | 10 / 9.5 / 9 / 8.5 |
 | R | Ion Storm | Sends a 6 m wide wave 14 m forward at 8 m/s. It passes through enemies, hitting each one once for 200 / 300 / 400 (+60% NRG) energy damage. Slows by 99% for 1 s. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Arc Chain**: Arc Pulse flies through every enemy in its line, stunning each one.<br>**Overload**: Arc Pulse stuns 0.4 s longer. |
+| 10 | **Arc Chain**: Arc Pulse flies through every enemy in its line and stuns each fully charged one.<br>**Overload**: Static Charge's stun lasts 0.3 s longer. |
 | 15 | **Static Storm**: Static Field also silences enemies while they stand in it.<br>**Storm Front**: Static Field covers 0.8 m more and lasts 1 s longer. |
 | 20 | **Wide Fan**: Static Fan widens to a 90-degree cone.<br>**Static Shield**: Static Fan shields you for 4% of your max health for each enemy Voyager it hits for 2.5 s. |
 | 25 | **Lingering Static**: Ion Storm's slow lasts 0.5 s longer.<br>**Grid Collapse**: Ion Storm's wave is 2 m wider and travels 4 m farther. |
@@ -993,21 +993,21 @@ Level 1 stats: HP 540, Mana 400, KIN 50, Attack speed 0.66, Range 5.5, K.Res 20,
 
 _Drone handler._ **Marksman**. Faction: Drifter. Data: `data/kite.tres`.
 
-Hit-and-run marksman. Slow with Drone Volley, keep your distance with Boost Pack, and knock divers away with Recoil Blast.
+Hit-and-run marksman. Park drones on enemies with Drone Volley, call them back through a second target, and run along Boost Pack's line of thrust.
 
 Level 1 stats: HP 600, Mana 320, KIN 56, Attack speed 0.72, Range 4.6, K.Res 24, E.Res 28, Move 4.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Wingwash | Every ability you cast gives you 20% move speed for 2 s. | | |
-| Q | Drone Volley | Fires a shot up to 9 m that hits the first enemy for 65 / 100 / 135 / 170 (+80% KIN) kinetic damage. Slows by 30% for 1.2 s. | 35 | 7 / 6.5 / 6 / 5.5 |
-| W | Boost Pack | Gives you +45% move speed and +15% attack speed for 2.5 / 3 / 3.5 / 4 s. | 40 | 12 / 11 / 10 / 9 |
+| Q | Drone Volley | Sends a drone up to 9 m. It stops at the first enemy it hits, deals 65 / 100 / 135 / 170 (+80% KIN) kinetic damage and hovers there for 5 s, slowing enemies within 1.5 m of it by 25%. Press again to call the oldest drone back to Kite, hitting enemies on the way for 40% of the damage. Up to 2 drones stay out: sending one more calls the oldest back. | 35 | 7 / 6.5 / 6 / 5.5 |
+| W | Boost Pack | Sends every drone that is out to the cursor, up to 9 m away, or to an allied Voyager there. For 3 s they draw a line of thrust, 2.5 m wide, from Kite to that spot. Kite and allied Voyagers on it move 45% faster, and Kite attacks 15% / 20% / 25% / 30% faster. With no drone out, a new one flies ahead. | 40 | 12 / 11 / 10 / 9 |
 | E | Recoil Blast | Hits every enemy within 2.4 m of you for 60 / 85 / 110 / 135 (+30% KIN) kinetic damage and knocks them 3 m away. | 50 | 14 / 13.5 / 13 / 12.5 |
 | R | Swarm Barrage | Creates a 3 m zone at the cursor (up to 9 m away) that lasts 3 s. Enemies inside take 88 / 123 / 158 (+58% KIN) kinetic damage per second. Slows enemies inside by 20%. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Piercing Volley**: Drone Volley flies through every enemy in its line.<br>**Volley Refit**: Hitting an enemy Voyager with Drone Volley gives back half its cooldown. |
+| 10 | **Piercing Volley**: Drone Volley flies through every enemy and stops at the last one.<br>**Volley Refit**: Hitting an enemy Voyager with Drone Volley gives back half its cooldown. |
 | 15 | **Twin Burners**: Boost Pack holds 2 charges.<br>**Hot Burners**: Boost Pack gives 25% more attack speed. |
 | 20 | **Stun Blast**: Recoil Blast also stuns everyone it hits for 0.5 s.<br>**Big Recoil**: Recoil Blast reaches 0.6 m farther and knocks enemies 2 m farther. |
 | 25 | **Saturation**: Swarm Barrage covers 1 m more and lasts 1 s longer.<br>**Shredder Swarm**: Swarm Barrage slows 20% more and cuts the healing of Voyagers inside by 50%. |
@@ -1093,24 +1093,24 @@ Level 1 stats: HP 570, Mana 420, KIN 46, Attack speed 0.62, Range 6, K.Res 27, E
 
 _Medical drone AI._ **Enchanter**. Faction: Halcyon. Data: `data/lumen.tres`.
 
-Ranged healer. Keep allies alive with Nanite Mend and Halo Field, and slow chasers with Glint.
+Ranged healer. Send Glint through your allies and off a wall into the enemy, hold Nanite Mend's beam where nobody can step into it, and save Mass Reboot for the moment your team would fall.
 
 Level 1 stats: HP 560, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 23, E.Res 30, Move 3.95.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Triage Protocol | Every ability you cast releases nanites that heal you and allies within 6 m. Voyagers below 25% health are healed 150% more. | | |
-| Q | Glint | Fires a shot up to 9 m that hits the first enemy for 60 / 90 / 120 / 150 (+50% NRG) energy damage. Slows by 50% for 1.5 s. | 30 | 6 / 5.75 / 5.5 / 5.25 |
-| W | Nanite Mend | Heals the ally nearest the cursor within 7 m (or you) for 90 / 120 / 150 / 180 (+40% NRG). | 55 | 10 / 9.5 / 9 / 8.5 |
+| Q | Glint | Fires a glint up to 9 m that bounces off terrain once and flies 6 m more. The first enemy hit takes 60 / 90 / 120 / 150 (+50% NRG) energy damage and is slowed by 35% for 1.5 s. Each allied Voyager it passes heals for 35 / 50 / 65 / 80 (+20% NRG). | 30 | 6 / 5.75 / 5.5 / 5.25 |
+| W | Nanite Mend | Holds a beam of light on the ally nearest the cursor within 7 m for up to 2.5 s, healing 45 / 60 / 75 / 90 (+20% NRG) every second. You can walk at 80% speed but not attack. The beam breaks if they get more than 8 m away or an enemy Voyager stands in it. Press again to stop. On yourself it heals half as much. | 55 | 10 / 9.5 / 9 / 8.5 |
 | E | Halo Field | Shields both you and the ally nearest the cursor within 7 m for 100 / 130 / 160 / 190 (+50% NRG) for 2.5 s. Shielded Voyagers also get +10 / 15 / 20 / 25 Kinetic Resist and Energy Resist while it lasts. | 55 | 13 / 12.5 / 12 / 11.5 |
-| R | Mass Reboot | Heals you and every ally within 12 m of you for 200 / 300 / 400 (+60% NRG) over 3 s. | 150 | 90 / 80 / 70 |
+| R | Mass Reboot | After 0.5 s, for 2.5 s, allied Voyagers within 12 m can't be knocked out. Anyone who would be collapses, can't act or be hit, and gets back up when it ends with 25% / 35% / 45% health. Everyone still standing at the end heals for 120 / 190 / 260 (+40% NRG). | 150 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Prism Glint**: Glint flies through every enemy in its line.<br>**Blinding Glint**: Glint also silences the enemy it hits for 1 s. |
-| 15 | **Mend Overflow**: Nanite Mend also heals every ally within 4 m of its target.<br>**Rapid Mend**: Nanite Mend holds 2 charges. |
+| 15 | **Mend Overflow**: Nanite Mend also heals every ally within 4 m of its target.<br>**Rapid Mend**: Nanite Mend can jump to a second ally within 5 m without breaking, once per cast. Press it again with the cursor on them. |
 | 20 | **Purifying Halo**: Halo Field also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from its target.<br>**Halo Thrusters**: Halo Field also gives its target 30% move speed for 2.5 s. |
-| 25 | **Hard Reboot**: Mass Reboot also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from everyone it heals.<br>**Overclocked Reboot**: Mass Reboot's cooldown is 30 s shorter. |
+| 25 | **Hard Reboot**: Mass Reboot also removes stuns, roots, slows and silences from everyone it covers.<br>**Overclocked Reboot**: Mass Reboot's cooldown is 30 s shorter. |
 
 <a id="magnetar"></a>
 
@@ -1218,7 +1218,7 @@ Level 1 stats: HP 720, Mana 350, KIN 56, Attack speed 0.6, Range 1.3, K.Res 36, 
 
 _Void stalker._ **Assassin**. Faction: Drifter. Data: `data/null.tres`.
 
-Melee assassin. Blink onto a wounded target, finish them with Void Edge, and cut down anyone who follows with Void Cut.
+Melee assassin. Blink onto a wounded target, finish them with Void Edge, step through to where they fell, and cut down anyone who follows with Void Cut.
 
 Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22, E.Res 30, Move 3.95.
 
@@ -1226,7 +1226,7 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | --- | --- | --- | --- | --- |
 | Passive | Reset | Kills and assists on enemy Voyagers take 5 s off your Q, W and E cooldowns. | | |
 | Q | Blink | Teleports you up to 6 m toward the cursor, instantly. The nearest enemy within 1.5 m of where you land (Voyagers first) takes 50 / 70 / 90 / 110 (+50% KIN) kinetic damage. Shields you for 6% of your max health for 2.5 s. | 40 | 10 / 9 / 8 / 7 |
-| W | Void Edge | Your next attack within 4 s deals 80 / 100 / 120 / 140 (+40% KIN +20% NRG) bonus kinetic damage and resets your attack timer, so it comes out at once. Deals +15% of the target's missing health. | 30 | 8 / 7.5 / 7 / 6.5 |
+| W | Void Edge | Your next attack within 4 s comes out at once and deals 80 / 100 / 120 / 140 (+40% KIN +20% NRG) bonus kinetic damage plus 10% of the target's missing health. It marks an enemy Voyager for 3 s. If they fall while marked, press again within 3 s to blink to that spot from up to 15 m away. | 30 | 8 / 7.5 / 7 / 6.5 |
 | E | Void Cut | Hits every enemy in a cone spanning 30 degrees and reaching 3 m in front of you for 55 / 85 / 115 / 145 (+50% KIN) kinetic damage. Enemies in the center 0.6 m of the cone also take 25 / 40 / 55 / 70 (+15% KIN) true damage. Slows by 30% for 1.5 s. | 40 | 13 / 12 / 11 / 10 |
 | R | Event Void | Dashes up to 7 m, then hits every enemy within 1.5 m of where you land for 160 / 240 / 320 (+80% KIN) kinetic damage. Holds 1/2/3 charges (ranks 1/2/3, levels 6/12/18). Each cast gives 5 s to cast the next, at least 1 s apart. The cooldown starts after the last charge or when that time runs out, and unused charges are lost. All charges return together. Deals +15% of the target's missing health. | 100 | 80 / 75 / 70 |
 
@@ -1243,14 +1243,14 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 
 _The Icebelt Hauler._ **Warden**. Faction: Drifter. Data: `data/oort.tres`.
 
-A keeper who stops skillshots. Three orbiting ice shards each block one enemy ability shot and regrow, and now and then an enemy Voyager's ranged attack. Fling Shard slows from range, Lend Belt moves the shards to an ally, Glide leaves slowing frost, and Heliopause grows the belt into a wide ring of eight shards around your whole team.
+A keeper who stops skillshots. Three orbiting ice shards each block one enemy ability shot and regrow, and now and then an enemy Voyager's ranged attack. Fling Shard throws one of them to hurt and slow from range, Lend Belt moves the shards to an ally, Glide leaves slowing frost, and Heliopause grows the belt into a wide ring of eight shards around your whole team.
 
 Level 1 stats: HP 620, Mana 360, KIN 50, Attack speed 0.64, Range 4, K.Res 32, E.Res 30, Move 3.75.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Belt | Three ice shards orbit Oort. Each one stops the next enemy skillshot or homing ability shot that would cross into the belt, then regrows after 7 s. Once every 4 s, a shard also stops an enemy Voyager's ranged attack aimed at Oort or an allied Voyager. | | |
-| Q | Fling Shard | Fires a shot up to 9 m that hits the first enemy for 80 / 110 / 140 / 170 (+40% NRG) energy damage. Slows by 25% for 1.5 s. | 50 | 8 / 7.5 / 7 / 6.5 |
+| Q | Fling Shard | Throws a shard from your belt up to 9 m. It hits the first enemy for 100 / 135 / 170 / 205 (+50% NRG) energy damage and slows by 30% for 1.5 s. The belt has one shard fewer until it regrows. With no shard left, or while the belt is lent out, you throw loose ice for 60% of the damage. | 50 | 8 / 7.5 / 7 / 6.5 |
 | W | Lend Belt | Moves your orbiting belt to the ally nearest the cursor within 8 m for 4 / 4.25 / 4.5 / 4.75 s. Its shards stop enemy ability shots and ranged attacks aimed at them instead of you. | 60 | 16 / 15 / 14 / 13 |
 | E | Glide | Dashes up to 4 m toward the cursor. Leaves a trail for 2.5 s that slows enemies on it by 20%. | 40 | 14 / 13 / 12 / 11 |
 | R | Heliopause | For 5 s your belt grows to 8 shards on a ring 6 m wide around you, shielding every ally inside. Each enemy skillshot or homing ability shot that crosses into the ring breaks a shard and stops. So does an enemy Voyager's ranged attack on an ally or you, once every 1 s. | 100 | 110 / 95 / 80 |
@@ -1259,7 +1259,7 @@ Level 1 stats: HP 620, Mana 360, KIN 50, Attack speed 0.64, Range 4, K.Res 32, E
 | --- | --- |
 | 10 | **Glacier Shard**: Fling Shard slows 15% more.<br>**Long Throw**: Fling Shard flies 3 m farther. |
 | 15 | **Long Loan**: Lend Belt lasts 2 s longer.<br>**Cold Snap**: Glide's frost lasts 1.5 s longer and slows 10% more. |
-| 20 | **Packed Ice**: Broken shards regrow in 5 s instead of 7 s.<br>**Double Glide**: Glide holds 2 charges. |
+| 20 | **Packed Ice**: Broken and thrown shards regrow in 5 s instead of 7 s.<br>**Double Glide**: Glide holds 2 charges. |
 | 25 | **Termination Shock**: Heliopause lasts 2 s longer.<br>**Kuiper Swarm**: Heliopause grows 12 shards instead of 8. |
 
 <a id="orrery"></a>
@@ -1293,7 +1293,7 @@ Level 1 stats: HP 575, Mana 420, KIN 46, Attack speed 0.62, Range 5.5, K.Res 27,
 
 _Long-haul jumper._ **Engage**. Faction: Drifter. Data: `data/parsec.tres`.
 
-Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Ram and Hop chain into Provoke's taunt, and every dash leaves him harder to kill for a moment.
+Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Hop bends Ram around corners and drags along whoever Provoke is holding, and every dash leaves him harder to kill for a moment.
 
 Level 1 stats: HP 670, Mana 340, KIN 60, Attack speed 0.64, Range 1.3, K.Res 33, E.Res 32, Move 3.7.
 
@@ -1302,7 +1302,7 @@ Level 1 stats: HP 670, Mana 340, KIN 60, Attack speed 0.64, Range 1.3, K.Res 33,
 | Passive | Distance | After a dash or jump, Parsec takes up to 30% less damage for 3 s: the full 30% after 6 m or more, less for shorter dashes. | | |
 | Q | Ram | Dashes up to 6 m, then hits every enemy within 1.5 m of where you land for 70 / 100 / 130 / 160 (+50% KIN +25% NRG) kinetic damage. Knocks up for 1 s (they can't move, attack or cast). | 50 | 12 / 11.25 / 10.5 / 9.75 |
 | W | Provoke | Hits every enemy within 2.6 m of you. You take 20% less damage for 3 s. Taunts enemies hit for 0.75 s (they must attack you). | 45 | 12 / 11 / 10 / 9 |
-| E | Hop | Dashes up to 3 m toward the cursor. | 25 | 6 / 5.5 / 5 / 4.5 |
+| E | Hop | Dashes up to 3 m toward the cursor. Press it in the middle of Ram, once, to bend the rest of Ram toward the cursor. Pressed while Provoke is holding enemies within 2.6 m, it drags them 2 m along. A bent Ram counts as one long dash for Distance. | 25 | 6 / 5.5 / 5 / 4.5 |
 | R | Parsec Jump | Leaps out of sight and lands 1.5 s later on a spot up to 25 m away, marked for everyone to see. Enemies within 5 m of the landing take 150 / 250 / 350 (+50% KIN) kinetic damage. Knocks up for 1.25 s (they can't move, attack or cast). | 100 | 110 / 90 / 70 |
 
 | Talent level | Choices |
@@ -1393,7 +1393,7 @@ Level 1 stats: HP 590, Mana 320, KIN 58, Attack speed 0.68, Range 5.8, K.Res 24,
 
 _Home's first explorer._ **Tank**. Faction: Home. Data: `data/rover.tres`.
 
-Tank that's toughest on the move. Dozer Push through enemies to knock them aside, slow them in a Dust Cloud, drag one back with Winch Line, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage.
+Tank that's toughest on the move. Dozer Push through enemies to knock them aside, hide your team in a Dust Cloud, drag one back with Winch Line, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage.
 
 Level 1 stats: HP 680, Mana 340, KIN 58, Attack speed 0.66, Range 1.3, K.Res 33, E.Res 32, Move 3.75.
 
@@ -1401,7 +1401,7 @@ Level 1 stats: HP 680, Mana 340, KIN 58, Attack speed 0.66, Range 1.3, K.Res 33,
 | --- | --- | --- | --- | --- |
 | Passive | Treads | Gain up to 25 Kinetic Resist and Energy Resist while moving. It builds over 1 s of moving and fades over 1 s after you stop. | | |
 | Q | Dozer Push | Charges up to 6 m toward the cursor, hitting every enemy in your path for 80 / 110 / 140 / 170 (+40% NRG) energy damage and knocking them 2.5 m aside. | 55 | 12 / 11 / 10 / 9 |
-| W | Dust Cloud | Creates a 4 m zone at the cursor (up to 6 m away) that lasts 3 s. Slows enemies inside by 35%. | 40 | 14 / 13 / 12 / 11 |
+| W | Dust Cloud | Kicks up a 4 m cloud of dust at the cursor, up to 6 m away, for 3 / 3.5 / 4 / 4.5 s. Voyagers inside can't be seen from outside, and those inside see only 4 m. Enemies inside are slowed by 20%. Attacking or casting shows you for 1 s. | 40 | 14 / 13 / 12 / 11 |
 | E | Winch Line | Throws a hook up to 7 m. It deals 40 / 60 / 80 / 100 (+30% NRG) energy damage to the first enemy hit and pulls them 3 m toward you. | 55 | 11 / 10 / 9 / 8 |
 | R | Drill Anchor | After 0.5 s, drills into the ground: you and every enemy within 4 m are rooted for 1.25 / 1.5 / 1.75 s (no walking or dashing; attacks and casts still work), and you take 40% less damage while anchored. | 100 | 100 / 90 / 80 |
 
@@ -1443,7 +1443,7 @@ Level 1 stats: HP 570, Mana 410, KIN 51, Attack speed 0.66, Range 5.2, K.Res 24,
 
 _The Afterimage._ **Assassin**. Faction: Drifter. Data: `data/redshift.tres`.
 
-An assassin who fights in two places at once. Every dash leaves an afterimage that wastes an enemy's attack, Slip dashes through enemies, Recall Image swaps you back to your afterimage, and Light Delay marks a Voyager so you reappear behind them two seconds later, harder for every Slip hit meanwhile.
+An assassin who fights in two places at once. Every dash leaves an afterimage that wastes an enemy's attack, Slip dashes through enemies, Blur sends the image running, Recall Image swaps you back to your afterimage, and Light Delay marks a Voyager so you reappear behind them two seconds later, harder for every Slip hit meanwhile.
 
 Level 1 stats: HP 550, Mana 290, KIN 63, Attack speed 0.72, Range 1.6, K.Res 25, E.Res 30, Move 3.95.
 
@@ -1451,14 +1451,14 @@ Level 1 stats: HP 550, Mana 290, KIN 63, Attack speed 0.72, Range 1.6, K.Res 25,
 | --- | --- | --- | --- | --- |
 | Passive | Lag | After a dash, Redshift leaves an afterimage where she started for 1.5 s. It looks just like her; the first enemy attack, shot or ability that lands on it is wasted. | | |
 | Q | Slip | Dashes 4 m toward the cursor, hitting every enemy you pass through for 70 / 105 / 140 / 175 (+20% NRG +90% bonus KIN) kinetic damage. A takedown on an enemy Voyager resets its cooldown. | 35 | 8 / 7.25 / 6.5 / 5.75 |
-| W | Blur | Gives you +30 / 35 / 40 / 45% move speed for 2 s. | 40 | 12 / 11 / 10 / 9 |
+| W | Blur | Gives you 20% / 25% / 30% / 35% move speed for 2 s and sends your afterimage running toward the cursor at the same speed for as long. If none stands, one steps out of you. For the first 0.4 s nothing tells you apart. Recall Image swaps with it wherever it is. | 40 | 12 / 11 / 10 / 9 |
 | E | Recall Image | Swaps places with your afterimage, which then stands its full time again where you were. Needs an afterimage standing. | 30 | 10 / 9 / 8 / 7 |
 | R | Light Delay | Locks onto the enemy Voyager nearest the cursor within 7 m. After 2 s you reappear behind them and hit them for 150 / 250 / 350 (+120% bonus KIN) kinetic damage, +30% for each of your Slip hits on them meanwhile. | 100 | 90 / 75 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Far Slip**: Slip dashes 1.5 m farther.<br>**Wide Slip**: Slip hits enemies in a path twice as wide. |
-| 15 | **Hot Blur**: Blur also gives 30% attack speed.<br>**Long Blur**: Blur lasts 1 s longer. |
+| 15 | **Hot Blur**: Blur also gives 30% attack speed.<br>**Long Blur**: Blur and its afterimage last 1 s longer. |
 | 20 | **Echo Shell**: Recall Image shields Redshift for 10% of her max health for 2.5 s.<br>**Quick Recall**: Recall Image's cooldown is 3 s shorter. |
 | 25 | **Blueshift**: Light Delay lands 0.75 s sooner.<br>**Doppler**: Each Slip hit during Light Delay adds 50% instead of 30%. |
 
@@ -1468,24 +1468,24 @@ Level 1 stats: HP 550, Mana 290, KIN 63, Attack speed 0.72, Range 1.6, K.Res 25,
 
 _Asteroid-mining mech._ **Engage**. Faction: Kestrel. Data: `data/regolith.tres`.
 
-Tanky engage. Ram Boost into a group to slow everyone and shield up for each Voyager hit, stun them with Seismic Charge, and run them down behind Ore Plating.
+Tanky engage. Dig under a fight and come up in the middle of it, set off the Seismic Charges you left behind, and cut off the way out with a wall of the ore you picked up. Core Drill opens a shaft your team can follow you through.
 
 Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.2, K.Res 32, E.Res 32, Move 3.7.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Ore Reserves | Dropping below 35% health grants a 60 (+15 per level after 1) (+8% max health) shield for 4 s (45 s cooldown). | | |
-| Q | Ram Boost | Dashes up to 7 m, then hits every enemy within 1.8 m of where you land for 75 / 105 / 135 / 165 (+40% NRG) energy damage. Slows by 40% for 1.5 s. Shields you for 30 / 40 / 50 / 60 for each enemy Voyager it hits, for 3 s. Shields you for 40 / 55 / 70 / 85 (+10% of your bonus health) for 3 s. | 60 | 14 / 13 / 12 / 11 |
-| W | Seismic Charge | After 0.35 s, blasts a 2.6 m circle around you for 50 / 75 / 100 / 125 (+30% NRG) energy damage. Stuns for 0.6 s. | 35 | 8 |
-| E | Ore Plating | Shields you for 140 / 185 / 230 / 275 (+30% NRG) for 3 s. Gives +30% move speed for 3 s. | 50 | 16 / 15 / 14 / 13 |
-| R | Core Drill | Dashes up to 9 m, then hits every enemy within 3.4 m of where you land for 160 / 240 / 320 (+60% NRG) energy damage. Stuns for 1.25 / 1.5 / 1.75 s. | 100 | 90 / 80 / 70 |
+| Passive | Ore Reserves | Your abilities break ore out of the ground: one piece each, two if they hit an enemy Voyager. Pieces lie there for 8 s. Walk over one to gain a shield of 10 (+2 per level) plus 1% of your max health for 5 s, which stacks and refreshes, and to store it as ore, up to 6. | | |
+| Q | Burrow | Dig under and come up to 7 m away, 0.5 to 0.9 s later depending on the distance. Nothing can hit you underground, but everyone sees the earth move. Enemies within 1.8 m of where you come up take 75 / 105 / 135 / 165 (+40% NRG) energy damage and are knocked up for 0.6 s. | 60 | 14 / 13 / 12 / 11 |
+| W | Seismic Charge | Tap to bury a charge at your feet for 10 s, up to 3 at once. Hold for 0.3 s to set them all off, for free and at any time. Enemies within 2.6 m of a charge take 50 / 75 / 100 / 125 (+30% NRG) energy damage and are slowed by 40% for 1.5 s. An enemy hit by two or more at once is stunned for 1 s. | 35 | 8 |
+| E | Ore Wall | Spend all your ore to raise a wall across the spot you aim at, up to 5 m away. It is 3 m wide and stands for 2.5 s, plus 0.5 m and 0.25 s for each ore. Nobody can walk through it. You also gain a 60 / 85 / 110 / 135 (+20% NRG) shield for 3 s. | 50 | 16 / 15 / 14 / 13 |
+| R | Core Drill | Drill a shaft to a spot up to 12 m away and ride through it in 1 s, out of reach. You burst out at the end: enemies within 3.4 m take 160 / 240 / 320 (+60% NRG) energy damage and are thrown up for 1 s. The shaft stays open for 5 s. Allied Voyagers can press interact at either end to travel through it in 0.6 s. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Double Ram**: Ram Boost holds 2 charges, but its cooldown is 3 s longer.<br>**Long Boost**: Ram Boost reaches 2.5 m farther. |
-| 15 | **Tremor**: Seismic Charge covers 0.8 m more and stuns 0.15 s longer.<br>**Shattered Ground**: Seismic Charge also cuts the healing of Voyagers it hits by 40% for 3 s. |
-| 20 | **Ore Rush**: Ore Plating's move speed is 20% higher.<br>**Dense Ore**: Ore Plating also shields you for 8% of your max health for 2.5 s. |
-| 25 | **Deep Core**: Core Drill hits everyone within 1.2 m more of where you land.<br>**Drill Through**: Core Drill's cooldown is 30 s shorter. |
+| 10 | **Double Burrow**: Burrow holds 2 charges, but its cooldown is 3 s longer.<br>**Long Tunnel**: Burrow reaches 2.5 m farther. |
+| 15 | **Tremor**: Seismic Charge covers 0.8 m more and its stun lasts 0.25 s longer.<br>**Shattered Ground**: Seismic Charge also cuts the healing of Voyagers it hits by 40% for 3 s. |
+| 20 | **Ore Rush**: Raising Ore Wall also gives you 30% move speed for 3 s.<br>**Dense Ore**: You can store 3 more ore. |
+| 25 | **Deep Core**: Core Drill hits everyone within 1.2 m more of where you burst out.<br>**Drill Through**: Core Drill's cooldown is 30 s shorter. |
 
 <a id="rime"></a>
 
@@ -1493,23 +1493,23 @@ Level 1 stats: HP 660, Mana 350, KIN 60, Attack speed 0.65, Range 1.2, K.Res 32,
 
 _Cryo-pod survivor._ **Tank**. Faction: Drifter. Data: `data/rime.tres`.
 
-Slowing tank. Ice Lance and Cryo Field make enemies crawl, and Frost Shell keeps you up while your team catches them.
+Freezing tank. Every hit adds a step of cold: chilled, slowed, frozen. Ice Lance leaves a pillar in their way, Cryo Field turns the floor to ice, and Frost Shell takes a blow for you before it shatters.
 
 Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.64, Range 1.3, K.Res 36, E.Res 32, Move 3.6.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Frostbite | Every 3rd auto-attack slows the target by 35% for 1.5 s. | | |
-| Q | Ice Lance | Fires a shot up to 8 m that hits the first enemy for 70 / 95 / 120 / 145 (+40% NRG) energy damage. Slows by 50% for 2 s. | 35 | 8 / 7.5 / 7 / 6.5 |
-| W | Cryo Field | Creates a 2.4 m zone at the cursor (up to 7 m away) that lasts 3 s. Enemies inside take 34 / 46 / 58 / 70 (+23% NRG) energy damage per second. Slows enemies inside by 40%. | 60 | 14 / 13.5 / 13 / 12.5 |
-| E | Frost Shell | Shields you for 160 / 215 / 270 / 325 (+30% NRG) for 3 s. | 50 | 15 / 14.5 / 14 / 13.5 |
+| Passive | Frostbite | Every 3rd attack and every ability hit adds a step of cold to enemies for 4 s. Chilled: frost shows on them. Slowed: 25% slower. Frozen: stunned for 0.75 s, then they can't be frozen again for 6 s. | | |
+| Q | Ice Lance | Fires a lance up to 8 m that hits the first enemy for 70 / 95 / 120 / 145 (+40% NRG) energy damage. An ice pillar 1.2 m wide then stands behind them, or where the lance ran out, for 3 s. Nobody can walk through it. | 35 | 8 / 7.5 / 7 / 6.5 |
+| W | Cryo Field | Freezes a 3 m circle of floor up to 7 m away for 3 s. Everyone on it, friend or foe, keeps sliding the way they were moving and turns slowly. You walk on it as usual. Enemies on it take 34 / 46 / 58 / 70 (+23% NRG) energy damage per second and gain a step of cold every 1.5 s. | 60 | 14 / 13.5 / 13 / 12.5 |
+| E | Frost Shell | Freezes you into a block of ice for 1.25 s. You can't act and can't be hurt or moved. Then it shatters: enemies within 3 m take 60 / 90 / 120 / 150 (+30% NRG) energy damage and gain a step of cold, and you get a shield of 80 / 110 / 140 / 170 (+20% NRG) for 2.5 s. Press again to shatter it early. | 50 | 15 / 14.5 / 14 / 13.5 |
 | R | Deep Freeze | After 0.6 s, blasts a 3 m circle at the cursor (up to 8 m away) for 150 / 225 / 300 (+50% NRG) energy damage. Stuns for 1.75 s. | 100 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Glacial Lance**: Ice Lance flies through every enemy in its line.<br>**Frozen Lance**: Ice Lance also stuns the enemy it hits for 0.5 s. |
-| 15 | **Flash Freeze**: Cryo Field also stuns each enemy inside once, for 0.75 s.<br>**Blizzard**: Cryo Field covers 0.8 m more and lasts 1 s longer. |
-| 20 | **Ice Skates**: Frost Shell also gives you 30% move speed for 3 s.<br>**Frozen Core**: Frost Shell absorbs 60 more damage and its cooldown is 3 s shorter. |
+| 10 | **Glacial Lance**: Ice Lance flies through every enemy in its line.<br>**Frozen Lance**: Ice Lance adds two steps of cold instead of one. |
+| 15 | **Flash Freeze**: Enemies on Cryo Field gain a step of cold every 1 s.<br>**Blizzard**: Cryo Field covers 0.8 m more and lasts 1 s longer. |
+| 20 | **Ice Skates**: Shattering Frost Shell gives you 30% move speed for 3 s.<br>**Frozen Core**: Frost Shell's shield absorbs 60 more damage and its cooldown is 3 s shorter. |
 | 25 | **Absolute Zero**: Deep Freeze stuns 0.75 s longer.<br>**Ice Age**: Deep Freeze covers 1.2 m more and can be cast 3 m farther away. |
 
 <a id="rivet"></a>
@@ -1518,23 +1518,23 @@ Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.64, Range 1.3, K.Res 36,
 
 _Dockworker._ **Fighter**. Faction: Kestrel. Data: `data/rivet.tres`.
 
-Straightforward melee bruiser. Close in with Shoulder Check, hit hard with Rivet Slam, and Overtime to keep up the pressure.
+Straightforward melee bruiser. Drive rivets in with Rivet Slam and every third attack, nail the target down with Shoulder Check at three of them, and keep swinging to stretch Overtime.
 
 Level 1 stats: HP 640, Mana 320, KIN 64, Attack speed 0.7, Range 1.4, K.Res 28, E.Res 32, Move 3.75.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Work Hardened | Every 3rd auto-attack drives home a rivet for bonus damage. | | |
-| Q | Rivet Slam | Your next attack within 4 s deals 55 / 80 / 105 / 130 (+60% KIN) bonus kinetic damage and resets your attack timer, so it comes out at once. | 30 | 7 / 6.5 / 6 / 5.5 |
+| Passive | Work Hardened | Every 3rd auto-attack drives home a rivet for bonus damage. Rivets stay in for 8 s (see Rivet Slam). | | |
+| Q | Rivet Slam | Your next attack within 4 s deals 55 / 80 / 105 / 130 (+60% KIN) bonus kinetic damage, comes out at once and drives in a rivet for 8 s. The passive's third attack drives one in too. At 3 rivets, your next Shoulder Check or Pneumatic Driver on that target nails them down: rooted for 1 s, or stunned for 1 s if there is a wall within 2 m, and the rivets are used up. | 30 | 7 / 6.5 / 6 / 5.5 |
 | W | Shoulder Check | Dashes up to 5 m, then hits every enemy within 1.4 m of where you land for 50 / 70 / 90 / 110 (+40% KIN) kinetic damage. Slows by 40% for 1.5 s. | 45 | 9 / 8.5 / 8 / 7.5 |
-| E | Overtime | Gives you +30% move speed and +30% attack speed for 3 / 3.5 / 4 / 4.5 s. | 40 | 15 / 14 / 13 / 12 |
+| E | Overtime | Gives you 20% move speed and 30% attack speed for 2 s. Every attack on an enemy Voyager adds 0.6 / 0.7 / 0.8 / 0.9 s, up to 7 s in all. When it ends after 5 s or more, you need a break: 20% slower attacks for 2 s. | 40 | 15 / 14 / 13 / 12 |
 | R | Pneumatic Driver | Dashes up to 6 m, then hits every enemy within 1.6 m of where you land for 190 / 270 / 350 (+100% KIN) kinetic damage. Stuns for 1.25 s. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Stunning Slam**: Rivet Slam also stuns its target for 0.6 s.<br>**Reclaimer Slam**: Rivet Slam heals you for 50% of the damage it deals to Voyagers. |
 | 15 | **Double Check**: Shoulder Check holds 2 charges.<br>**Body Check**: Shoulder Check reaches 2 m farther and hits 0.6 m wider. |
-| 20 | **Third Wind**: Overtime also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from you.<br>**Double Shift**: Overtime lasts 2 s longer. |
+| 20 | **Third Wind**: Overtime also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from you.<br>**Double Shift**: Overtime can last 2 s longer and has no break at the end. |
 | 25 | **Hydraulic Driver**: Kills and assists on enemy Voyagers reset Pneumatic Driver's cooldown.<br>**Breaker Driver**: Pneumatic Driver stuns 0.25 s longer and cuts the healing of Voyagers it hits by 60% for 4 s. |
 
 <a id="roche"></a>
@@ -1703,16 +1703,16 @@ Level 1 stats: HP 590, Mana 320, KIN 58, Attack speed 0.68, Range 5.5, K.Res 24,
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Fracture | Each attack reduces the target's Kinetic Resist by 5% for 4 s, stacking up to 4 times (20%). | | |
+| Passive | Fracture | Each attack cracks the target: 5% less Kinetic Resist for 4 s, up to 4 cracks (20%). | | |
 | Q | Crystal Shot | Fires a shot up to 9 m that hits every enemy in its line for 50 / 80 / 110 / 140 (+90% KIN) kinetic damage. Adds 1 stack of Kinetic Resist shred (5% each, up to 4) for 4 s. | 45 | 8 / 7.5 / 7 / 6.5 |
 | W | Kickback | Dashes up to 3.5 m toward the cursor. Gives +30% attack speed for 2.5 s. | 30 | 14 / 13 / 12 / 11 |
-| E | Hot Seam | Gives you +10% move speed and +30 / 40 / 50 / 60% attack speed for 4 s. | 40 | 16 / 15 / 14 / 13 |
+| E | Hot Seam | For 4 s you attack 20% / 25% / 30% / 35% faster, and your attacks on a target with 4 cracks splinter: up to 3 enemies in a cone behind them, 4 m long, take 40% / 50% / 60% / 70% of the attack's damage and get a crack. | 40 | 16 / 15 / 14 / 13 |
 | R | Mother Lode | After 0.8 s, blasts a 3 m circle at the cursor (up to 10 m away) for 150 / 250 / 350 (+100% KIN) kinetic damage. Adds 4 stacks of Kinetic Resist shred (5% each, up to 4) for 5 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Deep Cracks**: Crystal Shot reduces Kinetic Resist for 2 s longer.<br>**Fast Cuts**: Crystal Shot's cooldown is 1.5 s shorter. |
-| 15 | **Big Kick**: Kickback reaches 1.5 m farther.<br>**Run Hot**: Hot Seam gives 20% more move speed. |
+| 15 | **Big Kick**: Kickback reaches 1.5 m farther.<br>**Run Hot**: Hot Seam also gives 20% move speed. |
 | 20 | **Split Seam**: Crystal Shot applies the Kinetic Resist reduction twice per hit.<br>**Sharp Crystal**: Crystal Shot deals 50 more damage. |
 | 25 | **Rich Vein**: Mother Lode covers 1 m more.<br>**Strike It Rich**: Kills and assists reset Kickback. |
 
@@ -1953,7 +1953,7 @@ Level 1 stats: HP 590, Mana 320, KIN 56, Attack speed 0.68, Range 5.6, K.Res 24,
 
 _Sentry gunner._ **Marksman**. Faction: Halcyon. Data: `data/vesper.tres`.
 
-Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and Hair Trigger to shred anyone who reaches you.
+Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and lie down with Hair Trigger to shoot through everyone in line.
 
 Level 1 stats: HP 600, Mana 320, KIN 60, Attack speed 0.68, Range 6, K.Res 24, E.Res 28, Move 3.6.
 
@@ -1962,14 +1962,14 @@ Level 1 stats: HP 600, Mana 320, KIN 60, Attack speed 0.68, Range 6, K.Res 24, E
 | Passive | Steady Aim | Every 3rd auto-attack is a charged round that deals bonus damage. | | |
 | Q | Longshot | Fires a shot up to 14 m that hits the first enemy for 90 / 120 / 150 / 180 (+90% KIN) kinetic damage. | 40 | 9 / 8.5 / 8 / 7.5 |
 | W | Proximity Mine | After 1.1 s, blasts a 1.8 m circle at the cursor (up to 8 m away) for 80 / 110 / 140 / 170 (+40% KIN) kinetic damage. Slows by 40% for 1.5 s. | 40 | 12 / 11.5 / 11 / 10.5 |
-| E | Hair Trigger | Gives you +15% move speed and +45% attack speed for 4 / 4.5 / 5 / 5.5 s. | 45 | 16 / 15 / 14 / 13 |
+| E | Hair Trigger | Lie down over 0.4 s for up to 5 s. You can't walk. You see 3 m farther, your attacks reach 2 m farther and pierce every enemy in their line, and you attack 15% / 20% / 25% / 30% faster. Press again or give a move order to stand up, which takes 0.4 s. A stun or knock-up ends it. | 45 | 16 / 15 / 14 / 13 |
 | R | Orbital Lance | Fires a shot up to 24 m that hits every enemy in its line for 200 / 300 / 400 (+100% KIN) kinetic damage. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Rail Pierce**: Longshot flies through every enemy in its line.<br>**Spotter**: Hitting an enemy Voyager with Longshot gives back half its cooldown. |
 | 15 | **Minefield**: Proximity Mine holds 2 charges.<br>**Stun Mine**: Proximity Mine also stuns everyone it hits for 0.75 s. |
-| 20 | **Overvolt**: Hair Trigger gives 20% more attack speed and lasts 1 s longer.<br>**Emergency Vent**: Hair Trigger also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from you. |
+| 20 | **Overvolt**: Hair Trigger gives 20% more attack speed and lasts 1 s longer.<br>**Emergency Vent**: Standing up from Hair Trigger removes stuns, roots, slows and silences and gives 40% move speed for 1.5 s. |
 | 25 | **Orbital Barrage**: Orbital Lance holds 2 charges.<br>**Sundering Lance**: Orbital Lance deals 10% of each target's missing health and cuts their healing by 60% for 4 s. |
 
 <a id="vigil"></a>

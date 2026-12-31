@@ -194,6 +194,60 @@ static func patch_throw(src, target, rec: Dictionary, secs := W_SHIELD) -> void:
 			ally.add_child(shell))
 
 
+## The bubble Patch puts round an ally: a clear skin under pressure that is there
+## exactly while they take less damage. The panels over it are the shield.
+static func bubble(z: BivouacKit.Bubble) -> void:
+	if z.host == null:
+		return
+	if not z.has_meta("look"):
+		var rec := FxCatalog.recipe("bivouac:W", "", z)
+		FxKit.script_for(rec)
+		var skin := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 1.0
+		ball.height = 2.0
+		ball.radial_segments = 32
+		ball.rings = 16
+		skin.mesh = ball
+		skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new()
+		m.shader = _bubble_shader()
+		m.set_shader_parameter("skin", SkinKit.toned(rec.color))
+		m.set_shader_parameter("seam", SkinKit.toned(rec.accent))
+		SkinKit.painting = null
+		skin.material_override = m
+		z.add_child(skin)
+		z.set_meta("look", skin)
+	var sc := AbilityFx._scale(z.host)
+	var t := z.total - z.left
+	var grown := clampf(t / 0.25, 0.05, 1.0)
+	var wobble := 0.03 * sin(t * 7.0)
+	var look: MeshInstance3D = z.get_meta("look")
+	look.position.y = 0.98 * sc
+	look.scale = Vector3(1.02 + wobble, 1.12 - wobble, 1.02 + wobble) * sc * grown
+
+
+static var _bubble_code: Shader
+
+static func _bubble_shader() -> Shader:
+	if _bubble_code == null:
+		_bubble_code = Shader.new()
+		_bubble_code.code = """shader_type spatial;
+// Patch's bubble: clear in the middle, thick at the rim, with four seams.
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled;
+uniform vec4 skin : source_color;
+uniform vec4 seam : source_color;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	float line = 1.0 - smoothstep(0.0, 0.035, abs(fract(UV.x * 4.0) - 0.5) * sin(UV.y * 3.14159));
+	float shine = smoothstep(0.93, 0.98, dot(NORMAL, normalize(vec3(-0.45, 0.6, 0.65))));
+	ALBEDO = mix(skin.rgb, seam.rgb, line * 0.8) + shine;
+	ALPHA = clamp(rim * 0.75 + line * 0.22 + shine * 0.8 + 0.05, 0.0, 0.9);
+}
+"""
+	return _bubble_code
+
+
 ## A flat hexagonal patch panel with an orange tape cross (Patch's card).
 static func hex_panel(radius: float, col: Color) -> Node3D:
 	var n := Node3D.new()

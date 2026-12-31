@@ -139,13 +139,15 @@ ORE = (
     + disc(44, 98, 12, STEEL) + disc(84, 98, 12, STEEL) + dot(44, 98, 4, INK) + dot(84, 98, 4, INK)
 )
 
-# A ram head with a rocket behind it.
-RAM_BOOST = (
-    jet(34, 62, 30, 24, HOT)
-    + plate("M30 38H52V86H30Z", COAL)
-    + plate("M48 28L74 22V102L48 96Z", RUST) + edge("M56 36V86", HOT, 5)
-    + plate("M72 14H98L116 36V78L104 78L92 88L80 108H72Z", STEEL) + paint("M77 20H95L108 37H77Z", WHITE)
-    + "".join(paint(f"M78 {y}L104 {y - 4}V{y + 6}L78 {y + 10}Z", INK if y != 60 else YELLOW) for y in (48, 60, 72))
+# The drill goes under, and the ground humps up along its way.
+BURROW = (
+    plate("M8 58Q20 40 38 46Q52 30 68 44Q82 40 88 58Z", "ACC") + paint("M18 54Q28 46 38 51L34 57H18ZM56 50Q64 44 72 52L68 57H56Z", WHITE)
+    + plate("M6 56H122V72H6Z", RUST) + edge("M12 62H56", HOT, 4)
+    + plate("M20 72H122V114H20Z", COAL) + edge("M10 82H20M6 94H18M10 106H20", "ACC", 5)
+    + plate("M26 76H48V110H26Z", RUST) + edge("M33 83V103", HOT, 5)
+    + plate("M46 70L98 93L46 116Z", STEEL) + paint("M50 77L78 91L50 91Z", WHITE)
+    + edge("M58 76L53 112M71 82L67 106M84 87L81 100", INK, 5)
+    + edge("M100 48L108 30M112 52L124 42", HOT, 6)
 )
 
 # A charge planted in cracked ground.
@@ -158,13 +160,14 @@ SEISMIC = (
     + edge("M22 40L12 34M22 58L10 60M106 40L116 34M106 58L118 60", HOT, 6)
 )
 
-# A breastplate built from ore.
-ORE_PLATING = (
-    plate("M14 56L20 30L42 18L50 42L36 62ZM114 56L108 30L86 18L78 42L92 62Z", STEEL) + edge("M22 48L26 34L38 27", WHITE, 5)
-    + plate("M36 38L50 26L64 38L78 26L92 38L96 76L82 104L64 114L46 104L32 76Z", "ACC")
-    + paint("M40 41L50 33L60 42L54 62L38 72Z", WHITE) + paint("M90 42L78 34L68 44L72 64L90 74Z", BROWN)
-    + paint("M54 66L72 68L80 98L64 107L52 98Z", RUST)
-    + edge("M64 42L54 64L36 76M54 64L73 66L92 76M54 64L50 102M73 66L80 100", INK, 4)
+# Slabs of ore standing shoulder to shoulder.
+ORE_WALL = (
+    plate("M10 96L14 48L28 32L42 46L46 98Z", RUST) + paint("M18 88L21 52L28 42L32 88Z", "ACC")
+    + plate("M84 98L88 42L102 28L114 46L118 96Z", RUST) + paint("M92 88L95 48L102 38L106 88Z", "ACC")
+    + plate("M38 104L40 34L62 12L84 30L92 104Z", "ACC")
+    + paint("M46 94L48 38L61 23L58 60Z", WHITE) + paint("M66 56L80 36L85 96L70 98Z", BROWN)
+    + edge("M62 14L58 60L68 76L64 102M58 60L42 72M68 76L88 66", INK, 4)
+    + plate("M4 96L22 88L40 98L64 92L90 99L108 88L124 97L114 114H14Z", BROWN) + edge("M22 102H44M58 106H76M90 104H106", HOT, 4)
 )
 
 # The arm drill bites straight down.
@@ -504,7 +507,7 @@ REDLINE = (
 V3 = {
     "shear_passive": MOLTEN_EDGE, "shear_q": SPIN_CUT, "shear_w": FINISHER, "shear_e": TORCH, "shear_r": MOLTEN_RUSH,
     "drydock_passive": REPAIRS, "drydock_q": BOLT_GUN, "drydock_w": SCAFFOLD, "drydock_e": TOW_CLAMP, "drydock_r": DRY_DOCK,
-    "regolith_passive": ORE, "regolith_q": RAM_BOOST, "regolith_w": SEISMIC, "regolith_e": ORE_PLATING, "regolith_r": CORE_DRILL,
+    "regolith_passive": ORE, "regolith_q": BURROW, "regolith_w": SEISMIC, "regolith_e": ORE_WALL, "regolith_r": CORE_DRILL,
     "breach_passive": MOMENTUM, "breach_q": BREACH_RAM, "breach_w": SHOCKWAVE, "breach_e": ASSAULT, "breach_r": HULL_BREACH,
     "bulkhead_passive": REINFORCED, "bulkhead_q": BLAST_DOOR, "bulkhead_w": SEAL_OFF, "bulkhead_e": PRESSURE_LEAK, "bulkhead_r": DECOMPRESSION,
     "ballast_passive": SECOND_HAUL, "ballast_q": HEAVE, "ballast_w": BALLAST_PLATING, "ballast_e": DEAD_WEIGHT, "ballast_r": JETTISON,
