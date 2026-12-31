@@ -30,11 +30,16 @@ static func id_of(camp) -> String:
 	return ""
 
 
+## Whether `camp` is up, as far as the viewer's team knows.
+static func is_up(camp) -> bool:
+	return camp.shown_up(Game.viewer_team()) if camp.has_method("shown_up") else camp.is_alive()
+
+
 ## Draws `camp`'s mark on `canvas` (a CanvasItem, the minimap) at `c`, as
 ## the viewer's team knows it (JungleCamp.shown_up), so an enemy clearing a
 ## camp in fog doesn't empty its icon.
 static func draw(canvas: CanvasItem, c: Vector2, camp) -> void:
-	var up: bool = camp.shown_up(Game.viewer_team()) if camp.has_method("shown_up") else camp.is_alive()
+	var up := is_up(camp)
 	match id_of(camp):
 		"prism_koi":
 			var color := Color("b476ff")
