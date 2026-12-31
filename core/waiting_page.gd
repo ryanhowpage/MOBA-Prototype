@@ -9,8 +9,8 @@ extends RefCounted
 
 const DIR := "user://obs_waiting"
 ## Raise it when the page or its pictures change.
-const VERSION := "1"
-const FONTS := ["ChakraPetch-Bold", "Inter-Variable"]
+const VERSION := "2"
+const FONTS := ["RelayGate-Bold", "Inter-Variable"]
 ## They take turns.
 const VOYAGERS := ["null", "keel", "coil", "corvid", "vesper", "rime"]
 
@@ -120,7 +120,7 @@ const HTML := """<!DOCTYPE html>
 <meta charset="utf-8">
 <title>Waiting</title>
 <style>
-@font-face { font-family: "Chakra Petch"; src: url("ChakraPetch-Bold.ttf"); }
+@font-face { font-family: "Relay Gate"; src: url("RelayGate-Bold.ttf"); }
 @font-face { font-family: Inter; src: url("Inter-Variable.ttf"); font-weight: 100 900; }
 * { margin: 0; box-sizing: border-box; }
 html { background: #0B0F1A; }
@@ -132,7 +132,7 @@ body { width: 1920px; height: 1080px; position: relative; overflow: hidden; tran
 	linear-gradient(0deg, rgba(11,15,26,.9), rgba(11,15,26,0) 300px); }
 .logo { position: absolute; left: 112px; top: 76px; height: 150px; }
 .words { position: absolute; left: 112px; top: 318px; width: 1000px; }
-.big, #clock, #teams, #who { font-family: "Chakra Petch", sans-serif; }
+.big, #clock, #teams, #who { font-family: "Relay Gate", sans-serif; }
 .big { font-size: 124px; line-height: 1.1; }
 #clock { font-size: 150px; line-height: 1.1; margin-top: 20px; color: #FFD54F; font-variant-numeric: tabular-nums; }
 #teams { font-size: 52px; line-height: 1.25; margin-top: 44px; }
