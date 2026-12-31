@@ -353,7 +353,7 @@ func _draw_portrait(font: Font, c, r: Rect2) -> void:
 	var tex: Texture2D = AbilityIcons.portrait(c.data) if c.data != null else null
 	if tex != null:
 		draw_texture_rect(tex, r, false, Color(1, 1, 1) if c.alive else Color(0.35, 0.35, 0.4))
-	draw_rect(r, DarkRelay.HULL_EDGE, false, 1.0)
+	DrawShapes.frame(self, r, DarkRelay.HULL_EDGE, 1.0)
 	if not c.alive and c.respawn_left > 0.0 and not Game.is_eliminated(c.team):
 		draw_string(font, Vector2(r.position.x, r.get_center().y + 6), str(int(ceilf(c.respawn_left))),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Color(1, 1, 1))
@@ -366,7 +366,7 @@ func _draw_bounty(font: Font, bounty: int, y: float) -> float:
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 26.0
 	var r := Rect2(COLS[1] - 34.0 - w, y + 10, w, 20)
 	draw_rect(r, Color(COL_GOLD, 0.16))
-	draw_rect(r, Color(COL_GOLD, 0.85), false, 1.0)
+	DrawShapes.frame(self, r, Color(COL_GOLD, 0.85), 1.0)
 	# A small coin, then the amount.
 	var coin := Vector2(r.position.x + 9, r.get_center().y)
 	draw_circle(coin, 5.0, COL_GOLD)
@@ -394,7 +394,7 @@ func _draw_spells(font: Font, c, at: Vector2) -> void:
 		if left > 0.0:
 			draw_rect(r, Color(0, 0, 0, 0.6))
 			draw_string(font, Vector2(r.position.x, r.position.y + 21), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, side, 13, DarkRelay.SIGNAL)
-		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
+		DrawShapes.frame(self, r, Color(sp.color, 0.7), 1.0)
 	# The Reactor Module after the spells; hover for the whole page.
 	var page = c.get("reactor_page")
 	if page is Dictionary and not page.is_empty():
@@ -404,7 +404,7 @@ func _draw_spells(font: Font, c, at: Vector2) -> void:
 			_module_boxes.append([r, m, c])
 			draw_rect(r, DarkRelay.INSET)
 			draw_texture_rect(AbilityIcons.reactor(m), r.grow(-1.0), false)
-			draw_rect(r, Color(ReactorPanel.option_color(m), 0.7), false, 1.0)
+			DrawShapes.frame(self, r, Color(ReactorPanel.option_color(m), 0.7), 1.0)
 
 
 ## One square per item slot (six, then the ward slot).
@@ -428,7 +428,7 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 			draw_texture_rect(it.icon, Rect2(r.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 		elif it != null:
 			draw_string(font, Vector2(r.position.x + 1, r.position.y + 20), _short(it.display_name), HORIZONTAL_ALIGNMENT_CENTER, w - 2, 9, Color(1, 1, 1))
-		draw_rect(r, DarkRelay.HULL_EDGE if it != null else Color(DarkRelay.HULL_EDGE, 0.55), false, 1.0)
+		DrawShapes.frame(self, r, DarkRelay.HULL_EDGE if it != null else Color(DarkRelay.HULL_EDGE, 0.55), 1.0)
 		x += w + 4
 
 
