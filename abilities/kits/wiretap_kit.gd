@@ -140,8 +140,12 @@ static func ultimate_of(track: String) -> AbilityData:
 # --------------------------------------------------------------- recording
 
 func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
-	if not a.key in ["Q", "W", "E", "R"] or who.team == c.team or who.data == null or Game.flat_dist(c.global_position, who.global_position) > pnum("reach") or not Game.can_see(c.team, who):
+	if not _listens_to(who, a) or Game.flat_dist(c.global_position, who.global_position) > pnum("reach") or not Game.can_see(c.team, who):
 		return
+	# Busy Signal's noise has caught it already.
+	for z in KitZone.active:
+		if z is BusyLine and z.caster == c and z.covers(who):
+			return
 	if a.key != "R":
 		_take_bite(who)
 		return
@@ -152,6 +156,26 @@ func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
 		record_from(who, id)
 	else:
 		moment("blocked", "passive", who, Vector3.INF, {"dur": pnum("sign")})
+
+
+## True for a Q, W, E or R of an enemy Voyager.
+func _listens_to(who: Champion, a: AbilityData) -> bool:
+	return a.key in ["Q", "W", "E", "R"] and who.team != c.team and who.data != null
+
+
+## `who` cast `a` inside Busy Signal. An ultimate goes on tape, seen or not;
+## anything else, or one the tape won't take, leaves a Sound Bite right away
+## and doesn't count for the wait between two of them.
+func catch_in_noise(who: Champion, a: AbilityData) -> void:
+	moment("caught", "W", who, who.global_position)
+	if a.key == "R":
+		var id := track_of(who, a)
+		if CAN_RECORD.has(id) and not (owner_of(id) in QUICK and not recordings.is_empty()):
+			record_from(who, id)
+			return
+	if not bite:
+		bite = true
+		moment("bite", "passive", who)
 
 
 ## Puts `who`'s ultimate `id` on tape, with the sign over them.
@@ -390,6 +414,12 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			echo.place(c, c.global_position, echo.gap * echo.shares.size() + 0.5)
 		"W":
 			_run(a, "area", point)
+			var noise := BusyLine.new()
+			noise.kind = "noise"
+			noise.radius = a.radius
+			noise.wave = a
+			noise.info = {"d": a.delay}
+			noise.place(c, point, a.delay + a.num("stay"))
 		"E":
 			fast_forward(a)
 		"R":
@@ -422,7 +452,6 @@ func _run(a: AbilityData, kind: String, point: Vector3) -> void:
 func _as_kind(a: AbilityData, kind: String) -> AbilityData:
 	var b: AbilityData = a.duplicate()
 	b.kind = kind
-	b.silence_duration = a.num("silence")
 	return b
 
 
@@ -614,13 +643,40 @@ func bot(ai, hp_ratio: float) -> bool:
 			return c.cast("R", foe.global_position)
 		if _bot_play(ai, foe, dist, hp_ratio):
 			return true
-		if dist <= c.abilities.W.cast_range and c.can_cast("W"):
-			return c.cast("W", ai._predict(c.abilities.W.delay))
+		if c.can_cast("W") and _bot_busy_signal(ai):
+			return true
 		if dist <= q.cast_range - 0.3 and c.can_cast("Q"):
 			return c.cast("Q", ai._predict(dist / q.speed))
 	elif foe.is_proc_target() and dist <= c.abilities.Q.cast_range - 0.3 and c.mana > c.max_mana * 0.6 and c.can_cast("Q"):
 		return c.cast("Q", foe.global_position)
 	return _bot_listen(ai, hp_ratio)
+
+
+## Busy Signal goes on whoever is most likely to cast next: an enemy with the
+## ultimate ready first, then one who was just hit, then the nearest.
+func _bot_busy_signal(ai) -> bool:
+	var w: AbilityData = c.abilities.W
+	var best = null
+	var most := -1.0
+	for u in Game.visible_enemies_of(c.team):
+		if not u is Champion:
+			continue
+		var d := Game.flat_dist(c.global_position, u.global_position)
+		if d > w.cast_range:
+			continue
+		var worth := 1.0 - d / w.cast_range
+		if u.ability_rank("R") > 0 and u.cooldowns.get("R", 0.0) <= w.delay:
+			worth += 4.0
+		if Game.match_time - u._last_damaged_at < 1.5:
+			worth += 2.0
+		if u == ai.enemy:
+			worth += 0.5
+		if worth > most:
+			most = worth
+			best = u
+	if best == null:
+		return false
+	return c.cast("W", Game.clamp_to_map(best.global_position + best.velocity * w.delay))
 
 
 ## Plays a recording that only its owner's bot knows how to use. The shared bot
@@ -771,8 +827,8 @@ static func aim_shapes(a: AbilityData) -> Array:
 	return script_of(str(a.get_meta(&"fx_key")).get_slice(":", 0)).aim_shapes(a)
 
 
-static func make_zone(_kind: String) -> KitZone:
-	return Echo.new()
+static func make_zone(kind: String) -> KitZone:
+	return BusyLine.new() if kind == "noise" else Echo.new()
 
 
 ## Where Say Again was cast: the same pulse leaves from here once more, or
@@ -803,3 +859,34 @@ class Echo extends KitZone:
 	func present(_delta: float) -> void:
 		if _mark == null:
 			Fx.worn(self, func(fx) -> void: _mark = fx.echo_mark(self))
+
+
+## Busy Signal's noise. It is there from the cast on, silent until the burst has
+## landed. Then whatever an enemy Voyager casts in it is caught, whether or not
+## anyone sees them, and it goes on without Wiretap.
+class BusyLine extends KitZone:
+	var wave: AbilityData
+	## Who cast in it since the last tick. They pay once their cast is out.
+	var _owed: Array[Champion] = []
+	var _look: Node3D
+
+	func loud() -> bool:
+		return total - left >= info.get("d", 0.0)
+
+	func covers(who) -> bool:
+		return loud() and holds(who)
+
+	func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
+		if is_instance_valid(caster) and covers(who) and caster.kit._listens_to(who, a):
+			caster.kit.catch_in_noise(who, a)
+			_owed.append(who)
+
+	func simulate(_delta: float) -> void:
+		for who in _owed:
+			if is_instance_valid(who) and who.alive and is_instance_valid(caster):
+				who.take_damage_as(wave, wave.num("toll") + wave.num("toll_nrg") * caster.ability_power, caster, Unit.DMG_ENERGY)
+		_owed.clear()
+
+	func present(_delta: float) -> void:
+		if _look == null and loud():
+			Fx.worn(self, func(fx) -> void: _look = fx.noise(self))

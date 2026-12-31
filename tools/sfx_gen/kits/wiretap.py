@@ -92,7 +92,7 @@ def busy_signal(r):
 
 @sound("champions/wiretap_w_land", "land")
 def busy_signal_land(r):
-    # The noise block drops: a wall of torn tone, chopped square, then nothing at all.
+    # The noise block drops: a wall of torn tone, chopped square, and the line stays open after it.
     d = 0.42
     t = tt(d)
     chop = (np.sin(2 * math.pi * 24 * t) > -0.2) * 1.0
@@ -102,10 +102,18 @@ def busy_signal_land(r):
 
 @sound("champions/wiretap_w_impact", "hit", 2)
 def busy_signal_hit(r):
-    # A mouth shut: the tone bends down and is switched off.
+    # Hit by the tone: it bends down and is switched off.
     d = 0.2
     down = tone(glide(d, 620 * r.uniform(0.97, 1.03), 180)) + 0.4 * tone(glide(d, 1860, 540))
     return room(r, mix(thump(0.13, 180, 75, 0.035), down * line(d, (0, 1), (d - 0.01, 0.8), (d, 0)) * 0.45, at(key(r, 0.6), d)), "tight")
+
+
+@sound("champions/wiretap_w_caught", "hit", 2)
+def busy_signal_caught(r):
+    # Someone spoke on a busy line: the record key slams, their word is swallowed backward and one high tone says it is on tape.
+    word = reel(r, 0.2, 3.2, 1.0, 0.8)[::-1]
+    beep = busy(r, 700 * r.uniform(0.97, 1.03), 0.11)
+    return cut(room(r, mix(key(r, 1.2), at(speaker(word, 2.8), 0.02), thump(0.16, 210, 80, 0.045), at(beep, 0.2) * 0.9, at(key(r, 0.5), 0.31)), "tight"), 0.55, 0.15)
 
 
 @sound("champions/wiretap_e")

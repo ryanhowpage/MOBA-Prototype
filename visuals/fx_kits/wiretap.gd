@@ -296,6 +296,24 @@ func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 	StrandFx.up(root, _square(), LINE, rims, 0.24, {"swell": Vector2(0.75, 1.0), "taper": 0.0})
 
 
+## The noise that stays: low blocks that keep flickering, over a floor that
+## shows the true circle and whose it is.
+func noise(zone: KitZone) -> Node3D:
+	var root := Node3D.new()
+	zone.add_child(root)
+	blocks(root, _patch(zone.radius * 0.96, 0.52, 0.5, 0.75), zone.left, 0.0, ink)
+	_noise_floor(root, zone)
+	return root
+
+
+func _noise_floor(root: Node3D, zone: KitZone) -> void:
+	var rec := FxCatalog.recipe("wiretap:W", "", zone)
+	var m := AbilityFx.ground_decal(root, Vector3.ZERO, rec, zone.radius, Color(rec.accent), "busy_cells")
+	AbilityFx.mark_zone(m, zone.team, null)
+	m.set_shader_parameter("edge_color", Color(rec.accent))
+	m.set_shader_parameter("fade", 0.75)
+
+
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	if rec.shape == "noise_wall":
 		_wall(node, w)
@@ -465,6 +483,15 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, _rec: Diction
 		"bite":
 			if target != null:
 				_wave_in(target, 0.6 * AbilityFx._scale(target))
+		"caught":
+			# The noise closes on whoever spoke in it: a box of blocks jumps up.
+			if target != null:
+				var cage := []
+				for i in 10:
+					var a := TAU * i / 10.0
+					cage.append([Vector3(cos(a), 0, sin(a)) * 0.95, Vector3(0.26, 1.1 + 0.9 * RiseFx.odd(i * 5), 0.26), 0.015 * i])
+				blocks(root, cage, 0.42, 2.0, ink)
+				_frames(root, Vector3.ZERO, 1.2, LINE)
 		"bite_hit":
 			# The scrap of someone else's sound bursts out of the target.
 			_frames(root, Vector3.ZERO, 1.1, LINE)

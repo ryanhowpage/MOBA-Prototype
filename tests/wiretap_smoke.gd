@@ -139,6 +139,7 @@ func _ready() -> void:
 	test_two_tracks()
 	test_say_again()
 	test_busy_signal()
+	test_noise()
 	test_fast_forward()
 	test_cut_short()
 	test_online()
@@ -540,15 +541,15 @@ func test_busy_signal() -> void:
 	run(0.45)
 	check(foe.hp == foe.max_hp, "Busy Signal takes 0.5 s to land")
 	run(0.1)
-	check(is_equal_approx(foe.max_hp - foe.hp, 150.0 + 40.0) and foe.is_silenced() and foe.silence_time <= 1.05, "it deals 150 (+40%% NRG) and silences for 1.05 s: %s %s" % [foe.max_hp - foe.hp, foe.silence_time])
-	run(1.1)
-	check(not foe.is_silenced(), "the silence ends")
-	var times := []
+	check(is_equal_approx(foe.max_hp - foe.hp, 150.0 + 40.0) and not foe.is_silenced(), "it deals 150 (+40%% NRG) and silences nobody: %s" % (foe.max_hp - foe.hp))
+	run(1.0)
+	check(is_equal_approx(foe.max_hp - foe.hp, 190.0), "the noise that stays doesn't hurt by itself")
+	var tolls := []
 	for r in [1, 2, 3, 4]:
 		c.ranks.W = r
 		c._refresh_ability("W")
-		times.append(c.abilities.W.num("silence"))
-	check(times == [0.75, 0.85, 0.95, 1.05], "silence by rank: %s" % [times])
+		tolls.append(c.abilities.W.num("toll"))
+	check(tolls == [30.0, 45.0, 60.0, 75.0], "damage for each cast by rank: %s" % [tolls])
 	learn(c, 4)
 	var away: float = 2.2 + foe.radius + 0.3
 	reset()
@@ -566,6 +567,140 @@ func test_busy_signal() -> void:
 	run(0.35)
 	check(foe.hp < foe.max_hp, "Quick Dial lands 0.2 s sooner")
 	talents([])
+
+
+## Busy Signal standing under `foe`, just landed.
+func noise_under_foe() -> void:
+	reset()
+	foe.energy_resist = 0.0
+	c.ability_power = 100.0
+	c.cast("W", foe.global_position)
+	run(0.55)
+	foe.hp = foe.max_hp
+	seen.clear()
+
+
+func test_noise() -> void:
+	for key in ["Q", "W", "E"]:
+		noise_under_foe()
+		kit.bite_ready_at = Game.match_time + 6.0
+		foe.cast(key, foe.global_position)
+		foe.shield = 0.0
+		run(0.1)
+		check(is_equal_approx(foe.max_hp - foe.hp, 75.0 + 20.0) and kit.bite, "an enemy's %s in the noise costs 75 (+20%% NRG) and leaves a bite before the 6 s are over: %s" % [key, foe.max_hp - foe.hp])
+		check(moments("caught").size() == 1 and moments("caught")[0].unit == foe and moments("bite").size() == 1, "everyone sees it being caught")
+		check(kit.bite_ready_at > Game.match_time + 5.0, "it doesn't start or reset the 6 s wait")
+	# Each cast pays, one bite is held.
+	noise_under_foe()
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	foe.cooldowns["Q"] = 0.0
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	check(is_equal_approx(foe.max_hp - foe.hp, 190.0) and moments("caught").size() == 2 and moments("bite").size() == 1, "a second cast pays again: %s" % (foe.max_hp - foe.hp))
+	# Out of its circle, out of time, before it lands, and friends.
+	noise_under_foe()
+	foe.global_position += Vector3(0, 0, 2.2 + foe.radius + 0.2)
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	check(foe.hp == foe.max_hp and moments("caught").is_empty() and kit.bite, "a cast beside it is only heard the usual way")
+	noise_under_foe()
+	run(2.8)
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	check(foe.hp < foe.max_hp, "it still stands after 2.8 s")
+	noise_under_foe()
+	run(3.0)
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	check(foe.hp == foe.max_hp and moments("caught").is_empty(), "it is over after 3 s")
+	reset()
+	c.cast("W", foe.global_position)
+	run(0.3)
+	foe.cast("Q", foe.global_position)
+	run(0.05)
+	check(moments("caught").is_empty() and foe.hp == foe.max_hp, "nothing is caught before it lands")
+	noise_under_foe()
+	ally.global_position = foe.global_position
+	ally.cast("E", ally.global_position)
+	run(0.1)
+	check(ally.hp == ally.max_hp and moments("caught").is_empty(), "allies may cast in it")
+	# Ultimates, near and seen, or far away and unseen.
+	noise_under_foe()
+	foe.cast("R", foe.global_position)
+	run(0.1)
+	check(kit.recordings == ["corona"] and moments("passive").size() == 1 and not kit.bite and foe.max_hp - foe.hp >= 95.0, "an ultimate in the noise goes on tape once and pays: %s" % [kit.recordings])
+	noise_under_foe()
+	c.global_position = foe.global_position + Vector3(-30, 0, 0)
+	foe.cast("R", foe.global_position)
+	run(0.1)
+	check(kit.recordings == ["corona"], "an ultimate in the noise is recorded from any distance")
+	noise_under_foe()
+	Game.vision = Blind.new()
+	foe.cast("R", foe.global_position)
+	check(kit.recordings == ["corona"], "and out of sight")
+	reset()
+	foe.cast("R", foe.global_position)
+	check(kit.recordings.is_empty(), "one outside the noise needs sight")
+	Game.vision = null
+	# Death and a stun.
+	noise_under_foe()
+	c.die(null)
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	check(is_equal_approx(foe.max_hp - foe.hp, 95.0) and kit.bite, "the noise still listens after Wiretap dies: %s" % (foe.max_hp - foe.hp))
+	noise_under_foe()
+	c.apply_stun(1.0)
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	check(is_equal_approx(foe.max_hp - foe.hp, 95.0), "and while Wiretap is stunned")
+	noise_under_foe()
+	foe.hp = 40.0
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	check(not foe.alive, "it can kill whoever casts in it")
+	reset()
+	c.cast("W", foe.global_position)
+	c.apply_stun(1.0)
+	run(0.8)
+	check(foe.hp < foe.max_hp, "a stun doesn't stop Busy Signal on its way")
+	# What a client is sent.
+	noise_under_foe()
+	var rows := KitZone.rows(-1, func(u): return u.get_instance_id() if u != null else 0)
+	check(rows.size() == 1, "the noise is sent to clients")
+	for id in rows:
+		var row: Array = rows[id]
+		var z := WiretapKit.make_zone(row[1])
+		z.visual_only = true
+		add_child(z)
+		z.sync(row, func(n): return instance_from_id(n) if n > 0 else null)
+		check(z is WiretapKit.BusyLine and z.loud() and is_equal_approx(z.radius, 2.2) and z.team == c.team, "and stands there with its true size")
+		z.free()
+	# A bot puts it on the enemy with an ultimate ready, else on one just hit.
+	for case in [["R", foe2], ["", foe], ["hit", foe2]]:
+		reset()
+		clear(foe2, Vector3(0, 0, 6))
+		for u in [foe, foe2]:
+			u._last_damaged_at = -100.0
+			u.cooldowns["R"] = 50.0
+		if case[0] == "R":
+			foe2.cooldowns["R"] = 0.0
+		elif case[0] == "hit":
+			foe2._last_damaged_at = Game.match_time
+		for key in ["Q", "E", "R"]:
+			c.cooldowns[key] = 20.0
+		var ai := FakeAI.new()
+		ai.enemy = foe
+		kit.bot(ai, 1.0)
+		var there := KitZone.active.filter(func(z): return z is WiretapKit.BusyLine and not z.is_queued_for_deletion())
+		check(there.size() == 1 and Game.flat_dist(there[0].global_position, case[1].global_position) < 0.5, "a bot aims the noise well (%s)" % case[0])
+	# The next pulse uses the bite the noise took.
+	noise_under_foe()
+	foe.cast("Q", foe.global_position)
+	run(0.1)
+	c.cast("Q", foe.global_position)
+	run(0.5)
+	check(not kit.bite and moments("bite_hit").size() == 1, "Say Again uses that bite")
 
 
 func test_fast_forward() -> void:

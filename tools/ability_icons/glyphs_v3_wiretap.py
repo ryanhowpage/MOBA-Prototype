@@ -1,4 +1,4 @@
-"""Wiretap: a tape reel, two pulses, a crossed-out speaker, fast forward and a cassette."""
+"""Wiretap: a tape reel, two pulses, a phone off the hook in its own noise, fast forward and a cassette."""
 import math
 
 STEEL_LT = "#d9dee4"
@@ -45,11 +45,13 @@ SAY_AGAIN = (
     + edge("M10 42H25L37 9", WHITE, 4)
 )
 
-# A speaker with a cross over its noise.
+# A receiver left off the hook, and the noise it stands in.
 BUSY = (
-    plate("M8 44H28L62 14V114L28 84H8Z", TAN) + paint("M13 49H29L57 25V36L33 58H13Z", "#fff0d2")
-    + plate("M28 44V84H8V44Z", WINE) + edge("M14 50H22", "#e58a9a", 4)
-    + line("M78 34L116 78M116 34L78 78", "ACC", 13) + edge("M79 33L94 50M115 33L106 43", WHITE, 4)
+    "".join(plate(f"M{x} {y}H{x + 20}V120H{x}Z", "ACC", 4) + paint(f"M{x + 3} {y + 3}H{x + 17}V{y + 10}H{x + 3}Z", WHITE)
+            for x, y in ((4, 84), (28, 62), (52, 92), (76, 56), (100, 78)))
+    + '<g transform="rotate(-24 64 44)">'
+    + plate("M10 34C10 14 118 14 118 34V56H88V42C78 36 50 36 40 42V56H10Z", TAN, 6) + paint("M18 30C30 20 98 20 110 30L106 33C92 27 36 27 22 33Z", "#fff0d2")
+    + plate("M6 52H44V64H6ZM84 52H122V64H84Z", WINE, 5) + "</g>"
 )
 
 # Two arrows running away from the tape.

@@ -256,6 +256,11 @@ func _dye(t: Tape) -> void:
 	t.light = Color(["F4E6C8", "D89A58", "FFD27A"][f - 1])
 
 
+func noise(zone: KitZone) -> Node3D:
+	_begin(FxCatalog.recipe("wiretap:W", "", zone))
+	return super(zone)
+
+
 ## A pole stands where the pulse left. Its lamp hops until it is sent again.
 func echo_mark(zone: KitZone) -> Node3D:
 	SkinKit.painting = null
