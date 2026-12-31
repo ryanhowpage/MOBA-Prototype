@@ -7,7 +7,8 @@ extends RefCounted
 ## one: 40 ms for one and up to 0.2 s for a few at once on the first launch
 ## (PC3, Dec 31). MatchLoading.warm draws most effects once, but not every
 ## piece of every cast, hit and passive. This list names all of them, so each
-## is drawn once on a triangle, far above the map.
+## is drawn once on a triangle, far above the map. Not in it: the shaders only
+## one skin uses (visuals/fx_kits/skins/).
 ##
 ## tests/ability_fx_smoke.gd plays every ability and fails when one draws a
 ## shader on a mesh that isn't covered here: add its row to SHARED or KIT.
@@ -34,8 +35,8 @@ const SHARED := {
 	"fx_grow": [_SOLID, _SOLID | _COLOR], "fx_grow_soft": [_SOLID | _COLOR], "fx_gun_beam": [_BOTH], "fx_gun_flare": [_FULL],
 	"fx_hole": [_FULL], "fx_hole_ball": [_FULL], "fx_ice_sheet": [_FULL], "fx_jet": [_FULL], "fx_lane": [_FULL],
 	"fx_mark": [_SOLID | _COLOR], "fx_molten": [_FULL], "fx_mote": [_FULL], "fx_orb": [_FULL], "fx_orbit": [_FULL, _SOLID],
-	"fx_pad_post": [_FULL], "fx_pane": [_BOTH], "fx_progress_ring": [_FULL], "fx_puff": [_FULL], "fx_quasar_core": [_FULL],
-	"fx_ray": [_FULL], "fx_ribbon": [_FULL, _FULL | _COLOR], "fx_rift": [_FULL], "fx_ring": [_FULL], "fx_shot": [_FULL, _V | _UV],
+	"fx_pad_post": [_FULL], "fx_pane": [_BOTH], "fx_progress_ring": [_FULL], "fx_prop": [_SOLID | _COLOR], "fx_puff": [_FULL], "fx_quasar_core": [_FULL],
+	"fx_ray": [_FULL], "fx_ribbon": [_FULL, _FULL | _COLOR], "fx_rift": [_FULL], "fx_ring": [_FULL], "fx_scan": [_MODEL], "fx_shot": [_FULL, _V | _UV],
 	"fx_slash": [_V | _UV], "fx_solid": [_FULL, _SOLID], "fx_spray": [_FULL], "fx_strand": [_BOTH], "fx_stroke": [_V | _UV],
 	"fx_swarm": [_SOLID | _COLOR], "fx_swing": [_V | _UV, _V | _UV | STRIP], "fx_tide": [_V | _UV], "fx_toss": [_FULL, _SOLID],
 	"fx_veil": [_V], "fx_wave": [_FULL],
