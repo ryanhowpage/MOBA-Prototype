@@ -24,6 +24,11 @@ const VSIZE := Vector2(SLOT, MAX_ALLIES * CELL_H + (MAX_ALLIES - 1) * GAP)
 var vertical := false
 
 var _held = null
+var _rate := RedrawRate.new(60.0)
+## The strip is drawn again only when _state() differs or a portrait pulses,
+## and four times a second in case something else about it changed.
+var _drawn := []
+var _safety := RedrawRate.new(4.0)
 
 
 ## Lagrange's Distress Call (passive "station_keeping"): her player always
@@ -69,8 +74,34 @@ func _process(_delta: float) -> void:
 	# control never gets the release event (matching Minimap._process).
 	if _held != null and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_release()
-	if visible:
-		queue_redraw()
+	if visible and _rate.due():
+		var state := _state()
+		if state != _drawn or _safety.due():
+			_drawn = state
+			queue_redraw()
+
+
+## Everything the strip shows that can change.
+func _state() -> Array:
+	var w := _watch()
+	var out := [size, vertical, _held, Display.camera_option("ally_keys")]
+	for u in _allies():
+		var trouble := w.is_in_trouble(u)
+		out.append_array([u, u.get("data"), u.alive, snappedf(_share(u), 0.25 / SLOT), Game.team_color(u.team), _scanned(u),
+			Engine.get_process_frames() if trouble else 0])  # it pulses
+	return out
+
+
+static func _share(u) -> float:
+	return clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0) if u.alive else 0.0
+
+
+static func _scanned(u) -> bool:
+	if Game.team_systems != null:
+		return Game.team_systems.scanned_until.get(u, 0.0) > Game.match_time
+	if is_instance_valid(Game.player) and Game.player.get("team_buffs") is Dictionary:
+		return Game.player.team_buffs.get("scanned", {}).has(int(u.get_meta("net_id", 0)))
+	return false
 
 
 ## The slot rectangle of ally `i`: a row right-aligned over the minimap, or
@@ -158,18 +189,13 @@ func _draw() -> void:
 		elif u == _held:
 			border = DarkRelay.SIGNAL
 			width = 2.0
-		draw_rect(r, border, false, width)
-		var scanned := false
-		if Game.team_systems != null:
-			scanned = Game.team_systems.scanned_until.get(u, 0.0) > Game.match_time
-		elif is_instance_valid(Game.player) and Game.player.get("team_buffs") is Dictionary:
-			scanned = Game.player.team_buffs.get("scanned", {}).has(int(u.get_meta("net_id", 0)))
-		if scanned:
+		DrawShapes.frame(self, r, border, width)
+		if _scanned(u):
 			draw_string(font, r.position + Vector2(0, 11), "Scanned", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 10, Color.ORANGE)
 		# Health bar under the portrait.
 		var bar := Rect2(r.position.x, r.end.y + 2.0, r.size.x, BAR_H)
 		draw_rect(bar, Color(0, 0, 0, 0.7))
-		var share: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0) if u.alive else 0.0
+		var share := _share(u)
 		var hp_col := Color(0.35, 0.9, 0.45) if share > 0.35 else DarkRelay.BAD
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), hp_col)
 		# Its camera key, small, under the bar.

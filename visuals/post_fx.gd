@@ -22,13 +22,21 @@ extends RefCounted
 ##   sat   - saturation multiplier
 ## Relay Prime: warm lane light over cool steel shadows. The Spire: a cold,
 ## crisp climb, violet in the shadows. The Delta: sooty brown shadows, firelit
-## highlights. Kept small so team colors stay true.
+## highlights. Kept small so team colors stay true. PUNCH and VIBRANCE below
+## come on top on every map.
 const GRADES := {
 	"prime": {"lift": Vector3(-0.006, 0.002, 0.016), "gain": Vector3(1.035, 1.01, 0.965), "sat": 1.03},
 	"spire": {"lift": Vector3(0.008, -0.004, 0.024), "gain": Vector3(0.975, 1.0, 1.04), "sat": 0.97},
 	"delta": {"lift": Vector3(0.01, 0.003, -0.006), "gain": Vector3(1.03, 1.005, 0.96), "sat": 1.0},
 	"": {"lift": Vector3(0.0, 0.0, 0.008), "gain": Vector3(1.01, 1.0, 0.99), "sat": 1.0},
 }
+## Contrast on every map: tones above PIVOT get lighter, tones below it a little
+## darker, black and white stay. Voyagers are darker than the lanes, so they
+## stand out more, and so do bright effects.
+const PUNCH := 0.2
+const PIVOT := 0.4
+## Extra color for the grayer tones; strong colors (teams, effects) stay.
+const VIBRANCE := 0.2
 ## Lookup table size per side.
 const LUT_SIZE := 32
 ## Ambient occlusion per Post-Processing level: [quality, half size, blur passes].
@@ -57,8 +65,12 @@ static func graded(c: Color, id: String) -> Color:
 	# Lift fades out toward white, gain fades out toward black.
 	v = v + lift * (Vector3.ONE - v)
 	v = v * (Vector3.ONE + (gain - Vector3.ONE) * v)
+	v += 4.0 * PUNCH * (v - Vector3.ONE * PIVOT) * v * (Vector3.ONE - v)
 	var luma := v.dot(Vector3(0.2126, 0.7152, 0.0722))
 	v = Vector3(luma, luma, luma).lerp(v, float(g["sat"]))
+	luma = v.dot(Vector3(0.2126, 0.7152, 0.0722))
+	var gray := 1.0 - clampf(2.0 * (v[v.max_axis_index()] - v[v.min_axis_index()]), 0.0, 1.0)
+	v = Vector3(luma, luma, luma).lerp(v, 1.0 + VIBRANCE * gray)
 	return Color(clampf(v.x, 0.0, 1.0), clampf(v.y, 0.0, 1.0), clampf(v.z, 0.0, 1.0))
 
 
