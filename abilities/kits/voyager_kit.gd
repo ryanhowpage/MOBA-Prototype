@@ -153,12 +153,12 @@ func keeps_recast(_a: AbilityData) -> bool:
 ## For an ability with "hold_free" in kit_flags: true while holding its key to a
 ## full charge_time would do something. False: a press casts it at once, with no
 ## charge. It also runs on clients.
-func can_hold(_key: String) -> bool:
+func hold_ready(_key: String) -> bool:
 	return false
 
 
 ## The key of a "hold_free" ability was held all the way. Nothing was spent.
-func held(_a: AbilityData, _point: Vector3) -> void:
+func hold_done(_a: AbilityData, _point: Vector3) -> void:
 	pass
 
 
@@ -552,7 +552,7 @@ func present(_delta: float) -> void:
 
 ## The picture ability `key` shows right now (a file name in art/abilities/
 ## without ".png"), when its state changes what it does. "" is its usual one.
-func icon_of(_key: String) -> String:
+func icon_now(_key: String) -> String:
 	return ""
 
 

@@ -2419,7 +2419,7 @@ func can_spend(key: String) -> bool:
 ## Holding the key to a full charge would do something for free right now, on
 ## cooldown or not (kit_flags "hold_free").
 func can_hold(key: String) -> bool:
-	return kit != null and abilities.has(key) and abilities[key].hold_is_free() and kit.can_hold(key)
+	return kit != null and abilities.has(key) and abilities[key].hold_is_free() and kit.hold_ready(key)
 
 
 ## Pressing the key starts a charge. One that is only held for its free half
@@ -2639,7 +2639,7 @@ func release_charge(target_point = null) -> bool:
 		if full:
 			cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
 			expose_from_cloud()
-			kit.held(a, charge_point)
+			kit.hold_done(a, charge_point)
 			return true
 		return fires and _fire(key, a, charge_point)
 	Game.emit_fx("charge_end", self, null, {"ability": a, "key": key, "fired": true})

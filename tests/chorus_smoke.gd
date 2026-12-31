@@ -39,7 +39,7 @@ func test_resonance() -> void:
 	fresh(Vector3(5, 0, 0))
 	ally.hp = 1000.0
 	check(patch(false) and near(ally.hp - 1000.0, given(145.0)) and notes().is_empty(), "On Resonance it heals 105 + 40%% NRG (%.1f)" % (ally.hp - 1000.0))
-	check(c.kit.icon_of("W") == "", "with its usual icon")
+	check(c.kit.icon_now("W") == "", "with its usual icon")
 	fresh()
 	c.hp = 1000.0
 	patch(false, Vector3(3, 0, 0))
@@ -48,7 +48,7 @@ func test_resonance() -> void:
 	c.passive_alternate = false
 	c.passive_cooldown_left = 0.0
 	c.cast("W", ally.global_position)
-	check(c.passive_alternate and c.kit.icon_of("W") == "chorus_w_harsh" and ResourceLoader.exists("res://art/abilities/chorus_w_harsh.png"), "the cast turns the chord, and the icon with it")
+	check(c.passive_alternate and c.kit.icon_now("W") == "chorus_w_harsh" and ResourceLoader.exists("res://art/abilities/chorus_w_harsh.png"), "the cast turns the chord, and the icon with it")
 
 
 func test_dissonance() -> void:

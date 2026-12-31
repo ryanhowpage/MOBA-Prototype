@@ -97,7 +97,7 @@ func died(_killer) -> void:
 
 
 ## The other half of Patch Note has a picture of its own.
-func icon_of(key: String) -> String:
+func icon_now(key: String) -> String:
 	return "chorus_w_harsh" if key == "W" and c.passive_alternate else ""
 
 

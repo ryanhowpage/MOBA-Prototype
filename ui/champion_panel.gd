@@ -487,7 +487,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	draw_rect(r, DarkRelay.INSET if not a.is_ultimate() else DarkRelay.INSET.lerp(COL_PASSIVE, 0.12))
 	var recast_open: bool = champ._recast_until.get(key, 0.0) > Game.match_time
 	var icon := AbilityIcons.champion_recast(champ.data, a) if recast_open else AbilityIcons.champion(champ.data, a)
-	var own: String = champ.kit.icon_of(key) if champ.kit != null else ""
+	var own: String = champ.kit.icon_now(key) if champ.kit != null else ""
 	if own != "" and AbilityIcons.by_id(own) != null:
 		icon = AbilityIcons.by_id(own)
 	if icon != null:
