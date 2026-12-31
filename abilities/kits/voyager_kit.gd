@@ -458,6 +458,21 @@ func lost_sight(u) -> bool:
 	return Game.vision != null and not Game.vision.point_seen(c.team, Vector2(u.global_position.x, u.global_position.z))
 
 
+## The pose this kit holds its Voyager's body in now ("door", "prone"), or "". The
+## model fades it in and out (ChampionModel.hold). It also runs on clients.
+func held_pose() -> String:
+	return ""
+
+
+## The same for any Voyager: a zone may hold somebody else's body too.
+static func pose_for(u: Champion) -> String:
+	for z in KitZone.active:
+		var what: String = z.pose_of(u)
+		if what != "":
+			return what
+	return u.kit.held_pose() if u.kit != null else ""
+
+
 # -------------------------------------------------------------------- bots
 
 ## One decision. Return true when it cast or ordered something.

@@ -181,6 +181,10 @@ func apply_public(row: Dictionary, _unit_of: Callable) -> void:
 	state = int(row.get("s", STANDING))
 
 
+func held_pose() -> String:
+	return "prone" if state in [GOING_DOWN, PRONE] else ""
+
+
 ## Until she has a lie-down of her own she kneels behind the cannon, and the
 ## pop out of the kneel plays when she gets up.
 func present(_delta: float) -> void:

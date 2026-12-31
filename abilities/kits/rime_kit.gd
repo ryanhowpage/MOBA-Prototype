@@ -78,6 +78,9 @@ class Ice extends FieldEffect:
 
 ## Frost Shell's block of ice, with the ring it will shatter in.
 class Block extends KitZone:
+	func pose_of(u) -> String:
+		return "block" if u == host else ""
+
 	func _init() -> void:
 		kind = "block"
 

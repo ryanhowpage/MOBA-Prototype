@@ -117,6 +117,10 @@ func planted() -> bool:
 	return not _asking and (shut() or _shown_shut)
 
 
+func held_pose() -> String:
+	return "door" if shut() or _shown_shut else ""
+
+
 func can_attack(_t) -> bool:
 	return not planted()
 

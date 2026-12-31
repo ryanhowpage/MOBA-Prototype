@@ -165,6 +165,12 @@ func use(_champ) -> void:
 	pass
 
 
+## The pose it holds `_u`'s body in ("beam", "collapsed"), or "". Also asked on
+## clients (see VoyagerKit.held_pose).
+func pose_of(_u) -> String:
+	return ""
+
+
 ## A bot near it decides. Return true when it used it or walks to it.
 func bot(_ai) -> bool:
 	return false
