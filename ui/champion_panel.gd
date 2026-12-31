@@ -356,7 +356,7 @@ func _draw() -> void:
 		var slot: int = champ.ability_order.find(_callout_slot)
 		if slot >= 0:
 			var rect := _ability_rect(slot)
-			draw_rect(rect.grow(-2.0), Color(BondBar.TEMPLATE_COLORS.callout, _callout_left / BondFx.LIFE), false, 3.0)
+			DrawShapes.frame(self, rect.grow(-2.0), Color(BondBar.TEMPLATE_COLORS.callout, _callout_left / BondFx.LIFE), 3.0)
 	for i in mini(champ.spells.size(), Spells.KEYS.size()):
 		_draw_spell(font, i)
 	_draw_module()
@@ -391,7 +391,7 @@ func _draw_level(font: Font) -> void:
 	if champ.skill_points > 0:
 		var b := c + Vector2(28, -28)
 		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)
-		draw_circle(b, 12.0, Color(COL_LEARN, pulse))
+		DrawShapes.circle(self, b, 12.0, Color(COL_LEARN, pulse))
 		draw_arc(b, 12.0, 0.0, TAU, 24, DarkRelay.VOID, 2.0, true)
 		_text(font, b + Vector2(-12, 6), "+%d" % champ.skill_points, 14, Color(0.1, 0.07, 0), 24, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -401,7 +401,7 @@ func _draw_passive(font: Font) -> void:
 	var p: PassiveData = champ.data.passive
 	draw_rect(r, DarkRelay.INSET)
 	if p == null:
-		draw_rect(r, Color(0.3, 0.3, 0.35), false, 1.0)
+		DrawShapes.frame(self, r, Color(0.3, 0.3, 0.35), 1.0)
 		return
 	var icon := AbilityIcons.champion(champ.data, p)
 	if icon != null:
@@ -503,7 +503,7 @@ func _draw_passive(font: Font) -> void:
 			_text(font, Vector2(r.end.x - 22, r.position.y + 22), "x%d" % champ.sample_rush_stacks, 11, COL_STACKS_FULL, 20, HORIZONTAL_ALIGNMENT_CENTER)
 			var cap := maxf(p.sample_rush_time_cap, p.sample_rush_duration)
 			draw_rect(Rect2(r.position.x + 4, r.end.y - 4, (r.size.x - 8) * clampf(champ.sample_rush_left / cap, 0.0, 1.0), 2), COL_STACKS_FULL)
-	draw_rect(r.grow(1.0), border, false, 2.0)
+	DrawShapes.frame(self, r.grow(1.0), border, 2.0)
 	_keycap(font, r.position + Vector2(-4, -3), "P", COL_PASSIVE)
 
 
@@ -539,7 +539,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	if shows_inactive_dot(champ, key):
 		var inactive: float = champ.inactive_cooldowns[key]
 		var shade := COL_READY if inactive <= 0.0 else COL_DIM
-		draw_circle(Vector2(r.get_center().x, r.end.y + 12), 2.5, shade)
+		DrawShapes.circle(self, Vector2(r.get_center().x, r.end.y + 12), 2.5, shade)
 		if inactive > 0.0:
 			_text(font, Vector2(r.get_center().x + 5, r.end.y + 15), str(ceili(inactive)), 9, shade, 20, HORIZONTAL_ALIGNMENT_LEFT)
 
@@ -581,14 +581,14 @@ func _draw_ability(font: Font, i: int) -> void:
 	if empowered:
 		border = COL_EMPOWER
 	# The state ring sits just outside the icon art (which has its own frame).
-	draw_rect(r.grow(1.0), border, false, 3.0 if empowered else 2.0)
+	DrawShapes.frame(self, r.grow(1.0), border, 3.0 if empowered else 2.0)
 	if learnable:
 		# A gold notch above the slot: a rank can be learned (click or Ctrl + key).
 		var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 160.0)
 		var cx := r.get_center().x
 		var notch := PackedVector2Array([Vector2(cx - 10, r.position.y + 6), Vector2(cx + 10, r.position.y + 6), Vector2(cx, r.position.y - 5)])
-		draw_colored_polygon(notch, Color(COL_LEARN, pulse))
-		draw_rect(r.grow(1.0), Color(COL_LEARN, 0.35 * pulse), false, 2.0)
+		DrawShapes.corners(self, notch, Color(COL_LEARN, pulse))
+		DrawShapes.frame(self, r.grow(1.0), Color(COL_LEARN, 0.35 * pulse), 2.0)
 
 	_keycap(font, r.position + Vector2(-4, -3), Keybinds.short_label("ability_" + key.to_lower(), key))
 	if charged and rank > 0 and not learnable:
@@ -637,7 +637,7 @@ func _draw_spell(font: Font, i: int) -> void:
 	elif unusable:
 		draw_rect(r, Color(0, 0, 0, 0.45))
 		border = COL_IDLE
-	draw_rect(r.grow(1.0), border, false, 2.0)
+	DrawShapes.frame(self, r.grow(1.0), border, 2.0)
 	_keycap(font, r.position + Vector2(-4, -3), Keybinds.short_label("spell_%d" % (i + 1), Spells.KEYS[i]))
 
 
@@ -654,7 +654,7 @@ func _draw_module() -> void:
 	var left := _module_time_left()
 	if left > 0.0 and m.cooldown > 0.0:
 		_draw_sweep(r, clampf(left / m.cooldown, 0.0, 1.0))
-	draw_rect(r.grow(1.0), Color(ReactorPanel.option_color(m), 0.35 if left > 0.0 else 0.9), false, 1.5)
+	DrawShapes.frame(self, r.grow(1.0), Color(ReactorPanel.option_color(m), 0.35 if left > 0.0 else 0.9), 1.5)
 
 
 ## One pip per rank under the box: gold when learned, outlined when the
@@ -678,7 +678,7 @@ func _draw_rank_pips(r: Rect2, key: String, rank: int, learnable: bool) -> void:
 		else:
 			draw_rect(pip, DarkRelay.HULL_EDGE)
 			if i == rank and learnable:
-				draw_rect(pip, COL_LEARN, false, 1.0)
+				DrawShapes.frame(self, pip, COL_LEARN, 1.0)
 
 
 func _draw_bars(font: Font) -> void:
@@ -704,7 +704,7 @@ func _draw_bars(font: Font) -> void:
 		var sh_w: float = w * clampf(shield / total, 0.0, 1.0)
 		draw_rect(Rect2(hp_r.position + Vector2(hp_w, 0), Vector2(sh_w, hp_r.size.y)), COL_SHIELD)
 	_ticks(hp_r, total)
-	draw_rect(hp_r, Color(0, 0, 0, 0.8), false, 1.0)
+	DrawShapes.frame(self, hp_r, Color(0, 0, 0, 0.8), 1.0)
 	var hp_text := "%d / %d" % [int(ceilf(champ.hp)), int(ceilf(champ.max_hp))]
 	if shield > 0.0:
 		hp_text += "  (+%d)" % int(shield)
@@ -721,7 +721,7 @@ func _draw_bars(font: Font) -> void:
 		draw_rect(g_r, Color("0A1426"))
 		draw_rect(Rect2(g_r.position, Vector2(g_w, g_r.size.y)), gauge[1])
 		draw_rect(Rect2(g_r.position, Vector2(g_w, g_r.size.y * 0.4)), Color(1, 1, 1, 0.22))
-		draw_rect(g_r, Color(0, 0, 0, 0.8), false, 1.0)
+		DrawShapes.frame(self, g_r, Color(0, 0, 0, 0.8), 1.0)
 		_text(DarkRelay.ui_font(600), Vector2(g_r.position.x, 115), gauge[2], 11, COL_TEXT, g_r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_rect(mp_r, Color("0A1426"))
 	if champ.max_mana > 0.0:
@@ -729,7 +729,7 @@ func _draw_bars(font: Font) -> void:
 		draw_rect(Rect2(mp_r.position, Vector2(mp_w, mp_r.size.y)), SharkbiteKit.BAR_COLOR if champ.shark != null else COL_MANA)
 		if champ.shark == null:
 			draw_rect(Rect2(mp_r.position, Vector2(mp_w, mp_r.size.y * 0.4)), Color(COL_MANA_TOP, 0.45))
-	draw_rect(mp_r, Color(0, 0, 0, 0.8), false, 1.0)
+	DrawShapes.frame(self, mp_r, Color(0, 0, 0, 0.8), 1.0)
 	var resource_label := "Shark Bar  " if champ.shark != null else ""
 	if champ.max_mana > 0.0:
 		_text(DarkRelay.ui_font(600), Vector2(x0, 115), resource_label + "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
@@ -753,7 +753,7 @@ func _draw_pet(font: Font) -> void:
 		# The seconds left sit at the foot of the passive box.
 		draw_rect(Rect2(r.position.x + 8, PASSIVE_RECT.end.y - 15, r.size.x - 16, 14), Color(0, 0, 0, 0.75))
 		_text(font, Vector2(r.position.x, PASSIVE_RECT.end.y - 3), str(int(ceilf(p.respawn_left))), 12, Color(1.0, 0.7, 0.4), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	draw_rect(r, Color(0, 0, 0, 0.8), false, 1.0)
+	DrawShapes.frame(self, r, Color(0, 0, 0, 0.8), 1.0)
 
 
 ## Faint marks every 100 health so the bar reads at a glance.
@@ -881,11 +881,11 @@ func _keycap(font: Font, at: Vector2, key: String, col := COL_TEXT) -> void:
 	var w := maxf(16.0, font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0)
 	var box := Rect2(at, Vector2(w, 16))
 	draw_rect(box, DarkRelay.VOID)
-	draw_rect(box, DarkRelay.HULL_EDGE, false, 1.0)
+	DrawShapes.frame(self, box, DarkRelay.HULL_EDGE, 1.0)
 	draw_string(DarkRelay.ui_font(700), Vector2(at.x, at.y + 12), key, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
 
 
-## A cooldown sweep over `r`: the `frac` of the box still on cooldown,
+## A cooldown sweep over the square `r`: the `frac` of the box still on cooldown,
 ## shaded as a pie that unwinds clockwise from 12 o'clock.
 func _draw_sweep(r: Rect2, frac: float) -> void:
 	draw_rect(r, Color(0, 0, 0, 0.2))
@@ -897,13 +897,19 @@ func _draw_sweep(r: Rect2, frac: float) -> void:
 	var c := r.get_center()
 	var a0 := -PI / 2.0 + TAU * (1.0 - frac)
 	var a1 := -PI / 2.0 + TAU
-	var pts := PackedVector2Array([c])
-	var steps := maxi(3, int(48 * frac))
-	for k in steps + 1:
-		var a := lerpf(a0, a1, float(k) / steps)
-		var d := Vector2(cos(a), sin(a))
-		# Clip the ray to the box edge.
-		var tx := (r.size.x * 0.5) / maxf(absf(d.x), 0.0001)
-		var ty := (r.size.y * 0.5) / maxf(absf(d.y), 0.0001)
-		pts.append(c + d * minf(tx, ty))
-	draw_colored_polygon(pts, Color(0.02, 0.04, 0.08, 0.72))
+	# One triangle from the middle to each stretch of the box's edge: it bends
+	# only at the corners.
+	var from := c + _to_edge(r, a0)
+	for k in 5:
+		var corner := -PI / 4.0 + PI / 2.0 * k
+		if k < 4 and corner <= a0:
+			continue
+		var to := c + _to_edge(r, corner if k < 4 else a1)
+		DrawShapes.corners(self, PackedVector2Array([c, from, to]), Color(0.02, 0.04, 0.08, 0.72))
+		from = to
+
+
+## From the middle of the box `r` to its edge in the direction `a`.
+static func _to_edge(r: Rect2, a: float) -> Vector2:
+	var d := Vector2(cos(a), sin(a))
+	return d * minf((r.size.x * 0.5) / maxf(absf(d.x), 0.0001), (r.size.y * 0.5) / maxf(absf(d.y), 0.0001))
