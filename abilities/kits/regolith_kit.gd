@@ -106,12 +106,12 @@ func _plant(a: AbilityData) -> void:
 	_break_ore(c.global_position, 1)
 
 
-func can_hold(key: String) -> bool:
+func hold_ready(key: String) -> bool:
 	return key == "W" and not planted_charges().is_empty()
 
 
 ## Sets off every charge at once. Whoever stands in two or more is stunned.
-func held(a: AbilityData, _point: Vector3) -> void:
+func hold_done(a: AbilityData, _point: Vector3) -> void:
 	var caught := {}
 	var lucky := Vector3.INF
 	for z in planted_charges():
@@ -257,7 +257,7 @@ func _bot_burrow(ai, hp_ratio: float) -> bool:
 
 ## Plants with a tap, also while others lie in the ground.
 func _tap_charge() -> bool:
-	return c.can_spend("W") and (c.begin_charge("W", c.global_position, 0.0) if can_hold("W") else c.cast("W", c.global_position))
+	return c.can_spend("W") and (c.begin_charge("W", c.global_position, 0.0) if hold_ready("W") else c.cast("W", c.global_position))
 
 
 func _bot_plant(ai) -> bool:
@@ -273,7 +273,7 @@ func _bot_plant(ai) -> bool:
 ## Two circles on a Voyager, one that is about to run out, or a minion wave
 ## with nobody to save the charge for.
 func _bot_set_off(ai) -> bool:
-	if not c.can_cast("W") or not can_hold("W"):
+	if not c.can_cast("W") or not hold_ready("W"):
 		return false
 	var in_two := {}
 	for z in planted_charges():
