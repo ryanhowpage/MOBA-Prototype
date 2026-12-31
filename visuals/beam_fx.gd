@@ -70,7 +70,9 @@ class BeamDraw extends Node3D:
 			lane.visible = has and Game.flat_dist(a, b) > 0.05 and (charging or beam.channel)
 			if lane.visible:
 				lane.fit(a, b, w + (0.28 if hostile else 0.14), 0.06)
-				lane.set_look("cap", 1.0 if i == pts.size() - 2 else 0.0)
+				var last := i == pts.size() - 2
+				lane.set_look("cap", 1.0 if last else 0.0)
+				lane.set_look("soft", Vector2(1.0 if i == 0 else 0.0, 1.0 if last else 0.0))
 				lane.set_look("charge", clampf(beam._time / maxf(beam.delay, 0.01), 0.0, 1.0) if charging else 1.0)
 				lane.set_look("body", 1.0 if charging else 0.45)
 		for i in _lit.size():

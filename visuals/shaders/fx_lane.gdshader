@@ -16,6 +16,9 @@ uniform float body = 1.0;
 uniform float charge = -1.0;
 // 1 draws a rail across the far end too.
 uniform float cap = 0.0;
+// 1 where the light runs out softly at the near and the far end, 0 where
+// another stretch goes on.
+uniform vec2 soft = vec2(1.0);
 // Meters a second the light runs.
 uniform float flow = 3.0;
 // 0 angular light (kinetic), 1 curved (energy).
@@ -63,7 +66,7 @@ void fragment() {
 		}
 		col = mix(col, vec3(1.0), streak * 0.25);
 		// Both ends run out softly.
-		float ends = smoothstep(0.0, 0.5, at.y) * mix(smoothstep(0.0, 0.5, far), 1.0, cap);
+		float ends = mix(1.0, smoothstep(0.0, 0.5, at.y), soft.x) * mix(1.0, smoothstep(0.0, 0.5, far), soft.y * (1.0 - cap));
 		alpha = clamp(glow * body * ends, 0.0, 0.8);
 	}
 

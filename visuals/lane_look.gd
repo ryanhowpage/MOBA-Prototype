@@ -10,8 +10,8 @@ var mat := ShaderMaterial.new()
 
 
 ## Lays one under `parent`, `width` meters across and `length` along +Z, with
-## its middle at `at`. `look` sets any of the shader's body, charge, cap, flow
-## and curved.
+## its middle at `at`. `look` sets any of the shader's body, charge, cap, soft,
+## flow and curved.
 static func lay(parent: Node3D, width: float, length: float, at: Vector3, col: Color, team: int, look := {}) -> LaneLook:
 	var l := LaneLook.new()
 	var pm := PlaneMesh.new()
