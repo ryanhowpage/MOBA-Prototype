@@ -95,7 +95,10 @@ func _check_data() -> void:
 						continue
 					for f in opt.ability_mods[key]:
 						var v = opt.ability_mods[key][f]
-						var cur = probe.get(f)
+						# A kit number may be one value or one per rank.
+						var cur = base.kit_nums.get(f, probe.get(f))
+						if cur is Array:
+							cur = float(cur[0])
 						if cur == null:
 							problems.append("%s: AbilityData has no field %s" % [opt.display_name, f])
 						elif (typeof(cur) == TYPE_BOOL) != (typeof(v) == TYPE_BOOL):
@@ -297,15 +300,15 @@ func _check_match() -> void:
 	flashpoint.stun_time = 0.0
 	_check(flashpoint.cast("E", flashpoint.global_position), "Heat Shield cast")
 	_check(flashpoint.current_haste_move_pct() > 0.3, "Heat Sink: Heat Shield gives move speed")
-	# Bloom: Thornweave at level 20.
+	# Bloom: Overgrowth at level 25.
 	_level(bloom, [0, 0, 0, 0])
 	bloom.mana = bloom.max_mana
 	bloom.global_position = beepis.global_position + Vector3(0, 0, 2)
 	beepis.apply_stun(3.0)
 	beepis.apply_slow(0.5, 3.0)
 	_check(beepis.is_stunned(), "Beepis is stunned")
-	_check(bloom.cast("E", beepis.global_position), "Bark Weave cast on Beepis")
-	_check(not beepis.is_stunned() and not beepis.is_slowed(), "Thornweave: Bark Weave removes the stun and slow")
+	_check(bloom.cast("R", beepis.global_position), "Verdant Ring planted beside Beepis")
+	_check(not beepis.is_stunned() and not beepis.is_slowed(), "Overgrowth: Verdant Ring removes the stun and slow")
 	var shielded: AbilityData = coil.abilities["E"].duplicate()
 	shielded.self_shield_hp_ratio = 0.1
 	coil.shield = 0.0
