@@ -387,6 +387,13 @@ func test_shaft() -> void:
 	ally.global_position = Vector3(0.5, 0, 0)
 	check(KitZone.usable_by(ally) == null, "a rooted ally can't use it")
 	ally.root_until = 0.0
+	ally.die(foe)
+	ally.revive_at(Vector3(0.5, 0, 0), 1.0, 1.0, 1.2)
+	check(KitZone.use_near(ally), "one just called back may use it")
+	run(0.7)
+	check(ally.carry == null and not ally.targetable, "and stays safe when they come out")
+	run(0.6)
+	check(ally.targetable, "until that is over")
 
 
 func test_talents() -> void:
@@ -467,6 +474,9 @@ func test_online() -> void:
 	client.c = foe
 	client.apply_public(states, Callable())
 	check(client.ore == 4, "clients know how much ore is stored")
+	var had := [client._told, client._poses]
+	client.rewound()
+	check(had == [true, c.kit._poses] and not client._told, "an old pose isn't played by whoever has just arrived, or jumped in a replay")
 	c.cast("Q", Vector3(6, 0, 0))
 	run(0.3)
 	var m: RegolithKit.Mound = _copy_of("mound", Game.TEAM_RED)

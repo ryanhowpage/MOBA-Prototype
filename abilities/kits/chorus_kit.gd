@@ -8,7 +8,8 @@ extends VoyagerKit
 ## Hits of one attacker closer together than this are one hit.
 const SAME_HIT := 0.1
 
-## Harsh notes that were set off this frame: [note, the attacker].
+## Harsh notes that were set off this frame: [note, the attacker, the note's
+## ability]. The note is gone by then when that hit was its host's last.
 var _echoes: Array = []
 
 
@@ -65,7 +66,7 @@ func _struck(u: Champion, by: Champion) -> void:
 		return
 	for z in _notes(u):
 		if z.take(by):
-			_echoes.append([z, by])
+			_echoes.append([z, by, z.patch])
 
 
 ## The echoes sound after the hit that set them off is over.
@@ -75,17 +76,18 @@ func tick(_delta: float) -> void:
 	var due := _echoes
 	_echoes = []
 	for row in due:
-		var z: Harsh = row[0]
+		var z = row[0]
 		var by = row[1]
-		if not is_instance_valid(z):
-			continue
-		var amount: float = (z.patch.num("echo") + z.patch.num("echo_nrg") * c.ability_power)
+		var patch: AbilityData = row[2]
+		var amount: float = patch.num("echo") + patch.num("echo_nrg") * c.ability_power
 		if is_instance_valid(by) and by.alive:
 			moment("echo", "W", by)
-			AbilityRunner.hit(c, by, amount, z.patch)
+			AbilityRunner.hit(c, by, amount, patch)
+		if not is_instance_valid(z) or z.is_queued_for_deletion():
+			continue
 		if is_instance_valid(z.host) and z.host.alive:
-			_give(z.host, amount * z.patch.num("echo_heal") * z.mult)
-			Game.emit_fx("buffed", z.host, null, {"ability": z.patch, "source": c})
+			_give(z.host, amount * patch.num("echo_heal") * z.mult)
+			Game.emit_fx("buffed", z.host, null, {"ability": patch, "source": c})
 		if z.info.n <= 0:
 			z.finish()
 

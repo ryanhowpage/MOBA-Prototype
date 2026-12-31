@@ -25,7 +25,7 @@ const NRG_CLASSES := ["Mage", "Enchanter"]
 ## Head size (the `w` handed to AbilityFx._shape), in meters.
 const HEAD_W := 0.42
 ## Swing arc: how long it sweeps and fades, and its spread.
-const SWING_LIFE := 0.2
+const SWING_LIFE := 0.27
 const SWING_DEG := 110.0
 ## How a melee Voyager's weapon travels in its attack animation. Anyone not
 ## listed slashes from side to side.
@@ -39,9 +39,9 @@ const STYLES := {
 	"ferrite": "bash", "geyser": "bash", "klaxon": "bash", "lagrange": "bash", "parsec": "bash", "perihelion": "bash",
 	"rime": "bash", "rover": "bash", "umbra": "bash", "flyby": "bash", "launchpad": "bash",
 }
-## How high the weapon travels, in meters: sweeps cross the waist, thrusts and
+## How high the weapon travels, in meters: sweeps cross the ribs, thrusts and
 ## bashes go to the chest. HEIGHTS holds the ones that differ.
-const SWEEP_Y := 0.95
+const SWEEP_Y := 1.25
 const CHEST_Y := 1.2
 const HEIGHTS := {"breach": 1.5, "comet": 0.95, "drydock": 1.5, "flyby": 1.0, "geyser": 0.6, "hoo_ahn": 1.35, "hush": 1.0, "launchpad": 0.5, "rover": 0.6, "torque": 1.1}
 ## How much bigger than they are drawn the hits of HandShots land.
@@ -229,11 +229,11 @@ static func charged_hit(u, target, key: String) -> void:
 ## along the blade's path.
 static func _sweep(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 	var nrg: bool = rec.nrg
-	var reach := clampf(gap - 0.2, 0.9, 1.8)
-	var tilt := 0.0 if nrg else 22.0 * (1.0 if absi(hash(rec.key)) % 2 == 0 else -1.0)
+	var reach := clampf(gap, 1.25, 1.9)
+	var tilt := (12.0 if nrg else 22.0) * (1.0 if absi(hash(rec.key)) % 2 == 0 else -1.0)
 	# A chop stands the crescent on edge; its bright end leads downward.
 	pivot.rotation_degrees.z = 78.0 if rec.style == "chop" else tilt
-	var mi := _streak(pivot, crescent(0.42 if nrg else 0.26), rec)
+	var mi := _streak(pivot, crescent(0.52 if nrg else 0.40), rec)
 	mi.scale = Vector3(reach, 1.0, reach)
 	var half := deg_to_rad(SWING_DEG * 0.5)
 	# Set the start by hand too: a tween first moves on the next frame.
@@ -249,7 +249,8 @@ static func _thrust(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 	var mi := ShotLook.stab(pivot, rec.color.lerp(rec.accent, 0.25), 0.24 if rec.nrg else 0.17, reach * 0.45,
 			{"heat": 0.6, "boil": 0.9 if rec.nrg else 0.2, "point": 0.35 if rec.nrg else 1.0, "power": 1.15})
 	var m: ShaderMaterial = mi.material_override
-	mi.create_tween().tween_method(func(k: float) -> void: m.set_shader_parameter("power", k), 1.15, 0.0, SWING_LIFE).set_ease(Tween.EASE_IN)
+	mi.create_tween().tween_method(func(k: float) -> void: m.set_shader_parameter("power", k), 1.15, 0.0, SWING_LIFE) \
+			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	mi.create_tween().tween_property(mi, "scale:z", reach, SWING_LIFE * 0.45) \
 			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	_motes(pivot, rec, reach * 0.9)
@@ -265,7 +266,7 @@ static func _bash(pivot: Node3D, rec: Dictionary, gap: float) -> void:
 	var tw := mi.create_tween().set_parallel()
 	tw.tween_property(mi, "position:z", reach, SWING_LIFE * 0.5) \
 			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(mi, "scale", Vector3.ONE * 0.62, SWING_LIFE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mi, "scale", Vector3.ONE * 0.72, SWING_LIFE).set_ease(Tween.EASE_OUT)
 	_motes(pivot, rec, reach)
 
 
@@ -277,7 +278,8 @@ static func _streak(parent: Node3D, mesh: Mesh, rec: Dictionary, round := false)
 	var m := streak_mat(rec.color.lerp(rec.accent, 0.25), rec.accent, rec.nrg, round)
 	mi.material_override = m
 	parent.add_child(mi)
-	mi.create_tween().tween_method(func(k: float) -> void: m.set_shader_parameter("gone", k), 0.0, 1.0, SWING_LIFE).set_ease(Tween.EASE_IN)
+	mi.create_tween().tween_method(func(k: float) -> void: m.set_shader_parameter("gone", k), 0.0, 1.0, SWING_LIFE) \
+			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	return mi
 
 

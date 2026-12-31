@@ -23,6 +23,8 @@ var ore := 0
 var _pose_key := ""
 var _poses := 0
 var _broken := 0
+## Client: the first state only says how many poses there were so far.
+var _told := false
 
 
 func cap() -> int:
@@ -340,15 +342,22 @@ func public_state(_team: int, _id_of: Callable) -> Dictionary:
 
 func apply_public(state: Dictionary, _unit_of: Callable) -> void:
 	if state.is_empty():
+		_told = false
 		return
 	if state.o != ore:
 		_store(state.o)
 	_pose_key = state.k
 	if state.p != _poses:
-		var first: bool = _poses == 0 and state.p > 1
+		# Joining late or jumping in a replay plays nothing.
+		var fresh: bool = _told and state.p > _poses
 		_poses = state.p
-		if not first:
+		if fresh:
 			_play_pose()
+	_told = true
+
+
+func rewound() -> void:
+	_told = false
 
 
 func plate_text() -> String:

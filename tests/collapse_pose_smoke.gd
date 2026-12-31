@@ -22,6 +22,8 @@ func _ready() -> void:
 			continue
 		probe(id, "")
 		seen += 1
+	for row in [["breach", "door"], ["bulkhead", "door"], ["lumen", "beam"], ["vesper", "prone"]]:
+		probe_from_hold(row[0], row[1])
 	print("RESULT failures %d over %d models" % [failures, seen])
 	get_tree().quit(int(failures > 0))
 
@@ -67,4 +69,24 @@ func probe(id: String, skin: String) -> void:
 	m.on_death()
 	step(m, 1)
 	check(apart(down, pose(m)) < 0.35, "%s dies from where the body lies (%.2f m)" % [id, apart(down, pose(m))])
+	m.free()
+
+
+## Someone the kit already holds in a pose leaves it before going down, with no
+## snap from one to the other.
+func probe_from_hold(id: String, pose_name: String) -> void:
+	var m := ChampionModel.create(load("res://data/%s.tres" % id), Game.team_color(0))
+	add_child(m)
+	m.set_hold(pose_name)
+	step(m, 60)
+	var last := pose(m)
+	var most := 0.0
+	for i in 60:
+		m.set_hold("collapsed")
+		step(m, 1)
+		var now := pose(m)
+		most = maxf(most, apart(last, now))
+		last = now
+	check(m.hold == "collapsed" and m.hold_w == 1.0, "%s goes down from %s" % [id, pose_name])
+	check(most < 0.35, "%s leaves %s without a snap (%.2f m in a frame)" % [id, pose_name, most])
 	m.free()

@@ -63,6 +63,7 @@ var _next_tick := 0.0
 var _touched := {}
 var _root: Node3D
 var _fade_mats: Array = []
+var _lane: LaneLook
 var _col := Color.WHITE
 
 
@@ -198,8 +199,6 @@ func _build_visual() -> void:
 		return
 	var rec := FxCatalog.recipe(fx_style, "line", self)
 	_col = rec.color
-	var tc := Game.team_color(team)
-	var hostile := AbilityFx.is_hostile(team)
 	var len := maxf(length(), 0.2)
 	var dir := Vector3(b.x - a.x, 0.0, b.z - a.z)
 	if dir.length() < 0.01:
@@ -213,13 +212,10 @@ func _build_visual() -> void:
 	# A Voyager's own effects draw the line; the rails still show its width.
 	var kit := FxKit.for_rec(rec)
 	var own := kit != null and kit.dress(self, _root, rec)
-	if not own:
-		# The ribbon on the ground, in the ability's color.
-		_quad(Vector2(width, len), Vector3(0, 0.04, 0), _col, 0.32, 1.4)
-	# Team rails along both edges: thin for allies, thick for enemies.
-	var rail_w := 0.14 if hostile else 0.06
-	for s in [-1.0, 1.0]:
-		_quad(Vector2(rail_w, len), Vector3(s * width * 0.5, 0.05, 0), tc, 0.85, 2.0)
+	# The ribbon on the ground, in the ability's color, between team rails:
+	# thin for allies, thick with teeth for enemies.
+	_lane = LaneLook.lay(_root, width, len, Vector3(0, 0.05, 0), _col, team,
+			{"body": 0.0 if own else 1.0, "flow": 1.6, "curved": LaneLook.curve_of(ability)})
 	if not own and look == "frost":
 		# Long Burn's frozen path: jagged ice crystals along the trail.
 		var n := maxi(3, int(len * 1.6))
@@ -271,5 +267,6 @@ func _animate(_delta: float) -> void:
 		return
 	# Grows in over the first 0.15 s, fades over the last 0.5 s.
 	var fade := clampf((duration - _time) / 0.5, 0.0, 1.0) * clampf(_time / 0.15, 0.0, 1.0)
+	_lane.fade(fade)
 	for pair in _fade_mats:
 		pair[0].albedo_color.a = pair[1] * fade

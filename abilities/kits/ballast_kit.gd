@@ -311,8 +311,29 @@ class Crate extends KitZone:
 			_press()
 			_wait_for_him()
 
+	## Thrown out of the fog, it comes into sight where the viewer's sight begins:
+	## where he stood is not for them to know.
+	func info_for(viewer: int) -> Dictionary:
+		var out := super(viewer)
+		if not flying() or viewer < 0 or viewer == team or Game.vision == null:
+			return out
+		var here := Vector2(global_position.x, global_position.z)
+		var from := Vector2(float(info.x), float(info.z))
+		var steps := maxi(1, ceili(here.distance_to(from) / 0.5))
+		var seen := here
+		for i in range(1, steps + 1):
+			var p := here.lerp(from, float(i) / steps)
+			if not Game.vision.point_seen(viewer, p):
+				break
+			seen = p
+		out.x = snappedf(seen.x, 0.01)
+		out.z = snappedf(seen.y, 0.01)
+		return out
+
 	func _land() -> void:
 		info["s"] = STANDS
+		for k in ["t", "x", "z"]:
+			info.erase(k)
 		Game.invalidate_walk_obstacles()
 		kit().moment("q_land", "Q", null, global_position, {"r": radius})
 		var amount := AbilityRunner.scaled_damage(caster, ability)

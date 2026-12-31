@@ -7,7 +7,7 @@ const TIPS := ["Hold {key:center_camera} To Center The Camera On Your Voyager.",
 const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://visuals/shaders/fx_beam.gdshader"), preload("res://visuals/shaders/fx_ground.gdshader"),
 	preload("res://visuals/shaders/fx_bubble.gdshader"), preload("res://visuals/shaders/fx_progress_ring.gdshader"), preload("res://visuals/shaders/epoch_clock.gdshader"),
 	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader"),
-	preload("res://visuals/shaders/fx_gate_field.gdshader"), preload("res://visuals/shaders/fx_mote.gdshader"),
+	preload("res://visuals/shaders/fx_gate_field.gdshader"), preload("res://visuals/shaders/fx_lane.gdshader"), preload("res://visuals/shaders/fx_mote.gdshader"),
 	preload("res://visuals/shaders/fx_puff.gdshader"), preload("res://visuals/shaders/fx_shot.gdshader"), preload("res://visuals/shaders/fx_swing.gdshader")]
 ## Every StandardMaterial3D feature mix that effects, health bars and markers
 ## build in code (visuals/*_fx.gd, entities/unit.gd, core/dark_relay.gd...).

@@ -30,6 +30,7 @@ func cast(a: AbilityData, _point: Vector3, _dir: Vector3) -> void:
 	if old != null:
 		old.finish()
 	var amount := AbilityRunner.scaled_damage(c, a)
+	var before := c.shield
 	AbilityRunner._give_shield(c, amount, a.duration, c)
 	Game.emit_fx("shielded", c, null, {"ability": a, "source": c})
 	if a.move_speed_pct > 0.0:
@@ -41,6 +42,7 @@ func cast(a: AbilityData, _point: Vector3, _dir: Vector3) -> void:
 	z.radius = a.radius
 	z.order = a
 	z.holding = minf(amount, c.shield)
+	z.own = maxf(0.0, c.shield - before)
 	z.flare_damage = a.num("flare") + a.num("flare_nrg") * c.ability_power
 	z.share = a.num("soak_share")
 	z.place(c, c.global_position, a.duration)
@@ -216,6 +218,8 @@ class Flux extends KitZone:
 	var order: AbilityData = null
 	## What is left of the shield, and what it has taken.
 	var holding := 0.0
+	## What it added: a bigger shield she already had isn't its own.
+	var own := 0.0
 	var soaked := 0.0
 	var flare_damage := 0.0
 	var share := 0.5
@@ -238,7 +242,7 @@ class Flux extends KitZone:
 		caster.kit.close_recast("E")
 		# Pressed early: what is left of it goes with it.
 		if holding > 0.0 and left > 0.0:
-			caster.shield = maxf(0.0, caster.shield - holding)
+			caster.shield = maxf(0.0, caster.shield - minf(holding, own))
 		var amount := flare_damage + soaked * share
 		caster.kit.moment("flare", "E", caster, caster.global_position, {"soak": roundi(soaked), "r": radius})
 		for e in Game.enemies_of(team):
@@ -249,6 +253,9 @@ class Flux extends KitZone:
 		if Game.presentation and is_instance_valid(host):
 			OrbitFx.take_off(host, "FluxShield")
 		super.finish()
+
+	func seen_by(viewer: int) -> bool:
+		return host_seen_by(viewer)
 
 	func present(delta: float) -> void:
 		var rec := FxCatalog.recipe("corona:E", "", self)

@@ -236,7 +236,7 @@ func shatter() -> void:
 	if not c.alive:
 		return
 	c.stasis_time = 0.0
-	c.targetable = true
+	c.targetable = c.may_be_targeted()
 	var a: AbilityData = c.abilities["E"]
 	moment("shatter", "E", null, c.global_position, {"r": a.radius})
 	var dmg := AbilityRunner.scaled_damage(c, a)

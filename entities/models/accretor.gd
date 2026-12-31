@@ -31,6 +31,9 @@ var _stacks_shown := 0.0
 var _boot: Node3D
 var _chain: Node3D
 var _tags: Node3D
+## How far the last piece of Core Collapse still has him knocked back.
+var _kick := 0.0
+var _rock := 0.0
 
 
 func _build() -> void:
@@ -211,11 +214,20 @@ func _pose(delta: float) -> void:
 		_tilt.rotation.x += 0.22 * attack_kick - 0.12 * windup_blend
 		arm_l.rotation.z += 0.29 * f
 		arm_r.rotation.z -= 0.29 * f
+		var kick := 0.0
+		var rock := 0.0
 		if not dying and act == "crush" and act_t < 0.3:
 			# Each incoming piece knocks the chest back. The disk and
 			# hanging weight overshoot as the scoops close again.
-			var kick := ease01(act_t / 0.055) * (1.0 - ease01((act_t - 0.055) / 0.16))
-			var rock := sin(PI * ease01((act_t - 0.065) / 0.235))
+			kick = ease01(act_t / 0.055) * (1.0 - ease01((act_t - 0.055) / 0.16))
+			rock = sin(PI * ease01((act_t - 0.065) / 0.235))
+		# Pieces land close together: the next blow starts from where the last
+		# one left him.
+		_kick = maxf(kick, _kick - delta * 10.0)
+		_rock = maxf(rock, _rock - delta * 14.0)
+		if not dying and (_kick > 0.0 or _rock > 0.0):
+			kick = _kick
+			rock = _rock
 			torso.rotation.x += -0.41 * kick + 0.14 * rock
 			head.rotation.x += 0.21 * kick
 			arm_l.rotation.z += 0.63 * kick

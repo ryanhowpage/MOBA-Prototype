@@ -296,6 +296,9 @@ class Guard extends KitZone:
 			OrbitFx.take_off(host, "ForgeWard")
 		super.finish()
 
+	func seen_by(viewer: int) -> bool:
+		return host_seen_by(viewer)
+
 	func present(delta: float) -> void:
 		var rec := FxCatalog.recipe("crucible:W", "", self)
 		FxKit.script_for(rec).ward_look(self, rec, delta)

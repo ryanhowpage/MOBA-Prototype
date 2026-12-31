@@ -275,6 +275,9 @@ class Seal extends KitZone:
 			finish()
 		return true
 
+	func seen_by(viewer: int) -> bool:
+		return host_seen_by(viewer)
+
 	func present(delta: float) -> void:
 		if not AbilityFx.enabled():
 			return

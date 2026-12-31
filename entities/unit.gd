@@ -580,7 +580,7 @@ func _tick_status(delta: float) -> bool:
 				leash_by = null
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
-			targetable = true
+			targetable = may_be_targeted()
 		return false
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	call_for_help_time = maxf(0.0, call_for_help_time - delta)
@@ -1126,7 +1126,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		die(source)
 		return dealt
 	# Last, so a killing hit is its own kill and not the wake-up bonus's.
-	if sleep_time > 0.0 and dealt > 0.0 and src != null and not (Unit.pending_source is String and Unit.pending_source == "dot"):
+	if sleep_time > 0.0 and dealt > 0.0 and src != null and not (Unit.pending_source is String and Unit.pending_source in ["dot", "item_dot"]):
 		_woken_by(src)
 	return dealt
 
@@ -1330,6 +1330,11 @@ func apply_sleep(src, duration: float, on_wake := Callable()) -> bool:
 	return true
 
 
+## False while something else still hides it from being aimed at (Champion).
+func may_be_targeted() -> bool:
+	return true
+
+
 func is_asleep() -> bool:
 	return sleep_time > 0.0
 
@@ -1379,7 +1384,7 @@ func start_scatter(duration: float) -> void:
 
 func _end_scatter() -> void:
 	if alive and stasis_time <= 0.0:
-		targetable = true
+		targetable = may_be_targeted()
 
 
 # --------------------------------------------------------- crowd control

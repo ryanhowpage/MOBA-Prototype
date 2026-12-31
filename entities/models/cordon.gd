@@ -34,6 +34,9 @@ var _tail_l: Node3D
 var _tail_r: Node3D
 var _charter: Node3D
 var _hook: Node3D
+## How hard he leans against a loaded Drag Line, and how far it has drawn him.
+var _brace := 0.0
+var _strain := 0.0
 
 ## The handle on the back of the shield (in its space), and the lengths of the
 ## left upper arm and forearm.
@@ -192,9 +195,14 @@ func _pose(_delta: float) -> void:
 	# Only contact loads the line, including after the cast pulse ends.
 	var line_free := time > 0.0 and not dying and (cast_pulse <= 0.0 or cast_key == "Q")
 	var bracing := line_free and act == "hooked" and act_t < 0.4
+	# A victim who bolts at once is hauled in while he still braces.
+	_brace = maxf(0.0, _brace - _delta * 10.0) if line_free else 0.0
 	if bracing:
-		var brace := ease01(act_t / 0.075) * (1.0 - ease01((act_t - 0.29) / 0.11))
-		var strain := ease01((act_t - 0.07) / 0.25)
+		_brace = ease01(act_t / 0.075) * (1.0 - ease01((act_t - 0.29) / 0.11))
+		_strain = ease01((act_t - 0.07) / 0.25)
+	if _brace > 0.0:
+		var brace := _brace
+		var strain := _strain
 		hips.position.y -= 0.052 * brace
 		leg_l.rotation.x -= 0.29 * brace
 		leg_r.rotation.x += 0.32 * brace
@@ -227,7 +235,7 @@ func _pose(_delta: float) -> void:
 	if ext * sy > spos.y - 0.06:
 		sy = maxf(1.0, (spos.y - 0.06) / ext)
 	_light.scale = Vector3(s, sy, 1)
-	if cast_pulse > 0.0 or bracing or hauling:
+	if cast_pulse > 0.0 or _brace > 0.0 or hauling:
 		_feet_on_floor()
 	_hold()
 

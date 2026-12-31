@@ -102,7 +102,7 @@ func _pose(_delta: float) -> void:
 				var dart := ease01(elapsed / 0.054) * ease01(attack_kick * 2.25)
 				d.position.y += 0.31 * (1.0 - ease01(elapsed / 0.054))
 				_formation(i, 0, 1.12, 1.95, dart, elapsed)
-	if cast_pulse > 0.0 and not (cast_key == "Q" and act == "recall" and act_t <= cast_len * cast_t() + 0.001):
+	if cast_pulse > 0.0:
 		burn = maxf(burn, _cast_pose())
 	if time > 0.0:
 		if act == "recall" and act_t < 0.35 and not dying:
@@ -156,6 +156,9 @@ func _cast_pose() -> float:
 	var elapsed := cast_len * t
 	match cast_key:
 		"Q":
+			# Called home early: the column breaks up as she beckons.
+			if act == "recall" and act_t <= elapsed + 0.001:
+				w *= 1.0 - ease01(act_t / 0.15)
 			# Cut the handle down, then draw it sideways as the column fires.
 			_arm(arm_l, Vector3(-1.68 + 0.22 * follow, 0, 0.06 + 0.24 * follow), w)
 			_arm(arm_r, Vector3(0.54, 0, -0.55), w)

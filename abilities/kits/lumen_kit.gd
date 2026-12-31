@@ -169,7 +169,7 @@ func _end_clocks() -> void:
 		n += 1
 		if z.fallen:
 			u.stasis_time = 0.0
-			u.targetable = true
+			u.targetable = u.may_be_targeted()
 			u.hp = maxf(u.hp, u.max_hp * _reboot.num("back"))
 			Game.emit_fx("buffed", u, null, {"ability": _reboot, "source": c})
 		else:

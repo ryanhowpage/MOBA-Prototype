@@ -10,9 +10,9 @@ extends RefCounted
 
 # ------------------------------------------------------------------- beams
 
-## Draws a BeamEffect: a thin aiming line along its path while it charges (a
-## channel beam keeps it, turning with its caster) and thin team edges at its
-## real width. The Voyager's kit draws the light itself.
+## Draws a BeamEffect: a lane of light along its path that charges up from the
+## middle (a channel beam keeps it, turning with its caster), with team rails
+## at its real width. The Voyager's kit draws the beam itself.
 static func dress_beam(beam) -> void:
 	if not is_instance_valid(beam) or not beam.is_inside_tree():
 		return
@@ -25,45 +25,23 @@ static func dress_beam(beam) -> void:
 	d.build()
 
 
-static var _unit_box := BoxMesh.new()
-
-
 ## Draws one BeamEffect for as long as it lives.
 class BeamDraw extends Node3D:
 	var beam: Node
 	var rec: Dictionary
 	var hostile := false
-	var _aim: Array[MeshInstance3D] = []
-	var _band: Array[MeshInstance3D] = []
-	var _edge: Array[MeshInstance3D] = []
-	var _aim_mat: StandardMaterial3D
+	## One for each stretch: a lens can bend the beam once.
+	var _lanes: Array[LaneLook] = []
 	## Points along the beam that light the ground (FxLights).
 	var _lit: Array[Node3D] = []
 
 	func build() -> void:
-		var tc := Game.team_color(beam.team)
 		var kit := FxKit.for_rec(rec)
 		if kit != null:
 			kit.dress(beam, self, rec)
-		_aim_mat = DarkRelay.glow_mat(Color(rec.accent, 0.6), 1.4)
-		_aim_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var band_mat := DarkRelay.glow_mat(tc, 2.4 if hostile else 1.4)
 		for i in 2:
-			var aim := MeshInstance3D.new()
-			aim.mesh = BeamFx._unit_box
-			aim.material_override = _aim_mat
-			aim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(aim)
-			_aim.append(aim)
-			var band := MeshInstance3D.new()
-			band.mesh = BeamFx._unit_box
-			band.material_override = band_mat
-			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(band)
-			_band.append(band)
-			var other := band.duplicate() as MeshInstance3D
-			add_child(other)
-			_edge.append(other)
+			_lanes.append(LaneLook.lay(self, 1.0, 1.0, Vector3.ZERO, rec.color, beam.team,
+					{"charge": 0.0, "flow": 6.0, "curved": LaneLook.curve_of(beam.ability)}))
 		for i in 3:
 			var lit := Node3D.new()
 			lit.top_level = true
@@ -86,21 +64,17 @@ class BeamDraw extends Node3D:
 			var has := i < pts.size() - 1
 			var a: Vector3 = pts[i] if has else Vector3.ZERO
 			var b: Vector3 = pts[i + 1] if has else Vector3.ZERO
-			# Aiming line and team band on the ground while it charges.
-			var flat := Vector3(b.x - a.x, 0.0, b.z - a.z)
-			var on_ground := has and flat.length() > 0.05
-			for m in [_aim[i], _band[i]]:
-				m.visible = on_ground and (charging or beam.channel)
-			if on_ground:
-				var basis := Basis.looking_at(flat.normalized(), Vector3.UP)
-				_aim[i].global_transform = Transform3D(basis * Basis.from_scale(Vector3(w * (0.25 if charging else 0.12), 0.02, flat.length())), (a + b) * 0.5 + Vector3(0, 0.08, 0))
-				var bw: float = (0.16 if hostile else 0.08)
-				var side := basis.x * (w + bw) * 0.5
-				var thin := Basis.from_scale(Vector3(bw * 0.7, 0.015, flat.length()))
-				_band[i].global_transform = Transform3D(basis * thin, (a + b) * 0.5 + side + Vector3(0, 0.05, 0))
-				_edge[i].global_transform = Transform3D(basis * thin, (a + b) * 0.5 - side + Vector3(0, 0.05, 0))
-			_edge[i].visible = _band[i].visible
-		_aim_mat.albedo_color.a = 0.55 if charging else 0.25
+			# The lane on the ground while it charges, its rails just outside
+			# what it hits.
+			var lane := _lanes[i]
+			lane.visible = has and Game.flat_dist(a, b) > 0.05 and (charging or beam.channel)
+			if lane.visible:
+				lane.fit(a, b, w + (0.28 if hostile else 0.14), 0.06)
+				var last := i == pts.size() - 2
+				lane.set_look("cap", 1.0 if last else 0.0)
+				lane.set_look("soft", Vector2(1.0 if i == 0 else 0.0, 1.0 if last else 0.0))
+				lane.set_look("charge", clampf(beam._time / maxf(beam.delay, 0.01), 0.0, 1.0) if charging else 1.0)
+				lane.set_look("body", 1.0 if charging else 0.45)
 		for i in _lit.size():
 			_lit[i].visible = not charging and pts.size() > 1
 			if _lit[i].visible:

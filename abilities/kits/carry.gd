@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Start one with Carry.start() or Carry.walk(); end it with finish(). It ends
 ## by itself when the time is up, either Voyager dies, the host goes into
-## stasis, or the host jumps farther than `max_jump` in one frame.
+## stasis (CLING), or the host jumps farther than `max_jump` in one frame.
 
 ## Hidden and untargetable, can't act. Only `only_by` can damage them.
 const INSIDE := 0
@@ -170,8 +170,11 @@ func tick(delta: float) -> void:
 	if not rider.alive:
 		finish("rider")
 		return
+	if not is_instance_valid(host):
+		finish("host")
+		return
 	if not has_path():
-		if not is_instance_valid(host) or not host.alive or (host.in_stasis() and mode == CLING):
+		if not host.alive or (host.in_stasis() and mode == CLING):
 			finish("host")
 			return
 		if Game.flat_dist(_host_at, host.global_position) > max_jump:
@@ -205,7 +208,7 @@ func finish(reason := "") -> void:
 	if is_instance_valid(rider):
 		if rider.carry == self:
 			rider.carry = null
-		if hides() and rider.alive and not rider.in_stasis() and rider.scatter_time <= 0.0:
+		if hides() and rider.alive and rider.may_be_targeted():
 			rider.targetable = true
 		rider.global_position = Game.push_out_of_rocks(Game.clamp_to_map(rider.global_position), rider.radius, rider.global_position)
 		rider._last_pos = rider.global_position
