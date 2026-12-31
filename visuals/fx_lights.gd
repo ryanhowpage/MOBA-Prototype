@@ -92,7 +92,8 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
-	Display.ability_light_changed.disconnect(_on_setting)
+	if Display.ability_light_changed.is_connected(_on_setting):
+		Display.ability_light_changed.disconnect(_on_setting)
 	if _now == self:
 		_now = null
 
