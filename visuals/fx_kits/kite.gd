@@ -1,7 +1,9 @@
 extends FxKit
-## Kite's effects: her survey drones do the work. They fly in formation, push
-## her along, blow everyone back with their jets and strafe the deck in turns,
-## all on lime exhaust.
+## Kite's effects: her survey drones do the work. One flies out and hovers over
+## what it hit, they draw a line of thrust to run along, blow everyone back with
+## their jets and strafe the deck in turns, all on lime exhaust. What her kit
+## keeps in the field (abilities/kits/kite_kit.gd) is drawn by drone_look() and
+## thrust_look(); a skin overrides drone_body() and STRIP colors.
 
 const LIME := ["4C8F00", "C2FF6A", "FFFFFF"]
 const AMBER := ["B8640A", "FFD26A", "FFFFFF"]
@@ -14,7 +16,7 @@ const DECK := Color("59637A")
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/kite.gdshader")
 	grounds = ["volley_run", "boost_wash", "recoil_ring", "strafe_box", "wingwash"]
-	shapes = ["drone_trio"]
+	shapes = ["survey_drone"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -70,27 +72,94 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	AbilityFx.flash(root, from, rec.color, 1.0 * sc, 0.16)
 
 
-## Boost Pack: two drones lap her with their engines wide open for as long as
-## it lasts, over a cushion of exhaust.
-func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	if rec.ground != "boost_wash":
+## One survey drone with its burners lit.
+func head(node: Node3D, rec: Dictionary, w: float) -> void:
+	drone_body(node, rec, w * 1.7)
+	RayFx.light(node, LIME, _jets(w * 1.7, 2.6), 60.0, {"tip": 0.9, "taper": 0.7, "flow": 6.0})
+	node.add_child(AbilityFx.sprite(Color(LIME[1]), w * 1.1, "smoke", Vector3(0, 0, -w * 0.6)))
+
+
+func _jets(size: float, far: float) -> Array:
+	var out := []
+	for s in [-1.0, 1.0]:
+		out.append([Vector3(0.12 * s, 0, -0.42) * size, Vector3(0, 0, -far * size), size * 0.24, 0.0])
+	return out
+
+
+## The drone itself, nose toward +Z, `size` m wide, for as long as `node` lives.
+func drone_body(node: Node3D, _rec: Dictionary, size: float) -> void:
+	FlockFx.fly(node, FlockFx.drone(), DRONE, [[Vector3.ZERO, Vector3(0, 0, 0.02), Vector3(0, 0, 0.04), 0.0, 3600.0]], size, {"life": 3600.0, "bob": 0.0, "strength": 0.0})
+
+
+## Outer glow, body and heart of the light under a hovering drone.
+func drone_light(_rec: Dictionary) -> Array:
+	return LIME
+
+
+## How high a drone flies.
+const HIGH := 1.5
+
+
+## A drone out in the field, every frame. The circle under it is what it slows.
+func drone_look(z: KiteKit.Drone, rec: Dictionary, delta: float) -> void:
+	var look: Dictionary = z.get_meta("look", {})
+	if look.is_empty():
+		var body := Node3D.new()
+		body.top_level = true
+		z.add_child(body)
+		body.global_position = z.global_position + Vector3(0, HIGH * 0.7, 0)
+		drone_body(body, rec, 1.05)
+		look.body = body
+		look.beam = RayFx.light(z, drone_light(rec), [[Vector3(0, HIGH, 0), Vector3(0, -HIGH + 0.08, 0), 1.0, 0.0]], 3600.0, {"floor": 0.7, "tip": 0.5, "boil": 0.3, "flow": 3.0})
+		look.floor = AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, Color(LIME[1]), "wingwash")
+		var slows := AbilityData.new()
+		slows.slow_pct = 0.1
+		AbilityFx.mark_zone(look.floor, z.team, slows)
+		look.t = 0.0
+		z.set_meta("look", look)
+	look.t += delta
+	var b: Node3D = look.body
+	var still: bool = z.state == KiteKit.Drone.HOVER
+	# It banks after the spot it is told, so steps between snapshots don't show.
+	var to := z.global_position + Vector3(0, HIGH + 0.12 * sin(look.t * 3.4), 0)
+	var was := b.global_position
+	b.global_position = was.lerp(to, 1.0 - exp(-delta * (8.0 if still else 22.0)))
+	var way := b.global_position - was
+	way.y = 0.0
+	if way.length() > 0.02:
+		b.rotation = Vector3(0, lerp_angle(b.rotation.y, atan2(way.x, way.z), minf(delta * 14.0, 1.0)), 0)
+	elif still:
+		b.rotation.y += delta * 0.9
+	var home: bool = z.state == KiteKit.Drone.BACK
+	look.beam.visible = not home
+	# It dims in its last second.
+	look.beam.power = clampf(z.left, 0.3, 1.0)
+	look.floor.set_shader_parameter("fade", 0.0 if home else clampf(z.left, 0.35, 1.0))
+
+
+## The line of thrust, every frame: as wide and as long as what speeds up.
+func thrust_look(z: KiteKit.Thrust, rec: Dictionary, delta: float) -> void:
+	if not z.has_meta("strip"):
+		z.set_meta("strip", StripFx.lay(z, StripFx.THRUST, thrust_colors(rec), z.team, 0))
+		z.set_meta("grown", 0.0)
+	var strip: StripFx = z.get_meta("strip")
+	# It is drawn out behind the drones as they go.
+	var grown := minf(z.get_meta("grown") + delta * 24.0, z.length())
+	z.set_meta("grown", grown)
+	strip.fit(z.dir, z.radius * 2.0, grown + z.radius * 2.0, -z.radius)
+	strip.fade(clampf(z.left / 0.4, 0.0, 1.0))
+
+
+func thrust_colors(_rec: Dictionary) -> Array:
+	return LIME
+
+
+func moment(what: String, _ev: Dictionary, _u, _target, root: Node3D, rec: Dictionary) -> void:
+	if what != "recall":
 		return
-	FlockFx.circle(root, FlockFx.drone(), DRONE, 3, 0.95 * sc, 0.95 * sc, 0.7 * sc, 0.42 * sc, 0.75, life, {"tail": 0.3, "thick": 0.7, "strength": 1.2})
-	StrandFx.up(root, StrandFx.hoop(), LIME, [[Transform3D(Basis.from_scale(Vector3.ONE * 0.62 * sc), Vector3(0, 0.12, 0)), 0.0, 0.3 * sc]], life, {"taper": 0.0, "spin": 8.0, "wisp": 0.6})
-
-
-## Three drones in a wedge with their burners lit.
-func head(node: Node3D, _rec: Dictionary, w: float) -> void:
-	var at := [Vector3(0, 0, w * 0.55), Vector3(-w * 0.72, 0.06, -w * 0.25), Vector3(w * 0.72, 0.06, -w * 0.25)]
-	var runs := []
-	var jets := []
-	for i in 3:
-		runs.append([at[i], at[i] + Vector3(0, 0, 3), at[i] + Vector3(0, 0, 6), 0.0, 60.0])
-		var tail: Vector3 = at[i] - Vector3(0, 0, w * 0.4)
-		jets.append([tail, Vector3(0, 0, -w * (3.6 if i == 0 else 2.8)), w * 0.55, 0.0])
-	FlockFx.fly(node, FlockFx.drone(), DRONE, runs, w * 1.02, {"life": 60.0, "bob": 0.0, "strength": 0.0})
-	RayFx.light(node, LIME, jets, 60.0, {"tip": 0.9, "taper": 0.7, "flow": 6.0})
-	node.add_child(AbilityFx.sprite(Color(LIME[1]), w * 1.1, "smoke", Vector3(0, 0, -w * 0.4)))
+	# It drops its load of light and turns for home.
+	StrandFx.up(root, StrandFx.hoop(), drone_light(rec), [[Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(0, HIGH, 0)), 0.0, 0.2]], 0.35, {"taper": 0.0, "swell": Vector2(0.3, 1.0)})
+	PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(6, 0.3, 0.6, 1.8, 0.3), 0.45, 0.35, {"glow": 0.2})
 
 
 ## Recoil Blast: every jet fires at the deck at once.
@@ -146,13 +215,6 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground != "volley_run":
 		return
-	# The wedge breaks on them and the drones peel off for home.
-	var runs := []
-	for i in 3:
-		var a := 0.5 + TAU * i / 3.0
-		var way := Vector3(cos(a), 0, sin(a) * 0.7)
-		runs.append([way * 0.3 * sc, (way * 1.5 + Vector3(0, 0.1, 0)) * sc, (way * 1.7 + Vector3(0, 3.4, -0.6)) * sc, 0.02 * i, 0.55])
-	FlockFx.fly(root, FlockFx.drone(), DRONE, runs, 0.5 * sc)
 	TossFx.fling(root, TossFx.shard(), Color("3A4038"), Color(AMBER[1]), 9, Vector3.ZERO, {"out": 4.0, "up": 2.6, "size": 0.13 * sc, "life": 0.55, "heat": 1.4})
 	AbilityFx.flash(root, Vector3.ZERO, Color(AMBER[1]), 1.5 * sc, 0.16)
 	PuffFx.burst(root, DUST[0], DUST[1], [[Vector3(0, -0.6, 0), Vector3(1.4, 0.8, 0), 0.8 * sc, 0.0], [Vector3(0, -0.6, 0), Vector3(-1.4, 0.7, 0), 0.8 * sc, 0.02], [Vector3(0, -0.5, -0.2), Vector3(0, 1.4, -0.5), 0.9 * sc, 0.0]], 0.5, 0.4, {"glow": 0.25})
