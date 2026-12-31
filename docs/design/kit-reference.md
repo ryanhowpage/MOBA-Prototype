@@ -1218,7 +1218,7 @@ Level 1 stats: HP 720, Mana 350, KIN 56, Attack speed 0.6, Range 1.3, K.Res 36, 
 
 _Void stalker._ **Assassin**. Faction: Drifter. Data: `data/null.tres`.
 
-Melee assassin. Blink onto a wounded target, finish them with Void Edge, and cut down anyone who follows with Void Cut.
+Melee assassin. Blink onto a wounded target, finish them with Void Edge, step through to where they fell, and cut down anyone who follows with Void Cut.
 
 Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22, E.Res 30, Move 3.95.
 
@@ -1226,7 +1226,7 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | --- | --- | --- | --- | --- |
 | Passive | Reset | Kills and assists on enemy Voyagers take 5 s off your Q, W and E cooldowns. | | |
 | Q | Blink | Teleports you up to 6 m toward the cursor, instantly. The nearest enemy within 1.5 m of where you land (Voyagers first) takes 50 / 70 / 90 / 110 (+50% KIN) kinetic damage. Shields you for 6% of your max health for 2.5 s. | 40 | 10 / 9 / 8 / 7 |
-| W | Void Edge | Your next attack within 4 s deals 80 / 100 / 120 / 140 (+40% KIN +20% NRG) bonus kinetic damage and resets your attack timer, so it comes out at once. Deals +15% of the target's missing health. | 30 | 8 / 7.5 / 7 / 6.5 |
+| W | Void Edge | Your next attack within 4 s comes out at once and deals 80 / 100 / 120 / 140 (+40% KIN +20% NRG) bonus kinetic damage plus 10% of the target's missing health. It marks an enemy Voyager for 3 s. If they fall while marked, press again within 3 s to blink to that spot from up to 15 m away. | 30 | 8 / 7.5 / 7 / 6.5 |
 | E | Void Cut | Hits every enemy in a cone spanning 30 degrees and reaching 3 m in front of you for 55 / 85 / 115 / 145 (+50% KIN) kinetic damage. Enemies in the center 0.6 m of the cone also take 25 / 40 / 55 / 70 (+15% KIN) true damage. Slows by 30% for 1.5 s. | 40 | 13 / 12 / 11 / 10 |
 | R | Event Void | Dashes up to 7 m, then hits every enemy within 1.5 m of where you land for 160 / 240 / 320 (+80% KIN) kinetic damage. Holds 1/2/3 charges (ranks 1/2/3, levels 6/12/18). Each cast gives 5 s to cast the next, at least 1 s apart. The cooldown starts after the last charge or when that time runs out, and unused charges are lost. All charges return together. Deals +15% of the target's missing health. | 100 | 80 / 75 / 70 |
 
@@ -1243,14 +1243,14 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 
 _The Icebelt Hauler._ **Warden**. Faction: Drifter. Data: `data/oort.tres`.
 
-A keeper who stops skillshots. Three orbiting ice shards each block one enemy ability shot and regrow, and now and then an enemy Voyager's ranged attack. Fling Shard slows from range, Lend Belt moves the shards to an ally, Glide leaves slowing frost, and Heliopause grows the belt into a wide ring of eight shards around your whole team.
+A keeper who stops skillshots. Three orbiting ice shards each block one enemy ability shot and regrow, and now and then an enemy Voyager's ranged attack. Fling Shard throws one of them to hurt and slow from range, Lend Belt moves the shards to an ally, Glide leaves slowing frost, and Heliopause grows the belt into a wide ring of eight shards around your whole team.
 
 Level 1 stats: HP 620, Mana 360, KIN 50, Attack speed 0.64, Range 4, K.Res 32, E.Res 30, Move 3.75.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Belt | Three ice shards orbit Oort. Each one stops the next enemy skillshot or homing ability shot that would cross into the belt, then regrows after 7 s. Once every 4 s, a shard also stops an enemy Voyager's ranged attack aimed at Oort or an allied Voyager. | | |
-| Q | Fling Shard | Fires a shot up to 9 m that hits the first enemy for 80 / 110 / 140 / 170 (+40% NRG) energy damage. Slows by 25% for 1.5 s. | 50 | 8 / 7.5 / 7 / 6.5 |
+| Q | Fling Shard | Throws a shard from your belt up to 9 m. It hits the first enemy for 100 / 135 / 170 / 205 (+50% NRG) energy damage and slows by 30% for 1.5 s. The belt has one shard fewer until it regrows. With no shard left, or while the belt is lent out, you throw loose ice for 60% of the damage. | 50 | 8 / 7.5 / 7 / 6.5 |
 | W | Lend Belt | Moves your orbiting belt to the ally nearest the cursor within 8 m for 4 / 4.25 / 4.5 / 4.75 s. Its shards stop enemy ability shots and ranged attacks aimed at them instead of you. | 60 | 16 / 15 / 14 / 13 |
 | E | Glide | Dashes up to 4 m toward the cursor. Leaves a trail for 2.5 s that slows enemies on it by 20%. | 40 | 14 / 13 / 12 / 11 |
 | R | Heliopause | For 5 s your belt grows to 8 shards on a ring 6 m wide around you, shielding every ally inside. Each enemy skillshot or homing ability shot that crosses into the ring breaks a shard and stops. So does an enemy Voyager's ranged attack on an ally or you, once every 1 s. | 100 | 110 / 95 / 80 |
@@ -1259,7 +1259,7 @@ Level 1 stats: HP 620, Mana 360, KIN 50, Attack speed 0.64, Range 4, K.Res 32, E
 | --- | --- |
 | 10 | **Glacier Shard**: Fling Shard slows 15% more.<br>**Long Throw**: Fling Shard flies 3 m farther. |
 | 15 | **Long Loan**: Lend Belt lasts 2 s longer.<br>**Cold Snap**: Glide's frost lasts 1.5 s longer and slows 10% more. |
-| 20 | **Packed Ice**: Broken shards regrow in 5 s instead of 7 s.<br>**Double Glide**: Glide holds 2 charges. |
+| 20 | **Packed Ice**: Broken and thrown shards regrow in 5 s instead of 7 s.<br>**Double Glide**: Glide holds 2 charges. |
 | 25 | **Termination Shock**: Heliopause lasts 2 s longer.<br>**Kuiper Swarm**: Heliopause grows 12 shards instead of 8. |
 
 <a id="orrery"></a>
@@ -1293,7 +1293,7 @@ Level 1 stats: HP 575, Mana 420, KIN 46, Attack speed 0.62, Range 5.5, K.Res 27,
 
 _Long-haul jumper._ **Engage**. Faction: Drifter. Data: `data/parsec.tres`.
 
-Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Ram and Hop chain into Provoke's taunt, and every dash leaves him harder to kill for a moment.
+Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Hop bends Ram around corners and drags along whoever Provoke is holding, and every dash leaves him harder to kill for a moment.
 
 Level 1 stats: HP 670, Mana 340, KIN 60, Attack speed 0.64, Range 1.3, K.Res 33, E.Res 32, Move 3.7.
 
@@ -1302,7 +1302,7 @@ Level 1 stats: HP 670, Mana 340, KIN 60, Attack speed 0.64, Range 1.3, K.Res 33,
 | Passive | Distance | After a dash or jump, Parsec takes up to 30% less damage for 3 s: the full 30% after 6 m or more, less for shorter dashes. | | |
 | Q | Ram | Dashes up to 6 m, then hits every enemy within 1.5 m of where you land for 70 / 100 / 130 / 160 (+50% KIN +25% NRG) kinetic damage. Knocks up for 1 s (they can't move, attack or cast). | 50 | 12 / 11.25 / 10.5 / 9.75 |
 | W | Provoke | Hits every enemy within 2.6 m of you. You take 20% less damage for 3 s. Taunts enemies hit for 0.75 s (they must attack you). | 45 | 12 / 11 / 10 / 9 |
-| E | Hop | Dashes up to 3 m toward the cursor. | 25 | 6 / 5.5 / 5 / 4.5 |
+| E | Hop | Dashes up to 3 m toward the cursor. Press it in the middle of Ram, once, to bend the rest of Ram toward the cursor. Pressed while Provoke is holding enemies within 2.6 m, it drags them 2 m along. A bent Ram counts as one long dash for Distance. | 25 | 6 / 5.5 / 5 / 4.5 |
 | R | Parsec Jump | Leaps out of sight and lands 1.5 s later on a spot up to 25 m away, marked for everyone to see. Enemies within 5 m of the landing take 150 / 250 / 350 (+50% KIN) kinetic damage. Knocks up for 1.25 s (they can't move, attack or cast). | 100 | 110 / 90 / 70 |
 
 | Talent level | Choices |
@@ -1393,7 +1393,7 @@ Level 1 stats: HP 590, Mana 320, KIN 58, Attack speed 0.68, Range 5.8, K.Res 24,
 
 _Home's first explorer._ **Tank**. Faction: Home. Data: `data/rover.tres`.
 
-Tank that's toughest on the move. Dozer Push through enemies to knock them aside, slow them in a Dust Cloud, drag one back with Winch Line, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage.
+Tank that's toughest on the move. Dozer Push through enemies to knock them aside, hide your team in a Dust Cloud, drag one back with Winch Line, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage.
 
 Level 1 stats: HP 680, Mana 340, KIN 58, Attack speed 0.66, Range 1.3, K.Res 33, E.Res 32, Move 3.75.
 
@@ -1401,7 +1401,7 @@ Level 1 stats: HP 680, Mana 340, KIN 58, Attack speed 0.66, Range 1.3, K.Res 33,
 | --- | --- | --- | --- | --- |
 | Passive | Treads | Gain up to 25 Kinetic Resist and Energy Resist while moving. It builds over 1 s of moving and fades over 1 s after you stop. | | |
 | Q | Dozer Push | Charges up to 6 m toward the cursor, hitting every enemy in your path for 80 / 110 / 140 / 170 (+40% NRG) energy damage and knocking them 2.5 m aside. | 55 | 12 / 11 / 10 / 9 |
-| W | Dust Cloud | Creates a 4 m zone at the cursor (up to 6 m away) that lasts 3 s. Slows enemies inside by 35%. | 40 | 14 / 13 / 12 / 11 |
+| W | Dust Cloud | Kicks up a 4 m cloud of dust at the cursor, up to 6 m away, for 3 / 3.5 / 4 / 4.5 s. Voyagers inside can't be seen from outside, and those inside see only 4 m. Enemies inside are slowed by 20%. Attacking or casting shows you for 1 s. | 40 | 14 / 13 / 12 / 11 |
 | E | Winch Line | Throws a hook up to 7 m. It deals 40 / 60 / 80 / 100 (+30% NRG) energy damage to the first enemy hit and pulls them 3 m toward you. | 55 | 11 / 10 / 9 / 8 |
 | R | Drill Anchor | After 0.5 s, drills into the ground: you and every enemy within 4 m are rooted for 1.25 / 1.5 / 1.75 s (no walking or dashing; attacks and casts still work), and you take 40% less damage while anchored. | 100 | 100 / 90 / 80 |
 
@@ -1443,7 +1443,7 @@ Level 1 stats: HP 570, Mana 410, KIN 51, Attack speed 0.66, Range 5.2, K.Res 24,
 
 _The Afterimage._ **Assassin**. Faction: Drifter. Data: `data/redshift.tres`.
 
-An assassin who fights in two places at once. Every dash leaves an afterimage that wastes an enemy's attack, Slip dashes through enemies, Recall Image swaps you back to your afterimage, and Light Delay marks a Voyager so you reappear behind them two seconds later, harder for every Slip hit meanwhile.
+An assassin who fights in two places at once. Every dash leaves an afterimage that wastes an enemy's attack, Slip dashes through enemies, Blur sends the image running, Recall Image swaps you back to your afterimage, and Light Delay marks a Voyager so you reappear behind them two seconds later, harder for every Slip hit meanwhile.
 
 Level 1 stats: HP 550, Mana 290, KIN 63, Attack speed 0.72, Range 1.6, K.Res 25, E.Res 30, Move 3.95.
 
@@ -1451,14 +1451,14 @@ Level 1 stats: HP 550, Mana 290, KIN 63, Attack speed 0.72, Range 1.6, K.Res 25,
 | --- | --- | --- | --- | --- |
 | Passive | Lag | After a dash, Redshift leaves an afterimage where she started for 1.5 s. It looks just like her; the first enemy attack, shot or ability that lands on it is wasted. | | |
 | Q | Slip | Dashes 4 m toward the cursor, hitting every enemy you pass through for 70 / 105 / 140 / 175 (+20% NRG +90% bonus KIN) kinetic damage. A takedown on an enemy Voyager resets its cooldown. | 35 | 8 / 7.25 / 6.5 / 5.75 |
-| W | Blur | Gives you +30 / 35 / 40 / 45% move speed for 2 s. | 40 | 12 / 11 / 10 / 9 |
+| W | Blur | Gives you 20% / 25% / 30% / 35% move speed for 2 s and sends your afterimage running toward the cursor at the same speed for as long. If none stands, one steps out of you. For the first 0.4 s nothing tells you apart. Recall Image swaps with it wherever it is. | 40 | 12 / 11 / 10 / 9 |
 | E | Recall Image | Swaps places with your afterimage, which then stands its full time again where you were. Needs an afterimage standing. | 30 | 10 / 9 / 8 / 7 |
 | R | Light Delay | Locks onto the enemy Voyager nearest the cursor within 7 m. After 2 s you reappear behind them and hit them for 150 / 250 / 350 (+120% bonus KIN) kinetic damage, +30% for each of your Slip hits on them meanwhile. | 100 | 90 / 75 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Far Slip**: Slip dashes 1.5 m farther.<br>**Wide Slip**: Slip hits enemies in a path twice as wide. |
-| 15 | **Hot Blur**: Blur also gives 30% attack speed.<br>**Long Blur**: Blur lasts 1 s longer. |
+| 15 | **Hot Blur**: Blur also gives 30% attack speed.<br>**Long Blur**: Blur and its afterimage last 1 s longer. |
 | 20 | **Echo Shell**: Recall Image shields Redshift for 10% of her max health for 2.5 s.<br>**Quick Recall**: Recall Image's cooldown is 3 s shorter. |
 | 25 | **Blueshift**: Light Delay lands 0.75 s sooner.<br>**Doppler**: Each Slip hit during Light Delay adds 50% instead of 30%. |
 
@@ -1953,7 +1953,7 @@ Level 1 stats: HP 590, Mana 320, KIN 56, Attack speed 0.68, Range 5.6, K.Res 24,
 
 _Sentry gunner._ **Marksman**. Faction: Halcyon. Data: `data/vesper.tres`.
 
-Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and Hair Trigger to shred anyone who reaches you.
+Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and lie down with Hair Trigger to shoot through everyone in line.
 
 Level 1 stats: HP 600, Mana 320, KIN 60, Attack speed 0.68, Range 6, K.Res 24, E.Res 28, Move 3.6.
 
@@ -1962,14 +1962,14 @@ Level 1 stats: HP 600, Mana 320, KIN 60, Attack speed 0.68, Range 6, K.Res 24, E
 | Passive | Steady Aim | Every 3rd auto-attack is a charged round that deals bonus damage. | | |
 | Q | Longshot | Fires a shot up to 14 m that hits the first enemy for 90 / 120 / 150 / 180 (+90% KIN) kinetic damage. | 40 | 9 / 8.5 / 8 / 7.5 |
 | W | Proximity Mine | After 1.1 s, blasts a 1.8 m circle at the cursor (up to 8 m away) for 80 / 110 / 140 / 170 (+40% KIN) kinetic damage. Slows by 40% for 1.5 s. | 40 | 12 / 11.5 / 11 / 10.5 |
-| E | Hair Trigger | Gives you +15% move speed and +45% attack speed for 4 / 4.5 / 5 / 5.5 s. | 45 | 16 / 15 / 14 / 13 |
+| E | Hair Trigger | Lie down over 0.4 s for up to 5 s. You can't walk. You see 3 m farther, your attacks reach 2 m farther and pierce every enemy in their line, and you attack 15% / 20% / 25% / 30% faster. Press again or give a move order to stand up, which takes 0.4 s. A stun or knock-up ends it. | 45 | 16 / 15 / 14 / 13 |
 | R | Orbital Lance | Fires a shot up to 24 m that hits every enemy in its line for 200 / 300 / 400 (+100% KIN) kinetic damage. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Rail Pierce**: Longshot flies through every enemy in its line.<br>**Spotter**: Hitting an enemy Voyager with Longshot gives back half its cooldown. |
 | 15 | **Minefield**: Proximity Mine holds 2 charges.<br>**Stun Mine**: Proximity Mine also stuns everyone it hits for 0.75 s. |
-| 20 | **Overvolt**: Hair Trigger gives 20% more attack speed and lasts 1 s longer.<br>**Emergency Vent**: Hair Trigger also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from you. |
+| 20 | **Overvolt**: Hair Trigger gives 20% more attack speed and lasts 1 s longer.<br>**Emergency Vent**: Standing up from Hair Trigger removes stuns, roots, slows and silences and gives 40% move speed for 1.5 s. |
 | 25 | **Orbital Barrage**: Orbital Lance holds 2 charges.<br>**Sundering Lance**: Orbital Lance deals 10% of each target's missing health and cuts their healing by 60% for 4 s. |
 
 <a id="vigil"></a>

@@ -37,7 +37,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that stays in the first enemy or wall it hits; slip through it to cut everyone around it | Slipstream: dash that cuts every enemy it passes through | Shatter: circle around you that deals more damage to wounded targets |
-| Q.U.I.N.N. (formerly Rover) | Tank (melee) | Home | Dozer Push charges through enemies and knocks them aside | Dust Cloud slows enemies in its area | Winch Line hooks an enemy and pulls them closer. Drill Anchor roots Q.U.I.N.N. and nearby enemies, reducing damage taken by Q.U.I.N.N. |
+| Q.U.I.N.N. (formerly Rover) | Tank (melee) | Home | Dozer Push charges through enemies and knocks them aside | Dust Cloud hides every Voyager in it and slows enemies | Winch Line hooks an enemy and pulls them closer. Drill Anchor roots Q.U.I.N.N. and nearby enemies, reducing damage taken by Q.U.I.N.N. |
 | Regolith | Engage (melee) | Kestrel | Burrow: dig under and come up beneath them, knocking everyone there up | Seismic Charge: bury charges, set them all off at once | Ore Wall: spend your ore on a wall and a shield |
 | Ion | Mage | Drifter | Arc Pulse: wide, slow skillshot that stuns a fully charged target | Static Field: lingering zone whose sparks jump between enemies | Static Fan: 60-degree cone that passes charges to those behind |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that marks a spot and yanks the target back to it | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
@@ -45,12 +45,12 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Kite | Marksman | Drifter | Drone Volley: skillshot whose drone stays and slows, and can be called back | Boost Pack: a line of thrust that speeds up allies | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows, mends allies it passes and bounces off a wall once | Nanite Mend: hold a healing beam on an ally that enemies can step into | Halo Field: shield an ally and yourself, with extra resists |
 | Monolith | Tank (melee) | Kestrel | Grav Well: pull and slow nearby enemies, then refresh the slow inside the well as it follows Monolith for 1.5 s | Mass Shell: shield yourself and gain 35% move speed that fades over 2.5 s; the remaining shield bursts | Gravity Hook: fire a 6.5 m line through minions, pulling the first enemy Voyager up to 3 m as you lunge up to 2.5 m toward them |
-| Null | Assassin (melee) | Drifter | Blink: instant teleport that strikes where you land and shields you | Void Edge: empowered next attack that deals more damage to wounded targets | Void Cut: narrow cone strike with a true-damage center line |
+| Null | Assassin (melee) | Drifter | Blink: instant teleport that strikes where you land and shields you | Void Edge: empowered next attack that deals more damage to wounded targets and marks them; if a marked Voyager falls, Null can jump to the spot | Void Cut: narrow cone strike with a true-damage center line |
 | Rime | Tank (melee) | Drifter | Ice Lance: skillshot that leaves an ice pillar | Cryo Field: slippery floor | Frost Shell: ice block that shatters into a shield |
 | Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack that drives in a rivet; three let Shoulder Check nail the target down | Shoulder Check: dash in, hits where you land; slows | Overtime: speed boost that lasts longer while you hit Voyagers |
 | Salvor | Engage (melee) | Drifter | Tow Line: hook that pulls you and the first enemy Voyager hit together to meet in the middle, or pulls you to a wall it hits first | Hull Patch: shield yourself, reset your attack, and your next attack roots | Magclamp: circle around you that stuns |
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that stuns | Cutting Torch Dash: dash |
-| Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Hair Trigger: speed boost |
+| Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Hair Trigger: lie down for longer, faster attacks that pierce |
 | Wane | Mage | Halcyon | Lightless Bolt: skillshot | Shade Pool: lingering zone that slows | Starfall Step: instant teleport that bursts where you left |
 | Vigil | Fighter (melee) | Halcyon | Close the Gap: dash in, hits where you land; half cooldown back on a hit | Breakwater: empowered next attack | Shard Lash: skillshot that slows |
 | Hush | Assassin (melee) | Halcyon | Feedback Spike: skillshot | Dead Air: circle around you that silences | Signal Jump: blink and strike the nearest enemy within 3 m. A Voyager takedown within 3 s restores one use. Long Feedback (level 20) extends Q to 10 m. |
@@ -76,13 +76,13 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Magnetar | Mage | Kestrel | Field Line: skillshot that leaves a slowing line | Repulse: knock nearby enemies away | Attract: delayed circle that pulls enemies together |
 | Meridian | Warden (melee) | Halcyon | Draw Route: line that cuts damage taken by allies on it | Waypoint: marker you can blink to; both ends send out a shockwave | Fence: line that stops enemy dashes |
 | Mirage | Enchanter | Drifter | Heat Haze: shield an ally | Double: decoy of an ally that taunts and attacks | Heat Fade: speed boost that lets skillshots pass through you |
-| Oort | Warden | Drifter | Fling Shard: skillshot that slows | Lend Belt: move your shot-blocking belt to an ally | Glide: dash that leaves a slowing trail |
+| Oort | Warden | Drifter | Fling Shard: throws a shard of the belt that slows | Lend Belt: move your shot-blocking belt to an ally | Glide: dash that leaves a slowing trail |
 | Orrery | Enchanter | Halcyon | Set Orbit: shield an ally | Align: every planet fires at the nearest enemy | Spin: planets hit what they touch and speed up their carriers |
-| Parsec | Engage (melee) | Drifter | Ram: dash that knocks up | Provoke: taunt nearby enemies and take less damage | Hop: short dash |
+| Parsec | Engage (melee) | Drifter | Ram: dash that knocks up | Provoke: taunt nearby enemies and take less damage | Hop: short dash that can bend Ram or drag provoked enemies |
 | Perihelion | Fighter (melee) | Kestrel | Swing In: dash in, hit and take less damage | Heat Flare: burn everyone near you for 3 s | Aphelion: dash that heals missing health |
 | Photon | Marksman | Halcyon | Place Mirror: mirror that bounces your attacks (2 charges) | Focus: attack speed, and one more bounce per attack | Lightstep: blink to a mirror |
 | Quasar | Mage | Drifter | Pulse: 10 m beam after a short delay | Lensing: lens that bends the next Pulse | Recoil: blink away from the cursor and burst where you stood |
-| Redshift | Assassin (melee) | Drifter | Slip: dash through enemies; a takedown resets it | Blur: speed boost | Recall Image: swap places with your afterimage |
+| Redshift | Assassin (melee) | Drifter | Slip: dash through enemies; a takedown resets it | Blur: speed boost that sends the afterimage running | Recall Image: swap places with your afterimage |
 | Sable | Assassin (melee) | Halcyon | Cut: cone strike that marks | Throw: skillshot that marks | Night Step: dash to a marked enemy |
 | Sharkbite | Fighter / Assassin (melee) | Drifter | Javelin of Jarvis: skillshot you can dash to | Circling: camouflage, then a lunging attack | Fin Hop: hop that bounces off units. A full Shark Bar lets him ride Jarvis with a second set of abilities |
 | Solstice | Mage | Halcyon | Sunbolt: skillshot; slows at Night | Noon: burning zone by Day, delayed root at Night | Twilight: blink, burst and swap between Day and Night |

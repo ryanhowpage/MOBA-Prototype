@@ -59,6 +59,10 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 - `AbilityRunner.hit` applies damage, the ability's slow, stun and the rest, and the hooks for items and talents. Use it for every ability hit.
 - The shared effect nodes (`Skillshot`, `AreaEffect`, `ConeEffect`, `FieldEffect`, `Construct`...) can be used from a kit and already sync.
 - `open_recast` and `close_recast` control the second press; clients are told. `recast_in_stasis(key)` lets it work while the Voyager's own ability holds it in stasis.
+- The flag `kit_recast` gives an ability of a built-in kind a second press that the kit's `recast` runs.
+- `cast_done(a, point)` hears of every cast of its own after it went off, built-in kinds too: add to a dash or a field here. `move_ordered(to)` hears a move order.
+- `c.bend_dash(point)` turns the rest of a dash toward `point`.
+- `cast_shown(key)` runs on the player's own client when a cast is drawn before the server answered.
 - `casts_in_dash(key)` returning true lets that key be cast in the middle of a dash, which goes on.
 - `shot_hit(shot, target)` hears of each enemy one of its skillshots hits, and of a wall (target null) when the ability has the `stops_at_walls` flag.
 - `set_marks(target, kind, n, full, seconds)` and `marks_on(target, kind)` put its own marks on another unit. `kind` is a row in `MarkFx.KINDS`, which draws them for both teams, online too.
@@ -78,6 +82,7 @@ One Voyager with two sets of abilities (`hoo_ahn_kit.gd` on the branch `voyager/
 
 - Put the second form's ability in the first one's `form_variant`, with its own `form_label` ("Cannon"). Both share the key and the ranks. The tooltip shows both, and talents reach the second one as `CQ`, `CE` and `CR`, which are also its keys in `visuals/fx_catalog.gd` and its icon and sound names (`hoo_ahn_cq.png`).
 - `second_form()` says which form is out. Call `swap_form()` when its answer changes. Each form keeps its own cooldowns; `splits_cooldown(key)` returning false makes both share one.
+- `reach_bonus()` and `sight_bonus()` add meters to its attack range and its sight.
 - `form_text()` names the form over the ability bar.
 - `form_attack_range` in `data/<id>.tres` is the second form's attack range.
 - `tune(a)` has the last word on an ability in its slot, after ranks and talents. Call `c._refresh_ability(key)` when its answer changes.
@@ -138,6 +143,7 @@ z.place(c, point, 8.0)
 - `host` makes it move with a unit.
 - `solid = true` (set in `_init`) with `walk_circles()` blocks walking for everyone, like a Blast Wall. Shots and dashes pass.
 - `use_text(champ)` offers something on the interact key (G) and is the prompt, `use(champ)` does it, and `bot(ai)` lets every bot decide about it.
+- `set_veil(sight)` before `place` hides every Voyager inside from everyone outside, and those inside see only `sight` meters. The cloud itself stays in sight.
 - `throws_off(by, target)` returning true makes a basic attack miss. It is asked as the attack is fired. Check the attacker, the target and the distance, and call the kit's `moment` so players see the miss.
 - `stops_shot(from, to, damage, attack)` returning true stops an enemy skillshot or basic attack crossing it, like a wall that isn't there to walk into. It also runs on clients, for the picture of the shot, so change nothing when `visual_only`.
 - `saves(u, killer)` returning true keeps `u` alive at 1 health when a hit would knock it out.
@@ -155,7 +161,7 @@ Enemies can break a `KitProp` (`abilities/kits/kit_prop.gd`) with basic attacks,
 
 ## Bots
 
-`bot(ai, hp_ratio)` is asked before the usual ability code. Return true after casting. `ai.enemy`, `ai._enemy_valid()` and `ai._predict(seconds)` give the target. `bot_support(ai)` is for heals, shields and saves: it is asked at the pace bots help each other, also while they retreat. `bot_urgent(ai)` runs before anything else, also while `move_locked()`: use it to let go early or steer.
+`bot(ai, hp_ratio)` is asked before the usual ability code. Return true after casting. `ai.enemy`, `ai._enemy_valid()` and `ai._predict(seconds)` give the target. `bot_support(ai)` is for heals, shields and saves: it is asked at the pace bots help each other, also while they retreat. `bot_urgent(ai)` runs before anything else, also while `move_locked()`: use it to let go early or steer. While `bot_hurry()` returns true it is asked every frame.
 `bot_keeps(ai, key)` keeps a built-in ability (a dash, a skillshot) for later when the usual code is about to cast it.
 
 ## Checks To Write
