@@ -151,6 +151,7 @@ void fragment() {
 	col = mix(col, hull_col * (0.98 + 0.2 * (g1.r - 0.5)) * mix(0.78, 1.08, smoothstep(0.0, 2.6, d.w + g1.r)), pad * 0.85);
 	col *= 1.0 - 0.6 * aa_line(abs(d.w - 3.3), 0.07);
 
+	float worn = surf(SURF_PLATE, p, 5.0, floor((p.x + p.y) * 0.2946) * 0.37, dx, dy).z * 2.0;
 	// Each jungle has its own growth: `growth_a` above the middle lane and
 	// `growth_b` below it, thickest in the lee of the walls.
 	float on_deck = aa_step(0.5, d.z);
@@ -203,6 +204,7 @@ void fragment() {
 	float along = (p.x + p.y) * 0.70710678;
 	float joint = abs(fract(along / 2.4) - 0.5) * 2.4;
 	vec3 coping = hull_col * (1.28 + 0.22 * hash(vec2(floor(along / 2.4), sign(side))) + 0.25 * (g1.r - 0.5));
+	coping *= mix(1.0, worn, 1.2);
 	coping *= 1.0 - 0.65 * aa_line(1.2 - joint, 0.05);
 	col = mix(col, coping, bank);
 	col *= 1.0 - 0.75 * aa_line(abs(rd - 1.27), 0.06);
@@ -371,6 +373,7 @@ uniform float river_len = 100.0;
 uniform float half_width = 5.0;
 uniform float depth = 0.32;
 varying vec3 world_pos;
+#SURF
 #PRIME
 #AA
 
@@ -395,11 +398,21 @@ void fragment() {
 	vec4 low = texture(grain, vec2(b.x * 0.01 - t * 0.004, b.y * 0.035 + 0.6));
 	float middle = 1.0 - smoothstep(0.0, half_width, abs(s.y));
 
+	// The bed: cracked rock two meters down, seen dimly through the current,
+	// with light in its veins.
+	vec2 bed_at = l + step_l * (depth + 2.0) + (vec2(near.g, fast.g) - 0.5) * 0.12;
+	vec4 rock = surf_along(SURF_ROCK, bed_at, 8.0, 0.23, dFdx(l), dFdy(l));
 	vec3 col = mix(deep_col, flow_col, 0.04 + 0.26 * low.r);
 	col *= 1.0 - 0.38 * middle;
+	col *= mix(1.0, rock.z * 2.0, 0.42);
+	col += flow_col * rock.w * 0.16;
 	col = mix(col, flow_col, 0.17 * smoothstep(0.3, 0.75, near.r));
 	float thread = smoothstep(0.7, 0.98, fast.b) * smoothstep(0.35, 0.8, near.r) * smoothstep(0.35, 0.75, fast.r);
 	col += flow_col * thread * 0.3;
+	// Long torn strands riding the surface.
+	vec2 ride = vec2(s.x - t * 0.55, s.y + (near.g - 0.5) * 0.5);
+	float strand = surf_along(SURF_ROAD, ride, 9.0, 0.61, dFdx(l), dFdy(l)).z - 0.5;
+	col += flow_col * clamp(strand * 1.2, -0.08, 0.2) * (0.55 + 0.45 * fast.r);
 	// Broken foam of light along both banks.
 	float shore = half_width - abs(s.y);
 	float foam = (1.0 - smoothstep(0.05, 0.5 + 0.35 * near.r, shore)) * smoothstep(0.25, 0.7, fast.r + 0.15);
