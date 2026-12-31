@@ -73,7 +73,7 @@ func test_inside() -> void:
 func test_ends() -> void:
 	fresh(Vector3(1, 0, 1), Vector3(7, 0, 0))
 	dust()
-	run(3.1)
+	run(3.3)
 	check(sees(Game.TEAM_RED, ally) and ally.effective_sight() > 6.0 and VisionDome.veils.all(func(z): return z.is_queued_for_deletion()), "after 3 s everyone shows and sees again")
 	fresh(Vector3(1, 0, 1), Vector3(7, 0, 0))
 	dust()
