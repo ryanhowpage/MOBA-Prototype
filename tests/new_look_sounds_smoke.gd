@@ -35,6 +35,7 @@ func _start() -> void:
 	Audio.cull_distance = INF
 	Audio.played.connect(func(s: String) -> void: _heard.append(s))
 	_takes()
+	await _hits()
 	await _landings()
 	await _impacts()
 	_falls()
@@ -56,7 +57,16 @@ func _takes() -> void:
 		repeats += int(s == last)
 		seen[s] = true
 		last = s
-	_check(seen.size() == 3 and repeats == 0, "an attack rotates its three takes without repeats (%d takes, %d repeats)" % [seen.size(), repeats])
+	_check(seen.size() == 5 and repeats == 0, "an attack rotates its five takes without repeats (%d takes, %d repeats)" % [seen.size(), repeats])
+	var recent := []
+	var soon := 0
+	for i in 60:
+		var s := Audio.take_of("minions/melee_hit")
+		soon += int(recent.has(s))
+		recent = (recent + [s]).slice(-2)
+	_check(soon == 0, "with many takes none comes back within two plays (%d)" % soon)
+	for name in ["last_hit_coin", "ui_click"]:
+		_check(Audio.take_of(name) != Audio.take_of(name), "%s has more than one take" % name)
 	# Voyagers that switch attacks (Zerus, Strafe, Sharkbite) play their
 	# champions/ files, so a new attacks/ file of theirs would never be heard.
 	for f in DirAccess.get_files_at("res://entities/models"):
@@ -65,6 +75,37 @@ func _takes() -> void:
 			_check(not Audio.ATTACK_VARIANTS.any(func(v) -> bool: return Audio._sfx("champions/%s_%s" % [id, v]) != null), "%s's new attack sound is the one that plays" % id)
 	_check(Audio.take_of("champions/no_such_sound") == null, "a missing sound has no takes")
 	_check(Audio.take_of("champions/ballast_q") != null, "an older sound with one take still plays")
+
+
+## A body sounds like what it is made of when it is hit, offline and online.
+func _hits() -> void:
+	for id in Audio.BODY_HITS:
+		_check(ResourceLoader.exists("res://data/%s.tres" % id) and Audio._sfx("hits/" + Audio.BODY_HITS[id]) != null, "%s's body has a sound (%s)" % [id, Audio.BODY_HITS[id]])
+	var foe = _enemy()
+	var was = foe.data
+	for row in [["rime", "hits/ice"], ["bulkhead", "hits/hull"], ["vesper", ""]]:
+		foe.data = load("res://data/%s.tres" % row[0])
+		var want: Array = ["hit_champion"] + ([row[1]] if row[1] != "" else [])
+		_heard.clear()
+		Audio._on_fx("hit", foe, foe.global_position, {})
+		_check(_heard == want, "hitting %s offline %s" % [row[0], _heard])
+		_heard.clear()
+		Audio.play_net_event({"e": "hit_champion", "unit": foe, "x": foe.global_position.x, "z": foe.global_position.z})
+		_check(_heard == want, "and online %s" % [_heard])
+		await _wait(0.6)
+	foe.data = was
+	for kind in ["melee", "caster", "cannon"]:
+		var m := Minion.new()
+		m.kind = kind
+		_check(Audio.hit_sound(m) == "minions/%s_hit" % kind, "a %s minion has its own hit" % kind)
+		m.free()
+	var w := SiegeWalker.new()
+	_check(Audio.hit_sound(w) == "minions/walker_hit", "and so has the Siege Walker")
+	w.free()
+	_check(Audio.hit_sound(null) == "hit", "a target already gone falls back to the plain hit")
+	_heard.clear()
+	Audio.play_net_event({"e": "hit_champion", "unit": null, "x": foe.global_position.x, "z": foe.global_position.z})
+	_check(_heard == ["hit_champion"], "online, a Voyager already gone still sounds like a Voyager %s" % [_heard])
 
 
 func _landings() -> void:

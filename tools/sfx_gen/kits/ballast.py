@@ -24,9 +24,10 @@ def weight(r, f=300):
 
 @sound("attacks/ballast", "attack", 3)
 def attack(r):
-    # The frame's fist lands and the load on his back knocks once.
-    fist = mix(thump(0.32, 145, 46, 0.1) * 1.2, strike(r, "plate", 205, 0.3, 0.6, 0.35) * 0.7, smack(r, 0.05, 350, 4000, 0.011) * 0.7)
-    return room(r, mix(whoosh(r, 0.17, 110, 520, 0.8, 0.9, 0.8) * 0.7, at(fist, 0.035), at(box(r, 92 * r.uniform(0.95, 1.06), 0.4, 0.5, 0.4), 0.075) * 0.45), "deck")
+    # The frame's fist lands dull, and the freight in the hollow box slides and knocks after it.
+    fist = mix(thump(0.3, 120, 40, 0.09) * 1.0, lp(smack(r, 0.05, 250, 2200, 0.014), 1800) * 0.8)
+    freight = mix(*[at(strike(r, "wood", r.uniform(230, 480), 0.1, 0.6, 1.4), t) for t in (0.0, r.uniform(0.06, 0.08), r.uniform(0.12, 0.16))])
+    return room(r, mix(whoosh(r, 0.17, 110, 520, 0.8, 0.9, 0.8) * 0.7, at(fist, 0.035), at(box(r, 84 * r.uniform(0.93, 1.08), 0.42, 0.8, 0.5), 0.05) * 0.7, at(freight, 0.09) * 0.8), "deck")
 
 
 @sound("champions/ballast_q")

@@ -532,6 +532,30 @@ def balance(x, most=5.0):
     return y
 
 
+def vary(r, x, i=1):
+    """`x` as another take of the same thing: a little faster or slower (every
+    second take the other way), brighter or duller, with another part of the
+    body speaking up. Timing moves by 5% at most, so it still fits the move."""
+    rate = 1 + (1 if i % 2 else -1) * r.uniform(0.02, 0.05)
+    n = max(2, int(len(x) / rate))
+    y = np.interp(np.arange(n) * rate, np.arange(len(x)), x)
+    # Ordinary one-way filters: an FFT curve here would ring before the hit
+    # and wrap the ringing round to the end of the file.
+    bright = r.uniform(-1, 1)
+    low = lp(y, 900, 1)
+    y = low * 10 ** (-3 * bright / 20) + (y - low) * 10 ** (3 * bright / 20)
+    for lo, hi in ((200, 600), (800, 2300), (2700, 7000)):
+        y = _peak(y, r.uniform(lo, hi), r.uniform(-5, 5))
+    return y
+
+
+def _peak(x, f, db, q=1.4):
+    """One band of an equalizer: `db` more or less around `f`."""
+    a, w = 10 ** (db / 40), 2 * math.pi * f / SR
+    k = math.sin(w) / (2 * q)
+    return lfilter([1 + k * a, -2 * math.cos(w), 1 - k * a], [1 + k / a, -2 * math.cos(w), 1 - k / a], x)
+
+
 def master(x, lufs=-12.0, top=11000, silent_tail=0.0):
     """The last step for every sound: no rumble below hearing, no shrill top,
     the same loudness as every other sound of its kind."""

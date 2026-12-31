@@ -23,7 +23,7 @@ def shadow(r, d, f=300, amp=None):
 
 @sound("attacks/umbra", "attack", 3)
 def attack(r):
-    return room(r, mix(whoosh(r, 0.12, 180, 800, 0.7) * 0.6, at(mix(strike(r, "stone", 210, 0.2, 0.7, 1.6), thud(0.26, 150, 54, 0.07) * 1.1, smack(r, 0.05, 300, 2800, 0.012), shadow(r, 0.24, 420) * 0.6, gong(r, 110, 0.35, 0.15) * 0.4), 0.03)), "deck")
+    return room(r, mix(whoosh(r, 0.12, 180, 800, 0.7) * 0.6, at(mix(thud(0.26, 130, 46, 0.07) * 0.9, lp(smack(r, 0.05, 200, 1600, 0.014), 1500) * 0.6, shadow(r, 0.34, 300) * 1.0, gong(r, 110 * r.uniform(0.97, 1.03), 0.6, 0.35) * 1.1), 0.03)), "deck")
 
 
 @sound("champions/umbra_q")
