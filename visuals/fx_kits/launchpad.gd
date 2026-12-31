@@ -140,7 +140,7 @@ func bed(node: Node3D, _half: float, far: float, secs: float, _rec: Dictionary) 
 			var odd := RiseFx.odd(row * 11 + i * 3)
 			tongues.append([Vector3((i - 1) * 0.5 + (odd - 0.5) * 0.15, 0, far * (row + 0.5) / 9.0 + (odd - 0.5) * 0.3) - mid,
 				0.5 + 0.2 * odd, 0.5 + 0.4 * RiseFx.odd(row + i * 7), 0.0])
-	FlameFx.light(node, FIRE, tongues, secs, Vector2(0.75, far * 0.5)).position = mid
+	FlameFx.light(node, FIRE, tongues, secs * 1.35, Vector2(0.75, far * 0.5)).position = mid
 
 
 ## The same floor, every half second. `burns` when it hurts (Hot Trench).
