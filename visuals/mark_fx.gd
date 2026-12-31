@@ -30,6 +30,8 @@ const KINDS := {
 	# Items on an enemy: Hullbreaker Lance, Fracture Emitter, Hairtrigger Carbine.
 	"split": {"src": "", "ring": true, "low": Color("4A3F3A"), "high": Color("B59A86"), "hot": Color("FF9A2E")},
 	"fault": {"src": "", "ring": true, "low": Color("3A2468"), "high": Color("9C7BEA"), "hot": Color("D9B8FF")},
+	# Rivets driven into an enemy: at three, the next dash nails it down.
+	"driven": {"src": "rivet", "ring": true, "low": Color("4B4F58"), "high": Color("C9C4B0"), "hot": Color("F2701E")},
 	"overlay": {"src": "", "ring": true, "low": Color("4A4636"), "high": Color("E8DDB0"), "hot": Color("FFE45C")},
 	# Signs of what the unit suffers.
 	"dead_air": {"src": "hush", "sign": "nosignal", "side": 1, "fx": "hush:W_mark", "brief": true},
@@ -442,6 +444,12 @@ class MarkSet extends Node3D:
 						t.origin.y = 0.40 * t.basis.y.length()
 						spikes.append([t, i])
 				_layer("spike", spikes, {"glow": 1.5, "rim": 0.2})
+			"driven":
+				# Hot rivets as long as a forearm, leaning in on it from the deck.
+				var studs := []
+				for i in full:
+					studs.append([_stand(TAU * (i + 0.5) / full, 1.0, Vector3(0.62, 1.35, 0.62), -0.45), i])
+				_layer("stud", studs, {"glow": 1.6, "rim": 0.1})
 			"overlay":
 				# A target box standing round it: its enemies hit it harder.
 				var corners := []
