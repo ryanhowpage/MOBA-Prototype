@@ -495,9 +495,21 @@ func _blend_swing() -> void:
 
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
+	if hold == "collapsed" and _kit_holds and hold_w == 1.0 and not dying and not _collapse_base.is_empty():
+		# Down in Mass Reboot: keep the exact pose, props and loose parts
+		# included, until it lets go.
+		act_t += delta
+		hold_t += delta
+		cast_pulse = 0.0
+		attack_kick = 0.0
+		windup_blend = 0.0
+		return
+	var previous_hold := hold_w
 	time += delta
 	if dying and not _death_restore.is_empty():
 		_undo_death_blend()
+	if not _collapse_base.is_empty():
+		_undo_collapse()
 	if gun_aim != null:
 		gun_aim.undo()
 	if sculpted != null:
@@ -544,6 +556,9 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		cast_pulse = 0.0
 		attack_kick = 0.0
 		windup_blend = 0.0
+	if hold == "collapsed" and not dying:
+		# Reboot gets a slower descent and a 0.4 s rise.
+		hold_w = move_toward(previous_hold, hold_w, delta * 2.5)
 	var kick := attack_kick
 	_preview_hit = (is_winding and _swing_weight > 0.0) or _contact_hold > 0.0
 	if _preview_hit:
@@ -568,6 +583,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
 		_death_extra(death_t)
 		position.y += _floor_lift(death_t)
+	if time > 0.0 and not dying and hold == "collapsed" and hold_w > 0.0:
+		_collapse_pose(hold_w)
 	fit_robe()
 	if dying and not _death_from.is_empty():
 		_blend_death()
@@ -579,6 +596,45 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		gun_shots.update(delta, winding_up)
 	if fx != null:
 		fx.update(delta)
+
+
+## Mass Reboot is reversible. Save only the pivots it touches, after
+## normal animation, so an interrupted rescue can also lead into real death.
+var _collapse_base: Dictionary = {}
+
+
+func _undo_collapse() -> void:
+	for n in _collapse_base:
+		if is_instance_valid(n):
+			n.transform = _collapse_base[n]
+	_collapse_base.clear()
+
+
+func _collapse_pose(weight: float) -> void:
+	var drop := ease01(weight / 0.82)
+	var fold := ease01((weight - 0.18) / 0.82)
+	if hips == null or torso == null or leg_l == null or leg_r == null:
+		# An unjointed hull settles on its belly and noses down.
+		var body := motion_body if motion_body != null else self
+		_collapse_base[body] = body.transform
+		body.position.y -= clampf(body.position.y - 0.54, 0.12, 0.75) * drop
+		body.rotation.x += 0.48 * fold
+		body.rotation.z -= 0.32 * fold
+		return
+	_collapse_base[hips] = hips.transform
+	_collapse_base[torso] = torso.transform
+	_collapse_base[leg_l] = leg_l.transform
+	_collapse_base[leg_r] = leg_r.transform
+	# Let the knees go first. The shoulders carry both arms and any
+	# attached equipment together, with the chin following last.
+	hips.position = hips.position.lerp(Vector3(0, hip_height * 0.4, 0), drop)
+	var bend := sqrt(drop)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-1.22, 0, 0.36), bend)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-1.19, 0, -0.45), bend)
+	torso.rotation = torso.rotation.lerp(Vector3(0.94, -0.12, 0.21), fold)
+	if head != null:
+		_collapse_base[head] = head.transform
+		head.rotation = head.rotation.lerp(Vector3(0.48, 0, -0.13), ease01((weight - 0.4) / 0.6))
 
 
 ## Whether it is recalling now, with `left` of `total` seconds to go. Called by
@@ -652,7 +708,7 @@ var _death_restore = {}
 # Save local joints, before reset_gait and the action resets. Kept props
 # get their elbow bend again in sync(), so start with the unbent pose.
 func _capture_death_pose() -> void:
-	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0:
+	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0 and _collapse_base.is_empty():
 		return
 	if sculpted != null:
 		sculpted.unbend()
@@ -706,6 +762,7 @@ func on_death() -> void:
 	if dying:
 		return
 	_capture_death_pose()
+	_undo_collapse()
 	dying = true
 	act = ""
 	act_t = INF

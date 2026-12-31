@@ -143,18 +143,10 @@ func _pose(_delta: float) -> void:
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Brace against the line. The victim can trigger the haul much later.
+			# Cast the hook with the free hand. A miss never sets the feet.
 			if time > 0.0:
-				var brace := ease01(t / 0.19) * (1.0 - ease01((t - 0.77) / 0.23))
-				var strain := ease01((t - 0.16) / 0.62)
-				hips.position.y -= 0.052 * brace
-				leg_l.rotation.x -= 0.29 * brace
-				leg_r.rotation.x += 0.32 * brace
-				torso.rotation.x += (0.24 - 0.17 * strain) * brace
-				head.rotation.x -= 0.13 * brace
-				_arm(arm_r, Vector3(-1.67 + 0.19 * strain, 0, -0.16), brace)
-				spos = spos.lerp(Vector3(0.41, hips.position.y + 0.08, 0.76 - 0.1 * strain), brace)
-				srot.y += 0.42 * brace
+				var throw_w := ease01(t / 0.19) * (1.0 - ease01((t - 0.22) / 0.38))
+				_arm(arm_r, Vector3(-1.69, 0, -0.34), throw_w)
 		"W":
 			# Hard-Light Barrier: the shield swung out wide to the left.
 			var swing := ease01(t / 0.29)
@@ -197,8 +189,22 @@ func _pose(_delta: float) -> void:
 				var grip := shoulder + Vector3(0.38, -0.31, 0.24)
 				srot.y = lerpf(srot.y, 1.09, mark)
 				spos = spos.lerp(grip - Basis.from_euler(srot) * GRIP, mark)
+	# Only contact loads the line, including after the cast pulse ends.
+	var line_free := time > 0.0 and not dying and (cast_pulse <= 0.0 or cast_key == "Q")
+	var bracing := line_free and act == "hooked" and act_t < 0.4
+	if bracing:
+		var brace := ease01(act_t / 0.075) * (1.0 - ease01((act_t - 0.29) / 0.11))
+		var strain := ease01((act_t - 0.07) / 0.25)
+		hips.position.y -= 0.052 * brace
+		leg_l.rotation.x -= 0.29 * brace
+		leg_r.rotation.x += 0.32 * brace
+		torso.rotation.x += (0.24 - 0.17 * strain) * brace
+		head.rotation.x -= 0.13 * brace
+		_arm(arm_r, Vector3(-1.67 + 0.19 * strain, 0, -0.16), brace)
+		spos = spos.lerp(Vector3(0.41, hips.position.y + 0.08, 0.76 - 0.1 * strain), brace)
+		srot.y += 0.42 * brace
 	# A late yank must work even after the cast pulse has expired.
-	var hauling := time > 0.0 and not dying and act == "yank" and act_t < 0.35 and (cast_pulse <= 0.0 or cast_key == "Q")
+	var hauling := line_free and act == "yank" and act_t < 0.35
 	if hauling:
 		var load := ease01(act_t / 0.065) * (1.0 - ease01((act_t - 0.21) / 0.14))
 		var pull := ease01((act_t - 0.055) / 0.14)
@@ -221,7 +227,7 @@ func _pose(_delta: float) -> void:
 	if ext * sy > spos.y - 0.06:
 		sy = maxf(1.0, (spos.y - 0.06) / ext)
 	_light.scale = Vector3(s, sy, 1)
-	if cast_pulse > 0.0 or hauling:
+	if cast_pulse > 0.0 or bracing or hauling:
 		_feet_on_floor()
 	_hold()
 
