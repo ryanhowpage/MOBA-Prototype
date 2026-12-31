@@ -136,7 +136,10 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if not Game.presentation or _range_ring == null:
 		return
+	var before := _ring_shown
 	_ring_shown = move_toward(_ring_shown, 1.0 if wants_range_ring() else 0.0, delta / RING_FADE_TIME)
+	if _ring_shown == before and _range_ring.visible == (_ring_shown > 0.0):
+		return
 	_range_ring.visible = _ring_shown > 0.0
 	_range_ring.transparency = 1.0 - _ring_shown
 

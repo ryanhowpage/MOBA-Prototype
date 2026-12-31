@@ -116,6 +116,58 @@ func _run() -> void:
 	_check(anim._dying > 0.0, "a death out of view still plays and ends")
 	m.queue_free()
 
+	print("\n== Structures, wards, bars and signs")
+	var tower: Tower = Game.towers.filter(func(u): return u.team == Game.TEAM_BLUE and TowerAnim.of(u) != null)[0]
+	var spot := tower.global_position
+	var tower_anim := TowerAnim.of(tower)
+	tower.puppet = true
+	tower.global_position = Vector3(3, 0, 3)
+	await _frames(2)
+	tower.global_position = _far
+	await _frames(2)
+	tower_anim._crown.rotation.y = 1.234
+	tower.hp = tower.max_hp * 0.5
+	var bar := tower._bar_ratio
+	await _frames(4)
+	_check(is_equal_approx(tower_anim._crown.rotation.y, 1.234) and tower_anim._missed > 0.0, "a tower out of view stands still")
+	_check(tower._bar_ratio == bar and bar > 0.9, "its health bar waits too")
+	var t := tower_anim._t
+	var missed := tower_anim._missed
+	tower.global_position = Vector3(3, 0, 3)
+	await _frames(2)
+	_check(tower_anim._missed == 0.0 and tower_anim._t > t + missed and not is_equal_approx(tower_anim._crown.rotation.y, 1.234), "in view it moves again, as if it had never stopped")
+	_check(is_equal_approx(tower._bar_ratio, 0.5), "and its health bar is right")
+	tower.global_position = spot
+	var gate: Unit = Game.units.filter(func(u): return StructureAnim.on(u.get_node_or_null("Model")) != null and u.is_structure)[0]
+	spot = gate.global_position
+	var gate_anim := StructureAnim.on(gate.get_node("Model"))
+	gate.puppet = true
+	gate.global_position = _far
+	await _frames(2)
+	gate.hp = gate.max_hp * 0.5
+	gate_anim._missed = 5.0
+	gate.global_position = Vector3(3, 0, 3)
+	await _frames(2)
+	_check(gate_anim._missed == 0.0 and gate_anim.flinch == 0.0, "a hit out of view makes nothing flinch later")
+	gate.hp = gate.max_hp * 0.4
+	await _frames(2)
+	_check(gate_anim.flinch > 0.0, "a hit in view does")
+	gate.global_position = spot
+	var signed := _monster(_far)
+	var signs := StatusFx.for_unit(signed)
+	signed.add_child(signs)
+	signed.slow_pct = 0.5
+	signed.slow_time = 60.0
+	await get_tree().create_timer(0.3).timeout
+	_check(signs._on.is_empty(), "a monster out of view gets no status signs")
+	# The mouse rests in a corner here, so the camera has drifted.
+	await _look_at(Vector3.ZERO)
+	signed.global_position = Vector3(2, 0, 2)
+	await get_tree().create_timer(0.12).timeout
+	await _look_at(Vector3.ZERO)
+	_check(signs._on.has("slow"), "in view it does")
+	signed.queue_free()
+
 	print("\n== Turning parts")
 	var rig := NpcModels.Rig.new()
 	var wheel := Node3D.new()

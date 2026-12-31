@@ -23,6 +23,7 @@ var _ring: Node3D
 var _orb: Node3D
 var _wind := 0.0            ## 0 to 1 while a shot winds up.
 var _strike := 0.0          ## 1 when a shot fires, down to 0.
+var _missed := 0.0          ## Seconds it rested out of the camera's view (Offstage).
 var _t := randf() * 10.0    ## Model time, so towers don't idle in step.
 
 
@@ -55,8 +56,14 @@ func strike() -> void:
 
 
 func _process(delta: float) -> void:
+	var model := get_parent() as Node3D
+	if Offstage.away(model.global_position) and Offstage.in_match(self):
+		_missed += delta
+		return
+	delta += _missed
+	_missed = 0.0
 	_t += delta
-	var u = get_parent().get_parent()
+	var u = model.get_parent()
 	var winding: bool = u is Unit and u.alive and u.is_winding_up()
 	_wind = move_toward(_wind, 1.0 if winding else 0.0, delta / WIND_TIME)
 	_strike = maxf(0.0, _strike - delta / STRIKE_TIME)
