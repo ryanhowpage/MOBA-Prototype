@@ -31,6 +31,7 @@ script = ExtResource("2_abil")
 key = "W"
 display_name = "Forge Ward"
 kind = "kit"
+radius = 0.0
 kit_nums = {"ward_radius": 2.5, "throw": 3.0, "throw_speed": 14.0, "throw_damage": [40.0, 60.0, 80.0, 100.0], "throw_nrg": 0.25, "bot_range": 8.0}
 kit_text = "Wards the ally nearest the cursor within {cast_range} m (or you) for {duration} s with a shield of {damage} (+{ap_ratio%} NRG). The first enemy Voyager who dashes or blinks to within {ward_radius} m of them is thrown {throw} m back and takes {throw_damage} (+{throw_nrg%} NRG) energy damage."
 cooldown = 13.0

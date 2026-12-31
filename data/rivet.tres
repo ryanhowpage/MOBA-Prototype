@@ -50,6 +50,7 @@ script = ExtResource("2_abil")
 key = "E"
 display_name = "Overtime"
 kind = "kit"
+radius = 0.0
 kit_flags = PackedStringArray("looks_haste")
 kit_nums = {
 "break_after": 5.0,

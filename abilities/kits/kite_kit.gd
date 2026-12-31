@@ -162,7 +162,10 @@ func bot(ai, _hp_ratio: float) -> bool:
 func _bot_recall(ai) -> void:
 	if c._recast_until.get("Q", 0.0) <= Game.match_time or not c.can_cast("Q"):
 		return
-	var z: Drone = hovering()[0]
+	var out := hovering()
+	if out.is_empty():
+		return
+	var z: Drone = out[0]
 	for e in ai._visible_enemies():
 		if e.is_structure or e.is_ward or not (e.is_champion or z.left < 0.5):
 			continue

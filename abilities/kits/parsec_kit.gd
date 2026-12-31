@@ -99,7 +99,7 @@ func bot_urgent(ai) -> bool:
 	if rest < 1.0:
 		return false
 	var at: Vector3 = ai._predict(rest / maxf(c._dash_speed, 1.0))
-	if AbilityRunner._seg_dist(c.global_position, c._dash_target, at) <= 1.5 or Game.flat_dist(c.global_position, at) > rest + c.abilities["Q"].radius:
+	if AbilityRunner._seg_dist(c.global_position, c._dash_target, at) <= 0.9 or Game.flat_dist(c.global_position, at) > rest + c.abilities["Q"].radius:
 		return false
 	return c.cast("E", at)
 

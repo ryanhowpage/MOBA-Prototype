@@ -26,6 +26,7 @@ script = ExtResource("2_abil")
 key = "W"
 display_name = "Dense"
 kind = "kit"
+radius = 0.0
 kit_flags = PackedStringArray("looks_fortify")
 kit_nums = {
 "max_pieces": 6,

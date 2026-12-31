@@ -352,6 +352,10 @@ func test_bot() -> void:
 	check(c.kit._bot_run_up(ai, 1.0) and c.move_target != null, "and walks at them from far out")
 	c.kit._set_momentum(0.7)
 	check(not c.kit.bot_keeps(ai, "Q"), "at 60% it charges")
+	c.kit._set_momentum(0.0)
+	ai.enemy = null
+	check(c.kit.bot_keeps(ai, "Q") == false, "it can be asked with nobody to fight")
+	ai.enemy = foe
 	fresh(Vector3(6, 0, 0))
 	check(not c.kit._bot_breach(ai, 1.0), "no Hull Breach with no friends near the end")
 	put(ally, Vector3(11, 0, 3))
