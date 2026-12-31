@@ -16,6 +16,11 @@ func is_visible_to(team: int, u) -> bool:
 
 var reveal_all_until := [0.0, 0.0, 0.0]
 
+## sight_sources() for point_seen, which the camps ask several times a frame:
+## listed once a frame for each team, or again when a unit came or went.
+var _sources := {}
+var _sources_for := Vector2i(-1, -1)  ## Process frame, units in the match.
+
 
 func point_seen(team: int, pos: Vector2, radius := 0.0) -> bool:
 	if team < 0:
@@ -29,12 +34,24 @@ func point_seen(team: int, pos: Vector2, radius := 0.0) -> bool:
 	var cloud := blockers.cloud_at(pos)
 	if cloud == -1 and PrismKoiCamp.beacon_sees(team, pos):
 		return true
-	for source in sight_sources(team):
+	for source in _frame_sources(team):
+		if not is_instance_valid(source) or not source.alive:
+			continue
 		var origin := Vector2(source.global_position.x, source.global_position.z)
 		if origin.distance_to(pos) <= source.effective_sight() + radius and Vision.clear_line(blockers,
 				origin, source.radius, source.is_structure, source.true_sight, blockers.cloud_at(origin), pos, radius, cloud):
 			return true
 	return false
+
+
+func _frame_sources(team: int) -> Array:
+	var now := Vector2i(Engine.get_process_frames(), Game.units.size())
+	if now != _sources_for:
+		_sources_for = now
+		_sources.clear()
+	if not _sources.has(team):
+		_sources[team] = sight_sources(team)
+	return _sources[team]
 
 
 ## Units on `team` that currently reveal the fog (for drawing it).
