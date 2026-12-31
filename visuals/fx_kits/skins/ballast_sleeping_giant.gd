@@ -149,6 +149,16 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 	Wild.fall(zone, Wild.leaf_mesh("amber" if f == 1 else "green"), 10, r * 0.6, 2.3, last, 0.22, 0.2, from)
 
 
+## A field stone with turf round its foot, where Ballast leaves a crate.
+func crate_model() -> Node3D:
+	var out := Node3D.new()
+	AbilityFx._mesh(out, W.boulder(), PropFx._mat({}), Vector3.ZERO, Vector3.ZERO).transform = Transform3D(Basis.from_scale(Vector3(0.95, 1.05, 0.95)), Vector3.ZERO)
+	for i in 5:
+		var turn := Basis(Vector3.UP, TAU * i / 5.0)
+		AbilityFx._mesh(out, W.turf(i % 2 == 0), PropFx._mat({}), Vector3.ZERO, Vector3.ZERO).transform = Transform3D(turn * Basis(Vector3.RIGHT, 0.35) * Basis.from_scale(Vector3.ONE * 0.5), turn * Vector3(0, 0, 0.42))
+	return out
+
+
 ## The wall he walks behind while the shield holds.
 func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	if rec.ground != "hull_plates":

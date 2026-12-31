@@ -86,5 +86,5 @@ func bot(ai, _hp_ratio: float) -> bool:
 
 
 ## Otherwise it waits for the cracks.
-func bot_holds(key: String, ai) -> bool:
+func bot_keeps(ai, key: String) -> bool:
 	return key == "E" and is_instance_valid(ai.enemy) and ai.enemy.is_champion

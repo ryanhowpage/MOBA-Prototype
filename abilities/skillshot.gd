@@ -169,6 +169,10 @@ func _process(delta: float) -> void:
 		Construct.spark_at(global_position, Game.team_color(team))
 		_stop_flight()
 		return
+	if not KitZone.active.is_empty() and KitZone.shot_stopped(team, before, global_position, damage, visual_only):
+		Construct.spark_at(global_position, Game.team_color(team))
+		_stop_flight()
+		return
 	# An enemy Oort's orbiting shard stops it (and breaks).
 	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
 		_stop_flight()

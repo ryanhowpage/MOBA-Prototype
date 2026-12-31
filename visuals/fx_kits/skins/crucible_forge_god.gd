@@ -66,18 +66,34 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_drops(root, 6, Vector3(0, 1.0 * sc, 0), 1.4, 2.4)
 
 
-## Ladle Sweep: gold rolls out to the edge, the cracks fill with it, and later
-## on iron stands up in its wake.
-func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
+func metal() -> Array:
+	return GOLD
+
+
+## Ladle Sweep: iron blocks hold the gold in, more of them with each form, and
+## later on the deck cracks along the middle.
+func strip_dress(z: CrucibleKit.Strip, rec: Dictionary, life: float) -> void:
 	var f := E.form(rec)
-	var r: float = area.radius
-	_wave(root, r * 0.28, r * 0.78, 0.8 + 0.1 * f, 0.85)
-	E.ring_out(root, GOLD, r, f, 0.55, 0.3, 0.05)
+	_blocks(z, strip_row(z, 2 + f, Vector3(0.55, 0.3 + 0.1 * f, 0.3)), maxf(life - 0.1, 0.2))
+	E.sparks(z, SPARK, z.dir * z.length() * 0.5 + Vector3(0, 0.3, 0), 10 + 5 * f, 5.0)
 	if f > 1:
-		FireRock.crack(root, E.star(7 + 2 * f, r * 0.2, r * 0.8, 0.08), 0.8, 0.18, GOLD)
-	if f > 2:
-		_blocks(root, RiseFx.ring(11, r * 0.72, Vector3(0.6, 0.6, 0.55), 0.55, 0.10), 0.8)
-	E.sparks(root, SPARK, Vector3(0, 0.4, 0), 10 + 5 * f, 5.0)
+		var side := Vector3(z.dir.z, 0, -z.dir.x)
+		var lines := []
+		for i in 2 * f:
+			var from := z.dir * z.length() * (i + 0.5) / (2.0 * f)
+			lines.append([from, from + side * (1.0 if i % 2 == 0 else -1.0) * z.radius * 1.5, 0.04 * i])
+		FireRock.crack(z, lines, maxf(life - 0.2, 0.3), 0.14, GOLD)
+
+
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	super.moment(what, ev, u, target, root, rec)
+	E.ring_out(root, GOLD, 1.4, E.form(rec), 0.5, 0.3)
+	E.sparks(root, SPARK, Vector3(0, 0.6, 0), 12, 4.5)
+
+
+## An iron plate slams out at them.
+func burst_pieces(root: Node3D, way: Vector3) -> void:
+	_plates(root, [[Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3(1.3, 1.4, 1.0)), -way * 0.7), 0.0]], 0.5)
 
 
 ## Forge Ward: gold arcs over to the ally and sets around them as iron plates,

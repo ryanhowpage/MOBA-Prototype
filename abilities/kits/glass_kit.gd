@@ -82,7 +82,7 @@ func _pull(k: Knife) -> void:
 # -------------------------------------------------------------------- bots
 
 ## Wall between it and the target: the knife would stop there.
-func bot_holds(key: String, ai) -> bool:
+func bot_keeps(ai, key: String) -> bool:
 	if key != "Q" or not is_instance_valid(ai.enemy):
 		return false
 	var to: Vector3 = ai.enemy.global_position - c.global_position

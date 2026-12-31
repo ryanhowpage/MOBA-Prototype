@@ -50,6 +50,13 @@ static func runs(who, a: AbilityData) -> bool:
 	return who is Champion and who.kit != null and a != null and a.is_kit()
 
 
+## True when the kit of `who` runs the second press of `a`: every "kit" ability,
+## and one of any other kind with "kit_recast" in its kit_flags. The first press
+## of such an ability stays as its kind has it.
+static func recasts(who, a: AbilityData) -> bool:
+	return who is Champion and who.kit != null and a != null and (a.is_kit() or "kit_recast" in a.kit_flags)
+
+
 # ----------------------------------------------------------- as a guest
 
 func is_guest() -> bool:
@@ -126,6 +133,12 @@ func cast(_a: AbilityData, _point: Vector3, _dir: Vector3) -> void:
 	pass
 
 
+## Any of this Voyager's abilities, of whatever kind, was just cast at `_point`:
+## for a kit that adds to one that runs by its own kind.
+func cast_done(_a: AbilityData, _point: Vector3) -> void:
+	pass
+
+
 ## A second press while Champion._recast_until (open_recast) is running.
 ## Return false when it can't happen now; the window then stays open.
 func recast(_a: AbilityData, _point: Vector3) -> bool:
@@ -135,6 +148,18 @@ func recast(_a: AbilityData, _point: Vector3) -> bool:
 ## True keeps the recast window open after a recast worked (several recasts).
 func keeps_recast(_a: AbilityData) -> bool:
 	return false
+
+
+## For an ability with "hold_free" in kit_flags: true while holding its key to a
+## full charge_time would do something. False: a press casts it at once, with no
+## charge. It also runs on clients.
+func can_hold(_key: String) -> bool:
+	return false
+
+
+## The key of a "hold_free" ability was held all the way. Nothing was spent.
+func held(_a: AbilityData, _point: Vector3) -> void:
+	pass
 
 
 ## False refuses the key right now, on the server and on the client's bar.
@@ -166,6 +191,12 @@ func open_recast(key: String, seconds: float) -> void:
 
 func close_recast(key: String) -> void:
 	c._recast_until.erase(key)
+
+
+## True lets an open second press of `key` work while this Voyager is in stasis
+## (its own ability put it there). Checked on clients too.
+func recast_in_stasis(_key: String) -> bool:
+	return false
 
 
 ## Costs other than mana (health). Checked on clients too.
@@ -235,7 +266,22 @@ func planted() -> bool:
 	return false
 
 
+## Meters added to how far it attacks. It also runs on clients.
+func reach_bonus() -> float:
+	return 0.0
+
+
+## Meters added to how far it sees. It also runs on its team's clients.
+func sight_bonus() -> float:
+	return 0.0
+
+
 # -------------------------------------------------------------- simulation
+
+## Its player (or bot) ordered it to walk to `_to`, also while planted().
+func move_ordered(_to: Vector3) -> void:
+	pass
+
 
 ## Every simulated frame, alive or dead, before movement and attacks.
 func tick(_delta: float) -> void:
@@ -259,6 +305,12 @@ func attack_released(_t) -> void:
 
 ## The attack landed for `amount` after resists (0 when it was parried).
 func attack_landed(_t, _amount: float) -> void:
+	pass
+
+
+## The passive's trigger went off on `t`, for a passive with the effect "kit"
+## (every `count`-th attack, say; Champion keeps the count and shows it).
+func passive_fired(_t) -> void:
 	pass
 
 
@@ -315,6 +367,11 @@ func outgoing_mult(_t) -> float:
 ## Changes a hit before resists and shields. Return what is left of it.
 func incoming(_src, amount: float, _kind: int) -> float:
 	return amount
+
+
+## A shield on this Voyager took `amount` of a hit.
+func shield_took(_amount: float) -> void:
+	pass
 
 
 ## Health was lost, after resists and shields.
@@ -409,9 +466,27 @@ func bot(_ai, _hp_ratio: float) -> bool:
 	return false
 
 
+## Heals, shields and saves for allies, asked at the bot's pace for those: also
+## while it retreats, never at the fountain. Return true when it cast.
+func bot_support(_ai) -> bool:
+	return false
+
+
 ## A decision made before the bot thinks about anything else, also while
 ## move_locked() (steering a roll, letting go early).
 func bot_urgent(_ai) -> bool:
+	return false
+
+
+## True asks bot_urgent() every frame instead of at each decision, for a window
+## shorter than the bot takes to think (the middle of a dash).
+func bot_hurry() -> bool:
+	return false
+
+
+## True holds `key` back from the usual ability code, which knows it only by its
+## kind (skillshot, dash). bot() and bot_urgent() may still cast it.
+func bot_keeps(_ai, _key: String) -> bool:
 	return false
 
 
@@ -421,12 +496,6 @@ func bot_foes(ai, r: float) -> Array:
 		return u.is_champion and u.alive and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= r + u.radius)
 	out.sort_custom(func(x, y) -> bool: return Game.flat_dist(c.global_position, x.global_position) < Game.flat_dist(c.global_position, y.global_position))
 	return out
-
-
-## True makes the bot keep `key` for later when it is about to cast it at
-## `ai.enemy` by the ability's built-in kind.
-func bot_holds(_key: String, _ai) -> bool:
-	return false
 
 
 # -------------------------------------------------------- shown on clients
@@ -445,6 +514,12 @@ func apply_public(_state: Dictionary, _unit_of: Callable) -> void:
 	pass
 
 
+## The owner's client just showed the cast of `_key`, before the server answered:
+## a second press that must be ready at once can open here (_recast_until).
+func cast_shown(_key: String) -> void:
+	pass
+
+
 ## What only the owning player may know.
 func private_state() -> Dictionary:
 	return {}
@@ -458,6 +533,12 @@ func apply_private(_state: Dictionary) -> void:
 ## rings, counters and trails here from the same fields apply_public sets.
 func present(_delta: float) -> void:
 	pass
+
+
+## The picture ability `key` shows right now (a file name in art/abilities/
+## without ".png"), when its state changes what it does. "" is its usual one.
+func icon_of(_key: String) -> String:
+	return ""
 
 
 ## A few words behind the name plate ("4/5"), or "".
@@ -485,7 +566,7 @@ func owed_health() -> float:
 ## is {"shape": "strip", "disc" or "fan", "size": Vector2(width, length), or
 ## (radius, 0) for a disc, or (degrees, length) for a fan, "yaw": radians from
 ## the aim, "at": meters along that direction where it starts (a disc: its
-## center, and -1 follows the cursor)}.
+## center). A disc or strip with "at" -1 is centered on the cursor}.
 static func aim_shapes(_a: AbilityData) -> Array:
 	return []
 

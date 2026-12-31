@@ -201,14 +201,15 @@ func _kit_shape(a: AbilityData, reach: float) -> void:
 		match str(s.shape):
 			"strip":
 				part = _plane(size)
-				at += size.y * 0.5
+				if at >= 0.0:
+					at += size.y * 0.5
 			"fan":
 				part = _fan(size.y, size.x)
 			_:
 				part = _disc(size.x)
-				if at < 0.0:
-					_area_disc = part
-					at = reach
+		if at < 0.0:
+			_area_disc = part
+			at = reach
 		part.position.z = at
 		turn.add_child(part)
 	if not shapes.is_empty():

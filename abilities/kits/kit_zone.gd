@@ -30,6 +30,12 @@ var info := {}
 ## Both teams see it wherever it is; else enemies need sight of its center.
 var always_seen := false
 var visual_only := false
+## A cloud of its own (set_veil): how far those inside see.
+var inner_sight := 0.0
+## True for one that blocks walking for everyone with its walk_circles(), as a
+## Blast Wall does. Set it in _init(), so clients' copies block too.
+var solid := false
+var _solid_row := []
 
 
 ## Puts the zone into the match. Set the fields first, with kit_id for a zone a
@@ -45,6 +51,8 @@ func place(owner: Champion, at: Vector3, seconds: float) -> KitZone:
 	serial = _serial
 	owner.get_parent().add_child(self)
 	global_position = Vector3(at.x, 0.0, at.z)
+	if solid:
+		Game.invalidate_walk_obstacles()
 	return self
 
 
@@ -53,12 +61,37 @@ func kit() -> VoyagerKit:
 	return VoyagerKit.of(caster, kit_id)
 
 
+## Makes the zone a cloud: Voyagers of every team in it can't be seen from
+## outside, and those inside see `sight` meters (the kit caps their sight). Call
+## it before the zone is added, on clients too (in _init).
+func set_veil(sight: float) -> void:
+	inner_sight = sight
+
+
 func _enter_tree() -> void:
 	active.append(self)
+	if inner_sight > 0.0:
+		VisionDome.veils.append(self)
 
 
 func _exit_tree() -> void:
 	active.erase(self)
+	VisionDome.veils.erase(self)
+	if solid and Game != null:
+		Game.invalidate_walk_obstacles()
+
+
+## True while the floor of this zone moves `_u` about by itself, so a client
+## must not walk ahead of the server on it. Also asked on clients.
+func unsteady(_u) -> bool:
+	return false
+
+
+static func shifts(u) -> bool:
+	for z in active:
+		if z.unsteady(u):
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
@@ -92,11 +125,75 @@ func present(_delta: float) -> void:
 ## Ends it. Override to add a last effect, then call super.
 func finish() -> void:
 	queue_free()
+	if solid:
+		Game.invalidate_walk_obstacles()
 
 
 ## True when `t` stands in it.
 func holds(t) -> bool:
 	return Game.flat_dist(global_position, t.global_position) <= radius + t.radius
+
+
+## solid: the circles (x, z, radius) that block walking. They may read only what
+## describe() sends.
+func walk_circles() -> PackedVector3Array:
+	return PackedVector3Array()
+
+
+static func solid_circles() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for z in active:
+		if z.solid and not z.is_queued_for_deletion():
+			out.append_array(z.walk_circles())
+	return out
+
+
+## What the interact key does here for `champ`, shown as a prompt ("Take the
+## shaft"), or "" for nothing. It also runs on clients.
+func use_text(_champ) -> String:
+	return ""
+
+
+## `champ` pressed the interact key while use_text() offered something.
+func use(_champ) -> void:
+	pass
+
+
+## A bot near it decides. Return true when it used it or walks to it.
+func bot(_ai) -> bool:
+	return false
+
+
+## The nearest zone that offers `champ` something, or null.
+static func usable_by(champ) -> KitZone:
+	var best: KitZone = null
+	var best_d := INF
+	for z in active:
+		if z.is_queued_for_deletion() or z.use_text(champ) == "":
+			continue
+		var d := Game.flat_dist(z.global_position, champ.global_position)
+		if d < best_d:
+			best = z
+			best_d = d
+	return best
+
+
+## The interact key, before anything else it does. True when a zone took it.
+static func use_near(champ) -> bool:
+	if active.is_empty() or not champ.can_start_interaction():
+		return false
+	var z := usable_by(champ)
+	if z == null or z.visual_only:
+		return false
+	z.use(champ)
+	return true
+
+
+static func bots(ai) -> bool:
+	for z in active.duplicate():
+		if not z.visual_only and not z.is_queued_for_deletion() and z.bot(ai):
+			return true
+	return false
 
 
 ## True makes `by`'s basic attack on `target` miss, judged as it is fired.
@@ -110,6 +207,47 @@ static func attack_lost(by, target) -> bool:
 		if not z.visual_only and not z.is_queued_for_deletion() and z.throws_off(by, target):
 			return true
 	return false
+
+
+## True stops an enemy's shot on its way from `from` to `to` this frame: a
+## skillshot, or a basic attack in flight (`attack`), never a tower's bolt.
+## `damage` is what it carries, before resists. On clients the zone is
+## visual_only and only stops the picture of the shot, so change nothing there.
+func stops_shot(_from: Vector3, _to: Vector3, _damage: float, _attack: bool) -> bool:
+	return false
+
+
+static func shot_stopped(shot_team: int, from: Vector3, to: Vector3, damage: float, visual: bool, attack := false) -> bool:
+	for z in active.duplicate():
+		if z.visual_only == visual and z.team != shot_team and not z.is_queued_for_deletion() and z.stops_shot(from, to, damage, attack):
+			return true
+	return false
+
+
+## `u`, on any team, is about to be knocked out by `killer`. True keeps it alive
+## at 1 health.
+func saves(_u, _killer) -> bool:
+	return false
+
+
+static func saved(u, killer) -> bool:
+	for z in active.duplicate():
+		if not z.visual_only and not z.is_queued_for_deletion() and z.saves(u, killer):
+			return true
+	return false
+
+
+## True when a hurt ally `u` standing in it does better to stay than to run.
+## Bots ask before they retreat.
+func shelters(_u) -> bool:
+	return false
+
+
+static func shelter_for(u) -> KitZone:
+	for z in active:
+		if not z.visual_only and z.team == u.team and not z.is_queued_for_deletion() and z.holds(u) and z.shelters(u):
+			return z
+	return null
 
 
 func seen_by(viewer: int) -> bool:
@@ -138,6 +276,11 @@ func sync(row: Array, unit_of: Callable) -> void:
 	total = row[8]
 	dir = Vector3(row[9], 0.0, row[10])
 	info = row[12]
+	if solid:
+		var now := [row[4], row[5], row[9], row[10], info]
+		if now != _solid_row:
+			_solid_row = now
+			Game.invalidate_walk_obstacles()
 
 
 ## Every zone team `viewer` may see, by serial.

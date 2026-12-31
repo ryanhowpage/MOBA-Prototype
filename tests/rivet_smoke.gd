@@ -160,12 +160,12 @@ func test_bot() -> void:
 	fresh(Vector3(4, 0, 0))
 	var ai := bot_for(foe)
 	check(not c.kit.bot(ai, 1.0), "the bot doesn't start Overtime on the way")
-	check(not c.kit.bot_holds("W", ai), "and dashes in from out of reach")
+	check(not c.kit.bot_keeps(ai, "W"), "and dashes in from out of reach")
 	put(foe, Vector3(1.2, 0, 0))
 	check(c.kit.bot(ai, 1.0) and c.kit.overtime_left > 0.0, "it starts it in melee")
-	check(c.kit.bot_holds("W", ai), "in melee it keeps Shoulder Check")
+	check(c.kit.bot_keeps(ai, "W"), "in melee it keeps Shoulder Check")
 	rivets(foe, 3)
-	check(not c.kit.bot_holds("W", ai) and c.kit.bot(ai, 1.0) and c.dashing, "until there are three rivets")
+	check(not c.kit.bot_keeps(ai, "W") and c.kit.bot(ai, 1.0) and c.dashing, "until there are three rivets")
 	ai.free()
 
 

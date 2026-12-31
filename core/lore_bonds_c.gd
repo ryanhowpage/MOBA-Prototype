@@ -232,7 +232,9 @@ static func heal_cast(c, a, main_target, recipients: Array, amount: float) -> fl
 			b = bond(c, "paired_minds")
 			if not b.is_empty():
 				for link in Entangle.on(main_target):
-					if link.caster == b.a and link._ends_ok() and Game.synergies.fire(b, c, b.a, main_target):
+					# The beam heals in steps: the bond fires with the first of them.
+					if link.caster == b.a and link._ends_ok() and (Game.match_time < float(b.get("mend_until", -INF)) or Game.synergies.fire(b, c, b.a, main_target)):
+						b.mend_until = Game.match_time + LumenKit.Beam.TICK * 1.5
 						var paired = link.target if main_target == link.caster else link.caster
 						paired.heal(AbilityRunner.ally_amount(c, main_target, amount) * b.data.params.paired_heal_pct / 100.0, c)
 						break
@@ -260,6 +262,14 @@ static func heal_cast(c, a, main_target, recipients: Array, amount: float) -> fl
 			for ally in recipients:
 				b.heals.append([weakref(ally), AbilityRunner.ally_amount(c, ally, amount)])
 	return amount
+
+
+## Mass Reboot heals `seconds` after it lands, so a Broadcast still counted when
+## it did waits for it.
+static func hold_hum(c, seconds: float) -> void:
+	var b := bond(c, "hum_along")
+	if not b.is_empty() and Game.match_time < float(b.get("heal_until", 0)):
+		b.heal_until += seconds
 
 
 static func patch_note(c, u, given: float) -> float:

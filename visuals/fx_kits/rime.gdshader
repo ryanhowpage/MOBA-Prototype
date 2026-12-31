@@ -20,7 +20,9 @@ float motif(vec2 p, float r, float a, float t) {
 	}
 	if (pattern == 2) {
 		float drift = line(r - 0.63 - 0.045*cos(12.0*a + t), 0.04);
-		return petals + drift + 0.65*stem*step(r, 0.6);
+		// A sheet of ice with a glint sliding over it.
+		float glint = line(fract((p.x*0.8 + p.y*1.3)*0.9 - t*0.12) - 0.5, 0.03);
+		return petals + drift + 0.65*stem*step(r, 0.6) + (0.16 + 0.45*glint)*(1.0 - smoothstep(0.88, 0.94, r));
 	}
 	if (pattern == 3) {
 		return petals + line(length(leaf - vec2(0.47, 0.0)) - 0.20, 0.07);

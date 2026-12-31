@@ -136,7 +136,7 @@ func test_bot() -> void:
 	c.kit.hot_left = 0.0
 	fresh(Vector3(4, 0, 0))
 	tick()
-	check(not c.kit.bot(ai, 1.0) and c.kit.bot_holds("E", ai), "the bot waits for the cracks")
+	check(not c.kit.bot(ai, 1.0) and c.kit.bot_keeps(ai, "E"), "the bot waits for the cracks")
 	crack(foe, 3)
 	check(c.kit.bot(ai, 1.0) and c.kit.hot_left > 0.0, "and presses at 3")
 	fresh(Vector3(4, 0, 0), Vector3(6.5, 0, 0))
