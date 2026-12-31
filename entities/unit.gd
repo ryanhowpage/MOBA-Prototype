@@ -1958,11 +1958,9 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 		_bypass_group = Game.structure_group(hit, radius)
 		_bypass_version = Game.walk_obstacle_version
 		_bypass_radius = radius
-		if self is Champion and not Construct.barriers.is_empty():
-			# Game appends Blast Wall circles after all other structures.
-			var first := Game._walk_circles.size() - Construct.blast_circles().size()
+		if self is Champion and Game._raised_from < Game._walk_circles.size():
 			for i in _bypass_group:
-				if i >= first:
+				if i >= Game._raised_from:
 					_plan_blast_path(a, dir, d)
 					return Vector2.ZERO
 		var center := Vector2.ZERO

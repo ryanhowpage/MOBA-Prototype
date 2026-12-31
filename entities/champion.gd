@@ -1327,7 +1327,7 @@ func exclude_model_displacement(offset: Vector3) -> void:
 ## run the simulation; for those, the end of a wind-up stands in for the
 ## attack release and the start of a dash for a cast.
 func _swallowed() -> bool:
-	return carry != null and carry.mode == Carry.INSIDE
+	return carry != null and carry.hides()
 
 
 func _update_model(delta: float) -> void:
@@ -2326,6 +2326,12 @@ func can_cast(key: String) -> bool:
 		return false
 	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
 		return false
+	return can_spend(key) or can_hold(key)
+
+
+## Its cooldown is ready and there is mana for it.
+func can_spend(key: String) -> bool:
+	var a: AbilityData = abilities[key]
 	if a.is_burst():
 		if _burst_until.has(key) and not is_burst_recast(key):
 			return false
@@ -2333,6 +2339,18 @@ func can_cast(key: String) -> bool:
 	if a.charges > 1:
 		return charges.get(key, 0) > 0 and mana >= a.mana_cost
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
+
+
+## Holding the key to a full charge would do something for free right now, on
+## cooldown or not (kit_flags "hold_free").
+func can_hold(key: String) -> bool:
+	return kit != null and abilities.has(key) and abilities[key].hold_is_free() and kit.can_hold(key)
+
+
+## Pressing the key starts a charge. One that is only held for its free half
+## goes off at once while there is nothing to hold it for.
+func _starts_charge(key: String) -> bool:
+	return abilities[key].is_charged() and (not abilities[key].hold_is_free() or can_hold(key))
 
 
 func burst_window_left(key: String) -> float:
@@ -2476,7 +2494,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	# Surface damage can kill a target that was valid when the cast began.
 	if not surfacing and AbilityRunner.why_no_target(self, a, target_point) != "":
 		return false
-	if a.is_charged():
+	if _starts_charge(key):
 		return begin_charge(key, target_point)
 	return _fire(key, a, target_point)
 
@@ -2533,6 +2551,16 @@ func release_charge(target_point = null) -> bool:
 		Game.emit_fx("charge_end", self, null, {"ability": abilities.get(key), "key": key, "fired": false})
 		return false
 	var a: AbilityData = abilities[key]
+	if a.hold_is_free():
+		var full := held >= a.charge_time and can_hold(key)
+		var fires := full or can_spend(key)
+		Game.emit_fx("charge_end", self, null, {"ability": a, "key": key, "fired": fires})
+		if full:
+			cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
+			expose_from_cloud()
+			kit.held(a, charge_point)
+			return true
+		return fires and _fire(key, a, charge_point)
 	Game.emit_fx("charge_end", self, null, {"ability": a, "key": key, "fired": true})
 	return _fire(key, a.charged(held), charge_point)
 

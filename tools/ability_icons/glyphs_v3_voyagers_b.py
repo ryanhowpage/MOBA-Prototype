@@ -281,11 +281,18 @@ SECOND_HAUL = (
 )
 
 # A big glove shoves a crate forward.
+# A strapped cargo crate, seen square on.
+_CRATE = (
+    plate("M26 34H112V94H26Z", BROWN) + paint("M32 40H106V48H32Z", "#c99a62")
+    + edge("M44 50V88M58 50V88M72 50V88", INK, 4)
+    + plate("M20 28H34V44H20ZM104 28H118V44H104ZM20 84H34V100H20ZM104 84H118V100H104Z", "ACC", 3)
+    + plate("M84 40H98V88H84Z", ORANGE, 3) + plate("M36 60H78V72H36Z", IVORY, 3))
+# Thrown high: the crate at the top of its arc, and the ring where it comes down.
 HEAVE = (
-    edge("M4 44H22M4 68H14M4 92H20", "ACC", 7)
-    + plate("M94 22L102 36L118 28L112 44L126 52L111 60L116 76L101 68L92 82L86 40Z", ORANGE)
-    + turn(edge("M44 40V28Q44 14 60 14Q76 14 76 28V40", INK, 19) + edge("M44 40V28Q44 14 60 14Q76 14 76 28V40", LIGHT, 11)
-           + plate("M34 38H86L104 108H16Z", "ACC") + paint("M39 43H56L42 103H23Z", "#ffffff") + plate("M42 62H80L85 86H37Z", COAL, 3) + edge("M50 68V80M61 68V80M72 68V80", IVORY, 5), 14, 0, 2, 0.94)
+    edge("M10 104Q16 46 52 30", INK, 17) + edge("M10 104Q16 46 52 30", "ACC", 9)
+    + edge("M30 108Q34 76 46 62", INK, 13) + edge("M30 108Q34 76 46 62", HOT, 6)
+    + edge("M44 104A24 9 0 1 0 92 104A24 9 0 1 0 44 104Z", INK, 13) + edge("M44 104A24 9 0 1 0 92 104A24 9 0 1 0 44 104Z", "ACC", 6)
+    + turn(_CRATE, 22, 12, -14, 0.72)
 )
 
 # Heavy slabs bolted one over the next.
@@ -307,12 +314,15 @@ DEAD_WEIGHT = (
 )
 
 # The container is fired off its rack.
-JETTISON = turn(
-    jet(30, 64, 36, 22, HOT)
-    + plate("M26 34H112V94H26Z", BROWN) + paint("M32 40H106V48H32Z", "#c99a62")
-    + edge("M44 50V88M58 50V88M72 50V88", INK, 4)
-    + plate("M20 28H34V44H20ZM104 28H118V44H104ZM20 84H34V100H20ZM104 84H118V100H104Z", "ACC", 3)
-    + plate("M84 40H98V88H84Z", ORANGE, 3) + plate("M36 60H78V72H36Z", IVORY, 3), -28, 0, -4, 0.8)
+# The crate goes off: its walls fly apart around the blast.
+JETTISON = (
+    plate("M64 6L76 30L104 14L98 42L124 50L102 68L118 94L90 90L84 120L64 98L42 120L38 90L10 94L26 68L4 50L30 42L24 14L52 30Z", ORANGE)
+    + plate("M64 32L72 48L90 42L84 58L98 68L82 74L82 92L66 82L50 92L48 74L32 66L46 58L42 42L58 48Z", HOT, 3) + paint("M64 48L69 58L80 60L71 67L73 78L64 71L55 78L57 67L48 60L59 58Z", "#ffffff")
+    + '<g transform="translate(14 28) rotate(-20) scale(.85)">' + plate("M0 0H34V26H0Z", BROWN) + paint("M4 4H30V10H4Z", "#c99a62") + plate("M-4 -4H8V8H-4Z", "ACC", 3) + "</g>"
+    + '<g transform="translate(82 18) rotate(18) scale(.85)">' + plate("M0 0H34V26H0Z", BROWN) + edge("M10 6V20M20 6V20", INK, 4) + plate("M28 -4H40V8H28Z", "ACC", 3) + "</g>"
+    + '<g transform="translate(18 78) rotate(16) scale(.85)">' + plate("M0 0H34V26H0Z", BROWN) + edge("M10 6V20M20 6V20", INK, 4) + plate("M-4 18H8V30H-4Z", "ACC", 3) + "</g>"
+    + '<g transform="translate(74 92) rotate(-16) scale(.85)">' + plate("M0 0H34V26H0Z", BROWN) + paint("M4 4H30V10H4Z", "#c99a62") + plate("M28 18H40V30H28Z", "ACC", 3) + "</g>"
+)
 
 # --- Salvor
 

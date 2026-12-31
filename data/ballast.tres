@@ -10,7 +10,10 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Heave"
-kind = "engage_dash"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "at_cursor", "recast_moves")
+kit_nums = {"window": 3.0, "stands": 8.0, "crates": 3, "size": 0.55}
+kit_text = "Throws a crate up to {cast_range} m. Enemies within {radius} m of where it lands take {damage} (+{ap_ratio%} NRG +{resist_ratio%} bonus K.Res and E.Res) energy damage and are slowed by {slow_pct%} for {slow_duration} s. Press again within {window} s to haul yourself to it. The crate stands for {stands} s and blocks walking. You can have {crates} crates at once."
 cooldown = 13.0
 mana_cost = 50.0
 damage = 75.0
@@ -46,7 +49,10 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Dead Weight"
-kind = "field"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area")
+kit_nums = {"slow_seconds": 3.0, "refund": 0.3, "size": 0.55}
+kit_text = "Sets a crate down where you stand for {duration} s. Enemies within {radius} m of it take {damage} (+{ap_ratio%} NRG) energy damage per second and are slowed by {slow_pct%} for the first {slow_seconds} s. You move {move_speed_pct%} faster for {buff_duration} s without the load. Walk back over the crate to pick it up and get {refund%} of the cooldown back."
 cooldown = 13.0
 mana_cost = 45.0
 damage = 40.0
@@ -54,10 +60,11 @@ ap_ratio = 0.23
 damage_type = "energy"
 cast_range = 0.0
 radius = 2.6
-delay = 0.2
-duration = 3.0
+duration = 8.0
 slow_pct = 0.35
 slow_duration = 0.6
+move_speed_pct = 0.2
+buff_duration = 3.0
 damage_per_rank = 12.0
 cooldown_per_rank = -0.5
 
@@ -65,19 +72,22 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Jettison"
-kind = "engage_dash"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area")
+kit_nums = {"fuse": 0.6, "again": 0.3, "size": 0.55, "throttle": 0.0, "throttle_cap": 0.45, "throttle_seconds": 3.0}
+kit_text = "Every crate you have out blinks for {fuse} s, then bursts. Enemies within {radius} m of a crate take {damage} (+{ap_ratio%} NRG +{resist_ratio%} bonus K.Res and E.Res) energy damage, are knocked up for {stun_duration} s and slowed by {slow_pct%} for {slow_duration} s. Each further crate that hits the same enemy deals {again%} of the damage. With no crate out, you set one down at your feet first."
 cooldown = 90.0
 mana_cost = 100.0
 damage = 150.0
 ap_ratio = 0.4
 resist_ratio = 0.6
 damage_type = "energy"
-cast_range = 9.0
-speed = 20.0
+cast_range = 0.0
 radius = 2.4
+knockup = true
 slow_pct = 0.6
 stun_duration = 0.75
-slow_duration = 2.5
+slow_duration = 2.0
 damage_per_rank = 75.0
 cooldown_per_rank = -10.0
 
@@ -96,7 +106,7 @@ max_hp_ratio = 0.01
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Heavy Landing"
-description = "Heave also stuns everyone it hits for 0.6 s."
+description = "Heave's crate also stuns everyone it lands on for 0.6 s."
 ability_mods = {"Q": {"stun_duration": 0.6}}
 bot_weight = 1.0
 
@@ -153,15 +163,15 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Full Throttle"
-description = "Jettison also gives you 40% move speed for 3 s."
-ability_mods = {"R": {"move_speed_pct": 0.4, "buff_duration": 3.0}}
+description = "Each crate that bursts gives you 15% move speed for 3 s, up to 45%."
+ability_mods = {"R": {"throttle": 0.15}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Express Freight"
-description = "Jettison reaches 3 m farther and its cooldown is 25 s shorter."
-ability_mods = {"R": {"cast_range": 3.0, "cooldown": -25.0}}
+description = "You can have 5 crates at once, and Jettison's cooldown is 25 s shorter."
+ability_mods = {"Q": {"crates": 2}, "R": {"cooldown": -25.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_25"]
@@ -179,7 +189,7 @@ title = "Cargo hauler"
 faction = "Drifter"
 lore = "Hauls freight between the stations on foot when the shuttles won't fly. Ballast has never dropped a crate, or a grudge."
 backstory = "There is a stretch of corridor past Buoy Five where the nebula is too thick to fly. Cargo still has to get through, so somebody has to walk it. Ballast took the job in a salvaged exo-frame built to lift a full container, and has never once set one down before delivery. Their run tops the Haulers' Tally, and every Drifter hauler measures themselves against it.\n\nBallast has also never forgotten anyone who shot at their cargo. Both stations pay for the record, and both stations know Ballast keeps a second ledger of debts that are not paid in salvage. Rime rides the hold on long runs to keep the medical freight cold, and Ballast carries Bloom's seed crates for free."
-description = "Sticky tank that gets stronger the more resists you build. Heave into a target to slow them, root everyone nearby with Ballast Plating, and cleave through crowds with Second Haul to heal up."
+description = "Tank who drops real cargo and blows it up. Heave a crate into the way, set one down on a crowd with Dead Weight, then burst them all with Jettison. Ballast Plating pins everyone near you, and Second Haul heals you off a crowd."
 max_hp = 700.0
 hp_per_level = 112.0
 hp_regen = 3.0

@@ -1269,6 +1269,12 @@ func is_charged() -> bool:
 	return charge_time > 0.0
 
 
+## kit_flags "hold_free": a tap casts it as usual, and holding the key for all of
+## charge_time does something else for no mana and no cooldown (VoyagerKit.held).
+func hold_is_free() -> bool:
+	return charge_time > 0.0 and "hold_free" in kit_flags
+
+
 ## 0 to 1: how full a charge held for `held` seconds is.
 func charge_fraction(held: float) -> float:
 	if charge_time <= 0.0:

@@ -150,6 +150,18 @@ func keeps_recast(_a: AbilityData) -> bool:
 	return false
 
 
+## For an ability with "hold_free" in kit_flags: true while holding its key to a
+## full charge_time would do something. False: a press casts it at once, with no
+## charge. It also runs on clients.
+func can_hold(_key: String) -> bool:
+	return false
+
+
+## The key of a "hold_free" ability was held all the way. Nothing was spent.
+func held(_a: AbilityData, _point: Vector3) -> void:
+	pass
+
+
 ## False refuses the key right now, on the server and on the client's bar.
 func can_use(_key: String, _a: AbilityData) -> bool:
 	return true
