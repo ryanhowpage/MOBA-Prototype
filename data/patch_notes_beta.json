@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-31","title":"The game has its own font; cleaner effects and visuals: true after-images, clearer warnings and healing circles, sharper menus, and less work for your graphics card","notes":[
+		{"date":"2026-12-31","title":"The game has its own font; cleaner effects and visuals: true after-images, clearer warnings and healing circles, sharper menus, and a game that runs lighter","notes":[
 			"Titles, buttons and big numbers (damage, cooldowns, gold, the clock) now use Relay Gate, a font drawn for The Relay with corners cut like the Gate's posts. Tooltips and other long text keep the old font.",
 			"The after-images of Redshift, Hush, Tachyon and Mirage are now see-through copies of the Voyager itself, in the pose it is in. They used to be plain mannequins. Most of their skins get matching ones.",
 			"Geyser: the plain dome and column that covered the steam are gone.",
@@ -14,7 +14,10 @@
 			"The Featured page of the Shop shows its main skin as a live 3D model instead of a blurry picture.",
 			"The Spire's drawing in the menu now shows the new map.",
 			"The Settings window keeps one size when you switch tabs.",
-			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same."
+			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same.",
+			"Performance: The minimap and your Voyager's panel redraw only the parts that changed, and look the same.",
+			"Performance: The match server spends less time on monsters, towers and other structures.",
+			"Performance: Online matches take less work from your computer each time the server sends an update."
 		]},
 		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
 			"Voyager health bars are taller and easier to read, with a solid dark backing and a mark for every 250 health (a longer mark at every 1000).",
