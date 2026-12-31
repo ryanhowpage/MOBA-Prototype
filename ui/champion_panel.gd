@@ -234,7 +234,7 @@ func _gui_input(event: InputEvent) -> void:
 func _passive_tooltip() -> String:
 	var p: PassiveData = champ.data.passive
 	if p == null:
-		return "No passive"
+		return "No Passive"
 	var lines := PackedStringArray()
 	lines.append("[Passive] %s" % p.display_name)
 	var body := AbilityText.passive_text(p, champ)

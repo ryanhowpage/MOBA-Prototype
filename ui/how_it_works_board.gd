@@ -108,7 +108,7 @@ func _tower() -> void:
 		draw_rect(Rect2(x, 912, col, 4), DarkRelay.GOLD)
 		small(x, 946, 220, names[i], 24)
 		head(x, 990, 220, str(RULES.flip_costs[i]), 46, DarkRelay.GOLD)
-		small(x + 234, 954, col - 234, "%s strength" % BroadcastStats.percent(RULES.flip_strengths[i]), 24, DarkRelay.TRUE_TEXT)
+		small(x + 234, 954, col - 234, "%s Strength" % BroadcastStats.percent(RULES.flip_strengths[i]), 24, DarkRelay.TRUE_TEXT)
 		draw_rect(Rect2(x + 234, 984, col - 234, 14), DarkRelay.INSET)
 		draw_rect(Rect2(x + 234, 984, (col - 234) * RULES.flip_strengths[i], 14), Game.team_color(0))
 

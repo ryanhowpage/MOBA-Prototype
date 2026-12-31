@@ -39,7 +39,7 @@ func show_rows(rows: Array, flashes: Dictionary) -> void:
 static func tooltip_for(row: Array) -> String:
 	var kind: String = row[1]
 	var on: bool = row[2]
-	var status := "Formed" if kind == "squad" else ("Ready" if on else "On cooldown")
+	var status := "Formed" if kind == "squad" else ("Ready" if on else "On Cooldown")
 	return "%s\n%s · %s\n%s\n%s" % [row[0], TEMPLATE_NAMES.get(kind, kind.capitalize()), row[5], row[4], status]
 
 

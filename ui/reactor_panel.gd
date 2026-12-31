@@ -30,7 +30,7 @@ const NODE_CELL := 112
 const MODULE_ICON := 46
 const TREE_TITLES := {"weapons": "Weapons", "hull": "Hull", "systems": "Systems"}
 const TREE_COLORS := {"weapons": Color("FF8F3F"), "hull": Color("6BF08A"), "systems": Color("4FC3F7")}
-const ROW_HINTS := ["Up to 4 points", "Pick 1", "Up to 4 points", "Pick 1"]
+const ROW_HINTS := ["Up To 4 Points", "Pick 1", "Up To 4 Points", "Pick 1"]
 
 ## The Voyager the page is for (null in Items And Builds when none is picked:
 ## Recommended then follows `champion_class`).
@@ -683,7 +683,7 @@ func _refresh_controls() -> void:
 			var open := ReactorPage.row_open(page, t, row)
 			var hint: Label = _row_labels[[t, row]]
 			var pts := ReactorPage.row_points(page, t, row)
-			hint.text = ROW_HINTS[row] if open else ROW_HINTS[row] + " (fill the row above)"
+			hint.text = ROW_HINTS[row] if open else ROW_HINTS[row] + " (Fill The Row Above)"
 			if r.row_caps[row] > 1 and open:
 				hint.text = "%s  %d/%d" % [ROW_HINTS[row], pts, r.row_caps[row]]
 			hint.add_theme_color_override("font_color", DarkRelay.TEXT_2 if open else DarkRelay.TEXT_3)
@@ -696,7 +696,7 @@ func _refresh_controls() -> void:
 				b.queue_redraw()
 	var gate := ReactorPage.module_open(page)
 	var m := r.find(String(page.module))
-	_module_title.text = ("Module: " + m.display_name) if m != null else ("Module (pick 1)" if gate else "Module (needs %d in a tree)" % r.module_gate)
+	_module_title.text = ("Module: " + m.display_name) if m != null else ("Module (Pick 1)" if gate else "Module (Needs %d In A Tree)" % r.module_gate)
 	for card in _module_cards.get_children():
 		if card.is_queued_for_deletion() or card.get_child_count() == 0:
 			continue

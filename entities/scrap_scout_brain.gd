@@ -1,6 +1,6 @@
 class_name ScrapScoutBrain
 extends RefCounted
-## Scrap scouts (data/map/scrap_scouts_camp.tres) are skittish scavengers:
+## Scrap Scouts (data/map/scrap_scouts_camp.tres) are skittish scavengers:
 ## the first time a scout drops below SCATTER_HP of its health it scatters,
 ## darting SCATTER_DISTANCE away from whoever hit it (never past its leash),
 ## then turns back to fight. Once per life, so a scout is never unkillable.

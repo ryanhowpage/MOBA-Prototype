@@ -17,7 +17,7 @@ var _model: Node3D
 func configure_drone(r: TeamRules) -> void:
 	team = Game.TEAM_NEUTRAL
 	is_monster = true
-	unit_name = "Salvage drone"
+	unit_name = "Salvage Drone"
 	max_hp = r.drone_hp
 	hp = max_hp
 	armor = r.drone_armor

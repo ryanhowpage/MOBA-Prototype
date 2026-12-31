@@ -26,7 +26,7 @@ func _draw() -> void:
 		small(78, y + 20, 246, r.name, 20, team_text(r.side) if ours else DarkRelay.TRUE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, 700 if ours else 500)
 		move_mark(330, y + 20, 52, r.move, 18)
 		head(382, y + 20, 56, str(r.points), 24, DarkRelay.TRUE_TEXT, RIGHT)
-	small(18, 599, 434, "If this match ended now", 18, DarkRelay.TRUE_TEXT)
+	small(18, 599, 434, "If This Match Ended Now", 18, DarkRelay.TRUE_TEXT)
 	var x := 18.0
 	for i in ZONES.size():
 		draw_rect(Rect2(x, 625, 14, 14), zone_color(1 + i * 4))

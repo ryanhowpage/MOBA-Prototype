@@ -134,7 +134,7 @@ func _run() -> void:
 	_check(is_equal_approx(me.heal_shield_power, 0.16), "two items give +16%% (%.2f)" % me.heal_shield_power)
 	_check(is_equal_approx(AbilityRunner.ally_amount(me, ally, 100.0), 116.0), "a heal on an ally is 16% stronger")
 	_check(is_equal_approx(AbilityRunner.ally_amount(me, me, 100.0), 100.0), "a heal on yourself isn't")
-	_check(Shop.get_item("stasis_projector").stat_text().contains("heal and shield power"), "the stat shows in item text")
+	_check(Shop.get_item("stasis_projector").stat_text().contains("Heal And Shield Power"), "the stat shows in item text")
 	var spores: AbilityData = (load("res://data/bloom.tres") as ChampionData).abilities[1]
 	_check(spores.key == "W" and is_equal_approx(spores.heal_shield_power_ratio, 2.0), "Bloom's Spore Cloud scales with heal and shield power (x%.1f)" % spores.heal_shield_power_ratio)
 	var hsp_probe := AbilityData.new()

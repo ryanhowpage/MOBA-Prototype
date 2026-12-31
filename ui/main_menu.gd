@@ -20,7 +20,7 @@ extends Control
 ## checked as you type and saved when valid.
 ##
 ## Behind it all, a live 3D scene (ui/menu_scene_3d.gd): a featured Voyager on
-## a lit pedestal in front of a Relay gate, swapping every few seconds. Settings
+## a lit pedestal in front of a Relay Gate, swapping every few seconds. Settings
 ## > Video > Menu Background can swap it for looping teamfight clips
 ## (ui/menu_key_art.gd). Over either sits the moving space layer
 ## (ui/menu_space_fx.gd: drifting stars, nebula

@@ -3,7 +3,7 @@ extends Node
 ## project folder:
 ##   godot --headless --path . res://tests/prime_camps_bot_smoke.tscn
 ## Plays a 5v5 with one blue jungle bot and checks that it knows each new
-## camp kind (Overclock Sentinel, Raider pack, Scrap scouts) by its CampData
+## camp kind (Overclock Sentinel, Raider Pack, Scrap Scouts) by its CampData
 ## file, routes to them with the bot_tuning camp bonus (the Sentinel buff
 ## first), leaves the Sentinel alone while it still holds most of the
 ## Overclock buff, and clears a camp of each kind on its own side.

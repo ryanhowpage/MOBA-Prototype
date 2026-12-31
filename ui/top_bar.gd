@@ -145,11 +145,11 @@ func _draw_gold_lead(cx: float, gold: Array) -> void:
 	var font := DarkRelay.ui_font(600)
 	var lead := int(gold[Game.TEAM_BLUE]) - int(gold[Game.TEAM_RED])
 	if absi(lead) < Scoreboard.EVEN_GOLD:
-		draw_string(font, Vector2(cx - KEEL_HALF, 48), "Gold even", HORIZONTAL_ALIGNMENT_CENTER, KEEL_HALF * 2.0, 12, DarkRelay.TEXT_2)
+		draw_string(font, Vector2(cx - KEEL_HALF, 48), "Gold Even", HORIZONTAL_ALIGNMENT_CENTER, KEEL_HALF * 2.0, 12, DarkRelay.TEXT_2)
 		return
 	var blue_leads := lead > 0
 	var col := _bright(Game.TEAM_BLUE if blue_leads else Game.TEAM_RED)
-	var text := "+%s gold" % Scoreboard.fmt_gold(absi(lead))
+	var text := "+%s Gold" % Scoreboard.fmt_gold(absi(lead))
 	draw_string(font, Vector2(cx - KEEL_HALF, 48), text, HORIZONTAL_ALIGNMENT_CENTER, KEEL_HALF * 2.0, 12, col)
 	var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x / 2.0
 	var d := -1.0 if blue_leads else 1.0
@@ -171,7 +171,7 @@ func _draw_three(teams: Array, kills: Array, towers: Array, gold: Array) -> void
 	var col := DarkRelay.TEXT_2
 	if lead[0] >= 0:
 		leader = Game.team_name(lead[0])
-		margin = "+%s gold" % Scoreboard.fmt_gold(lead[1])
+		margin = "+%s Gold" % Scoreboard.fmt_gold(lead[1])
 		col = _bright(lead[0])
 	_fit_text(Rect2(cx - 38.0 - side, 0, side, 19), leader, 12, col, HORIZONTAL_ALIGNMENT_CENTER)
 	_fit_text(Rect2(cx + 38.0, 0, side, 19), margin, 12, col, HORIZONTAL_ALIGNMENT_CENTER)

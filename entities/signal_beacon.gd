@@ -9,7 +9,7 @@ var life := 90.0
 
 func configure(t: int, r: TeamRules) -> void:
 	team = t
-	unit_name = "Signal beacon"
+	unit_name = "Signal Beacon"
 	life = r.beacon_seconds
 	sight_radius = r.beacon_sight
 	max_hp = r.beacon_hp

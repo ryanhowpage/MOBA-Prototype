@@ -6,7 +6,7 @@ extends RefCounted
 ## at its ends, two towers and a gate per team on each of its two lanes, two
 ## core towers and a core per base, one jungle zone per team between its two
 ## lanes (three minor camps and a major camp) shaped by solid hull blocks and
-## brush clouds like Relay Prime's jungle, the Relay gate pit at the center
+## brush clouds like Relay Prime's jungle, the Relay Gate pit at the center
 ## and, on modes with Salvage drones, three drone pockets, one between each
 ## pair of jungles. A low rim runs round the deck and Game.map_bounds keeps
 ## everyone on it.
@@ -141,7 +141,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 			"lanes": own_lanes,
 		}
 
-	# The Relay gate at the center, the same distance from every base, and the
+	# The Relay Gate at the center, the same distance from every base, and the
 	# three drone pockets between the jungles.
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	var gate_on: bool = Game.mode_rules().relay_gate
@@ -165,7 +165,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		# No drones on this mode: the pockets are open ground (with brush)
 		# between the jungles, not objectives.
 		result["pits"] = {"relay": relay, "radius": layout.pit_radius}
-	# No Relay gate on this mode: the center is open ground ("center" marks it),
+	# No Relay Gate on this mode: the center is open ground ("center" marks it),
 	# with the capture reactor on it when the mode has one.
 	if not gate_on:
 		result["pits"].erase("relay")

@@ -1,7 +1,7 @@
 class_name MenuScene3D
 extends Control
 ## The main menu's live 3D background: a featured Voyager stands on a lit
-## pedestal in its idle animation in front of a Relay gate, on a hex deck that
+## pedestal in its idle animation in front of a Relay Gate, on a hex deck that
 ## fades into a nebula, with two more Voyagers on smaller pedestals behind it,
 ## Salvage drones circling the gate and dust drifting through the light. Every
 ## HERO_SECONDS the featured Voyager beams out and the next one beams in. The

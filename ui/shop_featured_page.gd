@@ -56,7 +56,7 @@ func _show_state() -> void:
 		_key = key
 		_build_picks()
 	var days := ceili((ShopOffer.week_ends(now) - now) / 86400.0)
-	_ends.text = "New ones in %d days" % days if days > 1 else "New ones within a day"
+	_ends.text = "New Ones In %d Days" % days if days > 1 else "New Ones Within A Day"
 	for card in _cards:
 		card.show_state(state)
 	if not _picks.is_empty():

@@ -125,11 +125,11 @@ static func _colorize(text: String, quiet := false) -> String:
 		_rank = RegEx.create_from_string("\\[([0-9][^\\]\\[]*)\\]")
 		_words = RegEx.create_from_string(
 			"(?<rank>\u0001[^\u0002]*\u0002)" +
-			"|(?<kin>(?:[+]?\\d+(?:\\.\\d+)?%?\\s)?(?:\\(\\+?\\d+%\\s)?(?:KIN\\)?|kinetic(?: damage| pen)?)\\b)" +
-			"|(?<nrg>(?:[+]?\\d+(?:\\.\\d+)?%?\\s)?(?:\\(\\+?\\d+%\\s)?(?:NRG\\)?|energy(?: damage| pen)?)\\b)" +
+			"|(?<kin>(?:[+]?\\d+(?:\\.\\d+)?%?\\s)?(?:\\(\\+?\\d+%\\s)?(?:KIN\\)?|kinetic(?: damage| pen)?|Kinetic Pen)\\b)" +
+			"|(?<nrg>(?:[+]?\\d+(?:\\.\\d+)?%?\\s)?(?:\\(\\+?\\d+%\\s)?(?:NRG\\)?|energy(?: damage| pen)?|Energy Pen)\\b)" +
 			"|(?<tru>true damage)" +
 			"|(?<gold>[+]?\\d+\\s(?:bonus\\s)?gold\\b)" +
-			"|(?<heal>\\b(?:[Hh]eal(?:s|ed|ing)?|lifesteal|health/s)\\b)" +
+			"|(?<heal>\\b(?:[Hh]eal(?:s|ed|ing)?|[Ll]ifesteal|[Hh]ealth/s)\\b)" +
 			"|(?<shield>\\b[Ss]hield(?:s|ed|ing)?\\b)" +
 			"|(?<cc>\\b(?:[Ss]tun(?:s|ned)?|[Rr]oot(?:s|ed)?|[Ss]low(?:s|ed)?|[Ss]ilence(?:s|d)?|knock(?:s|ed)? (?:back|up)|airborne|[Ff]ear(?:s|ed)?|[Tt]aunt(?:s|ed)?|[Cc]harm(?:s|ed)?|[Ss]uppress(?:es|ed)?)\\b)" +
 			"|(?<num>[+-]?\\d+(?:\\.\\d+)?%?(?:\\ss\\b)?)")

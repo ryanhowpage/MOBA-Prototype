@@ -1,6 +1,6 @@
 class_name ScrapScoutAnim
 extends MonsterAnim
-## Poses a Scrap scout's model (ScrapScoutModel) from what its monster is
+## Poses a Scrap Scout's model (ScrapScoutModel) from what its monster is
 ## doing (MonsterAnim does the timing, online and offline alike).
 ##
 ## - Idle: head ticks side to side scanning, the dish wobbles (Rig idles).
