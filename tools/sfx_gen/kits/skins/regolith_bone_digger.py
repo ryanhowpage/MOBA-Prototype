@@ -23,25 +23,25 @@ def attack(r):
 
 @sound(NAME + "q")
 def charge(r):
-    # Head down: a skeleton at a gallop, every plate on him rattling.
+    # Down he goes: a skeleton digging at a gallop, every plate on him rattling.
     d = 0.75
     feet = mix(*[at(slab(r, 0.7, 0.2), 0.02 + 0.13 * i) * 0.7 for i in range(4)])
     return room(r, mix(feet, rattle(r, d, 42, 850, [(0, 0.4), (0.15, 1), (d, 0.3)]), roar(r, 0.6, 78, None, 0.15) * 0.9, whoosh(r, 0.6, 110, 560, 0.45) * 0.8, dust(r, d) * 0.5), "deck")
 
 
-@sound(NAME + "q_impact", "hit", 2)
-def charge_hit(r):
-    return cut(room(r, mix(slab(r, 0.95, 0.35), bone(r, 420, 0.25, 2.2) * 0.8, at(rattle(r, 0.25, 70, 1000), 0.02) * 0.6), "deck"), 0.5, 0.12)
+@sound(NAME + "surface", "land")
+def surface(r):
+    return cut(room(r, mix(burst(r, 0.6, 100, 38, 0.16) * 0.8, slab(r, 0.95, 0.35), bone(r, 420, 0.25, 2.2) * 0.8, at(rattle(r, 0.25, 70, 1000), 0.02) * 0.6), "deck"), 0.5, 0.12)
 
 
 @sound(NAME + "w")
 def survey(r):
-    # The site is tapped out with a peg and labels, and the drill goes down until it blows at 0.35 s.
+    # The site is tapped out with a peg and labels, and the drill leaves a charge under them.
     d = 0.42
-    return room(r, mix(slab(r, 0.7, 0.2) * 0.4, *[at(tag(r, 1100 + 90 * i), 0.03 + 0.07 * i) * 0.8 for i in range(4)], drill(r, d, glide(d, 10, 28), 1.0, [(0, 0.3), (0.12, 0.9), (0.36, 1), (d, 0)]) * 0.9, creak(r, d, 44, 100, [(0, 0), (d, 1)]) * 0.5), "deck")
+    return room(r, mix(slab(r, 0.7, 0.2) * 0.4, *[at(tag(r, 1100 + 90 * i), 0.03 + 0.07 * i) * 0.8 for i in range(4)], drill(r, d, glide(d, 10, 28), 1.0, [(0, 0.3), (0.12, 0.9), (0.36, 1), (d, 0)]) * 0.9), "deck")
 
 
-@sound(NAME + "w_land", "land")
+@sound(NAME + "blast", "land")
 def rib_cage(r):
     # A rib cage opens out of the ground: a boom, then rib after rib.
     ribs = mix(*[at(bone(r, 420 * 1.07 ** i, 0.2, 2.4), 0.03 + 0.03 * i) * (0.9 - 0.05 * i) for i in range(10)])
@@ -50,24 +50,24 @@ def rib_cage(r):
 
 @sound(NAME + "e")
 def armor(r):
-    # Ribs close round him, two by two.
+    # Ribs close into a wall, two by two.
     pairs = mix(*[at(mix(bone(r, 520 * 0.93 ** i, 0.2, 2.0), at(bone(r, 560 * 0.93 ** i, 0.18, 2.0), 0.018) * 0.8, thud(0.12, 150, 70, 0.035) * 0.6), 0.04 + 0.085 * i) * (0.65 + 0.07 * i) for i in range(6)])
     return room(r, mix(dust(r, 0.5) * 0.5, pairs, at(slab(r, 1.0, 0.35), 0.53) * 0.7, at(roar(r, 0.4, 60, None, 0.6), 0.1) * 0.4), "deck")
 
 
 @sound(NAME + "r", "ult")
 def core_drill(r):
-    # The roar comes up out of the hole with the bones; the drill lands at 0.28 s.
+    # The drill goes in and the old roar rolls down the tunnel after it.
     d = 1.3
     turn = line(d, (0, 12), (0.25, 32), (0.85, 36), (d, 9))
     old = roar(r, 1.35, 60, [(0, 0), (0.15, 1), (0.7, 0.9), (1.35, 0)])
-    return cut(room(r, mix(slab(r, 1.1, 0.4) * 0.7, drill(r, d, turn, 1.1, [(0, 0.3), (0.15, 0.9), (0.9, 0.9), (d, 0)]) * 0.7, at(burst(r, 0.9, 86, 32, 0.25), 0.28), at(old, 0.3) * 1.5,
+    return cut(room(r, mix(slab(r, 1.1, 0.4) * 0.7, drill(r, d, turn, 1.1, [(0, 0.3), (0.15, 0.9), (0.9, 0.9), (d, 0)]) * 0.7, at(old, 0.1) * 1.5,
                            at(rattle(r, 1.0, [(0, 70), (1.0, 12)], 800), 0.3) * 0.9, at(dust(r, 0.9), 0.3) * 0.5), "hangar", 0.18), 1.9, 0.3)
 
 
-@sound(NAME + "r_impact", "hit", 2)
-def core_hit(r):
-    return cut(room(r, mix(slab(r, 1.15, 0.4), drill(r, 0.25, 30, 1.0) * 0.6, rattle(r, 0.35, 70, 800) * 0.7), "deck"), 0.5, 0.12)
+@sound(NAME + "breakout", "ult_land")
+def breakout(r):
+    return cut(room(r, mix(burst(r, 1.0, 92, 30, 0.3) * 1.2, slab(r, 1.15, 0.4), drill(r, 0.25, 30, 1.0) * 0.6, rattle(r, 0.7, [(0, 90), (0.7, 14)], 800) * 0.8), "hangar", 0.17), 1.2, 0.25)
 
 
 @sound(NAME + "fall", "land")

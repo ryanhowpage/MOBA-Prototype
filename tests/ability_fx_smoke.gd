@@ -636,6 +636,9 @@ func _test_champion(d: ChampionData) -> void:
 		var me := Vector3(-6, 0, 0)
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
+		for held in [ally, enemy, p]:
+			if held.carry != null:
+				held.carry.finish("test")  # still riding from the key before
 		var gap := 4.0
 		if a.kind == "lug_wrench":
 			gap = 1.5

@@ -699,7 +699,7 @@ var slot: String:
 @export var stance_ability_power := 0.0
 @export var stance_cdr_pct := 0.0
 ## engage_dash: plus this much more shield for each enemy Voyager within
-## `radius` of where it lands (Regolith's Ram Boost).
+## `radius` of where it lands.
 @export var self_shield_per_target := 0.0
 @export var self_shield_per_target_per_rank := 0.0
 ## area (cast_range 0, landing on the caster): first pulls every enemy within
