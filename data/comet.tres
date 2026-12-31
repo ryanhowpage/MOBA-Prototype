@@ -44,14 +44,20 @@ cooldown_per_rank = -1.0
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Tail Spin"
-kind = "repulse"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "aim_cone", "looks_repulse")
+kit_nums = {
+"fling": 1.5,
+"fling_max": 4.0
+}
+kit_text = "Swings your tail through the half circle on the side you aim at, reaching {cast_range} m. Enemies take {damage} (+{ap_ratio%} NRG) energy damage and are flung in the direction you are moving: {fling} m when standing still, up to {fling_max} m at full Coma or during Long Burn. Can be used during Long Burn without ending it."
 cooldown = 10.0
 mana_cost = 45.0
 damage = 50.0
 ap_ratio = 0.3
 damage_type = "energy"
-radius = 2.5
-knockback = 2.0
+cast_range = 3.0
+cone_angle = 180.0
 speed = 14.0
 damage_per_rank = 30.0
 cooldown_per_rank = -0.75
@@ -128,15 +134,15 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Wide Tail"
-description = "Tail Spin reaches 3.3 m."
-ability_mods = {"E": {"radius": 0.8}}
+description = "Tail Spin reaches 3.8 m."
+ability_mods = {"E": {"cast_range": 0.8}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Snowball"
-description = "Tail Spin knocks enemies 3 m away."
-ability_mods = {"E": {"knockback": 1.0}}
+description = "Tail Spin flings enemies up to 1.5 m farther."
+ability_mods = {"E": {"fling_max": 1.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -173,7 +179,7 @@ title = "The Long Tail"
 faction = "Drifter"
 lore = "A Drifter ice-hauler who rode a comet's tail through the nebula on a bet and came out the other side made of it. Comet still runs the long routes between outposts, and leaves a frozen wake wherever he goes."
 backstory = "Comet learned to haul ice from Oort, towing comet chunks in from the Icebelt for the stations' water tanks. He was always the one who took bets. On a dare, he rode a comet's tail through the thickest part of the nebula instead of going around, and came out the other side made of it: frost in his veins, a frozen wake behind him wherever he goes.\n\nHe still runs the long routes between outposts, faster than anyone with a tow line, because the tail carries him. Oort says he never listened, and is quietly proud. Goobler is his regular partner on the long hauls, and the two of them have a standing argument about whose ride is weirder."
-description = "Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, spin divers away with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you."
+description = "Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, fling enemies the way you are flying with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you."
 max_hp = 640.0
 hp_per_level = 102.0
 hp_regen = 2.8
