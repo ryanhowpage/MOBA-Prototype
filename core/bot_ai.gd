@@ -1876,11 +1876,21 @@ const NO_LAST_HIT_KINDS := ["arc_turret", "flare_aura", "lock_point", "paint", "
 
 func _farm_damage_spell(a: AbilityData) -> bool:
 	return not a.is_ultimate() and a.damage > 0.0 \
-		and (a.kind in ["skillshot", "area", "field"] or (a.kind in FARM_KINDS and not a.kind in NO_LAST_HIT_KINDS)) \
+		and (a.kind in ["skillshot", "area", "field"] or (a.kind in FARM_KINDS and not a.kind in NO_LAST_HIT_KINDS) or _kit_farms(a)) \
 		and a.cooldown <= tune.ability_last_hit_max_cd and a.charges == 1 and not a.is_charged() and not a.is_burst() \
 		and not a.is_mobility() and not a.recast_moves_caster() and a.self_shield <= 0.0 and a.pass_heal <= 0.0 \
 		and a.stun_duration <= 0.0 and a.root_duration <= 0.0 and a.silence_duration <= 0.0 and a.taunt_duration <= 0.0 \
 		and not a.knockup and not a.knock_aside and a.knockback == 0.0 and a.pull_distance == 0.0 and a.pull_in_radius <= 0.0
+
+
+## Kit abilities with "farms" in their kit_flags also strike minions: bots use
+## them on waves like a plain skillshot (when they have a speed) or area.
+static func _kit_farms(a: AbilityData) -> bool:
+	return a.is_kit() and "farms" in a.kit_flags
+
+
+static func _flies(a: AbilityData) -> bool:
+	return a.kind == "skillshot" or (_kit_farms(a) and a.speed > 0.0)
 
 
 ## Skip shots that would hit another unit before reaching the chosen minion.
@@ -1938,7 +1948,7 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 				continue
 			var landing := a.delay
 			var damage := AbilityRunner.scaled_damage(champ, a)
-			if a.kind == "skillshot":
+			if _flies(a):
 				if a.speed <= 0.0:
 					continue
 				landing = a.projectile_windup + maxf(0.0, dist - m.radius - a.width * 0.5) / a.speed
@@ -1954,7 +1964,7 @@ func _try_ability_last_hit(only_key := "", spend_freely := false) -> bool:
 			var left := _predicted_hp(m, landing, hits)
 			if left <= 0.0 or left > champ.damage_after_resist(damage, m, a.damage_type_id()):
 				continue
-			if _in_enemy_tower_range(m.global_position, m.radius) or (a.kind == "skillshot" and _shot_blocked(m, a, foes)):
+			if _in_enemy_tower_range(m.global_position, m.radius) or (_flies(a) and _shot_blocked(m, a, foes)):
 				continue
 			var rank := 2 if m.kind == "cannon" else (1 if m.kind == "caster" else 0)
 			if tune.last_hit_lookahead and _predicted_hp(m, _attack_lands_in(m), hits) <= 0.0:
@@ -5770,7 +5780,7 @@ func _farms(a: AbilityData) -> bool:
 
 ## True if `a`, aimed at `m` from `dist` meters away, would hit it.
 func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
-	if a.kind == "skillshot":
+	if a.kind == "skillshot" or (_kit_farms(a) and a.cast_range > 0.0):
 		return dist <= a.cast_range
 	if a.kind in ["area", "field"]:
 		return dist <= (a.radius + m.radius - 0.2 if a.cast_range <= 0.0 else a.cast_range + a.radius * 0.5)

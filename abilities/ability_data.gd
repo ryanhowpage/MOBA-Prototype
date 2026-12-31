@@ -429,8 +429,8 @@ var slot: String:
 ## damage), "moves" (it moves the caster: grounded blocks it), "recast_moves"
 ## (its second press does), "area" (it hits everyone in an area) and
 ## "at_cursor" (it lands on a spot). "innate" is known from level 1 and takes no
-## skill points. "aim_line", "aim_cone" and "aim_back" draw
-## its aim (AbilityRangePreview).
+## skill points. "farms" lets bots use it on minions. "aim_line", "aim_cone" and
+## "aim_back" draw its aim (AbilityRangePreview).
 @export var kit_flags := PackedStringArray()
 @export var cooldown := 6.0
 @export var mana_cost := 40.0

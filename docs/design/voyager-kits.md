@@ -28,6 +28,7 @@ kit_text = "Place a candle that heals {heal} every second. Holds {candles}. {sha
 - Read them in the kit with `a.num("heal")` (the copy handed to `cast` is already at the caster's rank with talents) or `num("Q", "heal")`.
 - `kind = "kit"` sends the ability to the kit file. Any other kind runs as it always has, so a plain skillshot needs no code. Don't add new kinds.
 - `kit_flags`: `damage` (it deals damage), `moves` (it moves the caster, so Grounded blocks it), `recast_moves` (its second press does), `area` (it hits everyone in an area, for item effects that care), `at_cursor` (it lands on a spot, not in a direction). For the aim drawn while the key is held: `aim_line` (a strip `width` wide out to `cast_range`), `aim_cone` (`cone_angle`), `aim_back` (turned around). `at_cursor` draws a circle of `radius`. For anything else, `static func aim_shapes(a)` returns the shapes.
+- `farms` in `kit_flags`: bots also use it on minions, for the last hit and on a wave. Only for abilities that strike along `aim_line` or at a spot.
 - `innate` in `kit_flags`: known from level 1, never leveled. Give it `rank_levels = PackedInt32Array(1)`, and the other abilities the points it leaves over.
 - `cost_label = "{cost%} Health"` replaces the mana cost in the tooltip and on the key.
 - Talents raise kit numbers by name in `ability_mods`, like any field: `ability_mods = {"Q": {"candles": 1}}`.
