@@ -18,7 +18,10 @@
 			"The Featured page of the Shop shows its main skin as a live 3D model instead of a blurry picture.",
 			"The Spire's drawing in the menu now shows the new map.",
 			"The Settings window keeps one size when you switch tabs.",
-			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same."
+			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same.",
+			"Performance: The minimap and your Voyager's panel redraw only the parts that changed, and look the same.",
+			"Performance: The match server spends less time on monsters, towers and other structures.",
+			"Performance: Online matches take less work from your computer each time the server sends an update."
 		]},
 		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
 			"Voyager health bars are taller and easier to read, with a solid dark backing and a mark for every 250 health (a longer mark at every 1000).",
