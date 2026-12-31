@@ -110,7 +110,7 @@ func _check_data() -> void:
 					var with := base.at_rank(4, mods)
 					var changed := false
 					for f in mods:
-						if plain.get(f) != with.get(f):
+						if plain.get(f) != with.get(f) or plain.num(f) != with.num(f):
 							changed = true
 					if not changed:
 						problems.append("%s: does nothing to %s" % [opt.display_name, key])

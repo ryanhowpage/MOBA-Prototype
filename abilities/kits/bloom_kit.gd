@@ -49,6 +49,7 @@ func _grow_hedge(a: AbilityData, point: Vector3, aim: Vector3) -> void:
 
 func _plant_ring(a: AbilityData) -> void:
 	var z := Ring.new()
+	z.kit_id = id()
 	z.kind = "ring"
 	z.verdant = a
 	z.radius = a.ally_radius
