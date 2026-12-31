@@ -102,9 +102,16 @@ func _pose(_delta: float) -> void:
 				var dart := ease01(elapsed / 0.054) * ease01(attack_kick * 2.25)
 				d.position.y += 0.31 * (1.0 - ease01(elapsed / 0.054))
 				_formation(i, 0, 1.12, 1.95, dart, elapsed)
-	if cast_pulse > 0.0:
+	if cast_pulse > 0.0 and not (cast_key == "Q" and act == "recall" and act_t <= cast_len * cast_t() + 0.001):
 		burn = maxf(burn, _cast_pose())
 	if time > 0.0:
+		if act == "recall" and act_t < 0.35 and not dying:
+			# Reach out, hook the handle up and pull it back across the chest.
+			var beckon := ease01(act_t / 0.065) * (1.0 - ease01((act_t - 0.21) / 0.14))
+			var pull := ease01((act_t - 0.065) / 0.125)
+			_arm(arm_l, Vector3(-1.52 - 1.16 * pull, -0.76 * pull, 0.12), beckon)
+			torso.rotation = torso.rotation.lerp(Vector3(0.18 - 0.31 * pull, -0.34 + 0.72 * pull, 0.08), beckon)
+			head.rotation.y -= 0.28 * pull * beckon
 		_streamers(burn, flick)
 	for s in _streaks:
 		var f := burn * (0.8 + sin(time * 30.0) * 0.2)
@@ -158,18 +165,22 @@ func _cast_pose() -> float:
 				_formation(i, 0, 1.07 + 0.075 * i, 1.02 + 0.61 * i + 0.28 * surge, w, elapsed)
 			return 0.0
 		"W":
-			# Fold into the slipstream. The lead drone rides above the rack.
-			torso.rotation += Vector3(0.62 - 0.13 * follow, 0.17, -0.19 * follow) * w
-			head.rotation.x -= 0.4 * w
-			_arm(arm_l, Vector3(0.82, 0, 0.48), w)
-			_arm(arm_r, Vector3(1.12, 0, -0.56), w)
-			leg_l.rotation.x -= 0.37 * w
-			leg_r.rotation.x += 0.47 * w
-			for i in _drones.size():
-				var side := float(i - 1)
-				_formation(i, side * 0.77, 1.36 - 0.46 * absf(side) + 0.09 * follow,
-						0.94, w, elapsed, PI * 0.5)
-			return 2.5 * w
+			if time > 0.0:
+				# Send the wedge ahead. The pointing hand leads the shoulder.
+				var point := ease01(elapsed / 0.06) * (1.0 - ease01((elapsed - 0.22) / 0.18))
+				var lean_in := ease01(elapsed / 0.12) * cast_env()
+				var turn := clampf(cast_yaw * 0.55, -0.85, 0.85)
+				torso.rotation = torso.rotation.lerp(Vector3(0.32, turn, -0.12), lean_in)
+				head.rotation.y += (cast_yaw - turn) * 0.42 * point
+				head.rotation.x -= 0.26 * lean_in
+				_arm(arm_l, Vector3(-1.57 - 0.32 * lean_in, cast_yaw - turn * lean_in, 0.0), point)
+				_arm(arm_r, Vector3(0.72, 0, -0.5), lean_in)
+				for i in _drones.size():
+					var side := float(i - 1)
+					_formation(i, side * 0.48, 1.25 + 0.16 * follow,
+							2.22 - 0.72 * absf(side), w, elapsed, cast_yaw - PI * 0.5)
+				return lean_in
+			return 0.0
 		"E":
 			# Palm first, then the shoulders recoil against the planted heel.
 			var rock := ease01((t - 0.08) / 0.22) * w
