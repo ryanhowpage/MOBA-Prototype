@@ -23,6 +23,8 @@ Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark
 
 **Settings > Video > Ability Light** toggles the light abilities and fires throw on the ground around them (`visuals/fx_lights.gd`). Only the map takes it, so Voyagers stay darker than the floor and easy to see. Effects you can't see give no light, and at most 12 lights show at once. The sun stands behind the scene (`MapLook.KEY_ANGLES`), so shadows fall toward the player, on the lanes too. Each map's floors and blocks carry warm and cool painted patches (`MapLook.PAINT`).
 
+**Settings > Video > Map Detail** toggles the painted wear on floors and walls and the props along the walls. Every map shares six painted surfaces (`map/map_paint.gd`, painted by `tools/map_look/bake_surfaces.py`). The props (`map/looks/prime_props.gd`, `delta_props.gd`, `spire_props.gd`) are merged into a few large meshes while the map loads, hug the walls and never stand on a lane or a camp. Corners and glow on the floor come from one picture per map (`map/map_light.gd`) and stay on. After changing a map's layout, look or props, make that picture again with `tools/map_look/light_dump.tscn` and `bake_light.py`.
+
 **Settings > Video > Map Atmosphere** toggles ambient lighting, particles, water effects and wildlife. These effects leave movement and vision unchanged. Light shafts stay off lanes and the river. Only visible units leave wakes.
 
 | Map | Ambient effects |
