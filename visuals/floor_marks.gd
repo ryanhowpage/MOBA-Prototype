@@ -31,8 +31,9 @@ const LIFE := 5.0
 const ULT_LIFE := 7.0
 ## When a new mark covers the middle of an old one, the old one has this long left.
 const COVERED := 1.0
-## Above the floor's own detail, below the brush haze, warnings and fog.
-const HEIGHT := 0.035
+## Above the floors of the pits and objective decks (up to 0.06). Brush haze,
+## warnings and fog still cover it: they are drawn later (render_priority).
+const HEIGHT := 0.065
 
 const KINDS := {
 	"molten": SCORCH, "embers": SCORCH, "blast": SCORCH, "cinders": SCORCH, "slag": SCORCH, "reentry": SCORCH,
