@@ -68,6 +68,12 @@ def flame_hit(r):
     return room(r, mix(ignite(r, 0.26, 0.5), fire(r, 0.32, 0.6, [(0, 1), (0.32, 0)], 1.6) * 0.8, smack(r, 0.05, 500, 4000, 0.012) * 0.5), "tight")
 
 
+@sound("champions/launchpad_burst", "land", 2)
+def trench_burst(r):
+    # A landing with the trench's fire on it: one soft thump and the flames jump out sideways.
+    return room(r, mix(thud(0.26, 120, 48, 0.07) * 0.8, ignite(r, 0.4, 1.0), at(fire(r, 0.6, 1.3, [(0, 1), (0.2, 0.6), (0.6, 0)], 1.4), 0.03) * 0.8), "deck")
+
+
 @sound("champions/launchpad_w")
 def pad_down(r):
     # The crane lets go of a plate, it slams at 0.2 s, and four clamps lock round it.

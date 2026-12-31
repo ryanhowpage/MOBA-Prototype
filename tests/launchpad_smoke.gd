@@ -66,24 +66,133 @@ func test_pickup_interruptions() -> void:
 	check(not lagrange.pad_flight.is_empty() and lagrange.orbit_windup == 0.0 and is_equal_approx(lagrange.cooldowns.R, 50.0 * (1.0 - lagrange.abilities.R.windup_refund)), "group launch interrupts orbit windup with its usual refund")
 	lagrange.free()
 
+func trench() -> LaunchpadTrenchKit.Trench:
+	var all: Array = c.kit.trenches()
+	return all.back() if not all.is_empty() else null
+
+func clear_trenches() -> void:
+	for z in KitZone.active.duplicate():
+		z.free()
+
+func lay(dir := Vector3.RIGHT) -> LaunchpadTrenchKit.Trench:
+	clear_trenches()
+	c.cooldowns.Q = 0.0
+	c.mana = c.max_mana
+	check(c.cast("Q", c.position + dir * 4), "Flame Trench is laid")
+	return trench()
+
 func test_trench() -> void:
 	var a: AbilityData = c.abilities.Q
-	foe.position = Vector3.RIGHT * 4
+	check(c.kit is LaunchpadTrenchKit, "his kit file is found")
+	c.position = Vector3.ZERO
+	foe.position = Vector3.RIGHT * 6
 	var hp := foe.hp
-	c.launchpad.cast(c, a, foe.position, Vector3.RIGHT)
-	for child in get_children():
-		if child is ConeEffect:
-			child._process(0.01)
-	check(is_equal_approx(hp - foe.hp, 65) and is_equal_approx(foe.slow_pct, 0.3) and is_equal_approx(foe.slow_time, 1.5), "exhaust damage and slow")
-	check(a.cast_range == 5 and a.cone_angle == 60 and not ConeEffect.covers(Vector3.ZERO, Vector3.RIGHT, 5, 60, Vector3.BACK * 2, 0), "five metre directional cone")
-	pick(10, 0)
-	check(c.abilities.Q.cast_range == 6, "Long Trench adds one metre")
-	pick(10, 1)
-	c.launchpad.cast(c, c.abilities.Q, foe.position, Vector3.RIGHT)
-	var ground := LaunchpadZone.active.back() as LaunchpadZone
+	var z := lay()
+	check(is_equal_approx(hp - foe.hp, 65), "it deals 60 (+5%% bonus health) (%.1f)" % (hp - foe.hp))
+	check(is_equal_approx(foe.proximity_slows.get(z, 0.0), 0.3) and foe.is_slowed(), "and slows enemies on it by 30%")
+	check(z.touches(Vector3.RIGHT * (c.radius + 5.9), 0) and not z.touches(Vector3.RIGHT * (c.radius + 6.1), 0) and not z.touches(Vector3.LEFT, 0), "6 m long, in front of him")
+	check(z.touches(Vector3(3, 0, 0.74), 0) and not z.touches(Vector3(3, 0, 0.76), 0), "and 1.5 m wide")
 	hp = foe.hp
-	ground._process(2)
-	check(is_equal_approx(hp - foe.hp, 40) and ground.is_queued_for_deletion(), "Hot Trench burns twice")
+	z._process(1.0)
+	check(foe.hp == hp and not foe.stun_time > 0, "standing on it only slows")
+	foe.position = Vector3(3, 0, 3)
+	z._process(0.1)
+	check(not foe.proximity_slows.has(z), "stepping off ends the slow")
+	foe.position = Vector3(3, 0, 0)
+	z._process(0.1)
+	foe.stun_time = 0
+	z._process(2.7)
+	check(not z.is_queued_for_deletion(), "it burns for 4 s")
+	z._process(0.2)
+	check(z.is_queued_for_deletion(), "and no longer")
+	clear_trenches()
+	check(foe.proximity_slows.is_empty(), "the slow goes with it")
+	# Over it.
+	ally.position = Vector3(3, 0, -3)
+	foe.position = Vector3(3, 0, 5)
+	z = lay()
+	hp = foe.hp
+	LaunchpadKit.launch(c, ally, Vector3(3, 0, 4), c.abilities.W)
+	for i in 7:
+		LaunchpadKit.tick_flight(ally, 0.1)
+		if ally.pad_flight.is_empty():
+			break
+	check(is_equal_approx(hp - foe.hp, 43), "an ally launched over it lands with 40 (+3%% bonus health) (%.1f)" % (hp - foe.hp))
+	hp = foe.hp
+	LaunchpadKit.launch(c, ally, Vector3(7, 0, 6), c.abilities.W)
+	LaunchpadKit.tick_flight(ally, 2)
+	check(foe.hp == hp, "not one whose flight stays clear of it")
+	foe.position = Vector3(5, 0, 0)
+	hp = foe.hp
+	LaunchpadKit.launch(c, c, Vector3(6, 0, 0), c.abilities.E)
+	LaunchpadKit.tick_flight(c, 1)
+	check(is_equal_approx(hp - foe.hp, 43 + 76), "he does too, on top of Ignition (%.1f)" % (hp - foe.hp))
+	foe.knocked = false
+	c.position = Vector3.ZERO
+	ally.position = Vector3(3, 0, -3)
+	LaunchpadKit.launch(c, ally, Vector3(3, 0, 4), c.abilities.W)
+	LaunchpadKit.tick_flight(ally, 0.5)
+	c.die(foe)
+	foe.position = Vector3(3, 0, 4)
+	hp = foe.hp
+	LaunchpadKit.tick_flight(ally, 0.2)
+	check(foe.hp < hp, "a rider still lands with it after his death")
+	check(not z.is_queued_for_deletion(), "and the trench burns on")
+	c.revive_now()
+	c.position = Vector3.ZERO
+	z = lay()
+	c.apply_stun(1.0)
+	z._process(1.0)
+	check(not z.is_queued_for_deletion(), "a stun doesn't put it out")
+	c.stun_time = 0
+	ally.position = Vector3(3, 0, -3)
+	LaunchpadKit.launch(c, ally, Vector3(3, 0, 4), c.abilities.W)
+	LaunchpadKit.tick_flight(ally, 0.5)
+	ally.alive = false
+	hp = foe.hp
+	LaunchpadTrenchKit.landed(ally.pad_flight, ally)
+	check(foe.hp == hp, "a rider who died on the way brings nothing")
+	ally.alive = true
+	ally.pad_flight = {}
+	ally.knocked = false
+	# What a client gets.
+	var id_of := func(u): return u.get_instance_id() if u != null and is_instance_valid(u) else 0
+	var unit_of := func(id): return instance_from_id(id) if id != 0 else null
+	KitZone.apply_rows(KitZone.rows(-1, id_of), self, unit_of)
+	var copies := KitZone.active.filter(func(k): return k.visual_only)
+	check(copies.size() == 1 and copies[0] is LaunchpadTrenchKit.Trench and is_equal_approx(copies[0].width(), 1.5) and is_equal_approx(copies[0].radius, 3) and copies[0].dir.is_equal_approx(Vector3.RIGHT), "a client gets the same strip")
+	foe.position = Vector3(3, 0, 0)
+	foe.proximity_slows.clear()
+	copies[0]._process(0.5)
+	check(foe.proximity_slows.is_empty(), "which does nothing by itself")
+	KitZone.apply_rows({}, self, unit_of)
+	# Talents.
+	pick(10, 0)
+	z = lay()
+	check(z.touches(Vector3.RIGHT * (c.radius + 6.9), 0), "Long Trench: 7 m")
+	pick(10, 1)
+	z = lay()
+	hp = foe.hp
+	z._process(0.5)
+	z._process(0.5)
+	check(is_equal_approx(hp - foe.hp, 20), "Hot Trench burns for 20 a second (%.1f)" % (hp - foe.hp))
+	var text := AbilityText.effect(c.data.abilities[0], 1)
+	check(text.contains("6 m long and 1.5 m wide") and text.contains("30%") and not text.contains("{"), text)
+	# Bots burn the way before they launch along it.
+	clear_trenches()
+	c.cooldowns.Q = 0.0
+	c.cooldowns.W = 0.0
+	c.mana = c.max_mana
+	check(c.kit.bot_lay(Vector3.RIGHT * 5, "W") and trench() != null, "the bot burns the way to its next pad")
+	c.cooldowns.Q = 0.0
+	check(not c.kit.bot_lay(Vector3.RIGHT * 5, "W"), "once")
+	clear_trenches()
+	c.cooldowns.Q = 0.0
+	c.mana = c.max_mana
+	foe.slow_time = 0.0
+	c.talent_picks.clear()
+	for k in c.ability_order:
+		c._refresh_ability(k)
 
 func test_pad() -> void:
 	pick(15, 0)

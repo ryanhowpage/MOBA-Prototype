@@ -939,7 +939,7 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.gemini.cast(caster, a, dir)
 		"pressure_cut", "overpressure", "vent_drag", "outer_door":
 			AirlockKit.cast(caster, a, point, dir)
-		"flame_trench", "pad_down", "ignition", "go_for_launch":
+		"pad_down", "ignition", "go_for_launch":
 			caster.launchpad.cast(caster, a, point, dir)
 		"close_pass", "retroburn", "escape_velocity":
 			caster.flyby.cast(caster, a, point, dir, facing)

@@ -561,7 +561,7 @@ func _launchpad_decision() -> bool:
 		var distance := Game.flat_dist(champ.global_position, at)
 		if close_allies.size() >= 2 and distance <= r.cast_range and enemies.filter(func(u): return Game.flat_dist(at, u.global_position) <= r.radius).size() >= 2 and champ.cast("R", at):
 			return true
-		if distance <= e.cast_range and enemies.filter(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= e.cast_range).size() >= 2 and allies.any(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= w.launch_distance) and champ.cast("E", at):
+		if distance <= e.cast_range and enemies.filter(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= e.cast_range).size() >= 2 and allies.any(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= w.launch_distance) and (champ.kit.bot_lay(at, "E") or champ.cast("E", at)):
 			return true
 	var target_pos: Vector3 = enemy.global_position
 	if champ.can_cast("W"):
@@ -569,7 +569,7 @@ func _launchpad_decision() -> bool:
 			var gap := Game.flat_dist(ally.global_position, target_pos)
 			if gap > ally.attack_range and Game.flat_dist(ally.global_position, champ.global_position) <= w.cast_range:
 				var pad_pos: Vector3 = ally.global_position.move_toward(target_pos, minf(gap, w.radius))
-				if champ.cast("W", pad_pos):
+				if champ.kit.bot_lay(pad_pos, "W") or champ.cast("W", pad_pos):
 					return true
 	return Game.flat_dist(champ.global_position, target_pos) <= champ.abilities.Q.cast_range and champ.cast("Q", target_pos)
 

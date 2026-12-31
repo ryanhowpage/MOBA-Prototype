@@ -1,5 +1,7 @@
 class_name LaunchpadKit
 extends RefCounted
+## Launchpad's launches: Pad Down, Ignition and Go for Launch. Flame Trench is in
+## abilities/kits/launchpad_kit.gd.
 
 var countdown: LaunchpadZone
 
@@ -21,13 +23,6 @@ static func make_zone(c, a: AbilityData, mode: String, at: Vector3, dir: Vector3
 func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	var dest := aim(c, point, a.cast_range)
 	match a.kind:
-		"flame_trench":
-			var cone := ConeEffect.new()
-			cone.setup(c, dir, AbilityRunner.scaled_damage(c, a), a)
-			cone.position = c.global_position
-			Game.world.add_child(cone)
-			if a.trail_dps > 0.0:
-				make_zone(c, a, "trench", c.global_position, dir, a.duration, a.cast_range)
 		"pad_down":
 			make_zone(c, a, "pad", dest, dir, a.duration, a.radius)
 		"ignition":
@@ -103,7 +98,9 @@ static func launch(c, u, dest: Vector3, a: AbilityData) -> void:
 static func tick_flight(u, delta: float) -> void:
 	var f: Dictionary = u.pad_flight
 	f.left = maxf(0.0, f.left - delta)
+	var was: Vector3 = u.global_position
 	u.global_position = f.start.lerp(f.end, 1.0 - f.left / f.total)
+	LaunchpadTrenchKit.flew(f, u, was)
 	if f.left > 0.0:
 		return
 	u.knocked = false
@@ -118,6 +115,7 @@ static func tick_flight(u, delta: float) -> void:
 		u.pad_attack_until = Game.match_time + p.duration
 		u.pad_passive = p
 	Game.emit_fx("passive", c, u.global_position, {"effect": "pad_land", "target": u})
+	LaunchpadTrenchKit.landed(f, u)
 	if f.ability.kind == "pad_down":
 		LoreBondsV.pad_landed(c, u)
 	if f.ability.kind == "ignition":

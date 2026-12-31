@@ -6,25 +6,12 @@ var mode := "pad"
 var dir := Vector3.FORWARD
 var destination := Vector3.ZERO
 var used := {}
-var next_burn := 1.0
 var slow_members: Array = []
 var lights: Label3D
 
 func _ready() -> void:
 	active.append(self)
 	show_all = mode == "countdown"
-	if mode == "trench":
-		if Game.presentation:
-			var look := ConeEffect.new()
-			look.visual_only = true
-			look.team = team
-			look.dir = dir
-			look.length = radius
-			look.angle = ability.cone_angle if ability != null else 60.0
-			look.fx_style = fx_style
-			add_child(look)
-			look.set_process(false)
-		return
 	super._ready()
 	if mode == "countdown" and Game.presentation:
 		lights = Label3D.new()
@@ -58,12 +45,6 @@ func _process(delta: float) -> void:
 	if mode == "countdown" and (AbilityRunner.windup_broken(caster) or caster.is_rooted() or caster.is_grounded() or caster.is_taunted()):
 		caster.launchpad.cancel_countdown()
 		return
-	if mode == "trench":
-		while next_burn <= minf(_time, delay):
-			for u in Game.enemies_of(team):
-				if u.is_proc_target() and ConeEffect.covers(global_position, dir, radius, ability.cone_angle, u.global_position, u.radius):
-					u.take_damage(ability.trail_dps, caster, Unit.DMG_KINETIC)
-			next_burn += 1.0
 	if _time >= delay:
 		if mode == "countdown":
 			caster.launchpad.lift_group(caster, ability, destination)

@@ -10,20 +10,21 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Flame Trench"
-kind = "flame_trench"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "aim_line")
+kit_nums = {"slow": 0.3, "burst": [40.0, 60.0, 80.0, 100.0], "burst_health": 0.03, "burn": 0.0}
 damage_type = "kinetic"
 damage = 60
 damage_per_rank = 35
 bonus_hp_damage = 0.05
 cooldown = 9
 cooldown_per_rank = -0.5
-cast_range = 5
-cone_angle = 60
-slow_pct = 0.3
-slow_duration = 1.5
-duration = 2
+cast_range = 6
+width = 1.5
+radius = 2
+duration = 4
 mana_cost = 45
-kit_text = "Blast a cone of exhaust that damages and slows enemies."
+kit_text = "Burn a trench {cast_range} m long and {width} m wide in front of you, dealing {damage} (+{bonus_hp_damage%} bonus health) kinetic damage. It burns for {duration} s and slows enemies on it by {slow%}. Anyone you launch over it, you included, lands with a burst of flame: enemies within {radius} m take {burst} (+{burst_health%} bonus health) kinetic damage."
 
 [sub_resource type="Resource" id="w"]
 script = ExtResource("2_abil")
@@ -96,15 +97,15 @@ launch_slow_duration = 1
 [sub_resource type="Resource" id="opt0"]
 script = ExtResource("t_opt")
 display_name = "Long Trench"
-description = "Flame Trench reaches 6 m."
+description = "Flame Trench reaches 7 m."
 ability_mods = {"Q":{"cast_range":1}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="opt1"]
 script = ExtResource("t_opt")
 display_name = "Hot Trench"
-description = "Burn the area for 20 kinetic damage per second for 2 seconds."
-ability_mods = {"Q":{"trail_dps":20}}
+description = "Enemies on the trench also take 20 kinetic damage per second."
+ability_mods = {"Q":{"burn":20}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="tier1"]

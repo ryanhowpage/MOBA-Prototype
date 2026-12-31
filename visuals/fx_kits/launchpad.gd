@@ -2,7 +2,7 @@ extends FxKit
 ## Launchpad's effects: a rocket launch at arm's length. White-hot exhaust that
 ## hits the deck and spreads sideways, steam rolling off the pad, hold-down
 ## clamps and hazard-striped barricades. visuals/launchpad_fx.gd calls in here
-## for his casts and his kit's events; AbilityFx for his cone and his zones.
+## for his casts and his kit's events, his trench by itself, AbilityFx for his zones.
 
 const LAUNCHPAD := preload("res://visuals/fx_kits/launchpad.gd")
 ## Edge, body and heart: rocket exhaust, and the hotter fire at the nozzle.
@@ -83,103 +83,149 @@ static func _splash(root: Node3D, r: float, long: float, count: int, life: float
 
 # ------------------------------------------------------------ Q: Flame Trench
 
-func cone(area, root: Node3D, _rec: Dictionary) -> bool:
-	var half := deg_to_rad(float(area.angle) * 0.5)
-	var far: float = area.length
-	if area.get_parent() is LaunchpadZone:
-		# Hot Trench's fire stays; this root is gone before it is.
-		var bed := Bed.new()
-		bed.zone = area.get_parent()
-		area.add_child(bed)
-		bed.build(half, far)
-		return true
+## The strip of deck that burns (LaunchpadTrenchKit.Trench): the blast that opens
+## it, then its floor, its edges in the team's color and the fire on it, all as
+## long and as wide as it hurts.
+static func trench_zone(z: LaunchpadTrenchKit.Trench, _delta: float) -> void:
+	if z.has_meta("look"):
+		return
+	var rec := FxCatalog.recipe("launchpad:Q", "", z)
+	var kit := FxKit.script_for(rec)
+	var look := Strip.new()
+	look.kit = kit
+	look.rec = rec
+	look.zone = z
+	z.set_meta("look", look)
+	z.add_child(look)
+	look.build()
+	SkinKit.painting = null
+
+
+## The blast down +Z, `half` radians to each side and `far` meters long.
+func trench(root: Node3D, half: float, far: float, _rec: Dictionary) -> void:
 	# Straight out of the grate under his front lip.
 	var jets := []
 	for i in 5:
 		var s := (i - 2) / 2.0
-		jets.append([Vector3(s * 0.3, 0.42, 0.7), 1.05, far * (0.78 - 0.14 * absf(s)), 0.015 * i,
+		jets.append([Vector3(s * 0.3, 0.42, 0.0), 1.05, far * (0.78 - 0.14 * absf(s)), 0.015 * i,
 			Vector3(sin(s * half * 0.8), -0.03, cos(s * half * 0.8)).normalized()])
 	FlameFx.light(root, HOT, jets, 0.42, Vector2.ZERO, false)
-	# It rolls down the cone and stands up as it goes.
-	var mid := Vector3(0, 0, far * 0.55)
+	# It rolls down the deck and stands up as it goes.
 	var tongues := []
 	var clouds := []
-	for row in 5:
-		var d := far * (0.24 + 0.165 * row)
-		var count := 3 + row
-		for i in count:
+	var mid := Vector3(0, 0, far * 0.5)
+	for row in 8:
+		for i in 3:
 			var odd := RiseFx.odd(row * 11 + i * 3)
-			var a := half * 0.88 * (2.0 * i / (count - 1) - 1.0) + (odd - 0.5) * 0.08
-			var way := Vector3(sin(a), 0, cos(a))
-			var at := way * (d + (odd - 0.5) * 0.3)
-			# Lower toward the camera, so whoever burns in it stays in sight.
-			var near := clampf((root.global_basis * at).z / far, 0.0, 1.0)
-			tongues.append([at - mid, 0.85 + 0.35 * odd, (0.85 + 0.75 * sin(PI * (row + 1) / 6.0) * (0.6 + 0.8 * odd)) * (1.0 - 0.3 * near), 0.035 * row + 0.03 * odd])
+			var at := Vector3((i - 1) * 0.5 + (odd - 0.5) * 0.12, 0, far * (row + 0.5) / 8.0)
+			tongues.append([at - mid, 0.8 + 0.3 * odd, 0.9 + 0.8 * odd, 0.03 * row + 0.03 * odd])
 			if (i + row) % 2 == 0:
-				clouds.append([at + Vector3(0, 0.3, 0), way * (3.2 + 1.5 * odd) + Vector3(0, 0.9, 0), 1.35, 0.1 + 0.05 * row])
-	var fire := FlameFx.light(root, FIRE, tongues, 0.55, Vector2(sin(half) * far * 0.6, far * 0.4))
+				clouds.append([at + Vector3(0, 0.3, 0), Vector3((i - 1) * 0.6, 0.9, 1.6 + 1.2 * odd), 1.1, 0.08 + 0.04 * row])
+	var fire := FlameFx.light(root, FIRE, tongues, 0.6, Vector2(0.75, far * 0.5))
 	fire.position = mid
-	PuffFx.burst(root, SMOKE[0], SMOKE[1], clouds, 0.75, 0.36)
-	return true
+	PuffFx.burst(root, SMOKE[0], SMOKE[1], clouds, 0.75, 0.34)
 
 
-## Hot Trench: the deck he burned stays alight for as long as it hurts.
-class Bed extends Node3D:
-	var zone: LaunchpadZone
-	var fire: FlameFx.Fire
-	var _t := 0.0
-	var _flare := 0.0
+## The floor's color at the grate and at the far end.
+func bed_floor(_rec: Dictionary) -> Array:
+	return [Color(0.5, 0.2, 0.03, 0.6), Color(0.16, 0.08, 0.03, 0.5)]
+
+
+## What lies on the floor for `secs`.
+func bed(node: Node3D, _half: float, far: float, secs: float, _rec: Dictionary) -> void:
+	var mid := Vector3(0, 0, far * 0.5)
+	var tongues := []
+	for row in 9:
+		for i in 3:
+			var odd := RiseFx.odd(row * 11 + i * 3)
+			tongues.append([Vector3((i - 1) * 0.5 + (odd - 0.5) * 0.15, 0, far * (row + 0.5) / 9.0 + (odd - 0.5) * 0.3) - mid,
+				0.5 + 0.2 * odd, 0.5 + 0.4 * RiseFx.odd(row + i * 7), 0.0])
+	FlameFx.light(node, FIRE, tongues, secs, Vector2(0.75, far * 0.5)).position = mid
+
+
+## The same floor, every half second. `burns` when it hurts (Hot Trench).
+func beat(node: Node3D, _half: float, far: float, burns: bool, _rec: Dictionary) -> void:
+	if not burns:
+		return
+	var tongues := []
+	var mid := Vector3(0, 0, far * 0.5)
+	for i in 8:
+		tongues.append([Vector3(0.45 if i % 2 == 0 else -0.45, 0, far * (i + 0.5) / 8.0) - mid, 0.6, 1.1, 0.02 * i])
+	FlameFx.light(node, HOT, tongues, 0.4, Vector2.ZERO, false).position = mid
+
+
+class Strip extends Node3D:
+	var kit
+	var rec: Dictionary
+	var zone: LaunchpadTrenchKit.Trench
+	var _half := 0.12
+	var _far := 6.0
 	var _beat := 0
+	var _t := 0.0
 	var _floor: StandardMaterial3D
 
-	func build(half: float, far: float) -> void:
+	func build() -> void:
+		_far = zone.radius * 2.0
+		_half = atan2(zone.width() * 0.5, _far)
+		rotation.y = atan2(zone.dir.x, zone.dir.z)
+		position = -zone.dir * zone.radius
+		var wide := zone.width() * 0.5
+		var cols: Array = kit.bed_floor(rec)
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 14:
-			for p in [[0.0, 0.0], [lerpf(-half, half, (i + 1) / 14.0), far], [lerpf(-half, half, i / 14.0), far]]:
-				st.set_color(Color(0.5, 0.2, 0.03, 0.6) if p[1] == 0.0 else Color(0.16, 0.08, 0.03, 0.5))
-				st.add_vertex(Vector3(sin(p[0]) * p[1], 0.03, cos(p[0]) * p[1]))
+		for p: Array in [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]:
+			st.set_color(cols[p[1]])
+			st.add_vertex(Vector3(p[0] * wide, 0.03, p[1] * _far))
 		_floor = StandardMaterial3D.new()
 		_floor.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_floor.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_floor.vertex_color_use_as_albedo = true
 		_floor.cull_mode = BaseMaterial3D.CULL_DISABLED
 		AbilityFx._mesh(self, st.commit(), _floor, Vector3.ZERO, Vector3.ZERO)
-		var mid := Vector3(0, 0, far * 0.58)
-		var tongues := []
-		# Rows, wider as the cone widens, so the fire reaches the edges it burns to.
-		for row in 5:
-			for i in 3 + row:
-				var odd := RiseFx.odd(row * 11 + i * 3)
-				var a := half * 0.9 * (2.0 * i / (2 + row) - 1.0) + (odd - 0.5) * 0.1
-				var d := far * (0.24 + 0.17 * row) + (odd - 0.5) * 0.45
-				tongues.append([Vector3(sin(a) * d, 0, cos(a) * d) - mid, 0.5 + 0.2 * odd, 0.55 + 0.45 * RiseFx.odd(row + i * 7), 0.0])
-		fire = FlameFx.light(self, FIRE, tongues, 60.0, Vector2(sin(half) * far * 0.75, far * 0.42))
-		fire.position = mid
 		# Whose it is, for as long as it burns.
 		var hostile := AbilityFx.is_hostile(zone.team)
 		var edge := DarkRelay.glow_mat(Game.team_color(zone.team), 2.4 if hostile else 1.5)
-		var wide := 0.14 if hostile else 0.07
-		for side in [-1.0, 1.0]:
-			var a: float = side * half
-			AbilityFx._mesh(self, AbilityFx._box(Vector3(wide, 0.03, far)), edge, Vector3(sin(a), 0, cos(a)) * far * 0.5 + Vector3(0, 0.07, 0), Vector3(0, rad_to_deg(a), 0))
-		for i in 12:
-			var a := lerpf(-half, half, (i + 0.5) / 12.0)
-			AbilityFx._mesh(self, AbilityFx._box(Vector3(2.05 * half * far / 12.0, 0.03, wide)), edge, Vector3(sin(a), 0, cos(a)) * far + Vector3(0, 0.07, 0), Vector3(0, rad_to_deg(a), 0))
+		var thick := 0.14 if hostile else 0.07
+		for side: float in [-1.0, 1.0]:
+			AbilityFx._mesh(self, AbilityFx._box(Vector3(thick, 0.03, _far)), edge, Vector3(side * wide, 0.07, _far * 0.5), Vector3.ZERO)
+			AbilityFx._mesh(self, AbilityFx._box(Vector3(wide * 2.0, 0.03, thick)), edge, Vector3(0, 0.07, _far * (0.5 + 0.5 * side)), Vector3.ZERO)
+		if zone.total - zone.left < 0.5:
+			var blast := Node3D.new()
+			add_child(blast)
+			kit.trench(blast, _half, _far, rec)
+		kit.bed(self, _half, _far, maxf(zone.left, 0.4), rec)
 
 	func _process(delta: float) -> void:
-		if not is_instance_valid(zone):
-			return
 		_t += delta
-		visible = Game.viewer_sees_landing(zone.team, zone.global_position)
-		# It flares each time it burns whoever stands in it (once a second).
-		if int(zone._time) > _beat:
-			_beat = int(zone._time)
-			_flare = 1.0
-		_flare = move_toward(_flare, 0.0, delta * 3.0)
-		var on := clampf(_t / 0.35, 0.0, 1.0) * clampf(zone.time_left() / 0.35, 0.0, 1.0)
-		fire.power = maxf(on * (1.0 + 0.4 * _flare), 0.02)
-		_floor.albedo_color.a = on
+		var now := int((zone.total - zone.left) * 2.0)
+		if now > _beat:
+			_beat = now
+			if zone.left > 0.3:
+				kit.beat(self, _half, _far, bool(zone.info.get("h", false)), rec)
+		_floor.albedo_color.a = clampf(_t / 0.35, 0.0, 1.0) * clampf(zone.left / 0.35, 0.0, 1.0)
+
+
+# ------------------------------------------------------- what the trench does
+
+func moment(what: String, ev: Dictionary, u, _target, root: Node3D, rec: Dictionary) -> void:
+	match what:
+		"caught":
+			# Whoever flies over it takes some of the fire along.
+			FlameFx.light(root, FIRE, FlameFx.ring(5, 0.35, 0.5, 1.0), 0.4)
+		"burst":
+			burst_land(LaunchpadFx._ground(ev, u), float(ev.get("r", 2.0)), ev.get("src"), rec)
+
+
+## A landing that brought the trench's fire: it stands up over the real reach.
+func burst_land(at: Vector3, r: float, by, rec: Dictionary) -> void:
+	var root := AbilityFx.spawn_root(at, 1.4)
+	if root == null:
+		return
+	var mark := rec.duplicate()
+	mark["ground"] = "scorch"
+	AbilityFx.mark_zone(AbilityFx.ground_flash(root, mark, r, AbilityFx.DAMAGE_EDGE), int(by.team) if is_instance_valid(by) else 0, null)
+	_splash(root, r * 0.15, r * 0.6, 9, 0.4)
+	FlameFx.light(root, FIRE, FlameFx.ring(10, r * 0.8, 0.8, 1.2, 0.05) + FlameFx.ring(5, r * 0.4, 0.9, 1.6), 0.55)
 
 
 # ------------------------------------------------------- zones that wait

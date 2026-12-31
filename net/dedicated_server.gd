@@ -3528,21 +3528,9 @@ func _dome_seen(team: int, center: Vector3, radius: float) -> bool:
 	return false
 
 
-## True if `team` sees any part of a pad, impact circle or Hot Trench cone,
-## not just its center.
+## True if `team` sees any part of a pad or impact circle, not just its center.
 func _launchpad_zone_seen(team: int, zone) -> bool:
-	if Game.vision == null:
-		return true
-	if zone.mode != "trench":
-		return _dome_seen(team, zone.global_position, zone.radius)
-	var half := deg_to_rad((zone.ability.cone_angle if zone.ability != null else 60.0) * 0.5)
-	if _point_seen(team, zone.global_position):
-		return true
-	for f in [0.35, 0.7, 1.0]:
-		for a in [-half, 0.0, half]:
-			if _point_seen(team, zone.global_position + zone.dir.rotated(Vector3.UP, a) * zone.radius * f):
-				return true
-	return false
+	return Game.vision == null or _dome_seen(team, zone.global_position, zone.radius)
 
 
 ## True if `team` sees the ground point `pos`, with the same terrain, cloud

@@ -91,7 +91,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				"vent_drag": detail = " Dash %s m past them and pull them %s m." % [_n(spec.dash_distance), _n(spec.pull_distance)]
 				"outer_door": detail = " Radius %s m, duration %s s." % [_n(spec.radius), _ranked(spec, "duration", "duration_per_rank", rank, 0.0, learned != null)]
 			return a.kit_text + detail + " Deals %s kinetic damage (+%d%% bonus KIN)." % [_ranked(a, "damage", "damage_per_rank", rank), roundi(a.bonus_ad_ratio * 100)]
-		if not short and a.kind in ["flame_trench", "pad_down", "ignition", "go_for_launch"]:
+		if not short and a.kind in ["pad_down", "ignition", "go_for_launch"]:
 			return _launchpad_text(a, rank, learned)
 		if not short and a.kind in ["close_pass", "retroburn", "escape_velocity"]:
 			return _flyby_text(a, rank, learned)
@@ -787,10 +787,6 @@ static func _launchpad_text(a: AbilityData, rank: int, learned: AbilityData) -> 
 	var v := learned if learned != null else a
 	var text := a.kit_text
 	match a.kind:
-		"flame_trench":
-			text += " Range %s m in a %s-degree cone. Slows by %s%% for %s s." % [_n(v.cast_range), _n(v.cone_angle), _n(v.slow_pct * 100), _n(v.slow_duration)]
-			if v.trail_dps > 0.0:
-				text += " The cone burns for %s kinetic damage per second for %s s." % [_n(v.trail_dps), _n(v.duration)]
 		"pad_down":
 			text += " Place within %s m for %s s. The %s m pad launches riders up to %s m over %s s and slows enemies on the pad by %s%% while they stay on it." % [_n(v.cast_range), _n(v.duration), _n(v.radius), _n(v.launch_distance), _n(v.flight_time), _n(v.slow_pct * 100)]
 			if v.charges > 1:

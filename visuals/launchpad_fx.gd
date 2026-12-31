@@ -2,7 +2,7 @@ class_name LaunchpadFx
 extends RefCounted
 ## Launchpad's own effects (Star Command, Voyager Test). His casts and his
 ## kit's events come in here; what they look like is his effects kit
-## (visuals/fx_kits/launchpad.gd), which also draws Flame Trench's cone, the
+## (visuals/fx_kits/launchpad.gd), which also draws Flame Trench, the
 ## launch pad, the countdown and the warning where he comes down.
 ## Presentation only: AbilityFx calls in here and nothing touches the
 ## simulation.

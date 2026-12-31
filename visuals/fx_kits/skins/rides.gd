@@ -13,26 +13,6 @@ const Deep := preload("res://visuals/fx_kits/skins/deep.gd")
 
 # ------------------------------------------------- the pictures, by skin
 
-## Flame Trench down +Z, `half` radians to each side and `far` meters long.
-func trench(_root: Node3D, _half: float, _far: float, _rec: Dictionary) -> void:
-	pass
-
-
-## Hot Trench's floor for `secs`: what lies there the whole time.
-func bed(_node: Node3D, _half: float, _far: float, _secs: float, _rec: Dictionary) -> void:
-	pass
-
-
-## The same floor, every half second. `burns` on the beats that hurt.
-func beat(_node: Node3D, _half: float, _far: float, _burns: bool, _rec: Dictionary) -> void:
-	pass
-
-
-## The floor's color at the grate and at the far edge.
-func bed_floor(_rec: Dictionary) -> Array:
-	return [Color(0.5, 0.2, 0.03, 0.6), Color(0.16, 0.08, 0.03, 0.5)]
-
-
 ## What carries someone in the air, from `nozzles`. Returns what burns until it
 ## lands (anything with a `power`).
 func stream(_node: Node3D, _nozzles: Array, _high: float, _size: float, _secs: float, _rec: Dictionary) -> Array:
@@ -152,85 +132,22 @@ func _incoming(area, tel: Node3D, rec: Dictionary) -> void:
 	coming(tel, area.radius, area.delay, rec)
 
 
-func cone(area, root: Node3D, rec: Dictionary) -> bool:
-	var half := deg_to_rad(float(area.angle) * 0.5)
-	if area.get_parent() is LaunchpadZone:
-		var floor_ := Stay.new()
-		floor_.kit = self
-		floor_.rec = rec
-		floor_.zone = area.get_parent()
-		area.add_child(floor_)
-		floor_.build(half, area.length)
-	else:
-		trench(root, half, area.length, rec)
-	return true
+func burst_land(at: Vector3, r: float, by, _rec: Dictionary) -> void:
+	_come_down(at, r, by, "launchpad:Q")
 
 
-## Hot Trench in a skin: the floor in its color, the edges in the team's, and
-## the skin's own picture beating on it for as long as it hurts.
-class Stay extends Node3D:
-	var kit
-	var rec: Dictionary
-	var zone: LaunchpadZone
-	var _half := 0.5
-	var _far := 5.0
-	var _t := 0.0
-	var _beat := 0
-	var _floor: StandardMaterial3D
-
-	func build(half: float, far: float) -> void:
-		_half = half
-		_far = far
-		var cols: Array = kit.bed_floor(rec)
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 14:
-			for p in [[0.0, 0.0], [lerpf(-half, half, (i + 1) / 14.0), far], [lerpf(-half, half, i / 14.0), far]]:
-				st.set_color(cols[0] if p[1] == 0.0 else cols[1])
-				st.add_vertex(Vector3(sin(p[0]) * p[1], 0.03, cos(p[0]) * p[1]))
-		_floor = StandardMaterial3D.new()
-		_floor.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_floor.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_floor.vertex_color_use_as_albedo = true
-		_floor.cull_mode = BaseMaterial3D.CULL_DISABLED
-		AbilityFx._mesh(self, st.commit(), _floor, Vector3.ZERO, Vector3.ZERO)
-		var hostile := AbilityFx.is_hostile(zone.team)
-		var edge := DarkRelay.glow_mat(Game.team_color(zone.team), 2.4 if hostile else 1.5)
-		var wide := 0.14 if hostile else 0.07
-		for side in [-1.0, 1.0]:
-			var a: float = side * half
-			AbilityFx._mesh(self, AbilityFx._box(Vector3(wide, 0.03, far)), edge, Vector3(sin(a), 0, cos(a)) * far * 0.5 + Vector3(0, 0.07, 0), Vector3(0, rad_to_deg(a), 0))
-		for i in 12:
-			var a := lerpf(-half, half, (i + 0.5) / 12.0)
-			AbilityFx._mesh(self, AbilityFx._box(Vector3(2.05 * half * far / 12.0, 0.03, wide)), edge, Vector3(sin(a), 0, cos(a)) * far + Vector3(0, 0.07, 0), Vector3(0, rad_to_deg(a), 0))
-		kit.bed(self, half, far, maxf(zone.time_left(), 0.4), rec)
-
-	func _process(delta: float) -> void:
-		if not is_instance_valid(zone):
-			return
-		_t += delta
-		visible = Game.viewer_sees_landing(zone.team, zone.global_position)
-		var left := zone.time_left()
-		var now := int(zone._time * 2.0)
-		if now > _beat:
-			_beat = now
-			if visible and left > 0.3:
-				kit.beat(self, _half, _far, now % 2 == 0, rec)
-		_floor.albedo_color.a = clampf(_t / 0.35, 0.0, 1.0) * clampf(left / 0.35, 0.0, 1.0)
-
-
-## Places in a cone, row by row and wider as it widens: [where, 0 to 1 of the
-## way out, which way it lies].
-static func spots(half: float, far: float, rows: int, first := 3, inner := 0.24) -> Array:
+## Places down the trench, row by row: [where, 0 to 1 of the way out, which way
+## it lies].
+static func spots(half: float, far: float, rows: int, first := 3, inner := 0.0) -> Array:
 	var out := []
-	for row in rows:
-		var k := inner + (0.93 - inner) * row / maxf(rows - 1, 1)
-		var count := first + row
+	var wide := tan(half) * far * 0.84
+	var count := clampi(first, 2, 3)
+	for row in rows + 3:
+		var k := lerpf(maxf(inner * 0.3, 0.05), 0.95, row / float(rows + 2))
 		for i in count:
 			var odd := RiseFx.odd(row * 11 + i * 3)
-			var a := half * 0.88 * (2.0 * i / maxf(count - 1, 1) - 1.0) + (odd - 0.5) * 0.08
-			var way := Vector3(sin(a), 0, cos(a))
-			out.append([way * far * (k + (odd - 0.5) * 0.05), k, way])
+			var side := 2.0 * i / (count - 1) - 1.0
+			out.append([Vector3(side * wide + (odd - 0.5) * 0.12, 0, far * (k + (odd - 0.5) * 0.05)), k, Vector3(side * 0.35, 0, 1).normalized()])
 	return out
 
 

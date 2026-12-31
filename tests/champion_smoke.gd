@@ -2153,9 +2153,6 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.gemini.far and p.gemini.handoff_left > 0, label + ": enters Far and arms Handoff")
 		"undock":
 			_check(not p.gemini.far and is_instance_valid(p.gemini.half), label + ": the Near pilot leaves a Far half")
-		"flame_trench":
-			await _frames(2)
-			_check(enemy.hp < hp_before, label + ": exhaust damages target")
 		"pad_down":
 			_check(LaunchpadZone.active.any(func(z): return z.mode == "pad"), label + ": crew pad deployed")
 		"ignition":
