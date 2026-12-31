@@ -470,8 +470,8 @@ static func caught(ev: Dictionary) -> void:
 ## A kit's own moment (VoyagerKit.moment): FxKit.moment draws it where it
 ## happened.
 static func kit_moment(ev: Dictionary) -> void:
-	var rec := FxCatalog.recipe(ev.get("st", ""))
-	var kit := FxKit.of(rec.key)
+	var rec := FxCatalog.recipe(ev.get("st", ""), "", ev.get("src"))
+	var kit := FxKit.for_rec(rec)
 	if kit == null:
 		return
 	var root := spawn_root(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), kit.moment_life(str(ev.get("pe", ""))))

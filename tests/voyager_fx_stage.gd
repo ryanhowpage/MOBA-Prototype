@@ -15,6 +15,7 @@ extends Node3D
 ## again= presses the key a second time after that many seconds.
 ## size= is the size of one picture, 560x380 unless given.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
+## aid= names the keys that are meant for an ally (kit abilities can't be told apart).
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
 ## names= also takes a higher tier skin's id; level= sets the level, for its forms.
 ## A key can carry a stance (Solstice): Q/night, W/night, Q/dual, P/night.
@@ -28,6 +29,7 @@ var _out := "user://fx_stage"
 var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
 var _ally := "rivet"
+var _aid: PackedStringArray = []
 var _gap := 4.4
 var _cols := 6
 var _last := 0.0
@@ -54,6 +56,8 @@ func _ready() -> void:
 			_again = a.substr(6).to_float()
 		elif a.begins_with("level="):
 			_level = a.substr(6).to_int()
+		elif a.begins_with("aid="):
+			_aid = a.substr(4).split(",")
 		elif a.begins_with("ally="):
 			_ally = a.substr(5)
 		elif a.begins_with("gap="):
@@ -209,7 +213,7 @@ func _film(id: String) -> void:
 			var clock := EpochClock.find(enemy, p)
 			while key == "P" and is_instance_valid(clock) and clock.left > 0.1:
 				await _frames(1)
-		var helps: bool = not key in ["P", "A"] and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind in ["belt_lend", "quantum_pair"])
+		var helps: bool = not key in ["P", "A"] and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind in ["belt_lend", "quantum_pair"] or key in _aid)
 		if helps:
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)
@@ -335,7 +339,7 @@ func _film(id: String) -> void:
 		for n in get_tree().get_nodes_in_group("ability_fx"):
 			n.queue_free()
 		for n in get_children():
-			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome:
+			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome or n is KitZone:
 				n.queue_free()
 		for c in [p, ally, enemy] + extras:
 			c.queue_free()

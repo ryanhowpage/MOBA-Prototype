@@ -167,6 +167,17 @@ func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 	return whole
 
 
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	var was := SkinKit.painting
+	SkinKit.painting = skin
+	kit.moment(what, ev, u, target, root, rec)
+	SkinKit.painting = was
+
+
+func moment_life(what: String) -> float:
+	return kit.moment_life(what)
+
+
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = skin
 	var whole := kit.leaves(root, rec, sc)
