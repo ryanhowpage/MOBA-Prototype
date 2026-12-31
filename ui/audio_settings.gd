@@ -197,6 +197,12 @@ func _ready() -> void:
 	atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 	atmosphere.toggled.connect(Display.set_map_atmosphere)
 	_toggle_row(video, atmosphere)
+	var light := CheckBox.new()
+	light.text = "Ability Light"
+	light.tooltip_text = NewContent.tag_feature("Abilities light up the ground around them in their own color. Turn off for more frames on slower graphics cards.", "ability_light")
+	light.set_pressed_no_signal(Display.ability_light)
+	light.toggled.connect(Display.set_ability_light)
+	_toggle_row(video, light)
 	video.add_child(_heading("Cursor"))
 	_add_cursor_rows(video)
 	video.add_child(_heading("Troubleshooting"))
@@ -218,6 +224,7 @@ func _ready() -> void:
 		_shadows.select(Display.shadow_quality)
 		_post_quality.select(Display.post_quality)
 		atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+		light.set_pressed_no_signal(Display.ability_light)
 		bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
 		percent.text = "%d%%" % Display.render_scale
 		counter.set_pressed_no_signal(Display.perf_counter)

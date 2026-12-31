@@ -102,6 +102,7 @@ func _build_visual() -> void:
 		_col = _col.lerp(Color(0.6, 1.0, 0.75), 0.5)
 	_head = Node3D.new()
 	add_child(_head)
+	FxLights.glow(self, _col, 0.6, 0.7)
 	var kit := FxKit.for_rec(rec)
 	if kit != null and rec.shape in kit.shapes:
 		# The Voyager's own shot, nose first.

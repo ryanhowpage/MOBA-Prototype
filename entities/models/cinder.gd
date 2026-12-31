@@ -91,6 +91,10 @@ func _build() -> void:
 	_sash_r = pivot(Vector3(-0.065, 0.13, -0.125), hips)
 
 
+func _strike_variant() -> bool:
+	return (_swing == 0) != _preview_hit
+
+
 func on_attack() -> void:
 	super.on_attack()
 	_swing = 1 - _swing
@@ -119,9 +123,9 @@ func _pose(_delta: float) -> void:
 		arm_r.rotation.x += 0.26 * move_blend
 	# The last blade finishes its stroke even if the other is already drawing.
 	# Keep the windup envelope on cancellation, suppressing it only at contact.
-	var incoming := arm_l if _swing == 0 else arm_r
-	var outgoing := arm_r if _swing == 0 else arm_l
-	var side := 1.0 if _swing == 0 else -1.0
+	var incoming := arm_l if _strike_variant() else arm_r
+	var outgoing := arm_r if _strike_variant() else arm_l
+	var side := 1.0 if _strike_variant() else -1.0
 	var turn := 0.0
 	if time > 0.0 and (windup_blend > 0.0 or attack_kick > 0.0):
 		var attack_weight := 1.0 - cast_env()

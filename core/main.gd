@@ -408,6 +408,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 	MapAtmosphere.attach(self, Game.map_id, map_info,
 		THREE_LANE.river_width * 0.5 if Game.map_id == MatchSetup.MAP_PRIME else 0.0)
 	MapSkin.apply(self, AccountProgress.worn_style("map"))
+	FxLights.mark_ground(self)
 
 
 func _team_size() -> int:
@@ -592,7 +593,7 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 ## the whole picture on top.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.rotation_degrees = MapLook.KEY_ANGLES
 	sun.shadow_enabled = Display.shadow_quality != 0
 	Display.shadows_enabled_changed.connect(sun.set_shadow)
 	if Game.presentation:

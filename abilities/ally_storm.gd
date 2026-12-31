@@ -160,6 +160,7 @@ func _build_visual() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_mat = AbilityFx.ground_decal(_root, Vector3.ZERO, rec, radius, AbilityFx.STUN_EDGE, rec.ground)
+	FxLights.glow(_root, rec.color, radius, 0.6)
 	AbilityFx.mark_zone(_mat, team, null)
 	_mat.set_shader_parameter("edge_color", AbilityFx.STUN_EDGE)
 	_mat.set_shader_parameter("rim_style", 1)

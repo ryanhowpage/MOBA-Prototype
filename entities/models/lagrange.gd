@@ -15,8 +15,7 @@ extends ChampionModel
 ##   R Transfer Orbit: stretches up tall like a rocket on the pad, on the
 ##                     toes with both arms straight up together, the solar
 ##                     fins snapping fully open and the gyro spinning hard.
-## Death: the gyro wobbles, slows and slumps down round the waist, and the
-## fins fold flat.
+## Death: the gyro drops level as the knees buckle and the tanks hit the deck.
 
 ## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
 const FOOT_LEG_W := 0.2
@@ -289,16 +288,44 @@ func _thigh_lift(angle: float, width: float) -> float:
 ## The generator coasts to a stop. The hanging panels flare once as
 ## the knees give, then tuck down along the spine.
 func _death_extra(d: float) -> void:
-	var slump := ease01((d - 0.2) / 0.5)
+	# The boots slide forward as the knees give. Let the heavy tanks
+	# catch the shoulders a beat after the seated impact.
+	var slump := ease01((d - 0.08) / 0.51)
+	var fall := ease01((d - 0.32) / 0.43)
+	var buckle := sin(PI * slump)
+	var rebound := sin(PI * clampf((d - 0.75) / 0.16, 0.0, 1.0))
+	scale = Vector3.ONE
+	rotation = Vector3.ZERO
+	position.y = 0.0
+	hips.position = Vector3(0, hip_height - 0.61 * slump, -0.32 * slump)
+	hips.rotation = Vector3.ZERO
+	torso.rotation = Vector3(0.24 * buckle - 1.43 * fall + 0.1 * rebound, 0, 0)
+	head.rotation.x = 0.35 * buckle + 0.12 * fall
+	leg_l.position.y = foot_lift * buckle
+	leg_r.position.y = foot_lift * 0.83 * buckle
+	# The shell and hammock prop the pelvis higher. Keep both heels
+	# down while the pack takes the weight.
+	var pack := 0.0
+	if skin_id == "lagrange_old_shell":
+		pack = 0.66
+	elif skin_id == "lagrange_hammock":
+		pack = 0.28
+	var heels := pack * ease01((d - 0.48) / 0.25)
+	leg_l.rotation = Vector3(heels - 1.4 * slump - 0.45 * buckle, 0, 0.27 * slump)
+	leg_r.rotation = Vector3(heels - 1.37 * slump - 0.34 * buckle, 0, -0.19 * slump)
+	_arm(arm_l, Vector3(0.12, 0, 1.05), slump)
+	_arm(arm_r, Vector3(0.1, 0, -0.85), slump)
+	_fade_glow(1.0 - ease01(d / 0.58))
+
+	# Keep the gyro independent of the falling chest, in model space.
+	var drop := ease01((d - 0.09) / 0.36)
 	var coast := minf(1.0, d / 0.7)
 	_death_spin = 1.2 * DEATH_TIME * 0.7 * (coast - 0.5 * coast * coast)
-	var wobble := sin(d * 20.0) * 0.22 * (1.0 - slump)
-	# The shell pitches and compresses during power-down. Level the hoop
-	# against the floor as it lands, including the crossed steel rim.
-	var up := (basis * hips.basis * torso.basis).transposed().y.normalized()
-	var level := Basis(Quaternion(Vector3.UP, up))
-	_gyro.basis = level * Basis(Vector3.RIGHT, wobble) * Basis(Vector3.UP, _spin + _death_spin)
-	_gyro.position.y = 0.02 - 0.10 * slump + 0.08 * ease01((d - 0.7) / 0.3)
+	var wobble := sin(d * 20.0) * 0.22 * (1.0 - drop)
+	var rim := Basis(Vector3.RIGHT, wobble) * Basis(Vector3.UP, _spin + _death_spin)
+	# Cancel the baked body lift as the crossed rim touches down.
+	var center := Vector3(0, lerpf(hip_height + 0.02, 0.218, drop) - drop * _floor_lift(d), 0)
+	_gyro.transform = (hips.transform * torso.transform).affine_inverse() * Transform3D(rim, center)
 	var flare := sin(PI * ease01(d / 0.58))
 	for i in _fins.size():
 		var s := -1.0 if i == 0 else 1.0
@@ -312,7 +339,7 @@ func _death_extra(d: float) -> void:
 func on_revive() -> void:
 	super.on_revive()
 	_death_spin = 0.0
-	_gyro.position.y = 0.02
+	_gyro.position = Vector3(0, 0.02, 0)
 	_gyro.rotation.z = 0.0
 
 
