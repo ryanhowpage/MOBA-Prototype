@@ -705,7 +705,7 @@ var _death_restore = {}
 # Save local joints, before reset_gait and the action resets. Kept props
 # get their elbow bend again in sync(), so start with the unbent pose.
 func _capture_death_pose() -> void:
-	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0:
+	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0 and _collapse_base.is_empty():
 		return
 	if sculpted != null:
 		sculpted.unbend()
