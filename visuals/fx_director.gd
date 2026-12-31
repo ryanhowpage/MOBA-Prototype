@@ -860,7 +860,11 @@ static func _tell_model(ev: Dictionary) -> void:
 	if not is_instance_valid(u) or not (u is Champion) or not is_instance_valid(u.model):
 		return
 	if kind == "kit":
-		u.model.on_act(str(ev.get("pe", "")))
+		# A passive's sign often follows an ability in the same tick (Corona's
+		# flare lights a glow) and would end that ability's pose.
+		var style := str(ev.get("st", ""))
+		if not style.begins_with("passive:") and not style.ends_with(":P"):
+			u.model.on_act(str(ev.get("pe", "")))
 	elif ev.has("px") and ev.has("pz"):
 		var way := Vector2(float(ev.px) - u.global_position.x, float(ev.pz) - u.global_position.z)
 		u.model.cast_yaw = wrapf(atan2(way.x, way.y) - u.rotation.y, -PI, PI) if way.length() > 0.05 else 0.0

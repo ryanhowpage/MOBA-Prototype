@@ -216,7 +216,9 @@ func _hull_breach() -> void:
 	if age > 0.09 and age < 0.75 and run != null and is_instance_valid(run.c) and not run.c.dashing:
 		_stopped_at = minf(_stopped_at, time)
 	var fly := ease01(age / 0.09) * (1.0 - ease01(maxf(age - 0.59, time - _stopped_at) / 0.14))
-	var wind := ease01(secs / 0.34) * cast_env() * (1.0 - ease01(age / 0.09))
+	# Until this cast's charge starts, the last launch is from an earlier one.
+	var off := ease01(age / 0.09) if _launched_at > time - secs - 0.01 else 0.0
+	var wind := ease01(secs / 0.34) * cast_env() * (1.0 - off)
 	if wind > 0.0:
 		_brace(0.41 * wind * idle_weight(), true)
 		torso.rotation.x += 0.43 * wind

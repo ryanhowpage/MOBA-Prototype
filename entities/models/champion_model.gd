@@ -689,6 +689,9 @@ func on_act(what: String) -> void:
 ## "" for nothing.
 func set_hold(what: String) -> void:
 	_kit_holds = what != "" and not dying
+	if _kit_holds and what != hold and hold_w > 0.0:
+		# Out of the old pose first: a new name at full weight would snap.
+		_kit_holds = false
 	if _kit_holds and (what != hold or hold_w <= 0.0):
 		hold = what
 		hold_t = 0.0

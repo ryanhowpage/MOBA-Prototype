@@ -13,6 +13,8 @@ extends ChampionModel
 ##   R Orbital Lance: braced on her knee, fires the cannon up at the sky, then tracks
 ##                    the falling lance down onto the line.
 
+## How low she lay when she began to get up (1 is flat).
+var _rise_from := 0.0
 var _gun: Node3D
 var _bipod: Node3D
 var _charge_mat: StandardMaterial3D
@@ -133,8 +135,7 @@ func _pose(delta: float) -> void:
 			elapsed = cast_t() * cast_len
 		if rising:
 			# A second press can reverse the descent before the elbows land.
-			var start := clampf((hold_t - elapsed) / 0.4, 0.0, 1.0)
-			depth = start * (1.0 - elapsed / 0.4)
+			depth = _rise_from * (1.0 - elapsed / 0.4)
 			_kneel = 1.0 - ease01((elapsed - 0.21) / 0.19)
 			kneel = _kneel
 		elif hold == "prone" and hold_w > 0.0:
@@ -142,6 +143,8 @@ func _pose(delta: float) -> void:
 		elif cast_key == "E" and cast_pulse > 0.0 and kit == null and act != "up":
 			# A standalone cast preview has no kit to maintain the hold.
 			depth = ease01(cast_t() / 0.55) * cast_env()
+		if not rising:
+			_rise_from = depth
 		kneel = lerpf(kneel, 1.0, ease01(depth / 0.32))
 	_fold(kneel)
 	# Load the front knee, then let the chest take the kick. Keep the
