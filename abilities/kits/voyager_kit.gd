@@ -422,6 +422,12 @@ func counter_text() -> String:
 	return ""
 
 
+## A meter of the kit's own, drawn along the owner's mana bar: [how full it is
+## (0 to 1), its color, its words ("Heat 75")], or [] for none.
+func gauge() -> Array:
+	return []
+
+
 ## Words for the scoreboard in place of the class line, for both teams ("Dry
 ## Spell 154 s"), or "".
 func score_text() -> String:

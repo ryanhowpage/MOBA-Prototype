@@ -668,8 +668,19 @@ func _draw_bars(font: Font) -> void:
 		hp_text += "  (+%d)" % int(shield)
 	_text(DarkRelay.ui_font(700), Vector2(x0, 96), hp_text, DarkRelay.FS_SMALL, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
 
-	# Resource bar.
+	# Resource bar. A kit's own meter (VoyagerKit.gauge) takes its right third.
 	var mp_r := Rect2(x0, 104, w, 13)
+	var gauge: Array = champ.kit.gauge() if champ.kit != null else []
+	if not gauge.is_empty():
+		w = roundf(w * 0.64)
+		mp_r.size.x = w
+		var g_r := Rect2(x0 + w + 4, 104, BARS_RIGHT - x0 - w - 4, 13)
+		var g_w := g_r.size.x * clampf(gauge[0], 0.0, 1.0)
+		draw_rect(g_r, Color("0A1426"))
+		draw_rect(Rect2(g_r.position, Vector2(g_w, g_r.size.y)), gauge[1])
+		draw_rect(Rect2(g_r.position, Vector2(g_w, g_r.size.y * 0.4)), Color(1, 1, 1, 0.22))
+		draw_rect(g_r, Color(0, 0, 0, 0.8), false, 1.0)
+		_text(DarkRelay.ui_font(600), Vector2(g_r.position.x, 115), gauge[2], 11, COL_TEXT, g_r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_rect(mp_r, Color("0A1426"))
 	if champ.max_mana > 0.0:
 		var mp_w := w * clampf(champ.mana / champ.max_mana, 0.0, 1.0)
