@@ -483,31 +483,14 @@ static func caught(ev: Dictionary) -> void:
 static func kinetic_streaks(root: Node3D, pos: Vector3, push: Vector3, sc := 1.0, n := 10) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "KineticStreaks"
-	if not _streak_cache.has("mesh"):
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.025, 0.26, 0.025)
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1.0, 0.98, 0.92)
-		m.emission_enabled = true
-		m.emission = Color(1.0, 0.97, 0.88)
-		m.emission_energy_multiplier = 1.6
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.vertex_color_use_as_albedo = true
-		bm.material = m
-		_streak_cache["mesh"] = bm
-		var fade := Gradient.new()
-		fade.set_color(0, Color(1, 1, 1, 1))
-		fade.set_color(1, Color(1, 1, 1, 0))
-		_streak_cache["fade"] = fade
-	p.mesh = _streak_cache["mesh"]
-	p.color_ramp = _streak_cache["fade"]
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	MoteLook.dress(p, "spark", 0.085, true)
+	p.color_ramp = MoteLook.ramp(Color(1.0, 0.96, 0.86))
+	p.scale_amount_curve = MoteLook.size_curve("fade")
+	p.lifetime_randomness = 0.35
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.amount = n
-	p.lifetime = 0.35
-	p.particle_flag_align_y = true
+	p.lifetime = 0.4
 	var flat := Vector3(push.x, 0.0, push.z)
 	if flat.length_squared() > 0.0001:
 		p.direction = (flat.normalized() + Vector3(0, 0.45, 0)).normalized()
@@ -526,9 +509,6 @@ static func kinetic_streaks(root: Node3D, pos: Vector3, push: Vector3, sc := 1.0
 	p.emitting = true
 	root.add_child(p)
 	return p
-
-
-static var _streak_cache := {}
 
 
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).
@@ -1142,9 +1122,8 @@ static func dress_shot(shot) -> void:
 		# instead of one huge disc, so it reads as a wall, not a ball.
 		_front_halo(look, tc, w, hostile)
 	else:
-		# Team halo behind the head: whose shot is this. Brighter for enemies.
-		look.add_child(sprite(Color(tc, 0.8 if hostile else 0.55), w * (2.2 if hostile else 1.7), "dot", Vector3.ZERO))
-		look.add_child(sprite(Color(1, 1, 1, 0.7), w * 0.7, "dot", Vector3.ZERO))
+		# The team's wake round the head: whose shot is this. Brighter for enemies.
+		ShotLook.wake(look, tc, w, hostile)
 	# Out of an open gun: as thick as the barrel, from the muzzle.
 	var gun := not front and GunShots.has_gun(shot.caster)
 	if gun:
@@ -2652,7 +2631,6 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 ## Builds a CPUParticles3D from a spec (NpcFx._emit keys, plus the sprite
 ## kinds in SPRITES, "spin" and a start "delay" in seconds) under `parent`.
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
-	var kind: String = s.get("tex", "dot")
 	s = s.duplicate()
 	if s.has("col"):
 		s["col"] = SkinKit.toned(s["col"])
@@ -2660,8 +2638,6 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	if s.has("grow"):
 		s["grow"] = minf(float(s["grow"]), MAX_GROW)
 	var p := NpcFx._emit(null, s)
-	if kind in SPRITES:
-		(p.mesh as QuadMesh).material = NpcFx._mat(tex(kind), s.get("add", true))
 	if s.get("spin", false):
 		p.angle_min = 0.0
 		p.angle_max = 360.0
@@ -2696,6 +2672,7 @@ static func tex(kind: String) -> Texture2D:
 			# The glow is gone by the edge of the picture, or its corners show as a square.
 			var glow := 0.4 * exp(-maxf(d, 0.0) * 9.0) * (1.0 - smoothstep(0.8, 0.98, maxf(absf(p.x), absf(p.y))))
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(maxf(core, glow), 0.0, 1.0)))
+	img.generate_mipmaps()
 	var t := ImageTexture.create_from_image(img)
 	_tex[kind] = t
 	return t
@@ -2793,32 +2770,26 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 	var hot := DarkRelay.glow_mat(c, 2.2)
 	var core := DarkRelay.glow_mat(rec.accent.lerp(Color.WHITE, 0.3), 2.6)
 	match rec.shape:
-		"lance", "spear":
-			var len := 2.0 if rec.shape == "spear" else 1.4
-			_mesh(head, _cyl(w * (0.1 if rec.shape == "spear" else 0.16), len), hot, Vector3.ZERO, Vector3(90, 0, 0))
-			_mesh(head, _cyl(w * 0.04, len * 1.05), core, Vector3.ZERO, Vector3(90, 0, 0))
-			var tip := PrismMesh.new()
-			tip.size = Vector3(w * 0.35, w * 0.6, w * 0.35)
-			_mesh(head, tip, core, Vector3(0, 0, len * 0.5 + w * 0.25), Vector3(90, 0, 0))
+		"lance":
+			ShotLook.comet(head, c, w * 0.34, 1.9, {"heat": 0.9, "boil": 0.25, "point": 0.8}, Vector3(0, 0, 0.9))
+		"spear":
+			ShotLook.comet(head, c, w * 0.17, 2.5, {"heat": 0.6, "boil": 0.15}, Vector3(0, 0, 1.05))
+			ShotLook.comet(head, rec.accent, w * 0.36, w * 1.5, {"heat": 1.0, "boil": 0.0, "point": 1.0}, Vector3(0, 0, 1.25))
 		"bolt":
-			var cap := CapsuleMesh.new()
-			cap.radius = w * 0.35
-			cap.height = w * 2.2
-			_mesh(head, cap, hot, Vector3.ZERO, Vector3(90, 0, 0))
-			var s := {"tex": "bolt", "col": rec.accent, "amount": 6, "life": 0.12, "sphere": w * 0.5,
-				"speed": 0.0, "size": w * 0.9, "spin": true}
+			ShotLook.comet(head, c, w * 0.42, w * 3.4, {"heat": 0.9, "boil": 1.3, "flow": 9.0}, Vector3(0, 0, w * 1.1))
+			var s := {"tex": "bolt", "col": rec.accent, "amount": 5, "life": 0.12, "sphere": w * 0.4,
+				"speed": 0.0, "size": w * 0.8, "spin": true}
 			particles(head, s)
 		"knife":
-			var blade := PrismMesh.new()
-			blade.size = Vector3(w * 0.5, w * 1.6, w * 0.08)
-			_mesh(head, blade, hot, Vector3.ZERO, Vector3(90, 0, 0))
-			_mesh(head, _box(Vector3(w * 0.06, w * 0.06, w * 1.4)), core, Vector3.ZERO, Vector3.ZERO)
+			ShotLook.comet(head, c, w * 0.34, w * 2.6, {"heat": 1.0, "boil": 0.1, "point": 1.0}, Vector3(0, 0, w * 0.9))
 		"wave":
-			var sph := SphereMesh.new()
-			sph.radius = 0.5
-			sph.height = 1.0
-			_mesh(head, sph, hot, Vector3.ZERO, Vector3.ZERO).scale = Vector3(w * 2.6, w * 0.25, w * 0.5)
-			_mesh(head, sph, core, Vector3(0, 0, w * 0.1), Vector3.ZERO).scale = Vector3(w * 1.8, w * 0.12, w * 0.25)
+			var front := MeshInstance3D.new()
+			front.mesh = AttackFx.crescent(0.42)
+			front.material_override = AttackFx.streak_mat(c, rec.accent, true)
+			front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			front.position.z = -w * 1.1
+			front.scale = Vector3(w * 1.6, 1.0, w * 1.6)
+			head.add_child(front)
 		"claw":
 			var tip := PrismMesh.new()
 			tip.size = Vector3(w * 0.5, w * 0.7, w * 0.3)
@@ -2829,32 +2800,14 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			var spin := Spin.new()
 			spin.rate = 12.0
 			head.add_child(spin)
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = w * 0.55
-			cyl.bottom_radius = w * 0.55
-			cyl.height = w * 0.08
-			_mesh(spin, cyl, hot, Vector3.ZERO, Vector3.ZERO)
-			_mesh(spin, _box(Vector3(w * 1.2, w * 0.1, w * 0.12)), core, Vector3.ZERO, Vector3.ZERO)
+			_mesh(spin, AttackFx.front(false), AttackFx.streak_mat(c, rec.accent, false, true), Vector3.ZERO, Vector3(-90, 0, 0)) \
+					.scale = Vector3(w * 0.62, w * 0.62, w * 0.4)
+			ShotLook.comet(head, c, w * 0.4, w * 2.2, {"heat": 0.3, "boil": 0.8, "power": 0.6}, Vector3(0, 0, w * 0.45))
 		"star":
-			var spin := Spin.new()
-			spin.axis = Vector3(0, 0, 1)
-			spin.rate = 6.0
-			head.add_child(spin)
-			var sph := SphereMesh.new()
-			sph.radius = w * 0.25
-			sph.height = w * 0.5
-			_mesh(spin, sph, core, Vector3.ZERO, Vector3.ZERO)
-			for k in 4:
-				_mesh(spin, _box(Vector3(w * 0.08, w * 1.1, w * 0.08)), hot, Vector3.ZERO, Vector3(0, 0, k * 45.0))
+			ShotLook.comet(head, c, w * 0.42, w * 2.6, {"heat": 0.8, "boil": 0.9}, Vector3(0, 0, w * 0.5))
+			particles(head, {"tex": "star", "col": rec.accent, "amount": 3, "life": 0.25, "speed": 0.0, "size": w * 0.95, "spin": true})
 		_:  # orb
-			var sph := SphereMesh.new()
-			sph.radius = w * 0.45
-			sph.height = w * 0.9
-			_mesh(head, sph, hot, Vector3.ZERO, Vector3.ZERO)
-			var inner := SphereMesh.new()
-			inner.radius = w * 0.22
-			inner.height = w * 0.44
-			_mesh(head, inner, core, Vector3.ZERO, Vector3.ZERO)
+			ShotLook.comet(head, c, w * 0.62, w * 2.3, {"heat": 0.6, "boil": 0.8}, Vector3(0, 0, w * 0.62))
 
 
 static func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3) -> MeshInstance3D:
