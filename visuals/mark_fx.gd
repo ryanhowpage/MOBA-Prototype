@@ -39,6 +39,8 @@ const KINDS := {
 	"censer": {"src": "", "sign": "spark4", "side": 1, "hot": Color("FFD98A")},
 	"less_k_res": {"src": "", "sign": "noward", "side": 1, "hot": Color("FFB257"), "brief": true},
 	"less_e_res": {"src": "", "sign": "noward", "side": 1, "hot": Color("C38CFF"), "brief": true},
+	# Shocked by Polarity: Magnetic Collapse will drag it in.
+	"magnetized": {"src": "coil", "sign": "magnet", "side": 1, "fx": "passive:coil/chain_shock", "brief": true},
 	"slow_hands": {"src": "", "sign": "slowblade", "side": 1, "hot": Color("7FE0FF")},
 	# Signs of what helps it.
 	"bond": {"src": "", "sign": "link", "side": -1, "hot": Color("FFC75A"), "brief": true},
