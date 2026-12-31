@@ -925,8 +925,6 @@ class Rig extends Node3D:
 	var bob_offset := Vector3.ZERO
 	## Multiplies every "spin" (a caster's ring spinning up to fire).
 	var spin_boost := 1.0
-	## Seconds it rested out of view (Offstage).
-	var _missed := 0.0
 
 	## Lets another script move `node` (kept out of batching), as parts[key].
 	func pose_part(key: String, node: Node3D) -> void:
@@ -943,13 +941,6 @@ class Rig extends Node3D:
 		_anims.append([node, kind, amount, speed, phase, node.position, node.rotation])
 
 	func _process(delta: float) -> void:
-		if _anims.is_empty():
-			return
-		if Offstage.away(global_position) and Offstage.in_match(self):
-			_missed += delta
-			return
-		delta += _missed
-		_missed = 0.0
 		_t += delta
 		for a in _anims:
 			var n: Node3D = a[0]

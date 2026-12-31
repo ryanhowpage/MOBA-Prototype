@@ -41,8 +41,6 @@ func _propellers(unit: Node, count: int, what: String) -> void:
 
 
 func _run() -> void:
-	# The pits are out of the camera's view here, where models rest.
-	Offstage.enabled = false
 	await _start_match()
 	var ts: TeamSystems = Game.team_systems
 	var me: Champion = Game.player
