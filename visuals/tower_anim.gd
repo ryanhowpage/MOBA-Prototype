@@ -51,7 +51,8 @@ static func of(u) -> TowerAnim:
 
 ## The shot leaves now: play the strike.
 func strike() -> void:
-	_strike = 1.0
+	# The seconds rested out of view before this shot don't count against it.
+	_strike = 1.0 + _missed / STRIKE_TIME
 	_wind = 0.0
 
 

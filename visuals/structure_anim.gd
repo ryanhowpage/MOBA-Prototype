@@ -37,6 +37,8 @@ var _moves := {}       ## Name -> [seconds played, seconds it takes].
 var _hp := -1.0
 ## Seconds it rested out of the camera's view (Offstage).
 var _missed := 0.0
+## The part of this step that catches up on such a rest, or 0.
+var _late := 0.0
 var _last_pos = null   ## Vector3 of the model last frame, or null.
 
 
@@ -71,9 +73,10 @@ func _process(delta: float) -> void:
 		var h = host()
 		if h is Unit:
 			_hp = h.hp
-	delta += _missed
+	_late = _missed
 	_missed = 0.0
-	step(delta)
+	step(delta + _late)
+	_late = 0.0
 
 
 ## One frame of `delta` seconds (tests and the film tool call it too).
@@ -145,9 +148,11 @@ func turn(called: String, rate: float) -> float:
 	return _turns[called]
 
 
-## Starts the one-off move `called`, `secs` long.
+## Starts the one-off move `called`, `secs` long. If _pose() only notices the
+## reason after a rest, the move is that far along already, or over. If the
+## move starts during a rest, the seconds rested before it don't count.
 func play(called: String, secs: float) -> void:
-	_moves[called] = [0.0, secs]
+	_moves[called] = [minf(_late, secs) - _missed, secs]
 
 
 ## How far the move `called` has come, 0 to 1 (1 when it isn't playing).

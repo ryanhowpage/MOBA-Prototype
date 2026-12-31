@@ -153,6 +153,28 @@ func _run() -> void:
 	await _frames(2)
 	_check(gate_anim.flinch > 0.0, "a hit in view does")
 	gate.global_position = spot
+	var post := Node3D.new()
+	var stand := Node3D.new()
+	Game.world.add_child(post)
+	post.add_child(stand)
+	var wall := TrussAnim.new()
+	wall.join(stand, "wall")
+	wall.delay = 0.1
+	post.global_position = _far
+	await _frames(2)
+	wall._missed = 5.0
+	post.global_position = Vector3(3, 0, 3)
+	await _frames(2)
+	_check(wall._moves.has("rise") and wall.progress("rise") == 1.0, "a move that began out of view long ago is over, not played late")
+	post.global_position = _far
+	wall.set_process(true)
+	await _frames(2)
+	wall._missed = 5.0
+	wall.play("rise", 100.0)
+	post.global_position = Vector3(3, 0, 3)
+	await _frames(2)
+	_check(wall.progress("rise") > 0.0 and wall.progress("rise") < 0.04, "one that has just begun plays on from there")
+	post.queue_free()
 	var signed := _monster(_far)
 	var signs := StatusFx.for_unit(signed)
 	signed.add_child(signs)
