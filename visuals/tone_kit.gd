@@ -192,3 +192,14 @@ func charging(charge: ChargeFx, root: Node3D, rec: Dictionary) -> void:
 	SkinKit.painting = skin
 	kit.charging(charge, root, rec)
 	SkinKit.painting = null
+
+
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	var was := SkinKit.painting
+	SkinKit.painting = skin
+	kit.moment(what, ev, u, target, root, rec)
+	SkinKit.painting = was
+
+
+func moment_life(what: String) -> float:
+	return kit.moment_life(what)
