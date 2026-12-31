@@ -71,10 +71,13 @@ func _run() -> void:
 	AbilityFx.force = true
 	Game.fx.connect(_on_fx)
 	get_tree().node_added.connect(_on_node_added)
-	# FX_ONLY=items skips the champion pass (handy while working on actives).
-	if OS.get_environment("FX_ONLY") != "items":
+	# FX_ONLY=items skips the champion pass (handy while working on actives), and
+	# FX_ONLY=<id> tests only that Voyager.
+	var only := OS.get_environment("FX_ONLY")
+	if only != "items":
 		for d in ChampionSelect.find_champions():
-			await _test_champion(d)
+			if only in ["", d.resource_path.get_file().get_basename()]:
+				await _test_champion(d)
 	await _test_monolith_rework()
 	await _test_summit_fx()
 	await _test_items_and_spells()
@@ -633,7 +636,12 @@ func _test_champion(d: ChampionData) -> void:
 		var me := Vector3(-6, 0, 0)
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
-		_place(enemy, me + Vector3(1.5 if a.kind == "lug_wrench" else 4.0, 0, 0))
+		var gap := 4.0
+		if a.kind == "lug_wrench":
+			gap = 1.5
+		elif a.is_kit() and a.cast_range > 0.0:
+			gap = minf(gap, a.cast_range * 0.7)
+		_place(enemy, me + Vector3(gap, 0, 0))
 		enemy.hp = enemy.max_hp
 		ally.hp = ally.max_hp * 0.5
 		p.mana = p.max_mana
