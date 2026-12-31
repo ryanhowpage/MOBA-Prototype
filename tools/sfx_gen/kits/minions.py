@@ -65,3 +65,30 @@ def walker_death(r):  # the joints scream, then tons of it come down
 @sound("minion_death", "hit", 2)
 def minion_death(r):  # anything else small: a dull clank and a puff
     return room(r, mix(thump(0.15, 180, 80, 0.04) * 0.8, scrap_hit(r, 400 * r.uniform(0.9, 1.1), 0.2, 0.25), gas(r, 0.15, 2600, 0.8, [(0, 1), (0.15, 0)]) * 0.3), "tight")
+
+
+# What a minion sounds like when it is struck: the most repeated sound in a match.
+@sound("minions/melee_hit", "soft", 3)
+def bulwark_hit(r):  # a blow on the plate shield
+    f = r.uniform(0.86, 1.14)
+    return room(r, mix(thump(0.1, 200 * f, 95 * f, 0.022, 1.2), strike(r, "plate", 380 * f, 0.13, r.uniform(0.45, 0.8), 0.2) * 0.8,
+                       smack(r, 0.03, 400, 3400, 0.007) * r.uniform(0.3, 0.8)), "tight", 0.08)
+
+
+@sound("minions/caster_hit", "soft", 3)
+def lancet_hit(r):  # a light shell with a cell inside: a knock, and it spits
+    f = r.uniform(0.86, 1.14)
+    return room(r, mix(thump(0.07, 290 * f, 150 * f, 0.015, 1.0) * 0.8, strike(r, "steel", 760 * f, 0.08, 0.5, 0.04) * 0.5,
+                       at(arc(r, 0.06, 0.2, [(0, 1), (0.06, 0)]), r.uniform(0.004, 0.02)) * r.uniform(0.2, 0.5)), "tight", 0.08)
+
+
+@sound("minions/cannon_hit", "soft", 4)
+def crawler_hit(r):  # an iron barrel, hollow
+    f = r.uniform(0.9, 1.1)
+    return room(r, mix(thump(0.14, 160 * f, 70 * f, 0.03, 1.2), strike(r, "iron", 250 * f, 0.2, 0.6, 0.2) * 0.8, smack(r, 0.04, 300, 2600, 0.009) * 0.5), "tight", 0.1)
+
+
+@sound("minions/walker_hit", "soft", 4)
+def walker_hit(r):  # a building's worth of plate: it barely notices
+    f = r.uniform(0.92, 1.08)
+    return room(r, mix(thump(0.22, 125 * f, 48, 0.05, 1.2), strike(r, "plate", 145 * f, 0.3, 0.6, 0.3) * 0.7, strike(r, "iron", 330 * f, 0.15, 0.6, 0.15) * 0.4), "deck", 0.1)

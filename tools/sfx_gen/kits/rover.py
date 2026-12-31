@@ -52,7 +52,7 @@ def dozer_push(r):
 
 @sound("champions/rover_q_impact", "hit", 2)
 def dozer_hit(r):
-    return room(r, mix(blade(r, 132 * r.uniform(0.95, 1.05), 0.6), thud(0.35, 160, 44, 0.1) * 0.8, at(chain(r, 0.2, 30, 1500, 1.4), 0.03) * 0.35), "deck")
+    return room(r, mix(blade(r, 210 * r.uniform(0.95, 1.05), 0.3) * 0.8, at(motor(r, 0.4, glide(0.4, 260, 110), 0.9, [(0, 1), (0.4, 0)]), 0.01) * 0.9, at(gravel(r, 0.4, [(0, 1), (0.4, 0)]), 0.02) * 0.9), "deck")
 
 
 @sound("champions/rover_w")

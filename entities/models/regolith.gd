@@ -195,7 +195,7 @@ func _cast_pose(seconds: float) -> void:
 	match cast_key:
 		"Q":
 			# Fold cab-first over the treads, with the bit leading the cut.
-			var plunge := ease01(seconds / 0.10) * (1.0 - ease01((seconds - 0.16) / 0.14))
+			var plunge := ease01(seconds / 0.10) * (1.0 - ease01((seconds - 0.22) / 0.14))
 			_body.rotation.x += 1.02 * plunge
 			_body.position.z += 0.27 * plunge
 			_body.position.y -= 0.07 * plunge

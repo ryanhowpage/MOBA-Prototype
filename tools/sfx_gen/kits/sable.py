@@ -52,8 +52,8 @@ def cut_hit(r):
 def throw(r):
     # Loosed low from the hip: the knife turns over and over as it goes.
     d = 0.5
-    turn = np.maximum(0, np.sin(2 * math.pi * 17 * tt(d))) ** 2
-    spin = mix(sweep_filter(white(r, d), line(d, (0, 3200), (d, 1700)), 2.6) * turn * 1.5, moon(r, d, [(0, 1), (d, 0)], MOON * 1.12) * (0.3 + 0.7 * turn)) * line(d, (0, 1), (0.15, 0.8), (d, 0))
+    turn = np.maximum(0, np.sin(2 * math.pi * 11 * tt(d))) ** 2
+    spin = mix(sweep_filter(white(r, d), line(d, (0, 3200), (d, 1700)), 2.6) * turn * 0.8, moon(r, d, [(0, 1), (d, 0)], MOON * 1.12) * (0.2 + 0.8 * turn) * 1.6) * line(d, (0, 1), (0.15, 0.8), (d, 0))
     return room(r, mix(cloth(r, 0.14, 0.6) * 0.7, whoosh(r, 0.12, 700, 3400, 0.6, 1.7, 0.2) * 0.6, edge(r, 1400, 0.25, 0.08) * 0.45, thud(0.1, 190, 100, 0.025) * 0.6, at(spin, 0.02) * 1.2), "deck")
 
 

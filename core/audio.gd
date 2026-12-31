@@ -153,6 +153,23 @@ const MOMENT_MIX := {"attack_spark": [-16.0, 0.06, 4], "death_vanish": [-4.0, 0.
 	"ability_land": [-2.0, 0.03, 4], "ability_impact": [-6.0, 0.05, 4], "champion_fall": [-6.0, 0.02, 2]}
 ## How long a channel's sound plays when its event doesn't say (an older server).
 const CHANNEL_SECONDS := 3.0
+## How much louder or softer (dB) one play of a world sound may be than the next.
+const VOLUME_SPREAD := 1.2
+## What a Voyager's body is made of, for the sound of it being hit
+## (audio/sfx/hits/<material>.wav, tools/sfx_gen/kits/body_hits.py). A Voyager
+## not listed wears a suit: hit_champion.
+const BODY_HITS := {
+	"accretor": "hull", "ballast": "hull", "breach": "hull", "bulkhead": "hull", "coupler": "hull", "crucible": "hull",
+	"drydock": "hull", "flashpoint": "hull", "klaxon": "hull", "regolith": "hull", "rivet": "hull", "rover": "hull",
+	"salvor": "hull", "torque": "hull", "keel": "hull", "vigil": "hull", "coil": "hull",
+	"chorus": "frame", "corvid": "frame", "epoch": "frame", "kessler": "frame", "kite": "frame", "lumen": "frame",
+	"orrery": "frame", "truss": "frame",
+	"comet": "ice", "geyser": "ice", "oort": "ice", "rime": "ice",
+	"ferrite": "stone", "monolith": "stone", "roche": "stone",
+	"albedo": "glass", "glass": "glass", "photon": "glass",
+	"corona": "energy", "gyre": "energy", "magnetar": "energy", "null": "energy", "quasar": "energy", "umbra": "energy", "wane": "energy",
+	"bivouac": "cloth", "bloom": "cloth", "drone_druid": "cloth", "hawser": "cloth", "mirage": "cloth", "sable": "cloth",
+	"stowaway": "cloth", "vela": "cloth"}
 ## Two landings of one ability this close together (an inner circle and its
 ## outer ring) make one sound.
 const LANDING_GAP_MS := 120
@@ -265,7 +282,7 @@ var bodies: BodySounds
 ## The running noise of haulers, drones, gates and cores (core/world_hums.gd).
 var hums: WorldHums
 var _streams := {}
-## Extra takes of a sound (<name>_v2.wav, _v3...): name -> [streams, last picked].
+## Extra takes of a sound (<name>_v2.wav, _v3...): name -> [streams, last picked, the one before].
 var _takes := {}
 var _last_landing := {}  # sound name -> [time ms, position]
 var _intro_streams: Array[AudioStream] = []
@@ -474,7 +491,9 @@ func play_at(sound: String, pos: Vector3, volume_db := 0.0, mix_key := "") -> Au
 	p.max_distance = MAX_DISTANCE
 	p.panning_strength = 0.7
 	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-	_configure(p, key, volume_db)
+	# Sounds with a fixed pitch (a gate falling, a recall) keep a fixed volume too.
+	var spread := VOLUME_SPREAD if float(_mix_row(key)[1]) > 0.0 else 0.0
+	_configure(p, key, volume_db + randf_range(-spread, spread))
 	if key != sound:
 		played.emit(sound)
 	add_child(p)
@@ -487,7 +506,7 @@ func play_at(sound: String, pos: Vector3, volume_db := 0.0, mix_key := "") -> Au
 func play_ui(sound: String, volume_db := 0.0) -> AudioStreamPlayer:
 	if not _can_start(sound):
 		return null
-	var stream := _sfx(sound)
+	var stream := take_of(sound)
 	if stream == null:
 		return null
 	var p := AudioStreamPlayer.new()
@@ -675,7 +694,7 @@ func warm_match_intro() -> void:
 ## Include form changes, passive cues and cast variants, which share the
 ## champion filename prefix. _sfx keeps these in the playback cache.
 func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray) -> void:
-	for own in ["attacks/" + id, "attacks/hit_" + id, BodySounds._hum_file(id)]:
+	for own in ["attacks/" + id, "attacks/hit_" + id, BodySounds._hum_file(id), "hits/" + str(BODY_HITS.get(id, ""))]:
 		take_of(own)
 	for file in files:
 		if file.begins_with(id + "_") and file.ends_with(".wav"):
@@ -691,8 +710,9 @@ func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray)
 				take_of("skins/%s_%s_%d" % [skin, slot, form])
 	for a in abilities:
 		_sfx(cast_mix_key(a.kind))
-	for key in ["attack_melee", "attack_ranged", "hit", "hit_champion", "passive_proc", "cast_ult"]:
-		_sfx(key)
+	for key in ["attack_melee", "attack_ranged", "hit", "hit_champion", "passive_proc", "cast_ult",
+			"minions/melee_hit", "minions/caster_hit", "minions/melee_attack", "minions/caster_attack"]:
+		take_of(key)
 
 func _sfx(sound: String) -> AudioStream:
 	if _streams.has(sound):
@@ -708,8 +728,9 @@ func _sfx(sound: String) -> AudioStream:
 
 
 ## `sound`'s stream, or one of its extra takes (<name>_v2.wav, _v3...) at
-## random, never the same one twice in a row, so swings and steps don't
-## sound like a machine. Null when there is no such sound.
+## random, so swings and hits don't sound like a machine: never the same one
+## twice in a row, and with four or more takes never one of the last two.
+## Null when there is no such sound.
 func take_of(sound: String) -> AudioStream:
 	if not _takes.has(sound):
 		var all := []
@@ -718,12 +739,16 @@ func take_of(sound: String) -> AudioStream:
 			all.append(first)
 			while ResourceLoader.exists("%s%s_v%d.wav" % [SFX_DIR, sound, all.size() + 1]):
 				all.append(load("%s%s_v%d.wav" % [SFX_DIR, sound, all.size() + 1]))
-		_takes[sound] = [all, -1]
+		_takes[sound] = [all, -1, -1]
 	var t: Array = _takes[sound]
 	var n: int = t[0].size()
 	if n < 2:
 		return t[0][0] if n == 1 else null
-	t[1] = randi() % n if t[1] < 0 else (t[1] + 1 + randi() % (n - 1)) % n
+	var pick: int = randi() % n if t[1] < 0 else (t[1] + 1 + randi() % (n - 1)) % n
+	while n > 3 and (pick == t[1] or pick == t[2]):
+		pick = randi() % n
+	t[2] = t[1]
+	t[1] = pick
 	return t[0][t[1]]
 
 
@@ -813,7 +838,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				return
 			var src = info.get("source")
 			if sounds_like_voyager(unit):
-				play_at("hit_champion", pos)
+				play_hit(unit, pos)
 				if info.get("shield_broke", false):
 					play_at("shield_break", pos)
 			elif unit.is_structure:
@@ -822,7 +847,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_monster(unit, "hit", pos)
 			elif not unit.is_ward:
 				var lane_noise: bool = src != null and is_instance_valid(src) and not sounds_like_voyager(src)
-				play_at("hit", pos, -6.0 if lane_noise else 0.0)
+				play_hit(unit, pos, -6.0 if lane_noise else 0.0)
 		"stunned":
 			var sa = info.get("ability")
 			var sst := ""
@@ -1298,6 +1323,27 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 			play_at(STATUS_HITS[kind], pos)
 
 
+## The sound of `unit`'s own body being hit: a lane minion's by its kind
+## (minions/<kind>_hit), a Voyager's by what it is made of (BODY_HITS).
+func hit_sound(unit) -> String:
+	if is_instance_valid(unit):
+		if sounds_like_voyager(unit):
+			var own := "hits/" + str(BODY_HITS.get(voice_id(unit), ""))
+			return own if _sfx(own) != null else "hit_champion"
+		if unit is Minion:
+			var own := "minions/%s_hit" % ("walker" if unit is SiegeWalker else unit.kind)
+			return own if _sfx(own) != null else "hit"
+	return "hit"
+
+
+## `unit` taking a hit (a Voyager or a lane minion; structures and monsters
+## have their own).
+func play_hit(unit, pos: Vector3, volume_db := 0.0) -> void:
+	var own := hit_sound(unit)
+	var row := "hit_champion" if own == "hit_champion" or own.begins_with("hits/") else "hit"
+	play_at(own, pos, volume_db, row)
+
+
 ## A basic attack by `unit` (towers, minions and monsters have their own).
 ## `ramp`: a tower's ramp stage on a Voyager (-1 otherwise): stage 1 and the
 ## cap each have a heavier shot sound (data/tower_rules.gd).
@@ -1481,7 +1527,12 @@ func play_net_event(ev: Dictionary) -> void:
 		if Game.spectating and Game.viewer_team() >= 0 and not is_instance_valid(target):
 			return
 		if _heard(target):
-			play_at(ev.e, event_pos, -6.0 if ev.get("st") == "lane" else 0.0)
+			var quieter := -6.0 if ev.get("st") == "lane" else 0.0
+			# A target already gone (a decoy's last hit) keeps the event's plain sound.
+			if ev.e in ["hit", "hit_champion"] and is_instance_valid(target):
+				play_hit(target, event_pos, quieter)
+			else:
+				play_at(ev.e, event_pos, quieter)
 		return
 	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 		if _heard_at(ev.get("tgt"), event_pos):

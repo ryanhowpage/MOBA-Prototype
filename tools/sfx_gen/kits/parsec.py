@@ -44,7 +44,7 @@ def ram(r):
 
 @sound("champions/parsec_q_impact", "hit", 2)
 def ram_hit(r):
-    return room(r, mix(hatch(r, 1.1, 0.8) * 1.2, smack(r, 0.08, 300, 5500, 0.014), thud(0.4, 150, 42, 0.1) * 1.2, at(rubble(r, 0.4, 500, None, "plate"), 0.03) * 0.4), "deck")
+    return room(r, mix(hatch(r, 0.8, 0.3) * 0.7, smack(r, 0.08, 300, 5500, 0.014) * 0.7, thud(0.3, 150, 50, 0.07), at(spring(r, 260 * r.uniform(0.95, 1.05), 0.6), 0.03) * 2.6), "deck")
 
 
 @sound("champions/parsec_w")
