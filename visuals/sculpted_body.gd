@@ -139,7 +139,7 @@ static func _no_minus_zero(text: String) -> String:
 static func _described(m: Node3D, followed: PackedStringArray) -> String:
 	var lines := PackedStringArray()
 	for n in m.find_children("*", "Node3D", true, false):
-		if n.name == "SculptedSkeleton" or n.name == "SculptedBody":
+		if n.name == "SculptedSkeleton" or n.name == "SculptedBody" or n.is_in_group(AfterImages.GROUP):
 			continue
 		# Particle emitters come and go with the effects setting (none on a
 		# headless run), and are not part of the body.
