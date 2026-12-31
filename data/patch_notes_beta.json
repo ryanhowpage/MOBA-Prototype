@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-31","title":"Cleaner effects and visuals: true after-images, clearer warnings and healing circles, sharper menus, and a game that runs lighter","notes":[
+		{"date":"2026-12-31","title":"Cleaner effects and visuals: true after-images, clearer warnings and healing circles, sharper menus, Title Case labels, and a game that runs lighter","notes":[
 			"The after-images of Redshift, Hush, Tachyon and Mirage are now see-through copies of the Voyager itself, in the pose it is in. They used to be plain mannequins. Most of their skins get matching ones.",
 			"Geyser: the plain dome and column that covered the steam are gone.",
 			"Hush: the lamp in the Moth skin's recall now glows softly instead of showing as solid balls.",
@@ -16,7 +16,10 @@
 			"Performance: Sun shadows are now drawn only for the ground on your screen. In fights the game draws 30 to 50% fewer things, and the shadows look the same.",
 			"Performance: The minimap and your Voyager's panel redraw only the parts that changed, and look the same.",
 			"Performance: The match server spends less time on monsters, towers and other structures.",
-			"Performance: Online matches take less work from your computer each time the server sends an update."
+			"Performance: Online matches take less work from your computer each time the server sends an update.",
+			"Systems: Headings, captions, stat names, counts and short labels now use Title Case on every screen, for example Gold Even, 3 Of 10 Ready and Damage To Voyagers. Full sentences, like ability and item descriptions, stay as they were.",
+			"Systems: Item stats read +20% Attack Speed and +10 Ability Haste in the shop, in tooltips and in Items And Builds.",
+			"Systems: Jungle camps, Salvage Drones, the Signal Beacon and other units have capitalized names (Hull Crawler, Scrap Mites, Raider Pack), and so do Voyager titles (Lighthouse Keeper)."
 		]},
 		{"date":"2026-12-30","title":"Fights that are easier to read: clearer health bars, a marker for your own Voyager, and less clutter from minions, rings and announcements","notes":[
 			"Voyager health bars are taller and easier to read, with a solid dark backing and a mark for every 250 health (a longer mark at every 1000).",

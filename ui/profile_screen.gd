@@ -9,7 +9,7 @@ extends AccountPage
 
 signal closed
 
-const PART_NAMES := {"time": "Match time", "win": "Win", "first_win": "First win of the day", "bots_only": "Bots-only match", "missions": "Missions"}
+const PART_NAMES := {"time": "Match Time", "win": "Win", "first_win": "First Win Of The Day", "bots_only": "Bots-Only Match", "missions": "Missions"}
 const PAGES := ["Missions", "Season"]
 ## Season tiers on one page.
 const TIERS_SHOWN := 10
@@ -398,7 +398,7 @@ func _show_state() -> void:
 static func last_match_text(last: Dictionary) -> String:
 	if last.is_empty():
 		return ""
-	return "Last match: +%d XP (%s)" % [last.get("xp", 0), parts_text(last)]
+	return "Last Match: +%d XP (%s)" % [last.get("xp", 0), parts_text(last)]
 
 
 ## "Match time 120, Win 50".
@@ -450,7 +450,7 @@ static func mastery_text(state: Dictionary, id: String) -> String:
 	var xp := int(rules.xp.get(id, 0))
 	var rank := mastery_rank(state, id)
 	var ranks: Array = rules.ranks
-	var out := "Mastery %d of %d" % [rank, ranks.size()]
+	var out := "Mastery %d Of %d" % [rank, ranks.size()]
 	if rank < ranks.size():
 		out += "  ·  %s / %s XP" % [PostGameScreen.fmt(xp), PostGameScreen.fmt(ranks[rank])]
 		var next := mastery_reward(rules, rank + 1, id)
@@ -459,19 +459,19 @@ static func mastery_text(state: Dictionary, id: String) -> String:
 	return out
 
 
-## What reaching `rank` with Voyager `id` gives: "100 Credits", "their skin"
-## or "the title Rivet Ace and 300 Credits".
+## What reaching `rank` with Voyager `id` gives: "100 Credits", "Their Skin"
+## or "The Title Rivet Ace And 300 Credits".
 static func mastery_reward(rules: Dictionary, rank: int, id: String) -> String:
 	if rank == int(rules.get("skin_rank", 0)):
-		return "their skin"
+		return "Their Skin"
 	var bits := PackedStringArray()
 	for reward: Dictionary in rules.get("rewards", []):
 		if int(reward.rank) == rank:
 			if reward.get("title", "") != "":
-				bits.append("the title " + Cosmetics.item_name("title", "%s:%s" % [reward.title, id]))
+				bits.append("The Title " + Cosmetics.item_name("title", "%s:%s" % [reward.title, id]))
 			if reward.get("credits", 0) > 0:
 				bits.append("%d Credits" % reward.credits)
-	return " and ".join(bits)
+	return " And ".join(bits)
 
 
 static func mastery_rank(state: Dictionary, id: String) -> int:
@@ -506,7 +506,7 @@ func _mission_column(title: String, note: String, ends: float, list: Array, swap
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_label)
 	var left := ends - Time.get_unix_time_from_system()
-	head.add_child(DarkRelay.label("New in " + time_left(left) if left > 0 else "Refreshing…", DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+	head.add_child(DarkRelay.label("New In " + Social.title_case(time_left(left)) if left > 0 else "Refreshing…", DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 	col.add_child(head)
 	var about := _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	about.text = note
@@ -603,7 +603,7 @@ func _mission_card(mission: Dictionary, can_swap := false) -> Control:
 
 static func _season_time(ends: float) -> String:
 	var left := ends - Time.get_unix_time_from_system()
-	return "Ends in " + time_left(left) if left > 0 else "Ended"
+	return "Ends In " + Social.title_case(time_left(left)) if left > 0 else "Ended"
 
 
 ## "3 days", "5 hours" or "12 minutes".
@@ -654,7 +654,7 @@ func _show_season(state: Dictionary) -> void:
 	_season.add_child(head)
 	var tier := int(season.tier)
 	var line := HBoxContainer.new()
-	var at := DarkRelay.label("Tier %d of %d" % [tier, season.tiers], DarkRelay.FS_SUB, DarkRelay.UI_LINE)
+	var at := DarkRelay.label("Tier %d Of %d" % [tier, season.tiers], DarkRelay.FS_SUB, DarkRelay.UI_LINE)
 	at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(at)
 	line.add_child(DarkRelay.label(season_text(season), DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
@@ -691,7 +691,7 @@ static func season_text(season: Dictionary) -> String:
 		return "%d / %d XP to the next tier. Everything that levels your account counts." % [int(season.xp) - tier * int(season.tier_xp), season.tier_xp]
 	var bonus: Dictionary = season.get("bonus", {})
 	if bonus.is_empty():
-		return "All done"
+		return "All Done"
 	var past := int(season.xp) - int(season.tiers) * int(season.tier_xp)
 	return "All done. %d / %d XP to the next %d bonus Credits." % [past % int(bonus.xp), bonus.xp, bonus.credits]
 
@@ -742,7 +742,7 @@ func _reward_card(reward: Dictionary, won: bool) -> Control:
 	col.add_child(art)
 	var what: String = Cosmetics.KIND_NAMES.get(reward.kind, "")
 	if not known:
-		what = "In the next update"
+		what = "In The Next Update"
 	elif reward.kind == "skin":
 		what = "%s %s" % [_skin_owner(id).display_name, what]
 	if known and reward.kind not in ["credits", "title"]:

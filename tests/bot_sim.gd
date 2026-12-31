@@ -43,7 +43,7 @@ extends Node
 ## - team fight: a skirmish that at some point had 2+ champions of each team
 ##   within 12 m of its center, 3+ of them engaged.
 ## - objective fight: a skirmish centered within 18 m of a live neutral
-##   objective (Salvage drones up, the Relay gate open or fighting, a major
+##   objective (Salvage drones up, the Relay Gate open or fighting, a major
 ##   camp up, the Reactor or Spire Beacon open) or inside the Relay arena.
 ## - objective contest: both teams with a living champion within 16 m of a
 ##   live neutral objective at once (one per objective spawn), fight or not.

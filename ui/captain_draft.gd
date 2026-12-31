@@ -374,5 +374,5 @@ static func ago(at: int) -> String:
 	if hours < 1:
 		return "Just Now"
 	if hours < 24:
-		return "%d hour%s ago" % [hours, "" if hours == 1 else "s"]
-	return "Yesterday" if hours < 48 else "%d days ago" % (hours / 24)
+		return "%d Hour%s Ago" % [hours, "" if hours == 1 else "s"]
+	return "Yesterday" if hours < 48 else "%d Days Ago" % (hours / 24)

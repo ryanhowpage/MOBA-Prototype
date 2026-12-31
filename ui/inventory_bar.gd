@@ -19,7 +19,7 @@ extends GridContainer
 ## Drag an item onto another item slot to swap them (slot_dropped); the HUD
 ## turns that into Champion.order_swap_slots, so it works online too.
 ##
-## 5v5 (modes with a Relay gate): the cell under the ward slot is the relic
+## 5v5 (modes with a Relay Gate): the cell under the ward slot is the relic
 ## slot. It shows your relic's icon with a rim in its color, its tier (I-III)
 ## and, for an active relic, its key and cooldown. Before your first Relay
 ## gate win it is a dim outline whose tooltip lists your loadout; it pulses
@@ -300,13 +300,13 @@ func _refresh_sell(s: Dictionary, inv: Inventory, slot: int) -> void:
 		sell.visible = show
 
 
-## The relic slot: hidden on modes without a Relay gate; a dim outline before
+## The relic slot: hidden on modes without a Relay Gate; a dim outline before
 ## the first win (pulsing while a pick waits); then the relic's icon, tier
 ## and, for an active relic, its key and cooldown.
 func _refresh_relic(s: Dictionary) -> void:
 	var b: SlotButton = s["button"]
 	var r: RelicData = champ.get("relic")
-	# Relics are only won at the Relay gate: 5v5 maps, never The Spire.
+	# Relics are only won at the Relay Gate: 5v5 maps, never The Spire.
 	var has_gate: bool = Game.mode_rules().relay_gate and Game.map_id != MatchSetup.MAP_SPIRE
 	b.visible = r != null or has_gate
 	if not b.visible:
@@ -374,13 +374,13 @@ const ROMAN := ["I", "II", "III"]
 ## Tooltip for a held relic: name and tier, this tier's effect, the active's
 ## state and the next tier's numbers.
 static func relic_tip(r: RelicData, tier: int, cd_left := 0.0) -> String:
-	var tip := "%s %s  (Relic, %s)\n%s" % [r.display_name, ROMAN[clampi(tier, 1, 3) - 1], "active" if r.active else "passive", r.text_at(tier)]
+	var tip := "%s %s  (Relic, %s)\n%s" % [r.display_name, ROMAN[clampi(tier, 1, 3) - 1], "Active" if r.active else "Passive", r.text_at(tier)]
 	if r.active:
 		tip += "\nActive (%s): %s" % [Hud._k("relic_active"), "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
 	elif cd_left > 0.0:
 		tip += "\nReady again in %d s" % int(ceilf(cd_left))
 	if tier < Relics.MAX_TIER:
-		tip += "\nNext Relay gate win, tier %s: %s" % [ROMAN[tier], r.text_at(tier + 1)]
+		tip += "\nNext Relay Gate win, tier %s: %s" % [ROMAN[tier], r.text_at(tier + 1)]
 	else:
 		tip += "\nMax tier"
 	return tip
@@ -390,11 +390,11 @@ func _relic_empty_tip(pending: bool) -> String:
 	var names := PackedStringArray()
 	for x in champ.get("relic_loadout"):
 		names.append(x.display_name)
-	var tip := "Relic slot (empty)"
+	var tip := "Relic Slot (Empty)"
 	if pending:
-		tip += "\nRelay gate won! Pick your relic in the window above."
+		tip += "\nRelay Gate won! Pick your relic in the window above."
 	else:
-		tip += "\nWin a Relay gate fight to pick one of your loadout."
+		tip += "\nWin a Relay Gate fight to pick one of your loadout."
 	if not names.is_empty():
 		tip += "\nLoadout: %s" % ", ".join(names)
 	return tip
@@ -459,7 +459,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	if it == null:
 		l.text = "Ward" if slot == Inventory.WARD_SLOT else ""
 		_font_color(l, COL_EMPTY)
-		b.tooltip_text = "Ward slot (empty)" if slot == Inventory.WARD_SLOT else ""
+		b.tooltip_text = "Ward Slot (Empty)" if slot == Inventory.WARD_SLOT else ""
 		bg.visible = false
 		return
 

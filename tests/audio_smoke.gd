@@ -345,7 +345,7 @@ func _run() -> void:
 		# The last-hit coin rides with the "+N gold" popup (tests/combat_text_smoke.gd).
 		_check(heard.has("minions/%s_death" % minion_kind), "last-hitting a minion plays its own death sound %s" % [heard])
 
-	# Drift jellies (The Spire's flank camps, minor camps elsewhere) have their own sounds.
+	# Drift Jellies (The Spire's flank camps, minor camps elsewhere) have their own sounds.
 	var jcamp := JungleCamp.new()
 	jcamp.setup(load("res://data/map/spire_camp.tres"), false)
 	Game.world.add_child(jcamp)

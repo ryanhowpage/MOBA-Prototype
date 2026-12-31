@@ -276,7 +276,7 @@ func _run() -> void:
 		board._gui_input(click)
 		_check(hud.following == pick, "clicking a row follows that Voyager (%s)" % SpectatorHud._name_of(pick))
 		hud._unhandled_input(_key(KEY_SPACE))
-	_check(hud._help.text.contains("Ctrl+Shift+wheel") and hud._help.text.begins_with("1-0"), "the help line lists the spectator keys")
+	_check(hud._help.text.contains("Ctrl+Shift+Wheel") and hud._help.text.begins_with("1-0"), "the help line lists the spectator keys")
 	# The referee's Spectator Delay box sits just above the minimap, on screen.
 	var banners := world.find_children("*", "PauseBanner", false, false)
 	var delay_box: Control = null

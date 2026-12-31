@@ -250,7 +250,7 @@ func _build() -> void:
 
 	col.add_child(_header)
 	_mode_status = _header.status
-	_header.mode_label.text = "Online Match on %s" % server_name if online else "Offline vs Bots"
+	_header.mode_label.text = "Online Match On %s" % server_name if online else "Offline vs Bots"
 	_mode_status.text = "Pick your Voyager. Click a bot seat to set its Voyager and lane."
 
 	col.add_child(_board)
@@ -343,7 +343,7 @@ func _build() -> void:
 	_spell_picker.changed.connect(_on_spells_changed)
 	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	options.add_child(_spell_picker)
-	# Relay gate relic loadout (5v5 only): 3 of the 8, one dropdown each.
+	# Relay Gate relic loadout (5v5 only): 3 of the 8, one dropdown each.
 	_relic_row = HBoxContainer.new()
 	_relic_row.add_theme_constant_override("separation", 8)
 	options.add_child(_relic_row)
@@ -413,7 +413,7 @@ func _build() -> void:
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_build_bots()
 	_hover_card = ChampionHoverCard.new()
-	_hover_card.hint = "Shift + scroll to see each ability"
+	_hover_card.hint = "Shift + Scroll To See Each Ability"
 	# Its own unscaled layer: it places itself in window pixels.
 	var hover_layer := CanvasLayer.new()
 	hover_layer.layer = layer + 1
@@ -1017,7 +1017,7 @@ func _display_spire() -> void:
 		_sync_spells(picked)
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
-	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
+	_header.mode_label.text = "The Spire · Team Pool" if state.shared else "The Spire · Personal Pools"
 	for t in state.teams.size():
 		var column := _board.allies if t == 0 else _board.opponents
 		for old in column.get_children():
@@ -1033,7 +1033,7 @@ func _display_spire() -> void:
 			var pick := str(seat.get("pick", ""))
 			st.portrait.voyager = DedicatedServer.load_champion(pick) if pick != "" else null
 			st.name.text = "You" if mine else "Bot"
-			st.sub.text = st.portrait.voyager.display_name if st.portrait.voyager != null else ("Choosing from 3" if mine else "Choosing")
+			st.sub.text = st.portrait.voyager.display_name if st.portrait.voyager != null else ("Choosing From 3" if mine else "Choosing")
 
 
 func _close_spire() -> void:
@@ -1099,7 +1099,7 @@ func _refresh() -> void:
 	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
 	if _three():
 		_mode_status.text = "Pick your Voyager. Bots play random Voyagers unless you click a seat and pick one."
-	_header.mode_label.text = "Offline vs Bots · Three teams" if _three() else "Offline vs Bots"
+	_header.mode_label.text = "Offline vs Bots · Three Teams" if _three() else "Offline vs Bots"
 	if _guided:
 		_header.title.text = "Match %d Of %d  ·  5v5  ·  %s" % [FirstMatches.current, FirstMatches.LAST, MatchSetup.map_title(map_id)]
 		_mode_status.text = "Pick any Voyager. The rest is set for you."

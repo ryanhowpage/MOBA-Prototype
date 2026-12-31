@@ -260,7 +260,7 @@ var map_bounds := PackedVector2Array():
 var _bounds_inward := PackedVector2Array()
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
-## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
+## 5v5: the Relay Gate arena on the ground plane (x, z), off the map. Zero
 ## size when there is none. Units there are clamped to it (clamp_to_map).
 var arena_rect := Rect2():
 	set(value):
@@ -512,14 +512,14 @@ func flat_dist(a: Vector3, b: Vector3) -> float:
 
 
 func clamp_to_map(p: Vector3) -> Vector3:
-	# Points in or near the Relay gate arena stay inside the arena instead.
+	# Points in or near the Relay Gate arena stay inside the arena instead.
 	if in_arena(p):
 		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
 	return inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y)))
 
 
 ## Like clamp_to_map, but decided by where the unit is (`from`): a unit in the
-## Relay gate arena stays in it, a unit on the map stays on the map, however
+## Relay Gate arena stays in it, a unit on the map stays on the map, however
 ## far the point is.
 func clamp_near(from: Vector3, p: Vector3) -> Vector3:
 	if in_arena(from):
@@ -556,7 +556,7 @@ func _bounds_ccw() -> bool:
 	return area > 0.0
 
 
-## True if `p` is in (or within ARENA_MARGIN of) the Relay gate arena, the
+## True if `p` is in (or within ARENA_MARGIN of) the Relay Gate arena, the
 ## separate fighting area off the edge of the 5v5 map.
 func in_arena(p: Vector3) -> bool:
 	if arena_rect.size == Vector2.ZERO:
@@ -622,7 +622,7 @@ func _walk_bounds(p: Vector3, radius: float, arena: bool) -> Vector3:
 
 
 ## True if a disk of `radius` at `p` is clear of walls, blocks, rocks and
-## towers and inside the map (or the Relay gate arena, if `p` is in it).
+## towers and inside the map (or the Relay Gate arena, if `p` is in it).
 func spot_clear(p: Vector3, radius := 0.0) -> bool:
 	var native = walk_kernel()
 	if native != null:

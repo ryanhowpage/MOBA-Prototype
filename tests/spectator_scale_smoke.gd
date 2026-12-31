@@ -8,7 +8,7 @@ class ResultsProbe extends PostGameScreen:
 	var footer := ""
 
 	func _text(_font: Font, _at: Vector2, text: String, _fs: int, _col: Color, _align := HORIZONTAL_ALIGNMENT_LEFT, _width := -1.0) -> void:
-		if "items and spells" in text:
+		if "Items And Spells" in text:
 			footer = text
 
 
@@ -69,11 +69,11 @@ func _run() -> void:
 			await get_tree().process_frame
 			await get_tree().process_frame
 			var hint := screen.footer
-			var expected := "Next draft in" if seconds > 0 else "Back to the lobby"
+			var expected := "Next Draft In" if seconds > 0 else "Back To The Lobby"
 			var valid := expected in hint
 			if recorded:
-				valid = "draft" not in hint and "lobby" not in hint
-			if "Esc opens the menu" not in hint or not valid:
+				valid = "Draft" not in hint and "Lobby" not in hint
+			if "Esc Opens The Menu" not in hint or not valid:
 				failures += 1
 				print("FAIL replay=", recorded, " results_time=", seconds, " footer=", hint)
 			screen.free()

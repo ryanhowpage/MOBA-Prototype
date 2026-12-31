@@ -1,6 +1,6 @@
 class_name RaiderBrain
 extends RefCounted
-## The Raider pack's behavior (entities/monster_brains.gd picks it for model
+## The Raider Pack's behavior (entities/monster_brains.gd picks it for model
 ## "raider"). Pack Frenzy: each time a pack-mate falls, every surviving
 ## raider attacks faster and moves faster, so a pack left half-cleared hits
 ## hardest. Kill the captain first or the pack snowballs on you; it all

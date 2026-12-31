@@ -24,7 +24,7 @@ static var _mats := {}
 ## Relay Prime camps (model ids "sentinel", "raider", "scrap_scout"): each
 ## creature's glow, so its idle motes, hits, attacks and death read apart.
 ## Sentinel: hot overclock amber. Raiders: red-orange visor with steel
-## sparks. Scrap scouts: rust orange with a pale-blue electrical fizz.
+## sparks. Scrap Scouts: rust orange with a pale-blue electrical fizz.
 const SENTINEL := Color("FF9A3C")
 const SENTINEL_CORE := Color("FFE2A8")
 const RAIDER := Color("FF6A2B")  # RaiderModel.EMBER
@@ -184,7 +184,7 @@ static func attack(parent: Node, pos: Vector3, id: String, fwd: Vector3, size :=
 			_emit(root, {"pos": Vector3(0, 0.5, 0), "col": nc.lightened(0.3), "amount": 8, "life": 0.3, "sphere": 0.1,
 				"dir": fwd, "spread": 40.0, "speed": 4.0, "size": 0.12, "tex": "shard", "gravity": Vector3(0, -9, 0), "once": true})
 		"minor_b":
-			# Drift jelly: a stinging pulse of spores pushed forward.
+			# Drift Jelly: a stinging pulse of spores pushed forward.
 			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": nc.lightened(0.35), "amount": 14, "life": 0.5, "sphere": 0.15,
 				"dir": fwd, "spread": 30.0, "speed": 3.0, "size": 0.09, "damping": 4.0, "once": true})
 			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": Color(nc.lightened(0.2), 0.8), "amount": 10, "life": 0.3,
@@ -299,7 +299,7 @@ static func sentinel_pulse(parent: Node, pos: Vector3, r := 3.0, delay := 0.35) 
 	tw.tween_callback(root.queue_free)
 
 
-## A Scrap scout's scatter dash starting at `pos`: a puff of dust, a chirp
+## A Scrap Scout's scatter dash starting at `pos`: a puff of dust, a chirp
 ## of sparks and a short trail of bits left behind.
 static func scout_scatter(parent: Node, pos: Vector3, size := 0.5) -> void:
 	var root := Node3D.new()

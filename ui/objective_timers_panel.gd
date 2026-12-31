@@ -2,7 +2,7 @@ class_name ObjectiveTimersPanel
 extends Control
 ## Top left: when the neutral objectives your team knows about come back
 ## (core/objective_timers.gd), one row each, soonest first: major camps,
-## Salvage drones and the Relay gate. Hidden when nothing is counting down.
+## Salvage drones and the Relay Gate. Hidden when nothing is counting down.
 ## A camp's timer only shows if your team saw it cleared. The header also counts
 ## the relay cells your team has stored (core/team_cells.gd). Read-only.
 

@@ -12,12 +12,12 @@
 
   // Only Voyagers that are already on LIVE.
   var VOYAGERS = [
-    ["parsec", "Parsec", "Long-haul jumper"], ["keel", "Keel", "Escort captain"],
-    ["coil", "Coil", "Magnetic brawler"], ["epoch", "Epoch", "The Master Clock"],
-    ["crucible", "Crucible", "Foundry warden"], ["corvid", "Corvid", "The Scattered Eye"],
-    ["rime", "Rime", "Cryo-pod survivor"], ["equinox", "Equinox", "Balance-sworn duelist"],
-    ["goobler", "Goobler", "Debris Field Wrangler"], ["null", "Null", "Void stalker"],
-    ["albedo", "Albedo", "The Polished Sail"], ["vesper", "Vesper", "Sentry gunner"],
+    ["parsec", "Parsec", "Long-Haul Jumper"], ["keel", "Keel", "Escort Captain"],
+    ["coil", "Coil", "Magnetic Brawler"], ["epoch", "Epoch", "The Master Clock"],
+    ["crucible", "Crucible", "Foundry Warden"], ["corvid", "Corvid", "The Scattered Eye"],
+    ["rime", "Rime", "Cryo-Pod Survivor"], ["equinox", "Equinox", "Balance-Sworn Duelist"],
+    ["goobler", "Goobler", "Debris Field Wrangler"], ["null", "Null", "Void Stalker"],
+    ["albedo", "Albedo", "The Polished Sail"], ["vesper", "Vesper", "Sentry Gunner"],
   ];
 
   function el(tag, cls, text) {

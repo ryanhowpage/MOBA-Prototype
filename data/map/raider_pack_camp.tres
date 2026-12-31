@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_camp")
 model_id = "raider"
-display_name = "Raider pack"
+display_name = "Raider Pack"
 count = 3
 lead_scale = 1.5
 max_hp = 330.0

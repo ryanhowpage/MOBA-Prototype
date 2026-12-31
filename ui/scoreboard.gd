@@ -186,7 +186,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(0, 25), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 20, 13, COL_DIM)
 	var used := _enemy_calldowns()
 	if not used.is_empty():
-		draw_string(font, Vector2(136, 25), "Enemy used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
+		draw_string(font, Vector2(136, 25), "Enemy Used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
 		var x := 210.0
 		for id in used:
 			var icon := TeamBuffBar.icon_for(id)
@@ -229,7 +229,7 @@ func _draw_summary(font: Font, y: float, gold: Array, kills: Array, towers: Arra
 		var hi := Game.team_color(t).lightened(0.3)
 		var n := str(kills[t])
 		var nw := big.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-		var info := "%s gold  ·  %d towers left" % [fmt_gold(gold[t]), towers[t]]
+		var info := "%s Gold  ·  %d Towers Left" % [fmt_gold(gold[t]), towers[t]]
 		var tw := font.get_string_size(info, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		var right := i == order.size() - 1
 		# The number sits on the outside, its label beside it.
@@ -246,10 +246,10 @@ func _draw_summary(font: Font, y: float, gold: Array, kills: Array, towers: Arra
 		draw_string(bold, Vector2(tx, y + 20), Game.team_name(t) + " Kills", align, tw, 13, hi)
 		draw_string(font, Vector2(tx, y + 38), info, align, tw, 13, COL_DIM)
 	var lead := gold_leader(gold)
-	var text := "Gold even"
+	var text := "Gold Even"
 	var col := COL_DIM
 	if lead[0] >= 0:
-		text = "%s leads by %s gold" % [Game.team_name(lead[0]), fmt_gold(lead[1])]
+		text = "%s Leads By %s Gold" % [Game.team_name(lead[0]), fmt_gold(lead[1])]
 		col = Game.team_color(lead[0]).lightened(0.3)
 	# In 3v3v3 Green's numbers take the middle, so the lead goes on the title row.
 	draw_string(bold, Vector2(cx - 150, y + 29 if order.size() < 3 else 25.0), text, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, col)
@@ -293,7 +293,7 @@ func _draw_headers(y: float) -> void:
 static func respawn_label(team: int, seconds: float, unit := "") -> String:
 	if Game.is_eliminated(team):
 		return "Eliminated"
-	return "respawn %d%s" % [ceili(maxf(seconds, 0.0)), unit]
+	return "Respawn %d%s" % [ceili(maxf(seconds, 0.0)), unit]
 
 
 func _draw_row(font: Font, c, y: float, i: int) -> void:
@@ -305,7 +305,7 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 		draw_rect(row, Color(1, 1, 1, 0.09))
 	var base := y + 26
 	_draw_portrait(font, c, Rect2(COLS[0], y + 3, PORTRAIT, PORTRAIT))
-	var name_text: String = c.unit_name + ("  (you)" if me else "")
+	var name_text: String = c.unit_name + ("  (You)" if me else "")
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty
 	if bounty > 0:
@@ -323,7 +323,7 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 	var player := Reports.player_of(c)
 	if player != "":
 		# Who plays it, over the class: the respawn timer still shows.
-		var shown := player if c.player_name != "" else player + " (left)"
+		var shown := player if c.player_name != "" else player + " (Left)"
 		sub = shown if c.alive else shown + "  ·  " + sub
 		var person := Reports.person_on(c)
 		if reporting and not me and not person.is_empty():
@@ -462,7 +462,7 @@ func _get_tooltip(at_position: Vector2) -> String:
 			var it: ItemData = b[1]
 			var owner: String = b[2].unit_name
 			if _is_enemy(b[2]):
-				owner += ", enemy"
+				owner += ", Enemy"
 			return NewContent.tag_item(TooltipFormat.item_text(it, owner), it)
 	for b in _spell_boxes:
 		if (b[0] as Rect2).has_point(at_position):
@@ -470,7 +470,7 @@ func _get_tooltip(at_position: Vector2) -> String:
 			var i: int = b[2].spells.find(sp)
 			var seen: bool = b[2] == champ or b[2].seen_spells.has(i)
 			var left: float = b[2].spell_cooldown(i) if seen else 0.0
-			var state := ("Ready in %d s" % int(ceilf(left))) if left > 0.0 else ("Ready" if seen else "Not seen yet")
+			var state := ("Ready In %d s" % int(ceilf(left))) if left > 0.0 else ("Ready" if seen else "Not Seen Yet")
 			return "%s  (%s)\n%s" % [sp.display_name, b[2].unit_name, state]
 	for b in _module_boxes:
 		if (b[0] as Rect2).has_point(at_position):
