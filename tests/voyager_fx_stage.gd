@@ -153,6 +153,14 @@ func _set_up(p: Champion, key: String, enemy: Champion) -> void:
 
 ## Passives that go off with their own event rather than through _fire_passive.
 func _own_passive(p: Champion, enemy: Champion) -> void:
+	if p.kit is CoronaKit:
+		# Two of her abilities light them, and a third sets it off.
+		enemy.max_hp = 20000.0
+		enemy.hp = enemy.max_hp
+		AbilityRunner.hit(p, enemy, 1.0, p.abilities.Q)
+		AbilityRunner.hit(p, enemy, 1.0, p.abilities.E)
+		get_tree().create_timer(1.6).timeout.connect(func() -> void: AbilityRunner.hit(p, enemy, 1.0, p.abilities.Q))
+		return
 	match p.data.passive.effect:
 		"ferrous_skin":
 			Magnetize.apply(p, enemy, 5.0)

@@ -493,24 +493,24 @@ Level 1 stats: HP 640, Mana 350, KIN 58, Attack speed 0.66, Range 1.4, K.Res 32,
 
 _Station security officer._ **Warden**. Faction: Halcyon. Data: `data/cordon.tres`.
 
-Protective melee warden. Drag Line slows a target for your team, Hard-Light Barrier shields you and an ally, and Stand Firm stuns anyone who stays close.
+Protective melee warden. Drag Line yanks back whoever walks away from it, Hard-Light Barrier shields you and an ally, Stand Firm stuns anyone who stays close, and nobody crosses Bastion Protocol's edge unpunished.
 
 Level 1 stats: HP 640, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 30, E.Res 30, Move 3.7.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Sworn Guard | Hitting an enemy Voyager with an ability shields you and allies within 6 m for 20 (+6 per level after 1) (+3% max health) for 2.5 s (8 s cooldown). | | |
-| Q | Drag Line | Fires a shot up to 8 m that hits the first enemy for 50 / 75 / 100 / 125 (+40% NRG) energy damage. Slows by 50% for 2 s. | 35 | 9 / 8.5 / 8 / 7.5 |
+| Q | Drag Line | Fires a line up to 8 m that hooks the first enemy for 50 / 75 / 100 / 125 (+40% NRG) energy damage and marks the spot they stand on for 2 s. If they move more than 3 m from that spot, they are yanked back to it once and slowed by 50% for 1 s. A dash or blink that ends more than 8 m away breaks the line. | 35 | 9 / 8.5 / 8 / 7.5 |
 | W | Hard-Light Barrier | Shields both you and the ally nearest the cursor within 8 m for 105 / 140 / 175 / 210 (+30% NRG) for 2.5 s. | 40 | 12 / 11.5 / 11 / 10.5 |
 | E | Stand Firm | After 0.6 s, blasts a 2.4 m circle around you for 40 / 60 / 80 / 100 (+30% NRG) energy damage. Stuns for 1 / 1.1 / 1.2 / 1.3 s. | 55 | 15 |
-| R | Bastion Protocol | Shields both you and the ally nearest the cursor within 8 m, and every ally within 7 m of them for 140 / 220 / 300 (+50% NRG) for 4 s. | 120 | 85 / 75 / 65 |
+| R | Bastion Protocol | Draws a ring 6 m around the cursor, up to 6 m away, for 5 s. Allied Voyagers inside, Cordon included, get a shield of 140 / 220 / 300 (+50% NRG) for 4 s the first time they are in it. Each enemy Voyager who crosses the edge, in or out, is stunned for 1 / 1.25 / 1.5 s, once. | 120 | 85 / 75 / 65 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Stun Line**: Drag Line also stuns the enemy it hits for 0.5 s.<br>**Long Line**: Drag Line flies 3 m farther and its cooldown is 1.5 s shorter. |
 | 15 | **Prism Barrier**: Hard-Light Barrier also removes stuns, slows and silences from you and its target.<br>**Reinforced Barrier**: Hard-Light Barrier absorbs 50 more damage and lasts 1 s longer. |
 | 20 | **Hold the Line**: Stand Firm covers 0.8 m more and stuns 0.25 s longer.<br>**Quick Response**: Stand Firm goes off 0.3 s sooner and its cooldown is 3 s shorter. |
-| 25 | **Last Bastion**: Bastion Protocol also removes stuns, slows and silences from everyone it shields.<br>**Fortress**: Bastion Protocol absorbs 120 more damage. |
+| 25 | **Last Bastion**: Allies who enter Bastion Protocol also lose stuns, slows and silences.<br>**Fortress**: Bastion Protocol's shield absorbs 120 more damage. |
 
 <a id="corona"></a>
 
@@ -518,23 +518,23 @@ Level 1 stats: HP 640, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 30,
 
 _Solar physicist._ **Mage**. Faction: Kestrel. Data: `data/corona.tres`.
 
-Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it.
+Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it. Two abilities on the same Voyager light them up for your whole team, and Flux Shield hits back when it ends.
 
 Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.68, Range 5, K.Res 20, E.Res 30, Move 3.8.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Afterglow | Your abilities sear enemy Voyagers for 17 (+4.7 per level after 1) (+18% NRG) bonus energy damage. | | |
+| Passive | Afterglow | Two of your abilities hitting the same enemy Voyager within 4 s make them glow for 4 s. Your whole team sees a glowing Voyager through fog and brush, and your next ability on them deals 25 (+7 per level) (+25% NRG) bonus energy damage. | | |
 | Q | Sunspot | Creates a 2 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 52 / 64 / 76 / 88 (+29% NRG) energy damage per second. Slows enemies inside by 15%. | 45 | 10 / 9.5 / 9 / 8.5 |
 | W | Coronal Drop | After 1 s, blasts a 2.2 m circle at the cursor (up to 9 m away) for 110 / 150 / 190 / 230 (+60% NRG) energy damage. Stuns for 1 s. | 65 | 14 / 13.5 / 13 / 12.5 |
-| E | Flux Shield | Shields you for 100 / 135 / 170 / 205 (+40% NRG) for 3 s. | 50 | 15 / 14.5 / 14 / 13.5 |
+| E | Flux Shield | Shields you for 100 / 135 / 170 / 205 (+40% NRG) for 2 s. When it ends or breaks, it flares: enemies within 3 m take 40 / 60 / 80 / 100 (+20% NRG) energy damage plus 50% of the damage it soaked. Press again to flare early. | 50 | 15 / 14.5 / 14 / 13.5 |
 | R | Supernova | After 1.2 s, blasts a 4.5 m circle around you for 220 / 330 / 440 (+80% NRG) energy damage. Stuns for 1.5 s. | 120 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Double Sunspot**: Sunspot holds 2 charges.<br>**Scorching Sunspot**: Sunspot slows 20% more and deals 17 more damage per second. |
 | 15 | **Quick Drop**: Coronal Drop lands 0.4 s sooner.<br>**Long Drop**: Coronal Drop can be cast 3 m farther away and covers 0.5 m more. |
-| 20 | **Solar Wind**: Flux Shield also gives you 30% move speed for 2.5 s.<br>**Flux Overload**: Flux Shield absorbs 60 more damage and its cooldown is 3 s shorter. |
+| 20 | **Solar Wind**: Flux Shield also gives you 30% move speed for 2 s.<br>**Flux Overload**: Flux Shield absorbs 60 more damage and its cooldown is 3 s shorter. |
 | 25 | **Hypernova**: Supernova lands at the cursor, up to 8 m away, instead of around you.<br>**Stellar Remnant**: Supernova also burns everyone it hits for 40% of its damage over 3 s. |
 
 <a id="corvid"></a>
@@ -593,21 +593,21 @@ Level 1 stats: HP 680, Mana 350, KIN 60, Attack speed 0.63, Range 1.4, K.Res 33,
 
 _Foundry warden._ **Warden**. Faction: Kestrel. Data: `data/crucible.tres`.
 
-Anti-dive warden. Heat Sink shields you when an enemy dashes near you, Quench stuns anyone who just dashed, and Crucible makes a zone where nobody can dash or blink.
+Anti-dive warden. Ladle Sweep pours metal nobody can dash through, Forge Ward throws back whoever dashes at your ally, Quench stuns anyone who just dashed, and Crucible makes a zone where nobody can dash or blink.
 
 Level 1 stats: HP 720, Mana 360, KIN 56, Attack speed 0.64, Range 1.5, K.Res 34, E.Res 30, Move 3.65.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Heat Sink | When an enemy Voyager dashes or blinks within 6 m of you, you gain an 80 (+10 per level after 1) (+20% NRG) shield for 3 s (10 s cooldown). | | |
-| Q | Ladle Sweep | Hits every enemy within 2.5 m of you for 65 / 95 / 125 / 155 (+40% NRG) energy damage and knocks them 2 m away. | 45 | 10 / 9.5 / 9 / 8.5 |
-| W | Forge Ward | Shields the ally nearest the cursor within 7 m (or you) for 85 / 125 / 165 / 205 (+35% NRG) for 3 s. | 55 | 13 |
+| Q | Ladle Sweep | Pours a strip of molten metal 5 m long in front of you after 0.25 s, dealing 65 / 95 / 125 / 155 (+40% NRG) energy damage to enemies on it. The strip stays for 3 s. Enemies who walk on it are slowed by 25%, and enemies who dash into it stop at its edge. | 45 | 10 / 9.5 / 9 / 8.5 |
+| W | Forge Ward | Wards the ally nearest the cursor within 7 m (or you) for 4 s with a shield of 60 / 90 / 120 / 150 (+25% NRG). The first enemy Voyager who dashes or blinks to within 2.5 m of them is thrown 3 m back and takes 40 / 60 / 80 / 100 (+25% NRG) energy damage. | 55 | 13 |
 | E | Quench | Fires a shot up to 8 m that hits the first enemy for 55 / 85 / 115 / 145 (+40% NRG) energy damage. Slows by 30% for 1.5 s. Stuns for 1 / 1.15 / 1.3 / 1.45 s instead if the target dashed or blinked in the last 2 s. | 50 | 12 |
 | R | Crucible | Creates a 4 m zone around you that lasts 4 / 4.5 / 5 s. Slows enemies inside by 20%. Enemies inside are grounded: no dashes or blinks. | 100 | 110 / 95 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Wide Sweep**: Ladle Sweep knocks enemies 1 m farther.<br>**Thick Ward**: Forge Ward shields for 40 more. |
+| 10 | **Wide Sweep**: Ladle Sweep's strip is 2 m longer.<br>**Thick Ward**: Forge Ward's shield absorbs 40 more damage. |
 | 15 | **Twin Ward**: Forge Ward also shields every ally within 3 m of the target.<br>**Wide Quench**: Quench is 50% wider. |
 | 20 | **Slag Field**: Crucible also slows 20% more.<br>**Long Memory**: Quench stuns anyone who dashed in the last 3 s, not 2 s. |
 | 25 | **Molten Core**: Crucible lasts 1.5 s longer and covers 1 m more.<br>**Through and Through**: Quench flies through enemies, hitting each one in its line. |
@@ -993,21 +993,21 @@ Level 1 stats: HP 540, Mana 400, KIN 50, Attack speed 0.66, Range 5.5, K.Res 20,
 
 _Drone handler._ **Marksman**. Faction: Drifter. Data: `data/kite.tres`.
 
-Hit-and-run marksman. Slow with Drone Volley, keep your distance with Boost Pack, and knock divers away with Recoil Blast.
+Hit-and-run marksman. Park drones on enemies with Drone Volley, call them back through a second target, and run along Boost Pack's line of thrust.
 
 Level 1 stats: HP 600, Mana 320, KIN 56, Attack speed 0.72, Range 4.6, K.Res 24, E.Res 28, Move 4.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Wingwash | Every ability you cast gives you 20% move speed for 2 s. | | |
-| Q | Drone Volley | Fires a shot up to 9 m that hits the first enemy for 65 / 100 / 135 / 170 (+80% KIN) kinetic damage. Slows by 30% for 1.2 s. | 35 | 7 / 6.5 / 6 / 5.5 |
-| W | Boost Pack | Gives you +45% move speed and +15% attack speed for 2.5 / 3 / 3.5 / 4 s. | 40 | 12 / 11 / 10 / 9 |
+| Q | Drone Volley | Sends a drone up to 9 m. It stops at the first enemy it hits, deals 65 / 100 / 135 / 170 (+80% KIN) kinetic damage and hovers there for 5 s, slowing enemies within 1.5 m of it by 25%. Press again to call the oldest drone back to Kite, hitting enemies on the way for 40% of the damage. Up to 2 drones stay out: sending one more calls the oldest back. | 35 | 7 / 6.5 / 6 / 5.5 |
+| W | Boost Pack | Sends every drone that is out to the cursor, up to 9 m away, or to an allied Voyager there. For 3 s they draw a line of thrust, 2.5 m wide, from Kite to that spot. Kite and allied Voyagers on it move 45% faster, and Kite attacks 15% / 20% / 25% / 30% faster. With no drone out, a new one flies ahead. | 40 | 12 / 11 / 10 / 9 |
 | E | Recoil Blast | Hits every enemy within 2.4 m of you for 60 / 85 / 110 / 135 (+30% KIN) kinetic damage and knocks them 3 m away. | 50 | 14 / 13.5 / 13 / 12.5 |
 | R | Swarm Barrage | Creates a 3 m zone at the cursor (up to 9 m away) that lasts 3 s. Enemies inside take 88 / 123 / 158 (+58% KIN) kinetic damage per second. Slows enemies inside by 20%. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Piercing Volley**: Drone Volley flies through every enemy in its line.<br>**Volley Refit**: Hitting an enemy Voyager with Drone Volley gives back half its cooldown. |
+| 10 | **Piercing Volley**: Drone Volley flies through every enemy and stops at the last one.<br>**Volley Refit**: Hitting an enemy Voyager with Drone Volley gives back half its cooldown. |
 | 15 | **Twin Burners**: Boost Pack holds 2 charges.<br>**Hot Burners**: Boost Pack gives 25% more attack speed. |
 | 20 | **Stun Blast**: Recoil Blast also stuns everyone it hits for 0.5 s.<br>**Big Recoil**: Recoil Blast reaches 0.6 m farther and knocks enemies 2 m farther. |
 | 25 | **Saturation**: Swarm Barrage covers 1 m more and lasts 1 s longer.<br>**Shredder Swarm**: Swarm Barrage slows 20% more and cuts the healing of Voyagers inside by 50%. |
