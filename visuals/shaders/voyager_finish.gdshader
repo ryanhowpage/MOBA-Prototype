@@ -40,26 +40,52 @@ void fragment() {
 	int k = clamp(kind, 0, 13);
 	vec3 w = pow(abs(rest_n), vec3(5.0));
 	w /= w.x + w.y + w.z + 1e-5;
+	// Most of a body faces one axis: a direction that would hardly show is
+	// never read, which saves about half the texture work.
+	w = max(w - 0.06, vec3(0.0));
+	w /= w.x + w.y + w.z + 1e-5;
 	vec3 p = vec3(rest.x, -rest.y, rest.z) / TILE[k];
 	float layer = float(LAYER[k]);
 	// The tile's size changes from kind to kind, so the mip level comes from
 	// the smooth rest position.
-	vec3 px = vec3(dFdx(rest.x), -dFdx(rest.y), dFdx(rest.z)) / TILE[k];
-	vec3 py = vec3(dFdy(rest.x), -dFdy(rest.y), dFdy(rest.z)) / TILE[k];
-	vec4 sx = textureGrad(sheets, vec3(p.zy, layer), px.zy, py.zy);
-	vec4 sy = textureGrad(sheets, vec3(p.xz, layer), px.xz, py.xz);
-	vec4 sz = textureGrad(sheets, vec3(p.xy, layer), px.xy, py.xy);
-	vec4 s = sx * w.x + sy * w.y + sz * w.z;
-	vec2 tx = (sx.xy * 2.0 - 1.0) * w.x;
-	vec2 ty = (sy.xy * 2.0 - 1.0) * w.y;
-	vec2 tz = (sz.xy * 2.0 - 1.0) * w.z;
+	vec3 dr_x = dFdx(rest);
+	vec3 dr_y = dFdy(rest);
+	vec3 flip = vec3(1.0, -1.0, 1.0);
+	vec3 px = dr_x * flip / TILE[k];
+	vec3 py = dr_y * flip / TILE[k];
+	vec3 q = rest * flip * pattern_scale;
+	vec3 qx = dr_x * flip * pattern_scale;
+	vec3 qy = dr_y * flip * pattern_scale;
+	bool wide = pattern_scale > 0.0;
+	vec4 s = vec4(0.0);
+	vec2 tx = vec2(0.0);
+	vec2 ty = vec2(0.0);
+	vec2 tz = vec2(0.0);
+	vec3 plates = vec3(0.0);
+	if (w.x > 0.0) {
+		vec4 t = textureGrad(sheets, vec3(p.zy, layer), px.zy, py.zy);
+		s += t * w.x;
+		tx = (t.xy * 2.0 - 1.0) * w.x;
+		if (wide) { plates += textureGrad(pattern, q.zy, qx.zy, qy.zy).rgb * w.x; }
+	}
+	if (w.y > 0.0) {
+		vec4 t = textureGrad(sheets, vec3(p.xz, layer), px.xz, py.xz);
+		s += t * w.y;
+		ty = (t.xy * 2.0 - 1.0) * w.y;
+		if (wide) { plates += textureGrad(pattern, q.xz, qx.xz, qy.xz).rgb * w.y; }
+	}
+	if (w.z > 0.0) {
+		vec4 t = textureGrad(sheets, vec3(p.xy, layer), px.xy, py.xy);
+		s += t * w.z;
+		tz = (t.xy * 2.0 - 1.0) * w.z;
+		if (wide) { plates += textureGrad(pattern, q.xy, qx.xy, qy.xy).rgb * w.z; }
+	}
 	// How steeply the surface rises along each axis of the rest pose.
 	vec3 rise = vec3(ty.x + tz.x, -(tx.y + tz.y), tx.x + ty.y) * RELIEF[k];
 
 	vec3 col = paint.rgb * COLOR.rgb;
-	if (pattern_scale > 0.0) {
-		vec3 q = rest * vec3(pattern_scale, -pattern_scale, pattern_scale);
-		col *= texture(pattern, q.zy).rgb * w.x + texture(pattern, q.xz).rgb * w.y + texture(pattern, q.xy).rgb * w.z;
+	if (wide) {
+		col *= plates;
 	}
 	bool glass = k == 13;
 	float wear = glass ? 0.0 : s.a;
@@ -78,7 +104,7 @@ void fragment() {
 	vec3 r1 = cross(dy, NORMAL);
 	vec3 r2 = cross(NORMAL, dx);
 	float det = dot(dx, r1);
-	vec3 grad = sign(det) * (dot(rise, dFdx(rest)) * r1 + dot(rise, dFdy(rest)) * r2);
+	vec3 grad = sign(det) * (dot(rise, dr_x) * r1 + dot(rise, dr_y) * r2);
 	NORMAL = normalize(abs(det) * NORMAL - grad + NORMAL * 1e-12);
 
 	ALBEDO = col;
