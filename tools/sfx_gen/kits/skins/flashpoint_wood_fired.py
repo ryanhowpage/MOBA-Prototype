@@ -110,7 +110,7 @@ def ultimate_land(r):
                        at(crust(r, 0.5, [(0, 200), (0.5, 20)]), 0.03) * 0.8, at(cheese(r, 1.3), 0.35) * 0.5, at(counter_bell(r, 2349, 1.3), 0.16) * 0.42), "hangar", 0.2)
 
 
-@sound(NAME + "passive", "soft", 2)
+@sound(NAME + "overheat", "soft")
 def passive(r):
     return room(r, mix(ignite(r, 0.18, 0.3) * 0.5, cheese(r, 0.42)), "tight")
 

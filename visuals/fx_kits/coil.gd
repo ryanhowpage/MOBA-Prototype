@@ -87,6 +87,22 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 			_sparks(root, Vector3(0, 0.4, 0), rec, 22)
 
 
+## Magnetic Collapse catching someone it had magnetized: the field snaps tight
+## between the two of them. (px, pz) is where they are dragged.
+func moment(what: String, ev: Dictionary, _u, _target, root: Node3D, rec: Dictionary) -> void:
+	if what != "drag":
+		return
+	var to := Vector3(float(ev.get("px", 0.0)), 0.0, float(ev.get("pz", 0.0))) - Vector3(root.global_position.x, 0.0, root.global_position.z)
+	var mid := to * 0.5 + Vector3(0, 1.5, 0)
+	ArcFx.strike(root, SPARK, [[Vector3(0, 1.0, 0), mid, 0.9, 0.0], [mid, to + Vector3(0, 1.1, 0), 0.9, 0.02]] + ArcFx.cage(5, 0.7, 1.8, 0.6), 0.45)
+	_filings(root, RiseFx.ring(7, 0.7, Vector3(0.2, 0.8, 0.2), 0.5, 0.0, 0.6), 0.6)
+	_sparks(root, Vector3(0, 0.9, 0), rec, 12)
+
+
+func moment_life(_what: String) -> float:
+	return 1.0
+
+
 ## Magnetic Collapse: field lines, scrap and lightning all fall in on him, and
 ## the charge goes up where they meet.
 func _collapse(root: Node3D, rec: Dictionary, r: float) -> void:
@@ -109,6 +125,12 @@ func _collapse(root: Node3D, rec: Dictionary, r: float) -> void:
 	ArcFx.strike(root, SPARK, ArcFx.cage(8, 1.5, 2.9, 0.8, 0.15, 0.3), 0.5)
 	RayFx.light(root, SPARK, [RayFx.column(Vector3(0, 0.1, -0.2), 1.5, 5.5, 0.3)], 0.42, {"floor": 1.6, "tip": 0.7})
 	_filings(root, RiseFx.ring(9, 1.15, Vector3(0.3, 0.95, 0.3), -0.35, 0.26, 0.5), 0.75)
+	# The other pole: a wave of field and dust rolls out and throws the rest.
+	var hoops := []
+	for i in 3:
+		hoops.append([Transform3D(Basis.from_scale(Vector3(r, 1, r) * (1.0 - 0.07 * i)), Vector3(0, 0.25 + 0.5 * i, 0)), 0.16 + 0.03 * i, 0.5 - 0.1 * i])
+	StrandFx.up(root, StrandFx.hoop(), SPARK, hoops, 0.5, {"swell": Vector2(0.15, 1.0), "taper": 0.0})
+	PuffFx.burst(root, Color("4B4358"), Color("B7A3CC"), PuffFx.ring(16, r * 0.3, 1.3, 12.0, 0.5, 0.18), 0.6, 0.38)
 
 
 ## Polar Slam's shield: field lines run from his head to his feet all around.

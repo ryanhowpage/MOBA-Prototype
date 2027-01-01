@@ -432,6 +432,8 @@ func _test_attack_reset(p, enemy, k: String) -> void:
 
 ## Makes the passive's trigger happen and checks its effect lands.
 func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
+	if p.kit != null and not pd.kit_nums.is_empty():
+		return  # its own test covers it (tests/<id>_smoke)
 	var me := Vector3(-6, 0, 0)
 	_place(p, me)
 	_place(ally, me + Vector3(0, 0, 2.0))
@@ -1283,6 +1285,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		brood_minion.global_position = me
 		if a.key == "E":
 			await _wait(0.3)  # Update team vision after placing the target.
+	if a.is_kit():
+		await _test_kit_cast([p, ally, enemy], a, label, target)
+		return
 	var perm_before: float = p.permanent_max_hp
 	var max_hp_before: float = p.max_hp
 	var ok: bool = p.cast(a.key, target)
@@ -2170,6 +2175,31 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 		_:
 			_check(false, label + ": unknown kind, not tested")
+
+
+## A Voyager with its own kit file: the key goes off here, or the kit says why
+## not. What it does is checked in tests/<id>_smoke.
+func _test_kit_cast(who: Array, a: AbilityData, label: String, target: Vector3) -> void:
+	var p: Champion = who[0]
+	var refused: bool = not p.kit.can_use(a.key, a) or not p.kit.can_pay(a) or AbilityRunner.why_no_target(p, a, target) != ""
+	var ok := p.cast(a.key, target)
+	_check(ok or refused, label + (": casts" if ok else ": says why it can't be cast"))
+	if ok and a.is_charged():
+		await _frames(2)
+		p.release_charge(target)
+	await _wait(0.5)
+	# An ability may put its own Voyager in stasis for a while.
+	for i in 40:
+		if not p.in_stasis():
+			break
+		await _wait(0.1)
+	for u in who:
+		if u.carry != null:
+			u.carry.finish("test")
+		u.cancel_dash()
+		u.cleanse(0.0)
+	var own := "res://tests/%s_smoke.tscn" % p.data.id()
+	_check(ResourceLoader.exists(own), label + ": has its own test (%s)" % own)
 
 
 ## A hook_terrain hook thrown at the map edge with no enemy in the way pulls

@@ -180,12 +180,12 @@ static func moment(net: DedicatedServer) -> String:
 			DedicatedServer.PHASE_SELECTION, DedicatedServer.PHASE_DRAFT:
 				return DRAFT
 			DedicatedServer.PHASE_RESULTS:
-				return RESULTS
+				return RESULTS if MatchEnding.playing == null else MATCH
 			DedicatedServer.PHASE_MATCH:
 				pass
 			_:
 				return WAITING
-	return RESULTS if net.winner_team >= 0 else MATCH
+	return RESULTS if net.winner_team >= 0 and MatchEnding.playing == null else MATCH
 
 
 func _process(delta: float) -> void:

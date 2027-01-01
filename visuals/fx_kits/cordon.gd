@@ -1,5 +1,7 @@
 extends FxKit
-## Cordon's effects: walls, cuffs and domes built out of hard-light tiles.
+## Cordon's effects: walls, cuffs and domes built out of hard-light tiles. What
+## his kit leaves on the deck (abilities/kits/cordon_kit.gd) is drawn by
+## line_look() and ring_look(); a skin overrides light() and ring_wall().
 
 const LIGHT := ["0C8F86", "40F0DC", "F2FFFD"]
 const POST_LOW := Color("128C90")
@@ -24,9 +26,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"bastion":
 			_shell(root, 1.15 * sc, 0.95)
 			RayFx.light(root, LIGHT, [RayFx.column(Vector3.ZERO, 1.5 * sc, 7.0)], 0.7, {"floor": 1.8 * sc, "boil": 0.5})
-			# The order goes out as far as it reaches.
-			StrandFx.up(root, StrandFx.hoop(), LIGHT, [[Transform3D(Basis.from_scale(Vector3(7, 1, 7)), Vector3(0, 0.35, 0)), 0.05, 0.34]], 0.75,
-				{"swell": Vector2(0.12, 1.0), "taper": 0.0, "beads": 12.0})
 		_:
 			_guard(root, sc)
 
@@ -114,6 +113,90 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, src) -> void:
 	StrandFx.up(root, StrandFx.line(), LIGHT, pins, 0.8, {"draw_time": 0.08, "taper": 0.0})
 	if AbilityFx._ok(src):
 		StrandFx.cord(src, _u, 0.45, LIGHT, [], 0.24)
+
+
+# ------------------------------------------------------ things on the ground
+
+## Outer glow, body and heart of his lines.
+func light() -> Array:
+	return LIGHT
+
+
+## Drag Line's mark: a post in the spot, a circle as wide as they may walk, and
+## the line from it to whoever it holds.
+func line_look(z: CordonKit.Line, rec: Dictionary, delta: float) -> void:
+	var look: Dictionary = z.get_meta("look", {})
+	if look.is_empty():
+		var pulls := AbilityData.new()
+		pulls.pull_distance = 1.0
+		look.floor = AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, Color(LIGHT[1]), "drag_cuff")
+		AbilityFx.mark_zone(look.floor, z.team, pulls)
+		look.floor.set_shader_parameter("intensity", 0.4)
+		# A post in the spot, and a low fence of light as far out as they may go.
+		_posts(z, [[Transform3D(Basis.from_scale(Vector3(0.4, 0.85, 0.4)), Vector3.ZERO), 0.0]], z.total + 0.3)
+		_posts(z, RiseFx.ring(9, z.radius, Vector3(0.2, 0.62, 0.2), 0.0, 0.06, 0.0), z.total + 0.1)
+		StrandFx.up(z, StrandFx.hoop(), light(), [[Transform3D(Basis.from_scale(Vector3(z.radius, 1, z.radius)), Vector3(0, 0.5, 0)), 0.1, 0.14]], z.total, {"taper": 0.0, "beads": 9.0, "bead_speed": 0.7})
+		look.cord = null
+		look.age = 0.0
+		z.set_meta("look", look)
+	look.age += delta
+	look.floor.set_shader_parameter("fade", clampf(z.left / 0.3, 0.0, 1.0))
+	if look.cord == null and is_instance_valid(z.victim):
+		look.cord = StrandFx.cord(z, z.victim, z.left + 1.5, light(), [], 0.2)
+	if is_instance_valid(look.cord) and is_instance_valid(z.victim):
+		# It hums tighter the closer they are to the edge.
+		var pull := Game.flat_dist(z.global_position, z.victim.global_position) / z.radius
+		for l in look.cord.lines:
+			l.mat.set_shader_parameter("strength", 0.7 + 0.8 * clampf(pull, 0.0, 1.0))
+
+
+## Bastion Protocol's ring: a low wall on the edge itself.
+func ring_look(z: CordonKit.Ring, rec: Dictionary, _delta: float) -> void:
+	if not z.has_meta("floor"):
+		var stuns := AbilityData.new()
+		stuns.stun_duration = 1.0
+		var floor_ := AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, Color(LIGHT[1]), "bastion")
+		AbilityFx.mark_zone(floor_, z.team, stuns)
+		floor_.set_shader_parameter("intensity", 0.35)
+		floor_.set_shader_parameter("edge_width", 0.03)
+		z.set_meta("floor", floor_)
+		ring_wall(z, z.radius, z.left)
+	z.get_meta("floor").set_shader_parameter("fade", clampf(z.left / 0.4, 0.0, 1.0))
+
+
+## The wall, `r` out, that stands for `life` seconds. Low enough to fight over.
+func ring_wall(root: Node3D, r: float, life: float) -> void:
+	const N := 36
+	_tiles(root, PaneFx.ring(N, r, Vector2(TAU * r / N * 0.94, 0.75), 0.0, 0.0, 0.008, PI), life, {"glass": 0.16, "tiles": 2.0, "leave": 0.3}, PaneFx.panel())
+	_posts(root, RiseFx.ring(12, r, Vector3(0.26, 0.95, 0.26), 0.0, 0.05, 0.0), life)
+
+
+func moment(what: String, ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> void:
+	var from := Vector3(float(ev.get("px", root.global_position.x)), 0.0, float(ev.get("pz", root.global_position.z)))
+	match what:
+		"yank":
+			# The line goes taut, and the deck scrapes the way they are dragged.
+			var way := from - root.global_position
+			way.y = 0.0
+			StrandFx.up(root, StrandFx.line(), light(), [[_line(Vector3(0, 0.6, 0), way + Vector3(0, 0.3, 0)), 0.0, 0.42]], 0.4, {"draw_time": 0.05, "taper": 0.0, "beads": 8.0})
+			StrandFx.up(root, StrandFx.hoop(), light(), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.9), way + Vector3(0, 0.2, 0)), 0.0, 0.3]], 0.45, {"taper": 0.0, "swell": Vector2(1.4, 0.3)})
+			PuffFx.burst(root, Color("2E6A70"), Color("BFF5EE"), PuffFx.ring(7, 0.4, 0.7, 1.4, 0.4), 0.5, 0.35)
+		"snap":
+			# Its two ends fly apart.
+			var way := (from - root.global_position).limit_length(3.0)
+			way.y = 0.0
+			_tiles(root, _belt(6, 0.7, 0.8, 0.4), 0.45, {"gather": -0.8, "glass": 0.3})
+			StrandFx.up(root, StrandFx.line(), light(), [[_line(Vector3(0, 0.8, 0), way + Vector3(0, 0.1, 0)), 0.0, 0.12]], 0.3, {"wriggle": 0.4})
+		"crossed":
+			# The stretch of wall they ran into lights up.
+			var out := root.global_position - from
+			out.y = 0.0
+			var spot := out.normalized() * float(ev.get("r", 6.0)) - out
+			var side := out.normalized().cross(Vector3.UP)
+			var row := []
+			for i in 5:
+				row.append([Transform3D(PaneFx.facing(out.normalized()) * Basis.from_scale(Vector3(0.7, 1.9 - 0.3 * absf(i - 2), 1)), spot + side * 0.72 * (i - 2) + Vector3(0, 0.85, 0)), 0.02 * absf(i - 2)])
+			_tiles(root, row, 0.7, {"glass": 0.5, "edge": 1.5, "snap": 0.08}, PaneFx.panel())
 
 
 # ---------------------------------------------------------------- pieces

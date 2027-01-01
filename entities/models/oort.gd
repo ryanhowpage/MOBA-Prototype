@@ -138,18 +138,30 @@ func _pose(_delta: float) -> void:
 			0.0, 0.13 * heave - 0.34 * drag - 0.46 * lag) * loose
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Fling Shard: a low, crouched sidearm skip; the gauntlet whips
-			# flat from behind her hip out at the target, the mitt out wide.
-			var whip := ease01((t - 0.055) / 0.13)
-			hips.position.y -= (0.05 * w) * (1.0 - move_blend)
-			torso.rotation.x += 0.25 * w
-			torso.rotation.y += lerpf(-0.55, 0.52, whip) * w
-			_arm(arm_r, Vector3(lerpf(0.54, -1.54, whip), 0.0, lerpf(-1.1, 0.26, whip)), w)
-			_arm(arm_l, Vector3(-0.4, 0.0, 1.0), w)
-			leg_r.rotation.x -= 0.4 * w
-			leg_l.rotation.x += 0.3 * w
-			head.rotation.y = -0.3 * whip * w
-			glow += 4.0 * w * (1.0 - whip * 0.5)
+			# Catch at the outside of the belt, draw in, then skip the shard.
+			# With the belt empty she scoops loose ice from low at her hip.
+			if time > 0.0:
+				var empty := act == "loose" and act_t < cast_len
+				var catch := ease01(t / 0.115)
+				var draw := ease01((t - 0.115) / 0.105)
+				var turn := ease01((t - 0.14) / 0.18)
+				var sling := ease01((t - 0.205) / 0.16)
+				var cross := ease01((t - 0.36) / 0.23)
+				var reach := catch * cast_env()
+				var coil := lerpf(-0.28, -0.58, draw) + 1.02 * turn
+				hips.position.x -= 0.105 * reach * (1.0 - turn)
+				hips.position.y -= 0.055 * reach * (1.0 - move_blend)
+				torso.rotation.z += (0.24 * (1.0 - turn) - 0.12 * cross) * reach
+				torso.rotation.x += (0.1 + 0.22 * turn) * reach
+				torso.rotation.y += coil * reach
+				head.rotation.y -= (coil + 0.36 * (1.0 - draw)) * reach
+				var sweep := lerpf(-0.68 if empty else -1.52, -0.92, draw)
+				_arm(arm_r, Vector3(lerpf(0.12 + 0.48 * draw, -1.65, sling) + 0.42 * cross,
+						0.0, lerpf(sweep, 0.38, sling) + 0.48 * cross), reach)
+				_arm(arm_l, Vector3(lerpf(-1.1, 0.54, turn), 0.0, 0.76), reach)
+				leg_r.rotation.x -= 0.4 * reach
+				leg_l.rotation.x += 0.3 * reach
+				glow += 4.0 * reach * (1.0 - sling * 0.5)
 		"W":
 			# Lend Belt: both hands cupped and offered out low in front, a
 			# small bow, the collar spinning up as the shards go.

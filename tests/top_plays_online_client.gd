@@ -11,7 +11,9 @@ extends Node
 ## full screen, pause and next play work; the results' size doesn't change
 ## between the tabs; the countdown keeps real time; and leaving puts speed and
 ## sound back. With --expect-none (a server started with --no-kills): the
-## scoreboard takes over. --shots=PREFIX saves pictures (needs a window).
+## scoreboard takes over. --ending plays the match ending first
+## (visuals/match_ending.gd), so the plays are there before the results.
+## --shots=PREFIX saves pictures (needs a window).
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
@@ -37,6 +39,8 @@ func _start() -> void:
 			port = a.get_slice("=", 1).to_int()
 		elif a.begins_with("--shots="):
 			_shots = a.get_slice("=", 1)
+		elif a == "--ending":
+			MatchEnding.enabled = true
 		elif a == "--expect-none":
 			_none = true
 	get_tree().create_timer(170.0 if _shots == "" else 500.0, true, false, true).timeout.connect(func() -> void:
@@ -120,7 +124,7 @@ func _run(port: int) -> void:
 	if not _check(await _until(func() -> bool: return Game.game_over, 200.0 if _shots != "" else 70.0), "the match ends"):
 		return
 	var screens := func() -> Array: return get_tree().root.find_children("*", "PostGameScreen", true, false)
-	await _until(func() -> bool: return not screens.call().is_empty(), 10.0)
+	await _until(func() -> bool: return not screens.call().is_empty(), 25.0)
 	var found: Array = screens.call()
 	if not _check(not found.is_empty(), "the results open"):
 		return
@@ -136,6 +140,9 @@ func _run(port: int) -> void:
 	await _shot("wait")
 	if not _check(await _until(func() -> bool: return results.plays != null and results.plays.clips != null, 9.0 if _shots == "" else 90.0), "the plays arrive"):
 		return
+	for i in 3:
+		await get_tree().process_frame
+	_check(not world._hud.visible, "the HUD makes way for them")
 	var clips := view.clips
 	print("INFO  %d plays: %s" % [clips.clips.size(), clips.clips.map(func(c: Dictionary) -> String: return c.play.title)])
 	var play: Dictionary = clips.clips[0].play

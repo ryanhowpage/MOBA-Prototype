@@ -99,6 +99,17 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 				jet(root, Vector3(0.3 * x, 1.5, 0) * sc, Vector3(x * 0.8, 0.8, 0.1), 0.34 * sc, 0.25)
 
 
+## Patch's bubble gives out: the skin tears and the air rushes off it.
+func moment(what: String, _ev: Dictionary, _u, _target, root: Node3D, rec: Dictionary) -> void:
+	if what != "bubble_pop":
+		return
+	vent(root, 12, 0.8, 0.6, 2.8, 1.0)
+	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(rec.color), [[Transform3D(Basis.from_scale(Vector3.ONE * 1.5), Vector3(0, 1.0, 0)), 0.0, 0.3], [Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(0, 0.5, 0)), 0.05, 0.2]], 0.35, {"swell": Vector2(0.65, 1.2), "taper": 0.0})
+	for i in 3:
+		var a := TAU * (i + 0.2) / 3.0
+		jet(root, Vector3(cos(a) * 0.6, 1.1, sin(a) * 0.6), Vector3(cos(a), 0.4, sin(a)), 0.45)
+
+
 ## Burst Seal's glob: wet foam boiling over itself.
 func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 	var puffs := []

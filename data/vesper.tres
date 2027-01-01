@@ -44,14 +44,16 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Hair Trigger"
-kind = "haste"
+kind = "kit"
+radius = 0.0
 cooldown = 16.0
 mana_cost = 45.0
 cast_range = 0.0
-duration = 4.0
-move_speed_pct = 0.15
-attack_speed_pct = 0.45
-duration_per_rank = 0.5
+duration = 5.0
+attack_speed_pct = 0.15
+attack_speed_pct_per_rank = 0.05
+kit_nums = {"settle": 0.4, "reach": 2.0, "sight": 3.0, "line_width": 0.6, "vent_speed": 0.0, "vent_time": 1.5}
+kit_text = "Lie down over {settle} s for up to {duration} s. You can't walk. You see {sight} m farther, your attacks reach {reach} m farther and pierce every enemy in their line, and you attack {attack_speed_pct%} faster. Press again or give a move order to stand up, which takes {settle} s. A stun or knock-up ends it."
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_r"]
@@ -131,8 +133,8 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Emergency Vent"
-description = "Hair Trigger also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from you."
-ability_mods = {"E": {"cleanses": true}}
+description = "Standing up from Hair Trigger removes stuns, roots, slows and silences and gives 40% move speed for 1.5 s."
+ability_mods = {"E": {"vent_speed": 0.4}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -168,7 +170,7 @@ title = "Sentry Gunner"
 faction = "Halcyon"
 lore = "Spent eleven years alone on Halcyon's outer gun platform watching the nebula. Vesper has seen things in there move, and shoots before asking what they are."
 backstory = "In Year 33 Halcyon put a gun platform on Buoy Nine to watch the corridor, and Vesper volunteered for the first shift. She never asked to be relieved. She has spent eleven years alone out there, watching the nebula through her scope. Her pattern is printed with a longer neural lag allowance than standard, because she stares so long the reactor has trouble telling when she is awake.\n\nVesper has seen things in the nebula move, and shoots before asking what they are. She talks to almost nobody except Keel's escort crews who bring her supplies, and Chorus, whose voice relays her targets back to the station. Sable keeps the dark on the same docks Vesper keeps lit, and the two have never met."
-description = "Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and Hair Trigger to shred anyone who reaches you."
+description = "Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and lie down with Hair Trigger to shoot through everyone in line."
 max_hp = 600.0
 hp_per_level = 95.0
 hp_regen = 1.5

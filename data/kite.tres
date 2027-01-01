@@ -10,7 +10,10 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Drone Volley"
-kind = "skillshot"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "aim_line", "farm")
+kit_nums = {"hover": 5.0, "hover_radius": 1.5, "slow": 0.25, "drones": 2, "recall_share": 0.4, "recall_delay": 0.4}
+kit_text = "Sends a drone up to {cast_range} m. It stops at the first enemy it hits, deals {damage} (+{ad_ratio%} KIN) kinetic damage and hovers there for {hover} s, slowing enemies within {hover_radius} m of it by {slow%}. Press again to call the oldest drone back to Kite, hitting enemies on the way for {recall_share%} of the damage. Up to {drones} drones stay out: sending one more calls the oldest back."
 cooldown = 7.0
 mana_cost = 35.0
 damage = 65.0
@@ -19,8 +22,6 @@ damage_type = "kinetic"
 cast_range = 9.0
 speed = 24.0
 width = 0.6
-slow_pct = 0.3
-slow_duration = 1.2
 damage_per_rank = 35.0
 cooldown_per_rank = -0.5
 
@@ -28,14 +29,15 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Boost Pack"
-kind = "haste"
+kind = "kit"
+kit_flags = PackedStringArray("at_cursor", "aim_line")
+kit_nums = {"move": 0.45, "attack": [0.15, 0.2, 0.25, 0.3], "ally_snap": 1.5}
+kit_text = "Sends every drone that is out to the cursor, up to {cast_range} m away, or to an allied Voyager there. For {duration} s they draw a line of thrust, {width} m wide, from Kite to that spot. Kite and allied Voyagers on it move {move%} faster, and Kite attacks {attack%} faster. With no drone out, a new one flies ahead."
 cooldown = 12.0
 mana_cost = 40.0
-cast_range = 0.0
-duration = 2.5
-move_speed_pct = 0.45
-attack_speed_pct = 0.15
-duration_per_rank = 0.5
+cast_range = 9.0
+width = 2.5
+duration = 3.0
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -86,7 +88,7 @@ move_speed_pct = 0.2
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Piercing Volley"
-description = "Drone Volley flies through every enemy in its line."
+description = "Drone Volley flies through every enemy and stops at the last one."
 ability_mods = {"Q": {"pierce": true}}
 bot_weight = 0.8
 
@@ -113,7 +115,7 @@ bot_weight = 1.0
 script = ExtResource("t_opt")
 display_name = "Hot Burners"
 description = "Boost Pack gives 25% more attack speed."
-ability_mods = {"W": {"attack_speed_pct": 0.25}}
+ability_mods = {"W": {"attack": 0.25}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_15"]
@@ -169,7 +171,7 @@ title = "Drone Handler"
 faction = "Drifter"
 lore = "Flies a swarm of scavenged survey drones and never stands still long enough to be hit. Kite was Beepis's wingmate before the relay went dark."
 backstory = "Kite grew up in the Scrap Belts, catching dead survey drones and teaching them to fly again. Beepis found the kid stealing buoy batteries, decided that was a skill, and spent a season teaching Kite to thread the relay at speed. Kite was Beepis's wingmate before the relay went dark, and still signs contracts only where Beepis does.\n\nThe drones are named, and Kite will tell you their names whether you ask or not. Kite never stands still long enough to be hit, and has never once fought from the same spot twice. Ion lets Kite's drones charge off the static, which Beepis disapproves of loudly and Kite does anyway."
-description = "Hit-and-run marksman. Slow with Drone Volley, keep your distance with Boost Pack, and knock divers away with Recoil Blast."
+description = "Hit-and-run marksman. Park drones on enemies with Drone Volley, call them back through a second target, and run along Boost Pack's line of thrust."
 max_hp = 600.0
 hp_per_level = 95.0
 hp_regen = 1.5

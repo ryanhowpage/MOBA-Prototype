@@ -199,3 +199,4 @@ func resolve(c, event: Dictionary) -> void:
 						try_knockup(c, u, a.geyser_knockup, "ring", event.hits)
 				if i == 3 and not parried and a.field_slow_pct > 0.0:
 					u.apply_slow(a.field_slow_pct, a.slow_field_duration)
+					u.chill(a.slow_field_duration)

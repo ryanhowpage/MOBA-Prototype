@@ -46,12 +46,17 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Flux Shield"
-kind = "shield"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area")
+kit_nums = {"flare": [40.0, 60.0, 80.0, 100.0], "flare_nrg": 0.2, "soak_share": 0.5}
+kit_text = "Shields you for {damage} (+{ap_ratio%} NRG) for {duration} s. When it ends or breaks, it flares: enemies within {radius} m take {flare} (+{flare_nrg%} NRG) energy damage plus {soak_share%} of the damage it soaked. Press again to flare early."
 cooldown = 15.0
 mana_cost = 50.0
 damage = 100.0
 ap_ratio = 0.4
-duration = 3.0
+damage_type = "energy"
+radius = 3.0
+duration = 2.0
 damage_per_rank = 35.0
 cooldown_per_rank = -0.5
 
@@ -75,13 +80,11 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Afterglow"
-description = "Your abilities sear enemy Voyagers for 17 (+4.7 per level after 1) (+18% NRG) bonus energy damage."
-trigger = "ability_hit"
-effect = "bonus_damage"
-amount = 17.0
-amount_per_level = 4.7
-ap_ratio = 0.18
+description = "Two of your abilities hitting the same enemy Voyager within {window} s make them glow for {glow} s. Your whole team sees a glowing Voyager through fog and brush, and your next ability on them deals {damage} (+{nrg%} NRG) bonus energy damage."
+trigger = "always"
+effect = ""
 damage_type = "energy"
+kit_nums = {"window": 4.0, "glow": 4.0, "damage": [25.0, 7.0], "nrg": 0.25}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -124,8 +127,8 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Solar Wind"
-description = "Flux Shield also gives you 30% move speed for 2.5 s."
-ability_mods = {"E": {"move_speed_pct": 0.3, "buff_duration": 2.5}}
+description = "Flux Shield also gives you 30% move speed for 2 s."
+ability_mods = {"E": {"move_speed_pct": 0.3, "buff_duration": 2.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_20_2"]
@@ -169,7 +172,7 @@ title = "Solar Physicist"
 faction = "Kestrel"
 lore = "Was studying the dead star at the nebula's heart when the station went dark. Corona caught one of its last flares in a magnetic bottle and has been letting it out a little at a time."
 backstory = "Before the war, Corona ran Kestrel's star-watch, logging flares from the Hollow Star, the dead star at the nebula's heart. During the Flare of 38, when the station went dark and the reactor ran hot, she caught a filament of the flare in a magnetic bottle, the only time anyone has done it. It should have decayed in an hour. It has been burning in her lantern for six years.\n\nShe lets it out a little at a time: a sunspot on the deck, a hammer of light from above. Kestrel's engineers are a little afraid of her. Flashpoint is the only one who asks to hold the lantern, and Bloom borrows it to light the greenhouse on bad weeks. Corona is quietly sure the flare is not decaying at all. It is growing."
-description = "Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it."
+description = "Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it. Two abilities on the same Voyager light them up for your whole team, and Flux Shield hits back when it ends."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.4
