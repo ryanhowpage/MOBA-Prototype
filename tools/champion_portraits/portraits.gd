@@ -22,6 +22,7 @@ extends Node
 ## `-- skins splash` draws the splash art of every skin in
 ## data/voyager_skins.json (art/splash/skins/<skin id>.jpg); `only=` takes skin
 ## ids then. The other two sets of skins need `out=`.
+## After new splash art, draw its motion maps too: motion.gd next to this file.
 ## Re-run after adding a Voyager or changing a model. Every Voyager needs all
 ## three; tests/portraits_smoke.gd fails when one is missing.
 

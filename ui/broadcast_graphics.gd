@@ -316,7 +316,7 @@ func _on_match_ended(_winner: int) -> void:
 	take_down()
 	feed.expect_result()
 	if not hud.watching_replay():
-		_standings_in = STANDINGS_AFTER
+		_standings_in = STANDINGS_AFTER + (MatchEnding.LENGTH if MatchEnding.playing != null or MatchEnding.wanted(get_tree()) else 0.0)
 
 
 ## A replay went back to before the end.
@@ -335,7 +335,7 @@ func _place(delta: float) -> void:
 	_fade(_stands, up == "stands" and not airing, delta)
 	_standings.visible = scene == STANDINGS
 	_mvp.visible = scene == PLAYER
-	_caster.visible = scene == "" and not airing and not hud.match_over() and not ObsLink.cameras(get_tree(), ObsLink.MATCH).is_empty()
+	_caster.visible = scene == "" and not airing and (not hud.match_over() or MatchEnding.playing != null) and not ObsLink.cameras(get_tree(), ObsLink.MATCH).is_empty()
 	# Clear of the minimap's corner on both sides, like the scoreboard, and of
 	# the caster's camera.
 	var s := minf(1.0, minf(view.x / DESIGN.x, view.y / DESIGN.y))

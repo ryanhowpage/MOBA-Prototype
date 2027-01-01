@@ -705,11 +705,12 @@ varying vec3 world_pos;
 #NOISE
 #AA
 #FOG
+#PART
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = TIME * 0.45 + world_pos.x * 0.7 + world_pos.z * 0.5;
-	VERTEX *= 1.0 + 0.05 * sin(t);
+	VERTEX *= (1.0 + 0.05 * sin(t)) * (1.0 - 0.6 * brush_part(MODEL_MATRIX[3].xz).z);
 }
 
 void fragment() {

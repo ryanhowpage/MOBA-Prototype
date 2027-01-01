@@ -10,6 +10,15 @@ extends PanelContainer
 const STAGE_SIZE := Vector2(200, 136)
 const ICON := 34.0
 
+## How far the splash art reaches into the strip and past its right end, where
+## the screen is empty below the other team's panel. Less room than ART_ROOM
+## there, and it isn't shown.
+const ART_IN := 50.0
+const ART_OUT := 274.0
+const ART_ROOM := 230.0
+
+## The picked Voyager's moving splash art. A taller team panel covers it.
+var art := TextureRect.new()
 var pedestal := VoyagerPedestal.new()
 var summary := RichTextLabel.new()
 var _title := RichTextLabel.new()
@@ -30,6 +39,7 @@ func _init() -> void:
 	line.border_width_top = 1
 	line.content_margin_top = 10
 	add_theme_stylebox_override("panel", line)
+	_build_art()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", DarkRelay.SP_4)
 	add_child(row)
@@ -59,6 +69,44 @@ func _init() -> void:
 	_text.add_child(_abilities)
 
 
+## The art lies beside the words, so the strip keeps its size.
+func _build_art() -> void:
+	var behind := Control.new()
+	behind.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(behind)
+	art.name = "Art"
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	art.offset_left = -ART_IN
+	art.offset_right = ART_OUT
+	behind.add_child(art)
+	behind.item_rect_changed.connect(_fit_art)
+	for way in [[Vector2(0, 0), Vector2(1, 0), [1.0, 0.45, 0.0, 0.0, 0.5]], [Vector2(0, 0), Vector2(0, 1), [0.9, 0.0, 0.0, 0.0, 0.9]]]:
+		var ramp := Gradient.new()
+		ramp.offsets = PackedFloat32Array([0.0, 0.22, 0.5, 0.85, 1.0])
+		ramp.colors = PackedColorArray((way[2] as Array).map(func(a: float) -> Color: return Color(VoyagerSelectLayout.BG, a)))
+		var tex := GradientTexture2D.new()
+		tex.gradient = ramp
+		tex.fill_from = way[0]
+		tex.fill_to = way[1]
+		var fade := TextureRect.new()
+		fade.texture = tex
+		fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.add_child(fade)
+
+
+func _fit_art() -> void:
+	if not is_inside_tree():
+		return
+	var at := get_global_transform_with_canvas()
+	var room := (get_viewport_rect().size.x - (at * Vector2(size.x, 0.0)).x) / maxf(at.get_scale().x, 0.01)
+	art.visible = pedestal.visible and room >= ART_ROOM
+
+
 ## Caps the text column so the strip fits the middle column.
 func fit_width(width: float) -> void:
 	summary.custom_minimum_size.x = clampf(width - STAGE_SIZE.x - 40.0, 300.0, 980.0)
@@ -74,11 +122,15 @@ func display(voyager: ChampionData, hint := "", skin := "") -> void:
 		c.queue_free()
 	if voyager == null:
 		pedestal.show_voyager(null)
+		art.visible = false
 		summary.text = "[center][color=#%s]%s[/color][/center]" % [VoyagerSelectLayout.DIM.to_html(false), hint]
 		summary.tooltip_text = ""
 		return
 	var col := VoyagerSelectLayout.class_color(voyager)
 	pedestal.show_voyager(voyager, col, skin)
+	art.texture = AbilityIcons.splash(voyager, skin)
+	SplashMotion.on(art, voyager, skin)
+	_fit_art()
 	_title.text = "[color=#%s][b]%s[/b][/color]   %s   [color=#%s]%s  ·  %s[/color]" % [
 			VoyagerSelectLayout.TEXT.to_html(false), voyager.display_name, voyager.title,
 			col.to_html(false), voyager.champion_class, voyager.faction]

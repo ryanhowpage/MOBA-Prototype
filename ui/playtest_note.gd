@@ -58,6 +58,18 @@ func is_open() -> bool:
 	return visible
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
+		_keep_typing.call_deferred()
+
+
+## The match ending hides the HUD, which takes the cursor out of the text box:
+## back to the note that was being written.
+func _keep_typing() -> void:
+	if is_visible_in_tree() and line != null and not line.has_focus():
+		line.grab_focus()
+
+
 ## Opens the box with the screenshot taken as the key was pressed (may be empty).
 func open(jpg: PackedByteArray) -> void:
 	_jpg = jpg
@@ -87,7 +99,7 @@ func _submit() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or not event is InputEventKey or not event.pressed:
+	if not is_visible_in_tree() or not event is InputEventKey or not event.pressed:
 		return
 	# Esc closes the box before anything else sees it (no leave prompt).
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu"):
@@ -101,7 +113,7 @@ func _input(event: InputEvent) -> void:
 ## Keys the text box didn't use (F-keys, for example) stop here, so typing
 ## never casts, buys, restarts or opens anything in the match.
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey:
+	if is_visible_in_tree() and event is InputEventKey:
 		get_viewport().set_input_as_handled()
 
 
