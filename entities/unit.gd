@@ -395,6 +395,11 @@ var _blast_wait := false
 ## Where the last step was heading, to tell a new order from a runner.
 var _blast_goal := Vector3.INF
 var _shield_fill: MeshInstance3D
+## Voyagers and their copies: the health just lost, draining off the bar.
+var _bar_drain: HealthDrain
+var _drain_fill: MeshInstance3D
+var _drain_mat: StandardMaterial3D
+var _drain_frame := -1
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
 var _clear_version := -1
@@ -2140,6 +2145,14 @@ func _build_bar() -> void:
 	_bar_root.add_child(_shield_fill)
 
 	if voyager_bar:
+		_bar_drain = HealthDrain.new()
+		_drain_fill = MeshInstance3D.new()
+		_drain_fill.name = "BarDrain"
+		_drain_fill.mesh = _bar_fill.mesh
+		_drain_mat = make_overlay_mat(HealthDrain.FRESH, bar_priority + 1)
+		_drain_fill.material_override = _drain_mat
+		_drain_fill.visible = false
+		_bar_root.add_child(_drain_fill)
 		_bar_marks = MeshInstance3D.new()
 		_bar_marks.name = "BarMarks"
 		_bar_marks.material_override = bar_mat(Color(0, 0, 0, 0.8), bar_priority + 3)
@@ -2195,6 +2208,8 @@ func _update_bar() -> void:
 		_bar_ratio = r
 		_bar_fill.scale.x = maxf(r, 0.001)
 		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	if _bar_drain != null:
+		_drain_bar(health_ratio)
 	if _bar_marks != null and max_hp != _marked_hp:
 		_mark_bar()
 	var col := _bar_color()
@@ -2207,6 +2222,23 @@ func _update_bar() -> void:
 		_shield_fill.position.x = -bar_width * 0.5 + bar_width * health_ratio + bar_width * s * 0.5
 	else:
 		_shield_fill.visible = false
+
+
+## The health just lost, as a pale chunk next to what is left. A Voyager
+## coming out of the fog or back to life starts without one: what it lost
+## unseen isn't shown.
+func _drain_bar(health_ratio: float) -> void:
+	var frame := Engine.get_process_frames()
+	if not alive or frame - _drain_frame > 2:
+		_bar_drain.reset()
+	_drain_frame = frame
+	var end := clampf(_bar_drain.step(hp, max_hp, get_process_delta_time()) / max_hp, 0.0, 1.0)
+	var lost := end - health_ratio
+	_drain_fill.visible = lost > 0.002
+	if _drain_fill.visible:
+		_drain_fill.scale.x = lost
+		_drain_fill.position.x = bar_width * (health_ratio + lost * 0.5 - 0.5)
+		_drain_mat.albedo_color = _bar_drain.color()
 
 
 func _bar_color() -> Color:
