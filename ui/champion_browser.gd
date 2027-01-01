@@ -1283,6 +1283,7 @@ func _show_look() -> void:
 	var d := champion()
 	_preview.show_skin(d, _look)
 	_splash.texture = AbilityIcons.splash(d, _look)
+	SplashMotion.on(_splash, d, _look)
 
 
 func _fill_skins() -> void:

@@ -116,6 +116,7 @@ func _pool_card(voyager: ChampionData, picked: bool) -> Button:
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	SplashMotion.on(portrait, voyager)
 	col.add_child(portrait)
 	var strip := ColorRect.new()
 	strip.color = VoyagerSelectLayout.class_color(voyager)
