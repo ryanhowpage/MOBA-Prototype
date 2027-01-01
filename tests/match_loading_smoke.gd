@@ -250,7 +250,7 @@ func _match_start_warm(pick: ChampionData) -> void:
 	add_child(root)
 	MatchLoading._warm_npcs(root)
 	var creeps := root.get_children().filter(func(n): return n.get_node_or_null("CreepAnim") != null)
-	_check(creeps.size() == 3 * Game.teams().size(), "Warm-up builds every minion kind for each team")
+	_check(creeps.size() == 3 * NpcModels.CREEP_LOOKS.size() * Game.teams().size(), "Warm-up builds every minion kind in every look for each team")
 	_check(root.get_child_count() > creeps.size() + 1, "Warm-up builds this map's jungle monsters")
 	_check(root.get_children().any(func(n): return n is TeleportMarker), "Warm-up shows a base teleport marker")
 	var unmarked := 0
