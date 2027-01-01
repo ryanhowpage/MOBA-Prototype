@@ -65,7 +65,7 @@ static func build_panel(panel: PanelContainer, title: String) -> VBoxContainer:
 
 func _process(_delta: float) -> void:
 	var tier: TalentTier = null
-	if champ != null and is_instance_valid(champ) and champ.alive and not Game.game_over and not FirstMatches.hides("talents"):
+	if champ != null and is_instance_valid(champ) and champ.alive and not Game.game_over:
 		tier = champ.pending_talent_tier()
 	visible = tier != null
 	if tier == null or (tier.level == _tier_shown and Keybinds.version == _keys_shown and Display.recommended_picks == _marks_shown):

@@ -856,9 +856,23 @@ func order_level_ability(key: String) -> bool:
 	return true
 
 
+## The talent tier last sent to the server, and when it may be sent again.
+const TALENT_RESEND_MS := 1000
+var _talent_sent_level := -1
+var _talent_sent_until := 0
+
+
 func order_pick_talent(index: int) -> bool:
-	if pending_talent_tier() == null:
+	var tier := pending_talent_tier()
+	if tier == null:
 		return false
+	# Until the server answers, this tier still looks open: a second press would
+	# take the next stored talent unseen.
+	var now := Time.get_ticks_msec()
+	if tier.level == _talent_sent_level and now < _talent_sent_until:
+		return false
+	_talent_sent_level = tier.level
+	_talent_sent_until = now + TALENT_RESEND_MS
 	net.send_pick_talent(index)
 	return true
 

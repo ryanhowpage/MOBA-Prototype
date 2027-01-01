@@ -3,7 +3,8 @@ extends Unit
 ## A player- or bot-controlled champion: levels, gold, mana, abilities,
 ## recall, death and respawn. Stats come from a ChampionData resource.
 ## Leveling works like this (numbers in data/leveling.tres): each level gives
-## one skill point, spent through order_level_ability (an ability rank) or
+## one skill point; each talent level's is kept for its talent (ability_points).
+## Points are spent through order_level_ability (an ability rank) or
 ## order_pick_talent, or once neither is possible order_stat_point (a small
 ## stat boost from data/stat_points.tres). Abilities start unlearned; R unlocks at level 6. The
 ## passive (ChampionData.passive) fires from the hooks in this file.
@@ -2677,9 +2678,15 @@ func next_rank_level(key: String) -> int:
 	return lv[r] if r < lv.size() else -1
 
 
+## Skill points an ability rank can take: all but the one kept for each open
+## talent, so leveling an ability never costs a talent its point.
+func ability_points() -> int:
+	return maxi(skill_points - open_talent_count(), 0)
+
+
 ## True if a skill point can go into `key` right now.
 func can_level_ability(key: String) -> bool:
-	if skill_points <= 0 or not base_abilities.has(key):
+	if ability_points() <= 0 or not base_abilities.has(key):
 		return false
 	var need := next_rank_level(key)
 	return need >= 0 and level >= need
@@ -2764,6 +2771,15 @@ func open_talent_tier() -> TalentTier:
 		if t.level <= level and not talent_picks.has(t.level):
 			return t
 	return null
+
+
+## How many talent tiers are open and not chosen yet. Each keeps one point.
+func open_talent_count() -> int:
+	var n := 0
+	for t in talent_tiers():
+		if t.level <= level and not talent_picks.has(t.level):
+			n += 1
+	return n
 
 
 ## The open talent tier, if a skill point is available to take it.
