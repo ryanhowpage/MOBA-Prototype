@@ -53,9 +53,16 @@ func _run() -> void:
 	_check(not select._mode_pick.disabled and not bot.lane.disabled and not select._random_box.disabled,
 			"Back restores setup controls")
 	select._set_team_size(3)
-	select._confirm()
-	select._close_spire()
-	_check(not select._jammer.visible and select._grid_scroll.visible, "Back from Spire restores only Voyager select")
+	_check(not select._jammer.visible and not select._grid_scroll.visible and select._spire != null,
+			"Switching from Prime to Spire replaces the grid immediately")
+	var cover := MatchLoading.new()
+	add_child(cover)
+	var remaining := select._spire.time_left
+	select._process(2.0)
+	_check(select._spire.time_left == remaining, "The loading cover holds the Spire clock")
+	cover.free()
+	select._process(1.0)
+	_check(select._spire.time_left == remaining - 1.0, "The visible Spire clock runs")
 	select.queue_free()
 	await get_tree().process_frame
 	_spire_page()
@@ -89,7 +96,6 @@ func _spire_page() -> void:
 	select.reactor_saves = false
 	add_child(select)
 	select._set_team_size(3)
-	select._confirm()
 	var pick: ChampionData = select._spire.choices(0, 0)[0]
 	for i in select._champions.size():
 		if select._champions[i].champion_class != pick.champion_class:
@@ -107,6 +113,11 @@ func _spire_page() -> void:
 	_check(select._spell_picker.ids == ["jump_drive", "field_medkit"], "Spire preserves custom spells")
 	select.open_reactor()
 	_check(select._reactor_panel.voyager == pick, "Spire edits the draft pick")
+	var cancel := InputEventAction.new()
+	cancel.action = "ui_cancel"
+	cancel.pressed = true
+	select._reactor_panel._unhandled_input(cancel)
+	_check(select._reactor_panel == null and select._spire_panel.visible, "Esc closes Reactor before leaving the pool")
 	var result := []
 	select.confirmed.connect(func(chosen, _size): result.append([chosen, select.reactor_page]))
 	for i in 60:
