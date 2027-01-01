@@ -304,6 +304,7 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 	ground.material_override = DeltaLook.abyss_material()
 	ground.position.y = Terrain.NEBULA_DEPTH
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ground.add_to_group(MapMood.SKY)
 	parent.add_child(ground)
 
 	var c := deck_outline(layout)
