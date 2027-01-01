@@ -603,6 +603,7 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 					var dur: float = it.param("duration", 1.5)
 					target.apply_slow(it.param("slow_pct", 0.25), dur)
 					target.mark_cc(champ, dur, false)
+					target.chill(dur)
 			"drag_field":
 				if kind == Unit.DMG_ENERGY and _drag_cooldown <= 0.0:
 					_drag_cooldown = it.param("cooldown", 4.0)

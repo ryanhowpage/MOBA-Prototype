@@ -8,6 +8,8 @@ extends Node3D
 ## each page as page_0_000.jpg, to make a video. zoom=2 looks closer.
 ## cols=4 puts fewer on a page, gap=3.5 closer together. film=135 instead films ids for that many frames as they come and go: marks
 ## fill up one by one, hold, stutter and run out; the rest switch on and off.
+## who=rime,keel picks the Voyagers and skins=a,b their skins, in order.
+## body=0 leaves out the ice and soot on the body itself (StatusBody).
 ## Every Voyager here is a puppet, so this is what an online client draws.
 
 const ROWS := 2
@@ -20,6 +22,9 @@ var _zoom := 1.0
 var _film := 0
 var _cols := 5
 var _gap := Vector2(4.2, 5.0)
+var _who: Array = WHO
+## Skin ids worn by them in order ("" for none).
+var _skins: Array = []
 var _main: Node
 
 
@@ -31,6 +36,12 @@ func _ready() -> void:
 			_ids = Array(a.substr(4).split(","))
 		elif a.begins_with("frames="):
 			_frames_wanted = a.substr(7).to_int()
+		elif a == "body=0":
+			StatusBody.on = false
+		elif a.begins_with("who="):
+			_who = Array(a.substr(4).split(","))
+		elif a.begins_with("skins="):
+			_skins = Array(a.substr(6).split(","))
 		elif a.begins_with("cols="):
 			_cols = a.substr(5).to_int()
 		elif a.begins_with("gap="):
@@ -87,7 +98,9 @@ func _shoot(page: int, ids: Array) -> void:
 	var all := []
 	for i in ids.size():
 		var c := Champion.new()
-		c.apply_data(load("res://data/%s.tres" % WHO[i % WHO.size()]), Game.TEAM_RED if i % 2 else Game.TEAM_BLUE)
+		if not _skins.is_empty() and _skins[i % _skins.size()] != "":
+			c.set_meta("skin", _skins[i % _skins.size()])
+		c.apply_data(load("res://data/%s.tres" % _who[i % _who.size()]), Game.TEAM_RED if i % 2 else Game.TEAM_BLUE)
 		add_child(c)
 		c.puppet = true
 		c.global_position = Vector3((i % _cols - (_cols - 1) * 0.5) * _gap.x, 0, (i / _cols - ((ids.size() - 1) / _cols) * 0.5) * _gap.y)
@@ -173,6 +186,13 @@ class StatusStage:
 			"slow":
 				u.slow_time = far
 				u.slow_pct = 0.3
+			# Ice: a slow or stun from Rime, Comet or Oort (StatusBody).
+			"chilled":
+				put(u, "slow", far)
+				u.set_meta("sx", StatusFx.SX_CHILLED if far > 0.0 else 0)
+			"frozen":
+				put(u, "stun", far)
+				u.set_meta("sx", StatusFx.SX_FROZEN if far > 0.0 else 0)
 			"silence": u.silence_time = far
 			"stasis": u.stasis_time = far
 			"shield":

@@ -383,6 +383,7 @@ varying float tall;
 #DETAIL
 #FOG
 #WIND
+#PART
 void vertex() {
 	at = MODEL_MATRIX[3].xyz;
 	tall = UV.y;
@@ -393,6 +394,10 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wp.xz += WIND * lean;
 	wp.y -= lean * 0.3;
+	// Pressed down and away from whoever walks through.
+	vec3 part = brush_part(at.xz);
+	wp.xz += part.xy * tall * 0.5;
+	wp.y *= 1.0 - 0.6 * part.z;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }

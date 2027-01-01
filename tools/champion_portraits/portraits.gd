@@ -23,6 +23,7 @@ extends Node
 ## data/voyager_skins.json (art/splash/skins/<skin id>.jpg); `only=` takes skin
 ## ids then. The other two sets of skins need `out=`.
 ## `form=3` draws a Flagship skin as it looks in that form.
+## After new splash art, draw its motion maps too: motion.gd next to this file.
 ## Re-run after adding a Voyager or changing a model. Every Voyager needs all
 ## three; tests/portraits_smoke.gd fails when one is missing.
 
@@ -53,6 +54,7 @@ const RESTS := [
 	"parsec_moon_rabbit", "payload_orbital_strike", "redshift_neon_ronin", "rivet_hammer_of_stars",
 	"shear_samurai", "spall_mother_lode", "tachyon_before_the_bell", "torque_center_of_the_world",
 	"umbra_total_eclipse", "wane_lunar_moth",
+	"flyby_ugly_duckling", "gemini_comedy_and_tragedy", "stoker_salamander",
 ]
 ## How much of the key and rim light a skin gets, when it is so white that the
 ## full studio burns it out, or so dark and glossy that it turns silver.

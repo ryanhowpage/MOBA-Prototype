@@ -60,6 +60,7 @@ static func attach(world: Node, is_online := false) -> FxDirector:
 	var lights := FxLights.new()
 	lights.name = "FxLights"
 	world.add_child(lights)
+	world.add_child(FloorMarks.new())
 	var offstage := Offstage.new()
 	offstage.name = "Offstage"
 	world.add_child(offstage)
@@ -397,6 +398,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["mk"] = "walker"
 		ev["tm"] = unit.team if unit != null and is_instance_valid(unit) else 0
 		ev["r"] = float(info.get("radius", 0.45))
+		# Its armor look (Minion.look). Additive: an older client ignores it.
+		if int(info.get("look", 0)) > 0:
+			ev["lk"] = int(info["look"])
 		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
 	if kind.begins_with("monster_"):
 		ev["mid"] = str(info.get("model", ""))
@@ -618,6 +622,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 						arrival.pz = land.z
 						kit.acted(arrival, caster, root, rec)
 		return
+	UltImpact.on_event(ev)
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
 	if ev.get("e", "") in FxCatalog.CALLDOWNS:
@@ -786,6 +791,9 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		"parried", "landed":
 			# Equinox's Parry blocking a hit, Parsec landing a jump.
 			AbilityFx.impact(ev)
+			var lander = ev.get("unit")
+			if ev.e == "landed" and AbilityFx.viewer_sees(lander):
+				FloorMarks.zone(FxCatalog.recipe(str(ev.get("st", "")), "", lander), lander.team, lander.global_position, FloorMarks.LANDING)
 		"stunned":
 			# A stun with its own cue (Finishing Cut's empowered hit); others
 			# show only StatusFx's stun look.
@@ -859,6 +867,8 @@ static func _puppet_cast_pose(ev: Dictionary) -> void:
 	var st: String = ev.get("st", "")
 	m.cast_key = puppet_cast_key(st)
 	m.on_cast(ev.get("ak", ""))
+	if m is ChampionModel and ev.has("px") and ev.has("pz"):
+		m.aim_cast(u.abilities.get(m.cast_key.trim_prefix("C")) if u is Champion else null, u.global_position, Vector3(ev.px, 0.0, ev.pz))
 
 
 ## Poses that follow more than the cast itself: where it was aimed, and what the
@@ -978,7 +988,7 @@ static func _creep_died(ev: Dictionary) -> void:
 		CalldownFx.walker_death(wreck, world)
 		return
 	NpcFx.death(world, pos, kind, tc, r)
-	var model := NpcModels.lane_creep(kind, tc)
+	var model := NpcModels.lane_creep(kind, tc, int(ev.get("lk", 0)))
 	model.scale = Vector3.ONE * r
 	world.add_child(model)
 	model.global_position = pos

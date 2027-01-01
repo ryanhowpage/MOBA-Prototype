@@ -317,12 +317,15 @@ func _aim(i: int, w: float, arms: bool) -> void:
 	var g: Dictionary = _row.guns[i]
 	var arm: Node3D = _model.get(g.arm) if g.has("arm") else _guns[i]
 	var other: Node3D = _model.get(g.other) if g.has("other") and not arms else null
+	# While the legs run on, "ahead" is where the upper body aims.
+	var ahead := Basis(Vector3.UP, _model.ahead)
 	var from := (drawn(i).basis * (g.barrel as Vector3)).normalized()
+	var seen := from * ahead
 	# A barrel that points backward for a moment (a roll, a full turn) comes
 	# round by itself; forcing it forward would whip the arm around. The
 	# abilities in the table fire the gun, so those always aim.
 	if not (_model.cast_pulse > 0.0 and _row.casts.has(_model.cast_key)):
-		w *= smoothstep(BACKWARD, SIDEWAYS, from.z)
+		w *= smoothstep(BACKWARD, SIDEWAYS, seen.z)
 	if w <= 0.0:
 		return
 	var at := Vector3.ZERO
@@ -336,14 +339,14 @@ func _aim(i: int, w: float, arms: bool) -> void:
 			at = at.lerp(_model.sculpted.drawn(hand).origin, w)
 		at = drawn(i).affine_inverse() * at
 		# The chest turns only for a barrel that is roughly forward already.
-		_turn(_model.torso, Quaternion(Vector3.UP, -atan2(from.x, from.z) * w * smoothstep(0.0, 0.4, from.z)))
+		_turn(_model.torso, Quaternion(Vector3.UP, -atan2(seen.x, seen.z) * w * smoothstep(0.0, 0.4, seen.z)))
 	if _model.sculpted != null:
 		for a in [arm, other]:
 			if a != null:
 				_model.sculpted.stiff[a] = w
 	# Twice at most: the elbow gives a little when the arm is only partly held.
 	from = (drawn(i).basis * (g.barrel as Vector3)).normalized()
-	var to := Vector3(0, 0, 1)
+	var to := ahead * Vector3(0, 0, 1)
 	if w < 1.0:
 		to = Quaternion.IDENTITY.slerp(_between(from, to), w) * from
 	for pass_n in 2:

@@ -194,6 +194,10 @@ ONLINE: dict[str, list[dict]] = {
 		wait(r"DedicatedServer: replay saved"),
 		{"kind": "run", "scene": t("replay_smoke"), "args": ["--replay-dir={tmp}/replays"]},
 	],
+	"match_ending_online": [
+		srv(QUICK_END, "--map=prime", "--team-size=2", "--end-after=15", "--by-surrender", "--record", "--replay-dir={tmp}/replays"),
+		run(t("match_ending_online"), "--replay-dir={tmp}/replays"),
+	],
 	"replay_share_smoke": [
 		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share",
 			"--decision-log", "--admin-password=ref"),
@@ -247,6 +251,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("charge_online_client"), "--voyager=shear")],
 	"charge_null_online": [srv(t("charge_online_server"), "--map=prime"),
 		run(t("charge_online_client"), "--voyager=null")],
+	"ult_impact_online": [srv(t("ult_impact_online_server"), "--map=prime"), run(t("ult_impact_online_client"))],
 	"drone_druid_online": [srv(t("charge_online_server"), "--map=prime"), run(t("drone_druid_online_client"))],
 	"payload_online": [srv(t("charge_online_server"), "--map=prime"), run(t("payload_online_client"))],
 	"recaptured_tower_online": [srv(t("recaptured_tower_online_server"), "--map=prime", "--team-size=5"),
@@ -271,6 +276,10 @@ ONLINE: dict[str, list[dict]] = {
 	"top_plays_online": [
 		srv(t("top_plays_online_server"), "--map=prime", "--team-size=5", "--record", "--replay-dir={tmp}/replays"),
 		run(t("top_plays_online_client")),
+	],
+	"top_plays_ending_online": [
+		srv(t("top_plays_online_server"), "--map=prime", "--team-size=5", "--record", "--replay-dir={tmp}/replays"),
+		run(t("top_plays_online_client"), "--ending"),
 	],
 	"top_plays_none_online": [
 		srv(t("top_plays_online_server"), "--map=prime", "--team-size=1", "--record", "--replay-dir={tmp}/replays", "--no-kills"),
@@ -310,6 +319,7 @@ TIMEOUTS: dict[str, float] = {
 # changes their runtime without changing attack and movement timing. Not for
 # tests that join a server or measure real time.
 FIXED_FPS: dict[str, int] = {
+	"ult_impact_smoke": 30,
 	"jungle_bot_smoke": 15,
 	**dict.fromkeys(("ability_fx_smoke", "bot_roster_smoke", "champion_smoke", "delta_tutorial_smoke", "item_fx_smoke",
 		"light_voyagers_smoke", "line_hazard_smoke", "meridian_mirage_rework_smoke", "minion_spread_smoke",

@@ -5,6 +5,9 @@ extends RefCounted
 
 const IDS := [
 	"minion_melee", "minion_caster", "minion_cannon",
+	"minion_melee_armored", "minion_caster_armored", "minion_cannon_armored",
+	"minion_melee_heavy", "minion_caster_heavy", "minion_cannon_heavy",
+	"minion_melee_super", "minion_caster_super", "minion_cannon_super",
 	"minor_a", "minor_a_leader", "minor_b", "minor_b_leader", "minor_c", "minor_c_leader",
 	"major", "raider", "raider_leader", "sentinel", "scrap_scout", "scrap_scout_leader", "prism_koi",
 	"salvage_hauler", "salvage_drone", "salvage_drone_last", "relay_beast", "relay_gate",
@@ -65,6 +68,9 @@ static func build(id: String, sculpted := false) -> Array:
 
 
 static func _build(id: String) -> Array:
+	if id.begins_with("minion_"):
+		var bits := id.split("_")
+		return [NpcModels.lane_creep(bits[1], BLUE, maxi(0, NpcModels.CREEP_LOOKS.find("_" + bits[2])) if bits.size() > 2 else 0), NpcLook.MINION]
 	if id in KitProps.IDS:
 		var prop := KitProps.parts(id, KitProps.sample_glow(id), BLUE)
 		NpcSculpt.apply(prop, id, KitProps.LOOK)
@@ -76,8 +82,6 @@ static func _build(id: String) -> Array:
 	if SharedGear.LOOKS.has(id):
 		return [SharedGear.build(id, BLUE), SharedGear.LOOKS[id]]
 	match id:
-		"minion_melee", "minion_caster", "minion_cannon":
-			return [NpcModels.lane_creep(id.substr(7), BLUE), NpcLook.MINION]
 		"salvage_hauler":
 			return [NpcModels.salvage_hauler(NpcModels.LOOT), NpcLook.SALVAGE]
 		"salvage_drone", "salvage_drone_last":

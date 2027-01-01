@@ -230,6 +230,8 @@ func _process(delta: float) -> void:
 		return
 	_flicker += delta
 	SkinKit.match_form(self)
+	# It leans and trails its turns like its owner, or the two are told apart.
+	model.watch_walk(self, delta, true)
 	model.update_state(delta, _pace, 3.8, false, false)
 	var fade := clampf(life / maxf(max_life, 0.01), 0.0, 1.0) if not puppet else 1.0
 	var s := 1.0 + sin(_flicker * 37.0) * 0.01 * (1.0 - fade)

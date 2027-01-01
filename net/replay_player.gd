@@ -214,6 +214,16 @@ func set_paused(on: bool) -> void:
 	_apply_speed()
 
 
+## Running up to the moment a jump goes to.
+func is_landing() -> bool:
+	return _landing >= 0.0
+
+
+## Stopped because the recording has run out.
+func ran_out() -> bool:
+	return _paused_at_end
+
+
 func is_paused() -> bool:
 	return _paused
 
@@ -268,7 +278,10 @@ func seek(t: float) -> void:
 	if state.over:
 		for i in range(_next - 1, -1, -1):
 			if messages[i][1] == "_match_over":
+				# The match ended before this moment: straight to the results.
+				MatchEnding.held_off = true
 				net.callv("_match_over", messages[i][2])
+				MatchEnding.held_off = false
 				break
 	_time = from
 	_set_landing(t if t > from else -1.0)

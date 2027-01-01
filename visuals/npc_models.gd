@@ -75,11 +75,19 @@ static func _instance(key: Array) -> Rig:
 
 # ------------------------------------------------------------------ lane creeps
 
-## A lane creep. `kind` matches Minion.kind: "melee", "caster" or "cannon".
-static func lane_creep(kind: String, team_color: Color) -> Node3D:
+## Mesh set endings of the looks a lane creep can wear, by Minion.look: as
+## built, Armored, Heavy and super minion. Every look hangs on the same parts
+## and draws as many surfaces, so animations and draw calls stay the same.
+const CREEP_LOOKS := ["", "_armored", "_heavy", "_super"]
+
+
+## A lane creep. `kind` matches Minion.kind: "melee", "caster" or "cannon";
+## `look` is an index into CREEP_LOOKS.
+static func lane_creep(kind: String, team_color: Color, look := 0) -> Node3D:
 	if kind not in ["caster", "cannon"]:
 		kind = "melee"
-	var key := [&"lane", kind, team_color]
+	look = clampi(look, 0, CREEP_LOOKS.size() - 1)
+	var key := [&"lane", kind, team_color, look]
 	var m := _instance(key)
 	if m == null:
 		match kind:
@@ -90,7 +98,7 @@ static func lane_creep(kind: String, team_color: Color) -> Node3D:
 			_:
 				m = _bulwark(team_color)
 		NpcLook.restyle(m, NpcLook.MINION, team_color)
-		NpcSculpt.apply(m, "minion_" + kind, NpcLook.MINION)
+		NpcSculpt.apply(m, "minion_" + kind + CREEP_LOOKS[look], NpcLook.MINION)
 		_remember(key, m)
 	NpcFx.add_idle(m, kind, team_color)
 	# Wind-up, strike, walk and death poses (visuals/creep_anim.gd).
