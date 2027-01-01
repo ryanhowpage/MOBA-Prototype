@@ -92,6 +92,17 @@ func _run() -> void:
 		body._process(0.05)
 	_check(not body._skin.visible and not body.is_processing() and not body._smoke.emitting, "then it all stops")
 
+	# A body that is put away leaves nothing burning in the air.
+	puppet.burn_time = 1.0
+	fx._process(0.02)
+	body._process(0.3)
+	puppet.model.sculpted.body.visible = false
+	body._process(0.02)
+	_check(not body._skin.is_visible_in_tree() and body._flame > 0.0, "nothing shows while the body is hidden")
+	puppet.model.sculpted.body.visible = true
+	body._process(0.02)
+	_check(body._skin.is_visible_in_tree(), "and it is back with the body")
+
 	# The crust of every Voyager and skin.
 	var bad := []
 	var unwarmed := []

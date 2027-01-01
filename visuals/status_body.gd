@@ -228,6 +228,9 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_unit) or not is_instance_valid(_body):
 		queue_free()
 		return
+	# A body that is put away (Summit high in the air, a corpse that came apart)
+	# takes its ice and flames along.
+	visible = _body.visible
 	var climb := 1.0 if cold == Cold.FROZEN else CHILL_CLIMB if cold == Cold.CHILLED else 0.0
 	_ice = move_toward(_ice, climb, delta / (FREEZE_IN if climb > _ice else THAW))
 	_thick = move_toward(_thick, 1.0 if cold == Cold.FROZEN else 0.0, delta / (FREEZE_IN if cold == Cold.FROZEN else THAW))
