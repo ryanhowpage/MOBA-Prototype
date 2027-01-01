@@ -57,6 +57,9 @@ const KIT := {
 	"cadence_static": [_V | _UV | STRIP], "vela_sail": [_V | _UV],
 	"loud_ribbon": [_FULL | STRIP], "sea_ghost": [_SOLID | _COLOR], "weather_rain": [_V | _COLOR | _UV],
 	"spirit_light": [_SOLID | _COLOR], "light_beast": [_BEAST],
+	# Voyager Test
+	"airlock_door": [_FULL | _COLOR], "gemini_pilot_depth": [_SOLID | _COLOR], "maser_wave": [_MODEL],
+	"matriarch_herd": [_SOLID | _COLOR], "torpor_moth": [_FULL | _COLOR], "torpor_swarm": [_FULL | _COLOR],
 }
 
 ## Godot's own materials (MatchLoading.mix_material rows) on meshes other than

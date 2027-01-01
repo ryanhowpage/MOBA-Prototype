@@ -55,6 +55,7 @@ func _ready() -> void:
 			_copy_grows(id, kit.forms)
 	_old_guns()
 	_fallbacks()
+	_gemini_twin()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -79,6 +80,8 @@ func _wearing(d: ChampionData, id: String, plain: ChampionModel) -> void:
 			"%s: same parts and size" % id)
 	var painted := 0
 	var glow_same := true
+	# "glow": the skin recolors its own lights; team light still stays.
+	var own_glow: bool = VoyagerSkins.entry(d.resource_path.get_file().get_basename(), id).get("features", {}).get("glow", false)
 	var ink_kept := true
 	for s in a.mesh.get_surface_count():
 		var x := a.get_surface_override_material(s) as StandardMaterial3D
@@ -86,7 +89,8 @@ func _wearing(d: ChampionData, id: String, plain: ChampionModel) -> void:
 		if x == null or y == null:
 			continue
 		ink_kept = ink_kept and (x.next_pass == null) == (y.next_pass == null)
-		if x.emission_enabled and not str(b.mesh.get_meta("roles")[s]).begins_with("hull"):
+		var role := str(b.mesh.get_meta("roles")[s])
+		if x.emission_enabled and not role.begins_with("hull") and (role == "core" or not own_glow):
 			glow_same = glow_same and x.emission.is_equal_approx(y.emission) and x.albedo_color.is_equal_approx(y.albedo_color)
 		elif not x.albedo_color.is_equal_approx(y.albedo_color):
 			painted += 1
@@ -153,6 +157,10 @@ func _higher_tier(d: ChampionData, id: String) -> void:
 					"%s: %d triangles, %d surfaces" % [what, triangles, mesh.get_surface_count()])
 			_check(Array(mesh.get_meta("roles")).any(func(r: String) -> bool: return r.begins_with("team")), "%s: shows its team" % what)
 			_check(_glow_after_death(m), "%s: every glow fades on death" % what)
+		var given: Dictionary = kit.body_fx_forms[f - 1] if f <= kit.body_fx_forms.size() else kit.body_fx if kit.body_fx != null else {}
+		for spec: Dictionary in given.get("fx", []):
+			for path: String in spec.get("each", [spec.get("on", "")]):
+				_check(ModelFx.find(m, path) != null, "%s: gives something off from %s, which it has" % [what, path])
 		# A hum of its own (audio/sfx/skins/<skin>_loop, _loop_2, _loop_3) follows its form.
 		var hum := "skins/%s_loop%s" % [id, "" if f == 1 else "_%d" % f]
 		if Audio._sfx(hum) != null:
@@ -256,3 +264,30 @@ func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
 		_failures += 1
+
+
+## Gemini's Far half (Undock) wears the skin of the Gemini it left: the same
+## mesh, the skin's own moves and the form the Gemini shows.
+func _gemini_twin() -> void:
+	var plain: Mesh = _twin_model("", 1).sculpted.body.mesh
+	for id in VoyagerSkins.of("gemini"):
+		var m := _twin_model(id, 1)
+		_check(m.sculpted != null and m.sculpted.body.mesh != plain and m.get_script() == ChampionModel.script_of("gemini", id),
+				"Gemini's Far half wears %s, with its own moves" % id)
+		var kit := SkinKit.of(id)
+		for f in range(2, kit.forms + 1 if kit != null else 0):
+			_check(_twin_model(id, f).form == f, "Gemini's Far half shows form %d of %s" % [f, id])
+	SkinKit.clear_match()
+
+
+## The model of a Far half whose Gemini wears `skin` in form `f`. Freed with the frame.
+func _twin_model(skin: String, f: int) -> ChampionModel:
+	var pilot := Champion.new()
+	pilot.set_meta("skin", skin)
+	var twin := GeminiTwin.new()
+	twin.pilot = pilot
+	SkinKit._forms[["gemini", twin.team]] = f
+	twin._build_visual()
+	twin.queue_free()
+	pilot.queue_free()
+	return twin.model

@@ -261,6 +261,7 @@ ONLINE: dict[str, list[dict]] = {
 	"signal_beacon_online": [srv(t("signal_beacon_online_server"), "--map=prime", "--team-size=5"),
 		run(t("signal_beacon_online_client"))],
 	"bivouac_online": [srv(t("bivouac_online_server"), "--map=prime"), run(t("bivouac_online_client"))],
+	"knell_online": [srv(t("knell_online_server"), "--map=prime"), run(t("knell_online_client"))],
 	"hush_online": [srv(t("hush_online_server"), "--map=prime"), run(t("hush_online_client"))],
 	"roche_online": [srv(t("roche_online_server"), "--map=prime"), run(t("roche_online_client"))],
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
@@ -305,7 +306,7 @@ EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_
 TIMEOUTS: dict[str, float] = {
 	"jungle_bot_smoke": 420,
 	"lore_bonds_online": 420,  # hosts a server and two clients in one process
-	"lore_bonds_sweep": 420,  # all 65 bonds
+	"lore_bonds_sweep": 420,  # every bond
 	"sculpted_body_smoke": 900,  # every pose of all 78 sculpted Voyager meshes
 	"skin_recall_smoke": 900,  # the recall and death of every skin that acts them out, in every form
 	"terrain_smoke": 900,

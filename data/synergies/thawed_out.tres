@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/bivouac.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/tardigrade.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "thawed_out"
+display_name = "Thawed Out"
+description = "The water bear asleep in the Wayfinder's tank, and the engineer who thawed it. When Dry Spell curls Tardigrade into a ball within 14 m of Bivouac, Patch is ready at once. Cast on the ball, it makes Tardigrade uncurl with 15% more of his max health."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "The Star Command"
+params = {"range_m": 14.0, "extra_wake_pct": 15.0}

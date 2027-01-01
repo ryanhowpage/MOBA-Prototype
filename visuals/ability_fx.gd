@@ -92,6 +92,8 @@ const MOTIFS := {
 	"icebelt": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -0.4, 0), "size": 0.17, "life": 1.1, "speed": 1.3, "spin": true, "damping": 0.6},
 	# Gyre: cloud rings flung outward in a spin.
 	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
+	# Torpor: wing scales that hang in the air and sink, with a flake among them.
+	"wingdust": {"tex": "petal", "tex2": "flake", "g": Vector3(0, -0.8, 0), "size": 0.11, "life": 1.3, "speed": 0.7, "spin": true, "damping": 1.2},
 	# Cinder: hot streaks of slag that fall fast.
 	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
 	# Photon: fast prism shards of light. Albedo: broad white glare frames.
@@ -252,6 +254,41 @@ static func _from(ev: Dictionary):
 	return ev.src if is_instance_valid(ev.get("src")) else ev.get("unit")
 
 
+## Voyagers whose casts and events are drawn in visuals/<id>_fx.gd: [casts, events].
+static var _own_pictures := {
+	"sapper": [SapperFx.cast, SapperFx.on_passive],
+	"gemini": [GeminiFx.cast, GeminiFx.on_passive],
+	"airlock": [AirlockFx.cast, AirlockFx.on_passive],
+	"launchpad": [LaunchpadFx.cast, LaunchpadFx.on_passive],
+	"flyby": [FlybyFx.cast, FlybyFx.on_passive],
+}
+
+
+## One cast or event of theirs. The skin its Voyager wears comes first
+## (FxKit.own); what it leaves to `usual` comes out in that skin's colors.
+static func _own_fx(usual: Callable, ev: Dictionary, u, rec: Dictionary) -> bool:
+	if not rec.has("skin"):
+		return usual.call()
+	var kit := FxKit.for_rec(rec)
+	if kit != null and kit.own(ev, u, rec):
+		return true
+	var was := SkinKit.painting
+	SkinKit.painting = SkinKit.of(rec.skin)
+	var done: bool = usual.call()
+	SkinKit.painting = was
+	return done
+
+
+## One of their passive events. False when it belongs to someone else.
+static func _own_event(ev: Dictionary, u) -> bool:
+	var id := str(ev.get("st", "")).trim_prefix("passive:")
+	if id == "twin":
+		id = "gemini"
+	if not str(ev.get("st", "")).begins_with("passive:") or not _own_pictures.has(id):
+		return false
+	return _own_fx(_own_pictures[id][1].bind(ev, u), ev, u, FxCatalog.recipe("passive:" + id, "", _from(ev)))
+
+
 ## A cast: the form flash at the caster plus what its kind adds (dash trails,
 ## blink arrival, self-buff auras...; Relay Transit's channel is RecallFx's). `ev` is an FxDirector
 ## event: {unit, st (recipe key), ak (ability kind), px/pz (aim), dur, rng, dl}.
@@ -259,7 +296,8 @@ static func cast(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev))
+	var st: String = ev.get("st", "")
+	var rec := FxCatalog.recipe(st, ev.get("ak", ""), _from(ev))
 	var ak: String = ev.get("ak", "")
 	# A hidden leaper can still warn a viewer who sees its destination.
 	var team := Game.viewer_team()
@@ -280,7 +318,12 @@ static func cast(ev: Dictionary) -> void:
 	if EpochFx.cast(ev, u, rec):
 		return
 	# Geyser's leg slams, Steam Mantle dome and Blowhole vent blast (visuals/geyser_fx.gd).
-	if GeyserFx.is_geyser(u) and GeyserFx.cast(ev, u, rec):
+	if st.begins_with("geyser:") and GeyserFx.cast(ev, u, rec):
+		return
+	# Sapper, Gemini, Airlock, Launchpad and Flyby (Voyager Test) draw their
+	# own (visuals/<id>_fx.gd).
+	var own: Array = _own_pictures.get(st.get_slice(":", 0), [])
+	if not own.is_empty() and _own_fx(own[0].bind(ev, u, rec), ev, u, rec):
 		return
 	var origin: Vector3 = cast_origin(ev, u) if ak == "blink" and not str(ev.get("st", "")).begins_with("spell:") else u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
@@ -586,6 +629,10 @@ static func passive(ev: Dictionary) -> void:
 			return
 		if team >= 0 and u.team != team and not Game.can_see(team, u):
 			return
+	if SapperFx.is_world_passive(ev):
+		if SapperFx.viewer_sees(ev):
+			_own_event(ev, u)
+		return
 	if not _ok(u):
 		return
 	# Hawser's Snag line, Yank/Reel, tip sparks and Hard Over landings.
@@ -596,6 +643,10 @@ static func passive(ev: Dictionary) -> void:
 		return
 	# Geyser's cracks, Crackline, Blowhole and Cryovolcano rings.
 	if GeyserFx.on_passive(ev, u):
+		return
+	# Sapper's charges and blasts, Gemini's pilots, Airlock's vents and
+	# Outer Door, Launchpad's launches and Flyby's assists and kicks.
+	if _own_event(ev, u):
 		return
 	var pe: String = ev.get("pe", "")
 	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":

@@ -26,6 +26,18 @@ func _check(ok: bool, what: String) -> void:
 		_failures += 1
 
 
+## True when two ratio groups side by side name the same stat. A kit's own text
+## may list different ones ("(+50% bonus KIN) (+35% NRG)").
+func _repeats(text: String) -> bool:
+	var groups := RegEx.create_from_string("\\(\\+[\\d.% /\\[\\]]*(?:of your )?([^)]*)\\)")
+	var last: RegExMatch = null
+	for m in groups.search_all(text):
+		if last != null and m.get_start() == last.get_end() + 1 and m.get_string(1) == last.get_string(1):
+			return true
+		last = m
+	return false
+
+
 func _run() -> void:
 	var checked := 0
 	for d in ChampionSelect.find_champions():
@@ -37,7 +49,7 @@ func _run() -> void:
 				var text := AbilityText.effect(f, 1)
 				# Two ratio groups back to back ("(+6% bonus health) (+6% of your
 				# bonus health)") mean a kind's sentence repeats the damage text's.
-				_check(not text.contains(") (+"), "%s %s %s: a ratio is listed twice: %s" % [d.display_name, f.key, f.display_name, text])
+				_check(not (_repeats(text) if f.is_kit() else text.contains(") (+")), "%s %s %s: a ratio is listed twice: %s" % [d.display_name, f.key, f.display_name, text])
 				checked += 1
 	print("PASS  checked %d abilities for repeated ratios" % checked)
 	for name in [["Goobler", "pet_heel"], ["Lagrange", "co_orbit"]]:

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/epoch.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/retrograde.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "nine_seconds"
+display_name = "Nine Seconds"
+description = "Nine more seconds would have saved everyone aboard the Lark. The Chronarchs could give him three. When Epoch casts Midnight within 15 m of Retrograde, Take It Back is ready at once."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "echo"
+faction = "The Scions of Time"
+params = {"range_m": 15.0}

@@ -41,11 +41,14 @@ static func by_id(id: String) -> Texture2D:
 static func champion_id(d: ChampionData, entry) -> String:
 	if d == null or entry == null or d.resource_path == "":
 		return ""
+	# A borrowed ability (Wiretap's Playback) shows its owner's icon.
+	if entry is AbilityData and entry.has_meta(&"icon_id"):
+		return str(entry.get_meta(&"icon_id"))
 	var champ_id := d.resource_path.get_file().get_basename()
 	var slot := "passive" if entry is PassiveData else String(entry.key).to_lower()
 	if entry is AbilityData and entry.brood_slot > 0:
 		slot += str(entry.brood_slot)
-	if entry is AbilityData and entry.kind in ["wick", "seep", "crystallize", "chomp", "thrash", "deep_dive", "last_bite"]:
+	if entry is AbilityData and (entry.form_label != "" or entry.kind in ["wick", "seep", "crystallize", "chomp", "thrash", "deep_dive", "last_bite"]):
 		slot = "c" + slot
 	return "%s_%s" % [champ_id, slot]
 

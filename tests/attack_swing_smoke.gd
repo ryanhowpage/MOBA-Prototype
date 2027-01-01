@@ -6,8 +6,8 @@ extends Node3D
 ## swings each melee Voyager at a target: the effect starts at the height of
 ## its weapon, points at the target, moves the way its style says, never goes
 ## past the target and is gone afterwards. A blow charged by Rivet Slam also
-## draws the hit of the skin he wears, on its target. Prints PASS/FAIL lines; exits 1 on
-## any failure.
+## draws the hit of the skin he wears, on its target. Every skin of a melee
+## Voyager draws a swing too. Prints PASS/FAIL lines; exits 1 on any failure.
 
 const Held := preload("res://tests/held.gd")
 const TARGET_AT := Vector3(1.4, 0, 1.9)
@@ -45,6 +45,8 @@ func _run() -> void:
 	var styles := {}
 	for id in melee:
 		styles[await _swing(id, target)] = true
+		_in_skins(id, target)
+	styles.erase("flash")
 	_check(styles.size() == 4, "all four styles are in use: %s" % [styles.keys()])
 	_charged(target)
 	target.queue_free()
@@ -90,6 +92,23 @@ func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	return c
 
 
+func _in_skins(id: String, target: Champion) -> void:
+	var u := _voyager(id, Game.TEAM_BLUE, Vector3.ZERO)
+	Game.player = u
+	AbilityFx.viewer_team = u.team
+	var bare := []
+	for skin: String in VoyagerSkins.of(id):
+		u.set_meta("skin", skin)
+		AttackFx.swing(u, target)
+		var root := find_child("AttackSwing*", false, false)
+		if root == null or root.get_child(0).get_child_count() == 0:
+			bare.append(skin)
+		if root != null:
+			root.free()
+	_check(bare.is_empty(), "%s: every skin draws a swing %s" % [id, bare])
+	u.queue_free()
+
+
 ## Whether anything of the streak `mi` is still drawn.
 func _shown(mi: MeshInstance3D) -> bool:
 	var m := mi.material_override as ShaderMaterial
@@ -111,10 +130,16 @@ func _swing(id: String, target: Champion) -> String:
 		_check(false, "%s: draws a swing" % id)
 		u.queue_free()
 		return style
-	var mi := root.get_child(0).get_child(0) as MeshInstance3D
 	var ahead := TARGET_AT.normalized()
 	var aim_ok := root.global_basis.z.normalized().dot(ahead) > 0.999
 	var y_ok := root.global_position.y >= 0.5 and root.global_position.y <= 1.7
+	if u.kit is HooAhnKit:
+		# A cannon at arm's length: its kit draws a muzzle flash, not a blade.
+		_check(aim_ok and y_ok and root.get_child(0).get_child_count() > 0, "%s: its own flash aims at the target (height %.2f)" % [id, root.global_position.y])
+		root.free()
+		u.queue_free()
+		return "flash"
+	var mi := root.get_child(0).get_child(0) as MeshInstance3D
 	var first := mi.transform
 	var far := 0.0
 	var until := Time.get_ticks_msec() + 5000

@@ -237,7 +237,7 @@ func test_hooks() -> void:
 	var before := c.hp
 	check(c.cast("W", Vector3(3, 0, 0)) and is_equal_approx(before - c.hp, 100.0), "the kit takes its own cost")
 	k.health_cost = 0.0
-	check(AbilityRunner.why_no_target(c, c.abilities["R"], Vector3.ZERO) == "Too far", "why_not gives the reason")
+	check(AbilityRunner._why_no_target(c, c.abilities["R"], Vector3.ZERO) == "Too far", "why_not gives the reason")
 	ally.ranks["Q"] = 1
 	ally._refresh_ability("Q")
 	ally.cast("Q", Vector3(0, 0, 5))

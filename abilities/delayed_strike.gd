@@ -160,6 +160,13 @@ func _process(delta: float) -> void:
 
 
 func _land() -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_land_at_origin()
+	AirlockKit.effect_origin = previous
+
+
+func _land_at_origin() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if mode == "unit":
 		if target == null or not is_instance_valid(target) or not target.alive or target.team == team:

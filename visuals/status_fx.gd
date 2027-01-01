@@ -295,12 +295,11 @@ func _process(delta: float) -> void:
 		var want: bool = _sample.has(id)
 		if want == _on.get(id, false):
 			continue
-		# Summit can switch between a standard launch and his own pose.
-		if want and id == "jumping" and _fx.has(id) and FxCatalog.champion_id(unit) == "summit":
-			_fx[id].queue_free()
-			_fx.erase(id)
-		if want and not _fx.has(id):
-			_fx[id] = _build(id)
+		# Summit can switch between a standard launch and his own pose, and Heat
+		# Flare's ring can change size.
+		if want and (not _fx.has(id) or id == "flaring" \
+				or (id == "jumping" and FxCatalog.champion_id(unit) == "summit")):
+			_rebuild(id)
 		if _fx.has(id):
 			_show(_fx[id], want)
 		# Decoys sound like the Voyager they copy, or silence would tell them apart.
@@ -309,6 +308,21 @@ func _process(delta: float) -> void:
 	var previous := _on
 	_on = _sample
 	_sample = previous
+
+
+## Heat Flare isn't the same size every time (bond The Tenth Sun), so its ring
+## is measured again for each cast, and once more if the news comes late.
+static func refit_flare(u) -> void:
+	for n in u.get_children():
+		if n is StatusFx and n._on.has("flaring"):
+			n._rebuild("flaring")
+			n._show(n._fx["flaring"], true)
+
+
+func _rebuild(id: String) -> void:
+	if _fx.has(id):
+		_fx[id].queue_free()
+	_fx[id] = _build(id)
 
 
 ## Ice and fire on a Voyager's body, or on a copy's.
@@ -455,6 +469,9 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 		on.erase("stasis")
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
+		on.erase("stasis")
+	# Nor in Flyby's Escape Velocity: she is out in her orbit (visuals/flyby_fx.gd).
+	if u is Champion and u.flyby != null and u.flyby.loop_left > 0.0:
 		on.erase("stasis")
 	if on.has("stow_carrying") and u is Minion and not sees_stow(u):
 		on.erase("stow_carrying")
@@ -714,7 +731,7 @@ func _reach(id: String) -> float:
 	if unit.get("data") != null:
 		for ab in unit.data.abilities:
 			if ab != null and ab.kind == "flare_aura":
-				return ab.radius
+				return ab.radius * LoreBondsT.flare_size(unit)
 	return 2.5
 
 

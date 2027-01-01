@@ -100,15 +100,16 @@ var _server_windup_usec := 0
 ## Effect keys of casts we already drew ourselves -> when to stop expecting
 ## the server's echo (usec); see consume_predicted_fx.
 var _predicted_fx := {}
+var _sapper_recast_guard := {}
 var _snag_prediction_until := 0.0
 ## Swings we already played the attack sound for -> when to stop expecting
 ## the server's echo of each (usec); see consume_attack_echo.
 var _attack_echoes: Array = []
-## Until when a Hot Mags we cast counts as on without the server's word (usec).
-var _hot_mags_expected_usec := 0
 ## The server's swing came first, so the one we are winding up was already
 ## heard and drawn: finish it in silence.
 var _swing_heard := false
+## Until when a Hot Mags we cast counts as on without the server's word (usec).
+var _hot_mags_expected_usec := 0
 ## Until when (usec) the server's next attack event is the echo of a melee
 ## swing the model already finished; see consume_model_swing.
 var _model_swung_until_usec := 0
@@ -622,12 +623,19 @@ func cast(key: String, target_point: Vector3) -> bool:
 		get_tree().create_timer(wait).timeout.connect(_send_predicted_cast.bind(key, target_point, shift_request, pending))
 	else:
 		_send_predicted_cast(key, target_point, shift_request, pending)
+	if a.kind in ["shaped_charge", "blast_mat"]:
+		_sapper_recast_guard[key] = Time.get_ticks_usec() + int((wait + net.round_trip_ms() / 1000.0 + 0.25) * 1000000)
+	if recasting and a.kind in ["shaped_charge", "blast_mat", "escape_velocity"]:
+		_recast_until.erase(key)
+		return true
 	if recasting and DedicatedServer.own_recast(self, key):
 		# One free second cast. A refusal restores the window from private state.
 		_recast_until.erase(key)
 		return true
 	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis", "breakout"]):
 		return true # The server sends the form change or recast effect.
+	if recasting and a.kind == "undock":
+		return true # Rejoin: the server sends the blink; R's cooldown keeps running.
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
@@ -810,6 +818,8 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	elif a.kind != "snag" and not (a.kind in ["paint", "stow", "breakout"] and _recast_until.get(key, 0.0) > Game.match_time):
 		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
+	if a.kind in ["shaped_charge", "blast_mat"]:
+		_recast_until[key] = Game.match_time + a.recast_window
 	if a.kind == "paint" and a.recast_window > 0.0:
 		# Paint: open the recast window now; the server's private state corrects it.
 		if _recast_until.get(key, 0.0) <= Game.match_time:
@@ -838,6 +848,17 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	if AbilityFx.enabled():
 		var ev := FxDirector.describe("cast", self, global_position, {"ability": a, "key": key, "point": target_point})
 		FxDirector.play(ev, true)  # The model already posed above.
+
+
+func sync_sapper_recast(key: String, until: float) -> void:
+	# A snapshot emitted before the order can otherwise undo either tap.
+	if _sapper_recast_guard.get(key, 0) > Time.get_ticks_usec():
+		return
+	_sapper_recast_guard.erase(key)
+	if until > Game.match_time:
+		_recast_until[key] = until
+	else:
+		_recast_until.erase(key)
 
 
 func use_active(index: int, target_point: Vector3) -> bool:

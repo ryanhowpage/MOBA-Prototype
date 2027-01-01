@@ -6,6 +6,9 @@ extends Node
 ## health and takedowns.
 
 const DIR := "res://data/synergies/"
+## Setup bonds whose cooldown starts on the partner's follow-up, like a crew
+## bond's. The others start it when they are armed.
+const PAID_BY_FOLLOW_UP := ["cold_open", "both_doors", "painted_target", "home_on_fumes"]
 
 ## Active bonds this match: [{"data": SynergyData, "a": Champion, "b": Champion,
 ## "ready_at": float, "fires": int (times it fired so far)}]
@@ -17,7 +20,7 @@ signal crossfire(bond, target)
 signal takedown(victim, killer, assisters)
 
 # The roster faction field predates the Codex. These are the members of its squad.
-const STAR_COMMAND := ["Astronaut", "Capcom", "Q.U.I.N.N.", "Summit", "Bivouac"]
+const STAR_COMMAND := ["Astronaut", "Capcom", "Q.U.I.N.N.", "Summit", "Bivouac", "Gemini", "Launchpad", "Tardigrade"]
 
 static func faction_of(d: ChampionData) -> String:
 	if d.display_name in STAR_COMMAND:
@@ -67,9 +70,12 @@ static func bonds_for(champs: Array, opponents: Array = []) -> Array:
 
 func _ready() -> void:
 	Game.synergies = self
+	add_child(LoreBondsW1.new())
 	add_child(LoreBondsB.new())
 	add_child(preload("res://core/lore_bonds_a.gd").new())
 	add_child(LoreBondsC.new())
+	add_child(LoreBondsV.new())
+	add_child(LoreBondsT.new())
 	add_child(LoreBondsD.new())
 	rebuild()
 
@@ -170,7 +176,8 @@ func combo_ready_on(caster, target) -> bool:
 		return false
 	for bond in bonds:
 		var s: SynergyData = bond.data
-		if s.trigger == "crew" and Game.match_time < bond.ready_at:
+		# A mark left before the cooldown began is worth nothing until it ends.
+		if (s.trigger == "crew" or s.bond_id in PAID_BY_FOLLOW_UP) and Game.match_time < bond.ready_at:
 			continue
 		if s.trigger in ["setup", "callout", "crew"] and caster in [bond.a, bond.b]:
 			if has_mark(target, s.bond_id + ":" + str(caster.get_instance_id())):
@@ -216,7 +223,7 @@ func on_damage_dealt(src, target, amount: float) -> void:
 	for b in bonds:
 		var s: SynergyData = b.data
 		# Ability-specific Crossfires use ability_hit in the kit lane.
-		if s.bond_id not in ["same_shift", "kill_count", "even_light", "two_hunters"]:
+		if s.bond_id not in ["same_shift", "kill_count", "even_light", "two_hunters", "blast_and_bore"]:
 			continue
 		if b.a != src and b.b != src:
 			continue

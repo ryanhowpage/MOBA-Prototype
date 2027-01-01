@@ -73,6 +73,15 @@ static func script_for(rec: Dictionary) -> FxKit:
 	return kit.kit if kit is ToneKit else kit
 
 
+## For the five who draw in visuals/<id>_fx.gd (Sapper, Gemini, Airlock,
+## Launchpad, Flyby): a skin's own picture of one of their casts (`ev.st`, such
+## as "sapper:Q") or events (`ev.pe`, listed at the top of that file) in place
+## of the usual one. True when this is the whole picture. `u` may be null or
+## unseen. What a skin leaves to the usual picture comes out in its tones.
+func own(_ev: Dictionary, _u, _rec: Dictionary) -> bool:
+	return false
+
+
 ## A skin's own model for `thing`, something solid the Voyager puts in the world
 ## (Truss's "turret", Orrery's "planet"), or null for the usual one. It needs the
 ## same pivots, under the same names.
@@ -222,18 +231,6 @@ func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bo
 	return false
 
 
-## Its recall is over and it is gone from `root`. True when this is the whole
-## picture, in place of the shared departures (VoyagerMoments.depart).
-func leaves(_root: Node3D, _rec: Dictionary, _sc: float) -> bool:
-	return false
-
-
-## It fell at `root`; its body vanishes VoyagerMoments.BODY_GONE seconds later.
-## True when this is the whole picture, in place of the shared deaths.
-func dies(_root: Node3D, _rec: Dictionary, _sc: float) -> bool:
-	return false
-
-
 ## Something its kit file reported with VoyagerKit.moment(): `what` is the name
 ## it gave. `root` stands where it happened for moment_life(what) seconds. `u`
 ## is the Voyager and `target` the other unit; either may be null or unseen.
@@ -245,6 +242,18 @@ func moment(_what: String, _ev: Dictionary, _u, _target, _root: Node3D, _rec: Di
 ## How long the root of moment(`what`) stays.
 func moment_life(_what: String) -> float:
 	return 2.0
+
+
+## Its recall is over and it is gone from `root`. True when this is the whole
+## picture, in place of the shared departures (VoyagerMoments.depart).
+func leaves(_root: Node3D, _rec: Dictionary, _sc: float) -> bool:
+	return false
+
+
+## It fell at `root`; its body vanishes VoyagerMoments.BODY_GONE seconds later.
+## True when this is the whole picture, in place of the shared deaths.
+func dies(_root: Node3D, _rec: Dictionary, _sc: float) -> bool:
+	return false
 
 
 ## A LightBeam firing from `a` to `b` (Photon's Laser and her bounces), drawn

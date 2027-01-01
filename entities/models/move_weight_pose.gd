@@ -148,7 +148,8 @@ static func _beat(t: float, peak: float, end: float) -> float:
 static func _plant(leg: Node3D, change: Transform3D, height: float) -> void:
 	if leg == null:
 		return
-	var shin := -leg.basis.y * height
+	# A leg folded away (Compactor's Mimic pulls its own in) swings like a whole one.
+	var shin := -leg.basis.y.normalized() * maxf(leg.basis.y.length(), 1.0) * height
 	var to_boot := change * (leg.position + shin) - leg.position
 	var swing := Quaternion(shin.normalized(), to_boot.normalized())
 	leg.basis = Basis(swing) * leg.basis

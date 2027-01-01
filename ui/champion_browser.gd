@@ -1714,16 +1714,19 @@ func _fill_ranks(rows: Array) -> void:
 		return
 	var n: int = rows[0][1].size()
 	_ranks.columns = 1 + n
-	_ranks.add_child(Control.new())
+	# Six ranks (Hoo-Ahn) only fit with the word "Rank" said once.
+	var many := n > 5
+	_ranks.add_theme_constant_override("h_separation", 2 if many else 3)
+	_ranks.add_child(DarkRelay.caps_label("Rank") if many else Control.new())
 	for i in n:
-		var h := DarkRelay.caps_label("Rank %d" % (i + 1))
+		var h := DarkRelay.caps_label(str(i + 1) if many else "Rank %d" % (i + 1))
 		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_ranks.add_child(h)
 	for r in rows:
 		var l := _wrapped(DarkRelay.FS_SMALL, COL_DIM)
 		l.text = r[0]
-		l.custom_minimum_size.x = 86
+		l.custom_minimum_size.x = 68 if many else 86
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_ranks.add_child(l)
 		for v in r[1]:
@@ -1732,6 +1735,9 @@ func _fill_ranks(rows: Array) -> void:
 			var sb := DarkRelay.inset_style(DarkRelay.R_CHIP)
 			sb.content_margin_top = 4
 			sb.content_margin_bottom = 4
+			if many:
+				sb.content_margin_left = 1
+				sb.content_margin_right = 1
 			cell.add_theme_stylebox_override("panel", sb)
 			var t := _label(String(v), DarkRelay.FS_SMALL, DarkRelay.SIGNAL)
 			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

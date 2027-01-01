@@ -201,13 +201,16 @@ static func covers(pts: PackedVector3Array, w: float, p: Vector3, r: float) -> b
 	var flat := Vector3(p.x, 0.0, p.z)
 	for i in range(pts.size() - 1):
 		var a := pts[i]
-		var b := pts[i + 1]
+		var end := pts[i + 1]
+		var b := AirlockKit.clip(a, end)
 		var ab := b - a
 		var t := 0.0
 		if ab.length_squared() > 0.0001:
 			t = clampf((flat - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
-		if flat.distance_to(a + ab * t) <= w * 0.5 + r:
+		if not AirlockKit.separated(a, p) and flat.distance_to(a + ab * t) <= w * 0.5 + r:
 			return true
+		if not b.is_equal_approx(end):
+			return false
 	return false
 
 

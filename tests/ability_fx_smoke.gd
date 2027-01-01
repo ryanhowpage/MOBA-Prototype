@@ -720,6 +720,9 @@ func _test_champion(d: ChampionData) -> void:
 	for k in p.ability_order:
 		var a: AbilityData = p.abilities[k]
 		var me := Vector3(-6, 0, 0)
+		for held in [ally, enemy]:
+			if held.carry != null:
+				held.carry.finish("test")  # still riding from the key before
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
 		for held in [ally, enemy, p]:
@@ -752,8 +755,9 @@ func _test_champion(d: ChampionData) -> void:
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
 		var stow_minion: Minion = null
-		if a.kind in ["gut_hook", "jump_ship"]:
+		if a.kind in ["gut_hook", "jump_ship", "close_pass", "escape_velocity", "controlled_demolition", "outer_door"]:
 			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+			enemy.knocked = false
 			_place(enemy, me + Vector3(1.6, 0, 0))
 			await get_tree().create_timer(0.3).timeout
 		if a.kind == "stow":
@@ -795,6 +799,8 @@ func _test_champion(d: ChampionData) -> void:
 		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.6)
 		if not p.alive:
 			p.revive_now()
+		if p.kit is HooAhnKit and k == "W":
+			await _test_cannon(p, enemy)
 	if d.passive != null:
 		# An ability may hold its own Voyager in stasis for a while.
 		for i in 40:
@@ -828,6 +834,26 @@ func _test_champion(d: ChampionData) -> void:
 			_check(ev.get("pe") == "double_shot" and _events.any(func(event): return event.get("pe") == "double_shot_fire"), "Courier's Rhythm shows both the charge and the second shot")
 		var shown := EpochClock.find(enemy, p) != null if d.passive.effect == "clock" else _fx_count() > before
 		_check(ev.get("st", "") == "passive:" + id and shown, "passive %s plays with recipe %s" % [d.passive.display_name, ev.get("st", "none")])
+
+
+## Hoo-Ahn's three Cannon form abilities, once Unfold is done. Folds it again
+## for the rest.
+func _test_cannon(p: Champion, enemy: Champion) -> void:
+	await _wait(0.4)
+	for k in ["Q", "E", "R"]:
+		enemy.hp = enemy.max_hp
+		p.mana = p.max_mana
+		_events.clear()
+		var before := _fx_count()
+		var ok: bool = p.cast(k, enemy.global_position)
+		await _frames(3)
+		var recipe: String = _event("cast", p).get("st", "none")
+		_check(ok and recipe == "hoo_ahn:C" + k and _fx_count() > before, "Cannon form's %s draws with recipe %s" % [k, recipe])
+		await _wait(0.8)
+	p.kit.recast(p.abilities.R, Vector3.INF)
+	p.kit.set_form(false)
+	p.cooldowns.R = 0.0
+	await _wait(0.2)
 
 
 ## What extra node `a`'s kind should have built, as text ("" if missing).

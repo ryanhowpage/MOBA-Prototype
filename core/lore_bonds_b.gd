@@ -19,7 +19,7 @@ static func bond(c, id: String) -> Dictionary:
 
 func _rescue(b: Dictionary, hurt, rescuer) -> void:
 	var id: String = b.data.bond_id
-	if id not in ["resupply_run", "hauled_out", "seal_the_seam", "found_her", "everyone_out"] or hurt != b.b:
+	if id not in ["resupply_run", "hauled_out", "seal_the_seam", "found_her"] or hurt != b.b:
 		return
 	if not syn.fire(b, rescuer, hurt):
 		return
@@ -28,12 +28,12 @@ func _rescue(b: Dictionary, hurt, rescuer) -> void:
 		var capacity: float = p.shard_shield + p.per_level * (rescuer.level - 1)
 		hurt.set_meta("oort_shards", [capacity, capacity])
 		return
-	var name_: String = {"resupply_run": "Tow Cable", "hauled_out": "Tow Line", "seal_the_seam": "Seal Off", "everyone_out": "All Hands"}[id]
+	var name_: String = {"resupply_run": "Tow Cable", "hauled_out": "Tow Line", "seal_the_seam": "Seal Off"}[id]
 	var window := float(p.get("window_s", INF))
 	if id != "hauled_out":
 		syn.refresh_ability(rescuer, name_)
 	syn.arm(rescuer, name_, id, window)
-	syn.rescue_order(rescuer, hurt, name_, window, p.range_m if id == "everyone_out" else 0.0)
+	syn.rescue_order(rescuer, hurt, name_, window)
 
 
 ## Each shard absorbs its own capacity. Carry overflow into the second.

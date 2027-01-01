@@ -27,8 +27,8 @@ Project files outside the repo follow the same types; the move map is in the pro
 | [Items](design/items.md) | Items, shop, builds, item icons |
 | [Item Reference](design/item-reference.md) | Every item and relic on DEV: price, recipe, stats, effect (generated) |
 | [Post-Game Stats And MVP](design/post-game-stats.md) | Post-game screen, stats, MVP rules |
+| [Voyager Kit Files](design/voyager-kits.md) | How to write a new Voyager's rules in one file: hooks, numbers, fright, sleep, carrying, zones, online |
 | [Tuning](design/tuning.md) | Where balance numbers live |
-| [Voyager Kit Files](design/voyager-kits.md) | How to write a Voyager's rules in one file: hooks, numbers, fright, sleep, carrying, zones, online |
 
 The two generated references are rebuilt by `design/src/dump_kits.tscn` and `design/src/build_kit_reference.py` (steps in [Running And Testing](guides/running-and-testing.md)).
 

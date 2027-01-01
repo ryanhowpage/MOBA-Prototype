@@ -26,6 +26,8 @@ func _ready() -> void:
 		if not (d is ChampionData):
 			continue
 		count += 1
+		if d.max_mana <= 0.0:
+			continue  # pays with something else (Infall: health)
 		var pool6: float = d.max_mana + d.mana_per_level * 5.0
 		var rotation := 0.0
 		for a in d.abilities:

@@ -1,0 +1,252 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=25 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="cannon_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Last Call"
+kind = "kit"
+form_label = "Cannon"
+damage = 55
+damage_per_rank = 25
+ad_ratio = 0.6
+damage_type = "kinetic"
+cooldown = 9
+cooldown_per_rank = -0.4
+mana_cost = 45
+rank_levels = PackedInt32Array(1, 3, 5, 7, 9, 11)
+cast_range = 12
+width = 0.8
+speed = 60
+pierce = true
+pierce_falloff = 0.2
+pierce_min_share = 0.8
+strict_shot_range = true
+kit_text = "Aims for {aim} s, then fires a shot through every enemy in a line {cast_range} m long. Both teams see the line while it aims. Deals {damage} (+{ad_ratio%} KIN) kinetic damage, up to {missing%} more the lower the target's health. Each enemy after the first takes {pierce_min_share%}. Voyagers, minions and jungle monsters left without a shield and below {execute%} health are executed. It uses no shells."
+kit_nums = {"aim": 0.5, "missing": 0.4, "execute": [0.03, 0.04, 0.05, 0.06, 0.07, 0.08]}
+kit_flags = PackedStringArray("damage", "aim_line")
+
+[sub_resource type="Resource" id="tank_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Scattershot"
+kind = "kit"
+damage = 55
+damage_per_rank = 25
+max_hp_ratio = 0.03
+damage_type = "kinetic"
+cooldown = 8
+cooldown_per_rank = -0.4
+mana_cost = 40
+rank_levels = PackedInt32Array(1, 3, 5, 7, 9, 11)
+cast_range = 5
+cone_angle = 45
+form_variant = SubResource("cannon_q")
+kit_text = "Fires a spread of shot at every enemy in a {cone_angle} degree cone {cast_range} m long. Deals {damage} (+{max_hp_ratio%} max health) kinetic damage and marks Voyagers for {mark} s. Keep Walking shoots at marked Voyagers first."
+kit_nums = {"mark": 4.0}
+kit_flags = PackedStringArray("damage", "area", "aim_cone")
+
+[sub_resource type="Resource" id="unfold"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Unfold"
+kind = "kit"
+damage = 0.0
+cooldown = 6
+mana_cost = 0
+rank_levels = PackedInt32Array(1)
+cast_range = 0.0
+kit_text = "Swaps between Tank form and Cannon form in {swap} s. Hoo-Ahn can walk while it swaps, but can't attack or cast, and nothing stops a swap that has started. Cannon form always starts with full shells. Known from level 1: it takes no skill points."
+kit_nums = {"swap": 0.75}
+kit_flags = PackedStringArray("innate")
+
+[sub_resource type="Resource" id="cannon_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Sights Up"
+kind = "kit"
+form_label = "Cannon"
+damage = 0.0
+cooldown = 16
+cooldown_per_rank = -0.8
+mana_cost = 40
+rank_levels = PackedInt32Array(1, 3, 5, 7, 9, 11)
+cast_range = 0.0
+duration = 5
+kit_text = "Raises the barrel for {duration} s. Attacks reach {reach} m farther, and attacks and Last Call ignore {pen%} of the target's resists. Unfold ends it."
+kit_nums = {"reach": 2.0, "pen": [0.1, 0.14, 0.18, 0.22, 0.26, 0.3]}
+
+[sub_resource type="Resource" id="tank_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Keep Walking"
+kind = "kit"
+damage = 0.0
+cooldown = 14
+cooldown_per_rank = -0.6
+mana_cost = 50
+rank_levels = PackedInt32Array(1, 3, 5, 7, 9, 11)
+cast_range = 0.0
+duration = 4
+form_variant = SubResource("cannon_e")
+kit_text = "For {duration} s, gains {speed%} move speed and a shield of {shield} (+{shield_health%} max health). While Hoo-Ahn walks, the cannon fires by itself every {every} s, {shots} times at most, at a marked Voyager within {reach} m or else at a random enemy. Each shot deals {share%} of a Tank form attack. The shots can't crit or set off on-hit effects. Unfold ends all but the shield."
+kit_nums = {"speed": [0.2, 0.22, 0.24, 0.26, 0.28, 0.3], "shield": [60.0, 80.0, 100.0, 120.0, 140.0, 160.0], "shield_health": 0.05, "every": 0.75, "shots": 5, "share": 0.5, "reach": 5.0}
+
+[sub_resource type="Resource" id="cannon_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "No Retreat"
+kind = "kit"
+form_label = "Cannon"
+damage = 0.0
+cooldown = 110
+cooldown_per_rank = -15
+mana_cost = 100
+cast_range = 0.0
+duration = 8
+duration_per_rank = 1
+kit_text = "Drives four spades into the floor for {duration} s. Hoo-Ahn can't move or Unfold, but Last Call is ready {rounds} times whatever its cooldown and costs no mana, once every {gap} s, with {reach_mult}x range and {damage_mult}x damage. Sights Up reaches {reach_mult}x as far too. The execute threshold doesn't change. A stun or knock-up ends it. Cast again to stop. Unused Last Calls are lost. Shares its cooldown with Groundbreaker."
+kit_nums = {"rounds": 3, "gap": 1.0, "reach_mult": 2.0, "damage_mult": 1.5, "mana_mult": 0.0}
+
+[sub_resource type="Resource" id="tank_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Groundbreaker"
+kind = "kit"
+damage = 150
+damage_per_rank = 100
+max_hp_ratio = 0.05
+damage_type = "kinetic"
+cooldown = 110
+cooldown_per_rank = -15
+mana_cost = 100
+cast_range = 0.0
+radius = 5.5
+form_variant = SubResource("cannon_r")
+kit_text = "Fires into the floor, jumps in place and slams down {jump} s later. Nothing can stop or move Hoo-Ahn in the air. Enemies within {center} m take {damage} (+{max_hp_ratio%} max health) kinetic damage and are knocked up for {center_up} s. Out to {middle} m it is {middle_share%} damage and {middle_up} s, and out to {radius} m {outer_share%} and {outer_up} s. Shares its cooldown with No Retreat."
+kit_nums = {"jump": 0.6, "center": 2.0, "middle": 3.75, "center_share": 1.0, "middle_share": 0.75, "outer_share": 0.5, "center_up": 1.25, "middle_up": 0.9, "outer_up": 0.5}
+kit_flags = PackedStringArray("damage", "area")
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3_passive")
+trigger = "kit"
+display_name = "Shield And Shell"
+description = "Tank form gains {resist} Kinetic and Energy Resist. Its attacks deal base KIN, {health_damage%} of max health and {resist_damage%} of both resists, and get {health_speed%} faster per 100 max health and {resist_speed%} faster per point of resist. KIN, attack speed and crit from items don't count. Cannon form gains {kin} KIN and {move} move speed, and {resist_kin%} of bonus resists become KIN. It holds {shells} shells and fires {rate} per second, whatever its attack speed. Then it reloads for {reload} s, and can walk while it does. Each 1% of bonus attack speed gives {speed_kin} KIN and a faster reload, down to {reload_floor} s. It also reloads after {idle_reload} s without attacking."
+kit_nums = {"resist": [8.0, 1.0], "health_damage": 0.008, "resist_damage": 0.1, "health_speed": 0.004, "resist_speed": 0.0008, "kin": [10.0, 1.5], "move": 0.2, "resist_kin": 0.25, "shells": 3, "rate": 0.8, "reload": 2.0, "reload_floor": 1.0, "idle_reload": 3.0, "speed_kin": 0.4, "speed_reload": 0.6, "barrel": 0.0}
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Wide Spread"
+description = "Scattershot's cone is 60 degrees wide."
+ability_mods = {"Q": {"cone_angle": 15}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Rifled Barrel"
+description = "Cannon form attacks reach 0.5 m farther."
+passive_mods = {"barrel": 0.5}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Side Skirts"
+description = "Keep Walking's shield absorbs another 4% of max health."
+ability_mods = {"E": {"shield_health": 0.04}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Fast Crew"
+description = "The reload takes 0.4 s less."
+passive_mods = {"reload": -0.4}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Aftershock"
+description = "Groundbreaker also slows everyone it hits by 40% for 2 s."
+ability_mods = {"R": {"slow_pct": 0.4, "slow_duration": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Steady Sights"
+description = "Sights Up lasts 2 s longer."
+ability_mods = {"CE": {"duration": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Big Drop"
+description = "Groundbreaker's center and middle rings are 1 m wider."
+ability_mods = {"R": {"center": 1, "middle": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Spare Shell"
+description = "No Retreat gives Last Call a 4th shot."
+ability_mods = {"CR": {"rounds": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Hoo-Ahn"
+title = "The Gun That Stood Down"
+champion_class = "Tank"
+secondary_class = "Marksman"
+faction = "Halcyon"
+color_tint = Color(0.780, 0.530, 0.130, 1)
+color_mark = "peaks"
+lore = "A walking siege gun that broke a tower, stopped, and stood in the breach for nine hours while the people inside climbed down."
+backstory = "In 3497, in the thirty-fifth year of the Lane Wars (Halcyon and Kestrel's fifty-year trade war over the great shipping lanes), Kestrel's foundry at Anvil built six walking siege guns for one job: knocking down Halcyon's seven Lighthouse Towers. Each gun had a folding hull to protect its shells and a mind of its own to work out the range. On May 9, 3508 the six landed eleven kilometers from the Fifth Tower and opened fire. The third salvo cut the main stair with 2,140 lamplighters and their families still above it. Counting the people a shot would hit was part of Gun Four's work, and it had counted them. It stopped firing, folded its barrel into its hull, walked to the foot of the tower and stood across the hole in the wall for nine hours while they climbed down on ropes behind it. It was hit sixty-one times. Fifty-eight of those shells came from the other five guns.\n\nThe treaty that ended the war in 3512 sent every siege gun to the smelter. The families of the Fifth Tower bought Gun Four from the scrap yard for 9,000 marks, raised a coin at a time, and named it Hoo-Ahn, after the two notes of the tower's horn. The keeper sounds that call, one low note and one high, when everyone is safely out, and on May 9 it sounded when the last climber stepped off the rope behind Gun Four. Every spring the lamplighters give it a new coat of white enamel, and the lamp beside its barrel was cut from the glass of the stair it broke. It stood at the tower door for three hundred years without firing once. On August 2, 3812 Knight-Commander Cordon told it that the dark cloud Vael would reach the Seventh Tower first, and asked it to hold the landing field there. Hoo-Ahn agreed on one condition: no one gives it a target again. It picks its own."
+description = "Tank that swaps between two forms with Unfold. Folded, it brawls: its attacks grow with health and resists, Scattershot marks enemies, Keep Walking fires as it walks, and Groundbreaker knocks everyone around it up. Unfolded, it is a siege gun with three shells: Last Call goes through a whole line and executes, Sights Up outranges towers, and No Retreat plants it for three long shots. The two ultimates share one cooldown. Catch it while it swaps, reloads or stands planted."
+max_hp = 680
+hp_per_level = 108
+hp_regen = 2.0
+max_mana = 350
+mana_per_level = 25
+mana_regen = 3.8
+mana_regen_per_level = 0.18
+attack_damage = 48
+ad_per_level = 3.0
+attack_speed = 0.6
+attack_range = 1.6
+form_attack_range = 5.5
+windup_fraction = 0.18
+projectile_speed = 26
+armor = 28
+armor_per_level = 4.2
+energy_resist = 28
+energy_resist_per_level = 1.4
+move_speed = 3.5
+abilities = [SubResource("tank_q"), SubResource("unfold"), SubResource("tank_e"), SubResource("tank_r")]
+passive = SubResource("passive")
+skill_priority = PackedStringArray("Q", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

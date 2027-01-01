@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/infall.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/wiretap.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "constance_calling"
+display_name = "Constance Calling"
+description = "Infall reads the Constance's distress call every morning, and Wiretap has it on tape. When Infall casts Point Of No Return within 14 m of Wiretap while its tape is empty, Wiretap records it."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "echo"
+faction = "The Lattice"
+params = {"range_m": 14.0}

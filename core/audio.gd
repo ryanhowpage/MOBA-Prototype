@@ -177,6 +177,11 @@ const LANDING_GAP_MS := 120
 const SPELL_SOUNDS := {
 	# Any ability run by a file in abilities/kits/ (its own sound plays first).
 	"kit": "cast_area",
+	"close_pass": "cast_dash", "delta_v": "cast_haste", "retroburn": "cast_shield", "escape_velocity": "cast_engage_dash",
+	"pressure_cut": "cast_skillshot", "overpressure": "cast_repulse", "vent_drag": "cast_engage_dash", "outer_door": "cast_field",
+	"splitter": "cast_skillshot", "rendezvous": "cast_shield", "crossover": "cast_empower", "undock": "cast_ult",
+	"shaped_charge": "cast_area", "blast_jump": "cast_dash", "blast_mat": "cast_shield", "controlled_demolition": "cast_ult",
+	"flame_trench": "cast_area", "pad_down": "cast_field", "ignition": "cast_engage_dash", "go_for_launch": "cast_engage_dash",
 	# Sharkbite and Jarvis (their own sharkbite_* files play first; these are the generic fallbacks).
 	"javelin_of_jarvis": "cast_skillshot", "circling": "cast_haste", "fin_hop": "cast_dash", "blood_trail": "cast_skillshot",
 	"chomp": "cast_engage_dash", "thrash": "cast_area", "deep_dive": "cast_engage_dash", "last_bite": "cast_ult",
@@ -246,6 +251,14 @@ const SPELL_SOUNDS := {
 	"sprout": "cast_area", "hornet_nest": "cast_area", "carapace_hatch": "cast_area",
 	"thornhide": "cast_ally_shield", "stinger_frenzy": "cast_haste", "commandeer": "cast_field",
 	"overrun": "cast_engage_dash", "crossfire": "cast_skillshot", "bombard": "cast_ally_shield", "brood_shift": "cast_blink"}
+## Kits that report an ability's own blast or landing as a passive event. Those
+## (champions/<id>_passive_<event>) play as loud as any ability landing.
+const ABILITY_EVENTS := {
+	"sapper": ["cone_blow", "blast_jump_land", "mat_blow", "demo_blow", "charge_blow"],
+	"gemini": ["undock", "rejoin"],
+	"airlock": ["vent_blast", "vent_drag", "door_close", "door_open"],
+	"launchpad": ["pad_launch", "ignition_land", "countdown", "liftoff", "touchdown"],
+	"flyby": ["orbit_loop", "kick", "kick_land", "kick_hit"]}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -565,11 +578,13 @@ func _on_player_gone(p, sound: String) -> void:
 
 ## The champion's own sound for `slot` (q, w, e, r, attack, death) as a
 ## sound name ("champions/beepis_q"), or "" if it has none. Made by
-## tools/sfx_gen/build.py from kits/; the ability-kind sounds are the fallback.
-func champion_sound(champ, slot: String) -> String:
+## tools/sfx_gen/build.py from kits/; the ability-kind sounds are the fallback. `id`:
+## another Voyager's sound, for an ultimate Wiretap borrowed.
+func champion_sound(champ, slot: String, id := "") -> String:
 	if slot == "":
 		return ""
-	var id := voice_id(champ)
+	if id == "":
+		id = voice_id(champ)
 	if id == "":
 		return ""
 	var name := "champions/%s_%s" % [id, slot]
@@ -625,6 +640,11 @@ func form_slot(unit, slot: String) -> String:
 			return "c" + slot
 		if slot == "attack":
 			return "attack_jarvis"
+	if unit is Champion and unit.kit is VoyagerKit and unit.kit.second_form():
+		if slot in ["q", "e", "r"]:
+			return "c" + slot
+		if slot == "attack":
+			return "attack_second"
 	if unit.get("zerus") == null and unit is Champion:
 		return slot
 	var condensed := str(unit.get("zerus_form")) == "condensed"
@@ -841,7 +861,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_npc_move(kind, unit, pos, info)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
-			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
+			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.playing_id(unit), "pe": pe}):
 				play_zerus_passive(pe, pos, info.get("target"), float(info.get("dur", ZerusFx.SHELL_DELAY)), bool(info.get("decay", false)), true, -1, unit)
 			else:
 				play_passive(unit, pe, pos, info)
@@ -1090,7 +1110,7 @@ func play_truss(kind: String, unit, pos: Vector3, team := -1) -> void:
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
 func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
-	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
+	if pe in ["clock", "strike"] and FxCatalog.playing_id(unit) == "epoch":
 		if _heard_at(info.get("target"), pos):
 			_play_epoch_clock(unit, pe, pos, info)
 		return
@@ -1109,19 +1129,20 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	# Geyser: only Thin Crust's crack (soft creak) and eruption sound here;
 	# Crackline, Blowhole and Cryovolcano's eruptions are timed into his cast
 	# sounds, so their warning and ring events stay quiet.
-	if voice_id(unit) == "geyser" and not pe in ["crack", "erupt"]:
+	var id: String = unit.borrowing if unit is Champion and unit.is_borrower() else voice_id(unit)
+	if id == "geyser" and not pe in ["crack", "erupt"]:
 		return
 	var own := ""
-	if voice_id(unit) == "sharkbite" and pe in ["surface", "dive", "execute"]:
-		own = champion_sound(unit, pe)
+	if id == "sharkbite" and pe in ["surface", "dive", "execute"]:
+		own = champion_sound(unit, pe, id)
 	elif pe.begins_with("horizon_tick_"):
-		own = champion_sound(unit, pe)
+		own = champion_sound(unit, pe, id)
 	elif pe != "":
-		own = champion_sound(unit, "passive_" + pe)
+		own = champion_sound(unit, "passive_" + pe, id)
 	if own == "":
-		own = champion_sound(unit, "passive")
+		own = champion_sound(unit, "passive", id)
 	if own != "":
-		var p := play_at(own, pos, 0.0, "passive_proc")
+		var p := play_at(own, pos, 0.0, "ability_land" if pe in ABILITY_EVENTS.get(id, []) and own.ends_with(pe) else "passive_proc")
 		if p != null and pe == "feed_core":
 			# Quasar in a skin that sings: each charge is a step above the last.
 			p.pitch_scale = pow(2.0, 5.0 / 12.0 * maxi(int(unit.get("passive_stacks")) - 1, 0))
@@ -2083,7 +2104,7 @@ func _attack_hit_skin_sound(rec: Dictionary) -> String:
 
 ## Attack sounds a Voyager may switch between (forms, guns): such Voyagers
 ## keep their own champions/ files so every shot of theirs still matches.
-const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left"]
+const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left", "attack_second"]
 
 
 ## Copies keep the Voyager's sounds without counting as Voyagers in combat.

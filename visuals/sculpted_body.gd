@@ -164,6 +164,17 @@ static func has_mesh(id: String) -> bool:
 	return enabled and id != "" and ResourceLoader.exists(DIR + id + ".res")
 
 
+## Everything on the mesh that shines when the Voyager dies: its own lights and
+## any other glowing surface, such as a light the skin's script dims or pulses.
+func glowing() -> Array:
+	var out: Array = lights.duplicate()
+	for s in body.mesh.get_surface_count():
+		var x := body.get_surface_override_material(s) as StandardMaterial3D
+		if x != null and x.emission_enabled and not out.has(x):
+			out.append(x)
+	return out
+
+
 static func followed_paths(bones: Array) -> PackedStringArray:
 	var out := PackedStringArray()
 	for b in bones:

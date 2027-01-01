@@ -13,6 +13,8 @@ var _skin := SkinKit.painting
 var life := 0.8
 ## A dashing unit to follow until it stops, or null to ride on the parent.
 var unit = null
+## Set for a dash, because a freed unit reads as null.
+var _follows := false
 var _team := -1
 var _last := Vector3.INF
 var _n := 0
@@ -36,20 +38,21 @@ static func dash(u, meters: float, how: Callable, secs := 0.8) -> void:
 	w.draw = how
 	w.life = secs
 	w.unit = u
+	w._follows = true
 	AbilityFx.spawn_into_world(w, u.global_position)
 
 
 func _ready() -> void:
 	var n := get_parent()
-	while unit == null and n != null and not "team" in n:
+	while not _follows and n != null and not "team" in n:
 		n = n.get_parent()
-	if unit == null and n != null:
+	if not _follows and n != null:
 		_team = n.team
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	if unit != null:
+	if _follows:
 		if not AbilityFx._ok(unit) or _t > 1.5 or (_dash_watch.over(unit, _t)):
 			queue_free()
 			return
@@ -63,7 +66,7 @@ func _process(delta: float) -> void:
 	_last = here
 	_n += 1
 	var spot := here - way * 0.5
-	if unit != null:
+	if _follows:
 		if not AbilityFx.viewer_sees(unit):
 			return
 	elif not is_visible_in_tree() or (_team >= 0 and not Game.viewer_sees_landing(_team, spot)):

@@ -44,6 +44,11 @@ const WARD_SKINS := [
 	"shear_severed_thread", "solstice_longest_day", "spall_mother_lode", "stowaway_thing_in_the_walls", "strafe_double_trouble",
 	"summit_top_of_the_world", "tachyon_before_the_bell", "torque_center_of_the_world", "truss_master_builder", "umbra_total_eclipse",
 	"vela_solar_clipper", "vigil_oathkeeper", "wane_thirteenth_moon", "zerus_smoke_and_mirrors",
+	"airlock_every_door", "broadside_ship_of_the_line", "compactor_star_press", "flyby_ugly_duckling",
+	"gemini_binary_star", "hoo_ahn_deep_field", "infall_event_horizon", "knell_thousand_lanterns", "launchpad_olympus",
+	"maser_music_of_the_spheres", "matriarch_never_forgets", "retrograde_rewound", "sapper_issue_number_one",
+	"stoker_walking_volcano", "tardigrade_kaiju", "torpor_queen_of_dreams", "wingman_pegasus",
+	"wiretap_ghost_in_the_wires",
 ]
 ## How far a ward's legs splay (degrees) once it stands.
 const LEG_SPLAY := 28.0

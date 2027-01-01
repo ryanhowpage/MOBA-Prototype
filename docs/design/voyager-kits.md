@@ -78,7 +78,7 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 
 ## Two Forms
 
-One Voyager with two sets of abilities (`hoo_ahn_kit.gd` on the branch `voyager/batch12` uses all of this):
+One Voyager with two sets of abilities (`hoo_ahn_kit.gd` uses all of this):
 
 - Put the second form's ability in the first one's `form_variant`, with its own `form_label` ("Cannon"). Both share the key and the ranks. The tooltip shows both, and talents reach the second one as `CQ`, `CE` and `CR`, which are also its keys in `visuals/fx_catalog.gd` and its icon and sound names (`hoo_ahn_cq.png`).
 - `second_form()` says which form is out. Call `swap_form()` when its answer changes. Each form keeps its own cooldowns; `splits_cooldown(key)` returning false makes both share one.

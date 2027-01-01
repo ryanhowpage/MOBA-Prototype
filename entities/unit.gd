@@ -92,6 +92,7 @@ var cc_was_stun := false
 var assist_marks := {}
 ## Coupler (CouplerKit): the Couplers that have this unit in a chain link,
 ## and true while a copied effect is being applied (so it never copies again).
+var airlock_marks := {}
 var coupler_owners: Array = []
 var coupler_copying := false
 ## Post-game numbers (core/match_stats.gd). Champions create one; other units
@@ -188,6 +189,7 @@ var wrench_source: WeakRef
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
 var belay_time := 0.0
 var hawser_lines := {}
+var flyby_flight := {}
 var hawser_landing := {}
 var cc_immune_time := 0.0
 ## Match time until which this unit is revealed (Thermite Tag): the latest
@@ -451,6 +453,8 @@ func _process(delta: float) -> void:
 	if is_structure and not puppet:
 		targetable = prerequisites_cleared()
 	if not Game.game_over and not puppet:
+		var before := global_position
+		var was_alive := alive
 		_simulate(delta)
 		# Landing from a dash, blink or knockback inside a rock, or past the
 		# map's edge (Game.map_bounds; The Spire has no rocks): step back out.
@@ -459,6 +463,8 @@ func _process(delta: float) -> void:
 			_push_out_of_rocks()
 			if not Game.team_doors.is_empty():
 				TeamDoors.stop(self)
+		if not AirlockKit.doors.is_empty() and was_alive and alive:
+			global_position = AirlockKit.clip(before, global_position)
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither. Out of view only Voyagers keep theirs current.
 	if Game.presentation and _apply_fog() and (is_champion or not Offstage.away(global_position)):
@@ -621,7 +627,8 @@ func _collide_with_units(_delta: float) -> void:
 
 
 func teleport_to(at: Vector3) -> void:
-	global_position = Game.push_out_of_rocks(at, radius, global_position)
+	var dest := Game.push_out_of_rocks(at, radius, global_position)
+	global_position = AirlockKit.clip(global_position, dest) if alive else dest
 	teleport_parity = not teleport_parity
 
 
@@ -709,7 +716,7 @@ func _think(_delta: float) -> void:
 # ---------------------------------------------------------------- combat
 
 func in_attack_range(t) -> bool:
-	return Game.flat_dist(global_position, t.global_position) <= attack_range + attack_reach_bonus() + radius + t.radius
+	return not AirlockKit.blocked(self, t) and Game.flat_dist(global_position, t.global_position) <= attack_range + attack_reach_bonus() + radius + t.radius
 
 
 ## Extra attack reach right now, on top of attack_range (Champion: an
@@ -915,6 +922,8 @@ func spawn_echoes(t, dmg: float, echoes: Array) -> void:
 ## `duration` seconds from `src`, dealt in half-second ticks. A new burn
 ## replaces the old one. Structures don't burn.
 func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC, from = null) -> void:
+	if AirlockKit.blocked(src, self):
+		return
 	if not alive or duration <= 0.0 or is_structure:
 		return
 	burn_dps = total / duration
@@ -935,13 +944,20 @@ func _tick_burn(delta: float) -> void:
 		_burn_tick = 0.0
 		var was_source = Unit.pending_source
 		Unit.pending_source = "dot"
+		var old_origin = AirlockKit.effect_origin
+		AirlockKit.effect_origin = global_position
 		take_damage_as(burn_from, amount, src, burn_damage_type)
+		AirlockKit.effect_origin = old_origin
 		Unit.pending_source = was_source
 
 
 func _modified_damage(amount: float, src) -> float:
+	if has_meta("cracked_pct") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "cracked"):
+		amount *= 1.0 + float(get_meta("cracked_pct")) / 100.0
 	if has_meta("one_sky_pct") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "one_sky"):
 		amount *= 1.0 + float(get_meta("one_sky_pct")) / 100.0
+	if AirlockKit.belongs(src) and is_champion and src.team != team:
+		amount *= AirlockKit.damage_mult(src, self)
 	if belay_time > 0.0:
 		amount *= 0.8
 	if fright_time > 0.0:
@@ -1006,7 +1022,7 @@ func take_damage_as(from, amount: float, source, kind: int = DMG_KINETIC) -> flo
 ## returns how much landed after armor or energy resist (shields included).
 ## The source's penetration counts, and the source is told about the hit.
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
-	if not alive or in_stasis():
+	if not alive or in_stasis() or AirlockKit.blocked(source, self):
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
@@ -1082,6 +1098,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		if self is Champion and self.kit != null:
 			self.kit.shield_took(absorbed)
 	dmg /= shield_mult
+	if pending_source is AbilityData and pending_source.kind == "controlled_demolition" and (self is Tower or self is LaneGate or self is CoreStructure) and src is Champion and not SapperKit.minion_near(src, self):
+		dmg = minf(dmg, maxf(0, hp - 1.0))
 	# Report the shield points actually removed and the non-overkill health damage.
 	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
@@ -1157,6 +1175,8 @@ func _on_lethal(_killer) -> bool:
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
 func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
+	if AirlockKit.blocked(source, self):
+		return
 	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var mult := shield_gain_mult()
 	if mult < 1.0:
@@ -1187,7 +1207,7 @@ func grant_shield(amount: float, duration: float, source = null, additive := fal
 ## what they stopped. At the cap the shield just lasts longer; a cut that
 ## leaves nothing doesn't refresh it. Returns the shield actually added.
 func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
-	if amount <= 0.0 or not alive:
+	if amount <= 0.0 or not alive or AirlockKit.blocked(source, self):
 		return 0.0
 	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var mult := shield_gain_mult()
@@ -1243,6 +1263,8 @@ func outgoing_damage_mult(_target) -> float:
 
 ## Taunts this unit for `duration` seconds: it must attack `src`.
 func apply_taunt(src, duration: float) -> void:
+	if AirlockKit.blocked(src, self):
+		return
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
 		return
 	if self is Champion:
@@ -1255,13 +1277,15 @@ func apply_taunt(src, duration: float) -> void:
 		(self as Champion)._kit_controlled("taunt")
 	cancel_attack()
 	mark_cc(src, taunt_time, true)
+	if KlaxonKit.owns(src):
+		LoreBondsV.taunted(src, self)
 
 
 ## Frightens this unit for `duration` seconds: it runs away from `src`, or
 ## along `dir` when one is given, and can't attack or cast. Damage doesn't end
 ## it. True when it took hold.
 func apply_fright(src, duration: float, dir := Vector3.ZERO) -> bool:
-	if src == null:
+	if AirlockKit.blocked(src, self) or src == null:
 		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or move_speed <= 0.0:
 		return false
@@ -1303,7 +1327,7 @@ func _run_frightened(delta: float) -> void:
 ## (damage over time doesn't) and calls `on_wake` with (unit, source), after
 ## that hit's own damage. True when it took hold.
 func apply_sleep(src, duration: float, on_wake := Callable()) -> bool:
-	if src == null:
+	if AirlockKit.blocked(src, self) or src == null:
 		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or Game.match_time < sleep_immune_until:
 		return false
@@ -1349,6 +1373,8 @@ func is_taunted() -> bool:
 
 ## Damage reduction for `duration` seconds (the stronger cut wins).
 func apply_damage_cut(pct: float, duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or duration <= 0.0:
 		return
 	damage_cut = maxf(pct, damage_cut if damage_cut_time > 0.0 else 0.0)
@@ -1381,7 +1407,7 @@ func in_stasis() -> bool:
 ## and crowd control, unable to move, attack or cast. Effects already on it
 ## keep running out.
 func enter_stasis(duration: float) -> void:
-	if self is Champion and (self as Champion)._swallowed():
+	if self is Champion and (not (self as Champion).pad_flight.is_empty() or (self as Champion)._swallowed()):
 		return
 	if not alive or is_structure or duration <= 0.0:
 		return
@@ -1457,6 +1483,8 @@ func effective_sight() -> float:
 ## Caps this unit's sight at `radius` meters for `duration` seconds. The
 ## tighter cap wins while both last; a longer one keeps the time.
 func apply_sight_cap(radius: float, duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
 	sight_cap = minf(radius, sight_cap) if sight_cap_time > 0.0 else radius
@@ -1465,6 +1493,8 @@ func apply_sight_cap(radius: float, duration: float) -> void:
 
 ## Stops dashes, blinks and engage dashes for `duration` seconds.
 func apply_grounded(duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
 	grounded_time = maxf(grounded_time, duration)
@@ -1478,6 +1508,8 @@ func is_grounded() -> bool:
 ## blinking, but it can still attack and cast. A longer root replaces a
 ## shorter one. Returns true if it took hold.
 func apply_root(duration: float) -> bool:
+	if AirlockKit.blocked(null, self):
+		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or redline_time > 0.0 or cc_immune_time > 0.0:
 		return false
 	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
@@ -1494,6 +1526,8 @@ func _on_rooted() -> void:
 ## Knocks the unit up for `duration` seconds: a stun that shows it airborne.
 ## Returns true if it took hold.
 func apply_knockup(duration: float) -> bool:
+	if AirlockKit.blocked(null, self):
+		return false
 	if belay_time > 0.0:
 		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
@@ -1521,6 +1555,8 @@ func root_held() -> bool:
 ## Adds `stacks` stacks of armor shred, each cutting `pct_per` of armor, up to
 ## `max_stacks`, and restarts the timer at `duration`.
 func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or in_stasis() or is_structure or pct_per <= 0.0 or stacks <= 0 or duration <= 0.0:
 		return
 	shred_pct_per = maxf(pct_per, shred_pct_per if shred_time > 0.0 else 0.0)
@@ -1532,6 +1568,8 @@ func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) 
 ## Cuts `share` of this unit's energy resist for `seconds`, for everyone who
 ## hits it. The strongest cut and the longest time win.
 func apply_energy_cut(share: float, seconds: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or in_stasis() or is_structure or share <= 0.0 or seconds <= 0.0:
 		return
 	energy_cut_share = clampf(maxf(share, energy_cut()), 0.0, 0.9)
@@ -1546,6 +1584,8 @@ func energy_cut() -> float:
 ## Gives `amount` bonus armor and energy resist for `duration` seconds
 ## (the larger of this and any bonus already running).
 func apply_resist_bonus(amount: float, duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or amount <= 0.0 or duration <= 0.0:
 		return
 	resist_bonus = maxf(amount, resist_bonus if resist_bonus_time > 0.0 else 0.0)
@@ -1571,6 +1611,8 @@ func dashed_within(seconds: float) -> bool:
 
 ## Marks this unit for champion `by` for `duration` seconds (Vigil's Fixation).
 func apply_mark(by, duration: float) -> void:
+	if AirlockKit.blocked(by, self):
+		return
 	if not alive or is_structure or duration <= 0.0:
 		return
 	marked_by = by
@@ -1580,6 +1622,8 @@ func apply_mark(by, duration: float) -> void:
 ## Shows Fixation Brand's status for `duration` seconds (visual only; the
 ## item keeps its own target, so Vigil's mark is untouched).
 func apply_brand(duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or is_structure or duration <= 0.0:
 		return
 	brand_time = maxf(brand_time, duration)
@@ -1600,6 +1644,8 @@ func chill(duration: float, hard := false) -> void:
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
 ## A longer stun replaces a shorter one; they don't add up.
 func apply_stun(duration: float) -> bool:
+	if AirlockKit.blocked(null, self):
+		return false
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
 	stun_time = maxf(stun_time, cc_duration(duration))
@@ -1613,6 +1659,8 @@ func apply_stun(duration: float) -> bool:
 ## `max_dist` meters from `src` before then, it is stunned for `stun`
 ## seconds and the leash ends. A new leash replaces the old one.
 func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
+	if AirlockKit.blocked(src, self):
+		return
 	if belay_time > 0.0:
 		return
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
@@ -1645,6 +1693,8 @@ func _tick_leash(delta: float) -> void:
 
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
 func apply_slow(pct: float, duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or redline_time > 0.0 or cc_immune_time > 0.0:
 		return
 	var strength := clampf(pct, 0.0, 0.99)
@@ -1670,6 +1720,8 @@ func _tick_slows(delta: float) -> void:
 
 ## Stops the unit casting abilities for `duration` seconds. The longer silence wins.
 func apply_silence(duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
 	if self is Champion and (self as Champion).is_recalling():
@@ -1695,8 +1747,9 @@ func current_move_speed() -> float:
 		return 0.0
 	var slow := slow_pct if slow_time > 0.0 and redline_time <= 0.0 else 0.0
 	if not proximity_slows.is_empty() and redline_time <= 0.0 and cc_immune_time <= 0.0 and not in_stasis():
-		for strength in proximity_slows.values():
-			slow = maxf(slow, strength)
+		for source in proximity_slows:
+			if not source is Object or (is_instance_valid(source) and not AirlockKit.separated(source.global_position, global_position)):
+				slow = maxf(slow, proximity_slows[source])
 	var s := (move_speed + (ReactorPage.move_speed_bonus(self) if is_champion and not puppet else 0.0)) * (1.0 - slow)
 	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
 		s *= 1.3
@@ -1723,6 +1776,8 @@ func current_attack_speed() -> float:
 ## wins. With `fades`, the move bonus shrinks to nothing over the duration
 ## (it replaces the current haste when it is the stronger move boost now).
 func apply_haste(move_pct: float, attack_pct: float, duration: float, fades := false) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or is_structure or duration <= 0.0:
 		return
 	var fade := duration if fades else 0.0
@@ -1767,6 +1822,8 @@ func _refresh_haste() -> void:
 ## Jammer: deals `dealt_cut` less damage and takes `taken_pct` more for
 ## `duration` seconds. The stronger of each wins while both last.
 func apply_jam(dealt_cut: float, taken_pct: float, duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or is_structure or duration <= 0.0:
 		return
 	var active := jam_time > 0.0
@@ -1808,7 +1865,7 @@ func cleanse(immunity: float) -> void:
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
 func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) -> void:
-	if self is Champion and (self as Champion).moved_by_others():
+	if AirlockKit.blocked(null, self) or (self is Champion and (not (self as Champion).pad_flight.is_empty() or ((self as Champion).carry != null and (self as Champion).carry.locks()))):
 		return
 	if hostile and (cc_immune_time > 0.0 or belay_time > 0.0):
 		return
@@ -1816,6 +1873,7 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 		return
 	if hostile and not KitZone.active.is_empty() and KitZone.guarded(self, "push"):
 		return
+	flyby_flight.clear()
 	wrench_stun = 0.0
 	wrench_source = null
 	hawser_landing.clear()
@@ -1830,6 +1888,8 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 
 
 func _tick_knock(delta: float) -> void:
+	var before := global_position
+	_knock_target = AirlockKit.clip(global_position, _knock_target)
 	var to := Vector3(_knock_target.x - global_position.x, 0.0, _knock_target.z - global_position.z)
 	var d := to.length()
 	var step := _knock_speed * delta
@@ -1846,6 +1906,8 @@ func _tick_knock(delta: float) -> void:
 			HawserKit.land(self)
 	else:
 		global_position += to / d * step
+	if not flyby_flight.is_empty():
+		FlybyKit.flight_step(self, before)
 
 
 ## The shield ran out on its own, with `_left` of it unspent (Mass Shell bursts).
@@ -1883,6 +1945,7 @@ func die(killer) -> void:
 	if not alive:
 		return
 	alive = false
+	flyby_flight.clear()
 	hawser_landing.clear()
 	signal_marks.clear()
 	attack_target = null
@@ -1947,7 +2010,8 @@ func _walk_step(target: Vector3, delta: float) -> void:
 	var destination := target
 	target = _route_aim(target, delta)
 	var walk = Game.walk_kernel()
-	if walk != null and not (self is Champion and self.clutch_time > 0.0):
+	# The C++ kernel knows nothing of Airlock's closed door.
+	if walk != null and AirlockKit.doors.is_empty() and not (self is Champion and self.clutch_time > 0.0):
 		var did: int = walk.move(self, target, radius, current_move_speed() * delta)
 		if did != NATIVE_HAND_BACK:
 			if did == NATIVE_DONE:
@@ -1986,7 +2050,7 @@ func _walk_step(target: Vector3, delta: float) -> void:
 			if Game.flat_dist(global_position, alt) >= step * 0.5:
 				next = alt
 				break
-	global_position = next
+	global_position = AirlockKit.clip(global_position, next)
 	face_point(target)
 
 

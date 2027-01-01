@@ -86,7 +86,7 @@ static func bolt_target(t: TrussBuild):
 	if src != null and src.alive and src.get("last_hit_by") != null and is_instance_valid(src.last_hit_by):
 		var h = src.last_hit_by
 		if h.alive and h.targetable and Game.match_time - src.last_hit_at <= 3.0 \
-				and Game.flat_dist(h.global_position, pos) <= reach + h.radius and Game.can_see(t.team, h):
+				and not AirlockKit.separated(pos, h.global_position) and Game.flat_dist(h.global_position, pos) <= reach + h.radius and Game.can_see(t.team, h):
 			return h
 	var best_champ = null
 	var best_champ_d := INF
@@ -118,7 +118,7 @@ static func _fighting(m, team: int) -> bool:
 static func fire_bolt(t: TrussBuild, target) -> void:
 	var a := t.ability
 	var src = t.maker if is_instance_valid(t.maker) else null
-	if a == null or src == null:
+	if a == null or src == null or AirlockKit.clip(t.global_position, target.global_position) != target.global_position:
 		return
 	var dmg: float = (a.bolt_damage + a.bolt_ap_ratio * src.ability_power) * a.build_damage_mult
 	if target.is_structure:
@@ -128,7 +128,7 @@ static func fire_bolt(t: TrussBuild, target) -> void:
 	hit_a.single_bolt = true
 	hit_a.slow_pct = 0.0
 	hit_a.stun_duration = 0.0
-	AbilityRunner.hit(src, target, dmg, hit_a)
+	AirlockKit.at_origin(t.global_position, AbilityRunner.hit.bind(src, target, dmg, hit_a))
 
 
 # ------------------------------------------------------------ W Blast Wall
@@ -153,6 +153,10 @@ static func _raise_wall(caster, a: AbilityData, at: Vector3, dir: Vector3) -> vo
 ## without taking damage; every unit on it, allies and Truss too, is pushed to
 ## the nearer side.
 static func wall_rise(wall: Construct) -> void:
+	AirlockKit.at_origin((wall.a + wall.b) * 0.5, _wall_hits.bind(wall))
+
+
+static func _wall_hits(wall: Construct) -> void:
 	var a := wall.ability
 	var src = wall.caster if (wall.caster != null and is_instance_valid(wall.caster)) else null
 	if a == null:
@@ -165,7 +169,7 @@ static func wall_rise(wall: Construct) -> void:
 			continue
 		var p: Vector3 = u.global_position
 		var reach: float = 0.5 + u.radius
-		if wall.seg_dist(p) > reach:
+		if wall.seg_dist(p) > reach or AirlockKit.blocked(null, u):
 			continue
 		if u.team != wall.team and u.targetable and src != null:
 			_rise_control(src, u, a)
@@ -212,6 +216,10 @@ static func _throw_mine(caster, a: AbilityData, at: Vector3) -> void:
 
 
 static func mine_blast(m: TripwireMine) -> void:
+	AirlockKit.at_origin(m.global_position, _mine_hits.bind(m))
+
+
+static func _mine_hits(m: TripwireMine) -> void:
 	var a := m.ability
 	var src = m.maker if is_instance_valid(m.maker) else null
 	if a != null and src != null:
@@ -260,7 +268,7 @@ static func tick_field(p: TrussBuild) -> void:
 	for e in Game.enemies_of(p.team):
 		if e.is_structure or e.is_ward or not e.alive:
 			continue
-		if Game.flat_dist(e.global_position, p.global_position) <= a.field_radius + e.radius:
+		if not AirlockKit.separated(p.global_position, e.global_position) and Game.flat_dist(e.global_position, p.global_position) <= a.field_radius + e.radius:
 			e.apply_slow(a.field_slow_pct, 0.35)
 			if src != null and not (e.cc_was_stun and e.cc_until > Game.match_time):
 				if e.cc_by != src or e.cc_until - Game.match_time < 0.2:
@@ -273,7 +281,7 @@ static func in_field(who, pos: Vector3) -> bool:
 		return false
 	for b in TrussBuild.active:
 		if is_instance_valid(b) and b.alive and b.role == "pylon" and b.maker == who and b.ability != null \
-				and Game.flat_dist(b.global_position, pos) <= b.ability.field_radius:
+				and not AirlockKit.separated(b.global_position, pos) and Game.flat_dist(b.global_position, pos) <= b.ability.field_radius:
 			return true
 	return false
 

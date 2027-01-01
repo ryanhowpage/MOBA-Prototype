@@ -9,13 +9,15 @@ extends Node3D
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
 ## keys=A is a basic attack.
 ## keys=R2 is R in Thrum's second brood; his minions stand by him.
-## CQ, CW and CE are Zerus's Condensed abilities; Sharkbite's (and CR) are on Jarvis.
+## CQ, CW and CE are Zerus's Condensed abilities; Sharkbite's (and CR) are on Jarvis,
+## and Hoo-Ahn's (and CA, an attack) are in Cannon form.
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## last= films that many seconds of each (for things that stand a while) and
 ## again= presses the key a second time after that many seconds.
 ## walk=0.6,4,-2 has the enemy walk that far (x and z) after that many seconds.
 ## size= is the size of one picture, 560x380 unless given.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
+## cam=match looks from as far away as a match does.
 ## chord=1 puts Chorus on Dissonance before each cast.
 ## aid= names the keys that are meant for an ally (kit abilities can't be told apart).
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
@@ -40,6 +42,7 @@ var _again := 0.0
 var _walk: PackedFloat64Array = []
 var _level := 0
 var _enemy_view := false
+var _match_cam := false
 var _frames_too := false
 var _main: Node
 
@@ -74,6 +77,8 @@ func _ready() -> void:
 			_view = Vector2i(a.substr(5).get_slice("x", 0).to_int(), a.substr(5).get_slice("x", 1).to_int())
 		elif a == "view=enemy":
 			_enemy_view = true
+		elif a == "cam=match":
+			_match_cam = true
 		elif a == "frames=on":
 			_frames_too = true
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -111,7 +116,7 @@ func _build_deck() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 50.0
 	add_child(cam)
-	cam.global_position = Vector3(0, 6.6, 6.2)
+	cam.global_position = CameraRig.BASE_OFFSET if _match_cam else Vector3(0, 6.6, 6.2)
 	cam.look_at(Vector3(0, 0.6, 0))
 	cam.make_current()
 	Game.camera = cam
@@ -157,6 +162,11 @@ func _set_up(p: Champion, key: String, enemy: Champion) -> void:
 		for x in [2.6, 4.0]:
 			p._debris_ready_at = 0.0
 			p.drop_debris(Vector3(x, 0, 1.0 - x * 0.4))
+	elif effect == "gravity_assist" and key in ["E", "R"]:
+		# Room to flip back 4 m, and to be kicked 6 m.
+		p.global_position.x = 0.8 if key == "E" else -4.2
+		enemy.global_position.x = 3.4 if key == "E" else -1.8
+		p.get_tree().call_group("ability_fx", "queue_free")
 
 
 ## Passives that go off with their own event rather than through _fire_passive.
@@ -176,6 +186,18 @@ func _own_passive(p: Champion, enemy: Champion) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(p.global_position + Vector3(1.5, 0, 0.5))
 			Game.emit_fx("passive", p, null, {"effect": "accrete"})
+		"breaching_hammer":
+			# Prime the hammer, strike, then stick a charge.
+			p.sapper.arm(p)
+			get_tree().create_timer(0.7).timeout.connect(func() -> void:
+				p.sapper.attack(p, enemy)
+				p.sapper.attack_count = 9
+				p.sapper.attack(p, enemy))
+		"gravity_assist":
+			# The pass, then the kick that spends it.
+			p.flyby.prime_assist(p, enemy)
+			get_tree().create_timer(0.75).timeout.connect(func() -> void:
+				p.flyby.attack(p, enemy))
 		"kit":
 			if p.kit is IonKit:
 				# Three charges and a spark, the fourth, then the stun.
@@ -215,6 +237,7 @@ func _film(id: String) -> void:
 		ally.hp = ally.max_hp * 0.5
 		# Off their own fountain, so abilities that fly to an ally can pick them.
 		ally.spawn_point = Vector3(40, 0, 40)
+		p.spawn_point = ally.spawn_point
 		p.face_point(enemy.global_position)
 		enemy.face_point(p.global_position)
 		if key.length() == 2 and p.zerus != null:
@@ -227,6 +250,11 @@ func _film(id: String) -> void:
 			key = key.right(1)
 			p.shark.surface(p)
 			await _frames(30)
+		elif key.length() == 2 and p.kit is HooAhnKit:
+			# Hoo-Ahn's abilities in Cannon form (CA and CP: its attack and reload).
+			key = key.right(1)
+			p.kit.set_form(true)
+			await _frames(20)
 		elif key == "E" and p.zerus != null:
 			# Inversion needs a field to pull into.
 			p.cast("Q", enemy.global_position)
@@ -307,11 +335,14 @@ func _film(id: String) -> void:
 			enemy.global_position = p.global_position + Vector3(p.data.passive.focal_far + p.radius + enemy.radius, 0, 0)
 			p.face_point(enemy.global_position)
 			p._release_attack(enemy)
+		elif key == "P" and p.kit is WingmanKit:
+			# Cover Fire answers whoever hurts his ally.
+			ally.take_damage(20.0, enemy)
 		elif key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
 			if stance == "night":
 				p.swap_stance()
-			elif id != "epoch" and p.data.passive.effect != "kit":
+			elif not id in ["epoch", "flyby"] and p.data.passive.effect != "kit":
 				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 			_own_passive(p, enemy)
 			if p.data.passive.effect == "spellblade":
@@ -355,7 +386,11 @@ func _film(id: String) -> void:
 				await _frames(1)
 				at += 1
 				if _again > 0.0 and at == roundi(_again * 30.0) and not key in ["P", "A"]:
-					p.cast(key, enemy.global_position)
+					if key == "R" and p.sapper != null:
+						# Controlled Demolition has no second press: hits burn its fuse.
+						p.sapper.attack(p, enemy)
+					else:
+						p.cast(key, enemy.global_position)
 				if _walk.size() == 3 and at == roundi(_walk[0] * 30.0):
 					enemy.order_move(enemy.global_position + Vector3(_walk[1], 0, _walk[2]))
 				if _frames_too:

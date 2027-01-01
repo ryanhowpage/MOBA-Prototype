@@ -125,6 +125,13 @@ func touches(u) -> bool:
 # ------------------------------------------------------------ logic
 
 func _tick() -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_tick_at_origin()
+	AirlockKit.effect_origin = previous
+
+
+func _tick_at_origin() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	var haste := ally_haste
 	if src != null and src.get("data") != null and src.data.passive != null and src.data.passive.effect == "route_haste":

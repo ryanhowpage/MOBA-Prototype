@@ -22,6 +22,7 @@ extends Node
 ## `-- skins splash` draws the splash art of every skin in
 ## data/voyager_skins.json (art/splash/skins/<skin id>.jpg); `only=` takes skin
 ## ids then. The other two sets of skins need `out=`.
+## `form=3` draws a Flagship skin as it looks in that form.
 ## After new splash art, draw its motion maps too: motion.gd next to this file.
 ## Re-run after adding a Voyager or changing a model. Every Voyager needs all
 ## three; tests/portraits_smoke.gd fails when one is missing.
@@ -43,7 +44,7 @@ const YAW := 24.0
 const YAWS := {"equinox": 0.0, "photon": 0.0, "sable": 0.0}
 const SPLASH_YAW := 16.0
 ## Voyagers and skins whose weapon would cover them at SPLASH_YAW.
-const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0, "equinox_day_and_night": 0.0}
+const SPLASH_YAWS := {"maser": 40.0, "photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0, "equinox_day_and_night": 0.0}
 ## Skins whose idle animation covers the face or puts the best part away: they
 ## stand as they were sculpted.
 const RESTS := [
@@ -53,6 +54,7 @@ const RESTS := [
 	"parsec_moon_rabbit", "payload_orbital_strike", "redshift_neon_ronin", "rivet_hammer_of_stars",
 	"shear_samurai", "spall_mother_lode", "tachyon_before_the_bell", "torque_center_of_the_world",
 	"umbra_total_eclipse", "wane_lunar_moth",
+	"flyby_ugly_duckling", "gemini_comedy_and_tragedy", "stoker_salamander",
 ]
 ## How much of the key and rim light a skin gets, when it is so white that the
 ## full studio burns it out, or so dark and glossy that it turns silver.
@@ -66,6 +68,7 @@ var _rims: Array[DirectionalLight3D] = []
 var _key: DirectionalLight3D
 var _out_override := ""
 var _yaw_override := NAN
+var _form := 1
 
 
 func _ready() -> void:
@@ -88,6 +91,8 @@ func _run() -> void:
 			_out_override = arg.substr(4)
 		elif arg.begins_with("yaw="):
 			_yaw_override = float(arg.substr(4))
+		elif arg.begins_with("form="):
+			_form = arg.substr(5).to_int()
 	_build_studio()
 	if args.has("skins"):
 		for which in sets:
@@ -189,6 +194,8 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 		return false
 	VoyagerFinish.close_up(m)
 	_vp.add_child(m)
+	if _form > 1:
+		m.set_form(_form)
 	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else float(YAWS.get(id, YAW))
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
@@ -274,7 +281,7 @@ func _light_skin(skin: String) -> void:
 	_key.light_energy = 1.35 * share
 	for r in _rims:
 		r.light_energy = 1.9 * share
-	for end in ["", "_1"]:
+	for end in ["", "_%d" % _form]:
 		var path := "res://tools/voyager_meshes/skins/designs/%s%s.json" % [skin, end]
 		if skin != "" and FileAccess.file_exists(path):
 			var design: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))

@@ -28,7 +28,7 @@ const HEIGHT := 0.03
 ## Prints are drawn this much bigger than the foot, to read from the match camera.
 const BOLD := 1.5
 ## Voyagers whose feet, if any, never touch the floor.
-const FLIERS: Array[String] = ["chorus", "comet", "lumen", "truss", "zerus"]
+const FLIERS: Array[String] = ["chorus", "comet", "infall", "lumen", "truss", "wingman", "zerus"]
 ## Meters of track rolled out at a time.
 const TRACK_STEP := 0.5
 const TRACK_HALF := 0.34

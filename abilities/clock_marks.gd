@@ -16,7 +16,7 @@ func _init() -> void:
 
 
 func mark(source, target, ability: AbilityData) -> void:
-	var passive: PassiveData = source.data.passive
+	var passive: PassiveData = source.rules()
 	var clock: Dictionary = active.get(target, {})
 	if clock.is_empty():
 		clock = {"end": time + passive.duration, "chimes": 1}
@@ -30,7 +30,7 @@ func mark(source, target, ability: AbilityData) -> void:
 
 
 func freeze_damage(source) -> void:
-	death_damage = source.data.passive.amount_for(source)
+	death_damage = source.rules().amount_for(source)
 	for clock in active.values():
 		if not clock.has("frozen_damage"):
 			clock["frozen_damage"] = death_damage
@@ -77,7 +77,7 @@ func _strike(source, target, mult: float) -> void:
 		return
 	var clock: Dictionary = active[target]
 	active.erase(target)
-	var damage: float = clock.get("frozen_damage", source.data.passive.amount_for(source))
+	var damage: float = clock.get("frozen_damage", source.rules().amount_for(source))
 	Game.emit_fx("passive", source, target.global_position, {"effect": "strike", "target": target, "n": clock.chimes, "mult": mult})
 	AbilityRunner.hit(source, target, damage * clock.chimes * mult, strike_hit)
 
@@ -87,7 +87,7 @@ func wants_midnight(source, ability: AbilityData) -> bool:
 	for enemy in Game.visible_enemies_of(source.team):
 		if not enemy.is_champion or not active.has(enemy) or Game.flat_dist(source.global_position, enemy.global_position) > ability.radius:
 			continue
-		var raw: float = source.data.passive.amount_for(source) * active[enemy].chimes * ability.strike_mult
+		var raw: float = source.rules().amount_for(source) * active[enemy].chimes * ability.strike_mult
 		count += 1
 		if count >= 2 or source.damage_after_resist(raw, enemy, Unit.DMG_ENERGY) >= enemy.hp + enemy.shield:
 			return true

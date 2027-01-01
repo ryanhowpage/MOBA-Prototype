@@ -141,6 +141,13 @@ func _tick_landed() -> void:
 
 ## Zero-G pulse at an ally's arrival: freezes each enemy near it once.
 func _pulse(at: Vector3) -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = at
+	_pulse_at_origin(at)
+	AirlockKit.effect_origin = previous
+
+
+func _pulse_at_origin(at: Vector3) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	for e in Game.enemies_of(team):
 		if not e.is_proc_target() or not e.alive or _frozen.has(e):

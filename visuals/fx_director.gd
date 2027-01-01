@@ -231,7 +231,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
 	if kind == "passive" or kind.begins_with("recall_") or kind.begins_with("teleport_"):
-		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
+		ev["st"] = "passive:" + (FxCatalog.playing_id(unit) if kind == "passive" else FxCatalog.champion_id(unit))
 		if kind.begins_with("teleport_"):
 			ev["tk"] = info.get("kind", "base")
 			if info.has("dur"):
@@ -250,7 +250,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["n"] = int(info.stacks)
 			# Epoch's strikes: Midnight's strength multiplier ("mult"). Zerus's
 			# Residue: "decay" marks a stack fading, which plays no gain sound.
-			# Geyser's Crackline: where the line starts ("sx", "sz").
+			# Geyser's Crackline: where the line starts ("sx", "sz"); a
+			# landing or blast point some kits send ("px", "pz").
 			for k in ["n", "dur", "r", "mult", "decay", "wall", "sx", "sz", "px", "pz"]:
 				if info.has(k):
 					ev[k] = info[k]
@@ -294,6 +295,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# The caster's own reach and width, talents included (puppets of
 			# other players don't know their talent picks): Wide Nozzle's
 			# foam cone, Witching Hour's Midnight telegraph. Additive keys.
+			if a.kind == "crossover" and info.has("n"):
+				ev["n"] = info.n
 			if a.radius > 0.0:
 				ev["ar"] = a.radius
 			if a.width > 0.0:
@@ -425,6 +428,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["ck"] = int(info.get("crit", Crits.ATTACK))
 		ev["amt"] = roundf(float(info.get("amount", 0.0)))
 	var p = info.get("point")
+	if kind == "cast" and a is AbilityData and a.kind == "shaped_charge" and p is Vector3:
+		p = unit.global_position + AbilityRunner.cast_direction(unit, p) * a.cast_range
 	if kind == "cast" and a is AbilityData and a.brood_slot > 0 and a.key == "E" and p is Vector3:
 		ev["tgt"] = DroneDruidKit.focus_target(caster, p)
 	if kind == "cast" and a is AbilityData and a.kind == "target_shot" and p is Vector3:
@@ -510,7 +515,9 @@ static func impact_only(ev: Dictionary) -> bool:
 
 static func target_passive(ev: Dictionary) -> bool:
 	return impact_only(ev) or CouplerFx.is_target_passive(ev) or ZerusFx.is_target_passive(ev) \
-		or (ev.get("st") == "passive:sharkbite" and ev.get("pe") in ["javelin_stick", "mark", "cash", "execute"])
+		or (ev.get("st") == "passive:sharkbite" and ev.get("pe") in ["javelin_stick", "mark", "cash", "execute"]) \
+		or (ev.get("st") == "passive:flyby" and ev.get("pe") in ["kick", "kick_hit", "kick_land", "assist_hit"]) \
+		or (ev.get("st") == "passive:sapper" and ev.get("pe") in ["hammer", "charge_stuck", "charge_blow", "demo_plant", "demo_tick", "demo_drop", "demo_blow"])
 
 
 static func _event_seen(ev: Dictionary) -> bool:
@@ -626,6 +633,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 	match ev.get("e", ""):
 		"bond":
 			LoreBondsA.draw_relay(ev)
+			LoreBondsT.draw(ev)
 			BondFx.play({"template": ev.template, "unit": ev.get("unit"), "partner": ev.get("src"), "target": ev.get("tgt")})
 			if ev.bond == "kill_count" or ev.template == "rival":
 				var who = ev.get("unit")

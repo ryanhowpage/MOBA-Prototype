@@ -66,7 +66,10 @@ static func direct_owners(u) -> Dictionary:
 
 ## Share of a stun's, root's, slow's or knock-up's duration that jumps along
 ## `c`'s links: Hitch Chain's at its rank (rank 1 before it is learned).
+## A Runaway Train on Wiretap's tape comes without Hitch Chain, so it links at rank 1.
 static func share_of(c) -> float:
+	if c.is_borrower():
+		return load("res://data/coupler.tres").abilities[0].cc_share
 	return c.abilities.Q.cc_share
 
 static func partners_of(u) -> Array:

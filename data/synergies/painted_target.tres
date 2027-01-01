@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/payload.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/broadside.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "painted_target"
+display_name = "Painted Target"
+description = "The fifth raider ship at Gunpost Five surrendered before Payload could call the strike. After Payload hits an enemy Voyager with Paint, Broadside's next Both Sides on that target within 4 s deals 25% bonus damage and puts 2 shells back in her rack. Cooldown 10 s."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "setup"
+faction = "Castellan"
+params = {"window_s": 4.0, "bonus_damage_pct": 25.0, "shells": 2.0, "cooldown_s": 10.0}

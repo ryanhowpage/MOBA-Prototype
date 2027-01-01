@@ -89,7 +89,10 @@ func land() -> void:
 	if _fired:
 		return
 	_fired = true
+	var old_origin = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
 	_explode()
+	AirlockKit.effect_origin = old_origin
 
 
 func _explode() -> void:
@@ -112,7 +115,7 @@ func _explode() -> void:
 		outer = ability.duplicate()
 		outer.stun_duration = 0.0
 	for e in Game.enemies_of(team):
-		if e.is_structure or e.is_ward:
+		if e.is_structure or e.is_ward or AirlockKit.separated(global_position, e.global_position):
 			continue
 		if ability != null and ability.arrival_burst and not AbilityRunner.arrival_clear(global_position, e.global_position):
 			continue
@@ -202,7 +205,7 @@ func _pull_to_center(caught: Array) -> void:
 func _drag(delta: float) -> void:
 	var c := Vector3(global_position.x, 0.0, global_position.z)
 	for e in Game.enemies_of(team):
-		if not is_instance_valid(e) or not e.alive or not e.is_proc_target() or not e.targetable:
+		if not is_instance_valid(e) or not e.alive or not e.is_proc_target() or not e.targetable or AirlockKit.separated(global_position, e.global_position):
 			continue
 		if e.knocked or e.get("dashing") == true or e.in_stasis() or e.cc_immune_time > 0.0 or e.belay_time > 0.0 or e.move_speed <= 0.0:
 			continue

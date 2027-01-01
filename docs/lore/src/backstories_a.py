@@ -56,7 +56,7 @@ BACK = {
 	ties="Goes through every hole Regolith cracks open; leaves stunned targets for Coil's magnets; Salvor has hauled Breach out of more wrecks than either will admit.",
 	story=[
 		"Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The plating has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.",
-		"The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them.",
+		"The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them. There is a fourth that was only ever practice: Kestrel's boarding crews still train on a plan of Halcyon's Fifth Tower, the one breach nobody got through, because in 3508 the siege gun Hoo-Ahn stood in it. Breach has run it eighty times and never won.",
 	]),
 "bulkhead": dict(
 	base="Halcyon's door-frame corps",

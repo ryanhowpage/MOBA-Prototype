@@ -72,6 +72,12 @@ func _lit_during(m: ChampionModel, seconds: float) -> Array:
 	return seen.keys()
 
 
+## Puts the gun in use, for a Voyager who also fights without it.
+func _take_gun(m: ChampionModel, row: Dictionary) -> void:
+	if row.has("when"):
+		m.set(row.when, true)
+
+
 func _test(id: String) -> void:
 	var row: Dictionary = GunShots.ROWS[id]
 	var data: ChampionData = load("res://data/%s.tres" % id)
@@ -82,6 +88,7 @@ func _test(id: String) -> void:
 	_check(m.sculpted != null, "%s keeps its sculpted mesh" % id)
 	_step(m, 0.5)
 	_check(_lit(m).is_empty(), "%s's gun is dark at rest" % id)
+	_take_gun(m, row)
 	for i in 4:
 		_step(m, 0.18, true)
 		m.on_attack()
@@ -95,6 +102,7 @@ func _test(id: String) -> void:
 		if a == null or a.key in keys:
 			continue
 		keys.append(a.key)
+		_take_gun(m, row)
 		m.cast_key = a.key
 		m.on_cast(a.kind)
 		var lead: float = row.casts[a.key][1] if row.casts.has(a.key) else 0.3
@@ -107,6 +115,10 @@ func _test(id: String) -> void:
 	add_child(u)
 	m.reparent(u)
 	u.model = m
+	if row.has("when"):
+		m.set(row.when, false)
+		_check(GunShots.muzzle(u) == null, "%s has no muzzle while the gun is away" % id)
+	_take_gun(m, row)
 	_check(GunShots.muzzle(u) != null, "%s's muzzle can be found" % id)
 	u.visible = false
 	_check(GunShots.muzzle(u) == null, "%s's muzzle can't be found out of sight" % id)

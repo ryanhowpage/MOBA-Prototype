@@ -47,10 +47,11 @@ const KINDS := {
 	"frost": FROST, "icebelt": FROST, "comet": FROST, "vent": FROST,
 }
 ## Abilities whose motif says something else than what they do to a floor.
-const OWN := {"corona": SCORCH}
+const OWN := {"corona": SCORCH, "matriarch": CRACKS}
 ## Moments of a reworked kit (VoyagerKit.moment) that are a blow to the floor:
-## Ballast's crates, Regolith's charges and drill, Rime's block of ice.
-const BLOWS := ["r_land", "r_more", "breakout", "blast", "shatter"]
+## Ballast's crates, Regolith's charges and drill, Rime's block of ice, and
+## Hoo-Ahn coming down.
+const BLOWS := ["r_land", "r_more", "breakout", "blast", "shatter", "slam"]
 
 static var _here: FloorMarks
 

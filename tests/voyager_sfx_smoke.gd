@@ -94,18 +94,22 @@ func _voyager(d: ChampionData, id: String) -> void:
 		# A timed leap from the slot before (Bivouac's Bounce) must land first:
 		# nobody can cast mid-air.
 		var settle := 0
-		while (p.dashing or p.carry != null) and settle < 180:
+		while (p.dashing or p.carry != null or p.pad_locked()) and settle < 180:
 			await _frames(1)
 			settle += 1
+		for held in [ally, enemy]:
+			if held.carry != null:
+				held.carry.finish("test")  # still riding from the key before
 		_put(p, at)
 		_put(ally, at + Vector3(0, 0, 2.0))
-		_put(enemy, at + Vector3(4.0, 0, 0))
 		enemy.stun_time = 0.0
 		p.stun_time = 0.0
 		p.cooldowns[k] = 0.0
 		p.mana = p.max_mana
 		var a: AbilityData = p.abilities[k]
-		if a.kind == "lug_wrench":
+		var gap := minf(4.0, a.cast_range * 0.7) if a.is_kit() and a.cast_range > 0.0 else 4.0
+		_put(enemy, at + Vector3(gap, 0, 0))
+		if a.kind in ["lug_wrench", "controlled_demolition"]:
 			_put(enemy, at + Vector3.RIGHT * 1.5)
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] else enemy.global_position
 		_heard.clear()
@@ -123,8 +127,8 @@ func _voyager(d: ChampionData, id: String) -> void:
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
 		var stow_minion: Minion = null
-		if a.kind in ["gut_hook", "jump_ship"]:
-			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+		if a.kind in ["gut_hook", "jump_ship", "outer_door"]:
+			# Keep the enemy visible and within melee cast range.
 			_put(enemy, at + Vector3(1.6, 0, 0))
 			aim = enemy.global_position
 			await _wait(0.3)
@@ -158,6 +162,32 @@ func _voyager(d: ChampionData, id: String) -> void:
 		_check(ok and _heard.has(want), "%s %s (%s, %s) plays %s %s" % [d.display_name, k, a.display_name, a.kind, want, "" if ok else "(cast refused)"])
 		_check(await _online_plays("cast", [want]), "online, %s %s plays %s" % [d.display_name, k, want])
 		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.4)
+		if p.kit is HooAhnKit and k == "W":
+			await _test_cannon(p, enemy)
+
+
+## Hoo-Ahn's attack and three abilities in Cannon form, once Unfold is done.
+## Folds it again for the rest.
+func _test_cannon(p: Champion, enemy: Champion) -> void:
+	await _wait(0.6)
+	_heard.clear()
+	p.order_attack(enemy)
+	await _wait(1.0)
+	_check(_heard.has("champions/hoo_ahn_attack_second"), "Cannon form's basic attack plays its own sound")
+	p.stop()
+	for k in ["Q", "E", "R"]:
+		_heard.clear()
+		_events.clear()
+		p.mana = p.max_mana
+		var ok: bool = p.cast(k, enemy.global_position)
+		await _frames(3)
+		var want: String = "champions/hoo_ahn_c" + k.to_lower()
+		_check(ok and _heard.has(want), "Cannon form's %s plays %s" % [k, want])
+		_check(await _online_plays("cast", [want]), "online, Cannon form's %s plays %s" % [k, want])
+		await _wait(0.8)
+	p.kit.recast(p.abilities.R, Vector3.INF)
+	p.kit.set_form(false)
+	await _wait(0.2)
 
 
 ## Sends the last Game.fx `kind` event the way the server does and checks the

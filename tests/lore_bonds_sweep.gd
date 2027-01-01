@@ -1,12 +1,7 @@
 extends Node
-## Run the lane fixtures (lore_bonds_a, _b and _c_smoke.gd) once for each shipped
-## lore bond.
+## Run the independently executable lane fixtures once for each shipped lore bond.
+const LANES := ["a", "b", "c", "t"]
 const Held := preload("res://tests/held.gd")
-const LANES := {
-	"a": ["The Star Command", "The Scions of Time", "The Solar Tribe", "Halcyon"],
-	"b": ["Castellan", "Kestrel", "Ouros", "Nivalis"],
-	"c": ["The Lattice", "Corsa", "Aylum", "Vael"]
-}
 
 
 var observed := {}
@@ -71,8 +66,8 @@ func run() -> void:
 			continue
 		seen[s.bond_id] = true
 		var lane := ""
-		for k in LANES:
-			if s.faction in LANES[k]:
+		for k in fixtures:
+			if s.bond_id in fixtures[k].IDS:
 				lane = k
 				break
 		if not fixtures.has(lane) or not fixtures[lane].has_method("run_case"):

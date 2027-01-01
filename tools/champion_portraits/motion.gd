@@ -7,8 +7,11 @@ extends "res://tools/champion_portraits/portraits.gd"
 ##
 ##   xvfb-run -s "-screen 0 1280x720x24" godot --path . res://tools/champion_portraits/motion.tscn
 ## draws the Voyagers, `-- skins` every skin, `only=` and `out=` work as in
-## portraits.gd. `part=2/4` draws the second quarter, to split the work.
+## portraits.gd, and so does `form=3`: a Flagship skin's map has to show the same
+## form as its still. `part=2/4` draws the second quarter, to split the work.
 ## Then run `godot --headless --path . --import`.
+## Lily of the Valley keeps her older still, which stands like Knell's own, so
+## her map is a copy of Knell's: her idle now hides the face behind the staff.
 ## Redraw a map whenever its splash picture is redrawn. It prints "MISMATCH"
 ## when the map's outline doesn't sit on the still.
 ##
@@ -48,6 +51,8 @@ func _run() -> void:
 			only = arg.substr(5).split(",", false)
 		elif arg.begins_with("out="):
 			_out_override = arg.substr(4)
+		elif arg.begins_with("form="):
+			_form = arg.substr(5).to_int()
 		elif arg.begins_with("part="):
 			part = Array(arg.substr(5).split("/")).map(func(s: String) -> int: return int(s))
 	_build_studio()
@@ -83,6 +88,8 @@ func _map(d: ChampionData, id: String, skin: String) -> bool:
 		print("skip ", id, " (no model)")
 		return false
 	_vp.add_child(m)
+	if _form > 1:
+		m.set_form(_form)
 	var voyager := d.resource_path.get_file().get_basename()
 	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(voyager, SPLASH_YAW)))
 	_settle(m, 0 if RESTS.has(skin) else 30)
@@ -121,6 +128,8 @@ func _map(d: ChampionData, id: String, skin: String) -> bool:
 	m.free()
 	m = ChampionModel.create(d, RIM, skin)
 	_vp.add_child(m)
+	if _form > 1:
+		m.set_form(_form)
 	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(voyager, SPLASH_YAW)))
 	_settle(m, 0 if RESTS.has(skin) else 30)
 	if m.fx != null:

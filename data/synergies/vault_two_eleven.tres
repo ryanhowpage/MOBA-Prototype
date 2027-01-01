@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/rime.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/torpor.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "vault_two_eleven"
+display_name = "Vault Two-Eleven"
+description = "Torpor kept the ninety sleepers of Vault Two-Eleven alive, and Rime keeps their names. When Torpor's Wingbeat hits an enemy Voyager standing in Rime's Cryo Field, it leaves 2 dusts instead of 1. Cooldown 12 s."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Nivalis"
+params = {"dusts": 2.0, "cooldown_s": 12.0}

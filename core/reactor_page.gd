@@ -173,7 +173,7 @@ static func legal_or_recommended(page, data) -> Dictionary:
 
 
 static func _uses_mana(data) -> bool:
-	return data == null or String(data.get("resource_kind")) in ["", "mana"]
+	return data == null or String(data.get("resource_kind")) in ["", "mana"] and data.max_mana > 0.0
 
 
 ## Give `champ` its page (falls back to Recommended) and clear effect state.
