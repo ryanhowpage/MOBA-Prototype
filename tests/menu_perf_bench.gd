@@ -1,11 +1,11 @@
 extends Node
-## Measures what the 3D main menu and the Voyager select pedestal cost, for
+## Measures what the 3D main menu and the large Voyager in Voyager select cost, for
 ## before/after comparisons of menu performance work. Needs a display
 ## (xvfb-run works):
 ##   godot --path . --resolution 1920x1080 res://tests/menu_perf_bench.tscn -- /tmp/bench
 ## Prints BENCH lines: menu first-open time, steady frame time, draw calls,
 ## primitives, video memory; then the same for Voyager select with the
-## pedestal. Saves menu_frozen and select_frozen screenshots (fixed Voyagers,
+## large Voyager. Saves menu_frozen and select_frozen screenshots (fixed Voyagers,
 ## camera and seed) into the folder so two builds can be diffed. Not a CI
 ## test (timings depend on the machine); it never fails.
 
@@ -160,7 +160,7 @@ func _run() -> void:
 		await _shot("menu_frozen")
 		scene.set_process(true)
 
-	# Voyager select (offline) with the pedestal.
+	# Voyager select (offline) with its large Voyager.
 	Game.picked_team_size = 0
 	Game.picked_champion = null
 	t0 = Time.get_ticks_usec()
@@ -173,12 +173,12 @@ func _run() -> void:
 			break
 	print("BENCH select first drawn: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	if not found.is_empty():
-		var ped0: VoyagerPedestal = found[0]._detail.pedestal
+		var ped0: VoyagerHero = found[0]._stage.hero
 		for i in 400:
-			if ped0.self_modulate.a > 0.0:
+			if ped0._drawn > 1:
 				break
 			await RenderingServer.frame_post_draw
-		print("BENCH select pedestal starts fading in: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+		print("BENCH select large Voyager starts fading in: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	await _frames(20)
 	if found.is_empty():
 		print("BENCH select: not found")
