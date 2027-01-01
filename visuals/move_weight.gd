@@ -46,6 +46,8 @@ const TWIST_MAX := 1.35
 const ARM_MAX := 0.6
 ## A move this long in one frame is a jump, not a walk (meters).
 const JUMP := 2.0
+## A push-off and a stop are over after this (the longest beat in MoveWeightPose.play).
+const SETTLED := 0.42
 ## Voyagers whose own cast poses already turn toward the cast (ChampionModel.cast_yaw).
 const AIM_OWN := ["chorus", "comet", "kite", "lumen", "parsec"]
 
@@ -89,7 +91,7 @@ var _hurry_from := 0.0
 
 ## True while there is anything to pose.
 func active() -> bool:
-	return push.length_squared() > 0.000001 or aim != 0.0 or legs > 0.0 or stop_t < 1.0 or start_t < 1.0
+	return push.length_squared() > 0.000001 or aim != 0.0 or legs > 0.0 or stop_t < SETTLED or start_t < SETTLED
 
 
 ## Drops everything at once: death, a respawn, a unit put somewhere else.
@@ -194,6 +196,9 @@ func step(at: Vector3, yaw: float, m: ChampionModel, delta: float, walking: bool
 
 
 func _turn(by: float, m: ChampionModel, delta: float, walking: bool) -> void:
+	if by == 0.0 and lag == 0.0:
+		_hurry_from = 0.0
+		return
 	lag = wrapf(lag - by, -PI, PI)
 	if absf(lag) > PI * 0.9 and signf(lag) != _side:
 		# Straight back: keep going round the same way as last time.
@@ -215,6 +220,11 @@ func _turn(by: float, m: ChampionModel, delta: float, walking: bool) -> void:
 func _feel(vel: Vector3, delta: float, walking: bool) -> void:
 	start_t += delta
 	stop_t += delta
+	if walking and not _going and vel == Vector3.ZERO and _felt == Vector3.ZERO and _vel.length_squared() < 0.000001:
+		# Standing, and the stop has worn off.
+		_vel = Vector3.ZERO
+		push = Vector2.ZERO
+		return
 	var speed := vel.length() / ChampionModel.WALK_REF_SPEED
 	if not walking:
 		# Something else has the body: no lean, and none of its speed is kept.
@@ -245,6 +255,12 @@ func _feel(vel: Vector3, delta: float, walking: bool) -> void:
 
 func _aim(m: ChampionModel, delta: float, walking: bool) -> void:
 	_aim_t += delta
+	if _aim_w <= 0.0 and not _changed and _left == Vector2.ZERO \
+			and (m.cast_pulse <= 0.0 if _aim_cast else _aim_t >= SHOT_HOLD + SHOT_LET_GO):
+		# Nothing to aim at: most frames.
+		aim = 0.0
+		gun = 0.0
+		return
 	var w := 0.0
 	if walking and not m.stunned and not m.winding_up and not (m.gun_aim != null and m.gun_aim.shot_direction != Vector3.ZERO):
 		if _aim_cast:
