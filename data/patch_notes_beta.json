@@ -12,6 +12,7 @@
 			"Graphics: Big abilities leave scorch, cracks or frost on the floor. The marks fade over 5 seconds, or 7 after an ultimate.",
 			"Graphics: Towers now show damage. They crack and throw sparks at half health, and burn and lean when nearly destroyed.",
 			"Graphics: Ice now crusts over a Voyager frozen by Rime, Comet or Oort, and frosts the legs of one they slow. A burning Voyager chars, glows and has real flames rising off it, then smolders for a moment.",
+			"Graphics: Brush parts as you walk through it, The Spire's snow keeps footprints for a few seconds, and crews, cranes and ships are at work outside every base. Turn it off with Map Atmosphere in Settings.",
 			"Minions: Later waves now wear heavier plating and carry bigger weapons, from 10:00 and again from 20:00 (7:00 and 13:00 on The Spire). Super minions have a look of their own. Only the look changes, not their strength.",
 			"Accretor: Dense packs up to 6 debris pieces you carry into your plating: 12 / 14 / 16 / 18 Kinetic Resist and Energy Resist for 3 s, plus 5 more for each piece. Packed pieces are used up and their shield ends.",
 			"Accretor: Core Collapse drags in every debris piece within 8 m too. Each bursts on arrival for 25 / 40 / 55 (+1% max health) kinetic damage to enemies within 2 m of you, up to 6 pieces.",
