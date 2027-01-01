@@ -48,13 +48,13 @@ static func on_event(ev: Dictionary) -> void:
 		rig.impact_at = rig.clock
 		rig.kick(Vector2(way.x, -way.z).normalized() * KICK * rig.zoom)
 		if _own_pose_holds(me):
-			me.model.hold(HOLD)
+			me.model.freeze(HOLD)
 	elif rig.clock - rig.impact_at <= GATHER:
 		rig.grow_kick(GROW)
 	else:
 		return
 	if target.model != null and target.model.cast_pulse <= 0.0:
-		target.model.hold(HOLD)
+		target.model.freeze(HOLD)
 
 
 ## Whether recipe key `st` is an ultimate: "keel:R", "sharkbite:CR", "solstice:R/night".

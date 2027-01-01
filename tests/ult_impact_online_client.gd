@@ -85,7 +85,7 @@ func _run() -> void:
 	var aim := rig._ground_at(m) - rig.looking_at()
 	_check(me.cast("R", foe[0].global_position), "R cast")
 	_check(await _until(func() -> bool: return rig.impact_at > -INF, 5.0), "the server's hit kicks the camera")
-	_check(foe[0].model._held > 0.0 or foe[0].model._owed > 0.0 or foe[0].is_winding_up() or foe[0].model.cast_pulse > 0.0, "the enemy's body holds")
+	_check(foe[0].model._freeze_left > 0.0 or foe[0].model._freeze_owed > 0.0 or foe[0].is_winding_up() or foe[0].model.cast_pulse > 0.0, "the enemy's body holds")
 	me.order_move(me.global_position + Vector3(0, 0, -6))
 	var from := me.global_position
 	var most := 0.0

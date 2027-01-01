@@ -1,6 +1,6 @@
 extends Node3D
 ## Headless test for the camera kick and the held bodies when your ultimate
-## hits (UltImpact, CameraRig.kick, ChampionModel.hold). Run from the project
+## hits (UltImpact, CameraRig.kick, ChampionModel.freeze). Run from the project
 ## folder (about 40 s):
 ##   godot --headless --path . --fixed-fps 30 res://tests/ult_impact_smoke.tscn
 ## 1. The camera: a kick moves the picture, never where the mouse aims, and
@@ -88,7 +88,7 @@ func _test_camera() -> void:
 func _test_hold() -> void:
 	print("\n== A held body")
 	var m := ChampionModel.new()
-	m.hold(0.07)
+	m.freeze(0.07)
 	var got := 0.0
 	var real := 0.0
 	var fastest := 0.0
@@ -99,10 +99,10 @@ func _test_hold() -> void:
 		got += d
 		real += DT
 		fastest = maxf(fastest, d / DT)
-	_check(absf(got - real) < 0.0001 and fastest <= 1.0 + ChampionModel.CATCH_UP + 0.001, "it catches up fully, at most %.1f times as fast" % fastest)
-	m.hold(0.07)
+	_check(absf(got - real) < 0.0001 and fastest <= 1.0 + ChampionModel.FREEZE_CATCH_UP + 0.001, "it catches up fully, at most %.1f times as fast" % fastest)
+	m.freeze(0.07)
 	_check(m.paced(DT, true) == DT and m.paced(DT) == DT, "acting ends it at once")
-	m.hold(0.07)
+	m.freeze(0.07)
 	m.on_cast("skillshot")
 	_check(m.paced(DT) == DT, "so does a new cast")
 	m.free()
@@ -158,9 +158,9 @@ func _test_rules() -> void:
 
 	_gives(ev)
 	var one := _rig._kick.length()
-	second.model.hold(0.0)
+	second.model.freeze(0.0)
 	UltImpact.on_event(ev.merged({"unit": second}, true))
-	_check(_rig._kick.length() > one and second.model._held > 0.0, "a second Voyager in the same hit makes it bigger and holds too")
+	_check(_rig._kick.length() > one and second.model._freeze_left > 0.0, "a second Voyager in the same hit makes it bigger and holds too")
 	_rig.clock += 0.5
 	_rig._kick_t = 0.1
 	UltImpact.on_event(ev)
@@ -170,20 +170,20 @@ func _test_rules() -> void:
 	UltImpact.on_event(ev)
 	_check(_rig._kick_t == 0.0, "a new cast does")
 
-	foe.model.hold(0.0)
+	foe.model.freeze(0.0)
 	foe.model.cast_pulse = 0.5
 	_gives(ev)
-	_check(foe.model._held <= 0.0, "a body that is casting doesn't hold")
+	_check(foe.model._freeze_left <= 0.0, "a body that is casting doesn't hold")
 	foe.model.cast_pulse = 0.0
-	me.model.hold(0.0)
+	me.model.freeze(0.0)
 	me.model.cast_key = "R"
 	me.model.cast_pulse = 0.8
 	me.model.gait_speed = 3.0
 	_gives(ev)
-	_check(me.model._held <= 0.0, "my own walk doesn't hitch")
+	_check(me.model._freeze_left <= 0.0, "my own walk doesn't hitch")
 	me.model.gait_speed = 0.0
 	_gives(ev)
-	_check(me.model._held > 0.0, "my own ultimate pose holds")
+	_check(me.model._freeze_left > 0.0, "my own ultimate pose holds")
 	var hp := foe.hp
 	me.order_move(Vector3(-8, 0, 0))
 	var from := me.global_position
