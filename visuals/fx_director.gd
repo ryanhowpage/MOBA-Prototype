@@ -597,6 +597,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 						arrival.pz = land.z
 						kit.acted(arrival, caster, root, rec)
 		return
+	UltImpact.on_event(ev)
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
 	if ev.get("e", "") in FxCatalog.CALLDOWNS:

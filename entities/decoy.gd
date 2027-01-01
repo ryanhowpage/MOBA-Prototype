@@ -236,7 +236,7 @@ func _process(delta: float) -> void:
 		_model_last_pos = pos
 		if SkinKit.match_form(self):
 			_show_as_copy()
-		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
+		model.update_state(model.paced(delta), speed, maxf(move_speed, 3.0), false, is_stunned())
 
 
 ## Breaking it: gone at once, with a shimmer, and no reward (no unit_died).

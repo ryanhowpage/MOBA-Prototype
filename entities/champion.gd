@@ -1255,6 +1255,7 @@ func _update_model(delta: float) -> void:
 			model.cast_key = ""
 			model.on_cast("dash")
 	_model_was_dashing = dashing
+	delta = model.paced(delta, winding or dashing)
 	if SkinKit.grow(self):
 		_xray_checked = false
 	if model.acts_recall:
