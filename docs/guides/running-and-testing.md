@@ -20,7 +20,7 @@ The second PC plays random-roster 5v5 matches on the newest DEV build around the
 
 ## Run it
 
-1. Install **Godot 4.7 or newer** (the standard build, not .NET): https://godotengine.org/download
+1. Install **Godot 4.8 or newer** (the standard build, not .NET): https://godotengine.org/download
 2. Open Godot, click **Import**, and select `project.godot` in this folder.
 3. Press **F5** (or the Play button, top right).
 

@@ -33,7 +33,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GODOT_VERSION: "4.7.1"
+  GODOT_VERSION: "4.8"
   INSTANCE: main
 
 jobs:

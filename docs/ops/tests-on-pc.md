@@ -26,7 +26,7 @@ variable `TESTS_ON_PC` is `true`.
    `node.exe` on the first line of `.path`, followed by `;`:
 
    ```
-   RELAY_GODOT=<full path of Godot_v4.7.1-stable_win64_console.exe>
+   RELAY_GODOT=<full path of Godot_v4.8-stable_win64_console.exe>
    ```
 
 5. Start it with `run.cmd`. It takes jobs only while that window is open.

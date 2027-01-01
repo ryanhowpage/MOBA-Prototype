@@ -17,6 +17,7 @@ dest_files=["res://.godot/imported/mote_sheet.png-deb7f1560f4d31ff9373a4dc8787e6
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

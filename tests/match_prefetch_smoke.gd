@@ -36,7 +36,8 @@ func _ready() -> void:
 	check(same, "a map grade worked out ahead is the same table")
 	var plates: Image = preload("res://tools/surface_art_bake/surface_art.gd").plates()
 	plates.generate_mipmaps()
-	check(ArtDirection.detail_texture().get_image().get_data() == plates.get_data(), "the hull surface drawn ahead is the same image")
+	# Godot 4.8 rounds colors to bytes where 4.7 cut them off, and the picture was drawn on 4.7: one shade of 255 is the same.
+	check(_most_apart(ArtDirection.detail_texture().get_image().get_data(), plates.get_data()) <= 1, "the hull surface drawn ahead is the same image")
 	var kit := FxKit.of("keel:Q")
 	check(kit != null and kit.shader != null, "a kit read ahead loads as usual")
 	MatchPrefetch.collect()
@@ -75,3 +76,13 @@ func _layers(tex: ImageTexture3D) -> Array:
 
 func _surface(mesh: ArrayMesh) -> Dictionary:
 	return RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+
+
+## The largest difference between two pictures' bytes; 255 when their sizes differ.
+func _most_apart(a: PackedByteArray, b: PackedByteArray) -> int:
+	if a.size() != b.size():
+		return 255
+	var most := 0
+	for i in a.size():
+		most = maxi(most, absi(a[i] - b[i]))
+	return most
