@@ -25,6 +25,7 @@ var _top: TopBar
 var _portraits: AllyPortraits
 var _arrows: OffscreenArrows
 var _panel: ChampionPanel
+var _console: MatchConsole
 ## Ground preview of the ability whose icon is hovered (see ChampionPanel.hovered_ability).
 var _range_preview: AbilityRangePreview = null
 var _minimap: Minimap
@@ -135,10 +136,12 @@ const FEED_CENTER_Y := 0.3
 ## go below it. Whoever sets it calls _place_feed when it changes size.
 var top_card: Control
 ## Talent and stat pickers sit above the item grid (bottom left).
-const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
+const PICKER_BOTTOM := MatchConsole.BODY.y + 9.0
+## Space between the bond chips and the console under them.
+const BOND_GAP := 6.0
 ## The open shop ends above the item grid and the Quick Buy bar on top of it:
 ## the bar hides when the shop touches it.
-const SHOP_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 6.0 + QuickBuyBar.HEIGHT + 2.0
+const SHOP_BOTTOM := MatchConsole.BODY.y + 4.0 + QuickBuyBar.HEIGHT + 2.0
 
 
 func _ready() -> void:
@@ -157,11 +160,13 @@ func _ready() -> void:
 		_place_minimap()
 		_place_feed())
 
+	# The metal under the panel, the items and the minimap; _place_minimap
+	# places all four.
+	_console = MatchConsole.new()
+	add_child(_console)
 	_panel = ChampionPanel.new()
 	_panel.champ = champ
 	add_child(_panel)
-	var pw := ChampionPanel.PANEL_SIZE.x / 2.0
-	_anchor(_panel, 0.5, 1.0, 0.5, 1.0, -pw, -8 - ChampionPanel.PANEL_SIZE.y, pw, -8)
 
 	# Talent choice, bottom left (clear of the panel at 1280 x 720). Both
 	# pickers grow up from their bottom edge to fit their cards.
@@ -177,14 +182,10 @@ func _ready() -> void:
 		picker.resized.connect(_fit_choices.bind(picker))
 	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM, 16 + TalentPicker.WIDTH, -PICKER_BOTTOM)
 
-	# Items: a 3 x 2 grid (plus the ward slot) right beside the ability panel,
-	# on its left, bottom-aligned with it, so items sit next to the abilities
-	# instead of floating over the play area.
+	# Items: a 3 x 2 grid (plus the ward slot) in the console, left of the stats.
 	_items = InventoryBar.new()
 	_items.champ = champ
 	add_child(_items)
-	var grid := InventoryBar.GRID_SIZE
-	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y, -pw - 8, -8)
 
 	_recall = ProgressBar.new()
 	_recall.max_value = Champion.recall_time()
@@ -244,7 +245,7 @@ func _ready() -> void:
 		add_child(_river_current)
 		_anchor(_river_current, 0.5, 1.0, 0.5, 1.0, -160, -153, 160, -127)
 	# Reserve the full bar height even if the window starts small and grows.
-	var bond_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 4.0
+	var bond_bottom := -ChampionPanel.PANEL_SIZE.y - BOND_GAP
 	var bond_top := bond_bottom - BondBar.BondChip.H
 	# Online the server runs the team systems on every map but The Spire.
 	if Game.team_systems != null or (online and Game.map_id != MatchSetup.MAP_SPIRE):
@@ -368,7 +369,7 @@ func _ready() -> void:
 	_chat = ChatBox.new()
 	_chat.my_name = _my_chat_name()
 	add_child(_chat)
-	var chat_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 12.0 - QuickBuyBar.HEIGHT
+	var chat_bottom := -MatchConsole.BODY.y - 12.0 - QuickBuyBar.HEIGHT
 	_anchor(_chat, 0.0, 1.0, 0.0, 1.0, 16, chat_bottom - CHAT_HEIGHT, 16 + ChatBox.WIDTH, chat_bottom)
 	_chat.send.connect(_on_chat_send)
 
@@ -677,23 +678,25 @@ func _place_minimap() -> void:
 	var want := base * (Display.minimap_scale / 100.0)
 	var screen := get_viewport().get_visible_rect().size
 	var left := Display.minimap_side == "left"
-	# Keep the usual centered bar while it fits. Reserve the map's corner
-	# before shrinking the panel and inventory together on narrow screens.
+	# The abilities keep their usual place near the middle while that fits.
+	# Reserve the map's corner before shrinking the body on narrow screens.
 	if want.x > screen.x * 0.25:
 		want *= screen.x * 0.25 / want.x
-	var panel := ChampionPanel.PANEL_SIZE
-	var grid := InventoryBar.GRID_SIZE
-	var start := 24.0 + want.x if left else 8.0
-	var end := screen.x - (8.0 if left else 24.0 + want.x)
-	var fit := clampf((end - start) / (grid.x + 8.0 + panel.x), 0.01, 1.0)
-	var panel_x := clampf((screen.x - panel.x * fit) * 0.5, start + (grid.x + 8.0) * fit, end - panel.x * fit)
-	var inventory_x := panel_x - (grid.x + 8.0) * fit
-	_place_bottom(_panel, panel, panel_x - screen.x * 0.5, fit)
-	_place_bottom(_items, grid, inventory_x - screen.x * 0.5, fit)
+	var dock := want.x + MatchConsole.MAP_FRAME + MatchConsole.MAP_EDGE + MatchConsole.DOCK_GAP
+	var start := dock if left else MatchConsole.SIDE_GAP
+	var end := screen.x - (MatchConsole.SIDE_GAP if left else dock)
+	var fit := clampf((end - start) / MatchConsole.BODY.x, 0.01, 1.0)
+	var body := MatchConsole.BODY * fit
+	var x := clampf(screen.x * 0.5 - MatchConsole.MIDDLE * fit, start, end - body.x)
+	_place_bottom(_panel, ChampionPanel.PANEL_SIZE, MatchConsole.PANEL_AT, x - screen.x * 0.5, fit)
+	_place_bottom(_items, InventoryBar.GRID_SIZE, MatchConsole.ITEMS_AT, x - screen.x * 0.5, fit)
+	var edge := MatchConsole.MAP_EDGE
 	if left:
-		_anchor(_minimap, 0.0, 1.0, 0.0, 1.0, 16, -16 - want.y, 16 + want.x, -16)
+		_anchor(_minimap, 0.0, 1.0, 0.0, 1.0, edge, -edge - want.y, edge + want.x, -edge)
 	else:
-		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -16 - want.x, -16 - want.y, -16, -16)
+		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -edge - want.x, -edge - want.y, -edge, -edge)
+	_console.place(Rect2(Vector2(x, screen.y - body.y), body),
+		Rect2(Vector2(edge if left else screen.x - edge - want.x, screen.y - edge - want.y), want), left)
 	_place_portraits()
 	_fit_choices(_talents)
 	_fit_choices(_stat_points)
@@ -706,11 +709,11 @@ func _fit_choices(picker: Control) -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var top := TopBar.bar_size().y + 8.0
 	var x := 16.0
-	var bottom := 18.0 + InventoryBar.GRID_SIZE.y * _items.scale.y
+	var bottom := MatchConsole.BODY.y * _items.scale.y + 9.0
 	if Display.minimap_side == "left":
-		var above := -_minimap.offset_top + 8.0
+		var above := -_minimap.offset_top + MatchConsole.MAP_FRAME + 8.0
 		if Display.portrait_place == "minimap":
-			above += 6.0 + AllyPortraits.SIZE.y
+			above += 4.0 + AllyPortraits.SIZE.y
 		if screen.y - above - top >= picker.size.y:
 			bottom = maxf(bottom, above)
 		else:
@@ -737,8 +740,11 @@ func _sync_ordnance() -> void:
 			and not (_stat_points.visible and bar.intersects(_stat_points.get_global_rect()))
 
 
-func _place_bottom(c: Control, base: Vector2, x: float, fit: float) -> void:
-	var y := -8.0 - base.y * fit
+## Places `c` (`base` at full scale) at `at` in the console's body, whose left
+## edge is `x` from the middle of the screen.
+func _place_bottom(c: Control, base: Vector2, at: Vector2, x: float, fit: float) -> void:
+	x += at.x * fit
+	var y := (at.y - MatchConsole.BODY.y) * fit
 	c.scale = Vector2.ONE * fit
 	_anchor(c, 0.5, 1.0, 0.5, 1.0, x, y, x + base.x, y + base.y)
 
@@ -767,11 +773,11 @@ func _place_portraits() -> void:
 			_anchor(_portraits, 1.0, 0.5, 1.0, 0.5, -12 - v.x, -v.y / 2.0 - 24, -12, v.y / 2.0 - 24)
 		_:
 			var s := AllyPortraits.SIZE
-			var top := _minimap.offset_top if _minimap != null else -262.0
+			var bottom := _minimap.offset_top - MatchConsole.MAP_FRAME - 4.0
 			if Display.minimap_side == "left":
-				_anchor(_portraits, 0.0, 1.0, 0.0, 1.0, 16, top - 6 - s.y, 16 + s.x, top - 6)
+				_anchor(_portraits, 0.0, 1.0, 0.0, 1.0, 6, bottom - s.y, 6 + s.x, bottom)
 			else:
-				_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
+				_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -6 - s.x, bottom - s.y, -6, bottom)
 
 
 ## Half the width of the announcements under the score bar: FEED_WIDE, or less
@@ -802,7 +808,7 @@ func _place_feed() -> void:
 		_objectives.scale = Vector2.ONE
 	if _respawn_stack_active:
 		_respawn_stack_active = false
-		var bond_y := screen.y - 12.0 - ChampionPanel.PANEL_SIZE.y - BondBar.BondChip.H
+		var bond_y := screen.y - BOND_GAP - ChampionPanel.PANEL_SIZE.y - BondBar.BondChip.H
 		_bonds.position.y = bond_y
 		if _relic_picker != null:
 			_relic_picker.scale = Vector2.ONE
@@ -1184,7 +1190,7 @@ func _fit_shop() -> void:
 			cols -= 1
 	_shop.set_columns(cols)
 	var top := TopBar.bar_size().y + 4.0
-	var bottom := minf(-SHOP_BOTTOM, _minimap.offset_top)
+	var bottom := minf(-SHOP_BOTTOM, _minimap.offset_top - MatchConsole.MAP_FRAME - 1.0)
 	var room := screen.y + bottom - top
 	var height := clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
 	if _shop_height > 0.0:
@@ -1200,7 +1206,7 @@ func _fit_shop() -> void:
 	_shop.scale = Vector2.ONE * minf(1.0, minf(width_scale, height_scale))
 	var grid := InventoryBar.GRID_SIZE
 	var left := maxf(0.0, screen.x / 2.0 + _items.offset_left)
-	var bar_bottom := minf(_items.offset_top, _panel.offset_top) - 6.0
+	var bar_bottom := -MatchConsole.BODY.y * _items.scale.y - 4.0
 	_quick_buy.scale = _items.scale
 	_quick_buy.pivot_offset.y = QuickBuyBar.HEIGHT
 	_anchor(_quick_buy, 0.0, 1.0, 0.0, 1.0, left, bar_bottom - QuickBuyBar.HEIGHT, left + grid.x, bar_bottom)
