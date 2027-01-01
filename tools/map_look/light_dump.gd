@@ -39,6 +39,8 @@ func _ready() -> void:
 		(u as Node3D).visible = false
 	for a in find_children("*", "MapAtmosphere", true, false):
 		(a as Node3D).visible = false  # Its shafts and dust move.
+	for b in find_children("*", "BaseLife", true, false):
+		(b as Node3D).visible = false  # So do its ships and cranes.
 	_shapes(out + "/%s.tris" % map)
 	var view := SubViewport.new()
 	view.size = Vector2i(SIZE, SIZE)

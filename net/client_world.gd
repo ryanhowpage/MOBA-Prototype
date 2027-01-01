@@ -2691,6 +2691,8 @@ func _clear_effects() -> void:
 	for n in get_children():
 		if n is LastSeen:
 			n.forget()
+		elif n is BrushSway or n is SnowPrints:
+			n.clear()
 		if not n is Node3D or n is Camera3D or n is Unit or n is Jammer or _stage.has(n.get_instance_id()):
 			continue
 		if n is TowerRuin:

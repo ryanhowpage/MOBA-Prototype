@@ -411,6 +411,11 @@ func _build_map(size: int, systems := true, map := "") -> void:
 		THREE_LANE.river_width * 0.5 if Game.map_id == MatchSetup.MAP_PRIME else 0.0)
 	MapSkin.apply(self, AccountProgress.worn_style("map"))
 	FxLights.mark_ground(self)
+	# Yards and passing ships outside the bases, brush that parts and snow that
+	# keeps footprints (presentation only).
+	BaseLife.attach(self, Game.map_id, map_info)
+	BrushSway.attach(self)
+	SnowPrints.attach(self)
 
 
 func _team_size() -> int:
