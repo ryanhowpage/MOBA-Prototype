@@ -44,7 +44,7 @@ const TABS := ["Abilities", "Talents", "Bonds", "Stats"]
 const PARTS := ["Owned", "Free", "Unowned"]
 const PART_OF := {"owned": "Owned", "rotation": "Free", "new": "Free", "locked": "Unowned"}
 ## Pages at least this tall get the bigger name, icons and skins.
-const ROOMY_FROM := 720.0
+const ROOMY_FROM := 770.0
 const NAME_SIZE := 72
 const NAME_SIZE_SMALL := 48
 ## From this width on the filter bar and the drawer have room for big words.
@@ -1301,6 +1301,7 @@ func _on_open() -> void:
 ## Puts a look on the model without wearing it yet.
 func look_at_skin(skin: String) -> void:
 	_chosen = true
+	_say("")  # in a small window it stands where this skin's text goes
 	_look = skin
 	_asked_look = false
 	_show_look()
