@@ -84,10 +84,10 @@ func _run() -> void:
 ## The logo, every visible button and label in the menu column, and the version line.
 func _watched(menu: MainMenu) -> Array:
 	var out: Array = []
-	for c in menu._menu_center.find_children("*", "", true, false):
+	for c in menu._menu_center.find_children("*", "", true, false) + menu._bar.find_children("*", "", true, false):
 		if (c is Button or c is Label or c is TextureRect) and (c as Control).is_visible_in_tree():
 			out.append(c)
-	var ver := menu.get_node_or_null("VersionLabel")
+	var ver := menu._version
 	if ver != null:
 		out.append(ver)
 	return out

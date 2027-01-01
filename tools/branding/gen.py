@@ -226,7 +226,7 @@ def main():
 
     gd = ROOT / "ui/relay_logo.gd"
     src = gd.read_text()
-    for name, art in (("STACKED_SVG", stacked()), ("MARK_SVG", mark())):
+    for name, art in (("STACKED_SVG", stacked()), ("ROW_SVG", horizontal()), ("MARK_SVG", mark())):
         src, n = re.subn(rf'const {name} := """.*?"""', lambda _: f'const {name} := """{art}"""', src, flags=re.S)
         assert n == 1, name
     gd.write_text(src)
