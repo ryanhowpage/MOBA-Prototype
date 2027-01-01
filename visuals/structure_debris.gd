@@ -224,6 +224,12 @@ func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) ->
 	var a := rng.randf() * TAU
 	_tilt_axis = Vector3(cos(a), 0.0, sin(a))
 	_tilt_max = deg_to_rad(rng.randf_range(8.0, 16.0))
+	# A burning tower goes on burning as it sinks, over the side it leans to.
+	var damage := TowerDamage.of(u)
+	if damage != null:
+		damage.burn_on(_shell)
+		if damage.lean_axis() != Vector3.ZERO:
+			_tilt_axis = damage.lean_axis()
 
 	_ensure_shared()
 	var n_fly: int = {"tower": 16, "gate": 18, "core": 24}[kind]
