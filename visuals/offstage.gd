@@ -67,6 +67,7 @@ func _exit_tree() -> void:
 		if is_instance_valid(m):
 			m.unpark()
 	parked.clear()
+	StatusFx._skipped.clear()
 
 
 static func ground(at: Vector3) -> Vector2:
@@ -105,6 +106,7 @@ func _process(delta: float) -> void:
 	_frame = Engine.get_process_frames()
 	_find_view()
 	_fetch_parked()
+	StatusFx.look_again()
 	var on := enabled and _on
 	if _until_look > 0.0 and on == _looked_on and _looked_at.encloses(_view):
 		return

@@ -1167,6 +1167,10 @@ func _test_statuses() -> void:
 	_status_koi = PrismKoiCamp.new()
 	_place(u, Vector3(-4, 0, -4))
 	u.set_process(false)
+	# Not left hidden by the fog, where signs are looked at less often.
+	u.visible = true
+	pet.set_process(false)
+	pet.visible = true
 	_status_koi.position = Vector3(-45, 0, -45)
 	_status_koi.owner_team = u.team
 	var had_koi := Game.map_info.has("koi")

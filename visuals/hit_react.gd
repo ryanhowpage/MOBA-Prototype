@@ -117,6 +117,9 @@ func watch(u: Unit, m: ChampionModel, delta: float) -> void:
 	if held and not _was_held:
 		_since_held = 0.0
 	_was_held = held
+	# Nothing plays and no hit is fresh enough to start anything: most frames.
+	if _since_hit > TOGETHER and not active():
+		return
 	var busy := _busy(u, m)
 	advance(delta, busy)
 	if busy:

@@ -202,13 +202,19 @@ static func play(m: ChampionModel, w: MoveWeight) -> void:
 			carry = 0.16
 			sink = 0.04
 
-	var launch := _beat(start, 0.075, 0.3) * w.start_speed
-	var catch := _beat(stop, 0.075, 0.32) * w.stop_speed
-	var coast := _beat(stop, 0.115, 0.36) * w.stop_speed
-	if style == SERVO:
-		# Lock the base first, then the upper assembly.
-		catch = _beat(stop, 0.055, 0.18) * w.stop_speed
-		coast = (0.65 * _beat(stop, 0.06, 0.19) + 0.45 * _beat(stop, 0.18, 0.29)) * w.stop_speed
+	# Each beat is 0 once it has ended, so a steady walk works none of them out.
+	# One that ends later than these also needs a longer MoveWeight.SETTLED.
+	var launch := _beat(start, 0.075, 0.3) * w.start_speed if start < 0.3 else 0.0
+	var catch := 0.0
+	var coast := 0.0
+	if stop < 0.36:
+		if style == SERVO:
+			# Lock the base first, then the upper assembly.
+			catch = _beat(stop, 0.055, 0.18) * w.stop_speed
+			coast = (0.65 * _beat(stop, 0.06, 0.19) + 0.45 * _beat(stop, 0.18, 0.29)) * w.stop_speed
+		else:
+			catch = _beat(stop, 0.075, 0.32) * w.stop_speed
+			coast = _beat(stop, 0.115, 0.36) * w.stop_speed
 	# Let the feet turn under the body before committing to the bank.
 	force /= 1.0 + 0.4 * w.lag * w.lag
 	var side := w.push.x

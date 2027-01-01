@@ -124,10 +124,16 @@ func _process(delta: float) -> void:
 		_look()
 	for id: int in _walkers.keys():
 		var w: Walker = _walkers[id]
-		if not is_instance_valid(w.unit) or not _walks(w.unit):
+		if not is_instance_valid(w.unit) or not is_instance_valid(w.unit.model):
 			_walkers.erase(id)
 			continue
-		_follow(w)
+		# Between two steps there is nothing to lay, and nothing to ask.
+		if _step_of(w.unit.model) == w.step and w.unit.model.voyager_id != "rover":
+			continue
+		if _walks(w.unit):
+			_follow(w)
+		else:
+			_walkers.erase(id)
 	if visible:
 		_now += delta
 		_mat.set_shader_parameter("now", _now)
