@@ -145,7 +145,7 @@ func _ready() -> void:
 	counter.toggled.connect(Display.set_perf_counter)
 	Display.perf_counter_changed.connect(counter.set_pressed_no_signal)
 	var counter_hint := func() -> void:
-		counter.tooltip_text = "A small, faint line in the bottom-left corner of a match. The ping shows in online matches. Key: %s" % Keybinds.labels("toggle_perf_counter")
+		counter.tooltip_text = "A small, faint line in the bottom corner that the minimap isn't in. The ping shows in online matches. Key: %s" % Keybinds.labels("toggle_perf_counter")
 	counter_hint.call()
 	counter.mouse_entered.connect(counter_hint)
 	_toggle_row(video, counter)

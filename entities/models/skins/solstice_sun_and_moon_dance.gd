@@ -96,7 +96,7 @@ func _pose(delta: float) -> void:
 func _wrist(arm: Node3D, grip: Node3D, angle: Vector3, w: float) -> void:
 	var side := -1.0 if grip == _sun_grip else 1.0
 	var rest := Basis.from_euler(Vector3(-0.6, 0, side * 0.35)).inverse() * Basis.from_euler(Vector3(-0.35, side * 0.2, -side * 0.62))
-	grip.basis = rest.slerp(arm.basis.inverse() * Basis.from_euler(angle), w)
+	grip.basis = rest.slerp((arm.basis.inverse() * Basis.from_euler(angle)).orthonormalized(), w)
 
 
 func _cloth(t: float, air: float, sweep: float, bell: float) -> void:
@@ -153,7 +153,8 @@ func _recall_pose(w: float) -> void:
 		var arc := Vector3(-1.4 + 1.12 * sweep, 0, side * (0.76 + 0.26 * sin(3.2 * t) - 0.4 * round_in))
 		_arm(arm, arc.lerp(Vector3(-2.02, 0, -side * 0.56), cross_fans), w)
 		var face := Vector3(-0.62, side * 0.17, -side * (0.82 + 0.55 * sweep))
-		grip.basis = grip.basis.slerp(arm.basis.inverse() * Basis.from_euler(face.lerp(Vector3(-0.61, 0, side * 0.66), cross_fans)), w)
+		var target := arm.basis.inverse() * Basis.from_euler(face.lerp(Vector3(-0.61, 0, side * 0.66), cross_fans))
+		grip.basis = grip.basis.slerp(target.orthonormalized(), w)
 		_open(fan, lerpf(fan[0].rotation.z / deg_to_rad(60.0), 1.0 - shut, w))
 		var a := rise * TAU
 		var radius := 0.105 + 0.23 * sin(PI * rise)
