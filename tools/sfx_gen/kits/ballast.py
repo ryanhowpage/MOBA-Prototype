@@ -32,7 +32,17 @@ def attack(r):
 
 @sound("champions/ballast_q")
 def heave(r):
-    # Shoves off at 0.08 s, straps creaking, the load sliding forward behind his head.
+    # Heaved overhead by 0.075 s, thrown by 0.13 s: a crate turns over twice in the air with its load knocking inside.
+    lift = mix(strap(r, 0.16, 120), hoist(r, 0.12, 70) * 0.6)
+    throw = mix(thump(0.35, 145, 44, 0.1) * 1.1, strike(r, "plate", 165, 0.4, 0.6, 0.45) * 0.6, gas(r, 0.2, 1500, 0.8, [(0, 1), (0.2, 0)]) * 0.3)
+    turn = mix(*[at(whoosh(r, 0.16, 260, 1500, 0.5, 1.2, 0.4), 0.14 + 0.13 * i) * (1.1 - 0.25 * i) for i in range(2)])
+    inside = scatter(r, 0.3, 34, lambda q: strike(q, "wood", q.uniform(220, 640), 0.09, 0.5, 0.8), [(0, 0.6), (0.3, 0.9)], 0.6) * 0.5
+    return room(r, mix(lift, at(throw, 0.1), turn, at(inside, 0.14), at(box(r, 96, 0.4, 0.4, 0.4), 0.1) * 0.35), "deck")
+
+
+@sound("champions/ballast_haul")
+def haul(r):
+    # Hauls himself over to the crate: shoves off at 0.05 s, straps creaking, the load sliding forward behind his head.
     shove = mix(thump(0.35, 130, 45, 0.1), strike(r, "plate", 150, 0.4, 0.6, 0.4) * 0.6, gas(r, 0.25, 1500, 0.8, [(0, 1), (0.25, 0)]) * 0.35)
     slide = scatter(r, 0.35, 45, lambda q: strike(q, "wood", q.uniform(240, 600), 0.08, 0.5, 0.8), [(0, 0.3), (0.3, 1), (0.35, 0.4)], 0.5) * 0.45
     return room(r, mix(strap(r, 0.3, 70), at(shove, 0.05), at(slide, 0.08), at(box(r, 78, 0.6, 0.6, 0.5), 0.12) * 0.55, whoosh(r, 0.46, 100, 520, 0.75, 0.8, 0.9)), "deck")
@@ -73,19 +83,25 @@ def dead_weight(r):
     return room(r, mix(hoist(r, 0.09, 70) * 0.7, strap(r, 0.12, 90) * 0.6, at(box(r, 60, 1.2, 0.8), 0.085), iron, press, at(creak, 0.35)), "deck")
 
 
+@sound("champions/ballast_pickup", "soft")
+def pickup(r):
+    # The crate swings back up onto his back and the ratchet takes it.
+    return room(r, mix(hoist(r, 0.2, 60) * 0.9, at(box(r, 118, 0.4, 0.5, 0.4), 0.14) * 0.8, at(strap(r, 0.18, 120), 0.12), at(strike(r, "steel", 900, 0.15, 0.7, 0.2), 0.26) * 0.4), "deck")
+
+
 @sound("champions/ballast_r", "ult")
 def jettison(r):
-    # Heaved overhead by 0.075 s, thrown by 0.15 s: the box groans, then tumbles away ahead of him.
-    lift = mix(strap(r, 0.16, 120), hoist(r, 0.12, 70) * 0.6, gas(r, 0.14, 1700, 0.8) * 0.3)
-    throw = mix(thump(0.4, 145, 40, 0.13) * 1.2, strike(r, "plate", 140, 0.6, 0.6, 0.6) * 0.7)
-    turn = mix(*[at(whoosh(r, 0.17, 240, 1500, 0.5, 1.2, 0.4), 0.14 + 0.15 * i) * (1.3 - 0.2 * i) for i in range(4)])
-    inside = scatter(r, 0.6, 34, lambda q: strike(q, "wood", q.uniform(200, 620), 0.1, 0.5, 0.8), [(0, 0.6), (0.6, 0.9)], 0.6) * 0.55
-    return room(r, mix(lift, at(box(r, 74, 0.7, 0.3, 0.5), 0.02) * 0.5, at(throw, 0.12) * 0.55, turn * 1.3, at(inside, 0.15) * 1.5, at(groan(r, 0.6, glide(0.6, 85, 48), 0.8, None, (260, 590, 1250)), 0.12) * 0.5), "hangar", 0.18)
+    # A fist on the release at 0.05 s, then every load lamp blinks three times, each quicker than the last, until 0.6 s.
+    lever = mix(strike(r, "iron", 150, 0.5, 0.7, 0.4), thump(0.35, 135, 45, 0.1), smack(r, 0.04, 500, 5000, 0.008) * 0.5)
+    lamp = lambda f: mix(tone(glide(0.09, f, f * 0.97)), 0.5 * tone(glide(0.09, f * 1.5, f * 1.46))) * bell(0.09, 0.2, 1.0)
+    blinks = mix(*[at(mix(lamp(420 + 60 * i), strike(r, "steel", 700, 0.06, 0.6, 0.1) * 0.3), t) * (0.6 + 0.15 * i) for i, t in enumerate([0.12, 0.33, 0.48])])
+    seams = groan(r, 0.5, glide(0.5, 48, 105), 0.9, [(0, 0.2), (0.5, 1)], (240, 560, 1200)) * 0.8
+    return room(r, mix(at(lever, 0.04), at(gas(r, 0.45, 1300, 0.8, [(0, 0.3), (0.45, 1)]), 0.12) * 0.35, blinks, at(seams, 0.1)), "hangar", 0.18)
 
 
 @sound("champions/ballast_r_land", "ult_land")
 def jettison_land(r):
-    # Forty feet of container stops dead and bursts: walls, doors, and crates bouncing out for a second.
+    # The crates burst: walls, doors, and what was in them bouncing out for a second.
     burst = mix(boom(r, 1.4, 112, 27, 0.36) * 1.25, box(r, 48, 2.0, 1.0, 1.4) * 1.2, smack(r, 0.12, 250, 5000, 0.024), at(groan(r, 0.5, glide(0.5, 130, 55), 1.0, [(0, 1), (0.5, 0)], (420, 930, 1800)), 0.03) * 0.6)
     crate = lambda: mix(strike(r, "wood", r.uniform(150, 270), 0.2, 0.7, 2.0), thump(0.15, 140, 70, 0.04) * 0.8, scatter(r, 0.1, 80, lambda q: strike(q, "wood", q.uniform(500, 1300), 0.04, 0.8, 0.7), None, 0.5) * 0.5)
     crates = mix(*[at(crate(), 0.28 + 0.13 * i + r.uniform(0, 0.06)) * (0.8 - 0.08 * i) for i in range(7)])

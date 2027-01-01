@@ -495,19 +495,12 @@ static func reach_ring(u, reach: float, delay: float, light := CYAN) -> void:
 	_done()
 
 
-## A light camera shake (Midnight's strike, for the caster only).
+## A light camera shake (Midnight's strike for its caster, big strikes nearby),
+## unless Settings > Camera > Screen Impact is off.
 static func shake(strength: float, secs: float) -> void:
-	var cam: Camera3D = Game.camera if is_instance_valid(Game.camera) else null
-	if cam == null:
-		return
-	var tw := cam.create_tween()
-	var steps := 6
-	for i in steps:
-		var f := 1.0 - float(i) / steps
-		tw.tween_property(cam, "h_offset", randf_range(-1.0, 1.0) * strength * f, secs / steps)
-		tw.parallel().tween_property(cam, "v_offset", randf_range(-1.0, 1.0) * strength * f, secs / steps)
-	tw.tween_property(cam, "h_offset", 0.0, 0.05)
-	tw.parallel().tween_property(cam, "v_offset", 0.0, 0.05)
+	var rig := Game.camera as CameraRig if is_instance_valid(Game.camera) else null
+	if rig != null and Display.camera_option("screen_impact"):
+		rig.shake(strength, secs)
 
 
 ## Midnight's clock over Epoch: a brass ring with its hours and two solid

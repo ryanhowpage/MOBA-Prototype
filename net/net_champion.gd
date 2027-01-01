@@ -167,7 +167,7 @@ func _attack_period() -> float:
 ## Starts or advances the predicted wind-up (see _pred_windup). Swings come
 ## no faster than our attack speed allows, as on the server.
 func _predict_windup(delta: float) -> void:
-	if knocked:
+	if knocked or pad_locked():
 		_cancel_predicted_swing()
 		return
 	if _pred_windup >= 0.0:
@@ -191,7 +191,7 @@ func _predict_windup(delta: float) -> void:
 				_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))
 		return
 	if attack_target == null or not attack_target.targetable or not alive or is_stunned() \
-			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target):
+			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target) or not attack_ready(attack_target):
 		return
 	var period := _attack_period()
 	var now := Time.get_ticks_usec()
@@ -343,14 +343,14 @@ func current_move_speed() -> float:
 func can_predict_move() -> bool:
 	return predict_target != null and alive and attack_target == null and not dashing and not Game.paused \
 		and not is_stunned() and not in_stasis() and channel_left <= 0.0 and recall_left < 0.0 \
-		and move_speed > 0.0 and not _held_in_place()
+		and move_speed > 0.0 and not _held_in_place() and not KitZone.shifts(self)
 
 
 ## Roots, taunts and Transfer Orbit's wind-up hold us on the server, so the
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
+	return pad_locked() or carry != null or fright_time > 0.0 or stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -383,7 +383,7 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
-	if stow_left > 0.0:
+	if pad_locked() or stow_left > 0.0:
 		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
@@ -422,7 +422,7 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
-	if stow_left > 0.0:
+	if pad_locked() or stow_left > 0.0:
 		return
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
@@ -452,7 +452,7 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
-	if stow_left > 0.0:
+	if pad_locked() or stow_left > 0.0:
 		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
@@ -530,6 +530,8 @@ func _clear_stop_intent() -> void:
 
 
 func stop() -> void:
+	if pad_locked():
+		return
 	_clear_stop_intent()
 	if net != null:
 		net.send_stop()
@@ -583,10 +585,14 @@ func pending_charge_keys(ack: int) -> Dictionary:
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
+	if can_leave_carry() or _kit_recast_open(key):
+		# Let out, or a kit's second press: the server draws what happens.
+		net.send_cast(key, target_point)
+		return true
 	_cancel_predicted_swing()
 	var surfacing := shark != null and shark.ready_to_surface(self)
 	var a: AbilityData = inactive_abilities[key] if surfacing else abilities.get(key)
-	if a != null and a.is_charged():
+	if a != null and (_starts_charge(key) if not surfacing else a.is_charged()):
 		return begin_charge(key, target_point)
 	var recasting: bool = not surfacing and _recast_until.get(key, 0.0) > Game.match_time
 	if a != null and a.kind == "snag" and not recasting:
@@ -731,7 +737,8 @@ func release_charge(target_point = null) -> bool:
 		_held_taps.append(_held_charge)
 		_held_charge = {}
 	if _charge_confirmed:
-		_show_cast(key, p)
+		if not abilities[key].hold_is_free() or can_spend(key):
+			_show_cast(key, p)
 	else:
 		# Not accepted yet: show the cast when the server says it fired.
 		_release_unconfirmed = [key, p]
@@ -773,7 +780,7 @@ func server_charge_event(ev: Dictionary) -> void:
 	if not _release_unconfirmed.is_empty() and _release_unconfirmed[0] == key:
 		var p: Vector3 = _release_unconfirmed[1]
 		_release_unconfirmed = []
-		if fired:
+		if fired and (not abilities[key].hold_is_free() or can_spend(key)):
 			_show_cast(key, p)
 		return
 	if charging_key == "" or charging_key != key:
@@ -781,7 +788,8 @@ func server_charge_event(ev: Dictionary) -> void:
 	charging_key = ""
 	charge_held = 0.0
 	Audio.stop_charge(self)
-	if fired:
+	# Held all the way: a free hold spends nothing, and the kit draws it.
+	if fired and not abilities[key].hold_is_free():
 		_show_cast(key, charge_point)
 
 
@@ -815,12 +823,15 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		_hot_mags_expected_usec = Time.get_ticks_usec() + int((hold_left() + net.round_trip_ms() / 1000.0 + 0.25) * 1000000.0)
 	if a.kind == "brood_shift":
 		DroneDruidKit.shift(self, (druid_brood + 1) % 3)
+	if kit != null:
+		kit.cast_shown(key)
 	if zerus != null:
 		# Let the server's form transition select the cast sound and effects.
 		return
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
+		model.aim_cast(a, global_position, target_point)
 	# Heard now too; the server's echo of the cast is skipped (consume_predicted_fx).
 	Audio.play_cast(self, key, a.kind, global_position, FxDirector.burst_info(self, a, key) if a.burst_window > 0.0 else {})
 	_predicted_fx[FxCatalog.key_for(self, a)] = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.5) * 1000000.0)
@@ -969,6 +980,8 @@ func order_pick_relic(index: int) -> bool:
 
 
 func start_recall() -> void:
+	if pad_locked():
+		return
 	if alive and not is_recalling():
 		_clear_stop_intent()
 		net.send_recall()
@@ -977,6 +990,8 @@ func start_recall() -> void:
 ## T then a click (5v5): base teleport to the destination nearest `p`. The
 ## server checks it and answers with a notice if it didn't start.
 func order_base_teleport(p: Vector3) -> void:
+	if pad_locked():
+		return
 	if alive:
 		_clear_stop_intent()
 		net.send_base_teleport(p)
@@ -985,6 +1000,8 @@ func order_base_teleport(p: Vector3) -> void:
 ## G (5v5): recapture a ruin or pick up the salvage. The server checks range
 ## and gold and answers with a notice if it didn't work.
 func order_interact() -> void:
+	if pad_locked():
+		return
 	if alive:
 		_clear_stop_intent()
 		net.send_interact()

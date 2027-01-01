@@ -113,13 +113,6 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	var f := Winter.form(rec)
 	var y: Dictionary = YEAR[f]
 	match rec.ground:
-		"heartwood":
-			var look := {"glow": 0.3, "veins": 0.7, "rough": 0.9, "shut": 0.95, "open_time": 0.28, "sway": 0.0, "bands": 0.0}
-			GrowFx.up(root, GrowFx.bark(), WOOD, SAPWOOD, GrowFx.ring(6, 0.82 * sc, Vector3(1.5, 1.45, 1.1) * sc, -0.10, 0.0, 0.12), 1.35, look)
-			_leaves_of(root, f, 7, 0.95 * sc, 0.55 * sc, 1.3, 1.1)
-			Winter.orbit(root, _thing(f, 1), 4 + f, 0.95 * sc, 1.2 * sc, [0.24, 0.2, 0.32][f] * sc, 1.3, 0.25)
-			_frost(root, f, 1.0 * sc, sc, 1.2)
-			_tie(src, u, 0.55, [WOOD, SAPWOOD, y.leaf[1]])
 		"graft":
 			_petals_of(root, f, GrowFx.ring(8, 0.72 * sc, Vector3.ONE * 0.9 * sc, 1.0, 0.1, 0.1), 1.15)
 			_leaves_of(root, f, 6, 0.9 * sc, 0.75 * sc, 1.2, 1.2)
@@ -136,6 +129,16 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			_petals_of(root, f, GrowFx.ring(5, 0.62 * sc, Vector3.ONE * 0.4 * sc, 1.05, 0.0, 0.1), 0.8)
 			_shed(root, f, 2, Vector3(0, 1.0, 0) * sc, 0.6, 0.8, 0.18 * sc, 0.6)
 	return true
+
+
+## The bud, the hedge and the bed stand in the season they were grown in.
+func _lasting_petals(root: Node3D, pieces: Array, life: float, rec: Dictionary) -> void:
+	_petals_of(root, Winter.form(rec), pieces, life)
+
+
+func _lasting_leaves(root: Node3D, pieces: Array, life: float, rec: Dictionary, look: Dictionary) -> void:
+	var y: Dictionary = YEAR[Winter.form(rec)]
+	GrowFx.up(root, GrowFx.leaf(), y.leaf[0], y.leaf[1], pieces, life, look)
 
 
 func _tie(src, u, life: float, rope: Array) -> void:

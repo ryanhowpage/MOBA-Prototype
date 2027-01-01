@@ -142,6 +142,8 @@ static func dress_delayed(strike) -> void:
 static func delayed_land(strike) -> void:
 	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot", strike)
 	var at: Vector3 = strike.global_position
+	if strike.mode == "point":
+		FloorMarks.zone(rec, strike.team, at, strike.radius)
 	var kit := FxKit.for_rec(rec) if rec.form == "kit" else null
 	if kit == null:
 		return

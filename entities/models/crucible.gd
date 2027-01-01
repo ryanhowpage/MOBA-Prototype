@@ -104,25 +104,24 @@ func _pose(_delta: float) -> void:
 	_carry()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# The hips start a flat shovel sweep. The shoulders follow, then
-			# the two bowls roll together as the load crosses the right boot.
-			var gather := ease01(t / 0.094)
-			var sweep := ease01((t - 0.055) / 0.145)
-			var coast := ease01((t - 0.2) / 0.55)
-			var grip := gather * w
-			var turn := (0.73 - 1.56 * sweep - 0.21 * coast) * grip
-			hips.rotation.y += 0.84 * turn
-			torso.rotation.y += 0.34 * turn
-			torso.rotation.x += (0.21 - 0.12 * coast) * grip
-			head.rotation.y -= 0.57 * turn
-			_arm(arm_l, Vector3(-1.38 + 0.31 * coast, 0.0, -0.38), grip)
-			_arm(arm_r, Vector3(-1.38 + 0.31 * coast, 0.0, 0.38), grip)
-			hand_l.rotation = hand_l.rotation.lerp(Vector3(0.17, 0, -0.31), grip)
-			hand_r.rotation = hand_r.rotation.lerp(Vector3(0.17, 0, 0.31), grip)
-			leg_l.rotation.x -= 0.33 * grip
-			leg_r.rotation.x += 0.27 * grip
-			_ring.rotation.z += (0.24 - 0.63 * sweep + 0.21 * coast) * grip
-			_ring.rotation.x += 0.21 * grip
+			# Lift level, then roll both lips forward together at the 0.25 s hit.
+			var lift := ease01(t / 0.31) * w
+			var tip := ease01((t - 0.26) / 0.29)
+			var drain := ease01((t - 0.55) / 0.28)
+			var drive := ease01(t / 0.21) * w
+			var lean_in := (-0.12 + 0.44 * tip - 0.08 * drain) * drive
+			torso.rotation.x += lean_in
+			head.rotation.x -= 0.68 * lean_in
+			hips.position.z += (0.075 * tip - 0.035) * drive
+			leg_l.rotation.x -= 0.21 * drive
+			leg_r.rotation.x += 0.25 * drive
+			var reach := -1.73 - 0.19 * tip + 0.26 * drain
+			_arm(arm_l, Vector3(reach, 0.0, -0.13), lift)
+			_arm(arm_r, Vector3(reach, 0.0, 0.13), lift)
+			var wrist := -reach - lean_in + 1.29 * tip + 0.12 * drain
+			hand_l.rotation = hand_l.rotation.lerp(Vector3(wrist, 0, 0.13), lift)
+			hand_r.rotation = hand_r.rotation.lerp(Vector3(wrist, 0, -0.13), lift)
+			_ring.rotation.x += 0.24 * ease01((t - 0.33) / 0.34) * w
 		"W":
 			# Forge Ward: raise the full bowl outside the shoulder first.
 			# Keep the counterweight low and pour over the raised lip.

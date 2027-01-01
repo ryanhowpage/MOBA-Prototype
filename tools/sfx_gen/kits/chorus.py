@@ -60,9 +60,29 @@ def uplink(r):
 
 @sound("champions/chorus_w")
 def patch_note(r):
-    # The mast leans over and sings one warm phrase to one person.
+    # The mast leans over and tries one syllable; what follows depends on the chord.
+    return room(r, mix(servo(r, 0.25, 700, 480) * 0.7, dish(sing(r, 0.22, (293.7, 146.8), "oh", [(0, 0), (0.02, 1), (0.22, 0)]), 1.1) * 0.9, whoosh(r, 0.3, 400, 1500, 0.3) * 0.3), "deck", 0.2)
+
+
+@sound("champions/chorus_mend")
+def patch_note_resonance(r):
+    # On Resonance: one warm phrase, sung to one person.
     lead = mix(*[at(sing(r, dd, (f, f / 2), "oh", [(0, 0), (0.05, 1), (dd * 0.6, 0.8), (dd, 0)], "ah"), t) for t, dd, f in ((0.02, 0.4, 293.7), (0.24, 0.42, 370.0), (0.46, 0.85, 440.0))])
-    return cut(room(r, mix(servo(r, 0.25, 700, 480) * 0.7, dish(lead, 1.1) * 1.3, sing(r, 1.3, CHORD[:3], "oo", [(0, 0), (0.45, 0.6), (1.3, 0)]) * 0.8), "cave", 0.2), 1.5, 0.45)
+    return cut(room(r, mix(dish(lead, 1.1) * 1.3, sing(r, 1.3, CHORD[:3], "oo", [(0, 0), (0.45, 0.6), (1.3, 0)]) * 0.8), "cave", 0.2), 1.5, 0.45)
+
+
+@sound("champions/chorus_harsh")
+def patch_note_dissonance(r):
+    # On Dissonance: two voices a half step apart that will not settle.
+    d = 0.9
+    clash = drive(sing(r, d, (277.2, 293.7, 415.3), "eh", [(0, 0), (0.04, 1), (0.5, 0.6), (d, 0)], "ee"), 3.0) * slow(r, d, 16, 0.5, 1.0)
+    return room(r, mix(clash, tone(glide(d, 1480, 1560), shape="saw") * line(d, (0, 0), (0.3, 0.08), (d, 0))), "deck", 0.2)
+
+
+@sound("champions/chorus_echo", "hit")
+def patch_note_echo(r):
+    # The note snaps back at whoever hit them.
+    return room(r, mix(drive(sing(r, 0.35, (311.1, 440.0, 466.2), "ee", [(0, 0), (0.008, 1), (0.12, 0.4), (0.35, 0)], "eh"), 5.0), smack(r, 0.05, 1500, 9000, 0.008) * 0.8, thump(0.15, 210, 85, 0.04) * 0.6), "deck")
 
 
 @sound("champions/chorus_e")

@@ -151,7 +151,9 @@ void fragment() {
 	float core = pow(facing, 2.0);
 	float fade = smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.25, 1.0, h));
 	float flick = 0.72 + 0.28 * sin(TIME * 0.35 + seed * 6.28);
-	ALBEDO = tint * strength * core * fade * flick;
+	// A camera standing in the light (the match ending) isn't fogged by it.
+	float near = smoothstep(2.0, 7.0, -VERTEX.z);
+	ALBEDO = tint * strength * core * fade * flick * near;
 }
 """
 

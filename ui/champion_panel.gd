@@ -431,7 +431,7 @@ func _level_tooltip() -> String:
 func _ability_tooltip(a: AbilityData) -> String:
 	var base: AbilityData = champ.base_abilities.get(a.key, a)
 	var shared := base.form_variant != null
-	if shared and (champ.zerus_form == "condensed" or champ.shark_form == "jarvis"):
+	if shared and champ.in_second_form():
 		base = base.form_variant
 	var text := AbilityText.describe(base, champ, champ.ability_rank(a.key))
 	if shared:
@@ -526,6 +526,8 @@ func _draw_level(font: Font) -> void:
 		form_label = "Jarvis" if champ.shark_form == "jarvis" else "On Foot"
 	elif champ.zerus != null:
 		form_label = champ.zerus_form.capitalize()
+	elif champ.kit != null:
+		form_label = champ.kit.form_text()
 	if form_label != "":
 		_text(font, Vector2(c.x - 46, 102), form_label, 10, COL_PASSIVE, 92, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(font, Vector2(c.x - 46, 115), champ.unit_name, DarkRelay.FS_SMALL, COL_DIM, 92, HORIZONTAL_ALIGNMENT_CENTER)
@@ -609,6 +611,10 @@ func _draw_passive(font: Font) -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * fill, 4)), COL_STACKS_FULL if fill >= 1.0 else COL_PASSIVE)
 		if fill >= 1.0:
 			border = COL_STACKS_FULL
+	var counter: String = champ.kit.counter_text() if champ.kit != null else ""
+	if counter != "":
+		draw_rect(Rect2(r.end - Vector2(26, 18), Vector2(24, 14)), Color(0, 0, 0, 0.75))
+		_text(font, r.end - Vector2(26, 6), counter, 12, COL_TEXT, 24, HORIZONTAL_ALIGNMENT_CENTER)
 	if p.has_alternate():
 		# Which of the two alternating effects fires next (Chorus's chords),
 		# as a colored tab under the icon with its name.
@@ -664,6 +670,9 @@ func _draw_ability(font: Font, i: int) -> void:
 	draw_rect(r, DarkRelay.INSET if not a.is_ultimate() else DarkRelay.INSET.lerp(COL_PASSIVE, 0.12))
 	var recast_open: bool = champ._recast_until.get(key, 0.0) > Game.match_time
 	var icon := AbilityIcons.champion_recast(champ.data, a) if recast_open else AbilityIcons.champion(champ.data, a)
+	var own: String = champ.kit.icon_now(key) if champ.kit != null else ""
+	if own != "" and AbilityIcons.by_id(own) != null:
+		icon = AbilityIcons.by_id(own)
 	if icon != null:
 		draw_texture_rect(icon, r, false)
 	else:
@@ -732,7 +741,11 @@ func _draw_ability(font: Font, i: int) -> void:
 		var badge := Rect2(r.end.x - 18, r.position.y + 2, 16, 16)
 		draw_rect(badge, Color(DarkRelay.VOID, 0.85))
 		_text(font, badge.position + Vector2(0, 13), str(ready_charges), 13, COL_READY if ready_charges > 0 else COL_DIM, 16, HORIZONTAL_ALIGNMENT_CENTER)
-	if a.mana_cost > 0.0 and rank > 0:
+	if a.cost_label != "" and rank > 0:
+		# The number only ("4%"); the tooltip has the rest.
+		_text(font, r.position + Vector2(4.0, r.size.y - 4), VoyagerKit.cost_of(a).get_slice(" ", 0), 11,
+			COL_TEXT if champ.kit == null or champ.kit.can_pay(a) else Color(1.0, 0.5, 0.45), 40, HORIZONTAL_ALIGNMENT_LEFT)
+	elif a.mana_cost > 0.0 and rank > 0:
 		# Bottom left over an icon, whose damage badge sits bottom right.
 		var mana_x := 4.0 if icon != null else r.size.x - 44.0
 		_text(font, r.position + Vector2(mana_x, r.size.y - 4), str(int(a.mana_cost)), 11,
@@ -833,6 +846,9 @@ func _draw_bars(font: Font) -> void:
 	if _drain.shown > champ.hp:
 		var lost_w: float = w * clampf(_drain.shown / total, 0.0, 1.0) - hp_w
 		draw_rect(Rect2(hp_r.position + Vector2(hp_w, 0), Vector2(maxf(lost_w, 0.0), hp_r.size.y)), _drain.color())
+	var owed_w: float = w * clampf(champ.owed_health(), 0.0, champ.hp) / total
+	if owed_w > 0.0:
+		draw_rect(Rect2(hp_r.position + Vector2(hp_w - owed_w, 0), Vector2(owed_w, hp_r.size.y)), Color(0, 0, 0, 0.55))
 	if shield > 0.0:
 		var sh_w: float = w * clampf(shield / total, 0.0, 1.0)
 		draw_rect(Rect2(hp_r.position + Vector2(hp_w, 0), Vector2(sh_w, hp_r.size.y)), COL_SHIELD)
@@ -843,8 +859,19 @@ func _draw_bars(font: Font) -> void:
 		hp_text += "  (+%d)" % int(shield)
 	_text(DarkRelay.ui_font(700), Vector2(x0, 96), hp_text, DarkRelay.FS_SMALL, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
 
-	# Resource bar.
+	# Resource bar. A kit's own meter (VoyagerKit.gauge) takes its right third.
 	var mp_r := Rect2(x0, 104, w, 13)
+	var gauge: Array = champ.kit.gauge() if champ.kit != null else []
+	if not gauge.is_empty():
+		w = roundf(w * 0.64)
+		mp_r.size.x = w
+		var g_r := Rect2(x0 + w + 4, 104, BARS_RIGHT - x0 - w - 4, 13)
+		var g_w := g_r.size.x * clampf(gauge[0], 0.0, 1.0)
+		draw_rect(g_r, Color("0A1426"))
+		draw_rect(Rect2(g_r.position, Vector2(g_w, g_r.size.y)), gauge[1])
+		draw_rect(Rect2(g_r.position, Vector2(g_w, g_r.size.y * 0.4)), Color(1, 1, 1, 0.22))
+		DrawShapes.frame(self, g_r, Color(0, 0, 0, 0.8), 1.0)
+		_text(DarkRelay.ui_font(600), Vector2(g_r.position.x, 115), gauge[2], 11, COL_TEXT, g_r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_rect(mp_r, Color("0A1426"))
 	if champ.max_mana > 0.0:
 		var mp_w := w * clampf(champ.mana / champ.max_mana, 0.0, 1.0)
@@ -853,7 +880,8 @@ func _draw_bars(font: Font) -> void:
 			draw_rect(Rect2(mp_r.position, Vector2(mp_w, mp_r.size.y * 0.4)), Color(COL_MANA_TOP, 0.45))
 	DrawShapes.frame(self, mp_r, Color(0, 0, 0, 0.8), 1.0)
 	var resource_label := "Shark Bar  " if champ.shark != null else ""
-	_text(DarkRelay.ui_font(600), Vector2(x0, 115), resource_label + "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
+	if champ.max_mana > 0.0:
+		_text(DarkRelay.ui_font(600), Vector2(x0, 115), resource_label + "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A pet (Goobler's Pickler): a thin health strip under the passive, or the

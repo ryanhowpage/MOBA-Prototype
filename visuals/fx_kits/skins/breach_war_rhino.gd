@@ -64,9 +64,9 @@ func _boom(root: Node3D, r: float, high := 0.3, delay := 0.0) -> void:
 
 
 ## `count` shields that slam in round the body and stand there.
-func _shields(root: Node3D, count: int, r: float, size: float, life: float, turn := 0.0) -> void:
+func _shields(root: Node3D, count: int, r: float, size: float, life: float) -> void:
 	PropFx.play(root, _shield(), count, life, r + 2.0, func(i: int, t: float) -> Transform3D:
-		var a := TAU * (i + 0.5) / count + turn * t
+		var a := TAU * (i + 0.5) / count
 		var way := Vector3(sin(a), 0, cos(a))
 		var far := r * (1.0 + 0.9 * pow(maxf(1.0 - t / 0.16, 0.0), 2.0)) if t < 0.16 else r
 		var near := 1.0 - 0.3 * maxf(way.z, 0.0)
@@ -85,7 +85,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			FireRock.masonry(root, 6, Vector3(0, 0.2, 0), 2.6, 3.6, 0.22, 0.8)
 			_torn(root, RiseFx.ring(6, 0.6 * sc, Vector3(0.45, 0.45, 0.5) * sc, 0.5), 0.4)
 		"hull_plating":
-			FireRock.laid(root, FireRock.rampart(1.15 * sc, 11, 2, Vector3(0.56, 0.5, 0.46) * sc), 0.75, 1.6)
+			_torn(root, RiseFx.ring(6, 0.7 * sc, Vector3(0.4, 0.3, 0.4) * sc, 0.6), 0.4)
 			_dust(root, PuffFx.ring(10, 1.05 * sc, 0.8, 1.6, 0.6, 0.14), 0.7)
 		"torn_hull":
 			_torn(root, RiseFx.ring(8, 0.9 * sc, Vector3(0.6, 0.7, 0.6) * sc, 0.7), 0.6)
@@ -150,16 +150,24 @@ func _gatehouse(root: Node3D, r: float) -> void:
 	_dust(root, PuffFx.ring(18, r * 0.65, r * 0.55, r * 1.2, 1.7, 0.08), 1.15, 0.5)
 
 
-## Assault Plating: a low battlement stands round him, and shields walk
-## round it until it is spent.
-func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
-	_shields(root, 6, 1.12 * sc, 1.05 * sc, life, 0.7)
-	var row := []
-	for i in 12:
-		var a := TAU * i / 12.0
-		var way := Vector3(sin(a), 0, cos(a))
-		row.append([Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.36, 0.36 if i % 2 == 0 else 0.6, 0.36) * sc), way * 1.36 * sc + Vector3(0, (0.1 if i % 2 == 0 else 0.17) * sc, 0)), 0.02 * i])
-	FireRock.laid(root, row, life)
+func rim() -> Color:
+	return Color(STEEL[1])
+
+
+## Assault Plating: three of his gate shields locked edge to edge.
+func door_model() -> Node3D:
+	var out := Node3D.new()
+	for side: float in [-1.0, 1.0, 0.0]:
+		var shield := AbilityFx._mesh(out, _shield(), PropFx._mat({"rough": 0.4, "metal": 0.5}), Vector3.ZERO, Vector3.ZERO)
+		shield.transform = Transform3D(Basis(Vector3.UP, side * 0.6) * Basis.from_scale(Vector3(0.58, 0.78 if side == 0.0 else 0.66, 0.6)), Vector3(side * 0.34, 0, 0.04 - 0.12 * absf(side)))
+	return out
+
+
+func breaks(root: Node3D, r: float, _fire: Array) -> void:
+	_torn(root, RiseFx.ring(6, r * 0.7, Vector3(r * 0.5, r * 0.5, r * 0.5), 0.7), 0.6)
+	FireRock.masonry(root, 6, Vector3(0, 0.5, 0), r * 2.0, 4.0, 0.26, 0.9)
+	_sparks(root, Vector3(0, 0.8, 0), 12, Vector3.ZERO, 6.0)
+	_dust(root, PuffFx.ring(9, r * 0.5, r * 0.7, r * 2.0, 1.0), 0.8, 0.5)
 
 
 func help(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> bool:
