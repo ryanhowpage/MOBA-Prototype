@@ -3,6 +3,8 @@ extends Node
 ## before/after comparisons of menu performance work. Needs a display
 ## (xvfb-run works):
 ##   godot --path . --resolution 1920x1080 res://tests/menu_perf_bench.tscn -- /tmp/bench
+## With "flights" after the folder it measures the camera's flights between
+## screens instead of Voyager select.
 ## Prints BENCH lines: menu first-open time, steady frame time, draw calls,
 ## primitives, video memory; then the same for Voyager select with the
 ## pedestal. Saves menu_frozen and select_frozen screenshots (fixed Voyagers,
@@ -92,6 +94,33 @@ func _probe(scene: Node) -> void:
 		print("BENCH probe %s: %d calls, %d prims, frame %.1f ms, %s" % [st[0], calls, prims, ft.x, _vram()])
 
 
+## Every flight of the menu's camera: frame times on the way, and how long until
+## the screen has fully come in. The first round builds each screen, the second
+## finds them built.
+func _flights(menu: MainMenu) -> void:
+	await get_tree().create_timer(3.0).timeout
+	await _info("menu with every room built")
+	for lap in 2:
+		for to: StringName in [&"collection", &"shop", &"home", &"play", &"home"]:
+			var start := Time.get_ticks_usec()
+			menu._on_bar(to)
+			var opened := (Time.get_ticks_usec() - start) / 1000.0
+			var last := Time.get_ticks_usec()
+			var times: Array[float] = []
+			while menu._coming != null or menu._shown.modulate.a < 1.0 or menu._art.flying():
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				times.append((now - last) / 1000.0)
+				last = now
+			var first := times[0]
+			var rest := times.slice(1)
+			rest.sort()
+			print("BENCH flight %d to %s: opening %.1f ms, first frame %.1f, then %d frames, average %.2f, 99th %.2f, worst %.2f, in place after %.0f ms" % [
+				lap + 1, to, opened, first, rest.size(), rest.reduce(func(sum: float, x: float) -> float: return sum + x, 0.0) / rest.size(),
+				rest[int(rest.size() * 0.99)], rest[-1], (last - start) / 1000.0])
+			await get_tree().create_timer(0.6).timeout
+
+
 func _shot(file: String) -> void:
 	await RenderingServer.frame_post_draw
 	var sz := get_viewport().get_visible_rect().size
@@ -148,6 +177,10 @@ func _run() -> void:
 	await _info("menu")
 	if "probe" in OS.get_cmdline_user_args() and scene != null:
 		await _probe(scene)
+		get_tree().quit(0)
+		return
+	if "flights" in OS.get_cmdline_user_args() and scene != null:
+		await _flights(menu)
 		get_tree().quit(0)
 		return
 	if scene != null:
