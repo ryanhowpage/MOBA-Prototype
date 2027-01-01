@@ -63,6 +63,20 @@ var hold := ""
 var hold_w := 0.0
 var hold_t := 0.0
 var _kit_holds := false
+## Its entrance in Voyager select (VoyagerHero.enter): the pose it strikes once
+## it has stepped in. `entrance_t` counts the seconds since it began striking
+## it, and `entrance_w` eases to 1 and, before ENTRANCE_TIME is up, back to 0.
+## A model with a pose of its own sets `acts_entrance` in _build() and poses in
+## _entrance_pose(); everyone else strikes the pose of
+## its ultimate, or of the ability in ENTRANCE_KEYS where that one would leave
+## the picture or change its form.
+var acts_entrance := false
+const ENTRANCE_KEYS := {"corvid": "W", "drogue": "W", "lumen": "E", "parsec": "Q", "summit": "W", "truss": "W", "zerus": "W"}
+var entrance_t := INF
+var entrance_w := 0.0
+const ENTRANCE_TIME := 1.6
+const ENTRANCE_IN := 0.2
+const ENTRANCE_OUT := 0.35
 ## The Voyager's own kit (abilities/kits/<id>_kit.gd) or null, for poses that
 ## follow a number it shows to everyone.
 var kit: RefCounted = null
@@ -586,6 +600,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	if acts_recall:
 		recall_w = 0.0 if dying else move_toward(recall_w, 1.0 if recalling else 0.0, delta * 4.0)
 		_recall_pose(ease01(recall_w))
+	if entrance_t < INF:
+		_advance_entrance(delta)
 	if not dying:
 		_motion()
 		if weight != null:
@@ -733,6 +749,29 @@ func set_recall(on: bool, left: float, total: float) -> void:
 		# It left: whoever stands at the fountain now has nothing to put away.
 		recall_w = 0.0
 	recalling = on
+
+
+## Strikes its entrance pose (see `entrance_t`).
+func on_entrance() -> void:
+	if dying:
+		return
+	if acts_entrance:
+		cast_pulse = 0.0
+		attack_kick = 0.0
+		entrance_t = 0.0
+		entrance_w = 0.0
+	else:
+		cast_key = ENTRANCE_KEYS.get(voyager_id, "R")
+		on_cast("")
+
+
+func _advance_entrance(delta: float) -> void:
+	entrance_t += delta
+	entrance_w = 0.0 if dying else ease01(entrance_t / ENTRANCE_IN) * ease01((ENTRANCE_TIME - entrance_t) / ENTRANCE_OUT)
+	_entrance_pose(entrance_w)
+	# The last call was at 0, which puts everything back.
+	if dying or entrance_t >= ENTRANCE_TIME:
+		entrance_t = INF
 
 
 func reset_gait() -> void:
@@ -945,6 +984,13 @@ func _pose(_delta: float) -> void:
 ## Act out the recall here, over the pose of this frame, `w` strong (0 to 1).
 ## Runs every frame with `acts_recall`, at 0 too, so props can be put away.
 func _recall_pose(_w: float) -> void:
+	pass
+
+
+## For a model with `acts_entrance`: poses the entrance over what _pose() set
+## this frame, `w` (0..1) of the way from there. `entrance_t` has the seconds
+## for anything that moves. At `w` 0 everything must be where it was.
+func _entrance_pose(_w: float) -> void:
 	pass
 
 
@@ -1240,7 +1286,7 @@ func flourish() -> float:
 	if motion == null:
 		return 0.0
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(_stun_clock if _stun_blend > 0.0 else time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick) * (1.0 - recall_w)
+	return motion.fidget_env(_stun_clock if _stun_blend > 0.0 else time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick) * (1.0 - recall_w) * (1.0 - entrance_w)
 
 
 ## 0..1 progress through the current idle flourish (0 with no style).
