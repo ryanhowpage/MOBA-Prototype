@@ -1215,6 +1215,7 @@ func _learn_favorite(played: Dictionary) -> void:
 			_favorite = AccountProgress.voyager_id(d)
 			_favorite_matches = int(played.get("matches", 0))
 			var cfg := ConfigFile.new()
+			cfg.load(FAVORITE_PATH)
 			cfg.set_value("favorite", "account", AccountSession.account_id())
 			cfg.set_value("favorite", "voyager", _favorite)
 			cfg.set_value("favorite", "matches", _favorite_matches)
@@ -1248,7 +1249,12 @@ func _show_hero() -> void:
 	var ship := _art as MenuScene3D
 	if ship != null:
 		var d := _favorite_voyager()
-		ship.show_voyager(d, AccountProgress.worn_skin(d) if d != null else "")
+		var skin := AccountProgress.worn_skin(d) if d != null else ""
+		# Right after a start the skin is the one it wore last time.
+		for c: Array in ship.crew_of_player():
+			if c[0] == d and AccountProgress.current().is_empty():
+				skin = c[1]
+		ship.show_voyager(d, skin)
 	_show_plate()
 
 

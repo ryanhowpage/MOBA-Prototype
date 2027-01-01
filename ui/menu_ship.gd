@@ -6,8 +6,8 @@ extends Node3D
 ## door frame. Drawn only while the camera is in them or on its way.
 ##
 ## The walls are built with the menu. The Voyagers in them come one at a time
-## (`build_next`, called while the menu is idle), so opening the menu stays as
-## fast as before. Presentation only.
+## (`build_next`), before the menu's veil lifts, so the menu's buttons show as
+## soon as before. Presentation only.
 
 const HALL := Vector3(-24, 0, 0)
 const SHOW := Vector3(24, 0, 0)

@@ -83,6 +83,12 @@ func _learns(menu: MainMenu) -> void:
 	_check(ship._pinned == load("res://data/rivet.tres") and ship._pinned_skin == "rivet_first_light", "the most played Voyager takes the pedestal")
 	ship._beam(MenuScene3D.BEAM_TIME * 1.5)
 	_check(ship.hero() == load("res://data/rivet.tres") and menu._main_box._matches.text == "1,421 Matches", "the plate counts its matches (%s)" % menu._main_box._matches.text)
+	var crew := ship.crew_of_player()
+	_check(crew.size() == 2 and crew[0] == [load("res://data/photon.tres"), VoyagerSkins.of("photon")[0]], "the Voyagers with the most mastery are the crew, in the skins they wear (%s)" % [crew])
+	var known := AccountProgress.state
+	AccountProgress.state = {}
+	_check(ship.crew_of_player() == crew, "the next start knows the crew before the service answers (%s)" % [ship.crew_of_player()])
+	AccountProgress.state = known
 	menu._favorite = ""
 	_check(menu._favorite_voyager() == load("res://data/rivet.tres"), "the next start knows it before the service answers")
 	ship.show_voyager(null)

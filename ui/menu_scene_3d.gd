@@ -51,10 +51,12 @@ const FLIGHT_SHORT := 0.9
 const FLIGHT_FAR := 1.15
 ## How much of a flight is done when `near` fires.
 const NEAR := 0.6
-## The ship's other Voyagers come one at a time once the menu has been up this
-## long, this far apart.
+## Building a Voyager takes a few frames' time, so the ship's other Voyagers come
+## while the veil still hides the world, for this long (ms) at most. Any left
+## then come one at a time once the menu has been up CREW_AFTER seconds.
+const CREW_VEILED_MS := 700
 const CREW_AFTER := 0.5
-const CREW_EVERY := 0.15
+const CREW_EVERY := 0.25
 ## Seconds each featured Voyager stays before the next beams in.
 const HERO_SECONDS := 14.0
 ## Seconds the beam-out and beam-in each take.
@@ -121,6 +123,8 @@ var _ship := MenuShip.new()
 var _crew_in := CREW_AFTER
 var _crew_called := false
 var _revealed := false
+## The veil is fading or gone.
+var _settled := false
 ## Covers the 3D world until its first frames have drawn (_reveal).
 var _veil := ColorRect.new()
 
@@ -188,6 +192,12 @@ func _reveal() -> void:
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
+	var start := Time.get_ticks_msec()
+	while flies() and Time.get_ticks_msec() - start < CREW_VEILED_MS and _next_of_crew():
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	_settled = true
 	var tw := create_tween()
 	tw.tween_property(_veil, "color:a", 0.0, REVEAL_FADE)
 	tw.tween_callback(_veil.hide)
@@ -552,36 +562,54 @@ func _move_camera(delta: float) -> void:
 	_ship.show_room.visible = _cam.position.x > MenuShip.DOOR_X * 0.5
 
 
-## Brings in the Voyagers of the other rooms, one at a time, while the camera
-## rests: the ones you play most, in the skins you wear, and this week's first
-## skin in the Shop.
+## Brings in what is left of the crew, one at a time, while the camera rests.
 func _call_crew(delta: float) -> void:
 	_crew_in -= delta
 	if _crew_in > 0.0 or _flight < 1.0 or not flies():
 		return
 	_crew_in = CREW_EVERY
-	if _crew_called:
-		_ship.build_next()
-		return
-	_crew_called = true
-	var state := AccountProgress.current()
-	var crew: Array = []
-	var xp = state.get("mastery", {}).get("xp", {})
-	if xp is Dictionary:
+	_next_of_crew()
+
+
+## Builds the next Voyager of the other rooms. False when all of them stand.
+func _next_of_crew() -> bool:
+	if not _crew_called:
+		_crew_called = true
+		var crew := crew_of_player()
+		while crew.size() <= MenuShip.CREW.size():
+			var d := _next_voyager()
+			if d == null:
+				break
+			if not crew.any(func(c: Array) -> bool: return c[0] == d):
+				crew.append([d, ""])
+		var offers := ShopOffer.featured(ShopOffer.week(Time.get_unix_time_from_system()), AccountProgress.current())
+		_ship.invite(crew, [offers[0].voyager, offers[0].id] if not offers.is_empty() else [])
+	return _ship.build_next()
+
+
+## The Voyagers you play most, each as [Voyager, the skin you wear on it]. They
+## are remembered, so the right ones come before the account service has answered.
+func crew_of_player() -> Array:
+	if not AccountSession.signed_in():
+		return []
+	if _paths.is_empty():
+		_paths = _voyager_paths()
+	var cfg := ConfigFile.new()
+	cfg.load(MainMenu.FAVORITE_PATH)
+	var known: Array = []
+	var xp = AccountProgress.current().get("mastery", {}).get("xp", {})
+	if xp is Dictionary and not xp.is_empty():
 		var ids: Array = xp.keys()
 		ids.sort_custom(func(a: String, b: String) -> bool: return xp[a] > xp[b])
-		for id: String in ids:
-			if crew.size() <= MenuShip.CREW.size() and DATA_DIR + id + ".tres" in _paths:
-				var d := load(DATA_DIR + id + ".tres") as ChampionData
-				crew.append([d, AccountProgress.worn_skin(d)])
-	while crew.size() <= MenuShip.CREW.size():
-		var d := _next_voyager()
-		if d == null:
-			break
-		if not crew.any(func(c: Array) -> bool: return c[0] == d):
-			crew.append([d, ""])
-	var offers := ShopOffer.featured(ShopOffer.week(Time.get_unix_time_from_system()), state)
-	_ship.invite(crew, [offers[0].voyager, offers[0].id] if not offers.is_empty() else [])
+		ids = ids.filter(func(id: String) -> bool: return DATA_DIR + id + ".tres" in _paths).slice(0, MenuShip.CREW.size() + 1)
+		known = ids.map(func(id: String) -> Array: return [id, AccountProgress.worn_skin(load(DATA_DIR + id + ".tres"))])
+		if cfg.get_value("crew", "account", "") != AccountSession.account_id() or cfg.get_value("crew", "voyagers", []) != known:
+			cfg.set_value("crew", "account", AccountSession.account_id())
+			cfg.set_value("crew", "voyagers", known)
+			cfg.save(MainMenu.FAVORITE_PATH)
+	elif cfg.get_value("crew", "account", "") == AccountSession.account_id():
+		known = cfg.get_value("crew", "voyagers", []).filter(func(k: Array) -> bool: return DATA_DIR + k[0] + ".tres" in _paths)
+	return known.map(func(k: Array) -> Array: return [load(DATA_DIR + k[0] + ".tres") as ChampionData, k[1]])
 
 
 func _process(delta: float) -> void:
@@ -596,7 +624,7 @@ func _process(delta: float) -> void:
 		want = (mouse / vp - Vector2(0.5, 0.5)).clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5))
 	_look = _look.lerp(want, 1.0 - exp(-delta * 2.0))
 	_move_camera(delta)
-	if _revealed:
+	if _settled:
 		_call_crew(delta)
 	_ship.animate(delta, _time)
 	# Drones circle the gate at different heights.

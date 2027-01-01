@@ -107,7 +107,7 @@ func _flights(menu: MainMenu) -> void:
 			var opened := (Time.get_ticks_usec() - start) / 1000.0
 			var last := Time.get_ticks_usec()
 			var times: Array[float] = []
-			while menu._coming != null or menu._shown.modulate.a < 1.0 or menu._art.flying():
+			while menu._coming != null or menu._shown.modulate.a < 1.0 or (menu._art.visible and menu._art.flying()):
 				await get_tree().process_frame
 				var now := Time.get_ticks_usec()
 				times.append((now - last) / 1000.0)
