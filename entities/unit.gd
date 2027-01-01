@@ -2424,6 +2424,9 @@ func _update_bar() -> void:
 ## coming out of the fog or back to life starts without one: what it lost
 ## unseen isn't shown.
 func _drain_bar(health_ratio: float) -> void:
+	if not Display.effect("lost_health"):
+		_drain_fill.visible = false
+		return
 	var frame := Engine.get_process_frames()
 	if not alive or frame - _drain_frame > 2:
 		_bar_drain.reset()

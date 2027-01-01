@@ -14,7 +14,7 @@ extends Node3D
 ##
 ## Everything that moves is a function of the clock, worked out only while it
 ## is on screen (Offstage). One lives in each match with a display (attach).
-## Settings > Map Atmosphere off takes it away.
+## Its own switch (Display.EFFECTS) or Map Atmosphere off takes it away.
 
 ## Tests build it headless when this is true.
 static var force := false
@@ -95,8 +95,13 @@ func _build(map: String, info: Dictionary) -> void:
 func _ready() -> void:
 	# After the camera has moved this frame, and after Offstage.
 	process_priority = 103
-	Display.map_atmosphere_changed.connect(_set_on)
-	_set_on(Display.map_atmosphere)
+	Display.map_atmosphere_changed.connect(_on_setting.unbind(1))
+	Display.effect_changed.connect(_on_setting.unbind(2))
+	_on_setting()
+
+
+func _on_setting() -> void:
+	_set_on(Display.map_effect("base_life"))
 
 
 func _set_on(on: bool) -> void:

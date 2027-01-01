@@ -14,7 +14,8 @@ extends Node
 ##
 ## The brush shaders read the same short list of spots (GLSL), on the materials
 ## the map put in FogOverlay.tinted. One lives in each match world with a
-## display (attach). Settings > Map Atmosphere off stops it.
+## display (attach). Its own switch (Display.EFFECTS)
+## or Map Atmosphere off stops it.
 
 ## Spots at once: the units in view first, then the newest wakes.
 const MAX_SPOTS := 16
@@ -84,8 +85,13 @@ func _ready() -> void:
 	for m in FogOverlay.tinted:
 		if m is ShaderMaterial and m.shader != null and "brush_spots" in m.shader.code:
 			_mats.append(m)
-	Display.map_atmosphere_changed.connect(_set_on)
-	_set_on(Display.map_atmosphere)
+	Display.map_atmosphere_changed.connect(_on_setting.unbind(1))
+	Display.effect_changed.connect(_on_setting.unbind(2))
+	_on_setting()
+
+
+func _on_setting() -> void:
+	_set_on(Display.map_effect("brush_sway"))
 
 
 func _set_on(on: bool) -> void:

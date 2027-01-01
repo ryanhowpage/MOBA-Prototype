@@ -99,6 +99,15 @@ func _enter_tree() -> void:
 	_here = self
 
 
+func _ready() -> void:
+	Display.effect_changed.connect(_on_setting)
+
+
+func _on_setting(key: String, on: bool) -> void:
+	if key == "floor_marks" and not on:
+		_wipe()
+
+
 func _exit_tree() -> void:
 	if _here == self:
 		_here = null
@@ -118,7 +127,7 @@ static func is_ult(rec: Dictionary) -> bool:
 ## Marks the floor where a zone of `team`'s landed or ended, if it is a big one
 ## and the viewer sees the spot (or `all_see` it).
 static func zone(rec: Dictionary, team: int, pos: Vector3, radius: float, all_see := false) -> void:
-	if not is_instance_valid(_here) or radius < BIG and not is_ult(rec):
+	if not is_instance_valid(_here) or not Display.effect("floor_marks") or radius < BIG and not is_ult(rec):
 		return
 	var kind := kind_of(rec)
 	if kind < 0 or not all_see and not Game.viewer_sees_landing(team, pos):
@@ -130,7 +139,7 @@ static func zone(rec: Dictionary, team: int, pos: Vector3, radius: float, all_se
 ## Marks the floor along an ultimate's beam or burning line, `width` meters
 ## across, on the stretch the viewer sees.
 static func line(rec: Dictionary, team: int, from: Vector3, to: Vector3, width: float) -> void:
-	if not is_instance_valid(_here) or not is_ult(rec):
+	if not is_instance_valid(_here) or not Display.effect("floor_marks") or not is_ult(rec):
 		return
 	var kind := kind_of(rec)
 	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
