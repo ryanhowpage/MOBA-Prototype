@@ -1,0 +1,136 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Skin Releases</title>
+<style>
+body{background:#0a0c1a;color:#eef1fb;font:15px/1.5 system-ui,sans-serif;margin:0 auto;padding:24px 16px;max-width:1080px}
+h1{font-size:24px;margin:6px 0 2px}.dim{color:#9aa2c8}a{color:#4fc3f7;margin-right:12px}[hidden]{display:none!important}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.tabs input{flex:1;min-width:180px}
+button,input{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid #2a2f5c;background:#191d40;color:#eef1fb;color-scheme:dark}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+.tabs button.on,.set button.on{background:#4fc3f7;color:#06121c;border-color:#4fc3f7;font-weight:600}
+.drop{background:#10142c;border:1px solid #2a2f5c;border-radius:12px;padding:14px 18px;margin-bottom:12px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.head h2{font-size:18px;margin:0}.head .set{margin-left:auto}
+.set{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0;border-top:1px solid #232852}.row .set{margin-left:auto}
+.row b{font-weight:600}.flag{color:#ffc857}summary{cursor:pointer;color:#4fc3f7;padding:8px 0}
+#err{color:#ff8a9a;min-height:22px}
+</style></head><body>
+<a href="/admin">Accounts</a><a href="/admin/reports">Player Reports</a>
+<h1>Skin Releases</h1>
+<div class="dim">Off hides a skin from players. Coming Later shows it without a price. On puts it in the Shop. Pick a day and press Schedule to have it go on by itself. Whoever owns a skin keeps it.</div>
+<div class="tabs"><button data-channel="main">LIVE</button><button data-channel="dev">DEV</button><input id="find" type="search" placeholder="Search A Skin Or Voyager" aria-label="Search a skin or Voyager"></div>
+<div id="note" class="flag"></div><div id="err" role="alert"></div><div id="list">Loading...</div>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = {off: "Off", soon: "Coming Later", on: "On"};
+let channel = location.hash === "#dev" ? "dev" : "main", data = null, asked = 0, busy = false;
+const open = new Set();
+function el(tag, cls, ...kids) {
+	const n = document.createElement(tag);
+	if (cls) n.className = cls;
+	n.append(...kids.filter(k => k !== null && k !== ""));
+	return n;
+}
+const title = s => s.split(/[_ ]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+const day = at => new Date(at * 1000).toLocaleString([], {weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
+// A day starts when the Shop's week and missions turn over, in UTC.
+function startOf(date, hour) {
+	const [y, m, d] = date.split("-").map(Number);
+	return Date.UTC(y, m - 1, d, hour) / 1000;
+}
+const dateOf = (at, hour) => new Date((at - hour * 3600) * 1000).toISOString().slice(0, 10);
+function stateText(s) {
+	return NAMES[s.now] + (s.now !== "on" && s.at ? " · On " + day(s.at) : "");
+}
+// The switches for one skin, or for all of a drop.
+function setter(skins, label, date) {
+	const box = el("div", "set");
+	const ids = skins.map(s => s.id);
+	for (const state of ["off", "soon", "on"]) {
+		const b = el("button", skins.every(s => s.now === state) ? "on" : "", NAMES[state]);
+		b.setAttribute("aria-pressed", String(b.className === "on"));
+		b.onclick = () => send(ids, state, 0, `${label}: ${NAMES[state]}`);
+		box.append(b);
+	}
+	const pick = el("input");
+	pick.type = "date";
+	pick.value = date;
+	pick.setAttribute("aria-label", "Release day for " + label);
+	const plan = el("button", "", "Schedule");
+	plan.onclick = () => {
+		if (!pick.value) { $("err").textContent = "Pick a day first."; return; }
+		const at = startOf(pick.value, data.day_starts);
+		// What players see until then stays as it is now; what is on goes off.
+		for (const state of ["off", "soon"]) if (skins.every(s => s.now === state)) return send(ids, state, at, `${label}: On ${day(at)}`);
+		send(ids, "off", at, `${label}: Off now, on ${day(at)}`);
+	};
+	box.append(pick, plan);
+	return box;
+}
+function row(s) {
+	const price = s.cents ? "$" + s.cents / 100 : data.credits + " Credits";
+	return el("div", "row", el("div", "", el("b", "", s.name), ` · ${title(s.voyager)} · ${price}`, el("div", "dim", stateText(s)), s.held && channel === "main" ? el("div", "flag", "This Voyager isn't on LIVE yet, so the skin can't be bought.") : ""),
+		setter([s], s.name, s.at ? dateOf(s.at, data.day_starts) : ""));
+}
+function group(name, planned, skins, all) {
+	const box = el("div", "drop");
+	const counts = ["on", "soon", "off"].map(k => [k, all.filter(s => s.now === k).length]).filter(c => c[1]).map(c => c[1] + " " + NAMES[c[0]]).join(" · ");
+	const times = [...new Set(all.filter(s => s.at && s.now !== "on").map(s => s.at))];
+	const when = all.every(s => s.now === "on") ? "" : times.length === 1 && all.every(s => s.now === "on" || s.at) ? "On " + day(times[0]) : times.length ? "Some are scheduled" : planned ? "Planned for " + planned + ", not scheduled" : "";
+	box.append(el("div", "head", el("div", "", el("h2", "", name), el("div", "dim", `${plural(all.length, "skin")} · ${counts}${when ? " · " + when : ""}`)),
+		setter(all, `${name} (${plural(all.length, "skin")})`, times.length === 1 ? dateOf(times[0], data.day_starts) : planned)));
+	const more = el("details", "", el("summary", "", skins.length === all.length ? "Each Skin" : plural(skins.length, "match").replace("matchs", "matches")));
+	const fill = () => { if (more.open && more.children.length === 1) more.append(...skins.map(row)); };
+	more.open = open.has(name) || skins.length !== all.length;
+	fill();
+	more.ontoggle = () => { more.open ? open.add(name) : open.delete(name); fill(); };
+	box.append(more);
+	return box;
+}
+function draw() {
+	for (const b of document.querySelectorAll("[data-channel]")) b.classList.toggle("on", b.dataset.channel === channel);
+	$("note").textContent = data.selling ? "" : channel === "main" ? "Paid skins aren't sold on LIVE yet: a paid skin that is On shows as Coming Later until sales open." : "Paid skins aren't sold on DEV right now.";
+	const want = $("find").value.trim().toLowerCase();
+	const fits = s => !want || (s.name + " " + title(s.voyager)).toLowerCase().includes(want);
+	const by = new Map(data.skins.map(s => [s.id, s])), left = new Set(by.keys()), boxes = [];
+	const add = (name, planned, all) => {
+		const shown = want && name.toLowerCase().includes(want) ? all : all.filter(fits);
+		if (shown.length) boxes.push(group(name, planned, shown, all));
+	};
+	for (const d of data.drops) {
+		const all = d.skins.filter(id => by.has(id)).map(id => by.get(id));
+		for (const s of all) left.delete(s.id);
+		add(d.title, d.date, all);
+	}
+	const rest = [...left].map(id => by.get(id));
+	add("Other Paid Skins", "", rest.filter(s => s.cents));
+	add("Basic Skins", "", rest.filter(s => !s.cents));
+	$("list").replaceChildren(...(boxes.length ? boxes : ["Nothing matches."]));
+}
+async function load() {
+	const mine = ++asked;
+	const r = await fetch("/admin/releases/api/list?channel=" + channel).catch(() => null);
+	const got = r && r.ok ? await r.json().catch(() => null) : null;
+	// The other channel was picked meanwhile.
+	if (mine !== asked) return;
+	if (!got) { $("err").textContent = r && r.status === 401 ? "Your sign-in ended. Load the page again." : "The list didn't load. Load the page again."; return; }
+	data = got;
+	draw();
+}
+async function send(ids, state, at, what) {
+	if (busy || (channel === "main" && !confirm(`Change LIVE?\n\n${what}`))) return;
+	busy = true;
+	$("err").textContent = "";
+	const to = channel;
+	const r = await fetch("/admin/releases/api/set?channel=" + to, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({skins: ids, state, at})}).catch(() => null);
+	const got = r ? await r.json().catch(() => null) : null;
+	busy = false;
+	if (r && r.ok && got) { if (to === channel) { asked++; data = got; draw(); } return; }
+	// The change may have arrived even if its answer didn't: look again.
+	await load();
+	$("err").textContent = (got && got.message) || "That may not have worked. Check the list below.";
+}
+for (const b of document.querySelectorAll("[data-channel]")) b.onclick = () => { channel = b.dataset.channel; history.replaceState(null, "", "#" + channel); $("err").textContent = ""; load(); };
+$("find").oninput = () => data && draw();
+load();
+</script></body></html>

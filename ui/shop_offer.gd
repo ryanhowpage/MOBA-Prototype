@@ -87,10 +87,14 @@ func tier() -> int:
 	return clampi(int(VoyagerSkins.catalog().get(id, {}).get("tier", 0)), 0, TIER_NAMES.size() - 1) if kind == "skin" else 0
 
 
-## False for something this build has and the account service doesn't know.
+## False for something this build has and the account service doesn't offer,
+## such as a skin that isn't released yet. Signed out, nobody says which paid
+## skins are out, so they and what comes with them stay hidden.
 func offered(state: Dictionary) -> bool:
 	var known = state.get("skins") if kind == "skin" else state.get("styles", {}).get(kind)
-	return not known is Dictionary or id in known.all
+	if known is Dictionary:
+		return id in known.all
+	return tier() == 0 if kind == "skin" else not Cosmetics.with_skin(kind, id)
 
 
 ## {"kind", "text" for the card, "price" in Credits}. Kinds: "worn", "owned",

@@ -551,14 +551,6 @@ func (s *service) wornSkins(q queryAll, a account, st progressState, channel str
 	return out, e
 }
 
-func (p *progression) skinIDs() []string {
-	out := []string{}
-	for _, k := range p.Skins {
-		out = append(out, k.ID)
-	}
-	return out
-}
-
 // seasonSkins are the ones Credits and mastery never open.
 func (p *progression) seasonSkins() []string {
 	out := []string{}
@@ -622,6 +614,11 @@ func (s *service) buySkin(w http.ResponseWriter, r *http.Request) error {
 		if !ok || k.Tier != 0 || k.Season != "" {
 			return fail(404, "unknown_skin", "That skin can't be opened with Credits.")
 		}
+		if out, e := s.released(tx, k, channel); e != nil {
+			return e
+		} else if !out {
+			return fail(404, "unknown_skin", "That skin isn't for sale yet.")
+		}
 		st, e := s.progress(tx, a, channel)
 		if e != nil {
 			return e
@@ -682,12 +679,16 @@ func (s *service) rewards(q queryAll, a account, st progressState, channel strin
 	if e != nil {
 		return nil, e
 	}
+	shown, later, e := s.shownSkins(q, channel, owned)
+	if e != nil {
+		return nil, e
+	}
 	now := s.now().Unix()
 	return map[string]any{
 		"styles": styles, "season": season, "store": s.storeReply(channel),
 		"mastery": map[string]any{"xp": mastery, "ranks": s.prog.Mastery.Ranks, "skin_rank": s.prog.Mastery.SkinRank, "rewards": s.prog.Mastery.Rewards},
 		"missions": map[string]any{"daily": daily, "weekly": weekly, "daily_xp": s.prog.Missions.DailyXP, "weekly_keys": s.prog.Missions.WeeklyKeys, "swaps": swaps,
 			"day_ends": (s.prog.day(now)+1)*86400 + int64(s.prog.DayStarts)*3600, "week_ends": s.prog.weekEnds(now)},
-		"skins": map[string]any{"all": s.prog.skinIDs(), "season_only": s.prog.seasonSkins(), "owned": owned, "worn": worn, "credits": s.prog.SkinCredits, "returns": returns},
+		"skins": map[string]any{"all": shown, "later": later, "season_only": s.prog.seasonSkins(), "owned": owned, "worn": worn, "credits": s.prog.SkinCredits, "returns": returns},
 	}, nil
 }

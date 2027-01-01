@@ -33,6 +33,8 @@ static func status(state: Dictionary, d: ChampionData, look: String) -> Dictiona
 		return {"kind": "worn", "text": "Wearing"}
 	if skins is Dictionary and (look == "" or look in skins.owned):
 		return {"kind": "owned", "text": "Owned"}
+	if skins is Dictionary and look in skins.get("later", []):
+		return {"kind": "later", "text": "Coming Later"}
 	var tier_of := int(VoyagerSkins.catalog().get(look, {}).get("tier", 0))
 	if tier_of > 0:
 		var cents := AccountProgress.cents(state, tier_of)
