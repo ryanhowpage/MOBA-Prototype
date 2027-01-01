@@ -135,6 +135,18 @@ func _minion_models() -> void:
 	m.rotation.y = 1.0
 	await _frames(2)
 	_check(Offstage.parked.has(m) and model.global_position == left, "out of view it stays behind")
+	var anim := CreepAnim.of(m)
+	_check(not anim.is_processing() and not model.is_processing(), "and its animators stop")
+	var t: float = anim._t
+	var turned: float = model._t
+	var passed := 0.0
+	for i in 20:
+		await _frames(1)
+		passed += get_process_delta_time()
+	m.unpark()
+	_check(anim.is_processing() and model.is_processing(), "until it is fetched")
+	_check(absf(anim._t - t - passed) < 0.15 and absf(model._t + model._missed - turned - passed) < 0.15, "with the seconds they missed (%.2f and %.2f of %.2f)" % [anim._t - t, model._t + model._missed - turned, passed])
+	await _frames(2)
 	m.play_strike()
 	_check(on_it.call(), "a strike there happens on the minion")
 	await _frames(2)

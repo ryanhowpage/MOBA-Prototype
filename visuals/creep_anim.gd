@@ -108,6 +108,12 @@ func die_in(world: Node) -> void:
 	set_process(true)
 
 
+## It was stopped for `seconds` while its minion was parked (Minion._park).
+func rested(seconds: float) -> void:
+	_t += seconds
+	_missed += seconds
+
+
 func _process(delta: float) -> void:
 	if _rig == null:
 		return
