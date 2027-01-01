@@ -194,6 +194,7 @@ ONLINE: dict[str, list[dict]] = {
 		wait(r"DedicatedServer: replay saved"),
 		{"kind": "run", "scene": t("replay_smoke"), "args": ["--replay-dir={tmp}/replays"]},
 	],
+	"match_intro_online": [srv(SERVER, "--map=prime", "--team-size=2"), run(t("match_intro_online"))],
 	"match_ending_online": [
 		srv(QUICK_END, "--map=prime", "--team-size=2", "--end-after=15", "--by-surrender", "--record", "--replay-dir={tmp}/replays"),
 		run(t("match_ending_online"), "--replay-dir={tmp}/replays"),

@@ -211,6 +211,12 @@ func _start_match() -> void:
 	_finish_loading(loading)
 	_started = true
 	add_to_group(AudioSettings.LEAVE_GROUP)
+	_play_intro()
+
+
+## The flight over the map to the player's team (visuals/match_intro.gd).
+func _play_intro() -> void:
+	MatchIntro.begin(_match_hud)
 
 
 ## This scene's loading screen is up and holds the clock.
