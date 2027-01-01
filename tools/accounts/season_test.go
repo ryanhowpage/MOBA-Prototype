@@ -277,6 +277,9 @@ func TestStylesComeWithASkin(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	if _, e = f.s.db.Exec("INSERT INTO skin_releases(channel,item,state) VALUES('main','rivet_deep','on'),('main','vesper_flag','on'),('main','rivet_orbit','on')"); e != nil {
+		t.Fatal(e)
+	}
 	v := f.season("GET", mainProgress, a.JWT, nil)
 	if all := v.Styles["title"].All; !slices.Contains(all, "rivet_deep") || !slices.Contains(all, "vesper_flag") || slices.Contains(all, "rivet_orbit") || slices.Contains(v.Styles["ward"].All, "rivet_deep") || slices.Contains(v.Styles["map"].All, "vesper_flag") {
 		t.Fatal("what each tier brings", v.Styles)

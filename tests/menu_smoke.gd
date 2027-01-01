@@ -65,13 +65,12 @@ func _run() -> void:
 		_finish()
 		return
 	var top_labels := PackedStringArray()
-	for b in menu._main_box.find_children("*", "Button", true, false):
-		if not b.text.is_empty():
-			top_labels.append(b.text)
-	_check(top_labels == PackedStringArray(["Play", "Collection", "Shop", "Patch Notes", "Settings", "Feedback", "Quit"]), "main menu has seven labeled actions in order")
+	for entry: Array in MenuTopBar.NAV:
+		top_labels.append(menu._bar.buttons[entry[0]].text)
+	_check(top_labels == PackedStringArray(["Shop", "Collection", "Play", "Patch Notes", "Settings"]), "the bar has five labeled buttons with Play in the middle")
 	menu._play_button.pressed.emit()
 	var tutorial_label := "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"
-	_check(menu._play_box.get_children().filter(func(b): return b.visible).map(func(b): return b.text) == ["Play Vs Bots", "Online", "Practice Range", tutorial_label, "Back"], "Play offers bot matches, online play, practice, the tutorial and Back while ranked is off")
+	_check(menu._play_box.get_children().filter(func(b): return b.visible).map(func(b): return b.text) == ["Play Vs Bots", "Online", "Practice Range", tutorial_label], "Play offers bot matches, online play, practice and the tutorial while ranked is off")
 	menu._play_box.get_child(1).pressed.emit()
 	menu._direct_toggle.button_pressed = true
 	for arg in OS.get_cmdline_user_args():
@@ -80,10 +79,10 @@ func _run() -> void:
 	menu._port.value = _port
 	menu._name.text = "MenuSmoke"
 	menu._on_host()
-	_check(menu._net.hosted_pid > 0, "host startup begins before Back")
+	_check(menu._net.hosted_pid > 0, "host startup begins before Cancel")
 	menu._leave_join()
 	await _wait(1.2)
-	_check(menu._play_box.visible and menu._connect_left < 0.0 and menu._host_wait_left < 0.0 and not menu._net.is_client(), "Back cancels the delayed host connection")
+	_check(menu._play_box.visible and menu._connect_left < 0.0 and menu._host_wait_left < 0.0 and not menu._net.is_client(), "Cancel stops the delayed host connection")
 	menu._show_join()
 	menu._on_host()
 	var net: DedicatedServer = DedicatedServer.instance(get_tree())

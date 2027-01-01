@@ -1337,7 +1337,7 @@ func _fill_skins() -> void:
 	var signed_in := state.get("skins") is Dictionary
 	var id := AccountProgress.voyager_id(d)
 	# Two side by side, and a bit of the third when there is one.
-	var looks: Array = [""] + (AccountProgress.skins_of(state, id) if signed_in else Array(VoyagerSkins.of(id)))
+	var looks: Array = [""] + AccountProgress.skins_of(state, id)
 	var wide := floorf((_kit.custom_minimum_size.x - DarkRelay.SP_2) / 2.0) - (18.0 if looks.size() > 2 else 0.0)
 	for look: String in looks:
 		var card := SkinCard.make(d, look, wide, false, true)

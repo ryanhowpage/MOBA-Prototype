@@ -37,7 +37,7 @@ func _run() -> void:
 			break
 		var menu: MainMenu = get_tree().current_scene
 		await _shot("menu.png")
-		var ver := menu.get_node_or_null("VersionLabel") as Label
+		var ver := menu._version
 		_check(ver != null and ver.text.begins_with("Patch %s" % BuildInfo.patch())
 			and ver.text.ends_with("Protocol %d" % DedicatedServer.PROTOCOL_VERSION)
 			and RegEx.create_from_string("^Patch \\d+\\.\\d{2}(\\.\\d+)? · Protocol \\d+$").search(ver.text) != null,
@@ -54,16 +54,18 @@ func _run() -> void:
 		_check(button != null, "menu has a \"Play Vs Bots\" button")
 		if button == null:
 			continue
-		_check(button.alignment == HORIZONTAL_ALIGNMENT_CENTER, "Play Vs Bots is centered like the other buttons")
 		var maps := menu._single_map as VBoxContainer
-		_check(maps != null and not maps.visible, "the map buttons are hidden until you click Play Vs Bots")
+		_check(maps != null and maps.is_visible_in_tree() and button.button_pressed, "Play opens with the maps and Play Vs Bots lit")
+		menu._show_join()
+		_check(not maps.visible and not button.button_pressed and menu._online_button.button_pressed, "Online takes their place")
 		_check(_find_button(menu, "Single player: The Delta (3v3v3)") == null and _find_button(menu, "Single player: Relay Prime (5v5)") == null,
 			"the old per-map buttons are gone")
 		if maps == null:
 			continue
 		button.pressed.emit()
 		await get_tree().process_frame
-		_check(maps.visible and not menu._play_box.visible and maps.get_child_count() == 4, "clicking Play Vs Bots shows three map buttons and Back")
+		_check(maps.visible and menu._play_box.is_visible_in_tree() and button.button_pressed
+			and maps.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Map_")).size() == 3, "clicking Play Vs Bots shows the three maps beside the list")
 		_check(get_tree().current_scene is MainMenu, "clicking Play Vs Bots alone doesn't start yet")
 		var map_button := maps.get_node_or_null("Map_" + map_id) as Button
 		_check(map_button != null and map_button.tooltip_text.contains(label.get_slice(" (", 0)), "the map buttons offer %s" % label)
@@ -72,6 +74,8 @@ func _run() -> void:
 		var glyph := map_button.find_child("MapGlyph", true, false) as MapGlyph
 		_check(glyph != null and glyph.map_id == map_id and MapGlyph.SHAPES.has(map_id), "%s shows its map drawing" % label)
 		map_button.pressed.emit()
+		_check(map_button.button_pressed and get_tree().current_scene is MainMenu and not menu.has_meta("scene_loading"), "picking %s chooses it and doesn't start yet" % label)
+		(maps.get_node("Continue") as Button).pressed.emit()
 		var loading := menu.get_meta("scene_loading") as MatchLoading
 		_check(is_instance_valid(loading) and loading.title.text == "Voyager Select", "%s loads with a Title Case caption" % label)
 		var opened: bool = await _until(func() -> bool: return _find_select(get_tree().root) != null, 5.0)

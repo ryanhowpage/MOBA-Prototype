@@ -164,25 +164,14 @@ func _run() -> void:
 	_check(discord != null, "the main menu has a Discord button")
 	if discord != null:
 		_check(discord.icon != null and discord.text == "", "it is the Discord icon, no text")
-		_check(discord.custom_minimum_size.x == discord.custom_minimum_size.y, "it is a square")
-		var quit_b: Button = null
-		for b in menu._main_box.find_children("*", "Button", true, false):
-			if b.text == "Quit":
-				quit_b = b
-		await get_tree().process_frame
-		_check(quit_b != null and quit_b.get_parent() == discord.get_parent() and quit_b.size.x > discord.size.x * 3.0,
-			"Quit shares its row and is the wide button")
-		if quit_b != null:
-			var mid_quit := quit_b.get_global_rect().get_center().x
-			var mid_box: float = menu._main_box.get_global_rect().get_center().x
-			_check(absf(mid_quit - mid_box) <= 1.0, "Quit is centered with the buttons above (%.1f vs %.1f)" % [mid_quit, mid_box])
+		_check(discord.size.x == discord.size.y, "it is a square")
 		_check(discord.tooltip_text.contains("Discord"), "its tooltip says Discord")
 		var web: Button = menu.find_child("WebsiteButton", true, false)
 		_check(web != null and web.icon != null and web.text == "", "the website button is an icon, no text")
 		_check(RelayLogo.mark_texture(40) != null and RelayLogo.mark_texture(40).get_width() == 40, "the Relay logo mark rasterizes square")
 		if web != null:
-			_check(web.get_parent() == discord.get_parent() and web.get_index() == 0 and discord.get_index() == 2,
-				"website, Quit and Discord share the last row, website on the left")
+			_check(web.get_parent() == discord.get_parent() and web.position.x < discord.position.x and web.position.y == discord.position.y,
+				"they share the bar, the website on the left")
 			_check(web.size == discord.size, "the website and Discord squares match")
 		_check(menu.WEBSITE_URL == "https://relaymoba.com", "it opens relaymoba.com")
 		_check(NewContent.has_tag(discord.tooltip_text), "its tooltip carries the NEW badge")

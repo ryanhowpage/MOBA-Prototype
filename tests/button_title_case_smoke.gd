@@ -273,7 +273,7 @@ func _scan_text(menu: Node, where: String) -> void:
 	var bad: Array[String] = []
 	var count := 0
 	for c in menu.find_children("*", "", true, false):
-		if c.name in ["PatchNotes", "FeedbackForm"] or not (c is Control or c is PopupMenu):
+		if c.name in ["PatchNotes", "FeedbackForm", "NewsStory"] or not (c is Control or c is PopupMenu):
 			continue
 		var texts: Array[String] = []
 		if c is Label and c.is_visible_in_tree():

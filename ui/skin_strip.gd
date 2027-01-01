@@ -54,15 +54,11 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Every look this build and the account service know for `d`.
+## The standard look and every skin that is out.
 static func looks(d: ChampionData) -> Array[String]:
 	var out: Array[String] = [""]
-	if d == null:
-		return out
-	var known = AccountProgress.current().get("skins")
-	for id in VoyagerSkins.of(AccountProgress.voyager_id(d)):
-		if not (known is Dictionary) or id in known.get("all", [id]):
-			out.append(id)
+	if d != null:
+		out.append_array(AccountProgress.skins_of(AccountProgress.current(), AccountProgress.voyager_id(d)))
 	return out
 
 

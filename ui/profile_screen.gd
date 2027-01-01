@@ -57,6 +57,7 @@ func _ready() -> void:
 	_build()
 	resized.connect(_fit)
 	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_fit)
+	_margin.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
 	_fit()
 	_show_state()
 	_load.call_deferred()
@@ -149,14 +150,15 @@ func _build() -> void:
 	body.add_child(_build_pages())
 
 
-## Never below the 1280x720 layout: smaller windows shrink it. The queue's bar
+## Never below the layout of 1280x720 with the menu bar on top: smaller windows
+## shrink it. The queue's bar
 ## gets its own room at the top.
 func _fit() -> void:
 	if not is_inside_tree():
 		return
 	var room := RankedClient.instance(get_tree()).overlay.menu_room()
 	var space := Vector2(size.x, size.y - room)
-	var fit := clampf(minf(space.x / 1280.0, space.y / 720.0), 0.01, 1.0)
+	var fit := clampf(minf(space.x / 1280.0, space.y / 640.0), 0.01, 1.0)
 	_margin.position.y = room
 	_margin.scale = Vector2.ONE * fit
 	_margin.size = space / fit

@@ -138,7 +138,12 @@
 			"Vigil: Breakwater: her shield no longer snaps to the wrong angle late in a match.",
 			"Systems: The reworked abilities have more than 40 new animations on 22 Voyagers. Everyone caught by Lumen's Mass Reboot now folds up on the ground and gets back up.",
 			"Systems: Bots know how to use all 52 reworked abilities.",
-			"Menus: Panels, buttons and text boxes are now made of the ship's own metal, with lamps that are always violet and edges that light up cyan under your mouse. This goes for every menu, the scoreboard and the screen after a match."
+			"Menus: Panels, buttons and text boxes are now made of the ship's own metal, with lamps that are always violet and edges that light up cyan under your mouse. This goes for every menu, the scoreboard and the screen after a match.",
+			"Main Menu: The main menu is new. Shop, Collection, Play, Patch Notes and Settings sit in one bar at the top that stays there on every screen, so you can go straight from one to another.",
+			"Main Menu: The Voyager you have played the most stands in front of the Relay Gate in the skin you wear on it, with its mastery below. Other Voyagers of yours stand around it.",
+			"Main Menu: The newest patch, the season and your missions now show on the main menu. Click a panel to open it.",
+			"Main Menu: The camera now flies through the ship to the Collection, the Shop and the Play screen. You can turn it off with Menu Camera Movement under Settings > Video.",
+			"Main Menu: On the Play screen you pick a map from its drawing, then press Continue To Voyager Select. A double click on a map goes straight there."
 		]},
 		{"date":"2026-12-31","title":"Better swings and deaths, steadier health bars and cleaner visuals: full melee swings, bodies that rest on the floor, true after-images, clearer warnings and healing circles, sharper menus, Title Case labels, lane shadows and ability light, and a game that runs lighter","notes":[
 			"Graphics: Lanes now show shadows. Voyagers, minions and towers stand on the ground instead of floating over it, and the sun has moved so you see more of each shadow.",
