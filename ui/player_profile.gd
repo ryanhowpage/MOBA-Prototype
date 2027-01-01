@@ -52,7 +52,7 @@ func _ready() -> void:
 	_window.custom_minimum_size = SIZE
 	var style := DarkRelay.window_style()
 	style.bg_color.a = 1.0
-	style.set_content_margin_all(1)
+	style.set_content_margin_all(DarkRelay.FRAME)
 	_window.add_theme_stylebox_override("panel", style)
 	# The banner follows the window's cut corners.
 	_window.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
