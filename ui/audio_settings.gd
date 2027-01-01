@@ -37,6 +37,7 @@ var _refreshers: Array[Callable] = []
 var _fps: OptionButton
 var _vsync: CheckBox
 var _post_quality: OptionButton
+var _preset: OptionButton
 var _render_scale: HSlider
 var _shadows: OptionButton
 var _ui_scale: OptionButton
@@ -169,13 +170,16 @@ func _ready() -> void:
 		bright_value.text = "%d%%" % roundi(v * 100.0))
 	var menu_background := _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
 	menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
-	var flight := CheckBox.new()
-	flight.text = "Menu Camera Movement"
-	flight.tooltip_text = NewContent.tag_feature("The main menu's camera flies through the ship to the screen you open. Turn off to open every screen at once.", "menu_camera")
-	flight.set_pressed_no_signal(Display.menu_camera)
-	flight.toggled.connect(Display.set_menu_camera)
-	_toggle_row(video, flight)
 	video.add_child(_heading("Graphics"))
+	_preset = _picker(video, "Graphics Preset", Display.PRESET_NAMES, Display.preset(), func(level: int) -> void:
+		Display.set_preset(level)
+		for r in _refreshers:
+			r.call())
+	_preset.name = "GraphicsPreset"
+	_preset.set_item_disabled(Display.PRESET_CUSTOM, true)
+	_preset.tooltip_text = NewContent.tag_feature("Sets everything in this section and the Visual Effects below at once. Low is for laptops and older computers, Medium for computers a few years old, High is the full look.\nIt shows Custom once you change a setting yourself. The first time the game starts, it picks one for your computer.", "graphics_preset")
+	Display.settings_saved.connect(_show_preset)
+	_refreshers.append(_show_preset)
 	var scale_row := _labeled_row(video, "3D Render Scale")
 	_render_scale = HSlider.new()
 	_render_scale.min_value = 50
@@ -197,30 +201,7 @@ func _ready() -> void:
 	_shadows = _picker(video, "Shadow Quality", Display.SHADOW_NAMES, Display.shadow_quality, Display.set_shadow_quality)
 	_post_quality = _picker(video, "Post-Processing", Display.POST_NAMES, Display.post_quality, Display.set_post_quality)
 	_post_quality.tooltip_text = "Soft contact shadows (ambient occlusion) where Voyagers, walls and props meet the ground, and a clean dark outline round everything that stands up. Low uses faster shadows; Off turns both off for more frames on slower graphics cards. Each map's color grade stays on at every level."
-	var atmosphere := CheckBox.new()
-	atmosphere.text = "Map Atmosphere"
-	atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures, turning roof fans, brush that parts, footprints in the snow, work and passing ships outside the bases, and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
-	atmosphere.set_pressed_no_signal(Display.map_atmosphere)
-	atmosphere.toggled.connect(Display.set_map_atmosphere)
-	_toggle_row(video, atmosphere)
-	var detail := CheckBox.new()
-	detail.text = "Map Detail"
-	detail.tooltip_text = NewContent.tag_feature("Cracks, rust, rubble and growth on the map's floors and walls, and pipes, plants and machinery along the walls. Turn off for more frames on slower graphics cards.", "map_detail")
-	detail.set_pressed_no_signal(Display.map_detail)
-	detail.toggled.connect(Display.set_map_detail)
-	_toggle_row(video, detail)
-	var light := CheckBox.new()
-	light.text = "Ability Light"
-	light.tooltip_text = NewContent.tag_feature("Abilities light up the ground around them in their own color. Turn off for more frames on slower graphics cards.", "ability_light")
-	light.set_pressed_no_signal(Display.ability_light)
-	light.toggled.connect(Display.set_ability_light)
-	_toggle_row(video, light)
-	var splashes := CheckBox.new()
-	splashes.text = "Animated Splash Art"
-	splashes.tooltip_text = NewContent.tag_feature("Voyagers breathe, capes sway and lights move in the splash art of Voyager select, the menus and the loading screen. Turn off for still pictures. It starts off on computers without a separate graphics card.", "splash_motion")
-	splashes.set_pressed_no_signal(Display.splash_motion)
-	splashes.toggled.connect(Display.set_splash_motion)
-	_toggle_row(video, splashes)
+	_add_effect_rows(video)
 	video.add_child(_heading("Cursor"))
 	_add_cursor_rows(video)
 	video.add_child(_heading("Troubleshooting"))
@@ -237,20 +218,29 @@ func _ready() -> void:
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		_brightness.set_value_no_signal(Display.brightness)
 		menu_background.select(Display.menu_background)
-		flight.set_pressed_no_signal(Display.menu_camera)
 		_render_scale.set_value_no_signal(Display.render_scale)
 		_antialiasing.select(Display.antialiasing)
 		_shadows.select(Display.shadow_quality)
 		_post_quality.select(Display.post_quality)
-		atmosphere.set_pressed_no_signal(Display.map_atmosphere)
-		detail.set_pressed_no_signal(Display.map_detail)
-		light.set_pressed_no_signal(Display.ability_light)
-		splashes.set_pressed_no_signal(Display.splash_motion)
 		bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
 		percent.text = "%d%%" % Display.render_scale
 		counter.set_pressed_no_signal(Display.perf_counter)
 		frame_log.set_pressed_no_signal(FrameLog.active))
 	_toggle_row(video, frame_log)
+	# What holds the frame rate back on this computer (core/speed_test.gd).
+	var speed := Button.new()
+	speed.name = "SpeedTest"
+	speed.text = "Run Speed Test"
+	speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speed.custom_minimum_size.y = DarkRelay.H_MD
+	speed.pressed.connect(func() -> void:
+		set_open(false)
+		SpeedTest.run(get_tree()))
+	_labeled_row(video, "Speed Test").add_child(speed)
+	_refreshers.append(func() -> void:
+		speed.disabled = not SpeedTest.possible(get_tree())
+		speed.tooltip_text = "Open this in a match to run it." if speed.disabled else \
+			"Takes about 40 seconds. Tries one graphics setting after another and shows what holds your FPS back. The screen flickers and the\ninterface goes away for a moment, so stand somewhere safe. Your settings come back afterwards, and you can copy the result.")
 
 	gameplay.add_child(_heading("New Players"))
 	var help_grid := _check_grid(gameplay)
@@ -304,23 +294,18 @@ func _ready() -> void:
 	kills.set_pressed_no_signal(Display.kill_effects)
 	kills.toggled.connect(Display.set_kill_effects)
 	text_grid.add_child(kills)
-	var banners := CheckBox.new()
-	banners.text = "Kill Banners"
-	banners.tooltip_text = NewContent.tag_feature("A short banner under the score bar when a Voyager gets two or more kills in a row, or a whole team is down.\nOff, only the normal announcements show.", "kill_banners")
-	banners.set_pressed_no_signal(Display.kill_banners)
-	banners.toggled.connect(Display.set_kill_banners)
-	text_grid.add_child(banners)
 	_refreshers.append(func() -> void:
 		numbers.set_pressed_no_signal(Display.damage_numbers)
 		popups.set_pressed_no_signal(Display.gold_popups)
-		kills.set_pressed_no_signal(Display.kill_effects)
-		banners.set_pressed_no_signal(Display.kill_banners))
+		kills.set_pressed_no_signal(Display.kill_effects))
 
 	# Camera extras (core/camera_rig.gd), each switchable for testing.
 	gameplay.add_child(_heading("Camera"))
 	var cam_grid := _check_grid(gameplay)
 	for row in Display.CAMERA_OPTIONS:
 		var key: String = row[0]
+		if key == "screen_impact":
+			continue  # With the other visual effects, on the Video page.
 		var cb := CheckBox.new()
 		cb.text = row[1]
 		cb.tooltip_text = NewContent.tag_feature(row[2], "camera_" + key)
@@ -359,6 +344,14 @@ func _ready() -> void:
 	_add_team_color_rows(gameplay)
 	gameplay.add_child(_heading("Account"))
 	_add_account_rows(gameplay)
+	gameplay.add_child(_heading("About"))
+	var licenses := Button.new()
+	licenses.name = "Licenses"
+	licenses.text = "Licenses"
+	licenses.tooltip_text = "The licenses of the engine and the font the game is built with."
+	licenses.custom_minimum_size.x = 160
+	licenses.pressed.connect(func() -> void: LicensesScreen.open(get_tree()))
+	_labeled_row(gameplay, "").add_child(licenses)
 
 	# Same label column, full-width sliders and percent readouts as the
 	# Video tab's sliders.
@@ -470,6 +463,62 @@ func _page(tab_name: String) -> VBoxContainer:
 	page.add_theme_constant_override("separation", 8)
 	margin.add_child(page)
 	return page
+
+
+## The preset the settings match now: a change of your own shows Custom.
+func _show_preset() -> void:
+	_preset.select(Display.preset())
+
+
+## Settings > Video > Visual Effects: a box for everything that only changes how
+## the game looks, and two buttons for all of them at once.
+func _add_effect_rows(video: VBoxContainer) -> void:
+	video.add_child(_heading("Visual Effects"))
+	var all := _labeled_row(video, "All Effects")
+	for row in [["Turn All On", true], ["Turn All Off", false]]:
+		var b := Button.new()
+		b.text = row[0]
+		b.name = "EffectsOn" if row[1] else "EffectsOff"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = NewContent.tag_feature("Switches every box below at once. Turning them off can help a little on slower computers.", "visual_effects")
+		b.pressed.connect(func() -> void:
+			Display.set_all_effects(row[1])
+			for r in _refreshers:
+				r.call())
+		all.add_child(b)
+	var grid := _check_grid(video)
+	_effect_box(grid, "Map Atmosphere", "Drifting dust, light shafts, water ripples, ambient creatures, turning roof fans, and a quiet ambient sound on each map. Parting Brush, Snow Footprints and Base Crews And Ships need it.", "",
+		func() -> bool: return Display.map_atmosphere, Display.set_map_atmosphere)
+	_effect_box(grid, "Map Detail", "Cracks, rust, rubble and growth on the map's floors and walls, and pipes, plants and machinery along the walls.", "map_detail",
+		func() -> bool: return Display.map_detail, Display.set_map_detail)
+	_effect_box(grid, "Ability Light", "Abilities light up the ground around them in their own color.", "ability_light",
+		func() -> bool: return Display.ability_light, Display.set_ability_light)
+	for row in Display.CAMERA_OPTIONS:
+		if row[0] == "screen_impact":
+			_camera_boxes[row[0]] = _effect_box(grid, row[1], row[2], "camera_screen_impact",
+				func() -> bool: return Display.camera_option("screen_impact"), func(on: bool) -> void: Display.set_camera_option("screen_impact", on))
+	for row in Display.EFFECTS:
+		var key: String = row[0]
+		_effect_box(grid, row[1], row[2], "visual_effects",
+			func() -> bool: return Display.effect(key), func(on: bool) -> void: Display.set_effect(key, on))
+	_effect_box(grid, "Kill Banners", "A short banner under the score bar when a Voyager gets two or more kills in a row, or a whole team is down.\nOff, only the normal announcements show.", "kill_banners",
+		func() -> bool: return Display.kill_banners, Display.set_kill_banners)
+	_effect_box(grid, "Animated Splash Art", "Voyagers breathe, capes sway and lights move in the splash art of Voyager select, the menus and the loading screen. Turn off for still pictures. It starts off on computers without a separate graphics card.", "splash_motion",
+		func() -> bool: return Display.splash_motion, Display.set_splash_motion)
+	_effect_box(grid, "Menu Camera Movement", "The main menu's camera flies through the ship to the screen you open. Turn off to open every screen at once.", "menu_camera",
+		func() -> bool: return Display.menu_camera, Display.set_menu_camera)
+
+
+## One box of the Visual Effects. `feature` is its NEW tag, "" for none.
+func _effect_box(grid: GridContainer, title: String, tip: String, feature: String, is_on: Callable, switch: Callable) -> CheckBox:
+	var box := CheckBox.new()
+	box.text = title
+	box.tooltip_text = tip if feature == "" else NewContent.tag_feature(tip, feature)
+	box.set_pressed_no_signal(is_on.call())
+	box.toggled.connect(switch)
+	_refreshers.append(func() -> void: box.set_pressed_no_signal(is_on.call()))
+	grid.add_child(box)
+	return box
 
 
 ## Settings > Video > Custom Cursor and Cursor Size (core/game_cursor.gd).
@@ -786,6 +835,7 @@ func set_open(open: bool) -> void:
 	_panel.visible = open
 	_dim.visible = open
 	if open:
+		SpeedTest.stop()  # so the rows show the player's own settings
 		_modal = ModalInput.new()
 		_modal.settings = self
 		_modal.process_mode = Node.PROCESS_MODE_ALWAYS

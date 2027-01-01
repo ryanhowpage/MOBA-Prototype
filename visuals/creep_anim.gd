@@ -108,6 +108,12 @@ func die_in(world: Node) -> void:
 	set_process(true)
 
 
+## It was stopped for `seconds` while its minion was parked (Minion._park).
+func rested(seconds: float) -> void:
+	_t += seconds
+	_missed += seconds
+
+
 func _process(delta: float) -> void:
 	if _rig == null:
 		return
@@ -120,7 +126,7 @@ func _process(delta: float) -> void:
 		return
 	# Walk: how fast it actually moved (puppets glide between snapshots too).
 	var pos: Vector3 = u.global_position
-	if Offstage.away(pos) and Offstage.in_match(self):
+	if Offstage.away(pos) and Offstage.in_match(self) or Offstage.skips_turn(self):
 		_missed += delta
 		return
 	delta += _missed

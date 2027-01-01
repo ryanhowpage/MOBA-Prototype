@@ -72,6 +72,118 @@ func _monster(at: Vector3) -> Unit:
 	return m
 
 
+## A Voyager nobody can see is looked at 12 times a second (its statuses are
+## still heard), and in every frame once it is seen.
+func _voyager_signs() -> void:
+	var foe: Champion = Game.units.filter(func(u): return u is Champion and u != Game.player)[0]
+	var signs: StatusFx = foe.find_children("*", "StatusFx", true, false)[0]
+	foe.puppet = true
+	foe.global_position = _far
+	foe.slow_pct = 0.5
+	foe.slow_time = 60.0
+	await _frames(2)
+	var looks := 0
+	for i in 60:
+		signs._sample = {"mine": true}
+		signs._process(1.0 / 60.0)
+		looks += 0 if signs._sample.has("mine") else 1
+	_check(looks >= 11 and looks <= 13 and signs._on.has("slow"), "a Voyager out of view is looked at 12 times a second, not 60 (%d)" % looks)
+	foe.slow_time = 0.0
+	foe.stun_time = 60.0
+	foe.global_position = Vector3(2, 0, 2)
+	foe.visible = true
+	signs._process(1.0 / 60.0)
+	_check(signs._on.has("stun") and not signs._on.has("slow"), "and shows what it has in the first frame it is seen")
+	foe.visible = false
+	signs._process(0.02)
+	foe.stun_time = 0.0
+	signs._process(0.02)
+	_check(signs._on.has("stun"), "hidden by the fog it rests too")
+	foe.visible = true
+	signs._process(0.02)
+	_check(signs._on.is_empty() or not signs._on.has("stun"), "until the fog lifts")
+	foe.visible = false
+	signs._process(0.02)
+	foe.stun_time = 60.0
+	signs._process(0.02)
+	foe.visible = true
+	StatusFx.look_again()
+	_check(signs._on.has("stun"), "and a camera that jumps to it after its turn finds the signs it has now")
+	foe.stun_time = 0.0
+	foe.puppet = false
+
+
+## A minion out of view walks without its model, which must be back on it
+## whenever the view, the unit or the code that uses the model gets there.
+func _minion_models() -> void:
+	print("\n== Minions' models")
+	await _look_at(Vector3.ZERO)
+	var m := Minion.new()
+	m.configure("caster", Game.TEAM_BLUE)
+	m.puppet = true
+	Game.world.add_child(m)
+	m.global_position = Vector3(2, 0, 2)
+	await _frames(2)
+	var model: Node3D = CreepAnim.of(m).get_parent()
+	var own := model.transform
+	var on_it := func() -> bool: return model.global_transform.is_equal_approx(m.global_transform * own) and not model.top_level
+	_check(on_it.call(), "in view the model is on the minion")
+	m.global_position = _far
+	await _frames(2)
+	var left := model.global_position
+	m.global_position = _far + Vector3(-4, 0, 1)
+	m.rotation.y = 1.0
+	await _frames(2)
+	_check(Offstage.parked.has(m) and model.global_position == left, "out of view it stays behind")
+	var anim := CreepAnim.of(m)
+	_check(not anim.is_processing() and not model.is_processing(), "and its animators stop")
+	var t: float = anim._t
+	var turned: float = model._t
+	var passed := 0.0
+	for i in 20:
+		await _frames(1)
+		passed += get_process_delta_time()
+	m.unpark()
+	_check(anim.is_processing() and model.is_processing(), "until it is fetched")
+	_check(absf(anim._t - t - passed) < 0.15 and absf(model._t + model._missed - turned - passed) < 0.15, "with the seconds they missed (%.2f and %.2f of %.2f)" % [anim._t - t, model._t + model._missed - turned, passed])
+	await _frames(2)
+	m.play_strike()
+	_check(on_it.call(), "a strike there happens on the minion")
+	await _frames(2)
+	_check(Offstage.parked.has(m), "and the model rests again afterwards")
+	m.global_position = Vector3(3, 0, 3)
+	await _frames(1)
+	_check(on_it.call() and not Offstage.parked.has(m), "walking into view brings it back")
+	m.global_position = _far
+	await _frames(2)
+	# The camera jumps: right before the next picture is drawn it has to fit.
+	# (Headless draws nothing, so only a run with a window checks that part.)
+	var fits := [true]
+	var drawn := func() -> void: fits[0] = fits[0] and (on_it.call() or Offstage.away(m.global_position))
+	RenderingServer.frame_pre_draw.connect(drawn)
+	await _look_at(_far)
+	RenderingServer.frame_pre_draw.disconnect(drawn)
+	_check(on_it.call() and fits[0], "a camera that jumps to it finds it in place")
+	await _look_at(Vector3.ZERO)
+	await _frames(2)
+	m.global_position = _far * 0.5
+	Game.world.process_mode = Node.PROCESS_MODE_DISABLED
+	Game.camera.process_mode = Node.PROCESS_MODE_ALWAYS
+	await _look_at(_far)
+	_check(model.global_position.distance_to(m.global_position) < 2.0, "also in a paused match, and nothing is left at its old spot")
+	Game.camera.process_mode = Node.PROCESS_MODE_INHERIT
+	Game.world.process_mode = Node.PROCESS_MODE_INHERIT
+	await _look_at(Vector3.ZERO)
+	m.global_position = _far
+	await _frames(2)
+	_check(Offstage.parked.has(m), "parked once more")
+	m.show_death()
+	_check(model.get_parent() == Game.world and model.global_position.distance_to(_far) < 2.0, "it dies where it stands")
+	m.queue_free()
+	await _frames(2)
+	_check(not Offstage.parked.has(m), "a minion that is gone is forgotten")
+
+
 func _run() -> void:
 	AbilityFx.force = true
 	var setup: MatchSetup = load("res://data/match_setup.tres")
@@ -189,6 +301,9 @@ func _run() -> void:
 	await _look_at(Vector3.ZERO)
 	_check(signs._on.has("slow"), "in view it does")
 	signed.queue_free()
+	await _voyager_signs()
+
+	await _minion_models()
 
 	print("\n== Turning parts")
 	var rig := NpcModels.Rig.new()

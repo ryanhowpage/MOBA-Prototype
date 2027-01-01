@@ -87,6 +87,9 @@ static func lane_creep(kind: String, team_color: Color, look := 0) -> Node3D:
 	if kind not in ["caster", "cannon"]:
 		kind = "melee"
 	look = clampi(look, 0, CREEP_LOOKS.size() - 1)
+	# A super minion really is stronger, so its look is never switched off.
+	if look != CREEP_LOOKS.size() - 1 and not Display.effect("minion_looks"):
+		look = 0
 	var key := [&"lane", kind, team_color, look]
 	var m := _instance(key)
 	if m == null:
@@ -950,10 +953,14 @@ class Rig extends Node3D:
 	func anim(node: Node3D, kind: String, amount: float, speed: float, phase := 0.0) -> void:
 		_anims.append([node, kind, amount, speed, phase, node.position, node.rotation])
 
+	## It was stopped for `seconds` while its minion was parked (Minion._park).
+	func rested(seconds: float) -> void:
+		_missed += seconds
+
 	func _process(delta: float) -> void:
 		if _anims.is_empty():
 			return
-		if Offstage.away(global_position) and Offstage.in_match(self):
+		if Offstage.away(global_position) and Offstage.in_match(self) or Offstage.skips_turn(self):
 			_missed += delta
 			return
 		delta += _missed

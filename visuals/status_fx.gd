@@ -240,6 +240,10 @@ static var _phase := 0
 var _interval := 0.0
 var _until_scan := 0.0
 var _until_marks := 0.0
+## Seconds since the last look while nobody can see the Voyager (_unseen).
+var _rested := 0.0
+## Those that skipped their look this frame (instance ids), for look_again().
+static var _skipped: Array[int] = []
 
 
 static func for_unit(u: Node3D) -> StatusFx:
@@ -265,6 +269,28 @@ func _process(delta: float) -> void:
 		_until_scan = _interval - fposmod(-_until_scan, _interval)
 		if Offstage.away(unit.global_position) and Offstage.in_match(self):
 			return
+	elif _interval <= 0.0 and _unseen():
+		# Its sounds are still heard, so it is looked at, only less often.
+		_rested += delta
+		if _rested < NPC_INTERVAL:
+			_skipped.append(get_instance_id())
+			return
+		delta = _rested
+	_look(delta)
+
+
+## The camera may have jumped after the units had their turn: whoever it shows
+## now gets its signs of this frame, not those of its last look (Offstage).
+static func look_again() -> void:
+	for id in _skipped:
+		var s := instance_from_id(id) as StatusFx
+		if s != null and is_instance_valid(s.unit) and not s._unseen():
+			s._look(s._rested)
+	_skipped.clear()
+
+
+func _look(delta: float) -> void:
+	_rested = 0.0
 	StatusFx.active(unit, _sample)
 	_dress_body()
 	# A talent or a late snapshot can resize a cached or already active ring.
@@ -311,9 +337,20 @@ func _process(delta: float) -> void:
 	_sample = previous
 
 
+## Whether nobody can see this Voyager or copy now: hidden in the fog, or far
+## out of view. Its statuses show from the first frame it is seen again.
+func _unseen() -> bool:
+	return not unit.visible or Offstage.away(unit.global_position) and Offstage.in_match(self)
+
+
 ## Ice and fire on a Voyager's body, or on a copy's.
 func _dress_body() -> void:
 	if not (unit is Champion or unit is Decoy or unit is Afterimage):
+		return
+	if not Display.effect("status_bodies"):
+		if is_instance_valid(_body):
+			_body.queue_free()
+		_body = null
 		return
 	var cold := StatusBody.cold_of(unit)
 	var burning: bool = _sample.has("burn")

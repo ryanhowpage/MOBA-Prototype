@@ -65,7 +65,7 @@ func _process(delta: float) -> void:
 	if model == null or not model.is_visible_in_tree():
 		_last_pos = null
 		return
-	if Offstage.away(model.global_position) and Offstage.in_match(self):
+	if Offstage.away(model.global_position) and Offstage.in_match(self) or Offstage.skips_turn(self):
 		_missed += delta
 		return
 	if _missed > FLINCH_TIME:

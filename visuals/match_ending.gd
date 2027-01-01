@@ -76,7 +76,8 @@ var _view: Control
 
 ## Whether the match that just ended gets an ending.
 static func wanted(tree: SceneTree) -> bool:
-	if not enabled or held_off or playing != null or Game.practice != null or tree.has_group(&"referee_match_replay"):
+	SpeedTest.stop()  # the match is over: the player's own switches decide
+	if not enabled or not Display.effect("match_ending") or held_off or playing != null or Game.practice != null or tree.has_group(&"referee_match_replay"):
 		return false
 	if not is_instance_valid(Game.world) or not Game.world.get("_started") or not Game.camera is CameraRig:
 		return false

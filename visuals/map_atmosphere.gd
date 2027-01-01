@@ -835,6 +835,9 @@ func _update_creatures() -> void:
 		var mm: MultiMesh = f.mm
 		var rows: Array = f.rows
 		for i in rows.size():
+			# A moth never leaves its light shaft, so it waits there while out of view.
+			if rows[i].kind == "hover" and _time > 0.0 and Offstage.away(rows[i].center):
+				continue
 			mm.set_instance_transform(i, _creature_xform(rows[i], _time))
 
 

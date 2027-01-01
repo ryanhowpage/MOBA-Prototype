@@ -15,6 +15,8 @@ signal ability_light_changed(on: bool)
 signal map_atmosphere_changed(on: bool)
 signal splash_motion_changed(on: bool)
 signal mode_changed(mode: int)
+## A switch of EFFECTS changed (key, on).
+signal effect_changed(key: String, on: bool)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
 ## A Settings > Camera option was switched (key, on).
@@ -29,6 +31,8 @@ signal minimap_layout_changed
 signal team_colors_changed
 ## The FPS and ping counter was switched on or off (ui/perf_counter.gd).
 signal perf_counter_changed(on: bool)
+## A setting was changed and saved.
+signal settings_saved
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -146,7 +150,60 @@ const CAMERA_OPTIONS := [
 const PORTRAIT_PLACES := ["minimap", "left", "right"]
 const PORTRAIT_PLACE_NAMES := ["Above Minimap", "Left Edge", "Right Edge"]
 
+## Settings (F10) > Video > Visual Effects: one switch per effect, all on by
+## default: [key, checkbox text, tooltip]. Read with effect(key) where the
+## effect starts its work, so that off costs nothing. What a player needs to
+## read a fight (health, warnings, status signs) never depends on one. The
+## last three also need Map Atmosphere (map_effect).
+const EFFECTS := [
+	["hit_reactions", "Hit Reactions", "Voyagers flinch when a solid hit lands and stagger when something heavy does."],
+	["move_weight", "Movement Weight", "Voyagers lean into turns, push off, brake, and aim at their target while their legs keep running."],
+	["status_bodies", "Ice And Fire On Voyagers", "Ice crusts over frozen Voyagers and flames rise off burning ones. Off, the signs over their heads still show both."],
+	["floor_marks", "Floor Marks", "Big abilities leave scorch, cracks or frost on the floor for a few seconds."],
+	["tower_damage", "Tower Damage", "Towers crack, burn and lean as they lose health. Off, their health bars still show it."],
+	["lost_health", "Lost Health On Bars", "Health a Voyager just lost stays on the bar for a moment as a pale chunk."],
+	["ready_glow", "Ability Ready Glow", "Abilities and spells light up when they come off cooldown, and your ultimate glows while it is ready."],
+	["minion_looks", "Later Minion Looks", "Later waves wear heavier plating and carry bigger weapons. Changes from the next wave on. Super minions keep their own look."],
+	["match_ending", "Match End Scene", "The short scene of the losing base coming down and the winning team. Off, the results open right away."],
+	["voyager_materials", "Voyager Materials", "Cloth, leather, scratched metal and stains on Voyagers, in matches and close up in the menus. A match keeps what it began with."],
+	["brush_sway", "Parting Brush", "Brush opens round whoever walks through it. Needs Map Atmosphere."],
+	["snow_prints", "Snow Footprints", "Footprints in The Spire's snow. Needs Map Atmosphere."],
+	["base_life", "Base Crews And Ships", "Crews, cranes and passing ships outside the bases. Needs Map Atmosphere."],
+	["full_motion", "Full-Rate Animation", "Minions, monsters and towers are animated on every frame. Off, on every other frame, which saves processor time. Voyagers always move on every frame."],
+	["full_particles", "Full Particles", "Off, sparks, smoke and embers are half as many. Effects that are already showing keep theirs."],
+]
+
+## Settings (F10) > Video > Graphics Preset: one pick for everything that costs
+## frames. Which preset is on is read from the settings themselves (preset()),
+## so changing a single one shows as Custom. A preset never touches what is
+## personal: window mode, FPS cap, VSync, brightness, UI scale, Screen Impact,
+## Kill Banners. A new setting that costs frames gets a value in each.
+const PRESET_LOW := 0
+const PRESET_MEDIUM := 1
+const PRESET_HIGH := 2
+const PRESET_CUSTOM := 3
+const PRESET_NAMES := ["Low", "Medium", "High", "Custom"]
+## "off" lists the EFFECTS that are off; every other one is on. High is the
+## game's full look and equals the defaults.
+const PRESETS := [
+	{"render_scale": 75, "antialiasing": AA_LOW, "shadow_quality": 0, "post_quality": POST_OFF,
+		"menu_background": MENU_BG_CLIPS, "map_atmosphere": false, "map_detail": false,
+		"ability_light": false, "splash_motion": false, "menu_camera": false,
+		"off": ["hit_reactions", "move_weight", "status_bodies", "floor_marks", "voyager_materials",
+			"brush_sway", "snow_prints", "base_life", "full_motion", "full_particles"]},
+	{"render_scale": 100, "antialiasing": AA_LOW, "shadow_quality": 1, "post_quality": POST_LOW,
+		"menu_background": MENU_BG_3D, "map_atmosphere": false, "map_detail": true,
+		"ability_light": true, "splash_motion": true, "menu_camera": true,
+		"off": ["move_weight", "brush_sway", "snow_prints", "base_life", "full_motion", "full_particles"]},
+	{"render_scale": 100, "antialiasing": AA_HIGH, "shadow_quality": SHADOW_HIGH, "post_quality": POST_HIGH,
+		"menu_background": MENU_BG_3D, "map_atmosphere": true, "map_detail": true,
+		"ability_light": true, "splash_motion": true, "menu_camera": true,
+		"off": []},
+]
+
 var mode := MODE_WINDOWED
+## The EFFECTS that are switched off, as a set of keys.
+var effects_off := {}
 ## One of PORTRAIT_PLACES: a row above the minimap, or a column on the left
 ## or right edge of the screen.
 var portrait_place := "minimap"
@@ -192,6 +249,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	enabled = not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless"
 	load_settings()
+	# Someone who played before and never changed a setting keeps the look they
+	# know: the HUD writes its file in the first match.
+	if enabled and not FileAccess.file_exists(settings_path) and not FileAccess.file_exists("user://hud.cfg"):
+		set_preset(suggested_preset(RenderingServer.get_video_adapter_type(), RenderingServer.get_video_adapter_name(),
+			OS.get_processor_name(), OS.get_processor_count()))
 	if enabled:
 		_apply.call_deferred()
 		get_window().size_changed.connect(_apply_ui_scale)
@@ -512,6 +574,7 @@ func _apply() -> void:
 ## handled so Alt+Enter doesn't also press Enter (start match, send, join).
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_fullscreen", false, true):
+		SpeedTest.stop()
 		toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 
@@ -539,6 +602,139 @@ func set_camera_option(key: String, on: bool) -> void:
 	camera_options[key] = on
 	save_settings()
 	camera_option_changed.emit(key, on)
+
+
+## True when the effect `key` of EFFECTS is on.
+func effect(key: String) -> bool:
+	return not effects_off.has(key)
+
+
+## The same for an effect that is part of the map's atmosphere.
+func map_effect(key: String) -> bool:
+	return map_atmosphere and not effects_off.has(key)
+
+
+## Switches an effect of EFFECTS and saves it.
+func set_effect(key: String, on: bool) -> void:
+	if on == effect(key) or not EFFECTS.any(func(row: Array) -> bool: return row[0] == key):
+		return
+	if on:
+		effects_off.erase(key)
+	else:
+		effects_off[key] = true
+	save_settings()
+	effect_changed.emit(key, on)
+
+
+## Everything under Settings > Video > Visual Effects at once.
+func set_all_effects(on: bool) -> void:
+	_hold_save = true
+	for row in EFFECTS:
+		set_effect(row[0], on)
+	set_map_atmosphere(on)
+	set_map_detail(on)
+	set_ability_light(on)
+	set_splash_motion(on)
+	set_menu_camera(on)
+	set_kill_banners(on)
+	set_camera_option("screen_impact", on)
+	_hold_save = false
+	save_settings()
+
+
+## Switches everything a preset covers and saves it. Custom changes nothing.
+func set_preset(level: int) -> void:
+	if level < PRESET_LOW or level > PRESET_HIGH:
+		return
+	var p: Dictionary = PRESETS[level]
+	_hold_save = true
+	set_render_scale(p.render_scale)
+	set_antialiasing(p.antialiasing)
+	set_shadow_quality(p.shadow_quality)
+	set_post_quality(p.post_quality)
+	if menu_background != p.menu_background:
+		set_menu_background(p.menu_background)
+	set_map_atmosphere(p.map_atmosphere)
+	set_map_detail(p.map_detail)
+	set_ability_light(p.ability_light)
+	set_splash_motion(p.splash_motion)
+	set_menu_camera(p.menu_camera)
+	for row in EFFECTS:
+		set_effect(row[0], not row[0] in p.off)
+	_hold_save = false
+	save_settings()
+
+
+## The preset the settings match now, or PRESET_CUSTOM.
+func preset() -> int:
+	for level in PRESETS.size():
+		var p: Dictionary = PRESETS[level]
+		if p.keys().all(func(k: String) -> bool: return k == "off" or get(k) == p[k]) \
+				and EFFECTS.all(func(row: Array) -> bool: return effect(row[0]) != (row[0] in p.off)):
+			return level
+	return PRESET_CUSTOM
+
+
+## The preset for a computer, from what it says about itself: the lower of what
+## its graphics card and its processor can carry. Names nobody listed count as
+## new, and get High. Used once, when the game starts without saved settings.
+static func suggested_preset(gpu_type: int, gpu: String, cpu: String, threads: int) -> int:
+	# A software renderer is a test or a picture tool, which want the full look.
+	# OpenGL doesn't say what type a card is, so its name has to tell.
+	if gpu_type == RenderingDevice.DEVICE_TYPE_CPU or gpu.to_lower().contains("llvmpipe"):
+		return PRESET_HIGH
+	return mini(_gpu_preset(gpu_type, gpu.to_lower()), _cpu_preset(cpu.to_lower(), threads))
+
+
+static func _gpu_preset(type: int, gpu: String) -> int:
+	if type == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		return PRESET_LOW
+	# Graphics built into the processor, when the type doesn't say so.
+	if gpu.contains("intel") and not gpu.contains("arc") or gpu.contains("radeon(tm) graphics") \
+			or _model(gpu, "\\bradeon (?:vega )?(\\d{1,3})m? graphics") > 0:
+		return PRESET_LOW
+	if _model(gpu, "\\b(\\d{3})mx?\\b") > 0 or _model(gpu, "\\b(?:gt|mx) ?(\\d+)") > 0 or _model(gpu, "\\b(?:hd|r[579]) ?(\\d+)") > 0:
+		return PRESET_LOW
+	var gtx := _model(gpu, "\\bgtx ?(\\d+)")
+	if gtx > 0:
+		return PRESET_LOW if gtx < 970 or gtx == 1050 else PRESET_MEDIUM
+	var rtx := _model(gpu, "\\brtx ?(\\d{4})\\b")
+	if rtx > 0:
+		return PRESET_MEDIUM if rtx < 3000 or rtx == 3050 else PRESET_HIGH
+	if gpu.contains("rx vega"):
+		return PRESET_MEDIUM
+	var rx := _model(gpu, "\\brx ?(\\d+)")
+	if rx > 0:
+		if rx < 1000:
+			return PRESET_LOW if rx % 100 < 70 and rx != 590 else PRESET_MEDIUM
+		return PRESET_MEDIUM if rx < 6600 else PRESET_HIGH
+	return PRESET_HIGH
+
+
+static func _cpu_preset(cpu: String, threads: int) -> int:
+	if threads <= 4 or cpu.contains("amd fx"):
+		return PRESET_LOW
+	var ryzen := _model(cpu, "\\bryzen \\d (?:pro )?(\\d{4})")
+	if ryzen > 0:
+		return PRESET_MEDIUM if ryzen < 5000 else PRESET_HIGH
+	var core := _model(cpu, "\\bi[3579]-(\\d{3,5})")
+	if core > 0:
+		# i7-9700K is the 9th generation, i5-12400 the 12th, i7-1165G7 the 11th.
+		var generation := core / 1000
+		if core < 1000:
+			generation = 1
+		elif core < 2000:
+			generation = core / 100
+		if generation <= 5:
+			return PRESET_LOW
+		return PRESET_MEDIUM if generation <= 10 else PRESET_HIGH
+	return PRESET_HIGH
+
+
+## The first number `pattern` finds in `text`, or 0.
+static func _model(text: String, pattern: String) -> int:
+	var hit := RegEx.create_from_string(pattern).search(text)
+	return hit.get_string(1).to_int() if hit != null else 0
 
 
 ## Read each setting independently so one malformed entry cannot stop loading.
@@ -584,6 +780,10 @@ func load_settings() -> void:
 	map_detail = bool(setting(cfg, "display", "map_detail",
 		RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU))
 	MapPaint.show_detail(map_detail)
+	effects_off.clear()
+	for row in EFFECTS:
+		if not bool(setting(cfg, "effects", row[0], true)):
+			effects_off[row[0]] = true
 	perf_counter = bool(setting(cfg, "display", "perf_counter", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
@@ -620,7 +820,16 @@ func load_settings() -> void:
 	team_colors_changed.emit()
 
 
+## True while many settings change at once, which are then saved together.
+var _hold_save := false
+## True while the speed test (core/speed_test.gd) tries settings: none of them
+## is saved, and the player's own come back afterwards.
+var trying := false
+
+
 func save_settings() -> void:
+	if _hold_save or trying:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "fps_cap", fps_cap)
 	cfg.set_value("display", "vsync", vsync)
@@ -638,6 +847,8 @@ func save_settings() -> void:
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
 	cfg.set_value("display", "antialiasing", antialiasing)
+	for row in EFFECTS:
+		cfg.set_value("effects", row[0], effect(row[0]))
 	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
 	cfg.set_value("combat_text", "kill_effects", kill_effects)
@@ -656,3 +867,4 @@ func save_settings() -> void:
 	cfg.set_value("minimap", "portraits", minimap_portraits)
 	cfg.set_value("team_colors", "set", team_colors)
 	cfg.save(settings_path)
+	settings_saved.emit()

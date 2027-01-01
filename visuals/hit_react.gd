@@ -95,7 +95,7 @@ func clear() -> void:
 ## model is posed.
 func watch(u: Unit, m: ChampionModel, delta: float) -> void:
 	# What fog hid can't be known: start afresh when it comes back.
-	if not u.alive or not u.is_visible_in_tree():
+	if not Display.effect("hit_reactions") or not u.alive or not u.is_visible_in_tree():
 		if _hp >= 0.0 or active():
 			clear()
 		return
@@ -117,6 +117,9 @@ func watch(u: Unit, m: ChampionModel, delta: float) -> void:
 	if held and not _was_held:
 		_since_held = 0.0
 	_was_held = held
+	# Nothing plays and no hit is fresh enough to start anything: most frames.
+	if _since_hit > TOGETHER and not active():
+		return
 	var busy := _busy(u, m)
 	advance(delta, busy)
 	if busy:

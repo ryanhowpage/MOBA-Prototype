@@ -8,11 +8,15 @@ extends Node
 ## Animators ask away() and skip the frame, keeping the seconds they missed;
 ## back in view they catch up in one step. Looping particles (NpcFx._emit)
 ## are handed to rest_loop() and stand still until the view reaches them.
+## A minion's model doesn't follow it there either (Minion._park).
 ##
 ## The view is the ground the match camera shows, taken from the corners of
 ## the screen, plus MARGIN for tall bodies and long shadows. A camera that
 ## sees the horizon, and any world without the match camera (menus, tests),
 ## rests nothing.
+##
+## With Settings > Video > Full-Rate Animation off, the same animators also rest
+## on every other frame on screen (skips_turn), half of them on each.
 ##
 ## One lives in each match world with a display (FxDirector.attach).
 
@@ -32,6 +36,10 @@ const LOOPS := &"offstage_loops"
 ## Off in tests and tools that watch a model the match camera isn't on.
 static var enabled := true
 
+## Minions whose model was left behind out of view (Minion._park), with the
+## spot on the ground where it stands.
+static var parked := {}
+
 static var _frame := -1
 static var _on := false
 static var _view := Rect2()
@@ -48,11 +56,22 @@ var _looked_on := false
 func _ready() -> void:
 	# After the camera has moved this frame (CameraRig, 100).
 	process_priority = 102
+	# A paused match stands still, but its camera may still move.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _exit_tree() -> void:
 	_frame = -1
 	_on = false
+	for m in parked.keys():
+		if is_instance_valid(m):
+			m.unpark()
+	parked.clear()
+	StatusFx._skipped.clear()
+
+
+static func ground(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
 
 
 ## Whether `at` is too far outside the match camera's view to matter.
@@ -69,6 +88,11 @@ static func in_match(n: Node) -> bool:
 	return n.is_inside_tree() and n.get_viewport() == n.get_tree().root
 
 
+## Whether `n`, in view, sits this frame out because Full-Rate Animation is off.
+static func skips_turn(n: Node) -> bool:
+	return not Display.effect("full_motion") and (Engine.get_process_frames() + n.get_instance_id()) % 2 == 0 and in_match(n)
+
+
 ## Lets the looping particles `p` stand still while they are out of view.
 ## Not for particles that leave a trail in the world: those would hang there.
 static func rest_loop(p: CPUParticles3D) -> void:
@@ -81,6 +105,8 @@ func _process(delta: float) -> void:
 	# Measured again here: the camera has moved since the animators asked.
 	_frame = Engine.get_process_frames()
 	_find_view()
+	_fetch_parked()
+	StatusFx.look_again()
 	var on := enabled and _on
 	if _until_look > 0.0 and on == _looked_on and _looked_at.encloses(_view):
 		return
@@ -98,6 +124,17 @@ func _process(delta: float) -> void:
 		elif _resting.has(id):
 			p.set_process_internal(true)
 	_resting = resting
+
+
+## The camera may just have jumped: the models of minions it now sees go back
+## to them before this frame is drawn, and a model it would find at its old
+## spot leaves it.
+static func _fetch_parked() -> void:
+	for m in parked.keys():
+		if not is_instance_valid(m):
+			parked.erase(m)
+		elif not enabled or not _on or _view.has_point(parked[m]) or _view.has_point(ground(m.global_position)):
+			m.unpark()
 
 
 static func _find_view() -> void:

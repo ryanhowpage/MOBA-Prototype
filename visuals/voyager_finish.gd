@@ -39,12 +39,15 @@ static var _finishes := {}
 ## added. Weak: a copy goes when the last Voyager wearing it does.
 static var _copies := {}
 static var _studio: Sky
+## The match _worn_here() last answered for, and what it began with.
+static var _match := 0
+static var _match_on := true
 
 
 ## Dresses `m`'s sculpted body for a close view. Call it after the model is
 ## made, and again after its body changes (ChampionModel.set_form does).
 static func close_up(m: ChampionModel) -> void:
-	if not enabled or m == null or m.sculpted == null or not _drawn():
+	if not is_on() or m == null or m.sculpted == null or not _drawn():
 		return
 	m.close_view = true
 	var body := m.sculpted.body
@@ -57,6 +60,21 @@ static func close_up(m: ChampionModel) -> void:
 	for s in roles.size():
 		if kinds[s] != -1:
 			body.set_surface_override_material(s, _dressed(body.get_surface_override_material(s)))
+
+
+## Whether Voyagers in this match wear their stains. A match keeps the choice it
+## began with: a copy made after a change would look different from its Voyager.
+static func _worn_here() -> bool:
+	if not is_instance_valid(Game.world):
+		return is_on()
+	if Game.world.get_instance_id() != _match:
+		_match = Game.world.get_instance_id()
+		_match_on = Display.effect("voyager_materials")
+	return enabled and _match_on
+
+
+static func is_on() -> bool:
+	return enabled and Display.effect("voyager_materials")
 
 
 static func _drawn() -> bool:
@@ -232,7 +250,7 @@ vec3 studio(vec3 d) {
 ## Lets metal and visors in `env`'s world mirror the studio. The background
 ## and the soft light stay as they are.
 static func reflect(env: Environment) -> void:
-	if not enabled:
+	if not is_on():
 		return
 	if _studio == null:
 		_studio = Sky.new()
@@ -251,7 +269,7 @@ static func reflect(env: Environment) -> void:
 ## doesn't crawl over a swinging hammer, and costs one texture read. Glowing
 ## parts, visors and paint with a pattern of its own stay as they are.
 static func wear(m: ChampionModel) -> void:
-	if not enabled or m.sculpted == null or not _drawn():
+	if not _worn_here() or m.sculpted == null or not _drawn():
 		return
 	var body := m.sculpted.body
 	var roles: PackedStringArray = body.mesh.get_meta("roles", PackedStringArray())

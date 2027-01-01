@@ -10,6 +10,8 @@
 		{"kind": "feature", "name": "menu_camera", "added": "2027-01-01"},
 		{"kind": "feature", "name": "kill_banners", "added": "2027-01-01"},
 		{"kind": "feature", "name": "ability_light", "added": "2026-12-31"},
+		{"kind": "feature", "name": "visual_effects", "added": "2027-01-01"},
+		{"kind": "feature", "name": "graphics_preset", "added": "2027-01-01"},
 		{"kind": "feature", "name": "splash_motion", "added": "2027-01-01"},
 		{"kind": "feature", "name": "map_detail", "added": "2026-12-31"},
 		{"kind": "feature", "name": "friend_messages", "added": "2026-12-28"},

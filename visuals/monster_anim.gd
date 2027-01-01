@@ -152,6 +152,9 @@ func _process(delta: float) -> void:
 		_missed += delta
 		_last_hp = u.hp
 		return
+	if Offstage.skips_turn(self):
+		_missed += delta
+		return
 	delta += _missed
 	_missed = 0.0
 	_step = delta

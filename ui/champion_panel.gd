@@ -173,7 +173,14 @@ func _watch(delta: float) -> void:
 	if not champ.alive:
 		_drain.reset()
 		return
-	_drain.step(champ.hp, champ.max_hp, delta)
+	if Display.effect("lost_health"):
+		_drain.step(champ.hp, champ.max_hp, delta)
+	else:
+		_drain.reset()
+	if not Display.effect("ready_glow"):
+		_watched.clear()
+		_flashes.clear()
+		return
 	for key in champ.ability_order:
 		var a: AbilityData = champ.abilities[key]
 		_watch_box(key, a.resource_path if a.resource_path != "" else a.display_name, champ.ability_rank(key) <= 0 or _usable(key, a), delta)
@@ -410,11 +417,11 @@ func _level_tooltip() -> String:
 	lines.append(champ.data.display_name + " · " + champ.data.class_and_style())
 	if champ.has_leftover_point():
 		lines.append("%d stat point%s: %s or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"])])
-	elif champ.skill_points > 0:
-		lines.append("%d skill point%s: %s or click a gold notch" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
+	elif champ.ability_points() > 0:
+		lines.append("%d skill point%s: %s or click a gold notch" % [champ.ability_points(), "" if champ.ability_points() == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
 	var tier: TalentTier = champ.open_talent_tier()
 	if tier != null:
-		lines.append("Talent open (level %d): %s" % [tier.level, Hud._ks(["talent_1", "talent_2"])])
+		lines.append("Talent point saved (level %d): %s" % [tier.level, Hud._ks(["talent_1", "talent_2"])])
 	for t in champ.talent_tiers():
 		if champ.talent_picks.has(t.level):
 			var opt: TalentOption = t.options[champ.talent_picks[t.level]]
@@ -665,7 +672,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	var charged: bool = a.charges > 1
 	var ready_charges: int = champ.charges_ready(key) if charged else 0
 
-	if ultimate_ready(key):
+	if Display.effect("ready_glow") and ultimate_ready(key):
 		_draw_ultimate_glow(r)
 	draw_rect(r, DarkRelay.INSET if not a.is_ultimate() else DarkRelay.INSET.lerp(COL_PASSIVE, 0.12))
 	var recast_open: bool = champ._recast_until.get(key, 0.0) > Game.match_time

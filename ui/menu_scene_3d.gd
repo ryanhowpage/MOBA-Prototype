@@ -259,7 +259,7 @@ func _build_world() -> void:
 	env.ambient_light_color = DarkRelay.LIGHT_AMBIENT
 	env.ambient_light_energy = 0.5
 	# Metal and visors mirror a studio (the sky's cube pass), not the nebula.
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if VoyagerFinish.enabled else Environment.REFLECTION_SOURCE_DISABLED
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if VoyagerFinish.is_on() else Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.85

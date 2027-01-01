@@ -62,6 +62,11 @@ var _down := 0.0
 static func show_on(model: Node3D, u, mine: TowerDamage, delta: float, live: bool) -> TowerDamage:
 	if not u is Tower or not u.alive or u.max_hp <= 0.0:
 		return mine
+	if not Display.effect("tower_damage"):
+		if mine != null:
+			mine._update(1.0, 0.0, false)
+			mine.free()
+		return null
 	var share: float = u.hp / u.max_hp
 	if mine == null:
 		if share > CRACKED:

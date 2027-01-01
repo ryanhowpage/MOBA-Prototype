@@ -3,7 +3,8 @@ extends Unit
 ## A player- or bot-controlled champion: levels, gold, mana, abilities,
 ## recall, death and respawn. Stats come from a ChampionData resource.
 ## Leveling works like this (numbers in data/leveling.tres): each level gives
-## one skill point, spent through order_level_ability (an ability rank) or
+## one skill point; each talent level's is kept for its talent (ability_points).
+## Points are spent through order_level_ability (an ability rank) or
 ## order_pick_talent, or once neither is possible order_stat_point (a small
 ## stat boost from data/stat_points.tres). Abilities start unlearned; R unlocks at level 6. The
 ## passive (ChampionData.passive) fires from the hooks in this file.
@@ -954,12 +955,13 @@ static func build_mana_fill(root: Node3D, width: float, priority: int, color: Co
 
 func _update_bar() -> void:
 	super._update_bar()
+	var shown := alive and not hidden_in_peak_drop()
 	if _bar_root != null:
-		_bar_root.visible = alive and not hidden_in_peak_drop()
+		_bar_root.visible = shown
 	_mark_own(self == Game.player and not Game.spectating)
 	if _mana_root == null:
 		return
-	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
+	_mana_root.visible = shown and uses_mana()
 	if not _mana_root.visible:
 		return
 	var r := mana_ratio()
@@ -1141,8 +1143,9 @@ func _process(delta: float) -> void:
 	if not _xray_checked:
 		_apply_xray()
 	super._process(delta)
+	var shown := alive and not hidden_in_peak_drop()
 	if _name_label != null:
-		_name_label.visible = alive and not hidden_in_peak_drop()
+		_name_label.visible = shown
 		# Stacking reads label bounds even before the next visibility update.
 		var status := _status_text()
 		if kit != null and alive:
@@ -1156,7 +1159,7 @@ func _process(delta: float) -> void:
 			_plate_status = status
 			_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, status]
 	if _cd_label != null:
-		_cd_label.visible = alive and not hidden_in_peak_drop()
+		_cd_label.visible = shown
 		var line := _seen_cooldown_text()
 		if _cd_label.text != line:
 			_cd_label.text = line
@@ -1173,7 +1176,7 @@ func _process(delta: float) -> void:
 	if _team_ring != null and alive:
 		# Airborne (long jumps, Drop, carried passengers): the ring would sit
 		# on the ground where the Voyager left, so it hides until landing.
-		_team_ring.visible = model.visible and not hidden_in_peak_drop() and jump_time <= 0.0
+		_team_ring.visible = model.visible and shown and jump_time <= 0.0
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
@@ -2863,9 +2866,15 @@ func next_rank_level(key: String) -> int:
 	return lv[r] if r < lv.size() else -1
 
 
+## Skill points an ability rank can take: all but the one kept for each open
+## talent, so leveling an ability never costs a talent its point.
+func ability_points() -> int:
+	return maxi(skill_points - open_talent_count(), 0)
+
+
 ## True if a skill point can go into `key` right now.
 func can_level_ability(key: String) -> bool:
-	if skill_points <= 0 or not base_abilities.has(key):
+	if ability_points() <= 0 or not base_abilities.has(key):
 		return false
 	var need := next_rank_level(key)
 	return need >= 0 and level >= need
@@ -2950,6 +2959,15 @@ func open_talent_tier() -> TalentTier:
 		if t.level <= level and not talent_picks.has(t.level):
 			return t
 	return null
+
+
+## How many talent tiers are open and not chosen yet. Each keeps one point.
+func open_talent_count() -> int:
+	var n := 0
+	for t in talent_tiers():
+		if t.level <= level and not talent_picks.has(t.level):
+			n += 1
+	return n
 
 
 ## The open talent tier, if a skill point is available to take it.
@@ -3482,7 +3500,7 @@ func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null)
 ## Also true while Stowaway rides inside a minion (stow_left, a puppet's
 ## "stowed" flag) or is held inside another Voyager: no bars or name.
 func hidden_in_peak_drop() -> bool:
-	if stow_left > 0.0 or _swallowed():
+	if stow_left > 0.0 or (carry != null and _swallowed()):
 		return true
 	return jump_time > 0.0 and jump_origin != JumpOrigin.CARRIED and abilities.get("R") != null and abilities.R.warning_lead > 0.0
 

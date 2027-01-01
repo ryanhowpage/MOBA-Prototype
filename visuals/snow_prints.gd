@@ -15,7 +15,8 @@ extends MultiMeshInstance3D
 ##
 ## All prints are one draw, under every zone, warning and floor mark, and the
 ## node does nothing while nobody walks. One lives in each match on The Spire
-## with a display (attach). Settings > Map Atmosphere off stops it.
+## with a display (attach). Its own switch (Display.EFFECTS)
+## or Map Atmosphere off stops it.
 
 const SHADER := preload("res://visuals/shaders/snow_print.gdshader")
 enum {BOOT, ROUND, TRACK}
@@ -89,8 +90,13 @@ func _init() -> void:
 func _ready() -> void:
 	# After the models have been posed this frame.
 	process_priority = 103
-	Display.map_atmosphere_changed.connect(_set_on)
-	_set_on(Display.map_atmosphere)
+	Display.map_atmosphere_changed.connect(_on_setting.unbind(1))
+	Display.effect_changed.connect(_on_setting.unbind(2))
+	_on_setting()
+
+
+func _on_setting() -> void:
+	_set_on(Display.map_effect("snow_prints"))
 
 
 func _set_on(on: bool) -> void:
@@ -118,10 +124,16 @@ func _process(delta: float) -> void:
 		_look()
 	for id: int in _walkers.keys():
 		var w: Walker = _walkers[id]
-		if not is_instance_valid(w.unit) or not _walks(w.unit):
+		if not is_instance_valid(w.unit) or not is_instance_valid(w.unit.model):
 			_walkers.erase(id)
 			continue
-		_follow(w)
+		# Between two steps there is nothing to lay, and nothing to ask.
+		if _step_of(w.unit.model) == w.step and w.unit.model.voyager_id != "rover":
+			continue
+		if _walks(w.unit):
+			_follow(w)
+		else:
+			_walkers.erase(id)
 	if visible:
 		_now += delta
 		_mat.set_shader_parameter("now", _now)
