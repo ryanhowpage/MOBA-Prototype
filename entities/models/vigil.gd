@@ -152,7 +152,7 @@ func _pose(_delta: float) -> void:
 				_arm(arm_l, Vector3(-1.46, 0, -0.21 + 0.11 * rebound), w)
 				_arm(arm_r, Vector3(lerpf(-0.3, -1.49, press), 0, lerpf(-0.39, 0.37, press)), w)
 				var face := Basis(Vector3.UP, -1.14 - deg_to_rad(68.0))
-				_shield.basis = Basis.IDENTITY.slerp(arm_l.basis.inverse() * face, w)
+				_shield.basis = Basis.IDENTITY.slerp((arm_l.basis.inverse() * face).orthonormalized(), w)
 				var spread := 0.34 * w * idle_weight()
 				leg_l.rotation.z += spread
 				leg_r.rotation.z -= spread

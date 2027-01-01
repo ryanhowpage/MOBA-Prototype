@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2027-01-01","title":"Vigil","notes":[
+			"Vigil: Breakwater: her shield no longer snaps to the wrong angle late in a match."
+		]},
 		{"date":"2026-12-31","title":"Better swings and deaths, steadier health bars and cleaner visuals: full melee swings, bodies that rest on the floor, true after-images, clearer warnings and healing circles, sharper menus, Title Case labels, lane shadows and ability light, and a game that runs lighter","notes":[
 			"Graphics: Lanes now show shadows. Voyagers, minions and towers stand on the ground instead of floating over it, and the sun has moved so you see more of each shadow.",
 			"Graphics: Abilities and fires now light up the ground around them. Voyagers stay as dark as before, so they stand out more. An effect hidden by fog of war gives no light. You can turn it off with Ability Light under Settings > Video.",

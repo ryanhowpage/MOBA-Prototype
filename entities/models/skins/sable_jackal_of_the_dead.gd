@@ -96,8 +96,8 @@ func _recall_pose(w: float) -> void:
 	# Roll the short knife inward across the crescent, hand and all.
 	var short := Basis(Vector3.BACK, 0.89) * Basis(Vector3.RIGHT, -2.84)
 	var long := Basis(Vector3.BACK, -0.76) * Basis(Vector3.RIGHT, -2.07)
-	hand_l.basis = Basis.IDENTITY.slerp(arm_l.basis.inverse() * short, crossing * w)
-	hand_r.basis = Basis.IDENTITY.slerp(arm_r.basis.inverse() * long, crossing * w)
+	hand_l.basis = Basis.IDENTITY.slerp((arm_l.basis.inverse() * short).orthonormalized(), crossing * w)
+	hand_r.basis = Basis.IDENTITY.slerp((arm_r.basis.inverse() * long).orthonormalized(), crossing * w)
 	_hold()
 	_apron.rotation.x -= 0.28 * absf(tread) * w
 	hips.visible = down * w < 0.99
