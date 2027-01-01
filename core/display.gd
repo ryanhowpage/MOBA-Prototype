@@ -99,9 +99,11 @@ var shadow_quality := SHADOW_HIGH
 var post_quality := POST_HIGH
 ## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples,
 ## ambient creatures and the ambient sound bed on each map
-## (visuals/map_atmosphere.gd), and The Delta's turning roof fans
-## (map/looks/delta.gd). On by
-## default; turning it off saves a little GPU time on slower cards.
+## (visuals/map_atmosphere.gd), The Delta's turning roof fans
+## (map/looks/delta.gd), brush that parts (visuals/brush_sway.gd), footprints
+## in The Spire's snow (visuals/snow_prints.gd), and the yards and passing
+## ships outside the bases (map/looks/base_life.gd). On by default; turning it
+## off saves a little GPU time on slower cards.
 var map_atmosphere := true
 ## Settings (F10) > Ability Light: abilities light up the ground around them
 ## (visuals/fx_lights.gd). On by default; off saves a little on slower cards.
