@@ -79,6 +79,8 @@ class Part:
 	var off := Vector3.ZERO
 	var speed := Vector3.ZERO
 	var base := Transform3D.IDENTITY
+	## The angles the model script gave it, as it wrote them.
+	var turn := Vector3.ZERO
 	var written := Transform3D.IDENTITY
 	var worn := false
 
@@ -140,6 +142,10 @@ func undo() -> void:
 			p.worn = false
 			if p.node.transform == p.written:
 				p.node.transform = p.base
+				# A pivot turned past a right angle would read its own turn back as
+				# another set of angles, and a script that sets one of them flips it.
+				if not p.node.rotation.is_equal_approx(p.turn):
+					p.node.rotation = p.turn
 
 
 ## Hangs everything still at once.
@@ -197,7 +203,10 @@ func swing(delta: float) -> void:
 		var off := p.off
 		if share <= 0.0 or off.length_squared() < SHOWS * SHOWS:
 			continue
-		off = (hold.basis * was.basis).inverse() * off
+		var frame := hold.basis * was.basis
+		if absf(frame.determinant()) < 1e-9:
+			continue  # Put away by its scale.
+		off = frame.inverse() * off
 		# Cloth may fly out, but not into the body.
 		var inward := -off.dot(p.out)
 		if inward > 0.0:
@@ -208,6 +217,7 @@ func swing(delta: float) -> void:
 		if angle < 0.001:
 			continue
 		p.base = was
+		p.turn = n.rotation
 		was.basis = was.basis * Basis(axis / angle, kind[3] * tanh(angle / kind[3]) * share)
 		n.transform = was
 		p.written = was

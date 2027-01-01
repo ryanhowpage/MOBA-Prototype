@@ -153,6 +153,21 @@ func _test_rules() -> void:
 	copy.update_state(DT, 3.8, 3.8, false, false)
 	var copied: LooseParts.Part = copy.loose._parts.filter(func(p) -> bool: return p.node == copy.get("_cape"))[0]
 	_check(copied.off.is_equal_approx(cape.off), "a copy swings as its Voyager does")
+	# A hook turned past a right angle keeps the angles its script gave it.
+	var truss := _spawn("truss")
+	var still := _spawn("truss")
+	still.loose = null
+	var flipped := false
+	for i in 44:
+		if i == 20:
+			for t in [truss, still]:
+				t.cast_key = "Q"
+				t.on_cast("self_buff")
+		for t in [truss, still]:
+			_go(t, 0.0, 3.8 if i < 32 else 0.0)
+		truss.loose.undo()
+		flipped = flipped or not truss.get("_hook").basis.is_equal_approx(still.get("_hook").basis)
+	_check(not flipped, "a part its script turns past a right angle doesn't flip")
 	# A blink is no push.
 	m.global_position += Vector3(8, 0, 0)
 	m.update_state(DT, 3.8, 3.8, false, false)
@@ -185,5 +200,5 @@ func _test_rules() -> void:
 	m.on_revive()
 	_go(m, 0.0, 0.0)
 	_check(cape.off == Vector3.ZERO and not cape.worn, "and stands up with everything hanging still")
-	for x in [m, slow, fast, copy]:
+	for x in [m, slow, fast, copy, truss, still]:
 		x.free()
