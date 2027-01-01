@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2027-01-04","title":"27 Voyagers reworked: 52 abilities do something new, with new effects, sounds and animations","notes":[
+		{"date":"2027-01-01","title":"27 Voyagers reworked: 52 abilities do something new, with new effects, sounds and animations","notes":[
 			"Accretor: Dense packs up to 6 debris pieces you carry into your plating: 12 / 14 / 16 / 18 Kinetic Resist and Energy Resist for 3 s, plus 5 more for each piece. Packed pieces are used up and their shield ends.",
 			"Accretor: Core Collapse drags in every debris piece within 8 m too. Each bursts on arrival for 25 / 40 / 55 (+1% max health) kinetic damage to enemies within 2 m of you, up to 6 pieces.",
 			"Accretor: Bedrock: each piece Dense packs gives 2 more Kinetic Resist and Energy Resist.",

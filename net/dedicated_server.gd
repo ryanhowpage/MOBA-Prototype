@@ -342,10 +342,11 @@ signal disconnected
 ##      rpc_lobby_draft and rpc_lobby_draft_remove, and the lobby's "loaded".
 ## 154: The Spire's new map (LaneMap), so both ends need the same build, and
 ##      the Beacon's "site" in its state (CaptureReactor.state_dict).
-## 155: the reworked kits (abilities/kits): "kits" in the team state (each kit's
+## 155: Patch 0.19 on LIVE (main only: DEV 154 minus what is held).
+## 156: the reworked kits (abilities/kits): "kits" in the team state (each kit's
 ##      own state, who is carried, scared or asleep, zones and props), "kit_prop"
 ##      spawns, "kit" events, and "kit_own" and "kit_recasts" in the private state.
-const PROTOCOL_VERSION := 155
+const PROTOCOL_VERSION := 156
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
