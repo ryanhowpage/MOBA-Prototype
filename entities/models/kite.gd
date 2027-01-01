@@ -23,6 +23,7 @@ var _ribbons: Array[Node3D] = []  # a short tail under each drone
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	humanoid({"hip": 0.82, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.48, "torso_d": 0.22, "head_r": 0.14, "arm_w": 0.09, "arm_len": 0.52})
@@ -66,6 +67,26 @@ func _build() -> void:
 func on_attack() -> void:
 	super.on_attack()
 	_dart = (_dart + 1) % 3
+
+
+## Bank under the steering hand and whistle the drones into a rising echelon.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var bank := smoothstep(0.11, 0.45, t)
+	var snap := smoothstep(0.19, 0.48, t)
+	var lean_out := 0.06 * sin(5.0 * (t - 0.45))
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.43, 0, 0.23), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.16, 0, -0.46), w)
+	hips.position.y -= hip_height * (1.0 - cos(0.48 * w))
+	torso.rotation += Vector3(0.25 - 0.16 * bank, -0.28 * bank, 0.37 * bank + lean_out) * w
+	head.rotation += Vector3(-0.25, 0.46, -0.27) * bank * w
+	_arm(arm_l, Vector3(-1.14 - 1.58 * snap, 0, 0.58), w)
+	_arm(arm_r, Vector3(0.42, 0, -0.46 - 1.02 * bank), w)
+	for i in _drones.size():
+		var gather := smoothstep(0.14 + 0.06 * i, 0.48 + 0.06 * i, t)
+		var height := 1.04 + 0.43 * i + 0.045 * sin(t * 6.0 - i)
+		_formation(i, 0.47 * (i - 1), height, 1.34, gather * w, t, 0.0)
+	_tail_r.rotation.z -= 0.48 * (bank - smoothstep(0.32, 0.69, t)) * w
 
 
 func _pose(_delta: float) -> void:
