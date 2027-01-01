@@ -79,6 +79,37 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	StrandFx.up(root, StrandFx.arc(2.6), EDGE, [[Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis.from_scale(Vector3(0.85, 1, 0.85) * sc), Vector3(0, 1.0 * sc, 0)), 0.3, 0.15 * sc]], life, {"spin": 6.0})
 
 
+## Void Edge's mark hangs over its target; when they fall, a door stands open
+## on the spot until Null comes through it. A skin draws it all in its own way:
+## hole(), cast() and shards of its own.
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> void:
+	var life := maxf(float(ev.get("dur", 0.0)), 0.5)
+	match what:
+		"mark":
+			var on := PilotFx.held(target, life) if target != null else null
+			if on == null:
+				return
+			var sc := AbilityFx._scale(target)
+			RiftFx.sun(on, hole(false), [[Vector3(0, 2.75 * sc, 0), 0.34 * sc, Vector3.UP, 0.0]], life, {"stars": 0.3})
+			RiftFx.open(on, hole(false), [[Vector3(-0.42, 2.75, 0) * sc, 0.1 * sc, Vector3(0.84, 0, 0) * sc, 0.0]], life, {"stars": 0.0, "rag": 0.4})
+		"door":
+			RiftFx.open(root, hole(false), RiftFx.ring(7, 0.7, 0.24, 1.0, -0.3), life, {"stars": 0.3, "rag": 0.8})
+			RiftFx.open(root, hole(false), [[Vector3(0, -0.05, 0), 0.5, Vector3(0.08, 1.7, 0), 0.1]], life, {"stars": 0.4, "rag": 0.7})
+		"leave":
+			cast(root, {"ground": "blink_door"}, 1.0)
+		"follow":
+			cast(root, {"ground": "blink_door"}, 1.0)
+			cast(root, {"ground": "void_edge"}, 1.0)
+			if AbilityFx._ok(u) and u.model != null:
+				# Out of the door the way Blink comes out of one.
+				u.model.cast_key = "Q"
+				u.model.on_cast("blink")
+
+
+func moment_life(what: String) -> float:
+	return 3.5 if what == "door" else 2.0
+
+
 func dash(u, rec: Dictionary) -> bool:
 	if rec.ground != "event_void":
 		return false

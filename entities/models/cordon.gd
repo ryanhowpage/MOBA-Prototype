@@ -34,6 +34,9 @@ var _tail_l: Node3D
 var _tail_r: Node3D
 var _charter: Node3D
 var _hook: Node3D
+## How hard he leans against a loaded Drag Line, and how far it has drawn him.
+var _brace := 0.0
+var _strain := 0.0
 
 ## The handle on the back of the shield (in its space), and the lengths of the
 ## left upper arm and forearm.
@@ -143,16 +146,10 @@ func _pose(_delta: float) -> void:
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Drag Line: whipped out from across the chest, then yanked back.
-			var whip := ease01((t - 0.08) / 0.19)
-			var yank := ease01((t - 0.34) / 0.22)
-			var out := Vector3(lerpf(-1.3, -1.75, whip), 0.0, lerpf(0.75, -0.45, whip))
-			_arm(arm_r, out.lerp(Vector3(-0.15, 0.0, -0.4), yank), ease01(t / 0.09) * w)
-			torso.rotation.y += (lerpf(0.45, -0.3, whip) - 0.35 * yank) * w
-			torso.rotation.x -= 0.1 * yank * w
-			leg_r.rotation.x += 0.25 * yank * w
-			leg_l.rotation.x -= 0.15 * yank * w
-			srot.y -= 0.15 * whip * w
+			# Cast the hook with the free hand. A miss never sets the feet.
+			if time > 0.0:
+				var throw_w := ease01(t / 0.19) * (1.0 - ease01((t - 0.22) / 0.38))
+				_arm(arm_r, Vector3(-1.69, 0, -0.34), throw_w)
 		"W":
 			# Hard-Light Barrier: the shield swung out wide to the left.
 			var swing := ease01(t / 0.29)
@@ -179,28 +176,57 @@ func _pose(_delta: float) -> void:
 			srot.x = lerpf(srot.x, -0.08, drop * w)
 			s += 0.2 * drop * w
 		"R":
-			# Bastion Protocol: the shield heaved up overhead like a roof.
-			var heave := ease01(t / 0.32) * w
-			var arc := ease01((heave - 0.21) / 0.79)
-			var raise := ease01(heave / 0.32)
-			_arm(arm_l, Vector3(-2.85, 0.0, 0.25), heave)
-			_arm(arm_r, Vector3(-2.76, 0.0, 0.14), heave)
-			leg_l.rotation.z = 0.22 * heave
-			leg_r.rotation.z = -0.22 * heave
-			hips.position.y -= 0.045 * heave
-			head.rotation.x -= 0.26 * heave
-			# Lift the grip clear in front first. Swing it around the helmet
-			# at arm's length, then seat the folded rim on the open palm.
-			var body := hips.transform * torso.transform
-			var shoulder := body * arm_l.position
-			var grip := spos + Basis.from_euler(srot) * GRIP
-			var angle := PI * 0.5 * arc
-			var path := shoulder + Vector3(-0.06 - 0.18 * arc, 0.58 * sin(angle), 0.57 * cos(angle))
-			var palm := body * (arm_r.transform * Vector3(0.025, -0.665, 0.0))
-			path.y = lerpf(path.y, palm.y + 0.056 + GRIP.z, smoothstep(0.87, 1.0, arc))
-			srot = srot.lerp(Vector3(-angle, 0.0, 0.0), raise)
-			spos = grip.lerp(path, raise) - Basis.from_euler(srot) * GRIP
-			s += ease01((t - 0.23) / 0.2) * w
+			# Draw the boundary with the free arm. Carry the shield outside its arc.
+			if time > 0.0:
+				var sweep := ease01((t - 0.09) / 0.56)
+				var turn := ease01((t - 0.04) / 0.52)
+				var mark := ease01(t / 0.14) * w
+				var twist := (0.59 - 1.28 * turn) * mark
+				torso.rotation.y += twist
+				head.rotation.y -= 0.64 * twist
+				hips.position.y -= 0.048 * mark
+				leg_l.rotation.x -= 0.24 * mark
+				leg_r.rotation.x += 0.26 * mark
+				_arm(arm_r, Vector3(-1.46 - 0.32 * sin(PI * sweep), 0.36 - 1.19 * sweep, -0.19), mark)
+				var shoulder := hips.transform * torso.transform * arm_l.position
+				var grip := shoulder + Vector3(0.38, -0.31, 0.24)
+				srot.y = lerpf(srot.y, 1.09, mark)
+				spos = spos.lerp(grip - Basis.from_euler(srot) * GRIP, mark)
+	# Only contact loads the line, including after the cast pulse ends.
+	var line_free := time > 0.0 and not dying and (cast_pulse <= 0.0 or cast_key == "Q")
+	var bracing := line_free and act == "hooked" and act_t < 0.4
+	# A victim who bolts at once is hauled in while he still braces.
+	_brace = maxf(0.0, _brace - _delta * 10.0) if line_free else 0.0
+	if bracing:
+		_brace = ease01(act_t / 0.075) * (1.0 - ease01((act_t - 0.29) / 0.11))
+		_strain = ease01((act_t - 0.07) / 0.25)
+	if _brace > 0.0:
+		var brace := _brace
+		var strain := _strain
+		hips.position.y -= 0.052 * brace
+		leg_l.rotation.x -= 0.29 * brace
+		leg_r.rotation.x += 0.32 * brace
+		torso.rotation.x += (0.24 - 0.17 * strain) * brace
+		head.rotation.x -= 0.13 * brace
+		_arm(arm_r, Vector3(-1.67 + 0.19 * strain, 0, -0.16), brace)
+		spos = spos.lerp(Vector3(0.41, hips.position.y + 0.08, 0.76 - 0.1 * strain), brace)
+		srot.y += 0.42 * brace
+	# A late yank must work even after the cast pulse has expired.
+	var hauling := line_free and act == "yank" and act_t < 0.35
+	if hauling:
+		var load := ease01(act_t / 0.065) * (1.0 - ease01((act_t - 0.21) / 0.14))
+		var pull := ease01((act_t - 0.055) / 0.14)
+		var drag := ease01((act_t - 0.08) / 0.14)
+		torso.rotation.x += (0.14 - 0.49 * pull) * load
+		torso.rotation.y -= 0.23 * pull * load
+		head.rotation.x += 0.19 * pull * load
+		hips.position.y -= 0.045 * load
+		leg_l.rotation.x -= 0.25 * load
+		leg_r.rotation.x += 0.3 * load
+		_arm(arm_r, Vector3(-1.65 + 1.83 * drag, 0, -0.32), load)
+		spos = spos.lerp(Vector3(0.43 + 0.11 * drag, hips.position.y + 0.09, 0.73 - 0.54 * drag), load)
+		srot.y += (0.31 + 0.59 * drag) * load
+		_hook.rotation.x -= 0.66 * drag * load
 	_shield.position = spos
 	_shield.rotation = srot
 	# The outline grows, but never down through the floor.
@@ -209,7 +235,7 @@ func _pose(_delta: float) -> void:
 	if ext * sy > spos.y - 0.06:
 		sy = maxf(1.0, (spos.y - 0.06) / ext)
 	_light.scale = Vector3(s, sy, 1)
-	if cast_pulse > 0.0:
+	if cast_pulse > 0.0 or _brace > 0.0 or hauling:
 		_feet_on_floor()
 	_hold()
 

@@ -270,7 +270,7 @@ func cast_point(key: String) -> Vector3:
 
 ## The ground point under screen point `m`.
 func _ground_at(m: Vector2) -> Vector3:
-	var origin := cam.project_ray_origin(m)
+	var origin := cam.steady_ray(m)
 	var dir := cam.project_ray_normal(m)
 	if absf(dir.y) < 0.0001:
 		return cam.mouse_ground_point()
@@ -417,8 +417,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif hud != null:
 			hud.notice("Base Teleport is unavailable on this map")
 	elif Keybinds.pressed(event, "interact"):
-		# Salvage, stored relay cells and ruins (core/team_systems.gd).
-		if Game.team_systems != null:
+		# What a kit put on the ground, then salvage, stored relay cells and ruins (core/team_systems.gd).
+		if not champ.has_method("order_interact") and KitZone.use_near(champ):
+			pass
+		elif Game.team_systems != null:
 			var why: String = Game.team_systems.interact(champ)
 			if hud != null and why != "":
 				hud.notice(why)
@@ -563,7 +565,7 @@ func _process(_delta: float) -> void:
 		return
 	if Audio.settings_open():
 		return
-	if champ.is_charging() and champ.abilities[champ.charging_key].kind == "ram" and cam != null \
+	if champ.is_charging() and champ.abilities[champ.charging_key].kind in ["ram", "kit"] and cam != null \
 			and Input.is_action_pressed("ability_" + champ.charging_key.to_lower()):
 		champ.update_charge_aim(cam.mouse_ground_point())
 	# Channeling a beam (Quasar's ultimate): the beam follows the cursor.

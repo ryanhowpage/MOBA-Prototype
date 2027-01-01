@@ -1,8 +1,8 @@
 class_name Afterimage
 extends Unit
 ## A decoy left behind by a Voyager: it looks exactly like its owner (same
-## model, same name and a health bar that copies the owner's), stands still,
-## and can be targeted by enemies. It takes no damage: the first attack,
+## model, same name and a health bar that copies the owner's), stands still
+## unless it is sent running (run_off), and can be targeted by enemies. It takes no damage: the first attack,
 ## shot or ability that lands on it is wasted and it breaks apart. Reusable
 ## for any Voyager that leaves decoys (Redshift's Lag first).
 ##
@@ -20,6 +20,15 @@ var _flicker := 0.0
 var _level := 1
 var _name := ""
 var mana_share := -1.0
+## Running (run_off): the way, meters per second and seconds left.
+var _run_dir := Vector3.ZERO
+var _run_speed := 0.0
+var _run_left := 0.0
+## Match time until which nothing tells it from its owner, the minimap and
+## shield included. Clients work it out from the moment it starts to move.
+var twin_until := -INF
+var _was_at := Vector3.INF
+var _pace := 0.0
 
 
 ## Server and offline: an afterimage of `owner` where it stands, for
@@ -101,6 +110,22 @@ static func has_live(owner) -> bool:
 	return live_of(owner) != null
 
 
+## Sends it running along `dir` at `speed` for `seconds`, its whole life from now
+## on. For the first `twin` seconds nothing tells it from its owner.
+func run_off(dir: Vector3, speed: float, seconds: float, twin: float) -> void:
+	_run_dir = Vector3(dir.x, 0.0, dir.z).normalized()
+	_run_speed = speed
+	_run_left = seconds
+	max_life = seconds
+	life = seconds
+	twin_until = Game.match_time + twin
+	rotation.y = atan2(_run_dir.x, _run_dir.z)
+
+
+func is_twin() -> bool:
+	return twin_until > Game.match_time
+
+
 ## Recall Image: `owner` and its afterimage trade places, and the image
 ## stands its full time again where the owner was.
 static func swap(owner) -> bool:
@@ -117,6 +142,7 @@ static func swap(owner) -> bool:
 	img.global_position = Vector3(here.x, 0.0, here.z)
 	img.rotation.y = owner.rotation.y
 	img.life = img.max_life
+	img._run_left = 0.0
 	return true
 
 
@@ -146,9 +172,15 @@ func _simulate(delta: float) -> void:
 		# The bar copies the owner's, so it can't be told apart by health.
 		max_hp = owner_champ.max_hp
 		hp = clampf(owner_champ.hp, 1.0, max_hp)
+		shield = owner_champ.shield if is_twin() else 0.0
 		if not owner_champ.alive:
 			die(null)
 			return
+	_tick_hastes(delta)
+	if _run_left > 0.0:
+		var step := _run_dir * _run_speed * minf(delta, _run_left)
+		_run_left -= delta
+		global_position = Game.clamp_to_map(Game.slide_past_rocks(global_position, global_position + step, radius))
 	life -= delta
 	if life <= 0.0:
 		die(null)
@@ -170,14 +202,37 @@ func _build_visual() -> void:
 		super._build_visual()
 
 
-## Visual only: it idles like its owner, with a faint flicker as it fades.
+## How fast it moves, seen from where it is drawn: a client is told no more.
+func _measure(delta: float) -> void:
+	var at := global_position
+	var pace := Vector2(at.x - _was_at.x, at.z - _was_at.z).length() / maxf(delta, 0.0001) if _was_at != Vector3.INF else 0.0
+	_was_at = at
+	if pace > 30.0:
+		return
+	if puppet and pace > 0.5 and _pace <= 0.5 and twin_until == -INF:
+		twin_until = Game.match_time + twin_seconds(_data)
+	_pace = pace
+
+
+## How long a copy sent running by `d`'s ability can't be told apart.
+static func twin_seconds(d: ChampionData) -> float:
+	for a in d.abilities if d != null else []:
+		if a.kit_nums.has("twin"):
+			return a.num("twin")
+	return 0.0
+
+
+## Visual only: it idles or runs like its owner, with a faint flicker as it fades.
 func _process(delta: float) -> void:
 	super._process(delta)
+	_measure(delta)
 	if model == null or not is_instance_valid(model):
 		return
 	_flicker += delta
 	SkinKit.match_form(self)
-	model.update_state(delta, 0.0, 3.8, false, false)
+	# It leans and trails its turns like its owner, or the two are told apart.
+	model.watch_walk(self, delta, true)
+	model.update_state(delta, _pace, 3.8, false, false)
 	var fade := clampf(life / maxf(max_life, 0.01), 0.0, 1.0) if not puppet else 1.0
 	var s := 1.0 + sin(_flicker * 37.0) * 0.01 * (1.0 - fade)
 	model.scale = Vector3(s, 1.0, s)

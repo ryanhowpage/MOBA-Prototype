@@ -39,6 +39,7 @@ extends Resource
 ##                effect "lethal_decoy".
 ##
 ## Effects:
+## kit:            the Voyager's kit file decides (VoyagerKit.passive_fired).
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
 ##                 stats, using item stat names (attack_damage, armor, ...).
 ## bonus_damage:   `amount` extra damage to the target (attack or ability hit).
@@ -214,13 +215,16 @@ extends Resource
 ##                abilities/combo_tracker.gd).
 ## dug_in (with "always"): bonus max health and NRG per own construct nearby
 ##                (Truss; abilities/truss_kit.gd, stack_nrg fields below).
+## Numbers for a kit in abilities/kits/: name -> a value, or [value, per level
+## after 1]. Talents raise them by name (passive_mods). See VoyagerKit.pnum.
+@export var kit_nums: Dictionary = {}
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
 ## Manifest drops one extra cycling crate near the caster after each spell.
 @export var bonus_crate_radius := 0.0
 
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "shield_allies", "heal_allies", "haste_self", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time", "free_ride", "focal_length", "scrap_plating", "right_of_way") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "shield_allies", "heal_allies", "haste_self", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time", "free_ride", "focal_length", "scrap_plating", "right_of_way", "kit") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.

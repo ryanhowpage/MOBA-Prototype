@@ -58,6 +58,24 @@ def void_edge_hit(r):
     return room(r, mix(smack(r, 0.06, 500, 7500, 0.011) * 1.1, blade(r, 560, 0.3, 0.15) * 0.8, thud(0.3, 165, 48, 0.08) * 1.1, at(tear(r, 0.28, 600, 3600), 0.02), at(shut(r, 0.7), 0.24) * 0.6), "deck")
 
 
+@sound("champions/null_mark", "soft")
+def void_edge_mark(r):
+    # An eye opens over whoever was cut: a small tear, and the hum behind it.
+    return room(r, mix(tear(r, 0.1, 1600, 5200) * 0.7, at(void(r, 0.5, 98, [(0, 0), (0.06, 1), (0.5, 0)]), 0.04) * 0.8, at(strike(r, "glass", 980, 0.3, 1.0, 0.25), 0.05) * 0.35), "tight")
+
+
+@sound("champions/null_door")
+def void_edge_door(r):
+    # The marked one falls, and what is behind them stays open.
+    return room(r, mix(shut(r, 0.9) * 0.7, at(tear(r, 0.35, 350, 2600), 0.1), at(void(r, 1.1, 61, [(0, 0), (0.2, 1), (1.1, 0)]), 0.1)), "deck")
+
+
+@sound("champions/null_follow")
+def void_edge_follow(r):
+    # Through that door, blade first.
+    return room(r, mix(suck(r, 0.12, 300, 4200, 1.2) * 0.8, at(mix(tear(r, 0.2, 700, 6800) * 1.1, blade(r, 780, 0.5, 0.25) * 0.8, thud(0.3, 170, 50, 0.07)), 0.1), at(splinters(r, 0.35), 0.14) * 0.6, at(void(r, 0.5, 73, [(0, 1), (0.5, 0)]), 0.12) * 0.7), "deck")
+
+
 @sound("champions/null_e")
 def void_cut(r):
     # One low backhand, and a seam torn open down the middle of it.

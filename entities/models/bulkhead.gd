@@ -105,6 +105,8 @@ func _pose(_delta: float) -> void:
 	# Rocking at rest: the sensor bar sweeps the field side to side.
 	_sensor.rotation.y = 0.6 * sin(TAU * (motion.fidget_t(time) if motion else 0.0)) * _flourish()
 	if time > 0.0:
+		# Repeated Euler edits on a long hold must not accumulate scale drift.
+		_frame.scale = Vector3.ONE
 		# Plant the lead boot during the draw. Rock the other leg about
 		# its toe so the hip can follow without skidding the sole.
 		var punch := 1.0 - cast_env()
@@ -202,30 +204,45 @@ func _pose(_delta: float) -> void:
 			_strips_b.rotation.x += 0.75 * vent * env
 			_sensor.position.y += 0.25 * vent * env
 			_sensor.rotation.z += sin(t * 40.0) * 0.12 * env
-		"R":
-			# Decompression: rears up tall and blows its seals: pistons thrown
-			# overhead, the slat panel split wide, the sensor mast shooting up
-			# and spinning, the frame shuddering as the field holds.
-			var blow := ease01(t / 0.18)
-			var shake := sin(t * 55.0) * 0.05 * blow * env
-			_frame.position.y += 0.05 * blow * env
-			_frame.rotation.x -= 0.22 * blow * env
-			_frame.rotation.y += shake
-			_legs[0].rotation.z -= 0.3 * blow * env
-			_legs[1].rotation.z += 0.3 * blow * env
-			_legs[0].position.y += 0.03 * blow * env
-			_legs[1].position.y += 0.03 * blow * env
-			for a in _arms:
-				a.rotation.x -= (1.52 + 0.22 * sin(TAU * t)) * blow * env
-			_arms[0].position.x -= 0.17 * blow * env
-			_arms[1].position.x += 0.17 * blow * env
-			_slats.position.z += 0.25 * blow * env
-			_slats.scale = Vector3(1.0 + 0.35 * blow * env, 1.0 + 0.5 * blow * env, 1.0)
-			_sensor.position.y += 0.45 * blow * env
-			_sensor.rotation.y += TAU * ease01(t / 0.86)
-			_strips_f.rotation.x -= 0.62 * blow * env
-			_strips_b.rotation.x += 0.53 * blow * env
-			_tags.rotation.z -= 0.5 * sin(PI * t) * env
+	if time > 0.0 and not dying:
+		var brace := hold_w if hold == "door" else 0.0
+		# Cast-only previews and the first few frames before the hold arrives.
+		if cast_key == "R" and cast_pulse > 0.0:
+			brace = maxf(brace, env * ease01(t / 0.16))
+		var opening := act == "open" and act_t < 0.4
+		if brace > 0.0 or opening:
+			_door_pose(brace, act_t if opening else -1.0)
+
+
+func _door_pose(brace: float, opening: float) -> void:
+	# Both shoes ride the rail as one sled, even when the walk cycle is active.
+	var swing := ease01(opening / 0.14) * (1.0 - ease01((opening - 0.19) / 0.21))
+	var lock := brace if opening < 0.0 else 1.0 - ease01((opening - 0.19) / 0.21)
+	var pressure := sin(hold_t * 4.0) if hold == "door" else 0.0
+	var shock := sin(PI * ease01(opening / 0.22))
+	_frame.position = _frame.position.lerp(Vector3(0, 0.44 + 0.008 * pressure, 0.07), lock)
+	_frame.rotation = _frame.rotation.lerp(Vector3(0.09 + 0.04 * move_blend, 0, 0), lock)
+	_frame.rotation.x -= 0.32 * shock
+	_frame.rotation.y -= 0.38 * swing
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_legs[i].position = _legs[i].position.lerp(Vector3(side * 0.28, 0.5, 0.0), lock)
+		_legs[i].rotation = _legs[i].rotation.lerp(Vector3.ZERO, lock)
+		_arms[i].position = _arms[i].position.lerp(Vector3(side * 0.58, 0.85, 0.05), lock)
+		_arms[i].rotation = _arms[i].rotation.lerp(Vector3(0.14, side * 1.35, 0), lock)
+		_arms[i].rotation.x -= (1.17 + side * 0.22) * swing
+	# The right edge stays on its hinge as the shutter whips out.
+	var angle := 1.65 * swing + 0.18 * shock
+	_slats.scale = _slats.scale.lerp(Vector3(1.32, 1.14, 1), lock)
+	_slats.rotation.y = lerpf(_slats.rotation.y, angle, lock)
+	var hinge := 0.39 * _slats.scale.x
+	_slats.position = _slats.position.lerp(Vector3(hinge * (1.0 - cos(angle)), 0.19,
+			0.3 + hinge * sin(angle)), lock)
+	_sensor.position.y += 0.23 * lock + 0.16 * shock
+	_sensor.rotation.y = lerpf(_sensor.rotation.y, 0.13 * pressure, lock)
+	_strips_f.rotation.x -= 0.54 * shock + 0.18 * lock
+	_strips_b.rotation.x += 0.5 * swing + 0.24 * move_blend * lock
+	_tags.rotation.z -= 0.6 * sin(TAU * ease01(opening / 0.4))
 
 
 ## Death: the slat panel shears off and drops, the sensor mast snaps and

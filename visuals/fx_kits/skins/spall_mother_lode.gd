@@ -229,3 +229,15 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 		_puff(root, PuffFx.ring(9, 0.6 * sc, 0.8 * sc, 1.3, 0.5), 0.9, 0.45)
 		_glints(root, 8 * f, Vector3(0, 0.6, 0), 0.8 * sc))
 	return true
+
+
+## Rock and crystal burst out of the far side.
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	root.set_meta("form", E.form(rec))
+	super(what, ev, u, target, root, rec)
+
+
+func splinter(root: Node3D, way: Vector3, r: float, half: float) -> void:
+	_gems(root, _spray(way, r, half), 0.4)
+	_bits(root, 10, Vector3(0, 0.9, 0) + way * 0.5, int(root.get_meta("form", 1)), {"aim": way, "out": 5.0, "up": 1.6})
+	_puff(root, [[Vector3(0, 0.6, 0) + way * 0.5, way * r * 0.8, 0.9, 0.0], [Vector3(0, 0.4, 0) + way, way * r * 0.6, 0.8, 0.04]], 0.5, 0.35)

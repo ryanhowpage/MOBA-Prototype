@@ -32,8 +32,8 @@ func _start() -> void:
 	Display.settings_path = TEST_SETTINGS
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	Display.load_settings()
-	_check(Display.CAMERA_OPTIONS.size() == 6 and Display.CAMERA_OPTIONS.all(func(r): return Display.camera_option(r[0]) == r[3]),
-		"six camera options at their defaults")
+	_check(Display.CAMERA_OPTIONS.size() == 7 and Display.CAMERA_OPTIONS.all(func(r): return Display.camera_option(r[0]) == r[3]),
+		"seven camera options at their defaults")
 	_check(not Display.camera_option("alert_key") and not Display.camera_option("smooth_return")
 		and Display.camera_option("ally_keys") and Display.camera_option("travel_preview"),
 		"Jump to alert and Smooth camera return start off, the rest on")
@@ -281,7 +281,7 @@ func _run() -> void:
 	var settings: AudioSettings = load("res://ui/audio_settings.gd").new()
 	add_child(settings)
 	await _frames(1)
-	_check(settings != null and settings._camera_boxes.size() == 6, "the Settings panel has a box per camera option")
+	_check(settings != null and settings._camera_boxes.size() == 7, "the Settings panel has a box per camera option")
 	if settings != null and settings._camera_boxes.has("smooth_return"):
 		settings._camera_boxes["smooth_return"].button_pressed = false
 		_check(not Display.camera_option("smooth_return"), "unticking a box switches the option off")
