@@ -26,6 +26,11 @@ const KINDS := {
 	"whip": [24.0, 0.14, 1.0, 0.35, 0.35],
 	"tail": [12.0, 0.45, 0.9, 0.3, 0.2],
 }
+## How much of the body's own moves (a step's bob, an arm's swing) a part feels.
+## Model scripts sway their parts with the walk already, and all of it on top
+## would have them slap against the body at every step. Runs, turns, stops and
+## dashes count in full.
+const OWN := 0.1
 ## A move this long in one frame is a jump, not a walk (meters).
 const JUMP := 2.0
 ## Below this (meters, meters per second) a part hangs still.
@@ -75,6 +80,8 @@ class Part:
 	## Where the far end was held (world), how fast that moved, and how far
 	## and how fast the far end is off it.
 	var at := Vector3.INF
+	## The same place in the model's own space.
+	var own := Vector3.ZERO
 	var pace := Vector3.ZERO
 	var off := Vector3.ZERO
 	var speed := Vector3.ZERO
@@ -186,6 +193,7 @@ func swing(delta: float) -> void:
 	var share := 1.0 - ChampionModel.ease01(model.death_t / 0.35) if model.dying else 1.0
 	var root := model.global_transform
 	var near := model.close_view
+	var back := root.affine_inverse()
 	var placed := 0
 	for p in _parts:
 		if p.tiny and not near:
@@ -199,14 +207,18 @@ func swing(delta: float) -> void:
 		var was := n.transform
 		var kind: Array = KINDS[p.kind]
 		if delta > 0.0:
-			_step(p, hold * (was.origin + p.reach), kind, delta)
+			var at := hold * (was.origin + p.reach)
+			var own := back * at
+			_step(p, at, root.basis * ((own - p.own) * (1.0 - OWN)), kind, delta)
+			p.own = own
 		var off := p.off
 		if share <= 0.0 or off.length_squared() < SHOWS * SHOWS:
 			continue
 		var frame := hold.basis * was.basis
 		if absf(frame.determinant()) < 1e-9:
 			continue  # Put away by its scale.
-		off = frame.inverse() * off
+		# Less the bit that doesn't show, or the part would jump by it.
+		off = frame.inverse() * off * (1.0 - SHOWS / off.length())
 		# Cloth may fly out, but not into the body.
 		var inward := -off.dot(p.out)
 		if inward > 0.0:
@@ -224,9 +236,10 @@ func swing(delta: float) -> void:
 		p.worn = true
 
 
-## Moves the far end of `p`, now held at `at`, on by `delta`. The exact motion
+## Moves the far end of `p`, now held at `at`, on by `delta`. `spared` is the
+## share of the way there that it doesn't feel (OWN). The exact motion
 ## of a spring, so it looks the same at any frame rate and can't run away.
-func _step(p: Part, at: Vector3, kind: Array, delta: float) -> void:
+func _step(p: Part, at: Vector3, spared: Vector3, kind: Array, delta: float) -> void:
 	if p.at == Vector3.INF:
 		# Fresh, or just taken over from another body (take_after).
 		p.at = at
@@ -237,7 +250,7 @@ func _step(p: Part, at: Vector3, kind: Array, delta: float) -> void:
 		p.off = Vector3.ZERO
 		p.speed = Vector3.ZERO
 		return
-	var pace := (at - p.at) / delta
+	var pace := (at - p.at - spared) / delta
 	p.at = at
 	p.speed -= pace - p.pace
 	p.pace = pace
