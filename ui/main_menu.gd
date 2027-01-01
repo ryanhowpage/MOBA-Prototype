@@ -560,6 +560,7 @@ func _build() -> void:
 	_status_panel.add_child(_status)
 	_side_group([_single_button, _online_button])
 	resized.connect(_fit)
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_fit)
 	_fit()
 	_shown = _main_box
 	_bar.light(_front)
@@ -601,6 +602,10 @@ func _fit() -> void:
 	var edge := roundf(lerpf(20.0, 48.0, k))
 	_column.position = Vector2(edge, lerpf(10.0, 36.0, k)).round()
 	_side.position = Vector2(_menu_center.size.x - edge - PANEL_W - 36.0, _column.position.y)
+	# In a narrow window the queue's bar reaches over the right side's title.
+	var queue_bar := RankedClient.instance(get_tree()).overlay.menu_room()
+	if queue_bar > 0.0 and _side_reaches_middle():
+		_side.position.y += queue_bar / shrink + DarkRelay.SP_2
 	_side.size = Vector2(PANEL_W + 36.0, 0)
 	for b: Control in _single_map.get_children():
 		if b is Button and b.name.begins_with("Map_"):
@@ -610,6 +615,12 @@ func _fit() -> void:
 			b.custom_minimum_size.y = roundf(lerpf(54.0, 66.0, k))
 	_fit_join_panel()
 	_replay_scroll.custom_minimum_size.y = clampf(_menu_center.size.y - _side.position.y - 250.0, JOIN_MIN_H, 620.0)
+
+
+## The right side of the Play screen starts under what shows in the middle at
+## the top (the queue's bar, the status line): true in narrow windows.
+func _side_reaches_middle() -> bool:
+	return _side.position.x < _menu_center.size.x * 0.5 + 290.0
 
 
 ## Pixels the bar takes at the top of the window.
@@ -884,6 +895,10 @@ func _show_status() -> void:
 	if not _status_panel.visible or not is_inside_tree():
 		return
 	_status_panel.size = Vector2.ZERO
+	# Under Play's own list where the middle has no room for it.
+	if _front == MenuTopBar.PLAY and _side_reaches_middle():
+		_status_panel.position = _column.position + Vector2(0, _column.get_combined_minimum_size().y + DarkRelay.SP_4)
+		return
 	_status_panel.position = Vector2(roundf((_menu_center.size.x - _status_panel.size.x) * 0.5),
 		DarkRelay.SP_3 + RankedClient.instance(get_tree()).overlay.menu_room() / _menu_center.scale.y)
 
