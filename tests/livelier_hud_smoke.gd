@@ -257,6 +257,10 @@ func _overhead() -> void:
 	u.hp = u.max_hp * 0.6
 	u._update_bar()
 	_check(u._drain_fill.visible and is_equal_approx(u._drain_fill.scale.x, 0.4), "a hit leaves its chunk")
+	for made in [Decoy.spawn(u, u.team, 2.0), Afterimage.spawn(u, 2.0)]:
+		made._update_bar()
+		_check(made._drain_fill.visible and absf(made._drain_fill.scale.x - u._drain_fill.scale.x) < 0.02, "%s has the same chunk" % made.get_script().get_global_name())
+		made.free()
 	var left: float = u._drain_fill.position.x - u.bar_width * 0.2
 	_check(is_equal_approx(left, u.bar_width * 0.1), "right next to what is left")
 	await _frames(5)

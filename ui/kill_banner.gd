@@ -142,7 +142,8 @@ func _entry(killer, victims: Array, wiped_team: int) -> Dictionary:
 	var sub := ""
 	if wipe:
 		sub = "Team Wipe" if kills >= 3 else (multi if kills == 2 else "")
-	var fallen: Array = victims.slice(-5)
+	# Somebody who fell may have left the match since.
+	var fallen: Array = victims.filter(func(u) -> bool: return is_instance_valid(u)).slice(-5)
 	if wipe and kills < 3:
 		fallen = Game.voyagers.filter(func(u) -> bool: return is_instance_valid(u) and u.team == wiped_team)
 	var c: Color = killer.data.color_tint

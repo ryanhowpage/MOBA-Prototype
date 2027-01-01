@@ -31,6 +31,14 @@ func reset() -> void:
 	shown = -1.0
 
 
+## Starts where `other` is now (a copy of a Voyager that was just hurt).
+func copy_from(other: HealthDrain) -> void:
+	shown = other.shown
+	_last = other._last
+	_hold = other._hold
+	_held = other._held
+
+
 ## Follows `hp` and returns where the chunk ends, `hp` itself when there is none.
 func step(hp: float, max_hp: float, delta: float) -> float:
 	if shown < 0.0 or hp >= shown:
