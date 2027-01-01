@@ -140,6 +140,7 @@ var _tab_pages := {}
 var _key_icon := KEY_ICON_SMALL
 ## Whether the Voyager is the player's, over its name.
 var _own_tag: HBoxContainer
+var _own_line: HBoxContainer  ## Around _own_tag; in small windows the Key button too.
 ## The Key button and how the last change went, in whichever view is open.
 var _deed: VBoxContainer
 var _open: Button
@@ -191,6 +192,7 @@ func show_wall() -> void:
 	_to_wall.hide()
 	_move(_bar, _wall, 0)
 	_move(_deed, _drawer_side, 0)
+	_fit_side()
 	_filters_button.button_pressed = false
 	_show_backdrop()
 	_scroll_to_pick()
@@ -203,7 +205,7 @@ func show_page() -> void:
 	_page.show()
 	_to_wall.show()
 	_move(_bar, _page, 0)
-	_move(_deed, _ident, -1)
+	_fit_side()
 	_filters_button.button_pressed = false
 	_show_backdrop()
 	_draw_page()
@@ -340,6 +342,7 @@ func _build_deed() -> void:
 	_status = _wrapped(DarkRelay.FS_SMALL, DarkRelay.WARN)
 	_status.custom_minimum_size.x = 250
 	_status.hide()
+	_status.visibility_changed.connect(_make_room)
 	_deed.add_child(_status)
 
 
@@ -605,8 +608,12 @@ func _build_identity(parent: Control) -> void:
 	_ident.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ident.add_theme_constant_override("separation", DarkRelay.SP_3)
 	parent.add_child(_ident)
+	_own_line = HBoxContainer.new()
+	_ident.add_child(_own_line)
 	_own_tag = HBoxContainer.new()
-	_ident.add_child(_own_tag)
+	_own_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_own_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_own_line.add_child(_own_tag)
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", -2)
 	_ident.add_child(names)
@@ -623,6 +630,7 @@ func _build_identity(parent: Control) -> void:
 	mastery.add_theme_constant_override("separation", DarkRelay.SP_1)
 	_ident.add_child(mastery)
 	_mastery = _wrapped(DarkRelay.FS_SMALL, DarkRelay.CRIT_SPELL)
+	_mastery.mouse_filter = Control.MOUSE_FILTER_PASS
 	mastery.add_child(_mastery)
 	_mastery_bar = XpBar.new()
 	mastery.add_child(_mastery_bar)
@@ -804,7 +812,6 @@ func _layout() -> void:
 	_search.add_theme_font_size_override("font_size", DarkRelay.FS_SUB if big else DarkRelay.FS_BODY)
 	_search.custom_minimum_size.x = clampf(size.x * 0.23, 180.0, 370.0)
 	_search.placeholder_text = "Search Voyagers, Abilities Or Factions" if _search.custom_minimum_size.x >= 350.0 else "Search Voyagers"
-	_open.custom_minimum_size = Vector2(230, 60) if big else Vector2(180, 56)
 	_to_page.custom_minimum_size = Vector2(260, 60) if big else Vector2(190, 56)
 	_to_page.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if big else DarkRelay.FS_SUB)
 	var fold := size.x < FOLD_UNDER
@@ -812,6 +819,7 @@ func _layout() -> void:
 		_move(_drawer_icons, _drawer_words if fold else _drawer_words.get_parent(), 2)
 		_drawer_title.visible = not fold
 		_draw_drawer()
+	_fit_side()
 	_ident.custom_minimum_size.x = clampf(size.x * 0.23, 296.0, 440.0)
 	_kit.custom_minimum_size.x = clampf(size.x * 0.25, 372.0, 500.0)
 	var icon := KEY_ICON if roomy else KEY_ICON_SMALL
@@ -821,6 +829,31 @@ func _layout() -> void:
 	_fit_name()
 	_fill_skins()
 	_scroll_to_pick()
+
+
+## A small window has no room for everything on the page's left side: there the
+## Key button stands beside the lock, and the rest moves closer together, so the
+## skins under it stay in the window.
+func _fit_side() -> void:
+	var small := on_page() and size.y < ROOMY_FROM
+	var big := size.x >= WIDE_FROM
+	if on_page():
+		_move(_deed, _own_line if small else _ident, -1)
+	_move(_status, _skin_act if small else _deed, -1)
+	_open.custom_minimum_size = Vector2(0, DarkRelay.H_MD) if small else Vector2(230, 60) if big else Vector2(180, 56)
+	_open.add_theme_font_size_override("font_size", DarkRelay.FS_BODY if small else DarkRelay.FS_SUB)
+	_ident.add_theme_constant_override("separation", DarkRelay.SP_2 if small else DarkRelay.SP_3)
+	_skin_name.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if small else DarkRelay.FS_DISPLAY)
+	_skin_hint.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL if small else DarkRelay.FS_BODY)
+	_skin_action.custom_minimum_size.y = DarkRelay.H_MD if small else DarkRelay.H_LG
+	_skin_action.add_theme_font_size_override("font_size", DarkRelay.FS_BODY if small else DarkRelay.FS_SUB)
+	_make_room()
+	_show_own()
+
+
+## In a small window a message takes the place of the skin's text.
+func _make_room() -> void:
+	_skin_hint.visible = _status.get_parent() != _skin_act or not _status.visible
 
 
 ## The biggest name that fits over the stats.
@@ -1221,6 +1254,7 @@ func _show_own() -> void:
 	var d := champion()
 	var known := d != null and not state.is_empty()
 	_deed.visible = known
+	_own_line.visible = known
 	_own_tag.visible = known and _own_row.visible
 	_mastery.get_parent().visible = known
 	if not known:
@@ -1238,9 +1272,12 @@ func _show_own() -> void:
 	if keys < 1:
 		_open.text = "No Voyager Keys"
 	elif _asked:
-		_open.text = "Spend 1 Key On %s?" % d.display_name
+		_open.text = "Spend 1 Key?" if _deed.get_parent() == _own_line else "Spend 1 Key On %s?" % d.display_name
 	_open.tooltip_text = "You get a Voyager Key each time your account levels up. A Key opens one Voyager for good."
 	_mastery.text = ProfileScreen.mastery_text(state, id)
+	_mastery.tooltip_text = _mastery.text
+	if _deed.get_parent() == _own_line:
+		_mastery.text = _mastery.text.get_slice("  ·  Next: ", 0)
 	_mastery.get_parent().visible = _mastery.text != ""
 	if _mastery.text != "":
 		var rank := ProfileScreen.mastery_rank(state, id)
