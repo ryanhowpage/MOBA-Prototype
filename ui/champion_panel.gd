@@ -61,6 +61,18 @@ const CALLOUT_SLOTS := {"trust_your_gut": "W", "remote_drive": "Q", "marching_be
 var champ = null
 var _frame := DarkRelay.panel_style(COL_BORDER, 1, DarkRelay.R_PANEL)
 var _well := DarkRelay.inset_style(DarkRelay.R_CTL)
+## Seconds an ability or spell box lights up for when it comes off cooldown,
+## and how long it must have been unusable first (so a blip never flashes).
+const READY_FLASH := 0.5
+const READY_AFTER := 0.75
+## Box ("Q", "spell0") -> seconds its flash has left, and how long it has been
+## unusable. `_watched` is what sits in the box: a form swap isn't a cooldown.
+var _flashes := {}
+var _busy := {}
+var _watched := {}
+var _watched_champ = null
+## The health just lost, draining off the bar.
+var _drain := HealthDrain.new()
 var _callout_slot := ""
 var _callout_left := 0.0
 ## The icon shown beside the tooltip text (set by _get_tooltip).
@@ -128,12 +140,120 @@ func cue_callout(id: String, actor, partner) -> void:
 
 func _process(delta: float) -> void:
 	_callout_left = maxf(0.0, _callout_left - delta)
+	_watch(delta)
 	if _rate.due():
 		queue_redraw()
 		var state := _still_state()
 		if state != _still_drawn or _still_rate.due():
 			_still_drawn = state
 			_still.queue_redraw()
+
+
+## Follows the cooldowns and the health, to light up what just came back and to
+## show what was just lost.
+func _watch(delta: float) -> void:
+	for box in _flashes.keys():
+		_flashes[box] -= delta
+		if _flashes[box] <= 0.0:
+			_flashes.erase(box)
+	if not _has_champ():
+		return
+	if not is_same(champ, _watched_champ):
+		_watched_champ = champ
+		_busy.clear()
+		_watched.clear()
+		_flashes.clear()
+		_drain.reset()
+	if not champ.alive:
+		_drain.reset()
+		return
+	_drain.step(champ.hp, champ.max_hp, delta)
+	for key in champ.ability_order:
+		var a: AbilityData = champ.abilities[key]
+		_watch_box(key, a.resource_path if a.resource_path != "" else a.display_name, champ.ability_rank(key) <= 0 or _usable(key, a), delta)
+	for i in champ.spells.size():
+		var s: SpellData = champ.spells[i]
+		if s != null:
+			_watch_box("spell%d" % i, s.id, champ.spell_cooldown(i) <= 0.0 or (s.kind == "revive"), delta)
+
+
+func _watch_box(box: String, what: String, usable: bool, delta: float) -> void:
+	if _watched.get(box, "") != what:
+		_watched[box] = what
+		_busy[box] = 0.0
+	if not usable:
+		_busy[box] += delta
+		return
+	if _busy[box] >= READY_AFTER:
+		_flashes[box] = READY_FLASH
+	_busy[box] = 0.0
+
+
+## Off cooldown, with a charge left, or with its recast open.
+func _usable(key: String, a: AbilityData) -> bool:
+	return champ.cooldowns[key] <= 0.0 or (a.charges > 1 and champ.charges_ready(key) > 0) \
+			or champ._recast_until.get(key, 0.0) > Game.match_time
+
+
+## Whether the ultimate in slot `key` can be cast right now.
+func ultimate_ready(key: String) -> bool:
+	var a: AbilityData = champ.abilities[key]
+	return a.is_ultimate() and champ.alive and champ.ability_rank(key) > 0 and _usable(key, a) \
+			and champ.mana >= champ.burst_mana_cost(key, a) \
+			and not (a.kind == "inversion" and champ.zerus.blocked(champ, a, champ.global_position) != "")
+
+
+## The box `r` just came off cooldown: it lights up, a band of light crosses it
+## and a frame spreads out from it.
+func _draw_ready_flash(r: Rect2, box: String) -> void:
+	if not _flashes.has(box):
+		return
+	var left: float = _flashes[box] / READY_FLASH
+	var t := 1.0 - left
+	draw_rect(r, Color(DarkRelay.UI_LINE.lerp(Color.WHITE, 0.6), 0.5 * left * left))
+	var at := lerpf(r.position.x - 24.0, r.end.x, t)
+	var off := Color(1, 1, 1, 0)
+	var on := Color(1, 1, 1, 0.75 * left)
+	for half in [[at, at + 12.0, off, on], [at + 12.0, at + 24.0, on, off]]:
+		var a := clampf(half[0], r.position.x, r.end.x)
+		var b := clampf(half[1], r.position.x, r.end.x)
+		if b > a:
+			draw_primitive(PackedVector2Array([Vector2(a, r.position.y), Vector2(b, r.position.y), Vector2(b, r.end.y), Vector2(a, r.end.y)]),
+				PackedColorArray([half[2], half[3], half[3], half[2]]), PackedVector2Array())
+	DrawShapes.frame(self, r.grow(1.0 + 5.0 * t), Color(Color.WHITE.lerp(DarkRelay.UI_LINE, t), left), 2.0)
+
+
+## The ultimate is ready: a soft glow in the Voyager's own color breathes
+## around its box and two lights run along the edge.
+func _draw_ultimate_glow(r: Rect2) -> void:
+	var tint: Color = champ.data.color_tint
+	var c := Color.from_hsv(tint.h, minf(tint.s, 0.7), 1.0)
+	var now := Time.get_ticks_msec() / 1000.0
+	var breath := 0.7 + 0.3 * sin(now * 2.6)
+	for k in 3:
+		DrawShapes.frame(self, r.grow(2.0 + 2.0 * k), Color(c, breath * [0.6, 0.34, 0.15][k]), 2.0)
+	var edge := r.grow(2.0)
+	var around := 2.0 * (edge.size.x + edge.size.y)
+	for k in 2:
+		_draw_runner(edge, fmod(now * 70.0 + k * around * 0.5, around), c.lerp(Color.WHITE, 0.7))
+
+
+## A light of 12 pixels on the edge of `r`, `at` pixels clockwise from its top
+## left corner, bending round the corners.
+func _draw_runner(r: Rect2, at: float, c: Color) -> void:
+	var around := 2.0 * (r.size.x + r.size.y)
+	for k in 3:
+		var p := fmod(at - k * 4.0 + around, around)
+		var spot: Vector2
+		if p < r.size.x:
+			spot = r.position + Vector2(p, 0)
+		elif p < r.size.x + r.size.y:
+			spot = Vector2(r.end.x, r.position.y + p - r.size.x)
+		elif p < 2.0 * r.size.x + r.size.y:
+			spot = Vector2(r.end.x - (p - r.size.x - r.size.y), r.end.y)
+		else:
+			spot = Vector2(r.position.x, r.end.y - (p - 2.0 * r.size.x - r.size.y))
+		draw_rect(Rect2(spot - Vector2(2, 2) + Vector2.ONE * k * 0.5, Vector2(4, 4) - Vector2.ONE * k), Color(c, 0.9 - 0.28 * k))
 
 
 func _ability_rect(i: int) -> Rect2:
@@ -521,6 +641,8 @@ func _draw_ability(font: Font, i: int) -> void:
 	var charged: bool = a.charges > 1
 	var ready_charges: int = champ.charges_ready(key) if charged else 0
 
+	if ultimate_ready(key):
+		_draw_ultimate_glow(r)
 	draw_rect(r, DarkRelay.INSET if not a.is_ultimate() else DarkRelay.INSET.lerp(COL_PASSIVE, 0.12))
 	var recast_open: bool = champ._recast_until.get(key, 0.0) > Game.match_time
 	var icon := AbilityIcons.champion_recast(champ.data, a) if recast_open else AbilityIcons.champion(champ.data, a)
@@ -578,6 +700,7 @@ func _draw_ability(font: Font, i: int) -> void:
 		draw_arc(r.get_center(), r.size.x * 0.36, -PI / 2, -PI / 2 + arc, 40, COL_READY, 2.0, true)
 	if empowered:
 		border = COL_EMPOWER
+	_draw_ready_flash(r, key)
 	# The state ring sits just outside the icon art (which has its own frame).
 	DrawShapes.frame(self, r.grow(1.0), border, 3.0 if empowered else 2.0)
 	if learnable:
@@ -635,6 +758,7 @@ func _draw_spell(font: Font, i: int) -> void:
 	elif unusable:
 		draw_rect(r, Color(0, 0, 0, 0.45))
 		border = COL_IDLE
+	_draw_ready_flash(r, "spell%d" % i)
 	DrawShapes.frame(self, r.grow(1.0), border, 2.0)
 	_keycap(font, r.position + Vector2(-4, -3), Keybinds.short_label("spell_%d" % (i + 1), Spells.KEYS[i]))
 
@@ -695,6 +819,9 @@ func _draw_bars(font: Font) -> void:
 	var hp_w: float = w * clampf(champ.hp / total, 0.0, 1.0)
 	draw_rect(Rect2(hp_r.position, Vector2(hp_w, hp_r.size.y)), COL_HP)
 	draw_rect(Rect2(hp_r.position, Vector2(hp_w, hp_r.size.y * 0.4)), Color(COL_HP_TOP, 0.55))
+	if _drain.shown > champ.hp:
+		var lost_w: float = w * clampf(_drain.shown / total, 0.0, 1.0) - hp_w
+		draw_rect(Rect2(hp_r.position + Vector2(hp_w, 0), Vector2(maxf(lost_w, 0.0), hp_r.size.y)), _drain.color())
 	var owed_w: float = w * clampf(champ.owed_health(), 0.0, champ.hp) / total
 	if owed_w > 0.0:
 		draw_rect(Rect2(hp_r.position + Vector2(hp_w - owed_w, 0), Vector2(owed_w, hp_r.size.y)), Color(0, 0, 0, 0.55))

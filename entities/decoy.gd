@@ -304,6 +304,14 @@ static func build_copy_plate(unit: Unit, copied: ChampionData, label: String, le
 	plate.text = "%s  Lv %d" % [label, level]
 	unit.set_meta("plate", plate)
 	unit.add_to_group(Champion.COPIES)
+	# A Voyager that was just hurt still has the lost health on its bar: without
+	# it the copy next to them would stand out.
+	for c in Game.voyagers:
+		if c.team == unit.team and c.data == copied and c._bar_drain != null and unit._bar_drain != null \
+				and c.alive and Engine.get_process_frames() - c._drain_frame <= 2:
+			unit._bar_drain.copy_from(c._bar_drain)
+			unit._drain_frame = Engine.get_process_frames()
+			break
 	if share < 0.0:
 		return
 	var root := Node3D.new()
