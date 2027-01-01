@@ -72,6 +72,39 @@ func _monster(at: Vector3) -> Unit:
 	return m
 
 
+## A Voyager nobody can see is looked at 12 times a second (its statuses are
+## still heard), and in every frame once it is seen.
+func _voyager_signs() -> void:
+	var foe: Champion = Game.units.filter(func(u): return u is Champion and u != Game.player)[0]
+	var signs: StatusFx = foe.find_children("*", "StatusFx", true, false)[0]
+	foe.puppet = true
+	foe.global_position = _far
+	foe.slow_pct = 0.5
+	foe.slow_time = 60.0
+	await _frames(2)
+	var looks := 0
+	for i in 60:
+		signs._sample = {"mine": true}
+		signs._process(1.0 / 60.0)
+		looks += 0 if signs._sample.has("mine") else 1
+	_check(looks >= 11 and looks <= 13 and signs._on.has("slow"), "a Voyager out of view is looked at 12 times a second, not 60 (%d)" % looks)
+	foe.slow_time = 0.0
+	foe.stun_time = 60.0
+	foe.global_position = Vector3(2, 0, 2)
+	foe.visible = true
+	signs._process(1.0 / 60.0)
+	_check(signs._on.has("stun") and not signs._on.has("slow"), "and shows what it has in the first frame it is seen")
+	foe.visible = false
+	signs._process(0.02)
+	foe.stun_time = 0.0
+	signs._process(0.02)
+	_check(signs._on.has("stun"), "hidden by the fog it rests too")
+	foe.visible = true
+	signs._process(0.02)
+	_check(signs._on.is_empty() or not signs._on.has("stun"), "until the fog lifts")
+	foe.puppet = false
+
+
 func _run() -> void:
 	AbilityFx.force = true
 	var setup: MatchSetup = load("res://data/match_setup.tres")
@@ -189,6 +222,7 @@ func _run() -> void:
 	await _look_at(Vector3.ZERO)
 	_check(signs._on.has("slow"), "in view it does")
 	signed.queue_free()
+	await _voyager_signs()
 
 	print("\n== Turning parts")
 	var rig := NpcModels.Rig.new()
