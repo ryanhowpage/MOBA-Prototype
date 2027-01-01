@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
 		return
 	# Walk: how fast it actually moved (puppets glide between snapshots too).
 	var pos: Vector3 = u.global_position
-	if Offstage.away(pos) and Offstage.in_match(self):
+	if Offstage.away(pos) and Offstage.in_match(self) or Offstage.skips_turn(self):
 		_missed += delta
 		return
 	delta += _missed

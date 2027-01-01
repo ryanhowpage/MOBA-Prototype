@@ -508,7 +508,7 @@ static func kinetic_streaks(root: Node3D, pos: Vector3, push: Vector3, sc := 1.0
 	p.lifetime_randomness = 0.35
 	p.one_shot = true
 	p.explosiveness = 0.95
-	p.amount = n
+	p.amount = NpcFx.thinned(n)
 	p.lifetime = 0.4
 	var flat := Vector3(push.x, 0.0, push.z)
 	if flat.length_squared() > 0.0001:
