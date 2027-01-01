@@ -1,7 +1,8 @@
 class_name ChampionPanel
 extends Control
-## The player's panel at the bottom of the screen: level badge with an XP
-## ring (a gold badge shows unspent skill points), the passive, the Q/W/E/R
+## The player's panel at the bottom of the screen, drawn on the console's metal
+## (MatchConsole): your Voyager's portrait in an XP ring with the level on a
+## plate (a gold badge shows unspent skill points), the passive, the Q/W/E/R
 ## ability boxes with cooldowns and rank pips, the D and F utility spell
 ## boxes, health (with any shield) and mana bars, gold, CS, K/D and a compact
 ## stats grid, and a pet's health strip under the passive. Abilities, the passive and spells show their icons
@@ -10,15 +11,20 @@ extends Control
 ## gold notch; clicking it (or Ctrl + its key) learns the next rank through
 ## Champion.order_level_ability. Otherwise it only reads game state.
 
-## The stats grid sits left of the level badge (design system, Dec 2026);
-## everything else is laid out from LEFT.
-const LEFT := 142.0
+## The stats grid sits left of the portrait; everything else is laid out from
+## LEFT. The wells, the ring's seat and the plate under it all are in the
+## console's picture: tools/match_console/bake.py holds the same numbers.
+const LEFT := 124.0
+const STATS_RECT := Rect2(7, 13, 122, 104)
 const PANEL_SIZE := Vector2(LEFT + 564, 122)
 const ABILITY_SIZE := 60.0
 const ABILITY_GAP := 8.0
 const ABILITY_X := LEFT + 144.0
 const PASSIVE_RECT := Rect2(LEFT + 98, 6, 40, 60)
-const LEVEL_CENTER := Vector2(LEFT + 52, 52)
+const LEVEL_CENTER := Vector2(LEFT + 51, 47)
+## The XP ring's middle line, and the portrait inside it.
+const XP_RADIUS := 34.5
+const PORTRAIT_RADIUS := 31.5
 ## Utility spell boxes (D, F), right of R.
 const SPELL_SIZE := 52.0
 const SPELL_GAP := 6.0
@@ -31,7 +37,6 @@ const BARS_RIGHT := LEFT + 556.0
 ## Reserve the right end of the resource bars while Breach Surge is active.
 const SURGE_RECT := Rect2(SPELL_X, 82, BARS_RIGHT - SPELL_X, 35)
 
-const COL_BORDER := DarkRelay.HULL_EDGE
 const COL_HP := Color("4FD67A")
 const COL_HP_TOP := Color("7BEBA0")
 const COL_HP_BACK := Color("2A0F12")
@@ -59,8 +64,7 @@ const CALLOUT_SLOTS := {"trust_your_gut": "W", "remote_drive": "Q", "marching_be
 	"model_and_clock": "E", "apprentices_tail": "R", "reading_the_light": "Q", "hidden_swarm": "R"}
 
 var champ = null
-var _frame := DarkRelay.panel_style(COL_BORDER, 1, DarkRelay.R_PANEL)
-var _well := DarkRelay.inset_style(DarkRelay.R_CTL)
+var _level_plate := DarkRelay.panel_style(DarkRelay.HULL_EDGE, 1, 6)
 ## Seconds an ability or spell box lights up for when it comes off cooldown,
 ## and how long it must have been unusable first (so a blip never flashes).
 const READY_FLASH := 0.5
@@ -80,8 +84,8 @@ var _tip_icon: Texture2D = null
 ## Match time the Module's cooldown ends (from its "reactor" cue).
 var _module_ready_at := 0.0
 var _rate := RedrawRate.new(60.0)
-## What rarely changes, on a layer of its own under the rest: the frame, the
-## level ring's base, the stats and the gold. It is drawn again only when
+## What rarely changes, on a layer of its own under the rest: the portrait,
+## the XP ring's base, the stats and the gold. It is drawn again only when
 ## _still_state() differs, and four times a second in case something else
 ## about it changed.
 var _still := Control.new()
@@ -94,6 +98,8 @@ func _init() -> void:
 	_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_still.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_still.draw.connect(_draw_still)
+	_still.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # the portrait
+	_level_plate.bg_color = DarkRelay.INSET
 	add_child(_still)
 
 
@@ -452,16 +458,28 @@ func _still_state() -> Array:
 
 
 func _draw_still() -> void:
-	_still.draw_style_box(_frame, Rect2(Vector2.ZERO, size))
-	# The stats grid's own well, left of the level badge.
-	_still.draw_style_box(_well, Rect2(6, 6, LEFT - 4, size.y - 12))
 	if not _has_champ():
 		return
 	var font := get_theme_default_font()
-	_still.draw_circle(LEVEL_CENTER, 36.0, DarkRelay.VOID)
-	_still.draw_arc(LEVEL_CENTER, 36.0, 0.0, TAU, 48, DarkRelay.HULL_EDGE, 5.0, true)
+	_still.draw_arc(LEVEL_CENTER, XP_RADIUS, 0.0, TAU, 48, DarkRelay.HULL_EDGE, 5.0, true)
+	_draw_portrait()
 	_draw_economy(font)
 	_draw_stats(font)
+
+
+## Your Voyager's portrait, cut round to sit inside the XP ring.
+func _draw_portrait() -> void:
+	var face := AbilityIcons.small(AbilityIcons.portrait(champ.data), int(PORTRAIT_RADIUS * 2.0))
+	if face == null:
+		return
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for i in 48:
+		var d := Vector2.from_angle(TAU * i / 48.0)
+		points.append(LEVEL_CENTER + d * PORTRAIT_RADIUS)
+		uvs.append(Vector2(0.5, 0.5) + d * 0.5)
+	_still.draw_colored_polygon(points, Color.WHITE, uvs, face)
+	_still.draw_arc(LEVEL_CENTER, PORTRAIT_RADIUS, 0.0, TAU, 48, DarkRelay.VOID, 1.5, true)
 
 
 func _draw() -> void:
@@ -483,7 +501,11 @@ func _draw() -> void:
 	_draw_bars(font)
 	_draw_pet(font)
 	if not champ.alive:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.1, 0.1, 0.55))
+		# Only what sits on the metal goes dark, not the ground around it.
+		var gray := Color(0.1, 0.1, 0.1, 0.55)
+		draw_rect(STATS_RECT, gray)
+		draw_circle(LEVEL_CENTER, 38.0, gray)
+		draw_rect(Rect2(BARS_X - 2.0, 4.0, BARS_RIGHT - BARS_X + 4.0, PANEL_SIZE.y - 4.0), gray)
 		# Revive still works while dead: draw its box again on top.
 		for i in mini(champ.spells.size(), Spells.KEYS.size()):
 			if champ.spells[i] != null and champ.spells[i].kind == "revive":
@@ -496,20 +518,22 @@ func _draw_level(font: Font) -> void:
 	if champ.level < Champion.max_level():
 		frac = clampf(champ.xp / maxf(champ.xp_to_next(), 1.0), 0.0, 1.0)
 	if frac > 0.0:
-		draw_arc(c, 36.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, COL_XP, 5.0, true)
-	_text(font, Vector2(c.x - 40, c.y - 12), "LEVEL", DarkRelay.FS_MICRO, DarkRelay.TEXT_3, 80, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(DarkRelay.display_font(true), Vector2(c.x - 40, c.y + 16), str(champ.level), 30, COL_TEXT, 80, HORIZONTAL_ALIGNMENT_CENTER)
+		draw_arc(c, XP_RADIUS, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, COL_XP, 5.0, true)
+	draw_style_box(_level_plate, Rect2(c.x - 20, c.y + 19, 40, 25))
+	_text(DarkRelay.display_font(true), Vector2(c.x - 20, c.y + 39), str(champ.level), 22, COL_TEXT, 40, HORIZONTAL_ALIGNMENT_CENTER)
+	var form_label := ""
 	if champ.shark != null:
-		var form_label := "Jarvis" if champ.shark_form == "jarvis" else "On Foot"
-		_text(font, Vector2(LEFT + 4, 101), form_label, 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
+		form_label = "Jarvis" if champ.shark_form == "jarvis" else "On Foot"
 	elif champ.zerus != null:
-		_text(font, Vector2(LEFT + 4, 101), champ.zerus_form.capitalize(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
-	elif champ.kit != null and champ.kit.form_text() != "":
-		_text(font, Vector2(LEFT + 4, 101), champ.kit.form_text(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(font, Vector2(LEFT + 4, 116), champ.unit_name, DarkRelay.FS_SMALL, COL_DIM, 96, HORIZONTAL_ALIGNMENT_CENTER)
+		form_label = champ.zerus_form.capitalize()
+	elif champ.kit != null:
+		form_label = champ.kit.form_text()
+	if form_label != "":
+		_text(font, Vector2(c.x - 46, 102), form_label, 10, COL_PASSIVE, 92, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(font, Vector2(c.x - 46, 115), champ.unit_name, DarkRelay.FS_SMALL, COL_DIM, 92, HORIZONTAL_ALIGNMENT_CENTER)
 	# Unspent skill points: a gold badge on the ring.
 	if champ.skill_points > 0:
-		var b := c + Vector2(28, -28)
+		var b := c + Vector2(28, -31)
 		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)
 		DrawShapes.circle(self, b, 12.0, Color(COL_LEARN, pulse))
 		draw_arc(b, 12.0, 0.0, TAU, 24, DarkRelay.VOID, 2.0, true)
@@ -920,53 +944,73 @@ func _draw_economy(font: Font) -> void:
 
 
 func _draw_stats(font: Font) -> void:
-	var x := 16.0
+	var box := STATS_RECT.grow_individual(-4.0, 0.0, -4.0, 0.0)
+	var x := box.position.x
 	var rows := [
 		["KIN", str(int(champ.attack_damage))], ["NRG", str(int(champ.ability_power))],
 		["K.Res", str(int(champ.armor))], ["E.Res", str(int(champ.energy_resist))],
 		["AS", "%.2f" % champ.attack_speed], ["Haste", str(int(champ.ability_haste))],
 		["Move", "%.1f" % champ.move_speed], ["Crit", "%d%%" % roundi(Crits.attack_chance(champ) * 100.0)],
 	]
+	var extra := _wrap_stats(_extra_stats(), font, box.size.x)
+	# The rows share what the lines under them leave.
+	var top := box.position.y + 22.0
+	var pitch: float = (box.end.y - top - [2.0, 14.0, 25.0][extra.size()]) / 4.0
+	var half := (box.size.x - 6.0) / 2.0
 	for i in rows.size():
-		var col := i % 2
-		var row := i / 2
-		var p := Vector2(x + col * 64, 48 + row * 17)
+		var p := Vector2(x + (i % 2) * (half + 6.0), roundf(top + pitch * (i / 2 + 0.5) + 4.5))
 		var vcol := COL_TEXT
 		if i == 0:
 			vcol = DarkRelay.KINETIC_TEXT
 		elif i == 1:
 			vcol = DarkRelay.ENERGY_TEXT
-		_text_on(_still, font, p, rows[i][0], DarkRelay.FS_MICRO, DarkRelay.TEXT_3, 34, HORIZONTAL_ALIGNMENT_LEFT)
-		_text_on(_still, DarkRelay.ui_font(600), p, rows[i][1], 12, vcol, 58, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text_on(_still, font, Vector2(x, 25), "%d/%d/%d" % [champ.kills, champ.deaths, champ.assists], DarkRelay.FS_SMALL, COL_TEXT, 70, HORIZONTAL_ALIGNMENT_LEFT)
-	_text_on(_still, font, Vector2(x, 25), "CS %d" % champ.cs, 12, DarkRelay.TEXT_2, LEFT - 24, HORIZONTAL_ALIGNMENT_RIGHT)
-	_still.draw_line(Vector2(x, 31), Vector2(LEFT - 8, 31), DarkRelay.HULL_EDGE, 1.0)
+		_text_on(_still, font, p, rows[i][0], 10, DarkRelay.TEXT_3, 34, HORIZONTAL_ALIGNMENT_LEFT)
+		_text_on(_still, DarkRelay.ui_font(600), p, rows[i][1], 12, vcol, half, HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in extra.size():
+		_text_on(_still, font, Vector2(x, box.end.y - 4.0 - 11.0 * (extra.size() - 1 - i)), extra[i], 10, COL_DIM, box.size.x, HORIZONTAL_ALIGNMENT_LEFT)
+	_text_on(_still, DarkRelay.display_font(true), Vector2(x, box.position.y + 16.0), "%d/%d/%d" % [champ.kills, champ.deaths, champ.assists], 14, COL_TEXT, 70, HORIZONTAL_ALIGNMENT_LEFT)
+	_text_on(_still, font, Vector2(x, box.position.y + 16.0), "CS %d" % champ.cs, 12, DarkRelay.TEXT_2, box.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	_still.draw_line(Vector2(x, top), Vector2(box.end.x, top), DarkRelay.HULL_EDGE, 1.0)
+
+
+## The stats that only some builds have, under the grid.
+func _extra_stats() -> PackedStringArray:
 	# Spell crit chance, and crit multipliers once items raise them (the
 	# attack crit chance is in the grid above).
-	var crit_on: bool = champ.spell_crit_chance > 0.0 or champ.crit_damage > 0.0 or champ.spell_crit_damage > 0.0
 	var pace_on: bool = champ.has_method("uses_pace") and champ.uses_pace()
-	if pace_on or crit_on or champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0 or champ.tenacity > 0.0 or _starless_ready(champ):
-		var extra := PackedStringArray()
-		# Pace (Meridian): bonus move speed as points, 1 per 0.01 m/s.
-		if pace_on:
-			extra.append("Pace %d" % roundi(champ.pace()))
-		if champ.spell_crit_chance > 0.0:
-			extra.append("SCrit %d%%" % roundi(Crits.spell_chance(champ) * 100.0))
-		if champ.crit_damage > 0.0:
-			extra.append("Crit x%.2f" % Crits.attack_mult(champ))
-		if champ.spell_crit_damage > 0.0:
-			extra.append("SCrit x%.2f" % Crits.spell_mult(champ))
-		if champ.lifesteal > 0.0:
-			extra.append("LS %d%%" % int(champ.lifesteal * 100.0))
-		if champ.armor_pen > 0.0 or champ.flat_armor_pen > 0.0:
-			extra.append("Pen " + _pen_text(champ.armor_pen, champ.flat_armor_pen))
-		if champ.energy_pen > 0.0 or champ.flat_energy_pen > 0.0:
-			extra.append("EPen " + _pen_text(champ.energy_pen, champ.flat_energy_pen))
-		if champ.tenacity > 0.0:
-			extra.append("Ten %d%%" % roundi(champ.tenacity * 100.0))
-		if _starless_ready(champ):
-			extra.append("STARLESS")
-		_text_on(_still, font, Vector2(x, 114), "  ".join(extra), 11, COL_DIM, LEFT - 20, HORIZONTAL_ALIGNMENT_LEFT)
+	var extra := PackedStringArray()
+	# Pace (Meridian): bonus move speed as points, 1 per 0.01 m/s.
+	if pace_on:
+		extra.append("Pace %d" % roundi(champ.pace()))
+	if champ.spell_crit_chance > 0.0:
+		extra.append("SCrit %d%%" % roundi(Crits.spell_chance(champ) * 100.0))
+	if champ.crit_damage > 0.0:
+		extra.append("Crit x%.2f" % Crits.attack_mult(champ))
+	if champ.spell_crit_damage > 0.0:
+		extra.append("SCrit x%.2f" % Crits.spell_mult(champ))
+	if champ.lifesteal > 0.0:
+		extra.append("LS %d%%" % int(champ.lifesteal * 100.0))
+	if champ.armor_pen > 0.0 or champ.flat_armor_pen > 0.0:
+		extra.append("Pen " + _pen_text(champ.armor_pen, champ.flat_armor_pen))
+	if champ.energy_pen > 0.0 or champ.flat_energy_pen > 0.0:
+		extra.append("EPen " + _pen_text(champ.energy_pen, champ.flat_energy_pen))
+	if champ.tenacity > 0.0:
+		extra.append("Ten %d%%" % roundi(champ.tenacity * 100.0))
+	if _starless_ready(champ):
+		extra.append("STARLESS")
+	return extra
+
+
+## `parts` over at most two lines `width` wide; what doesn't fit runs off the second.
+func _wrap_stats(parts: PackedStringArray, font: Font, width: float) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for part in parts:
+		var joined := part if lines.is_empty() else lines[-1] + "  " + part
+		if lines.is_empty() or (lines.size() < 2 and font.get_string_size(joined, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > width):
+			lines.append(part)
+		else:
+			lines[-1] = joined
+	return lines
 
 
 ## True when a Nebula-Touched item's Starless hit is ready (offline: the

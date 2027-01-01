@@ -80,7 +80,7 @@ func _takes() -> void:
 ## A body sounds like what it is made of when it is hit, offline and online.
 func _hits() -> void:
 	for id in Audio.BODY_HITS:
-		_check(ResourceLoader.exists("res://data/%s.tres" % id) and Audio._sfx("hits/" + Audio.BODY_HITS[id]) != null, "%s's body has a sound (%s)" % [id, Audio.BODY_HITS[id]])
+		_check((ResourceLoader.exists("res://data/%s.tres" % id) or Held.out(id)) and Audio._sfx("hits/" + Audio.BODY_HITS[id]) != null, "%s's body has a sound (%s)" % [id, Audio.BODY_HITS[id]])
 	var foe = _enemy()
 	var was = foe.data
 	for row in [["rime", "hits/ice"], ["bulkhead", "hits/hull"], ["vesper", ""]]:
