@@ -1,4 +1,4 @@
-class_name CardArt
+class_name CosmeticArt
 extends Control
 ## The picture of a cosmetic's card in the ship panel style: the art with cut
 ## corners, dark at the bottom where the words go, in a steel frame that lights

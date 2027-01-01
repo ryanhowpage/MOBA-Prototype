@@ -80,6 +80,8 @@ func _on_tab(index: int) -> void:
 
 ## Shows tab `index` and asks the account service what the player has now.
 func open(index := 0) -> void:
+	# The menu hides the screen without close() when another one opens.
+	_end_reveal()
 	show()
 	show_tab(index)
 	refresh()

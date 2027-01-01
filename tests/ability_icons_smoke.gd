@@ -76,7 +76,7 @@ func _run() -> void:
 		if b.icon != null:
 			with_icon += 1
 	_check(with_icon == br._key_buttons.size() and with_icon >= 5, "browser key buttons show icons (%d)" % with_icon)
-	_check(br._tiles[0].art() == AbilityIcons.portrait(d0) and br._splash.texture == AbilityIcons.splash(d0), "browser tile and page show %s's portrait and splash art" % d0.display_name)
+	_check(br._drawer_face.texture == AbilityIcons.portrait(d0) and br._splash.texture == AbilityIcons.splash(d0), "browser drawer and page show %s's portrait and splash art" % d0.display_name)
 	br.queue_free()
 
 	var card := ChampionHoverCard.new()

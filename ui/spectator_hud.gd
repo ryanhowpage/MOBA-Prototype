@@ -534,10 +534,9 @@ func set_hud_hidden(hide_it: bool) -> void:
 	# The match ending hides the HUD itself and puts it back afterwards.
 	if MatchEnding.playing != null:
 		return
-	if _post_game != null and _post_game.in_summary():
-		_shown = not hide_it
-	else:
-		visible = not hide_it
+	_shown = not hide_it
+	if _post_game == null or not _post_game.in_summary():
+		visible = _shown
 	if not hide_it:
 		notice("HUD shown (%s hides it)" % Keybinds.label("spectate_hide_hud"), DarkRelay.UI_LINE)
 
@@ -796,7 +795,7 @@ func rewound() -> void:
 	if _post_game != null:
 		if _post_game.summary != null:
 			_scores.reparent(self, false)
-			show()
+			visible = _shown
 		_post_game.get_parent().queue_free()
 		_post_game = null
 		_final_rows = []

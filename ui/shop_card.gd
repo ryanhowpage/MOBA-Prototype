@@ -10,7 +10,7 @@ const SHAPE := 0.6
 
 var offer: ShopOffer
 ## A skin's picture, and the frame of every card.
-var _art := CardArt.new()
+var _art := CosmeticArt.new()
 var _frame := Control.new()
 var _price := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _on := false

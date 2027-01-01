@@ -8,7 +8,7 @@ signal picked
 
 var voyager: ChampionData
 var skin := ""
-var _art := CardArt.new()
+var _art := CosmeticArt.new()
 var _hover := false
 var _name := DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 var _state := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
