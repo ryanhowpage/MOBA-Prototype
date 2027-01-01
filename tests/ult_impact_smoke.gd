@@ -267,6 +267,13 @@ func _use_ultimate(id: String) -> void:
 		StackMarks.add(p, foe, 3, 3, 6.0)
 	if a.kind == "cone":
 		foe.global_position = p.global_position + Vector3(a.cast_range * 0.7, 0, 0)
+	# Ballast's crate bursts at his feet, Bulkhead's door opens close in front of
+	# him, and Breach carries them off: he starts far enough back to end in view.
+	if id in ["ballast", "bulkhead"]:
+		foe.global_position = p.global_position + Vector3(2.0, 0, 0)
+	elif id == "breach":
+		p.global_position.x = -9.0
+		foe.global_position.x = -6.0
 	await _frames(4)
 	p.cooldowns["R"] = 0.0
 	p.mana = p.max_mana
@@ -274,7 +281,10 @@ func _use_ultimate(id: String) -> void:
 	if p.is_charging():
 		await _frames(12)
 		p.release_charge(foe.global_position)
-	await _frames(105)
+	await _frames(40)
+	if id == "bulkhead":
+		p.cast("R", foe.global_position)
+	await _frames(65)
 	for n in get_children():
 		if n != _rig:
 			n.queue_free()
