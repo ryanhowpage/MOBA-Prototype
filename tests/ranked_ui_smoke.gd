@@ -208,11 +208,11 @@ func _check_draft() -> void:
 	get_tree().root.add_child(lobby)
 	await _frames(2)
 	lobby._refresh()
-	_check(not lobby._ready_btn.visible and not lobby._start_btn.visible and not lobby._spectate_btn.visible and lobby._waiting_count.text == "10 Of 10 Here" and not lobby._settings_row.visible and not lobby._comp_row.visible, "nothing to press while the ten arrive")
+	_check(not lobby._ready_btn.visible and not lobby._start_btn.visible and not lobby._spectate_btn.visible and lobby._lobby_panel.ready_count.text == "10 Of 10 Here" and not lobby._lobby_panel.settings_row.visible and not lobby._lobby_panel.comp_row.visible, "nothing to press while the ten arrive")
 	net.lobby.seats[0][0].peer = 0
 	lobby._refresh()
 	await _frames(2)
-	var vacant: Control = lobby._team_boxes[0].seats.get_child(0)
+	var vacant: Control = lobby._stage.teams[0].cards[0]
 	_check(vacant.mouse_default_cursor_shape != Control.CURSOR_POINTING_HAND and vacant.tooltip_text != "Move to this seat", "W28: a queue seat is assigned")
 	net.lobby.seats[0][0].peer = 1
 	net.spectating = true
@@ -227,8 +227,8 @@ func _check_draft() -> void:
 	await _shot("arriving")
 	net.lobby.phase = DedicatedServer.PHASE_DRAFT
 	lobby._on_draft(net.draft_state)
-	var card: Control = lobby._cards["res://data/hawser.tres"]
-	_check(card.tooltip_text.contains("a week after") and card.modulate.a < 1.0 and not lobby._reserve_line.visible, "a new Voyager is held back, and no pick reserve shows")
+	var tile: VoyagerTile = lobby._voyagers.by_path["res://data/hawser.tres"]
+	_check(tile.why.contains("a week after") and tile.gone == "Too New" and not lobby._stage.teams[0].caption.text.contains("Reserve"), "a new Voyager is held back, and no pick reserve shows")
 	await _shot("draft")
 	lobby._leave()
 	_check("45 seconds" in lobby.get_node("LeavePrompt").message, "W14: leaving a ranked draft explains the deadline")

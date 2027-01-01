@@ -89,9 +89,9 @@ func _run() -> void:
 	select._set_team_size(5)
 	await get_tree().process_frame
 	var toggles := select.find_children("*", "CheckBox", true, false).filter(func(b): return b.text == "Random Bot Voyagers")
-	_check(toggles.size() == 1 and toggles[0].button_pressed and select._bot_controls[1][0].champ.disabled, "random bots start selected and disable manual picks")
+	_check(toggles.size() == 1 and toggles[0].button_pressed and select._bot_controls[1][0].card.disabled, "random bots start selected and disable manual picks")
 	toggles[0].button_pressed = false
-	_check(not select.random_bots and not select._bot_controls[1][0].champ.disabled, "turning off random bots restores the picker")
+	_check(not select.random_bots and not select._bot_controls[1][0].card.disabled, "turning off random bots restores the picker")
 	Game.picked_random_bots = false
 	var rows: int = select._bot_controls[0].size() + select._bot_controls[1].size()
 	_check(rows == 10 and select._bot_controls[0][0] == null, "5v5 shows a bot picker for every slot but yours (%d)" % rows)
@@ -100,12 +100,11 @@ func _run() -> void:
 	var jungle_i := MatchSetup.LANE_CHOICES.keys().find(MatchSetup.LANE_JUNGLE)
 	lane_btn.select(jungle_i)
 	lane_btn.item_selected.emit(jungle_i)
-	var champ_btn: OptionButton = select._bot_controls[1][3]["champ"]
-	var oi := champions.find(outsider) + 1
-	champ_btn.select(oi)
-	champ_btn.item_selected.emit(oi)
+	var card: ArtCard = select._bot_controls[1][3]["card"]
+	card.pressed.emit()
+	select._voyagers.clicked.emit(outsider, false)
 	_check(select.bot_champions[1][3] == outsider and select.bot_lanes[1][3] == MatchSetup.LANE_JUNGLE, "picks land in bot_champions / bot_lanes")
-	_check(champ_btn.text.contains(outsider.display_name) and lane_btn.text.ends_with("Jungle"), "the bot's dropdowns show the pick and lane")
+	_check(card.title.text == outsider.display_name and card.lit and lane_btn.text.ends_with("Jungle"), "the bot's card shows the pick, and its list the lane")
 	select._set_team_size(3)
 	await get_tree().process_frame
 	_check(select._spire != null and select._bot_controls[1].is_empty(), "below 5v5 The Spire deals its own teams, without lane pickers")

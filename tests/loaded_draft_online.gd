@@ -96,7 +96,7 @@ func _captain(watch: bool) -> void:
 	_check(await _until(func() -> bool: return _net.lobby.get("phase") == DedicatedServer.PHASE_LOBBY and get_tree().current_scene is LobbyScreen, 60.0), "back in the lobby")
 	await _frames(5)
 	_check(_net.lobby.loaded.is_empty() and _net.lobby.map == "spire" and _net.lobby.team_size == 2 and _net.lobby.comp.team_names == ["", "", ""], "which is a normal one again")
-	_press("Back To The Draft  (Esc)")
+	_press("Back To The Draft")
 	await _until(func() -> bool: return CaptainDrafts.current != null, 20.0)
 	await _frames(3)
 	_check(CaptainDrafts.current != null and CaptainDrafts.current.state.phase == "next" and _says("Alpha Pilot Won Game 1"), "the draft opens again with the result")
@@ -154,7 +154,8 @@ func _press(text: String) -> void:
 
 
 func _says(text: String) -> bool:
-	return get_tree().root.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text.contains(text))
+	var words := get_tree().root.find_children("*", "Label", true, false) + get_tree().root.find_children("*", "RichTextLabel", true, false)
+	return words.any(func(l: Control) -> bool: return l.is_visible_in_tree() and l.text.contains(text))
 
 
 func _frames(n: int) -> void:

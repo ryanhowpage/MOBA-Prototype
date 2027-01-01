@@ -81,7 +81,7 @@ func _run() -> void:
 	var bounds := get_viewport().get_visible_rect()
 	_check(bounds.encloses(lobby._lock_btn.get_global_rect()), "draft: Lock In is inside the window (%s)" % lobby._lock_btn.get_global_rect())
 	_check(bounds.encloses(lobby._spell_picker.get_global_rect()), "draft: the spells are inside the window")
-	_check(bounds.encloses(lobby._team_boxes[1].panel.get_global_rect()), "draft: the red team is inside the window (%s)" % lobby._team_boxes[1].panel.get_global_rect())
+	_check(bounds.encloses(lobby._stage.teams[1].get_global_rect()), "draft: the red team is inside the window (%s)" % lobby._stage.teams[1].get_global_rect())
 	net.lobby.phase = DedicatedServer.PHASE_LOBBY
 	lobby._refresh()
 	await _shot("lobby_seats.png")
@@ -95,7 +95,7 @@ func _run() -> void:
 	net.lobby.seats[1][1].ready = false
 	lobby._refresh()
 	await _shot("lobby_loaded.png")
-	_check(bounds.encloses(lobby._remove_draft.get_global_rect()) and bounds.encloses(lobby._team_boxes[1].panel.get_global_rect()), "loaded draft: Remove Draft and both teams are inside the window")
+	_check(bounds.encloses(lobby._lobby_panel.remove_draft.get_global_rect()) and bounds.encloses(lobby._stage.teams[1].get_global_rect()), "loaded draft: Remove Draft and both teams are inside the window")
 	for row in net.lobby.seats:
 		for seat in row:
 			seat.merge({"peer": 0, "ready": false, "name": ""}, true)

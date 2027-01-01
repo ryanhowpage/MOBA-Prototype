@@ -103,16 +103,14 @@ func _run() -> void:
 	_check(drafting, "the online pick grid enters the draft")
 	if drafting:
 		var path := "res://data/flashpoint.tres"
-		lobby._focus_card(path)
-		_check(lobby._selected == path, "focusing a draft card selects it")
-		lobby._hover = path
+		lobby._choose(path)
+		_check(lobby._selected == path, "clicking a draft tile selects it")
 		lobby._filter.search.text = "no matching voyager"
 		lobby._filter.search.text_changed.emit(lobby._filter.search.text)
-		lobby._update_hover()
-		_check(lobby._filter.empty.visible and lobby._selected == "" and lobby._hover == "", "an empty filter clears draft selection and hover")
+		_check(lobby._filter.empty.visible and lobby._selected != "", "an empty filter says so and keeps your Voyager")
 		lobby._filter.search.text = "fLaShPoInT"
 		lobby._filter.search.text_changed.emit(lobby._filter.search.text)
-		_check(lobby._cards[path].visible and not lobby._filter.empty.visible, "online draft search restores the matching card")
+		_check(lobby._voyagers.by_path[path].visible and not lobby._filter.empty.visible, "online draft search restores the matching card")
 	var in_match: bool = await _until(func() -> bool: return get_tree().current_scene is ClientWorld, 90.0)
 	_check(in_match, "after the draft the online match opens")
 	if in_match:
@@ -131,7 +129,7 @@ func _run() -> void:
 
 	menu = get_tree().current_scene
 	if menu is MainMenu:
-		# The empty-grid assertion below exercises Relay Prime; Spire opens a separate offer pool.
+		# The grid assertions below exercise Relay Prime; Spire opens a separate offer pool.
 		menu._select_single_map(MatchSetup.MAP_PRIME)
 		menu._on_single_player()
 		var offline: bool = await _until(func() -> bool:
@@ -143,10 +141,10 @@ func _run() -> void:
 				if child is ChampionSelect:
 					var pick: ChampionSelect = child
 					pick._filter.search.text = "sH"
-					pick._filter._choose("Melee")
+					pick._filter._toggle("Melee")
 					var shown := []
-					for i in pick._cards.size():
-						if pick._cards[i].visible:
+					for i in pick._voyagers.tiles.size():
+						if pick._voyagers.tiles[i].visible:
 							var d: ChampionData = pick._champions[i]
 							shown.append(d.display_name)
 							_check(d.attack_range < 3.0 and d.display_name.containsn("sh"), "combined filters match " + d.display_name)
@@ -155,12 +153,14 @@ func _run() -> void:
 					dual.display_name = "Test"
 					dual.secondary_class = "Warden"
 					pick._filter.search.clear()
-					pick._filter._choose("Warden")
+					pick._filter.clear()
+					pick._filter._toggle("Warden")
 					_check(pick._filter.matches(dual), "category includes a secondary class")
-					pick._filter._choose("Melee")
+					pick._filter.clear()
+					pick._filter._toggle("Melee")
 					var visible_indices := []
-					for i in pick._cards.size():
-						if pick._cards[i].visible:
+					for i in pick._voyagers.tiles.size():
+						if pick._voyagers.tiles[i].visible:
 							visible_indices.append(i)
 					var next: int = visible_indices[(visible_indices.find(pick._selected) + 1) % visible_indices.size()]
 					var right := InputEventKey.new()
@@ -170,7 +170,7 @@ func _run() -> void:
 					_check(pick._selected == next, "right arrow steps to the next visible Voyager")
 					pick._filter.search.text = "no matching voyager"
 					pick._filter.search.text_changed.emit(pick._filter.search.text)
-					_check(pick._filter.empty.visible and pick._start.disabled, "empty offline search disables start")
+					_check(pick._filter.empty.visible and not pick._start.disabled, "an empty offline search keeps your Voyager")
 	_finish()
 
 

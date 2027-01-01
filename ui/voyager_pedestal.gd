@@ -3,9 +3,8 @@ extends TextureRect
 ## A small 3D stage for Voyager select: the picked Voyager stands on a lit
 ## hexagonal pedestal in its idle animation, turning a little from side to
 ## side, with a light column in its class color behind it. A new pick arrives
-## with a ring pulse and a cast flourish. Shared by offline select, the online
-## draft and The Spire through the selected-Voyager strip
-## (ui/voyager_select_detail.gd).
+## with a ring pulse and a cast flourish. Shown in the Collection's Voyager pages
+## (ui/champion_browser.gd).
 ##
 ## The stage renders into its own SubViewport at the control's real on-screen
 ## pixel size (Voyager select scales its whole layer to the window), so the

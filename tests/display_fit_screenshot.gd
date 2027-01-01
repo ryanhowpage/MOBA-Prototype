@@ -152,17 +152,17 @@ func _run() -> void:
 		_finish()
 		return
 	var sel: ChampionSelect = _find(get_tree().root, "ChampionSelect")
-	var scroll: ScrollContainer = sel._grid_scroll
-	var grid: GridContainer = sel._grid
+	var scroll: ScrollContainer = sel._voyagers.scroll
+	var grid: GridContainer = sel._voyagers.grid
 	var start: Button = null
 	for b in sel.find_children("*", "Button", true, false):
-		if b.text.begins_with("Start Match"):
+		if b.text.begins_with("Start Match") or b == sel._start:
 			start = b
 	_check(scroll != null and grid != null and start != null, "Voyager select has its scroll area, card grid and Start button")
 	if scroll == null or grid == null or start == null:
 		_finish()
 		return
-	# Keep the mouse off the cards so no hover card covers the screenshots.
+	# Keep the mouse off the cards so no tooltip covers the screenshots.
 	get_viewport().warp_mouse(Vector2(4, 4))
 	for size in SIZES:
 		await _set_window(size)

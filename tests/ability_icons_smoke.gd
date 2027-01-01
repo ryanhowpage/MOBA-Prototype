@@ -79,12 +79,11 @@ func _run() -> void:
 	_check(br._tiles[0].art() == AbilityIcons.portrait(d0) and br._splash.texture == AbilityIcons.splash(d0), "browser tile and page show %s's portrait and splash art" % d0.display_name)
 	br.queue_free()
 
-	var card := ChampionHoverCard.new()
-	add_child(card)
-	card.show_for(champs[1], Rect2(10, 10, 50, 50))
-	await _frames(2)
-	_check(card._keys.find_children("*", "TextureRect", true, false).size() == card._entries().size(), "hover card shows one icon per ability for %s" % champs[1].display_name)
-	card.queue_free()
+	var info := VoyagerInfo.new()
+	add_child(info)
+	info.show_voyager(champs[1])
+	_check(info._rows.size() >= 5 and info._rows.all(func(row): return row.icon != null), "Voyager select shows one icon per ability for %s" % champs[1].display_name)
+	info.queue_free()
 
 	# 3. HUD.
 	Game.picked_champion = champs[0]

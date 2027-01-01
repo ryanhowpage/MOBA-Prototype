@@ -10,6 +10,10 @@ const int READS = 8;
 // How many screen pixels the reads reach to each side.
 const float REACH = 1.5;
 
+// A picture of something that is gone: how gray it is, and how bright it stays.
+uniform float gray = 0.0;
+uniform float bright = 1.0;
+
 varying vec4 tint;
 
 float weight(float x) {
@@ -38,5 +42,7 @@ void fragment() {
 			total += w;
 		}
 	}
-	COLOR = tint * clamp(sum / total, 0.0, 1.0);
+	sum = clamp(sum / total, 0.0, 1.0);
+	sum.rgb = mix(sum.rgb, vec3(dot(sum.rgb, vec3(0.2126, 0.7152, 0.0722))), gray) * bright;
+	COLOR = tint * sum;
 }

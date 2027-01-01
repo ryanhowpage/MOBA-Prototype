@@ -85,7 +85,7 @@ func _run() -> void:
 		var select := _find_select(get_tree().root)
 		if map_id == MatchSetup.MAP_SPIRE:
 			_check(select._spire != null and select._spire_panel._choices.get_child_count() == 3
-					and not select._grid_scroll.visible and not select._filter.visible and not select._start.visible
+					and not select._voyagers.visible and not select._filter.is_visible_in_tree() and select._start.text.begins_with("Lock In ")
 					and select._mode_pick.is_visible_in_tree() and not select._mode_pick.disabled,
 					"The Spire opens directly on three offers with an active mode picker")
 		await get_tree().process_frame
@@ -132,12 +132,12 @@ func _run() -> void:
 				await get_tree().process_frame
 				_check(select._team_size == 5 and select._map_id() == MatchSetup.MAP_PRIME and not select._is_spire_mode()
 					and select._mode_pick.selected == prime_five, "5v5 · Relay Prime switches back to Relay Prime")
-				_check(select._spire == null and select._grid_scroll.visible and select._filter.visible
+				_check(select._spire == null and select._voyagers.visible and select._filter.visible
 						and select._start.visible and select._random_box.visible, "Prime restores the normal select")
 				select._mode_pick.item_selected.emit(spire_five)
-				_check(select._spire != null and not select._grid_scroll.visible, "Returning to Spire opens the pool")
+				_check(select._spire != null and not select._voyagers.visible, "Returning to Spire opens the pool")
 				select._back.pressed.emit()
-				_check(not select._grid_scroll.visible, "Back never reveals the normal grid")
+				_check(not select._voyagers.visible, "Back never reveals the normal grid")
 				var returned := await _until(func() -> bool: return get_tree().current_scene is MainMenu, 5.0)
 				_check(returned, "Back from the pool returns to the main menu")
 	_finish()

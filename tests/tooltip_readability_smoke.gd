@@ -142,13 +142,16 @@ func _wave_one_talents() -> void:
 
 
 func _sharkbite_card() -> void:
-	var card := ChampionHoverCard.new()
-	card._data = preload("res://data/sharkbite.tres")
-	for base in card._data.abilities:
-		var jarvis: AbilityData = base.form_variant
-		_check(card._key_of(base) == base.key and card._key_of(jarvis) == "Jarvis " + base.key, "Hover card distinguishes " + base.key + " in both forms")
-		_check("Mana" not in AbilityText.cost_text(base) and "Mana" not in AbilityText.cost_text(jarvis), "Both Sharkbite forms omit mana")
-	card.free()
+	var info := VoyagerInfo.new()
+	add_child(info)
+	var data: ChampionData = preload("res://data/sharkbite.tres")
+	info.show_voyager(data)
+	for i in data.abilities.size():
+		var base: AbilityData = data.abilities[i]
+		var tip: String = info._rows[i + 1].tooltip_text
+		_check(base.display_name in tip and base.form_variant.display_name in tip, "Voyager select tells " + base.key + " in both forms")
+		_check("Mana" not in AbilityText.cost_text(base) and "Mana" not in AbilityText.cost_text(base.form_variant), "Both Sharkbite forms omit mana")
+	info.free()
 
 
 func _passive_amounts() -> void:
@@ -196,12 +199,14 @@ func _dseat() -> Dictionary:
 	return {"pick": "", "hover": "", "spells": [], "human": true, "name": "x"}
 
 
+class TestLobby extends LobbyScreen:
+	func _boot() -> void:
+		pass
+
+
 func _turn_banner() -> void:
-	var lobby: LobbyScreen = load("res://ui/lobby_screen.gd").new()
-	lobby._champions = ChampionSelect.find_champions()
-	for c in lobby._champions:
-		lobby._by_path[c.resource_path] = c
-	lobby._build()
+	var lobby := TestLobby.new()
+	add_child(lobby)
 	var net := DedicatedServer.new()
 	net.lobby = {"phase": DedicatedServer.PHASE_DRAFT, "map": MatchSetup.MAP_PRIME, "team_size": 2,
 		"team_count": 2, "seats": [[_seat("Me", 1), _seat("Mate", 3)], [_seat("Them", 2), _seat("Bot", 0)]], "you": 1, "leader": 1, "team": 0, "seat": 0}
@@ -212,38 +217,37 @@ func _turn_banner() -> void:
 	lobby.net = net
 	lobby._time_left = 20.0
 	lobby._refresh()
-	var label: Label = lobby._turn_label
-	_check(lobby._turn_banner.visible and label.text.begins_with("RED TEAM IS BANNING"), "tournament ban: the banner names the banning team (%s)" % label.text)
-	_check(label.text.contains("20 s"), "the banner shows the timer")
-	_check(lobby._bans.text.contains("Banning Now"), "the bans line marks the banning team")
-	var red_box: Dictionary = lobby._team_boxes[1]
-	_check((red_box.panel.get_theme_stylebox("panel") as StyleBoxFlat).border_width_top >= 2, "the banning team's column is lit")
+	var label := lobby._stage.turn
+	_check(label.text == "Red Team Is Banning", "tournament ban: the line names the banning team (%s)" % label.text)
+	_check(lobby._stage.clock.text == "0:20", "the clock shows the time left (%s)" % lobby._stage.clock.text)
+	var red := lobby._stage.teams[1].cards
+	_check(red[0].lit and red[0].tag == "Banning" and not red[1].lit, "the banning player's card is lit")
 	st.banning_team = Game.TEAM_BLUE
 	st.active = [[0, 0, 0]]
 	lobby._refresh()
-	_check(label.text.begins_with("YOUR TURN TO BAN") and lobby._turn_mine, "our ban turn says so and pulses (%s)" % label.text)
+	_check(label.text == "Your Turn To Ban" and lobby._stage.teams[0].cards[0].lit, "our ban turn says so and lights our card (%s)" % label.text)
 	# Standard draft: teams ban at once, other teams' bans are hidden.
 	st.tournament = false
 	st.banning_team = -1
 	st.active = [[0, 0, 0]]
 	net.lobby.seat = 1
 	lobby._refresh()
-	_check(label.text.begins_with("YOUR TEAM IS BANNING"), "standard ban, a teammate banning: your team is banning (%s)" % label.text)
+	_check(label.text.begins_with("Your Team Is Banning"), "standard ban, a teammate banning: your team is banning (%s)" % label.text)
 	st.active = []
 	lobby._refresh()
-	_check(label.text.begins_with("BAN PHASE"), "standard ban, our bans done: all teams ban at once (%s)" % label.text)
+	_check(label.text.begins_with("All Teams Ban At Once"), "standard ban, our bans done: all teams ban at once (%s)" % label.text)
 	net.lobby.seat = 0
 	st.phase = Draft.PHASE_PICK
 	st.picking_team = Game.TEAM_BLUE
 	st.active = [[0, 0, -1]]
 	lobby._refresh()
-	_check(label.text.begins_with("YOUR TURN TO PICK"), "our pick turn (%s)" % label.text)
+	_check(label.text.begins_with("Your Turn To Pick"), "our pick turn (%s)" % label.text)
 	st.picking_team = Game.TEAM_RED
 	st.active = [[1, 0, -1]]
 	lobby._refresh()
-	_check(label.text.begins_with("RED TEAM IS PICKING"), "the other team picking (%s)" % label.text)
+	_check(label.text.begins_with("Red Team Is Picking"), "the other team picking (%s)" % label.text)
 	net.lobby.phase = DedicatedServer.PHASE_LOBBY
 	lobby._refresh()
-	_check(not lobby._turn_banner.visible, "no banner in the lobby")
+	_check(label.text == "Waiting For Players" and not lobby._stage.clock.visible, "no turn and no clock in the lobby")
 	lobby.free()
 	net.free()

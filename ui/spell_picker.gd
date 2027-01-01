@@ -1,20 +1,16 @@
 class_name SpellPicker
-extends VBoxContainer
+extends HBoxContainer
 ## Your two utility spells (D and F) on champion select and in the online
-## draft: one dropdown per key, each listing every spell in the pool with its
-## icon and name. Picking the spell that is already on the other key swaps
-## them. The pair suggested for the picked champion's class (the bots'
+## draft: one icon and name per key (ui/loadout_face.gd), each opening a list of
+## every spell in the pool. Picking the spell that is already on the other key
+## swaps them. The pair suggested for the picked champion's class (the bots'
 ## default) is marked in the lists.
 ## Read-only: it reports the pick through `changed`.
 
 signal changed(ids: Array)
 
-const COL_DIM := Color(0.72, 0.74, 0.8)
-## Icon size inside the dropdowns and their lists.
-const ICON := 24
-
-## Width of each key's dropdown.
-var button_width := 190.0
+## The dim line under each name: "%s" is the key.
+var line := "Spell %s"
 ## The two spell ids, D then F.
 var ids: Array = []
 ## Class whose bot pair is suggested.
@@ -22,37 +18,30 @@ var champion_class := ""
 
 ## One OptionButton per key (D, F); item i is Spells.all()[i].
 var _slot_picks: Array = []
+var _faces: Array[LoadoutFace] = []
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 4)
-	alignment = BoxContainer.ALIGNMENT_CENTER
+	add_theme_constant_override("separation", 20)
 	if ids.is_empty():
 		ids = Spells.default_ids(champion_class)
-	var top := HBoxContainer.new()
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.add_theme_constant_override("separation", 6)
-	add_child(top)
 	for i in Spells.KEYS.size():
-		var key := DarkRelay.label(Spells.KEYS[i], 15, COL_DIM)
-		top.add_child(key)
 		var pick := OptionButton.new()
-		pick.focus_mode = Control.FOCUS_NONE
-		pick.fit_to_longest_item = false
-		pick.custom_minimum_size = Vector2(button_width, 0)
-		pick.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
-		pick.add_theme_constant_override("icon_max_width", ICON)
-		pick.get_popup().add_theme_constant_override("icon_max_width", ICON)
-		pick.get_popup().add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
+		_faces.append(LoadoutFace.on(pick))
 		for s in Spells.all():
 			pick.add_icon_item(AbilityIcons.spell(s), s.display_name)
 			var at := pick.item_count - 1
 			pick.set_item_metadata(at, s.id)
 			pick.get_popup().set_item_tooltip(at, Spells.describe(s))
 		pick.item_selected.connect(_on_pick.bind(i))
-		top.add_child(pick)
+		add_child(pick)
 		_slot_picks.append(pick)
 	_refresh()
+
+
+## The faces, D then F, to size them (ui/voyager_select_stage.gd).
+func faces() -> Array[LoadoutFace]:
+	return _faces
 
 
 ## Shows `new_ids` (from the game or the server) without reporting a change.
@@ -105,12 +94,13 @@ func _refresh() -> void:
 			pick.set_item_text(j, s.display_name + ("  (Suggested)" if suggested.has(s.id) else ""))
 		var cur := Spells.by_id(ids[i]) if i < ids.size() else null
 		pick.select(all.find(cur) if cur != null else -1)
-		# The closed dropdown shows just the name, in the spell's color.
 		if cur != null:
 			pick.text = cur.display_name
-		var col: Color = cur.color if cur != null else COL_DIM
-		pick.add_theme_color_override("font_color", col)
-		pick.add_theme_color_override("font_hover_color", col.lightened(0.2))
-		pick.add_theme_color_override("font_pressed_color", col.lightened(0.2))
-		pick.add_theme_color_override("font_focus_color", col)
+		_faces[i].show_choice(AbilityIcons.spell(cur), cur.display_name if cur != null else "None", line % Spells.KEYS[i])
 		pick.tooltip_text = "%s: %s" % [Spells.KEYS[i], Spells.describe(cur) if cur != null else "?"]
+
+
+## Redraws the line under each name after `line` changed.
+func relabel(words: String) -> void:
+	line = words
+	_refresh()

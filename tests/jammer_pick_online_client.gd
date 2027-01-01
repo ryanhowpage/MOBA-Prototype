@@ -39,7 +39,7 @@ func run() -> void:
 	if not await wait_for(func(): return not jam.call().is_empty(), 120.0):
 		return fail("the draft never reached the Jammer pick")
 	await get_tree().process_frame
-	if not lobby._jammer.visible or lobby._scroll.visible:
+	if not lobby._jammer.visible or lobby._voyagers.visible:
 		return fail("the Jammer panel doesn't replace the grid")
 	if lobby._jammer.role != JammerPickPanel.Role.CAPTAIN:
 		return fail("the only human isn't the captain (captain seat %s, ours %s)" % [jam.call().get("captain_seat"), net.lobby.get("seat")])

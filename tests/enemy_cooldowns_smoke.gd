@@ -133,15 +133,6 @@ func _run() -> void:
 	select._enemy_cd_box.button_pressed = true
 	_check(select.show_enemy_cooldowns, "checking it turns the option on")
 	select.queue_free()
-	var online := ChampionSelect.new()
-	online.setup = load("res://data/match_setup.tres")
-	online.online = true
-	online.lobby = {"team_size": 1}
-	add_child(online)
-	await _frames(2)
-	online._set_team_size(1)
-	_check(not online._enemy_cd_box.visible, "online: the checkbox is hidden even at 1v1")
-	online.queue_free()
 	# The choice reaches the match through Main._on_champion_confirmed.
 	Game.picked_champion = null
 	Game.picked_team_size = 1
@@ -158,13 +149,15 @@ func _run() -> void:
 		var buttons := sel._spire_panel._choices.get_children()
 		_check(buttons.size() == personal.size(), "Spire shows one card per offered Voyager")
 		for j in mini(buttons.size(), personal.size()):
-			var card := buttons[j] as Button
-			var art: Array = card.find_children("*", "TextureRect", true, false)
-			_check(not art.is_empty() and art[0].texture == AbilityIcons.splash(personal[j]) and art[0].custom_minimum_size.x >= 80,
+			var card := buttons[j] as ArtCard
+			_check(card.art.picture == AbilityIcons.splash(personal[j]) and card.size.x >= 80,
 					"Spire card shows the offered Voyager's large portrait")
 		(buttons[0] as Button).pressed.emit()
 		await _frames(3)
-		sel._spire_panel.chosen.emit(pick.resource_path)
+		sel._spire_panel.lock()  # Your own three, then the team's pool.
+		await _frames(3)
+		_check(sel._spire_panel.choice == pick.resource_path, "the team pool opens on your own pick")
+		sel._spire_panel.lock()
 	await _frames(5)
 	_check(Game.picked_enemy_cooldowns and Game.show_enemy_cooldowns, "the checked box turns it on for the 1v1 match")
 

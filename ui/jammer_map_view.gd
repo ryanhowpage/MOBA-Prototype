@@ -19,7 +19,6 @@ const RIVER := Color("2F5A86")
 const LANE := Color("8D8470")
 const CAMP := Color("C9A23A")
 const SHADE := Color(DarkRelay.VOID, 0.72)
-const GOLD := DarkRelay.WARN
 
 ## Blue-side spot positions (x, z); red's are turned half a turn.
 var spots := PackedVector2Array()
@@ -28,8 +27,8 @@ var ring_radius := 6.0
 var clickable_team := -1
 ## Teams whose rings are drawn; the other halves are shaded.
 var shown_teams: Array = [0]
-## Gold highlight for the player's own pick (players); spectators see team colors.
-var gold_pick := true
+## Cyan highlight for the player's own pick (players); spectators see team colors.
+var own_pick := true
 ## Per team: chosen spot, hovered spot, pinged spot (-1 = none).
 var picks := [-1, -1]
 var hovers := [-1, -1]
@@ -177,7 +176,7 @@ func _draw() -> void:
 				else PackedVector2Array([Vector2(-big, -big), Vector2(big, -big), Vector2(big, big)])
 			for part in Geometry2D.intersect_polygons(_deck, tri):
 				draw_colored_polygon(_view_poly(part), SHADE)
-	var font := ThemeDB.fallback_font
+	var font := DarkRelay.ui_font(600)
 	var label_at := [Vector2(-h * 0.52, h * 0.62), Vector2(h * 0.52, -h * 0.58)]
 	for t in 2:
 		var text: String = half_labels[t]
@@ -189,35 +188,32 @@ func _draw() -> void:
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		if shown_teams.has(t):
 			for i in spots.size():
-				_draw_ring(t, i, s, font)
+				_draw_ring(t, i, s)
 
 
-func _draw_ring(team: int, i: int, s: float, font: Font) -> void:
+func _draw_ring(team: int, i: int, s: float) -> void:
 	var c := to_view(spot_world(team, i))
 	var base: Color = Game.team_color(team)
 	var chosen: bool = picks[team] == i
 	var lit: bool = not chosen and (hovers[team] == i or pings[team] == i or (team == clickable_team and _hover == i))
-	var col := (GOLD if gold_pick else base) if chosen else base
-	var r := ring_radius * s
-	if chosen or lit:
-		draw_circle(c, r, Color(col, 0.28 if chosen else 0.16))
-	var faded := not chosen and not lit and not gold_pick
-	var ring_col := Color(col, 0.55) if faded else col
-	var width := (1.4 if chosen else (1.2 if lit else 0.8)) * s * 0.5 + 1.0
+	var edge := base
+	if chosen and own_pick:
+		edge = DarkRelay.UI_LINE
+	elif lit:
+		edge = Color("BFEBFF")
+	# The ring the enemy has to stand in, then the numbered spot.
+	draw_circle(c, ring_radius * s, Color(edge, 0.20 if chosen or lit else 0.08))
+	var r := minf(size.x, size.y) * (0.047 if chosen else 0.039)
 	if chosen:
-		draw_arc(c, r, 0.0, TAU, 48, ring_col, width, true)
-	else:
-		var dashes := 16
-		for d in dashes:
-			var a0 := TAU * d / dashes
-			draw_arc(c, r, a0, a0 + TAU / dashes * 0.62, 6, ring_col, width, true)
-	var inner := 3.2 * s
-	draw_circle(c, inner, col if chosen else GROUND)
-	draw_arc(c, inner, 0.0, TAU, 24, col, maxf(1.0, 0.35 * s), true)
-	var fs := int(clampf(4.4 * s, 10.0, 18.0))
+		for glow in 4:
+			draw_circle(c, r + 3.0 * (glow + 1), Color(edge, 0.10))
+	draw_circle(c, r, Color("123B52") if chosen else base.darkened(0.68))
+	draw_arc(c, r - 1.5, 0.0, TAU, 40, edge, 3.0, true)
+	var fs := int(clampf(r * 0.92, 11.0, 24.0))
 	var num := str(i + 1)
-	var sz := font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	draw_string(font, c + Vector2(-sz.x * 0.5, fs * 0.36), num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GROUND if chosen else col)
+	var bold := DarkRelay.display_font(true)
+	var wide := bold.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(bold, c + Vector2(-wide * 0.5, fs * 0.36), num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE if chosen else base.lerp(Color.WHITE, 0.72))
 
 
 func _view_poly(poly: PackedVector2Array) -> PackedVector2Array:

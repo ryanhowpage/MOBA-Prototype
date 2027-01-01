@@ -192,9 +192,9 @@ func _selects() -> void:
 		await _frames(4)
 		var full: bool = n in [4, 0]
 		var name := "match %d" % n if n > 0 else "no plan"
-		_check(select._cards.size() == ChampionSelect.find_champions().size() and select._champions[select._selected].display_name == "Vesper", name + ": every Voyager, the last one picked")
+		_check(select._voyagers.tiles.size() == ChampionSelect.find_champions().size() and select._champions[select._selected].display_name == "Vesper", name + ": every Voyager, the last one picked")
 		_check(select._spell_picker.visible == (n != 2) and select._relic_row.visible == (n != 2) and select._jammer_applies() == (n != 2), name + ": spells, relics and the Jammer")
-		_check(select._reactor_tile.visible == full and select._board.allies.visible == full and select._board.opponents.visible == full and select._mode_pick.is_visible_in_tree() == full, name + ": Reactor, bot seats and modes")
+		_check(select._reactor_tile.visible == full and (select._bot_controls[0].size() == 5) == full and select._stage.teams[1].visible == full and select._mode_pick.opens == full, name + ": Reactor, bot seats and modes")
 		_check((select._all_options != null) == not full, name + ": Show All Options")
 		select.queue_free()
 		await _frames()
