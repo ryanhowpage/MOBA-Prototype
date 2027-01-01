@@ -15,6 +15,9 @@ extends Unit
 ## gold, XP or kill. Online clients build it as unit kind "decoy" (see
 ## DedicatedServer._describe and ClientWorld._make_unit).
 
+## Every decoy in the match (the server looks for the ice on them).
+const GROUP := &"decoys"
+
 ## The Voyager this copies.
 var source = null
 ## The copied Voyager's data (its model, name and stats).
@@ -71,6 +74,7 @@ static func draw_attacks(src, decoy) -> void:
 
 func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	source = src
+	add_to_group(GROUP)
 	data = src.data
 	# The copy wears the same skin, or it would give itself away.
 	set_meta("skin", VoyagerSkins.worn(src))
@@ -300,6 +304,14 @@ static func build_copy_plate(unit: Unit, copied: ChampionData, label: String, le
 	plate.text = "%s  Lv %d" % [label, level]
 	unit.set_meta("plate", plate)
 	unit.add_to_group(Champion.COPIES)
+	# A Voyager that was just hurt still has the lost health on its bar: without
+	# it the copy next to them would stand out.
+	for c in Game.voyagers:
+		if c.team == unit.team and c.data == copied and c._bar_drain != null and unit._bar_drain != null \
+				and c.alive and Engine.get_process_frames() - c._drain_frame <= 2:
+			unit._bar_drain.copy_from(c._bar_drain)
+			unit._drain_frame = Engine.get_process_frames()
+			break
 	if share < 0.0:
 		return
 	var root := Node3D.new()

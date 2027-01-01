@@ -29,6 +29,8 @@ var _panel: ChampionPanel
 var _range_preview: AbilityRangePreview = null
 var _minimap: Minimap
 var _feed: KillFeed
+## Multikills and team wipes, over the feed (see _place_feed).
+var _kill_banner := KillBanner.new()
 var _bond_banner := Label.new()
 var _bond_timer := Timer.new()
 ## The utility quest item the player held last frame (to announce its reward).
@@ -224,6 +226,11 @@ func _ready() -> void:
 	add_child(KillFlash.new())
 	_feed = KillFeed.new()
 	add_child(_feed)
+	add_child(_kill_banner)
+	_kill_banner.changed.connect(_place_feed)
+	_kill_banner.unplaced.connect(func(text: String, team: int) -> void:
+		_place_feed()
+		_feed.add_line(text, Game.team_color(team).lightened(0.2), true))
 	_place_feed()
 	_connect_team_systems()
 	# Objective respawn timers, top left (above the 5v5 team buff strip).
@@ -790,7 +797,7 @@ func _feed_half_width(screen: Vector2) -> float:
 ## get narrower; on a window too narrow even for that they drop back to the
 ## middle of the screen, under the controls box, as before.
 func _place_feed() -> void:
-	if _feed == null or _placing_relic:
+	if _feed == null or _placing_relic or not is_inside_tree():
 		return
 	var screen := get_viewport().get_visible_rect().size
 	_bond_banner.scale = Vector2.ONE
@@ -813,6 +820,7 @@ func _place_feed() -> void:
 		if compact and (_help_expanded or normal.position.y < TopBar.bar_size().y + 34.0 \
 				or normal.intersects(_objectives.get_rect()) or normal.end.y > _announcement_limit(screen) \
 				or (_buffs != null and _buffs.visible and normal.intersects(_buffs.get_rect()))):
+			_kill_banner.place(0.0, 0.0, 0.0)
 			_place_respawn_stack(screen)
 			return
 		keep_center = compact
@@ -824,6 +832,7 @@ func _place_feed() -> void:
 		_sync_help_box()
 	if _help_scroll.visible and _help_expanded and get_window().content_scale_factor > 1.0 \
 			and screen.x - 16.0 - HELP_WIDTH - 8.0 < screen.x * 0.5 + FEED_MIN_WIDTH * 0.5:
+		_kill_banner.place(0.0, 0.0, 0.0)
 		_place_controls_above_feed(screen)
 		return
 	_feed.scale = Vector2.ONE
@@ -844,10 +853,19 @@ func _place_feed() -> void:
 			if room >= FEED_MIN_WIDTH / 2.0:
 				half_width = room
 			else:
+				high = false
 				center_y = screen.y / 2.0
 	var top_limit := TopBar.bar_size().y + 8.0
 	if is_instance_valid(top_card) and top_card.is_visible_in_tree():
 		top_limit = maxf(top_limit, top_card.get_rect().end.y + 8.0)
+	# A kill banner takes the top of the feed's own room, never more than that.
+	var banner_h := _kill_banner.place(screen.x / 2.0, top_limit, 2.0 * half_width if high and not keep_center else 0.0)
+	if banner_h > 0.0:
+		top_limit += banner_h + 6.0
+		half_height -= (banner_h + 6.0) / 2.0
+		# On a low window the fight is close: two announcements at most.
+		if screen.y < 900.0:
+			half_height = minf(half_height, (2.0 * KillFeed.FONT_SIZE * 1.4 + KillFeed.SEPARATION) / 2.0 + 3.0)
 	center_y = maxf(center_y, top_limit + half_height)
 	var top := center_y - half_height
 	var bottom := center_y + half_height

@@ -1047,6 +1047,7 @@ varying float inner;
 #AA
 #FOG
 #FOLD
+#PART
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1064,7 +1065,7 @@ void fragment() {
 	vec3 col = mix(slat_col * 0.35, slat_col, slat);
 	float t = TIME * 0.12;
 	float n = noise(p * 0.55 + vec2(t, -t * 0.6)) * 0.6 + noise(p * 1.7 - vec2(t * 0.8, t)) * 0.4;
-	col = mix(col, steam_col, (0.1 + 0.4 * smoothstep(0.35, 0.75, n)) * smoothstep(0.08, 0.45, inner));
+	col = mix(col, steam_col, (0.1 + 0.4 * smoothstep(0.35, 0.75, n)) * smoothstep(0.08, 0.45, inner) * (1.0 - 0.9 * brush_part(p).z));
 	col = mix(col, frame_col, frame);
 	col = mix(col, edge_col, line * 0.75);
 	float fog = fog_amount(p);
@@ -1091,6 +1092,7 @@ varying float inner;
 varying float layer;
 #NOISE
 #FOG
+#PART
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1100,13 +1102,17 @@ void vertex() {
 
 void fragment() {
 	// Puffs that roll outward and up, a different set on every layer.
-	vec2 p = world_pos.xz * 0.95 + layer * vec2(3.7, 5.1);
+	vec3 part = brush_part(world_pos.xz);
+	vec2 p = (world_pos.xz - part.xy * 0.6) * 0.95 + layer * vec2(3.7, 5.1);
 	float t = TIME * 0.22;
 	float n = noise(p + vec2(t, -t * 0.6)) * 0.62 + noise(p * 2.3 - vec2(t * 0.7, t)) * 0.38;
 	float puff = smoothstep(0.36 + layer * 0.12, 0.66, n);
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(cloud_col * (0.7 + 0.25 * layer), edge_col, puff * (0.25 + 0.5 * layer));
-	ALPHA = smoothstep(0.04 + layer * 0.12, 0.42 + layer * 0.2, inner) * (0.05 + 0.5 * puff) * (1.0 - fog * 0.6);
+	ALPHA = smoothstep(0.04 + layer * 0.12, 0.42 + layer * 0.2, inner) * (0.05 + 0.5 * puff) * (1.0 - 0.9 * part.z) * (1.0 - fog * 0.6);
+	// What is pushed aside banks up round the opening.
+	float bank = part.z * (1.0 - part.z) * 4.0;
+	ALPHA += bank * bank * (0.08 + 0.2 * n) * smoothstep(0.1, 0.5, inner) * (1.0 - fog * 0.6);
 }
 """
 

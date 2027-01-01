@@ -99,9 +99,11 @@ var shadow_quality := SHADOW_HIGH
 var post_quality := POST_HIGH
 ## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples,
 ## ambient creatures and the ambient sound bed on each map
-## (visuals/map_atmosphere.gd), and The Delta's turning roof fans
-## (map/looks/delta.gd). On by
-## default; turning it off saves a little GPU time on slower cards.
+## (visuals/map_atmosphere.gd), The Delta's turning roof fans
+## (map/looks/delta.gd), brush that parts (visuals/brush_sway.gd), footprints
+## in The Spire's snow (visuals/snow_prints.gd), and the yards and passing
+## ships outside the bases (map/looks/base_life.gd). On by default; turning it
+## off saves a little GPU time on slower cards.
 var map_atmosphere := true
 ## Settings (F10) > Ability Light: abilities light up the ground around them
 ## (visuals/fx_lights.gd). On by default; off saves a little on slower cards.
@@ -150,6 +152,8 @@ var damage_numbers := true
 var gold_popups := true
 ## The edge-of-screen effect a Flagship skin plays on your kills (KillFlash).
 var kill_effects := true
+## The banner for multikills and team wipes (KillBanner).
+var kill_banners := true
 ## Mark the recommended talent and relic in their pickers (core/recommended.gd).
 var recommended_picks := true
 ## Friends' messages show in the match's chat (core/friend_messages.gd).
@@ -213,6 +217,11 @@ func set_damage_numbers(on: bool) -> void:
 
 func set_kill_effects(on: bool) -> void:
 	kill_effects = on
+	save_settings()
+
+
+func set_kill_banners(on: bool) -> void:
+	kill_banners = on
 	save_settings()
 
 
@@ -570,6 +579,7 @@ func load_settings() -> void:
 		damage_numbers = bool(setting(cfg, "combat_text", "damage_numbers", true))
 		gold_popups = bool(setting(cfg, "combat_text", "gold_popups", true))
 		kill_effects = bool(setting(cfg, "combat_text", "kill_effects", true))
+		kill_banners = bool(setting(cfg, "combat_text", "kill_banners", true))
 		recommended_picks = bool(setting(cfg, "help", "recommended_picks", true))
 		friend_messages = bool(setting(cfg, "social", "friend_messages", true))
 		brightness = clampf(float(setting(cfg, "display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
@@ -608,6 +618,7 @@ func save_settings() -> void:
 	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
 	cfg.set_value("combat_text", "kill_effects", kill_effects)
+	cfg.set_value("combat_text", "kill_banners", kill_banners)
 	cfg.set_value("help", "recommended_picks", recommended_picks)
 	cfg.set_value("social", "friend_messages", friend_messages)
 	for key in camera_options:
