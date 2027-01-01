@@ -78,6 +78,12 @@ func _run() -> void:
 	FloorMarks.clear()
 	_check(f._marks.is_empty() and not f.visible, "a replay jump clears them")
 
+	# A reworked kit's own blows.
+	for row: Array in [["regolith:W", "blast", 2.6, 1], ["ballast:R", "r_land", 2.4, 1], ["rime:E", "shatter", 3.0, 1], ["regolith:Q", "surface", 1.8, 0], ["bloom:R", "trampled", 6.0, 0]]:
+		AbilityFx.kit_moment({"st": row[0], "pe": row[1], "r": row[2], "x": 4.0, "z": 0.0, "tm": red})
+		_check(f._marks.size() == row[3], "%s's %s leaves %d" % [row[0], row[1], row[3]])
+		FloorMarks.clear()
+
 	# Fog.
 	var saved_player = Game.player
 	Game.vision = HalfSeen.new()

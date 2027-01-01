@@ -484,6 +484,9 @@ static func caught(ev: Dictionary) -> void:
 ## happened, in the look of the skin its Voyager wears.
 static func kit_moment(ev: Dictionary) -> void:
 	var rec := FxCatalog.recipe(ev.get("st", ""), "", _from(ev))
+	if str(ev.get("pe", "")) in FloorMarks.BLOWS:
+		var whose: int = ev.tm if ev.has("tm") else ev.src.team if _ok(ev.get("src")) else Game.TEAM_NEUTRAL
+		FloorMarks.zone(rec, whose, Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 	var kit := FxKit.script_for(rec)
 	if kit != null:
 		var root := spawn_root(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), kit.moment_life(str(ev.get("pe", ""))))

@@ -3,10 +3,11 @@ extends MultiMeshInstance3D
 ## The scorch, cracks and frost big abilities leave on the floor for a few
 ## seconds. Presentation only.
 ##
-## AbilityFx lays a mark where a big zone lands or ends (zone), and where a big
-## beam or burning line was (line). What it looks like follows the effect's
-## motif, so a skin that turns fire to ice leaves frost, and a new or reworked
-## ability needs nothing here. Healing, light and signal effects leave none.
+## AbilityFx lays a mark where a big zone lands or ends (zone), where a
+## reworked kit's own blow lands (BLOWS), and where a big beam or burning line
+## was (line). What it looks like follows the effect's motif, so a skin that
+## turns fire to ice leaves frost, and a new ability whose zones are the usual
+## ones needs nothing here. Healing, light and signal effects leave none.
 ##
 ## A mark is only a memory of something the viewer saw: nothing is laid for a
 ## landing in the fog, and marks lie under the fog, so ground that goes dark
@@ -47,6 +48,9 @@ const KINDS := {
 }
 ## Abilities whose motif says something else than what they do to a floor.
 const OWN := {"corona": SCORCH}
+## Moments of a reworked kit (VoyagerKit.moment) that are a blow to the floor:
+## Ballast's crates, Regolith's charges and drill, Rime's block of ice.
+const BLOWS := ["r_land", "r_more", "breakout", "blast", "shatter"]
 
 static var _here: FloorMarks
 
