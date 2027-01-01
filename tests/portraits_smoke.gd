@@ -9,7 +9,9 @@ extends Node
 ## Splash art, skins included, must be imported lossy: lossless is about 6
 ## times bigger in every download.
 ## A new Voyager fails here until its portraits and splash are drawn with
-## tools/champion_portraits (`-- all` draws every set; see its header).
+## tools/champion_portraits (`-- all` draws every set; see its header). The
+## same goes for the motion map that makes each splash picture move
+## (art/splash/motion/, tools/champion_portraits/motion.gd), skins included.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SETS := [
@@ -44,7 +46,16 @@ func _ready() -> void:
 		if f.ends_with(".import") and (imp.load("res://art/portraits/" + f) != OK or not imp.get_value("params", "mipmaps/generate", false)):
 			no_mipmaps.append(f)
 	_check(no_mipmaps.is_empty(), "small portraits are imported with mipmaps/generate=true, so icons stay smooth: %s" % no_mipmaps)
-	for dir in ["res://art/splash/", "res://art/splash/skins/"]:
+	var no_map := PackedStringArray()
+	for d: ChampionData in all:
+		if SplashMotion.map_of(d) == "":
+			no_map.append(d.display_name)
+	for skin: String in VoyagerSkins.catalog():
+		var d: ChampionData = load("res://data/%s.tres" % VoyagerSkins.catalog()[skin]["voyager"])
+		if SplashMotion.map_of(d, skin) != SplashMotion.DIR + skin + ".jpg":
+			no_map.append(skin)
+	_check(no_map.is_empty(), "every splash picture has a motion map (tools/champion_portraits/motion.tscn): %s" % no_map)
+	for dir in ["res://art/splash/", "res://art/splash/skins/", SplashMotion.DIR]:
 		var lossless := PackedStringArray()
 		for f in DirAccess.get_files_at(dir):
 			var imp := ConfigFile.new()
