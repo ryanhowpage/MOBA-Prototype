@@ -173,7 +173,21 @@ func _utility_effects() -> void:
 	_check(get_tree().get_node_count_in_group("ability_fx") == before, "No utility effects survive the preview")
 
 
+## The menu asks for every shared effect shader, one a frame, then stops.
+func _asked_in_the_menu() -> void:
+	ShaderWarm.ahead(get_tree(), true)
+	ShaderWarm.ahead(get_tree(), true)
+	_check(ShaderWarm._kept.is_empty(), "Nothing is loaded in the menu's own frame")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(ShaderWarm._kept.size() in [1, 2], "The menu asks for one shader a frame (%d)" % ShaderWarm._kept.size())
+	for i in ShaderWarm.SHARED.size() + 2:
+		await get_tree().process_frame
+	_check(ShaderWarm._kept.size() == ShaderWarm.SHARED.size() + 1, "Every shared shader is asked for")
+	_check(not get_tree().process_frame.is_connected(ShaderWarm._ask_next), "Asking ends with the last one")
+
 func _run() -> void:
+	await _asked_in_the_menu()
 	_utility_effects()
 	_skins_on_the_scoreboard()
 	var previews := Node3D.new()

@@ -44,9 +44,53 @@ var _row_hits: Array = []
 var _item_hits: Array = []
 
 
-## Thirty redraws a second: numbers and bars that nobody can tell from more.
+## Thirty looks a second: numbers and bars that nobody can tell from more.
 var _rate := RedrawRate.new(30.0)
+## The board is drawn again only when _state() differs, and four times a second
+## in case something else about it changed (a portrait that finished loading, a
+## rebound key). Health and mana change all the time, so they have a layer of
+## their own.
+var _drawn := []
+var _safety := RedrawRate.new(4.0)
 var _panel: StyleBoxFlat
+var _bars := Bars.new()
+
+
+## The health and mana bars, over the board.
+class Bars extends Control:
+	## [Voyager, health bar, mana bar (no size without mana), fills from the
+	## right]; the board lists the living ones every time it is drawn.
+	var rows: Array = []
+	var _drawn := PackedFloat32Array()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	## Draws again if a bar has moved.
+	func refresh() -> void:
+		var now := PackedFloat32Array()
+		for row in rows:
+			if is_instance_valid(row[0]):
+				now.append(row[0].hp / maxf(row[0].max_hp, 1.0))
+				now.append(row[0].mana_ratio())
+		if now != _drawn:
+			_drawn = now
+			queue_redraw()
+
+	func _draw() -> void:
+		for row in rows:
+			var c = row[0]
+			if not is_instance_valid(c):
+				continue
+			_bar(row[1], c.hp / maxf(c.max_hp, 1.0), COL_HP, row[3])
+			if row[2].has_area():
+				_bar(row[2], c.mana_ratio(), SharkbiteKit.BAR_COLOR if c.shark != null else COL_MANA, row[3])
+
+	## A bar filling from the middle outward (left team: from the right edge).
+	func _bar(r: Rect2, ratio: float, col: Color, from_right: bool) -> void:
+		draw_rect(r, Color(0, 0, 0, 0.6))
+		var w := r.size.x * clampf(ratio, 0.0, 1.0)
+		draw_rect(Rect2(r.end.x - w if from_right else r.position.x, r.position.y, w, r.size.y), col)
 
 
 func _ready() -> void:
@@ -55,6 +99,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# Item names show on hover (_get_tooltip needs some tooltip text set).
 	tooltip_text = " "
+	add_child(_bars)
 
 
 ## The unscaled size for these teams.
@@ -68,13 +113,44 @@ static func size_for(teams: Array, voyagers: Array) -> Vector2:
 
 
 func _process(_delta: float) -> void:
-	if _rate.due():
+	if not is_visible_in_tree() or not _rate.due():
+		return
+	var state := _state()
+	if state != _drawn or _safety.due():
+		_drawn = state
 		queue_redraw()
+	_bars.refresh()
+
+
+## Everything on the board that can change during a match, but for the bars.
+func _state() -> Array:
+	var totals := _totals()
+	var out := [size, following]
+	var teams: Array = Scoreboard.display_teams()
+	for t in teams:
+		out.append_array([t, Game.team_color(t), Game.team_name(t), Game.eliminated.has(t),
+			totals[1][t], totals[2][t], Scoreboard.fmt_gold(totals[0][t])])
+		for other in teams:
+			var lead: int = totals[0][t] - totals[0][other]
+			out.append(Scoreboard.fmt_gold(lead) if lead > 0 else "")
+	for c in order:
+		out.append_array([c, c.team, c.data, c.player_name, c.unit_name, c.bond_badges, c.alive, ceili(c.respawn_left),
+			c.kills, c.deaths, c.assists, c.cs, c.level, c.uses_mana()])
+		if "spells" in c:
+			for i in mini(c.spells.size(), 2):
+				out.append(c.spells[i])
+				out.append(c.seen_spells.has(i) and c.spell_cooldown(i) > 0.0)
+		if c.inventory != null:
+			for slot in Inventory.ITEM_SLOTS:
+				out.append(c.inventory.get_slot(slot))
+			out.append(c.inventory.get_slot(Inventory.WARD_SLOT))
+	return out
 
 
 func _draw() -> void:
 	_row_hits.clear()
 	_item_hits.clear()
+	_bars.rows.clear()
 	var teams: Array = Scoreboard.display_teams()
 	var totals := _totals()
 	var gold: Array = totals[0]
@@ -86,6 +162,7 @@ func _draw() -> void:
 		_draw_three(font, teams, gold, kills, towers)
 	elif teams.size() == 2:
 		_draw_two(font, teams, gold, kills, towers)
+	_bars.queue_redraw()
 
 
 ## Reserve the measured facts and an eight-pixel gap before fitting the name.
@@ -184,9 +261,7 @@ func _draw_row_two(font: Font, c, side: int, y: float, col: Color) -> void:
 	var nx := _x(side, p + 30, 150)
 	_name(font, c, nx, y, 150, al)
 	if c.alive:
-		_bar(Rect2(nx, y + 20, 150, 7), c.hp / maxf(c.max_hp, 1.0), COL_HP, side == 0)
-		if c.uses_mana():
-			_bar(Rect2(nx, y + 29, 150, 4), c.mana_ratio(), SharkbiteKit.BAR_COLOR if c.shark != null else COL_MANA, side == 0)
+		_bars.rows.append([c, Rect2(nx, y + 20, 150, 7), Rect2(nx, y + 29, 150, 4) if c.uses_mana() else Rect2(), side == 0])
 	else:
 		draw_string(font, Vector2(nx, y + 31), "Respawn %ds" % int(ceilf(maxf(c.respawn_left, 0.0))), al, 150, 12, COL_DIM)
 	draw_string(font, Vector2(_x(side, p + 190, 74), y + 24), "%d/%d/%d" % [c.kills, c.deaths, c.assists],
@@ -235,9 +310,7 @@ func _draw_three(font: Font, teams: Array, gold: Array, kills: Array, towers: Ar
 			draw_string(font, Vector2(right - 120, y + 15), "%d/%d/%d   %d CS" % [c.kills, c.deaths, c.assists, c.cs],
 				HORIZONTAL_ALIGNMENT_RIGHT, 120, 13, Color(1, 1, 1))
 			if c.alive:
-				_bar(Rect2(tx, y + 24, 96, 7), c.hp / maxf(c.max_hp, 1.0), COL_HP, false)
-				if c.uses_mana():
-					_bar(Rect2(tx, y + 33, 96, 4), c.mana_ratio(), SharkbiteKit.BAR_COLOR if c.shark != null else COL_MANA, false)
+				_bars.rows.append([c, Rect2(tx, y + 24, 96, 7), Rect2(tx, y + 33, 96, 4) if c.uses_mana() else Rect2(), false])
 			else:
 				draw_string(font, Vector2(tx, y + 35), "Respawn %ds" % int(ceilf(maxf(c.respawn_left, 0.0))), HORIZONTAL_ALIGNMENT_LEFT, 96, 12, COL_DIM)
 			var ix := right - (Inventory.ITEM_SLOTS + 1) * 22.0 - 4.0
@@ -323,13 +396,6 @@ func _item(font: Font, c, slot: int, r: Rect2) -> void:
 			draw_string(font, Vector2(r.position.x, r.position.y + r.size.y * 0.7), it.display_name.left(2),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 10, Color(1, 1, 1))
 	DrawShapes.frame(self, r, Color(0.35, 0.37, 0.45), 1.0)
-
-
-## A bar filling from the middle outward (left team: from the right edge).
-func _bar(r: Rect2, ratio: float, col: Color, from_right: bool) -> void:
-	draw_rect(r, Color(0, 0, 0, 0.6))
-	var w := r.size.x * clampf(ratio, 0.0, 1.0)
-	draw_rect(Rect2(r.end.x - w if from_right else r.position.x, r.position.y, w, r.size.y), col)
 
 
 func _coin(at: Vector2) -> void:
