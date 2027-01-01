@@ -342,7 +342,8 @@ signal disconnected
 ##      rpc_lobby_draft and rpc_lobby_draft_remove, and the lobby's "loaded".
 ## 154: The Spire's new map (LaneMap), so both ends need the same build, and
 ##      the Beacon's "site" in its state (CaptureReactor.state_dict).
-const PROTOCOL_VERSION := 154
+## 155: Patch 0.19 on LIVE (main only: DEV 154 minus what is held).
+const PROTOCOL_VERSION := 155
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
