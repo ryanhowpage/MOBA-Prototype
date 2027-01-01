@@ -851,6 +851,8 @@ static func _puppet_cast_pose(ev: Dictionary) -> void:
 	var st: String = ev.get("st", "")
 	m.cast_key = puppet_cast_key(st)
 	m.on_cast(ev.get("ak", ""))
+	if m is ChampionModel and ev.has("px") and ev.has("pz"):
+		m.aim_cast(u.abilities.get(m.cast_key.trim_prefix("C")) if u is Champion else null, u.global_position, Vector3(ev.px, 0.0, ev.pz))
 
 
 ## Poses that follow more than the cast itself: where it was aimed, and what the

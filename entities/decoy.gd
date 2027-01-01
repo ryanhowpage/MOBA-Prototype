@@ -237,6 +237,7 @@ func _process(delta: float) -> void:
 		if SkinKit.match_form(self):
 			_show_as_copy()
 		model.watch_hits(self, delta)
+		model.watch_walk(self, delta, not knocked and not is_stunned())
 		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
 
 
