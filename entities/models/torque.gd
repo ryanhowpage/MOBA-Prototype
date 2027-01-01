@@ -225,8 +225,8 @@ func _spanner_strike() -> void:
 	var palm := right + span * along + pole.slide(span.normalized()).normalized() * height
 	var right_arm := _reach_grip(r, chest.inverse() * (palm - right))
 	var left_arm := _reach_grip(l, chest.inverse() * (palm - left))
-	arm_r.basis = arm_r.basis.slerp(right_arm, weight)
-	arm_l.basis = arm_l.basis.slerp(left_arm, weight)
+	arm_r.basis = arm_r.basis.orthonormalized().slerp(right_arm, weight)
+	arm_l.basis = arm_l.basis.orthonormalized().slerp(left_arm, weight)
 	if sculpted != null:
 		sculpted.stiff[arm_l] = weight
 	# The sculpted shaft is canted 15 degrees in its own pivot.
