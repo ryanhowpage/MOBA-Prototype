@@ -73,7 +73,9 @@ var _panel: PanelContainer
 var _on := false
 ## From the start until every setting is back.
 var _running := true
-var _views: Array[RID] = []
+var _views: Array[Viewport] = []
+## The window as the system has it: Display only knows windowed or fullscreen.
+var _maximized := false
 var _frames := {}
 var _last := 0
 var _process_at := 0
@@ -94,8 +96,16 @@ static func run(tree: SceneTree) -> SpeedTest:
 
 ## Only a match that has begun can be measured.
 static func possible(tree: SceneTree) -> bool:
-	return tree.current_scene != null and Game.world != null and is_instance_valid(Game.world) \
+	return not Game.game_over and tree.current_scene != null and Game.world != null and is_instance_valid(Game.world) \
 		and tree.get_first_node_in_group("match_loading") == null
+
+
+## Ends a test that is still measuring and puts every setting back at once: the
+## player opened Settings or switched the window, or the match ended.
+static func stop() -> void:
+	if is_instance_valid(current) and current._running:
+		current._restore()
+		current.queue_free()
 
 
 func _ready() -> void:
@@ -113,6 +123,8 @@ func _exit_tree() -> void:
 
 
 func _go() -> void:
+	if not _running:
+		return
 	_scene = get_tree().current_scene
 	_keep()
 	var before := processor_ms()
@@ -120,8 +132,8 @@ func _go() -> void:
 	RenderingServer.frame_post_draw.connect(_after_draw)
 	get_tree().process_frame.connect(_frame_begins)
 	for v in [get_tree().root] + get_tree().root.find_children("*", "SubViewport", true, false):
-		_views.append((v as Viewport).get_viewport_rid())
-		RenderingServer.viewport_set_measure_render_time(_views[-1], true)
+		_views.append(v)
+		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	for i in STEPS.size():
 		_label.text = "Speed Test %d Of %d: %s" % [i + 1, STEPS.size(), STEPS[i][0]]
 		_put_back()
@@ -176,7 +188,7 @@ func _measure(step: Array) -> bool:
 
 
 func _still_there() -> bool:
-	return is_inside_tree() and is_instance_valid(_scene) and get_tree().current_scene == _scene
+	return _running and is_inside_tree() and is_instance_valid(_scene) and get_tree().current_scene == _scene and not Game.game_over
 
 
 func _frame_begins() -> void:
@@ -200,7 +212,8 @@ func _after_draw() -> void:
 	_frames.drawing.append((Time.get_ticks_usec() - _draw_at) / 1000.0)
 	var card := 0.0
 	for v in _views:
-		card += RenderingServer.viewport_get_measured_render_time_gpu(v)
+		if is_instance_valid(v):
+			card += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
 	_frames.card.append(card)
 
 
@@ -231,6 +244,7 @@ func _keep() -> void:
 		_kept[k] = Display.get(k)
 	_kept_effects = Display.effects_off.duplicate()
 	_kept_impact = Display.camera_option("screen_impact")
+	_maximized = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED
 	var huds := _scene.find_children("*", "Hud", true, false)
 	_hud = huds[0] if not huds.is_empty() else null
 	Display.trying = true
@@ -242,6 +256,8 @@ func _put_back() -> void:
 	for k in KEPT:
 		if Display.get(k) != _kept[k]:
 			Display.call(KEPT[k], _kept[k])
+	if _maximized and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 	for row in Display.EFFECTS:
 		Display.set_effect(row[0], not _kept_effects.has(row[0]))
 	if Display.camera_option("screen_impact") != _kept_impact:
@@ -298,8 +314,11 @@ func _restore() -> void:
 	_put_back()
 	Display.trying = false
 	_kept = {}
+	# What the player changed meanwhile that the test doesn't touch.
+	Display.save_settings()
 	for v in _views:
-		RenderingServer.viewport_set_measure_render_time(v, false)
+		if is_instance_valid(v):
+			RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), false)
 	_views.clear()
 	RenderingServer.frame_pre_draw.disconnect(_before_draw)
 	RenderingServer.frame_post_draw.disconnect(_after_draw)
@@ -392,7 +411,10 @@ static func limit(measured: Array) -> String:
 			var base := near(measured, i, "frame")
 			if free > 0.0 and own > free * 1.25:
 				return "V-Sync or the FPS cap"
-			return "the graphics card" if ms < base * 0.85 else "the processor"
+			# A card kept busy by shadows or shapes gains little from fewer pixels.
+			if ms < base * 0.85 or near(measured, i, "card") > base * 0.85:
+				return "the graphics card"
+			return "the processor"
 	return "not clear"
 
 
@@ -407,6 +429,8 @@ func _build() -> void:
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.offset_top = TOP
+	# A click on it never moves the Voyager.
+	_panel.add_to_group(SurrenderBanner.HUD_CLICK_GROUP)
 	add_child(_panel)
 	_label = DarkRelay.label("Speed Test", DarkRelay.FS_BODY)
 	_panel.add_child(_label)

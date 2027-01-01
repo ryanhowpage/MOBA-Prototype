@@ -812,6 +812,7 @@ func set_open(open: bool) -> void:
 	_panel.visible = open
 	_dim.visible = open
 	if open:
+		SpeedTest.stop()  # so the rows show the player's own settings
 		_modal = ModalInput.new()
 		_modal.settings = self
 		_modal.process_mode = Node.PROCESS_MODE_ALWAYS
