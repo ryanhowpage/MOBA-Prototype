@@ -33,7 +33,7 @@ const STRIP := 1 << 40
 ## mesh they are drawn on.
 const SHARED := {
 	"epoch_clock": [_FULL], "fx_after_image": [_BODY], "fx_arc": [_FULL], "fx_beam": [_FULL], "fx_belt": [_FULL, _SOLID, _SOLID | _COLOR],
-	"fx_bubble": [_FULL], "fx_flame": [_FULL], "fx_flock": [_SOLID | _COLOR], "fx_flock_trail": [_FULL], "fx_ground": [_FULL],
+	"fx_bubble": [_FULL], "fx_flame": [_FULL], "fx_flock": [_SOLID | _COLOR], "fx_flock_trail": [_FULL], "fx_floor_mark": [_FULL], "fx_ground": [_FULL],
 	"fx_grow": [_SOLID, _SOLID | _COLOR], "fx_grow_soft": [_SOLID | _COLOR], "fx_gun_beam": [_BOTH], "fx_gun_flare": [_FULL],
 	"fx_hole": [_FULL], "fx_hole_ball": [_FULL], "fx_ice_sheet": [_FULL], "fx_jet": [_FULL], "fx_lane": [_FULL],
 	"fx_mark": [_SOLID | _COLOR], "fx_molten": [_FULL], "fx_mote": [_FULL], "fx_orb": [_FULL], "fx_orbit": [_FULL, _SOLID],

@@ -60,6 +60,7 @@ static func attach(world: Node, is_online := false) -> FxDirector:
 	var lights := FxLights.new()
 	lights.name = "FxLights"
 	world.add_child(lights)
+	world.add_child(FloorMarks.new())
 	var offstage := Offstage.new()
 	offstage.name = "Offstage"
 	world.add_child(offstage)
@@ -779,6 +780,9 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		"parried", "landed":
 			# Equinox's Parry blocking a hit, Parsec landing a jump.
 			AbilityFx.impact(ev)
+			var lander = ev.get("unit")
+			if ev.e == "landed" and AbilityFx.viewer_sees(lander):
+				FloorMarks.zone(FxCatalog.recipe(str(ev.get("st", "")), "", lander), lander.team, lander.global_position, FloorMarks.LANDING)
 		"stunned":
 			# A stun with its own cue (Finishing Cut's empowered hit); others
 			# show only StatusFx's stun look.
