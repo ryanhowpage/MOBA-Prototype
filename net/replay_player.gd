@@ -321,6 +321,41 @@ func _feed_start() -> void:
 	_feed_until(0.0)
 
 
+## The Voyagers in the replay being opened, a row per team, for the loading
+## screen to prepare. The recording's first scoreboard comes after the match
+## has opened, so a live match's way of finding them has nothing yet.
+static func lineups(tree: SceneTree) -> Array:
+	var rows := []
+	for entry in scoreboard(tree):
+		var team := clampi(int(entry[1]), 0, Game.TEAMS.size() - 1)
+		while rows.size() <= team:
+			rows.append([])
+		rows[team].append(DedicatedServer.load_champion(entry[2]))
+	return rows
+
+
+## The first scoreboard in the replay being opened, or [].
+static func scoreboard(tree: SceneTree) -> Array:
+	var p := tree.root.get_node_or_null(NODE_NAME) as ReplayPlayer
+	return [] if p == null else scoreboard_in(p.messages)
+
+
+static func scoreboard_in(list: Array) -> Array:
+	for m in list:
+		if String(m[1]) != "_roster" or not (m[2] is Array) or m[2].is_empty() or not (m[2][0] is Dictionary):
+			continue
+		var full = m[2][0].get("full")
+		if not (full is Array):
+			continue
+		# A damaged recording can hold anything, and an exported game closes
+		# when a loop is given what a failed function returns.
+		var roster: Array = full.filter(func(r) -> bool:
+			return r is Array and r.size() > 2 and r[1] is int and r[2] is String)
+		if not roster.is_empty():
+			return roster
+	return []
+
+
 func _first_picture() -> float:
 	for m in messages:
 		if String(m[1]) == "_snapshot":

@@ -193,6 +193,8 @@ func _boot() -> void:
 	if loading.cards:
 		for team in loading.cards.seats:
 			rows.append(team.map(func(card): return card.data))
+	elif net.replaying:
+		rows = ReplayPlayer.lineups(get_tree())
 	if not await loading.step(62, "Preparing Teams"):
 		return
 	if not await loading.warm(rows):

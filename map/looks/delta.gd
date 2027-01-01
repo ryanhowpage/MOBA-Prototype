@@ -887,7 +887,8 @@ class RoofFans extends Node3D:
 		Display.map_atmosphere_changed.connect(_set_on)
 
 	func _exit_tree() -> void:
-		Display.map_atmosphere_changed.disconnect(_set_on)
+		if Display.map_atmosphere_changed.is_connected(_set_on):
+			Display.map_atmosphere_changed.disconnect(_set_on)
 
 	func _set_on(on: bool) -> void:
 		for i in _mats.size():

@@ -212,6 +212,7 @@ func _ready() -> void:
 	# they were sent) go out now (core/playtest_relay.gd).
 	PlaytestRelay.kick(get_tree())
 	AbilityIcons.prefetch_portraits()
+	ShaderWarm.ahead(get_tree())
 
 
 func _setup_net() -> void:

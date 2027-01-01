@@ -452,8 +452,8 @@ func _process(delta: float) -> void:
 			if not Game.team_doors.is_empty():
 				TeamDoors.stop(self)
 	# Fog first: a unit the fog hides this frame skips its health bar. The
-	# dedicated server draws neither.
-	if Game.presentation and _apply_fog():
+	# dedicated server draws neither. Out of view only Voyagers keep theirs current.
+	if Game.presentation and _apply_fog() and (is_champion or not Offstage.away(global_position)):
 		_update_bar()
 
 

@@ -100,6 +100,7 @@ func _ready() -> void:
 	_obs = ObsLink.instance(get_tree())
 	_feed = EventFeed.instance(get_tree())
 	_build()
+	ShaderWarm.ahead(get_tree())
 	_say(MainMenu.notice)
 	MainMenu.notice = ""
 	_net = DedicatedServer.instance(get_tree())

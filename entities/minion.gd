@@ -57,7 +57,6 @@ const VOYAGER_SHARE := 0.3
 const SPREAD_CELL := 2.0
 static var _grid := {}
 static var _grid_frame := -1
-static var _grid_puppets := false
 ## True while the C++ kernel holds this frame's crowd instead of _grid.
 static var _grid_native := false
 ## Voyagers that collide with minions this frame (see collides_with_minions).
@@ -162,7 +161,7 @@ func _tick_status(delta: float) -> bool:
 	return super._tick_status(delta)
 
 func _trample_ready(target) -> bool:
-	_refresh_grid(puppet)
+	_refresh_grid()
 	# The crowd grid is built once per frame. Pad melee reach by a cell for
 	# movement since then, and check current orders and range before counting.
 	var p: Vector3 = target.global_position
@@ -385,7 +384,7 @@ func _collide_with_units(delta: float) -> void:
 	var push: Vector2
 	var walk = null if puppet else Game.walk_kernel()
 	if walk != null:
-		_refresh_grid(false)
+		_refresh_grid()
 		if walk.crowd(self, radius, delta) == NATIVE_DONE:
 			return
 		push = walk.crowd_push()
@@ -429,10 +428,12 @@ static func voyager_anchored(c) -> bool:
 ## overlaps: half the overlap from each minion for a minion, VOYAGER_SHARE of
 ## it for a Voyager. Before easing and capping (see apply_crowd_push).
 static func crowd_push(u) -> Vector2:
-	_refresh_grid(u.puppet)
-	var p: Vector3 = u.global_position
 	var is_minion: bool = u is Minion
 	var share := 0.5 if is_minion else VOYAGER_SHARE
+	if u.puppet:
+		return _puppet_push(u, is_minion, share)
+	_refresh_grid()
+	var p: Vector3 = u.global_position
 	if _grid_native:
 		var near := Vector2.ZERO
 		for o in Game._walk_native.crowd_near(u, u.radius):
@@ -455,6 +456,25 @@ static func crowd_push(u) -> Vector2:
 				if not is_minion and o.team != u.team and not u.can_bump_enemy_wave(o.team):
 					continue
 				push += _pair_push(u, o, share)
+	return push
+
+
+## crowd_push online, where only the player's own Voyager asks and nothing else
+## needs the crowd sorted into squares: one look at the minions the server shows.
+static func _puppet_push(u, is_minion: bool, share: float) -> Vector2:
+	var p: Vector3 = u.global_position
+	var push := Vector2.ZERO
+	for o in Game.units:
+		if not is_instance_valid(o) or not o is Minion or o == u:
+			continue
+		var op: Vector3 = o.global_position
+		if absf(op.x - p.x) > SPREAD_CELL or absf(op.z - p.z) > SPREAD_CELL:
+			continue
+		if not o.alive or not o.puppet or o.is_queued_for_deletion() or not o.get_meta("net_seen", false):
+			continue
+		if not is_minion and o.team != u.team and not u.can_bump_enemy_wave(o.team):
+			continue
+		push += _pair_push(u, o, share)
 	return push
 
 
@@ -510,23 +530,20 @@ static func release_world() -> void:
 
 ## Buckets every live minion by SPREAD_CELL square and lists the Voyagers
 ## that collide, once per frame.
-static func _refresh_grid(puppets: bool) -> void:
+static func _refresh_grid() -> void:
 	var f := Engine.get_process_frames()
-	if f == _grid_frame and puppets == _grid_puppets:
+	if f == _grid_frame:
 		return
 	_grid_frame = f
-	_grid_puppets = puppets
 	_grid.clear()
 	_voyagers.clear()
-	var walk = null if puppets else Game.walk_kernel()
+	var walk = Game.walk_kernel()
 	_grid_native = walk != null
 	if _grid_native:
 		_fill_native_crowd(walk)
 		return
 	for u in Game.units:
-		if not is_instance_valid(u) or u.puppet != puppets:
-			continue
-		if puppets and (u.is_queued_for_deletion() or not u.get_meta("net_seen", false)):
+		if not is_instance_valid(u) or u.puppet:
 			continue
 		if u is Champion:
 			if collides_with_minions(u):
