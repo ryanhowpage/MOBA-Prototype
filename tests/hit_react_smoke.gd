@@ -62,7 +62,7 @@ func _test_bodies() -> void:
 				hit.hits.start(kind, push)
 				var most := 0.0
 				for i in ceili(HitReact.LENGTH[kind] / DT) + 1:
-					hit.hits._play(hit.hits.now, false, DT)
+					hit.hits.advance(DT)
 					hit.update_state(DT, 0.0, 3.8, false, false)
 					calm.update_state(DT, 0.0, 3.8, false, false)
 					for pair in _joints(hit, calm):

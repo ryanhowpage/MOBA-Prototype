@@ -118,8 +118,7 @@ func watch(u: Unit, m: ChampionModel, delta: float) -> void:
 		_since_held = 0.0
 	_was_held = held
 	var busy := _busy(u, m)
-	_play(now, busy, delta)
-	_play(before, true, delta)
+	advance(delta, busy)
 	if busy:
 		return
 	var kind := NONE
@@ -144,6 +143,12 @@ func start(kind: int, push: Vector2) -> void:
 	now.cut = false
 	now.push = push.normalized() if push.length_squared() > 0.0001 else Vector2(0.0, -1.0)
 	_rest = REST[kind]
+
+
+## Moves what is playing on by `delta`, letting go of it if `cut`.
+func advance(delta: float, cut := false) -> void:
+	_play(now, cut, delta)
+	_play(before, true, delta)
 
 
 ## Poses `m` for whatever is playing, over the pose it holds this frame.
