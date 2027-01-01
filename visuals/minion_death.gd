@@ -104,14 +104,22 @@ static func _heavy(a: AbilityData, share: float) -> bool:
 	return share >= (HEAVY_ULT if a.key == "R" else HEAVY)
 
 
-## Straight away from the attacker; backward if the minion's team can't see
-## where the hit came from, so a wreck never points at someone hidden.
+## Straight away from the attacker; backward if the minion's team, or a third
+## team that watches it fall, can't see where the hit came from, so a wreck
+## never points at someone hidden.
 static func _away(m, src) -> Vector2:
 	var d := Vector2(m.global_position.x - src.global_position.x, m.global_position.z - src.global_position.z)
-	if d.length() < 0.05 or not Game.can_see(m.team, src):
+	if d.length() < 0.05 or _hidden_from_some(m, src):
 		var back: Vector3 = -m.global_transform.basis.z
 		d = Vector2(back.x, back.z)
 	return d.normalized()
+
+
+static func _hidden_from_some(m, src) -> bool:
+	for t in Game.teams():
+		if Game.can_see(t, m) and not Game.can_see(t, src):
+			return true
+	return not Game.can_see(m.team, src)
 
 
 # ------------------------------------------------------------- the wreck
