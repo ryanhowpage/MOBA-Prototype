@@ -3597,6 +3597,9 @@ func _describe(u) -> Dictionary:
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
+		# Optional key: older clients ignore it, and a missing one reads as 0.
+		if u.look > 0:
+			d.look = u.look
 		if is_instance_valid(u.druid_spawn_owner):
 			d.druid_owner = _id_of(u.druid_spawn_owner)
 	elif u is FountainTurret:

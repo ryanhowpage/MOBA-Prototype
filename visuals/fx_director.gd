@@ -395,6 +395,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["mk"] = "walker"
 		ev["tm"] = unit.team if unit != null and is_instance_valid(unit) else 0
 		ev["r"] = float(info.get("radius", 0.45))
+		# Its armor look (Minion.look). Additive: an older client ignores it.
+		if int(info.get("look", 0)) > 0:
+			ev["lk"] = int(info["look"])
 		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
 	if kind.begins_with("monster_"):
 		ev["mid"] = str(info.get("model", ""))
@@ -977,7 +980,7 @@ static func _creep_died(ev: Dictionary) -> void:
 		CalldownFx.walker_death(wreck, world)
 		return
 	NpcFx.death(world, pos, kind, tc, r)
-	var model := NpcModels.lane_creep(kind, tc)
+	var model := NpcModels.lane_creep(kind, tc, int(ev.get("lk", 0)))
 	model.scale = Vector3.ONE * r
 	world.add_child(model)
 	model.global_position = pos

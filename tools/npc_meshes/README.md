@@ -69,6 +69,13 @@ material role.
 - Stay inside the old silhouette's footprint: radii, collision and
   selection were tuned for it.
 
+## Minion looks
+
+`minion_<kind>_armored`, `_heavy` and `_super` are the looks later waves and super
+minions wear (`Minion.look`). Each builds the plain minion, then adds the pieces in
+`npcs/_uparmor.py`, only on surfaces the minion already draws, so a look costs no
+draw call. Rebuild all three when the plain minion changes.
+
 ## When to rebuild
 
 The set stores the model's fingerprint (SculptedBody.signature). A change

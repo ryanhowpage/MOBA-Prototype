@@ -48,6 +48,7 @@ const SHARED := {
 	"status_body": [_WORN, _BODY],
 	"model_fx_arc": [_MODEL], "model_fx_blade": [_MODEL], "model_fx_flame": [_MODEL], "model_fx_gas": [_MODEL],
 	"model_fx_jet": [_MODEL], "model_fx_mote": [_MODEL], "model_fx_orb": [_MODEL],
+	"snow_print": [_FULL],
 }
 ## A Voyager's own shaders (visuals/fx_kits/<id>.gdshader and <id>_*.gdshader)
 ## and its skins' (visuals/fx_kits/skins/) are drawn on Godot's flat and round

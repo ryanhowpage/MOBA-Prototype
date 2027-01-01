@@ -12,6 +12,8 @@ Use Relay Gate, the game's own font (`DarkRelay.display_font()`, drawn by `tools
 
 In offline select, online draft and The Spire, the selected Voyager idles on a pedestal lit in its class color. A ring pulses when the pick changes. Selection, HUD and scoreboard use headshots, the broadcast draft uses its own portrait set, and loading cards use the larger splash artwork.
 
+Splash art moves (`ui/splash_motion.gd`): Voyagers breathe, capes and hair sway, lights and fire flicker, and clouds drift behind them. It plays beside the selected Voyager, on The Spire's and the first matches' cards, on the loading screen and in the Collection. **Settings > Video > Animated Splash Art** turns it off. Each picture has a small motion map in `art/splash/motion/`, read automatically off the 3D model and its idle animation by `tools/champion_portraits/motion.tscn`. Redraw the map whenever the picture is redrawn. `tests/splash_motion_capture.tscn` films it.
+
 On the HUD, the stats grid sits left of the level badge. A cyan ring means an ability is ready. A clockwise sweep tracks cooldown, a mana ring signals insufficient mana and a gold notch above the slot marks an available rank.
 
 The minimap places live markers over a painting of each map. Unseen terrain remains shaded even where the underlying art shows through. Scoreboard portraits have team-colored borders. A gray portrait with a countdown shows when a dead Voyager will return. The post-match rows and MVP card also show portraits. Match, spectator and post-game scoreboards show utility spell icons. Hover for a name. A dim icon with a countdown shows a spell recharging.

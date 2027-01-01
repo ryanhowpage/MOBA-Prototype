@@ -13,6 +13,7 @@ signal shadows_enabled_changed(on: bool)
 signal post_quality_changed(level: int)
 signal ability_light_changed(on: bool)
 signal map_atmosphere_changed(on: bool)
+signal splash_motion_changed(on: bool)
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
@@ -99,13 +100,19 @@ var shadow_quality := SHADOW_HIGH
 var post_quality := POST_HIGH
 ## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples,
 ## ambient creatures and the ambient sound bed on each map
-## (visuals/map_atmosphere.gd), and The Delta's turning roof fans
-## (map/looks/delta.gd). On by
-## default; turning it off saves a little GPU time on slower cards.
+## (visuals/map_atmosphere.gd), The Delta's turning roof fans
+## (map/looks/delta.gd), brush that parts (visuals/brush_sway.gd), footprints
+## in The Spire's snow (visuals/snow_prints.gd), and the yards and passing
+## ships outside the bases (map/looks/base_life.gd). On by default; turning it
+## off saves a little GPU time on slower cards.
 var map_atmosphere := true
 ## Settings (F10) > Ability Light: abilities light up the ground around them
 ## (visuals/fx_lights.gd). On by default; off saves a little on slower cards.
 var ability_light := true
+## Settings (F10) > Animated Splash Art: splash pictures move in Voyager
+## select, in the menus and on the loading screen (ui/splash_motion.gd). On by
+## default, except on graphics built into the processor.
+var splash_motion := true
 ## Settings (F10) > Map Detail: painted wear on every map's floors and walls
 ## (map/map_paint.gd) and the props along the walls. Off gives slower graphics
 ## cards the plain floors. On by default, except on graphics built into the
@@ -426,6 +433,12 @@ func set_map_detail(on: bool) -> void:
 	save_settings()
 
 
+func set_splash_motion(on: bool) -> void:
+	splash_motion = on
+	splash_motion_changed.emit(on)
+	save_settings()
+
+
 func set_ability_light(on: bool) -> void:
 	ability_light = on
 	ability_light_changed.emit(on)
@@ -558,6 +571,8 @@ func load_settings() -> void:
 	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
 	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
 	ability_light = bool(setting(cfg, "display", "ability_light", true))
+	splash_motion = bool(setting(cfg, "display", "splash_motion",
+		RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU))
 	map_detail = bool(setting(cfg, "display", "map_detail",
 		RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU))
 	MapPaint.show_detail(map_detail)
@@ -607,6 +622,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "menu_background", menu_background)
 	cfg.set_value("display", "map_atmosphere", map_atmosphere)
 	cfg.set_value("display", "ability_light", ability_light)
+	cfg.set_value("display", "splash_motion", splash_motion)
 	cfg.set_value("display", "map_detail", map_detail)
 	cfg.set_value("display", "perf_counter", perf_counter)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
