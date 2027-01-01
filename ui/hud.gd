@@ -29,6 +29,8 @@ var _panel: ChampionPanel
 var _range_preview: AbilityRangePreview = null
 var _minimap: Minimap
 var _feed: KillFeed
+## Multikills and team wipes, over the feed (see _place_feed).
+var _kill_banner := KillBanner.new()
 var _bond_banner := Label.new()
 var _bond_timer := Timer.new()
 ## The utility quest item the player held last frame (to announce its reward).
@@ -43,6 +45,9 @@ var _combo_flashes := {}
 ## Combo hits seen so far per bond name, to call out new ones.
 var _bond_fires := {}
 var _post_game: PostGameScreen
+## The match ending while it plays, and the last notice that came meanwhile.
+var _ending: MatchEnding
+var _ending_notice := []
 var _surrender_notice := []
 var _objective_status := Label.new()
 ## Seconds the G prompt shows after your team stores a Signal Cell.
@@ -221,6 +226,11 @@ func _ready() -> void:
 	add_child(KillFlash.new())
 	_feed = KillFeed.new()
 	add_child(_feed)
+	add_child(_kill_banner)
+	_kill_banner.changed.connect(_place_feed)
+	_kill_banner.unplaced.connect(func(text: String, team: int) -> void:
+		_place_feed()
+		_feed.add_line(text, Game.team_color(team).lightened(0.2), true))
 	_place_feed()
 	_connect_team_systems()
 	# Objective respawn timers, top left (above the 5v5 team buff strip).
@@ -787,7 +797,7 @@ func _feed_half_width(screen: Vector2) -> float:
 ## get narrower; on a window too narrow even for that they drop back to the
 ## middle of the screen, under the controls box, as before.
 func _place_feed() -> void:
-	if _feed == null or _placing_relic:
+	if _feed == null or _placing_relic or not is_inside_tree():
 		return
 	var screen := get_viewport().get_visible_rect().size
 	_bond_banner.scale = Vector2.ONE
@@ -810,6 +820,7 @@ func _place_feed() -> void:
 		if compact and (_help_expanded or normal.position.y < TopBar.bar_size().y + 34.0 \
 				or normal.intersects(_objectives.get_rect()) or normal.end.y > _announcement_limit(screen) \
 				or (_buffs != null and _buffs.visible and normal.intersects(_buffs.get_rect()))):
+			_kill_banner.place(0.0, 0.0, 0.0)
 			_place_respawn_stack(screen)
 			return
 		keep_center = compact
@@ -821,6 +832,7 @@ func _place_feed() -> void:
 		_sync_help_box()
 	if _help_scroll.visible and _help_expanded and get_window().content_scale_factor > 1.0 \
 			and screen.x - 16.0 - HELP_WIDTH - 8.0 < screen.x * 0.5 + FEED_MIN_WIDTH * 0.5:
+		_kill_banner.place(0.0, 0.0, 0.0)
 		_place_controls_above_feed(screen)
 		return
 	_feed.scale = Vector2.ONE
@@ -841,10 +853,19 @@ func _place_feed() -> void:
 			if room >= FEED_MIN_WIDTH / 2.0:
 				half_width = room
 			else:
+				high = false
 				center_y = screen.y / 2.0
 	var top_limit := TopBar.bar_size().y + 8.0
 	if is_instance_valid(top_card) and top_card.is_visible_in_tree():
 		top_limit = maxf(top_limit, top_card.get_rect().end.y + 8.0)
+	# A kill banner takes the top of the feed's own room, never more than that.
+	var banner_h := _kill_banner.place(screen.x / 2.0, top_limit, 2.0 * half_width if high and not keep_center else 0.0)
+	if banner_h > 0.0:
+		top_limit += banner_h + 6.0
+		half_height -= (banner_h + 6.0) / 2.0
+		# On a low window the fight is close: two announcements at most.
+		if screen.y < 900.0:
+			half_height = minf(half_height, (2.0 * KillFeed.FONT_SIZE * 1.4 + KillFeed.SEPARATION) / 2.0 + 3.0)
 	center_y = maxf(center_y, top_limit + half_height)
 	var top := center_y - half_height
 	var bottom := center_y + half_height
@@ -1288,6 +1309,9 @@ func _process(_delta: float) -> void:
 		# A beacon can go down almost anywhere: say so only for a while.
 		if cell_use != "" and (action.action != "plant" or Game.match_time < _signal_hint_until):
 			status = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
+		var zone := KitZone.usable_by(champ) if not KitZone.active.is_empty() else null
+		if zone != null:
+			status = "[%s]  %s" % [Keybinds.labels("interact"), zone.use_text(champ)]
 	_objective_status.text = status
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
@@ -1493,6 +1517,8 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 		return
 	if is_instance_valid(_post_game):
 		_post_game.show_notice(text, col)
+	elif _ending != null:
+		_ending_notice = [text, col]
 	elif text.ends_with(" team surrendered."):
 		# The deciding notice precedes match_ended. Do not carry a much
 		# earlier elimination through to the results of a three-team game.
@@ -1502,6 +1528,9 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Nothing opens unseen behind the match ending.
+	if MatchEnding.playing != null:
+		return
 	if Keybinds.pressed(event, "toggle_controls"):
 		toggle_controls()
 		get_viewport().set_input_as_handled()
@@ -1700,7 +1729,23 @@ func _on_match_ended(winner_team: int) -> void:
 	_help_box.hide()
 	if champ != null and is_instance_valid(champ) and Game.practice == null and not lesson_match:
 		FirstMatches.finish(champ.data.resource_path.get_file().get_basename())
-	_show_post_game(winner_team)
+	_ending = MatchEnding.begin(get_tree(), winner_team)
+	if _ending == null:
+		_show_post_game(winner_team)
+		return
+	# The fall of the base and the winners first, then the results.
+	if not _surrender_notice.is_empty() and Time.get_ticks_msec() - _surrender_notice[2] < 3000:
+		_ending_notice = _surrender_notice
+	hide()
+	_ending.finished.connect(func(_results: bool) -> void:
+		_ending = null
+		_show_post_game(winner_team)
+		# A frame later, when the panels under the results are put away.
+		# The Top Plays, which may start right away, keep the HUD hidden.
+		if _post_game.plays == null or _post_game.plays.clips == null:
+			get_tree().process_frame.connect(show, CONNECT_ONE_SHOT)
+		if not _ending_notice.is_empty():
+			_post_game.show_notice(_ending_notice[0], _ending_notice[1]))
 
 
 ## Once the screen is in the tree: the account XP the match paid.

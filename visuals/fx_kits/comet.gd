@@ -39,30 +39,47 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_snow(root, PuffFx.ring(6, 0.5 * sc, 0.55 * sc, 0.9, 0.5), 0.7, 0.45)
 
 
-## Tail Spin sweeps all around him, and Coma Shell bursts the same way when
-## it runs out: only the burst has no knockback, so it stays low.
+## Tail Spin: the tail comes round through the half circle he aimed at, ice
+## riding the end of it.
+func cone(cone_, root: Node3D, _rec: Dictionary) -> bool:
+	var r: float = cone_.length
+	var half := deg_to_rad(float(cone_.angle) * 0.5)
+	_lash(root, TAIL, r, half)
+	var tongues := []
+	var spikes := []
+	for i in 7:
+		var a := lerpf(-half, half, (i + 0.5) / 7.0)
+		var out := Vector3(sin(a), 0, cos(a))
+		var late := 0.022 * i
+		tongues.append([out * r * 0.68 + Vector3(0, 0.3, 0), r * 0.34, r * 0.6, late, (Vector3(cos(a), 0, -sin(a)) + Vector3.UP * 0.25).normalized()])
+		spikes.append([Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.6) * Basis.from_scale(Vector3(0.26, 0.55 + 0.35 * RiseFx.odd(i), 0.26)), out * r * 0.86), late + 0.03])
+	FlameFx.light(root, TAIL, tongues, 0.45)
+	_grow(root, spikes, 0.7)
+	var puffs := []
+	for i in 10:
+		var a := lerpf(-half, half, (i + 0.5) / 10.0) * 0.94
+		puffs.append([Vector3(sin(a), 0, cos(a)) * r * 0.6 + Vector3(0, 0.25, 0), Vector3(cos(a), 0.2, -sin(a)) * r * 0.7, 0.85, 0.015 * i])
+	_snow(root, puffs, 0.75, 0.45)
+	return true
+
+
+## Three lengths of tail in `colors`, low to high, across `half` to each side.
+static func _lash(root: Node3D, colors: Array, r: float, half: float) -> void:
+	for i in 3:
+		var hang := Node3D.new()
+		root.add_child(hang)
+		hang.position.y = 0.4 + 0.35 * i
+		RibbonFx.slash(hang, colors, r * (0.98 - 0.12 * i), r * (0.5 - 0.1 * i), -half, half, 0.16 + 0.02 * i, 0.08, 0.28)
+
+
+## Coma Shell bursts all around him when it runs out, and stays low. (Tail Spin
+## no longer goes all the way round: see cone().)
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	var r: float = area.radius
 	if rec.ground == "coma":
 		_grow(root, RiseFx.ring(14, r * 0.72, Vector3(0.24, 0.6, 0.24), 0.7), 0.8)
 		_chips(root, 16, Vector2(0.8, r * 0.85), 0.24, 0.6, 0.8)
 		_snow(root, PuffFx.ring(12, r * 0.4, 0.95, r * 1.2, 0.5), 0.9, 0.55)
-		return
-	# Three lengths of tail whip around, low to high, dragging ice with them.
-	var arcs := []
-	for i in 3:
-		var way := Basis(Vector3.UP, TAU * i / 3.0) * Basis.from_scale(Vector3(1, 1, 1) * r * (0.92 - 0.14 * i))
-		arcs.append([Transform3D(way, Vector3(0, 0.35 + 0.38 * i, 0)), 0.03 * i, 0.85 - 0.12 * i])
-	StrandFx.up(root, StrandFx.arc(2.3), TAIL, arcs, 0.62, {"spin": -13.0, "wisp": 0.55, "swell": Vector2(0.45, 1.0), "wriggle": 0.05})
-	var sweep := []
-	for i in 9:
-		# Tongues of the tail lying along the way it spins.
-		var a := TAU * i / 9.0
-		var out := Vector3(cos(a), 0, sin(a))
-		sweep.append([out * r * 0.62 + Vector3(0, 0.3, 0), r * 0.42, r * 0.72, 0.05 * RiseFx.odd(i), (out.cross(Vector3.UP) + Vector3.UP * 0.25).normalized()])
-	FlameFx.light(root, TAIL, sweep, 0.5)
-	_chips(root, 20, Vector2(0.9, r * 0.85), 0.27, 0.65, 0.75, 1.3)
-	_snow(root, PuffFx.ring(12, r * 0.55, 0.9, r * 0.9, 0.4), 0.8, 0.5)
 
 
 ## Coma Shell: a bright halo of gas around him with ice riding in it.

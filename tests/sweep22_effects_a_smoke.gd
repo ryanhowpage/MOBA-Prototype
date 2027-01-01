@@ -53,15 +53,15 @@ func _casts() -> void:
 	var pod = get_child(-1)
 	check(pod.get("wait") == 1.0, "V14 Hard Burn lands in one second")
 
-	var bloom := remote("bloom", "R", {"ally_radius": 4.0})
+	var bloom := remote("bloom", "R", {"ally_radius": 2.0})
 	var ring := Node3D.new()
 	add_child(ring)
 	FxKit.of(bloom.st).acted(bloom, bloom.unit, ring, FxCatalog.recipe(bloom.st))
 	var hoop = ring.get_node("Strands")
 	# Compare with the same hoop built at the healing radius, including its culling margin.
 	var ref := StrandFx.up(self, StrandFx.hoop(), StrandFx.tint(Color.WHITE),
-		[[Transform3D(Basis.from_scale(Vector3(12, 1, 12)), Vector3(0, 0.25, 0)), 0.0, 0.3]], 0.7)
-	check(is_equal_approx(hoop.custom_aabb.size.x, ref.custom_aabb.size.x), "V15 Overgrowth reaches 12 m")
+		[[Transform3D(Basis.from_scale(Vector3(8, 1, 8)), Vector3(0, 0.25, 0)), 0.0, 0.3]], 0.7)
+	check(is_equal_approx(hoop.custom_aabb.size.x, ref.custom_aabb.size.x), "V15 Overgrowth reaches 8 m")
 
 	var overwatch := remote("payload", "W", {"duration": 1.0}, "buffed")
 	AbilityFx.buff(overwatch)

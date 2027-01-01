@@ -10,7 +10,9 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Arc Pulse"
-kind = "skillshot"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "aim_line", "farm")
+kit_text = "Fires a shot up to {cast_range} m that hits the first enemy for {damage} (+{ap_ratio%} NRG) energy damage and slows them by {slow_pct%} for {slow_duration} s. It stuns only an enemy Voyager with all their static charges, and uses them up."
 cooldown = 8.0
 mana_cost = 45.0
 damage = 70.0
@@ -19,10 +21,8 @@ damage_type = "energy"
 cast_range = 9.0
 speed = 16.0
 width = 1.2
-stun_duration = 0.6
-slow_pct = 0.4
-slow_duration = 1.5
-slow_after_stun = true
+slow_pct = 0.3
+slow_duration = 1.0
 damage_per_rank = 35.0
 cooldown_per_rank = -0.5
 
@@ -30,26 +30,31 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Static Field"
-kind = "field"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "at_cursor", "farm")
+kit_text = "Creates a {radius} m field up to {cast_range} m away for {duration} s. It deals {damage} (+{ap_ratio%} NRG) energy damage per second and slows by {slow_pct%}. It adds a static charge to an enemy Voyager when it catches them, and another every {charge_every} s inside. One who leaves it carries a spark for {spark_time} s. The spark jumps once to the next enemy Voyager within {spark_range} m, dealing {spark} (+{spark_nrg%} NRG) energy damage and adding a charge to both."
+kit_nums = {"charge_every": 1.0, "spark": [50.0, 75.0, 100.0, 125.0], "spark_nrg": 0.3, "spark_time": 3.0, "spark_range": 3.0}
 cooldown = 12.0
 mana_cost = 65.0
-damage = 51.0
-ap_ratio = 0.4
+damage = 40.0
+ap_ratio = 0.32
 damage_type = "energy"
 cast_range = 8.0
 radius = 2.4
 delay = 0.3
-duration = 3.5
-slow_pct = 0.35
+duration = 4.0
+slow_pct = 0.2
 slow_duration = 0.6
-damage_per_rank = 17.0
+damage_per_rank = 15.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Static Fan"
-kind = "cone"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "aim_cone", "farm")
+kit_text = "Hits every enemy in a {cone_angle} degree cone, {cast_range} m long, for {damage} (+{ap_ratio%} NRG) energy damage. Every enemy Voyager hit behind a charged one gets as many static charges as the one in front has."
 cooldown = 10.0
 mana_cost = 50.0
 damage = 80.0
@@ -81,24 +86,23 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Static Charge"
-description = "Hitting an enemy Voyager with an ability stuns them for 0.5 s (8 s cooldown)."
-trigger = "ability_hit"
-effect = "stun_target"
-cooldown = 8.0
-duration = 0.5
+description = "Your ability hits add a static charge to enemy Voyagers for {lasts} s, up to {full}. At {full} charges your next Arc Pulse stuns them for {stun} s and uses the charges up. They can't be charged again for {again} s."
+trigger = "always"
+effect = "kit"
+kit_nums = {"lasts": 6.0, "full": 4.0, "stun": 1.25, "again": 4.0}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Arc Chain"
-description = "Arc Pulse flies through every enemy in its line, stunning each one."
+description = "Arc Pulse flies through every enemy in its line and stuns each fully charged one."
 ability_mods = {"Q": {"pierce": true}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Overload"
-description = "Arc Pulse stuns 0.4 s longer."
-ability_mods = {"Q": {"stun_duration": 0.4}}
+description = "Static Charge's stun lasts 0.3 s longer."
+passive_mods = {"stun": 0.3}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_10"]
@@ -173,7 +177,7 @@ title = "Signal Pirate"
 faction = "Drifter"
 lore = "Hijacks relay buoys to sell passage to whoever pays most. Ion's suit is wired to discharge, and the static never quite leaves the air around it."
 backstory = "Ion worked the relay buoys' signal crews until they found out who had been skimming station traffic and selling it to the other side. Both stations. For years. Ion has been a Drifter ever since, hijacking buoys to sell passage and information to whoever pays most, and still hears most of what Halcyon and Kestrel say to each other.\n\nIts suit is wired to discharge, and the static never quite leaves the air around it. Ion found Rime's cryo pod drifting near Buoy Eleven and spends nights scanning the nebula for the ship that left it. Rime is the only one Ion trusts with a real frequency. Kite's drones run on Ion's storm, and Null strikes what Ion stuns."
-description = "Disruptive mage. Arc Pulse slows and stuns the first enemy hit, Static Field slows a whole area, Static Fan blasts everyone in front of you, and Ion Storm rolls a slow wall of static through a fight that all but freezes everyone it touches."
+description = "Disruptive mage. Every ability hit leaves a static charge, and at 4 charges Arc Pulse stuns. Static Field sends sparks between enemies who leave it, Static Fan passes charges to whoever stands behind, and Ion Storm rolls a slow wall of static through a fight that all but freezes everyone it touches."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.4

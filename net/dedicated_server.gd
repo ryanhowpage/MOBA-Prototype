@@ -342,7 +342,11 @@ signal disconnected
 ##      rpc_lobby_draft and rpc_lobby_draft_remove, and the lobby's "loaded".
 ## 154: The Spire's new map (LaneMap), so both ends need the same build, and
 ##      the Beacon's "site" in its state (CaptureReactor.state_dict).
-const PROTOCOL_VERSION := 154
+## 155: Patch 0.19 on LIVE (main only: DEV 154 minus what is held).
+## 156: the reworked kits (abilities/kits): "kits" in the team state (each kit's
+##      own state, who is carried, scared or asleep, zones and props), "kit_prop"
+##      spawns, "kit" events, and "kit_own" and "kit_recasts" in the private state.
+const PROTOCOL_VERSION := 156
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")
 var _verified_builds := {}
@@ -726,7 +730,11 @@ var top_plays_coming := false
 var _top_play_pieces := {}
 var _next_top_play := 0
 ## Client: seconds the server shows the results before the next lobby.
-var results_time := -1.0
+var results_time := -1.0:
+	set(v):
+		results_time = v
+		_results_from = Time.get_ticks_msec()
+var _results_from := 0
 ## Process id of the server this game started for "Host game", or 0.
 var hosted_pid := 0
 
@@ -3589,6 +3597,9 @@ func _describe(u) -> Dictionary:
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
+		# Optional key: older clients ignore it, and a missing one reads as 0.
+		if u.look > 0:
+			d.look = u.look
 		if is_instance_valid(u.druid_spawn_owner):
 			d.druid_owner = _id_of(u.druid_spawn_owner)
 	elif u is FountainTurret:
@@ -3622,6 +3633,16 @@ func _describe(u) -> Dictionary:
 		d.life = u.life
 		d.max_life = u.max_life
 		d.scan = u.scan_radius
+	elif u is KitProp:
+		# A breakable thing from abilities/kits/: its kit builds it.
+		d.kind = "kit_prop"
+		d.kit = u.kit_id
+		d.prop = u.kind
+		d.life = u.life
+		d.max_life = u.max_life
+		d.sight = u.sight_radius
+		d.max_hp = u.max_hp
+		d.info = u.info
 	elif u is MooringBuoy:
 		# Lagrange's Mooring: seen by both teams, a target for Transfer Orbit.
 		d.kind = "mooring"
@@ -3750,6 +3771,50 @@ func _tick_team_kit_state(team: int) -> Dictionary:
 	return _private_by_team[team]
 
 
+## What `team` may know of the kits in abilities/kits/ (-1: everything): "v"
+## each Voyager's public_state, "c" who is carried by whom, "s" who is
+## frightened or asleep (seconds left), "z" the zones,
+## "p" the props' extra state. Empty parts are left out.
+func _kits_state(team: int) -> Dictionary:
+	var out := {}
+	var kits := {}
+	var carried := {}
+	var states := {}
+	var props := {}
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.has_meta("net_id"):
+			continue
+		if not u is Champion and not u is KitProp and u.fright_time <= 0.0 and u.sleep_time <= 0.0:
+			continue
+		if team >= 0 and u.team != team and not Game.can_see(team, u):
+			continue
+		if u.fright_time > 0.0 or u.sleep_time > 0.0:
+			states[_id_of(u)] = [snappedf(u.fright_time, 0.01), snappedf(u.sleep_time, 0.01)]
+		if u is KitProp and not u.info.is_empty():
+			props[_id_of(u)] = u.info.duplicate()
+		if not u is Champion:
+			continue
+		if u.carry != null:
+			var h = u.carry.host
+			carried[_id_of(u)] = u.carry.describe(_id_of, is_instance_valid(h) and (team < 0 or h.team == team or Game.can_see(team, h)))
+		if u.kit != null:
+			var row: Dictionary = u.kit.public_state(team, _id_of)
+			if not row.is_empty():
+				kits[_id_of(u)] = row
+	var zones := KitZone.rows(team, _id_of)
+	if not kits.is_empty():
+		out.v = kits
+	if not carried.is_empty():
+		out.c = carried
+	if not states.is_empty():
+		out.s = states
+	if not zones.is_empty():
+		out.z = zones
+	if not props.is_empty():
+		out.p = props
+	return out
+
+
 # Only team-filtered data belongs here. Viewer-dependent fields such as
 # Zerus must still be computed separately for each recipient.
 func _team_kit_state(team: int) -> Dictionary:
@@ -3766,6 +3831,7 @@ func _team_kit_state(team: int) -> Dictionary:
 		"objectives": ObjectiveTimers.known(team), "jammers": _jammer_states(view),
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {},
 		"walkers": Game.team_systems.walker_markers() if Game.team_systems != null else [],
+		"kits": _kits_state(view),
 	}
 
 
@@ -3789,7 +3855,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "orbit_windups": shared.orbit_windups, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(view), "marks": _mark_state(view), "zerus": _zerus_state(view, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"kits": shared.kits, "sharkbite": shared.sharkbite, "coupler": shared.coupler, "orbit_windups": shared.orbit_windups, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(view), "marks": _mark_state(view), "zerus": _zerus_state(view, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recap": c.last_recap if not c.alive else {},
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
@@ -3852,6 +3918,13 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		state["way"] = snappedf(c.way_time, 0.1)
 	if RocheKit.owns(c):
 		state["tide_bank"] = snappedf(c.roche_bank, 1.0)
+	if c.kit != null:
+		state["kit_own"] = c.kit.private_state()
+		var open := {}
+		for k in c._recast_until:
+			if c._recast_until[k] > Game.match_time:
+				open[k] = c._recast_until[k]
+		state["kit_recasts"] = open
 	for key in c._recast_until:
 		if c.alive and c._recast_until[key] > Game.match_time and own_recast(c, key):
 			if not state.has("recasts"):
@@ -4037,7 +4110,7 @@ func _brood_state(team: int) -> Dictionary:
 
 
 ## Lasting buffs that have no snapshot flag, per visible Voyager: net id ->
-## StatusFx.SX_* bits ("status_buffs": damage cut, bonus resists, lifesteal surge), for their
+## StatusFx.SX_* bits ("status_buffs": damage cut, bonus resists, lifesteal surge, ice), for their
 ## status looks. Only active rings on visible units share their reach, never talent picks.
 func _status_buff_state(team: int) -> Dictionary:
 	if _buffs_by_team.has(team):
@@ -4054,6 +4127,7 @@ func _status_buff_state(team: int) -> Dictionary:
 			bits |= StatusFx.SX_REINFORCED
 		if u is Champion and u.surge_time > 0.0:
 			bits |= StatusFx.SX_SURGING
+		bits |= _cold_bits(u)
 		if bits != 0:
 			rows[_id_of(u)] = bits
 		if u is Champion:
@@ -4061,8 +4135,24 @@ func _status_buff_state(team: int) -> Dictionary:
 				reaches[_id_of(u)] = u.flare_ability.radius
 			elif u.broadcast_time > 0.0 and u.has_meta("broadcast_radius"):
 				reaches[_id_of(u)] = u.get_meta("broadcast_radius")
+	# A copy that stayed bare in the ice would give itself away.
+	for u in (Engine.get_main_loop() as SceneTree).get_nodes_in_group(Decoy.GROUP):
+		if u.alive and not u.is_queued_for_deletion() and (team < 0 or Game.can_see(team, u)):
+			var bits := _cold_bits(u)
+			if bits != 0:
+				rows[_id_of(u)] = bits
 	_buffs_by_team[team] = {"status_buffs": rows, "status_reach": reaches}
 	return _buffs_by_team[team]
+
+
+## Whether the slow or stun on `u` is ice, as StatusFx.SX_* bits.
+static func _cold_bits(u) -> int:
+	match StatusBody.cold_of(u):
+		StatusBody.Cold.FROZEN:
+			return StatusFx.SX_FROZEN
+		StatusBody.Cold.CHILLED:
+			return StatusFx.SX_CHILLED
+	return 0
 
 
 ## Stacking marks on every unit `team` can see (visuals/mark_fx.gd): unit ->
@@ -4078,7 +4168,7 @@ func _mark_state(team: int) -> Dictionary:
 			continue
 		# Most minions and monsters carry no mark, so skip building their rows.
 		if not u.is_champion and u.marks_time <= 0.0 and u.flock_stacks <= 0 and u.shred_time <= 0.0 \
-				and u.signal_marks.is_empty() and not u.has_meta("target_overlay"):
+				and u.signal_marks.is_empty() and not u.has_meta("target_overlay") and not u.has_meta(VoyagerKit.MARKS):
 			continue
 		var rows := MarkFx.rows(u)
 		if rows.is_empty():
@@ -4819,6 +4909,10 @@ func _collect_effects() -> Array:
 		var team := int(ev.get("team", -1)) if ev.e in FxCatalog.CALLDOWNS or ev.e == "cell_stored" else -1
 		if u != null and is_instance_valid(u):
 			team = u.team
+		elif ev.e == "kit":
+			# On a bare spot (a shell far out in the fog): the caster's own team
+			# always gets it, enemies by sight of the spot.
+			team = int(ev.get("tm", -1))
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
 		if audience >= 0:
 			e["cast_teams"] = audience
@@ -5064,6 +5158,12 @@ func _send_top_plays(delta: float) -> void:
 		_send(id, &"_top_play", piece)
 	for id in _spectators:
 		_send(id, &"_top_play", piece)
+
+
+## Client: seconds of the results left now. The match ending uses up some of
+## them before the results open.
+func results_left() -> float:
+	return maxf(0.0, results_time - (Time.get_ticks_msec() - _results_from) / 1000.0) if results_time > 0.0 else results_time
 
 
 func _is_delayed(peer_id: int) -> bool:
@@ -5726,7 +5826,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "orbit_windups": _orbit_windups(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "kits": _kits_state(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "orbit_windups": _orbit_windups(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
@@ -6374,6 +6474,8 @@ func rpc_interact() -> void:
 		_log_player_order("interact", {})
 	var c = _order_champ()
 	if c == null:
+		return
+	if KitZone.use_near(c):
 		return
 	var why := "Nothing to interact with here"
 	if Game.team_systems != null:

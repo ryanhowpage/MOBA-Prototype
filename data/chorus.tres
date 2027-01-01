@@ -24,13 +24,15 @@ cooldown_per_rank = -1.0
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Patch Note"
-kind = "ally_heal"
+kind = "kit"
+kit_nums = {"heal": [105.0, 140.0, 175.0, 210.0], "heal_nrg": 0.4, "note_time": 4.0, "hits": 3.0, "echo": [30.0, 45.0, 60.0, 75.0], "echo_nrg": 0.2, "echo_heal": 0.5}
+kit_text = "On Resonance: heals the ally nearest the cursor within {cast_range} m (or you) for {heal} (+{heal_nrg%} NRG). On Dissonance: puts a harsh note on them for {note_time} s. The next {hits} hits from enemy Voyagers each deal {echo} (+{echo_nrg%} NRG) energy damage back to the attacker, and the ally heals for half of that."
 cooldown = 10.0
 mana_cost = 50.0
-damage = 105.0
-ap_ratio = 0.4
+damage = 0.0
+damage_type = "energy"
 cast_range = 7.0
-damage_per_rank = 35.0
+radius = 0.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -107,7 +109,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Clean Patch"
-description = "Patch Note also removes stuns, slows and silences from its target."
+description = "Patch Note also removes stuns, slows and silences from its target on both chords."
 ability_mods = {"W": {"cleanses": true}}
 bot_weight = 0.8
 
@@ -171,7 +173,7 @@ title = "Comms-Array AI"
 faction = "Halcyon"
 lore = "Halcyon's communications intelligence, now running on a walking antenna. Chorus speaks on every frequency at once and hums when it heals."
 backstory = "Chorus was Halcyon's comms array, the mast that kept the station talking to its buoys. When the nebula started eating signals, the array learned to layer each message across hundreds of frequencies at once, which to human ears sounds like singing. It has not stopped. After the Darkening, Halcyon printed it a walking antenna so it could sing closer to the people who need it.\n\nChorus holds the comms officer's post on Halcyon's roster, the first AI to do so. It patches wounds the way it patches firmware, and hums when it heals. Cadence tunes the channels and Chorus fills them. Lumen units on the same network hum along when they are close, and Vesper, alone on Buoy Nine, says Chorus is the only voice that ever calls her back."
-description = "Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals, and Feedback slows from range."
+description = "Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals on Resonance and strikes back on Dissonance, and Feedback slows from range."
 max_hp = 520.0
 hp_per_level = 85.0
 hp_regen = 1.4

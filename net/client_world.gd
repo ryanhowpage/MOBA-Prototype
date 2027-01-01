@@ -688,6 +688,7 @@ func _make_unit(d: Dictionary):
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+			u.look = int(d.get("look", 0))
 			u.set_meta("druid_owner_id", int(d.get("druid_owner", 0)))
 		"truss":
 			u = TrussBuild.new()
@@ -740,6 +741,15 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.scan, 0.0, d.max_life)
 			u.life = d.life
 			u.sight_radius = 0.0
+		"kit_prop":
+			var made := VoyagerKit.script_of(str(d.get("kit", "")))
+			u = made.call("make_prop", str(d.get("prop", ""))) if made != null else KitProp.new()
+			u.kit_id = str(d.get("kit", ""))
+			u.kind = str(d.get("prop", ""))
+			u.info = d.get("info", {})
+			u.configure_prop(team, null, d.max_life, int(d.max_hp))
+			u.life = d.life
+			u.sight_radius = d.sight
 		"mooring":
 			u = MooringBuoy.new()
 			u.configure_mooring(team, null, d.max_life, d.sight, d.max_hp)
@@ -883,6 +893,7 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_broods(state.get("broods", {}))
 	_apply_buffs(state.get("status_buffs", {}), state.get("status_reach", {}))
 	_apply_marks(state.get("marks", {}))
+	_apply_kits(state.get("kits", {}))
 	if state.has("sharkbite"):
 		_apply_sharkbite(state.sharkbite)
 	if state.has("coupler"):
@@ -1355,6 +1366,10 @@ func _apply_private(me: Dictionary) -> void:
 	_apply_broods(me.get("broods", {}))
 	_apply_buffs(me.get("status_buffs", {}), me.get("status_reach", {}))
 	_apply_marks(me.get("marks", {}))
+	_apply_kits(me.get("kits", {}))
+	if c.kit != null:
+		c._recast_until = me.get("kit_recasts", {}).duplicate()
+		c.kit.apply_private(me.get("kit_own", {}))
 	if me.has("sharkbite"):
 		_apply_sharkbite(me.sharkbite)
 	if me.has("coupler"):
@@ -1367,7 +1382,7 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_hawser(me.hawser)
 	if me.has("zerus"):
 		_apply_zerus(me.zerus)
-	if c.zerus != null or c.shark != null:
+	if c.zerus != null or c.shark != null or (c.kit != null and not c.inactive_cooldowns.is_empty()):
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
 	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
 	if me.has("druid_brood") and not awaiting_shift:
@@ -2205,6 +2220,40 @@ func _apply_marks(states: Dictionary) -> void:
 
 var _brood_minions := {}
 
+func _unit_or_null(id: int):
+	var u = _units.get(id)
+	return u if is_instance_valid(u) else null
+
+
+## The other side of DedicatedServer._kits_state.
+func _apply_kits(got: Dictionary) -> void:
+	var kits: Dictionary = got.get("v", {})
+	var carried: Dictionary = got.get("c", {})
+	var states: Dictionary = got.get("s", {})
+	for id in _units:
+		var u = _units[id]
+		if not is_instance_valid(u):
+			continue
+		var held: Array = states.get(id, [0.0, 0.0])
+		u.fright_time = held[0]
+		u.sleep_time = held[1]
+		if u is KitProp and got.get("p", {}).has(id):
+			u.info = got.p[id]
+		if not u is Champion:
+			continue
+		if u == player and (held[0] > 0.0 or carried.has(id)) and u.carry == null:
+			player.clear_move_intent()
+		u.carry = Carry.from_row(u, carried[id], _unit_or_null) if carried.has(id) else null
+		if u.kit != null:
+			if kits.has(id):
+				u.kit.apply_public(kits[id], _unit_or_null)
+				u.set_meta("kit_state", true)
+			elif u.has_meta("kit_state"):
+				u.remove_meta("kit_state")
+				u.kit.apply_public({}, _unit_or_null)
+	KitZone.apply_rows(got.get("z", {}), self, _unit_or_null)
+
+
 func _apply_broods(states: Dictionary) -> void:
 	for id in _brood_minions:
 		if not states.has(id) and is_instance_valid(_units.get(id)):
@@ -2482,6 +2531,7 @@ const REWIND_KEEPS := ["champion", "minion", "tower", "core", "gate", "fountain_
 ## the Voyagers stay; other units come and go to match `state`, and effects in
 ## flight are dropped. Replays only: nothing here asks the server.
 func rewind_to(state: ReplayState) -> void:
+	get_tree().call_group(MatchEnding.GROUP, "undo")
 	# The Top Plays run behind the results of a match that stays over.
 	Game.game_over = _clips != null
 	Game.match_time = state.match_seconds
@@ -2506,6 +2556,8 @@ func rewind_to(state: ReplayState) -> void:
 			continue
 		if u is Champion:
 			_settle_champion(u, state.rows.get(id, []))
+			if u.kit != null:
+				u.kit.rewound()
 			continue
 		var d: Dictionary = state.units.get(id, {})
 		if d.is_empty() or d.kind not in REWIND_KEEPS:
@@ -2635,6 +2687,7 @@ func _settle_champion(c: Champion, row: Array) -> void:
 func _clear_effects() -> void:
 	_samples.clear()
 	_drop = null
+	FloorMarks.clear()
 	for n in get_children():
 		if n is LastSeen:
 			n.forget()

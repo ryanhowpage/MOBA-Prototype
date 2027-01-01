@@ -32,6 +32,8 @@ const SPAWN_STAGGER := 0.6
 var map_info := {}
 var _wave_timer := FIRST_WAVE_DELAY
 var _wave_count := 0
+## The look this wave's minions wear (Minion.look_at_time).
+var _wave_look := 0
 # The training scene steps its waves on the physics clock.
 var _physics_wave_timers := false
 ## Voyagers per team this match (set by _build_map, also on the server), for
@@ -535,6 +537,7 @@ func _spawn_wave() -> void:
 	# feeds everyone (ModeRules.wave_extra_minions). Casters first, then melee.
 	for i in ModeRules.by_size(rules.wave_extra_minions, size, 0):
 		kinds.append("caster" if i % 2 == 0 else "melee")
+	_wave_look = Minion.look_at_time(Game.match_time)
 	for team in Game.alive_teams():
 		# Reinforced Wave team buff: this whole wave (every lane) comes out stronger.
 		var mults := {}
@@ -570,6 +573,7 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 		return
 	var m := Minion.new()
 	m.configure(kind, team)
+	m.look = _wave_look
 	m.lane_z = randf_range(-1.2, 1.2)
 	m.set_lane(lane)
 	# Behind a fallen enemy gate, this team's minions come out as super minions.

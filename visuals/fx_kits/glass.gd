@@ -163,3 +163,35 @@ func struck(_ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 		[Transform3D(Basis(Vector3.BACK, -0.5) * Basis.from_scale(Vector3(0.24, 0.8, 0.2) * sc), chest + Vector3(0.1, -0.35, -0.25) * sc), 0.03]], 0.6)
 	_break(root, 6, chest, 0.24 * sc, 2.8, 2.8)
 	return true
+
+
+# ---------------------------------------------- the knife that stays (GlassKit)
+
+## Where it stuck: hers for as long as it stays, with a ring on the deck round it
+## that shows how far pulling it out cuts.
+func knife_look(z, rec: Dictionary) -> void:
+	var floor_ := AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, rec.color, "phase_knife")
+	AbilityFx.mark_zone(floor_, z.team, null)
+	stuck(z, rec, z.dir if z.dir.length() > 0.05 else Vector3.RIGHT, z.left + 0.2)
+
+
+## The knife itself for `life` seconds, thrown along `way`: the point is in, the
+## rest stands out toward where she threw it from.
+func stuck(root: Node3D, _rec: Dictionary, way: Vector3, life: float) -> void:
+	var out := (Vector3(0, 0.75, 0) - way).normalized()
+	_grow(root, [[Transform3D(RiftFx.turned(out) * Basis.from_scale(Vector3(0.36, 1.5, 0.14)), Vector3(0, 0.75, 0)), 0.0]], life)
+	var side := way.cross(Vector3.UP)
+	_grow(root, [[Transform3D(RiftFx.turned((out + side * 0.25).normalized()) * Basis.from_scale(Vector3(0.24, 1.2, 0.08)), Vector3(0, 0.75, 0) + side * 0.22), 0.05],
+		[Transform3D(RiftFx.turned((out - side * 0.25).normalized()) * Basis.from_scale(Vector3(0.24, 1.2, 0.08)), Vector3(0, 0.75, 0) - side * 0.22), 0.05]], life, ECHO)
+
+
+func moment(what: String, ev: Dictionary, _u, _target, root: Node3D, rec: Dictionary) -> void:
+	if what == "pull":
+		pulled(root, rec, float(ev.get("r", 1.5)))
+
+
+## Out it comes: one cut all the way round, as wide as it hurts.
+func pulled(root: Node3D, _rec: Dictionary, r: float) -> void:
+	StrokeFx.sweep(root, PRISM, 6.0, 0.24, [[StrokeFx.at(Vector3(0, 0.9, 0), r), 0.0], [StrokeFx.at(Vector3(0, 0.5, 0), r * 0.75, 2.2, 0.1, true), 0.04]], 0.35)
+	_break(root, 14, Vector3(0, 0.9, 0), 0.3, 3.4, 3.4)
+	RayFx.light(root, PRISM, [RayFx.column(Vector3.ZERO, r * 0.4, 2.6)], 0.3, {"floor": r * 0.6, "tip": 0.9})

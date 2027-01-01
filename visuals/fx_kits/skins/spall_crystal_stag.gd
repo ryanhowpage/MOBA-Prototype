@@ -236,3 +236,11 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 		Wild.fall(root, Wild.leaf_mesh("violet"), 12, 0.7 * sc, 1.7 * sc, 1.1, 0.26 * sc, 0.4)
 		StrandFx.up(root, StrandFx.hoop(), VIOLET, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.2 * sc), Vector3(0, 0.1, 0)), 0.0, 0.18]], 0.9, {"swell": Vector2(0.2, 1.0), "taper": 0.0}))
 	return true
+
+
+## Tines fly out of the far side, with leaves off them.
+func splinter(root: Node3D, way: Vector3, r: float, half: float) -> void:
+	_own()
+	Wild.stand(root, _tine(), _spray(way, r, half), 0.42, {"rough": 0.2}, 0.0, 0.1)
+	Wild.scatter(root, Wild.leaf_mesh("violet"), 8, Vector3(0, 0.9, 0) + way * r * 0.5, 1.8, 1.4, 0.26, 0.8)
+	_glint(root, Vector3(0, 0.9, 0), 8, 5.0)

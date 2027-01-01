@@ -2,11 +2,12 @@
 	"_readme": [
 		"NEW badges on tooltips (core/new_content.gd).",
 		"Each entry stays NEW for 'days' days after its 'added' date (YYYY-MM-DD), by the player's clock.",
-		"kind: voyager or item (name = display name, any case) or feature (name = a key the UI passes: discord, practice_range, spectate, record_replays, patch_notes, items_and_builds, draft_tool, voyager_backstories, brightness, antialiasing, ability_light, map_detail, camera_<option key>, camera_portrait_place, settings_sync, collection, unranked, friends, friend_messages, match_history, first_matches, recommended_picks, shop).",
+		"kind: voyager or item (name = display name, any case) or feature (name = a key the UI passes: discord, practice_range, spectate, record_replays, patch_notes, items_and_builds, draft_tool, voyager_backstories, brightness, antialiasing, ability_light, map_detail, camera_<option key>, camera_portrait_place, settings_sync, collection, unranked, friends, friend_messages, match_history, first_matches, recommended_picks, shop, kill_banners).",
 		"To mark something new add a line; to end it early delete the line."
 	],
 	"days": 14,
 	"entries": [
+		{"kind": "feature", "name": "kill_banners", "added": "2027-01-01"},
 		{"kind": "feature", "name": "ability_light", "added": "2026-12-31"},
 		{"kind": "feature", "name": "map_detail", "added": "2026-12-31"},
 		{"kind": "feature", "name": "friend_messages", "added": "2026-12-28"},

@@ -45,16 +45,19 @@ cooldown_per_rank = -1.0
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Hot Seam"
-kind = "haste"
+kind = "kit"
+radius = 0.0
 cooldown = 16.0
 mana_cost = 40.0
 damage = 0.0
 cast_range = 0.0
 duration = 4.0
-move_speed_pct = 0.1
-attack_speed_pct = 0.3
-attack_speed_pct_per_rank = 0.1
+attack_speed_pct = 0.2
+attack_speed_pct_per_rank = 0.05
 cooldown_per_rank = -1.0
+kit_text = "For {duration} s you attack {attack_speed_pct%} faster, and your attacks on a target with 4 cracks splinter: up to {splinters} enemies in a cone behind them, {reach} m long, take {share%} of the attack's damage and get a crack."
+kit_nums = {"splinters": 3.0, "reach": 4.0, "angle": 60.0, "share": [0.4, 0.5, 0.6, 0.7]}
+kit_flags = PackedStringArray("looks_haste")
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
@@ -79,7 +82,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Fracture"
-description = "Each attack reduces the target's Kinetic Resist by 5% for 4 s, stacking up to 4 times (20%)."
+description = "Each attack cracks the target: 5% less Kinetic Resist for 4 s, up to 4 cracks (20%)."
 trigger = "attack_count"
 count = 1
 effect = "shred_target"
@@ -116,7 +119,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Run Hot"
-description = "Hot Seam gives 20% more move speed."
+description = "Hot Seam also gives 20% move speed."
 ability_mods = {"E": {"move_speed_pct": 0.2}}
 bot_weight = 0.8
 
