@@ -518,7 +518,7 @@ func _draw_drawer() -> void:
 		return
 	var style := DarkRelay.window_style()
 	style.border_color = Color(d.color_tint, 0.8)
-	style.set_content_margin_all(DarkRelay.FRAME + DarkRelay.SP_1)
+	style.set_content_margin_all(DarkRelay.FRAME)
 	_drawer.add_theme_stylebox_override("panel", style)
 	_drawer_face.texture = AbilityIcons.portrait(d)
 	_drawer_name.text = d.display_name.to_upper()
@@ -590,7 +590,7 @@ func _build_page() -> void:
 	_kit.add_theme_constant_override("separation", DarkRelay.SP_2)
 	var board := PanelContainer.new()
 	board.name = "Board"
-	board.add_theme_stylebox_override("panel", DarkRelay.card_style(DarkRelay.LAMP, DarkRelay.SP_3))
+	board.add_theme_stylebox_override("panel", DarkRelay.card_style(DarkRelay.LAMP, DarkRelay.SP_4))
 	body.add_child(board)
 	board.add_child(_kit)
 	_build_kit()
