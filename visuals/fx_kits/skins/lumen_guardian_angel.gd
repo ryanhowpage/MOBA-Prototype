@@ -41,6 +41,14 @@ func _flare(root: Node3D, at: Vector3, size: float, life: float) -> void:
 	RayFx.light(root, HALO, rays, life, {"tip": 0.9, "taper": 0.8})
 
 
+func light() -> Array:
+	return HALO
+
+
+func _tick_color() -> Color:
+	return Color(HALO[1])
+
+
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	var f := Winter.form(rec)
 	match rec.ground:
@@ -108,13 +116,13 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			_rings(root, f, 0.7 * sc, 2.3 * sc, 1.1)
 			_crosses(root, sc, 5, 0.5, 1.1)
 		"nanite_mend":
-			Winter.wind(root, Winter.feather(f), 9 + 4 * f, 0.9 * sc, 2.0 * sc, 0.38 * sc, 1.0)
-			_rings(root, f, 0.8 * sc, 0.3 * sc, 0.8, 2)
-			_crosses(root, sc, 4, 0.55, 1.0)
+			Winter.wind(root, Winter.feather(f), 6 + 3 * f, 0.9 * sc, 2.0 * sc, 0.38 * sc, 0.95)
+			_rings(root, f, 0.8 * sc, 0.3 * sc, 0.8)
+			_crosses(root, sc, 3, 0.5, 0.9)
 		_:
 			Winter.toss(root, Winter.feather(f), 3 + f, Vector3(0, 1.4, 0) * sc, 0.8, 0.6, 0.26 * sc, 0.7)
 			_crosses(root, sc, 1, 0.38, 0.7)
-	if rec.ground in ["halo_field", "nanite_mend"] and AbilityFx._ok(src) and src != u:
+	if rec.ground == "halo_field" and AbilityFx._ok(src) and src != u:
 		var stream := StrandFx.cord(src, u, 0.6, HALO, [], 0.26)
 		if stream != null:
 			for l in stream.lines:
@@ -143,6 +151,17 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	_flare(root, Vector3.ZERO, 1.4 * sc, 0.4)
 	_rings(root, f, 1.1 * sc, -0.4 * sc, 0.5)
 	Winter.toss(root, Winter.feather(f), 5 + 2 * f, Vector3.ZERO, 2.0, 1.8, 0.3 * sc, 0.7)
+
+
+## Light first, then what is left of a wing.
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	super(what, ev, u, target, root, rec)
+	var f := Winter.form(rec)
+	match what:
+		"bounce", "snap":
+			Winter.toss(root, Winter.feather(f), 4 + 2 * f, Vector3(0, 1.0, 0), 1.6, 1.4, 0.3, 0.7)
+		"collapse":
+			Winter.toss(root, Winter.feather(f), 6 + 3 * f, Vector3(0, 1.8, 0), 1.2, 0.3, 0.34, 1.2)
 
 
 ## Basic attack: one feather, quill first, and a thread of light.

@@ -9,100 +9,101 @@
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
 key = "Q"
-display_name = "Ram Boost"
-kind = "engage_dash"
+display_name = "Burrow"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "moves", "area", "at_cursor")
+kit_nums = {"under": 0.5, "under_far": 0.9}
+kit_text = "Dig under and come up to {cast_range} m away, {under} to {under_far} s later depending on the distance. Nothing can hit you underground, but everyone sees the earth move. Enemies within {radius} m of where you come up take {damage} (+{ap_ratio%} NRG) energy damage and are knocked up for {stun_duration} s."
 cooldown = 14.0
+cooldown_per_rank = -1.0
 mana_cost = 60.0
 damage = 75.0
+damage_per_rank = 30.0
 ap_ratio = 0.4
 damage_type = "energy"
 cast_range = 7.0
-speed = 20.0
 radius = 1.8
-slow_pct = 0.4
-slow_duration = 1.5
-duration = 3.0
-self_shield = 40.0
-self_shield_per_rank = 15.0
-self_shield_per_target = 30.0
-self_shield_per_target_per_rank = 10.0
-bonus_hp_ratio = 0.1
-damage_per_rank = 30.0
-cooldown_per_rank = -1.0
+stun_duration = 0.6
+knockup = true
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Seismic Charge"
-kind = "area"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "hold_free")
+kit_nums = {"most": 3, "stun": 1.0}
+kit_text = "Tap to bury a charge at your feet for {duration} s, up to {most} at once. Hold for {charge_time} s to set them all off, for free and at any time. Enemies within {radius} m of a charge take {damage} (+{ap_ratio%} NRG) energy damage and are slowed by {slow_pct%} for {slow_duration} s. An enemy hit by two or more at once is stunned for {stun} s."
 cooldown = 8.0
 mana_cost = 35.0
 damage = 50.0
+damage_per_rank = 25.0
 ap_ratio = 0.3
 damage_type = "energy"
 cast_range = 0.0
 radius = 2.6
-delay = 0.35
-stun_duration = 0.6
-damage_per_rank = 25.0
+duration = 10.0
+slow_pct = 0.4
+slow_duration = 1.5
+charge_time = 0.3
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Ore Plating"
-kind = "shield"
-move_speed_pct = 0.3
-buff_duration = 3.0
+display_name = "Ore Wall"
+kind = "kit"
+kit_nums = {"last_ore": 0.25, "wide": 3.0, "wide_ore": 0.5, "shield_time": 3.0}
+kit_text = "Spend all your ore to raise a wall across the spot you aim at, up to {cast_range} m away. It is {wide} m wide and stands for {duration} s, plus {wide_ore} m and {last_ore} s for each ore. Nobody can walk through it. You also gain a {damage} (+{ap_ratio%} NRG) shield for {shield_time} s."
 cooldown = 16.0
-mana_cost = 50.0
-damage = 140.0
-ap_ratio = 0.3
-duration = 3.0
-damage_per_rank = 45.0
 cooldown_per_rank = -1.0
+mana_cost = 50.0
+damage = 60.0
+damage_per_rank = 25.0
+ap_ratio = 0.2
+cast_range = 5.0
+duration = 2.5
+buff_duration = 3.0
+width = 3.0
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Core Drill"
-kind = "engage_dash"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "moves", "area", "at_cursor")
+kit_nums = {"under": 1.0, "shaft": 5.0, "shaft_reach": 1.6, "shaft_ride": 0.6}
+kit_text = "Drill a shaft to a spot up to {cast_range} m away and ride through it in {under} s, out of reach. You burst out at the end: enemies within {radius} m take {damage} (+{ap_ratio%} NRG) energy damage and are thrown up for {stun_duration} s. The shaft stays open for {shaft} s. Allied Voyagers can press interact at either end to travel through it in {shaft_ride} s."
 cooldown = 90.0
+cooldown_per_rank = -10.0
 mana_cost = 100.0
 damage = 160.0
+damage_per_rank = 80.0
 ap_ratio = 0.6
 damage_type = "energy"
-cast_range = 9.0
-speed = 22.0
+cast_range = 12.0
 radius = 3.4
-stun_duration = 1.25
-damage_per_rank = 80.0
-stun_per_rank = 0.25
-cooldown_per_rank = -10.0
+stun_duration = 1.0
+knockup = true
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Ore Reserves"
-description = "Dropping below 35% health grants a 60 (+15 per level after 1) (+8% max health) shield for 4 s (45 s cooldown)."
-trigger = "low_health"
-effect = "shield_self"
-threshold = 0.35
-cooldown = 45.0
-duration = 4.0
-amount = 60.0
-amount_per_level = 15.0
-max_hp_ratio = 0.08
+description = "Your abilities break ore out of the ground: one piece each, two if they hit an enemy Voyager. Pieces lie there for {seconds} s. Walk over one to gain a shield of {shield} plus {shield_health%} of your max health for {shield_time} s, which stacks and refreshes, and to store it as ore, up to {cap}."
+trigger = "always"
+effect = "stats"
+kit_nums = {"seconds": 8.0, "shield": [10.0, 2.0], "shield_health": 0.01, "shield_time": 5.0, "cap": 6, "touch": 0.9}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Double Ram"
-description = "Ram Boost holds 2 charges, but its cooldown is 3 s longer."
+display_name = "Double Burrow"
+description = "Burrow holds 2 charges, but its cooldown is 3 s longer."
 ability_mods = {"Q": {"charges": 1, "cooldown": 3.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
-display_name = "Long Boost"
-description = "Ram Boost reaches 2.5 m farther."
+display_name = "Long Tunnel"
+description = "Burrow reaches 2.5 m farther."
 ability_mods = {"Q": {"cast_range": 2.5}}
 bot_weight = 0.8
 
@@ -114,8 +115,8 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Tremor"
-description = "Seismic Charge covers 0.8 m more and stuns 0.15 s longer."
-ability_mods = {"W": {"radius": 0.8, "stun_duration": 0.15}}
+description = "Seismic Charge covers 0.8 m more and its stun lasts 0.25 s longer."
+ability_mods = {"W": {"radius": 0.8, "stun": 0.25}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
@@ -133,15 +134,15 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Ore Rush"
-description = "Ore Plating's move speed is 20% higher."
-ability_mods = {"E": {"move_speed_pct": 0.2}}
+description = "Raising Ore Wall also gives you 30% move speed for 3 s."
+ability_mods = {"E": {"move_speed_pct": 0.3}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Dense Ore"
-description = "Ore Plating also shields you for 8% of your max health for 2.5 s."
-ability_mods = {"E": {"self_shield_hp_ratio": 0.08}}
+description = "You can store 3 more ore."
+passive_mods = {"cap": 3}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -152,7 +153,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Deep Core"
-description = "Core Drill hits everyone within 1.2 m more of where you land."
+description = "Core Drill hits everyone within 1.2 m more of where you burst out."
 ability_mods = {"R": {"radius": 1.2}}
 bot_weight = 1.0
 
@@ -178,7 +179,7 @@ title = "Asteroid-Mining Mech"
 faction = "Kestrel"
 lore = "A mining frame salvaged from the belt and rebuilt for the corridor, still caked in the asteroid dust it is named for. Nobody is sure whether the pilot is still inside."
 backstory = "Regolith was a mining frame working the asteroid belt around Anvil, abandoned when its seam ran out and left caked in the dust it is named for. A Kestrel dock crew salvaged it, rebuilt it for the corridor, and wired a printed pilot into its cab on a dare. The rig woke up.\n\nNobody is sure now whether the pilot is still inside. The pilot answers to the name, but so does the mech when the cab is empty. Regolith cracks the hull, Breach goes through it, Monolith holds the target still, and Flashpoint and Accretor finish the job. Kestrel calls it the demolition crew."
-description = "Tanky engage. Ram Boost into a group to slow everyone and shield up for each Voyager hit, stun them with Seismic Charge, and run them down behind Ore Plating."
+description = "Tanky engage. Dig under a fight and come up in the middle of it, set off the Seismic Charges you left behind, and cut off the way out with a wall of the ore you picked up. Core Drill opens a shaft your team can follow you through."
 max_hp = 660.0
 hp_per_level = 105.0
 hp_regen = 2.8
