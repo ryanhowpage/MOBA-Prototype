@@ -49,17 +49,18 @@ func _run() -> void:
 					and faces.get_global_rect().end.x <= hero.get_global_rect().end.x
 					and notes._hero_sub.get_global_rect().end.x <= hero.get_global_rect().end.x,
 					"E89 banner summary and face count fit")
-			var seat: Control = lobby._team_boxes[0].seats.get_child(0)
-			var card: Control = lobby._cards[_path("cordon")]
-			var tag := card.find_child("ClassLabel", true, false) as Label
-			_check(seat.tooltip_text.contains("\nPicking · Comet") and tag.text == "Taken"
-					and lobby._team_boxes[1].seats.get_child(2).tooltip_text.contains("\nBanning"),
-					"E90 draft states precede names and fit taken cards")
+			var seats := lobby._stage.teams
+			_check(seats[0].cards[0].tag == "Picking" and seats[0].cards[0].title.text == "Comet" and seats[1].cards[2].tag == "Banning"
+					and lobby._voyagers.by_path[_path("cordon")].gone == "Taken",
+					"E90 draft states show on the cards, and taken Voyagers say so")
+			var view := lobby._stage.get_global_rect().grow(1.0)
+			_check(seats.all(func(row: VoyagerTeamRow) -> bool: return not row.visible or view.encloses(row.get_global_rect())) and view.encloses(lobby._stage.bar_panel.get_global_rect())
+					and view.encloses(lobby._stage.panel.get_global_rect()), "Voyager select fits the window")
 			var front := menu._main_box
-			var view := get_viewport().get_visible_rect()
+			var window := get_viewport().get_visible_rect()
 			var parts: Array = [menu._version, front._news, front._plate, front._season, menu._bar.buttons[MenuTopBar.QUIT], menu._title]
 			front._season.show()
-			var clear := parts.all(func(c: Control) -> bool: return view.encloses(c.get_global_rect()))
+			var clear := parts.all(func(c: Control) -> bool: return window.encloses(c.get_global_rect()))
 			for i in parts.size():
 				for j in i:
 					clear = clear and not parts[i].get_global_rect().intersects(parts[j].get_global_rect())

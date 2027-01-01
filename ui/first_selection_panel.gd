@@ -43,16 +43,7 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(820, 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = VoyagerSelectLayout.BG
-	sb.border_color = VoyagerSelectLayout.BORDER
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(DarkRelay.R_PANEL)
-	sb.corner_detail = 1
-	sb.set_content_margin_all(26)
-	sb.shadow_color = Color(0, 0, 0, 0.5)
-	sb.shadow_size = 18
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", DarkRelay.big_window_style())
 	center.add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)

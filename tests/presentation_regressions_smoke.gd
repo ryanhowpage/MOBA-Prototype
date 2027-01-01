@@ -123,12 +123,14 @@ func _run() -> void:
 	relic.id = "railcharge"
 	check(AbilityIcons.relic(relic) is CompressedTexture2D, "relic slot uses the drawn relic icon")
 	var zerus: ChampionData = load("res://data/zerus.tres")
-	var card := ChampionHoverCard.new()
-	card._data = zerus
 	var browser := ChampionBrowser.new()
 	browser._champions = [zerus]
-	check(browser._entries().has(zerus.abilities[0].form_variant) and card._entries().has(zerus.abilities[0].form_variant), "both views list Wick")
-	card.free()
+	check(browser._entries().has(zerus.abilities[0].form_variant), "the browser lists Wick")
+	var info := VoyagerInfo.new()
+	add_child(info)
+	info.show_voyager(zerus)
+	check(zerus.abilities[0].form_variant.display_name in info._rows[1].tooltip_text, "Voyager select tells about Wick")
+	info.free()
 	browser.free()
 	var vision := ClientVision.new()
 	Game.vision = vision

@@ -136,7 +136,7 @@ func starting_rank(a: AbilityData) -> int:
 	return 1 if "innate" in a.kit_flags or (a.key == "R" and free_ult_rank) else 0
 
 
-## Abilities in the order shown by the browser and draft hover card.
+## Abilities in the order shown by the browser.
 func inspection_entries() -> Array:
 	var entries := []
 	if passive != null:

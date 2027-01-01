@@ -69,12 +69,7 @@ func _run() -> void:
 				_check(_fit(b), "V37 " + b.text)
 		_check(actions == 2, "V37 draft actions visible")
 		_check(_fit(spectator._help) and not spectator._help.get_global_rect().intersects(spectator._minimap.get_global_rect()), "V51 spectator help")
-	# Hold the pointer on a card while the viewport changes, then hover afresh.
-	select.set_process(false)
-	select._set_hover(7)
-	await _settle()
 	_check(hud._objectives.position == Vector2(16, 8) and hud._corner.position.y == 10.0 and hud._help_scroll.offset_top == Hud.HELP_TOP, "standard top corners")
-	_check(select._hover_card.scale == Vector2.ONE, "standard hover card scale")
 	for window in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
 		get_window().size = window
 		get_window().content_scale_factor = 2.0
@@ -112,15 +107,7 @@ func _run() -> void:
 			hud._bond_banner.hide()
 			hud._respawn.hide()
 		hud._set_help_expanded(false)
-		_check(_fit(select._hover_card), "V60 open card after resize")
-		for index in [0, 7]:
-			select._set_hover(-1)
-			select._set_hover(index)
-			await _settle()
-			_check(select._hover_card.visible and _fit(select._hover_card), "V60 fresh hover " + str(index))
-			select._hover_card.cycle(1)
-			await _settle()
-			_check(_fit(select._hover_card), "V60 ability change")
+		_check(_fit(select._start) and _fit(select._stage.panel), "V60 Voyager select")
 	hud._recall.show()
 	hud._objective_status.text = "Channeling"
 	hud._feed.add_line("A long announcement that wraps onto a second line in a narrow window", Color.WHITE)

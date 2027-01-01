@@ -171,18 +171,12 @@ func _check_lobby() -> void:
 	lobby._refresh()
 	await _frames()
 	_service.closed = []
-	var seat := func(player: String) -> Control:
-		for l: Label in lobby.find_children("*", "Label", true, false):
-			if l.text == player and not l.is_queued_for_deletion():
-				var box: Node = l
-				while box != null and not box is PanelContainer:
-					box = box.get_parent()
-				return box
-		return null
-	_click(seat.call("Ryan (You)"))
-	_click(seat.call("Guest"))
+	var seats: Array = lobby._stage.teams[0].cards
+	_check(seats[0].title.text == "Ryan (You)" and seats[1].title.text == "Bix" and seats[2].title.text == "Guest", "each seat's card names its player")
+	seats[0].pressed.emit()
+	seats[2].pressed.emit()
 	_check(Social._profile == null, "your own seat and a guest's open nothing")
-	_click(seat.call("Bix"))
+	seats[1].pressed.emit()
 	await _shot("lobby")
 	_check(Social._profile != null and Social._profile.profile.get("id", "") == "a_2", "a player's seat opens their profile")
 	net.lobby.phase = "draft"

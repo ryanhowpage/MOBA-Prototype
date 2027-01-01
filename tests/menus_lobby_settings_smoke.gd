@@ -159,9 +159,8 @@ func _lobby_labels() -> void:
 	_check(MatchSetup.size_label(2, MatchSetup.MAP_DELTA) == "2v2v2", "size label 2 on The Delta is 2v2v2")
 	_check(MatchSetup.size_label(5, MatchSetup.MAP_PRIME) == "5v5", "size label on Relay Prime is 5v5")
 	_check(MatchSetup.size_label(3, MatchSetup.MAP_SPIRE) == "3v3", "size label on The Spire is 3v3")
-	var lobby: LobbyScreen = load("res://ui/lobby_screen.gd").new()
-	lobby._champions = ChampionSelect.find_champions()
-	lobby._build()
+	var lobby := TestLobby.new()
+	add_child(lobby)
 	var net := DedicatedServer.new()
 	net.lobby = {"phase": DedicatedServer.PHASE_LOBBY, "map": MatchSetup.MAP_DELTA, "team_size": 3,
 		"team_count": 3, "seats": [[], [], []], "you": 1, "leader": 1}
@@ -170,19 +169,19 @@ func _lobby_labels() -> void:
 	lobby._reactor_panel = ReactorPanel.new()
 	lobby.add_child(lobby._reactor_panel)
 	lobby._refresh()
-	_check("3v3v3" in lobby._title.text and "The Delta" in lobby._title.text, "lobby title says 3v3v3 on The Delta (%s)" % lobby._title.text)
+	_check(lobby._stage.plate.mode == "3v3v3" and lobby._stage.plate.map == "The Delta", "lobby title says 3v3v3 on The Delta (%s)" % lobby._stage.plate.mode)
 	_check(lobby._reactor_panel == null and lobby._reactor_sent_for == "", "leaving draft closes Reactor and allows the same pick to resend")
 	var shown := ""
-	for i in lobby._size_pick.item_count:
-		if lobby._size_pick.get_item_metadata(i) == 3:
-			shown = lobby._size_pick.get_item_text(i)
+	for i in lobby._lobby_panel.size_pick.item_count:
+		if lobby._lobby_panel.size_pick.get_item_metadata(i) == 3:
+			shown = lobby._lobby_panel.size_pick.get_item_text(i)
 	_check(shown == "3v3v3", "team-size picker says 3v3v3 on The Delta (%s)" % shown)
 	net.lobby.map = MatchSetup.MAP_PRIME
 	net.lobby.team_size = 5
 	net.lobby.team_count = 2
 	net.lobby.seats = [[], []]
 	lobby._refresh()
-	_check("5v5" in lobby._title.text and not "5v5v5" in lobby._title.text, "lobby title says 5v5 on Relay Prime (%s)" % lobby._title.text)
+	_check(lobby._stage.plate.mode == "5v5", "lobby title says 5v5 on Relay Prime (%s)" % lobby._stage.plate.mode)
 	lobby.free()
 	net.free()
 
@@ -333,31 +332,31 @@ func _online_bar_fits() -> void:
 	var lobby := TestLobby.new()
 	add_child(lobby)
 	lobby._spell_picker.show_ids(["jump_drive", "field_medkit"])
-	lobby._reactor_tile.icon = AbilityIcons.reactor(ReactorPage.rules().find("kite_jets"))
-	lobby._reactor_tile.text = "Reactor  ·  2/10/10"
-	lobby._skin_drop.add_item("Five To Midnight")
-	lobby._lock_btn.text = "Lock In Drone Druid  (Enter)"
-	lobby._loadout_summary.text = "Relics: Singularity Lens, Resonance Prism, Gravity Anchor    Bonded: Courier's Rhythm"
-	var leave: Button = lobby.find_children("*", "Button", true, false).filter(func(b): return b.text == "Leave  (Esc)")[0]
+	var page := ReactorPage.empty_page()
+	page.module = "kite_jets"
+	lobby._loadout.show_reactor(page)
+	lobby._loadout.show_relics(["singularity_lens", "resonance_prism", "gravity_anchor"])
+	lobby._lock_btn.text = "Lock In Drone Druid"
+	lobby._status.text = "Bonded: Courier's Rhythm"
 	for window in [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080)]:
 		for factor in [1.0, 1.3, 1.5, 2.0]:
 			get_window().size = window
 			get_window().content_scale_factor = factor
 			for state in ["draft", "paused draft", "paused draft with relics", "lobby"]:
 				var draft: bool = state != "lobby"
-				lobby._loadout_box.visible = draft
-				lobby._skin_drop.visible = draft
+				lobby._loadout.visible = draft
+				lobby._loadout.show_groups(true, true, "relics" in state)
 				lobby._lock_btn.visible = draft
 				lobby._resume_draft.visible = "paused" in state
-				lobby._loadout_summary.visible = "relics" in state
 				for b in [lobby._ready_btn, lobby._start_btn, lobby._spectate_btn, lobby._friends_btn]:
 					b.visible = not draft
+				lobby._stage.arrange()
 				await _frames(6)
 				var view := get_viewport().get_visible_rect().grow(1.0)
 				var rects: Array[Rect2] = []
 				var outside := PackedStringArray()
-				for c: Control in [lobby._spell_picker, lobby._reactor_tile, lobby._skin_drop, lobby._loadout_summary, lobby._ready_btn,
-						lobby._start_btn, lobby._lock_btn, lobby._resume_draft, lobby._spectate_btn, lobby._friends_btn, leave]:
+				for c: Control in [lobby._spell_picker, lobby._reactor_tile, lobby._loadout.relics, lobby._status, lobby._ready_btn,
+						lobby._start_btn, lobby._lock_btn, lobby._resume_draft, lobby._spectate_btn, lobby._friends_btn, lobby._leave_btn]:
 					if c.is_visible_in_tree():
 						var rect := c.get_global_rect()
 						if not view.encloses(rect) or rects.any(func(o: Rect2) -> bool: return o.intersects(rect)):
