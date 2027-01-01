@@ -660,6 +660,8 @@ static func _asteroids(root: Node3D, rng: RandomNumberGenerator, layout: MapLayo
 		meshes.append(_solid_mesh(st))
 	var sets := [[], [], []]
 	var clear := Terrain.kite(layout.map_half + 7.0, layout.base_corner_pull)
+	# The ships passing round the map fly between them (BaseLife).
+	var ways := BaseLife.ROUTES[MatchSetup.MAP_PRIME].map(BaseLife.route)
 	for i in 78:
 		var a := rng.randf() * TAU
 		var dir := Vector2(cos(a), sin(a))
@@ -668,7 +670,9 @@ static func _asteroids(root: Node3D, rng: RandomNumberGenerator, layout: MapLayo
 		if Geometry2D.is_point_in_polygon(p, clear) or Geometry2D.is_point_in_polygon(p - dir * s * 1.4, clear):
 			continue
 		var b := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
-		sets[i % 3].append(Transform3D(b.scaled(Vector3(s, s, s)), Vector3(p.x, rng.randf_range(-11.0, -3.0) - s * 0.4, p.y)))
+		var at := Vector3(p.x, rng.randf_range(-11.0, -3.0) - s * 0.4, p.y)
+		if not BaseLife.in_the_way(ways, at, s * 1.3):
+			sets[i % 3].append(Transform3D(b.scaled(Vector3(s, s, s)), at))
 	for i in 3:
 		Terrain._multimesh(root, sets[i], meshes[i], mat, Vector3.ONE, 0.0)
 

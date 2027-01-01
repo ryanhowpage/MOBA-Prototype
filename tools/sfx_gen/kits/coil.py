@@ -54,6 +54,12 @@ def collapse(r):
     return room(r, mix(suck(r, 0.12, 200, 1500, 1.0) * 1.2, charge(r, 0.13, 90, 520) * 0.9, at(out, 0.12), at(after, 0.3)), "hangar", 0.18)
 
 
+@sound("champions/coil_drag", "hit", 2)
+def dragged_in(r):
+    # Whoever he had magnetized leaves the deck and clanks home against the coils.
+    return room(r, mix(charge(r, 0.22, 140, 900) * 0.8, arc(r, 0.35, 1.2) * 0.8, at(mix(drum(r, 0.9, 0.5), strike(r, "iron", 148, 0.7, 0.8, 0.8) * 0.6), 0.2)), "deck")
+
+
 @sound("champions/coil_passive_chain_shock", "soft")
 def shock(r):
     return room(r, mix(arc(r, 0.35, 0.8), strike(r, "steel", 520, 0.2, 0.8, 0.15) * 0.5, thump(0.12, 180, 80, 0.03) * 0.5), "deck")

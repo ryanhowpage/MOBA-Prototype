@@ -233,6 +233,29 @@ func struck(_ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 	return true
 
 
+## A full load is a strike from above that stays on them; a spark jumps as one
+## fork, with a scrap of cloud where it lands.
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	var f := _f(rec)
+	var sc: float = AbilityFx._scale(target) if target != null else 1.0
+	match what:
+		"stun":
+			struck(ev, u, target, root, rec)
+		"full":
+			_fork(root, [[Vector3(0.2, 3.4, -0.3) * sc, Vector3(0, 0.1, 0), 0.7 * sc, 0.0]] + _leap(4, Vector3(0, 1.6 * sc, 0), 0.8 * sc, 0.2, 0.4 * sc, 0.06), 0.5, 0.1)
+			Weather.rain(root, 0.0, 0.6 * sc, 12, 0.5, RAIN, {"tall": 2.0 * sc})
+		"spark", "run":
+			var big := 1.0 if what == "spark" else 0.65
+			var to := Vector3(0, 1.1 * sc, 0)
+			_fork(root, [[Vector3(ev.get("px", 0.0), 1.2, ev.get("pz", 0.0)), to, 0.75 * big, 0.0]] + _leap(4, to, 0.7 * big, 0.4, 0.4 * big, 0.06), 0.4, 0.05)
+			if what == "spark":
+				Weather.cloud(root, Vector3(0, 1.5 * sc, -0.15), 0.6 * sc, 0.5, CLOUDS[f], {"storm": 2.0, "come": 0.05, "go": 0.3})
+
+
+func moment_life(_what: String) -> float:
+	return 1.4
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground == "rain_floor":
 		return

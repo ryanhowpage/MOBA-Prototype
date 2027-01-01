@@ -95,7 +95,7 @@ func _check_data() -> void:
 						continue
 					for f in opt.ability_mods[key]:
 						var v = opt.ability_mods[key][f]
-						var cur = probe.get(f)
+						var cur = base.num_at(f, 4) if base.kit_nums.has(f) else probe.get(f)
 						if cur == null:
 							problems.append("%s: AbilityData has no field %s" % [opt.display_name, f])
 						elif (typeof(cur) == TYPE_BOOL) != (typeof(v) == TYPE_BOOL):
@@ -107,7 +107,7 @@ func _check_data() -> void:
 					var with := base.at_rank(4, mods)
 					var changed := false
 					for f in mods:
-						if plain.get(f) != with.get(f):
+						if plain.get(f) != with.get(f) or plain.num(f) != with.num(f):
 							changed = true
 					if not changed:
 						problems.append("%s: does nothing to %s" % [opt.display_name, key])
@@ -133,7 +133,7 @@ func _changes_passive(d: ChampionData, opt: TalentOption) -> bool:
 	if d.passive == null or opt.passive_mods.is_empty():
 		return false
 	for f in opt.passive_mods:
-		var cur = d.passive.get(f)
+		var cur = d.passive.kit_nums.get(f, d.passive.get(f))
 		if cur == null or typeof(cur) == TYPE_BOOL or float(opt.passive_mods[f]) == 0.0:
 			return false
 	return true
@@ -297,15 +297,15 @@ func _check_match() -> void:
 	flashpoint.stun_time = 0.0
 	_check(flashpoint.cast("E", flashpoint.global_position), "Heat Shield cast")
 	_check(flashpoint.current_haste_move_pct() > 0.3, "Heat Sink: Heat Shield gives move speed")
-	# Bloom: Thornweave at level 20.
+	# Bloom: Overgrowth at level 25.
 	_level(bloom, [0, 0, 0, 0])
 	bloom.mana = bloom.max_mana
 	bloom.global_position = beepis.global_position + Vector3(0, 0, 2)
 	beepis.apply_stun(3.0)
 	beepis.apply_slow(0.5, 3.0)
 	_check(beepis.is_stunned(), "Beepis is stunned")
-	_check(bloom.cast("E", beepis.global_position), "Bark Weave cast on Beepis")
-	_check(not beepis.is_stunned() and not beepis.is_slowed(), "Thornweave: Bark Weave removes the stun and slow")
+	_check(bloom.cast("R", beepis.global_position), "Verdant Ring planted beside Beepis")
+	_check(not beepis.is_stunned() and not beepis.is_slowed(), "Overgrowth: Verdant Ring removes the stun and slow")
 	var shielded: AbilityData = coil.abilities["E"].duplicate()
 	shielded.self_shield_hp_ratio = 0.1
 	coil.shield = 0.0

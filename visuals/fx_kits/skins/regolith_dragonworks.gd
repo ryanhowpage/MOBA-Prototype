@@ -95,7 +95,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_embers(root, 12, Vector3(0, 0.3, 0), 0.8 * sc)
 
 
-func acted(_ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+	super(ev, u, root, rec)
 	var sc := AbilityFx._scale(u)
 	var hot := _heat(u)
 	match rec.ground:
@@ -182,7 +183,7 @@ func _crash(root: Node3D, r: float, hot: float) -> void:
 	_embers(root, 48, Vector3(0, 0.3, 0), r * 0.7, {"speed": 7.5, "life": 1.1})
 
 
-## Ore Plating: scales snap shut round the body, one row at a time, from the
+## Ore Wall's shield: scales snap shut round the body, one row at a time, from the
 ## feet up, each with a spark. They stay above the team ring and
 ## open toward the camera, so the ring and the body show.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
@@ -224,43 +225,23 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 		_throw(root, 5, Vector3.ZERO, {"size": 0.16, "up": 3.0, "deck": 0.05})
 
 
-func dash(u, rec: Dictionary) -> bool:
-	var sc := AbilityFx._scale(u)
+## Embers catch where it passes under: two lines of fire over the moving earth.
+func _furrow(root: Node3D, way: Vector3, n: int, rec: Dictionary, z: KitZone) -> void:
+	super(root, way, n, rec, z)
 	var deep: bool = rec.ground == "bore_hole"
-	var hot := _heat(u)
-	var lead := WakeFx.lead(u, (0.95 if deep else 0.8) * sc)
-	if lead != null:
-		# Fire streams back off the shoulders and folded wings.
-		var tail := (2.8 if deep else 2.1) * sc * hot
-		var tongues := []
-		for i in (7 if deep else 5):
-			var a := lerpf(-1.5, 1.5, i / (6.0 if deep else 4.0))
-			var off := Vector3(sin(a), cos(a) * 0.7, 0)
-			tongues.append([(off * 0.55 + Vector3(0, 0.05, -0.1)) * sc, 0.6 * sc, tail * (0.7 + 0.3 * RiseFx.odd(i)), -0.3, (Vector3.FORWARD + off * 0.12).normalized()])
-		FlameFx.light(lead, FIRE, tongues, 60.0, Vector2.ZERO, false)
-		AbilityFx.particles(lead, {"tex": "spark", "col": SPARK, "size": 0.09, "amount": 40 if deep else 26, "life": 0.7, "ring": [0.2 * sc, 0.6 * sc],
-			"dir": Vector3(0, 0.6, -1), "spread": 35.0, "speed": 3.0, "gravity": Vector3(0, -1.5, 0), "world": true})
-		if deep:
-			_dive(lead, sc)
-	WakeFx.behind(u, 0.9, func(root: Node3D, way: Vector3, n: int) -> void:
-		var side := way.cross(Vector3.UP)
-		var s := 1.0 if n % 2 == 0 else -1.0
-		var wide := 0.62 if deep else 0.34
-		# Embers catch where it passed: two lines under the wings of the dive,
-		# or the claws' furrows.
-		var small := (0.75 if deep else 0.55) * hot
-		FlameFx.light(root, FIRE, [[side * wide, 0.5 * small, 1.0 * small, 0.0], [-side * wide + way * 0.3, 0.45 * small, 0.8 * small, 0.05]], 0.6)
-		_embers(root, 5, Vector3(0, 0.25, 0), wide + 0.2, {"speed": 1.6, "life": 0.9, "gravity": Vector3(0, 0.6, 0)})
-		_dust(root, [[side * s * 0.4 + Vector3(0, 0.15, 0), side * s * 2.0 + Vector3.UP * 0.7, 0.85, 0.0]], 0.7, 0.35)
-		if not deep and n % 2 == 0:
-			_throw(root, 3, Vector3(0, 0.2, 0), {"size": 0.16, "up": 4.0, "out": 2.0}))
-	return true
+	var hot := _heat(z)
+	var side := way.cross(Vector3.UP)
+	var wide := 0.62 if deep else 0.34
+	var small := (0.75 if deep else 0.55) * hot
+	FlameFx.light(root, FIRE, [[side * wide, 0.5 * small, 1.0 * small, 0.0], [-side * wide + way * 0.3, 0.45 * small, 0.8 * small, 0.05]], 0.6)
+	_embers(root, 5, Vector3(0, 0.25, 0), wide + 0.2, {"speed": 1.6, "life": 0.9, "gravity": Vector3(0, 0.6, 0)})
 
 
-## The dive's nose: the drill with fire wound round it.
-func _dive(lead: Node3D, sc: float) -> void:
+## Core Drill's bit, with fire wound round it.
+func _bit(lead: Node3D) -> void:
+	var sc := 1.0
 	var drill := _drill(1.15 * sc)
-	drill.position = Vector3(0, -0.1, 0.6) * sc
+	drill.position = Vector3(0, 0.05, 0.1) * sc
 	lead.add_child(drill)
 	var twist := Node3D.new()
 	twist.position = drill.position

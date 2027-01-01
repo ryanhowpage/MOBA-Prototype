@@ -10,7 +10,10 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Glint"
-kind = "skillshot"
+kind = "kit"
+kit_flags = PackedStringArray("aim_line", "damage")
+kit_nums = {"bounce": 6.0, "heal": [35.0, 50.0, 65.0, 80.0], "heal_nrg": 0.2}
+kit_text = "Fires a glint up to {cast_range} m that bounces off terrain once and flies {bounce} m more. The first enemy hit takes {damage} (+{ap_ratio%} NRG) energy damage and is slowed by {slow_pct%} for {slow_duration} s. Each allied Voyager it passes heals for {heal} (+{heal_nrg%} NRG)."
 cooldown = 6.0
 mana_cost = 30.0
 damage = 60.0
@@ -19,7 +22,7 @@ damage_type = "energy"
 cast_range = 9.0
 speed = 20.0
 width = 0.6
-slow_pct = 0.5
+slow_pct = 0.35
 slow_duration = 1.5
 damage_per_rank = 30.0
 cooldown_per_rank = -0.25
@@ -28,13 +31,16 @@ cooldown_per_rank = -0.25
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Nanite Mend"
-kind = "ally_heal"
+kind = "kit"
+kit_nums = {"heal": [45.0, 60.0, 75.0, 90.0], "heal_nrg": 0.2, "walk": 0.8, "leash": 8.0, "self_share": 0.5, "hop": 0.0}
+kit_text = "Holds a beam of light on the ally nearest the cursor within {cast_range} m for up to {duration} s, healing {heal} (+{heal_nrg%} NRG) every second. You can walk at {walk%} speed but not attack. The beam breaks if they get more than {leash} m away or an enemy Voyager stands in it. Press again to stop. On yourself it heals half as much."
 cooldown = 10.0
 mana_cost = 55.0
-damage = 90.0
-ap_ratio = 0.4
+damage = 0.0
 cast_range = 7.0
-damage_per_rank = 30.0
+radius = 0.0
+width = 0.3
+duration = 2.5
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -58,15 +64,17 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Mass Reboot"
-kind = "ally_heal"
+kind = "kit"
+kit_nums = {"heal": [120.0, 190.0, 260.0], "heal_nrg": 0.4, "back": [0.25, 0.35, 0.45]}
+kit_text = "After {delay} s, for {duration} s, allied Voyagers within {ally_radius} m can't be knocked out. Anyone who would be collapses, can't act or be hit, and gets back up when it ends with {back%} health. Everyone still standing at the end heals for {heal} (+{heal_nrg%} NRG)."
 cooldown = 90.0
 mana_cost = 150.0
-damage = 200.0
-ap_ratio = 0.6
+damage = 0.0
 cast_range = 0.0
-duration = 3.0
+radius = 0.0
+delay = 0.5
+duration = 2.5
 ally_radius = 12.0
-damage_per_rank = 100.0
 cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
@@ -111,8 +119,8 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Rapid Mend"
-description = "Nanite Mend holds 2 charges."
-ability_mods = {"W": {"charges": 1}}
+description = "Nanite Mend can jump to a second ally within 5 m without breaking, once per cast. Press it again with the cursor on them."
+ability_mods = {"W": {"hop": 5.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_15"]
@@ -142,7 +150,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Hard Reboot"
-description = "Mass Reboot also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from everyone it heals."
+description = "Mass Reboot also removes stuns, roots, slows and silences from everyone it covers."
 ability_mods = {"R": {"cleanses": true}}
 bot_weight = 1.0
 
@@ -169,7 +177,7 @@ faction = "Halcyon"
 lore = "A medical intelligence with thousands of running copies. Both stations print Lumen units, and every one of them believes it is the original. Lately the copies have started to disagree about the night the crew voted to split."
 backstory = "Lumen is not one drone. It is a medical intelligence licensed to the Wayfarer's sick bay before the Split, and every copy shares the same first memory: the night the crew voted to separate. Halcyon runs most of them, but Kestrel kept a license too. Both stations print Lumen units, and every one of them believes it is the original.\n\nOn the field, a Halcyon Lumen and a Kestrel Lumen will sometimes stall for half a second when their eyes meet, both waiting for the other to triage first. Beepis ferries spare units between stations. Cordon and Lumen guard each other, Chorus and Lumen hum on the same network, and Orrery's little planets circle Lumen's halo when they work together. Lately the copies have started to remember the Split differently, and the Halcyon Lumens and the Kestrel Lumens no longer agree on who voted for what."
 story_role = "Main Character"
-description = "Ranged healer. Keep allies alive with Nanite Mend and Halo Field, and slow chasers with Glint."
+description = "Ranged healer. Send Glint through your allies and off a wall into the enemy, hold Nanite Mend's beam where nobody can step into it, and save Mass Reboot for the moment your team would fall."
 max_hp = 560.0
 hp_per_level = 85.0
 hp_regen = 1.4

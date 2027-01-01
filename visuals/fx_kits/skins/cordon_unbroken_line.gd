@@ -70,10 +70,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			if _form > 1:
 				_soldiers(root, 4 + 2 * (_form - 2), 1.9 * sc, 1.0 * sc, 1.35, 0.1, 0.5)
 			RayFx.light(root, SILVER, [RayFx.column(Vector3.ZERO, 1.1 * sc, 6.0)], 0.7, {"floor": 1.7 * sc, "boil": 0.3})
-			# The order goes out as far as it reaches.
-			_hoop(root, 7.0, 0.3, 0.75, SILVER, 0.05)
-			if _form > 2:
-				_hoop(root, 7.0, 0.14, 0.8, GOLD, 0.16)
 		_:
 			_guard(root, sc)
 
@@ -205,3 +201,14 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 		# Those who stand in the line now, once the body is gone.
 		_soldiers(root, 1 + 2 * (_form - 1), 0.95 * sc, 0.85 * sc, 0.95, 1.72)
 	return true
+
+
+func light() -> Array:
+	return GOLD if _form > 2 else SILVER
+
+
+## Shields locked rim to rim, right round.
+func ring_wall(root: Node3D, r: float, life: float) -> void:
+	Shapes.wall(root, Shapes.rank(30, r, 0.42, 0.85, 0.0, 0.0, 0.008), life, _ghost(0.9))
+	if _form > 1:
+		_soldiers(root, 6 + 2 * (_form - 2), r, 0.95, life, 0.1, 0.5)

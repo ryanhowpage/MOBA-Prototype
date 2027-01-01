@@ -45,6 +45,7 @@ var _mm: MultiMesh
 ## Per moving chunk: [index, pos, vel, basis, spin_axis, spin_speed, size, rest_y, bounced].
 var _flying: Array = []
 var _smoke: Node3D
+var _team_color := Color.WHITE
 ## True once the first chunk hit the ground (the settle clatter played).
 var _landed := false
 
@@ -69,7 +70,8 @@ static func kind_of(u) -> String:
 
 ## Crumbles structure `u` (still in the tree, about to be freed or hidden)
 ## into rubble under `world`. Returns the debris, or null if `u` leaves none.
-static func crumble(world: Node, u) -> StructureDebris:
+## `held`: the copy stands there whole until release() (visuals/match_ending.gd).
+static func crumble(world: Node, u, held := false) -> StructureDebris:
 	var k := kind_of(u)
 	if k == "" or world == null or not world.is_inside_tree() or not is_instance_valid(u) or not u.is_inside_tree():
 		return null
@@ -98,9 +100,36 @@ static func crumble(world: Node, u) -> StructureDebris:
 	# The copy takes its place (online the puppet lingers until the next
 	# snapshot drops it; a core is only hidden).
 	u.visible = false
-	NpcFx.death(world, pos, "tower", u.team_color, 1.0 if k != "core" else 1.6)
-	Audio.play_at("world/rubble_crumble", pos, 3.0 if k == "core" else 0.0)
+	d._team_color = u.team_color
+	if held:
+		d.set_process(false)
+	else:
+		d._burst()
 	return d
+
+
+## Stops a structure that has only just begun to fall, whole again, until release().
+func hold() -> void:
+	if settled or _t > SHUDDER:
+		return
+	_t = 0.0
+	if _shell != null:
+		_shell.position = Vector3.ZERO
+	set_process(false)
+
+
+## Lets a held structure fall.
+func release() -> void:
+	if settled or is_processing():
+		return
+	set_process(true)
+	_burst()
+
+
+## The blast and the sound it begins to fall with.
+func _burst() -> void:
+	NpcFx.death(get_parent(), global_position, "tower", _team_color, 1.0 if kind != "core" else 1.6)
+	Audio.play_at("world/rubble_crumble", global_position, 3.0 if kind == "core" else 0.0)
 
 
 ## Rebuild from a recorded death even when the structure is long gone.
@@ -195,6 +224,12 @@ func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) ->
 	var a := rng.randf() * TAU
 	_tilt_axis = Vector3(cos(a), 0.0, sin(a))
 	_tilt_max = deg_to_rad(rng.randf_range(8.0, 16.0))
+	# A burning tower goes on burning as it sinks, over the side it leans to.
+	var damage := TowerDamage.of(u)
+	if damage != null:
+		damage.burn_on(_shell)
+		if damage.lean_axis() != Vector3.ZERO:
+			_tilt_axis = damage.lean_axis()
 
 	_ensure_shared()
 	var n_fly: int = {"tower": 16, "gate": 18, "core": 24}[kind]

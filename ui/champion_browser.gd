@@ -1780,6 +1780,8 @@ func _key_of(e) -> String:
 	var key := _talent_key(e)
 	if key != e.key and e.kind in SharkbiteKit.KINDS:
 		return "Jarvis " + e.key
+	if e.form_label != "":
+		return "%s %s" % [e.form_label, e.key]
 	return key
 
 

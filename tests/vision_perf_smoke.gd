@@ -300,10 +300,13 @@ func _brute_seen() -> Array:
 		if not is_instance_valid(u) or not u.alive:
 			continue
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
-			if t == u.team:
-				continue
+			if t == u.team or (u is Champion and u.hidden_in_peak_drop()):
+				continue  # Under the ground or above the clouds, nobody sees them.
 			if u.is_structure or u.is_revealed_to(t) or v._swept(u, t) or _beacon_spotted(u, t) or _spotted(u, sources[t]):
 				seen[t][u.get_instance_id()] = true
+	# Domes and clouds hide units by the same rule in both.
+	seen.append({})
+	VisionDome.filter_seen(seen, v._src)
 	return seen
 
 

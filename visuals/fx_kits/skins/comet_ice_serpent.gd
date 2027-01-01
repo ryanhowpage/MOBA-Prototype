@@ -83,7 +83,7 @@ static func _around(count: int, r: float, tall: float) -> Array:
 	return out
 
 
-## Tail Spin: the tail itself sweeps the ring. Coma Shell's burst: the coil
+## Coma Shell's burst: the coil
 ## breaks up into scales and frost runs out along the floor.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	SkinKit.painting = null
@@ -92,12 +92,22 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 		_fins(root, _around(12, r * 0.7, 0.62), 0.7, r + 1.0)
 		_scales(root, Vector3(0, 0.8, 0), 18, r * 1.1, 2.4, 0.24, 0.75)
 		Ice.puffs(root, PuffFx.ring(12, r * 0.4, 0.95, r * 1.2, 0.5), 0.9, 0.5)
-		return
-	_coil(root, r * 0.76, 0.55, -0.1, r * 3.7, 0.42, -11.0, 0.62)
-	StrandFx.up(root, StrandFx.arc(2.6), Ice.LINE, [[Transform3D(Basis.from_scale(Vector3.ONE * r * 0.94), Vector3(0, 0.4, 0)), 0.0, 0.55],
-		[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3.ONE * r * 0.86), Vector3(0, 0.75, 0)), 0.03, 0.4]], 0.55, {"spin": 12.0, "wisp": 0.6, "swell": Vector2(0.6, 1.0)})
-	_scales(root, Vector3(0, 0.5, 0), 16, r * 1.0, 2.8, 0.24, 0.7)
-	Ice.puffs(root, PuffFx.ring(12, r * 0.55, 0.9, r * 0.9, 0.4), 0.8, 0.45)
+
+
+## Tail Spin: the serpent's tail comes round the side he aims at, shedding
+## scales.
+func cone(cone_, root: Node3D, _rec: Dictionary) -> bool:
+	SkinKit.painting = null
+	var r: float = cone_.length
+	var half := deg_to_rad(float(cone_.angle) * 0.5)
+	_lash(root, Ice.LINE, r, half)
+	var fins := []
+	for i in 9:
+		var a := lerpf(-half, half, (i + 0.5) / 9.0)
+		fins.append([Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.3) * Basis.from_scale(Vector3(1, 0.7, 0.7)), Vector3(sin(a), 0, cos(a)) * r * 0.82), 0.018 * i])
+	_fins(root, fins, 0.6, r + 1.0)
+	_scales(root, Vector3(0, 0.5, r * 0.5), 12, r * 0.6, 2.6, 0.24, 0.7)
+	return true
 
 
 ## Coma Shell: a serpent of ice keeps watch, coiled round it.

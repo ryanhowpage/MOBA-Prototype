@@ -46,11 +46,32 @@ def spore_cloud(r):
     return room(r, mix(leaves(r, 0.4) * 0.7, strike(r, "glass", 700, 0.3, 0.4, 0.2) * 0.35, spores(r, 0.35, 700) * 0.7, at(mix(spores(r, 0.7, 500) * 1.2, thump(0.35, 120, 50, 0.1), cloud, pops), 0.38)), "deck")
 
 
+@sound("champions/bloom_open")
+def graft_opens(r):
+    # The bud lets go: a soft pop, petals brushing apart, and a warm chord over it.
+    notes = mix(*[at(pip(r, f, 0.9), 0.04 + 0.05 * i) for i, f in enumerate([466.0, 587.0, 698.0, 932.0])])
+    return room(r, mix(spores(r, 0.3, 900) * 0.8, tone(glide(0.12, 240, 520)) * decay(0.12, 0.03, 0.004) * 0.7, leaves(r, 0.4) * 0.6, notes, swell(r, 0.8, [233, 349, 466], None, 1600) * 0.5), "cave", 0.14)
+
+
 @sound("champions/bloom_e")
 def bark_weave(r):
-    # Over, under, over: three strips of bark pulled tight round the ally.
-    weave = mix(*[at(mix(vine(r, 0.2) * 1.1, strike(r, "wood", 180 - 22 * i, 0.25, 0.8, 0.9), thump(0.15, 150, 70, 0.045) * 0.7), 0.02 + 0.13 * i) for i in range(3)])
-    return room(r, mix(weave, leaves(r, 0.5) * 0.4, at(pip(r, 262.0, 0.8), 0.36) * 0.6), "deck")
+    # The hedge breaks the deck from the middle out: stems first, then a wall of leaves.
+    stems = mix(*[at(mix(vine(r, 0.24) * 1.0, strike(r, "wood", 150 + 26 * i, 0.22, 0.7, 0.8)), 0.02 + 0.06 * i) for i in range(5)])
+    return room(r, mix(thump(0.3, 120, 50, 0.09) * 0.9, stems, at(leaves(r, 0.8, [(0, 0), (0.2, 1), (0.8, 0)], 170), 0.12) * 1.1, at(pip(r, 262.0, 0.7), 0.34) * 0.5), "deck")
+
+
+@sound("champions/bloom_hedge_break")
+def hedge_break(r):
+    # Shot through: stems snap one after the other and the leaves come down.
+    snaps = mix(*[at(strike(r, "wood", r.uniform(240, 520), 0.18, 0.9, 1.4), 0.05 * i + r.uniform(0, 0.03)) * (1.0 - 0.12 * i) for i in range(6)])
+    return room(r, mix(snaps, thump(0.25, 140, 60, 0.07) * 0.8, at(leaves(r, 0.8, [(0, 1), (0.8, 0)], 140), 0.05) * 0.9), "deck")
+
+
+@sound("champions/bloom_trampled")
+def trampled(r):
+    # A boot goes through the heart of the bed: a dull stamp, crushed stems, and the notes fall.
+    fall = mix(*[at(pip(r, f, 0.5), 0.12 + 0.09 * i) for i, f in enumerate([523.0, 392.0, 262.0])])
+    return room(r, mix(thump(0.4, 110, 42, 0.12) * 1.2, scatter(r, 0.4, 40, lambda q: strike(q, "wood", q.uniform(300, 700), 0.08, 0.6, 1.0)) * 0.5, leaves(r, 0.7, [(0, 1), (0.7, 0)]) * 0.9, fall * 0.7), "deck")
 
 
 @sound("champions/bloom_r", "ult")

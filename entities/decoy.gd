@@ -15,6 +15,9 @@ extends Unit
 ## gold, XP or kill. Online clients build it as unit kind "decoy" (see
 ## DedicatedServer._describe and ClientWorld._make_unit).
 
+## Every decoy in the match (the server looks for the ice on them).
+const GROUP := &"decoys"
+
 ## The Voyager this copies.
 var source = null
 ## The copied Voyager's data (its model, name and stats).
@@ -26,6 +29,8 @@ var mirror_moves := true
 var model: ChampionModel = null
 var _last_source_pos := Vector3.INF
 var _model_last_pos := Vector3.INF
+## Seconds it still moves with the weight of the Voyager it copies.
+var _twin_left := 0.6
 var mana_share := -1.0  # Negative means the copied Voyager has no mana bar.
 var _level := 1
 var _name := ""
@@ -69,6 +74,7 @@ static func draw_attacks(src, decoy) -> void:
 
 func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	source = src
+	add_to_group(GROUP)
 	data = src.data
 	# The copy wears the same skin, or it would give itself away.
 	set_meta("skin", VoyagerSkins.worn(src))
@@ -224,6 +230,16 @@ func _simulate(delta: float) -> void:
 		_last_source_pos = source.global_position
 
 
+## The Voyager in sight that this is a copy of, while both face the same way;
+## null when there is none. Clients aren't told whose copy it is.
+func _twin() -> Champion:
+	for c in Game.voyagers:
+		if is_instance_valid(c) and c.alive and c.team == team and c.data == data and c.is_visible_in_tree() \
+				and c.model != null and c.model.weight != null and absf(angle_difference(c.rotation.y, rotation.y)) < 0.05:
+			return c
+	return null
+
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	if model != null and alive:
@@ -236,7 +252,19 @@ func _process(delta: float) -> void:
 		_model_last_pos = pos
 		if SkinKit.match_form(self):
 			_show_as_copy()
-		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
+		# A body UltImpact holds catches up after; the walk goes by real time.
+		var paced := model.paced(delta)
+		model.watch_hits(self, paced)
+		_twin_left -= delta
+		# It may stand for a moment first: online its first step comes late.
+		var twin := _twin() if _twin_left > 0.45 or (_twin_left > 0.0 and speed > MoveWeight.GOING) else null
+		if twin != null:
+			if model.weight == null:
+				model.weight = MoveWeight.new()
+			model.weight.take_after(twin.model.weight, global_position, rotation.y)
+		else:
+			model.watch_walk(self, delta, not knocked and not is_stunned())
+		model.update_state(paced, speed, maxf(move_speed, 3.0), false, is_stunned())
 
 
 ## Breaking it: gone at once, with a shimmer, and no reward (no unit_died).
@@ -276,6 +304,14 @@ static func build_copy_plate(unit: Unit, copied: ChampionData, label: String, le
 	plate.text = "%s  Lv %d" % [label, level]
 	unit.set_meta("plate", plate)
 	unit.add_to_group(Champion.COPIES)
+	# A Voyager that was just hurt still has the lost health on its bar: without
+	# it the copy next to them would stand out.
+	for c in Game.voyagers:
+		if c.team == unit.team and c.data == copied and c._bar_drain != null and unit._bar_drain != null \
+				and c.alive and Engine.get_process_frames() - c._drain_frame <= 2:
+			unit._bar_drain.copy_from(c._bar_drain)
+			unit._drain_frame = Engine.get_process_frames()
+			break
 	if share < 0.0:
 		return
 	var root := Node3D.new()

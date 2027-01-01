@@ -13,7 +13,10 @@ extends RefCounted
 ## the finished resource, waits for one still being read, or reads its own.
 
 const STRUCTURES := ["tower", "lane_gate", "core", "fountain_turret"]
-const CREATURES := ["minion_melee", "minion_caster", "minion_cannon", "major",
+const CREATURES := ["minion_melee", "minion_caster", "minion_cannon",
+	"minion_melee_armored", "minion_caster_armored", "minion_cannon_armored",
+	"minion_melee_heavy", "minion_caster_heavy", "minion_cannon_heavy",
+	"minion_melee_super", "minion_caster_super", "minion_cannon_super", "major",
 	"minor_a", "minor_a_leader", "minor_b", "minor_b_leader", "minor_c", "minor_c_leader"]
 ## Creatures and structures only some maps have.
 const BY_MAP := {

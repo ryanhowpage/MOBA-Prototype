@@ -94,7 +94,7 @@ func _voyager(d: ChampionData, id: String) -> void:
 		# A timed leap from the slot before (Bivouac's Bounce) must land first:
 		# nobody can cast mid-air.
 		var settle := 0
-		while p.dashing and settle < 180:
+		while (p.dashing or p.carry != null) and settle < 180:
 			await _frames(1)
 			settle += 1
 		_put(p, at)
@@ -139,6 +139,11 @@ func _voyager(d: ChampionData, id: String) -> void:
 			aim = stow_minion.global_position
 		if a.kind == "drawbar":
 			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
+		# An ability may hold its own Voyager in stasis for a while.
+		for i in 40:
+			if not p.in_stasis():
+				break
+			await _wait(0.1)
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
