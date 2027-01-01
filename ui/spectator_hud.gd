@@ -78,6 +78,8 @@ var net: DedicatedServer
 var _status: Label
 var _help: Label
 var _post_game: PostGameScreen
+## Whether the HUD comes back when the results leave the Summary.
+var _shown := true
 ## The match has ended: its ending or the results are showing.
 var _over := false
 var _final_rows: Array = []
@@ -532,7 +534,10 @@ func set_hud_hidden(hide_it: bool) -> void:
 	# The match ending hides the HUD itself and puts it back afterwards.
 	if MatchEnding.playing != null:
 		return
-	visible = not hide_it
+	if _post_game != null and _post_game.in_summary():
+		_shown = not hide_it
+	else:
+		visible = not hide_it
 	if not hide_it:
 		notice("HUD shown (%s hides it)" % Keybinds.label("spectate_hide_hud"), DarkRelay.UI_LINE)
 
@@ -774,10 +779,10 @@ func _show_post_game(winner_team: int, rows: Array) -> void:
 		# The plays and the Summary hide this HUD, but not the scoreboard over the results.
 		_scores.reparent(results_layer, false)
 	if _post_game.summary != null:
-		var shown := visible
+		_shown = visible
 		hide()
 		_post_game.summary_changed.connect(func(open: bool) -> void:
-			visible = shown and not open and (_post_game.plays == null or _post_game.plays.clips == null))
+			visible = _shown and not open and (_post_game.plays == null or _post_game.plays.clips == null))
 
 
 ## The scoreboard keeps the final numbers (ClientWorld.open_clips).
