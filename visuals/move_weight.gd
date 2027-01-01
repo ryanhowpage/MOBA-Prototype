@@ -113,6 +113,25 @@ func clear() -> void:
 	_hurry_from = 0.0
 
 
+## A copy's first moments: it shows what `o`, the Voyager it was made of,
+## shows. Its own would be a push-off from standing, which a Voyager already on
+## the run doesn't make, and that gives the copy away.
+func take_after(o: MoveWeight, at: Vector3, yaw: float) -> void:
+	lag = o.lag
+	push = o.push
+	start_t = o.start_t
+	start_speed = o.start_speed
+	stop_t = o.stop_t
+	stop_speed = o.stop_speed
+	_vel = o._vel
+	_felt = o._felt
+	_going = o._going
+	_side = o._side
+	_hurry_from = o._hurry_from
+	_yaw = yaw
+	_at = at
+
+
 ## A basic attack just left, the way the body faces now.
 func attacked() -> void:
 	if _yaw == INF:

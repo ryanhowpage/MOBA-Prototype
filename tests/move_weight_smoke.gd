@@ -255,6 +255,35 @@ func _test_match() -> void:
 	_run(me, 40)
 	_check(w.aim == 0.0 and w.lag == 0.0, "and lets go")
 
+	# A copy made on the run mustn't push off where its Voyager runs on.
+	_fresh(me, home)
+	me.move_target = home + Vector3(0, 0, 20)
+	_run(me, 30)
+	var copy := Decoy.spawn(me, me.team, 5.0, Vector3(1.4, 0, 0), true)
+	copy.set_process(false)
+	var apart := 0.0
+	for i in 50:
+		_run(me, 1)
+		copy._process(DT)
+		apart = maxf(apart, copy.model.weight.push.distance_to(w.push) + absf(copy.model.weight.lag - w.lag))
+	_check(apart < 0.03 and copy.model.move_blend > 0.9, "a copy made on the run shows no push-off of its own (%.2f)" % apart)
+	copy.die(null)
+	_fresh(me, home)
+	var image := Afterimage.spawn(me, 2.0)
+	image.set_process(false)
+	image.run_off(Vector3(0, 0, 1), me.current_move_speed(), 2.0, 0.4)
+	me.move_target = home + Vector3(0, 0, 20)
+	apart = 0.0
+	var most := 0.0
+	for i in 30:
+		_run(me, 1)
+		image._process(DT)
+		if i > 1:
+			apart = maxf(apart, image.model.weight.push.distance_to(w.push))
+		most = maxf(most, image.model.weight.push.length())
+	_check(most > 0.2 and apart < 0.15, "an afterimage sets off with the same weight (%.2f of %.2f)" % [apart, most])
+	image.die(null)
+
 	# What else has the body comes first.
 	_fresh(me, home)
 	me.move_target = home + Vector3(0, 0, 20)
