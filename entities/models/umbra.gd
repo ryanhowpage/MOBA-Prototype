@@ -34,6 +34,7 @@ const CORONA_REST := Vector3(0, 0.02, -0.06)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.95, "hip_w": 0.15, "leg_w": 0.18, "torso_w": 0.52, "torso_h": 0.56, "torso_d": 0.31, "head_r": 0.17, "arm_w": 0.14, "arm_len": 0.6})
@@ -299,3 +300,23 @@ func _death_extra(d: float) -> void:
 	_corona.scale *= 1.0 - 0.76 * sink
 	_corona.visible = fmod(d * 9.0, 1.0) < maxf(0.0, 1.0 - d * 1.2)
 	_follow_corona()
+
+
+## Part the shadow in front of the visor, then hold the two crescents wide.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var rise := smoothstep(0.12, 0.45, t)
+	var open := smoothstep(0.19, 0.55, t)
+	var settle := smoothstep(0.46, 0.72, t)
+	var breath := sin((t - 0.58) * 5.0)
+	torso.position.y = (-0.078 + 0.019 * rise) * w
+	torso.rotation.x += (0.28 - 0.26 * rise + 0.035 * settle + 0.018 * breath) * w
+	head.rotation.x += (0.22 - 0.27 * smoothstep(0.24, 0.54, t)) * w
+	var sweep := -1.31 + 0.75 * open + 0.32 * settle + 0.04 * breath
+	var span := 0.04 + 1.24 * open - 0.57 * settle
+	var turn := 0.37 * (1.0 - open)
+	_arm(arm_r, Vector3(sweep, turn, -span), w)
+	_arm(arm_l, Vector3(sweep, -turn, span), w)
+	_pauldrons[0].rotation.z -= 0.48 * open * w
+	_pauldrons[1].rotation.z += 0.48 * open * w
+	_mantle.rotation.x += (0.35 * open - 0.24 * smoothstep(0.62, 0.96, t)) * w
