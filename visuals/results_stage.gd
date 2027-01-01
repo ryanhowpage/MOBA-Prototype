@@ -19,8 +19,8 @@ const MOST := 5
 const CLEARING := 16.0
 const FOV := 32.0
 ## How much of the picture's height the one in front fills, and where the feet are.
-const FILLS := 0.6
-const FEET := 0.84
+const FILLS := 0.57
+const FEET := 0.79
 ## The camera comes in over this many seconds, then drifts.
 const ARRIVE := 2.6
 const DRIFT_PERIOD := 26.0
