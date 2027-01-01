@@ -18,6 +18,11 @@ var _cards: Array = []
 var _tier_shown := -1
 ## Keybinds.version the cards were drawn for.
 var _keys_shown := -1
+## After a pick, how long the next saved talent waits before it can be taken,
+## so a double click or double press can't take one you haven't read.
+const NEXT_PICK_MS := 400
+var _picked_level := -1
+var _picked_at := -NEXT_PICK_MS
 
 
 func _ready() -> void:
@@ -65,7 +70,7 @@ static func build_panel(panel: PanelContainer, title: String) -> VBoxContainer:
 
 func _process(_delta: float) -> void:
 	var tier: TalentTier = null
-	if champ != null and is_instance_valid(champ) and champ.alive and not Game.game_over and not FirstMatches.hides("talents"):
+	if champ != null and is_instance_valid(champ) and champ.alive and not Game.game_over:
 		tier = champ.pending_talent_tier()
 	visible = tier != null
 	if tier == null or (tier.level == _tier_shown and Keybinds.version == _keys_shown and Display.recommended_picks == _marks_shown):
@@ -130,7 +135,17 @@ func _show_ability(card: PickCard, key: String) -> void:
 	card.badge = Keybinds.short_label("ability_" + slot.to_lower(), slot)
 
 
+## Takes option `i` of the open talent, for a click and for its key.
+func pick(i: int) -> void:
+	var tier: TalentTier = champ.pending_talent_tier()
+	if tier == null or (tier.level != _picked_level and Time.get_ticks_msec() - _picked_at < NEXT_PICK_MS):
+		return
+	if champ.order_pick_talent(i):
+		_picked_level = tier.level
+		_picked_at = Time.get_ticks_msec()
+
+
 func _on_pressed(i: int) -> void:
 	if champ != null and is_instance_valid(champ):
-		champ.order_pick_talent(i)
+		pick(i)
 	_tier_shown = -1

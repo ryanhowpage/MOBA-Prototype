@@ -354,7 +354,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif Keybinds.pressed(event, "ability_" + k.to_lower()):
 			key = k
 	if level_key != "":
-		champ.order_level_ability(level_key)
+		if not champ.order_level_ability(level_key) and hud != null \
+				and champ.ability_points() == 0 and champ.pending_talent_tier() != null:
+			hud.notice("That point is saved for your talent")
 	elif key != "":
 		_awaiting_attack_move = false  # a cast replaces a pending attack-move
 		_ability_key(key)
@@ -481,8 +483,12 @@ func _pick_key(event: InputEvent) -> int:
 ## Ctrl + number: takes that talent when one is open, otherwise buys that
 ## stat with a leftover skill point.
 func _pick(i: int) -> void:
+	var picker: TalentPicker = hud._talents if hud != null else null
 	if champ.pending_talent_tier() != null:
-		champ.order_pick_talent(i)
+		if picker != null:
+			picker.pick(i)
+		else:
+			champ.order_pick_talent(i)
 	else:
 		champ.order_stat_point(i)
 

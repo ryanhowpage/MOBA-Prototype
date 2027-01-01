@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2027-01-01","title":"Vigil","notes":[
+		{"date":"2027-01-01","title":"Saved talent points, and a Vigil fix","notes":[
+			"Talents: The point you get at level 10, 15, 20 and 25 is now saved for your talent. Leveling an ability can no longer use it up, it waits until you choose, and the game never picks a talent for you, not even in your first match.",
 			"Vigil: Breakwater: her shield no longer snaps to the wrong angle late in a match."
 		]},
 		{"date":"2026-12-31","title":"Better swings and deaths, steadier health bars and cleaner visuals: full melee swings, bodies that rest on the floor, true after-images, clearer warnings and healing circles, sharper menus, Title Case labels, lane shadows and ability light, and a game that runs lighter","notes":[
