@@ -217,6 +217,20 @@ func _ready() -> void:
 		counter.set_pressed_no_signal(Display.perf_counter)
 		frame_log.set_pressed_no_signal(FrameLog.active))
 	_toggle_row(video, frame_log)
+	# What holds the frame rate back on this computer (core/speed_test.gd).
+	var speed := Button.new()
+	speed.name = "SpeedTest"
+	speed.text = "Run Speed Test"
+	speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speed.custom_minimum_size.y = DarkRelay.H_MD
+	speed.pressed.connect(func() -> void:
+		set_open(false)
+		SpeedTest.run(get_tree()))
+	_labeled_row(video, "Speed Test").add_child(speed)
+	_refreshers.append(func() -> void:
+		speed.disabled = not SpeedTest.possible(get_tree())
+		speed.tooltip_text = "Open this in a match to run it." if speed.disabled else \
+			"Takes about 40 seconds. Tries one graphics setting after another and shows what holds your FPS back. The screen flickers and the\ninterface goes away for a moment, so stand somewhere safe. Your settings come back afterwards, and you can copy the result.")
 
 	gameplay.add_child(_heading("New Players"))
 	var help_grid := _check_grid(gameplay)
@@ -798,6 +812,7 @@ func set_open(open: bool) -> void:
 	_panel.visible = open
 	_dim.visible = open
 	if open:
+		SpeedTest.stop()  # so the rows show the player's own settings
 		_modal = ModalInput.new()
 		_modal.settings = self
 		_modal.process_mode = Node.PROCESS_MODE_ALWAYS
