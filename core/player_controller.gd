@@ -485,8 +485,12 @@ func _pick_key(event: InputEvent) -> int:
 ## Ctrl + number: takes that talent when one is open, otherwise buys that
 ## stat with a leftover skill point.
 func _pick(i: int) -> void:
+	var picker: TalentPicker = hud._talents if hud != null else null
 	if champ.pending_talent_tier() != null:
-		champ.order_pick_talent(i)
+		if picker != null:
+			picker.pick(i)
+		else:
+			champ.order_pick_talent(i)
 	else:
 		champ.order_stat_point(i)
 
