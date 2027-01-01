@@ -65,6 +65,13 @@ static func every() -> Dictionary:
 	return d.get("skins", {}) if d is Dictionary else {}
 
 
+## What is on file about `skin_id`, also for one still being built.
+static func every_entry(skin_id: String) -> Dictionary:
+	if catalog().has(skin_id):
+		return _catalog[skin_id]
+	return every().get(skin_id, {}) if skin_id in _unfinished else {}
+
+
 ## For the tools that build skins: lets unfinished ones into the catalog.
 static func show_unfinished() -> void:
 	_catalog = every()
