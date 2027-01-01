@@ -35,9 +35,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"bastion":
 			_towers(root, 2.9, sc, 1.7)
 			RayFx.light(root, GLOW, [RayFx.column(Vector3.ZERO, 1.3 * sc, 6.0)], 0.7, {"floor": 1.8 * sc, "boil": 0.4})
-			# The order goes out as far as it reaches.
-			StrandFx.up(root, StrandFx.hoop(), GLOW, [[Transform3D(Basis.from_scale(Vector3(7, 1, 7)), Vector3(0, 0.35, 0)), 0.05, 0.34]], 0.75,
-				{"swell": Vector2(0.12, 1.0), "taper": 0.0, "beads": 12.0})
 		_:
 			_guard(root, sc)
 
@@ -178,3 +175,23 @@ func _posts(root: Node3D, pieces: Array, life: float) -> void:
 	RiseFx.up(root, GearFx._made("keep_merlon", func() -> Array:
 		return [[GearFx._box(0.8, 0.82, 0.8), Transform3D(Basis.IDENTITY, Vector3(0, 0.41, 0))], [GearFx._box(1.0, 0.18, 1.0), Transform3D(Basis.IDENTITY, Vector3(0, 0.91, 0))]]),
 		STONE_LOW, STONE_TOP, pieces, life, 0.15, 0.8)
+
+
+func light() -> Array:
+	return GLOW
+
+
+## A course of castle blocks right round, with a banner on each quarter.
+func ring_wall(root: Node3D, r: float, life: float) -> void:
+	_own()
+	PaneFx.up(root, KeepFx.block(), BLOCK, KeepFx.wall(r, 34, 0.4, 1, Vector3.ZERO, 0.2, 0.0, false), life, {"gather": 0.2, "glass": 0.22, "edge": 0.85, "leave": 0.3})
+	var flags := []
+	for i in 4:
+		var a := PI / 4.0 + PI / 2.0 * i
+		flags.append([Vector3(sin(a), 0, cos(a)) * r, 1.7, 0.2 + 0.05 * i])
+	KeepFx.banners(root, flags, maxf(life - 0.3, 0.3), KeepFx.WINE)
+
+
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	_own()
+	super.moment(what, ev, u, target, root, rec)

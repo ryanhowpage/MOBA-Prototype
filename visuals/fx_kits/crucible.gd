@@ -1,6 +1,8 @@
 extends FxKit
 ## Crucible's effects: molten metal out of her ladles, and the violet glass
-## that came back from the nebula with her.
+## that came back from the nebula with her. What her kit leaves on the deck
+## (abilities/kits/crucible_kit.gd) is drawn by strip_look() and ward_look(); a
+## skin overrides metal() and strip_dress().
 
 const METAL := ["C84A08", "FF9A22", "FFE9A8"]
 const GLASS := Color("6A30D0")
@@ -41,11 +43,120 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			PuffFx.burst(root, STEAM, STEAM_LIT, PuffFx.ring(8, 0.8 * sc, 0.6, 1.0, 1.0), 0.8, 0.4)
 
 
-## Ladle Sweep: a wave of metal rolls out to the edge of the sweep.
-func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
-	var r: float = area.radius
-	MoltenFx.wave(root, r * 0.28, r * 0.78, 1.0, 0.85)
-	FlameFx.light(root, METAL, FlameFx.ring(12, r * 0.62, 0.7, 0.85, 0.10), 0.6)
+## Outer glow, body and heart of the metal she pours.
+func metal() -> Array:
+	return METAL
+
+
+## Ladle Sweep: its outline while the metal is still in the air, then a strip
+## that burns bright and crusts over as its time runs out.
+func strip_look(z: CrucibleKit.Strip, rec: Dictionary, _delta: float) -> void:
+	if not z.has_meta("strip"):
+		var strip := StripFx.lay(z, StripFx.METAL, metal(), z.team, 2)
+		strip.fit(z.dir, z.radius * 2.0, z.length())
+		z.set_meta("strip", strip)
+		if not z.down():
+			var from := Vector3(0, 1.0, 0) + z.dir * 0.5
+			var paths := []
+			for x: float in [-0.5, 0.0, 0.5]:
+				paths.append(RibbonFx.arch(from, z.dir * z.length() * (0.55 + 0.35 * absf(x)) + Vector3(z.dir.z, 0, -z.dir.x) * x * 1.4, 0.9))
+			RibbonFx.strands(z, metal(), paths, 0.5, 0.2, 0.05, 0.25)
+	var strip: StripFx = z.get_meta("strip")
+	if not z.down():
+		strip.fade(0.35)
+		return
+	if not z.has_meta("down"):
+		z.set_meta("down", true)
+		if z.total - z.left < 0.6:
+			var root := AbilityFx.spawn_root(z.global_position + z.dir * z.length() * 0.5, 1.2)
+			if root != null:
+				var spots := []
+				for i in 8:
+					var side := 1.0 if i % 2 == 0 else -1.0
+					spots.append([z.dir * z.length() * ((i + 0.5) / 8.0 - 0.5) + Vector3(z.dir.z, 0, -z.dir.x) * side * z.radius * 0.6, 0.55, 0.8, 0.0])
+				FlameFx.light(root, metal(), spots, 0.6)
+				for i in 3:
+					MoltenFx.drops(root, 7, z.dir * z.length() * (i - 1) * 0.33 + Vector3(0, 0.2, 0), 0.5, 1.2, 3.4, 0.11, 0.8)
+				PuffFx.burst(root, STEAM, STEAM_LIT, spots.map(func(q: Array) -> Array: return [q[0], Vector3(0, 0.9, 0), 0.7, 0.05]), 0.8, 0.35)
+		strip_dress(z, rec, z.left)
+		_strip_fire(z, z.left)
+	strip.fade(clampf(z.left / 0.35, 0.0, 1.0))
+	strip.mat.set_shader_parameter("heat", clampf(0.25 + 0.75 * z.left / z.total, 0.0, 1.0))
+
+
+## The metal burns as long as it lies there: low flames that go out one by one
+## as its crust closes, and steam off the middle.
+func _strip_fire(z: CrucibleKit.Strip, life: float) -> void:
+	var mid := Node3D.new()
+	mid.transform = Transform3D(Basis.looking_at(-z.dir), z.dir * z.length() * 0.5)
+	z.add_child(mid)
+	for part in 3:
+		var tongues := []
+		for i in 4:
+			var n := part * 4 + i
+			var k := fposmod(n * 0.618, 1.0) * 0.9 - 0.45
+			tongues.append([Vector3(z.radius * (1.2 * RiseFx.odd(n * 3) - 0.6), 0, k * z.length()), 0.6 + 0.2 * RiseFx.odd(n), 0.95 + 0.5 * RiseFx.odd(n * 7), 0.05 * i])
+		FlameFx.light(mid, metal(), tongues, maxf(life * (1.35 - 0.35 * part), 0.3), Vector2(z.radius, z.length() * 0.5), part == 0)
+	var steam := []
+	for i in 5:
+		steam.append([z.dir * z.length() * (i + 0.5) / 5.0 + Vector3(0, 0.15, 0), Vector3(0, 0.7, 0), 0.55, maxf(life - 1.0, 0.0) * i / 5.0])
+	PuffFx.burst(z, STEAM, STEAM_LIT, steam, 1.1, 0.22)
+
+
+## What stands along the strip for `life` seconds: glass here, in the metal's
+## two long edges.
+func strip_dress(z: CrucibleKit.Strip, _rec: Dictionary, life: float) -> void:
+	_glass(z, strip_row(z, 5, Vector3(0.24, 0.6, 0.24)), maxf(life - 0.1, 0.2))
+
+
+## Pieces for RiseFx.up: `count` along each long edge of the strip.
+func strip_row(z: CrucibleKit.Strip, count: int, size: Vector3) -> Array:
+	var out := []
+	var side := Vector3(z.dir.z, 0, -z.dir.x)
+	for i in count * 2:
+		var s := 1.0 if i % 2 == 0 else -1.0
+		var k := (floorf(i / 2.0) + 0.5) / count
+		var way := Basis(Vector3.UP, atan2(z.dir.x, z.dir.z) + PI * 0.5) * Basis(Vector3.RIGHT, 0.12 * s)
+		out.append([Transform3D(way * Basis.from_scale(size * (0.8 + 0.35 * fposmod(i * 0.37, 1.0))), z.dir * z.length() * k + side * s * (z.radius - 0.12)), 0.03 * floorf(i / 2.0)])
+	return out
+
+
+## Forge Ward: how close is too close, on the deck under whoever wears it.
+func ward_look(z: CrucibleKit.Guard, rec: Dictionary, _delta: float) -> void:
+	if not z.has_meta("floor"):
+		var throws := AbilityData.new()
+		throws.stun_duration = 1.0
+		var floor_ := AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, Color(metal()[1]), "forge_ward")
+		AbilityFx.mark_zone(floor_, z.team, throws)
+		floor_.set_shader_parameter("intensity", 0.3)
+		z.set_meta("floor", floor_)
+	z.get_meta("floor").set_shader_parameter("fade", clampf(z.left / 0.3, 0.0, 1.0))
+
+
+func moment(what: String, ev: Dictionary, _u, _target, root: Node3D, _rec: Dictionary) -> void:
+	match what:
+		"stopped":
+			# The metal leaps up in their face.
+			FlameFx.light(root, metal(), FlameFx.ring(5, 0.35, 0.6, 1.1), 0.4)
+			MoltenFx.drops(root, 12, Vector3(0, 0.3, 0), 0.3, 1.4, 4.0, 0.12, 0.8)
+			PuffFx.burst(root, STEAM, STEAM_LIT, PuffFx.ring(6, 0.4, 0.7, 1.0, 1.3), 0.7, 0.45)
+		"thrown":
+			# The plates go off like a sprung trap, the way they are thrown.
+			var way := Vector3(float(ev.get("dx", 1.0)), 0.0, float(ev.get("dz", 0.0)))
+			StrandFx.up(root, StrandFx.hoop(), metal(), [[Transform3D(RiftFx.turned(way) * Basis.from_scale(Vector3.ONE * 0.9), Vector3(0, 0.9, 0)), 0.0, 0.26]], 0.35, {"taper": 0.0, "swell": Vector2(0.2, 1.3)})
+			MoltenFx.drops(root, 16, Vector3(0, 0.9, 0), 0.3, 1.2, 2.2, 0.14, 0.8, 0.0, way * 4.0)
+			burst_pieces(root, way)
+			PuffFx.burst(root, STEAM, STEAM_LIT, PuffFx.ring(6, 0.4, 0.6, 1.4, 0.8), 0.6, 0.35)
+
+
+## What flies off the ward along `way` as it throws somebody.
+func burst_pieces(root: Node3D, way: Vector3) -> void:
+	var side := way.cross(Vector3.UP)
+	var row := []
+	for i in 5:
+		var out := (way + side * 0.45 * (i - 2)).normalized()
+		row.append([Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)) * Basis(Vector3.RIGHT, 0.7) * Basis.from_scale(Vector3(0.3, 1.0 - 0.15 * absf(i - 2), 0.3)), out * 0.5 - way * 0.7), 0.0])
+	_glass(root, row, 0.5)
 
 
 ## Forge Ward: metal arcs over to the ally and sets around them as plate,

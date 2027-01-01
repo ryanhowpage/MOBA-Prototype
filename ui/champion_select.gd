@@ -516,7 +516,7 @@ func _apply_filter() -> void:
 		if first < 0 and _cards[i].visible:
 			first = i
 	_filter.empty.visible = first < 0
-	_start.disabled = first < 0 and not _is_spire_mode()
+	_start.disabled = first < 0
 	if first >= 0 and not _cards[_selected].visible:
 		_select(first)
 
@@ -535,7 +535,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _spire != null:
 		if event.is_action_pressed("ui_cancel"):
-			_close_spire()
+			_back_pressed()
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
@@ -572,7 +572,8 @@ func _process(delta: float) -> void:
 		return
 	if _spire != null:
 		_header.show_time(_spire.time_left, true)
-		_spire.tick(delta)
+		if not get_tree().has_group("match_loading"):
+			_spire.tick(delta)
 		return
 	var at := -1
 	var mouse := _local_mouse()
@@ -684,6 +685,12 @@ func _set_team_size(n: int) -> void:
 	if setup != null:
 		setup.mode = MatchSetup.Mode.CLASSIC
 	_team_size = n
+	_rebuild_mode()
+
+
+func _rebuild_mode() -> void:
+	if _spire != null:
+		_close_spire()
 	_build_bots()
 	_refresh()
 	_layout()
@@ -714,9 +721,7 @@ func _set_three_teams() -> void:
 		return
 	setup.mode = MatchSetup.Mode.THREE_TEAMS
 	_team_size = MatchSetup.THREE_TEAM_SIZE
-	_build_bots()
-	_refresh()
-	_layout()
+	_rebuild_mode()
 
 
 ## The team panels: your team on the left, the others stacked on the right.
@@ -732,6 +737,11 @@ func _build_bots() -> void:
 			column.remove_child(child)
 			child.queue_free()
 	_bot_controls = [[], [], []]
+	if _is_spire_mode():
+		# The pool draws its own teams. Keep the toggle for a later switch to Prime.
+		_random_box.hide()
+		add_child(_random_box)
+		return
 	var lanes := _map_id() == MatchSetup.MAP_PRIME
 	for team in _teams():
 		var team_box := VoyagerSelectLayout.team_panel(team, "%s Team" % Game.team_name(team))
@@ -892,8 +902,6 @@ func _confirm() -> void:
 		_open_jammer()
 		return
 	if _is_spire_mode():
-		if _spire == null:
-			_open_spire()
 		return
 	if _champions.is_empty() or not _cards[_selected].visible:
 		return
@@ -961,8 +969,6 @@ func _draw_jammer_bar() -> void:
 func _back_pressed() -> void:
 	if _jammer_on:
 		_close_jammer()
-	elif _spire != null:
-		_close_spire()
 	else:
 		LeavePrompt.go_to_menu(get_tree())
 
@@ -976,7 +982,6 @@ func _open_spire() -> void:
 	_set_hover(-1)
 	for child in _board.selection.get_children():
 		child.hide()
-	_mode_pick.disabled = true
 	_start.hide()
 	_show_lineup(false)
 	_board.allies.show()
@@ -995,10 +1000,8 @@ func _open_spire() -> void:
 		_sync_spells(chosen)
 		_sync_reactor(chosen)
 		confirmed.emit(chosen, _team_size))
-	# Keep the hidden toggle on the select screen while the draft replaces
-	# the team panels. Cancel reuses it and completing the draft frees it.
-	_random_box.reparent(self, false)
 	_spire.start()
+	_header.show_time(_spire.time_left, true)
 
 
 func _sync_spells(pick: ChampionData) -> void:
@@ -1039,21 +1042,20 @@ func _display_spire() -> void:
 func _close_spire() -> void:
 	_spire = null
 	_reactor_tile.disabled = false
+	_spire_panel.hide()
 	_spire_panel.queue_free()
 	_spire_panel = null
 	_header.show_time(0, false)
-	_mode_pick.disabled = false
 	_start.show()
-	_header.mode_label.text = "Offline vs Bots"
 	for child in _board.selection.get_children():
 		if child != _jammer and not child.is_queued_for_deletion():
 			child.show()
-	_build_bots()
-	_refresh()
-	_layout.call_deferred()
 
 
 func _refresh() -> void:
+	# Refreshing a loadout must never redeal the pool or replace the draft pick.
+	if _spire != null:
+		return
 	for i in _cards.size():
 		_cards[i].add_theme_stylebox_override("panel", CARD.style(i == _selected or i == _hover))
 	var map_id := _map_id()
@@ -1090,13 +1092,15 @@ func _refresh() -> void:
 	if _jammer_on:
 		_draw_jammer_bar()
 		return
-	var spire_mode := _is_spire_mode()
-	_start.disabled = not spire_mode and _filter.empty.visible
-	_board.allies.visible = not spire_mode and not _guided
-	_board.opponents.visible = not spire_mode and not _guided
-	_random_box.visible = not spire_mode and not _three()
-	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
-	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
+	if _is_spire_mode():
+		_open_spire()
+		return
+	_start.disabled = _filter.empty.visible
+	_board.allies.visible = not _guided
+	_board.opponents.visible = not _guided
+	_random_box.visible = not _three()
+	_start.text = "Start Match  (Enter)"
+	_mode_status.text = "Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane."
 	if _three():
 		_mode_status.text = "Pick your Voyager. Bots play random Voyagers unless you click a seat and pick one."
 	_header.mode_label.text = "Offline vs Bots · Three Teams" if _three() else "Offline vs Bots"
@@ -1105,10 +1109,6 @@ func _refresh() -> void:
 		_mode_status.text = "Pick any Voyager. The rest is set for you."
 		if marked != "" and pick.resource_path.get_file().get_basename() == marked:
 			_mode_status.text = "%s is marked from last time. Pick any Voyager you like." % pick.display_name
-	if spire_mode:
-		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
-		_show_lineup(true)
-		return
 	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
 	for t in bot_champions.size():
 		for i in bot_champions[t].size():

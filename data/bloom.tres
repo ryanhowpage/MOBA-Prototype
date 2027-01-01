@@ -10,13 +10,14 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Graft"
-kind = "ally_heal"
+kind = "kit"
+kit_nums = {"heal": [85.0, 115.0, 145.0, 175.0], "heal_nrg": 0.55, "wait": 3.0, "early_below": 0.35, "early_share": 0.6}
+kit_text = "Grafts a bud onto the ally nearest the cursor within {cast_range} m (or you). After {wait} s it blooms and heals them for {heal} (+{heal_nrg%} NRG). If they drop below {early_below%} health first, it blooms at once for {early_share%} of that."
 cooldown = 10.0
 mana_cost = 50.0
-damage = 60.0
-ap_ratio = 0.4
+damage = 0.0
 cast_range = 7.0
-damage_per_rank = 20.0
+radius = 0.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_w"]
@@ -43,29 +44,36 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Bark Weave"
-kind = "ally_shield"
+kind = "kit"
+kit_flags = PackedStringArray("at_cursor")
+kit_nums = {"soak": [150.0, 220.0, 290.0, 360.0], "soak_nrg": 0.6}
+kit_text = "Grows a {wall_length} m hedge up to {cast_range} m away, across your aim, for {duration} s. It stops enemy shots until it has soaked {soak} (+{soak_nrg%} NRG) damage. Everyone can walk through it, and enemies who do are slowed by {slow_pct%} for {slow_duration} s."
 cooldown = 13.0
 mana_cost = 55.0
-damage = 85.0
-ap_ratio = 0.5
+damage = 0.0
 cast_range = 7.0
-duration = 2.5
-damage_per_rank = 30.0
+radius = 0.0
+wall_length = 4.0
+duration = 3.0
+duration_per_rank = 0.5
+slow_pct = 0.25
+slow_duration = 1.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Verdant Ring"
-kind = "ally_heal"
+kind = "kit"
+kit_nums = {"heal": [45.0, 65.0, 85.0], "heal_nrg": 0.14, "heart": 1.0, "trample": 1.5, "evergreen": 0.0}
+kit_text = "Plants a {ally_radius} m ring of green on the ground around you for {duration} s. Allied Voyagers inside heal {heal} (+{heal_nrg%} NRG) every second. An enemy Voyager standing at the center for {trample} s without being hit tramples it and ends it."
 cooldown = 100.0
 mana_cost = 130.0
-damage = 200.0
-ap_ratio = 0.6
+damage = 0.0
 cast_range = 0.0
+radius = 0.0
 duration = 5.0
-ally_radius = 8.0
-damage_per_rank = 100.0
+ally_radius = 6.0
 cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
@@ -123,14 +131,14 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Thornweave"
-description = "Bark Weave also removes stuns, slows and silences from its target."
-ability_mods = {"E": {"cleanses": true}}
+description = "Enemies who walk through Bark Weave are also rooted for 0.75 s, once each."
+ability_mods = {"E": {"root_duration": 0.75}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Sapflow"
-description = "Bark Weave also gives its target 25% move speed for 2.5 s."
+description = "Allies who walk through Bark Weave gain 25% move speed for 2.5 s."
 ability_mods = {"E": {"move_speed_pct": 0.25, "buff_duration": 2.5}}
 bot_weight = 0.8
 
@@ -142,15 +150,15 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Overgrowth"
-description = "Verdant Ring reaches 4 m farther and removes stuns, slows and silences from everyone it heals."
-ability_mods = {"R": {"ally_radius": 4.0, "cleanses": true}}
+description = "Verdant Ring is 2 m wider and removes stuns, slows and silences from allies when planted."
+ability_mods = {"R": {"ally_radius": 2.0, "cleanses": true}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Evergreen"
-description = "Verdant Ring heals 100 more (plus 30% NRG)."
-ability_mods = {"R": {"damage": 100.0, "ap_ratio": 0.3}}
+description = "Verdant Ring lasts 2 s longer and can't be trampled."
+ability_mods = {"R": {"duration": 2.0, "evergreen": 1.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_25"]
@@ -168,7 +176,7 @@ title = "Hydroponics Botanist"
 faction = "Kestrel"
 lore = "Keeps Kestrel fed from a greenhouse ring that should have died years ago. Bloom's spores heal friends and choke everyone else."
 backstory = "Kestrel is a mining station, and nothing grows on an ore rock. Bloom built the hydroponic ring anyway, out of salvaged cargo pods and stolen grow lamps, and kept it alive through the Long Shutdown when the lights went out for nine days. Half the station eats because of that greenhouse ring, which by every engineering estimate should have died years ago.\n\nWhen the war reached the farm decks, Bloom stopped arguing with the people trampling the beds and started breeding spores. Some close wounds. Some make the people trampling the beds very, very slow. Bloom keeps a cutting of every plant aboard in the dome on their back, in case the station ever has to be abandoned, and hopes it will not be needed."
-description = "Sustain enchanter. Heal with Graft, shield with Bark Weave, and choke a lane or a chokepoint with Spore Cloud."
+description = "Sustain enchanter. Plant a Graft before an ally needs it, stop shots with the Bark Weave hedge, and choke a lane or a chokepoint with Spore Cloud."
 max_hp = 560.0
 hp_per_level = 85.0
 hp_regen = 1.4

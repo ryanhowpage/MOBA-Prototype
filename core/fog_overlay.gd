@@ -42,6 +42,8 @@ var _mask_for: SightBlockers = null
 ## map/terrain.gd). They read the same sight picture so they darken in the fog
 ## too. Each includes FOG_GLSL.
 static var tinted: Array = []
+## No fog is drawn while the match ending shows both bases (visuals/match_ending.gd).
+static var lifted := false
 
 ## Works out what the team sees: fog_lit(p) is 1 where ground point p is in
 ## sight and 0 where it isn't. Runs once per refresh, for the sight picture
@@ -313,7 +315,7 @@ func _view_center() -> Vector2:
 
 func _process(delta: float) -> void:
 	var vt := Game.viewer_team()
-	if Game.vision == null or vt < 0:
+	if Game.vision == null or vt < 0 or lifted:
 		_viewer = -2
 		_send(0.0)
 		return

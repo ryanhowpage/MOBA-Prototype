@@ -13,8 +13,11 @@ extends Node3D
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## last= films that many seconds of each (for things that stand a while) and
 ## again= presses the key a second time after that many seconds.
+## walk=0.6,4,-2 has the enemy walk that far (x and z) after that many seconds.
 ## size= is the size of one picture, 560x380 unless given.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
+## chord=1 puts Chorus on Dissonance before each cast.
+## aid= names the keys that are meant for an ally (kit abilities can't be told apart).
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
 ## names= also takes a higher tier skin's id; level= sets the level, for its forms.
 ## A key can carry a stance (Solstice): Q/night, W/night, Q/dual, P/night.
@@ -28,10 +31,13 @@ var _out := "user://fx_stage"
 var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
 var _ally := "rivet"
+var _aid: PackedStringArray = []
+var _chord := false
 var _gap := 4.4
 var _cols := 6
 var _last := 0.0
 var _again := 0.0
+var _walk: PackedFloat64Array = []
 var _level := 0
 var _enemy_view := false
 var _frames_too := false
@@ -52,8 +58,14 @@ func _ready() -> void:
 			_last = a.substr(5).to_float()
 		elif a.begins_with("again="):
 			_again = a.substr(6).to_float()
+		elif a.begins_with("walk="):
+			_walk = a.substr(5).split_floats(",")
 		elif a.begins_with("level="):
 			_level = a.substr(6).to_int()
+		elif a == "chord=1":
+			_chord = true
+		elif a.begins_with("aid="):
+			_aid = a.substr(4).split(",")
 		elif a.begins_with("ally="):
 			_ally = a.substr(5)
 		elif a.begins_with("gap="):
@@ -149,6 +161,14 @@ func _set_up(p: Champion, key: String, enemy: Champion) -> void:
 
 ## Passives that go off with their own event rather than through _fire_passive.
 func _own_passive(p: Champion, enemy: Champion) -> void:
+	if p.kit is CoronaKit:
+		# Two of her abilities light them, and a third sets it off.
+		enemy.max_hp = 20000.0
+		enemy.hp = enemy.max_hp
+		AbilityRunner.hit(p, enemy, 1.0, p.abilities.Q)
+		AbilityRunner.hit(p, enemy, 1.0, p.abilities.E)
+		get_tree().create_timer(1.6).timeout.connect(func() -> void: AbilityRunner.hit(p, enemy, 1.0, p.abilities.Q))
+		return
 	match p.data.passive.effect:
 		"ferrous_skin":
 			Magnetize.apply(p, enemy, 5.0)
@@ -156,6 +176,16 @@ func _own_passive(p: Champion, enemy: Champion) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(p.global_position + Vector3(1.5, 0, 0.5))
 			Game.emit_fx("passive", p, null, {"effect": "accrete"})
+		"kit":
+			if p.kit is IonKit:
+				# Three charges and a spark, the fourth, then the stun.
+				p.kit.charge(enemy, 3)
+				p.kit.give_spark(enemy, p.abilities["W"])
+				get_tree().create_timer(0.5).timeout.connect(func() -> void: p.kit.charge(enemy, 1))
+				get_tree().create_timer(1.0).timeout.connect(func() -> void: AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"]))
+			elif p.kit is RimeKit:
+				for i in 3:
+					get_tree().create_timer(0.02 + 0.4 * i).timeout.connect(func() -> void: p.kit.chill(enemy, 1))
 
 
 func _film(id: String) -> void:
@@ -209,7 +239,7 @@ func _film(id: String) -> void:
 			var clock := EpochClock.find(enemy, p)
 			while key == "P" and is_instance_valid(clock) and clock.left > 0.1:
 				await _frames(1)
-		var helps: bool = not key in ["P", "A"] and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind in ["belt_lend", "quantum_pair"])
+		var helps: bool = not key in ["P", "A"] and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind in ["belt_lend", "quantum_pair"] or key in _aid)
 		if helps:
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)
@@ -281,7 +311,7 @@ func _film(id: String) -> void:
 			# An aura passive helps an ally, the rest go off on an enemy.
 			if stance == "night":
 				p.swap_stance()
-			elif id != "epoch":
+			elif id != "epoch" and p.data.passive.effect != "kit":
 				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 			_own_passive(p, enemy)
 			if p.data.passive.effect == "spellblade":
@@ -305,6 +335,7 @@ func _film(id: String) -> void:
 				aim = Vector3(1.5, 0, 0.2)
 			if ride != null:
 				aim = ride.global_position
+			p.passive_alternate = _chord
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
 			if p.is_charging():
@@ -325,6 +356,8 @@ func _film(id: String) -> void:
 				at += 1
 				if _again > 0.0 and at == roundi(_again * 30.0) and not key in ["P", "A"]:
 					p.cast(key, enemy.global_position)
+				if _walk.size() == 3 and at == roundi(_walk[0] * 30.0):
+					enemy.order_move(enemy.global_position + Vector3(_walk[1], 0, _walk[2]))
 				if _frames_too:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, look, row_key, at], 0.92)
@@ -335,7 +368,7 @@ func _film(id: String) -> void:
 		for n in get_tree().get_nodes_in_group("ability_fx"):
 			n.queue_free()
 		for n in get_children():
-			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome:
+			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome or n is KitZone:
 				n.queue_free()
 		for c in [p, ally, enemy] + extras:
 			c.queue_free()

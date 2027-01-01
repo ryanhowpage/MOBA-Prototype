@@ -120,7 +120,8 @@ var menu_background := MENU_BG_3D
 ## testing. [key, checkbox text, tooltip, on by default]. Jump to alert and
 ## Smooth camera return start off (Ryan's call); the rest start on. Read with
 ## camera_option(key); core/camera_rig.gd, ui/ally_portraits.gd,
-## ui/offscreen_arrows.gd and visuals/fx_director.gd check them.
+## ui/offscreen_arrows.gd, visuals/fx_director.gd and visuals/ult_impact.gd
+## check them.
 const CAMERA_OPTIONS := [
 	["ally_keys", "Ally Camera Keys", "Hold an ally camera key (Alt + 1-4 by default) to look at that ally; let go to look back.", true],
 	["ally_portraits", "Ally Portraits", "Your allies' portraits, above the minimap or on a screen edge (Portrait Position). Hold left-click on one to look at that ally.", true],
@@ -128,6 +129,7 @@ const CAMERA_OPTIONS := [
 	["smooth_return", "Smooth Camera Return", "After a teleport, respawn or long jump, or when you stop looking elsewhere, the camera glides back to your Voyager instead of snapping.", false],
 	["offscreen_arrows", "Off-Screen Ally Arrows", "An arrow on the screen edge points to each ally in trouble (low health and taking damage) who is off screen.", true],
 	["travel_preview", "Teleport Landing Preview", "While you channel a base teleport or Relay Transit, the camera shows where you will land.", true],
+	["screen_impact", "Screen Impact", "When your ultimate hits an enemy Voyager, the camera kicks lightly and the bodies hold still for a split second. Your aim and movement never change. Off also stops the small shakes of big strikes near you.", true],
 ]
 
 ## Settings > Camera "Portrait Position" dropdown: where the ally portraits

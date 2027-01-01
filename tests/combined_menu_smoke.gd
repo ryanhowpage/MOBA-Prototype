@@ -78,8 +78,13 @@ func _run() -> void:
 		_check(opened, "%s opens Voyager select" % label)
 		if not opened:
 			continue
-		await get_tree().process_frame
 		var select := _find_select(get_tree().root)
+		if map_id == MatchSetup.MAP_SPIRE:
+			_check(select._spire != null and select._spire_panel._choices.get_child_count() == 3
+					and not select._grid_scroll.visible and not select._filter.visible and not select._start.visible
+					and select._mode_pick.is_visible_in_tree() and not select._mode_pick.disabled,
+					"The Spire opens directly on three offers with an active mode picker")
+		await get_tree().process_frame
 		await _shot({MatchSetup.MAP_DELTA: "select_3v3v3.png", MatchSetup.MAP_PRIME: "select_5v5.png",
 			MatchSetup.MAP_SPIRE: "select_spire.png"}[map_id])
 		if map_id == MatchSetup.MAP_DELTA:
@@ -94,6 +99,9 @@ func _run() -> void:
 				"The Spire: select shows two teams of three (size %d)" % select._team_size)
 			_check(MatchSetup.map_name(select._team_size) == MatchSetup.map_title(MatchSetup.MAP_SPIRE),
 				"The Spire: that size plays on The Spire")
+			var first_draft := select._spire
+			if first_draft != null:
+				first_draft.tick(5.0)
 			# The Mode dropdown offers The Spire at 5v5 next to Relay Prime's 5v5.
 			var spire_five := -1
 			var prime_five := -1
@@ -107,6 +115,9 @@ func _run() -> void:
 			if spire_five >= 0 and prime_five >= 0:
 				select._mode_pick.select(spire_five)
 				select._on_mode_pick(spire_five)
+				_check(select._spire != null and select._spire != first_draft and select._spire.seats[0].size() == 5
+						and select._spire.time_left == select._spire.rules.spire_personal_time,
+						"Changing size redeals five seats with a fresh clock")
 				await get_tree().process_frame
 				_check(select._team_size == 5 and select._map_id() == MatchSetup.MAP_SPIRE and select._is_spire_mode()
 					and select._mode_pick.selected == spire_five and select.picked_map == MatchSetup.MAP_SPIRE,
@@ -117,6 +128,14 @@ func _run() -> void:
 				await get_tree().process_frame
 				_check(select._team_size == 5 and select._map_id() == MatchSetup.MAP_PRIME and not select._is_spire_mode()
 					and select._mode_pick.selected == prime_five, "5v5 · Relay Prime switches back to Relay Prime")
+				_check(select._spire == null and select._grid_scroll.visible and select._filter.visible
+						and select._start.visible and select._random_box.visible, "Prime restores the normal select")
+				select._mode_pick.item_selected.emit(spire_five)
+				_check(select._spire != null and not select._grid_scroll.visible, "Returning to Spire opens the pool")
+				select._back.pressed.emit()
+				_check(not select._grid_scroll.visible, "Back never reveals the normal grid")
+				var returned := await _until(func() -> bool: return get_tree().current_scene is MainMenu, 5.0)
+				_check(returned, "Back from the pool returns to the main menu")
 	_finish()
 
 

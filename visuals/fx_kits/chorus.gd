@@ -1,9 +1,64 @@
+class_name ChorusFx
 extends FxKit
 ## Chorus's effects: sound you can see. Curtains of light whose top edge is the
 ## note being sung, signal hoops climbing the mast, staves and notes that wind
 ## around whoever Chorus sings to. Feedback is the same sound, torn.
 
 const SOUR := ["7A1F8C", "FF73D5", "F2FFFD"]
+
+
+## Patch Note's harsh note on an ally (abilities/kits/chorus_kit.gd), drawn each
+## frame in the effects of the skin its Chorus wears.
+static func note(z: ChorusKit.Harsh, _delta: float) -> void:
+	if not z.has_meta("rec"):
+		z.set_meta("rec", FxCatalog.recipe("chorus:W", "", z))
+	FxKit.script_for(z.get_meta("rec")).note_look(z)
+	SkinKit.painting = null
+
+
+## What a harsh sound is drawn in.
+func sour() -> Array:
+	return SOUR
+
+
+## Torn notes circling the ally, one for each hit it still answers, over a ragged
+## ring of sound at their feet.
+func note_look(z: ChorusKit.Harsh) -> void:
+	if z.host == null:
+		return
+	var look: Dictionary = z.get_meta("look", {})
+	if look.is_empty():
+		var sc := AbilityFx._scale(z.host)
+		look.spin = Node3D.new()
+		look.spin.position.y = 1.15 * sc
+		z.add_child(look.spin)
+		look.signs = []
+		var n := maxi(int(z.info.get("n", 3)), 1)
+		for i in n:
+			var at := Node3D.new()
+			var a := TAU * i / n
+			at.position = Vector3(sin(a), 0, cos(a)) * 1.05 * sc
+			look.spin.add_child(at)
+			StrandFx.up(at, _note(), sour(), [[Transform3D(Basis.from_scale(Vector3.ONE * 0.75 * sc), Vector3(0, -0.4 * sc, 0)), 0.05 * i, 0.2 * sc]], z.total * 2.0, {"taper": 0.0, "wriggle": 0.07, "wriggle_size": 6.0, "strength": 1.4})
+			look.signs.append(at)
+		WaveFx.roll(z, sour(), [[0.95 * sc, 0.35 * sc, 0.0]], z.total * 2.0, {"harsh": 1.0, "waves": 14.0, "swell": Vector2(1.0, 1.0), "veil": 0.35, "strength": 0.8})
+		z.set_meta("look", look)
+	look.spin.rotation.y = (z.total - z.left) * 2.2
+	var left := int(z.info.get("n", 0))
+	for i in look.signs.size():
+		look.signs[i].visible = i < left
+		# The notes keep facing the camera while they circle.
+		look.signs[i].rotation = Vector3(-0.6, 0, 0)
+		look.signs[i].global_rotation.y = 0.0
+
+
+func moment(what: String, _ev: Dictionary, _u, _target, root: Node3D, _rec: Dictionary) -> void:
+	match what:
+		"harsh":
+			WaveFx.roll(root, sour(), [[1.3, 1.1, 0.0], [1.0, 1.6, 0.06]], 0.5, {"harsh": 1.0, "waves": 11.0, "swell": Vector2(0.4, 1.0)})
+		"echo":
+			WaveFx.roll(root, sour(), [[1.2, 1.2, 0.0]], 0.4, {"harsh": 1.0, "waves": 10.0, "swell": Vector2(0.4, 1.0)})
+			_notes(root, sour(), 2, 0.6, 1.4, 0.55, 0.5)
 
 
 func _init() -> void:

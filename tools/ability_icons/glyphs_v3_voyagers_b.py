@@ -139,13 +139,15 @@ ORE = (
     + disc(44, 98, 12, STEEL) + disc(84, 98, 12, STEEL) + dot(44, 98, 4, INK) + dot(84, 98, 4, INK)
 )
 
-# A ram head with a rocket behind it.
-RAM_BOOST = (
-    jet(34, 62, 30, 24, HOT)
-    + plate("M30 38H52V86H30Z", COAL)
-    + plate("M48 28L74 22V102L48 96Z", RUST) + edge("M56 36V86", HOT, 5)
-    + plate("M72 14H98L116 36V78L104 78L92 88L80 108H72Z", STEEL) + paint("M77 20H95L108 37H77Z", WHITE)
-    + "".join(paint(f"M78 {y}L104 {y - 4}V{y + 6}L78 {y + 10}Z", INK if y != 60 else YELLOW) for y in (48, 60, 72))
+# The drill goes under, and the ground humps up along its way.
+BURROW = (
+    plate("M8 58Q20 40 38 46Q52 30 68 44Q82 40 88 58Z", "ACC") + paint("M18 54Q28 46 38 51L34 57H18ZM56 50Q64 44 72 52L68 57H56Z", WHITE)
+    + plate("M6 56H122V72H6Z", RUST) + edge("M12 62H56", HOT, 4)
+    + plate("M20 72H122V114H20Z", COAL) + edge("M10 82H20M6 94H18M10 106H20", "ACC", 5)
+    + plate("M26 76H48V110H26Z", RUST) + edge("M33 83V103", HOT, 5)
+    + plate("M46 70L98 93L46 116Z", STEEL) + paint("M50 77L78 91L50 91Z", WHITE)
+    + edge("M58 76L53 112M71 82L67 106M84 87L81 100", INK, 5)
+    + edge("M100 48L108 30M112 52L124 42", HOT, 6)
 )
 
 # A charge planted in cracked ground.
@@ -158,13 +160,14 @@ SEISMIC = (
     + edge("M22 40L12 34M22 58L10 60M106 40L116 34M106 58L118 60", HOT, 6)
 )
 
-# A breastplate built from ore.
-ORE_PLATING = (
-    plate("M14 56L20 30L42 18L50 42L36 62ZM114 56L108 30L86 18L78 42L92 62Z", STEEL) + edge("M22 48L26 34L38 27", WHITE, 5)
-    + plate("M36 38L50 26L64 38L78 26L92 38L96 76L82 104L64 114L46 104L32 76Z", "ACC")
-    + paint("M40 41L50 33L60 42L54 62L38 72Z", WHITE) + paint("M90 42L78 34L68 44L72 64L90 74Z", BROWN)
-    + paint("M54 66L72 68L80 98L64 107L52 98Z", RUST)
-    + edge("M64 42L54 64L36 76M54 64L73 66L92 76M54 64L50 102M73 66L80 100", INK, 4)
+# Slabs of ore standing shoulder to shoulder.
+ORE_WALL = (
+    plate("M10 96L14 48L28 32L42 46L46 98Z", RUST) + paint("M18 88L21 52L28 42L32 88Z", "ACC")
+    + plate("M84 98L88 42L102 28L114 46L118 96Z", RUST) + paint("M92 88L95 48L102 38L106 88Z", "ACC")
+    + plate("M38 104L40 34L62 12L84 30L92 104Z", "ACC")
+    + paint("M46 94L48 38L61 23L58 60Z", WHITE) + paint("M66 56L80 36L85 96L70 98Z", BROWN)
+    + edge("M62 14L58 60L68 76L64 102M58 60L42 72M68 76L88 66", INK, 4)
+    + plate("M4 96L22 88L40 98L64 92L90 99L108 88L124 97L114 114H14Z", BROWN) + edge("M22 102H44M58 106H76M90 104H106", HOT, 4)
 )
 
 # The arm drill bites straight down.
@@ -207,11 +210,13 @@ SHOCKWAVE = (
     + "".join(plate(f"M{x} 62H{x + 15}V84Q{x + 15} 92 {x + 7.5} 92T{x} 84Z", STEEL, 3) for x in (32, 47, 62, 77))
 )
 
-# The boarding cuirass with its chevrons.
+# A door braced against the fire coming at it.
 ASSAULT = (
-    plate("M10 58Q12 26 44 22L52 44L34 68ZM118 58Q116 26 84 22L76 44L94 68Z", COAL) + edge("M19 48Q22 34 38 30", "ACC", 6)
-    + plate("M34 40L50 26H78L94 40V82L64 112L34 82Z", STEEL) + paint("M39 43L52 31H63V104L39 80Z", WHITE)
-    + "".join(plate(f"M42 {y}L64 {y + 13}L86 {y}V{y + 11}L64 {y + 24}L42 {y + 11}Z", "ACC", 3) for y in (42, 58, 74))
+    edge("M118 34H92M118 64H96M118 94H92", INK, 15) + edge("M118 34H94M118 64H98M118 94H94", HOT, 7)
+    + edge("M88 26L98 16M90 46L104 50M90 82L104 78M88 102L98 112", "#ffffff", 5)
+    + plate("M10 50L40 58V70L10 78Z", COAL) + edge("M12 64H36", "ACC", 5)
+    + plate("M36 22L52 10H78L88 22V106L78 118H52L36 106Z", STEEL) + paint("M42 26L54 16H62V112H54L42 102Z", WHITE)
+    + "".join(plate(f"M48 {y}L64 {y + 11}L80 {y}V{y + 11}L64 {y + 22}L48 {y + 11}Z", "ACC", 3) for y in (30, 52, 74))
 )
 
 # A hole blown clean through the hull.
@@ -261,13 +266,14 @@ PRESSURE_LEAK = (
     + plate("M20 66H34V102H20Z", ORANGE) + plate("M94 66H108V102H94Z", ORANGE)
 )
 
-# A viewport blows out into the void.
+# One wide blast door across the whole way, sliding forward and back.
 DECOMPRESSION = (
-    plate("M30 14H98L114 30V98L98 114H30L14 98V30Z", STEEL) + edge("M21 92V33L33 21H92", WHITE, 5)
-    + plate("M40 28H88L100 40V88L88 100H40L28 88V40Z", "ACC") + paint("M34 60V43L43 34H66Z", "#ffffff")
-    + edge("M30 44L48 52M54 30L58 44M94 34L78 46M98 66L84 64M36 96L48 78M62 98V84", INK, 4)
-    + plate("M60 36L70 46L84 40L82 56L94 66L78 73L76 90L62 81L47 90L46 74L34 64L47 55L45 40Z", INK) + edge("M60 38L70 48L83 42M35 64L48 56L46 42", "#ffffff", 3)
-    + bolts((26, 40), (102, 40), (26, 88), (64, 21))
+    plate("M6 40L18 28H110L122 40V88L110 100H18L6 88Z", STEEL) + edge("M14 80V44L22 36H100", WHITE, 5)
+    + edge("M64 28V100", INK, 6)
+    + hazard(12, 72, 104, 16, 7, ORANGE)
+    + plate("M22 46H54V62H22ZM74 46H106V62H74Z", "ACC", 3) + edge("M28 51H42M80 51H94", "#ffffff", 4)
+    + plate("M64 2L82 20H72V26H56V20H46Z", "ACC", 3) + plate("M64 126L82 108H72V102H56V108H46Z", "ACC", 3)
+    + bolts((14, 94), (114, 94), (114, 34))
 )
 
 # --- Ballast
@@ -281,11 +287,18 @@ SECOND_HAUL = (
 )
 
 # A big glove shoves a crate forward.
+# A strapped cargo crate, seen square on.
+_CRATE = (
+    plate("M26 34H112V94H26Z", BROWN) + paint("M32 40H106V48H32Z", "#c99a62")
+    + edge("M44 50V88M58 50V88M72 50V88", INK, 4)
+    + plate("M20 28H34V44H20ZM104 28H118V44H104ZM20 84H34V100H20ZM104 84H118V100H104Z", "ACC", 3)
+    + plate("M84 40H98V88H84Z", ORANGE, 3) + plate("M36 60H78V72H36Z", IVORY, 3))
+# Thrown high: the crate at the top of its arc, and the ring where it comes down.
 HEAVE = (
-    edge("M4 44H22M4 68H14M4 92H20", "ACC", 7)
-    + plate("M94 22L102 36L118 28L112 44L126 52L111 60L116 76L101 68L92 82L86 40Z", ORANGE)
-    + turn(edge("M44 40V28Q44 14 60 14Q76 14 76 28V40", INK, 19) + edge("M44 40V28Q44 14 60 14Q76 14 76 28V40", LIGHT, 11)
-           + plate("M34 38H86L104 108H16Z", "ACC") + paint("M39 43H56L42 103H23Z", "#ffffff") + plate("M42 62H80L85 86H37Z", COAL, 3) + edge("M50 68V80M61 68V80M72 68V80", IVORY, 5), 14, 0, 2, 0.94)
+    edge("M10 104Q16 46 52 30", INK, 17) + edge("M10 104Q16 46 52 30", "ACC", 9)
+    + edge("M30 108Q34 76 46 62", INK, 13) + edge("M30 108Q34 76 46 62", HOT, 6)
+    + edge("M44 104A24 9 0 1 0 92 104A24 9 0 1 0 44 104Z", INK, 13) + edge("M44 104A24 9 0 1 0 92 104A24 9 0 1 0 44 104Z", "ACC", 6)
+    + turn(_CRATE, 22, 12, -14, 0.72)
 )
 
 # Heavy slabs bolted one over the next.
@@ -307,12 +320,15 @@ DEAD_WEIGHT = (
 )
 
 # The container is fired off its rack.
-JETTISON = turn(
-    jet(30, 64, 36, 22, HOT)
-    + plate("M26 34H112V94H26Z", BROWN) + paint("M32 40H106V48H32Z", "#c99a62")
-    + edge("M44 50V88M58 50V88M72 50V88", INK, 4)
-    + plate("M20 28H34V44H20ZM104 28H118V44H104ZM20 84H34V100H20ZM104 84H118V100H104Z", "ACC", 3)
-    + plate("M84 40H98V88H84Z", ORANGE, 3) + plate("M36 60H78V72H36Z", IVORY, 3), -28, 0, -4, 0.8)
+# The crate goes off: its walls fly apart around the blast.
+JETTISON = (
+    plate("M64 6L76 30L104 14L98 42L124 50L102 68L118 94L90 90L84 120L64 98L42 120L38 90L10 94L26 68L4 50L30 42L24 14L52 30Z", ORANGE)
+    + plate("M64 32L72 48L90 42L84 58L98 68L82 74L82 92L66 82L50 92L48 74L32 66L46 58L42 42L58 48Z", HOT, 3) + paint("M64 48L69 58L80 60L71 67L73 78L64 71L55 78L57 67L48 60L59 58Z", "#ffffff")
+    + '<g transform="translate(14 28) rotate(-20) scale(.85)">' + plate("M0 0H34V26H0Z", BROWN) + paint("M4 4H30V10H4Z", "#c99a62") + plate("M-4 -4H8V8H-4Z", "ACC", 3) + "</g>"
+    + '<g transform="translate(82 18) rotate(18) scale(.85)">' + plate("M0 0H34V26H0Z", BROWN) + edge("M10 6V20M20 6V20", INK, 4) + plate("M28 -4H40V8H28Z", "ACC", 3) + "</g>"
+    + '<g transform="translate(18 78) rotate(16) scale(.85)">' + plate("M0 0H34V26H0Z", BROWN) + edge("M10 6V20M20 6V20", INK, 4) + plate("M-4 18H8V30H-4Z", "ACC", 3) + "</g>"
+    + '<g transform="translate(74 92) rotate(-16) scale(.85)">' + plate("M0 0H34V26H0Z", BROWN) + paint("M4 4H30V10H4Z", "#c99a62") + plate("M28 18H40V30H28Z", "ACC", 3) + "</g>"
+)
 
 # --- Salvor
 
@@ -491,7 +507,7 @@ REDLINE = (
 V3 = {
     "shear_passive": MOLTEN_EDGE, "shear_q": SPIN_CUT, "shear_w": FINISHER, "shear_e": TORCH, "shear_r": MOLTEN_RUSH,
     "drydock_passive": REPAIRS, "drydock_q": BOLT_GUN, "drydock_w": SCAFFOLD, "drydock_e": TOW_CLAMP, "drydock_r": DRY_DOCK,
-    "regolith_passive": ORE, "regolith_q": RAM_BOOST, "regolith_w": SEISMIC, "regolith_e": ORE_PLATING, "regolith_r": CORE_DRILL,
+    "regolith_passive": ORE, "regolith_q": BURROW, "regolith_w": SEISMIC, "regolith_e": ORE_WALL, "regolith_r": CORE_DRILL,
     "breach_passive": MOMENTUM, "breach_q": BREACH_RAM, "breach_w": SHOCKWAVE, "breach_e": ASSAULT, "breach_r": HULL_BREACH,
     "bulkhead_passive": REINFORCED, "bulkhead_q": BLAST_DOOR, "bulkhead_w": SEAL_OFF, "bulkhead_e": PRESSURE_LEAK, "bulkhead_r": DECOMPRESSION,
     "ballast_passive": SECOND_HAUL, "ballast_q": HEAVE, "ballast_w": BALLAST_PLATING, "ballast_e": DEAD_WEIGHT, "ballast_r": JETTISON,
