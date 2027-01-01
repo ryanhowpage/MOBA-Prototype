@@ -18,7 +18,7 @@ enum { PLAIN, BURNED, SHATTERED }
 
 const WRECK := preload("res://visuals/shaders/fx_wreck.gdshader")
 ## Effect motifs (FxCatalog) that are fire, and that are ice.
-const FIRE := ["embers", "molten", "cinders", "slag", "reentry"]
+const FIRE := ["embers", "molten", "cinders", "slag", "reentry", "solar"]
 const ICE := ["frost", "icebelt", "comet", "vent"]
 ## Voyagers whose motif says something else than what they do to a body.
 const OWN := {"corona": BURNED}
@@ -92,6 +92,8 @@ static func _element(src, a: AbilityData) -> int:
 	var id := key.get_slice(":", 0)
 	if OWN.has(id):
 		return OWN[id]
+	if key.ends_with("/night"):
+		return PLAIN  # Solstice after dark is no fire.
 	var motif := str(FxCatalog.RECIPES[key][2]) if FxCatalog.RECIPES.has(key) else ""
 	return BURNED if motif in FIRE else SHATTERED if motif in ICE else PLAIN
 
