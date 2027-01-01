@@ -22,6 +22,11 @@ var lane = null
 var is_super := false
 ## Spawned under the Reinforced Wave team buff.
 var is_reinforced := false
+## Which model it wears (NpcModels.CREEP_LOOKS): later waves come out in
+## heavier armor (look_at_time), super minions in their own. Looks only: no
+## number of the minion depends on it. Set it before it enters the tree.
+var look := 0
+const SUPER_LOOK := 3
 ## How far past its lane's edge it will fight, in meters. Structures and the
 ## bases at either end of the lane are exempt.
 var leash_margin := 3.0
@@ -304,6 +309,7 @@ func set_lane(l) -> void:
 ## Makes this a super minion (`hp_mult` health, `dmg_mult` damage).
 func make_super(hp_mult: float, dmg_mult: float) -> void:
 	is_super = true
+	look = SUPER_LOOK
 	max_hp *= hp_mult
 	hp = max_hp
 	attack_damage *= dmg_mult
@@ -321,9 +327,19 @@ func reinforce(hp_mult: float, dmg_mult: float) -> void:
 	radius *= 1.12
 
 
+## The look of a wave that comes out at match time `t`
+## (ModeRules.minion_look_seconds).
+static func look_at_time(t: float) -> int:
+	var out := 0
+	for at in Game.mode_rules().minion_look_seconds:
+		if t >= at:
+			out += 1
+	return mini(out, SUPER_LOOK - 1)
+
+
 func _build_visual() -> void:
 	# Model per kind (bulwark, lancet, siege crawler): see visuals/npc_models.gd.
-	var model := NpcModels.lane_creep(kind, team_color)
+	var model := NpcModels.lane_creep(kind, team_color, look)
 	model.scale = Vector3.ONE * radius
 	# Lit Hull: minions wear the fleet paint; the team reads from this lit
 	# ground ring (solid blue, notched red, dashed green) and their glow.
@@ -343,7 +359,7 @@ func _on_death(killer) -> void:
 		StowawayKit.leave(stow_rider, true)
 	# Online clients learn of the death from this event (their puppets
 	# never die): FxDirector.play draws it, core/audio.gd sounds it.
-	Game.emit_fx("creep_died", self, global_position, {"kind": kind, "radius": radius})
+	Game.emit_fx("creep_died", self, global_position, {"kind": kind, "radius": radius, "look": look})
 	show_death()
 	super(killer)
 

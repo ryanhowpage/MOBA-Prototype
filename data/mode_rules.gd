@@ -70,6 +70,11 @@ extends Resource
 ## or 0: every 3rd wave (Main.CANNON_EVERY).
 @export var cannon_every_by_size := PackedInt32Array()
 
+## Match times (seconds) from which new waves wear the next heavier look: the
+## first Armored, the second Heavy (Minion.look). Looks only, the minions are
+## no stronger. Empty: every wave looks the same.
+@export var minion_look_seconds := PackedFloat32Array([600.0, 1200.0])
+
 @export_group("Overtime")
 ## Match time (seconds) when overtime starts: every wave comes out as super
 ## minions and structures take `overtime_structure_damage_mult` damage, so
