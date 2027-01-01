@@ -15,6 +15,9 @@ extends Unit
 ## gold, XP or kill. Online clients build it as unit kind "decoy" (see
 ## DedicatedServer._describe and ClientWorld._make_unit).
 
+## Every decoy in the match (the server looks for the ice on them).
+const GROUP := &"decoys"
+
 ## The Voyager this copies.
 var source = null
 ## The copied Voyager's data (its model, name and stats).
@@ -69,6 +72,7 @@ static func draw_attacks(src, decoy) -> void:
 
 func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	source = src
+	add_to_group(GROUP)
 	data = src.data
 	# The copy wears the same skin, or it would give itself away.
 	set_meta("skin", VoyagerSkins.worn(src))

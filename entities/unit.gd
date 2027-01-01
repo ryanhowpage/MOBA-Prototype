@@ -224,6 +224,9 @@ var stasis_time := 0.0
 ## burn, so lane minions and jungle monsters take it too.
 var burn_dps := 0.0
 var burn_time := 0.0
+## Match times until which a slow or stun on the unit is ice (chill), for StatusBody.
+var chill_until := 0.0
+var freeze_until := 0.0
 var burn_source = null
 ## The ability or spell that placed the burn (DeathRecap).
 var burn_from = null
@@ -625,6 +628,8 @@ func note_assist(src) -> void:
 
 ## Records that `src` just stunned or slowed this unit for `duration`.
 func mark_cc(src, duration: float, was_stun: bool) -> void:
+	if StatusBody.is_cold(src):
+		chill(duration, was_stun)
 	if not alive or in_stasis() or cc_immune_time > 0.0 or not is_proc_target() or src == null or duration <= 0.0:
 		return
 	if is_instance_valid(src) and src.team != team:
@@ -1413,6 +1418,18 @@ func apply_brand(duration: float) -> void:
 	if not alive or is_structure or duration <= 0.0:
 		return
 	brand_time = maxf(brand_time, duration)
+
+
+## The slow (or, with `hard`, the stun) that just landed is ice: for `duration`
+## seconds the body shows it (StatusBody). Looks only; the slow or stun itself
+## is what holds the unit.
+func chill(duration: float, hard := false) -> void:
+	# A zone renews its slow a little after the last one is due.
+	var until := Game.match_time + cc_duration(duration) + 0.3
+	if hard:
+		freeze_until = maxf(freeze_until, until)
+	else:
+		chill_until = maxf(chill_until, until)
 
 
 ## Stops the unit from moving, attacking or casting for `duration` seconds.

@@ -75,6 +75,9 @@ const SIGNS := {
 const SX_FORTIFIED := 1
 const SX_REINFORCED := 2
 const SX_SURGING := 4
+## Its slow or its stun is ice (StatusBody).
+const SX_CHILLED := 8
+const SX_FROZEN := 16
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -223,6 +226,8 @@ var _sample := {}
 ## The unit's stacking marks (visuals/mark_fx.gd), from its first one on.
 var _marks: MarkFx
 var _signs: SignRack
+## Ice and soot on the body itself (visuals/status_body.gd), from the first on.
+var _body: StatusBody
 const NPC_INTERVAL := 1.0 / 12.0
 const MARK_INTERVAL := 0.05
 static var _phase := 0
@@ -255,6 +260,7 @@ func _process(delta: float) -> void:
 		if Offstage.away(unit.global_position) and Offstage.in_match(self):
 			return
 	StatusFx.active(unit, _sample)
+	_dress_body()
 	# A talent or a late snapshot can resize a cached or already active ring.
 	if _sample.has("flaring") or _sample.has("broadcasting"):
 		var id := "flaring" if _sample.has("flaring") else "broadcasting"
@@ -297,6 +303,24 @@ func _process(delta: float) -> void:
 	var previous := _on
 	_on = _sample
 	_sample = previous
+
+
+## Ice and fire on a Voyager's body, or on a copy's.
+func _dress_body() -> void:
+	if not (unit is Champion or unit is Decoy or unit is Afterimage):
+		return
+	var cold := StatusBody.cold_of(unit)
+	var burning: bool = _sample.has("burn")
+	# A skin that changes form drops its old body, and this with it.
+	if not is_instance_valid(_body):
+		_body = null
+		if cold == StatusBody.Cold.NONE and not burning:
+			return
+		_body = StatusBody.for_unit(unit)
+		if _body == null:
+			return
+	if cold != _body.cold or burning != _body.burning:
+		_body.set_state(cold, burning)
 
 
 ## Hangs the signs of the statuses in _sample and of `marks` (MarkFx.signs).
