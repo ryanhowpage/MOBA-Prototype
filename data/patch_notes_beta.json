@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2027-01-01","title":"27 Voyagers reworked: 52 abilities do something new, with new effects, sounds and animations","notes":[
+			"Match End: Matches now end with a short scene. The camera goes to the losing team's core as the base comes down, then to the winning team in front of its own core, with everyone's names. It takes seven seconds and leads into Victory or Defeat. Press Space or Esc, or click Skip, to go straight to the results.",
 			"Graphics: Voyagers flinch when a solid hit lands and stagger when something heavy does. It never interrupts a move or changes control.",
 			"Graphics: Voyagers move with weight: they lean into turns, push off and brake, and aim at their target while their legs keep running.",
 			"Graphics: Your ultimate hits harder on screen. When it hits an enemy Voyager, the camera kicks lightly along the hit and the bodies hold still for a split second. Turn it off with Settings > Camera > Screen Impact.",

@@ -194,6 +194,10 @@ ONLINE: dict[str, list[dict]] = {
 		wait(r"DedicatedServer: replay saved"),
 		{"kind": "run", "scene": t("replay_smoke"), "args": ["--replay-dir={tmp}/replays"]},
 	],
+	"match_ending_online": [
+		srv(QUICK_END, "--map=prime", "--team-size=2", "--end-after=15", "--by-surrender", "--record", "--replay-dir={tmp}/replays"),
+		run(t("match_ending_online"), "--replay-dir={tmp}/replays"),
+	],
 	"replay_share_smoke": [
 		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share",
 			"--decision-log", "--admin-password=ref"),
@@ -271,6 +275,10 @@ ONLINE: dict[str, list[dict]] = {
 	"top_plays_online": [
 		srv(t("top_plays_online_server"), "--map=prime", "--team-size=5", "--record", "--replay-dir={tmp}/replays"),
 		run(t("top_plays_online_client")),
+	],
+	"top_plays_ending_online": [
+		srv(t("top_plays_online_server"), "--map=prime", "--team-size=5", "--record", "--replay-dir={tmp}/replays"),
+		run(t("top_plays_online_client"), "--ending"),
 	],
 	"top_plays_none_online": [
 		srv(t("top_plays_online_server"), "--map=prime", "--team-size=1", "--record", "--replay-dir={tmp}/replays", "--no-kills"),
