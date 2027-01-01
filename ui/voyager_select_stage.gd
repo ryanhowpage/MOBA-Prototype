@@ -271,7 +271,11 @@ func show_voyager(d: ChampionData) -> void:
 
 
 func show_backdrop(family: String) -> void:
-	if family == _family or family == _wanted:
+	if family == _family:
+		# Back to the one on show: whatever was still loading isn't wanted any more.
+		_wanted = ""
+		return
+	if family == _wanted:
 		return
 	var path := BACKDROPS + family + ".jpg"
 	if not ResourceLoader.exists(path):

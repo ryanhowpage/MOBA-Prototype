@@ -513,8 +513,10 @@ func _on_draft(state: Dictionary) -> void:
 	# Back after a lost connection: the server still knows what we wanted.
 	if _selected == "" and draft_phase == Draft.PHASE_PICK and not net.spectating:
 		var mine := _my_draft_seat()
-		if mine.get("pick", "") == "" and _by_path.has(mine.get("hover", "")):
-			_selected = mine.hover
+		var wanted := str(mine.get("hover", ""))
+		# It also still says so once somebody else has taken that Voyager.
+		if mine.get("pick", "") == "" and _by_path.has(wanted) and _gone(wanted) == "":
+			_selected = wanted
 	_refresh()
 
 
@@ -718,8 +720,10 @@ func _phase() -> String:
 	return net.lobby.get("phase", "") if net != null else ""
 
 
+## True until the match opens: the server calls it a match a moment before the
+## loading screen comes, and the lobby mustn't show in between.
 func _drafting() -> bool:
-	return _phase() == DedicatedServer.PHASE_DRAFT and not net.draft_state.is_empty()
+	return _phase() in [DedicatedServer.PHASE_DRAFT, DedicatedServer.PHASE_MATCH] and not net.draft_state.is_empty()
 
 
 func _is_you(team: int, slot: int) -> bool:

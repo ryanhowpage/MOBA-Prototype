@@ -83,7 +83,7 @@ func _wrapped(text: String, at: String, font: Font, px: int) -> PackedStringArra
 	for part in text.split(at):
 		var next := part if now == "" else now + at + part
 		if now != "" and font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > words_width:
-			out.append(now + at.rstrip(" "))
+			out.append(now)
 			now = part
 		else:
 			now = next
