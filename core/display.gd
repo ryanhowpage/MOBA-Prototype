@@ -249,7 +249,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	enabled = not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless"
 	load_settings()
-	if enabled and not FileAccess.file_exists(settings_path):
+	# Someone who played before and never changed a setting keeps the look they
+	# know: the HUD writes its file in the first match.
+	if enabled and not FileAccess.file_exists(settings_path) and not FileAccess.file_exists("user://hud.cfg"):
 		set_preset(suggested_preset(RenderingServer.get_video_adapter_type(), RenderingServer.get_video_adapter_name(),
 			OS.get_processor_name(), OS.get_processor_count()))
 	if enabled:
@@ -678,7 +680,8 @@ func preset() -> int:
 ## new, and get High. Used once, when the game starts without saved settings.
 static func suggested_preset(gpu_type: int, gpu: String, cpu: String, threads: int) -> int:
 	# A software renderer is a test or a picture tool, which want the full look.
-	if gpu_type == RenderingDevice.DEVICE_TYPE_CPU:
+	# OpenGL doesn't say what type a card is, so its name has to tell.
+	if gpu_type == RenderingDevice.DEVICE_TYPE_CPU or gpu.to_lower().contains("llvmpipe"):
 		return PRESET_HIGH
 	return mini(_gpu_preset(gpu_type, gpu.to_lower()), _cpu_preset(cpu.to_lower(), threads))
 
@@ -686,7 +689,11 @@ static func suggested_preset(gpu_type: int, gpu: String, cpu: String, threads: i
 static func _gpu_preset(type: int, gpu: String) -> int:
 	if type == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
 		return PRESET_LOW
-	if _model(gpu, "\\b(?:gt|mx) ?(\\d+)") > 0 or _model(gpu, "\\b(?:hd|r[579]) ?(\\d+)") > 0:
+	# Graphics built into the processor, when the type doesn't say so.
+	if gpu.contains("intel") and not gpu.contains("arc") or gpu.contains("radeon(tm) graphics") \
+			or _model(gpu, "\\bradeon (?:vega )?(\\d{1,3})m? graphics") > 0:
+		return PRESET_LOW
+	if _model(gpu, "\\b(\\d{3})mx?\\b") > 0 or _model(gpu, "\\b(?:gt|mx) ?(\\d+)") > 0 or _model(gpu, "\\b(?:hd|r[579]) ?(\\d+)") > 0:
 		return PRESET_LOW
 	var gtx := _model(gpu, "\\bgtx ?(\\d+)")
 	if gtx > 0:
@@ -694,6 +701,8 @@ static func _gpu_preset(type: int, gpu: String) -> int:
 	var rtx := _model(gpu, "\\brtx ?(\\d{4})\\b")
 	if rtx > 0:
 		return PRESET_MEDIUM if rtx < 3000 or rtx == 3050 else PRESET_HIGH
+	if gpu.contains("rx vega"):
+		return PRESET_MEDIUM
 	var rx := _model(gpu, "\\brx ?(\\d+)")
 	if rx > 0:
 		if rx < 1000:
@@ -703,7 +712,7 @@ static func _gpu_preset(type: int, gpu: String) -> int:
 
 
 static func _cpu_preset(cpu: String, threads: int) -> int:
-	if threads <= 4:
+	if threads <= 4 or cpu.contains("amd fx"):
 		return PRESET_LOW
 	var ryzen := _model(cpu, "\\bryzen \\d (?:pro )?(\\d{4})")
 	if ryzen > 0:

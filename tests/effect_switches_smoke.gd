@@ -114,6 +114,13 @@ func _presets() -> void:
 		[own, "AMD Radeon RX 7800 XT", new_cpu, 16, Display.PRESET_HIGH],
 		[own, "A Card Nobody Listed", "A Processor Nobody Listed", 16, Display.PRESET_HIGH],
 		[built_in, "Intel(R) Iris(R) Xe Graphics", "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz", 8, Display.PRESET_LOW],
+		[RenderingDevice.DEVICE_TYPE_OTHER, "llvmpipe (LLVM 20.1.2, 256 bits)", "", 4, Display.PRESET_HIGH],
+		[RenderingDevice.DEVICE_TYPE_OTHER, "Intel(R) UHD Graphics 620", new_cpu, 8, Display.PRESET_LOW],
+		[RenderingDevice.DEVICE_TYPE_OTHER, "AMD Radeon(TM) Graphics", new_cpu, 16, Display.PRESET_LOW],
+		[own, "NVIDIA GeForce 940MX", new_cpu, 16, Display.PRESET_LOW],
+		[own, "Radeon RX Vega", new_cpu, 16, Display.PRESET_MEDIUM],
+		[own, "Intel(R) Arc(TM) B580 Graphics", new_cpu, 16, Display.PRESET_HIGH],
+		[own, "NVIDIA GeForce RTX 3060", "AMD FX(tm)-8350 Eight-Core Processor", 8, Display.PRESET_LOW],
 		[RenderingDevice.DEVICE_TYPE_CPU, "llvmpipe (LLVM 15.0.7, 256 bits)", "", 4, Display.PRESET_HIGH],
 	]:
 		_check(Display.suggested_preset(row[0], row[1], row[2], row[3]) == row[4], "%s with %s starts on %s" % [row[1], row[2], Display.PRESET_NAMES[row[4]]])
