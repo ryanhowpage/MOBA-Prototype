@@ -5,7 +5,7 @@
     python3 tools/branding/gen.py [--out DIR]
 
 Writes the SVGs into ui/relay_logo.gd (the game rasterizes them at runtime),
-icon.png, icon.ico, launcher/icon.ico and launcher/assets/logo.svg. With --out it also saves the files
+icon.png, icon.ico, boot_splash.png, launcher/icon.ico and launcher/assets/logo.svg. With --out it also saves the files
 used outside the game: SVG logos for the website and launcher, and PNGs for
 Discord. PNGs are rendered by headless Chrome.
 
@@ -35,6 +35,7 @@ INK = "#0A0D18"
 VIOLET = "#5B48D0"  # Portal Violet: the lettering's side
 LIGHT = "#8CF2FF"  # Gate Light: energy strips, "THE"
 ICE = "#E9F0FF"  # Ice White: the lettering's face
+SPLASH_BG = "#070A13"  # The main menu's dark (_menu_backing in ui/main_menu.gd)
 TILE = "#2A2170"  # Behind the mark on app icons
 
 GATE_BOX = (-18, -8, 136, 117)  # the mark's own units: x, y, width, height
@@ -219,6 +220,19 @@ def render(src, png, w, h):
         return im.copy()
 
 
+def splash():
+    """The picture Godot shows while the game starts: the stacked logo on the
+    flat menu dark. project.godot's boot_splash/bg_color is the same color, so
+    the picture has no edge on a window of another shape. It stays out of art/:
+    tools/split_build.py moves those pictures to a pack that loads after it."""
+    from PIL import Image
+    im = Image.new("RGB", (1920, 1080), SPLASH_BG)
+    w, h = 720, round(720 * 1024 / 1600)
+    logo = render(stacked(), None, w, h)
+    im.paste(logo, ((1920 - w) // 2, (1080 - h) // 2), logo)
+    return im
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=pathlib.Path, help="also save the website, launcher and Discord files here")
@@ -236,6 +250,8 @@ def main():
     ims = [render(icon(s), None, s, s) for s in sizes]
     for ico in (ROOT / "icon.ico", ROOT / "launcher/icon.ico"):
         ims[0].save(ico, sizes=[(s, s) for s in sizes], append_images=ims[1:])
+
+    splash().save(ROOT / "boot_splash.png", optimize=True)
 
     (ROOT / "launcher/assets/logo.svg").write_text(horizontal())
 
