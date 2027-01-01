@@ -9,6 +9,9 @@ signal buy_pressed
 signal wear_pressed
 signal return_pressed
 
+## A panel lower than this gives its words less room, so the picture stays big.
+const TIGHT := 660.0
+
 var offer: ShopOffer
 var _stage := Control.new()
 var _model: SkinStage
@@ -16,6 +19,7 @@ var _compare: CheckBox
 var _tag_row := HBoxContainer.new()
 var _title: Label
 var _owner: Label
+var _owner_row: HBoxContainer
 var _line: Label
 var _extras: Label
 var _hint: Label
@@ -42,12 +46,15 @@ func _init() -> void:
 	_compare.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_compare.toggled.connect(func(_on: bool) -> void: _dress())
 	col.add_child(_compare)
-	col.add_child(_tag_row)
 	_title = DarkRelay.title_label("", DarkRelay.FS_DISPLAY)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_title)
 	_owner = DarkRelay.label("", DarkRelay.FS_SUB)
-	col.add_child(_owner)
+	_owner_row = HBoxContainer.new()
+	_owner_row.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_owner_row.add_child(_owner)
+	_owner_row.add_child(_tag_row)
+	col.add_child(_owner_row)
 	_line = _wrapped(col, DarkRelay.FS_BODY, DarkRelay.TEXT_2)
 	_extras = _wrapped(col, DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 	col.add_child(HSeparator.new())
@@ -65,6 +72,7 @@ func _init() -> void:
 	_return.pressed.connect(func() -> void: return_pressed.emit())
 	_return.hide()
 	col.add_child(_return)
+	resized.connect(_fit_words)
 
 
 func _wrapped(col: Node, font_size: int, color: Color) -> Label:
@@ -116,8 +124,19 @@ func show_offer(o: ShopOffer) -> void:
 	_owner.text = o.owner_text()
 	_owner.add_theme_color_override("font_color", o.owner_color())
 	_line.text = o.line()
-	var extras: Array = ShopOffer.TIER_ADDS[o.tier()]
+	_fit_words()
+
+
+## Smaller words in a low panel: the name on one line, and a smaller list
+## of what the skin adds.
+func _fit_words() -> void:
+	if offer == null:
+		return
+	var tight := size.y < TIGHT
+	_title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if tight else DarkRelay.FS_DISPLAY)
+	var extras: Array = ShopOffer.TIER_ADDS[offer.tier()]
 	_extras.visible = not extras.is_empty()
+	_extras.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL if tight else DarkRelay.FS_BODY)
 	_extras.text = "\n".join(extras.map(func(text: String) -> String: return "+ " + text))
 
 

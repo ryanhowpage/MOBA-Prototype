@@ -157,7 +157,7 @@ func _init() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
 	_viewport.msaa_3d = Viewport.MSAA_4X
-	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_view.texture = _viewport.get_texture()
 	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE

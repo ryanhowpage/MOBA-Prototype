@@ -128,6 +128,12 @@ func _check_sizes(shop: ShopScreen) -> void:
 	await _settle()
 	var page: ShopFeaturedPage = shop.page(ShopScreen.FEATURED)
 	_check(not shop.find_child("BackButton", true, false).visible and shop._wallet.visible and _fits(shop._wallet) and page._cards.all(_fits) and page._words.get_combined_minimum_size().y <= page._words.size.y + 1.0 and page.get_global_rect().position.y >= 72.0 and shop._margin.scale.x == 1.0, "Featured fits under the top bar")
+	shop.show_tab(ShopScreen.SKINS)
+	var browse: ShopBrowsePage = shop.page(ShopScreen.SKINS)
+	var costly: String = VoyagerSkins.catalog().keys().filter(func(id: String) -> bool: return int(VoyagerSkins.catalog()[id].get("tier", 0)) == 2)[0]
+	browse.open_offer(costly)
+	await _settle()
+	_check(_fits(_action(browse)) and browse._preview._stage.size.y >= 130.0, "a paid skin keeps a big picture under the top bar (%d)" % browse._preview._stage.size.y)
 	shop.offset_top = 0.0
 	shop.show_tab(ShopScreen.SKINS)
 
