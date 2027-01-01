@@ -194,6 +194,7 @@ func _build_bar() -> void:
 func _build_visual() -> void:
 	if _data != null:
 		model = ChampionModel.create(_data, team_color, VoyagerSkins.worn(self))
+		MergedBody.wear(model)
 	if model != null:
 		add_child(model)
 		# Same lit team ring as the real Voyager, so the ring never gives a copy away.

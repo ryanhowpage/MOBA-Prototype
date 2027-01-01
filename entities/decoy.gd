@@ -330,6 +330,7 @@ func _build_visual() -> void:
 		# Same lit team ring as the real Voyager, so the ring never gives a copy away.
 		add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
 		_show_as_copy()
+		MergedBody.wear(model)
 	else:
 		super._build_visual()
 

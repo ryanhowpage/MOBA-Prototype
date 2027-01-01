@@ -39,6 +39,7 @@ var burning := false
 var _unit: Node3D
 var _skeleton: Skeleton3D
 var _body: MeshInstance3D
+var _sculpted: SculptedBody
 var _skin: MeshInstance3D
 var _mats: Array[ShaderMaterial] = []
 var _sc := 1.0
@@ -90,6 +91,7 @@ static func for_unit(u) -> StatusBody:
 	s._unit = u
 	s._skeleton = m.sculpted.skeleton
 	s._body = m.sculpted.body
+	s._sculpted = m.sculpted
 	s._sc = clampf(u.radius / 0.55, 0.6, 2.5)
 	s._tall = maxf(float(u.bar_height_offset) - 0.45, 1.0)
 	s._skeleton.add_child(s)
@@ -101,7 +103,8 @@ static func for_unit(u) -> StatusBody:
 func _build_skin(u) -> void:
 	_skin = MeshInstance3D.new()
 	_skin.name = "Crust"
-	_skin.mesh = _body.mesh
+	# The mesh with a surface per paint: the crust treats each by its own.
+	_skin.mesh = _sculpted.painted_mesh()
 	_skin.skin = _body.skin
 	_skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var covered := ShaderMaterial.new()
@@ -113,8 +116,8 @@ func _build_skin(u) -> void:
 	var bare := ShaderMaterial.new()
 	bare.shader = SHADER
 	bare.set_shader_parameter("bare", true)
-	for i in _body.mesh.get_surface_count():
-		var mat := _body.get_surface_override_material(i)
+	for i in _skin.mesh.get_surface_count():
+		var mat := _sculpted.paint(i)
 		var paint: bool = mat is BaseMaterial3D and not mat.emission_enabled
 		if paint and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 			paint = u is Decoy

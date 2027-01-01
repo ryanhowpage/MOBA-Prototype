@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/merged_body_smoke.gd" id="1"]
+
+[node name="MergedBodySmoke" type="Node"]
+script = ExtResource("1")

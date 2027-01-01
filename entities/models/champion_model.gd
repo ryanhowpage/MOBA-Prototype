@@ -305,6 +305,8 @@ func set_form(f: int) -> void:
 	if close_view:
 		VoyagerFinish.close_up(self)
 	after_images = AfterImages.attach(self)
+	if old.merged != null:
+		MergedBody.wear(self)
 	_on_form()
 
 
