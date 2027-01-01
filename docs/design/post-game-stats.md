@@ -73,6 +73,15 @@ can't win MVP on KDA alone: a 3/0/0 who did nothing else scores well below a
 support who kept the team alive, soaked damage and took the objectives. The
 MVP card lists the three metrics that gave the MVP the most points.
 
+**The Summary:** the results open on a full-window scene
+(`ui/results_summary.gd`, filmed by `visuals/results_stage.gd`): the MVP
+stands in front of its core after a win, your own Voyager after a loss. The
+numbers count up, the level, mastery and season bars fill, and a skin the
+match opened has a button to its reveal (`ui/unlock_reveal.gd`). Everyone
+stands along the bottom, and Scoreboard, Gold and Top Plays are tabs. The Top
+Plays load when their tab opens. New players' first matches keep their own
+short summary.
+
 **Online:** the server tracks every stat (`core/match_stats.gd`, one
 `MatchStats` per Voyager), scores the MVP once, and sends the rows with the
 match result (protocol 14), so every client shows the same numbers.
@@ -82,4 +91,4 @@ the formula and the screen, on The Spire and Relay Prime);
 `tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the
 online screen gets the server's stats. `godot --path . --resolution 1280x720
 res://tests/post_game_screenshot.tscn -- /tmp/shots 5 90` screenshots it
-after a 90-second bot match (needs a window).
+after a 90-second bot match (needs a window; a last argument `1` shows a loss).
