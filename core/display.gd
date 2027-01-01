@@ -572,6 +572,7 @@ func _apply() -> void:
 ## handled so Alt+Enter doesn't also press Enter (start match, send, join).
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_fullscreen", false, true):
+		SpeedTest.stop()
 		toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 
@@ -812,10 +813,13 @@ func load_settings() -> void:
 
 ## True while many settings change at once, which are then saved together.
 var _hold_save := false
+## True while the speed test (core/speed_test.gd) tries settings: none of them
+## is saved, and the player's own come back afterwards.
+var trying := false
 
 
 func save_settings() -> void:
-	if _hold_save:
+	if _hold_save or trying:
 		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "fps_cap", fps_cap)

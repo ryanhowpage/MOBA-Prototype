@@ -386,6 +386,12 @@ func current_phase() -> String:
 	return path.get_file().get_basename() if path != "" else str(scene.name)
 
 
+## Adds `text` to the log as it is, every line marked (core/speed_test.gd).
+func write(text: String) -> void:
+	for line in text.split("\n"):
+		_push(["line", "# " + line])
+
+
 ## Notes a presentation event for the "recent" part of slow-frame lines.
 ## Online, ClientWorld passes each server effect kind here.
 func note(text: String) -> void:
@@ -472,6 +478,7 @@ func _flush_summary(now: int) -> void:
 		"vsync": DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED,
 		"mem": int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0),
 		"units": Game.units.size(),
+		"settings": SpeedTest.settings_line(),
 	}])
 	_frames = PackedFloat32Array()
 	_phase_ms = {}
@@ -492,9 +499,9 @@ func _push(job: Array) -> void:
 
 func _header() -> String:
 	var refresh := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
-	return "# The Relay frame log. %s, %s client, started %s\n# %s, %s, %d CPU threads, GPU: %s, screen %.0f Hz\n# One SLOW line per frame over %.0f ms; one SUMMARY line a minute. Phase \"(was X)\" = the phase changed during that frame.\n# pipeline_compiles = shader pipelines compiled during the frame; recent = casts and effects in the last second.\n# parts = ms spent in each step of the frame, in order; between = after drawing, before input. whole_game_paused = how long Windows held up all of the game, 0 if only the main thread was busy.\n# process and physics = the engine's worst of the second before, not this frame." % [
+	return "# The Relay frame log. %s, %s client, started %s\n# %s, %s, %d CPU threads, GPU: %s (%s), screen %.0f Hz\n# One SLOW line per frame over %.0f ms; one SUMMARY line a minute. Phase \"(was X)\" = the phase changed during that frame.\n# pipeline_compiles = shader pipelines compiled during the frame; recent = casts and effects in the last second.\n# parts = ms spent in each step of the frame, in order; between = after drawing, before input. whole_game_paused = how long Windows held up all of the game, 0 if only the main thread was busy.\n# process and physics = the engine's worst of the second before, not this frame." % [
 		BuildInfo.label(), BuildChannel.id().to_upper(), Time.get_datetime_string_from_system(false, true),
-		OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), RenderingServer.get_video_adapter_name(), refresh, SLOW_MS]
+		OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_driver_name(), refresh, SLOW_MS]
 
 
 ## Writer thread: takes jobs off the queue, formats summaries and appends
@@ -556,11 +563,11 @@ static func summary_line(d: Dictionary) -> String:
 	var sp: Dictionary = d.get("slow_parts", {})
 	for k in sp:
 		slow_parts.append("%s %d" % [k, sp[k]])
-	return "%s  SUMMARY %.0fs  frames=%d  avg_fps=%.1f  1%%_low_fps=%.1f  median=%.1f ms  worst=%.1f ms  over_33ms=%d  over_50ms=%d  not_logged=%d  fps_cap=%s  vsync=%s  units=%d  mem=%d MB  phases=[%s]  slow_parts=[%s]" % [
+	return "%s  SUMMARY %.0fs  frames=%d  avg_fps=%.1f  1%%_low_fps=%.1f  median=%.1f ms  worst=%.1f ms  over_33ms=%d  over_50ms=%d  not_logged=%d  fps_cap=%s  vsync=%s  units=%d  mem=%d MB  phases=[%s]  slow_parts=[%s]  settings=[%s]" % [
 		d.get("time", ""), float(d.get("seconds", 0.0)), n, avg_fps, low_fps, sorted[n / 2] if n > 0 else 0.0,
 		sorted[n - 1] if n > 0 else 0.0, over33, over50, int(d.get("dropped", 0)),
 		"unlimited" if int(d.get("cap", 0)) == 0 else str(d.get("cap")), "on" if d.get("vsync", false) else "off",
-		int(d.get("units", 0)), int(d.get("mem", 0)), ", ".join(phases), ", ".join(slow_parts)]
+		int(d.get("units", 0)), int(d.get("mem", 0)), ", ".join(phases), ", ".join(slow_parts), d.get("settings", "")]
 
 
 ## Keeps the newest KEEP_FILES - 1 logs so the new one makes KEEP_FILES.
