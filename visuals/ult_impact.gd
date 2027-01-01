@@ -76,6 +76,9 @@ static func _struck(ev: Dictionary, me) -> Node3D:
 				target = ev.get("tgt")
 	if not is_instance_valid(target) or not (target is Champion or target is Decoy) or target.team == me.team:
 		return null
+	# "rooted" goes by the ground in a local match: nothing for a target that hides.
+	if target.stealthed and not Game.can_see(me.team, target):
+		return null
 	return target
 
 
