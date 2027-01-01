@@ -1,8 +1,8 @@
 class_name PerfCounter
 extends CanvasLayer
-## A tiny, faint "144 FPS  32 ms" line in the bottom-left corner of a match, in
-## the strip under the minimap. On small views (about 1366 px wide or less) it
-## runs over the bottom edge of the item bar. The ping shows only while
+## A tiny, faint "144 FPS  32 ms" line in the bottom corner of a match that the
+## minimap isn't in (left by default). On small views it runs over the edge of
+## the HUD's console. The ping shows only while
 ## connected to a server. Settings > Video > FPS And Ping
 ## Counter or the toggle_perf_counter key turns it off. Pure presentation.
 
@@ -23,15 +23,25 @@ func _ready() -> void:
 	_label.name = "PerfCounterLabel"
 	_label.anchor_top = 1.0
 	_label.anchor_bottom = 1.0
-	_label.offset_left = 6.0
 	_label.offset_top = -15.0
 	_label.offset_bottom = -1.0
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.add_theme_font_size_override("font_size", FONT_SIZE)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
+	_place()
+	Display.minimap_layout_changed.connect(_place)
 	Display.perf_counter_changed.connect(_on_changed)
 	_on_changed(Display.perf_counter)
+
+
+func _place() -> void:
+	var right := Display.minimap_side == "left"
+	_label.anchor_left = 1.0 if right else 0.0
+	_label.anchor_right = _label.anchor_left
+	_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
+	_label.offset_left = -6.0 if right else 6.0
+	_label.offset_right = _label.offset_left
 
 
 func _process(delta: float) -> void:
