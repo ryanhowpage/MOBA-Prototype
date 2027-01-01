@@ -106,6 +106,9 @@ var motion: MotionStyle
 ## root is moved by the champion, afterimages and tests, so the style never
 ## touches it (no style plays without this).
 var motion_body: Node3D
+## The flinch or stagger of a hit (HitReact), made by watch_hits(); null in
+## menus and for anyone never fed.
+var hits: HitReact
 ## Most the hips sink (m) for a style's walk bounce and crouch.
 const WALK_SINK := 0.006
 ## What _motion() last wrote on each node it moved, and what the node held
@@ -640,6 +643,14 @@ func _collapse_pose(weight: float) -> void:
 		head.rotation = head.rotation.lerp(Vector3(0.48, 0, -0.13), ease01((weight - 0.4) / 0.6))
 
 
+## Lets the body react to what hits `u`, the unit that wears this model.
+## Called every frame before update_state().
+func watch_hits(u: Unit, delta: float) -> void:
+	if hits == null:
+		hits = HitReact.new()
+	hits.watch(u, self, delta)
+
+
 ## Whether it is recalling now, with `left` of `total` seconds to go. Called by
 ## the champion every frame, before update_state().
 func set_recall(on: bool, left: float, total: float) -> void:
@@ -714,7 +725,7 @@ var _death_restore = {}
 # Save local joints, before reset_gait and the action resets. Kept props
 # get their elbow bend again in sync(), so start with the unbent pose.
 func _capture_death_pose() -> void:
-	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0 and _collapse_base.is_empty():
+	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0 and _collapse_base.is_empty() and (hits == null or not hits.active()):
 		return
 	if sculpted != null:
 		sculpted.unbend()
@@ -769,12 +780,13 @@ func on_death() -> void:
 		return
 	_capture_death_pose()
 	_undo_collapse()
+	if hits != null:
+		hits.clear()
 	dying = true
 	act = ""
 	act_t = INF
 	_kit_holds = false
 	hold_w = 0.0
-
 
 	var look := VoyagerSkins.mesh_of(voyager_id, skin_id, form)
 	_floor_curve = DeathFloor.MM.get(look, DeathFloor.EMPTY)
@@ -814,6 +826,8 @@ func on_revive() -> void:
 	_stun_clock = time
 	recalling = false
 	recall_w = 0.0
+	if hits != null:
+		hits.clear()
 	death_t = 0.0
 	_motion_undo()
 	_motion_nodes.clear()
@@ -1194,6 +1208,8 @@ func _motion() -> void:
 		_motion_rig(s, fe, ft, strike, roll, wind, kick, t, e)
 	else:
 		_motion_whole(nodes[0], s, fe, ft, strike, roll, wind, kick, t, e)
+	if hits != null and hits.active():
+		hits.pose(self)
 	for i in nodes.size():
 		_motion_written[i] = nodes[i].transform
 
