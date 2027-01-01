@@ -118,7 +118,7 @@ vec2 plate_edge(vec2 lp, vec2 size, vec2 ax, vec2 ay, float w) {
 
 
 static func _shader(code: String) -> Shader:
-	return MapLight.light(Terrain._shader(code.replace("#FOLD", FOLD_GLSL).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("delta", true)).replace("#PAINT", MapLook.paint("delta"))), "delta")
+	return MapLight.light(Terrain._shader(code.replace("#FOLD", FOLD_GLSL).replace("#MOOD", MapMood.GLSL).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("delta", true)).replace("#PAINT", MapLook.paint("delta"))), "delta")
 
 
 ## A material of one of the shaders here, with the painted surfaces and the
@@ -1201,6 +1201,7 @@ uniform vec3 void_col : source_color;
 uniform vec3 haze_col : source_color;
 uniform vec3 melt_col : source_color;
 varying vec3 world_pos;
+#MOOD
 #NOISE
 
 void vertex() {
@@ -1218,7 +1219,15 @@ void fragment() {
 	float bank = 1.0 - smoothstep(0.0, 0.2, vein);
 	float cover = smoothstep(0.34, 0.56, smoke);
 	vec3 col = mix(void_col, haze_col, smoothstep(0.3, 0.8, smoke) * 0.7);
-	col += melt_col * (river * 0.18 + bank * bank * 0.08) * (1.0 - cover * 0.92);
+	// The furnace runs hot (MapMood): wider, brighter rivers, smoke lit from
+	// below, and bursts of light under it.
+	float peril = mood_peril(world_pos.xz);
+	float heat = clamp(mood_late * 0.6 + peril * 0.7, 0.0, 1.0);
+	col += melt_col * (river * (0.18 + 0.3 * heat) + bank * bank * (0.08 + 0.2 * heat)) * (1.0 - cover * (0.92 - 0.25 * heat));
+	col += melt_col * heat * 0.12 * smoothstep(0.35, 0.75, smoke) * (0.4 + 0.6 * bank);
+	if (peril > 0.0) {
+		col += melt_col * vec3(1.0, 1.25, 1.5) * mood_flash(world_pos.xz, peril) * (0.1 + 0.55 * smoke);
+	}
 	ALBEDO = col;
 }
 """

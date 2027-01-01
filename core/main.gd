@@ -416,6 +416,9 @@ func _build_map(size: int, systems := true, map := "") -> void:
 	BaseLife.attach(self, Game.map_id, map_info)
 	BrushSway.attach(self)
 	SnowPrints.attach(self)
+	# Sky and light that grow tense late in a match and when a base is about
+	# to fall. Last: it starts from the light everything above left.
+	MapMood.attach(self, Game.map_id)
 
 
 func _team_size() -> int:

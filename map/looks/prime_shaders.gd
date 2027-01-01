@@ -773,7 +773,10 @@ uniform vec3 haze_col : source_color;
 uniform vec3 dust_col : source_color;
 uniform vec3 planet = vec3(-128.0, -14.0, 46.0);
 uniform vec2 light_dir = vec2(0.75, -0.66);
+uniform vec3 storm_col : source_color = vec3(0.38, 0.17, 0.4);
+uniform vec3 flash_col : source_color = vec3(0.93, 0.84, 1.0);
 varying vec3 world_pos;
+#MOOD
 #PRIME
 #AA
 
@@ -801,8 +804,18 @@ void fragment() {
 	float dust = smoothstep(0.55, 0.95, bend * 0.7 + fine * 0.35) * haze;
 	vec3 col = mix(void_col, haze_col, haze * 0.6);
 	col = mix(col, dust_col, dust * 0.45);
+	// The storm (MapMood): a heavier bank over the haze, hiding the stars.
+	float peril = mood_peril(p);
+	float storm = clamp(mood_late * 0.5 + peril * 0.7, 0.0, 1.0);
+	float bank = 0.0;
+	if (storm > 0.0) {
+		float roll = texture(grain, p * 0.011 + bend * 0.3 + vec2(-TIME * 0.0035, TIME * 0.0022)).r;
+		bank = smoothstep(0.75 - 0.4 * storm, 1.05 - 0.3 * storm, roll * 0.75 + fine * 0.4) * storm;
+		col = mix(col, storm_col * (0.35 + 0.75 * fine), bank * 0.85);
+		col += flash_col * mood_flash(p, peril) * (0.15 + 0.6 * roll * fine);
+	}
 	float star = stars(p * 0.7, 0.86) + stars(p * 0.27 + 9.0, 0.9) * 1.3;
-	col += vec3(0.78, 0.8, 1.0) * star * 0.75 * (1.0 - haze * 0.5);
+	col += vec3(0.78, 0.8, 1.0) * star * 0.75 * (1.0 - haze * 0.5) * (1.0 - bank);
 
 	vec2 q = (p - planet.xy) / planet.z;
 	float r = length(q);
@@ -828,6 +841,6 @@ static var _cache := {}
 static func shader(code: String) -> Shader:
 	if not _cache.has(code):
 		var s := Shader.new()
-		s.code = ShaderAA.code(code.replace("#PRIME", COMMON).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("prime", true)).replace("#PAINT", MapLook.paint("prime")).replace("#FOG", FogOverlay.FOG_GLSL).replace("#PART", BrushSway.GLSL))
+		s.code = ShaderAA.code(code.replace("#PRIME", COMMON).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("prime", true)).replace("#PAINT", MapLook.paint("prime")).replace("#FOG", FogOverlay.FOG_GLSL).replace("#PART", BrushSway.GLSL).replace("#MOOD", MapMood.GLSL))
 		_cache[code] = MapLight.light(s, "prime")
 	return _cache[code]
