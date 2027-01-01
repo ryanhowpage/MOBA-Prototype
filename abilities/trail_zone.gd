@@ -31,6 +31,8 @@ var fx_style := ""
 var ability: AbilityData = null
 var visual_only := false
 var _time := 0.0
+## Its mark on the floor is laid (FloorMarks).
+var _marked := false
 var _next_tick := 0.0
 var _flare := 0.0
 var _root: Node3D
@@ -163,6 +165,9 @@ func _animate() -> void:
 	if _root == null:
 		return
 	var fade := clampf(minf(_time / 0.15, (duration - _time) / 0.5), 0.0, 1.0)
+	if not _marked and duration - _time < 0.5:
+		_marked = true
+		FloorMarks.line(FxCatalog.recipe(fx_style, "line", self), team, a, b, width)
 	# The entire trail can still deal damage on the last tick.
 	_edge_mat.albedo_color.a = lerpf(0.5, 1.0, fade)
 

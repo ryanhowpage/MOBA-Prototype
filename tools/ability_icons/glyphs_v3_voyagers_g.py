@@ -82,6 +82,14 @@ PATCHNOTE = (
            + plate("M50 50H78V78H50Z", WHITE, 3) + cross(64, 64, 11, CORAL), -28, 0, 0, 0.74)
 )
 
+# The same note on Dissonance: cracked, and it stings whoever touches it.
+HARSHNOTE = (
+    plate("M54 8H70Q74 26 94 34Q120 46 108 82Q100 60 70 54V92Q70 116 42 116Q14 114 16 92Q20 72 54 76Z", CORAL)
+    + paint("M59 13H64V44H59ZM22 92Q26 79 46 80Q30 86 28 104Q22 100 22 92Z", WHITE)
+    + edge("M50 52L66 60L54 70L72 80", INK, 6)
+    + line("M20 18L34 30L22 42L36 54", AMBER, 7) + line("M88 92L102 100L94 110L110 118", AMBER, 7)
+)
+
 # A speaker that has started to squeal.
 FEEDBACK = (
     plate("M12 12H70V114H12Z", VIOLET) + edge("M18 106V18H62", WHITE, 4)
@@ -114,13 +122,12 @@ GLINT = (
     + plate(star(88, 36, 34, 0.2), WHITE, 4)
 )
 
-# One nanite, big enough to see.
-NANITE = (
-    flip(line("M46 52L22 40L14 22M44 68H20L8 80M48 84L26 94L20 114", STEEL, 7))
-    + flip(line("M58 26Q54 12 42 10", STEEL, 5))
-    + plate("M46 40Q46 20 64 20Q82 20 82 40Z", IVORY) + dot(56, 32, 5, INK) + dot(72, 32, 5, INK)
-    + plate("M64 34L96 50V88L64 108L32 88V50Z", "ACC") + paint("M62 42V52L42 62V82L38 84V54Z", WHITE)
-    + cross(64, 71, 20)
+# The beam held on a teammate, with the mending running down it.
+MENDBEAM = (
+    bust(86, 84, IVORY, 0.86)
+    + edge("M26 34L74 74", INK, 30) + edge("M26 34L74 74", "ACC", 21) + edge("M28 32L76 72", WHITE, 7)
+    + disc(28, 34, 21, IVORY) + disc(28, 34, 13, NAVY, 3) + disc(28, 34, 7, "ACC", 3)
+    + cross(86, 88, 19, "ACC")
 )
 
 # A halo settles over a teammate, and the field closes.
@@ -270,8 +277,8 @@ GIANT = (
 )
 
 V3 = {
-    "chorus_passive": HARMONICS, "chorus_q": UPLINK, "chorus_w": PATCHNOTE, "chorus_e": FEEDBACK, "chorus_r": BROADCAST,
-    "lumen_passive": TRIAGE, "lumen_q": GLINT, "lumen_w": NANITE, "lumen_e": HALO, "lumen_r": REBOOT,
+    "chorus_passive": HARMONICS, "chorus_q": UPLINK, "chorus_w": PATCHNOTE, "chorus_w_harsh": HARSHNOTE, "chorus_e": FEEDBACK, "chorus_r": BROADCAST,
+    "lumen_passive": TRIAGE, "lumen_q": GLINT, "lumen_w": MENDBEAM, "lumen_e": HALO, "lumen_r": REBOOT,
     "ansible_passive": PAIRED, "ansible_q": PING, "ansible_w": SPLIT, "ansible_e": SWAP, "ansible_r": QUANTUM,
     "ion_passive": CHARGE, "ion_q": ARCPULSE, "ion_w": FIELD, "ion_e": FAN, "ion_r": STORM,
     "goobler_passive": BINARY, "goobler_q": INTERCEPT, "goobler_w": SOLARFLARE, "goobler_e": DOCKING, "goobler_r": GIANT,
@@ -279,7 +286,7 @@ V3 = {
 
 # Shift and size for drawings that would touch the frame line.
 FIT = {
-    "chorus_passive": (0, 2, 0.98), "chorus_r": (0, 6, 0.94), "lumen_w": (1, 0, 0.91), "ansible_e": (0, -1, 0.96),
+    "chorus_passive": (0, 2, 0.98), "chorus_r": (0, 6, 0.94), "ansible_e": (0, -1, 0.96),
     "ansible_r": (1, 0, 0.89), "ion_w": (2, 0, 0.97), "ion_e": (4, -1, 0.81), "goobler_passive": (0, 2, 1),
     "goobler_q": (3, -2, 0.97), "goobler_r": (0, 3, 0.97),
 }

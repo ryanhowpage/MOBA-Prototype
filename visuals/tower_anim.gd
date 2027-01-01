@@ -2,7 +2,7 @@ class_name TowerAnim
 extends Node
 ## Poses a tower's model (StructureModels.tower) from what its tower is
 ## doing: an idle, a charge-up while a shot winds up and a kick when it
-## fires. Presentation only: it reads the unit, never changes it. The fall is
+## fires. It also keeps the model's damage (TowerDamage) up to date. Presentation only: it reads the unit, never changes it. The fall is
 ## drawn by StructureDebris.
 ##
 ## Lives as a child of the model and moves its named pivots: "Crown" (the
@@ -25,6 +25,8 @@ var _wind := 0.0            ## 0 to 1 while a shot winds up.
 var _strike := 0.0          ## 1 when a shot fires, down to 0.
 var _missed := 0.0          ## Seconds it rested out of the camera's view (Offstage).
 var _t := randf() * 10.0    ## Model time, so towers don't idle in step.
+var _damage: TowerDamage    ## The cracks, fire and lean of a worn tower, or null.
+var _watched := false       ## Whether it was in view, out of the fog, last frame.
 
 
 ## Gives tower model `model` its animator. The pivots must be in place.
@@ -60,6 +62,7 @@ func _process(delta: float) -> void:
 	var model := get_parent() as Node3D
 	if Offstage.away(model.global_position) and Offstage.in_match(self):
 		_missed += delta
+		_watched = false
 		return
 	delta += _missed
 	_missed = 0.0
@@ -69,6 +72,11 @@ func _process(delta: float) -> void:
 	_wind = move_toward(_wind, 1.0 if winding else 0.0, delta / WIND_TIME)
 	_strike = maxf(0.0, _strike - delta / STRIKE_TIME)
 	_pose(_strike_curve())
+	if model.is_visible_in_tree():
+		_damage = TowerDamage.show_on(model, u, _damage, delta, _watched)
+		_watched = true
+	else:
+		_watched = false
 
 
 ## Reach maximum recoil in about four frames at 60 Hz. The turntable

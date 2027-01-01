@@ -163,6 +163,31 @@ func _pose(_delta: float) -> void:
 			_crystals.rotation.z = -0.3 * chop * w
 			g += 1.4 * chop * w
 			glow += 5.0 * chop * w
+	if time > 0.0 and not dying:
+		if hold == "block" and hold_w > 0.0:
+			# Fold the crystal arm inside the lid and freeze the stance.
+			var lock := ease01(hold_w)
+			hips.position = hips.position.lerp(Vector3(0, hip_height, 0), lock)
+			hips.rotation = hips.rotation.lerp(Vector3.ZERO, lock)
+			leg_l.rotation = leg_l.rotation.lerp(Vector3.ZERO, lock)
+			leg_r.rotation = leg_r.rotation.lerp(Vector3.ZERO, lock)
+			leg_l.position.y *= 1.0 - lock
+			leg_r.position.y *= 1.0 - lock
+			torso.rotation = torso.rotation.lerp(Vector3(0.14, 0.0, 0.0), lock)
+			head.rotation = head.rotation.lerp(Vector3(0.46, 0.0, 0.0), lock)
+			_arm(arm_l, Vector3(-1.37, -1.02, -0.12), lock)
+			_arm(arm_r, Vector3(-1.65, 0.86, 0.06), lock)
+			_tag.rotation *= 1.0 - lock
+			_umbilical.rotation *= 1.0 - lock
+		if act == "shatter" and act_t < 0.3:
+			# The chest springs up first. The shield and torn lines follow.
+			var release := 1.0 - ease01((act_t - 0.13) / 0.17)
+			var burst := ease01(act_t / 0.095) * release
+			torso.rotation.x -= 0.31 * ease01(act_t / 0.06) * release
+			head.rotation.x -= 0.28 * burst
+			_arm(arm_l, Vector3(-1.92, 1.24, 0.28), burst)
+			_arm(arm_r, Vector3(-1.64, -1.22, -0.18), ease01(act_t / 0.12) * release)
+			_umbilical.rotation.x += 0.58 * sin(PI * ease01((act_t - 0.06) / 0.24))
 	_crystals.scale = Vector3.ONE * g
 	_crystal_mat.emission_energy_multiplier = glow
 	for i in _breath.size():

@@ -86,6 +86,13 @@ func struck(_ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 	return true
 
 
+## Loose ice: no shard left to throw, so she scoops up what lies around her.
+func moment(what: String, _ev: Dictionary, _u, _target, root: Node3D, _rec: Dictionary) -> void:
+	if what == "loose":
+		snow(root, PuffFx.ring(8, 0.7, 0.5, 1.2, 1.4), 0.6)
+		chips(root, 9, Vector3(0, 0.2, 0), {"ring": 0.6, "size": 0.2, "out": 0.8, "up": 4.0})
+
+
 ## Fling Shard: a comet in small. A jagged lump of ice tumbling at the head of
 ## its own frozen tail.
 func head(node: Node3D, _rec: Dictionary, w: float) -> void:

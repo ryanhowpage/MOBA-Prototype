@@ -20,6 +20,9 @@ var dir := Vector3.FORWARD
 var length := 6.0
 var angle := 60.0
 var ability: AbilityData = null
+## Everyone hit is flung this way and this far, instead of straight away by the
+## ability's knockback (Comet's Tail Spin).
+var fling := Vector3.ZERO
 ## Which effect recipe draws it (FxCatalog key); see Skillshot.fx_style.
 var fx_style := ""
 var visual_only := false
@@ -116,7 +119,9 @@ func _strike() -> void:
 		if ability != null and ability.band_width > 0.0 and is_instance_valid(e) and e.alive:
 			if in_band(origin, dir, length, ability.band_width * 0.5, e.global_position, e.radius):
 				AbilityRunner.true_hit(caster, e, band_amount, ability)
-		if ability != null and ability.knockback > 0.0 and e.alive:
+		if fling != Vector3.ZERO and e.alive:
+			e.knock_to(e.global_position + fling, maxf(ability.speed, 12.0))
+		elif ability != null and ability.knockback > 0.0 and e.alive:
 			# Gyre's Squall: blown straight away from the caster.
 			var away := Vector3(e.global_position.x - origin.x, 0.0, e.global_position.z - origin.z)
 			if away.length() < 0.05:

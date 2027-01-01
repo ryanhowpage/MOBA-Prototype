@@ -46,7 +46,8 @@ func _ready() -> void:
 	slow.slow_duration = 1.0
 	AbilityRunner.hit(salvor, foe, 1, slow)
 	check(foe.cc_by == salvor and foe.slow_time > 0, "an ability credits its slow")
-	ion._fire_passive(ion.data.passive, foe)
+	ion.kit.charge(foe, 4)
+	AbilityRunner.hit(ion, foe, 1, ion.abilities.Q)
 	check(foe.cc_by == ion and foe.cc_was_stun, "Static Charge credits its stun")
 	var hit := AbilityData.new()
 	hit.stun_duration = 1.0

@@ -6,7 +6,6 @@ const STEEL := Color("66788C")
 const LIP := Color("A9BCCD")
 const HAZARD := Color("FFDC2E")
 const STEAM := [Color("8E9BA6"), Color("F4F8FA")]
-const AIR := ["6E8896", "D3E4EA", "FFFFFF"]
 const DECK := Color("59616F")
 
 
@@ -58,7 +57,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_steam(root, PuffFx.ring(8, 0.6 * sc, 0.9, 1.8, 1.6), 0.8)
 			_valve(root, Vector3(0, 1.0 * sc, 1.0 * sc), 0.42 * sc, 0.6)
 		"decompress":
-			_doors(root, RiseFx.ring(6, 1.05 * sc, Vector3(0.85, 0.8, 0.8) * sc, 0.35, 0.0, 0.0), 0.7)
+			# The door itself is the zone's (wide_door(), below).
 			_steam(root, PuffFx.ring(14, 0.9 * sc, 1.2, 4.2, 1.6), 0.9)
 		_:
 			_doors(root, RiseFx.ring(5, 0.9 * sc, Vector3(0.8, 0.8, 0.8) * sc, 0.05, 0.0, 0.0), 0.7)
@@ -134,14 +133,11 @@ func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
 	return true
 
 
-## Pressure Leak and Decompression: the gas blows for as long as the field does.
-func fill(field, zone: Node3D, rec: Dictionary) -> void:
+## Pressure Leak: the gas blows for as long as the field does.
+func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 	var r: float = field.ability.radius
 	var wait: float = field.ability.delay
 	var last := maxf(field.ability.duration, 0.4)
-	if rec.ground == "decompress":
-		_storm(zone, r, wait, last)
-		return
 	var vents := []
 	var hiss := []
 	var grates := []
@@ -179,25 +175,88 @@ func _cores(zone: Node3D, vents: Array, wait: float, last: float) -> void:
 	tw.tween_property(jets, "power", 0.001, 0.35)
 
 
-## Decompression: air tears round the rim and away, low where people stand.
-func _storm(zone: Node3D, r: float, wait: float, last: float) -> void:
-	var rim := []
-	for i in 14:
-		var a := TAU * i / 14.0
-		var out := Vector3(sin(a), 0, cos(a))
-		var near := maxf(out.z, 0.0)
-		var along := Vector3(out.z, 0, -out.x)
-		rim.append([out * r * 0.80 + Vector3(0, 0.15, 0), (along * 1.7 + out * 0.15 + Vector3.UP * 1.25 * (1.0 - 0.65 * near)), 0.85, wait + 0.05 * RiseFx.odd(i)])
-	VentFx.open(zone, STEAM[0], STEAM[1], rim, last, 0.5, 9, {"drag": 2.2})
-	var low := []
-	for i in 7:
-		var a := TAU * i / 7.0
-		var out := Vector3(sin(a), 0, cos(a))
-		low.append([out * r * 0.38 + Vector3(0, 0.12, 0), Vector3(out.z, 0.05, -out.x) * 1.5 + out * 0.4, 0.8, wait])
-	VentFx.open(zone, STEAM[0], STEAM[1], low, last, 0.32, 4)
-	var wind := []
-	for i in 7:
-		var u := 0.45 + 0.5 * RiseFx.odd(i * 5 + 1)
-		var way := Basis(Vector3.UP, TAU * i / 7.0) * Basis.from_scale(Vector3(r * u, 1, r * u))
-		wind.append([Transform3D(way, Vector3(0, 0.35 + 1.3 * RiseFx.odd(i * 3), 0)), wait + 0.06 * i, 0.2 + 0.14 * RiseFx.odd(i)])
-	StrandFx.up(zone, StrandFx.arc(1.9), AIR, wind, last, {"spin": 5.5, "wisp": 0.6, "wriggle": 0.05, "strength": 0.8})
+# ----------------------------------------- his kit (abilities/kits/bulkhead_kit.gd)
+
+func moment(what: String, ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> void:
+	match what:
+		"sealed":
+			# The seal takes it: the hatch slams on whatever came at them.
+			var sc := AbilityFx._scale(target) if AbilityFx._ok(target) else 1.0
+			_doors(root, RiseFx.ring(6, 1.15 * sc, Vector3(0.8, 1.0, 0.8) * sc, 0.15, 0.0, 0.0), 0.45)
+			_grind(root, 1.2 * sc, 18)
+			_steam(root, PuffFx.ring(8, 1.0 * sc, 0.6, 2.2, 0.7), 0.6, 0.45)
+		"open":
+			var way := Vector3(float(ev.get("px", 0.0)), 0.0, float(ev.get("pz", 1.0)))
+			var half := float(ev.get("r", 3.5))
+			var reach := float(ev.get("n", 3.0))
+			var face := Node3D.new()
+			root.add_child(face)
+			face.rotation.y = atan2(way.x, way.z)
+			# The panels are thrown down flat and the air goes out over them.
+			_doors(face, _panels(half, 0.55, 0.9), 0.4)
+			var puffs := []
+			var wind := []
+			var n := ceili(half * 2.0)
+			for i in n:
+				var x := lerpf(-half, half, (i + 0.5) / n)
+				puffs.append([Vector3(x, 0.35, 0.3), Vector3(0.3 * RiseFx.odd(i), 0.5, reach * 2.2), 1.0, 0.03 * RiseFx.odd(i * 3)])
+				wind.append([Vector3(x, 0.15, 0.2), Vector3(0, 0.4, reach * 1.6), 0.7, 0.05 * RiseFx.odd(i)])
+			_steam(face, puffs, 0.7, 0.6)
+			VentFx.open(face, STEAM[0], STEAM[1], wind, 0.45, 0.5, 5)
+			TossFx.fling(face, TossFx.shard(), STEEL, HAZARD, 10, Vector3(0, 0.4, reach * 0.5), {"out": 5.0, "up": 3.4, "size": 0.18, "heat": 0.3, "ring": 0.8})
+
+
+func moment_life(_what: String) -> float:
+	return 1.4
+
+
+## A row of doors `half` to each side of him, facing +Z. He is the middle one.
+func _panels(half: float, tall: float, lean := 0.0) -> Array:
+	var out := []
+	var each := maxi(1, roundi(half - 0.55))
+	var wide := (half - 0.55) / each
+	for side: float in [-1.0, 1.0]:
+		for i in each:
+			out.append([Transform3D(Basis(Vector3.RIGHT, lean) * Basis.from_scale(Vector3(wide * 1.02, tall, 1.0)), Vector3(side * (0.55 + wide * (i + 0.5)), 0, 0)), 0.03 * i])
+	return out
+
+
+## Seal Off's ring of low hatches round whoever is sealed.
+func seal(z) -> SealLook:
+	var out := SealLook.new()
+	z.add_child(out)
+	var r: float = z.radius - 0.35
+	_doors(out, RiseFx.ring(5, r, Vector3(0.62, 0.4, 0.7), 0.1, 0.0, 0.0), maxf(z.left, 0.3))
+	return out
+
+
+class SealLook extends Node3D:
+	func follow(z, delta: float) -> void:
+		visible = z.host != null and is_instance_valid(z.host) and AbilityFx.viewer_sees(z.host)
+		# Two seals turn faster than one.
+		rotation.y += delta * (0.5 + 0.5 * float(z.info.get("n", 1)))
+
+
+## Decompression's door, built the first time it is drawn.
+func wide_door(z) -> DoorLook:
+	var out := DoorLook.new()
+	z.add_child(out)
+	_doors(out, _panels(z.radius, 1.5), maxf(z.left, 0.3))
+	_steam(out, PuffFx.ring(12, 1.6, 0.8, 1.6, 0.5), 0.6, 0.4)
+	# A sill the width of the door, in its team's color: who gets through.
+	var team := DarkRelay.glow_mat(Game.team_color(z.team), 1.6)
+	out.sills.append(team)
+	for front: float in [-0.42, 0.42]:
+		AbilityFx._mesh(out, GearFx._box(z.radius * 2.0, 0.05, 0.09), team, Vector3(0, 0.04, front), Vector3.ZERO)
+	return out
+
+
+class DoorLook extends Node3D:
+	var sills: Array = []
+
+	func follow(z, _delta: float) -> void:
+		visible = z.host == null or not is_instance_valid(z.host) or AbilityFx.viewer_sees(z.host)
+		rotation.y = atan2(z.dir.x, z.dir.z)
+		# It blinks in the last three quarters of a second.
+		for m in sills:
+			m.emission_energy_multiplier = 0.3 if z.left < 0.75 and fmod(z.left * 6.0, 1.0) < 0.5 else 1.6

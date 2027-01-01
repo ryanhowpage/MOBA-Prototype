@@ -163,19 +163,27 @@ func _pose(_delta: float) -> void:
 			height = lerpf(height, 1.9, burst * w)
 			puff += 1.0 * burst * w
 		"E":
-			# Bark Weave: forearms crossed and woven; spores pull in tight.
-			var cross := ease01(t / 0.17)
-			var weave := sin((t - 0.08) * TAU * 1.65)
-			_arm(arm_l, Vector3(-1.36 + 0.46 * weave, -0.82, -0.27), cross * w)
-			_arm(arm_r, Vector3(-1.36 - 0.46 * weave, 0.82, 0.27), cross * w)
-			torso.rotation.x += 0.12 * cross * w
-			torso.rotation.y += 0.24 * weave * cross * w
-			head.rotation.y -= 0.2 * weave * cross * w
-			leg_l.rotation.x -= 0.2 * cross * w
-			hips.position.y -= 0.04 * cross * w
-			spread = lerpf(spread, 0.51, cross * w)
-			bob = lerpf(bob, 0.5, cross * w)
-			height = lerpf(height, 0.9, cross * w)
+			# Gather low, then pull the hedge up and apart with open hands.
+			if time > 0.0:
+				var plant := ease01(t / 0.22) * w
+				var rise := ease01((t - 0.18) / 0.36)
+				var lift := ease01((t - 0.23) / 0.39)
+				var settle := ease01((t - 0.62) / 0.24)
+				var crouch := (1.0 - rise) * plant
+				hips.position.y -= 0.075 * crouch
+				hips.position.z -= 0.075 * crouch
+				leg_l.rotation.x -= 0.34 * crouch
+				leg_r.rotation.x += 0.31 * crouch
+				torso.rotation.x += (0.88 - 1.06 * rise + 0.1 * settle) * plant
+				head.rotation.x -= (0.39 - 0.29 * rise) * plant
+				var reach := -1.17 - 0.96 * lift + 0.23 * settle
+				var width := -0.12 + 0.76 * lift
+				_arm(arm_l, Vector3(reach, 0, width), plant)
+				_arm(arm_r, Vector3(reach, 0, -width), plant)
+				_dome.rotation.x += (-0.21 * crouch + 0.15 * lift * plant)
+				spread = lerpf(spread, 0.52 + 0.87 * lift, plant)
+				height = lerpf(height, 0.45 + 1.38 * lift, plant)
+				bob = lerpf(bob, 0.09, plant)
 		"R":
 			# Verdant Ring: one knee down, both palms pressed to the ground.
 			var kneel := ease01(t / 0.18) * w
