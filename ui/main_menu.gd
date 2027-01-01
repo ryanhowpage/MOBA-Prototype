@@ -1048,6 +1048,10 @@ func _sync() -> void:
 	_shown = now
 	if page != null:
 		_go_out(_menu_center)
+		# The screen's own keys work, not the arrows from the button that opened it.
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus != null and _bar.is_ancestor_of(focus):
+			focus.release_focus()
 	else:
 		_halt(_menu_center)
 		_menu_center.modulate.a = 1.0

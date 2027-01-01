@@ -111,6 +111,7 @@ func _build_news() -> void:
 	_headline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_headline.max_lines_visible = 3
 	col.add_child(_headline)
+	_story.name = "NewsStory"
 	_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_story.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_story.size_flags_vertical = Control.SIZE_EXPAND_FILL
