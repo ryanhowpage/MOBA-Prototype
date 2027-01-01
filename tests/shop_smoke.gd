@@ -55,11 +55,15 @@ func _run() -> void:
 	_check(shop != null and shop.visible and not menu._art.visible, "Shop opens over the menu")
 	_check(shop._credits.text == "700 Credits", "the Shop shows your Credits")
 	var front: ShopFeaturedPage = shop.page(ShopScreen.FEATURED)
-	_check(front._cards.size() == ShopOffer.FEATURED - 1, "the front page has this week's picks")
+	_check(front._cards.size() == ShopOffer.FEATURED and front._cards[0]._on and shop.stage().is_visible_in_tree() and shop.stage().skin() == front._picks[0].id, "the front page has this week's picks, the first one in its place")
+	front._cards[1].picked.emit()
+	_check(front._title.text == front._picks[1].title() and shop.stage().skin() == front._picks[1].id, "another pick takes the stage")
+	front.pick(0)
 	(front.find_child("SeeHero", true, false) as Button).pressed.emit()
 	await _settle()
 	var skins: ShopBrowsePage = shop.page(ShopScreen.SKINS)
 	_check(shop.tab == ShopScreen.SKINS and skins._picked.offer.id == front._picks[0].id, "a pick opens in the Skins tab")
+	_check(not shop.stage().visible, "the stage is only behind the front page")
 	await _check_sizes(shop)
 	await _check_skins(shop, skins)
 	await _check_buying(shop, skins)
@@ -112,11 +116,21 @@ func _check_sizes(shop: ShopScreen) -> void:
 			var fits := _fits(shop.find_child("BackButton", true, false)) and _fits(shop._tab_buttons[2])
 			if tab == ShopScreen.FEATURED:
 				var front: ShopFeaturedPage = shop.page(tab)
-				fits = fits and _fits(front._hero) and front._cards.all(_fits) and _fits(front.find_child("SeeHero", true, false))
+				fits = fits and _fits(front._words) and _fits(front._act) and front._cards.all(_fits) and _fits(front.find_child("SeeHero", true, false))
 			else:
 				var p: ShopBrowsePage = shop.page(tab)
 				fits = fits and _fits(p._preview) and _fits(_action(p)) and p._chip_buttons.all(_fits) and p._preview._stage.size.y > 100
 			_check(fits, "%s fits %s" % [ShopScreen.TABS[tab][0], view])
+	get_window().size = Vector2i(1280, 720)
+	# Under the main menu's bar, which has the way back.
+	AccountSideScreen.top_room = 70.0
+	shop._fit()
+	shop.show_tab(ShopScreen.FEATURED)
+	await _settle()
+	var page: ShopFeaturedPage = shop.page(ShopScreen.FEATURED)
+	_check(not shop.find_child("BackButton", true, false).visible and page._cards.all(_fits) and page._words.get_combined_minimum_size().y <= page._words.size.y + 1.0 and page.get_global_rect().position.y >= 70.0, "Featured fits under the top bar")
+	AccountSideScreen.top_room = 0.0
+	shop._fit()
 	shop.show_tab(ShopScreen.SKINS)
 
 
@@ -161,14 +175,21 @@ func _check_buying(shop: ShopScreen, p: ShopBrowsePage) -> void:
 	_check(p._prompt.visible and p._prompt._error.visible and not p._prompt._yes.disabled and p._prompt._yes.text == "Buy", "a failed purchase says why and can be tried again")
 	# The answer was lost, but the skin is there now.
 	AccountProgress.state.skins.owned.append(SKIN)
-	p._prompt.show_bought()
+	p._show_bought(p._prompt.offer)
 	p._show_state()
-	_check(p._prompt._yes.text == "Wear It Now" and _action(p).text == "Wear", "a bought skin can be worn at once")
-	p._prompt.hide()
+	await _settle()
+	var show: UnlockReveal = shop._reveal
+	_check(not p._prompt.visible and show != null and show._stage.skin() == SKIN and not show._words.visible, "a bought skin makes its entrance")
+	_press_esc(shop)
+	await _settle()
+	_check(shop._reveal == show and show.is_done() and show._words.visible and show._wear.is_visible_in_tree(), "a key skips to the end, where it can be worn")
+	_press_esc(shop)
+	await _settle()
+	_check(shop._reveal == null and shop.visible and p.is_visible_in_tree() and _action(p).text == "Wear", "Esc goes back to the Shop")
 	Account.sign_in({"credits": 120.0})
 	p._show_state()
 	_check(_action(p).text == "Need 380 More Credits" and _action(p).disabled, "too few Credits: it says how many are missing")
-	p._ask()
+	p.ask_to_buy()
 	_check(not p._prompt.visible, "too few Credits: nothing to confirm")
 
 

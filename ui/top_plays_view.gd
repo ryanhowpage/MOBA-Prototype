@@ -17,8 +17,8 @@ const CARD_GAP := 10.0
 ## Seconds the mouse rests before the full screen's buttons fade.
 const REST := 2.0
 
-## In the order of PostGameScreen.tab_names().
-enum {PLAYS, SCOREBOARD, GOLD}
+## In the order of PostGameScreen.tab_names(), after the Summary.
+enum {SUMMARY = -1, PLAYS, SCOREBOARD, GOLD}
 
 var screen: PostGameScreen
 var clips: ClipPlayer = null
@@ -110,8 +110,9 @@ func card_rect(i: int) -> Rect2:
 	return Rect2(x, PLAYER.position.y + i * (h + CARD_GAP), screen._w - PAD - x, h)
 
 
+## The Summary's tab comes first, and its place stays empty without one.
 static func tab_rect(i: int) -> Rect2:
-	return Rect2(PAD + i * TAB_W, 0, TAB_W, TAB_H)
+	return Rect2(PAD + (i + 1) * TAB_W, 0, TAB_W, TAB_H)
 
 
 ## The player in design units: the whole window in full screen.
@@ -140,9 +141,12 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 	var at: Vector2 = event.position / _s
 	if not full:
+		if screen.summary != null and tab_rect(SUMMARY).has_point(at):
+			screen.open_tab("Summary")
+			return
 		for i in screen.tab_names().size():
 			if tab_rect(i).has_point(at):
-				show_tab(i)
+				screen.open_tab(screen.tab_names()[i])
 				return
 	if clips == null or tab != PLAYS:
 		return
@@ -184,7 +188,7 @@ func _text(font: Font, at: Vector2, text: String, fs: int, col: Color, align := 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
 	if not full:
-		draw_tabs(self, Vector2.ZERO, screen.tab_names(), tab, _mouse)
+		draw_tabs(self, Vector2.ZERO, tab, _mouse)
 	if tab == PLAYS:
 		_draw_player()
 		if not full:
@@ -195,15 +199,17 @@ func _draw() -> void:
 
 ## The strip of tabs at `at`, on this view or on the results screen itself.
 ## `mouse` is in the design units of `on`, which needs PostGameScreen's _text().
-static func draw_tabs(on: Control, at: Vector2, names: Array, open: int, mouse: Vector2) -> void:
-	var wide: float = on._w if on is PostGameScreen else on.screen._w
+static func draw_tabs(on: Control, at: Vector2, open: int, mouse: Vector2) -> void:
+	var results: PostGameScreen = on if on is PostGameScreen else on.screen
+	var wide := results._w
 	on.draw_rect(Rect2(at + Vector2(2, 0), Vector2(wide - 4, TAB_H)), DarkRelay.INSET)
 	on.draw_line(at + Vector2(2, TAB_H), at + Vector2(wide - 2, TAB_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
-	for i in names.size():
+	var names := results.tab_names()
+	for i in range(SUMMARY if results.summary != null else 0, names.size()):
 		var r := tab_rect(i)
 		r.position += at
 		var col := DarkRelay.SIGNAL if i == open or r.has_point(mouse) else DarkRelay.TEXT_2
-		on._text(DarkRelay.ui_font(700), Vector2(r.position.x, r.position.y + 26), names[i], DarkRelay.FS_BODY, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		on._text(DarkRelay.ui_font(700), Vector2(r.position.x, r.position.y + 26), "Summary" if i == SUMMARY else names[i], DarkRelay.FS_BODY, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		if i == open:
 			on.draw_rect(Rect2(r.position.x, r.end.y - 3, r.size.x, 3), DarkRelay.UI_LINE)
 

@@ -39,6 +39,26 @@ void light() {
 }
 """
 
+## Draws only the edge of the Voyager until `seen` is 1. The shadow on the
+## ground is never this opaque, so it stays out of it.
+const OUTLINE := """
+shader_type canvas_item;
+uniform vec4 line : source_color = vec4(1.0);
+uniform float seen = 1.0;
+uniform float wide = 2.0;
+void fragment() {
+	vec4 full = texture(TEXTURE, UV);
+	float body = smoothstep(0.62, 0.8, full.a);
+	float around = 1.0;
+	for (int i = 0; i < 12; i++) {
+		float a = float(i) * 0.5236;
+		around = min(around, smoothstep(0.62, 0.8, texture(TEXTURE, UV + vec2(cos(a), sin(a)) * TEXTURE_PIXEL_SIZE * wide).a));
+	}
+	float edge = body * (1.0 - around);
+	COLOR = mix(vec4(line.rgb, edge * line.a), full, seen);
+}
+"""
+
 static var _data := {}
 
 ## Where the Voyager stands across the stage, 0 to 1.
@@ -55,6 +75,26 @@ var hold := 0.0:
 	set(value):
 		hold = value
 		_fit()
+## 1 shows everything. Below that the place is dark and the Voyager fades to
+## its outline in `outline` (ui/unlock_reveal.gd).
+var seen := 1.0:
+	set(value):
+		if is_equal_approx(value, seen):
+			return
+		seen = value
+		if seen < 1.0 and _view.material == null:
+			_view.material = ShaderMaterial.new()
+			_view.material.shader = Shader.new()
+			_view.material.shader.code = OUTLINE
+		if seen >= 1.0:
+			_view.material = null
+		else:
+			_view.material.set_shader_parameter("seen", seen)
+			_view.material.set_shader_parameter("line", outline)
+			_view.material.set_shader_parameter("wide", maxf(1.5, _viewport.size.y / 360.0))
+		_air.modulate.a = seen
+		queue_redraw()
+var outline := Color.WHITE
 var team_color := Color(0.62, 0.66, 0.78)
 ## Most pixels the model is drawn with; a bigger stage stretches it.
 var max_pixels := Vector2i(1920, 1080)
@@ -97,11 +137,11 @@ static func look_of(skin: String) -> String:
 	return place + mood
 
 
-## The small picture of a skin in its place, for cards. A skin without one yet
-## shows its loading art.
+## The small picture of a skin in its place, for cards, or of a Voyager's
+## default look for its id. One without a picture yet shows its loading art.
 static func card_path(skin: String) -> String:
 	var path := DIR + "cards/" + skin + ".jpg"
-	return path if ResourceLoader.exists(path) else AbilityIcons.SPLASH_DIR + "skins/" + skin + ".jpg"
+	return path if ResourceLoader.exists(path) else AbilityIcons.SPLASH_DIR + ("skins/" if VoyagerSkins.every().has(skin) else "") + skin + ".jpg"
 
 
 ## The size that fits a model with these bounds on the stage.
@@ -265,9 +305,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _old_plate != null:
-		draw_texture_rect(_old_plate, _place, false)
+		draw_texture_rect(_old_plate, _place, false, Color(seen, seen, seen))
 	if _plate != null:
-		draw_texture_rect(_plate, _place, false, Color(1, 1, 1, _fade))
+		draw_texture_rect(_plate, _place, false, Color(seen, seen, seen, _fade))
 
 
 ## Where the picture goes so the Voyager stands at `stand`, covering the whole

@@ -64,8 +64,8 @@ func _run() -> void:
 	for id in ["epoch", "rivet", "comet", "coupler", "drone_druid", "sharkbite"]:
 		_pick(browser, id)
 		await _shot("collection_page_" + id, 60)
-		_check(_fits(browser._name) and _fits(browser._stats) and browser._stats.get_global_rect().end.x <= browser._kit.global_position.x, "%s: the left side fits (%s)" % [id, browser._ident.get_global_rect()])
-		_check(browser._text_scroll.size.y >= 200.0 and _fits(browser._skin_scroll) and _fits(browser._strip_scroll), "%s: the right side and the strip fit" % id)
+		_check(_fits(browser._name) and _fits(browser._skin_act) and browser._skin_act.get_global_rect().end.x <= browser._kit.global_position.x, "%s: the left side fits (%s)" % [id, browser._ident.get_global_rect()])
+		_check(browser._text_scroll.size.y >= 200.0 and _fits(browser._skin_scroll), "%s: the right side and the skins fit" % id)
 	_pick(browser, "epoch")
 	browser._show_slot(1)
 	await _shot("collection_page_ability", 40)

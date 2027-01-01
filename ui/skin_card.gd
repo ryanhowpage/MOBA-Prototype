@@ -1,6 +1,6 @@
 class_name SkinCard
 extends PanelContainer
-## One Voyager look in the Collection: its splash art, its name and whether the
+## One Voyager look in the Collection: the skin in its place, its name and whether the
 ## player wears it, has it or how to get it. "" is the default look. Used by the
 ## Skins tab (ui/skins_page.gd) and on a Voyager's own page (ui/champion_browser.gd).
 
@@ -8,19 +8,19 @@ signal picked
 
 var voyager: ChampionData
 var skin := ""
-var _art := TextureRect.new()
+var _art := CardArt.new()
+var _hover := false
 var _name := DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 var _state := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _on := false
 
 
-## `with_owner` puts the Voyager's name on the card too; `over_art` puts the
-## words on the art instead of under it.
-static func make(d: ChampionData, look: String, width: float, with_owner: bool, over_art := false) -> SkinCard:
+## `with_owner` puts the Voyager's name on the card too.
+static func make(d: ChampionData, look: String, width: float, with_owner: bool) -> SkinCard:
 	var card := SkinCard.new()
 	card.voyager = d
 	card.skin = look
-	card._build(width, with_owner, over_art)
+	card._build(width, with_owner)
 	return card
 
 
@@ -51,31 +51,18 @@ static func look_name(look: String) -> String:
 	return "Default Look" if look == "" else VoyagerSkins.skin_name(look)
 
 
-func _build(width: float, with_owner: bool, over_art: bool) -> void:
+func _build(width: float, with_owner: bool) -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	custom_minimum_size.x = width
-	var col := VBoxContainer.new()
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 0)
-	_art.custom_minimum_size.y = roundf(width * 0.5625)
-	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_art) if over_art else col.add_child(_art)
-	add_child(col)
+	custom_minimum_size = Vector2(width, roundf(width * ShopCard.SHAPE))
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	add_child(_art)
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right", "top", "bottom"]:
-		pad.add_theme_constant_override("margin_" + side, DarkRelay.SP_2)
-	if over_art:
-		col.alignment = BoxContainer.ALIGNMENT_END
-		var shade := PanelContainer.new()
-		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		shade.add_theme_stylebox_override("panel", _fade())
-		shade.add_child(pad)
-		col.add_child(shade)
-	else:
-		col.add_child(pad)
+	pad.size_flags_vertical = Control.SIZE_SHRINK_END
+	pad.add_theme_constant_override("margin_left", DarkRelay.SP_3)
+	pad.add_theme_constant_override("margin_right", DarkRelay.SP_4)
+	pad.add_theme_constant_override("margin_bottom", DarkRelay.SP_2)
+	add_child(pad)
 	var words := VBoxContainer.new()
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_theme_constant_override("separation", 0)
@@ -89,22 +76,10 @@ func _build(width: float, with_owner: bool, over_art: bool) -> void:
 	words.add_child(_state)
 	if skin != "":
 		tooltip_text = VoyagerSkins.line(skin)
-	resized.connect(func() -> void: _art.custom_minimum_size.y = roundf(size.x * 0.5625))
+	resized.connect(func() -> void: custom_minimum_size.y = roundf(size.x * ShopCard.SHAPE))
+	mouse_entered.connect(_set_hover.bind(true))
+	mouse_exited.connect(_set_hover.bind(false))
 	show_picked(false)
-
-
-## Clear at the top, dark behind the words.
-static func _fade() -> StyleBoxTexture:
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	g.colors = PackedColorArray([Color(DarkRelay.VOID, 0.0), Color(DarkRelay.VOID, 0.72), Color(DarkRelay.VOID, 0.95)])
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.fill_to = Vector2(0, 1)
-	var box := StyleBoxTexture.new()
-	box.texture = tex
-	box.expand_margin_top = 18
-	return box
 
 
 func show_art(art: Texture2D) -> void:
@@ -121,16 +96,21 @@ func show_state(state: Dictionary) -> void:
 	_state.text = now.text
 	_state.visible = now.text != ""
 	_state.add_theme_color_override("font_color", {"worn": DarkRelay.GOOD, "owned": DarkRelay.UI_LINE, "season": DarkRelay.GOLD}.get(now.kind, DarkRelay.TEXT_3))
-	_art.self_modulate = Color(0.5, 0.53, 0.62) if now.kind in ["season", "buy"] and not _on else Color.WHITE
+	_art.tint = Color(0.5, 0.53, 0.62) if now.kind in ["season", "buy"] and not _on else Color.WHITE
 
 
 func show_picked(on: bool) -> void:
 	_on = on
-	var style := DarkRelay.inset_style()
-	style.border_color = voyager.color_tint if on else DarkRelay.HULL_EDGE
-	style.set_border_width_all(2 if on else 1)
-	style.set_content_margin_all(2)
-	add_theme_stylebox_override("panel", style)
+	_draw_frame()
+
+
+func _set_hover(on: bool) -> void:
+	_hover = on
+	_draw_frame()
+
+
+func _draw_frame() -> void:
+	_art.frame = &"card_on" if _on else &"card_hover" if _hover else &"card"
 
 
 func _gui_input(event: InputEvent) -> void:

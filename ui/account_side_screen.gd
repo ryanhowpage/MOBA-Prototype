@@ -5,12 +5,17 @@ extends Control
 ## the left, the open tab's page on the right. The Collection
 ## (ui/collection_screen.gd) and the Shop (ui/shop_screen.gd) fill it in.
 ## Each page is built the first time its tab opens; closing hides the screen.
+## Pages with a Voyager on them share one SkinStage that fills the window.
 
 signal closed
 
 ## The buttons on the left: a bit taller than the main menu's, with its font size.
 const SIDE_BUTTON_H := 56.0
 const SIDE_FONT := 20
+
+## Height in pixels of the main menu's top bar when it stays over these
+## screens. It has the way back, the screen's name and the wallet, so those go.
+static var top_room := 0.0
 
 var tab := -1
 var _retry_at := 0
@@ -25,6 +30,10 @@ var _side: VBoxContainer
 ## Behind the tabs and the pages, for a page that draws its own backdrop.
 var _behind: Control
 var _wallet: VBoxContainer
+var _title: Label
+var _back: Button
+var _stage: SkinStage
+var _reveal: UnlockReveal
 var _credits: Label
 
 
@@ -104,6 +113,7 @@ func refresh() -> void:
 
 
 func close() -> void:
+	_end_reveal()
 	hide()
 	closed.emit()
 
@@ -118,6 +128,42 @@ func show_tab(index: int) -> void:
 		_tab_buttons[i].set_pressed_no_signal(i == index)
 
 
+## The one stage that stands behind the pages, with dark on the left and at
+## the bottom for the words. Hidden until a page shows it.
+func stage() -> SkinStage:
+	if _stage == null:
+		_stage = SkinStage.new()
+		_stage.hide()
+		_behind.add_child(_stage)
+		_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var shade := Shade.new()
+		_stage.add_child(shade)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return _stage
+
+
+## A skin that was just bought makes its entrance over everything.
+func show_reveal(skin: String) -> void:
+	if _reveal != null:
+		return
+	_reveal = UnlockReveal.make(skin, "Back To The %s" % _screen_title())
+	_reveal.closed.connect(_end_reveal)
+	_reveal.worn.connect(_show_state)
+	add_child(_reveal)
+	_reveal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_margin.hide()
+	_behind.hide()
+
+
+func _end_reveal() -> void:
+	if _reveal == null:
+		return
+	_reveal.queue_free()
+	_reveal = null
+	_margin.show()
+	_behind.show()
+
+
 ## The page behind `index`, or null before its tab was opened.
 func page(index: int) -> Control:
 	return _pages.get(index)
@@ -128,6 +174,7 @@ func _add_page(index: int) -> Control:
 	if made is AccountPage:
 		made.loading_text = _loading_text
 		made.changed.connect(_show_state)
+		made.skin_opened.connect(show_reveal)
 	# These pages catch Esc themselves, after their own pop-ups and text boxes.
 	if made.has_signal("closed"):
 		made.connect("closed", close)
@@ -160,7 +207,8 @@ func _build() -> void:
 	_side = VBoxContainer.new()
 	_side.add_theme_constant_override("separation", DarkRelay.SP_3)
 	row.add_child(_side)
-	_side.add_child(DarkRelay.title_label(_screen_title(), DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL))
+	_title = DarkRelay.title_label(_screen_title(), DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL)
+	_side.add_child(_title)
 	_wallet = VBoxContainer.new()
 	_wallet.add_theme_constant_override("separation", 0)
 	_side.add_child(_wallet)
@@ -180,10 +228,10 @@ func _build() -> void:
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_side.add_child(gap)
 	_fill_foot()
-	var back := _button("Back", _on_back)
-	back.name = "BackButton"
-	back.tooltip_text = "Back (Esc)"
-	_side.add_child(back)
+	_back = _button("Back", _on_back)
+	_back.name = "BackButton"
+	_back.tooltip_text = "Back (Esc)"
+	_side.add_child(_back)
 	_host = Control.new()
 	_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_host.clip_contents = true
@@ -211,11 +259,13 @@ func _purse(color: Color, tip: String) -> Label:
 
 
 ## Never below the 1280x720 layout: smaller windows shrink it. The queue's bar
-## gets its own room at the top.
+## gets its own room at the top, under the main menu's bar.
 func _fit() -> void:
 	if not is_inside_tree():
 		return
-	var room := RankedClient.instance(get_tree()).overlay.menu_room()
+	var room := RankedClient.instance(get_tree()).overlay.menu_room() + top_room
+	_title.visible = top_room <= 0.0
+	_back.visible = top_room <= 0.0
 	var space := Vector2(size.x, size.y - room)
 	var fit := clampf(minf(space.x / 1280.0, space.y / 720.0), 0.01, 1.0)
 	_margin.position.y = room
@@ -227,9 +277,26 @@ func _fit() -> void:
 func _show_state() -> void:
 	var state := AccountProgress.current()
 	# The Creator's account needs neither Keys nor Credits.
-	_wallet.visible = not state.is_empty() and not state.get("no_level", false)
+	_wallet.visible = not state.is_empty() and not state.get("no_level", false) and top_room <= 0.0
 	_credits.text = "%d Credits" % int(state.get("credits", 0))
 	for made: Control in _pages.values():
 		if made is AccountPage:
 			made.loading_text = _loading_text
 			made._show_state()
+
+
+## Dark behind the words on the left and along the bottom.
+class Shade extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var dark := Color(0.024, 0.035, 0.07)
+		for band: Array in [[0.0, 0.38, 0.86, 0.5], [0.38, 0.6, 0.5, 0.0]]:
+			var r := Rect2(size.x * band[0], 0, size.x * (band[1] - band[0]), size.y)
+			draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, 0), r.end, Vector2(r.position.x, r.end.y)]),
+				PackedColorArray([Color(dark, band[2]), Color(dark, band[3]), Color(dark, band[3]), Color(dark, band[2])]))
+		for band: Array in [[0.0, 0.14, 0.55, 0.0], [0.64, 1.0, 0.0, 0.9]]:
+			var r := Rect2(0, size.y * band[0], size.x, size.y * (band[1] - band[0]))
+			draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(0, r.end.y)]),
+				PackedColorArray([Color(dark, band[2]), Color(dark, band[2]), Color(dark, band[3]), Color(dark, band[3])]))

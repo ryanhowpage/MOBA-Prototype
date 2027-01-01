@@ -27,6 +27,7 @@ func _make_page(index: int) -> Control:
 	match index:
 		FEATURED:
 			var front := ShopFeaturedPage.new()
+			front.stage = stage()
 			front.offer_picked.connect(open_offer)
 			return front
 		SKINS:
@@ -34,10 +35,13 @@ func _make_page(index: int) -> Control:
 	return ShopBrowsePage.styles()
 
 
-## Opens a skin in the Skins tab.
-func open_offer(offer: ShopOffer) -> void:
+## Opens a skin in the Skins tab, and asks about buying it when `buy`.
+func open_offer(offer: ShopOffer, buy := false) -> void:
 	show_tab(SKINS)
-	(page(SKINS) as ShopBrowsePage).open_offer(offer.id)
+	var all: ShopBrowsePage = page(SKINS)
+	all.open_offer(offer.id)
+	if buy:
+		all.ask_to_buy()
 
 
 func _fill_foot() -> void:

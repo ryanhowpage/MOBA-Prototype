@@ -78,7 +78,7 @@ func _process(_delta: float) -> void:
 	for card in _cards:
 		if card.visible and window.intersects(card.get_global_rect()):
 			if not card.has_art() and not loaded:
-				card.show_art(load(AbilityIcons.SPLASH_DIR + "skins/" + card.skin + ".jpg"))
+				card.show_art(load(SkinStage.card_path(card.skin)))
 				loaded = true
 		elif card.has_art():
 			card.show_art(null)

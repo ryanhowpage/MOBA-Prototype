@@ -1,7 +1,7 @@
 class_name ShopPreview
 extends PanelContainer
-## The Shop's right side: the picked cosmetic, big. A skin on its turning
-## model with a switch to the default look, a ward from its real model, a map
+## The Shop's right side: the picked cosmetic, big. A skin on its model in
+## its own place (SkinStage) with a switch to the default look, a ward from its real model, a map
 ## in that light, a banner or title on the player's name plate. Below it what
 ## it costs or how to get it, and one button.
 
@@ -11,7 +11,7 @@ signal return_pressed
 
 var offer: ShopOffer
 var _stage := Control.new()
-var _model: ChampionPreview
+var _model: SkinStage
 var _compare: CheckBox
 var _tag_row := HBoxContainer.new()
 var _title: Label
@@ -25,7 +25,7 @@ var _return: Button
 
 
 func _init() -> void:
-	var style := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.35), 1, DarkRelay.R_PANEL)
+	var style := DarkRelay.window_style()
 	style.set_content_margin_all(DarkRelay.SP_4)
 	add_theme_stylebox_override("panel", style)
 	var col := VBoxContainer.new()
@@ -86,7 +86,8 @@ func show_offer(o: ShopOffer) -> void:
 	_compare.visible = is_skin
 	_compare.set_pressed_no_signal(false)
 	if is_skin and _model == null:
-		_model = ChampionPreview.new()
+		_model = SkinStage.new()
+		_model.stand = 0.5
 		_stage.add_child(_model)
 		_model.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if _model != null:
@@ -122,7 +123,7 @@ func show_offer(o: ShopOffer) -> void:
 
 func _dress() -> void:
 	if offer != null and offer.kind == "skin":
-		_model.show_champion(offer.voyager, "" if _compare.button_pressed else offer.id)
+		_model.show_skin(offer.voyager, "" if _compare.button_pressed else offer.id)
 
 
 ## The player's name over a banner with a title under it: the picked one, and

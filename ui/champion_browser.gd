@@ -9,11 +9,11 @@ extends AccountPage
 ## bottom, with its abilities and the Key button that opens it.
 ##
 ## A Voyager's own page (Open Full Page, Enter, or a second click on the card):
-## the 3D pedestal (VoyagerPedestal, the same stage as Voyager select) in the
-## middle; its name, tags, base stats, mastery and Key button on the left; its
-## passive and Q / W / E / R with every rank's numbers (AbilityText, the same
-## text the in-match tooltips use), talents, bonds and skins on the right; and
-## the others in a strip along the bottom. A skin picked there shows on the
+## the Voyager stands in its skin's own place over the whole window
+## (SkinStage); its name, tags, mastery, Key button and the skin's words on the
+## left; its passive and Q / W / E / R with every rank's numbers (AbilityText,
+## the same text the in-match tooltips use), talents, bonds and base stats on
+## the right; and its skins along the bottom. A skin picked there shows on the
 ## model before it is worn.
 ##
 ## One bar goes with both views: a search box, the Owned / Free / Unowned chips
@@ -39,11 +39,11 @@ const RANGES := ["Melee", "Ranged"]
 const DAMAGES := ["Kinetic", "Energy", "Mixed"]
 const FACTIONS := ["Halcyon", "Kestrel", "Drifter", "Home"]
 ## Lore tab left out until every Voyager's lore is fleshed out (Ryan 12/20).
-const TABS := ["Abilities", "Talents", "Bonds"]
+const TABS := ["Abilities", "Talents", "Bonds", "Stats"]
 ## The wall's parts, and which part each AccountProgress.access() goes in.
 const PARTS := ["Owned", "Free", "Unowned"]
 const PART_OF := {"owned": "Owned", "rotation": "Free", "new": "Free", "locked": "Unowned"}
-## Pages at least this tall get the bigger name, icons and strip.
+## Pages at least this tall get the bigger name, icons and skins.
 const ROOMY_FROM := 720.0
 const NAME_SIZE := 72
 const NAME_SIZE_SMALL := 48
@@ -53,15 +53,16 @@ const WIDE_FROM := 1300.0
 const FOLD_UNDER := 1400.0
 const KEY_ICON := 44
 const KEY_ICON_SMALL := 32
-const STRIP_W := 92.0
-const STRIP_W_SMALL := 78.0
+## A skin card's width along the bottom, and where the Voyager stands.
+const SKIN_W := 244.0
+const SKIN_W_SMALL := 176.0
+const STAND := 0.56
 
 var _champions: Array = []
 ## Indices into _champions of the cards the filters show, in wall order.
 var _shown: Array = []
-## One big card and one strip tile per Voyager, in _champions order.
+## One big card per Voyager, in _champions order.
 var _cards: Array[VoyagerCard] = []
-var _tiles: Array[VoyagerCard] = []
 ## Each Voyager's part of the wall (PARTS), in _champions order.
 var _part: Array = []
 var _selected := 0
@@ -80,9 +81,7 @@ var _all_chip: Button
 ## What stands behind a Voyager's page. The Collection moves it behind its top
 ## bar, so it fills the window.
 var backdrop: Control
-var _glow: GradientTexture2D
 var _splash: TextureRect
-var _stats_shade: TextureRect
 
 var _bar: VBoxContainer
 var _to_wall: Button
@@ -111,7 +110,7 @@ var _to_page: Button
 
 var _page: VBoxContainer
 var _ident: VBoxContainer
-var _preview: VoyagerPedestal
+var _preview: SkinStage
 var _art_toggle: Button
 var _name: Label
 var _title: Label
@@ -119,8 +118,6 @@ var _tags: HFlowContainer
 var _stats: GridContainer
 var _kit: VBoxContainer
 var _text_scroll: ScrollContainer
-var _strip_scroll: ScrollContainer
-var _strip: HBoxContainer
 var _all_bonds: Array
 var _bonds: VBoxContainer
 ## One row for each ability, and its button; the one on show holds `_ability`.
@@ -157,7 +154,11 @@ var _asked_look := false
 var _worn := ""
 var _skin_scroll: ScrollContainer
 var _skin_cards: HBoxContainer
-var _skin_act: HBoxContainer
+## The left side's words about the look on the model.
+var _skin_act: VBoxContainer
+var _skin_tag: HBoxContainer
+var _skin_name: Label
+var _skin_count: Label
 var _skin_action: Button
 var _skin_hint: Label
 
@@ -229,8 +230,7 @@ func _show_backdrop() -> void:
 
 # ------------------------------------------------------------ both views
 
-## A glow in the Voyager's color that fades to the dark at the edges, with the
-## splash art over it when that is on.
+## The Voyager in its skin's place, with the splash art over it when that is on.
 func _build_backdrop() -> void:
 	backdrop = Control.new()
 	backdrop.name = "Backdrop"
@@ -238,21 +238,11 @@ func _build_backdrop() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.clip_contents = true
 	add_child(backdrop)
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	_glow = GradientTexture2D.new()
-	_glow.gradient = g
-	_glow.fill = GradientTexture2D.FILL_RADIAL
-	_glow.fill_from = Vector2(0.5, 0.42)
-	_glow.fill_to = Vector2(1.0, 0.42)
-	_glow.width = 256
-	_glow.height = 256
-	var glow := TextureRect.new()
-	glow.texture = _glow
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backdrop.add_child(glow)
+	_preview = SkinStage.new()
+	_preview.name = "Stage"
+	_preview.stand = STAND
+	_preview.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.add_child(_preview)
 	_splash = TextureRect.new()
 	_splash.name = "Splash"
 	_splash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -260,13 +250,9 @@ func _build_backdrop() -> void:
 	_splash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_splash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.add_child(_splash)
-	_stats_shade = _fade(Vector2.ZERO, Vector2.RIGHT, [0.0, 1.0], [0.78, 0.0])
-	_stats_shade.name = "StatsShade"
-	_stats_shade.anchor_right = 0.0
-	_splash.add_child(_stats_shade)
-	# Dark where the words are: both sides, the top bar and the strip.
-	backdrop.add_child(_fade(Vector2(0, 0), Vector2(1, 0), [0.0, 0.34, 0.64, 0.74, 1.0], [0.85, 0.0, 0.0, 0.55, 0.85]))
-	backdrop.add_child(_fade(Vector2(0, 0), Vector2(0, 1), [0.0, 0.05, 0.16, 0.66, 0.84, 1.0], [0.9, 0.7, 0.0, 0.0, 0.92, 1.0]))
+	# Dark where the words are: the left side, the top bar and the skins.
+	backdrop.add_child(_fade(Vector2(0, 0), Vector2(1, 0), [0.0, 0.32, 0.52, 0.74, 1.0], [0.9, 0.66, 0.0, 0.0, 0.45]))
+	backdrop.add_child(_fade(Vector2(0, 0), Vector2(0, 1), [0.0, 0.05, 0.16, 0.62, 0.82, 1.0], [0.8, 0.6, 0.0, 0.0, 0.8, 0.96]))
 
 
 ## The search box, the Owned / Free / Unowned chips and the other filters.
@@ -588,11 +574,6 @@ func _build_page() -> void:
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(middle)
-	_preview = VoyagerPedestal.new()
-	_preview.name = "Pedestal"
-	_preview.max_pixels = Vector2i(1600, 1300)
-	_preview.set_anchors_preset(Control.PRESET_FULL_RECT)
-	middle.add_child(_preview)
 	_art_toggle = Button.new()
 	_art_toggle.name = "ArtToggle"
 	_art_toggle.text = "Splash Art"
@@ -607,38 +588,23 @@ func _build_page() -> void:
 	_kit = VBoxContainer.new()
 	_kit.name = "Kit"
 	_kit.add_theme_constant_override("separation", DarkRelay.SP_2)
-	body.add_child(_kit)
+	var board := PanelContainer.new()
+	board.name = "Board"
+	board.add_theme_stylebox_override("panel", DarkRelay.card_style(DarkRelay.LAMP, DarkRelay.SP_3))
+	body.add_child(board)
+	board.add_child(_kit)
 	_build_kit()
 	_build_skins()
-	_strip_scroll = ScrollContainer.new()
-	_strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_page.add_child(_strip_scroll)
-	var pad := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		pad.add_theme_constant_override("margin_" + side, 6)
-	_strip_scroll.add_child(pad)
-	_strip = HBoxContainer.new()
-	_strip.add_theme_constant_override("separation", DarkRelay.SP_2)
-	pad.add_child(_strip)
-	for i in _champions.size():
-		var tile := VoyagerCard.make(_champions[i], false)
-		tile.pressed.connect(func() -> void:
-			_search.release_focus()
-			select(i))
-		_strip.add_child(tile)
-		_tiles.append(tile)
 
 
-## The left side: lock or "Owned", name, title, tags, base stats and mastery.
-## The Key button goes under them.
+## The left side: lock or "Owned", name, title, tags and mastery, then the look
+## on the model and what to do with it. The Key button goes under them.
 func _build_identity(parent: Control) -> void:
 	_ident = VBoxContainer.new()
 	_ident.name = "Identity"
 	_ident.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ident.add_theme_constant_override("separation", DarkRelay.SP_3)
 	parent.add_child(_ident)
-	_ident.item_rect_changed.connect(_fit_stats_shade)
-	item_rect_changed.connect(_fit_stats_shade)
 	_own_tag = HBoxContainer.new()
 	_ident.add_child(_own_tag)
 	var names := VBoxContainer.new()
@@ -653,11 +619,6 @@ func _build_identity(parent: Control) -> void:
 	_tags.add_theme_constant_override("h_separation", 6)
 	_tags.add_theme_constant_override("v_separation", 6)
 	_ident.add_child(_tags)
-	_stats = GridContainer.new()
-	_stats.columns = 4
-	_stats.add_theme_constant_override("h_separation", DarkRelay.SP_2)
-	_stats.add_theme_constant_override("v_separation", DarkRelay.SP_2)
-	_ident.add_child(_stats)
 	var mastery := VBoxContainer.new()
 	mastery.add_theme_constant_override("separation", DarkRelay.SP_1)
 	_ident.add_child(mastery)
@@ -665,9 +626,27 @@ func _build_identity(parent: Control) -> void:
 	mastery.add_child(_mastery)
 	_mastery_bar = XpBar.new()
 	mastery.add_child(_mastery_bar)
+	_skin_act = VBoxContainer.new()
+	_skin_act.add_theme_constant_override("separation", DarkRelay.SP_1)
+	_ident.add_child(_skin_act)
+	_skin_tag = HBoxContainer.new()
+	_skin_act.add_child(_skin_tag)
+	_skin_name = DarkRelay.title_label("", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL)
+	_skin_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_skin_act.add_child(_skin_name)
+	_skin_hint = _wrapped(DarkRelay.FS_BODY, DarkRelay.SIGNAL)
+	_skin_act.add_child(_skin_hint)
+	_skin_action = _button("", _on_skin_action)
+	_skin_action.name = "SkinAction"
+	_skin_action.focus_mode = Control.FOCUS_NONE
+	_skin_action.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_skin_action.custom_minimum_size = Vector2(230, DarkRelay.H_LG)
+	_skin_action.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
+	DarkRelay.make_primary(_skin_action)
+	_skin_act.add_child(_skin_action)
 
 
-## The right side: Abilities, Talents and Bonds tabs. Abilities lists the
+## The right side: Abilities, Talents, Bonds and Stats tabs. Abilities lists the
 ## passive and every key; the one picked opens with its cost, text, a table of
 ## its numbers by rank and the talents that change it.
 func _build_kit() -> void:
@@ -749,34 +728,33 @@ func _build_kit() -> void:
 	_bonds.add_theme_constant_override("separation", DarkRelay.SP_3)
 	pad.add_child(_bonds)
 	_tab_pages["Bonds"] = _bonds
+
+	_stats = GridContainer.new()
+	_stats.columns = 2
+	_stats.add_theme_constant_override("h_separation", DarkRelay.SP_4)
+	_stats.add_theme_constant_override("v_separation", DarkRelay.SP_4)
+	pad.add_child(_stats)
+	_tab_pages["Stats"] = _stats
 	show_tab("Abilities")
 
 
-## Under the kit: a card for each look, then what to do with the one on the
-## model when it isn't the one worn.
+## Along the bottom: a card for each look.
 func _build_skins() -> void:
-	var head := _heading("SKINS")
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", DarkRelay.SP_3)
 	head.mouse_filter = Control.MOUSE_FILTER_STOP
 	head.tooltip_text = "Skins change how a Voyager looks, never how strong they are."
-	_kit.add_child(head)
+	_page.add_child(head)
+	head.add_child(DarkRelay.title_label("Skins", DarkRelay.FS_TITLE, DarkRelay.SIGNAL))
+	_skin_count = _label("", DarkRelay.FS_BODY)
+	_skin_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_skin_count)
 	_skin_scroll = ScrollContainer.new()
 	_skin_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_kit.add_child(_skin_scroll)
+	_page.add_child(_skin_scroll)
 	_skin_cards = HBoxContainer.new()
-	_skin_cards.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_skin_cards.add_theme_constant_override("separation", DarkRelay.SP_3)
 	_skin_scroll.add_child(_skin_cards)
-	_skin_act = HBoxContainer.new()
-	_skin_act.add_theme_constant_override("separation", DarkRelay.SP_3)
-	_kit.add_child(_skin_act)
-	_skin_hint = _wrapped(DarkRelay.FS_SMALL, COL_DIM)
-	_skin_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_skin_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_skin_act.add_child(_skin_hint)
-	_skin_action = _button("", _on_skin_action)
-	_skin_action.name = "SkinAction"
-	_skin_action.focus_mode = Control.FOCUS_NONE
-	_skin_action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_skin_act.add_child(_skin_action)
 
 
 ## Shows one kit tab (TABS).
@@ -796,21 +774,13 @@ func current_tab() -> String:
 	return _tab
 
 
-## The backdrop spans the whole screen, including the Collection sidebar.
-func _fit_stats_shade() -> void:
-	var edge := _ident.get_global_rect().end.x - _splash.global_position.x
-	var width := maxf(1.0, edge + 96.0)
-	_stats_shade.offset_right = width
-	(_stats_shade.texture as GradientTexture2D).fill_from.x = edge / width
-
-
-## Shows the splash art with the 3D model hidden (`on`), or the model on its
-## pedestal in its color's glow.
+## Shows the splash art with the 3D model hidden (`on`), or the model in its
+## skin's place.
 func show_splash(on: bool) -> void:
 	if _art_toggle.button_pressed != on:
 		_art_toggle.set_pressed_no_signal(on)
 	_art_toggle.text = "3D Model" if on else "Splash Art"
-	_art_toggle.tooltip_text = "Show the 3D model on its pedestal" if on else "Show the splash art instead of the 3D model"
+	_art_toggle.tooltip_text = "Show the 3D model in its place" if on else "Show the splash art instead of the 3D model"
 	_preview.visible = not on
 	_splash.visible = on
 
@@ -843,9 +813,7 @@ func _layout() -> void:
 		_drawer_title.visible = not fold
 		_draw_drawer()
 	_ident.custom_minimum_size.x = clampf(size.x * 0.23, 296.0, 440.0)
-	_kit.custom_minimum_size.x = clampf(size.x * 0.26, 372.0, 520.0)
-	for tile in _tiles:
-		tile.set_width(STRIP_W if roomy else STRIP_W_SMALL)
+	_kit.custom_minimum_size.x = clampf(size.x * 0.25, 372.0, 500.0)
 	var icon := KEY_ICON if roomy else KEY_ICON_SMALL
 	if icon != _key_icon:
 		_key_icon = icon
@@ -1014,7 +982,6 @@ func _apply_filter(keep := false) -> void:
 				continue
 			in_part += 1
 			_cards[i].visible = matches(_champions[i])
-			_tiles[i].visible = _cards[i].visible
 			if _cards[i].visible:
 				_shown.append(i)
 		_heads[part].get_child(1).text = str(in_part)
@@ -1064,7 +1031,6 @@ func _pick(i: int) -> void:
 	_asked_look = false
 	for c in _cards.size():
 		_cards[c].show_picked(c == i)
-		_tiles[c].show_picked(c == i)
 	_worn = AccountProgress.worn_skin(_champions[i])
 	_look = _worn
 	_draw_drawer()
@@ -1081,8 +1047,7 @@ func _draw_page() -> void:
 	if d == null:
 		return
 	_show_look()
-	_glow.gradient.colors = PackedColorArray([d.color_tint.lerp(DarkRelay.VOID, 0.42), d.color_tint.lerp(DarkRelay.VOID, 0.78), DarkRelay.VOID])
-	_name.text = d.display_name.to_upper()
+	_name.text = d.display_name
 	_fit_name()
 	var sub := PackedStringArray()
 	if d.title != "":
@@ -1110,7 +1075,7 @@ func _draw_page() -> void:
 	_fill_skins()
 
 
-## Brings the picked card or tile into view, and on a page the open ability.
+## Brings the picked card into view, and on a page the open ability.
 ## It waits for the layout to settle first, and only the last call of several
 ## acts: each would scroll again by a distance measured before the others.
 func _scroll_to_pick() -> void:
@@ -1123,9 +1088,6 @@ func _scroll_to_pick() -> void:
 	if mine != _scrolls or not is_inside_tree() or not _shown.has(_selected):
 		return
 	if on_page():
-		# The picked one in the middle, so you see who comes next both ways.
-		var tile := _tiles[_selected]
-		_strip_scroll.scroll_horizontal = int(tile.position.x + tile.size.x * 0.5 - _strip_scroll.size.x * 0.5)
 		for card: SkinCard in _skin_cards.get_children():
 			if card.skin == _look:
 				_skin_scroll.ensure_control_visible(card)
@@ -1221,18 +1183,14 @@ func _show_state() -> void:
 	for i in _champions.size():
 		_part[i] = PART_OF.get(AccountProgress.access(AccountProgress.voyager_id(_champions[i])), "Owned")
 		_cards[i].show_state(_part[i] == "Unowned")
-		_tiles[i].show_state(_part[i] == "Unowned")
 	_own_row.visible = _part.any(func(part: String) -> bool: return part != "Owned")
 	_heads["Free"].get_child(2).text = _next_free()
 	if before != _part:
-		# Cards keep the name order inside each part, and the strip follows them.
-		var at := 0
+		# Cards keep the name order inside each part.
 		for part: String in PARTS:
 			for i in _champions.size():
 				if _part[i] == part:
 					_move(_cards[i], _grids[part], -1)
-					_strip.move_child(_tiles[i], at)
-					at += 1
 	_apply_filter(true)
 	# The model follows a change of what is worn, but not while another look is
 	# being tried on.
@@ -1323,7 +1281,7 @@ func open_skin(d: ChampionData, skin: String) -> void:
 
 func _show_look() -> void:
 	var d := champion()
-	_preview.show_voyager(d, VoyagerSelectLayout.class_color(d), _look)
+	_preview.show_skin(d, _look)
 	_splash.texture = AbilityIcons.splash(d, _look)
 
 
@@ -1335,46 +1293,54 @@ func _fill_skins() -> void:
 	_free_children(_skin_cards)
 	var signed_in := state.get("skins") is Dictionary
 	var id := AccountProgress.voyager_id(d)
-	# Two side by side, and a bit of the third when there is one.
 	var looks: Array = [""] + (AccountProgress.skins_of(state, id) if signed_in else Array(VoyagerSkins.of(id)))
-	var wide := floorf((_kit.custom_minimum_size.x - DarkRelay.SP_2) / 2.0) - (18.0 if looks.size() > 2 else 0.0)
+	# All of them side by side when they fit, and a bit of the next one when not.
+	var wide := SKIN_W if size.y >= ROOMY_FROM else SKIN_W_SMALL
+	wide = minf(wide, maxf(SKIN_W_SMALL * 0.9, floorf((size.x + DarkRelay.SP_3) / looks.size()) - DarkRelay.SP_3))
+	var mine := 0
 	for look: String in looks:
-		var card := SkinCard.make(d, look, wide, false, true)
-		card.show_art(AbilityIcons.splash(d, look))
+		var card := SkinCard.make(d, look, wide, false)
+		card.show_art(load(SkinStage.card_path(look if look != "" else id)))
+		mine += int(SkinCard.status(state, d, look).kind in ["worn", "owned"])
 		card.show_picked(look == _look)
 		card.show_state(state)
 		card.picked.connect(look_at_skin.bind(look))
 		_skin_cards.add_child(card)
+	_skin_count.text = "%d Of %d Owned" % [mine, looks.size()] if signed_in else str(looks.size())
+	_free_children(_skin_tag)
+	var tier := int(VoyagerSkins.catalog().get(_look, {}).get("tier", 0))
+	_skin_tag.visible = tier > 0
+	if tier > 0:
+		_skin_tag.add_child(ShopCard.tier_tag(tier))
+	_skin_name.text = SkinCard.look_name(_look)
+	_skin_hint.text = "How %s has always looked." % d.display_name if _look == "" else VoyagerSkins.line(_look)
 	_skin_action.visible = signed_in
 	if not signed_in:
-		_skin_act.show()
-		_skin_hint.text = _missing("Sign in with Discord in the launcher to earn and wear skins.")
+		_skin_hint.text += "\n" + _missing("Sign in with Discord in the launcher to earn and wear skins.")
 		return
 	var now := SkinCard.status(state, d, _look)
-	_skin_act.visible = now.kind != "worn"
-	_skin_hint.text = "How %s has always looked." % d.display_name if _look == "" else VoyagerSkins.line(_look)
 	_skin_action.visible = now.kind not in ["later", "cash"]
 	_skin_action.disabled = _busy
 	match now.kind:
 		"later":
 			_skin_action.disabled = true
-			_skin_hint.text = now.text
+			_skin_hint.text += "\n" + now.text
 		"cash":
-			_skin_hint.text = "In the Shop for %s." % now.text
+			_skin_hint.text += "\nIn the Shop for %s." % now.text
 		"worn":
 			_skin_action.text = "Wearing"
 			_skin_action.disabled = true
 		"owned":
-			_skin_action.text = "Wear"
+			_skin_action.text = "Wear It"
 		"season":
 			_skin_action.text = now.text
 			_skin_action.disabled = true
-			_skin_hint.text = "Only the season gives this skin."
+			_skin_hint.text += "\nOnly the season gives this skin."
 		_:
 			var cost := int(state.skins.credits)
 			_skin_action.text = "Spend %d Credits?" % cost if _asked_look else "Open With %d Credits" % cost
 			_skin_action.disabled = _busy or int(state.credits) < cost
-			_skin_hint.text = "Yours for free at Mastery %d with %s." % [state.mastery.skin_rank, d.display_name]
+			_skin_hint.text += "\nYours for free at Mastery %d with %s." % [state.mastery.skin_rank, d.display_name]
 
 
 ## Wears the look on the model, or opens it with Credits (second press).
@@ -1393,7 +1359,10 @@ func _on_skin_action() -> void:
 		return
 	_asked_look = false
 	if await _run(AccountProgress.buy_skin.bind(self, skin)):
-		_say("%s is yours to wear." % VoyagerSkins.skin_name(skin))
+		if skin_opened.get_connections().is_empty():
+			_say("%s is yours to wear." % VoyagerSkins.skin_name(skin))
+		else:
+			skin_opened.emit(skin)
 
 
 # ------------------------------------------------------------ abilities
