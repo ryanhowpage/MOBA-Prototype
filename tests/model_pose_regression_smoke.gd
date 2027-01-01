@@ -45,12 +45,26 @@ func _run() -> void:
 	_check(shark._shark.visible and shark._shark.position.y < 0.0, "Jarvis stays visible as he sinks")
 	_check(not shark._javelin.visible, "the hand javelin stays hidden during the fall")
 
+	_vigil()
 	if not Held.out("torque"):
 		_torque()
 	if not Held.out("klaxon"):
 		_klaxon()
 	print("Model pose regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _vigil() -> void:
+	var vigil = ChampionModel.create(load("res://data/vigil.tres"), Color.BLUE)
+	add_child(vigil)
+	_cast(vigil, "W")
+	# Simulate the small scale drift left by repeated arm rotations.
+	vigil.arm_l.scale.y = 1.00002
+	vigil.cast_pulse = 0.8
+	vigil._pose(0.0)
+	var plate: Basis = vigil.arm_l.basis.orthonormalized() * vigil._shield.basis
+	var face := Basis(Vector3.UP, -1.14 - deg_to_rad(68.0))
+	_check(plate.x.distance_to(face.x) < 0.001, "Breakwater turns the shield toward the crystal fist after arm drift")
 
 
 func _torque() -> void:
