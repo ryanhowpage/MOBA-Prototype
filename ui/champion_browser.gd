@@ -202,7 +202,7 @@ func show_page() -> void:
 	_wall.hide()
 	_page.show()
 	_to_wall.show()
-	_move(_bar, _page, 1)
+	_move(_bar, _page, 0)
 	_move(_deed, _ident, -1)
 	_filters_button.button_pressed = false
 	_show_backdrop()

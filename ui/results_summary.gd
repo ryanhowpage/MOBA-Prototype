@@ -105,7 +105,7 @@ func show_tabs() -> void:
 		b.set_pressed_no_signal(tab == "Summary")
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 19)
-		b.custom_minimum_size = Vector2(122, 46)
+		b.custom_minimum_size = Vector2(150, 46)
 		b.pressed.connect(func() -> void:
 			b.set_pressed_no_signal(tab == "Summary")
 			if tab != "Summary":
@@ -450,7 +450,7 @@ func _draw_lead() -> void:
 	if d != null and d.title != "":
 		under.append(d.title)
 	_text(DarkRelay.ui_font(600), Vector2(x, top + 117.0), ", ".join(under), 19, Color(DarkRelay.SIGNAL, 0.9 * a))
-	_text(head, Vector2(x, top + 164.0), count_up("%d / %d / %d" % [lead.kills, lead.deaths, lead.assists], _count_at(0)), 36, Color(Color.WHITE, a))
+	_text(head, Vector2(x, top + 164.0), count_up(_kda(lead), _count_at(0)), 36, Color(Color.WHITE, a))
 	var y := top + 186.0
 	var i := 0
 	for m in MatchStats.top_reasons(lead, 3):
@@ -524,6 +524,10 @@ func _draw_account() -> void:
 		y += 90.0
 
 
+static func _kda(r: Dictionary) -> String:
+	return "%d / %d / %d" % [r.kills, r.deaths, r.assists]
+
+
 ## Everyone along the bottom, a team at a time.
 func _draw_players() -> void:
 	_cells.clear()
@@ -540,6 +544,10 @@ func _draw_players() -> void:
 	var y := _size.y - 196.0
 	var a := _in(0.9)
 	var head := DarkRelay.display_font()
+	# One size for everyone's numbers.
+	var small := 16
+	for r in screen.rows:
+		small = mini(small, _fits(DarkRelay.ui_font(600), _kda(r), 16, cell - 89.0))
 	for t: int in teams:
 		for r in screen.rows:
 			if int(r.team) != t:
@@ -557,8 +565,7 @@ func _draw_players() -> void:
 			var who: String = d.display_name if d != null else str(r.name)
 			var tint := DarkRelay.GOLD if screen._is_me(r) else DarkRelay.SIGNAL
 			_text(head, Vector2(tx, box.position.y + 37.0), who, _fits(head, who, 17, room), Color(tint, a))
-			var kda := "%d / %d / %d" % [r.kills, r.deaths, r.assists]
-			_text(DarkRelay.ui_font(600), Vector2(tx, box.position.y + 59.0), kda, _fits(DarkRelay.ui_font(600), kda, 16, room), Color(DarkRelay.SIGNAL, 0.85 * a))
+			_text(DarkRelay.ui_font(600), Vector2(tx, box.position.y + 59.0), _kda(r), small, Color(DarkRelay.SIGNAL, 0.85 * a))
 			var tag := "MVP" if r.get("mvp", false) else "ACE" if r.get("ace", false) else ""
 			if tag != "":
 				var chip := Rect2(box.position.x + 10.0, box.position.y + 51.0, 54, 16)

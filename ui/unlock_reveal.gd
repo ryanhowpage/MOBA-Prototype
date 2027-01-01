@@ -195,4 +195,4 @@ class Light extends Control:
 				PackedColorArray([Color(dark, 0.88 * words), Color(dark, 0.0), Color(dark, 0.0), Color(dark, 0.88 * words)]))
 		var flash := smoothstep(FLASH - 0.12, FLASH, t) * (1.0 - smoothstep(FLASH, FLASH + 0.45, t))
 		if flash > 0.0:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(reveal._color.lerp(Color.WHITE, 0.7), 0.9 * flash))
+			draw_rect(Rect2(Vector2.ZERO, size), Color(reveal._color.lerp(Color.WHITE, 0.6), 0.6 * flash))

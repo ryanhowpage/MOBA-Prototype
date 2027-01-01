@@ -14,6 +14,8 @@ extends Node
 ##    scores 100 x (1 + win_bonus); KDA and the other metrics both matter.
 ## 5. When the match ends the post-game screen shows every champion, fits
 ##    1280 x 720, has a hover breakdown, and Tab swaps to the scoreboard.
+## 6. It opens on the Summary (ui/results_summary.gd): who stands in front,
+##    what the account earned, the new skins, and the way to the other tabs.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -26,6 +28,7 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	_formula()
+	_summary_rules()
 	for size in [1, 5]:
 		await _run(size)
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -131,6 +134,46 @@ func _formula() -> void:
 	rows = [a, b]
 	MatchStats.score_rows(rows, -1, rules)
 	_check(rows.filter(func(r) -> bool: return r.mvp).size() == 1, "exactly one MVP even when nobody scored")
+
+
+func _summary_rules() -> void:
+	print("\n==== Summary")
+	var mvp := _row(1, 0)
+	mvp.mvp = true
+	var me := _row(2, 1)
+	_check(ResultsSummary.lead_of([mvp, me], 0, 0, 3) == mvp, "the MVP stands in front after a win")
+	_check(ResultsSummary.lead_of([mvp, me], 0, 1, 2) == me, "your own Voyager stands in front after a loss")
+	_check(ResultsSummary.lead_of([mvp, me], 0, -1, -1) == mvp, "a spectator sees the MVP")
+	_check(ResultsSummary.lead_of([], 0, 1, 2).is_empty(), "no players, nobody in front")
+
+	var summary := ResultsSummary.new()
+	_check(summary.count_up("12 / 3 / 1,840", 0.5) == "6 / 1 / 920" and summary.count_up("61.5%", 1.0) == "61.5%", "every number in a line counts up")
+	summary.free()
+
+	var skin := ""
+	var voyager := ""
+	for s: String in VoyagerSkins.catalog():
+		if int(VoyagerSkins.catalog()[s].get("tier", 0)) == 0:
+			skin = s
+			voyager = VoyagerSkins.catalog()[s].voyager
+			break
+	var state := {"level": 13, "into": 100, "need": 400, "mastery": {"ranks": [200, 800, 1800], "skin_rank": 3, "xp": {}, "rewards": []},
+		"skins": {"all": VoyagerSkins.of(voyager), "owned": [skin], "worn": {}, "season_only": []}, "season": {"tier_xp": 300, "tiers": 50, "xp": 4230}}
+	var last := {"voyager": voyager, "xp": 305, "level": 13, "level_before": 12, "parts": [{"what": "time", "xp": 205}, {"what": "missions", "xp": 100}],
+		"mastery": {"xp": 900, "rank": 2, "rank_before": 2}, "season": {"tier": 14, "tier_before": 14, "rewards": []}}
+	var bars := ResultsSummary.bars_of(last, state)
+	_check(bars.size() == 3, "level, mastery and season fill")
+	_check(bars[0].was == "Level 12" and bars[0].name == "Level 13" and bars[0].up and _near(bars[0].to, 0.25, 0.001), "the level bar goes over the top into the new level")
+	_check(bars[1].gain == 205 and not bars[1].up and _near(bars[1].to, 0.1, 0.001), "missions don't count for the Voyager's mastery")
+	_check(_near(bars[2].to, 0.1, 0.001) and bars[2].name == "Season Tier 14", "the season bar shows the tier")
+	_check(ResultsSummary.bars_of({}, {"no_level": true}).is_empty(), "nothing earned, no bars")
+	_check(ResultsSummary.new_skins(last, state).is_empty(), "no new skin in an ordinary match")
+	last.season.rewards = [{"kind": "skin", "id": skin}, {"kind": "credits", "credits": 100}, {"kind": "skin", "id": "from_the_future"}]
+	_check(ResultsSummary.new_skins(last, state) == [skin], "a season skin gets its reveal, one this build doesn't know doesn't")
+	last.season.rewards = []
+	last.mastery = {"xp": 1805, "rank": 3, "rank_before": 2}
+	var opened := ResultsSummary.new_skins(last, state)
+	_check(skin in opened and opened.all(func(s: String) -> bool: return VoyagerSkins.catalog()[s].voyager == voyager), "reaching the mastery for a Voyager's basic skins shows them")
 
 
 func _run(size: int) -> void:
@@ -276,6 +319,15 @@ func _run(size: int) -> void:
 	_check(mine.size() == 1 and mine[0].kills == me.kills, "our row is marked and matches our kills")
 	_check(pg.map_name == MatchSetup.map_name(size, Game.map_id), "the header names the map (%s)" % pg.map_name)
 	_check(PostGameScreen.WIDTH <= 1240.0 and pg.height() <= 700.0, "it fits 1280 x 720 (%d x %d)" % [int(PostGameScreen.WIDTH), int(pg.height())])
+	_check(pg.in_summary() and pg.summary.visible and pg.summary._cells.size() <= 2 * size, "the results open on the Summary")
+	_check(pg.summary.lead == mvp, "after a win the MVP stands in front")
+	_check(pg.summary.stage == null, "no scene to draw without a picture")
+	_check(pg.summary._tabs.get_children().map(func(b: Button) -> String: return b.text) == ["Summary", "Scoreboard", "Gold"], "the other tabs are on top")
+	(pg.summary._tabs.get_node("Scoreboard") as Button).pressed.emit()
+	_check(not pg.in_summary() and not pg.summary.visible, "a click opens the scoreboard")
+	pg.open_tab("Summary")
+	_check(pg.in_summary() and pg.summary.visible, "and the Summary comes back")
+	pg.open_tab("Scoreboard")
 	await _frames(1)
 	var tip := ""
 	if not pg._row_rects.is_empty():
@@ -333,7 +385,7 @@ func _check_gold(pg: PostGameScreen) -> void:
 		old.erase("gold_by_source")
 		return old))
 	await _frames(2)
-	_check(not pg.has_tabs() and pg._gold_rects.is_empty(), "a result from an older server has no Gold tab")
+	_check(not "Gold" in pg.tab_names() and pg._gold_rects.is_empty(), "a result from an older server has no Gold tab")
 	pg.set_rows(rows)
 	pg._mouse = Vector2(-1, -1)
 	await _frames(1)

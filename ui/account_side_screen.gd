@@ -13,10 +13,6 @@ signal closed
 const SIDE_BUTTON_H := 56.0
 const SIDE_FONT := 20
 
-## Height in pixels of the main menu's top bar when it stays over these
-## screens. It has the way back, the screen's name and the wallet, so those go.
-static var top_room := 0.0
-
 var tab := -1
 var _retry_at := 0
 var _loading := false
@@ -258,16 +254,22 @@ func _purse(color: Color, tip: String) -> Label:
 	return l
 
 
-## Never below the 1280x720 layout: smaller windows shrink it. The queue's bar
-## gets its own room at the top, under the main menu's bar.
+## True when the main menu's bar stays over the screen, which then starts
+## below it. The bar has the way back, the screen's name and the wallet.
+func under_bar() -> bool:
+	return offset_top > 0.0
+
+
+## Never below the layout of a 1280x720 window: smaller windows shrink it. The
+## queue's bar gets its own room at the top.
 func _fit() -> void:
 	if not is_inside_tree():
 		return
-	var room := RankedClient.instance(get_tree()).overlay.menu_room() + top_room
-	_title.visible = top_room <= 0.0
-	_back.visible = top_room <= 0.0
+	var room := RankedClient.instance(get_tree()).overlay.menu_room()
+	_title.visible = not under_bar()
+	_back.visible = not under_bar()
 	var space := Vector2(size.x, size.y - room)
-	var fit := clampf(minf(space.x / 1280.0, space.y / 720.0), 0.01, 1.0)
+	var fit := clampf(minf(space.x / 1280.0, space.y / (648.0 if under_bar() else 720.0)), 0.01, 1.0)
 	_margin.position.y = room
 	_margin.scale = Vector2.ONE * fit
 	_margin.size = space / fit
@@ -277,7 +279,7 @@ func _fit() -> void:
 func _show_state() -> void:
 	var state := AccountProgress.current()
 	# The Creator's account needs neither Keys nor Credits.
-	_wallet.visible = not state.is_empty() and not state.get("no_level", false) and top_room <= 0.0
+	_wallet.visible = not state.is_empty() and not state.get("no_level", false) and not under_bar()
 	_credits.text = "%d Credits" % int(state.get("credits", 0))
 	for made: Control in _pages.values():
 		if made is AccountPage:

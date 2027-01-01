@@ -36,10 +36,20 @@ func _start() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	while Game.player == null or not Game.world.get("_started"):
 		await _frames(1)
-	RenderingServer.render_loop_enabled = false
+	print("match on ", Time.get_ticks_msec())
+	# A small picture while nobody looks. Turning rendering off instead stalls
+	# the software renderer once there is a lot to upload.
+	var window := get_tree().root
+	var sharp := window.scaling_3d_scale
+	window.scaling_3d_scale = 0.25
 	Engine.time_scale = 4.0
+	var next := 0.0
 	while Game.match_time < _seconds:
 		await _frames(1)
+		if Game.match_time >= next:
+			next += 2.0
+			print("match at ", roundi(Game.match_time), " s ", Time.get_ticks_msec())
+	print("match played")
 	Engine.time_scale = 1.0
 	# A match worth looking at, whatever the bots got to.
 	var rng := RandomNumberGenerator.new()
@@ -51,13 +61,16 @@ func _start() -> void:
 			u.assists = rng.randi_range(3, 18)
 	Game.end_match(_winner)
 	await _frames(3)
-	RenderingServer.render_loop_enabled = true
+	window.scaling_3d_scale = sharp
 	var pg: PostGameScreen = get_tree().root.find_children("*", "PostGameScreen", true, false)[0]
 	if pg.summary != null:
 		_pay(pg)
 	var tag := "post_game_%dv%d_%d" % [_size, _size, _winner]
-	while pg.summary != null and pg.summary._t < 1.3:
-		await _frames(1)
+	if pg.summary != null:
+		pg.summary._t = 1.2
+		if pg.summary.stage != null:
+			pg.summary.stage._t = 1.2
+	await _frames(3)
 	await _shot(tag + "_counting.png")
 	if pg.summary != null:
 		pg.summary._t = 6.0

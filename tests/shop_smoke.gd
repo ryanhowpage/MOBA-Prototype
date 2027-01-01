@@ -123,14 +123,12 @@ func _check_sizes(shop: ShopScreen) -> void:
 			_check(fits, "%s fits %s" % [ShopScreen.TABS[tab][0], view])
 	get_window().size = Vector2i(1280, 720)
 	# Under the main menu's bar, which has the way back.
-	AccountSideScreen.top_room = 70.0
-	shop._fit()
+	shop.offset_top = 72.0
 	shop.show_tab(ShopScreen.FEATURED)
 	await _settle()
 	var page: ShopFeaturedPage = shop.page(ShopScreen.FEATURED)
-	_check(not shop.find_child("BackButton", true, false).visible and page._cards.all(_fits) and page._words.get_combined_minimum_size().y <= page._words.size.y + 1.0 and page.get_global_rect().position.y >= 70.0, "Featured fits under the top bar")
-	AccountSideScreen.top_room = 0.0
-	shop._fit()
+	_check(not shop.find_child("BackButton", true, false).visible and page._cards.all(_fits) and page._words.get_combined_minimum_size().y <= page._words.size.y + 1.0 and page.get_global_rect().position.y >= 72.0 and shop._margin.scale.x == 1.0, "Featured fits under the top bar")
+	shop.offset_top = 0.0
 	shop.show_tab(ShopScreen.SKINS)
 
 

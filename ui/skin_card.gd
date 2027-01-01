@@ -73,6 +73,7 @@ func _build(width: float, with_owner: bool) -> void:
 	words.add_child(_name)
 	if with_owner:
 		words.add_child(DarkRelay.label(voyager.display_name, DarkRelay.FS_SMALL, voyager.color_tint.lerp(DarkRelay.SIGNAL, 0.35)))
+	_state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(_state)
 	if skin != "":
 		tooltip_text = VoyagerSkins.line(skin)

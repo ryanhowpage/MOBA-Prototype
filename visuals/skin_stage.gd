@@ -83,9 +83,11 @@ var seen := 1.0:
 			return
 		seen = value
 		if seen < 1.0 and _view.material == null:
-			_view.material = ShaderMaterial.new()
-			_view.material.shader = Shader.new()
-			_view.material.shader.code = OUTLINE
+			var shader := Shader.new()
+			shader.code = OUTLINE
+			var mat := ShaderMaterial.new()
+			mat.shader = shader
+			_view.material = mat
 		if seen >= 1.0:
 			_view.material = null
 		else:

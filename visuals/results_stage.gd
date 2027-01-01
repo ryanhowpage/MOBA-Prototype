@@ -13,7 +13,7 @@ extends Node
 
 ## Meters in front of the core, and between the teammates.
 const IN_FRONT := 7.0
-const SPACING := 2.15
+const SPACING := 1.75
 const MOST := 5
 ## Units this close are hidden while the scene shows.
 const CLEARING := 16.0
@@ -195,7 +195,7 @@ func place(i: int) -> Vector3:
 		return _at
 	var out := ceili(i / 2.0)
 	var side := -1.0 if i % 2 == 1 else 1.0
-	return _at + Vector3(side * (0.35 + out * SPACING), 0.0, -1.5 - 0.7 * out)
+	return _at + Vector3(side * out * SPACING, 0.0, -1.6 - 0.8 * out)
 
 
 ## The camera stands on the match camera's side, which the maps are built to
