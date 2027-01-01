@@ -121,6 +121,11 @@ func _sing(root: Node3D, glow: Array, count: int, r: float, high: float, size: f
 	_notes(root, glow, count, r, high, size, life)
 
 
+## Dissonance keeps to this skin's own pink.
+func sour() -> Array:
+	return PINK
+
+
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	SkinKit.painting = null
 	match rec.ground:

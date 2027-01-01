@@ -12,6 +12,14 @@ const SCALE := Color("FF7A0A")
 const FIN := Color("FFDC8A")
 
 
+func light() -> Array:
+	return AQUA
+
+
+func _tick_color() -> Color:
+	return Color(GILT[1])
+
+
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	SkinKit.painting = null
 	match rec.ground:
@@ -72,9 +80,9 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			if sent:
 				SwarmFx.fly(src.global_position, u, int(u.team), Sea.fish(), SCALE, FIN, 6, 0.72, 0.4, 0.95)
 		"nanite_mend":
-			Sea.school(root, SCALE, FIN, 6, 1.0 * sc, 0.58 * sc, 1.25, {"climb": 0.35, "high": 0.8 * sc, "laps": 0.85})
-			Sea.bubbles(root, Color(AQUA[1]), 10, 0.8 * sc, 1.8 * sc, 0.9)
-			_pluses(root, sc, 3, 0.5, 1.0)
+			Sea.school(root, SCALE, FIN, 4, 1.0 * sc, 0.5 * sc, 0.95, {"climb": 0.35, "high": 0.8 * sc, "laps": 0.6})
+			Sea.bubbles(root, Color(AQUA[1]), 7, 0.8 * sc, 1.8 * sc, 0.9)
+			_pluses(root, sc, 3, 0.5, 0.9)
 			if sent:
 				SwarmFx.fly(src.global_position, u, int(u.team), Sea.fish(), SCALE, FIN, 4, 0.6, 0.28, 0.5)
 		_:
@@ -117,6 +125,27 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	Sea.splash(root, WATER, Vector3.ZERO, 0.9 * sc, 14)
 	StrandFx.up(root, StrandFx.hoop(), AQUA, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.3 * sc), Vector3(0, -0.5 * sc, 0)), 0.0, 0.2 * sc]], 0.5, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
 	Sea.bubbles(root, Color(AQUA[1]), 9, 0.7 * sc, 1.2 * sc, 0.7)
+
+
+func beam_look(z: LumenKit.Beam, delta: float) -> void:
+	SkinKit.painting = null
+	super(z, delta)
+
+
+func clock_look(z: LumenKit.Clock, delta: float) -> void:
+	SkinKit.painting = null
+	super(z, delta)
+
+
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	SkinKit.painting = null
+	super(what, ev, u, target, root, rec)
+	match what:
+		"bounce", "snap":
+			_pop(root, Vector3(0, 1.0, 0), 0.9)
+			Sea.splash(root, WATER, Vector3(0, 0.8, 0), 0.5, 8)
+		"collapse", "reboot":
+			Sea.splash(root, WATER, Vector3(0, 0.2, 0), 1.0, 14)
 
 
 ## Basic attack: a small bubble with a twinkle in it.

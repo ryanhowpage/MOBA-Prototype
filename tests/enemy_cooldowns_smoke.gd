@@ -150,7 +150,6 @@ func _run() -> void:
 	var sel: ChampionSelect = get_tree().root.find_children("*", "ChampionSelect", true, false)[0]
 	_check(not sel._enemy_cd_box.button_pressed, "a fresh select screen starts unchecked")
 	sel._enemy_cd_box.button_pressed = true
-	sel._confirm()
 	await _frames(2)
 	var personal := sel._spire.choices(0, 0)
 	_check(not personal.is_empty(), "the 1v1 Spire draft offers a personal pick")

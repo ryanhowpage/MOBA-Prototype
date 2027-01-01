@@ -1291,6 +1291,9 @@ func _process(_delta: float) -> void:
 		# A beacon can go down almost anywhere: say so only for a while.
 		if cell_use != "" and (action.action != "plant" or Game.match_time < _signal_hint_until):
 			status = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
+		var zone := KitZone.usable_by(champ) if not KitZone.active.is_empty() else null
+		if zone != null:
+			status = "[%s]  %s" % [Keybinds.labels("interact"), zone.use_text(champ)]
 	_objective_status.text = status
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():

@@ -175,6 +175,8 @@ const BODY_HITS := {
 const LANDING_GAP_MS := 120
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
+	# Any ability run by a file in abilities/kits/ (its own sound plays first).
+	"kit": "cast_area",
 	# Sharkbite and Jarvis (their own sharkbite_* files play first; these are the generic fallbacks).
 	"javelin_of_jarvis": "cast_skillshot", "circling": "cast_haste", "fin_hop": "cast_dash", "blood_trail": "cast_skillshot",
 	"chomp": "cast_engage_dash", "thrash": "cast_area", "deep_dive": "cast_engage_dash", "last_bite": "cast_ult",
@@ -792,6 +794,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if not enabled:
 		return
 	match kind:
+		"kit":
+			play_kit_moment(FxDirector.describe(kind, unit, pos, info), pos)
 		"tower_aim":
 			# A tower starts shooting you: warn once, not on every shot.
 			var now := Time.get_ticks_msec()
@@ -1458,6 +1462,19 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 	play_at(_ability_part("zerus:passive", pe, by), pos, 0.0, "champions/zerus_passive_" + pe)
 
 
+## A kit's own moment (VoyagerKit.moment): champions/<id>_<name>.wav, if any.
+func play_kit_moment(ev: Dictionary, pos: Vector3) -> void:
+	var id := str(ev.get("st", "")).trim_prefix("passive:").get_slice(":", 0)
+	var src = ev.get("src")
+	var side := int(src.team) if is_instance_valid(src) else int(ev.get("tm", -1))
+	# The skin's own sound for it, else the Voyager's.
+	var own := skin_sound(SkinKit.worn_by_team(id, side), str(ev.get("pe", "")), id, side) if side >= 0 else ""
+	if own == "":
+		own = "champions/%s_%s" % [id, ev.get("pe", "")]
+	if _sfx(own) != null and (int(ev.get("tm", -1)) == Game.viewer_team() or _heard_at(ev.get("unit"), pos)):
+		play_at(own, pos, 0.0, "ability_land")
+
+
 ## Online: the sound for an effect event from the server (FxDirector.decode).
 ## Puppets never emit Game.fx, so without this an online client heard no
 ## casts or Voyager attacks at all.
@@ -1517,6 +1534,9 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	if ev.get("e") == "ruin_recapture":
 		_on_fx("ruin_recapture", null, event_pos, ev)
+		return
+	if ev.get("e") == "kit":
+		play_kit_moment(ev, event_pos)
 		return
 	if ev.get("e") == "relic":
 		if _heard_at(ev.get("unit"), event_pos):

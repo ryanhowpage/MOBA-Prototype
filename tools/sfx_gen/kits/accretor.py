@@ -81,6 +81,12 @@ def core_collapse(r):
     return room(r, mix(suck(r, 0.16, 180, 1700, 1.0) * 1.5, core(r, 0.2, glide(0.2, 60, 180), [(0, 0.5), (0.16, 1), (0.2, 0)]), at(crush, 0.15), at(groan(r, 1.0, 38, 0.9, [(0, 1), (1.0, 0)], (110, 260, 560)), 0.45) * 0.5), "hangar", 0.2)
 
 
+@sound("champions/accretor_crush", "hit", 2)
+def crushed(r):
+    # One piece of the debris the core dragged in caves in on everyone he holds.
+    return room(r, mix(hull(r, 1.4, 0.4), tank(r, 1.0, 0.45) * 0.6, thump(0.3, 130, 42, 0.09) * 0.8, at(scrap(r, 0.35, 55, [(0, 1), (0.35, 0)]), 0.03) * 0.8), "deck")
+
+
 @sound("champions/accretor_passive_accrete_drop", "soft")
 def knocked_loose(r):
     # A piece falls off and bounces to a stop.

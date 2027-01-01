@@ -108,7 +108,7 @@ func _run() -> void:
 	_check(champ_btn.text.contains(outsider.display_name) and lane_btn.text.ends_with("Jungle"), "the bot's dropdowns show the pick and lane")
 	select._set_team_size(3)
 	await get_tree().process_frame
-	_check(not select._bot_controls[1][0]["lane"].visible, "lane pickers hide below 5v5")
+	_check(select._spire != null and select._bot_controls[1].is_empty(), "below 5v5 The Spire deals its own teams, without lane pickers")
 	select.queue_free()
 
 	print("\n== 5v5 with picked bots")

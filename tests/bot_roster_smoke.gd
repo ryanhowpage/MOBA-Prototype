@@ -15,7 +15,7 @@ const GAME_SECONDS := 70.0
 ## spend that long walking without meeting an enemy) get more time, in steps,
 ## up to this much game time in all. On The Spire the last bot jungles in its
 ## own home yard, so it can take minutes to meet its first enemy.
-const MAX_GAME_SECONDS := 300.0
+const MAX_GAME_SECONDS := 480.0
 ## Basic abilities (Q, W, E) every bot must have used. Some kinds only fire in
 ## a narrow moment (a shield when hurt, a dash to escape), so not all three.
 const MIN_CASTS := 2

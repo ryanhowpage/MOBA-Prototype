@@ -99,18 +99,29 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 			_dust(root, PuffFx.ring(12, r * 0.7, r * 0.55, r * 1.4, 0.8), 0.9)
 
 
-## Assault Plating: his own chain wound twice round him, turning, low toward the camera.
-func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
-	var turn := Node3D.new()
-	root.add_child(turn)
-	var path := []
-	for i in 33:
-		var t := i / 32.0
-		var a := TAU * 1.9 * t
-		path.append(Vector3(sin(a), 0, cos(a)) * (1.0 + 0.1 * sin(PI * t)) * sc + Vector3(0, (0.30 + 0.85 * t) * sc, 0))
-	Myths.chain(turn, path, 0.34 * sc, IRON, HOT, life, 0.0, 0.006)
-	turn.create_tween().tween_property(turn, "rotation:y", 0.8 * life, life)
-	_rock(root, RiseFx.ring(9, 1.0 * sc, Vector3(0.30, 0.42, 0.30) * sc, 0.35, 0.0, 0.5), life)
+func rim() -> Color:
+	return HOT
+
+
+## Assault Plating: the slab he was chained to, two smaller ones beside it and
+## his own chain across them.
+func door_model() -> Node3D:
+	var out := Node3D.new()
+	for side: float in [0.0, -1.0, 1.0]:
+		var tall := 0.78 if side == 0.0 else 0.6
+		GearFx.prop(out, RiseFx.crag(), ROCK if side == 0.0 else ROCK.lightened(0.12), Transform3D(Basis(Vector3.UP, side * 0.6) * Basis.from_scale(Vector3(0.46, tall, 0.26)), Vector3(side * 0.33, 0, -0.08 * absf(side))))
+		GearFx.prop(out, GearFx._box(0.26, 0.03, 0.03), HOT, Transform3D(Basis(Vector3.UP, side * 0.6) * Basis(Vector3.BACK, 0.5 - 0.7 * side), Vector3(side * 0.33, tall * 0.45, 0.13 - 0.08 * absf(side))), 2.4, HOT)
+	for i in 9:
+		var k := i / 8.0
+		GearFx.prop(out, Myths.link(), IRON, Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5 * (i % 2)) * Basis.from_scale(Vector3.ONE * 0.13), Vector3(lerpf(-0.46, 0.46, k), 0.34 - 0.1 * sin(PI * k), 0.17 - 0.12 * absf(k * 2.0 - 1.0))))
+	return out
+
+
+func breaks(root: Node3D, r: float, _fire: Array) -> void:
+	_rock(root, RiseFx.ring(6, r * 0.65, Vector3(r * 0.4, r * 0.7, r * 0.4), 0.5), 0.6)
+	_stones(root, 9, Vector3(0, 0.6, 0), {"out": r * 2.6, "size": 0.26})
+	_links(root, 4, Vector3(0, 0.8, 0), {"out": r * 2.0})
+	_dust(root, PuffFx.ring(9, r * 0.5, r * 0.7, r * 2.0, 1.0), 0.8, 0.5)
 
 
 func help(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> bool:

@@ -135,19 +135,12 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	return true
 
 
-## The leak's seven vents are floor safes with their lids blown open; the run
-## on the bank whirls notes and coins about under a turning dial.
+## The leak's seven vents are floor safes with their lids blown open.
 func fill(field, zone: Node3D, rec: Dictionary) -> void:
 	super(field, zone, rec)
 	var r: float = field.ability.radius
 	var wait: float = field.ability.delay
 	var last := maxf(field.ability.duration, 0.4)
-	if rec.ground == "decompress":
-		_dial(zone, r * 0.62, 0.08, wait + last)
-		Works.orbit(zone, Works.note(), 16, r * 0.72, 0.9, 0.42, 0.5, wait + last, 0.35, wait)
-		Works.orbit(zone, Works.coin(), 14, r * 0.5, 0.65, 0.22, 0.7, wait + last, 0.3, wait)
-		Works.orbit(zone, Works.note(), 8, r * 0.36, 1.5, 0.36, 0.8, wait + last, 0.3, wait)
-		return
 	var spots := []
 	for i in 7:
 		var a := TAU * i / 7.0 + 0.3
