@@ -225,7 +225,7 @@ func _build_reader(parent: Control) -> void:
 	panel.name = "Reader"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var ps := DarkRelay.window_style()
-	ps.set_content_margin_all(0)
+	ps.set_content_margin_all(DarkRelay.FRAME)
 	panel.add_theme_stylebox_override("panel", ps)
 	parent.add_child(panel)
 	var col := VBoxContainer.new()
@@ -256,8 +256,8 @@ func _build_reader(parent: Control) -> void:
 	ident.anchor_bottom = 1.0
 	ident.anchor_right = 1.0
 	ident.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	ident.offset_left = DarkRelay.SP_6
-	ident.offset_right = -DarkRelay.SP_6
+	ident.offset_left = DarkRelay.SP_5
+	ident.offset_right = -DarkRelay.SP_5
 	ident.offset_bottom = -DarkRelay.SP_4
 	ident.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero.add_child(ident)
@@ -634,7 +634,7 @@ func _fill_faces() -> void:
 ## are left out), at most HERO_FACES.
 func _face_cap(count: int) -> int:
 	var hero := _splash.get_parent() as Control
-	var width := hero.size.x - 2.0 * DarkRelay.SP_6
+	var width := hero.size.x - 2.0 * DarkRelay.SP_5
 	var fits := int((width + FACE_GAP) / (FACE + FACE_GAP))
 	if count > fits:
 		fits -= 1  # the "+N" label

@@ -596,7 +596,7 @@ func _build_bots_page(col: VBoxContainer) -> void:
 func _build_timebar() -> void:
 	_timebar = PanelContainer.new()
 	_timebar.name = "PracticeTimeBar"
-	_timebar.add_theme_stylebox_override("panel", DarkRelay.window_style(DarkRelay.R_CTL))
+	_timebar.add_theme_stylebox_override("panel", DarkRelay.window_style())
 	add_child(_timebar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", DarkRelay.SP_1)

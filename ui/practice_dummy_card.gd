@@ -33,7 +33,7 @@ var _pending := -1.0
 
 func _ready() -> void:
 	name = "PracticeDummyCard"
-	add_theme_stylebox_override("panel", DarkRelay.window_style(DarkRelay.R_CTL))
+	add_theme_stylebox_override("panel", DarkRelay.window_style())
 	custom_minimum_size.x = WIDTH
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
