@@ -87,11 +87,10 @@ func _build() -> void:
 	add_child(dim)
 	_drawer = PanelContainer.new()
 	_drawer.mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := DarkRelay.window_style()
+	# A drawer on the window's edge: only its open side has the steel rail.
+	var style := DarkRelay.panel_style(DarkRelay.STEEL, 0, 0)
 	style.bg_color.a = 1.0
-	style.set_corner_radius_all(0)
-	style.set_border_width_all(0)
-	style.border_width_left = 1
+	style.border_width_left = 3
 	style.set_content_margin_all(DarkRelay.SP_4)
 	_drawer.add_theme_stylebox_override("panel", style)
 	add_child(_drawer)

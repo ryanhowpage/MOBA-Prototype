@@ -95,8 +95,8 @@ func _begin() -> void:
 	var quit := menu.find_child("QuitButton", true, false) as Button
 	_check(quit != null and quit.text == "Quit", "the menu has a Quit button")
 	if quit != null:
-		var box := quit.get_theme_stylebox("normal") as StyleBoxFlat
-		_check(box != null and box.bg_color.a > 0.5 and box.border_color.a > 0.5,
+		var box := quit.get_theme_stylebox("normal") as ShipBox
+		_check(box != null and box.part == &"button",
 			"Quit has the same filled, framed box as the other menu buttons")
 		_check(quit.pressed.get_connections().size() > 0, "pressing Quit is wired to quit the game")
 	_check(scene._veil.visible, "the 3D scene starts behind a dark veil while its first frames draw")
