@@ -255,7 +255,7 @@ func _purse(color: Color, tip: String) -> Label:
 
 
 ## True when the main menu's bar stays over the screen, which then starts
-## below it. The bar has the way back, the screen's name and the wallet.
+## below it. The bar has the way back and the screen's name.
 func under_bar() -> bool:
 	return offset_top > 0.0
 
@@ -279,7 +279,7 @@ func _fit() -> void:
 func _show_state() -> void:
 	var state := AccountProgress.current()
 	# The Creator's account needs neither Keys nor Credits.
-	_wallet.visible = not state.is_empty() and not state.get("no_level", false) and not under_bar()
+	_wallet.visible = not state.is_empty() and not state.get("no_level", false)
 	_credits.text = "%d Credits" % int(state.get("credits", 0))
 	for made: Control in _pages.values():
 		if made is AccountPage:

@@ -113,7 +113,7 @@ func _check_sizes(shop: ShopScreen) -> void:
 		for tab in ShopScreen.TABS.size():
 			shop.show_tab(tab)
 			await _settle()
-			var fits := _fits(shop.find_child("BackButton", true, false)) and _fits(shop._tab_buttons[2])
+			var fits := (shop.under_bar() or _fits(shop.find_child("BackButton", true, false))) and _fits(shop._tab_buttons[2])
 			if tab == ShopScreen.FEATURED:
 				var front: ShopFeaturedPage = shop.page(tab)
 				fits = fits and _fits(front._words) and _fits(front._act) and front._cards.all(_fits) and _fits(front.find_child("SeeHero", true, false))
@@ -127,7 +127,7 @@ func _check_sizes(shop: ShopScreen) -> void:
 	shop.show_tab(ShopScreen.FEATURED)
 	await _settle()
 	var page: ShopFeaturedPage = shop.page(ShopScreen.FEATURED)
-	_check(not shop.find_child("BackButton", true, false).visible and page._cards.all(_fits) and page._words.get_combined_minimum_size().y <= page._words.size.y + 1.0 and page.get_global_rect().position.y >= 72.0 and shop._margin.scale.x == 1.0, "Featured fits under the top bar")
+	_check(not shop.find_child("BackButton", true, false).visible and shop._wallet.visible and _fits(shop._wallet) and page._cards.all(_fits) and page._words.get_combined_minimum_size().y <= page._words.size.y + 1.0 and page.get_global_rect().position.y >= 72.0 and shop._margin.scale.x == 1.0, "Featured fits under the top bar")
 	shop.offset_top = 0.0
 	shop.show_tab(ShopScreen.SKINS)
 

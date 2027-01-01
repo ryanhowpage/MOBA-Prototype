@@ -382,7 +382,9 @@ func _run() -> void:
 		_check(screen.get_global_rect().is_equal_approx(win), "%s: the Collection fills the window (%s)" % [tag, screen.get_global_rect()])
 		br.show_wall()
 		await _wait(0.1)
-		var top := {"Back": back, "Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "Clear Filters": br._clear}
+		var top := {"Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "Clear Filters": br._clear}
+		if not screen.under_bar():
+			top["Back"] = back
 		_fits(tag + " wall", win, top.merged({"cards": br._grid_scroll, "drawer": br._drawer, "Open Full Page": br._to_page}))
 		_check((screen._tab_buttons + [back, br._to_page, br._open]).all(func(b: Button) -> bool: return b.custom_minimum_size.y >= 52.0 and b.get_theme_font_size("font_size") >= 18), "%s: the tabs and the drawer's buttons are as big as the main menu's" % tag)
 		var squeezed := []
@@ -409,7 +411,7 @@ func _run() -> void:
 	screen.offset_top = 72.0
 	await _wait(0.1)
 	_fits("under the top bar", Rect2(0, 72, SIZES[0].x, SIZES[0].y - 72), {"All Voyagers": br._to_wall, "name": br._name, "ability text": br._text_scroll, "skins": br._skin_scroll, "last tab": screen._tab_buttons[-1], "first tab": screen._tab_buttons[0]})
-	_check(not back.visible and not screen._title.visible and br._ident.get_combined_minimum_size().y <= br._ident.get_parent().size.y, "under the top bar: no Back or title, and the left side fits (%s in %s)" % [br._ident.get_combined_minimum_size(), br._ident.get_parent().size])
+	_check(not back.visible and not screen._title.visible and screen._wallet.visible and br._ident.get_combined_minimum_size().y <= br._ident.get_parent().size.y, "under the top bar: no Back or title, and the left side fits (%s in %s)" % [br._ident.get_combined_minimum_size(), br._ident.get_parent().size])
 	_check(screen._margin.scale.x == 1.0, "nothing shrinks under the top bar")
 	screen.offset_top = 0.0
 	var small_preview: float
