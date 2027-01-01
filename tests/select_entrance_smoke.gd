@@ -38,7 +38,7 @@ func _online() -> void:
 	lobby._on_draft(st)
 	_check(hero.entering() and hero.model().position.z < -1.5, "locked in, it starts from behind")
 	_play(hero, VoyagerHero.LAND + 0.1)
-	_check(hero.model().position.length() < 0.001 and hero.model().cast_key == "R" and hero._pulse.visible, "steps onto its mark and strikes its pose")
+	_check(hero.model().position.length() < 0.001 and _posing(hero.model()) and hero._pulse.visible, "steps onto its mark and strikes its pose")
 	lobby._on_draft(st)
 	_check(hero.entering(), "more news of the draft lets it finish")
 	_play(hero, VoyagerHero.POSE + 0.1)
@@ -67,6 +67,13 @@ func _online() -> void:
 	lobby.net.free()
 	lobby.queue_free()
 	await get_tree().process_frame
+
+
+## A pose of its own runs on entrance_t, a borrowed one is a cast.
+func _posing(m: ChampionModel) -> bool:
+	if m.acts_entrance:
+		return m.entrance_t < ChampionModel.ENTRANCE_TIME and m.entrance_w > 0.0
+	return m.cast_key == ChampionModel.ENTRANCE_KEYS.get(m.voyager_id, "R") and m.cast_pulse > 0.0
 
 
 func _select() -> ChampionSelect:
