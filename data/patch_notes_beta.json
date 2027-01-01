@@ -64,6 +64,8 @@
 			"Performance: The minimap, the top bar, ally portraits and the spectator's boards take much less work to draw, and look the same.",
 			"Performance: Online matches take a little less work from your computer to know what your team sees and which minions stand near you.",
 			"Performance: More ability effects, skins' own ones included, are prepared on the loading screen, and replays now prepare theirs too, so the first use of an ability in a fight no longer makes the picture stop for a moment.",
+			"Performance: Part of that preparation now happens while you are in the menus, so the first match after an update loads a little faster.",
+			"Performance: The spectator's team boards draw themselves again only when something on them changes.",
 			"Systems: The Spire against bots opens straight on your three Voyagers, without the normal Voyager select first.",
 			"Systems: Headings, captions, stat names, counts and short labels now use Title Case on every screen, for example Gold Even, 3 Of 10 Ready and Damage To Voyagers. Full sentences, like ability and item descriptions, stay as they were.",
 			"Systems: Titles, buttons and big numbers (damage, cooldowns, gold, the clock) now use Relay Gate, a font drawn for The Relay with corners cut like the Gate's posts. Tooltips and other long text keep the old font.",
