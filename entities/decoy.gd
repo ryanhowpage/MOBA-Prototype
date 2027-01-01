@@ -248,7 +248,9 @@ func _process(delta: float) -> void:
 		_model_last_pos = pos
 		if SkinKit.match_form(self):
 			_show_as_copy()
-		model.watch_hits(self, delta)
+		# A body UltImpact holds catches up after; the walk goes by real time.
+		var paced := model.paced(delta)
+		model.watch_hits(self, paced)
 		_twin_left -= delta
 		# It may stand for a moment first: online its first step comes late.
 		var twin := _twin() if _twin_left > 0.45 or (_twin_left > 0.0 and speed > MoveWeight.GOING) else null
@@ -258,7 +260,7 @@ func _process(delta: float) -> void:
 			model.weight.take_after(twin.model.weight, global_position, rotation.y)
 		else:
 			model.watch_walk(self, delta, not knocked and not is_stunned())
-		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
+		model.update_state(paced, speed, maxf(move_speed, 3.0), false, is_stunned())
 
 
 ## Breaking it: gone at once, with a shimmer, and no reward (no unit_died).

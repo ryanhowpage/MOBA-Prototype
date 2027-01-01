@@ -1294,6 +1294,10 @@ func _update_model(delta: float) -> void:
 			model.cast_key = ""
 			model.on_cast("dash")
 	_model_was_dashing = dashing
+	# A body UltImpact holds catches up after. Its walk (MoveWeight) goes by
+	# real time, because the unit itself never stops.
+	var real := delta
+	delta = model.paced(delta, winding or dashing)
 	if SkinKit.grow(self):
 		_xray_checked = false
 	if model.acts_recall:
@@ -1303,7 +1307,7 @@ func _update_model(delta: float) -> void:
 			model.melee_windup = windup_fraction / current_attack_speed() if puppet else _windup_left
 		model.melee_left = -1.0 if puppet else _windup_left
 	model.watch_hits(self, delta)
-	model.watch_walk(self, delta, walking and carry == null)
+	model.watch_walk(self, real, walking and carry == null)
 	model.update_state(delta, moving, 0.0, winding, is_stunned())
 
 

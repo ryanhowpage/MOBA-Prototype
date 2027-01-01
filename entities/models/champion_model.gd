@@ -616,6 +616,35 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		fx.update(delta)
 
 
+## Seconds the body still holds still (UltImpact), and the time it then makes up.
+var _freeze_left := 0.0
+var _freeze_owed := 0.0
+## How much faster than usual a body moves while it makes up held time.
+const FREEZE_CATCH_UP := 0.6
+
+
+## Holds the body in its pose for `seconds`. Only the picture: the unit goes on.
+func freeze(seconds: float) -> void:
+	_freeze_left = seconds
+
+
+## `delta` for update_state(): less while the body holds, then a little more
+## until it has caught up. `act` ends a hold at once (an attack, a dash).
+func paced(delta: float, act := false) -> float:
+	if _freeze_left <= 0.0 and _freeze_owed <= 0.0:
+		return delta
+	if act:
+		_freeze_left = 0.0
+		_freeze_owed = 0.0
+		return delta
+	var still := minf(delta, _freeze_left)
+	_freeze_left -= still
+	_freeze_owed += still
+	var back := minf(_freeze_owed, (delta - still) * FREEZE_CATCH_UP)
+	_freeze_owed -= back
+	return delta - still + back
+
+
 ## Mass Reboot is reversible. Save only the pivots it touches, after
 ## normal animation, so an interrupted rescue can also lead into real death.
 var _collapse_base: Dictionary = {}
@@ -736,6 +765,8 @@ func on_cast(kind: String) -> void:
 	cast_kind = kind
 	cast_len = float(HELD_CAST_LEN.get(kind, ULT_CAST_LEN if cast_key == "R" else CAST_LEN))
 	cast_pulse = 1.0
+	_freeze_left = 0.0
+	_freeze_owed = 0.0
 	if gun_shots != null:
 		gun_shots.cast(cast_key)
 
