@@ -34,6 +34,7 @@
 			"Minions: Minions now die the way you hit them. Heavy abilities throw them, fire burns them to ash and ice shatters them. Only the look changes. Turn it off with Minion Deaths under Settings > Video > Visual Effects.",
 			"Settings > Video has a new Run Speed Test button for matches. In about 40 seconds it tries the graphics settings one by one and shows whether your graphics card, your processor or a cap holds your FPS back. You can copy the result.",
 			"Settings > Video has a new Animated Splash Art box. Turn it off for still pictures. It starts turned off on computers without a separate graphics card.",
+			"Performance: Minions take less work from your processor in practice and bot matches. They walk, chase and fight exactly as before.",
 			"Accretor: Dense packs up to 6 debris pieces you carry into your plating: 12 / 14 / 16 / 18 Kinetic Resist and Energy Resist for 3 s, plus 5 more for each piece. Packed pieces are used up and their shield ends.",
 			"Accretor: Core Collapse drags in every debris piece within 8 m too. Each bursts on arrival for 25 / 40 / 55 (+1% max health) kinetic damage to enemies within 2 m of you, up to 6 pieces.",
 			"Accretor: Bedrock: each piece Dense packs gives 2 more Kinetic Resist and Energy Resist.",

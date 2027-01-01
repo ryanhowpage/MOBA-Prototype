@@ -213,6 +213,11 @@ func _druid_orders() -> bool:
 	return false
 
 func current_move_speed() -> float:
+	# Asked every frame for every minion: most have nothing that changes it.
+	var now := Game.match_time
+	if slow_time <= 0.0 and haste_time <= 0.0 and root_until <= now and druid_claim_owner == null and proximity_slows.is_empty() \
+			and druid_tended_until <= now and druid_focus_until <= now:
+		return move_speed * 1.3 if PrismKoiCamp.current_at(team, global_position) else move_speed
 	var speed := super.current_move_speed()
 	# Commandeered cannons walk at The Drone Druid's speed, still scaled by
 	# their own slows, roots and haste (super already returns 0 when rooted).
@@ -415,16 +420,29 @@ var _stopped: Array = []
 var _stopped_for := 0.0
 
 
+## Unit._process, less what a minion never needs: there are some 80 of them.
 func _process(delta: float) -> void:
+	var away := false
 	if Game.presentation:
 		# Its animators, stopped or started in this frame, miss it too.
 		_stopped_for += delta
-		if not Offstage.away(global_position) or not Offstage.in_match(self):
-			unpark()
+		away = Offstage.away(global_position)
+		if not away or not Offstage.in_match(self):
+			if not _parked.is_empty():
+				unpark()
 		elif _parked.is_empty():
 			_park()
 			_stopped_for = delta
-	super(delta)
+	if not puppet and not Game.game_over:
+		_settled = false
+		_simulate(delta)
+		if not _settled and alive and move_speed > 0.0 and not knocked:
+			_collide_with_units(delta)
+			_push_out_of_rocks()
+			if not Game.team_doors.is_empty():
+				TeamDoors.stop(self)
+	if Game.presentation and _apply_fog() and not away:
+		_update_bar()
 
 
 func _park() -> void:
@@ -660,6 +678,94 @@ static func _fill_native_crowd(walk) -> void:
 			_voyagers.append(u)
 			voyager_radii.append(u.radius)
 	walk.set_crowd(minions, minion_radii, _voyagers, voyager_radii)
+
+
+## False for the kinds built on this one, which may think or walk their own way
+## (SiegeWalker, AlliedHauler): their updates stay in GDScript.
+var _plain: bool = get_script().get_global_name() == &"Minion"
+## The C++ step has pushed it out of the crowd and the rocks this frame.
+var _settled := false
+## LaneKernel's answers.
+const STEP_SETTLED := 2
+const STEP_STOOD := 4
+const STEP_ROUTED := 8
+const STEP_NEAR := 16
+const STEP_WALKED := 32
+
+
+func _even_side() -> float:
+	return 1.0 if lane == null or (team == lane.team_a) != (lane_z > 0.0) else -1.0
+
+
+func _act(delta: float) -> void:
+	if not _quick_act(delta):
+		super(delta)
+
+
+## Most frames of most minions in one call to the C++ add-on: walking up the
+## lane with nobody to fight, or fighting the target it has. It does what
+## _think, _tick_combat, _collide_with_units and _push_out_of_rocks do, to the
+## last bit. False, with nothing changed, when this frame holds anything else:
+## a look for targets, a shot, a way round a wall or a tower, orders of The
+## Drone Druid. Then those functions run.
+func _quick_act(delta: float) -> bool:
+	var look_in := _retarget_time - delta
+	if look_in <= 0.0 or not _plain or lane == null or lane.native == null or druid_focus_until > 0.0 or druid_claim_owner != null \
+			or scatter_time > 0.0 or _route_point != null or not _blast_path.is_empty() or not Game.team_doors.is_empty():
+		return false
+	var walk = Game.walk_kernel()
+	if walk == null:
+		return false
+	# The first minion of a frame sorts the crowd, after its own step.
+	var crowd := _grid_native and _grid_frame == Engine.get_process_frames()
+	# Unit._route_aim.
+	var walls: bool = Game.walls != null
+	var age := _route_age + delta
+	var goal = _route_goal if walls else null
+	var regroup := maxf(0.0, _regroup_left - delta)
+	var did: int
+	if attack_target == null:
+		if _windup_left >= 0.0:
+			return false
+		did = lane.native.march(self, lane._from_a(team), lane_z, LANE_LOOKAHEAD, radius, current_move_speed() * delta, _even_side(),
+				goal, age >= ROUTE_RECHECK, crowd, delta, walk)
+		if did == 0:
+			return false
+		_chase_from = null
+		move_target = lane.native.goal()
+	else:
+		var foe = attack_target
+		if not is_instance_valid(foe) or not foe.alive or not foe.targetable or not Game.can_see(team, foe):
+			return false
+		var winding := _windup_left >= 0.0
+		if winding and _windup_left - delta <= 0.0:
+			return false
+		var from := global_position
+		did = lane.native.fight(self, foe, attack_range + attack_reach_bonus() + radius + foe.radius,
+				-1.0 if foe.is_structure else lane.width * 0.5 + leash_margin, -1.0 if regroup > 0.0 else chase_limit,
+				from if _chase_from == null else _chase_from, winding, radius, current_move_speed() * delta, _even_side(),
+				goal, age >= ROUTE_RECHECK, crowd, delta, walk)
+		if did == 0:
+			return false
+		if _chase_from == null:
+			_chase_from = from
+		if winding:
+			_windup_left -= delta
+		elif did & STEP_NEAR and _attack_cooldown <= 0.0 and attack_ready(foe):
+			var period := 1.0 / current_attack_speed()
+			_windup_left = period * windup_fraction
+			_attack_cooldown = period
+	if did & STEP_ROUTED:
+		_route_age = 0.0
+		_route_goal = lane.native.routed_to()
+	elif walls and did & STEP_WALKED:
+		_route_age = age
+	if did & STEP_WALKED and did & STEP_STOOD == 0:
+		_bypass_version = -1
+	_retarget_time = look_in
+	_regroup_left = regroup
+	_settled = did & STEP_SETTLED != 0
+	return true
 
 
 func _think(delta: float) -> void:
