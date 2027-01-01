@@ -50,6 +50,7 @@ var _squat := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	_body = pivot(Vector3(0, 0.58, 0))
@@ -343,3 +344,20 @@ func _death_extra(d: float) -> void:
 	_body.position.x = -0.66 * topple
 	_body.position.y = (0.58 - sink) * cos(angle) + 0.707 * sin(angle) + 0.035 * bounce
 	_fade_glow(1.0 - sag)
+
+
+## Sweep the horizon, then peer around the raised blade with a curious head tilt.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var scan := smoothstep(0.12, 0.46, t)
+	var lock_on := smoothstep(0.39, 0.64, t)
+	var settle := smoothstep(0.59, 0.81, t)
+	var tick := sin((t - 0.58) * 8.0)
+	_mast.rotation.x += (0.29 - 0.39 * scan + 0.24 * lock_on) * w
+	_mast.rotation.z += (0.18 - 0.59 * scan + 0.095 * settle) * w
+	head.rotation.y = lerpf(head.rotation.y, -0.93 + 1.58 * scan - 0.54 * lock_on, w)
+	head.rotation.z += (0.15 * scan - 0.32 * lock_on + 0.04 * tick) * w
+	_blade.rotation.x += (0.23 - 0.91 * scan + 0.21 * settle) * w
+	_panel.rotation.x += (0.38 * lock_on - 0.13 * settle) * w
+	_dish.rotation.y -= 0.87 * scan * w
+	_antenna.rotation.z += (0.36 * lock_on - 0.46 * settle + 0.04 * tick) * w
