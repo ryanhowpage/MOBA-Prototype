@@ -102,6 +102,14 @@ func _voyager_signs() -> void:
 	foe.visible = true
 	signs._process(0.02)
 	_check(signs._on.is_empty() or not signs._on.has("stun"), "until the fog lifts")
+	foe.visible = false
+	signs._process(0.02)
+	foe.stun_time = 60.0
+	signs._process(0.02)
+	foe.visible = true
+	StatusFx.look_again()
+	_check(signs._on.has("stun"), "and a camera that jumps to it after its turn finds the signs it has now")
+	foe.stun_time = 0.0
 	foe.puppet = false
 
 
