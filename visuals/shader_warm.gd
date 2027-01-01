@@ -25,6 +25,8 @@ const _FULL := _SOLID | _UV
 const _BOTH := _FULL | Mesh.ARRAY_FORMAT_TEX_UV2
 const _BODY := _SOLID | _COLOR | Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS
 const _BEAST := _SOLID | _COLOR | Mesh.ARRAY_FORMAT_TEX_UV2
+## A sculpted body as a match wears it (VoyagerFinish.wear).
+const _WORN := _BODY | _UV
 const _MODEL := _V | _UV | Mesh.ARRAY_FORMAT_TEX_UV2
 ## Added to a row's vertex data: the mesh is a triangle strip.
 const STRIP := 1 << 40
@@ -43,6 +45,7 @@ const SHARED := {
 	"fx_stroke": [_V | _UV], "fx_swarm": [_SOLID | _COLOR], "fx_swing": [_V | _UV, _V | _UV | STRIP], "fx_tide": [_V | _UV],
 	"fx_toss": [_FULL, _SOLID, _SOLID | _COLOR], "fx_tower_cracks": [_SOLID | _COLOR],
 	"fx_veil": [_V], "fx_wave": [_FULL],
+	"status_body": [_WORN, _BODY],
 	"model_fx_arc": [_MODEL], "model_fx_blade": [_MODEL], "model_fx_flame": [_MODEL], "model_fx_gas": [_MODEL],
 	"model_fx_jet": [_MODEL], "model_fx_mote": [_MODEL], "model_fx_orb": [_MODEL],
 }
