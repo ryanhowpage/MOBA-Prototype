@@ -159,3 +159,19 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 func _howdah(root: Node3D, r: float, tall: float, life: float) -> void:
 	var sides := 7 if r < 2.0 else 12
 	RiseFx.up(root, RiseFx.plate(), CLOTH, TRIM, RiseFx.ring(sides, r, Vector3(0.95, tall, 0.95), -0.2, 0.0, 0.05), life, 0.45, 0.80)
+
+
+## A camel load instead of a crate: a square of carpets with jars roped on top.
+func crate_model() -> Node3D:
+	var out := Node3D.new()
+	for i in 4:
+		var turn := Basis(Vector3.UP, PI * 0.5 * (i / 2)) * Basis.from_scale(Vector3(0.92, 0.92, 0.92))
+		_piece(out, Desert.roll(), Transform3D(turn, turn * Vector3(0, 0, 0.24 if i % 2 == 0 else -0.24) + Vector3(0, 0.2 + 0.32 * (i / 2), 0)))
+	for i in 3:
+		var a := TAU * i / 3.0
+		_piece(out, Desert.jar(), Transform3D(Basis.from_scale(Vector3.ONE * 0.42), Vector3(sin(a) * 0.24, 0.78, cos(a) * 0.24)))
+	return out
+
+
+func _piece(on: Node3D, mesh: Mesh, at: Transform3D) -> void:
+	AbilityFx._mesh(on, mesh, PropFx._mat(SHINE), Vector3.ZERO, Vector3.ZERO).transform = at

@@ -371,7 +371,7 @@ func follow_results(net: DedicatedServer) -> void:
 	_replaying = net.replaying
 	if _replaying:
 		return
-	next_draft_in = net.results_time
+	next_draft_in = net.results_left()
 	net.lobby_received.connect(_sync_results)
 
 

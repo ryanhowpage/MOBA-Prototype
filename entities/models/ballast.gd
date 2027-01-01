@@ -3,11 +3,10 @@ extends ChampionModel
 ## strapped to its back, towering over its small head. Olive load lights run
 ## along the container's edges and flash on a cast; attacks are a heavy
 ## right-hand shove. Idle: he hitches the load higher with a shrug. Each spell
-## has its own hand-made pose, all built round the container: a head-down
-## sled-push drive (Q Heave); one hand hauling it up high, the other fist on his chest (W
-## Ballast Plating); bowing to shrug it off onto the deck behind him (E Dead
-## Weight); and heaving it overhead, hurling it ahead and charging after it
-## (R Jettison). On death the container slides off and tips over.
+## has its own hand-made pose, all built round the container: heaving it
+## overhead and hurling it ahead (Q Heave); one hand hauling it up high, the
+## other fist on his chest (W Ballast Plating, R Jettison); and bowing to shrug
+## it off onto the deck behind him (E Dead Weight). On death the container slides off and tips over.
 
 var _crate: Node3D
 var _load_mat: StandardMaterial3D
@@ -67,6 +66,10 @@ func _build() -> void:
 	_straps = pivot(Vector3(0.0, -0.34, -0.33), _crate)
 
 
+# Time of the last dash sample, for the short coast after a variable-length haul.
+var _last_haul := -INF
+
+
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation.x += -windup_blend * 0.5 - attack_kick * 1.3
@@ -107,6 +110,8 @@ func _pose(_delta: float) -> void:
 		_load_swing(recoil)
 	if cast_pulse > 0.0:
 		lights = _cast_pose()
+	if time > 0.0 and not dying:
+		_cargo_actions()
 	_load_mat.emission_energy_multiplier = lights
 
 
@@ -133,21 +138,6 @@ func _cast_pose() -> float:
 	var t := cast_t()
 	var w := cast_env()
 	match cast_key:
-		"Q":
-			# Heave: drives off head-down in a long stride, both fists low
-			# and forward like a sled push, the container pitching forward.
-			var go := ease01(t / 0.18)
-			var kick := sin(PI * ease01((t - 0.16) / 0.51))
-			torso.rotation.x += (0.61 - 0.14 * kick) * go * w
-			hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, go * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.65, go * w)
-			_arm(arm_l, Vector3(-1.0, 0.0, -0.2), go * w)
-			_arm(arm_r, Vector3(-1.0, 0.0, 0.2), go * w)
-			head.rotation.x -= 0.45 * go * w
-			_crate.rotation.x += (0.26 - 0.14 * kick) * go * w
-			_crate.position.z += 0.1 * go * w
-			return 1.0 + 3.0 * go * w
 		"W":
 			# Ballast Plating: the left hand reaches back over the shoulder
 			# and hauls the container up high behind his head while the right
@@ -185,32 +175,80 @@ func _cast_pose() -> float:
 			var deck := Transform3D(Basis(Vector3.RIGHT, -0.09 * thud), Vector3(0.0, 0.65 + 0.08 * thud, -0.96))
 			_crate.transform = _crate.transform.interpolate_with(frame.affine_inverse() * deck, drop * w)
 			return 1.0 + 4.0 * thud * w + drop * w
+		"Q":
+			# The kit supplies the flying crate. Sling it off the right
+			# shoulder and let the strapped load lag behind the turn.
+			if time > 0.0:
+				var load_up := sin(PI * ease01(t / 0.19))
+				var send := ease01((t - 0.065) / 0.135) * w
+				var follow := sin(PI * ease01((t - 0.2) / 0.61))
+				var lift := ease01(t / 0.095) * w
+				torso.rotation.y += -0.34 * load_up + 0.52 * send
+				torso.rotation.x += -0.14 * load_up + 0.32 * send + 0.12 * follow
+				head.rotation.y += 0.23 * load_up - 0.4 * send
+				head.rotation.x -= 0.24 * send
+				_arm(arm_r, Vector3(-1.94 - 0.87 * load_up + 0.72 * follow, 0.0, -0.22 + 0.42 * follow), lift)
+				_arm(arm_l, Vector3(-1.38 + 1.8 * send, 0.0, 0.68), lift)
+				_crate.rotation.y -= 0.16 * send
+				_crate.position.y += 0.095 * load_up - 0.05 * follow
+				return 1.0 + 6.0 * lift
 		"R":
-			# Jettison: heaves the whole container up over his head and
-			# hurls it out ahead, then charges after it head-down.
-			var heave := ease01(t / 0.1)
-			var hurl := ease01((t - 0.095) / 0.105)
-			var charge := ease01((t - 0.19) / 0.18)
-			var sweep := ease01(t / 0.1) * w
-			_arm(arm_l, Vector3(lerpf(lerpf(-0.6, -3.0, heave), -1.6, hurl), 0.0, 0.25), sweep)
-			_arm(arm_r, Vector3(lerpf(lerpf(-0.6, -3.0, heave), -1.6, hurl), 0.0, -0.25), sweep)
-			torso.rotation.x += (-0.25 * heave * (1.0 - hurl) + 0.3 * hurl + 0.25 * charge) * w
-			hips.position.y -= (0.05 * hurl * w) * (1.0 - move_blend)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, charge * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, charge * w)
-			head.rotation.x -= 0.3 * charge * w
-			var over := CRATE_AT.lerp(Vector3(0.0, 1.65, 0.0), heave)
-			# The throw target is set against the torso's forward pitch, so the
-			# container flies level out ahead instead of dipping into the floor.
-			var ahead := Basis(Vector3.RIGHT, -torso.rotation.x) * Vector3(0.0, 0.82, 1.97 + 0.34 * charge)
-			# Follow the same high arc home so the box clears the cab on recovery.
-			var flight := hurl * ease01(w / 0.59)
-			var stow := ease01((w - 0.02) / 0.57)
-			_crate.position = CRATE_AT.lerp(over, stow).lerp(ahead, flight)
-			_crate.position.y += 0.39 * sin(PI * flight)
-			_crate.rotation.x = lerpf(_crate.rotation.x, -1.2 * heave, stow) - 1.6 * flight
-			return 1.0 + 6.0 * sweep
+			if time > 0.0:
+				# Hammer the left gauntlet's release. The hands break
+				# apart and the whole frame braces through the fuse.
+				var cock := sin(PI * ease01(t / 0.19))
+				var strike := ease01(t / 0.17) * ease01((0.37 - t) / 0.16)
+				var open := ease01((t - 0.21) / 0.2) * ease01((0.86 - t) / 0.39)
+				var clamp_down := sin(PI * ease01((t - 0.09) / 0.29))
+				torso.rotation.x += -0.15 * cock + 0.42 * clamp_down - 0.23 * open
+				torso.rotation.y += -0.29 * cock + 0.26 * strike
+				head.rotation.x += 0.22 * strike - 0.12 * open
+				_arm(arm_l, Vector3(-1.46, 0.0, -0.73), ease01(t / 0.09) * ease01((0.37 - t) / 0.16))
+				_arm(arm_r, Vector3(-2.48, 0.0, -0.34), cock)
+				_arm(arm_r, Vector3(-1.85, 0.0, 0.73), strike)
+				_arm(arm_l, Vector3(-1.94, 0.0, 1.14), open)
+				_arm(arm_r, Vector3(-1.94, 0.0, -1.14), open)
+				_crate.position.y += 0.17 * open - 0.08 * clamp_down
+				_straps.rotation.x += 0.58 * open
+				return 1.0 + 6.0 * maxf(open, strike)
 	return 1.0
+
+
+func _cargo_actions() -> void:
+	if act == "haul":
+		var live := kit is VoyagerKit and is_instance_valid(kit.c)
+		if (kit.c.dashing if live else act_t < 0.32):
+			_last_haul = time
+		var grip := ease01(act_t / 0.065) * ease01(1.0 - (time - _last_haul) / 0.13)
+		var pull := ease01((act_t - 0.055) / 0.18)
+		torso.rotation.x += (0.68 - 0.21 * pull) * grip
+		torso.rotation.y += (0.23 - 0.49 * pull) * grip
+		head.rotation.x -= 0.41 * grip
+		_arm(arm_l, Vector3(-2.12 + 1.84 * pull, 0.0, 0.24), grip)
+		_arm(arm_r, Vector3(-1.93 + 0.74 * pull, 0.0, -0.17), grip)
+		_hook.rotation.x += 0.76 * grip
+		_straps.rotation.x += 0.57 * grip
+	elif act == "pickup" and act_t < 0.32:
+		# Fold at the waist, scoop low at the left boot, tuck to the chest.
+		var bend := ease01(act_t / 0.105) * ease01((0.25 - act_t) / 0.13)
+		var scoop := ease01(act_t / 0.09) * ease01((0.32 - act_t) / 0.105)
+		var tuck := ease01((act_t - 0.105) / 0.115)
+		torso.rotation.x += 1.21 * bend - 0.13 * tuck * scoop
+		torso.rotation.z += 0.21 * bend
+		head.rotation.x -= 0.33 * bend
+		_arm(arm_l, Vector3(-1.24 - 0.4 * tuck, 0.0, -0.47 * tuck), scoop)
+		_arm(arm_r, Vector3(0.31 - 1.56 * tuck, 0.0, -0.73 + 1.14 * tuck), scoop)
+		_crate.rotation.x -= 0.24 * bend
+		_ledger.rotation.x += 0.51 * scoop
+	elif act_t < 0.24 and (act == "q_land" or act == "r_land" or act == "r_more"):
+		var shock := sin(PI * ease01(act_t / 0.24))
+		if act == "q_land":
+			_hook.rotation.x -= 0.28 * shock
+		else:
+			torso.rotation.x += 0.24 * shock
+			_crate.position.y += 0.09 * shock
+			_straps.rotation.x -= 0.54 * shock
+
 
 
 ## Death: the straps give and the container slides off his back and tips

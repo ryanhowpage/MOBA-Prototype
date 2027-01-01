@@ -125,47 +125,31 @@ func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
 		_curls(root, 7, r * 0.75, r * 0.5, r * 0.32, 0.8, 0.1)
 
 
-## Pressure Leak and Decompression: gold cloud pours out as long as the field
+## Pressure Leak: gold cloud pours out as long as the field
 ## lasts, and in later forms the dragons look on over its back edge.
-func fill(field, zone: Node3D, rec: Dictionary) -> void:
+func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 	var r: float = field.ability.radius
 	var wait: float = field.ability.delay
 	var last := maxf(field.ability.duration, 0.4)
 	var f := _form(field)
-	var big: bool = rec.ground == "decompress"
 	var vents := []
-	var n := 13 if big else 7
+	var n := 7
 	for i in n:
 		var a := TAU * i / n + 0.3
 		var out := Vector3(sin(a), 0, cos(a))
 		var near := maxf(out.z, 0.0)
 		var along := Vector3(out.z, 0, -out.x)
-		vents.append([out * r * (0.78 if i % 2 == 0 else 0.45) + Vector3(0, 0.12, 0), along * (1.3 if big else 0.6) + Vector3.UP * (0.9 - 0.6 * near), 0.75 if big else 0.6, wait + 0.05 * RiseFx.odd(i)])
+		vents.append([out * r * (0.78 if i % 2 == 0 else 0.45) + Vector3(0, 0.12, 0), along * 0.6 + Vector3.UP * (0.9 - 0.6 * near), 0.6, wait + 0.05 * RiseFx.odd(i)])
 	VentFx.open(zone, CLOUD[0], CLOUD[1], vents, last, 0.42, 8, {"drag": 2.2})
 	var curls := []
-	var m := (10 if big else 5) + 2 * f
+	var m := 5 + 2 * f
 	for i in m:
 		var a := TAU * (i + 0.5) / m
-		var size := (0.62 if big else 0.5) * (0.8 + 0.5 * RiseFx.odd(i * 5))
+		var size := 0.5 * (0.8 + 0.5 * RiseFx.odd(i * 5))
 		var near := maxf(cos(a), 0.0)
 		curls.append([Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis.from_scale(Vector3(size * (1.0 if sin(a) > 0.0 else -1.0), size, size)), Vector3(sin(a) * r * 0.80, 0.45 - 0.2 * near, cos(a) * r * 0.80)), wait + 0.05 * i, 0.10])
 	StrandFx.up(zone, Myths.curl(), GOLD, curls, last, {"wriggle": 0.02})
-	if big:
-		# The gate itself stands open at the back of it, a leaf to each side.
-		var leaves := []
-		for s: float in [1.0, -1.0]:
-			for k in 2:
-				var a := PI - s * (0.36 + 0.40 * k)
-				leaves.append([Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(r * 0.34, r * 0.40, r * 0.34)), Vector3(sin(a), 0, cos(a)) * r * 0.88), wait + 0.06 * k])
-		_doors(zone, leaves, last)
-		if f > 1:
-			_dragons(zone, r * 0.80, r * 0.36, last, -0.45)
-		var wind := []
-		for i in 4 + f:
-			var u := 0.45 + 0.5 * RiseFx.odd(i * 5 + 1)
-			wind.append([Transform3D(Basis(Vector3.UP, TAU * i / (4 + f)) * Basis.from_scale(Vector3(r * u, 1, r * u)), Vector3(0, 0.3 + 0.9 * RiseFx.odd(i * 3), 0)), wait + 0.06 * i, 0.18 + 0.1 * RiseFx.odd(i)])
-		StrandFx.up(zone, StrandFx.arc(1.7), GOLD, wind, last, {"spin": 3.2, "wisp": 0.6, "strength": 0.7})
-	elif f > 1:
+	if f > 1:
 		_dragons(zone, r * 0.72, r * 0.34, last, -0.5)
 
 
@@ -222,3 +206,10 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_steam(root, PuffFx.ring(9, 0.3 * sc, 0.9, 0.9, 0.7, 1.58), 1.0, 0.45)
 	TossFx.fling(root, TossFx.shard(), LACQUER, BRIGHT, 14, Vector3(0, 0.3, 0), {"size": 0.24, "out": 2.0, "up": 2.4, "heat": 0.2, "delay": 1.60})
 	return true
+
+
+## The door he becomes is the gate itself, its two dragons on the wings.
+func wide_door(z) -> DoorLook:
+	var out := super(z)
+	_dragons(out, z.radius * 0.72, 1.0, maxf(z.left, 0.3), 0.06)
+	return out

@@ -191,6 +191,8 @@ func _key_of(e) -> String:
 	if e is AbilityData:
 		if e.brood_slot > 0:
 			return e.key + str(e.brood_slot)
+		if e.form_label != "":
+			return "%s %s" % [e.form_label, e.key]
 		for base in _data.abilities:
 			if base != null and base.form_variant == e:
 				return "Jarvis " + e.key if e.kind in SharkbiteKit.KINDS else "C" + e.key

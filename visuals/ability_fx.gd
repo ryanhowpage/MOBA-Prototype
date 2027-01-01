@@ -207,7 +207,8 @@ static func rim_for(a) -> Array:
 		if a.stun_duration > 0.0 or a.silence_duration > 0.0 or a.pull_distance > 0.0 or a.knockback > 0.0 \
 				or a.leash_stun > 0.0 or a.exit_pulse_stun > 0.0:
 			return [STUN_EDGE, 1]
-		if a.slow_pct > 0.0:
+		# Rime's ice does no damage: its steps of cold slow and then freeze.
+		if a.slow_pct > 0.0 or a.num("cold_every") > 0.0:
 			return [SLOW_EDGE, 2]
 		if a.ally_heal_max_hp_pct > 0.0 and a.damage <= 0.0 and a.ad_ratio <= 0.0 and a.ap_ratio <= 0.0:
 			return [HEAL_EDGE, 3]
@@ -477,6 +478,22 @@ static func caught(ev: Dictionary) -> void:
 	var kit := FxKit.for_rec(rec)
 	if kit != null and _ok(u) and _ok(ev.get("src")) and viewer_sees(u) and viewer_sees(ev.src):
 		kit.caught(rec, u, ev.src)
+
+
+## A kit's own moment (VoyagerKit.moment): FxKit.moment draws it where it
+## happened, in the look of the skin its Voyager wears.
+static func kit_moment(ev: Dictionary) -> void:
+	var rec := FxCatalog.recipe(ev.get("st", ""), "", _from(ev))
+	if str(ev.get("pe", "")) in FloorMarks.BLOWS:
+		var whose: int = ev.tm if ev.has("tm") else ev.src.team if _ok(ev.get("src")) else Game.TEAM_NEUTRAL
+		FloorMarks.zone(rec, whose, Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
+	var kit := FxKit.script_for(rec)
+	if kit != null:
+		var root := spawn_root(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), kit.moment_life(str(ev.get("pe", ""))))
+		var tgt = ev.get("tgt")
+		if root != null:
+			kit.moment(str(ev.get("pe", "")), ev, ev.get("src"), tgt if _ok(tgt) and viewer_sees(tgt) else null, root, rec)
+	SkinKit.painting = null
 
 
 ## Kinetic shape language: a spray of thin white-hot spark streaks, each
@@ -1340,6 +1357,7 @@ static func dress_area(area) -> void:
 static func area_land(area) -> void:
 	if not area.show_all and not Game.viewer_sees_landing(area.team, area.global_position):
 		return
+	FloorMarks.zone(FxCatalog.recipe(area.fx_style, "area", area), area.team, area.global_position, area.radius, area.show_all)
 	match area.fx_style:
 		"summit:Q":
 			summit_rockfall_land(area)
@@ -3118,6 +3136,7 @@ class FieldGlow extends Node3D:
 	var field: Node
 	var mat: ShaderMaterial
 	var motes: CPUParticles3D
+	var _marked := false
 
 	func _process(_delta: float) -> void:
 		if mat == null or field == null or not is_instance_valid(field) or field.ability == null:
@@ -3131,6 +3150,10 @@ class FieldGlow extends Node3D:
 		var left: float = d + field.ability.duration - t
 		if left < 0.4:
 			mat.set_shader_parameter("fade", clampf(left / 0.4, 0.0, 1.0))
+			if not _marked:
+				# What it did to the floor shows as it goes.
+				_marked = true
+				FloorMarks.zone(FxCatalog.recipe(field.fx_style, "field", field), field.team, field.global_position, field.ability.radius)
 		if motes != null and on and not motes.emitting and left > 0.3:
 			motes.emitting = true
 

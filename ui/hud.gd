@@ -45,6 +45,9 @@ var _combo_flashes := {}
 ## Combo hits seen so far per bond name, to call out new ones.
 var _bond_fires := {}
 var _post_game: PostGameScreen
+## The match ending while it plays, and the last notice that came meanwhile.
+var _ending: MatchEnding
+var _ending_notice := []
 var _surrender_notice := []
 var _objective_status := Label.new()
 ## Seconds the G prompt shows after your team stores a Signal Cell.
@@ -1306,6 +1309,9 @@ func _process(_delta: float) -> void:
 		# A beacon can go down almost anywhere: say so only for a while.
 		if cell_use != "" and (action.action != "plant" or Game.match_time < _signal_hint_until):
 			status = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
+		var zone := KitZone.usable_by(champ) if not KitZone.active.is_empty() else null
+		if zone != null:
+			status = "[%s]  %s" % [Keybinds.labels("interact"), zone.use_text(champ)]
 	_objective_status.text = status
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
@@ -1511,6 +1517,8 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 		return
 	if is_instance_valid(_post_game):
 		_post_game.show_notice(text, col)
+	elif _ending != null:
+		_ending_notice = [text, col]
 	elif text.ends_with(" team surrendered."):
 		# The deciding notice precedes match_ended. Do not carry a much
 		# earlier elimination through to the results of a three-team game.
@@ -1520,6 +1528,9 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Nothing opens unseen behind the match ending.
+	if MatchEnding.playing != null:
+		return
 	if Keybinds.pressed(event, "toggle_controls"):
 		toggle_controls()
 		get_viewport().set_input_as_handled()
@@ -1718,7 +1729,23 @@ func _on_match_ended(winner_team: int) -> void:
 	_help_box.hide()
 	if champ != null and is_instance_valid(champ) and Game.practice == null and not lesson_match:
 		FirstMatches.finish(champ.data.resource_path.get_file().get_basename())
-	_show_post_game(winner_team)
+	_ending = MatchEnding.begin(get_tree(), winner_team)
+	if _ending == null:
+		_show_post_game(winner_team)
+		return
+	# The fall of the base and the winners first, then the results.
+	if not _surrender_notice.is_empty() and Time.get_ticks_msec() - _surrender_notice[2] < 3000:
+		_ending_notice = _surrender_notice
+	hide()
+	_ending.finished.connect(func(_results: bool) -> void:
+		_ending = null
+		_show_post_game(winner_team)
+		# A frame later, when the panels under the results are put away.
+		# The Top Plays, which may start right away, keep the HUD hidden.
+		if _post_game.plays == null or _post_game.plays.clips == null:
+			get_tree().process_frame.connect(show, CONNECT_ONE_SHOT)
+		if not _ending_notice.is_empty():
+			_post_game.show_notice(_ending_notice[0], _ending_notice[1]))
 
 
 ## Once the screen is in the tree: the account XP the match paid.
