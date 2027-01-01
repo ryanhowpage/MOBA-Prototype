@@ -36,6 +36,14 @@ const SETTLE_S := 0.7
 ## at most SETTLE_MAX_S.
 const QUIET_S := 0.4
 const SETTLE_MAX_S := 5.0
+## On a very slow computer: at least this many frames measured, and waited for
+## (the graphics card's times arrive a few frames late), up to SLOW_MAX_S.
+const MIN_FRAMES := 12
+const MIN_WAIT_FRAMES := 5
+const SLOW_MAX_S := 8.0
+## Where the box sits under the score bar, and how wide the result is.
+const TOP := 110.0
+const REPORT_WIDTH := 820.0
 ## The values put back afterwards: Display's variables and their setters.
 const KEPT := {"fps_cap": "set_fps_cap", "vsync": "set_vsync", "render_scale": "set_render_scale", "antialiasing": "set_antialiasing",
 	"shadow_quality": "set_shadow_quality", "post_quality": "set_post_quality", "map_detail": "set_map_detail",
@@ -133,16 +141,18 @@ func _settle() -> bool:
 	var t0 := Time.get_ticks_msec()
 	var compiles := FrameLog._pipeline_compiles()
 	var quiet := t0
+	var frames := 0
 	while true:
 		await get_tree().process_frame
 		if not _still_there():
 			return false
+		frames += 1
 		var now := Time.get_ticks_msec()
 		var made := FrameLog._pipeline_compiles()
 		if made != compiles:
 			compiles = made
 			quiet = now
-		if now - t0 >= settle_s * 1000.0 and (now - quiet >= minf(QUIET_S, settle_s) * 1000.0 or now - t0 >= SETTLE_MAX_S * 1000.0):
+		if frames >= MIN_WAIT_FRAMES and now - t0 >= settle_s * 1000.0 and (now - quiet >= minf(QUIET_S, settle_s) * 1000.0 or now - t0 >= SETTLE_MAX_S * 1000.0):
 			return true
 	return false
 
@@ -152,7 +162,8 @@ func _measure(step: Array) -> bool:
 	_last = 0
 	_on = true
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < measure_s * 1000.0:
+	while Time.get_ticks_msec() - t0 < measure_s * 1000.0 \
+			or _frames.frame.size() < MIN_FRAMES and Time.get_ticks_msec() - t0 < SLOW_MAX_S * 1000.0:
 		await get_tree().process_frame
 		if not _still_there():
 			return false
@@ -316,10 +327,11 @@ func _about(check_ms: float) -> PackedStringArray:
 ## The video settings in one line, also for the frame log.
 static func settings_line() -> String:
 	var size := DisplayServer.window_get_size()
+	var hz := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
 	var off := Display.EFFECTS.filter(func(row: Array) -> bool: return not Display.effect(row[0])).size()
-	return "%dx%d %s, screen %.0f Hz, V-Sync %s, cap %s, render scale %d%%, antialiasing %s, shadows %s, post %s, map detail %s, atmosphere %s, ability light %s, %d of %d effects off" % [
+	return "%dx%d %s, screen %s, V-Sync %s, cap %s, render scale %d%%, antialiasing %s, shadows %s, post %s, map detail %s, atmosphere %s, ability light %s, %d of %d effects off" % [
 		size.x, size.y, Display.MODE_NAMES[Display.mode].to_lower(),
-		DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0,
+		"%.0f Hz" % hz if hz > 0.0 else "rate unknown",
 		_on_off(Display.vsync), "none" if Display.fps_cap == 0 else str(Display.fps_cap), Display.render_scale,
 		str(Display.AA_NAMES[Display.antialiasing]).get_slice(" ", 0), Display.SHADOW_NAMES[Display.shadow_quality],
 		Display.POST_NAMES[Display.post_quality], _on_off(Display.map_detail), _on_off(Display.map_atmosphere),
@@ -384,23 +396,31 @@ static func limit(measured: Array) -> String:
 func _build() -> void:
 	_panel = PanelContainer.new()
 	_panel.theme = DarkRelay.ui_theme()
+	var box := DarkRelay.panel_style(DarkRelay.UI_LINE, 2, 10)
+	box.set_content_margin_all(12)
+	_panel.add_theme_stylebox_override("panel", box)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.offset_top = 110
+	_panel.offset_top = TOP
 	add_child(_panel)
+	_label = DarkRelay.label("Speed Test", DarkRelay.FS_BODY)
+	_panel.add_child(_label)
+
+
+## The verdict and the buttons on top, the whole text under them (it scrolls
+## in a small window).
+func _show_report() -> void:
+	_label.queue_free()
+	var view := _panel.get_viewport_rect().size
 	var col := VBoxContainer.new()
-	col.name = "Column"
 	col.add_theme_constant_override("separation", 8)
 	_panel.add_child(col)
-	_label = DarkRelay.label("Speed Test", DarkRelay.FS_BODY)
-	col.add_child(_label)
-
-
-func _show_report() -> void:
-	_label.text = report
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	_panel.get_node("Column").add_child(row)
+	col.add_child(row)
+	var verdict := DarkRelay.label(report.get_slice("\n", report.get_slice_count("\n") - 1), DarkRelay.FS_BODY)
+	verdict.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(verdict)
 	var copy := Button.new()
 	copy.name = "Copy"
 	copy.text = "Copy Result"
@@ -413,3 +433,13 @@ func _show_report() -> void:
 	close.text = "Close"
 	close.pressed.connect(queue_free)
 	row.add_child(close)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	var text := DarkRelay.label(report, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size.x = minf(REPORT_WIDTH, view.x - 64.0)
+	scroll.add_child(text)
+	# About as many lines as the text has, plus the long settings line's wraps.
+	var lines := report.get_slice_count("\n") + 3
+	scroll.custom_minimum_size.y = minf(lines * (DarkRelay.FS_SMALL * 1.5), view.y - TOP * 2.0 - 60.0)
