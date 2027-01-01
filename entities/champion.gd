@@ -1277,7 +1277,8 @@ func _update_model(delta: float) -> void:
 	if not _model_primed or moving > 30.0:
 		moving = 0.0
 	_model_primed = true
-	if dashing or knocked or is_stunned() or in_stasis() or is_recalling() or jump_time > 0.0 or not alive:
+	var walking := not (dashing or knocked or is_stunned() or in_stasis() or is_recalling() or jump_time > 0.0 or not alive)
+	if not walking:
 		moving = 0.0
 	var pose := VoyagerKit.pose_for(self)
 	model.kit = kit
@@ -1302,6 +1303,7 @@ func _update_model(delta: float) -> void:
 			model.melee_windup = windup_fraction / current_attack_speed() if puppet else _windup_left
 		model.melee_left = -1.0 if puppet else _windup_left
 	model.watch_hits(self, delta)
+	model.watch_walk(self, delta, walking and carry == null)
 	model.update_state(delta, moving, 0.0, winding, is_stunned())
 
 
@@ -2621,6 +2623,7 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.look_kind())
+		model.aim_cast(a, global_position, target_point)
 
 
 func _record_cast_order(point: Vector3, ability: AbilityData) -> void:
