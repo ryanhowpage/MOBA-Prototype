@@ -182,5 +182,8 @@ func _test_rules() -> void:
 	for i in 40:
 		_go(m, 0.0, 0.0)
 	_check(not cape.worn, "a fallen body lies still")
+	m.on_revive()
+	_go(m, 0.0, 0.0)
+	_check(cape.off == Vector3.ZERO and not cape.worn, "and stands up with everything hanging still")
 	for x in [m, slow, fast, copy]:
 		x.free()

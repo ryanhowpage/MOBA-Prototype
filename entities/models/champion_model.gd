@@ -913,6 +913,10 @@ func on_death() -> void:
 func on_revive() -> void:
 	if not dying:
 		return
+	if loose != null:
+		# Standing up at once is no push.
+		loose.undo()
+		loose.clear()
 	_undo_death_blend()
 	_death_from.clear()
 	_death_offset.clear()
