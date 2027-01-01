@@ -12,16 +12,15 @@ var failures := 0
 ## the window with the longest spell and relic names beside it.
 func _check_tile_fits(select: ChampionSelect, tile: Button, r: ReactorPageRules) -> void:
 	select._on_mode_pick(4)  # 5v5 on Relay Prime, the fullest bar.
-	var bar: Control = tile.get_parent().get_parent()
 	var by_length := func(a, b) -> bool: return a.display_name.length() > b.display_name.length()
 	var spells: Array = Spells.all().duplicate()
 	spells.sort_custom(by_length)
 	select._spell_picker.show_ids([spells[0].id, spells[1].id])
 	var relics: Array = Relics.all().duplicate()
 	relics.sort_custom(by_length)
-	select.relic_ids = [relics[0].id, relics[1].id, relics[2].id]
-	select._sync_relic_picks()
+	select._loadout.show_relics([relics[0].id, relics[1].id, relics[2].id])
 	check(select._relic_row.visible, "5v5 shows the relic row")
+	var face: LoadoutFace = select._loadout._reactor_face
 	for split in [[10, 10, 0], [10, 0, 10], [0, 10, 10], [2, 10, 10], [0, 0, 0]]:
 		var page := ReactorPage.empty_page()
 		for t in 3:
@@ -34,19 +33,17 @@ func _check_tile_fits(select: ChampionSelect, tile: Button, r: ReactorPageRules)
 		for module in ["", "kite_jets"]:
 			page.module = module
 			select._on_reactor_changed(page, -1)
-			for lineup in [false, true]:
-				select._show_lineup(lineup)
+			for bond in [false, true]:
+				select._stage.note.text = "Bonded: Courier's Rhythm, Long Haul" if bond else ""
+				select._stage.arrange()
 				await get_tree().process_frame
-				var what := "%s%s%s" % [tile.text, " with a Module" if module != "" else "", " and a bond" if lineup else ""]
-				check(tile.text.ends_with("/".join(split.map(func(n): return str(n)))), "tile lists the points: " + what)
-				var need := tile.get_theme_font("font").get_string_size(tile.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tile.get_theme_font_size("font_size")).x
-				need += tile.get_theme_stylebox("normal").get_minimum_size().x
-				if tile.icon != null:
-					need += tile.get_theme_constant("icon_max_width") + tile.get_theme_constant("h_separation")
-				check(tile.size.x >= need, "text fits the tile: %s (%.0f of %.0f)" % [what, need, tile.size.x])
-				check(tile.size.y == 36.0, "tile keeps its height: " + what)
-				check(bar.get_combined_minimum_size().x <= ChampionSelect.DESIGN_SIZE.x, "bar fits the window: %s (%.0f)" % [what, bar.get_combined_minimum_size().x])
-	select._show_lineup(false)
+				var what := "%s%s%s" % [tile.text, " with a Module" if module != "" else "", " and a bond" if bond else ""]
+				check(face.heading != "" and (face.picture != null) == (module != ""), "tile shows the page: " + what)
+				for t in 3:
+					check(split[t] == 0 or str(split[t]) in face.heading + face.under, "tile lists %d points: %s" % [split[t], what])
+				check(tile.size.x >= tile.custom_minimum_size.x and tile.size.y >= face.icon_side, "text fits the tile: " + what)
+				var bar: Control = select._stage.bar_panel
+				check(bar.get_combined_minimum_size().x <= select._stage.size.x and select._stage.get_global_rect().grow(1.0).encloses(bar.get_global_rect()), "bar fits the window: %s (%.0f of %.0f)" % [what, bar.get_combined_minimum_size().x, select._stage.size.x])
 
 
 func _ready() -> void:
@@ -171,7 +168,7 @@ func run() -> void:
 	add_child(select)
 	await get_tree().process_frame
 	var tile: Button = select.find_child("ReactorTile", true, false)
-	check(tile != null and tile.text.begins_with("Reactor") and tile.tooltip_text.contains("Recommended"), "Reactor tile shows Recommended")
+	check(tile != null and tile.text != "" and tile.tooltip_text.begins_with("Reactor: Recommended"), "Reactor tile shows Recommended")
 	check(ReactorPage.problem(select.reactor_page) == "" and ReactorPage.spent(select.reactor_page) == r.base_points, "select has a legal page")
 	await _check_tile_fits(select, tile, r)
 	select.open_reactor()

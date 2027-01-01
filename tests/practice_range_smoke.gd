@@ -155,10 +155,10 @@ func _run() -> void:
 	get_viewport().push_input(enter, true)
 	_check(not search.has_focus(), "Enter releases Practice search focus")
 	search.text = "sHeAr"
-	picker._filter._choose("Melee")
+	picker._filter._toggle("Melee")
 	var shown: Array = picker._cards.filter(func(c): return c.visible)
 	_check(shown.size() == 1 and r.panel._voyagers[picker._cards.find(shown[0])].display_name == "Shear", "Practice filters its swap picker")
-	picker._filter._choose("Ranged")
+	picker._filter._toggle("Ranged")
 	_check(picker._filter.empty.visible, "Practice shows the empty result")
 	picker._cancel()
 	await _frames(2)

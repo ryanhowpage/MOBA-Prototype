@@ -215,24 +215,18 @@ func _run() -> void:
 					if entry.kind == "thrash":
 						_check("Thrash Harder" in _texts(br._ability_talents), "Jarvis W still lists its CW talent")
 		if d.resource_path == "res://data/drone_druid.tres":
-			var hover := ChampionHoverCard.new()
-			add_child(hover)
-			hover.show_for(d, Rect2())
+			var info := VoyagerInfo.new()
+			add_child(info)
+			info.show_voyager(d)
+			var tips := "\n".join(info._rows.map(func(row): return row.tooltip_text))
 			for variant in d.brood_variants:
 				var slot := br._entries().find(variant)
 				_check(slot >= 0, "browser includes " + variant.display_name)
 				if slot >= 0:
 					br._key_buttons[slot].pressed.emit()
 					_check(br.shown_entry() == variant, "browser selects " + variant.display_name)
-			for step in hover._entries().size():
-				hover.cycle(1)
-				var entry = hover._entries()[hover._slot]
-				if entry is PassiveData:
-					_check(hover._ability_title.text == "Passive  " + entry.display_name, "hover shows the Drone Druid passive")
-				elif entry is AbilityData and entry in d.brood_variants:
-					_check(hover._ability_title.text.contains(entry.display_name), "hover shows " + entry.display_name)
-			_check(hover._entries() == br._entries(), "hover cycles through the full browser list")
-			hover.queue_free()
+				_check(variant.display_name in tips, "Voyager select tells about " + variant.display_name)
+			info.queue_free()
 		if n != want or br._key_buttons.size() != n:
 			problems.append("ability keys %d/%d" % [br._key_buttons.size(), want])
 		if br._key_buttons[br._slot].text == "" or br._ability_body.text == "":

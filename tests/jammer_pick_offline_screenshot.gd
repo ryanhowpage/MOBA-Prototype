@@ -53,7 +53,7 @@ func _run() -> void:
 		fired[0] = true
 		fired[1] = select.jammer_spots[0])
 	select._confirm()
-	_check(select._jammer_on and select._jammer.visible and not select._grid_scroll.visible, "Start opens the Jammer pick in the grid's place")
+	_check(select._jammer_on and select._jammer.visible and not select._voyagers.visible, "Start opens the Jammer pick in the grid's place")
 	_check(select._start.disabled, "Place Jammer waits for a spot")
 	_check(not fired[0], "the match doesn't start yet")
 	select._jammer.spot_chosen.emit(2)
@@ -64,7 +64,7 @@ func _run() -> void:
 	var r := select._back.get_global_rect()
 	_check(win.encloses(Rect2(r.position * select.scale, r.size * select.scale)), "Back stays inside the window")
 	select._back_pressed()
-	_check(not select._jammer_on and select._grid_scroll.visible, "Back returns to the Voyager grid")
+	_check(not select._jammer_on and select._voyagers.visible, "Back returns to the Voyager grid")
 	select._confirm()
 	select._jammer_left = 0.01
 	for f in 4:

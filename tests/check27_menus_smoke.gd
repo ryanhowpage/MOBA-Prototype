@@ -41,7 +41,7 @@ func run() -> void:
 	click.double_click = true
 	for button in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_LEFT]:
 		click.button_index = button
-		cards._on_card_input(click, 3)
+		cards._voyagers._on_tile_input(click, cards._voyagers.tiles[3])
 	check(cards.confirmations == 1, "D64 only left double-click confirms")
 	cards.free()
 	var lobby := Lobby.new()

@@ -85,6 +85,6 @@ func _run() -> void:
 	add_child(panel)
 	panel.display({"teams": [[{"pick": "res://project.godot"}]], "confirmed": false, "phase": Draft.PHASE_PICK,
 			"shared": false, "options": ["res://project.godot", "res://data/../bad.tres", "res://data/ferrite.tres"]}, 0, 0)
-	check(panel._choices.get_child_count() == 1 and panel._detail.visible, "Spire skips invalid paths and shows the first valid choice")
+	check(panel._choices.get_child_count() == 1 and panel.choice == "res://data/ferrite.tres", "Spire skips invalid paths and shows the first valid choice")
 	print("UI and skin failures: ", failures)
 	get_tree().quit(int(failures > 0))

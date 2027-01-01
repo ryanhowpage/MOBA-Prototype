@@ -43,17 +43,19 @@ func _run() -> void:
 	var green: ChampionData = select._champions[(select._selected + 1) % select._champions.size()]
 	select.bot_champions[2][0] = green
 	select._set_team_size(5)
-	_check(not select._taken_elsewhere(green, 1, 0), "Inactive Green seats do not reserve Voyagers")
+	select._choose_for(Vector2i(1, 0))
+	_check(select._voyagers.by_path[green.resource_path].gone == "", "Inactive Green seats do not reserve Voyagers")
+	select._choose_for(ChampionSelect.YOU)
 	select._confirm()
 	var bot: Dictionary = select._bot_controls[0][1]
 	select._refresh()
-	_check(select._mode_pick.disabled and select._random_box.disabled and bot.champ.disabled
+	_check(select._mode_pick.disabled and not select._random_box.is_visible_in_tree() and bot.card.disabled
 			and bot.lane.disabled and select._start.disabled, "Jammer locks setup through refresh")
 	select._close_jammer()
-	_check(not select._mode_pick.disabled and not bot.lane.disabled and not select._random_box.disabled,
+	_check(not select._mode_pick.disabled and not bot.lane.disabled and not bot.card.disabled and select._random_box.is_visible_in_tree(),
 			"Back restores setup controls")
 	select._set_team_size(3)
-	_check(not select._jammer.visible and not select._grid_scroll.visible and select._spire != null,
+	_check(not select._jammer.visible and not select._voyagers.visible and select._spire != null,
 			"Switching from Prime to Spire replaces the grid immediately")
 	var cover := MatchLoading.new()
 	add_child(cover)

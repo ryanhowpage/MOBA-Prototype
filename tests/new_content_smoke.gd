@@ -140,15 +140,15 @@ func _run() -> void:
 	_check(inner != null, "its text has no marker")
 	custom.free()
 
-	# The Voyager hover card.
-	if a_voyager != null and old_voyager != null:
-		var card := ChampionHoverCard.new()
-		add_child(card)
-		card.show_for(a_voyager, Rect2(100, 100, 50, 50))
-		_check(card._new_row.visible, "the hover card shows NEW for %s" % a_voyager.display_name)
-		card.show_for(old_voyager, Rect2(100, 100, 50, 50))
-		_check(not card._new_row.visible, "the hover card hides NEW for %s" % old_voyager.display_name)
-		card.queue_free()
+	# A Voyager's tile in Voyager select.
+	for d: ChampionData in [a_voyager, old_voyager]:
+		if d == null:
+			continue
+		var tile := VoyagerTile.make(d)
+		var tip: Control = tile._make_custom_tooltip(tile._get_tooltip(Vector2.ZERO))
+		_check((tip.find_child("NewBadge", true, false) != null) == (d == a_voyager), "Voyager select's tooltip for %s %s NEW" % [d.display_name, "shows" if d == a_voyager else "has no"])
+		tip.free()
+		tile.free()
 
 	# The main menu's Discord button.
 	NewContent.now_override = discord_at + 3600.0

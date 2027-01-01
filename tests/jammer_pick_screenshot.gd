@@ -73,17 +73,17 @@ func _run() -> void:
 	await _shot("jammer_captain")
 	var bounds := get_viewport().get_visible_rect()
 	_check(lobby._jammer.visible, "captain: the Jammer panel replaces the grid")
-	_check(not lobby._scroll.visible, "captain: the Voyager grid is hidden")
+	_check(not lobby._voyagers.visible, "captain: the Voyager grid is hidden")
 	_check(lobby._lock_btn.visible and not lobby._lock_btn.disabled, "captain: Place Jammer is enabled")
-	_check(lobby._lock_btn.text.begins_with("Place Jammer At 4"), "captain: button names the spot (%s)" % lobby._lock_btn.text)
+	_check(lobby._lock_btn.text == "Place Jammer" and lobby._stage.teams[0].caption.text.contains("(Not Final)"), "captain: the line under the cards names the spot (%s)" % lobby._stage.teams[0].caption.text)
 	_check(bounds.encloses(lobby._jammer.get_global_rect()), "captain: the panel is inside the window (%s)" % lobby._jammer.get_global_rect())
-	_check(lobby._jammer_left > 9.0 and lobby._jammer_left <= 11.0 and lobby._header.clock.visible, "captain: the clock follows the Jammer pick's own time")
+	_check(lobby._jammer_left > 9.0 and lobby._jammer_left <= 11.0 and lobby._stage.clock.visible, "captain: the clock follows the Jammer pick's own time")
 	_check(lobby._jammer.map.size.x >= 300.0, "captain: the map is at least 300 px (%s)" % lobby._jammer.map.size)
 
 	# The server's spot means it's placed: the button locks.
 	st["jammer"] = {"spot": 3, "hover": 3, "captain_seat": 0, "time_left": 8.0}
 	lobby._on_draft(st)
-	_check(lobby._jammer_placed and lobby._lock_btn.disabled and lobby._lock_btn.text == "Jammer Placed", "captain: a placed spot locks Place Jammer")
+	_check(lobby._jammer_placed and not lobby._lock_btn.visible and lobby._locked_panel.visible, "captain: a placed spot opens the Locked In step")
 
 	# Teammate: sees the captain's hover, can't place.
 	net.lobby.seat = 1

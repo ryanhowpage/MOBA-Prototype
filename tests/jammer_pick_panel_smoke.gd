@@ -24,9 +24,6 @@ func _run() -> void:
 	await get_tree().process_frame
 	var map := panel.map
 	_check(map.spots.size() == 5 and panel.spot_names.size() == 5, "five Jammer spots with names")
-	panel.set_time_left(30.0)
-	panel.set_time_left(15.0)
-	_check(is_equal_approx(panel._timer_bar.value, 0.5), "the timer bar follows a clock longer than the usual one")
 	for i in map.spots.size():
 		var b := map.spot_world(0, i)
 		var r := map.spot_world(1, i)
@@ -92,7 +89,7 @@ func _run() -> void:
 	panel.set_team_state(1, -1, 4)
 	_check(map.shown_teams.size() == 2, "spectators see both teams' spots with the fog off")
 	_check(map.clickable_team == -1, "spectators can't pick")
-	_check(not map.gold_pick, "spectators see picks in team colors")
+	_check(not map.own_pick, "spectators see picks in team colors")
 	_check(panel._fog_buttons.size() == 3, "Fog Of War has Off, Blue View and Red View")
 	var fog_events := [0]
 	panel.fog_changed.connect(func(): fog_events[0] += 1)

@@ -196,13 +196,14 @@ func _run() -> void:
 	var idx := select._champions.find(load(FIRST))
 	select._select(maxi(idx, 0))
 	await _frames(10)
-	var ped: VoyagerPedestal = select._detail.pedestal
-	ped.set_process(false)
-	ped._time = 2.0
-	ped._process(0.0)
+	var hero: VoyagerHero = select._stage.hero
+	hero.set_process(false)
+	hero._time = 2.0
+	hero._arrive = 1.0
+	hero._process(0.0)
 	await _frames(3)
 	await _shot("select_frozen")
-	print("BENCH pedestal viewport %s msaa %d" % [ped._viewport.size, ped._viewport.msaa_3d])
+	print("BENCH large Voyager viewport %s msaa %d" % [hero._viewport.size, hero._viewport.msaa_3d])
 	# Back to the menu: the second open reuses compiled shaders.
 	t0 = Time.get_ticks_usec()
 	tree.change_scene_to_file("res://menu.tscn")
