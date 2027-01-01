@@ -26,6 +26,18 @@ const SWAY_PERIOD := 9.0
 const FLOURISH_EVERY := 7.0
 const FADE := 0.35
 const NEAR := 0.1
+## Clear ground that only takes the Voyager's shadow.
+const SHADOW := """
+shader_type spatial;
+render_mode ambient_light_disabled, specular_disabled;
+void fragment() {
+	ALBEDO = vec3(0.02, 0.025, 0.07);
+	ALPHA = 0.0;
+}
+void light() {
+	ALPHA = max(ALPHA, 0.6 * (1.0 - ATTENUATION));
+}
+"""
 
 static var _data := {}
 
@@ -117,6 +129,10 @@ func _init() -> void:
 	resized.connect(_fit)
 
 
+func _ready() -> void:
+	_fit()
+
+
 func _build() -> void:
 	_env.background_mode = Environment.BG_CLEAR_COLOR
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -145,10 +161,9 @@ func _build() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(14, 14)
 	ground.mesh = plane
-	var catcher := StandardMaterial3D.new()
-	catcher.shadow_to_opacity = true
-	catcher.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	catcher.albedo_color = Color(0.04, 0.05, 0.12, 0.62)
+	var catcher := ShaderMaterial.new()
+	catcher.shader = Shader.new()
+	catcher.shader.code = SHADOW
 	ground.material_override = catcher
 	_viewport.add_child(ground)
 	_viewport.add_child(_cam)
