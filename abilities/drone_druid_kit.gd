@@ -95,6 +95,7 @@ static func spawn(c, point: Vector3) -> void:
 	point = Game.clamp_to_map(point)
 	var m := Minion.new()
 	m.configure(KINDS[c.druid_brood], c.team)
+	m.look = Minion.look_at_time(Game.match_time)
 	m.set_lane(nearest_team_lane(c.team, point))
 	m.lane_z = randf_range(-1.2, 1.2)
 	m.gold_value = roundi(m.gold_value * Game.mode_rules().minion_gold_mult)

@@ -688,6 +688,7 @@ func _make_unit(d: Dictionary):
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+			u.look = int(d.get("look", 0))
 			u.set_meta("druid_owner_id", int(d.get("druid_owner", 0)))
 		"truss":
 			u = TrussBuild.new()
