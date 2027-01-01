@@ -97,6 +97,11 @@ func _check_clicks(hud: Hud) -> void:
 	_check(console._has_point(console.map_box().position + Vector2(2, 90)), "the minimap's frame takes clicks")
 	_check(not console._has_point(Vector2((span.x + span.y) / 2.0, 1078)), "the rail lets clicks through")
 	_check(not console._has_point(Vector2(960, 500)), "the field is open")
+	# The player controller reads the mouse itself (held right button, aimed
+	# casts, attack-move, pings) and asks the HUD, not the console.
+	for spot in [[console._body.position + Vector2(208, 40), true], [console.map_box().position + Vector2(2, 90), true],
+			[Vector2((span.x + span.y) / 2.0, 1078), false]]:
+		_check(hud.mouse_over_ui(spot[0]) == spot[1], "the controller is told about the metal at %s" % spot[0])
 
 
 ## Stats that only some builds have wrap to two lines at most.
@@ -109,4 +114,8 @@ func _check_stats() -> void:
 	var all := PackedStringArray(["Pace 30", "SCrit 40%", "Crit x2.00", "LS 21%", "Pen 30%+12", "EPen 15%"])
 	var lines := panel._wrap_stats(all, font, 114.0)
 	_check(lines.size() == 2 and "  ".join(lines) == "  ".join(all), "many extra stats, two lines, none lost")
+	# The longest usual score line stays clear of the minion count beside it.
+	var score := DarkRelay.display_font(true).get_string_size("18/12/25", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	var cs := font.get_string_size("CS 412", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	_check(score <= 70.0 and score + cs + 4.0 <= 114.0, "18/12/25 and CS 412 fit on one line (%.0f and %.0f)" % [score, cs])
 	panel.queue_free()
