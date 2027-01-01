@@ -92,6 +92,9 @@ func _verdicts() -> void:
 	_check(SpeedTest.limit(card) == "the processor", "no faster with fewer pixels: the processor")
 	card[0][2].frame = 33.3
 	_check(SpeedTest.limit(card) == "V-Sync or the FPS cap", "faster with the cap off: the cap")
+	# The first uncapped row is as slow as the match was; only a later one is fast.
+	var calmer := [_row("a", "", 33.0), _row("b", "uncapped", 32.0), _row("c", "scale", 12.0), _row("b", "uncapped", 15.0)]
+	_check(SpeedTest.limit(calmer) == "the graphics card", "a match that calms down later isn't taken for the cap")
 
 
 func _check(ok: bool, what: String) -> void:

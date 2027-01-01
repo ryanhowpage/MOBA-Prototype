@@ -379,13 +379,18 @@ static func near(measured: Array, i: int, what: String) -> float:
 ## with it was waiting for the card.
 static func limit(measured: Array) -> String:
 	var own := -1.0
+	# The cap is judged by the uncapped step right after the match as it was
+	# played: a later one may come from a calmer moment of the match.
+	var free := -1.0
 	for i in measured.size():
 		var ms: float = measured[i][2].frame
 		if measured[i][1] == "":
 			own = ms
+		elif measured[i][1] == "uncapped" and free < 0.0:
+			free = ms
 		elif measured[i][1] == "scale":
 			var base := near(measured, i, "frame")
-			if own > base * 1.25:
+			if free > 0.0 and own > free * 1.25:
 				return "V-Sync or the FPS cap"
 			return "the graphics card" if ms < base * 0.85 else "the processor"
 	return "not clear"
