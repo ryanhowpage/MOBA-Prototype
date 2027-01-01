@@ -2,7 +2,8 @@ class_name LevelingRules
 extends Resource
 ## Match-wide leveling: level cap, XP needed per level, when ability ranks
 ## unlock, kill XP and the default talent tree. Edit data/leveling.tres.
-## Every level gives one skill point, spent on an ability rank or a talent.
+## Every level gives one skill point, spent on an ability rank. The point of a
+## talent level is kept for its talent until you pick one.
 
 const PATH := "res://data/leveling.tres"
 

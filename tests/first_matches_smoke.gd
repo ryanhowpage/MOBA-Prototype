@@ -239,18 +239,15 @@ func _match(n: int) -> void:
 	await get_tree().create_timer(0.3).timeout
 	var tier: TalentTier = me.talent_tiers()[0]
 	var best := Recommended.talent(me.data, tier)
-	if n == 1:
-		_check(me.talent_picks.get(10, -1) == best and not hud._talents.visible, name + ": the recommended talent is taken")
-	else:
-		_check(hud._talents.visible and not me.talent_picks.has(10), name + ": the player picks the talent")
-		_check(hud._talents._cards[best].recommended and not hud._talents._cards[1 - best].recommended and hud._talents._cards[best].get_index() < hud._talents._cards[1 - best].get_index(), name + ": the recommended talent is marked and first")
-		_check(hud._talents.scale == Vector2.ONE and hud._talents.size.y < 360.0, name + ": the talent choices are full size (%s)" % hud._talents.size)
-		_check(hud._talents._cards[best].action == "talent_%d" % (best + 1), name + ": and keeps its key")
-		Display.recommended_picks = false
-		await _frames()
-		_check(not hud._talents._cards[best].recommended and hud._talents._cards[0].get_index() < hud._talents._cards[1].get_index(), name + ": the marks can be turned off")
-		Display.recommended_picks = true
-		await _frames()
+	_check(hud._talents.visible and not me.talent_picks.has(10), name + ": the player picks the talent")
+	_check(hud._talents._cards[best].recommended and not hud._talents._cards[1 - best].recommended and hud._talents._cards[best].get_index() < hud._talents._cards[1 - best].get_index(), name + ": the recommended talent is marked and first")
+	_check(hud._talents.scale == Vector2.ONE and hud._talents.size.y < 360.0, name + ": the talent choices are full size (%s)" % hud._talents.size)
+	_check(hud._talents._cards[best].action == "talent_%d" % (best + 1), name + ": and keeps its key")
+	Display.recommended_picks = false
+	await _frames()
+	_check(not hud._talents._cards[best].recommended and hud._talents._cards[0].get_index() < hud._talents._cards[1].get_index(), name + ": the marks can be turned off")
+	Display.recommended_picks = true
+	await _frames()
 	if n in [1, 2]:
 		_check(me.relic == me.relic_loadout[0] and not hud._relic_picker.visible, name + ": the first relic is taken")
 	else:

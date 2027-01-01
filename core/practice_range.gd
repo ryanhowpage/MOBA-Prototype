@@ -330,7 +330,7 @@ static func _lower_to(c: Champion, lv: int) -> void:
 		c.ranks[key] = c.data.starting_rank(c.base_abilities[key])
 	for unlock in range(1, lv + 1):
 		for key in c.ability_order:
-			while c.skill_points > 0 and c.ranks[key] < learned[key] and c.next_rank_level(key) == unlock:
+			while c.ability_points() > 0 and c.ranks[key] < learned[key] and c.next_rank_level(key) == unlock:
 				c.ranks[key] += 1
 				c.skill_points -= 1
 	# Stat picks are only legal after all available ranks and talents.

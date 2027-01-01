@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2027-01-01","title":"27 Voyagers reworked, with 52 new abilities, and fights that feel heavier: hits that stagger, movement with weight, marks on the floor, towers that show damage, kill banners, moving splash art, and a real ending to every match","notes":[
+			"Talents: The point you get at level 10, 15, 20 and 25 is now saved for your talent. Leveling an ability can no longer use it up, it waits until you choose, and the game never picks a talent for you, not even in your first match.",
 			"New: Voyager select has a new look. The Voyager you choose stands large in front of their own backdrop, both teams line up along the top, and every Voyager fits on one screen.",
 			"New: Filter Voyagers by the damage their abilities deal, Kinetic or Energy, together with reach and class.",
 			"New: After the last pick you choose your skin, spells and Reactor page on one big panel while the clock runs.",

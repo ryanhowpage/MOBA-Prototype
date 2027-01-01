@@ -169,11 +169,11 @@ func _starter_count() -> int:
 ## Keeps one skill point in hand while a step still needs a rank-0 ability,
 ## so spending points elsewhere can never lock the step.
 func _keep_skill_point(keys: Array) -> void:
-	if player.skill_points > 0:
+	if player.ability_points() > 0:
 		return
 	for k in keys:
 		if player.ranks.get(k, 0) == 0:
-			player.skill_points = 1
+			player.skill_points += 1
 			return
 
 

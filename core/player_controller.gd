@@ -354,7 +354,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif Keybinds.pressed(event, "ability_" + k.to_lower()):
 			key = k
 	if level_key != "":
-		champ.order_level_ability(level_key)
+		if not champ.order_level_ability(level_key) and hud != null \
+				and champ.ability_points() == 0 and champ.pending_talent_tier() != null:
+			hud.notice("That point is saved for your talent")
 	elif key != "":
 		_awaiting_attack_move = false  # a cast replaces a pending attack-move
 		_ability_key(key)

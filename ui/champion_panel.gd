@@ -410,11 +410,11 @@ func _level_tooltip() -> String:
 	lines.append(champ.data.display_name + " · " + champ.data.class_and_style())
 	if champ.has_leftover_point():
 		lines.append("%d stat point%s: %s or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"])])
-	elif champ.skill_points > 0:
-		lines.append("%d skill point%s: %s or click a gold notch" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
+	elif champ.ability_points() > 0:
+		lines.append("%d skill point%s: %s or click a gold notch" % [champ.ability_points(), "" if champ.ability_points() == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
 	var tier: TalentTier = champ.open_talent_tier()
 	if tier != null:
-		lines.append("Talent open (level %d): %s" % [tier.level, Hud._ks(["talent_1", "talent_2"])])
+		lines.append("Talent point saved (level %d): %s" % [tier.level, Hud._ks(["talent_1", "talent_2"])])
 	for t in champ.talent_tiers():
 		if champ.talent_picks.has(t.level):
 			var opt: TalentOption = t.options[champ.talent_picks[t.level]]
