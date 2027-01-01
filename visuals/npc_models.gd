@@ -953,6 +953,10 @@ class Rig extends Node3D:
 	func anim(node: Node3D, kind: String, amount: float, speed: float, phase := 0.0) -> void:
 		_anims.append([node, kind, amount, speed, phase, node.position, node.rotation])
 
+	## It was stopped for `seconds` while its minion was parked (Minion._park).
+	func rested(seconds: float) -> void:
+		_missed += seconds
+
 	func _process(delta: float) -> void:
 		if _anims.is_empty():
 			return
