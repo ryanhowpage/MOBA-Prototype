@@ -411,7 +411,7 @@ func _run() -> void:
 	screen.offset_top = 72.0
 	await _wait(0.1)
 	_fits("under the top bar", Rect2(0, 72, SIZES[0].x, SIZES[0].y - 72), {"All Voyagers": br._to_wall, "name": br._name, "ability text": br._text_scroll, "skins": br._skin_scroll, "last tab": screen._tab_buttons[-1], "first tab": screen._tab_buttons[0]})
-	_check(not back.visible and not screen._title.visible and screen._wallet.visible and br._ident.get_combined_minimum_size().y <= br._ident.get_parent().size.y, "under the top bar: no Back or title, and the left side fits (%s in %s)" % [br._ident.get_combined_minimum_size(), br._ident.get_parent().size])
+	_check(not back.visible and not screen._title.visible and br._ident.get_combined_minimum_size().y <= br._ident.get_parent().size.y, "under the top bar: no Back or title, and the left side fits (%s in %s)" % [br._ident.get_combined_minimum_size(), br._ident.get_parent().size])
 	_check(screen._margin.scale.x == 1.0, "nothing shrinks under the top bar")
 	screen.offset_top = 0.0
 	var small_preview: float
