@@ -334,6 +334,14 @@ func _ready() -> void:
 	_add_team_color_rows(gameplay)
 	gameplay.add_child(_heading("Account"))
 	_add_account_rows(gameplay)
+	gameplay.add_child(_heading("About"))
+	var licenses := Button.new()
+	licenses.name = "Licenses"
+	licenses.text = "Licenses"
+	licenses.tooltip_text = "The licenses of the engine and the font the game is built with."
+	licenses.custom_minimum_size.x = 160
+	licenses.pressed.connect(func() -> void: LicensesScreen.open(get_tree()))
+	_labeled_row(gameplay, "").add_child(licenses)
 
 	# Same label column, full-width sliders and percent readouts as the
 	# Video tab's sliders.
